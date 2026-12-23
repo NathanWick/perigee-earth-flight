@@ -10,6 +10,10 @@ In a disposable world, place a Roost ladder on flat ground. Approach from the lo
 
 `source/test-stair-motion.mjs` runs the real walk tick and samples the ankle targets and rendered soles. It also samples between ticks while crossing a 12.5 cm board and checks a 1.25 m carved ledge. `source/test-walk-camera.mjs` replays keyboard and stick input at 30–144 Hz. `source/test-footwork.mjs` covers rock removal, timber, pivots and the unchanged movement trace with pose sampling on and off.
 
+## Refresh and new builds
+
+`node source/test-game-update.mjs` runs the notice, the two-press warnings and the order of saving and reloading against a stand-in page. In a disposable profile, answer `/api/version` with a higher build. The notice should appear once during play, not over a menu or again for the next build. Press Start, go up to Refresh to update and press A. The player should come back to the same spot. Repeat as a guest in `/world`, signed in, and in God mode. A signed-in player should still have one world in Saved worlds after several refreshes.
+
 ## Suit in space and fast dives
 
 Run `node source/test-suit-space.mjs` and `node source/test-slam.mjs`. In a disposable world, take off with a tool in hand and climb past 320 m, 6 km and 8 km in first person, then in third. The arms and tool should stay solid through each change of view. Repeat with the torch lit, in fast level flight, and on a suit trip to the Moon. Fast dive from orbit and time the fall. It should land within 20 seconds in the same view.
@@ -69,6 +73,7 @@ Use a fresh browser profile for each run. The Python scripts require Playwright 
 - `python3 source/test-pad-surfaces.py http://127.0.0.1:3000/` exercises the controller menus with simulated input, including Cinema, the guide, settings and equipment.
 - `node source/test-people.mjs` checks village residents and crew faces: vertex budget by distance, a full room, low detail, the wave, and that nobody in a room shares a face. In the game, walk up to Mira, Rowan and Ivo and look for a wave on arrival.
 - `node source/test-crew.mjs` checks the built co-op worker. Run `npm run build` first.
+- `node source/test-fixes.mjs` checks who can send a fix request, its delivery and retry, and answers, against the built worker.
 - `node source/test-players.mjs` checks the `/world` address, names, passwords, online saves and idle room writes against the built worker.
 - `node source/test-account-play.mjs http://127.0.0.1:3000 /tmp` plays the shared world and sign-in across several browser profiles, including controller typing. It needs Playwright and a local database with the migrations applied. Omit the last argument to skip screenshots.
 - `python3 source/test-cinema.py http://127.0.0.1:3000/ /tmp` checks opening, scrubbing, replay, ending and closing the film. Omit the last argument to skip screenshots.

@@ -2,9 +2,11 @@
 
 ## Start here · Build 237
 
-- The laser's Clear mode has a range (`eraseSizes` in `public/camp.js`, 0 is one object). `eraseArea` collects everything within it around the aim point from the surface sites, local timber, settlement pieces, wild animals, ore and fires. It separates caves from the ground above, and what it returns is both the preview and what is deleted. A press takes up to 240 objects, or 24 in a shared world.
-- `forge.eraseMany` journals ordinary 235 removals with one save. Edits of one press share the first 28 characters of their identity, and `undo('remove')` restores them together, also after a reload. The save format is unchanged. A joint pin always acts on its own joint.
-- Clear no longer swaps to the axe or pickaxe next to a tree or rock. Run `node source/test-erase-range.mjs`, and `node source/test-erase-play.mjs` against a running game.
+- `GET /api/version` returns the live build and its newest changelog title, read from the shell (`worker/release.js`). No database. `public/game-update.js` asks every five minutes while the page is visible, shows `#updateNotice` during play at most once an hour, and keeps `#updateButton` in the main menu until the refresh. It never reloads by itself. Call `gameUpdate.refresh()` for any other refresh.
+- `worlds.settle()` saves on this device, stops later writes, then `account.finish()` waits for the online copy. An upload cut off by a reload could still land, and the next start would then treat this device's save as an older rival and keep a spare. Solo waits at most 8 s for the network. Guests in `/world`, invited rooms and temporary worlds get a warning and a second press. Run `node source/test-game-update.mjs`.
+- `public/fix-desk.js` is the owner's fix request screen: Tell Claude on the quick wheel, a row in the main menu and F7. The controls stay hidden until the computer is linked under Dev lab. `picture()` composites the canvases in the frame it draws, and `describe()` adds the spot, view, build and recent script errors. Speech uses the browser's own recognition.
+- `worker/fixes.js` serves `/api/fix`. It stores requests in the `fix_` tables (`drizzle/0004_fix_requests.sql`, created on first use), then posts each note to the scheduled task address in `CLAUDE_FIRE_URL`. A failed delivery is retried from the game's own polling, at most once a minute. The secrets `CLAUDE_FIRE_TOKEN` and `FIX_PASSWORD` live in Cloudflare. Without both, or with a password under 12 characters, the endpoint answers 503.
+- Each request has its own key, an HMAC of its id. The link in a delivered note reads that request, and `{"action":"answer","id","key","state","text"}` replies to it. States are `working`, `question`, `live` and `closed`. Never put a link in a commit, pull request or issue. Run `node source/test-fixes.mjs`.
 
 ## Build 236
 

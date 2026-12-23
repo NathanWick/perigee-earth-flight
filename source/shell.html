@@ -13,12 +13,13 @@
 <link rel="stylesheet" href="./fieldguide.css?v=110">
 <link rel="stylesheet" href="./flood.css?v=207">
 <link rel="stylesheet" href="./sandbox.css?v=178">
-<link rel="stylesheet" href="./play.css?v=235">
+<link rel="stylesheet" href="./play.css?v=237">
 <link rel="stylesheet" href="./sanctuary.css?v=166">
 <link rel="stylesheet" href="./gallery.css?v=233"><link rel="stylesheet" href="./navigation.css?v=231"><link rel="stylesheet" href="./workbench.css?v=206">
 <link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=236">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin?v=117">
-<link rel="stylesheet" href="./worlds.css?v=223">
+<link rel="stylesheet" href="./worlds.css?v=237">
+<link rel="stylesheet" href="./fix-desk.css?v=237">
 <link rel="stylesheet" href="./god.css?v=232">
 <link rel="stylesheet" href="./field-guide.css?v=171">
 <link rel="stylesheet" href="./gear.css?v=171">
@@ -220,6 +221,7 @@
  <div data-action="groupPilot" data-kind="pilot"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.45"><path fill="#fbaf55" d="M13 33 17 45 20 33ZM28 33 31 45 35 33Z"/><path fill="#d0e4ef" d="M2 36 4 28 17 18 24 3 31 18 44 28 46 36 33 31 24 36 15 31Z"/><path fill="#ff8247" d="M4 28 17 18 15 24 3 32ZM44 28 31 18 33 24 45 32Z"/><path fill="#458cbb" d="M20 19 24 9 28 19 27 23H21Z"/><path fill="#52758d" d="M13 33V26H20V33ZM28 33V26H35V33Z"/></g></svg><span>Ship</span></div>
  <div data-action="groupView" data-kind="view"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.45"><path fill="#bddfea" d="M20 3H28L29 9 33 11 38 8 44 14 40 19 42 23 46 24 45 31 39 32 36 36 37 41 30 44 27 40H21L18 44 11 41 12 36 9 32 3 31 2 24 7 22 9 18 5 14 10 8 15 11 19 9Z"/><circle cx="24" cy="25" r="12" fill="#3b6982"/><circle cx="24" cy="25" r="8" fill="#ffd572"/><path fill="#fff2a9" d="M19 24L22 20H26L22 24Z"/></g></svg><span>Settings</span></div>
  <div data-action="sound" data-kind="soundKey"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><g id="quickSpeaker" stroke="#10293d" stroke-width="1.45"><path fill="#ffd572" d="M4 17H12L25 6V42L12 31H4Z"/><path d="M31 17Q37 24 31 31M37 10Q49 24 37 38" stroke="#75ffe2" stroke-width="4"/></g></svg><span id="wheelSound">Sound</span></div>
+ <div data-action="fix" data-kind="fix"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.45"><path fill="#8fe8ff" d="M5 7H43V33H25L14 43V33H5Z"/><path fill="none" stroke="#10293d" stroke-width="3.4" stroke-linecap="round" d="M14 16h20M14 24h12"/></g></svg><span>Tell Claude</span></div>
  <div data-action="groupNav" data-kind="nav"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.45"><path fill="#baadfb" d="M4 13 17 8 31 13 43 8 46 37 32 42 17 37 2 42Z"/><path fill="#8685cf" d="M17 8V37L32 42 31 13Z"/><path d="M8 32Q12 20 23 29" stroke="#fff8c6" stroke-width="3" stroke-dasharray="3 4"/><path fill="#ff795c" d="M30 32C25 26 17 20 19 13A11 11 0 0 1 41 13Q41 21 30 32Z"/><circle cx="30" cy="14" r="4" fill="#f5fbff"/></g></svg><span>Travel</span></div>
  <div class="wheelNeedle" aria-hidden="true">
   <svg viewBox="0 0 88 92" fill="none" stroke="#041725" stroke-width="3" stroke-linejoin="round">
@@ -408,6 +410,25 @@
  </details>
  <table><thead><tr><th>Species</th><th>Diet</th><th>Seen</th><th>Hungry</th><th>Thirsty</th><th>Losses</th></tr></thead><tbody id="censusRows"></tbody></table>
 </dialog>
+<dialog id="fixDesk" aria-labelledby="fixTitle">
+ <div class="fixTop"><h2 id="fixTitle">Tell Claude</h2><button id="fixClose" aria-label="Close">×</button></div>
+ <div id="fixLink" hidden>
+  <p>The owner can send fixes to Claude from inside the game. Link this computer once with the fix request password.</p>
+  <label for="fixPassword">Fix request password</label>
+  <input type="password" id="fixPassword" maxlength="100" autocomplete="off">
+  <div class="fixRow"><button id="fixJoin" type="button">Link this computer</button></div>
+ </div>
+ <div id="fixMain" hidden>
+  <p id="fixAbout"></p>
+  <div id="fixCompose"><img id="fixShot" alt="The picture that will be sent" hidden><textarea id="fixText" maxlength="2000" aria-label="Your request" spellcheck="true"></textarea></div>
+ </div>
+ <p id="fixState" role="status"></p>
+ <div id="fixTools" hidden><div class="fixRow"><button id="fixSend" type="button">Send</button><button id="fixSpeak" type="button">Speak</button><button id="fixFresh" type="button" hidden>New request</button></div>
+  <section id="fixHistory" hidden><h3>Your requests</h3><div id="fixList"></div></section>
+  <p id="fixKeys"></p>
+  <button id="fixUnlink" type="button">Unlink this computer</button>
+ </div>
+</dialog>
 <dialog id="quickFind" aria-label="Search menus">
  <div class="findTop"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg>
   <input type="search" id="searchInput" aria-label="Search menus" autocomplete="off" spellcheck="false" maxlength="64" placeholder="Search menus, places, recipes…">
@@ -535,6 +556,7 @@
  <header><button data-cycle="-1" aria-label="Previous item">‹</button><strong></strong><button data-cycle="1" aria-label="Next item">›</button><button data-grab>Pick up</button><button data-close aria-label="Close table">×</button></header>
  <small aria-live="polite"></small><div></div><footer></footer>
 </section>
+<button id="updateNotice" tabindex="-1" hidden><span role="status">New version out · Press</span> <kbd id="updateKey"></kbd> to refresh</button>
 <dialog id="menu">
 <header class="menuTop"><div><small id="menuPlanet"></small><h1 id="title">Paused</h1></div><img src="./no-mans-craft.webp" width="1200" height="533" alt="No Man’s Craft" draggable="false"><button id="menuBack" aria-label="Back" title="Back (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg><span class="padOnly">Back</span></button></header>
 <div id="menuPadHelp" aria-hidden="true"></div>
@@ -544,8 +566,10 @@
  <button class="scenic" id="worldCard" data-page="worldTools"><strong>World</strong><small>Wildlife &amp; weather</small></button>
  <button class="scenic" data-page="gearPage"><strong id="gearTitle">On foot</strong><small id="gearAbout">Tools &amp; companions</small></button>
  <button id="settingsButton" data-page="optionsPage"><strong>Settings</strong><small>Picture, sound &amp; controls</small><span aria-hidden="true">›</span></button>
+ <button id="updateButton" hidden><strong>Refresh to update</strong><small id="updateLabel" role="status"></small><span aria-hidden="true">↻</span></button>
  <button id="worldButton" data-page="worldFiles"><strong>Saved worlds</strong><small id="worldLabel">Pinecrest</small><span aria-hidden="true">›</span></button>
  <button id="accountButton" data-page="accountPage"><strong>Sign in to save</strong><small id="accountLabel">Guest</small><span aria-hidden="true">›</span></button>
+ <button id="fixButton" hidden><strong>Tell Claude what to fix</strong><small id="fixCount"></small><span aria-hidden="true">›</span></button>
  <button id="fieldButton" data-icon="lab" data-page="fieldPage">Sandbox</button>
  <button id="godButton" data-icon="pin">God mode <kbd>⇧ G · L3 + R3</kbd></button>
  <button data-icon="ship" data-act="exit"><span id="menuExit"></span><kbd>E</kbd></button>
@@ -569,10 +593,10 @@
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
   <article data-release="237">
-   <h3>Delete several things at once</h3>
-   <p>The laser’s Clear mode now has a <b>Range</b>. Leave it on One to delete a single object, or widen it up to 10 m to delete everything inside the ring. Each object is outlined and counted before you fire. Change the range with D-pad up and down, [ and ], or the slider.</p>
-   <p>Undo brings back everything from your last press in one step. A gold joint button still detaches only that joint, whatever the range.</p>
-   <p>Clear also deletes the tree, bush or rock right in front of you now, without swapping to the axe or pickaxe first.</p>
+   <h3>Refresh without leaving the game</h3>
+   <p>When a newer version is out, a short note appears while you play. Press Start and choose <b>Refresh to update</b>. Your world is saved first and you come back where you were. <b>Refresh game</b> is also at the top of Settings.</p>
+   <h3>Send fixes from the couch</h3>
+   <p>On a computer the owner has linked, Tell Claude on the L1 + R1 wheel sends a spoken or typed request with a picture of the spot. Answers pop up while you play. Link a computer under Dev lab › Fix requests.</p>
   </article>
   <article data-release="236">
    <h3>New vehicles, a dragon and lifelike animals</h3>
@@ -1619,6 +1643,7 @@
  <div class="galleryBar"><button data-page="">‹ Back</button><button id="runTrial">Herd test</button><button id="endTrial">Reset</button></div>
  <button id="openEdits" data-icon="layers" data-page="editPage">World edits <span>Compare &amp; visit</span></button>
  <button id="studioLaunch" data-icon="layers">Earth Studio <span>Surface ↔ Orbit</span></button>
+ <button id="fixSetup" data-icon="crew">Fix requests to Claude <span>Owner only</span></button>
  <p class="galleryHelp" id="trialTip">Local experiments · Animal reactions, impact physics and distance haze start on. Pet chase is optional. Herd test adds eight temporary deer on foot. Reset clears test bodies and restores followers.</p>
  <div id="labCards"></div>
  <h3>Diagnostics</h3>
@@ -1671,6 +1696,10 @@
 </div>
 <div id="optionsPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Paused<button id="resumeGame" title="Resume (P)">Resume</button></div>
+ <div class="rangeSetting">
+  <button id="refreshGame" data-icon="settings" aria-describedby="refreshStatus">Refresh game</button>
+  <small id="refreshStatus" role="status"></small>
+ </div>
  <label class="pickerSetting">Show timber balance and supports <input type="checkbox" id="loadGuide"></label>
  <label class="pickerSetting">God mode layout <select id="powerLayout"><option>Wheel</option><option>Grid</option><option>Hotbar</option><option>Deck</option><option>Quick list</option><option>Star Trek</option></select></label>
  <label class="pickerSetting">Show hands in God mode <input type="checkbox" checked id="divineHands"></label>
@@ -1846,10 +1875,10 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./market-place.js?v=174"></script>
 <script src="./juniper.js?v=174"></script>
 <script src="./commons.js?v=236"></script>
-<script src="./camp.js?v=237"></script>
-<script src="./controller.js?v=234"></script>
+<script src="./camp.js?v=236"></script>
+<script src="./controller.js?v=237"></script>
 <script src="./admin.js?v=179"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=177"></script><script src="./traffic.js?v=144"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=171"></script><script src="./trail.js?v=237"></script><script src="./giants.js?v=195"></script><script src="./pacing.js?v=234"></script><script src="./spawn.js?v=233"></script><script src="./profiler.js?v=126"></script><script src="./inertia.js?v=234"></script><script src="./workbench.js?v=208"></script><script src="./play.js?v=234"></script><script src="./flood.js?v=234"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=234"></script>
+<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=177"></script><script src="./traffic.js?v=144"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=171"></script><script src="./trail.js?v=236"></script><script src="./giants.js?v=195"></script><script src="./pacing.js?v=234"></script><script src="./spawn.js?v=233"></script><script src="./profiler.js?v=126"></script><script src="./inertia.js?v=234"></script><script src="./workbench.js?v=208"></script><script src="./play.js?v=237"></script><script src="./flood.js?v=234"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=237"></script>
 <script src="./rest-shapes.js?v=233"></script><script src="./field-items.js?v=236"></script>
 <script src="./submarine.js?v=171"></script>
 <script src="./bodies.js?v=236"></script><script src="./buggy.js?v=236"></script>
@@ -1857,13 +1886,13 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./survey.js?v=209"></script>
 <script src="./event-watch.js?v=234"></script>
 <script src="./wildlife-clock.js?v=236"></script>
-<script src="./quick-find.js?v=231"></script>
+<script src="./quick-find.js?v=237"></script>
 <script src="./field-check.js?v=168"></script>
 <script src="./action-dial.js?v=220"></script>
 <script src="./garden.js?v=199"></script>
 <script src="./play-controls.js?v=176"></script>
 <script src="./world-events.js?v=234"></script>
-<script src="./god.js?v=232"></script>
+<script src="./god.js?v=237"></script>
 <script src="./marine-life.js?v=171"></script>
 <script src="./field-guide.js?v=184"></script>
 <script src="./kits.js?v=171"></script>
@@ -1875,7 +1904,9 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./water-gauge.js?v=176"></script>
 <script src="./phone-water.js?v=185"></script>
 <script src="./phone.js?v=231"></script>
+<script src="./game-update.js?v=237"></script>
+<script src="./fix-desk.js?v=237"></script>
 </template>
-<script src="./account.js?v=218"></script>
+<script src="./account.js?v=237"></script>
 <script src="./world-vault.js?v=218" onerror="document.getElementById('phase').textContent='World loader unavailable';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script><output id="waterAdvance" role="status" hidden></output>
 </body></html>
