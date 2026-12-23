@@ -1,6 +1,11 @@
 # No Man’s Craft
 
-## Start here · Build 214
+## Start here · Build 215
+
+- Effects play from one recorded bank, `public/audio/foley.mp3`, indexed by `foley.js`. Rebuild both with `source/foley.py`. Authors and licences are in `public/audio/CREDITS.md`. Use only CC0 or CC BY recordings and update that file with any change. Synthesis remains the fallback until the bank loads or if it cannot.
+- The master chain is leveler, limiter, trim, then a hard ceiling at -6 dBFS. Everything must connect through `soundMaster`. Run `node source/bench-loudness.mjs` after changing any level. See [sound checks](docs/testing.md#sound-and-loudness).
+
+## Build 214
 
 - Saved Sound on starts on the first controller button as well as a key, click or tap. Pad buttons raise no DOM event, so `controller.js` calls `wakeAudio` on each press and release. Nothing is scheduled while the audio device is suspended. See `source/test-pad.mjs` and `source/test-sounds.mjs`.
 
