@@ -25,13 +25,14 @@ globalThis.civic=(()=>{
  const extras=species.slice(order.length).map((_,i)=>order.length+i)
  const plots=[],byType=[],sites=[]
  const lots=[[{x:576,y:-516,z:58},{x:1100,y:0,z:85}],[{x:0,y:-550,z:17},{x:-1050,y:0,z:85}]]
- let soloLots=0,activeLots
- function locate(mask){
-  activeLots=mask
+ let soloLots=0,activeLots,soloCity=0,soloFarm=0,activeFarm
+ function locate(mask,n=0){
+  activeLots=mask+4*n
+  metro.place(n)
   for(let k=0;k<2;k++)sites[k]=lots[k][(mask>>k)&1]
   layout()
  }
- let mesh,layouts,city
+ let mesh,layouts
  const destroyed=p=>p.structure&&mesh?.groundsDestroyed(p.structure)
  function layout(){
   const [park,town]=sites
@@ -50,7 +51,7 @@ globalThis.civic=(()=>{
   }
   layouts=[
    {id:'wildpark',name:'Wildhaven Zoo',place:'Habitats & gardens',icon:paw,x:park.x,y:park.y-165,tilt:-.16},
-   {id:'city',name:'Juniper City',place:'Clocktower & market',icon:cityIcon,x:town.x,y:town.y-30,tilt:-.19},
+   {id:'city',name:'Juniper City',place:'2.4 km of streets & towers',icon:cityIcon,x:metro.square[0],y:metro.square[1]-34,tilt:.02},
    {id:'pineZoo',name:'Pinecrest Zoo',place:'56 habitats',icon:paw,x:280.5,y:-76},
    {id:'oldTown',name:'Pinecrest Village',place:'Home & shops',icon:cityIcon,x:0,y:0}
   ].map(a=>({...a,landmark:true}))
@@ -75,41 +76,42 @@ globalThis.civic=(()=>{
   }
   return Number(saved)&3
  }
+ // The full-size city is newer than many worlds. If somebody built where
+ // it stands, theirs goes to the emptier second site.
+ function chooseCity(log){
+  const vault=globalThis.worldVault
+  if(!vault)return 0
+  const key='perigee.cityLot'
+  let saved=vault.getItem(key)
+  if(saved==null)vault.setItem(key,saved=String(+(metro.occupied(log,0)>metro.occupied(log,1))))
+  return +(saved==='1')
+ }
  // Room visitors must see the same streets independent of solo save history.
  function sync(shared){
-  const mask=shared?0:soloLots
-  const place=shared?0:soloPerch
-  if(!mesh||activeLots===mask&&activePerch===place)return false
-  activePerch=place
-  locate(mask);build(mesh)
+  const mask=shared?0:soloLots,n=shared?0:soloCity
+  const farm=shared?globalThis.farmland?.inRoom(String(shared)):soloFarm
+  if(!mesh||activeLots===mask+4*n&&activeFarm===farm)return false
+  activeFarm=farm
+  locate(mask,n);build(mesh)
   return true
  }
  const wood=0x864c32,honey=0xcb8549,trim=0xffda8d,cream=0xffedc3,ink=0x26394a,teal=0x146777
  const signs=[-1,1]
  const recipes=new Map()
- // Clock Square's dragon stands over the path to the clocktower and faces
- // arrivals. If a solo build already stands where a foot would go, it takes
- // the other side of the tower, or stays away when both are in use.
- const perches=[{y:-12.5,turn:-Math.PI/2},{y:22.5,turn:Math.PI/2}]
- const soles=[[-4.4,2.9],[-4.4,-2.9],[4.35,2.8],[4.35,-2.8]]
- let soloPerch=0,activePerch=0,dragon
- function choosePerch(log){
-  const town=sites[1]
-  return perches.findIndex(({y,turn})=>!log.some(([,a,b,z,m])=>{
-   if(m===234&&z?.[0]===4){a=z[5]/1000;b=z[6]/1000}
-   else if(!m||m>=44)return false
-   return soles.some(([u,v])=>Math.hypot(town.x+u*Math.cos(turn)-v*Math.sin(turn)-a,town.y+y+u*Math.sin(turn)+v*Math.cos(turn)-b)<2.8)
-  }))
- }
+ // The dragon stands in the clear middle of Clock Square and faces the
+ // people arriving from the south.
+ let dragon
  function perch(m){
-  const place=perches[activePerch],town=sites[1]
   dragon=undefined
-  if(!place||!m.groundsDragon)return
+  if(!m.groundsDragon)return
+  const [x,y]=metro.square,z=metro.grade,at=y+10
+  const site=m.groundsDistrict(x,y,z,50,60,1,0xa8947a)
   const structure=m.groundsGroup?.()
-  if(!m.groundsDragon(1,town.x,town.y+place.y,town.z,place.turn))throw Error('No room for the dragon')
+  if(!m.groundsDragon(site,x,at,z,-Math.PI/2))throw Error('No room for the dragon')
   m.groundsEndGroup?.()
-  dragon={x:town.x,y:town.y+place.y,z:town.z,structure}
+  dragon={x,y:at,z,structure}
  }
+
  function build(m){
   const [park,town]=sites
   m.clearGroundsTrees()
@@ -230,14 +232,22 @@ globalThis.civic=(()=>{
   layouts[0].structure=m.groundsGroup?.()
   x=park.x;y=park.y;gate(-151)
   m.groundsEndGroup?.()
-  city=buildJuniper(m,town)
+  // The first small town stood here. Its level ground remains, since
+  // people may have built beside it, and is now a tree-lined green.
+  for(let i=0;i<40;i++){
+   const a=i*2.39996,r=46+7*Math.sqrt(i)*2.4
+   if(r<152&&!m.groundsTree(town.x+r*Math.cos(a),town.y+r*Math.sin(a),7+i%5*1.3,i%3?12:15))throw Error('Invalid town green')
+  }
+  metro.open(m)
   globalThis.marketPlace?.install(m,globalThis.worldContent?.base==='trip')
   perch(m)
+  globalThis.farmland?.build(m,activeFarm)
   m.groundsFinish()
  }
  function install(m,log){
   if(!m.groundsStart||mesh===m)return
-  soloLots=chooseLots(log);locate(soloLots);activePerch=soloPerch=choosePerch(log)
+  soloLots=chooseLots(log);soloCity=chooseCity(log);locate(soloLots,soloCity)
+  soloFarm=activeFarm=globalThis.farmland?.choose(log)
   const geo=createJoinery()
   geo.recipes.forEach(([key,name],i)=>recipes.set(key,{name,parts:geo.pattern(i+1,3,.18,0)}))
   build(m);mesh=m
@@ -245,6 +255,7 @@ globalThis.civic=(()=>{
  // Residents are exhibit animals like Pinecrest's, never pet slots or
  // wild spawn records. Only evaluate the cells around the visitor.
  function populate(x,y,time,push,range=76){
+  globalThis.farmland?.populate(x,y,time,push,range)
   const park=sites[0]
   if(!mesh||Math.abs(x-park.x)>range+160||Math.abs(y-park.y)>range+160)return
   const u=Math.floor((x-park.x)/26)+6,v=Math.floor((y-park.y)/26)+6
@@ -285,20 +296,25 @@ globalThis.civic=(()=>{
   return Math.abs(x-gate.x)<9&&y>=gate.y-4&&y<=gate.y+17&&!destroyed(gate)
  }
  function trading(x,y){
-  return city?.trading(x,y)??false
+  return metro.trading(x,y)
  }
  function name(x,y,z){
-  const market=globalThis.marketPlace?.name(x,y)
+  const market=globalThis.marketPlace?.name(x,y)||globalThis.farmland?.name(x,y)
   if(market)return market
   if(Math.max(Math.abs(x-sites[0].x),Math.abs(y-sites[0].y))<173){
    const p=nearby(x,y)
    return 'Wildhaven'+(p?' · '+zones[p.zone]+' '+p.code:' Zoo')
   }
-  if(Math.max(Math.abs(x-sites[1].x),Math.abs(y-sites[1].y))<164)
-   return city?.name(x,y,z??(typeof s==='undefined'?sites[1].z:s.feet))||(Math.max(Math.abs(x-sites[1].x),Math.abs(y-sites[1].y))<34?'Juniper · Clock Square':'Juniper City')
+  const here=metro.name(x,y,z??(typeof s==='undefined'?metro.grade:s.feet))
+  if(here)return here
+  if(Math.max(Math.abs(x-sites[1].x),Math.abs(y-sites[1].y))<164)return 'Old Juniper Green'
  }
  function visit(place){
-  if(typeof place==='string')place=layouts.find(p=>p.id===place)
+  if(typeof place==='string'){
+   const id=place
+   place=all().find(p=>p.id===id)
+   if(!place&&id==='farms'&&mesh)return notify('This world has builds where the farms would be')
+  }
   if(!place||!mesh)return
   if(place.type>=0&&destroyed(place))return notify('This habitat was destroyed')
   if(s.homing||s.trip||s.riding||s.rover||s.climb||fieldcraft.placing||fieldcraft.joining||fieldcraft.seated)return notify('Finish your current activity before travelling')
@@ -308,7 +324,7 @@ globalThis.civic=(()=>{
   // Step back far enough to see the whole dragon, not just its feet.
   const facing=place.id==='city'&&dragon&&!destroyed(dragon)&&dragon.y<place.y+30
   const x=place.x,y=place.y-(gate?12.65:facing?16:0)
-  setGeo(q,HOME_LAT+y/R,HOME_LON+x/(R*Math.cos(HOME_LAT)),0,0)
+  setGeo(q,HOME_LAT+y/R,HOME_LON+x/(R*Math.cos(HOME_LAT)),place.yaw||0,0)
   q.tilt=gate?(place.swim?.28:.106):place.tilt
   arriveEarth(q,gate?place.code+' · '+species[place.type]+' · '+zones[place.zone]:place.name)
  }
@@ -352,10 +368,12 @@ globalThis.civic=(()=>{
  function bind(){
   $('goPark').onclick=()=>visit('wildpark')
   $('goCity').onclick=()=>visit('city')
+  if($('goFarms'))$('goFarms').onclick=()=>visit('farms')
   $('wildSearch').oninput=refresh
   $('wildGuideList').ontoggle=()=>{if($('wildGuideList').open&&mesh)refresh();else $('wildHere').hidden=true}
  }
- return {get places(){return layouts},get city(){return city},get dragon(){return dragon},action:(q,x,y)=>city?.action(q,x,y),
-  use:(q,x,y)=>city?.use(q,x,y),step:(q,dt)=>city?.step(q,dt),plots,byType,install,sync,populate,visit,nearby,entrance,name,directory,bind,trading}
+ const all=()=>[...layouts,...globalThis.farmland?.places||[]]
+ return {get places(){return all()},get city(){return metro},get dragon(){return dragon},action:(q,x,y)=>metro.action(q,x,y),
+  use:(q,x,y)=>metro.use(q,x,y),step:(q,dt)=>metro.step(q,dt),plots,byType,install,sync,populate,visit,nearby,entrance,name,directory,bind,trading}
 })()
 civic.bind()

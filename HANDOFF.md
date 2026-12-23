@@ -1,6 +1,29 @@
 # No Man’s Craft
 
-## Start here · Build 239
+## Start here · Build 241
+
+- Juniper City is `source/metro.h` (plan, rooms, contact) and `public/metro.js` (drawing, lifts, shops, names). 18 x 20 blocks of 130.8 x 79.6 m, centred on (-3637.6, -4016) at 62 m. Nothing is stored: a block, floor or room is derived from its address by a seeded recipe and held in a small ring of plans while someone is near. Change a recipe and only that part of the city changes.
+- Contact is a column query. `metro::floor` and `metro::ceiling` answer inside `commons::floor` and `ceiling`, and `frameAt` is true everywhere in the city. A storey keeps its boxes in a 16 x 16 grid (`Index`).
+- One draw call per solid shape. Each building is one box until the player is within 22 m. The facade shader finds the window under each pixel and traces the view into an imaginary room behind it. The nearest six buildings open their windows onto the real rooms on the player's floor and its neighbours. Streets are painted by the terrain shader from `metro.ground`. `source/metro-view.h` is the plain version for browsers without WebGL.
+- Street lamps, stalls and door positions appear in both files. Change `post`, `stall` or the facade's door code in `metro.h` together with the matching lines in `metro.js`.
+- Solo worlds with edits inside the footprint get the city on a second site. `perigee.cityLot` stores the choice once and travels with the world file. Shared worlds always use the first site. The old town's pad at `lots[1]` stays graded, since people may have built beside it.
+- The dragon from build 236 stands in the middle of the new Clock Square. `perch` in `public/commons.js` gives it a small site of its own there. Keep the middle 36 m of the square clear.
+- Run `node source/test-metro.mjs`. It walks sampled buildings of every kind, rides a lift, drives both kinds of street and checks a blast.
+- The engine clock `T` is single precision. After hours of play or a fast flight the game clock grew so large that one frame no longer registered, and every animal stood still, even when struck. `engineClock` in `public/alpine.js` now hands the engine a clock that starts again every 15,360 s (64 territory rounds, the same for a whole crew), and `clockBase` in `source/nature.h` moves every remembered moment with it. A new absolute time in `minds::Agent` belongs in that list. Pass game time to the engine as a double and subtract `bonds::clockStart`, as `defeat` does. `s.time` and the save format are unchanged.
+- Under Always day, animals follow the sun on screen as well as the real one (`shownLight`), so day animals no longer sleep in full light. Night animals keep their real hours.
+- A crew mate who pauses or hides the tab stops leading the shared animals (`beat`, `leading` in `public/session.js`, `ticked` in `public/coop.js`).
+- Village residents take short walks around their post (`stroll`) and run from a blow to one of them, or to an animal within 14 m. The Threat response trial still adds sentinels, aiming and longer sight. Run `node source/test-still-herds.mjs`.
+
+## Build 240
+
+- The farms north of the village are one plan in `public/farmland.js`: plots, pens, buildings, trees and herds. `u` is metres north of the gate and `v` metres east of the lane. `farmOpen` and `farmPlot` hand the plots to `source/farmland.h`, which answers height, paddy and pond water, soil colour and snow (`thaw`). `source/farmland-view.h` draws crop rows in the retained Village layer and single swaying plants near the player in the Grass layer.
+- `farmland.choose` picks the hillside once per world and stores it as `perigee.farmLot`: 0 beside the village, 1 to the north-east, 2 for no farms because both already hold a player's work. Keep `touches` conservative. The terrain changes under anything it misses.
+- Rooms cannot read that value. `/world` always has the farms. An invite room has them only when character 16 of its key is `f` (`farmland.mark`), so older rooms keep their ground. `civic.sync` therefore takes the room key, not a flag.
+- Herds, hens and ducks follow paths computed from the clock, so every player sees the same animals. They are `publicPen` residents with no hunger or hunting. Each pen has feed, water and a shelter in reach.
+- Run `node source/test-farmland.mjs`.
+- A deposit is one bed with 6–9 numbered ores (`ore` and `nodule` in `source/underground.h`). Edit 58 stores the ore's number in its value, 0 in old worlds, and `Change.gone` holds the mask. `oreParts` gives JavaScript the position and reach of each ore, and `oreAim` in `camp.js` picks one along the view. Run `node source/test-deposits.mjs`.
+
+## Build 239
 
 - `source/terrain-ahead.h` draws the far terrain rings (32 m cells and coarser) for the next crossing a few rows at a time, into a side buffer. `terrainBands::begin` takes the set when the camera enters that cell, otherwise the frame draws the rings as before. Anything that invalidates the outer rings must also call `terrainAhead::drop()`. `surveyAhead` in `public/alpine.js` shares its allowance between `warmTerrain` and `warmBands`. Run `node source/test-terrain-ahead.mjs`.
 - The far rings now accept a height change of 1.5% (3 m at least) before a redraw, instead of 3 m at any height.
@@ -30,7 +53,7 @@
 
 ## Build 237
 
-- `GET /api/version` returns the live build and its newest changelog title, read from the shell (`worker/release.js`). No database. `public/game-update.js` asks every five minutes while the page is visible, shows `#updateNotice` during play at most once an hour, and keeps `#updateButton` in the main menu until the refresh. It never reloads by itself. Call `gameUpdate.refresh()` for any other refresh.
+- `GET /api/version` returns the live build and its newest changelog title, read from the newest `data-release` entry in the shell (`worker/release.js`). Every release needs its own entry at the top of What’s new; `source/test-game-update.mjs` fails when a file is stamped newer than that entry. No database. `public/game-update.js` asks every five minutes while the page is visible, shows `#updateNotice` during play at most once an hour, and keeps `#updateButton` in the main menu until the refresh. It never reloads by itself. Call `gameUpdate.refresh()` for any other refresh.
 - `worlds.settle()` saves on this device, stops later writes, then `account.finish()` waits for the online copy. An upload cut off by a reload could still land, and the next start would then treat this device's save as an older rival and keep a spare. Solo waits at most 8 s for the network. Guests in `/world`, invited rooms and temporary worlds get a warning and a second press. Run `node source/test-game-update.mjs`.
 - `public/fix-desk.js` is the owner's fix request screen: Tell Claude on the quick wheel, a row in the main menu and F7. The controls stay hidden until the computer is linked under Dev lab. `picture()` composites the canvases in the frame it draws, and `describe()` adds the spot, view, build and recent script errors. Speech uses the browser's own recognition.
 - `worker/fixes.js` serves `/api/fix`. It stores requests in the `fix_` tables (`drizzle/0004_fix_requests.sql`, created on first use), then posts each note to the scheduled task address in `CLAUDE_FIRE_URL`. A failed delivery is retried from the game's own polling, at most once a minute. The secrets `CLAUDE_FIRE_TOKEN` and `FIX_PASSWORD` live in Cloudflare. Without both, or with a password under 12 characters, the endpoint answers 503.

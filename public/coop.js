@@ -267,7 +267,9 @@ $('host').onclick=()=>{
  // new terrain recipe without changing room length or invite syntax.
  const streams=globalThis.worldVault?.current?.streams===1
  const race=alpine.hydro()?.racewayEnabled?.(-1)
- startRoom(key.slice(0,12)+(race?(streams?'a':'9'):(streams?'8':'4'))+key.slice(13),false)
+ const recipe=key.slice(0,12)+(race?(streams?'a':'9'):(streams?'8':'4'))+key.slice(13)
+ // A room copies this world's builds, so it keeps the same hillside.
+ startRoom(globalThis.farmland?.lot===globalThis.farmland?.lots[0]?farmland.mark(recipe):recipe,false)
 }
 $('leave').onclick=leaveRoom
 $('sharedWorld').onclick=async()=>{

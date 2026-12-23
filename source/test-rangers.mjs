@@ -96,7 +96,7 @@ function approach(x,y){
  frame(x,y)
  const near=(a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y)
  const post=trail.sites().filter(o=>o.kind>=4).sort(near)[0],them=trail.people().find(o=>o.kind===post?.kind)
- if(them)frame(them.x+(x-them.x)*.3,them.y+(y-them.y)*.3)
+ if(them)frame(them.x+Math.sign(x-them.x)*.7,them.y+Math.sign(y-them.y)*.7)
 }
 function talk(x,y){
  approach(x,y)

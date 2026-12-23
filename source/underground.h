@@ -12,18 +12,28 @@ API(greatHall) int hall(int i,int j){
 API(cavePortal) int portalType(int i,int j){auto m=mouth(i,j);return m.valid?portal(0,m.id):-1;}
 struct Deposit{int x,y,kind;float z;};
 Deposit list[256];int total;
-B tips[256];
+// Every deposit is one bed of country rock with separate ores set in it.
+// The site's seed fixes how many there are and where each one sits, so a
+// single number names an ore in the journal, in a save and between players.
+constexpr int maxOres=9;
+B tips[256],seats[256];
+int ores(U id){return 6+hash(id^0x3ac99u)%4;}
+// Middle of each ore from the centre of its site, then its reach. A mined
+// ore has no reach. Filled only within range of the hand.
+float parts[256*maxOres*4];
+API(oreParts) float* oreParts(){return parts;}
+API(oreTotal) int oreTotal(int i){return i>=0&&i<total?seats[i]:0;}
 float lodeScale(U id){return 1.39f+.44f*rand1(id+913);}
 float lodeSize[256];
 API(oreScale) float oreScale(int i){return i>=0&&i<total?lodeSize[i]:0;}
 API(oreCrystals) int oreCrystals(int index){return index>=0&&index<total?tips[index]:0;}
 API(oreList) Deposit* oreList(){return list;}
 API(oreCount) int oreCount(){return total;}
-bool aiming;int aimX,aimY;
-API(targetOre) void targetOre(int on,int x,int y){aiming=on;aimX=x;aimY=y;}
+bool aiming;int aimX,aimY,aimPart;
+API(targetOre) void targetOre(int on,int x,int y,int part){aiming=on;aimX=x;aimY=y;aimPart=part;}
 // Key mineral state by site instead of searching every strike in the
 // lifetime of the world for each ore in view. Farm plots draw separately.
-struct Change{int x,y,action;};
+struct Change{int x,y,action,gone;};
 Change edits[65536],minerals[131072];int edited=0,sites=0;
 Change& mineralAt(int x,int y){
  U i=seed(x,y)&131071;
@@ -34,13 +44,26 @@ API(clearField) void clearField(){
  if(sites)memset(minerals,0,sizeof minerals);
  edited=sites=0;
 }
-API(fieldEdit) void fieldEdit(int x,int y,int op){
- if(op==56){if(edited<65536)edits[edited++]={x,y,op};return;}
+// 55 clears a whole deposit. 58 takes the ore numbered in its value. Older
+// worlds stored 58 and 59 without one, for a first and second strike: read
+// those as one and two ores gone.
+API(fieldEdit) void fieldEdit(int x,int y,int op,int part){
+ if(op==56){if(edited<65536)edits[edited++]={x,y,op,0};return;}
  Change &p=mineralAt(x,y);
- if(!p.action){if(sites>=98304)return;++sites;}
- if(p.action!=55&&(op==55||op>p.action))p={x,y,op};
+ if(!p.action){if(sites>=98304)return;++sites;p={x,y,58,0};}
+ if(op==55)p.action=55;
+ else if(op==58&&part>0)p.gone|=part<=maxOres?1<<(part-1):0;
+ else p.gone|=op==59?3:1;
 }
-bool mined(int x,int y){return sites&&mineralAt(x,y).action==55;}
+bool spent(int x,int y,U id){
+ if(!sites)return false;
+ auto &p=mineralAt(x,y);int all=(1<<ores(id))-1;
+ return p.action==55||(p.gone&all)==all;
+}
+API(oreTaken) int oreTaken(int x,int y,int part){
+ auto &p=mineralAt(x,y);
+ return p.action==55||p.action&&part>0&&(p.gone>>(part-1)&1);
+}
 float impact[5]={0,0,0,-1,0};
 API(rockStrike) void rockStrike(float x,float y,float z,float t,int kind){
  impact[0]=x;impact[1]=y;impact[2]=z;impact[3]=t;impact[4]=kind;
@@ -68,17 +91,78 @@ void boulder(V center,V size,V color,U seed,int n){
   prev=lo;lip=hi;
  }
 }
+// Six-sided points lean out of a common root. Seated in the bed, never
+// floating: the lower end of every shaft is inside the rock.
+void prism(V p,V along,float radius,V color,U seed,int sides){
+ V up=norm(along),u=norm(cross(up,ab(dot(up,norm(axisX)))>.9f?axisY:axisX)),v=cross(up,u);
+ V apex=p+along*(1.27f+.13f*rand1(seed+7))+u*(.23f*radius);
+ V foot={},waist={},rim={};
+ for(int k=0;k<=sides;k++){
+  float a=TAU*(k%sides)/sides;
+  V out=(u*cos1(a)+v*sin1(a))*radius;
+  V f=p+out*.82f,b=p+along*.56f+out,r=p+along+out*.87f;
+  if(k){
+   V facet=mix(color,rgb(0xf5fbff),.28f*rand1(seed+24+k));
+   V base=color*(.61f+.17f*rand1(seed+9+k));
+   surface(foot,f,waist,base);surface(waist,f,b,base);
+   surface(waist,b,rim,facet);surface(rim,b,r,facet*(1.04f+.16f*rand1(seed+19+k)));
+   surface(rim,r,apex,mix(color,rgb(0xf3fbff),.28f+.52f*rand1(seed+34+k)));
+  }
+  foot=f;waist=b;rim=r;
+ }
+}
+// One ore on the bed. `out` points away from the rock and has the length of
+// one local unit, r is the reach of the lump in those units.
+void nodule(V at,V out,float r,int kind,U seed,bool close){
+ V color=mineral(kind)*(.86f+.24f*rand1(seed+6));
+ V n=norm(out),u=norm(cross(n,ab(n.z)>.9f?V{1,0,0}:V{0,0,1})),v=cross(n,u);
+ float unit=root(dot(out,out));
+ V oldX=axisX,oldY=axisY,oldZ=axisZ;
+ axisX=u*unit;axisY=v*unit;axisZ=out;
+ if(kind==2){
+  // Quartz: a tall point with shorter ones around it.
+  int n=close?5:3;
+  for(int j=0;j<n;j++){
+   U s=hash(seed+113*j);
+   float t=TAU*j/(n-1)+.6f*rand1(s+1),lean=j?.34f+.3f*rand1(s+3):.1f;
+   V p=at+(axisX*cos1(t)+axisY*sin1(t))*(j?r*.42f:0)-axisZ*(r*.45f);
+   prism(p,(axisZ+(axisX*cos1(t)+axisY*sin1(t))*lean)*(r*(j?.95f+.35f*rand1(s+4):1.62f)),r*(j?.23f:.34f)*unit,color,s,close?6:5);
+  }
+ }else if(kind==1){
+  // Iron: stacked blocks with rust in the joints.
+  boulder(at-axisZ*(r*.2f),{r*1.02f,r*.92f,r*.5f},mix(color,rgb(0x8a4a31),.72f),seed+3,6);
+  for(int j=0;j<(close?4:2);j++){
+   U s=hash(seed+59*j);
+   float t=TAU*j/3+1.3f*rand1(s),k=r*(j?.4f+.15f*rand1(s+2):.58f);
+   V p=at+(axisX*cos1(t)+axisY*sin1(t))*(j?r*.52f:0)+axisZ*(r*(j?.12f:.3f));
+   boulder(p,{k,k*.86f,k*.94f},mix(color,rgb(0x8a4a31),.22f*rand1(s+5)),s,4);
+  }
+ }else{
+  // Copper: rounded native lumps, weathered green low down.
+  boulder(at-axisZ*(r*.22f),{r*1.03f,r*.94f,r*.46f},mix(color,rgb(0x4b9a83),.68f),seed+3,6);
+  for(int j=0;j<(close?5:3);j++){
+   U s=hash(seed+71*j);
+   float t=TAU*j/4+rand1(s),k=r*(j?.36f+.16f*rand1(s+2):.62f);
+   V p=at+(axisX*cos1(t)+axisY*sin1(t))*(j?r*.56f:0)+axisZ*(r*(j?.1f:.26f));
+   oval(p,{k,k*.9f,k*.84f},color*(.86f+.26f*rand1(s+8)),close?7:5);
+  }
+ }
+ axisX=oldX;axisY=oldY;axisZ=oldZ;
+}
 void ore(float x,float y,float z,U id,float dx=0,float dy=0){
- int a=fl(x),b=fl(y);if(mined(a,b)||total>=256)return;
- int kind=hash(id)%3,hits=0;
- if(sites)hits=mx(0,mineralAt(a,b).action-57);
- int n=variation::crystals(id),remaining=mx(1,n-hits);
- float bulk=lodeScale(id)*(1-hits*.14f);
+ int a=fl(x),b=fl(y);if(total>=256||spent(a,b,id))return;
+ int kind=hash(id)%3,gone=sites?mineralAt(a,b).gone:0;
+ int n=ores(id),left=0;
+ for(int k=0;k<n;k++)left+=!(gone>>k&1);
+ float bulk=lodeScale(id);
+ float *part=parts+total*maxOres*4;
+ for(int k=0;k<maxOres*4;k++)part[k]=0;
  lodeSize[total]=bulk;
- tips[total]=remaining;
+ tips[total]=left;seats[total]=n;
  list[total++]={a,b,kind,z};
- if(!visible({a+.5f,b+.5f,z},1.65f*bulk))return;
  float d=root(sq(x-X)+sq(y-Y));
+ bool shown=visible({a+.5f,b+.5f,z},1.65f*bulk);
+ if(!shown&&d>12)return;
  LocalRig rig;
  space({a+.5f,b+.5f,z},rand1(id)*TAU,bulk*sm(60,39,d),d);
  // Match the half-metre centre used by the mining reticle.
@@ -91,75 +175,63 @@ void ore(float x,float y,float z,U id,float dx=0,float dy=0){
   axisY=norm(cross(axisZ,axisX))*size;
   axisX=norm(cross(axisY,axisZ))*size;
  }
- V crystal=mineral(kind);
- int first=count;
- float side=.46f+.125f*rand1(id+611);
+ V tone=mineral(kind);
+ float side=.52f+.11f*rand1(id+611);
  V matrix=mix(rgb(0x343544),rgb(0x645a67),rand1(id+604));
- boulder(pos(0,0,.16f),{.77f,side,.46f},matrix,id,8);
- // Interlocking shoulders grow from the same stone. Their exposed
- // facets and the crystals all come from this deposit's one mineral.
- int slabs=4+hash(id+720)%3;
- for(int j=0;j<slabs;j++){
-  float turn=TAU*j/slabs+rand1(id+41+j)*.38f;
-  float radius=.24f+.13f*rand1(id+47+j);
-  float a=cos1(turn),b=sin1(turn);
-  V socket=pos(.55f*a,side*.83f*b,.09f+.09f*rand1(id+58+j));
-  boulder(socket,{radius,.89f*radius,radius*1.15f},matrix*(.69f+.39f*rand1(id+79+j)),id+81*j,5);
-  V band=socket+axisZ*(radius*.77f);
-  V tangent=axisX*b-axisY*a;
-  boulder(band,{radius*.84f,radius*.72f,radius*.67f},mix(matrix,crystal,.88f),id+630+17*j,5);
-  if(d<27)for(int k=0;k<3;k++){
-   V nub=band+tangent*((k-1)*.083f)+axisZ*(radius*.39f);
-   oval(nub,{.056f,.063f,.037f},mix(crystal,rgb(0xfffaf2),rand1(id+7*j+k)*.5f),4);
+ const V bed{.77f,side,.5f};
+ if(shown){
+  boulder(pos(0,0,.14f),bed,matrix,id,9);
+  // Low shoulders grow from the same stone and bury its foot. They stay
+  // bare, so colour on the bed always means an ore that is still there.
+  int slabs=4+hash(id+720)%3;
+  for(int j=0;j<slabs;j++){
+   float turn=TAU*j/slabs+rand1(id+41+j)*.38f,r=.2f+.1f*rand1(id+47+j);
+   V socket=pos(.66f*cos1(turn),side*.92f*sin1(turn),.02f+.06f*rand1(id+58+j));
+   boulder(socket,{r,.89f*r,r},matrix*(.69f+.39f*rand1(id+79+j)),id+81*j,5);
+  }
+  // Loose chips along the edge, gone before they are a few pixels across.
+  float detail=sm(27,10,d);
+  if(detail>.001f)for(int j=0;j<5;j++){
+   float a=j*2.4f+.48f*rand1(id+630+j),w=(.05f+.06f*rand1(id+j+687))*detail;
+   oval(pos(.93f*cos1(a),1.16f*side*sin1(a),.05f),{1.15f*w,w,.92f*w},mix(matrix,tone,.1f),4);
   }
  }
- // Smaller pieces of country rock along the exposed edge. The taper
- // removes them before a distant seam becomes a few pixels across.
- float detail=sm(27,10,d);
- if(detail>.001f)for(int j=0;j<5;j++){
-  float a=j*2.4f+.48f*rand1(id+630+j),w=(.073f+.09f*rand1(id+j+687))*detail;
-  V point=pos(.56f*cos1(a),.83f*side*sin1(a),.21f+.15f*rand1(id+658+j));
-  oval(point,{1.15f*w,w,.92f*w},mix(matrix,crystal,.035f+.23f*rand1(id+697+j)),4);
- }
- for(int k=0;k<hits;k++){
-  V last=pos(0,0,.61f);
-  for(int j=1;j<=5;j++){
-   float a=k*3.4f+.73f*sin1(j*7.f);
-   V next=pos(cos1(a)*.134f*j,sin1(a)*.093f*j,.62f-.013f*j*j);
-   rod(last,next,.039f,.024f,rgb(0x21191d),4);last=next;
-  }
- }
- // The tallest crystal survives until the seam breaks. Chips change the
- // silhouette but never the composition, number of strikes or material yield.
- for(int j=0;j<remaining;j++){
-  U seed=hash(id+113*j);
-  float t=TAU*j/n+.56f*rand1(seed+1),c=cos1(t),s=sin1(t);
-  float radius=(.103f+.062f*rand1(seed+2))*(j?.88f:1.12f);
-  float reach=(j?.32f+.10f*rand1(seed+3):.125f);
-  V p=pos(reach*c,.83f*reach*s,.27f);
-  V vein=axisZ*((j?.31f:.56f)+(j?.235f:.20f)*rand1(seed+4))+(axisX*c+axisY*s)*((j?.105f:.04f)+.185f*rand1(seed+5));
-  V color=crystal*(.8f+.31f*rand1(seed+6));
-  int sides=5+seed%3;
-  // Continuous facets from the socket to a slightly off-centre point.
-  // Use the same five triangles per face at every distance.
-  V up=norm(vein),u=norm(cross(up,axisX)),v=cross(up,u);
-  V apex=p+vein*(1.24f+.135f*rand1(seed+7))+u*(.23f*radius);
-  V foot={},waist={},rim={};
-  for(int k=0;k<=sides;k++){
-   float a=TAU*(k%sides)/sides;
-   V out=(u*cos1(a)+v*sin1(a))*radius;
-   V f=p+out*.82f,b=p+vein*.56f+out,r=p+vein+out*.87f;
-   if(k){
-    V facet=mix(color,rgb(0xf5fbff),.28f*rand1(seed+24+k));
-    V base=color*(.61f+.17f*rand1(seed+9+k));
-    surface(foot,f,waist,base);surface(waist,f,b,base);
-    surface(waist,b,rim,facet);surface(rim,b,r,facet*(1.04f+.16f*rand1(seed+19+k)));
-    surface(rim,r,apex,mix(color,rgb(0xf3fbff),.28f+.52f*rand1(seed+34+k)));
+ // One ore on the crown and the rest around the flanks at two heights,
+ // all above the shoulders, where a pick can reach them.
+ float spin=TAU*rand1(id+17);
+ for(int k=0;k<n;k++){
+  U seed=hash(id+197*k+5);
+  float turn=spin+TAU*(k-1+.22f*rand1(seed+1))/(n-1);
+  float polar=k?(k&1?1.02f:.8f)+.1f*rand1(seed+2):.16f;
+  float ring=sin1(polar),rise=cos1(polar);
+  V dir{ring*cos1(turn),ring*sin1(turn),rise};
+  float r=(k?.17f:.2f)+.045f*rand1(seed+3);
+  V at=pos(dir.x*bed.x*.86f,dir.y*bed.y*.86f,.14f+dir.z*bed.z*.9f);
+  V out=axisX*dir.x+axisY*dir.y+axisZ*dir.z;
+  if(gone>>k&1){
+   // The empty socket, with a few splinters of the vein in it.
+   if(shown&&d<45){
+    // Snapped off: a dark stub of the bed, solid from every side.
+    V n=norm(out),u=norm(cross(n,ab(n.z)>.9f?V{1,0,0}:V{0,0,1})),v=cross(n,u);
+    V oldX=axisX,oldY=axisY,oldZ=axisZ;
+    float unit=root(dot(out,out));
+    axisX=u*unit;axisY=v*unit;axisZ=out;
+    boulder(at-out*(r*.24f),{r*.92f,r*.84f,r*.46f},matrix*.62f,seed+3,6);
+    if(d<16)for(int j=0;j<4;j++){
+     float t=1.7f*j+k,w=.024f+.02f*rand1(seed+80+j);
+     oval(at+(axisX*cos1(t)+axisY*sin1(t))*(r*.42f)+axisZ*(r*.1f),{w,w*.8f,w*.7f},mix(matrix,tone,.7f),4);
+    }
+    axisX=oldX;axisY=oldY;axisZ=oldZ;
    }
-   foot=f;waist=b;rim=r;
+   continue;
   }
+  V mid=at+out*(r*.35f)-origin;
+  part[k*4]=mid.x;part[k*4+1]=mid.y;part[k*4+2]=mid.z;part[k*4+3]=r*bulk*1.15f;
+  if(!shown)continue;
+  int first=count;
+  nodule(at,out,r,kind,seed,d<24);
+  if(aiming&&a==aimX&&b==aimY&&k==aimPart-1)bonds::tint(first);
  }
- if(aiming&&a==aimX&&b==aimY)bonds::tint(first);
 }
 // Rendering and contact use the same half-metre site, exposure,
 // strike count and removal journal, including outside the camera frustum.
@@ -176,7 +248,7 @@ bool outcrop(int i,int j,double x,double y,float radius,float &a,float &b,U &id,
   // Exposure, not altitude or a whole biome, uncovers veins. A broad
   // folded seam concentrates outcrops across a slope. Leave occasional
   // loose pieces on flatter ground. Never retire an unfinished strike.
-  bool struck=sites&&mineralAt(fl(a),fl(b)).action>=57;
+  bool struck=sites&&mineralAt(fl(a),fl(b)).action==58;
   if(!struck){
    if(grade>4.5f)return false;
    float relief=mx(ab(terrainZ(a+24,b)-terrainZ(a-24,b)),ab(terrainZ(a,b+24)-terrainZ(a,b-24)));
@@ -185,7 +257,7 @@ bool outcrop(int i,int j,double x,double y,float radius,float &a,float &b,U &id,
    float chance=.009f+exposed*(.26f+.63f*seam);
    if(rand1(id+704)>=chance)return false;
   }
-  return !mined(fl(a),fl(b));
+  return !spent(fl(a),fl(b),id);
 }
 // Put the socket in the lower wall, pointing into open air. Where
 // two passages merge only the two outside faces contain intact rock.
@@ -202,14 +274,14 @@ bool wallPocket(Site p,float x0,float y0,int j,int lane,Pocket &o){
  if(sites){
   float legacy=x0+m+r*.64f;
   int state=mineralAt(fl(legacy),fl(y)).action;
-  if(state==55)return false;
-  if(state>=57&&fl(legacy)!=fl(x)){
+  if(state&&spent(fl(legacy),fl(y),id))return false;
+  if(state&&fl(legacy)!=fl(x)){
    o={fl(legacy)+.5f,fl(y)+.5f,floor(j,p,lane),0,id};
    return !strata::cut(legacy,y);
   }
  }
  x=fl(x)+.5f;y=fl(y)+.5f;
- if(mined(fl(x),fl(y))||strata::cut(x,y))return false;
+ if(spent(fl(x),fl(y),id)||strata::cut(x,y))return false;
  // A side chamber can cut through an otherwise valid tube wall.
  // Check at the rendered socket, including the half-cell rounding.
  Site backing=p;backing.x=x-x0+side*1.1f;backing.y=y-y0;
@@ -219,8 +291,7 @@ bool wallPocket(Site p,float x0,float y0,int j,int lane,Pocket &o){
 }
 bool mineralBarrier(double x,double y,float z,float w){
  auto overlaps=[&](float a,float b,float h,U seed){
-  float scale=sites?1-.14f*mx(0,mineralAt(fl(a),fl(b)).action-57):1;
-  scale*=lodeScale(seed);
+  float scale=lodeScale(seed);
   return z<h+.99f*scale&&z+1.67f>h-.45f*scale&&sq(x-a)+sq(y-b)<sq(.76f*scale+w);
  };
  for(int i=fl((x-w-2.3)/13);i<=fl((x+w+2.3)/13);i++)
