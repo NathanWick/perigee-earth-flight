@@ -479,6 +479,15 @@ struct LocalRig {
  LocalRig(){modelTile={X,Y,0};}
  ~LocalRig(){modelTile=oldTile;}
 };
+// A thing that stands at its own chart address. Build it in metres around the
+// eye, without the fractional offset that the last animal left behind. Corners
+// added to planet coordinates land up to 2 m apart and fall flat.
+struct Placed {
+ LocalRig rig;V tail=modelTail;
+ Placed(){modelTail={};}
+ ~Placed(){modelTail=tail;}
+ V at(double x,double y,float z)const{return {float(x-modelTile.x),float(y-modelTile.y),z};}
+};
 V modelCam(V v){return projectRay(geographic((v-(eye-modelTile))+(modelTail-cameraTail)));}
 float guard=0;
 // Contact fitting needs the far flank and the off-screen feet too.
@@ -614,7 +623,13 @@ V terrainCam(V p){return projectRay(geographic(p-terrainEye));}
 // of each grid ring. Interpolate along the actual diagonal of its triangle.
 namespace bankMesh {bool read(double,double,float&);}
 namespace caveView {bool read(double,double,float&);}
-API(drawHeight) float drawHeight(double east,double north){
+API(drawHeight) float drawHeight(double,double);
+// The survey takes float coordinates. Past 524 km their steps show in a small
+// shape, so read the drawn ground there.
+float seatHeight(double x,double y){
+ return ab(x)>=524288||ab(y)>=524288?drawHeight(x,y):terrainZ(x,y);
+}
+float drawHeight(double east,double north){
  float localZ;if(bankMesh::read(east,north,localZ)||caveView::read(east,north,localZ))return localZ;
  float x=east-terrainOrigin.x,y=north-terrainOrigin.y;
  for(int l=firstRing;l<11;l++){
