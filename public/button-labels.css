@@ -1,0 +1,34 @@
+/* Controller buttons beside the actions they perform. See button-labels.js. */
+[data-button]::after,#pressTag{
+ content:attr(data-button);display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;
+ min-width:20px;height:20px;padding:0 5px;margin:0;border:1px solid #ffe08a8c;border-radius:10px;
+ background:#071b29d9;color:#ffe08a;font:700 12px/1 Inter,system-ui,sans-serif;letter-spacing:0;text-transform:none;white-space:nowrap;text-shadow:none
+}
+[data-button]::after{margin-left:7px;vertical-align:middle}
+[data-word]{font-size:0!important;width:auto!important;min-width:0;padding-inline:10px!important;display:inline-flex;align-items:center;justify-content:center}
+[data-word]::before{content:attr(data-word);font:600 13px/1 Inter,system-ui,sans-serif}
+[data-button]:disabled::after{opacity:.5}
+#pressTag{position:fixed;inset:0 auto auto 0;overflow:visible;pointer-events:none;background:#ffe08a;border-color:#071b29;color:#071b29;min-width:22px;height:22px}
+#pressTag:not(:popover-open){display:none}
+
+/* A keyboard letter is no help with a controller in hand. The list of keys
+   on the Controls page stays. */
+.gamepad :is(#menu,#drawer,#siegeHall) button kbd,.gamepad #travelButton kbd:empty{display:none!important}
+.gamepad #belt small{display:none}
+
+/* Round and picture buttons keep their shape. The key sits on the rim. */
+:is(.kitTurn button,#miniOpen,#dialCore,#godApply,#eventWatch,#farmPlant,.toolDial button)[data-button]::after{position:absolute;margin:0;background:#071b29}
+.kitTurn button[data-button]{position:relative}
+.kitTurn button[data-button]::after{top:-9px;left:50%;transform:translateX(-50%)}
+:is(#dialCore,#godApply,#eventWatch,#farmPlant,.toolDial button)[data-button]::after{inset:auto auto -9px 50%;transform:translateX(-50%);width:auto;box-shadow:none;animation:none}
+#miniOpen[data-button]::after{right:6px;bottom:6px}
+#quitStudio{display:inline-flex;align-items:center;white-space:nowrap}
+
+/* The menu names Back in its corner. Give the page title room beside it. */
+.gamepad #menu:not(:has(#quickOptions:not([hidden]))) .menuTop img{width:min(168px,38vw)}
+.gamepad #menu:has(#quickOptions:not([hidden])) #menuBack svg{display:none}
+.gamepad #menu:has(#quickOptions:not([hidden])) #menuBack span{display:inline}
+/* Its key is written in the line below, and this × looks like a button. */
+.gamepad #liveControls [data-live=close]{visibility:hidden}
+/* The prompt is dark now, so its key has to be light. */
+body.gamepad #hud #exit kbd{color:#ffe08a;border-color:#ffe08a8c;background:#071b29d9}
