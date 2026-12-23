@@ -13,10 +13,10 @@
 <link rel="stylesheet" href="./fieldguide.css?v=110">
 <link rel="stylesheet" href="./flood.css?v=207">
 <link rel="stylesheet" href="./sandbox.css?v=178">
-<link rel="stylesheet" href="./play.css?v=270">
+<link rel="stylesheet" href="./play.css?v=277">
 <link rel="stylesheet" href="./sanctuary.css?v=240">
 <link rel="stylesheet" href="./gallery.css?v=253"><link rel="stylesheet" href="./navigation.css?v=271"><link rel="stylesheet" href="./workbench.css?v=271">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=273">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=277">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin?v=117">
 <link rel="stylesheet" href="./worlds.css?v=237">
 <link rel="stylesheet" href="./fix-desk.css?v=255">
@@ -611,6 +611,16 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
+  <article data-release="277">
+   <h3>Long-range shooting</h3>
+   <p>With the rifle out, animals now stay in view out to 700 m, and out to 1,500 m through the sight, with their full shape. Aim with LT, C or the right mouse button, then zoom from 4 to 25 times with D-pad up and down, the mouse wheel, or + and −.</p>
+   <p>Rounds take time to fly and drop on the way. The sight shows the distance and the animal's name, and its marks show where to hold for each distance. A miss tells you how far off you were.</p>
+   <p>The rifle now kicks when it fires, less when you crouch. It also turns faster, and Settings has a new Rifle aim speed slider.</p>
+  </article>
+  <article data-release="276">
+   <h3>The axe marks burnt trees too</h3>
+   <p>Chop a burnt or dead tree and the cut now shows in its trunk, growing with every hit, just as it does in a living tree.</p>
+  </article>
   <article data-release="275">
    <h3>Smoke, fallout and storms stay longer</h3>
    <p>Smoke, ash and fallout now last about 10 to 30 minutes, longer for bigger events. They stay near the place they came from, grow wider and wider, and slowly thin out until the sky is clear. A burning bush smokes for about five minutes. Speeding up time still clears the sky sooner.</p>
@@ -2034,6 +2044,11 @@
  </div>
  <div class="optionGrid">
  <button id="sprintSpeed" data-setting-group="Movement" aria-pressed="false">Walk sprint · Off</button>
+ <div class="rangeSetting">
+  <label for="rifleAim">Rifle aim speed <output id="rifleAimRead" for="rifleAim"></output></label>
+  <input id="rifleAim" type="range" min="50" max="250" step="10" value="100" aria-describedby="rifleAimTip">
+  <small id="rifleAimTip">How fast the view turns with the rifle out and through its sight.</small>
+ </div>
  <button id="airSprint" aria-pressed="false" title="Cycle personal flight speed through 2×, 3×, 4×, 8×, 16× and Off">Flight sprint · Off</button>
  <button data-icon="sound" data-act="sound" id="menuSound">Sound</button>
  <button data-icon="full" data-act="full">Fullscreen<kbd>F</kbd></button>
@@ -2118,7 +2133,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./hud-room.js?v=271"></script>
 <script src="./chart.js?v=271"></script>
 <script src="./auto-graphics.js?v=231"></script>
-<script src="./boot.js?v=273"></script>
+<script src="./boot.js?v=277"></script>
 <script src="./astronomy.min.js"></script>
 <script src="./sky-time.js?v=171"></script>
 <script src="./climate.js?v=175"></script>
@@ -2127,7 +2142,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./ocean.js?v=171"></script>
 <script src="./content-registry.js?v=171"></script>
 <script src="./highways.js?v=171"></script>
-<script src="./universe.js?v=271"></script>
+<script src="./universe.js?v=277"></script>
 <script src="./regolith.js?v=273"></script><script src="./scene.js?v=273"></script>
 <script src="./wild.js?v=171"></script>
 <script src="./ground-detail.js?v=225"></script>
@@ -2140,11 +2155,11 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./metro.js?v=271"></script>
 <script src="./collapse.js?v=271"></script>
 <script src="./boot-dust.js?v=271"></script><script src="./footprints.js?v=271"></script>
- <script src="./alpine.js?v=275"></script>
+ <script src="./alpine.js?v=277"></script>
 <script src="./ecology.js?v=193"></script>
 <script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=232"></script><script src="./field-audio.js?v=216"></script><script src="./blast-audio.js?v=272"></script><script src="./weather-audio.js?v=272"></script>
 <script src="./instruments.js?v=263"></script>
-<script src="./flight.js?v=272"></script>
+<script src="./flight.js?v=277"></script>
 <script src="./divine.js?v=232"></script>
 <script src="./lives.js?v=236"></script>
 <script src="./world-bestiary.js?v=191"></script>
@@ -2159,7 +2174,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./herd.js?v=272"></script>
 <script src="./sanctuary.js?v=271"></script>
 <script src="./habitat.js?v=157"></script>
-<script src="./companions.js?v=271"></script>
+<script src="./companions.js?v=277"></script>
 <script src="./session.js?v=244"></script><script src="./coop.js?v=270"></script>
 <script src="./crew-water.js?v=142"></script>
 <script src="./rafts.js?v=198"></script>
@@ -2172,9 +2187,9 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./commons.js?v=267"></script>
 <script src="./village-doors.js?v=266"></script>
 <script src="./camp.js?v=274"></script>
-<script src="./controller.js?v=272"></script>
+<script src="./controller.js?v=277"></script>
 <script src="./admin.js?v=179"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=271"></script><script src="./traffic.js?v=144"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=271"></script><script src="./trail.js?v=274"></script><script src="./giants.js?v=258"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./spawn.js?v=269"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=270"></script><script src="./workbench.js?v=267"></script><script src="./play.js?v=271"></script><script src="./flood.js?v=272"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=272"></script>
+<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=271"></script><script src="./traffic.js?v=144"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=271"></script><script src="./marksman.js?v=277"></script><script src="./trail.js?v=277"></script><script src="./giants.js?v=277"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./spawn.js?v=269"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=270"></script><script src="./workbench.js?v=267"></script><script src="./play.js?v=271"></script><script src="./flood.js?v=272"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=272"></script>
 <script src="./rest-shapes.js?v=233"></script><script src="./field-items.js?v=272"></script>
 <script src="./submarine.js?v=171"></script>
 <script src="./bodies.js?v=236"></script><script src="./buggy.js?v=271"></script><script src="./parkour.js?v=271"></script>

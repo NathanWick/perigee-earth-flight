@@ -1,5 +1,13 @@
 // Vertex spans refer to the last displayed frame, so a moving animal can
 // be selected even if it has since changed direction. No second render pass.
+// How far a drawn rifle looks, or 0. Rigs normally shrink away and stop at
+// their own range. Through a sight they stand at full size to the end.
+namespace wildlifeView {
+float sightReach;
+bool hunting(){return sightReach>0&&!surveyView;}
+float rigRange(float usual){return hunting()?mx(usual,sightReach):usual;}
+float rigSize(float end,float start,float d){return hunting()?1:sm(end,start,d);}
+}
 namespace bonds {
 constexpr int MAX=4096;
 float pets[MAX+1][16],*active;
@@ -19,8 +27,8 @@ bool extended=false;
 bool wide(){return extended||params[254];}
 float detail(){
  if(!params[254]||count-dynamicBase>560000)return detailScale;
- float zoom=mn(6,1.235f/mx(.2f,params[6]));
- return mx(detailScale,zoom*mix(1,1.7f,sm(1,6,zoom)));
+ float zoom=mn(25,1.235f/mx(.04f,params[6]));
+ return mx(detailScale,zoom*(1+.7f*sm(1,6,zoom)*sm(16,8,zoom)));
 }
 API(wideWild) void wideWild(int v){extended=v;}
 API(revive) void revive(U id);
