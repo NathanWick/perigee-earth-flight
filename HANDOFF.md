@@ -902,6 +902,33 @@ Test the browser from an isolated profile. Run `node source/test-cabin.mjs`, `no
 
 Regenerate the catchments only from the original 262,067-segment survey in `a4f8957:public/drainage.bin`. Follow the header in `source/mountain-runoff.py` and rebuild the surface module. Use `source/junctions.py` with the 2024 Census TIGER/Line Maricopa County roads ZIP for the signs. Keep the drainage table, direction bits, chart texture layout and saved reach mapping in sync.
 
+## Weight, crashes and loose parts
+
+Vehicles use real numbers: mass, power, top speed and grip are in `specs` in
+public/buggy.js. Pulling, braking and cornering share one grip budget, and
+every fall uses `physicalBodies.gravity()`. `physicalBodies.pull` scales it (1
+is real, .165 turns Earth into the Moon), so a game can choose its own. The
+Settings button Vehicle gravity uses the same value.
+
+`meet()` in buggy.js decides what happens at something fixed. `trunkHold`
+gives the strength of a trunk from the cube of its width. A vehicle that can
+break it fells the tree through `fieldcraft.ramTree`, which writes the axe's own
+record and plays the axe's own fall. `vehiclesFell` in camp.js holds this back
+until Nathan agrees to save those trees; until then they only shake. Anything stronger folds the bodywork over
+a few hundredths of a second. `fells` in a spec multiplies the reach of a
+machine such as the tractor. A new vehicle, a motorcycle for example, needs
+only its own spec.
+
+public/crumple.js holds the dents: a coarse cage around the body whose points
+get pushed in. source/crumple.h moves every panel with the cage and leaves out
+parts that broke off. `dentCage` has slot 0 for the driven vehicle and one per
+parked row. Damage lasts for the session and is not in the save format.
+
+public/pieces.js is the general way to turn one thing into several: `split` and
+`launch` give a parent's motion to free bodies, and `born` turns a piece into
+another actor once it lies still. source/pieces.h draws them. Add a shape to
+both files. source/test-crashes.mjs holds the real-world limits.
+
 ## Run locally
 
 Use Node.js 22.13+ and npm. The export was checked with Node 24. Run these from the repository root.

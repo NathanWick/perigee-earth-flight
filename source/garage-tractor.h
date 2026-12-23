@@ -57,7 +57,8 @@ void tractor(const Rig &g,bool front,bool leveler=false){
  }
  // Sink the bonnet in the driver's view to keep the wheel and dials clear.
  auto hood=k;if(cabin)hood.o=hood.o-k.u*.13f;
- bonnet.draw(hood,[&](int i,int j)->const Finish*{return j==4&&i>1?&black:j==3&&i>2?&stripe:&paint;});
+ if(crumple::gone(crumple::Hood)){bay(g,1.4f,1.42f,.8f,.38f);g.pipe(g.at(.75f,0,1.3f),g.at(2.1f,0,1.24f),.17f,iron,9);}
+ else bonnet.draw(hood,[&](int i,int j)->const Finish*{return j==4&&i>1?&black:j==3&&i>2?&stripe:&paint;});
  // Grille and lamps in one dark face.
  g.band(2.442f,.36f,.98f,1.41f,-.0f,black);
  if(fine)for(int j=0;j<6;j++)g.box(2.45f,0,1.03f+.047f*j,.008f,.22f,.009f,dark);
