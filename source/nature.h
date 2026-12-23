@@ -140,7 +140,14 @@ Routine route(int t,Site p,float time){
  auto a=all[t];
  float daylight=params[170]?params[173]:sin1(time*TAU/240+.45f),shift=.15f*(rand1(p.id)-.5f);
  if(climate::enabled&&climate::solarHeight<=1)daylight=climate::solarHeight;
- float awake=a.active==night?sm(.25f,-.49f,daylight+shift):a.active==day?sm(-.27f,.45f,daylight+shift):a.active==dawn?sm(.88f,.28f,ab(daylight+shift)):1;
+ auto wakes=[&](float sun){
+  sun+=shift;
+  return a.active==night?sm(.25f,-.49f,sun):a.active==day?sm(-.27f,.45f,sun):a.active==dawn?sm(.88f,.28f,ab(sun)):1;
+ };
+ float awake=wakes(daylight);
+ // Under a fixed noon sky the animals you can see in the sun are up.
+ // Night animals still come out by the real clock.
+ if(climate::enabled&&climate::shownHeight<=1)awake=mx(awake,wakes(climate::shownHeight));
  // Flight and foraging contract in cold weather, especially for
  // pollinators. Aquatic species are buffered by their water column.
  if(climate::enabled){
@@ -177,6 +184,25 @@ void minds::clearHabits(){
  memset(thirst::fires,0,sizeof thirst::fires);
  memset(cache,0,sizeof cache);
  last=-10;
+}
+// Move the zero of the engine clock and carry every remembered moment with
+// it, so no animal forgets its place, its needs or who frightened it.
+API(clockBase) void clockBase(double start){
+ using namespace minds;
+ const float by=float(bonds::clockStart-start);
+ if(!by)return;
+ bonds::clockStart=start;bonds::shift(by);social::shift(by);last+=by;
+ float Agent::*moments[]={&Agent::stamp,&Agent::next,&Agent::until,&Agent::safe,&Agent::winded,&Agent::avoid,&Agent::detourUntil,
+  &Agent::panic,&Agent::shock,&Agent::avoidUntil,&Agent::chargeUntil,&Agent::search,&Agent::shoreCheck,&Agent::retryAfter,
+  &Agent::progressAt,&Agent::attendUntil,&Agent::lived,&Agent::drinkAt,&Agent::eatAt,&Agent::glanceAt};
+ for(auto &o:cache)if(o.id){
+  for(auto field:moments)o.*field+=by;
+  // Zero means never.
+  if(o.lastBite)o.lastBite+=by;
+  if(o.lastSip)o.lastSip+=by;
+ }
+ for(auto &a:thirst::ranges)a.at+=by;
+ for(auto &f:thirst::fires)f.until+=by;
 }
 API(scout) void scout(int t,float time){
  if(!territory(t))return;

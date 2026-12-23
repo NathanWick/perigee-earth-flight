@@ -16,6 +16,10 @@
 - Solo worlds with edits inside the footprint get the city on a second site. `perigee.cityLot` stores the choice once and travels with the world file. Shared worlds always use the first site. The old town's pad at `lots[1]` stays graded, since people may have built beside it.
 - The dragon from build 236 stands in the middle of the new Clock Square. `perch` in `public/commons.js` gives it a small site of its own there. Keep the middle 36 m of the square clear.
 - Run `node source/test-metro.mjs`. It walks sampled buildings of every kind, rides a lift, drives both kinds of street and checks a blast.
+- The engine clock `T` is single precision. After hours of play or a fast flight the game clock grew so large that one frame no longer registered, and every animal stood still, even when struck. `engineClock` in `public/alpine.js` now hands the engine a clock that starts again every 15,360 s (64 territory rounds, the same for a whole crew), and `clockBase` in `source/nature.h` moves every remembered moment with it. A new absolute time in `minds::Agent` belongs in that list. Pass game time to the engine as a double and subtract `bonds::clockStart`, as `defeat` does. `s.time` and the save format are unchanged.
+- Under Always day, animals follow the sun on screen as well as the real one (`shownLight`), so day animals no longer sleep in full light. Night animals keep their real hours.
+- A crew mate who pauses or hides the tab stops leading the shared animals (`beat`, `leading` in `public/session.js`, `ticked` in `public/coop.js`).
+- Village residents take short walks around their post (`stroll`) and run from a blow to one of them, or to an animal within 14 m. The Threat response trial still adds sentinels, aiming and longer sight. Run `node source/test-still-herds.mjs`.
 
 ## Build 240
 

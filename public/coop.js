@@ -169,7 +169,7 @@ async function syncCrew(seq){
    const a=item.state,id=item.id,old=peers.get(id)
    if(!validBody(a[0])||Math.abs(a[1])>Math.PI/2||Math.abs(a[2])>Math.PI||a[3]<0||a[3]>1e9||a[6]>1e10||a[6]<0||a[7]<0||a[7]>1e9)continue
    ids.add(id)
-   if(!old||old.stamp!==data.now-item.age)peers.set(id,{a,from:old?.a||a,at:now,stamp:data.now-item.age,group:old?.group,strides:old?.strides})
+   if(!old||old.stamp!==data.now-item.age)peers.set(id,{a,from:old?.a||a,at:now,ticked:old&&old.a[7]===a[7]?old.ticked:now,stamp:data.now-item.age,group:old?.group,strides:old?.strides})
   }
   for(const id of peers.keys())if(!ids.has(id))peers.delete(id)
   globalThis.account?.meet([...ids])
