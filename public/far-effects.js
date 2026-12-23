@@ -14,6 +14,9 @@ globalThis.farEffects=(()=>{
   const rows=[[cd,sd*sp,-sd*cp],[-st*sd,st*cd*sp+ct*cp,-st*cd*cp+ct*sp],[ct*sd,st*cp-ct*cd*sp,st*sp+ct*cd*cp]]
   return near?rows.map((r,i)=>r.map((v,j)=>v+((i===j)-v)*near)):rows
  }
+ // Bombs and asteroids of God mode, and the test at sea in the Pacific.
+ const blasts=()=>[...globalThis.worldEvents?.blasts?.()||[],...globalThis.crossroads?.blasts?.()||[]]
+ const reach=b=>b.sea?b.size:b.cap
  const turn=(m,v)=>m.map(r=>r[0]*v[0]+r[1]*v[1]+r[2]*v[2])
  const eyeOf=p=>p.h<8200&&typeof alpine!=='undefined'?(p.anchor??alpine.height(p))*ramp(8200,4750,p.h):0
  // Points of light: fireballs, asteroids on the way in and burning ground. `grain` is what
@@ -66,7 +69,7 @@ globalThis.farEffects=(()=>{
  }
  // Without WebGL the globe is painted. The cloud is then a few soft cards.
  function mushrooms(add){
-  for(const q of globalThis.worldEvents?.blasts?.()||[]){
+  for(const q of blasts()){
    if(q.time<0)continue
    const b=blastModel.shape(q),fade=b.fade*.8
    for(let i=0;i<5;i++)add('fallout',q.x,q.y,q.z+b.rise*i/5,b.cap*(.22+.05*i),fade*.7,1,i)
@@ -77,7 +80,7 @@ globalThis.farEffects=(()=>{
   if(!seen(p)||!globalThis.atmosphere?.offset)return
   const eye=eyeOf(p)
   ctx.save();ctx.globalCompositeOperation='lighter'
-  for(const [x,y,z,r,red,green,blue,least] of [...flames(p,p.h*p.fov/h),...beacons(p,globalThis.worldEvents?.blasts?.()||[])]){
+  for(const [x,y,z,r,red,green,blue,least] of [...flames(p,p.h*p.fov/h),...beacons(p,blasts())]){
    const v=atmosphere.offset(p,x,y,z,eye)
    if(!v)continue
    const [a,b,d]=p.basis.map(k=>k[0]*v[0]+k[1]*v[1]+k[2]*v[2]),k=h/(p.fov*d),size=Math.min(2*h,Math.max(least,r*k)),u=w/2+a*k,t=h/2-b*k
@@ -109,12 +112,12 @@ globalThis.farEffects=(()=>{
    try{
     spark??=light()
     if(volume===null)volume=globalThis.blastPass?.(gl,small,true)||false
-    if(volume)volume.warm(earthBoot.state.level)
+    if(volume)volume.warm(earthBoot.state.level,!!blasts()[0]?.sea)
    }catch(error){failed=true;console.warn('Far effects',error)}
   }
   function draw(p,w,h){
    if(failed||!seen(p)||typeof alpine==='undefined'||alpine.weight(p)===1||!globalThis.atmosphere?.offset)return
-   const all=globalThis.worldEvents?.blasts?.()||[],m=engine(),fires=flames(p,p.h*p.fov/h)
+   const all=blasts(),m=engine(),fires=flames(p,p.h*p.fov/h)
    if(!m||!all.length&&!fires.length)return
    const saved=units.map(i=>{gl.activeTexture(gl.TEXTURE0+i);return kinds.map(([,name])=>gl.getParameter(name))})
    warm()
@@ -124,9 +127,9 @@ globalThis.farEffects=(()=>{
    const clouds=[]
    for(const q of all){
     if(q.time<0||!volume||volume.failed)continue
-    const b=blastModel.shape(q),v=atmosphere.offset(p,q.x,q.y,q.z,eye,b.rise+b.cap)
+    const b=blastModel.shape(q),v=atmosphere.offset(p,q.x,q.y,q.z,eye,b.rise+reach(b))
     if(!v)continue
-    const away=Math.hypot(...v),pixels=b.cap*h/(p.fov*away)
+    const away=Math.hypot(...v),pixels=reach(b)*h/(p.fov*away)
     if(pixels<.8)continue
     const turned=frame(p,q.x,q.y),base=turn(turned,v)
     q.at=base

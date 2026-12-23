@@ -4,7 +4,7 @@ float force(){return params[244]?sat((params[244]-1)*.25f):.5f;}
 float pulse(){return params[245];}
 // Horizontal air speed and upward acceleration. The footprint is the
 // rendered funnel, with a quieter eye and a broader inflow at high grade.
-V gust(float x,float y,float h){
+V funnelWind(float x,float y,float h){
  if(params[134]!=6||h>110||h< -1)return {};
  float dx=params[136]-x,dy=params[137]-y,g=force();
  float span=27+g*49,r2=dx*dx+dy*dy;
@@ -13,6 +13,64 @@ V gust(float x,float y,float h){
  float swirl=(8+g*26)*a/d,pull=(4+12*g)*a/d;
  float lift=(9+32*g)*sm(span*.64f,2,d)*sm(30+g*46,5,h);
  return {dx*pull+dy*swirl,dy*pull-dx*swirl,lift};
+}
+// Blast waves, written by public/shockwave.js. A wave is a front that leaves
+// the burst at the speed of sound. The air behind it rushes outward, dies
+// down and flows back a little. Strength counts distance in crater radii.
+struct Shock{float x,y,burst,r,age;};
+struct {float count;Shock wave[8];} shocks;
+API(shockData) float* shockData(){return &shocks.count;}
+bool blowing(){return params[134]==6||shocks.count>0;}
+constexpr float soundSpeed=343;
+float shockPeak(float r,float d){float k=mx(.5f,d/r);return mx(0,mn(110,250/(k*root(root(k))))-2);}
+float shockPush(float r,float d){return mn(3.5f,.35f+.0011f*r+.00012f*d);}
+V shockWind(float x,float y,float h){
+ V sum={};
+ for(int i=0;i<int(shocks.count);i++){
+  auto &w=shocks.wave[i];
+  float dx=x-w.x,dy=y-w.y,dz=h-w.burst,d=mx(1,root(dx*dx+dy*dy+dz*dz));
+  float t=w.age-d/soundSpeed,span=shockPush(w.r,d);
+  if(t<=0||t>=4*span)continue;
+  float top=shockPeak(w.r,d),u=t/span;
+  float along=u<1?(1-u)/(1+1.2f*u+.72f*u*u):-.06f*sin1(PI*(u-1)/3);
+  // The front also lifts what stands loose, for its first quarter.
+  float lift=u<.5f?.45f*sm(.5f,0,u):0;
+  sum=sum+V{dx/d*along,dy/d*along,lift}*top;
+ }
+ return sum;
+}
+V gust(float x,float y,float h){
+ V air=funnelWind(x,y,h);
+ return shocks.count>0?air+shockWind(x,y,h):air;
+}
+// How far a tree or stem leans at a place, in radians, and which way. It is
+// thrown over with the front, springs back past upright and settles. After a
+// violent one it needs a while to straighten. The surface shader in
+// public/alpine.js repeats this.
+V shockLean(float x,float y){
+ V sum={};
+ for(int i=0;i<int(shocks.count);i++){
+  auto &w=shocks.wave[i];
+  float dx=x-w.x,dy=y-w.y,d=mx(1,root(dx*dx+dy*dy+w.burst*w.burst)),t=w.age-d/soundSpeed;
+  if(t<=0||t>45)continue;
+  float top=shockPeak(w.r,d),hold=.5f+1.5f*shockPush(w.r,d);
+  float over=mx(0,t-.8f*hold),a=sq(t/hold);
+  float swing=sm(0,.28f,t)*(1/(1+a+.5f*a*a+.17f*a*a*a)+.3f*sat((top-30)/60)/(1+t*t*.004f))*sm(45,30,t)
+    -.3f*sin1(mn(2.1f*over,60.f))/(1+over*over*.35f);
+  float flat=mx(1,root(dx*dx+dy*dy));
+  sum=sum+V{dx/flat,dy/flat,0}*(1.2f*top/(top+38)*swing);
+ }
+ return sum;
+}
+// Whether anything near the eye still sways. The software renderer keeps its
+// last picture, or a retained forest, unless this says otherwise.
+bool swaying(){
+ for(int i=0;i<int(shocks.count);i++){
+  auto &w=shocks.wave[i];
+  float d=root(sq(X-w.x)+sq(Y-w.y)),t=w.age-(d-250)/soundSpeed;
+  if(t>0&&t<14&&shockPeak(w.r,d)>3)return true;
+ }
+ return false;
 }
 V flow;
 API(windAt) V* windAt(float x,float y,float height){

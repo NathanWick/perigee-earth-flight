@@ -661,6 +661,7 @@ function expeditionHUD(){
  }
  else if(s.riding)$('zone').textContent='Riding · '+(s.riding.animal.name||species[s.riding.animal.type])
  buggy.levelCard?.()
+ globalThis.tripGuide?.update()
  const airborne=!!(foot&&s.wings)
  $('altLabel').textContent=airborne?'Height':foot?'Ship range':'Altitude'
  const lower=airborne||s.riding?'Down':s.ducking?'Stand':'Crouch',dive=$('diveSwitches')

@@ -123,6 +123,7 @@ float depth(double x,double y){
   }
   d=mix(d,bed,sm(reach,i==4?11000:i==1?160:250,r));
  }
+ if(atoll::near(x,y,9000))d=atoll::depth(x,y,d);
  return mx(0,mn(11000,d))*sm(.12f,.004f,coast);
 }
 float floor(double x,double y){return -depth(x,y);}

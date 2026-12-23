@@ -170,6 +170,18 @@ const buggy=(()=>{
    }
   }
  }
+ // A blast front shoves each vehicle once as it passes. Light ones slide
+ // away or roll over, a tractor barely rocks.
+ function blast(){
+  for(const q of s.rover&&!fleet().includes(s)?[s,...fleet()]:fleet()){
+   const spec=specs[q.rover.kind]
+   if(!spec||q.rover.sub)continue
+   const [x,y]=alpine.local(q),w=globalThis.shockwave.crossed(x,y,q.jump||0)
+   if(!w)continue
+   shove(q,w.nx,w.ny,Math.min(13*spec.mass,1.3*w.wind*w.wind*w.time),x,y,q.rover.z+1.1,.5)
+   q.v=Math.hypot(q.east,q.north) // A driven one at rest would hold its brakes.
+  }
+ }
  function displayFleet(m,x,y){
   if(!m.parkedRigs)return
   const data=new Float32Array(m.memory.buffer,m.parkedRigs(),1+27*12)
@@ -1258,7 +1270,7 @@ const buggy=(()=>{
   }
   // Frame the direction of travel during a drift. Free-look never steers.
   if(!sport)q.yaw+=(input.look||0)*dt*2.6
-  if((sport||!input.look)&&(q.v>.35||!q.third)){
+  if((sport||!input.look&&!(b.gaze>0))&&(q.v>.35||!q.third)){
    const desired=b.heading+limit(Math.atan2(lateral,Math.max(5,speed))*.48,-.5,.5)
    q.yaw+=steerAngle(desired-q.yaw)*(1-Math.exp(-dt*(q.third?sport?8:5:18)))
   }
@@ -1282,5 +1294,5 @@ const buggy=(()=>{
   pilot[25]=b.roadster||b.toppled?b.rollAngle:0
   pilot[26]=b.roadster?b.pitchAngle:0
  }
- return {bodies,sight,obstruct,block,hull:hullOf,toggle,drive,nearby,board,coast,displayFleet,snapshot,validate,restore,label,pose,setGrapple,plow,guide,levelCard,levelPad,levelKey,matchGround,nudgeHeight}
+ return {bodies,sight,obstruct,block,hull:hullOf,toggle,drive,nearby,board,coast,blast,displayFleet,snapshot,validate,restore,label,pose,setGrapple,plow,guide,levelCard,levelPad,levelKey,matchGround,nudgeHeight}
 })()

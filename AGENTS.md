@@ -7,4 +7,6 @@
 5. **Respect the player's world and controls.** Preserve old saves and builds. Give world-changing actions deliberate controls, visible state and a clear exit. Check keyboard, controller and touch where supported.
 6. **Prove the behavior.** Turn reported bugs into repeatable tests. Exercise the real engine in an isolated world, including an analogous location, a boundary case and save/reload where relevant. Verify both simulated results and visible output from player viewpoints. Record unverified cases honestly.
 
+7. **Give abilities to everyone.** The engine is a playground for worlds, and each game is played inside it. A feature asked for one character, tree or object becomes a property of all of them. Characters are data in `public/characters.js`; what they can do lives once in `public/trail.js`. See [Characters](docs/characters.md) before adding a person, a trait or an ability.
+
 For water changes, see [Water QA](WATER_QA.md) and run `npm run test:water` against the rebuilt engine. Run the general regression suite before releasing.
