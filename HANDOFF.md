@@ -1,5 +1,15 @@
 # No Man’s Craft
 
+## Build 282 · Saturday Corners, the five towns
+
+- `source/townland.h` shapes one 348 m pad (ground patches, ponds, lasting snow). `public/townland.js` builds the towns on it, and `public/townsfolk.js` lists who lives there through `characters.add`. Trees come from `groundsTree`, so they chop, burn and spread fire like all others.
+- Names, buildings and people are our own inventions. The shows only set the mood. Keep it that way: the site is public.
+- `perigee.townLot` saves the site a world got: 0 first, 1 second, 2 none. A world with builds on the ground moves on to the next. Never move the first site.
+- Rooms: key character 16 is `0` to `3` when the room has the towns. Older rooms keep their ground.
+- `Dome` and `Cone` are new structure styles for anything built with `groundsMember`.
+- A pet can have a `coat`, any color, saved as the sixth field of its row. Friends in a room see its plain color.
+- Test: `source/test-townland.mjs`.
+
 ## Start here · Build 281
 
 - Everyone who can be met is one entry in `public/characters.js`: home, look, traits and lines. What they do lives once in `live()` in `public/trail.js` and reads traits, never a name or a kind. Read `docs/characters.md` before adding a person or an ability. Run `node source/test-characters.mjs`.
@@ -25,6 +35,14 @@
 - A dev world lives in memory only, and arriving on another planet reloads the page. `fieldStorage` in `public/world-vault.js` carries it over that one reload in session storage. A normal refresh still resets it.
 - Pinecrest's doors and furniture: see “Pinecrest's houses” below.
 - The torch is never restored lit. `toolTorch` in `camp.js` lights it for the torch slot and puts it away with the next tool; its own button (`toggle`) keeps it beside any tool.
+
+## Build 279 · What every event is doing
+
+- `public/event-atlas.js` gathers all running events into one list and draws every view of them: the list and card on the map (`tick`, `fill`), the marks and arrows on both maps (`marks`) and the card on the diagnostics tool (`near`, `#eventNear` in `phone.js`). A new kind of event belongs in `event-watch.js` first and then in the atlas. Never write a second description elsewhere.
+- Cost is measured and never estimated. Scripts charge their own time with `eventAtlas.charge(kind, ms)`. The engine times its water by Pause switch in `source/water-cost.h`, using the page's clock lent through the function table (`--export-table` in `source/forge.sh`). Impact 100 is one whole frame of 16.7 ms. Graphics card time is not included, and the score's tooltip says so.
+- Time left is always an estimate and says "about". `source/water-news.h` gives each moving body of water its place, direction, volume and flow; the time left comes from how fast its flow falls. Nothing about events is stored in saves: start time comes from what the save already holds, or from when this session first saw it.
+- Next event is N, or RB on a controller, and only while the map is in map mode. In edit mode those keys keep their old use.
+- Run `node source/test-event-atlas.mjs`, `node source/test-event-watch.mjs` and `node source/test-flood-soil.mjs`.
 
 ## Build 275 · Smoke, fallout and storms last 10 to 30 minutes
 
@@ -314,7 +332,7 @@
 
 - `GET /api/version` returns the live build and its newest changelog title, read from the newest `data-release` entry in the shell (`worker/release.js`). Every release needs its own entry at the top of What’s new; `source/test-game-update.mjs` fails when a file is stamped newer than that entry. No database. `public/game-update.js` asks every five minutes while the page is visible, shows `#updateNotice` during play at most once an hour, and keeps `#updateButton` in the main menu until the refresh. It never reloads by itself. Call `gameUpdate.refresh()` for any other refresh.
 - `worlds.settle()` saves on this device, stops later writes, then `account.finish()` waits for the online copy. An upload cut off by a reload could still land, and the next start would then treat this device's save as an older rival and keep a spare. Solo waits at most 8 s for the network. Guests in `/world`, invited rooms and temporary worlds get a warning and a second press. Run `node source/test-game-update.mjs`.
-- `public/fix-desk.js` is the owner's fix request screen: Tell Claude on the quick wheel, a row in the main menu and F7. The controls stay hidden until the computer is linked under Dev lab. `picture()` composites the canvases in the frame it draws, and `describe()` adds the spot, view, build and recent script errors. Speech uses the browser's own recognition. Picking Tell Claude on the quick wheel calls `talk()`, which keeps the wheel up, shows the words in `#fixVoice` and sends after 4 seconds of quiet. `hear()` drives the microphone sign from the browser's own `audiostart`, `speechstart` and `end` events, restarts a session the browser ends early, and waits up to 1.8 seconds for the last words before a note is sent. While `fixDesk.talking` is set, controller.js gives it every button and flight.js mutes the game. A blocked microphone or a failed send keeps the words for the full screen.
+- `public/fix-desk.js` is the owner's fix request screen: Tell Claude on the quick wheel, a row in the main menu and F7. The controls stay hidden until the computer is linked under Dev lab. `picture()` composites the canvases in the frame it draws, and `describe()` adds the spot, view, build and recent script errors. Speech uses the browser's own recognition. Picking Tell Claude on the quick wheel calls `talk()`, which keeps the wheel up, shows the words in `#fixVoice` and never sends by itself: only the player sends or cancels it. `hear()` drives the microphone sign from the browser's own `audiostart`, `speechstart` and `end` events, restarts every session the browser ends, and waits up to 3 seconds for the last words before a note is sent. While `fixDesk.talking` is set, controller.js gives it every button and flight.js mutes the game. A blocked microphone, a failed send or anything that closes the wheel keeps the words as `draft`, and the next `talk()` or `open()` carries on from them. Run `node source/test-voice-notes.mjs`.
 - `worker/fixes.js` serves `/api/fix`. It stores requests in the `fix_` tables (`drizzle/0004_fix_requests.sql`, created on first use), then posts each note to the scheduled task address in `CLAUDE_FIRE_URL`. A failed delivery is retried from the game's own polling, at most once a minute. The secrets `CLAUDE_FIRE_TOKEN` and `FIX_PASSWORD` live in Cloudflare. Without both, or with a password under 12 characters, the endpoint answers 503.
 - Each request has its own key, an HMAC of its id. The link in a delivered note reads that request, and `{"action":"answer","id","key","state","text"}` replies to it. States are `working`, `question`, `live` and `closed`. Never put a link in a commit, pull request or issue. Run `node source/test-fixes.mjs`.
 

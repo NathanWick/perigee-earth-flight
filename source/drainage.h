@@ -52,6 +52,7 @@ namespace passage{extern bool relaxed;extern int frame;
 // the same event. Edits still route and still displace water at once.
 enum Pause {Channels=1,Regions=2,Waves=4,Rivers=8,Floods=16,Passages=32};
 int paused;
+#include "water-cost.h"
 namespace flood{extern int used;void rebed();bool discover(int,int);void rouse(float,float,float);void breach(const regions::Stroke &);}
 // Keep a compact footprint for inland edits. Only connected waterways
 // need a full hydraulic grid. Cutting into a dormant ditch wakes all of it.
@@ -499,8 +500,8 @@ API(flowCalendar) int flowCalendar(float seconds){
  update();
  flood::since+=seconds;
  ++passage::frame;
- if(!(paused&Regions))regional::step(seconds);
- if(!(paused&Rivers))reach::step(seconds);
+ if(!(paused&Regions)){cost::Timer timer(Regions);regional::step(seconds);}
+ if(!(paused&Rivers)){cost::Timer timer(Rivers);reach::step(seconds);}
  return regions::active;
 }
 // A calendar owes every tick. Out of credit, it keeps the time in hand and
@@ -514,16 +515,16 @@ int runFlow(float seconds,bool localOnly){
  if(!localOnly)flood::since+=mx(0,seconds); // A calendar adds its own.
  flood::ageSoil(mn(.35f,seconds));
  const bool waves=surge::active&&!(paused&Waves);
- if(waves&&seconds>0)surge::tick(mn(.35f,seconds));
+ if(waves&&seconds>0){cost::Timer timer(Waves);surge::tick(mn(.35f,seconds));}
  if(!localOnly){
-  if(!(paused&Regions))regional::step(mn(.35f,mx(0,seconds)));
-  if(!(paused&Rivers))reach::step(mn(.35f,mx(0,seconds)));
+  if(!(paused&Regions)){cost::Timer timer(Regions);regional::step(mn(.35f,mx(0,seconds)));}
+  if(!(paused&Rivers)){cost::Timer timer(Rivers);reach::step(mn(.35f,mx(0,seconds)));}
  }
  // One fixed clock for every connected channel. Even when a slow
  // frame spans multiple ticks, an opening exchanges water each tick,
  // before the next one can read either side. Keep sleeping cells idle.
  if(!localOnly)++passage::frame;
- passage::refresh();
+ {cost::Timer timer(Passages);passage::refresh();}
  if(flood::used&&flood::lastEdit!=revision){
   if(!flood::distantEdit())flood::wake();
   flood::lastEdit=revision;
@@ -541,14 +542,15 @@ int runFlow(float seconds,bool localOnly){
   const bool fresh=!flood::busy(),owed=localOnly&&spread();
   if(owed&&!flood::ready()){held=true;break;}
   if(fresh)scope::begin();
-  if(spread()&&flood::ready()){flood::awake=flood::tick();stored=false;++epoch;}
+  if(spread()&&flood::ready()){cost::Timer timer(Floods);flood::awake=flood::tick();stored=false;++epoch;}
   if(owed&&flood::busy()){held=true;break;}
   remainder=mx(0,remainder-dt);
   const bool sampling=scope::recording;
   scope::recording=sampling&&fresh;
-  if(!(paused&Passages))passage::tick();
+  if(!(paused&Passages)){cost::Timer timer(Passages);passage::tick();}
   scope::recording=sampling&&flood::busy();
   if(!surface())continue;
+  cost::Timer timer(Channels);
   bool changed=river::lake::previous>0||river::lake::filling();
   river::lake::tick(dt);
   for(int j=0;j<movingCount;j++){
