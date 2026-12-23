@@ -89,7 +89,7 @@ frame()
 game.forge.workShovel('Dig',false)
 assert.deepEqual(JSON.parse(data.get('pg10:solo')).at(-1).slice(1),[0,-35,-35,32])
 assert.equal(game.forge.fragments(game.s),10)
-const chips=new Float32Array(wasm.memory.buffer,wasm.chips(),60)
+const chips=new Float64Array(wasm.memory.buffer,wasm.chips(),60)
 assert(Math.abs(chips[1]-(-36+1.72/Math.tan(1.05)))<.002)
 assert(Math.abs(chips[2]-.04)<.002)
 for(const [mode,sign] of [['Dig',-1],['Fill',1]]){

@@ -46,13 +46,6 @@ float perch(int type,U id){
  return (a==lives::nest||a==lives::roost||a==lives::hive)?1.42f:0.f;
 }
 
-// A shelter stands at its own chart address, not at the fractional offset
-// that the last animal left behind.
-struct Site {
- LocalRig rig;V tail=modelTail;
- Site(){modelTail={};}
- ~Site(){modelTail=tail;}
-};
 void draw(int type,float x,float y,U id,float k){
  auto home=lives::all[type].home;
  if(home==lives::shoal||(home==lives::range&&lives::all[type].area==9)||sq(x-X)+sq(y-Y)>55*55||modified(fl(x),fl(y))||count>vertexLimit-20000)return;
@@ -65,9 +58,7 @@ void draw(int type,float x,float y,U id,float k){
  bool perched=perch(type,id)>0;
  if(livesInTree(type)&&!perched)return;
  float size=f*(perched?1.f:mn(1.6f,mx(.61f,.48f+.59f*k))*(.92f+.15f*rand1(id+47)));
- // Shape the shelter in metres around the eye. Corners rounded to planet
- // coordinates are up to 2 m apart, which squashes a den into a flat slab.
- Site site;
+ Placed site;
  if(grove::bend)grove::pivot=grove::pivot+(site.rig.oldTile-modelTile);
  space({x,y,z},TAU*rand1(id+401),size,d);
  int n=near?7:5;

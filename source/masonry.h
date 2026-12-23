@@ -216,15 +216,16 @@ void masonry(){
 
 // Transient chips get the same perspective and depth test as the rest
 // of the scene. The browser supplies ballistic centres and rotation.
-struct Chip {float x,y,z,size,angle,tone;};
+struct Chip {double x,y,z,size,angle,tone;};
 Chip chips[192];
 API(chips) Chip* chipData(){return chips;}
 void rubble(){
+ Placed site;
  for(int i=0;i<params[122]&&i<192;i++){
   auto &b=chips[i];
   float c=cos1(b.angle),s=sin1(b.angle),k=b.size*.5f;
   V x={c*k,s*k,0},y={-s*c*k,c*c*k,s*k},z={s*s*k,-s*c*k,c*k};
-  V p={b.x,b.y,b.z},v[8];
+  V p=site.at(b.x,b.y,b.z),v[8];
   for(int j=0;j<8;j++)v[j]=p+x*(j&1?1:-1)+y*(j&2?1:-1)+z*(j&4?1:-1);
   V color=rgb(b.tone==2?0xffbc43:b.tone==1?0xa17e5f:0x634733);
   auto side=[&](int a,int b,int c,int d,float l){
