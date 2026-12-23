@@ -12,6 +12,8 @@ struct Batch {
 };
 Batch batch[Size];
 Batch grove[grovePart::extra]; // the other forest parts, each at its own pose
+Batch timber[timberPart::extra]; // far timber, apart from Blocks
+int timberSize[timberPart::extra];
 int ranges[Size][2]; // -1 = retain, 0 vertices = remove this layer
 API(batches) int* rangesPtr(){return ranges[0];}
 float parked[16];
@@ -101,19 +103,23 @@ void draw(){
  const bool action=params[188]!=lastCut||params[255]!=lastFall||
   (params[188]&&(params[183]!=lastX||params[184]!=lastY));
  lastCut=params[188];lastFall=params[255];lastX=params[183];lastY=params[184];
+ // Far timber keeps its own pose. It joins the near layer again wherever
+ // another rule decides what is drawn: in flight, on the map and in rock.
+ static bool apart;
+ const bool split=gpu&&timberPart::enabled&&framewood::total&&!flightStream&&!surveyView&&!panorama&&!insideRock;
  // Expand the off-screen guard in proportion to altitude. A moving
  // camera still reprojects all resident geometry on every single frame.
  float stride=flightStream?mn(76,mx(1,h*.112f)):1;
  // A radial canopy needs no refresh when pitching up or down. Anchor
  // the batch to the eye and rebuild on travel, lighting or edits.
- const float distance[Size]={32*stride,1.55f*stride,insideRock?3.f:mn(12,1.68f*stride),
+ const float distance[Size]={32*stride,1.55f*stride,insideRock?3.f:split?1.9f:mn(12,1.68f*stride),
                              mn(12,2.25f*stride),mn(72,8.f+.105f*mx(0,h)),1.12f};
- const float angle[Size]={.15f,.129f,insideRock?.23f:.095f,.14f,.11f,.112f};
+ const float angle[Size]={.15f,.129f,insideRock?.23f:split?.12f:.095f,.14f,.11f,.112f};
  // Above the last fine water ring there is no time-driven pigment.
  // Wind is animated in the grass shader. Preserve the normal refresh
  // cadence for moving banks, lightning and the low-altitude glints.
  const float age[Size]={.29f,flightStream&&h>=680*detailScale?.85f:.26f,3,2,2,.45f};
- auto staleness=[&](int i,const Batch &b){
+ auto staleness=[&](int i,const Batch &b,bool far=false){
   V delta=geographic((eye-b.position)+(cameraTail-b.tail));
   float turn=root(mx(dot(front-b.direction,front-b.direction),dot(right-b.side,right-b.side)));
   // Large heading changes still rebase the projected coordinates.
@@ -123,9 +129,9 @@ void draw(){
   // A full local rock shell can turn through 360 degrees on the GPU.
   // No view-dependent clipping is baked into that buffer.
   bool dome=i==Blocks&&panorama;
-  float cost=dome?root(dot(delta,delta))/2.8f:mx(root(dot(delta,delta))/distance[i],(turn+spread)/angle[i]);
+  float cost=dome?root(dot(delta,delta))/2.8f:mx(root(dot(delta,delta))/(far?timberPart::travel:distance[i]),(turn+spread)/(far?timberPart::turn:angle[i]));
   if(!gpu)cost*=2;
-  if(!dome&&i!=Trees)cost=mx(cost,(T-b.time)/age[i]);
+  if(!dome&&i!=Trees)cost=mx(cost,(T-b.time)/(far?timberPart::life:age[i]));
   if(flightStream&&i==Land&&b.valid){
    // A change in ring count must update the fine centre at once.
    int level=0;
@@ -176,18 +182,52 @@ void draw(){
   if(cost>=1)urgent=true;
   if(cost>worst){worst=cost;next=i;}
  }
+ if(split!=apart){apart=split;batch[Blocks].valid=false;load[Blocks]=2;urgent=true;}
+ if(!split||!batch[Blocks].valid)for(auto &b:timber)b.valid=false;
  // Keep the transition between full houses and their distant shells
  // atomic. Both layers must use the same test origin.
  if(sanctuary::open()&&ab(X-280)<160&&ab(Y)<166&&
     (load[Blocks]>=1||load[Village]>=1||(!urgent&&(next==Blocks||next==Village)))){
   load[Blocks]=load[Village]=1;urgent=true;
  }
+ // Refresh one far part of the timber at a time, beside no other large layer
+ // unless it is overdue. It is written before the forest, which may fill the
+ // rest of the buffer.
+ auto farTimber=[&]{
+  float wait[timberPart::extra]={};int oldest=0;
+  if(split)for(int k=0;k<timberPart::extra;k++){
+   wait[k]=staleness(Blocks,timber[k],true);
+   if(wait[k]>wait[oldest])oldest=k;
+  }
+  bool busy=load[Trees]>=1||load[Grass]>=1||(!urgent&&next>=0);
+  for(int i=Land;i<Trees;i++)busy|=ranges[i][0]>=0&&ranges[i][1]>0;
+  for(int k=0;k<timberPart::extra;k++){
+   int *range=terrainBands::range[2+grovePart::extra+k];
+   if(!split){
+    if(timberSize[k]){range[0]=count;range[1]=timberSize[k]=0;}
+    continue;
+   }
+   if(wait[k]<1.25f&&(k!=oldest||wait[k]<(busy?1.f:.75f)))continue;
+   timber[k]={eye,cameraTail,front,right,hf,vf,T,wet,cloud,params[144],seasonKey(Blocks),params[134],params[245],chartEast,grove::star,revision,true};
+   float margin=1.25f*timberPart::turn*root(1+hf*hf+vf*vf),bound=mx(.54f,1-margin);
+   aspect=(hf+margin)/bound;viewScale=(vf+margin)/bound;guard=timberPart::travel*1.25f;
+   range[0]=count;timberPart::part=k+1;
+   const bool complete=framewood::draw();
+   timberPart::part=-1;
+   guard=0;aspect=hf;viewScale=vf;
+   // Every layer can be due in one frame. A part that finds no room keeps
+   // its last picture and goes first in the next frame.
+   if(!complete&&range[0]>CAP/4){count=range[0];range[0]=-1;timber[k].valid=false;continue;}
+   range[1]=timberSize[k]=count-range[0];
+  }
+ };
  // Static data and the dynamic tail occupy disjoint ranges in this frame.
  // The driver receives only the rebuilt ranges. It retains the other VBOs.
- int treeStart=count;
+ int treeStart=count,timberTotal=0;
  for(int i=0;i<Size;i++){
   if(i==Blocks&&checkOpening)continue;
   ranges[i][0]=-1;
+  if(i==Trees){farTimber();for(int n:timberSize)timberTotal+=n;}
   if(!gpu&&i==Grass)continue;
   if(hidden[i]){
    if(i==Trees){
@@ -225,7 +265,9 @@ void draw(){
    case Land: terrain(gpu);terrainAhead::refreshed(age[Land],distance[Land]);break;
    case Blocks:
     if(panorama)guard=130;
+    timberPart::part=split?0:-1;
     masonry();
+    timberPart::part=-1;
     break;
    case Village: keeps::draw();rooms::draw();sanctuary::galleries();commons::draw();farmland::rowsDraw();highways::draw();winter::square();break;
    case Trees:
@@ -233,7 +275,7 @@ void draw(){
     if(gpu)vertexLimit=CAP+groveBudget;
     // Reserve distant trees even beside dense buildings. Use retained
     // layer lengths so a cache hit cannot change the forest allowance.
-    forestScene(gpu?int(485000+15000*treeScale()-mn(244000,.8f*(ranges[Blocks][1]+ranges[Village][1])))/parts:groveBudget);
+    forestScene(gpu?int(485000+15000*treeScale()-mn(244000,.8f*(ranges[Blocks][1]+timberTotal+ranges[Village][1])))/parts:groveBudget);
     cachedGrove=false;walkTrees::collecting=false;
     // Leave space for the wind layer even on simultaneous rebuilds.
     if(gpu)vertexLimit=CAP+mn(groveBudget,count-treeStart);
