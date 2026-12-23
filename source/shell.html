@@ -9,18 +9,18 @@
 <link rel="preload" as="image" href="./no-mans-craft.webp">
 <link rel="stylesheet" href="./app.css?v=285">
 <link rel="stylesheet" href="./camp.css?v=246">
-<link rel="stylesheet" href="./catalog.css?v=271">
+<link rel="stylesheet" href="./catalog.css?v=288">
 <link rel="stylesheet" href="./fieldguide.css?v=110">
 <link rel="stylesheet" href="./flood.css?v=207">
 <link rel="stylesheet" href="./sandbox.css?v=178">
-<link rel="stylesheet" href="./play.css?v=281">
+<link rel="stylesheet" href="./play.css?v=290">
 <link rel="stylesheet" href="./sanctuary.css?v=283">
 <link rel="stylesheet" href="./gallery.css?v=253"><link rel="stylesheet" href="./navigation.css?v=283"><link rel="stylesheet" href="./workbench.css?v=271">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=286">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=295">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin?v=117">
 <link rel="stylesheet" href="./worlds.css?v=237">
 <link rel="stylesheet" href="./fix-desk.css?v=280">
-<link rel="stylesheet" href="./god.css?v=285">
+<link rel="stylesheet" href="./god.css?v=288">
 <link rel="stylesheet" href="./field-guide.css?v=171">
 <link rel="stylesheet" href="./gear.css?v=171">
 <link rel="stylesheet" href="./kits.css?v=283">
@@ -620,13 +620,45 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
+  <article data-release="295">
+   <h3>What you build grows old with the world</h3>
+   <p>Signs, cabins and everything else you make from wood now remember the day you built them. They turn silver grey over the years and gather a little moss, but they never fall apart. What you built before today starts aging now.</p>
+   <h3>Rivers move in new worlds</h3>
+   <p>Start a new world and its river bends slowly travel along their valleys. Skip ahead a century or two and look at the same spot again. Worlds you already have keep their rivers exactly where they are.</p>
+  </article>
+  <article data-release="292">
+   <h3>Watch the new trailer</h3>
+   <p>A two minute film of the game is at the top of nomanscraft.com/homepage. Everything in it was filmed in the game: log cabins, caves, floods, forest fires, storms, Titans, the Moon and a very bad night in the city.</p>
+  </article>
+  <article data-release="291">
+   <h3>Vehicles float, fill up and sink</h3>
+   <p>No more invisible wall at the water's edge. Trucks, cars and tractors wade through shallow water. In deep water they float for a while, fill up and go down nose first. A tractor is too heavy to float at all.</p>
+   <p>A flooded motor stops. Get out and swim, or turn on Grapple suspension and the truck crawls ashore along the bottom, where it dries out and starts again. Loose tires float and engines sink.</p>
+   <p>The jet ski rides on the water now: it bobs, glides on when you let go, and a jump ends in a real splash. The submarine takes time to get moving and to stop, and rings when it bumps into something.</p>
+  </article>
+  <article data-release="290">
+   <h3>Look like anyone you meet</h3>
+   <p>Open Character, choose People, and take the look of Mira, Rowan, Ivo or a Sentinel, mask and horns included. Friends in co-op see it too. Your choice stays on this device, and the explorer suits are still there.</p>
+  </article>
+  <article data-release="288">
+   <h3>Water and fire keep going when you leave</h3>
+   <p>Pour water, walk away and come back: it has run on, just as if you had stayed. A flood far from you used to freeze after two minutes. Floods and fires now follow the clock everywhere, and the game works on far ones only every few seconds.</p>
+   <h3>See an event fade</h3>
+   <p>Every running event has a bar for how much of it is left and says how often it is refreshed. Look in Running events, on the map in God mode, or with the diagnostics tool.</p>
+  </article>
+  <article data-release="287">
+   <h3>Vehicles have weight</h3>
+   <p>Cars, trucks and tractors speed up, brake, corner and land like real ones. A fast drop bends metal, and a car that trips rolls along the ground instead of spinning in the air. Jumps still fly: the raceway ramp throws a truck ten metres high.</p>
+   <p>Trees stand their ground, and a fast car wraps its nose around a thick trunk. Bodywork dents where it was hit. In a really hard crash the wheels, hood, doors and engine break off and tumble away. A wreck no longer drives: pack it and take out a new one.</p>
+   <p>Settings has Vehicle gravity, for a drive as if on Mars or the Moon.</p>
+  </article>
   <article data-release="286">
    <h3>Garden bushes are real</h3>
    <p>The bushes and flower beds around Pinecrest, and the plants inside the zoo, are now real plants. Clear them with the axe or the laser, one at a time. Fire runs through the garden beds and on into the trees, and leaves bare black stems. Undo brings back what the laser removed.</p>
    <h3>Your ship can fly you there</h3>
    <p>In your ship, open the wheel, choose Ship, then <b>Fly me to</b>. Pick the Grand Canyon, Paris, the Pyramids, any spot on the map, or go once around the Earth. The ship takes off and flies there by itself, slowly and high, so you can get up with Y or E, walk around the cabin and watch the Earth go by. Most trips take six to ten minutes. Press D-pad right or G to stop, or take the helm and use the thrust to fly on yourself.</p>
    <h3>Time shows on the world</h3>
-   <p>Skip years ahead and rocks wear down and gather lichen, village wood turns silver grey, and highways lose their paint, crack and slowly become grassland. Things you built yourself stay as they are.</p>
+   <p>Skip years ahead and rocks wear down and gather lichen, village wood turns silver grey, and highways lose their paint, crack and slowly become grassland. At first, things you built yourself stayed as they were.</p>
    <h3>The inside of your own ship</h3>
    <p>The cabin now has the shape of the ship you fly, only roomier. Walk under the long glass canopy, between the two round engine barrels, up to the pointed cockpit with its live screens. At the back, the engine spheres glow behind their orange rings.</p>
    <p>There is glass overhead, along both sides and under your feet, and you can see your own nose, wings and fins outside.</p>
@@ -2061,6 +2093,8 @@
  <div class="sectionTitle"><button data-page="">‹ Back</button>Choose your explorer</div>
  <fieldset id="skinTones"><legend>Skin <span id="skinName"></span></legend></fieldset>
  <div id="pilotGrid"></div>
+ <h3 id="lookTitle">Look like someone you can meet</h3>
+ <div id="lookGrid"></div>
 </div>
 <div id="kitsPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="optionsPage">‹ Settings</button>Mods &amp; resource kits</div>
@@ -2090,6 +2124,10 @@
  <div class="rangeSetting">
   <button id="truckGrapple" data-icon="spring" aria-pressed="false" aria-describedby="truckRide">Grapple suspension · Off</button>
   <small id="truckRide">Independent · Tires lift, compress and ride the bank.</small>
+ </div>
+ <div class="rangeSetting">
+  <button id="vehicleGravity" data-icon="planet" aria-describedby="vehicleGravityTip">Vehicle gravity · Earth</button>
+  <small id="vehicleGravityTip">Drive as if on Mars or the Moon. Back to Earth when you reopen the game.</small>
  </div>
  <div class="rangeSetting">
   <label data-icon="paw" for="petZoc">Pet ZOC · Follow distance <output id="petZocRead" for="petZoc">40 m</output></label>
@@ -2220,13 +2258,13 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 </dialog>
 <template id="gameFiles">
 <script src="./cinema.js?v=193"></script>
-<script src="./catalog.js?v=267"></script>
+<script src="./catalog.js?v=288"></script>
 <script src="./menu-art.js?v=271"></script>
 <script src="./junctions.js?v=87"></script>
 <script src="./hud-room.js?v=283"></script>
-<script src="./chart.js?v=286"></script>
+<script src="./chart.js?v=295"></script>
 <script src="./auto-graphics.js?v=231"></script>
-<script src="./boot.js?v=286"></script>
+<script src="./boot.js?v=295"></script>
 <script src="./astronomy.min.js"></script>
 <script src="./sky-time.js?v=171"></script>
 <script src="./climate.js?v=175"></script>
@@ -2236,7 +2274,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./content-registry.js?v=171"></script>
 <script src="./highways.js?v=171"></script>
 <script src="./universe.js?v=283"></script>
-<script src="./regolith.js?v=273"></script><script src="./scene.js?v=285"></script>
+<script src="./regolith.js?v=273"></script><script src="./scene.js?v=295"></script>
 <script src="./wild.js?v=171"></script>
 <script src="./ground-detail.js?v=225"></script>
 <script src="./shadow-maps.js?v=249"></script>
@@ -2249,7 +2287,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./metro.js?v=271"></script>
 <script src="./collapse.js?v=271"></script>
 <script src="./boot-dust.js?v=271"></script><script src="./footprints.js?v=271"></script>
- <script src="./alpine.js?v=285"></script>
+ <script src="./alpine.js?v=295"></script>
 <script src="./ecology.js?v=282"></script>
 <script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=232"></script><script src="./field-audio.js?v=216"></script><script src="./blast-audio.js?v=272"></script><script src="./weather-audio.js?v=272"></script>
 <script src="./instruments.js?v=278"></script>
@@ -2260,8 +2298,8 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./world-bestiary.js?v=191"></script>
 <script src="./tracking.js?v=244"></script>
 <script src="./lunar.js?v=271"></script>
-<script src="./expedition.js?v=283"></script>
-<script src="./forge.js?v=286"></script>
+<script src="./expedition.js?v=291"></script>
+<script src="./forge.js?v=295"></script>
 <script src="./ship.js?v=78"></script>
 <script src="./ship-interior.js?v=286"></script><script src="./cabin.js?v=286"></script><script src="./ship-trips.js?v=286"></script>
 <script src="./reserves.js?v=267"></script>
@@ -2270,10 +2308,10 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./sanctuary.js?v=271"></script>
 <script src="./habitat.js?v=157"></script>
 <script src="./companions.js?v=283"></script>
-<script src="./session.js?v=244"></script><script src="./coop.js?v=282"></script>
+<script src="./session.js?v=290"></script><script src="./coop.js?v=282"></script>
 <script src="./crew-water.js?v=142"></script>
 <script src="./rafts.js?v=198"></script>
-<script src="./joinery.js?v=243"></script>
+<script src="./joinery.js?v=295"></script>
 <script src="./timber-physics.js?v=281"></script>
 <script src="./aim-dock.js?v=207"></script>
 <script src="./builder.js?v=267"></script>
@@ -2282,27 +2320,27 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./crossroads.js?v=283"></script>
  <script src="./commons.js?v=283"></script>
 <script src="./village-doors.js?v=266"></script>
-<script src="./camp.js?v=286"></script>
+<script src="./camp.js?v=295"></script>
 <script src="./controller.js?v=286"></script>
 <script src="./admin.js?v=179"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=271"></script><script src="./traffic.js?v=144"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=271"></script><script src="./characters.js?v=283"></script><script src="./marksman.js?v=277"></script><script src="./trail.js?v=283"></script><script src="./giants.js?v=277"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./spawn.js?v=269"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=279"></script><script src="./workbench.js?v=286"></script><script src="./play.js?v=279"></script><script src="./flood.js?v=281"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=282"></script>
+<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=271"></script><script src="./traffic.js?v=144"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=271"></script><script src="./characters.js?v=290"></script><script src="./marksman.js?v=277"></script><script src="./trail.js?v=290"></script><script src="./giants.js?v=277"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./spawn.js?v=269"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=279"></script><script src="./workbench.js?v=286"></script><script src="./play.js?v=290"></script><script src="./flood.js?v=281"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=295"></script>
 <script src="./rest-shapes.js?v=233"></script><script src="./field-items.js?v=283"></script>
-<script src="./submarine.js?v=171"></script>
-<script src="./bodies.js?v=283"></script><script src="./buggy.js?v=283"></script><script src="./parkour.js?v=283"></script><script src="./journeys.js?v=283"></script>
+<script src="./submarine.js?v=291"></script>
+<script src="./bodies.js?v=291"></script><script src="./pieces.js?v=291"></script><script src="./crumple.js?v=287"></script><script src="./buggy.js?v=291"></script><script src="./parkour.js?v=283"></script><script src="./journeys.js?v=283"></script>
 <script src="./sandbox.js?v=179"></script>
 <script src="./survey.js?v=279"></script>
-<script src="./event-watch.js?v=279"></script>
-<script src="./event-atlas.js?v=283"></script>
+<script src="./event-watch.js?v=288"></script>
+<script src="./event-atlas.js?v=288"></script>
 <script src="./wildlife-clock.js?v=236"></script>
 <script src="./quick-find.js?v=286"></script>
 <script src="./dials.js?v=286"></script>
 <script src="./trip-guide.js?v=286"></script>
 <script src="./field-check.js?v=168"></script>
 <script src="./action-dial.js?v=220"></script>
-<script src="./garden.js?v=283"></script>
+<script src="./garden.js?v=295"></script>
 <script src="./play-controls.js?v=176"></script>
 <script src="./shockwave.js?v=283"></script>
-<script src="./wildfire.js?v=285"></script>
+<script src="./wildfire.js?v=288"></script>
 <script src="./world-events.js?v=285"></script>
 <script src="./god.js?v=286"></script>
 <script src="./quest-film.js?v=238"></script>
@@ -2324,5 +2362,5 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./fix-desk.js?v=285"></script>
 </template>
 <script src="./account.js?v=282"></script>
-<script src="./world-vault.js?v=282" onerror="document.getElementById('phase').textContent='World loader unavailable';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script><output id="waterAdvance" role="status" hidden></output>
+<script src="./world-vault.js?v=295" onerror="document.getElementById('phase').textContent='World loader unavailable';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script><output id="waterAdvance" role="status" hidden></output>
 </body></html>

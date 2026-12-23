@@ -2946,6 +2946,14 @@ bool crewRig(int i,float x,float y,float z,const float *q,const float *kit,float
 }
 #include "dragon.h"
 void explorers(){
+ for(int i=0;i<int(grove::garage::pieceRow[0])&&i<24;i++){
+  const float *q=grove::garage::pieceRow+1+20*i;
+  V center={X+q[1],Y+q[2],q[3]};
+  if(!visible(center,1.3f))continue;
+  LocalRig rig;space(center,0,1,root(sq(q[1])+sq(q[2])));
+  Supple soft;supple=false;
+  grove::garage::piece(pos(0,0,0),q);
+ }
  for(int i=0;i<grove::fleet.n&&i<12;i++){
   const float* car=grove::fleet.rig[i];
   V center={car[1],car[2],car[3]};
@@ -2973,7 +2981,8 @@ void explorers(){
   }
   auto kit=summits::kit[i];int tool=kit[0],armor=kit[1];
   grove::people::chosen=int(mx(0,mn(999,grove::people::faces[i])))%grove::people::Crew;
-  const auto &person=grove::people::crew[grove::people::chosen];grove::guestLivery=grove::people::wear(person);
+  grove::people::disguise(i+1);
+  const auto &person=grove::people::guise?grove::people::guise->look:grove::people::crew[grove::people::chosen];grove::guestLivery=grove::people::wear(person);
   V suit=rgb(person.coat),blue=rgb(person.trousers),boot=rgb(person.boots);
   float swing=sin1(T*12)*sm(0,5,q[4]);
   int style=grove::styleIndex(armor>>3);

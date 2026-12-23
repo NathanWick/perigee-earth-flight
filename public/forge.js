@@ -10,6 +10,36 @@ const forge=(()=>{
  let activityRevision=0
  let m,shared='',cursor=0,pending=[],log=read('solo',[]),owned=new Set(),rendered=[],more=false
  let dust=[],flash=null,chips
+ // The world day on which the player's timber was laid. A mark names the first
+ // edit of a stretch, and every later edit shares its day until the next mark.
+ // Kept beside the journal, so the journal itself reads as it always did.
+ const madeKey='perigee.built',monthDays=30
+ let today=Math.floor(globalThis.worldVault?.current?.runtime?.garden?.days||0),laid=0
+ let made=(()=>{try{return new Map(JSON.parse(globalThis.worldVault?.getItem(madeKey))?.marks)}catch{return new Map()}})()
+ const saveMade=()=>globalThis.worldVault?.setItem(madeKey,JSON.stringify({marks:[...made]}))
+ const isTimber=op=>op[4]===60||op[4]===61||op[4]===63||op[4]>=232&&op[4]<=234
+ // What stood before dates were kept counts as new on the day of the update.
+ const oldest=log.find(e=>e.length===5)
+ if(!made.size&&oldest){made.set(oldest[0],today);saveMade()}
+ function mark(ops){
+  const op=ops.find(isTimber)
+  if(!op)return
+  const last=[...made.values()].at(-1)
+  if(last!=null&&today-last<monthDays)return
+  made.set(op[0],today);saveMade()
+ }
+ // Undoing the edit that carries a mark hands the mark to the next one.
+ function drop(gone){
+  const kept=log.filter(e=>!gone.has(e[0]))
+  let changed=false
+  for(const id of gone)if(made.has(id)){
+   const next=log.slice(log.findIndex(e=>e[0]===id)+1).find(e=>!gone.has(e[0]))
+   const marks=[...made].flatMap(([k,day])=>k!==id?[[k,day]]:next&&!made.has(next[0])?[[next[0],day]]:[])
+   made=new Map(marks);changed=true
+  }
+  if(changed)saveMade()
+  log=kept
+ }
  // Never reshape an existing build. Freeze the choice on first load
  // and keep it with the world through later edits, exports and resets.
  const circuit=(()=>{
@@ -22,15 +52,18 @@ const forge=(()=>{
   return ok
  })()
  const raceOn=()=>shared?['9','a'].includes(shared[12]):circuit||!!globalThis.fieldSession
+ // Worlds made since build 293 let their rivers move over the years.
+ const wandering=()=>!shared&&globalThis.worldVault?.getItem('perigee.rivers')==='1'
  function seed(){
   if(globalThis.groundId){
-   m.racewayEnabled?.(0);m.worldStreams?.(0);scoopPlan=null;return
+   m.racewayEnabled?.(0);m.worldStreams?.(0);m.riversAge?.(0);scoopPlan=null;return
   }
   m.racewayEnabled?.(+raceOn())
   scoopPlan=null
   // Room keys created by legacy worlds have the UUID v4 marker.
   // Select the same terrain on every client before replaying any edits.
   m.worldStreams?.(shared?+(['8','a'].includes(shared[12])):+(globalThis.worldVault?.current?.streams===1))
+  m.riversAge?.(+wandering())
   const historic=(x,y)=>x===-2200000000&&y>=0&&y<65536
   if(shared||log.some(([,x,y,z,op])=>historic(x,y)||op===234&&Array.isArray(z)&&historic(z[1],z[2])))m.archiveStock?.()
   m.seedVillage();m.seedPark?.()
@@ -60,6 +93,8 @@ const forge=(()=>{
   globalThis.garden?.impact?.(x,y,r,token)
  }
  function applyEdit(op,receipt=false,live=false){
+  if(!shared&&made.has(op[0]))laid=made.get(op[0])
+  if(isTimber(op)&&typeof fieldcraft!=='undefined')fieldcraft.dated?.(shared?0:laid)
   if(op[4]===46&&Array.isArray(op[3]))return m.levelRegion(op[1],op[2],...op[3])
   if(op[4]===48){
    const [radius,date]=Array.isArray(op[3])?op[3]:[op[3],0]
@@ -96,6 +131,7 @@ const forge=(()=>{
    globalThis.fieldStation?.restoreBed(m)
    if(typeof fieldcraft!=='undefined')fieldcraft.clear()
   }
+  if(!rendered.length)laid=made.size?made.values().next().value:today
   // Only local, outstanding rack operations need inventory receipts.
   for(let i=rendered.length;i<list.length;i++){
    const op=list[i]
@@ -110,9 +146,28 @@ const forge=(()=>{
   globalThis.civic?.city?.losses?.()
   settleChanges()
  }
+ let attached=false
  function restart(){
   m.resetWorld();rendered=[];seed()
   if(typeof fieldcraft!=='undefined')fieldcraft.clear()
+ }
+ // Set the world's date. When that moves the rivers, lay every edit again on
+ // the new ground, exactly as opening the world on this date would.
+ function redate(day){
+  today=day
+  const bends=m?.riversAge?.(-1)
+  if(!bends&&!wandering()){m?.natureDate?.(day);return}
+  const [x,y]=alpine.local(s),ground=m.terrainLevel(x,y)
+  m.natureDate(day)
+  if(m.riversAge(-1)===bends||!attached)return
+  const flow=m.snapshotFlow?.()||0,feet=s.feet
+  m.liveFlow?.(0)
+  restart();update()
+  if(typeof fieldcraft!=='undefined')fieldcraft.restoreCuts?.()
+  if(flow)m.restoreFlow(flow)
+  m.liveFlow?.(1)
+  // Whoever stands on a moved bank rises or sinks with it.
+  if(feet!=null)s.feet=feet+m.terrainLevel(x,y)-ground
  }
  function world(id,copy=false){
   globalThis.worldEvents?.stop();globalThis.worldEvents?.forget?.();globalThis.wildfire?.douse()
@@ -135,7 +190,7 @@ const forge=(()=>{
   }
   s.feet=undefined
   const version=shared?+(['8','a'].includes(shared[12])):+(globalThis.worldVault?.current?.streams===1)
-  if(globalThis.civic?.sync(shared)||m.worldStreams&&m.worldStreams(-1)!==version||m.racewayEnabled&&m.racewayEnabled(-1)!==+raceOn())restart()
+  if(globalThis.civic?.sync(shared)||m.worldStreams&&m.worldStreams(-1)!==version||m.racewayEnabled&&m.racewayEnabled(-1)!==+raceOn()||!wandering()&&m.riversAge?.(-1))restart()
   if(shared&&!rendered.length)m.archiveStock?.()
   m.liveFlow?.(0)
   update()
@@ -144,6 +199,7 @@ const forge=(()=>{
  }
  function attach(module){m=module;if(!globalThis.groundId)globalThis.civic?.install(m,log);chips=new Float64Array(m.memory.buffer,m.chips(),192*6);seed();update()
   if(!shared&&typeof fieldcraft!=='undefined')fieldcraft.restoreCuts?.()
+  attached=true
  }
  function resetExperiment(){
   // A station adds unjournaled bed cuts. Discard them even if there
@@ -191,7 +247,7 @@ const forge=(()=>{
    owned.add(op[0]);pending.push(op)
    save('mine'+shared,[...owned]);save('queue'+shared,pending)
   }else{
-   log.push(op);save('solo',log)
+   mark([op]);log.push(op);save('solo',log)
   }
   // A new action is always at the end. Only reconciliation and undo
   // need to check the older prefix. Ground tools already applied theirs.
@@ -216,7 +272,7 @@ const forge=(()=>{
    pending.push(...ops)
    save('mine'+shared,[...owned]);save('queue'+shared,pending)
   }else{
-   log.push(...ops);save('solo',log)
+   mark(ops);log.push(...ops);save('solo',log)
   }
   if(ops[0].length===2)return update()
   for(const op of ops){applyEdit(op,true,true);rendered.push(op)}
@@ -1064,7 +1120,7 @@ const forge=(()=>{
     if(shared)submitAll(ops.map(e=>[uuid(),e[0]]))
     else{
      const ids=new Set(ops.map(e=>e[0]))
-     log=log.filter(e=>!ids.has(e[0]));save('solo',log);update()
+     drop(ids);save('solo',log);update()
     }
     return notify(op[4]===30?'Leveling undone':ops.length+' objects restored')
    }
@@ -1074,7 +1130,7 @@ const forge=(()=>{
   if(typeof fieldcraft!=='undefined')fieldcraft.undoSample?.(op[0])
   if(op[4]===44||op[4]===8)globalThis.garden?.undoImpact?.(op[0])
   if(shared)submit([uuid(),op[0]])
-  else{log=log.filter(e=>e[0]!==op[0]);save('solo',log);update()}
+  else{drop(new Set([op[0]]));save('solo',log);update()}
   globalThis.lessons?.mark('undo')
   notify(op[4]>=40&&op[4]<=42?'Impact undone':op[4]===8?'Blast undone':op[4]===236?'Building restored':op[4]===237?'Street restored':'Edit undone')
  }
@@ -1714,5 +1770,5 @@ const forge=(()=>{
    }
   }
  }
- return {get shared(){return !!shared},raze,smash,headroom,get activityRevision(){return activityRevision},get cursor(){return cursor},resetExperiment,history,grade,mapGrade,godEdit,godRiver,shovelRay,rockProbe,sightReach,trench,beamTrace,beamGround,rockWidth,beamStroke,mineTarget,mineGuide,mineFace,strokeId,eraseMany,levelSite,levelStroke,till,soilTiles,aerial,airPoint,sizes,sizeOf,resize,strokeSize,sizeSteps,soar,workShovel,scoop:(fill,crafted)=>workShovel(fill?'Fill':'Dig',crafted),campEdit,attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,receive,draw,move,settle,offset,cavity,active:activeTerrain,queued:()=>more||pending.length,brushSpot}
+ return {get shared(){return !!shared},raze,smash,headroom,get activityRevision(){return activityRevision},get cursor(){return cursor},resetExperiment,history,redate,grade,mapGrade,godEdit,godRiver,shovelRay,rockProbe,sightReach,trench,beamTrace,beamGround,rockWidth,beamStroke,mineTarget,mineGuide,mineFace,strokeId,eraseMany,levelSite,levelStroke,till,soilTiles,aerial,airPoint,sizes,sizeOf,resize,strokeSize,sizeSteps,soar,workShovel,scoop:(fill,crafted)=>workShovel(fill?'Fill':'Dig',crafted),campEdit,attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,receive,draw,move,settle,offset,cavity,active:activeTerrain,queued:()=>more||pending.length,brushSpot}
 })()

@@ -55,6 +55,10 @@ The v205 and v206 comparison used `worldStreams(1)` and a fresh world for each r
 | (36, 138) | 700 | Unmodified | 318 |
 | (−130, 67) | 3,000 | Unmodified | 467 |
 
+### Water nobody is watching
+
+Run `node source/test-flood-pace.mjs`. The same pour is compared beside the player and from 7 km away. From afar it is worked on every four seconds, in under 35% of the frames, never more than the interval behind on this computer, and it does not redraw the ground. With a look every second the depths are the same to the bit as with a look every frame. In the game, pour at Mirage Springs, travel away, wait and come back: the water has moved on. The card in Running events says how often it is refreshed and whether it is catching up.
+
 ### Regional views
 
 Run `npm run test:water` for the water regressions. In `source/test-god-mode.mjs`, compare 4 and 60 steps per second while changing viewing distances, and check both orbital colours and local water triangles. On the v137 fixture the first water reached the five gauges at 1.50, 1.85, 2.40, 3.10 and 3.80 seconds after the cut. The pool stopped processing around 19.6 seconds. In v136 the last gauge was still dry at 120 seconds.

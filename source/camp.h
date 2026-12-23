@@ -293,6 +293,10 @@ int bucket(int x,int y){return (x&127)+128*(y&127);}
 // Residuals are for rendering only. Keep the original coordinates for
 // physics, grass clearance, shadows, saves and legacy clients.
 API(stemFractions) float* stemFractions(){return fractions[0];}
+// World day each piece was made, or -1 for one that is not part of the world
+// yet, and a number that varies its weathering.
+float built[maxStems][2];
+API(stemDays) float* stemDays(){return built[0];}
 API(stemData) float* stemData(){return stems[0];}
 int selectedPart=-1;
 API(targetWood) void targetWood(int part){selectedPart=part;}
@@ -331,7 +335,7 @@ void deckPlank(V a,V b,bool preview,bool linked){
  float length=root(dot(b-a,b-a));
  auto at=[&](float f,float y,float z){return mix(a,b,f)+side*y+up*z;};
  auto quad=[](V a,V b,V c,V d,V col){surface(a,b,c,col);surface(a,c,d,col);};
- V sap=rgb(0xd49a59),bark=rgb(0x693a21),top=preview?rgb(0xdeb679):rgb(0xc58a49);
+ V sap=ages::worn(rgb(0xd49a59)),bark=ages::worn(rgb(0x693a21)),top=preview?rgb(0xdeb679):ages::worn(rgb(0xc58a49));
  V rim=preview?rgb(linked?0xffcc66:0x60e6ca):sap;
  for(int i=-1;i<=1;i+=2){
   float u=i*.36f,v=i*.316f;
@@ -442,10 +446,14 @@ void sawnBoard(V a,V b,float *p){
 }
 void drawStems(){
  if(!stemCount||h>320)return;
+ const float damp=ages::shown()?1-dryland(X,Y):0;
  for(int j=0;j<stemCount&&count<CAP-6500;j++){
   auto p=stems[j];V a={p[0],p[1],p[2]},b={p[3],p[4],p[5]};
   float r=p[6],d=root(sq(X-a.x)+sq(Y-a.y));
   int stage=int(p[8]);V centre=(a+b)*.5f;
+  // Placed wood weathers from the day it was made, and never rots away.
+  const float born=built[j][0];
+  ages::Wearing coat(ages::Timber,U(built[j][1])*9871,damp,born<0?regions::day:born);
   LocalRig tile;
   auto t=fractions[j];
   a=(a-modelTile)+V{t[0],t[1],0};b=(b-modelTile)+V{t[2],t[3],0};
@@ -1518,6 +1526,7 @@ int inFront=Nothing;
 API(foreground) int foreground(){return mn(inFront,count);}
 void handGeometry(){
  Supple rig;
+ if(!guestStance)people::disguise(0);
  instrument[5]=0;pocket::clear();
  // Survey is an independent lens. Never mark the camera as a walking
  // player, which would wake wildlife and change local collision queries.

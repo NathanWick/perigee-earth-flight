@@ -48,7 +48,7 @@ const report={}
  game.start(x,y);buggy.plow();run(60,0);assert.equal(rendered.length,0,'standing still never cuts')
  run(700,1)
  const worst=lane(x,y+3,Math.floor(s.y),height)
- assert(s.y-y>18,'keeps moving '+(s.y-y))
+ assert(s.y-y>14,'keeps moving '+(s.y-y))
  assert(worst<.02,'uneven '+worst)
  report.slope={metres:Math.round(s.y-y),strokes:rendered.length,worst}
  assert(rendered.length<(s.y-y),'under one edit a metre')

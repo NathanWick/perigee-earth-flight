@@ -1057,7 +1057,9 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
    t.stock=false;t.pose[8]=4;beams.set(t.key,t)
   }else if(!t.placed){
    t.stage=4
+   const born=t.born
    t=member(t.ids,[...trunkPose(t).slice(0,8),4],t.cm)
+   if(born!=null)t.born=born
   }else if(t.board){
    rafts.remove(t)
    const [x,y,z]=xyz.map(n=>n/1000),u=t.ax*t.cm/200,v=t.ay*t.cm/200
@@ -1162,10 +1164,15 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
   }
   h.open=!!v[0]
  }
- function build(token){
+ // Timber cut from an older piece stays as weathered as that piece.
+ function build(token,born){
   const [a,b]=address(token)
   let index=0
-  return (p,cm=Math.round(Math.hypot(...geo.span(p))*100))=>member([a,(b+index++)|0],p,cm)
+  return (p,cm=Math.round(Math.hypot(...geo.span(p))*100))=>{
+   const u=member([a,(b+index++)|0],p,cm)
+   if(born!=null)u.born=born
+   return u
+  }
  }
  // Six centimetres make the seam visible while keeping the two faces
  // within the join tolerance. A post keeps its foot and its upper part
@@ -1214,7 +1221,7 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
  // the first member, so rebase it when that member gets a new centre.
  // Never infer a new connection across the saw line or an adjacent wall.
  function severOne(t,n,half,token,windowCut){
-  const list=parts(t),make=build(token),p=t.pose,f=half?.5:n/t.cm
+  const list=parts(t),make=build(token,t.born),p=t.pose,f=half?.5:n/t.cm
   const a=make(section(p,0,f),n),b=make(section(p,f,1),t.cm-n)
   a.hull=b.hull=t.hull
   if(t.stockCm!=null){a.stockCm=t.stockCm*n/t.cm;b.stockCm=t.stockCm-a.stockCm}
@@ -1343,7 +1350,7 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
   const shapes=carve(t,kind,value,setting)
   if(!shapes)return
   t.stage=4
-  const make=build(token),list=shapes.map(p=>make(p))
+  const make=build(token,t.born),list=shapes.map(p=>make(p))
   const total=list.reduce((n,u)=>n+u.cm,0)
   for(const u of list)u.stockCm=(t.stockCm??t.cm)*u.cm/total
   if(kind===4){
@@ -1385,7 +1392,7 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
   const pieces=mill(t,tool,option)
   if(!pieces)return
   t.stage=4
-  const make=build(token)
+  const make=build(token,t.born)
   for(const p of pieces){
    const u=make(p,t.cm)
    u.stockCm=(t.stockCm??t.cm)/pieces.length
@@ -1394,7 +1401,7 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
  }
  function sever(t,cm,token,nudge){
   if(cm<=0||cm>=t.cm)return
-  const cut=geo.plane(t,cm),sides=[[],[]],make=build(token)
+  const cut=geo.plane(t,cm),sides=[[],[]],make=build(token,t.born)
   const previous=links(t),split=new Map()
   let ends
   for(const u of parts(t)){
@@ -1701,7 +1708,7 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
   if(![0,1].includes(v[0])||!v[0]&&v[2]||v.length<5||v.length>3+2*limit)return
   const plan=opening(t,v[0]?'window':'door',v[1],v[2])
   if(!plan||plan.blocked||plan.payload.length!==v.length+1||v.some((n,i)=>n!==plan.payload[i+1]))return
-  const make=build(token),replaced=new Map(),groups=new Set()
+  const make=build(token,t.born),replaced=new Map(),groups=new Set()
   for(const {u,ends} of plan.sections){
    if(u.group)groups.add(u.group)
    replaced.set(u,ends.map(p=>{
@@ -1779,7 +1786,7 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
   if(v.length!==3||v[0]!==t.group?.size)return
   const plan=doorway(t,v[1])
   if(!plan||plan.sections.length!==v[2])return
-  const make=build(token),edges=links(t),replaced=new Map()
+  const make=build(token,t.born),edges=links(t),replaced=new Map()
   for(const {u,ends} of plan.sections){
    const pieces=ends.map(p=>{
     const part=make(p)

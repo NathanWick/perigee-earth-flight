@@ -1,10 +1,21 @@
 # No Man’s Craft
 
-## Start here · Build 286
+## Start here · Build 290
+
+- A player can wear the look of anyone in `public/characters.js`, from Character › People. `characters.wear(slot,id)` and `disguise()` in `source/people.h` dress the player's own rig, for this player and for guests. Read "Wear a look" in `docs/characters.md`.
+- The choice is `perigee.pilotLook` on the device, never in a save. `pilotStyle` is 11 while a look is worn, and older code that reads it must expect that. In rooms it is the fraction of `kit[0]`, so read the tool as a whole number.
+
+## Build 286
 
 - Garden bushes at Pinecrest and in the zoo are ordinary brush. `garden` in `source/rooms.h` gives each a fixed number, and the number a brush address (cells -14..13, -19..-1 of layer 0) under the village, where nothing grows wild. Clearing one saves the same entry as a wild bush. Never renumber them, and add new ones at the end.
 - `woodland::gardenNear` lists the ones still standing for the axe, the laser and `fireFuel`. An address is not a place here: use `forge.brushSpot(i,j,layer)`. Zoo plants stand on a building, so they can be cut but do not burn.
 - `garden::stamp` and `tracks::dirty|=4` redraw the Village batch and the shadows after a cut. Run `node source/test-garden-shrubs.mjs`.
+
+## Build 292
+
+- The trailer is at the top of `/homepage` and nowhere in the game, so opening the game loads none of it. Until someone presses Watch the page has only its poster, `public/home/trailer.webp` (`preload="none"`).
+- Static files may be 25 MB at most and are served whole, while Safari needs byte ranges to play a film. So the film ships as parts, `public/home/trailer-*.part`, listed with their sizes in `worker/film-parts.js`. `/home/trailer.mp4` isn't a file: `worker/film.js` joins the parts and answers ranges.
+- To change the film, make an H.264 and AAC MP4 with `-movflags +faststart` and run `node source/split-film.mjs film.mp4`, replace the poster, and raise `?v=` on both in `source/homepage.html`. The film is cached for a year by that address. Run `node source/test-film.mjs`.
 
 ## Build 283
 
@@ -30,10 +41,11 @@
 - `source/ages.h` is the one table for how things age: grass, shrubs, trees, stone, timber, painted wood, road surface and road paint. A row holds the lifetime, whether the kind renews or ends, when its shape starts to go, and what its surface turns into. A new kind that ages is a new row.
 - A state follows from the kind, a stable number, the day it began and `regions::day`. Nothing is stepped, stored or saved, so ten years cost the same as one frame. Never keep an age anywhere.
 - Lasting things show a new date once a month (`ages::shown`), so running time fast does not rebuild towns every day. Living things use the exact day, through `succession.h`, which reads its lifetimes from the table.
-- Everything here began on world day 0. Shared worlds stay on day 0 and look new. Timber placed by players has no recorded day, so it keeps its colour.
+- Everything here began on world day 0. Shared worlds stay on day 0 and look new. Timber placed by players weathers from the day it was made and never wears away.
 - A rock's worn size is set in `patchAt`, so drawing, contact, cutting and lifting agree. A road's deck, grade and collision never change: only its slabs break up, and the ground and grass (`ages::reclaimed`) come through.
 - Wrap timber models in `ages::Wearing` to colour them. Outside a scope wood keeps the colour it was given.
-- Rivers move only where `riversAge(1)` was called, which no world does yet. `district::drift` slides every bend along its channel in both river systems, in steps of five years (`ages::flow`). Junctions, water levels and ponds stay, so dams and saved reaches keep their addresses. The valley moves with the water. Any cache of a river survey must check `watershed::mark()`, `watershed::stage`, `drawn::epoch` or `revision`. `chart.js` holds the same bend formula twice, in script and shader.
+- `perigee.built` in the save holds marks, `[edit id, world day]`. A mark dates its edit and every later timber edit until the next mark, at most one a month. The journal is unchanged. `forge.js` keeps the marks (`mark`, `drop`) and tells `camp.js` the day (`dated`) before each edit; a cut piece keeps the day of the piece it came from. Timber from before this counts as new on the day the world first opened with it. Run `node source/test-built-ages.mjs`.
+- Rivers move only in worlds whose save has `perigee.rivers`, set when a world is made (`worlds.js`, and the first world in `world-vault.js`). Never add it to an existing world: Nathan chose new worlds only. Set the date through `forge.redate`, which lays the journal again when the rivers have moved. `district::drift` slides every bend along its channel in both river systems, in steps of five years (`ages::flow`). Junctions, water levels and ponds stay, so dams and saved reaches keep their addresses. The valley moves with the water. Any cache of a river survey must check `watershed::mark()`, `watershed::stage`, `drawn::epoch` or `revision`. `chart.js` holds the same bend formula twice, in script and shader.
 - Run `node source/test-ages.mjs`.
 
 ## Build 276
@@ -195,9 +207,12 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 
 - A regional cut (kinds 44 and 46) has no metre tiles, so `flood::breach` in `source/drainage.h` looks for a closed lake under it and hands the water to the solver. Closed lakes exist in four places only: the zoo, the farms, Mirage Springs and Pearl Lagoon. Add a new one to that list. `restoreLakes` repeats the search after loading, so worlds dug before this fix drain too.
 - A cave brook may fill a small chamber to its own level (`spread` in `source/passage.h`). When it would run over more than 600 metres of natural floor, `contain` keeps it in the cut: each pit fills to its lowest rim, and a brook whose bed is dug away falls in and leaves the lower bed dry. Run `node source/test-dig-drain.mjs`.
-- A poured flood runs on a per-frame grant of cells: `floodPace(cells)` in `source/flood.h`, set by `paceFlood` in `alpine.js`. A tick may span frames; nothing moves until every face is read, and `flood::complete()` must run before any other code takes water out. A negative grant (the default, used by tests, experiments and saves) means no limit.
-- Ordinary play lets a flood that is over its grant run slower. A calendar owes every tick: `flowLocal` holds the time in hand and `flowHeld()` says so.
-- 120 s after the last pour or edit, flood patches out of every view rest (`flood::rest`). `riverView` wakes them. The save format is unchanged and a resting flood is saved as unfinished.
+- A poured flood runs on a per-frame grant of cells: `floodPace(cells)` in `source/flood.h`, set by `paceFlood` in `alpine.js`. A tick may span frames; nothing moves until every face is read, and `flood::complete()` must run before any other code takes water out. A negative grant (the default, used by tests, experiments and saves) means no limit. The grant grows on slow screens, which draw fewer frames.
+- Time drives a flood, watched or not. Ordinary play owes it every tick in `flood::owed` and pays when the grant allows. `floodRefresh(seconds)` sets how often it looks: 0 within 600 m, up to 4 s from 4.6 km (`refreshFlood` in `alpine.js`), always 0 in a room. Beside the player it catches up at no more than twice the usual speed. A calendar owes ticks separately: `flowLocal` holds the time in hand and `flowHeld()` says so.
+- While a flood moves, its soil ages with its own ticks (`flood::paid`), so the result is the same to the bit for any frame rate or refresh. Keep it that way. Do not age it by the frame.
+- Fires follow the same rule: `carry` in `wildfire.js` is the time owed and `refresh()` the seconds between looks, from the player or the camera, whichever is closer. Never cap `carry`.
+- An event card says how much is left (`fade`) and how often it is worked on (`pulse`) in `event-atlas.js`. A dial option with `share` (0 to 1) gets a bar in the hub.
+- Water out of every view does not redraw the ground (`flood::seen`, `remoteTicks`). Until build 284 a far flood was frozen after 120 s; nothing does that any more.
 - An animal within `wildlifeView::skinRange()` always has its body, also when its herd's home is far away or held back by slow frames. `Stray` in `source/nature.h` keeps it alive past the territory search.
 - Run `node source/test-flood-pace.mjs` and `node source/test-near-animals.mjs`.
 
@@ -899,6 +914,49 @@ Travel → Earth has eight live searches in `public/reserves.js`. These read the
 Test the browser from an isolated profile. Run `node source/test-cabin.mjs`, `node source/test-house.mjs`, `node source/test-binding.mjs`, `node source/test-timber-motion.mjs`, `node source/test-planetsurface.mjs`, `node source/test-downstream.mjs` and `node source/test-watersave.mjs`. Test shared edits with `node source/test-crew.mjs` after building. The crew API accepts 24 edits per batch.
 
 Regenerate the catchments only from the original 262,067-segment survey in `a4f8957:public/drainage.bin`. Follow the header in `source/mountain-runoff.py` and rebuild the surface module. Use `source/junctions.py` with the 2024 Census TIGER/Line Maricopa County roads ZIP for the signs. Keep the drainage table, direction bits, chart texture layout and saved reach mapping in sync.
+
+## Weight, crashes and loose parts
+
+Vehicles use real numbers: mass, power, top speed and grip are in `specs` in
+public/buggy.js. Pulling, braking and cornering share one grip budget, and
+every fall uses `physicalBodies.gravity()`. `physicalBodies.pull` scales it (1
+is real, .165 turns Earth into the Moon), so a game can choose its own. The
+Settings button Vehicle gravity uses the same value.
+
+`meet()` in buggy.js decides what happens at something fixed. `trunkHold`
+gives the strength of a trunk from the cube of its width. A vehicle that can
+break it fells the tree through `fieldcraft.ramTree`, which writes the axe's own
+record and plays the axe's own fall. `vehiclesFell` in camp.js holds this back
+until Nathan agrees to save those trees; until then they only shake. Anything stronger folds the bodywork over
+a few hundredths of a second. `fells` in a spec multiplies the reach of a
+machine such as the tractor. A new vehicle, a motorcycle for example, needs
+only its own spec.
+
+public/crumple.js holds the dents: a coarse cage around the body whose points
+get pushed in. source/crumple.h moves every panel with the cage and leaves out
+parts that broke off. `dentCage` has slot 0 for the driven vehicle and one per
+parked row. Damage lasts for the session and is not in the save format.
+
+public/pieces.js is the general way to turn one thing into several: `split` and
+`launch` give a parent's motion to free bodies, and `born` turns a piece into
+another actor once it lies still. source/pieces.h draws them. Add a shape to
+both files. source/test-crashes.mjs holds the real-world limits.
+
+### Vehicles in water
+
+The map reports the waterline as the ground. `physicalBodies.water` gives the
+depth and the waterline at a place, `bed` turns a waterline height into the
+bed, and `immerse` applies lift and drag to any velocity by the share that is
+under. Use these for anything heavy that enters water: vehicles, tumbling
+bodies and loose pieces already do.
+
+`wade()` in buggy.js floats a vehicle (`float` in its spec, against its own
+weight) while it fills (`rover.flood`), then it sinks. A drowned motor stops,
+drains on land and starts again, so nothing in the truck bed is lost: Grapple
+suspension crawls out along the bed. None of it is in the save format; only
+where the vehicle stands is, as before. `rover.sink` takes the chase camera
+under. The jet ski rides on a spring of displaced water, and the submarine has
+thrust, drag and momentum.
 
 ## Run locally
 
