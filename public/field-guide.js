@@ -103,7 +103,7 @@ globalThis.fieldGuide=(()=>{
   if(registered||!content)return
   registered=true
   const rocks=['Copper','Iron','Quartz'].map((name,type)=>({id:'ore.'+name.toLowerCase(),name,type,kind:'mineral',
-   description:'Look for exposed crystals on rough hillsides or the walls of a cave. Face the seam within 3.4 m and use the pickaxe three times.'}))
+   description:'Look for exposed crystals on rough hillsides or the walls of a cave. Each strike of the pickaxe frees one ore. Single ores also turn up on loose rocks in open country.'}))
   const gems=fieldcraft.guideGems().map((g,i)=>({id:'gem.'+g.name.toLowerCase(),name:g.name,type:3+i,kind:'mineral'}))
   const jobs=trail.guideJobs().map(({name,type,description})=>({id:'ranger.'+type,name,type,description,kind:'quest'}))
   content.register({id:'field-notes',name:'Field notes',layer:'core',version:1,records:[...rocks,...gems,...jobs]})
