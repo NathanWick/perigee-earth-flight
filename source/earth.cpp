@@ -2986,7 +2986,8 @@ void explorers(){
   }
   auto kit=summits::kit[i];int tool=kit[0],armor=kit[1];
   grove::people::chosen=int(mx(0,mn(999,grove::people::faces[i])))%grove::people::Crew;
-  const auto &person=grove::people::crew[grove::people::chosen];grove::guestLivery=grove::people::wear(person);
+  grove::people::disguise(i+1);
+  const auto &person=grove::people::guise?grove::people::guise->look:grove::people::crew[grove::people::chosen];grove::guestLivery=grove::people::wear(person);
   V suit=rgb(person.coat),blue=rgb(person.trousers),boot=rgb(person.boots);
   float swing=sin1(T*12)*sm(0,5,q[4]);
   int style=grove::styleIndex(armor>>3);
