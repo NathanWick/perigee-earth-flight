@@ -105,6 +105,8 @@ const forge=(()=>{
   if(snapshot)globalThis.fieldStation?.resetMeter()
   activityRevision++
   rendered=list
+  // Buildings that were already down, or are back up, never fall again here.
+  globalThis.civic?.city?.losses?.()
   settleChanges()
  }
  function restart(){
@@ -120,13 +122,14 @@ const forge=(()=>{
   committed.clear()
   if(id)m.natureDate?.(0)
   if(id){size=Math.min(size,2);beamSize=Math.min(beamSize,4)}
+  globalThis.collapse?.clear()
   shared=id;cursor=0;more=false;dust=[];flash=null
   owned=new Set(read('mine'+id,[]))
   log=id?[]:read('solo',[])
   pending=id?read('queue'+id,[]):[]
   if(copy){
    // Preserve structural identities when exporting solo builds to a room.
-   pending=rendered.filter(e=>e[4]<44||e[4]>49).map(e=>[[60,61,63,232,233,234,235].includes(e[4])?e[0]:uuid(),e[1],e[2],e[4]===53||e[4]===57?0:e[3],e[4]])
+   pending=rendered.filter(e=>e[4]<44||e[4]>49&&e[4]!==236).map(e=>[[60,61,63,232,233,234,235].includes(e[4])?e[0]:uuid(),e[1],e[2],e[4]===53||e[4]===57?0:e[3],e[4]])
    for(const op of pending)owned.add(op[0])
    save('mine'+id,[...owned]);save('queue'+id,pending)
   }
@@ -201,6 +204,7 @@ const forge=(()=>{
   }
   if(rendered.at(-1)!==op){applyEdit(op,true,true);rendered.push(op)}
   else if(op[4]===44||op[4]===8)impact(op,true)
+  if(op[4]===236||op[4]===44||op[4]===8)globalThis.collapse?.notice()
   // The hand hoe never moves the floor, even when working underfoot.
   if(op[4]!==19||op[3]!==-51200001)settleChanges()
  }
@@ -789,9 +793,17 @@ const forge=(()=>{
   if(typeof fieldcraft!=='undefined')fieldcraft.wakeGround?.(x,y,wake)
   burst([op[0],x-.5,y-.5,z-.55,32],impact,voice)
  }
+ // One edit for a whole building, at its middle. Shared cities stay up.
+ function raze(x,y,name){
+  if(!m||shared||m.metroLotAt(x+.5,y+.5)<0)return false
+  submit([uuid(),x,y,0,236])
+  notify(name+' is down · Undo with the laser'+(memoryOK?'':' · Storage full, session only'))
+  return true
+ }
  // A held dive can stamp one ordinary wide Dig operation at touchdown.
  // Reject water, floors and protected cells before snapping to a soil vertex.
  function slam(x,y,z,speed){
+  if(speed>=120&&globalThis.collapse?.slam(x,y,z,speed))return
   if(speed<120||m.waterDepth(x,y)>.01||m.modified(Math.floor(x),Math.floor(y))||
      Math.abs(m.terrainLevel(x,y)-z)>.25)return
   const hit=soilVertex(x,y,z,m.terrainLevel)
@@ -935,7 +947,7 @@ const forge=(()=>{
  }
  function undo(impactOnly=false){
   const beam=impactOnly==='beam',removing=impactOnly==='remove'||beam
-  const op=rendered.findLast(e=>(removing?e[4]===235||beam&&beamEdits.has(e[0]):e[4]<50||e[4]>=64&&e[4]<232)&&(!shared||owned.has(e[0])))
+  const op=rendered.findLast(e=>(removing?e[4]===235||e[4]===236||beam&&beamEdits.has(e[0]):e[4]<50||e[4]>=64&&e[4]<232)&&(!shared||owned.has(e[0])))
   if(!op&&removing)return notify('Nothing removed yet')
   if(!op||impactOnly===true&&!(op[4]>=40&&op[4]<=42))return notify('No recent impacts to undo')
   if(op[4]===235){
@@ -958,7 +970,7 @@ const forge=(()=>{
   if(shared)submit([uuid(),op[0]])
   else{log=log.filter(e=>e[0]!==op[0]);save('solo',log);update()}
   globalThis.lessons?.mark('undo')
-  notify(op[4]>=40&&op[4]<=42?'Impact undone':op[4]===8?'Blast undone':'Edit undone')
+  notify(op[4]>=40&&op[4]<=42?'Impact undone':op[4]===8?'Blast undone':op[4]===236?'Building restored':'Edit undone')
  }
  function offset(q){
   if(!m||q.body!==(globalThis.groundId||0))return 0
@@ -1592,5 +1604,5 @@ const forge=(()=>{
    }
   }
  }
- return {headroom,get activityRevision(){return activityRevision},get cursor(){return cursor},resetExperiment,history,grade,mapGrade,godEdit,godRiver,shovelRay,rockProbe,sightReach,trench,beamTrace,beamGround,rockWidth,beamStroke,mineTarget,mineGuide,mineFace,strokeId,eraseMany,levelSite,till,soilTiles,aerial,airPoint,sizeShovel,laserSize,get laserSizes(){return shared?widths.slice(0,5):widths},get shovelSizes(){return shared?radii.slice(0,3):radii},get laserWidth(){return widths[beamSize]},get shovelRadius(){return radii[size]},soar,workShovel,scoop:(fill,crafted)=>workShovel(fill?'Fill':'Dig',crafted),campEdit,attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,receive,draw,move,settle,offset,cavity,active:activeTerrain,queued:()=>more||pending.length}
+ return {get shared(){return !!shared},raze,headroom,get activityRevision(){return activityRevision},get cursor(){return cursor},resetExperiment,history,grade,mapGrade,godEdit,godRiver,shovelRay,rockProbe,sightReach,trench,beamTrace,beamGround,rockWidth,beamStroke,mineTarget,mineGuide,mineFace,strokeId,eraseMany,levelSite,till,soilTiles,aerial,airPoint,sizeShovel,laserSize,get laserSizes(){return shared?widths.slice(0,5):widths},get shovelSizes(){return shared?radii.slice(0,3):radii},get laserWidth(){return widths[beamSize]},get shovelRadius(){return radii[size]},soar,workShovel,scoop:(fill,crafted)=>workShovel(fill?'Fill':'Dig',crafted),campEdit,attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,receive,draw,move,settle,offset,cavity,active:activeTerrain,queued:()=>more||pending.length}
 })()

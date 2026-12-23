@@ -59,11 +59,20 @@ void draw(){
   const int l=levelAt(lots[near[k]],feet+.4f);
   for(int f=mx(0.f,l-1.f);f<=l+1&&f<=lots[near[k]].levels;f++){auto &p=plan(near[k],f);for(int t=0;t<p.count&&count<CAP-40000;t++)draw(p.items[t],55);}
  }
- bool gone=false;int id=-1;
+ bool gone=false;int id=-1,ruins=0;float sink=0;
  for(int k=0;k<shellCount&&count<CAP-30000;k++){
   auto &q=shells[k];
-  if(q.material==Facade){id=int(q.data[0]);gone=lots[id].lost();}
-  if(gone)continue;
+  if(q.material==Facade){id=int(q.data[0]);gone=lots[id].lost();sink=-1;
+   if(gone){
+    for(int f=0;f<falls;f++)if(falling[f].lot==id)sink=falling[f].sink;
+    auto &b=lots[id];const float d=root(sq(X-b.x)+sq(Y-b.y));
+    if(d<320&&ruins<40){ruins++;auto &p=plan(id,Ruin);for(int t=0;t<p.count&&count<CAP-40000;t++)if(d<90||t%2==0||p.items[t].hz>.6f)draw(p.items[t],320);}
+   }
+  }
+  if(gone){
+   if(sink>=0){Item part=q;part.z-=sink;const float low=mx(ground,part.z-part.hz),high=part.z+part.hz;if(high>low)block(part,rgb(q.tint)*.8f,low,high);}
+   continue;
+  }
   const V c{q.x,q.y,q.z};const float r=root(q.hx*q.hx+q.hy*q.hy+q.hz*q.hz),d=root(dot(eye-c,eye-c));
   if(d-r>1400||!visible(c,r))continue;
   bool open=false;for(int t=0;t<n;t++)open|=near[t]==id;
