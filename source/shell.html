@@ -16,7 +16,7 @@
 <link rel="stylesheet" href="./play.css?v=270">
 <link rel="stylesheet" href="./sanctuary.css?v=240">
 <link rel="stylesheet" href="./gallery.css?v=253"><link rel="stylesheet" href="./navigation.css?v=271"><link rel="stylesheet" href="./workbench.css?v=271">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=275">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=276">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin?v=117">
 <link rel="stylesheet" href="./worlds.css?v=237">
 <link rel="stylesheet" href="./fix-desk.css?v=255">
@@ -611,9 +611,16 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
-  <article data-release="275">
+  <article data-release="276">
    <h3>The axe marks burnt trees too</h3>
    <p>Chop a burnt or dead tree and the cut now shows in its trunk, growing with every hit, just as it does in a living tree.</p>
+  </article>
+  <article data-release="275">
+   <h3>Smoke, fallout and storms stay longer</h3>
+   <p>Smoke, ash and fallout now last about 10 to 30 minutes, longer for bigger events. They stay near the place they came from, grow wider and wider, and slowly thin out until the sky is clear. A burning bush smokes for about five minutes. Speeding up time still clears the sky sooner.</p>
+   <p>A tornado you call up stays for 10 to 15 minutes, and a haboob for about 10. Both weaken before they end.</p>
+   <h3>Less work to draw</h3>
+   <p>Wide smoke is drawn from fewer pieces, so old smoke never costs more than the thickest smoke did before.</p>
   </article>
   <article data-release="274">
    <h3>The torch starts put away</h3>
@@ -2115,12 +2122,12 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./hud-room.js?v=271"></script>
 <script src="./chart.js?v=271"></script>
 <script src="./auto-graphics.js?v=231"></script>
-<script src="./boot.js?v=275"></script>
+<script src="./boot.js?v=276"></script>
 <script src="./astronomy.min.js"></script>
 <script src="./sky-time.js?v=171"></script>
 <script src="./climate.js?v=175"></script>
-<script src="./atmosphere.js?v=270"></script>
-<script src="./physics.js?v=271"></script>
+<script src="./atmosphere.js?v=275"></script>
+<script src="./physics.js?v=275"></script>
 <script src="./ocean.js?v=171"></script>
 <script src="./content-registry.js?v=171"></script>
 <script src="./highways.js?v=171"></script>
@@ -2137,7 +2144,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./metro.js?v=271"></script>
 <script src="./collapse.js?v=271"></script>
 <script src="./boot-dust.js?v=271"></script><script src="./footprints.js?v=271"></script>
- <script src="./alpine.js?v=273"></script>
+ <script src="./alpine.js?v=275"></script>
 <script src="./ecology.js?v=193"></script>
 <script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=232"></script><script src="./field-audio.js?v=216"></script><script src="./blast-audio.js?v=272"></script><script src="./weather-audio.js?v=272"></script>
 <script src="./instruments.js?v=263"></script>
@@ -2186,7 +2193,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./garden.js?v=267"></script>
 <script src="./play-controls.js?v=176"></script>
 <script src="./wildfire.js?v=270"></script>
-<script src="./world-events.js?v=272"></script>
+<script src="./world-events.js?v=275"></script>
 <script src="./god.js?v=271"></script>
 <script src="./quest-film.js?v=238"></script>
 <script src="./lessons.js?v=271"></script>

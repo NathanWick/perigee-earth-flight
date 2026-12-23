@@ -15,14 +15,15 @@ const hydro=Object.create(m,{footing:{value:(x,y,z)=>Math.max(raised,m.footing(x
 let roll=.5,next,quakes=0,hits=0,descended=0,changes=0
 const flashes=[]
 const display={save(){},restore(){},fillRect(){flashes.push(this.globalAlpha)},createRadialGradient(){return {addColorStop(){}}}}
-const api=Function('ctx','s','$','alpine','motionFx','trail','forge','fieldcraft','Math','sounds',`
- const W=800,H=600,pointInView=()=>[400,300,1]
+const storms=readFileSync('public/physics.js','utf8'),path=Function('sat',storms.slice(storms.indexOf('const haboobPath='),storms.indexOf('// A tornado picked from'))+'return haboobPath')(v=>Math.max(0,Math.min(1,v)))
+const api=Function('path','ctx','s','$','alpine','motionFx','trail','forge','fieldcraft','Math','sounds',`
+ const haboobPath=path,W=800,H=600,pointInView=()=>[400,300,1]
  let firstPerson=false,room=''
  function trailSound(...args){sounds.push(args)}
  function notify(text){throw new Error(text)}
  ${readFileSync('public/world-events.js','utf8')}
  return globalThis.worldEvents
-`)(display,s,$,{height:()=>m.terrainLevel(...next),local:()=>next,hydro:()=>hydro},
+`)(path,display,s,$,{height:()=>m.terrainLevel(...next),local:()=>next,hydro:()=>hydro},
  {epicentre(){quakes++}},{eventHit(){hits++}},{godEdit(x,y,r,op){changes++;craters.push([x,y,r]);return m.edit(x,y,r,op)}},craft,Object.assign(Object.create(Math),{random:()=>roll}),sounds)
 // Fire is its own system. Load the real one, driven by the same clock.
 globalThis.wildfire=Function('alpine','forge','room','notify',readFileSync('public/wildfire.js','utf8')+'\nreturn globalThis.wildfire')(
@@ -222,9 +223,9 @@ assert(api.active&&globalThis.wildfire.burning>20,'trees carry the fire outwards
 assert(changes>old&&changes<=old+24,'burnt ground is saved in batches')
 assert(air.state().clouds.some(c=>c.kind==='smoke'&&c.source!=='meteor'),'a growing fire feeds smoke')
 s.rain=1;assert.throws(()=>{for(let i=0;i<160;i++)advance(.25)},/Rain/);advance(1.1);assert(!api.active);s.rain=0
-// The smallest smoke lives 79 seconds, a forest fire's seven minutes.
-air.step(45,s,m)
-assert(air.state().clouds.some(c=>c.kind==='smoke'&&c.source!=='meteor'&&c.age>=45),'quenching does not erase downwind smoke')
+// The smallest smoke lives for five minutes, a forest fire's for up to thirty.
+air.step(180,s,m)
+assert(air.state().clouds.some(c=>c.kind==='smoke'&&c.source!=='meteor'&&c.age>=180),'quenching does not erase downwind smoke')
 reset();choose([415,100]);for(let i=0;i<24;i++)advance(.5)
 assert.equal(changes>0&&globalThis.wildfire.burning,0,'bare ground has nothing to burn')
 advance(12);advance(12);assert(!api.active)
@@ -236,6 +237,7 @@ choose(sea);advance(2.55);assert(m.waterWork()>0)
 reset();select();choose();advance(2.65);const first=s.eventStorm.v
 assert.equal(air.state().clouds.at(-1).kind,'tornado')
 advance(.1);assert(s.eventStorm.v<first);assert.equal(s.eventStorm.power,3)
+assert(api.timing.left>550,'the funnel stays for about ten minutes')
 reset();assert(!s.eventStorm)
 select();choose();advance(2.55);assert.equal(quakes,1)
 advance(25);assert(!api.active&&$('eventLive').hidden)
@@ -243,6 +245,7 @@ reset();select();choose();advance(2.6)
 assert.equal(s.eventStorm.kind,5)
 const wall=s.eventStorm.wall
 advance(1);assert(s.eventStorm.wall<wall)
+assert(api.timing.left>600,'a called storm stands for more than ten minutes')
 reset();select()
 assert.equal(api.options()[api.index],'Meteor shower')
 api.pick(dry,msg=>assert.match(msg,/open terrain/),assert.fail)
@@ -428,7 +431,10 @@ const ground=()=>{assert(api.commit());next=[8000,-6000];api.arrival()}
  s.yaw+=1;advance(.1);const free=s.yaw
  advance(6);assert.equal(craters.length,begin+3);assert.equal(s.yaw,free,'looking away stops the tour')
  for(let i=0;i<30;i++)advance(1)
- assert(!s.eventStorm,'the storm leaves while the impact cloud remains')
+ assert(s.eventStorm,'a called storm stays for about ten minutes')
+ for(let i=0;i<580;i++)advance(1)
+ assert(!s.eventStorm,'then it leaves')
+ assert(air.drifting,'and the smoke of the impact remains')
  api.stop()
 }
 {
