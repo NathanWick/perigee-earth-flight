@@ -759,7 +759,8 @@ const pad=(()=>{
    game=Array.from(list).find(p=>p&&p.connected!==false&&p.buttons.length>=10&&p.axes.length>=4)
    if(!game)return
    index=game.index;connected=true
-   ps=/dualshock|dualsense|playstation|054c|wireless controller/i.test(game.id)
+   // Browsers call both makers' pads a wireless controller.
+   ps=/dualshock|dualsense|playstation|054c|wireless controller/i.test(game.id)&&!/xbox|045e/i.test(game.id)
    const device=/dualsense|054c.*(0ce6|0df2)/i.test(game.id)?'DualSense':ps?'PlayStation controller':'Controller'
    $('padState').textContent=device+' connected'+(game.mapping==='standard'?'':' · standard layout assumed')
    touchpad=ps&&game.buttons.length>=18
