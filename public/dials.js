@@ -42,12 +42,21 @@ globalThis.panelDial=(()=>{
     choose:()=>visitReserve(i)}
   })
  }
+ // The five little towns share one crossroads. A world without them says so.
+ function cornersRing(){
+  const about={butterfield:'Sunny suburb',northpark:'Snowy mountain town',chowder:'Harbor town',mesa:'Desert of fighters'}
+  const trip=(id,name,note)=>({name,note:busy()||note,art:photo('towns'),disabled:!!busy(),choose:()=>civic.visit(id)})
+  const there=globalThis.townland?.places||[]
+  return [trip('corners','Critterton','Colorful pets · Middle of the crossroads'),
+   ...there.filter(p=>p.id!=='corners').map(p=>trip(p.id,p.name,about[p.id]||p.place))]
+ }
  function townsRing(){
   const trip=(id,name,note,art)=>({name,note:busy()||note,art,disabled:!!busy(),choose:()=>civic.visit(id)})
   return [
    trip('wildpark','Wildhaven Zoo','137 habitats · Main gate',photo('park')),
    trip('city','Juniper City','2.4 km of streets, towers and shops',photo('city')),
    trip('farms','Terrace Farms','Rice terraces and herds',photo('farms')),
+   lazy({name:'Saturday Corners',note:'Five little cartoon towns',art:photo('towns')},cornersRing),
    {name:'Pinecrest Zoo',note:busy()||'Visit the alligator habitat',art:photo('zoo'),disabled:!!busy(),choose:()=>$('goZoo').click()},
    lazy({name:'Pinecrest residents',note:'56 homes · Watch, visit or release',icon:'paw'},()=>homesRing(null))
   ]

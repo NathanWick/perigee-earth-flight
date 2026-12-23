@@ -337,6 +337,7 @@ globalThis.civic=(()=>{
    const id=place
    place=all().find(p=>p.id===id)
    if(!place&&id==='farms'&&mesh)return notify('This world has builds where the farms would be')
+   if(!place&&id==='corners'&&mesh)return notify('This world has no room for the little towns')
   }
   if(!place||!mesh)return
   if(place.type>=0&&destroyed(place))return notify('This habitat was destroyed')
@@ -396,6 +397,7 @@ globalThis.civic=(()=>{
   $('goPark').onclick=()=>visit('wildpark')
   $('goCity').onclick=()=>visit('city')
   if($('goFarms'))$('goFarms').onclick=()=>visit('farms')
+  if($('goTowns'))$('goTowns').onclick=()=>visit('corners')
   $('wildSearch').oninput=refresh
   $('wildGuideList').ontoggle=()=>{if($('wildGuideList').open&&mesh)refresh();else $('wildHere').hidden=true}
  }
