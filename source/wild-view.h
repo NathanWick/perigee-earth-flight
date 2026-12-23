@@ -2,7 +2,47 @@
 // territory search inside the 21x21 removal journal page (41 m cells).
 namespace wildlifeView {
 constexpr int surveyRadius=360,routeMargin=45;
-float reach(){return surveyView?surveyRadius:bonds::wide()?275:235;}
+// A drawn rifle looks farther, but only along the view. The circle around
+// the player stays as it is, so distant herds cost a wedge and not a disc.
+// A crowded reserve draws in the far end a little at a time, so the herds in
+// front stay whole and the frame stays short. Open country gets it all.
+float sightAsked,crowd=.5f,crowdClock;
+API(huntRange) void huntRange(float metres){
+ sightAsked=metres>0?mn(1600,metres):0;
+ if(!sightAsked)crowd=.5f;
+ sightReach=sightAsked*crowd;
+}
+API(huntReach) float huntReach(){return sightReach;}
+void settle(int vertices,int targets){
+ const float dt=T-crowdClock;crowdClock=T;
+ if(!sightAsked||dt<=0||dt>1)return;
+ const float load=mx(vertices/120000.f,targets/800.f);
+ if(load>1||load<.7f)crowd=mn(1,mx(.35f,crowd*(1+mn(6*dt,.25f)*mx(-1,mn(.35f,.85f/mx(.1f,load)-1)))));
+ sightReach=sightAsked*crowd;
+}
+float localReach(){return surveyView?surveyRadius:bonds::wide()?275:235;}
+float reach(){return hunting()?mx(localReach(),sightReach):localReach();}
+// Does a circle on the map meet the view? Allow for relief above and below
+// the eye. A pitched view widens in plan toward its far corners.
+bool ahead(float dx,float dy,float r){
+ const float level=root(sq(front.x)+sq(front.y));
+ if(level<.05f)return false;
+ const float along=(front.x*dx+front.y*dy)/level,side=ab(front.x*dy-front.y*dx)/level;
+ const float spread=aspect/mx(.2f,level-ab(front.z)*viewScale);
+ return along>-r&&side<mx(0,along)*spread+r*(1+spread);
+}
+// Is a territory searched this frame? Residents may have left their home.
+bool searched(float x,float y,float pad=0){
+ const float dx=x-X,dy=y-Y,d2=sq(dx)+sq(dy);
+ if(d2<=sq(localReach()+routeMargin+pad))return true;
+ return hunting()&&d2<=sq(sightReach+routeMargin+pad)&&ahead(dx,dy,routeMargin+pad);
+}
+// How large an animal looks through this lens, in pixels of a 1080-line
+// view. The drawing resolution moves with the frame rate and must not
+// decide who is worth drawing.
+float apparent(float k){return 1.5f*k*540/viewScale;}
+// Too small to make out, so not worth a route or a target.
+bool noticeable(float k,float d2){return sq(apparent(k))>12*d2;}
 float ceiling(){return surveyView?680:420;}
 API(animalReach) float animalReach(){return reach();}
 API(animalCeiling) float animalCeiling(){return ceiling();}
@@ -15,6 +55,11 @@ V coat(int t){
  constexpr U colors[]={0xc57b42,0xb46b31,0x704328,0xd95b21,0x858886,0x613822,
                        0x998171,0x92512c,0xe1dbc0,0x674335,0x49382a,0xe79846,0x427994};
  return rgb(t==26?0xdce6f5:colors[t]);
+}
+// Through a sight, keep the real animal for as long as it covers more than
+// a few pixels. A weak zoom gives way to the shape sooner.
+float sighted(float end,float k){
+ return hunting()?mx(end,mn(sightReach,apparent(k)/8)):end;
 }
 // The far shape has taken over from every skin past this distance.
 float skinRange(){
@@ -31,6 +76,7 @@ bool distant(U id,int t,V foot,V tail,float k,float yaw,float rest,bool ambient=
  float stagger=rand1(id^0x22d61u);
  float end=bonds::wide()?98+24*stagger:58+17*stagger;
  if(params[254])end=mn(142,end*bonds::detail());
+ end=mx(end,sighted(end,k)*(.86f+.14f*stagger));
  float blend=ambient?1:sm(.78f*end,end,dist);
  if(blend<=0)return false;
  float limit=reach()*(.88f+.12f*rand1(id+76));
