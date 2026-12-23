@@ -2,11 +2,12 @@
 // land pass intact. Cache the static shoreline, never cache wave phase.
 namespace tide {
 constexpr int D=196;
-// A full-resolution square around the camera, then a ring with cells
-// twice as wide. Both share one falloff, so the join has no fade.
-constexpr int inner=88,outer=192;
+// A full-resolution square around the camera, then rings whose cells
+// double in width. All share one falloff, so a join never shows a fade.
+// Borders sit on the widest cell, 4 m, where every level has a vertex.
+constexpr int inner=64,middle=112,outer=192;
 struct Node{int i,j; U stamp;float edge,z,bed,warp;bool wide;V current;U excluded;bool regional,local;};
-Node cache[2][D][D];
+Node cache[3][D][D];
 struct Point{V p; U color;bool water;float z,bed;Node *bank;};
 // A wet/dry edge ends where the bed meets the water plane. In particular
 // a dry vertex diagonal to the only wet corner never supplies a height.
@@ -74,8 +75,9 @@ void shore(Point a,Point b,Point c,Point d){
  }
 }
 Point strip[2][D];
-U lastFlow[2][D][D];
-runoff::Bed columns[2][D][D];
+U lastFlow[3][D][D],frame;
+float drawn;
+runoff::Bed columns[3][D][D];
 int total;
 API(waveVertices) int waveVertices(){return total;}
 float crest(float x,float y,float edge,float t,float warp){
@@ -173,32 +175,42 @@ void draw(){
  while(reach>30&&fade*sm(outer,26,reach-4)<.025f)reach-=2;
  float clip=(reach+4)*(reach+4);
  ColumnView view;
- for(int ring=0;ring<2;ring++){
- if(ring&&(reach<inner||count>vertexLimit-150000))break;
- int step=(fine?1:2)<<ring;
- // Snap both levels to the wider cell so their borders coincide.
- int pair=2>>ring,hole=ring?inner/step:0,half=(ring?outer:inner)/step,dim=2*half+1;
- int ii=pair*int(fl(X/(step*pair)))-half,jj=pair*int(fl(Y/(step*pair)))-half;
+ // In continuous play a distant shoreline moves less than a pixel per
+ // frame, so spread its hydraulic queries. The rings take six
+ // frames, close to the .096 s cadence of the land beneath it. After a jump in time, or with
+ // the clock held, every column in view is current in a single frame.
+ bool paced=T>drawn&&T-drawn<.1f;
+ drawn=T;++frame;
+ const int borders[]={0,inner,fine?middle:outer,outer};
+ for(int ring=0;ring<(fine?3:2);ring++){
+ int from=borders[ring],to=borders[ring+1];
+ if(ring&&(reach<from||count>vertexLimit-150000))break;
+ int step=(fine?1:2)<<ring,hole=from/step,half=to/step,dim=2*half+1;
+ int ii=4/step*int(fl(X/4))-half,jj=4/step*int(fl(Y/4))-half;
  for(int j=0;j<dim;j++)for(int i=0;i<dim;i++){
   int u=i+ii,v=j+jj;
   V offset=gridOffset(u*step,v*step);
   float x=u*step,y=v*step,d2=dot(offset,offset);
   auto &p=strip[j&1][i];
   bool inside=mx(ab(i-half),ab(j-half))<hole;
-  if(d2>clip||inside){p.water=false;p.p.z=-1e6f;continue;}
+  // Water out of view keeps its old stamp and catches up on return.
+  if(d2>clip||inside||!view.sees(offset)){p.water=false;p.bank=nullptr;p.p.z=-1e6f;continue;}
   auto &a=cache[ring][U(u+33554432)%D][U(v+33554432)%D];
   U &flowStamp=lastFlow[ring][U(u+33554432)%D][U(v+33554432)%D];
   U bedRev=bedCache::at(x,y);
   bool regional=regions::near(x,y);
   bool fresh=a.regional!=regional||a.i!=int(x)||a.j!=int(y)||bedCache::dirty(x,y,a.stamp,bedRev);
-  bool seen=view.sees(offset);
-  if(ring&&!seen){p.water=false;p.p.z=-1e6f;continue;}
   a.stamp=bedRev;
   U excluded=fresh?0:a.excluded;
   auto *bed=regional?&columns[ring][U(u+33554432)%D][U(v+33554432)%D]:nullptr;
   if(bed&&fresh)*bed={terrainZ(x,y),-1};
-  // Water out of view keeps its old stamp and catches up on return.
-  bool due=fresh||seen;
+  bool due=fresh||!paced;
+  if(!due){
+   U turn=u+v+frame;
+   // A column can be in view while its known surface is not. Check those
+   // occasionally in case the level has moved into the picture.
+   due=visibleCam(gridCam(offset,a.edge<4?a.z:Z-h),step*3+2)?d2<24*24||!(turn%(ring?6:2)):!(turn&7);
+  }
   U stamp=!due?flowStamp:fine||runoff::reach::count||bed?runoff::stamp(x,y,excluded,bed):0;
   if(due)a.excluded=excluded;
   if(fresh||flowStamp!=stamp){

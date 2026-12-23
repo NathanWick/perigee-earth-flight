@@ -380,7 +380,7 @@ function confirm(){padDevice.axes.fill(0);tap(0)}
 function testRing(ship){
  step(4,5);game.step(t+=1010)
  const main=visible(),found=[]
- assert.deepEqual(main.map(i=>i.dataset.action==='god'?i.dataset.action:i.dataset.kind),['warp','crew','viewKey','god',...(ship?[]:['vehicles']),'world','clock',...(ship?[]:['craft','speed']),'pilot','view','soundKey','nav'])
+ assert.deepEqual(main.map(i=>i.dataset.action==='god'?i.dataset.action:i.dataset.kind),['warp','crew','viewKey','god',...(ship?[]:['vehicles']),'world','clock',...(ship?[]:['craft','gear','speed']),'pilot','view','soundKey','nav'])
  const geometry=()=>visible().map(item=>[item.style.left,item.style.top,item.style.width,item.style.height])
  const before=geometry()
  for(const parent of main){
@@ -436,7 +436,7 @@ function testRing(ship){
  const expected=commands.filter(i=>!i.dataset.action.startsWith('group')&&i.dataset[ship?'walk':'flight']===undefined)
  assert.equal(found.includes('roadster'),!ship)
  assert.equal(found.includes('submarine'),!ship)
- assert.equal(found.length,ship?53:54)
+ assert.equal(found.length,ship?55:56)
  assert(found.includes('fieldGuide')&&found.includes('equipment'))
  assert.deepEqual(found.sort(),expected.map(i=>i.dataset.action).sort())
  point(action(ship?'groupPilot':'groupWarp'));confirm()

@@ -1,4 +1,4 @@
-// Detailed waves reach 192 m through a second, coarser ring, and the
+// Detailed waves reach 192 m through two coarser rings, and the
 // inspection map can widen to 321 m. Neither may alter the simulation.
 import assert from 'node:assert/strict'
 import {m} from './earth-fixture.mjs'
@@ -34,9 +34,9 @@ for(const [name,x,y,h,yaw] of [['Pearl Lagoon',7060,130,8,1.57],['Pacific',-5154
  // Far troughs stay clear of the level surface drawn by the land pass.
  const low=Math.min(...far.map(p=>p[2]+(p[0]**2+p[1]**2)/12742000))
  assert(low>-.12,name+' trough at '+low)
- // The join is continuous. Both levels meet along an 88 m square.
- const bins=new Set(full.filter(p=>Math.abs(p[0])<12&&p[1]>70&&p[1]<120).map(p=>Math.floor(p[1]/5)))
- assert(bins.size>=9,name+' has a gap at the join')
+ // The join is continuous. Levels meet along 64 m and 112 m squares.
+ const bins=new Set(full.filter(p=>Math.abs(p[0])<12&&p[1]>50&&p[1]<130).map(p=>Math.floor(p[1]/5)))
+ assert(bins.size>=15,name+' has a gap at the join')
  console.log(name,'vertices',full.length,'past 120 m',far.length,'lowest trough',low.toFixed(3))
 }
 // A front crossing the outer ring must appear without moving the camera.

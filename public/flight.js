@@ -622,6 +622,7 @@ function draw(){
  globalThis.instruments?.begin()
  forge.draw(fresh);flightDeck.draw(fresh)
  if(s.body!==9&&s.body<100&&!s.trip&&alpha<1){ctx.save();ctx.globalAlpha=1-alpha;flare(p);ctx.restore()}
+ alpine.suitLayer(fresh,alpha,ctx,W,H)
  skyTargets(p)
  if(!hidden&&fresh.street){
   const [e,n,z,a,b]=fresh.street,at=pointInView(fresh,e,n,z)
@@ -1546,7 +1547,7 @@ function menu(v,help=false,settings=false){
  playMenu.show(help,overlay)
  if(!dialog.open)dialog.showModal()
  if(settings||overlay)playMenu.page('optionsPage')
- else (help?$('controlsPage').querySelector('button'):$('padTravel')).focus({preventScroll:true})
+ else (help?$('controlsPage').querySelector('button'):$('settingsButton')).focus({preventScroll:true})
 }
 let settingsReturn=null
 function setPaused(v){

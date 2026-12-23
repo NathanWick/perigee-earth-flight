@@ -933,9 +933,12 @@ const forge=(()=>{
   q.north=mix(q.north,target*(Math.cos(q.yaw)*f-Math.sin(q.yaw)*r),steer)
   const soft=Math.min(1,q.jump/4)
   if(dive){
-   // Add downward thrust throughout the dive. The swept floor below
-   // stops the body, so a shrinking altitude cap need not brake it.
-   q.jv=Math.max(-410-cruiseGain,q.jv-(79+footGravity(q)+cruiseGain*2)*dt)
+   // Thrust builds with the length of the dive. From space, close a fixed
+   // share of the remaining height each second, so even the farthest dive
+   // takes about 15 seconds. The swept floor below stops the body.
+   const limit=1200+.9*Math.max(0,q.jump-650)
+   const thrust=(79+footGravity(q))*(1+Math.min(1,q.slamDrop/400))+1.2*(limit-1200)
+   q.jv=Math.max(-limit,q.jv-thrust*dt)
   }else if(landing){
    // Release the lift. Keep gravity through contact and limit long falls
    // with drag. Positive thrust left over from a climb decays quickly.
