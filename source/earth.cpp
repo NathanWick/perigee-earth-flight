@@ -2665,7 +2665,7 @@ void dolphin(float x,float y,float a,float t,U id){
 #include "content.h"
 #include "outposts.h"
 #include "shelters.h"
-namespace orchard { void indexBeds(); bool obstacle(double,double,float,float); bool seek(double,double,float,double&,double&,float&,bool=false); }
+namespace orchard { void indexBeds(); bool obstacle(double,double,float,float,bool=true); bool seek(double,double,float,double&,double&,float&,bool=false); }
 namespace hollows { bool mineralBarrier(double,double,float,float); }
 #include "nature.h"
 #include "deep-life.h"
