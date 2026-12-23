@@ -284,11 +284,14 @@ globalThis.cargo=(()=>{
  }
  function velocity(weight=1,drop=false){
   const q=actor(),a=q.yaw||0,b=q.tilt||0
-  const speed=drop?.84:7.3/Math.sqrt(1+Math.max(0,weight)*.42)
-  const forward=speed*(drop?1:Math.cos(b))
+  // The arm swings up through the sightline, so a throw climbs before it
+  // falls. Looking down is a softer, flatter toss at something close by.
+  const down=Math.max(0,b),rise=.35*Math.cos(b)/(1+.3*down)-b
+  const speed=drop?.84:(8.6-Math.min(1,down/.2))/Math.sqrt(1+Math.max(0,weight)*.42)
+  const forward=speed*(drop?1:Math.cos(rise))
   const inherit=v=>Math.max(-65,Math.min(65,v||0))
   return [inherit(q.east)+forward*Math.sin(a),inherit(q.north)+forward*Math.cos(a),
-   inherit(q.jv)+(drop?0:1.05-speed*Math.sin(b))]
+   inherit(q.jv)+(drop?0:speed*Math.sin(rise))]
  }
  function launch(drop=false){
   load()
@@ -364,11 +367,11 @@ globalThis.cargo=(()=>{
  }
  function fly(o,dt,m){
   if(!m||o.place!=='flight')return
-  const d=size(o),half=d.height*.5
+  const d=size(o),half=d.height*.5,bounce=.23/(1+.12*(d.weight||0))
   const n=Math.min(160,Math.ceil(dt*Math.max(90,Math.hypot(o.vx,o.vy,o.vz)*12))),h=dt/n
   for(let i=0;i<n;i++){
    const p=at(o)
-   o.vz=Math.max(-65,o.vz-9.81*h)
+   o.vz=Math.max(-65,o.vz-thrownGravity(o.vz)*h)
    p.x+=o.vx*h;p.y+=o.vy*h;p.z+=o.vz*h
    if(m.torchSolid(p.x,o.y,o.z)){p.x=o.x;o.vx*=-.35}
    if(m.torchSolid(p.x,p.y,o.z)){p.y=o.y;o.vy*=-.35}
@@ -377,8 +380,11 @@ globalThis.cargo=(()=>{
    const z=surface({...p,z:o.z-half},m)+half
    if(p.z<=z&&o.vz<=0){
     p.z=z
-    o.vz=Math.abs(o.vz)>.82?-o.vz*.23:0
-    const friction=Math.max(0,1-9*h)
+    // A hard landing also grips: friction takes its share of the blow, so
+    // a thing that comes down steeply stops there and does not skid on.
+    const blow=-o.vz
+    o.vz=blow>.82?blow*bounce:0
+    const friction=Math.max(0,1-9*h)*Math.max(0,1-.5*(blow+o.vz)/Math.max(.001,Math.hypot(o.vx,o.vy)))
     o.vx*=friction;o.vy*=friction
     if(Math.hypot(o.vx,o.vy,o.vz)<.18){
      Object.assign(o,p,{place:'ground',vx:0,vy:0,vz:0})

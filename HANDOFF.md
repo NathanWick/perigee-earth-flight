@@ -1,6 +1,6 @@
 # No Man’s Craft
 
-## Start here · Build 278
+## Start here · Build 279
 
 - Tools share one `radius` in `public/forge.js`. `sizes(kind)` lists what a tool can do, `sizeOf(kind)` gives its closest size without touching the shared one, and `resize(direction, kind)` is the only way to change it. Kinds are dig, trench, fill (laser), brush and clear. Clear also has One, kept apart in `single`: it starts there until a size is chosen.
 - A radius now means the same everywhere, so a trench or a bore is twice the radius wide (at most 10 m for a bore, and for a trench in a shared world). Both also take 0.5 and 1.5 m, and a trench 2.5 m, for odd widths. Saved entries did not change.
@@ -18,6 +18,14 @@
 - Pinecrest's doors and furniture: see “Pinecrest's houses” below.
 - The torch is never restored lit. `toolTorch` in `camp.js` lights it for the torch slot and puts it away with the next tool; its own button (`toggle`) keeps it beside any tool.
 
+## Build 279 · What every event is doing
+
+- `public/event-atlas.js` gathers all running events into one list and draws every view of them: the list and card on the map (`tick`, `fill`), the marks and arrows on both maps (`marks`) and the card on the diagnostics tool (`near`, `#eventNear` in `phone.js`). A new kind of event belongs in `event-watch.js` first and then in the atlas. Never write a second description elsewhere.
+- Cost is measured and never estimated. Scripts charge their own time with `eventAtlas.charge(kind, ms)`. The engine times its water by Pause switch in `source/water-cost.h`, using the page's clock lent through the function table (`--export-table` in `source/forge.sh`). Impact 100 is one whole frame of 16.7 ms. Graphics card time is not included, and the score's tooltip says so.
+- Time left is always an estimate and says "about". `source/water-news.h` gives each moving body of water its place, direction, volume and flow; the time left comes from how fast its flow falls. Nothing about events is stored in saves: start time comes from what the save already holds, or from when this session first saw it.
+- Next event is N, or RB on a controller, and only while the map is in map mode. In edit mode those keys keep their old use.
+- Run `node source/test-event-atlas.mjs`, `node source/test-event-watch.mjs` and `node source/test-flood-soil.mjs`.
+
 ## Build 275 · Smoke, fallout and storms last 10 to 30 minutes
 
 - `lifetime(kind,g)` in `public/atmosphere.js` still holds every length, in seconds of world clock: smoke 5 to 30 minutes by power, ash and fallout 18 to 30, a tornado's cloud 20. This replaces the shorter times of build 270.
@@ -27,6 +35,15 @@
 - Falling ash is laid down at most every 8 minutes, because each time redraws the ground.
 - Run `node source/test-event-times.mjs`, `node source/test-atmosphere.mjs` and `node source/test-world-events.mjs`.
 
+## Males, females and how common animals are
+
+- A species' ways are one row in `sexRows` in `source/ecology.mjs`: the share of males, how much bigger one sex is, how long it keeps growing, horns or antlers by sex, anatomy, group size, metres between groups (`apart`) and wariness. Run `node source/ecology.mjs` after a change.
+- `source/sexes.h` derives an individual from its key, species and size: sex, full size, how grown it is, horn length and antler points. Nothing is saved, and the save format did not change. Herd, farm and zoo animals have no key. They send a stable one through `petBreeds()` (`wildTraits.breed`).
+- A game reads `wildTraits.of(animal)` in `public/wild-traits.js`: sex, stage, age, mass, antlers `[left, right]`, horn, trophy 0 to 100, name and label.
+- `m.wildCount(type, factor)` in `source/nature.h` sets how common a kind is: 1 is natural, 0 is none, type -1 is every kind and -2 resets. Above 1, one kind also settles outside its habitat. It is never saved. Tests that need crowds call `m.wildCount(-1, 200)`.
+- `settles` decides which territories are lived in, `quarry` puts one family of prey near each pack, `shelter` hides wary groups among trees and hollows. Named grounds inside a reserve (`special`) keep full, calmer herds. Other planets keep their old rules.
+- `m.poseSex(sex, grown)` shows every rig as one sex and age, for portraits. Run `node source/test-sexes.mjs`.
+
 ## Long-range rifle
 
 - `public/marksman.js` flies each round (700 m/s, drag, gravity, 100 m zero) in 1/120 s steps. `trail.js` supplies the world: `shotStep` tests one straight piece against bodies, then cover, and `shotEnd` applies the result. The first 0.08 s resolves with the trigger, so close shots stay instant. The marks in the sight come from the same integrator, so change the constants in one place only.
@@ -34,12 +51,27 @@
 - A species drawer must take its cut-off and shrinking from `wildlifeView::rigRange` and `rigSize`. A fixed distance there makes animals that can be hit but not seen.
 - Far animals stand on `drawHeight`, the coarse ground the player sees, and rounds stop at that same ground.
 - Giants still take an instant hit when the sight rests on one and nobody stands in between.
+- Beyond about 110 m a tree is a flat crown image. `crownImages::stem` adds its trunk as one face, and `woodland::screened` skips it where another tree stands in front, so dense forest stays cheap. `source/test-crown-images.mjs` checks it.
 - Run `node source/test-long-shot.mjs`, and `node source/bench-long-range.mjs` for frame cost.
 ## Build 272 · Letting go and building up
 
 - `letGo()` in `camp.js` releases held wood from `grip`, the last pose shown, at `handVelocity()`. `flingTree()` does whole trees, `fieldItems.letGo` and `cargo.fling` everything else. `solidGrip()` says what counts as a real piece and not a plan.
 - `startTower`, `buildUp` and `followTower` in `camp.js` repeat the last upward step while the pad holds the trigger (`rise` in `controller.js`).
 - Run `node source/test-let-go.mjs` and `node source/test-build-up.mjs`.
+
+## Thrown things
+
+Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81, so it keeps pace with the walker. Test: `node source/test-throws.mjs`.
+
+## Inside the ship
+
+- `public/ship-interior.js` is the furnished cabin: one static mesh built in code, its own WebGL layer, and the solid shapes in `solids`. `public/cabin.js` walks, looks and picks the camera. Move furniture in both `build` and `solids`. Panes are holes in the mesh, so the ordinary world pass shows through them. `skin` is a second hull seen only by the Sun's shadow map. It stops light leaking through joints, so open it wherever you add a window.
+- No WebGL 2, or software graphics unless `perigee.surface` is `gpu`, keeps the older flat drawing (`flat`) with its own walls and furniture. Test it by making `shipInterior.ready` return false.
+- Third person: `alpine.cabinCrew` has the engine draw the player alone, and the cabin stands that picture on the deck with real depth. The chase camera leads to third person inside and back, and pilot view to first person.
+- High up, `camera` trims the cabin nose down so the edge of the world crosses the front glass. Only this view turns, never the flight.
+- Speed: inside, `cabinHold` keeps the velocity. Back at the helm `s.steady` keeps it until thrust, hover or landing. It used to brake to a stop. `adrift` means the ship was at rest when the walk began.
+- `highDrift` in `public/physics.js`: from 60 km up, fully from 150 km, holding station settles on a slow forward drift instead of zero.
+- Run `node source/test-ship-interior.mjs` and `node source/test-ship-cabin.mjs`.
 
 ## Weather and surroundings
 
@@ -306,7 +338,7 @@
 
 - `GET /api/version` returns the live build and its newest changelog title, read from the newest `data-release` entry in the shell (`worker/release.js`). Every release needs its own entry at the top of What’s new; `source/test-game-update.mjs` fails when a file is stamped newer than that entry. No database. `public/game-update.js` asks every five minutes while the page is visible, shows `#updateNotice` during play at most once an hour, and keeps `#updateButton` in the main menu until the refresh. It never reloads by itself. Call `gameUpdate.refresh()` for any other refresh.
 - `worlds.settle()` saves on this device, stops later writes, then `account.finish()` waits for the online copy. An upload cut off by a reload could still land, and the next start would then treat this device's save as an older rival and keep a spare. Solo waits at most 8 s for the network. Guests in `/world`, invited rooms and temporary worlds get a warning and a second press. Run `node source/test-game-update.mjs`.
-- `public/fix-desk.js` is the owner's fix request screen: Tell Claude on the quick wheel, a row in the main menu and F7. The controls stay hidden until the computer is linked under Dev lab. `picture()` composites the canvases in the frame it draws, and `describe()` adds the spot, view, build and recent script errors. Speech uses the browser's own recognition. Picking Tell Claude on the quick wheel calls `talk()`, which keeps the wheel up, shows the words in `#fixVoice` and sends after 4 seconds of quiet. `hear()` drives the microphone sign from the browser's own `audiostart`, `speechstart` and `end` events, restarts a session the browser ends early, and waits up to 1.8 seconds for the last words before a note is sent. While `fixDesk.talking` is set, controller.js gives it every button and flight.js mutes the game. A blocked microphone or a failed send keeps the words for the full screen.
+- `public/fix-desk.js` is the owner's fix request screen: Tell Claude on the quick wheel, a row in the main menu and F7. The controls stay hidden until the computer is linked under Dev lab. `picture()` composites the canvases in the frame it draws, and `describe()` adds the spot, view, build and recent script errors. Speech uses the browser's own recognition. Picking Tell Claude on the quick wheel calls `talk()`, which keeps the wheel up, shows the words in `#fixVoice` and never sends by itself: only the player sends or cancels it. `hear()` drives the microphone sign from the browser's own `audiostart`, `speechstart` and `end` events, restarts every session the browser ends, and waits up to 3 seconds for the last words before a note is sent. While `fixDesk.talking` is set, controller.js gives it every button and flight.js mutes the game. A blocked microphone, a failed send or anything that closes the wheel keeps the words as `draft`, and the next `talk()` or `open()` carries on from them. Run `node source/test-voice-notes.mjs`.
 - `worker/fixes.js` serves `/api/fix`. It stores requests in the `fix_` tables (`drizzle/0004_fix_requests.sql`, created on first use), then posts each note to the scheduled task address in `CLAUDE_FIRE_URL`. A failed delivery is retried from the game's own polling, at most once a minute. The secrets `CLAUDE_FIRE_TOKEN` and `FIX_PASSWORD` live in Cloudflare. Without both, or with a password under 12 characters, the endpoint answers 503.
 - Each request has its own key, an HMAC of its id. The link in a delivered note reads that request, and `{"action":"answer","id","key","state","text"}` replies to it. States are `working`, `question`, `live` and `closed`. Never put a link in a commit, pull request or issue. Run `node source/test-fixes.mjs`.
 

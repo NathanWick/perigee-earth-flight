@@ -503,3 +503,33 @@ body.god-view #eventLive:not([hidden]){display:flex;align-items:center;gap:8px;z
 #eventSetup:has(#eventTiles:not([hidden])) .eventWays{display:none}
 #eventDetail:has(.lookout) #eventHint{display:none}
 #eventSetup:has(#eventTiles:not([hidden])) #eventPlan{background:#071b2cde;border-radius:14px;padding:6px;justify-content:center}
+
+/* Every running event on the map, as a list and one open card. */
+#godView #eventAtlas{top:max(84px,calc(env(safe-area-inset-top) + 70px));left:16px;width:min(330px,42vw);max-height:calc(100dvh - 190px);box-sizing:border-box;flex-direction:column;align-items:stretch;z-index:2;overflow:hidden;gap:6px}
+#eventAtlas header{position:static;display:flex;justify-content:space-between;gap:6px;width:auto;margin:0;padding:0;background:none;border:0}
+#eventAtlas #atlasFold{background:none;border-color:transparent;padding:4px 8px;color:#85f5dc}
+#eventAtlas #atlasFold:before{content:'▸';transition:rotate .15s}
+#eventAtlas #atlasFold[aria-expanded=true]:before{rotate:90deg}
+#godView #atlasRows{display:flex;align-items:stretch;justify-content:flex-start;flex-direction:column;gap:4px;overflow:auto;flex:0 1 auto;min-height:0;touch-action:pan-y;overscroll-behavior:contain;scrollbar-width:thin}
+#godView #atlasRows button{display:grid;grid-template-columns:1fr auto;gap:1px 8px;text-align:left;justify-content:stretch;width:100%;padding:6px 10px;border-left:4px solid var(--event,#52e6ff);flex:none;touch-action:pan-y}
+#godView #atlasRows button[aria-pressed=true]{border-color:var(--ink);border-left-color:var(--event)}
+#atlasRows strong{font-size:13px}
+#atlasRows button small{grid-column:1/-1}
+#godView #atlasCard{display:block;overflow:auto;flex:0 0 auto;max-height:50dvh;touch-action:pan-y}
+.eventCard{background:#04182591;border-radius:11px;padding:8px 10px;font:12px/1.4 Space,system-ui;color:#e4f4fb;text-align:left;white-space:normal}
+.eventCard[hidden]{display:none!important}
+.eventCard header{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px}
+.eventCard header b:before{content:'';display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--event);margin-right:6px}
+.eventCard p{margin:3px 0 0;display:grid;grid-template-columns:62px 1fr;gap:6px}
+.eventCard p>span:only-child{grid-column:1/-1;color:#fff}
+.eventCard p b{color:#9cc6d6;font-weight:600}
+.impact{font:600 11px/1 ui-monospace,monospace;font-style:normal;padding:4px 7px;border-radius:9px;background:#1b3c4c;color:#b9e9f7;white-space:nowrap;align-self:center}
+.impact[data-level="low"]{background:#174a3f;color:#a4f5d1}
+.impact[data-level="medium"]{background:#594514;color:#ffe29a}
+.impact[data-level="high"]{background:#692c25;color:#ffc9b8}
+@media(max-width:745px),(max-height:540px){
+ #godView #eventAtlas{top:auto;bottom:74px;left:50%;transform:translateX(-50%);width:min(96vw,410px);max-height:44dvh;padding:6px}
+ #godView #atlasRows{max-height:30dvh}#godView #atlasCard{max-height:30dvh}
+ #godView:has(#godBar:not([hidden])) #eventAtlas{display:none!important}
+}
+@media(max-height:540px) and (min-width:746px){#godView #eventAtlas{left:8px;transform:none;bottom:8px;width:min(40vw,330px);max-height:70dvh}#godView #atlasCard{max-height:50dvh}}

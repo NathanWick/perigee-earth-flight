@@ -1501,7 +1501,7 @@ const fieldcraft=(()=>{
  function flingTree(){
   if(haul?.at){
    const {t,at,rest,pose,lift}=haul,[x,y]=[at.x,at.y]
-   const mass=560*Math.PI*t.r*t.r*(t.h-t.cut)*.6,time=Math.min(1.6,Math.sqrt(2*lift/9.81))
+   const mass=560*Math.PI*t.r*t.r*(t.h-t.cut)*.6,time=Math.min(1.6,dropTime(lift))
    const v=handVelocity(1,mass),far=Math.min(1,4/Math.max(.01,Math.hypot(v[0],v[1])*time))*time
    for(const f of [1,.5,0]){
     const X=x+v[0]*far*f,Y=y+v[1]*far*f
@@ -1527,7 +1527,7 @@ const fieldcraft=(()=>{
   const bearing=((Math.round(at.angle*10000)%62832)+62832)%62832
   if(!forge.campEdit(...t.ids,[32,Math.round(at.x*1000),Math.round(at.y*1000),bearing],234))return false
   haul=null;focus=tree=null;dirty=true
-  t.release={from,start:s.time,duration:Math.min(1.6,Math.max(.14,Math.sqrt(2*lift/9.81))),thud:true}
+  t.release={from,start:s.time,duration:Math.min(1.6,Math.max(.14,dropTime(lift))),thud:true}
   return true
  }
  function haulKey(k){
@@ -7343,7 +7343,9 @@ const fieldcraft=(()=>{
    // gravity and contact resume as soon as the tool is withdrawn.
    // An opening preview leaves every layer in place as support.
    const held=moving?.copy||moving?.project?.sections?null:moving?.source
-   dynamics.tick(now,held||(swing?.tree?.saw&&sawActive()?swing.tree.wood:null))
+   const pinned=held||(swing?.tree?.saw&&sawActive()?swing.tree.wood:null)
+   if(dynamics.moving&&globalThis.eventAtlas)eventAtlas.charge('timber',()=>dynamics.tick(now,pinned))
+   else dynamics.tick(now,pinned)
   }
  }
  function frame(p,x,y){

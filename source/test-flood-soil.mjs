@@ -148,14 +148,15 @@ const survey=Function('earthStudio','HOME_LAT','HOME_LON','R','TAU',
  readFileSync('public/survey.js','utf8')+';return earthSurvey')({
   surveyCamera:(lat,lon,h)=>({lat,lon,h})
  },0,0,6371000,2*Math.PI)
+const atlas=Function('globalThis',readFileSync('public/event-atlas.js','utf8')+';return globalThis.eventAtlas')({})
 function arrows(span,events){
  const {project}=survey.map(0,0,span,800,632,m)
  const tips=[]
  let depth=0
  const ctx={canvas:{width:800,height:632},save(){depth++},restore(){depth--},
-  translate(x,y){if(depth===2&&Math.abs(x)>0)tips.push([x,y])},
-  beginPath(){},moveTo(){},lineTo(){},arc(){},closePath(){},stroke(){},fill(){},scale(){}}
- survey.waterArrows(ctx,events,project,1)
+  arc(x,y,r){tips.push([x,y,r])},
+  beginPath(){},moveTo(){},lineTo(){},stroke(){},fill(){},fillText(){},setLineDash(){}}
+ atlas.marks(ctx,project,1,{list:events.map(([k,x,y])=>({key:k+' '+x+' '+y,x,y,color:'#fff'}))})
  assert.equal(depth,0)
  return tips
 }
