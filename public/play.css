@@ -1,5 +1,5 @@
 :root{
- --art-pilots:url(explorers.webp?v=226);
+ --art-pilots:url(explorers.webp?v=233);
 }
 /* Show only actions that are useful at the current position. */
 :root{--edge:clamp(16px,2.5vw,44px);--glass:#061421cb;--line:1px solid #c6efff36}

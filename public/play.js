@@ -127,7 +127,6 @@ const playMenu=(()=>{
  }
  function back(){
   if(!activePage)return false
-  if(activePage==='optionsPage'&&settingsReturn){menu(false);return true}
   const from=activePage
   if((from==='worldTools'||from==='gearPage')&&wheelReady()){menu(false);return true}
   page(parent[from]||'')
@@ -369,7 +368,10 @@ const playMenu=(()=>{
  art($('browseAnimals').firstElementChild,1)
  art($('browseSkies').firstElementChild,6,true)
  art($('browseGiants').firstElementChild,11,true)
- for(const b of all('[data-page]'))b.onclick=()=>b.dataset.page?page(b.dataset.page):back()
+ for(const b of all('[data-page]'))b.onclick=()=>{
+  if(!activePage)playMenu.rooted=true
+  b.dataset.page?page(b.dataset.page):back()
+ }
  for(const b of all('[data-act],[data-key]'))b.onclick=()=>{
   if(b.id==='menuSound'){
    $('sound').click()
@@ -382,6 +384,7 @@ const playMenu=(()=>{
   else $(b.dataset.act).click()
  }
  function show(help,keepPanel=false){
+  playMenu.rooted=false
   if(panel&&!keepPanel)openPanel('')
   selected=s.climate;level=selected>=3?stormLevel(s,selected):3;weather()
   const here=s.body===(globalThis.groundId||0)&&!s.trip,foot=here&&s.walk
