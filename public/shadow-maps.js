@@ -1,8 +1,9 @@
 // Sun and lamp shadows for the WebGL surface. The engine hands over the
 // silhouettes around the player once. Each map redraws only after those
 // silhouettes, the sun or the player's position have changed enough to show.
-globalThis.shadowMaps=(gl,m,mobile)=>{
- const SUN=2,LAMPS=13,size=mobile?1024:2048,tile=mobile?128:256,slots=mobile?4:8
+// Phones and the fastest graphics setting use maps of half the width.
+globalThis.shadowMaps=(gl,m,small)=>{
+ const SUN=2,LAMPS=13,size=small?1024:2048,tile=small?128:256,slots=small?4:8
  // Metres across, how far the player may drift before a redraw, and the
  // height covered above and below the ground.
  const views=[{span:64,drift:6,tall:256},{span:232,drift:16,tall:256},{span:880,drift:70,tall:1600}]

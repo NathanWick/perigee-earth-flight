@@ -1,6 +1,11 @@
 # No Man’s Craft
 
-## Start here · Build 228
+## Start here · Build 229
+
+- Shadows and lamps in WebGL come from `public/shadow-maps.js`, fed by `collectCasters` in `source/earth.cpp`. New drawn objects cast shadows by calling `castFace`. Keep long lists behind `casters::skips(i)`. See the lighting section of `docs/graphics.md`.
+- Rebake `public/uplands.webp` with `node source/bake-flight.mjs uplands` after changing the relief or its colours, never from a rotated part of the chart. Elevation, collision and saves were not touched.
+
+## Build 228
 
 - `public/bodies.js` is the shared physical layer: hull shapes, hull-to-timber and hull-to-hull contact, momentum exchange and a free rigid body. Timber (`timber-physics.js`), vehicles (`buggy.js`) and animals (`companions.timberBodies`) meet through it. Steering, suspension and animal decisions stay where they were.
 - A vehicle past its balance point switches from suspension to the free body (`topple`, `tumble`) and back once it is on its wheels. `rollAngle` in the existing vehicle record holds the pose, so the save format is unchanged and old trucks load with 0. Ordinary cornering and drifting on the flat never roll it. Roadsters right themselves with their jets and Grapple suspension stays planted.

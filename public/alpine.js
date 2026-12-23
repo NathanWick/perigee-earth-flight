@@ -1631,7 +1631,7 @@ const alpine=(()=>{
   const prints=texture(6,'imprints',512,m.trackBuffer(),true),printLoc=loc('trackOrigin')
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
-  const shadows=shadowMaps(gl,m,mobile)
+  const shadows=shadowMaps(gl,m,mobile||earthBoot.state.level===2)
   gl.useProgram(program)
   gl.uniform1i(loc('sunMaps'),shadows.sunUnit);gl.uniform1i(loc('lampMaps'),shadows.lampUnit)
   const sunFrame=loc('sunFrame[0]'),sunTilt=loc('sunTilt[0]'),sunStrength=loc('sunStrength'),lampSlot=loc('lampSlot[0]')

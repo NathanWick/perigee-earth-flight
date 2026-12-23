@@ -49,7 +49,7 @@ The flight replay circles an 80 m radius, turns once, pitches three times and cl
 
 The performance timings use the canopy build immediately before the final local map colour and snow-on-edit changes. The production run checks the altitude pairs, seasonal views, a city, a mountain, desert, coastline and a 42 km radius burn followed by a zoom to 1,500 km and back. At 15,000 km, a fixed temperate sample averaged RGB (73,105,100) in July, (125,116,105) in November, (192,206,224) in January and (74,105,100) in May. Nearby ocean channels changed by less than five levels. The daylight direction was fixed to isolate the seasonal response. The independent software worker returned to exactly the sampled summer RGB values after a winter cycle at both 12 km and 15,000 km.
 
-Visible limitations include triangular crown silhouettes and speckle at 1 km, repeated ridges and survey boundaries near 10 km, and stalls during rapid travel. A large burn is legible in the regional overlay. Individual felled trees and buildings are not propagated into a full planetary mip hierarchy. Separate controller and save regression checks cannot substitute for a continuous hardware flight through a previously modified multiplayer world.
+Visible limitations include triangular crown silhouettes and speckle at 1 km and stalls during rapid travel. A large burn is legible in the regional overlay. Individual felled trees and buildings are not propagated into a full planetary mip hierarchy. Separate controller and save regression checks cannot substitute for a continuous hardware flight through a previously modified multiplayer world.
 
 ## Reproduce
 
@@ -77,6 +77,6 @@ python3 source/compare-continuity.py results
 
 1. Profile the rebuild spikes on a real GPU and a mobile device. Move cold plot work into small scheduled batches with a complete previous level visible during generation.
 2. Replace the grove-wide stamp with per-cell dirty ranges. Preserve area, evergreen share and colour sums as measured cells retire into regional parents. Include building damage footprints and local storm deposits in sparse overlays.
-3. Trace the 10 km seams against the borders of the baked valley survey and repeated relief coordinates. Any change to the underlying elevation must preserve collision, drainage and save compatibility.
+3. The 10 km seams were traced in build 229. `uplands.webp` repeats every 8,192 m, but had been baked where `rockChart` already rotates the land, so it showed unrelated ridges and its borders never met. `node source/bake-flight.mjs uplands` now bakes the plain survey with `reliefReference`, and `source/test-ground-tile.mjs` compares it with the engine. Elevation did not change. The straight lines north and west of the valley are Gilbert's surveyed streets and are intentional. The real land still repeats within about 10 km of home, because existing saves depend on it.
 
 See [the research and storage estimates](planetary-research.md) for the cache tradeoffs and references.
