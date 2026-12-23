@@ -1062,6 +1062,7 @@ function tick(t,early=false){
    keys={};drag=null;joyX=joyY=0;notify(s.docked?'Pinecrest · Landed and repaired':pad.using?'Touchdown · '+pad.legend('Y')+' to dismount':'Touchdown · E to dismount');s.docked=false;displays();updateAudio()
    trailSound('touchdown',.91+.19*smooth(0,15,s.contactSpeed||0))
   }
+  alpine.footprints?.(s,fullStep)
   const source=draw()
   if(typeof costScope!=='undefined'&&costScope.on)costScope.end(workStart)
   const elapsed=performance.now()-workStart
