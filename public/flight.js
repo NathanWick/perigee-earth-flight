@@ -596,7 +596,7 @@ function draw(){
   alpine.present(fresh,alpha)
   if(gpuRender){
    frame=fresh
-   if(alpha<1)gpuRender(frame,W,H,!fresh.mirror&&!fresh.surfaceCrew&&!firstPerson&&!s.walk)
+   if(alpha<1||alpine.openSky?.(fresh))gpuRender(frame,W,H,!fresh.mirror&&!fresh.surfaceCrew&&!firstPerson&&!s.walk)
   }else{
    if(alpha<1)requestScene()
    if(alpha<1&&!scene)ctx.drawImage(provisional(fresh),0,0,W,H)

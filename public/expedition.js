@@ -602,9 +602,9 @@ function expeditionHUD(){
   const [x,y]=alpine.local(s),peak=Math.hypot(x-northSummit.x,y-northSummit.y)
   const bearing=(Math.round(Math.atan2(northSummit.x-x,northSummit.y-y)/RAD)+360)%360
   const range=peak>=1000?(peak/1000).toFixed(2)+' km':Math.round(peak)+' m'
-  const marker=peak<northSummit.radius?northSummit.name:peak<3000?'Peak '+range+' · '+String(bearing).padStart(3,'0')+'°':''
+  const marker=s.body?'':peak<northSummit.radius?northSummit.name:peak<3000?'Peak '+range+' · '+String(bearing).padStart(3,'0')+'°':''
   const area=alpine.region(s)
-  const place=globalThis.civic?.name(x,y)||park.name(park.near(x,y))||(area?reserves[area][0]:Math.abs(x)>44||Math.abs(y)>57?'':y< -21?'Clocktower Square':y< -9?'Artisan Market':Math.abs(x)>22?(x<0?'West Chalets':'East Chalets'):y>=23?'Pinecrest Manor':y>5?'Manor Gardens':'Pinecrest Green · Gilbert')
+  const place=s.body?'':globalThis.civic?.name(x,y)||park.name(park.near(x,y))||(area?reserves[area][0]:Math.abs(x)>44||Math.abs(y)>57?'':y< -21?'Clocktower Square':y< -9?'Artisan Market':Math.abs(x)>22?(x<0?'West Chalets':'East Chalets'):y>=23?'Pinecrest Manor':y>5?'Manor Gardens':'Pinecrest Green · Gilbert')
   // swimStep keeps feet 1.72 m below eye level, with dive measured
   // down from the local free surface (negative while floating).
   const elevation=s.swim?(alpine.height(s)+1.72+s.dive).toFixed(2)+' m water level'+

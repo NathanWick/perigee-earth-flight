@@ -474,7 +474,8 @@ const playMenu=(()=>{
  }
  function hud(){
   const id=stormKind(s),l=stormLevel(s,id),tag=$('severe')
-  tag.hidden=s.body!==(globalThis.groundId||0)||!!s.trip||s.h>3600||id<3
+  // Weather needs air. Only the Earth and worlds like it have any.
+  tag.hidden=s.body!==(globalThis.groundId||0)||!!s.body&&kind(s.body)!==11||!!s.trip||s.h>3600||id<3
   if(!tag.hidden){
    const text=forecasts[id]+'  ·  Lv '+l
    if(tag.textContent!==text)tag.textContent=text
