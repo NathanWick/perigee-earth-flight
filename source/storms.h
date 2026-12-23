@@ -203,7 +203,7 @@ void describe(float x,float y,float z,float f,float t,float span){
 }
 void cyclone(){
  float x=params[136],y=params[137],z=freeSurface(x,y),f=force(),t=now()*(.65f+.71f*f),span=.52f+1.23f*f;
- if(sq(X-x)+sq(Y-y)>(volume?3500.f*3500:2000.f*2000))return;
+ if(sq(X-x)+sq(Y-y)>(volume?sq(3500+h):2000.f*2000))return;
  if(volume)describe(x,y,z,f,t,span);
  Placed site;const V foot=site.at(x,y,z);
  auto axis=[&](float u){return V{foot.x+u*(13+8*sin1(u*6+t*.47f)),foot.y+u*8*cos1(t*.36f+u*4),z+u*(94+88*f)};};
@@ -285,7 +285,7 @@ void describeFront(){
  front.on=0;
  if(!frontVolume||strength<=0||h>12000)return;
  V f={sin1(heading),cos1(heading),0};
- if(sq(x+f.x*ahead-X)+sq(y+f.y*ahead-Y)>sq(5200))return;
+ if(sq(x+f.x*ahead-X)+sq(y+f.y*ahead-Y)>sq(5200+h))return;
  V d=norm(geographic(f));
  front={strength,geographic((V{x,y,seatHeight(x,y)}-eye)-cameraTail+f*ahead),d.x,d.y,
   120+120*power,power,now(),
