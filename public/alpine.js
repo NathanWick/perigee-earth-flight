@@ -1717,10 +1717,15 @@ const alpine=(()=>{
    const cost=now-began,busy=cost>Math.max(7,1.4*travel.pace)
    travel.pace+=(Math.min(cost,40)-travel.pace)*.1
    if(busy)return
-   // Moving water surveys its own samples. Both share the same 2 ms.
-   const end=now+2-waterTime
-   while(performance.now()<end&&m.warmTerrain(48,travel.east,travel.north,travel.rise)>0);
-   while(performance.now()<end&&m.warmBands?.(travel.east,travel.north,travel.rise));
+   // Moving water surveys its own samples from the same allowance. It is
+   // 2 ms at 60 frames a second and an eighth of a longer frame, so that a
+   // slow computer also finishes before the camera arrives.
+   const spare=Math.min(10,Math.max(2,125*dt))-waterTime,ahead=[travel.east,travel.north,travel.rise]
+   const near=until=>{while(performance.now()<until)if(!(m.warmTerrain(48,...ahead)>0))return true}
+   // Keep a share for the far rings. The near ground can always use more.
+   const done=near(now+.55*spare)
+   while(performance.now()<now+spare&&m.warmBands?.(...ahead));
+   if(!done)near(now+spare)
   }
   return (w,h,p,x,y,layer,soil)=>{
    const began=performance.now()
