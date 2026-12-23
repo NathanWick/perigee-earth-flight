@@ -8,7 +8,7 @@ globalThis.townland=(()=>{
  const half=174
  // The first site lies between the city and the village. The second is only
  // used by worlds with something already built on the first.
- const lots=[{x:-2560,y:-2690,z:81},{x:-1750,y:-2450,z:150}]
+ const lots=[{x:-2560,y:-2690,z:81},{x:-3400,y:-2600,z:66}]
  const [structure,rail,furniture,foliage,trim,skyline,near]=[0,1,2,3,4,5,6],dome=12,cone=13
  const cover={lawn:0,paving:1,earth:2,sand:3,rock:4,ice:5}
  const both=[-1,1],white=0xf7f4ea,ink=0x2b2a33,glass=0x9fd4e8,asphalt=0x4d5058,walk=0xcfc8ba
@@ -535,6 +535,21 @@ globalThis.townland=(()=>{
   if(companions.pets.length>before)away.add(target.i)
   target=null;return true
  }
- const choose=()=>0,inRoom=()=>lots.length
+ // Chosen once for each world, before its edits replay, and saved with it.
+ // The slope around the pad moves too, so builds there also count.
+ const key='perigee.townLot',slope=92
+ function choose(log){
+  const vault=globalThis.worldVault
+  if(!vault)return 0
+  let saved=vault.getItem(key)
+  if(saved==null){
+   const i=lots.findIndex(p=>farmland.vacant({x:p.x,y:p.y-half,half:{u:half,v:half},margin:slope},log,vault.current))
+   vault.setItem(key,saved=String(i<0?lots.length:i))
+  }
+  return Math.min(lots.length,Number(saved)|0)
+ }
+ // An invite key says whether the room began with the towns (civic.invite).
+ // Older rooms keep their ground. The public world has them on the first site.
+ const inRoom=k=>k===(typeof sharedRoom==='string'?sharedRoom:'6e6d63776f72a0000000000000000001')||'0123'.includes(k[16])?0:lots.length
  return {lots,towns,half,pals,choose,inRoom,build,name,populate,tick,use,get target(){return target&&{name:species[target.animal.type]}},get places(){return places},get lot(){return lot},get site(){return site},structures:()=>built}
 })()

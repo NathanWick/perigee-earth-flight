@@ -193,12 +193,12 @@ globalThis.farmland=(()=>{
  // Anything in the journal may name its place in metres, or in smaller
  // units inside an identity. Read every plausible pair: a needless move
  // is harmless, but the farms must never land on a build.
- function touches(op,{x,y},margin=14){
+ function touches(op,{x,y,half:size=half,margin:edge=14},margin=edge){
   if(!Array.isArray(op)||op.length!==5)return false
   const [,a,b,z,m]=op
   // Felled trees, stumps and picked shrubs are not construction.
   if(m===50||m===53||m===57||m===62||m===234&&z?.[0]===8||m===235&&(z?.[0]===7||z?.[0]===2))return false
-  const near=(p,q,r=0)=>Math.abs(p-x)<half.v+margin+r&&Math.abs(q-y-half.u)<half.u+margin+r
+  const near=(p,q,r=0)=>Math.abs(p-x)<size.v+margin+r&&Math.abs(q-y-size.u)<size.u+margin+r
   const reach=m>=44&&m<=48?Math.abs(Array.isArray(z)?z[0]:z):m===49?z[0]:0
   if(m<50||m===54||m===51||m===55||m===56)return near(a,b,reach)||m===49&&z.slice(3).some((v,i,p)=>i%2===0&&near(v,p[i+1],reach))
   // A moved timber lists its position first, then its bearing and size.
@@ -210,7 +210,8 @@ globalThis.farmland=(()=>{
  }
  function vacant(place,log,row){
   if(log.some(op=>touches(op,place)))return false
-  const near=(x,y)=>Math.abs(x-place.x)<half.v+6&&Math.abs(y-place.y-half.u)<half.u+6
+  const size=place.half||half,edge=place.margin??6
+  const near=(x,y)=>Math.abs(x-place.x)<size.v+edge&&Math.abs(y-place.y-size.u)<size.u+edge
   for(const block of row?.water||[]){
    if(!block?.length)continue
    const ints=new Int32Array(block.buffer,block.byteOffset,block.byteLength>>2)
@@ -239,7 +240,7 @@ globalThis.farmland=(()=>{
  // The public world was empty here when the farms were added. An invite
  // room says in its key whether it began with them (civic.invite), so
  // nothing shifts under a room that is already in use.
- const marked=k=>'f7e'.includes(k[16])
+ const marked=k=>'f7e13'.includes(k[16])
  const inRoom=k=>k===(typeof sharedRoom==='string'?sharedRoom:'6e6d63776f72a0000000000000000001')||marked(k)?0:lots.length
 
  function build(m,index){
