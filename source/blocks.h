@@ -203,7 +203,12 @@ API(edit) int edit(int x,int y,int z,int mat){
    // This tag changes the colour and ground cover only.
    bedCache::till(x,y);
    if(n)stored=false;
-  }else if(n){stored=false;bedCache::brush(x,y,6,true);runoff::changed(x,y,4);}
+  }else{
+   // Plow strokes overlap, so many land on soil that is already tilled.
+   // Name the spot even then: a revision without one refreshes the world.
+   bedCache::brush(x,y,n?6:0,true);
+   if(n){stored=false;runoff::changed(x,y,4);}
+  }
   return n;
  }
  if(mat==43){
