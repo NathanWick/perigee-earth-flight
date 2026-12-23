@@ -17,7 +17,47 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals){
  let stormCheck=-Infinity
  let last,lag=0
  const valid=t=>t?.stage===3&&t.placed&&!t.board&&!t.rig&&!t.stock
- function wake(t,delay=0){
+ // Wood set by a builder stands on a footing instead of on its few exact
+ // contact points: the foot of a plumb post, the level bottom course of a
+ // joined build, or a level log let into the soil. The footing resists
+ // tipping within a small margin around its base. Derive it from the poses
+ // and the live ground, so nothing is saved and digging it out still
+ // brings the build down. Storms, blasts and vehicles wake it by force.
+ const settling=.35
+ function footed(list){
+  const m=mesh(),ground=m.terrainFoot||m.footing
+  if(!ground)return false
+  const feet=[]
+  let touching=false,center=[0,0,0],mass=0
+  function rest(x,y,z,spread,slack){
+   const gap=z-ground(x,y,z+.7)
+   if(gap>slack||gap<-1)return
+   if(gap<.035)touching=true
+   for(let i=0;i<8;i++)feet.push([x+spread*Math.cos(i*Math.PI/4),y+spread*Math.sin(i*Math.PI/4),z])
+  }
+  const fixed=[]
+  for(const {pose:p,item} of list){
+   const weight=Math.hypot(...span(p))*p[6]*(p[12]?4*p[12]:Math.PI*p[6])
+   center=add(center,scale(mid(p),weight));mass+=weight
+   // Furniture settles onto the floor like any other loose object.
+   if(!item?.category||item.category==='Building')fixed.push(p)
+  }
+  for(const p of footprint(fixed)){
+   const v=span(p),length=Math.hypot(...v),lean=Math.abs(v[2])/length
+   if(lean>.985){
+    const foot=g.at(p,v[2]>0?0:1)
+    rest(...foot,.5,.12)
+   }else if(lean<.02){
+    const low=bounds(p).extent(up)-Math.abs(v[2])/2,n=Math.max(1,Math.ceil(length/.5))
+    const bottoms=Array.from({length:n+1},(_,i)=>{const [x,y,z]=g.at(p,i/n);return [x,y,z-low]})
+    // A single log only counts when its bark is let into the soil.
+    if(list.length===1&&!bottoms.some(([x,y,z])=>ground(x,y,z+.7)-z>.02))continue
+    for(const [x,y,z] of bottoms)rest(x,y,z,.3,settling)
+   }
+  }
+  return touching&&mass>0&&!support(feet,scale(center,1/mass))
+ }
+ function wake(t,delay=0,force=false){
   if(!valid(t))return
   const key=t.group||t,prior=active.get(key)
   if(prior&&current(key,prior))return
@@ -28,6 +68,7 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals){
   if(globalThis.fieldSession==='channel'&&list.some(({pose:p})=>
    !p[12]&&Math.hypot(p[3]-p[0],p[4]-p[1])<.01&&
    mesh().elevation(p[0],p[1])-Math.min(p[2],p[5])>=.24))return
+  if(!force&&footed(list))return
   const start=list.map(t=>t.pose),weights=start.map(p=>Math.hypot(...span(p))*p[6]*(p[12]?4*p[12]:Math.PI*p[6]))
   const mass=weights.reduce((a,b)=>a+b)
   const center=start.reduce((sum,p,i)=>add(sum,scale(mid(p),weights[i]/mass)),zero)
@@ -42,11 +83,11 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals){
   active.set(key,{radius,mass:mass*560,yawRate:0,t,list,start,poses:start,hinges,controls,pins,center,inertia,age:-delay,vel:[0,0,0],omega:0,spin:0,
    axes:[[1,0,0],[0,1,0],up],changed:false,quiet:0})
  }
- function nearby(x,y,r=2){
+ function nearby(x,y,r=2,force=false){
   for(const t of beams.values())if(valid(t)){
    const p=t.pose
    const d=r+p[6]+(p[12]||0)
-   if(x+d>=Math.min(p[0],p[3])&&x-d<=Math.max(p[0],p[3])&&y+d>=Math.min(p[1],p[4])&&y-d<=Math.max(p[1],p[4]))wake(t)
+   if(x+d>=Math.min(p[0],p[3])&&x-d<=Math.max(p[0],p[3])&&y+d>=Math.min(p[1],p[4])&&y-d<=Math.max(p[1],p[4]))wake(t,0,force)
   }
  }
  // A rigid run of identical, touching courses has one exposed underside.
@@ -514,7 +555,7 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals){
    const [x,y,grade]=storm
    // At the skirt wind is weaker than static friction. Avoid waking
    // every body on the map or disturbing unrelated saved builds.
-   nearby(x,y,9+8*grade)
+   nearby(x,y,9+8*grade,true)
   }
   if(!active.size){lag=0;return}
   lag+=elapsed
@@ -549,7 +590,7 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals){
    if(resume&&!b.changed)continue
    finish(key,b)
    if(resume&&valid(b.t)){
-    wake(b.t)
+    wake(b.t,0,true)
     const next=active.get(b.t.group||b.t)
     if(next)Object.assign(next,{vel:b.vel,yawRate:b.yawRate,omega:b.omega,tipAxis:b.tipAxis,spin:b.spin,quiet:b.quiet,grounded:b.grounded})
    }
@@ -564,7 +605,7 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals){
    if(!Array.isArray(a)||a.length!==7||!a.every(Number.isFinite)||!a.slice(0,2).every(Number.isSafeInteger))continue
    const t=shop.lookup(a.slice(0,2))
    if(!valid(t)||Math.hypot(...a.slice(2,5))>20||Math.abs(a[5])>3.5)continue
-   wake(t)
+   wake(t,0,true)
    const b=active.get(t.group||t)
    if(b){b.vel=a.slice(2,5);b.omega=a[5];b.spin=a[6]}
   }
@@ -572,7 +613,7 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals){
  // A vehicle meets a loose piece. Share the momentum, then move the timber
  // out of the way as far as the trees, walls and animals behind it allow.
  function strike(t,nx,ny,distance,speed,mass,x,y){
-  wake(t)
+  wake(t,0,true)
   const b=active.get(t.group||t),m=mesh()
   if(!b||held&&b.list.includes(held))return null
   const arm=(x-b.center[0])*ny-(y-b.center[1])*nx,I=b.inertia+.004,resistance=1+arm*arm/I
@@ -616,7 +657,7 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals){
   }
  }
  function launch(t,velocity){
-  wake(t)
+  wake(t,0,true)
   const body=active.get(t.group||t)
   if(!body)return
   body.vel=velocity(body.mass)
