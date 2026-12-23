@@ -35,6 +35,15 @@
 - Falling ash is laid down at most every 8 minutes, because each time redraws the ground.
 - Run `node source/test-event-times.mjs`, `node source/test-atmosphere.mjs` and `node source/test-world-events.mjs`.
 
+## Males, females and how common animals are
+
+- A species' ways are one row in `sexRows` in `source/ecology.mjs`: the share of males, how much bigger one sex is, how long it keeps growing, horns or antlers by sex, anatomy, group size, metres between groups (`apart`) and wariness. Run `node source/ecology.mjs` after a change.
+- `source/sexes.h` derives an individual from its key, species and size: sex, full size, how grown it is, horn length and antler points. Nothing is saved, and the save format did not change. Herd, farm and zoo animals have no key. They send a stable one through `petBreeds()` (`wildTraits.breed`).
+- A game reads `wildTraits.of(animal)` in `public/wild-traits.js`: sex, stage, age, mass, antlers `[left, right]`, horn, trophy 0 to 100, name and label.
+- `m.wildCount(type, factor)` in `source/nature.h` sets how common a kind is: 1 is natural, 0 is none, type -1 is every kind and -2 resets. Above 1, one kind also settles outside its habitat. It is never saved. Tests that need crowds call `m.wildCount(-1, 200)`.
+- `settles` decides which territories are lived in, `quarry` puts one family of prey near each pack, `shelter` hides wary groups among trees and hollows. Named grounds inside a reserve (`special`) keep full, calmer herds. Other planets keep their old rules.
+- `m.poseSex(sex, grown)` shows every rig as one sex and age, for portraits. Run `node source/test-sexes.mjs`.
+
 ## Long-range rifle
 
 - `public/marksman.js` flies each round (700 m/s, drag, gravity, 100 m zero) in 1/120 s steps. `trail.js` supplies the world: `shotStep` tests one straight piece against bodies, then cover, and `shotEnd` applies the result. The first 0.08 s resolves with the trigger, so close shots stay instant. The marks in the sight come from the same integrator, so change the constants in one place only.
@@ -42,12 +51,27 @@
 - A species drawer must take its cut-off and shrinking from `wildlifeView::rigRange` and `rigSize`. A fixed distance there makes animals that can be hit but not seen.
 - Far animals stand on `drawHeight`, the coarse ground the player sees, and rounds stop at that same ground.
 - Giants still take an instant hit when the sight rests on one and nobody stands in between.
+- Beyond about 110 m a tree is a flat crown image. `crownImages::stem` adds its trunk as one face, and `woodland::screened` skips it where another tree stands in front, so dense forest stays cheap. `source/test-crown-images.mjs` checks it.
 - Run `node source/test-long-shot.mjs`, and `node source/bench-long-range.mjs` for frame cost.
 ## Build 272 · Letting go and building up
 
 - `letGo()` in `camp.js` releases held wood from `grip`, the last pose shown, at `handVelocity()`. `flingTree()` does whole trees, `fieldItems.letGo` and `cargo.fling` everything else. `solidGrip()` says what counts as a real piece and not a plan.
 - `startTower`, `buildUp` and `followTower` in `camp.js` repeat the last upward step while the pad holds the trigger (`rise` in `controller.js`).
 - Run `node source/test-let-go.mjs` and `node source/test-build-up.mjs`.
+
+## Thrown things
+
+Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81, so it keeps pace with the walker. Test: `node source/test-throws.mjs`.
+
+## Inside the ship
+
+- `public/ship-interior.js` is the furnished cabin: one static mesh built in code, its own WebGL layer, and the solid shapes in `solids`. `public/cabin.js` walks, looks and picks the camera. Move furniture in both `build` and `solids`. Panes are holes in the mesh, so the ordinary world pass shows through them. `skin` is a second hull seen only by the Sun's shadow map. It stops light leaking through joints, so open it wherever you add a window.
+- No WebGL 2, or software graphics unless `perigee.surface` is `gpu`, keeps the older flat drawing (`flat`) with its own walls and furniture. Test it by making `shipInterior.ready` return false.
+- Third person: `alpine.cabinCrew` has the engine draw the player alone, and the cabin stands that picture on the deck with real depth. The chase camera leads to third person inside and back, and pilot view to first person.
+- High up, `camera` trims the cabin nose down so the edge of the world crosses the front glass. Only this view turns, never the flight.
+- Speed: inside, `cabinHold` keeps the velocity. Back at the helm `s.steady` keeps it until thrust, hover or landing. It used to brake to a stop. `adrift` means the ship was at rest when the walk began.
+- `highDrift` in `public/physics.js`: from 60 km up, fully from 150 km, holding station settles on a slow forward drift instead of zero.
+- Run `node source/test-ship-interior.mjs` and `node source/test-ship-cabin.mjs`.
 
 ## Weather and surroundings
 

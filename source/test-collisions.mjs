@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
 import {game,frame,stems,wasm,data,restore} from './timber-fixture.mjs'
-const lib=['joinery','builder','timber-physics'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+const worlds='const {localGravity,thrownGravity}=(()=>{'+['physics','universe'].map(n=>read('public/'+n+'.js','utf8')).join('\n')+'\nreturn {localGravity,thrownGravity}})()\n'
+const lib=worlds+['joinery','builder','timber-physics'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
 const hill=Function('options',lib+`
  const {side=0,fps=60,kind=0,mass,rail,high=false,clear=false,group=false}=options
  const g=createJoinery(),beams=new Map(),edits=[]

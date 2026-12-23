@@ -90,11 +90,14 @@ if(process.argv.includes('--explorers')){
  process.exit()
 }
 async function bake(){
+ // The portrait shows a grown male, whose horns and colours name the species.
+ m.poseSex(1,1)
  for(let i=0;i<count;i++){
   const pic=await specimen(i)
   for(let j=0;j<h;j++)pic.copy(sheet,4*w*((Math.floor(i/columns)*h+j)*columns+i%columns),4*w*j,4*w*(j+1))
  }
  await sharp(sheet,{raw:{width:w*columns,height:h*Math.ceil(count/columns),channels:4}}).webp({quality:91}).toFile('public/animals.webp')
+ m.poseSex(-1,1)
 }
 if(!process.argv.includes('--sky'))await bake()
 if(process.argv.includes('--animals')){console.log('Baked '+count+' animal portraits');process.exit(0)}

@@ -341,6 +341,7 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals){
   return advance({poses,t:t||{},center,radius,inertia:radius*radius,age:0,mass:mass*560,list:poses},true)
  }
  function advance(b,inspect=false){
+  const gravity=9.81*localGravity(globalThis.groundId||0)/localGravity(0)
   b.age+=step
   if(b.age<0)return
   const {list,t,vel,poses}=b,m=mesh(),dt=step,wheel=t.item?.key==='wheel'
@@ -442,11 +443,12 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals){
    vel[0]+=(wind[0]-vel[0])*drag;vel[1]+=(wind[1]-vel[1])*drag
    vel[2]+=dt*(wind[2]/load-1.1*vel[2])
   }
-  const landed=(gap<=.004||b.grounded&&gap<.14)&&vel[2]<=9.81*dt
+  const landed=(gap<=.004||b.grounded&&gap<.14)&&vel[2]<=gravity*dt
   b.grounded=landed
   let delta=[0,0,0],rotation=v=>v,pivot=b.center,angle=0
   if(!landed){
-   vel[2]=Math.max(-16,vel[2]-9.81*dt)
+   // Wood from the hand falls like everything else that is thrown.
+   vel[2]=Math.max(-40,vel[2]-(b.thrown?thrownGravity(vel[2]):gravity)*dt)
    delta=scale(vel,dt);delta[2]=Math.max(-gap,delta[2])
   }else{
    const feet=contacts.filter(a=>a.d<=gap+patch)
@@ -466,7 +468,7 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals){
     // then drives the opposite end into the floor at full impact speed.
     const carried=b.tipAxis?b.omega*Math.max(0,dot(axis,b.tipAxis)):b.omega
     b.tipAxis=axis
-    b.omega=Math.min(3.4,carried+dt*9.81*lever/(b.inertia+dot(arm,arm)+.001))
+    b.omega=Math.min(3.4,carried+dt*gravity*lever/(b.inertia+dot(arm,arm)+.001))
     angle=Math.min(dt*b.omega,Math.atan2(lever,arm[2])+.02)
     pivot=edge
     // Stop at the first new support, accounting for the common -gap
@@ -496,8 +498,8 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals){
    const axis=unit(span(poses[0])),along=unit([axis[0],axis[1],0]),across=cross(up,along)
    const slide=(dir,resistance,k)=>{
     const drive=dot([gx,gy,0],dir),rate=dot(vel,dir)
-    const v=rate-9.81*dt*drive*k/tangent
-    return Math.sign(v)*Math.max(0,Math.abs(v)-9.81*dt*resistance*k/Math.sqrt(tangent))
+    const v=rate-gravity*dt*drive*k/tangent
+    return Math.sign(v)*Math.max(0,Math.abs(v)-gravity*dt*resistance*k/Math.sqrt(tangent))
    }
    const roll=round&&!wood
    // Friction drags timber along with the vehicle under it.
@@ -619,7 +621,11 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals){
   }
  }
  function saveMotion(){
-  return [...active].filter(([key,b])=>current(key,b)).map(([,b])=>[...b.t.ids,...b.vel,b.omega,b.spin])
+  return [...active].filter(([key,b])=>current(key,b)).map(([,b])=>{
+   // A row over 20 m/s is refused on reload and would hang in the air.
+   const slow=Math.min(1,19.9/Math.hypot(...b.vel))
+   return [...b.t.ids,...b.vel.map(v=>v*slow),b.omega,b.spin]
+  })
  }
  function restoreMotion(rows){
   if(!Array.isArray(rows))return
@@ -683,7 +689,7 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals){
   const body=active.get(t.group||t)
   if(!body)return
   body.vel=velocity(body.mass)
-  body.grounded=false;body.age=body.quiet=0
+  body.grounded=false;body.age=body.quiet=0;body.thrown=true
  }
  // Really under way, as opposed to settling by a hair where it lies.
  function rolling(t){
