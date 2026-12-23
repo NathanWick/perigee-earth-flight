@@ -2572,6 +2572,7 @@ void spaceship(float x,float y,float z,float a,bool chase=false,bool guest=false
 }
 extern float incr[PIX];
 #include "giants.h"
+#include "dragon.h"
 void explorers(){
  for(int i=0;i<grove::fleet.n&&i<12;i++){
   const float* car=grove::fleet.rig[i];
@@ -2846,7 +2847,7 @@ void cast(){
   Fir p;if(firAt(i,j,p))pine(p.x,p.y,p.h,seed(i,j));
  }
  if(!params[131]){pine(-6.18f,11.8f,7.42f,12);pine(6.18f,11.8f,7.42f,24);winter::square();}
- masonry();commons::draw();
+ masonry();commons::draw();dragon::draw();
  if(params[16]==2||sq(params[17])+sq(params[18])<10000)drawShip();
  memcpy(baseShade,shade,sizeof shade);wood=grove::woodStamp;
  grove::action();shadowPass=false;
@@ -3298,7 +3299,7 @@ API(visualPass) int visualPass(int id){
  switch(id){
   case 0: if(h<210||wildlifeView::enabled())bonds::draw();afterPets=count;break;
   case 1: if(h<210||wildlifeView::enabled())fauna();break;
-  case 2: commons::moving();crossing::draw();if(params[247])outposts::render();explorers();break;
+  case 2: commons::moving();crossing::draw();if(params[247])outposts::render();explorers();dragon::draw();break;
   case 3: titanBegin=count;if(params[252]||params[253])summits::draw();titanEnd=count;break;
   case 4: hollows::draw();rubble();seismic::render();spectacle::draw();break;
   case 5: if(h<=1200&&params[134]==6)weather::cyclone();break;

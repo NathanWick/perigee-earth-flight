@@ -14,6 +14,10 @@ In a disposable world, place a Roost ladder on flat ground. Approach from the lo
 
 Run `node source/test-suit-space.mjs` and `node source/test-slam.mjs`. In a disposable world, take off with a tool in hand and climb past 320 m, 6 km and 8 km in first person, then in third. The arms and tool should stay solid through each change of view. Repeat with the torch lit, in fast level flight, and on a suit trip to the Moon. Fast dive from orbit and time the fall. It should land within 20 seconds in the same view.
 
+## Clock Square dragon
+
+`node source/test-dragon.mjs` checks the drawn mesh at three distances, idle motion, the gaze, contact with the feet, back and tail, the open path to the clocktower, blast and undo, and where it stands beside older builds and in shared rooms. It prints the CPU cost of the pass. In the browser, use Travel → Juniper City, walk between its legs to the clocktower door, circle it, and wait about 50 seconds for it to stretch and yawn.
+
 ## Vehicles, timber and animals
 
 `node source/test-bodies.mjs` trips, tips and rights a truck, rams one truck with another and checks that momentum is conserved. It then uses the real engine to hit a loose log and a joined wall, reload a world with a truck parked against that wall, stop a thrown log and drive off with one on the roof. It prints the cost of driving beside 200 logs.
