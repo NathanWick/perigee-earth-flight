@@ -304,7 +304,7 @@ globalThis.godMode=(()=>{
   const wheel=dial(),n=count(),i=index(),events=globalThis.worldEvents
   $('godSection').textContent=worldOpen?'World':menuOpen?'God mode':terrainOpen?'Shape terrain':tool===6?'Disasters':tool===7?'Garden':brushes[tool][0]
   // With a power in hand LB opens the powers, while B puts the power away.
-  $('godParent').textContent=menuOpen&&!lastAction?'‹ Map':padPowers()?'‹ Powers':'‹ Back'
+  $('godParent').textContent=menuOpen&&!lastAction?'‹ Map':padPowers()?tool===6?'‹ Disasters':'‹ Powers':'‹ Back'
   if(editing&&!wheel&&tool===6&&events&&!events.locked&&!events.picking)
    rememberPower({tool,event:events.index,name:events.options()[events.index]})
   if(editing&&!wheel&&tool<6)rememberPower({tool,name:brushes[tool][0]})
@@ -371,7 +371,7 @@ globalThis.godMode=(()=>{
   if(tool<6&&!terrainOpen)return select(tool,true)
   categoriesMenu()
  }
- $('godParent').onclick=()=>padPowers()?categoriesMenu():back()
+ $('godParent').onclick=()=>padPowers()?powers():back()
  $('dialCore').onclick=choose
  function setEditing(on){
   draft.length=0;dragging=null
@@ -395,6 +395,8 @@ globalThis.godMode=(()=>{
   select(power)
   if(power===6)globalThis.worldEvents?.select(event)
  }
+ // The next disaster is one press away. B goes on to the other powers.
+ const powers=()=>tool===6&&globalThis.worldEvents?globalThis.worldEvents.browse():categoriesMenu()
  function toggle(){
   if(!pose||readOnly||placesOpen||transition?.exit)return
   setEditing(!editing)
@@ -1017,8 +1019,7 @@ globalThis.godMode=(()=>{
   if(edge[4]&&!transition&&!btn[11]&&!staging&&!incoming&&!draft.length){
    if(!editing)return toggle()
    if(dial()&&lastAction)return $('godRepeat').onclick()
-   // The next disaster is one press away. B goes on to the other powers.
-   if(!dial())return tool===6&&globalThis.worldEvents?globalThis.worldEvents.browse():categoriesMenu()
+   if(!dial())return powers()
   }
   if(armed)globalThis.divine?.move(turn,look)
   // The triggers only ever zoom, with or without a power in hand.
