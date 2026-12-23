@@ -39,6 +39,8 @@ Then hold L3, or Shift + X, during a jump and during a long fall. Each should sl
 
 `node source/test-crouch.mjs` walks the real engine under a low beam, tries to stand there, comes out and stands, and checks speed, jumping and running.
 
+`node source/test-low-gravity.mjs` walks and runs on Earth, Mars and the Moon and compares step rate, float, travel speed and how long a landing takes.
+
 `node source/test-parkour.mjs` climbs a metre block, is refused by two, steps down, vaults a rail walking and running, and stands on a boulder. It also checks that palms stay on the edge and the lens never jumps.
 
 `node source/test-dragon.mjs` checks the drawn mesh at three distances, idle motion, the gaze, contact with the feet, back and tail, the open path to the clocktower, blast and undo, the clear ground in front, and that it follows the city to its second site. It prints the CPU cost of the pass. In the browser, use Travel → Juniper City, walk between its legs, circle it, and wait about 50 seconds for it to stretch and yawn.

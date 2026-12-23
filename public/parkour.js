@@ -113,7 +113,7 @@ globalThis.parkour=(()=>{
   return {...dir,kind:'vault',far,end,floor,crest,time:Math.max(.36,Math.min(.68,end/Math.max(2.6,speed*.92)))+.16*smooth(1.1,1.5,rise)}
  }
  function begin(q,p){
-  q.scramble={...p,t:0,at:0,z:p.feet,side:Math.cos(q.stride||0)>=0?1:-1}
+  q.scramble={...p,time:p.time*footTempo(q)**-.75,t:0,at:0,z:p.feet,side:Math.cos(q.stride||0)>=0?1:-1}
   // Hold one floor for the whole move. Height comes from jump until the end.
   q.feet=p.feet;q.jump=0;q.jv=0;q.falling=false
   q.scramble.lat=q.lat;q.scramble.lon=q.lon
