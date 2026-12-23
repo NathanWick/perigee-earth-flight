@@ -90,9 +90,9 @@ globalThis.twisterPass=(gl,small)=>{
     float gap=min(toCore,min(toSkirt,toDeck));
     // Fine steps belong to the wall. Dust and cloud take longer ones,
     // but never step across the funnel standing inside them.
-    float fold=max(.4+.0018*t,R*.16);
+    float fold=max(.5+.0024*t,R*.21);
     float stride=gap>0.?max(gap*.62,.9+R*.05):toCore<0.?min(fold,9.):
-     clamp(toCore*.62,fold,p.z>H*.8?deck*.09:skirt*.13);
+     clamp(toCore*.62,fold,p.z>H*.8?deck*.17:skirt*.2);
     float at=t+stride*(i<1.?jitter:.5);
     if(gap<stride){
      float around=atan(q.y,q.x)/TAU;
@@ -101,7 +101,7 @@ globalThis.twisterPass=(gl,small)=>{
      float broad=textureLod(noise,vec3(turn+u*1.7,p.z*.0125-phase.w,r*.013),0.).r;
      float fine=textureLod(noise,vec3(2.*turn+u*7.,p.z*.036-2.*phase.w,r*.05+.37),0.).r;
      // Torn shreds, only where they are large enough to see.
-     float shred=mix(textureLod(noise,vec3(5.*turn+u*19.,p.z*.10-5.*phase.w,r*.13+.71),0.).r,.5,smoothstep(60.,420.,at));
+     float shred=at<420.&&u<1.1?mix(textureLod(noise,vec3(5.*turn+u*19.,p.z*.10-5.*phase.w,r*.13+.71),0.).r,.5,smoothstep(60.,420.,at)):.5;
      float puff=broad*.52+fine*.28+shred*.2;
      float edge=R*(.66+.86*(puff-.2));
      float core=smoothstep(edge,edge*.72,r)*(.35+.8*fine+.6*shred);
@@ -156,11 +156,11 @@ globalThis.twisterPass=(gl,small)=>{
   }`)
  const lay=link(`uniform float depth;out vec2 uv;
   void main(){uv=vec2(gl_VertexID==1?2.:0.,gl_VertexID==2?2.:0.);gl_Position=vec4(uv*2.-1.,.1/depth-1.,1.);}`,`
-  in vec2 uv;uniform sampler2DArray layers;uniform float layer;uniform vec2 texel;out vec4 pixel;
+  in vec2 uv;uniform sampler2DArray layers;uniform float layer;uniform vec2 texel,used;out vec4 pixel;
   void main(){
-   // Four soft taps even out the stride jitter of the small picture.
-   pixel=.25*(texture(layers,vec3(uv+texel*vec2(.75,.25),layer))+texture(layers,vec3(uv+texel*vec2(-.25,.75),layer))
-    +texture(layers,vec3(uv+texel*vec2(-.75,-.25),layer))+texture(layers,vec3(uv+texel*vec2(.25,-.75),layer)));
+   // Two soft taps even out the stride jitter of the small picture.
+   vec2 at=uv*used;
+   pixel=.5*(texture(layers,vec3(min(at+texel*vec2(.5,.25),used-.5*texel),layer))+texture(layers,vec3(min(at-texel*vec2(.5,.25),used-.5*texel),layer)));
    if(pixel.a<.003)discard;
   }`)
  // One repeating block of layered value noise, made once on first use.
@@ -222,22 +222,29 @@ globalThis.twisterPass=(gl,small)=>{
   const box=bounds(v,axes,lens,95+125*force+45,height*1.75)
   if(!box)return false
   if(!noise)makeNoise()
-  // Half size, and never more than a fixed number of pixels.
-  const scale=Math.min(.5,Math.sqrt((small||level===2?90000:260000)/(w*h)))
-  resize(Math.max(8,Math.round(w*scale)),Math.max(8,Math.round(h*scale)))
+  // About a third of the size, and never more than a fixed number of
+  // pixels. A storm that fills the view is close and blurred, so it takes
+  // a smaller corner of the same picture instead of costing more.
+  const low=small||level===2,most=Math.min(low?.25:.36,Math.sqrt((low?40000:90000)/(w*h)))
+  const cover=(box[2]-box[0])*(box[3]-box[1])*.25*w*h
+  const scale=Math.min(most,Math.sqrt((low?14000:28000)/cover))
+  resize(Math.max(8,Math.round(w*most)),Math.max(8,Math.round(h*most)))
+  const cw=Math.min(W,Math.max(8,Math.round(w*scale))),ch=Math.min(H,Math.max(8,Math.round(h*scale)))
   gl.bindFramebuffer(gl.FRAMEBUFFER,fb)
-  gl.viewport(0,0,W,H);gl.disable(gl.DEPTH_TEST);gl.depthMask(false);gl.disable(gl.BLEND)
+  gl.viewport(0,0,cw,ch);gl.disable(gl.DEPTH_TEST);gl.depthMask(false);gl.disable(gl.BLEND)
   gl.bindVertexArray(null)
   gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.clearColor(0,0,0,1)
   const clip=(W,H,pad)=>{
    const x=Math.max(0,Math.floor((box[0]*.5+.5)*W)-pad),y=Math.max(0,Math.floor((box[1]*.5+.5)*H)-pad)
    gl.scissor(x,y,Math.min(W,Math.ceil((box[2]*.5+.5)*W)+pad)-x,Math.min(H,Math.ceil((box[3]*.5+.5)*H)+pad)-y)
   }
-  gl.enable(gl.SCISSOR_TEST);clip(W,H,0)
+  gl.enable(gl.SCISSOR_TEST);clip(cw,ch,0)
   gl.activeTexture(gl.TEXTURE0+NOISE);gl.bindTexture(gl.TEXTURE_3D,noise)
   gl.activeTexture(gl.TEXTURE0+LAYERS);gl.bindTexture(gl.TEXTURE_2D_ARRAY,null)
   // Depth of the axis on screen, and where its near side begins.
   const axisDepth=axes[6]*bx+axes[7]*by+axes[8]*(bz+Math.min(height,Math.max(0,-bz)))
+  // Far away, the depth of the dust no longer tells. One layer does.
+  const skirt=girth*1.9+7+15*force,near=axisDepth-mid*.6,single=axisDepth>5*skirt+60
   const {p,at}=march
   gl.useProgram(p)
   gl.uniform1i(at.noise,NOISE)
@@ -248,17 +255,16 @@ globalThis.twisterPass=(gl,small)=>{
   gl.uniform4f(at.load,v[11],v[12],v[13],v[14]/Math.max(.01,v[13]))
   const TAU=2*Math.PI
   gl.uniform4f(at.phase,wrap(time,.47/TAU)*TAU,wrap(time,.36/TAU)*TAU,wrap(time,2*1.76/TAU),wrap(time,.045))
-  gl.uniform3f(at.cut,axisDepth,mid,.62*v[19])
-  gl.uniform1f(at.steps,small||level===2?44:72)
+  gl.uniform3f(at.cut,single?1e9:axisDepth,mid,.62*v[19])
+  gl.uniform1f(at.steps,low?32:48)
   gl.drawArrays(gl.TRIANGLES,0,3)
   gl.bindFramebuffer(gl.FRAMEBUFFER,target)
   gl.viewport(0,0,w,h);gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA)
   clip(w,h,4)
   gl.useProgram(lay.p)
   gl.bindTexture(gl.TEXTURE_2D_ARRAY,layers)
-  gl.uniform1i(lay.at.layers,LAYERS);gl.uniform2f(lay.at.texel,1/W,1/H)
-  const skirt=girth*1.9+7+15*force
-  for(const [i,depth] of [[2,axisDepth],[1,axisDepth-mid*.6],[0,axisDepth-skirt*1.5]]){
+  gl.uniform1i(lay.at.layers,LAYERS);gl.uniform2f(lay.at.texel,1/W,1/H);gl.uniform2f(lay.at.used,cw/W,ch/H)
+  for(const [i,depth] of single?[[0,near]]:[[2,axisDepth],[1,near],[0,axisDepth-skirt*1.5]]){
    gl.uniform1f(lay.at.layer,i);gl.uniform1f(lay.at.depth,Math.max(1.4,depth))
    gl.drawArrays(gl.TRIANGLES,0,3)
   }

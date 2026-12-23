@@ -1593,10 +1593,10 @@ const alpine=(()=>{
    gl.uniform1i(pass,0)
    gl.bindVertexArray(dynamic.array)
    if(dynamic.size){
-    if(m.waveVertices()||config[134]===6){gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)}
+    if(m.waveVertices()||config[134]===6&&!funnelView?.[0]){gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)}
     if(typeof costScope!=='undefined'&&costScope.on)costScope.draw(gl,0,dynamic.size)
     else gl.drawArrays(gl.TRIANGLES,0,dynamic.size)
-    if(m.waveVertices()||config[134]===6)gl.disable(gl.BLEND)
+    if(m.waveVertices()||config[134]===6&&!funnelView?.[0])gl.disable(gl.BLEND)
    }
    paintSoil(soil)
    silhouette(x,y,w,h,scale,split)
@@ -1855,10 +1855,10 @@ const alpine=(()=>{
    }
    valid=false;paint()
    gl.uniform1i(terrain,0)
-   if(m.waveVertices()||config[134]===6){gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)}
+   if(m.waveVertices()||config[134]===6&&!funnelView?.[0]){gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)}
    if(typeof costScope!=='undefined'&&costScope.on)costScope.draw(gl,split)
    else gl.drawArrays(gl.TRIANGLES,split,count-split)
-   if(m.waveVertices()||config[134]===6)gl.disable(gl.BLEND)
+   if(m.waveVertices()||config[134]===6&&!funnelView?.[0])gl.disable(gl.BLEND)
    paintSoil(soil)
    silhouette(x,y,w,h,1,null)
    drawMist(layer)

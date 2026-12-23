@@ -189,6 +189,8 @@ void cyclone(){
   float a=i*1.6f+t*(2+rand1(i)),r=span*(7+14*rand1(i+201)+17*u*u);
   V p=axis(u*.52f)+V{cos1(a)*r,sin1(a)*r,0};
   float k=.13f+(.32f+.75f*f)*rand1(i+61);
+  // A scrap passing the eye must not blot out the view.
+  k*=sm(.8f,9,toCam(p).z);
   V tint=rand1(i+97)<load.spray?rgb(i%2?0xbdeeff:0x4caec3):
     rand1(i+27)<load.leaf?rgb(i%2?0x71503a:0x709443):rgb(i%2?0x534234:0x888279);
   face(p,p+V{-k*sin1(a),k*cos1(a),k*.22f},p+V{0,0,k*.63f},pack(tint));
