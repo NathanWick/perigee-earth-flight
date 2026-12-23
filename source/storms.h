@@ -112,16 +112,36 @@ void rain(){
   params[141]++;
  }
 }
+// The WebGL surface draws the funnel as a lit volume (public/twister.js).
+// It takes the shape, material and haze from here, so the picture follows
+// the same storm as the wind, the debris and the software renderer.
+struct Twister{
+ float on;V base;float height,span,force,time;
+ V dust;float spray,leaf,soot,ash,fallout;V haze;float fog,pulse;
+};
+Twister twister;
+bool volume;
+API(twisterVolume) void twisterVolume(int on){volume=on;}
+API(twisterView) Twister* twisterView(){return &twister;}
+void describe(float x,float y,float z,float f,float t,float span){
+ // Loose dust takes the colour of the ground it is torn from.
+ V soil=colorAt(x,y,terrainZ(x,y),1,0).lit();
+ twister={1,geographic((V{x,y,z}-eye)-cameraTail),94+88*f,span,f,t,
+  mix(soil,rgb(0x997354),.45f)*(1/255.f),load.spray,load.leaf,
+  sat(load.smoke+load.ash+load.fallout),load.ash,load.fallout,
+  haze*(1/255.f),fog(root(sq(X-x)+sq(Y-y))),pulse()};
+}
 void cyclone(){
  float x=params[136],y=params[137],z=freeSurface(x,y),f=force(),t=now()*(.65f+.71f*f),span=.52f+1.23f*f;
- if(sq(X-x)+sq(Y-y)>2000*2000)return;
+ if(sq(X-x)+sq(Y-y)>(volume?3500.f*3500:2000.f*2000))return;
+ if(volume)describe(x,y,z,f,t,span);
  auto axis=[&](float u){return V{x+u*(13+8*sin1(u*6+t*.47f)),y+u*8*cos1(t*.36f+u*4),z+u*(94+88*f)};};
  // A single camera-facing layer avoids stacking the far and near
  // sides into an opaque cylinder. Codes 52..62 carry density.
- V ring[29]={};
- for(int row=0;row<=38;row++){
+ V ring[29]={};U inks[29]={};
+ if(!volume)for(int row=0;row<=38;row++){
   float u=row/38.f,r=span*(1.35f+6*f*f+8*u+25*u*u*u+53*sm(.87f,1,u)+10*sm(.17f,0,u));
-  V c=axis(u);V prior={},prev={};
+  V c=axis(u);V prior={},prev={};U priorInk=0,prevInk=0;
   for(int i=0;i<=28;i++){
    float a=TAU*i/28+u*5+t*1.76f;
    float radius=r*(1+.062f*sin1(a*4+u*14-t*6)+.055f*cos1(a*7-u*22));
@@ -131,13 +151,15 @@ void cyclone(){
    V col=streak(u,4*a+32*u-6*t)*(.74f-.3f*f+.36f*cos1(a+.82f)+.56f*scud+band);
    col=col+V{97,128,175}*(pulse()*sm(.12f,.94f,u));
    float facing=((X-c.x)*cos1(a-.1122f)+(Y-c.y)*sin1(a-.1122f))/mx(r,root(sq(X-c.x)+sq(Y-c.y)));
+   float density=(.37f+.27f*f+.48f*scud+band)*(.26f+.74f*sm(-.05f,.59f,facing));
+   density*=.49f+.51f*sm(0,.11f,u);
+   U ink=(pack(mix(col,haze,fog(root(sq(X-x)+sq(Y-y)))*.44f))&0xffffff)|(U(52+10*sat(density))<<24);
    if(row&&i&&(facing>-.06f||sq(X-c.x)+sq(Y-c.y)<sq(r))){
-    float density=(.37f+.27f*f+.48f*scud+band)*(.26f+.74f*sm(-.05f,.59f,facing));
-    density*=.49f+.51f*sm(0,.11f,u);
-    U ink=(pack(mix(col,haze,fog(root(sq(X-x)+sq(Y-y)))*.44f))&0xffffff)|(U(52+10*sat(density))<<24);
-    face(prev,prior,p,ink);face(p,prior,ring[i],ink);
+    // Shade every corner on its own, so no flat facets show.
+    V a=modelCam(prev),b=modelCam(prior),c=modelCam(p),d=modelCam(ring[i]);
+    tri(a,b,c,prevInk,priorInk,ink);tri(c,b,d,ink,priorInk,inks[i]);
    }
-   prev=p;prior=ring[i];ring[i]=p;
+   prev=p;prevInk=ink;prior=ring[i];priorInk=inks[i];ring[i]=p;inks[i]=ink;
   }
  }
  // Torn leaves follow the same circulation as the dust skirt.
@@ -152,7 +174,7 @@ void cyclone(){
    face(p-l,p+w,p+l,pack(rgb(0xc1f8ff)));
  }
  // Broken wisps rising around the core and the skirt of ground dust.
- for(int i=0;i<200;i++){
+ if(!volume)for(int i=0;i<200;i++){
   float u=rand1(i+311)+t*(.081f+.025f*rand1(i+20));u-=fl(u);
   float a=TAU*rand1(i+901)+t*(1.77f+.46f*rand1(i))+u*3;
   float r=span*(2.3f+6*f*f+9*u+25*u*u*u+14*sm(.21f,0,u))*(1+.41f*rand1(i+54));
