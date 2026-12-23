@@ -1,9 +1,14 @@
 # No Man’s Craft
 
-## Start here · Build 224
+## Start here · Build 225
 
 - The God mode hands (`public/divine.js`) are a 2D drawing, separate from the first-person gloves in `source/camp.h`. Each finger is one tapered limb behind a single hand-and-forearm shape. Poses ease between powers, and reduced motion still snaps.
 - With a power in hand, LT alone zooms out in `padInput`. The right stick under LT steers the zoom both ways, because RT uses the power. The height limits are unchanged.
+
+## Build 224
+
+- Every animal fits every table. `arrange` in `public/field-items.js` lowers one size cap until the whole layout fits, so only the largest animals shrink. The display size is never saved. `public/rest-shapes.js` holds the measured bounds of each resting rig. Regenerate it with `node source/rest-shapes.mjs` after changing a rig. Pet slot 14 is -2 on a tabletop, which keeps `settleRig` from sampling the ground past the edge.
+- The "Cut through everything?" review is gone. A cut that would continue through other walls takes one piece until the player picks Cut all (`everything` in `public/camp.js`). Timber cuts cannot be undone, so keep that default. Run `node source/test-field-items.mjs` and `node source/test-cabin.mjs`.
 
 ## Build 223
 

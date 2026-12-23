@@ -727,6 +727,9 @@ const fieldcraft=(()=>{
  // The optional 1 in [2, cm, 1, ...raftCentre] opts new cuts into
  // separation. Older journals replay with their exact original geometry.
  let liveCut=null,freshEnds=null,onePiece=false
+ // A cut that would run on through the other walls of a building takes one
+ // piece until the player chooses Cut all.
+ let everything=false
  const transfers=new Map()
  let rackFlight=null
  function rackAck(op){
@@ -797,7 +800,6 @@ const fieldcraft=(()=>{
   if(tree.d>3.2)return 'Step closer · 3.2 m reach'
   if(joinedCut(tree.wood)){
    if(sawMode||settings[0])return 'Choose Straight for joined wood'
-   if(tree.review)return 'Review · '+tree.crossings+' pieces in cut'
   }else if(!shop.workable(tree.wood))return 'Use loose timber · Detach assemblies first'
   if(!tree.saw)return ['Rip a plank first or move clear of the cut','Need wider stock','Move away from the end','Need uncut stock','Log · 2.4–6 m · Ø 80 cm+'][sawMode]
   const pass=swing?.tree?.saw?' · '+swing.done+'/'+swing.tree.saw.passes:''
@@ -954,7 +956,6 @@ const fieldcraft=(()=>{
    tree=focus=null;impact=s.time
   }
   const cut=(n,h)=>()=>{
-   if(t.group&&!single&&hit.review){startProject('through',t,{...hit,cm:n,half:h});return}
    if(!t.built){shape(t,n,h);return}
    if(crosscut(t,n,h,single)){
     notify('Cut at '+measure(n));tree=focus=null;impact=s.time
@@ -1633,22 +1634,14 @@ const fieldcraft=(()=>{
   return choices
  }
  const projectNames={door:'Doorway',window:'Window',roof:'Roof'}
- function startProject(project,source=focus,hit=tree){
+ function startProject(project,source=focus){
   if(!source||source.rig)return
   const opening=project==='door'||project==='window'
   if(!opening&&(!source.group||!source.built))return
   const design=opening?shop.opening(source,project):project==='roof'?shop.roof(source):null
-  if(!design&&project!=='through')return
+  if(!design)return
   const [x,y]=geo.mid(source.pose)
   const plan={...design,project,x,y,snap:true,mode:project,offset:0}
-  if(project==='through'){
-   plan.cm=hit.cm;plan.half=hit.half
-   const cut=geo.plane(source,hit.half?source.cm/2:hit.cm)
-   plan.poses=shop.parts(source).filter(u=>{
-    const n=Math.round(cut(u.pose).f*u.cm)
-    return n>0&&n<u.cm
-   }).map(u=>u.pose)
-  }
   plan.pose=plan.poses[0]
   moving={source,group:source.group,pose:source.pose,project:plan}
   releaseAxe()
@@ -1685,29 +1678,22 @@ const fieldcraft=(()=>{
    return
   }
   // A drag, axe swing or held trigger must never authorize removal.
-  if(action!=='joinPlace'&&action!=='Enter'&&!(p.project==='through'&&action==='only'))return
+  if(action!=='joinPlace'&&action!=='Enter')return
   const problem=projectProblem(b)
   if(problem)return notify(problem)
-  if(p.project==='through'){
-   const single=action==='only'
-   if(!crosscut(t,p.cm,p.half,single))return
-   if(single)onePiece=true
-   notify(single?'Cut one piece':'Cut through '+p.poses.length+' pieces')
-  }else{
-   const roof=p.project==='roof'
-   if(!roof){
-    const check=shop.opening(t,p.project,p.offset,p.lift)
-    if(!check||check.blocked||check.payload.length!==p.payload.length||check.payload.some((v,i)=>p.payload[i]!==v))
-     return notify('Wall changed · Select again')
-   }
-   const data=roof?[11,b.group.size,p.cost]:p.payload
-   if(!forge.campEdit(...t.ids,data,234))return
-   if(!roof&&p.sections.some(({u})=>u.stage!==4))return notify('Wall changed · Select again')
-   if(roof){
-    spend(p.cost);save()
-    notify('Roof joined · '+p.cost+' logs')
-   }else notify(projectNames[p.project]+' cut · '+p.poses.length+' pieces on this wall')
+  const roof=p.project==='roof'
+  if(!roof){
+   const check=shop.opening(t,p.project,p.offset,p.lift)
+   if(!check||check.blocked||check.payload.length!==p.payload.length||check.payload.some((v,i)=>p.payload[i]!==v))
+    return notify('Wall changed · Select again')
   }
+  const data=roof?[11,b.group.size,p.cost]:p.payload
+  if(!forge.campEdit(...t.ids,data,234))return
+  if(!roof&&p.sections.some(({u})=>u.stage!==4))return notify('Wall changed · Select again')
+  if(roof){
+   spend(p.cost);save()
+   notify('Roof joined · '+p.cost+' logs')
+  }else notify(projectNames[p.project]+' cut · '+p.poses.length+' pieces on this wall')
   sound(720,.16,.067);moving=preview=tree=focus=null;drawer=''
  }
  let buildCamera=null
@@ -3576,11 +3562,14 @@ const fieldcraft=(()=>{
   if(!focus||focus.stage!==3)return false
   if(focus.group&&['Slash','only','through'].includes(k)){
    releaseAxe()
-   onePiece=k==='Slash'?!onePiece:k==='only'
+   // Flip what the next swing would do, not only what was last chosen.
+   const single=tree?.wood===focus?tree.single:onePiece
+   onePiece=k==='Slash'?!single:k==='only'
+   everything=!onePiece
    // A second input may arrive before the next draw. Rebuild the plane
-   // and its review guard now, including a switch back to Group.
+   // and its gold bands now.
    if(tree?.wood===focus)woodFrame(...alpine.local(s),true)
-   notify(onePiece?'Cut or copy · One piece':'Cut or copy · Group · Check all gold bands')
+   notify(onePiece?'Cut one piece':'Cut all'+(tree?.crossings?' '+tree.crossings:'')+' · Check the gold bands')
    return true
   }
   if(k==='KeyG'&&!marked)return beginMill()
@@ -4197,7 +4186,9 @@ const fieldcraft=(()=>{
    if(shop?.rackState(focus)&&!marked){tree.cm=0;tree.half=false;tree.point=null}
    if(freshEnds&&(!swing||swing.struck)){
     const [a,b]=freshEnds.parts
-    if(focus===a&&a.cm-tree.cm<=5||focus===b&&tree.cm<=5){
+    // Cut all opens the same seam in the neighbouring pieces.
+    if(focus===a&&a.cm-tree.cm<=5||focus===b&&tree.cm<=5||
+       everything&&focus!==a&&focus!==b&&Math.min(tree.cm,focus.cm-tree.cm)<=5){
      tree.cm=0;tree.fresh=true
     }else freshEnds=null
    }
@@ -4209,6 +4200,7 @@ const fieldcraft=(()=>{
    stems[16*selected+14]=!crosscut?0:tree.half?.5:tree.cm/focus.cm
    if(crosscut&&focus.group&&tree.cm&&!tree.single){
     const cut=geo.plane(focus,tree.half?focus.cm/2:tree.cm)
+    let wide=false
     tree.crossings=0
     const axis=geo.unit(geo.span(focus.pose)),side=geo.cross([0,0,1],axis)
     const origin=geo.mid(focus.pose)
@@ -4216,8 +4208,14 @@ const fieldcraft=(()=>{
      const {f}=cut(t.pose),n=Math.round(t.cm*f)
      if(n>0&&n<t.cm){
       tree.crossings++;if(t.row>=0)stems[t.row+14]=f
-      if(!focus.rig&&Math.abs(axis[2])<.02&&Math.abs(geo.dot(geo.sub(geo.mid(t.pose),origin),side))>.16)tree.review=true
+      if(!focus.rig&&Math.abs(axis[2])<.02&&Math.abs(geo.dot(geo.sub(geo.mid(t.pose),origin),side))>.16)wide=true
      }
+    }
+    if(wide)tree.wide=tree.crossings
+    if(wide&&!everything){
+     for(const t of focus.group)if(t!==focus&&t.row>=0)stems[t.row+14]=0
+     tree.single=true;tree.crossings=0
+     if(tree.saw&&!stillFocused(swing?.tree?.wood))tree.saw=sawPlan(tree)
     }
    }
   }
@@ -4338,7 +4336,7 @@ const fieldcraft=(()=>{
   buried.length=0
   transfers.clear();rackFlight=null
   burning.clear();tinder=null
-  binder?.reset();repeatLayer=freshEnds=buildCursor=buildCamera=postPair=null;onePiece=false
+  binder?.reset();repeatLayer=freshEnds=buildCursor=buildCamera=postPair=null;onePiece=everything=false
   moving=marked=fine=preview=focus=null
   beamCache=lastBeam=null;dynamics?.clear();target=null;(typeof companions!=='undefined'&&companions.clearErased?companions:m).clearErased?.();m.clearBrush?.();brush=null;m.clearGrove();rafts?.clear();fallen.clear();beams.clear();shop?.clearSigns?.();dirty=true;fires.clear();farm.clear();oreTaken.clear();cracks.clear();m.clearField()
  }
@@ -4478,7 +4476,7 @@ const fieldcraft=(()=>{
   if(id!==undefined){burning.clear();dynamics?.flush()}
   tinder=null
   for(const [key,move] of motions)if(move.local)motions.delete(key)
-  binder?.reset();repeatLayer=freshEnds=buildCursor=buildCamera=postPair=null;onePiece=false
+  binder?.reset();repeatLayer=freshEnds=buildCursor=buildCamera=postPair=null;onePiece=everything=false
   drawer='';lastSnap=null;outOfView=false
   moving=marked=null;landing.clear();fine=null;focus=preview=null;mine=debris=null;for(const d of drops){delete d.pull;delete d.bounce;delete d.tree}
   releaseAxe();near=spot=action=swing=tree=null;if(id!==undefined){scars.clear();m?.clearNotches()}
@@ -4562,7 +4560,6 @@ const fieldcraft=(()=>{
   if(sawActive()){
    if(swing)return true
    if(!tree?.saw){notify(sawHint());return true}
-   if(tree.review){startProject('through',tree.wood,tree);return true}
    const mark=tree.wood.kerf
    const resume=mark&&mark.until>s.time&&mark.cm===tree.cm&&mark.label===tree.saw.label
    const done=resume?mark.done:0
@@ -4573,10 +4570,6 @@ const fieldcraft=(()=>{
   if(beamKey("KeyX"))return true
   if(swing){
    if(swing.struck&&swing.key!=null&&s.time-swing.start>.25)swing.buffered=true
-   return true
-  }
-  if(tree?.review){
-   startProject('through',tree.wood,tree)
    return true
   }
   if(tree?.wood?.loose)return beamKey('KeyF')
@@ -5773,7 +5766,10 @@ const fieldcraft=(()=>{
   const scoped=active&&focus.group&&!marked&&!item&&!shop.rackState(focus)
   const scopeButtons=()=>{
    const text=gamepad?pad.legend('X + LT'):'/'
-   let buttons=button('only','One piece',null,onePiece)+button('through','Group',null,!onePiece)
+   // An aim outside reach or on a seam has no cut to describe yet.
+   const single=tree?.wood===focus&&tree.cm?tree.single:onePiece
+   const n=tree?.wood===focus&&(tree.wide||tree.crossings)
+   let buttons=button('only','Cut one',null,single)+button('through','Cut all'+(n?' '+n:''),null,!single)
    if(shop.canCopy(focus)){
     const cost=shop.copyCost(focus,onePiece)
     buttons+=button('KeyC',(gamepad?'':'C · ')+(onePiece?'Copy one':'Copy group')+' · '+cost,'copy')
@@ -5810,15 +5806,14 @@ const fieldcraft=(()=>{
    actions='<small>← → Tool · ↑ ↓ Size'+(gamepad?'':' · Enter to make')+'</small>'
    if(!problem)actions+=button('joinPlace','Make '+choices[option].toLowerCase(),'place')
   }else if(item?.project){
-   const r=item.project,opening=!!r.sections,roof=r.project==='roof',n=r.poses.length
-   title=opening?projectNames[r.project]:roof?'Flat roof':'Cut through everything?'
-   hint=r.problem||(opening?'This wall only · '+r.width.toFixed(2)+' × '+r.height.toFixed(2)+' m':roof?n+' logs · Four walls':'All '+n+' pieces in the cut')
+   const r=item.project,opening=!!r.sections,n=r.poses.length
+   title=opening?projectNames[r.project]:'Flat roof'
+   hint=r.problem||(opening?'This wall only · '+r.width.toFixed(2)+' × '+r.height.toFixed(2)+' m':n+' logs · Four walls')
    html=row('<strong>'+title+'</strong><span>'+hint+'</span>'+button('cancel','Cancel'),'summary')
    if(opening)html+=row(button('left','Left')+button('center',r.offset?Math.abs(r.offset)+' cm · Center':'Centered',null,!r.offset)+button('right','Right'),'modes')
    if(r.project==='window')html+=row(button('down','↓ Lower')+button('up','↑ Raise'),'modes')
    actions+=wallButtons(item.source,r.project)
-   if(!opening&&!roof&&!r.problem&&item.group.size<shop.limit)actions+=button('only','Cut one piece','saw')
-   if(!r.problem)actions+=button('joinPlace',opening?'Cut opening':roof?'Join roof':'Cut all '+n,opening?r.project:roof?'roof':'join')
+   if(!r.problem)actions+=button('joinPlace',opening?'Cut opening':'Join roof',r.project)
   }else if(item){
    const form=formOf(item)
    const simple=!moving&&!(item.kind>1),full=!vertical&&(!item.board||fine?.sawn)
@@ -6014,8 +6009,8 @@ const fieldcraft=(()=>{
    hint=pad.legend(hint.replaceAll('△','Y'))
   }
   if(tree&&!tree.wood&&Math.round(tree.h*100)===2046)hint='Redwood · '+hint
-  if(tree?.review&&axeOut())hint=(pad.using?pad.legend('RT'):'Click')+' to review · '+tree.crossings+' pieces in cut'
-  if(tree?.cm&&tree.single&&axeOut())hint='One piece · '+cutLabel(focus,tree)+(pad.using?' · RT':' · Click')
+  if(tree?.crossings>1&&axeOut())hint='Cut all '+tree.crossings+' · '+cutLabel(focus,tree)+(pad.using?' · RT':' · Click')
+  if(tree?.cm&&tree.single&&axeOut())hint='Cut one · '+cutLabel(focus,tree)+(pad.using?' · RT':' · Click')
   if(sawActive()){
    hint=sawHint()
    if(!paused&&!panel)hideHit=false
@@ -6238,7 +6233,7 @@ const fieldcraft=(()=>{
    if(binding())return binder?.mode
    if(sawActive())return sawModes[sawMode]+' · '+sawLabel()
    if(carrying())return 'Snap · '+snapMode
-   return tree?.wood?.group?(onePiece?'One piece':'Group'):tree?.wood?'Cut':'Chop'
+   return tree?.wood?.group?(tree.single?'One piece':'Group'):tree?.wood?'Cut':'Chop'
   },
   get placementItem(){return carrying()},get bindPending(){return !!binder?.pending},
   get canThrowTimber(){return !!throwableBeam()},throwTimber,wheelPower,
