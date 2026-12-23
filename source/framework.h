@@ -148,5 +148,5 @@ int impact(V p,float radius){
  }
  return count;
 }
-void draw();
+bool draw();
 }

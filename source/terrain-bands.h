@@ -5,7 +5,7 @@
 namespace terrainAhead {bool take();void append(int*);void drop();}
 namespace terrainBands {
 bool enabled;
-int range[2+grovePart::extra][2]; // two borders, then the other forest parts
+int range[2+grovePart::extra+timberPart::extra][2]; // two borders, the other forest parts, far timber
 struct Border {
  int x,y,n,step;
  U stamp,water;

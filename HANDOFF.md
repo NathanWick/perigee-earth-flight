@@ -1,6 +1,11 @@
 # No Man’s Craft
 
-## Start here · Build 248
+## Start here · Build 249
+
+- Timber beyond about 25 m is drawn in five parts that each keep their own pose (`timberPart` in `source/grove-parts.h`, `farTimber` in `source/surface.h`), one refresh per frame. Near and far overlap by more than either can fall behind: if you raise `travel` or the near distance, raise `overlap` too. The renderer opts in with `timberParts()`. Software drawing, the map, flight and caves keep the single layer. Run `node source/test-far-timber.mjs`.
+- The ranges in `terrainBands` are now two far terrain borders, three forest parts, then five timber parts. Timber layers carry `timber` in `public/alpine.js` and draw as Blocks.
+
+## Build 248
 
 - `public/lessons.js` holds eleven hands-on lessons. Each step has text, a `done` check and an optional tip. Controls are written `{controller|keyboard|touch}`. The card only watches: game code reports actions with one optional call, `globalThis.lessons?.mark('place',…)`, and everything else is read from live state (`fieldcraft.building` is new for this).
 - Lessons open from the quick wheel and Menu › On foot, never by themselves. A device that has never seen them gets one short notice. Progress is `perigee.lessons` in this browser only, outside every world save.
