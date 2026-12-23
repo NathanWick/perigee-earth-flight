@@ -467,8 +467,10 @@ function run(q,dt,c){
  if(q.riding){
   const rig=q.riding
   if(!q.third||c.forward||c.side||c.lift||q.v>.35||q.jv>0)rig.front=false
-  const target=rig.front?Math.PI:0
-  rig.orbit=q.third?mix(rig.orbit||0,target,1-Math.exp(-dt*9)):0
+  // A passenger may look around while the animal follows its own way.
+  if(rig.gaze&&!globalThis.journeys?.active(q)){rig.gaze*=Math.exp(-dt*6);if(Math.abs(rig.gaze)<.01)rig.gaze=0}
+  const target=rig.front?Math.PI:rig.gaze||0
+  rig.orbit=q.third||rig.gaze?mix(rig.orbit||0,target,1-Math.exp(-dt*9)):0
   if(Math.abs(rig.orbit-target)<.001)rig.orbit=target
  }
  const heading=walkHeading(q,dt,c)

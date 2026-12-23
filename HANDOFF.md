@@ -47,6 +47,18 @@
 - Falling ash is laid down at most every 8 minutes, because each time redraws the ground.
 - Run `node source/test-event-times.mjs`, `node source/test-atmosphere.mjs` and `node source/test-world-events.mjs`.
 
+## Going somewhere by itself
+
+`public/journeys.js` lets anything that moves have a destination. The first half, `journeyPlan`, is a planner that knows nothing about the game: it is given a `land` (floor, ceiling, water, things, crowd) and a `body` (size, step, slope, turning circle) and answers "head for this point at this speed". The mover's own physics does the moving, so nothing here can pass through a wall. The second half, `journeys`, is the player's trips: `go(q,{name,stops})`, `stop(q)`, `active(q)`, and `steer`, which `advance` in physics.js calls first and which only ever returns input. A villager uses `journeys.planner(body)`, then `.set([{x,y}])` and `.guide({x,y,z,heading,speed},dt,ms)` for the next point.
+
+- Long trips use a coarse grid over the hills first (`country`), then a 1 m grid 30 to 50 m ahead (`local`). When the asked way is open it is followed exactly (`follow`), which is what the zoo tour does.
+- A vehicle checks its real outline along the bend it is about to take (`arc`, `room`). In a tight spot it searches over poses and shunts (`shunt`). New vehicles need a line in `cars`.
+- Planning works a tenth of each frame at most. Trees are the slow question: `rails` leaves them out for the coarse grid.
+- `public/trip-guide.js` has the Take me to dial, the zoo tour and the card. `civic.tour()` is the way round the zoo and `civic.sights()` names the animals on each side.
+- Nothing about a trip is saved. A trip that has no way over land says so.
+- `node source/test-journeys.mjs [vehicles|tour|saddle|water|control|npc]` drives them all through the real physics.
+- `lengthwise` in bodies.js turns rails that are stored on edge. Without it they were invisible walls up to 10 m long.
+
 ## Long-range rifle
 
 - `public/marksman.js` flies each round (700 m/s, drag, gravity, 100 m zero) in 1/120 s steps. `trail.js` supplies the world: `shotStep` tests one straight piece against bodies, then cover, and `shotEnd` applies the result. The first 0.08 s resolves with the trigger, so close shots stay instant. The marks in the sight come from the same integrator, so change the constants in one place only.

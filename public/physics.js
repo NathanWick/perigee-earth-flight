@@ -763,6 +763,7 @@ function frontPhase(s,wt){
 function frontRain(s,wt){return smooth(.72,.98,frontPhase(s,wt))}
 function flashPeriod(s){return 19.1-1.8*stormLevel(s,s.climate)}
 function advance(s,dt,input){
+ if(s.walk&&globalThis.journeys)input=journeys.steer(s,dt,input)
  if(typeof buggy!=='undefined'&&s.body===0)buggy.coast?.(dt)
  s.time+=dt
  if(skyRules.calm){s.cover=-1;s.rain=s.charge=0}
@@ -906,7 +907,7 @@ function view(s){
  const bank=independent?truck.roll*Math.cos(turn)-truck.pitch*Math.sin(turn):0
  const pitch=s.cameraPitch??(s.trip?.suit?routePitch(s.trip):truck?(s.third?s.tilt-(independent?.86:.54)*Math.atan(grade):s.tilt-.18-Math.atan(grade)):s.walk?Math.max(-1.44,Math.min(1.54,s.tilt)):s.trip?routePitch(s.trip):(s.look||0)+Math.min(1.565,mix(.095,.54,high)+s.pitch*mix(s.launch?.29:.53,.57,high)*smooth(12,450,h)))
  const roll=s.cameraRoll??(independent?Math.atan2(bank,Math.hypot(1,grade))*(s.third?.23:1):-.105*high*(1-smooth(START,5500000,h))-.26*s.bank*smooth(25000,100000,h))
- const yaw=s.yaw+(s.third?s.riding?.orbit||0:0),cy=Math.cos(yaw),sy=Math.sin(yaw),ca=Math.cos(pitch),sa=Math.sin(pitch)
+ const yaw=s.yaw+(s.third||s.riding?.gaze?s.riding?.orbit||0:0),cy=Math.cos(yaw),sy=Math.sin(yaw),ca=Math.cos(pitch),sa=Math.sin(pitch)
  const right=[cy,-sy,0],up=[sy*sa,cy*sa,ca],front=[sy*ca,cy*ca,-sa]
  const basis=[add(mul(right,Math.cos(roll)),up,Math.sin(roll)),add(mul(up,Math.cos(roll)),right,-Math.sin(roll)),front]
  const axes=enu(unit(s.pos)),inertial=basis.map(a=>fromBasis(axes,a))

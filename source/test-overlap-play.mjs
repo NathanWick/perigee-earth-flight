@@ -39,6 +39,7 @@ function helpers(){
   landing(){show('landingSpeed')},
   disaster(){html('eventLive','<output id="eventReadout">Tornado · EF4 · 2 min 10 s</output><button id="eventStop">Stop</button>')},
   basin(){show('basinMeter')},
+  trip(){const e=show('tripCard');e.querySelector('[data-show=name]').textContent='Zoo tour';e.querySelector('[data-show=left]').textContent='2.4 km to go';e.querySelector('[data-show=see]').textContent='Left: Mountain sheep  ·  Right: Aurora reindeer';e.querySelector('[data-show=keys]').textContent='G  Stop'},
   message(){show('godMessage','Undid the last cut').classList.add('shown')}
  }
  const label=e=>e.id?'#'+e.id:(e.closest('[id]')?.id||'')+' '+e.tagName.toLowerCase()+'.'+e.className
