@@ -40,8 +40,6 @@ body #menu{width:min(458px,94vw);padding:25px;background:linear-gradient(150deg,
 .gamepad #menu #menuBack{background:none;border:none;padding:3px;color:#caedff}
 .gamepad #menu #menuBack svg{display:none}
 .gamepad #menu #menuBack span{display:inline}
-.gamepad #menu #menuBack span:before{content:"B ";color:#ffae99}
-.gamepad.dualsense #menu #menuBack span:before{content:"○ ";font-size:1.22em}
 @media(max-width:400px){#menu #title#title{font-size:22px}#menu .menuTop img{width:42vw}}
 #menu .menuTop small{display:block;color:#9adbea;letter-spacing:.16em;font:11px Mono}
 #menu #title{font:31px Space;margin:3px 0 0;letter-spacing:-.03em}
