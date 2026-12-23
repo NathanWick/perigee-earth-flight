@@ -687,7 +687,7 @@ void swingPose(float t,float hit,bool axe,V o,V front,V right,V up,float bob,V &
   edge=norm(bit-axis*dot(axis,bit));
 
 }
-extern float pilot[43];
+extern float pilot[47];
 // The hands rise and fall once per footstep, on the same clock as the boots.
 // The contact ray below uses this too, so the edge still meets the mark.
 float carryBob(){return .014f*sin1(T*2)+.021f*sat(params[129]*.28f)*sin1(2*pilot[5]);}
@@ -726,7 +726,7 @@ API(axeContact) float axeContact(float x,float y,float z,float yaw,float pitch,f
 #include "explorers.h"
 #include "equipment.h"
 #include "outfits.h"
-float pilot[43]; // +41 personal flight, +42 ledge transfer
+float pilot[47]; // +41 personal flight, +42 ledge transfer, +43..45 hand hold from the eye, +46 has a hold
  // +16 canopy opening, +17 seat, +18 signed step over the rim, +19 saddle half-width
 // +20 seated ankle drop, +21 helmet glance, +22 use gesture
 // +23 grounded, +24..26 body shift, +27..32 left and right ankle targets
@@ -742,7 +742,7 @@ struct Motion {
  V chest={},pelvis={};
  bool swimming=pilot[36],climbing=pilot[38],freeHands=false;
  Motion(){
-  if(!pilot[4]||pilot[17]||pilot[19]||pilot[22]||pilot[16])return;
+  if(!pilot[4]||pilot[17]||pilot[19]||pilot[16])return;
   bool axe=params[182],tool=axe||params[248]==2||params[248]==7||params[248]==8||params[248]==9;
   float hit=axe?.218f/.502f:.164f/.49f,t=axe?params[181]:params[249];
   if(tool&&t>0&&t<1){
@@ -751,7 +751,7 @@ struct Motion {
    drive=sm(start,hit,t)*sm(.91f,hit,t);
    follow=sm(hit,hit+.16f,t)*sm(1,hit+.16f,t);
   }
-  freeHands=(pilot[42]>.01f||(pilot[41]&&!params[248]&&!params[180]&&!axe&&!pilot[10])||release>0||climbing||swimming||load>.46f||brace>.65f)&&!(wind+drive+follow)&&!params[118];
+  freeHands=!pilot[22]&&(pilot[42]>.01f||(pilot[41]&&!params[248]&&!params[180]&&!axe&&!pilot[10])||release>0||climbing||swimming||load>.46f||brace>.65f)&&!(wind+drive+follow)&&!params[118];
   // Blend into a tuck on ascent and extend the leading foot on approach.
   if(!swimming&&!climbing&&!release&&!pilot[10]&&!pilot[13]&&pilot[0]==1)
    jump=pilot[7]*(1-.85f*brace);
@@ -1781,6 +1781,26 @@ void handGeometry(){
  // Reach in from the tool side to work a hinge, drawer or crank.
  if(pilot[22]>0){
   float reach=pilot[22];
+  if(pilot[46]){
+   // Follow the real handle. An arm that cannot span the last step
+   // stretches toward it instead of leaving the shoulder.
+   V shoulder=pilot[4]?chest+motion.across(horizontal,forward)*.286f-V{0,0,.294f}:body+horizontal*.25f-V{0,0,.31f};
+   V reached=body+V{pilot[43],pilot[44],pilot[45]}-shoulder;
+   float span=pilot[4]?.68f:.82f,length=root(mx(.0001f,dot(reached,reached)));
+   V hold=shoulder+reached*(mn(length,span)/length);
+   if(!pilot[4]){
+    // Seen from inside the helmet, the glove has to cover the handle.
+    V sightline{pilot[43],pilot[44],pilot[45]};
+    float away=root(mx(.0001f,dot(sightline,sightline)));
+    hold=body+sightline*(mn(away,.88f)/away);
+   }
+   V rest=pilot[4]?shoulder+horizontal*.09f+forward*.1f-V{0,0,.6f}:at(.56f,-1.18f,.39f);
+   V g=mix(rest,hold,reach);
+   V elbow=mix(shoulder,g,.52f)+horizontal*(.13f*(1-.4f*reach))-V{0,0,.12f};
+   // The fingers close as they arrive.
+   glove(g,elbow,1,{},0,.42f+.5f*reach);
+   modelTail={};return;
+  }
   V g=at(.56f-.46f*reach,-1.18f+.99f*reach+bob,.39f+.31f*reach);
   glove(g,at(.71f-.41f*reach,-1.51f+.79f*reach,.29f+.14f*reach),1,{},0,.62f-.40f*reach);
   modelTail={};return;
