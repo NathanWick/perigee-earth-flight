@@ -31,6 +31,8 @@ Run `node source/test-suit-space.mjs` and `node source/test-slam.mjs`. In a disp
 Then hold L3, or Shift + X, during a jump and during a long fall. Each should slam straight down without switching to flight. Letting go partway should continue the fall, and a quick L3 tap should only toggle the run.
 ## Clock Square dragon
 
+`node source/test-crouch.mjs` walks the real engine under a low beam, tries to stand there, comes out and stands, and checks speed, jumping and running.
+
 `node source/test-dragon.mjs` checks the drawn mesh at three distances, idle motion, the gaze, contact with the feet, back and tail, the open path to the clocktower, blast and undo, the clear ground in front, and that it follows the city to its second site. It prints the CPU cost of the pass. In the browser, use Travel → Juniper City, walk between its legs, circle it, and wait about 50 seconds for it to stretch and yawn.
 
 ## Vehicles, timber and animals

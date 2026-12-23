@@ -1147,6 +1147,7 @@ const pad=(()=>{
   if(s.walk){
    if(s.body!==(globalThis.groundId||0)&&pressed[3]&&facingShip(s)){surfaceMode();walkReset();ready=false;return}
    if(pressed[0]&&!companions.armed)leap()
+   if(pressed[1]&&!btn[2]&&!companions.armed&&crouch()&&s.ducking)running=false
    if(s.body===(globalThis.groundId||0)){
     if(typeof fieldcraft!=='undefined'&&!companions.armed){
      // LT changes the tool, never the stick state. End a continuous
@@ -1167,7 +1168,8 @@ const pad=(()=>{
       if(pressed[7])raking=true
       if(raking&&btn[7])trail.action()
      }else if(pressed[7]&&((typeof trail!=='undefined'&&trail.press('pad'))||fieldcraft.holdAxe('pad')))return motion
-     if(pressed[1]&&!s.wings&&!s.swim){fieldcraft.key('KeyT');return}
+     // X + B, so B alone can crouch.
+     if(pressed[1]&&btn[2]&&!s.wings&&!s.swim){fieldcraft.key('KeyT');return motion}
      if(pressed[6]&&!x&&!y){fieldcraft.key('KeyV');return}
      if(pressed[11]&&typeof trail!=='undefined'&&trail.rifle){if(!trail.assess?.())giants.locate();return}
     }

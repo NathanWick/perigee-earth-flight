@@ -215,7 +215,7 @@ function walkStep(s,input){
  const continuous=a.t===s.time&&a.endLat===s.lat&&a.endLon===s.lon&&a.body===s.body&&a.feet===s.feet
  const walking=onFoot(s)&&s.v<18
  const feet=walking?(continuous?a.floor:walkFloor(s)):s.feet,up=s.jump
- a.lat=s.lat;a.lon=s.lon;a.height=up;a.phase=s.stride||0;a.bob0=a.bob||0
+ a.lat=s.lat;a.lon=s.lon;a.height=up;a.crouch=s.crouch||0;a.phase=s.stride||0;a.bob0=a.bob||0
  const yaw=s.yaw,tilt=s.tilt
  advance(s,DT,input)
  // Absorb footfalls in the vertical camera offset only. Never feed it
@@ -272,7 +272,7 @@ function walkingView(s){
  const q=a.preview??=Object.create(s)
  q.lat=mix(a.lat,s.lat,f);q.lon=mix(a.lon,s.lon,f)
  q.yaw=s.yaw-a.du*(1-f);q.tilt=s.tilt-a.dv*(1-f)
- q.jump=mix(a.height,s.jump,f)
+ q.jump=mix(a.height,s.jump,f);q.crouch=mix(a.crouch,s.crouch||0,f)
  q.time=s.time-(1-f)*DT
  const p=view(q)
  // The interpolated chart position can straddle the cell boundary even
@@ -811,7 +811,7 @@ function advance(s,dt,input){
 function view(s){
  // Footing, stair smoothing and jumps set eye height. Looking and
  // zooming stay independent of terrain grade, gait and movement speed.
- const h=s.rover?s.rover.z-s.feet+1.89:s.walk?(s.riding&&!s.swim?s.riding.eye:1.72)+s.jump:s.h+6,high=smooth(8000,500000,h)
+ const h=s.rover?s.rover.z-s.feet+1.89:s.walk?(s.riding&&!s.swim?s.riding.eye:1.72)+s.jump-(s.crouch||0):s.h+6,high=smooth(8000,500000,h)
  // A fixed lens, with the boom pitched down to frame the planet at cruise.
  // The camera never follows the mathematically projected screen-space limb.
  // A banked chassis tilts the driver's horizon. Keep a gentler roll
@@ -830,7 +830,7 @@ function view(s){
  const since=(weatherTime(s)+3.03)%flashPeriod(s)
  const flash=s.charge*(Math.exp(-since*8)+.54*Math.exp(-Math.abs(since-.24)*23))
  const climate=s.body===0||kind(s.body)===11
- return {body:s.body,walk:s.walk,swim:s.swim,dive:s.dive,feet:s.feet,ship:s.walk&&(s.ship?.body??s.body)===s.body?s.ship:null,world:styleOf(s.body),weather:skyRules.calm?[-1,0,0,0]:climate?[s.cover,s.rain,s.charge,flash]:[-1,0,0,0],h,pitch,roll,speed:s.v,fov:(s.walk?1.235:1.17)*(s.walk&&s.third&&!s.scoped?1:s.lens||1),yaw,lat:s.lat,lon:s.lon,time:s.time,basis,solar,sky:inertial.map(d=>toBasis(originFrame,solar.toSky(d))),
+ return {body:s.body,walk:s.walk,crouch:s.crouch||0,swim:s.swim,dive:s.dive,feet:s.feet,ship:s.walk&&(s.ship?.body??s.body)===s.body?s.ship:null,world:styleOf(s.body),weather:skyRules.calm?[-1,0,0,0]:climate?[s.cover,s.rain,s.charge,flash]:[-1,0,0,0],h,pitch,roll,speed:s.v,fov:(s.walk?1.235:1.17)*(s.walk&&s.third&&!s.scoped?1:s.lens||1),yaw,lat:s.lat,lon:s.lon,time:s.time,basis,solar,sky:inertial.map(d=>toBasis(originFrame,solar.toSky(d))),
   sun:toBasis(axes,solar.sun),light:toBasis(inertial,solar.sun),bank:s.bank*smooth(1,26,s.h),thrust:s.thrust*smooth(0,12,s.h),pilot:s.pitch,nozzle:s.nozzle??(s.h<12?Math.PI/2:0),burn:s.burn??0}
 }
 function horizonY(A,B,K,x){
