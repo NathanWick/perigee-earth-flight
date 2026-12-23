@@ -1527,7 +1527,7 @@ const alpine=(()=>{
   }
   function drawGround(x,y,count,w,h,air,scale,soil,p){
    const idle=!air&&config[129]<.01&&!config[180]&&(!config[192]||config[196]<0)&&!config[188]&&!config[255]&&config[245]<.005
-   const fresh=[2,3,4].some(i=>spans[2*i]>=0)
+   const fresh=[2,3,4].some(i=>spans[2*i]>=0)||!!farSpans?.some((v,i)=>i>3&&!(i&1)&&v>=0)
    for(let i=0;i<layers.length;i++)receive(i,x,y,scale)
    shade(x,y,p,scale,layers,fresh)
    let dirty=received||lastHull!==parked[0]||lastVersion!==lastShadow||lastX!==x||lastY!==y||lastZ!==config[123]

@@ -120,9 +120,10 @@ globalThis.shadowMaps=(gl,m,small)=>{
    if(!parts[k].size||k<6&&!s.close)continue
    gl.bindVertexArray(parts[k].array);gl.drawArrays(gl.TRIANGLES,0,parts[k].size)
   }
-  if(i===2)for(const k of [2,3,4]){
-   const o=layers?.[k];if(!o?.size)continue
-   gl.uniform1i(sun.cards,+(k===4));gl.uniform1i(sun.skipWater,+(k===2))
+  // Layers from 8 on are further parts of the forest.
+  if(i===2)for(let k=2;k<layers.length;k++){
+   const o=layers[k];if(k>4&&k<8||!o.size)continue
+   gl.uniform1i(sun.cards,+(k>=4));gl.uniform1i(sun.skipWater,+(k===2))
    gl.uniformMatrix3fv(sun.basis,false,o.basis);gl.uniform1f(sun.east,s.east/o.east)
    gl.uniform3f(sun.offset,(o.x-v.x)*s.east,o.y-v.y,o.z-z)
    gl.bindVertexArray(o.array);gl.drawElements(gl.TRIANGLES,o.size,gl.UNSIGNED_INT,0)
