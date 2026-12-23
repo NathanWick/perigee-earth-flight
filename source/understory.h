@@ -335,15 +335,19 @@ void draw(int allowance=groveBudget){
  });
 }
 // A broken rock face and a sloping, lichen or snow covered cap.
-void stone(V o,float size,U id,float snow){
+// Years smooth its edges and lichen spreads from the top.
+void stone(V o,float size,U id,float snow,float years,float damp){
  V base=mix(rgb(0x505868),rgb(0x9f856a),rand1(id+9));
- V top=mix(base*1.23f,rgb(0xeaf5ff),snow);
+ const float smooth=years/(years+220);
+ V top=ages::worn(base*1.23f,ages::Stone,years,damp,1);
+ base=ages::worn(base,ages::Stone,years,damp,rand1(id+13));
+ top=mix(top,rgb(0xeaf5ff),snow);
  V peak=o+V{.12f,-.07f,.64f}*size,last={},rim={};
  for(int j=0;j<=6;j++){
   int i=j%6;float angle=i*TAU/6+id%17;
-  V v=V{cos1(angle),.81f*sin1(angle),0}*(size*(.73f+.3f*rand1(id+i)));
+  V v=V{cos1(angle),.81f*sin1(angle),0}*(size*mix(.73f+.3f*rand1(id+i),.88f,smooth));
   V foot=o+v-V{0,0,.29f*size};
-  V high=o+v*(.64f+.2f*rand1(id+27+i))+V{0,0,size*(.27f+.28f*rand1(id+61+i))};
+  V high=o+v*mix(.64f+.2f*rand1(id+27+i),.80f,smooth)+V{0,0,size*mix(.27f+.28f*rand1(id+61+i),.41f,smooth)};
   if(j){
    surface(last,foot,high,base*.75f);surface(last,high,rim,base);
    surface(rim,high,peak,top);
@@ -430,7 +434,8 @@ bool patchAt(int x,int y,int layer,Patch& out,float range,float cx,float cy,bool
   if((draw&&!visible({a,b,z},2))||sculpt::offset(a,b)<-.06f||!supportedPatch(a,b))return false;
   float k=sm(.04f,.25f,land(a,b))*(.25f+1.3f*sq(rand1(id+3)));
   out={id,a,b,z,k,planet::barren()||!(id%7<3&&z<325&&waterDepth(a,b)==0)};
-  if(!out.rock)out.size*=succession::plant(id,a,b,1)*succession::shoots(a,b,z,succession::Shrub);
+  if(out.rock)out.size*=ages::at(ages::Stone,id).left;
+  else out.size*=succession::plant(id,a,b,1)*succession::shoots(a,b,z,succession::Shrub);
   return out.size>=.005f;
  }
   if(planet::barren())return false;
@@ -449,7 +454,8 @@ bool patchAt(int x,int y,int layer,Patch& out,float range,float cx,float cy,bool
   if(!rock&&(rand1(id+8)>.95f*grove+.33f*patch-.09f||dryland(a,b)>.56f))return false;
 
  out={id,a,b,z,.36f+.82f*rand1(id+3),rock,rock?loneOre(id):0};
- if(!rock)out.size*=succession::plant(id,a,b,1)*succession::shoots(a,b,z,succession::Shrub);
+ if(rock)out.size*=ages::at(ages::Stone,id).left;
+ else out.size*=succession::plant(id,a,b,1)*succession::shoots(a,b,z,succession::Shrub);
  return out.size>=.005f;
 }
 float nearbyBrush[1+64*8];
@@ -494,8 +500,9 @@ void floor(){
   float snow=winterCover(a,b);
   space({a,b,groundAt(a,b)-size*.07f},id%100,1,d);
   if(site.rock){
-   stone(origin,size,id,snow);
-   stone(origin+axisX*(size*.87f),size*.45f,id+9,snow);
+   const float years=ages::since(0),damp=years>0?1-dryland(a,b):0;
+   stone(origin,size,id,snow,years,damp);
+   stone(origin+axisX*(size*.87f),size*.45f,id+9,snow,years,damp);
    if(site.ore){
     V out=norm(axisZ+axisX*(.3f*rand1(id+31)-.15f)+axisY*(.3f*rand1(id+32)-.15f));
     float r=mx(.36f*size,mn(.17f,size));

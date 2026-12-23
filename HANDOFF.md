@@ -7,6 +7,16 @@
 - God mode keeps its chosen size across tools too. `step()` applies the limits of the current tool. River stays thin only while the size is automatic.
 - Direction arrows are drawn by `arrow` in `public/instruments.js`, spaced by the test in `drawPlan`.
 
+## Everything ages by the date
+
+- `source/ages.h` is the one table for how things age: grass, shrubs, trees, stone, timber, painted wood, road surface and road paint. A row holds the lifetime, whether the kind renews or ends, when its shape starts to go, and what its surface turns into. A new kind that ages is a new row.
+- A state follows from the kind, a stable number, the day it began and `regions::day`. Nothing is stepped, stored or saved, so ten years cost the same as one frame. Never keep an age anywhere.
+- Lasting things show a new date once a month (`ages::shown`), so running time fast does not rebuild towns every day. Living things use the exact day, through `succession.h`, which reads its lifetimes from the table.
+- Everything here began on world day 0. Shared worlds stay on day 0 and look new. Timber placed by players has no recorded day, so it keeps its colour.
+- A rock's worn size is set in `patchAt`, so drawing, contact, cutting and lifting agree. A road's deck, grade and collision never change: only its slabs break up, and the ground and grass (`ages::reclaimed`) come through.
+- Wrap timber models in `ages::Wearing` to colour them. Outside a scope wood keeps the colour it was given.
+- Run `node source/test-ages.mjs`.
+
 ## Build 276
 
 - `sizeSteps` in `public/forge.js` is the one list of tool sizes, for the laser, the brush and God mode. Shared worlds stop at 10 m (`fineSteps`). A held D-pad repeats through `sizeHold` in `public/controller.js` and `public/god.js`.

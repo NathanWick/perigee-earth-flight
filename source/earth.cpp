@@ -971,7 +971,7 @@ template<bool atlas=false> WaterPaint groundPaint(float x,float y,float z,float 
   network.water=mn(network.water,commons::bank(x,y));
  }
  float dug=atlas?0:-sculpt::offset(x,y);
- if(highways::size&&highways::lane(x,y)&&network.water>0){color=rgb(0x45494c);id=geology::Soil;}
+ if(highways::size&&highways::lane(x,y)&&network.water>0){const float green=ages::overgrown();color=mix(rgb(0x45494c),color,green);if(green<.5f)id=geology::Soil;}
  if(raceway::nearby(x,y)){
   float d=raceway::offset(x,y),w=sm(14,10,ab(d));
   if(w>0){color=mix(color,raceway::color(x,y,d),w);if(w>.5f)id=geology::Soil;}
@@ -1216,7 +1216,7 @@ void groundFace(const Grid &a,const Grid &b,const Grid &c){
 // Paint three fixed cases once and blend them: bare ground, the regional
 // canopy estimate and the measured crowns of the surrounding plots.
 struct Tone{V base,diffuse;};
-struct Sample {int x,y;U rev,flow;float z,until,canopy,season,depth,cover;Surface material;float bed;WaterPaint ground;runoff::Sample water;U excluded;runoff::Bed column;bool regional;float local,declination;U trees,edit;int prints;Tone tone[3];B tones;int pass;};
+struct Sample {int x,y;U rev,flow;float z,until,canopy,season,depth,cover;Surface material;float bed;WaterPaint ground;runoff::Sample water;U excluded;runoff::Bed column;bool regional;float local,declination;U trees,edit;int prints,reclaimed;Tone tone[3];B tones;int pass;};
 #include "regolith.h"
 float planet::ground(float x,float y){
  int i=fl(x/8192),j=fl(y/8192);
@@ -1296,6 +1296,10 @@ Sample& fetch(int level,int i,int j,float step,bool paint){
   bool opaque=v.water.depth>=4.5f;
   bool shift=ab(canopy-v.canopy)>.018f||ab(local-v.local)>.018f;
   bool aged=canopy>0&&(edited||v.season!=snowSeason()||v.declination!=climate::declination);
+  // An old road gives its ground back in a few visible steps.
+  const int reclaimed=highways::size?int(24*ages::overgrown()):0;
+  if(v.reclaimed!=reclaimed&&highways::lane(x,y))aged=true;
+  v.reclaimed=reclaimed;
   if(v.until<0||(!opaque&&(shift||aged))||T+6<v.until){
    if(v.until<0||aged||T+6<v.until)v.tones=0;
    const float share[3]={1-canopy,canopy*(1-local),canopy*local};
@@ -2195,7 +2199,7 @@ void forestScene(int allowance=groveBudget){
 }
 // Shared by the grass scatter and wildlife, including player clearings.
 bool grassGround(float x,float y){
-  if((commons::which(x,y)>=0&&!farmland::meadow(x,y))||raceway::lane(x,y)||highways::lane(x,y)||regions::cover(x,y)==1||sculpt::offset(x,y)<-.03f)return false;
+  if((commons::which(x,y)>=0&&!farmland::meadow(x,y))||raceway::lane(x,y)||(highways::lane(x,y)&&!ages::reclaimed(x,y))||regions::cover(x,y)==1||sculpt::offset(x,y)<-.03f)return false;
   if(tracks::hit(x,y)||modified(fl(x),fl(y))||sculpt::worked(fl(x),fl(y))||district::channel(x,y)<.25f)return false;
   if(strata::cut(x,y)||hollows::near(x,y)&&rockCover(x,y)<=0)return false;
   return true;
@@ -2262,7 +2266,7 @@ void flora(){
     V base=pos(.34f*j-.34f,.1f*sin1(id%23+j),.35f);
     rod(base,base+axisZ*(.33f+.38f*rand1(id+7+j))+axisX*((j-1)*.15f),k*.14f,.012f,planet::kind==2?rgb(0xfbb664):rgb(0x87d8ee),5);
    }
-  }else oval(origin,{1,.74f,.61f},mix(rgb(0x716e65),rgb(0xa2a191),rand1(id+55)),5);
+  }else oval(origin,{1,.74f,.61f},ages::weathered(mix(rgb(0x716e65),rgb(0xa2a191),rand1(id+55)),ages::Stone,id,x,y),5);
  });
  if(planet::barren()||(!params[131]&&mx(ab(X),ab(Y))+30*root(rangeScale)<560&&winterCover(X,Y)>.999f))return;
  int cx=fl(X*2),cy=fl(Y*2);
