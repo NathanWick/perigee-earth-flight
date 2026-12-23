@@ -5040,18 +5040,20 @@ const fieldcraft=(()=>{
   }
   if(previous!==mounts[0])m.lampChanged?.()
   c[192]=Math.min(4,list.length)
-  for(let i=0;i<c[192];i++){
-   const f=list[i],t=s.time+f.x
+  const count=Math.min(16,list.length),extra=new Float32Array(m.memory.buffer,m.lampBuffer(),48)
+  m.setLampCount(count-4)
+  for(let i=0;i<count;i++){
+   const f=list[i],t=s.time+f.x,into=i<4?c:extra,at=i<4?193+4*i:4*(i-4)
    if(f.burn){
     // Values above 3 identify a free flame, not a torch stand.
-    c.set([f.x,f.y,f.z,3+f.burn.size],193+4*i)
+    into.set([f.x,f.y,f.z,3+f.burn.size],at)
     continue
    }
    if(f.arm){
-    c.set([f.x+f.arm[0],f.y+f.arm[1],f.z+f.arm[2]-.62,-2.4-.08*Math.sin(10*t)],193+4*i)
+    into.set([f.x+f.arm[0],f.y+f.arm[1],f.z+f.arm[2]-.62,-2.4-.08*Math.sin(10*t)],at)
     continue
    }
-   c.set([f.x,f.y,f.post?f.z:m.elevation(f.x,f.y),(f.post?2.4:1)+.055*Math.sin(9*t)+.07*Math.sin(15.1*t)],193+4*i)
+   into.set([f.x,f.y,f.post?f.z:m.elevation(f.x,f.y),(f.post?2.4:1)+.055*Math.sin(9*t)+.07*Math.sin(15.1*t)],at)
   }
   spot=null
   if(!eligible()||near||supply()<fuel())return
@@ -6443,7 +6445,7 @@ const fieldcraft=(()=>{
  }
  function woodStep(now){
   if(!paused&&m&&typeof alpine!=='undefined')weatherStep(now)
-  if(!paused&&dynamics){
+  if(!paused&&dynamics&&!globalThis.eventWatch?.held('timber')){
    if(dynamics.moving)dirty=true
    // A held blade pins only its workpiece during the stroke. Ordinary
    // gravity and contact resume as soon as the tool is withdrawn.
@@ -6581,7 +6583,7 @@ const fieldcraft=(()=>{
    if(['Grass','Sand','Soil','Snow'].includes(name))return name+' · Use laser 9'
    if(name==='Timber'||name==='Built surface')return name
    return name+' · '+(goods.pick||unlimited()?(pad.using?pad.legend('RT'):'Click or X')+' to mine':'Craft pickaxe in backpack')
-  },get stacking(){return !!preview?.stack},get canStack(){return canStack()},get canOpenWall(){return axeOut()&&!!wallChoices(focus).length},woodStep,hullTimber,looseTimber,driveOver,strikeTimber,unseat:hull=>dynamics?.unseat(hull),timberBounds:p=>geo.bounds(p),wakeGround:(x,y,r=3)=>dynamics?.nearby(x,y,r),get wallMove(){return !!moving},get postLocked(){return !!postLock},get stackable(){return !!preview?.course},get moveGroupSize(){return moveGroupSize()},get canMove(){return !!haul||!!carrying()||focus?.stage===3||haulable(focus)},get liftable(){return haul||carrying()||!haulable(focus)?'':'Felled tree'},get hauling(){return !!haul},haulHands,ignite,removeTarget,get removing(){return removing()},padMove,padBuild,cycleSnap,get canNudge(){return !carrying()&&focus?.stage===3&&!focus.loose&&!focus.board&&!sitting},get binding(){return binding()},bindingChanged,
+  },get stacking(){return !!preview?.stack},get canStack(){return canStack()},get canOpenWall(){return axeOut()&&!!wallChoices(focus).length},woodStep,hullTimber,looseTimber,driveOver,strikeTimber,unseat:hull=>dynamics?.unseat(hull),columns:(x,y,r)=>dynamics?.columns(x,y,r,m)||[],timberRay:(p,from,ray,pad)=>timberRayHit(geo,p,from,ray,pad),timberBounds:p=>geo.bounds(p),wakeGround:(x,y,r=3)=>dynamics?.nearby(x,y,r),get wallMove(){return !!moving},get postLocked(){return !!postLock},get stackable(){return !!preview?.course},get moveGroupSize(){return moveGroupSize()},get canMove(){return !!haul||!!carrying()||focus?.stage===3||haulable(focus)},get liftable(){return haul||carrying()||!haulable(focus)?'':'Felled tree'},get hauling(){return !!haul},haulHands,ignite,removeTarget,get removing(){return removing()},padMove,padBuild,cycleSnap,get canNudge(){return !carrying()&&focus?.stage===3&&!focus.loose&&!focus.board&&!sitting},get binding(){return binding()},bindingChanged,
   get night(){return night},
   get fireRange(){
    // Reuse the visible light shortlist, bounded to four nearest fixtures.
@@ -6604,5 +6606,5 @@ const fieldcraft=(()=>{
   },
   get placementItem(){return haul||carrying()},get bindPending(){return !!binder?.pending},
   get canThrowTimber(){return !!throwableBeam()},throwTimber,wheelPower,
-  modifiers,sawKey,get sawActive(){return sawActive()},get seated(){return !!sitting},seatStep,buildView,selectionView,switchCamera,buildPointer,padRotate,adjust,drawBuild,get placing(){return !!(haul||carrying())&&axeOut()&&eligible()&&!paused&&!panel},get joining(){return axeOut()&&!!(haul||carrying()||marked||focus?.stage===3)},get adjusting(){return !!fine&&!!carrying()&&axeOut()},flush(){dynamics?.flush(true);if(!scope()){rafts?.save();save();saveCuts()}},raftStep,holdAxe,releaseAxe,axeButton,collectPiece,beamKey,timberBlock,timberFloor,timberCeiling,rewardWood,restoreCuts,stumpLog,goods,market,useCraft,get snake(){return snake},stow(){snake=false},get lit(){return torch},swish(){sound(326,.19,.06)},reward(n){collectLog(barks[0],n);save()},attach,frame,clear,replay,editSite,travel,key,chop,hide:()=>hud(false),get unlimited(){return !!unlimited()},get logs(){return logs},get target(){return tree}}
+  modifiers,sawKey,get sawActive(){return sawActive()},get seated(){return !!sitting},seatStep,buildView,selectionView,switchCamera,buildPointer,padRotate,adjust,drawBuild,get placing(){return !!(haul||carrying())&&axeOut()&&eligible()&&!paused&&!panel},get joining(){return axeOut()&&!!(haul||carrying()||marked||focus?.stage===3)},get adjusting(){return !!fine&&!!carrying()&&axeOut()},flush(){dynamics?.flush(true);if(!scope()){rafts?.save();save();saveCuts()}},raftStep,holdAxe,releaseAxe,axeButton,collectPiece,beamKey,timberBlock,timberFloor,timberCeiling,rewardWood,restoreCuts,stumpLog,goods,market,useCraft,get snake(){return snake},stow(){snake=false},get lit(){return torch},get timberMoving(){return !!dynamics?.moving},swish(){sound(326,.19,.06)},reward(n){collectLog(barks[0],n);save()},attach,frame,clear,replay,editSite,travel,key,chop,hide:()=>hud(false),get unlimited(){return !!unlimited()},get logs(){return logs},get target(){return tree}}
 })()

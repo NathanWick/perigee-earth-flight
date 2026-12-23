@@ -54,7 +54,7 @@ void begin(){
  int kept=0;
  if(collecting&&grovePart::part>=0)
   for(int i=0;i<size;i++)if(entries[i].part!=grovePart::part)entries[kept++]=entries[i];
- size=kept;selected=-1;
+ size=kept;selected=-1;++stamp;
 }
 bool add(Fir t,U id,float z,float d,float cover){
  if(!collecting||d>outer||size>=capacity)return false;

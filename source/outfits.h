@@ -56,41 +56,13 @@ void sweep(V start,V through,V end,float radius,V dark,V high){
  }
 }
 void head(int id,V p,V f,V u,float pace){
- auto kit=expedition[id];auto look=looks[id];V r=norm(cross(f,u));
+ auto kit=livery(id);auto look=looks[id];V r=norm(cross(f,u));
  V skin=rgb(look.skin),hair=rgb(look.hair),line=rgb(look.streak),iris=rgb(look.iris);
  V ink=rgb(kit.sole),accent=rgb(kit.trim),shell=rgb(kit.shell),black=rgb(0x1c142a);
  auto pt=[&](float a,float b,float c){return p+r*a+f*b+u*c;};
- Ring faceForm[]={{-.157f,.031f,.037f,.059f,skin*.8f},{-.14f,.061f,.076f,.033f,skin},
- {-.098f,.103f,.105f,.009f,skin},{-.047f,.125f,.124f,.002f,skin*1.05f},
- {-.004f,.124f,.12f,0,skin},{.026f,.127f,.131f,-.002f,skin},
- {.086f,.11f,.112f,-.008f,skin},{.128f,.02f,.035f,-.02f,skin}};
- cut(p,r,f,u,faceForm,18);
- V shade=mix(hair,black,.53f);
- float blink=sm(.992f,.999f,cos1(1.78f*T+id*1.32f));
- for(int k=-1;k<=1;k+=2){
-  oval(pt(.122f*k,.005f,-.037f),{.029f,.022f,.042f},skin,7);
-  rod(pt(.134f*k,.018f,-.05f),pt(.136f*k,.016f,-.083f),.009f,.006f,accent,6);
-  // Curved eye whites, irises, highlights and a separate brow.
-  V a=pt(.016f*k,.127f,-.005f),b=pt(.052f*k,.121f,.014f),c=pt(.092f*k,.093f,.008f);
-  V mid=pt(.053f*k,.127f,-.005f),low=pt(.052f*k,.124f,-.023f);
-  if(blink<.86f){
-   b=mix(b,mid,blink);low=mix(low,mid,blink);
-   V ends[]={a,c};for(V v:ends){face(v,mid,b,tint(rgb(0xfff6ef),.95f));face(v,low,mid,tint(rgb(0xf3ece4),.86f));}
-   auto lens=[&](float depth,float w,float h,V col){
-    V center=pt(.048f*k,depth,-.004f);
-    for(int j=0;j<10;j++){
-     auto edge=[&](int i){return center+(r-f*(.28f*k))*(w*cos1(.1f*TAU*i))+u*(h*sin1(.1f*TAU*i)*(1-blink));};
-     face(center,edge(j),edge(j+1),tint(col,.95f));
-    }
-   };
-   lens(.13f,.0165f,.018f,black);lens(.132f,.013f,.016f,iris);lens(.134f,.007f,.011f,black);
-   oval(pt(.048f*k-.004f,.138f,.002f),{.003f,.004f,.004f},rgb(0xffffff),5);
-  }
-  rod(a,b,.0028f,.0052f,black,6);rod(b,c,.0052f,.006f,black,6);
-  rod(c,pt(.107f*k,.079f,.021f),.006f,0,black,5);
-  rod(pt(.019f*k,.131f,.024f),pt(.063f*k,.118f,.039f),.0064f,.009f,shade,6);
-  rod(pt(.063f*k,.118f,.039f),pt(.1f*k,.088f,.033f),.009f,0,shade,5);
- }
+ const people::Frame skull={p,r,f,u,1.06f};
+ float d2=dot(p-(eye-modelTile),p-(eye-modelTile));
+ people::visage(look.skin,look.hair,look.iris,skull,f,sm(.992f,.999f,cos1(1.78f*T+id*1.32f)),.55f,portrait::active||d2<sq(people::closeUp())?2:1);
  if(look.mask){
   V edge=pt(0,.159f,-.024f),chin=pt(0,.119f,-.158f);
   for(int k=-1;k<=1;k+=2){
@@ -100,11 +72,6 @@ void head(int id,V p,V f,V u,float pace){
    for(int j=1;j<=3;j++)rod(mix(edge,a,.19f*j)-u*.023f+f*.007f,mix(chin,b,.16f*j)+u*.01f+f*.009f,.006f,.004f,j==3?accent:rgb(0x475475),5);
   }
   rod(edge,chin,.008f,.004f,rgb(0x475475),6);
- }else{
-  rod(pt(0,.118f,-.012f),pt(0,.142f,-.06f),.007f,.013f,skin,8);
-  oval(pt(0,.137f,-.061f),{.012f,.017f,.009f},skin,7);
-  for(int k=-1;k<=1;k+=2)rod(pt(0,.12f,-.096f),pt(.035f*k,.112f,-.091f),.005f,.002f,rgb(0x732d40),6);
-  rod(pt(-.018f,.117f,-.104f),pt(.018f,.117f,-.104f),.004f,.004f,mix(skin,rgb(0xb43747),.6f),6);
  }
  oval(pt(0,-.054f,.016f),{.123f,.148f,.145f},hair,12);
  for(int j=-3;j<=3;j++){
@@ -154,7 +121,8 @@ void head(int id,V p,V f,V u,float pace){
  }
 }
 void body(int id,V o,V hip,V r,V u,V gaze,float pace){
- auto kit=expedition[id];V ink=rgb(kit.sole),shell=rgb(kit.shell),cloth=rgb(kit.cloth),trim=rgb(kit.trim);
+ if(id==11){people::explorer(o,hip,r,u,gaze,pace,!equipment::kit[equipment::Head]);return;}
+ auto kit=livery(id);V ink=rgb(kit.sole),shell=rgb(kit.shell),cloth=rgb(kit.cloth),trim=rgb(kit.trim);
  V f=norm(cross(u,r)),axis=norm(o-hip);
  bool runner=id==8||id==3||id==5||id==1;
  float scale=root(dot(o-hip,o-hip))/.82f;

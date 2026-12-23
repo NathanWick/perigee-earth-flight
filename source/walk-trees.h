@@ -16,6 +16,7 @@ constexpr int modelCapacity=families*4096;
 Vertex models[modelCapacity];
 bool enabled,collecting,baking,reduced;
 int species;
+U stamp; // Changes with the retained list.
 bool personal(){return enabled&&params[128]&&!mapLens&&!surveyView;}
 // Standing trees nearby are drawn from these shared models. Both the model
 // and its turn come from the site, so a tree that has to be drawn on its own

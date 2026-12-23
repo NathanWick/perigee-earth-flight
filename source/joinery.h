@@ -116,6 +116,38 @@ API(stockNearby) int* stockNearby(float x,float y,float z,int wide){
  }
  candidates[0]=n;return candidates;
 }
+// Every fixed member of a village or a public ground close to a vehicle, in
+// the same layout as a placed timber. Thin posts cannot fall between samples.
+float fixtures[1+384*13];
+API(solidMembers) float* solidMembers(float x,float y,float z,float range){
+ int n=0,seen[384];
+ auto take=[&](const framewood::Timber &q,int key){
+  if(q.lost()||n>=384)return;
+  for(int i=0;i<n;i++)if(seen[i]==key)return;
+  float tall=q.extent({0,0,1});
+  if(q.center.z+tall<z-2||q.center.z-tall>z+6)return;
+  auto o=fixtures+1+13*n;seen[n++]=key;
+  o[0]=q.a.x;o[1]=q.a.y;o[2]=q.a.z;o[3]=q.b.x;o[4]=q.b.y;o[5]=q.b.z;
+  o[6]=q.w;o[7]=0;o[8]=4;o[9]=q.side.x;o[10]=q.side.y;o[11]=q.side.z;o[12]=q.t;
+ };
+ for(int i=fl((x-range)/2);i<=fl((x+range)/2);i++)
+ for(int j=fl((y-range)/2);j<=fl((y+range)/2);j++){
+  int k=framewood::slot(i+32,j+56);
+  if(k>=0)for(int l=framewood::head[k];l;l=framewood::next[l])
+   take(framewood::parts[framewood::member[l]],framewood::member[l]);
+ }
+ int site=commons::which(x,y);
+ if(U(site)<commons::nSites){
+  auto &s=commons::sites[site];
+  for(int i=commons::cell(x-range-s.x);i<=commons::cell(x+range-s.x);i++)
+  for(int j=commons::cell(y-range-s.y);j<=commons::cell(y+range-s.y);j++){
+   if(U(i)>=commons::grid||U(j)>=commons::grid)continue;
+   for(int l=commons::head[site][i][j];l;l=commons::next[l])
+    take(commons::parts[commons::piece[l]],-1-commons::piece[l]);
+  }
+ }
+ fixtures[0]=n;return fixtures;
+}
 API(unfastenStock) int unfastenStock(int id){
  if(!stockData(id))return 0;
  if(id>=framewood::base)framewood::parts[id-framewood::base].removed=true;

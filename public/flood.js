@@ -2,7 +2,23 @@
 // still watch the release site from any altitude.
 const waterLab=(()=>{
  const box=$('floodHud'),map=$('floodMap'),pen=map.getContext('2d')
- let mode=false,size=600,origin=null,last=null,row=0,next=0
+ let mode=false,size=600,origin=null,last=null,row=0,next=0,span=161
+ // The map is drawn at a fixed 322 pixels. Two show a metre up close,
+ // one when a spill has spread past the 161 m view.
+ const sheet=document.createElement('canvas')
+ function scale(n){
+  if(n===span)return
+  span=alpine.hydro()?.floodSpan?.(n)??161
+  row=0
+ }
+ // Open water in the readout has a unique blue channel.
+ function extent(pixels){
+  const mid=span>>1
+  let far=0
+  for(let j=0;j<span;j++)for(let i=0;i<span;i++)
+   if(pixels[4*(j*span+i)+2]===252)far=Math.max(far,Math.abs(i-mid),Math.abs(j-mid))
+  return far
+ }
  const card=$('controlCard'),guide=$('controlGuide')
  let show=true,guideText='',hotkeys=''
  try{show=localStorage.getItem('nmc.controlGuide')!=='0'}catch{}
@@ -75,7 +91,7 @@ const waterLab=(()=>{
  function clear(){
   alpine.hydro()?.clearFlood()
   if(typeof crewWater!=='undefined')crewWater.record(0)
-  last=origin=null;row=next=0;map.hidden=true
+  last=origin=null;row=next=0;map.hidden=true;scale(161)
   $('rainRead').textContent='Ready · Earth'
  }
  function toggle(v){
@@ -113,7 +129,7 @@ const waterLab=(()=>{
    if(!placed)return notify('Aim at an open cave floor')
   }else if(!m.pourWater(x,y,size))return notify(m.floodLimited()?'Water area full · Clear water to restart':'Wait a moment for the current release')
   if(!below&&typeof crewWater!=='undefined')crewWater.record(1,x,y,0,size)
-  if(!origin||Math.max(Math.abs(x-origin[0]),Math.abs(y-origin[1]))>62){
+  if(!origin||Math.max(Math.abs(x-origin[0]),Math.abs(y-origin[1]))>(span>>1)-18){
    origin=[x,y];row=0;map.hidden=true
   }
   last=[x,y];next=0
@@ -125,27 +141,33 @@ const waterLab=(()=>{
   if(!mode)return
   if(box.hidden||!origin||t<next)return
   const m=alpine.hydro(),[u,v]=alpine.local(s)
-  if(!row&&s.walk&&Math.max(Math.abs(u-origin[0]),Math.abs(v-origin[1]))>52&&m.floodNear(u,v)){
+  if(!row&&s.walk&&Math.max(Math.abs(u-origin[0]),Math.abs(v-origin[1]))>(span>>1)-28&&m.floodNear(u,v)){
    origin=[Math.round(u),Math.round(v)]
    m.floodFocus(...origin)
   }
-  const ptr=m.floodMap(row,8)
+  const rows=span>161?4:8,ptr=m.floodMap(row,rows)
   if(!ptr){clear();return}
-  row+=8
-  if(row<161)return
+  row+=rows
+  if(row<span)return
   row=0;next=t+65
   map.hidden=false
-  pen.putImageData(new ImageData(new Uint8ClampedArray(m.memory.buffer,ptr,161*161*4),161,161),0,0)
-  const x=80+last[0]-origin[0],y=80-last[1]+origin[1]
-  pen.beginPath();pen.arc(x,y,4,0,Math.PI*2)
-  pen.lineWidth=1.5;pen.strokeStyle='#fff';pen.stroke()
-  pen.save();pen.translate(80+u-origin[0],80-v+origin[1]);pen.rotate(s.yaw)
-  pen.beginPath();pen.moveTo(0,-6);pen.lineTo(-4,4);pen.lineTo(0,2);pen.lineTo(4,4);pen.closePath()
+  const pixels=new Uint8ClampedArray(m.memory.buffer,ptr,span*span*4),mid=span>>1,k=322/span
+  sheet.width=sheet.height=span
+  sheet.getContext('2d').putImageData(new ImageData(pixels,span,span),0,0)
+  pen.imageSmoothingEnabled=false
+  pen.drawImage(sheet,0,0,322,322)
+  const at=(x,y)=>[k*(mid+.5+x-origin[0]),k*(mid+.5-y+origin[1])]
+  pen.beginPath();pen.arc(...at(...last),8,0,Math.PI*2)
+  pen.lineWidth=3;pen.strokeStyle='#fff';pen.stroke()
+  pen.save();pen.translate(...at(u,v));pen.rotate(s.yaw)
+  pen.beginPath();pen.moveTo(0,-12);pen.lineTo(-8,8);pen.lineTo(0,4);pen.lineTo(8,8);pen.closePath()
   pen.fillStyle='#ffdb8f';pen.strokeStyle='#182838';pen.stroke();pen.fill();pen.restore()
+  const far=extent(pixels),shown=span
+  if(far>74)scale(321);else if(far<58)scale(161)
   const absorbed=m.floodAbsorbed?.()||0
   const volume=v=>v.toLocaleString('en-US',{maximumFractionDigits:1})+' m³'
   $('rainRead').textContent=m.floodLimited()?'Area full · Clear water':
-   'N ↑  ·  '+volume(m.floodVolume())+(absorbed>=.05?' · '+volume(absorbed)+' soaked in':' total')
+   'N ↑  ·  '+(shown>161?shown+' m · ':'')+volume(m.floodVolume())+(absorbed>=.05?' · '+volume(absorbed)+' soaked in':' total')
  }
  function settings(){
   if(!paused)menu(true)

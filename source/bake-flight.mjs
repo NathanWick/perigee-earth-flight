@@ -3,10 +3,34 @@
 import {readFileSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
 const m=new WebAssembly.Instance(new WebAssembly.Module(readFileSync('public/earth3d.wasm'))).exports
+// "node source/bake-flight.mjs uplands" bakes one tile and leaves the
+// rest alone. Without a name, all tiles and the waterways are rebuilt.
+const only=process.argv[2]
 m.prepare();m.bake()
 const height=new Uint16Array(m.memory.buffer,m.approachHeights(),16384)
 const rgba=new Uint8Array(m.memory.buffer,m.approachColors(),65536)
-for(const [name,w,h,x,y] of [['uplands',512,512,32768,32768],['valleys',1024,768,-6144,-6144]]){
+// Meadow and forest tints do not repeat with the ridges. Bake an extra
+// border of the next period and fade it into the first rows and columns.
+const border=128
+const fold=(src,size)=>{
+ const n=size+border,out=Buffer.alloc(size*size*4)
+ const share=i=>i<border?(i+.5)/border:1
+ for(let j=0;j<size;j++)for(let i=0;i<size;i++){
+  const a=share(i),b=share(j)
+  for(let c=0;c<4;c++){
+   const at=(u,v)=>src[(v*n+u)*4+c]
+   const row=v=>a*at(i,v)+(a<1?(1-a)*at(i+size,v):0)
+   out[(j*size+i)*4+c]=Math.round(b*row(j)+(b<1?(1-b)*row(j+size):0))
+  }
+ }
+ return out
+}
+for(const [name,size,rows,x,y] of [['uplands',512,512,32768,32768],['valleys',1024,768,-6144,-6144]]){
+ const repeats=name==='uplands',w=size+(repeats?border:0),h=rows+(repeats?border:0)
+ if(only&&name!==only)continue
+ // Uplands repeats every 8192 m and is rotated later by rockChart. Bake
+ // the plain survey, or it holds one turned and unrelated piece of it.
+ m.reliefReference(repeats)
  const pixels=Buffer.alloc(w*h*4)
  // Supersample 16 m cells at four positions. Include stream edges in
  // their covered area rather than testing one point every 128 metres.
@@ -27,9 +51,11 @@ for(const [name,w,h,x,y] of [['uplands',512,512,32768,32768],['valleys',1024,768
  }
  execFileSync('python3',['-c',`from PIL import Image
 import sys
-img=Image.frombytes("RGBA",(${w},${h}),sys.stdin.buffer.read())
-img.save("public/${name}.webp",quality=94,method=5,exact=True)`],{input:pixels})
+img=Image.frombytes("RGBA",(${size},${rows}),sys.stdin.buffer.read())
+img.save("public/${name}.webp",quality=94,method=5,exact=True)`],{input:repeats?fold(pixels,size):pixels})
 }
+m.reliefReference(0)
+if(only)process.exit()
 
  // Fractional water coverage per 8 m cell. Subsamples use exactly the
  // same signed distance as the water material in the landing renderer.
