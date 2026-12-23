@@ -1,15 +1,6 @@
-// The tornado funnel as a lit volume. The engine supplies where the storm
-// stands, how strong it is, what it has picked up and the haze in front of
-// it (weather::twister in source/storms.h). Every view ray gathers the
-// density of the funnel, the dust at its foot and the cloud it hangs from.
-//
-// The gathering runs in a small picture of its own, so the cost stays the
-// same on a large screen. It is kept in three depths: dust in front of the
-// funnel, the near half and the far half. Each is then laid over the scene
-// against the real depth buffer, so trees and hills can stand in front of
-// the funnel, inside its dust or behind it.
-globalThis.twisterPass=(gl,small)=>{
- const NOISE=12,LAYERS=14
+// Shared by the tornado and the dust front (haboob.js).
+globalThis.stormKit=gl=>{
+ if(gl.stormKit)return gl.stormKit
  const link=(vertex,fragment)=>{
   const p=gl.createProgram()
   for(const [type,src] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]]){
@@ -25,6 +16,46 @@ globalThis.twisterPass=(gl,small)=>{
   for(let i=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i--;){const n=gl.getActiveUniform(p,i).name;at[n]=gl.getUniformLocation(p,n)}
   return {p,at}
  }
+ // One repeating block of layered value noise, made once on first use.
+ let noise
+ function block(unit){
+  if(noise)return noise
+  const N=32,data=new Uint8Array(N*N*N)
+  let seed=9241
+  const rand=()=>(seed=seed*16807%2147483647)/2147483647
+  for(const [cells,gain] of [[4,.5],[8,.32],[16,.18]]){
+   const g=Float32Array.from({length:cells**3},rand),k=cells/N
+   const ease=t=>t*t*(3-2*t),at=(x,y,z)=>g[(x%cells)+cells*((y%cells)+cells*(z%cells))]
+   for(let z=0,i=0;z<N;z++)for(let y=0;y<N;y++)for(let x=0;x<N;x++,i++){
+    const a=x*k|0,b=y*k|0,c=z*k|0,u=ease(x*k-a),v=ease(y*k-b),w=ease(z*k-c)
+    const row=(b,c)=>at(a,b,c)*(1-u)+at(a+1,b,c)*u
+    data[i]+=255*gain*((row(b,c)*(1-v)+row(b+1,c)*v)*(1-w)+(row(b,c+1)*(1-v)+row(b+1,c+1)*v)*w)
+   }
+  }
+  // Spread the middle values so folds and gaps both appear.
+  for(let i=0;i<data.length;i++)data[i]=Math.max(0,Math.min(255,(data[i]-127)*1.9+127))
+  noise=gl.createTexture()
+  gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_3D,noise)
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT,1)
+  gl.texImage3D(gl.TEXTURE_3D,0,gl.R8,N,N,N,0,gl.RED,gl.UNSIGNED_BYTE,data)
+  gl.texParameteri(gl.TEXTURE_3D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_3D,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
+  return noise
+ }
+ return gl.stormKit={link,noise:block}
+}
+// The tornado funnel as a lit volume. The engine supplies where the storm
+// stands, how strong it is, what it has picked up and the haze in front of
+// it (weather::twister in source/storms.h). Every view ray gathers the
+// density of the funnel, the dust at its foot and the cloud it hangs from.
+//
+// The gathering runs in a small picture of its own, so the cost stays the
+// same on a large screen. It is kept in three depths: dust in front of the
+// funnel, the near half and the far half. Each is then laid over the scene
+// against the real depth buffer, so trees and hills can stand in front of
+// the funnel, inside its dust or behind it.
+globalThis.twisterPass=(gl,small)=>{
+ const NOISE=12,LAYERS=14
+ const {link,noise:makeNoise}=globalThis.stormKit(gl)
  const march=link(`out vec2 uv;
   void main(){uv=vec2(gl_VertexID==1?2.:0.,gl_VertexID==2?2.:0.)*2.-1.;gl_Position=vec4(uv,0.,1.);}`,`
   in vec2 uv;
@@ -163,29 +194,7 @@ globalThis.twisterPass=(gl,small)=>{
    pixel=.5*(texture(layers,vec3(min(at+texel*vec2(.5,.25),used-.5*texel),layer))+texture(layers,vec3(min(at-texel*vec2(.5,.25),used-.5*texel),layer)));
    if(pixel.a<.003)discard;
   }`)
- // One repeating block of layered value noise, made once on first use.
  let noise,layers,fb,W=0,H=0
- function makeNoise(){
-  const N=32,data=new Uint8Array(N*N*N)
-  let seed=9241
-  const rand=()=>(seed=seed*16807%2147483647)/2147483647
-  for(const [cells,gain] of [[4,.5],[8,.32],[16,.18]]){
-   const g=Float32Array.from({length:cells**3},rand),k=cells/N
-   const ease=t=>t*t*(3-2*t),at=(x,y,z)=>g[(x%cells)+cells*((y%cells)+cells*(z%cells))]
-   for(let z=0,i=0;z<N;z++)for(let y=0;y<N;y++)for(let x=0;x<N;x++,i++){
-    const a=x*k|0,b=y*k|0,c=z*k|0,u=ease(x*k-a),v=ease(y*k-b),w=ease(z*k-c)
-    const row=(b,c)=>at(a,b,c)*(1-u)+at(a+1,b,c)*u
-    data[i]+=255*gain*((row(b,c)*(1-v)+row(b+1,c)*v)*(1-w)+(row(b,c+1)*(1-v)+row(b+1,c+1)*v)*w)
-   }
-  }
-  // Spread the middle values so folds and gaps both appear.
-  for(let i=0;i<data.length;i++)data[i]=Math.max(0,Math.min(255,(data[i]-127)*1.9+127))
-  noise=gl.createTexture()
-  gl.activeTexture(gl.TEXTURE0+NOISE);gl.bindTexture(gl.TEXTURE_3D,noise)
-  gl.pixelStorei(gl.UNPACK_ALIGNMENT,1)
-  gl.texImage3D(gl.TEXTURE_3D,0,gl.R8,N,N,N,0,gl.RED,gl.UNSIGNED_BYTE,data)
-  gl.texParameteri(gl.TEXTURE_3D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_3D,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
- }
  function resize(w,h){
   if(w===W&&h===H)return
   W=w;H=h
@@ -221,7 +230,7 @@ globalThis.twisterPass=(gl,small)=>{
   const girth=span*(1.5+6*force*force),mid=span*(1.5+6*force*force+4+3.2)
   const box=bounds(v,axes,lens,95+125*force+45,height*1.75)
   if(!box)return false
-  if(!noise)makeNoise()
+  noise??=makeNoise(NOISE)
   // About a third of the size, and never more than a fixed number of
   // pixels. A storm that fills the view is close and blurred, so it takes
   // a smaller corner of the same picture instead of costing more.

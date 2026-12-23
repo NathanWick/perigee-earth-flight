@@ -45,7 +45,17 @@ API(stripLeaves) void stripLeaves(float x,float y){
 bool bare(float x,float y){
  U id=scar(x,y);return stripped[id%2048]==id;
 }
-float dust(){return params[134]==5?(.48f+.52f*force())*sm(95,0,params[135])*sm(-260,-95,params[135]):0;}
+// Metres from the eye to the dust front. Negative once it has passed.
+float frontAhead(){return params[135]-(X-params[136])*sin1(params[138])-(Y-params[137])*cos1(params[138]);}
+float dust(){
+ if(params[134]!=5)return 0;
+ float ahead=frontAhead();
+ return (.48f+.52f*force())*sm(95,0,ahead)*sm(-260,-95,ahead);
+}
+// The WebGL surface draws the dust front as a lit volume (public/haboob.js),
+// which also carries the lost visibility inside it. The retained scenery is
+// then painted in clear air. Without the volume, dust stays in the haze.
+bool frontVolume;
 API(covered) int covered(float x,float y,float eyeZ){return (modified(fl(x),fl(y))||hollows::near(x,y)||strata::active)&&elevation(x,y)>eyeZ;}
 void rain(){
  params[141]=params[142]=0;
@@ -197,30 +207,100 @@ void cyclone(){
   face(p,p+V{-k*sin1(a),k*cos1(a),k*.22f},p+V{0,0,k*.63f},pack(tint));
  }
 }
+struct Front{
+ float on;V base;float east,north,height,force,time;
+ V dust,haze;float fog,shelter;
+};
+Front front;
+API(dustVolume) void dustVolume(int on){frontVolume=on;}
+API(dustView) Front* dustView(){return &front;}
+// The page eases a storm in and out (strength) and says how far the eye is
+// under a roof. It may outlive the weather by the seconds it takes to fade.
+struct {float x,y,ahead,heading,power,strength,shelter;} given;
+API(dustFront) void dustFront(float x,float y,float ahead,float heading,float power,float strength,float shelter){
+ given={x,y,ahead,heading,power,strength,shelter};front.on=0;
+}
+void describeFront(){
+ const auto &[x,y,ahead,heading,power,strength,shelter]=given;
+ front.on=0;
+ if(!frontVolume||strength<=0||h>12000)return;
+ V f={sin1(heading),cos1(heading),0};
+ if(sq(x+f.x*ahead-X)+sq(y+f.y*ahead-Y)>sq(5200))return;
+ V d=norm(geographic(f));
+ front={strength,geographic((V{x,y,seatHeight(x,y)}-eye)-cameraTail+f*ahead),d.x,d.y,
+  120+120*power,power,now(),
+  // Dust from far away, tinged by the ground it now crosses.
+  mix(rgb(0xd99a5b),colorAt(X,Y,terrainZ(X,Y),1,0).lit(),.12f)*(1/255.f),
+  haze*(1/255.f),fog(1000),shelter};
+}
+// Sand driven past the eye, fastest close to the ground.
+void grit(){
+ float k=dust();
+ if(k<.12f||h>60||covered(X,Y,params[21]+h))return;
+ float a=params[138],f=force(),t=now();
+ V wind={-sin1(a),-cos1(a),0};
+ auto wrap=[](float v){return v-24*fl((v+12)/24);};
+ int n=int((900+1500*f)*k*(frontVolume?1:.4f));
+ for(int i=0;i<n;i++){
+  U id=hash(i+7717);
+  float pace=9+10*f+6*rand1(id+4);
+  float x=wrap(24*rand1(id+1)+wind.x*pace*t-X),y=wrap(24*rand1(id+2)+wind.y*pace*t-Y);
+  // Only sand in front of the eye needs a place on the ground.
+  if(toCam({X+x,Y+y,Z}).z<-2)continue;
+  float low=rand1(id+3);low*=low;
+  V at={X+x,Y+y,0};at.z=elevation(at.x,at.y)+.04f+5*low+.18f*sin1(t*3+i);
+  V v=toCam(at);
+  if(v.z<.7f||ab(v.x)>v.z*aspect||ab(v.y)>v.z*viewScale)continue;
+  float r=(.006f+.010f*rand1(id+6))*sm(.7f,2.4f,v.z)*sm(12,8,v.z);
+  V w=projectRay(wind)*(.16f+.30f*rand1(id+5));
+  V side=norm(V{-w.y,w.x,.0001f})*r;
+  U ink=pack(mix(rgb(0xb87842),rgb(0xf3cd96),rand1(id+8))*(params[170]?.3f+.7f*grove::daylight:1));
+  tri(v-side,v+side,v+w,ink,ink,ink);
+ }
+}
+// The plain picture of the same front for a page without the volume: soft
+// sheets of dust, shaded per corner, that thin out along a billowing crest.
 void haboob(){
- float x=params[136],y=params[137],a=params[138],t=now();
+ grit();
+ if(frontVolume)return;
+ float x=params[136],y=params[137],a=params[138],t=now(),level=force();
  V f={sin1(a),cos1(a),0},r={f.y,-f.x,0};
- float level=force(),height=.52f+level;
- V center=V{x,y,terrainZ(x,y)}+f*params[135];
- if(sq(center.x-X)+sq(center.y-Y)>2500*2500)return;
+ float ahead=frontAhead();
+ // Inside, the haze hides them.
+ if(ab(ahead)>2500||(ahead<45&&ahead>-230))return;
  Placed site;
- space(center,0,1,0);
- center=site.at(center.x,center.y,center.z);
- for(int row=0;row<4;row++)for(int i=-14;i<=14;i++){
-  U id=hash(721+row*100+i);
-  float u=i*27+row*7,depth=16*cos1(i*.62f+row)+8*sin1(t*.36f+i);
-  V p=center+r*u+f*depth;
-  p.z+=height*(row*25+8*sin1(t*.54f+i)+13*rand1(id));
-  p=p-f*(height*row*5+6*sin1(t*.83f+i));
-  float k=25+6*level+10*rand1(id+55);
-  V c=mix(rgb(0x9c4e2d),rgb(0xfbd399),.21f*row+.21f*rand1(id+84));
-  if(visible(p+modelTile,k*2)){
-   oval(p,{k,k,k*height*(row?1.17f:1.76f)},c,7);
-   for(int j=0;j<3;j++){
-    float spin=t*(.33f+.3f*level)+i*3+j*2.09f;
-    V q=p-f*(k*.92f)+r*(j*11-11)+V{0,0,12*height*sin1(spin)};
-    oval(q,{14,9,15*height},c*(.7f+.2f*cos1(spin)),5);
+ space(V{x,y,0},0,1,0);
+ // Follow the eye along the front in whole columns, so it has no near end.
+ float along=(X-x)*r.x+(Y-y)*r.y,mid=fl(along/36)*36;
+ V foot=site.at(x,y,seatHeight(x,y))+f*params[135];
+ float tall=120+120*level,day=params[170]?.25f+.75f*grove::daylight:1;
+ float glow=.5f-.5f*dot(f,sun);
+ // Close to the eye the haze takes over from the sheets.
+ float near=ahead>0?sm(45,130,ahead):sm(-230,-300,ahead);
+ for(int sheet=2;sheet>=0;sheet--){
+  V last[13]={};U inks[13]={};
+  for(int i=-26;i<=26;i++){
+   float u=mid+i*36;V prev={};U prior=0;
+   float rise=tall*(.72f+.12f*sheet+.5f*noise(u*.0062f+sheet*9,t*.012f));
+   for(int j=0;j<=12;j++){
+    float v=j/12.f,z=rise*v;
+    float lobe=noise(u*.021f+sheet*5,z*.026f-t*.10f),puff=noise(u*.061f,z*.07f-t*.19f+sheet*7);
+    float bulge=(lobe-.5f)*30+(puff-.5f)*10-54*sq(sq(v))-9*sm(.3f,0,v);
+    V p=foot+r*u+f*(sheet*44-bulge)+V{0,0,z-26*(1-v)};
+    float lit=(.24f+.5f*v)*(.72f+.4f*glow)+.62f*(lobe-.42f)+.42f*(puff-.45f);
+    V col=mix(rgb(0x6d3f24),rgb(0xf4c890),sat(lit))*day;
+    float away=root(sq(p.x-(X-modelTile.x))+sq(p.y-(Y-modelTile.y)));
+    float dense=10*sm(1.02f,.66f,v+.5f*(puff-.5f))*sm(26,20,ab(float(i)));
+    // Code 52 still covers an eighth, so an empty corner closes up below.
+    U ink=(pack(mix(col,haze,fog(away)*.6f))&0xffffff)|(U(52+dense*near)<<24);
+    if(j&&i>-26&&near>.03f){
+     V a=modelCam(prev),b=modelCam(last[j-1]),c=modelCam(p),d=modelCam(last[j]);
+     tri(a,b,c,prior,inks[j-1],ink);tri(c,b,d,ink,inks[j-1],inks[j]);
+    }
+    if(j)last[j-1]=prev,inks[j-1]=prior;
+    prev=p;prior=ink;
    }
+   last[12]=prev;inks[12]=prior;
   }
  }
 }

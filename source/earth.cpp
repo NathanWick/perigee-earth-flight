@@ -2933,7 +2933,7 @@ V skyAt(float x,float y){
  sky=sky+V{164,98,38}*glow+V{255,222,155}*sq(sq(sq(glow)));
  sky=mix(sky,mix(rgb(0x8593a1),rgb(0x27384e),sm(.39f,.86f,density)),wet*.84f);
  sky=sky+V{79,98,125}*weather::pulse();
- if(params[134]==5)sky=mix(sky,rgb(0xe5aa73),.35f+.58f*weather::dust());
+ if(params[134]==5)sky=mix(sky,rgb(0xe5aa73),weather::frontVolume?.1f:.12f+.81f*weather::dust());
  if(params[170]){
   V night=mix(rgb(0x283b63),rgb(0x060d27),sm(.04f,.82f,t));
   night=night+V{15,18,29}*alpha;
@@ -3277,7 +3277,7 @@ template<bool flatPass=false> void raster(int start,int end){
   bool wave=v>=blockEnd&&(ink>>24)>=10&&(ink>>24)<=50;
   // All three vertices of a dust wisp have the same tint, but it
   // still transmits light. Preserve opacity even on the fast CPU path.
-  bool funnel=(ink>>24)>=52&&(ink>>24)<=62&&v>=blockEnd&&params[134]==6;
+  bool funnel=(ink>>24)>=52&&(ink>>24)<=62&&v>=blockEnd&&(params[134]==6||params[134]==5);
   bool flat=quick&&!wave&&!funnel&&v>=blockEnd&&ink==verts[v+1].c&&ink==verts[v+2].c;
   U solid=(ink>>24)==64&&illumination?ink&0xffffff:ink|0xff000000;
   bool selected=interaction::used&&interaction::selected(v);
@@ -3519,9 +3519,9 @@ API(prepareFrame) int prepareFrame(int width,int height,int hardware,int hullCou
  }
  haze=mix(rgb(0xc1d9ea),rgb(0x798b9b),wet)+V{48,60,76}*(stream?0:weather::pulse());
  if(params[170])haze=mix(rgb(0x30405d),haze,grove::daylight)+V{131,49,8}*grove::dusk;
- dustDensity=.026f*weather::dust()*(weather::covered(X,Y,params[21]+h)?.08f:1);
+ dustDensity=weather::frontVolume?0:.026f*weather::dust()*(weather::covered(X,Y,params[21]+h)?.08f:1);
  if(planet::barren())haze=planet::kind==1||planet::kind==3?rgb(0x171926):mix(planet::tint,rgb(0xfce4bc),.42f);
- if(params[134]==5)haze=mix(haze,rgb(0xe09a61),.42f+.56f*weather::dust());
+ if(params[134]==5)haze=mix(haze,rgb(0xe09a61),weather::frontVolume?.1f:.14f+.84f*weather::dust());
  static float pose[23],lastPose,wetAt,profile;static U rev;
  dive::active=dive::requested&&hardware!=3;
  if(dive::active){
@@ -3675,7 +3675,7 @@ API(visualPass) int visualPass(int id){
   case 3: titanBegin=count;if(params[252]||params[253]){Supple rig;summits::draw();}titanEnd=count;break;
   case 4: hollows::draw();rubble();seismic::render();spectacle::draw();wildfire::draw();break;
   case 5: weather::twister.on=0;if(h<=1200&&params[134]==6)weather::cyclone();break;
-  case 6: if(h<=1200&&params[134]==5)weather::haboob();break;
+  case 6: weather::describeFront();if(h<=1200&&params[134]==5)weather::haboob();break;
   case 7: if(h<=1200){
     if(params[134]==4||params[134]==6)weather::lightning();
     weather::rain();
