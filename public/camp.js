@@ -5264,7 +5264,7 @@ const fieldcraft=(()=>{
   }
   return chosen
  }
- function markJoints(p,x,y,eye,reach){
+ function markJoints(p,x,y,eye,reach,aim=22){
   const seen=new Set(),scale=W/innerWidth,points=[]
   let best=Infinity,active
   for(const {t} of binder.targets){
@@ -5283,7 +5283,7 @@ const fieldcraft=(()=>{
     points.push(pin)
     const bias=sameJoint(pin,activePin)&&error>5?2:0
     const score=error-bias+depth*.1
-    if(depth<=reach+.55&&error<22+bias&&score<best){active=pin;best=score}
+    if(depth<=reach+.55&&error<aim+bias&&score<best){active=pin;best=score}
    }
   }
   points.sort((a,b)=>b.depth-a.depth)
@@ -5317,6 +5317,7 @@ const fieldcraft=(()=>{
   if(!target||!removing()){if(!quiet)notify('Aim at a piece, wall or wild animal');return false}
   const hit=target;target=null
   if(hit.mode&&hit.mode!==trail.beamMode)return false
+  if(hit.area)return removeArea(hit.area,repeat)
   if(hit.sculpt){
    if(repeat&&s.time>=lastSculpt&&s.time-lastSculpt<.17)return false
    lastSculpt=s.time
@@ -5331,6 +5332,106 @@ const fieldcraft=(()=>{
   if(!repeat)notify(hit.a?'Joint detached · Both pieces kept':hit.label+' removed')
   if(hit.a)return 'joint'
   return true
+ }
+ // Clear takes one object, or everything within a radius of the aim
+ // point. A joint pin always acts on its own joint, whatever the range.
+ // A shared world takes one network packet's worth of edits at a time.
+ const eraseSizes=[0,1,2,4,7,10],eraseLimit=()=>scope()?24:240
+ let eraseSize=0,areaStroke=null,areaAt=-10,stockCache
+ const clearing=()=>typeof trail!=='undefined'&&trail.beamMode==='Clear'
+ function sizeEraser(d){
+  eraseSize=Math.max(0,Math.min(eraseSizes.length-1,eraseSize+Math.sign(d)))
+  stockCache=null
+ }
+ // Settlement pieces around the aim point. The nearby list used for
+ // single picks is centred on the player and stops at 12 m.
+ function stockAround(x,y,z){
+  const rev=m.worldRevision(),old=stockCache
+  if(old&&old.rev===rev&&Math.hypot(x-old.x,y-old.y,z-old.z)<1)return old.list
+  const list=[]
+  if(m.stockNearby){
+   const found=new Int32Array(m.memory.buffer,m.stockNearby(x,y,z,1),384).slice()
+   for(let i=1;i<=found[0];i++){
+    const t=stockPiece(found[i])
+    if(t)list.push(t)
+   }
+  }
+  stockCache={rev,x,y,z,list}
+  return list
+ }
+ function eraseArea(at,radius,candidates){
+  const [x,y,z]=at,found=new Map()
+  // Ground separates a cave from the forest standing above it.
+  const below=(a,b,h)=>m.elevation(a,b)-h>2
+  const buried=below(x,y,z)
+  function test(label,ids,data,q){
+   const v=[q[3]-q[0],q[4]-q[1],q[5]-q[2]],w=[x-q[0],y-q[1],z-q[2]]
+   const f=Math.max(0,Math.min(1,geo.dot(v,w)/(geo.dot(v,v)||1)))
+   const d=Math.max(0,Math.hypot(...w.map((n,i)=>n-v[i]*f))-Math.min(q[6],.6))
+   if(d>radius||below(q[0]+v[0]*f,q[1]+v[1]*f,Math.max(q[2],q[5]))!==buried)return
+   const key=data[0]+(data[0]===7?'/'+data[1]:'')+'@'+ids,old=found.get(key)
+   if(!old||d<old.d)found.set(key,{label,ids,data,q:old&&old.q[6]<q[6]?old.q:q,d})
+  }
+  for(const o of candidates)if(!o.wood)test(o.label,o.ids,o.data,o.q)
+  const wood=t=>{
+   const q=shop.pose(t)
+   if(q&&!lifted(t)&&Math.abs(q[0]-x)<radius+30&&Math.abs(q[1]-y)<radius+30)
+    test(t.board?'Raft':q[12]?'Plank':t.stock?'Beam':'Log',t.ids,[0],q)
+  }
+  for(const list of [beams.values(),fallen.values()])for(const t of list)if(t.stage===3)wood(t)
+  for(const t of stockAround(x,y,z))wood(t)
+  for(const o of trail.nearby?.()||[]){
+   if(!o.id||o.ref||o.kind||o.type===512||!species[o.type])continue
+   const h=.5*(o.k||1)
+   test(species[o.type],[o.id&65535,o.id>>>16],[1,Math.round(100*o.x),Math.round(100*o.y)],
+    [o.x,o.y,o.z,o.x,o.y,o.z+2*h,h,0,4])
+  }
+  const all=[...found.values()].sort((a,b)=>a.d-b.d),limit=eraseLimit()
+  return {at,radius,list:all.slice(0,limit),total:all.length}
+ }
+ function removeArea(area,repeat){
+  if(repeat&&s.time>=areaAt&&s.time-areaAt<(areaStroke?.count?.26:.46))return false
+  // One press is one undo step, however far the beam is swept.
+  areaStroke??={id:forge.strokeId(),used:0,count:0}
+  if(areaStroke.used+area.list.length>65535)return false
+  if(!forge.eraseMany(area.list,areaStroke.id,areaStroke.used))return false
+  areaStroke.used+=area.list.length
+  if(repeat)areaStroke.count++
+  areaAt=flashAt=s.time;beamCache=remoteCache=stockCache=null
+  sound(repeat?570:740,.14,.07)
+  notify(areaStroke.used+(areaStroke.used===1?' object':' objects')+' removed · '+(pad.using?pad.legend('X Undo'):mobileDisplay?'Undo':'Backspace')+' to bring back')
+  return true
+ }
+ function drawArea(p,area,tools){
+  const [x,y]=alpine.local(p),base=c[21]+p.h
+  const at=(a,b,z)=>pointInView(p,a-x,b-y,z-base)
+  // Outline what is closest in full. Mark the rest in a single path.
+  for(const o of area.list.slice(0,48))tools.trace(o.q,'#ff7a58',false,true)
+  ctx.save();ctx.lineCap='round';ctx.beginPath()
+  for(const {q} of area.list.slice(48)){
+   const a=at(q[0],q[1],q[2]),b=at(q[3],q[4],q[5])
+   if(a&&b){ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1])}
+  }
+  ctx.strokeStyle='#ff8769b8';ctx.lineWidth=3*tools.scale;ctx.stroke()
+  // The ring follows the ground, or stays level on a deck or in a cave.
+  const [u,v,z]=area.at,level=Math.abs(m.terrainLevel(u,v)-z)>1.5
+  ctx.beginPath()
+  let open=false
+  for(let i=0;i<=56;i++){
+   const a=u+area.radius*Math.cos(i*Math.PI/28),b=v+area.radius*Math.sin(i*Math.PI/28)
+   const q=at(a,b,(level?z:m.terrainLevel(a,b))+.06)
+   if(!q){open=false;continue}
+   if(open)ctx.lineTo(q[0],q[1])
+   else ctx.moveTo(q[0],q[1])
+   open=true
+  }
+  tools.stroke('#ff987d',2);ctx.restore()
+  // Say how many will go before the first press.
+  const n=area.list.length,label=n?n+(n===1?' object':' objects')+(area.total>n?' of '+area.total:''):'Nothing in range'
+  globalThis.instruments?.target(area.at,n?label:'')
+  ctx.save();ctx.font='600 '+15*tools.scale+'px system-ui';ctx.textAlign='center';ctx.lineJoin='round'
+  ctx.strokeStyle='#031624d9';ctx.lineWidth=4*tools.scale;ctx.fillStyle=n?'#ffd2c4':'#e6eef2'
+  ctx.strokeText(label,W/2,H/2+38*tools.scale);ctx.fillText(label,W/2,H/2+38*tools.scale);ctx.restore()
  }
  let beamCache,remoteCache,lastBeam,nextZap=0
  function scenery(x,y,remote=false){
@@ -5431,10 +5532,12 @@ const fieldcraft=(()=>{
   // Interpolate the angular sweep. Limit the arc on discontinuities
   // (changing cameras, teleporting or starting a different stroke).
   const firing=trail.firing&&!fire&&!globalThis.fieldItems?.priority
+  const range=sculpt||fire?0:eraseSizes[eraseSize]
+  if(!trail.firing)areaStroke=null
   const previous=firing&&lastBeam&&lastBeam.player===s&&s.time-lastBeam.at<.26&&
    Math.hypot(...from.map((v,i)=>v-lastBeam.from[i]))<2?lastBeam.ray:ray
   const arc=Math.hypot(...ray.map((v,i)=>v-previous[i]))
-  const steps=arc>1.35?1:Math.max(1,Math.ceil(arc*128))
+  const steps=range||arc>1.35?1:Math.max(1,Math.ceil(arc*128))
   lastBeam=firing?{player:s,from,ray,at:s.time}:null
   const hits=new Map()
   // Reject sites outside the swept cone before doing precise solid tests.
@@ -5471,12 +5574,28 @@ const fieldcraft=(()=>{
      hit=null;break
     }
    }
-   if(firing&&hit&&(!sculpt||mode==='Dig'&&hit.data[0]===2)&&(arc>.002||trail.sweeping))hits.set(hit.data+'@'+hit.ids,hit)
+   if(firing&&hit&&!range&&(!sculpt||mode==='Dig'&&hit.data[0]===2)&&(arc>.002||trail.sweeping))hits.set(hit.data+'@'+hit.ids,hit)
    if(k===steps)target=hit
   }
   // A solid object shields the soil. Do not cut through a wall or
   // erase a build while aiming the terrain beam. Trees absorb a Dig hit.
   const occluded=!!target
+  let area
+  if(range){
+   // Without an object under the reticle, centre on the first surface.
+   let depth=target?reach:ground?ground.d-geo.dot(off,ray):Infinity
+   if(!target)for(let d=.25;d<Math.min(depth,limit);d+=Math.max(.2,d/100)){
+    const a=from[0]+ray[0]*d,b=from[1]+ray[1]*d,h=from[2]+ray[2]*d
+    if(m.elevation(a,b)>h&&!(m.ceiling(a,b,h)<9999)||m.torchSolid(a,b,h)){depth=d;break}
+   }
+   if(depth<=limit){
+    const at=from.map((v,i)=>v+ray[i]*depth)
+    if(Math.hypot(at[0]-x,at[1]-y)>16)candidates.push(...scenery(at[0],at[1],true))
+    area=eraseArea(at,range,candidates)
+   }
+   target=area?.list.length?{area,label:area.list.length+(area.list.length===1?' object':' objects')}:null
+   if(firing&&trail.sweeping&&target){removeTarget(true,true);target=null}
+  }
   if(firing&&hits.size){
    for(const hit of hits.values()){
     target=hit
@@ -5502,16 +5621,17 @@ const fieldcraft=(()=>{
   }else status=''
   if(status)globalThis.instruments?.reject(status)
   arcMode.textContent=mode+' · '+(pad.using?pad.legend('LT'):mobileDisplay?'Switch':'9')
-  const joints=firing||sculpt?0:markJoints(p,x,y,eye,reach)
+  const joints=firing||sculpt?0:markJoints(p,x,y,eye,reach,range?8:22)
   if(firing||sculpt)for(const button of buttons)button.hidden=true
   removeLabel.textContent=status?status:target?.a?(pad.using?pad.legend('RT'):'Click or X')+' · Detach joint':
-   'Hold '+(pad.using?pad.legend('RT'):mobileDisplay?'Fire':'click or X')+' · '+(target?target.label+(target.wood?.group?' · 1 of '+target.wood.group.size:''):sculpt?'Shape terrain':'Sweep to clear')+(target?.sculpt?' · '+Math.round(target.sculpt.d)+' m':'')+(joints?' · Tap gold to detach':'')
+   'Hold '+(pad.using?pad.legend('RT'):mobileDisplay?'Fire':'click or X')+' · '+(target?target.label+(target.wood?.group?' · 1 of '+target.wood.group.size:''):sculpt?'Shape terrain':range?'Nothing in range':'Sweep to clear')+(range&&target?.area?' · '+range+' m'+(area.total>area.list.length?' · nearest of '+area.total:''):'')+(target?.sculpt?' · '+Math.round(target.sculpt.d)+' m':'')+(joints?' · Tap gold to detach':'')
   restore.textContent=pad.using?pad.legend('X Undo'):mobileDisplay?'↶ Undo':'⌫ Undo'
   drawBuildGuide(p,geo,c[21],null,null,null,({trace,scale,stroke})=>{
    if(target?.a){
     for(const u of [target.a,target.b])trace(shop.pose(u),'#ffd376',false,true)
     return
    }
+   if(area)drawArea(p,area,{trace,scale,stroke})
    if(target?.q){
     trace(target.q,'#de9aff',false,true)
     globalThis.instruments?.target(target.q.slice(0,3),target.label)
@@ -6449,5 +6569,5 @@ const fieldcraft=(()=>{
   },
   get placementItem(){return carrying()},get bindPending(){return !!binder?.pending},
   get canThrowTimber(){return !!throwableBeam()},throwTimber,wheelPower,
-  modifiers,sawKey,get sawActive(){return sawActive()},get seated(){return !!sitting},seatStep,buildView,selectionView,switchCamera,buildPointer,padRotate,adjust,drawBuild,get placing(){return !!carrying()&&axeOut()&&eligible()&&!paused&&!panel},get joining(){return axeOut()&&!!(carrying()||marked||focus?.stage===3)},get adjusting(){return !!fine&&!!carrying()&&axeOut()},flush(){dynamics?.flush(true);if(!scope()){rafts?.save();save();saveCuts()}},raftStep,holdAxe,releaseAxe,axeButton,collectPiece,beamKey,timberBlock,timberFloor,timberCeiling,rewardWood,restoreCuts,stumpLog,goods,market,useCraft,get snake(){return snake},stow(){snake=false},get lit(){return torch},get timberMoving(){return !!dynamics?.moving},swish(){sound(326,.19,.06)},reward(n){collectLog(barks[0],n);save()},attach,frame,clear,replay,editSite,travel,key,chop,hide:()=>hud(false),get unlimited(){return !!unlimited()},get logs(){return logs},get target(){return tree}}
+  modifiers,sawKey,sizeEraser,eraseSizes,get eraseRadius(){return eraseSizes[eraseSize]},get eraseArea(){return clearing()&&target?.area||null},get sawActive(){return sawActive()},get seated(){return !!sitting},seatStep,buildView,selectionView,switchCamera,buildPointer,padRotate,adjust,drawBuild,get placing(){return !!carrying()&&axeOut()&&eligible()&&!paused&&!panel},get joining(){return axeOut()&&!!(carrying()||marked||focus?.stage===3)},get adjusting(){return !!fine&&!!carrying()&&axeOut()},flush(){dynamics?.flush(true);if(!scope()){rafts?.save();save();saveCuts()}},raftStep,holdAxe,releaseAxe,axeButton,collectPiece,beamKey,timberBlock,timberFloor,timberCeiling,rewardWood,restoreCuts,stumpLog,goods,market,useCraft,get snake(){return snake},stow(){snake=false},get lit(){return torch},get timberMoving(){return !!dynamics?.moving},swish(){sound(326,.19,.06)},reward(n){collectLog(barks[0],n);save()},attach,frame,clear,replay,editSite,travel,key,chop,hide:()=>hud(false),get unlimited(){return !!unlimited()},get logs(){return logs},get target(){return tree}}
 })()
