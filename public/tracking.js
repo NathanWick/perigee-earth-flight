@@ -5,7 +5,7 @@ const wildlifeTrail=(()=>{
  const homes={den:'Den',burrow:'Burrow',nest:'Nest',roost:'Roost',hive:'Hive',mound:'Mound',lodge:'Shelter',bed:'Resting spot',reed:'Reed bed',reef:'Reef',shoal:'Shoal',range:'Home range',rock:'Rock shelter',flower:'Flower patch',ice:'Ice shelf'}
  function track(i){
   if(s.homing||s.trip)return
-  const ref=alpine.scout(i,joined?(Date.now()/1000)%86400:s.time)
+  const ref=alpine.scout(i,joined?(Date.now()/1000)%86400:s.time%15360)
   if(!ref){notify('Preparing habitat…');return}
   const [hx,hy,size,radius,n]=ref,x=ref[9],y=ref[10],lift=ref[11]
   const q=home(),distance=Math.min(23,Math.max(4,3+size*5+Math.abs(lift)*.58+Math.sqrt(n)*size*.54))

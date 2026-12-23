@@ -129,7 +129,9 @@ const motionFx=(()=>{
   const quake=Math.max(ground,step)*(1-smooth(.2,9,q.walk?q.jump||0:q.h))
   if(!quake)return p
   const strength=quake*(steady?.09:1)
-  const pulse=(x,y,z,phase)=>.52*Math.sin(x*t+phase)+.31*Math.sin(y*t)+.17*Math.cos(z*t)
+  // A guardian's step is a slow heave. An earthquake chatters.
+  const slow=step>ground?.42:1
+  const pulse=(x,y,z,phase)=>.52*Math.sin(x*slow*t+phase)+.31*Math.sin(y*slow*t)+.17*Math.cos(z*slow*t)
   const pitch=strength*.035*pulse(18,32,61,.2)
   const yaw=strength*.02*pulse(25,43,62,1)
   const roll=strength*.042*pulse(13,32,47,1)

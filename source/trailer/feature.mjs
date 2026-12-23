@@ -126,7 +126,7 @@ if(scene==='look'){
 if(scene==='titan'){
  m.seedVillage()
  const src=read('public/giants.js','utf8')
- const create=Function('m',read('public/physics.js','utf8')+'\nreturn (()=>{const wrap=v=>Math.atan2(Math.sin(v),Math.cos(v)),s={},actors=new Map(),names=["Cairn"],hp=4;'+src.slice(src.indexOf('function actor('),src.indexOf('function tread('))+';return {actor,pose}})()')
+ const create=Function('m',read('public/physics.js','utf8')+'\nreturn (()=>{const wrap=v=>Math.atan2(Math.sin(v),Math.cos(v)),s={},actors=new Map(),names=["Cairn"],hp=4,windup=2.4,falling=13,settle=9;'+src.slice(src.indexOf('function actor('),src.indexOf('function tread('))+';return {actor,pose}})()')
  const {actor,pose}=create(m)
  const o=actor(70000001,[0,1670,.89,-1.4,0,0]);o.d=1600;c[252]=1
  for(let i=0;i<96;i++)if(keep(i)){

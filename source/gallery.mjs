@@ -113,7 +113,7 @@ for(let i=0;i<12;i++){
  c.set([kind,95,i===4?-60:-4,148,0],134);c[244]=4;c[245]=+(kind===4)*.34;c[246]=4
  c[252]=+giant
  if(giant){
-  f(m.giantBuffer(),16).set([1530,-896,m.terrainLevel(1530,-896)-25,1,2.24,i-9,1,10,-1,30,0,7,0,.2,0,0])
+  f(m.giantBuffer(),16).set([1530,-896,m.terrainLevel(1530,-896)-25,1,2.24,i-9,1,10,-1,30,0,7,1,.2,0,0])
   const r=f(m.ridgeData(),100)
   for(let j=0;j<=24;j++)r.set([-1360+1330*j/24,0,26+955*j/24,8+76*Math.sin(Math.PI*j/26)],4*j)
  }
@@ -122,8 +122,11 @@ for(let i=0;i<12;i++){
  const frame=Buffer.from(new Uint8Array(m.memory.buffer,m.framebuffer(),F*G*4))
  pictures.push({input:frame,raw,left:i%3*F,top:Math.floor(i/3)*G})
 }
+// The bottom row holds photographs of the giants from the running game. The
+// software renderer has none of their surface detail, so keep those pictures.
+pictures.splice(9,3,{input:await sharp('public/forecasts.webp').extract({left:0,top:3*G,width:3*F,height:G}).toBuffer(),left:0,top:3*G})
 await sharp({create:{width:F*3,height:G*4,channels:4,background:'#122133'}}).composite(pictures).webp({quality:94}).toFile('public/forecasts.webp')
-console.log('Gallery baked for '+count+' animals, nine forecasts and three giants')
+console.log('Gallery baked for '+count+' animals and nine forecasts')
 c.fill(0)
 c.set([0,0,1.72,2,0,0,1.25,...basis(.42),0])
 c[20]=c[128]=c[131]=c[132]=c[134]=c[144]=1
