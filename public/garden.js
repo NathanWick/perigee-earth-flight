@@ -316,10 +316,12 @@ globalThis.garden=(()=>{
  // Movement stays on the real input step. Biology can batch subsecond
  // intervals, but an active event must see every fraction immediately.
  function pass(dt,jump=false){
+  cost('crossroads',()=>globalThis.crossroads?.step(s,dt))
   if(room||!(dt>0))return
   tick()
   if(jump)alpine.jumpWater?.(dt)
   cost('strikes',()=>globalThis.worldEvents?.step(s,dt,jump))
+  cost('strikes',()=>globalThis.shockwave?.step(s,dt,jump))
   cost('wildfire',()=>globalThis.wildfire?.step(s,dt,jump))
   cost('clouds',()=>globalThis.atmosphere?.sweep?.(s,alpine.hydro(),dt))
   seconds+=dt

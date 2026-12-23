@@ -246,13 +246,22 @@ void draw(){
     else if(flow.depth<=.001f)a.edge=100;
    }
   }
-  p.water=a.edge<0&&d2<outer*outer;
+  // The waves of the atoll test lift the near water and run up its beach.
+  float edge=a.edge,level=a.z,bedDepth=a.bed;
+  if(const float rise=fleet::seaRise(x,y)){
+   if(edge<0){level+=rise;bedDepth=mx(.02f,bedDepth+rise);}
+   else if(edge<90){
+    const float ground=terrainZ(x,y);
+    if(ground<rise){level=rise;bedDepth=rise-ground;edge=mn(-.05f,-6*bedDepth);}
+   }
+  }
+  p.water=edge<0&&d2<outer*outer;
   p.bank=&a;
   if(clipBanks&&!p.water){
    p.bank=a.edge>=4?&a:nullptr;
    p.z=p.bed=a.z;p.p=gridCam(offset,a.z-d2/12742000);p.color=0;
-  }else if(a.edge<4&&d2<sq(outer+5)&&visibleCam(gridCam(offset,a.z),step*3)){
-   float f=fade*sm(outer,26,root(d2)),edge=a.edge;
+  }else if(edge<4&&d2<sq(outer+5)&&visibleCam(gridCam(offset,level),step*3)){
+   float f=fade*sm(outer,26,root(d2));
    // Depth changes over a rough pit floor are not individual
    // shorelines. Carry a common ripple phase across the still pool.
    float wave=crest(x,y,a.local?-32.f:edge,t,a.warp);
@@ -271,29 +280,29 @@ void draw(){
    }
    float rush=sm(.3f,3.7f,current);
    float amp=(a.wide?.34f:(a.local?.014f:.088f)+.14f*rush)*f*(1+.41f*wet);
-   float strength=sm(.02f,1.48f,a.bed);
+   float strength=sm(.02f,1.48f,bedDepth);
    // The distant land pass draws its own level surface. Carry far waves
    // clear of it, or every trough shows as a hard-edged flat patch.
    float lift=1.12f*sm(48,88,root(d2));
-   float z=a.z+f*.034f+amp*strength*(wave+.18f*wave*wave+lift);
+   float z=level+f*.034f+amp*strength*(wave+.18f*wave*wave+lift);
    if(edge>0)z-=edge*.17f;
-   p.z=z;p.bed=a.z-a.bed;p.p=gridCam(offset,z-d2/12742000);
+   p.z=z;p.bed=level-bedDepth;p.p=gridCam(offset,z-d2/12742000);
    float breaker=sm(-18,-4,edge)*sm(.56f,1.12f,wave);
    float spray=sat(breaker*.92f+sm(-2.1f,0,edge+.61f*wave)*.87f);
    float foam=spray*sm(.06f,.7f,current>.33f?streak:noise(.84f*x-.54f*t,.78f*y+.35f*t));
-   if(clipBanks&&current>.33f&&a.bed>.001f){
+   if(clipBanks&&current>.33f&&bedDepth>.001f){
     // Transient whitewater on descending reaches and the advancing front.
     foam=mx(foam,.72f*sm(.33f,2.6f,current)*sm(.21f,.76f,streak));
    }
-   if(clipBanks)foam*=sm(.025f,.31f,a.bed);
+   if(clipBanks)foam*=sm(.025f,.31f,bedDepth);
    if(a.local)foam*=sm(.1f,.65f,current);
    float glancing=1-sat(ab(Z-z)/root(.01f+d2+sq(Z-z)));
    float reflect=sq(glancing)*(.53f+.11f*wave);
    // Fade opacity as well as displacement. The old +1-f forced
    // outlying triangles completely opaque at the boundary.
-   float alpha=f*sm(0,.015f,a.bed)*sat(.59f+sm(.1f,5,a.bed)*.52f+reflect+foam);
-   V tint=mix(rgb(0x26c1b7),rgb(0x05517d),sm(.4f,11,a.bed))*(1+.104f*wave);
-   tint=mix(tint,rgb(0x076383),.40f*sm(.24f,2.6f,a.bed));
+   float alpha=f*sm(0,.015f,bedDepth)*sat(.59f+sm(.1f,5,bedDepth)*.52f+reflect+foam);
+   V tint=mix(rgb(0x26c1b7),rgb(0x05517d),sm(.4f,11,bedDepth))*(1+.104f*wave);
+   tint=mix(tint,rgb(0x076383),.40f*sm(.24f,2.6f,bedDepth));
    tint=mix(tint,Z>=z?mix(rgb(0x91c7df),haze,wet):rgb(0x7cd6dc),reflect);
    tint=mix(tint,rgb(0xf2fffb),foam);
    p.color=(pack(tint)&0xffffff)|(U(10+40*alpha)<<24);

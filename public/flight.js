@@ -313,6 +313,7 @@ function flightView(){
  const p=baseView()
  p.shipView=!s.walk&&!s.trip
  globalThis.worldEvents?.kick?.(p)
+ globalThis.crossroads?.kick(p)
  alpine.spaceCamera(p)
  if(!p.body&&skyRules.calm&&skyRules.fair){p.weather=[0,0,0,0];p.fairClouds=true}
  // Override only the camera. The co-op weather clock and storm state keep running.
@@ -1938,7 +1939,7 @@ window.onkeydown=e=>{
   e.preventDefault();if(!e.repeat)trail.select(15)
   return
  }
- if(started&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!e.shiftKey&&!paused&&!panel&&buggy.levelKey?.(e.code,e.repeat)){e.preventDefault();return}
+ if(started&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!e.shiftKey&&!paused&&!panel&&(!e.repeat&&globalThis.tripGuide?.key(e.code)||buggy.levelKey?.(e.code,e.repeat))){e.preventDefault();return}
  if(started&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!paused&&!panel&&fieldcraft.adjust?.(e.code,e.shiftKey)){e.preventDefault();return}
  if(e.metaKey||e.altKey||e.repeat||!started||$('ranger')?.open)return
  const k=e.code

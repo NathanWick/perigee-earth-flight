@@ -17,6 +17,7 @@ void paint(){
  interaction::used=0;
  int starts[groups],offset=0;
  for(int i=0;i<groups;i++){starts[i]=offset;offset+=length[i];}
+ const bool swayed=weather::swaying();
  for(int i=0;i<size;i++){
   auto &e=entries[i];auto &s=e.site;
   float height=s.height,r=height*mx(1,chartEast);
@@ -26,6 +27,19 @@ void paint(){
   V o=toCam(s.base),a=projectRay(geographic({cos1(s.turn),sin1(s.turn),0}))*height;
   V b=projectRay(geographic({-sin1(s.turn),cos1(s.turn),0}))*height;
   V z=projectRay({0,0,height});
+  if(swayed){
+   // A blast tips the whole model about its foot.
+   V lean=weather::shockLean(s.base.x,s.base.y);
+   float angle=root(dot(lean,lean));
+   if(angle>.02f){
+    V dir=lean*(1/angle),along=projectRay(geographic(dir))*height,up=z;
+    float sine=sin1(.8f*angle),less=1-cos1(.8f*angle);
+    auto tip=[&](V side,float k){return side-(along*less+up*sine)*k;};
+    a=tip(a,cos1(s.turn)*dir.x+sin1(s.turn)*dir.y);
+    b=tip(b,-sin1(s.turn)*dir.x+cos1(s.turn)*dir.y);
+    z=up*(1-less)+along*sine;
+   }
+  }
   auto model=models+starts[e.group];
   int start=count;
   for(int j=0;j<length[e.group];j+=3){
