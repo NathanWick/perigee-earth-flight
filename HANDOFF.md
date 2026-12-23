@@ -1,14 +1,24 @@
 # No Man’s Craft
 
-## Start here · Build 274
+## Start here · Build 276
 
 - `sizeSteps` in `public/forge.js` is the one list of tool sizes, for the laser, the brush and God mode. Shared worlds stop at 10 m (`fineSteps`). A held D-pad repeats through `sizeHold` in `public/controller.js` and `public/god.js`.
 - Sizes are saved by their place in `savedSizes`, which must match `laserWidth` in `source/strata.h`. Only ever add to the end. Bores (33, 34), trenches (43) and Level (29) hold size and height in one number. Dig (23) and Fill (20) hold `-100000 - radius`. The 3, 6 and 10 m brushes keep their old entries. `forge.strokeSize(op)` reads any of them. Older builds draw a new small dig at 3 m and skip a new bore, trench or Level size. Run `node source/test-size-steps.mjs`.
 - Bores at the 3 m setting are now 3 m wide. They used to be saved without a size and came out at 2 m. Old ones are unchanged.
 - From 12 m up, a stroke is a regional edit and costs about 50 ms among hundreds of overlapping ones, against 95 ms at 25 m.
+- Burnt trees (`regions::cover` 2) and trees that died of old age (`succession::snag`) leave `pineModel` early with a bare trunk. Anything a trunk must show, such as an axe cut, has to be handled there too. Run `node source/test-dead-trees.mjs`.
 - A dev world lives in memory only, and arriving on another planet reloads the page. `fieldStorage` in `public/world-vault.js` carries it over that one reload in session storage. A normal refresh still resets it.
 - Pinecrest's doors and furniture: see “Pinecrest's houses” below.
 - The torch is never restored lit. `toolTorch` in `camp.js` lights it for the torch slot and puts it away with the next tool; its own button (`toggle`) keeps it beside any tool.
+
+## Build 275 · Smoke, fallout and storms last 10 to 30 minutes
+
+- `lifetime(kind,g)` in `public/atmosphere.js` still holds every length, in seconds of world clock: smoke 5 to 30 minutes by power, ash and fallout 18 to 30, a tornado's cloud 20. This replaces the shorter times of build 270.
+- Dry smoke drifts with a small share of the wind (`linger`) and widens for its whole life, quickly at first (`spreadTime`). Each plume stays one small record in the save.
+- `thin()` keeps wide smoke cheap. One plume may cover `plumeShare` screens and all smoke together `smokeShare`. Above that, cards ease out one by one and the rest get denser. When the sky holds `dryLimit` plumes, the oldest fades over `leaveTime` instead of blinking away.
+- A called haboob arrives at full speed, stands over the player between `inside` and `outside` at `stay` metres a second, then lifts at full speed (`haboobPath` in `public/physics.js`). Shared rooms keep the old single-speed path, so every version agrees there. A tornado from the weather menu lasts 15 minutes, one from the events menu 10.
+- Falling ash is laid down at most every 8 minutes, because each time redraws the ground.
+- Run `node source/test-event-times.mjs`, `node source/test-atmosphere.mjs` and `node source/test-world-events.mjs`.
 
 ## Build 272 · Letting go and building up
 
