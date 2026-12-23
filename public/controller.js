@@ -147,7 +147,7 @@ const pad=(()=>{
  }
  // Delay single shoulder taps until release. Once the buttons overlap
  // neither release can change the equipped tool, even on an early cancel.
- const kinds={warp:'Teleport',nav:'Navigation',craft:'Building',viewKey:'Camera',soundKey:'Sound',pilot:'Ship',view:'Settings',crew:'People & wildlife',vehicles:'Vehicles',clock:'Time',world:'Nature'}
+ const kinds={warp:'Teleport',nav:'Travel',craft:'Building',gear:'On foot',viewKey:'Camera',soundKey:'Sound',pilot:'Ship',view:'Settings',crew:'People & wildlife',vehicles:'Vehicles',clock:'Time',world:'World'}
  function wheelAction({action,kind}){
   if(action==='cabin')return globalThis.shipCabin?.toggle()
   if(action==='phone')return globalThis.fieldPhone?.toggle()
@@ -201,11 +201,11 @@ const pad=(()=>{
    return $('scout').querySelector('[data-explore="'+action+'"]').click()
   }
   if(action==='map')return earthChart.padMap(0,null,null,0,0,0,0,ps)
-  const sub={options:'optionsPage',animals:'animalsPage',water:'waterPage',weather:'weatherPage',lab:'labPage',experiments:'fieldPage'}
+  const sub={worldTools:'worldTools',gear:'gearPage',options:'optionsPage',animals:'animalsPage',water:'waterPage',weather:'weatherPage',lab:'labPage',experiments:'fieldPage'}
   if(sub[action]){
    menu(true);playMenu.page(sub[action]);return
   }
-  const key={view:'KeyV',sound:'KeyM',fps:'F3',orbit:'KeyR',orbitHold:'KeyK',course:'Course',hover:'Digit0',base:'KeyY',fall:'Digit8'}
+  const key={view:'KeyV',sound:'KeyM',fps:'F3',orbit:'KeyR',orbitHold:'KeyK',course:'Course',hover:'Digit0',base:'KeyY',fall:'Digit8',sunset:'F4'}
   if(key[action])return handlers[key[action]]()
   if(action==='rate')return landingSpeed.open()
   if(action==='fast')return fastForward()
@@ -297,7 +297,7 @@ const pad=(()=>{
   }
  }
  const group=item=>item.dataset.action.startsWith('group')
- const groups={speed:'Sprint speeds',warp:'Fast travel',crew:'People & wildlife',vehicles:'Vehicles',world:'Nature',clock:'Time',pilot:'Flight controls',view:'Settings',nav:'Navigation'}
+ const groups={speed:'Sprint speeds',warp:'Fast travel',crew:'People & wildlife',vehicles:'Vehicles',world:'World',clock:'Time',pilot:'Flight controls',view:'Settings',nav:'Travel'}
  function showRing(wheel,next='',back=''){
   dwelling=holdSource=null;press?.clear()
   wheel.dataset.filling=''
@@ -312,7 +312,7 @@ const pad=(()=>{
   ring=commands.filter(item=>{
    item.dataset.favorite=String(favorite.includes(item)||group(item)&&favorite.some(b=>b.dataset.kind===item.dataset.kind&&b.dataset.action!=='god'))
    const {kind,flight,walk}=item.dataset
-   const main=group(item)||['craft','viewKey','soundKey'].includes(kind)||item.dataset.action==='god'
+   const main=group(item)||['craft','gear','viewKey','soundKey'].includes(kind)||item.dataset.action==='god'
    item.hidden=(s.walk?flight!==undefined:walk!==undefined)||(page?main||kind!==page:!main)
    return !item.hidden
   })
@@ -1257,7 +1257,7 @@ const pad=(()=>{
    return !!e.getClientRects().length
   })
   if(!choices.length)return
-  const home=paused&&!quest&&!modal&&choices.includes($('padTravel'))
+  const home=paused&&!quest&&!modal&&choices.includes($('settingsButton'))
   let current=document.activeElement
   const focus=e=>{
    e.focus({preventScroll:true})
@@ -1269,7 +1269,7 @@ const pad=(()=>{
   if(current&&choices.includes(current)&&current.closest?.('#menu .menuPage'))ui=which
   if((which==='worldPrompt'||current?.classList?.contains('foundControl'))&&choices.includes(current))ui=which
   if(ui!==which||!choices.includes(current)){
-   current=dialog.id==='trailBag'&&dialog.dataset.crafting==='yes'?dialog.querySelector('#craftAreas [aria-pressed=true]'):quest?$('takeJob'):home?$('padTravel'):paused?choices[0]:choices.find(e=>e.dataset?.route===panel)||choices.find(e=>e.id!=='close')||choices[0]
+   current=dialog.id==='trailBag'&&dialog.dataset.crafting==='yes'?dialog.querySelector('#craftAreas [aria-pressed=true]'):quest?$('takeJob'):home?$('settingsButton'):paused?choices[0]:choices.find(e=>e.dataset?.route===panel)||choices.find(e=>e.id!=='close')||choices[0]
    if(!choices.includes(current))current=choices[0]
    focus(current);ui=which;held=''
   }

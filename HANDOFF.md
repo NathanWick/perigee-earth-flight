@@ -1,6 +1,10 @@
 # No Man’s Craft
 
-## Start here · Build 222
+## Start here · Build 223
+
+- Travel, World and On foot left the Start menu for the quick wheel (L1 + R1 or Tab). Nature is now World, with All world tools. Navigate is now Travel, with Places and, aboard ship, Chase sunset. On foot has its own sector. `wheelReady` in `play.js` keeps the three menu cards where no wheel can open: touch without a controller, and trips. Settings is the first row of the menu. Run `node source/test-pad.mjs`.
+
+## Build 222
 
 - The `crack` clip plays for every wood cut. It is built from axe hits and struck-log modes and stays below 4 kHz, because bright snapping recordings sounded like paper.
 

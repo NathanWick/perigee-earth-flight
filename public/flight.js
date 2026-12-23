@@ -1547,7 +1547,7 @@ function menu(v,help=false,settings=false){
  playMenu.show(help,overlay)
  if(!dialog.open)dialog.showModal()
  if(settings||overlay)playMenu.page('optionsPage')
- else (help?$('controlsPage').querySelector('button'):$('padTravel')).focus({preventScroll:true})
+ else (help?$('controlsPage').querySelector('button'):$('settingsButton')).focus({preventScroll:true})
 }
 let settingsReturn=null
 function setPaused(v){
