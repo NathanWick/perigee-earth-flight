@@ -688,6 +688,12 @@ const fieldcraft=(()=>{
    dugSamples.delete(k);save();break
   }
  }
+ // Bare walls take the pickaxe once nothing nearer was chosen.
+ function hitBuilding(look=false){
+  if(!globalThis.collapse)return false
+  const {u,v,w,ox,oy,oz}=forge.shovelRay()
+  return look?!!collapse.aim([ox,oy,oz],[u,v,w],4.5):collapse.pick([ox,oy,oz],[u,v,w])
+ }
  function fracture(x,y,target){
   if(target?.terrain){
    const t=forge.mineTarget()
@@ -5896,12 +5902,23 @@ const fieldcraft=(()=>{
   }
   return points.length
  }
+ let felled=false
  function removeTarget(repeat=false,quiet=false){
   if(globalThis.fieldItems?.priority)return false
   if(repeat&&target?.a)return false
   if(!target||!removing()){if(!quiet)notify('Aim at a piece, wall or wild animal');return false}
   const hit=target;target=null
   if(hit.mode&&hit.mode!==trail.beamMode)return false
+  if(hit.wall){
+   if(repeat&&s.time>=lastSculpt&&s.time-lastSculpt<.17)return false
+   lastSculpt=s.time;flashAt=s.time
+   if(audio)trailSound('rock',.82)
+   // One held stroke brings down one building.
+   if(felled)return false
+   const struck=collapse.strike(hit.wall,.6,true)
+   felled=!!m.metroLost?.(hit.wall.lot)
+   return struck
+  }
   if(hit.area)return removeArea(hit.area,repeat)
   if(hit.sculpt){
    if(repeat&&s.time>=lastSculpt&&s.time-lastSculpt<.17)return false
@@ -6125,7 +6142,7 @@ const fieldcraft=(()=>{
   // (changing cameras, teleporting or starting a different stroke).
   const firing=trail.firing&&!fire&&!globalThis.fieldItems?.priority
   const range=sculpt||fire?0:eraseSizes[eraseSize]
-  if(!trail.firing)areaStroke=null
+  if(!trail.firing){areaStroke=null;felled=false}
   const previous=firing&&lastBeam&&lastBeam.player===s&&s.time-lastBeam.at<.26&&
    Math.hypot(...from.map((v,i)=>v-lastBeam.from[i]))<2?lastBeam.ray:ray
   const arc=Math.hypot(...ray.map((v,i)=>v-previous[i]))
@@ -6169,11 +6186,18 @@ const fieldcraft=(()=>{
    if(firing&&hit&&!range&&(!sculpt||mode==='Dig'&&hit.data[0]===2)&&(arc>.002||trail.sweeping))hits.set(hit.data+'@'+hit.ids,hit)
    if(k===steps)target=hit
   }
+  // A building in the way takes the beam itself, in every mode.
+  const wall=!fire&&globalThis.collapse?.aim(from,ray,Math.min(60,target?reach:limit))
+  if(wall){
+   target={wall,mode:trail.beamMode,label:'Building',data:[-1]}
+   hits.clear()
+   if(firing&&trail.sweeping)removeTarget(true,true)
+  }
   // A solid object shields the soil. Do not cut through a wall or
   // erase a build while aiming the terrain beam. Trees absorb a Dig hit.
   const occluded=!!target
   let area
-  if(range){
+  if(range&&!wall){
    // Without an object under the reticle, centre on the first surface.
    let depth=target?reach:ground?ground.d-geo.dot(off,ray):Infinity
    if(!target)for(let d=.25;d<Math.min(depth,limit);d+=Math.max(.2,d/100)){
@@ -6201,7 +6225,8 @@ const fieldcraft=(()=>{
    return
   }
   if(sculpt){
-   if(occluded){
+   if(wall)status=''
+   else if(occluded){
     if(target&&(mode!=='Dig'||target.data[0]!==2)){status=target.label+' · Blocked';target=null}
    }else if(!hits.size){
     const t=forge.beamGround(p,mode,null,ground)
@@ -7073,7 +7098,8 @@ const fieldcraft=(()=>{
    if(age>=split&&!action.sound){if(audio)trailSound('timber');action.sound=true}
   }
   if(mine&&(!on||s.time-mine.start>=.215)){
-   if(on)fracture(x,y,mine.target)
+   const deposit=mine.target&&!mine.target.terrain
+   if(on&&(deposit||!hitBuilding()))fracture(x,y,mine.target)
    mine=null
   }
   if(debris&&s.time-debris.time>.65)debris=null
@@ -7163,6 +7189,7 @@ const fieldcraft=(()=>{
   return siteHint
  },prepareWood,collectBrush,inspectText,awardSample,undoSample,get rockHint(){
    const name=inspectText(4.5).split(' · ')[0]
+   if((!name||name==='Built surface'||name==='Timber')&&hitBuilding(true))return 'Building · '+(goods.pick||unlimited()?(pad.using?pad.legend('RT'):'Click or X')+' to break':'Craft pickaxe in backpack')
    if(!name)return 'Pickaxe · Aim at rock, soil or a seam'
    if(name==='Timber'||name==='Built surface')return name
    return name+' · '+(goods.pick||unlimited()?(pad.using?pad.legend('RT'):'Click or X')+(['Grass','Sand','Soil','Snow','Clay'].includes(name)?' to dig':' to mine'):'Craft pickaxe in backpack')

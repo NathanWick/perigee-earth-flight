@@ -6,8 +6,8 @@ namespace woodland {
 // Index them separately from the generated plots. Both populations
 // use the same felling journal, age, climate and construction filters.
 namespace grounds {
-constexpr int capacity=1024;
-struct Plant {Fir tree;U id;int species,next;};
+constexpr int capacity=2048;
+struct Plant {Fir tree;U id;int species,next;bool street;};
 Plant plants[capacity];
 int heads[capacity],used;
 int slot(int i,int j){return seed(i,j)&(capacity-1);}
@@ -21,7 +21,7 @@ int species(float x,float y,U id){
 }
 API(clearGroundsTrees) void clearGroundsTrees(){
  if(!used)return;
- memset(heads,0,sizeof heads);used=0;stored=false;++grove::treeStamp;
+ memset(heads,0,sizeof heads);used=0;metro::planted=false;stored=false;++grove::treeStamp;
 }
 API(groundsTree) int groundsTree(float x,float y,float height,int kind){
  if(used>=capacity||!(height>=4&&height<=21)||kind<0||kind>15)return 0;
@@ -31,13 +31,27 @@ API(groundsTree) int groundsTree(float x,float y,float height,int kind){
   if(fl(x)==fl(t.x)&&fl(y)==fl(t.y))return 0;
  }
  U id=0x91000000u|(seed(fl(x),fl(y))&0xffffff);
- plants[used]={{x,y,height},id,kind,head};head=++used;
+ plants[used]={{x,y,height},id,kind,head,false};head=++used;
  stored=false;++grove::treeStamp;
  return 1;
 }
+// Street trees come and go with the walker, after all fixed plantings.
+void streets(const metro::Sprout *trees,int n){
+ if(!trees){
+  int kept=0;
+  for(int k=0;k<used;k++)if(!plants[k].street)plants[kept++]=plants[k];
+  if(kept==used)return;
+  used=kept;memset(heads,0,sizeof heads);
+  for(int k=0;k<used;k++){int &head=heads[slot(fl(plants[k].tree.x/16),fl(plants[k].tree.y/16))];plants[k].next=head;head=k+1;}
+  stored=false;++grove::treeStamp;
+  return;
+ }
+ for(int k=0;k<n;k++)if(groundsTree(trees[k].x,trees[k].y,mx(4,trees[k].h),trees[k].kind))plants[used-1].street=true;
+}
 Fir current(const Plant &p){
  auto t=p.tree;
- t.h*=succession::treeScale(p.id,t.x,t.y);
+ // The city tends its trees, so none of them is a sapling.
+ if(!p.street)t.h*=succession::treeScale(p.id,t.x,t.y);
  return t;
 }
 template<typename Test> void each(Test test){
@@ -57,6 +71,16 @@ template<typename Test> bool near(float x,float y,float reach,Test test){
  return false;
 }
 }
+}
+void metro::plantTrees(const Sprout *trees,int n){woodland::grounds::streets(trees,n);}
+// Far shapes wear the colour that the ordinary tree will have.
+U metro::leafTint(const Sprout &t){
+ const V c=treeLeaf(t.kind,0x91000000u|(seed(fl(t.x),fl(t.y))&0xffffff),t.x,t.y,ground);
+ auto part=[](float v){return U(mx(0,mn(255,v)));};
+ return part(c.x)<<16|part(c.y)<<8|part(c.z);
+}
+bool metro::cutTree(float x,float y){return grove::gone(x,y);}
+namespace woodland {
 constexpr int spacing=5;
 struct Plot{int i,j;Fir tree;U id,rev;float ground,mature;B state,species;};
 // One real plot per 10 m square also forms the distant canopy.
