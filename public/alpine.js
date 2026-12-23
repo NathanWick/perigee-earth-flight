@@ -99,6 +99,8 @@ const alpine=(()=>{
   waterTime=performance.now()-start
   if(typeof costScope!=='undefined'&&costScope.on)costScope.measure('Water survey',performance.now()-start)
  }
+ // Time spent on one kind of event, for its card (event-atlas.js).
+ const cost=(id,work)=>globalThis.eventAtlas?eventAtlas.charge(id,work):work()
  function waterEvents(){
   if(!m?.waterEvents)return []
   const at=m.waterEvents(),data=new Int32Array(m.memory.buffer,at,256*3)
@@ -1834,9 +1836,9 @@ const alpine=(()=>{
   function drawStorm(p,w,h){
    const storm=[[twister,funnelView],[haboob,frontView]].filter(([,view])=>view?.[0])
    if(!storm.length)return
-   for(const [pass,view] of storm)pass.draw(view,{axes:config.subarray(7,16),lens:[p.fov*w/(2*h),p.fov/2],sun:config.subarray(171,174),
+   cost(s.eventStorm?'strikes':'storm',()=>{for(const [pass,view] of storm)pass.draw(view,{axes:config.subarray(7,16),lens:[p.fov*w/(2*h),p.fov/2],sun:config.subarray(171,174),
     ambient:dayLight(),
-    w,h,target:overhead.active?page.live.fb:null,level:earthBoot.state.level})
+    w,h,target:overhead.active?page.live.fb:null,level:earthBoot.state.level})})
    gl.useProgram(program);gl.bindVertexArray(vao)
   }
   // Survey the ground ahead of the camera after a light frame, so the next
@@ -2656,6 +2658,41 @@ const alpine=(()=>{
  // The ground view fades into the globe with height and takes the suit with
  // it. Keep the explorer and the tool opaque over whichever view is below.
  let suitCanvas,suitInk,suitPixels
+ // Draw the posed player alone, on a canvas that is reused between calls.
+ function suitRaster(w,h){
+  const box=new Float32Array(m.memory.buffer,m.suitLayer(w,h,earthBoot.state.mobile||earthBoot.state.level===2?420000:900000),6)
+  const [x,y,wide,high,cols,rows]=box
+  if(!cols||!rows)return
+  if(!suitCanvas){suitCanvas=document.createElement('canvas');suitCanvas.width=suitCanvas.height=1;suitInk=suitCanvas.getContext('2d')}
+  // Grow in steps. Reallocating for every pose would stall the frame.
+  if(suitCanvas.width<cols||suitCanvas.height<rows){
+   suitCanvas.width=Math.max(suitCanvas.width,Math.ceil(cols/128)*128)
+   suitCanvas.height=Math.max(suitCanvas.height,Math.ceil(rows/128)*128)
+  }
+  if(suitPixels?.width!==cols||suitPixels.height!==rows)
+   suitPixels=new ImageData(new Uint8ClampedArray(m.memory.buffer,m.framebuffer(),cols*rows*4),cols,rows)
+  suitInk.putImageData(suitPixels,0,0)
+  return {canvas:suitCanvas,cols,rows,x,y,w:wide,h:high}
+ }
+ // The player inside the ship, in the cabin's own axes. eye is the camera
+ // relative to the head, step carries the boots, turn faces the body.
+ function cabinCrew({eye,basis,fov,time,turn,step,speed,boots},w,h){
+  if(!m?.suitLayer)return
+  avatar??=new Float32Array(m.memory.buffer,m.playerPose(),poseSize)
+  avatar.fill(0)
+  const old=config.slice()
+  config.set([0,0,1.72+eye[2],engineClock(time),0,-1,fov,...basis.flat(),0,0,0,0,1,0])
+  config[118]=config[180]=config[181]=config[182]=config[192]=config[248]=0
+  config[128]=1;config[129]=speed;config[144]=earthBoot.state.level
+  // Even light from the lamps overhead, whatever the hour outside.
+  config.set([1,.25,.35,.9,.94,0,...unit([.25,.35,.9]),0],170)
+  avatar[40]=(globalThis.pilotStyle||0)+(globalThis.pilotSkin||0)/16
+  avatar.set([1,...eye,1,step,speed,0,+!!fieldcraft.goods?.axe,+!!fieldcraft.goods?.sword])
+  avatar[11]=turn;avatar.set(boots,23)
+  const art=suitRaster(w,h)
+  config.set(old);avatar.fill(0)
+  return art
+ }
  function suitLayer(p,alpha,pen,w,h){
   const ground=(p.body||0)===(globalThis.groundId||0)
   const covered=ground?alpha:p.surfaceCrew?p.crust:0
@@ -2677,21 +2714,11 @@ const alpine=(()=>{
    globalThis.garden?.hands?.(config)
   }
   suitPose(pose,pose.off)
-  const box=new Float32Array(m.memory.buffer,m.suitLayer(w,h,earthBoot.state.mobile||earthBoot.state.level===2?420000:900000),6)
-  const [x,y,wide,high,cols,rows]=box
+  const art=suitRaster(w,h)
   config.set(old)
-  if(!cols||!rows)return
-  if(!suitCanvas){suitCanvas=document.createElement('canvas');suitCanvas.width=suitCanvas.height=1;suitInk=suitCanvas.getContext('2d')}
-  // Grow in steps. Reallocating for every pose would stall the frame.
-  if(suitCanvas.width<cols||suitCanvas.height<rows){
-   suitCanvas.width=Math.max(suitCanvas.width,Math.ceil(cols/128)*128)
-   suitCanvas.height=Math.max(suitCanvas.height,Math.ceil(rows/128)*128)
-  }
-  if(suitPixels?.width!==cols||suitPixels.height!==rows)
-   suitPixels=new ImageData(new Uint8ClampedArray(m.memory.buffer,m.framebuffer(),cols*rows*4),cols,rows)
-  suitInk.putImageData(suitPixels,0,0)
+  if(!art)return
   pen.save();pen.globalAlpha=1-smooth(.85,1,covered)
-  pen.drawImage(suitCanvas,0,0,cols,rows,x,y,wide,high)
+  pen.drawImage(art.canvas,0,0,art.cols,art.rows,art.x,art.y,art.w,art.h)
   pen.restore()
  }
  function intersection(p,x,y){
@@ -2939,8 +2966,8 @@ const alpine=(()=>{
   const site=p.walk&&!p.mirror&&typeof fieldcraft!=='undefined'&&fieldcraft.hoverSite
   m.targetSite?.(site?site.brush?2:1:0,site?.x||0,site?.y||0)
   p.diveView=!!p.submarine||!!(p.walk&&!p.mirror&&(s.rover?.sub||p.swim&&config[21]+config[2]<-.04&&m.oceanDepth?.(renderX,renderY)>0))
-  const shot=!p.diveView&&globalThis.worldEvents?.atmosphere(p),burning=globalThis.wildfire?.layer(p)
-  const banks=!p.diveView&&globalThis.atmosphere?.layer?.(p,w,h,true)
+  const shot=!p.diveView&&cost('strikes',()=>globalThis.worldEvents?.atmosphere(p)),burning=cost('wildfire',()=>globalThis.wildfire?.layer(p))
+  const banks=!p.diveView&&cost('clouds',()=>globalThis.atmosphere?.layer?.(p,w,h,true))
   const layer=p.diveView?[]:mistOrder(shot?.sheets||[],[shot?.puffs,burning,banks],!!renderer)
   const soil=!p.diveView&&globalThis.garden?.soilLayer?.(p,w,h)
   m.diveView?.(+p.diveView)
@@ -3063,6 +3090,16 @@ const alpine=(()=>{
    if(config?.[134]!==5||s.body!==(globalThis.groundId||0)||s.trip||stormKind(s)!==5)return null
    const [x,y]=local(s)
    return [config[135]-(x-config[136])*Math.sin(config[138])-(y-config[137])*Math.cos(config[138]),config[244]]
+  },
+  // Where the weather's own tornado or haboob is, and which way it goes. A
+  // front is as wide as the valley, so take its nearest part.
+  stormPlace(){
+   const id=config?.[134]
+   if(this.funnel)return {x:config[136],y:config[137]}
+   const front=this.dustWall
+   if(!front)return null
+   const [x,y]=local(s),dir=[-Math.sin(config[138]),-Math.cos(config[138])],grade=stormLevel(s,5)
+   return {x:x-dir[0]*front[0],y:y-dir[1]*front[0],dir,speed:s.climate===5?haboobPath.swept(grade,config[135],1):haboobPath.speed(grade)}
   },
   get funnel(){return config?.[134]===6&&s.body===(globalThis.groundId||0)&&!s.trip&&stormKind(s)===6?[config[136],config[137],config[244]]:null},
   gust(x,y,h=0){
@@ -3267,5 +3304,5 @@ const alpine=(()=>{
     return z<=q.feet+.91&&m.ceiling(a,b,z)>Math.max(z,q.feet)+1.8
    }
    return !m.modified(Math.floor(a),Math.floor(b))&&m.terrainLevel(a,b)-m.terrainLevel(x,y)<.9
-  },shore:q=>m?.shoreDistance(...local(q))??9999,region:q=>m?.region(...local(q))||0,weight,openSky,solidReach,bootGrains,boom,clearance,init,present,spaceCamera,surfaceCrew,suitLayer,deflect,stoneCap:(x,y,z)=>m?.contactSites&&m.contactStamp?stoneCap(stoneContacts(x,y).rocks,x,y,z):z,stones:(x,y)=>m?.contactSites?steppingStones(x,y):[],get accelerated(){return !!renderer}}
+  },shore:q=>m?.shoreDistance(...local(q))??9999,region:q=>m?.region(...local(q))||0,weight,openSky,solidReach,bootGrains,boom,clearance,init,present,spaceCamera,surfaceCrew,suitLayer,cabinCrew,deflect,stoneCap:(x,y,z)=>m?.contactSites&&m.contactStamp?stoneCap(stoneContacts(x,y).rocks,x,y,z):z,stones:(x,y)=>m?.contactSites?steppingStones(x,y):[],get accelerated(){return !!renderer}}
 })()

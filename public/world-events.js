@@ -758,7 +758,8 @@ globalThis.worldEvents=(()=>{
   }
  }
  function strikeTime(q){
-  const time=q.time>=0&&globalThis.eventWatch?.span?.(globalThis.worldEvents?.timing)
+  // The event list on the map has the time already.
+  const time=q.time>=0&&!globalThis.eventAtlas?.shown&&globalThis.eventWatch?.span?.(globalThis.worldEvents?.timing)
   return time?'  ·  '+time:''
  }
  function stop(){
@@ -1581,6 +1582,21 @@ globalThis.worldEvents=(()=>{
    if(!(gone>=0))return null
    if(all.some(q=>q.kind===4))return {gone}
    return {gone,left:Math.max(0,...all.map(q=>(lasts(q)-q.time)/(q.speed||event.speed)))}
+  },
+  // One entry for each disaster, for the event cards. Seconds are world
+  // clock seconds: `until` it arrives, and `left` from then on.
+  get sites(){
+   return sites().flatMap((q,i)=>{
+    const all=parts(q).filter(p=>!p.gone&&p.kind),pace=q.speed||event.speed
+    if(!all.length||over(q))return []
+    const storm=stormy(q),t=Math.max(0,q.time),a=storm&&t>0,flown=!q.shower&&q.kind===1&&q.time<0
+    const next=all.filter(p=>p.time<0),first=Math.min(...all.map(p=>-p.time))
+    return [{kind:q.kind,key:(q.cast||'')+' '+i+' '+q.x+' '+q.y,x:storm?q.u??q.x:q.x,y:storm?q.v??q.y:q.y,r:q.shower?Math.max(...all.map(p=>Math.hypot(p.x-q.x,p.y-q.y)+p.r)):q.r,
+     time:q.time,age:t/pace,until:Math.max(0,first)/pace,left:Math.max(0,...all.map(p=>lasts(p)-Math.max(0,p.time)))/pace,
+     count:parts(q).length,due:next.length,shower:!!q.shower,wild:!!q.wild,quick:!!event.quick,
+     dir:storm?[-Math.sin(q.heading),-Math.cos(q.heading)]:flown?[-q.direction[0],-q.direction[1]]:null,
+     pace:a?(q.kind===6?funnelWay(q,t+1)-funnelWay(q,t):haboobPath.swept(q.power,q.startDistance,t+1)-haboobPath.swept(q.power,q.startDistance,t))*pace:0}]
+   })
   },
   get activity(){
    if(!event)return ''

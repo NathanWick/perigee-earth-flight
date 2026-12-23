@@ -68,6 +68,8 @@ body #menu{width:min(458px,94vw);padding:25px;background:linear-gradient(150deg,
  body #hud #condition{top:168px}
  body #hud #note,body #hud #lensValue{top:31%;max-width:85vw}
  body #hud #touch button{padding:14px 11px}
+ /* Five buttons aboard: wrap onto a second row clear of the stick. */
+ body #hud #touch.aboard{max-width:calc(96vw - 125px);flex-wrap:wrap-reverse;justify-content:flex-end}
  body #hud #landingActions button{padding:10px 14px;font-size:14px}
  body #hud #landingActions kbd,#menu #quickOptions kbd,#menu .optionGrid kbd{display:none}
 }
@@ -818,7 +820,6 @@ body #hud #controlDock #note{
 }
 body #hud #controlDock #note:empty,body.gamepad.walking #hud #padHints:not([hidden]){display:none!important}
 #waterSources:not(:empty){white-space:pre-line;font:12px/1.6 Mono,monospace;color:#a5e6ff;max-height:25dvh;overflow:auto}
-#godScale #godWater{max-width:210px;text-align:center;color:#a5e6ff}
 #waterAdvance:not([hidden]){
  width:max-content;max-width:calc(100vw - 48px);box-sizing:border-box;
  position:fixed;z-index:500;left:50%;top:12px;transform:translateX(-50%);display:flex;

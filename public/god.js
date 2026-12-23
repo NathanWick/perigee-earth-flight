@@ -15,7 +15,10 @@ globalThis.godMode=(()=>{
  // The laser's steps, up to 1,500 km. A survey starts at 75 km.
  const sizes=forge.sizeSteps.filter(r=>r<=1500000).map(r=>r===70000?75000:r)
  // Dig, Fill and Level go down to 1 m. The rest start at 3 m.
+ // The chosen size stays put when the tool changes. A tool that cannot
+ // do it works at its own limit until the next one.
  const smallest=()=>tool<3?0:sizes.indexOf(3)
+ const step=()=>clamp(smallest(),tool===5?sizes.indexOf(12000):sizes.length-1,radius)
  const low=5,maxTilt=1.32,high=11000000,span=Math.log(high/low),rad=Math.PI/180
  const clamp=(a,b,v)=>Math.max(a,Math.min(b,v)),wrap=v=>Math.atan2(Math.sin(v),Math.cos(v))
  const unitLabel=v=>v>=1000?+(v/1000).toFixed(v<10000?1:0)+' km':Math.round(v)+' m'
@@ -37,7 +40,6 @@ globalThis.godMode=(()=>{
   if(last&&Math.hypot(point[0]-last[0],point[1]-last[1])<spacing)return
   if(draft.length===128)return readout('Carve this reach to continue')
   if(!draft.length){
-   manualSize=true
    readout(alpine.hydro().waterDepth(...point)>.02?'Branch from water':'New spring · Draw downstream',1250)
   }
   draft.push(point)
@@ -47,7 +49,7 @@ globalThis.godMode=(()=>{
   const m=alpine.hydro(),a=draft[0],b=draft.at(-1)
   if(m.waterDepth(...b)>.02&&m.terrainLevel(...b)>=m.terrainLevel(...a))
    return readout('Choose a lower outlet or draw the other way')
-  const id=forge.godRiver(draft,sizes[radius])
+  const id=forge.godRiver(draft,sizes[step()])
   if(!id)return readout('Try a longer course or a narrower river')
   undoIds.push(id);draft.length=0;invalidate()
   readout('River carved · Undo removes this reach')
@@ -83,7 +85,7 @@ globalThis.godMode=(()=>{
   ctx.save()
   ctx.lineCap=ctx.lineJoin='round'
   const points=draft.map(([x,y])=>project(x,y))
-  const size=clamp(4,42,2*sizes[radius]*H/(pose.fov*h))
+  const size=clamp(4,42,2*sizes[step()]*H/(pose.fov*h))
   ctx.beginPath()
   points.forEach((p,i)=>{if(p)ctx[i&&points[i-1]?'lineTo':'moveTo'](p[0],p[1])})
   ctx.strokeStyle='#06293dce';ctx.lineWidth=size+4;ctx.stroke()
@@ -275,6 +277,7 @@ globalThis.godMode=(()=>{
    case 'godToggle':return !editing?readOnly?'':'LB':padPowers()?'B':menuOpen&&!lastAction?'B':''
    // L3 is the safety switch while a disaster is in hand.
    case 'godSitesToggle':return disaster&&!events?.locked?pad.touchpad?'Touchpad':'':'L3'
+   case 'atlasNext':return editing?'':'RB'
    case 'godFly':return readOnly?'':'RB + ↑'
    case 'godClouds':return 'RB + ↓'
    case 'godHome':return wheel||terrain&&tool===5||disaster?'':'X'
@@ -445,9 +448,8 @@ globalThis.godMode=(()=>{
   worldMenu(false)
   menuOpen=false;terrainOpen=browse;dwell=0
   $('godTabs').hidden=true
-  if(tool===5||i===5){manualSize=false;draft.length=0;dragging=null}
+  if(tool===5||i===5){draft.length=0;dragging=null}
   tool=(i+brushes.length)%brushes.length;confirm=''
-  radius=Math.max(radius,smallest())
   globalThis.worldEvents?.setup(editing&&tool===6)
   globalThis.garden?.setup(editing&&tool===7)
   if(tool<6)lastTerrain=tool
@@ -520,9 +522,10 @@ globalThis.godMode=(()=>{
  }
  function resize(d){
   if(transition)return
-  if(tool===5&&d>0&&sizes[radius]>=12000)return
-  if(d>0&&sizes[radius+1]>h*.47)return readout('Zoom out for a larger brush')
-  manualSize=true;radius=clamp(smallest(),sizes.length-1,radius+d);confirm=''
+  const now=step()
+  if(tool===5&&d>0&&sizes[now]>=12000)return
+  if(d>0&&sizes[now+1]>h*.47)return readout('Zoom out for a larger brush')
+  manualSize=true;radius=clamp(smallest(),sizes.length-1,now+d);confirm=''
  }
  function move(east,north){
   if(transition||!pose||(!east&&!north))return
@@ -564,7 +567,7 @@ globalThis.godMode=(()=>{
    return
   }
   areaStamp=null
-  nextWaterStatus=0
+  globalThis.eventAtlas?.open({go:visit,center:overlook})
   readOnly=!!restricted
   setEditing(!map)
   if(paused)menu(false)
@@ -678,6 +681,7 @@ globalThis.godMode=(()=>{
   nextBrush=brushShoulder=false
   resetHold();closeSites();$('godPins').hidden=true
   root.hidden=true;document.body.classList.remove('god-view')
+  globalThis.eventAtlas?.close()
   incoming=null;impacts.clear();smoke.clear()
   pose=null;transition=null;dragging=null;held.clear();keys={}
   globalThis.garden?.setup(false)
@@ -700,7 +704,7 @@ globalThis.godMode=(()=>{
  }
  function apply(){
   if(!pose||transition||incoming||!editing||placesOpen||dial())return
-  const [x,y]=center(),r=sizes[radius],signature=[x,y,r,tool].join('/')
+  const [x,y]=center(),r=sizes[step()],signature=[x,y,r,tool].join('/')
   // A disaster has its own size, so it can be cast while the camera backs up.
   if(tool!==6&&Math.abs(Math.log(h/goal))>.02)return readout(zoomNotice,900)
   if(tool===7){globalThis.divine?.cast('Garden');return globalThis.garden?.work()}
@@ -819,15 +823,19 @@ globalThis.godMode=(()=>{
   }
   forge.undo();impacts.delete(last.op[0]);smoke.delete(undoIds.pop());globalThis.atmosphere?.cancel?.(last.op[0]);invalidate();readout('Terrain restored')
  }
- let nextWaterStatus=0,waterEvents=[]
- function updateWater(){
-  const now=performance.now()
-  if(now<nextWaterStatus)return
-  nextWaterStatus=now+500
-  waterEvents=alpine.waterEvents?.()||[]
-  const source=alpine.waterSources?.({lat,lon},false,waterEvents)||''
-  $('godWater').textContent=source
-  $('godWater').hidden=!source
+ // The list of events moves the view to one, and opens the card of
+ // whichever is nearest to the middle.
+ function visit(e){
+  if(transition||incoming||placesOpen)return
+  resetHold();held.clear();dragging=null;confirm=''
+  lat=HOME_LAT+e.y/R;lon=wrap(HOME_LON+e.x/(R*Math.cos(HOME_LAT)))
+  tilt=heading=0
+  scale(clamp(420,high,Math.max(3.2*(e.r||0),e.to?2.6*Math.hypot(e.to[0]-e.x,e.to[1]-e.y):0)))
+ }
+ function overlook(){
+  if(!pose||placesOpen)return null
+  const [x,y]=center()
+  return {x,y,h,free:!transition}
  }
  function present(){
   showClock()
@@ -838,11 +846,12 @@ globalThis.godMode=(()=>{
   }
   if($('godMessage').textContent===zoomNotice&&Math.abs(Math.log(h/goal))<=.02)readout('')
   if(performance.now()>until&&$('godMessage').textContent){readout('');confirm=''}
-  if(!manualSize){
+  // A river being drawn keeps the width it started with.
+  if(!manualSize&&!draft.length){
    radius=sizes.indexOf(3)
    while(radius<(tool===5?sizes.indexOf(12000):sizes.length-1)&&Math.sqrt(sizes[radius]*sizes[radius+1])<h*(tool===5?.018:.11))radius++
   }
-  const r=tool===7?.55:tool===6?(globalThis.worldEvents?.locked?3:globalThis.worldEvents?.radius||0):sizes[radius]
+  const r=tool===7?.55:tool===6?(globalThis.worldEvents?.locked?3:globalThis.worldEvents?.radius||0):sizes[step()]
   ring.hidden=!ready||!editing||tool===6&&!!globalThis.worldEvents?.locked||placesOpen||!!dial()
   // Match a chart-metre disc to the projected planet as Earth curves away.
   const k=2*r*innerHeight/((pose.h+(pose.orbitLift||0))*pose.fov)*Math.sin(pose.pitch)
@@ -858,8 +867,8 @@ globalThis.godMode=(()=>{
   $('eventUndo').hidden=!undoIds.length&&!globalThis.worldEvents?.quick&&!globalThis.worldEvents?.planning
   $('godApply').classList.toggle('confirm',!!confirm)
   $('godApply').disabled=!ready||!!incoming
-  $('godSmall').disabled=!ready||radius<=smallest()
-  $('godBig').disabled=!ready||tool===5&&r>=12000||radius===sizes.length-1||sizes[radius+1]>h*.47
+  $('godSmall').disabled=!ready||step()<=smallest()
+  $('godBig').disabled=!ready||tool===5&&r>=12000||step()===sizes.length-1||sizes[step()+1]>h*.47
   $('godUndo').disabled=!ready||!incoming&&!undoIds.length&&!draft.length
  }
  // Orbit the brush, keeping its chart address fixed for edits and travel.
@@ -996,7 +1005,6 @@ globalThis.godMode=(()=>{
     pose.observer={x,y,z,yaw:sightYaw(),pitch:originView.pitch,cone:showSight}
    }
   }
-  updateWater()
   globalThis.divine?.begin()
   draw();present()
   globalThis.divine?.end()
@@ -1030,7 +1038,7 @@ globalThis.godMode=(()=>{
   if(edge[11]&&btn[4]&&!transition){$('godClouds').onclick();return}
   // A tap of RB acts on release. Held, it turns the D-pad into time,
   // Fly here and Clouds, with or without a power in hand.
-  if(edge[5])nextBrush=!editing||transition?'':dial()?'layout':tool<6||tool===6&&!globalThis.worldEvents?.locked?'tool':''
+  if(edge[5])nextBrush=transition?'':!editing?'event':dial()?'layout':tool<6||tool===6&&!globalThis.worldEvents?.locked?'tool':''
   if(btn[5]&&(edge[14]||edge[15])){
    nextBrush=''
    if(playControls.clockStep(edge[15]?1:-1))return
@@ -1042,7 +1050,8 @@ globalThis.godMode=(()=>{
   if(!btn[5]&&nextBrush){
    const layoutTap=nextBrush==='layout'
    nextBrush=''
-   if(layoutTap){if(dial()&&!transition)switchLayout()}
+   if(!editing){if(!transition)globalThis.eventAtlas?.next()}
+   else if(layoutTap){if(dial()&&!transition)switchLayout()}
    else if(editing&&!transition&&!dial()&&tool<6)select((tool+1)%6)
    else if(tool===6)lookout()
   }
@@ -1161,14 +1170,14 @@ globalThis.godMode=(()=>{
   const point=tapped&&dragging?.[2]===e.pointerId&&penPoint(e)
   tapped=null
   if(point)slide(...point)
-  if(dragging?.[2]===e.pointerId&&dragging[3])addPoint(penPoint(e),Math.max(1,sizes[radius]*.18))
+  if(dragging?.[2]===e.pointerId&&dragging[3])addPoint(penPoint(e),Math.max(1,sizes[step()]*.18))
   dragging=null
  }
  pan.onpointermove=e=>{
   if(dragging?.[2]!==e.pointerId)return
   if(tapped&&Math.hypot(e.clientX-tapped[0],e.clientY-tapped[1])<6)return
   tapped=null
-  if(dragging[3])return addPoint(penPoint(e),Math.max(3,sizes[radius]*.72,h*.014))
+  if(dragging[3])return addPoint(penPoint(e),Math.max(3,sizes[step()]*.72,h*.014))
   const u=h*pose.fov/innerHeight
   move((dragging[0]-e.clientX)*u,(e.clientY-dragging[1])*u)
   dragging=[e.clientX,e.clientY,e.pointerId]
@@ -1246,7 +1255,7 @@ globalThis.godMode=(()=>{
   if(k==='Escape')return transition?.exit?finish():back()
   if(k==='KeyG')return e.shiftKey?swap():toggle()
   if(k==='Home')return travel(false)
-  if(!editing)return
+  if(!editing){if(k==='KeyN')globalThis.eventAtlas?.next();return}
   if(k==='BracketRight'||k==='BracketLeft')resize(k==='BracketRight'?1:-1)
   if(k==='KeyL'&&tool===2)return gradeOptions([4,0,3,1,2][forge.mapGrade.mode])
   if(/^Digit[1-8]$/.test(k))select(+k.slice(-1)-1)
@@ -1673,7 +1682,7 @@ globalThis.godMode=(()=>{
    return pointInView(p,along*Math.sin(d)+east*Math.cos(d),cos*up-sin*radial,cos*radial+sin*up-R-p.h)
   }
   if(editing&&tool<3&&!dial()&&!placesOpen&&!incoming&&!(tool===2&&forge.mapGrade.picking)){
-   globalThis.instruments?.mapPreview?.(m,...center(),sizes[radius],44+tool,tool===2?forge.mapGrade.cm:null,project)
+   globalThis.instruments?.mapPreview?.(m,...center(),sizes[step()],44+tool,tool===2?forge.mapGrade.cm:null,project)
   }
   if(editing&&!dial()&&!placesOpen&&!(tool===6&&globalThis.worldEvents?.locked))globalThis.divine?.draw(p,tool===6?globalThis.worldEvents?.options()[index()]:brushes[tool][0],tilt)
   if(!editing&&!p.body)globalThis.highways?.overlay(ctx,project,ox,oy,p,W,H)
@@ -1688,7 +1697,7 @@ globalThis.godMode=(()=>{
   if(showSight)drawSight(p,ox,oy,axis,here,project)
   showRoute(project)
   if(editing&&(tool===6||globalThis.worldEvents?.planning))globalThis.worldEvents?.marker(project,...center())
-  if(waterEvents.length)earthSurvey.waterArrows(ctx,waterEvents,project,W/innerWidth,here)
+  globalThis.eventAtlas?.marks(ctx,project,W/innerWidth)
   if(!incoming&&!impacts.size&&!smoke.size)return
   ctx.save()
   if(incoming){

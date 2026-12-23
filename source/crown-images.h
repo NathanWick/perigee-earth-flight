@@ -78,4 +78,16 @@ void draw(V base,float w,float radius,int kind,U id,V leaf,float snow){
  tri(a,b0,e,color,color|Xbit,color|Ybit);
  tri(e,b0,f,color|Ybit,color|Xbit,color|Xbit|Ybit);
 }
+// One face carries the crown down to the ground. It turns with the image,
+// stands just behind it and ends inside it, so the two never share a depth.
+// From above the crown hides it.
+void stem(V base,float w,float radius,int kind,float d,float size){
+ float width=.024f*w*sm(185,80,h)*sm(.05f,.25f,size);
+ bool flat=kind==3||kind==5||kind==12;
+ V away=V{base.x,base.y,0}*(1/d),across={away.y*width,-away.x*width,0};
+ V foot=base+away*(.12f*radius);
+ // The face looks straight at the viewer, so its light needs no normal.
+ float lit=sat(.2f-.78f*(away.x*sun.x+away.y*sun.y));
+ face(foot-across,foot+across,foot+V{0,0,w*(!kind?.5f:flat?.66f:.6f)},tint(rgb(treeBark(kind)),lit));
+}
 }

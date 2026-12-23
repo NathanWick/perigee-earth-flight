@@ -2,31 +2,46 @@
 const pad=(()=>{
  let index=-1,prev=[],active=false,held='',repeatAt=0,ui='',lastHint='',ready=true
  // A device preference, independent of saved worlds and the run latch.
- let turbo=false,flySprint=false,flightBoost=3
+ // Walk sprint is off, 2 (twice the running speed) or 'super'.
+ const runSprints=[0,2,'super']
+ // Everyone starts at double speed, on foot and in the air, until they choose.
+ let run=2,runBoost=2,flySprint=true,flightBoost=2
  try{
-  turbo=localStorage.getItem('perigee.superSprint')==='1'
-  // Inherit the old combined setting until either preference changes.
-  const flight=localStorage.getItem('perigee.flySprint')
-  flySprint=flight==null?turbo:flight==='1'
+  const walk=localStorage.getItem('perigee.superSprint'),flight=localStorage.getItem('perigee.flySprint')
+  // The owner's linked computer (fix-desk.js) keeps the ordinary speeds.
+  if(walk!=null||flight!=null||localStorage.getItem('nmc.fix')){
+   run=walk==='1'?'super':walk==='2'?2:0
+   runBoost='super';flightBoost=3
+   // Inherit the old combined setting until either preference changes.
+   flySprint=flight==null?run==='super':flight==='1'
+   if(run)runBoost=run
+   else if(localStorage.getItem('perigee.runBoost')==='2')runBoost=2
+  }
   const saved=Number(localStorage.getItem('perigee.flightBoost'))
   if(flightSprints.includes(saved))flightBoost=saved
  }catch{}
+ const runName=()=>run==='super'?'Super':run?run+'×':'Off'
  function sprintLabel(flying=false){
-  const air=flySprint?flightBoost+'×':'Off',run=turbo?'On':'Off'
-  $('sprintSpeed').textContent='Walk sprint · '+run
-  $('sprintSpeed').setAttribute('aria-pressed',String(turbo))
+  const air=flySprint?flightBoost+'×':'Off',foot=runName()
+  $('sprintSpeed').textContent='Walk sprint · '+foot
+  $('sprintSpeed').setAttribute('aria-pressed',String(!!run))
   $('airSprint').textContent='Flight sprint · '+air
   $('airSprint').setAttribute('aria-pressed',String(flySprint))
   $('wheelPace').textContent='Sprint speeds'
   $('runPace').textContent='Walk sprint'
-  $('wheelSprint').textContent=flying?'L3 · Flight sprint · '+air:'L3 · Walk sprint · '+run
+  $('wheelSprint').textContent=flying?'L3 · Flight sprint · '+air:'L3 · Walk sprint · '+foot
  }
  function toggleSprint(air=!!s.wings){
   if(air)return setSprint(flySprint?0:flightBoost)
-  turbo=!turbo
-  s.dashTime=0
-  rememberSprint('Walk sprint · '+(turbo?'On':'Off'))
+  setRun(run?0:runBoost)
  }
+ function setRun(speed){
+  run=speed
+  if(run)runBoost=run
+  s.dashTime=0
+  rememberSprint('Walk sprint · '+runName())
+ }
+ const nextRun=()=>setRun(runSprints[(runSprints.indexOf(run)+1)%runSprints.length])
  function setSprint(speed){
   flySprint=speed>0
   if(flySprint)flightBoost=speed
@@ -34,14 +49,15 @@ const pad=(()=>{
  }
  function rememberSprint(message){
   try{
-   localStorage.setItem('perigee.superSprint',turbo?'1':'0')
+   localStorage.setItem('perigee.superSprint',run==='super'?'1':String(run))
+   localStorage.setItem('perigee.runBoost',String(runBoost))
    localStorage.setItem('perigee.flySprint',flySprint?'1':'0')
    localStorage.setItem('perigee.flightBoost',String(flightBoost))
   }catch{}
   sprintLabel(s.wings)
   notify(message)
  }
- $('sprintSpeed').onclick=()=>toggleSprint(false)
+ $('sprintSpeed').onclick=nextRun
  function nextFlight(){
   const index=flySprint?flightSprints.indexOf(flightBoost)+1:0
   setSprint(flightSprints[index]??0)
@@ -111,7 +127,7 @@ const pad=(()=>{
  function toggleRun(){
   runToggle={at:lastPoll,before:running}
   running=!running
-  const label=s.walk?(s.rover||s.wings||s.swim?'Boost':turbo?'Super sprint':'Run'):'Ship boost'
+  const label=s.walk?(s.rover||s.wings||s.swim?'Boost':run==='super'?'Super sprint':'Run'):'Ship boost'
   notify(label+(running?' on':' off')+' · L3')
  }
  function walkReset(){divePress=null;diving=false;triangle=carryPress=airButton=buildTap=null;if(rotating)fieldcraft.padRotate(0,0,0);rotating=false;closeWheel();stepKey=-1;running=false;raking=false;releaseTrigger()}
@@ -161,7 +177,7 @@ const pad=(()=>{
   if(globalThis.shipCabin?.active){
    if(action==='hover')return shipCabin.hover()
    if(action==='orbitHold')return shipCabin.coast()
-   if(action==='view')return shipCabin.toggle()
+   if(action==='view')return shipCabin.switchView()
    if(['down','course','orbit','fall','base','center','god'].includes(action)||kind==='warp')shipCabin.toggle()
   }
   const panels={up:s.body===0?'reserves':'atlas',left:'bonds',right:'party',atlas:'atlas',guide:'guideBook',hangar:'hangar'}
@@ -191,7 +207,7 @@ const pad=(()=>{
   if(action==='craft')return fieldcraft.key('KeyZ')
   if(action==='character')return playMenu.characters()
   if(action==='ride')return companions.ride()
-  if(action==='runSprint')return toggleSprint(false)
+  if(action==='runSprint')return nextRun()
   if(action==='flySprint')return nextFlight()
   if(action==='clockRate'){
    const list=garden.clockSteps
@@ -283,7 +299,7 @@ const pad=(()=>{
    let on,value
    switch(k){
     case 'flySprint':on=flySprint;if(on)value=flightBoost+'×';break
-    case 'runSprint':on=turbo;break
+    case 'runSprint':on=!!run;value=runName();break
     case 'clockRate':on=!globalThis.garden?.activeRate('clockStop');value=globalThis.garden?.speed;break
     case 'clockPanel':case 'weatherPanel':on=globalThis.playControls?.active===k;break
     case 'weather':on=typeof skyRules!=='undefined'&&!skyRules.calm;break
@@ -374,7 +390,7 @@ const pad=(()=>{
    if(orbit)orbit.textContent=globalThis.shipCabin?.active?'Coast':'Orbit'
   }
   $('wheelSound').textContent='Sound'
-  $('wheelView').textContent=globalThis.shipCabin?.active?'Pilot ship':s.walk?(typeof walkingThird==='function'?walkingThird():s.third)?'First person':'Third person':firstPerson?'Chase camera':'Pilot view'
+  $('wheelView').textContent=globalThis.shipCabin?.active?shipCabin.third?'First person':'Third person':s.walk?(typeof walkingThird==='function'?walkingThird():s.third)?'First person':'Third person':firstPerson?'Chase camera':'Pilot view'
   $('wheelRide').textContent=s.riding?'Dismount':'Ride animal'
   searchHint()
   showRing(wheel)
@@ -445,7 +461,7 @@ const pad=(()=>{
   const detail=action==='weather'&&state==='On'&&typeof forecasts!=='undefined'?' · '+forecasts[s.climate||0]:''
   write('wheelHelp',state?title+' · '+state+detail:title||(page?'Pick an option':'Aim either stick'))
   if(action==='weather'||switches.has(action)){
-   const cycle=action==='clockRate'||action==='flySprint'
+   const cycle=action==='clockRate'||action==='flySprint'||action==='runSprint'
    const keys=keyboardWheel?'Enter':'A'
    const quick=keyboardWheel?'R':'R3'
    write('wheelTip',reason||legend(action==='weather'?keys+'  Skies  ·  '+quick+'  Toggle':keys+' / '+quick+(cycle?'  Cycle':'  Toggle')))
@@ -589,8 +605,8 @@ const pad=(()=>{
    if(menu)showModifier(menu,true,true)
    else{keyboardWheel=true;layoutWheel(wheel)}
   }else if(globalThis.fixDesk?.talking){
-   const key={Enter:'send',NumpadEnter:'send',Escape:'cancel',Backspace:'cancel',Tab:'cancel',KeyT:'edit',KeyN:'new'}[k]
-   if(key&&!e.repeat)fixDesk.talkKey(key)
+   const key={Enter:'send',NumpadEnter:'send',Escape:'cancel',Backspace:'cancel',Tab:'cancel',KeyT:'edit',KeyN:'new',ArrowUp:'up',ArrowDown:'down'}[k]
+   if(key&&(!e.repeat||k.startsWith('Arrow')))fixDesk.talkKey(key)
   }else if(modifier&&k==='KeyQ'){
    if(!e.repeat)confirmKey()
   }else if(!modifier&&(k==='Slash'||k==='KeyF')){
@@ -675,6 +691,7 @@ const pad=(()=>{
   if(globalThis.fixDesk?.talking){
    const key=pressed[0]?'send':pressed[1]?'cancel':pressed[2]?'edit':pressed[3]?'new':''
    if(key)fixDesk.talkKey(key)
+   else fixDesk.scrollTalk?.((Math.abs(y)>.25?y:Math.abs(pitch)>.25?pitch:0)*12)
    return true
   }
   if(pressed[1]){
@@ -789,7 +806,7 @@ const pad=(()=>{
   if(owner!==s||travelMode!==modeKey||s.trip)walkReset()
   owner=s;travelMode=modeKey
   if(!btn[7]||paused||panel||!s.wings||typeof trail==='undefined'||!trail.aerial)raking=false
-  if(document.hidden||!document.hasFocus()){walkReset();ready=false;return}
+  if(document.hidden||!document.hasFocus()){if(!globalThis.fixDesk?.talking)walkReset();ready=false;return}
   // Start is independent of helm, cabin, travel, placement and wheel
   // controls. A held stick must not prevent pausing or commit a choice.
   if(pressed[9]&&canToggleMenu()){
@@ -921,6 +938,7 @@ const pad=(()=>{
    if(pressed[0])shipCabin.hover()
    if(pressed[1])shipCabin.coast()
    if(pressed[2])globalThis.fieldPhone?.toggle()
+   if(pressed[14])shipCabin.switchView()
    if(pressed[11])shipCabin.center()
    return {x,y,look,pitch,lift:0,boost:btn[5]}
   }
@@ -1426,7 +1444,8 @@ const pad=(()=>{
  }
  function mixInput(c,v){
   if(s.walk){
-   c.superSprint=turbo
+   c.superSprint=run==='super'
+   c.runBoost=run===2?2:1
    if((s.wings||canPlunge(s))&&!s.riding&&(v&&diving||keys.KeyX&&(keys.ShiftLeft||keys.ShiftRight)))c.fastDive=true
    c.flySprint=flySprint
    c.flightBoost=flightBoost
@@ -1479,7 +1498,8 @@ const pad=(()=>{
   wheelKey(e)
  },true)
  window.addEventListener('gamepaddisconnected',e=>{if(e.gamepad.index===index)disconnect()})
- window.addEventListener('blur',()=>{walkReset();ready=false})
+ // A voice note keeps listening while another window has the focus.
+ window.addEventListener('blur',()=>{if(!globalThis.fixDesk?.talking)walkReset();ready=false})
  $('padGuide').dataset.copy=$('padGuide').textContent
  return {held:i=>!!prev[i],poll,mixInput,display,legend,openModifier,cancelWheel:walkReset,closeWheel,
   get running(){return active?running:!!keys.runToggle},

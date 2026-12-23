@@ -328,9 +328,9 @@ globalThis.wildfire=(()=>{
  }
  // A fire ends once nothing left in reach can burn. The youngest flame
  // still has to finish, so that is the least it can last.
+ const lasts=f=>f.live.reduce((n,c)=>Math.max(n,(c.life-c.age)/f.speed/(f.rained?3:1)),0)
  function timing(){
   if(!fires.length)return null
-  const lasts=f=>f.live.reduce((n,c)=>Math.max(n,(c.life-c.age)/f.speed/(f.rained?3:1)),0)
   return {gone:clock-Math.min(...fires.map(f=>f.began)),left:Math.max(0,...fires.map(lasts)),least:true}
  }
  // Burning ground from far above: neighbours within 60 m share one light.
@@ -348,10 +348,15 @@ globalThis.wildfire=(()=>{
   far=[...cells.values()].filter(q=>q[3]>0).sort((a,b)=>b[3]-a[3]).slice(0,48)
    .map(([x,y,z,v,n])=>[x/v,y/v,z/v+4,18+9*Math.sqrt(n),Math.min(1,.35+v*.12)])
   return far
+  }
+ // One line for each fire, for the event cards.
+ function report(){
+  return fires.map(f=>({id:f.id,name:f.name,cast:f.cast,burning:f.live.length,rained:f.rained,x:f.x,y:f.y,r:f.span,
+   age:(clock-f.began)/f.speed,left:Math.max(0,lasts(f)),wind:wind(f.x,f.y)}))
  }
  const count=()=>fires.reduce((n,f)=>n+f.live.length,0)
  ;(globalThis.eventSources??=[]).push({id:'wildfire',name:'Fire',active:()=>count()>0,
   detail:()=>count()+' burning',timing,hold(on){held=!!on;carry=0}})
- return {ignite,blast,douse,step,layer,spots,lights,loudness,heatAt,get active(){return fires.length>0},get fires(){return fires},
+ return {ignite,blast,douse,report,step,layer,spots,lights,loudness,heatAt,get active(){return fires.length>0},get fires(){return fires},
   get burning(){return count()},get timing(){return timing()},get held(){return held}}
 })()

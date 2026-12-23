@@ -12,7 +12,7 @@ function resize(){
  sw=innerWidth;sh=innerHeight
  dpr=Math.min(mobileDisplay?1.5:worker||buffer?1:2,devicePixelRatio||1,2400/sw,
    mobileDisplay?Math.sqrt(1000000/(sw*sh)):Infinity)
- if(globalThis.shipCabin?.active){
+ if(globalThis.shipCabin?.active&&shipCabin.flat){
   // Supersample the projected cabin separately from the world raster.
   dpr=Math.min(mobileDisplay?1.5:2,Math.max(1.5,devicePixelRatio||1),3200/sw,
    Math.sqrt((mobileDisplay?1600000:5200000)/(sw*sh)))
@@ -1056,7 +1056,10 @@ function tick(t,early=false){
   else if(typeof skyTime!=='undefined')skyTime.update(clockStep,accelerated)
   globalThis.plumbing?.step?.(fullStep)
   globalThis.playControls?.update()
-  if(typeof motionFx!=='undefined')motionFx.update(s,fullStep)
+  if(typeof motionFx!=='undefined'){
+   if(globalThis.eventAtlas)eventAtlas.charge('quake',()=>motionFx.update(s,fullStep))
+   else motionFx.update(s,fullStep)
+  }
   if(s.walk&&s.body===0&&!s.summit){
    const [x,y]=alpine.local(s)
    if(Math.hypot(x-northSummit.x,y-northSummit.y)<northSummit.radius){
@@ -1859,7 +1862,8 @@ function coast(){
 function toggleHover(){
  s.course=s.freeLook=false
  if(s.walk||s.landed||s.trip||s.homing)return
- manual();s.launchHold=false;s.hold=!s.hold
+ // A ship still moving as its cabin left it stops first.
+ manual();s.launchHold=false;s.hold=s.hold&&s.steady||!s.hold;s.steady=false
  notify(s.hold?'Thrusters on · Hold position':'Gravity on · 0 to hold')
 }
 const forecasts=['Dynamic','Clear','Cloudy','Rain','Thunderstorm','Haboob','Tornado','Hail','Pee rain']

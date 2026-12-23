@@ -629,7 +629,7 @@ globalThis.atmosphere=(()=>{
     ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cw,ch);ctx.setTransform(cw/W,0,0,ch/H,0,0)
     layers.push({canvas,inverse:0})
    }
-   layers.at(-1).inverse=1/Math.max(.1,c.d*.83)
+   layers.at(-1).inverse=Math.max(layers.at(-1).inverse,1/Math.max(.1,c.d*.83))
    ctx.globalAlpha=c.shade
    ctx.drawImage(tile(c.kind,night),c.left-c.width,c.top-c.height,c.width*2,c.height*2)
   }
