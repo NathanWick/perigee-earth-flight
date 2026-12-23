@@ -79,4 +79,24 @@ for(const place of [[0,-26],road,spots[8]]){
 }
 // A broken road still carries its traffic.
 m.natureDate(0);const deck=m.highwayDeck(...road);m.natureDate(day(281));assert.equal(m.highwayDeck(...road),deck)
+// Rivers hold their surveyed courses unless the world lets them move. Then
+// the date alone decides, the first day is the survey, and decks stay put.
+m.worldStreams(1)
+const valleys=[[471060,898682],[18558,15590],[9532,-25314],[-18037,13582]]
+const courses=()=>{
+ const rows=[]
+ for(const [x,y] of valleys)for(let j=-24;j<=24;j++)for(let i=-24;i<=24;i++)rows.push(m.channelDistance(x+i*17,y+j*17),m.elevation(x+i*17,y+j*17))
+ return rows
+}
+const moved=(a,b)=>{let n=0;for(let i=0;i<a.length;i+=2)n+=(a[i]<0)!==(b[i]<0);return n}
+m.natureDate(0);const surveyed=courses(),span=m.highwayDeck(...road)
+m.natureDate(day(281));assert.deepEqual(courses(),surveyed,'existing worlds keep their rivers')
+m.riversAge(1);const late=courses(),change=moved(surveyed,late)
+assert(change>40,'bends travel over the centuries')
+assert.equal(m.highwayDeck(...road),span)
+m.natureDate(0);assert.deepEqual(courses(),surveyed,'the first day is the survey')
+for(const y of [4,40,120])m.natureDate(day(y)),courses()
+m.natureDate(day(281));assert.deepEqual(courses(),late,'stepping and skipping agree')
+m.riversAge(0);assert.deepEqual(courses(),surveyed)
+console.log('River courses follow the date:',change,'of',late.length/2,'points change between bank and water')
 console.log('Aging follows from the date alone:',fresh.size,'rocks keep',(100*ratio).toFixed(0)+'% after 281 years')

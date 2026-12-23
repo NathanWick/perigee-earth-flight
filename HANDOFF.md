@@ -33,6 +33,7 @@
 - Everything here began on world day 0. Shared worlds stay on day 0 and look new. Timber placed by players has no recorded day, so it keeps its colour.
 - A rock's worn size is set in `patchAt`, so drawing, contact, cutting and lifting agree. A road's deck, grade and collision never change: only its slabs break up, and the ground and grass (`ages::reclaimed`) come through.
 - Wrap timber models in `ages::Wearing` to colour them. Outside a scope wood keeps the colour it was given.
+- Rivers move only where `riversAge(1)` was called, which no world does yet. `district::drift` slides every bend along its channel in both river systems, in steps of five years (`ages::flow`). Junctions, water levels and ponds stay, so dams and saved reaches keep their addresses. The valley moves with the water. Any cache of a river survey must check `watershed::mark()`, `watershed::stage`, `drawn::epoch` or `revision`. `chart.js` holds the same bend formula twice, in script and shader.
 - Run `node source/test-ages.mjs`.
 
 ## Build 276

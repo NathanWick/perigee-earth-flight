@@ -2034,8 +2034,14 @@ API(solarSeason) void solarSeason(float decl,float delayed){
 API(natureDate) void natureDate(int day){
  if(regions::day==day&&trees[0].h)return;
  regions::day=day;
+ ages::flow();
  ageGrove();
  ++grove::treeStamp;stored=false;
+}
+// Rivers keep their first day's courses unless the world opts in.
+API(riversAge) float riversAge(int on){
+ if(on>=0){ages::rivers=on!=0;ages::flow();stored=false;}
+ return district::drift;
 }
 bool placeFir(int i,int j,Fir &tree){
  U id=seed(i,j);
@@ -2063,7 +2069,7 @@ bool placeFir(int i,int j,Fir &tree){
  tree={x,y,8.5f+rand1(id+4)*10.5f};return true;
 }
 // Retain a complete visibility diameter of forest cells across frames.
-struct Cell {int i,j;Fir tree;B state,streams,species;U rev;float z;};
+struct Cell {int i,j;Fir tree;B state,species;unsigned short streams;U rev;float z;};
 // A 5.824 km radius fits in 640 cells at 19 m spacing. Keep the outer
 // ring from evicting the trees on the opposite side of the camera.
 constexpr int forestWidth=640;
@@ -2075,8 +2081,8 @@ Cell &forestCell(int i,int j){
 bool naturalFirAt(int i,int j,Fir &p){
  if(planet::barren())return false;
  Cell &entry=forestCell(i,j);
- if(!entry.state||entry.i!=i||entry.j!=j||entry.streams!=(watershed::enabled+2*district::ready+4*raceway::enabled)){
-  entry.streams=watershed::enabled+2*district::ready+4*raceway::enabled;
+ if(!entry.state||entry.i!=i||entry.j!=j||entry.streams!=district::ready+2*raceway::enabled+4*watershed::mark()){
+  entry.streams=district::ready+2*raceway::enabled+4*watershed::mark();
   entry.i=i;entry.j=j;entry.rev=0;entry.state=placeFir(i,j,entry.tree)?2:1;
   if(entry.state==2&&district::ready){
    float x=entry.tree.x,y=entry.tree.y;auto line=district::at(x,y);

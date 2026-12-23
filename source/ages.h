@@ -5,7 +5,7 @@
 float dryland(float,float);
 namespace ages {
 constexpr float year=365.2425f;
-enum Kind {Grass,Shrub,Tree,Stone,Timber,Painted,Asphalt,Marking,kinds};
+enum Kind {Grass,Shrub,Tree,Stone,Timber,Painted,Asphalt,Marking,River,kinds};
 // The one table. Lifetimes are in years, different for each individual:
 // least+extra*random. A living kind starts again at the end of its life and
 // everything else ends there. Its shape holds for the share `whole`, then
@@ -19,7 +19,8 @@ constexpr Nature table[kinds]={
  {110,120,1322,false,.55f,16,.86f,0x958f84,.34f},        // Timber
  {90,110,1323,false,.55f,45,.55f,0x9a958a,.20f},         // Painted
  {70,90,1324,false,.32f,14,.75f,0x77776f,.10f},          // Asphalt
- {14,22,1325,false,.10f,12,.60f,0x8f8f86,0}              // Marking
+ {14,22,1325,false,.10f,12,.60f,0x8f8f86,0},             // Marking
+ {1100,0,1326,true}                                      // River: a bend travels its own length
 };
 float phase(float elapsed,float period){
  float cycles=elapsed/period;
@@ -70,6 +71,18 @@ State slab(U id){return at(Asphalt,id);}
 float overgrown(){return shown()?sm(.18f,.8f,since(0)/160):0;}
 // Where grass has come up through an old road.
 bool reclaimed(float x,float y){return shown()&&rand1(seed(fl(x*.7f),fl(y*.7f))+1341)<.85f*overgrown();}
+// Rivers are redrawn once every few years of world time, because the valley
+// moves with the water. Every bend shares one clock, so the drawn chart needs
+// a single number. The first day's courses are the surveyed ones.
+constexpr int span=1826;
+bool rivers=false;
+int stage(){return rivers?regions::day/span:0;}
+void flow(){
+ int step=stage();
+ if(step==watershed::stage)return;
+ watershed::move(step,TAU*(step*span/year)/table[River].least);
+ drawn::epoch++;++revision;
+}
 float result[4];
 API(ageOf) float* ageOf(int kind,U id,float born){
  if(U(kind)>=kinds)return nullptr;

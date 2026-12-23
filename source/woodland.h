@@ -82,7 +82,7 @@ U metro::leafTint(const Sprout &t){
 bool metro::cutTree(float x,float y){return grove::gone(x,y);}
 namespace woodland {
 constexpr int spacing=5;
-struct Plot{int i,j;Fir tree;U id,rev;float ground,mature;B state,species;};
+struct Plot{int i,j;Fir tree;U id,rev;float ground,mature;unsigned short state;B species;};
 // One real plot per 10 m square also forms the distant canopy.
 // Separate addressing keeps this sparse, longer view from thrashing
 // the dense near cache. No secondary tree coordinates are invented.
@@ -139,7 +139,7 @@ Plot *at(int i,int j){
  if(planet::barren())return nullptr;
  auto &p=peak(i,j)?peaks[((U(i)>>1)&255)+256*((U(j)>>1)&255)]:
                    plots[(U(i)&255)+256*(U(j)&255)];
- int base=(district::ready?3:1)+(watershed::enabled?4:0)+(raceway::enabled?8:0);
+ int base=(district::ready?3:1)+(raceway::enabled?4:0)+8*watershed::mark();
  if(p.i!=i||p.j!=j||p.state<base||p.state>base+1){
   p.rev=0;p.i=i;p.j=j;p.id=hash(seed(i,j)^0xa3719bu);
   p.state=base+int(populate(p));

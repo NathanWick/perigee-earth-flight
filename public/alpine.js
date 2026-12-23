@@ -1796,7 +1796,7 @@ const alpine=(()=>{
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
   gl.uniform1i(loc('channels'),4)
   const closeGround=typeof groundDetail==='undefined'?null:groundDetail.attach(gl,m,loc,11,mobile)
-  const tuning=loc('terrainTune'),waterLoc=loc('riverCentre[0]'),chartHeight=loc('chartHeight'),regional=typeof earthChart!=='undefined'?earthChart.upload(gl,5):null
+  const tuning=loc('terrainTune'),bends=loc('riverDrift'),waterLoc=loc('riverCentre[0]'),chartHeight=loc('chartHeight'),regional=typeof earthChart!=='undefined'?earthChart.upload(gl,5):null
   gl.uniform1i(loc('district'),5)
   const prints=texture(6,'imprints',512,m.trackBuffer(),true),printLoc=loc('trackOrigin')
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
@@ -1928,6 +1928,7 @@ const alpine=(()=>{
    overhead.active=false
    if(gl.isContextLost())return false
    if(tuning)gl.uniform4fv(tuning,p.tune||[0,0,0,0])
+   if(bends)gl.uniform1f(bends,m.riversAge?.(-1)??0)
    if(regional)regional(waterLoc,chartHeight,x,y,p.h)
    // At touchdown the dust mask still needs the CPU hull silhouette.
    // The terrain editor can retain the same world-space terrain and

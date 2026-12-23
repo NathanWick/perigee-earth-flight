@@ -109,7 +109,7 @@ void draw(Grid a,Grid b,Grid c,Grid e,int span,int pitch=1){
 // before leaving the refinement band.
 // A river survey depends on the chart and route footprint, never
 // the current water level. The moving shore is checked separately.
-struct Survey{int x,y;bool valid,refine,local,route;};
+struct Survey{int x,y;bool valid,refine,local,route;int stage;};
 Survey channel[4][76][76];
 bool riverCell(float x,float y,float span){
  if(span<8||span>64||h>4100||mx(ab(x-X),ab(y-Y))>1960+span)return false;
@@ -120,7 +120,7 @@ bool riverCell(float x,float y,float span){
  // The survey describes the natural channel. A new edit changes
  // only the live footprint below, unless a routed reach enters/leaves.
  bool route=runoff::reach::near(x,y)&&district::ready;
- if(!s.valid||s.x!=i||s.y!=j||s.local!=local||s.route!=route){
+ if(!s.valid||s.x!=i||s.y!=j||s.local!=local||s.route!=route||s.stage!=watershed::stage){
   auto b=habitat(x,y);
   bool refine=b.w>0&&b.river()&&stream(b)<51+2.5f*span;
   bool routed=b.kind==0&&route;
@@ -128,7 +128,7 @@ bool riverCell(float x,float y,float span){
    auto w=district::at(x,y);
    refine=(local&&w.reach>=watershed::first)||(routed&&w.water<48+2*span);
   }
-  s={i,j,true,refine,local,route};
+  s={i,j,true,refine,local,route,watershed::stage};
  }
  if(s.refine)return true;
  if(!runoff::tiles&&!runoff::flood::used)return false;
