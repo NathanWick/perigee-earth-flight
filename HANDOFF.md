@@ -1,6 +1,14 @@
 # No Man’s Craft
 
-## Start here · Build 230
+## Start here · Build 232
+
+- Wildhaven's pools vanished from the path, a garden or the air just outside a pen. `commons::bank` returns 9999 outside the pen that holds the viewer, so `tide::draw` skipped the whole nearby water patch while the ground pass had already left it out. `commons::poolWithin` now looks for pool pens in range. See the shark pen sweep in `source/test-commons.mjs`.
+- The God mode hands are one skinned 3D mesh in their own WebGL layer (`#divineArms`, `public/divine.js`), drawn under the God mode panels and above the world. `node source/divine-hand.mjs` sculpts the hand from a distance field, fits the wraps and guard around it, and writes `public/divine-hand.bin` (about 400 KB, fetched on the first God mode entry). Edit the sculptor, never the binary.
+- `gesture()` holds each power's pose and color. `begin` and `end` bracket the God mode frame and hide the layer when nothing drew it. Phones and lower quality levels shade fewer pixels. Run `node source/test-divine.mjs`.
+- A fast dive can start from a jump or a fall. `canPlunge` in `universe.js` decides when. `plunge` marks such a dive: `run` lends it the flight solver, ignores a jump button still held from takeoff, and resumes the fall on release. L3 needs 180 ms there and 500 ms in flight.
+- Mining clips: `mine` for a rock face, `ore` for a vein strike, `shatter` when a rock or vein breaks. `burst` in `forge.js` picks the dig clip from the material under the tool. The old tones on these actions are gone.
+
+## Build 230
 
 - A new door carried near a doorway is built to it. `doorways` in `public/joinery.js` measures the bay from the surrounding wood, so sawn walls, leaning walls, posts and older cuts all count. The door is still recipe 4 in action 4: a length of 10 m or more carries the frame height and the radius carries the width in 2 cm steps (`fittedDoor`). Every earlier door is 300 by 24 and replays with its original twelve parts. Finished doors snap to a doorway but keep their size.
 - Doors open away from the player. Opening toward the handle side is action 5 with a leading 1. Plain action 5 is unchanged, and closing always reverses the way the leaf opened.
