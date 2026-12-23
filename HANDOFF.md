@@ -98,7 +98,9 @@
 - `parkour.limbs(s)` gives hand and boot targets on the real edge. `grips` in `alpine.js` passes them in `pilot[48..63]` (`camp.h`) and to the third-person rig. Tools are hidden while the hands are busy.
 - Boulders are floors: `stoneCap` in `alpine.js`, used by `height()`, `forge.js` and the climb. A new kind of obstacle needs a floor in `surface()` or a contact in `clear()`.
 - Low gravity: `footTempo(q)` in `universe.js` is the square root of gravity against Earth (Moon .41, Mars .62). It slows the stride clock, landings, climbs and falling arms (`pilot[63]`). `footLope` is the float in each stride. Travel speed, jump height and Earth are unchanged. A new player animation with its own clock should use `footTempo` too. Run `node source/test-low-gravity.mjs`.
-- Run `node source/test-parkour.mjs`.
+- A sprint reads the ground ahead: `parkour.pace` in `run()` lowers the speed before three or more treads in a row (up and down) and on steep hillsides, then lets it rise again over a stride or two. It only slows a sprint, and open ground is unchanged. The floor is 4.1 m/s because `walkTread` in `alpine.js` takes two treads at a time from 3.9 m/s.
+- A runner hops low logs and stones (`hop`) at an even pace. A post that only a shoulder would hit is found with `shift` in `plan`, and `hold` and `mirror` put the right palm on it.
+- Run `node source/test-parkour.mjs` and `node source/test-sprint-surfaces.mjs`.
 
 ## Build 267 · Building from the ground
 

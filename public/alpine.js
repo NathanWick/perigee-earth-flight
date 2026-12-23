@@ -2251,7 +2251,7 @@ const alpine=(()=>{
   const matches=t=>t&&Math.abs(t.z-base)<.025
   const side=()=>plant?-plant.k:Math.cos(q.stride)>=0?1:-1
   const passing=matches(via)
-  if(passing&&speed>=4&&Math.abs(treadHeight(next.x+.1*dx,next.y+.1*dy,base)-next.z)<.03)return state
+  if(passing&&speed>=3.5&&Math.abs(treadHeight(next.x+.1*dx,next.y+.1*dy,base)-next.z)<.03)return state
   if(passing||Math.abs(rise)>.075&&rise>=-.65&&rise<=1.03){
    const k=side()
    back=plant
@@ -2261,7 +2261,7 @@ const alpine=(()=>{
    next=via=null
   }else if(plant&&(!matches(plant)||distance(plant)>.57))plant=back=next=via=null
   const check=via||next
-  if(check&&distance(check)<.02&&(!via||speed>=4)&&Math.abs(treadHeight(check.x+.1*dx,check.y+.1*dy,base)-check.z)<.03)return state
+  if(check&&distance(check)<.02&&(!via||speed>=3.5)&&Math.abs(treadHeight(check.x+.1*dx,check.y+.1*dy,base)-check.z)<.03)return state
   next=treadEdge(x,y,dx,dy,base,!!plant)
   via=null
   if(next){
@@ -2269,7 +2269,7 @@ const alpine=(()=>{
    if(!plant)next.runIn=Math.min(.42,-distance(next))
    // Only bound across a regular flight. Commit at takeoff, with a
    // lower speed to cancel the skip when braking on the middle tread.
-   if(plant&&speed>=5){
+   if(plant&&speed>=3.9){
     const second=treadEdge(next.x,next.y,dx,dy,next.z,true)
     if(second&&Math.abs(distance(plant)+distance(second)-2*distance(next))<.085&&
        Math.abs((second.z-next.z)-(next.z-base))<.055&&

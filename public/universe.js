@@ -503,8 +503,10 @@ function run(q,dt,c){
  const ramp=c.superSprint&&drive?Math.max(0,Math.min(1,(q.dashTime-.45)/4)):0
  const gait=q.riding||typeof trail==="undefined"?1:trail.gait??1
  const limit=(drive?mix(runSpeed,620,ramp*ramp):q.riding?5.7:3.2)*gait*(1-.5*low)
- const speed=(q.falling?3.4:limit)/Math.max(1,Math.hypot(x,f))
- const a=1-Math.exp(-dt*(q.falling?.52:drive&&q.v<=limit?(q.v<7?28:10):32))
+ const pace=drive&&!q.riding&&!q.falling?globalThis.parkour?.pace(q,dt,f,x,limit)??limit:limit
+ const speed=(q.falling?3.4:pace)/Math.max(1,Math.hypot(x,f))
+ // Starting off feels the same when stairs hold the pace down.
+ const a=1-Math.exp(-dt*(q.falling?.52:drive&&q.v<=limit?(q.v<7?28:10)*(q.v<pace?limit/pace:1):32))
  q.east=mix(q.east,(f*Math.sin(heading)+x*Math.cos(heading))*speed,a)
  q.north=mix(q.north,(f*Math.cos(heading)-x*Math.sin(heading))*speed,a)
  if((q.body||0)===(globalThis.groundId||0)&&typeof alpine!=='undefined'&&alpine.gust&&q.jump<110){
