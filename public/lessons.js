@@ -128,7 +128,7 @@ function lessonList(){
   ],end:'{LT + right stick|Q|The seed dial} has more kinds. Come back when they are grown and harvest them the same way'},
   {id:'animals',name:'Make an animal friend',note:'Adopt a pet and ride it',icon:'animals',steps:[
    {say:'Walk up to a wild animal and aim at it. Go slowly',done:()=>!!companions.inspectAim?.()?.select},
-   {say:'Adopt it with {↑|hold L and click|Companions › Adopt}',done:b=>b.saw('adopt')},
+   {say:'Adopt it with {↑|hold L and click|Companions › New friend}',done:b=>b.saw('adopt')},
    {say:'Stand next to a pet that is big enough and ride it with {Y|Shift + R|Ride}',done:()=>!!s.riding}
   ],end:'Your friends follow you. {Y|Shift + R|Ride} gets you off again'},
   {id:'drive',name:'Drive something',note:'Trucks, cars and tractors',icon:'drive',steps:[

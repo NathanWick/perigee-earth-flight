@@ -363,13 +363,13 @@ body:has(#chartPanel:not([hidden])) #hud{visibility:hidden}
  #menu [data-rain]::before{display:block;margin:0 auto 3px}
 }
 
-#bonds [data-food=Hay]{--snack:0%}
-#bonds [data-food=Meat]{--snack:14.2857%}
-#bonds [data-food=Seeds]{--snack:28.5714%}
-#bonds [data-food=Fish]{--snack:42.8571%}
-#bonds [data-food=Leaves]{--snack:57.1429%}
-#bonds [data-food=Nectar]{--snack:71.4286%}
-#bonds [data-food=Plankton]{--snack:85.7143%}
+:is(#bonds,#itemDial) [data-food=Hay]{--snack:0%}
+:is(#bonds,#itemDial) [data-food=Meat]{--snack:14.2857%}
+:is(#bonds,#itemDial) [data-food=Seeds]{--snack:28.5714%}
+:is(#bonds,#itemDial) [data-food=Fish]{--snack:42.8571%}
+:is(#bonds,#itemDial) [data-food=Leaves]{--snack:57.1429%}
+:is(#bonds,#itemDial) [data-food=Nectar]{--snack:71.4286%}
+:is(#bonds,#itemDial) [data-food=Plankton]{--snack:85.7143%}
 #bonds :is(#callPets,[data-food])::before{
  content:"";flex:none;display:inline-block;vertical-align:middle;width:30px;height:30px;
  background:var(--art-snacks) var(--snack,100%) center / 800% 100% no-repeat !important
