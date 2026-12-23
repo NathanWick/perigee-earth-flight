@@ -4,8 +4,8 @@ constexpr U coats[]={0x938884,0xf6b853,0xede8db,0xc78238,0xff8591,0x587144,0xc98
 float clock;
 void creature(int t,float x,float y,float a,float scale,float phase,float speed,U signature){
  float d=root(sq(x-X)+sq(y-Y)),z=bonds::ground(x,y);
- if(d>315||!visible({x,y,z+1.5f},6)||(!bonds::active&&z>terrainZ(x,y)+1))return;
- float k=scale*sm(315,195,d)*sm(300,160,h);if(k<.01f)return;
+ if(d>wildlifeView::rigRange(315)||!visible({x,y,z+1.5f},6)||(!bonds::active&&z>terrainZ(x,y)+1))return;
+ float k=scale*wildlifeView::rigSize(315,195,d)*sm(300,160,h);if(k<.01f)return;
  bonds::Capture record(signature,t,x,y,k,a);if(record.skip)return;
  if(!bonds::active&&d<55&&visible({x,y,z+.9f*k},.3f))seen|=1<<t;
  LocalRig tile;space({x,y,z},a,k,d);

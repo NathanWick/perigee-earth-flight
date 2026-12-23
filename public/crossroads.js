@@ -4,7 +4,7 @@
 // the firing post on the beach, the burst, its sound, and the way back to a
 // calm anchorage. Nothing here is saved. In a room each player has their own.
 globalThis.crossroads=(()=>{
- const counting=12,ends=560,sound=343,reach=2.9,fronts=48
+ const counting=12,ends=560,watch=90,sound=343,reach=2.9,fronts=48
  let mesh,site,phase='calm',clock=0,burst=null,heard=false,struck=-1,force=0,lastRise=0,washes=0
  const engine=()=>{
   const m=typeof alpine==='undefined'?null:alpine.hydro?.()
@@ -116,13 +116,14 @@ globalThis.crossroads=(()=>{
  // The firing box answers like a door: near enough to reach, and in view.
  function use(x,y){
   const at=place()
-  if(!at)return null
+  // The same button jumps. Leave the first minutes of the show alone.
+  if(!at||phase==='burst'&&clock<watch)return null
   const dx=at.x-x,dy=at.y-y,range=Math.hypot(dx,dy)
   if(range>reach||(dx*Math.sin(s.yaw)+dy*Math.cos(s.yaw))/Math.max(.45,range)<.42)return null
   return {label:phase==='calm'?'Set off the bomb':phase==='count'?'Stop the countdown':'Bring the fleet back',post:true,range}
  }
  function press(){
-  if(!place())return
+  if(!place()||phase==='count'&&clock<1)return
   if(phase==='calm'){
    phase='count';clock=0;show()
    globalThis.blastAudio?.warm?.(typeof ac==='undefined'?null:ac)

@@ -1,6 +1,20 @@
 # No Man’s Craft
 
-## Start here · Build 276
+## Start here · Build 279
+
+- Bikini Atoll is a real place in the ocean at 11.6° N, 165.4° E, reached from Travel, the map's places and God mode (`civic.places`). `source/atoll.h` is its ground, one signed distance used by `land`, the terrain, the sea colour and `ocean::depth`. The fleet lies 2 km off the beach post, not at the real distance, so it can be watched.
+- `source/fleet.h` owns the ships, waves and sinking as pure functions of one clock, `fleetClock(seconds, volumes)`. Negative is calm. Pictures, decks underfoot and the water line all read it. Coordinates there are so large that floats step by 2 m: subtract the anchorage in double first and build models with `Placed`.
+- `public/crossroads.js` runs the clock from `garden.pass`: 12 s of countdown, the burst, and 560 s until it rests. Nothing is saved. In a room each player runs their own.
+- `blast.js` has a second march, `sea`, built only when a burst has `sea:true`. Browsers without volumes get `column()` in `source/fleet-view.h`. Both use the same sizes, and `node source/test-crossroads.mjs` checks that.
+
+## Build 278
+
+- Tools share one `radius` in `public/forge.js`. `sizes(kind)` lists what a tool can do, `sizeOf(kind)` gives its closest size without touching the shared one, and `resize(direction, kind)` is the only way to change it. Kinds are dig, trench, fill (laser), brush and clear. Clear also has One, kept apart in `single`: it starts there until a size is chosen.
+- A radius now means the same everywhere, so a trench or a bore is twice the radius wide (at most 10 m for a bore, and for a trench in a shared world). Both also take 0.5 and 1.5 m, and a trench 2.5 m, for odd widths. Saved entries did not change.
+- God mode keeps its chosen size across tools too. `step()` applies the limits of the current tool. River stays thin only while the size is automatic.
+- Direction arrows are drawn by `arrow` in `public/instruments.js`, spaced by the test in `drawPlan`.
+
+## Build 276
 
 - `sizeSteps` in `public/forge.js` is the one list of tool sizes, for the laser, the brush and God mode. Shared worlds stop at 10 m (`fineSteps`). A held D-pad repeats through `sizeHold` in `public/controller.js` and `public/god.js`.
 - Sizes are saved by their place in `savedSizes`, which must match `laserWidth` in `source/strata.h`. Only ever add to the end. Bores (33, 34), trenches (43) and Level (29) hold size and height in one number. Dig (23) and Fill (20) hold `-100000 - radius`. The 3, 6 and 10 m brushes keep their old entries. `forge.strokeSize(op)` reads any of them. Older builds draw a new small dig at 3 m and skip a new bore, trench or Level size. Run `node source/test-size-steps.mjs`.
@@ -20,6 +34,14 @@
 - Falling ash is laid down at most every 8 minutes, because each time redraws the ground.
 - Run `node source/test-event-times.mjs`, `node source/test-atmosphere.mjs` and `node source/test-world-events.mjs`.
 
+## Long-range rifle
+
+- `public/marksman.js` flies each round (700 m/s, drag, gravity, 100 m zero) in 1/120 s steps. `trail.js` supplies the world: `shotStep` tests one straight piece against bodies, then cover, and `shotEnd` applies the result. The first 0.08 s resolves with the trigger, so close shots stay instant. The marks in the sight come from the same integrator, so change the constants in one place only.
+- `huntRange(m)` widens the wildlife search to a wedge along the view: 700 m with the rifle drawn, 1,500 m through the sight or while a round flies. The circle around the player is unchanged. `wildlifeView::settle` pulls the far end in where a frame gets crowded, and weak computers ask for less (`huntView` in `public/giants.js`).
+- A species drawer must take its cut-off and shrinking from `wildlifeView::rigRange` and `rigSize`. A fixed distance there makes animals that can be hit but not seen.
+- Far animals stand on `drawHeight`, the coarse ground the player sees, and rounds stop at that same ground.
+- Giants still take an instant hit when the sight rests on one and nobody stands in between.
+- Run `node source/test-long-shot.mjs`, and `node source/bench-long-range.mjs` for frame cost.
 ## Build 272 · Letting go and building up
 
 - `letGo()` in `camp.js` releases held wood from `grip`, the last pose shown, at `handVelocity()`. `flingTree()` does whole trees, `fieldItems.letGo` and `cargo.fling` everything else. `solidGrip()` says what counts as a real piece and not a plan.

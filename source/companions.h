@@ -100,7 +100,7 @@ void draw(int begin=0,int end=nPets){
   bool fallen=p[10]==-5;
   int type=p[2];
   if(!zoo::enabled(type))continue;
-  if(sq(X-x)+sq(Y-y)>sq(fallen?155:wildlifeView::reach()+1)||(fallen&&h>=210))continue;
+  if(sq(X-x)+sq(Y-y)>sq(fallen?mx(155,wildlifeView::hunting()?wildlifeView::reach():0):wildlifeView::reach()+1)||(fallen&&h>=210))continue;
   if(fallen&&(!visible({x,y,p[13]+.6f*k},k*3+2)||count>vertexLimit-120000))continue;
   bool spawned=p[10]==-4;
   int firstSpawn=count;
