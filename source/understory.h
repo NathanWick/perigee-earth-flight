@@ -241,6 +241,7 @@ template<class Visit> void radialPlots(int radius,Visit visit){
 }
 void draw(int allowance=groveBudget){
  grounds::each([](Fir p,U id){
+  if(!grovePart::owns(fl(p.x/spacing),fl(p.y/spacing)))return;
   float d=root(sq(p.x-X)+sq(p.y-Y));
   if(d>(shadowPass?casters::active?112:89:treeReach())||blocked(p))return;
   if(walkTrees::collecting&&d<=walkTrees::outer&&walkTrees::add(p,id,terrainZ(p.x,p.y),d,treeCover(d)))return;
@@ -255,11 +256,12 @@ void draw(int allowance=groveBudget){
  const float full=mn(355,285*rangeScale);
  const float radius=shadowPass?casters::active?112:89:mn(1200,890*rangeScale);
  int start=count;
- const int budget=mn(.61f*allowance,(quick?154000:compact?267000:330000)*mx(1,1+.05f*(treeScale()-1)));
+ const int budget=mn(.61f*allowance,(quick?154000:compact?267000:330000)*mx(1,1+.05f*(treeScale()-1))/grovePart::shares());
  // Expanding rings keep near interactive trees ahead of skyline detail.
  int cx=fl(X/spacing),cy=fl(Y/spacing);
  const float core=shadowPass?radius:h>=1650?0:full+3;
  auto drawOne=[&](int i,int j,bool outer=false){
+  if(!grovePart::owns(i,j))return;
   float u=(i+.5f)*spacing-X,v=(j+.5f)*spacing-Y;
   float radial=u*u+v*v;
   if(radial>sq(radius+3))return;

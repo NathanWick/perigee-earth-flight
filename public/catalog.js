@@ -89,9 +89,9 @@ const itemDial=(()=>{
  document.body.append(dialog)
  const settings=document.createElement('button')
  settings.type='button'
- settings.textContent='Settings'
- settings.title='Pause and open Settings (P)'
- settings.onclick=()=>toggleSettings()
+ settings.textContent='Menu'
+ settings.title='Pause and open the menu (P)'
+ settings.onclick=()=>toggleMenu()
  $('dialKeys').parentElement?.append(settings)
  const face=$('dialFace'),hub=$('dialHub'),choices=$('dialChoices')
  const picture=document.createElement('div')

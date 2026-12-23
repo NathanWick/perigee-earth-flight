@@ -8,7 +8,7 @@ constexpr int variants=4,families=16*variants,groups=2*families;
 constexpr int capacity=16384;
 struct Vertex {V p;U color;V normal;};
 struct Site {V base;float height;V leaf;float turn;float width,girth,mist,root;};
-struct Entry {Site site;int group;float radius;};
+struct Entry {Site site;int group;float radius;int part;};
 Entry entries[capacity];
 Site visibleSites[capacity];
 int totals[groups],length[groups],cursor[groups],size,used;

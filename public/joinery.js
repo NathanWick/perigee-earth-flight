@@ -719,15 +719,22 @@ function createJoinery(){
    for(const z of [.42,1.08])rail(-1.5,1.5,-.135,z,.085,.04)
   }
   if(kind===4||kind===5){
-   const door=kind===4,w=door?.6:1.4,h=door?2.2:1.32,n=door?6:8
-   for(const x of [-w-.085,w+.085])beam([x,0,0],[x,0,h+.12],.08)
+   const door=kind===4,fit=door&&fittedDoor(len,r)
+   const w=fit?fit.width/2-.165:door?.6:1.4,h=fit?fit.height-.13:door?2.2:1.32
+   const n=fit?Math.max(4,Math.min(9,Math.round(w*10))):door?6:8
+   for(const x of [-w-.085,w+.085])beam([x,0,0],[x,0,fit?fit.height:h+.12],.08)
    for(let i=0;i<n;i++){
     const x=w*((2*i+1)/n-1)
-    board([x,0,.05],[x,0,h],door?.097:.081,.04,along)
+    board([x,0,.05],[x,0,h],fit?.97*w/n:door?.097:.081,.04,along)
    }
    for(const z of [.24,h-.18])rail(-w,w,-.075,z,.07,.04)
    board([-w,-.075,.31],[w,-.075,h-.25],.052,.035,unit([.56-h,0,2*w]))
    beam([w-.17,-.102,h*.53],[w-.17,-.23,h*.53],.053)
+   if(fit){
+    // A second pull for the other side, then the fixed header last.
+    beam([w-.17,.04,h*.53],[w-.17,.168,h*.53],.053)
+    board([-w-.005,0,fit.height-.055],[w+.005,0,fit.height-.055],.055,.05,up)
+   }
   }
   if(kind===6){
    for(let i=-2;i<=2;i++)board([i*.6,-.96,0],[i*.6,.96,0],.094,.052,along)
@@ -753,6 +760,18 @@ function createJoinery(){
   }
   return parts
  }
+ // A door cut to a doorway uses the ordinary recipe record. Lengths from
+ // 10 m carry the frame height, and the radius its width in 2 cm steps.
+ // Every door saved earlier is 3 m by 24 cm and keeps its original parts.
+ function fittedDoor(len,r){
+  if(len<10)return
+  return {height:len-10,width:.79+2*r}
+ }
+ function doorStock(width,height){
+  const r=Math.floor((width-.8)*50+.001),cm=Math.floor(height*100+.001)
+  if(r<15||r>64||cm<190||cm>290)return
+  return {len:10+cm/100,r:r/100}
+ }
  function hinge(poses){
   // Two fixed jambs precede the moving leaf. Both pivot points follow
   // the leaf through subsequent group moves and rotations.
@@ -760,7 +779,7 @@ function createJoinery(){
   return {ends:[...add(start(a),v),...add(end(a),v)],open:false}
  }
  function swing(h){
-  const n=unit(span(h.ends)),sign=h.open?-1:1
+  const n=unit(span(h.ends)),sign=(h.open?-1:1)*(h.back?-1:1)
   return v=>add(scale(n,dot(n,v)),scale(cross(n,v),sign))
  }
  // Sample the run along the timber and solve for pitch with a fixed
@@ -864,7 +883,7 @@ function createJoinery(){
   const target=post?[[0,0,1],cross([0,0,1],dir),scale(dir,-1)]:[dir,cross([0,0,1],dir),[0,0,1]]
   return angles(v=>target.reduce((sum,a,i)=>add(sum,scale(a,dot(v,from[i]))),[0,0,0]))
  }
- return {hasMiter,miters,slope,trim,miterCenter,miterNormal,miterFit,postAxis,postAt,postRadius,courseStep,penSizes,wallShape,square,mate,bottom,levelAngles,angles,orient,add,sub,scale,unit,dot,cross,at,mid,span,rotation,transform,touching,plane,recipes,pattern,hinge,swing,grade,floor,bounds}
+ return {fittedDoor,doorStock,hasMiter,miters,slope,trim,miterCenter,miterNormal,miterFit,postAxis,postAt,postRadius,courseStep,penSizes,wallShape,square,mate,bottom,levelAngles,angles,orient,add,sub,scale,unit,dot,cross,at,mid,span,rotation,transform,touching,plane,recipes,pattern,hinge,swing,grade,floor,bounds}
 }
 
 // Each join, move or cut is a single ordered edit. Rebuild the operation
@@ -961,7 +980,7 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
   const hinges=new Map()
   for(const t of rest)if(t.hinge){
    const h=t.hinge
-   if(!hinges.has(h))hinges.set(h,{open:h.open,ends:h.ends.slice()})
+   if(!hinges.has(h))hinges.set(h,{...h,ends:h.ends.slice()})
    t.hinge=hinges.get(h)
   }
   group([...left],token+'0',remaining.filter(e=>left.has(e.a)))
@@ -1253,7 +1272,7 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
    for(const u of component){
     const hinge=u.hinge
     if(!hinge||component.size===1){u.hinge=null;continue}
-    if(!hinges.has(hinge))hinges.set(hinge,{open:hinge.open,ends:hinge.ends.slice()})
+    if(!hinges.has(hinge))hinges.set(hinge,{...hinge,ends:hinge.ends.slice()})
     u.hinge=hinges.get(hinge)
    }
    group([...component],token+index++,edges.filter(e=>component.has(e.a)))
@@ -1395,7 +1414,7 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
   const hinges=new Map()
   for(const u of sides[1])if(u.hinge){
    const h=u.hinge
-   if(!hinges.has(h))hinges.set(h,{open:h.open,ends:h.ends.slice()})
+   if(!hinges.has(h))hinges.set(h,{...h,ends:h.ends.slice()})
    u.hinge=hinges.get(h)
   }
   const seams=sides.map((side,i)=>previous.map(({a,b,offset})=>{
@@ -1600,6 +1619,81 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
   })
   const payload=[31,+window,offset,lift,...cut.flatMap(r=>r.u.ids)]
   return {sections,range,along,width,height,lift,blocked,payload,poses:sections.map(s=>s.removed)}
+ }
+ // Find a clear, upright bay for a door on the walker's storey. It is
+ // measured from the wood itself, so sawn walls, posts and doorways cut
+ // before doors were fitted all count. Bounds are local to the wall.
+ function doorways(x,y,feet,ground,reach=7,skip){
+  const {mid,span,unit,dot,bounds}=geo,near=[],edges=[]
+  for(const u of beams.values()){
+   const p=u.pose
+   if(u.stage!==3||!u.placed||u.loose||u.board||u.rig||!p||skip?.has(u)||
+      Math.min(p[0],p[3])>x+reach+2||Math.max(p[0],p[3])<x-reach-2||
+      Math.min(p[1],p[4])>y+reach+2||Math.max(p[1],p[4])<y-reach-2||
+      Math.min(p[2],p[5])>feet+5||Math.max(p[2],p[5])<feet-1)continue
+   const box=bounds(p),r=box.extent([0,0,1])
+   near.push({u,box})
+   // Knee to chest height sets the sides. Hinged leaves are not jambs.
+   if(u.hinge||u.control||box.center[2]-r>feet+1.5||box.center[2]+r<feet+.6)continue
+   const axis=unit(span(p))
+   if(Math.abs(axis[2])<.1)edges.push({p:p.slice(0,3),n:unit([-axis[0],-axis[1],0]),axis:geo.scale(axis,-1)},{p:p.slice(3,6),n:unit([axis[0],axis[1],0]),axis})
+   else if(Math.abs(axis[2])>.998)edges.push({p:mid(p),box})
+  }
+  // The two halves of a cut wall can settle apart on sloping ground.
+  const found=[]
+  for(let i=0;i<edges.length;i++)for(let j=i+1;j<edges.length;j++){
+   const a=edges[i],b=edges[j],dx=b.p[0]-a.p[0],dy=b.p[1]-a.p[1],d=Math.hypot(dx,dy)
+   if(d<1.05||d>2.9||a.n&&b.n&&Math.abs(a.p[2]-b.p[2])>.3)continue
+   const line=[dx/d,dy/d,0]
+   if(a.n&&dot(a.n,line)<.998||b.n&&dot(b.n,line)>-.998)continue
+   const along=a.n||(b.n?b.n.map(v=>-v):line)
+   const left=a.box?.extent(along)||0,right=b.box?.extent(along)||0
+   if(d-left-right<1.09||d-left-right>2.12)continue
+   const s=(left+d-right)/2,cx=a.p[0]+line[0]*s,cy=a.p[1]+line[1]*s
+   if(Math.hypot(cx-x,cy-y)>reach||found.some(q=>Math.hypot(q.x-cx,q.y-cy)<.12))continue
+   const bay=doorBay(cx,cy,a.axis||(b.axis?b.axis.map(v=>-v):along),near,feet,ground)
+   if(bay)found.push(bay)
+  }
+  return found
+ }
+ // Heights here follow the wall's own lean, measured from the walker's feet.
+ function doorBay(cx,cy,along,near,feet,ground){
+  const {dot,add,scale}=geo,side=geo.unit([-along[1],along[0],0]),up=geo.cross(along,side),origin=[cx,cy,feet]
+  const pieces=[]
+  for(const {u,box} of near){
+   const c=geo.sub(box.center,origin),across=dot(c,side)
+   if(Math.abs(across)-box.extent(side)>.075)continue
+   const a=dot(c,along),r=box.extent(along)
+   if(a-r>1.6||a+r<-1.6)continue
+   const z=dot(c,up),h=box.extent(up)
+   pieces.push({u,a,lo:a-r,hi:a+r,low:z-h,high:z+h})
+  }
+  // Wood across the middle is a sill, a lintel or something in the way.
+  const over=pieces.filter(q=>q.lo<.35&&q.hi>-.35),sides=pieces.filter(q=>!over.includes(q))
+  let left=-Infinity,right=Infinity,base=-Infinity,top=Infinity,wall
+  for(let i=0;i<=6;i++)for(const j of [-.08,.08]){
+   const p=add(origin,add(scale(along,-.75+i*.25),scale(side,j)))
+   base=Math.max(base,(ground(p[0],p[1])-p[2])*up[2])
+  }
+  for(const q of over)if(q.high<base+.5)base=Math.max(base,q.high)
+  if(Math.abs(base)>.6)return
+  for(const q of over)if(q.high>base+.005)top=Math.min(top,q.low)
+  const level=Math.min(top,base+2.9)-.02
+  for(const q of sides){
+   if(q.high<base+.05||q.low>level)continue
+   if(q.a<0){if(q.hi>left){left=q.hi;wall=q.u}}else right=Math.min(right,q.lo)
+  }
+  if(!Number.isFinite(right-left))return
+  if(top===Infinity){
+   // An open-topped cut ends level with the lower of its two sides.
+   const height=sign=>Math.max(...sides.filter(q=>q.a*sign>0&&(sign<0?q.hi>left-.05:q.lo<right+.05)).map(q=>q.high))
+   top=Math.min(height(-1),height(1))
+   if(top-base<1.9||top-base>2.9)top=base+2.32
+  }
+  const height=Math.min(2.9,top-base),width=right-left
+  if(height<1.9||width<1.09||width>2.1)return
+  const [x,y,z]=add(origin,add(scale(along,(left+right)/2),scale(up,base)))
+  return {x,y,z,height,width,along,up,wall}
  }
  // Re-plan in journal order and require the exact previewed row IDs.
  // Never bind separate copies together just because the saw crossed both.
@@ -1877,7 +1971,7 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
    q.stockCm=u.stockCm;q.hull=u.hull;q.groove=u.groove
    const h=!single&&u.hinge
    if(h){
-    if(!hinges.has(h))hinges.set(h,{open:h.open,ends:place(h.ends)})
+    if(!hinges.has(h))hinges.set(h,{...h,ends:place(h.ends)})
     q.hinge=hinges.get(h)
    }
    return q
@@ -2111,7 +2205,9 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
    if(kind===7)for(const u of list)u.rack=list
    if(kind===4||kind===5){
     const h=geo.hinge(poses)
-    for(const u of list.slice(2))u.hinge=h
+    // The header of a fitted door stays with its jambs.
+    const leaf=kind===4&&geo.fittedDoor(cm/100,r/100)?list.slice(2,-1):list.slice(2)
+    for(const u of leaf)u.hinge=h
    }
    if(kind>=3){
     const length=list.reduce((n,u)=>n+u.cm,0),stock=geo.recipes[kind-1][2]*300
@@ -2207,9 +2303,13 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
    if(!piece)return
    change(parts(piece),geo.mid(piece.pose),v.slice(0,3).map(n=>n/1000),geo.rotation(...v.slice(3)))
    rafts?.rig(parts(piece),token)
-  }else if(action===5&&[0,3].includes(v.length)&&t.hinge){
-   anchor(t,v)
-   const h=t.hinge,origin=h.ends.slice(0,3)
+  }else if(action===5&&t.hinge&&([0,3].includes(v.length)||[1,4].includes(v.length)&&v[0]===1&&!t.hinge.open)){
+   // A leading 1 opens the leaf toward its handle side. Closing always
+   // reverses the way it was opened.
+   const h=t.hinge,back=v.length%3===1
+   anchor(t,back?v.slice(1):v)
+   if(!h.open)h.back=back
+   const origin=h.ends.slice(0,3)
    change(parts(t).filter(u=>u.hinge===h),origin,origin,geo.swing(h))
    h.open=!h.open
    rafts?.rig(parts(t),token)
@@ -2241,5 +2341,5 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
    if(rest.size)regroup(rest,set.joints.filter(e=>rest.has(e.a)&&rest.has(e.b)),token+'.'+rest.values().next().value.key+'.')
   }
  }
- return {seatedMiter,carve,canCut,workable,signPlaces,clearSigns:()=>signs.clear(),mechanism,intact,motionPose,cluster,wallKind,wallPanel,wallFit,fitEnds,rackState,cargoPose,isPost,postFit,mill,canMill,pull,pullMiter,pin,canCopy,wallRows,opening,roof,roomPlan,links,jointPoint,detach,copyCost,change,remove,shatter,parts,pose,connect,bind,lookup,replay,move,limit,payload,separate}
+ return {seatedMiter,carve,canCut,workable,signPlaces,clearSigns:()=>signs.clear(),mechanism,intact,motionPose,cluster,wallKind,wallPanel,wallFit,fitEnds,rackState,cargoPose,isPost,postFit,mill,canMill,pull,pullMiter,pin,canCopy,wallRows,opening,doorways,roof,roomPlan,links,jointPoint,detach,copyCost,change,remove,shatter,parts,pose,connect,bind,lookup,replay,move,limit,payload,separate}
 }

@@ -44,11 +44,17 @@ void begin(){
   range=mx(.90f,mn(1.25f,root(root(treeScale()))));
   memset(buckets,0,sizeof buckets);
   for(int i=0;i<size;i++){
-   auto &e=entries[i];auto &head=buckets[bucket(e.site.base)];
+   auto &e=entries[i];
+   if(grovePart::part>=0&&e.part!=grovePart::part)continue;
+   auto &head=buckets[bucket(e.site.base)];
    prior[i]={e.site.base,e.group,head};head=i+1;
   }
  }
- size=0;selected=-1;++stamp;
+ // Trees of the other parts stay in the list until their own refresh.
+ int kept=0;
+ if(collecting&&grovePart::part>=0)
+  for(int i=0;i<size;i++)if(entries[i].part!=grovePart::part)entries[kept++]=entries[i];
+ size=kept;selected=-1;++stamp;
 }
 bool add(Fir t,U id,float z,float d,float cover){
  if(!collecting||d>outer||size>=capacity)return false;
@@ -84,7 +90,7 @@ bool add(Fir t,U id,float z,float d,float cover){
  if(old>=families||(old<0&&d2>sq(radius)))group+=families;
  group=tier(group,radius,d2);
  entries[size++]={{{t.x,t.y,z},t.h*root(cover),leaf*(1.f/255),rand1(id+10)*TAU,
-                   variation::spread(id),girth,fog(root(d*d+sq(z-Z))),0},group,radius};
+                   variation::spread(id),girth,fog(root(d*d+sq(z-Z))),0},group,radius,grovePart::part};
  return true;
 }
 // A whole model can be rejected only behind a continuous edge of the
