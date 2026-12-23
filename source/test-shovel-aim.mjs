@@ -14,7 +14,7 @@ for(const [op,n] of [[32,[-.5,-.25,1]],[33,[-.1,.3,1]],[34,[1,0,0]]]){
 // whose rendered triangle differs from the coarse underlying elevation.
 const target=Function('m','alpine','s','camera',
  code.slice(code.indexOf(' function shovelRay('),code.indexOf(' // Explicit site preparation'))+
- 'shovelCamera=camera;return shovelTarget("Dig",false)')
+ 'const shared=null;shovelCamera=camera;return shovelTarget("Dig",false)')
 const terrain={
  toolReach:()=>100,terrainLevel:()=>0,drawHeight:(x,y)=>.35*y,footing:(x,y)=>.35*y,
  ceiling:()=>10000,soilAt:()=>1,modified:()=>0,worldRevision:()=>1,
@@ -99,8 +99,8 @@ for(const [mode,sign] of [['Dig',-1],['Fill',1]]){
   const f=game.forge
   Object.assign(game.s,{wings:true,jump:8,feet:0,tilt:1.1,yaw:0})
   frame()
-  while(f.shovelRadius!==r)f.sizeShovel(Math.sign(r-f.shovelRadius))
-  assert.equal(f.shovelRadius,r)
+  while(f.sizeOf('brush')!==r)f.resize(r-f.sizeOf('brush'),'brush')
+  assert.equal(f.sizeOf('brush'),r)
   const [x,y]=f.airPoint().hit
   f.workShovel(mode,false)
   assert.equal(JSON.parse(data.get('pg10:solo')).at(-1)[4],(sign<0?23:20)+i)
