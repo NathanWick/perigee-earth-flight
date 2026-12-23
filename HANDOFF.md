@@ -1,11 +1,20 @@
 # No Man’s Craft
 
-## Start here · Build 234
+## Start here · Build 235
 
 - `public/quest-film.js` introduces every quest with two shots of the live world: a glide to the target and an orbit around it. `trail.preview` (ranger jobs), `fieldGuide` cards (places and wrecks) and `marketTrip.introduction` supply a target of kind `animal`, `water`, `place` or `wreck`. A new quest only needs to call `questFilm.play({id,name,goal,target})`. It waits for menus to close.
 - `filmPlan` tries the move from 20 directions and two lengths against trunks, buildings, terrain and line of sight. Winter decorations such as snowmen have no collision data, so a camera can still pass one. The film loads behind black, moves only the camera and the clock, and ends at once if the player, world or panel changes.
 - A film pose sets `p.film`. `alpine.js` draws it through the retained flight stream (`air`), which cost about a fifth of the immediate path in a software-rendered comparison. `p.submarine` lights a wreck. `trail.stand` keeps the rangers in place.
 - Run `node source/test-quest-film.mjs`. In the browser, accept a job from each ranger, then use Show me on a wreck.
+
+## Build 234
+
+- Shadows and lamps in WebGL come from `public/shadow-maps.js`, fed by `collectCasters` in `source/earth.cpp`. New drawn objects cast shadows by calling `castFace`. Keep long lists behind `casters::skips(i)`. See the lighting section of `docs/graphics.md`.
+- Rebake `public/uplands.webp` with `node source/bake-flight.mjs uplands` after changing the relief or its colours, never from a rotated part of the chart. Elevation, collision and saves were not touched.
+- Moving water used to rebuild the ground out to the horizon every 96 ms in one frame. `source/water-pass.h` now resurveys the cached water samples in slices after each frame (`waterSlice`, called by `surveyWater` in `alpine.js`, 1.8 ms at most) and redraws a band only when its level moved visibly or has settled. A renderer that never calls it keeps the old behaviour. The solver and collision are untouched. `source/bench-events.mjs` measures eleven events; `--whole` shows the old cost.
+- `waterPause(mask)` in `source/drainage.h` freezes one kind of water without discarding it. The save format is unchanged, a paused event is saved as unfinished, and pauses themselves are never saved.
+- `public/event-watch.js` is the list of running events. Add a source with `eventWatch.add({id,name,active,detail,hold})`, or push it to `globalThis.eventSources` before the script loads. A held source must do no work, keep its state and not catch up later. Shared worlds cannot pause. Run `node source/test-water-pass.mjs` and `node source/test-event-watch.mjs`.
+- Animated waves reach 192 m in three levels of detail (`source/water.h`), and the water map in `public/flood.js` changes scale by itself. See `WATER_QA.md` and `source/test-water-reach.mjs`.
 
 ## Build 233
 

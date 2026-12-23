@@ -1,0 +1,86 @@
+// Moving water is surveyed in slices between frames, and each kind can be
+// paused. Neither may change where the water ends up or what is finally drawn.
+import assert from 'node:assert/strict'
+import {m} from './earth-fixture.mjs'
+const c=new Float32Array(m.memory.buffer,m.config(),256)
+const outer=new Int32Array(m.memory.buffer,m.terrainBands(),4),land=new Int32Array(m.memory.buffer,m.batches(),12)
+let clock=0
+m.worldStreams(1)
+function frame([x,y,h],z,slices=true,flow=true,dt=1/60){
+ c.set([x,y,h,clock+=dt,0,-1,1.19,1,0,0,0,.5,.866,0,.866,-.5,0])
+ c[20]=c[128]=c[131]=1;c[21]=z;c[22]=h
+ c.set([1,-.6,0,.8,1,1,-.6,0,.8,0],170)
+ m.riverView(x,y,2100)
+ if(flow)m.flowStep(dt)
+ m.prepareFrame(1280,720,2,0);for(let j=0;j<10;j++)m.visualPass(j);m.finishFrame()
+ // Keep the most recent geometry of every retained range.
+ for(const [k,list] of [land,outer].entries())for(let j=0;j<list.length;j+=2){
+  if(list[j]<0||!list[j+1]||k===0&&j)continue
+  meshes[k+':'+j]=new Uint32Array(m.memory.buffer,m.geometry()+list[j]*16,list[j+1]*4).slice()
+ }
+ if(slices)while(m.waterSlice(4096));
+ return [outer[0]>=0,outer[2]>=0]
+}
+const meshes={}
+const start=()=>{m.waterPause(0);m.clearFlood();m.resetWorld();m.liveFlow(1)}
+const dam=(x,y,n)=>{for(let i=-24;i<=24;i+=8)for(let k=0;k<n;k++)m.edit(x+i,y,0,22)}
+const events={
+ pour:{at:[-130,40,8],run(){m.pourWater(-130,67,3000)}},
+ dam:{at:[-3598,-38,38],run(){dam(-3600,0,16)}},
+}
+for(const [name,q] of Object.entries(events)){
+ start()
+ const z=m.elevation(q.at[0],q.at[1])
+ for(let i=0;i<8;i++)frame(q.at,z)
+ q.run();frame(q.at,z)
+ let mid=0,far=0,n=240
+ for(let i=0;i<n;i++){const [a,b]=frame(q.at,z);mid+=a;far+=b}
+ assert(m.waterSignals()&15,name+' is still running')
+ assert(far<=n/20&&mid<=n/8,name+' rebuilt the horizon '+far+' and the middle '+mid+' times in '+n+' frames')
+ // Let it settle, then compare with a survey that never used the slices.
+ for(let i=0;i<4*900&&m.waterSignals()&15;i++)m.flowStep(.25)
+ for(let i=0;i<60;i++)frame(q.at,z,true,false,.1)
+ const sliced={...meshes}
+ clock=Math.round(clock)
+ frame(q.at,z,false,false,0);frame(q.at,z,false,false,0)
+ for(const k in sliced){
+  const a=sliced[k],b=meshes[k]
+  assert.equal(a.length,b.length,name+' '+k+' has the same triangles')
+  // Colour can follow the clock. Position cannot.
+  let moved=0;for(let i=0;i<a.length;i++)if(i%4<3&&a[i]!==b[i])moved++
+  assert.equal(moved,0,name+' '+k+' settles on the exact surface, not '+moved+' stale coordinates')
+ }
+}
+// Pausing freezes the saved wave. Resuming finishes with the same water.
+const saved=()=>{const out=[];for(let k=0;k<8;k++){const n=m.saveWater(k);if(!n&&!k)return null;out.push(new Uint32Array(m.memory.buffer,m.waterPort(),n*8).slice())}return out}
+const surface=(x,y,r)=>{const out=[];for(let i=-r;i<=r;i+=4)for(let j=-r;j<=r;j+=4)out.push(m.terrainLevel(x+i,y+j));return out}
+const pauses={
+ channels:{bit:1,at:[-3600,0],run(){dam(-3600,0,16)}},
+ rivers:{bit:8,at:[-3600,0],run(){dam(-3600,0,16)}},
+ floods:{bit:16,at:[-130,67],run(){m.pourWater(-130,67,300)}},
+ waves:{bit:4,at:[-1100000,0],run(){m.startSurge(-1100000,0,3,1)}},
+}
+for(const [name,{bit,at,run}] of Object.entries(pauses)){
+ const play=pause=>{
+  start();run();m.waterWork()
+  for(let i=0;i<8;i++)m.flowStep(.25)
+  if(pause){
+   m.waterPause(63)
+   const before=saved(),volume=m.surgeVolume();
+   for(let i=0;i<40;i++){m.flowStep(.25);m.flowLocal(.25);m.flowCalendar(.25)}
+   assert.deepEqual(saved(),before,name+' keeps every level and clock while paused')
+   assert.equal(m.surgeVolume(),volume)
+   assert.equal(m.flowLocal(.25),0,name+' leaves no work queued')
+   m.waterPause(0)
+  }
+  for(let i=0;i<40;i++)m.flowStep(.25)
+  return [saved(),surface(...at,40)]
+ }
+ assert.deepEqual(play(true),play(false),name+' resumes where it stopped')
+ // One kind can stop while the others go on.
+ start();run();m.waterWork();for(let i=0;i<4;i++)m.flowStep(.25)
+ m.waterPause(bit);for(let i=0;i<20;i++)m.flowStep(.25)
+ assert(m.waterSignals()&(bit===16?8:bit===8?2:1),name+' stays unfinished')
+}
+m.waterPause(0)
+console.log('Sliced water surveys settle exactly, and paused events resume unchanged')
