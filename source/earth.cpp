@@ -2755,6 +2755,7 @@ bool crewRig(int i,float x,float y,float z,const float *q,const float *kit,float
  grove::guestStance=figure::plain=false;
  return true;
 }
+#include "dragon.h"
 void explorers(){
  for(int i=0;i<grove::fleet.n&&i<12;i++){
   const float* car=grove::fleet.rig[i];
@@ -3021,6 +3022,7 @@ void castBuildings(){
 }
 void castShip(){
  if(params[16]==2||sq(params[17])+sq(params[18])<10000)drawShip();
+ dragon::draw();
 }
 // Trees past the collected plants are drawn as instances, in view only.
 // Stand in for each with a plain cone or crown, wide enough to read at the
@@ -3594,7 +3596,7 @@ API(visualPass) int visualPass(int id){
  switch(id){
   case 0: if(h<210||wildlifeView::enabled()){Supple rig;bonds::draw();}afterPets=count;break;
   case 1: if(h<210||wildlifeView::enabled()){Supple rig;fauna();}break;
-  case 2: commons::moving();farmland::moving();crossing::draw();{Supple rig;if(params[247])outposts::render();explorers();}break;
+  case 2: commons::moving();farmland::moving();crossing::draw();{Supple rig;if(params[247])outposts::render();explorers();}dragon::draw();break;
   case 3: titanBegin=count;if(params[252]||params[253]){Supple rig;summits::draw();}titanEnd=count;break;
   case 4: hollows::draw();rubble();seismic::render();spectacle::draw();break;
   case 5: if(h<=1200&&params[134]==6)weather::cyclone();break;
