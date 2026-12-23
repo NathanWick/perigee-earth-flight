@@ -88,6 +88,8 @@ const original=game.kit.target.wood
 assert.equal(original.group.size,8)
 const first=[...original.group].map(t=>t.pose)
 const station=game.local()
+const edits=()=>JSON.parse(data.get('pg10:solo')).length
+const initialEdits=edits()
 for(let n=1;n<=36;n++){
  game.pad.using=n%2===0
  assert(game.kit.beamKey(game.pad.using?'ArrowUp':'KeyC'),n+' '+game.notice)
@@ -102,7 +104,8 @@ for(let n=1;n<=36;n++){
  if(game.pad.using)game.kit.padBuild('join')
  else assert(game.kit.key('KeyX'))
  assert(!game.kit.placing,n+' '+game.notice)
- frame()
+ frame(.05)
+ assert.equal(edits(),initialEdits+n,'A seated layer should cost exactly one saved edit')
  assert.equal(original.group.size,8)
  assert.deepEqual(game.local(),station)
 }
@@ -173,6 +176,123 @@ game.s.yaw+=.35
 frame()
 assert(!game.kit.stacking)
 console.log('Long board, queued copies and free aim from flight passed')
+
+// A square assembled by C/X has independent frames. Cut just one face,
+// with no new nails between storeys, then cut a window on a return wall.
+function choose(key){
+ assert(dock().innerHTML.includes('data-key="'+key+'"'),key+' missing '+dock().innerHTML)
+ dock().onclick({target:{closest:()=>({dataset:{key}})}})
+ frame(.02)
+}
+function look(x,y,z,yaw=0){
+ game.at(x-2*Math.sin(yaw),y-2*Math.cos(yaw))
+ game.s.yaw=yaw;game.s.tilt=Math.atan2(1.72-z,2)
+ frame(.02)
+ return game.kit.target?.wood
+}
+reset(twoCourses)
+aim(...centers[0])
+for(let i=0;i<10;i++){
+ assert(game.kit.beamKey('KeyC'))
+ assert(game.kit.key('KeyX'))
+ frame()
+}
+const room=new Map(data)
+const front=look(0,-34.64,1.24)
+const otherWalls=[...front.group].filter(t=>g.mid(t.pose)[1]>-34.6)
+assert.equal(otherWalls.length,6)
+const otherPoses=otherWalls.map(t=>t.pose.slice())
+choose('door')
+assert.match(dock().innerHTML,/1.54 × 2.34/)
+choose('left');choose('cancel')
+assert.equal(front.stage,3)
+assert.equal(data.get('pg10:solo'),room.get('pg10:solo'))
+look(0,-34.64,1.24)
+choose('door');choose('right');choose('joinPlace')
+assert.equal(front.stage,4)
+otherWalls.forEach((t,i)=>{assert.equal(t.stage,3);near(t.pose,otherPoses[i])})
+assert.equal(otherWalls[0].group.size,10)
+for(const side of [-1,1]){
+ const t=look(side*1.04,-34.64,1.24)
+ const p=t.pose
+ assert.deepEqual(g.miters(p),side<0?[3,0]:[0,3])
+ assert(Math.abs(p[side<0?3:0]-(.1+.77*side))<.001)
+ assert(t.group.joints.some(e=>e.a===t||e.b===t))
+}
+game.setTool({axe:true,saw:true});game.pad.using=true
+look(-1.32,-33.32,1.24,Math.PI/2)
+assert.match(dock().innerHTML,/Window/)
+game.kit.padBuild('house');frame()
+game.kit.padBuild('turn');frame()
+assert.match(dock().innerHTML,/Window/)
+game.kit.padBuild('up');frame()
+game.kit.padBuild('join');frame()
+assert.match(game.notice,/Window cut/)
+function verifyOpenings(){
+ const frontY=-34.64
+ assert(look(0,frontY,1.24).pose[1]>-32.1) // opposite wall through the door
+ assert.equal(look(0,frontY,2.55).group.size,8)
+ const side=z=>look(-1.32,-33.32,z,Math.PI/2)
+ assert(side(1.24).pose[0]>1.3)
+ assert(side(.7).pose[0]<-1.3)
+ assert(side(2.18).pose[0]<-1.3)
+ look(.1,frontY,1.26)
+ for(let i=0;i<102;i++)game.step({forward:1})
+ assert(game.local()[1]>frontY+.25,game.local())
+ draw()
+}
+verifyOpenings()
+reset(new Map(data));verifyOpenings()
+console.log('Separate miter frames, offset doorway, raised return-wall window, walking and replay passed')
+
+// A newly placed crosspiece must stop a stale preview before any cut.
+reset(room)
+const untouched=look(0,-34.64,1.24)
+choose('door')
+assert(game.forge.campEdit(0,0,[4,1,150,18,0x70432a,0,-34640,325,90,0,0],234))
+const blocked=data.get('pg10:solo')
+assert(game.kit.beamKey('Enter'))
+assert.equal(untouched.stage,3)
+assert.equal(data.get('pg10:solo'),blocked)
+assert.match(game.notice,/changed · Select again/)
+choose('cancel')
+reset(new Map(data))
+look(0,-34.64,1.24)
+choose('door')
+assert.match(dock().innerHTML,/Wood in the opening/)
+assert(!dock().innerHTML.includes('data-key="joinPlace"'))
+choose('cancel')
+console.log('Blocked opening refused without a partial cut')
+
+// Rotated, outward leaning, anti-parallel boards without prior binding.
+// The saw must leave both cheeks at the same wall-local station.
+reset()
+const rotateWall=g.rotation(30,0,14)
+const wallPoint=(x,h)=>g.add([0,-32,.1],rotateWall([x,0,h]))
+for(let i=0;i<20;i++){
+ const c=wallPoint(0,(i+.5)*.13).map(v=>Math.round(v*1000))
+ assert(game.forge.campEdit(0,0,[4,1,400,18,0x70432a,...c,i%2?210:30,0,i%2?-14:14],234))
+}
+reset(new Map(data))
+const sightWall=(x,h)=>look(...wallPoint(x,h),Math.PI/6)
+const sample=sightWall(0,1.1)
+assert(sample&&!sample.group)
+assert.match(dock().innerHTML,/Window/)
+game.kit.padBuild('house');frame()
+game.kit.adjust('ArrowRight');frame()
+assert(game.kit.beamKey('Enter'))
+assert.equal(sample.stage,4)
+reset(new Map(data))
+for(const h of [.46,1.1,1.8]){
+ assert(!sightWall(.1,h))
+ for(const sign of [-1,1]){
+  const p=sightWall(sign*1.24,h).pose
+  const ends=[g.at(p,0),g.at(p,1)].map(pt=>g.dot(g.sub(pt,wallPoint(0,h)),rotateWall([1,0,0])))
+  const edge=sign>0?Math.min(...ends):Math.max(...ends)
+  assert(Math.abs(edge-(.1+.77*sign))<.002,edge)
+ }
+}
+console.log('Angled wall and alternating board directions cut in wall coordinates')
 
 // Hold Triangle picks up in place. Slide a cut end into the catch
 // radius and toggle view without shifting the locked pose.

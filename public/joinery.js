@@ -111,6 +111,10 @@ function createJoinery(){
   return {axes,center:mid(p),extent}
  }
  function touching(a,b,margin=.08){
+  // Most pairs in tall walls are separated by whole courses. The
+  // vertical separating axis is exact for level, unrolled members.
+  if(a[2]===a[5]&&b[2]===b[5]&&(!a[12]||a[11]===0)&&(!b[12]||b[11]===0)&&
+     Math.abs(a[2]-b[2])>(a[12]||a[6])+(b[12]||b[6])+margin+1e-8)return false
   const A=bounds(a),B=bounds(b),delta=sub(A.center,B.center)
   // Project the sawn prism itself. Both pieces can be missing the
   // same corner of their bounding box, so a box against a plane is
@@ -972,7 +976,7 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
  function connect(a,b){
   if(!a||!b||a===b||a.group&&a.group===b.group)return false
   const left=parts(a),right=parts(b)
-  return left.length+right.length<=limit&&left.some(t=>right.some(u=>geo.touching(pose(t),pose(u))))
+  return left.length+right.length<=limit&&!!contact(a,b)
  }
  // Capture the observed centre when changing a raft. Drift
  // is local to the raft simulation and can differ at replay time.
@@ -1492,6 +1496,149 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
   for(const [i,j,k,l] of layout.corners)edges.push({a:groups[i][j],b:groups[k][l]})
   group(groups.flat(),token,edges)
  }
+ // A copied frame keeps its own joints. Find the wall by contact at the
+ // selected span, independent of which copy or end the player picked.
+ function wallRows(t){
+  const {mid,span,unit,dot,sub,cross,scale,bounds}=geo
+  const eligible=u=>u?.stage===3&&u.placed&&!u.loose&&!u.stock&&!u.hinge&&!u.rack&&!u.rig&&
+   !u.board&&!u.hull&&!u.groove&&(!u.item||['sawn','wallKit','windowKit'].includes(u.item.key))
+  if(!eligible(t)||t.cm<164)return
+  const p=t.pose,along=unit(span(p)),origin=mid(p)
+  if(Math.abs(along[2])>.45)return
+  const axes=bounds(p).axes
+  let up=Math.abs(axes[1][2])>Math.abs(axes[2][2])?axes[1]:axes[2]
+  if(up[2]<0)up=scale(up,-1)
+  const parallel=[],near=[]
+  let closest=Infinity
+  for(const u of beams.values()){
+   const q=u.pose
+   if(u.stage!==3||!q||Math.abs(q[0]-origin[0])>32||Math.abs(q[1]-origin[1])>32)continue
+   near.push(u)
+   if(!eligible(u)||!!q[12]!==!!p[12]||Math.abs(dot(unit(span(q)),along))<.99995)continue
+   const d=sub(mid(q),origin),x=dot(d,along),len=dot(span(q),along)
+   if(Math.abs(x)>=Math.abs(len)*.5-.01)continue
+   parallel.push({u,d,x,len})
+   // A round log has no preferred roll. Its neighbour defines wall lean.
+   if(!p[12]&&u!==t){
+    const rise=sub(d,scale(along,x)),gap=Math.hypot(...rise)
+    if(gap<closest&&Math.abs(gap-p[6]-q[6])<.04&&Math.abs(rise[2])>.8*gap){
+     closest=gap;up=scale(rise,Math.sign(rise[2])/gap)
+    }
+   }
+  }
+  const side=cross(up,along),rows=[]
+  for(const row of parallel){
+   if(Math.abs(dot(row.d,side))>.036)continue
+   const box=bounds(row.u.pose)
+   if(p[12]&&Math.max(...box.axes.slice(1).map(a=>Math.abs(dot(a,up))))<.99995)continue
+   const z=dot(row.d,up),r=box.extent(up)
+   rows.push({...row,bottom:z-r,top:z+r})
+  }
+  rows.sort((a,b)=>a.bottom-b.bottom)
+  let i=rows.findIndex(r=>r.u===t),j=i
+  if(i<0)return
+  const meets=(a,b)=>Math.abs(a.top-b.bottom)<=(p[12]?.006:.055)
+  while(i>0&&meets(rows[i-1],rows[i]))i--
+  while(j+1<rows.length&&meets(rows[j],rows[j+1]))j++
+  if(j-i<2)return
+  return {rows:rows.slice(i,j+1),along,near}
+ }
+ function opening(t,kind,offset=0,lift=0,wall=wallRows(t)){
+  if(!wall)return
+  const {rows,along,near}=wall,window=kind==='window',width=window?1.28:1.54
+  const floor=rows[0].bottom
+  let start=0,end=0
+  if(window){
+   // Match the window kit, rounding to whole courses. Always leave a
+   // solid sill and header, even on a short wall.
+   start=1
+   while(start<rows.length-2&&rows[start+1].bottom-floor<=.721)start++
+   start+=lift
+   if(start<1||start>=rows.length-1)return
+   end=start
+   while(end<rows.length-1&&rows[end-1].top-rows[start].bottom<1.079)end++
+  }else{
+   while(end<rows.length){
+    const h=rows[end].bottom-floor
+    if(h>=2.319||end===rows.length-1&&h>=1.919)break
+    end++
+   }
+  }
+  const height=rows[end-1].top-rows[start].bottom
+  if(height<(window?.72:1.92)-.001||height>(window?1.65:2.85)||end-start>limit)return
+  const cut=rows.slice(start,end),counts=new Map()
+  let left=-Infinity,right=Infinity
+  for(const {u,x,len} of cut){
+   if(u.group){
+    const n=(counts.get(u.group)||u.group.size)+1
+    if(n>limit)return
+    counts.set(u.group,n)
+   }
+   // Both jambs must clear the deepest edge of each outer miter.
+   const [a,b]=geo.miters(u.pose).map(k=>2*u.pose[6]*Math.abs(geo.slope(k)))
+   left=Math.max(left,x-Math.abs(len)/2+(len>0?a:b))
+   right=Math.min(right,x+Math.abs(len)/2-(len>0?b:a))
+  }
+  const range=Math.floor((right-left-width-.36)*50+.0001)
+  if(Math.abs(offset)>range)return
+  const center=(left+right)/2+offset/100
+  const sections=cut.map(({u,x,len})=>{
+   const p=u.pose
+   const [a,b]=[-width/2,width/2].map(k=>.5+(center+k-x)/len).sort((a,b)=>a-b)
+   return {u,pose:p,group:u.group,removed:section(p,a,b),ends:[section(p,0,a),section(p,b,1)]}
+  })
+  const removed=new Set(cut.map(r=>r.u))
+  const blocked=near.some(u=>{
+   if(removed.has(u))return false
+   const q=u.pose,r=q[6]+(q[12]||0)
+   return sections.some(({removed:p})=>{
+    const margin=r+p[6]+(p[12]||0)
+    for(let i=0;i<3;i++)if(Math.min(q[i],q[i+3])>Math.max(p[i],p[i+3])+margin||
+     Math.min(p[i],p[i+3])>Math.max(q[i],q[i+3])+margin)return false
+    return geo.touching(p,q,-.004)
+   })
+  })
+  const payload=[31,+window,offset,lift,...cut.flatMap(r=>r.u.ids)]
+  return {sections,range,along,width,height,lift,blocked,payload,poses:sections.map(s=>s.removed)}
+ }
+ // Re-plan in journal order and require the exact previewed row IDs.
+ // Never bind separate copies together just because the saw crossed both.
+ function cutOpening(t,v,token){
+  if(![0,1].includes(v[0])||!v[0]&&v[2]||v.length<5||v.length>3+2*limit)return
+  const plan=opening(t,v[0]?'window':'door',v[1],v[2])
+  if(!plan||plan.blocked||plan.payload.length!==v.length+1||v.some((n,i)=>n!==plan.payload[i+1]))return
+  const make=build(token),replaced=new Map(),groups=new Set()
+  for(const {u,ends} of plan.sections){
+   if(u.group)groups.add(u.group)
+   replaced.set(u,ends.map(p=>{
+    const part=make(p)
+    part.built=true
+    if(u.stockCm!=null)part.stockCm=u.stockCm*part.cm/u.cm
+    return part
+   }))
+  }
+  for(const group of groups){
+   const result=[...group].flatMap(u=>replaced.get(u)||[u]),edges=[]
+   for(const e of group.joints){
+    if(!replaced.has(e.a)&&!replaced.has(e.b)){edges.push(e);continue}
+    const pin=e.offset&&jointPoint(e)
+    const surviving=u=>{
+     if(!replaced.has(u))return [u]
+     const ends=replaced.get(u)
+     if(!pin)return ends
+     const axis=geo.unit(geo.span(u.pose))
+     return ends.filter(p=>Math.abs(geo.dot(geo.sub(pin,geo.mid(p.pose)),axis))<=Math.hypot(...geo.span(p.pose))/2+.001)
+    }
+    for(const a of surviving(e.a))for(const b of surviving(e.b)){
+     if(pin)edges.push({a,b,offset:geo.sub(pin,geo.mid(a.pose))})
+     else if(geo.touching(a.pose,b.pose))edges.push({a,b})
+    }
+   }
+   regroup(new Set(result),edges,token)
+  }
+  for(const u of replaced.keys()){u.stage=4;u.group=null}
+ }
+ // Legacy action 10 must reproduce its original group and piece IDs.
  // A door is a pair of cuts through one contiguous stack. Work in the
  // wall's local axes so reversing a log never swaps it with another wall.
  function doorway(t,offset=0){
@@ -2014,6 +2161,7 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
    group([...parts(a),...parts(b)],token,[...links(a),...links(b),{a,b,offset}])
    return
   }
+  if(action===31)return cutOpening(t,v,token)
   if(action===10)return openWall(t,v,token)
   if(action===11)return coverRoom(t,v,token)
   if(action===9)return completeRoom(t,v,token)
@@ -2026,10 +2174,12 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
    const other=lookup(v.slice(0,2))
    if(!other||timberId(ids)===timberId(other.ids)||t.group&&t.group===other.group)return
    if(parts(t).length+parts(other).length>limit)return
-   if(!t.board&&!other.board&&!t.rig&&!other.rig&&!connect(t,other))return
+   const fixed=!t.board&&!other.board&&!t.rig&&!other.rig
+   const seam=fixed&&contact(t,other)
+   if(fixed&&!seam)return
    const a=adopt(t,v.slice(2,5)),b=adopt(other,v.slice(5))
    if(a&&b){
-    const pair=contact(a,b)||{a,b}
+    const pair=seam&&a===t&&b===other?seam:contact(a,b)||{a,b}
     const joints=[...links(a),...links(b),pair]
     // A closed frame has two distinct end seams. Record both so
     // detaching one seam still leaves the other one connected.
@@ -2091,5 +2241,5 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
    if(rest.size)regroup(rest,set.joints.filter(e=>rest.has(e.a)&&rest.has(e.b)),token+'.'+rest.values().next().value.key+'.')
   }
  }
- return {seatedMiter,carve,canCut,workable,signPlaces,clearSigns:()=>signs.clear(),mechanism,intact,motionPose,cluster,wallKind,wallPanel,wallFit,fitEnds,rackState,cargoPose,isPost,postFit,mill,canMill,pull,pullMiter,pin,canCopy,doorway,roof,roomPlan,links,jointPoint,detach,copyCost,change,remove,shatter,parts,pose,connect,bind,lookup,replay,move,limit,payload,separate}
+ return {seatedMiter,carve,canCut,workable,signPlaces,clearSigns:()=>signs.clear(),mechanism,intact,motionPose,cluster,wallKind,wallPanel,wallFit,fitEnds,rackState,cargoPose,isPost,postFit,mill,canMill,pull,pullMiter,pin,canCopy,wallRows,opening,roof,roomPlan,links,jointPoint,detach,copyCost,change,remove,shatter,parts,pose,connect,bind,lookup,replay,move,limit,payload,separate}
 }

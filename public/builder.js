@@ -7,7 +7,7 @@ function drawBuildGuide(p,geo,eye,plan,selected,marked,overlay){
  const project=([a,b,z])=>pointInView(p,a-x,b-y,z-eye-p.h)
  const scale=W/innerWidth
  const gold='#ffcf61',mint='#71ffdc'
- const color=plan?.problem||plan?.project==='through'?'#ff9575':plan?.project==='door'?mint:plan?.snap?gold:mint
+ const color=plan?.problem||plan?.project==='through'?'#ff9575':plan?.sections?mint:plan?.snap?gold:mint
  const poses=plan?.poses||[plan?.pose||selected?.pose].filter(Boolean)
  const cross=([x,y],[a,b],[u,v])=>(a-x)*(v-y)-(b-y)*(u-x)
  function outline(points){
@@ -691,6 +691,7 @@ const buildIcons={
  saw:'M2 10l14-4 5 1 1 6-3 3-4-3-2 2-2-1-2 2-2-1-2 2-3-1zM15 7l1 6m2-4 1 3',
  plane:'M2 13h19v5H2zm3 0-1-6 4-1 2 7m4 0 2-6h3l1 6M2 20h19',
  lathe:'M2 6v12m20-12v12M2 12h3m14 0h3M5 8q4 4 7 2 3 2 7-2v8q-4-4-7-2-3-2-7 2zM4 20h16',
+ window:'M3 4h18v16H3zM12 4v16M3 12h18',
  door:'M4 21h16M6 21V3h12v18M14 12h1',
  roof:'M2 12l10-8 10 8M5 10v10h14V10M5 13h14',
  copy:'M8 8h13v13H8zM4 15H3V3h12v1',

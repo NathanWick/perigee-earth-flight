@@ -49,6 +49,32 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals){
    if(x+d>=Math.min(p[0],p[3])&&x-d<=Math.max(p[0],p[3])&&y+d>=Math.min(p[1],p[4])&&y-d<=Math.max(p[1],p[4]))wake(t)
   }
  }
+ // A rigid run of identical, touching courses has one exposed underside.
+ // Reduce only support probes. Mass, collisions, joints and editable poses
+ // still use the real pieces. A gap, cut, change of roll or lean starts a
+ // new run. Pose arrays are replaced on motion, so a tip invalidates it.
+ function footprint(poses){
+  if(poses.length<2)return poses
+  const runs=new Map(),feet=[]
+  for(const p of poses){
+   if(Math.abs(p[5]-p[2])>1e-7||p[12]&&Math.abs(p[11])>1e-7){
+    feet.push(p);continue
+   }
+   const key=[p[0],p[1],p[3],p[4],p[6],...(p[12]?[p[9],p[10],p[12],p[13]||0]:[])].join(',')
+   if(!runs.has(key))runs.set(key,[])
+   runs.get(key).push(p)
+  }
+  if(runs.size+feet.length===poses.length)return poses
+  for(const run of runs.values()){
+   let top=-Infinity
+   for(const p of run.sort((a,b)=>a[2]-b[2])){
+    const h=p[12]||p[6]
+    if(p[2]-h>top+.0005)feet.push(p)
+    top=p[2]+h
+   }
+  }
+  return feet
+ }
  // Gaps are measured at real end faces, bottom edges and intermediate
  // points. This distinguishes e.g. two feet from a single central post.
  function samples(p,visit){
@@ -251,7 +277,13 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals){
   // the raised tip is still nearly twice the contact tolerance in the air.
   const patch=round?.0015:.023
   const solids=scenery(b,m),rails=b.region?.stock.slice()||[]
-  const obstacles=[],bases=new Map(),bottom=g.bottom(poses)
+  if(b.sampled!==poses){
+   b.sampled=poses;b.feet=footprint(poses)
+   b.bottom=g.bottom(b.feet)
+   b.ceiling=Math.max(...b.feet.map(p=>mid(p)[2]+bounds(p).extent(up)))
+  }
+  const obstacles=[],bases=new Map(),bottom=b.bottom
+  let activeSupport=false
   // Only a lower body can support a higher body. Rank whole assemblies,
   // never individual rows. This makes the contact graph acyclic even
   // when several interleaved walls wake up on the same simulation step.
@@ -260,9 +292,15 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals){
    const q=other.pose
    if(Math.abs(q[0]-b.center[0])>25+Math.sqrt(b.inertia)||Math.abs(q[1]-b.center[1])>25+Math.sqrt(b.inertia))continue
    rails.push(q)
+   // Same vertical rejection as the point tests, before expanding
+   // another assembly to compute its lowest member.
+   if(bottom>Math.max(q[2],q[5])+q[6]+.25||b.ceiling<Math.min(q[2],q[5])-q[6]-.22)continue
    const key=other.group||other
    if(!bases.has(key))bases.set(key,g.bottom(shop.parts(other).map(v=>v.pose)))
-   if(bases.get(key)<bottom-.001)obstacles.push(q)
+   if(bases.get(key)<bottom-.001){
+    obstacles.push(q)
+    if(active.has(key))activeSupport=true
+   }
   }
   // An interior seam cannot act as a foot. At an actual contact check
   // whether another piece in this body already fills the space below it.
@@ -307,7 +345,7 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals){
    gap=Math.min(gap,d)
    if(d<=gap+.025)contacts.push({p,d,supported})
   }
-  for(const p of poses)samples(p,v=>test(v,p))
+  for(const p of b.feet)samples(p,v=>test(v,p))
   if(inspect){
    const feet=contacts.filter(a=>a.d<=gap+patch).map(a=>a.p)
    if(!feet.length)return
@@ -384,7 +422,10 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals){
    vel[0]=a*along[0]+r*across[0];vel[1]=a*along[1]+r*across[1];vel[2]=0
    const speed=Math.hypot(vel[0],vel[1])
    if(speed>10){vel[0]*=10/speed;vel[1]*=10/speed}
-   delta=[vel[0]*dt,vel[1]*dt,-gap]
+   // The contact ray is inset by .2 mm to reject grazing edges. Do
+   // not turn that inset into vertical motion and another journal edit
+   // on every seated course. The journal itself resolves millimetres.
+   delta=[vel[0]*dt,vel[1]*dt,wood&&Math.abs(gap)<.0005?0:-gap]
   }
   b.yawRate*=landed?.966:.997
   if(Math.abs(b.yawRate)<.003)b.yawRate=0
@@ -399,13 +440,22 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals){
   if(round&&landed&&!wood)b.spin-=dot(delta,unit(cross(up,span(poses[0]))))/poses[0][6]
   const moving=Math.hypot(...delta)>.0001||angle>0||Math.abs(yaw)*b.radius>.0001
   b.quiet=moving?0:b.quiet+dt
-  if(!moving)return
+  if(!moving){
+   // A newly seated assembly at rest on static supports needs no more
+   // identical solves. A moved support, storm or terrain edit wakes it.
+   if(landed&&!activeSupport&&!wind&&!b.changed&&!b.omega&&!b.yawRate&&
+      (poses.length>1||poses[0][12])&&vel.every(v=>!v))b.quiet=.23
+   return
+  }
   // Follow lost contacts up a stack. A deck can move off a post which
   // was itself resting on a different piece. Test the entire former span.
   if(!b.changed)for(const other of beams.values()){
    if(!valid(other)||active.has(other.group||other))continue
    const q=other.pose
-   if(poses.some(p=>mid(q)[2]>=mid(p)[2]&&g.touching(p,q,.035)))wake(other)
+   if(poses.some(p=>{
+    const r=p[6]+(p[12]||0)+q[6]+(q[12]||0)+.035
+    return q[2]+q[5]>=p[2]+p[5]&&Math.min(q[2],q[5])<=Math.max(p[2],p[5])+r&&g.touching(p,q,.035)
+   }))wake(other)
   }
   const dest=add(pivot,delta)
   b.axes=b.axes.map(rotation)

@@ -1,6 +1,12 @@
 # No Man’s Craft
 
-## Start here · Build 207
+## Start here · Build 208
+
+- With the axe or saw, aim at a stacked wall and choose Doorway or Window. D-pad Down opens the first available project. Square or X cycles projects. Slide the preview with left and right or move the window one course with up and down. Confirm explicitly. Action 31 records the shape, offsets and ordered addresses of the cut rows. Action 10 keeps the original doorway replay for existing saves.
+- Wall detection follows the local frame through stacked copies. Each cut preserves the surviving bevels and joints within each original assembly. See `source/test-miter-fit.mjs`, `source/test-cabin.mjs`, `source/test-world-files.mjs` and `source/test-crew.mjs`.
+- The physics solver caches the exposed underside of contiguous matching courses while a rigid body keeps its pose. Individual members still determine weight, inertia, impact and selection. `source/test-gravity.mjs` compares terrain queries for 8- and 128-piece frames and a gap. The miter test checks the journal only grows once per seated layer.
+
+## Build 207
 
 - Walk straight into an awake wild herd. Individuals take separate breaks and respond to approaching footsteps. Moving the camera alone should leave them undisturbed. A direct hit triggers a response even with witness reactions, hearing and impact physics disabled. Run `node source/test-herd-approach.mjs` for the walking and camera checks.
 - Sweep the axe across a joined ladder, clear ground and loose pieces. Tool actions settle after 110 ms and stay in place for a 220 ms gap. Dimmed controls ignore input. A tool change clears them. The crosshair, keyboard and controller still act on the current target.

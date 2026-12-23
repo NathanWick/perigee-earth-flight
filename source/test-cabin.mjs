@@ -85,6 +85,24 @@ aim(0,y,1.26);game.kit.padBuild('house');frame(.045)
 assert.match(text(),/Doorway/)
 game.kit.padBuild('join');rest();verify(exact.filter(([,p])=>p[2]<2.9))
 console.log('Exact resources and controller shortcuts passed')
+// The same preset works on a round-log room. Preserve its sill and
+// header and verify the opposite wall stays intact.
+restore(before)
+aim(0,y,1.26);tap('window')
+assert.match(text(),/1.28 × 1.08/)
+tap('joinPlace');rest()
+restore(new Map(data))
+aim(0,y,1.26)
+assert(!game.kit.target?.wood)
+aim(1.07,y,1.26)
+const withWindow=new Map([...game.kit.target.wood.group].map(t=>[t.key,t.pose]))
+assert.equal(withWindow.size,45)
+for(const [key,pose] of exact)assert.deepEqual(withWindow.get(key),pose)
+for(const z of [.54,1.98]){
+ aim(0,y,z)
+ close(game.kit.target.wood.pose[1],y)
+}
+console.log('Round-log window, sill, header and replay passed')
 // A custom cut in a finished room must leave every other member intact.
 restore(before)
 aim(0,y,1.26)

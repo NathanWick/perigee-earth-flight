@@ -56,6 +56,7 @@ function describeEdit({op,at,mine},i){
  }else if(k===234){
   pos=at
   label=['Bind','Separate','Crosscut','Move','Place','Hinge','Rotate','Copy','Harvest','Wall set','Doorway','Roof','Point join','Detach','Anchor','Cut one','Mill','Mount torch','Fit rail','Fit beam','Copy one','Store log','Retrieve log','Fit wall','Bind all','Fit ends','Furniture','Cut section','Name sign'][z[0]]
+  if(z[0]===31)label=z[1]?'Window':'Doorway'
   if([3,6,7,20,25].includes(z[0]))pos=[z[1]/1000,z[2]/1000]
   if(z[0]===4)pos=[z[5]/1000,z[6]/1000]
   if(z[0]===8){kind='Removed';pos=[x+.5,y+.5].map(u=>u*(z[1]?9:3))}

@@ -92,3 +92,24 @@ for(const reverse of [true,false]){
  assert(Math.abs(base-.18)<.01&&Math.abs(upper-2.19)<.01,'Vertical stack '+[base,upper])
 }
 console.log('Overlapping assemblies cannot lift each other. Dropped walls settle on the upper course.')
+
+// Count terrain calls instead of asserting a machine-dependent frame
+// time. A square has four bearing runs regardless of how high it gets.
+function frame(rows,missing=false){
+ const poses=[]
+ for(let i=0;i<rows;i++)for(let face=0;face<4;face++){
+  if(missing&&i===1&&!face)continue
+  const z=.065+.13*i
+  const xy=[[1,0],[0,1],[-1,0],[0,-1]],[x,y]=xy[face]
+  poses.push([-1.5*x+1.32*y,-1.5*y-1.32*x,z,1.5*x+1.32*y,1.5*y-1.32*x,z,.18,0,4,-y,x,0,.065,58])
+ }
+ let calls=0
+ const result=simulate(poses,()=>{calls++;return 0},60)
+ assert(result.sleeping)
+ assert.equal(result.moves.length,0)
+ return calls
+}
+const low=frame(2),high=frame(32)
+assert.equal(high,low,'Buried courses were tested as additional feet')
+assert(frame(32,true)>high,'A gap must break the support run')
+console.log('8 and 128 piece frames use the same',low,'terrain probes. Gaps stay distinct.')
