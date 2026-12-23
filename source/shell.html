@@ -7,20 +7,20 @@
 <title>No Man’s Craft</title>
 <link rel="icon" href="./favicon.svg?v=100">
 <link rel="preload" as="image" href="./no-mans-craft.webp">
-<link rel="stylesheet" href="./app.css?v=142">
+<link rel="stylesheet" href="./app.css?v=285">
 <link rel="stylesheet" href="./camp.css?v=246">
-<link rel="stylesheet" href="./catalog.css?v=271">
+<link rel="stylesheet" href="./catalog.css?v=286">
 <link rel="stylesheet" href="./fieldguide.css?v=110">
 <link rel="stylesheet" href="./flood.css?v=207">
 <link rel="stylesheet" href="./sandbox.css?v=178">
-<link rel="stylesheet" href="./play.css?v=281">
+<link rel="stylesheet" href="./play.css?v=286">
 <link rel="stylesheet" href="./sanctuary.css?v=283">
 <link rel="stylesheet" href="./gallery.css?v=253"><link rel="stylesheet" href="./navigation.css?v=283"><link rel="stylesheet" href="./workbench.css?v=271">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=283">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=286">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin?v=117">
 <link rel="stylesheet" href="./worlds.css?v=237">
 <link rel="stylesheet" href="./fix-desk.css?v=280">
-<link rel="stylesheet" href="./god.css?v=279">
+<link rel="stylesheet" href="./god.css?v=286">
 <link rel="stylesheet" href="./field-guide.css?v=171">
 <link rel="stylesheet" href="./gear.css?v=171">
 <link rel="stylesheet" href="./kits.css?v=283">
@@ -501,7 +501,7 @@
  <small id="mapGuide" class="godGlass"></small>
  <div id="godBar" class="godGlass" hidden>
   <div id="godBreadcrumb"><button id="godParent">‹ Back</button><strong id="godSection">God mode</strong></div>
-  <div id="godLayoutRow"><button id="godLayout" title="Next layout (M or RB while choosing)">Layout</button><button id="godRepeat" hidden>Last</button></div>
+  <div id="godLayoutRow"><button id="godLayout" title="Next layout (M or RB while choosing)">Layout</button><button id="godRepeat" hidden>Last</button><button id="dropUndo" hidden title="Take the last one back (Z)">Undo</button></div>
   <div id="godPath" hidden></div>
   <nav id="godTabs" class="godDial" aria-label="God mode tools">
    <button id="disasters"><svg viewBox="0 0 48 48"><path fill="#ff713e" d="M4 28 28 8l-4 9L45 2 31 32l-2-7-7 16Z"/><circle fill="#ffbe57" cx="16" cy="31" r="13"/><circle fill="#fff6cc" cx="16" cy="31" r="8"/></svg>Disasters</button>
@@ -576,6 +576,7 @@
  </div>
  <div id="basinMeter" class="godGlass" hidden><output id="basinDepth"></output><button id="basinReset">Reset</button></div>
  <output id="godMessage" role="status"></output>
+ <div id="dropGhost" hidden aria-hidden="true"></div>
 </div>
 <div id="eventLive" hidden><output id="eventReadout"></output> <button id="eventStop">Cancel</button></div>
 <section id="tableActions" hidden aria-label="Table actions">
@@ -618,6 +619,20 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
+  <article data-release="286">
+   <h3>Water and fire keep going when you leave</h3>
+   <p>Pour water, walk away and come back: it has run on, just as if you had stayed. A flood far from you used to freeze after two minutes. Floods and fires now follow the clock everywhere, and the game works on far ones only every few seconds.</p>
+   <h3>See an event fade</h3>
+   <p>Every running event has a bar for how much of it is left and says how often it is refreshed. Look in Running events, on the map in God mode, or with the diagnostics tool.</p>
+  </article>
+  <article data-release="285">
+   <h3>See every effect from far above</h3>
+   <p>In God mode, mushroom clouds, smoke, fallout, fires, asteroids, tornadoes and dust storms no longer cut in and out as you zoom. They stay visible all the way up to space, smaller and simpler the farther out you are, and the Clouds button now clears only the weather.</p>
+   <h3>Smoother God mode, and hands of a god</h3>
+   <p>God mode no longer flashes black or cuts to a flat colour. The view, the panels and the hands all fade and glide on the way in, up and out. When you are flying high enough, about 100 m, it opens right where you are without moving the camera.</p>
+   <p>Your own hands burn into a god’s and turn back when you leave. They are part light now, with stars inside, long bright nails and energy that never stops circling. Leave them alone for a few seconds and they show off.</p>
+   <p>Drag any disaster by its icon with a mouse or a finger and drop it where you want it. The icons stay out for the next one, and Undo takes the last one back. Pressing the button or tapping the icon works as before.</p>
+  </article>
   <article data-release="284">
    <h3>A slower view from the ship</h3>
    <p>The Earth and the Moon now pass slowly below while you are inside the ship. A fast ship eases down for the view, and gets its speed back when you return to the helm. Hovering high up drifts much slower too.</p>
@@ -2199,40 +2214,42 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 </dialog>
 <template id="gameFiles">
 <script src="./cinema.js?v=193"></script>
-<script src="./catalog.js?v=267"></script>
+<script src="./catalog.js?v=286"></script>
 <script src="./menu-art.js?v=271"></script>
 <script src="./junctions.js?v=87"></script>
 <script src="./hud-room.js?v=283"></script>
 <script src="./chart.js?v=283"></script>
 <script src="./auto-graphics.js?v=231"></script>
-<script src="./boot.js?v=283"></script>
+<script src="./boot.js?v=286"></script>
 <script src="./astronomy.min.js"></script>
 <script src="./sky-time.js?v=171"></script>
 <script src="./climate.js?v=175"></script>
-<script src="./atmosphere.js?v=275"></script>
+<script src="./atmosphere.js?v=285"></script>
 <script src="./physics.js?v=284"></script>
 <script src="./ocean.js?v=171"></script>
 <script src="./content-registry.js?v=171"></script>
 <script src="./highways.js?v=171"></script>
 <script src="./universe.js?v=283"></script>
-<script src="./regolith.js?v=273"></script><script src="./scene.js?v=282"></script>
+<script src="./regolith.js?v=273"></script><script src="./scene.js?v=285"></script>
 <script src="./wild.js?v=171"></script>
 <script src="./ground-detail.js?v=225"></script>
 <script src="./shadow-maps.js?v=249"></script>
 <script src="./titan-skin.js?v=244"></script>
 <script src="./twister.js?v=250"></script>
 <script src="./haboob.js?v=252"></script>
-<script src="./blast.js?v=283"></script>
+<script src="./blast.js?v=285"></script>
 <script src="./puffs.js?v=268"></script>
+<script src="./far-effects.js?v=285"></script>
 <script src="./metro.js?v=271"></script>
 <script src="./collapse.js?v=271"></script>
 <script src="./boot-dust.js?v=271"></script><script src="./footprints.js?v=271"></script>
- <script src="./alpine.js?v=283"></script>
+ <script src="./alpine.js?v=286"></script>
 <script src="./ecology.js?v=282"></script>
 <script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=232"></script><script src="./field-audio.js?v=216"></script><script src="./blast-audio.js?v=272"></script><script src="./weather-audio.js?v=272"></script>
 <script src="./instruments.js?v=278"></script>
-<script src="./flight.js?v=283"></script>
-<script src="./divine.js?v=232"></script>
+<script src="./flight.js?v=285"></script>
+<script src="./scene-veil.js?v=285"></script>
+<script src="./divine.js?v=285"></script>
 <script src="./lives.js?v=236"></script>
 <script src="./world-bestiary.js?v=191"></script>
 <script src="./tracking.js?v=244"></script>
@@ -2262,14 +2279,14 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./camp.js?v=283"></script>
 <script src="./controller.js?v=283"></script>
 <script src="./admin.js?v=179"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=271"></script><script src="./traffic.js?v=144"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=271"></script><script src="./characters.js?v=283"></script><script src="./marksman.js?v=277"></script><script src="./trail.js?v=283"></script><script src="./giants.js?v=277"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./spawn.js?v=269"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=279"></script><script src="./workbench.js?v=267"></script><script src="./play.js?v=279"></script><script src="./flood.js?v=281"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=282"></script>
+<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=271"></script><script src="./traffic.js?v=144"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=271"></script><script src="./characters.js?v=283"></script><script src="./marksman.js?v=277"></script><script src="./trail.js?v=283"></script><script src="./giants.js?v=277"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./spawn.js?v=269"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=279"></script><script src="./workbench.js?v=267"></script><script src="./play.js?v=286"></script><script src="./flood.js?v=281"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=282"></script>
 <script src="./rest-shapes.js?v=233"></script><script src="./field-items.js?v=283"></script>
 <script src="./submarine.js?v=171"></script>
 <script src="./bodies.js?v=283"></script><script src="./buggy.js?v=283"></script><script src="./parkour.js?v=283"></script><script src="./journeys.js?v=283"></script>
 <script src="./sandbox.js?v=179"></script>
 <script src="./survey.js?v=279"></script>
-<script src="./event-watch.js?v=279"></script>
-<script src="./event-atlas.js?v=283"></script>
+<script src="./event-watch.js?v=286"></script>
+<script src="./event-atlas.js?v=286"></script>
 <script src="./wildlife-clock.js?v=236"></script>
 <script src="./quick-find.js?v=283"></script>
 <script src="./dials.js?v=283"></script>
@@ -2279,11 +2296,11 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./garden.js?v=283"></script>
 <script src="./play-controls.js?v=176"></script>
 <script src="./shockwave.js?v=283"></script>
-<script src="./wildfire.js?v=283"></script>
-<script src="./world-events.js?v=283"></script>
-<script src="./god.js?v=283"></script>
+<script src="./wildfire.js?v=286"></script>
+<script src="./world-events.js?v=285"></script>
+<script src="./god.js?v=285"></script>
 <script src="./quest-film.js?v=238"></script>
-<script src="./lessons.js?v=271"></script>
+<script src="./lessons.js?v=285"></script>
 <script src="./marine-life.js?v=171"></script>
 <script src="./field-guide.js?v=257"></script>
 <script src="./kits.js?v=171"></script>
@@ -2298,7 +2315,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./game-update.js?v=282"></script>
 <script src="./button-labels.js?v=283"></script>
 <script src="./play-time.js?v=282"></script>
-<script src="./fix-desk.js?v=282"></script>
+<script src="./fix-desk.js?v=285"></script>
 </template>
 <script src="./account.js?v=282"></script>
 <script src="./world-vault.js?v=282" onerror="document.getElementById('phase').textContent='World loader unavailable';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script><output id="waterAdvance" role="status" hidden></output>

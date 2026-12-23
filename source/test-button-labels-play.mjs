@@ -36,7 +36,7 @@ const aimed=['eventWatch','eventAdd','eventGround','godApply','farmPlant','fixSp
 // These do the same on every screen, so pressing them once is enough.
 const once=['pause','dialMenu','miniOpen','godSettings','godSitesToggle','godBack','godHome'],pressed=new Set()
 // The choice these step through is kept, so the two ways end one step apart.
-const steppers=['eventSpeed','eventHarm','eventCount','eventOrder','eventRate','eventMap']
+const steppers=['godClouds','eventSpeed','eventHarm','eventCount','eventOrder','eventRate','eventMap']
 const keys={A:0,B:1,X:2,Y:3,LB:4,RB:5,LT:6,RT:7,View:8,Create:8,Start:9,Options:9,L3:10,R3:11,'↑':12,'↓':13,'←':14,'→':15,Touchpad:17,
  '×':0,'○':1,'□':2,'△':3,L1:4,R1:5,L2:6,R2:7}
 

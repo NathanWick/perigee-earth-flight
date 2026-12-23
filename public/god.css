@@ -535,3 +535,23 @@ body.god-view #eventLive:not([hidden]){display:flex;align-items:center;gap:8px;z
  #godView:has(#godBar:not([hidden])) #eventAtlas{display:none!important}
 }
 @media(max-height:540px) and (min-width:746px){#godView #eventAtlas{left:8px;transform:none;bottom:8px;width:min(40vw,330px);max-height:70dvh}#godView #atlasCard{max-height:50dvh}}
+
+/* Nothing in God mode cuts in or out: its panels fade, and so does the HUD. */
+@keyframes godIn{from{opacity:0}}
+#godView>.godGlass{animation:godIn .38s ease-out}
+#godView.leaving>.godGlass{opacity:0;pointer-events:none;transition:opacity .3s}
+#hud{animation:godIn .4s ease-out}
+body.god-view #hud{animation:none}
+
+/* A disaster in the player's hand on its way to the map. */
+#eventTiles button,#eventIcon,#eventWatch{touch-action:none}
+#godView #eventIcon{cursor:grab}
+#godView #eventTiles button{cursor:grab}
+#godView>#dropGhost{position:fixed;left:0;top:0;z-index:5;pointer-events:none;filter:drop-shadow(0 8px 9px #000a)}
+#dropGhost svg{display:block;width:62px;height:62px}
+#dropGhost.bad{opacity:.55}
+#godView.dropping,#godView.dropping *{cursor:grabbing!important}
+#godView>.godGlass{transition:opacity .16s}
+#godView.dropping>.godGlass{opacity:.16;pointer-events:none}
+#godView #dropUndo{background:#4a3420f2;border-color:#ffcf8a66;color:#ffe3bd}
+#godView.leaving>:is(#godTarget,#godPins){opacity:0;transition:opacity .2s}
