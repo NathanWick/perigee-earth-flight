@@ -1,6 +1,11 @@
 # No Man’s Craft
 
-## Start here · Build 261
+## Start here · Build 262
+
+- `public/footprints.js` keeps boot prints for the session, never in saves or rooms. Each print is one texel of a 256 × 256 texture that repeats every 102.4 m: its place in a 0.4 m cell, heading, depth and foot. `bootPrints` in the ground shader draws the boot from those numbers. `step` runs once per game tick from `alpine.footprints`, presses a print at each whole half-turn of `s.stride` (when the footstep is heard) and rechecks one old print, which goes when it is old or when the ground under it changed. `give` sets the depth by material. Far from the village use its `ground()`, because `elevation` rounds there. The software renderer does not draw prints.
+- `cityView.map()` in `public/metro.js` returns early on worlds without a city. It used to throw on the first frame, so the Moon and Mars always fell back to the software renderer.
+
+## Build 261
 
 - The pickaxe plans with `forge.mineTarget()`. The outline (`mineGuide`), the name in the hint and the strike (`mineFace`) all use that one plan, along the camera's sight line in third person. Open ground takes the 50 cm scoop (32). A bank, cave or shaft takes the shovel's rock stamp (33 or 34) through `rockStamp`, so saves did not change.
 - The bank of a trench is part of the height field: one steep triangle between two metre nodes. The ground under the reticle can belong to a column whose centre is already open, so cut the solid column behind it, and the sill at its foot. `gradient` in `public/alpine.js` reads the floor of a hole in a bank, or `slopeStep` pushes the player away from it like a cliff. Run `node source/test-trench-wall.mjs`.
