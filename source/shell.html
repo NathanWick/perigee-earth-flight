@@ -16,7 +16,7 @@
 <link rel="stylesheet" href="./play.css?v=223">
 <link rel="stylesheet" href="./sanctuary.css?v=166">
 <link rel="stylesheet" href="./gallery.css?v=171"><link rel="stylesheet" href="./navigation.css?v=211"><link rel="stylesheet" href="./workbench.css?v=206">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=224">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=225">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin?v=117">
 <link rel="stylesheet" href="./worlds.css?v=223">
 <link rel="stylesheet" href="./god.css?v=220">
@@ -566,6 +566,11 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
+  <article data-release="225">
+   <h3>The ground keeps its look from high up</h3>
+   <p>Flying high or zooming out in God mode now shows the same colors, rooftops, paths and real trees you see up close. The zoo, the city and the racetrack no longer change when you zoom in.</p>
+   <p>Choose how high buildings and trees keep their full shape with <b>Full detail height</b> in Settings, under Graphics. Lower it if the game feels slow.</p>
+  </article>
   <article data-release="224">
    <h3>Any animal on the crafting table</h3>
    <p>Every animal now fits on every table, from a butterfly to a whale. Big ones shrink to fit while they are up there and return to full size on the ground. Hatched animals can be picked up too.</p>
@@ -1621,6 +1626,11 @@
   <input id="treeDetailDistance" type="range" min="70" max="350" step="10" value="250" aria-describedby="treeDetailTip">
   <small id="treeDetailTip">Keep distant branches and trunks detailed. Higher settings may lower FPS.</small>
  </div>
+ <div class="rangeSetting">
+  <label data-icon="peaks" for="detailHeight">Full detail height <output id="detailHeightRead" for="detailHeight"></output></label>
+  <input id="detailHeight" type="range" min="500" max="4500" step="250" value="2000" aria-describedby="detailHeightTip">
+  <small id="detailHeightTip">How high you can fly or zoom out before buildings and trees flatten into the ground picture. Higher settings may lower FPS.</small>
+ </div>
  <div class="rangeSetting" id="shipLightSettings">
   <div class="optionGrid"><button id="beamToggle" data-setting-group="Lighting">Headlight</button><button id="landToggle">Landing lights</button></div>
   <label for="beamFlux">Light output <output id="fluxRead" for="beamFlux"></output></label>
@@ -1708,7 +1718,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./menu-art.js?v=166"></script>
 <script src="./junctions.js?v=87"></script>
 <script src="./chart.js?v=211"></script>
-<script src="./boot.js?v=224"></script>
+<script src="./boot.js?v=225"></script>
 <script src="./astronomy.min.js"></script>
 <script src="./sky-time.js?v=171"></script>
 <script src="./climate.js?v=175"></script>
@@ -1720,7 +1730,8 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./universe.js?v=210"></script>
 <script src="./scene.js?v=193"></script>
 <script src="./wild.js?v=171"></script>
-<script src="./alpine.js?v=221"></script>
+<script src="./ground-detail.js?v=225"></script>
+<script src="./alpine.js?v=225"></script>
 <script src="./ecology.js?v=193"></script>
 <script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=222"></script><script src="./field-audio.js?v=216"></script>
 <script src="./instruments.js?v=221"></script>
@@ -1753,14 +1764,14 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./camp.js?v=224"></script>
 <script src="./controller.js?v=223"></script>
 <script src="./admin.js?v=179"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=177"></script><script src="./traffic.js?v=144"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=171"></script><script src="./trail.js?v=221"></script><script src="./giants.js?v=195"></script><script src="./pacing.js?v=176"></script><script src="./spawn.js?v=207"></script><script src="./profiler.js?v=126"></script><script src="./inertia.js?v=148"></script><script src="./workbench.js?v=208"></script><script src="./play.js?v=223"></script><script src="./flood.js?v=206"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=218"></script>
+<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=177"></script><script src="./traffic.js?v=144"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=171"></script><script src="./trail.js?v=221"></script><script src="./giants.js?v=195"></script><script src="./pacing.js?v=176"></script><script src="./spawn.js?v=207"></script><script src="./profiler.js?v=126"></script><script src="./inertia.js?v=148"></script><script src="./workbench.js?v=208"></script><script src="./play.js?v=225"></script><script src="./flood.js?v=206"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=218"></script>
 <script src="./rest-shapes.js?v=224"></script><script src="./field-items.js?v=224"></script>
 <script src="./submarine.js?v=171"></script>
 <script src="./buggy.js?v=171"></script>
 <script src="./sandbox.js?v=179"></script>
 <script src="./survey.js?v=209"></script>
 <script src="./wildlife-clock.js?v=198"></script>
-<script src="./quick-find.js?v=168"></script>
+<script src="./quick-find.js?v=225"></script>
 <script src="./field-check.js?v=168"></script>
 <script src="./action-dial.js?v=220"></script>
 <script src="./garden.js?v=199"></script>
