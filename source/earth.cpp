@@ -58,6 +58,8 @@ namespace planet {
   id=body;kind=type;tint={r,g,b};
  }
  float ground(float,float);
+ float swell(float,float);
+ bool pitted();
  bool barren(){return id&&kind!=11;}
  // The Moon and Mercury. Nothing hangs between the eye and the ground.
  bool airless(){return id&&(kind==1||kind==3);}
@@ -68,6 +70,7 @@ U stone[DIM*DIM];
 API(rock) U* rock(){return stone;}
 float raw(int i,int j){return relief[((j&mask)<<11)+(i&mask)];}
 #include "relief.h"
+#include "craters.h"
 float cone(float x,float y,float a,float b,float peak,float width){
  return peak*mx(0,1-root(sq(x-a)+sq(y-b))/width);
 }
@@ -859,7 +862,15 @@ template<bool atlas=false> WaterPaint groundPaint(float x,float y,float z,float 
  float soil=land(x,y);
  if(soil==0)return {{seaColor(x,y,fineWater),{},{0,0,1}}};
 
- float gx=(sample(x+4,y)-sample(x-4,y))*.125f,gy=(sample(x,y+4)-sample(x,y-4))*.125f;
+ // WebGL lights every crater of the Moon per pixel, because vertices are too
+ // far apart to hold one in the distance. They carry only the broad swells.
+ const bool swells=!atlas&&gpu&&planet::pitted()&&!sculpt::nearby(x,y)&&!hollows::near(x,y);
+ float gx,gy;
+ if(swells){
+  gx=(planet::swell(x+96,y)-planet::swell(x-96,y))/192;gy=(planet::swell(x,y+96)-planet::swell(x,y-96))/192;
+ }else{
+  gx=(sample(x+4,y)-sample(x-4,y))*.125f;gy=(sample(x,y+4)-sample(x,y-4))*.125f;
+ }
  Habitat b0=habitat(x,y);
  float city=district::weight(x,y);
  if(city>0){
@@ -874,7 +885,15 @@ template<bool atlas=false> WaterPaint groundPaint(float x,float y,float z,float 
  // foundations, channels and the shared collision surface unchanged.
  float relief=sm(.075f,.52f,ab(gx)+ab(gy))*(1-city)*sm(42,150,z);
  // Dust rounds off the small folds of airless ground.
- if(planet::airless()){relief=0;gx*=.45f;gy*=.45f;}
+ if(planet::airless()){
+  relief=0;
+  // An edited spot shows its true slopes. The shader still adds the craters.
+  if(!atlas&&!swells&&gpu&&planet::pitted()){
+   auto pit=[](float a,float b){int i=fl(a/8192),j=fl(b/8192);return craters::relief(i,j,a-8192*i,b-8192*j);};
+   gx-=(pit(x+.6f,y)-pit(x-.6f,y))/1.2f;gy-=(pit(x,y+.6f)-pit(x,y-.6f))/1.2f;
+  }
+  gx*=.45f;gy*=.45f;
+ }
  if(relief>.002f){
   float fold=noise(.032f*x,.032f*y)*.44f;
   gx+=relief*(noise(x*.108f+fold,y*.06f)-.5f)*.32f;
@@ -987,12 +1006,13 @@ template<bool atlas=false> WaterPaint groundPaint(float x,float y,float z,float 
    // Grey dust, darker in the lowlands, lies over rock and ore alike. Only
    // a cut shows what is underneath.
    float low=noise(x*.00041f+7,y*.00041f)*.6f+.4f*noise(x*.0021f,y*.0021f+3);
-   color=mix(rgb(0x77767a),rgb(0xbdbab4),sat(.18f+.62f*low+band*.8f+.16f*b));
+   // No layers by height on the Moon: they would ring every crater.
+   color=mix(rgb(0x77767a),rgb(0xbdbab4),planet::pitted()?sat(.38f+.45f*low):sat(.18f+.62f*low+band*.8f+.16f*b));
    if(dug<=.115f){
     if(material)*material=id;
     V seam=geology::pigment(id,color,x,y,z);
     color=mix(color,seam,id>=geology::Copper&&id<=geology::Quartz?.10f:.6f);
-    float exposure=.86f+.2f*b+.08f*noise(x*.49f,y*.49f);
+    float exposure=planet::pitted()&&gpu?1:.86f+.2f*b+.08f*noise(x*.49f,y*.49f);
     return {{color*(V{.17f,.17f,.18f}*exposure)+V{2,2,3},color*V{1.02f,1.01f,.97f}*exposure,n},soil,0,9999,9999,0};
    }
   }
@@ -1194,6 +1214,13 @@ float planet::ground(float x,float y){
  int i=fl(x/8192),j=fl(y/8192);
  regolith::frame(id,i,j);
  return regolith::relief(x-8192*i,y-8192*j);
+}
+bool planet::pitted(){return id==1&&regolith::cratered;}
+// The Moon without its craters.
+float planet::swell(float x,float y){
+ int i=fl(x/8192),j=fl(y/8192);
+ regolith::frame(id,i,j);
+ return regolith::swell(x-8192*i,y-8192*j);
 }
 Sample samples[11][76][76];
 // Water moves on every tick, but its bed is redrawn a band at a time. While
@@ -1476,7 +1503,7 @@ void terrain(bool streaming=false){
   Ring r={ringPlace(level,morph,grid),lattice[level],0,2*N+1,CAP-270000};
   corner[level]={r.at.cx-N*r.at.step,r.at.cy-N*r.at.step,r.at.step};
   ringNodes(r);
-  if(level>=6&&(!planet::id||planet::airless()))ringShade(r);
+  if(level>=6&&(!planet::id||(planet::airless()&&!(gpu&&planet::pitted()))))ringShade(r);
   ringFaces(r);
  }
  radialTerrain=false;

@@ -41,6 +41,20 @@ function openWorldVault(env){
  // surface's edits and simulation state alongside the player's save.
  const regional=['perigee.plumbing.v1','perigee.cargo.v1','perigee.trip.v1','perigee.atmosphere.v1','perigee.guide.v1','pg10:solo','perigee.bonds.v1','perigee.herd.v1','perigee.loose.v1','perigee.raftMotion.v1','perigee.civicLots','perigee.cityLot','perigee.farmLot','perigee.raceway','perigee.zoo.settled.v1']
  const surfaceId=id=>Number.isInteger(id)&&((id>=0&&id<9)||(id>=100&&id<100+4608*2048*4&&id%4!==0))
+ // The Moon got its craters after some worlds had already dug or built on
+ // it. As with the rivers, streams=1 marks ground that uses today's survey.
+ // Anything placed on the older ground keeps that ground under it.
+ function marked(site){
+  if(!site)return false
+  const list=(key,pick)=>{try{return pick(JSON.parse(site.entries?.[key]||'null'))?.length>0}catch{return true}}
+  return list('pg10:solo',a=>a)||list('perigee.loose.v1',a=>a?.items)||list('perigee.pack.v1',a=>a?.drops)||
+   list('perigee.bonds.v1',a=>a?.homes)||list('perigee.plumbing.v1',a=>a?.sites)||
+   site.runtime?.garden?.plots?.length>0||site.runtime?.vehicles?.length>0
+ }
+ const cratered=row=>{
+  const site=row.groundId===1?row:row.sites?.[1]
+  return site?.streams===1||!marked(site)
+ }
  function mount(row,id){
   const before=row.groundId||0
   if(!surfaceId(id)||id===before)return row
@@ -65,7 +79,7 @@ function openWorldVault(env){
   sites[before]=here;delete sites[id]
   const runtime={...traveller,...next.runtime,driving:false}
   delete runtime.player?.feet
-  return {...row,entries,runtime,water:next.water?.map(decode)||null,streams:next.streams||0,groundId:id,sites}
+  return {...row,entries,runtime,water:next.water?.map(decode)||null,streams:id===1?+cratered(row):next.streams||0,groundId:id,sites}
  }
  function portable(w){
   return JSON.stringify({format:'Perigee',version:1,base:73,groundId:w.groundId,sites:w.sites,streams:w.streams===1?1:0,name:w.name,entries:w.entries,runtime:w.runtime,water:w.water?.map(encode)||null})
@@ -286,6 +300,11 @@ function openWorldVault(env){
  function settle(){
   const pilot=current.runtime?.player
   if(pilot&&!pilot.trip)current=mount(current,pilot.body)
+  if(current.groundId===1&&current.streams!==1&&cratered(current)){
+   current={...current,streams:1}
+   // The remembered height belongs to the older ground.
+   if(current.runtime?.player){current.runtime={...current.runtime,player:{...current.runtime.player}};delete current.runtime.player.feet}
+  }
   entries={...current.entries}
   try{select(current.id)}catch{}
  }
@@ -352,7 +371,7 @@ function openWorldVault(env){
    })
   })
  }
- return {open,carry:()=>env.carry?.(),adopt,select,commit,create,revert,remove,portable,unpack,list:()=>get('list'),get current(){return current},
+ return {open,carry:()=>env.carry?.(),adopt,select,commit,create,revert,remove,portable,unpack,list:()=>get('list'),get current(){return current},get cratered(){return !current||cratered(current)},
   set onChange(fn){change=fn},set active(v){active=v},
   setJournal(list){if(active){journal=list;change?.()}},
   getItem(k){if(k==='pg10:solo')flushJournal();return keys.has(k)?entries[k]??null:read('localStorage',k)},

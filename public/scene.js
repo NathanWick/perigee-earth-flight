@@ -11,6 +11,15 @@ const shaders = {
  uniform vec4 lens; // aspect, full sensor height at unit distance, near, far
  uniform mat3 basis, sky;
  uniform vec3 sun;
+ vec2 deltaGeo(vec3 n){
+  float sl=sin(state.y),cl=cos(state.y);
+  float x=n.z*cl-n.y*sl,y=n.z*sl+n.y*cl;
+  float a=length(vec2(x,n.x));
+  float dl=atan(n.x,x);
+  float dp=atan(y*cl-a*sl,a*cl+y*sl);
+  vec2 close=vec2(n.x/max(.0001,cl),n.y);
+  return mix(close,vec2(dl,dp),smoothstep(.00002,.0004,length(n.xy)));
+ }
  uniform highp sampler2D earthColour;
  uniform float hasColour,hasCover;
  uniform highp sampler2D landSamples;
@@ -501,15 +510,6 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
  out vec2 reliefSlope, floodplain;
  // The difference of two geodetic coordinates, evaluated in the tangent
  // frame to retain the fractional texel when the camera is metres away.
- vec2 deltaGeo(vec3 n){
-  float sl=sin(state.y),cl=cos(state.y);
-  float x=n.z*cl-n.y*sl,y=n.z*sl+n.y*cl;
-  float a=length(vec2(x,n.x));
-  float dl=atan(n.x,x);
-  float dp=atan(y*cl-a*sl,a*cl+y*sl);
-  vec2 close=vec2(n.x/max(.0001,cl),n.y);
-  return mix(close,vec2(dl,dp),smoothstep(.00002,.0004,length(n.xy)));
- }
  float elevation(vec2 point){
   int mask=textureSize(rockMap,0).x-1;
   vec2 q=point*(float(mask+1)/163840.)-.5,t=fract(q);ivec2 i=ivec2(floor(q));
@@ -724,6 +724,7 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
   return layer;
  }
 ${typeof regolith==='undefined'?'':regolith.shader}
+ uniform float lunarHidden;
  void main(){
   vec3 n=normalize(radial),v=normalize(-local);
   float facing=max(0.,dot(n,v));
@@ -792,9 +793,15 @@ ${typeof regolith==='undefined'?'':regolith.shader}
    ${typeof regolith==='undefined'?'':`
    // Smaller craters come up as the survey runs out of detail.
    float blur=mapScale*R;
-   if(blur<7000.){
-    vec3 pit=craters(offset,40960.,4.,blur,.62)+craters(offset+9000.,10240.,16.,blur,.62)
-     +craters(offset+700.,2560.,64.,blur,.6);
+   // Skip what the opaque ground mesh is about to cover.
+   // From the direction itself: coordinates carried across a triangle bend
+   // the rims into a sawtooth.
+   vec2 ray=deltaGeo(n)*R;
+   float narrow=min(length(gx),length(gy))*R;
+   if(blur<7000.&&dot(ray,ray)>=lunarHidden*lunarHidden){
+    vec3 pit=lunarChart.z>=0.?moonRelief(ray,blur,narrow):
+     craters(offset,40960.,4.,blur,.62,1.)+craters(offset+9000.,10240.,16.,blur,.62,1.)
+     +craters(offset+700.,2560.,64.,blur,.6,1.);
     vec2 key=sun.xy/max(.12,sun.z);
     // sun is given at the point below the eye. Close to it that is exact.
     float shade=clamp((1.-dot(pit.xy,key))/sqrt(1.+dot(pit.xy,pit.xy)),.25,1.5);
@@ -1484,7 +1491,7 @@ async function buildRenderer(gl,fixedResolution=false){
   if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog))
   gl.useProgram(prog)
   let loc={}
-  for(let key of ['cloudInverse','regionalPages[0]','changedCount','changed[0]','snowState','terrainTune','hasColour','hasCover','entryHeat','shock','airLayer','enhanced','basis','sun','sky','lens','tile','state','body','center','drive','footprint','deckSamples','deckHeight','cloudTime','chartOrigin','chartHeight','riverCentre[0]','survey','detail32','detail8','weather','world','paint'])loc[key]=gl.getUniformLocation(prog,key)
+  for(let key of ['cloudInverse','regionalPages[0]','changedCount','changed[0]','snowState','terrainTune','hasColour','hasCover','entryHeat','shock','airLayer','enhanced','basis','sun','sky','lens','tile','state','body','center','drive','footprint','deckSamples','deckHeight','cloudTime','chartOrigin','chartHeight','riverCentre[0]','survey','detail32','detail8','weather','world','paint','lunarChart','lunarHidden','pitGrid[0]'])loc[key]=gl.getUniformLocation(prog,key)
   ;['worldMap','basin','rockMap','noiseMap','milky','vapor'].forEach((key,i)=>gl.uniform1i(gl.getUniformLocation(prog,key),i))
   gl.uniform1i(gl.getUniformLocation(prog,'earthColour'),4)
   gl.uniform1i(gl.getUniformLocation(prog,'landSamples'),16)
@@ -1518,6 +1525,7 @@ async function buildRenderer(gl,fixedResolution=false){
  const mobile=earthBoot.state.mobile
  const files=['earth','basin','range','relief','galaxy','vapor']
  // Two in flight, yield between uploads and avoid decoding every large map at once.
+ let pits=null
  let next=0,starAtlas,dayAtlas,coverAtlas,moonAtlas,moonWidth=0,moonLoading=false,moonDetail
  // Only fetch the large lunar dataset when approaching the Moon. Keep
  // the small sky atlas ready throughout, including on a failed fetch.
@@ -1710,12 +1718,18 @@ async function buildRenderer(gl,fixedResolution=false){
    gl.uniformMatrix3fv(loc.basis,false,basis);gl.uniformMatrix3fv(loc.sky,false,sky)
    gl.uniform4fv(loc.world,p.world);gl.uniform3fv(loc.paint,worldRGB(p.body));gl.uniform4fv(loc.weather,p.weather);gl.uniform3fv(loc.sun,p.sun);gl.uniform4f(loc.state,p.h,p.lat,p.lon,p.time)
    gl.uniform4f(loc.lens,aspect,p.fov,solid?.14:Math.max(.07,p.h*.025),solid?500:16000000+p.h)
+   if(loc.lunarChart&&p.body===1){gl.uniform4fv(loc.lunarChart,regolith.chart(p));gl.uniform1f(loc.lunarHidden,typeof alpine!=='undefined'?alpine.solidReach?.(p)||0:0)}
    gl.uniform2f(loc.tile,((p.lon+Math.PI)*R)%163840,((p.lat+Math.PI*.5)*R)%163840)
   }
   gl.clear(gl.DEPTH_BUFFER_BIT)
   gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE)
   const pose=hullPose(p,aspect)
   set(earth)
+  // The craters are drawn into their maps just before the globe needs them.
+  if(p.body===1&&typeof regolith!=='undefined'){
+   pits??=regolith.maps(gl,[8,32,128,512,2048],6,mobile?512:1024)||{}
+   if(pits.update){pits.update(p,p.h*p.fov/gl.canvas.height);gl.uniform4fv(earth.loc['pitGrid[0]'],pits.grid)}
+  }
   // Earth and Moon use the same sampler slot, in mutually exclusive passes.
   if(p.body===1||typeof s!=='undefined'&&s?.trip?.to===1)requestMoon()
   const moonSource=moonDetail||(typeof lunarSky!=='undefined'&&lunarSky.atlas)
@@ -1774,6 +1788,8 @@ async function buildRenderer(gl,fixedResolution=false){
    if(placement.length)gl.uniform4fv(earth.loc['changed[0]'],placement)
   }
   gl.uniform1f(earth.loc.footprint,showHull&&!p.walk?pose.center[2]*Math.cos(p.pitch)+pose.center[1]*Math.sin(p.pitch):0)
+  // Last, because the river charts claim the same slot every frame.
+  if(p.body===1)pits?.bind?.()
   gl.bindVertexArray(globeVAO);if(typeof costScope!=='undefined'&&costScope.on)costScope.space(gl,'Planet / clouds',()=>gl.drawElements(gl.TRIANGLES,grid.ix.length,gl.UNSIGNED_SHORT,0));else gl.drawElements(gl.TRIANGLES,grid.ix.length,gl.UNSIGNED_SHORT,0)
   gl.bindVertexArray(null);gl.disable(gl.CULL_FACE)
   gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,starAtlas)

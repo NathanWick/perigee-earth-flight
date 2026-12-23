@@ -2,7 +2,9 @@
 // and nested meshes address the same points on either side of a rebase.
 namespace regolith {
 bool active=false;
-int bx,by,kind;
+// A Moon that was dug or built on before it had craters keeps its old ground.
+bool cratered=true;
+int bx,by,kind,column,row;
 U world;
 V pigment;
 // Add the tile offset only to integer noise addresses. Interpolation
@@ -19,7 +21,15 @@ float ridge(float a,float b,int f){
  float m=field(a+warp*.6f/f,b+.4f*warp/f,f);
  return sq(1-ab(2*m-1));
 }
+// The Moon has no folded mountains or terraces. Impacts shape its ground,
+// over broad swells. The lift keeps every crater floor above zero.
+float swell(float x,float y){
+ float a=x/8192,b=y/8192;
+ return 1600+210*field(a,b,1)+75*field(a,b,6)+7*field(a,b,24)+
+     1.3f*field(a,b,96)+.3f*field(a,b,384)+.1f*field(a,b,1536);
+}
 float relief(float x,float y){
+ if(world==1&&cratered)return swell(x,y)+craters::relief(column,row,x,y);
  float a=x/8192,b=y/8192;
  float range=ridge(a,b,2);
  float bench=sm(.32f,.78f,field(a,b,6));
@@ -33,10 +43,11 @@ float floorAt(float x,float y){
  return a+mn(u,v)*(relief(i+1,j+1)-a)+ab(u-v)*(relief(i+(u>=v),j+(v>u))-a);
 }
 void frame(U id,int east,int north){
- world=id;
+ world=id;column=east;row=north;
  bx=east+int(hash(id)&2047);
  by=north+int(hash(id+197)&2047);
 }
+API(moonGround) void moonGround(int craters){cratered=craters;}
 API(otherFloor) float floor(U id,int east,int north,float x,float y){
  frame(id,east,north);return floorAt(x,y);
 }

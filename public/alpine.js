@@ -198,6 +198,8 @@ const alpine=(()=>{
  // Stars and the globe itself fill the sky of a world without air. The flight
  // renderer draws both behind this one, so leave its sky out here.
  const openSky=p=>!!renderer&&!!m&&!!p.body&&p.body===(globalThis.groundId||0)&&(kind(p.body)===1||kind(p.body)===3)&&typeof gpuRender!=='undefined'&&!!gpuRender&&!earthBoot.state.mobile&&!p.mapPose&&!p.godSurvey
+ // How far the ground hides the globe below it completely, in chart metres.
+ const solidReach=p=>openSky(p)&&weight(p)===1&&m.surfaceHorizon?.45/Math.max(1e-6,new Float32Array(m.memory.buffer,m.surfaceHorizon(),4)[3]):0
  // From high up the ground is as dark as the same place on the globe, so
  // dark seas stay dark on the way down. On foot it is a little brighter.
  function groundTone(p){
@@ -876,7 +878,7 @@ const alpine=(()=>{
      // Everything below is painted from surveys of the Earth: its cliffs,
      // valleys, rivers and streets. No other planet may wear them.
      if(offworld.x>0.){
-      ${typeof regolith==='undefined'?'':'if(offworld.y>0.)col=airlessGround(col,world.xy,fieldPhase+vec2(delta.x/chartEast,delta.y),vec2(delta.x/chartEast,delta.y),dist,sunSlope,clamp((solarRay.z+.03)/.13,0.,1.))*offworld.z;'}
+      ${typeof regolith==='undefined'?'':'if(offworld.y>0.||offworld.x>1.5)col=airlessGround(col,offworld.x-1.,world.xy,fieldPhase+vec2(delta.x/chartEast,delta.y),vec2(delta.x/chartEast,delta.y),dist,sunSlope,clamp((solarRay.z+.03)/.13,0.,1.))*offworld.z;'}
      }else{
      if(world.x< -1800.&&world.x> -5400.&&abs(world.y)<1800.&&world.z>28.&&dist<1100.){
       float b=world.z+.031*world.x+1.6*sin(.047*world.y)+.24*sin(.31*world.x+.16*world.y);
@@ -1305,9 +1307,10 @@ const alpine=(()=>{
   const rimStep=loc('rimStep'),rimInk=loc('rimInk')
   const lamp=new Float32Array(m.memory.buffer,m.caveGlow(),3)
   const handoff=loc('handoff'),horizon=loc('surfaceHorizon')
+  let pitsMoved=false
   const skyline=new Float32Array(m.memory.buffer,m.surfaceHorizon(),4)
   const giantLoc=loc('titan[0]'),titan=new Float32Array(48),boneLoc=loc('titanBone[0]'),bones=new Float32Array(m.memory.buffer,m.boneData(),192),mistLoc=loc('titanMist[0]'),mists=new Float32Array(12),shadeLoc=loc('titanShade[0]'),shadesLoc=loc('titanShades'),shades=new Float32Array(32),footing=new Float32Array(m.memory.buffer,m.footData(),48),actors=new Float32Array(m.memory.buffer,m.giantBuffer(),192)
-  const chartScaleLoc=loc('chartEast'),terrain=loc('terrain'),focal=loc('focal'),camera=loc('camera'),axes=loc('axes'),rain=loc('wet'),airLayer=loc('airLayer'),offworld=loc('offworld'),clarity=loc('clarity')
+  const chartScaleLoc=loc('chartEast'),terrain=loc('terrain'),focal=loc('focal'),camera=loc('camera'),axes=loc('axes'),rain=loc('wet'),airLayer=loc('airLayer'),offworld=loc('offworld'),lunarChart=loc('lunarChart'),pitGrid=loc('pitGrid[0]'),pits=globalThis.groundId===1&&typeof regolith!=='undefined'?regolith.maps(gl,[1,4,16,64,256],5,mobile?512:1024):null,clarity=loc('clarity')
   const truckFrame=loc('truckFrame'),truckOffset=loc('truckOffset')
   const slope=loc('sunSlope'),ambient=loc('ambient'),lightVectors=loc('emitters[0]'),hearth=loc('hearth[0]'),nFire=loc('fireCount'),lights=new Float32Array(64)
   const vao=gl.createVertexArray();gl.bindVertexArray(vao)
@@ -1595,7 +1598,7 @@ const alpine=(()=>{
    const fresh=[2,3,4].some(i=>spans[2*i]>=0)||!!farSpans?.some((v,i)=>i>3&&!(i&1)&&v>=0)
    for(let i=0;i<layers.length;i++)receive(i,x,y,scale)
    shade(x,y,p,scale,layers,fresh)
-   let dirty=received||lastHull!==parked[0]||lastVersion!==lastShadow||lastX!==x||lastY!==y||lastZ!==config[123]
+   let dirty=received||pitsMoved||lastHull!==parked[0]||lastVersion!==lastShadow||lastX!==x||lastY!==y||lastZ!==config[123]
    if(overhead.active){
     if(page.shadow!==lastShadow||page.soil!==markSoil||config[192]||config[188]||config[255]||config[245]>.005)dirty=true
     page.shadow=lastShadow;page.soil=markSoil
@@ -1891,7 +1894,9 @@ const alpine=(()=>{
    gl.uniform1f(chartScaleLoc,chartScale(p))
    gl.uniform1f(clarity,p.shipView?smooth(100,1600,p.h):0)
    gl.uniform1f(rain,p.weather[1]);gl.uniform1f(airLayer,p.godSurvey||openSky(p)?-1:+(p.aerial!==false))
-   gl.uniform3f(offworld,globalThis.groundId?1:0,openSky(p)?1:0,groundTone(p))
+   gl.uniform3f(offworld,globalThis.groundId===1&&typeof regolith!=='undefined'&&regolith.moon?2:globalThis.groundId?1:0,openSky(p)?1:0,groundTone(p))
+   if(globalThis.groundId===1&&typeof regolith!=='undefined')gl.uniform4fv(lunarChart,regolith.chart(p))
+   if(pits){pitsMoved=pits.update(p,p.h*p.fov/h);pits.bind();gl.uniform4fv(pitGrid,pits.grid)}
    gl.uniform4f(caveLight,lamp[0],lamp[1],lamp[2],m.caveStrength())
    gl.uniform2f(immersion,p.diveView?-1:p.swim?Math.max(0,p.dive+p.h-config[2]):0,config[3])
    gl.uniform3f(solarRay,config[171],config[172],config[173])
@@ -3134,5 +3139,5 @@ const alpine=(()=>{
     return z<=q.feet+.91&&m.ceiling(a,b,z)>Math.max(z,q.feet)+1.8
    }
    return !m.modified(Math.floor(a),Math.floor(b))&&m.terrainLevel(a,b)-m.terrainLevel(x,y)<.9
-  },shore:q=>m?.shoreDistance(...local(q))??9999,region:q=>m?.region(...local(q))||0,weight,openSky,boom,clearance,init,present,spaceCamera,surfaceCrew,suitLayer,deflect,get accelerated(){return !!renderer}}
+  },shore:q=>m?.shoreDistance(...local(q))??9999,region:q=>m?.region(...local(q))||0,weight,openSky,solidReach,boom,clearance,init,present,spaceCamera,surfaceCrew,suitLayer,deflect,get accelerated(){return !!renderer}}
 })()
