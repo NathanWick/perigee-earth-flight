@@ -271,6 +271,8 @@ globalThis.garden=(()=>{
   }
   center()
   if(walking)trail.refreshBelt?.()
+  // The dial's Back button names its key, and B has another job in here.
+  else if(showing)globalThis.godMode?.guide?.()
  }
  function center(){
   const hoe=tilling&&page<0
