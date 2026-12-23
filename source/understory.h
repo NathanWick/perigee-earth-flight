@@ -334,6 +334,9 @@ void stone(V o,float size,U id,float snow){
   last=foot;rim=high;
  }
 }
+}
+namespace hollows {void nodule(V at,V out,float r,int kind,U seed,bool close);}
+namespace woodland {
 void fern(V o,float size,U id,V color){
  for(int i=0;i<8;i++){
   float a=i*2.4f+id%71;
@@ -384,7 +387,12 @@ API(harvestBrush) void harvestBrush(int i,int j,int layer){
  ++clearedCount;site={i,j,layer+1};
  stored=false;++brushStamp;
 }
-struct Patch {U id;float x,y,z,size;bool rock;};
+struct Patch {U id;float x,y,z,size;bool rock;int ore=0;};
+// About one loose rock in ten carries a single copper, iron or quartz ore.
+// It is the same rock at the same address, so where it lies, whether it has
+// been cleared and what it blocks all stay as they were.
+int loneOre(U id){return rand1(id+1187)<.1f?1+int(hash(id^0x5e11au)%3):0;}
+API(rockOre) int rockOre(int x,int y,int layer){return layer?0:loneOre(hash(seed(x,y)^0x735389u));}
 // The coarse terrain ring bridges a cave even where its faces are cut
 // out. Props there would float over the opening. Share the support check
 // across rendering, harvesting and collision for both sizes of brush.
@@ -423,7 +431,7 @@ bool patchAt(int x,int y,int layer,Patch& out,float range,float cx,float cy,bool
   if(builtOver(a,b,rock))return false;
   if(!rock&&(rand1(id+8)>.95f*grove+.33f*patch-.09f||dryland(a,b)>.56f))return false;
 
- out={id,a,b,z,.36f+.82f*rand1(id+3),rock};
+ out={id,a,b,z,.36f+.82f*rand1(id+3),rock,rock?loneOre(id):0};
  if(!rock)out.size*=succession::plant(id,a,b,1)*succession::shoots(a,b,z,succession::Shrub);
  return out.size>=.005f;
 }
@@ -436,7 +444,7 @@ API(brushNear) float* brushNear(float x,float y){
    Patch p;
    if(!patchAt(i,j,layer,p,5,x,y,false))continue;
    float* v=nearbyBrush+1+8*n++;
-   v[0]=i;v[1]=j;v[2]=layer;v[3]=p.x;v[4]=p.y;v[5]=groundAt(p.x,p.y);v[6]=p.size;v[7]=p.rock;
+   v[0]=i;v[1]=j;v[2]=layer;v[3]=p.x;v[4]=p.y;v[5]=groundAt(p.x,p.y);v[6]=p.size;v[7]=p.rock?1+p.ore:0;
   }
  }
  nearbyBrush[0]=n;
@@ -471,6 +479,11 @@ void floor(){
   if(site.rock){
    stone(origin,size,id,snow);
    stone(origin+axisX*(size*.87f),size*.45f,id+9,snow);
+   if(site.ore){
+    V out=norm(axisZ+axisX*(.3f*rand1(id+31)-.15f)+axisY*(.3f*rand1(id+32)-.15f));
+    float r=mx(.36f*size,mn(.17f,size));
+    hollows::nodule(origin+V{.1f,-.06f,.57f}*size,out,r,site.ore-1,id+5,d<24);
+   }
   }else if(id%3==0||.36f+.82f*rand1(id+3)<.54f){
    V leaf=mix(rgb(0x70a93b),rgb(0x28614c),snow);
    fern(origin,size,id,succession::foliage(leaf,id,a,b,site.z,succession::Shrub));

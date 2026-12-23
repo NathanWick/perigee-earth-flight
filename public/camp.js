@@ -526,7 +526,7 @@ const fieldcraft=(()=>{
   const eye=c[21]+p.h
   let best=Infinity
   for(let k=0;k<sites[0];k++){
-   const n=k*8+1,rock=!!sites[n+7]
+   const n=k*8+1,rock=!!sites[n+7],ore=Math.max(0,sites[n+7]-1)
    const a=sites[n+3],b=sites[n+4],size=sites[n+6],z=sites[n+5]+size*(rock?.2:.36)
    const d=Math.hypot(a-x,b-y,z-c[21])
    if(d>(pick&&rock?4.5:3.2)||size<.05)continue
@@ -540,7 +540,7 @@ const fieldcraft=(()=>{
    for(let r=.18;r<t-radius;r+=.15)if(m.torchSolid(x+off[0]+r*u,y+off[1]+r*v,eye+off[2]+r*w)){blocked=true;break}
    if(blocked)continue
    const i=sites[n],j=sites[n+1],layer=sites[n+2]
-   brush={i,j,layer,rock,size,brush:true,x:a,y:b,key:'site'+[i,j,layer],point:[a,b,z],d,f:1,hits:0,need:1}
+   brush={i,j,layer,rock,ore,size,brush:true,x:a,y:b,key:'site'+[i,j,layer],point:[a,b,z],d,f:1,hits:0,need:1}
    best=score
   }
   siteHint=brush
@@ -551,14 +551,15 @@ const fieldcraft=(()=>{
   }
  }
  function collectBrush(plant,op){
-  const item=plant?'kindling':'stone'
+  const ore=!plant&&op&&m.rockOre?.(op[1],op[2],op[3][1])||0
+  const item=plant?'kindling':ore?minerals[ore]:'stone'
   const key=op&&[scope(),'site',op[1],op[2],op[3][1]].join('/')
   if(key&&dugSamples.has(key))return
   const gem=!plant&&key?gemFind(key,'rock'):null
   if(key)dugSamples.set(key,[op[0],item,gem])
   goods[item]++
   save()
-  notify(plant?'Bush cleared · +1 kindling':'Rock mined · +1 stone'+(gem?' · +1 '+gem:''))
+  notify(plant?'Bush cleared · +1 kindling':(ore?terrainNames[ore]+' mined · +1 '+item:'Rock mined · +1 stone')+(gem?' · +1 '+gem:''))
  }
  const lodeLeft=t=>{
   let n=0
@@ -604,7 +605,7 @@ const fieldcraft=(()=>{
     brush=siteHint
     if(!rock)tree=brush
    }
-   return {hand:rock?5:0,name:rock?'Rock':'Bush',verb:rock?'Mine':'Clear'}
+   return {hand:rock?5:0,name:siteHint.ore?terrainNames[siteHint.ore]:rock?'Rock':'Bush',verb:rock?'Mine':'Clear'}
   }
   // Terrain picking is only necessary on a deliberate press.
   if(!commit)return
@@ -615,8 +616,9 @@ const fieldcraft=(()=>{
  function clearSite(hit){
   if(brush?.key!==hit.key)return notify('Aim at the same '+(hit.rock?'rock':'bush'))
   if(!forge.campEdit(hit.i,hit.j,[8,hit.layer,hit.rock?0:1],234))return
-  globalThis.instruments?.hit(hit.point,hit.rock?4:5)
-  if(hit.rock)debris={a:hit.x-.5,b:hit.y-.5,z:hit.point[2],kind:2,time:s.time}
+  globalThis.instruments?.hit(hit.point,hit.ore||(hit.rock?4:5))
+  if(hit.rock)debris={a:hit.x-.5,b:hit.y-.5,z:hit.point[2],kind:hit.ore||2,time:s.time}
+  if(audio&&hit.ore)trailSound('ore',[1,1,.84,1.22][hit.ore])
   if(audio)trailSound(hit.rock?'shatter':'chop',hit.rock?1.08:1.3)
   brush=tree=null
  }
@@ -647,7 +649,7 @@ const fieldcraft=(()=>{
   if(!eligible()||!m||panel||paused)return ''
   const [x,y]=alpine.local(s)
   const close=vein(x,y,Math.sin(s.yaw),Math.cos(s.yaw))
-  if(brush?.rock)return 'Stone · Loose rock'
+  if(brush?.rock)return brush.ore?terrainNames[brush.ore]+' · Single ore':'Stone · Loose rock'
   if(close)return terrainNames[close.kind]+' · Deposit · '+close.left+' of '+close.total+' left'
   const t=inspect(limit)
   if(probe){
@@ -3687,7 +3689,7 @@ const fieldcraft=(()=>{
   return result
  }
  function gatherLoose(hit){
-  if(!hit||hit!==siteHint||!forge.campEdit(hit.i,hit.j,[8,hit.layer,hit.rock?0:1],234))return false
+  if(!hit||hit.ore||hit!==siteHint||!forge.campEdit(hit.i,hit.j,[8,hit.layer,hit.rock?0:1],234))return false
   const k=hit.rock?'stone':'kindling'
   goods[k]=Math.max(0,goods[k]-1)
   siteHint=brush=tree=null;save()
