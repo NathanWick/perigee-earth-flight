@@ -20,11 +20,13 @@ function filmPoint(shot,part,u,angle,side,reach=1){
 // Try the whole move from every side. `blocked` says whether the camera
 // would be inside something and `hidden` whether the target is covered.
 // `reach` shortens the glide where buildings leave no room for a long one.
-function filmPlan(shot,focus,{floor,blocked,hidden,trees,light,behind}){
+function filmPlan(shot,focus,{floor,blocked,hidden,trees,light,behind,wall}){
  let best=null
- for(const reach of [1,.55])for(let i=0;i<20;i++)for(const side of [-1,1]){
+ // A high move can look over a ledge into a canyon.
+ const high={...shot,rise:shot.rise.map(v=>v*1.7),lift:shot.lift*2.2},low=shot
+ for(const [shot,reach,extra] of [[low,1,0],[low,.55,1.5],...(wall?[[high,1,1]]:[])])for(let i=0;i<20;i++)for(const side of [-1,1]){
   const angle=i*Math.PI/10
-  let cost=reach<1?1.5:0,left=21
+  let cost=extra,left=21
   // No later sample can earn back more than half a point.
   sweep:for(const part of [1,0]){
    const n=part?8:13
@@ -36,12 +38,14 @@ function filmPlan(shot,focus,{floor,blocked,hidden,trees,light,behind}){
     if(hidden(x,y,z))cost+=part?4:.6+2.4*u*u
     // A steep look down hides the setting, so prefer gentler ground.
     cost+=.7*Math.max(0,(z-focus.z)/Math.hypot(p.x,p.y)-.75)
+    // A slope that fills the frame behind the target hides the landscape.
+    if(wall)cost+=1.6*wall(x,y,z)
     if(!part)cost-=.16*Math.min(2,trees?.(x,y)||0)
     if(light)cost-=.11*(Math.sin(p.a)*light[0]+Math.cos(p.a)*light[1])
     if(behind)cost+=.9*(1+(Math.sin(p.a)*behind[0]+Math.cos(p.a)*behind[1]))
    }
   }
-  if(!best||cost<best.cost)best={angle,side,reach,cost}
+  if(!best||cost<best.cost)best={angle,side,reach,cost,shot}
  }
  return best
 }
@@ -160,13 +164,22 @@ globalThis.questFilm=(()=>{
   }
   return false
  }
+ // How far the ground behind the target rises above the lens, 0–1.
+ function wall(x,y,z,f){
+  const dx=f.x-x,dy=f.y-y,d=Math.hypot(dx,dy)||1
+  let rise=0
+  for(const far of [12,30,60,110])rise=Math.max(rise,(mesh().terrainLevel(f.x+dx/d*far,f.y+dy/d*far)-z)/(d+far))
+  return Math.min(1,rise*2.5)
+ }
  const floor=(x,y)=>film.target.kind==='wreck'?mesh().oceanFloor(x,y):mesh().terrainLevel(x,y)
  function plan(){
   const m=mesh(),f=film.focus=focusPoint(),{kind,radius=8,behind}=film.target
   film.shot=(film.animal||kind!=='animal'?filmShots[kind]:filmShots.water)(film.size||1,radius)
   const sun=view(s).sun,flat=Math.hypot(sun[0],sun[1])
   film.path=filmPlan(film.shot,f,{floor,blocked:(x,y,z)=>blocked(x,y,z),hidden:(x,y,z)=>hidden(x,y,z,f),behind,
+   wall:kind==='place'?(x,y,z)=>wall(x,y,z,f):null,
    trees:kind==='wreck'?null:(x,y)=>m.petTrunk(x,y,6),light:sun[2]>-.05&&flat>.05?[sun[0]/flat,sun[1]/flat]:null})
+  film.shot=film.path.shot
   film.part=film.still?1:0;film.shotTime=0;film.lift=null;film.boom=1
   return film.path
  }
