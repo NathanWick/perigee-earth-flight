@@ -4941,7 +4941,7 @@ const fieldcraft=(()=>{
  $('toolRack').append(controls)
  const usePrompt=document.createElement('button')
  usePrompt.id='objectUse';usePrompt.hidden=true
- usePrompt.onclick=()=>beamKey('Enter')
+ usePrompt.onclick=()=>!usePrompt.inert&&beamKey('Enter')
  $('controlDock').append(usePrompt)
  let lastTools='',outOfView=false
  // A tap clears one target. A held stroke also samples between frames.
@@ -5561,7 +5561,7 @@ const fieldcraft=(()=>{
   }
   if(!adjust(key,precision))beamKey(key,key==='KeyF'&&focus?.placed)
  }
- controls.onclick=e=>buildAction(e.target.closest('button')?.dataset.key)
+ controls.onclick=e=>!controls.inert&&buildAction(e.target.closest('button')?.dataset.key)
  // Lifting always uses the intact assembly, even with single-piece cuts
  // selected. Use focus here as passive tools don't populate the axe target.
  function moveGroupSize(){
@@ -5699,18 +5699,27 @@ const fieldcraft=(()=>{
   const passive=show&&!axeOut()&&!item&&!marked&&!(binding()&&binder.pending)
   const rack=passive&&shop?.rackState(focus)
   const label=sitting?'Stand':rack?(rack.loads.length?'Take log':'Store log'):passive&&itemUse(focus)?.label
-  usePrompt.hidden=!show||!label||!!globalThis.fieldItems?.label
-  if(usePrompt.dataset.seat!==String(!!sitting))usePrompt.dataset.seat=String(!!sitting)
-  if(!usePrompt.hidden){
-   const name=sitting||!focus?.item?'':measured===focus.item?measureItem(focus):focus.item.name
-   const text=(pad.using&&pad.legend?pad.legend('A'):'Enter')+' · '+label+(name?' · '+name:'')
-   if(usePrompt.textContent!==text)usePrompt.textContent=text
+  const usable=show&&label&&!globalThis.fieldItems?.label
+  if(!globalThis.aimDock?.hold(usePrompt,usable?'use':'',!passive||!!sitting||usePrompt.dataset.seat==='true')){
+   usePrompt.hidden=!usable
+   if(usePrompt.dataset.seat!==String(!!sitting))usePrompt.dataset.seat=String(!!sitting)
+   if(usable){
+    const name=sitting||!focus?.item?'':measured===focus.item?measureItem(focus):focus.item.name
+    const text=(pad.using&&pad.legend?pad.legend('A'):'Enter')+' · '+label+(name?' · '+name:'')
+    if(usePrompt.textContent!==text)usePrompt.textContent=text
+   }
   }
+  const active=focus?.stage===3
+  const aiming=show&&shop&&!sitting&&axeOut()&&!item&&!marked&&!repeatLayer
+  const family=sawActive()?(active&&focus.group?'sawGroup':'saw'):active?(focus.group?'joined':'piece'):''
+  if(globalThis.aimDock?.hold(controls,aiming?family:'',
+     !aiming||controls.dataset.mode==='place'))return
   controls.hidden=!show||!shop||!!sitting||!axeOut()||!!(s.wings&&!item&&!marked&&!repeatLayer&&focus?.stage!==3)
   if(controls.hidden||item&&!preview)return
   const gamepad=pad.using&&pad.legend
   const shortcuts={modify:'R3',toggleRun:'LT + L3',nudge:'Hold Y',face:'LT + R3',KeyG:'L3',left:'←',right:'→',house:'↓',square:item?.room?'B':'↑',height:'↓',stand:'L3',levelSite:'X',KeyC:item?'LT':'↑',KeyF:'Y',KeyB:'←',Enter:'A',Backspace:'L3 + X',build:'→',crafting:'X',cancel:'B',turn:'X',snap:'LT + ← →',shape:'LT',KeyR:'R3',joinPlace:'A',flip:item?.room?'L3':'X + L3',fine:'LT + →',find:'Y'}
   if(canLock())shortcuts.postLock='R3'
+  if(!item&&focus?.group)shortcuts.KeyF='LT'
   if(preview?.course)shortcuts.height='LT + ↓'
   const button=(key,label,icon,active)=>{
    const glyph=gamepad&&shortcuts[key]
@@ -5718,7 +5727,6 @@ const fieldcraft=(()=>{
   }
   const row=(html,cls='')=>'<div class="'+cls+'">'+html+'</div>'
   const choices=(prefix,values,current)=>values.map(k=>button(prefix+k,k,prefix==='mode-'?k:null,k===current)).join('')
-  const active=focus?.stage===3
   const scoped=active&&focus.group&&!marked&&!item&&!shop.rackState(focus)
   const scopeButtons=()=>{
    const text=gamepad?pad.legend('X + LT'):'/'
@@ -5899,7 +5907,7 @@ const fieldcraft=(()=>{
      if(door)actions+=button('door',(gamepad?'↓ ':'')+'Doorway','door')
      if(roof)actions+=button('roof',(gamepad&&!door?'↓ ':'')+'Roof','roof')
     }
-    actions+=button('KeyF',focus.loose?'Collect':'Lift','lift')
+    actions+=button('KeyF',focus.loose?'Collect':focus.group?'Lift group':'Lift','lift')
     if(!marked&&!focus.loose&&!focus.board)actions+=button('nudge',gamepad?'Nudge':'Shift F · Nudge')
     if(!marked&&focus.placed&&!focus.built&&!focus.loose&&!focus.board&&!focus.group)actions+=button('pack','Pack','log')
     if(!marked&&shop.canCopy(focus)){
@@ -5918,8 +5926,8 @@ const fieldcraft=(()=>{
   controls.dataset.blocked=String(!!preview?.problem)
   const mode=item?'place':active||marked||repeatLayer||sawActive()?'select':'ready',snap=preview?.snap?'on':'off'
   if(controls.dataset.mode!==mode){
+   if(mode==='place'||controls.dataset.mode==='place')$('controlDock').scrollTop=0
    controls.dataset.mode=mode
-   $('controlDock').scrollTop=0
   }
   if(controls.dataset.snap!==snap)controls.dataset.snap=snap
   if(lastTools!==content){controls.innerHTML=content;lastTools=content}
@@ -5932,8 +5940,12 @@ const fieldcraft=(()=>{
   tools(show&&!paused&&!globalThis.fieldItems?.busy)
   if(controls.hidden||!canLock()){for(const pin of lockPins)pin.hidden=true;hoverPosts=null}
   box.hidden=!show
-  hit.hidden=!show||!!sitting||!!preview||!!tree?.fresh||(!tree&&!action)
-  if(!show)return
+  if(!show){
+   globalThis.aimDock?.hold(hit,'',true)
+   hit.hidden=true
+   return
+  }
+  let hideHit=!!sitting||!!preview||!!tree?.fresh||(!tree&&!action)
   const text=unlimited()?'Dev · ∞ logs':logs+(logs===1?' log':' logs')
   if(lastDisplay!==text+clock+torch){
    $('packCount').textContent=text
@@ -5943,7 +5955,6 @@ const fieldcraft=(()=>{
   }
   const ready=tree&&!tree.miss&&tree.f>=.55&&tree.d<=3.2
   const hitText=clock&&s.time-impact<.32&&s.time>=impact
-  hit.dataset.state=hitText?'impact':ready?'ready':'aim'
   let hint=(axeOut()?woodHint():null)??(action?.mode===2&&!ready?(s.time-action.start<fallTime(action.h)?'Timber!':s.time-action.start<fallTime(action.h)+.8?'Splitting '+action.n+' logs':'Walk up to each log'):tree?
    (tree.miss?'Aim at the trunk':tree.stump?'Chop stump':tree.f<.55?'Turn '+turnHint()+' to trunk':tree.d>3.2?'Step closer · 3.2 m reach':hitText?'Hit!':pad.using?'Hold RT · Chop':'Hold click or X · Chop')+'  ·  '+tree.d.toFixed(1)+' m  ·  '+(tree.stump?tree.hits+'/'+tree.need:'Last cut '+Math.round(tree.depth*100)+'%'):nearDrop||'')
   if(tree&&!tree.wood&&!tree.brush&&!axeOut()&&!pad.using)hint=lighting()?'Click · Ignite':'Click · Chop tree'
@@ -5961,9 +5972,14 @@ const fieldcraft=(()=>{
   if(tree?.cm&&tree.single&&axeOut())hint='One piece · '+cutLabel(focus,tree)+(pad.using?' · RT':' · Click')
   if(sawActive()){
    hint=sawHint()
-   if(show&&!paused&&!panel)hit.hidden=false
+   if(!paused&&!panel)hideHit=false
   }
-  if(!hint||lighting()||!$('contextAction').hidden&&$('contextAction').textContent)hit.hidden=true
+  const nearby=$('contextAction')
+  if(!hint||lighting()||!nearby.hidden&&!nearby.inert&&nearby.textContent)hideHit=true
+  if(globalThis.aimDock?.hold(hit,hideHit?'':tree?.wood?'wood':'chop',
+     !!(swing||action||sitting||preview||sawActive()||paused||panel||!nearby.hidden&&!nearby.inert)))return
+  hit.hidden=hideHit
+  hit.dataset.state=hitText?'impact':ready?'ready':'aim'
   const changed=lastHint!==hint
   if(changed){lastHint=hint;$('chopText').textContent=hint}
   if(changed||swing?.tree?.saw){

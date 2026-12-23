@@ -191,7 +191,7 @@ API(injury) void injury(U key,float mobility){
 // Reuse steering, neighbour avoidance and terrain legality for a charge.
 // A stale target expires even when a player takes off or opens a map.
 API(pursue) void pursue(U key,double x,double y,float reach){
- auto &o=find(key);if(o.id!=key||T-o.stamp>1)return;
+ auto &o=find(key);if(o.id!=key||T-o.stamp>1||o.shock>T)return;
  o.panic=0;o.chargeUntil=T+.39f;o.gx=x;o.gy=y;o.action=Charge;
  o.desire=dist(o.x-x,o.y-y)>reach?5.65f:0;
  o.next=T;o.until=o.chargeUntil;
@@ -205,7 +205,8 @@ API(startle) int startle(U key,double x,double y,int severity,float k){
  o.panic=T+(severity==1?2.45f:4.2f)+rand1(key+31);
  o.detourUntil=0;o.blocked=false;
  o.attendUntil=0;o.action=Flee;o.next=T;o.safe=o.panic+2;o.until=o.panic;o.stuck=0;
- o.desire=mn(6.8f,mx(1.5f,k*5.7f));if(severity==3)o.shock=T+.21f;
+ o.desire=mn(6.8f,mx(1.5f,k*5.7f));
+ if(severity==3){o.shock=T+.21f;o.chargeUntil=0;}
  return 1;
 }
 API(dietMatch) int dietMatch(int a,int b){return a>=0&&b>=0&&a<N&&b<N&&food(a,b);}
@@ -332,6 +333,26 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
     dist(encounter::px-o.x,encounter::py-o.y)<4.3f&&
     ab(encounter::pz-terrainZ(o.x,o.y))<2.7f){
   s.tx=encounter::px;s.ty=encounter::py;s.threat=1;
+ }
+ // A closing footstep can interrupt a graze or a pause. Use the real
+ // walker, individual temperament and approach speed. A slow approach
+ // or a matching food offer still lets the player get close.
+ if(!air&&!water&&close&&encounter::footstep&&!smellsFood[t]&&
+    o.action!=Charge&&o.action!=Chase&&o.action!=Stalk&&o.action!=Flee){
+  float dx=o.x-encounter::px,dy=o.y-encounter::py;
+  float closing=dx*encounter::dx+dy*encounter::dy;
+  if(closing>0&&dx*dx+dy*dy<81){
+   float d=dist(dx,dy),speed=closing/(mx(.1f,d)*encounter::elapsed);
+   float urgency=sm(.7f,3.6f,speed);
+   auto response=all[t].response;
+   float caution=response==Response::shy?5.7f:response==Response::curious?3.6f:2.3f;
+   float radius=mn(1.5f,.52f+.48f*k)+urgency*caution*(1.15f-.38f*bold);
+   float danger=sm(radius,.35f,d)*(.36f+.48f*urgency);
+   if(danger>s.threat&&ab(terrainZ(o.x,o.y)-encounter::pz)<1.5f+.25f*d&&
+      openLine(o.x,o.y,encounter::px,encounter::py,d)){
+    s.tx=encounter::px;s.ty=encounter::py;s.threat=danger;
+   }
+  }
  }
  bool alarm=s.threat>.055f;
  bool canEcho=s.rally&&T>=o.safe&&o.action!=Flee&&o.stamina>.4f&&toHome<leash;
@@ -468,7 +489,11 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
   o.quarry=0;
   float gap=dist(o.x-x,o.y-y),roll=random(o);
   bool nomad=water&&(all[t].home==lives::range||all[t].home==shoal);
-  if(!nomad&&r.rest>.56f&&gap<2.1f&&sep<.27f)stop(Rest,1.6f+3.3f*random(o));
+  // The colony clock sets the travel window. During a daytime lull,
+  // let individuals take turns pausing instead of renewing one group
+  // rest until the next excursion. Keep true sleep and roosts intact.
+  bool pause=!close||!o.social||water||r.asleep||(o.action!=Rest&&roll<.37f);
+  if(!nomad&&pause&&r.rest>.56f&&gap<2.1f&&sep<.27f)stop(Rest,1.6f+3.3f*random(o));
   else if(o.hunger>.26f&&!hunter&&!nomad&&(water||thirst::pasture(o.x,o.y,t))&&gap<3&&roll<.18f+.64f*r.eat)stop(Eat,1.4f+2.5f*random(o));
   else if(!nomad&&roll>.87f&&gap<4){
    o.look=o.yaw+(random(o)-.5f)*2.6f;stop(Investigate,.7f+1.38f*random(o));
@@ -502,26 +527,50 @@ bool trunk(double x,double y,float width){
  return woodland::visit(x,y,width+.54f,[&](Fir p,U){return near(p);});
 }
 API(petTrunk) int petTrunk(double x,double y,float width){return trunk(x,y,width);}
-float stepHeight(double x,double y){
- return ab(x)>=524288||ab(y)>=524288?walkHeight(x,y):terrainZ(x,y);
-}
-bool legal(int t,double x,double y,float z,float stride,float w,bool careful){
- auto solid=[](double a,double b){return modified(__builtin_floor(a),__builtin_floor(b));};
- // A cut in the ground is not an obstacle overhead. A grounded bird
- // must still have a clear place to land (see the roost check).
- if(flies(t))return true;
- if(solid(x,y))return false;
- if(!suitable(t,x,y)&&!(thirst::wader(t)&&land(x,y)>.13f&&waterDepth(x,y)>.01f&&
-    waterDepth(x,y)<=thirst::limitDepth(t,sizeOf(t))))return false;
- if(swims(t))return true;
- if((runoff::gridArea.overlaps(x,y,0)||regions::near(x,y)||runoff::flood::used)&&
-    waterDepth(x,y)>thirst::limitDepth(t,sizeOf(t)))return false;
- if(trunk(x,y,w)||orchard::obstacle(x,y,z,w))return false;
- if(woodland::tallRock(x,y,w))return false;
- if(!careful)return true;
- if(used&&(solid(x+w,y)||solid(x-w,y)||solid(x,y+w)||solid(x,y-w)))return false;
- return ab(stepHeight(x,y)-z)<.31f+stride*((t==8||t==20||t==118)?1.8f:.95f);
-}
+// Wild routes avoid developed land, just as resource searches do. A
+// visitor placed there, or an animal already inside a new build, must
+// instead be able to take a physically clear step out. Pick one rule
+// for all probes, turns, contact pushes and substeps in this update.
+struct Footpath{
+ int t;
+ bool placed;
+ static bool edited(double x,double y){return modified(__builtin_floor(x),__builtin_floor(y));}
+ static bool built(double x,double y){return lookup(__builtin_floor(x),__builtin_floor(y))||frameAt(x,y);}
+ Footpath(int type,const Agent &o,bool visitor=false,bool fresh=false):t(type){
+  placed=thirst::terrestrial(t)&&(visitor||(!fresh&&(edited(o.x,o.y)||commons::which(o.x,o.y)>=0)));
+ }
+ float height(double x,double y)const{
+  if(placed&&built(x,y))return footing(x,y,terrainZ(x,y)+.6f);
+  return ab(x)>=524288||ab(y)>=524288?walkHeight(x,y):terrainZ(x,y);
+ }
+ bool legal(double x,double y,float z,float stride,float w,bool careful)const{
+  if(flies(t))return true;
+  if(!placed&&edited(x,y))return false;
+  bool landOK=placed?shoreDistance(x,y)>.12f&&land(x,y)>.16f:suitable(t,x,y);
+  const float depth=thirst::limitDepth(t,sizeOf(t));
+  if(!landOK&&!(thirst::wader(t)&&land(x,y)>.13f&&waterDepth(x,y)>.01f&&waterDepth(x,y)<=depth))return false;
+  if(swims(t))return true;
+  if((runoff::gridArea.overlaps(x,y,0)||regions::near(x,y)||runoff::flood::used)&&waterDepth(x,y)>depth)return false;
+  if(trunk(x,y,w)||orchard::obstacle(x,y,z,w)||woodland::tallRock(x,y,w))return false;
+  const float rise=.31f+stride*((t==8||t==20||t==118)?1.8f:.95f);
+  if(!placed){
+   if(!careful)return true;
+   if(used&&(edited(x+w,y)||edited(x-w,y)||edited(x,y+w)||edited(x,y-w)))return false;
+  }else if(built(x,y)||(careful&&w&&(built(x+w,y)||built(x-w,y)||built(x,y+w)||built(x,y-w)))){
+   // A modified column can contain a floor, wall or air. Match the
+   // clearance used for placement, including the edges of the body.
+   const float room=t==13||t==14?4.1f:mx(1,1.6f*sizeOf(t));
+   const float floor=footing(x,y,z+mn(.6f,rise));
+   if(ab(floor-z)>rise||ceiling(x,y,floor)-floor<room)return false;
+   auto clear=[&](double a,double b){
+    float h=footing(a,b,floor+.38f);
+    return ab(h-floor)<=.38f&&ceiling(a,b,h)-h>=room;
+   };
+   return !w||(clear(x+w,y)&&clear(x-w,y)&&clear(x,y+w)&&clear(x,y-w));
+  }
+  return !careful||ab(height(x,y)-z)<rise;
+ }
+};
 // Read the completed spatial snapshot, never the half-integrated herd.
 // Share penetration in inverse proportion to mass. A larger animal
 // continues forward while its lighter neighbour yields on the same tick.
@@ -555,7 +604,7 @@ void neighbours(Agent &o,float k,float step,float &heading,float &pushX,float &p
  }
  heading+=limit(bias,1.08f);
 }
-float steer(Agent &o,int t,float k,float a,float z,bool close){
+float steer(Agent &o,int t,float k,float a,float z,bool close,const Footpath &steps){
  float w=mn(.53f,.31f*k);
  const bool fleeing=o.action==Flee&&!flies(t)&&!swims(t);
  float probe=mn(1.65f,.46f+.23f*o.speed);
@@ -565,9 +614,9 @@ float steer(Agent &o,int t,float k,float a,float z,bool close){
   float dx=cos1(heading),dy=sin1(heading);
   // Testing only the distant end of a heading can skip the near rim
   // of a rock. After contact, check that the very first step also fits.
-  if(o.stuck>0&&!legal(t,o.x+.025f*dx,o.y+.025f*dy,z,.025f,w,close))return false;
-  if(probe>.78f&&!legal(t,o.x+.54f*dx,o.y+.54f*dy,z,.54f,w,close))return false;
-  return legal(t,o.x+probe*dx,o.y+probe*dy,z,probe,w,close);
+  if(o.stuck>0&&!steps.legal(o.x+.025f*dx,o.y+.025f*dy,z,.025f,w,close))return false;
+  if(probe>.78f&&!steps.legal(o.x+.54f*dx,o.y+.54f*dy,z,.54f,w,close))return false;
+  return steps.legal(o.x+probe*dx,o.y+probe*dy,z,probe,w,close);
  };
  // Finish the turn past a barrier before aiming back at the escape
  // route. Test the committed bearing again in case something moved.
@@ -597,7 +646,7 @@ float steer(Agent &o,int t,float k,float a,float z,bool close){
  o.next=T+.18f;
  return o.yaw;
 }
-Agent &advance(Agent &o,U key,int t,Site home,float k,float x,float y,float yaw,const Routine &r,bool young,bool close,float height){
+Agent &advance(Agent &o,U key,int t,Site home,float k,float x,float y,float yaw,const Routine &r,bool young,bool close,float height,bool visitor=false){
  float dt=T-o.stamp;
  bool fresh=o.id!=key||dt<0||dt>3;
  // Streaming a settled territory back in must not reset its biology.
@@ -608,12 +657,13 @@ Agent &advance(Agent &o,U key,int t,Site home,float k,float x,float y,float yaw,
   o.foodVisit=o.feeding=false;fresh=false;dt=0;
  }
  bool wing=flies(t),water=swims(t);
+ const Footpath steps(t,o,visitor,fresh);
  if(fresh){
   // Route seeds can sit on the edge of a wall. Find a full footprint
   // before the first presentation, not just an open centre point.
   if(!water&&!wing){
    float w=mn(.53f,k*.31f);
-   auto space=[&](double u,double v){return legal(t,u,v,stepHeight(u,v),0,w,true);};
+   auto space=[&](double u,double v){return steps.legal(u,v,steps.height(u,v),0,w,true);};
    if(!space(x,y))for(int j=1;j<=40;j++){
     float a=j*2.39996f+rand1(key)*TAU,b=.21f+.13f*j;
     float u=x+cos1(a)*b,v=y+sin1(a)*b;
@@ -637,7 +687,7 @@ Agent &advance(Agent &o,U key,int t,Site home,float k,float x,float y,float yaw,
   if(o.shock>T){
    float kick=mn(dt,.06f)*(o.shock-T)*13/mx(.65f,k);
    double a=o.x+kick*o.dx,b=o.y+kick*o.dy;
-   if(legal(t,a,b,stepHeight(o.x,o.y),kick,mn(.53f,.31f*k),true)){o.x=a;o.y=b;}
+   if(steps.legal(a,b,steps.height(o.x,o.y),kick,mn(.53f,.31f*k),true)){o.x=a;o.y=b;}
   }
   bool think=T>=o.next;
   if(wing&&encounter::walking&&o.loft<1&&o.action!=Flee&&
@@ -647,21 +697,21 @@ Agent &advance(Agent &o,U key,int t,Site home,float k,float x,float y,float yaw,
   bool walk=o.desire>0&&d>.09f;
   float w=mn(.53f,.31f*k);
   bool careful=close&&!wing&&!water&&o.action!=SwimOut;
-  float z=!wing&&!water&&(walk||o.speed>.001f)?stepHeight(o.x,o.y):0;
+  float z=!wing&&!water&&(walk||o.speed>.001f)?steps.height(o.x,o.y):0;
   float target=walk?angleOf(dy,dx):o.action==Watch||o.action==Investigate||o.action>=Sniff?o.look:o.yaw;
   double startX=o.x,startY=o.y;
   float pushX=0,pushY=0;
   if(careful&&o.airZ<.32f){
    neighbours(o,k,mn(dt,.12f),target,pushX,pushY);
    if(pushX||pushY){
-    float floor=stepHeight(o.x,o.y),length=dist(pushX,pushY),gain=mn(1,.25f/mx(.001f,length));
+    float floor=steps.height(o.x,o.y),length=dist(pushX,pushY),gain=mn(1,.25f/mx(.001f,length));
     double u=o.x+pushX*gain,v=o.y+pushY*gain;
-    if(legal(t,u,v,floor,length*gain,w,true)){o.x=u;o.y=v;}
+    if(steps.legal(u,v,floor,length*gain,w,true)){o.x=u;o.y=v;}
    }
   }
   if(walk){
    if(think||o.stuck>.08f){
-    o.look=o.action==SwimOut?target:steer(o,t,k,target,z,close);
+    o.look=o.action==SwimOut?target:steer(o,t,k,target,z,close,steps);
     if(o.stuck>.44f){o.next=T;o.until=0;o.stuck=0;}
    }
    target=o.look;
@@ -695,10 +745,10 @@ Agent &advance(Agent &o,U key,int t,Site home,float k,float x,float y,float yaw,
    float stride=o.speed*slice;
    if(stride<.00001f)continue;
    double u=o.x+stride*cos1(o.yaw),v=o.y+stride*sin1(o.yaw);
-   if(o.action==SwimOut?(!thirst::accessible(u,v,k)||terrainZ(u,v)>freeSurface(o.x,o.y)+.75f):!legal(t,u,v,z,travel+stride,w,careful)){
+   if(o.action==SwimOut?(!thirst::accessible(u,v,k)||terrainZ(u,v)>freeSurface(o.x,o.y)+.75f):!steps.legal(u,v,z,travel+stride,w,careful)){
     // If a newly built wall intersects the outer footprint, permit
     // small steps out of it while still rejecting a blocked centre.
-    if(careful&&!legal(t,o.x,o.y,z,travel,w,true)&&legal(t,u,v,z,travel+stride,0,true)){
+    if(careful&&!steps.legal(o.x,o.y,z,travel,w,true)&&steps.legal(u,v,z,travel+stride,0,true)){
      o.x=u;o.y=v;travel+=stride;d=mx(0,d-stride);continue;
     }
     o.speed=0;o.stuck+=step;o.next=T;break;
@@ -708,8 +758,8 @@ Agent &advance(Agent &o,U key,int t,Site home,float k,float x,float y,float yaw,
   if(!water&&!wing&&o.airZ<.3f&&encounter::walking&&ab(o.x-encounter::px)<4&&ab(o.y-encounter::py)<4){
    V n=encounter::contact(o.x,o.y,o.yaw,k,encounter::px,encounter::py,encounter::dx,encounter::dy,encounter::elapsed);
    if(n.z>0){
-    float ground=stepHeight(o.x,o.y);double u=o.x+n.x,v=o.y+n.y;
-    if(ab(ground-encounter::pz)<.62f&&legal(t,u,v,ground,n.z,w,true)){
+    float ground=steps.height(o.x,o.y);double u=o.x+n.x,v=o.y+n.y;
+    if(ab(ground-encounter::pz)<.62f&&steps.legal(u,v,ground,n.z,w,true)){
      o.x=u;o.y=v;travel+=n.z;
     }
    }
@@ -807,7 +857,7 @@ void advanceGuests(){
   Routine r={{site.x,site.y,0},0,0,0,p.yaw,Roam};
   float age=succession::phase(regions::day,all[p.t].lifeYears*succession::year)+rand1(p.id^populationSeed);
   age-=fl(age);
-  advance(o,p.id,p.t,site,p.k,p.x,p.y,p.yaw,r,age<.38f,true,0);
+  advance(o,p.id,p.t,site,p.k,p.x,p.y,p.yaw,r,age<.38f,true,0,true);
   o.cycle=age;o.young=age<.38f;
  }
  nGuests=0;
@@ -820,7 +870,8 @@ API(pushWild) float pushWild(int index,U key,float nx,float ny,float distance,fl
  auto &o=find(key);
  if(o.id!=key||ab(T-o.stamp)>.35f||o.airZ+o.loft>.45f)return 0;
  float k=bonds::sizes[index][0],w=mn(.53f,.31f*k);double x=o.x+distance*nx,y=o.y+distance*ny;
- if(legal(r.type,x,y,stepHeight(o.x,o.y),distance,w,true)){
+ const Footpath steps(r.type,o);
+ if(steps.legal(x,y,steps.height(o.x,o.y),distance,w,true)){
   o.x=x;o.y=y;bonds::trailXY(index,x,y);o.phase+=distance*2.18f/mx(.24f,k);o.gait=mx(o.gait,.42f);
  }else distance=0;
  if(speed>.72f&&o.panic<T)startle(key,o.x-nx,o.y-ny,1,k);

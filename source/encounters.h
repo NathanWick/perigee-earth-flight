@@ -10,15 +10,17 @@ struct Pilot{double x,y;float z;} pilot;bool entered,grounded;
 API(contactPilot) void contactPilot(double x,double y,float z,int ground){
  pilot={x,y,z};entered=true;grounded=ground;
 }
-bool walking;
+bool walking,footstep;
 void begin(){
- static double x,y;static float time;static bool foot;
+ static double x,y;static float time;static bool foot,hadPilot;
  px=entered?pilot.x:X;py=entered?pilot.y:Y;pz=entered?pilot.z:Z-h;
  elapsed=T-time;dx=px-x;dy=py-y;
  bool ground=entered?grounded:params[128]&&h<2.25f;
- entered=false;
  walking=ground&&foot&&elapsed>0&&elapsed<=.35f&&(dx||dy)&&
          dx*dx+dy*dy<=sq(elapsed*17+.025f);
+ // Never infer an approach from a survey, camera orbit or a jump cut.
+ footstep=walking&&entered&&hadPilot;
+ hadPilot=entered;entered=false;
  x=px;y=py;time=T;foot=ground;
 }
 // Horizontal capsule with a short spine and rounded ends. Return the

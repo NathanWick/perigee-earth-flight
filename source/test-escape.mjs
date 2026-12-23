@@ -199,4 +199,8 @@ console.log('Tap slash, follow-up jab, held sweep and cancellation passed')
  assert(moved(deer),'Escape did not resume when the obstacle was removed')
  console.log('Gunshot, blocked deer, herd escape and recovery passed')
 }
+// Optional effects can silence witnesses, never the animal itself.
+trials.sound=trials.fear=trials.falls=false
+test(0,0,1,30)
+console.log('Direct sword response with hearing, witnesses and impact physics off')
 `)(m,c,$,{createElement:stub,body:stub()},{setItem:(k,v)=>data.set(k,v),getItem:k=>data.get(k)},assert)

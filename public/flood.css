@@ -21,8 +21,12 @@
 #hud #controlDock{
  --inset:10px;--head:60px;--base:max(22px,env(safe-area-inset-bottom));position:absolute;left:var(--edge);bottom:var(--base);
  display:flex;flex-direction:column;align-items:start;gap:7px;pointer-events:none;
- max-width:min(310px,44vw);box-sizing:border-box
+ width:clamp(258px,16vw,310px);max-width:min(310px,44vw);box-sizing:border-box
 }
+#hud #controlDock :is(#objectUse,#joinTools,#contextAction,#chop){transition:opacity .1s ease}
+#hud #controlDock :is(#objectUse,#joinTools,#contextAction,#chop)[inert]{opacity:.45;transition-delay:.06s}
+#hud #controlDock #chop{line-height:1.24;min-height:calc(2.48em + 29px);justify-content:center}
+@media(prefers-reduced-motion:reduce){#hud #controlDock :is(#objectUse,#joinTools,#contextAction,#chop){transition:none}}
 #controlDock>*,#toolRack>*{flex-shrink:0}
 #hud #controlDock:has(#controlCard:not([hidden]),#contextAction:not([hidden]),#floodHud:not([hidden]),#toolRack>[id]:not([hidden],#toolHint,[data-mode=ready])){
  max-height:calc(100dvh - var(--base) - max(var(--head),env(safe-area-inset-top)));
@@ -31,16 +35,16 @@
  background:linear-gradient(145deg,#0b2b3bec,#041724ea);padding:var(--inset)
 }
 #hud #controlDock:has(#contextAction:not([hidden]),#floodHud:not([hidden]),#toolRack>[id]:not([hidden],#toolHint,[data-mode=ready])){
- width:clamp(258px,16vw,310px);pointer-events:auto;touch-action:pan-y
+ pointer-events:auto;touch-action:pan-y
 }
 #hud #controlDock :is(#toolRack>*,#floodHud,#contextAction){width:100%;box-sizing:border-box}
 #hud #controlDock:has(#joinTools[data-snap=on]:not([hidden])){border-color:#ffd074af}
 #hud #controlCard{
  display:grid;order:10;pointer-events:none;grid-template-columns:auto minmax(0,1fr);
- align-items:center;gap:4px 8px;align-self:stretch;color:#e0f1f6;font:600 clamp(14px,1vw,17px)/1.35 system-ui
+ align-items:center;gap:4px 8px;align-self:stretch;color:#e0f1f6;font:600 clamp(13px,.85vw,15px)/1.35 system-ui
 }
 #controlDock:has(#contextAction:not([hidden]),#toolRack>[id]:not([hidden],#toolHint,[data-mode=ready])) #controlCard{
- padding-top:7px;border-top:1px solid #9dfce239;font-size:clamp(13px,.85vw,15px)
+ padding-top:7px;border-top:1px solid #9dfce239
 }
 #hud #controlCard kbd{justify-self:end;font-size:1em;min-width:1.65em;text-align:center}
 #hud #controlCard[hidden]{display:none}

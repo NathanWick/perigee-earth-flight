@@ -7,7 +7,7 @@ const trials=(()=>{
  ['aerial','Distance haze','A thin blue haze separates distant ridges. Disable for terrain checks.','M4 27l12-14 8 9 9-14 14 19M10 30h33M5 36h25m5 0h11M13 41h24'],
  ['people','Threat response','Aim 5 at a person. Watch their hands, route and witnesses.','M15 36v-9l-6-8m6 8 7-10m-7 12v6m-3-16a3 3 0 1 1 6 0a3 3 0 1 1-6 0M33 34l4-9 5 1 3 6m-9-7-6 3m5-8a3 3 0 1 1 6 0a3 3 0 1 1-6 0'],
  ['sound','Gunshot hearing','A missed shot can scatter nearby animals.','M9 25h6l7-7v15l-7-6H9zm19-6q6 6 0 12m5-16q10 10 0 20m6-24q14 14 0 28'],
- ['fear','Hit & witness','Injured animals flee. Others react to visible hits.','M6 24Q26 5 46 24Q26 43 6 24ZM20 24a6 6 0 1 0 12 0a6 6 0 1 0-12 0M26 6v4M11 10l3 4m27-4-3 4'],
+ ['fear','Witness reactions','Nearby animals react to hits they see. The animal you hit always reacts.','M6 24Q26 5 46 24Q26 43 6 24ZM20 24a6 6 0 1 0 12 0a6 6 0 1 0-12 0M26 6v4M11 10l3 4m27-4-3 4'],
  ['risk','Pet chase','Solo · Fire 5 with X or click. Same species scatter. +100 per takedown. Switch off to restore pets.','M12 19l5 4h16l5-9 5 2 2 3h-6l-3 10 4 7m-8-7-2 7m3-7H18l-5 7m8-7 2 7M38 14l-5-5m5 5 3-7M9 14l-3-3m3 13H4'],
  ['falls','Impact physics','Hits cause recoil. Keep the last 128 fallen animals for this session.','M6 21h8m-3-6 9 6-9 6m12-7 6 6 10-5 4 7-14 5-8-5zm4 12-3 5m13-7 4 6M7 39h39'],
  ['range','Distant wildlife','Extend the wildlife view from 91 to 150 m. May cost frames.','M5 34l14-21 11 16 6-8 11 13H5Zm9-13 5 2 5-2m9-9a4 4 0 1 0 8 0a4 4 0 1 0-8 0'],

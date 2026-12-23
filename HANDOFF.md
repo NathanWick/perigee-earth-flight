@@ -1,6 +1,13 @@
 # No Man’s Craft
 
-## Start here · Build 206
+## Start here · Build 207
+
+- Walk straight into an awake wild herd. Individuals take separate breaks and respond to approaching footsteps. Moving the camera alone should leave them undisturbed. A direct hit triggers a response even with witness reactions, hearing and impact physics disabled. Run `node source/test-herd-approach.mjs` for the walking and camera checks.
+- Sweep the axe across a joined ladder, clear ground and loose pieces. Tool actions settle after 110 ms and stay in place for a 220 ms gap. Dimmed controls ignore input. A tool change clears them. The crosshair, keyboard and controller still act on the current target.
+- In solo play, place deer on an open street or lawn and strike one with the sword. Visitors and nearby witnesses can flee without enabling Pet chase. Adopted pets and exhibits retain their protection. Birds resume their route from the end of an escape.
+- Wild colonies avoid built areas when searching for food and water. Temporary visitors and wild animals already inside a new build check their footing and headroom so they can get out. Run `node source/test-flock.mjs`, `node source/test-settlement.mjs`, `node source/test-escape.mjs` and `node source/test-aim-dock.mjs` for the targeted regressions.
+
+## Build 206
 
 - Walk either direction on the Roost ladder or gallery stairs. Faster movement can skip one intermediate foothold on a regular run of steps. The walking camera and collision still follow each level. See [walking checks](docs/testing.md#walking-up-steps).
 - Use the bottom-left control dock for in-play actions. Timber selection, placement, binding, terrain tools and water mode share the same space above the optional shortcut guide. Check short screens with scrolling, switching tools, and the guide turned off.

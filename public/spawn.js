@@ -71,7 +71,13 @@ const spawnLife=(()=>{
   if(animals.size>=limit)animals.delete(animals.keys().next().value)
   const r={id,type,scale:scale(type),name:species[type],visitor:true,resident:true,color:0,born:event.time,x,y,z,a:heading,
    cx:x,cy:y,cz:z,start:heading,motion:0,phase:0}
-  // A short wandering path fixed at spawn, shared by late joiners too.
+  planWalk(r,event.time+3)
+  animals.set(id,r)
+ })
+ function planWalk(r,at){
+  const {x,y,z,type}=r
+  r.cx=x;r.cy=y;r.cz=z;r.start=r.a;r.walkAt=at
+  // A short wandering path from spawn or the end of a flight.
   // Shorten the circuit near walls rather than walking through them.
   r.range=Math.min(2.7,1.05+r.scale)
   if(mesh)for(let n=0;n<3&&r.range;n++){
@@ -83,8 +89,7 @@ const spawnLife=(()=>{
    if(ok)break
    r.range=n===2?0:r.range*.53
   }
-  animals.set(id,r)
- })
+ }
  // Throw locally. A hatch uses the existing shared wildlife event once,
  // with a fresh footprint check in case the player changed the ground.
  function hatchStep(){
@@ -149,6 +154,7 @@ const spawnLife=(()=>{
     continue
    }
    if(Math.hypot(r.x-x,r.y-y)>range)continue
+   if(r.down)continue
    const wing=r.type===10||r.type===11||r.type>=21&&r.type<=23||r.type>=79&&r.type<=86||r.type>=126&&r.type<=131
    if(!survey&&wing&&!r.fright&&s.walk&&s.jump<1.5&&s.v>1&&age>1&&Math.hypot(r.x-x,r.y-y)<4.6&&Math.abs((s.feet??r.z)-r.z)<2.7){
     const dir=Math.atan2(r.y-y,r.x-x)
@@ -182,7 +188,7 @@ const spawnLife=(()=>{
     const z=findFloor(u,v,r.z,r.type)
     if(z!=null){r.x=u;r.y=v;r.z=z;r.phase+=step*2.2;r.motion=Math.min(1,q.speed/1.6)}
     else{q.speed=r.motion=0}
-    if(s.time>q.end){r.fright=null;r.cx=r.x;r.cy=r.y;r.cz=r.z;r.range=0;r.start=r.a;r.motion=0}
+    if(s.time>q.end){r.fright=null;r.motion=0;planWalk(r,now)}
     push(r,-4);continue
    }
    if(!room&&!r.returned&&!wing&&!aquatic(r.type)&&mesh.wildGuest){
@@ -194,6 +200,7 @@ const spawnLife=(()=>{
      push(r,-4);continue
     }
    }
+   r.wildAgent=false
    if(typeof trail!=='undefined'&&!room){
     const body=trail.noticeBody?.(r,s.time)
     if(body){
@@ -205,7 +212,7 @@ const spawnLife=(()=>{
      push(r,-4);continue
     }
    }
-   const t=Math.max(0,age-3)*(.41+.12*(id%5)),u=t-.91*Math.sin(t)
+   const t=Math.max(0,now-(r.walkAt??r.born+3))*(.41+.12*(id%5)),u=t-.91*Math.sin(t)
    const a=r.start,dx=r.range*Math.sin(u),dy=.36*r.range*Math.sin(2*u)
    const px=r.cx+dx*Math.cos(a)-dy*Math.sin(a),py=r.cy+dx*Math.sin(a)+dy*Math.cos(a)
    // Sweep the link to the next waypoint. A blocked waypoint cannot
@@ -231,7 +238,7 @@ const spawnLife=(()=>{
   animals.delete(r.id)
   if(animals.size>=limit)animals.delete(animals.keys().next().value)
   animals.set(r.id,{...r,resident:true,returned:true,born:liveWorld.now(),
-   cx:r.x,cy:r.y,cz:r.z,start:r.a,range:Math.min(2.3,.75+r.scale),
+   cx:r.x,cy:r.y,cz:r.z,start:r.a,walkAt:liveWorld.now()+3,range:Math.min(2.3,.75+r.scale),
    motion:0,phase:r.phase||0,fright:null})
  }
  // Only a live edit can strike temporary animals. A later egg or
@@ -243,8 +250,8 @@ const spawnLife=(()=>{
    if(hit({x,y,z}))pending=null
   }
  }
- function adopt(id){
+ function remove(id){
   if(animals.delete(id)&&room)liveWorld.post([5,-1,0,0,0,0,id])
  }
- return {attach:m=>mesh=m,place,hatch:t=>place(t,true),drawEgg,adopt,populate,returnMount,impact}
+ return {attach:m=>mesh=m,place,hatch:t=>place(t,true),drawEgg,adopt:remove,remove,populate,returnMount,impact}
 })()

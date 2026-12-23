@@ -584,12 +584,17 @@ const trail=(()=>{
  function respond(src,victim){
   const sound=!victim
   const alarm=!!victim?.ref&&chase()
-  if((sound?flags.sound:flags.fear||flags.falls||alarm)&&(!sound||Math.abs(src.z-c[21])<190)){
+  // A hit always reaches its victim. Hearing, bystander reactions
+  // and fallen-body physics are independent options.
+  if(!sound||flags.sound&&Math.abs(src.z-c[21])<190){
    const list=readAnimals().concat(party)
+   if(victim&&!victim.kind&&!list.some(o=>o.id===victim.id))list.push(victim)
    for(const o of list){
     if(o.ref?.down||down.get(o.id)>clock)continue
     const direct=victim&&o.id===victim.id
     const p=victim||src,d=Math.hypot(p.x-o.x,p.y-o.y,p.z-o.z)
+    // A replayed hit outside this tile may have no local height.
+    if(!direct&&!Number.isFinite(d))continue
     const group=victim?.ref&&o.ref&&(o.type===victim.type||alarm&&!o.ref.visitor&&!victim.ref.visitor&&typeof companions!=='undefined'&&companions.patient?.(o.ref.id))
     if(sound?d>(src.ship?175:106):!direct&&!(group&&alarm)&&(!flags.fear||d>36||!sees(o,p,d)))continue
     const severity=direct?3:sound?1:2
@@ -597,12 +602,17 @@ const trail=(()=>{
     if(o.ref){
      const r=o.ref
      if(r.fright?.end>s.time&&r.fright.severity>severity)continue
+     // Solo land visitors already have a live wildlife brain. Keep
+     // recoil, escape, avoidance and recovery on that same position.
+     if(r.wildAgent&&!r.fright&&!chase()&&
+        (sound&&m.gunAlarm?m.gunAlarm(r.id,origin.x,origin.y,o.type,o.k):m.startle(r.id,origin.x,origin.y,severity,o.k)))continue
      const dir=Math.atan2(o.y-origin.y,o.x-origin.x)+.97*((r.temper??.5)-.5)
      const rush=group&&alarm
      const range=rush?44+12*(r.temper??.5):severity===1?16:27
      if(rush){r.mode='flee';r.shakenUntil=s.time+14+(r.temper??.5)*9}
      r.fright={severity,rush,end:s.time+(rush?7.8:sound?2.75:4.8),x:o.x+range*Math.cos(dir),y:o.y+range*Math.sin(dir),dir,kick:direct?.21:0}
-     r.bypass=r.route=null;r.planAt=s.time;scared.add(r)
+     r.bypass=r.route=null;r.planAt=s.time
+     if(!r.visitor||chase())scared.add(r)
     }else if(sound&&m.gunAlarm)m.gunAlarm(o.id,origin.x,origin.y,o.type,o.k||1)
     else m.startle(o.id,origin.x,origin.y,severity,o.k||1)
    }
@@ -733,9 +743,14 @@ const trail=(()=>{
   for(let i=0;i<3;i++){const j=index*3+i;gestures[j]+=(+pose[i]-gestures[j])*(1-Math.exp(-dt*9))}
   return moving
  }
+ // Visitors share the companion renderer, but have no owner. Bonded
+ // animals remain protected unless the solo pet-chase trial is on.
+ function canHit(r){
+  return !r.down&&!online()&&(flags.risk||r.visitor&&!flags.tag)
+ }
  function combatants(){
   const list=actors.concat(readAnimals()).filter(o=>!(down.get(o.id)>clock))
-  if(!online()&&flags.risk)for(const o of party)if(!o.ref.down)list.push(o)
+  for(const o of party)if(canHit(o.ref))list.push(o)
   return list
  }
  function captureAllowed(id,x,y){
@@ -931,16 +946,13 @@ const trail=(()=>{
     'Select','LT + A','Enter','Check','R3','Shift + I','Back','LT + B','Esc']
   }
   if(state.hand===0){
-   const wood=fieldcraft.target?.wood,group=fieldcraft.moveGroupSize
+   // Keep the core shortcuts anchored while scanning. The live timber
+   // buttons already carry their own nudge, stack and scope bindings.
    const rows=saw&&!fieldcraft.placing?
     ['Saw','Saw through','Hold RT','Hold click','Cut type','R3','Q','Angle / size','← →','[ / ]']:
-    ['Axe',wood?'Cut timber':'Chop','RT',use]
-   rows.push(group?'Lift group':'Lift',group?'LT':'Y','F')
+    ['Axe','Chop / cut','RT',use]
+   rows.push('Lift','Y','F')
    if(!saw)rows.push('Bind / Build','← / →','B / Z')
-   if(wood&&fieldcraft.canNudge)rows.push('Nudge','Hold Y','Shift + F')
-   // Joined pieces display scope, copy and stack shortcuts on their buttons.
-   if(wood&&!saw&&!group)rows.push('Cut mode','LT','/')
-   if(fieldcraft.canStack&&!group)rows.push('Stack','↑','↑')
    return rows
   }
   if(state.hand===1)return ['Sword','Strike','RT',use,'Heavy sweep','Hold RT','Hold click']
@@ -1060,6 +1072,7 @@ const trail=(()=>{
    spade=spadeModes.includes(chosen)?spadeModes.indexOf(chosen):state.hand===6?(spade+1)%(s.wings?4:spadeModes.length):0
    compare=true
   }
+  globalThis.aimDock?.reset()
   $('controlDock').scrollTop=0
   state.hand=i
   saw=cutting
@@ -1535,7 +1548,7 @@ const trail=(()=>{
  }
  let assisting=false
  function hurt(o,mine,age,rifle=false,part=0,cut,heavy=false){
-  if(o.ref&&(!chase()||o.ref.down))return
+  if(o.ref&&!canHit(o.ref))return
   if((down.get(o.id)??-Infinity)>clock-age)return
   o=o.ref?o:o.kind?actors.find(v=>v.id===o.id)||o:readAnimals(o.id)[0]||o
   const [x,y]=alpine.local(s),src={x,y,z:c[21]+1.72}
@@ -1548,8 +1561,9 @@ const trail=(()=>{
    if(age<.68)m.animalReaction?.(o.ref?.id||o.ref?.cutKey||o.id,s.time-age,o.x-x,o.y-y,0,rifle?1:.83)
   }
   if(age<1.3)respond(src,o)
+  const visitor=o.ref?.visitor&&!chase()
   const injuries=o.ref?labWounds:wounds
-  const max=maxHealth(o),record=injuries.get(o.id)||{hp:max,condition:whole()}
+  const max=maxHealth(o),record=(visitor?o.ref.injury:injuries.get(o.id))||{hp:max,condition:whole()}
   const strength=rifle?68:mine&&!online()&&state.hand===1?(fieldcraft.goods?.sword?48:32)+(globalThis.gear?.power||0):32
   record.hp-=wound(record.condition,part,heavy?strength*1.75:strength,max)
   const health=record.hp
@@ -1560,7 +1574,8 @@ const trail=(()=>{
   if(mine)hitUntil=clock+.18
   if(mine&&audio)trailSound('stone',1.37)
   if(health>0){
-   injuries.set(o.id,record)
+   if(visitor)o.ref.injury=record
+   else injuries.set(o.id,record)
    const area=o.kind?regions[part]:['Body','Head',traits[o.type]?.bird?'Left wing':'Left front',traits[o.type]?.bird?'Right wing':'Right front','Left hind','Right hind'][part]
    if(mine)notify((o.kind===3?'Sentinel':o.kind?rangers[o.kind-4]:species[o.type])+' · '+area+' · '+health+' / '+max+' HP')
    return
@@ -1568,6 +1583,12 @@ const trail=(()=>{
   injuries.delete(o.id)
   if(mine)globalThis.marketTrip?.incident('casualty')
   if(flags.falls&&age<2)fall(o,src).fatalInjury=rifle?'Longshot wound':'Combat wounds'
+  if(visitor){
+   o.ref.down=true
+   spawnLife.remove(o.ref.id)
+   if(mine)notify(species[o.type]+' defeated')
+   return
+  }
   if(o.ref){
    o.ref.down=true;scared.add(o.ref)
    if(mine){
@@ -1716,7 +1737,7 @@ const trail=(()=>{
   const address=(!o.ref||o.ref.wildAgent)&&m.wildPlan?.(id)
   const plan=address?new Float32Array(m.memory.buffer,address,12):[]
   const [diet,fx,fy,wet,wx,wy,home,hx,hy,energy,action,prey]=plan
-  const vital=globalThis.wildlifeClock?.vitals?.(id),record=(o.ref?labWounds:wounds).get(o.id)
+  const vital=globalThis.wildlifeClock?.vitals?.(id),record=o.ref?.injury||(o.ref?labWounds:wounds).get(o.id)
   const health=Math.min(record?record.hp/maxHealth(o):1,vital?.health??1,1-ill)
   const type=lifeProfiles[o.type]
   const wanted={graze:'grass or browse',browse:'leaves or grass',forage:'seeds or grass',hunt:'prey',fish:'fish',filter:'plankton',scavenge:'carrion',nectar:'nectar'}[type.food]
@@ -1763,7 +1784,7 @@ const trail=(()=>{
     picture=document.createElement('div');picture.className='portrait'
     picture.style.backgroundPosition=(p.type%12)*100/11+'% '+Math.floor(p.type/12)*100/11+'%'
    }
-   const record=labWounds.get(p.combatKey)||wounds.get(id),max=maxHealth(p),hp=record?.hp??max
+   const record=p.injury||labWounds.get(p.combatKey)||wounds.get(id),max=maxHealth(p),hp=record?.hp??max
    const vital=p.visitor&&globalThis.wildlifeClock?.vitals?.(id)
    const range=p.visitor&&m.wildRanges?.(id)
    const nearest=range&&new Float32Array(m.memory.buffer,range,2)
@@ -2181,7 +2202,9 @@ const trail=(()=>{
   const tint=typeof earthBoot==='undefined'||earthBoot.state?.highlight!==false
   m?.targetAnimal?.(tint?animal:0,tint?slot:0)
   const signature=name+'|'+actions.join('|')
-  if(prompt.dataset.actions!==signature){
+  const hold=globalThis.aimDock?.hold(prompt,actions.length?signature:'',
+   hidden||paused||!!panel||!enabled()||!!fieldcraft.placing||!!fieldcraft.binding)
+  if(!hold&&prompt.dataset.actions!==signature){
    prompt.dataset.actions=signature
    prompt.textContent=''
    if(name){const title=document.createElement('strong');title.textContent=name;prompt.append(title)}
@@ -2203,7 +2226,7 @@ const trail=(()=>{
     prompt.append(row)
    }
   }
-  prompt.hidden=!actions.length
+  if(!hold)prompt.hidden=!actions.length
   if(!enabled()||hidden||panel)return
   const [x,y]=alpine.local(p)
   if(typeof spawnLife!=='undefined')spawnLife.drawEgg?.(p,x,y,c[21],state.hand===11?eggType:-1)

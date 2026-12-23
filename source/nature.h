@@ -135,7 +135,7 @@ void salmon(float x,float y,float a,float phase,U id){
 }
 // Local sunlight controls the length of each
 // excursion. Each family keeps a shared pace and individual feeding pauses.
-struct Routine{V center;float travel,rest,eat,heading;int action;};
+struct Routine{V center;float travel,rest,eat,heading;int action;bool asleep=false;};
 Routine route(int t,Site p,float time){
  auto a=all[t];
  float daylight=params[170]?params[173]:sin1(time*TAU/240+.45f),shift=.15f*(rand1(p.id)-.5f);
@@ -169,7 +169,7 @@ Routine route(int t,Site p,float time){
   center=mix(center,V{places[15].x+7*cos1(path),places[15].y+6*sin1(path),0},drive*.83f);
  }
  int act=rest>.65f?0:eat>.23f?2:cycle>.7f&&!migrant?3:1;
- return {center,drive,rest,eat,path+PI*.5f,act};
+ return {center,drive,rest,eat,path+PI*.5f,act,awake<.18f};
 }
 #include "minds.h"
 void minds::clearHabits(){
