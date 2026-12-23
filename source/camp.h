@@ -1438,6 +1438,12 @@ void leanGear(){
 // Set while a crew member borrows the rig. Their tools follow their own aim,
 // never the tilt of the camera that happens to be watching them.
 bool guestStance=false;float guestPitch=0;
+// First vertex of the foreground: what the player holds up to the eye. Both
+// renderers bring it forward in depth, so a trunk or a wall that the arm
+// passes through never cuts it into pieces.
+constexpr int Nothing=1<<30;
+int inFront=Nothing;
+API(foreground) int foreground(){return mn(inFront,count);}
 void handGeometry(){
  Supple rig;
  instrument[5]=0;pocket::clear();
@@ -1451,6 +1457,9 @@ void handGeometry(){
  space(eye,0,1,0);
  Motion motion;
  if(pilot[0]&&!portable::task[0]&&(pilot[4]||pilot[19]||front.z<-.42f))legs(body,motion);
+ // Hands and tools at the eye are closer than anything they can bump into.
+ // A saw in its cut, a carried load and a held knot stay part of the world.
+ if(!pilot[4]&&!guestStance&&pilot[0]<2&&sawing[9]<=0&&portable::task[0]<=0&&!carry::active())inFront=count;
  if(pilot[0]>=3||(pilot[10]>0&&!flightGrip(1)&&!flightGrip(-1))||pilot[19]||motion.freeHands||pocket::state[2]&&!pilot[4]){modelTail={};return;}
  if(pilot[0]&&pilot[23]){
   V r=norm(V{right.x,right.y,0}),f={-r.y,r.x,0};

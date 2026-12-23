@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 const m=new WebAssembly.Instance(new WebAssembly.Module(read('public/earth3d.wasm'))).exports
 m.prepare();m.bake()
 const view=(at,n)=>new Float32Array(m.memory.buffer,at,n)
-const c=view(m.config(),256),pose=view(m.playerPose(),48),kit=view(m.crewKit(),5)
+const c=view(m.config(),256),pose=view(m.playerPose(),64),kit=view(m.crewKit(),5)
 const sun=[.46,-.62,.64]
 function stage(){
  c.fill(0);pose.fill(0);kit.fill(0)
@@ -74,6 +74,31 @@ assert(reach(1,0,0)<-.42&&reach(-1,0,0)<-.42,'hands rest at the bottom of the vi
 // A run is subtle. The fists stay down and never reach ahead.
 assert(reach(1,-Math.PI/2,11)<reach(1,-Math.PI/2,3.2),'running hands stay lower than walking hands')
 assert(reach(1,-Math.PI/2,11)<-.34,'running hands stay at the bottom of the view')
+// Whatever the player bumps into stays behind the hands. Every tool, swing and
+// movement also keeps clear of the near plane, which cuts at five centimetres.
+Object.assign(tools,{hoe:()=>{c[248]=15;c[250]=-1},seeds:()=>{c[248]=15;c[250]=2},tenth:()=>c[248]=10,twelfth:()=>c[248]=12,egg:()=>{c[248]=13;c[250]=1},reload:()=>{c[248]=5;c[250]=.65},combo:()=>{c[248]=2;c[250]=1},charged:()=>{c[248]=2;c[250]=2.9}})
+const moves={rest(){},walk(){pose[5]=1.6;pose[6]=c[129]=3.2},run(){pose[5]=4.7;pose[6]=c[129]=11},duck(){pose[47]=1},reach(){pose[22]=.6},fall(){pose[7]=.7},climb(){pose[48]=.6;pose.set([-.25,.45,.4,1,.25,.45,.4,1],51)}}
+for(const i of [.1,.25,.4,.55,.7,.85])moves['strike '+i]=()=>{c[181]=c[249]=i}
+for(const [name,hold] of Object.entries(tools))for(const [move,act] of Object.entries(moves)){
+ stage();pose[0]=pose[23]=c[181]=c[249]=1;act();hold();m.prepareFrame(480,270,1,0)
+ const world=m.visualPass(8);m.visualPass(9)
+ const from=m.foreground(),v=view(m.geometry()+from*16,(m.triangles()*3-from)*4)
+ assert(from>=world&&v.length,name+' is in the foreground during '+move)
+ for(let i=0;i<v.length;i+=4)if(Math.abs(v[i])<v[i+2]*1.0977&&Math.abs(v[i+1])<v[i+2]*.6175)
+  assert(v[i+2]>.12,name+' stays clear of the near plane during '+move)
+}
+stage();pose[0]=pose[4]=pose[23]=1;pose[2]=-4;draw(9)
+assert.equal(m.foreground(),m.triangles()*3,'the player seen from outside is part of the world')
+// The software renderer: someone standing against the lens never covers the hands.
+const picture=close=>{
+ stage();pose[0]=pose[23]=c[181]=1;c[182]=1;if(close)friend(3.95)
+ m.render(240,136,0,0);return [view(m.eventDepth(),240*136).slice(),new Uint32Array(m.memory.buffer,m.framebuffer(),240*136).slice()]
+}
+const [clear,shown]=picture(false),[,crowded]=picture(true)
+let hand=0,covered=0,behind=0
+for(let i=0;i<clear.length;i++)if(clear[i]>1.4){hand++;if(shown[i]!==crowded[i])covered++}else if(shown[i]!==crowded[i])behind++
+assert(hand>900&&behind>4000,'the friend stands behind the axe '+hand+' '+behind)
+assert(covered<hand*.02,'nothing cuts the hand or the axe '+covered+' of '+hand)
 // Bare hands take the chosen skin, outfits keep their gloves, and a friend's
 // skin comes from the fraction in the shared kit.
 const pale=v=>{const u=new Uint32Array(v.buffer);let n=0
