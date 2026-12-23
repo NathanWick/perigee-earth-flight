@@ -72,9 +72,10 @@ globalThis.parkour=(()=>{
    const z=at(d)
    if(z===Infinity)return null
    floors.push(z)
+   // A crack in the floor is not a ledge, so the edge must rise above the boots.
    // Timber takes a lower step than ground, and a log rises over its girth.
    const i=floors.length-1,before=floors[Math.max(0,i-(wooden?7:2))]
-   if(i&&z-before>.4&&(wooden?z-feet>(air?.28:.47):z-level>(air?.28:low))){edge=d;foot=before;wood=wooden;break}
+   if(i&&z-before>.4&&z-feet>.25&&(wooden?z-feet>(air?.28:.47):z-level>(air?.28:low))){edge=d;foot=before;wood=wooden;break}
    if(z-level<(air?.25:.53))level=z
   }
   if(!edge)return null
