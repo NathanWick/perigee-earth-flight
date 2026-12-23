@@ -2313,6 +2313,8 @@ const alpine=(()=>{
   const dx=speed>.01?s.east/speed:fx,dy=speed>.01?s.north/speed:fy
   const across=dx*rx+dy*ry,along=dx*fx+dy*fy
   const phase=s.stride||0,stride=smooth(.17,4,speed),sprint=third?smooth(6,11,speed):0
+  // A floating stride lifts both boots off the ground and opens the legs.
+  const slow=Math.max(0,1-footTempo(s)),lope=footLope(s,speed,phase),reach=1+.5*slow
   const pivot=third&&facing!=null&&s.orbitReturn?Math.min(1,Math.abs(s.walkOrbit)*2):0
   const stones=(p.body||0)!==(globalThis.groundId||0)?[]:steppingStones(x,y)
   function floor(e,n){
@@ -2330,7 +2332,7 @@ const alpine=(()=>{
    // Unweight each boot in turn while pivoting into the first stride.
    const step=pivot?Math.max(0,k*Math.sign(s.walkOrbit)*Math.sin(s.orbitReturn*2*Math.PI))*pivot:0
    const swing=k*Math.sin(phase)*stride,lift=Math.max(step*.72,k*Math.cos(phase)*stride,0)
-   const side=k*(third?.125:.169)+.34*swing*across,fore=(third?-.01:-.027)+.34*swing*along
+   const side=k*(third?.125:.169)+.34*swing*across,fore=(third?-.01:-.027)+.34*reach*swing*along
    const e=rx*side+fx*fore,n=ry*side+fy*fore
    // Plant heel and toe on their own tread. Lift the swinging leg early
    // enough to clear a narrow step at speed, without snapping up the hips.
@@ -2353,10 +2355,10 @@ const alpine=(()=>{
    support=Math.min(support,rise)
    // At a run the heel folds up behind and the stride opens out.
    const fold=sprint*Math.max(0,k*Math.cos(phase)),kick=fold*fold*(1-.6*sat(rise/.6))
-   pose.push(side+.13*sprint*swing*across,fore+(.13*swing-.09*kick)*sprint*along,base-eye+.111+rise+(.18-.13*sat(rise/.6))*lift+.24*kick)
+   pose.push(side+.13*sprint*swing*across,fore+(.13*swing-.09*kick)*sprint*along,base-eye+.111+rise+(.18-.13*sat(rise/.6))*lift+.24*kick+lope)
   }
   const offset=1.72-p.crouch-p.h
-  pose[3]=Math.min(.39,Math.max(0,support)*.72+offset*(offset<0?1:.6))
+  pose[3]=Math.min(.39,Math.max(0,support)*.72+offset*(offset<0?1:.6)+lope)
   if(p.tread)stairPose(p,pose,x,y,base,eye,rx,ry,fx,fy,third)
   return pose
  }
@@ -2548,21 +2550,23 @@ const alpine=(()=>{
   }
   if(boots)avatar[47]=crouch
   if(!hop&&!sitting&&!s.riding&&!s.rideExit&&!useReach){
-   const age=s.time-(s.plantTime??-10),force=s.plantForce||0
+   // Everything that plays on its own clock slows down in low gravity.
+   const tempo=footTempo(s),age=(s.time-(s.plantTime??-10))*tempo,force=s.plantForce||0,sink=-s.jv/tempo
+   avatar[63]=1-tempo
    const load=boots&&age>=0?force*smooth(0,.115,age)*smooth(.32+.39*force,.13+.07*force,age):0
    const air=!s.swim&&!s.climb&&(s.jump>0||s.wings||s.falling)
    avatar[41]=+(!!s.wings&&!s.swim&&!s.gliding&&!s.climb)
    // Wings occupy a tool slot but leave both gloves free.
    if(avatar[41]&&config[248]===11)config[248]=0
    const landing=air&&s.gliding&&s.wings
-   const reach=landing?Math.max(2.4,-s.jv*.38):Math.max(.58,-s.jv*.19)
-   const brace=air&&s.jv<0?smooth(reach,0,s.jump)*smooth(0,2,-s.jv):
+   const reach=landing?Math.max(2.4,-s.jv*.38):Math.max(.58,sink*.19)
+   const brace=air&&s.jv<0?smooth(reach,0,s.jump)*smooth(0,2,sink):
     boots&&age>=0?smooth(.15,.025,age)*Math.min(1,force*2.4):0
    const climb=s.climb&&!s.climb.air&&!s.climb.hand
    avatar.set([load,brace,air?Math.max(-1,Math.min(1,s.jv/5)):0,
     +!!s.swim,s.swim?s.time*2.4+s.stride*1.42:climb?(s.climb.j||0)*2.85:0,
     +!!climb,landing?smooth(0,.62,s.glideAge||0):0],33)
-   if(air&&!s.wings)avatar[59]=smooth(5.8,11,-s.jv)*smooth(.3,1.2,s.jump)
+   if(air&&!s.wings)avatar[59]=smooth(5.8,11,sink)*smooth(.3,1.2,s.jump)
   }
  }
  function spaceCamera(p){

@@ -382,6 +382,17 @@ function footGravity(q){
  // Heavier descent without changing takeoff speed, jump height or mounts.
  return (!q.riding&&q.jv<0?2.36:1.18)*localGravity(q.body,q.jump)
 }
+// How fast a body moves on this world, against Earth. A swinging leg and a
+// falling hip keep time with the square root of gravity: .41 on the Moon,
+// .62 on Mars. The way a walker looks follows it. Speed and control do not.
+function footTempo(q){
+ return q.riding||!q.body||!solid(q.body)?1:Math.max(.36,Math.min(1.2,Math.sqrt(localGravity(q.body)/localGravity(0))))
+}
+// Each stride floats where gravity is low. Highest midway between two boots.
+function footLope(q,speed=q.v,phase=q.stride||0){
+ const slow=1-footTempo(q)
+ return slow>0?.21*slow*smooth(.4,3,speed)*Math.cos(phase)**2:0
+}
 // Yaw remains the sightline for tools. The body holds its heading during
 // a stationary orbit, including when the camera passes the front of the suit.
 function canOrbitWalker(q){
@@ -542,7 +553,7 @@ function run(q,dt,c){
     q.east=dx/dt;q.north=dy/dt;q.v=Math.hypot(q.east,q.north)
    }
   }
-  q.stride+=Math.min(14,q.v*2.23)*dt
+  q.stride+=Math.min(14,q.v*2.23)*footTempo(q)*dt
   if(terrain){
    if(sculpted&&forge.move(q,dx,dy)){
     if(q.falling){
