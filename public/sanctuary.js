@@ -331,7 +331,7 @@ const park=(()=>{
   Object.assign(q,{time:s.time,climate:s.climate,cover:s.cover,rain:s.rain,charge:s.charge,visited:true})
   pendingFlight=null;openPanel('');s=q;firstPerson=true;joyX=joyY=0
   forge.settle(q);displays()
-  notify(name(i)+' · '+(mobileDisplay?'Double tap Jump to fly':pad.using?pad.legend('Double tap A to fly'):'0 to fly · U → Zoo directory'))
+  notify(name(i)+' · '+(mobileDisplay?'Double tap Jump to fly':pad.using?pad.legend('Double tap A to fly'):'0 to fly · U → Towns & zoos'))
  }
  let choosing=null,filter='all',watching=null,gate=null,sequence=[]
  function directory(pet){

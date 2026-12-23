@@ -70,6 +70,28 @@ hold(0,2600);hold(1,2700);hold(1,3700)
 assert.equal(name(),'Plank')
 console.log('A held stick does not activate a second menu opened by an action')
 
+// A search keeps its dial up, ignores the stick and reports in the middle.
+{
+ const log=[];let ui
+ const middle=()=>get('dialHub').children[2].textContent
+ const travel={title:'Travel',toggle:'KeyU',path:[1],exit:()=>log.push('exit'),items:[
+  {name:'Map',choose(){}},
+  {name:'Wild',at:1,children:[{name:'Cave',choose(){}},{name:'Forest',run(v){ui=v;log.push('run')},cancel:()=>log.push('cancel')}]}
+ ]}
+ dial.show(travel);assert.equal(name(),'Forest')
+ step(0);ui.say('Searching');step(0);step(null,-1);step(12)
+ assert.equal(name(),'Forest');assert.equal(middle(),'Searching');assert.deepEqual(log,['run'])
+ step(1);assert.deepEqual(log,['run','cancel']);assert(dial.active)
+ ui.say('Late');assert.notEqual(middle(),'Late');ui.leave();assert(dial.active)
+ step(0);ui.fail('Nothing found');assert.equal(middle(),'Nothing found')
+ step(0);ui.leave();assert(!dial.active);assert.deepEqual(log,['run','cancel','run','run'])
+ // Back climbs out of an inner start. The opening button closes from anywhere.
+ dial.show(travel);step(1);assert.equal(name(),'Wild');step(1);assert.equal(log.pop(),'exit')
+ dial.show(travel);step(8);assert(!dial.active);assert.equal(log.pop(),'exit')
+ dial.show(root);step(8);assert(dial.active);step(1);events.pop()
+ console.log('Search in a dial, inner start and closing with the opening button passed')
+}
+
 let enabled=false
 dial.show({title:'Settings',exit(){},items:[{name:'Sky',children:[
  {name:'Weather',readState:()=>enabled,cycleValue:()=>{enabled=!enabled}}
