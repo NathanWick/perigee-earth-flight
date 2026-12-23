@@ -1,6 +1,10 @@
 # No Man’s Craft
 
-## Start here · Build 218
+## Start here · Build 219
+
+- A blocked third-party script no longer stops startup. Cloudflare injects an analytics script on nomanscraft.com, and `boot.js` treated its failure as a missing game file. Only same-origin script failures are fatal now. See `source/test-boot.mjs`.
+
+## Build 218
 
 - `/world` is one public co-op room with a fixed key (`sharedRoom` in `public/coop.js`). It never opens or writes a solo save: `public/account.js` gives it an in-memory vault. Leaving goes to `/`. Invite rooms are unchanged. The room service still returns the 12 most recently active players.
 - Sign-in is optional and lives in the main menu. `worker/players.js` serves `/api/player`, creating its tables (`drizzle/0003_players.sql`) on first use. The browser derives the password key and the server stores only a salted hash. A name with no password is open to anyone.

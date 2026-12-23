@@ -54,8 +54,11 @@ const earthBoot=(()=>{
  if(!lab){
   el('retry').onclick=el('retryMaps').onclick=()=>location.reload()
   el('dismissMaps').onclick=()=>el('mapFault').hidden=true
+  // The host adds its own analytics script. An ad blocker stopping that
+  // one must not stop the game, so only our own files count.
+  const ours=tag=>tag instanceof HTMLScriptElement&&new URL(tag.src,location.href).origin===location.origin
   window.addEventListener('error',e=>{
-   if(!done&&(e.target instanceof HTMLScriptElement||e.error))fail(Error('A game script failed to load'))
+   if(!done&&(ours(e.target)||e.error))fail(Error('A game script failed to load'))
   },true)
  }
  async function download(path,update){
