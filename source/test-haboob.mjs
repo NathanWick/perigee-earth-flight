@@ -51,7 +51,8 @@ assert(/dustVolume\?\.\(\+!!frontView\)/.test(alpine))
 // A browser that cannot build the pass, or copy the depth, must fall back.
 const box={};for(const n of ['twister','haboob'])Function('globalThis',read(`public/${n}.js`,'utf8'))(box)
 const gl=over=>new Proxy({},{get:(o,k)=>k==='stormKit'||k in o?o[k]:k in over?over[k]:/^[A-Z0-9_]+$/.test(k)?String(k):()=>k==='getProgramParameter'?0:k==='getError'?0:({}),set:(o,k,v)=>(o[k]=v,true)})
-assert.throws(()=>box.haboobPass(gl({getShaderParameter:()=>false,getShaderInfoLog:()=>'no'})),/no/)
+for(const phone of [false,true])
+ assert.throws(()=>box.haboobPass(gl({getShaderParameter:()=>false,getShaderInfoLog:()=>'no'}),phone),/^Error: no$/)
 let calls=0
 assert.throws(()=>box.haboobPass(gl({getProgramParameter:(p,k)=>k==='LINK_STATUS'?true:0,getError:()=>calls++===1?1282:0})),/depth/)
 console.log('Dust front place, haze, easing and fallbacks passed')

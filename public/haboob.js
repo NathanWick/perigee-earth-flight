@@ -25,8 +25,13 @@ globalThis.haboobPass=(gl,small)=>{
    vec3 n=min(a,b),f=max(a,b);
    return vec2(max(max(n.x,n.y),max(n.z,0.)),min(f.x,min(f.y,f.z)));
   }`
+ // Two versions of each program. The lite one is for the lowest graphics
+ // level: longer strides, no fine curls and no light felt through the dust.
+ const programs=[]
+ const build=lite=>programs[+lite]??=(()=>{
+ const LITE=lite?'\n#define LITE\n':''
  const march=link(`out vec2 uv;
-  void main(){uv=vec2(gl_VertexID==1?2.:0.,gl_VertexID==2?2.:0.)*2.-1.;gl_Position=vec4(uv,0.,1.);}`,shared+`
+  void main(){uv=vec2(gl_VertexID==1?2.:0.,gl_VertexID==2?2.:0.)*2.-1.;gl_Position=vec4(uv,0.,1.);}`,LITE+shared+`
   in vec2 uv;
   layout(location=0) out vec4 one;
   layout(location=1) out vec4 two;
@@ -60,14 +65,25 @@ globalThis.haboobPass=(gl,small)=>{
    vec3 light=normalize(local(vec3(sun.xy,max(sun.z,.16))));
    float forward=pow(max(dot(ray,light),0.),7.);
    float jitter=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+   // Inside, a wide stride would show the grain of its own jitter.
+   #ifdef LITE
+   jitter=mix(.5,jitter,range.x>0.?.4:.1);
+   #else
+   jitter=mix(.5,jitter,range.x>0.?1.:.35);
+   #endif
    float t=range.x,left=1.,border=range.x+SLICES.x;
    int slot=0;
    vec3 sum=vec3(0.);
    for(float i=0.;i<steps&&t<range.y&&left>.012;i++){
     vec3 p=eye+ray*t;
+    // Past the back of the storm the air is clear, all the way out.
+    if(ray.y>0.&&p.y-p.x*p.x/(WIDE*WIDE)*SWEPT>DEEP+30.)break;
     float inside=body(p),stride;
     if(inside<-44.)stride=max(-inside-40.,5.);
-    else stride=inside<30.?3.2+.006*t:min(7.+inside*.16,34.);
+    else stride=inside<30.?3.2+.006*t:min(6.+inside*.24,46.);
+    #ifdef LITE
+    stride*=1.7;
+    #endif
     // End a stride at each border, so the totals belong to it.
     bool last=t+stride>=border;
     if(last)stride=max(border-t,.05);
@@ -80,7 +96,11 @@ globalThis.haboobPass=(gl,small)=>{
      float crisp=1.-smoothstep(25.,75.,inside);
      if(crisp>0.){
       m=middle(p);
+      #ifdef LITE
+      float n=b;
+      #else
       float n=textureLod(noise,p.zxy*.041+vec3(-3.7*drift.x,.57,2.*drift.y),0.).r;
+      #endif
       // Heads of dust stand out round, with sharp creases between them.
       puff=mix(b,.56*b+.27*(1.-abs(2.*m-1.))+.17*n,crisp);
      }
@@ -96,7 +116,11 @@ globalThis.haboobPass=(gl,small)=>{
       sigma*=1.-shelter*(1.-smoothstep(7.,24.,at));
       float v=clamp(p.z/shape.x,0.,1.15);
       // Dust between here and the sun, felt at two reaches.
+      #ifdef LITE
+      float lean=.9*(m-.5)*crisp;
+      #else
       float lean=d<70.?(b-broad(p+light*34.))*1.2+(m-middle(p+light*12.))*.4*crisp:0.;
+      #endif
       float lit=.30+.34*v+.22*max(dot(vec3(0.,-1.,.25),light),0.)+.72*lean+.55*(puff-.46);
       // Deep inside, daylight comes down from above.
       lit=mix(lit,.34+.42*smoothstep(-.15,.75,ray.z)+.5*(b-.5),smoothstep(12.,90.,d)*.8);
@@ -124,11 +148,14 @@ globalThis.haboobPass=(gl,small)=>{
    if(slot<1)one=four;
   }`)
  const lay=link(`out vec2 uv;
-  void main(){uv=vec2(gl_VertexID==1?2.:0.,gl_VertexID==2?2.:0.);gl_Position=vec4(uv*2.-1.,0.,1.);}`,shared+`
+  void main(){uv=vec2(gl_VertexID==1?2.:0.,gl_VertexID==2?2.:0.);gl_Position=vec4(uv*2.-1.,0.,1.);}`,LITE+shared+`
   in vec2 uv;uniform sampler2DArray layers;uniform highp sampler2D depth;uniform vec2 texel,used;out vec4 pixel;
   vec4 total(float i){
    // Two soft taps even out the stride jitter of the small picture.
    vec2 at=uv*used,o=texel*vec2(.5,.25);
+   #ifdef LITE
+   return texture(layers,vec3(min(at,used-.5*texel),i));
+   #endif
    return .5*(texture(layers,vec3(min(at+o,used-.5*texel),i))+texture(layers,vec3(min(at-o,used-.5*texel),i)));
   }
   void main(){
@@ -144,16 +171,25 @@ globalThis.haboobPass=(gl,small)=>{
     int i=t<SLICES.x?0:t<SLICES.y?1:t<SLICES.z?2:3;
     float from=i==0?0.:SLICES[i-1],to=i==3?range.y-range.x:SLICES[i];
     vec4 a=i==0?vec4(0.):total(float(i-1)),b=total(float(i));
+    #ifdef LITE
+    pixel=mix(a,b,clamp((t-from)/(to-from),0.,1.));
+    #else
     // Even dust between two totals fades light by the same share per metre.
     float clearA=1.-a.a,clearB=max(1.-b.a,.004);
     float here=clearA*pow(min(clearB/max(clearA,.004),1.),clamp((t-from)/(to-from),0.,1.));
     float part=clamp((clearA-here)/max(clearA-clearB,.0001),0.,1.);
     pixel=vec4(mix(a.rgb,b.rgb,part),1.-here);
+    #endif
    }
    if(pixel.a<.003)discard;
+   #ifndef LITE
    // Break up the bands that eight bits leave in a wide, even glow.
    pixel.rgb+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.;
+   #endif
   }`)
+ return {march,lay}
+ })()
+ build(small)
  let noise,layers,fb,W=0,H=0,scene,copy,sw=0,sh=0
  function resize(w,h){
   if(w===W&&h===H)return
@@ -224,9 +260,9 @@ globalThis.haboobPass=(gl,small)=>{
   noise??=makeNoise(NOISE)
   // A fixed number of pixels, however large the screen or the storm. From
   // inside there are only broad gusts to see, so fewer will do.
-  const low=small||level===2,most=Math.min(low?.3:.5,Math.sqrt((low?50000:130000)/(w*h)))
+  const low=small||level===2,{march,lay}=build(low),most=Math.min(low?.25:.5,Math.sqrt((low?30000:130000)/(w*h)))
   const cover=(box[2]-box[0])*(box[3]-box[1])*.25*w*h
-  const scale=Math.min(most,Math.sqrt((low?14000:box.inside?22000:36000)/cover))
+  const scale=Math.min(most,Math.sqrt((low?box.inside?1600:7000:box.inside?14000:36000)/cover))
   resize(Math.max(8,Math.round(w*most)),Math.max(8,Math.round(h*most)))
   const cw=Math.min(W,Math.max(8,Math.round(w*scale))),ch=Math.min(H,Math.max(8,Math.round(h*scale)))
   distances(w,h,target)
@@ -258,7 +294,7 @@ globalThis.haboobPass=(gl,small)=>{
   gl.uniform1f(at.shelter,v[16])
   const pace=.7+.8*v[7],time=v[8]
   gl.uniform3f(at.drift,wrap(time*.016*pace),wrap(time*.021*pace),wrap(time*.009*pace))
-  gl.uniform1f(at.steps,low?32:48)
+  gl.uniform1f(at.steps,low?22:48)
   gl.drawArrays(gl.TRIANGLES,0,3)
   gl.bindFramebuffer(gl.FRAMEBUFFER,target)
   gl.viewport(0,0,w,h);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA)
