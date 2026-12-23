@@ -98,6 +98,23 @@ const playMenu=(()=>{
    pct=>pct+'% · '+(pct*.0224).toFixed(1)+' km trees')
   distanceSetting('detailDistance','detailRead','detailRange',100,pct=>pct+'%')
   distanceSetting('treeDetailDistance','treeDetailRead','treeRange',250,pct=>pct+'%')
+  const height=$('detailHeight')
+  if(height){
+   // What this computer can draw stays with it, not with a world file.
+   const key='perigee.detailHeight'
+   const update=()=>{
+    const metres=height.valueAsNumber
+    earthBoot.state.fullDetail=metres
+    $('detailHeightRead').textContent=(metres/1000).toFixed(2).replace(/0$/,'')+' km'
+    height.setAttribute('aria-valuetext',metres+' metres')
+   }
+   let saved
+   try{saved=Number(localStorage.getItem(key))}catch{}
+   // Phones have smaller pages and vertex budgets.
+   height.value=saved>0?saved:earthBoot.state.mobile?1000:2000
+   update()
+   height.oninput=()=>{update();try{localStorage.setItem(key,height.value)}catch{}}
+  }
  }
  let selected=0,level=3,category='All',cards=[]
  let activePage=''
