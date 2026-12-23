@@ -48,12 +48,27 @@
 - A species drawer must take its cut-off and shrinking from `wildlifeView::rigRange` and `rigSize`. A fixed distance there makes animals that can be hit but not seen.
 - Far animals stand on `drawHeight`, the coarse ground the player sees, and rounds stop at that same ground.
 - Giants still take an instant hit when the sight rests on one and nobody stands in between.
+- Beyond about 110 m a tree is a flat crown image. `crownImages::stem` adds its trunk as one face, and `woodland::screened` skips it where another tree stands in front, so dense forest stays cheap. `source/test-crown-images.mjs` checks it.
 - Run `node source/test-long-shot.mjs`, and `node source/bench-long-range.mjs` for frame cost.
 ## Build 272 · Letting go and building up
 
 - `letGo()` in `camp.js` releases held wood from `grip`, the last pose shown, at `handVelocity()`. `flingTree()` does whole trees, `fieldItems.letGo` and `cargo.fling` everything else. `solidGrip()` says what counts as a real piece and not a plan.
 - `startTower`, `buildUp` and `followTower` in `camp.js` repeat the last upward step while the pad holds the trigger (`rise` in `controller.js`).
 - Run `node source/test-let-go.mjs` and `node source/test-build-up.mjs`.
+
+## Thrown things
+
+Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81, so it keeps pace with the walker. Test: `node source/test-throws.mjs`.
+
+## Inside the ship
+
+- `public/ship-interior.js` is the furnished cabin: one static mesh built in code, its own WebGL layer, and the solid shapes in `solids`. `public/cabin.js` walks, looks and picks the camera. Move furniture in both `build` and `solids`. Panes are holes in the mesh, so the ordinary world pass shows through them. `skin` is a second hull seen only by the Sun's shadow map. It stops light leaking through joints, so open it wherever you add a window.
+- No WebGL 2, or software graphics unless `perigee.surface` is `gpu`, keeps the older flat drawing (`flat`) with its own walls and furniture. Test it by making `shipInterior.ready` return false.
+- Third person: `alpine.cabinCrew` has the engine draw the player alone, and the cabin stands that picture on the deck with real depth. The chase camera leads to third person inside and back, and pilot view to first person.
+- High up, `camera` trims the cabin nose down so the edge of the world crosses the front glass. Only this view turns, never the flight.
+- Speed: inside, `cabinHold` keeps the velocity. Back at the helm `s.steady` keeps it until thrust, hover or landing. It used to brake to a stop. `adrift` means the ship was at rest when the walk began.
+- `highDrift` in `public/physics.js`: from 60 km up, fully from 150 km, holding station settles on a slow forward drift instead of zero.
+- Run `node source/test-ship-interior.mjs` and `node source/test-ship-cabin.mjs`.
 
 ## Weather and surroundings
 
