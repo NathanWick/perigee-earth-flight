@@ -98,6 +98,18 @@ await page.evaluate(()=>{for(let i=0;i<4;i++)trail.key('BracketRight');stand(0,0
 await shot('range-in-town')
 await page.evaluate(()=>{stand(300,900,.9,.12);show(3)})
 await shot('range-in-the-forest')
+// With no room for another cleared tree, a press says so and saves nothing.
+const full=await page.evaluate(()=>{
+ const m=alpine.hydro();stand(-90,57,0,.35)
+ for(let i=0;m.treeRoom()>0;i++)m.fell(100000+i%400,100000+Math.floor(i/400))
+ show(3)
+ const aimed=fieldcraft.eraseArea.list.filter(o=>o.data[0]===2),before=aimed.length
+ poll(7);show(2);poll();show(3)
+ const text=$('note').textContent,entries=forge.history().filter(({op})=>op[4]===235&&op[3][0]===2).length
+ return {before,after:aimed.filter(o=>!m.treeCut(...o.ids)).length,text,entries}
+})
+await shot('tree-limit')
+assert(full.before>0&&full.after===full.before,JSON.stringify(full));assert.match(full.text,/Tree limit reached/);assert.equal(full.entries,0)
 assert.deepEqual(errors,[])
 console.log('Range, joint pin, sweep and single picks passed',pad.kinds.join(', '),fired,swept)
 await browser.close()

@@ -72,73 +72,162 @@ globalThis.fixDesk=(()=>{
  // Listening. Chrome sends speech to Google and Safari to Apple to turn it
  // into text, so it only ever runs while the player asked for it.
  const blocked='The microphone is blocked. Click the icon next to the web address, allow it, then press Speak.'
- function hear({heard,ended,failed}){
-  const turn=new Listener()
-  turn.continuous=true;turn.interimResults=true;turn.lang=navigator.language||'en-US'
-  turn.onresult=e=>heard(Array.from(e.results,r=>r[0].transcript).join(' ').replace(/\s+/g,' ').trim())
-  turn.onerror=e=>{
-   if(e.error==='no-speech')return ended()
-   failed(e.error==='not-allowed'||e.error==='service-not-allowed'?blocked:e.error==='audio-capture'?'No microphone found.':
-    e.error==='network'?'Speech needs the internet. Type instead, or try again.':'Listening stopped. Press Speak to try again.')
+ // `phase` follows the microphone, not the button: 'starting' until the
+ // browser reports that sound is coming in, 'ready' from then on, 'hearing'
+ // once it notices speech. Browsers end a session on their own after a pause
+ // or about a minute, so it starts again and keeps the words so far.
+ function hear({heard,phase,ended,failed}){
+  let turn=null,before='',text='',done=null,limit=0,silent=0,over=false
+  const quit=()=>{over=true;clearTimeout(limit);if(turn){turn.onresult=turn.onend=turn.onerror=turn.onaudiostart=turn.onaudioend=turn.onspeechstart=null}}
+  const finished=()=>{const tell=done;quit();tell?.()}
+  function begin(){
+   let live=false,words=false
+   const awake=()=>{if(!live){live=true;if(!done)phase('ready')}}
+   turn=new Listener()
+   turn.continuous=true;turn.interimResults=true;turn.lang=navigator.language||'en-US'
+   turn.onaudiostart=awake
+   turn.onspeechstart=()=>{awake();if(!done)phase('hearing')}
+   turn.onaudioend=()=>{live=false;if(!done)phase('starting')}
+   turn.onresult=e=>{
+    const now=Array.from(e.results,r=>r[0].transcript).join(' ').replace(/\s+/g,' ').trim()
+    if(!now)return
+    awake();words=true;silent=0
+    text=(before?before+' ':'')+now
+    if(!done)phase('hearing')
+    heard(text)
+   }
+   turn.onerror=e=>{
+    if(e.error==='no-speech'||e.error==='aborted')return
+    if(done)return finished()
+    quit()
+    failed(e.error==='not-allowed'||e.error==='service-not-allowed'?blocked:e.error==='audio-capture'?'No microphone found.':
+     e.error==='network'?'Speech needs the internet. Type instead, or try again.':'Listening stopped. Press Speak to try again.')
+   }
+   turn.onend=()=>{
+    if(done)return finished()
+    before=text
+    if(!words&&++silent>2){quit();return ended()}
+    phase('starting')
+    try{begin()}catch{quit();ended()}
+   }
+   turn.start()
   }
-  turn.onend=ended
-  turn.start()
-  return ()=>{turn.onresult=turn.onend=turn.onerror=null;try{turn.stop()}catch{}}
+  phase('starting');begin()
+  return {
+   cancel(){if(over)return;const last=turn,tell=done;quit();try{last.abort?last.abort():last.stop()}catch{};tell?.()},
+   // The last words often arrive only after the microphone is told to stop.
+   finish(){
+    if(over)return Promise.resolve()
+    return new Promise(tell=>{
+     done=tell;limit=setTimeout(finished,1800)
+     phase('finishing')
+     try{turn.stop()}catch{finished()}
+    })
+   }
+  }
  }
- function hush(){ear?.();ear=null;box.classList.remove('hearing');$('fixSpeak').textContent='Speak'}
- function listen(){
-  if(ear){hush();say('Press Send when it reads right.');return}
+ const signs={
+  starting:['Wait…','Getting the microphone ready'],
+  ready:['Talk now','The microphone is on'],
+  hearing:['I hear you','Keep talking'],
+  sending:['Sending soon','Talk to add more'],
+  finishing:['Got it','The microphone is off']
+ }
+ function sign(host,phase,title,help){
+  if(host.dataset.phase!==phase)host.dataset.phase=phase
+  const [a,b]=signs[phase]||['','']
+  for(const [el,text] of [[host.querySelector('.micSays'),title||a],[host.querySelector('.micHelp'),help||b]])if(el.textContent!==text)el.textContent=text
+ }
+ const waitingLong='If the browser asks, allow the microphone'
+ let slow=0
+ function mic(phase){
+  clearTimeout(slow)
+  $('fixMic').hidden=!phase
+  box.classList.toggle('hearing',phase==='ready'||phase==='hearing')
+  if(!phase)return
+  sign($('fixMic'),phase)
+  if(phase==='starting')slow=setTimeout(()=>sign($('fixMic'),'starting','',waitingLong),2500)
+ }
+ function hush(){ear?.cancel();ear=null;mic('');$('fixSpeak').textContent='Speak'}
+ async function settle(){
+  const was=ear
+  if(!was)return
+  await was.finish()
+  if(ear===was)hush()
+ }
+ async function listen(){
+  if(ear){await settle();if(!busy)say('Press Send when it reads right.');return}
   if(!Listener){say('This browser can’t listen. Type your request, or use Chrome or Safari.',true);return}
   const start=words.value.trim()
+  say('')
   try{
    ear=hear({
+    phase:mic,
     heard:text=>{words.value=((start?start+' ':'')+text).slice(0,words.maxLength);words.scrollTop=words.scrollHeight},
     ended:()=>{hush();say(words.value.trim()?'Press Send, or Speak to add more.':'I didn’t hear anything. Press Speak to try again.')},
     failed:text=>{hush();say(text,true)}
    })
   }catch{hush();say('Listening didn’t start. Press Speak again.',true);return}
-  box.classList.add('hearing');$('fixSpeak').textContent='Stop';say('Listening…')
+  $('fixSpeak').textContent='Stop'
  }
  // The dial's own voice note. The wheel stays up, its hub shows the words,
  // and a pause in speech sends them. Nothing covers the game.
- const voice=$('fixVoice'),quiet=3000,patience=12000
+ const voice=$('fixVoice'),quiet=4000,patience=15000
  let talking=null,draft=null
  function endTalk(){
   const was=talking
   if(!was)return
-  talking=null;was.stop?.();voice.hidden=true;$('padWheel').dataset.talking=''
+  talking=null;was.ear?.cancel();voice.hidden=true;$('padWheel').dataset.talking=''
  }
  function talk(){
   if(!me||!Listener||talking||box.open)return false
   const ask=asks.find(a=>a.state==='question')||null
-  talking={text:'',ask,at:performance.now(),shot:picture(),detail:describe()}
+  const mine=talking={text:'',ask,phase:'starting',at:performance.now(),shot:'',detail:null}
   try{
-   talking.stop=hear({
-    heard:text=>{if(talking){if(text!==talking.text)talking.at=performance.now();talking.text=text.slice(0,words.maxLength);drawTalk()}},
-    // Chrome closes the microphone by itself after a long silence.
-    ended:()=>{if(talking?.text)sendTalk();else quitTalk('I didn’t hear anything')},
-    failed:text=>{const kept=talking;pad.closeWheel();draft=kept?.text?kept:null;open();hush();say(text,true)}
+   mine.ear=hear({
+    phase:p=>{mine.phase=p;if(!mine.text)mine.at=performance.now();if(talking===mine)drawTalk()},
+    heard:text=>{if(text!==mine.text)mine.at=performance.now();mine.text=text.slice(0,words.maxLength);if(talking===mine)drawTalk()},
+    ended:()=>{if(mine.text)sendTalk();else quitTalk('I didn’t hear anything')},
+    failed:text=>{pad.closeWheel();draft=mine.text?mine:null;open();hush();say(text,true)}
    })
   }catch{talking=null;return false}
+  // The picture takes a moment, so the microphone starts first.
+  mine.shot=picture();mine.detail=describe()
   $('padWheel').dataset.talking='yes';voice.hidden=false;drawTalk()
   return true
  }
  function quitTalk(text){pad.closeWheel();if(text)notify(text)}
  function drawTalk(){
   const {ask,text}=talking,keys=pad.using
+  signTalk()
   $('voiceFor').textContent=ask?'Answer Claude':'Tell Claude'
   $('voiceAsk').textContent=ask?ask.notes.filter(n=>n.claude).at(-1)?.text||'':''
-  $('voiceAsk').hidden=!ask
-  $('voiceWords').textContent=text||'Listening…';$('voiceWords').scrollTop=$('voiceWords').scrollHeight
+  $('voiceAsk').hidden=!ask;voice.classList.toggle('asking',!!ask)
+  $('voiceWords').textContent=text;$('voiceWords').hidden=!text;$('voiceWords').scrollTop=$('voiceWords').scrollHeight
   $('voiceSend').textContent=keys?pad.legend('A  Send'):'Enter  Send'
   $('voiceStop').textContent=keys?pad.legend('B  Cancel'):'Esc  Cancel'
   $('voiceEdit').textContent=keys?pad.legend('X  Type'):'T  Type'
   $('voiceNew').hidden=!ask;$('voiceNew').textContent=keys?pad.legend('Y  New request'):'N  New request'
  }
+ function signTalk(){
+  const {phase,text,at}=talking,rest=performance.now()-at,left=quiet-rest
+  if(phase==='starting'&&!text)sign(voice,'starting','',rest>2500?waitingLong:'')
+  else if(text&&phase!=='finishing'&&rest>1200)sign(voice,'sending','Sending in '+Math.max(1,Math.ceil(left/1000)))
+  else sign(voice,phase)
+ }
+ // Waits for the last words. False when the note was cancelled meanwhile.
+ async function wrapUp(){
+  const mine=talking
+  if(!mine||mine.closing)return false
+  mine.closing=true
+  await mine.ear.finish()
+  return talking===mine
+ }
  async function sendTalk(){
-  const {text,ask,shot,detail,sending}=talking
-  if(sending)return
-  if(!text)return quitTalk('Nothing to send yet')
+  if(talking.phase==='starting'&&!talking.text)return quitTalk('Nothing to send yet')
+  if(!await wrapUp())return
+  const {text,ask,shot,detail}=talking
+  if(!text)return quitTalk('I didn’t hear anything')
   const kept={text,ask,shot,detail,note:newId()}
   quitTalk('Sending to Claude…')
   try{
@@ -153,13 +242,14 @@ globalThis.fixDesk=(()=>{
   if(key==='send')sendTalk()
   else if(key==='cancel')quitTalk()
   else if(key==='new'&&talking.ask){talking.ask=null;talking.at=performance.now();drawTalk()}
-  else if(key==='edit'){draft=talking;pad.closeWheel();open()}
+  else if(key==='edit')wrapUp().then(on=>{if(on){draft=talking;pad.closeWheel();open()}})
   return true
  }
  function tickTalk(){
-  if(!talking)return
+  if(!talking||talking.closing)return
   const rest=performance.now()-talking.at
-  if(!talking.text){if(rest>patience)quitTalk('I didn’t hear anything');return}
+  signTalk()
+  if(!talking.text){if(rest>patience)quitTalk(talking.phase==='starting'?'The microphone didn’t start':'I didn’t hear anything');return}
   voice.style.setProperty('--quiet',Math.min(1,rest/quiet))
   if(rest>=quiet)sendTalk()
  }
@@ -239,10 +329,11 @@ globalThis.fixDesk=(()=>{
  }
  async function send(){
   if(busy)return
-  hush()
+  busy=true
+  await settle()
   const text=words.value.trim()
-  if(!text){say('Say or type what you want changed first.',true);return}
-  busy=true;say('Sending…')
+  if(!text||!box.open){busy=false;if(box.open)say('Say or type what you want changed first.',true);return}
+  say('Sending…')
   try{
    const row=await call({action:'send',note,text,...target?{ask:target.id}:{detail,picture:shot.split(',')[1]||''}})
    words.value='';aim(null)

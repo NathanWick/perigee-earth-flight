@@ -34,11 +34,40 @@
 /* A voice note takes over the dial's hub and leaves the ring where it was. */
 #padWheel[data-talking=yes] :is(.hub,.wheelNeedle){visibility:hidden}
 #padWheel[data-talking=yes] :is([data-action],.dialExample):not([data-action=fix]){opacity:.28}
-#fixVoice{position:absolute;inset:23%;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.2cqw;padding:3cqw;box-sizing:border-box;border-radius:50%;text-align:center;background:radial-gradient(closest-side,#12485a,#071c30);box-shadow:0 0 0 .5cqw #83f6da80;color:#fff;--quiet:0}
+#fixVoice{position:absolute;inset:23%;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.8cqw;padding:3cqw;box-sizing:border-box;border-radius:50%;text-align:center;background:radial-gradient(closest-side,#12485a,#071c30);box-shadow:0 0 0 .8cqw var(--mic);color:#fff;--quiet:0}
 #fixVoice[hidden],#fixVoice [hidden]{display:none!important}
 #voiceFor{color:var(--fix);font-size:2.4cqw;letter-spacing:.12em;text-transform:uppercase}
 #voiceAsk{color:#ffd9a0;font-size:2.4cqw;line-height:1.2;max-width:88%;max-height:3.6em;overflow:hidden}
-#voiceWords{font-size:3.2cqw;line-height:1.25;max-width:94%;max-height:5em;overflow:hidden;overflow-wrap:anywhere}
+#voiceWords{font-size:3.2cqw;line-height:1.25;max-width:94%;max-height:2.5em;overflow:hidden;overflow-wrap:anywhere}
 #fixVoice i{width:52%;height:.7cqw;border-radius:9px;background:linear-gradient(90deg,#83f6da calc(var(--quiet)*100%),#ffffff2b 0)}
 #fixVoice div{display:flex;flex-wrap:wrap;justify-content:center;gap:.9cqw}
 #fixVoice button{min-height:0;margin:0;padding:.9cqw 1.8cqw;border:1px solid #6fb7bb;border-radius:9px;background:#123c4d;color:#eaffff;font:2.3cqw Inter,sans-serif;cursor:pointer}
+/* The microphone sign: amber and crossed out until it can hear, green with
+   moving rings while it listens, amber again as a note is about to go. */
+#fixVoice,#fixMic{--mic:#ffc46b}
+:is(#fixVoice,#fixMic):is([data-phase=ready],[data-phase=hearing]){--mic:#5dffa8}
+:is(#fixVoice,#fixMic)[data-phase=finishing]{--mic:#9fc4d3}
+.micLamp{position:relative;display:grid;place-items:center;flex:none;width:9cqw;height:9cqw;border-radius:50%;border:2px solid var(--mic);color:var(--mic);box-sizing:border-box}
+.micLamp svg{width:62%;height:62%;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round}
+:is([data-phase=ready],[data-phase=hearing],[data-phase=sending])>.micLamp{background:var(--mic);color:#04241a}
+:is([data-phase=ready],[data-phase=hearing],[data-phase=sending])>.micLamp .micOff{display:none}
+:is([data-phase=ready],[data-phase=hearing])>.micLamp::after{content:"";position:absolute;inset:-2px;border-radius:50%;border:3px solid var(--mic);animation:micRing 1.3s ease-out infinite}
+[data-phase=hearing]>.micLamp::after{animation-duration:.6s}
+@keyframes micRing{from{transform:scale(1);opacity:.9}to{transform:scale(1.6);opacity:0}}
+@media(prefers-reduced-motion:reduce){.micLamp::after{animation:none!important;transform:scale(1.18)}}
+.micSays{color:var(--mic)}
+#fixVoice .micSays{font-size:4.6cqw;line-height:1.05}
+#fixVoice .micHelp{font-size:2.3cqw;color:#cfe6ee}
+#fixVoice:not([data-phase=sending]) i{visibility:hidden}
+#fixVoice i{background:linear-gradient(90deg,var(--mic) calc(var(--quiet)*100%),#ffffff2b 0)}
+#fixMic{display:flex;align-items:center;gap:12px;margin:0 0 12px;padding:9px 14px;border:2px solid var(--mic);border-radius:13px;background:#0c1d28}
+#fixMic .micLamp{width:42px;height:42px}
+#fixMic .micSays{font-size:21px}
+#fixMic .micHelp{color:#cfe6ee;font-size:14px}
+#fixDesk.hearing textarea{border-color:#5dffa8;box-shadow:0 0 0 3px #5dffa840}
+/* A question from Claude needs the room, so the sign gets smaller. */
+#fixVoice.asking .micLamp{width:6cqw;height:6cqw}
+#fixVoice.asking .micSays{font-size:3.8cqw}
+#fixVoice.asking .micHelp{display:none}
+#fixVoice.asking #voiceAsk{max-height:2.4em}
+#fixVoice.asking #voiceWords{font-size:2.9cqw;max-height:2.5em}

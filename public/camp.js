@@ -5954,14 +5954,16 @@ const fieldcraft=(()=>{
  function removeArea(area,repeat){
   if(repeat&&s.time>=areaAt&&s.time-areaAt<(areaStroke?.count?.26:.46))return false
   // One press is one undo step, however far the beam is swept.
-  areaStroke??={id:forge.strokeId(),used:0,count:0}
+  areaStroke??={id:forge.strokeId(),used:0,count:0,gone:0}
   if(areaStroke.used+area.list.length>65535)return false
-  if(!forge.eraseMany(area.list,areaStroke.id,areaStroke.used))return false
+  const gone=forge.eraseMany(area.list,areaStroke.id,areaStroke.used)
+  if(!gone){areaAt=s.time;return false}
+  areaStroke.gone+=gone
   areaStroke.used+=area.list.length
   if(repeat)areaStroke.count++
   areaAt=flashAt=s.time;beamCache=remoteCache=stockCache=null
   sound(repeat?570:740,.14,.07)
-  notify(areaStroke.used+(areaStroke.used===1?' object':' objects')+' removed · '+(pad.using?pad.legend('X Undo'):mobileDisplay?'Undo':'Backspace')+' to bring back')
+  if(gone===area.list.length)notify(areaStroke.gone+(areaStroke.gone===1?' object':' objects')+' removed · '+(pad.using?pad.legend('X Undo'):mobileDisplay?'Undo':'Backspace')+' to bring back')
   return true
  }
  function drawArea(p,area,tools){
