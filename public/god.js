@@ -465,6 +465,7 @@ globalThis.godMode=(()=>{
    return
   }
   areaStamp=null
+  nextWaterStatus=0
   readOnly=!!restricted
   setEditing(!map)
   if(paused)menu(false)
@@ -624,7 +625,16 @@ globalThis.godMode=(()=>{
   if(last?.op[0]!==undoIds.at(-1))return readout('A newer edit is in the way')
   forge.undo();impacts.delete(last.op[0]);smoke.delete(undoIds.pop());globalThis.atmosphere?.cancel?.(last.op[0]);invalidate();readout('Terrain restored')
  }
- let nextWaterStatus=0
+ let nextWaterStatus=0,waterEvents=[]
+ function updateWater(){
+  const now=performance.now()
+  if(now<nextWaterStatus)return
+  nextWaterStatus=now+500
+  waterEvents=alpine.waterEvents?.()||[]
+  const source=alpine.waterSources?.({lat,lon},false,waterEvents)||''
+  $('godWater').textContent=source
+  $('godWater').hidden=!source
+ }
  function present(){
   showClock()
   const ready=!transition
@@ -646,13 +656,6 @@ globalThis.godMode=(()=>{
   ring.style.transform='translate(-50%,-50%) scaleY('+Math.sin(pose.pitch)+')'
   $('godPlace').textContent=(Math.abs(lat)/rad).toFixed(3)+(lat<0?'°S':'°N')+'  '+(Math.abs(lon)/rad).toFixed(3)+(lon<0?'°W':'°E')
   $('godHeight').textContent=unitLabel(pose.h+(pose.orbitLift||0))+' above '+(s.body?titleOf(s.body):'Earth')
-  const now=performance.now()
-  if(now>=nextWaterStatus){
-   nextWaterStatus=now+500
-   const source=alpine.waterSources?.({lat,lon})||''
-   $('godWater').textContent=source
-   $('godWater').hidden=!source
-  }
   slider.disabled=!ready
   slider.value=Math.round(Math.log(Math.max(low,goal)/low)*1000/span)
   $('godRadius').textContent=tool===5?'Width '+unitLabel(2*r):'Radius '+unitLabel(r)
@@ -791,6 +794,7 @@ globalThis.godMode=(()=>{
     pose.observer={x,y,z,yaw:sightYaw(),pitch:originView.pitch,cone:showSight}
    }
   }
+  updateWater()
   draw();present()
  }
  function padInput(edge,btn,x,y,dt,turn=0,look=0){
@@ -1382,6 +1386,7 @@ globalThis.godMode=(()=>{
   if(showSight)drawSight(p,ox,oy,axis,here,project)
   showRoute(project)
   if(editing&&tool===6)globalThis.worldEvents?.marker(project,ox,oy)
+  if(waterEvents.length)earthSurvey.waterArrows(ctx,waterEvents,project,W/innerWidth,here)
   if(!incoming&&!impacts.size&&!smoke.size)return
   ctx.save()
   if(incoming){

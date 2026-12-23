@@ -133,24 +133,33 @@ globalThis.instruments=(()=>{
    label([cx-33*dpr,cy+58*dpr],'Detail · Ø '+diameter+' m',ink)
   }
  }
+ // The caller has already scaled to CSS pixels. Stroke an outline
+ // behind the direction so it reads on both snow and dark rock.
+ function arrow(ink,tail=0){
+  ctx.lineJoin=ctx.lineCap='round'
+  ctx.beginPath()
+  ctx.moveTo(-7,-8);ctx.lineTo(0,0);ctx.lineTo(-7,8)
+  if(tail){ctx.moveTo(-tail,0);ctx.lineTo(0,0)}
+  ctx.strokeStyle='#062131e6';ctx.lineWidth=6;ctx.stroke()
+  ctx.strokeStyle=ink;ctx.lineWidth=3.4;ctx.stroke()
+ }
  function drawPlan(t,ink,show,spans,quads,frame){
   const u=(s.time*1.5)%1
+  const color=warning?'#ff604e':ink,arrows=[],stride=Math.ceil(spans.length/128)
   ctx.save()
   for(const q of quads)path(q.map(show),ink+'66',.75,ink+'30')
-  for(const [x,y,z,h] of spans){
+  for(const [i,[x,y,z,h]] of spans.entries()){
    const a=show([x,y,z]),b=show([x,y,h])
-   const color=warning?'#ff604e':ink
-   path([a,b],color+'7a',1)
+   path([a,b],color+'91',1.35)
    if(!quads.length){
     const floor=t.op===35?h:z
     path([[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]].map(([i,j])=>show([x+i,y+j,floor])),ink+'8c',.85,ink+'35')
    }
-   if(a&&b&&Math.hypot(a[0]-b[0],a[1]-b[1])>13*dpr){
-    const v=t.op===35?1-u:u
-    ctx.save();ctx.translate(a[0]*v+b[0]*(1-v),a[1]*v+b[1]*(1-v))
-    ctx.rotate(Math.atan2(a[1]-b[1],a[0]-b[0])+(t.op===35?Math.PI:0))
-    ctx.scale(dpr,dpr);path([[-4,-3],[0,0],[-4,3]],color,1.6);ctx.restore()
-   }
+   // Thin only the arrows, never the sampled edit. Space them using
+   // stationary midpoints so they don't blink as the animation loops.
+   if(!a||!b||i%stride||Math.hypot(a[0]-b[0],a[1]-b[1])<11*dpr)continue
+   const cx=(a[0]+b[0])/2,cy=(a[1]+b[1])/2
+   if(!arrows.some(q=>Math.abs(q.cx-cx)<22*dpr&&Math.abs(q.cy-cy)<16*dpr))arrows.push({a,b,cx,cy})
   }
   // From directly above a vertical arrow collapses to a point. Keep
   // the footprint legible with a moving contour on the preview surface.
@@ -170,6 +179,12 @@ globalThis.instruments=(()=>{
     })
     path(ring,ink,1.35)
    }
+  }
+  for(const {a,b} of arrows){
+   const v=t.op===35?1-u:u
+   ctx.save();ctx.translate(a[0]*v+b[0]*(1-v),a[1]*v+b[1]*(1-v))
+   ctx.rotate(Math.atan2(a[1]-b[1],a[0]-b[0])+(t.op===35?Math.PI:0))
+   ctx.scale(dpr,dpr);arrow(color);ctx.restore()
   }
   ctx.restore()
  }
@@ -234,8 +249,10 @@ globalThis.instruments=(()=>{
   if(nudge&&a&&b){
    const x=(a[0]+b[0])/2,y=(a[1]+b[1])/2
    ctx.translate(x,y);ctx.scale(dpr,dpr)
-   for(let j=0;j<4;j++){ctx.rotate(Math.PI/2);path([[22,0],[39,0],[33,-5],[39,0],[33,5]],ink,1.8)}
-   ctx.beginPath();ctx.arc(0,0,18,0,4.9);ctx.strokeStyle=ink;ctx.stroke()
+   for(let j=0;j<4;j++){
+    ctx.rotate(Math.PI/2);ctx.save();ctx.translate(42,0);arrow(ink,19);ctx.restore()
+   }
+   ctx.beginPath();ctx.arc(0,0,18,0,4.9);ctx.strokeStyle=ink;ctx.lineWidth=2;ctx.stroke()
   }
   ctx.restore()
  }

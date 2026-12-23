@@ -137,8 +137,33 @@ reset()
 assert(m.pourWater(36,138,120)&&m.pourWater(-130,67,120))
 step(.5)
 const during=save(),initial=sources()
+const marks=alpine.waterEvents()
+assert.deepEqual([...marks].sort(),[[1,-130,67],[1,36,138]])
+// Use the real map projection and active release locations. Nearby
+// sources share a marker on the globe and separate again on zoom-in.
+const survey=Function('earthStudio','HOME_LAT','HOME_LON','R','TAU',
+ readFileSync('public/survey.js','utf8')+';return earthSurvey')({
+  surveyCamera:(lat,lon,h)=>({lat,lon,h})
+ },0,0,6371000,2*Math.PI)
+function arrows(span,events){
+ const {project}=survey.map(0,0,span,800,632,m)
+ const tips=[]
+ let depth=0
+ const ctx={canvas:{width:800,height:632},save(){depth++},restore(){depth--},
+  translate(x,y){if(depth===2&&Math.abs(x)>0)tips.push([x,y])},
+  beginPath(){},moveTo(){},lineTo(){},arc(){},closePath(){},stroke(){},fill(){},scale(){}}
+ survey.waterArrows(ctx,events,project,1)
+ assert.equal(depth,0)
+ return tips
+}
+assert.equal(arrows(1000,marks).length,2)
+assert.equal(arrows(1000000,marks).length,1)
+assert.equal(arrows(120,marks).length,0)
+assert.equal(arrows(1000,marks).length,2)
+assert.equal(arrows(1000000,[[1,Math.PI*6371000,0]]).length,0,'far hemisphere')
 resume(portable(during))
 assert.equal(sources(),initial)
+assert.deepEqual(alpine.waterEvents(),marks)
 step(10)
 m.floodFocus(50000,50000)
 assert.match(sources(),/Water release · 146 m NW/)
@@ -160,6 +185,8 @@ assert.match(sources(),/Surface flow/)
 balance(240)
 reset()
 assert.equal(sources(),'')
+assert.equal(arrows(1000,alpine.waterEvents()).length,0)
+assert.equal(marks.length,2,'a fresh poll overwrote the rendered snapshot')
 assert(m.startSurge(-1100000,0,3,1))
 assert.match(sources(),/Impact wave/)
 step(35)

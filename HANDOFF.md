@@ -1,6 +1,11 @@
 # No Man’s Craft
 
-## Start here · Build 208
+## Start here · Build 209
+
+- Blue drop arrows point to the same active water sources and gauges as the status readout. Nearby arrows overlap into one marker until you zoom in. Check the minimap with the player stationary, then tilt and zoom the Earth Map, switch to God mode and let a finite release settle. The arrows should clear without panning or reopening the map.
+- Check Dig, Fill, Level and Nudge against bright and dark ground. The preview uses wider outlined arrows and keeps samples of the entire terrain change even when individual arrows would overlap.
+
+## Build 208
 
 - With the axe or saw, aim at a stacked wall and choose Doorway or Window. D-pad Down opens the first available project. Square or X cycles projects. Slide the preview with left and right or move the window one course with up and down. Confirm explicitly. Action 31 records the shape, offsets and ordered addresses of the cut rows. Action 10 keeps the original doorway replay for existing saves.
 - Wall detection follows the local frame through stacked copies. Each cut preserves the surviving bevels and joints within each original assembly. See `source/test-miter-fit.mjs`, `source/test-cabin.mjs`, `source/test-world-files.mjs` and `source/test-crew.mjs`.

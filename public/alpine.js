@@ -71,9 +71,18 @@ const alpine=(()=>{
  // same projection as local(), then a great-circle bearing across the seam.
  const waterNames=['','Water release','Pour','Pond','Surface flow','Shaft outlet','Withdrawal',
   'Impact wave','Basin inlet','River inlet','River change','Tunnel flow','Reservoir fill','Receding water','Channel flow','Runoff']
- function waterSources(view,full=false){
-  if(!m?.waterEvents||!Number.isFinite(view?.lat)||!Number.isFinite(view?.lon))return ''
+ // Copy the read-only port. It is reused on every poll, while map
+ // projections need a stable snapshot between simulation updates.
+ function waterEvents(){
+  if(!m?.waterEvents)return []
   const at=m.waterEvents(),data=new Int32Array(m.memory.buffer,at,256*3)
+  const events=[]
+  for(let i=0;data[i];i+=3)events.push([data[i],data[i+1],data[i+2]])
+  if(!globalThis.groundId)for(const f of globalThis.atmosphere?.runoffSites||[])events.push([15,f.x,f.y])
+  return events
+ }
+ function waterSources(view,full=false,events=waterEvents()){
+  if(!Number.isFinite(view?.lat)||!Number.isFinite(view?.lon))return ''
   const lines=new Set(),rad=Math.PI/180
   function record(kind,x,y){
    const lat=HOME_LAT+y/R,lon=HOME_LON+x/(R*Math.cos(HOME_LAT)),a=lon-view.lon
@@ -87,8 +96,7 @@ const alpine=(()=>{
    const coord=(v,pos,neg)=>(Math.abs(v)/rad).toFixed(5)+'°'+(v<0?neg:pos)
    lines.add(waterNames[kind]+' · '+range+(full?' · '+coord(lat,'N','S')+' '+coord(longitude,'E','W'):''))
   }
-  for(let i=0;data[i];i+=3)record(data[i],data[i+1],data[i+2])
-  if(!globalThis.groundId)for(const f of globalThis.atmosphere?.runoffSites||[])record(15,f.x,f.y)
+  for(const event of events)record(...event)
   if(full)return [...lines].join('\n')
   return lines.size?lines.values().next().value+(lines.size>1?' +'+(lines.size-1):''):''
  }
@@ -2560,7 +2568,7 @@ const alpine=(()=>{
   get waterCPU(){return waterCost},
   get localWaterBacklog(){return waterDebt},
   get settlingWater(){return settling},
-  waterSources,
+  waterSources,waterEvents,
   get overhead(){return {...overhead}},
   // Date edits are already in simulation seconds, including while paused.
   // Integrate reservoirs once. Replay only awake local exchanges in slices.

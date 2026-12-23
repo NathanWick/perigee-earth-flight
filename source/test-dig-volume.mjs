@@ -66,6 +66,25 @@ console.log('Twelve pillar angles, suspended rock, ceiling, no phantom cuts and 
 
 // Large tools use an analytic regional stamp. The number of preview
 // samples must be bounded even at the largest radius, and never mutate it.
+function directions(target,dpr){
+ const strokes=[]
+ let angle,scale,ys
+ // A side view makes the screen direction of the actual edit unambiguous.
+ const ctx={
+  save(){},restore(){},closePath(){},fill(){},translate(){},
+  rotate(a){angle=a},scale(x){scale=x},
+  beginPath(){ys=[]},moveTo(x,y){ys.push(y)},lineTo(x,y){ys.push(y)},
+  stroke(){
+   if(ys.length===3&&scale)strokes.push([Math.sign(Math.sin(angle)),
+    (Math.max(...ys)-Math.min(...ys))*scale/dpr,this.lineWidth*scale/dpr])
+  }
+ }
+ const tools=Function('globalThis','s','ctx','dpr',readFileSync('public/instruments.js','utf8')+
+  ';return globalThis.instruments')({},{time:.3},ctx,dpr)
+ const {x,y,radius,op,cm}=target
+ tools.mapPreview(m,x,y,radius,op,cm,(u,v,z)=>[(u-x)*.2*dpr,-(m.terrainLevel(u,v)+z)*dpr])
+ return strokes
+}
 for(const op of [45,44,46]){
  m.resetWorld()
  const x=-240000,y=355000,cm=56000
@@ -74,6 +93,13 @@ for(const op of [45,44,46]){
  assert.equal(m.worldRevision(),rev)
  assert.equal(p.quads.length,256)
  assert(p.spans.length>60&&p.spans.length<=129)
+ const arrows=directions(target,1)
+ assert(arrows.length>0&&arrows.length<=256)
+ assert.deepEqual(directions(target,2),arrows,'arrow sizes must stay constant in CSS pixels')
+ for(const [direction,width,weight] of arrows){
+  if(op!==46)assert.equal(direction,op===44?1:-1)
+  assert(width>=14&&weight>=3,'arrow too narrow or faint to see')
+ }
  assert.equal(p,instruments.plan(m,{...target}))
  assert.notEqual(p,instruments.plan(m,{...target,radius:5000}))
  assert.equal(m.regionDelta(x,y,12000,op,cm,x+12000,y),0)

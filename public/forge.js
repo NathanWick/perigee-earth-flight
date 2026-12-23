@@ -1368,17 +1368,19 @@ const forge=(()=>{
   if(!dig&&!t.wide&&!t.error&&t.op!==39)brushPulse(p,t,mode,phase,col)
   ctx.save();ctx.translate(W/2,H/2);ctx.scale(dpr,dpr)
   ctx.shadowBlur=4;ctx.shadowColor='#061622';ctx.lineWidth=2;ctx.strokeStyle=ctx.fillStyle=col
-  ctx.lineCap='round';ctx.beginPath();ctx.arc(0,0,11,0,TAU);ctx.stroke()
+  ctx.lineCap=ctx.lineJoin='round';ctx.beginPath();ctx.arc(0,0,14,0,TAU);ctx.stroke()
   ctx.beginPath()
   if(t.error&&!t.picking){ctx.moveTo(-4,-4);ctx.lineTo(4,4);ctx.moveTo(4,-4);ctx.lineTo(-4,4)}
   else if(level){
-   for(const sign of [-1,1]){ctx.moveTo(-6,sign*(6-4*phase));ctx.lineTo(6,sign*(6-4*phase))}
+   for(const sign of [-1,1]){ctx.moveTo(-8,sign*(6-3*phase));ctx.lineTo(8,sign*(6-3*phase))}
   }else{
    const dir=dig?1:-1,k=dir*(8*phase*phase*(3-2*phase)-2)
-   ctx.globalAlpha=.35+.65*Math.sin(Math.PI*phase)
-   ctx.moveTo(-5,k-4*dir);ctx.lineTo(0,k);ctx.lineTo(5,k-4*dir)
+   ctx.globalAlpha=.8+.2*Math.sin(Math.PI*phase)
+   ctx.moveTo(-8,k-7*dir);ctx.lineTo(0,k);ctx.lineTo(8,k-7*dir)
   }
-  ctx.stroke();ctx.globalAlpha=1;ctx.font='bold 12px Inter';ctx.textAlign='center'
+  ctx.lineWidth=6;ctx.strokeStyle='#062131';ctx.stroke()
+  ctx.lineWidth=3.4;ctx.strokeStyle=col;ctx.stroke()
+  ctx.globalAlpha=1;ctx.font='bold 12px Inter';ctx.textAlign='center'
   const label=mode==='Cavern'?t.error||'Carve ahead · 70 m across':t.error?t.error:level?'Level · '+(t.value/100).toFixed(2)+' m':t.roof?'Dig ceiling':t.op===34?t.steps?'Dig step':'Dig passage':mode+' · '+(t.wide?'1.2 m':fieldcraft.goods.spade?'50 cm':'35 cm')
   ctx.fillText(label,0,31);ctx.restore()
  }
