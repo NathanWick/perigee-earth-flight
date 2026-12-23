@@ -787,6 +787,7 @@ const trail=(()=>{
  const aerial=()=>enabled()&&state.hand===6&&spade<3&&forge.aerial?.()
  if(state.hand===6&&spade<2){state.hand=8;beamMode=spade?3:1}
  const shaping=()=>state.hand===8&&beamMode!==0
+ const erasing=()=>state.hand===8&&beamMode===0
  let holding=null,lastWide=false,lastBeamMode=-1,lastPad=false,beam=null
  function stopBeam(source,released=true){
   // A cancelled trigger (disconnect, blur or menu) is never a tap.
@@ -814,28 +815,29 @@ const trail=(()=>{
  $('gradeMode').onclick=()=>beamMode===2?forge.trench.choose():forge.grade.choose()
  $('dryBank').onclick=()=>{forge.grade.choose(4);notify('Tap the river, then paint the bank')}
  $('brushRange').oninput=e=>{
-  const sizes=shaping()?forge.laserSizes:forge.shovelSizes
-  const current=sizes.indexOf(shaping()?forge.laserWidth:forge.shovelRadius)
+  const sizes=erasing()?fieldcraft.eraseSizes:shaping()?forge.laserSizes:forge.shovelSizes
+  const current=sizes.indexOf(erasing()?fieldcraft.eraseRadius:shaping()?forge.laserWidth:forge.shovelRadius)
   const diff=Number(e.target.value)-current
   for(let j=0;j<Math.abs(diff);j++)resizeShovel(Math.sign(diff))
  }
  function showSize(){
-  const laser=shaping(),radius=laser?forge.laserWidth:forge.shovelRadius
+  const laser=shaping(),erase=erasing(),radius=erase?fieldcraft.eraseRadius:laser?forge.laserWidth:forge.shovelRadius
   const ctl=typeof pad!=='undefined'&&pad.using
   $('shovelDown').textContent=ctl?'↓':'['
   $('shovelUp').textContent=ctl?'↑':']'
-  $('radiusKey').textContent=(ctl?'D-pad · ':'')+(laser&&beamMode===2?'Width':laser&&beamMode===1?'Size':'Radius')
-  const scale=laser?forge.laserSizes:forge.shovelSizes
+  $('radiusKey').textContent=(ctl?'D-pad · ':'')+(erase?'Range':laser&&beamMode===2?'Width':laser&&beamMode===1?'Size':'Radius')
+  const scale=erase?fieldcraft.eraseSizes:laser?forge.laserSizes:forge.shovelSizes
   $('brushRange').max=scale.length-1
   $('brushRange').value=scale.indexOf(radius)
-  $('brushRange').setAttribute?.('aria-valuetext',radius+' metres')
-  $('shovelRadius').textContent=radius+' m'
-  $('shovelLess').disabled=radius===(laser?1:3)
+  $('brushRange').setAttribute?.('aria-valuetext',erase&&!radius?'One object':radius+' metres')
+  $('shovelRadius').textContent=erase&&!radius?'One':radius+' m'
+  $('shovelLess').disabled=radius===(erase?0:laser?1:3)
   $('shovelMore').disabled=radius===scale.at(-1)
  }
  function resizeShovel(dir){
   if(paused||panel||!enabled())return false
-  if(shaping())forge.laserSize(dir)
+  if(erasing())fieldcraft.sizeEraser(dir)
+  else if(shaping())forge.laserSize(dir)
   else if(aerial()||state.hand===6&&spade===2)forge.sizeShovel(dir)
   else return false
   showSize()
@@ -926,7 +928,7 @@ const trail=(()=>{
   if(i===8){
    const mode=['Clear','Dig','Trench','Fill'][beamMode]
    if(mode==='Dig'&&fieldcraft.rockWidth)return show(8,'Laser',mode,'Rock · Width '+fieldcraft.rockWidth+' m')
-   const size=mode==='Trench'?'Ø '+forge.laserWidth+' m  ·  '+forge.trench.label:beamMode?'Radius '+forge.laserWidth+' m':''
+   const size=mode==='Trench'?'Ø '+forge.laserWidth+' m  ·  '+forge.trench.label:beamMode?'Radius '+forge.laserWidth+' m':fieldcraft.eraseRadius?'Range '+fieldcraft.eraseRadius+' m':'One at a time'
    return show(8,'Laser',mode,size)
   }
   if(i===6)return show(8,'Brush',spadeModes[spade],spade===2?forge.grade.label+'  ·  R '+forge.shovelRadius+' m':spade===3?(compare?'Compare':'Current'):'')
@@ -1091,7 +1093,7 @@ const trail=(()=>{
   else if(!i)notify(typeof pad!=='undefined'&&pad.using?pad.legend('Axe · Hold RT to chop'):'Axe · Hold click or X to chop')
   else if(i===3&&!fieldcraft.lit)fieldcraft.key('KeyT')
   else if(i===7)notify(sling?'Torch sling · Aim at a wall or floor · 84 m range':'Place torch · Press again for sling')
-  else if(i===8)notify(['Clear · Sweep objects or tap a joint','Dig · Remove chunks of earth or rock','Trench · First cut locks the floor','Fill · Build up open ground'][beamMode]+' · '+(typeof pad!=='undefined'&&pad.using?pad.legend('LT'):'9')+' to switch')
+  else if(i===8)notify(['Clear · One object, or set a range · Tap gold for one joint','Dig · Remove chunks of earth or rock','Trench · First cut locks the floor','Fill · Build up open ground'][beamMode]+' · '+(typeof pad!=='undefined'&&pad.using?pad.legend('LT'):'9')+' to switch')
   else if(i===14)notify('Field phone · Aim to inspect')
   else if(i===11)notify(species[eggType]+' spawn egg · Aim at open space')
   else if(i<0)notify('Hands free')
@@ -1884,7 +1886,8 @@ const trail=(()=>{
   if(state.hand===14&&handActive())return action()
   if(globalThis.garden?.walking){garden.press(source);return true}
   if(globalThis.fieldItems?.primary?.())return true
-  if(state.hand===8&&!autoEquip())return fireBeam(source)
+  // Clear removes the marked object. It never swaps to an axe or pick.
+  if(state.hand===8&&(erasing()||!autoEquip()))return fireBeam(source)
   if(holding?.source===source)return true
   const single=inspecting()||state.hand===6&&spade===2&&forge.grade?.picking
   const used=action(false,true)
@@ -2031,7 +2034,7 @@ const trail=(()=>{
    const text=(controller?'→ ':'L · ')+forge.grade.label
    if($('gradeMode').textContent!==text)$('gradeMode').textContent=text
   }
-  const sized=wide||leveling||on&&shaping()
+  const sized=wide||leveling||on&&state.hand===8
   if(sizing.hidden===sized||lastPad!==controller||lastBeamMode!==beamMode){lastBeamMode=beamMode;sizing.hidden=!sized;if(sized)showSize()}
   if(lastWide!==wide||lastPad!==controller){
    lastWide=wide;lastPad=controller

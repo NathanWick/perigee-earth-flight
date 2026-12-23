@@ -130,6 +130,7 @@ One paired run on the same Cloud machine gave the CPU times below, in millisecon
 
 ## Picking, moving and cutting
 
+- `node source/test-erase-range.mjs` clears groups with one save, undoes each press as one step after a reload and checks the edits sent to a shared world. `node source/test-erase-play.mjs http://127.0.0.1:3000 /tmp` plays Clear with a controller: range, joint pin, held sweep and single picks. Omit the last argument to skip screenshots.
 - `source/test-collisions.mjs` drops timber on positive and negative grades with several initial angles and update rates. Inspect both end rings and verify a raised ridge still supports the log.
 - `source/test-furniture.mjs` checks seating, a complete orbit, moving seats, standing by movement and confirmation, seat removal and drawer use with other tools. In the browser, use Enter or ×/A with the pickaxe and the binding tool, then check the selected tool and original camera after getting up.
 
