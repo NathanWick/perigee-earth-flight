@@ -134,7 +134,7 @@ assert(m.waterWork()>0)
 for(let i=0;i<35;i++)m.flowStep(.1)
 assert(Math.abs(m.surgeVolume())<.1)
 reset();select();$('eventHarm').onclick()
-choose();advance(1)
+choose();advance(7)
 const aircraft=poses.at(-1)
 assert.equal(aircraft[0],2)
 assert.equal(aircraft[6],aircraft[9],'payload aboard')
@@ -152,7 +152,7 @@ assert(falling[5]>planes.at(-1)[0],'the plane continues past the descending load
 assert(falling[5]<aircraft[5]&&falling[6]<aircraft[6]&&falling[6]>0)
 assert.equal(hits,0)
 advance(-falling[8]);assert.equal(hits,0)
-advance(.3);advance(.3);assert.equal(hits,1)
+advance(.3);assert.equal(hits,0,'the front needs time to come down');advance(2.2);assert.equal(hits,1)
 assert(planes.at(-1)[0]<0,'aircraft continues beyond the target')
 const booms=()=>sounds.filter(a=>a[0]==='nuclear').length
 const watch=direction=>api.exposure({walk:true,h:1.72,basis:[null,null,[0,direction,0]]})
@@ -365,7 +365,7 @@ const mapStartCount=craters.length
 api.pad({2:true},assert.fail)
 assert(api.active&&!api.locked)
 const whole=-poses.at(-1)[8]
-advance(4)
+advance(10)
 assert.equal(craters.length,mapStartCount)
 raised=poses.at(-1)[3]+poses.at(-1)[6]-10
 advance(1)

@@ -57,6 +57,8 @@
 - `blastVolume` and `blastAir` in `source/event-view.h` drop the flat water sheet and ring and report the air and soil colour of a place.
 - `public/blast-audio.js` writes four takes (crack, roar, debris, spray) while the bomb or rock is still falling. Blasts have their own bus in `flight.js`: past the leveler, which would flatten the crack, but still under the ceiling. A close one dulls every other sound for some seconds.
 - `kick` in `world-events.js` turns only the camera. The ground wave comes first at 2,600 m/s, the front follows at 343 m/s. `instruments.quake` gives the controller the same. Soft flash and reduced motion switch both off.
+- Bombs burst in the air. `formation` in `world-events.js` sets `q.fuse`, the planned height (`burstHeight`, 158 to 700 m), and raises the aircraft by it. `payload` fires at that height over ground, water or roofs, or sooner when `slopeNear` finds a hillside within .6 of it. `q.burst` is the real height; `q.z` stays the ground below, where the crater, fires and damage are. Never draw or time a blast from `q.z` alone.
+- The aircraft is heard from 9 s before release (`inbound`) until 48 s after the burst (`leaving`). `worldEvents.aircraft()` gives the nearest one as it was when the sound left it, and `blastAudio.flyby` turns that into two loops (roar and whine) with pitch, pan and distance. Its climb is written twice: `climbing` in `source/event-view.h` and `aircraft` in `world-events.js`.
 - Craters, damage and saves are as before. Run `node source/test-blast.mjs`, `node source/test-world-events.mjs` and `node source/bench-loudness.mjs`.
 
 ## Build 261

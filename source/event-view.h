@@ -129,11 +129,14 @@ void pressure(V origin,float t,float r){
 }
 // Local axes are right, forward and up. The camera and guide use these
 // same offsets from the impact point, including the instant of release.
+// A light aircraft jumps up, then settles into a climb. The same path is
+// heard in world-events.js, `climbing`.
+inline float climbing(float t){return t<4?2*mx(t,0)*mx(t,0):32+16*(t-4);}
 void flyover(V base,const Body &body){
  float height=body.range,t=body.age;
  V offsets=body.path,carrier=body.carrier;
  V f={0,carrier.y,0},u={0,0,1};
- V c=base+V{0,carrier.x,height+mx(t,0)*mx(t,0)*2};
+ V c=base+V{0,carrier.x,height+climbing(t)};
  fade=fog(root(dot(c-eye+modelTile,c-eye+modelTile))*.35f);
  V top=rgb(0xa2b7c5),dark=rgb(0x25354b),mid=rgb(0x526b81),stripe=rgb(0xf3b74c);
  rod(c-f*23+u*2,c-f*6,.9f,3.4f,mid,10);

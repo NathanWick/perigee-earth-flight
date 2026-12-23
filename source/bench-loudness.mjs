@@ -57,7 +57,7 @@ const steady=(set,seconds=6)=>[seconds,(g,t)=>{set(g.s,g.local,g,t)}]
 globalThis.scenes={
  ...Object.fromEntries('chop crack timber rifle bolt latch joint swing sling pickup stone mine ore shatter dig digrock land touchdown splash stroke snow sand earth plank rock drip spark rumble'.split(' ').map(k=>[k,one(k)])),
  'chop 9 m away':one('chop',1,9),'meteor near':boom('meteor',40,4),'meteor 4 km':boom('meteor',4000,4),
- 'nuclear near':boom('nuclear',30,10),'nuclear 3 km':boom('nuclear',3000,10),'nuclear 1 km':boom('nuclear',1000,3),'nuclear 15 km':boom('nuclear',15000,5),'sea impact':boom('seaImpact',300,6),eruption:boom('eruption',500,8),
+ 'nuclear near':boom('nuclear',30,10),'nuclear 3 km':boom('nuclear',3000,10),'nuclear 1 km':boom('nuclear',1000,3),'nuclear 15 km':boom('nuclear',15000,5),'bomber passing':[24,(g,t,at)=>{const y=-900+68*t,d=Math.hypot(y,300);globalThis.worldEvents={aircraft:()=>({range:d,away:68*y/d,behind:y/d,pan:.3,left:30,count:1})}}],'bomber 3 km away':[8,()=>{globalThis.worldEvents={aircraft:()=>({range:3000,away:-60,behind:-.9,pan:.3,left:30,count:1})}}],'sea impact':boom('seaImpact',300,6),eruption:boom('eruption',500,8),
  meadow:steady((s,l)=>{}),'river bank':steady((s,l)=>{l.shore=3}),campfire:steady((s,l,g)=>{g.fieldcraft.fireRange=2.5}),
  rain:steady(s=>{s.rain=.8}),storm:steady((s,l,g,t)=>{s.rain=1;s.charge=1;s.time=1+t},14),
  'personal flight':steady(s=>{Object.assign(s,{wings:true,jump:60,v:80})}),'terminal dive':steady(s=>{Object.assign(s,{wings:true,jump:400,v:260,jv:-260})}),
