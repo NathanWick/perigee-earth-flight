@@ -3,24 +3,32 @@
 namespace anatomy {
 const V ink=rgb(0x111623),ivory=rgb(0xfff4d9);
 struct Skin {
- V ring[16]={};int n;bool started=false;
+ // Each ring keeps its own surface normals. The next ring closes the band
+ // with the slope between them, so a flank is round in both directions.
+ V ring[17]={},out[17]={},center;int n;float width=0,height=0;bool started=false;
  Skin(bool close):n(close?12:crowdLOD>1?5:8){}
- template<class Paint> void section(V center,float width,float height,Paint paint){
-  V first={},last={},prior={},seam=ring[0];
+ template<class Paint> void section(V at,float w,float h,Paint paint){
+  V step=at-center;float span=mx(.0001f,root(dot(step,step)*(1/mx(1e-9f,dot(axisX,axisX)))));
+  V along=norm(axisX)*(dot(step,axisX)<0?-1.f:1.f);
+  // Paint is sampled once per face. Only the light varies across it.
+  V last={},lastOut={};
   for(int i=0;i<=n;++i){
-   float a=TAU*i/n;
-   V q=i==n?first:center+axisY*(width*cos1(a))+axisZ*(height*sin1(a));
-   V prev=i==n?seam:ring[i%n];
-   if(i==0)first=q;
-   else if(started){
-    float z=sin1(a-PI/n);
-    V color=paint(z,i*2>n);
-    surface(prior,prev,last,color);surface(last,prev,q,color);
+   float a=TAU*(i%n)/n,c=cos1(a),s=sin1(a);
+   V q=at+axisY*(w*c)+axisZ*(h*s);
+   float slope=started?((width-w)*c*c+(height-h)*s*s)/span:0;
+   V face=norm(axisY*(c*h)+axisZ*(s*w)+axisX*(1e-6f)),v=norm(face+along*slope);
+   if(!started&&w<.001f)v=face;
+   if(i&&started){
+    V color=paint(sin1(TAU*i/n-PI/n),i*2>n);
+    auto lit=[&](V p,V normal){return bead(p,sheen(normal,color));};
+    Corner x=lit(ring[i-1],norm(out[i-1]+lastOut)),y=lit(ring[i],norm(out[i]+v));
+    Corner z=lit(last,lastOut),t=lit(q,v);
+    soft(x,y,z);soft(z,y,t);
    }
-   if(i)ring[i-1]=last;
-   prior=prev;last=q;
+   if(i){ring[i-1]=last;out[i-1]=lastOut;}
+   last=q;lastOut=v;
   }
-  started=true;
+  ring[n]=last;out[n]=lastOut;center=at;width=w;height=h;started=true;
  }
 };
 // Lit from above on either side. Avoid a dark mirrored wing.

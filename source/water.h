@@ -143,7 +143,7 @@ void draw(){
   }
  }
  bool clipBanks=fine||basin;
- if(!clipBanks&&land(X,Y)>.105f&&wetEdge(X,Y)>150&&!sculpt::nearby(X,Y))return;
+ if(!clipBanks&&land(X,Y)>.105f&&wetEdge(X,Y)>150&&!sculpt::nearby(X,Y)&&!commons::poolWithin(X,Y,96))return;
  // No established seagrass inside fresh excavations.
  if(h<18&&!(basin&&regions::cover(X,Y)))garden();
  static U lastFlow[D][D];
