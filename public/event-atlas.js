@@ -435,6 +435,7 @@ globalThis.eventAtlas=(()=>{
   el('atlasFold').setAttribute('aria-expanded',String(!folded))
   el('atlasNext').hidden=list.length<2&&!!chosen
   const rows=el('atlasRows'),card=el('atlasCard')
+  let turned=false
   // A small screen shows the open event or the list, never both.
   const small=innerWidth<=745||innerHeight<=540
   rows.hidden=folded||small&&!!chosen;card.hidden=!chosen||folded
@@ -454,10 +455,12 @@ globalThis.eventAtlas=(()=>{
     if(list.length>7){const more=document.createElement('small');more.textContent=list.length-7+' more farther away';rows.append(more)}
     rows.scrollTop=scroll
     if(focus>=0)rows.children[focus]?.focus({preventScroll:true})
-    if(moved)rows.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'})
+    if(moved)turned=true
    }
   }
   if(chosen)fill(card,chosen,small||list.findIndex(e=>e.key===chosen.key)>6)
+  // Only now is the list as tall as it will be beside the card.
+  if(turned&&!rows.hidden)rows.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'})
  }
  if(typeof document!=='undefined'&&el('atlasFold')){
   el('atlasFold').onclick=()=>{folded=!folded;drawnAt=0;draw(performance.now())}
