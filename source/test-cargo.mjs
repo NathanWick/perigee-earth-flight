@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
 import {game,frame,stems,wasm as m,data} from './timber-fixture.mjs'
 const source=n=>read('public/'+n+'.js','utf8')
+const {thrownGravity}=Function(source('physics')+source('universe')+'\nreturn {thrownGravity}')()
 const worldContent={base:'trip',register(){},get:()=>true}
 const s=game.s,fieldcraft=game.kit
 const p={x:0,y:0},alpine={local:()=>[p.x,p.y],hydro:()=>m}
@@ -16,7 +17,7 @@ m.groundsStart(2500,2500,71,3800,3800,71)
 place.install(m,true)
 m.groundsFinish()
 function load(){
- Function('globalThis','s','fieldcraft','alpine',source('cargo'))(env,s,fieldcraft,alpine)
+ Function('globalThis','s','fieldcraft','alpine','thrownGravity',source('cargo'))(env,s,fieldcraft,alpine,v=>thrownGravity(v,0))
  return env.cargo
 }
 let c=load()
