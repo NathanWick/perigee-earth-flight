@@ -14,6 +14,7 @@ const page=`(()=>{
 globalThis.fieldClips={};${existsSync(root+'/public/audio/clips.js')?js('audio/clips'):''}
 ${existsSync(root+'/public/audio/foley.js')?js('audio/foley'):''}
 ${js('field-audio')}
+${existsSync(root+'/public/blast-audio.js')?js('blast-audio'):''}
 globalThis.scene=async(play,seconds)=>{
  const rate=48000,offline=new OfflineAudioContext(2,rate*seconds,rate)
  const AudioContext=function(){return offline}
@@ -31,7 +32,7 @@ globalThis.scene=async(play,seconds)=>{
  `)}+${JSON.stringify(engine)}+${JSON.stringify(`
  return {start:startAudio,trailSound,updateAudio,local,fieldcraft,get s(){return s},
   ship(h){s=initial();setGeo(s,0,0,0,h);s.v=0;s.vel=[0,0,0];return s}}`)})(AudioContext)
- game.start();await loaded;fieldAudio.load=load
+ game.start();await loaded;await globalThis.blastAudio?.warm(offline);fieldAudio.load=load
  for(let i=1;i<seconds*12.5;i++){
   const t=i*.08
   offline.suspend(t).then(()=>{play(game,t,(at,f)=>{if(t>=at&&t-.08<at)f()});game.updateAudio(game.input);OfflineAudioContext.prototype.resume.call(offline)})
@@ -51,12 +52,12 @@ globalThis.measure=ch=>{
  return {peak:Math.round(200*Math.log10(peak||1e-9))/10,loud:db(loud),mean:db(sum/n)}
 }
 const one=(kind,...a)=>[2.6,(g,t,at)=>at(.4,()=>g.trailSound(kind,...a))]
-const boom=(kind,range,power,small)=>[6,(g,t,at)=>at(.4,()=>g.trailSound(kind,1,range,{power,pan:.2,small}))]
+const boom=(kind,range,power,small)=>[12,(g,t,at)=>at(.4,()=>g.trailSound(kind,1,range,{power,pan:.2,small}))]
 const steady=(set,seconds=6)=>[seconds,(g,t)=>{set(g.s,g.local,g,t)}]
 globalThis.scenes={
  ...Object.fromEntries('chop crack timber rifle bolt latch joint swing sling pickup stone mine ore shatter dig digrock land touchdown splash stroke snow sand earth plank rock drip spark rumble'.split(' ').map(k=>[k,one(k)])),
  'chop 9 m away':one('chop',1,9),'meteor near':boom('meteor',40,4),'meteor 4 km':boom('meteor',4000,4),
- 'nuclear near':boom('nuclear',30,10),'nuclear 3 km':boom('nuclear',3000,10),'sea impact':boom('seaImpact',300,6),eruption:boom('eruption',500,8),
+ 'nuclear near':boom('nuclear',30,10),'nuclear 3 km':boom('nuclear',3000,10),'nuclear 1 km':boom('nuclear',1000,3),'nuclear 15 km':boom('nuclear',15000,5),'sea impact':boom('seaImpact',300,6),eruption:boom('eruption',500,8),
  meadow:steady((s,l)=>{}),'river bank':steady((s,l)=>{l.shore=3}),campfire:steady((s,l,g)=>{g.fieldcraft.fireRange=2.5}),
  rain:steady(s=>{s.rain=.8}),storm:steady((s,l,g,t)=>{s.rain=1;s.charge=1;s.time=1+t},14),
  'personal flight':steady(s=>{Object.assign(s,{wings:true,jump:60,v:80})}),'terminal dive':steady(s=>{Object.assign(s,{wings:true,jump:400,v:260,jv:-260})}),
