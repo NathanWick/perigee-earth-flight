@@ -1,6 +1,15 @@
 # No Man’s Craft
 
-## Start here · Build 234
+## Start here · Build 235
+
+- Juniper City is `source/metro.h` (plan, rooms, contact) and `public/metro.js` (drawing, lifts, shops, names). 18 x 20 blocks of 130.8 x 79.6 m, centred on (-3637.6, -4016) at 62 m. Nothing is stored: a block, floor or room is derived from its address by a seeded recipe and held in a small ring of plans while someone is near. Change a recipe and only that part of the city changes.
+- Contact is a column query. `metro::floor` and `metro::ceiling` answer inside `commons::floor` and `ceiling`, and `frameAt` is true everywhere in the city. A storey keeps its boxes in a 16 x 16 grid (`Index`).
+- One draw call per solid shape. Each building is one box until the player is within 22 m. The facade shader finds the window under each pixel and traces the view into an imaginary room behind it. The nearest six buildings open their windows onto the real rooms on the player's floor and its neighbours. Streets are painted by the terrain shader from `metro.ground`. `source/metro-view.h` is the plain version for browsers without WebGL.
+- Street lamps, stalls and door positions appear in both files. Change `post`, `stall` or the facade's door code in `metro.h` together with the matching lines in `metro.js`.
+- Solo worlds with edits inside the footprint get the city on a second site. `perigee.cityLot` stores the choice once and travels with the world file. Shared worlds always use the first site. The old town's pad at `lots[1]` stays graded, since people may have built beside it.
+- Run `node source/test-metro.mjs`. It walks sampled buildings of every kind, rides a lift, drives both kinds of street and checks a blast.
+
+## Build 234
 
 - Shadows and lamps in WebGL come from `public/shadow-maps.js`, fed by `collectCasters` in `source/earth.cpp`. New drawn objects cast shadows by calling `castFace`. Keep long lists behind `casters::skips(i)`. See the lighting section of `docs/graphics.md`.
 - Rebake `public/uplands.webp` with `node source/bake-flight.mjs uplands` after changing the relief or its colours, never from a rotated part of the chart. Elevation, collision and saves were not touched.

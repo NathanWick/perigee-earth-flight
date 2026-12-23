@@ -605,16 +605,18 @@ uniform sampler2D letters;
   const box=()=>{for(let k=0;k<3;k++)for(const s of [-1,1]){
    const u=(k+1)%3,v=(k+2)%3,p=(a,b)=>{const r=[0,0,0];r[k]=s;r[u]=a;r[v]=b;return r},n=[0,0,0];n[k]=s
    quad(p(-1,-1),p(1,-1),p(1,1),p(-1,1),n)}}
-  const rod=axis=>()=>{const n=12,q=(a,b,c)=>axis===2?[a,b,c]:axis===0?[c,a,b]:[a,c,b]
+  const rod=(axis,n=12)=>()=>{const q=(a,b,c)=>axis===2?[a,b,c]:axis===0?[c,a,b]:[a,c,b]
    for(let i=0;i<n;i++){const a=i*2*Math.PI/n,b=(i+1)*2*Math.PI/n,A=[Math.cos(a),Math.sin(a)],B=[Math.cos(b),Math.sin(b)]
     tri(q(...A,-1),q(...B,-1),q(...B,1),q(...A,0),q(...B,0),q(...B,0));tri(q(...A,-1),q(...B,1),q(...A,1),q(...A,0),q(...B,0),q(...A,0))
     for(const s of [-1,1])tri(q(0,0,s),q(...A,s),q(...B,s),q(0,0,s))}}
-  const oval=()=>{const n=10,k=6,p=(i,j)=>{const a=i*2*Math.PI/n,b=(j/k-.5)*Math.PI;return [Math.cos(a)*Math.cos(b),Math.sin(a)*Math.cos(b),Math.sin(b)]}
+  const oval=(n=10,k=6)=>()=>{const p=(i,j)=>{const a=i*2*Math.PI/n,b=(j/k-.5)*Math.PI;return [Math.cos(a)*Math.cos(b),Math.sin(a)*Math.cos(b),Math.sin(b)]}
    for(let i=0;i<n;i++)for(let j=0;j<k;j++){const a=p(i,j),b=p(i+1,j),c=p(i+1,j+1),d=p(i,j+1);tri(a,b,c,a,b,c);tri(a,c,d,a,c,d)}}
   const gable=axis=>()=>{const q=(a,b,c)=>axis?[b,a,c]:[a,b,c]
    for(const s of [-1,1]){quad(q(-1,s,-1),q(1,s,-1),q(1,0,1),q(-1,0,1),q(0,2*s,1));tri(q(s,-1,-1),q(s,1,-1),q(s,0,1),q(s,0,0))}
    quad(q(-1,-1,-1),q(1,-1,-1),q(1,1,-1),q(-1,1,-1),[0,0,-1])}
-  add(box);add(rod(2));add(rod(0));add(rod(1));add(oval);add(gable(0));add(gable(1));add(box);add(box)
+  add(box);add(rod(2));add(rod(0));add(rod(1));add(oval());add(gable(0));add(gable(1));add(box);add(box)
+  // Plainer rounds for the next block over.
+  add(box);add(rod(2,6));add(rod(0,6));add(rod(1,6));add(oval(6,4));add(gable(0));add(gable(1));add(box);add(box)
   return {data:new Float32Array(out),ranges}
  }
  function lettering(){
@@ -655,7 +657,7 @@ uniform sampler2D letters;
    if(scratch.words.length<total)scratch.words=new Int32Array(Math.ceil(total*1.3))
    const out=scratch.words,groups=[];let n=0
    for(const members of groupsOf||[lists]){
-    const group={ranges:[],bounds:members.bounds}
+    const group={ranges:[],bounds:members.bounds},plain=members.plain?9:0
     for(let shape=0;shape<9;shape++){
      const start=n
      for(const l of members)for(let i=0;i<l.length;i+=stride){
@@ -664,7 +666,7 @@ uniform sampler2D letters;
       for(let j=0;j<stride;j++)out[n*stride+j]=l[i+j]
       n++
      }
-     if(n>start)group.ranges.push([shape,start,n-start])
+     if(n>start)group.ranges.push([shape+plain,start,n-start])
     }
     groups.push(group)
    }
@@ -673,8 +675,8 @@ uniform sampler2D letters;
   }
   // Small fittings only show from the next block.
   function sift(q,blocks){
-   if(blocks<1.1)return q
-   const f=new Float32Array(q.buffer),least=blocks<1.8?.2:.55,out=[]
+   if(blocks<.5)return q
+   const f=new Float32Array(q.buffer),least=blocks<.8?.12:blocks<1.8?.3:.6,out=[]
    for(let i=0;i<q.length;i+=stride)if(Math.max(f[i+3],f[i+4],f[i+5])>least&&(f[i+3]>.1||f[i+4]>.1))out.push(i)
    const r=new Int32Array(out.length*stride)
    out.forEach((o,i)=>r.set(q.subarray(o,o+stride),i*stride))
@@ -740,7 +742,7 @@ uniform sampler2D letters;
     streetKey=key;const lists=[],reach=mobile?1:2
     if(low)for(let b=j-reach-1;b<=j+reach+1;b++)for(let a=i-reach;a<=i+reach;a++){
      const q=view(m.metroStreet(a,b)),x=west+(a+.5)*pitch[0],y=south+(b+.5)*pitch[1]
-     if(q.length)lists.push(Object.assign([sift(q,Math.hypot(a-i,(b-j)*.6))],{bounds:[x,y,grade+5,82]}))
+     if(q.length)lists.push(Object.assign([sift(q,Math.hypot(a-i,(b-j)*.6))],{bounds:[x,y,grade+5,82],plain:a!==i||Math.abs(b-j)>1}))
     }
     stats.near=fill(street,lists.flat(),lists);dirty=true;stamp++
    }
