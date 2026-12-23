@@ -385,7 +385,7 @@ void clothes(const Look &l,const Frame &b,V chin,float hem,float open,float pace
  if(detail)sheet(detail>1?18:10,10,b.at(0,0,.2f),[&](int i,int j,V &c){
   int n=detail>1?18:10;float z=slight[j].z;c=z<.03f?rgb(l.trousers):shirt*(1-.12f*sm(.46f,.55f,z));return ring(TAU*(i%n)/n,z,0);
  });
- constexpr float at[]={0,.10f,.19f,.27f,.355f,.45f,.55f,.655f,.76f,.86f,.94f,1};
+ constexpr float at[]={0,.034f,.036f,.18f,.33f,.45f,.55f,.655f,.76f,.86f,.94f,1};
  const int nv=detail>1?11:detail?6:4;
  sheet(nu,nv,b.at(0,0,.22f),[&](int i,int j,V &c){
   float v=detail>1?at[j]:float(j)/nv,z=mix(hem,.528f,v),gap=detail?open*mix(1.f,1.45f,sm(.55f,1,v))*(1+.25f*sm(.3f,0,v)):0;
@@ -400,7 +400,7 @@ void clothes(const Look &l,const Frame &b,V chin,float hem,float open,float pace
   float swing=loose*pace*.034f*s;
   c=coat*(1+.035f*fold);
   if(faced&&e<2)c=trim;
-  if(v<.05f)c=trim;
+  if(detail>1&&j<2)c=trim;
   return b.at((q.w+pad)*s,q.o+(q.d+pad)*k+swing,z+.010f*loose*k);
  },false);
  if(!detail)return;
@@ -511,7 +511,7 @@ void explorer(V o,V hip,V r,V u,V gaze,float pace,bool bareHead){
  V x=axisX,y=axisY,w=axisZ;axisX=b.f;axisY=b.r;axisZ=b.u;
  const V ink=rgb(0x2a2630),trim=rgb(l.trim),canvas=mix(rgb(l.trousers),rgb(l.lining),.28f);
  for(int k=-1;k<=1;k+=2){
-  oval(b.at(.250f/wide*k,-.006f,.455f),{.080f,.084f,.074f},rgb(l.coat),11);
+  oval(b.at(.226f/wide*k,-.006f,.455f),{.080f,.084f,.074f},rgb(l.coat),11);
   V p[]={b.at(.105f*k,-.10f,.485f),b.at(.112f*k,.02f,.512f),b.at(.118f*k,.128f,.420f),b.at(.128f*k,.150f,.300f),b.at(.150f*k,.105f,.180f),b.at(.160f*k,-.07f,.120f)};
   float s[]={.019f,.019f,.019f,.019f,.017f,.015f};
   strand(p,s,6,ink,ink,6);

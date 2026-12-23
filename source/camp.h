@@ -1103,7 +1103,7 @@ void legs(V o,Motion &m){
    equipment::wrist(b,hand,k,r,f,u);
    if(canopy>.5f)rod(hand,a+u*.86f,.011f,.009f,gold,5);
   }else if(m.freeHands){
-   V shoulder=o+shoulderAxis*(k*.286f)-u*.294f;
+   V shoulder=o+shoulderAxis*(k*(style==11?.238f:.286f))-u*.294f;
    V hand,elbow;
    if(m.swimming||m.climbing){
     float a=k*sin1(m.stroke),drive=k*cos1(m.stroke);
@@ -1146,7 +1146,7 @@ void legs(V o,Motion &m){
    sleeve(shoulder,elbow,hand,k,m.swimming?.12f:m.climbing?.8f:.4f);
   }else if(fly>0){
    if(flightGrip(k))continue;
-   V shoulder=o+r*(k*.282f)-u*.308f;
+   V shoulder=o+r*(k*(style==11?.238f:.282f))-u*.308f;
    float stretch=2.6f-2.94f*fly;
    V reach=norm(u*cos1(stretch)+f*sin1(stretch)+r*(k*.19f));
    V elbow=shoulder+reach*.332f+r*(.044f*k);
@@ -1154,7 +1154,7 @@ void legs(V o,Motion &m){
    equipment::wrist(elbow,fist,k,r,f,u);
    sleeve(shoulder,elbow,fist,k,1.25f);
   }else if(saddle){
-   V shoulder=o+r*(k*.276f)-u*.302f;
+   V shoulder=o+r*(k*(style==11?.238f:.276f))-u*.302f;
    V elbow=shoulder-u*.283f+f*.055f+r*(k*.018f);
    V grip=hip+f*.326f+u*.188f+r*(k*.168f);
    grip=mix(grip,shoulder-u*.62f+f*.04f,sm(.32f,1.f,stepOff));
@@ -1163,7 +1163,7 @@ void legs(V o,Motion &m){
    sleeve(shoulder,elbow,grip,k,1.25f);
   }else if(pilot[4]&&(carry::active()?k<0&&carry::target().mode==1:
          !(k==1&&pilot[22])&&(k==-1?params[180]==0:!params[248]&&!params[182]))){
-   V a=o+shoulderAxis*(k*(style?.266f:.296f))-u*.294f,b=a-u*.31f-f*(.05f+.12f*phase);
+   V a=o+shoulderAxis*(k*(style==11?.238f:(style?.266f:.296f)))-u*.294f,b=a-u*.31f-f*(.05f+.12f*phase);
    b=b+r*(.24f*k*tuck)+u*(.20f*tuck)+f*(.165f*sweep-.14f*bend);
    V hand=b+f*(.21f-.165f*phase)+u*(.26f*sweep-.222f+.15f*bend)+r*(.115f*k*tuck);
    hand=hand+u*(.12f*m.run);
@@ -1436,7 +1436,7 @@ void handGeometry(){
  auto glove=[&](V hand,V wrist,float side=0.f,V handle={},float radius=.028f,float curl=.42f){
   int k=side?(side>0?1:-1):dot(hand-body,right)>0?1:-1;
   if(pilot[4]){
-   V shoulder=chest+motion.across(horizontal,forward)*(k*.286f)-V{0,0,.294f};
+   V shoulder=chest+motion.across(horizontal,forward)*(k*(style==11?.238f:.286f))-V{0,0,.294f};
    V delta=hand-shoulder,axis=norm(delta);
    V pole=right*(k*.61f)-V{0,0,1}-forward*(.32f+motion.wind);
    wrist=mix(shoulder,hand,.48f)+norm(pole-axis*dot(pole,axis))*root(mx(.003f,sq(.349f)-.25f*dot(delta,delta)));
