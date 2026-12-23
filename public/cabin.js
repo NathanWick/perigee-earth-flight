@@ -5,7 +5,7 @@ globalThis.shipCabin=(()=>{
  let host,x,y,yaw,pitch,stride,bob,glass=true
  // The walker's own view: third person or first, the way the body faces,
  // its pace, and how far the camera has backed away.
- let third=false,adrift=false,facing=0,pace=0,boom=0,seen=0
+ let third=false,adrift=false,sped=0,facing=0,pace=0,boom=0,seen=0
  const back=2.35,side=.4
  // The furnished room needs WebGL. Without it the flat drawing below stays.
  const interior=()=>globalThis.shipInterior?.ready()?shipInterior:null
@@ -49,12 +49,13 @@ globalThis.shipCabin=(()=>{
   if(active()){
    // The ship goes on as it was until the pilot takes over.
    s.steady=!s.landed&&!s.coast&&!!s.hold&&s.v>.03&&!adrift
+   s.regain=s.steady?sped:0
    reset();host=null;firstPerson=!third;touchLabels(false)
    notify(s.steady?'At the helm · Speed kept · Thrust to take over':'At the helm · Manual controls');return
   }
   if(s.walk||s.trip||s.homing||s.exitHop||s.launch||s.auto)return notify('Board the ship and finish guidance first')
   host=s;third=!firstPerson;firstPerson=true;reset();touchLabels(true)
-  adrift=s.v<highDrift(s)*.3
+  adrift=s.v<highDrift(s)*.3;sped=adrift?0:s.v
   s.duskCruise=null;s.course=s.freeLook=s.fallFast=false
   s.orbitYaw=s.orbitPitch=s.riseTo=0
   if(!s.landed&&!s.coast){s.hold=true;s.free=false;s.launchHold=false}
@@ -62,17 +63,17 @@ globalThis.shipCabin=(()=>{
   notify(pad.using?pad.legend('Sticks move & look · ← View · Y Pilot'):'WASD walk · Drag to look · V View · E Pilot')
  }
  function status(){
-  return s.landed?'PARKED':s.flare?'LANDING BURN':s.coast?'ORBIT':s.free?'COAST':adrift&&highDrift(s)>1?'DRIFTING':s.v>.03?'VELOCITY HOLD':'HOVER'
+  return s.landed?'PARKED':s.flare?'LANDING BURN':s.coast?'ORBIT':s.free?'COAST':adrift&&highDrift(s)>1?'DRIFTING':sped>s.v*1.05&&s.v>.03?'SLOW GLIDE':s.v>.03?'VELOCITY HOLD':'HOVER'
  }
  function hover(){
   if(s.landed)return notify('Parked · Return to helm to take off')
   s.coast=s.free=s.launchHold=s.flare=false;s.hold=true
-  s.vel=[0,0,0];s.v=0;adrift=true
+  s.vel=[0,0,0];s.v=0;adrift=true;sped=0
   notify(highDrift(s)>1?'Hover · Drifting slowly over the ground':'Hover · Thrusters holding station')
  }
  function coast(){
   if(s.landed)return notify('Parked · Return to helm to take off')
-  s.hold=s.launchHold=false;s.free=true;adrift=false
+  s.hold=s.launchHold=false;s.free=true;adrift=false;sped=0
   notify('Coasting · Gravity active · 0 to hover')
  }
  function key(k,shift){
@@ -393,6 +394,6 @@ globalThis.shipCabin=(()=>{
  }
  return {toggle,switchView,sync,step,look,center,hover,coast,camera,draw,key,
   get status(){return status()},get active(){return active()},// Where the walker is, as plain data.
-  get stage(){return {x,y,yaw,pitch,facing,third,adrift}},set stage(v){({x,y,yaw,pitch,facing,third,adrift}=v);boom=0},
+  get stage(){return {x,y,yaw,pitch,facing,third,adrift,sped}},set stage(v){({x,y,yaw,pitch,facing,third,adrift,sped=0}=v);boom=0},
   get third(){return third},get flat(){return !interior()},get windowVisible(){return !active()||windowVisible()}}
 })()

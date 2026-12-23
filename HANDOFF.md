@@ -84,8 +84,8 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 - No WebGL 2, or software graphics unless `perigee.surface` is `gpu`, keeps the older flat drawing (`flat`) with its own walls and furniture. Test it by making `shipInterior.ready` return false.
 - Third person: `alpine.cabinCrew` has the engine draw the player alone, and the cabin stands that picture on the deck with real depth. The chase camera leads to third person inside and back, and pilot view to first person.
 - High up, `camera` trims the cabin nose down so the edge of the world crosses the front glass. Only this view turns, never the flight.
-- Speed: inside, `cabinHold` keeps the velocity. Back at the helm `s.steady` keeps it until thrust, hover or landing. It used to brake to a stop. `adrift` means the ship was at rest when the walk began.
-- `highDrift` in `public/physics.js`: from 60 km up, fully from 150 km, holding station settles on a slow forward drift instead of zero.
+- Speed: inside, `cabinHold` keeps the velocity, but eases a fast ship down to `scenicPace` (physics.js) so the ground passes slowly. `s.regain` gives the helm its old speed back. Back at the helm `s.steady` keeps it until thrust, hover or landing. It used to brake to a stop. `adrift` means the ship was at rest when the walk began.
+- `highDrift` in `public/physics.js`: from 60 km up, fully from 150 km, holding station settles on the scenic pace instead of zero.
 - Run `node source/test-ship-interior.mjs` and `node source/test-ship-cabin.mjs`.
 
 ## Weather and surroundings

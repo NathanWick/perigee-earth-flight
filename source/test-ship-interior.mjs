@@ -37,14 +37,18 @@ for(let i=0;i<400;i++){
  assert(shipInterior.open(...eye,.02),'camera '+eye)
 }
 assert(far[0]<-2&&far[1]>2&&far[2]<-4.5&&far[3]>4.5,'the whole room can be walked: '+far)
-// Speed survives going in, walking about and returning to the helm.
-for(const [h,v] of [[450,42],[30000,900],[400000,6000]]){
- aloft(h,v);const yaw=s.yaw;sail(.5);const before=s.v
- api.toggle();sail(4,()=>api.step({...idle,side:1,turn:1},1/60));assert(Math.abs(s.v-before)<before*.02,'inside '+h)
- const height=s.h;api.toggle();sail(4);assert(Math.abs(s.v-before)<before*.02,'at the helm '+h)
- assert(s.steady&&Math.abs(s.h-height)<Math.abs(before)*4)
+// A gentle speed survives going in. A fast ship eases down to a pace that is
+// pleasant to watch. The helm gets back the speed the walk began with.
+for(const body of [0,1])for(const [h,v] of [[450,42],[30000,100],[30000,900],[150000,3000],[400000,6000],[6000000,90000]]){
+ aloft(h,v);s.body=body;sail(.5);const before=s.v,slow=scenicPace(s)
+ api.toggle();sail(before>slow?12:4,()=>api.step({...idle,side:1,turn:1},1/60))
+ const inside=Math.min(before,scenicPace(s));assert(Math.abs(s.v-inside)<inside*.03,'inside '+h+': '+s.v+' of '+inside)
+ assert(s.v/s.h<.1&&(h<1000||s.v/s.h<.0045),'the ground passes slowly')
+ assert.equal(api.status,before>slow?'SLOW GLIDE':'VELOCITY HOLD')
+ api.toggle();sail(9);assert(Math.abs(s.v-before)<before*.02,'at the helm '+h+': '+s.v)
+ assert(s.steady&&s.h>h*.8)
  // Thrust gives back ordinary flight.
- sail(.3,()=>({forward:1}));assert(!s.steady);sail(1);assert(s.free)
+ sail(.3,()=>({forward:1}));assert(!s.steady&&!s.regain);sail(1);assert(s.free)
 }
 // A dive nobody is steering levels out above the ground.
 aloft(3000,10);s.vel=mul(unit(s.pos),-400);s.v=400;s.hold=true;api.toggle();sail(60,still)

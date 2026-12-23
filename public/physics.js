@@ -496,9 +496,10 @@ function ballistic(q,dt){
  if(!solid(q.body)&&q.h<110000){q.h=110000;q.pos=mul(radial,R+q.h);q.vel=mul(q.nose,orbitalSpeed(q));q.v=length3(q.vel);q.coast=true}
 }
 // A ship holding station far above a world never quite stops. It keeps a
-// slow orbit-like drift, so the ground always slides past the windows. The
-// speed grows with height to look about the same from any of them.
-function highDrift(q){return smooth(60000,150000,q.h)*Math.min(30000,2600+.0045*q.h)}
+// slow drift, so the ground always slides past the windows. Straight below,
+// a scenic pace turns by about a sixth of a degree each second from any height.
+function scenicPace(q){return Math.min(10000,45+.0028*Math.max(0,q.h))}
+function highDrift(q){return smooth(60000,150000,q.h)*scenicPace(q)}
 function mountStep(q,dt,input){
  if(q.departure){
   if(q.h>=25.9||input.lift<0||input.forward||input.side){
@@ -572,6 +573,7 @@ function mountStep(q,dt,input){
  // command that ends the hold, gives the pilot ordinary flight again.
  if(q.steady&&active)q.hold=false
  if(!q.hold)q.steady=false
+ if(!q.steady)q.regain=0
  const keep=!!(input.cabinHold&&!input.adrift||q.steady),drift=!active&&(q.hold||q.launchHold)?highDrift(q):0
  // Cut thrust, not momentum. Only an explicit hold or landing
  // assist can request a station-keeping burn after powered flight.
@@ -620,6 +622,14 @@ function mountStep(q,dt,input){
   along=dot(q.vel,q.nose);side=dot(q.vel,east);vz=dot(q.vel,old)
   // Nobody is watching the ground. Level out of a descent above it.
   vz=Math.max(vz,-1-h*.11)
+  // From the windows a fast ship is a blur. Ease down to the scenic pace for
+  // as long as the walk lasts, then give the helm its speed back.
+  const now=Math.hypot(along,side,vz),slow=scenicPace(q)
+  let to=now
+  if(input.cabinHold)to=now>slow?mix(now,slow,1-Math.exp(-dt*.9)):now
+  else if(q.regain>now)to=q.regain-now<.01*q.regain?q.regain:mix(now,q.regain,1-Math.exp(-dt*1.1))
+  else q.regain=0
+  if(now>.03&&to!==now){along*=to/now;side*=to/now;vz*=to/now}
  }
  if(drift&&!keep){
   // Settle onto the drift from above, and pick it up gently from rest.
