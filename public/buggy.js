@@ -440,8 +440,8 @@ const buggy=(()=>{
  const specs={
   buggy:{length:2.8,width:1.36,low:.55,high:2.3,mass:3100,profile:cyber,
    points:wheelsAt.concat(sides([[2.7,1,.75],[-2.7,1,.75],[2.7,1,1.4],[-2.7,1,1.56],[.27,.77,2.3],[1.56,.97,1.65]]))},
-  roadster:{length:2.7,width:1.36,low:.45,high:1.86,mass:1770},
-  tractor:{length:2.5,width:1.4,low:.6,high:2.78,mass:2600,
+  roadster:{length:2.74,width:1.36,low:.45,high:1.86,mass:1770},
+  tractor:{length:2.52,width:1.4,low:.6,high:2.78,mass:2600,
    points:wheelsAt.concat(sides([[2.4,.6,1.5],[2.4,.6,.75],[-2.4,1.1,1.7],[-1.6,.9,2.78],[.45,.9,2.78]]))},
   ski:{length:1.77,width:.73,low:-.1,high:1.2,mass:360}
  }
