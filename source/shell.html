@@ -216,6 +216,7 @@
  <div data-walk data-action="leveler" data-kind="vehicles"><svg class="art" viewBox="0 0 48 48" aria-hidden="true"><g stroke="#10293d" stroke-width="1.5" stroke-linejoin="round"><path fill="#f3b824" d="M3 31V9h17l2 11h11v11z"/><path fill="#88d3ec" d="M7 12h10l2 8H7z"/><path fill="#46525c" d="m30 29 9-3v4l-9 3Z"/><path fill="#dfe8ec" d="M44 14q-7 11 1 25h-5q-6-13 0-25z"/><circle cx="11" cy="33" r="8" fill="#354559"/><circle cx="11" cy="33" r="3.6" fill="#f3b824"/><circle cx="28" cy="33" r="8" fill="#354559"/><circle cx="28" cy="33" r="3.6" fill="#f3b824"/></g><path stroke="#7dffb0" stroke-width="3" d="M2 44h44"/></svg><span id="levelerLabel">Ground leveler</span></div>
  <div data-walk data-action="submarine" data-kind="vehicles"><svg class="art" viewBox="0 0 48 48" aria-hidden="true"><g stroke="#042138" stroke-width="2" stroke-linejoin="round"><path fill="#eeaa40" d="M14 24v-8h7V9h7v4h-3v3h4v8zM13 28 3 21v15l10-5"/><rect x="9" y="20" width="36" height="18" rx="9" fill="#ffd564"/><circle cx="35" cy="29" r="7" fill="#53ddd9"/><circle cx="35" cy="29" r="3.8" fill="#166e93"/></g><path stroke="#b47322" stroke-width="2" d="M16 25v8m4-8v8"/><g fill="#bff7ff"><circle cx="36" cy="27" r="1.5"/><circle cx="36" cy="12" r="2.1"/><circle cx="41" cy="6" r="2.9"/></g></svg><span id="subLabel">Submarine</span></div>
  <div data-walk data-action="ski" data-kind="vehicles"><svg class="art" viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.5"><path fill="#efae3a" d="M8 19h15l4-6 6 3-3 10H8z"/><path fill="#23c9cd" d="m2 22 28-1 15-6-9 15-26 4z"/><path fill="#bbf6fd" d="m5 26 36-5-3 4-30 5Z"/></g><path fill="none" stroke="#79dcff" stroke-width="3" d="M3 36q5-4 10 0t10 0 10 0 11 0"/></svg><span id="skiLabel">Jet ski</span></div>
+ <div data-walk data-action="takeMe" data-kind="vehicles"><svg class="art" viewBox="0 0 48 48" aria-hidden="true"><g stroke="#10293d" stroke-width="1.5" stroke-linejoin="round"><path fill="none" stroke="#ffd572" stroke-width="3.5" stroke-dasharray="5 4" d="M9 38q18 4 15-9t11-9"/><circle cx="9" cy="37" r="5" fill="#8fe8ff"/><path fill="#ff7a59" d="M36 4a9 9 0 0 1 9 9q0 6-9 15-9-9-9-15a9 9 0 0 1 9-9Z"/><circle cx="36" cy="13" r="3.4" fill="#fff5db"/></g></svg><span>Take me to</span></div>
  <div data-walk data-action="groupVehicles" data-kind="vehicles"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><path fill="#ffa546" d="M3 25l7-4 8-10h15l8 11 5 2v10H3z"/><path fill="#316884" d="M15 21l5-7h10l5 7z"/><g fill="#183449" stroke="#a7f6ff" stroke-width="3"><circle cx="12" cy="34" r="6"/><circle cx="37" cy="34" r="6"/></g></svg><span>Vehicles</span></div>
  <div data-action="groupWorld" data-kind="world"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.45"><circle cx="31" cy="14" r="10" fill="#ffd572"/><path fill="#7498b1" d="M2 39 20 8 32 26 37 20 47 39Z"/><path fill="#f5fbff" d="M11 23 20 8 29 22 22 20 19 24 16 20Z"/><path fill="#68cb90" d="M4 39 19 33 36 35 44 41 7 43Z"/><path fill="#319973" d="M31 38 35 31 32 31 38 21 44 31 41 31 46 38Z"/></g></svg><span>World</span></div>
  <div data-action="groupClock" data-kind="clock"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" fill="#ffe19a" stroke="#122536" stroke-width="2"/><circle cx="24" cy="24" r="17" fill="#fff5db"/><path d="M24 11v13l10 5" fill="none" stroke="#233d57" stroke-width="4" stroke-linecap="round"/><circle cx="24" cy="24" r="3" fill="#e67142"/></svg><span>Time</span></div>
@@ -343,7 +344,7 @@
 <div id="geoPlane"><canvas width="800" height="632" id="cityMap" aria-label="Earth from above, drag to explore"></canvas><i id="mapCursor"></i></div>
 <div id="padAtlasHint"></div>
 <div id="pinActions"><div id="geoLoc"></div>
-<button id="geoGo" data-icon="pin" hidden>Visit selected point</button></div>
+<button id="geoGo" data-icon="pin" hidden>Visit selected point</button><button id="geoRide" data-icon="pin" hidden>Drive me there</button></div>
 <details id="geoPlaces"><summary>Places</summary><div id="geoStops"></div>
 <details><summary>Scale &amp; sources</summary><p>Approximate relief and waterways. Natural Earth 1:10m river network, Census TIGER/Line 2024 Maricopa river and selected road centerlines, Mapzen Terrain Tiles via AWS. Roads use estimated widths. Light blue lines show waterways. Three upland lakes and smaller tributaries follow the terrain model and are approximate game features. The Gilbert reserve keeps its original fantasy terrain.</p></details></details></div>
 <div id="atlas" hidden>
@@ -2128,6 +2129,11 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <small>Astronomy Engine · XHIP stars and d3-celestial figures</small>
 </form></dialog>
 <aside id="lessonCard" aria-label="Lesson" aria-live="polite" hidden><strong></strong><i></i><p></p><div class="lessonWay" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#83f6c4" d="M12 2 20 21 12 16 4 21Z"/></svg><span></span></div><small hidden></small><footer><span></span><button type="button" id="lessonSkip" tabindex="-1">Skip step</button><button type="button" id="lessonStop" tabindex="-1">Stop</button></footer></aside>
+<aside id="tripCard" aria-label="Trip" hidden>
+ <header><strong data-show="name"></strong><span data-show="left"></span></header>
+ <p data-show="see"></p>
+ <small data-show="keys"></small><button type="button" hidden>Stop</button>
+</aside>
 <aside id="levelCard" aria-label="Ground leveler" hidden>
  <header><strong>Ground leveler</strong><span data-show="state"></span></header>
  <p><small>Set height</small><b data-show="height"></b><span data-show="rise"></span></p>
@@ -2214,7 +2220,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=271"></script><script src="./traffic.js?v=144"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=271"></script><script src="./marksman.js?v=277"></script><script src="./trail.js?v=278"></script><script src="./giants.js?v=277"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./spawn.js?v=269"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=279"></script><script src="./workbench.js?v=267"></script><script src="./play.js?v=279"></script><script src="./flood.js?v=272"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=272"></script>
 <script src="./rest-shapes.js?v=233"></script><script src="./field-items.js?v=272"></script>
 <script src="./submarine.js?v=171"></script>
-<script src="./bodies.js?v=236"></script><script src="./buggy.js?v=271"></script><script src="./parkour.js?v=271"></script>
+<script src="./bodies.js?v=236"></script><script src="./buggy.js?v=271"></script><script src="./parkour.js?v=271"></script><script src="./journeys.js?v=281"></script>
 <script src="./sandbox.js?v=179"></script>
 <script src="./survey.js?v=279"></script>
 <script src="./event-watch.js?v=279"></script>
@@ -2222,6 +2228,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./wildlife-clock.js?v=236"></script>
 <script src="./quick-find.js?v=268"></script>
 <script src="./dials.js?v=271"></script>
+<script src="./trip-guide.js?v=281"></script>
 <script src="./field-check.js?v=168"></script>
 <script src="./action-dial.js?v=220"></script>
 <script src="./garden.js?v=279"></script>

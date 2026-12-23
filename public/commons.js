@@ -412,7 +412,7 @@ globalThis.civic=(()=>{
   const seen={}
   for(const p of plots){
    const u=p.x-x,v=p.y-y,f=u*Math.sin(heading)+v*Math.cos(heading),r=u*Math.cos(heading)-v*Math.sin(heading)
-   if(p.type<0||Math.abs(f)>13||Math.abs(r)>18||Math.abs(r)<8||!enabled(p.type)||destroyed(p))continue
+   if(p.type<0||Math.abs(f)>13||Math.abs(r)>24||Math.abs(r)<8||!enabled(p.type)||destroyed(p))continue
    seen[r<0?'left':'right']=species[p.type]
   }
   return seen

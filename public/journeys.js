@@ -294,6 +294,7 @@ const journeyPlan=(()=>{
   }
   // What is still to come, for planning again from another spot.
   const rest=()=>{
+   if(!route)return api.stops
    const list=api.stops.filter(p=>{const r=route.find(q=>q.x===p.x&&q.y===p.y);return !r||r.d>at+1})
    return list.length?list:api.stops.slice(-1)
   }
@@ -544,14 +545,14 @@ globalThis.journeys=(()=>{
   return ''
  }
  // stops: [{x,y}], any number. pace is a top speed for a slow ride.
- function go(q,{name,stops,pace,tour,air}){
+ function go(q,{name,stops,pace,tour,air,begun}){
   const no=refusal(q)
   if(no){say(no);return false}
-  const base=bodyOf(q),body={...base,cruise:Math.min(base.cruise,pace||Infinity)}
+  const base=bodyOf(q),body={...base,cruise:tour&&!begun?base.cruise:Math.min(base.cruise,pace||Infinity)}
   const plan=create(landFor(q,body),body)
   plan.set(stops)
   if(q.riding)q.riding.front=false
-  trips.set(q,{q,name,pace,tour,air,body,plan,mode:modeOf(q),manual:0,back:0,jam:0,look:0,leg:0,drive:0})
+  trips.set(q,{q,name,pace,tour,air,begun:begun||!tour,start:stops[0],body,plan,mode:modeOf(q),manual:0,back:0,jam:0,look:0,leg:0,drive:0})
   last=null
   return true
  }
@@ -561,7 +562,7 @@ globalThis.journeys=(()=>{
   if(!t)return false
   trips.delete(q)
   if(q.rover)q.rover.gaze=0
-  if(!t.over)last={name:t.name,pace:t.pace,tour:t.tour,air:t.air,stops:t.plan.rest?.()||[],at:q}
+  if(!t.over)last={name:t.name,pace:t.pace,tour:t.tour,air:t.air,begun:t.begun,stops:t.mode==='air'?t.plan.stops.slice(t.leg):t.plan.rest(),at:q}
   if(q.rover)q.rover.parking=true
   if(text)say(text)
   return true
@@ -590,6 +591,8 @@ globalThis.journeys=(()=>{
   }
   t.look=input.look||input.vertical?2.6:Math.max(0,t.look-dt)
   const [x,y]=alpine.local(q),me={x,y,z:heightOf(q),heading:headingOf(q),speed:q.v}
+  // The way to the start of a tour is ordinary driving. Then slow down.
+  if(!t.begun&&Math.hypot(t.start.x-x,t.start.y-y)<18){t.begun=true;t.body.cruise=Math.min(t.body.cruise,t.pace||Infinity)}
   if(flying(q))return fly(t,q,me,dt,input)
   // The planner answers 30 times a second and works a little on each frame.
   t.tick=(t.tick??1)+dt
@@ -734,7 +737,7 @@ globalThis.journeys=(()=>{
    t.level=high+(t.tour?6.5:Math.min(38,8+d*.15))
   }
   const climb=t.level-me.z,dragon=q.riding?.animal?.type===139
-  const slow=dragon?12:10.5,fast=dragon?38:51,most=t.pace||(d>160?30:slow)
+  const slow=dragon?12:10.5,fast=dragon?38:51,most=t.begun&&t.pace||(d>160?30:slow)
   const want=Math.min(most,1.2+d*.5)*(climb>12?.3:1),a=wrap(dir-q.yaw)
   out.boost=want>slow
   const k=clamp(want/(out.boost?fast:slow),0,1)

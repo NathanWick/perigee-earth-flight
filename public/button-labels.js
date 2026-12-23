@@ -17,7 +17,7 @@ globalThis.buttonLabels=(()=>{
   ['#close,#cancelSky,#closeAdmin,#kitExit,.fg-exit,#fixClose,#findClose,#shutBag,#rateClose,#sitesClose,#tableActions [data-close]','B','Close'],
   ['#worldCancel,#quitStudio,#closeReview,#leaveKeep,#later,#geoStop,#census form button,#writeSign form button:last-of-type','B'],
   ['#tableActions [data-grab]','Y'],
-  ['#geoSkip','A'],
+  ['#geoSkip','A'],['#geoRide','RB'],
   ['#dialBack','B'],['#dialList','X'],['#dialMenu','Start'],
   ['#kitLeft','LB'],['#kitRight','RB'],
   ['#fixSpeak','X'],

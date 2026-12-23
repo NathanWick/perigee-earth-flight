@@ -729,7 +729,7 @@ float mountains(vec2 p,float base){
   }
   const mini=$('miniMap'),hud=$('miniView').getContext('2d')
   const mint='#7dffe1',gold='#ffcf80',ink='#061929'
-  let waterOn=false,x=0,y=0,span=4200,target=null,gesture,dirty,following=true,globe
+  let pinned=null,waterOn=false,x=0,y=0,span=4200,target=null,gesture,dirty,following=true,globe
   // Use the same global coast, elevation and moisture samples as the surface.
   // The in-game longitude axis is measured at Gilbert's latitude.
   function relief(){
@@ -1203,6 +1203,11 @@ float mountains(vec2 p,float base){
    }
    if(!globalThis.groundId)globalThis.eventAtlas?.marks(g,project,1.25)
    $('geoGo').hidden=!target
+   if(target?.[0]==='Map point')pinned={x:target[1],y:target[2]}
+   const rides=!!target&&target.length<4&&!!globalThis.journeys&&!journeys.refusal()&&!/ approach$|overlook$/.test(target[0])&&
+    Math.hypot(...alpine.local(s).map((v,i)=>v-target[1+i]))<30000
+   $('geoRide').hidden=!rides
+   if(rides)$('geoRide').textContent=s.rover?'Drive me there':s.riding?'Ride there':'Walk me there'
    for(const [i,b] of Array.from($('geoStops').children).entries())b.setAttribute('aria-pressed',String(target===stops[i]))
    if(!target){
     $('geoLoc').textContent='Tap to pin · Double-tap to fly · Drag to explore'
@@ -1276,6 +1281,7 @@ float mountains(vec2 p,float base){
      clearTimeout(refineAt);refineAt=setTimeout(()=>{if(!panel.hidden)draw()},160)
      if(now-lastPaint>35)draw()
     }
+    if(pressed[5]&&!$('geoRide').hidden){$('geoRide').click();return true}
     if(pressed[11]){
      if(!target)target=['Map point',x,y]
      $('geoGo').click();return true
@@ -1386,6 +1392,12 @@ float mountains(vec2 p,float base){
    if(e.key==='Escape'){e.preventDefault();journey(false)}
    if(e.key==='Enter'||e.code==='Space'){e.preventDefault();if(!e.repeat)journey(document.activeElement!==$('geoStop'))}
   },true)
+  // Go there on wheels, in the saddle or on foot instead of landing there.
+  globalThis.mapPin=()=>pinned
+  $('geoRide').onclick=()=>{
+   if(!target||$('geoRide').hidden)return
+   globalThis.tripGuide?.go(target[0]==='Map point'?'the pin':target[0],target[1],target[2])
+  }
   $('geoGo').onclick=()=>{
    if(journey)return
    if(!target)return
