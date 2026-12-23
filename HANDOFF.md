@@ -1,6 +1,11 @@
 # No Man’s Craft
 
-## Start here · Build 210
+## Start here · Build 211
+
+- P or Start/Options opens Settings and pauses on foot, at the helm, in the cabin, during travel and on the map. Repeat to resume. Esc and Menu still open the main menu. On the map, O opens Places. Use the gear button on touch.
+- Wheels take input while simulation continues. Open Crafting, choose a category and pause during a recipe. Resume should restore the selection without confirming it. Check a moving ship and the travel camera for drift or jumps on resume. See `source/test-catalog.mjs` and `source/test-pad.mjs`.
+
+## Build 210
 
 - Flight sprint now offers 8× and 16× after 4×. The next selection is Off. Existing choices and default speeds are unchanged. Check both the Sprint speeds wheel and Settings. In personal flight, L3 on the open wheel toggles your last selection.
 

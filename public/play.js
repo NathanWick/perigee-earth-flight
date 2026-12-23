@@ -104,6 +104,7 @@ const playMenu=(()=>{
  const parent={kitsPage:'optionsPage',pilotPage:'optionsPage',editPage:'labPage',animalsPage:'worldTools',weatherPage:'worldTools',giantsPage:'worldTools',waterPage:'worldTools'}
  function back(){
   if(!activePage)return false
+  if(activePage==='optionsPage'&&settingsReturn){menu(false);return true}
   const from=activePage
   page(parent[from]||'')
   dialog.querySelector('[data-page="'+from+'"]')?.focus()
@@ -355,8 +356,8 @@ const playMenu=(()=>{
   if(b.dataset.key)handlers[b.dataset.key]()
   else $(b.dataset.act).click()
  }
- function show(help){
-  if(panel)openPanel('')
+ function show(help,keepPanel=false){
+  if(panel&&!keepPanel)openPanel('')
   selected=s.climate;level=selected>=3?stormLevel(s,selected):3;weather()
   const here=s.body===(globalThis.groundId||0)&&!s.trip,foot=here&&s.walk
   if($('godButton'))$('godButton').hidden=!here||!!room
@@ -442,5 +443,5 @@ const playMenu=(()=>{
   category='All';$('spawnSearch').value=''
   menu(true);page('animalsPage',()=>cards[i])
  }
- return {show,hud,page,pages,findAnimal,back,characters,eggs(){chooseMode(true);page('animalsPage')}}
+ return {show,hud,page,pages,get current(){return activePage},findAnimal,back,characters,eggs(){chooseMode(true);page('animalsPage')}}
 })()

@@ -87,6 +87,12 @@ const itemDial=(()=>{
  dialog.setAttribute('aria-labelledby','dialTitle')
  dialog.innerHTML='<header><button type="button" id="dialBack">‹ Back</button><strong id="dialTitle"></strong><button type="button" id="dialList">List view</button></header><div id="dialFace"><div id="dialChoices"></div><button id="dialHub" aria-live="polite"><small></small><strong></strong><span></span></button></div><footer><span id="dialKeys"></span><button id="dialAlt"></button></footer>'
  document.body.append(dialog)
+ const settings=document.createElement('button')
+ settings.type='button'
+ settings.textContent='Settings'
+ settings.title='Pause and open Settings (P)'
+ settings.onclick=()=>toggleSettings()
+ $('dialKeys').parentElement?.append(settings)
  const face=$('dialFace'),hub=$('dialHub'),choices=$('dialChoices')
  const picture=document.createElement('div')
  picture.className='dialSample'
@@ -186,16 +192,35 @@ const itemDial=(()=>{
   help();index=-1;pick(page.at||0)
   buttons[index].focus({preventScroll:true})
  }
+ let restorePause
+ function open(){
+  stickSector=-1
+  if(!dialog.open){
+   dialog.showModal()
+   restorePause=itemDial.onOpen?.()
+  }
+  draw()
+ }
  function show(options){
   if(!options.items.length)return
-  config=options;levels=[options];stickSector=-1
-  if(!dialog.open)dialog.showModal()
-  draw()
+  config=options;levels=[options]
+  open()
  }
  function close(){
   stop()
   dialog.close()
   config=levels=buttons=null
+  restorePause?.()
+  restorePause=null
+ }
+ // Pause can interrupt even a nested recipe. Never run its back or
+ // selection callback, and discard any partially held confirmation.
+ function suspend(){
+  if(!dialog.open)return
+  current().at=index
+  const stack=levels
+  close()
+  return ()=>{levels=stack;config=stack[0];open()}
  }
  function confirm(example){
   const opt=items()[index]
@@ -258,6 +283,7 @@ const itemDial=(()=>{
  }
  window.addEventListener('keydown',e=>{
   if(!dialog.open)return
+  if(e.code==='KeyP'&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey&&!e.altKey)return
   e.stopImmediatePropagation()
   if(e.code==='Tab')return
   e.preventDefault()
@@ -322,5 +348,5 @@ const itemDial=(()=>{
   }
   return true
  }
- return {show,input,stop}
+ return {show,input,stop,suspend,get active(){return dialog.open}}
 })()

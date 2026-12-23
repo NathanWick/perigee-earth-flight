@@ -1361,6 +1361,7 @@ float mountains(vec2 p,float base){
    function tick(t){
     if(journey!==finish)return
     if(!active()||source!==s)return finish(false)
+    if(paused){last=t;requestAnimationFrame(tick);return}
     elapsed+=Math.max(0,Math.min(70,t-last));last=t
     const time=elapsed/zoom.duration
     if(time>=1)return finish(true)
@@ -1376,7 +1377,7 @@ float mountains(vec2 p,float base){
    $('geoSkip').focus();tick(start)
   }
   if(typeof window!=='undefined')window.addEventListener('keydown',e=>{
-   if(!journey)return
+   if(!journey||paused||e.code==='KeyP')return
    e.stopImmediatePropagation()
    if(e.key==='Tab'){e.preventDefault();$(document.activeElement===$('geoSkip')?'geoStop':'geoSkip').focus()}
    if(e.key==='Escape'){e.preventDefault();journey(false)}

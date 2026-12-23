@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="./sandbox.css?v=178">
 <link rel="stylesheet" href="./play.css?v=206">
 <link rel="stylesheet" href="./sanctuary.css?v=166">
-<link rel="stylesheet" href="./gallery.css?v=171"><link rel="stylesheet" href="./navigation.css?v=166"><link rel="stylesheet" href="./workbench.css?v=206">
+<link rel="stylesheet" href="./gallery.css?v=171"><link rel="stylesheet" href="./navigation.css?v=211"><link rel="stylesheet" href="./workbench.css?v=206">
 <link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=207">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin?v=117">
 <link rel="stylesheet" href="./worlds.css?v=157">
@@ -57,7 +57,7 @@
 <button id="shipPanel" aria-label="Ship settings" title="Ship settings (I)"><svg viewBox="0 0 24 24"><path d="M12 2 3 5v6c0 5 3 8 9 11 6-3 9-6 9-11V5zM8 13l4-6 4 6-4-1z"/></svg></button>
 <button id="sound" title="Toggle audio (M)" aria-label="Turn audio on"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z"/><path id="wave" d="m16 10 5 5m0-5-5 5"/></svg></button>
 <button id="full" title="Fullscreen (F)" aria-label="Toggle fullscreen"><svg viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M9 20H4v-5m11 5h5v-5"/></svg></button>
-<button id="pause" title="Menu (P)" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg>Menu</button></nav></header>
+<button id="pause" title="Menu (Esc) · Settings (P)" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg>Menu</button></nav></header>
 <button id="timePace" title="Resume normal calendar speed" hidden></button>
 <div id="course"><canvas id="compass"></canvas></div>
 <svg id="aim" viewBox="0 0 108 58" stroke="white" fill="none" stroke-width="1.5"><path d="M10 29h19l5 5m64-5H79l-5 5M44 19a14 14 0 0 1 20 0M44 39a14 14 0 0 0 20 0"/><circle cx="54" cy="29" r="2" fill="white" stroke="none"/></svg>
@@ -433,7 +433,8 @@
  <div id="godHeading" class="godGlass">
   <span><b id="godTitle">GOD MODE</b><small id="godPlace"></small></span>
   <button id="godToggle" aria-pressed="false" title="Toggle terrain editing (G or D-pad left)">God mode</button>
-  <button id="godSitesToggle" title="Destinations, signs and experiments (P)">Places</button>
+  <button id="godSettings" title="Pause and open Settings (P)" aria-label="Pause and open Settings">⚙</button>
+  <button id="godSitesToggle" title="Destinations, signs and experiments (O)">Places</button>
   <button id="godFly" title="Fly to cursor (F)">Fly here</button>
   <button id="godClouds" aria-pressed="true" title="Show or hide clouds (V)">Clouds</button>
   <button id="godHome" title="Center over player">Locate</button>
@@ -558,6 +559,11 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
+  <article data-release="211">
+   <h3>Pause wherever you are</h3>
+   <p>Press P or Start/Options to open Settings and pause, even at the helm, in the cabin or on the map. Press again to resume. On the map, O opens Places.</p>
+   <p>Time keeps moving while you browse a wheel. Open Settings mid-recipe and resume where you left off.</p>
+  </article>
   <article data-release="210">
    <h3>Faster personal flight</h3>
    <p>Choose Flight sprint in Settings or under Sprint speeds on the wheel. Cycle through 2×, 3×, 4×, 8×, 16× and Off. While flying, click L3 on the open wheel to switch your chosen speed off or back on.</p>
@@ -1471,15 +1477,17 @@
  <button data-page="worldFiles">Saved worlds · Choose a base</button>
 </div>
 <div id="optionsPage" class="menuPage" hidden>
- <div class="sectionTitle"><button data-page="">‹ Back</button>Settings</div>
+ <div class="sectionTitle"><button data-page="">‹ Back</button>Paused<button id="resumeGame" title="Resume (P)">Resume</button></div>
  <label class="pickerSetting">Show timber balance and supports <input type="checkbox" id="loadGuide"></label>
  <label class="pickerSetting">God mode layout <select id="powerLayout"><option>Wheel</option><option>Grid</option><option>Hotbar</option><option>Deck</option><option>Quick list</option><option>Star Trek</option></select></label>
  <label class="pickerSetting">Show hands in God mode <input type="checkbox" checked id="divineHands"></label>
+ <div class="optionGrid">
  <button data-icon="settings" data-page="kitsPage" data-setting-group="Preferences">Mods &amp; resource kits</button>
  <button data-icon="crew" data-page="pilotPage">Character <span id="pilotName">Pioneer</span></button>
  <button id="eggSetting" data-icon="animals" aria-pressed="false">Painted egg hunt <span id="eggState">Off</span></button>
  <button id="targetTint" data-icon="eye" aria-pressed="true">Target outline · On</button>
  <button id="controlGuide" data-icon="settings" aria-pressed="true">Control guide · On</button>
+ </div>
  <div class="rangeSetting">
   <button id="truckGrapple" data-icon="spring" aria-pressed="false" aria-describedby="truckRide">Grapple suspension · Off</button>
   <small id="truckRide">Independent · Tires lift, compress and ride the bank.</small>
@@ -1534,7 +1542,7 @@
 
 Move with the left stick and look with the right. Click L3 to toggle running or ship boost. Hold RB during ship boost for extra speed.
 
-Start opens the menu. Touchpad or View opens the full Earth map. Use the D-pad to navigate, A to select and B to go back. Scroll with the right stick.
+Start pauses in Settings. Press again to resume or B to go back. Touchpad or View opens the full Earth map. Use the D-pad to navigate, A to select and the right stick to scroll.
 
 On foot, tap LB / RB to change tools, RT to use, X for inventory and Y to lift wood with any tool. On foot or aboard ship, hold LB + RB for 0.65 seconds. On every wheel, aim either stick for one second or press A. Release or turn the stick to choose the next item. During a stack preview use D-pad up for Above, down for Below or LT + down to lock height. The first wheel has Camera and Sound, plus Crafting on foot. Switch super sprint on or off in Settings. Teleport has nine random destinations. Navigate has the map and travel menu. Release the sticks and shoulders to keep the highlight. Tap LT / RT to step between choices. Press A to confirm. On the first wheel, use the D-pad to highlight Travel (up), Ship (down), Pets (left) or Co-op (right). B goes back one wheel or closes it.
 
@@ -1554,7 +1562,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <div>Run / boost<kbd>Shift</kbd></div><div>Sprint / extra boost<kbd>Shift ×2, hold</kbd></div>
 <div>Sky &amp; time<kbd>F7</kbd></div><div>Sky fast-forward<kbd>F9</kbd></div><div>Nudge wood<kbd>Shift + F</kbd></div><div>Torch modes<kbd>4</kbd></div><div>Zoom<kbd>+ −</kbd></div><div>Chase / space zoom<kbd>Wheel</kbd></div><div>Reset zoom<kbd>\</kbd></div><div>Land / abort / take off<kbd>L</kbd></div><div>Fast-forward landing<kbd>T</kbd></div><div>Coast above 100 km<kbd>K</kbd></div><div>Hide instruments<kbd>H</kbd></div>
 <div>Weather · Rain, haboob, tornado, hail <kbd>B</kbd></div><div>Switch camera<kbd>V</kbd></div><div>Ride animal<kbd>E · Shift+R</kbd></div><div>Dismount<kbd>E</kbd></div>
-<div>Movement &amp; performance<kbd>F8</kbd></div><div>Pause / resume<kbd>P</kbd></div></section>
+<div>Movement &amp; performance<kbd>F8</kbd></div><div>Settings · pause / resume<kbd>P</kbd></div></section>
 </details>
 <details><summary data-icon="pack">Tools &amp; companions</summary><p>Choose an item with 1–6, 9 or 0 and click to use it. Press Z to craft, equip armor or rest near a campfire. Face a trunk to chop. Hold L and click an animal to adopt it. Choose Ride in Companions or aim at a nearby animal and press Shift+R to ride. Use V to change views and E to dismount. Use R to call pets and K to manage your herd. Press F near a ranger for a quest.</p>
 <p>Press 4 to cycle the torch through Light, Ignite, Place and Sling. Find spawn eggs in Animals. Press 9 to select the laser and tap again to switch modes. Aim up to carve steps or down to dig a shaft. Aim at visible cave rock or fly above the surface for long shots. After Clear, Dig and Raise, keep cycling for the terrain brushes, Dev and underground Cavern. Hold click or RT to shape terrain. Use [ and ], D-pad down and up, or the − and + buttons to set a 3, 6 or 10 m radius. Press G to build, Q to change tools and Z to undo in build mode.</p></details>
@@ -1587,10 +1595,10 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 </dialog>
 <template id="gameFiles">
 <script src="./cinema.js?v=193"></script>
-<script src="./catalog.js?v=171"></script>
+<script src="./catalog.js?v=211"></script>
 <script src="./menu-art.js?v=166"></script>
 <script src="./junctions.js?v=87"></script>
-<script src="./chart.js?v=209"></script>
+<script src="./chart.js?v=211"></script>
 <script src="./boot.js?v=207"></script>
 <script src="./astronomy.min.js"></script>
 <script src="./sky-time.js?v=171"></script>
@@ -1607,7 +1615,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./ecology.js?v=193"></script>
 <script src="./audio/clips.js?v=142"></script><script src="./field-audio.js?v=171"></script>
 <script src="./instruments.js?v=209"></script>
-<script src="./flight.js?v=210"></script>
+<script src="./flight.js?v=211"></script>
 <script src="./divine.js?v=195"></script>
 <script src="./lives.js?v=198"></script>
 <script src="./world-bestiary.js?v=191"></script>
@@ -1633,10 +1641,10 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./market-place.js?v=174"></script>
 <script src="./juniper.js?v=174"></script>
 <script src="./commons.js?v=197"></script>
-<script src="./camp.js?v=208"></script>
-<script src="./controller.js?v=210"></script>
+<script src="./camp.js?v=211"></script>
+<script src="./controller.js?v=211"></script>
 <script src="./admin.js?v=179"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=177"></script><script src="./traffic.js?v=144"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=171"></script><script src="./trail.js?v=207"></script><script src="./giants.js?v=195"></script><script src="./pacing.js?v=176"></script><script src="./spawn.js?v=207"></script><script src="./profiler.js?v=126"></script><script src="./inertia.js?v=148"></script><script src="./workbench.js?v=208"></script><script src="./play.js?v=206"></script><script src="./flood.js?v=206"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=206"></script>
+<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=177"></script><script src="./traffic.js?v=144"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=171"></script><script src="./trail.js?v=207"></script><script src="./giants.js?v=195"></script><script src="./pacing.js?v=176"></script><script src="./spawn.js?v=207"></script><script src="./profiler.js?v=126"></script><script src="./inertia.js?v=148"></script><script src="./workbench.js?v=208"></script><script src="./play.js?v=211"></script><script src="./flood.js?v=206"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=206"></script>
 <script src="./field-items.js?v=171"></script>
 <script src="./submarine.js?v=171"></script>
 <script src="./buggy.js?v=171"></script>
@@ -1649,7 +1657,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./garden.js?v=199"></script>
 <script src="./play-controls.js?v=176"></script>
 <script src="./world-events.js?v=200"></script>
-<script src="./god.js?v=209"></script>
+<script src="./god.js?v=211"></script>
 <script src="./marine-life.js?v=171"></script>
 <script src="./field-guide.js?v=184"></script>
 <script src="./kits.js?v=171"></script>

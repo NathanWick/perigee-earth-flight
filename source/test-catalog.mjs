@@ -82,3 +82,60 @@ step(0);assert.equal(state(),'Off')
 step(1);assert.equal(name(),'Sky')
 step(1);assert(!step(11))
 console.log('Nested switches report their actual state, retain focus and go back one level')
+
+// Run the flight loop and the real catalog together. Start the wheel over
+// a paused page, the same way Character and Weather open from the menu.
+const js=file=>readFileSync('public/'+file+'.js','utf8')
+const flight=js('flight')
+const slice=(source,a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)))
+const sim=Function('itemDial','$','window','document',[
+ js('physics'),js('universe'),js('cabin'),
+ slice(js('expedition'),'function walkInput()', 'function wings()'),
+ slice(flight,'function navInput()', 'function flightKey('),
+ slice(flight,'function tick(t,early=', 'let currentSound'),
+ `const fieldcraft={releaseAxe(){}},landingSpeed={close(){}},flightDeck={advance(){},settings:{level:true}},
+ pad={poll(){},display(){},mixInput(){},cancelWheel(){}},
+ playMenu={show(){this.current=''},page(id){this.current=id}},
+ alpine={height:()=>0,flowStep(dt){water+=dt}}
+ function notify(){} function updateAudio(){} function displays(){} function draw(){}
+ function releaseSteering(){} function reportFrame(){}
+ let started=true,paused=false,panel='',s=home(),keys={},drag,firstPerson=false,
+ joyX=0,joyY=0,lastTime=0,lastHUD=0,water=0,extraWork=0,earlyScene,
+ gpuRender=true,flightTap,footTap`,
+ slice(flight,'function menu(v,help=', 'function manual('),
+ `board(s);s.landed=false;setGeo(s,.3,.3,0,450)
+ s.v=42;s.vel=mul(s.nose,42)
+ return {s,menu,toggleSettings,playMenu,cabin:shipCabin,get paused(){return paused},
+ advance(dt){tick(lastTime+dt);return [s.time,s.lat,water]}}`
+].join('\n'))(dial,get,{addEventListener(){}},document)
+for(const inside of [false,true]){
+ if(inside)sim.cabin.toggle()
+ const start=sim.advance(100)
+ sim.toggleSettings()
+ assert.equal(sim.playMenu.current,'optionsPage')
+ assert.deepEqual(sim.advance(5000),start)
+ sim.toggleSettings()
+ assert.equal(sim.cabin.active,inside)
+ assert.equal(sim.s.walk,false)
+ const after=sim.advance(100)
+ assert(after[0]>start[0]&&after[0]<start[0]+.12&&after[1]>start[1])
+}
+sim.menu(true)
+sim.playMenu.page('worldTools')
+dial.show({...root,at:0})
+step(0);step(13)
+assert.equal(name(),'Pickaxe')
+const before=sim.advance(100)
+const moving=sim.advance(100)
+assert(moving.every((n,i)=>n>before[i]),'time, ship and water advance during selection')
+sim.toggleSettings()
+assert(!dial.active&&sim.paused)
+assert.deepEqual(sim.advance(8000),moving)
+sim.toggleSettings()
+assert(dial.active&&!sim.paused&&sim.cabin.active)
+assert.equal(name(),'Pickaxe')
+assert.equal(sim.playMenu.current,'worldTools')
+step(1);step(1)
+assert(!dial.active&&sim.paused,'back to a non-wheel page restores its pause')
+assert.deepEqual(sim.advance(1000),moving)
+console.log('Settings freezes the pilot, cabin and water. Nested wheels run live and retain selection.')

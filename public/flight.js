@@ -945,7 +945,8 @@ function tick(t,early=false){
  if(globalThis.godMode?.active){
   // Keep input bounded without losing hydraulic time on a slow draw.
   const elapsed=Math.max(0,(t-lastTime)*.001);lastTime=t
-  pad.poll(t);godMode.frame(Math.min(.12,elapsed),Math.min(1,elapsed))
+  pad.poll(t)
+  if(!paused)godMode.frame(Math.min(.12,elapsed),Math.min(1,elapsed))
   return
  }
  if(globalThis.earthStudio?.active){lastTime=t;pad.poll(t);if(earthStudio.active)earthStudio.render(t);return}
@@ -1421,17 +1422,81 @@ function updateAudio(input,frozen=false){
  if(s.walk&&!car&&!s.skid&&!s.falling&&!s.wings&&foot!==lastStep&&s.v>.3&&s.jump===0)playFootstep(s,buried,ground)
  lastStep=foot
 }
-function menu(v,help=false){
- if(globalThis.godMode?.active)return
- if(v&&typeof giants!=='undefined')giants.releaseAim?.()
+function menu(v,help=false,settings=false){
  if(globalThis.earthStudio?.active)return
- if(v){landingSpeed.close();fieldcraft.releaseAxe();globalThis.worlds?.auto()}
- if(v&&document.pointerLockElement)document.exitPointerLock()
+ if(!v&&settingsReturn){
+  const restore=settingsReturn
+  settingsReturn=null
+  restore()
+  return
+ }
+ // A modal wheel may have a paused list or menu underneath. Leave its
+ // selection and the map/travel camera intact while Settings is on top.
+ const overlay=v&&(itemDial.active||globalThis.godMode?.active||settings&&panel)
+ const dialog=$('menu')
+ if(overlay){
+  const resume=itemDial.suspend(),previous=playMenu.current,wasOpen=dialog.open
+  const wasPaused=paused,parent=settingsReturn
+  settingsReturn=()=>{
+   settingsReturn=parent
+   if(!wasOpen)dialog.close()
+   else playMenu.page(previous,null,true)
+   $('restart').hidden=$('padShip').hidden=!!parent
+   setPaused(wasPaused)
+   resume?.()
+  }
+  // These commands would replace the world or the panel being restored.
+  $('restart').hidden=$('padShip').hidden=true
+  globalThis.godMode?.releaseInput?.()
+ }
+ if(v&&typeof giants!=='undefined')giants.releaseAim?.()
+ if(v){
+  landingSpeed.close();fieldcraft.releaseAxe();globalThis.garden?.release?.()
+  pad.cancelWheel()
+  if(!overlay)globalThis.worlds?.auto()
+  if(document.pointerLockElement)document.exitPointerLock()
+ }
+ setPaused(v)
+ if(!v){dialog.close();return}
+ playMenu.show(help,overlay)
+ if(!dialog.open)dialog.showModal()
+ if(settings||overlay)playMenu.page('optionsPage')
+ else (help?$('controlsPage').querySelector('button'):$('padTravel')).focus({preventScroll:true})
+}
+let settingsReturn=null
+function setPaused(v){
  if(typeof pacing!=='undefined')pacing.invalidate()
  if(typeof costScope!=='undefined')costScope.invalidate()
- paused=v;lastTime=performance.now();earlyScene=null;extraWork=0;keys={};drag=null;updateAudio()
- if(v){playMenu.show(help);$('menu').showModal();(help?$('controlsPage').querySelector('button'):$('padTravel')).focus({preventScroll:true})}else $('menu').close()
+ paused=v;lastTime=performance.now();earlyScene=null;extraWork=0
+ keys={};drag=null;joyX=joyY=0;footTap=flightTap=null
+ updateAudio(null,globalThis.godMode?.active||panel==='chartPanel'||typeof earthChart!=='undefined'&&earthChart.travelling)
 }
+// A radial owns input, not simulation time. Restore the underlying
+// surface's pause state before dispatching a selection or going back.
+itemDial.onOpen=()=>{
+ const previous=paused
+ setPaused(false)
+ return ()=>setPaused(previous)
+}
+function canToggleSettings(){
+ if(!started||globalThis.earthStudio?.active)return false
+ if(!paused)return true
+ // Text entry, save prompts and standalone dialogs have their own
+ // confirm/cancel controls. A click on the menu backdrop can blur focus.
+ const focus=document.activeElement
+ return $('menu').open&&!focus?.closest('dialog:not(#menu),#padText,#worldPrompt')
+}
+function toggleSettings(){
+ if(!canToggleSettings())return
+ menu(!paused,false,true)
+}
+window.addEventListener('keydown',e=>{
+ if(!started||e.code!=='KeyP'||e.shiftKey||e.altKey||e.ctrlKey||e.metaKey||
+    e.target.closest?.('textarea,input:not([type=range]):not([type=checkbox]),[contenteditable=true]'))return
+ if(!canToggleSettings())return
+ e.preventDefault();e.stopImmediatePropagation()
+ if(!e.repeat)toggleSettings()
+},true)
 function manual(){
  if(s.auto||s.launch||s.coast)s.freeLook=false
  s.duskCruise=null;s.fallFast=false
@@ -1565,7 +1630,11 @@ const landingSpeed=(()=>{
 async function full(){
  try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{notify('Fullscreen unavailable')}
 }
-$('menuBack').onclick=()=>{if(!playMenu.back())menu(false)};$('guide').onclick=()=>menu(true,true);$('pause').onclick=()=>menu(true);$('menu').oncancel=e=>{e.preventDefault();if(!playMenu.back())menu(false)}
+$('menuBack').onclick=()=>{if(!playMenu.back())menu(false)}
+$('resumeGame').onclick=()=>menu(false)
+$('guide').onclick=()=>menu(true,true)
+$('pause').onclick=()=>menu(true)
+$('menu').oncancel=e=>{e.preventDefault();if(!playMenu.back())menu(false)}
 soundIcon();$('sound').onclick=setAudio;$('auto').onclick=guidance;$('full').onclick=full
 $('restart').onclick=()=>{s=home();if(globalThis.groundId&&!room)return worlds.changeBody();$('padWeather').textContent='Dynamic';flightDeck.repair();firstPerson=true;selectedBody=1;openPanel('');$('weather').title='Weather · Dynamic (B)';$('weather').setAttribute('aria-pressed','false');menu(false);notify('Back on Earth')}
 function coast(){
@@ -1688,7 +1757,7 @@ window.onkeydown=e=>{
  if(k==='Escape'&&document.pointerLockElement===canvas){document.exitPointerLock();return}
  if(!paused&&panel&&k==='Escape'){openPanel('');return}
  if(panel&&(k==='Enter'||k==='Space')&&$('drawer').contains(document.activeElement))return
- if(k==='KeyP'||(k==='Escape'&&!paused)){menu(!paused);return}
+ if(k==='Escape'&&!paused){menu(true);return}
  if(paused)return
  if(panel&&['KeyE','KeyL','KeyR','KeyT','KeyW','KeyA','KeyS','KeyD','Space','KeyX'].includes(k))openPanel('')
  if(handlers[k]){handlers[k]();e.preventDefault();return}

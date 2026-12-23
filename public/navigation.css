@@ -322,6 +322,10 @@ body:has(#chartPanel:not([hidden])) #hud{visibility:hidden}
 }
 #menu :is(.optionGrid,#quickOptions) button[data-icon]::before{width:25px;height:25px}
 #menu .sectionTitle,#menu .galleryBar{font:17px Space,Inter;color:#e1f7fa}
+#menu #optionsPage .optionGrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,178px),1fr))}
+#menu #optionsPage #controlGuide{grid-column:1/-1}
+#menu #resumeGame{padding:9px 14px;border-radius:13px;color:#082b32;background:#86efd3}
+#menu #resumeGame:hover{background:#aeffec}
 #menu .rangeSetting small,#menu .galleryHelp{font:14px/1.35 Inter;color:#bfd8e6}
 #menu button[data-page=""],#menu .galleryBar button,#itemDial header button{border-radius:13px}
 #bonds #ridePet {color:#0c3543;background:#8df0d5;border-color:#aaf6e2}

@@ -41,6 +41,8 @@ const game=Function('navigator','document','$','events',`
  const handlers={KeyK:()=>events.push('orbit hold'),KeyY:()=>events.push('home'),KeyV:()=>events.push('camera'),KeyM:()=>events.push('sound')}
  function openPanel(p){panel=p}
  function menu(v){paused=v}
+ function canToggleSettings(){return true}
+ function toggleSettings(){menu(!paused)}
  function orbitAssist(){events.push('orbit')}
  function displays(){}
  function guidance(){events.push('land')}
@@ -607,5 +609,12 @@ tap(4);assert.equal(events.pop(),'slot-1')
 assert(!step(5).boost);step();assert.equal(events.pop(),'slot1')
 wheel(15);assert.equal(game.panel,'party')
 tap(1);tap(9);assert(game.paused)
+tap(9);assert(!game.paused)
+keyboard('Tab');assert(!dial.hidden)
+padDevice.axes[0]=.9
+step(9);assert(game.paused,'Start interrupts the keyboard wheel even with a held stick')
+step(9);assert(game.paused,'holding Start does not toggle twice')
+step();step(9);assert(!game.paused,'no neutral stick required to resume')
+padDevice.axes.fill(0);step()
 console.log('DualSense glyphs, D-pad, touchpad, recall and Options passed')
 console.log('Gamepad movement, dead zone, jumping, leashing, building, flight, menus, focus loss and disconnect passed')

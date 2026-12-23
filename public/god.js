@@ -514,7 +514,7 @@ globalThis.godMode=(()=>{
    fromLat:pose.lat,fromLon:pose.lon,fromYaw:pose.yaw,fromPitch:pose.pitch,exit}
   tilt=heading=0
   originView=target;goal=exit?Math.max(1,originView.h):85;manualSize=false
-  readout(exit?'Returning to player · '+(usingPad?(typeof pad!=='undefined'?pad.legend('Start'):'Start'):'Esc')+' to skip':'Locating player',1700)
+  readout(exit?'Returning to player · '+(usingPad?(typeof pad!=='undefined'?pad.legend('B'):'B'):'Esc')+' to skip':'Locating player',1700)
  }
  // Stopping at minimum height is safe. Only a sustained physical input
  // can enter the world. A slider change or inertial wheel scroll never can.
@@ -800,12 +800,12 @@ globalThis.godMode=(()=>{
  function padInput(edge,btn,x,y,dt,turn=0,look=0){
   if(!usingPad){usingPad=true;guide()}
   if(placesOpen){
-   if(edge[1]||edge[8]||edge[17]||edge[9])closeSites()
+   if(edge[1]||edge[8]||edge[17])closeSites()
    else if(edge[12]||edge[13])focusSite(edge[12]?-1:1)
    else if(edge[0])$('siteChoices').children[choice]?.click()
    return
   }
-  if(edge[9])return transition?.exit?finish():travel(true)
+  if(edge[1]&&transition?.exit)return finish()
   const armed=editing&&!dial()&&!transition
   const staging=tool===6&&(globalThis.worldEvents?.locked||globalThis.worldEvents?.planning)
   if(edge[1])return armed&&!staging?setEditing(false):back()
@@ -943,12 +943,15 @@ globalThis.godMode=(()=>{
  }
  pan.onlostpointercapture=()=>dragging=null
  window.addEventListener('wheel',e=>{
-  if(!pose||placesOpen)return
+  if(!pose||placesOpen||paused)return
   e.preventDefault();e.stopImmediatePropagation()
   if(e.deltaY)zoomBy(clamp(-.55,.55,e.deltaY*(e.deltaMode?.06:.003)))
  },{capture:true,passive:false})
- window.addEventListener('blur',()=>{held.clear();dragging=null;resetHold()})
+ function releaseInput(){held.clear();dragging=null;resetHold()}
+ window.addEventListener('blur',releaseInput)
+ $('godSettings').onclick=()=>toggleSettings()
  window.addEventListener('keydown',e=>{
+  if(paused)return
   const k=e.code
   if(!pose){
    if(k!=='KeyG'||!e.shiftKey||e.repeat||e.ctrlKey||e.metaKey||e.altKey||paused||!started||panel||e.target.matches?.('input,textarea'))return
@@ -999,12 +1002,12 @@ globalThis.godMode=(()=>{
   if(usingPad){usingPad=false;guide()}
   if(e.repeat)return
   if(placesOpen){
-   if(k==='Escape'||k==='KeyP')closeSites()
+   if(k==='Escape'||k==='KeyO')closeSites()
    else if(k==='ArrowDown'||k==='ArrowUp')focusSite(k==='ArrowUp'?-1:1)
    else if(k==='Space'||k==='Enter')$('siteChoices').children[choice]?.click()
    held.clear();return
   }
-  if(k==='KeyP')showSites()
+  if(k==='KeyO')showSites()
   if(k==='KeyF')flyHere()
   if(k==='Escape')return transition?.exit?finish():back()
   if(k==='KeyG')return toggle()
@@ -1487,5 +1490,5 @@ globalThis.godMode=(()=>{
   }
   ctx.restore()
  }
- return {guide,enter,map:()=>enter(null,true),garden(){if(enter()){select(7);goal=24;transition.length=1.3}},frame,surface,overlay,rebase,pad:padInput,get active(){return !!pose},get camera(){return pose}}
+ return {guide,enter,releaseInput,map:()=>enter(null,true),garden(){if(enter()){select(7);goal=24;transition.length=1.3}},frame,surface,overlay,rebase,pad:padInput,get active(){return !!pose},get camera(){return pose}}
 })()

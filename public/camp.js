@@ -6179,7 +6179,7 @@ const fieldcraft=(()=>{
  $('shutBag').onclick=close
  pack.oncancel=e=>{e.preventDefault();close()}
  window.addEventListener('keydown',e=>{
-  if(!pack.open)return
+  if(!pack.open||$('menu').open)return
   e.stopImmediatePropagation()
   if(['KeyZ','Escape','KeyT','KeyV'].includes(e.code)){
    e.preventDefault();close()

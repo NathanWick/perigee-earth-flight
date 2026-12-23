@@ -698,7 +698,6 @@ const pad=(()=>{
   if(globalThis.godMode?.active&&(keyboardWheel||downAt!=null||shoulder))closeWheel()
   if(keyboardWheel){
    if(paused||panel||s.trip||s.homing||s.exitHop||wheel.dataset.mode!==(s.walk?'walk':'ship'))closeWheel()
-   else return
   }
   const step=Math.max(.001,Math.min(.09,(now-lastPoll)/1000));lastPoll=now
   if(!navigator.getGamepads)return
@@ -722,6 +721,7 @@ const pad=(()=>{
   const edge=i=>btn[i]&&!prev[i]
   const pressed=btn.map((_,i)=>edge(i))
   prev=btn
+  if(keyboardWheel&&!pressed[9])return
   let [x,y]=stick(...game.axes.slice(0,2)),[look,pitch]=stick(...game.axes.slice(2,4),1.58)
   if(s.scoped){look*=1.05;pitch*=1.05}else if(typeof trail!=='undefined'&&trail.rifle){look*=1.24;pitch*=1.24}
   const modeKey=s.walk?s.wings?'wings':s.swim?'swim':'foot':'ship'
@@ -729,11 +729,19 @@ const pad=(()=>{
   owner=s;travelMode=modeKey
   if(!btn[7]||paused||panel||!s.wings||typeof trail==='undefined'||!trail.aerial)raking=false
   if(document.hidden||!document.hasFocus()){walkReset();ready=false;return}
+  // Start is independent of helm, cabin, travel, placement and wheel
+  // controls. A held stick must not prevent pausing or commit a choice.
+  if(pressed[9]&&canToggleSettings()){
+   mode(true)
+   toggleSettings()
+   ui=held='';ready=false
+   return
+  }
   // Entering from a wheel or regaining focus normally waits for a
   // fully neutral pad. A drifting stick must not block a fresh zoom or
   // exit press. Carried triggers still need a release before rearming.
-  if(!ready&&globalThis.godMode?.active&&
-     (pressed[9]||pressed[1]||pressed[6]||pressed[7]))ready=true
+  if(!ready&&!paused&&globalThis.godMode?.active&&
+     (pressed[1]||pressed[6]||pressed[7]))ready=true
   if(!ready){
    if(!btn.some(Boolean)&&!x&&!y&&!look&&!pitch)ready=true
    return
@@ -752,30 +760,25 @@ const pad=(()=>{
    globalThis.worlds?.askDelete(document.activeElement.dataset.saveId);return
   }
   if(paused||panel||pressed[9]||globalThis.godMode?.active||globalThis.fieldItems?.busy||btn[4]||btn[5])triangle=buildTap=null
-  if(globalThis.godMode?.active&&typeof itemDial!=='undefined'&&itemDial.input(pressed,x,y,look,pitch,now,btn))return
-  if(globalThis.godMode?.active){godMode.pad(pressed,btn,x,y,step,look,pitch);return}
-  if(typeof earthChart!=='undefined'&&earthChart.travelling){
-   if(pressed[0]||pressed[1]||pressed[9]){ready=false;$(pressed[0]?'geoSkip':'geoStop').click()}
+  if(typeof itemDial!=='undefined'&&itemDial.input(pressed,x,y,look,pitch,now,btn)){ui='';return}
+  if(!paused&&globalThis.godMode?.active){godMode.pad(pressed,btn,x,y,step,look,pitch);return}
+  if(!paused&&typeof earthChart!=='undefined'&&earthChart.travelling){
+   if(pressed[0]||pressed[1]){ready=false;$(pressed[0]?'geoSkip':'geoStop').click()}
    return
   }
   if(globalThis.quickFind?.move(now,pressed,btn,x,y))return
   if(paused||panel||pressed[9]){carryPress=airButton=null;closeWheel()}
   // Several tools replace the pause dialog with their own modal. Route
   // input to the visible surface, never to the menu underneath it.
-  if(paused&&typeof itemDial!=='undefined'&&itemDial.input(pressed,x,y,look,pitch,now,btn)){ui='';return}
   const modalQuery='dialog[open]:not(#menu):not(#ranger)'
-  const modal=paused&&(document.activeElement?.closest?.(modalQuery)||document.querySelector?.(modalQuery))
+  const modal=paused&&!document.activeElement?.closest?.('#menu')&&
+    (document.activeElement?.closest?.(modalQuery)||document.querySelector?.(modalQuery))
   if(modal){navigate(now,pressed,btn,x,y,pitch,modal);return}
   const prompt=paused&&$('worldPrompt')
   if(prompt?.hidden===false&&$('worldFiles')?.hidden===false){
    navigate(now,pressed,btn,x,y,pitch,prompt);return
   }
   if(pressed[9]&&paused&&$('ranger')?.open){$('later').click();return}
-  if(pressed[9]){
-   if(panel)openPanel('')
-   else menu(!paused)
-   ui='';return
-  }
   if(!paused&&typeof earthChart!=='undefined'&&earthChart.padMap){
    if((pressed[17]||pressed[8]&&(!ps||btn.length<18))&&!s.trip&&!s.homing){
     closeWheel();earthChart.padMap(0,null,null,0,0,0,0,ps);return
@@ -1339,7 +1342,7 @@ const pad=(()=>{
    const section={PageUp:6,PageDown:7}[e.code]
    if(host&&(direction||section&&current.closest('#optionsPage'))&&!current.closest('#padText')&&
       !current.matches('textarea,input:not([type=range]):not([type=checkbox])')&&
-      !document.querySelector('dialog[open]:not(#menu)')&&panel!=='chartPanel'){
+      (paused&&host.id==='menu'||!document.querySelector('dialog[open]:not(#menu)')&&panel!=='chartPanel')){
     e.preventDefault();e.stopImmediatePropagation()
     held=''
     const edges=[]
@@ -1354,7 +1357,7 @@ const pad=(()=>{
  window.addEventListener('gamepaddisconnected',e=>{if(e.gamepad.index===index)disconnect()})
  window.addEventListener('blur',()=>{walkReset();ready=false})
  $('padGuide').dataset.copy=$('padGuide').textContent
- return {poll,mixInput,display,legend,openModifier,
+ return {poll,mixInput,display,legend,openModifier,cancelWheel:walkReset,
   get running(){return active?running:!!keys.runToggle},
   toggleRun(){
    if(active)toggleRun()
