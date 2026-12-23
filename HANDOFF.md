@@ -1,6 +1,14 @@
 # No Man’s Craft
 
-## Start here · Build 231
+## Start here · Build 232
+
+- Wildhaven's pools vanished from the path, a garden or the air just outside a pen. `commons::bank` returns 9999 outside the pen that holds the viewer, so `tide::draw` skipped the whole nearby water patch while the ground pass had already left it out. `commons::poolWithin` now looks for pool pens in range. See the shark pen sweep in `source/test-commons.mjs`.
+- The God mode hands are one skinned 3D mesh in their own WebGL layer (`#divineArms`, `public/divine.js`), drawn under the God mode panels and above the world. `node source/divine-hand.mjs` sculpts the hand from a distance field, fits the wraps and guard around it, and writes `public/divine-hand.bin` (about 400 KB, fetched on the first God mode entry). Edit the sculptor, never the binary.
+- `gesture()` holds each power's pose and color. `begin` and `end` bracket the God mode frame and hide the layer when nothing drew it. Phones and lower quality levels shade fewer pixels. Run `node source/test-divine.mjs`.
+- A fast dive can start from a jump or a fall. `canPlunge` in `universe.js` decides when. `plunge` marks such a dive: `run` lends it the flight solver, ignores a jump button still held from takeoff, and resumes the fall on release. L3 needs 180 ms there and 500 ms in flight.
+- Mining clips: `mine` for a rock face, `ore` for a vein strike, `shatter` when a rock or vein breaks. `burst` in `forge.js` picks the dig clip from the material under the tool. The old tones on these actions are gone.
+
+## Build 231
 
 - Vehicle bodies live in `source/garage-*.h` and `source/submarine.h`, on the shared panels in `source/coachwork.h`. Curved skins are baked once in local space. Every corner is lit with a sky and sun reflection, so there are no textures or extra passes. Hidden faces stop before projection. `coach::fine` drops tread, seams and fittings by size on screen and in the shadow map.
 - Keep each body inside the solid shape in `public/buggy.js`. Wheelbase, track, wheel radius and the 0.94 m turning centre are shared with the suspension. `node source/test-vehicle-models.mjs` measures them. Tractor cabs and the submarine dome are open frames, because the engine draws no clear glass.

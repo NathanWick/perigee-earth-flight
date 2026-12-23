@@ -95,6 +95,15 @@ float bank(float x,float y){
  // The very same signed bank feeds bathymetry, runoff and surface colour.
  return root(sq(x*.93f)+sq(y+.55f))-8.15f;
 }
+// A pool's bank is only defined inside its own pen. From the path or the
+// next garden, look for the pens themselves.
+bool poolWithin(float x,float y,float r){
+ if(!ready||apron(x,y,sites[0])>r)return false;
+ x-=sites[0].x;y-=sites[0].y;
+ for(int k=0;k<cells*cells;k++)
+  if(zones[k]==1&&sq(x-(k%cells-5.5f)*26)+sq(y-(k/cells-5.5f)*26)<sq(r+9))return true;
+ return false;
+}
 float grade(float x,float y,float z){
  if(!ready)return z;
  float weight=0,level=z;
