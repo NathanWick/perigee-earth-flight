@@ -1116,7 +1116,13 @@ void groundFace(const Grid &a,const Grid &b,const Grid &c){
 }
 // Nested grids. Outer vertices converge onto the next coarser lattice before
 // the ring changes cells. The hole of each ring matches the previous boundary.
-struct Sample {int x,y;U rev,flow;float z,until,canopy,season,depth,cover;Surface material;float bed;WaterPaint ground;runoff::Sample water;U excluded;runoff::Bed column;bool regional;float local,declination;U trees,edit;int prints;};
+// Ground colour changes with the share of canopy it stands in for. That
+// share follows the eye, so repainting it from the climate, geology and
+// river surveys touched thousands of settled samples on every rebuild.
+// Paint three fixed cases once and blend them: bare ground, the regional
+// canopy estimate and the measured crowns of the surrounding plots.
+struct Tone{V base,diffuse;};
+struct Sample {int x,y;U rev,flow;float z,until,canopy,season,depth,cover;Surface material;float bed;WaterPaint ground;runoff::Sample water;U excluded;runoff::Bed column;bool regional;float local,declination;U trees,edit;int prints;Tone tone[3];B tones;};
 #include "regolith.h"
 float planet::ground(float x,float y){
  int i=fl(x/8192),j=fl(y/8192);
@@ -1173,9 +1179,21 @@ Sample& fetch(int level,int i,int j,float step,bool paint){
   // A fully submerged vertex has zero ground contribution. Retain the
   // original canopy key so exposed ground is repainted on drawdown.
   bool opaque=v.water.depth>=4.5f;
-  if(v.until<0||(!opaque&&(ab(canopy-v.canopy)>.018f||ab(local-v.local)>.018f||
-       (canopy>0&&(edited||v.season!=snowSeason()||v.declination!=climate::declination))))||T+6<v.until){
-   v.ground=groundPaint(x,y,v.bed,canopy,fine,v.water,nullptr,local);
+  bool shift=ab(canopy-v.canopy)>.018f||ab(local-v.local)>.018f;
+  bool aged=canopy>0&&(edited||v.season!=snowSeason()||v.declination!=climate::declination);
+  if(v.until<0||(!opaque&&(shift||aged))||T+6<v.until){
+   if(v.until<0||aged||T+6<v.until)v.tones=0;
+   const float share[3]={1-canopy,canopy*(1-local),canopy*local};
+   V base={},diffuse={};
+   for(int k=0;k<3;k++){
+    if(share[k]<=0)continue;
+    if(!(v.tones&(1<<k))){
+     v.ground=groundPaint(x,y,v.bed,k?1:0,fine,v.water,nullptr,k==2?1:0);
+     v.tone[k]={v.ground.earth.base,v.ground.earth.diffuse};v.tones|=1<<k;
+    }
+    base=base+v.tone[k].base*share[k];diffuse=diffuse+v.tone[k].diffuse*share[k];
+   }
+   v.ground.earth.base=base;v.ground.earth.diffuse=diffuse;
    v.declination=climate::declination;v.trees=grove::treeStamp;v.prints=tracks::serial;v.edit=revision;v.local=local;v.canopy=canopy;
    changed=true;deep=false;
   }
@@ -1352,6 +1370,7 @@ void terrain(bool streaming=false){
  }
  radialTerrain=false;
 }
+#include "terrain-warm.h"
 namespace strata {void mesh();}
 #include "masonry.h"
 V axisX={1,0,0},axisY={0,1,0},origin,axisZ={0,0,1};

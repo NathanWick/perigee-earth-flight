@@ -137,10 +137,14 @@ bool riverCell(float x,float y,float span){
 // a full pigment record only on actual river vertices. Dry samples are a
 // shared sentinel. Page tags and owner checks make wraparound harmless.
 struct RiverNode{int x,y;U flow;float z,bank,bed,cover;int band;WaterPaint ground;Surface s;float edge;U excluded,rock;float channel;};
-struct Page{int x,y;U rev;float season;bool survey;unsigned short slot[16][16];};
+struct Page{int x,y;U rev;float season;bool survey;U slot[16][16];};
 Page pages[64][64];
-RiverNode banks[65535];
-int cursor;
+// A high view over branching banks holds up to about 70,000 nodes. With
+// fewer records the ring cursor evicts every node before its next use and
+// each terrain refresh repaints the whole river system.
+constexpr U bankLimit=131072,dryBank=0xffffffffu;
+RiverNode banks[bankLimit];
+U cursor;
 RiverNode* riverNode(int x,int y){
  int i=x>>6,j=y>>6;
  auto &p=pages[i&63][j&63];
@@ -156,8 +160,8 @@ RiverNode* riverNode(int x,int y){
  // Only shelf and flood edges can turn previously dry land into water
  // between terrain edits. The local core is fixed by the edit revision.
  bool pond=runoff::river::lake::surface(x,y)>runoff::dry||runoff::flood::stamp(x,y);
- if(slot==65535&&!pond&&!active(x,y))return nullptr;
- auto *old=slot&&slot<65535?&banks[slot]:nullptr;
+ if(slot==dryBank&&!pond&&!active(x,y))return nullptr;
+ auto *old=slot&&slot<bankLimit?&banks[slot]:nullptr;
  U rock=bedCache::at(x,y);
  bool fresh=!old||old->x!=x||old->y!=y||bedCache::dirty(x,y,old->rock,rock);
  if(fresh){
@@ -166,8 +170,8 @@ RiverNode* riverNode(int x,int y){
   float bank=reserveWater::weight(area,edge)*sm(48,23,edge);
   if(!area.kind&&survey)bank=mx(bank,sm(48,23,district::at(x,y).water));
   if(active(x,y))bank=1;
-  if(!pond&&!bank){slot=65535;return nullptr;}
-  if(++cursor==65535)cursor=1;
+  if(!pond&&!bank){slot=dryBank;return nullptr;}
+  if(++cursor==bankLimit)cursor=1;
   slot=cursor;old=&banks[slot];old->x=x;old->y=y;old->bank=bank;
   old->bed=terrainZ(x,y);
  }
