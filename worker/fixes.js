@@ -2,7 +2,7 @@
 // with FIX_PASSWORD, then every note goes straight to the owner's Claude
 // project. Both secrets live in Cloudflare. Without them the feature is off.
 const hex=/^[a-f0-9]{32}$/,states=['working','question','live','closed']
-const pictureLimit=1200000,textLimit=2000,tries=10,wait=15*60000,linkLife=365*86400000,pictureLife=60*86400000,hourly=25
+const pictureLimit=1200000,textLimit=6000,tries=10,wait=15*60000,linkLife=365*86400000,pictureLife=60*86400000,hourly=25
 const reply=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}})
 const no=(status,error)=>reply({error},status)
 const token=()=>crypto.randomUUID().replaceAll('-','')
@@ -30,7 +30,7 @@ export async function fixes(req,env,schema,now=Date.now()){
  if(reading)msg={action:url.searchParams.has('picture')?'picture':'read',id:url.searchParams.get('id'),key:url.searchParams.get('key')}
  else{
   const raw=await req.text()
-  if(raw.length>pictureLimit+20000)return no(413,'That request is too large.')
+  if(raw.length>pictureLimit+40000)return no(413,'That request is too large.')
   try{msg=JSON.parse(raw)}catch{}
  }
  if(!msg||typeof msg!=='object')return no(400,'Invalid request.')

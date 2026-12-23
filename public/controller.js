@@ -605,8 +605,8 @@ const pad=(()=>{
    if(menu)showModifier(menu,true,true)
    else{keyboardWheel=true;layoutWheel(wheel)}
   }else if(globalThis.fixDesk?.talking){
-   const key={Enter:'send',NumpadEnter:'send',Escape:'cancel',Backspace:'cancel',Tab:'cancel',KeyT:'edit',KeyN:'new'}[k]
-   if(key&&!e.repeat)fixDesk.talkKey(key)
+   const key={Enter:'send',NumpadEnter:'send',Escape:'cancel',Backspace:'cancel',Tab:'cancel',KeyT:'edit',KeyN:'new',ArrowUp:'up',ArrowDown:'down'}[k]
+   if(key&&(!e.repeat||k.startsWith('Arrow')))fixDesk.talkKey(key)
   }else if(modifier&&k==='KeyQ'){
    if(!e.repeat)confirmKey()
   }else if(!modifier&&(k==='Slash'||k==='KeyF')){
@@ -691,6 +691,7 @@ const pad=(()=>{
   if(globalThis.fixDesk?.talking){
    const key=pressed[0]?'send':pressed[1]?'cancel':pressed[2]?'edit':pressed[3]?'new':''
    if(key)fixDesk.talkKey(key)
+   else fixDesk.scrollTalk?.((Math.abs(y)>.25?y:Math.abs(pitch)>.25?pitch:0)*12)
    return true
   }
   if(pressed[1]){
@@ -805,7 +806,7 @@ const pad=(()=>{
   if(owner!==s||travelMode!==modeKey||s.trip)walkReset()
   owner=s;travelMode=modeKey
   if(!btn[7]||paused||panel||!s.wings||typeof trail==='undefined'||!trail.aerial)raking=false
-  if(document.hidden||!document.hasFocus()){walkReset();ready=false;return}
+  if(document.hidden||!document.hasFocus()){if(!globalThis.fixDesk?.talking)walkReset();ready=false;return}
   // Start is independent of helm, cabin, travel, placement and wheel
   // controls. A held stick must not prevent pausing or commit a choice.
   if(pressed[9]&&canToggleMenu()){
@@ -1497,7 +1498,8 @@ const pad=(()=>{
   wheelKey(e)
  },true)
  window.addEventListener('gamepaddisconnected',e=>{if(e.gamepad.index===index)disconnect()})
- window.addEventListener('blur',()=>{walkReset();ready=false})
+ // A voice note keeps listening while another window has the focus.
+ window.addEventListener('blur',()=>{if(!globalThis.fixDesk?.talking)walkReset();ready=false})
  $('padGuide').dataset.copy=$('padGuide').textContent
  return {held:i=>!!prev[i],poll,mixInput,display,legend,openModifier,cancelWheel:walkReset,closeWheel,
   get running(){return active?running:!!keys.runToggle},
