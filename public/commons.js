@@ -348,6 +348,10 @@ globalThis.civic=(()=>{
   arriveEarth(q,gate?place.code+' · '+species[place.type]+' · '+zones[place.zone]:place.name)
  }
  function directory(){
+  if(globalThis.panelDial)return panelDial.animals()
+  search()
+ }
+ function search(){
   const p=nearby(...alpine.local(s))
   const card=$('wildHere')
   card.hidden=!p
@@ -356,7 +360,7 @@ globalThis.civic=(()=>{
    card.replaceChildren(portrait(p),lineElement('strong',species[p.type]+' · '+p.code),
     lineElement('span',lifeProfiles[p.type].habitat),lineElement('small',kit.join(' · ')))
   }
-  openPanel('reserves')
+  openPanel('reserves',true)
   $('wildGuideList').open=true
   $('wildSearch').value=''
   refresh()
@@ -393,6 +397,6 @@ globalThis.civic=(()=>{
  }
  const all=()=>[...layouts,...globalThis.farmland?.places||[]]
  return {get places(){return all()},get city(){return metro},get dragon(){return dragon},action:(q,x,y)=>metro.action(q,x,y),
-  use:(q,x,y)=>metro.use(q,x,y),step:(q,dt)=>metro.step(q,dt),plots,byType,install,sync,heed,invite,populate,visit,nearby,entrance,name,directory,bind,trading}
+  use:(q,x,y)=>metro.use(q,x,y),step:(q,dt)=>metro.step(q,dt),plots,byType,install,sync,heed,invite,populate,visit,nearby,entrance,name,directory,search,zones,get mapped(){return !!mesh},standing:p=>enabled(p.type)&&!destroyed(p),bind,trading}
 })()
 civic.bind()

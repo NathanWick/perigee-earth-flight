@@ -202,6 +202,7 @@ const pad=(()=>{
   if(panels[action])return openPanel(panels[action])
   if(action==='down')return s.walk||s.landed?surfaceMode():guidance()
   if(kind==='warp'&&action!=='experiments'){
+   if(globalThis.panelDial)return panelDial.explore(action)
    openPanel('reserves')
    return $('scout').querySelector('[data-explore="'+action+'"]').click()
   }
@@ -759,7 +760,7 @@ const pad=(()=>{
    game=Array.from(list).find(p=>p&&p.connected!==false&&p.buttons.length>=10&&p.axes.length>=4)
    if(!game)return
    index=game.index;connected=true
-   ps=/dualshock|dualsense|playstation|054c|wireless controller/i.test(game.id)
+   ps=/dualshock|dualsense|playstation|054c|wireless controller/i.test(game.id)&&!/xbox|045e/i.test(game.id)
    const device=/dualsense|054c.*(0ce6|0df2)/i.test(game.id)?'DualSense':ps?'PlayStation controller':'Controller'
    $('padState').textContent=device+' connected'+(game.mapping==='standard'?'':' · standard layout assumed')
    touchpad=ps&&game.buttons.length>=18
@@ -1051,6 +1052,10 @@ const pad=(()=>{
       carryPress=null;toggleRun();motion.boost=running;return motion
      }
      if(rotate&&pressed[11]&&kit.wallMove){kit.padBuild('face');return motion}
+     if(rotate&&kit.adjusting&&kit.canDrive&&(btn[12]||btn[13])){
+      if(pressed[12]||pressed[13])kit.chooseDriven(pressed[12]?'ArrowUp':'ArrowDown',true)
+      return motion
+     }
      if(rotate&&(btn[14]||btn[15])){
       if(pressed[14]||pressed[15])kit.padBuild(pressed[14]?'previous':'snap')
       return motion
