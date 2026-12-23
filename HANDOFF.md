@@ -1,6 +1,10 @@
 # No Man’s Craft
 
-## Start here · Build 214
+## Start here · Build 215
+
+- A player's PC flickered only while standing still. The still view copied retained colour and depth into the default framebuffer with `blitFramebuffer`, a path that walking or holding a torch never uses. `keepsStill` in `alpine.js` now allows that copy only on Apple GPUs. Others redraw as they do while moving. Confirm on that PC before widening it.
+
+## Build 214
 
 - Saved Sound on starts on the first controller button as well as a key, click or tap. Pad buttons raise no DOM event, so `controller.js` calls `wakeAudio` on each press and release. Nothing is scheduled while the audio device is suspended. See `source/test-pad.mjs` and `source/test-sounds.mjs`.
 
