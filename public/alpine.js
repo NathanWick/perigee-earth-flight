@@ -90,10 +90,13 @@ const alpine=(()=>{
  // projections need a stable snapshot between simulation updates.
  // Moving water reaches the ground mesh through short surveys between
  // frames. Each redraw then waits for a change that is large enough to see.
+ let waterTime=0
  function surveyWater(){
+  waterTime=0
   if(!m.waterSlice)return
   const start=performance.now()
   while(m.waterSlice(64)&&performance.now()-start<1.8);
+  waterTime=performance.now()-start
   if(typeof costScope!=='undefined'&&costScope.on)costScope.measure('Water survey',performance.now()-start)
  }
  function waterEvents(){
@@ -1711,7 +1714,8 @@ const alpine=(()=>{
    const k=Math.min(1,dt*6)
    travel.east+=(dx/dt-travel.east)*k;travel.north+=(dy/dt-travel.north)*k;travel.rise+=(dh/dt-travel.rise)*k
    if(now-began>7)return
-   const end=now+2
+   // Moving water surveys its own samples. Both share the same 2 ms.
+   const end=now+2-waterTime
    while(performance.now()<end&&m.warmTerrain(48,travel.east,travel.north,travel.rise)>0);
   }
   return (w,h,p,x,y,layer,soil)=>{
