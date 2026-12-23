@@ -6,9 +6,34 @@
 // Distant and unvisited rooms are never built. The facade shader follows
 // the view through each window into an imaginary room behind the glass.
 globalThis.metro=(()=>{
- const centre=[-3637.6,-4016],grade=62,columns=18,rows=20,pitch=[130.8,79.6]
+ const columns=18,rows=20,pitch=[130.8,79.6]
  const span=[columns*pitch[0],rows*pitch[1]],stride=13
- const west=centre[0]-span[0]/2,south=centre[1]-span[1]/2
+ // Every shared world uses the first site. A solo world whose player had
+ // already built there gets the same city on the second.
+ const lots=[{x:-3637.6,y:-4016,z:62},{x:-3600,y:-10400,z:69}]
+ let centre,grade,west,south,square
+ const stalls=[]
+ function place(n){
+  const q=lots[n]
+  centre=[q.x,q.y];grade=q.z
+  west=q.x-span[0]/2;south=q.y-span[1]/2
+  // Clock Square fills the two blocks in the middle.
+  square=[west+9.5*pitch[0],south+10*pitch[1]]
+  // The market rows, as source/metro.h sets them out.
+  stalls.length=0
+  for(const j of [9,10])for(let k=0;k<3;k++)for(const a of [24,pitch[0]-24])stalls.push([west+9*pitch[0]+a,south+j*pitch[1]+20+k*16])
+ }
+ place(0)
+ // Would the city, or the slope around it, reach any of these edits?
+ function occupied(log,n){
+  const q=lots[n]
+  return log.reduce((sum,[,x,y,z,m])=>{
+   if(m===234&&z[0]===4){x=z[5]/1000;y=z[6]/1000}
+   else if(m>=50&&m!==53&&m!==57)return sum
+   const margin=290+(m>=44&&m<=48?Math.abs(z):24)
+   return sum+(Math.abs(x-q.x)<span[0]/2+margin&&Math.abs(y-q.y)<span[1]/2+margin)
+  },0)
+ }
  const kinds=['Offices','Apartments','Hotel','Townhouse','House','Warehouse','Library','Church','Museum','School','Hospital','Supermarket','Garage','Clocktower']
  const uses=['Hallway','Living room','Bedroom','Bathroom','Kitchen','Office floor','Meeting room','Lobby','Suite','Classroom','Ward','Storage','Aisles','Reading room','Nave','Gallery','Parking','Roof terrace','Tower hall']
  const trades=['Café','Grocer','Bookshop','Clothes','Restaurant','Gym','Pharmacy','Bank','Barber','Electronics','Bakery','Florist','Bar','Toys']
@@ -25,9 +50,6 @@ globalThis.metro=(()=>{
  const signs=[...shopNames,...Array(8).fill(''),...streetNames,...Array(32-streetNames.length).fill(''),...avenueNames]
  const first=['Aster','Beacon','Calder','Dover','Ellery','Fulton','Grant','Hollis','Irving','Juniper','Kepler','Linden','Mercer','Norfolk','Orchard','Pierce','Quincy','Regent','Sutton','Tremont','Union','Vance','Warren','York']
  const suffix={0:['Tower','Building','Center','Exchange'],1:['Apartments','Court','House','Lofts'],2:['Hotel','Grand','Inn','Suites'],5:['Works','Depot','Freight','Supply']}
- // The market rows, as source/metro.h sets them out.
- const stalls=[]
- for(const j of [9,10])for(let k=0;k<3;k++)for(const a of [24,pitch[0]-24])stalls.push([west+9*pitch[0]+a,south+j*pitch[1]+20+k*16])
  let m,ride=null,player=[0,0,0],serial=0,artworks=0
  const inside=(x,y,margin=0)=>Math.abs(x-centre[0])<span[0]/2+12+margin&&Math.abs(y-centre[1])<span[1]/2+9+margin
  const words=()=>new Int32Array(m.memory.buffer),reals=()=>new Float32Array(m.memory.buffer)
@@ -67,7 +89,7 @@ globalThis.metro=(()=>{
   const w=where(near,x,y,q.feet),d=(p)=>Math.hypot(p[0]-x,p[1]-y)
   if(lot>=0){
    if(Math.abs(q.feet-m.metroLevelHeight(lot,w.level))>.3)return
-   if(w.lifted&&w.levels>1&&(d(w.lift)<1.15||d(w.landing)<1))return {...w,label:'Elevator · F'+(w.level+1)+' of '+w.levels,elevator:true}
+   if(w.lifted&&w.levels>1&&(d(w.lift)<1.15||d(w.landing)<1))return {...w,label:'Elevator · '+(w.level<w.levels?'F'+(w.level+1)+' of '+w.levels:'Roof'),elevator:true}
    if(w.use>=32){
     const middle=[(w.room[0]+w.room[2])/2,(w.room[1]+w.room[3])/2]
     if(d(middle)<Math.max(w.room[2]-w.room[0],w.room[3]-w.room[1])*.5)return {...w,label:shopNames[w.shop]+' · Trade',trade:true}
@@ -79,8 +101,8 @@ globalThis.metro=(()=>{
  function trading(x,y){
   if(!m||!inside(x,y))return false
   const lot=m.metroLotAt(x,y)
-  if(lot>=0)return !m.metroLost(lot)&&where(lot,x,y,grade+.2).use>=32
-  return stalls.some(([a,b])=>Math.hypot(a-x,b-y)<3.4)
+  if(lot>=0)return !m.metroLost(lot)&&(typeof s==='undefined'||s.feet<grade+3)&&where(lot,x,y,grade+.2).use>=32
+  return stalls.some(([a,b])=>Math.hypot(a-x,b-y)<3.4&&!m.impactArea(a,b,0))
  }
  // Ride at the pace of a real lift: about 2.5 m/s in a low building and
  // 6 m/s in a tower, with a soft start and stop.
@@ -89,7 +111,7 @@ globalThis.metro=(()=>{
   if(ride||from===to)return false
   const run=Math.abs(to-from)
   q.east=q.north=q.v=q.jump=q.jv=0
-  ride={lot:w.lot,q,from,to,level,at:w.lift,time:-.7,duration:1.2+run/Math.min(9,2.5+run*.05)}
+  ride={lot:w.lot,q,from,to,level,at:w.lift,out:Math.atan2(w.landing[0]-w.lift[0],w.landing[1]-w.lift[1]),time:-.7,duration:1.2+run/Math.min(9,2.5+run*.05)}
   return true
  }
  function step(q,dt){
@@ -100,7 +122,9 @@ globalThis.metro=(()=>{
   const t=Math.max(0,Math.min(1,r.time/r.duration)),k=t*t*(3-2*t)
   // Step to the middle of the cab while its doors close.
   const [x,y]=alpine.local(q),pull=Math.min(1,dt*7)
-  setGeo(q,q.lat+(r.at[1]-y)*pull/R,q.lon+(r.at[0]-x)*pull/(R*Math.cos(HOME_LAT)),q.yaw,q.h)
+  // Turn to face the doors on the way, as riders do.
+  const turn=Math.atan2(Math.sin(r.out-q.yaw),Math.cos(r.out-q.yaw))*Math.min(1,dt*1.6)
+  setGeo(q,q.lat+(r.at[1]-y)*pull/R,q.lon+(r.at[0]-x)*pull/(R*Math.cos(HOME_LAT)),q.yaw+(k<.9?turn:0),q.h)
   q.feet=r.from+(r.to-r.from)*k
   if(t===1){
    q.feet=r.to;ride=null
@@ -136,7 +160,7 @@ globalThis.metro=(()=>{
   menu(true);$('menu').close()
   if(a.trade){fieldcraft.market('Juniper');return true}
   itemDial.show({title:title(a)+' · '+(a.elevator?'Elevator':'Directory'),items:floors(a,a.elevator?l=>travel(q,a,l):null),at:0,
-   detail:a.elevator?'You are on floor '+(a.level+1):a.levels+' floors',exit:()=>menu(false)})
+   detail:a.elevator?a.level<a.levels?'You are on floor '+(a.level+1):'You are on the roof':a.levels+' floors',exit:()=>menu(false)})
   return true
  }
 
@@ -709,7 +733,7 @@ uniform sampler2D letters;
    const px=player[0]||x,py=player[1]||y,pz=player[2]||z
    const i=Math.floor((px-west)/pitch[0]),j=Math.floor((py-south)/pitch[1])
    let dirty=false
-   if(version!==serial||impact!==m.impactGeneration?.()){version=serial;impact=m.impactGeneration?.();shells();streetKey=roomKey='';dirty=true;stamp++}
+   if(version!==serial||impact!==m.impactVersion()){version=serial;impact=m.impactVersion();shells();streetKey=roomKey='';dirty=true;stamp++}
    const low=z-grade<420&&inside(px,py,260)
    const key=low?i+','+j:''
    if(key!==streetKey){
@@ -815,5 +839,6 @@ uniform sampler2D letters;
   }
   return {prepare,draw,map,cast,near:(x,y)=>!!m&&inside(x,y,14000),get stamp(){return stamp}}
  }
- return {open,name,trading,stalls,action,use,step,travel,inside,where,title,attach,ground,centre,grade,span,pitch,west,south,columns,rows,shopNames,get riding(){return ride},get stats(){return stats},get mesh(){return m}}
+ return {open,place,occupied,name,trading,stalls,action,use,step,travel,inside,where,title,attach,ground,span,pitch,columns,rows,shopNames,
+  get centre(){return centre},get grade(){return grade},get west(){return west},get south(){return south},get square(){return square},get riding(){return ride},get stats(){return stats},get mesh(){return m}}
 })()

@@ -25,16 +25,14 @@ globalThis.civic=(()=>{
  const extras=species.slice(order.length).map((_,i)=>order.length+i)
  const plots=[],byType=[],sites=[]
  const lots=[[{x:576,y:-516,z:58},{x:1100,y:0,z:85}],[{x:0,y:-550,z:17},{x:-1050,y:0,z:85}]]
- let soloLots=0,activeLots
- function locate(mask){
-  activeLots=mask
+ let soloLots=0,activeLots,soloCity=0
+ function locate(mask,n=0){
+  activeLots=mask+4*n
+  metro.place(n)
   for(let k=0;k<2;k++)sites[k]=lots[k][(mask>>k)&1]
   layout()
  }
  let mesh,layouts
- // The middle of Clock Square, between its two blocks.
- const square=[metro.west+9.5*metro.pitch[0],metro.south+10*metro.pitch[1]]
- const city=metro
  const destroyed=p=>p.structure&&mesh?.groundsDestroyed(p.structure)
  function layout(){
   const [park,town]=sites
@@ -53,7 +51,7 @@ globalThis.civic=(()=>{
   }
   layouts=[
    {id:'wildpark',name:'Wildhaven Zoo',place:'Habitats & gardens',icon:paw,x:park.x,y:park.y-165,tilt:-.16},
-   {id:'city',name:'Juniper City',place:'2.4 km of streets & towers',icon:cityIcon,x:square[0],y:square[1]-52,tilt:.02},
+   {id:'city',name:'Juniper City',place:'2.4 km of streets & towers',icon:cityIcon,x:metro.square[0],y:metro.square[1]-52,tilt:.02},
    {id:'pineZoo',name:'Pinecrest Zoo',place:'56 habitats',icon:paw,x:280.5,y:-76},
    {id:'oldTown',name:'Pinecrest Village',place:'Home & shops',icon:cityIcon,x:0,y:0}
   ].map(a=>({...a,landmark:true}))
@@ -78,11 +76,21 @@ globalThis.civic=(()=>{
   }
   return Number(saved)&3
  }
+ // The full-size city is newer than many worlds. If somebody built where
+ // it stands, theirs goes to the emptier second site.
+ function chooseCity(log){
+  const vault=globalThis.worldVault
+  if(!vault)return 0
+  const key='perigee.cityLot'
+  let saved=vault.getItem(key)
+  if(saved==null)vault.setItem(key,saved=String(+(metro.occupied(log,0)>metro.occupied(log,1))))
+  return +(saved==='1')
+ }
  // Room visitors must see the same streets independent of solo save history.
  function sync(shared){
-  const mask=shared?0:soloLots
-  if(!mesh||activeLots===mask)return false
-  locate(mask);build(mesh)
+  const mask=shared?0:soloLots,n=shared?0:soloCity
+  if(!mesh||activeLots===mask+4*n)return false
+  locate(mask,n);build(mesh)
   return true
  }
  const wood=0x864c32,honey=0xcb8549,trim=0xffda8d,cream=0xffedc3,ink=0x26394a,teal=0x146777
@@ -220,7 +228,7 @@ globalThis.civic=(()=>{
  }
  function install(m,log){
   if(!m.groundsStart||mesh===m)return
-  soloLots=chooseLots(log);locate(soloLots)
+  soloLots=chooseLots(log);soloCity=chooseCity(log);locate(soloLots,soloCity)
   const geo=createJoinery()
   geo.recipes.forEach(([key,name],i)=>recipes.set(key,{name,parts:geo.pattern(i+1,3,.18,0)}))
   build(m);mesh=m
@@ -337,7 +345,7 @@ globalThis.civic=(()=>{
   $('wildSearch').oninput=refresh
   $('wildGuideList').ontoggle=()=>{if($('wildGuideList').open&&mesh)refresh();else $('wildHere').hidden=true}
  }
- return {get places(){return layouts},get city(){return city},action:(q,x,y)=>city?.action(q,x,y),
-  use:(q,x,y)=>city?.use(q,x,y),step:(q,dt)=>city?.step(q,dt),plots,byType,install,sync,populate,visit,nearby,entrance,name,directory,bind,trading}
+ return {get places(){return layouts},get city(){return metro},action:(q,x,y)=>metro.action(q,x,y),
+  use:(q,x,y)=>metro.use(q,x,y),step:(q,dt)=>metro.step(q,dt),plots,byType,install,sync,populate,visit,nearby,entrance,name,directory,bind,trading}
 })()
 civic.bind()

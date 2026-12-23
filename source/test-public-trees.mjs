@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
 import {game,cut,frame,restore,wasm as m,c,data} from './timber-fixture.mjs'
-const source=['wild','lives','habitat','joinery','juniper','commons'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+const source=['wild','lives','habitat','joinery','metro','commons'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
 const plants=[]
 const engine=Object.create(m,{groundsTree:{value:(x,y,h,species)=>{
  plants.push({x,y,h,species})

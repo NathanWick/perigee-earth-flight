@@ -986,6 +986,8 @@ Street &scene(int i,int j){
  }else if(block.zone==Civic&&lots[firstLot[cell]].kind==Market){
   for(int k=0;k<13;k++)if(r(4)){Within q(avenueLot+12+k*6.6f,streetLot+9);car(r);}
  }
+ // An impact clears whatever stood on its crater and apron.
+ if(damage::count){int kept=0;for(int k=0;k<listSize;k++)if(!impactArea(q.items[k].x,q.items[k].y))q.items[kept++]=q.items[k];listSize=kept;}
  q.count=listSize;q.index.build(q.items,q.count);
  list=old.l;listSize=old.n;listCap=old.c;roomList=old.r;roomCount=old.k;at=old.f;base=old.z;common=old.m;
  return q;
