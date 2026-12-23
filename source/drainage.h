@@ -45,6 +45,11 @@ namespace passage{
  bool snapshot();void restore();
  float volume();void clearDose();float mapDepth(int,int);
 }
+// Kinds of moving water that the player has paused. Pausing keeps every
+// level, front and clock where it is, so a save or a later release resumes
+// the same event. Edits still route and still displace water at once.
+enum Pause {Channels=1,Regions=2,Waves=4,Rivers=8,Floods=16,Passages=32};
+int paused;
 namespace flood{extern int used;void rebed();bool discover(int,int);}
 // Keep a compact footprint for inland edits. Only connected waterways
 // need a full hydraulic grid. Cutting into a dormant ditch wakes all of it.
@@ -451,21 +456,26 @@ void advanceChannel(Node &n,float goal,float supply,float excess,float dt){
 }
 // The regional front integrates distance and storage directly. River
 // reaches look up dated arrivals. Neither needs a 30 Hz playback loop.
+API(waterPause) int pause(int mask){
+ if(mask>=0)paused=mask&63;
+ return paused;
+}
 API(flowCalendar) int flowCalendar(float seconds){
  if(!live||!(seconds>0))return 0;
  update();
- regional::step(seconds);
- reach::step(seconds);
+ if(!(paused&Regions))regional::step(seconds);
+ if(!(paused&Rivers))reach::step(seconds);
  return regions::active;
 }
 int runFlow(float seconds,bool localOnly){
  if(!live)return 0;
  update();
  flood::ageSoil(mn(.35f,seconds));
- if(surge::active&&seconds>0)surge::tick(mn(.35f,seconds));
+ const bool waves=surge::active&&!(paused&Waves);
+ if(waves&&seconds>0)surge::tick(mn(.35f,seconds));
  if(!localOnly){
-  regional::step(mn(.35f,mx(0,seconds)));
-  reach::step(mn(.35f,mx(0,seconds)));
+  if(!(paused&Regions))regional::step(mn(.35f,mx(0,seconds)));
+  if(!(paused&Rivers))reach::step(mn(.35f,mx(0,seconds)));
  }
  // One fixed clock for every connected channel. Even when a slow
  // frame spans multiple ticks, an opening exchanges water each tick,
@@ -475,9 +485,11 @@ int runFlow(float seconds,bool localOnly){
   if(!flood::distantEdit())flood::wake();
   flood::lastEdit=revision;
  }
- auto surface=[](){return movingCount||river::lake::previous||river::lake::filling();};
- auto active=[&](){return surface()||flood::awake||passage::work();};
- if(!active()){remainder=0;return localOnly?int(surge::active):regions::active;}
+ auto surface=[](){return !(paused&Channels)&&(movingCount||river::lake::previous||river::lake::filling());};
+ auto spread=[](){return flood::awake&&!(paused&Floods);};
+ auto tunnels=[](){return !(paused&Passages)&&passage::work();};
+ auto active=[&](){return surface()||spread()||tunnels();};
+ if(!active()){if(!paused)remainder=0;return localOnly?int(waves&&surge::active):regions::active;}
  remainder+=mn(.35f,mx(0,seconds));
  constexpr float dt=flowDt;
  // One tenth of a second in float falls just shy of three ticks.
@@ -485,8 +497,8 @@ int runFlow(float seconds,bool localOnly){
  while(remainder+1.e-7f>=dt&&active()){
   remainder=mx(0,remainder-dt);
   scope::begin();
-  if(flood::awake){flood::awake=flood::tick();stored=false;++epoch;}
-  passage::tick();
+  if(spread()){flood::awake=flood::tick();stored=false;++epoch;}
+  if(!(paused&Passages))passage::tick();
   scope::recording=false;
   if(!surface())continue;
   bool changed=river::lake::previous>0||river::lake::filling();
@@ -555,8 +567,8 @@ int runFlow(float seconds,bool localOnly){
    if(!observer.sees(fineArea)){++remoteTicks;fineBehind=true;}
   }
  }
- if(!active())remainder=0;
- if(localOnly)return int(active()||surge::active);
+ if(!active()&&!paused)remainder=0;
+ if(localOnly)return int(active()||(waves&&surge::active));
  return movingCount+passage::work()+regions::active;
 }
 API(flowStep) int flowStep(float seconds){return runFlow(seconds,false);}

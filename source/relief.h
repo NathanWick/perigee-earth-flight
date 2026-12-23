@@ -7,7 +7,11 @@ float atlas(float x,float y){
  x*=.25f;y*=.25f;int i=fl(x),j=fl(y);
  return mix(mix(raw(i,j),raw(i+1,j),x-i),mix(raw(i,j+1),raw(i+1,j+1),x-i),y-j);
 }
+// Bake-only switch. The rotated chart must not leak into the repeating
+// reference tile: its borders would no longer meet (see bake-flight.mjs).
+bool reference;
 float extent(float x,float y){
+ if(reference)return 0;
  // Keep the original settlement, reserves and both authored galleries.
  float r=mx(ab(x),ab(y));
  if(r<10500)return 0;

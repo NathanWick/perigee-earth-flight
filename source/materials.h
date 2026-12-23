@@ -48,4 +48,21 @@ V pigment(int id,V base,float x,float y,float z){
  if(id==Stone)return base*(.89f+.19f*grain+.047f*sin1(4*z+.65f*x-.47f*y+grain));
  return base;
 }
+// A metre vertex on a steep cut stands for the whole face between its
+// neighbours. One mineral hit there used to stretch into a pale spike, so
+// filter the seam along the face. Mining still tests the exact cell.
+V facePigment(int id,V base,float x,float y,float z,float depth,V n){
+ float run=root(n.x*n.x+n.y*n.y);
+ float w=id>=Copper&&id<=Quartz?sm(.45f,.8f,run):0;
+ if(w<=0)return pigment(id,base,x,y,z);
+ V down={n.x*n.z/run,n.y*n.z/run,-run},sum={};
+ float reach=.42f/mx(.12f,n.z);
+ for(int i=-3;i<=3;i++){
+  V p=V{x,y,z}+down*(reach*i/3);
+  float d=mx(0,depth-down.z*(reach*i/3));
+  int k=i?deposit(p.x,p.y,p.z,d):id;
+  sum=sum+pigment(k,base,p.x,p.y,p.z);
+ }
+ return mix(pigment(id,base,x,y,z),sum*(1/7.f),w);
+}
 }
