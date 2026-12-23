@@ -47,8 +47,10 @@ globalThis.atmosphere=(()=>{
  function position(c,t){
   const age=Math.max(0,t-c.start),f=sat(age/c.life)
   const r=c.r0+age*(c.kind==='ocean'?5:(2+c.power*1.7)*(c.kind==='fallout'?1.65:c.kind==='smoke'?1.35:1))*(1-.38*f)
-  const lift=c.loft?340:c.kind==='smoke'?1600:c.kind==='ash'?6800:c.kind==='fallout'?4800:2450
-  const z=c.z0+lift*(1-Math.exp(-age/56))*(1-.32*f*f)
+  // A burst cloud keeps climbing where its first minutes left off (blast.js).
+  const burst=c.kind==='fallout'&&!c.loft
+  const lift=c.loft?340:c.kind==='smoke'?1600:c.kind==='ash'?6800:burst?Math.min(24000,Math.max(4800,13200*(c.r0/1375)**.7)):2450
+  const z=c.z0+lift*(1-Math.exp(-age/(burst?85:56)))*(1-.32*f*f)
   let x=c.x0+c.vx*age,lat=home+(c.y0+c.vy*age)/R
   if(Math.abs(lat)>pole){lat=Math.sign(lat)*(Math.PI-Math.abs(lat));x+=turn/2}
   return {x:wrap(x),y:(lat-home)*R,z,r,age}
@@ -405,7 +407,7 @@ globalThis.atmosphere=(()=>{
  // small set of reusable density sprites. Centres stay in world space.
  const colors={
   ocean:['#a0b5ca','#fffefe'],front:['#718799','#deebfd'],tornado:['#54616f','#b4c3cb'],
-  smoke:['#494447','#b8a696'],ash:['#363443','#99919b'],fallout:['#564957','#cbb5a2']
+  smoke:['#494447','#b8a696'],ash:['#363443','#99919b'],fallout:['#7b6f70','#e9dccd']
  }
  const tiles=new Map(),bins=[{}, {}, {}, {}]
  const rand=i=>{const v=Math.sin(i*143.14+9.13)*26784;return v-Math.floor(v)}
@@ -490,9 +492,10 @@ globalThis.atmosphere=(()=>{
    if(wet&&(p.fairClouds||p.weather[0]<-.95&&!god||typeof skyRules!=='undefined'&&skyRules.calm))continue
    const {x,y,z,r,age}=position(c,t),life=age/c.life
    const delayed=c.loft?0:c.kind==='fallout'?(god?0:34):wet?0:3
+   const behind=wet?0:globalThis.worldEvents?.shrouds?.(c.x0,c.y0)||0
    const density=c.liftedKg?Math.sqrt(c.dust/(c.dust+c.liftedKg)):1
    const opacity=smooth(delayed,delayed+(c.loft?1.6:god&&!wet?3:wet?18:22),age)*smooth(1,wet?.62:.32,life)*(god?.55:1)*
-    (wet?.42*Math.sqrt(sat(c.water/c.mass)):Math.min(.78,c.dust/((c.loft?4:12)*c.power))*density)*smooth(1.55,.5,life)
+    (wet?.42*Math.sqrt(sat(c.water/c.mass)):Math.min(.78,c.dust/((c.loft?4:12)*c.power))*density)*smooth(1.55,.5,life)*(1-.92*behind)
    if(opacity<.01)continue
    const [px,py]=local(p),dist=Math.hypot(span(px-x),py-y)*Math.max(.2,Math.cos(p.lat))
    const horizon=Math.sqrt(2*R*Math.max(0,p.h+eye))+Math.sqrt(2*R*(z+1600))

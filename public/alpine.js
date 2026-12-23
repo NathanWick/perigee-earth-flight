@@ -583,6 +583,7 @@ const alpine=(()=>{
   // Slots 12–15 are filled at the actual held flame by handGeometry.
   emitters.set(up,16)
  }
+ let warmBlasts=null,blastReady=null
  function setupGPU(canvas){
   const mobile=earthBoot.state.mobile
   const gl=canvas.getContext('webgl2',{stencil:true,alpha:!mobile,premultipliedAlpha:true,antialias:!mobile&&earthBoot.state.level===1,
@@ -1723,6 +1724,29 @@ const alpine=(()=>{
   gl.useProgram(program)
   const frontView=haboob&&m.dustView?new Float32Array(m.memory.buffer,m.dustView(),18):null
   m.dustVolume?.(+!!frontView)
+  // The same copy carries nuclear bursts and impacts (blast.js).
+  let blast=null
+  try{blast=m.blastVolume&&globalThis.blastPass?.(gl,mobile)||null}
+  catch(error){console.warn('Blast volume',error)}
+  gl.useProgram(program);m.blastVolume?.(+!!blast)
+  warmBlasts=()=>{if(blast){blast.warm(earthBoot.state.level);gl.useProgram(program);gl.bindVertexArray(vao)}}
+  blastReady=()=>!!blast&&!blast.failed
+  function drawBlasts(p,x,y,w,h){
+   if(!blast||p.diveView||(p.body||0)||p.mapPose||(p.mirror||p.tune)&&!p.godSurvey)return
+   const list=globalThis.worldEvents?.blasts?.()
+   if(!list?.length)return
+   const east=chartScale(p)
+   for(const q of list)q.at=[(q.x-x)*east,q.y-y,q.z-config[123]]
+   const [f,ar,ag,ab,dr,dg,db]=new Float32Array(m.memory.buffer,m.blastAir(list[0].x+1.6*list[0].r,list[0].y),7)
+   // Grass and leaves burn off. What flies is the earth under them.
+   const bare=Math.min(1,Math.max(0,(dg-.9*dr)/(.1*dr+.001)))*.85,light=.35+.65*(dr+dg+db)/3
+   const soil=[.72,.58,.45].map((v,i)=>v*light*bare+[dr,dg,db][i]*(1-bare))
+   const drawn=blast.draw(list,{axes:config.subarray(7,16),lens:[p.fov*w/(2*h),p.fov/2],sun:config.subarray(171,174),ambient:dayLight(),
+    w,h,target:overhead.active?page.live.fb:null,level:earthBoot.state.level,soft:worldEvents.soft,above:!!p.godSurvey,clock:p.time,
+    dust:soil,haze:[ar,ag,ab],air:-Math.log(1-Math.min(.6,f))/1000})
+   if(!drawn&&blast.failed)m.blastVolume(0)
+   gl.useProgram(program);gl.bindVertexArray(vao)
+  }
   // Deep inside a dense haboob nothing far away shows. Leave out the sky and
   // the distant land there, which cost more than the dust in front of them.
   function buried(p){
@@ -1882,6 +1906,7 @@ const alpine=(()=>{
     drawGround(x,y,count,w,h,air,chartScale(p),soil,p)
     drawMist(layer)
     drawStorm(p,overhead.active?overhead.width:w,overhead.active?overhead.height:h)
+    drawBlasts(p,x,y,overhead.active?overhead.width:w,overhead.active?overhead.height:h)
     if(overhead.active)finishPage(w,h)
     surveyAhead(x,y,p.h,began)
     return !gl.isContextLost()&&gl.drawingBufferWidth===w&&gl.drawingBufferHeight===h
@@ -1917,6 +1942,7 @@ const alpine=(()=>{
    silhouette(x,y,w,h,1,null)
    drawMist(layer)
    drawStorm(p,w,h)
+   drawBlasts(p,x,y,w,h)
    return !gl.isContextLost()&&gl.drawingBufferWidth===w&&gl.drawingBufferHeight===h
   }
  }
@@ -2846,6 +2872,8 @@ const alpine=(()=>{
  }
  return {scout(i,time){if(!m)return;m.scout(i,time);return config.slice(150,162)},
   hydro:()=>m,flightGiants,
+  // True while the hardware renderer draws blasts as volumes.
+  get blastVolumes(){return !!renderer&&!!blastReady?.()},warmBlasts:()=>renderer&&warmBlasts?.(),
   // The visible funnel and gameplay sample the same world-space field.
   get stormTarget(){
    const id=config?.[134]
