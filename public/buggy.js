@@ -39,7 +39,8 @@ const buggy=(()=>{
   }
  }
  function floor(m,sample,x,y,z){
-  const ground=(m.modified(Math.floor(x),Math.floor(y))||globalThis.highways?.routes.length&&m.highwayDeck(x,y)>z+.86)?m.footing(x,y,z+.86):sample(x,y)
+  let ground=(m.modified(Math.floor(x),Math.floor(y))||globalThis.highways?.routes.length&&m.highwayDeck(x,y)>z+.86)?m.footing(x,y,z+.86):sample(x,y)
+  if(contacts)ground=contacts.bed(m,x,y,ground)
   return fieldcraft.timberFloor?.(x,y,ground,z+.68)??ground
  }
  // Wheels roll over natural stones. A stone taller than the ground clearance
@@ -164,7 +165,7 @@ const buggy=(()=>{
   const [x,y]=alpine.local(q)
   q.feet=m.footing(x,y,b.z+.8)
   q.swim=m.waterDepth(x,y)>.82&&b.z<=m.terrainLevel(x,y)+.6;q.dive=0
-  if(q.swim)q.feet=m.terrainLevel(x,y)-1.39
+  if(q.swim){q.dive=-.33;q.feet=m.terrainLevel(x,y)-1.39} // Eyes above the surface.
   else if(b.z-q.feet>.6){q.jump=b.z-q.feet;q.jv=b.vz;q.falling=true}
   if(pack)notify(label({rover:b})+' packed · Vehicles')
  }
@@ -488,12 +489,12 @@ const buggy=(()=>{
  const wheelsAt=[1,-1].flatMap(f=>[-1,1].map(r=>[f*wheelbase/2,r*1.28,-centre]))
  const sides=list=>list.flatMap(([f,r,u])=>[[f,-r,u-centre],[f,r,u-centre]])
  const specs={
-  buggy:{length:2.8,width:1.36,low:.55,high:2.3,mass:3100,profile:cyber,
+  buggy:{length:2.8,width:1.36,low:.55,high:2.3,mass:3100,float:1.5,profile:cyber,
    grip:1,power:630e3,cruise:46,top:58,ease:5.6,land:7,
    points:wheelsAt.concat(sides([[2.7,1,.75],[-2.7,1,.75],[2.7,1,1.4],[-2.7,1,1.56],[.27,.77,2.3],[1.56,.97,1.65]]))},
-  roadster:{length:2.74,width:1.36,low:.45,high:1.86,mass:1770,
+  roadster:{length:2.74,width:1.36,low:.45,high:1.86,mass:1770,float:1.6,keel:.15,tall:.95,
    grip:1.18,power:760e3,cruise:64,top:94,ease:8,land:13},
-  tractor:{length:2.52,width:1.4,low:.6,high:2.78,mass:7200,
+  tractor:{length:2.52,width:1.4,low:.6,high:2.78,mass:7200,float:.8,
    grip:.95,power:190e3,cruise:14,top:14,ease:4,land:6,stiff:44,fells:8,
    points:wheelsAt.concat(sides([[2.4,.6,1.5],[2.4,.6,.75],[-2.4,1.1,1.7],[-1.6,.9,2.78],[.45,.9,2.78]]))},
   ski:{length:1.77,width:.73,low:-.1,high:1.2,mass:360,stiff:30}
@@ -635,7 +636,8 @@ const buggy=(()=>{
    // A cliff face stops the slide. It never lifts the body to its top.
    body.p[0]=origin[0];body.p[1]=origin[1];body.v[0]*=-.15;body.v[1]*=-.15
   }
-  if(m.waterDepth(x,y)>.8&&b.z<m.terrainLevel(x,y))for(let i=0;i<3;i++)body.v[i]*=Math.exp(-1.8*dt)
+  const under=wade(q,b,m,spec,body.v,dt)
+  if(under)for(let i=0;i<3;i++)w[i]*=Math.exp(-1.6*under*dt)
   const [F,R,U]=body.axes,run=Math.hypot(F[0],F[1])
   if(run>.01)b.heading=Math.atan2(F[0],F[1])
   b.pitch=limit(F[2]/Math.max(run,1e-4),-200,200)
@@ -714,7 +716,8 @@ const buggy=(()=>{
  // the leading edge of the hull instead. A wheel may still climb one block.
  function probe(q,b,hull,near,dx,dy,turn,hits){
   const m=alpine.hydro(),[x,y]=alpine.local(q),climb=b.toppled?.3:b.ski?.45:1.06
-  const sample=Math.max(Math.abs(x),Math.abs(y))>=524288&&m.walkHeight?m.walkHeight:m.terrainLevel
+  const level=Math.max(Math.abs(x),Math.abs(y))>=524288&&m.walkHeight?m.walkHeight:m.terrainLevel
+  const sample=b.ski||!contacts.bed?level:(u,v)=>contacts.bed(m,u,v,level(u,v))
   const deep=m.shaftAt?.(x,y)||b.z<sample(x,y)-1
   const roads=!!globalThis.highways?.routes.length,keep=typeof fortress==='undefined'?null:fortress.solid
   const n=[Math.ceil(hull.length/.45),Math.ceil(hull.width/.45)]
@@ -912,6 +915,27 @@ const buggy=(()=>{
   shed(q,b,crumple.torn(b,face,side,b.crash.speed),push,b.crash.speed);wrecked(q,b,dead)
   return free<travel-1e-4?{...stop(),free}:{j:slow*mass,free}
  }
+ // A vehicle in water. It wades, then floats while the cabin stays dry, fills
+ // up and goes down. Returns how much of it is under.
+ function wade(q,b,m,spec,v,dt){
+  const [x,y]=alpine.local(q),w=contacts?.water?.(m,x,y),under=w?limit((w.top-b.z-(spec.keel??.4))/(spec.tall??1.15),0,1):0
+  b.sink=under?w.top-b.z:0
+  // One found on the bed, in a world opened again, is already full.
+  b.flood??=b.sink>2.1?1:0
+  // Out of the water it drains, and the motor starts again.
+  if(!under){b.flood=Math.max(0,b.flood-dt/12);b.wet=0;b.drowned&&=b.flood>.3;return 0}
+  if(!b.wet&&Math.hypot(...v)>2.5&&typeof trailSound==='function')
+   trailSound('splash',.5+.2*Math.random(),q===s?1:Math.hypot(...alpine.local(s).map((n,i)=>n-[x,y][i])))
+  b.wet=under
+  const holes=b.wreck?1+(b.wreck.lost?1.5:0)+b.wreck.crush[0]:1
+  if(under>.3)b.flood=Math.min(1,b.flood+dt*holes*under/14)
+  // Grapple suspension seals the motor, so a sunk truck can crawl out.
+  const drowned=b.flood>.3&&!b.grapple
+  if(drowned&&!b.drowned&&q===s)notify('Flooded · Exit to swim out'+(b.kind==='buggy'?', or use Grapple suspension to crawl ashore':''))
+  b.drowned=drowned
+  contacts.immerse(v,dt,under,(spec.float||1)*(1-b.flood)+.16,.22)
+  return under
+ }
  // A drop the springs cannot take. First the belly, then the wheels.
  function landing(q,b,speed,airborne){
   const spec=specs[b.kind],limitAt=spec.land*(airborne?1:1.7),[x,y]=alpine.local(q)
@@ -1070,7 +1094,7 @@ const buggy=(()=>{
   const spec=specs[q.rover?.kind]
   if(!spec?.grip)return
   const grip=spec.grip*weight()*(typeof crumple==='undefined'?1:crumple.wheels(q.rover)/4),sport=q.rover.roadster
-  return {grip,accel:Math.min(spec.ease,grip),brake:.94*grip,top:spec.cruise,wrecked:!!q.rover.wreck?.dead,
+  return {grip,accel:Math.min(spec.ease,grip),brake:.94*grip,top:spec.cruise,wrecked:!!(q.rover.wreck?.dead||q.rover.drowned),
    turnRadius:v=>Math.max(wheelbase/Math.tan(sport?.66/(1+v*.041):.53/(1+v*.047)),v*v/grip)}
  }
  // Timber and animals ask for vehicles in the same form as each other.
@@ -1347,14 +1371,16 @@ const buggy=(()=>{
   if(!(dt>0))return
   const [x,y]=alpine.local(q),gas=limit(input.forward||0,-1,1),turn=limit(input.side||0,-1,1)
   const wet=m.waterDepth(x,y)>.14,grounded=b.contacts>0
-  const curve=grounded?(wet?(input.handbrake?2.3:1.47):1.4):0
+  // The jet steers the hull, so it needs throttle, and no hull carves harder
+  // than about one g.
+  const curve=grounded?(wet?Math.min((input.handbrake?2.3:1.47)*(gas?1:.6),11/Math.max(4,q.v)):1.4):0
   b.yawRate=damp(b.yawRate,curve*turn*(.45+.55*limit(q.v/5,0,1)),6,dt)
   const before=b.heading
   b.heading+=b.yawRate*dt
   const sn=Math.sin(b.heading),cs=Math.cos(b.heading)
   let v=q.east*sn+q.north*cs,w=q.east*cs-q.north*sn
   if(grounded&&wet){
-   v+=dt*(gas*(gas<0?7:input.boost?21:13)-v*(.12+.018*Math.abs(v)+(input.handbrake?.64:!gas?.57:0)))
+   v+=dt*(gas*(gas<0?3.2:input.boost?9.4:6.6)-v*(.05+.0095*Math.abs(v)+(input.handbrake?.5:!gas?.22:0)))
    w*=Math.exp(-dt*(input.handbrake?2.1:5))
   }else if(grounded){
    // Dry hull friction dissipates the landing velocity. Throttle now
@@ -1389,19 +1415,35 @@ const buggy=(()=>{
   q.east=a/dt;q.north=c/dt;q.v=Math.hypot(q.east,q.north)
   chartMove(q,a,c)
   const water=m.waterDepth(x+a,y+c)>.14,plane=water?limit(q.v/12,0,1):0
-  const support=line+(water?.054*plane+.022*Math.sin((q.time||0)*4):.22)
+  const support=line+(water?.054*plane+.022*Math.sin((q.time||0)*4)+.03*plane*Math.sin(b.spin*.6)*Math.sin(b.spin*.23):.22)
   const grade=limit((line-z)/Math.max(.05,q.v*dt),-.55,.55)
   b.vz-=weight()*dt
+  if(water){
+   // The hull pushes water aside: the deeper it goes, the harder it is lifted.
+   const sink=support-b.z
+   if(sink>-.2){
+    const hit=-b.vz
+    if(!grounded&&hit>2){
+     if(typeof trailSound==='function')trailSound('splash',.55+.2*Math.random(),1)
+     const keep=1-Math.min(.35,.035*hit)
+     q.east*=keep;q.north*=keep
+    }
+    b.vz+=dt*(weight()*limit(1+sink/.2,0,5)-(4+6*limit(sink*3,0,1))*(b.vz-limit(grade*q.v,-4,8)))
+   }
+  }
   const roof=m.ceiling(x+a,y+c,Math.max(line,b.z))-1.95
   b.z=Math.min(roof,b.z+b.vz*dt)
   if(b.z>=roof)b.vz=Math.min(0,b.vz)
-  const contact=b.z<=support+.003
+  const contact=b.z<=support+(water?.2:.003)
   b.landed=!grounded&&contact;b.contacts=contact?4:0;b.beached=contact&&!water
   if(contact){
-   b.z=support
-   b.vz=grounded?limit(grade*q.v,-4,8):0
-   // A remaining impact impulse is absorbed by the hull.
-   if(b.landed){q.east*=.89;q.north*=.89;q.v*=.89}
+   if(!water){
+    b.z=support
+    b.vz=grounded?limit(grade*q.v,-4,8):0
+    // A remaining impact impulse is absorbed by the hull.
+    if(b.landed){q.east*=.89;q.north*=.89}
+   }
+   q.v=Math.hypot(q.east,q.north)
   }
   q.feet=line;q.jump=contact?0:Math.max(0,b.z-support);q.jv=0
   b.pitch=damp(b.pitch,contact?grade+.08*plane:limit(b.vz/Math.max(9,q.v),-.55,.48),6,dt)
@@ -1446,7 +1488,7 @@ const buggy=(()=>{
   const reach=gas<0?8:boost?spec.top:spec.cruise
   let pull=gas?Math.min(boost?hold:spec.ease+Math.max(0,uphill),spec.power*(boost?1:.62)/(spec.mass*Math.max(3,speed)),hold):0
   pull*=limit((reach-speed)/3,0,1)*Math.abs(gas)
-  if(hurt?.dead)pull=0
+  if(hurt?.dead||b.drowned)pull=0
   const acceleration=(brake?gas*hold*.94:Math.sign(gas)*pull)-(rig?0:g*b.pitch)
   // Rolling resistance and motor braking, the tools in the soil, bare hubs,
   // then the air, which counts from motorway speed.
@@ -1482,6 +1524,16 @@ const buggy=(()=>{
   }
   b.slide=Math.abs(lateral)
   b.spin=(b.spin+along*dt/radius)%(Math.PI*2)
+  const swept=[q.east,q.north,b.vz],under=resting?0:wade(q,b,m,spec,swept,dt)
+  if(under){
+   [q.east,q.north,b.vz]=swept
+   b.yawRate*=Math.exp(-1.5*under*dt)
+   if(rig&&!b.contacts){
+    // Afloat it levels out, and the heavy end leads the way down.
+    b.pitch=damp(b.pitch,-.05-.3*b.flood,1.6,dt);b.roll=damp(b.roll,0,1.6,dt)
+    b.pitchRate*=Math.exp(-4*dt);b.rollRate*=Math.exp(-4*dt)
+   }
+  }
   let dx=resting?0:q.east*dt,dy=resting?0:q.north*dt
   const [x,y]=alpine.local(q)
   if(contacts){
@@ -1499,12 +1551,10 @@ const buggy=(()=>{
   if(q.jump<2.4)[dx,dy]=alpine.deflect(q,dx,dy)
   const [ex,ny,d]=surfaceDelta(q,q.ship.lat,q.ship.lon)
   if(d<6&&dx*ex+dy*ny>0){dx=dy=0}
-  const ahead=m.terrainLevel(x+dx,y+dy)
+  const ahead=contacts?contacts.bed(m,x+dx,y+dy,m.terrainLevel(x+dx,y+dy)):m.terrainLevel(x+dx,y+dy)
   // The belly slides over a block that the wheels have already passed.
-  const belly=Math.max(ahead,b.z,m.footing(x+dx,y+dy,b.z+1.05))
+  const belly=Math.max(ahead,b.z,contacts?contacts.bed(m,x+dx,y+dy,m.footing(x+dx,y+dy,b.z+1.05)):m.footing(x+dx,y+dy,b.z+1.05))
   if(ahead>b.z+1.02+(rig?Math.max(0,b.vz)*dt:0)||m.ceiling(x+dx,y+dy,belly)<belly+1.88-Math.min(.6,belly-b.z)){dx=dy=0}
-  const wet=m.waterDepth(x+dx,y+dy)
-  if(wet>.8&&b.z<ahead+.8&&q.jump<.35&&wet>m.waterDepth(x,y)){dx=dy=0}
   q.east=dx/dt;q.north=dy/dt;q.v=Math.hypot(q.east,q.north)
   chartMove(q,dx,dy)
   if(rig){
