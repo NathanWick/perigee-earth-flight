@@ -231,8 +231,14 @@ globalThis.marketTrip=(()=>{
   if(!state&&!worldVault.current.runtime?.player){
    spawn()
    caption('Four things on the list. Walmart is a mile up Juniper Road.')
+   globalThis.questFilm?.play(introduction())
   }
   action=run.objective(actor())
+ }
+ function introduction(){
+  const {door:{x,y},shop}=marketPlace,d=Math.hypot(shop.x-x,shop.y-y)
+  return {id:'quest.shopping',name:title,goal:'Drive to Walmart, buy the four things on your list and carry them home.',
+   target:{kind:'place',x,y,radius:34,behind:[(shop.x-x)/d,(shop.y-y)/d],name:'Walmart'}}
  }
  function actor(){
   const [x,y]=alpine.local(s)
@@ -298,6 +304,6 @@ globalThis.marketTrip=(()=>{
   return {...p,name:p.name||action.goal?.name||action.title}
  }
  globalThis.addEventListener?.('contentchange',()=>{if(!run&&enabled())restore()})
- return {restore,save,use,frame,incident,card,destination,get active(){return !!run&&enabled()},get paid(){return !!run?.paid},
+ return {restore,save,use,frame,incident,card,introduction,destination,get active(){return !!run&&enabled()},get paid(){return !!run?.paid},
   get stage(){return run?.state.stage},get won(){return run?.state.stage==='done'&&run.clean}}
 })()

@@ -24,9 +24,12 @@ const api=Function('ctx','s','$','alpine','motionFx','trail','forge','fieldcraft
  return globalThis.worldEvents
 `)(display,s,$,{height:()=>m.terrainLevel(...next),local:()=>next,hydro:()=>hydro},
  {epicentre(){quakes++}},{eventHit(){hits++}},{godEdit(x,y,r,op){changes++;craters.push([x,y,r]);return m.edit(x,y,r,op)}},craft,Object.assign(Object.create(Math),{random:()=>roll}),sounds)
+// Fire is its own system. Load the real one, driven by the same clock.
+globalThis.wildfire=Function('alpine','forge','room','notify',readFileSync('public/wildfire.js','utf8')+'\nreturn globalThis.wildfire')(
+ {hydro:()=>hydro},{godEdit(x,y,r,op){changes++;return m.edit(x,y,r,op)}},'',text=>{throw new Error(text)})
 const select=()=>api.select((api.index+1)%api.options().length)
 const speed=()=> $('eventSpeed').onclick()
-const reset=()=>{api.stop();m.resetWorld();m.liveFlow(1);api.setup(true);api.select(api.index)}
+const reset=()=>{globalThis.wildfire.douse();api.stop();m.resetWorld();m.liveFlow(1);api.setup(true);api.select(api.index)}
 const dry=[415,0],sea=[-1100000,0]
 function choose(site=dry,d=40){
  next=[site[0],site[1]-d];s.third=true
@@ -41,7 +44,7 @@ function choose(site=dry,d=40){
  api.arrival()
  assert(api.active&&!s.third&&Number.isFinite(s.yaw)&&Number.isFinite(s.tilt))
 }
-const advance=dt=>api.step(s,dt)
+const advance=dt=>{api.step(s,dt);globalThis.wildfire.step(s,dt)}
 let depth
 reset()
 assert.equal($('eventSpeed').textContent,'Real time')
@@ -210,17 +213,19 @@ reset();$('eventHarm').onclick();select();choose()
 const z=m.terrainLevel(...dry)
 advance(2.7);assert(m.terrainLevel(...dry)>z)
 assert.equal(air.state().clouds.at(-1).kind,'ash')
-reset();select();choose()
+const wood=[3600,-140]
+reset();select();choose(wood)
 const old=changes
-advance(2.8);advance(1);advance(2);assert.equal(changes,old+2)
-assert.equal(air.state().clouds.filter(c=>c.kind==='smoke'&&c.source!=='meteor').length,1,'one fire plume across spreading bands')
-s.rain=1;assert.throws(()=>advance(1),/Rain/);assert(!api.active);s.rain=0
+for(let i=0;i<100;i++)advance(.25)
+assert(api.active&&globalThis.wildfire.burning>20,'trees carry the fire outwards')
+assert(changes>old&&changes<=old+24,'burnt ground is saved in batches')
+assert(air.state().clouds.some(c=>c.kind==='smoke'&&c.source!=='meteor'),'a growing fire feeds smoke')
+s.rain=1;assert.throws(()=>{for(let i=0;i<160;i++)advance(.25)},/Rain/);advance(1.1);assert(!api.active);s.rain=0
 air.step(180,s,m)
-assert(air.state().clouds.some(c=>c.kind==='smoke'&&c.source!=='meteor'&&c.age===180),'quenching does not erase downwind smoke')
-reset();choose();advance(2.8)
-air.emit('front',dry[0],dry[1],0,30000,5);air.step(400,s,m)
-assert(air.rain(...dry)>.25)
-assert.throws(()=>advance(1),/Rain/);assert(!api.active)
+assert(air.state().clouds.some(c=>c.kind==='smoke'&&c.source!=='meteor'&&c.age>=180),'quenching does not erase downwind smoke')
+reset();choose([415,100]);for(let i=0;i<24;i++)advance(.5)
+assert.equal(changes>0&&globalThis.wildfire.burning,0,'bare ground has nothing to burn')
+advance(12);advance(12);assert(!api.active)
 air.step(7200,s,m);assert.equal(air.state().clouds.length,0)
 reset();select()
 api.pick(dry,txt=>assert.match(txt,/water/),assert.fail)
@@ -430,8 +435,8 @@ kept.length=0;hits0=craters.length
 api.select(8);assert(cast([30000,15000]))
 advance(9);assert(craters.length>hits0+4,'a shower arrives within nine seconds')
 assert.equal(new Set(kept).size,1,'one undo for the whole shower')
-reset();api.select(3);kept.length=0;assert(cast(dry))
-for(let i=0;i<14;i++)advance(1)
+reset();api.select(3);kept.length=0;assert(cast(wood))
+for(let i=0;i<120;i++)advance(.25)
 assert(kept.length>2&&new Set(kept).size===1,'one undo for every burn ring')
 reset();api.select(1);hits0=craters.length;assert(cast(dry))
 advance(2.5);assert.equal(craters.length,hits0);advance(1);assert.equal(craters.length,hits0+1,'a bomb lands three seconds after the cast')

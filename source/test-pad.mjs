@@ -448,7 +448,7 @@ function testRing(ship){
  const expected=commands.filter(i=>!i.dataset.action.startsWith('group')&&i.dataset[ship?'walk':'flight']===undefined&&(i.dataset.action!=='fix'||linked))
  assert.equal(found.includes('roadster'),!ship)
  assert.equal(found.includes('submarine'),!ship)
- assert.equal(found.length,(ship?56:57)+(linked?1:0))
+ assert.equal(found.length,(ship?56:58)+(linked?1:0))
  assert(found.includes('fieldGuide')&&found.includes('equipment'))
  assert.deepEqual(found.sort(),expected.map(i=>i.dataset.action).sort())
  point(action(ship?'groupPilot':'groupWarp'));confirm()

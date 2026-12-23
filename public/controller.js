@@ -152,6 +152,7 @@ const pad=(()=>{
   if(action==='cabin')return globalThis.shipCabin?.toggle()
   if(action==='fix')return globalThis.fixDesk?.open()
   if(action==='phone')return globalThis.fieldPhone?.toggle()
+  if(action==='pocket')return trail.select(16)
   if(globalThis.shipCabin?.active){
    if(action==='hover')return shipCabin.hover()
    if(action==='orbitHold')return shipCabin.coast()
@@ -799,6 +800,7 @@ const pad=(()=>{
   if(paused||panel||pressed[9]||globalThis.godMode?.active||globalThis.fieldItems?.busy||btn[4]||btn[5])triangle=buildTap=null
   if(typeof itemDial!=='undefined'&&itemDial.input(pressed,x,y,look,pitch,now,btn)){ui='';return}
   if(!paused&&globalThis.godMode?.active){godMode.pad(pressed,btn,x,y,step,look,pitch);return}
+  if(!paused&&globalThis.questFilm?.active){questFilm.pad(pressed);return}
   if(!paused&&typeof earthChart!=='undefined'&&earthChart.travelling){
    if(pressed[0]||pressed[1]){ready=false;$(pressed[0]?'geoSkip':'geoStop').click()}
    return
@@ -947,6 +949,12 @@ const pad=(()=>{
    garden.groundPad(pressed,dial,look,pitch,step)
    if(dial)look=pitch=0
    return {x,y,look,pitch,lift:s.wings&&!dial?+btn[0]-btn[1]:0,boost:running,quick:false}
+  }
+  if(onFoot&&!placing&&trail.pocket){
+   // B still descends in the air, where the belt puts the phone away.
+   const hit=pressed.slice(),air=s.wings||s.swim
+   if(air)hit[1]=false
+   if(pocketPhone.button(hit))return {x,y,look,pitch,lift:air?+btn[0]-btn[1]:0,boost:running,quick:false}
   }
   if(onFoot&&typeof fieldcraft!=='undefined'){
    const target=placing?fieldcraft.placementItem||fieldcraft:globalThis.fieldItems?.heldItem||

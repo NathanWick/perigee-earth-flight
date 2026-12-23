@@ -10,6 +10,12 @@ In a disposable world, place a Roost ladder on flat ground. Approach from the lo
 
 `source/test-stair-motion.mjs` runs the real walk tick and samples the ankle targets and rendered soles. It also samples between ticks while crossing a 12.5 cm board and checks a 1.25 m carved ledge. `source/test-walk-camera.mjs` replays keyboard and stick input at 30–144 Hz. `source/test-footwork.mjs` covers rock removal, timber, pivots and the unchanged movement trace with pose sampling on and off.
 
+## Phone and photos
+
+`node source/test-pocket.mjs` checks where the glass lands at several window shapes, that the camera view stays clear of the phone, and that a photo leaves the hand out. `node source/test-pocket-play.mjs http://127.0.0.1:3000 /tmp` takes, browses, saves and deletes photos in Chromium by keyboard, simulated controller and mouse, in first and third person. Omit the last argument to skip screenshots.
+
+In a disposable world, hold the phone while walking, turning quickly, flying and in space. The picture should stay on the glass. Take a photo in rain and check that it has no labels.
+
 ## Refresh and new builds
 
 `node source/test-game-update.mjs` runs the notice, the two-press warnings and the order of saving and reloading against a stand-in page. In a disposable profile, answer `/api/version` with a higher build. The notice should appear once during play, not over a menu or again for the next build. Press Start, go up to Refresh to update and press A. The player should come back to the same spot. Repeat as a guest in `/world`, signed in, and in God mode. A signed-in player should still have one world in Saved worlds after several refreshes.

@@ -237,6 +237,11 @@ globalThis.fieldGuide=(()=>{
     dive.onclick=launchDive
     head.append(dive)
    }
+   if(globalThis.questFilm&&introduction(c)){
+    const show=node('button','fg-dive',typeof pad!=='undefined'&&pad.using?pad.legend('LT  ·  Show me'):'V  ·  Show me')
+    show.onclick=watch
+    head.append(show)
+   }
    if(c.shopping){line('Shopping list',c.list);line('Delivery',c.status)}
    const prize=c.job?globalThis.gear?.next('quest')?.name:cards.find(o=>o.item&&o.item===c.reward)?.name
    line('Reward',c.job?'3 logs · Full health'+(prize?' · '+prize:''):prize)
@@ -324,9 +329,26 @@ globalThis.fieldGuide=(()=>{
   const card=rows[index]
   if(!card||button.disabled)return
   const i=pinIndex(card)
-  if(i>=0){pins.splice(i,1);scans.delete(card.id);routes.delete(card.id)}
-  else pins.push(card.id)
+  if(i>=0){globalThis.questFilm?.cancel(card.id);pins.splice(i,1);scans.delete(card.id);routes.delete(card.id)}
+  else{pins.push(card.id);if(!card.job||card.job.active)globalThis.questFilm?.play(introduction(card))}
   save();stamp=0;render(true)
+ }
+ // The film for a quest card, whether it is being tracked or replayed.
+ function introduction(card){
+  if(card?.kind!=='quest'||card.complete||done.has(card.id))return null
+  if(card.job)return card.job.ready?null:trail.preview(card.job.type)
+  if(card.shopping)return globalThis.marketTrip?.introduction()
+  const quest={id:card.id,name:card.name,goal:card.description||card.objective}
+  if(!card.wreck)return {...quest,target:{kind:'place',x:card.x,y:card.y,radius:card.id==='trails.zoo'?42:card.radius||6}}
+  const site=globalThis.ocean?.sites?.[card.wreck],p=globalThis.marineLife?.course(card,0,0,0)
+  if(!p)return null
+  const dx=site.x-p.x,dy=site.y-p.y,d=Math.hypot(dx,dy)||1
+  return {...quest,goal:card.objective,target:{kind:'wreck',x:p.x,y:p.y,z:p.z,yaw:site.yaw,behind:[dx/d,dy/d],name:'Survey point'}}
+ }
+ function watch(){
+  const film=introduction(rows[index])
+  if(!film||!globalThis.questFilm?.play({...film,tag:'Quest'},true))return
+  close()
  }
  function launchDive(){
   const card=rows[index]
@@ -352,6 +374,7 @@ globalThis.fieldGuide=(()=>{
   else if(k==='BracketLeft'||k==='BracketRight'||k==='Tab')tab(page+(k==='BracketLeft'||e.shiftKey?-1:1))
   else if(k==='KeyQ')tab(3)
   else if(k==='KeyD'&&!e.repeat)launchDive()
+  else if(k==='KeyV'&&!e.repeat)watch()
   else if(k==='Slash')search.focus()
   else if(k==='PageDown'||k==='PageUp')notes.scrollBy(0,k==='PageDown'?150:-150)
   else if((k==='Enter'||k==='Space')&&!e.repeat)pin()
@@ -367,6 +390,7 @@ globalThis.fieldGuide=(()=>{
   else if(edge(10)&&typeof padText!=='undefined')padText.open(search)
   else if(edge(0))pin()
   else if(edge(7))launchDive()
+  else if(edge(6))watch()
   else if(edge(4)||edge(5))tab(page+(edge(4)?-1:1))
   else if(edge(3))tab(3)
   else if(edge(2))tab(7)
