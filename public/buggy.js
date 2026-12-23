@@ -255,7 +255,7 @@ const buggy=(()=>{
    q.rover=b;q.third=true;q.tilt=.24;q.scoped=q.falling=q.swim=false
    q.dive=q.east=q.north=q.v=q.jump=q.jv=0
    b.z=q.feet=m.terrainLevel(x,y)
-   return notify(typeof pad!=='undefined'&&pad.using?'RT throttle · LT reverse · A carve':'W throttle · S reverse · Space carve')
+   return notify(typeof pad!=='undefined'&&pad.using?pad.legend('RT throttle · LT reverse · A carve'):'W throttle · S reverse · Space carve')
   }
   const {avg,grade,bank}=contact(q,b,m)
   if(Math.abs(avg-z)>1.1||Math.abs(grade)>.9||Math.abs(bank)>.8)return notify('Find flatter ground for the truck')
@@ -753,6 +753,7 @@ const buggy=(()=>{
      const pushed=hit.timber&&timber.strikeTimber?.(hit.timber,-nx,-ny,into,speed,spec.mass/own,hit.x,hit.y)
      if(pushed){free=pushed.moved;j=pushed.impulse}
      else j=contacts.impulse(speed,own/spec.mass,0)
+     if(!hit.timber)globalThis.collapse?.ram(q,hit.x,hit.y,hit.z,-nx,-ny,speed,spec.mass)
     }
     shove(q,nx,ny,j,hit.x,hit.y,hit.z,hit.rig?.6:.45)
     const dv=j/spec.mass

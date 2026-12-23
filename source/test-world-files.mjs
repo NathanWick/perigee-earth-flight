@@ -109,3 +109,33 @@ assert.deepEqual(JSON.parse(copy.sites[1].entries[edits]),[crater])
 await v.commit({runtime:{player:{body:1}}})
 v=await open()
 assert.deepEqual(JSON.parse(v.getItem(edits)),[crater])
+// A temporary dev world lives in this tab's memory. Landing on another
+// world reloads the page, so that one reload has to bring it along.
+{
+ const fieldStorage=Function(readFileSync('public/world-vault.js','utf8')+';return fieldStorage')()
+ const page={crypto:webcrypto,localStorage:storage(),sessionStorage:{...storage(),removeItem(k){this.setItem(k,'null')}},devWorld:true}
+ const load=async()=>{const v=create(fieldStorage(page));await v.open();return v}
+ const at=(body,extra={})=>({runtime:{player:{lat:0,lon:0,body,jump:1250000,walk:true,wings:true,...extra}},water:null})
+ for(const body of [1,2,0]){
+  let dev=await load()
+  dev.setItem(pack,JSON.stringify({goods:{copper:6},logs:8,drops:[]}))
+  dev.setItem(edits,JSON.stringify([op]))
+  await dev.commit(at(body?0:1));await dev.commit(at(body));dev.carry()
+  dev=await load()
+  assert.equal(dev.current.runtime?.player.body,body,'a dev world forgot who landed on '+body)
+  assert.equal(dev.current.groundId||0,body)
+  assert.equal(JSON.parse(dev.getItem(pack)).goods.copper,6,'the pack stayed behind')
+  if(body)assert.equal(JSON.parse(dev.current.sites[0].entries[edits]).length,1,'Earth lost its edits')
+  dev=await load()
+  assert.equal(dev.current.runtime,null,'an ordinary reload must still start a dev world afresh')
+ }
+ // A tab with little room keeps the player and lets the water settle again.
+ const keep=page.sessionStorage.setItem
+ page.sessionStorage.setItem=(k,v)=>{if(v.length>4000)throw Error('full');keep(k,v)}
+ let dev=await load()
+ await dev.commit({...at(1),water:Array.from({length:8},(_,i)=>new Uint8Array(i?32*60:32))});dev.carry()
+ dev=await load()
+ assert.equal(dev.current.runtime?.player.body,1,'a full tab lost the player')
+ assert.equal([...Array(page.localStorage.length)].length,0,'a dev world wrote to real storage')
+}
+console.log('A dev world survives landing on the Moon and Mars, and still resets on refresh')

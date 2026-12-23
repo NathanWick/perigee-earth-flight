@@ -35,7 +35,11 @@ Run `node source/test-suit-space.mjs` and `node source/test-slam.mjs`. In a disp
 Then hold L3, or Shift + X, during a jump and during a long fall. Each should slam straight down without switching to flight. Letting go partway should continue the fall, and a quick L3 tap should only toggle the run.
 ## Clock Square dragon
 
+`node source/test-button-labels.mjs` checks that every controller label stands on a button the game still has, names a real key and goes away with the controller. `node source/test-button-labels-play.mjs [address] [part/parts]` opens every menu, tool and God mode screen in a running game and compares pressing each labelled key with clicking the control. Set `PLACES=god,menu` for a few screens. Set `PAD` on it, or on `test-overlap-play.mjs`, to play with a named controller.
+
 `node source/test-crouch.mjs` walks the real engine under a low beam, tries to stand there, comes out and stands, and checks speed, jumping and running.
+
+`node source/test-parkour.mjs` climbs a metre block, is refused by two, steps down, vaults a rail walking and running, and stands on a boulder. It also checks that palms stay on the edge and the lens never jumps.
 
 `node source/test-dragon.mjs` checks the drawn mesh at three distances, idle motion, the gaze, contact with the feet, back and tail, the open path to the clocktower, blast and undo, the clear ground in front, and that it follows the city to its second site. It prints the CPU cost of the pass. In the browser, use Travel → Juniper City, walk between its legs, circle it, and wait about 50 seconds for it to stretch and yawn.
 
@@ -81,8 +85,11 @@ Use a disposable solo world for destructive tests. Open the L1 + R1 wheel and ch
 - `node source/test-climate.mjs` checks the actual clock, snow cover, melt, seasonal hemispheres, accelerated time, saved state, and rain versus flakes. The seasonal tint contributes no extra runoff. Atmospheric deposits retain their own measured water balance.
 - `node source/test-atmosphere.mjs` checks mass transfer, capacity, altitude separation, cancellation and reload. `node source/test-storm-mixture.mjs` checks spray, forest pickup, plume carry, near-camera transparency and the voxel bed beneath a crater.
 - `node source/test-older-rooms.mjs` runs a co-op room's journal through the real server code and checks that the city stands clear of builds older than it.
+- `node source/test-village-doors.mjs` works every door in Pinecrest from both sides, and checks that its fittings keep clear of older builds and leave stock numbers alone.
 - `node source/test-metro.mjs` checks Juniper City's scale, building footprints, sampled rooms and stairs, lifts, shops, streets and blast damage.
 - `node source/test-city-flight.mjs` checks that the sky above Juniper City is open everywhere, flies eight ways from over a roof and lands on rooftop equipment.
+- `node source/test-collapse.mjs` checks hits, falling, rubble, undo, ramming, craters and rooms for the buildings of Juniper City.
+- `node source/test-city-trees.mjs` fells a city tree, walks away and back, undoes it, and checks that a falling building leaves other trees in place.
 - `node source/test-civic-damage.mjs`, `node source/test-timber-impacts.mjs` and `node source/test-wildlife-impacts.mjs` exercise targeting and collision, displaced animals, generated and player-built structures, undo and replay.
 - `python3 source/test-storm-play.py http://127.0.0.1:3000/` follows an impact through crop loss, a tornado picking up fallout, and undo in an isolated Chromium world.
 - `python3 source/test-smoke-depth.py http://127.0.0.1:3000/ /tmp` uses Chromium WebGL to compare hull pixels with a layer on each side of the ship. It then captures an actual fallout plume viewed from orbit. The last argument is an optional output directory.
@@ -99,6 +106,7 @@ Use a fresh browser profile for each run. The Python scripts require Playwright 
 - `node source/test-homepage.mjs` checks the guide at `/homepage` against a fresh `npm run build`. If you change a control, change it in `source/homepage.html` too. Choose each device on the page and look at it at phone width.
 - `node source/test-players.mjs` checks the `/world` address, names, passwords, online saves and idle room writes against the built worker.
 - `node source/test-account-play.mjs http://127.0.0.1:3000 /tmp` plays the shared world and sign-in across several browser profiles, including controller typing. It needs Playwright and a local database with the migrations applied. Omit the last argument to skip screenshots.
+- `node source/test-panel-dials-play.mjs http://127.0.0.1:3000 /tmp pets` plays the companion dials with a simulated controller. The other parts are `zoo`, `ship`, `events` and `crew`. The last needs a local database with the migrations applied. Omit the part to run them all.
 - `python3 source/test-cinema.py http://127.0.0.1:3000/ /tmp` checks opening, scrubbing, replay, ending and closing the film. Omit the last argument to skip screenshots.
 
 Cinema loads an isolated engine instance so playing and seeking cannot change the running world. Gamora uses the gameplay asteroid, pressure front and ejecta from `event-view.h`. At 18 seconds the stage samples the same dry excavation profile as a radius 30 m God mode edit. The returning ship uses the game hull, a cached river course and the same floor as the rubble and the pilot. The cameras, flight, cast, wreckage and supplementary smoke and lighting are choreographed for the 50-second film.
@@ -213,6 +221,8 @@ The game models water locally in metre cells and carries changes farther downstr
 | `node source/test-timber.mjs` | A felled tree can be trimmed, split, lifted, bound, milled and reloaded. Cancelled cuts leave the intended piece intact. |
 | `node source/test-houses.mjs` | Build post, log and kit houses with controller actions on level, sloping and steep ground. Every part must join, stay still and reload the same. |
 | `node source/test-rolling-copy.mjs` | Copy, hold on to, place and lift a log and a joined pair while they still roll down a slope. |
+| `node source/test-build-reach.mjs` | Set log walls and stacked posts up to 13 m and more from one spot on the ground. |
+| `node source/test-driven-posts.mjs` | Set posts free or drive them in, plumb and leaning, hang a wall on them, copy it, dig a post out and reload. |
 | `node source/test-house.mjs` | Harvest, copy and assemble a cabin, reload it, then open the door and enter. |
 | `node source/test-collisions.mjs` | Live trunks, stumps and removed stumps have distinct contact volumes. |
 | `node source/test-wall-clearance.mjs` | Dig a six-metre shaft and switch from walking to flight on the first 52 cm tread. Backfill under a low ceiling. Restore overlapping shoulders, walk out and fly away. Verify that only a fully cleared ledge starts a fall. |

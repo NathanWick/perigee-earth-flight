@@ -64,7 +64,7 @@ with sync_playwright() as p:
  # A regional stamp still shows the green contour from high flight.
  inks=page.evaluate('''()=>{
   Object.assign(s,{jump:9000,tilt:1.54,yaw:0,third:false,time:93})
-  for(let i=0;i<9;i++)trail.resizeShovel(1)
+  for(let i=0;i<99&&forge.laserWidth<5000;i++)trail.resizeShovel(1)
   displays();expeditionHUD();$('station').hidden=true
   window.inks=new Set();draw();draw()
   const at=forge.beamTrace('Fill')
@@ -78,7 +78,7 @@ with sync_playwright() as p:
  page.screenshot(path=out/'fill-terrain.png')
  page.evaluate('''()=>{
   Object.assign(s,{jump:14,tilt:.86,yaw:1.5,third:true,time:95})
-  for(let i=0;i<9;i++)trail.resizeShovel(-1)
+  for(let i=0;i<99&&forge.laserWidth>3;i++)trail.resizeShovel(-1)
   draw()
  }''')
  page.locator('#removeBar button:first-child').tap()

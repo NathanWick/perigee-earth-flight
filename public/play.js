@@ -243,6 +243,16 @@ const playMenu=(()=>{
    items.push(action($('fixSetup'),'Fix requests','crew'))
    items.push(action($('runTrial'),'Herd test','crew',true),action($('endTrial'),'Reset tests','minus',true))
    itemDial.show({title:'Dev lab',items,exit,list,listName:'All controls'})
+  }else if(id==='eventPage'){
+   const running=globalThis.eventWatch.listed(),shared=!!room
+   const items=shared?[]:running.map(e=>({name:e.name,icon:{quake:'shake',strikes:'flame',timber:'tree',clouds:'cloud'}[e.id]||'drop',note:e.detail?.()||'',
+    readState:()=>eventWatch.held(e.id)?'Paused':'Running',cycleValue:()=>{eventWatch.cancel();eventWatch.set(e.id,!eventWatch.held(e.id))}}))
+   if(!items.length)items.push({name:shared?'Shared world':'Nothing large is running',icon:'drop',disabled:true,
+    note:shared?'Events here run for everyone':'Start one, then come back'})
+   else items.push({...action($('eventFind'),'Find the slow one','gauge'),note:'Compares each one, paused and running'},
+    {...action($('eventAll'),$('eventAll').textContent,'clock',true),choose:()=>{$('eventAll').click();pickPage(id)}})
+   items.push(action($('eventPin'),'Show on screen','eye',true))
+   itemDial.show({title:'Running events',items,exit,list})
   }else if(id==='gearPage'){
    const items=Array.from(all('#gearPage .optionGrid button')).filter(b=>!b.hidden).map(b=>{
     const name=b.cloneNode(true)
@@ -273,7 +283,11 @@ const playMenu=(()=>{
     return opt
    })
    items.push(action($('weatherSwitch'),'Weather','cloud',true))
-   itemDial.show({title:'Weather',items,exit,list,at:skyRules.calm?items.length-1:selected,detail:room?'Whole crew':'Local sky',listName:'All controls'})
+   const quake=$('quakeButton')
+   items.push(motionFx.level?{...action(quake,'Stop earthquake','shake'),note:$('quakeLabel').textContent}:
+    {name:'Earthquake',icon:'shake',disabled:quake.disabled,note:quake.disabled?$('quakeLabel').textContent:'Choose its strength',examples:[],
+     children:quake.disabled?null:grades.map((name,j)=>({name,icon:'shake',note:'Trigger · Level '+(j+1),choose:()=>{$('grades').children[j].click();quake.click()}}))})
+   itemDial.show({title:'Weather',items,exit,list,at:skyRules.calm?items.length-2:selected,detail:room?'Whole crew':'Local sky',listName:'All controls'})
   }
  }
  function rules(){

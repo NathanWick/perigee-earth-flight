@@ -167,3 +167,7 @@ body:has(#itemDial[open]) :is(#trailBag,#menu)[open]{visibility:hidden}
 #itemDial .orb.luna{background:radial-gradient(circle at 38% 35%,transparent 39%,#0a172b30 60%,#030816c9 77%),var(--art-moon) center / 260% auto}
 #dialFace[data-busy=true] #dialChoices button:not([aria-current=true]){opacity:.35}
 #dialFace[data-busy=true] #dialHub{box-shadow:0 0 0 1cqw #051622,0 0 0 1.2cqw var(--key)}
+#itemDial i[data-food]::before{content:'';position:absolute;inset:8%;background:var(--art-snacks) var(--snack,100%) center/800% 100% no-repeat}
+#dialFace #dialHub i[data-food]{width:18cqw;height:18cqw;margin:auto}
+/* Hold the title in the middle on a dial without a list view. */
+#itemDial header:has(#dialList[hidden])::after{content:'‹ Back';visibility:hidden;padding:0 12px}

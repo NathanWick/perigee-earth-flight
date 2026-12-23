@@ -94,7 +94,7 @@ function lessonList(){
    logs(6,'This wall'),
    {say:'Take a log: {→|Z › Timber|Build}',done:()=>!!hand()&&!hand().copy&&!hand().kit},
    {say:'Stand it on end with {L3|/|Stand on end}',done:()=>!!hand()?.post,tip:()=>hand()?'':'Take a log first: {→|Z › Timber|Build}'},
-   {say:'Place the post with {RT|Click|Place}',tip:trouble,done:b=>b.saw('place',e=>e.post)},
+   {say:'Place the post with {RT|Click|Place}. {↓|↓|Drive in} first sinks it into the ground, so it stays put',tip:trouble,done:b=>b.saw('place',e=>e.post)},
    {say:'Now a second post, about 3 steps to the side. {→|Z › Timber|Build} takes another log',tip:()=>hand()&&!hand().post?'{L3|/|Stand on end} stands it up':trouble(),done:b=>b.saw('place',e=>e.post)},
    {say:'Take a third log, aim at the gap between the posts and place it. It is cut to fit',tip:()=>hand()?.post?'{L3|/|Stand on end} lays the log flat again':trouble(),done:b=>b.saw('fit')},
    {say:'Stack it higher: aim at that log, press {↑|↑|Copy one}, then {RT|Click|Place}',tip:trouble,done:b=>b.saw('fit')||b.saw('place',e=>e.copy||e.stack)}
@@ -124,11 +124,11 @@ function lessonList(){
    {say:'Aim at bare soil and hold {RT|Click|Till}',done:b=>b.saw('till')},
    {say:'Seeds are next on the tool bar: {RB|Q|the seed packet}. Choose a kind, then a seed, with {D-pad and A|the arrows and Enter|a tap}',done:()=>!!garden.sowing&&!garden.choosing},
    {say:'Aim at the dark soil and plant with {RT|Click|Plant}',done:b=>b.saw('plant')},
-   {say:'Put the seeds away with {LT + B|Esc|Done}',done:()=>!garden.walking}
+   {say:'Put the seeds away with {B|Esc|Done}',done:()=>!garden.walking}
   ],end:'{LT + right stick|Q|The seed dial} has more kinds. Come back when they are grown and harvest them the same way'},
   {id:'animals',name:'Make an animal friend',note:'Adopt a pet and ride it',icon:'animals',steps:[
    {say:'Walk up to a wild animal and aim at it. Go slowly',done:()=>!!companions.inspectAim?.()?.select},
-   {say:'Adopt it with {↑|hold L and click|Companions › Adopt}',done:b=>b.saw('adopt')},
+   {say:'Adopt it with {↑|hold L and click|Companions › New friend}',done:b=>b.saw('adopt')},
    {say:'Stand next to a pet that is big enough and ride it with {Y|Shift + R|Ride}',done:()=>!!s.riding}
   ],end:'Your friends follow you. {Y|Shift + R|Ride} gets you off again'},
   {id:'drive',name:'Drive something',note:'Trucks, cars and tractors',icon:'drive',steps:[

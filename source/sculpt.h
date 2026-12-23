@@ -37,6 +37,15 @@ API(tilled) int worked(int x,int y){
  return count&&x>=left&&x<=right&&y>=bottom&&y<=top&&at(x,y).tilled;
 }
 float surfacePlan[21*21][2];
+// Dig and Fill once wrote zero in their unused height slot, so a small tag
+// there can name any radius under 10 m. Level tags its height instead.
+// Untagged strokes keep the 3, 6 or 10 m that their operation stands for.
+int brushRadius(int cm,int id){
+ if((id==20||id==23)&&cm<-100000&&cm>-100010)return -100000-cm;
+ if(id==29)if(int r=strata::laserWidth(cm))return r;
+ int size=(id-20)%3;
+ return size==0?3:size==1?6:10;
+}
 API(digSkin) float* digSkin(){return surfacePlan[0];}
 int brush(int x,int y,int cm,int id,bool preview=false){
  // One reserved code below the tractor grade range. Hand hoeing tags
@@ -46,11 +55,10 @@ int brush(int x,int y,int cm,int id,bool preview=false){
  // each journal entry. The absolute grade above it is in centimetres.
  float ox=0,oy=0;
  if(plow){ox=(cm&15)/16.f;oy=((cm>>4)&15)/16.f;cm>>=8;}
- int mode=(id-20)/3,size=(id-20)%3,r=size==0?3:size==1?6:10;
- // Dig and Fill previously wrote zero in the unused height slot.
- // Reserve two tags for sub-3 m strokes. The rim at radius 1 leaves
- // just the centre metre node changed, including in the live preview.
- if((id==20||id==23)&&(cm==-100001||cm==-100002))r=-100000-cm;
+ // The rim at radius 1 leaves just the centre metre node changed,
+ // including in the live preview.
+ int mode=(id-20)/3,r=brushRadius(cm,id);
+ if(id==29)strata::laserWidth(cm);
  // A fixed invert keeps successive square cuts flush. The outer metre
  // interpolates up to the bank and the corners retain a small bevel.
  int trench=id==43?strata::laserWidth(cm):0;

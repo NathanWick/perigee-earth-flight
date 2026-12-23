@@ -1,3 +1,4 @@
+#include "fittings-view.h"
 namespace framewood {
 // Returns whether every piece in sight found room in the buffer.
 bool draw(){
@@ -8,7 +9,7 @@ bool draw(){
  // Large assemblies share a vertex budget with other batches. Submit all
  // roof courses before the fine spindles so a turn cannot cut a roof in half.
  for(int pass=0;pass<2;pass++)for(int i=0;i<total&&(shadowPass||count<CAP-74000);i++){
-  auto &q=parts[i];if(casters::skips(i)||(q.style==3)!=(pass==0)||q.lost()||i==held)continue;
+  auto &q=parts[i];if(casters::skips(i)||(q.style==3)!=(pass==0)||q.lost()||i==held||q.style==6)continue;
   float d2=dot(eye-q.center,eye-q.center);
   if(!shadowPass&&!timberPart::owns(i,d2,18*root(detailScale)))continue;
   // Distant elevated decks need their load-bearing posts beneath the
@@ -17,9 +18,13 @@ bool draw(){
   float limit=shadowPass?casters::active?q.w>.2f||q.style==3?112:52:68:q.style==3?1650:support?860:q.w>.215f?420:q.style==2?205:q.w<.1f?78:150;
   // A single exposed face per surviving structural board preserves
   // the real footprint, including missing planks and collapsed lots.
+  if(q.style==5)limit=shadowPass?0:q.length+q.w>1?34:24;
+  else if(q.style==7)limit=shadowPass?0:20;
+  else if(i>=parkEnd&&q.style==2&&!shadowPass)limit=q.w<.06f?60:95;
   bool broad=map&&(q.style==3||support);
   if(d2>sq(broad?reach:shadowPass?limit:limit*rangeScale)||(!shadowPass&&!visible(q.center,q.length*.5f+q.w+.2f))||obscuresShip(q.center))continue;
   float d=root(d2);space(q.a,0,1,d);
+  if(q.style==7){fittings::glint(q);continue;}
   V a=q.a,b=q.b;
   if(broad&&d>reach*.78f){
    V half=q.axis*(.5f*q.length*sm(reach,.78f*reach,d));
@@ -62,7 +67,7 @@ bool draw(){
     surface(a+w-across,b+w-across,b+w+across,col);
     surface(a+w-across,b+w+across,a+w+across,col);continue;
    }
-   if(near&&!q.tint){
+   if(near&&!q.tint&&(i<parkEnd||!parkEnd||d<7)){
     float p[16]={};p[6]=q.w;p[7]=float(q.bark);p[9]=q.side.x;p[10]=q.side.y;p[11]=q.side.z;p[12]=q.t;
     grove::sawnBoard(a,b,p);continue;
    }
