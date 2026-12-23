@@ -50,6 +50,7 @@ Games hold only data, so one can be saved, sent or edited later. The test checks
 |---|---|
 | `animal` | `outcome` (`killed`, `hurt`, `injured`, `knocked`), `cause` (`rifle`, `blade`, `vehicle`), `by` (`player`, `other`), `pet`, `distance` in metres, `id`, `type`, `species`, and who it was: `sex`, `stage`, `mass` in kg, `antlers`, `points` (both antlers together), `horn` (0 to 1), `trophy` (0 to 100 against its own kind), `label` |
 | `travel` | `metres` since the last reading, `by` (`foot`, `animal`, `vehicle`, `wings`, `ship`) |
+| `vehicle` | `outcome` (`wrecked`, once, when a crash ends it), `kind` (`buggy`, `roadster`, `tractor`…), `driver` (`player`, `other`) |
 | `fell`, `trim`, `mine`, `shape`, `undo`, `place`, `fit`, `square`, `door`, `roof`, `open`, `till`, `plant`, `adopt`, `photo`, `god` | What the lessons also watch. A plain detail arrives as `value` |
 
 Who an animal is comes from `animalTraits` in `signals.js`, which asks `wildTraits.of` and falls back to a stand-in. Animals lost to hunger, predators, meteors or blasts are not reported yet.
@@ -57,10 +58,10 @@ Who an animal is comes from `animalTraits` in `signals.js`, which asks `wildTrai
 To add one, call this where the thing really happens, once each time:
 
 ```js
-globalThis.signals?.report('vehicle',()=>({outcome:'destroyed',kind:'boat',owner:'rival'}))
+globalThis.signals?.report('boat',()=>({outcome:'sunk',owner:'rival'}))
 ```
 
-Report what happened, not what it is worth. Pass a function, so nothing is computed without a listener. For something measured over time, use `signals.measure(name,{reset,read})`, as `travel` does. Then a boat battle is one rule: `{on:'vehicle',when:{kind:'boat',owner:'rival'},add:{score:1}}`. Vehicles cannot be destroyed yet, so that signal does not exist.
+Report what happened, not what it is worth. Pass a function, so nothing is computed without a listener. For something measured over time, use `signals.measure(name,{reset,read})`, as `travel` does. Then a boat battle is one rule: `{on:'boat',when:{outcome:'sunk',owner:'rival'},add:{score:1}}`. Boats cannot be sunk yet, so that signal does not exist.
 
 ## Saves
 

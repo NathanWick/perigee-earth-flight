@@ -18,7 +18,7 @@ m.worldStreams(1);m.liveFlow(1)
 const {s,buggy,rendered,run}=tractor(m)
 run(100,0);buggy.plow();run(100,0)
 assert.equal(rendered.length,0,'stationary')
-run(480,1)
+run(600,1)
 const edits=rendered.length,grade=s.rover.grade/100
 assert(edits>10)
 buggy.plow();run(150,1)
@@ -34,7 +34,7 @@ function field(){
 }
 field()
 const repeat=tractor(m)
-repeat.buggy.plow();repeat.run(480,1);field()
+repeat.buggy.plow();repeat.run(600,1);field()
 for(const [,x,y,z,kind] of rendered)assert.equal(m.edit(x,y,z,kind),0,'repeated pass recut soil')
 // A stroke over finished soil must leave the surveyed land elsewhere alone.
 // Losing that survey made every plow stroke redraw all the ground in view.
