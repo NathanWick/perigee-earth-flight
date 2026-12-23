@@ -60,17 +60,18 @@ const store=new Map([['perigee.renderDistance','130']])
 const storage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)}
 function open(){
  const nodes={},state={}
- const $=id=>nodes[id]??={setAttribute(){}}
+ const $=id=>nodes[id]??={setAttribute(){},get valueAsNumber(){return Number(this.value)}}
  setup($,{state},storage)
  return {state,nodes}
 }
 const {state,nodes}=open()
-assert.deepEqual(state,{range:1.3,detailRange:1,treeRange:2.5,highlight:true})
+assert.deepEqual(state,{range:1.3,detailRange:1,treeRange:2.5,fullDetail:2000,highlight:true})
 store.delete('perigee.renderDistance')
 assert.equal(open().state.range,2)
 store.set('perigee.renderDistance','130')
 nodes.targetTint.onclick();assert.equal(state.highlight,false)
 nodes.detailDistance.value='170';nodes.detailDistance.oninput()
 nodes.treeDetailDistance.value='220';nodes.treeDetailDistance.oninput()
-assert.deepEqual(open().state,{range:1.3,detailRange:1.7,treeRange:2.2,highlight:false})
+nodes.detailHeight.value='3500';nodes.detailHeight.oninput()
+assert.deepEqual(open().state,{range:1.3,detailRange:1.7,treeRange:2.2,fullDetail:3500,highlight:false})
 console.log('Independent high-detail radius, retained mesh updates and settings reload passed',short,normal,long)

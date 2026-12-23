@@ -1,9 +1,14 @@
 # No Man’s Craft
 
-## Start here · Build 225
+## Start here · Build 226
 
 - The God mode hands (`public/divine.js`) are a 2D drawing, separate from the first-person gloves in `source/camp.h`. Each finger is one tapered limb behind a single hand-and-forearm shape. Poses ease between powers, and reduced motion still snaps.
 - With a power in hand, LT alone zooms out in `padInput`. The right stick under LT steers the zoom both ways, because RT uses the power. The height limits are unchanged.
+
+## Build 225
+
+- From about 190 m up, the ground is coloured by overhead pages: 32 by 32 blocks of 1 to 16 m texels baked by `detailRows` in `source/overhead.h` from the close materials, real tree crowns and rooftops. `public/ground-detail.js` keeps them in one wrapped texture array, fills them inside a per-frame time budget and repaints only blocks touched by an edit or moving water. The mesh still supplies height and water. Before this, the ground above 1.2 km switched to generic dark forest sampled at 8 to 32 m vertices.
+- Full detail height in Settings (`perigee.detailHeight`, 500 to 4500 m, 2000 by default, 1000 on phones) sets `detailTop`, where building and tree models stop. It belongs to the computer, not the world file. The software renderer keeps its earlier building range, because its triangle budget is smaller. See `source/test-ground-detail.mjs`.
 
 ## Build 224
 
