@@ -43,9 +43,10 @@ float arrival(const Stroke &s,float x,float y,int k){
  return mix(mix(dist(j),dist(j+1),u-a),mix(dist(j+side),dist(j+side+1),u-a),v-b);
 }
 U stamp(float x,float y){
- auto range=regions::pointRange(x,y);
+ auto hits=regions::at(x,y);
  U mark=0;
- for(int i=range.start;i<range.end;i++){
+ for(int h=0;h<hits.n;h++){
+  const int i=hits[h];
   auto &s=regions::list[i];
   if(!s.end||s.wetStamp<=mark||s.distance2(x,y)>sq(s.r))continue;
   int k=s.connected(x,y);
@@ -65,8 +66,9 @@ float sheetBed(float x,float y,float ground){
 API(regionWetting) int wetting(float x,float y,U after){
  if(!regions::near(x,y))return 0;
  int pending=0;
- auto range=regions::pointRange(x,y);
- for(int i=range.start;i<range.end;i++){
+ auto hits=regions::at(x,y);
+ for(int h=0;h<hits.n;h++){
+  const int i=hits[h];
   auto &s=regions::list[i];
   if(!s.end||s.wetStamp<=after||s.distance2(x,y)>=sq(s.r))continue;
   int k=s.connected(x,y);
@@ -95,9 +97,10 @@ float columnLevel(const Stroke &s,float age,float ground,float x,float y){
  return mn(s.head,mx(s.stage,wave));
 }
 float surface(float x,float y,float ground=dry){
- auto range=regions::pointRange(x,y);
+ auto hits=regions::at(x,y);
  float level=dry;
- for(int i=range.start;i<range.end;i++){
+ for(int h=0;h<hits.n;h++){
+  const int i=hits[h];
   auto &s=regions::list[i];
   if(!s.end||s.distance2(x,y)>=sq(s.r))continue;
   int k=s.connected(x,y);
@@ -114,8 +117,9 @@ float surface(float x,float y,float ground=dry){
 // sheet a downhill current, fading to rest once the pool backs up.
 V current(float x,float y){
  if(!regions::active||!regions::near(x,y))return {};
- auto range=regions::pointRange(x,y);
- for(int i=range.start;i<range.end;i++){
+ auto hits=regions::at(x,y);
+ for(int h=0;h<hits.n;h++){
+  const int i=hits[h];
   auto &s=regions::list[i];
   if(s.front>=s.end||s.distance2(x,y)>=sq(s.r)||sealed(s))continue;
   int k=s.connected(x,y);
@@ -182,7 +186,7 @@ struct Source {
 Source survey(Stroke &s){
  float pitch=s.r/float(half);
  watershed::Regional scope(pitch>=128);
- memset(s.route,0,sizeof s.route);
+ memset(s.route,0,total*sizeof(float));
  // Sample more finely around the circumference than in the interior.
  // Don't promote a closed freshwater lake to an inexhaustible inlet.
  float width=0,head=dry,depth=0;
@@ -349,9 +353,9 @@ void resolve(){
  if(!count)return;
  int *ids=regions::affected;
  Source src={};
- int queue[regions::limit],n=0;
- B waiting[regions::limit]={};
- Storage store[regions::limit]={};
+ int queue[regions::cutLimit],n=0;
+ B waiting[regions::cutLimit]={};
+ Storage store[regions::cutLimit]={};
  int component=ids[0];
  auto enqueue=[&](int j){
   if(!waiting[j]){queue[n++%count]=j;waiting[j]=1;}
