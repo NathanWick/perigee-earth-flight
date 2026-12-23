@@ -1404,6 +1404,11 @@ View* crowns(int i,int j){
  list=old.l;listSize=old.n;listCap=old.c;at=old.f;base=old.z;common=old.m;
  return &answer;
 }
+// The same trees as plain sites, for a renderer that has real models.
+int distant(int i,int j,const Sprout *&out){
+ if(U(i)>=U(columns)||U(j)>=U(rows)||!ready||(planted&&ab(i-plantedI)<=1&&ab(j-plantedJ)<=1))return 0;
+ auto &q=scene(i,j);out=q.sprouts;return q.trees;
+}
 API(metroCrowns) View* metroCrownsApi(int i,int j){return crowns(i,j);}
 // Hand over the trees of the nine blocks around a point. Trees that the
 // walker leaves behind go back to the distant shapes, and cut ones stay cut.
