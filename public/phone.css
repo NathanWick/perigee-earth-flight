@@ -16,8 +16,10 @@ body #hud #fieldPhone #pacing{position:static;transform:none;width:auto;backgrou
 body #hud #fieldPhone #pacing canvas{display:block;height:39px!important}
 #fieldPhone :is(.fpsKey em,#groundSample,#waterGauge,#pacing small){display:none}
 #hud:has(#padWheel:not([hidden])) #fieldPhone{visibility:hidden}
-@media(max-height:650px),(max-width:750px){#fieldPhone{transform:translateY(-50%) scale(.81);transform-origin:right center}}
-@media(max-height:450px),(max-width:540px){#fieldPhone{transform:translateY(-50%) scale(.64)}}
+@media(max-height:650px),(max-width:750px){#hud #fieldPhone{scale:.81;transform-origin:right top}}
+@media(max-height:450px),(max-width:540px){#hud #fieldPhone{scale:.64}}
+/* Short screens keep the tool belt in reach, so the tool can be put away. */
+@media(max-height:450px){#hud #fieldPhone{scale:.5}}
 body #hud #fieldPhone header{position:static;display:flex;justify-content:space-between;align-items:center;width:auto;margin:0;padding:0;background:none;border:0}
 #fieldPhone #flowLoad{margin-top:8px;padding:7px 9px;background:#001524b0;border-radius:10px;white-space:pre-line;font-size:10px;line-height:1.45}
 #flowLoad strong{color:var(--hot);font-size:10px;letter-spacing:-.025em}

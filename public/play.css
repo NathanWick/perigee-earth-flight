@@ -683,7 +683,7 @@ body:has(#liveControls:not([hidden])):not(:has(#seedKit:not([hidden]))) #fieldCa
 .postTarget[data-primary=true][data-pad=false]::after{content:"J";bottom:-9px;background:#0c3044;color:white;font:700 12px/16px system-ui;width:24px;border:1px solid #8be8de;border-radius:7px;z-index:1}
 
 /* Use the same quiet reveal for radial pickers and pinned controls. */
-@keyframes toolReveal{from{opacity:0;translate:0 7px;scale:.96}to{opacity:1;translate:0;scale:1}}
+@keyframes toolReveal{from{opacity:0;scale:.96}to{opacity:1;scale:1}}
 @media(prefers-reduced-motion:no-preference){
  :is(#seedKit,#liveControls,#godBar,#padWheel):not([hidden]),#itemDial[open]{animation:toolReveal .19s cubic-bezier(.22,.8,.28,1)}
 }
@@ -748,8 +748,7 @@ body:has(#liveControls:not([hidden])):not(:has(#seedKit:not([hidden]))) #fieldCa
 }
 #menu #skySwitches i{margin-left:auto;margin-inline-start:auto}
 #menu #skySwitches i::before{position:absolute;right:calc(100% + 6px);line-height:17px}
-#menu #skySwitches button{padding-right:48px;min-height:50px}
-#menu #skySwitches i{margin-right:-36px}
+#menu #skySwitches button{padding-right:12px;min-height:50px}
 #menu #skySwitches [aria-checked=true] i::before,#menu #weatherSwitch[aria-checked=true]::after{content:"On";color:#8dffe0}
 #menu #weatherSwitch{padding:6px 10px;border-radius:16px}
 #menu #skies button[aria-pressed=true]::before{content:"✓";position:absolute;right:6px;top:6px;z-index:1;padding:4px 6px;color:#062732;background:#87f3d3;border-radius:99px}
@@ -862,3 +861,12 @@ body #hud #controlDock :is(#exit,#interact,#objectUse){pointer-events:auto}
 #eventStrip [data-state=note]{border-top:1px solid #a4e8fb30;margin-top:4px;padding-top:7px;color:#ffe9b8}
 #eventStrip [data-state=hint]{color:#8fa9b8;font-weight:500}
 body:has(#padWheel:not([hidden])) #eventStrip{visibility:hidden}
+
+/* hud-room.js found no free space for this one. It comes back when there is. */
+[data-crowded]{clip-path:inset(50%)!important;pointer-events:none!important}
+/* Held upright, the stick sits under the tool belt instead of behind it. */
+@media(max-width:600px) and (pointer:coarse),(max-width:600px) and (max-aspect-ratio:1){
+ body.walking:not(.gamepad) #walkControls{bottom:max(5px,env(safe-area-inset-bottom))}
+}
+@media(max-width:600px) and (pointer:coarse){body:not(.walking):not(.gamepad) #hud #controlDock{--base:128px}}
+#fieldCloseKey{margin-right:6px}

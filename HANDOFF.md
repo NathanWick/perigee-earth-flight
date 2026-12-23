@@ -22,6 +22,7 @@
 ## Build 248
 
 - `public/lessons.js` holds eleven hands-on lessons. Each step has text, a `done` check and an optional tip. Controls are written `{controller|keyboard|touch}`. The card only watches: game code reports actions with one optional call, `globalThis.lessons?.mark('place',…)`, and everything else is read from live state (`fieldcraft.building` is new for this).
+- `public/hud-room.js` keeps notices and panels apart. CSS sets each one's usual place. If it is taken, the less urgent one moves by the `translate` property, or gets `data-crowded` and waits. Order in `movers` is urgency. A new notice needs a line there, not a CSS rule about its neighbours. Don't animate `translate` on these elements. Canvas drawings can ask `hudRoom.free(w,h,x,y)` for a clear spot.
 - Lessons open from the quick wheel and Menu › On foot, never by themselves. A device that has never seen them gets one short notice. Progress is `perigee.lessons` in this browser only, outside every world save.
 - When a control or a building step changes, change its lesson too. `source/test-lessons.mjs` plays every lesson against a stand-in game.
 - Keyboard H does what D-pad up and down do on a wall: square, then doorway, window and roof.
