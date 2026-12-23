@@ -1,6 +1,10 @@
 # No Man’s Craft
 
-## Start here · Build 240
+## Start here · Build 241
+
+- `shelters::draw` shapes dens, burrows, nests and hives in metres around the eye (`shelters::Site`). Planet coordinates rounded their corners to a 2 m grid far from the village. Run `node source/test-shelter-shape.mjs`.
+
+## Build 240
 
 - The farms north of the village are one plan in `public/farmland.js`: plots, pens, buildings, trees and herds. `u` is metres north of the gate and `v` metres east of the lane. `farmOpen` and `farmPlot` hand the plots to `source/farmland.h`, which answers height, paddy and pond water, soil colour and snow (`thaw`). `source/farmland-view.h` draws crop rows in the retained Village layer and single swaying plants near the player in the Grass layer.
 - `farmland.choose` picks the hillside once per world and stores it as `perigee.farmLot`: 0 beside the village, 1 to the north-east, 2 for no farms because both already hold a player's work. Keep `touches` conservative. The terrain changes under anything it misses.
