@@ -65,6 +65,7 @@ void reclaim(){
 API(ageFloodSoil) void ageSoil(double seconds){
  if(!on||(paused&Floods)||!(seconds>0)||(!checkFilms&&!drying&&!awake))return;
  soilClock+=seconds;
+ if(busy())return; // Never take water out from under a half-read tick.
  if(soilClock<((checkFilms||awake)?15:900))return;
  float elapsed=soilClock;soilClock=0;
  bool changed=false;
