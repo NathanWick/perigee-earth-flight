@@ -61,6 +61,14 @@ void reclaim(){
  collectMembers();
  ++layout;++epoch;stored=false;
 }
+// A pool sinks into ground that nobody lowered. A pit or a crater is a pond
+// and holds what it can, up to its rim.
+bool drinks(int x,int y){return regions::offset(x,y)>-.05f;}
+// The water that is still soaking away: m³, the deepest metre, the middle and
+// the reach. The event cards read it, nothing else does.
+double soaking[5];
+API(floodSoaking) double *soakingAway(){return on&&checkFilms?soaking:nullptr;}
+float unlevel;
 // No hydraulic work bit for damp soil. Once transport sleeps, a calendar
 // jump can consume the whole remaining interval in one pass.
 API(ageFloodSoil) void ageSoil(double seconds){
@@ -69,10 +77,11 @@ API(ageFloodSoil) void ageSoil(double seconds){
  if(busy())return; // Never take water out from under a half-read tick.
  if(soilClock<((checkFilms||awake)?15:900))return;
  float elapsed=soilClock;soilClock=0;
- bool changed=false;
+ bool changed=false,lopsided=false;
  drying=checkFilms=false;
+ double sum=0,sx=0,sy=0;float deepest=0;WaterBounds pools;
  for(int i=0;i<used;i++){
-  auto &a=patches[i];bool dirty=false;
+  auto &a=patches[i];bool dirty=false,sunk=false,kept=false;
   for(int k=i*64;k<i*64+64;k++){
    auto &p=pool[k];
    if(p.soil>0){
@@ -88,6 +97,21 @@ API(ageFloodSoil) void ageSoil(double seconds){
      if(!p.deep){p.deep=true;lakeCells[lakeCount++]=k;}
      regroup=true;
     }
+    // Ground takes the same depth from every metre, so a level pool stays
+    // level and its banks fall dry first.
+    const bool open=p.water>film&&drinks(a.x*8+(k&7),a.y*8+((k>>3)&7));
+    kept|=p.water>film&&!open;
+    if(open&&p.age>=poolTime){
+     float d=mn(p.water,soakRate*mx(0,elapsed-mx(0,poolTime-age)));
+     p.water-=d;absorbed+=d;p.soil=film;sunk=dirty=true;
+     // A drained member leaves its pool on the next tick.
+     if(p.group&&p.water<=film){regroup=true;lopsided=true;}
+    }
+    if(open&&p.water>film){
+     int x=a.x*8+(k&7),y=a.y*8+((k>>3)&7);
+     checkFilms=true;sum+=p.water;sx+=double(p.water)*x;sy+=double(p.water)*y;
+     deepest=mx(deepest,p.water);pools.include(x,y);
+    }
     if(p.water<=film&&!p.group){
      if(p.age>=soakTime){
       absorbed+=p.water;
@@ -96,11 +120,21 @@ API(ageFloodSoil) void ageSoil(double seconds){
       dirty=true;
      }else checkFilms=true;
     }
-   }else p.age=0;
+   }else{kept|=p.water>film;p.age=0;}
    drying|=p.soil>0;
   }
+  // Rock, a lined channel or a lake keeps its water. The pool beside it has
+  // to run level again.
+  lopsided|=sunk&&kept;
   if(dirty){a.stamp=epoch+1;changed=true;}
  }
- if(changed){++epoch;stored=false;}
+ soaking[0]=sum;soaking[1]=deepest;soaking[2]=sum>0?sx/sum:0;soaking[3]=sum>0?sy/sum:0;
+ soaking[4]=sum>0?.5f*mx(pools.east-pools.west,pools.north-pools.south):0;
+ if(changed){
+  ++epoch;stored=false;
+  if(!seen()){++remoteTicks;fineBehind=true;}
+ }
+ unlevel=lopsided?unlevel+soakRate*elapsed:0;
+ if(!awake&&unlevel>.045f){unlevel=0;wake();}
  if(!awake&&!count&&!checkFilms&&!drying)reclaim();
 }

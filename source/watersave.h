@@ -290,7 +290,7 @@ API(loadWater) int read(int k,int len){
    // residence time in a shallow film. Old rows have zero spare depth.
    p.age=mn(flood::soakTime,mx(0,r.e>0?r.e-1:-r.e));p.soil=mn(flood::film,mx(0,r.f));
    flood::drying|=p.soil>0;
-   flood::checkFilms|=p.water>0&&p.water<=flood::film;
+   flood::checkFilms|=p.water>0;
    if((r.d>0||r.e>0)&&!p.deep){
     if(r.d>0)p.natural=flood::standingDepth(x,y);
     p.deep=true;flood::lakeCells[flood::lakeCount++]=i;flood::regroup=true;
