@@ -1,6 +1,10 @@
 # No Man’s Craft
 
-## Start here · Build 259
+## Start here · Build 260
+
+- `metro::floor` returns the bare roof only to a search from the sky (`elevation`). Any body in flight gets the real top of the tank, mast or lift house below it. Its answer goes straight into `metro::ceiling`, which counts everything above that height as a lid, so a rounded-down floor closes the whole column of sky. Run `node source/test-city-flight.mjs`.
+
+## Build 259
 
 - Player lists: an open game reports once a minute while someone moves (`public/play-time.js`), and `worker/plays.js` serves `/api/play`. The server adds time from its own clock, ignores reports under 20 seconds apart and treats more than 90 seconds as a break. The table (`drizzle/0005_play_time.sql`) is created on first use. Guests are stored as a hash of a random browser id and shown by callsign. Signing in moves that browser's guest time to the name. A player costs one request and one row written a minute. Run `node source/test-plays.mjs`.
 

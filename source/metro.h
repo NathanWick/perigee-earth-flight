@@ -1099,7 +1099,10 @@ float floor(float x,float y,float below,float z){
  if(k>=0){
   auto &b=lots[k];int top=highest(b,x,y);
   float roof=ground+plinth+b.level(top);
-  if(below>=roof+40)return mx(z,roof);
+  // Only a search from the sky (elevation) may stop at the bare roof. A body
+  // in flight needs the top of the tank, mast or lift house below it.
+  // Otherwise ceiling() counts that same part as a lid over the whole column.
+  if(below>=1e7f)return mx(z,roof);
   int l=mn(top,levelAt(b,below+.0001f));
   for(;l>=-1;l--){
    float best=-1e8f;
