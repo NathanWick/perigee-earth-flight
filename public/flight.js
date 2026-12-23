@@ -644,6 +644,7 @@ function draw(){
  globalThis.worldEvents?.guide?.(p)
  if(typeof trail!=='undefined')trail.draw(p)
  globalThis.fieldGuide?.frame?.(p)
+ globalThis.marksman?.draw(p)
  if(typeof giants!=='undefined')giants.draw(p)
  speedFX(p)
  if(!s.trip&&!s.walk)entry(p)
@@ -2018,6 +2019,8 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden && started&
 canvas.oncontextmenu=e=>{if(!s.walk||trail.rifle||trail.pocket)e.preventDefault()}
 function lensZoom(step){
  if(s.trip)return
+ // The sight has its own steps.
+ if(s.walk&&s.scoped)return giants.power(-step)
  // Move the eye along the chase boom. Only an intentional first-person
  // lens adjustment changes the projection, including in orbit.
  const foot=s.walk&&walkingThird()&&!s.scoped,chase=!s.walk&&!firstPerson
@@ -2031,12 +2034,16 @@ function lensZoom(step){
  const readout=$('lensValue');readout.textContent=label
  readout.hidden=!!noticeState;clearTimeout(lensZoom.timer);lensZoom.timer=setTimeout(()=>readout.hidden=true,1600)
 }
+// One step a notch. A trackpad sends dozens of small ones.
+let sightStep=0
 canvas.addEventListener('wheel',e=>{
  if(paused||panel||e.ctrlKey||!e.deltaY)return
  e.preventDefault()
  // A momentum scroll can outlast the menu that received it. Keep the
  // handheld camera fixed unless the player explicitly uses the zoom keys.
- if(s.trip||(s.walk?!walkingThird()||s.scoped:firstPerson))return
+ if(s.trip||(s.walk?!walkingThird()&&!s.scoped:firstPerson))return
+ if(s.scoped&&e.timeStamp-sightStep<140)return
+ sightStep=e.timeStamp
  lensZoom(Math.sign(e.deltaY))
 },{passive:false})
 // Relative motion lets a held right button steer through unlimited turns.
@@ -2142,7 +2149,7 @@ document.addEventListener('mousemove',e=>{
   else releaseSteering()
  }
  if(s.walk&&!paused&&document.pointerLockElement===canvas){
-  turnWalker(s,e.movementX*(s.scoped?.00215:trail.rifle?.00335:.0026));s.tilt=Math.max(-1.34,Math.min(1.54,s.tilt+e.movementY*(s.scoped?.00215:trail.rifle?.00335:.0026)))
+  turnWalker(s,e.movementX*(s.scoped?.00215*(globalThis.marksman?.mouse()??1):trail.rifle?.00335*(globalThis.marksman?.hip()??1):.0026));s.tilt=Math.max(-1.34,Math.min(1.54,s.tilt+e.movementY*(s.scoped?.00215*(globalThis.marksman?.mouse()??1):trail.rifle?.00335*(globalThis.marksman?.hip()??1):.0026)))
  }
 })
 canvas.onpointermove=e=>{
@@ -2161,7 +2168,7 @@ canvas.onpointermove=e=>{
   if(drag.garden)garden.release('pointer')
  }
  if(s.walk){
-  turnWalker(s,x*(s.scoped?.00260:trail.rifle?.0041:.0033));s.tilt=Math.max(-1.34,Math.min(1.54,s.tilt+y*(s.scoped?.00260:trail.rifle?.0041:.0033)));return
+  turnWalker(s,x*(s.scoped?.00260*(globalThis.marksman?.mouse()??1):trail.rifle?.0041*(globalThis.marksman?.hip()??1):.0033));s.tilt=Math.max(-1.34,Math.min(1.54,s.tilt+y*(s.scoped?.00260*(globalThis.marksman?.mouse()??1):trail.rifle?.0041*(globalThis.marksman?.hip()??1):.0033)));return
  }
  if(s.trip)return
  if(!drag.moved)return

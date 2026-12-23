@@ -1,15 +1,40 @@
 # No Man’s Craft
 
-## Start here · Build 274
+## Start here · Build 278
+
+- Tools share one `radius` in `public/forge.js`. `sizes(kind)` lists what a tool can do, `sizeOf(kind)` gives its closest size without touching the shared one, and `resize(direction, kind)` is the only way to change it. Kinds are dig, trench, fill (laser), brush and clear. Clear also has One, kept apart in `single`: it starts there until a size is chosen.
+- A radius now means the same everywhere, so a trench or a bore is twice the radius wide (at most 10 m for a bore, and for a trench in a shared world). Both also take 0.5 and 1.5 m, and a trench 2.5 m, for odd widths. Saved entries did not change.
+- God mode keeps its chosen size across tools too. `step()` applies the limits of the current tool. River stays thin only while the size is automatic.
+- Direction arrows are drawn by `arrow` in `public/instruments.js`, spaced by the test in `drawPlan`.
+
+## Build 276
 
 - `sizeSteps` in `public/forge.js` is the one list of tool sizes, for the laser, the brush and God mode. Shared worlds stop at 10 m (`fineSteps`). A held D-pad repeats through `sizeHold` in `public/controller.js` and `public/god.js`.
 - Sizes are saved by their place in `savedSizes`, which must match `laserWidth` in `source/strata.h`. Only ever add to the end. Bores (33, 34), trenches (43) and Level (29) hold size and height in one number. Dig (23) and Fill (20) hold `-100000 - radius`. The 3, 6 and 10 m brushes keep their old entries. `forge.strokeSize(op)` reads any of them. Older builds draw a new small dig at 3 m and skip a new bore, trench or Level size. Run `node source/test-size-steps.mjs`.
 - Bores at the 3 m setting are now 3 m wide. They used to be saved without a size and came out at 2 m. Old ones are unchanged.
 - From 12 m up, a stroke is a regional edit and costs about 50 ms among hundreds of overlapping ones, against 95 ms at 25 m.
+- Burnt trees (`regions::cover` 2) and trees that died of old age (`succession::snag`) leave `pineModel` early with a bare trunk. Anything a trunk must show, such as an axe cut, has to be handled there too. Run `node source/test-dead-trees.mjs`.
 - A dev world lives in memory only, and arriving on another planet reloads the page. `fieldStorage` in `public/world-vault.js` carries it over that one reload in session storage. A normal refresh still resets it.
 - Pinecrest's doors and furniture: see “Pinecrest's houses” below.
 - The torch is never restored lit. `toolTorch` in `camp.js` lights it for the torch slot and puts it away with the next tool; its own button (`toggle`) keeps it beside any tool.
 
+## Build 275 · Smoke, fallout and storms last 10 to 30 minutes
+
+- `lifetime(kind,g)` in `public/atmosphere.js` still holds every length, in seconds of world clock: smoke 5 to 30 minutes by power, ash and fallout 18 to 30, a tornado's cloud 20. This replaces the shorter times of build 270.
+- Dry smoke drifts with a small share of the wind (`linger`) and widens for its whole life, quickly at first (`spreadTime`). Each plume stays one small record in the save.
+- `thin()` keeps wide smoke cheap. One plume may cover `plumeShare` screens and all smoke together `smokeShare`. Above that, cards ease out one by one and the rest get denser. When the sky holds `dryLimit` plumes, the oldest fades over `leaveTime` instead of blinking away.
+- A called haboob arrives at full speed, stands over the player between `inside` and `outside` at `stay` metres a second, then lifts at full speed (`haboobPath` in `public/physics.js`). Shared rooms keep the old single-speed path, so every version agrees there. A tornado from the weather menu lasts 15 minutes, one from the events menu 10.
+- Falling ash is laid down at most every 8 minutes, because each time redraws the ground.
+- Run `node source/test-event-times.mjs`, `node source/test-atmosphere.mjs` and `node source/test-world-events.mjs`.
+
+## Long-range rifle
+
+- `public/marksman.js` flies each round (700 m/s, drag, gravity, 100 m zero) in 1/120 s steps. `trail.js` supplies the world: `shotStep` tests one straight piece against bodies, then cover, and `shotEnd` applies the result. The first 0.08 s resolves with the trigger, so close shots stay instant. The marks in the sight come from the same integrator, so change the constants in one place only.
+- `huntRange(m)` widens the wildlife search to a wedge along the view: 700 m with the rifle drawn, 1,500 m through the sight or while a round flies. The circle around the player is unchanged. `wildlifeView::settle` pulls the far end in where a frame gets crowded, and weak computers ask for less (`huntView` in `public/giants.js`).
+- A species drawer must take its cut-off and shrinking from `wildlifeView::rigRange` and `rigSize`. A fixed distance there makes animals that can be hit but not seen.
+- Far animals stand on `drawHeight`, the coarse ground the player sees, and rounds stop at that same ground.
+- Giants still take an instant hit when the sight rests on one and nobody stands in between.
+- Run `node source/test-long-shot.mjs`, and `node source/bench-long-range.mjs` for frame cost.
 ## Build 272 · Letting go and building up
 
 - `letGo()` in `camp.js` releases held wood from `grip`, the last pose shown, at `handVelocity()`. `flingTree()` does whole trees, `fieldItems.letGo` and `cargo.fling` everything else. `solidGrip()` says what counts as a real piece and not a plan.
@@ -36,8 +61,13 @@
 
 ## Trips to the Moon
 
-- One planet's ground is resident at a time (`groundId`, read as the page opens), so reaching another planet still reloads the page. `public/voyage.js` hides that. Near 60% of the trip it takes two pictures of the approach, one through a 3.9 times longer lens, and keeps them growing with compositor animations across the reload. The new page puts the trip back in memory at the moment whose Moon has the same size, and the flight goes on. The save written before the reload is the ordinary arrival, so the format is unchanged.
-- It must stay the first script after `<body>` and depend on nothing. No flight renderer, no room in session storage, a room or sandbox, or a start-up error all fall back to the ordinary loading screen.
+- A page can only build one planet's ground (`groundId`), while it opens. About 54 scripts read it, so nothing swaps it in place. Instead `public/voyage.js` opens the next planet as a second copy of the page in an unseen frame during the trip. It draws the same flight for practice, then `take()` moves the pilot, clock, keys and controller across and it shows on the very next frame. No page load.
+- The save is written at the start of loading (`worlds.stage`) and is the ordinary arrival, so the format is unchanged. From then on the old page writes nothing. If something the player carries changes on the way (`worlds.outdated`), the frame is thrown away and loaded once more. Opening Worlds, a refresh or a room calls it off (`voyage.drop`).
+- A flight ahead of its planet slows down near 60% and hovers before 68%. No flight renderer, a phone, under 8 GB of memory, a page that can't start, or 45 seconds of waiting fall back to the ordinary loading screen.
+- State kept outside `s` that must survive a trip needs a `stage` getter and setter on its module, listed in `moment()` and `take()`.
+- After a trip the game runs inside a frame. Page changes and full screen must go through `voyage.page`, and a line may not start with `(` after one without a semicolon. The first page stays underneath at rest, later ones are removed.
+- Work in the unseen page still shares the main thread. Keep each piece short: `pour()` in `scene.js` hands big maps over in strips. `airGone` in `earth.cpp` lights the suit alike on both sides.
+- voyage.js must stay the first script after `<body>`.
 - `planet::airless()` in `source/earth.cpp` is the Moon and Mercury: no fog, neutral light, grey dust over rock. `alpine.openSky` lets the flight renderer draw stars and globe behind that ground. The shader skips everything painted from surveys of the Earth when `offworld.x` is set.
 - `public/regolith.js` has the one crater function that the globe (`scene.js`) and the ground (`alpine.js`) share. Its small `craters()` are light and shade only. `groundTone` matches the ground to the lunar map, so the light does not change at the handover. After a change, compare the middle of the view looking straight down from 6,000 km to 2 m.
 - `public/boot-dust.js` throws grains on ballistic arcs for each print on a barren world and tracks the coat on the boots (`bootDust` in `source/camp.h`). Session only, never saved.

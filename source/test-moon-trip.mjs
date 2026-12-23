@@ -16,12 +16,12 @@ function page(groundId,up,frame){
  w.worlds={solo:true,changed:false,async stage(end){w.log.push('stage');w.saved=structuredClone(end);this.solo=false},unstage(){w.log.push('unstage');this.solo=true},outdated:()=>w.worlds.changed}
  return Function('window','document','navigator','globalThis','location','clearTimeout','worlds',src('astronomy.min')+'\n'+src('sky-time')+'\n'+src('physics')+'\n'+src('universe')+`
   let gpuRender=()=>{},mobileDisplay=false,firstPerson=false,paused=false,panel='',room='',keys={},drag=null,audio=true,selectedBody=1,lastTime=0
-  let started=true,softwareStarted=false,drawn=0
+  let started=false,softwareStarted=false,drawn=0
   const earthChart={},earthBoot={},sightings=new Set([4]),flightDeck={condition:.8,restoreHull(v){this.condition=v}}
   const resize=()=>{},draw=()=>{drawn++},displays=()=>{},soundIcon=()=>{},wakeAudio=()=>{},updateAudio=()=>{},sight=id=>sightings.add(id)
   const pad={stage:{index:0}}
   ${src('voyage').replace('globalThis.voyage=','const voyage=globalThis.voyage=')}
-  let s=home()
+  let s=home();started=true
   window.voyage=voyage
   return {window,voyage,depart,travel,START,get s(){return s},set s(v){s=v},get drawn(){return drawn},get hull(){return flightDeck.condition},get seen(){return [...sightings]},get keys(){return keys},set keys(v){keys=v},
    set gpu(v){gpuRender=v},set paused(v){paused=v},step:()=>voyage.step(s,{transit:true})}
