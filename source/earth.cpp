@@ -3361,13 +3361,13 @@ template<bool flatPass=false> void raster(int start,int end){
        int a=int(fl((eye.x-cutX)+local.x/chartEast))+256,b=int(fl((eye.y-cutY)+local.y))+256;
        if(U(a)<512&&U(b)<512&&cuts[a+512*b])continue;
       }
-      if(loc.x< -1800&&loc.x> -5400&&ab(loc.y)<1800&&loc.z>28&&dist<1100){
+      if(!planet::id&&loc.x< -1800&&loc.x> -5400&&ab(loc.y)<1800&&loc.z>28&&dist<1100){
        float b=loc.z+.031f*loc.x+1.6f*sin1(.047f*loc.y)+.24f*sin1(.31f*loc.x+.16f*loc.y);
        float layer=.10f*sin1(b*1.4f)+.055f*sin1(b*4)+.25f*sm(.81f,.98f,sin1(b*.62f));
        float w=sm(1100,410,dist)*sm(29,46,loc.z)*sm(1800,1200,mx(ab(loc.x+3600),ab(loc.y)));
        paint=paint*(1+w*layer)+V{32,12,2}*w;
       }
-      if(loc.z>85){
+      if(!planet::id&&loc.z>85){
       float zone=mx(ab(loc.x),ab(loc.y));
       float wild=mx(sm(1840,2290,mn(ab(loc.x-7200),ab(loc.x)+5400)),sm(1830,2210,ab(loc.y)));
       wild=mn(wild,sm(5400,5950,zone));
