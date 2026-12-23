@@ -1,16 +1,29 @@
 # No Man’s Craft
 
-## Start here · Build 234
+## Start here · Build 236
 
 - `public/fix-desk.js` is the owner's fix request screen: Tell Claude on the quick wheel, a row in the main menu and F7. The controls stay hidden until the computer is linked under Dev lab. `picture()` composites the canvases in the frame it draws, and `describe()` adds the spot, view, build and recent script errors. Speech uses the browser's own recognition.
 - `worker/fixes.js` serves `/api/fix`. It stores requests in the `fix_` tables (`drizzle/0004_fix_requests.sql`, created on first use), then posts each note to the scheduled task address in `CLAUDE_FIRE_URL`. A failed delivery is retried from the game's own polling, at most once a minute. The secrets `CLAUDE_FIRE_TOKEN` and `FIX_PASSWORD` live in Cloudflare. Without both, or with a password under 12 characters, the endpoint answers 503.
 - Each request has its own key, an HMAC of its id. The link in a delivered note reads that request, and `{"action":"answer","id","key","state","text"}` replies to it. States are `working`, `question`, `live` and `closed`. Never put a link in a commit, pull request or issue. Run `node source/test-fixes.mjs`.
 
+## Build 235
+
+- `source/people.h` holds faces, hair, hats, clothes, arms and legs for village residents (`resident()` in `outposts.h`, looks in `folk`) and for co-op players without an outfit (rig style 11, looks in `crew`). `visage()` also draws the faces of the ten outfits. `closeUp()` sets where eyelashes, lips and fingers stop, sooner in a crowd or on low detail. `NearSide` skips the hidden half of limbs, for residents and crew only. `faceOf` in `session.js` picks a crew face from the player's name. Run `node source/test-people.mjs`.
+
+## Build 234
+
+- Shadows and lamps in WebGL come from `public/shadow-maps.js`, fed by `collectCasters` in `source/earth.cpp`. New drawn objects cast shadows by calling `castFace`. Keep long lists behind `casters::skips(i)`. See the lighting section of `docs/graphics.md`.
+- Rebake `public/uplands.webp` with `node source/bake-flight.mjs uplands` after changing the relief or its colours, never from a rotated part of the chart. Elevation, collision and saves were not touched.
+- Moving water used to rebuild the ground out to the horizon every 96 ms in one frame. `source/water-pass.h` now resurveys the cached water samples in slices after each frame (`waterSlice`, called by `surveyWater` in `alpine.js`, 1.8 ms at most) and redraws a band only when its level moved visibly or has settled. A renderer that never calls it keeps the old behaviour. The solver and collision are untouched. `source/bench-events.mjs` measures eleven events; `--whole` shows the old cost.
+- `waterPause(mask)` in `source/drainage.h` freezes one kind of water without discarding it. The save format is unchanged, a paused event is saved as unfinished, and pauses themselves are never saved.
+- `public/event-watch.js` is the list of running events. Add a source with `eventWatch.add({id,name,active,detail,hold})`, or push it to `globalThis.eventSources` before the script loads. A held source must do no work, keep its state and not catch up later. Shared worlds cannot pause. Run `node source/test-water-pass.mjs` and `node source/test-event-watch.mjs`.
+- Animated waves reach 192 m in three levels of detail (`source/water.h`), and the water map in `public/flood.js` changes scale by itself. See `WATER_QA.md` and `source/test-water-reach.mjs`.
+
 ## Build 233
 
 - `source/figure.h` holds the shared body parts: `loft` and `limb` for muscle, `digit`, `grip` and `open` for hands, `boot` for feet. Wrap a character in a `Supple` scope to smooth-shade its `rod` and `oval` parts. Machines and buildings stay faceted. `rounder()` adds sides only when a part is large on screen, and never for crowds or low detail (`params[144]==2`).
 - `glove()` in `camp.h` closes the fingers around each tool's handle. `Heft` adds first-person sway, landing dip and draw-in, and fades out during strikes so contact timing is unchanged.
-- `crewRig()` in `earth.cpp` draws nearby co-op players with the pilot rig. It borrows the local pose and restores it, and distant players keep the simple figure. Run `node source/test-figures.mjs`.
+- `crewRig()` in `earth.cpp` draws nearby co-op players with the pilot rig. It borrows the local pose and restores it, and distant players use a simple figure with the same colours. Run `node source/test-figures.mjs`.
 - `source/gallery.mjs --explorers` and `--animals` rebake the selector pictures after a model change. Run `node source/rest-shapes.mjs` as well.
 
 ## Build 232
