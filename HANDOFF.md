@@ -1,6 +1,13 @@
 # No Man’s Craft
 
-## Start here · Build 240
+## Start here · Build 242
+
+- House building. A piece placed where it snapped is bound to everything it touches (`fasten` in `camp.js`), as ordinary bind edits. Snap Off, furniture and racks stay separate. The journal format is unchanged and old saves replay to the same poses.
+- A joined group stands while its foundation holds (`footed` in `timber-physics.js`), even if one end hangs over a dip. Storms, strikes and launches pass `force` and still knock it loose. Digging out the footing still drops the wood.
+- New snaps, all in Auto only: `cornerFit` starts a wall at the end of another at the same level, from the crosshair or from the free ghost, because the shoulder camera separates the two. `wallBoard` and `copyFirst` fit new and copied wood between posts at once. `acrossFit` spans a plank from the wall under the crosshair to the opposite one, pitched if their heights differ. X lays it along the wall instead. `miterCorner` seats a board with an angled end at another one from a distance, because on a slope the free board lies along the soil and never comes near the cut. `copyOne` (controller up on joined wood) copies one piece and joins it as it stacks; whole frames still stack as one edit.
+- When testing in the browser, aim with the camera ray that `carryRay` returns, not from the player's eye. Run `node source/test-houses.mjs`: post houses, log cabins, kit cabins and square and six-sided houses of angled boards on level, sloping and steep ground, each reloaded and compared.
+
+## Build 240
 
 - The farms north of the village are one plan in `public/farmland.js`: plots, pens, buildings, trees and herds. `u` is metres north of the gate and `v` metres east of the lane. `farmOpen` and `farmPlot` hand the plots to `source/farmland.h`, which answers height, paddy and pond water, soil colour and snow (`thaw`). `source/farmland-view.h` draws crop rows in the retained Village layer and single swaying plants near the player in the Grass layer.
 - `farmland.choose` picks the hillside once per world and stores it as `perigee.farmLot`: 0 beside the village, 1 to the north-east, 2 for no farms because both already hold a player's work. Keep `touches` conservative. The terrain changes under anything it misses.
@@ -221,7 +228,7 @@
 - Use the bottom-left control dock for in-play actions. Timber selection, placement, binding, terrain tools and water mode share the same space above the optional shortcut guide. Check short screens with scrolling, switching tools, and the guide turned off.
 - The weather card, Earth Map and date-jump indicator show moving water. Solo play lists bearings, distances and coordinates. The map measures from its centre. Surface releases keep their origins through save and reload. Mixed flows have a representative source. Untagged water, including older saves, uses an active location.
 - Flood transport caches static supports and neighbouring patches. Pool balancing visits current members in the original order. Time jumps use idle browser time and bounded frame work. The 30 Hz exchanges, absorption rules and water ledger are unchanged. See [Water QA](WATER_QA.md) for the release and time-jump checks.
-- On joined timber, / or Square + L2 (X + LT) switches the axe and straight saw between One piece and Group. C or D-pad up copies that scope. Square + Up (X + Up) stacks one log. L2 still lifts the whole build. Run `node source/test-saw.mjs`, `node source/test-grip.mjs`, `node source/test-cabin.mjs` and `node source/test-pad.mjs`.
+- On joined timber, / or Square + L2 (X + LT) switches the axe and straight saw between One piece and Group. C or Square + Up (X + Up) copies that scope. D-pad up copies and stacks one log. L2 still lifts the whole build. Run `node source/test-saw.mjs`, `node source/test-grip.mjs`, `node source/test-cabin.mjs` and `node source/test-pad.mjs`.
 
 ## Build 205
 
