@@ -1,7 +1,8 @@
-// One metre per sample. The 161 m inspection map is a window, not a
-// boundary. Allocate 8 m squares along the actual path of the water.
+// One metre per sample. The inspection map is a window, not a boundary.
+// It spans 161 m, or 321 m for a spill that has outgrown it. Allocate 8 m squares along the actual path of the water.
 namespace flood {
-constexpr int width=161,half=width/2,total=width*width,capacity=2048;
+constexpr int closeSpan=161,wideSpan=321,total=wideSpan*wideSpan,capacity=2048;
+int width=closeSpan,half=closeSpan/2;
 struct Cell{
  float base,water,delta,u,v,support,natural;
  float soil,age;
@@ -211,6 +212,16 @@ API(floodFocus) void focus(int x,int y){
  if(ox==x-half&&oy==y-half)return;
  ox=x-half;oy=y-half;
  memset(patch,0,sizeof patch);
+}
+// Change the scale of the map about its centre. Physics never reads it.
+API(floodSpan) int span(int metres){
+ int next=metres>closeSpan?wideSpan:closeSpan;
+ if(next==width)return width;
+ ox+=half;oy+=half;
+ width=next;half=width/2;
+ ox-=half;oy-=half;
+ memset(patch,0,sizeof patch);
+ return width;
 }
 constexpr float film=.04f,dryTime=43200,soakTime=150,poolTime=60;
 #include "stillwater.h"

@@ -483,6 +483,7 @@ float guard=0;
 // Contact fitting needs the far flank and the off-screen feet too.
 bool completeRig=false;
 bool quick=false,compact=false;
+#include "grove-parts.h"
 #include "walk-trees.h"
 bool riderBounds=false;
 // A retained forest contains complete trees on all sides of the eye.
@@ -493,7 +494,9 @@ bool visibleCam(V v,float r){
  r+=guard;
  return v.z>-r&&ab(v.x)<v.z*aspect+2*r&&ab(v.y)<v.z*viewScale+2*r;
 }
+bool inCastRange(V p,float r);
 bool visible(V p,float r){
+ if(inCastRange(p,r))return true;
  if(cachedGrove)return true;
  return visibleCam(toCam(p),r);
 }
@@ -542,6 +545,11 @@ void tri(V a,V b,V c,U x,U y,U z){
  emit(a,b,c,x,y,z);
 }
 #include "sun.h"
+// Casting has no view frustum. Work close by can shade the picture from
+// behind the camera.
+bool inCastRange(V p,float r){
+ return casters::active&&sq(p.x-X)+sq(p.y-Y)<sq(75+r);
+}
 float groundAt(float,float);
 #include "grove.h"
 void face(V a,V b,V c,U color){if(grove::bend){a=grove::rotate(a);b=grove::rotate(b);c=grove::rotate(c);}if(shadowPass){castFace(a,b,c,modelTile);return;}tri(modelCam(a),modelCam(b),modelCam(c),color,color,color);}
@@ -726,6 +734,7 @@ template<bool original> U mapColor(float x,float y){
   terrain=mix(terrain,mix(rgb(0x211e20),rgb(0xe1f2f8),sm(0,.035f,damage::fresh(x,y))),soot);
  return pack(terrain);
 }
+API(reliefReference) void reliefReference(int on){geology::reference=on;}
 API(surveyWater) int surveyWater(float x,float y){return district::survey(x,y).water<0;}
 API(mapRegional) U mapRegional(float x,float y){
  watershed::Regional scope(true);
@@ -946,7 +955,7 @@ template<bool atlas=false> WaterPaint groundPaint(float x,float y,float z,float 
  }
  if(material)*material=id;
  if(id!=geology::Grass&&id!=geology::Soil&&id!=geology::Clay)
-  color=geology::pigment(id,color,x,y,z);
+  color=dug>.115f?geology::facePigment(id,color,x,y,z,dug,n):geology::pigment(id,color,x,y,z);
  float ao=mix(sm(-12,19,z+29-sample(x-56,y-50)),1,mx(b0.w,sm(190,10,network.water)));
  ao=mix(ao,.86f,city);
  float exposure=.79f+.3f*b+.09f*noise(x*.49f,y*.49f);
@@ -1128,7 +1137,13 @@ void groundFace(const Grid &a,const Grid &b,const Grid &c){
 }
 // Nested grids. Outer vertices converge onto the next coarser lattice before
 // the ring changes cells. The hole of each ring matches the previous boundary.
-struct Sample {int x,y;U rev,flow;float z,until,canopy,season,depth,cover;Surface material;float bed;WaterPaint ground;runoff::Sample water;U excluded;runoff::Bed column;bool regional;float local,declination;U trees,edit;int prints;};
+// Ground colour changes with the share of canopy it stands in for. That
+// share follows the eye, so repainting it from the climate, geology and
+// river surveys touched thousands of settled samples on every rebuild.
+// Paint three fixed cases once and blend them: bare ground, the regional
+// canopy estimate and the measured crowns of the surrounding plots.
+struct Tone{V base,diffuse;};
+struct Sample {int x,y;U rev,flow;float z,until,canopy,season,depth,cover;Surface material;float bed;WaterPaint ground;runoff::Sample water;U excluded;runoff::Bed column;bool regional;float local,declination;U trees,edit;int prints;Tone tone[3];B tones;int pass;};
 #include "regolith.h"
 float planet::ground(float x,float y){
  int i=fl(x/8192),j=fl(y/8192);
@@ -1136,6 +1151,15 @@ float planet::ground(float x,float y){
  return regolith::relief(x-8192*i,y-8192*j);
 }
 Sample samples[11][76][76];
+// Water moves on every tick, but its bed is redrawn a band at a time. While
+// a sliced survey is running, a build uses the levels that survey left.
+namespace waterPass {
+struct Band{int pass;U epoch;float started,drift;int level,cursor;bool busy;};
+Band band[3];
+bool live,surveying;
+int bandOf(int level){return level<4?0:level<6?1:2;}
+bool hold(int level,int pass){return live&&!surveying&&pass&&pass>=band[bandOf(level)].pass-1;}
+}
 Sample& fetch(int level,int i,int j,float step,bool paint){
  if(regolith::active)return regolith::fetch(level,i,j,step,paint);
  watershed::Regional scope(step>=128);
@@ -1156,7 +1180,10 @@ Sample& fetch(int level,int i,int j,float step,bool paint){
  }
  if(fresh)v.excluded=0;
  U flow=0;
- if(regional||runoff::flood::used||((runoff::tiles||runoff::reach::count)&&v.excluded!=runoff::layout))
+ const bool held=!fresh&&waterPass::hold(level,v.pass);
+ if(held)flow=v.flow;
+ else v.pass=waterPass::band[waterPass::bandOf(level)].pass;
+ if(!held&&(regional||runoff::flood::used||((runoff::tiles||runoff::reach::count)&&v.excluded!=runoff::layout)))
   flow=runoff::stamp(x,y,v.excluded,regional?&v.column:nullptr);
  bool changed=fresh||v.flow!=flow;
  // The water tint saturates at 4.5 m. Still update geometry on every
@@ -1187,9 +1214,21 @@ Sample& fetch(int level,int i,int j,float step,bool paint){
   // A fully submerged vertex has zero ground contribution. Retain the
   // original canopy key so exposed ground is repainted on drawdown.
   bool opaque=v.water.depth>=4.5f;
-  if(v.until<0||(!opaque&&(ab(canopy-v.canopy)>.018f||ab(local-v.local)>.018f||
-       (canopy>0&&(edited||v.season!=snowSeason()||v.declination!=climate::declination))))||T+6<v.until){
-   v.ground=groundPaint(x,y,v.bed,canopy,fine,v.water,nullptr,local);
+  bool shift=ab(canopy-v.canopy)>.018f||ab(local-v.local)>.018f;
+  bool aged=canopy>0&&(edited||v.season!=snowSeason()||v.declination!=climate::declination);
+  if(v.until<0||(!opaque&&(shift||aged))||T+6<v.until){
+   if(v.until<0||aged||T+6<v.until)v.tones=0;
+   const float share[3]={1-canopy,canopy*(1-local),canopy*local};
+   V base={},diffuse={};
+   for(int k=0;k<3;k++){
+    if(share[k]<=0)continue;
+    if(!(v.tones&(1<<k))){
+     v.ground=groundPaint(x,y,v.bed,k?1:0,fine,v.water,nullptr,k==2?1:0);
+     v.tone[k]={v.ground.earth.base,v.ground.earth.diffuse};v.tones|=1<<k;
+    }
+    base=base+v.tone[k].base*share[k];diffuse=diffuse+v.tone[k].diffuse*share[k];
+   }
+   v.ground.earth.base=base;v.ground.earth.diffuse=diffuse;
    v.declination=climate::declination;v.trees=grove::treeStamp;v.prints=tracks::serial;v.edit=revision;v.local=local;v.canopy=canopy;
    changed=true;deep=false;
   }
@@ -1366,6 +1405,7 @@ void terrain(bool streaming=false){
  }
  radialTerrain=false;
 }
+#include "terrain-warm.h"
 namespace strata {void mesh();}
 #include "masonry.h"
 V axisX={1,0,0},axisY={0,1,0},origin,axisZ={0,0,1};
@@ -1396,10 +1436,47 @@ void surface(V a,V b,V c,V col){
  float k=sat(dot(n,sun)*.78f+.2f+n.z*.18f);
  face(a,b,c,tint(col,k));
 }
+// Bodies, gloves and hand tools are lit at their vertices. Buildings, trees
+// and timber keep one tone per face. Only the rigs open this scope.
+bool supple=false;
+// Round the outline of a part that fills enough of the screen to show corners.
+int rounder(V p,float r,int n){
+ if(crowdLOD||quick||n<5||n>9||params[144]==2)return n;
+ V d=(eye-modelTile)-p;
+ return dot(d,d)<sq(r*fov*.055f)?n+(n<7?3:2):n;
+}
+struct Supple {bool old=supple;Supple(){supple=true;}~Supple(){supple=old;}};
+U sheen(V n,V col){return tint(col,sat(dot(n,sun)*.78f+.2f+n.z*.18f));}
+// A model point with its projection, so shared corners are transformed once.
+struct Corner {V p,cam;U ink;};
+Corner bead(V p,U ink){return {p,shadowPass||grove::bend?V{}:modelCam(p),ink};}
+void soft(const Corner &a,const Corner &b,const Corner &c){
+ if(shadowPass||grove::bend){
+  V x=a.p,y=b.p,z=c.p;
+  if(grove::bend){x=grove::rotate(x);y=grove::rotate(y);z=grove::rotate(z);}
+  if(shadowPass)castFace(x,y,z,modelTile);
+  else tri(modelCam(x),modelCam(y),modelCam(z),a.ink,b.ink,c.ink);
+  return;
+ }
+ tri(a.cam,b.cam,c.cam,a.ink,b.ink,c.ink);
+}
 void rod(V a,V b,float r,float end,V col,int n=5,bool structural=false){
  if(crowdLOD){if(crowdLOD>1&&r<.021f)return;n=3;}
  else if(!structural&&n>3&&smallProp(a,mx(r,end)))n=3;
  V f=norm(b-a),l=norm(cross(f,ab(f.z)>.92f?V{0,1,0}:V{0,0,1})),t=cross(f,l);
+ if(supple&&n!=4&&!structural&&!walkTrees::baking){
+  n=rounder(a,mx(r,end),n);
+  V d=b-a,slope=f*((r-end)/mx(.0001f,root(dot(d,d))));
+  Corner p,q;
+  for(int i=0;i<=n;i++){
+   V v=l*cos1(TAU*i/n)+t*sin1(TAU*i/n);
+   U ink=sheen(norm(v+slope),col);
+   Corner x=bead(a+v*r,ink),y=bead(b+v*end,ink);
+   if(i){soft(p,x,q);if(end>0)soft(q,x,y);}
+   p=x;q=y;
+  }
+  return;
+ }
  V p=a+l*r,q=b+l*end;
  for(int i=1;i<=n;i++){
   V v=l*cos1(TAU*i/n)+t*sin1(TAU*i/n);
@@ -1413,8 +1490,27 @@ void oval(V a,V size,V col,int n=7){
   if(crowdLOD>1&&mx(size.x,mx(size.y,size.z))<.095f)return;
   n=crowdLOD>1?4:5;
  }else if(n>5&&smallProp(a,mx(size.x,mx(size.y,size.z))*root(dot(axisX,axisX))))n=5;
+ if(supple&&!walkTrees::baking)n=rounder(a,mx(size.x,mx(size.y,size.z))*root(dot(axisX,axisX)),n);
  V l=axisX*size.x,t=axisY*size.y,u=axisZ*size.z;
  V prev[5]={};int rows=n>=7?5:3;
+ if(supple&&!walkTrees::baking){
+  V nx=axisX*(1/size.x),ny=axisY*(1/size.y),nz=axisZ*(1/size.z);
+  Corner band[6]={};
+  for(int i=0;i<=n;i++){
+   float c=cos1(TAU*i/n),s=sin1(TAU*i/n);
+   V dir=l*c+t*s,out=nx*c+ny*s;Corner last={},old={};
+   for(int j=0;j<=rows;j++){
+    float b=PI*j/rows-PI*.5f,w=cos1(b),h=sin1(b);
+    Corner q=bead(a+dir*w+u*h,sheen(norm(out*w+nz*h),col));
+    if(i&&j){
+     if(j>1)soft(old,last,q);
+     if(j<rows)soft(old,q,band[j]);
+    }
+    old=band[j];band[j]=last=q;
+   }
+  }
+  return;
+ }
  for(int i=0;i<=n;i++){
   V dir=l*cos1(TAU*i/n)+t*sin1(TAU*i/n),p=a-u,old=p;
   for(int j=1;j<=rows;j++){
@@ -1429,6 +1525,7 @@ void oval(V a,V size,V col,int n=7){
   }
  }
 }
+#include "figure.h"
 // An overhead block is never the floor for a hoof or a shadow. Resolve
 // against the body's own support plane and cap leg reach at discontinuities.
 float supportAt(float x,float y,float z,float reach){
@@ -1892,11 +1989,11 @@ void forestScene(int allowance=groveBudget){
  if(planet::barren())return;
  const int groveStart=count;
  winter::TreeLights decorations(cachedGrove&&!gpu?261000:allowance);
- raceway::markers();
- if(!shadowPass&&interaction::recording)interaction::scene[0].begin();
+ if(grovePart::part<1)raceway::markers();
+ if(!shadowPass&&interaction::recording)interaction::scene[interaction::page(1)].begin();
  if(!regions::cleared(X,Y,1205))woodland::draw(allowance);
- if(!params[131]){pine(-6.18f,11.8f,7.42f,12);pine(6.18f,11.8f,7.42f,24);}
- for(int i=0;i<int(sizeof(trees)/sizeof(Fir));i++)pine(trees[i].x,trees[i].y,trees[i].h,hash(i*991));
+ if(!params[131]&&grovePart::part<1){pine(-6.18f,11.8f,7.42f,12);pine(6.18f,11.8f,7.42f,24);}
+ for(int i=0;i<int(sizeof(trees)/sizeof(Fir));i++)if(grovePart::owns(4*i,0))pine(trees[i].x,trees[i].y,trees[i].h,hash(i*991));
  float reach=treeReach()+15;
  if(regions::cleared(X,Y,reach+16))return;
  int cx=fl(X/19),cy=fl(Y/19);
@@ -1904,6 +2001,7 @@ void forestScene(int allowance=groveBudget){
  // Near rings have first claim on the frame, independent of compass
  // heading. Keep room for ground cover, moving objects and water.
  auto plot=[&](int i,int j){
+  if(!grovePart::owns(2*i,2*j))return;
   float dx=i*19+9.5f-X,dy=j*19+9.5f-Y;
   float radial=dx*dx+dy*dy;
   if(radial>reach*reach)return;
@@ -2192,7 +2290,7 @@ void beast(int type,float x,float y,float heading,float k,float phase,U id){
  float back=(deer?.98f:horse?.96f:fox||wolf?.59f:hare?.32f:.69f)*(1-.41f*resting);
  back+=.016f*gait*sin1(walk?walk->phase*TAU*2:phase*6.5f)+.0085f*breath*(1-gait);
  float belly=(deer?.24f:horse?.29f:fox||wolf?.16f:hare?.21f:.345f)*(1-.29f*encounter::fatigue);
- bool close=lod<18&&!crowdLOD;
+ bool close=lod<18&&!crowdLOD,muscle=close&&lod<(params[144]==2?5:10);
  float len=hare?.339f:horse?.658f:fox?.537f:.59f;
  if(hare)back+=gait*.151f*sq(mx(0,sin1(phase*3.25f)));
  float hip=len*.66f;
@@ -2216,14 +2314,16 @@ void beast(int type,float x,float y,float heading,float k,float phase,U id){
    care::fold(i,j,shoulder,back,knee,heel);
   }
   care::segment(i,j,0,shoulder,knee);
-  rod(shoulder,knee,k*thick*1.65f,k*thick,fur,5);
+  if(muscle)figure::limb(shoulder,knee,axisX,k*thick*1.62f,k*thick*.98f,1.07f,k*thick*(i<0?-.34f:.10f),fur,fur,9);
+  else rod(shoulder,knee,k*thick*1.65f,k*thick,fur,5);
   care::segment(i,j,1,knee,heel);
-  rod(knee,heel,k*thick,k*thick*.67f,dark,4);
+  if(muscle)figure::limb(knee,heel,axisX,k*thick*.98f,k*thick*.66f,1.02f,k*thick*-.12f,fur,fox||wolf||horse?mix(dark,black,.8f):dark,8);
+  else rod(knee,heel,k*thick,k*thick*.67f,dark,5);
+  if(close&&!muscle&&(fox||wolf||horse))rod(mix(knee,heel,.43f),heel,k*thick*.89f,k*thick*.81f,mix(dark,black,.8f),6);
   oval(heel+axisX*.016f,{bear?.123f:hare?.116f:.078f,bear?.098f:.058f,.049f},hare?cream:black,5);
   care::finishLeg();
   if(close){
    if(hare&&i<0)oval(mix(shoulder,knee,.25f)+axisY*(j*.033f),{.15f,.104f,.196f},fur,7);
-   if(fox||wolf||horse)rod(mix(knee,heel,.43f),heel,k*thick*.89f,k*thick*.81f,horse?mix(dark,black,.46f):black,6);
    if(bear||fox||wolf)for(int toe=-1;toe<=1;toe++)oval(heel+axisX*.074f+axisY*(toe*.039f),{.042f,.024f,.032f},dark,5);
   }
   oval(pos(hip*i,j*.106f,back-.065f),{.134f,.096f,belly*1.09f},fur*.94f,5);
@@ -2233,7 +2333,11 @@ void beast(int type,float x,float y,float heading,float k,float phase,U id){
   for(int i=0;i<=16;i++){
    float u=(i-8)*.125f,v=root(mx(0,1-sq(u*u)));
    float waist=(fox||wolf||horse)?.77f+.23f*sm(-.4f,.36f,u):1;
-   body.section(pos(u*len,0,back+belly*(1-waist)*.61f),v*(.204f+belly*.22f)*waist,v*belly*waist,[&](float z,bool){
+   // A shallow wave runs from hips to shoulders with the stride. It fades
+   // toward the neck, so the head and collar stay steady.
+   float ripple=gait*(1-.55f*ab(u)),beat=(walk?walk->phase*TAU:phase*3.25f);
+   float swayY=(hare?.008f:.021f)*ripple*sin1(beat-1.7f*u),swayZ=.013f*ripple*sin1(2*beat+1.4f*u);
+   body.section(pos(u*len,swayY,back+swayZ+belly*(1-waist)*.61f),v*(.204f+belly*.22f)*waist*(1+.013f*breath*(1-gait)),v*belly*waist,[&](float z,bool){
     if(z<-.68f&&(deer||fox||wolf||hare))return cream;
     if(stag&&u>.315f)return dark;
     if(wolf&&z>.1f+.33f*u)return rgb(0x485057);
@@ -2572,6 +2676,62 @@ void spaceship(float x,float y,float z,float a,bool chase=false,bool guest=false
 }
 extern float incr[PIX];
 #include "giants.h"
+// Crew members wear the same suit, hands and tools as the local pilot. Lend
+// them the rig for one pass, then put every borrowed value back.
+struct CrewStep {float x,y,at,phase,strike,was;};
+CrewStep crewSteps[11];
+bool crewRig(int i,float x,float y,float z,const float *q,const float *kit,float brace){
+ using grove::pilot;namespace equipment=grove::equipment;
+ auto &s=crewSteps[i];
+ float dt=T-s.at,moved=root(sq(x-s.x)+sq(y-s.y));
+ if(dt<0||dt>.6f||moved>6){s={x,y,T,rand1(i+91)*TAU,-9,0};}
+ else if(dt>0){
+  // Count the ground actually covered, so the boots keep up with the body.
+  s.phase+=mn(14*dt,moved*2.23f);s.phase-=TAU*fl(s.phase/TAU);
+  if(kit[2]>.02f&&s.was<=.02f&&T-s.strike>.42f)s.strike=T;
+  s.was=kit[2];s.x=x;s.y=y;s.at=T;
+ }
+ portrait::Restore a(pilot);portrait::Restore b(params);portrait::Restore c(lamps::source);portrait::Restore d(portable::task[0]);
+ portrait::Restore e(equipment::kit);portrait::Restore g(grove::sawing);portrait::Restore t(grove::instrument);
+ portrait::Restore w(grove::woodTool);portrait::Restore clock(T);
+ portrait::Restore hose(carry::nozzle.mode);portrait::Restore box(carry::cargo.mode);
+ carry::nozzle.mode=carry::cargo.mode=0;
+ memset(pilot,0,sizeof pilot);memset(equipment::kit,0,sizeof equipment::kit);
+ constexpr int borrowed[]={115,116,117,118,180,181,182,248,249,250,254};
+ for(int j:borrowed)params[j]=0;
+ portable::task[0]=0;grove::sawing[9]=0;grove::woodTool=0;
+ V r=norm(V{::right.x,::right.y,0});
+ float turn=q[3]-angleOf(-r.y,r.x),speed=q[4];
+ pilot[0]=pilot[4]=1;pilot[1]=eye.x-x;pilot[2]=eye.y-y;pilot[3]=eye.z-z-1.72f;
+ pilot[5]=s.phase;pilot[6]=speed;pilot[11]=turn-TAU*fl(turn/TAU+.5f);
+ int armor=kit[1],tool=kit[0];
+ pilot[40]=grove::styleIndex(armor>>3);pilot[33]=.42f*brace;
+ const equipment::Finish copper={0xc98a4a,0x7a4224,1};
+ if(armor&1)equipment::kit[equipment::Head]=copper;
+ if(armor&2)equipment::kit[equipment::Torso]=copper;
+ if(armor&4)equipment::kit[equipment::Boots]=copper;
+ float under=z-footing(x,y,z+.4f);
+ if(under>.22f){pilot[7]=sat(under/.34f);pilot[35]=.2f;}
+ else{
+  pilot[23]=1;
+  float stride=sm(.17f,4,speed),fx=sin1(q[3]),fy=cos1(q[3]);
+  for(int k=-1;k<=1;k+=2){
+   float *p=pilot+(k<0?27:30),swing=k*sin1(s.phase)*stride,lift=mx(0,k*cos1(s.phase)*stride);
+   p[0]=k*.125f;p[1]=-.01f+.34f*swing;
+   float u=x+fy*p[0]+fx*p[1],v=y-fx*p[0]+fy*p[1];
+   p[2]=supportAt(u-modelTile.x,v-modelTile.y,z,.24f)-z-1.609f+.18f*lift;
+  }
+ }
+ float strike=(T-s.strike)/.5f;if(strike>1)strike=1;
+ if(tool==1){params[182]=1;params[181]=strike;}
+ else if(tool==2||tool==3||tool==5||(tool>=7&&tool<=9)){params[248]=tool;params[249]=tool==5?0:strike;}
+ params[180]=kit[4];
+ T+=i*1.7f;
+ grove::guestStance=true;grove::guestPitch=mx(-1.1f,mn(1.1f,kit[3]));
+ grove::handGeometry();
+ grove::guestStance=false;
+ return true;
+}
 void explorers(){
  for(int i=0;i<grove::fleet.n&&i<12;i++){
   const float* car=grove::fleet.rig[i];
@@ -2599,11 +2759,12 @@ void explorers(){
    continue;
   }
   auto kit=summits::kit[i];int tool=kit[0],armor=kit[1];
-  V suit=rgb(0xe4e6df),blue=rgb(0x10777d),boot=rgb(0x142934);
+  V suit=rgb(grove::expedition[0].shell),blue=rgb(grove::expedition[0].cloth),boot=rgb(grove::expedition[0].sole);
   float swing=sin1(T*12)*sm(0,5,q[4]);
   int style=grove::styleIndex(armor>>3);
   if(style){auto skin=grove::expedition[style];suit=rgb(skin.shell);blue=rgb(skin.cloth);boot=rgb(skin.sole);}
   float brace=catchStep(0xf2010000u+i,x,y,z,1,d);
+  if(d<(params[144]==2?15:34)*detailScale&&count<vertexLimit-62000){crewRig(i,x,y,z,q,kit,brace);continue;}
   if(armor&2)blue=rgb(0xbd722c);
   if(armor&4)boot=rgb(0x865136);
   float swingTool=kit[2];
@@ -2811,7 +2972,89 @@ void drawShip(){
 }
 U shadowSequence;
 API(shadowVersion) U shadowVersion(){return shadowSequence;}
+// Everything but the ship and moving timber, for both shadow paths.
+void castPlants(){
+ woodland::draw();
+ for(int i=0;i<int(sizeof(trees)/sizeof(Fir));i++){
+  Fir p=trees[i];if(sq(p.x-X)+sq(p.y-Y)<12100)pine(p.x,p.y,p.h,hash(i*991));
+ }
+ int cx=fl(X/19),cy=fl(Y/19);
+ for(int j=cy-6;j<=cy+6;j++)for(int i=cx-6;i<=cx+6;i++){
+  Fir p;if(firAt(i,j,p))pine(p.x,p.y,p.h,seed(i,j));
+ }
+ if(!params[131]){pine(-6.18f,11.8f,7.42f,12);pine(6.18f,11.8f,7.42f,24);}
+}
+void castBuildings(){
+ if(!params[131])winter::square();
+ masonry();commons::draw();
+}
+void castShip(){
+ if(params[16]==2||sq(params[17])+sq(params[18])<10000)drawShip();
+}
+// Trees past the collected plants are drawn as instances, in view only.
+// Stand in for each with a plain cone or crown, wide enough to read at the
+// coarse scale of the farthest map.
+void castStands(bool moved){
+ using namespace casters;
+ static U stamp;
+ if(!moved&&stamp==walkTrees::stamp)return;
+ stamp=walkTrees::stamp;begin(Stands);
+ for(int i=0;i<walkTrees::size;i++){
+  auto &e=walkTrees::entries[i];V b=e.site.base;float r=e.site.height;
+  if(h<=64&&sq(b.x-X)+sq(b.y-Y)<sq(96))continue;
+  bool fir=e.group%walkTrees::families<walkTrees::variants;
+  float w=r*(fir?.21f:.31f)*e.site.width,mid=b.z+r*(fir?.13f:.6f);
+  V top={b.x,b.y,b.z+r},low={b.x,b.y,b.z+r*(fir?0:.26f)};
+  for(int k=0;k<6;k++){
+   float p=k*TAU/6,q=(k+1)*TAU/6;
+   V u={b.x+w*cos1(p),b.y+w*sin1(p),mid},v={b.x+w*cos1(q),b.y+w*sin1(q),mid};
+   add(u,v,top,{});if(!fir)add(v,u,low,{});
+  }
+ }
+ active=false;
+}
+// Collect silhouettes for the WebGL maps. Travel refreshes plants and
+// buildings on different frames. The ship, a falling tree and a carried log
+// replace only their own short range.
+void collectCasters(){
+ using namespace casters;
+ struct Pose {float x,y,season;V light;U rev,trees;int held;};
+ static Pose made[Moving];static U wood;static V ship;static bool moving;
+ bool moved=ab(X-x)>1500||ab(Y-y)>1500;
+ if(moved){x=fl(X);y=fl(Y);}
+ castStands(moved);
+ if(h>64){params[125]=params[126]=-1.e8f;return;}
+ params[125]=params[126]=0;
+ if(moved)for(auto &p:made)p.season=-1;
+ int due=-1;float worst=81;U edited=0;
+ for(int i=0;i<Moving;i++){
+  auto &p=made[i];V d=sun-p.light;
+  float gone=sq(X-p.x)+sq(Y-p.y);
+  if(gone>900||p.season!=params[131]||p.trees!=grove::treeStamp||p.held!=framewood::held||dot(d,d)>.002f||
+     (p.rev!=revision&&!bedCache::onlyTilled(p.rev)))edited|=1u<<i;
+  if(gone>worst){worst=gone;due=i;}
+ }
+ const int emitted=count;
+ shadowPass=true;
+ for(int i=0;i<Moving;i++)if(edited?edited>>i&1:i==due){
+  begin(i);
+  if(i==Plants)castPlants();
+  else if(i==Buildings){castBuildings();rooms::draw();sanctuary::galleries();keeps::draw();}
+  else framewood::draw();
+  made[i]={X,Y,params[131],sun,revision,grove::treeStamp,framewood::held};
+ }
+ bool action=params[188]||params[255]||params[16]==2;
+ V at=params[16]?V{params[16],params[17]+X,params[18]+Y}:V{},d=at-ship;
+ if(wood!=grove::woodStamp||dot(d,d)>.015f||action||moving||parts[Moving].stamp==0){
+  begin(Moving);castShip();grove::action();
+  wood=grove::woodStamp;ship=at;moving=action;
+ }
+ shadowPass=active=false;
+ // A few decorations write straight to the picture. They cast nothing.
+ count=emitted;
+}
 void cast(){
+ if(gpu){collectCasters();return;}
  static int lastHeld=-1;
  static U rev,wood,groveRev;static float baseShade[512*512];static float px,py,shipX,shipY,heading,season;static V lastSun;
  float sx=params[16]==1?X+params[17]:1e9f,sy=params[16]==1?Y+params[18]:1e9f;
@@ -2837,17 +3080,8 @@ void cast(){
  for(int i=0;i<512*512;i++)shade[i]=-10000;
  if(h>64)return;
  shadowPass=true;
- woodland::draw();
- for(int i=0;i<int(sizeof(trees)/sizeof(Fir));i++){
-  Fir p=trees[i];if(sq(p.x-X)+sq(p.y-Y)<12100)pine(p.x,p.y,p.h,hash(i*991));
- }
- int cx=fl(X/19),cy=fl(Y/19);
- for(int j=cy-6;j<=cy+6;j++)for(int i=cx-6;i<=cx+6;i++){
-  Fir p;if(firAt(i,j,p))pine(p.x,p.y,p.h,seed(i,j));
- }
- if(!params[131]){pine(-6.18f,11.8f,7.42f,12);pine(6.18f,11.8f,7.42f,24);winter::square();}
- masonry();commons::draw();
- if(params[16]==2||sq(params[17])+sq(params[18])<10000)drawShip();
+ castPlants();castBuildings();
+ castShip();
  memcpy(baseShade,shade,sizeof shade);wood=grove::woodStamp;
  grove::action();shadowPass=false;
 }
@@ -3086,6 +3320,34 @@ template<bool flatPass=false> void raster(int start,int end){
  }
 }
 #include "rockmesh.h"
+// Gather the faces one lamp can reach, relative to its flame. The transient
+// index store is idle between uploads. Cave walls come from the rock shell.
+API(lampPoints) V* lampPoints(){return (V*)image;}
+API(rockVersion) U rockVersion(){return strata::stonework::bake;}
+API(lampCasters) int lampCasters(double x,double y,double z){
+ constexpr int most=390000;constexpr float reach=14;
+ V *out=(V*)image;int n=0;
+ V at={float(x-casters::x),float(y-casters::y),float(z)};
+ auto face=[&](V a,V b,V c){
+  if(n>most||mn(a.x,mn(b.x,c.x))>reach||mx(a.x,mx(b.x,c.x))<-reach||mn(a.y,mn(b.y,c.y))>reach||mx(a.y,mx(b.y,c.y))<-reach||
+     mn(a.z,mn(b.z,c.z))>reach||mx(a.z,mx(b.z,c.z))<-reach)return;
+  out[n++]=a;out[n++]=b;out[n++]=c;
+ };
+ for(int k=0;k<casters::Stands;k++){
+  auto r=casters::parts[k];
+  for(int i=r.start;i<r.start+r.count;i+=3)face(casters::points[i]-at,casters::points[i+1]-at,casters::points[i+2]-at);
+ }
+ using namespace strata::stonework;
+ if(retained.valid){
+  V shift=(retained.eye-V{float(x),float(y),float(z)})+retained.tail;
+  for(int j=0;j<nf;j++){
+   auto f=faces[j];
+   V a=nodes[f.a].adj+shift,b=nodes[f.b].adj+shift,c=nodes[f.c].adj+shift,d=nodes[f.d].adj+shift;
+   face(a,b,c);face(c,d,a);
+  }
+ }
+ return n;
+}
 #include "orchard.h"
 
 #include "underground.h"
@@ -3093,6 +3355,7 @@ template<bool flatPass=false> void raster(int start,int end){
 #include "water-gauge.h"
 #include "hydraulics.h"
 #include "surface.h"
+#include "water-pass.h"
 #include "overhead.h"
 #include "software.h"
 #include "walk-raster.h"
@@ -3176,7 +3439,9 @@ API(prepareFrame) int prepareFrame(int width,int height,int hardware,int hullCou
  // of the opaque bed under it (sub-centimetre pool rise per refresh).
  // Camera movement, lighting, edits and revision changes remain immediate.
  static float bedTime;
- if(waterEpoch!=runoff::bedVersion()&&(T<bedTime||T-bedTime>=.096f||!waterEpoch||
+ waterPass::nextFrame(stream);
+ if(waterPass::live)waterEpoch=0;
+ else if(waterEpoch!=runoff::bedVersion()&&(T<bedTime||T-bedTime>=.096f||!waterEpoch||
     (!regions::active&&!runoff::movingCount&&!runoff::river::lake::previous&&!runoff::river::lake::filling()&&!runoff::reach::active))){
   waterEpoch=runoff::bedVersion();bedTime=T;changedLight=true;stored=false;batches::batch[batches::Land].valid=false;
  }
@@ -3296,10 +3561,10 @@ API(visualPass) int visualPass(int id){
   return count;
  }
  switch(id){
-  case 0: if(h<210||wildlifeView::enabled())bonds::draw();afterPets=count;break;
-  case 1: if(h<210||wildlifeView::enabled())fauna();break;
-  case 2: commons::moving();crossing::draw();if(params[247])outposts::render();explorers();break;
-  case 3: titanBegin=count;if(params[252]||params[253])summits::draw();titanEnd=count;break;
+  case 0: if(h<210||wildlifeView::enabled()){Supple rig;bonds::draw();}afterPets=count;break;
+  case 1: if(h<210||wildlifeView::enabled()){Supple rig;fauna();}break;
+  case 2: commons::moving();crossing::draw();{Supple rig;if(params[247])outposts::render();explorers();}break;
+  case 3: titanBegin=count;if(params[252]||params[253]){Supple rig;summits::draw();}titanEnd=count;break;
   case 4: hollows::draw();rubble();seismic::render();spectacle::draw();break;
   case 5: if(h<=1200&&params[134]==6)weather::cyclone();break;
   case 6: if(h<=1200&&params[134]==5)weather::haboob();break;

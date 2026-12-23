@@ -194,6 +194,14 @@ console.log('L3 press, hold, idle, wheel speed and toggle off passed')
  tap(10);assert(step().boost);tap(10)
  assert(!step().boost)
  game.s.wings=false;game.s.jump=game.s.jv=0
+ // On foot the same button slams from a jump. A tap still toggles the run.
+ game.s.jump=.5;game.s.jv=2
+ for(let i=0;i<8;i++)assert(!step(10).fastDive,'jump slam too eager')
+ for(let i=0;i<14;i++)step(10)
+ assert(step(10).fastDive,'L3 hold must slam from a jump')
+ game.s.jump=game.s.jv=0;assert(!step(10).fastDive)
+ game.s.jump=.5;for(let i=0;i<40;i++)assert(!step(10).fastDive,'a held button must not slam the next jump')
+ game.s.jump=0;step();assert(!step().boost,'a slam must not latch the run')
  delete tool.spadeMode
  tool.handTorch=true;checkMode(3);delete tool.handTorch
  tool.torchTool=true;checkMode(7);delete tool.torchTool
@@ -439,7 +447,7 @@ function testRing(ship){
  const expected=commands.filter(i=>!i.dataset.action.startsWith('group')&&i.dataset[ship?'walk':'flight']===undefined)
  assert.equal(found.includes('roadster'),!ship)
  assert.equal(found.includes('submarine'),!ship)
- assert.equal(found.length,ship?55:56)
+ assert.equal(found.length,ship?56:57)
  assert(found.includes('fieldGuide')&&found.includes('equipment'))
  assert.deepEqual(found.sort(),expected.map(i=>i.dataset.action).sort())
  point(action(ship?'groupPilot':'groupWarp'));confirm()

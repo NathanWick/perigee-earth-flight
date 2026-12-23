@@ -5,7 +5,7 @@ V material(int m,int x,int y,int z){
  return rgb(colors[matOf(m)])*(.89f+.17f*rand1(seed(x,y)+U(z)*73));
 }
 void panel(V a,V b,V c,V d,V n,V color,float dist,int m=0){
- if(shadowPass?dot(sun,n)<=0:dot(eye-a,n)<=-guard)return;
+ if(shadowPass?!casters::active&&dot(sun,n)<=0:dot(eye-a,n)<=-guard)return;
  bool cut=m>=64;
  m=matOf(m);
  float k=sat(dot(n,sun)*.83f+.17f);

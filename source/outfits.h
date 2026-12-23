@@ -221,21 +221,4 @@ void body(int id,V o,V hip,V r,V u,V gaze,float pace){
  }
  if(!equipment::kit[equipment::Head])head(id,o-u*.014f,gaze,u,pace);
 }
-void limb(int id,V shoulder,V elbow,V hand,int k,V f,V r,V u){
- auto kit=expedition[id];V dark=rgb(kit.sole),shell=rgb(kit.shell),gold=rgb(kit.trim);
- V fabric=id==8||id==3?shell:rgb(kit.cloth);
- V side=r*k,down=norm(hand-elbow);
- rod(shoulder,elbow,.088f,.061f,k<0&&id==8?rgb(looks[id].skin):fabric,10);
- rod(mix(shoulder,elbow,.35f),mix(shoulder,elbow,.453f),.084f,.081f,dark,10);
- oval(elbow,{.068f,.069f,.07f},dark,7);
- rod(elbow,hand,.071f,.044f,shell,10);
- rod(mix(elbow,hand,.29f),mix(elbow,hand,.88f),.076f,.062f,dark,10);
- rod(mix(elbow,hand,.69f),mix(elbow,hand,.76f),.071f,.069f,gold,9);
- plate(mix(elbow,hand,.48f)+side*.06f,norm(cross(side,down))*.038f,down*.061f,side*.014f,fabric);
- oval(hand,{.066f,.055f,.077f},dark,8);
- for(int i=0;i<4;i++){
-  V d=hand+down*.046f+f*((i-1.5f)*.027f);
-  rod(d,d+down*(.052f-.004f*i)-side*.014f,.016f,.013f,i==3?gold:dark,6);
- }
-}
 }
