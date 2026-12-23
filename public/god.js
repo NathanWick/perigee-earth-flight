@@ -317,6 +317,7 @@ globalThis.godMode=(()=>{
   if(editing&&!wheel&&tool===7)rememberPower({tool,name:'Garden'})
   showLayout(wheel,i,n)
   $('dialCore').hidden=!wheel||layout!==0
+  if(wheel!=='eventTiles')$('dropUndo').hidden=true
   $('godBar').classList.toggle('dialOpen',!!wheel)
   if(wheel){
    const buttons=menuOpen?categories.map($):worldOpen?worldButtons.map($):Array.from($(wheel).children||[]).slice(0,n)
@@ -341,6 +342,7 @@ globalThis.godMode=(()=>{
   if(usingPad&&tool<6&&!wheel)help+=' · Hold LB + R dial'
   if(wheel)help=usingPad?'R Aim · A select · B back':'Arrows · Enter · Esc'
   if(wheel&&layout!==0)help=usingPad?'D-pad choose · A select · B back':layout===2?'1–'+n+' choose · Esc back':layout===4?'Click a command · Esc back':'Arrows · Enter · Esc'
+  if(wheel==='eventTiles'&&!usingPad&&layout!==4)help='Drag one onto the map, or '+(layout===2?'1–'+n:'Enter')+' to choose · Esc back'
   if(wheel)help+=usingPad?' · RB layout':' · M layout'
   if(usingPad&&editing&&!wheel){
    const zoom=' · LT / RT Zoom'
@@ -451,7 +453,7 @@ globalThis.godMode=(()=>{
   brushDial.clear()
   worldMenu(false)
   menuOpen=false;terrainOpen=browse;dwell=0
-  $('godTabs').hidden=true
+  $('godTabs').hidden=$('dropUndo').hidden=true
   if(tool===5||i===5){draft.length=0;dragging=null}
   tool=(i+brushes.length)%brushes.length;confirm=''
   globalThis.worldEvents?.setup(editing&&tool===6)
@@ -556,6 +558,7 @@ globalThis.godMode=(()=>{
  }
  function enter(site=null,map=false){
   if(pose||!started||!alpine.hydro())return
+  const inAir=!map&&!site&&aloft()
   globalThis.garden?.leave?.()
   if(map&&panel)openPanel('')
   const restricted=room||s.rover||s.riding||s.climb||s.swim||s.exitHop||fieldcraft.placing||fieldcraft.seated||
@@ -570,6 +573,7 @@ globalThis.godMode=(()=>{
    else notify(text)
    return
   }
+  if(!map)globalThis.sceneVeil?.take()
   areaStamp=null
   globalThis.eventAtlas?.open({go:visit,center:overlook})
   readOnly=!!restricted
@@ -584,18 +588,22 @@ globalThis.godMode=(()=>{
   footing={z:alpine.hydro().terrainLevel(...alpine.local(s)),feet:s.feet,jump:s.jump}
   h=Math.max(1,originView.h);goal=clamp(85,high,Math.max(map?1280:85,h*1.6))
   // The map keeps its flyover. God mode should be ready almost at once.
-  transition={type:'rise',time:0,length:map||site?1.9:.85,start:h}
+  perch=0
+  transition={type:'rise',time:0,length:map||site?1.9:.85,start:h,own:ownHands()}
+  // High enough up, the view is already a god's. Stay exactly there.
+  if(inAir)stay()
   experiment=site?.survey&&globalThis.fieldSession?site:null
   if(experiment){
    const trial=experiment.survey
    lat=HOME_LAT+trial.y/R;lon=HOME_LON+trial.x/(R*Math.cos(HOME_LAT));goal=trial.h
   }
-  root.hidden=false;document.body.classList.add('god-view')
+  root.hidden=false;root.classList.remove('leaving');document.body.classList.add('god-view')
   held.clear();undoIds.length=0;castOf.clear();manualSize=false
   if(experiment)select(0)
   else if(editing&&lastAction){
    hold(lastAction)
-   if(tool===6){framed='';goal=Math.max(goal,frameEvent())}
+   if(inAir)framed=frameKey()
+   else if(tool===6){framed='';goal=Math.max(goal,frameEvent())}
   }
   guide()
   if(experiment){
@@ -604,6 +612,46 @@ globalThis.godMode=(()=>{
   }
   readout(!editing?'':globalThis.fieldSession?'Sandbox · Temporary terrain edits':'Solo '+(s.body?titleOf(s.body):'Earth')+' · Changes save to this world',2400)
   return true
+ }
+ // From this height God mode opens around the player instead of rising.
+ const above=100
+ const aloft=()=>{const p=view(s);return p.h>=above&&p.h<4750&&(s.walk?!!s.wings||s.jump>=above:!s.landed)}
+ // Whether the player's own hands are in the picture, ready to change.
+ const ownHands=()=>!!s.walk&&!s.riding&&!s.rover&&!(typeof walkingThird==='function'?walkingThird():s.third)
+ // Aim the survey at the ground ahead so that its eye lands on the player's.
+ // Someone looking at the horizon is turned down just enough to see the land.
+ function stay(){
+  const m=alpine.hydro(),p=originView,eye=alpine.height(p)+p.h
+  heading=wrap(p.yaw);tilt=clamp(0,maxTilt,Math.PI/2-p.pitch)
+  // Follow the middle of the view down to the first ground it meets.
+  const slope=Math.tan(tilt),ground=v=>{
+   const shift=v*slope/R
+   lat=p.lat+shift*Math.cos(heading)
+   lon=wrap(p.lon+shift*Math.sin(heading)/Math.cos(HOME_LAT))
+   return m.terrainLevel(...alpine.local({lat,lon}))
+  }
+  let near=0,rise=4
+  while(rise<9000&&eye-rise>ground(rise)){near=rise;rise*=1.06}
+  for(let i=0;i<20;i++){const v=(near+rise)/2;if(eye-v>ground(v))near=v;else rise=v}
+  ground(rise)
+  // surveyView lowers the eye as it tilts. Undo that to find the zoom.
+  const drop=v=>v-Math.max(0,v-155)*(1-Math.cos(tilt))*(1-smooth(1800,4750,v))
+  let a=rise,b=rise*8
+  for(let i=0;i<40;i++){const v=(a+b)/2;if(drop(v)<rise)a=v;else b=v}
+  h=goal=b
+  perch=1;perched=[lat,lon,h,tilt,heading]
+  transition={type:'stay',time:0,length:1,own:ownHands()}
+ }
+ // The survey keeps its eye well clear of ridges. Someone who flew here is
+ // clear of them already, so that margin only returns once the view moves.
+ let perch=0,perched=[]
+ // One straight glide between the player's eye and the survey's.
+ function between(from,to,k){
+  const eye=p=>alpine.height(p)+p.h,z=mix(eye(from),eye(to),k),up=mix(from.h,to.h,k)
+  const p=earthSurvey.camera(mix(from.lat,to.lat,k),wrap(from.lon+wrap(to.lon-from.lon)*k),up,
+   from.yaw+wrap(to.yaw-from.yaw)*k,mix(from.pitch,to.pitch,k))
+  p.fov=mix(from.fov,to.fov,k);p.orbit=true;p.orbitLift=mix(from.orbitLift||0,to.orbitLift||0,k);p.anchor=z-up
+  return p
  }
  // Normal collision recovery preserves absolute altitude on small drops.
  // Here a single stroke may move the entire surface by kilometres. Resolve
@@ -617,12 +665,17 @@ globalThis.godMode=(()=>{
  function travel(exit){
   if(!pose||transition?.exit)return
   resetHold();closeSites();$('godPins').hidden=true
-  incoming=null
+  incoming=null;letGo()
   dragging=null;confirm='';held.clear()
   rebase()
   const target=view(s),distance=R*Math.hypot(lat-target.lat,wrap(lon-target.lon)*Math.cos(target.lat))
-  transition={type:'home',time:0,length:exit?(h<3000&&distance<3000?1.25:2.65):1.65,start:h,peak:clamp(h,high,Math.max(h,distance*.65)),
-   fromLat:pose.lat,fromLon:pose.lon,fromYaw:pose.yaw,fromPitch:pose.pitch,exit}
+  // A tilted survey orbits its target. Start from where its eye really is.
+  const eye=pose.orbit&&Number.isFinite(pose.anchor)&&h<4750?Math.max(1,pose.anchor+pose.h-alpine.hydro().terrainLevel(...alpine.local({lat:pose.lat,lon:pose.lon}))):h
+  transition={type:'home',time:0,length:exit?(h<3000&&distance<3000?1.25:2.65):1.65,start:eye,peak:clamp(eye,high,Math.max(eye,distance*.65)),
+   fromLat:pose.lat,fromLon:pose.lon,fromYaw:pose.yaw,fromPitch:pose.pitch,exit,own:exit&&editing&&ownHands()}
+  // Back to someone in the air close by, there is no need to look straight down.
+  if(exit&&aloft()&&distance<target.h*4)transition={...transition,direct:true,length:1.1,from:pose}
+  root.classList.toggle('leaving',!!exit)
   tilt=heading=0
   originView=target;goal=exit?Math.max(1,originView.h):85;manualSize=false
   readout(exit?'Returning to player · '+(usingPad?(typeof pad!=='undefined'?pad.legend('B'):'B'):'Esc')+' to skip':'Locating player',1700)
@@ -679,12 +732,14 @@ globalThis.godMode=(()=>{
   }
 
  }
- function finish(){
+ // The last picture stays up and dissolves, so the player's view never cuts in.
+ function finish(drawn=false){
+  if(pose)globalThis.sceneVeil?.take(340,drawn===true)
   $('godTarget').hidden=true;seen=[]
   if(experiment){$('basinMeter').hidden=true;experiment=null}
   nextBrush=brushShoulder=false
   resetHold();closeSites();$('godPins').hidden=true
-  root.hidden=true;document.body.classList.remove('god-view')
+  root.hidden=true;root.classList.remove('leaving');document.body.classList.remove('god-view')
   globalThis.eventAtlas?.close()
   incoming=null;impacts.clear();smoke.clear()
   pose=null;transition=null;dragging=null;held.clear();keys={}
@@ -794,6 +849,94 @@ globalThis.godMode=(()=>{
   const spot=events.suggest()
   if(spot)slide(spot.x,spot.y,spot.h)
  }
+ // Any disaster can be picked up by its icon, with a mouse or a finger, and
+ // dropped where it should happen. A tap on the icon still only chooses it.
+ let load=null
+ const ghost=$('dropGhost')
+ root.addEventListener('pointerdown',e=>{
+  const icon=e.target.closest?.('#eventTiles button,#eventIcon,#eventWatch'),events=globalThis.worldEvents
+  if(!icon||icon.disabled||e.button||load||!events||events.locked||!pose||transition||placesOpen||tool!==6)return
+  const i=icon.parentElement===$('eventTiles')?[...$('eventTiles').children].indexOf(icon):events.index
+  load={i,icon,id:e.pointerId,x:e.clientX,y:e.clientY,touch:e.pointerType!=='mouse',up:false,at:null,bad:''}
+ })
+ function carry(e){
+  if(load?.id!==e.pointerId)return
+  const events=globalThis.worldEvents
+  if(!load.up){
+   if(Math.hypot(e.clientX-load.x,e.clientY-load.y)<(load.touch?11:7))return
+   if(transition||events.locked)return letGo()
+   load.up=true;load.picking=events.picking
+   if(load.picking)events.highlight(load.i)
+   ghost.innerHTML=load.icon.querySelector('svg')?.outerHTML||''
+   ghost.hidden=false;root.classList.add('dropping')
+   try{load.icon.setPointerCapture(e.pointerId)}catch{}
+  }
+  e.preventDefault()
+  // A finger hides what it touches, so it carries the disaster above itself.
+  load.px=e.clientX;load.py=e.clientY-(load.touch?58:0)
+  ghost.style.transform='translate('+load.px+'px,'+load.py+'px) translate(-50%,-112%)'
+ }
+ // The map can move or zoom under a still pointer, so look again each frame.
+ function aimLoad(){
+  if(!load?.up)return
+  const r=load.icon.getBoundingClientRect(),home=load.px>r.left&&load.px<r.right&&load.py>r.top&&load.py<r.bottom
+  load.at=home?null:penPoint({clientX:load.px,clientY:load.py})||null
+  load.bad=load.at?globalThis.worldEvents.refusal(...load.at):''
+  ghost.classList.toggle('bad',!load.at||!!load.bad)
+ }
+ function letGo(){
+  if(load?.up){
+   ghost.hidden=true;root.classList.remove('dropping')
+   // The click that follows a drag is not a choice.
+   const icon=load.icon,stop=e=>{e.stopImmediatePropagation();e.preventDefault()}
+   icon.addEventListener('click',stop,{capture:true,once:true})
+   setTimeout(()=>icon.removeEventListener('click',stop,{capture:true}))
+  }
+  load=null
+ }
+ function drop(e){
+  if(load?.id!==e.pointerId)return
+  if(!load.up)return letGo()
+  carry(e);aimLoad()
+  const {at,i,picking}=load,events=globalThis.worldEvents
+  letGo()
+  if(!at||transition||tool!==6)return
+  if(picking)events.select(i)
+  const planned=events.planning,name=events.options()[i],done=planned?events.add(at,readout):events.cast(at,readout)
+  if(done){
+   globalThis.divine?.cast(name)
+   readout(planned?'Added number '+events.planning:name+(usingPad?' · Y to undo':' · Z to undo'),1400)
+  }
+  // The icons stay out for the next one, with a way to take this one back.
+  if(picking){framed=frameKey();events.browse();$('dropUndo').hidden=!undoable()}
+ }
+ const undoable=()=>!!undoIds.length||!!globalThis.worldEvents?.quick||!!globalThis.worldEvents?.planning
+ $('dropUndo').onclick=()=>{
+  const events=globalThis.worldEvents
+  if(!events?.picking)return
+  events.select(events.index);undo();framed=frameKey();events.browse()
+  $('dropUndo').hidden=!undoable()
+ }
+ window.addEventListener('pointermove',carry,{capture:true,passive:false})
+ window.addEventListener('pointerup',drop,true)
+ window.addEventListener('pointercancel',e=>{if(load?.id===e.pointerId)letGo()},true)
+ // What it would reach if it were dropped here.
+ function drawLoad(project){
+  if(!load?.at)return
+  const at=project(...load.at)
+  if(!at)return
+  const px=W/innerWidth,r=Math.max(10*px,globalThis.worldEvents.radius*at[2]),tint=load.bad?'#ff9c86':'#ffd78c'
+  ctx.save()
+  ctx.beginPath();ctx.arc(at[0],at[1],r,0,Math.PI*2)
+  ctx.fillStyle=load.bad?'#ff6c5426':'#ff982b2e';ctx.fill();ctx.lineWidth=2.5*px;ctx.strokeStyle=tint;ctx.stroke()
+  ctx.beginPath();ctx.arc(at[0],at[1],3.5*px,0,Math.PI*2);ctx.fillStyle=tint;ctx.fill()
+  const text=load.bad||'Drop here'
+  ctx.font='600 '+13*px+'px Space, system-ui';ctx.textAlign='center';ctx.textBaseline='middle'
+  const w=ctx.measureText(text).width+22*px,y=at[1]+22*px
+  ctx.fillStyle='#071c2be6';ctx.beginPath();ctx.roundRect(at[0]-w/2,y-12*px,w,24*px,12*px);ctx.fill()
+  ctx.fillStyle=tint;ctx.fillText(text,at[0],y+.5*px)
+  ctx.restore()
+ }
  // Back from the pin returns to where the player was aiming.
  function unpin(){
   if(!globalThis.worldEvents?.back())return false
@@ -832,6 +975,7 @@ globalThis.godMode=(()=>{
  function visit(e){
   if(transition||incoming||placesOpen)return
   resetHold();held.clear();dragging=null;confirm=''
+  globalThis.sceneVeil?.take(420)
   lat=HOME_LAT+e.y/R;lon=wrap(HOME_LON+e.x/(R*Math.cos(HOME_LAT)))
   tilt=heading=0
   scale(clamp(420,high,Math.max(3.2*(e.r||0),e.to?2.6*Math.hypot(e.to[0]-e.x,e.to[1]-e.y):0)))
@@ -856,7 +1000,7 @@ globalThis.godMode=(()=>{
    while(radius<(tool===5?sizes.indexOf(12000):sizes.length-1)&&Math.sqrt(sizes[radius]*sizes[radius+1])<h*(tool===5?.018:.11))radius++
   }
   const r=tool===7?.55:tool===6?(globalThis.worldEvents?.locked?3:globalThis.worldEvents?.radius||0):sizes[step()]
-  ring.hidden=!ready||!editing||tool===6&&!!globalThis.worldEvents?.locked||placesOpen||!!dial()
+  ring.hidden=!ready||!editing||tool===6&&!!globalThis.worldEvents?.locked||placesOpen||!!dial()||!!load?.up
   // Match a chart-metre disc to the projected planet as Earth curves away.
   const k=2*r*innerHeight/((pose.h+(pose.orbitLift||0))*pose.fov)*Math.sin(pose.pitch)
   ring.style.height=ring.style.width=k+'px'
@@ -868,7 +1012,7 @@ globalThis.godMode=(()=>{
   $('godRadius').textContent=tool===5?'Width '+unitLabel(2*r):'Radius '+unitLabel(r)
   $('godFlow').disabled=!ready||draft.length<2||!!incoming
   if(tool<6&&!dial())showDialCenter($('godApply'),$('godTools').children[tool],tool===5?'Add point':tool===2&&forge.mapGrade.picking?'Sample':confirm?'Confirm':brushes[tool][0])
-  $('eventUndo').hidden=!undoIds.length&&!globalThis.worldEvents?.quick&&!globalThis.worldEvents?.planning
+  $('eventUndo').hidden=!undoable()
   $('godApply').classList.toggle('confirm',!!confirm)
   $('godApply').disabled=!ready||!!incoming
   $('godSmall').disabled=!ready||step()<=smallest()
@@ -878,7 +1022,7 @@ globalThis.godMode=(()=>{
  // Orbit the brush, keeping its chart address fixed for edits and travel.
  // Blend from the local tangent plane to a great-circle offset at altitude.
  function surveyView(yaw,pitch){
-  if(transition||!tilt)return earthSurvey.camera(lat,lon,h,yaw,pitch)
+  if(transition&&transition.type!=='stay'||!tilt)return earthSurvey.camera(lat,lon,h,yaw,pitch)
   const t=Math.asin(Math.sin(tilt)/(1+h/R)),sin=Math.sin(yaw),cos=Math.cos(yaw)
   // At valley scale, orbit the target instead of trucking the camera
   // kilometres backwards when tilting. Keep the close inspection height
@@ -906,7 +1050,7 @@ globalThis.godMode=(()=>{
    for(let k=1;k<=steps;k++){
     const f=k/steps
     const dz=m.terrainLevel(x+f*(u-x),y+f*(v-y))-base
-    lift=Math.max(lift,dz/f+Math.min(.55*rise,Math.max(3,.22*rise))-rise)
+    lift=Math.max(lift,dz/f+(1-perch)*Math.min(.55*rise,Math.max(3,.22*rise))-rise)
    }
    lift*=smooth(4750,3000,h)
    if(lift)pitch+=Math.sign(t)*(Math.atan2(rise+lift,span)-Math.atan2(rise,span))
@@ -921,11 +1065,12 @@ globalThis.godMode=(()=>{
  }
  function frame(dt,waterSeconds=dt){
   if(!pose||document.hidden)return
-  let pitch=Math.PI/2,yaw=0,eyes=0
+  let pitch=Math.PI/2,yaw=0,eyes=0,home=false
   const logMix=(a,b,t)=>Math.exp(mix(Math.log(a),Math.log(b),t))
   if(transition){
    const a=transition,t=Math.min(1,(a.time+=dt)/a.length)
-   if(a.type==='rise'){
+   if(a.type==='stay')yaw=heading
+   else if(a.type==='rise'){
     eyes=1-smooth(0,.66,t);yaw=wrap(originView.yaw)*(1-smooth(.22,1,t))
     pitch=mix(Math.PI/2,originView.pitch,eyes)
     h=logMix(a.start,goal,smooth(0,1,t))
@@ -943,8 +1088,8 @@ globalThis.godMode=(()=>{
     }
    }
    if(t>=1){
-    if(a.exit)return finish()
-    transition=null
+    if(a.exit)home=true
+    else transition=null
     if(a.type==='rise'&&experiment&&!alpine.hydro().regionCover(experiment.survey.x,experiment.survey.y)){
      const {x,y,r}=experiment.survey
      experiment.prepare?.(forge.godEdit)
@@ -985,6 +1130,12 @@ globalThis.godMode=(()=>{
   }
   for(const [id,fx] of impacts)if(effectTime()-fx.start>(fx.tool===4?2.3:1.12))impacts.delete(id)
   pose=surveyView(yaw,pitch)
+  if(transition?.type==='stay'){
+   pose.orbitLift||=0
+   pose.anchor=alpine.hydro().terrainLevel(...alpine.local({lat,lon}))+pose.orbitLift
+   pose=between(originView,pose,smooth(0,1,transition.time/transition.length))
+  }else if(transition?.from)pose=between(transition.from,originView,smooth(0,1,transition.time/transition.length))
+  if(perch&&(perch<1||[lat,lon,h,tilt,heading].some((v,i)=>v!==perched[i])))perch=Math.max(0,perch-dt*.8)
   pose.godSurvey=true
   if(clouds&&pose.surveyWeather&&!(typeof trials!=='undefined'&&trials.noClouds)){
    pose.noClouds=false
@@ -996,10 +1147,10 @@ globalThis.godMode=(()=>{
   }
   pose.blendScale=alpine.hydro().regionDetail?.(...alpine.local(pose))||1
   pose.fov=mix(pose.fov,originView.fov,eyes)
-  if(eyes&&Number.isFinite(originView.feet))pose.anchor=mix(alpine.height(pose),originView.feet,eyes)
+  if(eyes&&Number.isFinite(originView.feet)&&!transition?.from)pose.anchor=mix(alpine.height(pose),originView.feet,eyes)
   // A planetary view must not wake every stored river tile on Earth.
   alpine.flowStep(waterSeconds,h<8200*pose.blendScale?pose:s)
-  if(pose.orbit)pose.anchor=alpine.hydro().terrainLevel(...alpine.local({lat,lon}))+pose.orbitLift
+  if(pose.orbit&&transition?.type!=='stay'&&!transition?.from)pose.anchor=alpine.hydro().terrainLevel(...alpine.local({lat,lon}))+pose.orbitLift
   // Pass the real eye in chart metres to both the depth-tested suit
   // and the sight fan. Survey camera pan and tilt never move the player.
   if(s.walk&&h<155&&eyes<.72&&!s.rover){
@@ -1010,8 +1161,10 @@ globalThis.godMode=(()=>{
    }
   }
   globalThis.divine?.begin()
+  aimLoad()
   draw();present()
   globalThis.divine?.end()
+  if(home)finish(true)
  }
  function padInput(edge,btn,x,y,dt,turn=0,look=0){
   if(!usingPad){usingPad=true;guide()}
@@ -1194,7 +1347,7 @@ globalThis.godMode=(()=>{
   e.preventDefault();e.stopImmediatePropagation()
   if(e.deltaY)zoomBy(clamp(-.55,.55,e.deltaY*(e.deltaMode?.06:.003)))
  },{capture:true,passive:false})
- function releaseInput(){held.clear();dragging=null;resetHold()}
+ function releaseInput(){letGo();held.clear();dragging=null;resetHold()}
  window.addEventListener('blur',releaseInput)
  $('godSettings').onclick=()=>toggleMenu()
  window.addEventListener('keydown',e=>{
@@ -1218,7 +1371,9 @@ globalThis.godMode=(()=>{
   if(editing&&!placesOpen&&k==='KeyM'){
    e.preventDefault();if(!e.repeat)switchLayout();return
   }
+  if(load?.up&&k==='Escape'){e.preventDefault();letGo();return}
   if(dial()&&!placesOpen){
+   if(k==='KeyZ'&&!$('dropUndo').hidden){e.preventDefault();if(!e.repeat)$('dropUndo').onclick();return}
    if(layout===2&&/^Digit[1-9]$/.test(k)){
     e.preventDefault()
     const j=Number(k.slice(-1))-1
@@ -1676,8 +1831,20 @@ globalThis.godMode=(()=>{
   }
   ctx.restore()
  }
+ // The player's own hands become a god's on the way in, and turn back on the
+ // way out. Where no hands were in view, a god's rise from below instead.
+ function showHands(p){
+  const hands=globalThis.divine
+  if(!hands)return
+  const a=transition,t=a?Math.min(1,a.time/a.length):1
+  const form=!a?.own?1:a.exit?1-smooth(.12,.92,t):smooth(.04,.96,t)
+  const away=!editing||placesOpen||tool===6&&!!globalThis.worldEvents?.locked||!!a?.exit&&!a.own
+  hands.draw(p,tool===6?globalThis.worldEvents?.options()[globalThis.worldEvents.index]:brushes[tool][0],tilt,{form,away,rest:!!dial()&&!a,flying:!!s.wings})
+ }
  function overlay(p,alpha){
-  if(!pose||!p.basis||transition)return
+  if(!pose||!p.basis)return
+  showHands(p)
+  if(transition)return
   const m=alpine.hydro()
   if(!m)return
   const [ox,oy]=alpine.local(p),axis=chartWidth(),scale=R*Math.cos(HOME_LAT)
@@ -1697,7 +1864,6 @@ globalThis.godMode=(()=>{
   if(editing&&tool<3&&!dial()&&!placesOpen&&!incoming&&!(tool===2&&forge.mapGrade.picking)){
    globalThis.instruments?.mapPreview?.(m,...center(),sizes[step()],44+tool,tool===2?forge.mapGrade.cm:null,project)
   }
-  if(editing&&!dial()&&!placesOpen&&!(tool===6&&globalThis.worldEvents?.locked))globalThis.divine?.draw(p,tool===6?globalThis.worldEvents?.options()[index()]:brushes[tool][0],tilt)
   if(!editing&&!p.body)globalThis.highways?.overlay(ctx,project,ox,oy,p,W,H)
   const looking=reveal&&!placesOpen&&!(editing&&tool===6&&globalThis.worldEvents?.locked)&&$('playHere').hidden
   $('godTarget').hidden=!looking
@@ -1710,6 +1876,7 @@ globalThis.godMode=(()=>{
   if(showSight)drawSight(p,ox,oy,axis,here,project)
   showRoute(project)
   if(editing&&(tool===6||globalThis.worldEvents?.planning))globalThis.worldEvents?.marker(project,...center())
+  drawLoad(project)
   globalThis.eventAtlas?.marks(ctx,project,W/innerWidth)
   if(!incoming&&!impacts.size&&!smoke.size)return
   ctx.save()

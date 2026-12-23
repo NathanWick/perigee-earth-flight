@@ -1703,6 +1703,7 @@ async function buildRenderer(gl,fixedResolution=false){
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
  gl.useProgram(life.prog);gl.uniform1i(gl.getUniformLocation(life.prog,'life'),6)
+ let effects=null
  let scale=1,last=0,cost=16,index=0,stalls=0,priorLevel=-1
  function render(p,w,h,showHull){
   const now=performance.now(),elapsed=now-last,level=earthBoot.state.level
@@ -1870,6 +1871,8 @@ async function buildRenderer(gl,fixedResolution=false){
   // distant plumes against the globe before clearing depth for the ship.
   const banks=globalThis.atmosphere?.layer?.(p,width,height)
   if(banks)for(const b of banks)if(!showHull||b.inverse<1/53)composite(b.canvas,b.inverse)
+  // Blasts and fires last, as on the ground, so no cloud deck hides them.
+  if(globalThis.farEffects&&!p.body)(effects??=farEffects.pass(gl,mobile)).draw(p,width,height)
   if(showHull){
    gl.clear(gl.DEPTH_BUFFER_BIT);set(hull,true)
    gl.uniform2f(hull.loc.drive,p.walk?Math.PI/2:p.nozzle||0,p.walk?0:p.burn||0)
