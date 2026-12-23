@@ -14,6 +14,8 @@ In a disposable world, place a Roost ladder on flat ground. Approach from the lo
 
 Run `node source/test-suit-space.mjs` and `node source/test-slam.mjs`. In a disposable world, take off with a tool in hand and climb past 320 m, 6 km and 8 km in first person, then in third. The arms and tool should stay solid through each change of view. Repeat with the torch lit, in fast level flight, and on a suit trip to the Moon. Fast dive from orbit and time the fall. It should land within 20 seconds in the same view.
 
+Then hold L3, or Shift + X, during a jump and during a long fall. Each should slam straight down without switching to flight. Letting go partway should continue the fall, and a quick L3 tap should only toggle the run.
+
 ## Vehicles, timber and animals
 
 `node source/test-bodies.mjs` trips, tips and rights a truck, rams one truck with another and checks that momentum is conserved. It then uses the real engine to hit a loose log and a joined wall, reload a world with a truck parked against that wall, stop a thrown log and drive off with one on the roof. It prints the cost of driving beside 200 logs.

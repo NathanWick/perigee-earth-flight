@@ -593,7 +593,7 @@ const fieldcraft=(()=>{
   if(!forge.campEdit(hit.i,hit.j,[8,hit.layer,hit.rock?0:1],234))return
   globalThis.instruments?.hit(hit.point,hit.rock?4:5)
   if(hit.rock)debris={a:hit.x-.5,b:hit.y-.5,z:hit.point[2],kind:2,time:s.time}
-  sound(hit.rock?470:180,.16,.07)
+  if(audio)trailSound(hit.rock?'shatter':'chop',hit.rock?1.08:1.3)
   brush=tree=null
  }
  // A material is sampled at the first solid intersection. Refine the
@@ -669,7 +669,6 @@ const fieldcraft=(()=>{
    if(forge.mineFace(t)){
     debris={a:t.i-.5,b:t.j-.5,z:t.z,kind:Math.min(3,t.id),time:s.time}
     globalThis.instruments?.hit([t.i,t.j,t.z],t.id)
-    sound([0,675,485,1110,320][t.id]||240,.17,.095)
    }
    return
   }
@@ -680,7 +679,11 @@ const fieldcraft=(()=>{
   if(!forge.campEdit(a,b,0,hits>=3?55:57+hits,extraction))return
   debris={a,b,z,kind,time:s.time}
   globalThis.instruments?.hit([a+.5,b+.5,z],kind)
-  sound(([0,895,630,1380][kind]||930)*(hits>=3?.52:1-hits*.075),.22,.085);sound(156,.14,.06)
+  // Copper, iron and quartz ring at different pitches. The third blow frees it.
+  if(audio){
+   trailSound('ore',[1,1,.84,1.22][kind]||1)
+   if(hits>=3)trailSound('shatter',1.12)
+  }
   let gem
   if(hits>=3){
    const source=[scope(),'outcrop',a,b].join('/')

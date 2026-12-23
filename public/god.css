@@ -65,6 +65,8 @@ body.god-view #hud,body.god-view #shade,body.god-view #station,body.god-view #ge
 #godPlayer.surround{width:26px;height:26px;border-width:2px;background:transparent;pointer-events:none}
 #godPlayer{position:absolute;transform:translate(-50%,-50%);width:19px;height:19px;border-radius:50%;border:3px solid #7dfdd8;background:#052435;box-shadow:0 1px 5px #012530}
 #godPins{z-index:1}
+#godView #divineArms{position:absolute;left:0;bottom:0;width:100%;height:78%;pointer-events:none;z-index:0}
+#godView #divineArms[hidden]{display:none}
 #godHeading,#godBar,#godScale,#basinMeter,#godMessage{z-index:2}
 #godView #godSites{z-index:3}
 #godView #siteChoices button{width:100%;margin:0}
