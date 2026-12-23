@@ -483,6 +483,7 @@ float guard=0;
 // Contact fitting needs the far flank and the off-screen feet too.
 bool completeRig=false;
 bool quick=false,compact=false;
+#include "grove-parts.h"
 #include "walk-trees.h"
 bool riderBounds=false;
 // A retained forest contains complete trees on all sides of the eye.
@@ -1897,11 +1898,11 @@ void forestScene(int allowance=groveBudget){
  if(planet::barren())return;
  const int groveStart=count;
  winter::TreeLights decorations(cachedGrove&&!gpu?261000:allowance);
- raceway::markers();
- if(!shadowPass&&interaction::recording)interaction::scene[0].begin();
+ if(grovePart::part<1)raceway::markers();
+ if(!shadowPass&&interaction::recording)interaction::scene[interaction::page(1)].begin();
  if(!regions::cleared(X,Y,1205))woodland::draw(allowance);
- if(!params[131]){pine(-6.18f,11.8f,7.42f,12);pine(6.18f,11.8f,7.42f,24);}
- for(int i=0;i<int(sizeof(trees)/sizeof(Fir));i++)pine(trees[i].x,trees[i].y,trees[i].h,hash(i*991));
+ if(!params[131]&&grovePart::part<1){pine(-6.18f,11.8f,7.42f,12);pine(6.18f,11.8f,7.42f,24);}
+ for(int i=0;i<int(sizeof(trees)/sizeof(Fir));i++)if(grovePart::owns(4*i,0))pine(trees[i].x,trees[i].y,trees[i].h,hash(i*991));
  float reach=treeReach()+15;
  if(regions::cleared(X,Y,reach+16))return;
  int cx=fl(X/19),cy=fl(Y/19);
@@ -1909,6 +1910,7 @@ void forestScene(int allowance=groveBudget){
  // Near rings have first claim on the frame, independent of compass
  // heading. Keep room for ground cover, moving objects and water.
  auto plot=[&](int i,int j){
+  if(!grovePart::owns(2*i,2*j))return;
   float dx=i*19+9.5f-X,dy=j*19+9.5f-Y;
   float radial=dx*dx+dy*dy;
   if(radial>reach*reach)return;

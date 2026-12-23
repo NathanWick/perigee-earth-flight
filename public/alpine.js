@@ -1255,8 +1255,10 @@ const alpine=(()=>{
   }
   // Split the outer terrain from the metre-scale work area. Each
   // retained range keeps the pose in which its vertices were emitted.
-  const farSpans=m.terrainBands?new Int32Array(m.memory.buffer,m.terrainBands(),4):null
-  const layers=Array.from({length:farSpans?8:6},()=>makeBuffer()),dynamic=makeBuffer(),vehicle=makeBuffer(true)
+  // Two distant terrain rings, then the forest parts after the first.
+  const extra=m.terrainBands?2+(m.forestParts?.()??1)-1:0
+  const farSpans=extra?new Int32Array(m.memory.buffer,m.terrainBands(),2*extra):null
+  const layers=Array.from({length:6+extra},()=>makeBuffer()),dynamic=makeBuffer(),vehicle=makeBuffer(true)
   gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,immediate)
   function upload(layer,start,size){
    layer.size=size;layer.unique=0
@@ -1513,7 +1515,7 @@ const alpine=(()=>{
    // The phone reads actual cached draw ranges. No second weld or GPU readback.
    if(globalThis.fieldPhone?.active)fieldPhone.geometry(layers,spans,farSpans,dynamic.size)
    function drawLayer(index){
-    const obj=layers[index],i=index<6?index:1
+    const obj=layers[index],i=index<6?index:index<8?1:4
     if(!obj.size)return
     gl.uniform1i(pass,i===5?3:i===4?6:1)
     gl.bindVertexArray(obj.array)
@@ -1531,7 +1533,7 @@ const alpine=(()=>{
     for(const i of drawOrder){
      if(markSoil&&i===1)markLand(true)
      drawLayer(i)
-     if(i===4)drawForest(scale)
+     if(i===4){for(let k=8;k<layers.length;k++)drawLayer(k);drawForest(scale)}
      if(i===1&&farSpans){drawLayer(6);drawLayer(7)}
      if(markSoil&&i===1)markLand(false)
     }
@@ -1650,7 +1652,23 @@ const alpine=(()=>{
    gl.bindVertexArray(vao);gl.depthMask(true);gl.disable(gl.BLEND)
    gl.uniform1i(pass,0)
   }
+  // Survey the ground ahead of the camera after a light frame, so the next
+  // terrain refresh finds its samples ready. A busy frame gets no extra work.
+  const travel={x:0,y:0,h:0,t:0,east:0,north:0,rise:0}
+  function surveyAhead(x,y,h,began){
+   const now=performance.now(),dt=(now-travel.t)/1000
+   const dx=x-travel.x,dy=y-travel.y,dh=h-travel.h
+   Object.assign(travel,{x,y,h,t:now})
+   // Skip the first frame, a pause, and any jump across the map.
+   if(!m.warmTerrain||dt<=0||dt>.25||Math.hypot(dx,dy,dh)>4000*dt)return
+   const k=Math.min(1,dt*6)
+   travel.east+=(dx/dt-travel.east)*k;travel.north+=(dy/dt-travel.north)*k;travel.rise+=(dh/dt-travel.rise)*k
+   if(now-began>7)return
+   const end=now+2
+   while(performance.now()<end&&m.warmTerrain(48,travel.east,travel.north,travel.rise)>0);
+  }
   return (w,h,p,x,y,layer,soil)=>{
+   const began=performance.now()
    overhead.active=false
    if(gl.isContextLost())return false
    if(tuning)gl.uniform4fv(tuning,p.tune||[0,0,0,0])
@@ -1734,11 +1752,12 @@ const alpine=(()=>{
     markLand(false)
    }
    if(ground){
-    if(spans[8]>=0)picked=-1
+    if(spans[8]>=0||farSpans?.some((v,i)=>i>3&&!(i&1)&&v>=0))picked=-1
     overheadPage(w,h,p)
     drawGround(x,y,count,w,h,air,chartScale(p),soil)
     drawMist(layer)
     if(overhead.active)finishPage(w,h)
+    surveyAhead(x,y,p.h,began)
     return !gl.isContextLost()&&gl.drawingBufferWidth===w&&gl.drawingBufferHeight===h
    }
    if(page)page.valid=false
