@@ -1840,7 +1840,7 @@ const landingSpeed=(()=>{
   release(){if(timer===null)return false;close();open();return true}}
 })()
 async function full(){
- const page=(globalThis.voyage?.page||window).document
+ const page=(globalThis.voyage?.page||globalThis).document
  try{if(page.fullscreenElement)await page.exitFullscreen();else await page.documentElement.requestFullscreen()}catch{notify('Fullscreen unavailable')}
 }
 $('menuBack').onclick=()=>{if(!playMenu.back())menu(false)}

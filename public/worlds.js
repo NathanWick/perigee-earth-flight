@@ -211,7 +211,7 @@ globalThis.worlds=(()=>{
  }
  function go(id){
   vault.select(id);switching=true;clearTimeout(timer)
-  status('Opening world…');(globalThis.voyage?.page||window).location.reload()
+  status('Opening world…');(globalThis.voyage?.page||globalThis).location.reload()
  }
  async function run(fn){
   if(busy||!solo())return
@@ -262,10 +262,10 @@ globalThis.worlds=(()=>{
  by('worldDev').onclick=()=>run(async()=>{
   if(!globalThis.devWorld)await save()
   const url=new URL(location.href);url.searchParams.set('dev','1');url.searchParams.delete('sandbox')
-  switching=true;(globalThis.voyage?.page||window).location.assign(url)
+  switching=true;(globalThis.voyage?.page||globalThis).location.assign(url)
  })
  by('exitDev').onclick=()=>{
-  const url=new URL(location.href);url.searchParams.delete('dev');switching=true;(globalThis.voyage?.page||window).location.assign(url)
+  const url=new URL(location.href);url.searchParams.delete('dev');switching=true;(globalThis.voyage?.page||globalThis).location.assign(url)
  }
  by('worldConfirm').onclick=()=>run(async()=>{
   if(mode==='delete'){await vault.remove(deleting.id,deleting.revision);await show();status('World deleted.');return}
@@ -304,7 +304,7 @@ globalThis.worlds=(()=>{
   try{
    await save()
    switching=true
-   ;(globalThis.voyage?.page||window).location.assign(url)
+   ;(globalThis.voyage?.page||globalThis).location.assign(url)
   }catch(e){busy=false;switching=false;report(e)}
  }
  // Rebuild the renderer once per interplanetary arrival. Wait for the
@@ -317,7 +317,7 @@ globalThis.worlds=(()=>{
    await pending
    vault.carry()
    if(intent)sessionStorage.setItem('perigee.arrival',JSON.stringify([vault.current.id,s.body,intent]))
-   ;(globalThis.voyage?.page||window).location.reload()
+   ;(globalThis.voyage?.page||globalThis).location.reload()
   }catch(e){switching=false;report(e)}
  }
  // A trip loads its planet in a second page (voyage.js). Save the arrival

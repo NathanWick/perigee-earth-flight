@@ -295,7 +295,7 @@ globalThis.fixDesk=(()=>{
   say('Saving, then loading the new build…')
   try{
    if(globalThis.gameUpdate?.refresh)await gameUpdate.refresh()
-   else{await worlds.keep();(globalThis.voyage?.page||window).location.reload()}
+   else{await worlds.keep();(globalThis.voyage?.page||globalThis).location.reload()}
   }catch(e){say(e?.message||'The world didn’t save, so nothing was reloaded.',true)}
  }
  function aim(a,quietly=false){

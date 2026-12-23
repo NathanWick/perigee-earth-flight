@@ -54,7 +54,7 @@ const earthBoot=(()=>{
   if(performance.now()-pulse>22000)fail(Error('No progress for 22 seconds'))
  },1000)
  if(!lab){
-  el('retry').onclick=el('retryMaps').onclick=()=>(globalThis.voyage?.page||window).location.reload()
+  el('retry').onclick=el('retryMaps').onclick=()=>(globalThis.voyage?.page||globalThis).location.reload()
   el('dismissMaps').onclick=()=>el('mapFault').hidden=true
   // The host adds its own analytics script. An ad blocker stopping that
   // one must not stop the game, so only our own files count.

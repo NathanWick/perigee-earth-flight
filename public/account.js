@@ -232,7 +232,7 @@ globalThis.account=(()=>{
     if(at&&(await worldVault.list()).some(w=>w.id===at.world))worldVault.select(at.world)
     else setLink(undefined)
    }
-   leaving=true;(globalThis.voyage?.page||window).location.reload();return
+   leaving=true;(globalThis.voyage?.page||globalThis).location.reload();return
   }
   revision=0
   if(!shared){await worlds.keep();setLink({world:worldVault.current.id,revision:0,local:0})}
