@@ -242,7 +242,7 @@ const trail=(()=>{
  function foxInReach(wanted){
   if(!enabled()||!m||s.exitHop||typeof companions==='undefined'||!companions.foxCall||
     typeof fieldcraft!=='undefined'&&fieldcraft.placing)return
-  const [x,y]=alpine.local(s),z=c[21]+1.72+(s.jump||0)
+  const [x,y]=alpine.local(s),z=c[21]+1.72+(s.jump||0)-(s.crouch||0)
   let best=Infinity,hit
   function check(id,u,v,h,k){
    if(wanted!=null&&id!==wanted)return
@@ -735,7 +735,7 @@ const trail=(()=>{
   for(let i=0;i<3;i++){const j=index*3+i;gestures[j]+=(+(wave&&i===1)-gestures[j])*(1-Math.exp(-dt*7))}
  }
  function think(o,item,x,y,dt,index){
-  const d=distance(o,x,y),src={x,y,z:c[21]+1.72+(s.jump||0)}
+  const d=distance(o,x,y),src={x,y,z:c[21]+1.72+(s.jump||0)-(s.crouch||0)}
   if(state.hand===4&&enabled()&&!panel&&d<32&&d>.35){
    const v=[o.x-x,o.y-y,o.z+1.18-src.z],ray=[c[13],c[14],c[15]],along=dot(v,ray)
    const aimed=along>0&&length3(add(v,ray,-along))<.76+d*.018&&sees(o,src,d)
@@ -1520,7 +1520,7 @@ const trail=(()=>{
  function bodyAim(x,y,angle=slashAngle()){
   const loose=globalThis.fieldItems?.groundBodies?.()||[]
   if(!bodies.length&&!loose.length)return
-  const ray=[c[13],c[14],c[15]],z=c[21]+1.72+(s.jump||0)
+  const ray=[c[13],c[14],c[15]],z=c[21]+1.72+(s.jump||0)-(s.crouch||0)
   let best=3.35,b,exact
   for(const o of bodies.concat(loose)){
    if(o.kind||o.patient||distance(o,x,y)>3.35+o.scale)continue
@@ -1559,7 +1559,7 @@ const trail=(()=>{
  }
  function shoot(){
   if(!enabled()||!m)return false
-  const [x,y]=alpine.local(s),z=c[21]+1.72+(s.jump||0)
+  const [x,y]=alpine.local(s),z=c[21]+1.72+(s.jump||0)-(s.crouch||0)
   const ray=[c[13],c[14],c[15]]
   let best=181,victim,part
   for(const o of combatants()){
@@ -1593,7 +1593,7 @@ const trail=(()=>{
  // that case the contact is the near flank at the height of the blade.
  const personKey=o=>1+roster.findIndex(p=>p.id===o.id)
  function bladePoint(o,x,y){
-  const z=c[21]+1.72+(s.jump||0),ray=[c[13],c[14],c[15]]
+  const z=c[21]+1.72+(s.jump||0)-(s.crouch||0),ray=[c[13],c[14],c[15]]
   const k=o.kind?1:Math.max(.12,o.k||1),a=o.renderYaw??o.a??o.facing??0
   const u=Math.cos(a),v=Math.sin(a),hit=regionHit(o,x,y,z,ray)
   const dx=x-o.x,dy=y-o.y,d=Math.hypot(dx,dy)||1
@@ -1618,7 +1618,7 @@ const trail=(()=>{
    best=score;victim=o
   }
   const hit=bodyAim(x,y)
-  if(hit&&(!victim||hit.d<(regionHit(victim,x,y,c[21]+1.72+(s.jump||0),[c[13],c[14],c[15]])?.d??Infinity))){
+  if(hit&&(!victim||hit.d<(regionHit(victim,x,y,c[21]+1.72+(s.jump||0)-(s.crouch||0),[c[13],c[14],c[15]])?.d??Infinity))){
    const {b,cut}=hit
    if(online())liveWorld.post([2,0,b.id,b.type,b.x,b.y,0,2,...cut])
    else strikeBody(b,cut)
@@ -1647,7 +1647,7 @@ const trail=(()=>{
   if(o.ref&&!canHit(o.ref))return
   if((down.get(o.id)??-Infinity)>clock-age)return
   o=o.ref?o:o.kind?actors.find(v=>v.id===o.id)||o:readAnimals(o.id)[0]||o
-  const [x,y]=alpine.local(s),src={x,y,z:c[21]+1.72}
+  const [x,y]=alpine.local(s),src={x,y,z:c[21]+1.72-(s.crouch||0)}
   if(cut&&!rifle){
    const key=o.kind?personKey(o):o.ref?.id||o.ref?.cutKey||o.id
    rememberCut(key,+!!o.kind,cut,age)
@@ -2036,7 +2036,7 @@ const trail=(()=>{
   return true
  }
  function inSight(o,x,y){
-  const eye=c[21]+1.72+(s.jump||0)
+  const eye=c[21]+1.72+(s.jump||0)-(s.crouch||0)
   const dx=o.x-x,dy=o.y-y,dz=o.z-eye,d=Math.hypot(dx,dy,dz)
   let visible=d<=15&&d>.3&&(dx*c[13]+dy*c[14]+dz*c[15])>d*.936
   for(let i=.45;visible&&i<d-.3;i+=.4){

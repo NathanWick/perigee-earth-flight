@@ -1,6 +1,10 @@
 # No Man’s Craft
 
-## Start here · Build 252
+## Start here · Build 257
+
+- B / Circle, C and the touch Crouch button call `crouch()` in `public/expedition.js`. `s.ducking` is the choice and `s.crouch` the eased drop in metres (`crouchStep` in `public/universe.js`). The eye is `1.72+(s.jump||0)-(s.crouch||0)` everywhere: use all three terms in new aiming code. `bodyHeight`, `roofLimit` and `timberBlock` shrink with it, and `forge.headroom` keeps the player low until there is room. Neither value is saved or sent to a room, so friends see a standing player. The body pose is `pilot[47]`. The torch toggle moved to X + B. Run `node source/test-crouch.mjs`.
+
+## Build 252
 
 - A haboob crosses once. `haboobPath` in `public/physics.js` holds its path: 174 m ahead at the start, weakening from 130 m past, spent at 650 m past. Never wrap the wall distance: that made one storm jump back in front of the player for as long as Haboob was chosen, alone and in rooms. When a chosen haboob is spent, `haboobPassed` returns the forecast to Dynamic. In a room nothing is written: `receive` in `public/coop.js` reads a haboob older than its path as Dynamic, on every page alike.
 - `dustFront` passes `spent` (0 to 1) to the engine, `weather::lifted`. The volume and the plain sheets then leave the ground, turn white, part into clouds and fade. A storm that loses its forecast early (a natural one, a world event, or another choice in the menu) does the same over 20 seconds while it drifts on. Leaving the dunes and coming back finds the same natural storm. Run `node source/test-haboob.mjs`.

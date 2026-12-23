@@ -534,7 +534,7 @@ globalThis.fieldItems=(()=>{
   people.length=0;progress[0]=0;label=title='';focus=site=spot=null;fallen=bodies
   if(room||s.body!==(globalThis.groundId||0)){m.portableCount(0);task=held=null;close();return}
   if(!loaded)load(m)
-  const eye=(s.feet??m.elevation(x,y))+1.72+(s.jump||0),tilt=s.tilt||0
+  const eye=(s.feet??m.elevation(x,y))+1.72+(s.jump||0)-(s.crouch||0),tilt=s.tilt||0
   const dir=[Math.sin(s.yaw)*Math.cos(tilt),Math.cos(s.yaw)*Math.cos(tilt),-Math.sin(tilt)]
   const active=available()
   if(!active){held=null;task=null;close()}
@@ -685,7 +685,7 @@ globalThis.fieldItems=(()=>{
  // Where a small object leaves the hand when it is set down.
  function handPose(){
   const [x,y]=alpine.local(s),tilt=s.tilt||0
-  return {x:x+Math.sin(s.yaw)*.62,y:y+Math.cos(s.yaw)*.62,z:(s.feet??0)+1.72+(s.jump||0)-.45-.3*Math.max(0,Math.sin(tilt)),a:-s.yaw,k:1,c:0,b:0}
+  return {x:x+Math.sin(s.yaw)*.62,y:y+Math.cos(s.yaw)*.62,z:(s.feet??0)+1.72+(s.jump||0)-(s.crouch||0)-.45-.3*Math.max(0,Math.sin(tilt)),a:-s.yaw,k:1,c:0,b:0}
  }
  function camera(p){
   if(!s.walk||s.rover||s.riding||(!picker&&!task&&!held))return p
@@ -702,7 +702,7 @@ globalThis.fieldItems=(()=>{
   const dx=o.x-x,dy=o.y-y,d=Math.hypot(dx,dy),body=low||!animal(work.o)?0:work.o.scale*shape(work.o).h
   const lean=w*Math.min(low?1.8/d:1,Math.max(0,1-(.78+.75*Math.max(0,body-.2)+(low?.3*Math.min(3,shape(work.o).tall*work.o.scale):0))/Math.max(.01,d)))
   const workLean=[dx*lean,dy*lean,-.1*w]
-  const pitch=Math.atan2(s.feet+1.72+s.jump-o.z-.12-.35*body+workLean[2],d*(1-lean))
+  const pitch=Math.atan2(s.feet+1.72+s.jump-(s.crouch||0)-o.z-.12-.35*body+workLean[2],d*(1-lean))
   return {...view({...s,third:false,yaw,cameraPitch:s.tilt+w*(pitch-s.tilt)}),workLean,buildThird:false,fov:1.235}
  }
  function lift(o){

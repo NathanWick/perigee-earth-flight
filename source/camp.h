@@ -695,7 +695,7 @@ void swingPose(float t,float hit,bool axe,V o,V front,V right,V up,float bob,V &
   edge=norm(bit-axis*dot(axis,bit));
 
 }
-extern float pilot[47];
+extern float pilot[48];
 // The hands rise and fall once per footstep, on the same clock as the boots.
 // The contact ray below uses this too, so the edge still meets the mark.
 float carryBob(){return .014f*sin1(T*2)+.021f*sat(params[129]*.28f)*sin1(2*pilot[5]);}
@@ -736,7 +736,7 @@ API(axeContact) float axeContact(float x,float y,float z,float yaw,float pitch,f
 U skinTone(int style,float code);
 #include "people.h"
 #include "outfits.h"
-float pilot[47]; // +41 personal flight, +42 ledge transfer, +43..45 hand hold from the eye, +46 has a hold
+float pilot[48]; // +41 personal flight, +42 ledge transfer, +43..45 hand hold from the eye, +46 has a hold, +47 crouch
  // +16 canopy opening, +17 seat, +18 signed step over the rim, +19 saddle half-width
 // +20 seated ankle drop, +21 helmet glance, +22 use gesture
 // +23 grounded, +24..26 body shift, +27..32 left and right ankle targets
@@ -777,6 +777,8 @@ struct Motion {
    bounce*weight+.037f*wind-.08f*drive-.036f*follow-.54f*load-.08f*brace};
   chest.y+=.19f*pilot[42];chest.z-=.21f*pilot[42];
   pelvis={chest.x*.58f,-.136f*load-.04f*brace,chest.z*.63f};
+  // Fold at the waist. The hips go back over the heels, the chest forward.
+  chest.y+=.17f*pilot[47];pelvis.y-=.2f*pilot[47];pelvis.z+=.14f*pilot[47];
  }
  V offset(V r,V f,V v){return r*v.x+f*v.y+V{0,0,v.z};}
  V across(V r,V f){return r*cos1(twist)+f*sin1(twist);}

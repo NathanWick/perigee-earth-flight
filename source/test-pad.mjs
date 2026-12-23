@@ -676,6 +676,15 @@ tap(1);tap(11);assert.equal(events.pop(),'recall')
  assert.deepEqual(events.splice(0),['recall'],'a lone hold calls once');quiet()
  console.log('Both sticks enter God mode without side effects')
 }
+{ // B crouches and stands. X + B has the torch, without opening Crafting.
+ Object.assign(game.s,{walk:true,jump:0,jv:0,falling:false});events.length=0
+ tap(1);assert(game.s.ducking,'B crouches');tap(1);assert(!game.s.ducking,'B stands')
+ step(2);step(2,1);step(2);step()
+ assert.deepEqual(events.splice(0),['KeyT'],'X + B is the torch alone');assert(!game.s.ducking);assert.equal(game.panel,'')
+ tap(1);tap(0);assert(!game.s.ducking,'jumping stands up')
+ for(let i=0;i<90;i++)step()
+ console.log('B crouches, X + B lights the torch')
+}
 tap(4);assert.equal(events.pop(),'slot-1')
 assert(!step(5).boost);step();assert.equal(events.pop(),'slot1')
 wheel(15);assert.equal(game.panel,'party')

@@ -414,11 +414,31 @@ function canPlunge(q){
  return !!q.walk&&!q.wings&&solid(q.body)&&!!(q.falling||q.jump>0||q.jv>0)&&!q.riding&&!q.rideExit&&
   !q.swim&&!q.rover&&!q.climb&&!q.trip&&!q.exitHop&&!q.skydive
 }
+// Crouching lowers the eye, the body and its collision height together.
+// ducking is the player's choice. crouch is the drop in metres right now.
+const crouchDrop=.62
+function canCrouch(q){
+ return !!q.walk&&solid(q.body)&&onFoot(q)&&!q.jump&&!(q.jv>0)&&!q.rideExit&&
+  !(typeof fieldcraft!=='undefined'&&fieldcraft.seated)
+}
+function crouchStep(q,dt,c){
+ if(!q.ducking&&!q.crouch)return
+ // Running, flying, swimming, riding and sitting all stand up first.
+ if(q.ducking&&(c.boost&&(c.forward||c.side)||q.wings||q.swim||q.riding||q.rover||q.climb||
+    typeof fieldcraft!=='undefined'&&fieldcraft.seated))q.ducking=false
+ const old=q.crouch||0,goal=q.ducking?crouchDrop:0
+ let next=mix(old,goal,1-Math.exp(-dt*13))
+ if(Math.abs(next-goal)<.004)next=goal
+ // Stay low under a roof or a beam and rise once there is room.
+ if(next<old&&(q.body||0)===(globalThis.groundId||0)&&typeof forge!=='undefined'&&forge.headroom?.(q,next)===false)next=old
+ q.crouch=next
+}
 function run(q,dt,c){
  if(q.ship?.altitude>0){
   const h=q.ship.altitude
   q.ship.altitude=Math.max(0,h-dt*Math.min(28,1.5+Math.sqrt(h*6)))
  }
+ crouchStep(q,dt,c)
  if(q.skydive)return stepSkydive(q,dt,c)
  if(q.exitHop&&stepExit(q,dt))return
  if(q.rideExit&&(q.time-q.rideExit.start>=.68||c.forward||c.side||q.jv||q.wings||q.swim)){
@@ -461,14 +481,14 @@ function run(q,dt,c){
  if(q.body===(globalThis.groundId||0)&&typeof fieldcraft!=='undefined'&&fieldcraft.raftStep?.(q,dt,c))return
  if(q.body===(globalThis.groundId||0)&&typeof alpine!=="undefined"&&alpine.water&&swimStep(q,dt,c))return
  const f=c.forward||0,x=c.side||0
- const drive=c.boost&&(f||x)
+ const low=(q.crouch||0)/crouchDrop,drive=c.boost&&(f||x)&&low<.3
  q.dashTime=drive?(q.dashTime||0)+dt:0
  // Metres per second. Double tap, then hold for the faster gait.
  const runSpeed=q.riding?14:c.quick?16:11
  // A sustained run ramps identically with or without a tool in hand.
  const ramp=c.superSprint&&drive?Math.max(0,Math.min(1,(q.dashTime-.45)/4)):0
  const gait=q.riding||typeof trail==="undefined"?1:trail.gait??1
- const limit=(drive?mix(runSpeed,620,ramp*ramp):q.riding?5.7:3.2)*gait
+ const limit=(drive?mix(runSpeed,620,ramp*ramp):q.riding?5.7:3.2)*gait*(1-.5*low)
  const speed=(q.falling?3.4:limit)/Math.max(1,Math.hypot(x,f))
  const a=1-Math.exp(-dt*(q.falling?.52:drive&&q.v<=limit?(q.v<7?28:10):32))
  q.east=mix(q.east,(f*Math.sin(heading)+x*Math.cos(heading))*speed,a)
