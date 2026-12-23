@@ -1581,6 +1581,9 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false
   }
   return;
  }
+ // The second bake keeps the very same branch tiers, seed and root.
+ // Omit bark ridges, root flares and fine sprays at this scale.
+ if(bake&&walkTrees::reduced)d=kind?110*treeScale():36*detailScale;
  if(kind){canopy(kind,x,y,z,ht,d,id,stump,transition);return;}
  // A low-poly crown occupies the same location all the way into the haze.
  // The inner branch tiers overlap it as they unfold with proximity.
@@ -1612,6 +1615,8 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false
  if(lod>=end||alt>=570)return;
  float far=sm(end,quick?93:compact?168:290,lod)*sm(570,195,alt);
  float canopy=sm(quick?110:204,54,lod)*(1-.56f*transition),close=sm(quick?64:105,30,lod)*(1-transition);
+ // Keep the branch tips at their original span in both resident models.
+ if(bake)close=1;
  float trunk=ht*.017f*far*grove::girth(x,y,ht);
  fade=mix(fog(d),.25f,1-far);
  V bark=rgb(grove::redwood(ht)?0x863f2a:treeBark(0));
@@ -1688,7 +1693,7 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false
       surface(c,q,p+dir*(length*.27f),needles*.84f);
      }
     }
-    if(close>.01f){
+    if(close>.01f&&!(bake&&walkTrees::reduced)){
      V tuft=mid+V{0,0,ht*.041f*close},stem=mid-dir*(length*.19f);
      surface(mid+left,mid-left,tuft,col*1.43f);surface(mid-left,stem,tuft,col);
     }
@@ -1788,7 +1793,7 @@ void pine(float x,float y,float ht,U id,float ground=-1e8f){
   if(walkTrees::collecting){
    float d=root(sq(x-X)+sq(y-Y));
    if(d>treeReach())return;
-   if(walkTrees::add({x,y,ht},id,ground==-1e8f?terrainZ(x,y):ground,d,treeCover(d)))return;
+   if(d<=walkTrees::outer&&walkTrees::add({x,y,ht},id,ground==-1e8f?terrainZ(x,y):ground,d,treeCover(d)))return;
   }
   pineModel(x,y,ht,id,ground);
  }
@@ -1892,7 +1897,7 @@ void forestScene(int allowance=groveBudget){
    // Use a lightweight crown beyond branch range. Give each plot a
    // stable transition distance so a hillside never switches as a unit.
    float far=root(d*d+sq(.88f*h));
-   if(walkTrees::collecting&&!woodland::blocked(p,v.z)){
+   if(walkTrees::collecting&&d<=walkTrees::outer&&!woodland::blocked(p,v.z)){
     float end=550+940*rand1(id^0x131a25u);
     float growth=sm(stop,.67f*stop,d);
     if(rand1(id^0xa9618u)>.28f)growth*=sm(end,end*.7f,d);

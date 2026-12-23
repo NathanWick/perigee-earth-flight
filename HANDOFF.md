@@ -1,6 +1,6 @@
 # No Man’s Craft
 
-## Start here · Build 196
+## Start here · Build 197
 
 - Aim the axe at stripped timber and use Q, R3 or Modify. A tap keeps the wheel open. Select a hand tool and point to an action, then release or confirm. Miters are measured across the width of a free board at the nearer end. The adze carves a 20 cm notch or a 2.4–6 m dugout from a log at least 80 cm across. Look for redwoods in dense woodland.
 - Journal 234 action 29 replays shaping. Board slot 13 stores both miter angles in local coordinates. Regenerate `public/earth3d.wasm` with `source/forge.sh`.
@@ -8,6 +8,10 @@
 - `node source/ecology.mjs` generates diets, prey, predators, respiration and habitat across the roster. Wild thirst and hunger are deficits. Drink above 0.2, prioritize above 0.4, run above 0.7. Food is urgent above 0.5. The local census saves elapsed age and diagnoses old age and submersion.
 
 - Solo shovel and laser sizes include 5 and 12 km. Regional previews sample the same radial weights as the native journal. `test-dig-volume.mjs` compares the actual change in bed height because water may cover a new excavation.
+
+## Build 196
+
+Build 196 keeps close branches in personal flight and uses per-tree distance through the canopy. Run `node source/test-walk-forest.mjs` and see the [flight checks](docs/testing.md#personal-flight-over-trees) for the height ranges and benchmark.
 
 ## Build 195
 

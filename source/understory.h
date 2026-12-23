@@ -90,7 +90,7 @@ void distant(Fir t,U id,float z,float d,bool skyline=false,int species=-1,bool u
  // plots into the continuous ground field, independent of range setting.
  // Keep planted trees and a stable subset of real skyline plots. Dense
  // neighbours still retire into the terrain at their usual distances.
- if(surveyView&&planted)size=treeCover(d);
+ if(planted&&(surveyView||walkTrees::collecting))size=treeCover(d);
  else if(surveyView&&upper&&!skyline)size=sm(edge,.55f*edge,d/stagger)*treeAltitude();
  else if(skyline&&d>380&&(!surveyView||stop<treeReach())){
   float end=550+940*rand1(id^0x131a25u);
@@ -243,7 +243,7 @@ void draw(int allowance=groveBudget){
  grounds::each([](Fir p,U id){
   float d=root(sq(p.x-X)+sq(p.y-Y));
   if(d>(shadowPass?89:treeReach())||blocked(p))return;
-  if(walkTrees::collecting&&walkTrees::add(p,id,terrainZ(p.x,p.y),d,treeCover(d)))return;
+  if(walkTrees::collecting&&d<=walkTrees::outer&&walkTrees::add(p,id,terrainZ(p.x,p.y),d,treeCover(d)))return;
   if(shadowPass||grove::gone(p.x,p.y)||grove::active(p.x,p.y)||root(d*d+sq(.88f*h))<branchReach())
    pine(p.x,p.y,p.h,id);
   else {
@@ -281,7 +281,7 @@ void draw(int allowance=groveBudget){
    pine(t.x,t.y,t.h,e->id,z);
    return;
   }
-  if(walkTrees::collecting){
+  if(walkTrees::collecting&&d<=walkTrees::outer){
    float edge=outer||peak(i,j)?radius:full;
    if(edge>full&&rand1(e->id+963)>.33f)edge=mn(edge,565);
    float stagger=.77f+.23f*rand1(e->id+74);

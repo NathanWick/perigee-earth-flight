@@ -12,7 +12,7 @@ bool buried(V p,float radius){
  return true;
 }
 void paint(){
- if(!enabled||!grounded()||!size)return;
+ if(!personal()||!size)return;
  count=landEnd=blockEnd=0;
  interaction::used=0;
  int starts[groups],offset=0;
@@ -20,6 +20,7 @@ void paint(){
  for(int i=0;i<size;i++){
   auto &e=entries[i];auto &s=e.site;
   float height=s.height,r=height*mx(1,chartEast);
+  e.group=tier(e.group,e.radius,distance2(s.base,height));
   V centre=toCam(s.base+V{0,0,height*.5f});
   if(!visibleCam(centre,r)||behindRidge(s)||buried(centre,r))continue;
   V o=toCam(s.base),a=projectRay(geographic({cos1(s.turn),sin1(s.turn),0}))*height;

@@ -29,6 +29,24 @@ After changing shared headers rebuild the game with `sh source/forge.sh`. For th
 
 Use `python3 source/render-cinema.py /tmp/gamora 4.13 10.9 14.35 17.4 18.45 20.6 25.6 27.95 30.2 35.2 39.8 43 45.5 49` to inspect selected shots. Omit the time arguments to export all frames and mux the audio into `/tmp/gamora/gamora.mp4` with FFmpeg. Keep exported frames and films outside the repository. The score and effects can be regenerated with `source/gamora-sound.py`.
 
+## Personal flight over trees
+
+In v195 the walking renderer took all standing trees out of its instance list at 12 m eye height. Personal flight keeps the walking flag and adds 1.72 m to the player's height. That put the change at 10.28 m on the first-person HUD. The chase camera adds a pitch-dependent offset. The fallback generator had already run out of fine branches for most of those trees.
+
+- Run `node source/test-walk-forest.mjs` after rebuilding the engine. It checks walking, turns, selection, felling, a climb and descent, and a planted row whose trees straddle both distance boundaries. It matches distant crowns to the original plot positions. Run `node source/test-map-visibility.mjs` for the separate survey path.
+- In personal flight, hover over a stand at 8–9 m, rise slowly through 10–11 m, climb to 35 m, turn around and descend. Repeat in chase view. Look obliquely and straight down through 90 m, 150–210 m and 500–800 m. Check that switching into the flight terrain stream at 210 m keeps the forest in place.
+- Run `node source/bench-flight-forest.mjs` for a winter forest with the initial menu settings. The table includes the retained tree batch and the vertices in the visible instances. Times are the median WASM preparation cost while turning at each height with the forest buffer retained. They exclude GPU execution and upload time.
+
+In a paired v195/v196 run, the 11.99 → 12.01 m eye-height step went from 7,877,043 → 333,135 submitted tree vertices in v195 to 1,063,413 → 1,063,413 in v196. The latter retained the tree buffer across the step. At 35 m above ground, preserving nearby branches increased the submission from 321,702 to 1,102,863 vertices. Both runs submitted 188,754 vertices at 210 m eye height and 74,340 at 650 m. Check frame times on the target device, especially when looking across a dense forest just above its canopy.
+
+### Where detail changes
+
+At the initial 250% tree detail and 200% render distance, the full model reaches roughly 95–120 m from the nearest point on the vertical trunk. The next model keeps the main branches and omits fine wood and foliage. It reaches about 135–195 m. Individual plots have stable distances and a 4 m margin on each side of a boundary. The outer handoff runs on grove refreshes. Actual height above ground also depends on tree height, slope, horizontal distance and camera position.
+
+At 180 m an overhead 14 m fir with a typical 19% crown radius spans about 26 pixels at 1080p and the normal lens. This is a useful scale for the existing 32-pixel crown masks. `woodland::distant` accounts for projected size and vertical parallax, so large or oblique crowns can still need geometry. The initial settings keep all 17 test firs in branch models at 155 m eye height. At 185 m both models and images are present. All 17 have matching image crowns on both sides of 210 m. Distant trees elsewhere in the frame can use images much sooner.
+
+The overhead filter at 90 m still draws the 3D scene. In personal flight the outer skyline fades into the terrain by about 4.18 km at the initial render distance. The local landscape blends into globe imagery from 6.05 to 8.2 km. Survey and ship cameras have separate rules.
+
 ## Frame pacing and scene reuse
 
 Run `node source/bench-engine.mjs` to replay eight fixed camera paths. Supply scene names such as `Ship High Building` to isolate individual paths. The benchmark warms each scene for 24 frames and records 120 at a simulated 60 Hz. Timings include WebAssembly simulation, mesh generation and welding. Frame submission, JavaScript game logic outside the fixture, browser overhead and GPU time are excluded. Compare mean and 95th percentile CPU milliseconds on the same machine. At 60 Hz the entire game has 16.67 ms per frame.
