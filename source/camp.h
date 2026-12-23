@@ -906,6 +906,7 @@ void suitLeg(int style,V a,V b,V c,V toe,V r,int k){
  plate(guard,r*(.062f*w),axis*(-.078f*w),face*.030f,panel);
  plate(guard+face*.030f,r*(.034f*w),axis*(-.010f),face*.005f,gold);
  if(k<0&&style){V p=mix(a,b,.46f)+r*(k*.092f);plate(p,toe*.060f,axis*(-.094f),r*(k*.036f),dark);}
+}
 // At speed the gloves stretch ahead, except one holding a tool or torch.
 bool flightGrip(int side){
  return pilot[10]>0&&!carry::active()&&(side<0?params[180]>0:params[182]||params[248]);
@@ -1376,6 +1377,9 @@ void leanGear(){
   lamps::source[12]=p.x;lamps::source[13]=p.y;lamps::source[14]=p.z;
  }
 }
+// Set while a crew member borrows the rig. Their tools follow their own aim,
+// never the tilt of the camera that happens to be watching them.
+bool guestStance=false;float guestPitch=0;
 void handGeometry(){
  Supple rig;
  instrument[5]=0;
@@ -1409,6 +1413,9 @@ void handGeometry(){
  V lensR=right,lensF=front,lensU=up;
  V right=heldAxis(lensR),front=heldAxis(lensF),up=heldAxis(lensU);
  V horizontal=norm(V{right.x,right.y,0}),forward={-horizontal.y,horizontal.x,0};
+ if(guestStance){
+  right=horizontal;front=forward*cos1(guestPitch)-V{0,0,sin1(guestPitch)};up=cross(right,front);
+ }
  if(pilot[10]>0){
   // Level the grip. The suit's own lean supplies the direction of travel.
   const float level=sat(2*pilot[10]);
