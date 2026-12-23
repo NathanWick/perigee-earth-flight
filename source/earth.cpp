@@ -552,7 +552,7 @@ bool inCastRange(V p,float r){
 }
 float groundAt(float,float);
 #include "grove.h"
-void face(V a,V b,V c,U color){if(grove::bend){a=grove::rotate(a);b=grove::rotate(b);c=grove::rotate(c);}if(shadowPass){castFace(a,b,c,modelTile);return;}tri(modelCam(a),modelCam(b),modelCam(c),color,color,color);}
+void face(V a,V b,V c,U color){if(grove::shaped){a=grove::shape(a);b=grove::shape(b);c=grove::shape(c);}if(grove::bend){a=grove::rotate(a);b=grove::rotate(b);c=grove::rotate(c);}if(shadowPass){castFace(a,b,c,modelTile);return;}tri(modelCam(a),modelCam(b),modelCam(c),color,color,color);}
 struct Grid{V p;V col;V local;float cover,edge;};
 int N=36,firstRing=0;
 // Visibility controls the outer footprint. Detail controls the distance
@@ -1721,12 +1721,13 @@ void coat(int start,int type,float x,float y,float z,float yaw,float size,U id,f
 #include "succession.h"
 #include "canopy.h"
 void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false,float transition=0){
- float d2=sq(x-X)+sq(y-Y);
+ const bool moved=grove::laid>=0;
+ float d2=moved?sq(grove::laid):sq(x-X)+sq(y-Y);
  if(d2>sq(treeReach()))return;
  float d=root(d2),z=ground==-1e8f?terrainZ(x,y):ground;
  const bool bake=walkTrees::baking;
  if(!bake&&!grove::bend&&!shadowPass&&!visible({x,y,z+ht*.48f},ht*.9f+d*.068f))return;
- if(!bake&&(modified(fl(x),fl(y))||(hollows::near(x,y)&&rockCover(x,y)<=0)))return;
+ if(!bake&&!moved&&(modified(fl(x),fl(y))||(hollows::near(x,y)&&rockCover(x,y)<=0)))return;
  float soilHeight=z;
  if(!bake&&!shadowPass&&(d<610||(compact&&z>42)))z=mix(z,groundAt(x,y),compact&&z>42?1:sm(610,395,d));
  if(shadowPass)d=15;
@@ -1747,10 +1748,19 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false
   }
   return;
  }
+ // Use the shape, turn and snow of the shared model this tree stands in
+ // for. The first cut must not turn it or change a single branch.
+ const bool twin=!bake&&walkTrees::enabled&&(stump||grove::bend||grove::severed||grove::cutLayers(x,y));
+ const U look=twin?walkTrees::model(kind*walkTrees::variants+walkTrees::variant(id)):id;
+ const float turn=twin?walkTrees::turn(id):0,girth=grove::girth(x,y,ht);
+ grove::Shaped shaped;
+ if(twin){
+  grove::stem={u,v,z};grove::tall=ht;grove::inner=girth;grove::broad=variation::spread(id);
+ }
  // The second bake keeps the very same branch tiers, seed and root.
  // Omit bark ridges, root flares and fine sprays at this scale.
  if(bake&&walkTrees::reduced)d=kind?110*treeScale():36*detailScale;
- if(kind){canopy(kind,x,y,z,ht,d,id,stump,transition);return;}
+ if(kind){grove::shaped=twin;canopy(kind,x,y,z,ht,d,id,stump,transition,look,turn);return;}
  // A low-poly crown occupies the same location all the way into the haze.
  // The inner branch tiers overlap it as they unfold with proximity.
  float lod=d/detailScale,alt=h/detailScale;
@@ -1783,17 +1793,20 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false
  float canopy=sm(quick?110:204,54,lod)*(1-.56f*transition),close=sm(quick?64:105,30,lod)*(1-transition);
  // Keep the branch tips at their original span in both resident models.
  if(bake)close=1;
- float trunk=ht*.017f*far*grove::girth(x,y,ht);
+ float trunk=ht*.017f*far*girth;
  fade=mix(fog(d),.25f,1-far);
  V bark=rgb(grove::redwood(ht)?0x863f2a:treeBark(0));
  V col=treeLeaf(0,id,x,y,soilHeight);
+ if(twin){col=mix(col,rgb(0xe4f5ff),.29f*mantle);mantle=0;}
  // Collapse fine branches inside the distant crown.
  z-=ht*(1-far);
  if(lod>90)z-=sm(90,330,lod)*ht*.18f;
+ const float phase=rand1(look+10)*TAU+turn;
+ if(twin)grove::roots=phase;
  V base={u,v,z-.44f-d*.005f},apex={u,v,z+ht};
  grove::trunk(base,apex,trunk*1.31f,.013f,bark,d>100?3:6,z,d,stump);
  if(!bake&&!stump&&!grove::severed&&d<58&&h<36)contact(x,y,trunk*2.9f,trunk*2.4f,d,z,rgb(0x35351b));
- float phase=rand1(id+10)*TAU;
+ grove::roots=-.14f;
  if(lod<35&&!stump&&!grove::severed&&!shadowPass&&(bake||!grove::cutLayers(x,y))){
   float g=sm(35,18,lod);
   for(int j=0;j<5;j++){
@@ -1808,34 +1821,35 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false
  if(lod<15&&!shadowPass&&!grove::bend&&(bake||!grove::cutLayers(x,y))){
   float amount=sm(15,7,lod);
   for(int i=0;i<52;i++){
-   float a=phase+i*2.4f,b=.045f+.37f*rand1(id+i+253);
+   float a=phase+i*2.4f,b=.045f+.37f*rand1(look+i+253);
    V n={cos1(a),sin1(a),0},side={-n.y,n.x,0};
    auto at=[&](float t){return mix(base,apex,t)+n*(mix(trunk*1.31f,.013f,t)+.002f);};
-   V l=at(b),r=at(b+.08f*rand1(id+102+i)),p=mix(l,r,.47f)+n*.004f;
-   V width=side*(amount*trunk*(.03f+.062f*rand1(id+50+i)));
+   V l=at(b),r=at(b+.08f*rand1(look+102+i)),p=mix(l,r,.47f)+n*.004f;
+   V width=side*(amount*trunk*(.03f+.062f*rand1(look+50+i)));
    V col=bark*(i%2?.64f:1.29f);
    surface(l,p+width,r,col);surface(l,r,p-width,col);
   }
  }
+ grove::shaped=twin;
  for(int tier=0;tier<7-grove::trim*2;tier++){
   float ratio=tier/7.f;
   float growth=tier%2==1?canopy:tier==0||tier==4?sm(345,196,lod):1;
   if(growth<.002f)continue;
-  float bottom=(.19f+.42f*(1-variation::depth(id))*(1-ratio)+.678f*ratio+.027f*rand1(id+33+tier))*ht;
-  float span=ht*variation::spread(id)*(.199f-.158f*ratio)*(.91f+.22f*rand1(id+tier))*growth*far;
+  float bottom=(.19f+.42f*(1-variation::depth(look))*(1-ratio)+.678f*ratio+.027f*rand1(look+33+tier))*ht;
+  float span=ht*variation::spread(look)*(.199f-.158f*ratio)*(.91f+.22f*rand1(look+tier))*growth*far;
   V peak={u,v,z+bottom+ht*mn(1-bottom/ht,.285f-ratio*.102f)};
-  int sides=(quick&&lod>75)||(compact&&lod>112)?5:5+int((id+tier)%3);
+  int sides=(quick&&lod>75)||(compact&&lod>112)?5:5+int((look+tier)%3);
   V first={},prev={},edge={};
   V under={u,v,z+bottom+ht*.026f};
   for(int i=0;i<=sides*2;i++){
    int j=i%(sides*2);
    float a=phase+2.4f*tier+TAU*j/(sides*2);
-   float length=span*(.89f+rand1(id+182*tier+j)*.31f)*(j&1?.54f:1.f);
+   float length=span*(.89f+rand1(look+182*tier+j)*.31f)*(j&1?.54f:1.f);
    V dir={cos1(a),sin1(a),0};
-   V tip=V{u,v,z+bottom+ht*(j&1?.03f:-.023f*rand1(id+j+28))}+dir*length;
+   V tip=V{u,v,z+bottom+ht*(j&1?.03f:-.023f*rand1(look+j+28))}+dir*length;
    if(i){
-    V k=col*(.78f+.39f*ratio+.26f*rand1(id+i+tier*12));
-    if((tier+int(id%3))%3==0)k=mix(k,rgb(0xe4f5ff),.88f*mantle);
+    V k=col*(.78f+.39f*ratio+.26f*rand1(look+i+tier*12));
+    if((tier+int(look%3))%3==0)k=mix(k,rgb(0xe4f5ff),.88f*mantle);
     surface(prev,tip,peak,k);
     if(bake)walkTrees::triangle(under,tip,prev,k*.56f);else face(under,tip,prev,tint(k*.56f,0));
    }
@@ -1853,7 +1867,7 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false
       V v=left*(s*growth);
       V p=mix(mid,tip,.3f*j),q=p+v*(1.31f-.24f*j)+dir*(length*.16f*growth);
       V c=p+v*.53f+V{0,0,length*.085f*growth};
-      V needles=col*(1.28f+.33f*rand1(id+i*7+j));
+      V needles=col*(1.28f+.33f*rand1(look+i*7+j));
       if(tier%3==1)needles=mix(needles,rgb(0xc2e6fc),mantle*.83f);
       surface(p,q,c,needles);
       surface(c,q,p+dir*(length*.27f),needles*.84f);

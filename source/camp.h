@@ -480,8 +480,11 @@ void drawStems(){
    dir={v.x/mx(.001f,sine),v.y/mx(.001f,sine),0};
    pivot={x-modelTile.x,y-modelTile.y,z+atHeight(x,y)};restShift=a-pivot;
    bend=severed=true;trim=stage;
+   // A carried tree keeps the shape its root gave it. Its detail follows
+   // where it lies, however far that is from the stump.
+   if(sq(p[0]-x)+sq(p[1]-y)>1)laid=d;
    pineModel(x,y,p[11],U(p[12])+(U(p[13])<<16),terrainZ(x,y));
-   trim=0;bend=severed=false;restShift={};
+   trim=0;laid=-1;bend=severed=false;restShift={};
   }else{
    space(centre,0,1,d);
    if(stage>=4&&p[9]==-1){
