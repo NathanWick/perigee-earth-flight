@@ -24,3 +24,16 @@
 #kitsPage button.kitCard[aria-pressed=false] em{color:#c7dce7}
 #kitsPage button.kitCard em::before{content:"";width:26px;height:15px;border-radius:12px;background:radial-gradient(circle at 7.5px center,#eef9ff 5px,transparent 5.5px),#496377}
 #kitsPage button.kitCard[aria-pressed=true] em::before{background:radial-gradient(circle at 18.5px center,#102e3b 5px,transparent 5.5px),#8bffdc}
+
+#levelCard:not([hidden]){position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 18px);transform:translateX(-50%);z-index:5;width:min(360px,46vw);box-sizing:border-box;padding:10px 14px 12px;border:1px solid #6eb4bd66;border-left:3px solid #f3b824;border-radius:14px;background:#061421e0;color:#f2fbff;font:500 14px/1.4 Inter,system-ui,sans-serif;text-align:left}
+#levelCard header{position:static;filter:none;display:flex;justify-content:space-between;font:700 13px/1.3 Space,Inter,sans-serif;color:#ffd667}
+#levelCard p{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 9px;margin:4px 0 0;color:#dcecf4;opacity:1}
+#levelCard p b{font:700 21px/1.2 Space,Inter,sans-serif;color:#fff}
+#levelCard small{font-size:13px;color:#b9d3df}
+#levelCard div{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+#levelCard button{min-height:40px;padding:5px 8px;border:1px solid #bdeeff40;border-radius:9px;background:#0d2a3b;color:#eafaff;font:600 13px Inter,system-ui,sans-serif;cursor:pointer}
+#levelCard div[hidden]{display:none}
+body:has(:is(#padWheel:not([hidden]),#drawer:not([hidden]),dialog[open])) #levelCard{visibility:hidden}
+#levelCard[data-touch]:not([hidden]){bottom:auto;top:calc(env(safe-area-inset-top) + 74px)}
+@media(max-width:850px){#levelCard[data-touch]:not([hidden]){width:min(300px,56vw);font-size:13px;padding:8px 10px 9px}#levelCard[data-touch] p b{font-size:18px}}
+@media(max-height:480px){#levelCard[data-touch]:not([hidden]){top:62px;width:min(330px,42vw)}#levelCard[data-touch] div{grid-template-columns:repeat(4,1fr)}#levelCard[data-touch] button{font-size:12px;padding:4px}}

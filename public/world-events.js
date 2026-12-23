@@ -838,6 +838,11 @@ globalThis.worldEvents=(()=>{
   ctx.globalAlpha=Math.min(1,opacity)
   ctx.drawImage(clouds[i],x-r,y-r,2*r,2*r)
  }
+ // The same cloud as a loose puff with its own distance (puffs.js).
+ function puff(puffs,depth,i,x,y,r,opacity,glow=false){
+  if(opacity<.008||r<.35||x+r<0||x-r>W||y+r<0||y-r>H)return
+  puffs.push([depth,x/W,y/H,r/W,r/H,opacity,clouds[i],glow])
+ }
  function wake(q,at,pos,r){
   const ctx=veil
   if(q.range>=entryRange||q.time>=5)return
@@ -1063,23 +1068,17 @@ globalThis.worldEvents=(()=>{
 
  // The apparent rim of an expanding sphere is its circle of tangency
  // to the camera. A much lower skirt lifts off the ground as it passes.
- // Depth-sort these puffs with the plume in three reusable buffers for
- // the whole formation. No extra geometry or textures while idle.
- function shockMist(p,main,layers){
+ // No extra geometry or textures while idle.
+ function shockMist(p,main,puffs){
   if(main.front<5||main.time>plumeLife)return
   const [x,y]=alpine.local(p),z=alpine.height(p)+p.h,m=alpine.hydro()
-  const bins=main.banks??=Array.from({length:3},()=>({sprites:[]}))
-  const scale=Math.min(1,640/W,384/H)
-  const w=Math.round(W*scale),h=Math.round(H*scale)
+  clouds??=plumeTextures()
   const project=(e,n,u,r,opacity,color)=>{
    const pos=pointInView(p,e,n,u)
    if(!pos)return
    const [a,b,k]=pos,span=Math.min(.65*H,k*r)
    if(span<.45||a<-span||a>W+span||b<-span||b>H+span)return
-   const depth=H/(p.fov*k)
-   const bin=bins[depth<100?0:depth<450?1:2]
-   bin.depth=Math.min(bin.depth??Infinity,depth)
-   bin.sprites.push(color,a,b,span,opacity)
+   puff(puffs,H/(p.fov*k),color,a,b,span,opacity)
   }
   for(const q of [main,...main.children||[]]){
    const R=q.front,e=q.x-x,n=q.y-y,u=q.z-z,d=Math.hypot(e,n,u)
@@ -1125,20 +1124,6 @@ globalThis.worldEvents=(()=>{
     project(e+trail*dx,n+trail*dy,u+bed+.24*puff,1.28*puff,density*.45,q.water>.3?3:4)
    }
   }
-  for(const bin of bins){
-   const items=bin.sprites
-   if(!items.length)continue
-   clouds??=plumeTextures()
-   const ctx=veil=bin.ctx??=document.createElement('canvas').getContext('2d')
-   const {canvas}=ctx
-   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
-   ctx.clearRect(0,0,w,h)
-   ctx.save();ctx.scale(w/W,h/H)
-   for(let i=0;i<items.length;i+=5)cloud(items[i],items[i+1],items[i+2],items[i+3],items[i+4])
-   ctx.restore()
-   layers.push({canvas,inverse:1/Math.max(.1,bin.depth*.92)})
-   items.length=0;bin.depth=Infinity
-  }
  }
  // Whether the graphics card draws blasts as volumes (blast.js).
  const solid=()=>typeof alpine!=='undefined'&&!!alpine.blastVolumes
@@ -1181,90 +1166,64 @@ globalThis.worldEvents=(()=>{
   }
   return most
  }
+ // Sheets hold one blast each, at its own distance. Everything spread over
+ // the land comes back as loose puffs.
  function atmosphere(p){
-  const q=event,layers=[]
+  const q=event,layers=[],puffs=[]
   if(!q||suspended||!p.walk||p.mirror||!p.basis)return
+  const finish=()=>({sheets:layers.filter(Boolean),puffs})
   if(solid()){
    // Volumes draw the blasts themselves. Sprites keep the trail of whatever
    // is still falling, and the small strikes of a shower.
    for(const site of q.sites?[q,...q.sites]:[q]){
     if(site.kind===1&&!site.gone&&site.time<5)layers.push(vapor(p,site,true))
     if(site.kind!==1)continue
-    if(site.children?.length>7)showerMist(p,site,layers)
+    if(site.children?.length>7)showerMist(p,site,puffs)
     else for(const child of site.children||[])if(!child.gone)layers.push(vapor(p,child))
    }
-   return layers.filter(Boolean).sort((a,b)=>a.inverse-b.inverse)
+   return finish()
   }
-  if(!q.sites&&q.kind!==2&&!q.shower&&!q.children?.length)return vapor(p,q)
+  if(!q.sites&&q.kind!==2&&!q.shower&&!q.children?.length){layers.push(vapor(p,q));return finish()}
   for(const site of q.sites?[q,...q.sites]:[q]){
    if(!site.gone)layers.push(vapor(p,site))
-   if(site.children?.length>7)showerMist(p,site,layers)
+   if(site.children?.length>7)showerMist(p,site,puffs)
    else for(const child of site.children||[])if(!child.gone)layers.push(vapor(p,child))
-   if(site.kind===2&&!site.gone)shockMist(p,site,layers)
+   if(site.kind===2&&!site.gone)shockMist(p,site,puffs)
   }
-  return layers.filter(Boolean).sort((a,b)=>a.inverse-b.inverse)
+  return finish()
  }
  // The native pass still depth-tests every solid core and splash.
- // Batch only soft light and dust into at most four reusable layers.
- // No per-fragment full-screen uploads, readbacks or texture allocation.
- function showerMist(p,main,layers){
+ // Soft light and dust go out as loose puffs, each with its own distance.
+ function showerMist(p,main,puffs){
   clouds??=plumeTextures()
-  const bins=main.mist??=Array.from({length:4},()=>({sprites:[]}))
   const [x,y]=alpine.local(p),z=alpine.height(p)+p.h
-  const scale=Math.min(1,560/W,320/H)
-  const w=Math.max(1,Math.round(W*scale)),h=Math.max(1,Math.round(H*scale))
   for(const q of main.children){
    const t=q.time,wet=q.water>=.3
    if(q.gone||t>=(wet?6:8))continue
    const [a,b,c]=q.direction,e=q.x-x,n=q.y-y,u=q.z-z
    const pos=pointInView(p,e+a*q.range,n+b*q.range,u+c*q.range)
    if(!pos||pos[0]<-W*.5||pos[0]>W*1.5||pos[1]<-H*.5||pos[1]>H*1.5)continue
-   const depth=H/(p.fov*pos[2])
-   bins[depth<400?0:depth<1100?1:depth<4000?2:3].sprites.push({q,t,wet,pos,depth,a,b,c,e,n,u})
-  }
-  for(const bin of bins){
-   const group=bin.sprites
-   if(!group.length)continue
-   const ctx=veil=bin.ctx??=document.createElement('canvas').getContext('2d')
-   const {canvas}=ctx
-   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
-   ctx.clearRect(0,0,w,h);ctx.save();ctx.scale(w/W,h/H)
-   group.sort((a,b)=>b.depth-a.depth)
-   for(const {q,t,wet,pos:[x0,y0,k],a,b,c,e,n,u} of group){
-    const r=Math.min(.38*H,k*q.r)
-    if(t<0){
-     const core=Math.max(.84+.76*brightness(q),r*.155)
-     const tail=Math.min(2600,entryRange-q.range)
-     const end=pointInView(p,e+a*(q.range+tail),n+b*(q.range+tail),u+c*(q.range+tail))
-     if(end){
-      const dx=end[0]-x0,dy=end[1]-y0
-      const len=Math.min(H*.65,Math.hypot(dx,dy))
-      ctx.save();ctx.translate(x0,y0);ctx.rotate(Math.atan2(dy,dx))
-      ctx.globalCompositeOperation='source-over'
-      ctx.globalAlpha=.45
-      ctx.drawImage(clouds[4],-core,-core,2*len,core*2)
-      ctx.restore()
-     }
-     ctx.globalCompositeOperation='lighter'
-     cloud(2,x0,y0,core*4,.64)
-     cloud(1,x0,y0,core*2,1)
-    }else{
-     const size=r*(1-1/(1+2*t)),fade=1-t/(wet?6:8)
-     ctx.globalCompositeOperation='source-over'
-     for(let i=0;i<8;i++){
-      const a=i*2.4+q.i
-      const dx=Math.cos(a)*size*.78,dy=size*(i*.19+.15*t+.18*Math.sin(a))
-      cloud(wet?3:i%2?4:0,x0+dx,y0-dy,size*(.65+.09*t),fade*.75)
-     }
-     ctx.globalCompositeOperation='lighter'
-     cloud(2,x0,y0-.24*r,r*1.9,Math.max(0,1-t))
-     cloud(1,x0,y0,r*1.2,Math.max(0,1-t*2))
+   const [x0,y0,k]=pos,depth=H/(p.fov*k),r=Math.min(.38*H,k*q.r)
+   const put=(i,x,y,r,opacity,glow)=>puff(puffs,depth,i,x,y,r,opacity,glow)
+   if(t<0){
+    const core=Math.max(.84+.76*brightness(q),r*.155)
+    const tail=Math.min(2600,entryRange-q.range)
+    for(let i=12;i>0;i--){
+     const f=i/12,far=q.range+tail*f*f,at=pointInView(p,e+a*far,n+b*far,u+c*far)
+     if(at&&Math.hypot(at[0]-x0,at[1]-y0)<H*.65)puff(puffs,H/(p.fov*at[2]),4,at[0],at[1],core*(1.6-.6*f),.3*(1-f*.8))
     }
+    put(2,x0,y0,core*4,.64,true)
+    put(1,x0,y0,core*2,1,true)
+   }else{
+    const size=r*(1-1/(1+2*t)),fade=1-t/(wet?6:8)
+    for(let i=0;i<8;i++){
+     const a=i*2.4+q.i
+     const dx=Math.cos(a)*size*.78,dy=size*(i*.19+.15*t+.18*Math.sin(a))
+     put(wet?3:i%2?4:0,x0+dx,y0-dy,size*(.65+.09*t),fade*.75)
+    }
+    put(2,x0,y0-.24*r,r*1.9,Math.max(0,1-t),true)
+    put(1,x0,y0,r*1.2,Math.max(0,1-t*2),true)
    }
-   ctx.restore()
-   const mid=group[group.length>>1]
-   layers.push({canvas,inverse:1/Math.max(.1,mid.depth*.45,mid.depth-mid.q.r)})
-   group.length=0
   }
  }
  function vapor(p,q,trail=false){

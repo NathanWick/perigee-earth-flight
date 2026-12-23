@@ -222,9 +222,10 @@ globalThis.wildfire=(()=>{
   }
  }
 
- // Rendering. The engine draws solid flames on the listed trees. A small
- // canvas adds glow and smoke, sorted into three depths behind the scenery.
- let art,bins,lit=[]
+ // Rendering. The engine draws solid flames on the listed trees. Soft
+ // puffs add glow and smoke. Each keeps its own distance (puffs.js), so hills
+ // and trees hide the ones behind them.
+ let art,lit=[]
  function sprites(){
   let seed=41
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
@@ -286,8 +287,7 @@ globalThis.wildfire=(()=>{
  }
  function haze(p,seen,x,y,z,wx,wy){
   art??=sprites()
-  bins??=Array.from({length:3},()=>({items:[],depth:Infinity}))
-  const scale=Math.min(1,560/W,340/H),w=Math.max(1,Math.round(W*scale)),h=Math.max(1,Math.round(H*scale))
+  const puffs=[]
   const skip=Math.max(1,Math.ceil(seen.length/130)),night=ramp(.12,-.1,p.sun?.[2]??.5)
   const time=clock+carry
   const put=(e,n,u,r,alpha,kind)=>{
@@ -295,11 +295,11 @@ globalThis.wildfire=(()=>{
    if(!at)return
    const size=at[2]*r
    if(size<.8||size>H*1.5||at[0]<-size||at[0]>W+size||at[1]<-size||at[1]>H+size)return
-   const depth=H/(p.fov*at[2]),bin=bins[depth<70?0:depth<320?1:2]
+   const depth=H/(p.fov*at[2])
    // Smoke wrapped around the viewer would only blind them.
    alpha*=ramp(.6,2.4,depth/r)
    if(alpha<.01)return
-   bin.depth=Math.min(bin.depth,depth);bin.items.push([depth,at[0],at[1],size,alpha,kind])
+   puffs.push([depth,at[0]/W,at[1]/H,size/W,size/H,alpha,art[kind],kind==='glow'])
   }
   for(let k=0;k<seen.length;k+=skip){
    const [d,c,f,force]=seen[k],tall=c.trees[0]?.[2]||2.4,wide=Math.sqrt(f.size/8*Math.min(3,skip))
@@ -316,23 +316,7 @@ globalThis.wildfire=(()=>{
      amount*(c.trees.length?.46+.05*far:.26)*Math.min(1,u*7)*(1-u)**1.2,u<.16&&force>.4?'warm':u<.5?'dark':'pale')
    }
   }
-  const layers=[]
-  for(const bin of bins){
-   if(!bin.items.length)continue
-   const ctx=bin.ctx??=document.createElement('canvas').getContext('2d'),{canvas}=ctx
-   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
-   ctx.clearRect(0,0,w,h);ctx.save();ctx.scale(w/W,h/H)
-   bin.items.sort((a,b)=>b[0]-a[0])
-   for(const [,a,b,r,alpha,kind] of bin.items){
-    ctx.globalCompositeOperation=kind==='glow'?'lighter':'source-over'
-    ctx.globalAlpha=Math.min(1,alpha)
-    ctx.drawImage(art[kind],a-r,b-r,2*r,2*r)
-   }
-   ctx.restore()
-   layers.push({canvas,inverse:1/Math.max(.1,bin.depth*.94)})
-   bin.items.length=0;bin.depth=Infinity
-  }
-  return layers.length?layers:undefined
+  return puffs.length?puffs:undefined
  }
  // Nearest flames for the four shared lights, and the crackle.
  function lights(){return lit.map(({c,force})=>({x:c.x,y:c.y,z:c.z+.4,light:1+1.6*force}))}
