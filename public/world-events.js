@@ -19,7 +19,7 @@ globalThis.worldEvents=(()=>{
  // a lookout on the ground, where the sky is the show.
  const castTime=2.6,castLimit=8
  let casts=0
- const flyTime=14,airSpeed=68,waveSpeed=343
+ const flyTime=14,airSpeed=68,waveSpeed=343,groundSpeed=2600
  const sat=v=>Math.min(1,Math.max(0,v))
  const ramp=v=>sat(v)**2*(3-2*sat(v))
  const flashButton=$('eventFlash')
@@ -265,7 +265,7 @@ globalThis.worldEvents=(()=>{
  }
  const parts=q=>[q,...q.children||[]]
  const landed=q=>parts(q).some(p=>p.time>=0&&!p.gone)
- const finished=q=>q.gone||(q.kind===4?q.time>1&&!q.fire?.live.length:q.time>[0,28,plumeLife,18,0,28,24,22,48][q.kind])
+ const finished=q=>q.gone||(q.kind===4?q.time>1&&!q.fire?.live.length:q.time>(q.kind===1&&!q.fragment&&!q.wild&&solid()?blastModel.life(q):[0,28,plumeLife,18,0,28,24,22,48][q.kind]))
  const over=q=>parts(q).every(finished)
  // The first shot owns the shared clock. Hand it on when that shot is
  // removed while others from the same burst are still in the air.
@@ -289,7 +289,12 @@ globalThis.worldEvents=(()=>{
   if(overlap)remove(over)
   if(overlap&&event){
    event.sites??=[]
-   if(event.sites.length+1>=castLimit){say('Let one land first');return false}
+   // A cloud stands for a minute and a half. The oldest makes room.
+   if(event.sites.length+1>=castLimit){
+    const old=[event,...event.sites].find(q=>q.time>8)
+    if(old)remove(q=>q===old)
+   }
+   if(event.sites?.length+1>=castLimit){say('Let one land first');return false}
    const [a,b]=alpine.local(s)
    q.secondary=true;prepare(q,a,b,true);event.sites.push(q)
   }else{
@@ -525,7 +530,9 @@ globalThis.worldEvents=(()=>{
    s.third=false;s.yaw=q.heading;s.tilt=-.04;s.walkOrbit=0
    firstPerson=true
   }
-  live.hidden=false;step(s,0)
+  live.hidden=false
+  if(q.kind===1||q.kind===2){alpine.warmBlasts?.();if(typeof ac!=='undefined')globalThis.blastAudio?.warm(ac)}
+  step(s,0)
  }
  function prepare(q,x,y,onMap){
   q.actor=s;q.onMap=onMap;q.aim=!onMap&&!q.secondary;q.heading=Math.atan2(q.x-x,q.y-y)
@@ -560,6 +567,7 @@ globalThis.worldEvents=(()=>{
   q.time=100
   if(q.actor?.eventStorm)delete q.actor.eventStorm
   event=null;live.hidden=true
+  if(typeof ac!=='undefined')globalThis.blastAudio?.fade(ac)
   alpine.hydro()?.eventPose?.(0,0,0,0,0,0,0,0,0)
  }
  function impact(q,m){
@@ -629,8 +637,7 @@ globalThis.worldEvents=(()=>{
    const {range,pan,power,wing}=main.boom
    if(main.time>=(main.nextBoom??-Infinity)){
     trailSound('nuclear',1,range,{power,pan,small:wing})
-    main.kickAt=main.time
-    main.kickStrength=Math.min(1,(.77+.09*power)/Math.sqrt(1+range/1650))
+    shaken(main,Math.min(1,(.77+.09*power)/Math.sqrt(1+range/1650))*(wing?.5:1))
     main.nextBoom=main.time+.18*main.speed
    }
    main.boom=null
@@ -644,6 +651,14 @@ globalThis.worldEvents=(()=>{
    if(!panel.hidden)show()
   }
  }
+ // A front reached the player. A weaker one never cuts a strong shake short.
+ function shaken(main,strength){
+  const left=main.kickAt==null?0:main.kickStrength*Math.exp((main.kickAt-main.time)/main.speed/1.4)
+  if(strength<=left)return
+  main.kickAt=main.time;main.kickStrength=strength
+  if(!still())globalThis.instruments?.quake?.(strength)
+ }
+ const still=()=>softFlash||!!reduced?.matches
  function advance(q,actor,m,x,y,dt){
   const prev=q.time
   let drop=null
@@ -706,6 +721,17 @@ globalThis.worldEvents=(()=>{
   // Light arrives on contact. The sound, visible front and optional
   // player response all travel on one clock, even at 2× or 4×.
   q.front=waveSpeed*t
+  // The ground carries it first, as a low shudder underfoot.
+  if((kind===2||kind===1&&!q.wing)&&t>=0&&!q.felt&&t*groundSpeed>=range){
+   q.felt=true
+   const gap=range*(1/waveSpeed-1/groundSpeed)/q.speed
+   const force=Math.min(1,Math.sqrt(r/(range+r))*(kind===2?1:1.25))
+   if(gap>.35&&force>.12&&!actor.jump&&!actor.swim&&event.tremorAt==null){
+    event.tremorAt=event.time;event.tremorStrength=force
+    globalThis.groundTremor?.(force,Math.min(4,gap))
+    if(!still())globalThis.instruments?.quake?.(force*.4,true)
+   }
+  }
   if(kind!==8&&q.front>=range&&!q.heard){
    q.heard=true
    if(kind===2){
@@ -719,6 +745,7 @@ globalThis.worldEvents=(()=>{
      if(q.fragment)event.nextBoom=event.time+.25*event.speed
      const pan=Math.sin(Math.atan2(q.x-x,q.y-y)-actor.yaw)
      trailSound(kind===3?'eruption':q.water>=.3?'seaImpact':'meteor',1,range,{power,pan,small:q.fragment||q.wild})
+     if(kind===1)shaken(event,Math.min(1,(.6+.1*power)/Math.sqrt(1+range/(120+2.4*r)))*(q.fragment||q.wild?.4:1))
     }
    }else trailSound(kind===5?'splash':'rumble',.91)
   }
@@ -878,7 +905,7 @@ globalThis.worldEvents=(()=>{
  // cools into an ashy cap, still climbing as the ground flash fades.
  // Keep the bright initial pulse brief. The subsequent lift, wind and
  // overturn of the cap are separate, much slower motions in world space.
- const plumeLife=50
+ const plumeLife=95
  function columnHeight(q){
   const t=q.time
   return q.r*(.42*(1-Math.exp(-1.1*t))+4.15*(1-Math.exp(-.055*t)))
@@ -954,29 +981,49 @@ globalThis.worldEvents=(()=>{
  // the front again. This offset is applied to the camera only.
  function kick(p){
   const q=event
-  if(!q||q.kickAt==null||softFlash||reduced?.matches||!p.walk)return
-  const dt=(q.time-q.kickAt)/q.speed
-  if(dt>=.85)return
-  const a=q.kickStrength*Math.exp(-5.4*dt)*(.03*Math.sin(34*dt)+.014*Math.cos(58*dt))
-  const [right,up,front]=p.basis,c=Math.cos(a),s=Math.sin(a)
-  p.basis=[right,up.map((v,i)=>v*c-front[i]*s),front.map((v,i)=>v*c+up[i]*s)]
+  if(!q||q.kickAt==null&&q.tremorAt==null||still()||!p.walk)return
+  let pitch=0,roll=0
+  const age=at=>at==null?9:(q.time-at)/q.speed
+  const hit=age(q.kickAt),low=age(q.tremorAt)
+  // The front throws the head back once. Then everything rattles, and the
+  // roar keeps a slower tremble going for some seconds.
+  if(hit<8){
+   const k=q.kickStrength,snap=Math.exp(-7*hit),rattle=Math.exp(-2.3*hit),hum=Math.exp(-hit/2.1)*ramp(hit/.4)*ramp((8-hit)/2)
+   pitch+=k*(.052*snap*Math.sin(Math.min(Math.PI,15*hit))+rattle*(.017*Math.sin(37*hit)+.009*Math.cos(61*hit))+hum*(.0032*Math.sin(23*hit)+.0024*Math.sin(39.7*hit+1)))
+   roll+=k*(rattle*(.014*Math.sin(29*hit+.6)-.006*Math.sin(53*hit))+hum*.003*Math.sin(17.3*hit+2))
+  }
+  if(low<5){
+   const k=q.tremorStrength*ramp(low/.6)*Math.exp(-low/1.7)*ramp((5-low)/2)
+   pitch+=k*(.0052*Math.sin(41*low)+.0035*Math.sin(27.7*low+1));roll+=k*.0045*Math.sin(33*low+2)
+  }
+  if(!pitch&&!roll)return
+  const turn=(a,b,angle)=>{
+   const c=Math.cos(angle),n=Math.sin(angle)
+   return [a.map((v,i)=>v*c-b[i]*n),b.map((v,i)=>v*c+a[i]*n)]
+  }
+  let [right,up,front]=p.basis
+  ;[up,front]=turn(up,front,pitch);[right,up]=turn(right,up,roll)
+  p.basis=[right,up,front]
  }
  // One exposure for the entire salvo. Cache the opening sightline so
  // turning back towards the cloud cannot trigger a second flash.
+ const luminous=q=>q.kind===2||q.kind===1&&!q.wild&&solid()
  function exposure(p){
-  const main=event?.sites?[event,...event.sites].find(q=>q.kind===2&&!q.gone&&q.time>=0):event
-  if(!main||main.kind!==2||main.time<0||!p.walk||p.mirror||!p.basis||globalThis.godMode?.active)return
+  const main=event?.sites?[event,...event.sites].find(q=>luminous(q)&&!q.gone&&q.time>=0):event
+  if(!main||!luminous(main)||main.time<0||!p.walk||p.mirror||!p.basis||globalThis.godMode?.active)return
   const t=main.time/main.speed
   if(t<1.6){
    if(!main.light){
     const [x,y]=alpine.local(p),z=alpine.height(p)+p.h
     const forward=p.basis[2],m=alpine.hydro()
     let light=main.light={power:0}
-    for(const q of [main,...main.children]){
+    for(const q of [main,...main.children||[]]){
      const e=q.x-x,n=q.y-y,h=q.z+.08*q.r-z
      const dist=Math.max(1,Math.hypot(e,n,h))
      const bearing=(forward[0]*e+forward[1]*n+forward[2]*h)/dist
-     let power=ramp((bearing-.42)/.52)*Math.min(1,1.24/Math.sqrt(1+(dist/(1100+10*q.r))**2))
+     // A rock turns to light too, over a far smaller circle.
+     const wide=q.kind===2?1100+10*q.r:260+7*q.r
+     let power=ramp((bearing-.42)/.52)*Math.min(q.kind===2?1:.8,1.24/Math.sqrt(1+(dist/wide)**2))
      if(power<=light.power)continue
      // One short visibility probe at detonation, never per frame.
      for(let j=1;j<=24;j++){
@@ -1034,7 +1081,7 @@ globalThis.worldEvents=(()=>{
    bin.depth=Math.min(bin.depth??Infinity,depth)
    bin.sprites.push(color,a,b,span,opacity)
   }
-  for(const q of [main,...main.children]){
+  for(const q of [main,...main.children||[]]){
    const R=q.front,e=q.x-x,n=q.y-y,u=q.z-z,d=Math.hypot(e,n,u)
    const age=R-d
    if(age>Math.max(140,.16*d))continue
@@ -1093,11 +1140,62 @@ globalThis.worldEvents=(()=>{
    items.length=0;bin.depth=Infinity
   }
  }
+ // Whether the graphics card draws blasts as volumes (blast.js).
+ const solid=()=>typeof alpine!=='undefined'&&!!alpine.blastVolumes
+ // Blasts for the volume pass, strongest first. Places are chart metres.
+ // The land under each front is sampled in a ring, fine enough to follow
+ // hills and few enough to ask for every frame.
+ const fronts=48
+ function blasts(){
+  if(!event||suspended||event.wild&&!event.shower&&event.time<0&&event.range>30000)return none
+  const m=alpine.hydro(),out=[]
+  for(const site of event.sites?[event,...event.sites]:[event])for(const q of [site,...site.children||[]]){
+   if(q.kind!==1&&q.kind!==2||q.gone||q.fragment||q.time<0&&(q.kind===2||!(q.range<30000)))continue
+   if(q.time>=blastModel.life(q))continue
+   q.wet=q.water>=.3;q.wind??=globalThis.atmosphere?.wind?.(q.x,q.y)||[0,0]
+   out.push(q)
+  }
+  // Fresh ones matter most when a salvo is larger than the pass allows.
+  out.sort((a,b)=>Math.abs(a.time)-Math.abs(b.time)||b.r-a.r);out.length=Math.min(out.length,5)
+  for(const q of out){
+   const R=q.front||0
+   q.quiet=R>12000
+   if(q.time<=0||q.quiet)continue
+   q.ring??=new Float32Array(fronts)
+   for(let i=0;i<fronts;i++){
+    const a=(i/fronts-.5)*2*Math.PI
+    q.ring[i]=m.terrainLevel(q.x+R*Math.cos(a),q.y+R*Math.sin(a))-q.z
+   }
+  }
+  return out
+ }
+ const none=[]
+ // How much of the sky over a place a blast volume still fills. The slow
+ // smoke banks of the atmosphere wait behind it and take over as it fades.
+ function shrouds(x,y){
+  let most=0
+  if(event&&solid())for(const site of event.sites?[event,...event.sites]:[event])for(const q of [site,...site.children||[]]){
+   if(q.kind!==1&&q.kind!==2||q.fragment||q.wild||q.gone||q.time<0||Math.hypot(x-q.x,y-q.y)>4*q.r)continue
+   const life=blastModel.life(q)
+   most=Math.max(most,1-blastModel.ramp(.6*life,.95*life,q.time))
+  }
+  return most
+ }
  function atmosphere(p){
-  const q=event
+  const q=event,layers=[]
   if(!q||suspended||!p.walk||p.mirror||!p.basis)return
+  if(solid()){
+   // Volumes draw the blasts themselves. Sprites keep the trail of whatever
+   // is still falling, and the small strikes of a shower.
+   for(const site of q.sites?[q,...q.sites]:[q]){
+    if(site.kind===1&&!site.gone&&site.time<5)layers.push(vapor(p,site,true))
+    if(site.kind!==1)continue
+    if(site.children?.length>7)showerMist(p,site,layers)
+    else for(const child of site.children||[])if(!child.gone)layers.push(vapor(p,child))
+   }
+   return layers.filter(Boolean).sort((a,b)=>a.inverse-b.inverse)
+  }
   if(!q.sites&&q.kind!==2&&!q.shower&&!q.children?.length)return vapor(p,q)
-  const layers=[]
   for(const site of q.sites?[q,...q.sites]:[q]){
    if(!site.gone)layers.push(vapor(p,site))
    if(site.children?.length>7)showerMist(p,site,layers)
@@ -1169,7 +1267,7 @@ globalThis.worldEvents=(()=>{
    group.length=0
   }
  }
- function vapor(p,q){
+ function vapor(p,q,trail=false){
   const nuclear=q.kind===2
   if(nuclear?q.time<0||q.time>=plumeLife:q.kind!==1||q.time>=(q.water>=.3?7:11))return
   const t=q.time
@@ -1200,6 +1298,7 @@ globalThis.worldEvents=(()=>{
   if(!nuclear)wake(q,at,pos,r)
   ctx.globalCompositeOperation='lighter'
   if(nuclear)column(p,e,n,z,q,bloom)
+  else if(trail&&t>=0);
   else if(t<0){
    const flare=.84+.09*Math.sin(t*9)+.07*Math.cos(t*15)
    bloom(Math.min(H*1.1,r*14),'#ff8543',.27*flare)
@@ -1274,7 +1373,7 @@ globalThis.worldEvents=(()=>{
   const depth=H/(p.fov*k),margin=q.r*(t<0?.28:1.4)
   return {canvas,inverse:1/Math.max(.1,depth*.34,depth-margin)}
  }
- return {
+ return {blasts,shrouds,get soft(){return softFlash||!!reduced?.matches},
   get activity(){
    if(!event)return ''
    if(event.shower)return names[8]

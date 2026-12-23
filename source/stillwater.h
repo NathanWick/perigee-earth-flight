@@ -19,6 +19,7 @@ bool discover(int x,int y){
  if(n>=0&&pool[n].natural)return true;
  if(!standingDepth(x,y))return false;
  if(!on){on=true;focus(x,y);}
+ since=0;
  int start=lakeCount;
  auto add=[](int i,int j){
   int k=id(i,j);
@@ -49,22 +50,27 @@ Body bodies[capacity*64+1];
 int groups;
 void groupLakes(){
  regroup=false;groups=0;
+ int kept=0;
  for(int i=0;i<lakeCount;i++){
   int k=lakeCells[i];auto &p=pool[k];
+  // A front that has moved on leaves dry ground, not a lake to revisit.
+  if(!p.natural&&p.water<=0){p.deep=p.rim=false;p.group=0;continue;}
+  lakeCells[kept++]=k;
+  if(patches[k>>6].resting){p.group=0;p.rim=false;continue;}
   support(k);p.rim=false;
   p.group=p.water>(p.natural?.015f:p.age>=poolTime?film:.22f)&&!p.wall&&!p.bore?-1:0;
   if(!p.group&&p.water>0)list(k);
  }
+ lakeCount=kept;
  auto *queue=members;
  for(int i=0;i<lakeCount;i++){
   int first=lakeCells[i];if(pool[first].group!=-1)continue;
   pool[first].group=++groups;
   queue[0]=first;int end=1;
   for(int t=0;t<end;t++){
-   int k=queue[t];auto &p=pool[k];auto &a=patches[k>>6];
-   int x=a.x*8+(k&7),y=a.y*8+((k>>3)&7);
+   int k=queue[t];auto &p=pool[k];
    for(int j=0;j<4;j++){
-    int b=id(x+dx[j],y+dy[j]);
+    int b=beside(k,j);
     if(b<0||!pool[b].group){p.rim=true;continue;}
     auto &q=pool[b];
     float head=p.support+p.water,other=q.support+q.water;
