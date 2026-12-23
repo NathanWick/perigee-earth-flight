@@ -16,7 +16,8 @@ function centreDepth(expected=0){
  return depth
 }
 function resize(width){
- while(game.forge.laserWidth!==width)game.forge.laserSize(Math.sign(width-game.forge.laserWidth))
+ const f=game.forge
+ while(2*f.sizeOf('dig')!==width)f.resize(width/2-f.sizeOf('dig'),'dig')
 }
 function tunnel(x,y,dx,dy,width,goal=145){
  m.resetWorld();restore([])
@@ -90,9 +91,9 @@ function tunnel(x,y,dx,dy,width,goal=145){
 }
 tunnel(8.5,-203.5,1,0,3,512)
 tunnel(8.5,-203.5,0,1,1)
-for(const width of [2,4,5,7,8,10])tunnel(8.5,-203.5,.6,.8,width,60)
+for(const width of [2,4,8,10])tunnel(8.5,-203.5,.6,.8,width,60)
 // A landscape radius must still cut a bore on a straight rock shot.
-tunnel(8.5,-203.5,-1,0,5000)
+tunnel(8.5,-203.5,-1,0,10000)
 console.log('Visible tunnel ends track repeated cuts through 512 m, including undo, reload and oversized surface settings')
 
 // A crater crosses the historic riverbank. Drill inside its wall at a

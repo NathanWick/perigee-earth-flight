@@ -25,7 +25,7 @@ globalThis.buttonLabels=(()=>{
   ['#seedDone',()=>!s.wings&&!globalThis.garden?.choosing?'B':'','Done'],
   ['#fieldGuide .fg-pin','A'],
   ['#miniOpen',wideMap],
-  ...['godToggle','godSitesToggle','godFly','godClouds','godHome','godBack','godParent','godLayout','godRepeat','dialCore','godSmall','godBig','godUndo','godApply','godFlow',
+  ...['godToggle','godSitesToggle','godFly','godClouds','godHome','godBack','godParent','godLayout','godRepeat','dialCore','godSmall','godBig','godUndo','godApply','godFlow','atlasNext',
    'eventUndo','eventWatch','eventGround','eventOrder','eventRate','eventSpeed','eventHarm','eventCount','eventMap','eventAdd','eventEnd'].map(id=>['#'+id,god(id)]),
   ['#farmPlant',()=>globalThis.garden?.choosing?s.wings&&!globalThis.godMode?.active?'':'B':globalThis.godMode?.active?'A':'RT']
  ]
