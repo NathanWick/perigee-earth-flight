@@ -190,6 +190,7 @@ float reliefBias=0,widthBias=0,frostBias=0,valleyBias=0;
 #include "district.h"
 #include "impact-area.h"
 #include "framework.h"
+#include "metro.h"
 #include "commons.h"
 #include "biomes.h"
 #include "peaks.h"

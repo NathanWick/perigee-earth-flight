@@ -61,7 +61,7 @@ API(solidAt) int solidAt(int x,int y,int z){
  if(int wood=framewood::solid(x+.5f,y+.5f,z,1))return wood;
  auto c=lookup(x,y);return c?c->get(z):strata::solid(x,y,z+.5f)?7:0;
 }
-API(frameAt) int frameAt(float x,float y){return framewood::nearby(x,y)||commons::local(x,y)||station::yard::nearby(x,y);}
+API(frameAt) int frameAt(float x,float y){return framewood::nearby(x,y)||commons::local(x,y)||metro::inside(x,y)||station::yard::nearby(x,y);}
 API(modified) int modified(int x,int y){return lookup(x,y)!=nullptr||framewood::solid(x+.5f,y+.5f,-50,110);}
 float terrainTop(float x,float y){
  auto c=lookup(fl(x),fl(y));if(!c)return terrainZ(x,y)+runoff::floorShift(x,y);
