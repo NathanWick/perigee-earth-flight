@@ -450,8 +450,9 @@ void shade(){
   float grain=noise((x+.27f*z)*1.81f,(y-.47f*z)*1.81f);
   col=mix(col,exposedEarth(grain,faceDepth),sm(.1f,.91f,exposure));
   if(depth>.16f){
-   int id=geology::deposit(x,y,z,mx(0,depth-sculpt::offset(x,y)));
-   col=geology::pigment(id,col,x,y,z);
+   float buried=mx(0,depth-sculpt::offset(x,y));
+   int id=geology::deposit(x,y,z,buried);
+   col=geology::facePigment(id,col,x,y,z,buried,n);
   }
   V sunlit=V{.87f,.9f,.95f}*(.29f+.71f*sat(dot(n,sun)*.73f+.33f));
   float incidence=sat(.45f-dot(n,ray)*.6f/root(.1f+d2));

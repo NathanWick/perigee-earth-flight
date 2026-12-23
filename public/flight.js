@@ -77,7 +77,7 @@ async function software(){
  ship=new Image();ship.src='ship.png'
  parked=new Image();parked.src='parked.png'
  await Promise.all([ship.decode(),parked.decode()])
- worker=new Worker(mobileDisplay?'world.js?mobile&v=195':'world.js?v=195')
+ worker=new Worker(mobileDisplay?'world.js?mobile&v=234':'world.js?v=234')
  const coast=alpine.coast().slice(),islands=alpine.islands().slice()
  // A reduced climate field is enough for software flight. Copy once,
  // never transfer the engine's memory or send a survey per frame.
@@ -947,7 +947,11 @@ function tick(t,early=false){
   // Keep input bounded without losing hydraulic time on a slow draw.
   const elapsed=Math.max(0,(t-lastTime)*.001);lastTime=t
   pad.poll(t)
-  if(!paused)godMode.frame(Math.min(.12,elapsed),Math.min(1,elapsed))
+  if(!paused){
+   const start=performance.now()
+   godMode.frame(Math.min(.12,elapsed),Math.min(1,elapsed))
+   globalThis.eventWatch?.sample(t,performance.now()-start)
+  }
   return
  }
  if(globalThis.earthStudio?.active){lastTime=t;pad.poll(t);if(earthStudio.active)earthStudio.render(t);return}
@@ -1170,7 +1174,7 @@ function trailSound(kind,pitch=1,range=null,blast=null){
   case 'sand': voice(380,120,.15,.15,0,true);voice(2420,1040,.25,.078,.036,true);break
   case 'earth': voice(244,102,.19,.24,0,true);voice(1650,505,.145,.097,.03,true);break
   case 'plank': voice(155,88,.21,.062);voice(610,231,.13,.21,0,true);voice(295,246,.12,.015,.028);break
-  case 'rock': voice(214,104,.16,.20,0,true);voice(2020,725,.093,.134,.007,true);break
+  case 'rock': case 'digrock': case 'shatter': voice(214,104,.16,.20,0,true);voice(2020,725,.093,.134,.007,true);break
   case 'drip': voice(1840,930,.093,.038);voice(952,760,.29,.01,.094);voice(809,665,.4,.003,.22);break
   case 'sling': voice(280,92,.155,.088);voice(2600,488,.23,.13,0,true);break
   case 'swing': voice(520,2400,.19,.075,.04,true);break
@@ -1185,7 +1189,7 @@ function trailSound(kind,pitch=1,range=null,blast=null){
   case 'pickup':
    voice(325,213,.115,.12);voice(710,590,.075,.054,.014);voice(1510,455,.11,.105,0,true)
    break
-  case 'stone': voice(2650,820,.112,.116,0,true);voice(510,201,.08,.024,.04);break
+  case 'stone': case 'mine': case 'ore': voice(2650,820,.112,.116,0,true);voice(510,201,.08,.024,.04);break
   case 'land': voice(109,56,.28,.16);voice(631,145,.25,.32,0,true);break
  }
 }
@@ -1848,7 +1852,7 @@ window.onkeydown=e=>{
  if(k==='Escape'&&companions.armed){companions.arm(false);keys.KeyL=false;return}
  if(s.homing&&!s.trip&&k==='Escape'&&!panel&&!paused){flightDeck.cancel(s);displays();return}
  if(e.ctrlKey&&!(k==='ControlLeft'||k==='ControlRight'))return
- if(!paused&&!panel&&s.walk&&(s.wings||s.swim)&&k==='KeyX'&&!(typeof trail!=='undefined'&&trail.removing)){keys.KeyX=true;e.preventDefault();return}
+ if(!paused&&!panel&&s.walk&&(s.wings||s.swim||e.shiftKey&&canPlunge(s))&&k==='KeyX'&&!(typeof trail!=='undefined'&&trail.removing)){keys.KeyX=true;e.preventDefault();return}
  if(!paused&&!panel&&s.skydive&&['Space','KeyE','Digit0'].includes(k)){e.preventDefault();leap();return}
  if(!paused&&!panel&&s.rover?.tractor&&k==='KeyF'){e.preventDefault();if(!e.repeat)buggy.plow();return}
  if(!paused&&!panel&&s.rover&&k==='KeyE'){e.preventDefault();if(!e.repeat)buggy.toggle();return}

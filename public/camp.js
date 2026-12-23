@@ -593,7 +593,7 @@ const fieldcraft=(()=>{
   if(!forge.campEdit(hit.i,hit.j,[8,hit.layer,hit.rock?0:1],234))return
   globalThis.instruments?.hit(hit.point,hit.rock?4:5)
   if(hit.rock)debris={a:hit.x-.5,b:hit.y-.5,z:hit.point[2],kind:2,time:s.time}
-  sound(hit.rock?470:180,.16,.07)
+  if(audio)trailSound(hit.rock?'shatter':'chop',hit.rock?1.08:1.3)
   brush=tree=null
  }
  // A material is sampled at the first solid intersection. Refine the
@@ -669,7 +669,6 @@ const fieldcraft=(()=>{
    if(forge.mineFace(t)){
     debris={a:t.i-.5,b:t.j-.5,z:t.z,kind:Math.min(3,t.id),time:s.time}
     globalThis.instruments?.hit([t.i,t.j,t.z],t.id)
-    sound([0,675,485,1110,320][t.id]||240,.17,.095)
    }
    return
   }
@@ -680,7 +679,11 @@ const fieldcraft=(()=>{
   if(!forge.campEdit(a,b,0,hits>=3?55:57+hits,extraction))return
   debris={a,b,z,kind,time:s.time}
   globalThis.instruments?.hit([a+.5,b+.5,z],kind)
-  sound(([0,895,630,1380][kind]||930)*(hits>=3?.52:1-hits*.075),.22,.085);sound(156,.14,.06)
+  // Copper, iron and quartz ring at different pitches. The third blow frees it.
+  if(audio){
+   trailSound('ore',[1,1,.84,1.22][kind]||1)
+   if(hits>=3)trailSound('shatter',1.12)
+  }
   let gem
   if(hits>=3){
    const source=[scope(),'outcrop',a,b].join('/')
@@ -4896,18 +4899,20 @@ const fieldcraft=(()=>{
   }
   if(previous!==mounts[0])m.lampChanged?.()
   c[192]=Math.min(4,list.length)
-  for(let i=0;i<c[192];i++){
-   const f=list[i],t=s.time+f.x
+  const count=Math.min(16,list.length),extra=new Float32Array(m.memory.buffer,m.lampBuffer(),48)
+  m.setLampCount(count-4)
+  for(let i=0;i<count;i++){
+   const f=list[i],t=s.time+f.x,into=i<4?c:extra,at=i<4?193+4*i:4*(i-4)
    if(f.burn){
     // Values above 3 identify a free flame, not a torch stand.
-    c.set([f.x,f.y,f.z,3+f.burn.size],193+4*i)
+    into.set([f.x,f.y,f.z,3+f.burn.size],at)
     continue
    }
    if(f.arm){
-    c.set([f.x+f.arm[0],f.y+f.arm[1],f.z+f.arm[2]-.62,-2.4-.08*Math.sin(10*t)],193+4*i)
+    into.set([f.x+f.arm[0],f.y+f.arm[1],f.z+f.arm[2]-.62,-2.4-.08*Math.sin(10*t)],at)
     continue
    }
-   c.set([f.x,f.y,f.post?f.z:m.elevation(f.x,f.y),(f.post?2.4:1)+.055*Math.sin(9*t)+.07*Math.sin(15.1*t)],193+4*i)
+   into.set([f.x,f.y,f.post?f.z:m.elevation(f.x,f.y),(f.post?2.4:1)+.055*Math.sin(9*t)+.07*Math.sin(15.1*t)],at)
   }
   spot=null
   if(!eligible()||near||supply()<fuel())return
@@ -6283,7 +6288,7 @@ const fieldcraft=(()=>{
  }
  function woodStep(now){
   if(!paused&&m&&typeof alpine!=='undefined')weatherStep(now)
-  if(!paused&&dynamics){
+  if(!paused&&dynamics&&!globalThis.eventWatch?.held('timber')){
    if(dynamics.moving)dirty=true
    // A held blade pins only its workpiece during the stroke. Ordinary
    // gravity and contact resume as soon as the tool is withdrawn.
@@ -6444,5 +6449,5 @@ const fieldcraft=(()=>{
   },
   get placementItem(){return carrying()},get bindPending(){return !!binder?.pending},
   get canThrowTimber(){return !!throwableBeam()},throwTimber,wheelPower,
-  modifiers,sawKey,get sawActive(){return sawActive()},get seated(){return !!sitting},seatStep,buildView,selectionView,switchCamera,buildPointer,padRotate,adjust,drawBuild,get placing(){return !!carrying()&&axeOut()&&eligible()&&!paused&&!panel},get joining(){return axeOut()&&!!(carrying()||marked||focus?.stage===3)},get adjusting(){return !!fine&&!!carrying()&&axeOut()},flush(){dynamics?.flush(true);if(!scope()){rafts?.save();save();saveCuts()}},raftStep,holdAxe,releaseAxe,axeButton,collectPiece,beamKey,timberBlock,timberFloor,timberCeiling,rewardWood,restoreCuts,stumpLog,goods,market,useCraft,get snake(){return snake},stow(){snake=false},get lit(){return torch},swish(){sound(326,.19,.06)},reward(n){collectLog(barks[0],n);save()},attach,frame,clear,replay,editSite,travel,key,chop,hide:()=>hud(false),get unlimited(){return !!unlimited()},get logs(){return logs},get target(){return tree}}
+  modifiers,sawKey,get sawActive(){return sawActive()},get seated(){return !!sitting},seatStep,buildView,selectionView,switchCamera,buildPointer,padRotate,adjust,drawBuild,get placing(){return !!carrying()&&axeOut()&&eligible()&&!paused&&!panel},get joining(){return axeOut()&&!!(carrying()||marked||focus?.stage===3)},get adjusting(){return !!fine&&!!carrying()&&axeOut()},flush(){dynamics?.flush(true);if(!scope()){rafts?.save();save();saveCuts()}},raftStep,holdAxe,releaseAxe,axeButton,collectPiece,beamKey,timberBlock,timberFloor,timberCeiling,rewardWood,restoreCuts,stumpLog,goods,market,useCraft,get snake(){return snake},stow(){snake=false},get lit(){return torch},get timberMoving(){return !!dynamics?.moving},swish(){sound(326,.19,.06)},reward(n){collectLog(barks[0],n);save()},attach,frame,clear,replay,editSite,travel,key,chop,hide:()=>hud(false),get unlimited(){return !!unlimited()},get logs(){return logs},get target(){return tree}}
 })()

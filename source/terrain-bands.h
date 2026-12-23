@@ -34,7 +34,7 @@ bool reusable(const Border &b,int step){
  int radius=N*step/2-2*step;
  auto inside=[&](int x,int y,int r){return mx(ab(x-b.x),ab(y-b.y))+r<radius;};
  if(!bedCache::allLocal(b.stamp,[&](bedCache::Stroke a){return inside(a.x,a.y,a.r);}))return false;
- if(b.water!=runoff::epoch){
+ if(b.water!=runoff::epoch&&!waterPass::live){
   if(b.extended||regions::active)return false;
   // Remote routes, overspill and finite releases can leave the grid.
   if(runoff::reach::count||runoff::river::lake::used||runoff::river::lake::previous||runoff::flood::used)return false;
