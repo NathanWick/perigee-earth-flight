@@ -7,7 +7,7 @@ function drawBuildGuide(p,geo,eye,plan,selected,marked,overlay){
  const project=([a,b,z])=>pointInView(p,a-x,b-y,z-eye-p.h)
  const scale=W/innerWidth
  const gold='#ffcf61',mint='#71ffdc'
- const color=plan?.problem||plan?.project==='through'?'#ff9575':plan?.sections?mint:plan?.snap?gold:mint
+ const color=plan?.problem?'#ff9575':plan?.sections?mint:plan?.snap?gold:mint
  const poses=plan?.poses||[plan?.pose||selected?.pose].filter(Boolean)
  const cross=([x,y],[a,b],[u,v])=>(a-x)*(v-y)-(b-y)*(u-x)
  function outline(points){
