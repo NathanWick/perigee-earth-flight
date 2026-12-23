@@ -279,6 +279,7 @@ void draw(){
    case Village: keeps::draw();rooms::draw();sanctuary::galleries();commons::draw();farmland::rowsDraw();highways::draw();winter::square();break;
    case Trees:
     cachedGrove=true;walkTrees::begin();
+    if(stand::live){walkTrees::collecting=false;walkTrees::size=0;stand::part=part;stand::retire(part);}
     if(gpu)vertexLimit=CAP+groveBudget;
     // Reserve distant trees even beside dense buildings. Use retained
     // layer lengths so a cache hit cannot change the forest allowance.
