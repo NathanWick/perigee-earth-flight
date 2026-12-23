@@ -7299,10 +7299,10 @@ const fieldcraft=(()=>{
  function weatherStep(now){
   const dt=Math.max(0,Math.min(.12,now-(lastGust??now)))
   lastGust=now
-  const storm=alpine.funnel
+  const storm=alpine.funnel,moving=alpine.airMoving
   if(!dt||(s.body||0)!==(globalThis.groundId||0)||s.trip||scope()||typeof blowLoose!=='function')return
   for(const d of drops){
-   if(d.world||d.pull||d.tree||!storm&&!d.windHeight)continue
+   if(d.world||d.pull||d.tree||!moving&&!d.windHeight)continue
    const p=d.pose,x=(p[0]+p[3])/2,y=(p[1]+p[4])/2
    d.x=x;d.y=y
    if(!blowLoose(d,dt,m,(p[2]+p[5])/2-(d.windHeight||0),.5))continue
@@ -7342,8 +7342,41 @@ const fieldcraft=(()=>{
    break
   }
  }
+ // A violent front snaps some of the trees around the player. They topple away
+ // from the burst and stay down, through the same journal entry as a tree a
+ // tornado or an axe brings down. One falls per frame at most.
+ const snapWind=48,snapLimit=12,snapReach=75
+ const snapping=[]
+ function snapStep(now){
+  if(typeof shockwave==='undefined'||scope()||s.trip||(s.body||0)!==(globalThis.groundId||0)||!m?.fireFuel)return snapping.length=0
+  const [x,y]=alpine.local(s),front=shockwave.take()
+  if(front?.wind>snapWind){
+   const found=[]
+   for(let j=-4;j<=4;j++)for(let i=-4;i<=4;i++){
+    const v=new Float32Array(m.memory.buffer,m.fireFuel(x+i*16,y+j*16,8),23)
+    for(let k=0;k<Math.min(6,v[0]);k++){
+     const u=v[4+3*k],w=v[5+3*k],h=v[6+3*k],d=Math.hypot(u-x,w-y)
+     // Never drop one on the player's head. Young trees only bend.
+     if(h>5&&d>h*.4+2&&d<snapReach)found.push([u,w,h,Math.random()*(1+d/60)])
+    }
+   }
+   found.sort((a,b)=>a[3]-b[3])
+   const share=Math.min(1,(front.wind-snapWind)/40)
+   for(const [u,w,h] of found.slice(0,Math.ceil(Math.min(snapLimit*(.35+.65*share),found.length*(.2+.4*share)))))
+    snapping.push({x:u,y:w,h,at:now+.25+1.1*Math.random()+Math.hypot(u-x,w-y)/343,angle:Math.atan2(front.ny,front.nx)+(Math.random()-.5)*.35})
+  }
+  const i=snapping.findIndex(t=>now>=t.at)
+  if(i<0)return
+  const [t]=snapping.splice(i,1)
+  const a=t.x-Math.sin(t.angle),b=t.y-Math.cos(t.angle)
+  if(!m.findTree(a,b,t.angle,m.terrainLevel(t.x,t.y),0))return
+  const [u,w,h,lo,hi]=c.slice(162,167),key=point(u,w)
+  if(Math.hypot(u-t.x,w-t.y)>.5||fallen.has(key)||key===action?.key||key===tree?.key||m.logBark(u,w,h,lo,hi)===0)return
+  if(!fellWhole({x:u,y:w,key,h,lo,hi,angle:t.angle},.25+.5*Math.random(),undefined,now))return snapping.length=0
+  motions.set(key,{local:{},start:now,values:[u,w,h,lo,0,2,t.angle,0,0,hi,0,0,0]})
+ }
  function woodStep(now){
-  if(!paused&&m&&typeof alpine!=='undefined')weatherStep(now)
+  if(!paused&&m&&typeof alpine!=='undefined'){weatherStep(now);snapStep(now)}
   if(!paused&&dynamics&&!globalThis.eventWatch?.held('timber')){
    if(dynamics.moving)dirty=true
    // A held blade pins only its workpiece during the stroke. Ordinary

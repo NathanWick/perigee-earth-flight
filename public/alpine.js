@@ -664,6 +664,33 @@ const alpine=(()=>{
    out vec4 titanHide;
    uniform vec2 rimStep;
    uniform int terrain;
+   // Blast waves around the camera: burst point and crater radius, then age.
+   // Lean of a stem at a place, as weather::shockLean in source/storms.h.
+   uniform vec4 shock[8];
+   uniform int shocks;
+   vec2 blastLean(vec3 foot){
+    vec2 sum=vec2(0.);
+    for(int i=0;i<shocks;i++){
+     vec4 w=shock[2*i];
+     vec3 to=vec3(foot.xy-w.xy,shock[2*i+1].y);
+     float d=max(1.,length(to)),t=shock[2*i+1].x-d/343.;
+     if(t<=0.||t>45.)continue;
+     float k=max(.5,d/w.w),top=max(0.,min(110.,250./(k*sqrt(sqrt(k))))-2.);
+     float hold=.5+1.5*min(3.5,.35+.0011*w.w+.00012*d);
+     float over=max(0.,t-.8*hold),a=t*t/(hold*hold);
+     float swing=smoothstep(0.,.28,t)*(1./(1.+a+.5*a*a+.17*a*a*a)+.3*clamp((top-30.)/60.,0.,1.)/(1.+t*t*.004))*(1.-smoothstep(30.,45.,t))
+      -.3*sin(min(2.1*over,60.))/(1.+over*over*.35);
+     sum+=to.xy/max(1.,length(to.xy))*(1.2*top/(top+38.)*swing);
+    }
+    return sum;
+   }
+   // A stem of this height bends more towards its top and keeps its length.
+   vec3 bent(vec2 lean,float height,float top){
+    float a=length(lean);
+    if(a<.001)return vec3(0.);
+    float turn=min(1.35,a*(.4+.6*top));
+    return vec3(lean/a*sin(turn)*height,(cos(turn)-1.)*height);
+   }
    void main(){
     if(pass==5){
      vec2 uv=vec2(gl_VertexID==1?2.:0.,gl_VertexID==2?2.:0.);
@@ -715,7 +742,18 @@ const alpine=(()=>{
       vec2 away=delta.xy-walker.xy;
       float gap=length(away),push=min(.62,color.a*.95)*(1.-smoothstep(.16,.95,gap))*step(abs(delta.z-walker.z-.5),1.6);
       delta.xy+=away/max(gap,.04)*push;delta.z-=.38*push;
+      if(shocks>0)delta+=bent(blastLean(delta),color.a*1.6,1.);
       receiveSun=1.;
+     }
+     if(pass==6){
+      // Codes from 208 give a point's height in its tree. The distant crowns
+      // below them are painted whole, so they move as one.
+      int code=int(color.a*255.+.5);
+      if(shocks>0&&code>79){
+       float up=code>207?float(code-208):code<255?8.:0.;
+       delta+=bent(blastLean(delta),up,clamp(up/12.,0.,1.));
+      }
+      if(code>207)receiveSun=1.;
      }
      point=transpose(axes)*delta;
     }
@@ -725,6 +763,12 @@ const alpine=(()=>{
      float spread=mix(profile.y,profile.x,smoothstep(.04,.17,length(pos.xy)));
      vec3 offset=vec3(rotate*pos.xy*spread,pos.z)*rootHeight.w;
      offset.x*=eastRatio;
+     // Every tree is a little stiffer or softer, and trembles while it blows.
+     if(shocks>0){
+      vec2 over=blastLean(rootHeight.xyz)*(.85+.05*angle);
+      over*=1.+.06*sin(9.*shock[1].x+angle*7.);
+      offset+=bent(over,offset.z,clamp(pos.z,0.,1.));
+     }
      point=transpose(axes)*(rootHeight.xyz+offset);
      vec3 n=normalize(vec3(rotate*normal.xy,normal.z*spread));
      float k=clamp(dot(n,forestSun)*.78+.2+n.z*.18,0.,1.);
@@ -1552,6 +1596,18 @@ const alpine=(()=>{
     first+=lengths[i]
    }
   }
+  // The blast waves that still bend trees near the camera, in its own frame.
+  const shockLoc=loc('shock[0]'),shocksLoc=loc('shocks'),shock=new Float32Array(32)
+  let shocked=0
+  function shockwaves(x,y,scale){
+   const list=globalThis.shockwave?.active?shockwave.bends(x,y):[]
+   list.forEach((w,i)=>shock.set([(w.x-x)*scale,w.y-y,0,w.r,w.age,w.burst,0,0],8*i))
+   const moving=!!list.length||!!shocked
+   shocked=list.length
+   gl.uniform1i(shocksLoc,shocked)
+   if(shocked)gl.uniform4fv(shockLoc,shock)
+   return moving
+  }
   const drawOrder=[2,3,4,1,0],breeze=loc('breeze'),walker=loc('walker')
   // Replay only the selected triangles. The depth buffer clips foreground
   // occluders, and the stencil masks every interior edge of a complex model.
@@ -1589,7 +1645,7 @@ const alpine=(()=>{
     const obj=batch&&!tree?(layer?layers[layer]:dynamic):null
     if(start<0||obj&&start+n>obj.size)continue
     gl.bindVertexArray(tree?walkArray:batch?obj.array:vao)
-    gl.uniform1i(pass,tree?7:layer===5?3:layer?1:0)
+    gl.uniform1i(pass,tree?7:layer===5?3:layer===4?6:layer?1:0)
     if(tree){
      gl.bindBuffer(gl.ARRAY_BUFFER,instances);treeAttributes(picked,8)
      gl.uniform1f(eastRatio,scale)
@@ -1647,6 +1703,7 @@ const alpine=(()=>{
     if(Math.abs(config[4]-priorState[4])>.015)dirty=true
     priorState.set(config.subarray(0,20));lastHull=parked[0];lastX=x;lastY=y;lastZ=config[123];lastVersion=lastShadow
    }
+   if(shockwaves(x,y,scale))dirty=true
    const split=m.stillEnd()
    upload(dynamic,split,count-split)
    // The phone reads actual cached draw ranges. No second weld or GPU readback.
@@ -1999,6 +2056,7 @@ const alpine=(()=>{
    gl.uniform2f(cutOrigin,x-Math.floor(config[0]),y-Math.floor(config[1]))
    const saved=m.reused(),split=m.stillEnd(),blocks=m.blockEnd()
    shade(x,y,p,chartScale(p),null,false)
+   gl.uniform1i(shocksLoc,0)
    gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,immediate)
    if(count*16>allocated){
     allocated=Math.ceil(count*16/1048576)*1048576
@@ -3097,9 +3155,12 @@ const alpine=(()=>{
    return {x:x-dir[0]*front[0],y:y-dir[1]*front[0],dir,speed:s.climate===5?haboobPath.swept(grade,config[135],1):haboobPath.speed(grade)}
   },
   get funnel(){return config?.[134]===6&&s.body===(globalThis.groundId||0)&&!s.trip&&stormKind(s)===6?[config[136],config[137],config[244]]:null},
+  // Whether a storm or a blast is moving the air anywhere near here.
+  get airMoving(){return !!this.funnel||!!globalThis.shockwave?.active},
   gust(x,y,h=0){
-   if(config?.[134]!==6||!m?.windAt||(s.body||0)!==(globalThis.groundId||0)||s.trip||stormKind(s)!==6||h>110||
-      Math.abs(x-config[136])>77||Math.abs(y-config[137])>77)return
+   if(!m?.windAt||(s.body||0)!==(globalThis.groundId||0)||s.trip)return
+   if(!(config?.[134]===6&&stormKind(s)===6&&h<=110&&Math.abs(x-config[136])<=77&&Math.abs(y-config[137])<=77)&&
+      !globalThis.shockwave?.near(x,y,h))return
    const air=new Float32Array(m.memory.buffer,m.windAt(x,y,h),3)
    if(air[0]||air[1]||air[2])return air
   },

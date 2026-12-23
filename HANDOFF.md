@@ -183,6 +183,16 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 - `public/footprints.js` keeps boot prints for the session, never in saves or rooms. Each print is one texel of a 256 × 256 texture that repeats every 102.4 m: its place in a 0.4 m cell, heading, depth and foot. `bootPrints` in the ground shader draws the boot from those numbers. `step` runs once per game tick from `alpine.footprints`, presses a print at each whole half-turn of `s.stride` (when the footstep is heard) and rechecks one old print, which goes when it is old or when the ground under it changed. `give` sets the depth by material. Far from the village use its `ground()`, because `elevation` rounds there. The software renderer does not draw prints.
 - `cityView.map()` in `public/metro.js` returns early on worlds without a city. It used to throw on the first frame, so the Moon and Mars always fell back to the software renderer.
 
+## The wind and heat of explosions
+
+- `public/shockwave.js` is the one place an explosion announces itself: `shockwave.add({x,y,r,burst,rate})`. Each of up to eight waves runs out at 343 m/s, pushes for up to 3.5 s and then draws a little air back. `impact()` in `world-events.js` adds one for bombs, meteors and volcanoes. Anything new that blows up needs only that call. Nothing about a wave is saved.
+- `Shock` in `source/storms.h` holds the wind itself, and `weather::gust` adds it to the tornado's. Everything that already felt a tornado through `alpine.gust` or `gust` feels a blast too: people on foot or flying, the ship, animals, rafts, timber and loose things. Vehicles have no wind of their own, so `buggy.blast` shoves each one as the front passes it.
+- `shockPeak` and `shockPush` are written three times: in storms.h, in shockwave.js and in `blastLean` in `alpine.js`. Change them together. `test-shockwave.mjs` compares them.
+- Trees lean by `weather::shockLean(x,y)`, in radians east and north. With WebGL the surface shader bends them (`blastLean`, `bent`), using the height codes that `Rooted` in earth.cpp writes into the alpha of retained trees. Without it `walkTrees::paint` tips the near models and `Swayed` the others. A retained picture stays valid until `weather::swaying()`.
+- `snapStep` in `camp.js` fells up to 12 trees within 75 m of the player when the front passes 48 m/s. They go through `fellWhole`, the same saved entry as a tree a tornado brings down, solo only.
+- `wildfire.blast(x,y,r,power,{heat,cause})` lights fires around the crater. `heat` is 1 for a nuclear flash and .5 for glowing rock. `damp(x,y)` is how wet it is, 0 to 1: rain means fewer fires that go out where they stand, never a silent refusal.
+- Run `node source/test-shockwave.mjs` and `node source/test-wildfire.mjs`.
+
 ## Build 263 · Blasts
 
 - `public/blast.js` draws nuclear bursts and asteroid impacts. `blastModel.shape` turns the age of a blast into fireball, cap, stem, dust and light, after Glasstone and Dolan. `blastPass` relights the finished scene from the fireball, bends it through the shock front, then marches the cloud in a small picture and lays it over the scene by depth. `worldEvents.blasts()` says which exist. The lowest graphics level and phones compile a lite version. If a browser refuses it, `alpine.blastVolumes` is false, the older sprites return and the console says "Blast volume".

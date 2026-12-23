@@ -517,6 +517,8 @@ function run(q,dt,c){
  if((q.body||0)===(globalThis.groundId||0)&&typeof alpine!=='undefined'&&alpine.gust&&q.jump<110){
   const air=alpine.gust(...alpine.local(q),q.jump)
   if(air&&!alpine.belowRock(q)){
+   // Walls keep most of a blast out. The front itself is felt anywhere.
+   if(globalThis.shockwave?.active&&alpine.hydro()?.ceiling?.(...alpine.local(q),(q.feet??0)+(q.jump||0)+.3)<9999)for(let i=0;i<3;i++)air[i]*=.15
    q.east+=a*air[0];q.north+=a*air[1]
    q.jv=Math.min(21,q.jv+dt*(air[2]-.88*q.jv))
   }

@@ -607,7 +607,7 @@ function mountStep(q,dt,input){
   vz=along*Math.sin(theta)+vz*Math.cos(theta)
   along=fwd
  }
- if(!q.body&&h<110&&typeof alpine!=='undefined'&&alpine.gust){
+ if(!q.body&&(h<110||globalThis.shockwave?.active)&&typeof alpine!=='undefined'&&alpine.gust){
   const air=alpine.gust(...alpine.local(q),h)
   if(air){
    const k=.34*(1-Math.exp(-response*dt)),u=Math.sin(q.yaw),v=Math.cos(q.yaw)
