@@ -48,7 +48,7 @@ void begin(){
    prior[i]={e.site.base,e.group,head};head=i+1;
   }
  }
- size=0;selected=-1;
+ size=0;selected=-1;++stamp;
 }
 bool add(Fir t,U id,float z,float d,float cover){
  if(!collecting||d>outer||size>=capacity)return false;

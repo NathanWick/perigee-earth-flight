@@ -584,6 +584,11 @@ API(slingBolt) float* slingBolt(){return dart;}
 bool relight;
 API(lampChanged) void lampChanged(){relight=true;stored=false;}
 API(torchBuffer) float* torchBuffer(){return fixtures;}
+// Lamps past the first four, in the same form: base, then strength.
+float lampList[48];int lampTotal;
+API(lampBuffer) float* lampBuffer(){return lampList;}
+API(lampCount) int lampCount(){return lampTotal;}
+API(setLampCount) void setLampCount(int n){lampTotal=int(mx(0,mn(12,n)));}
 void fires(){
  if(dart[0]){
   V p={dart[1],dart[2],dart[3]},tail={dart[4],dart[5],dart[6]};
@@ -604,8 +609,9 @@ void fires(){
   rod(base-arm*.038f,base+arm*.13f,.086f,.069f,rgb(0x544439),8);
   flame(base+arm,.43f,p[0]+p[1]*.23f);
  }
- for(int j=0;j<int(params[192])&&j<4;j++){
-  auto v=params+193+4*j;
+ const int main=mn(4,params[192]);
+ for(int j=0;j<main+(main?lampTotal:0);j++){
+  auto v=j<main?params+193+4*j:lampList+4*(j-main);
   if(v[3]<0)continue; // Steady exhibit lamp shares the light list only.
   LocalRig rig;
   V c={v[0],v[1],v[2]};

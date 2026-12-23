@@ -242,7 +242,7 @@ template<class Visit> void radialPlots(int radius,Visit visit){
 void draw(int allowance=groveBudget){
  grounds::each([](Fir p,U id){
   float d=root(sq(p.x-X)+sq(p.y-Y));
-  if(d>(shadowPass?89:treeReach())||blocked(p))return;
+  if(d>(shadowPass?casters::active?112:89:treeReach())||blocked(p))return;
   if(walkTrees::collecting&&d<=walkTrees::outer&&walkTrees::add(p,id,terrainZ(p.x,p.y),d,treeCover(d)))return;
   if(shadowPass||grove::gone(p.x,p.y)||grove::active(p.x,p.y)||root(d*d+sq(.88f*h))<branchReach())
    pine(p.x,p.y,p.h,id);
@@ -253,7 +253,7 @@ void draw(int allowance=groveBudget){
  });
  if(h>(surveyView?treeCeiling():2040))return;
  const float full=mn(355,285*rangeScale);
- const float radius=shadowPass?89:mn(1200,890*rangeScale);
+ const float radius=shadowPass?casters::active?112:89:mn(1200,890*rangeScale);
  int start=count;
  const int budget=mn(.61f*allowance,(quick?154000:compact?267000:330000)*mx(1,1+.05f*(treeScale()-1)));
  // Expanding rings keep near interactive trees ahead of skyline detail.

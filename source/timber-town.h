@@ -12,7 +12,7 @@ void draw(){
   // Distant elevated decks need their load-bearing posts beneath the
   // roof. Keep long planks as one broad face and omit only fine trim.
   bool support=(q.style==2&&q.length>5&&q.w>=.2f)||(q.style==1&&q.w>.25f);
-  float limit=shadowPass?68:q.style==3?1650:support?860:q.w>.215f?420:q.style==2?205:q.w<.1f?78:150;
+  float limit=shadowPass?casters::active?q.w>.2f||q.style==3?112:52:68:q.style==3?1650:support?860:q.w>.215f?420:q.style==2?205:q.w<.1f?78:150;
   // A single exposed face per surviving structural board preserves
   // the real footprint, including missing planks and collapsed lots.
   bool broad=map&&(q.style==3||support);
@@ -81,7 +81,7 @@ void draw(){
    // A structural log is closed at both ends. Never send it through
    // decorative rod simplification (three sides on compact displays).
    float pixels=q.w*fov*root(detailScale)/mx(.2f,d-q.length*.5f);
-   int sides=shadowPass?10:pixels>=5?16:pixels>=2?12:8;
+   int sides=shadowPass?casters::active&&d>26?6:10:pixels>=5?16:pixels>=2?12:8;
    grove::timber(a,b,q.w,q.style==4?0xd69a54:q.bark,0,sides,pixels>=3);
   }
  }

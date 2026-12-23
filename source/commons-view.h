@@ -5,7 +5,7 @@ void drawMember(const framewood::Timber &q){
   if(q.lost())return;
   float r=radius(q);
   float d2=dot(eye-q.center,eye-q.center);
-  float limit=shadowPass?57:memberRange(q);
+  float limit=shadowPass?casters::active?105:57:memberRange(q);
   if(d2>sq(limit+r)||(!shadowPass&&!visible(q.center,r)))return;
   float d=root(d2);
   space(q.center,0,1,d);
@@ -64,7 +64,7 @@ void draw(){
    if(i%batch==0){
     const auto &b=bounds[i/batch];
     V to=eye-b.center;
-    if(dot(to,to)>sq(b.radius+(shadowPass?57:b.distance))||(!shadowPass&&!visible(b.center,b.radius))){
+    if(dot(to,to)>sq(b.radius+(shadowPass?casters::active?105:57:b.distance))||(!shadowPass&&!visible(b.center,b.radius))){
      i+=batch-1;continue;
     }
    }

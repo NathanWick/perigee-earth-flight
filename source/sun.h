@@ -7,7 +7,32 @@ V projectSun(V p,V local={}){
  return {float(double(p.x)*6-lightX)+(local.x-p.z*(sun.x/sun.z))*6,
          float(double(p.y)*6-lightY)+(local.y-p.z*(sun.y/sun.z))*6,p.z};
 }
+// WebGL rasterises the same silhouettes itself, at several resolutions
+// and for lamps too. Collect every nearby face once, relative to a shared
+// whole-metre origin. Software rendering keeps the map above.
+namespace casters {
+enum Part {Plants,Buildings,Moving,Stands,Parts};
+constexpr int first[Parts+1]={0,360000,690000,780000,900000};
+V points[first[Parts]];
+struct Range {int start,count;U stamp;} parts[Parts];
+int x,y,part;
+bool active;
+API(casters) V* casterPoints(){return points;}
+API(casterParts) Range* casterParts(){return parts;}
+API(casterX) int casterOriginX(){return x;}
+API(casterY) int casterOriginY(){return y;}
+void begin(int id){part=id;active=true;parts[id]={first[id],0,parts[id].stamp+1};}
+void add(V a,V b,V c,V tile){
+ auto &r=parts[part];
+ if(r.start+r.count>first[part+1]-3)return;
+ float dx=tile.x-x,dy=tile.y-y;
+ V *p=points+r.start+r.count;
+ p[0]={a.x+dx,a.y+dy,a.z};p[1]={b.x+dx,b.y+dy,b.z};p[2]={c.x+dx,c.y+dy,c.z};
+ r.count+=3;
+}
+}
 void castFace(V a,V b,V c,V tile={}){
+ if(casters::active){casters::add(a,b,c,tile);return;}
  auto project=[&](V p){return projectSun({tile.x,tile.y,p.z},p);};
  if(tile.x||tile.y){a=project(a);b=project(b);c=project(c);}
  else{a=projectSun(a);b=projectSun(b);c=projectSun(c);}

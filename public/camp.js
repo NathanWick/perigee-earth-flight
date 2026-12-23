@@ -4708,18 +4708,20 @@ const fieldcraft=(()=>{
   }
   if(previous!==mounts[0])m.lampChanged?.()
   c[192]=Math.min(4,list.length)
-  for(let i=0;i<c[192];i++){
-   const f=list[i],t=s.time+f.x
+  const count=Math.min(16,list.length),extra=new Float32Array(m.memory.buffer,m.lampBuffer(),48)
+  m.setLampCount(count-4)
+  for(let i=0;i<count;i++){
+   const f=list[i],t=s.time+f.x,into=i<4?c:extra,at=i<4?193+4*i:4*(i-4)
    if(f.burn){
     // Values above 3 identify a free flame, not a torch stand.
-    c.set([f.x,f.y,f.z,3+f.burn.size],193+4*i)
+    into.set([f.x,f.y,f.z,3+f.burn.size],at)
     continue
    }
    if(f.arm){
-    c.set([f.x+f.arm[0],f.y+f.arm[1],f.z+f.arm[2]-.62,-2.4-.08*Math.sin(10*t)],193+4*i)
+    into.set([f.x+f.arm[0],f.y+f.arm[1],f.z+f.arm[2]-.62,-2.4-.08*Math.sin(10*t)],at)
     continue
    }
-   c.set([f.x,f.y,f.post?f.z:m.elevation(f.x,f.y),(f.post?2.4:1)+.055*Math.sin(9*t)+.07*Math.sin(15.1*t)],193+4*i)
+   into.set([f.x,f.y,f.post?f.z:m.elevation(f.x,f.y),(f.post?2.4:1)+.055*Math.sin(9*t)+.07*Math.sin(15.1*t)],at)
   }
   spot=null
   if(!eligible()||near||supply()<fuel())return
