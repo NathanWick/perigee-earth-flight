@@ -63,7 +63,7 @@ globalThis.fixDesk=(()=>{
    return {x:round(x,1),y:round(y,1),when:info?info.date+' '+info.time:undefined,...name&&{place:name}}
   })
   add(()=>({doing:globalThis.godMode?.active?'God mode':s.trip?'Travelling between planets':s.rover?'In a vehicle':s.riding?'Riding an animal':globalThis.shipCabin?.active?'In the ship cabin':
-   s.walk?(s.wings?'Suit flight':s.swim?'Swimming':'On foot'):'Flying the ship',view:s.walk?walkingThird()?'Third person':'First person':firstPerson?'Pilot view':'Chase camera'}))
+   s.walk?(s.wings?'Suit flight':s.swim?'Swimming':'On foot'):'Flying the ship',view:s.walk?walkingThird()?'Third person':'First person':globalThis.shipCabin?.active?shipCabin.third?'Third person':'First person':firstPerson?'Pilot view':'Chase camera'}))
   add(()=>({holding:document.querySelector('button[id^=tool][aria-pressed=true]')?.getAttribute('aria-label')||undefined,panel:panel||undefined}))
   add(()=>({controller:pad.using,screen:innerWidth+'×'+innerHeight+' @'+devicePixelRatio,graphics:earthBoot.state.surface+' · level '+earthBoot.state.level,browser:navigator.userAgent}))
   out.errors=errors.slice()
