@@ -383,6 +383,46 @@ globalThis.atmosphere=(()=>{
   }
   a.forecast=forecast
  }
+ // Water that a flood lost to the ground comes back as weather. The ground is
+ // one store for each eighth of the globe, never a list of puddles. It dries
+ // out by the clock, sooner in warm air, and its vapour gathers into a rain
+ // cloud over the place that was flooded. What is too little for a cloud
+ // stays in the store.
+ const breathe=1200,cloudful=60
+ let puddle=null
+ function soil(m,q,start,end,utc){
+  if(!m.floodAbsorbed)return
+  const drunk=m.floodAbsorbed(),at=m.floodSoaking?.()
+  if(at){
+   const v=new Float64Array(m.memory.buffer,at,4)
+   if(v[0]>0)puddle=[v[2],v[3]]
+  }
+  // A world opened from an older save starts from what is there now.
+  const gained=Math.max(0,drunk-(a.drunk??drunk))
+  if(a.drunk!==drunk){a.drunk=drunk;dirty=true}
+  if(gained>0){
+   const [x,y]=puddle||(q&&Number.isFinite(q.lon)?local(q):[0,0])
+   const id=(y<0?4:0)+Math.max(0,Math.min(3,Math.floor(4*(wrap(x)-left)/turn))),store=(a.soils??={})[id]??={water:0,vapour:0,x,y}
+   const w=gained/(store.water+gained)
+   store.x=wrap(store.x+span(x-store.x)*w);store.y+=(y-store.y)*w;store.water+=gained
+  }
+  for(const store of Object.values(a.soils||{})){
+   if(store.water>1e-3){
+    const warm=Math.max(.05,Math.min(2,(thermal(store.x,store.y,m.terrainLevel(store.x,store.y),utc)+4)/24))
+    const up=-store.water*Math.expm1(-(end-start)*warm/breathe)
+    store.water-=up;store.vapour+=up;dirty=true
+   }
+   if(store.vapour<cloudful||typeof skyRules!=='undefined'&&skyRules.calm)continue
+   const mass=Math.min(store.vapour,500)
+   const id=emit('ocean',store.x,store.y,m.terrainLevel(store.x,store.y),1400+90*Math.sqrt(mass),3,'soil',end)
+   const c=a.clouds.find(c=>c.id===id)
+   if(!c)continue
+   store.vapour-=mass
+   a.totals.evaporated+=mass-c.mass
+   Object.assign(c,{family:'Rain cloud',mass,water:mass,life:2400,yield:.87})
+   Object.assign(c,position(c,end))
+  }
+ }
  // Sample the plume along its trajectory at fixed world times, even
  // across a calendar jump. Retain only the latest 64 ground patches.
  function settle(c,end){
@@ -406,6 +446,7 @@ globalThis.atmosphere=(()=>{
   lastTime=q?.time
   a.flows=a.flows.filter(c=>end-c.start<transit)
   sources(m,q,start,end)
+  soil(m,q,start,end,utc)
   for(const c of a.clouds){
    settle(c,end)
    Object.assign(c,position(c,end))
