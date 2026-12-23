@@ -4,8 +4,9 @@ function showDialCenter(button,source,name,action=''){
  const svg=source?.querySelector?.('svg')
  if(!svg){button.textContent=name;return}
  const key=name+'|'+action
- if(button.dataset.hub===key&&button.firstElementChild?.tagName==='svg')return
- button.dataset.hub=key
+ // Different powers can share a caption, so compare the picture as well.
+ if(button.dataset.hub===key&&button.dialArt===svg&&button.firstElementChild?.tagName==='svg')return
+ button.dataset.hub=key;button.dialArt=svg
  const label=document.createElement('span'),art=svg.cloneNode(true)
  art.setAttribute('aria-hidden','true')
  label.textContent=name

@@ -78,7 +78,35 @@ const pad=(()=>{
  let divePress=null,diving=false
  let running=false,owner=null,travelMode='',raking=false,rotating=false,lastPoll=0,airButton=null
  function releaseTrigger(released=false){globalThis.garden?.release?.('pad');if(typeof trail!=='undefined')trail.stopBeam?.('pad',released);if(typeof fieldcraft!=='undefined')fieldcraft.releaseAxe?.('pad')}
+ // Clicking both sticks together enters or leaves God mode. The right stick
+ // waits a moment for its partner so a chord cannot also call a pet or
+ // change course. In the survey the left stick waits too, because it opens
+ // Places there. Elsewhere the left click stays immediate and is taken back.
+ const chordWait=110
+ let stickWait=null,stickAt=[-1e9,-1e9],runToggle=null
+ function bothSticks(now,btn,pressed){
+  const survey=!!globalThis.godMode?.active
+  if(paused||panel||downAt!=null||typeof itemDial!=='undefined'&&itemDial.active||
+     !survey&&(s.trip||s.exitHop||s.homing||typeof fieldcraft!=='undefined'&&fieldcraft.placing)){stickWait=null;return false}
+  for(const i of [10,11])if(pressed[i])stickAt[i-10]=now
+  const gap=stickAt[1]-stickAt[0]
+  if(btn[10]&&btn[11]&&(pressed[10]||pressed[11])&&gap<(survey?chordWait:350)&&gap>-chordWait){
+   stickWait=null
+   if(runToggle?.at===stickAt[0])running=runToggle.before
+   closeWheel();divePress=null;diving=false;ready=false
+   godMode.swap()
+   return true
+  }
+  const i=pressed[11]?11:survey&&pressed[10]?10:-1
+  const alone=j=>!btn.some((down,k)=>down&&k!==j)
+  if(i>=0&&alone(i)){stickWait={i,at:now};pressed[i]=false}
+  else if(stickWait&&(!btn[stickWait.i]||now-stickWait.at>=chordWait||!alone(stickWait.i))){
+   pressed[stickWait.i]=true;stickWait=null
+  }
+  return false
+ }
  function toggleRun(){
+  runToggle={at:lastPoll,before:running}
   running=!running
   const label=s.walk?(s.rover||s.wings||s.swim?'Boost':turbo?'Super sprint':'Run'):'Ship boost'
   notify(label+(running?' on':' off')+' · L3')
@@ -761,6 +789,7 @@ const pad=(()=>{
   if(globalThis.cinema?.active)return cinema.pad(pressed)
   if(globalThis.fieldGuide?.active)return fieldGuide.pad(game)
   if(globalThis.gear?.active)return globalThis.gear.pad(game,legend)
+  if(bothSticks(now,btn,pressed))return
   if(paused&&pressed[2]&&document.activeElement?.dataset?.saveId){
    globalThis.worlds?.askDelete(document.activeElement.dataset.saveId);return
   }

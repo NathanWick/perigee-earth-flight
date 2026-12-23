@@ -399,3 +399,46 @@ assert(!api.active)
 assert.deepEqual(craters.slice(begin).map(c=>c[0]).sort((a,b)=>a-b),[415,6000,11000])
 assert(air.state().clouds.some(c=>c.source==='meteor'&&c.x0===11000))
 console.log('Mixed map plan launches two aircraft and a meteor together, persists smoke and edits each site once')
+
+// A cast from the survey lands within seconds. Bursts overlap, the newest
+// can be called off in the air, and one undo covers every edit of a cast.
+reset();s.walk=true;api.select(0)
+const kept=[]
+globalThis.godMode={record:(id,cast)=>kept.push(cast)}
+next=[415,-40]
+const cast=xy=>api.cast(xy,assert.fail)
+let hits0=craters.length
+assert(cast([30000,15000]))
+assert(api.active&&api.quick&&!api.locked)
+advance(1);assert.equal(craters.length,hits0)
+assert(cast([31000,15000]))
+assert(cast([32000,15000]))
+assert(api.recall(),'newest shot in the air')
+advance(1.7);assert.deepEqual(craters.slice(hits0).map(c=>c[0]),[30000])
+advance(1);assert.deepEqual(craters.slice(hits0).map(c=>c[0]),[30000,31000])
+assert.equal(new Set(kept).size,2)
+assert(!api.recall(),'landed craters belong to undo')
+api.dropCast(kept[0]);assert(api.active,'the clock passes to the next shot')
+advance(.1);api.dropCast(kept[1]);assert(!api.active)
+advance(5);assert.equal(craters.length,hits0+2,'nothing lands twice')
+for(let i=0;i<8;i++)assert(cast([30000+900*i,17000]))
+let full='';assert(!api.cast([39000,17000],t=>full=t));assert.match(full,/land/)
+advance(3);assert.equal(craters.length,hits0+10)
+advance(30);assert(!api.active)
+reset();api.select(0);api.pad({12:true});api.pad({13:true})
+kept.length=0;hits0=craters.length
+api.select(8);assert(cast([30000,15000]))
+advance(9);assert(craters.length>hits0+4,'a shower arrives within nine seconds')
+assert.equal(new Set(kept).size,1,'one undo for the whole shower')
+reset();api.select(3);kept.length=0;assert(cast(dry))
+for(let i=0;i<14;i++)advance(1)
+assert(kept.length>2&&new Set(kept).size===1,'one undo for every burn ring')
+reset();api.select(1);hits0=craters.length;assert(cast(dry))
+advance(2.5);assert.equal(craters.length,hits0);advance(1);assert.equal(craters.length,hits0+1,'a bomb lands three seconds after the cast')
+reset();api.select(4)
+let why='';assert(!api.cast(dry,t=>why=t));assert.equal(why,api.refusal(...dry));assert.match(why,/water/)
+assert.equal(api.refusal(...sea),'')
+api.select(5);assert(cast(dry));advance(2);assert(s.eventStorm)
+assert(api.recall()&&!s.eventStorm&&!api.active,'a storm can be sent away')
+delete globalThis.godMode
+console.log('Quick casts, overlapping bursts, recall, grouped undo and site refusals passed')
