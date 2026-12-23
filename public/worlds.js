@@ -312,6 +312,7 @@ globalThis.worlds=(()=>{
   switching=true
   try{
    await pending
+   vault.carry()
    if(intent)sessionStorage.setItem('perigee.arrival',JSON.stringify([vault.current.id,s.body,intent]))
    location.reload()
   }catch(e){switching=false;report(e)}
