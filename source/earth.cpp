@@ -3400,7 +3400,8 @@ template<bool flatPass=false> void raster(int start,int end){
      if(funnel){
       const float weight=sm(.4f,3,1/z);
       if(weight<.01f)continue;
-      paint=mix(unpack(image[k]),paint,weight*(.13f+.065f*((ink>>24)-52)));
+      float density=a.tag+(x+.5f-a.x)*tagX+y*tagY-52;
+      paint=mix(unpack(image[k]),paint,weight*(.13f+.065f*mx(0,mn(density,10))));
      }
      depth[k]=z;
      image[k]=(ink>>24)==64&&illumination?pack(paint)&0xffffff:pack(paint);
@@ -3658,7 +3659,7 @@ API(visualPass) int visualPass(int id){
   case 2: commons::moving();farmland::moving();crossing::draw();{Supple rig;if(params[247])outposts::render();explorers();}dragon::draw();break;
   case 3: titanBegin=count;if(params[252]||params[253]){Supple rig;summits::draw();}titanEnd=count;break;
   case 4: hollows::draw();rubble();seismic::render();spectacle::draw();wildfire::draw();break;
-  case 5: if(h<=1200&&params[134]==6)weather::cyclone();break;
+  case 5: weather::twister.on=0;if(h<=1200&&params[134]==6)weather::cyclone();break;
   case 6: if(h<=1200&&params[134]==5)weather::haboob();break;
   case 7: if(h<=1200){
     if(params[134]==4||params[134]==6)weather::lightning();

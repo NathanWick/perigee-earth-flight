@@ -24,6 +24,7 @@ API(giantBuffer) float* bodyData(){return bodies[0];}
 API(stoneBuffer) float* shotData(){return shots[0];}
 API(crewKit) float* kitData(){return kit[0];}
 float k,age,throb;
+V soil=rgb(0x8c7a64);
 bool low,farRig;
 float range2(V p){V v=p-(eye-modelTile);return dot(v,v);}
 int facets(V p,int n){
@@ -72,34 +73,6 @@ void spire(V a,V b,float r,V col){
  int from=count;float old=fade;fade*=.36f;
  beam(a,b,r,0,col,5);shine(from);fade=old;
 }
-void crown(V p,int id,bool alive){
- gem[id]=count;V gold=rgb(0xffb13d);
- beam(p-axisZ*68,p-axisZ*42,65,60,rgb(0x6b4130),10);
- beam(p-axisZ*44,p-axisZ*37,63,65,gold,10);
- beam(p-axisZ*38,p-axisZ*34,65,56,rgb(0xffdf91),10);
- for(int i=0;i<7;i++){
-  float a=i*TAU/7;
-  V out=axisX*cos1(a)+axisY*sin1(a);
-  V tip=p+out*85+axisZ*(i%2?16:29);
-  beam(p+out*48-axisZ*50,tip,15,1,gold,5);
-  if(alive&&!farRig)jewel(tip,{5,5,7},rgb(0xffb847));
- }
- if(alive){
-  // Facet a floating ruby with a bright octagonal band and a white core.
-  p=p+axisZ*18;V a=p+axisZ*58,b=p-axisZ*51;
-  for(int i=0;i<8;i++){
-   float u=i*TAU/8,v=(i+1)*TAU/8;
-   V l=p+axisX*(cos1(u)*34)+axisY*(sin1(u)*34)+axisZ*8;
-   V r=p+axisX*(cos1(v)*34)+axisY*(sin1(v)*34)+axisZ*8;
-   U red=i%2?0xff263cff:0xff526eff;
-   face(l,r,b,red);face(l,r,a,i%3?0xff65cdff:0xffd5fcff);
-   V w=mix(l,r,.5f);
-   face(l,r,w+axisZ*5,0xffdeffff);
-  }
-  shine(gem[id]);
- }
- endGem[id]=count;
-}
 // Palm, knuckles and thumb share the same local contact plane as the rider.
 bool openPalm(int id,V shoulder,V elbow,V wrist,V body,V trim){
  float *q=palms[id],amount=q[3];
@@ -129,30 +102,11 @@ bool openPalm(int id,V shoulder,V elbow,V wrist,V body,V trim){
  beam(b,b+axisX*61+axisZ*67,27,18,body);
  return true;
 }
-void arm(int id,int side,bool rock,float wind,float t,V body,V accent){
- float sign=side;
- // The release point is also used by the ballistic path on every client.
- float lift=side==1?sm(0,1.45f,wind)*(1-sm(1.60f,2.65f,wind)):0;
- float fling=side==1?sm(.99f,1.6f,wind)*(1-sm(1.61f,2.65f,wind)):0;
- float swing=sin1(t+side*1.3f)*12-feet[id][side<0?0:2]*.72f;
- V a=pos(0,side*(rock?218:145),rock?675:576);
- V b=mix(pos(51+swing,side*(rock?297:208),rock?468:455),pos(-118+fling*205,side*313,805),lift);
- V c=mix(pos((rock?108:242)+swing,side*(rock?309:175),rock?291:428+swing),pos(-110+fling*313,side*248,955),lift);
- if(side<0&&openPalm(id,a,b,c,body,accent))return;
- beam(a,b,rock?114:74,rock?74:45,body,8);
- beam(b,c,rock?99:61,rock?74:42,body,8);
- stone(a,rock?149:90,rock?139:96,rock?129:97,body,8);
- stone(b,rock?92:63,rock?91:61,rock?102:65,accent);
- stone(c,rock?83:52,rock?77:48,rock?107:51,body,7);
- for(int j=-1;j<=1;j++){
-  V f=c+axisY*(j*(rock?39:26))+axisX*(rock?44:29);
-  beam(f,f+axisX*22-axisZ*(rock?107:59),rock?27:13,rock?18:0,rock?slate:sand);
- }
- if(side==1&&wind>0&&wind<1.6f){
-  V d=c+axisZ*62;stone(d,52,49,55,slate,8);
-  stone(d+axisX*25,27,34,47,basalt);
- }
-}
+// Soft particles of dust, spray and cloud. The renderer reads alpha 1 to 9 as
+// optical depth, so the rim of each one fades away completely.
+struct Puff {V p;float r,thick;V col;};
+Puff puffs[260];int puffed=0;
+void puff(V p,float r,float thick,V col){if(gpu&&puffed<260&&thick>.02f)puffs[puffed++]={p,r,thick,col};}
 // Shear the pad in the two axes of its locked bearing. The ankle and
 // shin stay connected, while the sole spans a real area on the hillside.
 struct Sole {
@@ -178,12 +132,16 @@ struct Sole {
     surface(p-axisZ*7,v,u,color*.5f);side=dir;
    }
   }
-  if(pulse>0&&!farRig){
-   for(int j=0;j<19;j++){
-    float a=2.4f*j,f=rand1(j+12),r=1+.47f*(1-pulse)+.27f*f;
-    V p=base+axisX*(31+139*r*cos1(a))+axisY*(96*r*sin1(a))+axisZ*((12+f*41)*pulse*(1-pulse)*4);
-    float h=(5+f*14)*pulse;
-    oval(p,{h*1.7f,h*1.3f,h},mix(rgb(0x826143),haze,.32f+.18f*f),4);
+  if(pulse>0){
+   // A wall of dust rolls outward for many seconds. Its height and its
+   // slowness are the clearest measure of the weight above it.
+   float u=1-pulse,spread=1-sq(1-u),fadeOut=sm(1,.45f,u)*sm(0,.05f,u);
+   int n=farRig?7:15;
+   for(int j=0;j<n;j++){
+    float a=TAU*j/n+rand1(j+12)*.5f,f=rand1(j+31);
+    float r=96+(150+95*f)*spread;
+    V p=base+axisX*(28+r*1.12f*cos1(a))+axisY*(r*sin1(a))+axisZ*(12+(26+58*f)*root(u));
+    puff(p,k*(38+(58+44*f)*spread),.62f*fadeOut,mix(soil,sand,.35f*f));
    }
   }
  }
@@ -200,109 +158,43 @@ struct Nod{
  }
  ~Nod(){axisX=x;axisZ=z;}
 };
-#include "beacon.h"
+#include "titan-steel.h"
+#include "titan-body.h"
 void colossus(float *q,int id){
- bool rock=q[5]==0;
- float t=q[6],hit=sm(.7f,0,q[7]),death=q[8],wind=q[9];
- float fall=sm(0,5.3f,death),sink=fall*1130;
- k=q[3];float x=q[0],y=q[1],z=q[2],d=root(sq(x-X)+sq(y-Y));
+ float t=q[6],hit=sm(.7f,0,q[7]),death=q[8];
+ float sink=sm(0,5.3f,death)*1130;
+ k=q[3];age=T;float x=q[0],y=q[1],z=q[2],d=root(sq(x-X)+sq(y-Y));
  low=d>1180*k||params[144]==2;
- farRig=d>3500*k&&!params[254];
+ farRig=d>4200*k&&!params[254];
  if(d>12000||death>=6.7f||!visible({x,y,z+450*k},1850*k))return;
  space({x,y,z-sink*k},q[4],k,d);
- fade=mn(.96f,fog(d)*.29f)+.77f*sm(8300,12000,d);fade=sat(fade);
+ // The surface shader adds the air in front of a guardian by height, and
+ // the mist it arrives from. Other views fade its colors here instead.
+ bool shaded=gpu&&h<3600;
+ fade=shaded?0:sat(fog(d)*.42f+sm(8300,12000,d)*.97f+(1-sm(0,1,q[12]))*.985f);
+ const float veil=fade;
  float pulse=.5f+.5f*sin1(t*2.5f),bob=q[10],lean=q[11];
- V primary=mix(rock?slate:teal,rgb(0xe0a171),hit*.46f),dark=rock?basalt:deep;
- V glow=rock?V{255,111+73*pulse,30}:V{69,208+45*pulse,246};
+ bool rock=q[5]==0,metal=q[5]==2;
+ Stance stance={q,id,t,q[9],bob,lean,hit,death<0,pos(lean,0,775+bob),pos(lean+(rock?23:79),0,(metal?864:853)+bob)};
+ V primary=metal?rgb(0x738b9c):mix(rock?rgb(0x6d6860):rgb(0x40575a),rgb(0xe0a171),hit*.46f),dark=metal?rgb(0x1c2a35):rock?rgb(0x25211f):rgb(0x0e1719);
+ V glow=metal?rgb(0xffb441):rock?V{255,111+73*pulse,30}:V{69,208+45*pulse,246};
  start[id]=count;
- bool metal=q[5]==2;
- if(metal){
-  primary=rgb(0x738b9c);dark=rgb(0x213849);glow=rgb(0xffb441);
-  beacon(q,id,wind,t,bob,lean,hit,death);
- }else{
- for(int i=-1;i<=1;i+=2){
-  Region leg(id,i<0?4:5);
-  float *f=feet[id]+(i<0?0:2);float stride=f[0]/113,foot=q[i<0?14:15];
-  V knee=pos(81+inspect[id]*55+i*29+stride*63,i*126,206+foot*.48f),ankle=pos(f[0],f[1],101+foot);
-  beam(pos(-25,93*i,421),knee,128,96,primary,9);
-  beam(knee,ankle,100,74,dark,8);stone(knee,111,102,134,primary,8);
-  Sole pad(id,i,foot);pad.contact(false,dark);
-  stone(ankle,149,100,96,dark,8);
-  beam(ankle,ankle-axisZ*26,87,100,dark);
-  if(!farRig)for(int j=0;j<4;j++){
-   V p=mix(ankle,knee,.21f+j*.197f);
-   stone(p+axisX*48,62,84,32,j%2?primary:dark,6);
-  }
-  for(int j=-1;j<=1;j++){
-   V toe=pad.base+axisX*(j?125:142)+axisY*(j*55)+axisZ*37;
-   stone(toe,49,32,36,primary,6);
-   beam(toe+axisX*24,toe+axisX*63-axisZ*32,22,2,rock?basalt:sand,7);
+ if(id<boned)memset(bones[id],0,sizeof bones[id]);
+ if(rock)cairn(stance);else if(metal)beacon(stance);else vesper(stance);
+ {Region faceRegion(id,1);
+ int from=count;crown(stance.head+axisZ*(metal?153:164),id,death<0);bind(id,from,SKULL,stance.head);}
+ int trail=count;
+ // The tail is one tapering body beneath the footholds.
+ {
+  Coat hide={rock?STONE:metal?PLATE:SCALE,primary*(rock?.9f:.96f),dark,rgb(0xe6eef7),rock?30.f:metal?0.f:17.f,rock?.75f:0.f,8};
+  Ring r[17];int n=0;
+  for(int j=0;j<=18;j+=farRig?3:j<16?2:1){float *s=ridges[id][j],w=s[3];r[n++]={pos(s[0],s[1],s[2]-w*1.02f),w*1.13f,w*.98f};}
+  for(int from=0;from+1<n;from+=5){
+   // Overlap by one ring on each side so the curve stays continuous.
+   int a=mx(0,from),m=mn(n-a,6);hide.salt=8+from;if(m>1)skin(r+a,m,axisY,20,m*7,hide);
   }
  }
- V belly=pos(-9,0,457+bob*.4f),chest=pos(lean,0,620+bob);
- stone(belly,173,185,255,dark,10);stone(chest,174,rock?256:178,185,primary,10);
- if(rock){
-  // Fractured plates, strata, a glowing rift and tiny pines growing out of scree.
-  for(int j=0;j<5;j+=farRig?2:1){
-   float u=405+j*68+bob;
-   for(int a=-1;a<=1;a+=2){
-    V ledge=pos(119+lean*.5f,a*(64+j*10),u+8*a);
-    stone(ledge,65,83+j*8,54,j%2?basalt:slate);
-    beam(ledge-axisZ*23,ledge+axisZ*31,68,58,j%2?rgb(0x747581):rgb(0x545967));
-    if(!low)spire(ledge+axisX*57-axisZ*17,ledge+axisX*72+axisY*(a*50)+axisZ*25,6,glow);
-   }
-  }
-  for(int a=-1;a<=1;a+=2)for(int j=0;j<6;j++){
-   if(farRig&&(j==1||j==4))continue;
-   V p=pos(-68+(j%2)*92,a*(111+j*39),670+bob);
-   float ht=103+rand1(j+543+a)*117;
-   beam(p,p+axisY*(a*51)+axisZ*ht,88,7,slate*(.85f+.12f*j));
-   if(!farRig)beam(p+axisY*(a*33)+axisZ*(ht*.68f),p+axisY*(a*51)+axisZ*ht,34,6,rgb(0xd2deeb));
-   if(!low)for(int f=0;f<5;f++){
-    V tree=p+axisX*(82+f*3)+axisY*(a*f*7)+axisZ*41;
-    beam(tree,tree+axisZ*(18+rand1(f+j)*14),7,0,rgb(0x183c32),4);
-   }
-  }
- }else{
-  for(int j=0;j<7;j++)stone(pos(133+lean*.36f,0,402+j*47+bob),51,117-j*3,47,teal*(1.3f-.07f*j));
- }
- {Region limb(id,2);arm(id,1,rock,wind,t,primary,dark);}
- {Region limb(id,3);arm(id,-1,rock,wind,t,primary,dark);}
- Region faceRegion(id,1);
- // Massive jaw, tusks, ridged brow and luminous recessed eyes.
- V neck=pos(lean,0,775+bob),head=pos(lean+(rock?23:79),0,853+bob);
- beam(chest,head,rock?154:139,94,dark,9);
- stone(neck,137,144,143,primary,8);stone(head,124,112,117,dark,9);
- { Nod tilt(id,t);
- V jaw=head+axisX*(rock?72:154)-axisZ*(47+8*pulse);
- stone(jaw,rock?55:107,86,43,primary,7);
- stone(head+axisX*(rock?80:140),rock?55:116,87,56,primary,8);
- for(int a=-1;a<=1;a+=2){
-  V eye=head+axisX*119+axisY*(86*a)+axisZ*12;
-  stone(eye-axisX*19,38,28,25,deep,8);
-  float lid=sm(.996f,.976f,cos1(t*.91f+id*1.74f));
-  jewel(eye+axisX*6,{18,21,3+12*lid},glow,8);
-  if(!farRig){
-   V iris=eye+axisX*21+axisY*(a*5);
-   stone(iris,6,10,1+lid*11,deep,7);
-   if(lid>.2f)jewel(iris+axisX*5+axisZ*(4*lid),{3,4,4*lid},rgb(0xffedd3));
-   stone(eye-axisZ*34-axisX*9,19,36,16,mix(primary,sand,.23f),7);
-  }
-  if(!farRig)for(int j=0;j<4;j++){
-   V cheek=head+axisX*(61-j*21)+axisY*(a*(89+j*6))-axisZ*(24+j*11);
-   stone(cheek,44,29,27,j%2?primary:dark,7);
-   beam(cheek,cheek-axisX*51+axisY*(a*28)-axisZ*24,21,1,primary);
-  }
-  beam(eye+axisZ*12+axisX*18,eye+axisY*(a*44)+axisZ*43-axisX*87,18,37,primary);
-  beam(head+axisY*(a*78),head-axisX*128+axisY*(a*167)+axisZ*128,39,1,rock?slate:sand);
-  if(!rock&&!farRig)for(int j=0;j<7;j++){
-   V tooth=jaw+axisY*(a*71)+axisZ*34+axisX*(j*19-58);
-   beam(tooth,tooth-axisZ*25,8,0,sand);
-  }
- }
- }
- crown(head+axisZ*164,id,death<0);
- }
+ if(!rock&&!metal)sierra(stance);
  // Each row has a level central foothold, sloping armor either
  // side and bright seams outlining the climbable dorsal plates.
  const int step=farRig?2:1;
@@ -314,7 +206,6 @@ void colossus(float *q,int id){
   V A=lateral(j-step),B=lateral(j);
   float refine=sm(700,280,root(range2((a+b)*.5f))/k);
   V col=primary*(.89f+.08f*sin1(j*57.2f));
-  beam(a-axisZ*w,b-axisZ*v,w*1.06f,v*1.06f,dark,9);
   for(int side=-1;side<=1;side+=2){
    V l=a+A*(w*side*.47f),m=b+B*(v*side*.47f);
    V u=a+A*(w*side)-axisZ*(w*.62f),z=b+B*(v*side)-axisZ*(v*.62f);
@@ -334,6 +225,8 @@ void colossus(float *q,int id){
    V side=mix(A,B,f);beam(p-side*span,p+side*span,.069f,.063f,dark,4);
   }
  }
+ bind(id,trail,TRUNK,pos(lean,0,bob));
+ fade=veil;
  stop[id]=count;
  if(gpu)for(int i=start[id];i<count;i++)if((verts[i].c>>24)==255)
   verts[i].c=(verts[i].c&0xffffff)|(U(66+id)<<24);
@@ -396,6 +289,42 @@ void projectile(float *q){
   }
  }
 }
+// What lives around a guardian: cloud caught on its shoulders, birds that
+// nest in it and the snow, dust or steam it sheds. None of it stops a shot.
+void company(float *q,int id){
+ float death=q[8],t=T+id*37.f;
+ k=q[3];age=T;V at={q[0],q[1],q[2]};
+ float d=root(sq(at.x-X)+sq(at.y-Y));
+ farRig=d>4200*k;
+ float still=(1-sm(0,3,death))*sm(.3f,1,q[12]);
+ space(at,q[4],k,d);
+ float sky=(1-sm(7000,9500,d))*still;
+ // Cloud streams past level with the wind, so it stays put while the body
+ // walks through it.
+ for(int j=0;j<(farRig?9:18)&&sky>.02f;j++){
+  float f=rand1(j*3+id+7),g=rand1(j*5+id+91),u=t*.006f*(.7f+.6f*g)+f;u-=fl(u);
+  float a=TAU*rand1(j+300+id),r=k*(270+210*g);
+  V p=origin+V{cos1(a)*r+k*(u-.5f)*760,sin1(a)*r+k*(u-.5f)*240,k*(j%3==0?905+70*f:j%3==1?600+90*f:760+80*g)};
+  puff(p,k*(120+90*f),(.30f+.22f*wet)*sm(0,.2f,u)*sm(1,.8f,u)*sky,{226,233,241});
+ }
+ // Ground mist gathers in the lee of its feet.
+ for(int j=0;j<6&&sky>.02f;j++){
+  float f=rand1(j+id+51),a=TAU*j/6+t*.01f;
+  puff(origin+V{cos1(a)*k*330,sin1(a)*k*330,k*(34+30*f)},k*(130+70*f),.17f*sky,{214,223,231});
+ }
+ if(farRig||still<.9f)return;
+ // A skein of large birds circles far below the crown.
+ fade=sat(fog(d)*.5f);
+ U ink=tint(rgb(0x171a1f),.3f);
+ for(int j=0;j<34;j++){
+  float f=rand1(j+id*50+700),g=rand1(j+id*50+820);
+  float a=t*(.055f+.03f*g)*(j%3?1:-1)+TAU*f,r=k*(350+170*g+30*sin1(t*.2f+j));
+  V c=origin+V{cos1(a)*r,sin1(a)*r,k*(540+330*rand1(j+900)+22*sin1(t*.31f+j*2))};
+  float way=j%3?1:-1;V f1={-sin1(a)*way,cos1(a)*way,0},l={cos1(a),sin1(a),.25f};
+  float flap=sin1(t*(2.6f+g)+j)*(sin1(t*.4f+j)>-.2f?1.f:.15f),span=6.5f+3*g;
+  for(int s=-1;s<=1;s+=2)face(c+f1*2.2f,c-f1*2.4f,c+l*(s*span)+V{0,0,flap*span*.55f}-f1*1.6f,ink);
+ }
+}
 void draw(){
  int n=mn(limit,params[252]);
  for(int i=0;i<n;i++){
@@ -404,6 +333,8 @@ void draw(){
  }
  for(int i=0;i<mn(28,params[253]);i++)projectile(shots[i]);
  last=count;
+ for(int i=0;i<n;i++)if(start[i]>=0)company(bodies[i],i);
+ drawPuffs();
 }
 // Intersect the actual view-space triangles, once per shot. Positive indices
 // identify the jewel only. Negative hits on the shell provoke retaliation.

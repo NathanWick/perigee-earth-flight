@@ -24,6 +24,10 @@ float detail(){
 }
 API(wideWild) void wideWild(int v){extended=v;}
 API(revive) void revive(U id);
+// T counts from here. A float holds a long game clock in steps of whole
+// frames, then whole seconds, and an animal that moves in steps of
+// speed * dt stands still. See engineClock in alpine.js.
+double clockStart;
 // Preserve the layout of trailTargets. One extra pair per live body
 // carries the fraction lost in the float world coordinates.
 float sizes[2048][2],wildOffset[2048][2];
@@ -60,10 +64,13 @@ void publish(U id,double x,double y,float yaw,float phase,float flight,float gai
  double o[]={float(id&65535),float(id>>16),x,y,yaw,phase,flight,gait,rest};
  memcpy(published[nPub++],o,sizeof o);
 }
-API(defeat) void defeat(U id,float until){
+void fell(U id,float until){
  int first=0;for(int i=0;i<128;i++)if(returns[i]<returns[first])first=i;
  down[first]=id;returns[first]=until;
 }
+// Callers outside the engine use the whole game clock.
+API(defeat) void defeat(U id,double until){fell(id,float(until-clockStart));}
+void shift(float by){for(auto &t:returns)if(t)t+=by;}
 // Permanent world removals are independent of temporary hunt cooldowns.
 // Large journals page this cache by territory. Even a malformed replay
 // cannot fill the last slot, or make a lookup spin forever.

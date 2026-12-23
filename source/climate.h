@@ -8,6 +8,9 @@ bool enabled;
 Band belts[181];
 float declination,lagged,solarHeight=2;
 API(habitatLight) void light(float altitude){solarHeight=altitude;}
+// Always day shows a high sun at any hour. 2 when the sky is the real one.
+float shownHeight=2;
+API(shownLight) void shown(float altitude){shownHeight=altitude;}
 float sunset(float x){
  // acos over [-1,1]. Handle the days without a sunrise or sunset first.
  if(x<=-1)return PI;

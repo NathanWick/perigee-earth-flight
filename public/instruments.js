@@ -6,7 +6,7 @@ globalThis.instruments=(()=>{
  const materials=['Air','Copper','Iron','Quartz','Stone','Grass','Soil','Sand','Snow','Clay','Timber','Built']
  let last,pose,mode=-1,recoil=-1,dial=-1,reach=0,info,warning,controller,lastBuzz=-1
  const fragments=[]
- const vibration={snap:[38,.09,.36],rock:[115,.78,.28],wood:[85,.4,.44],laser:[65,.12,.34],pump:[170,.28,.08]}
+ const vibration={snap:[38,.09,.36],rock:[115,.78,.28],wood:[85,.4,.44],laser:[65,.12,.34],pump:[170,.28,.08],stride:[380,.62,.12]}
  function buzz(kind){
   const a=controller?.vibrationActuator
   if(!a?.playEffect||performance.now()-lastBuzz<55)return

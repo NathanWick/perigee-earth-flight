@@ -582,6 +582,31 @@ const trail=(()=>{
   }
   return true
  }
+ // Residents live their day around a home spot. The person keeps this
+ // record while they walk about or run from trouble.
+ function resident(item,x,y){
+  if(!guards.has(item.id))guards.set(item.id,{...item,facing:Math.atan2(y-item.y,x-item.x),
+   resolve:Math.abs(Math.sin(item.x*1.27+item.y*.66))})
+  return guards.get(item.id)
+ }
+ // A short walk, then a pause. The shared clock picks the spot, so a crew
+ // sees much the same thing. Anyone who comes close gets their attention.
+ function stroll(o,item,x,y,d,dt){
+  const near=d<7
+  if(near||dt<=0){
+   o.speed=0
+   if(near){
+    const gap=Math.atan2(y-o.y,x-o.x)-o.facing
+    o.facing+=Math.atan2(Math.sin(gap),Math.cos(gap))*(1-Math.exp(-dt*6))
+   }
+   return 0
+  }
+  const beat=(clock+o.resolve*13)/13,turn=Math.floor(beat)
+  const pick=k=>{const v=Math.sin(turn*12.9898+item.x*.731+item.y*.417+k*78.233)*43758.5453;return v-Math.floor(v)}
+  if(distance(o,item.x,item.y)<=3.4&&(beat-turn>.55||pick(3)<.25)){o.speed=0;return 0}
+  const a=pick(1)*TAU,r=1+1.9*pick(2)
+  return walkActor(o,item.x+r*Math.cos(a),item.y+r*Math.sin(a),1.12,dt)
+ }
  function respond(src,victim){
   const sound=!victim
   const alarm=!!victim?.ref&&chase()
@@ -618,9 +643,16 @@ const trail=(()=>{
     else m.startle(o.id,origin.x,origin.y,severity,o.k||1)
    }
   }
-  if(flags.people)for(const o of actors){
+  // Residents always react to a blow, to one of them or close by. The
+  // trial adds the sentinels, aiming and watching from farther off.
+  for(let o of actors){
+   if(!flags.people){
+    if(o.kind<4)continue
+    o=resident(o,src.x,src.y)
+   }
    const p=victim||src,d=distance(o,p.x,p.y)
    if(o===victim||victim?.id===o.id)alertActor(o,src,4)
+   else if(!flags.people&&!victim?.kind&&(sound?!flags.sound:d>14))continue
    else if(sound?Math.hypot(d,o.z-p.z)<88:d<34&&sees(o,p,d))alertActor(o,src,sound?2:3)
   }
  }
@@ -1184,8 +1216,16 @@ const trail=(()=>{
    stationRevision=version
    stations=roster.map(shelter).filter(Boolean)
   }
+  const posts=new Map(sites.map(o=>[o.id,o]))
   sites=stations.map(o=>({...o,z:m.footing(o.x,o.y,m.terrainLevel(o.x,o.y)+1.5)}))
-  guards.clear();waterCache=null;lastSearch=-3
+  // Digging nearby must not send anyone back to their post.
+  for(const [id,o] of guards){
+   const old=posts.get(id),item=sites.find(item=>item.id===id)
+   // A crater can move a post. Its keeper goes with it.
+   if(item&&old&&item.x===old.x&&item.y===old.y)o.z=m.footing(o.x,o.y,o.z+1.5)
+   else guards.delete(id)
+  }
+  waterCache=null;lastSearch=-3
  }
  function closest(arr,test,x,y){
   let best=null,d=Infinity
@@ -2120,7 +2160,7 @@ const trail=(()=>{
   for(const item of sites){
    const d=distance(item,x,y)
    if(d>310||down.get(item.id)>clock||globalThis.fieldItems?.treating?.(item.id)||count>=64)continue
-   let o=item,motion=0
+   let o=item,motion=0,alarmed=false
    const driver=guards.get(item.id)
    if(driver?.avoidCar>clock){
     o=driver;o.mode='Dodging';motion=walkActor(o,o.gx,o.gy,4.5,dt)
@@ -2130,6 +2170,12 @@ const trail=(()=>{
    }else if(flags.people){
     if(!guards.has(item.id))guards.set(item.id,{...item,facing:Math.atan2(y-item.y,x-item.x),resolve:item.kind===3?.86:Math.abs(Math.sin(item.x*1.27+item.y*.66))})
     o=guards.get(item.id);motion=think(o,item,x,y,dt,count)
+   }
+   else if(item.kind>=4&&d<120){
+    o=resident(item,x,y)
+    alarmed=o.until>clock
+    if(alarmed)motion=think(o,item,x,y,dt,count)
+    else{o.mode='';motion=stroll(o,item,x,y,distance(o,x,y),dt)}
    }
    if(item.kind===3&&!o.mode){
     if(!guards.has(item.id))guards.set(item.id,{...item})
@@ -2161,12 +2207,12 @@ const trail=(()=>{
     actors.push(o)
     if(o.kind>=4&&distance(o,x,y)<3.7&&Math.abs(o.z-c[21])<2.5&&(!nearest||d<distance(nearest,x,y))){nearest=o;rangerSlot=count}
    }
-   const yaw=flags.people||motion?o.facing:o.kind>=3?Math.atan2(y-o.y,x-o.x):0
+   const yaw=flags.people||motion||o!==item&&o.kind>=4?o.facing:o.kind>=3?Math.atan2(y-o.y,x-o.x):0
    o.renderYaw=yaw
    // Ease only the rendered stride. Contacts and steering still stop
    // immediately, including when a ranger yields or a patrol turns.
    o.gait=(o.gait||0)+(motion-(o.gait||0))*(1-Math.exp(-dt*16))
-   if(gestures&&!flags.people)greet(item,count,d,dt)
+   if(gestures&&!flags.people&&!alarmed)greet(item,count,d,dt)
    if(actorKeys&&o.kind>=3)actorKeys[count]=personKey(o)
    if(phases)phases[count]=o.phase||0
    scene.set([o.kind,o.x,o.y,o.z+(o.windHeight||0),yaw,o.gait,o.x-Math.fround(o.x),o.y-Math.fround(o.y)],count++*8)
