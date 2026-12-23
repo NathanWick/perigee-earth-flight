@@ -82,5 +82,5 @@ for(let level=1;level<=5;level++){
  hear(20);assert.equal(s.climate,5);assert(Math.abs(link.weather.time-20)<.01)
  s.storm={};hear(300);assert.equal(s.climate,0,'someone who joins later finds a changing sky')
 }
-assert(!/%484|wall=295/.test(alpine)&&/haboobPassed\(\)/.test(alpine)&&/function haboobPassed/.test(flight))
+assert(!/%484|wall=295/.test(alpine)&&/stormPassed\(5\)/.test(alpine)&&/function stormPassed/.test(flight))
 console.log('Dust front place, haze, easing and fallbacks passed')

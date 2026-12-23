@@ -2666,7 +2666,8 @@ const alpine=(()=>{
    if(a.kind===5){config[135]=a.wall;config[138]=a.dir}
   }
   dustFront(p,x,y,climate===5&&grade)
-  if(climate===5&&s.climate===5&&!s.eventStorm&&!p.mapPose&&wall<=haboobPath.end)haboobPassed()
+  if(climate===5&&s.climate===5&&!s.eventStorm&&!p.mapPose&&wall<=haboobPath.end)stormPassed(5)
+  if(climate===6&&s.climate===6&&!s.eventStorm&&!p.mapPose&&age>=twisterPath.life)stormPassed(6)
   if(!p.noClouds&&climate===6)config[4]=Math.max(.2+.45*force,config[4])
   if(climate===5)config[4]=0
   config[131]=+!festive;config[132]=+(climate===1);config[128]=+!!p.walk;config[129]=p.speed;config[127]=joined?(roomSky.now()/1000)%86400:0;config[25]=count;config[122]=p.mapPose?0:forge.fragments(p)

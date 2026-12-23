@@ -342,9 +342,16 @@ globalThis.wildfire=(()=>{
   for(const f of fires)for(const c of f.live)if(strength(c)>.3&&Math.abs(c.x-x)<f.size*.6&&Math.abs(c.y-y)<f.size*.6)return f
   return null
  }
+ // A fire ends once nothing left in reach can burn. The youngest flame
+ // still has to finish, so that is the least it can last.
+ function timing(){
+  if(!fires.length)return null
+  const lasts=f=>f.live.reduce((n,c)=>Math.max(n,(c.life-c.age)/f.speed/(f.rained?3:1)),0)
+  return {gone:clock-Math.min(...fires.map(f=>f.began)),left:Math.max(0,...fires.map(lasts)),least:true}
+ }
  const count=()=>fires.reduce((n,f)=>n+f.live.length,0)
  ;(globalThis.eventSources??=[]).push({id:'wildfire',name:'Fire',active:()=>count()>0,
-  detail:()=>count()+' burning',hold(on){held=!!on;carry=0}})
+  detail:()=>count()+' burning',timing,hold(on){held=!!on;carry=0}})
  return {ignite,blast,douse,step,layer,lights,loudness,heatAt,get active(){return fires.length>0},get fires(){return fires},
-  get burning(){return count()},get held(){return held}}
+  get burning(){return count()},get timing(){return timing()},get held(){return held}}
 })()

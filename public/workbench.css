@@ -32,12 +32,16 @@ body #hud #fieldStatus :is(#location,#terrainStats,#severe){position:static;inse
 body #hud #fieldStatus #location{display:flex;justify-content:flex-end;flex-wrap:wrap;font:13px Space;gap:4px 7px}
 body #hud #fieldStatus #zone{font:12px Mono}
 body #hud #fieldStatus #severe{font:12px Mono;justify-self:end}
+body #hud:has(#miniMap:not([hidden],[data-undocked])) #fieldStatus #severe{grid-column:1/-1;grid-row:3;justify-self:start;text-align:left}
+body #hud #fieldStatus #severe small{display:block;margin-top:2px;font-size:11px;opacity:.86}
 body #hud #fieldStatus #summit{text-wrap:balance}
 body #hud #fieldStatus #terrainStats{grid-column:1/-1;grid-row:2;justify-content:flex-end;gap:6px}
 #fieldStatus #terrainStats svg{flex:none;width:15px}
 #fieldStatus #terrainStats span{font:11px Mono}
 #fieldStatus #worldActivity{grid-column:1/-1;justify-self:end;max-width:100%;text-align:right;text-wrap:balance;color:#95deff;font:11px/1.4 Mono,monospace}
-#fieldStatus #worldActivity::before{content:"";display:inline-block;width:6px;height:6px;margin:0 6px 1px 0;border-radius:50%;background:#73dcff}
+#fieldStatus #worldActivity :is(b,small){display:block;font-weight:400}
+#fieldStatus #worldActivity small{color:#b3ccdb;font-size:11px;margin-bottom:2px}
+#fieldStatus #worldActivity b:first-child::before{content:"";display:inline-block;width:6px;height:6px;margin:0 6px 1px 0;border-radius:50%;background:#73dcff}
 #fieldStatus #lakeGauge{grid-column:1/-1;justify-self:end;color:#93f5f0;font:11px Mono}
 #hud #fieldStatus #worldStamp{
  grid-column:1/-1;justify-self:end;padding:0;min-height:18px;
