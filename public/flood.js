@@ -56,7 +56,8 @@ const waterLab=(()=>{
    globalThis.shipCabin?.active?['Walk','L','WASD','Look','R','Drag','Pilot','Y','E','Scan','X','Shift + P',...(s.landed?[]:['Hover','A','0','Coast','B','K'])]:
    !s.walk?['Thrust','RT','W','Boost','RB','Shift','Wheel','LB + RB','Tab']:
    ['Wheel','LB + RB','Tab',s.wings?'Land':'Fly','A ×2','Space ×2',
-    s.swim?'Rise / dive':s.wings?'Up / down':'Sprint',s.swim||s.wings?'A / B':'L3',s.swim||s.wings?'Space / X':'Shift']
+    s.swim?'Rise / dive':s.wings?'Up / down':'Sprint',s.swim||s.wings?'A / B':'L3',s.swim||s.wings?'Space / X':'Shift',
+    ...(s.wings||s.swim?[]:[s.ducking?'Stand':'Crouch','B','C','Torch','X + B','T'])]
   const tool=s.walk&&!s.skydive&&!placing&&!s.rover&&!s.riding&&typeof trail!=='undefined'&&trail.guide?.()
   if((s.wings||s.falling)&&!placing&&!s.riding&&!s.swim&&s.walk)hints.push('Fast dive','Hold L3','Shift + X')
   const title=tool?tool[0]:hauling?'Carrying a tree':placing?'Building':''
@@ -117,7 +118,7 @@ const waterLab=(()=>{
    for(let d=0;d<distance+.5;d+=.5){
     const range=Math.min(distance,d)
     const a=Math.floor(u+Math.sin(s.yaw)*range),b=Math.floor(v+Math.cos(s.yaw)*range)
-    const eye=s.feet+1.72-Math.tan(Math.max(0,s.tilt||0))*range
+    const eye=s.feet+1.72-(s.crouch||0)-Math.tan(Math.max(0,s.tilt||0))*range
     const bed=m.footing(a+.5,b+.5,eye+.35)
     if(bed>eye+.35||m.ceiling(a+.5,b+.5,bed)<Math.max(eye,bed+.45))break
     targets.push([a,b,bed,range])

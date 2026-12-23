@@ -306,7 +306,7 @@ globalThis.account=(()=>{
   if(blocked)setTimeout(()=>notify(blocked),1500)
  }
  document.addEventListener('perigeeready',bind)
- return {open,bind,finish,meet,upload,shared,get arrival(){return arrival},get name(){return signedIn()?me.name:''},nameOf:id=>names.get(id),
+ return {open,bind,finish,meet,upload,shared,get arrival(){return arrival},get name(){return signedIn()?me.name:''},get token(){return signedIn()?me.token:''},nameOf:id=>names.get(id),
   // A fresh local save is the moment to send one. Hidden pages may not return.
   saved(){if(!leaving&&!busy)upload(document.hidden&&'last').catch(()=>{})},
   show(){choice=null;status('');show();if(!signedIn()){by('accountNewName').value||=me?.name||'';refresh()}}}

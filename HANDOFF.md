@@ -1,6 +1,23 @@
 # No Man’s Craft
 
-## Start here · Build 256
+## Start here · Build 259
+
+- Player lists: an open game reports once a minute while someone moves (`public/play-time.js`), and `worker/plays.js` serves `/api/play`. The server adds time from its own clock, ignores reports under 20 seconds apart and treats more than 90 seconds as a break. The table (`drizzle/0005_play_time.sql`) is created on first use. Guests are stored as a hash of a random browser id and shown by callsign. Signing in moves that browser's guest time to the name. A player costs one request and one row written a minute. Run `node source/test-plays.mjs`.
+
+## Build 263 · Blasts
+
+- `public/blast.js` draws nuclear bursts and asteroid impacts. `blastModel.shape` turns the age of a blast into fireball, cap, stem, dust and light, after Glasstone and Dolan. `blastPass` relights the finished scene from the fireball, bends it through the shock front, then marches the cloud in a small picture and lays it over the scene by depth. `worldEvents.blasts()` says which exist. The lowest graphics level and phones compile a lite version. If a browser refuses it, `alpine.blastVolumes` is false, the older sprites return and the console says "Blast volume".
+- A nuclear cloud lasts 95 s and an impact 60 s. The eighth cast removes the oldest landed one. From God mode the cloud thins early, so the crater shows. The fallout cloud in `atmosphere.js` hides behind a live volume and takes over from it.
+- `blastVolume` and `blastAir` in `source/event-view.h` drop the flat water sheet and ring and report the air and soil colour of a place.
+- `public/blast-audio.js` writes four takes (crack, roar, debris, spray) while the bomb or rock is still falling. Blasts have their own bus in `flight.js`: past the leveler, which would flatten the crack, but still under the ceiling. A close one dulls every other sound for some seconds.
+- `kick` in `world-events.js` turns only the camera. The ground wave comes first at 2,600 m/s, the front follows at 343 m/s. `instruments.quake` gives the controller the same. Soft flash and reduced motion switch both off.
+- Craters, damage and saves are as before. Run `node source/test-blast.mjs`, `node source/test-world-events.mjs` and `node source/bench-loudness.mjs`.
+
+## Build 258
+
+- B / Circle, C and the touch Crouch button call `crouch()` in `public/expedition.js`. `s.ducking` is the choice and `s.crouch` the eased drop in metres (`crouchStep` in `public/universe.js`). The eye is `1.72+(s.jump||0)-(s.crouch||0)` everywhere: use all three terms in new aiming code. `bodyHeight`, `roofLimit` and `timberBlock` shrink with it, and `forge.headroom` keeps the player low until there is room. Neither value is saved or sent to a room, so friends see a standing player. The body pose is `pilot[47]`. The torch toggle moved to X + B. Run `node source/test-crouch.mjs`.
+
+## Build 256
 
 - `/homepage` is the guide: `source/homepage.html`, filled in by `worker/homepage.js`, with its style, script and pictures in `public/home/`. The main address still opens the game. Controls are written `{controller|keyboard|touch}` as in lessons, and an empty one hides its row on that device. When a control changes, change it here as well as in `public/lessons.js`. The latest six notes come from What's new by themselves. Run `node source/test-homepage.mjs` after a build.
 

@@ -5,6 +5,8 @@ import { sync } from './session.js'
 import { players } from './players.js'
 import { release } from './release.js'
 import playerTables from '../drizzle/0003_players.sql?raw'
+import { plays } from './plays.js'
+import playTable from '../drizzle/0005_play_time.sql?raw'
 import { fixes } from './fixes.js'
 import fixTables from '../drizzle/0004_fix_requests.sql?raw'
 export default {
@@ -25,6 +27,7 @@ export default {
    return sync(request,env.DB)
   }
   if(path==='/api/player')return players(request,env.DB,playerTables)
+  if(path==='/api/play')return plays(request,env.DB,[playerTables,playTable])
   if(path==='/api/version')return Response.json(release(shell),{headers:{'cache-control':'no-store'}})
   if(path==='/api/fix')return fixes(request,env,fixTables)
   // The shell loads its files relative to the page, so keep one level.

@@ -16,7 +16,7 @@
 <link rel="stylesheet" href="./play.css?v=253">
 <link rel="stylesheet" href="./sanctuary.css?v=240">
 <link rel="stylesheet" href="./gallery.css?v=253"><link rel="stylesheet" href="./navigation.css?v=253"><link rel="stylesheet" href="./workbench.css?v=206">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=260">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=263">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin?v=117">
 <link rel="stylesheet" href="./worlds.css?v=237">
 <link rel="stylesheet" href="./fix-desk.css?v=255">
@@ -604,9 +604,20 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
-  <article data-release="260">
+  <article data-release="263">
    <h3>Nuclear and asteroid blasts like the real thing</h3>
-   <p>The flash lights up the whole land and throws long shadows. A fireball swells, cools and climbs into a rolling mushroom cloud on its stem, and an asteroid throws up a curtain of rock. You see the shock wave cross the ground toward you. The ground shudders first, then the crack hits, the view and the controller shake, and the roar rolls around the hills. Turn on Soft flash in Disasters for a gentler version.</p>
+   <p>The flash lights the whole land and throws long shadows. A fireball swells, cools and climbs into a rolling mushroom cloud, and an asteroid throws up a curtain of rock. You see the shock wave cross the ground toward you.</p>
+   <p>The ground shudders first. Then the crack hits, the view and the controller shake, and the roar rolls around the hills. Soft flash, under Disasters, makes all of it gentler.</p>
+  </article>
+  <article data-release="259">
+   <h3>See who is playing</h3>
+   <p>The top of nomanscraft.com/homepage now shows who is playing, who has played the most and who was here last. Sign in to be listed by name. Otherwise you get a made-up callsign. Only the time you spend moving counts, starting with this build.</p>
+  </article>
+  <article data-release="258">
+   <h3>Crouch</h3>
+   <p>On foot, press Circle (B on Xbox) to crouch and again to stand. On a keyboard press C, unless you are aiming at wood to copy. On a touch screen tap Crouch.</p>
+   <p>Crouching is slower and fits under low beams and roofs. Jumping or running stands you up.</p>
+   <p>Circle used to switch the torch on and off. That is now Square + Circle (X + B). T still does it on a keyboard.</p>
   </article>
   <article data-release="257">
    <h3>Single ores in the open</h3>
@@ -1912,7 +1923,7 @@
 <details open><summary data-icon="pad">Controller</summary>
 <p id="padGuide">Tap D-pad right to build, left to bind. Press X for the Crafting and Backpack. On mouse and keyboard press Z. Looking at a wild animal, press D-pad up to adopt or hold LB + RB and choose Ride. Press Y to dismount. Choose Torch again or tap LT with it equipped for Ignite mode. RT sets the highlighted object on fire. Tap LT to switch back. In menus, use up and down to visit each item, left and right to adjust values.
 
-Move with the left stick and look with the right. Click L3 to toggle running or ship boost. Click both sticks together to enter or leave God mode. Hold RB during ship boost for extra speed.
+Move with the left stick and look with the right. Click L3 to toggle running or ship boost. On foot, press B to crouch or stand and X + B to switch the torch on or off. Click both sticks together to enter or leave God mode. Hold RB during ship boost for extra speed.
 
 Start opens the menu for Settings, saved worlds and Dev lab, and pauses. Press again to resume where you were, even on the map, in Crafting or in God mode. B goes back. Touchpad or View opens the full Earth map. Use the D-pad to navigate, A to select and the right stick to scroll.
 
@@ -1928,7 +1939,7 @@ Press Y to lift wood or X + Y to nudge it in place. Press LT + L3 to toggle run 
 
 In the ship, RT rises and LT descends. Push forward and click R3 to lock course and look around. Click R3 again to release. X lands. D-pad up goes to orbit, down flies home, right adjusts landing speed. Use A to fire at giants while airborne.</p></details>
 <details><summary data-icon="keys">Keyboard &amp; mouse</summary>
-<section><div>Pick up / place / table actions<kbd>Enter</kbd></div><div>Sandbox release<kbd>Shift + Enter</kbd></div><div>Quick actions<kbd>Tab</kbd></div><div>Browse / select / back<span><kbd>← →</kbd><kbd>Enter</kbd><kbd>Esc</kbd></span></div><div>Travel<kbd>U</kbd></div><div>Jump / double jump to fly<kbd>Space</kbd></div><div>Use / inventory<span><kbd>X</kbd><kbd>Z</kbd></span></div><div>Laser modes<kbd>9</kbd></div></section>
+<section><div>Pick up / place / table actions<kbd>Enter</kbd></div><div>Sandbox release<kbd>Shift + Enter</kbd></div><div>Quick actions<kbd>Tab</kbd></div><div>Browse / select / back<span><kbd>← →</kbd><kbd>Enter</kbd><kbd>Esc</kbd></span></div><div>Travel<kbd>U</kbd></div><div>Jump / double jump to fly<kbd>Space</kbd></div><div>Crouch / stand<kbd>C</kbd></div><div>Use / inventory<span><kbd>X</kbd><kbd>Z</kbd></span></div><div>Laser modes<kbd>9</kbd></div></section>
 <section><div>Planets / Co-op<span><kbd>N</kbd><kbd>O</kbd></span></div><div>Exit / board / recall ship <kbd>E</kbd></div><div>Quick travel to crew<kbd>J</kbd></div><div>Climb to orbit<kbd>R</kbd></div><div>Wildlife guide<kbd>Q</kbd></div><div>Renderer<span id="renderer"></span></div><div>Fly / strafe <span><kbd>W</kbd><kbd>S</kbd><kbd>A</kbd><kbd>D</kbd></span></div><div>Ascend / descend <span><kbd>Space</kbd><kbd>X</kbd></span></div><div>Steer <span>Right-drag or arrows</span></div><div>Level camera<kbd>Middle click</kbd></div><div>Land at home<kbd>Y</kbd></div><div>Ship settings<kbd>I</kbd></div>
 <div>Bind<kbd>Shift+B</kbd></div><div>Point to point in Bind<kbd>G</kbd></div><div>Snap ends / exact<kbd>V</kbd></div><div>Confirm bind<kbd>Enter</kbd></div>
 <div>Run / boost<kbd>Shift</kbd></div><div>Sprint / extra boost<kbd>Shift ×2, hold</kbd></div>
@@ -1974,16 +1985,16 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./hud-room.js?v=253"></script>
 <script src="./chart.js?v=253"></script>
 <script src="./auto-graphics.js?v=231"></script>
-<script src="./boot.js?v=257"></script>
+<script src="./boot.js?v=263"></script>
 <script src="./astronomy.min.js"></script>
 <script src="./sky-time.js?v=171"></script>
 <script src="./climate.js?v=175"></script>
-<script src="./atmosphere.js?v=260"></script>
-<script src="./physics.js?v=252"></script>
+<script src="./atmosphere.js?v=263"></script>
+<script src="./physics.js?v=258"></script>
 <script src="./ocean.js?v=171"></script>
 <script src="./content-registry.js?v=171"></script>
 <script src="./highways.js?v=171"></script>
-<script src="./universe.js?v=232"></script>
+<script src="./universe.js?v=258"></script>
 <script src="./scene.js?v=234"></script>
 <script src="./wild.js?v=171"></script>
 <script src="./ground-detail.js?v=225"></script>
@@ -1991,20 +2002,20 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./titan-skin.js?v=244"></script>
 <script src="./twister.js?v=250"></script>
 <script src="./haboob.js?v=252"></script>
-<script src="./blast.js?v=260"></script>
+<script src="./blast.js?v=263"></script>
 <script src="./metro.js?v=245"></script>
- <script src="./alpine.js?v=260"></script>
+ <script src="./alpine.js?v=263"></script>
 <script src="./ecology.js?v=193"></script>
-<script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=232"></script><script src="./field-audio.js?v=216"></script><script src="./blast-audio.js?v=260"></script>
-<script src="./instruments.js?v=260"></script>
-<script src="./flight.js?v=260"></script>
+<script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=232"></script><script src="./field-audio.js?v=216"></script><script src="./blast-audio.js?v=263"></script>
+<script src="./instruments.js?v=263"></script>
+<script src="./flight.js?v=263"></script>
 <script src="./divine.js?v=232"></script>
 <script src="./lives.js?v=236"></script>
 <script src="./world-bestiary.js?v=191"></script>
 <script src="./tracking.js?v=244"></script>
 <script src="./lunar.js?v=169"></script>
-<script src="./expedition.js?v=232"></script>
-<script src="./forge.js?v=254"></script>
+<script src="./expedition.js?v=258"></script>
+<script src="./forge.js?v=258"></script>
 <script src="./ship.js?v=78"></script>
 <script src="./cabin.js?v=238"></script>
 <script src="./reserves.js?v=190"></script>
@@ -2023,11 +2034,11 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./market-place.js?v=174"></script>
 <script src="./farmland.js?v=245"></script>
 <script src="./commons.js?v=245"></script>
-<script src="./camp.js?v=257"></script>
-<script src="./controller.js?v=255"></script>
+<script src="./camp.js?v=258"></script>
+<script src="./controller.js?v=258"></script>
 <script src="./admin.js?v=179"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=177"></script><script src="./traffic.js?v=144"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=238"></script><script src="./trail.js?v=257"></script><script src="./giants.js?v=244"></script><script src="./pacing.js?v=234"></script><script src="./spawn.js?v=233"></script><script src="./profiler.js?v=126"></script><script src="./inertia.js?v=244"></script><script src="./workbench.js?v=208"></script><script src="./play.js?v=238"></script><script src="./flood.js?v=239"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=237"></script>
-<script src="./rest-shapes.js?v=233"></script><script src="./field-items.js?v=257"></script>
+<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=177"></script><script src="./traffic.js?v=144"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=238"></script><script src="./trail.js?v=258"></script><script src="./giants.js?v=258"></script><script src="./pacing.js?v=234"></script><script src="./spawn.js?v=258"></script><script src="./profiler.js?v=126"></script><script src="./inertia.js?v=244"></script><script src="./workbench.js?v=208"></script><script src="./play.js?v=238"></script><script src="./flood.js?v=258"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=237"></script>
+<script src="./rest-shapes.js?v=233"></script><script src="./field-items.js?v=258"></script>
 <script src="./submarine.js?v=171"></script>
 <script src="./bodies.js?v=236"></script><script src="./buggy.js?v=236"></script>
 <script src="./sandbox.js?v=179"></script>
@@ -2040,24 +2051,25 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./garden.js?v=248"></script>
 <script src="./play-controls.js?v=176"></script>
 <script src="./wildfire.js?v=238"></script>
-<script src="./world-events.js?v=260"></script>
+<script src="./world-events.js?v=263"></script>
 <script src="./god.js?v=248"></script>
 <script src="./quest-film.js?v=238"></script>
-<script src="./lessons.js?v=248"></script>
+<script src="./lessons.js?v=258"></script>
 <script src="./marine-life.js?v=171"></script>
 <script src="./field-guide.js?v=257"></script>
 <script src="./kits.js?v=171"></script>
-<script src="./cargo.js?v=228"></script>
+<script src="./cargo.js?v=258"></script>
 <script src="./market.js?v=174"></script>
 <script src="./trip.js?v=238"></script>
-<script src="./plumbing.js?v=195"></script>
+<script src="./plumbing.js?v=258"></script>
 <script src="./plumbing-art.js?v=171"></script>
 <script src="./water-gauge.js?v=176"></script>
 <script src="./phone-water.js?v=185"></script>
 <script src="./phone.js?v=253"></script><script src="./pocket.js?v=248"></script>
 <script src="./game-update.js?v=239"></script>
+<script src="./play-time.js?v=259"></script>
 <script src="./fix-desk.js?v=255"></script>
 </template>
-<script src="./account.js?v=237"></script>
+<script src="./account.js?v=259"></script>
 <script src="./world-vault.js?v=241" onerror="document.getElementById('phase').textContent='World loader unavailable';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script><output id="waterAdvance" role="status" hidden></output>
 </body></html>

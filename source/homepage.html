@@ -11,12 +11,12 @@
 <meta property="og:image" content="https://nomanscraft.com/home/canyon.webp">
 <link rel="icon" href="./favicon.svg?v=100">
 <link rel="preload" as="image" href="./home/canyon.webp">
-<link rel="stylesheet" href="./home/home.css?v=256">
+<link rel="stylesheet" href="./home/home.css?v=259">
 </head>
 <body>
 <nav class="bar" aria-label="Page">
  <a class="home" href="#top">No Man’s Craft</a>
- <div class="links"><a href="#start">Start</a><a href="#mechanics">Things to do</a><a href="#controls">Controls</a><a href="#places">Places</a><a href="#new">What’s new</a></div>
+ <div class="links"><a href="#players">Players</a><a href="#start">Start</a><a href="#mechanics">Things to do</a><a href="#controls">Controls</a><a href="#places">Places</a><a href="#new">What’s new</a></div>
  <a class="play" href="./">Play</a>
 </nav>
 <header id="top">
@@ -27,6 +27,16 @@
  </div>
 </header>
 <main>
+<section id="players" class="wrap" aria-labelledby="playersTitle">
+ <h2 id="playersTitle">Players</h2>
+ <p id="playersSum" role="status">Loading…</p>
+ <div class="tables" id="playersLists" hidden>
+  <div><h3>Playing now</h3><ol data-list="playing"></ol></div>
+  <div><h3>Most time played</h3><ol data-list="top" class="ranked"></ol></div>
+  <div><h3>Last here</h3><ol data-list="recent"></ol></div>
+ </div>
+ <p class="aside">Sign in from the game’s menu to be listed by name. Everyone else gets a made-up callsign. Time counts while you move around, not while the game sits open.</p>
+</section>
 <div class="device"><div class="wrap">
  <span id="deviceLabel">Show buttons for</span>
  <div role="group" aria-labelledby="deviceLabel"><button data-device="keys" aria-pressed="true">Keyboard</button><button data-device="xbox" aria-pressed="false">Xbox</button><button data-device="ps" aria-pressed="false">PlayStation</button><button data-device="touch" aria-pressed="false">Touch</button></div>
@@ -125,6 +135,7 @@
   <tr><th>Look</th><td>{Right stick|Mouse|Drag}</td></tr>
   <tr><th>Run</th><td>{Click L3|Hold Shift|Sprint}</td></tr>
   <tr><th>Jump</th><td>{A|Space|Jump}</td></tr>
+  <tr><th>Crouch</th><td>{B|C|Crouch}</td></tr>
   <tr><th>Fly on and off</th><td>{A twice|Space twice|Jump twice}</td></tr>
   <tr><th>Use what you hold</th><td>{RT|Click|the action button}</td></tr>
   <tr><th>Change tool</th><td>{LB / RB|1 to 9|the tool bar}</td></tr>
@@ -172,6 +183,6 @@
 </section>
 </main>
 <footer class="wrap"><a class="play" href="./">Play now</a><a href="#top">Back to top</a></footer>
-<script src="./home/home.js?v=256"></script>
+<script src="./home/home.js?v=259"></script>
 </body>
 </html>
