@@ -1,6 +1,13 @@
 # No Man’s Craft
 
-## Start here · Build 223
+## Start here · Build 224
+
+- `source/figure.h` holds the shared body parts: `loft` and `limb` for muscle, `digit`, `grip` and `open` for hands, `boot` for feet. Wrap a character in a `Supple` scope to smooth-shade its `rod` and `oval` parts. Machines and buildings stay faceted. `rounder()` adds sides only when a part is large on screen, and never for crowds or low detail (`params[144]==2`).
+- `glove()` in `camp.h` closes the fingers around each tool's handle. `Heft` adds first-person sway, landing dip and draw-in, and fades out during strikes so contact timing is unchanged.
+- `crewRig()` in `earth.cpp` draws nearby co-op players with the pilot rig. It borrows the local pose and restores it, and distant players keep the simple figure. Run `node source/test-figures.mjs`.
+- `source/gallery.mjs --explorers` and `--animals` rebake the selector pictures after a model change.
+
+## Build 223
 
 - Travel, World and On foot left the Start menu for the quick wheel (L1 + R1 or Tab). Nature is now World, with All world tools. Navigate is now Travel, with Places and, aboard ship, Chase sunset. On foot has its own sector. `wheelReady` in `play.js` keeps the three menu cards where no wheel can open: touch without a controller, and trips. Settings is the first row of the menu. Run `node source/test-pad.mjs`.
 

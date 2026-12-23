@@ -77,7 +77,9 @@ void render(){
     oval(pos(-.285f,0,1.13f+bob),{.086f,.198f,.219f},coat,7);
     rod(pos(0,0,.90f+bob),pos(0,0,.973f+bob),.249f,.263f,sole,10);
     oval(pos(.243f,0,.94f+bob),{.032f,.069f,.047f},trim,6);
-    rod(pos(.217f,0,1.011f+bob),pos(.148f,0,1.37f+bob),.018f,.012f,cream,5);
+    // The zip follows the curve of the chest.
+    rod(pos(.234f,0,.99f+bob),pos(.226f,0,1.2f+bob),.014f,.013f,cream,5);
+    rod(pos(.226f,0,1.2f+bob),pos(.186f,0,1.34f+bob),.013f,.012f,cream,5);
     oval(pos(.194f,-.11f,1.214f+bob),{.031f,.064f,.063f},night,7);
     oval(pos(.216f,-.116f,1.221f+bob),{.016f,.041f,.041f},scarf,6);
     rod(pos(-.18f,.108f,1.407f+bob),pos(-.39f,.132f,1.23f+bob+.047f*breath),.074f,.046f,scarf,5);
