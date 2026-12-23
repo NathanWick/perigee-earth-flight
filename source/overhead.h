@@ -95,7 +95,8 @@ API(detailRows) void draw(int bi,int bj,int step,int first,int end){
  watershed::Regional scope(false);
  // The canopy share grows as individual trees shrink below a few pixels.
  float canopy=step<2?0:step==2?.25f:step==4?.7f:1;
- int taps=step>=4?2:1;
+ // The widest layer is a fallback and must arrive first, so keep it cheap.
+ int taps=step==8?2:1;
  for(int j=first;j<end;j++)for(int i=0;i<side;i++){
   float x=(float(bi*side+i)+.5f)*step,y=(float(bj*side+j)+.5f)*step;
   V sum={};bool wet=false;

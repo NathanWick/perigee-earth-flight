@@ -25,7 +25,7 @@ const groundDetail=(()=>{
     }
     return sum;
    }`
- let source,layers=null,pending=0,epoch=null,revision=-1,sun=null,refreshAt=0,built=0,lastTime=0
+ let source,layers=null,pending=0,epoch=null,revision=-1,sun=null,refreshAt=0,built=0,lastTime=0,last=[]
  const make=n=>({keys:new Int32Array(n*n*2).fill(0x7fffffff),state:new Uint8Array(n*n),water:new Int32Array(n*n)})
  const wrap=(v,n)=>((v%n)+n)%n
  // 0 empty, 1 current, 2 usable but out of date
@@ -119,7 +119,8 @@ const groundDetail=(()=>{
     queue.sort((a,b)=>a[0]-b[0])
     // A paused map has time to spare. Flight gets a thinner slice.
     const slow=now-lastTime>24||mobile||level===2
-    const budget=(p.godSurvey?5:3)*(slow?.5:1)*(queue[0][0]>=1e7?.6:1)
+    const still=last[0]===x&&last[1]===y&&last[2]===p.h
+    const budget=(p.godSurvey||still?5:3)*(slow?.5:1)*(queue[0][0]>=1e7?.6:1)
     const cells=m.detailCells()
     for(const [,l,bi,bj,k] of queue){
      const job=layers.job,same=job&&job.l===l&&job.bi===bi&&job.bj===bj&&job.rev===rev
@@ -137,7 +138,7 @@ const groundDetail=(()=>{
      if(performance.now()-now>budget)break
     }
    }
-   lastTime=now
+   lastTime=now;last=[x,y,p.h]
    gl.uniform4fv(pageLoc,pages);gl.uniform4fv(boundsLoc,bounds)
    const t=Math.max(0,Math.min(1,(p.h-start)/(full-start)))
    gl.uniform2f(mixLoc,t*t*(3-2*t),chosen.length)
