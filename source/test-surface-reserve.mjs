@@ -74,12 +74,20 @@ for(let i=0;i<4;i++){
  drawnSurface(54+i*4,level())
 }
 tick(120)
-assert.equal(m.waterWork(),0)
-assert(level()>full&&Math.abs(mass()-initial-2400)<.05)
+// The lake now stands over its old shore. That dry ground takes the extra
+// water, and the lake itself loses nothing.
+const budget=()=>mass()+m.floodAbsorbed()-initial-2400
+assert.equal(m.waterWork()&8,0)
+assert(level()>full&&Math.abs(budget())<.05)
 assert.equal(m.floodOut(),0)
 // Earthworks outside the affected catchment leave a settled lake asleep.
 assert(m.edit(400,138,1000,29))
 m.flowStep(1/30)
 assert.equal(m.waterWork()&8,0)
-assert(Math.abs(mass()-initial-2400)<.05)
+assert(Math.abs(budget())<.05)
+tick(1500)
+const rested=level()
+assert(m.floodAbsorbed()>200&&rested>full-.01,'an overfull lake sinks to its old shore and no further')
+assert.equal(m.waterWork()&8,0)
+assert(Math.abs(budget())<.05)
 console.log('Surveyed lake, breached bank, trench, save and four pours',{initial,full,drained,final:level()})
