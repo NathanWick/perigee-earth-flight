@@ -6,6 +6,10 @@
 - Burnt ground uses the existing scorch edit (operation 48), so the save format is unchanged. Every scorch edit rebuilds nearby ground and trees, so cells wait and are saved in about ten batches of covering circles. Keep it that way. Live flames are not saved: a reload keeps the scorch and drops the fire.
 - At most 340 cells burn at once. Solo Earth only. The fire registers in `globalThis.eventSources` with a `hold` switch. Run `node source/test-wildfire.mjs`.
 - `pineModel` now sets its own haze for burnt trunks. Near ones used to inherit the last tree's haze and turn pale grey.
+- `public/quest-film.js` introduces every quest with two shots of the live world: a glide to the target and an orbit around it. `trail.preview` (ranger jobs), `fieldGuide` cards (places and wrecks) and `marketTrip.introduction` supply a target of kind `animal`, `water`, `place` or `wreck`. A new quest only needs to call `questFilm.play({id,name,goal,target})`. It waits for menus to close.
+- `filmPlan` tries the move from 20 directions and two lengths against trunks, buildings, terrain and line of sight. Winter decorations such as snowmen have no collision data, so a camera can still pass one. The film loads behind black, moves only the camera and the clock, and ends at once if the player, world or panel changes.
+- A film pose sets `p.film`. `alpine.js` draws it through the retained flight stream (`air`), which cost about a fifth of the immediate path in a software-rendered comparison. `p.submarine` lights a wreck. `trail.stand` keeps the rangers in place.
+- Run `node source/test-quest-film.mjs`. In the browser, accept a job from each ranger, then use Show me on a wreck.
 
 ## Build 232
 

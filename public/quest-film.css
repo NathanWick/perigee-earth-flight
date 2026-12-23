@@ -1,0 +1,23 @@
+#questFilm{position:fixed;inset:0;z-index:11900;overflow:hidden;color:white;visibility:hidden;pointer-events:none;transition:visibility 0s .5s}
+body.questFilm #questFilm{visibility:visible;pointer-events:auto;transition:none}
+body.questFilm :is(#hud,#drawer,#pacing,#padHints){visibility:hidden}
+#questFilm .qf-black{position:absolute;inset:0;background:#020a10;opacity:0;transition:opacity .34s linear}
+#questFilm:is([data-phase=out],[data-phase=leave]) .qf-black{opacity:1}
+#questFilm[data-phase=show] .qf-black{transition-duration:.6s}
+#questFilm .qf-bar{position:absolute;left:0;right:0;height:9vh;background:#020a10;transform:translateY(-100%);transition:transform .5s ease-out;top:0}
+#questFilm .qf-bar+.qf-bar{top:auto;bottom:0;transform:translateY(100%)}
+body.questFilm #questFilm .qf-bar{transform:none}
+#questFilm .qf-card{position:absolute;left:max(5vw,env(safe-area-inset-left));bottom:calc(9vh + 26px);max-width:min(620px,78vw);opacity:0;transform:translateY(12px);text-shadow:0 1px 3px #00131fe0,0 0 24px #00131fb0}
+#questFilm[data-phase=show] .qf-card{opacity:1;transform:none;transition:opacity .7s .5s,transform .9s .5s ease-out}
+#questFilm .qf-card small{font:700 13px Space,sans-serif;letter-spacing:.09em;text-transform:uppercase;color:#8dffe1}
+#questFilm .qf-card h2{font:700 clamp(26px,4.4vw,50px)/1.05 Space,Inter,sans-serif;margin:7px 0 9px}
+#questFilm .qf-card p{font:500 clamp(14px,1.4vw,18px)/1.4 Inter,sans-serif;margin:0;white-space:pre-line}
+#questFilm .qf-skip{position:absolute;right:max(5vw,env(safe-area-inset-right));bottom:max(calc(4.5vh - 20px),env(safe-area-inset-bottom));min-height:40px;padding:6px 16px;border-radius:14px;border:1px solid #caefff42;background:#031624e3;color:white;font:600 14px Inter,sans-serif}
+#questFilm .qf-skip kbd{margin-left:9px}
+#questFilm .qf-skip kbd:empty{display:none}
+#questFilm .qf-mark{position:absolute;left:0;top:0}
+#questFilm .qf-mark[hidden]{display:none}
+#questFilm .qf-mark i{position:absolute;left:-7px;top:-15px;border:7px solid transparent;border-top:10px solid #ffd46b;border-bottom:0;filter:drop-shadow(0 1px 2px #001)}
+#questFilm .qf-mark span{position:absolute;bottom:19px;left:0;transform:translateX(-50%);white-space:nowrap;font:600 14px Inter,sans-serif;padding:4px 10px;border-radius:9px;background:#031624c9}
+#questFilm .qf-mark span:empty{display:none}
+@media (max-height:480px){#questFilm .qf-card{bottom:calc(9vh + 8px)}#questFilm .qf-card h2{margin:3px 0 4px}}

@@ -1684,7 +1684,7 @@ const alpine=(()=>{
    // At touchdown the dust mask still needs the CPU hull silhouette.
    // The terrain editor can retain the same world-space terrain and
    // scenery buffers as free flight, even when hovering by the bank.
-   const air=p.godSurvey||(p.walk&&p.h>=210&&!p.mirror)||(!p.walk&&(p.body||0)===(globalThis.groundId||0)&&!p.tune&&!p.mirror&&config[22]>=39)
+   const air=p.godSurvey||p.film&&!p.diveView||(p.walk&&p.h>=210&&!p.mirror)||(!p.walk&&(p.body||0)===(globalThis.groundId||0)&&!p.tune&&!p.mirror&&config[22]>=39)
    const ground=!p.diveView&&(air||(p.walk&&p.h<210&&config[16]!==2))
    const hardware=air?4:ground?2:1
    // Mesh generation in hardware mode has no per-pixel cost. Do not
@@ -2476,6 +2476,7 @@ const alpine=(()=>{
   if(p.mirror||p.tune){
    config[180]=config[182]=config[188]=config[192]=config[247]=config[248]=config[252]=config[253]=config[255]=config[130]=0
    if(p.zooCam)park.lights(x,y,config)
+   if(p.film&&typeof trail!=='undefined')trail.stand(x,y)
    if(p.zooCam||p.godSurvey||p.mapPose)companions.prepare(p,config,[])
   }else{
   if(typeof fieldcraft!=='undefined')fieldcraft.frame(p,x,y)
@@ -2542,6 +2543,11 @@ const alpine=(()=>{
    avatar[11]=a.yaw-p.yaw
    avatar[40]=globalThis.pilotStyle||0
   }
+  if(p.submarine&&m.playerPose){
+   // Light a wreck from the same vessel the player takes there.
+   const a=p.submarine
+   avatar.set([5,a.x,a.y,a.z,1,a.yaw,0,0,0,p.time*4,1,1,0])
+  }
   // Peer coordinates originate at the player. The renderer adds the
   // final camera origin, including chase distance and collision shortening.
   // Heights are relative to the peer's own terrain, so only correct XY.
@@ -2557,7 +2563,7 @@ const alpine=(()=>{
   sceneLights(p)
   const site=p.walk&&!p.mirror&&typeof fieldcraft!=='undefined'&&fieldcraft.hoverSite
   m.targetSite?.(site?site.brush?2:1:0,site?.x||0,site?.y||0)
-  p.diveView=!!(p.walk&&!p.mirror&&(s.rover?.sub||p.swim&&config[21]+config[2]<-.04&&m.oceanDepth?.(renderX,renderY)>0))
+  p.diveView=!!p.submarine||!!(p.walk&&!p.mirror&&(s.rover?.sub||p.swim&&config[21]+config[2]<-.04&&m.oceanDepth?.(renderX,renderY)>0))
   const shot=!p.diveView&&globalThis.worldEvents?.atmosphere(p),burning=globalThis.wildfire?.layer(p)
   const mist=shot&&burning?[].concat(shot,burning).sort((a,b)=>a.inverse-b.inverse):shot||!p.diveView&&burning
   const banks=!p.diveView&&globalThis.atmosphere?.layer?.(p,w,h)
