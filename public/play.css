@@ -333,7 +333,7 @@ body.gamepad #joinTools .options button[data-key=shape]{font:600 14px Space,syst
 #jointPins button:is(:hover,:focus-visible,[data-active=true])::before{width:21px;height:21px;box-shadow:0 0 0 2px #251705,0 0 0 5px #7cffdd}
 /* Quick actions use a fixed category wheel and one action wheel per category. */
 #padWheel{
- --soundKey:#ffe386;--viewKey:#8fe8ff;--craft:#ffb783;--warp:#7bd7ff;--nav:#c9afff;--crew:#ffabc9;--pilot:#ffd27c;--world:#b8ed83;--view:#84f7d6;
+ --soundKey:#ffe386;--viewKey:#8fe8ff;--craft:#ffb783;--gear:#ffd3a0;--warp:#7bd7ff;--nav:#c9afff;--crew:#ffabc9;--pilot:#ffd27c;--world:#b8ed83;--view:#84f7d6;
  --key:var(--view);
  position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);pointer-events:none;
  width:min(92vmin,740px);aspect-ratio:1;container-type:inline-size;z-index:12;border-radius:50%;
@@ -352,6 +352,7 @@ body.gamepad #joinTools .options button[data-key=shape]{font:600 14px Space,syst
 #padWheel[data-kind=viewKey],#padWheel [data-kind=viewKey]{--key:var(--viewKey)}
 #padWheel[data-kind=soundKey],#padWheel [data-kind=soundKey]{--key:var(--soundKey)}
 #padWheel[data-kind=craft],#padWheel [data-kind=craft]{--key:var(--craft)}
+#padWheel[data-kind=gear],#padWheel [data-kind=gear]{--key:var(--gear)}
 #padWheel [data-kind=view]{--key:var(--view)}
 #padWheel [data-action]{
  position:absolute;transform:translate(-50%,-50%);width:var(--dialIcon);height:var(--dialIcon);margin-top:-1.6cqw;border-radius:50%;
