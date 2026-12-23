@@ -799,6 +799,7 @@ function advance(s,dt,input){
   if(s.rover&&!s.body)return buggy.drive(s,dt,input)
   run(s,dt,input);return
  }
+ if(s.scenic&&shipTrips.step(s,dt,input))return
  if(s.duskCruise){
   if(!s.launch&&!s.coast&&!s.trip&&!s.landed&&!s.homing&&!s.auto&&s.body===0&&!input.lift&&!input.forward&&!input.side&&!input.turn&&!input.pitch){
    sunset.step(s,dt);return

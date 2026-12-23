@@ -1252,6 +1252,8 @@ const fieldcraft=(()=>{
   if(!dynamics)return
   // Recheck a stopped log if the obstacle holding it is actually removed.
   if(op===234&&z[0]===8||op===235&&z[0]===7){
+   const spot=!z[1]&&m.gardenSpot?new Float32Array(m.memory.buffer,m.gardenSpot(x,y),3):[0]
+   if(spot[0]){const [,a,b]=spot;return ()=>dynamics.nearby(a,b,3)}
    const size=z[1]?9:3
    return ()=>dynamics.nearby((x+.5)*size,(y+.5)*size,size/2+1.5)
   }
