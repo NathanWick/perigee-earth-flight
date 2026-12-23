@@ -121,7 +121,6 @@ const forge=(()=>{
   if(typeof fieldcraft!=='undefined')fieldcraft.travel(id)
   committed.clear()
   if(id)m.natureDate?.(0)
-  if(id){size=Math.min(size,fineSteps.length-1);beamSize=Math.min(beamSize,fineSteps.length-1)}
   globalThis.collapse?.clear()
   shared=id;cursor=0;more=false;dust=[];flash=null
   owned=new Set(read('mine'+id,[]))
@@ -498,10 +497,30 @@ const forge=(()=>{
  // Each step is about a fifth larger than the last, in tidy numbers.
  const sizeSteps=[1,2,3,4,5,6,7,8]
  for(let k=10;k<1e7;k*=10)for(const n of [1,1.2,1.5,1.8,2,2.5,3,3.5,4,5,6,7,8])sizeSteps.push(Math.round(k*n))
- const radii=sizeSteps.filter(r=>r<=12000),widths=radii
+ const radii=sizeSteps.filter(r=>r<=12000)
  const fineSteps=radii.filter(r=>r<=10)
- let size=radii.indexOf(3),shovelCamera,beamSize=widths.indexOf(3)
- const largest=()=>shared?fineSteps.length-1:radii.length-1
+ // Every tool shares one radius, so switching tools never resizes the
+ // brush. A tool that cannot do it uses its closest size and leaves the
+ // shared one alone. Clear also has One, a single object, below 1 m. It
+ // starts there and stays until a size is chosen in any tool.
+ let radius=3,single=true,shovelCamera
+ // Bores and trenches are whole metres wide, so they also take halves.
+ const halves={dig:[.5,1.5],trench:[.5,1.5,2.5]}
+ function sizes(kind){
+  if(kind==='clear')return [0,...fineSteps]
+  const top=!shared?12000:kind==='trench'?5:10
+  return [...halves[kind]||[],...radii].filter(r=>r<=top).sort((a,b)=>a-b)
+ }
+ function sizeOf(kind){
+  if(kind==='clear'&&single)return 0
+  return sizes(kind).filter(Boolean).reduce((a,b)=>Math.abs(b-radius)<=Math.abs(a-radius)?b:a)
+ }
+ function resize(direction,kind){
+  const list=sizes(kind),i=list.indexOf(sizeOf(kind)),next=list[Math.max(0,Math.min(list.length-1,i+Math.sign(direction)))]
+  if(next===list[i])return
+  single=!next
+  if(next)radius=next
+ }
  // Saved strokes name their size by its place in this list, which must
  // match laserWidth in source/strata.h. Only ever add to the end.
  const savedSizes=[1,2,3,6,10,4,5,7,8,9]
@@ -526,14 +545,11 @@ const forge=(()=>{
   choose(){this.index=(this.index+1)%this.depths.length;this.cm=null},
   reset(){this.cm=null}
  }
- const boreWidth=()=>Math.min(10,widths[beamSize])
- function laserSize(d){beamSize=Math.max(0,Math.min(largest(),beamSize+Math.sign(d)))}
+ const boreWidth=()=>Math.min(10,2*sizeOf('dig'))
  function surfaceBeam(at,x,y,fill){
-  const r=boreWidth()
+  // Ground moves in whole metre nodes.
+  const r=Math.max(1,Math.min(10,Math.round(sizeOf(fill?'fill':'dig'))))
   return {...at,x,y,z:m.terrainLevel(x,y),...brushOp(fill?'fill':'dig',r),wide:true,radius:r,distance:at.d}
- }
- function sizeShovel(direction){
-  size=Math.max(0,Math.min(largest(),size+Math.sign(direction)))
  }
  function airPoint(){
   return soilHit()
@@ -571,24 +587,24 @@ const forge=(()=>{
    if(s.wings||s.swim||m.buriedDepth(u,v,z)<6||m.ceiling(u,v,z)>9999)return {error:'Stand underground · 6 m of cover'}
    return {x:Math.round(u+Math.sin(s.yaw)*13),y:Math.round(v+Math.cos(s.yaw)*13),z,op:39,value:Math.round(z*100)}
   }
-  const fill=mode==='Fill'||mode==='Raise',level=mode==='Level'
+  const fill=mode==='Fill'||mode==='Raise',level=mode==='Level',size=sizeOf('brush')
   const [u,v]=alpine.local(s),feet=s.feet??m.elevation(u,v)
-  if(radii[size]<=10&&mode==='Dig'&&m.digFace&&m.ceiling(u,v,feet)>=9999&&!m.shaftAt(u,v)&&!swimmingBelow()){
+  if(size<=10&&mode==='Dig'&&m.digFace&&m.ceiling(u,v,feet)>=9999&&!m.shaftAt(u,v)&&!swimmingBelow()){
    const wall=rockTarget(feet,crafted,sightReach(),true,true)
    if(wall)return wall
   }
   if(level&&grade.picking)return {picking:true,error:(grade.mode===3?'Aim at land':'Aim at water')+' · Tap to sample'}
   if(level&&grade.cm!=null&&Math.abs(grade.cm)>400000)return {error:'Out of tool range · Use map Level'}
-  if(aerial()||level&&radii[size]>10){
+  if(aerial()||level&&size>10){
    let error='Aim at open land'
    const at=soilHit({feedback:reason=>error=reason})
    if(!at)return {error}
    const [x,y]=at.hit,z=m.terrainLevel(x,y)
-   if(radii[size]>10&&mode!=='Refill')return {...at,x,y,z,op:level?46:fill?45:44,regional:true,wide:true,radius:radii[size],
+   if(size>10&&mode!=='Refill')return {...at,x,y,z,op:level?46:fill?45:44,regional:true,wide:true,radius:size,
     cm:level?grade.cm??Math.round(m.terrainLevel(u,v)*100):null,distance:at.d}
    if(mode==='Refill')return {...at,x,y,z,op:37,value:0,wide:true,radius:10,distance:at.d}
    const cm=level?grade.cm??Math.round(m.terrainLevel(u,v)*100):0
-   return {...at,x,y,z,cm,...brushOp(level?'level':fill?'fill':'dig',radii[size],cm),wide:true,radius:radii[size],distance:at.d}
+   return {...at,x,y,z,cm,...brushOp(level?'level':fill?'fill':'dig',size,cm),wide:true,radius:size,distance:at.d}
   }
   let t=digTarget(fill||level,crafted,false)
   if(t.error)return t
@@ -600,7 +616,7 @@ const forge=(()=>{
     if(Math.abs(dz)>.8)return {error:'Move closer to the floor to level it'}
     return {...t,op:dz<0?33:35,value:target}
    }
-   return {...t,cm:target,...brushOp('level',radii[size],target),wide:true,radius:radii[size],distance:t.distance??Math.hypot(t.x-u,t.y-v)}
+   return {...t,cm:target,...brushOp('level',size,target),wide:true,radius:size,distance:t.distance??Math.hypot(t.x-u,t.y-v)}
   }
   if(fill&&t.op===32)t.op=38
   return t
@@ -791,15 +807,17 @@ const forge=(()=>{
   const [u,v]=alpine.local(s),feet=s.feet??m.elevation(u,v)
   const inside=m.ceiling(u,v,feet)<9999||m.shaftAt(u,v)||m.rockCover(u,v)<=0||swimmingBelow()
   const reach=sightReach()
+  // A trench is measured across, like the cut it leaves in the ground.
+  const cut=mode==='Trench',size=sizeOf(mode==='Dig'?'dig':cut?'trench':'fill')*(cut?2:1)
   // Oversized landscape settings must never turn a forward bore
   // into a surface crater or disable the tool inside the tunnel.
-  if(widths[beamSize]>10&&!(mode==='Dig'&&(inside||shovelRay().w>=-.14))){
+  if(size>10&&!(mode==='Dig'&&(inside||shovelRay().w>=-.14))){
    if(inside){feedback?.('Use a bore up to 10 m underground');return null}
    const at=soilHit({reach,feedback})
    if(!at)return null
-   const [x,y]=at.hit,z=m.elevation(x,y),cut=mode==='Trench'
+   const [x,y]=at.hit,z=m.elevation(x,y)
    const cm=cut?trench.cm??Math.round((z-trench.depths[trench.index])*100):null
-   return {...at,x,y,z,cm,cut,regional:true,wide:true,radius:widths[beamSize],
+   return {...at,x,y,z,cm,cut,regional:true,wide:true,radius:size,
     op:cut?46:mode==='Dig'?44:45,distance:at.d}
   }
   if(mode==='Dig'){
@@ -813,10 +831,10 @@ const forge=(()=>{
   if(!at)return null
   const [x,y]=at.hit
   if(m.shaftAt(x,y)||m.rockCover(x,y)<=0)return null
-  if(mode==='Trench'){
+  if(cut){
    const cm=trench.cm??Math.round((m.elevation(x,y)-trench.depths[trench.index])*100)
    if(cm< -1500000||cm>=1500000)return null
-   return {...at,x,y,z:m.elevation(x,y),cm,value:sizeTag(widths[beamSize],cm),op:43,wide:true,radius:widths[beamSize],distance:at.d}
+   return {...at,x,y,z:m.elevation(x,y),cm,value:sizeTag(size,cm),op:43,wide:true,radius:size,distance:at.d}
   }
   return surfaceBeam(at,x,y,true)
  }
@@ -1644,7 +1662,7 @@ const forge=(()=>{
   }else{
    const dir=dig?1:-1,k=dir*(8*phase*phase*(3-2*phase)-2)
    ctx.globalAlpha=.8+.2*Math.sin(Math.PI*phase)
-   ctx.moveTo(-8,k-7*dir);ctx.lineTo(0,k);ctx.lineTo(8,k-7*dir)
+   ctx.moveTo(-6.6,k-5.6*dir);ctx.lineTo(0,k);ctx.lineTo(6.6,k-5.6*dir)
   }
   ctx.lineWidth=6;ctx.strokeStyle='#062131';ctx.stroke()
   ctx.lineWidth=3.4;ctx.strokeStyle=col;ctx.stroke()
@@ -1687,5 +1705,5 @@ const forge=(()=>{
    }
   }
  }
- return {get shared(){return !!shared},raze,smash,headroom,get activityRevision(){return activityRevision},get cursor(){return cursor},resetExperiment,history,grade,mapGrade,godEdit,godRiver,shovelRay,rockProbe,sightReach,trench,beamTrace,beamGround,rockWidth,beamStroke,mineTarget,mineGuide,mineFace,strokeId,eraseMany,levelSite,levelStroke,till,soilTiles,aerial,airPoint,sizeShovel,laserSize,strokeSize,sizeSteps,get laserSizes(){return shared?fineSteps:widths},get shovelSizes(){return shared?fineSteps:radii},get laserWidth(){return widths[beamSize]},get shovelRadius(){return radii[size]},soar,workShovel,scoop:(fill,crafted)=>workShovel(fill?'Fill':'Dig',crafted),campEdit,attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,receive,draw,move,settle,offset,cavity,active:activeTerrain,queued:()=>more||pending.length}
+ return {get shared(){return !!shared},raze,smash,headroom,get activityRevision(){return activityRevision},get cursor(){return cursor},resetExperiment,history,grade,mapGrade,godEdit,godRiver,shovelRay,rockProbe,sightReach,trench,beamTrace,beamGround,rockWidth,beamStroke,mineTarget,mineGuide,mineFace,strokeId,eraseMany,levelSite,levelStroke,till,soilTiles,aerial,airPoint,sizes,sizeOf,resize,strokeSize,sizeSteps,soar,workShovel,scoop:(fill,crafted)=>workShovel(fill?'Fill':'Dig',crafted),campEdit,attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,receive,draw,move,settle,offset,cavity,active:activeTerrain,queued:()=>more||pending.length}
 })()
