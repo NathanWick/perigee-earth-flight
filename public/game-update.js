@@ -49,8 +49,10 @@ globalThis.gameUpdate=(()=>{
   armed=message=text;clearTimeout(disarm)
   disarm=setTimeout(()=>{armed=message='';display()},12000)
   display()
+  return text
  }
  const reload=()=>location.reload()
+ // Returns the reason when it stays, or nothing once the page is reloading.
  async function refresh(){
   if(busy)return
   const risk=armed?'':warning()
@@ -75,5 +77,5 @@ globalThis.gameUpdate=(()=>{
   check();tell()
  },5000)
  display()
- return {refresh,check,get ready(){return ready()},get build(){return build},get latest(){return latest}}
+ return {async refresh(){const reason=await refresh();if(reason)throw Error(reason)},check,get ready(){return ready()},get build(){return build},get latest(){return latest}}
 })()

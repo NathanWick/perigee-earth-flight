@@ -23,7 +23,7 @@ function page({shared=false,name='',room='',field='',settle=async()=>{}}={}){
  box.globalThis=box
  vm.runInNewContext(code,box)
  const beat=async(ms=5000)=>{clock+=ms;box.tick();await new Promise(r=>setImmediate(r))}
- return {box,$,log,beat,async press(){await box.gameUpdate.refresh();return log.filter(v=>v!=='ask')}}
+ return {box,$,log,beat,async press(){await $('refreshGame').onclick();return log.filter(v=>v!=='ask')}}
 }
 let p=page()
 await p.beat();await p.beat()
@@ -45,6 +45,8 @@ assert.deepEqual(await p.press(),['save','saved','reload'])
 p=page({settle:async()=>{throw Error('Storage full.')}})
 assert.deepEqual(await p.press(),['save']);assert.match(p.$('refreshStatus').textContent,/Storage full/)
 assert.deepEqual(await p.press(),['save','save','reload'])
+p=page({settle:async()=>{throw Error('Storage full.')}})
+await assert.rejects(p.box.gameUpdate.refresh(),/Storage full/,'other features hear why it stayed')
 // Places that a reload would lose ask first.
 for(const o of [{shared:true},{room:'abc'},{field:'mill'}]){
  p=page(o);assert.deepEqual(await p.press(),[],JSON.stringify(o));assert.match(p.$('refreshStatus').textContent,/Press again/)
