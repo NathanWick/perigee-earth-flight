@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 const m=new WebAssembly.Instance(new WebAssembly.Module(read('public/earth3d.wasm'))).exports
 m.prepare();m.bake()
 const view=(at,n)=>new Float32Array(m.memory.buffer,at,n)
-const c=view(m.config(),256),pose=view(m.playerPose(),47),kit=view(m.crewKit(),5)
+const c=view(m.config(),256),pose=view(m.playerPose(),48),kit=view(m.crewKit(),5)
 const sun=[.46,-.62,.64]
 function stage(){
  c.fill(0);pose.fill(0);kit.fill(0)
@@ -55,6 +55,23 @@ for(const [name,hold] of Object.entries(tools)){
 stage();pose[0]=pose[23]=1;c[182]=1;c[181]=1;const rest=draw(9);c[181]=.3;const swing=draw(9)
 let moved=0;for(let i=0;i<Math.min(rest.length,swing.length);i+=4)moved=Math.max(moved,Math.hypot(rest[i]-swing[i],rest[i+1]-swing[i+1]))
 assert(moved>.05,'axe strike moves the hands')
+// Empty hands hang low and swing in turn, each against its own boot. A boot
+// is forward when its side times the sine of the stride is positive.
+const reach=(side,phase,speed,crouch=0)=>{
+ stage();pose[0]=pose[23]=1;pose[5]=phase;pose[6]=c[129]=speed;pose[47]=crouch;c[249]=1
+ const v=draw(9);let top=-9
+ for(let i=0;i<v.length;i+=4){
+  assert(v[i+2]>.05,'a sleeve stays in front of the eye')
+  if(v[i]*side>0)top=Math.max(top,v[i+1]/v[i+2])
+ }
+ return top
+}
+for(const [speed,crouch] of [[1.6,1],[3.2,0],[11,0]])for(const side of [-1,1]){
+ const ahead=reach(side,-side*Math.PI/2,speed,crouch),behind=reach(side,side*Math.PI/2,speed,crouch)
+ assert(ahead>behind+.03*speed/1.6,'hand '+side+' swings against its boot at '+speed+' m/s')
+}
+assert(reach(1,0,0)<-.42&&reach(-1,0,0)<-.42,'hands rest at the bottom of the view')
+assert(reach(1,-Math.PI/2,11)>reach(1,-Math.PI/2,3.2)+.05,'a run lifts the hands higher')
 // Bare hands take the chosen skin, outfits keep their gloves, and a friend's
 // skin comes from the fraction in the shared kit.
 const pale=v=>{const u=new Uint32Array(v.buffer);let n=0
