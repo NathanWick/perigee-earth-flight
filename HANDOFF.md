@@ -1,6 +1,13 @@
 # No Man’s Craft
 
-## Start here · Build 229
+## Start here · Build 231
+
+- `public/wildfire.js` is the one fire model. `ignite` and `blast` are the only ways in: God mode's Fire, an ignited tree or bush, nuclear bursts, meteors and volcanoes. `source/wildfire.h` reports fuel per cell (`fireFuel`) and draws flames on the listed trees. Spread depends on fuel, wind, slope, cured grass, rain and water. Builds act as a firebreak and never burn from it.
+- Burnt ground uses the existing scorch edit (operation 48), so the save format is unchanged. Every scorch edit rebuilds nearby ground and trees, so cells wait and are saved in about ten batches of covering circles. Keep it that way. Live flames are not saved: a reload keeps the scorch and drops the fire.
+- At most 340 cells burn at once. Solo Earth only. The fire registers in `globalThis.eventSources` with a `hold` switch. Run `node source/test-wildfire.mjs`.
+- `pineModel` now sets its own haze for burnt trunks. Near ones used to inherit the last tree's haze and turn pale grey.
+
+## Build 229
 
 - Start/Options, P, the gear in God mode and the button on picker wheels all call `toggleMenu` and open the top of the main menu. Closing it restores the wheel, map, map flight or God mode underneath (`settingsReturn` in `flight.js`). Pages, switches and preferences keep that place. A command that acts on the world, such as Co-op or Board ship, calls `leaveOverlay` first. From a wheel opened inside the menu, Start goes to the top of the menu. This replaces the build 211 and 213 notes about Settings.
 

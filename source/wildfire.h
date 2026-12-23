@@ -106,9 +106,11 @@ void draw(){
   V p=base-modelTile;
   // Flames against the lens would fill the view with flat colour.
   auto clear=[&](V o){V v=o+modelTile-eye;return d>40?1:sm(1.2f,6,root(dot(v,v)));};
-  int fine=d<45?2:d<170;
+  // The list arrives nearest first. Flames behind the front rows are mostly
+  // hidden, so their share of the frame falls with rank as well as distance.
+  int fine=d<45&&i<14?2:d<170&&i<70;
   if(f[3]<0){
-   int m=d<25?15:d<60?9:d<200?4:2;
+   int m=d<25&&i<20?15:d<60&&i<60?9:d<200&&i<140?4:2;
    for(int j=0;j<m;j++){
     float a=2.4f*j+seed,u=root((j+.3f)/m),r=h*.8f*u;
     V o=p+V{r*cos1(a),r*sin1(a),-.06f*h};
@@ -120,8 +122,8 @@ void draw(){
    continue;
   }
   // Fire climbs the stem, then wraps the crown.
-  int m=d<30?46:d<90?26:d<260?12:d<800?6:3;
-  float bulk=m>40?.62f:m>20?.85f:m>10?1.25f:m>4?1.7f:2.3f;
+  int m=d<30&&i<10?46:d<90&&i<36?24:d<260&&i<110?11:d<800?6:3;
+  float bulk=m>40?.62f:m>20?.85f:m>10?1.25f:m>4?1.7f:2.9f;
   for(int j=0;j<m;j++){
    float v=(j+.35f)/m;
    if(v>climb)break;

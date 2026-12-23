@@ -215,8 +215,8 @@ globalThis.wildfire=(()=>{
    for(const f of fires.slice()){
     advance(f)
     if(!f.live.length&&!f.embers.length){
-     if(f.rained&&typeof notify==='function')notify('Rain put the fire out')
      drop(f)
+     if(f.rained&&typeof notify==='function')notify('Rain put the fire out')
     }
    }
   }
@@ -305,13 +305,15 @@ globalThis.wildfire=(()=>{
    const [d,c,f,force]=seen[k],tall=c.trees[0]?.[2]||2.4,wide=Math.sqrt(f.size/8*Math.min(3,skip))
    const amount=force?.3+.7*force:.4*(1-(clock-c.ember)/9)
    if(amount<=0)continue
-   if(force)put(c.x,c.y,c.z+tall*.5,(tall*.85+2)*wide,(.26+.5*night)*force,'glow')
-   const puffs=d<500?5:3,rise=(c.trees.length?46:15)*(.5+.5*amount)
+   // From far off, neighbouring columns merge into one tall, broad plume.
+   const far=1+2.6*ramp(90,750,d)
+   if(force)put(c.x,c.y,c.z+tall*.5,(tall*.85+2)*wide*(.5+.5*far),(.26+.5*night)*force,'glow')
+   const puffs=d<500?5:6,rise=(c.trees.length?46:15)*(.5+.5*amount)*far
    for(let j=0;j<puffs;j++){
     const u=(time*.11+c.spin+j/puffs)%1,up=tall*.75*Math.min(1,force*2)+rise*u,drift=up*.05
     const roll=2.4*Math.sin(c.spin*3+u*7+j)
-    put(c.x+wx*drift+roll,c.y+wy*drift+roll*.6,c.z+up,(2.4+10*u)*wide*(c.trees.length?1:.6),
-     amount*(c.trees.length?.5:.26)*Math.min(1,u*7)*(1-u)**1.2,u<.16&&force>.4?'warm':u<.5?'dark':'pale')
+    put(c.x+wx*drift+roll,c.y+wy*drift+roll*.6,c.z+up,(2.4+10*u)*wide*(c.trees.length?1:.6)*Math.sqrt(far)*(.6+.4*far),
+     amount*(c.trees.length?.46+.05*far:.26)*Math.min(1,u*7)*(1-u)**1.2,u<.16&&force>.4?'warm':u<.5?'dark':'pale')
    }
   }
   const layers=[]
