@@ -2068,8 +2068,22 @@ const alpine=(()=>{
  }
  // Probe the same floor used by walking, including rooms below roofs.
  function treadHeight(x,y,base){
-  const z=typeof forge!=='undefined'&&forge.cavity?.(x,y)?m.rockStep(x,y,base,1.025):
-   m.modified(Math.floor(x),Math.floor(y))||m.frameAt(x,y)?m.footing(x,y,base+1.025):walkingGround(x,y)
+  const reach=base+1.025
+  let z
+  if(typeof forge!=='undefined'&&forge.cavity?.(x,y)){
+   // A wall beside the boot has no tread. Keep the sole on this floor.
+   z=m.rockStep(x,y,base,1.025)
+   if(z>reach)z=base
+  }else if(m.modified(Math.floor(x),Math.floor(y))||m.frameAt(x,y))z=m.footing(x,y,reach)
+  else{
+   z=walkingGround(x,y)
+   // An uncut cave has a floor of its own far below the land. Never lift
+   // a boot toward the hillside overhead, or into the wall of the cave.
+   if(z>reach&&underground({feet:base},...local(s))){
+    z=m.footing(x,y,reach)
+    if(z>reach)z=base
+   }
+  }
   return typeof fieldcraft!=='undefined'&&fieldcraft.timberFloor?fieldcraft.timberFloor(x,y,z,base+.46,true):z
  }
  // Find a discrete lip with room for a sole beyond it. Sample the next
