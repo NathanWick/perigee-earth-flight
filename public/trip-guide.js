@@ -8,7 +8,13 @@ globalThis.tripGuide=(()=>{
  const mount=()=>s.rover?'vehicle':s.riding?s.riding.animal.name||species[s.riding.animal.type]:''
  const pads=()=>typeof pad!=='undefined'&&pad.using
  let next=null
+ // The map can send a ride or the ship. What its button says, or '' for no.
+ function offer(x,y){
+  if(!s.walk)return globalThis.shipTrips&&!shipTrips.refusal()?'Scenic flight there':''
+  return globalThis.journeys&&!journeys.refusal()&&gap(x,y)<reach?s.rover?'Drive me there':s.riding?'Ride there':'Walk me there':''
+ }
  function go(name,x,y){
+  if(!s.walk)return fly({name,lat:HOME_LAT+y/R,lon:HOME_LON+x/(R*Math.cos(HOME_LAT))})
   if(gap(x,y)>reach)return notify('Too far to ride · '+far(gap(x,y)))
   if(journeys.go(s,{name,stops:[{x,y}]})){openPanel('');notify('Off to '+name+' · Steer to take over')}
  }
@@ -74,37 +80,100 @@ globalThis.tripGuide=(()=>{
   list.push({name:'Pick on the map',art:art.wheel('map'),note:'Move the map to a spot, then ride there',choose:()=>$('openChart').click()})
   return list
  }
+ // --- The ship --------------------------------------------------------------
+ // The view from the cabin is the point, so it flies high and takes minutes.
+ function fly(where){
+  if(!shipTrips.go(s,where))return
+  openPanel('')
+  notify(globalThis.shipCabin?.active?'On the way · Enjoy the view':'On the way · '+(pads()?pad.legend('Y'):'E')+' to get up and look around')
+ }
+ const minutes=t=>{const m=Math.ceil(t/60);return m>1?m+' minutes':'1 minute'}
+ const sights=[
+  ['Grand Canyon',36.06,-112.14,'mountain'],['Hawaii',19.6,-155.5,'mountain'],['New York',40.7,-74,'city'],['Amazon rainforest',-3.4,-62.2,'forest'],
+  ['London',51.5,-.12,'city'],['Paris',48.86,2.35,'city'],['Pyramids of Egypt',29.98,31.13,'mountain'],['Mount Everest',27.99,86.93,'mountain'],
+  ['Tokyo',35.68,139.7,'city'],['Great Barrier Reef',-18.3,147.7,'forest'],['Antarctica',-78,40,'mountain']
+ ]
+ const globe='<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="16" fill="#2f86c9"/><path fill="#6ed08a" d="M14 15q8-7 14-4l-3 7-7 2-2 6-5-3ZM27 25l8-3 3 6-7 9-5-4Z"/><path fill="none" stroke="#ffd572" stroke-width="3" d="M4 30q20 12 40-10"/></svg>'
+ function shipRing(){
+  const target=(name,lat,lon,option)=>{
+   const d=shipTrips.range(s,lat,lon)
+   return {name,disabled:d<2000&&!s.landed||d<300,note:d<2000&&!s.landed||d<300?'You are here':(d<1e6?far(d):Math.round(d/1000).toLocaleString('en-US')+' km')+' · '+minutes(shipTrips.plan(s,{name,lat,lon}).time),
+    choose:()=>fly({name,lat,lon}),...option}
+  }
+  const local=(name,x,y,option)=>target(name,HOME_LAT+y/R,HOME_LON+x/(R*Math.cos(HOME_LAT)),option)
+  const list=[{name:'Around the Earth',art:globe,note:'Once around · '+minutes(shipTrips.plan(s,{round:true}).time),choose:()=>fly({name:'Around the Earth',round:true})}]
+  const pin=globalThis.mapPin?.()
+  if(pin)list.push(local('Map pin',pin.x,pin.y,{icon:'pin'}))
+  list.push(local('Pinecrest',0,0,{art:art.photo('zoo')}))
+  for(const [id,name,photo] of [['wildpark','Wildhaven Zoo','park'],['city','Juniper City','city']]){
+   const p=civic.places.find(p=>p.id===id)
+   if(p)list.push(local(name,p.x,p.y,{art:art.photo(photo)}))
+  }
+  for(const [name,lat,lon,pic] of sights)list.push(target(name,lat*RAD,lon*RAD,{art:art.wheel(pic)}))
+  list.push({name:'Pick on the map',art:art.wheel('map'),note:'Choose any spot on Earth',choose:()=>$('openChart').click()})
+  return list
+ }
+ // What lies below, near enough to be worth a look.
+ function below(){
+  let best='',near=Math.min(900000,60000+s.h*.4)
+  for(const [name,lat,lon] of sights){const d=shipTrips.range(s,lat*RAD,lon*RAD);if(d<near){near=d;best=name}}
+  return best
+ }
+ function openShip(){
+  const why=shipTrips.refusal()
+  if(why)return notify(why)
+  itemDial.show({title:'Fly me to',detail:'The ship flies itself',items:shipRing(),exit(){}})
+ }
  function open(){
+  if(!s.walk)return openShip()
   const why=journeys.refusal()
   if(why)return notify(why)
   itemDial.show({title:'Take me to',detail:s.rover?'Your vehicle drives itself':s.riding?mount()+' knows the way':'You walk there by yourself',items:ring(),exit(){}})
  }
  // One button: stop a trip that is under way, otherwise choose a new one.
  function press(){
+  if(!s.walk){
+   if(shipTrips.stop()){notify('Trip over · Staying here');return true}
+   if(!globalThis.shipCabin?.active)return false
+   openShip();return true
+  }
   if(journeys.active())return journeys.stop(s)
   if(!s.rover&&!s.riding)return false
   open();return true
  }
  function key(code){
+  if(!s.walk){
+   // At the helm the same key gets up, as it sits back down in the cabin.
+   if(code==='KeyE'&&shipTrips.active&&!shipCabin.active){shipCabin.toggle();return true}
+   return code==='KeyG'&&press()
+  }
   return code==='KeyG'&&!s.rover?.leveler&&!(typeof fieldcraft!=='undefined'&&fieldcraft.canMove&&!s.rover)&&press()
  }
 
  // --- The card --------------------------------------------------------------
  const card=document.getElementById('tripCard')
  const write=(e,text)=>{if(e.textContent!==text)e.textContent=text}
- if(card)card.querySelector('button').onclick=()=>journeys.stop(s)
+ if(card)card.querySelector('button').onclick=()=>s.walk?journeys.stop(s):press()
  function update(){
   if(next&&performance.now()>next.at){
    const {q,run}=next
    if(q!==s)next=null
    else if(!paused&&(alpine.hydro?.())){next=null;run()}
   }
-  const t=journeys.active(),off=!t||paused||!!panel
+  const ship=!s.walk&&shipTrips.active,t=ship||journeys.active(),off=!t||paused||!!panel
   if(!card)return
   if(card.hidden!==off)card.hidden=off
   if(off)return
-  const show=name=>card.querySelector('[data-show="'+name+'"]'),left=journeys.left()
+  const show=name=>card.querySelector('[data-show="'+name+'"]'),left=ship?shipTrips.left():journeys.left()
   write(show('name'),t.name)
+  if(ship){
+   const up=globalThis.shipCabin?.active,touch=typeof mobileDisplay!=='undefined'&&mobileDisplay&&!pads(),near=below()
+   write(show('left'),shipTrips.time()>20?minutes(shipTrips.time()):'Almost there')
+   write(show('see'),near&&near!==t.name?'Near '+near:up?'Look around · The ship flies itself':'The ship flies itself')
+   write(show('keys'),(pads()?pad.legend('Y'):'E')+(up?'  Helm':'  Get up')+'    '+(pads()?pad.legend('→'):'G')+'  Stop')
+   card.querySelector('small').hidden=touch;card.querySelector('button').hidden=!touch
+   return
+  }
   write(show('left'),t.steering?'You are steering':far(left)+' to go')
   let text=t.steering?'Let go to carry on by itself':t.aim?.state==='waiting'?'Waiting for someone to pass':t.aim?.state==='planning'?'Finding the way':''
   if(!text&&t.tour){
@@ -116,5 +185,5 @@ globalThis.tripGuide=(()=>{
   write(show('keys'),pads()?pad.legend('→')+'  Stop':'G  Stop')
   card.querySelector('small').hidden=touch;card.querySelector('button').hidden=!touch
  }
- return {open,press,key,update,go,tour,atGate,get waiting(){return !!next}}
+ return {open,offer,press,key,update,go,tour,atGate,get waiting(){return !!next}}
 })()

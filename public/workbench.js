@@ -52,14 +52,14 @@ function describeEdit({op,at,mine},i){
   label=['Wood removed','Animal removed','Tree removed','Fire removed','Torch removed','Block removed','Joint undone','Brush cleared','Ore removed'][z[0]]
   if([0,4,6].includes(z[0]))pos=at
   if(z[0]===1)pos=z.length===3?[z[1]/100,z[2]/100]:null
-  if(z[0]===7)pos=pos.map(u=>u*(z[1]?9:3))
+  if(z[0]===7)pos=forge.brushSpot(x,y,z[1])
  }else if(k===234){
   pos=at
   label=['Bind','Separate','Crosscut','Move','Place','Hinge','Rotate','Copy','Harvest','Wall set','Doorway','Roof','Point join','Detach','Anchor','Cut one','Mill','Mount torch','Fit rail','Fit beam','Copy one','Store log','Retrieve log','Fit wall','Bind all','Fit ends','Furniture','Cut section','Name sign'][z[0]]
   if(z[0]===31)label=z[1]?'Window':'Doorway'
   if([3,6,7,20,25].includes(z[0]))pos=[z[1]/1000,z[2]/1000]
   if(z[0]===4)pos=[z[5]/1000,z[6]/1000]
-  if(z[0]===8){kind='Removed';pos=[x+.5,y+.5].map(u=>u*(z[1]?9:3))}
+  if(z[0]===8){kind='Removed';pos=forge.brushSpot(x,y,z[1])}
  }else if(k===232){pos=at;label='Cut wood';kind='Removed'}
  else if(k===233){pos=[Math.floor(x/512)/100,Math.floor(y/256)/100];label='Place wood'}
  else if(k>=50&&k<=63){

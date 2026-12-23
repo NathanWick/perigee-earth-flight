@@ -123,7 +123,7 @@ globalThis.panelDial=(()=>{
    civic.mapped?inner('animals',{name:'Zoo animals',art:wheelArt('animals'),note:'137 pens at Wildhaven'},()=>animalsRing()):
     {name:'Zoo animals',art:wheelArt('animals'),note:'Loading the zoo',disabled:true},
    lazy({name:'Field guide',art:wheelArt('guide'),note:'Track or adopt wildlife'},wildlifeRing),
-   ...onGround()?[{name:'Take me to',art:wheelArt('takeMe'),note:'Ride there and look around',choose:()=>tripGuide.open()}]:[]
+   ...onGround()?[{name:'Take me to',art:wheelArt('takeMe'),note:'Ride there and look around',choose:()=>tripGuide.open()}]:!s.walk&&!shipTrips.refusal()?[{name:'Fly me to',art:wheelArt('takeMe'),note:'The ship flies itself while you look around',choose:()=>tripGuide.open()}]:[]
   ]
   const start=order.indexOf(section)
   itemDial.show({title:'Travel',detail:'From '+titleOf(s.body),items,toggle,
