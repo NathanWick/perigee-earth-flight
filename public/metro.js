@@ -25,6 +25,9 @@ globalThis.metro=(()=>{
  const signs=[...shopNames,...Array(8).fill(''),...streetNames,...Array(32-streetNames.length).fill(''),...avenueNames]
  const first=['Aster','Beacon','Calder','Dover','Ellery','Fulton','Grant','Hollis','Irving','Juniper','Kepler','Linden','Mercer','Norfolk','Orchard','Pierce','Quincy','Regent','Sutton','Tremont','Union','Vance','Warren','York']
  const suffix={0:['Tower','Building','Center','Exchange'],1:['Apartments','Court','House','Lofts'],2:['Hotel','Grand','Inn','Suites'],5:['Works','Depot','Freight','Supply']}
+ // The market rows, as source/metro.h sets them out.
+ const stalls=[]
+ for(const j of [9,10])for(let k=0;k<3;k++)for(const a of [24,pitch[0]-24])stalls.push([west+9*pitch[0]+a,south+j*pitch[1]+20+k*16])
  let m,ride=null,player=[0,0,0],serial=0,artworks=0
  const inside=(x,y,margin=0)=>Math.abs(x-centre[0])<span[0]/2+12+margin&&Math.abs(y-centre[1])<span[1]/2+9+margin
  const words=()=>new Int32Array(m.memory.buffer),reals=()=>new Float32Array(m.memory.buffer)
@@ -71,6 +74,13 @@ globalThis.metro=(()=>{
    }
   }
   if(w.levels>1&&w.lifted&&d(w.door)<2.4)return {...w,label:title(w)+' · Directory',directory:true}
+ }
+ // Any shop floor, plus the stalls on Clock Square.
+ function trading(x,y){
+  if(!m||!inside(x,y))return false
+  const lot=m.metroLotAt(x,y)
+  if(lot>=0)return !m.metroLost(lot)&&where(lot,x,y,grade+.2).use>=32
+  return stalls.some(([a,b])=>Math.hypot(a-x,b-y)<3.4)
  }
  // Ride at the pace of a real lift: about 2.5 m/s in a low building and
  // 6 m/s in a tower, with a soft start and stop.
@@ -239,13 +249,15 @@ globalThis.metro=(()=>{
    vec3 v=transpose(axes)*delta;
    gl_Position=vec4(v.xy*focal,.1-v.z,v.z);
   }`
- const fragment=`
+ const fragment=()=>`
   precision highp int;
   flat in vec3 base,edge;flat in uvec4 code;flat in vec4 info;flat in vec3 extent;
   in vec3 ray,local,face;
   uniform vec3 camera,sun,ambient,haze;uniform vec4 air; // density, veil, wet, clarity
-  uniform vec2 sunSlope,shadowOrigin,handoff;uniform float night,grade,clockTurn;
-  uniform highp sampler2D shadow,grass;uniform sampler2D letters;
+  uniform vec2 handoff;uniform float night,grade,clockTurn;
+  uniform highp sampler2D grass;
+  ${shadowMaps.shader}
+uniform sampler2D letters;
   uniform vec4 active_[8];uniform int activeCount;
   uniform vec4 hearth[4];uniform int fireCount;
   out vec4 pixel;
@@ -459,10 +471,11 @@ globalThis.metro=(()=>{
     if(extent.z>1.12){float rim=min(min(s,len-s),min(p.z,2.*extent.z-p.z));if(rim>.05&&abs(fract(s/1.3)-.5)<.48)discard;col=vec3(.22,.25,.27);}
     else col=mix(vec3(.62,.70,.72),vec3(.88,.92,.92),.5+.5*sin((p.z+s)*4.));
    }else if(what==9u){
-    float leaf=h3(floor(world*7.)),big=tex(world.xy*.31+world.z*.17);
+    vec2 lp=abs(n.z)>.6?world.xy:vec2(world.x+world.y,world.z);
+    float leaf=clamp(.5+1.5*tex(lp*.23+extent.xy)+.9*tex(lp.yx*.71),0.,1.),big=tex(world.xy*.031+world.z*.047);
     float rim=abs(dot(dir,n));
-    if(dist<70.&&leaf*.55+big*.5>rim+.13)discard;
-    col=base*(.74+.45*leaf*(1.-smoothstep(30.,90.,dist))+.5*big)*(.62+.42*(p.z/(2.*extent.z)));
+    if(dist<90.&&leaf*.62+big*.4>rim+.2)discard;
+    col=base*(.60+.80*mix(leaf,.5,smoothstep(30.,110.,dist))+.5*big)*(.62+.42*(p.z/(2.*extent.z)));
    }else if(what==10u){lit=false;light_=look>0u?mix(vec3(.80,.78,.72)*ambient,vec3(1.25,1.02,.70),night):base*1.12;}
    else if(what==11u){
     vec3 r=reflect(dir,n);
@@ -489,7 +502,17 @@ globalThis.metro=(()=>{
     if(abs(n.z)>.5)col=base;
     else if(look==1u){float i=floor(s/.06);col=mix(vec3(.25,.31,.42),vec3(.80,.62,.48),h1(i+extent.x*9.))*(.7+.3*fract(s/.06));}
     else if(look==2u){vec2 q=vec2(s/1.2,p.z/1.35);vec2 f=fract(q);col=f.y<.1||f.x<.05?base:f.y<.82?vec3(.62,.46,.30)*(.8+.35*h2(floor(q)))*(1.-.2*step(.47,abs(f.x-.5))):vec3(.07);}
-    else col=spines(vec2(s,p.z-.05),extent.y*17.,vec2(.15,.4),px);
+    else{
+     // Boxes, tins and bottles stand in runs of the same thing.
+     vec2 unit=vec2(.13,.38);float row=floor(p.z/unit.y),run=floor(s/.65),y=fract(p.z/unit.y);
+     float r=h2(vec2(run+extent.y*17.,row*5.)),w=.09+.08*h1(r*31.),x=fract(s/w)-.5,tall=.45+.4*h1(r*7.);
+     vec3 c=mix(vec3(.80,.24,.18),vec3(.16,.42,.55),step(.3,r));c=mix(c,vec3(.93,.73,.24),step(.5,r));c=mix(c,vec3(.38,.60,.30),step(.68,r));c=mix(c,vec3(.90,.88,.82),step(.84,r));
+     float label=step(.3,y/tall)*step(y/tall,.68);
+     float body=step(abs(x),y>tall*.8&&fract(r*9.)>.5?.17:.43)*step(y,tall)*step(.07,y);
+     c=mix(c,mix(vec3(.95),c.brg,.35),label*.8)*(1.-.5*x*x-.25*x);
+     col=mix(mix(base*.32,mix(vec3(.5,.42,.32),c*.8,.5),smoothstep(.05,.2,px)),c,body*(1.-smoothstep(.05,.2,px)));
+     if(y<.07)col=base;
+    }
    }else if(what==16u){vec2 q=wall/vec2(.3,.17);if(abs(n.z)>.2)q=vec2((abs(n.x)>abs(n.y)?p.y:p.x)/.3,p.z/.13);q.x+=.5*mod(floor(q.y),2.);col=base*(1.+(1.-smoothstep(.06,.25,px))*(.3*(h2(floor(q))-.5)-.28*smoothstep(.2,0.,fract(q.y))));if(code.x==5u&&abs(n.x)>.9||code.x==6u&&abs(n.y)>.9)col=edge;}
    else if(what==17u){
     if(len<.3)col=base;
@@ -525,19 +548,12 @@ globalThis.metro=(()=>{
    if(lit){
     if(indoor){
      // Ceiling lamps and window light, with darker corners at the floor.
-     float up=.80+.13*n.z+.07*n.x-.05*n.y;
+     float up=.87+.09*n.z+.06*n.x-.05*n.y;
      vec3 lamps=mix(vec3(1.,.985,.95),vec3(.96,.86,.70),night);
      light_=col*lamps*up*.9;
     }else{
      float k=clamp(dot(n,sun)*.78+.2+n.z*.18,0.,1.);
-     if(dist<62.&&dot(n,sun)>0.){
-      vec3 q=vec3(world.xy+n.xy*.12,world.z+.12*n.z);
-      vec2 uv=(ray.xy+n.xy*.12-sunSlope*q.z)*6.+shadowOrigin-.5;
-      float e=max(abs(uv.x-256.),abs(uv.y-256.))/6.;
-      if(e<41.){ivec2 st=ivec2(floor(uv));vec2 f=fract(uv);
-       vec4 o=step(vec4(q.z+.3),vec4(texelFetch(shadow,st,0).r,texelFetch(shadow,st+ivec2(1,0),0).r,texelFetch(shadow,st+ivec2(0,1),0).r,texelFetch(shadow,st+ivec2(1),0).r));
-       k*=1.-.8*mix(mix(o.x,o.y,f.x),mix(o.z,o.w,f.x),f.y)*(1.-smoothstep(31.,41.,e))*(1.-.68*air.z);}
-     }
+     if(sunStrength>0.&&dot(n,sun)>0.)k*=1.-.84*sunStrength*sunShade(ray+n*.06,-n.xy/max(.12,abs(n.z)));
      // Streets gather less sky than rooftops.
      float open=mix(.80,1.,smoothstep(0.,26.,world.z-grade));
      light_=(col*(vec3(.50,.60,.73)*open+k*vec3(.71,.57,.38))+vec3(.012,.018,.028))*ambient;
@@ -587,10 +603,10 @@ globalThis.metro=(()=>{
  let stats={near:0,rooms:0,draws:0}
  function attach(gl,compile,mobile){
   const program=gl.createProgram()
-  compile(gl.VERTEX_SHADER,vertex,program);compile(gl.FRAGMENT_SHADER,fragment,program)
+  compile(gl.VERTEX_SHADER,vertex,program);compile(gl.FRAGMENT_SHADER,fragment(),program)
   gl.linkProgram(program)
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
-  const at={};for(const k of ['axes','focal','camera','player','eastRatio','shut','sun','ambient','haze','air','sunSlope','shadowOrigin','handoff','night','grade','clockTurn','shadow','grass','letters','active_[0]','activeCount','hearth[0]','fireCount'])at[k]=gl.getUniformLocation(program,k)
+  const at={};for(const k of ['axes','focal','camera','player','eastRatio','shut','sun','ambient','haze','air','handoff','night','grade','clockTurn','grass','letters','active_[0]','activeCount','hearth[0]','fireCount','sunMaps','lampMaps','sunFrame[0]','sunTilt[0]','sunStrength'])at[k]=gl.getUniformLocation(program,k)
   const {data,ranges}=solids(),mesh=gl.createBuffer()
   gl.bindBuffer(gl.ARRAY_BUFFER,mesh);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW)
   function batch(){
@@ -631,7 +647,45 @@ globalThis.metro=(()=>{
    gl.bindBuffer(gl.ARRAY_BUFFER,b.buffer);gl.bufferData(gl.ARRAY_BUFFER,out,gl.DYNAMIC_DRAW,0,n*stride)
    b.groups=groups;return n
   }
+  // Small fittings only show from the next block.
+  function sift(q,blocks){
+   if(blocks<1.1)return q
+   const f=new Float32Array(q.buffer),least=blocks<1.8?.2:.55,out=[]
+   for(let i=0;i<q.length;i+=stride)if(Math.max(f[i+3],f[i+4],f[i+5])>least&&(f[i+3]>.1||f[i+4]>.1))out.push(i)
+   const r=new Int32Array(out.length*stride)
+   out.forEach((o,i)=>r.set(q.subarray(o,o+stride),i*stride))
+   return r
+  }
   const view=p=>{const w=words(),n=w[p/4],start=w[p/4+1]/4;return n?w.slice(start,start+n*stride):new Int32Array(0)}
+  // Silhouettes for the sun. Interiors and far-off kerbs stay out.
+  const caster=gl.createProgram()
+  compile(gl.VERTEX_SHADER,`
+   layout(location=0) in vec3 pos;layout(location=2) in vec3 center;layout(location=3) in vec3 size;layout(location=6) in uvec4 kind;
+   uniform vec3 origin;uniform vec2 slope,zoom;uniform float eastRatio;
+   void main(){
+    vec3 p=pos;
+    if(kind.x==7u||kind.x==8u)p.xy*=mix(1.,kind.z==9u?.02:.76,p.z*.5+.5);
+    vec3 d=center+p*size-origin;d.x*=eastRatio;
+    gl_Position=vec4((d.xy-slope*d.z)*zoom.x,clamp(d.z*zoom.y,-1.,1.),1.);
+   }`,caster)
+  compile(gl.FRAGMENT_SHADER,'void main(){}',caster)
+  gl.linkProgram(caster)
+  if(!gl.getProgramParameter(caster,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(caster))
+  const from=Object.fromEntries(['origin','slope','zoom','eastRatio'].map(k=>[k,gl.getUniformLocation(caster,k)]))
+  let stamp=0
+  function cast(level,v,east){
+   gl.useProgram(caster)
+   gl.uniform3f(from.origin,v.x,v.y,v.z);gl.uniform2f(from.slope,...v.slope);gl.uniform2f(from.zoom,2/v.wide,1/v.tall);gl.uniform1f(from.eastRatio,east)
+   for(const q of level<2?[street,far]:[far]){
+    if(!q.groups.length)continue
+    gl.bindVertexArray(q.array);gl.bindBuffer(gl.ARRAY_BUFFER,q.buffer)
+    for(const g of q.groups){
+     // A tall building reaches the map from as far as its shadow falls.
+     if(g.bounds){const reach=v.wide*.71+g.bounds[3]*(1+Math.hypot(...v.slope));if(Math.abs(g.bounds[0]-v.x)>reach||Math.abs(g.bounds[1]-v.y)>reach)continue}
+     for(const [shape,start,n] of g.ranges){point(start);gl.drawArraysInstanced(gl.TRIANGLES,ranges[shape][0],ranges[shape][1],n)}
+    }
+   }
+  }
   let letters,version=-1,impact=-1,streetKey='',roomKey='',active=[]
   const chunk=[3,4]
   function shells(){
@@ -655,13 +709,16 @@ globalThis.metro=(()=>{
    const px=player[0]||x,py=player[1]||y,pz=player[2]||z
    const i=Math.floor((px-west)/pitch[0]),j=Math.floor((py-south)/pitch[1])
    let dirty=false
-   if(version!==serial||impact!==m.impactGeneration?.()){version=serial;impact=m.impactGeneration?.();shells();streetKey=roomKey='';dirty=true}
+   if(version!==serial||impact!==m.impactGeneration?.()){version=serial;impact=m.impactGeneration?.();shells();streetKey=roomKey='';dirty=true;stamp++}
    const low=z-grade<420&&inside(px,py,260)
    const key=low?i+','+j:''
    if(key!==streetKey){
     streetKey=key;const lists=[],reach=mobile?1:2
-    if(low)for(let b=j-reach-1;b<=j+reach+1;b++)for(let a=i-reach;a<=i+reach;a++){const q=view(m.metroStreet(a,b));if(q.length)lists.push(q)}
-    stats.near=fill(street,lists);dirty=true
+    if(low)for(let b=j-reach-1;b<=j+reach+1;b++)for(let a=i-reach;a<=i+reach;a++){
+     const q=view(m.metroStreet(a,b)),x=west+(a+.5)*pitch[0],y=south+(b+.5)*pitch[1]
+     if(q.length)lists.push(Object.assign([sift(q,Math.hypot(a-i,(b-j)*.6))],{bounds:[x,y,grade+5,82]}))
+    }
+    stats.near=fill(street,lists.flat(),lists);dirty=true;stamp++
    }
    const chosen=[]
    if(low&&inside(px,py,30)){
@@ -723,18 +780,20 @@ globalThis.metro=(()=>{
    if(!m||!inside(u.camera[0],u.camera[1],14000))return
    gl.useProgram(program)
    if(!letters){
-    letters=gl.createTexture();gl.activeTexture(gl.TEXTURE13);gl.bindTexture(gl.TEXTURE_2D,letters)
+    letters=gl.createTexture();gl.activeTexture(gl.TEXTURE14);gl.bindTexture(gl.TEXTURE_2D,letters)
     gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,gl.RED,gl.UNSIGNED_BYTE,lettering());gl.generateMipmap(gl.TEXTURE_2D)
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
    }
-   gl.activeTexture(gl.TEXTURE13);gl.bindTexture(gl.TEXTURE_2D,letters)
-   gl.uniform1i(at.letters,13);gl.uniform1i(at.grass,0);gl.uniform1i(at.shadow,2)
+   gl.activeTexture(gl.TEXTURE14);gl.bindTexture(gl.TEXTURE_2D,letters)
+   gl.uniform1i(at.letters,14);gl.uniform1i(at.grass,0)
+   gl.uniform1i(at.sunMaps,u.shadows.sunUnit);gl.uniform1i(at.lampMaps,u.shadows.lampUnit)
+   gl.uniform4fv(at['sunFrame[0]'],u.shadows.cameraRows);gl.uniform2fv(at['sunTilt[0]'],u.shadows.slopes);gl.uniform1f(at.sunStrength,u.strength)
    gl.uniformMatrix3fv(at.axes,false,u.axes);gl.uniform2fv(at.focal,u.focal);gl.uniform3fv(at.camera,u.camera);gl.uniform3fv(at.player,player)
    gl.uniform1f(at.eastRatio,u.east);gl.uniform1f(at.shut,+!!ride);gl.uniform3fv(at.sun,u.sun);gl.uniform3fv(at.ambient,u.ambient);gl.uniform3fv(at.haze,u.haze)
-   gl.uniform4fv(at.air,u.air);gl.uniform2fv(at.sunSlope,u.slope);gl.uniform2fv(at.shadowOrigin,u.shadow);gl.uniform2fv(at.handoff,u.handoff)
+   gl.uniform4fv(at.air,u.air);gl.uniform2fv(at.handoff,u.handoff)
    gl.uniform1f(at.night,u.night);gl.uniform1f(at.grade,grade);gl.uniform1f(at.clockTurn,u.clock)
    gl.uniform1i(at.activeCount,active.length/4);if(active.length)gl.uniform4fv(at['active_[0]'],active)
-   gl.uniform1i(at.fireCount,u.fires);if(u.fires)gl.uniform4fv(at['hearth[0]'],u.hearth)
+   gl.uniform1i(at.fireCount,u.fires);if(u.fires)gl.uniform4fv(at['hearth[0]'],u.lights,0,16)
    stats.draws=0
    if(ride)liftCab();else cab.groups=[]
    const [ax,ay,az]=u.camera,b=u.axes,tx=1/u.focal[0],ty=1/u.focal[1]
@@ -754,7 +813,7 @@ globalThis.metro=(()=>{
     }
    }
   }
-  return {prepare,draw,map}
+  return {prepare,draw,map,cast,near:(x,y)=>!!m&&inside(x,y,14000),get stamp(){return stamp}}
  }
- return {open,name,action,use,step,travel,inside,where,title,attach,ground,centre,grade,span,pitch,west,south,columns,rows,shopNames,get riding(){return ride},get stats(){return stats},get mesh(){return m}}
+ return {open,name,trading,stalls,action,use,step,travel,inside,where,title,attach,ground,centre,grade,span,pitch,west,south,columns,rows,shopNames,get riding(){return ride},get stats(){return stats},get mesh(){return m}}
 })()

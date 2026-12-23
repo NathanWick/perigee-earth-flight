@@ -134,7 +134,7 @@ float grade(float x,float y,float z){
 V landscape(float x,float y,V base){
  int k=which(x,y);
  if(k<0||impactArea(x,y))return base;
- if(k==cityGround)return rgb(0x8d8f8c)*(.9f+.18f*noise(x*.42f,y*.42f));
+ if(k==cityGround)return metro::paving(x,y)*(.9f+.18f*noise(x*.42f,y*.42f));
  if(k>=maxSites){
   float t;auto &q=roads[k-maxSites];
   float d=root(offRoad(x,y,q,t));
@@ -150,9 +150,8 @@ V landscape(float x,float y,V base){
   float path=sm(9.6f,10.7f,mx(ab(x),ab(y)));
   tint=mix(rgb(ground[zone]),rgb(0xebca91),path);
  }else{
-  float curb=mn(ab(x-38*fl(x/38+.5f)),ab(y-38*fl(y/38+.5f)));
-  tint=mix(rgb(0x414b56),rgb(0xc5b8a7),sm(4.95f,5.42f,curb));
-  if(mx(ab(x),ab(y))<32)tint=rgb(0xd9b88e);
+  // The old town's level ground is a green now.
+  tint=rgb(0x7ba653);
  }
  return mix(base,tint*(.89f+.19f*noise(x*.36f,y*.36f)),sm(174,162,d));
 }

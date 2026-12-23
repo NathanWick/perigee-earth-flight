@@ -91,6 +91,16 @@ float grade(float x,float y,float z){
  return a<=0?ground:mix(z,ground,sm(apronWidth,0,a));
 }
 
+// Plain ground colours for the chart and for browsers without WebGL.
+V paving(float x,float y){
+ const int i=int(fl((x-west)/pitchX)),j=int(fl((y-south)/pitchY));
+ x-=west+pitchX*fl((x-west)/pitchX+.5f);y-=south+pitchY*fl((y-south)/pitchY+.5f);
+ const B zone=blocks[int(mx(0,mn(columns-1,i)))+columns*int(mx(0,mn(rows-1,j)))].zone;
+ if(ab(x)<avenue||ab(y)<street)return rgb(0x3b3d41);
+ if(ab(x)<avenueLot||ab(y)<streetLot)return rgb(0x9b968d);
+ return rgb(zone==Park||zone==Rowhouses||zone==Houses?0x5f8a3c:zone==Plaza?0xa8947a:zone==Industry||zone==Lot?0x4b4c4e:0x85837f);
+}
+
 // ------------------------------------------------------------ the plan
 Zone zoneAt(int i,int j){
  if(i==9&&(j==9||j==10))return Plaza;
@@ -841,6 +851,16 @@ void bench(){
  put(-.9f,.9f,-.2f,.25f,.38f,.45f,woods[1],Wood);loose(-.9f,.9f,-.25f,-.18f,.45f,.88f,woods[1],Wood);
  for(int s=-1;s<=1;s+=2)loose(s*.75f-.05f,s*.75f+.05f,-.2f,.2f,0,.38f,0x33393e);
 }
+// An open counter under a striped canopy. It faces +b.
+void stall(Dice &r){
+ const U c=fabrics[r(8)];
+ for(int s=-1;s<=1;s+=2)for(int t=-1;t<=1;t+=2)put(s*1.7f-.05f,s*1.7f+.05f,t*1.05f-.05f,t*1.05f+.05f,0,2.35f,0x6a4a32,Wood);
+ loose(-1.95f,1.95f,-1.35f,1.35f,2.3f,3.1f,c,Fabric,GableX,c,1);
+ put(-1.6f,1.6f,.35f,.95f,0,.86f,woods[r(4)],Wood);
+ for(int k=0;k<4;k++){float a=-1.2f+k*.8f;loose(a-.34f,a+.34f,.4f,.9f,.86f,1.02f,0x9a7448,Wood);
+  for(int n=0;n<5;n++){float u=a-.24f+.12f*n;loose(u-.07f,u+.07f,.5f+.16f*(n&1),.64f+.16f*(n&1),1,1.14f,(k==0?0xd8432f:k==1?0xe8a02c:k==2?0x6d9b3a:0x8e4a7c),Paint,Oval);}}
+ put(-1.6f,1.6f,-.95f,-.6f,0,1.7f,woods[r(4)],Goods);
+}
 void curbLine(float length,float margin,float lane,float walk,Dice &r,bool busy,bool leafy){
  // a runs along the curb, b points from the roadway onto the sidewalk.
  // Lamp spacing is repeated by the pools of light in the ground shader.
@@ -952,6 +972,15 @@ Street &scene(int i,int j){
    Within q(a,b);tree(r,1.5f+.1f*r(5));
   }
   for(int k=0;k<6;k++){Within q(26+k*15.5f,pitchY*.5f+3.2f,2);bench();}
+ }else if(block.zone==Plaza){
+  // Market rows and trees line the square. The middle stays clear.
+  for(int e=0;e<2;e++){
+   const float s=e?-1:1,a=e?pitchX:0;
+   for(int k=0;k<7;k++){Within q(a+s*(avenueLot+4),14+k*9.6f);tree(r,1.15f);}
+   for(int k=0;k<3;k++){Within q(a+s*(avenueLot+12),20+k*16.f,e?1:3);stall(r);}
+   for(int k=0;k<4;k++){Within q(a+s*(avenueLot+20),12+k*16.f,e?1:3);bench();}
+  }
+  if(!block.closedSouth)for(int k=0;k<8;k++)if(k!=3&&k!=4){Within q(24+k*11.8f,14);put(-1.4f,1.4f,-.7f,.7f,0,.55f,stones[1],Stone);loose(-1.3f,1.3f,-.6f,.6f,.45f,1.15f,0x5c8a45,Leaves,Oval,0,k);}
  }else if(block.zone==Lot){
   for(int k=0;k<14;k++)for(int s=0;s<4;s++)if(r(5)>1){Within q(avenueLot+8+k*6.6f*1.0f,streetLot+8+s*14.6f,s&1?2:0);car(r);}
  }else if(block.zone==Civic&&lots[firstLot[cell]].kind==Market){

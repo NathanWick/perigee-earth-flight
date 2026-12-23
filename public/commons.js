@@ -31,7 +31,10 @@ globalThis.civic=(()=>{
   for(let k=0;k<2;k++)sites[k]=lots[k][(mask>>k)&1]
   layout()
  }
- let mesh,layouts,city
+ let mesh,layouts
+ // The middle of Clock Square, between its two blocks.
+ const square=[metro.west+9.5*metro.pitch[0],metro.south+10*metro.pitch[1]]
+ const city=metro
  const destroyed=p=>p.structure&&mesh?.groundsDestroyed(p.structure)
  function layout(){
   const [park,town]=sites
@@ -50,7 +53,7 @@ globalThis.civic=(()=>{
   }
   layouts=[
    {id:'wildpark',name:'Wildhaven Zoo',place:'Habitats & gardens',icon:paw,x:park.x,y:park.y-165,tilt:-.16},
-   {id:'city',name:'Juniper City',place:'Clocktower & market',icon:cityIcon,x:town.x,y:town.y-30,tilt:-.19},
+   {id:'city',name:'Juniper City',place:'2.4 km of streets & towers',icon:cityIcon,x:square[0],y:square[1]-52,tilt:.02},
    {id:'pineZoo',name:'Pinecrest Zoo',place:'56 habitats',icon:paw,x:280.5,y:-76},
    {id:'oldTown',name:'Pinecrest Village',place:'Home & shops',icon:cityIcon,x:0,y:0}
   ].map(a=>({...a,landmark:true}))
@@ -205,7 +208,13 @@ globalThis.civic=(()=>{
   layouts[0].structure=m.groundsGroup?.()
   x=park.x;y=park.y;gate(-151)
   m.groundsEndGroup?.()
-  city=buildJuniper(m,town)
+  // The first small town stood here. Its level ground remains, since
+  // people may have built beside it, and is now a tree-lined green.
+  for(let i=0;i<40;i++){
+   const a=i*2.39996,r=46+7*Math.sqrt(i)*2.4
+   if(r<152&&!m.groundsTree(town.x+r*Math.cos(a),town.y+r*Math.sin(a),7+i%5*1.3,i%3?12:15))throw Error('Invalid town green')
+  }
+  metro.open(m)
   globalThis.marketPlace?.install(m,globalThis.worldContent?.base==='trip')
   m.groundsFinish()
  }
@@ -259,7 +268,7 @@ globalThis.civic=(()=>{
   return Math.abs(x-gate.x)<9&&y>=gate.y-4&&y<=gate.y+17&&!destroyed(gate)
  }
  function trading(x,y){
-  return city?.trading(x,y)??false
+  return metro.trading(x,y)
  }
  function name(x,y,z){
   const market=globalThis.marketPlace?.name(x,y)
@@ -268,8 +277,9 @@ globalThis.civic=(()=>{
    const p=nearby(x,y)
    return 'Wildhaven'+(p?' · '+zones[p.zone]+' '+p.code:' Zoo')
   }
-  if(Math.max(Math.abs(x-sites[1].x),Math.abs(y-sites[1].y))<164)
-   return city?.name(x,y,z??(typeof s==='undefined'?sites[1].z:s.feet))||(Math.max(Math.abs(x-sites[1].x),Math.abs(y-sites[1].y))<34?'Juniper · Clock Square':'Juniper City')
+  const here=metro.name(x,y,z??(typeof s==='undefined'?metro.grade:s.feet))
+  if(here)return here
+  if(Math.max(Math.abs(x-sites[1].x),Math.abs(y-sites[1].y))<164)return 'Old Juniper Green'
  }
  function visit(place){
   if(typeof place==='string')place=layouts.find(p=>p.id===place)
