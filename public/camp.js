@@ -7343,7 +7343,9 @@ const fieldcraft=(()=>{
    // gravity and contact resume as soon as the tool is withdrawn.
    // An opening preview leaves every layer in place as support.
    const held=moving?.copy||moving?.project?.sections?null:moving?.source
-   dynamics.tick(now,held||(swing?.tree?.saw&&sawActive()?swing.tree.wood:null))
+   const pinned=held||(swing?.tree?.saw&&sawActive()?swing.tree.wood:null)
+   if(dynamics.moving&&globalThis.eventAtlas)eventAtlas.charge('timber',()=>dynamics.tick(now,pinned))
+   else dynamics.tick(now,pinned)
   }
  }
  function frame(p,x,y){

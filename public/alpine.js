@@ -99,6 +99,8 @@ const alpine=(()=>{
   waterTime=performance.now()-start
   if(typeof costScope!=='undefined'&&costScope.on)costScope.measure('Water survey',performance.now()-start)
  }
+ // Time spent on one kind of event, for its card (event-atlas.js).
+ const cost=(id,work)=>globalThis.eventAtlas?eventAtlas.charge(id,work):work()
  function waterEvents(){
   if(!m?.waterEvents)return []
   const at=m.waterEvents(),data=new Int32Array(m.memory.buffer,at,256*3)
@@ -1837,9 +1839,9 @@ const alpine=(()=>{
   function drawStorm(p,w,h){
    const storm=[[twister,funnelView],[haboob,frontView]].filter(([,view])=>view?.[0])
    if(!storm.length)return
-   for(const [pass,view] of storm)pass.draw(view,{axes:config.subarray(7,16),lens:[p.fov*w/(2*h),p.fov/2],sun:config.subarray(171,174),
+   cost(s.eventStorm?'strikes':'storm',()=>{for(const [pass,view] of storm)pass.draw(view,{axes:config.subarray(7,16),lens:[p.fov*w/(2*h),p.fov/2],sun:config.subarray(171,174),
     ambient:dayLight(),
-    w,h,target:overhead.active?page.live.fb:null,level:earthBoot.state.level})
+    w,h,target:overhead.active?page.live.fb:null,level:earthBoot.state.level})})
    gl.useProgram(program);gl.bindVertexArray(vao)
   }
   // Survey the ground ahead of the camera after a light frame, so the next
@@ -2959,8 +2961,8 @@ const alpine=(()=>{
   const site=p.walk&&!p.mirror&&typeof fieldcraft!=='undefined'&&fieldcraft.hoverSite
   m.targetSite?.(site?site.brush?2:1:0,site?.x||0,site?.y||0)
   p.diveView=!!p.submarine||!!(p.walk&&!p.mirror&&(s.rover?.sub||p.swim&&config[21]+config[2]<-.04&&m.oceanDepth?.(renderX,renderY)>0))
-  const shot=!p.diveView&&globalThis.worldEvents?.atmosphere(p),burning=globalThis.wildfire?.layer(p)
-  const banks=!p.diveView&&globalThis.atmosphere?.layer?.(p,w,h,true)
+  const shot=!p.diveView&&cost('strikes',()=>globalThis.worldEvents?.atmosphere(p)),burning=cost('wildfire',()=>globalThis.wildfire?.layer(p))
+  const banks=!p.diveView&&cost('clouds',()=>globalThis.atmosphere?.layer?.(p,w,h,true))
   const layer=p.diveView?[]:mistOrder(shot?.sheets||[],[shot?.puffs,burning,banks],!!renderer)
   const soil=!p.diveView&&globalThis.garden?.soilLayer?.(p,w,h)
   m.diveView?.(+p.diveView)
@@ -3083,6 +3085,16 @@ const alpine=(()=>{
    if(config?.[134]!==5||s.body!==(globalThis.groundId||0)||s.trip||stormKind(s)!==5)return null
    const [x,y]=local(s)
    return [config[135]-(x-config[136])*Math.sin(config[138])-(y-config[137])*Math.cos(config[138]),config[244]]
+  },
+  // Where the weather's own tornado or haboob is, and which way it goes. A
+  // front is as wide as the valley, so take its nearest part.
+  stormPlace(){
+   const id=config?.[134]
+   if(this.funnel)return {x:config[136],y:config[137]}
+   const front=this.dustWall
+   if(!front)return null
+   const [x,y]=local(s),dir=[-Math.sin(config[138]),-Math.cos(config[138])],grade=stormLevel(s,5)
+   return {x:x-dir[0]*front[0],y:y-dir[1]*front[0],dir,speed:s.climate===5?haboobPath.swept(grade,config[135],1):haboobPath.speed(grade)}
   },
   get funnel(){return config?.[134]===6&&s.body===(globalThis.groundId||0)&&!s.trip&&stormKind(s)===6?[config[136],config[137],config[244]]:null},
   gust(x,y,h=0){
