@@ -9,7 +9,7 @@ int range[2+grovePart::extra][2]; // two borders, then the other forest parts
 struct Border {
  int x,y,n,step;
  U stamp,water;
- float t,altitude,wetness,season,weather,hf,vf,east;
+ float t,altitude,wetness,season,weather,hf,vf,east,cave;int caveSpan;
  V forward,side,star;
  bool valid,extended,radial;
 };
@@ -28,7 +28,7 @@ bool current(const Border &b){
  // Sun, motion, wetness, terrain and flow stamps drive their lifetime.
  if(!b.valid||N!=b.n||T<b.t||
     ab(wet-b.wetness)>.03f||snowSeason()!=b.season||params[134]!=b.weather||
-    ab(chartEast-b.east)>.001f||
+    ab(chartEast-b.east)>.001f||ab(caveView::strength-b.cave)>.06f||caveView::span!=b.caveSpan||
     (!b.radial&&(aspect>b.hf+.01f||viewScale>b.vf+.01f||
      dot(front-b.forward,front-b.forward)>.004f||dot(right-b.side,right-b.side)>.004f))||
     dot(grove::star-b.star,grove::star-b.star)>.00016f)return false;
@@ -54,7 +54,7 @@ bool reusable(const Border &b){
 }
 Border border(double x,double y,int step,float altitude,bool radial){
  return {snap(x,step),snap(y,step),N,step,
-         revision,runoff::epoch,T,altitude,wet,snowSeason(),params[134],aspect,viewScale,chartEast,
+         revision,runoff::epoch,T,altitude,wet,snowSeason(),params[134],aspect,viewScale,chartEast,caveView::strength,caveView::span,
          front,right,grove::star,true,
          bool(regions::active||runoff::reach::count||runoff::river::lake::used||runoff::river::lake::previous||runoff::flood::used),radial};
 }

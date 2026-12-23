@@ -612,8 +612,9 @@ V terrainCam(V p){return projectRay(geographic(p-terrainEye));}
 // Find the drawn surface directly under a root, including the moving part
 // of each grid ring. Interpolate along the actual diagonal of its triangle.
 namespace bankMesh {bool read(double,double,float&);}
+namespace caveView {bool read(double,double,float&);}
 API(drawHeight) float drawHeight(double east,double north){
- float localZ;if(bankMesh::read(east,north,localZ))return localZ;
+ float localZ;if(bankMesh::read(east,north,localZ)||caveView::read(east,north,localZ))return localZ;
  float x=east-terrainOrigin.x,y=north-terrainOrigin.y;
  for(int l=firstRing;l<11;l++){
   V c=corner[l];float u=(x-c.x)/c.z,v=(y-c.y)/c.z;
@@ -1016,6 +1017,7 @@ int siltBand(runoff::Sample flow){
 // Export the actual walkable surface's diffuse colour and elevation
 // together. The sky, camera fog and shadow maps are deliberately absent.
 namespace overhead {V cover(V ground,float x,float y,int step);}
+namespace caveView {V stain(V ground,float x,float y,int step);}
 namespace approach {
  unsigned short heights[128*128];
  U colors[128*128];
@@ -1065,7 +1067,7 @@ namespace approach {
     }),rock);
    }
    // A town seen through the approach survey keeps its roofs.
-   if(spacing<=32&&spacing>1)lit=overhead::cover(lit,x,y,spacing);
+   if(spacing<=32&&spacing>1)lit=overhead::cover(caveView::stain(lit,x,y,int(spacing)),x,y,spacing);
    int k=i+j*128;
    heights[k]=int(mx(0,mn(65535,fl((z>5632?61440+(z-5632):(z+2048)*8)+.5f))));
    colors[k]=pack(lit);
@@ -1288,6 +1290,7 @@ API(walkHeight) float walkHeight(double x,double y){
 #include "pad.h"
 V unpack(U);
 #include "lighting.h"
+#include "cave-view.h"
 #include "riverbank.h"
 #include "terrain-bands.h"
 #include "ocean-floor.h"
@@ -1308,6 +1311,7 @@ void ringNodes(const Ring &r){
   // the fine triangles become subdivisions of the exact parent surface.
   float factor=level==10?0:mx(collapse,sm(morph,N-2,dist));
   if(!regolith::active&&(runoff::tiles||runoff::flood::used)&&step==1)factor*=1-bankMesh::weight(int(x),int(y));
+  if(step==caveView::span&&caveView::strength>0)factor*=1-caveView::weight(int(x),int(y));
   if(landing::blend&&step<=1)factor=mix(factor,step<1?1.f:0.f,landing::weight(x,y));
   float d=root(sq(dx*chartEast)+sq(dy));
   float along=front.x*dx*chartEast+front.y*dy+ab(front.z)*(ab(Z)+1800);
@@ -1380,6 +1384,8 @@ void ringFaces(const Ring &r){
   if(regolith::active){groundFace(a,b,e);groundFace(a,e,c);}
   else if(bankMesh::refine(int(a.local.x)+int(terrainOrigin.x),int(a.local.y)+int(terrainOrigin.y),int(step)))
    bankMesh::draw(a,b,c,e,int(step));
+  else if(caveView::overlaps(int(a.local.x)+int(terrainOrigin.x),int(a.local.y)+int(terrainOrigin.y),int(step))&&step>1&&step>=caveView::span)
+   bankMesh::draw(a,b,c,e,int(step),caveView::span);
   else if(bankMesh::riverCell(x+terrainOrigin.x,y+terrainOrigin.y,step)&&count<r.room)
    bankMesh::river(a,b,c,e,int(step));
   else{groundFace(a,b,e);groundFace(a,e,c);}
@@ -1421,6 +1427,7 @@ void terrain(bool streaming=false){
  firstRing=0;
  float resolution=detailScale*regions::lens(X,Y);
  while(firstRing<5&&h>=resolution*float(170<<firstRing))firstRing++;
+ caveView::begin();
  // A whole-metre local origin also keeps the hole comparisons exact
  // at fractional camera positions near the village.
  int stop=terrainBands::begin(streaming);

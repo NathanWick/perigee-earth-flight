@@ -321,15 +321,20 @@ void cap(int x,int y,int k,float z,const Tile &t,bool roof,bool apron,float grad
  };
  face(corner(x,y),corner(x+1,y),corner(x+1,y+1),corner(x,y+1),roof,z,z);
 }
-void strip(int x,int y,int dx,int dy,int lo,int hi,const Tile &t,float bottom,float top){
+void strip(int x,int y,int dx,int dy,int lo,int hi,const Tile &t,float bottom,float top,bool apron=false){
  if(hi<=lo)return;
  int i=x+(dx>0),j=y+(dy>0),u=dy!=0,v=dx!=0;
+ // Two steps of a steep apron share one point of ground at the rim. Every
+ // level between them belongs there too, or the join is left open.
+ const bool a=apron&&rim(i,j),b=apron&&rim(i+u,j+v);
  for(int z=lo;z<hi;){
   // Away from the eye compress long uninterrupted runs of rock.
   int end=z+1;
-  if(z<Z-40||z>Z+40)end=mn(hi,z+1+int(ab(z-Z)*.08f));
+  // Neighbouring columns start at different heights. Unequal runs leave
+  // slits between them, so keep an entrance seen from the air on metres.
+  if((z<Z-40||z>Z+40)&&!(approach&&localCell(x,y)))end=mn(hi,z+1+int(ab(z-Z)*.08f));
   V hit={i+.5f*u,j+.5f*v,(z+end)*.5f};
-  face(add(i,j,z,hit,t),add(i+u,j+v,z,hit,t),add(i+u,j+v,end,hit,t),add(i,j,end,hit,t),dx>0||dy<0,bottom,top);
+  face(add(i,j,z,hit,t,a),add(i+u,j+v,z,hit,t,b),add(i+u,j+v,end,hit,t,b),add(i,j,end,hit,t,a),dx>0||dy<0,bottom,top);
   z=end;
  }
 }
@@ -347,7 +352,7 @@ void connect(int x,int y){
    for(int b=q.first;b&&z<r.hi;b=runs[b].next){
     auto &p=runs[b];
     // This wall is the solid space between the neighbour's air runs.
-    strip(x,y,dx,dy,z,mn(p.lo,r.hi),t,bottom,p.floor);
+    strip(x,y,dx,dy,z,mn(p.lo,r.hi),t,bottom,p.floor,open&&p.hi==infinity);
     bottom=p.roof;
     if(p.hi>z)z=p.hi;
    }
@@ -632,7 +637,12 @@ void cell(int x,int y){
 }
 void mesh(){
  flowstone::drops=0;
- if(h>230&&!params[128])return;
+ // Hold an entrance while its opening still reads from the air. Past this
+ // the terrain carries its shade. Portal cells stay inside the cut mask.
+ auto mouth=caveView::nearest(X,Y);
+ const bool entrance=mouth.any&&h<caveView::shellHeight&&
+  mx(ab(float(X-mouth.x)),ab(float(Y-mouth.y)))<168; // 24 m in, 60 m around: inside 256
+ if(h>230&&!params[128]&&!entrance)return;
  auto &r=stonework::retained;
  V delta=(eye-r.eye)+(cameraTail-r.tail);
  float keep=r.aperture>8?3.8f:1.2f;
@@ -646,7 +656,7 @@ void mesh(){
  ox=fl(X);oy=fl(Y);slice=band(Z);
  auto p=hollows::site(X,Y);
  bool in=hollows::zone(p);
- if(!in&&!active)return;
+ if(!in&&!active&&!entrance)return;
  // Only the two strata within sight of the eye are needed. A cavity
  // more than one band away is separated by solid rock.
  stonework::begin();
@@ -662,14 +672,15 @@ void mesh(){
   stonework::draw();return;
  }
  deep=false;
- if(in){
-  float end=p.y<hollows::length/2?0:hollows::length;
+ // High over a gallery only its entrance and any excavations can show.
+ if(in&&h>=caveView::shellHeight)in=false;
+ if(in||entrance){
   // Load the lip and the first gallery before the eye grid reaches it.
   // Include both ends and oblique approaches. Keep nearby edits resident.
-  if(ab(p.y-end)<156){
+  if(entrance){
    using namespace stonework;
-   portalX=fl(X-p.x)-ox;
-   portalY=fl(Y-p.y+end)+(end?-24:24)-oy;
+   portalX=int(mouth.x)-ox;
+   portalY=int(mouth.y)+24*int(mouth.turn)-oy;
    approach=true;
    extent=radius+mx(ab(portalX),ab(portalY));
    for(auto &v:portalTiles)v.first=0,v.patch=false;
@@ -684,7 +695,7 @@ void mesh(){
    const auto &row=hollows::survey(s);
    float limit=row.lip>.5f?126*row.dir:0;
    for(int i=row.giant?cx-radius+1:mx(cx-radius+1,fl(x+mn(limit,mn(0,u))-r-19));i<cx+radius&&(row.giant||i<x+mx(limit,mx(0,u))+r+19);i++){
-    if(extra&&ab(i-ox)<radius&&ab(j-oy)<radius)continue;
+    if(extra&&in&&ab(i-ox)<radius&&ab(j-oy)<radius)continue;
     if(mn(ab(i+.5f-x),ab(i+.5f-x-u))>=r){
      s.x=i+.5f-(X-p.x);
      if(!hollows::wing(s))continue;
@@ -693,10 +704,10 @@ void mesh(){
    }
   }
   };
-  gatherRows(ox,oy,false);
+  if(in)gatherRows(ox,oy,false);
   if(stonework::approach)gatherRows(ox+stonework::portalX,oy+stonework::portalY,true);
  }
- for(int a=0;a<active;a++){
+ if(h<=230||params[128])for(int a=0;a<active;a++){
   Drill &d=digs[a];if(!d.n||ab(d.x-ox)>=radius||ab(d.y-oy)>=radius)continue;
   if(!in||!hollows::tube(d.x+.5f,d.y+.5f))cell(d.x,d.y);
  }

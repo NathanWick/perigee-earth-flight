@@ -61,7 +61,7 @@ void slice(){
  const float X0=X,Y0=Y,Z0=Z,h0=h;
  const int count0=count,limit0=vertexLimit;
  eye=at;cameraTail=tail;right=side;up=top;front=ahead;X=at.x;Y=at.y;Z=at.z;h=key.altitude;
- terrainOrigin=origin;terrainEye=(eye-terrainOrigin)+cameraTail;radialTerrain=true;vertexLimit=CAP;
+ terrainOrigin=origin;terrainEye=(eye-terrainOrigin)+cameraTail;radialTerrain=bankMesh::ahead=true;vertexLimit=CAP;
  const int width=2*N+1;
  Ring r={ringPlace(level,ringMorph(),grid),lattice[level-first],row,0,0};
  if(!phase){
@@ -86,7 +86,7 @@ void slice(){
    if(++level==first+rings&&busy){busy=false;ready=true;}
   }
  }
- radialTerrain=false;vertexLimit=limit0;count=count0;
+ radialTerrain=bankMesh::ahead=false;vertexLimit=limit0;count=count0;
  eye=eye0;cameraTail=tail0;right=right0;up=up0;front=front0;X=X0;Y=Y0;Z=Z0;h=h0;
  terrainOrigin=origin0;terrainEye=terrainEye0;
 }

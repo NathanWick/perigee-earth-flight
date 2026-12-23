@@ -149,6 +149,7 @@ One paired run on the same Cloud machine gave the CPU times below, in millisecon
 
 ## Cave aiming and furniture
 
+- `node source/test-cave-entrance.mjs` looks down on both ends of several caves from 30 to 300 m up. The drawn ground must match the metre surface around the opening and the opening must stay cut. In the game, hover 80 m over a mouth in personal flight and descend to it. Look for sky, dark spikes or a closed hillside at the rim.
 - `node source/test-cave-picking.mjs` covers a missed grazing ray in a great cavern, a gallery sweep, shovel reach and the new surface after an edit. See [TERRAIN-01](visual-bugs.md) for the separate cut-edge report.
 - `node source/test-grip.mjs` checks a complete wall crossing in one frame, sliding, withdrawal, placement and a fresh dresser.
 - `node source/test-furniture.mjs` checks each moving part, independent use after damage, mid-motion removal, rigid movement, copies and reload.
