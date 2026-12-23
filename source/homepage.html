@@ -8,22 +8,28 @@
 <meta name="description" content="What you can do in No Man’s Craft and how to do it, with a controller, a keyboard or a touch screen.">
 <meta property="og:title" content="No Man’s Craft">
 <meta property="og:description" content="Build, explore, tame animals, shape rivers and fly to other planets, right in your browser.">
-<meta property="og:image" content="https://nomanscraft.com/home/canyon.webp">
+<meta property="og:image" content="https://nomanscraft.com/home/trailer.webp">
 <link rel="icon" href="./favicon.svg?v=100">
-<link rel="preload" as="image" href="./home/canyon.webp">
-<link rel="stylesheet" href="./home/home.css?v=259">
+<link rel="preload" as="image" href="./home/trailer.webp?v=292">
+<link rel="stylesheet" href="./home/home.css?v=292">
 </head>
 <body>
 <nav class="bar" aria-label="Page">
  <a class="home" href="#top">No Man’s Craft</a>
- <div class="links"><a href="#players">Players</a><a href="#start">Start</a><a href="#mechanics">Things to do</a><a href="#controls">Controls</a><a href="#places">Places</a><a href="#new">What’s new</a></div>
+ <div class="links"><a href="#trailer">Trailer</a><a href="#players">Players</a><a href="#start">Start</a><a href="#mechanics">Things to do</a><a href="#controls">Controls</a><a href="#places">Places</a><a href="#new">What’s new</a></div>
  <a class="play" href="./">Play</a>
 </nav>
 <header id="top">
  <div class="wrap">
-  <h1><img src="./no-mans-craft.webp" width="1180" height="535" alt="No Man’s Craft"></h1>
-  <p>A whole Earth to build on, dig into and fly away from. It runs in your browser, saves by itself and has no set goal.</p>
-  <div class="go"><a class="play" href="./">Play now</a><a class="second" href="./world">Join the shared world</a></div>
+  <div class="intro">
+   <h1><img src="./no-mans-craft.webp" width="1180" height="535" alt="No Man’s Craft"></h1>
+   <p>A whole Earth to build on, dig into and fly away from. It runs in your browser, saves by itself and has no set goal.</p>
+   <div class="go"><a class="play" href="./">Play now</a><a class="second" href="./world">Join the shared world</a></div>
+  </div>
+  <div class="film" id="trailer">
+   <video src="./home/trailer.mp4?v=292" poster="./home/trailer.webp?v=292" width="1920" height="1080" preload="none" controls playsinline aria-label="No Man’s Craft trailer"></video>
+   <button id="watch" hidden><span>Watch the trailer</span> <small>2 min, with sound</small></button>
+  </div>
  </div>
 </header>
 <main>
@@ -89,7 +95,7 @@
 
  <article><img src="./home/drive.webp" width="960" height="540" loading="lazy" alt="A red sports car with its wheels off the ground"><div>
   <h3>Drive, sail and dive</h3>
-  <p>Pick a truck, sports car, tractor, ground leveler, jet ski or submarine. They have real weight: they dent, lose parts in a hard crash and can roll over. Hold steering to one side to climb back onto the wheels. Choose Take me to and sit back: a vehicle or the animal you ride finds the way itself, and a zoo tour passes every animal.</p>
+  <p>Pick a truck, sports car, tractor, ground leveler, jet ski or submarine. They have real weight: they dent, lose parts in a hard crash and can roll over. In deep water they float for a while, fill up and sink. Hold steering to one side to climb back onto the wheels. Choose Take me to and sit back: a vehicle or the animal you ride finds the way itself, and a zoo tour passes every animal.</p>
   <dl><dt>Choose one</dt><dd>{Quick wheel › Vehicles|Quick wheel › Vehicles|}</dd><dt>Go and stop</dt><dd>{RT / LT|W / S|Up / Down}</dd><dt>Get out</dt><dd>{Y|E|Exit}</dd><dt>Let it drive you</dt><dd>{→ to pick a place, → to stop|G to pick a place, G to stop|Quick wheel › Vehicles › Take me to}</dd><dt>Level a building site</dt><dd>{X in the ground leveler, ↑ ↓ for height|F in the ground leveler, [ ] for height|Lower blade in the ground leveler}</dd></dl></div></article>
 
  <article><img src="./home/village.webp" width="960" height="540" loading="lazy" alt="Pinecrest village in the snow with decorated trees"><div>
@@ -192,6 +198,6 @@
 </section>
 </main>
 <footer class="wrap"><a class="play" href="./">Play now</a><a href="#top">Back to top</a></footer>
-<script src="./home/home.js?v=259"></script>
+<script src="./home/home.js?v=292"></script>
 </body>
 </html>

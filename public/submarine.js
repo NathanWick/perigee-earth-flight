@@ -65,6 +65,13 @@ globalThis.submarine=(()=>{
   s.swim=s.wings=s.gliding=s.falling=false
   s.east=q.east;s.north=q.north;s.v=Math.hypot(q.east,q.north,b.vz)
  }
+ // The hull rings when it runs into the bed or a wreck.
+ function knock(speed,q){
+  if(speed<1.5||q!==s||(q.time||0)-(q.rover.rang??-9)<.5)return
+  q.rover.rang=q.time||0
+  if(typeof trailSound==='function'){trailSound('land',.45,1);trailSound('stone',.4,1)}
+  globalThis.instruments?.quake?.(Math.min(1,speed/20))
+ }
  function step(q,dt,input){
   const b=q.rover,m=mesh()
   const throttle=clamp(input.forward||0,-1,1),steer=clamp(input.side||0,-1,1),lift=clamp(input.lift||0,-1,1)
@@ -73,10 +80,15 @@ globalThis.submarine=(()=>{
   const yaw=b.heading+b.steer*dt*1.27
   if(!blocked(m,x,y,-b.depth,yaw)&&floor(m,x,y,yaw)+radius<=-b.depth)b.heading=yaw
   const a=Math.sin(b.heading),d=Math.cos(b.heading)
-  const speed=throttle*(fast?28:9)
-  q.east=damp(q.east,a*speed,throttle?1.8:3,dt)
-  q.north=damp(q.north,d*speed,throttle?1.8:3,dt)
-  b.vz=damp(b.vz,lift*(fast?54:6),lift?2.2:5,dt)
+  // Several tonnes, plus the water that has to move with them. Thrusters
+  // build up speed slowly and it glides on when they stop. Broadside the
+  // hull hardly slips.
+  const push=(v,goal,most)=>clamp((goal-v)*.7,-most,most)
+  let along=q.east*a+q.north*d,side=q.east*d-q.north*a
+  along+=dt*(throttle?push(along,throttle*(fast?28:9),fast?5:1.5):-along*(.1+.014*Math.abs(along)))
+  side-=side*Math.min(1,dt*(.9+.25*Math.abs(side)))
+  q.east=along*a+side*d;q.north=along*d-side*a
+  b.vz+=dt*(lift?push(b.vz,lift*(fast?54:6),fast?14:1.6):-b.vz*(.35+.06*Math.abs(b.vz)))
   // Sweep both ends of the pressure hull and stop the blocked axis.
   // Ballast can still lift the hull clear when the bow is on the bed.
   const n=Math.max(1,Math.ceil(dt*Math.hypot(q.east,q.north,b.vz)/.46)),h=dt/n
@@ -84,11 +96,12 @@ globalThis.submarine=(()=>{
   for(let i=0;i<n;i++){
    const j=u+q.east*h,k=v+q.north*h,next=floor(m,j,k,b.heading)
    if(next+radius<=-b.depth&&!blocked(m,j,k,-b.depth,b.heading)){u=j;v=k;bed=next}
-   else q.east=q.north=0
+   else{knock(Math.hypot(q.east,q.north),q);q.east*=-.12;q.north*=-.12}
    const z=clamp(-b.depth+b.vz*h,bed+radius,-1.45)
    if(blocked(m,u,v,z,b.heading))b.vz=0
    else{
-    if(z<=bed+radius||z>=-1.45)b.vz=0
+    if(z<=bed+radius){knock(-b.vz,q);b.vz*=-.08}
+    else if(z>=-1.45)b.vz=0
     b.depth=-z
    }
   }

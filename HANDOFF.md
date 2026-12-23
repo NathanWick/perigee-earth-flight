@@ -11,6 +11,12 @@
 - `woodland::gardenNear` lists the ones still standing for the axe, the laser and `fireFuel`. An address is not a place here: use `forge.brushSpot(i,j,layer)`. Zoo plants stand on a building, so they can be cut but do not burn.
 - `garden::stamp` and `tracks::dirty|=4` redraw the Village batch and the shadows after a cut. Run `node source/test-garden-shrubs.mjs`.
 
+## Build 292
+
+- The trailer is at the top of `/homepage` and nowhere in the game, so opening the game loads none of it. Until someone presses Watch the page has only its poster, `public/home/trailer.webp` (`preload="none"`).
+- Static files may be 25 MB at most and are served whole, while Safari needs byte ranges to play a film. So the film ships as parts, `public/home/trailer-*.part`, listed with their sizes in `worker/film-parts.js`. `/home/trailer.mp4` isn't a file: `worker/film.js` joins the parts and answers ranges.
+- To change the film, make an H.264 and AAC MP4 with `-movflags +faststart` and run `node source/split-film.mjs film.mp4`, replace the poster, and raise `?v=` on both in `source/homepage.html`. The film is cached for a year by that address. Run `node source/test-film.mjs`.
+
 ## Build 283
 
 - Bikini Atoll is a real place in the ocean at 11.6° N, 165.4° E, reached from Travel, the map's places and God mode (`civic.places`). `source/atoll.h` is its ground, one signed distance used by `land`, the terrain, the sea colour and `ocean::depth`. The fleet lies 2 km off the beach post, not at the real distance, so it can be watched.
@@ -944,6 +950,22 @@ public/pieces.js is the general way to turn one thing into several: `split` and
 `launch` give a parent's motion to free bodies, and `born` turns a piece into
 another actor once it lies still. source/pieces.h draws them. Add a shape to
 both files. source/test-crashes.mjs holds the real-world limits.
+
+### Vehicles in water
+
+The map reports the waterline as the ground. `physicalBodies.water` gives the
+depth and the waterline at a place, `bed` turns a waterline height into the
+bed, and `immerse` applies lift and drag to any velocity by the share that is
+under. Use these for anything heavy that enters water: vehicles, tumbling
+bodies and loose pieces already do.
+
+`wade()` in buggy.js floats a vehicle (`float` in its spec, against its own
+weight) while it fills (`rover.flood`), then it sinks. A drowned motor stops,
+drains on land and starts again, so nothing in the truck bed is lost: Grapple
+suspension crawls out along the bed. None of it is in the save format; only
+where the vehicle stands is, as before. `rover.sink` takes the chase camera
+under. The jet ski rides on a spring of displaced water, and the submarine has
+thrust, drag and momentum.
 
 ## Run locally
 
