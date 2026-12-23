@@ -112,7 +112,7 @@ export async function sync(req,db,now=Date.now(),preview=false){
     const brush=Number.isInteger(m)&&m>=20&&m<=31
     const timber=m===61||m===62||m===63||m===232||m===233
     const torch=m===60
-    const laser=[33,34,43].includes(m)&&z>=1000000&&z<16000000
+    const laser=[29,33,34,43].includes(m)&&z>=1000000&&z<31000000
     const tunnel=m===33||m===34||m===35||m===39
     const scoop=m===38&&(z===35||z===50)||m===37&&z===0||m===36&&z>=0&&z<=3||m===32&&(Math.abs(z)===35||Math.abs(z)===50)
     const cut=Number.isInteger(m)&&m>=64&&m<232&&(m-64)%12!==11&&(m<124||m>=160)

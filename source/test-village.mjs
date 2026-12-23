@@ -15,7 +15,7 @@ return {s,home,forge,fly,local:alpine.local,displace,height:alpine.height}`)(
  m,params,$,{...stub(),body:stub(),createElement:stub},stub(),stub(),{setItem:(k,v)=>data.set(k,v),getItem:k=>data.get(k)})
 const {s,home,forge,fly,local,displace,height}=game
 const n=m.size()
-assert(n>4000&&n<9000+16384)
+assert(n>4000&&n<12000+16384)
 for(let i=0;i<12;i++){
  const q=home(i)
  for(let j=0;j<2250&&local(q)[1]<61;j++)fly(q,1/60,{forward:1,boost:i%2})

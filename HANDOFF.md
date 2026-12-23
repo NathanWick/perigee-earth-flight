@@ -1,6 +1,15 @@
 # No Man’s Craft
 
-## Start here · Build 265
+## Start here · Build 266
+
+- `sizeSteps` in `public/forge.js` is the one list of tool sizes, for the laser, the brush and God mode. Shared worlds stop at 10 m (`fineSteps`). A held D-pad repeats through `sizeHold` in `public/controller.js` and `public/god.js`.
+- Sizes are saved by their place in `savedSizes`, which must match `laserWidth` in `source/strata.h`. Only ever add to the end. Bores (33, 34), trenches (43) and Level (29) hold size and height in one number. Dig (23) and Fill (20) hold `-100000 - radius`. The 3, 6 and 10 m brushes keep their old entries. `forge.strokeSize(op)` reads any of them. Older builds draw a new small dig at 3 m and skip a new bore, trench or Level size. Run `node source/test-size-steps.mjs`.
+- Bores at the 3 m setting are now 3 m wide. They used to be saved without a size and came out at 2 m. Old ones are unchanged.
+- From 12 m up, a stroke is a regional edit and costs about 50 ms among hundreds of overlapping ones, against 95 ms at 25 m.
+- A dev world lives in memory only, and arriving on another planet reloads the page. `fieldStorage` in `public/world-vault.js` carries it over that one reload in session storage. A normal refresh still resets it.
+- Pinecrest's doors and furniture: see “Pinecrest's houses” below.
+
+## Build 265
 
 - City buildings fall in solo worlds. `public/collapse.js` keeps the hits (never saved) and `forge.raze` writes one edit, `[id,x,y,0,236]`, for the plot under that point. `forge.shared` stops it in rooms and /world. The engine marks the lot `razed` and gives it a one-storey ruin plan (`Ruin` in `source/metro.h`), which is what people climb. Undo replays the log, and `metro::rebuild()` clears every ruin first. Run `node source/test-collapse.mjs`.
 - City trees: a block keeps its trees as `Sprout`s. `metro.tend` plants the nine blocks around the player as ordinary trees through `woodland::grounds::streets`, so every tool and every existing tree edit works. Blocks beyond show `metroCrowns` without the cut ones. A frontage has its own dice, so a fallen building never moves another tree. A tree's address is its square metre: changing the layout of `curbLine`, `frontage` or the parks moves trees away from saved cuts. Run `node source/test-city-trees.mjs`.
@@ -38,6 +47,14 @@
 ## Build 260
 
 - `metro::floor` returns the bare roof only to a search from the sky (`elevation`). Any body in flight gets the real top of the tank, mast or lift house below it. Its answer goes straight into `metro::ceiling`, which counts everything above that height as a lid, so a rounded-down floor closes the whole column of sky. Run `node source/test-city-flight.mjs`.
+
+## Pinecrest's houses
+
+- `source/fittings.h` adds doors, windows, closed gables and furniture to the ten cabins and both manor wings. They are ordinary stock members placed after the park (`parkEnd`), so every number in an older journal keeps its meaning. Only append: a cut of a fitting is saved by its number.
+- Members form groups. A group is away while a member it hangs from is gone, or while something a player built runs through it (`room` in `public/village-doors.js`, `standingTimber` in `camp.js`). Neither is saved: both follow from the journal, so every player sees the same.
+- Doors are shut when a world opens, and their state is not saved or sent. `turnDoor` moves the contact of both leaves, `swingDoor` the picture. They are drawn with the loose timber each frame (`fittings::draw`), so a swing rebuilds no retained layer. In a room, a door opens by itself for a friend who walks through it.
+- Contact of a leaf is thicker than its picture, which keeps the eye out of the wood. Styles 6 (leaf) and 7 (pane) never reach the axe. The great hall stays an open street: spawn runs and residents pass through it.
+- Run `node source/test-village-doors.mjs`.
 
 ## Build 259
 
