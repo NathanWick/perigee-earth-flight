@@ -26,6 +26,7 @@
 
 /* The menu names Back in its corner. Give the page title room beside it. */
 .gamepad #menu:not(:has(#quickOptions:not([hidden]))) .menuTop img{width:min(168px,38vw)}
+.gamepad #menu:not(:has(#quickOptions:not([hidden]))) .menuTop>div{flex:none;max-width:62%}
 .gamepad #menu:has(#quickOptions:not([hidden])) #menuBack svg{display:none}
 .gamepad #menu:has(#quickOptions:not([hidden])) #menuBack span{display:inline}
 /* Its key is written in the line below, and this × looks like a button. */

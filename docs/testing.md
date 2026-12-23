@@ -35,6 +35,8 @@ Run `node source/test-suit-space.mjs` and `node source/test-slam.mjs`. In a disp
 Then hold L3, or Shift + X, during a jump and during a long fall. Each should slam straight down without switching to flight. Letting go partway should continue the fall, and a quick L3 tap should only toggle the run.
 ## Clock Square dragon
 
+`node source/test-button-labels.mjs` checks that every controller label stands on a button the game still has, names a real key and goes away with the controller. `node source/test-button-labels-play.mjs [address] [part/parts]` opens every menu, tool and God mode screen in a running game and compares pressing each labelled key with clicking the control. Set `PLACES=god,menu` for a few screens. Set `PAD` on it, or on `test-overlap-play.mjs`, to play with a named controller.
+
 `node source/test-crouch.mjs` walks the real engine under a low beam, tries to stand there, comes out and stands, and checks speed, jumping and running.
 
 `node source/test-dragon.mjs` checks the drawn mesh at three distances, idle motion, the gaze, contact with the feet, back and tail, the open path to the clocktower, blast and undo, the clear ground in front, and that it follows the city to its second site. It prints the CPU cost of the pass. In the browser, use Travel → Juniper City, walk between its legs, circle it, and wait about 50 seconds for it to stretch and yawn.

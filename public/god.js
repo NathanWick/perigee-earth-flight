@@ -371,7 +371,7 @@ globalThis.godMode=(()=>{
   if(tool<6&&!terrainOpen)return select(tool,true)
   categoriesMenu()
  }
- $('godParent').onclick=back
+ $('godParent').onclick=()=>padPowers()?categoriesMenu():back()
  $('dialCore').onclick=choose
  function setEditing(on){
   draft.length=0;dragging=null
@@ -1781,5 +1781,5 @@ globalThis.godMode=(()=>{
   ctx.restore()
  }
  setReveal(reveal)
- return {guide,button,enter,swap,leave(){if(pose)finish()},record,releaseInput,map:()=>enter(null,true),garden(){if(enter()){select(7);goal=24;transition.length=1.3}},frame,surface,overlay,rebase,pad:padInput,get active(){return !!pose},get armed(){return !!pose&&editing&&!transition&&!dial()},get disaster(){return tool===6},get camera(){return pose}}
+ return {guide,button,enter,swap,leave(){if(pose)finish()},record,releaseInput,map:()=>enter(null,true),garden(){if(enter()){select(7);goal=24;transition.length=1.3}},frame,surface,overlay,rebase,pad:padInput,get active(){return !!pose},get moving(){return !!transition},get armed(){return !!pose&&editing&&!transition&&!dial()},get disaster(){return tool===6},get camera(){return pose}}
 })()
