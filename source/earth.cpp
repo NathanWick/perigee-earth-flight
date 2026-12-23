@@ -924,9 +924,14 @@ template<bool atlas=false> WaterPaint groundPaint(float x,float y,float z,float 
   if(w>0){color=mix(color,raceway::color(x,y,d),w);if(w>.5f)id=geology::Soil;}
  }
  if(dug>.001f){
-  if(dug>.115f)id=dug<1.65f?geology::Soil:geology::Stone;
+  // Soil covers rock, except where the untouched surface was already bare.
+  // The atlas survey ignores excavation, so it still sees that surface.
+  int natural=geology::Grass;
+  if(dug<2.6f)groundPaint<true>(x,y,z+dug,0,0,flow,&natural);
+  bool bare=natural>=geology::Copper&&natural<=geology::Stone;
+  if(dug>.115f)id=dug<1.65f&&!bare?geology::Soil:geology::Stone;
   float grain=noise(x*1.81f,y*1.81f);
-  color=mix(color,exposedEarth(grain,dug),sm(.002f,.22f,dug));
+  color=mix(color,exposedEarth(grain,bare?2.6f:dug),sm(.002f,.22f,dug));
  }
  // Damp sand and gravel reveal the shape of an exposed channel.
  if(flow.lift<-.05f&&flow.depth>=0&&flow.depth<.28f){
