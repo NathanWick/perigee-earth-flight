@@ -583,11 +583,6 @@ const alpine=(()=>{
   // Slots 12–15 are filled at the actual held flame by handGeometry.
   emitters.set(up,16)
  }
- // A still view can copy retained colour and depth straight into the visible
- // buffer. On a player's slower PC that view flickered until they moved, and
- // a failed copy need not raise a GL error. Keep it for Apple GPUs, where it
- // holds. Everyone else draws a still view exactly like a moving one.
- const keepsStill=name=>/Apple|Metal/i.test(name||'')
  function setupGPU(canvas){
   const mobile=earthBoot.state.mobile
   const gl=canvas.getContext('webgl2',{stencil:true,alpha:!mobile,premultipliedAlpha:true,antialias:!mobile&&earthBoot.state.level===1,
@@ -1265,7 +1260,6 @@ const alpine=(()=>{
    cityView.draw(cityFrameNow)
    gl.useProgram(program)
   }
-  let lastLens=0
   const immersion=loc('immersion'),solarRay=loc('solarRay'),caveLight=loc('caveLight')
   const rimStep=loc('rimStep'),rimInk=loc('rimInk')
   const lamp=new Float32Array(m.memory.buffer,m.caveGlow(),3)
@@ -1416,34 +1410,20 @@ const alpine=(()=>{
    gl.drawArrays(gl.TRIANGLES,0,3)
    gl.useProgram(program);gl.enable(gl.DEPTH_TEST);gl.bindVertexArray(vao)
   }
-  function background(idle,dirty,w,h,paint){
-   if(overhead.active){
-    valid=false
-    const {base,live,w:a,h:b}=page
-    if(dirty||!page.valid){
-     gl.bindFramebuffer(gl.FRAMEBUFFER,base.fb);paint()
-     page.valid=true;overhead.bakes++
-    }else overhead.reuses++
-    gl.bindFramebuffer(gl.READ_FRAMEBUFFER,base.fb)
-    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,live.fb)
-    gl.blitFramebuffer(0,0,a,b,0,0,a,b,gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT|(markSoil?gl.STENCIL_BUFFER_BIT:0),gl.NEAREST)
-    gl.bindFramebuffer(gl.FRAMEBUFFER,live.fb)
-    return
-   }
-   if(cache&&idle)target(w,h)
-   if(cache&&idle){
-    if(dirty||!valid){
-     gl.bindFramebuffer(gl.FRAMEBUFFER,stored.fb);paint();valid=true
-    }
-    gl.bindFramebuffer(gl.READ_FRAMEBUFFER,stored.fb)
-    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,null)
-    gl.blitFramebuffer(0,0,w,h,0,0,w,h,gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT|(markSoil?gl.STENCIL_BUFFER_BIT:0),gl.NEAREST)
-    gl.bindFramebuffer(gl.FRAMEBUFFER,null)
-    if(!stored.tested){
-     stored.tested=true
-     if(gl.getError()!==gl.NO_ERROR){cache=false;paint()}
-    }
-   }else{valid=false;paint()}
+  // Draw every view in full, also one that has not changed. A browser may
+  // clear the visible buffer once a frame has been shown, so pixels copied
+  // into it from a retained framebuffer can vanish and leave a black screen.
+  function background(dirty,paint){
+   if(!overhead.active){paint();return}
+   const {base,live,w:a,h:b}=page
+   if(dirty||!page.valid){
+    gl.bindFramebuffer(gl.FRAMEBUFFER,base.fb);paint()
+    page.valid=true;overhead.bakes++
+   }else overhead.reuses++
+   gl.bindFramebuffer(gl.READ_FRAMEBUFFER,base.fb)
+   gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,live.fb)
+   gl.blitFramebuffer(0,0,a,b,0,0,a,b,gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT|(markSoil?gl.STENCIL_BUFFER_BIT:0),gl.NEAREST)
+   gl.bindFramebuffer(gl.FRAMEBUFFER,live.fb)
   }
   const lamps=[]
   // Call after the frame's scenery uploads and before anything samples it.
@@ -1570,16 +1550,13 @@ const alpine=(()=>{
    upload(obj,start,range[offset+1])
   }
   function drawGround(x,y,count,w,h,air,scale,soil,p){
-   const idle=!air&&config[129]<.01&&!config[180]&&(!config[192]||config[196]<0)&&!config[188]&&!config[255]&&config[245]<.005
    const fresh=[2,3,4].some(i=>spans[2*i]>=0)||!!farSpans?.some((v,i)=>i>3&&!(i&1)&&v>=0)
    for(let i=0;i<layers.length;i++)receive(i,x,y,scale)
    shade(x,y,p,scale,layers,fresh)
    let dirty=received||lastHull!==parked[0]||lastVersion!==lastShadow||lastX!==x||lastY!==y||lastZ!==config[123]
-   if(idle||overhead.active){
-    if(overhead.active){
-     if(page.shadow!==lastShadow||page.soil!==markSoil||config[192]||config[188]||config[255]||config[245]>.005)dirty=true
-     page.shadow=lastShadow;page.soil=markSoil
-    }
+   if(overhead.active){
+    if(page.shadow!==lastShadow||page.soil!==markSoil||config[192]||config[188]||config[255]||config[245]>.005)dirty=true
+    page.shadow=lastShadow;page.soil=markSoil
     for(let i=6;i<20;i++)if(config[i]!==priorState[i])dirty=true
     for(let i=0;i<20;i++)if(emitters[i]!==priorLights[i])dirty=true
     priorLights.set(emitters)
@@ -1602,7 +1579,7 @@ const alpine=(()=>{
     if(typeof costScope!=='undefined'&&costScope.on)costScope.staticDraw(gl,i,obj.size)
     else gl.drawElements(gl.TRIANGLES,obj.size,gl.UNSIGNED_INT,0)
    }
-   background(idle,dirty,w,h,()=>{
+   background(dirty,()=>{
     clearScene()
     drawCity()
     gl.uniform2f(cutOrigin,x-Math.floor(Math.fround(layers[2].x)),y-Math.floor(Math.fround(layers[2].y)))
@@ -1685,30 +1662,7 @@ const alpine=(()=>{
   const cut=texture(3,'cuts',512,m.maskData(),true)
   gl.clearColor(0,0,0,1)
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.GEQUAL);gl.clearDepth(0)
-  // Keep static color and depth together. The exact camera, light and edit
-  // generation must match before this frame can reuse the previous drawing.
-  let stored=null,valid=false,allocated=0,lastShadow=-1
-  // Mobile tile renderers can discard default framebuffer attachments
-  // between presents. Keep geometry reuse but draw the entire color pass.
-  const adapter=gl.getExtension('WEBGL_debug_renderer_info')
-  let cache=!mobile&&keepsStill(adapter&&gl.getParameter(adapter.UNMASKED_RENDERER_WEBGL))&&gl.getParameter(gl.SAMPLES)===0&&gl.getParameter(gl.DEPTH_BITS)===24
-  function target(w,h){
-   if(stored&&stored.w===w&&stored.h===h)return
-   if(stored){gl.deleteFramebuffer(stored.fb);gl.deleteRenderbuffer(stored.color);gl.deleteRenderbuffer(stored.depth)}
-   valid=false
-   const fb=gl.createFramebuffer()
-   gl.bindFramebuffer(gl.FRAMEBUFFER,fb)
-   const layer=(format,at)=>{
-    const obj=gl.createRenderbuffer()
-    gl.bindRenderbuffer(gl.RENDERBUFFER,obj)
-    gl.renderbufferStorage(gl.RENDERBUFFER,format,w,h)
-    gl.framebufferRenderbuffer(gl.FRAMEBUFFER,at,gl.RENDERBUFFER,obj)
-    return obj
-   }
-   stored={fb,w,h,color:layer(gl.RGBA8,gl.COLOR_ATTACHMENT0),depth:layer(gl.DEPTH24_STENCIL8,gl.DEPTH_STENCIL_ATTACHMENT)}
-   cache=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE
-   gl.bindFramebuffer(gl.FRAMEBUFFER,null)
-  }
+  let allocated=0,lastShadow=-1
   // Event-only texture. Reuse the surface depth buffer without a GPU
   // readback or rebuilding the cached terrain when the trail moves.
   const mistDepth=loc('mistDepth')
@@ -1802,7 +1756,6 @@ const alpine=(()=>{
    }
    const changed=m.updateTracks(x,y)
    if(changed){
-    valid=false
     gl.uniform3f(printLoc,m.trackOriginX(),m.trackOriginY(),changed)
     if(changed>0){
      gl.activeTexture(gl.TEXTURE6)
@@ -1833,17 +1786,16 @@ const alpine=(()=>{
    }
    gl.uniform1i(nFire,lamps.length)
    if(lamps.length)gl.uniform4fv(hearth,lights)
-   if(lastLens!==p.depthLens){valid=false;lastLens=p.depthLens}
-   gl.uniform3f(depthLens,w,h,lastLens)
+   gl.uniform3f(depthLens,w,h,p.depthLens)
    gl.uniform2f(focal,2*h/(p.fov*w),2/p.fov)
    if(cityView){
-    if(cityView.prepare(x,y,config[123],p)){valid=false;if(page)page.valid=false}
+    if(cityView.prepare(x,y,config[123],p)&&page)page.valid=false
     cityFrameNow=cityView.near(x,y)?cityScene(p,x,y,w,h):null
     cityView.map()
     gl.uniform4f(cityFrame,x-metro.west,y-metro.south,metro.grade,cityFrameNow?1:0)
     gl.uniform1f(cityNight,cityFrameNow?.night||0)
    }
-   if(markSoil!==!!soil){markSoil=!!soil;valid=false}
+   markSoil=!!soil
    if(markSoil){
     gl.enable(gl.STENCIL_TEST)
     gl.stencilOp(gl.KEEP,gl.KEEP,gl.REPLACE)
@@ -1851,7 +1803,7 @@ const alpine=(()=>{
    }
    if(ground){
     if(spans[8]>=0||farSpans?.some((v,i)=>i>3&&!(i&1)&&v>=0))picked=-1
-    if(closeGround?.(p,x,y,chartScale(p),w,h,earthBoot.state.level)){valid=false;if(page)page.valid=false}
+    if(closeGround?.(p,x,y,chartScale(p),w,h,earthBoot.state.level)&&page)page.valid=false
     overheadPage(w,h,p)
     drawGround(x,y,count,w,h,air,chartScale(p),soil,p)
     drawMist(layer)
@@ -1880,7 +1832,7 @@ const alpine=(()=>{
     gl.uniform1i(terrain,2);gl.drawArrays(gl.TRIANGLES,end,blocks-end)
     gl.uniform1i(terrain,0);gl.drawArrays(gl.TRIANGLES,blocks,split-blocks)
    }
-   valid=false;paint()
+   paint()
    gl.uniform1i(terrain,0)
    if(m.waveVertices()||config[134]===6){gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)}
    if(typeof costScope!=='undefined'&&costScope.on)costScope.draw(gl,split)

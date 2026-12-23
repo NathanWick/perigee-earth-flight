@@ -197,6 +197,7 @@ The game models water locally in metre cells and carries changes farther downstr
 | `node source/test-felling.mjs` | Actual axe strikes remove trunk collision only at the final hit. The cut matches the preview. The stump remains round and selectable during a full orbit, and replay preserves the log length. |
 | `node source/test-stumps.mjs` | Stationary stump geometry survives local and background falls, nearby construction, reload and chipping in both mesh submission modes. Removal clears it. |
 | `node source/test-timber.mjs` | A felled tree can be trimmed, split, lifted, bound, milled and reloaded. Cancelled cuts leave the intended piece intact. |
+| `node source/test-houses.mjs` | Build post, log and kit houses with controller actions on level, sloping and steep ground. Every part must join, stay still and reload the same. |
 | `node source/test-house.mjs` | Harvest, copy and assemble a cabin, reload it, then open the door and enter. |
 | `node source/test-collisions.mjs` | Live trunks, stumps and removed stumps have distinct contact volumes. |
 | `node source/test-wall-clearance.mjs` | Dig a six-metre shaft and switch from walking to flight on the first 52 cm tread. Backfill under a low ceiling. Restore overlapping shoulders, walk out and fly away. Verify that only a fully cleared ledge starts a fall. |

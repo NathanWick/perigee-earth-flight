@@ -1,12 +1,28 @@
 # No Man’s Craft
 
-## Start here · Build 241
+## Start here · Build 244
+
+- Which site the city takes in a room: `civic.invite` writes the host's farms and city site into digit 16 of a new room key (c, 7, d or e). Any other room is older than the city. The server marks edits from before it opened (`early` in `worker/session.js`), `civic.heed` counts how many each site would cover (`metro.occupied`), and `forge.receive` replays the journal if the city has to move. Every visitor counts the same edits, so all agree. No room data is changed. A new kind of edit that places something needs a line in `footprint` in `public/metro.js`. Run `node source/test-older-rooms.mjs`.
+
+## Build 243
+
+- House building. A piece placed where it snapped is bound to everything it touches (`fasten` in `camp.js`), as ordinary bind edits. Snap Off, furniture and racks stay separate. The journal format is unchanged and old saves replay to the same poses.
+- A joined group stands while its foundation holds (`footed` in `timber-physics.js`), even if one end hangs over a dip. Storms, strikes and launches pass `force` and still knock it loose. Digging out the footing still drops the wood.
+- New snaps, all in Auto only: `cornerFit` starts a wall at the end of another at the same level, from the crosshair or from the free ghost, because the shoulder camera separates the two. `wallBoard` and `copyFirst` fit new and copied wood between posts at once. `acrossFit` spans a plank from the wall under the crosshair to the opposite one, pitched if their heights differ. X lays it along the wall instead. `miterCorner` seats a board with an angled end at another one from a distance, because on a slope the free board lies along the soil and never comes near the cut. `copyOne` (controller up on joined wood) copies one piece and joins it as it stacks; whole frames still stack as one edit.
+- When testing in the browser, aim with the camera ray that `carryRay` returns, not from the player's eye. Run `node source/test-houses.mjs`: post houses, log cabins, kit cabins and square and six-sided houses of angled boards on level, sloping and steep ground, each reloaded and compared.
+
+## Build 242
+
+- The surface view went black on Macs while the player stood still. A still view was not drawn, only copied from a retained framebuffer into the visible one with `blitFramebuffer`. Chrome clears the visible buffer lazily after presenting it, which can wipe such a copy, so nothing was left but the black canvas behind. Build 215 had already stopped this off Apple GPUs for the same reason. The copy is gone: `background` in `public/alpine.js` draws every view in full, as it does while walking. Never blit into the default framebuffer. The overhead page (`overheadPage`) is safe, because it reaches the screen through a shader.
+- To reproduce on the old code, report an Apple renderer from `UNMASKED_RENDERER_WEBGL` and stand still. Frames that reused the retained view read back as transparent. `source/test-smooth.mjs` guards the rule.
+
+## Build 241
 
 - Juniper City is `source/metro.h` (plan, rooms, contact) and `public/metro.js` (drawing, lifts, shops, names). 18 x 20 blocks of 130.8 x 79.6 m, centred on (-3637.6, -4016) at 62 m. Nothing is stored: a block, floor or room is derived from its address by a seeded recipe and held in a small ring of plans while someone is near. Change a recipe and only that part of the city changes.
 - Contact is a column query. `metro::floor` and `metro::ceiling` answer inside `commons::floor` and `ceiling`, and `frameAt` is true everywhere in the city. A storey keeps its boxes in a 16 x 16 grid (`Index`).
 - One draw call per solid shape. Each building is one box until the player is within 22 m. The facade shader finds the window under each pixel and traces the view into an imaginary room behind it. The nearest six buildings open their windows onto the real rooms on the player's floor and its neighbours. Streets are painted by the terrain shader from `metro.ground`. `source/metro-view.h` is the plain version for browsers without WebGL.
 - Street lamps, stalls and door positions appear in both files. Change `post`, `stall` or the facade's door code in `metro.h` together with the matching lines in `metro.js`.
-- Solo worlds with edits inside the footprint get the city on a second site. `perigee.cityLot` stores the choice once and travels with the world file. Shared worlds always use the first site. The old town's pad at `lots[1]` stays graded, since people may have built beside it.
+- Solo worlds with edits inside the footprint get the city on a second site. `perigee.cityLot` stores the choice once and travels with the world file. The old town's pad at `lots[1]` stays graded, since people may have built beside it.
 - The dragon from build 236 stands in the middle of the new Clock Square. `perch` in `public/commons.js` gives it a small site of its own there. Keep the middle 36 m of the square clear.
 - Run `node source/test-metro.mjs`. It walks sampled buildings of every kind, rides a lift, drives both kinds of street and checks a blast.
 
@@ -51,7 +67,7 @@
 
 - `GET /api/version` returns the live build and its newest changelog title, read from the newest `data-release` entry in the shell (`worker/release.js`). Every release needs its own entry at the top of What’s new; `source/test-game-update.mjs` fails when a file is stamped newer than that entry. No database. `public/game-update.js` asks every five minutes while the page is visible, shows `#updateNotice` during play at most once an hour, and keeps `#updateButton` in the main menu until the refresh. It never reloads by itself. Call `gameUpdate.refresh()` for any other refresh.
 - `worlds.settle()` saves on this device, stops later writes, then `account.finish()` waits for the online copy. An upload cut off by a reload could still land, and the next start would then treat this device's save as an older rival and keep a spare. Solo waits at most 8 s for the network. Guests in `/world`, invited rooms and temporary worlds get a warning and a second press. Run `node source/test-game-update.mjs`.
-- `public/fix-desk.js` is the owner's fix request screen: Tell Claude on the quick wheel, a row in the main menu and F7. The controls stay hidden until the computer is linked under Dev lab. `picture()` composites the canvases in the frame it draws, and `describe()` adds the spot, view, build and recent script errors. Speech uses the browser's own recognition.
+- `public/fix-desk.js` is the owner's fix request screen: Tell Claude on the quick wheel, a row in the main menu and F7. The controls stay hidden until the computer is linked under Dev lab. `picture()` composites the canvases in the frame it draws, and `describe()` adds the spot, view, build and recent script errors. Speech uses the browser's own recognition. Picking Tell Claude on the quick wheel calls `talk()`, which keeps the wheel up, shows the words in `#fixVoice` and sends after 3 seconds of quiet. While `fixDesk.talking` is set, controller.js gives it every button and flight.js mutes the game. A blocked microphone or a failed send keeps the words for the full screen.
 - `worker/fixes.js` serves `/api/fix`. It stores requests in the `fix_` tables (`drizzle/0004_fix_requests.sql`, created on first use), then posts each note to the scheduled task address in `CLAUDE_FIRE_URL`. A failed delivery is retried from the game's own polling, at most once a minute. The secrets `CLAUDE_FIRE_TOKEN` and `FIX_PASSWORD` live in Cloudflare. Without both, or with a password under 12 characters, the endpoint answers 503.
 - Each request has its own key, an HMAC of its id. The link in a delivered note reads that request, and `{"action":"answer","id","key","state","text"}` replies to it. States are `working`, `question`, `live` and `closed`. Never put a link in a commit, pull request or issue. Run `node source/test-fixes.mjs`.
 
@@ -184,7 +200,7 @@
 
 ## Build 215
 
-- A player's PC flickered only while standing still. The still view copied retained colour and depth into the default framebuffer with `blitFramebuffer`, a path that walking or holding a torch never uses. `keepsStill` in `alpine.js` now allows that copy only on Apple GPUs. Others redraw as they do while moving. Confirm on that PC before widening it.
+- A player's PC flickered only while standing still. The still view copied retained colour and depth into the default framebuffer with `blitFramebuffer`, a path that walking or holding a torch never uses. That copy was limited to Apple GPUs here and removed for everyone in build 242.
 
 ## Build 214
 
@@ -231,7 +247,7 @@
 - Use the bottom-left control dock for in-play actions. Timber selection, placement, binding, terrain tools and water mode share the same space above the optional shortcut guide. Check short screens with scrolling, switching tools, and the guide turned off.
 - The weather card, Earth Map and date-jump indicator show moving water. Solo play lists bearings, distances and coordinates. The map measures from its centre. Surface releases keep their origins through save and reload. Mixed flows have a representative source. Untagged water, including older saves, uses an active location.
 - Flood transport caches static supports and neighbouring patches. Pool balancing visits current members in the original order. Time jumps use idle browser time and bounded frame work. The 30 Hz exchanges, absorption rules and water ledger are unchanged. See [Water QA](WATER_QA.md) for the release and time-jump checks.
-- On joined timber, / or Square + L2 (X + LT) switches the axe and straight saw between One piece and Group. C or D-pad up copies that scope. Square + Up (X + Up) stacks one log. L2 still lifts the whole build. Run `node source/test-saw.mjs`, `node source/test-grip.mjs`, `node source/test-cabin.mjs` and `node source/test-pad.mjs`.
+- On joined timber, / or Square + L2 (X + LT) switches the axe and straight saw between One piece and Group. C or Square + Up (X + Up) copies that scope. D-pad up copies and stacks one log. L2 still lifts the whole build. Run `node source/test-saw.mjs`, `node source/test-grip.mjs`, `node source/test-cabin.mjs` and `node source/test-pad.mjs`.
 
 ## Build 205
 

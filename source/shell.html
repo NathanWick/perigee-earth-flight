@@ -19,7 +19,7 @@
 <link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=240">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin?v=117">
 <link rel="stylesheet" href="./worlds.css?v=237">
-<link rel="stylesheet" href="./fix-desk.css?v=237">
+<link rel="stylesheet" href="./fix-desk.css?v=243">
 <link rel="stylesheet" href="./god.css?v=232">
 <link rel="stylesheet" href="./field-guide.css?v=171">
 <link rel="stylesheet" href="./gear.css?v=171">
@@ -234,6 +234,11 @@
    <path d="m7 39 21-15 17-2 21 4 14 13-23-9-14-1-17 2Z" fill="#4799bd" stroke="none"/>
    <path d="M34 16h20l-2 19-9 4-8-5Z" fill="#ffd27c"/><path d="m44 19 6 7-6 7-6-7Z" fill="#43eddb"/>
   </svg>
+ </div>
+ <div id="fixVoice" role="status" hidden>
+  <small id="voiceFor"></small><small id="voiceAsk" hidden></small>
+  <strong id="voiceWords"></strong><i aria-hidden="true"></i>
+  <div><button id="voiceSend" type="button"></button><button id="voiceStop" type="button"></button><button id="voiceEdit" type="button"></button><button id="voiceNew" type="button" hidden></button></div>
  </div>
  <div class="hub">
   <svg id="wheelBadge" aria-hidden="true" viewBox="0 0 96 60" fill="none" stroke="var(--key)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
@@ -595,6 +600,24 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
+  <article data-release="244">
+   <h3>Older co-op rooms keep their builds</h3>
+   <p>If someone had built where Juniper City now stands, the city moves farther south in that room, and everything you made is back in the open. Nothing was deleted. Rooms you start from now on put the city where your own world has it.</p>
+  </article>
+  <article data-release="243">
+   <h3>Building a house is easier</h3>
+   <p>Wood that snaps into place is now joined as you set it down, so walls hold each other up. A house stays standing on sloping ground as long as one part rests firmly on the ground.</p>
+   <p>Aim a new or copied log between two posts and it fits the gap right away, cut to length. Planks do the same and stand on edge. Press X to lay them flat.</p>
+   <p>A log aimed near the end of a wall closes the corner at the same height, uphill or down. Aim a plank at the top of a wall and it reaches across to the other side for a roof or an upper floor.</p>
+   <p>Boards with ends sawn at an angle turn the corner at the next angled end, on slopes too. Cut one board at 45 degrees for a square house or 30 for six sides, then copy it around.</p>
+   <p>With the axe on joined wood, D-pad up now copies one log or board and stacks it. Hold Square or X with D-pad up to copy the whole group.</p>
+   <h3>Voice notes from the quick wheel</h3>
+   <p>On a computer linked to Claude, pick Tell Claude on the quick wheel and just talk. Your words show in the middle of the wheel and send themselves when you pause.</p>
+  </article>
+  <article data-release="242">
+   <h3>No more sudden black screen</h3>
+   <p>On Macs, the view could go completely black while you stood still, with only the panels left on screen. Fixed. Your worlds and saves were never affected.</p>
+  </article>
   <article data-release="241">
    <h3>A full-size Juniper City</h3>
    <p>Juniper City is now a real-size city southwest of Pinecrest: 2.4 km long, 4,773 buildings, towers, apartments, row houses, parks and a market square. Crossing it on foot takes about as long as a walk through a real downtown. Bring a truck.</p>
@@ -1893,19 +1916,19 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./wild.js?v=171"></script>
 <script src="./ground-detail.js?v=225"></script>
 <script src="./shadow-maps.js?v=241"></script>
-<script src="./metro.js?v=241"></script>
- <script src="./alpine.js?v=241"></script>
+<script src="./metro.js?v=244"></script>
+ <script src="./alpine.js?v=242"></script>
 <script src="./ecology.js?v=193"></script>
 <script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=232"></script><script src="./field-audio.js?v=216"></script>
 <script src="./instruments.js?v=221"></script>
-<script src="./flight.js?v=241"></script>
+<script src="./flight.js?v=243"></script>
 <script src="./divine.js?v=232"></script>
 <script src="./lives.js?v=236"></script>
 <script src="./world-bestiary.js?v=191"></script>
 <script src="./tracking.js?v=171"></script>
 <script src="./lunar.js?v=169"></script>
 <script src="./expedition.js?v=232"></script>
-<script src="./forge.js?v=240"></script>
+<script src="./forge.js?v=244"></script>
 <script src="./ship.js?v=78"></script>
 <script src="./cabin.js?v=238"></script>
 <script src="./reserves.js?v=190"></script>
@@ -1914,18 +1937,18 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./sanctuary.js?v=197"></script>
 <script src="./habitat.js?v=157"></script>
 <script src="./companions.js?v=224"></script>
-<script src="./session.js?v=235"></script><script src="./coop.js?v=240"></script>
+<script src="./session.js?v=235"></script><script src="./coop.js?v=244"></script>
 <script src="./crew-water.js?v=142"></script>
 <script src="./rafts.js?v=198"></script>
-<script src="./joinery.js?v=230"></script>
-<script src="./timber-physics.js?v=236"></script>
+<script src="./joinery.js?v=243"></script>
+<script src="./timber-physics.js?v=243"></script>
 <script src="./aim-dock.js?v=207"></script>
-<script src="./builder.js?v=224"></script>
+<script src="./builder.js?v=243"></script>
 <script src="./market-place.js?v=174"></script>
-<script src="./farmland.js?v=240"></script>
-<script src="./commons.js?v=241"></script>
-<script src="./camp.js?v=240"></script>
-<script src="./controller.js?v=239"></script>
+<script src="./farmland.js?v=244"></script>
+<script src="./commons.js?v=244"></script>
+<script src="./camp.js?v=243"></script>
+<script src="./controller.js?v=243"></script>
 <script src="./admin.js?v=179"></script><script src="./sky-map.js"></script>
 <script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=177"></script><script src="./traffic.js?v=144"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=238"></script><script src="./trail.js?v=239"></script><script src="./giants.js?v=195"></script><script src="./pacing.js?v=234"></script><script src="./spawn.js?v=233"></script><script src="./profiler.js?v=126"></script><script src="./inertia.js?v=234"></script><script src="./workbench.js?v=208"></script><script src="./play.js?v=238"></script><script src="./flood.js?v=239"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=237"></script>
 <script src="./rest-shapes.js?v=233"></script><script src="./field-items.js?v=239"></script>
@@ -1956,7 +1979,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./phone-water.js?v=185"></script>
 <script src="./phone.js?v=238"></script><script src="./pocket.js?v=238"></script>
 <script src="./game-update.js?v=239"></script>
-<script src="./fix-desk.js?v=239"></script>
+<script src="./fix-desk.js?v=243"></script>
 </template>
 <script src="./account.js?v=237"></script>
 <script src="./world-vault.js?v=241" onerror="document.getElementById('phase').textContent='World loader unavailable';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script><output id="waterAdvance" role="status" hidden></output>

@@ -31,3 +31,14 @@
 #menu #quickOptions #fixButton[hidden]{display:none}
 #fixButton small{margin-left:auto;color:#94dfdf;font-size:13px}
 @media(max-width:560px){#fixCompose{flex-direction:column}#fixShot{width:100%;max-height:150px}}
+/* A voice note takes over the dial's hub and leaves the ring where it was. */
+#padWheel[data-talking=yes] :is(.hub,.wheelNeedle){visibility:hidden}
+#padWheel[data-talking=yes] :is([data-action],.dialExample):not([data-action=fix]){opacity:.28}
+#fixVoice{position:absolute;inset:23%;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.2cqw;padding:3cqw;box-sizing:border-box;border-radius:50%;text-align:center;background:radial-gradient(closest-side,#12485a,#071c30);box-shadow:0 0 0 .5cqw #83f6da80;color:#fff;--quiet:0}
+#fixVoice[hidden],#fixVoice [hidden]{display:none!important}
+#voiceFor{color:var(--fix);font-size:2.4cqw;letter-spacing:.12em;text-transform:uppercase}
+#voiceAsk{color:#ffd9a0;font-size:2.4cqw;line-height:1.2;max-width:88%;max-height:3.6em;overflow:hidden}
+#voiceWords{font-size:3.2cqw;line-height:1.25;max-width:94%;max-height:5em;overflow:hidden;overflow-wrap:anywhere}
+#fixVoice i{width:52%;height:.7cqw;border-radius:9px;background:linear-gradient(90deg,#83f6da calc(var(--quiet)*100%),#ffffff2b 0)}
+#fixVoice div{display:flex;flex-wrap:wrap;justify-content:center;gap:.9cqw}
+#fixVoice button{min-height:0;margin:0;padding:.9cqw 1.8cqw;border:1px solid #6fb7bb;border-radius:9px;background:#123c4d;color:#eaffff;font:2.3cqw Inter,sans-serif;cursor:pointer}
