@@ -33,6 +33,8 @@ const places={
 const aimed=['eventWatch','godApply','farmPlant','fixSpeak','godFlow','godUndo','eventUndo','eventEnd']
 // These do the same on every screen, so pressing them once is enough.
 const once=['pause','dialMenu','miniOpen','godSettings','godSitesToggle','godBack','godHome'],pressed=new Set()
+// The choice these step through is kept, so the two ways end one step apart.
+const steppers=['eventSpeed','eventHarm','eventCount','eventMap']
 const keys={A:0,B:1,X:2,Y:3,LB:4,RB:5,LT:6,RT:7,View:8,Create:8,Start:9,Options:9,L3:10,R3:11,'↑':12,'↓':13,'←':14,'→':15,Touchpad:17,
  '×':0,'○':1,'□':2,'△':3,L1:4,R1:5,L2:6,R2:7}
 
@@ -89,9 +91,9 @@ const labels=()=>p.evaluate(()=>{
  })
 })
 // What is on screen, without words and numbers that move by themselves.
-const state=()=>p.evaluate(()=>JSON.stringify([...document.querySelectorAll('dialog[open]')].map(d=>d.id).join()==='menu'?{menu:document.getElementById('menuTitle')?.textContent,items:[...document.querySelectorAll('#menu [id]')].filter(e=>e.checkVisibility()).map(e=>e.id)}:{
+const state=()=>p.evaluate(()=>JSON.stringify([...document.querySelectorAll('dialog[open]')].map(d=>d.id).join()==='menu'?{menu:document.getElementById('title')?.textContent,items:[...document.querySelectorAll('#menu [id]')].filter(e=>e.checkVisibility()).map(e=>e.id)}:{
  open:[...document.querySelectorAll('dialog[open]')].map(d=>d.id||d.className),panel,paused,god:godMode.active,armed:godMode.armed,garden:!!garden.walking,choosing:!!garden.choosing,tool:trail.selected,
- heading:['menuTitle','godSection','godParent','dialTitle','packetPage','eventCount','eventHarm','eventSpeed','godRadius'].map(id=>document.getElementById(id)).filter(e=>e?.checkVisibility()).map(e=>e.textContent),
+ heading:['title','godSection','godParent','dialTitle','packetPage','eventCount','eventHarm','eventSpeed','godRadius'].map(id=>document.getElementById(id)).filter(e=>e?.checkVisibility()).map(e=>e.textContent),
  pressed:[...document.querySelectorAll('[id][aria-pressed=true]')].filter(e=>e.checkVisibility()).map(e=>e.id),
  shown:[...document.querySelectorAll('dialog[open] [id],#drawer [id],#godBar [id],#chart [id]')].filter(e=>e.checkVisibility()).map(e=>e.id)
 }))
@@ -121,7 +123,7 @@ try{
     const after=await state()
     seen.push(after===before?'nothing':after)
    }
-   if(seen[0]!==seen[1]){
+   if(steppers.includes(l.id)?seen.includes('nothing'):seen[0]!==seen[1]){
     failed++
     const [a,b]=seen.map(x=>x==='nothing'?{}:JSON.parse(x)),differ=Object.keys({...a,...b}).filter(k=>JSON.stringify(a[k])!==JSON.stringify(b[k]))
     console.log(place+' · '+l.text+' ['+l.key+'] differs: '+differ.map(k=>k+' click '+JSON.stringify(a[k])?.slice(0,160)+' press '+JSON.stringify(b[k])?.slice(0,160)).join('\n   '))
