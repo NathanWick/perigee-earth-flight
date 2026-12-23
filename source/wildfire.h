@@ -45,6 +45,12 @@ API(fireFuel) float* fuelAt(float x,float y,float half){
   Fir t;if(firAt(i,j,t))add(t);
  }
  woodland::visit(x,y,half*1.42f,[&](Fir t,U){add(t);return n>=treeLimit;});
+ // Garden beds burn like the bushes they are.
+ if(x*x+y*y<sq(95+half))woodland::gardenNear(x,y,half*1.42f,[&](const garden::Plant &t){
+  if(t.n>=garden::manor||ab(t.p.x-x)>half||ab(t.p.y-y)>half)return;
+  if(n<treeLimit){float *p=fuel+4+3*n;p[0]=t.p.x;p[1]=t.p.y;p[2]=1.7f*t.r;}
+  n++;fuel[1]+=1.7f*t.r;
+ });
  fuel[0]=n;fuel[2]=grass(x,y);fuel[4+3*treeLimit]=cured(x,y,fuel[3]);
  return fuel;
 }

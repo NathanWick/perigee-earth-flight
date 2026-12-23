@@ -391,6 +391,38 @@ function drawMobile(fresh,alpha){
 // Very small ray-cast surface while maps stream or WebGL recovers.
 // Keep current pose, horizon, illumination and input on the same tick.
 let previewSky
+// Until the globe has its first picture, a plain sky and ground stand in for
+// it beneath the surface. Then they fade, so neither the wait nor the arrival
+// ever cuts to a flat colour or to black.
+let globeSince=0
+function horizon(p,alpha){
+ if(gpuRender||scene){
+  if(!previewSky?.shown)return
+  globeSince||=performance.now()
+  const left=1-(performance.now()-globeSince)/500
+  previewSky.layer.style.opacity=Math.max(0,left)
+  if(left<=0){previewSky.layer.hidden=true;previewSky.shown=false}
+  return
+ }
+ globeSince=0
+ if(alpha===1)return
+ const layer=provisional(p),surface=$('alpine')
+ if(surface&&layer.nextSibling!==surface){layer.id='horizon';surface.before(layer)}
+ layer.style.opacity=1;layer.hidden=false;previewSky.shown=true
+}
+// Everything that makes up the picture right now, from the back to the front:
+// canvas, opacity, filter, and how far down the screen it starts.
+function sceneLayers(){
+ const layers=[],alpha=alpine.weight(flightView()),surface=$('alpine')
+ if(!mobileDisplay){
+  if(alpha<1||alpine.openSky?.(flightView()))layers.push([gpuRender?$('gpu'):buffer,1])
+  if(previewSky?.shown)layers.push([previewSky.layer,+previewSky.layer.style.opacity])
+  if(alpha>0)layers.push([surface,alpha,surface?.style.filter])
+ }
+ layers.push([canvas,1])
+ if(!mobileDisplay&&globalThis.godMode?.active&&!$('divineArms').hidden)layers.push([$('divineArms'),1,'',.22])
+ return layers
+}
 function provisional(p){
  if(!previewSky){
   const layer=document.createElement('canvas');layer.width=224;layer.height=126
@@ -597,12 +629,12 @@ function draw(){
   fitDisplay()
   ctx.clearRect(0,0,W,H)
   alpine.present(fresh,alpha)
+  horizon(fresh,alpha)
   if(gpuRender){
    frame=fresh
    if(alpha<1||alpine.openSky?.(fresh))gpuRender(frame,W,H,!fresh.mirror&&!fresh.surfaceCrew&&!firstPerson&&!s.walk)
   }else{
    if(alpha<1)requestScene()
-   if(alpha<1&&!scene)ctx.drawImage(provisional(fresh),0,0,W,H)
    if(alpha<1&&scene){
     const old=displaySoftware()
     if(!alpha)p=old
@@ -841,6 +873,7 @@ function displays(){
  if(s.course)$('route').textContent=pad.using?'COURSE LOCK · R3 Release':'COURSE LOCK · Q Release'
  else if(s.freeLook&&!s.landed&&!s.auto&&!s.homing&&!s.launch&&!s.coast)$('route').textContent='FREE LOOK · Middle-click to center'
  if(s.duskCruise)$('route').textContent='WEST · SOLAR CRUISE   F4'
+ if(s.scenic)$('route').textContent='FLYING ITSELF'
  expeditionHUD()
  if(globalThis.shipCabin?.active)$('route').textContent=shipCabin.status
  if(typeof playMenu!=='undefined')playMenu.hud()
@@ -872,7 +905,7 @@ function courseInput(q,c,dt){
   if(q.course)q.course=q.freeLook=false
   if(q.walk||q.trip||q.homing){q.freeLook=false;q.orbitYaw=q.orbitPitch=0;return}
  }
- if(q.landed||q.auto){
+ if(q.landed||q.auto||q.scenic){
   if(c.turn||c.pitch)panShip(q,c.turn*dt*2.43,c.pitch*dt*1.65)
   c.turn=c.pitch=0
  }else if(q.course){
@@ -1716,7 +1749,7 @@ window.addEventListener('keydown',e=>{
 },true)
 function manual(){
  if(s.auto||s.launch||s.coast)s.freeLook=false
- s.duskCruise=null;s.fallFast=false
+ s.duskCruise=s.scenic=null;s.fallFast=false
  if(noticeState)clearNotice()
  if(s.trip||s.walk||s.homing)return
  if(s.auto||s.launch||s.coast){
@@ -1867,6 +1900,7 @@ function coast(){
 function toggleHover(){
  s.course=s.freeLook=false
  if(s.walk||s.landed||s.trip||s.homing)return
+ if(shipTrips.stop())return notify('Trip over · Holding here')
  // A ship still moving as its cabin left it stops first.
  manual();s.launchHold=false;s.hold=s.hold&&s.steady||!s.hold;s.steady=false
  notify(s.hold?'Thrusters on · Hold position':'Gravity on · 0 to hold')
@@ -1924,6 +1958,7 @@ window.onkeydown=e=>{
   e.preventDefault();return
  }
  if(started&&!paused&&!panel&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!globalThis.godMode?.active){
+  if(!s.walk&&!e.shiftKey&&globalThis.tripGuide?.key(e.code)){e.preventDefault();return}
   if(!s.walk&&globalThis.shipCabin?.key(e.code,e.shiftKey)){e.preventDefault();return}
   if(s.rover?.sub&&['KeyR','KeyL'].includes(e.code)){
    e.preventDefault();e.code==='KeyR'?submarine.flood():submarine.lamps();return
@@ -2062,7 +2097,7 @@ function releaseSteering(){
 function mouseSteer(x,y){
  if(globalThis.shipCabin?.active)return shipCabin.look(x*.0038,y*.0038)
  if(s.homing||!x&&!y)return
- if(s.landed){panShip(s,x*.0044,y*.0038);return}
+ if(s.landed||s.scenic){panShip(s,x*.0044,y*.0038);return}
  manual()
  s.freeLook=false
  steerMount(s,x*.0044,y*.0038)

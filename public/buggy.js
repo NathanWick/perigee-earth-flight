@@ -5,7 +5,8 @@ const buggy=(()=>{
  const damp=(a,b,rate,dt)=>a+(b-a)*(1-Math.exp(-dt*rate))
  const steerAngle=a=>Math.atan2(Math.sin(a),Math.cos(a))
  const wheelbase=3.5,track=2.256,radius=.518
- const droop=.68,bump=.205,g=9.81
+ const droop=.68,bump=.205
+ const weight=()=>contacts?contacts.gravity():9.81
  let grapple=false
  const preference='perigee.truckGrapple'
  try{grapple=localStorage.getItem(preference)==='1'}catch{}
@@ -15,6 +16,13 @@ const buggy=(()=>{
   switcher.setAttribute('aria-pressed',String(grapple))
   switcher.textContent='Grapple suspension · '+(grapple?'On':'Off')
   $('truckRide').textContent=grapple?'Classic · Wheels reach down to hug the ground.':'Independent · Tires lift, compress and ride the bank.'
+ }
+ // The pull on vehicles and loose parts, against that of the world they are in.
+ const worlds=[['Earth',1],['Mars',.378],['Moon',.165]],puller=typeof document!=='undefined'&&document.getElementById?.('vehicleGravity')
+ if(puller&&typeof physicalBodies!=='undefined')puller.onclick=()=>{
+  const contacts=physicalBodies
+  const i=(worlds.findIndex(([,k])=>Math.abs(k-contacts.pull)<.01)+1)%worlds.length
+  contacts.pull=worlds[i][1];puller.textContent='Vehicle gravity · '+worlds[i][0]
  }
  if(switcher){switcher.onclick=()=>setGrapple(!grapple);display()}
  function setGrapple(on){
@@ -161,6 +169,7 @@ const buggy=(()=>{
   if(pack)notify(label({rover:b})+' packed · Vehicles')
  }
  function coast(dt){
+  globalThis.pieces?.tick(dt)
   for(const q of fleet()){
    if(!q.coasting)continue
    q.time=s.time;q.ship=s.ship||q.ship
@@ -184,6 +193,8 @@ const buggy=(()=>{
  }
  function displayFleet(m,x,y){
   if(!m.parkedRigs)return
+  if(typeof crumple!=='undefined')crumple.draw(m,0,s.rover)
+  globalThis.pieces?.draw(m,x,y)
   const data=new Float32Array(m.memory.buffer,m.parkedRigs(),1+27*12)
   const visible=[]
   for(const q of fleet()){
@@ -195,6 +206,7 @@ const buggy=(()=>{
   for(let i=0;i<data[0];i++){
    const {u,v,q}=visible[i],row=data.subarray(1+27*i,28+27*i)
    row.fill(0);pose(row,q);row.set([u,v,q.rover.z,-1],1)
+   if(typeof crumple!=='undefined')crumple.draw(m,i+1,q.rover)
   }
  }
  const fields=['heading','z','vz','pitch','roll','steer','spin','yawRate','rollAngle','pitchAngle','spinRoll','spinPitch','contacts','lastFloor','pitchRate','rollRate','load']
@@ -215,7 +227,7 @@ const buggy=(()=>{
    !row.slice(1).every(n=>Number.isFinite(n)&&Math.abs(n)<1e7)))throw Error('Invalid vehicle record')
  }
  function restore(rows=[],driving=false){
-  validate(rows);parked.length=temporary.length=0
+  validate(rows);parked.length=temporary.length=0;globalThis.pieces?.clear()
   for(const [stored,lat,lon,feet,east,north,jump,mode,...data] of rows){
    const leveler=stored==='leveler'||stored==='tractor'&&!!(mode&32),kind=leveler?'leveler':stored
    const b={kind,roadster:kind==='roadster',ski:kind==='ski',tractor:leveler||kind==='tractor'||kind==='front',front:kind==='front',leveler,
@@ -294,9 +306,9 @@ const buggy=(()=>{
   const wasGrounded=b.contacts>0
   const gap=b.z-avg
   if(gap<.44&&gap>-.45){
-   const spring=limit(-gap*170-b.vz*13,-9.81,44)
+   const g=weight(),spring=limit(-gap*170-b.vz*13,-g,44)
    b.vz+=spring*dt
-  }else b.vz-=9.81*dt
+  }else b.vz-=weight()*dt
   b.z+=b.vz*dt
   if(b.z<avg-.14){
    b.vz=Math.max(b.vz,Math.min(27,(avg-b.lastFloor)/Math.max(dt,.001)))
@@ -345,7 +357,8 @@ const buggy=(()=>{
    // rounded stone lifts a wheel without tripping the truck.
    if(dt)b.kerb=Math.max(b.kerb,bed-Math.max(b.h[i],b.bed?.[i]??-1e9)-.07-1.2*dt*q.v)
    ;(b.bed??=[])[i]=bed
-   b.h[i]=stoneTop(b,u,v,bed+lift[i>>1])
+   // A corner without its wheel drops onto the hub.
+   b.h[i]=stoneTop(b,u,v,bed+lift[i>>1])-(b.wreck?.lost>>i&1?.34:0)
   }
   return !blocked
  }
@@ -353,9 +366,9 @@ const buggy=(()=>{
  // Positive compression raises the hub. Wheels at full droop can never
  // pull the vehicle down. A falling chassis keeps its world velocity.
  function springs(q,b,{cf,sf,cr,sr,nz},accel,corner,dt){
-  const sin=Math.sin(b.heading),cos=Math.cos(b.heading)
+  const sin=Math.sin(b.heading),cos=Math.cos(b.heading),g=weight()
   const grounded=b.contacts>0
-  let support=0,pitch=0,roll=0,stop=0,mask=0
+  let support=0,pitch=0,roll=0,stop=0,mask=0,ends=0,ahead=0,across=0
   b.contacts=0
   for(let i=0;i<4;i++){
    const f=i<2?wheelbase/2:-wheelbase/2,r=i%2?track/2:-track/2
@@ -368,19 +381,24 @@ const buggy=(()=>{
    b.contacts++;mask|=1<<i
    // Per-corner normal acceleration. Progressive compression with a soft
    // rebound zone lets a light wheel extend without adding artificial grip.
-   const spring=g*nz+175*arm+420*Math.max(0,arm-.12)
-   const load=b.loads[i]=limit(spring+rate*(rate>0?18:12),0,260)
+   const spring=g*nz+128*arm+900*Math.max(0,arm-.11)
+   const load=b.loads[i]=limit(spring+rate*(rate>0?14:9),0,78)
    support+=load*.25
    pitch+=load*.25/f
    roll+=load*.25/r
    stop=Math.max(stop,travel-bump)
+   if(travel>bump){ends++;ahead+=f;across+=r}
   }
   b.mask=mask;b.landed=!grounded&&!!mask
   // Estimate the road plane from the four samples, compensating for
   // foreshortening. Unsupported wheels cannot steer the normal into a pit.
   let p=b.pitch,r=b.roll
-  if(mask===15){
-   const h=b.h
+  const h=b.h
+  // Landing on two wheels still meets the ground as it lies, not the angle of
+  // the chassis, as long as the four samples form one even surface.
+  // The face of a kerb is a blow to the wheel, not a ramp for the whole body.
+  if(b.kerb>.05);
+  else if(mask===15||b.aloft>0&&Math.abs(h[0]+h[3]-h[1]-h[2])<.4&&Math.abs(h[0]+h[1]-h[2]-h[3])<3.2*wheelbase*cf&&Math.abs(h[1]+h[3]-h[0]-h[2])<3.2*track){
    p=limit((h[0]+h[1]-h[2]-h[3])/(2*wheelbase*cf),-2.8,2.8)
    r=limit(((h[1]+h[3]-h[0]-h[2])/(2*track)+p*sf*sr)/cr,-2.8,2.8)
   }
@@ -390,15 +408,24 @@ const buggy=(()=>{
   // required impulse grows with the change of surface normal. Never
   // apply suction across a convex crest.
   let impulse=support*dt
-  if(stop&&normal<0)impulse=Math.max(impulse,-normal)
+  if(stop&&normal<0){
+   // The bump stops take what the springs could not.
+   if(-normal>impulse&&dt)b.thud=Math.max(b.thud||0,-normal)
+   // Struck at one end, the body swings about that end and slams the other.
+   const spec=specs[b.kind];ahead/=ends;across/=ends
+   const share=ends<4&&b.aloft>0?1/(1+ahead*ahead/spec.k[1]+across*across/(spec.k[0]+1)):1
+   if(share<1&&dt){b.pitchRate-=normal*share*ahead/spec.k[1];b.rollRate-=normal*share*across/(spec.k[0]+1)}
+   impulse=Math.max(impulse,-normal*share)
+  }
   if(dt){
    q.east+=nx*impulse;q.north+=ny*impulse;b.vz+=up*impulse
    if(stop)b.z+=Math.min(.65,stop/nz)
    const groundedLoad=limit(support/g,0,1)
-   b.pitchRate+=(pitch+accel*.094*groundedLoad)*dt
-   b.rollRate+=(roll-limit(corner,-24,24)*.13*groundedLoad)*dt
-   b.pitchRate=limit(b.pitchRate,-3.8,3.8)*Math.exp(-dt*(mask?3:2))
-   b.rollRate=limit(b.rollRate,-4.6,4.6)*Math.exp(-dt*(mask?4:2))
+   // Weight moves to the outer wheels in a turn and to the front in braking.
+   b.pitchRate+=(pitch+limit(accel,-14,14)*.36*groundedLoad)*dt
+   b.rollRate+=(roll-limit(corner,-14,14)*.62*groundedLoad)*dt
+   b.pitchRate=limit(b.pitchRate,-3.8,3.8)*Math.exp(-dt*(mask?3:.12))
+   b.rollRate=limit(b.rollRate,-3.4,3.4)*Math.exp(-dt*(mask?4:.12))
    const follow=stop?1-Math.exp(-38*dt):0
    b.pitch=limit(b.pitch+b.pitchRate*dt+(p-b.pitch)*follow,-2.8,2.8)
    b.roll=limit(b.roll+b.rollRate*dt+(r-b.roll)*follow,-2.8,2.8)
@@ -450,6 +477,10 @@ const buggy=(()=>{
   b.rollAngle=steerAngle(b.rollAngle+b.spinRoll*dt)*upright
   b.pitchAngle=steerAngle(b.pitchAngle+b.spinPitch*dt)*upright
  }
+ // Grip is the friction of the tyres on dry ground, power is in watts, cruise
+ // and top are m/s without and with boost, and ease is the gentle part of the
+ // throttle. A landing harder than `land` breaks things. Stiff bodywork folds
+ // less, and `fells` is how much better than a bumper it brings down a tree.
  // Solid shape and weight of each vehicle. The centre of mass sits .94 m up,
  // where the renderer also turns the body. Points touch down in a rollover.
  const centre=.94,armHalf=track/2
@@ -458,11 +489,14 @@ const buggy=(()=>{
  const sides=list=>list.flatMap(([f,r,u])=>[[f,-r,u-centre],[f,r,u-centre]])
  const specs={
   buggy:{length:2.8,width:1.36,low:.55,high:2.3,mass:3100,profile:cyber,
+   grip:1,power:630e3,cruise:46,top:58,ease:5.6,land:7,
    points:wheelsAt.concat(sides([[2.7,1,.75],[-2.7,1,.75],[2.7,1,1.4],[-2.7,1,1.56],[.27,.77,2.3],[1.56,.97,1.65]]))},
-  roadster:{length:2.74,width:1.36,low:.45,high:1.86,mass:1770},
-  tractor:{length:2.52,width:1.4,low:.6,high:2.78,mass:2600,
+  roadster:{length:2.74,width:1.36,low:.45,high:1.86,mass:1770,
+   grip:1.18,power:760e3,cruise:64,top:94,ease:8,land:13},
+  tractor:{length:2.52,width:1.4,low:.6,high:2.78,mass:7200,
+   grip:.95,power:190e3,cruise:14,top:14,ease:4,land:6,stiff:44,fells:8,
    points:wheelsAt.concat(sides([[2.4,.6,1.5],[2.4,.6,.75],[-2.4,1.1,1.7],[-1.6,.9,2.78],[.45,.9,2.78]]))},
-  ski:{length:1.77,width:.73,low:-.1,high:1.2,mass:360}
+  ski:{length:1.77,width:.73,low:-.1,high:1.2,mass:360,stiff:30}
  }
  specs.front=specs.leveler=specs.tractor
  for(const spec of Object.values(specs)){
@@ -475,8 +509,15 @@ const buggy=(()=>{
   let spec=specs[b.kind]
   if(!spec)return
   if(low!=null&&low<spec.low)spec={...spec,low}
-  const [x,y]=alpine.local(q)
-  if(!b.toppled)return contacts.hull({...spec,x,y,z:b.z,yaw:b.heading,pitch:b.pitch,roll:b.roll})
+  let [x,y]=alpine.local(q)
+  if(!b.toppled){
+   const c=b.wreck?.crush
+   if(!c)return contacts.hull({...spec,x,y,z:b.z,yaw:b.heading,pitch:b.pitch,roll:b.roll})
+   // Folded metal no longer fills the space it did.
+   const f=(c[1]-c[0])/2,l=(c[2]-c[3])/2,u=Math.sin(b.heading),v=Math.cos(b.heading)
+   return contacts.hull({...spec,length:spec.length-(c[0]+c[1])/2,width:spec.width-(c[2]+c[3])/2,
+    profile:spec.profile?.map(([a,h])=>[a-f,h]),x:x+f*u+l*v,y:y+f*v-l*u,z:b.z+b.pitch*f+b.roll*l,yaw:b.heading,pitch:b.pitch,roll:b.roll})
+  }
   // Lying on its side or roof. Project the turned box onto the ground.
   const p=Math.atan(b.pitch),a=b.rollAngle,h=(spec.high-spec.low)/2,mid=(spec.high+spec.low)/2-centre
   const [cp,sp,ca,sa]=[Math.cos(p),Math.sin(p),Math.cos(a),Math.sin(a)].map(Math.abs)
@@ -502,7 +543,7 @@ const buggy=(()=>{
   const [u,v]=alpine.local(q),rx=x-u,ry=y-v,dv=j/spec.mass
   q.east+=nx*dv;q.north+=ny*dv
   if(q!==s||b.toppled)q.v=Math.hypot(q.east,q.north)
-  b.yawRate=limit(b.yawRate+(ry*nx-rx*ny)*dv/spec.k[2],-3,3)
+  b.yawRate=limit(b.yawRate+(ry*nx-rx*ny)*dv/spec.k[2],-2.6,2.6)
   b.still=0
   if(q!==s)q.coasting=true
   const side=(nx*Math.cos(b.heading)-ny*Math.sin(b.heading))*dv
@@ -514,10 +555,13 @@ const buggy=(()=>{
  function lean(q,b,speed,height){
   const spec=specs[b.kind]
   if(!spec.points||b.grapple||!contacts)return false
-  const rate=Math.abs(speed)*height/(spec.k[0]+centre**2+armHalf**2)
-  if(rate<1.15){b.rollRate=limit((b.rollRate||0)-Math.sign(speed)*rate,-4.6,4.6);return false}
+  // Tyres, springs and soft ground take part of the blow before it can lift
+  // the far side, so a trip turns the body over once and not into a top.
+  const rate=Math.min(3.5,.74*Math.abs(speed)*height/(spec.k[0]+centre**2+armHalf**2))
+  if(rate<1.15){b.rollRate=limit((b.rollRate||0)-Math.sign(speed)*rate,-3.4,3.4);return false}
+  b.rollRate=0
   topple(q,b,-Math.sign(speed)*rate)
-  b.vz=Math.max(b.vz,rate*armHalf)
+  b.vz=Math.max(b.vz,Math.min(2.9,.85*rate*armHalf))
   return true
  }
  function topple(q,b,rate=0){
@@ -532,7 +576,7 @@ const buggy=(()=>{
   b.rollAngle=Math.atan2(sr,cr);b.roll=0
   b.spinRoll=rate+(b.rollRate||0);b.spinPitch=b.pitchRate||0
   b.pitchRate=b.rollRate=0
-  b.toppled=true;b.still=0;b.w=null;b.plow=false;b.steer=0
+  b.toppled=true;b.going=.3;b.still=0;b.w=null;b.plow=false;b.steer=0
   if(q===s){b.cabin=!q.third;q.third=true}
   if(b.kind==='buggy'&&carrier()===q)globalThis.cargo?.spill?.([q.east,q.north,1.2])
  }
@@ -557,7 +601,7 @@ const buggy=(()=>{
   // Steering rocks the body about its length. Hold it to climb back over.
   const rolling=-dot(w,f)
   if(steer&&b.contacts&&-rolling*steer<2.5){
-   const k=(n[2]<-.6?21:17)*steer*dt
+   const k=(n[2]<-.6?21:17)*steer*dt*weight()/9.81
    for(let i=0;i<3;i++)w[i]+=f[i]*k
   }
   let dx=q.east*dt,dy=q.north*dt
@@ -565,13 +609,28 @@ const buggy=(()=>{
   dx=move[0];dy=move[1]
   if(q.jump<2.4)[dx,dy]=alpine.deflect(q,dx,dy)
   q.east=dx/dt;q.north=dy/dt
-  const e=(floor(m,sample,x+.6,y,b.z+.6)-floor(m,sample,x-.6,y,b.z+.6))/1.2
-  const h=(floor(m,sample,x,y+.6,b.z+.6)-floor(m,sample,x,y-.6,b.z+.6))/1.2
+  // Wide enough that a kerb counts as a bump and not as a hillside.
+  const e=(floor(m,sample,x+1.6,y,b.z+.6)-floor(m,sample,x-1.6,y,b.z+.6))/3.2
+  const h=(floor(m,sample,x,y+1.6,b.z+.6)-floor(m,sample,x,y-1.6,b.z+.6))/3.2
   const flat=Math.hypot(e,h)>2?1:1/Math.hypot(1,e,h)
   const normal=flat===1?[0,0,1]:[-e*flat,-h*flat,flat]
   const origin=[x+start[0],y+start[1],b.z+centre*cp]
   const body={p:[...origin],v:[q.east,q.north,b.vz],w,axes,k:spec.k}
-  const {hits,wall}=contacts.rigid(body,dt,spec.points,(u,v,z)=>floor(m,sample,u,v,z-.2),normal)
+  // While it is still tripping, the wheels on the near side stand against the
+  // step. They are the hinge the body turns over, so don't lift it off them.
+  const hinge=b.going>0;b.going=Math.max(0,(b.going||0)-dt)
+  const {hits,wall}=contacts.rigid(body,dt,spec.points,(u,v,z)=>{const h=floor(m,sample,u,v,z-.2);return hinge?Math.min(h,z+.05):h},hinge?[0,0,1]:normal,hinge?.35:.62)
+  scrape(q,b,hits,normal,axes)
+  if(hits.length){
+   // Folding metal soaks up a fall. A wreck thuds and rolls on, it does not
+   // bounce back up into the air.
+   // Only a real hillside, measured over several metres, can carry it up.
+   const pace=Math.hypot(q.east,q.north),u=q.east/(pace||1),v=q.north/(pace||1)
+   const climb=limit((floor(m,sample,x+3*u,y+3*v,b.z+.6)-floor(m,sample,x-2*u,y-2*v,b.z+.6)-.6)/5,0,.6)
+   body.v[2]=Math.min(body.v[2],Math.max(b.vz-weight()*dt,1.4+climb*pace))
+  }
+  const rate=Math.hypot(...w),most=hits.length?4.4:4.9
+  if(rate>most)for(let i=0;i<3;i++)w[i]*=most/rate
   if(wall){
    // A cliff face stops the slide. It never lifts the body to its top.
    body.p[0]=origin[0];body.p[1]=origin[1];body.v[0]*=-.15;body.v[1]*=-.15
@@ -592,7 +651,7 @@ const buggy=(()=>{
   b.lastFloor=q.feet
   q.v=Math.hypot(q.east,q.north,b.vz)
   const spin=Math.hypot(...w)
-  if(dot(U,normal)>.93&&Math.abs(R[2])<.7&&spin<1.5&&hits.filter(h=>h.i<4).length>=2){
+  if(!hinge&&dot(U,normal)>.93&&Math.abs(R[2])<.7&&spin<1.5&&hits.filter(h=>h.i<4).length>=2){
    // Back on its wheels. Hand the pose to the suspension.
    const tan=Math.tan(b.rollAngle)
    chartMove(q,body.p[0]-U[0]*centre-a,body.p[1]-U[1]*centre-d)
@@ -630,6 +689,8 @@ const buggy=(()=>{
   if(near&&now>=near.at&&now-near.at<=.1&&Math.hypot(x-near.x,y-near.y)<=1.4)return near
   const kit=typeof fieldcraft==='undefined'?null:fieldcraft,m=alpine.hydro(),spec=specs[b.kind]
   const range=spec.length+(b.tractor?4.2:3)+Math.min(6,speed*.1)
+  // A trunk just brought down is not in the way of whoever is on top of it.
+  if(b.felled)for(const [key,[u,v]] of b.felled)if(Math.hypot(u-x,v-y)>26)b.felled.delete(key)
   const list=kit?.hullTimber?.(x,y,range,b.z)||[],columns=[],stones=[]
   const props=globalThis.fieldItems?.solids||[]
   for(const o of (kit?.columns?.(x,y,range)||[]).concat(props)){
@@ -640,7 +701,8 @@ const buggy=(()=>{
    if(!b.ski&&(rock?o.h<=.75:o.type===1&&o.h<=.5))stones.push(o)
    else columns.push(rock?{...o,rock}:o)
   }
-  const fixed=[]
+  // A felled tree lying across the way is as solid as the one that stood.
+  const fixed=spec.fells?[]:(kit?.fallenTrunks?.(x,y,range)||[]).filter(t=>!(b.felled?.has(t.key))).map(t=>({pose:t.pose,fixed:true}))
   if(m.solidMembers){
    const v=new Float32Array(m.memory.buffer,m.solidMembers(x,y,b.z,range))
    for(let i=0;i<v[0];i++)fixed.push({pose:Array.from(v.subarray(1+13*i,14+13*i)),fixed:true})
@@ -716,6 +778,174 @@ const buggy=(()=>{
    }
   }
  }
+ // The chassis as a parent for pieces that come loose.
+ function frameOf(q,b,velocity=[q.east,q.north,b.vz]){
+  const [x,y]=alpine.local(q)
+  let axes
+  if(b.toppled)axes=toppledAxes(b)
+  else{
+   const {cf,sf,cr,sr}=frame(b),u=Math.sin(b.heading),v=Math.cos(b.heading)
+   const f=[u*cf,v*cf,sf],r=[v*cr-u*sf*sr,-u*cr-v*sf*sr,cf*sr]
+   axes=[f,r,contacts.cross(r,f)]
+  }
+  // Points are measured from the drawing origin, below the centre of mass.
+  return {position:[x,y,b.z],axes,velocity,spin:b.w||[0,0,-b.yawRate],id:b.kind}
+ }
+ const paints={buggy:0xbcc4c8,roadster:0xd5182f,tractor:0x3f9a35,front:0xe0701d,leveler:0xf0b21c,ski:0x37a7c4}
+ const places={hood:[2.1,0,1.55],front:[2.75,0,.85],rear:[-2.72,0,1.1],left:[.45,-1.12,1.1],right:[.45,1.12,1.1],engine:[1.9,0,.95]}
+ const shapesOf={hood:'hood',front:'bumper',rear:'tailgate',left:'door',right:'door',engine:'engine'}
+ const lacks={tractor:['front','rear','left','right'],front:['front','rear','left','right'],leveler:['front','rear','left','right'],
+  ski:['wheel0','wheel1','wheel2','wheel3','rear','left','right','engine','front']}
+ // A part keeps the speed the vehicle had before the blow, so it flies on
+ // from the wreck and then bounces, rolls and lies still like anything else.
+ function shed(q,b,names,push,speed){
+  if(!names.length||typeof pieces==='undefined')return
+  // Torn mounts and folding metal keep half of the speed.
+  const parent=frameOf(q,b,(b.before||[q.east,q.north,b.vz]).map(n=>n*.5)),paint=paints[b.kind]||0xb8c0c4,parts=[],away=()=>Math.random()-.5
+  for(const name of names){
+   if(lacks[b.kind]?.includes(name))continue
+   const wheel=name.startsWith('wheel')?+name.slice(5):-1
+   const at=wheel>=0?[wheel<2?1.75:-1.75,(wheel%2?1:-1)*1.2,.55]:places[name]
+   const side=Math.sign(at[1]),pace=Math.min(1,speed/20)
+   parts.push({shape:wheel>=0?'wheel':shapesOf[name],at,paint,style:b.roadster?1:b.tractor?2:0,size:b.tractor&&wheel>=0?1.38:1,
+    velocity:[away()*1.5,side*(1.2+1.6*pace)+away()*1.4,(name==='hood'?2.6:1.1)*(.4+pace)],
+    spin:[away()*3,wheel>=0?-Math.hypot(q.east,q.north)/.6*.6:away()*5-(name==='hood'?3:0),away()*3]})
+  }
+  const bits=Math.min(3,Math.round(speed/8))
+  for(let i=0;i<bits;i++)parts.push({shape:'shard',at:[2.5*-(push[0]||away()),1.2*-(push[1]||away()*2),.9+.5*Math.random()],size:.6+.8*Math.random(),paint:i%2?0x1b232c:paint,
+   velocity:[away()*5,away()*5,1+2.4*Math.random()],spin:[away()*12,away()*12,away()*12]})
+  pieces.split(parent,parts)
+ }
+ // One sound and one jolt for each blow, however many steps it lasts.
+ function clang(q,b,speed,x,y,z,wood){
+  const now=q.time??s.time??0
+  if(speed<2.6||now-(b.rang??-9)<.32&&speed<(b.loud||0)*1.3)return
+  b.rang=now;b.loud=speed
+  const range=q===s?1:Math.hypot(...alpine.local(s).map((n,i)=>n-[x,y][i]))
+  if(typeof trailSound==='function'){
+   trailSound('land',.5+.2*Math.random(),range)
+   if(speed>5)trailSound(wood?'crack':'stone',.6,range)
+   if(speed>8)trailSound('shatter',.62+.1*Math.random(),range)
+  }
+  globalThis.instruments?.hit?.([x,y,z],wood?10:7)
+  if(q===s)globalThis.instruments?.quake?.(Math.min(1,speed/26))
+ }
+ function wrecked(q,b,was){
+  if(!b.wreck?.dead||was)return
+  if(q===s)notify('Wrecked · Pack it, then take out a new one')
+ }
+ const inBody=(b,nx,ny)=>[nx*Math.sin(b.heading)+ny*Math.cos(b.heading),nx*Math.cos(b.heading)-ny*Math.sin(b.heading)]
+ function touch(q,b,hit,face){
+  const spec=specs[b.kind],[x,y]=alpine.local(q),[f,l]=inBody(b,hit.x-x,hit.y-y)
+  return [face<2?(face?-1:1)*spec.length:limit(f,-2.6,2.6),face<2?limit(l,-1.25,1.25):(face===2?-1:1)*spec.width,limit(hit.z-b.z,.5,1.3)]
+ }
+ // A blow that is over in an instant, from another vehicle.
+ function bruise(q,b,spec,nx,ny,hit,speed){
+  if(typeof crumple==='undefined'||b.toppled||speed<crumple.firm)return
+  const push=inBody(b,nx,ny),face=crumple.faceOf(...push),dead=b.wreck?.dead
+  crumple.fold(b,face,touch(q,b,hit,face),[...push,0],.9*(speed-crumple.firm)/(spec.stiff||21),.95)
+  b.before=[q.east,q.north,b.vz]
+  shed(q,b,crumple.torn(b,face,face<2?touch(q,b,hit,face)[1]:touch(q,b,hit,face)[0]*-1,speed),push,speed)
+  clang(q,b,speed,hit.x,hit.y,hit.z);wrecked(q,b,dead)
+ }
+ // The bending strength of green wood and its roots grows with the cube of
+ // the trunk. Returns the force to start it over at bumper height, in N, and
+ // the work until it is down, in J.
+ function trunkHold(r,fells=1){
+  const moment=1.9e6*(2*r)**3/fells
+  return {force:moment/.75,work:.7*moment}
+ }
+ // Meet something that does not move. Bodywork folds while it slows the
+ // vehicle, over a few hundredths of a second. A trunk within the strength
+ // of the vehicle goes over and takes its share of the speed.
+ function meet(q,b,spec,near,hit,speed,into,own,dt){
+  const stop=()=>({j:contacts.impulse(speed,own/spec.mass,0,.05),free:0})
+  if(typeof crumple==='undefined')return stop()
+  const {nx,ny,column:o}=hit,push=inBody(b,nx,ny),face=crumple.faceOf(...push),mass=spec.mass/own
+  const depth=crumple.crushOf(b,face),point=touch(q,b,hit,face),tree=o&&!o.type&&!o.rock&&typeof fieldcraft!=='undefined'&&fieldcraft.ramTree
+  const dead=b.wreck?.dead,side=face<2?point[1]:-point[0]
+  if(speed>.8)clang(q,b,speed,hit.x,hit.y,hit.z,tree)
+  if(tree){
+   const k=(spec.stiff||21)*.72,{force,work}=trunkHold(o.r,spec.fells),need=force/mass
+   const bite=Math.max(0,(need/k-crumple.firm)/k),fold=Math.max(0,bite-depth)
+   const spent=2*(work/mass+k*(crumple.firm*fold+k*(bite*bite-Math.min(bite,depth)**2)/2))
+   let down=bite<=.8&&speed*speed>spent
+   if(!down&&b.gas&&force*.6<spec.grip*spec.mass*weight()){
+    // Heavy machines lean on a trunk until the roots let go.
+    if(b.lean?.o!==o)b.lean={o,work:0}
+    b.lean.work+=.3*spec.power*Math.abs(b.gas)*dt+.5*mass*Math.max(0,speed-.3)**2*.5
+    down=b.lean.work>work
+   }
+   const key=down&&tree(o,-nx,-ny,true,speed)
+   if(key){
+    (b.felled??=new Map()).set(key,[o.x,o.y])
+    const i=near.columns.indexOf(o);if(i>=0)near.columns.splice(i,1)
+    near.at=-9;b.lean=null
+    if(fold>.004)crumple.fold(b,face,point,[...push,0],fold,.5)
+    shed(q,b,crumple.torn(b,face,side,speed),push,speed*.6);wrecked(q,b,dead)
+    return {j:mass*(speed-Math.sqrt(Math.max(.04,speed*speed-spent))),free:9}
+   }
+   if(speed>2)tree(o,-nx,-ny,false,speed)
+   if(down){
+    // It should have gone over but may not. Fold no more than it would have.
+    if(fold>.004){crumple.fold(b,face,point,[...push,0],fold,.5);shed(q,b,crumple.torn(b,face,side,speed*.5),push,speed*.5);wrecked(q,b,dead)}
+    return stop()
+   }
+  }
+  if(b.toppled&&speed>crumple.firm){
+   // A tumbling body strikes with whichever side comes first, roof included.
+   const v=toppledAxes(b).map(a=>a[0]*nx+a[1]*ny),bend=.9*(speed-crumple.firm)/(spec.stiff||21)
+   const at=[v[0],v[1]].map((n,i)=>-limit(n*2,-1,1)*(i?spec.width:spec.length)).concat(.95-limit(v[2]*2,-1,1)*.75)
+   const roof=Math.abs(v[2])>Math.max(Math.abs(v[0]),Math.abs(v[1])),side=crumple.faceOf(v[0],v[1])
+   if(roof)crumple.dent(b,at,v,Math.min(.6,bend),.8,1.2)
+   else crumple.fold(b,side,at,v,bend,.8)
+   shed(q,b,roof?[]:crumple.torn(b,side,side<2?at[1]:-at[0],speed),v,speed)
+   if(speed>13)crumple.of(b).dead=true
+   wrecked(q,b,dead)
+  }
+  if(b.toppled||speed<=crumple.firm)return stop()
+  const slow=Math.min(speed,crumple.resist(spec,depth,!!o||hit.timber)*dt)
+  const travel=Math.min(into,(speed-slow)*dt),wide=o||hit.timber?.42+.5*(o?.r||.2):1.5
+  const free=crumple.fold(b,face,point,[...push,0],travel,wide)
+  if(!b.crash||(q.time??0)-b.crash.at>.25)b.crash={at:0,speed}
+  b.crash.at=q.time??0
+  shed(q,b,crumple.torn(b,face,side,b.crash.speed),push,b.crash.speed);wrecked(q,b,dead)
+  return free<travel-1e-4?{...stop(),free}:{j:slow*mass,free}
+ }
+ // A drop the springs cannot take. First the belly, then the wheels.
+ function landing(q,b,speed,airborne){
+  const spec=specs[b.kind],limitAt=spec.land*(airborne?1:1.7),[x,y]=alpine.local(q)
+  if(airborne)clang(q,b,speed*.8,x,y,b.z+.2)
+  if(speed<limitAt||typeof crumple==='undefined')return
+  const order=[0,1,2,3].sort((i,j)=>b.loads[j]-b.loads[i]),n=Math.min(4,Math.ceil((speed/limitAt-1)*7)),dead=b.wreck?.dead
+  const names=order.slice(0,n).map(i=>'wheel'+i).filter(k=>crumple.lose(b,k))
+  crumple.dent(b,[1.6*Math.sign(-b.pitch),0,0],[0,0,1],Math.min(.3,(speed-limitAt)*.03),1.6,1.2)
+  if(crumple.wheels(b)<3)crumple.of(b).dead=true
+  // The blow also takes speed: hubs and belly dig in.
+  const keep=Math.max(.35,1-.09*(speed-limitAt)-.12*names.length)
+  shed(q,b,names,[0,0],speed)
+  q.east*=keep;q.north*=keep;b.vz=Math.min(b.vz,.6)
+  wrecked(q,b,dead)
+ }
+ // Edges and corners of a tumbling body fold where they strike.
+ function scrape(q,b,hits,normal,axes){
+  if(typeof crumple==='undefined')return
+  const spec=specs[b.kind],dead=b.wreck?.dead
+  for(const {i,into=0} of hits){
+   if(into<2.4)continue
+   const p=spec.points[i],push=axes.map(a=>contacts.dot(a,normal)),[x,y]=alpine.local(q)
+   crumple.dent(b,[p[0],p[1],p[2]+centre],push,Math.min(.28,(into-2)/34),.75,1.2)
+   clang(q,b,into*1.2,x,y,b.z+.3)
+   const names=[]
+   if(i<4&&into>6)names.push('wheel'+i)
+   if(i>=4&&into>4.6)names.push(p[1]<0?'left':'right')
+   if(i>=4&&into>6.4&&p[0]>1)names.push('hood')
+   b.before=[q.east,q.north,b.vz]
+   shed(q,b,names.filter(n=>crumple.lose(b,n)),push,into*1.5)
+   if(b.wreck&&(crumple.wheels(b)<3||into>8.5))b.wreck.dead=true
+  }
+  wrecked(q,b,dead)
+ }
  // Sweep the whole body through everything solid. Limit only travel into a
  // contact, so a vehicle saved inside something can always drive out of it.
  // Loose timber takes its share of the momentum. A build stays solid.
@@ -752,7 +982,7 @@ const buggy=(()=>{
   }
   for(const o of b.toppled?near.columns.concat(near.stones):near.columns)for(const h of bar?[hull,bar]:[hull]){
    const c=contacts.column(h,o,travel+.05)
-   if(c&&c.gap<=travel)hits.push(c)
+   if(c&&c.gap<=travel)hits.push({...c,column:o})
   }
   probe(q,b,hull,near,dx,dy,turn,hits)
   for(const o of rivals){
@@ -773,13 +1003,18 @@ const buggy=(()=>{
     let j=0
     if(hit.rig){
      const o=hit.rig,k=specs[o.rover.kind],[u,v]=alpine.local(o),a=(hit.y-v)*nx-(hit.x-u)*ny
-     j=contacts.impulse(speed,own/spec.mass,(1+a*a/k.k[2])/k.mass)
+     j=contacts.impulse(speed,own/spec.mass,(1+a*a/k.k[2])/k.mass,.06)
+     // Both bodies fold. Each takes half of the closing speed.
+     bruise(q,b,spec,nx,ny,hit,speed*.55);bruise(o,o.rover,k,-nx,-ny,hit,speed*.55)
      shove(o,-nx,-ny,j,hit.x,hit.y,hit.z)
     }else{
      const pushed=hit.timber&&timber.strikeTimber?.(hit.timber,-nx,-ny,into,speed,spec.mass/own,hit.x,hit.y)
      if(pushed){free=pushed.moved;j=pushed.impulse}
-     else j=contacts.impulse(speed,own/spec.mass,0)
-     if(!hit.timber)globalThis.collapse?.ram(q,hit.x,hit.y,hit.z,-nx,-ny,speed,spec.mass)
+     else{
+      const met=meet(q,b,spec,near,hit,speed,into,own,dt)
+      j=met.j;free=met.free
+     }
+     if(!hit.timber&&!hit.column)globalThis.collapse?.ram(q,hit.x,hit.y,hit.z,-nx,-ny,speed,spec.mass)
     }
     shove(q,nx,ny,j,hit.x,hit.y,hit.z,hit.rig?.6:.45)
     const dv=j/spec.mass
@@ -827,6 +1062,16 @@ const buggy=(()=>{
   if(dt<.5&&d>lens.d)d=lens.d+(d-lens.d)*(1-Math.exp(-dt*5))
   lens.d=d;lens.seen=now
   return Math.min(k,d/length)
+ }
+ // Vehicles near loose pieces, driven or parked.
+ const movers=()=>contacts?others(null).filter(q=>!q.rover.sub).map(q=>({hull:hullOf(q,q.rover,0),velocity:[q.east,q.north],speed:q.v})).filter(c=>c.hull):[]
+ // What a driver, or anything that steers for one, can ask of this vehicle.
+ function limits(q){
+  const spec=specs[q.rover?.kind]
+  if(!spec?.grip)return
+  const grip=spec.grip*weight()*(typeof crumple==='undefined'?1:crumple.wheels(q.rover)/4),sport=q.rover.roadster
+  return {grip,accel:Math.min(spec.ease,grip),brake:.94*grip,top:spec.cruise,wrecked:!!q.rover.wreck?.dead,
+   turnRadius:v=>Math.max(wheelbase/Math.tan(sport?.66/(1+v*.041):.53/(1+v*.047)),v*v/grip)}
  }
  // Timber and animals ask for vehicles in the same form as each other.
  function bodies(near){
@@ -904,8 +1149,13 @@ const buggy=(()=>{
    if(lean(q,b,slip*hold,centre-.1))return true
   }
   if(!b.contacts){b.tipping=0;return false}
-  const {cf,cr,sr}=frame(b)
-  if(airborne&&Math.abs(b.pitch)>2){topple(q,b);return true}
+  const {cf,cr,sr}=frame(b),g=weight()
+  // Coming down on the nose, the tail or one edge is a crash, not a landing.
+  if(airborne){
+   const h=b.h,along=(h[0]+h[1]-h[2]-h[3])/(2*wheelbase),across=(h[1]+h[3]-h[0]-h[2])/(2*track)
+   const p=Math.atan(b.pitch)-Math.atan(limit(along,-1.2,1.2)),r=Math.atan(b.roll)-Math.atan(limit(across,-1.2,1.2))
+   if(Math.abs(p)>.62||Math.abs(r)>.7){topple(q,b);return true}
+  }
   // Weigh gravity against the turn, so a fast banked curve stays planted.
   const side=-g*sr*cf-corner*cr,down=g*cr*cf-corner*sr
   const over=Math.abs(sr)>.768&&Math.abs(side)*centre>down*armHalf&&side*sr<0
@@ -1141,7 +1391,7 @@ const buggy=(()=>{
   const water=m.waterDepth(x+a,y+c)>.14,plane=water?limit(q.v/12,0,1):0
   const support=line+(water?.054*plane+.022*Math.sin((q.time||0)*4):.22)
   const grade=limit((line-z)/Math.max(.05,q.v*dt),-.55,.55)
-  b.vz-=g*dt
+  b.vz-=weight()*dt
   const roof=m.ceiling(x+a,y+c,Math.max(line,b.z))-1.95
   b.z=Math.min(roof,b.z+b.vz*dt)
   if(b.z>=roof)b.vz=Math.min(0,b.vz)
@@ -1181,35 +1431,52 @@ const buggy=(()=>{
    along=forward
   }
   const speed=Math.abs(along),load=rig?Math.min(1,b.load):b.contacts*.25
+  const spec=specs[b.kind],g=weight(),hurt=b.wreck,rolling=hurt?crumple.wheels(b)/4:1
+  // Everything a tyre does has to fit inside its grip: pulling, braking and
+  // cornering share one budget, and it shrinks with the weight on the wheels.
+  // Grapple suspension claws at the ground, so it still climbs mountainsides.
+  const hold=spec.grip*g*rolling*(b.grapple?1.8:1)
+  b.gas=gas;b.before=[q.east,q.north,b.vz]
   b.steer=damp(b.steer,steering*(sport?.66/(1+speed*.041):.53/(1+speed*.047)),sport?17:9,dt)
   const brake=gas*along<0
   b.braking=brake||hand
-  const acceleration=gas*(b.tractor?(brake?12:6):sport?(brake?34:gas<0?11:boost?34:19):(brake?23:gas<0?8:boost?23:13))-(rig?0:g*b.pitch)
-  const drag=(b.tractor?(b.plow?1.18+(b.strain||0):.47):.00245*speed+.035)*along+(hand?8:gas?0:1.7)*limit(along*2,-1,1)
-  const force=(acceleration-drag)*load
-  // Bound powered acceleration without deleting downhill or airborne momentum.
-  const dv=rig?limit(force*dt,Math.min(0,-13-along),Math.max(0,94-along)):
-   limit(along+force*dt,-13,94)-along
+  // The motors pull with their full force only at low speed. Power sets the
+  // rest. On a slope the throttle first carries the weight up the hill.
+  const uphill=g*(rig?rig.sf:b.pitch)*Math.sign(gas)
+  const reach=gas<0?8:boost?spec.top:spec.cruise
+  let pull=gas?Math.min(boost?hold:spec.ease+Math.max(0,uphill),spec.power*(boost?1:.62)/(spec.mass*Math.max(3,speed)),hold):0
+  pull*=limit((reach-speed)/3,0,1)*Math.abs(gas)
+  if(hurt?.dead)pull=0
+  const acceleration=(brake?gas*hold*.94:Math.sign(gas)*pull)-(rig?0:g*b.pitch)
+  // Rolling resistance and motor braking, the tools in the soil, bare hubs,
+  // then the air, which counts from motorway speed.
+  const stop=(hand?hold*.72:gas?.15:hurt?.dead?.5:1.35)+(1-rolling)*g*.55
+  const drag=(b.tractor?b.plow?1.18+(b.strain||0):.05:0)*along+stop*limit(along*2,-1,1)
+  const force=limit(acceleration-drag,-hold,hold)*load
+  const dv=limit(along+force*dt-(sport?.0003:.0005)*speed*along*dt,-94,94)-along
   along+=dv
   // The handbrake unloads the rear axle. Preserve lateral velocity in
   // world space while the front tyres turn in, then progressively grip.
   const skid=hand?smooth(5,15,speed):0
-  const maxTurn=sport?2.12:1.54
+  // No car can turn faster than its tyres can push it round.
+  const maxTurn=Math.min(sport?2.12:1.54,1.04*hold/Math.max(1,speed))
   const turn=limit(Math.tan(b.steer)*along/wheelbase,-maxTurn,maxTurn)*(1+.51*skid)
-  b.yawRate=damp(b.yawRate,turn*load,load?(sport?15:7):1.7,dt)
+  b.yawRate=damp(b.yawRate,turn*load,load?(sport?15:7):.08,dt)
   const heading=b.heading
   b.heading+=b.yawRate*dt
   const grip=(sport?1.65:1)*(1-.91*skid)*(rig?b.load:load)
   if(rig){
    // Tyre impulses act in the sloped chassis plane. Keep the third
    // velocity component across takeoff, bank transitions and landing.
-   const side=damp(lateral,0,8.5*grip,dt)-lateral
+   // Past the limit the tyres slide, and a sliding tyre holds less.
+   const most=hold*rig.nz*b.load*dt*Math.sqrt(Math.max(.1,1-(force/Math.max(.01,hold*load))**2*.8))*(Math.abs(lateral)>3.5?.78:1.06)
+   const side=limit(damp(lateral,0,8.5*grip,dt)-lateral,-most,most)
    const forward=dv*rig.cf-side*rig.sf*rig.sr,right=side*rig.cr
    q.east+=forward*sin+right*cos;q.north+=forward*cos-right*sin
    b.vz+=dv*rig.sf+side*rig.cf*rig.sr-g*dt
    lateral+=side
   }else{
-   lateral=damp(lateral,0,8.5*grip,dt)-9.81*b.roll*dt*load
+   lateral+=limit(damp(lateral,0,8.5*grip,dt)-lateral,-hold*load*dt,hold*load*dt)-g*b.roll*dt*load
    if(load&&!gas&&(hand&&Math.abs(along)<.7&&Math.abs(lateral)<.65||q.v<.12&&Math.abs(b.pitch)<.55&&Math.abs(b.roll)<.55))along=lateral=0
    q.east=along*sin+lateral*cos;q.north=along*cos-lateral*sin
   }
@@ -1233,7 +1500,9 @@ const buggy=(()=>{
   const [ex,ny,d]=surfaceDelta(q,q.ship.lat,q.ship.lon)
   if(d<6&&dx*ex+dy*ny>0){dx=dy=0}
   const ahead=m.terrainLevel(x+dx,y+dy)
-  if(ahead>b.z+1.02+(rig?Math.max(0,b.vz)*dt:0)||m.ceiling(x+dx,y+dy,Math.max(ahead,b.z))<b.z+1.88){dx=dy=0}
+  // The belly slides over a block that the wheels have already passed.
+  const belly=Math.max(ahead,b.z,m.footing(x+dx,y+dy,b.z+1.05))
+  if(ahead>b.z+1.02+(rig?Math.max(0,b.vz)*dt:0)||m.ceiling(x+dx,y+dy,belly)<belly+1.88-Math.min(.6,belly-b.z)){dx=dy=0}
   const wet=m.waterDepth(x+dx,y+dy)
   if(wet>.8&&b.z<ahead+.8&&q.jump<.35&&wet>m.waterDepth(x,y)){dx=dy=0}
   q.east=dx/dt;q.north=dy/dt;q.v=Math.hypot(q.east,q.north)
@@ -1247,7 +1516,9 @@ const buggy=(()=>{
     survey(q,b,m,rig,dt)
    }
    const airborne=!b.contacts,slip=lateral
+   b.thud=0;b.aloft=airborne?.35:Math.max(0,(b.aloft||0)-dt)
    springs(q,b,rig,force,along*b.yawRate,dt)
+   if(b.thud>5)landing(q,b,b.thud,b.aloft>0)
    if(upset(q,b,slip,airborne,along*b.yawRate,dt))return overturned(q,b,dt,input)
    if(resting)q.east=q.north=0
    q.v=resting?0:Math.hypot(q.east,q.north,b.vz)
@@ -1294,5 +1565,5 @@ const buggy=(()=>{
   pilot[25]=b.roadster||b.toppled?b.rollAngle:0
   pilot[26]=b.roadster?b.pitchAngle:0
  }
- return {bodies,sight,obstruct,block,hull:hullOf,toggle,drive,nearby,board,coast,blast,displayFleet,snapshot,validate,restore,label,pose,setGrapple,plow,guide,levelCard,levelPad,levelKey,matchGround,nudgeHeight}
+ return {movers,limits,trunkHold,specs,bodies,sight,obstruct,block,hull:hullOf,toggle,drive,nearby,board,coast,blast,displayFleet,snapshot,validate,restore,label,pose,setGrapple,plow,guide,levelCard,levelPad,levelKey,matchGround,nudgeHeight}
 })()

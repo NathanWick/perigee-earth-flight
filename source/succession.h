@@ -2,12 +2,9 @@
 // The procedural site and its mature size never change. Fire restarts
 // succession locally, while felled/cleared sites stay in the build journal.
 namespace succession {
-constexpr float year=365.2425f;
-float phase(float elapsed,float period){
- float cycles=elapsed/period;
- return cycles-fl(cycles);
-}
-float lifetime(U k){return 78+55*rand1(k+814);}
+using ages::year;
+using ages::phase;
+float lifetime(U k){return ages::life(ages::Tree,k);}
 API(treeAge) float age(U k,float x,float y){
  float years=lifetime(k);
  float days=regions::sinceFire(x,y);
@@ -29,7 +26,7 @@ API(treeGrowth) float treeScale(U k,float x,float y){
  return (.103f+.897f*sm(0,14+9*rand1(k+702),a))*(1-.58f*sm(life-3,life,a));
 }
 float plantAge(U k,float x,float y,int layer){
- float period=layer?(3+12*rand1(k+47))*year:60+260*rand1(k+47);
+ float period=ages::life(layer?ages::Shrub:ages::Grass,k)*year;
  float fire=regions::sinceFire(x,y);
  float days=fire<0?regions::day+period*rand1(k+601):fire-(layer?45:6)*(1+2*rand1(k+92));
  return days<0?-1:phase(days,period);

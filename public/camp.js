@@ -1166,6 +1166,59 @@ const fieldcraft=(()=>{
   }
   return list
  }
+ // Felled trees still in one piece, branches on or off.
+ function fallenTrunks(x,y,range){
+  const list=[]
+  for(const t of fallen.values()){
+   if(t.stage>=3&&t.placed||t.loose||s.time<(landing.get(t.key)??-1))continue
+   if(Math.hypot(t.x-x,t.y-y)>t.h+range)continue
+   list.push({key:t.key,pose:trunkPose(t)})
+  }
+  return list
+ }
+ // A vehicle runs into a standing tree. It shakes, or it goes over with the
+ // same journal entry and the same fall as under the axe. Returns its key.
+ // A felled tree is part of the saved world. Vehicles only shake trees until
+ // Nathan has said that their felled trees may be saved too.
+ const vehiclesFell=false
+ const rammed=new Map()
+ function ramTree(o,u,v,down,speed){
+  down&&=vehiclesFell
+  if(!m||s.body!==(globalThis.groundId||0))return
+  const key=point(o.x,o.y),dir=Math.atan2(v,u)
+  if(!down&&s.time-(rammed.get(key)??-9)<.7)return
+  // Look at the trunk from a little way off, on whichever side is clear.
+  const saved=Array.from(c.slice(162,169));let t
+  for(const turn of [0,1.6,-1.6,3.1]){
+   const a=dir+turn,x=o.x-1.4*Math.cos(a),y=o.y-1.4*Math.sin(a)
+   if(m.findTree(x,y,Math.atan2(o.x-x,o.y-y),o.z,+festive)&&point(c[162],c[163])===key){
+    t={key,x:c[162],y:c[163],h:c[164],lo:c[165],hi:c[166]};break
+   }
+  }
+  c.set(saved,162)
+  if(!t)return
+  if(rammed.size>200)rammed.clear()
+  rammed.set(key,s.time)
+  continueFall()
+  if(!down){
+   action={...t,start:s.time,mode:1,angle:dir,n:0}
+   return
+  }
+  // It falls onward and to the side with more room, off the road ahead.
+  let best=dir,reach=-1
+  for(const delta of [.55,-.55,.95,-.95,.2,1.4,-1.4]){
+   const a=dir+delta;let r=1
+   for(;r<t.h;r+=1.3){
+    const x=t.x+r*Math.cos(a),y=t.y+r*Math.sin(a)
+    if(m.elevation(x,y)>o.z+1.05||m.covered(x,y,o.z+.83))break
+   }
+   if(r>reach){reach=r;best=a}
+  }
+  if(!fellWhole({...t,angle:best},.34,undefined,s.time))return
+  action={...t,start:s.time,mode:2,angle:best,n:0}
+  if(tree?.key===key)tree=null
+  return key
+ }
  function looseTimber(t){
   if(!dynamics||scope()||t.group||t.item||t.hinge||t.control||t.rig||t.board||t.stock||!t.placed||t.stage!==3)return false
   const p=t.pose,axis=geo.unit(geo.span(p))
@@ -1199,6 +1252,8 @@ const fieldcraft=(()=>{
   if(!dynamics)return
   // Recheck a stopped log if the obstacle holding it is actually removed.
   if(op===234&&z[0]===8||op===235&&z[0]===7){
+   const spot=!z[1]&&m.gardenSpot?new Float32Array(m.memory.buffer,m.gardenSpot(x,y),3):[0]
+   if(spot[0]){const [,a,b]=spot;return ()=>dynamics.nearby(a,b,3)}
    const size=z[1]?9:3
    return ()=>dynamics.nearby((x+.5)*size,(y+.5)*size,size/2+1.5)
   }
@@ -7543,7 +7598,7 @@ const fieldcraft=(()=>{
    if(!name)return 'Pickaxe · Aim at rock, soil or a seam'
    if(name==='Timber'||name==='Built surface')return name
    return name+' · '+(goods.pick||unlimited()?(pad.using?pad.legend('RT'):'Click or X')+(['Grass','Sand','Soil','Snow','Clay'].includes(name)?' to dig':' to mine'):'Craft pickaxe in backpack')
-  },get stacking(){return !!preview?.stack},get canDrive(){return !!preview?.drivable},chooseDriven,get canStack(){return canStack()},get canCopyOne(){return canCopyOne()},get canOpenWall(){return axeOut()&&!!wallChoices(focus).length},woodStep,hullTimber,looseTimber,driveOver,strikeTimber,unseat:hull=>dynamics?.unseat(hull),columns:(x,y,r)=>dynamics?.columns(x,y,r,m)||[],timberRay:(p,from,ray,pad)=>timberRayHit(geo,p,from,ray,pad),timberBounds:p=>geo.bounds(p),wakeGround:(x,y,r=3)=>dynamics?.nearby(x,y,r),get wallMove(){return !!moving},get postLocked(){return !!postLock},get stackable(){return !!preview?.course},get moveGroupSize(){return moveGroupSize()},get canMove(){return !!haul||!!carrying()||focus?.stage===3||haulable(focus)},get liftable(){return haul||carrying()||!haulable(focus)?'':'Felled tree'},get hauling(){return !!haul},haulHands,ignite,removeTarget,get removing(){return removing()},padMove,padBuild,cycleSnap,get canNudge(){return !carrying()&&focus?.stage===3&&!focus.loose&&!focus.board&&!sitting},get binding(){return binding()},bindingChanged,
+  },get stacking(){return !!preview?.stack},get canDrive(){return !!preview?.drivable},chooseDriven,get canStack(){return canStack()},get canCopyOne(){return canCopyOne()},get canOpenWall(){return axeOut()&&!!wallChoices(focus).length},woodStep,hullTimber,fallenTrunks,ramTree,looseTimber,driveOver,strikeTimber,unseat:hull=>dynamics?.unseat(hull),columns:(x,y,r)=>dynamics?.columns(x,y,r,m)||[],timberRay:(p,from,ray,pad)=>timberRayHit(geo,p,from,ray,pad),timberBounds:p=>geo.bounds(p),wakeGround:(x,y,r=3)=>dynamics?.nearby(x,y,r),get wallMove(){return !!moving},get postLocked(){return !!postLock},get stackable(){return !!preview?.course},get moveGroupSize(){return moveGroupSize()},get canMove(){return !!haul||!!carrying()||focus?.stage===3||haulable(focus)},get liftable(){return haul||carrying()||!haulable(focus)?'':'Felled tree'},get hauling(){return !!haul},haulHands,ignite,removeTarget,get removing(){return removing()},padMove,padBuild,cycleSnap,get canNudge(){return !carrying()&&focus?.stage===3&&!focus.loose&&!focus.board&&!sitting},get binding(){return binding()},bindingChanged,
   get night(){return night},
   // Settled pieces that players built, for the village to make room for.
   standingTimber(west,south,east,north){

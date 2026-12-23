@@ -1,6 +1,12 @@
 # No Man’s Craft
 
-## Start here · Build 283
+## Start here · Build 286
+
+- Garden bushes at Pinecrest and in the zoo are ordinary brush. `garden` in `source/rooms.h` gives each a fixed number, and the number a brush address (cells -14..13, -19..-1 of layer 0) under the village, where nothing grows wild. Clearing one saves the same entry as a wild bush. Never renumber them, and add new ones at the end.
+- `woodland::gardenNear` lists the ones still standing for the axe, the laser and `fireFuel`. An address is not a place here: use `forge.brushSpot(i,j,layer)`. Zoo plants stand on a building, so they can be cut but do not burn.
+- `garden::stamp` and `tracks::dirty|=4` redraw the Village batch and the shadows after a cut. Run `node source/test-garden-shrubs.mjs`.
+
+## Build 283
 
 - Bikini Atoll is a real place in the ocean at 11.6° N, 165.4° E, reached from Travel, the map's places and God mode (`civic.places`). `source/atoll.h` is its ground, one signed distance used by `land`, the terrain, the sea colour and `ocean::depth`. The fleet lies 2 km off the beach post, not at the real distance, so it can be watched.
 - `source/fleet.h` owns the ships, waves and sinking as pure functions of one clock, `fleetClock(seconds, volumes)`. Negative is calm. Pictures, decks underfoot and the water line all read it. Coordinates there are so large that floats step by 2 m: subtract the anchorage in double first and build models with `Placed`.
@@ -18,6 +24,16 @@
 - A radius now means the same everywhere, so a trench or a bore is twice the radius wide (at most 10 m for a bore, and for a trench in a shared world). Both also take 0.5 and 1.5 m, and a trench 2.5 m, for odd widths. Saved entries did not change.
 - God mode keeps its chosen size across tools too. `step()` applies the limits of the current tool. River stays thin only while the size is automatic.
 - Direction arrows are drawn by `arrow` in `public/instruments.js`, spaced by the test in `drawPlan`.
+
+## Everything ages by the date
+
+- `source/ages.h` is the one table for how things age: grass, shrubs, trees, stone, timber, painted wood, road surface and road paint. A row holds the lifetime, whether the kind renews or ends, when its shape starts to go, and what its surface turns into. A new kind that ages is a new row.
+- A state follows from the kind, a stable number, the day it began and `regions::day`. Nothing is stepped, stored or saved, so ten years cost the same as one frame. Never keep an age anywhere.
+- Lasting things show a new date once a month (`ages::shown`), so running time fast does not rebuild towns every day. Living things use the exact day, through `succession.h`, which reads its lifetimes from the table.
+- Everything here began on world day 0. Shared worlds stay on day 0 and look new. Timber placed by players has no recorded day, so it keeps its colour.
+- A rock's worn size is set in `patchAt`, so drawing, contact, cutting and lifting agree. A road's deck, grade and collision never change: only its slabs break up, and the ground and grass (`ages::reclaimed`) come through.
+- Wrap timber models in `ages::Wearing` to colour them. Outside a scope wood keeps the colour it was given.
+- Run `node source/test-ages.mjs`.
 
 ## Build 276
 
@@ -59,6 +75,13 @@
 - `node source/test-journeys.mjs [vehicles|tour|saddle|water|control|npc]` drives them all through the real physics.
 - `lengthwise` in bodies.js turns rails that are stored on edge. Without it they were invisible walls up to 10 m long.
 
+## The ship flies itself
+
+- `public/ship-trips.js` flies the ship to a latitude and longitude. The trip is `s.scenic`, stepped at the top of `advance` like `duskCruise`, so the cabin stays open (`s.homing` would lock it). It is never saved.
+- It is a great circle, climbed and descended on a logarithmic curve. Ground speed follows height, so a point below always passes at `pace` (.005 rad/s, Nathan wants the view slow). Longer trips fly higher, up to 7,000 km, so most take six to twelve minutes.
+- Thrust at the helm, Hover, Coast or any other flight command ends it. Looking about does not. `t.armed` ignores the button that chose the place until it is let go.
+- The dial, the card and the map buttons are in `trip-guide.js` (`openShip`, `fly`, `offer`). Test: `node source/test-ship-trips.mjs`.
+
 ## Long-range rifle
 
 - `public/marksman.js` flies each round (700 m/s, drag, gravity, 100 m zero) in 1/120 s steps. `trail.js` supplies the world: `shotStep` tests one straight piece against bodies, then cover, and `shotEnd` applies the result. The first 0.08 s resolves with the trigger, so close shots stay instant. The marks in the sight come from the same integrator, so change the constants in one place only.
@@ -80,7 +103,7 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 
 ## Inside the ship
 
-- `public/ship-interior.js` is the furnished cabin: one static mesh built in code, its own WebGL layer, and the solid shapes in `solids`. `public/cabin.js` walks, looks and picks the camera. Move furniture in both `build` and `solids`. Panes are holes in the mesh, so the ordinary world pass shows through them. `skin` is a second hull seen only by the Sun's shadow map. It stops light leaking through joints, so open it wherever you add a window.
+- `public/ship-interior.js` is the furnished cabin: one static mesh built in code, its own WebGL layer, and the solid shapes in `solids`. `public/cabin.js` walks, looks and picks the camera. The room has the plan and section of `hull.bin`, about 2.2 times the size: `canopy` and `bubble` are the glass over the middle, `barrel` the two engine nacelles, with the engine spheres aft. Change those tables and the walls, the windows, `clear` and `hollow` follow. The nose, wings and fins seen through the glass are part of this mesh (paint `hull`), not the flying model. Move furniture in both `build` and `solids`. Panes are holes in the mesh, so the ordinary world pass shows through them. `skin` is a second hull seen only by the Sun's shadow map. It stops light leaking through joints. `sheet` and `porthole` add to it by themselves.
 - No WebGL 2, or software graphics unless `perigee.surface` is `gpu`, keeps the older flat drawing (`flat`) with its own walls and furniture. Test it by making `shipInterior.ready` return false.
 - Third person: `alpine.cabinCrew` has the engine draw the player alone, and the cabin stands that picture on the deck with real depth. The chase camera leads to third person inside and back, and pilot view to first person.
 - High up, `camera` trims the cabin nose down so the edge of the world crosses the front glass. Only this view turns, never the flight.
@@ -180,6 +203,15 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 ## Always-on frame rate
 
 - `public/fps-counter.js` is the small number above the map. It counts drawn scenes in `reportFrame` and in God mode, and changes one text node at most twice a second. Keep readings, graphs and causes out of it: those belong to F3 and the diagnostics tool. It sits in the 16 px margin, is firm in `public/hud-room.js`, and `dockMap` in `public/chart.js` skips it so the map stays put. Run `node source/test-fps-counter.mjs`.
+## God mode: no cuts, dropped disasters and living hands
+
+- Nothing may cut. `sceneVeil.take()` (`public/scene-veil.js`) keeps the last picture on top and dissolves it. Call it just before anything that changes the view at once: `enter`, `finish` and `visit` in `god.js` do. WebGL canvases are empty once shown, so it copies them in the task that drew them. `sceneLayers()` in `flight.js` lists what makes up the picture, and the fix desk's picture uses it too.
+- `horizon()` in `flight.js` puts a plain sky beneath the surface until the globe has its first picture, then fades it. Never draw that placeholder on `#space`: it lies above the surface and hides it.
+- In the air above 100 m, `enter` calls `stay`: the survey's target goes where the middle of the view meets the ground, so its eye lands on the player's. `perch` holds back the ridge margin of `surveyView` until the view moves, and `between` glides both ways.
+- `showHands` passes `form` to `divine.draw`: 0 is the player's own hands, 1 the god's. It only runs in between when the player's hands were in view (`own`). `omen` holds the signs the hands make after about seven idle seconds, and none with reduced motion. The nails are part of the mesh (`talon` in `source/divine-hand.mjs`).
+- Drag and drop: `load` in `god.js` starts from any icon in `#eventTiles`, `#eventIcon` or `#eventWatch`, casts at `penPoint`, or adds to a plan that already exists, and leaves the picker open. A finger aims 58 px above itself. Panels fade while dragging, and dropping on the icon's own place cancels.
+- Run `node source/test-divine.mjs`, `node source/test-god-mode.mjs`, and with a local server `node source/test-god-drag-play.mjs`.
+
 ## God mode: triggers zoom, plans and the pin
 
 - L2 and R2 zoom in God mode exactly as on the map, never act. A uses the power. `button(id)` in `god.js` names the key for each on-screen button: keep it beside `padInput` and change both together.
@@ -221,7 +253,9 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 ## Build 263 · Blasts
 
 - `public/blast.js` draws nuclear bursts and asteroid impacts. `blastModel.shape` turns the age of a blast into fireball, cap, stem, dust and light, after Glasstone and Dolan. `blastPass` relights the finished scene from the fireball, bends it through the shock front, then marches the cloud in a small picture and lays it over the scene by depth. `worldEvents.blasts()` says which exist. The lowest graphics level and phones compile a lite version. If a browser refuses it, `alpine.blastVolumes` is false, the older sprites return and the console says "Blast volume".
-- A nuclear cloud lasts 95 s and an impact 60 s. The eighth cast removes the oldest landed one. From God mode the cloud thins early, so the crater shows. The fallout cloud in `atmosphere.js` hides behind a live volume and takes over from it.
+- A nuclear cloud lasts 95 s and an impact 60 s. The eighth cast removes the oldest landed one. The fallout cloud in `atmosphere.js` hides behind a live volume and takes over from it.
+- `far-effects.js` shows the same events over the globe, from about 5 km up to space, because `alpine.js` fades out by 8.2 km. Blasts use a second `blastPass` in `bare` mode (no depth texture, the globe as an analytic sphere). Fires, fireballs and incoming asteroids are points of light with a least size in pixels, and fires melt together with distance. Tornadoes and dust fronts are cards in the atmosphere sheets. `scene.js` draws blasts after the cloud sheets, and `atmosphere.js` puts smoke and storms on top of the weather, so no cloud deck hides an event from God mode.
+- The Clouds button of God mode hides weather only, never smoke, fallout, storms or dust. A new effect must be visible from both renderers: check it with `zoom.mjs` at 2, 7, 15 and 80 km.
 - `blastVolume` and `blastAir` in `source/event-view.h` drop the flat water sheet and ring and report the air and soil colour of a place.
 - `public/blast-audio.js` writes four takes (crack, roar, debris, spray) while the bomb or rock is still falling. Blasts have their own bus in `flight.js`: past the leveler, which would flatten the crack, but still under the ceiling. A close one dulls every other sound for some seconds.
 - `kick` in `world-events.js` turns only the camera. The ground wave comes first at 2,600 m/s, the front follows at 343 m/s. `instruments.quake` gives the controller the same. Soft flash and reduced motion switch both off.
@@ -875,6 +909,33 @@ Travel → Earth has eight live searches in `public/reserves.js`. These read the
 Test the browser from an isolated profile. Run `node source/test-cabin.mjs`, `node source/test-house.mjs`, `node source/test-binding.mjs`, `node source/test-timber-motion.mjs`, `node source/test-planetsurface.mjs`, `node source/test-downstream.mjs` and `node source/test-watersave.mjs`. Test shared edits with `node source/test-crew.mjs` after building. The crew API accepts 24 edits per batch.
 
 Regenerate the catchments only from the original 262,067-segment survey in `a4f8957:public/drainage.bin`. Follow the header in `source/mountain-runoff.py` and rebuild the surface module. Use `source/junctions.py` with the 2024 Census TIGER/Line Maricopa County roads ZIP for the signs. Keep the drainage table, direction bits, chart texture layout and saved reach mapping in sync.
+
+## Weight, crashes and loose parts
+
+Vehicles use real numbers: mass, power, top speed and grip are in `specs` in
+public/buggy.js. Pulling, braking and cornering share one grip budget, and
+every fall uses `physicalBodies.gravity()`. `physicalBodies.pull` scales it (1
+is real, .165 turns Earth into the Moon), so a game can choose its own. The
+Settings button Vehicle gravity uses the same value.
+
+`meet()` in buggy.js decides what happens at something fixed. `trunkHold`
+gives the strength of a trunk from the cube of its width. A vehicle that can
+break it fells the tree through `fieldcraft.ramTree`, which writes the axe's own
+record and plays the axe's own fall. `vehiclesFell` in camp.js holds this back
+until Nathan agrees to save those trees; until then they only shake. Anything stronger folds the bodywork over
+a few hundredths of a second. `fells` in a spec multiplies the reach of a
+machine such as the tractor. A new vehicle, a motorcycle for example, needs
+only its own spec.
+
+public/crumple.js holds the dents: a coarse cage around the body whose points
+get pushed in. source/crumple.h moves every panel with the cage and leaves out
+parts that broke off. `dentCage` has slot 0 for the driven vehicle and one per
+parked row. Damage lasts for the session and is not in the save format.
+
+public/pieces.js is the general way to turn one thing into several: `split` and
+`launch` give a parent's motion to free bodies, and `born` turns a piece into
+another actor once it lies still. source/pieces.h draws them. Add a shape to
+both files. source/test-crashes.mjs holds the real-world limits.
 
 ## Run locally
 

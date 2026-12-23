@@ -4,7 +4,7 @@ globalThis.quickFind=(()=>{
  const box=$('quickFind'),input=$('searchInput'),list=$('findRows')
  const fold=value=>value.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()
  const aliases={
-  buggy:'vehicle truck car cybertruck',ski:'watercraft jetski',front:'tractor plow',tractor:'plow farming',takeMe:'self driving autopilot drive there destination zoo tour ride',leveler:'bulldozer dozer grader flat ground foundation level terrain',
+  buggy:'vehicle truck car cybertruck',ski:'watercraft jetski',front:'tractor plow',tractor:'plow farming',takeMe:'self driving autopilot drive there destination zoo tour ride',flyMe:'autopilot destination scenic trip around earth cabin',leveler:'bulldozer dozer grader flat ground foundation level terrain',
   left:'companion friend',right:'multiplayer online join invite',view:'camera first third person',character:'skin outfit avatar',
   sound:'volume audio mute',god:'map disasters asteroid meteor',hour:'fast forward time calendar',garden:'hoe plant farm crops seeds soil wetness',
   options:'preferences',fps:'performance frames',craft:'build workbench crafting',down:'spaceship',sprint:'run speed',
