@@ -20,6 +20,12 @@ config.d1_databases = [{
   database_id: id,
   migrations_dir: "../../drizzle",
 }];
+// Where fix requests from the game are delivered. The address is not a secret.
+// CLAUDE_FIRE_TOKEN and FIX_PASSWORD are, and stay in Cloudflare.
+config.vars = {
+  ...config.vars,
+  CLAUDE_FIRE_URL: "https://api.anthropic.com/v1/claude_code/routines/trig_01JhEqf559SD2hJ1cncsc6ug/fire",
+};
 // Keep the workers.dev address for checks. The custom domain is attached in
 // the dashboard, so a deploy still works while its DNS is pending.
 config.workers_dev = true;

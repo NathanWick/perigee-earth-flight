@@ -14,6 +14,14 @@
 - Skin tone is `pilotSkin` (0 to 6), kept in `perigee.pilotSkin` on the device, like the chosen character. It is not part of a save. It travels as sixteenths added to the style number in `pilot[40]` and in the shared kit, so older pages still read the style. `skinTone()` in `source/outfits.h` turns it into a color. Zero means light skin for the plain suit and co-op people, or an outfit's own tone.
 - `gloves()` in `camp.h` returns bare hands for the plain suit, unless hand armor is worn, and gloves for the ten outfits. Run `node source/test-figures.mjs`.
 
+## Build 237
+
+- `GET /api/version` returns the live build and its newest changelog title, read from the shell (`worker/release.js`). No database. `public/game-update.js` asks every five minutes while the page is visible, shows `#updateNotice` during play at most once an hour, and keeps `#updateButton` in the main menu until the refresh. It never reloads by itself. Call `gameUpdate.refresh()` for any other refresh.
+- `worlds.settle()` saves on this device, stops later writes, then `account.finish()` waits for the online copy. An upload cut off by a reload could still land, and the next start would then treat this device's save as an older rival and keep a spare. Solo waits at most 8 s for the network. Guests in `/world`, invited rooms and temporary worlds get a warning and a second press. Run `node source/test-game-update.mjs`.
+- `public/fix-desk.js` is the owner's fix request screen: Tell Claude on the quick wheel, a row in the main menu and F7. The controls stay hidden until the computer is linked under Dev lab. `picture()` composites the canvases in the frame it draws, and `describe()` adds the spot, view, build and recent script errors. Speech uses the browser's own recognition.
+- `worker/fixes.js` serves `/api/fix`. It stores requests in the `fix_` tables (`drizzle/0004_fix_requests.sql`, created on first use), then posts each note to the scheduled task address in `CLAUDE_FIRE_URL`. A failed delivery is retried from the game's own polling, at most once a minute. The secrets `CLAUDE_FIRE_TOKEN` and `FIX_PASSWORD` live in Cloudflare. Without both, or with a password under 12 characters, the endpoint answers 503.
+- Each request has its own key, an HMAC of its id. The link in a delivered note reads that request, and `{"action":"answer","id","key","state","text"}` replies to it. States are `working`, `question`, `live` and `closed`. Never put a link in a commit, pull request or issue. Run `node source/test-fixes.mjs`.
+
 ## Build 236
 
 - `buggy.collide` tests the whole hull. Trunks, stumps and stones are upright columns (`fieldcraft.columns`, from `contactSites`). Village and public joinery comes from the export `solidMembers`. Block walls, caves, cliffs, ore and keep walls have no member, so `probe` follows the leading edge of the hull. All of it limits inward travel only: a vehicle saved inside something can leave.

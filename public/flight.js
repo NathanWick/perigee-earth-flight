@@ -1601,7 +1601,7 @@ $('menu').addEventListener('click',e=>{
   e.preventDefault();e.stopPropagation();menu(false);return
  }
  // Pages, switches and preferences leave the player's place alone.
- if(b.dataset.page!==undefined||b.hasAttribute('aria-pressed')||b.hasAttribute('aria-checked')||b.closest('.menuTop')||
+ if(b.dataset.page!==undefined||b.hasAttribute('aria-pressed')||b.hasAttribute('aria-checked')||b.closest('.menuTop')||b.id==='updateButton'||b.id==='fixButton'||
     b.closest('#optionsPage,#pilotPage,#controlsPage,#changesPage')&&b.id!=='restart'&&b.id!=='padShip')return
  leaveOverlay()
 },true)

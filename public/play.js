@@ -240,6 +240,7 @@ const playMenu=(()=>{
    items.push({name:'World tests',icon:'lab',children:flags.filter(v=>!v.wildlife)},
     {name:'Wildlife tests',icon:'paw',children:flags.filter(v=>v.wildlife)})
    for(const b of all('#labPage .optionGrid button'))items.push(action(b,b.id==='perfToggle'?'Frame graph':b.firstChild.textContent,b.dataset.icon,true))
+   items.push(action($('fixSetup'),'Fix requests','crew'))
    items.push(action($('runTrial'),'Herd test','crew',true),action($('endTrial'),'Reset tests','minus',true))
    itemDial.show({title:'Dev lab',items,exit,list,listName:'All controls'})
   }else if(id==='gearPage'){
