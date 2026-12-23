@@ -41,7 +41,13 @@ void roadster(const Rig &g){
  constexpr Finish paint={rgb(0xd5182f),.62f},deep={rgb(0x8d1226),.5f},carbon={rgb(0x171f28),.42f},rim={rgb(0x3b454f),.6f,.5f};
  shapeRoadster();
  const auto &k=g.k;const bool cabin=g.cabin(),fine=coach::fine;
- sportBody.draw(k,[&](int i,int)->const Finish*{return &paint;});
+ sportBody.draw(k,[&](int i,int j)->const Finish*{
+  if(i>1&&i<9&&j<3&&crumple::gone(crumple::Hood))return nullptr;
+  if(i==10&&j>3&&crumple::gone(coach::side<0?crumple::Left:crumple::Right))return nullptr;
+  return &paint;});
+ if(crumple::gone(crumple::Hood))bay(g,1.75f,1.02f,.6f,.62f);
+ for(int s=-1;s<=1;s+=2)if(crumple::gone(s<0?crumple::Left:crumple::Right)){g.box(.1f,s*.5f,.86f,.3f,.27f,.1f,cushion);g.box(-.25f,s*.5f,1.1f,.08f,.26f,.3f,cushion);g.box(.1f,s*.2f,.9f,.7f,.02f,.24f,black);}
+ const bool nose=!crumple::gone(crumple::Front);
  g.box(0,0,.56f,1.12f,1.0f,.15f,chassis);g.box(0,0,.66f,2.45f,.7f,.2f,chassis);
  well(g,1.75f,sportArch,8,.7f,1.19f,1.13f);well(g,-1.75f,sportArch,8,.7f,1.19f,1.15f);
  // Turn the edge of each arch in to meet its liner.
@@ -68,7 +74,7 @@ void roadster(const Rig &g){
   g.pair(a,b,{b.x,b.y,low},{a.x,a.y,low},{e?-1.f:1.f,0,0},e?black:paint);
  }
  // Splitter, intakes and slim lamps.
- g.box(2.5f,0,.43f,.2f,1.02f,.022f,carbon);
+ if(nose)g.box(2.5f,0,.43f,.2f,1.02f,.022f,carbon);
  g.band(2.652f,.98f,.44f,.66f,-.0f,carbon);
  g.band(2.667f,.86f,.62f,.7f,0,paint);
  for(int s=-1;s<=1;s+=2){
@@ -104,12 +110,14 @@ void roadster(const Rig &g){
  g.band(-2.642f,1.1f,.46f,.8f,.0f,deep);
  g.box(-2.6f,0,.5f,.1f,.92f,.1f,carbon);
  for(int j=-3;j<=3;j++)if(j||!fine)g.box(-2.63f,.23f*j,.47f,.11f,.012f,.1f,carbon);
+ if(!crumple::gone(crumple::Rear)){
  coach::plate(g.at(-2.2f,-1.12f,1.52f),g.at(-2.2f,1.12f,1.52f),g.at(-2.56f,1.12f,1.56f),g.at(-2.56f,-1.12f,1.56f),k.u,carbon);
  coach::plate(g.at(-2.2f,-1.12f,1.505f),g.at(-2.2f,1.12f,1.505f),g.at(-2.56f,1.12f,1.53f),g.at(-2.56f,-1.12f,1.53f),k.u*(-1.f),carbon);
  g.box(-2.565f,0,1.545f,.01f,1.12f,.018f,deep);g.box(-2.2f,0,1.512f,.01f,1.12f,.01f,carbon);
  for(int s=-1;s<=1;s+=2){
   g.box(-2.38f,s*1.13f,1.52f,.2f,.012f,.085f,paint);
   coach::brick(g.at(-2.36f,s*.62f,1.36f),k.f*.07f,k.r*.014f,k.u*.17f+k.f*-.03f,carbon);
+ }
  }
  auto nozzle=[&](V p,V out,float power){
   V ray=norm(out-k.u*.55f);

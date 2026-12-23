@@ -3,7 +3,7 @@ const key=/^[a-f0-9]{32}$/
 // The full-size city went live in build 241. Older edits decide where it
 // stands in an older room.
 const cityOpened=Date.UTC(2026,11,23,10,45)
-// The five towns, build 286. Older edits decide whether they take their first
+// The five towns, build 291. Older edits decide whether they take their first
 // site in the public world.
 const townsOpened=Date.UTC(2026,11,24,0,0)
 const response=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}})

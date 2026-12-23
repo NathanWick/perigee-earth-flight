@@ -93,7 +93,7 @@ void timber(V a,V b,float r,U bark=0x673822,float roll=0,int sides=16,bool rings
  if(disk)for(int j=0;j<2;j++){
   if(j?!capB:!capA)continue;
   float k=sat(.2f+(j?1:-1)*(.78f*dot(u,sun)+.18f*u.z));
-  for(int k0=0;k0<5;k0++)caps[j][k0]=tint(rgb(grain[k0]),k);
+  for(int k0=0;k0<5;k0++)caps[j][k0]=tint(ages::worn(rgb(grain[k0])),k);
  }
  V last=side*r;
  for(int i=1;i<=sides;i++){
@@ -102,7 +102,7 @@ void timber(V a,V b,float r,U bark=0x673822,float roll=0,int sides=16,bool rings
   // Cylindrical shading keeps the crown legible even against a wall
   // of matching logs in diffuse, overcast light.
   V outward=(last+next)*(.5f/r);
-  V tint=rgb(bark)*(.89f+.19f*outward.z+.11f*rand1(i*107+bark));
+  V tint=ages::worn(rgb(bark))*(.89f+.19f*outward.z+.11f*rand1(i*107+bark));
   if(shadowPass||dot(camera-a-last,outward)>=-guard){
    surface(a+last,a+next,b+last,tint);
    surface(b+last,a+next,b+next,tint);
@@ -110,7 +110,7 @@ void timber(V a,V b,float r,U bark=0x673822,float roll=0,int sides=16,bool rings
   for(int j=0;j<2;j++){
    if(j?!capB:!capA)continue;
    V end=j?b:a,outer=j?last:next,inner=j?next:last;
-   if(shadowPass||!rings){surface(end,end+outer,end+inner,rgb(0xdb9a58));continue;}
+   if(shadowPass||!rings){surface(end,end+outer,end+inner,ages::worn(rgb(0xdb9a58)));continue;}
    if(disk){
     V l=modelCam(end+outer),q=modelCam(end+inner);
     for(int k=0;k<5;k++){
@@ -127,8 +127,8 @@ void timber(V a,V b,float r,U bark=0x673822,float roll=0,int sides=16,bool rings
    }
    for(int k=0;k<5;k++){
     V l=end+outer*ring[k],q=end+inner*ring[k],m=end+outer*ring[k+1];
-    surface(l,q,m,rgb(grain[k]));
-    if(k<4)surface(m,q,end+inner*ring[k+1],rgb(grain[k]));
+    surface(l,q,m,ages::worn(rgb(grain[k])));
+    if(k<4)surface(m,q,end+inner*ring[k+1],ages::worn(rgb(grain[k])));
    }
   }
   last=next;
@@ -363,7 +363,7 @@ void deckPlank(V a,V b,bool preview,bool linked){
 }
 // Board faces and turned stock share the harvested bark family.
 V heartwood(U bark){
- return rgb(bark==0xcac6aa?0xe6c28b:bark==0x693c25?0xb46642:bark==0x755137?0xb98a58:0xd69a54);
+ return ages::worn(rgb(bark==0xcac6aa?0xe6c28b:bark==0x693c25?0xb46642:bark==0x755137?0xb98a58:0xd69a54));
 }
 // The two ends of a sawn spindle retain their original stations along
 // the lathe bed. A crosscut clips the profile instead of stretching it.
@@ -1518,6 +1518,7 @@ int inFront=Nothing;
 API(foreground) int foreground(){return mn(inFront,count);}
 void handGeometry(){
  Supple rig;
+ if(!guestStance)people::disguise(0);
  instrument[5]=0;pocket::clear();
  // Survey is an independent lens. Never mark the camera as a walking
  // player, which would wake wildlife and change local collision queries.

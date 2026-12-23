@@ -1,5 +1,5 @@
 // Portable products use world depth and the same lighting as timber.
-namespace woodland {void stone(V o,float size,U id,float snow);}
+namespace woodland {void stone(V o,float size,U id,float snow,float years=0,float damp=0);}
 namespace portable {
 float rows[128][10],task[5];
 int used;
@@ -16,9 +16,10 @@ void shape(int kind,bool bird,bool horns,float rock=1,U look=0,bool round=false)
    // The rock from the hillside at its own size. Boulders of the wide scatter
    // are round. The others have facets and a smaller stone beside them.
    float size=rock*.182f;
-   if(round){oval(pos(0,0,.35f*size),V{1,.74f,.61f}*size,mix(rgb(0x716e65),rgb(0xa2a191),rand1(look+55)),5);return;}
-   woodland::stone(pos(0,0,.19f*size),size,look,0);
-   woodland::stone(pos(.87f*size,0,.08f*size),size*.45f,look+9,0);
+   if(round){oval(pos(0,0,.35f*size),V{1,.74f,.61f}*size,ages::weathered(mix(rgb(0x716e65),rgb(0xa2a191),rand1(look+55)),ages::Stone,look,X,Y),5);return;}
+   const float years=ages::since(0),damp=years>0?1-dryland(X,Y):0;
+   woodland::stone(pos(0,0,.19f*size),size,look,0,years,damp);
+   woodland::stone(pos(.87f*size,0,.08f*size),size*.45f,look+9,0,years,damp);
   }else if(kind==2){
    oval(pos(0,0,.074f),{.126f,.15f,.091f},rgb(0x777e8e),6);
   }else if(kind==3||kind==9){

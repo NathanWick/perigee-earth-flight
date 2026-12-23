@@ -1,6 +1,7 @@
 // Continuous ground sampled by rendering, walking, landing and voxel foundations.
 // Absolute metre nodes avoid allocating a height field for the entire planet.
 #include "regions.h"
+#include "ages.h"
 namespace sculpt {
 struct Node{int x,y;float dz;bool used,tilled;};
 constexpr int MASK=262143;

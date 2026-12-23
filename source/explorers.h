@@ -18,6 +18,8 @@ constexpr Livery expedition[]={
 // Style 11 is a co-op player without a chosen outfit. The colours come from
 // the person drawn at the moment, so everyone in a room looks different.
 Livery guestLivery=expedition[0];
+// The skin of the character being worn, or zero. A mask keeps its own colour.
+U wornSkin=0;bool wornMask=false;
 Livery livery(int id){return id==11?guestLivery:expedition[id];}
 int styleIndex(int id){return id>=1&&id<=11?id:0;}
 // Bevelled hard-shell plates. The face normal follows the moving bone,

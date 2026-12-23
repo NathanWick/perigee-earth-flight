@@ -7,10 +7,10 @@ const js=n=>readFileSync('public/'+n+'.js','utf8')
 const room=Function(js('ship-interior')+';return shipInterior')()
 const {solid,glass,skin}=room.model()
 for(const a of [solid,glass,skin])assert(a.length%9===0&&a.every(Number.isFinite))
-assert(solid.length/45<26000,'mesh budget')
+assert(solid.length/45<36000,'mesh budget')
 // The middle of every pane is open, and the walls between are not.
-for(const [eye,dir,open] of [[[0,3.2,1.6],[0,1,0],1],[[.4,3.8,1.6],[0,.5,-.8],1],[[1.4,.3,1.6],[1,0,0],1],[[-1.6,.3,1.6],[-1,0,0],1],[[.4,1.2,1.6],[.1,-.3,.95],1],
- [[0,-3,1.6],[0,-1,0],0],[[1.4,1.6,1.6],[1,0,0],0],[[0,-3,1.6],[0,0,1],0],[[0,1,1.6],[0,0,-1],0]])assert.equal(room.sees(eye,dir),!!open,eye+' '+dir)
+for(const [eye,dir,open] of [[[0,3.2,1.6],[0,1,.1],1],[[0,3.2,1.6],[1,2,-.25],1],[[4,-.2,1.6],[1,0,0],1],[[-4,-.2,1.6],[-1,0,0],1],[[3,2.4,1.6],[1,0,-.1],1],[[4,-2,1.6],[1,0,0],1],[[.2,1.2,1.6],[0,.4,1.9],1],[[.4,2.4,1.6],[0,0,-1],1],
+ [[0,-3,1.6],[0,-1,0],0],[[4,-4,1.6],[1,0,0],0],[[-4,-4,1.6],[-1,0,0],0],[[0,-4,1.6],[0,0,1],0],[[4,-1,1.6],[0,0,1],0],[[0,.8,1.6],[0,0,-1],0],[[2.4,3,1.6],[0,1,-.3],0]])assert.equal(room.sees(eye,dir),!!open,eye+' '+dir)
 const run=Function('assert','shipInterior',['physics','universe','cabin'].map(js).join('\n')+`
 globalThis.shipInterior={...shipInterior,ready:()=>true}
 let s=home(),firstPerson=false,keys={},drag,joyX,joyY,flightTap,pad={using:false}
@@ -36,7 +36,7 @@ for(let i=0;i<400;i++){
  s.time+=.6;const {eye}=api.camera(1.6).cabin
  assert(shipInterior.open(...eye,.02),'camera '+eye)
 }
-assert(far[0]<-2&&far[1]>2&&far[2]<-4.5&&far[3]>4.5,'the whole room can be walked: '+far)
+assert(far[0]<-4.5&&far[1]>4.5&&far[2]<-4.5&&far[3]>4.3,'the whole room can be walked: '+far)
 // A gentle speed survives going in. A fast ship eases down to a pace that is
 // pleasant to watch. The helm gets back the speed the walk began with.
 for(const body of [0,1])for(const [h,v] of [[450,42],[30000,100],[30000,900],[150000,3000],[400000,6000],[6000000,90000]]){

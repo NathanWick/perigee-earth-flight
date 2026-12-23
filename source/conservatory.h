@@ -47,6 +47,21 @@ void shelters(int i,V origin,float distance){
   }
  }
 }
+// The planting of zoo house i: three bushes on each side and a small tree.
+bool planting(int i,int q,garden::Plant &t){
+ const int habitat=gardens[i]&7,s=q<4?-1:1,k=q%4;
+ if(habitat==1)return false;
+ V p={cx(i)+.5f,cy(i)+.5f,15.012f};
+ const int j=k<3?2*k:0;
+ U id=i*377+j*12+(s+1);
+ V a=p+V{s*(4.32f+.45f*sin1(float(id))),3.75f-j*1.78f,0};
+ if(stalls[i])a.x=p.x+5.04f*s;
+ float r=stalls[i]?.31f:.38f+.54f*rand1(id);
+ if(k==3){a=p+V{4.32f*s,4,.05f};}
+ if(!framewood::solid(a.x,a.y,14.94f))return false;
+ t={k==3?a+V{-.53f*s,0,2.3f}:a,k==3?.94f:r,k==3?i:j,garden::manor+8*i+q};
+ return true;
+}
 void galleries(){
  if(!open()||sq(X-280)+sq(Y)>sq(470)||h>340)return;
  for(int i=0;i<houses&&count<CAP-49000;i++){
@@ -80,6 +95,7 @@ void galleries(){
     if(!framewood::solid(a.x,a.y,14.94f))continue;
     float r=stalls[i]?.31f:.38f+.54f*rand1(id);
     if(j%2||sand)oval(a,{r,r*.84f,r*.77f},rgb(sand?0xb76d47:0x737165),6);
+    else if(garden::gone(garden::manor+8*i+(s>0?4:0)+j/2))continue;
     else rooms::shrub(a,r,j);
     if(d<38&&habitat==7)for(int k=0;k<4;k++){
      V b=a+V{-.62f*s,.17f*k-.28f,.23f+.12f*sin1(k)};
@@ -92,7 +108,7 @@ void galleries(){
     }
    }
    V a=p+V{4.32f*s,4,.05f};
-   if(framewood::solid(a.x,a.y,14.94f)){
+   if(framewood::solid(a.x,a.y,14.94f)&&(sand||!garden::gone(garden::manor+8*i+(s>0?7:3)))){
     V b=a+V{-.53f*s,0,2.3f};
     rod(a,b,.22f,.11f,rgb(0x70432a),7);
     rod(b,b+V{-1.9f*s,0,.44f},.125f,.06f,rgb(0x70432a),6);

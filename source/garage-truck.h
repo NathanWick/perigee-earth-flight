@@ -19,34 +19,45 @@ void truck(const Rig &g){
  constexpr float cuts[]={2.7f,2.55f,2.17f,1.33f,.95f,.02f,-.95f,-1.33f,-2.17f,-2.55f,-2.7f};
  for(int i=0;i<10;i++){
   float a=cuts[i],b=cuts[i+1];
-  g.pair(low(a),low(b),belt(b),belt(a),{0,1,0},skin,i==4||i==5?2:1);
+  const bool door=i==4||i==5;
+  g.skip=door&&crumple::gone(crumple::Left)?crumple::gone(crumple::Right)?2:-1:door&&crumple::gone(crumple::Right)?1:0;
+  g.pair(low(a),low(b),belt(b),belt(a),{0,1,0},skin,door?2:1);
+  g.skip=0;
  }
  auto upper=[&](float a,float b,V p,V q,const Finish &m,int n){g.pair(belt(a),belt(b),q,p,{0,1,.3f},m,n);};
  upper(2.7f,1.56f,roof(2.7f),roof(1.56f),fold,3);
  auto sill=[&](float x){return V{x,1.018f,mix(1.585f,1.648f,(x+1.04f)/2.6f)};};
  upper(1.56f,-1.04f,roof(1.56f),sill(-1.04f),skin,4);
  g.pair(belt(-1.04f),belt(-2.7f),roof(-2.7f),roof(-1.04f),{0,1,.3f},fold,3);
+ for(int s=-1;s<=1;s+=2)if(crumple::gone(s<0?crumple::Left:crumple::Right)){
+  // Behind a lost door: the seat and the far side of the cabin.
+  g.box(0,s*.62f,.92f,.92f,.33f,.03f,trim);g.box(-.35f,s*.55f,1.1f,.27f,.25f,.1f,cushion);g.box(-.62f,s*.55f,1.4f,.07f,.24f,.3f,cushion);g.box(0,s*.28f,1.05f,.9f,.02f,.38f,black);
+ }
+ const bool nose=!crumple::gone(crumple::Front),tailed=!crumple::gone(crumple::Rear);
  // Nose, light blade, bumper and lamps.
  g.band(2.7f,1.01f,1.02f,1.31f,.0f,skin);
  g.band(2.7f,1.01f,1.31f,1.405f,-.01f,black);
- if(!cabin)g.box(2.7f,0,1.372f,.018f,.965f,.0135f,white);
- g.box(2.62f,0,.83f,.13f,1.0f,.19f,plastic);
- g.box(2.7f,0,.7f,.05f,.72f,.085f,dark);
- for(int s=-1;s<=1;s+=2){
+ if(!cabin&&nose)g.box(2.7f,0,1.372f,.018f,.965f,.0135f,white);
+ if(nose){g.box(2.62f,0,.83f,.13f,1.0f,.19f,plastic);g.box(2.7f,0,.7f,.05f,.72f,.085f,dark);}
+ else g.box(2.52f,0,.86f,.05f,.86f,.07f,steel);
+ if(nose)for(int s=-1;s<=1;s+=2){
   g.box(2.735f,s*.78f,.93f,.02f,.17f,.043f,black);
   g.box(2.75f,s*.78f,.93f,.012f,.13f,.022f,white);
   if(fine)g.box(2.757f,s*.4f,.72f,.018f,.04f,.05f,coil);
  }
- g.deck(1.56f,cabin?1.5f:1.655f,.972f,2.7f,1.405f,.985f,fold,4);
+ if(crumple::gone(crumple::Hood))bay(g,2.12f,1.36f,.55f,.94f);
+ else g.deck(1.56f,cabin?1.5f:1.655f,.972f,2.7f,1.405f,.985f,fold,4);
  // Tail. The gate turns about the bed sill and carries its light blade.
  V hinge=g.at(-2.64f,0,1.02f);
  float c=cos1(lid*1.571f),q=sin1(lid*1.571f);
  V back=g.k.f*c+g.k.u*q,rise=g.k.u*c-g.k.f*q;
+ if(tailed){
  coach::brick(hinge+rise*.265f,back*.034f,g.k.r*.87f,rise*.265f,skin);
  coach::brick(hinge+rise*.475f-back*.036f,back*.012f,g.k.r*.87f,rise*.042f,black);
  coach::brick(hinge+rise*.478f-back*.046f,back*.012f,g.k.r*.865f,rise*.016f,g.tail);
  if(fine)coach::brick(hinge+rise*.31f-back*.036f,back*.008f,g.k.r*.13f,rise*.012f,dark);
  g.box(-2.65f,0,.81f,.1f,1.0f,.18f,plastic);
+ }
  g.box(-2.755f,0,.87f,.012f,.17f,.055f,fold);
  for(int s=-1;s<=1;s+=2){
   g.box(-2.66f,s*.935f,1.28f,.035f,.066f,.26f,skin);

@@ -14,6 +14,7 @@ constexpr Finish black={rgb(0x141d27),.16f},rubber={rgb(0x1c2229)},chassis={rgb(
 // Everything an individual vehicle needs to draw itself.
 struct Rig {
  coach::Frame k;V f0,r0,up;const float *pilot;Finish tail;
+ mutable int skip=0; // the side whose door has come off
  V at(float x,float y,float z)const{return k.at(x,y,z);}
  bool cabin()const{return !pilot[4];}
  void box(float x,float y,float z,float l,float w,float h,const Finish &c)const{coach::brick(at(x,y,z),k.f*l,k.r*w,k.u*h,c);}
@@ -21,6 +22,7 @@ struct Rig {
  // One panel on each side. Points are given for the right-hand side.
  void pair(V a,V b,V c,V d,V out,const Finish &m,int strips=1)const{
   for(int s=-1;s<=1;s+=2){
+   if(s==skip||skip==2)continue;
    auto p=[&](V q){return at(q.x,q.y*s,q.z);};
    coach::plate(p(a),p(b),p(c),p(d),k.turn({out.x,out.y*s,out.z}),m,strips);
   }
@@ -34,7 +36,11 @@ struct Rig {
  }
 };
 enum Tread {Trail,Road,Farm,Steer};
+bool bareWheel=false;
 void wheel(const Rig &g,int j,Tread tread,const Finish &face,const Finish &cap){
+ if(!bareWheel&&crumple::gone(j))return;
+ // A wheel keeps its shape and moves back with the metal around it.
+ struct Stiff{const crumple::Cage *cage=crumple::active;~Stiff(){crumple::active=cage;}} stiff;
  const float *pilot=g.pilot;const auto &k=g.k;
  float s=j%2?1:-1,a=j<2?1:-1;
  // Independent struts travel along the chassis normal. The legacy
@@ -45,11 +51,14 @@ void wheel(const Rig &g,int j,Tread tread,const Finish &face,const Finish &cap){
  float steer=j<2?pilot[8]:0,extra=tread==Farm?.196f:0;
  V right=sprung?k.r:g.r0,ahead=sprung?k.f:g.f0,rise=sprung?k.u:g.up;
  V side=(right*cos1(steer)-ahead*sin1(steer))*s,d=ahead*cos1(steer)+right*sin1(steer);
+ if(crumple::active){V d=crumple::shift({a*1.75f,s*1.0f,.6f});axle=axle+k.f*(d.x*.7f)+k.r*(d.y*.7f);}
+ crumple::active=nullptr;
  axle=axle+rise*extra;
  const float radius=.518f+extra,rim=tread==Road?.352f:tread==Farm?.43f:tread==Steer?.29f:.318f;
  V hub=axle-side*.14f;
  const bool dish=tread==Farm||tread==Steer;
- if(dish){
+ if(bareWheel);
+ else if(dish){
   // Tractor axles are solid. A kingpin carries each steered wheel.
   coach::tube(g.at(a*1.75f,s*.28f,.74f),hub,.085f,.07f,dark,8,false);
   if(coach::fine&&j<2)g.pipe(hub-rise*.12f,hub+rise*.17f,.06f,dark,8);
@@ -181,11 +190,22 @@ void console(const Rig &g,int style){
   coach::brick(pivot+span*(.15f*s)-k.f*.014f,k.f*.003f,span*.02f,lift*.009f,steel);
  }
 }
+// What a lost hood leaves open: the bay, the motor and its hoses.
+void bay(const Rig &g,float x,float z,float half,float wide){
+ g.box(x,0,z-.3f,half,wide,.05f,chassis);
+ g.box(x-half,0,z-.12f,.03f,wide,.22f,black);
+ if(crumple::gone(crumple::Engine))return;
+ g.box(x-.05f,0,z-.13f,.28f,.27f,.16f,steel);g.box(x-.05f,0,z+.04f,.2f,.2f,.04f,dark);
+ g.pipe(g.at(x-.1f,-.55f,z-.15f),g.at(x-.1f,.55f,z-.15f),.1f,dark,9);
+ g.pipe(g.at(x+.2f,-.4f,z-.1f),g.at(x-.2f,.3f,z+.04f),.03f,coil,6);
+ g.pipe(g.at(x+.22f,.42f,z-.12f),g.at(x-.25f,.5f,z-.02f),.035f,rubber,6);
+}
 #include "garage-truck.h"
 #include "garage-roadster.h"
 #include "garage-tractor.h"
 #include "garage-ski.h"
 }
+#include "pieces.h"
 void buggy(V eyePoint,const float *pilot=grove::pilot){
  Supple body;supple=false;
  const float yaw=pilot[5],grade=pilot[6],bank=pilot[7];
@@ -204,6 +224,13 @@ void buggy(V eyePoint,const float *pilot=grove::pilot){
  garage::Rig rig={{origin,f,r,u},f0,r0,up,pilot,{pilot[15]?rgb(0xff3a22):rgb(0xb3211c),.3f,0,pilot[15]!=0}};
  coach::begin(origin+u*.9f,!pilot[4]);
  const int kind=int(pilot[22]);
+ // The rows of friends in a room carry no damage.
+ int slot=pilot==grove::pilot?0:pilot>=fleet.rig[0]&&pilot<fleet.rig[0]+12*27?1+int(pilot-fleet.rig[0])/27:-1;
+ struct Damage{~Damage(){crumple::active=nullptr;crumple::lost=0;}} damage;
+ if(slot>=0&&crumple::cages[slot].on){
+  crumple::active=&crumple::cages[slot];crumple::lost=int(crumple::cages[slot].lost);
+  crumple::o=origin;crumple::f=f;crumple::r=r;crumple::u=u;
+ }
  if(kind==4)garage::ski(rig);
  else if(kind==1)garage::roadster(rig);
  else if(kind==2||kind==3||kind==5)garage::tractor(rig,kind==3,kind==5);

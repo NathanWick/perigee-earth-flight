@@ -3,7 +3,7 @@
 const alpine=(()=>{
  let settling=false
  const overhead={active:false,levels:5,bakes:0,reuses:0}
- let avatar,waterSeconds=0,waterDebt=0,cellCost=4e-4,floodWork=0,stepSlice=.25,waterRevision,hydraulicCPU=0,waterCost=0
+ let avatar,waterSeconds=0,waterDebt=0,cellCost=4e-4,floodWork=0,stepSlice=.25,waterRevision,hydraulicCPU=0,waterCost=0,floodGap=0,floodGapAt=-1e9
  let m,config,nHull,screen,renderer,image,pen
  let indoors=false,severe=false,stalled=0,sampleAt=0,slowFrames=0,samples=0,chronic=0,checks=0
  // Scale just the world, never the HUD, simulation or picking. Use
@@ -3264,6 +3264,21 @@ const alpine=(()=>{
    m.floodPace(Math.round(Math.min(65536,Math.max(2048,ms/cellCost))))
    return true
   },
+  // Far water is looked at less often than near water. The time in between
+  // is owed and worked off, so it still arrives when it should. Everyone in
+  // a room may stand somewhere else, so there it follows every frame.
+  refreshFlood(view){
+   if(!m.floodRefresh)return
+   const now=performance.now()
+   if(now-floodGapAt>250){
+    floodGapAt=now
+    const away=!view||view.body?Infinity:Math.hypot(m.floodAway(...local(view)),view.h||0)
+    floodGap=typeof room!=='undefined'&&room||globalThis.fieldSession?0:Math.max(0,Math.min(4,(away-600)/1000))
+   }
+   m.floodRefresh(floodGap)
+  },
+  // How often the flood is brought up to date, and how far behind it is.
+  get floodPulse(){return {every:floodGap,behind:m?.floodOwed?.()||0}},
   fitSlice(step,cost,budget){
    stepSlice=Math.max(1/30,Math.min(.25,step*Math.max(.25,Math.min(2,.5*budget/Math.max(.05,cost)))))
   },
@@ -3320,8 +3335,10 @@ const alpine=(()=>{
     result=m.flowCalendar(elapsed)
     globalThis.fieldStation?.tick?.(elapsed)
    }else{
+    this.refreshFlood(view)
     const near=view&&!view.body&&m.floodClose?.(...local(view),400)
-    const paced=this.paceFlood(near?4:1.5),began=performance.now()
+    // A slow computer draws fewer frames, so each one has to do more.
+    const paced=this.paceFlood((near?4:1.5)*Math.max(1,Math.min(near?2:4,60*dt))),began=performance.now()
     while(waterDebt>1e-9){
      const step=Math.min(.25,waterDebt)
      result=m.flowStep(step);waterDebt-=step

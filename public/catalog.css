@@ -171,3 +171,5 @@ body:has(#itemDial[open]) :is(#trailBag,#menu)[open]{visibility:hidden}
 #dialFace #dialHub i[data-food]{width:18cqw;height:18cqw;margin:auto}
 /* Hold the title in the middle on a dial without a list view. */
 #itemDial header:has(#dialList[hidden])::after{content:'‹ Back';visibility:hidden;padding:0 12px}
+#dialHub .dialMeter{display:block;width:42%;height:1.1cqw;min-height:5px;border-radius:1cqw;background:linear-gradient(90deg,var(--key) var(--share),#ffffff26 0)}
+#dialHub .dialMeter[hidden]{display:none}

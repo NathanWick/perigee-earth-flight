@@ -1,6 +1,6 @@
 # No Man’s Craft
 
-## Build 286 · Saturday Corners, the five towns
+## Build 291 · Saturday Corners, the five towns
 
 - `source/townland.h` shapes one 348 m pad (ground patches, ponds, lasting snow). `public/townland.js` builds the towns on it, and `public/townsfolk.js` lists who lives there through `characters.add`. Trees come from `groundsTree`, so they chop, burn and spread fire like all others.
 - Names, buildings and people are our own inventions. The shows only set the mood. Keep it that way: the site is public.
@@ -10,7 +10,18 @@
 - A pet can have a `coat`, any color, saved as the sixth field of its row. Friends in a room see its plain color.
 - Test: `source/test-townland.mjs`.
 
-## Start here · Build 283
+## Start here · Build 290
+
+- A player can wear the look of anyone in `public/characters.js`, from Character › People. `characters.wear(slot,id)` and `disguise()` in `source/people.h` dress the player's own rig, for this player and for guests. Read "Wear a look" in `docs/characters.md`.
+- The choice is `perigee.pilotLook` on the device, never in a save. `pilotStyle` is 11 while a look is worn, and older code that reads it must expect that. In rooms it is the fraction of `kit[0]`, so read the tool as a whole number.
+
+## Build 286
+
+- Garden bushes at Pinecrest and in the zoo are ordinary brush. `garden` in `source/rooms.h` gives each a fixed number, and the number a brush address (cells -14..13, -19..-1 of layer 0) under the village, where nothing grows wild. Clearing one saves the same entry as a wild bush. Never renumber them, and add new ones at the end.
+- `woodland::gardenNear` lists the ones still standing for the axe, the laser and `fireFuel`. An address is not a place here: use `forge.brushSpot(i,j,layer)`. Zoo plants stand on a building, so they can be cut but do not burn.
+- `garden::stamp` and `tracks::dirty|=4` redraw the Village batch and the shadows after a cut. Run `node source/test-garden-shrubs.mjs`.
+
+## Build 283
 
 - Bikini Atoll is a real place in the ocean at 11.6° N, 165.4° E, reached from Travel, the map's places and God mode (`civic.places`). `source/atoll.h` is its ground, one signed distance used by `land`, the terrain, the sea colour and `ocean::depth`. The fleet lies 2 km off the beach post, not at the real distance, so it can be watched.
 - `source/fleet.h` owns the ships, waves and sinking as pure functions of one clock, `fleetClock(seconds, volumes)`. Negative is calm. Pictures, decks underfoot and the water line all read it. Coordinates there are so large that floats step by 2 m: subtract the anchorage in double first and build models with `Placed`.
@@ -28,6 +39,16 @@
 - A radius now means the same everywhere, so a trench or a bore is twice the radius wide (at most 10 m for a bore, and for a trench in a shared world). Both also take 0.5 and 1.5 m, and a trench 2.5 m, for odd widths. Saved entries did not change.
 - God mode keeps its chosen size across tools too. `step()` applies the limits of the current tool. River stays thin only while the size is automatic.
 - Direction arrows are drawn by `arrow` in `public/instruments.js`, spaced by the test in `drawPlan`.
+
+## Everything ages by the date
+
+- `source/ages.h` is the one table for how things age: grass, shrubs, trees, stone, timber, painted wood, road surface and road paint. A row holds the lifetime, whether the kind renews or ends, when its shape starts to go, and what its surface turns into. A new kind that ages is a new row.
+- A state follows from the kind, a stable number, the day it began and `regions::day`. Nothing is stepped, stored or saved, so ten years cost the same as one frame. Never keep an age anywhere.
+- Lasting things show a new date once a month (`ages::shown`), so running time fast does not rebuild towns every day. Living things use the exact day, through `succession.h`, which reads its lifetimes from the table.
+- Everything here began on world day 0. Shared worlds stay on day 0 and look new. Timber placed by players has no recorded day, so it keeps its colour.
+- A rock's worn size is set in `patchAt`, so drawing, contact, cutting and lifting agree. A road's deck, grade and collision never change: only its slabs break up, and the ground and grass (`ages::reclaimed`) come through.
+- Wrap timber models in `ages::Wearing` to colour them. Outside a scope wood keeps the colour it was given.
+- Run `node source/test-ages.mjs`.
 
 ## Build 276
 
@@ -69,6 +90,13 @@
 - `node source/test-journeys.mjs [vehicles|tour|saddle|water|control|npc]` drives them all through the real physics.
 - `lengthwise` in bodies.js turns rails that are stored on edge. Without it they were invisible walls up to 10 m long.
 
+## The ship flies itself
+
+- `public/ship-trips.js` flies the ship to a latitude and longitude. The trip is `s.scenic`, stepped at the top of `advance` like `duskCruise`, so the cabin stays open (`s.homing` would lock it). It is never saved.
+- It is a great circle, climbed and descended on a logarithmic curve. Ground speed follows height, so a point below always passes at `pace` (.005 rad/s, Nathan wants the view slow). Longer trips fly higher, up to 7,000 km, so most take six to twelve minutes.
+- Thrust at the helm, Hover, Coast or any other flight command ends it. Looking about does not. `t.armed` ignores the button that chose the place until it is let go.
+- The dial, the card and the map buttons are in `trip-guide.js` (`openShip`, `fly`, `offer`). Test: `node source/test-ship-trips.mjs`.
+
 ## Long-range rifle
 
 - `public/marksman.js` flies each round (700 m/s, drag, gravity, 100 m zero) in 1/120 s steps. `trail.js` supplies the world: `shotStep` tests one straight piece against bodies, then cover, and `shotEnd` applies the result. The first 0.08 s resolves with the trigger, so close shots stay instant. The marks in the sight come from the same integrator, so change the constants in one place only.
@@ -90,7 +118,7 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 
 ## Inside the ship
 
-- `public/ship-interior.js` is the furnished cabin: one static mesh built in code, its own WebGL layer, and the solid shapes in `solids`. `public/cabin.js` walks, looks and picks the camera. Move furniture in both `build` and `solids`. Panes are holes in the mesh, so the ordinary world pass shows through them. `skin` is a second hull seen only by the Sun's shadow map. It stops light leaking through joints, so open it wherever you add a window.
+- `public/ship-interior.js` is the furnished cabin: one static mesh built in code, its own WebGL layer, and the solid shapes in `solids`. `public/cabin.js` walks, looks and picks the camera. The room has the plan and section of `hull.bin`, about 2.2 times the size: `canopy` and `bubble` are the glass over the middle, `barrel` the two engine nacelles, with the engine spheres aft. Change those tables and the walls, the windows, `clear` and `hollow` follow. The nose, wings and fins seen through the glass are part of this mesh (paint `hull`), not the flying model. Move furniture in both `build` and `solids`. Panes are holes in the mesh, so the ordinary world pass shows through them. `skin` is a second hull seen only by the Sun's shadow map. It stops light leaking through joints. `sheet` and `porthole` add to it by themselves.
 - No WebGL 2, or software graphics unless `perigee.surface` is `gpu`, keeps the older flat drawing (`flat`) with its own walls and furniture. Test it by making `shipInterior.ready` return false.
 - Third person: `alpine.cabinCrew` has the engine draw the player alone, and the cabin stands that picture on the deck with real depth. The chase camera leads to third person inside and back, and pilot view to first person.
 - High up, `camera` trims the cabin nose down so the edge of the world crosses the front glass. Only this view turns, never the flight.
@@ -181,9 +209,12 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 
 - A regional cut (kinds 44 and 46) has no metre tiles, so `flood::breach` in `source/drainage.h` looks for a closed lake under it and hands the water to the solver. Closed lakes exist in four places only: the zoo, the farms, Mirage Springs and Pearl Lagoon. Add a new one to that list. `restoreLakes` repeats the search after loading, so worlds dug before this fix drain too.
 - A cave brook may fill a small chamber to its own level (`spread` in `source/passage.h`). When it would run over more than 600 metres of natural floor, `contain` keeps it in the cut: each pit fills to its lowest rim, and a brook whose bed is dug away falls in and leaves the lower bed dry. Run `node source/test-dig-drain.mjs`.
-- A poured flood runs on a per-frame grant of cells: `floodPace(cells)` in `source/flood.h`, set by `paceFlood` in `alpine.js`. A tick may span frames; nothing moves until every face is read, and `flood::complete()` must run before any other code takes water out. A negative grant (the default, used by tests, experiments and saves) means no limit.
-- Ordinary play lets a flood that is over its grant run slower. A calendar owes every tick: `flowLocal` holds the time in hand and `flowHeld()` says so.
-- 120 s after the last pour or edit, flood patches out of every view rest (`flood::rest`). `riverView` wakes them. The save format is unchanged and a resting flood is saved as unfinished.
+- A poured flood runs on a per-frame grant of cells: `floodPace(cells)` in `source/flood.h`, set by `paceFlood` in `alpine.js`. A tick may span frames; nothing moves until every face is read, and `flood::complete()` must run before any other code takes water out. A negative grant (the default, used by tests, experiments and saves) means no limit. The grant grows on slow screens, which draw fewer frames.
+- Time drives a flood, watched or not. Ordinary play owes it every tick in `flood::owed` and pays when the grant allows. `floodRefresh(seconds)` sets how often it looks: 0 within 600 m, up to 4 s from 4.6 km (`refreshFlood` in `alpine.js`), always 0 in a room. Beside the player it catches up at no more than twice the usual speed. A calendar owes ticks separately: `flowLocal` holds the time in hand and `flowHeld()` says so.
+- While a flood moves, its soil ages with its own ticks (`flood::paid`), so the result is the same to the bit for any frame rate or refresh. Keep it that way. Do not age it by the frame.
+- Fires follow the same rule: `carry` in `wildfire.js` is the time owed and `refresh()` the seconds between looks, from the player or the camera, whichever is closer. Never cap `carry`.
+- An event card says how much is left (`fade`) and how often it is worked on (`pulse`) in `event-atlas.js`. A dial option with `share` (0 to 1) gets a bar in the hub.
+- Water out of every view does not redraw the ground (`flood::seen`, `remoteTicks`). Until build 284 a far flood was frozen after 120 s; nothing does that any more.
 - An animal within `wildlifeView::skinRange()` always has its body, also when its herd's home is far away or held back by slow frames. `Stray` in `source/nature.h` keeps it alive past the territory search.
 - Run `node source/test-flood-pace.mjs` and `node source/test-near-animals.mjs`.
 
@@ -885,6 +916,33 @@ Travel → Earth has eight live searches in `public/reserves.js`. These read the
 Test the browser from an isolated profile. Run `node source/test-cabin.mjs`, `node source/test-house.mjs`, `node source/test-binding.mjs`, `node source/test-timber-motion.mjs`, `node source/test-planetsurface.mjs`, `node source/test-downstream.mjs` and `node source/test-watersave.mjs`. Test shared edits with `node source/test-crew.mjs` after building. The crew API accepts 24 edits per batch.
 
 Regenerate the catchments only from the original 262,067-segment survey in `a4f8957:public/drainage.bin`. Follow the header in `source/mountain-runoff.py` and rebuild the surface module. Use `source/junctions.py` with the 2024 Census TIGER/Line Maricopa County roads ZIP for the signs. Keep the drainage table, direction bits, chart texture layout and saved reach mapping in sync.
+
+## Weight, crashes and loose parts
+
+Vehicles use real numbers: mass, power, top speed and grip are in `specs` in
+public/buggy.js. Pulling, braking and cornering share one grip budget, and
+every fall uses `physicalBodies.gravity()`. `physicalBodies.pull` scales it (1
+is real, .165 turns Earth into the Moon), so a game can choose its own. The
+Settings button Vehicle gravity uses the same value.
+
+`meet()` in buggy.js decides what happens at something fixed. `trunkHold`
+gives the strength of a trunk from the cube of its width. A vehicle that can
+break it fells the tree through `fieldcraft.ramTree`, which writes the axe's own
+record and plays the axe's own fall. `vehiclesFell` in camp.js holds this back
+until Nathan agrees to save those trees; until then they only shake. Anything stronger folds the bodywork over
+a few hundredths of a second. `fells` in a spec multiplies the reach of a
+machine such as the tractor. A new vehicle, a motorcycle for example, needs
+only its own spec.
+
+public/crumple.js holds the dents: a coarse cage around the body whose points
+get pushed in. source/crumple.h moves every panel with the cage and leaves out
+parts that broke off. `dentCage` has slot 0 for the driven vehicle and one per
+parked row. Damage lasts for the session and is not in the save format.
+
+public/pieces.js is the general way to turn one thing into several: `split` and
+`launch` give a parent's motion to free bodies, and `born` turns a piece into
+another actor once it lies still. source/pieces.h draws them. Add a shape to
+both files. source/test-crashes.mjs holds the real-world limits.
 
 ## Run locally
 
