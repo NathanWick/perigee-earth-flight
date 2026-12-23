@@ -44,7 +44,7 @@ const fieldcraft=(()=>{
   const stripes=name==='Agate'?'<path d="M10 26Q31 19 41 29T70 26L63 34Q50 45 38 35T16 34Z" fill="#f9d592"/><path d="M20 39Q27 32 38 41T59 39L54 45Q44 51 35 44L24 43Z" fill="#622f24"/>':''
   return '<svg viewBox="0 0 80 64"><path d="M6 22L21 6H59L74 22L40 60Z" fill="'+color+'" stroke="#cfe9fa" stroke-width="2"/><path d="M7 22L40 60L25 22L40 6L54 22L40 60L73 22" fill="#001034" opacity=".35"/><path d="M7 22L21 6H59L38 12L25 22ZM40 6L54 22H25Z" fill="#fff" opacity=".48"/>'+stripes+'<path d="M23 10V25M16 17H30M58 30L44 48" stroke="white" stroke-width="2.6" stroke-linecap="round"/></svg>'
  }
- const minerals=['log','copper','iron','quartz'],drops=[],buried=[],cracks=new Map()
+ const minerals=['log','copper','iron','quartz'],drops=[],buried=[]
  const scope=()=>typeof room==='undefined'?'':room||''
  const unlimited=()=>typeof trials!=='undefined'&&trials.materials&&!scope()
  const supply=()=>unlimited()?Infinity:logs
@@ -466,6 +466,28 @@ const fieldcraft=(()=>{
   if(audio)trailSound('sling')
  }
 
+ // Every deposit holds several separate ores. Choose the one nearest the
+ // line of sight, from the shoulder camera when that is the view in use.
+ // Ores facing away only win once nothing nearer the eye is left.
+ function oreAim(n,t,x,y){
+  const left=m.oreCrystals(n),total=m.oreTotal(n)
+  const part=new Float32Array(m.memory.buffer,m.oreParts()+n*144,36)
+  const view=axeView?.actor===s?axeView.view:null,tilt=s.tilt||0
+  const [i,j,k]=view?.shoulder||[0,0,0]
+  const [u,v,w]=view?.basis?.[2]||[Math.sin(s.yaw)*Math.cos(tilt),Math.cos(s.yaw)*Math.cos(tilt),-Math.sin(tilt)]
+  const ox=t.a+.5-x-i,oy=t.b+.5-y-j,oz=t.z-c[21]-1.72-(s.jump||0)-k
+  let best=Infinity
+  for(let q=0;q<total;q++){
+   const [a,b,h,r]=part.subarray(q*4,q*4+4)
+   if(!r||m.oreTaken(t.a,t.b,q+1))continue
+   const dx=ox+a,dy=oy+b,dz=oz+h,d=Math.hypot(dx,dy,dz)||.01
+   const miss=Math.acos(Math.max(-1,Math.min(1,(dx*u+dy*v+dz*w)/d)))
+   const away=Math.max(0,(a*dx+b*dy+h*dz)/(d*(Math.hypot(a,b,h)||1)))
+   const score=miss+away*.6
+   if(score<best){best=score;Object.assign(t,{part:q+1,size:r,point:[t.a+.5+a,t.b+.5+b,t.z+h]})}
+  }
+  if(best<Infinity)return Object.assign(t,{left,total})
+ }
  function vein(x,y,u,v){
   const view=new DataView(m.memory.buffer,m.oreList(),4096)
   let best=Infinity,target
@@ -475,10 +497,10 @@ const fieldcraft=(()=>{
    const facing=(dx*u+dy*v)/Math.max(.01,Math.hypot(dx,dy))
    const bulk=m.oreScale?.(n)||1,reach=d-.72*Math.max(0,bulk-1)
    if(reach<=4.5&&facing>.68&&reach+(1-facing)*3<best&&!oreTaken.has(key)){
-    target={a,b,kind,z,key,bulk};best=reach+(1-facing)*3
+    target={a,b,kind,z,key,bulk,n};best=reach+(1-facing)*3
    }
   }
-  return target
+  return target&&oreAim(target.n,target,x,y)
  }
  function stumpLog(x,y,op){
   // Clear the remaining wood. Drop each section on its own side.
@@ -487,14 +509,11 @@ const fieldcraft=(()=>{
   if(!scope()&&op===53&&cuts.delete(k))saveCuts()
  }
  function scatter(x,y,z,kind,side=0,bark){
-  const count=kind?2:1
-  for(let j=0;j<count;j++){
-   const a=x+(side?.749*side:j?.52:-.37),b=y+(side?.042:j?.39:.08),size=kind?.16:.2,len=kind?.1:.35
-   const g=m.footing(a,b,z+.9)
-   const u=Math.abs(g-z)<1.35?a:x,v=Math.abs(g-z)<1.35?b:y,h=(u===a?g:z)+size
-   const dx=side?.269:len,dy=side?-.224*side:0
-   drops.push({pose:[u-dx,v-dy,h,u+dx,v+dy,h,size,0,kind],world:scope(),bark,bounce:s.time})
-  }
+  const a=x+(side?.749*side:kind?0:-.37),b=y+(side?.042:kind?0:.08),size=kind?.16:.2,len=kind?.1:.35
+  const g=m.footing(a,b,z+.9)
+  const u=Math.abs(g-z)<1.35?a:x,v=Math.abs(g-z)<1.35?b:y,h=(u===a?g:z)+size
+  const dx=side?.269:len,dy=side?-.224*side:0
+  drops.push({pose:[u-dx,v-dy,h,u+dx,v+dy,h,size,0,kind],world:scope(),bark,bounce:s.time})
   save()
  }
  let brush=null,siteHint=null,cutHint=null
@@ -541,6 +560,11 @@ const fieldcraft=(()=>{
   save()
   notify(plant?'Bush cleared · +1 kindling':'Rock mined · +1 stone'+(gem?' · +1 '+gem:''))
  }
+ const lodeLeft=t=>{
+  let n=0
+  if(!oreTaken.has(t.key))for(let k=1;k<=t.total;k++)n+=!m.oreTaken(t.a,t.b,k)
+  return n
+ }
  // Share the same contacts and reach limits as the actual strike. The
  // hint is independent of the optional outline and the equipped tool.
  function checkMaterial(){
@@ -550,13 +574,13 @@ const fieldcraft=(()=>{
   if(!ore&&!wood)return false
   const name=ore?minerals[ore.kind]:'Tree',u=ore?ore.a+.5:wood.x,v=ore?ore.b+.5:wood.y
   if(!name||!Number.isFinite(u+v))return false
-  return fieldCheck.open('site/'+u+'/'+v,()=>ore?oreTaken.has(ore.key)?null:{x:u,y:v,z:ore.z}:
+  return fieldCheck.open('site/'+u+'/'+v,()=>ore?lodeLeft(ore)?{x:u,y:v,z:ore.z}:null:
    {x:u,y:v,z:m.terrainLevel(u,v)+1.25},initial=>{
     let picture
     if(initial){picture=document.createElement('span');picture.textContent=ore?'⛏':'🌲'}
-    const life=ore?1-(cracks.get(ore.key)||0)/3:1-(wood.hits||0)/Math.max(1,wood.need||1)
+    const life=ore?lodeLeft(ore)/ore.total:1-(wood.hits||0)/Math.max(1,wood.need||1)
     return {kind:'Resource',title:name[0].toUpperCase()+name.slice(1),state:ore?'Use a pickaxe':'Use an axe',picture,
-     meters:[['wood','Remaining',life,'','neutral']],details:ore||wood.stump||!m.treeAge?[]:
+     meters:[['wood','Remaining',life,'','neutral']],details:ore?[lodeLeft(ore)+' of '+ore.total+' ores left']:wood.stump||!m.treeAge?[]:
       [(m.treeAge(wood.hi*65536+wood.lo,u,v)).toFixed(1)+' years old',wood.h.toFixed(1)+' m tall']}
    })
  }
@@ -624,7 +648,7 @@ const fieldcraft=(()=>{
   const [x,y]=alpine.local(s)
   const close=vein(x,y,Math.sin(s.yaw),Math.cos(s.yaw))
   if(brush?.rock)return 'Stone · Loose rock'
-  if(close)return terrainNames[close.kind]+' · Deposit'
+  if(close)return terrainNames[close.kind]+' · Deposit · '+close.left+' of '+close.total+' left'
   const t=inspect(limit)
   if(probe){
    probe.target=t
@@ -673,27 +697,33 @@ const fieldcraft=(()=>{
    return
   }
   if(target?.brush)return clearSite(target)
-  if(!target||vein(x,y,Math.sin(s.yaw),Math.cos(s.yaw))?.key!==target.key)return notify('Face exposed crystals within 4.5 m')
-  const {a,b,z,kind,key}=target,hits=1+(cracks.get(key)||0)
-  const extraction=hits>=3?crypto.randomUUID().replaceAll('-',''):undefined
-  if(!forge.campEdit(a,b,0,hits>=3?55:57+hits,extraction))return
-  debris={a,b,z,kind,time:s.time}
-  globalThis.instruments?.hit([a+.5,b+.5,z],kind)
-  // Copper, iron and quartz ring at different pitches. The third blow frees it.
+  const now=target&&vein(x,y,Math.sin(s.yaw),Math.cos(s.yaw))
+  if(!now||now.key!==target.key)return notify('Face exposed crystals within 4.5 m')
+  // Keep the ore chosen as the swing began, unless a friend took it first.
+  const {a,b,z,kind,part,point:at}=m.oreTaken(target.a,target.b,target.part)?now:target
+  const left=lodeLeft(now)-1,extraction=crypto.randomUUID().replaceAll('-','')
+  // Each ore leaves alone. The last one brings down the empty bed.
+  if(!forge.campEdit(a,b,left?part:0,left?58:55,extraction))return
+  debris={a:at[0]-.5,b:at[1]-.5,z:at[2]-.38,kind,time:s.time}
+  globalThis.instruments?.hit(at,kind)
+  // Copper, iron and quartz ring at different pitches.
   if(audio){
    trailSound('ore',[1,1,.84,1.22][kind]||1)
-   if(hits>=3)trailSound('shatter',1.12)
+   if(!left)trailSound('shatter',1.12)
   }
   let gem
-  if(hits>=3){
+  if(!left){
    const source=[scope(),'outcrop',a,b].join('/')
    if(!dugSamples.has(source)){
     gem=gemFind(source,'crystal')
     dugSamples.set(source,[extraction,null,gem])
    }
-   scatter(a+.5,b+.5,z,kind)
   }
-  notify(minerals[kind]+' · '+(hits>=3?(gem?'+1 '+gem+' · ':'')+'Walk up to the pieces':hits+'/3'))
+  // Drop it clear of the rock on the near side, below the socket it left.
+  const dx=x-a-.5,dy=y-b-.5,d=Math.hypot(dx,dy)||1,reach=Math.min(d,.8*now.bulk+.25)
+  const slide=Math.max(-.6,Math.min(.6,((at[1]-b-.5)*dx-(at[0]-a-.5)*dy)/d))
+  scatter(a+.5+(dx*reach-dy*slide)/d,b+.5+(dy*reach+dx*slide)/d,z,kind)
+  notify(terrainNames[kind]+' knocked loose · '+(left?left+' of '+now.total+' left':'Deposit mined out'+(gem?' · +1 '+gem:'')))
  }
  // Whole trees use the same ordered edit stream as stumps and hearths.
  // 61 stores the hinge, species seed and heading. 62 advances one cut.
@@ -4537,7 +4567,7 @@ const fieldcraft=(()=>{
   burning.clear();tinder=null
   binder?.reset();repeatLayer=freshEnds=buildCursor=buildCamera=postPair=null;onePiece=everything=false
   moving=marked=fine=preview=focus=null
-  beamCache=lastBeam=null;dynamics?.clear();target=null;(typeof companions!=='undefined'&&companions.clearErased?companions:m).clearErased?.();m.clearBrush?.();brush=null;m.clearGrove();rafts?.clear();fallen.clear();beams.clear();shop?.clearSigns?.();dirty=true;fires.clear();farm.clear();oreTaken.clear();cracks.clear();m.clearField()
+  beamCache=lastBeam=null;dynamics?.clear();target=null;(typeof companions!=='undefined'&&companions.clearErased?companions:m).clearErased?.();m.clearBrush?.();brush=null;m.clearGrove();rafts?.clear();fallen.clear();beams.clear();shop?.clearSigns?.();dirty=true;fires.clear();farm.clear();oreTaken.clear();m.clearField()
  }
  // Replay the blast at its place in the edit journal. Only existing pieces
  // can be hit. Rebuilding over a crater later must remain possible.
@@ -4666,7 +4696,7 @@ const fieldcraft=(()=>{
   else if(op===60)fires.set(token,fixture(x,y,z))
   else if(op===55){oreTaken.add(k);m.fieldEdit(x,y,op)}
   else if(op===57)m.chipStump(x,y)
-  else if(op===58||op===59){cracks.set(k,op-57);m.fieldEdit(x,y,op)}
+  else if(op===58||op===59)m.fieldEdit(x,y,op,z)
   else if(op===56){farm.add(k);m.fieldEdit(x,y,op)}
  }
  function travel(id){
@@ -5647,7 +5677,7 @@ const fieldcraft=(()=>{
      instruments.assembly(p,carrying(),preview)
      if($('loadGuide')?.checked&&dynamics?.balance)instruments.supports(p,preview,()=>dynamics.balance(preview.poses,moving?.source))
     }
-    instruments.detail(p,tree,t,t?.kind?(cracks.get(t.key)||0)/3:0,preview,moving?.nudge||fine)
+    instruments.detail(p,tree,t,0,preview,moving?.nudge||fine)
    }
   }
   tinder=null
@@ -6310,7 +6340,7 @@ const fieldcraft=(()=>{
   if(m.targetOre){
    const ore=on&&!paused&&!panel&&!brush&&!focus&&typeof trail!=='undefined'&&trail.pickaxe&&
     (typeof earthBoot==='undefined'||earthBoot.state.highlight!==false)&&vein(x,y,Math.sin(s.yaw),Math.cos(s.yaw))
-   m.targetOre(+!!ore,ore?.a||0,ore?.b||0)
+   m.targetOre(+!!ore,ore?.a||0,ore?.b||0,ore?.part||0)
   }
   if(!on||panel||paused||!axeOut()||s.swim||s.wings&&!sawActive())releaseAxe()
   if(!on)swing=null
