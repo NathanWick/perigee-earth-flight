@@ -352,7 +352,7 @@ function openWorldVault(env){
    })
   })
  }
- return {open,adopt,select,commit,create,revert,remove,portable,unpack,list:()=>get('list'),get current(){return current},
+ return {open,carry:()=>env.carry?.(),adopt,select,commit,create,revert,remove,portable,unpack,list:()=>get('list'),get current(){return current},
   set onChange(fn){change=fn},set active(v){active=v},
   setJournal(list){if(active){journal=list;change?.()}},
   getItem(k){if(k==='pg10:solo')flushJournal();return keys.has(k)?entries[k]??null:read('localStorage',k)},
@@ -373,9 +373,25 @@ function fieldStorage(env){
  }
  data.set('perigee.winter','off')
  data.set('pg.fps','off')
+ // Landing on another world reloads the page. That one reload brings the
+ // temporary world along, any other reload still starts it afresh.
+ const luggage='perigee.carried'
+ try{
+  const held=JSON.parse(env.sessionStorage.getItem(luggage))
+  env.sessionStorage.removeItem(luggage)
+  if(held?.[0]===env.devWorld)for(const [k,v] of held[1])data.set(k,v)
+ }catch{}
+ function carry(){
+  const rows=[...data],put=()=>env.sessionStorage.setItem(luggage,JSON.stringify([env.devWorld,rows]))
+  try{put()}catch(e){
+   // Too much for this tab. Leave the water behind rather than the player.
+   for(const row of rows)if(row[0].startsWith('perigee.file.'))row[1]=JSON.stringify({...JSON.parse(row[1]),water:null})
+   put()
+  }
+ }
  const localStorage={getItem:k=>data.get(k)??null,removeItem:k=>data.delete(k),setItem:(k,v)=>data.set(k,String(v)),
   key:i=>Array.from(data.keys())[i],get length(){return data.size}}
- return {localStorage,crypto:env.crypto}
+ return {localStorage,crypto:env.crypto,carry}
 }
 if(typeof document!=='undefined'){
  globalThis.fieldSession=new URLSearchParams(location.search).get('sandbox')||''
