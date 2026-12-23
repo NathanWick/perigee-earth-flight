@@ -90,7 +90,7 @@ const earthBoot=(()=>{
  const delay=()=>new Promise(r=>setTimeout(r,0))
  function geometry(module,m){
   return new Promise((resolve,reject)=>{
-   const worker=new Worker('./earth-prepare.js?v=19')
+   const worker=new Worker('./earth-prepare.js')
    const quit=e=>{clearTimeout(timer);worker.terminate();e?reject(e):resolve()}
    let timer
    const reset=()=>{clearTimeout(timer);timer=setTimeout(()=>quit(Error('Terrain worker stopped responding')),12000)}
@@ -112,7 +112,7 @@ const earthBoot=(()=>{
  }
  async function trainData(m){
   try{
-   const [raw,buf]=await Promise.all([download('deer-walk.json?v=19'),download('deer-walk.f32?v=19')])
+   const [raw,buf]=await Promise.all([download('deer-walk.json'),download('deer-walk.f32')])
    const meta=JSON.parse(new TextDecoder().decode(raw))
    const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',buf)),x=>x.toString(16).padStart(2,'0')).join('')
    if(hash!=='bd6c453f0f55f54e7f7fd8a37de149ba719e58b01296cd8f0ee1aa75a20c883b'||hash!==meta.sha256||buf.byteLength!==204||!new Float32Array(buf).every(Number.isFinite))throw Error('Weight verification failed')
@@ -141,7 +141,7 @@ const earthBoot=(()=>{
    finally{file.done=true;atlasProgress()}
   }
   const chart=globalThis.groundId||typeof earthChart==='undefined'?null:earthChart.load(layer,atlasProgress).catch(e=>{console.warn('Regional geography unavailable',e);return null})
-  const files=['earth3d.wasm?v=269','hull.bin?v=117','sward.webp','weather-field.bin']
+  const files=['earth3d.wasm','hull.bin','sward.webp','weather-field.bin']
   const load=files.map((name,i)=>download(name,(b,size)=>{
    got[i]=Math.min(1,b/(size||[600000,2045568,740000,425984][i]))
    show(2+got.reduce((a,b)=>a+b,0)*7.5,'Downloading Earth',name.split('?')[0]+' · '+Math.ceil(b/1024)+' KiB')

@@ -323,7 +323,7 @@ const companions=(()=>{
    const width=Math.min(.49,p.scale*.28)
    if(!p.air&&(mesh.petTrunk?.(u,w,width)||mesh.tallRock?.(u,w,width)))return false
    const z=mesh.footing(u,w,floor+.82)
-   return (p.air||!mesh.petObstacle?.(u,w,z,width))&&Math.abs(z-floor)<2.6&&mesh.ceiling(u,w,z)-z>Math.min(3,Math.max(.64,1.4*p.scale))
+   return (p.air||!mesh.petStep?.(p.x??u,p.y??w,u,w,z,width))&&Math.abs(z-floor)<2.6&&mesh.ceiling(u,w,z)-z>Math.min(3,Math.max(.64,1.4*p.scale))
   }
   p.canStand=free
   const spread=Math.min(24,Math.sqrt(i)*.86)
