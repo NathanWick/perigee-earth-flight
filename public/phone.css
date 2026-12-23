@@ -1,11 +1,12 @@
 #fieldPhone{
  position:absolute;right:var(--edge,14px);top:48%;transform:translateY(-50%);
- box-sizing:border-box;width:263px;padding:20px 14px 13px;border:6px solid #101a24;
- border-radius:29px;background:linear-gradient(165deg,#12353e,#081523 58%);
+ box-sizing:border-box;width:263px;padding:20px 14px 13px;border:6px solid #1b2228;
+ border-radius:9px;background:linear-gradient(165deg,#12353e,#081523 58%);
  color:#e6f6fa;box-shadow:0 0 0 2px #7598a3,0 10px 24px #00131f70;
  font:11px/1.52 Mono;letter-spacing:0;pointer-events:none;z-index:6
 }
-#fieldPhone:before{content:"";position:absolute;top:4px;left:40%;width:20%;height:6px;border-radius:5px;background:#050e14}
+/* A meter with rubber bumpers, so it never passes for the phone. */
+#fieldPhone:before{content:"";position:absolute;inset:-9px;z-index:-1;border-radius:15px;background:linear-gradient(90deg,#f0a33c 14px,transparent 14px calc(100% - 14px),#f0a33c calc(100% - 14px)) 0 0/100% 34px no-repeat,linear-gradient(90deg,#f0a33c 14px,transparent 14px calc(100% - 14px),#f0a33c calc(100% - 14px)) 0 100%/100% 34px no-repeat}
 #fieldPhone header{font-size:10px;letter-spacing:.13em;color:#b5d5df}
 #fieldPhone header span{float:right;color:#72f7ce}
 #fieldPhone h3{font:17px Space;margin:10px 0 6px;color:#fff}

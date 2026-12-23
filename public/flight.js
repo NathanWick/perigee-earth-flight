@@ -624,6 +624,11 @@ function draw(){
  forge.draw(fresh);flightDeck.draw(fresh)
  if(s.body!==9&&s.body<100&&!s.trip&&alpha<1){ctx.save();ctx.globalAlpha=1-alpha;flare(p);ctx.restore()}
  alpine.suitLayer(fresh,alpha,ctx,W,H)
+ // A photo keeps the scene and the weather, without labels or the HUD.
+ if(globalThis.pocketPhone?.shooting){
+  precipitation(ctx,p,W,H,s.v);globalThis.atmosphere?.lens?.(ctx,p,W,H)
+  return sceneSource(alpha,before)
+ }
  skyTargets(p)
  if(!hidden&&fresh.street){
   const [e,n,z,a,b]=fresh.street,at=pointInView(fresh,e,n,z)
@@ -657,6 +662,7 @@ function draw(){
  compass()
  if(s.skydive)dropHUD(fresh)
  globalThis.fieldPhone?.draw(ctx,p,W,H,alpha)
+ globalThis.pocketPhone?.display(alpha)
  if(typeof trail!=='undefined')trail.toolBadge?.()
  return sceneSource(alpha,before)
 }
@@ -1843,6 +1849,9 @@ window.onkeydown=e=>{
  if(!paused&&!panel&&!e.ctrlKey&&e.shiftKey&&k==='KeyP'&&globalThis.fieldPhone){
   e.preventDefault();if(!e.repeat)fieldPhone.toggle();return
  }
+ if(!paused&&!panel&&s.walk&&(s.body||0)===(globalThis.groundId||0)&&!e.ctrlKey&&e.shiftKey&&k==='KeyC'&&globalThis.pocketPhone){
+  e.preventDefault();trail.select(16);return
+ }
  if(!paused&&!panel&&s.walk&&e.shiftKey&&k==='KeyJ'){e.preventDefault();globalThis.garden?.onFoot();return}
  if(!paused&&!panel&&s.walk&&e.shiftKey&&k==='KeyU'&&!e.repeat&&globalThis.fieldCheck?.unwrap?.()){e.preventDefault();return}
  if(!paused&&!panel&&s.walk&&e.shiftKey&&k==='KeyI'&&!e.repeat&&trail.assess()){e.preventDefault();return}
@@ -1908,7 +1917,7 @@ window.onkeyup=e=>{
 }
 window.onblur=()=>{landingSpeed.close();keys={};drag=null;joyX=joyY=0;releaseSteering()}
 document.addEventListener('visibilitychange',()=>{if(document.hidden && started&&!paused){menu(true)}})
-canvas.oncontextmenu=e=>{if(!s.walk||trail.rifle)e.preventDefault()}
+canvas.oncontextmenu=e=>{if(!s.walk||trail.rifle||trail.pocket)e.preventDefault()}
 function lensZoom(step){
  if(s.trip)return
  // Move the eye along the chase boom. Only an intentional first-person
@@ -1955,6 +1964,7 @@ canvas.addEventListener('mousedown',e=>{
   if(e.button===0&&(e.buttons&2)){giants.fire();e.preventDefault()}
   return
  }
+ if(s.walk&&!paused&&!panel&&!s.trip&&trail.pocket&&e.button===2){pocketPhone.flip();e.preventDefault();return}
  if(paused||panel||s.walk||s.trip)return
  if(e.button===2){
   steering=true

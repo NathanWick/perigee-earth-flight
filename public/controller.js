@@ -151,6 +151,7 @@ const pad=(()=>{
  function wheelAction({action,kind}){
   if(action==='cabin')return globalThis.shipCabin?.toggle()
   if(action==='phone')return globalThis.fieldPhone?.toggle()
+  if(action==='pocket')return trail.select(16)
   if(globalThis.shipCabin?.active){
    if(action==='hover')return shipCabin.hover()
    if(action==='orbitHold')return shipCabin.coast()
@@ -944,6 +945,12 @@ const pad=(()=>{
    garden.groundPad(pressed,dial,look,pitch,step)
    if(dial)look=pitch=0
    return {x,y,look,pitch,lift:s.wings&&!dial?+btn[0]-btn[1]:0,boost:running,quick:false}
+  }
+  if(onFoot&&!placing&&trail.pocket){
+   // B still descends in the air, where the belt puts the phone away.
+   const hit=pressed.slice(),air=s.wings||s.swim
+   if(air)hit[1]=false
+   if(pocketPhone.button(hit))return {x,y,look,pitch,lift:air?+btn[0]-btn[1]:0,boost:running,quick:false}
   }
   if(onFoot&&typeof fieldcraft!=='undefined'){
    const target=placing?fieldcraft.placementItem||fieldcraft:globalThis.fieldItems?.heldItem||

@@ -10,6 +10,7 @@
 - `filmPlan` tries the move from 20 directions and two lengths against trunks, buildings, terrain and line of sight. Winter decorations such as snowmen have no collision data, so a camera can still pass one. The film loads behind black, moves only the camera and the clock, and ends at once if the player, world or panel changes.
 - A film pose sets `p.film`. `alpine.js` draws it through the retained flight stream (`air`), which cost about a fifth of the immediate path in a software-rendered comparison. `p.submarine` lights a wreck. `trail.stand` keeps the rangers in place.
 - Run `node source/test-quest-film.mjs`. In the browser, accept a job from each ranger, then use Show me on a wreck.
+- The phone is `public/pocket.js`, `public/pocket.css` and `source/pocket.h`, hand 16 on the belt. The diagnostics tool is still `public/phone.js` (`fieldPhone`, hand 14, Shift + P). `pocketPose()` takes the shutter press, the raise and a hand-free flag, and returns the four corners of the glass after sway and flight lean. The screen is a DOM canvas mapped onto those corners, or docked at the side when the glass is out of view (third person). `shoot()` draws one frame without the hand or labels (`pocketPhone.shooting`), then the normal frame before anything is shown. Photos are JPEGs in the browser database `Perigee.photos`, at most 200, outside world saves and accounts. The save keeps the tool held before the phone.
 
 ## Build 233
 

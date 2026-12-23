@@ -1276,6 +1276,7 @@ API(hoeLift) void hoeLift(float tool,float hand){
 // Mode, trigger, lean, wind and the actual screen and muzzle anchors.
 float instrument[12];
 API(toolPose) float* toolPose(){return instrument;}
+#include "pocket.h"
 int woodTool=0;
 API(woodTool) void setWoodTool(int tool){woodTool=tool;}
 // Player-eye relative contact, stroke tangent, outward normal,
@@ -1372,6 +1373,7 @@ void leanGear(){
   if(ahead)out+=3;
  }
  count=out;flightFrom=-1;
+ if(pocket::live)for(V &p:pocket::glass)p=projectRay(place(right*p.x+up*p.y+front*p.z));
  if(lamps::source[15]){
   V p=place(lamps::point(12));
   lamps::source[12]=p.x;lamps::source[13]=p.y;lamps::source[14]=p.z;
@@ -1382,7 +1384,7 @@ void leanGear(){
 bool guestStance=false;float guestPitch=0;
 void handGeometry(){
  Supple rig;
- instrument[5]=0;
+ instrument[5]=0;pocket::clear();
  // Survey is an independent lens. Never mark the camera as a walking
  // player, which would wake wildlife and change local collision queries.
  if(!params[128]&&pilot[0]!=4)return;
@@ -1393,7 +1395,7 @@ void handGeometry(){
  space(eye,0,1,0);
  Motion motion;
  if(pilot[0]&&!portable::task[0]&&(pilot[4]||pilot[19]||front.z<-.42f))legs(body,motion);
- if(pilot[0]>=3||(pilot[10]>0&&!flightGrip(1)&&!flightGrip(-1))||pilot[19]||motion.freeHands){modelTail={};return;}
+ if(pilot[0]>=3||(pilot[10]>0&&!flightGrip(1)&&!flightGrip(-1))||pilot[19]||motion.freeHands||pocket::state[2]&&!pilot[4]){modelTail={};return;}
  if(pilot[0]&&pilot[23]){
   V r=norm(V{right.x,right.y,0}),f={-r.y,r.x,0};
   // In first person only the carried gear sways, never the ray or camera.
@@ -1432,7 +1434,7 @@ void handGeometry(){
  // A handle direction closes the fingers around it. Without one the hand is
  // empty: a negative radius lays it flat and a larger curl makes a fist.
  figure::Glove leather=gloves(style,true);leather.size*=1.1f;
- auto glove=[&](V hand,V wrist,float side=0.f,V handle={},float radius=.028f,float curl=.42f){
+ auto glove=[&](V hand,V wrist,float side=0.f,V handle={},float radius=.028f,float curl=.42f,const V *slab=nullptr){
   int k=side?(side>0?1:-1):dot(hand-body,right)>0?1:-1;
   if(pilot[4]){
    V shoulder=chest+motion.across(horizontal,forward)*(k*.286f)-V{0,0,.294f};
@@ -1441,14 +1443,16 @@ void handGeometry(){
    wrist=mix(shoulder,hand,.48f)+norm(pole-axis*dot(pole,axis))*root(mx(.003f,sq(.349f)-.25f*dot(delta,delta)));
    figure::Glove work=gloves(style,false);
    V root;
-   if(dot(handle,handle)>.01f)root=figure::grip(hand,handle,wrist,radius,k,work);
+   if(slab)root=figure::cradle(hand,slab[0],slab[1],pocket::Half,pocket::Thick,pocket::state[0],k,work);
+   else if(dot(handle,handle)>.01f)root=figure::grip(hand,handle,wrist,radius,k,work);
    else{V along=norm(hand-wrist),in=figure::across(right*(-.8f*k)-V{0,0,.6f},along,up);root=figure::open(hand,along,in,curl,k,work);}
    equipment::wrist(wrist,root,k,right,front,up);
    suitArm(style,shoulder,wrist,root,k,right);
    return;
   }
   V root;
-  if(dot(handle,handle)>.01f)root=figure::grip(hand,handle,wrist,radius,k,leather);
+  if(slab)root=figure::cradle(hand,slab[0],slab[1],pocket::Half,pocket::Thick,pocket::state[0],k,leather);
+  else if(dot(handle,handle)>.01f)root=figure::grip(hand,handle,wrist,radius,k,leather);
   else{
    V along=norm(norm(hand-wrist)*.55f+front*.72f+up*.12f-right*(.16f*k));
    V in=norm(up*(-.86f)-right*(.42f*k)+front*.2f);
@@ -1501,6 +1505,23 @@ void handGeometry(){
    edge=norm(edge-axis*dot(axis,edge));
   }
  };
+ if(pocket::held()){
+  const float raise=pocket::state[1];
+  V c,face;
+  if(pilot[4]){
+   c=chest+horizontal*.13f+forward*.40f-V{0,0,.17f-.05f*raise};
+   face=norm(V{0,0,.55f}-forward);
+  }else{
+   // Beside the view for the camera, in front of the eyes for the album.
+   c=at(mix(.70f,.12f,raise),mix(-.29f,-.10f,raise)+pocket::state[12]+bob,mix(.42f,.315f,raise));
+   face=norm(norm(body-c)-front*1.4f);
+  }
+  V top=figure::across(up+right*mix(.05f,.02f,raise),face,up),slab[]={top,face};
+  pocket::body(c,top,face,rgb(0x2f8f8a),rgb(0xf0b04c),!pilot[4]);
+  if(!pilot[4])pocket::aim(c,top,face);
+  glove(c,at(mix(.92f,.72f,raise),-1.52f,.36f),1,{},0,0,slab);
+  modelTail={};return;
+ }
  if(params[248]==15){
   V steel=rgb(0x476579),silver=rgb(0xd5eef1),brass=rgb(0xeaae53);
   if(params[250]<0){
@@ -2126,13 +2147,13 @@ void hands(){
  if(!params[128]||pilot[4]||viewScale==normal||sawing[9]>0){
   const float margin=guard;
   handGeometry();
-  guard=margin;leanGear();
+  guard=margin;leanGear();pocket::project();
   return;
  }
  int first=count;
  float saved=viewScale,wide=aspect;
  viewScale=normal;aspect=normal*W/H;
- handGeometry();
+ handGeometry();pocket::project();
  viewScale=saved;aspect=wide;
  float ratio=saved/normal;
  for(int i=first;i<count;i++){verts[i].p.x*=ratio;verts[i].p.y*=ratio;}

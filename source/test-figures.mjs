@@ -43,7 +43,7 @@ for(const style of [0,3,8]){
 assert.equal(draw(9).length,alone.length,'first-person view after drawing friends')
 
 // Every tool keeps a hand on it, and a strike moves the hand.
-const tools={empty:()=>{},axe:()=>c[182]=1,sword:()=>c[248]=2,bucket:()=>c[248]=3,rifle:()=>c[248]=5,shovel:()=>c[248]=7,rake:()=>c[248]=8,torch:()=>c[180]=1}
+const tools={empty:()=>{},axe:()=>c[182]=1,sword:()=>c[248]=2,bucket:()=>c[248]=3,rifle:()=>c[248]=5,shovel:()=>c[248]=7,rake:()=>c[248]=8,torch:()=>c[180]=1,phone:()=>c[248]=16}
 const seen=new Map()
 for(const [name,hold] of Object.entries(tools)){
  stage();pose[0]=pose[23]=c[181]=c[249]=1;hold();const still=draw(9)

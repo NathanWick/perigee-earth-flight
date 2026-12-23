@@ -16,7 +16,7 @@ globalThis.shipCabin=(()=>{
   if(typeof requestResize==="function")requestResize()
   if(!touch)return
   touch.textContent=inside?'Pilot':'Cabin'
-  $('ascend').textContent=inside?'Phone':'Up'
+  $('ascend').textContent=inside?'Scan':'Up'
   $('descend').textContent=inside?'Hover':'Down'
  }
  if(typeof document!=='undefined'&&$('touch')){
@@ -41,7 +41,7 @@ globalThis.shipCabin=(()=>{
   s.orbitYaw=s.orbitPitch=s.riseTo=0
   if(!s.landed&&!s.coast){s.hold=true;s.free=false;s.launchHold=false}
   x=0;y=-1.38;stride=bob=0;center()
-  notify(pad.using?'Sticks move & look · A Hover · Y Pilot':'WASD walk · Drag to look · E Pilot · Shift+P Phone')
+  notify(pad.using?'Sticks move & look · A Hover · Y Pilot':'WASD walk · Drag to look · E Pilot · Shift+P Diagnostics')
  }
  function status(){
   return s.landed?'PARKED':s.flare?'LANDING BURN':s.coast?'ORBIT':s.free?'COAST':s.v>.03?'VELOCITY HOLD':'HOVER'
