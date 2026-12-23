@@ -91,9 +91,8 @@ globalThis.worlds=(()=>{
   resumeWater(data.water)
  }
  function soundOn(e){
-  if(!audio||!e.isTrusted||ac?.state==='running'||typeof AudioContext==='undefined')return
-  if(e.code==='KeyM'||e.target.closest?.('#sound,#menuSound'))return
-  startAudio()
+  if(!e.isTrusted||e.code==='KeyM'||e.target.closest?.('#sound,#menuSound'))return
+  wakeAudio()
  }
  window.addEventListener('pointerdown',soundOn,true)
  window.addEventListener('keydown',soundOn,true)

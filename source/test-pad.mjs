@@ -38,6 +38,8 @@ const game=Function('navigator','document','$','events',`
   else delete s.rover
  },plow(){s.rover.plow=!s.rover.plow}}
  const landingSpeed={close(){},available:()=>false,padInput:()=>false}
+ let wakes=0
+ function wakeAudio(){wakes++}
  const handlers={KeyK:()=>events.push('orbit hold'),KeyY:()=>events.push('home'),KeyV:()=>events.push('camera'),KeyM:()=>events.push('sound')}
  function openPanel(p){panel=p}
  function menu(v){paused=v}
@@ -57,7 +59,7 @@ const game=Function('navigator','document','$','events',`
  source('controller')+`
  let s=home()
  $('padTravel').onclick=()=>menu(false)
- return {s,fieldcraft,trail,companions,waterLab,listeners,get keys(){return keys},get panel(){return panel},get paused(){return paused},get snow(){return festive},step(t){
+ return {get wakes(){return wakes},s,fieldcraft,trail,companions,waterLab,listeners,get keys(){return keys},get panel(){return panel},get paused(){return paused},get snow(){return festive},step(t){
   const v=pad.poll(t);pad.display()
   const c=navInput();pad.mixInput(c,v)
   if(!paused){courseInput(s,c,.016);fly(s,.016,c)}
@@ -69,6 +71,14 @@ function step(...buttons){
  return game.step(t+=16)
 }
 function tap(i){step(i);step()}
+// The first press must start saved sound. Sticks and an idle pad are not a
+// browser gesture. Every later press can revive a suspended device.
+step();padDevice.axes[0]=.8;step();padDevice.axes[0]=0;step()
+assert.equal(game.wakes,0,'an idle pad or a stick alone is no gesture')
+step(5);assert.equal(game.wakes,1,'first pad press starts sound')
+step(5);assert.equal(game.wakes,1,'holding does not retry each frame')
+step();assert.equal(game.wakes,2)
+events.length=0
 // Tab shares the controller command list without requiring a connected pad.
 function keyboard(code,extra={}){
  let handled=false

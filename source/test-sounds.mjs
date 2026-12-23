@@ -33,7 +33,7 @@ const fieldcraft={fireRange:Infinity,night:false}
 const alpine={region:()=>0,shore:()=>1,height:()=>local.z,belowRock:()=>local.buried,local:()=>[0,0],
  hydro:()=>({surfaceMaterial:()=>local.material,waterDepth:()=>local.water,caveDrips:()=>true})},$=()=>({setAttribute(){}})
 `+code.slice(code.indexOf('let currentSound'),code.indexOf('function menu(v,help='))+`
-return {setAudio,trailSound,updateAudio,local,s,fieldcraft,advance(dt){ac.currentTime+=dt},
+return {setAudio,wakeAudio,device:()=>ac,get audio(){return audio},trailSound,updateAudio,local,s,fieldcraft,advance(dt){ac.currentTime+=dt},
   ship(h){s=initial();setGeo(s,0,0,0,h);s.v=0;s.vel=[0,0,0];return s},
   fly(input,dt){fly(s,dt,input);updateAudio(input)},
   levels(){return {master:soundMaster.gain.target,exterior:outsideBus.gain.target,
@@ -76,6 +76,24 @@ game.updateAudio()
 assert(game.levels().master>0)
 console.log('Timed slide, landing, forestry, shared mute and map pause passed')
 
+// A suspended device holds one-shots instead of stacking them on its frozen
+// clock. Any input revives it without touching the saved preference.
+{
+ const device=game.device(),queued=started.length
+ let resumed=0
+ device.resume=()=>{resumed++}
+ device.state='suspended';device.onstatechange()
+ assert.equal(game.levels().master,0)
+ for(let i=0;i<20;i++){game.updateAudio();game.trailSound('timber')}
+ assert.equal(started.length,queued,'nothing queues on a frozen clock')
+ game.wakeAudio();assert.equal(resumed,1);assert(game.audio)
+ device.state='running';device.onstatechange();game.updateAudio()
+ assert(game.levels().master>0)
+ game.wakeAudio();assert.equal(resumed,1,'a running device is left alone')
+ game.setAudio();device.state='suspended';game.wakeAudio()
+ assert.equal(resumed,1,'muted stays muted');assert(!game.audio)
+ delete device.state;delete device.resume;game.setAudio()
+}
 const {s,local}=game
 assert.equal(game.levels().cabin,0)
 assert(game.levels().river>0&&game.levels().rain>0)

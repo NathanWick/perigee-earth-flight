@@ -1180,6 +1180,8 @@ function trailSound(kind,pitch=1,range=null,blast=null){
 function startAudio(){
  if(!ac){
   ac=new AudioContext()
+  // The frame loop reopens the master after the device starts.
+  ac.onstatechange=()=>{if(ac.state!=='running')updateAudio(null,true)}
   // All sources end here, including tools, touchdown, joints and giants.
   // Keep transient headroom even when several nearby edits land together.
   soundMaster=ac.createGain();soundMaster.gain.value=0
@@ -1224,6 +1226,13 @@ function startAudio(){
   globalThis.fieldAudio?.load(ac)
  }
  ac.resume();updateAudio()
+}
+// A saved Sound on still needs a player gesture before the browser opens
+// the device. Every input path calls this. It also revives a device the
+// browser suspended, and does nothing while sound is off or running.
+function wakeAudio(){
+ if(!audio||ac?.state==='running'||typeof AudioContext==='undefined')return
+ startAudio()
 }
 function setAudio(){
  audio=!audio
@@ -1318,7 +1327,9 @@ function fieldVoices(now,volume,high){
 }
 function updateAudio(input,frozen=false){
  if(!ac)return
- const now=ac.currentTime,live=audio&&!paused&&!frozen
+ // A suspended clock stands still. One-shots scheduled on it would all
+ // play together the moment the browser lets the device start.
+ const now=ac.currentTime,live=audio&&!paused&&!frozen&&(ac.state??'running')==='running'
  if(live!==soundLive){
   soundMaster.gain.setTargetAtTime(live?.86:0,now,.012)
   soundLive=live
