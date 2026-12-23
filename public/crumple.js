@@ -1,0 +1,89 @@
+// What a hard hit does to bodywork. The body sits in a coarse cage of cells.
+// A blow pushes the cells around it inward, and every panel follows the cage,
+// so any vehicle dents where it was struck. Deep damage tears parts loose and
+// hands them to pieces.js. Damage lasts for the session and is never saved.
+const crumple=(()=>{
+ const limit=(n,a,b)=>Math.max(a,Math.min(n,b))
+ // Cells along the body, across it and up. Same cage as source/crumple.h.
+ const size=[8,5,4],low=[-2.8,-1.4,0],high=[2.8,1.4,2.4],count=size[0]*size[1]*size[2]
+ const at=(k,i)=>low[k]+(high[k]-low[k])*i/(size[k]-1)
+ const parts={wheel0:0,wheel1:1,wheel2:2,wheel3:3,hood:4,front:5,rear:6,left:7,right:8,engine:9}
+ // Below this speed a bumper springs back. Above it metal folds, and the
+ // force grows with depth. A trunk or post bites deeper than a flat wall.
+ const firm=2.3
+ const depthLimit=[.85,.7,.34,.34]
+ const fresh=()=>({cage:new Float32Array(count*3),crush:[0,0,0,0],lost:0,dead:false,stamp:1})
+ const of=b=>b.wreck??=fresh()
+ // Push the cage at a point of the body, in metres forward, right and up.
+ // Reach is how far the fold travels into the body along the push.
+ function dent(b,point,dir,depth,radius=.7,reach=1.5){
+  if(!(depth>1e-4))return
+  const q=of(b),v=q.cage
+  let n=0
+  for(let i=0;i<size[0];i++)for(let j=0;j<size[1];j++)for(let k=0;k<size[2];k++,n+=3){
+   const d=[at(0,i)-point[0],at(1,j)-point[1],at(2,k)-point[2]]
+   const into=d[0]*dir[0]+d[1]*dir[1]+d[2]*dir[2]
+   const off=Math.hypot(d[0]-into*dir[0],d[1]-into*dir[1],d[2]-into*dir[2])
+   const w=Math.exp(-((off/radius)**2))*(into<0?1:Math.max(0,1-into/reach))
+   if(w<.01)continue
+   for(let a=0;a<3;a++)v[n+a]=limit(v[n+a]+dir[a]*depth*w,-.95,.95)
+  }
+  q.stamp++
+ }
+ // The side of the body that faces a push along this local direction.
+ const faceOf=(nf,nl)=>Math.abs(nf)>=Math.abs(nl)*.8?nf<0?0:1:nl<0?3:2
+ const crushOf=(b,face)=>b.wreck?.crush[face]||0
+ // Deceleration of the body while this face folds, in m/s² for its mass.
+ const resist=(spec,depth,narrow)=>{
+  const k=(spec.stiff||21)*(narrow?.72:1)
+  return k*(firm+k*depth)
+ }
+ function fold(b,face,point,dir,depth,radius){
+  const q=of(b),room=depthLimit[face]-q.crush[face],d=Math.min(depth,room)
+  if(d<=0)return 0
+  q.crush[face]+=d
+  dent(b,point,dir,d*1.05,radius,face<2?1.9:1.1)
+  return d
+ }
+ const has=(b,name)=>!!(b.wreck&&b.wreck.lost>>parts[name]&1)
+ function lose(b,name){
+  const q=of(b)
+  if(q.lost>>parts[name]&1)return false
+  q.lost|=1<<parts[name];q.stamp++
+  return true
+ }
+ const wheels=b=>b.wreck?[0,1,2,3].filter(i=>!(b.wreck.lost>>i&1)).length:4
+ // Which parts have torn loose by now. The side tells left from right.
+ function torn(b,face,side,speed){
+  const c=of(b).crush[face],out=[],take=n=>{if(lose(b,n))out.push(n)}
+  if(face===0){
+   if(c>.2)take('front')
+   if(c>.42)take('hood')
+   if(c>.62&&speed>9)take(side<0?'wheel0':'wheel1')
+   if(c>.74)take('engine')
+  }else if(face===1){
+   if(c>.2)take('rear')
+   if(c>.55&&speed>9)take(side<0?'wheel2':'wheel3')
+  }else{
+   if(c>.13)take(face===2?'left':'right')
+   if(c>.29&&speed>8)take((face===2?['wheel0','wheel2']:['wheel1','wheel3'])[side<0?1:0])
+  }
+  const q=b.wreck
+  if(!q.dead&&(q.crush[0]>.6||has(b,'engine')||wheels(b)<3))q.dead=true
+  return out
+ }
+ const buffers=new WeakMap()
+ // Slot 0 is the vehicle being driven. The others follow the parked rows.
+ function draw(m,slot,b){
+  if(!m.dentCage)return
+  let v=buffers.get(m)
+  if(!v||v.data.buffer!==m.memory.buffer)buffers.set(m,v={data:new Float32Array(m.memory.buffer,m.dentCage(),13*(2+3*count)),seen:[]})
+  const q=b?.wreck,key=q?q:null,start=slot*(2+3*count)
+  if(v.seen[slot]?.key===key&&v.seen[slot]?.stamp===q?.stamp)return
+  v.seen[slot]={key,stamp:q?.stamp}
+  v.data[start]=+!!q;v.data[start+1]=q?.lost||0
+  if(q)v.data.set(q.cage,start+2)
+ }
+ return {firm,parts,dent,fold,faceOf,crushOf,resist,torn,lose,has,wheels,draw,of,count,size}
+})()
+globalThis.crumple=crumple

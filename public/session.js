@@ -92,6 +92,7 @@ const liveWorld=(()=>{
    if(pose?.length===27)cars.set(pose,offset)
   }
   if(kit)kit.set(peer.a[19]?.slice(0,5)||[0,0,0,0,0],5*k)
+  if(typeof characters!=='undefined')characters.wear(k+1,characters.signed(Math.round((peer.a[19]?.[0]||0)%1*16384)))
  }
  // Deterministic authority per animal. The lowest nearby pilot ID supplies
  // its transform. Blend successive snapshots across the network interval.

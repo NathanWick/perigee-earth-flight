@@ -3,7 +3,7 @@
 const alpine=(()=>{
  let settling=false
  const overhead={active:false,levels:5,bakes:0,reuses:0}
- let avatar,waterSeconds=0,waterDebt=0,cellCost=4e-4,floodWork=0,stepSlice=.25,waterRevision,hydraulicCPU=0,waterCost=0
+ let avatar,waterSeconds=0,waterDebt=0,cellCost=4e-4,floodWork=0,stepSlice=.25,waterRevision,hydraulicCPU=0,waterCost=0,floodGap=0,floodGapAt=-1e9
  let m,config,nHull,screen,renderer,image,pen
  let indoors=false,severe=false,stalled=0,sampleAt=0,slowFrames=0,samples=0,chronic=0,checks=0
  // Scale just the world, never the HUD, simulation or picking. Use
@@ -569,12 +569,22 @@ const alpine=(()=>{
   }
   return limit
  }
+ // How far under water the lens is, for a swimmer and for a sinking vehicle.
+ function eyeDepth(p){
+  if(p.swim)return Math.max(0,p.dive+p.h-config[2])
+  if(!p.walk||p.mirror||!s.rover?.wet||s.rover.sub)return 0
+  const w=physicalBodies.water(m,config[0],config[1])
+  return w?Math.max(0,w.top-config[21]-config[2]):0
+ }
  function boom(q,heading,length,ray,z){
   if(!m)return ray
   const [x,y]=local(q),a=Math.sin(heading),b=Math.cos(heading)
   let low=-1.48
   for(let i=1;i<=Math.ceil(length);i++){
-   const h=(q.body?height(q,-i*a,-i*b):m.terrainLevel(x-i*a,y-i*b))+1.15-z
+   let h=q.body?height(q,-i*a,-i*b):m.terrainLevel(x-i*a,y-i*b)
+   // Once the roof goes under, the lens follows it down.
+   if(q.rover?.sink>1.7)h=physicalBodies.bed(m,x-i*a,y-i*b,h)
+   h+=1.15-z
    if(i*i+h*h>length*length&&h<0)continue
    if(h>0&&i<5)continue
    low=Math.max(low,Math.atan2(h,i))
@@ -1997,7 +2007,7 @@ const alpine=(()=>{
    if(globalThis.groundId===1&&typeof regolith!=='undefined')gl.uniform4fv(lunarChart,regolith.chart(p))
    if(pits){pitsMoved=pits.update(p,p.h*p.fov/h);pits.bind();gl.uniform4fv(pitGrid,pits.grid)}
    gl.uniform4f(caveLight,lamp[0],lamp[1],lamp[2],m.caveStrength())
-   gl.uniform2f(immersion,p.diveView?-1:p.swim?Math.max(0,p.dive+p.h-config[2]):0,config[3])
+   gl.uniform2f(immersion,p.diveView?-1:eyeDepth(p),config[3])
    gl.uniform3f(solarRay,config[171],config[172],config[173])
    const day=config[174]+.42*config[245],dusk=config[179]
    gl.uniform2f(slope,config[209],config[210])
@@ -2499,8 +2509,12 @@ const alpine=(()=>{
    return {off,rover:true}
   }
   if(s.rover){
-   if(off)off=add(mul(f,-(boom+5.2+Math.min(1.6,s.v*.022))),u,.6)
-   else{
+   if(off){
+    off=add(mul(f,-(boom+5.2+Math.min(1.6,s.v*.022))),u,.6)
+    // A sinking vehicle takes the lens under with it.
+    const sink=s.rover.sink||0
+    if(sink>1.7)off[2]=mix(off[2],Math.min(off[2],sink-2.24),smooth(1.7,2.5,sink))
+   }else{
     // Rotate the driver's eye with the sprung body. Keep the same
     // chassis origin as the chase camera, even on a steep cross-slope.
     const {heading,pitch,roll}=s.rover
@@ -2976,7 +2990,7 @@ const alpine=(()=>{
        if(z<m.oceanFloor(a,b)+.18||m.oceanStructure?.(a,b,z,.16))break
        t=k;continue
       }
-      const depth=p.swim&&!underground(p,a,b)&&!m.modified(Math.floor(a),Math.floor(b))?m.waterDepth(a,b):0
+      const depth=(p.swim||s.rover?.wet)&&!underground(p,a,b)&&!m.modified(Math.floor(a),Math.floor(b))?m.waterDepth(a,b):0
       if(depth>0){
        if(z<m.terrainLevel(a,b)-depth+.18)break
       }else if(m.solidAt(Math.floor(a),Math.floor(b),Math.floor(z))||m.footing(a,b,z)>z-.18||m.ceiling(a,b,z-.17)<z+.18)break
@@ -3030,7 +3044,7 @@ const alpine=(()=>{
   const soil=!p.diveView&&globalThis.garden?.soilLayer?.(p,w,h)
   m.diveView?.(+p.diveView)
   if(typeof metro!=='undefined')metro.tend(p,renderX,renderY)
-  m.waterEye(p.swim&&!p.diveView?Math.max(0,p.dive+p.h-config[2]):0)
+  m.waterEye(p.diveView?0:eyeDepth(p))
   if(renderer){
    let rendered=false
    try{rendered=renderer(w,h,p,renderX,renderY,layer,soil)}catch(error){console.warn('Switching surface renderer',error)}
@@ -3263,6 +3277,21 @@ const alpine=(()=>{
    m.floodPace(Math.round(Math.min(65536,Math.max(2048,ms/cellCost))))
    return true
   },
+  // Far water is looked at less often than near water. The time in between
+  // is owed and worked off, so it still arrives when it should. Everyone in
+  // a room may stand somewhere else, so there it follows every frame.
+  refreshFlood(view){
+   if(!m.floodRefresh)return
+   const now=performance.now()
+   if(now-floodGapAt>250){
+    floodGapAt=now
+    const away=!view||view.body?Infinity:Math.hypot(m.floodAway(...local(view)),view.h||0)
+    floodGap=typeof room!=='undefined'&&room||globalThis.fieldSession?0:Math.max(0,Math.min(4,(away-600)/1000))
+   }
+   m.floodRefresh(floodGap)
+  },
+  // How often the flood is brought up to date, and how far behind it is.
+  get floodPulse(){return {every:floodGap,behind:m?.floodOwed?.()||0}},
   fitSlice(step,cost,budget){
    stepSlice=Math.max(1/30,Math.min(.25,step*Math.max(.25,Math.min(2,.5*budget/Math.max(.05,cost)))))
   },
@@ -3319,8 +3348,10 @@ const alpine=(()=>{
     result=m.flowCalendar(elapsed)
     globalThis.fieldStation?.tick?.(elapsed)
    }else{
+    this.refreshFlood(view)
     const near=view&&!view.body&&m.floodClose?.(...local(view),400)
-    const paced=this.paceFlood(near?4:1.5),began=performance.now()
+    // A slow computer draws fewer frames, so each one has to do more.
+    const paced=this.paceFlood((near?4:1.5)*Math.max(1,Math.min(near?2:4,60*dt))),began=performance.now()
     while(waterDebt>1e-9){
      const step=Math.min(.25,waterDebt)
      result=m.flowStep(step);waterDebt-=step

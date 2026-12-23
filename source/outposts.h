@@ -34,7 +34,40 @@ Outfit outfit(const float *q){
 }
 namespace people=grove::people;
 #include "trolls.h"
+namespace outposts {trolls::Look masks[12];}
+namespace grove {namespace people {
+void mask(const Frame &h,V gaze,float pace,int detail){
+ trolls::fine=detail>1?2:1;
+ Frame g=h;const float s=.62f/1.13f;
+ g.s*=s;g.p=h.at(0,-.01f,.015f);
+ trolls::Mood m={gaze,sm(.985f,.998f,cos1(T*1.17f+chosen)),.10f+.04f*sin1(T*1.7f),0,0,.6f*sin1(T*2.1f)+1.2f*pace};
+ trolls::head(outposts::masks[guise-guises],g,m);
+}
+}}
 namespace outposts {
+// Dress a player as somebody. Row is one plus a wardrobe row, or minus the
+// kind of a person who wears an original village outfit, or zero for nobody.
+API(wearLook) void wearLook(int slot,int row){
+ if(slot<0||slot>11)return;
+ people::Guise g={};
+ trolls::Look t={};
+ if(row>0&&row<=Wardrobe){
+  const Outfit o=outfit(wardrobe[row-1]);const Look &l=o.look;
+  // The rig's arms stay where they are, so very wide or narrow shoulders and
+  // coats are held close to them.
+  g={true,o.troll,l,o.shape,o.head,o.wide,o.tall,-mn(.3f,-o.hem),o.open,o.smile};
+  g.shape.shoulders=mx(.9f,mn(1.15f,g.shape.shoulders));
+  t={l.skin,l.hair,l.streak,l.iris,l.coat,l.lining,l.shirt,l.trousers,l.boots,l.trim,1,1};
+ }else if(row<=-3&&row>=-6){
+  g={true,trolls::village!=0,folk[-row-3],{},1.06f,1,1,-.13f,.3f,row==-3?-.25f:.6f};
+  t=trolls::folk[-row-3];
+ }
+ if(g.mask){
+  g.look={t.skin,t.hair,t.paint,t.iris,t.tunic,t.scarf,t.hem,t.tunic,0x4a2436,0xf5ae40,people::Bald,people::Bare,0,.8f};
+  masks[slot]=t;
+ }
+ people::guises[slot]=g;
+}
 // In a crowd the full figure starts closer, so a busy street costs about as
 // much as a small group. Ten people or fewer change nothing.
 float crowding=1;
