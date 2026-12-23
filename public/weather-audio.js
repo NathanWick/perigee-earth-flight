@@ -2,16 +2,16 @@
 // make a room: rain beside an open canopy is as clear as in the open, with
 // the drops on the roof added. Walls are what dull it.
 globalThis.weatherAudio=(()=>{
- const rays=48,golden=2.399963,lift=(a,b,v)=>{const t=Math.max(0,Math.min(1,(v-a)/(b-a)));return t*t*(3-2*t)}
+ const rays=32,golden=2.399963,lift=(a,b,v)=>{const t=Math.max(0,Math.min(1,(v-a)/(b-a)));return t*t*(3-2*t)}
  const heard=new Float32Array(rays).fill(1)
  let next=0,last=-1,place=null
  // How much sky reaches the ear along one level line, from 0 to 1. Houses
- // have thin walls, so the steps are short. ceiling() answers both
+ // have panes 6 cm thick, so the steps are short. ceiling() answers both
  // questions: a lid at ear height is a wall, no lid is the open. Solid ground
  // has no lid either, but its surface is overhead.
  function across(m,x,y,ear,room,angle){
   const u=Math.sin(angle),v=Math.cos(angle)
-  for(let d=.15;d<15;d+=.11){
+  for(let d=.15;d<15;d+=d<7?.055:.11){
    const top=m.ceiling(x+u*d,y+v*d,ear)
    if(top<=ear+.02)return 0
    if(top>ear+18)return m.elevation(x+u*d,y+v*d)>ear+.05?0:1/(1+(d/(9+2*room))**2)
@@ -40,7 +40,7 @@ globalThis.weatherAudio=(()=>{
   const top=m.ceiling(x,y,buried?feet:ear),covered=buried||top<ear+18
   // A few lines per update, each at a new angle, so posts and door frames
   // average out. A jump to another place starts afresh.
-  for(let i=moved?rays:10;i--;){
+  for(let i=moved?rays:buried?2:5;i--;){
    next++
    const angle=next*golden
    heard[next%rays]=!covered?1:buried?along(m,x,y,feet,angle):across(m,x,y,ear,Math.max(0,top-ear),angle)

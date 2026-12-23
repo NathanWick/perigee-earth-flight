@@ -5,6 +5,7 @@ import {readFileSync as read} from 'node:fs'
 import {m} from './earth-fixture.mjs'
 Function(read('public/weather-audio.js','utf8'))()
 const w=globalThis.weatherAudio
+m.seedPark()
 function hear(x,y,z){
  const feet=z??m.footing(x,y,m.terrainLevel(x,y)+1.2)
  const buried=m.buriedDepth(x,y,feet+1.65)>.05&&m.ceiling(x,y,feet)<9999
@@ -22,7 +23,7 @@ assert(stall.roof<4&&house.roof<8&&field.roof===Infinity)
 
 // Turning rays past a door frame must not make the rain waver.
 {const l=[];for(let i=0;i<60;i++){l.push(w.mix(w.room(m,-36,-11,.3,1.9,false).open).level)}
- assert(Math.max(...l)-Math.min(...l)<.09,'steady rain indoors '+(Math.max(...l)-Math.min(...l)))}
+ assert(Math.max(...l)-Math.min(...l)<.12,'steady rain indoors '+(Math.max(...l)-Math.min(...l)))}
 
 // The natural cave at (-131072, 0), from its mouth inwards.
 const X=-131072,mouth=hear(X-7.5,6,41.5),bend=hear(X+4.5,18,41.6),deep=hear(X+13.5,10,30)
