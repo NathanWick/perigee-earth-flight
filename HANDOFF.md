@@ -1,6 +1,6 @@
 # No Man’s Craft
 
-## Start here · Build 269
+## Start here · Build 270
 
 - `sizeSteps` in `public/forge.js` is the one list of tool sizes, for the laser, the brush and God mode. Shared worlds stop at 10 m (`fineSteps`). A held D-pad repeats through `sizeHold` in `public/controller.js` and `public/god.js`.
 - Sizes are saved by their place in `savedSizes`, which must match `laserWidth` in `source/strata.h`. Only ever add to the end. Bores (33, 34), trenches (43) and Level (29) hold size and height in one number. Dig (23) and Fill (20) hold `-100000 - radius`. The 3, 6 and 10 m brushes keep their old entries. `forge.strokeSize(op)` reads any of them. Older builds draw a new small dig at 3 m and skip a new bore, trench or Level size. Run `node source/test-size-steps.mjs`.
@@ -8,6 +8,15 @@
 - From 12 m up, a stroke is a regional edit and costs about 50 ms among hundreds of overlapping ones, against 95 ms at 25 m.
 - A dev world lives in memory only, and arriving on another planet reloads the page. `fieldStorage` in `public/world-vault.js` carries it over that one reload in session storage. A normal refresh still resets it.
 - Pinecrest's doors and furniture: see “Pinecrest's houses” below.
+
+## Build 270 · Rising water, and how long events last
+
+- The dug network (`source/passage.h`) floods from native water at its mouths. `Layer.mouth` holds the stage last seen above each opening. During play it looks every `scanEvery` frames and rebuilds at most once per interval that grows with its size, longer when out of view. It used to rebuild every dug cell in the world on each frame that any basin rose.
+- `floodPace(n)` with `n>=0` turns this relaxed mode on. `-1` lifts only the flood limit, and `-2` also makes the dug network exact: experiments use it. Tests, edits and saves are exact. `channelBuilds` counts rebuilds.
+- `lifetime(kind,g)` in `public/atmosphere.js` is the one list of how long clouds last, in seconds of world clock. `shorten()` applies it to clouds in older saves, with no new save fields. `dryLimit` caps plumes and `fillLimit` caps their drawing cost. Falling ash is laid down at most every 120 s, because each time redraws the ground.
+- A tornado picked from the weather menu ends by `twisterPath` in `public/physics.js`. `flight.js` ends picked storms through `stormPassed(kind)`.
+- An event shows its time through a `timing` getter and `span()` in `public/event-watch.js`. The Running events box and the place card below the map never list the same event twice.
+- Run `node source/test-dug-network.mjs` and `node source/test-event-times.mjs`.
 
 ## Build 269 · Animals among the dead
 
