@@ -9,6 +9,20 @@
 - A dev world lives in memory only, and arriving on another planet reloads the page. `fieldStorage` in `public/world-vault.js` carries it over that one reload in session storage. A normal refresh still resets it.
 - Pinecrest's doors and furniture: see “Pinecrest's houses” below.
 
+## Build 267 · Climbing and vaulting
+
+- `public/parkour.js` finds an edge one stride ahead with the ordinary floor, roof and contact probes. `plan` returns a climb (a wide top, up to 1.62 m) or a vault (a thin one). While `s.scramble` is set, `parkour.step` owns the walker: `feet` stays fixed and the height is in `s.jump`. `s.lower` is a hand on the edge after walking off a ledge and never takes control. Both are objects, so saves skip them.
+- `parkour.limbs(s)` gives hand and boot targets on the real edge. `grips` in `alpine.js` passes them in `pilot[48..63]` (`camp.h`) and to the third-person rig. Tools are hidden while the hands are busy.
+- Boulders are floors: `stoneCap` in `alpine.js`, used by `height()`, `forge.js` and the climb. A new kind of obstacle needs a floor in `surface()` or a contact in `clear()`.
+- Run `node source/test-parkour.mjs`.
+
+## Build 267 · Building from the ground
+
+- Building reach grows with the look angle: `floorReach` along the ground, `buildReach` and `lookUp()` for timber above, in `camp.js`.
+- A post is driven when its foot is at least 22 cm below the ground (`driven(p)` in `timber-physics.js`). Nothing new is saved. A build with a driven member only moves when a storm or blast forces it, or when the post is dug out.
+- `chooseDriven` switches Free and Drive in, `planBeam` sinks the plan, `hammerStep` plays the blows.
+- Run `node source/test-build-reach.mjs` and `node source/test-driven-posts.mjs`.
+
 ## Build 265
 
 - City buildings fall in solo worlds. `public/collapse.js` keeps the hits (never saved) and `forge.raze` writes one edit, `[id,x,y,0,236]`, for the plot under that point. `forge.shared` stops it in rooms and /world. The engine marks the lot `razed` and gives it a one-storey ruin plan (`Ruin` in `source/metro.h`), which is what people climb. Undo replays the log, and `metro::rebuild()` clears every ruin first. Run `node source/test-collapse.mjs`.
