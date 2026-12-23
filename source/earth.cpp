@@ -417,6 +417,7 @@ API(riverGravel) int riverGravel(int x,int y,float z){
     (district::channel(x,y)<0||(b.kind!=7&&b.kind!=9&&stream(b)<0));
 }
 #include "watersave.h"
+#include "water-news.h"
 API(diveLevel) float diveLevel(float x,float y,float k,float phase){
  float depth=waterDepth(x,y);
  // Separate cruising depths, always clear of the seabed.

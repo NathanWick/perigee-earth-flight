@@ -10,6 +10,8 @@ async def main():
         browser = await playwright.chromium.launch(executable_path='/usr/bin/chromium', args=['--disable-webgl'])
         page = await browser.new_page(viewport={'width': 1060, 'height': 710})
         errors = []
+        # A linked computer starts with both sprint speeds off.
+        await page.add_init_script("localStorage.setItem('nmc.fix','{}')")
         page.on('pageerror', lambda exc: errors.append(str(exc)))
         await page.goto(url, wait_until='domcontentloaded', timeout=90000)
         await page.wait_for_function("typeof started !== 'undefined' && started && !paused", timeout=120000)
@@ -211,7 +213,7 @@ async def main():
           if(s.walk){
             enter('groupSpeed');aim('flySprint')
             mark('flySprint','Off',false)
-            for(const speed of [2,3,4,0]){
+            for(const speed of [2,3,4,8,16,0]){
               if(speed===2){for(let i=0;i<40;i++)poll(11);poll()}
               else tap(speed===3?0:11)
               mark('flySprint',speed?speed+'×':'Off',!!speed)
@@ -220,7 +222,9 @@ async def main():
               check(!c.superSprint&&!pad.running,'Speed preference leaves the run latch alone')
             }
             aim('runSprint');tap(11)
-            mark('runSprint','On',true)
+            mark('runSprint','2×',true)
+            tap(11)
+            mark('runSprint','Super',true)
             check(flags().superSprint&&!flags().flySprint,'Walk and flight remain independent')
             tap(0);mark('runSprint','Off',false)
             back()

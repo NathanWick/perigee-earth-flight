@@ -80,11 +80,11 @@ run(1);assert.equal(crossroads.phase,'burst');assert.equal(crossroads.blasts().l
 const boom=()=>sounds.filter(a=>a[0]==='seaImpact').length,due=Math.hypot(s.x-bx,s.y-by)/343
 run(due-1.2);assert.equal(boom(),0);run(1.4);assert.equal(boom(),1)
 const [watch]=eventSources.filter(e=>e.id==='crossroads')
-assert(watch.active());assert(watch.timing().left<560)
+assert(watch.active());assert(watch.timing().left<560);assert(crossroads.report().left<560&&crossroads.report().x===bx)
 assert(!crossroads.use(s.x,s.y),'nobody ends the show by jumping')
 const at=crossroads.age;watch.hold(true);run(3);assert.equal(crossroads.age,at);watch.hold(false)
 run(200);assert.equal(boom(),1);assert(sounds.some(a=>a[0]==='splash'),'waves reach the beach');assert.equal(hurt.length,0)
-crossroads.step(s,86400);assert(!watch.active(),'it ends');assert.equal(crossroads.blasts().length,0)
+crossroads.step(s,86400);assert(!watch.active(),'it ends');assert(!crossroads.report());assert.equal(crossroads.blasts().length,0)
 assert.equal(crossroads.phase,'burst');assert.equal(ship(1)[6],1,'the lost ships stay down')
 assert.equal(crossroads.use(s.x,s.y).label,'Bring the fleet back');crossroads.press();assert.equal(ship(1)[6],0)
 // Too close is too close, and leaving ends it.

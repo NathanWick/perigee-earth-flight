@@ -304,24 +304,25 @@ globalThis.garden=(()=>{
   globalThis.wildlifeClock?.restore(data?.wildlife,model.days)
   seconds=0;showPace(skyTime.speed);point=null
  }
+ const cost=(id,work)=>globalThis.eventAtlas?eventAtlas.charge(id,work):work()
  function flush(){
   if(!seconds)return
   const before=tick().days,elapsed=seconds;seconds=0
   collectBites()
-  globalThis.atmosphere?.step?.(elapsed,s,alpine.hydro())
+  cost('clouds',()=>globalThis.atmosphere?.step?.(elapsed,s,alpine.hydro()))
   model.advance(elapsed/86400)
   globalThis.wildlifeClock?.observe(model.days,model.days-before)
  }
  // Movement stays on the real input step. Biology can batch subsecond
  // intervals, but an active event must see every fraction immediately.
  function pass(dt,jump=false){
-  globalThis.crossroads?.step(s,dt)
+  cost('crossroads',()=>globalThis.crossroads?.step(s,dt))
   if(room||!(dt>0))return
   tick()
   if(jump)alpine.jumpWater?.(dt)
-  globalThis.worldEvents?.step(s,dt,jump)
-  globalThis.wildfire?.step(s,dt,jump)
-  globalThis.atmosphere?.sweep?.(s,alpine.hydro(),dt)
+  cost('strikes',()=>globalThis.worldEvents?.step(s,dt,jump))
+  cost('wildfire',()=>globalThis.wildfire?.step(s,dt,jump))
+  cost('clouds',()=>globalThis.atmosphere?.sweep?.(s,alpine.hydro(),dt))
   seconds+=dt
   if(seconds>=1||jump)flush()
  }

@@ -139,7 +139,10 @@ globalThis.crossroads=(()=>{
  const timing=()=>running()?phase==='count'?{gone:clock}:{gone:clock,left:ends-clock}:null
  ;(globalThis.eventSources??=[]).push({id:'crossroads',name:'Bikini Atoll test',active:running,
   detail:()=>phase==='count'?'Countdown':'Waves and mist',timing,hold(on){held=!!on}})
- return {step,kick,blasts,use,press,timing,get phase(){return phase},get age(){return age()},
+ // For the card on the map and the diagnostics tool.
+ const report=()=>running()&&home()&&place()?{x:site.bx,y:site.by,r:1400,age:phase==='burst'?clock:null,left:phase==='burst'?ends-clock:null,
+  what:phase==='count'?'The countdown is running.':'Water, waves and mist are running their course among the ships.',note:phase==='count'?'Goes off in about '+Math.ceil(counting-clock)+' seconds':''}:null
+ return {step,kick,report,blasts,use,press,timing,get phase(){return phase},get age(){return age()},
   get places(){
    const at=place()
    return at?[{id:'bikini',name:'Bikini Atoll',place:'The 1946 fleet and its atomic test',landmark:true,x:at.x+2.1,y:at.y-.9,
