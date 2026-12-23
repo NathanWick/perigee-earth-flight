@@ -76,7 +76,8 @@ const journeyPlan=(()=>{
     if(o.high<z+step*.6||o.low>z+tall)continue
     const gap=gapTo(o,x,y)-radius
     if(gap<0)return null
-    if(gap<1)cost+=.8*(1-gap)
+    const berth=body.turn?2.2:1
+    if(gap<berth)cost+=.9*(berth-gap)
    }
    for(const o of avoid)if(Math.hypot(x-o.x,y-o.y)<radius+o.r+.35)return null
    return {z,cost}
@@ -104,7 +105,7 @@ const journeyPlan=(()=>{
   }
   // Best first search on a grid. `next` says what lies one cell further on.
   // Work in slices. The closest point found is the answer when time runs out.
-  function *search(start,goal,cell,limit,next,range=Infinity,arrives=()=>true){
+  function *search(start,goal,cell,limit,next,range=Infinity,arrives=()=>true,greed=1.05){
    const open=[],seen=new Map(),key=(i,j)=>i*1048576+j
    const guess=(x,y)=>Math.hypot(goal.x-x,goal.y-y)
    const push=n=>{let i=open.push(n)-1;while(i){const p=(i-1)>>1;if(open[p].f<=n.f)break;open[i]=open[p];i=p}open[i]=n}
@@ -124,7 +125,7 @@ const journeyPlan=(()=>{
     if(d<left-.01){left=d;near=p}
     if(d<=cell*.9&&arrives(p)){done=true;break}
     if(++count>limit)break
-    if(!(count&15))yield
+    if(!(count&3))yield
     for(let u=-1;u<=1;u++)for(let v=-1;v<=1;v++){
      if(!u&&!v)continue
      const i=p.i+u,j=p.j+v
@@ -135,7 +136,7 @@ const journeyPlan=(()=>{
      if(!q)continue
      const g=p.g+q.cost
      if(old&&old.g<=g)continue
-     const n={...q,i,j,g,from:p,f:g+1.05*guess(q.x,q.y)}
+     const n={...q,i,j,g,from:p,f:g+greed*guess(q.x,q.y)}
      seen.set(k,n);push(n)
     }
    }
@@ -166,36 +167,52 @@ const journeyPlan=(()=>{
   // A long fence or wall across the way: 2. One close beside it: 1. Lone
   // trees and posts do not count.
   const side=(ax,ay,bx,by,x,y)=>(bx-ax)*(y-ay)-(by-ay)*(x-ax)
-  function walled(p,x,y,z){
+  function walled(p,x,y,z,lists){
    let close=0
-   for(const [u,v] of [[(p.x*3+x)/4,(p.y*3+y)/4],[(p.x+3*x)/4,(p.y+3*y)/4]])for(const o of things(u,v,z)){
-    if((o.bx-o.ax)**2+(o.by-o.ay)**2<4||o.high<z+step||o.low>z+tall)continue
+   for(const list of lists)for(const o of list){
+    if(o.high<z+step||o.low>z+tall)continue
     if(side(p.x,p.y,x,y,o.ax,o.ay)*side(p.x,p.y,x,y,o.bx,o.by)<0&&side(o.ax,o.ay,o.bx,o.by,p.x,p.y)*side(o.ax,o.ay,o.bx,o.by,x,y)<0)return 2
-    if(body.turn&&!close&&gapTo(o,u,v)<body.turn)close=1
+    if(body.turn&&!close&&gapTo(o,(x+p.x)/2,(y+p.y)/2)<body.turn)close=1
    }
    return close
   }
+  // Look closer when the first look finds no way through.
   function *country(me,goal){
-   const d=Math.hypot(goal.x-me.x,goal.y-me.y),cell=clamp(d/300,10,40),open=new Map()
+   let cell=clamp(Math.hypot(goal.x-me.x,goal.y-me.y)/150,10,48),best
+   for(;;){
+    best=yield* overland(me,goal,cell)
+    if(best.done||cell<=10)return best
+    cell=Math.max(10,cell/2.2)
+   }
+  }
+  function *overland(me,goal,cell){
+   const open=new Map()
+   // Each cell asks once for the long things around it.
+   const rails=new Map(),fences=(x,y,z)=>{
+    const key=x.toFixed(1)+','+y.toFixed(1)+','+Math.round(z/4)
+    let list=rails.get(key)
+    if(!list)rails.set(key,list=(land.rails||land.things).call(land,x,y,z,cell*.75+2).filter(o=>(o.bx-o.ax)**2+(o.by-o.ay)**2>=4))
+    return list
+   }
    // Anything higher than the body could climb from here is a roof or an arch.
    const look=(x,y,from)=>{
     const key=x.toFixed(1)+','+y.toFixed(1)+','+Math.round(from/4)
     let v=open.get(key)
     if(v===undefined){
      const z=land.floor(x,y,from),wet=land.water(x,y)
-     v=water==='only'?wet<.8?null:{z:0,cost:1}:wet>.4&&water!=='swim'?null:{z,cost:1+(wet>.4?3:0)+(land.trees?.(x,y,3+radius)?radius>2?3:.8:0)}
+     v=water==='only'?wet<.8?null:{z:0,cost:1}:wet>.4&&water!=='swim'?null:{z,cost:1+(wet>.4?3:0)+(land.trees?.(x,y,3+radius)?radius>2?3:2:0)}
      open.set(key,v)
     }
     return v
    }
    const found=yield* search({...me,z:water==='only'?0:me.z},goal,cell,30000,(p,x,y)=>{
     const from=p.z+Math.max(step,slope*Math.hypot(x-p.x,y-p.y)*.8)+.5
-    const b=look(x,y,from),a=b&&look((x+p.x)/2,(y+p.y)/2,from),fence=a?walled(p,x,y,b.z):0
+    const b=look(x,y,from),a=b&&look((x+p.x)/2,(y+p.y)/2,from),fence=a?walled(p,x,y,b.z,[fences(p.x,p.y,p.z),fences(x,y,b.z)]):0
     if(!a||fence>1)return null
     const d=Math.hypot(x-p.x,y-p.y),up=2*Math.max(Math.abs(a.z-p.z),Math.abs(b.z-a.z))/d
-    if(up>slope*.8)return null
+    if(up>slope*.7)return null
     return {x,y,z:b.z,cost:d*((a.cost+b.cost)/2+fence*1.2)*(1+4*Math.max(0,up-.08))}
-   },Infinity,p=>walled(p,goal.x,goal.y,p.z)<2)
+   },Infinity,p=>walled(p,goal.x,goal.y,p.z,[fences(p.x,p.y,p.z),fences(goal.x,goal.y,p.z)])<2,1.25)
    // Keep the bends only.
    const out=[]
    found.points.forEach((p,i,all)=>{
@@ -234,7 +251,7 @@ const journeyPlan=(()=>{
   }
   function set(stops){
    route=null;path=job=far=null;api.moves=null;at=misses=held=again=0;reach=0;best=Infinity;planAt=-9;avoid=[]
-   api.stops=stops.map(p=>({...p}));api.state='going';api.near=false
+   api.stops=stops.map(p=>({...p}));api.state='going';api.near=false;api.miss=0;api.short=false
   }
   function trace(me){
    const first=api.stops[0],d=Math.hypot(first.x-me.x,first.y-me.y)
@@ -249,13 +266,14 @@ const journeyPlan=(()=>{
   function work(ms){
    const until=performance.now()+ms
    while((far||job)&&performance.now()<until){
-    if(far){
+    // The first metres come before the long way, so nobody waits for it.
+    if(far&&(path||!job)){
      const r=far.next()
      if(!r.done)continue
      far=null
      const {points,done}=r.value
      if(!points.length&&api.stops.length)points.push(api.stops[0])
-     api.short=!done
+     api.short=!done;api.miss=done?0:Math.hypot(points.at(-1).x-api.stops[0].x,points.at(-1).y-api.stops[0].y)
      lay([{x:api.me.x,y:api.me.y},...points,...done?api.stops.slice(1):[]])
      at=0;best=Infinity;bestAt=clock;job=null;planAt=-9
      continue
@@ -295,12 +313,14 @@ const journeyPlan=(()=>{
   // What is still to come, for planning again from another spot.
   const rest=()=>{
    if(!route)return api.stops
-   const list=api.stops.filter(p=>{const r=route.find(q=>q.x===p.x&&q.y===p.y);return !r||r.d>at+1})
+// A tour passes some places twice, so go by order and not by position.
+   const first=route.length-api.stops.length
+   const list=api.stops.filter((p,i)=>{const r=route[first+i];return !r||r.x!==p.x||r.y!==p.y||r.d>at+1})
    return list.length?list:api.stops.slice(-1)
   }
   // When the way that was asked for is open, keep to it exactly.
-  function follow(me,goal){
-   const end=goal.d??total(),join=pointAt(Math.min(end,at+4+me.speed*.4)),points=[{x:me.x,y:me.y,z:me.z},join]
+  function follow(me,goal,aside){
+   const end=goal.d??total(),join=pointAt(Math.min(end,at+4+me.speed*.4+aside*1.5)),points=[{x:me.x,y:me.y,z:me.z},join]
    for(const p of route)if(p.d>(join.d??total())+.5&&p.d<end-.5)points.push(p)
    if(end>(join.d??total())+.5)points.push(goal)
    let a=points[0]
@@ -322,9 +342,9 @@ const journeyPlan=(()=>{
    const here=onto(route,me,at,at+18+me.speed)
    if(here.d<8)at=Math.max(at,here.at)
    const left=total()-at
-   if(!far&&!job&&!api.moves&&clock-planAt>(path?.done?.9:.45)){
+   if(!job&&!api.moves&&clock-planAt>(path?.done?.9:.45)){
     planAt=clock
-    const goal=pointAt(Math.min(total(),at+30+me.speed+reach)),open=here.d<2.5&&follow(me,goal)
+    const goal=pointAt(Math.min(total(),at+30+me.speed+reach)),open=here.d<8&&!far&&follow(me,goal,here.d)
     if(open){path=open;reach=misses=0}
     else job={goal:{x:goal.x,y:goal.y,d:goal.d??total()},extra:reach,run:local({x:me.x,y:me.y,z:me.z},goal)}
    }
@@ -355,6 +375,12 @@ const journeyPlan=(()=>{
      const slow=bend<.12?Infinity:2.6+6*(1-Math.min(1,bend/1.4))
      speed=Math.min(speed,Math.sqrt(slow*slow+5*d))
     }
+   }
+   // Slow down where the ground tilts, or the vehicle leaves it or rolls over.
+   if(body.turn&&water!=='only'){
+    const s=Math.sin(me.heading)*4,c=Math.cos(me.heading)*4,z=me.z+1.5,h=(x,y)=>land.floor(me.x+x,me.y+y,z)
+    const tilt=Math.max(Math.abs(h(s,c)-me.z),Math.abs(h(2*s,2*c)-me.z)/2,Math.abs(h(c*.6,-s*.6)-h(-c*.6,s*.6))*.8)/4
+    speed=Math.min(speed,body.cruise*clamp(1.12-1.9*tilt,.22,1))
    }
    // On open ground look a little past the end of the plan, so the pace holds.
    speed=Math.min(speed,path.last?.35+Math.sqrt(2.2*remain):path.done?2+Math.sqrt(7*remain):.6+Math.sqrt(3*remain))
@@ -443,8 +469,14 @@ const journeyPlan=(()=>{
    return list.length?list:null
   }
   // Wedged between two things: allow the paint to get close on a second try.
+  let nudge=0
   function *shunts(me,shape,limit){
-   return (yield* shunt(me,shape,limit))||(yield* shunt(me,shape.map(([f,l,r])=>[f,l,r-.17]),limit))
+   const list=(yield* shunt(me,shape,limit))||(yield* shunt(me,shape.map(([f,l,r])=>[f,l,r-.17]),limit))
+   if(list)return list
+   // Nothing on paper. Try the other way each time, with the wheels turned.
+   nudge=(nudge+1)%6
+   const way=nudge&1?-1:1,w=[0,limit,-limit][nudge>>1],h=me.heading+Math.tan(w)/3.5*2*way,mid=(h+me.heading)/2
+   return [{x:me.x+Math.sin(mid)*2*way,y:me.y+Math.cos(mid)*2*way,z:me.z,h,way,w,gap:0}]
   }
   function turnRound(me,shape,limit){
    api.moves=null
@@ -452,7 +484,7 @@ const journeyPlan=(()=>{
    job={shunt:true,run:shunts(me,shape,limit)}
    return true
   }
-  const api={set,guide,work,blocked,rest,room,turnRound,moves:null,get turning(){return !!job?.shunt},state:'idle',stops:[],near:false,get left(){return route?total()-at:0},get route(){return route},get busy(){return !!(far||job)},probe}
+  const api={set,guide,work,blocked,rest,room,turnRound,moves:null,miss:0,get turning(){return !!job?.shunt},state:'idle',stops:[],near:false,get left(){return route?total()-at:0},get route(){return route},get busy(){return !!(far||job)},probe}
   return api
  }
  return {create,footprint,post,wrap}
@@ -490,6 +522,16 @@ globalThis.journeys=(()=>{
   return {
    floor:(x,y,z)=>m.footing(x,y,Math.min(z,9e4)),ceiling:(x,y,z)=>m.ceiling(x,y,z),water:(x,y)=>m.waterDepth(x,y),
    trees:(x,y,r)=>!!m.petTrunk?.(x,y,r),revision:()=>m.worldRevision?.(),
+   // Fences, walls of planks and beams. Much cheaper than asking for trees.
+   rails(x,y,z,r){
+    const list=[],w=kit()
+    for(const t of w?.hullTimber?.(x,y,r,z)||[])list.push(footprint(t.pose))
+    if(m.solidMembers){
+     const v=new Float32Array(m.memory.buffer,m.solidMembers(x,y,z,r))
+     for(let i=0,n=v[0];i<n;i++)list.push(footprint(v.subarray(1+13*i,14+13*i)))
+    }
+    return list
+   },
    things(x,y,z,r){
     const list=[],w=kit(),low=body.water==='only'?.3:body.turn?.75:body.step
     for(const o of (w?.columns?.(x,y,r+2)||[]).concat(globalThis.fieldItems?.solids||[])){
@@ -498,11 +540,7 @@ globalThis.journeys=(()=>{
      if(rock?o.h<=low:o.type===1&&o.h<=.5)continue
      list.push(post(o.x,o.y,o.r,o.z-1,o.z+Math.max(o.h,.9)))
     }
-    for(const t of w?.hullTimber?.(x,y,r,z)||[])list.push(footprint(t.pose))
-    if(m.solidMembers){
-     const v=new Float32Array(m.memory.buffer,m.solidMembers(x,y,z,r))
-     for(let i=0,n=v[0];i<n;i++)list.push(footprint(v.subarray(1+13*i,14+13*i)))
-    }
+    list.push(...this.rails(x,y,z,r))
     if(typeof buggy!=='undefined')for(const o of buggy.bodies?.((a,b)=>Math.hypot(a-x,b-y)<r+4)||[]){
      const {hull:h}=o
      if(o.moving||own(h))continue
@@ -597,9 +635,15 @@ globalThis.journeys=(()=>{
   // The planner answers 30 times a second and works a little on each frame.
   t.tick=(t.tick??1)+dt
   if(t.tick>1/30){
-   const now=performance.now(),fresh=now-(t.worked??-99)>6
+   const now=performance.now(),since=now-(t.worked??now-16),fresh=since>6||t.worked==null
    if(fresh)t.worked=now
-   t.aim=t.plan.guide(me,t.tick,fresh?1.6:0);t.tick=0
+   // A tenth of the time a frame takes, so a slow computer plans as soon.
+   t.aim=t.plan.guide(me,t.tick,fresh?clamp(since*(me.speed<.3?.2:.1),1.6,14):0);t.tick=0
+   // Mountains or water all the way across: say so now, not after the drive.
+   if(t.plan.miss>150){
+    stop(q,'No way over land to '+t.name+' · Fly there instead')
+    return q.rover?{...input,forward:0,side:0,handbrake:true}:input
+   }
    if(t.aim.state==='done'){
     t.over=true;stop(q,t.plan.near?t.name+' · This is as close as I can get':t.tour?t.name+' · All done!':'Arrived · '+t.name)
     return q.rover?{...input,forward:0,side:0,handbrake:true}:input
@@ -620,7 +664,7 @@ globalThis.journeys=(()=>{
   for(let d=.7;d<=Math.abs(length);d+=.7){
    heading+=k*.35*way;x+=Math.sin(heading)*.7*way;y+=Math.cos(heading)*.7*way;heading+=k*.35*way
    const r=t.plan.room(x,y,heading,z,shape)
-   if(r.gap<.15&&r.gap<last+.02)return d-.7
+   if(r.gap<(t.tight?.12:.3)&&r.gap<last+.02)return d-.7
    last=r.gap;z=r.z
   }
   return Math.abs(length)
@@ -660,8 +704,10 @@ globalThis.journeys=(()=>{
     h=n.h;f=(n.x-me.x)*Math.sin(h)+(n.y-me.y)*Math.cos(h)
     const off=(n.x-me.x)*Math.cos(h)-(n.y-me.y)*Math.sin(h),turn=Math.tan(n.w)/3.5
     const due=h-turn*f,wrong=wrap(due-b.heading)
-    want=n.way*2.6
-    if(moves[1]&&moves[1].way!==n.way||!moves[1])want=n.way*Math.min(2.6,.5+Math.abs(f)*1.6)
+    // Too far from the planned turn: work it out again from here.
+    if(Math.abs(off)>.7||Math.abs(wrong)>.4){plan.moves=null;t.back=0;t.think=1;t.tight=true;return {...out,forward:0,side:0,handbrake:true}}
+    want=n.way*(n.gap<.4?1.6:2.4)
+    if(moves[1]&&moves[1].way!==n.way||!moves[1])want=n.way*Math.min(2.2,.5+Math.abs(f)*1.6)
     // Let the wheels turn before the vehicle rolls the other way.
     if(along*n.way<-.15)want=0
     side=clamp(n.w+n.way*wrong*1.3+off*.45,-limit,limit)/limit

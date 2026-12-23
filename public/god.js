@@ -279,6 +279,7 @@ globalThis.godMode=(()=>{
    case 'godSitesToggle':return disaster&&!events?.locked?pad.touchpad?'Touchpad':'':'L3'
    case 'atlasNext':return editing?'':'RB'
    case 'godFly':return readOnly?'':'RB + ↑'
+   case 'godRide':return editing?'':'A'
    case 'godClouds':return 'RB + ↓'
    case 'godHome':return wheel||terrain&&tool===5||disaster?'':'X'
    case 'godBack':return editing?'L3 + R3':'B'
@@ -389,6 +390,9 @@ globalThis.godMode=(()=>{
   $('godBar').hidden=!editing
   $('mapGuide').hidden=editing
   $('godFly').hidden=readOnly
+  const ride=!editing&&!!globalThis.tripGuide&&!journeys.refusal()
+  $('godRide').hidden=!ride
+  if(ride)$('godRide').textContent=s.rover?'Drive me here':s.riding?'Ride here':'Walk me here'
   $('godTitle').textContent='EARTH MAP'
   const b=$('godToggle')
   b.disabled=readOnly
@@ -1136,6 +1140,7 @@ globalThis.godMode=(()=>{
    return brushDial.key(edge[15]?'ArrowRight':'ArrowLeft')
   }
   if(edge[2])return editing&&tool===5?carve():travel(false)
+  if(edge[0]&&!editing&&!$('godRide').hidden)return rideHere()
   if(!editing)return
   if(edge[15]&&tool<6)return tool===2?gradeOptions([4,0,3,1,2][forge.mapGrade.mode]):select(6)
   if(edge[12]||edge[13])resize(edge[12]?1:-1)
@@ -1148,6 +1153,7 @@ globalThis.godMode=(()=>{
  $('godSitesToggle').onclick=()=>placesOpen?closeSites():showSites()
  $('sitesClose').onclick=closeSites
  $('godFly').onclick=flyHere
+ $('godRide').onclick=rideHere
  $('godHome').onclick=()=>travel(false)
  $('godBack').onclick=()=>travel(true)
  $('godSmall').onclick=()=>resize(-1)
@@ -1490,6 +1496,12 @@ globalThis.godMode=(()=>{
  function closeSites(){
   placesOpen=false;$('godSites').hidden=true
   held.clear()
+ }
+ // Back to the player, who sets off for the middle of the map.
+ function rideHere(){
+  if(transition||incoming||editing)return
+  const [x,y]=center()
+  rebase();finish();tripGuide.go('the place you picked',x,y)
  }
  function flyHere(){
   if(readOnly||transition||incoming)return
