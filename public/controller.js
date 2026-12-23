@@ -147,10 +147,11 @@ const pad=(()=>{
  }
  // Delay single shoulder taps until release. Once the buttons overlap
  // neither release can change the equipped tool, even on an early cancel.
- const kinds={warp:'Teleport',nav:'Travel',craft:'Building',gear:'On foot',viewKey:'Camera',fix:'Fix request',soundKey:'Sound',pilot:'Ship',view:'Settings',crew:'People & wildlife',vehicles:'Vehicles',clock:'Time',world:'World'}
+ const kinds={warp:'Teleport',nav:'Travel',craft:'Building',learn:'Lessons',gear:'On foot',viewKey:'Camera',fix:'Fix request',soundKey:'Sound',pilot:'Ship',view:'Settings',crew:'People & wildlife',vehicles:'Vehicles',clock:'Time',world:'World'}
  function wheelAction({action,kind}){
   if(action==='cabin')return globalThis.shipCabin?.toggle()
   if(action==='fix')return globalThis.fixDesk?.open()
+  if(action==='lessons')return globalThis.lessons?.open()
   if(action==='phone')return globalThis.fieldPhone?.toggle()
   if(action==='pocket')return trail.select(16)
   if(globalThis.shipCabin?.active){
@@ -316,7 +317,7 @@ const pad=(()=>{
    if(item.dataset.action==='fix'&&!globalThis.fixDesk?.linked){item.hidden=true;return false}
    item.dataset.favorite=String(favorite.includes(item)||group(item)&&favorite.some(b=>b.dataset.kind===item.dataset.kind&&b.dataset.action!=='god'))
    const {kind,flight,walk}=item.dataset
-   const main=group(item)||['craft','gear','viewKey','soundKey','fix'].includes(kind)||item.dataset.action==='god'
+   const main=group(item)||['craft','learn','gear','viewKey','soundKey','fix'].includes(kind)||item.dataset.action==='god'
    item.hidden=(s.walk?flight!==undefined:walk!==undefined)||(page?main||kind!==page:!main)
    return !item.hidden
   })

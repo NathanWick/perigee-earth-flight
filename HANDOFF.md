@@ -1,6 +1,13 @@
 # No Man’s Craft
 
-## Start here · Build 247
+## Start here · Build 248
+
+- `public/lessons.js` holds eleven hands-on lessons. Each step has text, a `done` check and an optional tip. Controls are written `{controller|keyboard|touch}`. The card only watches: game code reports actions with one optional call, `globalThis.lessons?.mark('place',…)`, and everything else is read from live state (`fieldcraft.building` is new for this).
+- Lessons open from the quick wheel and Menu › On foot, never by themselves. A device that has never seen them gets one short notice. Progress is `perigee.lessons` in this browser only, outside every world save.
+- When a control or a building step changes, change its lesson too. `source/test-lessons.mjs` plays every lesson against a stand-in game.
+- Keyboard H does what D-pad up and down do on a wall: square, then doorway, window and roof.
+
+## Build 247
 
 - Anything drawn at its own chart address opens `Placed` (`source/earth.cpp`) before its first corner, and takes heights along a small shape from `seatHeight`. Cracks, sandstorms, tornado debris, blasts, chips and tilled rows now do. `chips` is a Float64Array, so their positions stay exact far out. Run `node source/test-shelter-shape.mjs`.
 

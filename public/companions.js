@@ -406,6 +406,7 @@ const companions=(()=>{
   const pet=fromRecord([id,type,scale,species[type],records.length%colors.length])
   if(Number.isFinite(x))Object.assign(pet,{x,y,a})
   records.push(pet);selected=records.length-1
+  globalThis.lessons?.mark('adopt')
   save();refresh();arm(false);openPanel('bonds')
  }
  // Back heights in centimetres at unit scale, measured at the seat on
