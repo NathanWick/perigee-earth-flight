@@ -1,5 +1,5 @@
 :root{
- --art-pilots:url(explorers.webp?v=235);
+ --art-pilots:url(explorers.webp?v=238);
 }
 /* Show only actions that are useful at the current position. */
 :root{--edge:clamp(16px,2.5vw,44px);--glass:#061421cb;--line:1px solid #c6efff36}
@@ -333,7 +333,7 @@ body.gamepad #joinTools .options button[data-key=shape]{font:600 14px Space,syst
 #jointPins button:is(:hover,:focus-visible,[data-active=true])::before{width:21px;height:21px;box-shadow:0 0 0 2px #251705,0 0 0 5px #7cffdd}
 /* Quick actions use a fixed category wheel and one action wheel per category. */
 #padWheel{
- --soundKey:#ffe386;--viewKey:#8fe8ff;--craft:#ffb783;--gear:#ffd3a0;--warp:#7bd7ff;--nav:#c9afff;--crew:#ffabc9;--pilot:#ffd27c;--world:#b8ed83;--view:#84f7d6;
+ --fix:#8fe8ff;--soundKey:#ffe386;--viewKey:#8fe8ff;--craft:#ffb783;--gear:#ffd3a0;--warp:#7bd7ff;--nav:#c9afff;--crew:#ffabc9;--pilot:#ffd27c;--world:#b8ed83;--view:#84f7d6;
  --key:var(--view);
  position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);pointer-events:none;
  width:min(92vmin,740px);aspect-ratio:1;container-type:inline-size;z-index:12;border-radius:50%;
@@ -350,6 +350,7 @@ body.gamepad #joinTools .options button[data-key=shape]{font:600 14px Space,syst
 #padWheel[data-kind=pilot],#padWheel [data-kind=pilot]{--key:var(--pilot)}
 #padWheel[data-kind=world],#padWheel [data-kind=world]{--key:var(--world)}
 #padWheel[data-kind=viewKey],#padWheel [data-kind=viewKey]{--key:var(--viewKey)}
+#padWheel[data-kind=fix],#padWheel [data-kind=fix]{--key:var(--fix)}
 #padWheel[data-kind=soundKey],#padWheel [data-kind=soundKey]{--key:var(--soundKey)}
 #padWheel[data-kind=craft],#padWheel [data-kind=craft]{--key:var(--craft)}
 #padWheel[data-kind=gear],#padWheel [data-kind=gear]{--key:var(--gear)}
@@ -457,6 +458,12 @@ body.riding #hud #pilot{left:auto;right:var(--edge);bottom:max(17px,env(safe-are
 
 #belt button[hidden]{display:none!important}
 
+#skinTones{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border:0;margin:0 0 10px;padding:0}
+#dialFace i.skinSwatch{display:block;width:62%;aspect-ratio:1;height:auto;margin:auto;border-radius:50%}
+#skinTones legend{padding:0 0 6px;font:15px Space,system-ui}
+#menu #skinTones button{width:40px;height:40px;min-height:0;margin:0;padding:0;border-radius:50%;border:2px solid #477084;background:var(--tone,#173a4e)}
+#menu #skinTones button:not([style]){width:auto;padding:0 14px;border-radius:20px;font:14px Space,system-ui}
+#menu #skinTones [aria-pressed=true]{border-color:#77efd4;box-shadow:0 0 0 3px #77efd455}
 #pilotGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 #menu #pilotGrid button{display:flex;border-radius:18px;flex-direction:column;justify-content:center;gap:1px;padding:4px 0 9px;font:15px Space,system-ui;background:radial-gradient(ellipse at center,#2e596f,#0c2437);border:2px solid #477084;margin:0;color:#edfaff}
 .pilotPortrait{aspect-ratio:220/288;background:var(--art-pilots) 0 center/1100% 100% no-repeat;filter:drop-shadow(0 6px 3px #0005)}

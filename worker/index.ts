@@ -1,7 +1,10 @@
 import shell from '../source/shell.html?raw'
 import { sync } from './session.js'
 import { players } from './players.js'
+import { release } from './release.js'
 import playerTables from '../drizzle/0003_players.sql?raw'
+import { fixes } from './fixes.js'
+import fixTables from '../drizzle/0004_fix_requests.sql?raw'
 export default {
  async fetch(request: Request, env: any) {
   const path = new URL(request.url).pathname
@@ -20,6 +23,8 @@ export default {
    return sync(request,env.DB)
   }
   if(path==='/api/player')return players(request,env.DB,playerTables)
+  if(path==='/api/version')return Response.json(release(shell),{headers:{'cache-control':'no-store'}})
+  if(path==='/api/fix')return fixes(request,env,fixTables)
   // The shell loads its files relative to the page, so keep one level.
   if(path==='/world/')return Response.redirect(new URL('/world',request.url).href,308)
   if(path==='/'||path==='/index.html'||path==='/world') return new Response(shell,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store'}})

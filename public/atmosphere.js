@@ -464,7 +464,7 @@ globalThis.atmosphere=(()=>{
   aimed=null
   load()
   const god=!!p.godSurvey
-  if(globalThis.eventWatch?.held('clouds')||p.body||!god&&(p.mirror||p.tune)||p.swim||!p.basis||shared()||globalThis.groundId||
+  if(globalThis.eventWatch?.held('clouds')||p.body||!god&&!p.film&&(p.mirror||p.tune)||p.swim||!p.basis||shared()||globalThis.groundId||
      p.noClouds||typeof trials!=='undefined'&&trials.noClouds)return
   const t=now(p),night=p.sun?.[2]<-.04
   const size=Math.min(1,820/w,480/h),W=Math.round(w*size),H=Math.round(h*size)
