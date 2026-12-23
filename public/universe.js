@@ -580,7 +580,7 @@ function depart(q,id){
 }
 function travel(q,dt){
  const b=q.trip
- b.time+=dt
+ b.time=globalThis.voyage?.limit(b,dt)??b.time+dt
  const u=sat(b.time/b.duration),arrival=u>=.5
  let k=smooth(0,1,arrival?2*(1-u):u*2)
  const home=arrival?START:b.h
@@ -647,6 +647,8 @@ function driveView(q,p){
  if(!b)return p
  p.transit=true;const u=b.time/b.duration
  if(!b.dest){
+  // A journey reopened after its midpoint no longer sees both worlds.
+  if(u>=.5)return p
   const look=bodyVector(b.to,p.solar)
   const pole=b.from===0&&b.to===1?toBasis(originFrame,[0,-.3978,.9175]):Math.abs(look[2])>.98?[0,1,0]:[0,0,1]
   const right=unit(cross(look,pole))

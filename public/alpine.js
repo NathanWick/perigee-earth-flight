@@ -210,6 +210,19 @@ const alpine=(()=>{
   return top
  }
  // Keep the volume in front of the ship until it clears the upper deck.
+ // Stars and the globe itself fill the sky of a world without air. The flight
+ // renderer draws both behind this one, so leave its sky out here.
+ const openSky=p=>!!renderer&&!!m&&!!p.body&&p.body===(globalThis.groundId||0)&&(kind(p.body)===1||kind(p.body)===3)&&typeof gpuRender!=='undefined'&&!!gpuRender&&!earthBoot.state.mobile&&!p.mapPose&&!p.godSurvey
+ // From high up the ground is as dark as the same place on the globe, so
+ // dark seas stay dark on the way down. On foot it is a little brighter.
+ function groundTone(p){
+  if(p.body!==1||typeof lunarSky==='undefined'||!lunarSky.atlas)return 1
+  const lon=Math.atan2(Math.sin(p.lon),Math.cos(p.lon))
+  let sum=0
+  for(const [a,b] of [[0,0],[.006,0],[-.006,0],[0,.006],[0,-.006]])sum+=lunarSky.albedo(lon+a,Math.max(-1.55,Math.min(1.55,p.lat+b)))
+  const map=.5+((sum/5-.24)*1.0055-.5)*1.34
+  return mix(1,Math.max(.4,Math.min(1.5,(.13+map)*1.62)),.4+.6*smooth(60,2500,p.h))
+ }
  const weight=p=>m&&p.body===(globalThis.groundId||0)?(smooth(8200,p.walk?6050:4750,(p.walk&&p.jump!=null?p.jump+1.72:p.h)/(p.blendScale||1))):0
  // Exact nested lattices in the same metre chart as the surface renderer.
  // Only one slice (1,024 points) per frame, including during a fast descent.
@@ -818,7 +831,9 @@ const alpine=(()=>{
    ${titanShader}
    ${typeof metro==='undefined'?'':metro.ground}
    ${typeof groundDetail==='undefined'?'uniform vec2 detailMix;vec4 detailGround(vec2 ray,float width){return vec4(0.);}':groundDetail.shader}
+   uniform vec3 offworld; // another planet, one without air, and its local tone
    ${typeof footprints==='undefined'?'':footprints.shader}
+   ${typeof regolith==='undefined'?'':regolith.ground}
    out vec4 outColor;
    uniform vec4 rimInk;
    uniform int pass;
@@ -871,8 +886,15 @@ const alpine=(()=>{
      if(detailMix.x>0.){
       vec2 ray=vec2(delta.x/chartEast,delta.y);
       vec4 close=detailGround(ray,max(length(dFdx(ray)),length(dFdy(ray))));
+      // On bare dust the survey's edge would show as a square from high up.
+      if(offworld.y>0.)close*=1.-smoothstep(260.,950.,dist);
       if(close.a>.002)col=mix(col,mix(close.rgb/close.a,haze,fog),close.a*detailMix.x);
      }
+     // Everything below is painted from surveys of the Earth: its cliffs,
+     // valleys, rivers and streets. No other planet may wear them.
+     if(offworld.x>0.){
+      ${typeof regolith==='undefined'?'':'if(offworld.y>0.)col=airlessGround(col,world.xy,fieldPhase+vec2(delta.x/chartEast,delta.y),vec2(delta.x/chartEast,delta.y),dist,sunSlope,clamp((solarRay.z+.03)/.13,0.,1.))*offworld.z;'}
+     }else{
      if(world.x< -1800.&&world.x> -5400.&&abs(world.y)<1800.&&world.z>28.&&dist<1100.){
       float b=world.z+.031*world.x+1.6*sin(.047*world.y)+.24*sin(.31*world.x+.16*world.y);
       float layer=.10*sin(b*1.4)+.055*sin(b*4.)+.25*smoothstep(.81,.98,sin(b*.62));
@@ -977,6 +999,7 @@ const alpine=(()=>{
        col=mix(street.rgb*(vec3(.50,.60,.73)+(.38+.78*max(0.,solarRay.z))*vec3(.71,.57,.38)),haze,fog);
       }
      }`}
+     }
      }
      vec2 lean=vec2(0.);
      float openSky=1.;
@@ -1236,22 +1259,24 @@ const alpine=(()=>{
     }
     // Match the fully lit atmospheric background after lighting, water
     // and urban detail. Keep even the smallest chart inside its mesh.
-    float veil=0.;
+    float veil=0.,edge=1.;
     if(terrain==1){
      vec2 p=(axes*point).xy;
      vec2 chart=p/vec2(chartEast,1.);
      float reach=9000.*(1.+clarity);
      float r=max(dot(p,p)/(reach*reach),dot(chart,chart)*surfaceHorizon.w*surfaceHorizon.w);
      veil=airLayer<0.?0.:smoothstep(.12+.24*clarity,1.,r);
+     // Without air the far ground stays clear, then hands over to the globe.
+     if(offworld.y>0.)edge=1.-smoothstep(.5,.97,length(chart)*surfaceHorizon.w);
      col=mix(col,surfaceHorizon.rgb,veil);
     }
     // During the overlap, the close mesh takes over first beneath
     // the eye, then progressively farther out. At either endpoint this
     // leaves a fully opaque canvas. Waves only render below the overlap.
-    float visibility=1.;
+    float visibility=edge;
     if(handoff.y>0.){
      float range=length(point)/max(1.,handoff.x);
-     visibility-=handoff.y*mix(smoothstep(1.04,3.65,range),1.,veil);
+     visibility=min(visibility,1.-handoff.y*mix(smoothstep(1.04,3.65,range),1.,veil));
     }
     if(depthLens.z>0.){
      vec2 uv=gl_FragCoord.xy/depthLens.xy;
@@ -1299,7 +1324,7 @@ const alpine=(()=>{
   const handoff=loc('handoff'),horizon=loc('surfaceHorizon')
   const skyline=new Float32Array(m.memory.buffer,m.surfaceHorizon(),4)
   const giantLoc=loc('titan[0]'),titan=new Float32Array(48),boneLoc=loc('titanBone[0]'),bones=new Float32Array(m.memory.buffer,m.boneData(),192),mistLoc=loc('titanMist[0]'),mists=new Float32Array(12),shadeLoc=loc('titanShade[0]'),shadesLoc=loc('titanShades'),shades=new Float32Array(32),footing=new Float32Array(m.memory.buffer,m.footData(),48),actors=new Float32Array(m.memory.buffer,m.giantBuffer(),192)
-  const chartScaleLoc=loc('chartEast'),terrain=loc('terrain'),focal=loc('focal'),camera=loc('camera'),axes=loc('axes'),rain=loc('wet'),airLayer=loc('airLayer'),clarity=loc('clarity')
+  const chartScaleLoc=loc('chartEast'),terrain=loc('terrain'),focal=loc('focal'),camera=loc('camera'),axes=loc('axes'),rain=loc('wet'),airLayer=loc('airLayer'),offworld=loc('offworld'),clarity=loc('clarity')
   const truckFrame=loc('truckFrame'),truckOffset=loc('truckOffset')
   const slope=loc('sunSlope'),ambient=loc('ambient'),lightVectors=loc('emitters[0]'),hearth=loc('hearth[0]'),nFire=loc('fireCount'),lights=new Float32Array(64)
   const vao=gl.createVertexArray();gl.bindVertexArray(vao)
@@ -1615,14 +1640,16 @@ const alpine=(()=>{
    }
    const near=buried(p)
    background(dirty,()=>{
+    const open=openSky(p)
     if(near)gl.clearColor(...dayLight().map((v,i)=>v*frontView[12+i]),1)
+    if(open)gl.clearColor(0,0,0,0)
     clearScene()
-    if(near)gl.clearColor(0,0,0,1)
+    if(near||open)gl.clearColor(0,0,0,1)
     drawCity()
     gl.uniform2f(cutOrigin,x-Math.floor(Math.fround(layers[2].x)),y-Math.floor(Math.fround(layers[2].y)))
     // Draw opaque structures first for early depth rejection.
     for(const i of drawOrder){
-     if(near&&i===0)continue
+     if((near||open)&&i===0)continue
      if(markSoil&&i===1)markLand(true)
      drawLayer(i)
      if(i===2)for(let k=6+extra;k<layers.length;k++)drawLayer(k)
@@ -1886,13 +1913,17 @@ const alpine=(()=>{
    gl.uniform2f(handoff,p.h,mobile?0:.86*(1-weight(p)))
    gl.uniform1f(chartScaleLoc,chartScale(p))
    gl.uniform1f(clarity,p.shipView?smooth(100,1600,p.h):0)
-   gl.uniform1f(rain,p.weather[1]);gl.uniform1f(airLayer,p.godSurvey?-1:+(p.aerial!==false))
+   gl.uniform1f(rain,p.weather[1]);gl.uniform1f(airLayer,p.godSurvey||openSky(p)?-1:+(p.aerial!==false))
+   gl.uniform3f(offworld,globalThis.groundId?1:0,openSky(p)?1:0,groundTone(p))
    gl.uniform4f(caveLight,lamp[0],lamp[1],lamp[2],m.caveStrength())
    gl.uniform2f(immersion,p.diveView?-1:p.swim?Math.max(0,p.dive+p.h-config[2]):0,config[3])
    gl.uniform3f(solarRay,config[171],config[172],config[173])
    const day=config[174]+.42*config[245],dusk=config[179]
    gl.uniform2f(slope,config[209],config[210])
+   if(openSky(p)){skylight[0]=.13+.87*day;skylight[1]=.135+.865*day;skylight[2]=.16+.84*day}
+   else{
    skylight[0]=.15+.85*day+.23*dusk;skylight[1]=.235+.765*day+.05*dusk;skylight[2]=.405+.595*day-.06*dusk
+   }
    gl.uniform3fv(ambient,skylight)
    gl.uniform4fv(lightVectors,emitters)
    lamps.length=0
@@ -2363,7 +2394,11 @@ const alpine=(()=>{
    return {off,speed,fly:0,drop:{k,load,air,bank:d.bank,dx:a-x,dy:b-y,z:d.floor}}
   }
   const release=s.gliding?smooth(0,.72,s.glideAge||0):0
-  const fly=third&&!s.riding&&s.wings&&!s.swim?smooth(9,23,Math.max(speed,-s.jv))*smooth(.45,3,s.jump)*(1-release):0
+  // Between worlds nothing below shows the speed. The body alone has to
+  // say it, stretched out along the line of sight toward the destination.
+  const cruise=s.trip?.suit?smooth(0,.09,s.trip.time/s.trip.duration)*smooth(1,.95,s.trip.time/s.trip.duration):0
+  // A slow rise stays upright. A fast climb stretches out like a dive.
+  const fly=third&&!s.riding&&s.wings&&!s.swim?Math.max(cruise,smooth(9,23,Math.max(speed,-s.jv,s.jv-25))*smooth(.45,3,s.jump)*(1-release)):0
   let off=third?mul(add(add(mul(f,-boom-fly*.52),r,.64+fly*.11),u,.36-fly*.12),chase?1:blend):null
   if(s.rover?.sub){
    if(off){
@@ -2404,7 +2439,7 @@ const alpine=(()=>{
   const hold=(s.scramble||s.lower)&&!hop?grips(p,third):null
   const boots=hold?hold.boots:grounded?footwork(p,third,speed,facing):null
   const turn=hold?hold.turn:facing==null?0:facing-p.yaw
-  return {hop,speed,fly,off,sitting:p.sitting,useReach:p.useReach,useHand:p.useHand,boots,hold,turn,crouch:(p.crouch||0)/crouchDrop}
+  return {hop,speed,fly,cruise,pitch:p.pitch,off,sitting:p.sitting,useReach:p.useReach,useHand:p.useHand,boots,hold,turn,crouch:(p.crouch||0)/crouchDrop}
  }
  // Planted hands and boots, turned from the direction of the climb into the
  // axes the rig uses. They stay put in the world as the lens moves past.
@@ -2418,8 +2453,15 @@ const alpine=(()=>{
   return {turn:third?Math.atan2(Math.sin(a.turn-p.yaw),Math.cos(a.turn-p.yaw)):0,t:a.t,lean:a.lean,sink:a.sink,
    boots:[1,0,0,0,...a.boots.flatMap(turn)],hands:a.hands.flatMap(h=>[...turn([h[0],h[1],h[2]]),h[3]])}
  }
- function suitPose({hop,fly,speed,sitting,useReach,useHand,boots,hold,turn,drop,crouch},off){
+ function bootGrains(p){
+  const dust=globalThis.bootDust
+  if(!dust?.grains.length||p.mirror||p.mapPose||p.h>60||(p.body||0)!==(globalThis.groundId||0))return
+  const [x,y]=local(p)
+  dust.draw(p,ctx,{x,y,z:height(p)+p.h,gravity:localGravity(p.body),kind:kind(p.body),light:smooth(-.05,.12,p.sun[2]),project:pointInView})
+ }
+ function suitPose({hop,fly,cruise,pitch,speed,sitting,useReach,useHand,boots,hold,turn,drop,crouch},off){
   avatar[40]=(globalThis.pilotStyle||0)+(globalThis.pilotSkin||0)/16
+  if(globalThis.bootDust)m.bootDust?.(bootDust.coat,...bootDust.tint)
   avatar.set([1,...(off||[0,0,0]),+!!off,s.stride||0,s.v||0,hop?0:smooth(0,.34,s.jump),+!!fieldcraft.goods?.axe,+!!fieldcraft.goods?.sword])
   if(drop){
    avatar[0]=3;avatar[6]=avatar[7]=0
@@ -2467,6 +2509,14 @@ const alpine=(()=>{
     avatar.set(boots,23)
    }
    config[248]=config[182]=0
+  }else if(cruise>0&&!off){
+   // Boots trail behind, out of the helmet's sight.
+   if(cruise>.4)avatar[0]=0
+  }else if(off&&cruise>0){
+   // Head first, with the back a little above the line of sight. A slow
+   // drift keeps the suit from looking pinned to the glass.
+   const t=s.trip.time
+   avatar.set([fly,cruise*.13*Math.sin(t*.83),cruise*(Math.PI/2+pitch-.36+.045*Math.sin(t*1.21))],10)
   }else if(off&&fly>0){
    const turn=speed>.1?Math.atan2(s.east,s.north)-s.yaw:0
    avatar.set([fly,fly*Math.atan2(Math.sin(turn),Math.cos(turn)),fly*Math.atan2(Math.max(.001,speed),(s.gliding?Math.max(0,s.jv):s.jv)+speed*.23)],10)
@@ -3147,6 +3197,7 @@ const alpine=(()=>{
   ground:(x,y)=>m.elevation(x,y),sighting:()=>[config[148],config[149],config[156],config[157],config[158]],
   // Leave prints where the player and nearby friends have just stepped.
   footprints(q,dt){
+   globalThis.bootDust?.wear((globalThis.groundId||0)+'/'+(q.body||0),dt,!!q.swim||!q.body&&s.rain>.3,!!q.body,kind(q.body||0))
    if(!m||typeof footprints==='undefined'||!q.walk||q.body!==(globalThis.groundId||0)||q.jump>4)return
    const [x,y]=local(q),list=[]
    if(joined)for(const [id,peer] of peers){
@@ -3170,5 +3221,5 @@ const alpine=(()=>{
     return z<=q.feet+.91&&m.ceiling(a,b,z)>Math.max(z,q.feet)+1.8
    }
    return !m.modified(Math.floor(a),Math.floor(b))&&m.terrainLevel(a,b)-m.terrainLevel(x,y)<.9
-  },shore:q=>m?.shoreDistance(...local(q))??9999,region:q=>m?.region(...local(q))||0,weight,boom,clearance,init,present,spaceCamera,surfaceCrew,suitLayer,deflect,stoneCap:(x,y,z)=>m?.contactSites&&m.contactStamp?stoneCap(stoneContacts(x,y).rocks,x,y,z):z,stones:(x,y)=>m?.contactSites?steppingStones(x,y):[],get accelerated(){return !!renderer}}
+  },shore:q=>m?.shoreDistance(...local(q))??9999,region:q=>m?.region(...local(q))||0,weight,openSky,bootGrains,boom,clearance,init,present,spaceCamera,surfaceCrew,suitLayer,deflect,stoneCap:(x,y,z)=>m?.contactSites&&m.contactStamp?stoneCap(stoneContacts(x,y).rocks,x,y,z):z,stones:(x,y)=>m?.contactSites?steppingStones(x,y):[],get accelerated(){return !!renderer}}
 })()

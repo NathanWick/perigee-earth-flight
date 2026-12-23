@@ -9,6 +9,14 @@
 - A dev world lives in memory only, and arriving on another planet reloads the page. `fieldStorage` in `public/world-vault.js` carries it over that one reload in session storage. A normal refresh still resets it.
 - Pinecrest's doors and furniture: see “Pinecrest's houses” below.
 
+## Trips to the Moon
+
+- One planet's ground is resident at a time (`groundId`, read as the page opens), so reaching another planet still reloads the page. `public/voyage.js` hides that. Near 60% of the trip it takes two pictures of the approach, one through a 3.9 times longer lens, and keeps them growing with compositor animations across the reload. The new page puts the trip back in memory at the moment whose Moon has the same size, and the flight goes on. The save written before the reload is the ordinary arrival, so the format is unchanged.
+- It must stay the first script after `<body>` and depend on nothing. No flight renderer, no room in session storage, a room or sandbox, or a start-up error all fall back to the ordinary loading screen.
+- `planet::airless()` in `source/earth.cpp` is the Moon and Mercury: no fog, neutral light, grey dust over rock. `alpine.openSky` lets the flight renderer draw stars and globe behind that ground. The shader skips everything painted from surveys of the Earth when `offworld.x` is set.
+- `public/regolith.js` has the one crater function that the globe (`scene.js`) and the ground (`alpine.js`) share. Craters are light and shade only. `groundTone` matches the ground to the lunar map, so the light does not change at the handover. After a change, compare the middle of the view looking straight down from 6,000 km to 2 m.
+- `public/boot-dust.js` throws grains on ballistic arcs for each print on a barren world and tracks the coat on the boots (`bootDust` in `source/camp.h`). Session only, never saved.
+- Test with `node source/test-moon-trip.mjs`.
 ## Build 269 · Animals among the dead
 
 - Dead animals are obstacles for walkers (`body()` in `source/minds.h`, asked by `orchard::obstacle`). An animal already touching one, or shut in by several, could take no legal step and stood still. `Footpath::clamber` now lets that animal step over the dead until it is clear. `Agent::overUntil` keeps that going for a moment and must stay in the `clockBase` list.

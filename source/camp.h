@@ -905,7 +905,12 @@ float bootRoll(float fore,float weight){
  float s=mx(-1,mn(1,(fore+.01f)/.34f));
  return weight*(.36f*sm(.42f,1,s)-.66f*sm(-.22f,-1,s));
 }
+// Dust that has settled on the player's own boots, 0 to 1, and its colour.
+float dustCoat=0;V dustTone={176,173,166};
+API(bootDust) void bootDust(float amount,float r,float g,float b){dustCoat=sat(amount);dustTone={r,g,b};}
+extern bool guestStance;
 void suitLeg(int style,V a,V b,V c,V toe,V r,int k){
+ const float coat=guestStance||pilot[0]==4?0:dustCoat;
  auto kit=livery(style);
  V suit=rgb(kit.cloth),panel=rgb(kit.shell),dark=rgb(kit.sole),gold=rgb(kit.trim);
  float w=style?.88f:1.f;
@@ -918,10 +923,12 @@ void suitLeg(int style,V a,V b,V c,V toe,V r,int k){
  figure::Band q[]={{-.05f,.056f*w,.056f*w,0,calf},{-.018f,.086f*w,.086f*w,0,calf},{.06f*len,.091f*w,.090f*w,0,calf},
   {.16f*len,.093f*w,.096f*w,.007f*back,calf},{.16f*len,.099f*w,.102f*w,.007f*back,panel},{.32f*len,.099f*w,.108f*w,.014f*back,panel},
   {.60f*len,.083f*w,.087f*w,.006f*back,panel},{.60f*len,.088f*w,.091f*w,.006f*back,gold},{.66f*len,.086f*w,.088f*w,.004f*back,gold},
-  {.66f*len,.080f*w,.082f*w,.004f*back,dark},{.88f*len,.074f*w,.076f*w,0,dark},{len+.02f,.066f*w,.068f*w,0,dark}};
+  {.66f*len,.080f*w,.082f*w,.004f*back,mix(dark,dustTone,.34f*coat)},{.88f*len,.074f*w,.076f*w,0,mix(dark,dustTone,.6f*coat)},{len+.02f,.066f*w,.068f*w,0,mix(dark,dustTone,.72f*coat)}};
  figure::loft(b,axis,out,q,12,10);
  V high=norm(cross(r,toe));if(dot(high,axis)>0)high=high*-1;
- figure::boot(c,toe,high,r,style?.94f:1.04f,dark,mix(dark,rgb(0x05090f),.5f),style?panel:mix(suit,panel,.35f));
+ // It lies thickest on the sole and the toe and thins out up the shin.
+ V cap=style?panel:mix(suit,panel,.35f);
+ figure::boot(c,toe,high,r,style?.94f:1.04f,mix(dark,dustTone,.74f*coat),mix(mix(dark,rgb(0x05090f),.5f),dustTone,.92f*coat),mix(cap,dustTone,.86f*coat));
  // Knee guard sits on the front of the joint and turns with the shin.
  V face=figure::across(toe,axis,high),guard=b+axis*.012f+face*(.071f*w);
  plate(guard,r*(.062f*w),axis*(-.078f*w),face*.030f,panel);
