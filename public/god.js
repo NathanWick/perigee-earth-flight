@@ -1060,7 +1060,7 @@ globalThis.godMode=(()=>{
  },{capture:true,passive:false})
  function releaseInput(){held.clear();dragging=null;resetHold()}
  window.addEventListener('blur',releaseInput)
- $('godSettings').onclick=()=>toggleSettings()
+ $('godSettings').onclick=()=>toggleMenu()
  window.addEventListener('keydown',e=>{
   if(paused)return
   const k=e.code
@@ -1668,5 +1668,5 @@ globalThis.godMode=(()=>{
   ctx.restore()
  }
  setReveal(reveal)
- return {guide,enter,swap,record,releaseInput,map:()=>enter(null,true),garden(){if(enter()){select(7);goal=24;transition.length=1.3}},frame,surface,overlay,rebase,pad:padInput,get active(){return !!pose},get camera(){return pose}}
+ return {guide,enter,swap,leave(){if(pose)finish()},record,releaseInput,map:()=>enter(null,true),garden(){if(enter()){select(7);goal=24;transition.length=1.3}},frame,surface,overlay,rebase,pad:padInput,get active(){return !!pose},get camera(){return pose}}
 })()
