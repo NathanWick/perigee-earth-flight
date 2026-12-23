@@ -392,10 +392,11 @@ globalThis.civic=(()=>{
   $('goPark').onclick=()=>visit('wildpark')
   $('goCity').onclick=()=>visit('city')
   if($('goFarms'))$('goFarms').onclick=()=>visit('farms')
+  if($('goBikini'))$('goBikini').onclick=()=>visit('bikini')
   $('wildSearch').oninput=refresh
   $('wildGuideList').ontoggle=()=>{if($('wildGuideList').open&&mesh)refresh();else $('wildHere').hidden=true}
  }
- const all=()=>[...layouts,...globalThis.farmland?.places||[]]
+ const all=()=>[...layouts,...globalThis.farmland?.places||[],...globalThis.crossroads?.places||[]]
  return {get places(){return all()},get city(){return metro},get dragon(){return dragon},action:(q,x,y)=>metro.action(q,x,y),
   use:(q,x,y)=>metro.use(q,x,y),step:(q,dt)=>metro.step(q,dt),plots,byType,install,sync,heed,invite,populate,visit,nearby,entrance,name,directory,search,zones,get mapped(){return !!mesh},standing:p=>enabled(p.type)&&!destroyed(p),bind,trading}
 })()

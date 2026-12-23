@@ -48,6 +48,7 @@ globalThis.panelDial=(()=>{
    trip('wildpark','Wildhaven Zoo','137 habitats · Main gate',photo('park')),
    trip('city','Juniper City','2.4 km of streets, towers and shops',photo('city')),
    trip('farms','Terrace Farms','Rice terraces and herds',photo('farms')),
+   trip('bikini','Bikini Atoll','The 1946 fleet and its atomic test',photo('bikini')),
    {name:'Pinecrest Zoo',note:busy()||'Visit the alligator habitat',art:photo('zoo'),disabled:!!busy(),choose:()=>$('goZoo').click()},
    lazy({name:'Pinecrest residents',note:'56 homes · Watch, visit or release',icon:'paw'},()=>homesRing(null))
   ]
@@ -115,7 +116,7 @@ globalThis.panelDial=(()=>{
   const items=[
    inner('explore',{name:'Wild Earth',art:wheelArt('forest'),note:'Forests, coasts, caves and views'},wildRing),
    inner('places',{name:'Places',art:wheelArt('mountain'),note:'Ten landmarks'},placesRing),
-   inner('towns',{name:'Towns & zoos',art:wheelArt('city'),note:'City, farms and zoos'},townsRing),
+   inner('towns',{name:'Towns & zoos',art:wheelArt('city'),note:'City, farms, zoos and Bikini'},townsRing),
    inner('planets',{name:'Planets',art:wheelArt('atlas'),note:'Planets, moons and stars'},planetsRing),
    {name:'Map',art:wheelArt('map'),note:'Pick any spot on Earth',choose:()=>openPanel('chartPanel')},
    civic.mapped?inner('animals',{name:'Zoo animals',art:wheelArt('animals'),note:'137 pens at Wildhaven'},animalsRing):

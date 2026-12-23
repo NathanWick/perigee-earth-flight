@@ -225,7 +225,7 @@ int local(float x,float y){
  return link;
 }
 float floor(float x,float y,float below,float ground){
- ground=metro::floor(x,y,below,ground);
+ ground=fleet::floor(x,y,below,metro::floor(x,y,below,ground));
  for(int i=local(x,y);i;i=next[i]){
   float a,b;
   if(parts[piece[i]].interval(x,y,a,b)&&b<=below+.0001f)ground=mx(ground,b);
@@ -233,7 +233,7 @@ float floor(float x,float y,float below,float ground){
  return ground;
 }
 float ceiling(float x,float y,float feet,float sky){
- sky=metro::ceiling(x,y,feet,sky);
+ sky=fleet::ceiling(x,y,feet,metro::ceiling(x,y,feet,sky));
  for(int i=local(x,y);i;i=next[i]){
   float a,b;
   if(parts[piece[i]].interval(x,y,a,b)&&b>feet+.001f)sky=mn(sky,a);

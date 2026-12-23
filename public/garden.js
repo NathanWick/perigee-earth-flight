@@ -315,6 +315,7 @@ globalThis.garden=(()=>{
  // Movement stays on the real input step. Biology can batch subsecond
  // intervals, but an active event must see every fraction immediately.
  function pass(dt,jump=false){
+  globalThis.crossroads?.step(s,dt)
   if(room||!(dt>0))return
   tick()
   if(jump)alpine.jumpWater?.(dt)
