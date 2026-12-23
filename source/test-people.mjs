@@ -26,17 +26,24 @@ const crew=(n,distance,style=0)=>{
  c[25]=n
  for(let i=0;i<n;i++){const x=(i-(n-1)/2)*.9;c.set([x,distance,0,Math.PI,0,1],26+6*i);kit[5*i+1]=style<<3;faces[i]=i}
 }
-// Four different residents, each cheaper with distance and still drawn far away.
+// Four trolls and four people, each cheaper with distance and still drawn far away.
 const looks=new Set()
-for(const kind of [3,4,5,6]){
+for(const trolls of [1,0])for(const kind of [3,4,5,6]){
+ m.villageTrolls(trolls)
  const cost=[2.5,16,80].map(d=>{stage();resident(kind,d);const r=draw();if(d<3)looks.add(r.key);return r.count})
- assert(cost[0]>6000&&cost[0]<32000,'resident '+kind+' close '+cost[0])
- assert(cost[1]<cost[0]*.6&&cost[2]<cost[1]*.6&&cost[2]>600,'resident '+kind+' detail '+cost)
+ assert(cost[0]>6000&&cost[0]<(trolls?52000:32000),'resident '+kind+' close '+cost[0])
+ assert(cost[1]<cost[0]*.6&&cost[2]<cost[1]*(trolls?.7:.6)&&cost[2]>600,'resident '+kind+' detail '+cost)
 }
-assert.equal(looks.size,4)
+assert.equal(looks.size,8)
 // A wave moves the hand, a stride moves the boots.
+for(const trolls of [1,0]){
+m.villageTrolls(trolls)
 stage();resident(4,3);const still=draw();stage();resident(4,3);pose[1]=1;assert.notEqual(draw().key,still.key)
 stage();resident(4,3,1);view(m.trailPhases(),64)[0]=1.2;assert.notEqual(draw().key,still.key)
+// Flinching and falling keep every corner finite.
+stage();resident(4,3);pose[2]=1;assert.notEqual(draw().key,still.key)
+stage();resident(5,3,-1.54);assert(draw().count>6000)
+}
 // Every crew face is a different person.
 const people=new Set()
 for(let i=0;i<12;i++){stage();crew(1,2.4);faces[0]=i;people.add(draw().key)}
@@ -52,4 +59,4 @@ const peers=new Map(),faceOf=Function('peers','callsign',source.slice(at,end)+';
 for(let i=0;i<11;i++)peers.set('Friend '+i,{})
 const given=[...peers].map(([n,p])=>faceOf(p,n))
 assert.equal(new Set(given).size,11);assert.deepEqual([...peers].map(([n,p])=>faceOf(p,n)),given)
-console.log('Residents and crew: 4 residents, 12 crew faces, full room',room,'vertices,',low,'on low detail')
+console.log('Residents and crew: 4 trolls, 4 people, 12 crew faces, full room',room,'vertices,',low,'on low detail')

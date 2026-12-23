@@ -250,13 +250,22 @@ int colonySize(int t,Site p,bool primary){
  if(!primary&&n>1&&n<a.hi&&a.form==Form::herd&&(a.food==graze||a.food==browse)&&rand1(p.id+783)<.32f)n++;
  return n;
 }
+// Herds are found by their home. Remember who has walked so far that the
+// search around the viewer no longer reaches it, so it can't vanish there.
+struct Stray{Site p;int t;bool primary;int world;};
+Stray strays[48];int nStrays;
+void noteStray(int t,Site p,bool primary){
+ for(int i=0;i<nStrays;i++)if(strays[i].p.id==p.id&&strays[i].t==t)return;
+ if(nStrays<48)strays[nStrays++]={p,t,primary,int(planet::id)};
+}
 // Outside local perception use the same route, group offsets, age and
 // identity, without scheduling another territory's AI or claiming a target.
-void colony(int t,Site p,bool primary,bool remote=false){
+void colony(int t,Site p,bool primary,bool remote=false,bool stray=false){
  if(!zoo::enabled(t))return;
  float d2=sq(X-p.x)+sq(Y-p.y);
  remote=remote||d2>sq((bonds::wide()?176:114)+all[t].radius);
- if(remote&&d2>sq(wildlifeView::reach()+wildlifeView::routeMargin))return;
+ if(remote&&!stray&&d2>sq(wildlifeView::reach()+wildlifeView::routeMargin))return;
+ const Site home=p;
  auto a=all[t];float k=sizeOf(t);
  bool water=swims(t),air=flies(t),bank=riverbank(t);
  int n=colonySize(t,p,primary);
@@ -354,6 +363,7 @@ void colony(int t,Site p,bool primary,bool remote=false){
    // An active animal owns its pose, including fractional metres. Ease
    // it back to its offscreen route over the existing memory lifetime.
    double u=x,v=y;
+   const float route=flight;
    if(r.rest>=.6f)flight=0;
    float rest=r.rest;
    if(known&&!minds::away::routed(t)){
@@ -370,7 +380,13 @@ void colony(int t,Site p,bool primary,bool remote=false){
    if(params[127])if(double *o=bonds::other(key)){
     u=o[2];v=o[3];facing=o[4];phase=o[5];flight=o[6];rest=o[8];
    }
-   if(sq(u-X)+sq(v-Y)>sq(wildlifeView::reach()))continue;
+   const float span=sq(u-X)+sq(v-Y);
+   if(span>sq(wildlifeView::reach()))continue;
+   if(known&&d2>sq(.8f*wildlifeView::reach()))noteStray(t,home,primary);
+   // A herd is remote by its home, and slow frames hold back whole herds.
+   // The animal itself can still be standing beside the viewer. Give any
+   // animal in skin range its body. Only a truly distant one is a shape.
+   if(span<sq(wildlifeView::skinRange())){flight=route;goto near;}
    x=u;y=v;
    float z=drawHeight(u,v)+flight;
    if(water){
@@ -380,6 +396,7 @@ void colony(int t,Site p,bool primary,bool remote=false){
    wildlifeView::distant(key,t,{x,y,z},{float(u-x),float(v-y),0},size,facing,rest,true);
    continue;
   }
+  near:
   if(!tracked&&count>vertexLimit-50000)break;
   if(minds::away::returning(memory,key)&&!minds::away::resume(memory,t,size,r,x,y,facing,flight)){
    if(modified(fl(x),fl(y))||(!air&&!suitable(t,x,y))||habitatLost(t,x,y))continue;
@@ -575,6 +592,8 @@ namespace admission {
 }
 void draw(){
  init();now=params[127]?params[127]:T;migration::clock=now;
+ Stray away[48];const int nAway=nStrays;
+ memcpy(away,strays,nAway*sizeof(Stray));nStrays=0;
  params[158]=0;minds::begin();minds::advanceGuests();
  if(!planet::id){
  Habitat b=habitat(X,Y);
@@ -609,6 +628,13 @@ void draw(){
   bool remote=sq(X-cell.site.x)+sq(Y-cell.site.y)>sq(local);
   if(!remote&&!admission::admit(cell.t,cell.site))remote=true;
   colony(cell.t,cell.site,false,remote);
+ }
+ for(int i=0;i<nAway;i++){
+  auto &q=away[i];if(q.world!=int(planet::id))continue;
+  const float u=q.primary?q.p.x:(fl(q.p.x/41)+.5f)*41,v=q.primary?q.p.y:(fl(q.p.y/41)+.5f)*41;
+  const float range=wildlifeView::reach()+wildlifeView::routeMargin;
+  if(sq(X-q.p.x)+sq(Y-q.p.y)>sq(range)||(!q.primary&&sq(X-u)+sq(Y-v)>sq(range+22)))
+   colony(q.t,q.p,q.primary,true,true);
  }
  admission::previous=admission::used;
  memcpy(admission::known,admission::next,admission::used*sizeof(admission::SiteKey));

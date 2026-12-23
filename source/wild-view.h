@@ -16,6 +16,11 @@ V coat(int t){
                        0x998171,0x92512c,0xe1dbc0,0x674335,0x49382a,0xe79846,0x427994};
  return rgb(t==26?0xdce6f5:colors[t]);
 }
+// The far shape has taken over from every skin past this distance.
+float skinRange(){
+ const float end=bonds::wide()?122:75;
+ return params[254]?mn(142,end*bonds::detail()):end;
+}
 // An oriented body with a light back and a darker head. It participates
 // in normal terrain depth testing. Bring it up inside the distant rig
 // before retiring the skin, using a stable interval per individual.
