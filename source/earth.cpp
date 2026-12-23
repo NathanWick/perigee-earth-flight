@@ -3244,7 +3244,7 @@ void collectCasters(){
  for(int i=0;i<Moving;i++){
   auto &p=made[i];V d=sun-p.light;
   float gone=sq(X-p.x)+sq(Y-p.y);
-  if(gone>900||p.season!=params[131]||p.trees!=grove::treeStamp||p.held!=framewood::held||dot(d,d)>.002f||
+  if(gone>900||p.season!=params[131]||p.trees!=grove::treeStamp+garden::stamp||p.held!=framewood::held||dot(d,d)>.002f||
      (p.rev!=revision&&!bedCache::onlyTilled(p.rev)))edited|=1u<<i;
   if(gone>worst){worst=gone;due=i;}
  }
@@ -3255,7 +3255,7 @@ void collectCasters(){
   if(i==Plants)castPlants();
   else if(i==Buildings){castBuildings();rooms::draw();sanctuary::galleries();keeps::draw();}
   else framewood::draw();
-  made[i]={X,Y,params[131],sun,revision,grove::treeStamp,framewood::held};
+  made[i]={X,Y,params[131],sun,revision,grove::treeStamp+garden::stamp,framewood::held};
  }
  bool action=params[188]||params[255]||params[16]==2;
  V at=params[16]?V{params[16],params[17]+X,params[18]+Y}:V{},d=at-ship;
@@ -3274,7 +3274,7 @@ void cast(){
  float sx=params[16]==1?X+params[17]:1e9f,sy=params[16]==1?Y+params[18]:1e9f;
  float ax=X-Z*sun.x/sun.z,ay=Y-Z*sun.y/sun.z;
  if(h>64){params[125]=params[126]=-1.e8f;return;}
- if(lastHeld==framewood::held&&params[16]!=2&&!params[188]&&!params[255]&&ab(lastSun.x-sun.x)+ab(lastSun.y-sun.y)+ab(lastSun.z-sun.z)<.004f&&(rev==revision||bedCache::onlyTilled(rev))&&groveRev==grove::treeStamp&&season==params[131]&&ab(ax-px)<5&&ab(ay-py)<5&&
+ if(lastHeld==framewood::held&&params[16]!=2&&!params[188]&&!params[255]&&ab(lastSun.x-sun.x)+ab(lastSun.y-sun.y)+ab(lastSun.z-sun.z)<.004f&&(rev==revision||bedCache::onlyTilled(rev))&&groveRev==grove::treeStamp+garden::stamp&&season==params[131]&&ab(ax-px)<5&&ab(ay-py)<5&&
     ab(shipX-sx)<.12f&&ab(shipY-sy)<.12f&&heading==params[19]){
   params[125]=lightX;params[126]=lightY;
   if(wood!=grove::woodStamp){
@@ -3287,7 +3287,7 @@ void cast(){
   return;
  }
  lastHeld=framewood::held;
- lastSun=sun;groveRev=grove::treeStamp;rev=params[16]==2?0:revision;season=params[131];px=ax;py=ay;shipX=sx;shipY=sy;heading=params[19];
+ lastSun=sun;groveRev=grove::treeStamp+garden::stamp;rev=params[16]==2?0:revision;season=params[131];px=ax;py=ay;shipX=sx;shipY=sy;heading=params[19];
  ++shadowSequence;
  lightX=params[125]=fl((X-Z*sun.x/sun.z)*6)-256;
  lightY=params[126]=fl((Y-Z*sun.y/sun.z)*6)-256;

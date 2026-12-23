@@ -394,7 +394,7 @@ int siteIndex(int i,int j,int layer){
  while(cleared[k].layer&&(cleared[k].x!=i||cleared[k].y!=j||cleared[k].layer!=layer+1))k=(k+1)&131071;
  return k;
 }
-API(clearBrush) void clearBrush(){clearedCount=0;for(auto& s:cleared)s.layer=0;stored=false;++brushStamp;}
+API(clearBrush) void clearBrush(){if(clearedCount){tracks::dirty|=4;++garden::stamp;}clearedCount=0;for(auto& s:cleared)s.layer=0;stored=false;++brushStamp;}
 API(harvestBrush) void harvestBrush(int i,int j,int layer){
  if(layer!=0&&layer!=1)return;
  // Keep empty buckets for failed probes even after a very long game.
@@ -402,7 +402,34 @@ API(harvestBrush) void harvestBrush(int i,int j,int layer){
  Site &site=cleared[siteIndex(i,j,layer)];
  if(site.layer)return;
  ++clearedCount;site={i,j,layer+1};
+ if(!layer&&garden::number(i,j)>=0){tracks::dirty|=4;++garden::stamp;}
  stored=false;++brushStamp;
+}
+bool brushGone(int i,int j){return cleared[siteIndex(i,j,0)].layer;}
+// Every garden plant still standing near a point.
+template<class Visit> void gardenNear(float x,float y,float range,Visit visit){
+ if(planet::id||!framewood::townEnd)return;
+ auto offer=[&](const garden::Plant &t){
+  if(sq(t.p.x-x)+sq(t.p.y-y)>sq(range)||garden::gone(t.n)||impactArea(t.p.x,t.p.y,.75f)||garden::burnt(t))return;
+  visit(t);
+ };
+ if(ab(x)<50+range&&ab(y-26)<34+range)for(int n=0;n<garden::manor;n++)offer(garden::bed(n));
+ if(!sanctuary::open()||ab(x-280)>75+range||ab(y)>85+range)return;
+ for(int i=0;i<sanctuary::houses;i++){
+  if(ab(sanctuary::cx(i)-x)>8+range||ab(sanctuary::cy(i)-y)>8+range||framewood::habitatDestroyed(i))continue;
+  for(int q=0;q<8;q++){garden::Plant t;if(sanctuary::planting(i,q,t))offer(t);}
+ }
+}
+// Where a brush address stands, for tools that show or wake what is there.
+API(gardenSpot) float* gardenSpot(int i,int j){
+ static float out[4];
+ int n=garden::number(i,j);garden::Plant t;
+ out[0]=0;
+ if(n<0||n>=garden::manor+8*sanctuary::houses)return out;
+ if(n<garden::manor)t=garden::bed(n);
+ else if(!sanctuary::planting((n-garden::manor)/8,(n-garden::manor)%8,t))return out;
+ out[0]=1;out[1]=t.p.x;out[2]=t.p.y;out[3]=t.p.z;
+ return out;
 }
 struct Patch {U id;float x,y,z,size;bool rock;int ore=0;};
 // About one loose rock in ten carries a single copper, iron or quartz ore.
@@ -464,6 +491,11 @@ API(brushNear) float* brushNear(float x,float y){
    v[0]=i;v[1]=j;v[2]=layer;v[3]=p.x;v[4]=p.y;v[5]=groundAt(p.x,p.y);v[6]=p.size;v[7]=p.rock?1+p.ore:0;
   }
  }
+ gardenNear(x,y,5,[&](const garden::Plant &t){
+  if(n>=64)return;
+  float* v=nearbyBrush+1+8*n++;
+  v[0]=garden::siteX(t.n);v[1]=garden::siteY(t.n);v[2]=0;v[3]=t.p.x;v[4]=t.p.y;v[5]=t.p.z-.36f*t.r;v[6]=t.r;v[7]=0;
+ });
  nearbyBrush[0]=n;
  return nearbyBrush;
 }
@@ -602,6 +634,9 @@ float* sites(float x,float y,int festive,int range,bool physical){
    }else add((p.rock?2:4)+layer,i,j,p.x,p.y,groundAt(p.x,p.y),p.size*(p.rock?.65f:1.05f),p.size*(p.rock?.85f:.71f));
   }
  }
+ if(!physical)gardenNear(x,y,range,[&](const garden::Plant &t){
+  add(4,garden::siteX(t.n),garden::siteY(t.n),t.p.x,t.p.y,t.p.z-.77f*t.r,1.54f*t.r,.86f*t.r);
+ });
  beamSites[0]=n;
  return beamSites;
 }

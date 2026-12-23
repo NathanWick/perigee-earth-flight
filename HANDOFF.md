@@ -1,6 +1,12 @@
 # No Man’s Craft
 
-## Start here · Build 283
+## Start here · Build 286
+
+- Garden bushes at Pinecrest and in the zoo are ordinary brush. `garden` in `source/rooms.h` gives each a fixed number, and the number a brush address (cells -14..13, -19..-1 of layer 0) under the village, where nothing grows wild. Clearing one saves the same entry as a wild bush. Never renumber them, and add new ones at the end.
+- `woodland::gardenNear` lists the ones still standing for the axe, the laser and `fireFuel`. An address is not a place here: use `forge.brushSpot(i,j,layer)`. Zoo plants stand on a building, so they can be cut but do not burn.
+- `garden::stamp` and `tracks::dirty|=4` redraw the Village batch and the shadows after a cut. Run `node source/test-garden-shrubs.mjs`.
+
+## Build 283
 
 - Bikini Atoll is a real place in the ocean at 11.6° N, 165.4° E, reached from Travel, the map's places and God mode (`civic.places`). `source/atoll.h` is its ground, one signed distance used by `land`, the terrain, the sea colour and `ocean::depth`. The fleet lies 2 km off the beach post, not at the real distance, so it can be watched.
 - `source/fleet.h` owns the ships, waves and sinking as pure functions of one clock, `fleetClock(seconds, volumes)`. Negative is calm. Pictures, decks underfoot and the water line all read it. Coordinates there are so large that floats step by 2 m: subtract the anchorage in double first and build models with `Placed`.

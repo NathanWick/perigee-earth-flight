@@ -1,3 +1,33 @@
+// Garden plants are real brush. Each has a fixed number, and the number has
+// a brush address in the ground under Pinecrest, where nothing grows wild.
+// Cutting one is therefore the same saved entry as clearing a wild bush.
+namespace woodland {bool brushGone(int i,int j);}
+namespace garden {
+struct Plant {V p;float r;int k,n;};
+constexpr int perSide=30,manor=2*perSide,width=28;
+int siteX(int n){return n%width-14;}
+int siteY(int n){return n/width-19;}
+// The plant at a brush address, or -1 for an ordinary address.
+int number(int i,int j){return i<-14||i>=width-14||j<-19||j>=0?-1:(j+19)*width+i+14;}
+U stamp;
+bool gone(int n){return woodland::brushGone(siteX(n),siteY(n));}
+// Beds along the walk, pairs beside the houses and a row by the door.
+Plant bed(int n){
+ int s=n<perSide?-1:1,q=n%perSide;
+ if(q<20){
+  int j=q/4,k=q%4;
+  return {{s*(5.48f+.21f*cos1(k+j)),7.8f+j*3.72f+k*.88f,.48f},.56f+.17f*sin1(j*2+k),k+j,n};
+ }
+ if(q<26){
+  int k=(q-20)/2,a=q%2?1:-1;
+  return {{s*(33.5f+3*(k%2))+4*a,10+18*k-2.62f,.52f},.85f,k,n};
+ }
+ int j=q-26;
+ return {{s*(10.2f+j*.93f),19+.6f*cos1(j),.64f},1.06f,j,n};
+}
+// Fire leaves the bare stems until the ground has recovered.
+bool burnt(const Plant &t){return regions::cover(t.p.x,t.p.y)==2;}
+}
 // Furnishings are attached to individual Pinecrest timbers.
 namespace rooms {
 void box(V c,float a,float b,float h,V tint){
@@ -19,25 +49,28 @@ void shrub(V p,float r,int k){
  oval(p,{r,.77f*r,.86f*r},rgb(k%2?0x267455:0x558f3c),7);
  oval(p+V{.49f*r,.14f*r,.61f*r},{r*.74f,r*.67f,r*.66f},rgb(0x7fad3c),6);
 }
+void stems(V p,float r,int k){
+ V root=p-V{0,0,.8f*r};
+ for(int j=0;j<5;j++){
+  float a=1.257f*j+k;
+  rod(root,root+V{.6f*r*cos1(a),.6f*r*sin1(a),r*(.75f+.2f*sin1(a*3))},.05f*r,.014f*r,rgb(0x2a2320),4);
+ }
+}
 void draw(){
  if(!framewood::townEnd||h>180||ab(X)>158||ab(Y)>158)return;
  space({0,0,0},0,1,0);
+ for(int n=0;n<garden::manor;n++){
+  auto t=garden::bed(n);
+  if(garden::gone(n)||impactArea(t.p.x,t.p.y,.75f))continue;
+  if(garden::burnt(t)){stems(t.p,t.r,t.k);continue;}
+  shrub(t.p,t.r,t.k);
+  if(n%garden::perSide<20)oval(t.p+V{0,0,.57f},{.2f,.19f,.18f},rgb(n%garden::perSide%4%2?0xffae44:0xe76858),5);
+ }
  for(int s=-1;s<=1;s+=2){
   for(int j=0;j<5;j++){
    float y=7.8f+j*3.72f;
    if(framewood::solid(4.6f*s,y,2.3f))lamp({4.6f*s,y,2.76f},.32f);
-   for(int k=0;k<4;k++){
-    V p={s*(5.48f+.21f*cos1(k+j)),y+k*.88f,.48f};
-    if(impactArea(p.x,p.y,.75f))continue;
-    shrub(p,.56f+.17f*sin1(j*2+k),k+j);
-    oval(p+V{0,0,.57f},{.2f,.19f,.18f},rgb(k%2?0xffae44:0xe76858),5);
-   }
   }
-  for(int k=0;k<3;k++){
-   float x=s*(33.5f+3*(k%2)),y=10+18*k;
-   for(int a=-1;a<=1;a+=2)shrub({x+4*a,y-2.62f,.52f},.85f,k);
-  }
-  for(int j=0;j<4;j++)shrub({s*(10.2f+j*.93f),19+.6f*cos1(j),.64f},1.06f,j);
   // Tall split pennants hang on the two front columns.
   V a={.5f+8.f*s,25.12f,10.82f},b={.93f,0,0},u={0,0,4.83f};
   if(framewood::solid(a.x,25.5f,9)){
