@@ -19,7 +19,6 @@ bool discover(int x,int y){
  if(n>=0&&pool[n].natural)return true;
  if(!standingDepth(x,y))return false;
  if(!on){on=true;focus(x,y);}
- since=0;
  int start=lakeCount;
  auto add=[](int i,int j){
   int k=id(i,j);
@@ -56,7 +55,6 @@ void groupLakes(){
   // A front that has moved on leaves dry ground, not a lake to revisit.
   if(!p.natural&&p.water<=0){p.deep=p.rim=false;p.group=0;continue;}
   lakeCells[kept++]=k;
-  if(patches[k>>6].resting){p.group=0;p.rim=false;continue;}
   support(k);p.rim=false;
   p.group=p.water>(p.natural?.015f:p.age>=poolTime?film:.22f)&&!p.wall&&!p.bore?-1:0;
   if(!p.group&&p.water>0)list(k);
