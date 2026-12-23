@@ -21,6 +21,7 @@ constexpr Look looks[]={
 constexpr U skinTones[]={0xf8d6c4,0xf2bda2,0xd9a077,0xb97f55,0x8a5238,0x5f3a29};
 U skinTone(int style,float code){
  int k=int((code-int(code))*16+.5f);
+ if(style==11&&wornSkin&&(wornMask||k<1||k>6))return wornSkin;
  if(k>=1&&k<=6)return skinTones[k-1];
  return style>0&&style<11?outfit::looks[style].skin:skinTones[1];
 }
