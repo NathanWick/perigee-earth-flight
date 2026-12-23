@@ -1,6 +1,6 @@
 # No Man’s Craft
 
-## Start here · Build 287
+## Start here · Build 289
 
 - A player can wear the look of anyone in `public/characters.js`, from Character › People. `characters.wear(slot,id)` and `disguise()` in `source/people.h` dress the player's own rig, for this player and for guests. Read "Wear a look" in `docs/characters.md`.
 - The choice is `perigee.pilotLook` on the device, never in a save. `pilotStyle` is 11 while a look is worn, and older code that reads it must expect that. In rooms it is the fraction of `kit[0]`, so read the tool as a whole number.
@@ -903,6 +903,33 @@ Travel → Earth has eight live searches in `public/reserves.js`. These read the
 Test the browser from an isolated profile. Run `node source/test-cabin.mjs`, `node source/test-house.mjs`, `node source/test-binding.mjs`, `node source/test-timber-motion.mjs`, `node source/test-planetsurface.mjs`, `node source/test-downstream.mjs` and `node source/test-watersave.mjs`. Test shared edits with `node source/test-crew.mjs` after building. The crew API accepts 24 edits per batch.
 
 Regenerate the catchments only from the original 262,067-segment survey in `a4f8957:public/drainage.bin`. Follow the header in `source/mountain-runoff.py` and rebuild the surface module. Use `source/junctions.py` with the 2024 Census TIGER/Line Maricopa County roads ZIP for the signs. Keep the drainage table, direction bits, chart texture layout and saved reach mapping in sync.
+
+## Weight, crashes and loose parts
+
+Vehicles use real numbers: mass, power, top speed and grip are in `specs` in
+public/buggy.js. Pulling, braking and cornering share one grip budget, and
+every fall uses `physicalBodies.gravity()`. `physicalBodies.pull` scales it (1
+is real, .165 turns Earth into the Moon), so a game can choose its own. The
+Settings button Vehicle gravity uses the same value.
+
+`meet()` in buggy.js decides what happens at something fixed. `trunkHold`
+gives the strength of a trunk from the cube of its width. A vehicle that can
+break it fells the tree through `fieldcraft.ramTree`, which writes the axe's own
+record and plays the axe's own fall. `vehiclesFell` in camp.js holds this back
+until Nathan agrees to save those trees; until then they only shake. Anything stronger folds the bodywork over
+a few hundredths of a second. `fells` in a spec multiplies the reach of a
+machine such as the tractor. A new vehicle, a motorcycle for example, needs
+only its own spec.
+
+public/crumple.js holds the dents: a coarse cage around the body whose points
+get pushed in. source/crumple.h moves every panel with the cage and leaves out
+parts that broke off. `dentCage` has slot 0 for the driven vehicle and one per
+parked row. Damage lasts for the session and is not in the save format.
+
+public/pieces.js is the general way to turn one thing into several: `split` and
+`launch` give a parent's motion to free bodies, and `born` turns a piece into
+another actor once it lies still. source/pieces.h draws them. Add a shape to
+both files. source/test-crashes.mjs holds the real-world limits.
 
 ## Run locally
 
