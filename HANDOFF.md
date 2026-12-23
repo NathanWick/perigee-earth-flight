@@ -926,6 +926,22 @@ public/pieces.js is the general way to turn one thing into several: `split` and
 another actor once it lies still. source/pieces.h draws them. Add a shape to
 both files. source/test-crashes.mjs holds the real-world limits.
 
+### Vehicles in water
+
+The map reports the waterline as the ground. `physicalBodies.water` gives the
+depth and the waterline at a place, `bed` turns a waterline height into the
+bed, and `immerse` applies lift and drag to any velocity by the share that is
+under. Use these for anything heavy that enters water: vehicles, tumbling
+bodies and loose pieces already do.
+
+`wade()` in buggy.js floats a vehicle (`float` in its spec, against its own
+weight) while it fills (`rover.flood`), then it sinks. A drowned motor stops,
+drains on land and starts again, so nothing in the truck bed is lost: Grapple
+suspension crawls out along the bed. None of it is in the save format; only
+where the vehicle stands is, as before. `rover.sink` takes the chase camera
+under. The jet ski rides on a spring of displaced water, and the submarine has
+thrust, drag and momentum.
+
 ## Run locally
 
 Use Node.js 22.13+ and npm. The export was checked with Node 24. Run these from the repository root.
