@@ -270,6 +270,7 @@
 
 - The leveler is a tractor with `leveler` set (`public/buggy.js`, drawn by `blade` in `source/garage-tractor.h`, pose kind 5). `level` moves the ground at the blade toward the driver's set height, at most half a metre a stroke, so a height far from the ground becomes a ramp.
 - Each stroke is the shovel's ordinary six-metre Level edit, operation 30, about one per 1.6 m. `forge.levelStroke` skips flat ground, so going over a finished pad adds nothing to the journal, and stops at water, caves and joined timber. One pass shares the first 28 characters of its identities and one undo removes it.
+- Every `edit` that raises `revision` must also name its place with `bedCache::brush`, even if it changed nothing. One missing record makes the whole view stale. The plow's overlapping strokes did that, at about 200 ms a stroke.
 - Vehicle records store it as `tractor` with mode bit 32. A build from before the leveler opens the same world and shows a tractor.
 - `guide` paints the lane ahead, orange to cut and blue to fill, and `#levelCard` shows the set height. Its buttons appear on touch screens only. Run `node source/test-leveler.mjs`.
 
