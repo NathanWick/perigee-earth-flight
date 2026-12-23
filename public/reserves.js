@@ -37,8 +37,9 @@ function arriveEarth(q,message){
  if((q.body||0)!==(globalThis.groundId||0)&&!room)return globalThis.worlds?.changeBody?.()
  forge.settle(q);displays();notify(message)
 }
+function stopExploring(){searchTicket++}
 function listReserves(){
- searchTicket++
+ stopExploring()
  const river=$('scout').querySelector?.('[data-explore="river"]')
  if(river)river.textContent='Riverbank · '+riverStyle()
  $('scoutStatus').textContent='Serene view compares ten panoramas and turns you toward the best outlook.'
@@ -383,13 +384,18 @@ function earthScout(m,random=Math.random,highland=false){
 }
 let searchTicket=0
 const recentSearches=[]
-async function exploreEarth(button){
- const kind=button.dataset.explore,info=$('scoutStatus')
- if(s.homing||s.trip)return notify('Finish the current flight first')
- if(kind==='river'&&!earthChart.enabled){info.textContent='River map unavailable · Retry after loading Earth';return}
+// The dial passes itself in, shows each step and stays up until the flight.
+async function exploreEarth(button,dial){
+ const kind=button.dataset.explore
+ const info={set textContent(text){$('scoutStatus').textContent=text;dial?.say(text)}}
+ if(s.homing||s.trip){dial?.fail('Finish the current flight first');return notify('Finish the current flight first')}
+ if(kind==='river'&&!earthChart.enabled){
+  const text='River map unavailable · Retry after loading Earth'
+  info.textContent=text;dial?.fail(text);return
+ }
  const ticket=++searchTicket,find=earthScout(alpine.hydro(),Math.random,!!recentSearches[0]?.waterside),source=s
  const avoid=source.body?recentSearches:[...recentSearches,source]
- const active=()=>ticket===searchTicket&&panel==='reserves'&&s===source&&!s.trip&&!s.homing
+ const active=()=>ticket===searchTicket&&panel===(dial?'':'reserves')&&s===source&&!s.trip&&!s.homing
  const style=kind==='river'?riverStyle():null
  const label=style?'Riverbank · '+style:button.textContent.trim()
  const scenic=kind==='land'
@@ -412,6 +418,7 @@ async function exploreEarth(button){
    }
    if(q){
     info.textContent=label+' · Destination found'
+    dial?.leave()
     earthChart.flyScout(q,()=>{
      if(style)riverTurn=(riverTurn+1)%currentRiverStyles().length
      recentSearches.unshift({lat:q.lat,lon:q.lon,waterside:q.outlook?.water>0})
@@ -424,7 +431,7 @@ async function exploreEarth(button){
   }while(j<24000&&performance.now()-start<6)
   info.textContent=scenic?'Comparing views · '+compared+' of 10':'Searching Earth · '+j.toLocaleString()+' spots checked'
  }
- if(active())info.textContent='No safe spot found · Try again'
+ if(active()){info.textContent='No safe spot found · Try again';dial?.fail('No safe spot found · Try again')}
 }
 $('scout').onclick=event=>{
  const button=event.target.closest('button[data-explore]')

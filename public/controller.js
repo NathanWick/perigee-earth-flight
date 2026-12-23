@@ -201,6 +201,7 @@ const pad=(()=>{
   if(panels[action])return openPanel(panels[action])
   if(action==='down')return s.walk||s.landed?surfaceMode():guidance()
   if(kind==='warp'&&action!=='experiments'){
+   if(globalThis.panelDial)return panelDial.explore(action)
    openPanel('reserves')
    return $('scout').querySelector('[data-explore="'+action+'"]').click()
   }

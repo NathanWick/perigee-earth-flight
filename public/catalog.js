@@ -80,6 +80,18 @@ function destinationChoices(sites){
 function menuPicture(option){
  return typeof option.art==='function'?option.art():option.art
 }
+// Families of any size stay legible as balanced alphabetical rings.
+function dialPages(items,unit='choices',most=9){
+ const list=items.slice().sort((a,b)=>a.name.localeCompare(b.name))
+ if(list.length<=most+2)return list
+ const size=Math.ceil(list.length/Math.ceil(list.length/most)),pages=[]
+ for(let i=0;i<list.length;i+=size){
+  const part=list.slice(i,i+size)
+  pages.push({name:part[0].name+' – '+part.at(-1).name,short:part[0].name.slice(0,2)+' – '+part.at(-1).name.slice(0,2),
+   children:part,art:part[0].art,note:part.length+' '+unit})
+ }
+ return pages
+}
 const itemDial=(()=>{
  const $=id=>document.getElementById(id)
  const dialog=document.createElement('dialog')
@@ -107,7 +119,7 @@ const itemDial=(()=>{
   dialPress.arm(e,confirm,dialHoldMs,()=>face.dataset.filling='')
   face.dataset.filling='key'
  }
- let config,levels,buttons,index,stickSector=-1,usingPad,held,heldAt,heldKey
+ let config,levels,buttons,index,stickSector=-1,usingPad,held,heldAt,heldKey,task=null
  function stop(){
   held=heldKey=null;face.dataset.filling=''
   dialPress.clear()
@@ -116,7 +128,7 @@ const itemDial=(()=>{
  const current=()=>levels.at(-1)
  const items=()=>current().items
  function pick(i){
-  if(index===i)return
+  if(index===i||task)return
   stop()
   if(index>=0)buttons[index].removeAttribute('aria-current')
   index=i
@@ -204,9 +216,41 @@ const itemDial=(()=>{
  function show(options){
   if(!options.items.length)return
   config=options;levels=[options]
+  // Open on an inner ring, with Back leading to the ring around it.
+  for(const i of options.path||[]){
+   const page=current(),opt=page.items[i]
+   if(!opt?.children)break
+   page.at=i
+   levels.push({title:opt.name,items:opt.children,detail:opt.detail,at:opt.at||0})
+  }
   open()
  }
+ // A choice that takes a moment, such as a search, reports in the middle of
+ // the dial and holds the ring still. Back stops it.
+ function begin(opt){
+  stop()
+  const mine=task={cancel:opt.cancel}
+  face.dataset.busy='true'
+  hub.children[2].textContent='Starting…'
+  opt.run({
+   say(text){if(task===mine)hub.children[2].textContent=text},
+   fail(text){if(task!==mine)return;endTask();hub.children[2].textContent=text},
+   leave(){if(task===mine){task=null;close()}}
+  })
+ }
+ function endTask(){
+  const old=task
+  task=null;face.dataset.busy=''
+  return old
+ }
+ function stopTask(){
+  if(!task)return false
+  endTask().cancel?.()
+  return true
+ }
  function close(){
+  stopTask()
+  face.dataset.busy=''
   stop()
   dialog.close()
   config=levels=buttons=null
@@ -224,7 +268,8 @@ const itemDial=(()=>{
  }
  function confirm(example){
   const opt=items()[index]
-  if(opt.disabled)return
+  if(opt.disabled||task)return
+  if(opt.run)return begin(opt)
   if(opt.cycleValue){
    stop()
    current().at=index
@@ -235,7 +280,7 @@ const itemDial=(()=>{
   }
   if(opt.children){
    current().at=index
-   levels.push({title:opt.name,items:opt.children,detail:opt.detail,at:Number.isInteger(example)?example:0})
+   levels.push({title:opt.name,items:opt.children,detail:opt.detail,at:Number.isInteger(example)?example:opt.at||0})
    draw()
   }else{
    const fn=opt.choose
@@ -244,7 +289,13 @@ const itemDial=(()=>{
   }
  }
  function back(){
+  if(stopTask()){current().at=index;draw();return}
   if(levels.length>1){levels.pop();draw();return}
+  const fn=config.exit
+  close();fn()
+ }
+ // The button that opened this dial also puts it away, from any ring.
+ function leave(){
   const fn=config.exit
   close();fn()
  }
@@ -294,6 +345,7 @@ const itemDial=(()=>{
   }
   else if(!e.repeat){
    if(e.code==='Escape'||e.code==='Backspace')back()
+   else if(e.code===config.toggle&&!e.shiftKey)leave()
    else if(e.code==='KeyR'&&items()[index].cycleValue)confirm()
    else if(e.code==='KeyL')list()
    else if(e.code==='Enter'||e.code==='Space'){
@@ -319,6 +371,7 @@ const itemDial=(()=>{
   }
   const arrow=[12,13,14,15,6,7].find(k=>pressed[k])
   if(pressed[1]||pressed[9])back()
+  else if(pressed[8]&&config.toggle)leave()
   else if(pressed[2])list()
   else if(pressed[3])alternate()
   else if(pressed[0]||pressed[11]&&items()[index].cycleValue)confirm()
@@ -348,5 +401,5 @@ const itemDial=(()=>{
   }
   return true
  }
- return {show,input,stop,suspend,get active(){return dialog.open}}
+ return {show,input,stop,suspend,confirm:()=>confirm(),get active(){return dialog.open}}
 })()
