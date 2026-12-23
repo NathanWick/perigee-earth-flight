@@ -45,7 +45,9 @@ globalThis.blastModel=(()=>{
  }
  return {shape,life,ramp,sat}
 })()
-globalThis.blastPass=(gl,small)=>{
+// `bare` is for the globe, which has no depth to share. It draws the cloud
+// alone and works out from the curve of the ground what hides it.
+globalThis.blastPass=(gl,small,bare=false)=>{
  const NOISE=12,DEPTH=12,LAYERS=14,PHOTO=10,RING=48,MAX=4
  const {shape,ramp}=blastModel
  const full='void main(){uv=vec2(gl_VertexID==1?2.:0.,gl_VertexID==2?2.:0.);gl_Position=vec4(uv*2.-1.,0.,1.);}'
@@ -128,7 +130,7 @@ globalThis.blastPass=(gl,small)=>{
      veil=max(abs(rho-at)*.7-(.07*curtain.w+.09*curtain.y)*(1.2-.5*up),(p.z-1.25*curtain.z)*.7);
      near=min(near,veil);
     }
-    float grain=max(.035*R,.028*S)+.006*t;
+    float grain=max(.035*R,.028*S)+min(.006*t,.06*R);
     // Leap to the torn surface, then keep an even pace so that its folds show
     // no trace of where each ray happened to start.
     float rim=.34*max(tube*step(cap,min(stem,skirt)+.1*tube),.6*foot.y);
@@ -167,7 +169,7 @@ globalThis.blastPass=(gl,small)=>{
      // How deep the sample lies under the torn surface.
      float shell=isCap>.5?cap:min(cap,min(stem,skirt));
      float d=(puff-.47)*swell-shell;
-     float sigma=smoothstep(0.,.10*swell+.004*at,d)*(isCap>.5?9./tube:low?2.6/foot.y*mix(1.,.45,smoothstep(.08,.5,fire.z)):5./waist);
+     float sigma=smoothstep(0.,.10*swell+min(.004*at,.05*R),d)*(isCap>.5?9./tube:low?2.6/foot.y*mix(1.,.45,smoothstep(.08,.5,fire.z)):5./waist);
      float rooted=smoothstep(-.12*S,.02*S,p.z+.05*S);
      float rays=0.;
      if(veil<.05*curtain.w&&curtain.x>0.){
@@ -236,7 +238,7 @@ globalThis.blastPass=(gl,small)=>{
    if(slot<1)one=four;
   }`],
   lay:['out vec2 uv;'+full,common+volume+`
-  in vec2 uv;uniform sampler2DArray layers;uniform highp sampler2D depth;uniform vec2 texel,used;out vec4 pixel;
+  in vec2 uv;uniform sampler2DArray layers;uniform highp sampler2D depth;uniform vec2 texel,used;uniform vec2 globe;out vec4 pixel;
   vec4 total(float i){
    vec2 at=uv*used,o=texel*vec2(.5,.25);
    return .5*(texture(layers,vec3(min(at+o,used-.5*texel),i))+texture(layers,vec3(min(at-o,used-.5*texel),i)));
@@ -248,6 +250,11 @@ globalThis.blastPass=(gl,small)=>{
    if(range.y<=range.x)discard;
    // The scene stores .05 over its distance. The sky stores nothing.
    float reach=range.y-range.x,t=near>0.?.05/near*away-range.x:1e9;
+   if(globe.x>0.){
+    // The near side of the round ground, from an eye globe.y above it.
+    float b=dot(axes*look/away,vec3(base.xy,base.z-globe.x)),d=b*b-globe.y;
+    if(d>0.&&b>0.)t=globe.y/(b+sqrt(d))-range.x;
+   }
    if(t<=0.)discard;
    if(t>=reach)pixel=total(3.);
    else{
@@ -533,7 +540,12 @@ globalThis.blastPass=(gl,small)=>{
   gl.blitFramebuffer(0,0,w,h,0,0,w,h,gl.DEPTH_BUFFER_BIT|(colour?gl.COLOR_BUFFER_BIT:0),gl.NEAREST)
  }
  // Try the copy once. A browser that refuses it keeps the painted sprites.
- {
+ if(bare){
+  deep=gl.createTexture()
+  gl.activeTexture(gl.TEXTURE0+DEPTH);gl.bindTexture(gl.TEXTURE_2D,deep)
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4))
+  plain(gl.TEXTURE_2D,DEPTH,deep,gl.NEAREST);gl.bindTexture(gl.TEXTURE_2D,null)
+ }else{
   while(gl.getError()&&!gl.isContextLost());
   snapshot(gl.drawingBufferWidth,gl.drawingBufferHeight,null,true)
   const ok=!gl.getError()&&gl.checkFramebufferStatus(gl.DRAW_FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE
@@ -575,8 +587,8 @@ globalThis.blastPass=(gl,small)=>{
   const all=list.map(q=>({q,at:q.at,...shape(q)}))
   gl.disable(gl.DEPTH_TEST);gl.depthMask(false);gl.disable(gl.BLEND);gl.bindVertexArray(null)
   gl.disable(gl.SCISSOR_TEST)
-  const busy=lights(all,view)
-  snapshot(w,h,target,busy)
+  const busy=bare?null:lights(all,view)
+  if(!bare)snapshot(w,h,target,busy)
   const use=({p,at})=>{gl.useProgram(p);gl.uniformMatrix3fv(at.axes,false,axes);gl.uniform2fv(at.lens,lens);return at}
   const bind=(unit,kind,texture)=>{gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(kind,texture)}
   // The volume and the depth copy share a unit number for different kinds of
@@ -599,12 +611,12 @@ globalThis.blastPass=(gl,small)=>{
    // A distant or thin wind keeps the cap over its stem.
    const k=.55*b.t*blastModel.sat(b.rise/b.size),lean=[b.q.wind[0]*k,b.q.wind[1]*k]
    const wide=Math.max(b.cap*1.12+Math.hypot(...lean),b.skirt*1.12,b.curtain?b.r+b.throwOut*1.25:0)
-   // From God mode the crater matters more than the cloud. It thins early,
-   // and at once around a camera it has swallowed.
-   let clear=1
+   // From God mode the cloud lets a little of the ground through, and thins
+   // to a haze around a camera it has swallowed.
+   let clear=view.show??1
    if(view.above){
     const swallowed=(1-ramp(.9,1.5,Math.hypot(b.at[0],b.at[1])/wide))*(1-ramp(1,1.3,-b.at[2]/(b.rise+b.cap*1.25)))
-    clear=.7*(1-.72*ramp(10,24,b.t))*(1-swallowed*ramp(1,4,b.t))
+    clear*=.92*(1-.94*swallowed*ramp(1,6,b.t))
    }
    return Object.assign(b,{lean,wide,clear,box:bounds(b.at,axes,lens,wide,b.rise+b.cap*1.25)})
   }).filter(b=>b.box&&b.clear>.01).sort((a,b)=>Math.hypot(...b.at)-Math.hypot(...a.at))
@@ -612,7 +624,7 @@ globalThis.blastPass=(gl,small)=>{
   resize(Math.max(8,Math.round(w*most)),Math.max(8,Math.round(h*most)))
   for(const b of drawn){
    const box=b.box,cover=(box[2]-box[0])*(box[3]-box[1])*.25*w*h
-   const scale=Math.min(most,Math.sqrt((lite?8000:42000)/drawn.length/Math.max(1,cover)))
+   const scale=Math.min(most,Math.sqrt((lite?8000:42000)/(view.share||drawn.length)/Math.max(1,cover)))
    const cw=Math.min(W,Math.max(8,Math.round(w*scale))),ch=Math.min(H,Math.max(8,Math.round(h*scale)))
    const clip=(W,H,pad)=>{
     const x=Math.max(0,Math.floor((box[0]*.5+.5)*W)-pad),y=Math.max(0,Math.floor((box[1]*.5+.5)*H)-pad)
@@ -641,6 +653,7 @@ globalThis.blastPass=(gl,small)=>{
    at=use(set.lay);place(at)
    bind(NOISE,gl.TEXTURE_3D,null);bind(DEPTH,gl.TEXTURE_2D,deep);bind(LAYERS,gl.TEXTURE_2D_ARRAY,layers)
    gl.uniform1i(at.layers,LAYERS);gl.uniform1i(at.depth,DEPTH)
+   gl.uniform2f(at.globe,view.globe||0,view.globe?b.at[0]**2+b.at[1]**2+b.at[2]*(b.at[2]-2*view.globe):0)
    gl.uniform2f(at.texel,1/W,1/H);gl.uniform2f(at.used,cw/W,ch/H)
    gl.drawArrays(gl.TRIANGLES,0,3)
    bind(DEPTH,gl.TEXTURE_2D,null)

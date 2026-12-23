@@ -448,7 +448,7 @@ globalThis.atmosphere=(()=>{
  // small set of reusable density sprites. Centres stay in world space.
  const colors={
   ocean:['#a0b5ca','#fffefe'],front:['#718799','#deebfd'],tornado:['#54616f','#b4c3cb'],
-  smoke:['#494447','#b8a696'],ash:['#363443','#99919b'],fallout:['#7b6f70','#e9dccd']
+  smoke:['#494447','#b8a696'],ash:['#363443','#99919b'],fallout:['#7b6f70','#e9dccd'],dust:['#9a6c45','#e3b27c']
  }
  const tiles=new Map(),bins=[{}, {}, {}, {}]
  const rand=i=>{const v=Math.sin(i*143.14+9.13)*26784;return v-Math.floor(v)}
@@ -482,7 +482,9 @@ globalThis.atmosphere=(()=>{
   tiles.set(key,ctx.canvas)
   return ctx.canvas
  }
- function project(p,x,y,z,eye){
+ // East, north and up from the eye, or nothing for a place whose top is
+ // below the horizon.
+ function offset(p,x,y,z,eye,top=z){
   // Spherical ENU with the actual geographic longitude. Use the ground
   // chart's east scale for close shots (native walking metres).
   const lat=home+y/R,lon=west+x/east-p.lon
@@ -491,14 +493,20 @@ globalThis.atmosphere=(()=>{
   const h=p.h+eye
   const e=(R+z)*u,n=(R+z)*(st*cp-v*sp),up=(R+z)*cos-R-h
   const distance=Math.hypot(e,n,up)
-  if(distance>Math.sqrt(Math.max(0,h*(2*R+h)))+Math.sqrt(Math.max(0,z*(2*R+z))))return
+  if(distance>Math.sqrt(Math.max(0,h*(2*R+h)))+Math.sqrt(Math.max(0,top*(2*R+top))))return
   const close=smooth(6800,1000,distance)
   let dx=e
   if(close>0){
    const scale=p.walk?1:p.chartEast??Math.max(.175,cp)/Math.cos(home)
    dx+=(span(x-(p.lon-west)*east)*scale-e)*close
   }
-  const d=p.shoulder||[0,0,0]
+  return [dx,n,up]
+ }
+ const geographic=(x,y)=>[home+y/R,west+x/east]
+ function project(p,x,y,z,eye){
+  const v=offset(p,x,y,z,eye)
+  if(!v)return
+  const [dx,n,up]=v,d=p.shoulder||[0,0,0]
   const dot=v=>v[0]*(dx-d[0])+v[1]*(n-d[1])+v[2]*(up-d[2])
   return [dot(p.basis[0]),dot(p.basis[1]),dot(p.basis[2])]
  }
@@ -532,34 +540,36 @@ globalThis.atmosphere=(()=>{
   load()
   const god=!!p.godSurvey
   if(globalThis.eventWatch?.held('clouds')||p.body||!god&&!p.film&&(p.mirror||p.tune)||p.swim||!p.basis||shared()||globalThis.groundId||
-     p.noClouds||typeof trials!=='undefined'&&trials.noClouds)return
+     p.noClouds&&!god||typeof trials!=='undefined'&&trials.noClouds)return
   const t=now(p),night=p.sun?.[2]<-.04
   const size=Math.min(1,820/w,480/h),W=Math.round(w*size),H=Math.round(h*size)
   const eye=p.h<8200&&typeof alpine!=='undefined'?(p.anchor??alpine.height(p))*smooth(8200,4750,p.h):0
-  const cards=[]
+  // Seen from space an event keeps at least this size, in pixels.
+  const speck=god?1.5*smooth(4e6,1.5e6,p.h):0,cards=[]
   const scanning=globalThis.fieldPhone?.active
   let packet
-  function card(kind,x,y,z,r,opacity,flat,i){
+  function card(kind,x,y,z,r,opacity,flat,i,least=0){
    if(opacity<.009)return
    const pos=project(p,x,y,z,eye)
    if(!pos||pos[2]<=.12)return
    const [u,v,d]=pos,k=H/(p.fov*d),left=W/2+u*k,top=H/2-v*k
-   const width=r*k,height=width*flat
+   const width=Math.max(least,r*k),height=width*flat
    if(width<.7||left+width<0||top+height<0||left-width>=W||top-height>=H)return
    const shade=opacity*smooth(.04,.5,d/r)*smooth(.7,2,width)
    if(scanning&&shade>.035&&(!aimed||d<aimed.depth)&&
       ((left-W/2)/width)**2+((top-H/2)/height)**2<.55)
     aimed={pose:p,cloud:packet,depth:d,width:W,height:H}
-   if(shade>.008)cards.push({kind,left,top,width,height,shade,d,i,c:packet})
+   if(shade>.008)cards.push({kind,left,top,width,height,shade,d,i,least,c:packet})
   }
   for(const c of a.clouds){
    const wet=c.kind==='front'||c.kind==='ocean'||c.kind==='tornado'
-   if(wet&&(p.fairClouds||p.weather[0]<-.95&&!god||typeof skyRules!=='undefined'&&skyRules.calm))continue
+   // The Clouds button of God mode clears the weather, never the smoke.
+   if(wet&&(p.noClouds||p.fairClouds||p.weather[0]<-.95&&!god||typeof skyRules!=='undefined'&&skyRules.calm))continue
    const {x,y,z,r,age}=position(c,t),life=age/c.life
    const delayed=c.loft?0:c.kind==='fallout'?(god?0:34):wet?0:3
    const behind=wet?0:globalThis.worldEvents?.shrouds?.(c.x0,c.y0)||0
    const density=c.liftedKg?Math.sqrt(c.dust/(c.dust+c.liftedKg)):1
-   const opacity=smooth(delayed,delayed+(c.loft?1.6:god&&!wet?3:wet?18:22),age)*(wet||c.loft?smooth(1,wet?.62:.32,life):smooth(1.12,.15,life))*(god?.55:1)*
+   const opacity=smooth(delayed,delayed+(c.loft?1.6:god&&!wet?3:wet?18:22),age)*(wet||c.loft?smooth(1,wet?.62:.32,life):smooth(1.12,.15,life))*(god?.85:1)*
     (wet?.42*Math.sqrt(sat(c.water/c.mass)):Math.min(.78,c.dust/((c.loft?4:12)*c.power))*density)*smooth(1.55,.5,life)*(1-.92*behind)*
     (leaving.has(c.id)?1-sat((t-leaving.get(c.id))/leaveTime):1)
    if(opacity<.01)continue
@@ -580,8 +590,14 @@ globalThis.atmosphere=(()=>{
     const dz=(rand(i+c.id)-(tower?.1:.24))*(tower?Math.min(8700,r*1.8):Math.min(.67*r,1900))
     const drift=(.22*age)*(rad/r-.6)
     const u=x+1.1*rad*Math.cos(phi)+c.vx*drift,v=y+.68*rad*Math.sin(phi)+c.vy*drift
-    card(c.kind,wrap(u),v,Math.max(0,z+dz),r*(.49+.36*rand(i)),opacity*wisp*(.51+.48*rand(i+1)),flat,i)
+    card(c.kind,wrap(u),v,Math.max(0,z+dz),r*(.49+.36*rand(i)),opacity*wisp*(.51+.48*rand(i+1)),flat,i,wet?0:speck)
    }
+  }
+  if(!loose&&globalThis.farEffects?.seen(p)){
+   packet=undefined
+   const add=(kind,x,y,z,r,opacity,flat,i)=>card(kind,wrap(x),y,z,r,opacity,flat,i,speck)
+   farEffects.storms(add)
+   if(typeof gpuRender==='undefined'||!gpuRender)farEffects.mushrooms(add)
   }
   if(aimed){
    aimed.cards=cards.length
@@ -591,7 +607,9 @@ globalThis.atmosphere=(()=>{
   visible=cards.length
   if(!cards.length)return
   if(loose)return cards.map(c=>[c.d,c.left/W,c.top/H,c.width/W,c.height/H,c.shade,tile(c.kind,night)])
-  cards.sort((a,b)=>b.d-a.d)
+  // From above, smoke and storms stay on top of the weather around them.
+  const bin=c=>c.d>4400?0:c.d>660?1:c.d>64?2:3,deck=c=>+(god&&!c.least)
+  cards.sort((a,b)=>bin(a)-bin(b)||deck(b)-deck(a)||b.d-a.d)
   // Keep nearby trees, hills and buildings in front using the surface
   // renderer's own depth texture, without a depth readback on WebGL.
   // A card costs by the area it covers. Under a large plume dozens of them
@@ -602,7 +620,7 @@ globalThis.atmosphere=(()=>{
   const layers=[]
   let last=-1,ctx
   for(const c of cards){
-   const i=c.d>4400?0:c.d>660?1:c.d>64?2:3
+   const i=bin(c)
    if(i!==last){
     last=i
     ctx=bins[i].ctx??=document.createElement('canvas').getContext('2d')
@@ -620,10 +638,12 @@ globalThis.atmosphere=(()=>{
  function airborne(ctx,p,w,h,alpha){
   if(alpha>=1)return
   const layers=layer(p,w,h)
-  if(!layers)return
-  ctx.save();ctx.globalAlpha=1-alpha
-  for(const l of layers)ctx.drawImage(l.canvas,0,0,w,h)
-  ctx.restore()
+  if(layers){
+   ctx.save();ctx.globalAlpha=1-alpha
+   for(const l of layers)ctx.drawImage(l.canvas,0,0,w,h)
+   ctx.restore()
+  }
+  if(alpha<.5)globalThis.farEffects?.glow(ctx,p,w,h)
  }
  // The surface camera can cross the lower deck before the globe shader
  // takes over. Resolve nearby eddies against the atlas at the camera and
@@ -700,6 +720,6 @@ globalThis.atmosphere=(()=>{
    return list.length?{gone:Math.max(...list.map(c=>a.time-c.start)),left:Math.max(...list.map(c=>c.life-a.time+c.start))}:null
   },
   // Sea clouds are the everyday sky. Only these come from an event.
-  get drifting(){return a.clouds.filter(c=>c.kind!=='ocean'&&c.kind!=='front').length},get runoffSites(){return a.flows},get aimed(){return aimed},impactSnow,emit,burn,cancel,entrain,sweep,step,wind,rain,snow,layer,airborne,lens,cloudTime,time:now,save,valid,
+  get drifting(){return a.clouds.filter(c=>c.kind!=='ocean'&&c.kind!=='front').length},get runoffSites(){return a.flows},get aimed(){return aimed},impactSnow,emit,burn,cancel,entrain,sweep,step,wind,rain,snow,layer,offset,geographic,airborne,lens,cloudTime,time:now,save,valid,
   state(){load();return {...a,visible}}}
 })()

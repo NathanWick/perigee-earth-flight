@@ -333,9 +333,25 @@ globalThis.wildfire=(()=>{
   const lasts=f=>f.live.reduce((n,c)=>Math.max(n,(c.life-c.age)/f.speed/(f.rained?3:1)),0)
   return {gone:clock-Math.min(...fires.map(f=>f.began)),left:Math.max(0,...fires.map(lasts)),least:true}
  }
+ // Burning ground from far above: neighbours within 60 m share one light.
+ const none=[]
+ let far=none,farAt=-1
+ function spots(){
+  if(!fires.length)return none
+  if(farAt===clock)return far
+  farAt=clock
+  const cells=new Map()
+  for(const f of fires)for(const c of f.live){
+   const key=Math.floor(c.x/60)+'/'+Math.floor(c.y/60),v=strength(c),q=cells.get(key)||cells.set(key,[0,0,0,0,0]).get(key)
+   if(v>0)q[0]+=c.x*v,q[1]+=c.y*v,q[2]+=c.z*v,q[3]+=v,q[4]++
+  }
+  far=[...cells.values()].filter(q=>q[3]>0).sort((a,b)=>b[3]-a[3]).slice(0,48)
+   .map(([x,y,z,v,n])=>[x/v,y/v,z/v+4,18+9*Math.sqrt(n),Math.min(1,.35+v*.12)])
+  return far
+ }
  const count=()=>fires.reduce((n,f)=>n+f.live.length,0)
  ;(globalThis.eventSources??=[]).push({id:'wildfire',name:'Fire',active:()=>count()>0,
   detail:()=>count()+' burning',timing,hold(on){held=!!on;carry=0}})
- return {ignite,blast,douse,step,layer,lights,loudness,heatAt,get active(){return fires.length>0},get fires(){return fires},
+ return {ignite,blast,douse,step,layer,spots,lights,loudness,heatAt,get active(){return fires.length>0},get fires(){return fires},
   get burning(){return count()},get timing(){return timing()},get held(){return held}}
 })()

@@ -1409,7 +1409,7 @@ globalThis.worldEvents=(()=>{
  // the land comes back as loose puffs.
  function atmosphere(p){
   const q=event,layers=[],puffs=[]
-  if(!q||suspended||!p.walk||p.mirror||!p.basis)return
+  if(!q||suspended||(!p.walk||p.mirror)&&!p.godSurvey||!p.basis)return
   const finish=()=>({sheets:layers.filter(Boolean),puffs})
   if(solid()){
    // Volumes draw the blasts themselves. Sprites keep the trail of whatever
