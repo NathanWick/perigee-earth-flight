@@ -13,10 +13,10 @@
 <link rel="stylesheet" href="./fieldguide.css?v=110">
 <link rel="stylesheet" href="./flood.css?v=207">
 <link rel="stylesheet" href="./sandbox.css?v=178">
-<link rel="stylesheet" href="./play.css?v=267">
+<link rel="stylesheet" href="./play.css?v=270">
 <link rel="stylesheet" href="./sanctuary.css?v=240">
-<link rel="stylesheet" href="./gallery.css?v=253"><link rel="stylesheet" href="./navigation.css?v=253"><link rel="stylesheet" href="./workbench.css?v=206">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=269">
+<link rel="stylesheet" href="./gallery.css?v=253"><link rel="stylesheet" href="./navigation.css?v=253"><link rel="stylesheet" href="./workbench.css?v=270">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=270">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin?v=117">
 <link rel="stylesheet" href="./worlds.css?v=237">
 <link rel="stylesheet" href="./fix-desk.css?v=255">
@@ -606,6 +606,14 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
+  <article data-release="270">
+   <h3>Smooth frames beside water</h3>
+   <p>While water was still rising somewhere far away, the game could rebuild every tunnel, pit and shaft in your world on every frame. In worlds with a lot of digging that could pull it down to 16 frames a second. Now that work happens only when it is needed. The water ends up in the same place.</p>
+   <h3>Smoke, ash and storms clear within minutes</h3>
+   <p>Smoke, ash and fallout now thin out and are gone in minutes instead of hours, and sooner still when you speed time up. A tornado picked from the weather menu weakens and ends after about five minutes. A sky full of smoke also takes less work to draw.</p>
+   <h3>See how long events last</h3>
+   <p>Under the map, each running event shows how long it has been going and about how long is left. Each event is listed in one place only.</p>
+  </article>
   <article data-release="269">
    <h3>Animals no longer freeze among the dead</h3>
    <p>A live animal touching a dead one could get stuck and stand still, even while you struck it. In a fight that could hold a whole herd in place. Now it steps over the bodies and runs. Animals still walk around a body that lies in their way.</p>
@@ -2052,12 +2060,12 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./hud-room.js?v=268"></script>
 <script src="./chart.js?v=253"></script>
 <script src="./auto-graphics.js?v=231"></script>
-<script src="./boot.js?v=269"></script>
+<script src="./boot.js?v=270"></script>
 <script src="./astronomy.min.js"></script>
 <script src="./sky-time.js?v=171"></script>
 <script src="./climate.js?v=175"></script>
-<script src="./atmosphere.js?v=268"></script>
-<script src="./physics.js?v=267"></script>
+<script src="./atmosphere.js?v=270"></script>
+<script src="./physics.js?v=270"></script>
 <script src="./ocean.js?v=171"></script>
 <script src="./content-registry.js?v=171"></script>
 <script src="./highways.js?v=171"></script>
@@ -2074,11 +2082,11 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./metro.js?v=265"></script>
 <script src="./collapse.js?v=265"></script>
 <script src="./footprints.js?v=262"></script>
- <script src="./alpine.js?v=268"></script>
+ <script src="./alpine.js?v=270"></script>
 <script src="./ecology.js?v=193"></script>
 <script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=232"></script><script src="./field-audio.js?v=216"></script><script src="./blast-audio.js?v=263"></script>
 <script src="./instruments.js?v=263"></script>
-<script src="./flight.js?v=268"></script>
+<script src="./flight.js?v=270"></script>
 <script src="./divine.js?v=232"></script>
 <script src="./lives.js?v=236"></script>
 <script src="./world-bestiary.js?v=191"></script>
@@ -2094,7 +2102,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./sanctuary.js?v=267"></script>
 <script src="./habitat.js?v=157"></script>
 <script src="./companions.js?v=269"></script>
-<script src="./session.js?v=244"></script><script src="./coop.js?v=252"></script>
+<script src="./session.js?v=244"></script><script src="./coop.js?v=270"></script>
 <script src="./crew-water.js?v=142"></script>
 <script src="./rafts.js?v=198"></script>
 <script src="./joinery.js?v=243"></script>
@@ -2108,13 +2116,13 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./camp.js?v=267"></script>
 <script src="./controller.js?v=268"></script>
 <script src="./admin.js?v=179"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=177"></script><script src="./traffic.js?v=144"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=238"></script><script src="./trail.js?v=269"></script><script src="./giants.js?v=258"></script><script src="./pacing.js?v=234"></script><script src="./spawn.js?v=269"></script><script src="./profiler.js?v=126"></script><script src="./inertia.js?v=244"></script><script src="./workbench.js?v=267"></script><script src="./play.js?v=267"></script><script src="./flood.js?v=268"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=266"></script>
+<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=177"></script><script src="./traffic.js?v=144"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=238"></script><script src="./trail.js?v=269"></script><script src="./giants.js?v=258"></script><script src="./pacing.js?v=234"></script><script src="./spawn.js?v=269"></script><script src="./profiler.js?v=126"></script><script src="./inertia.js?v=270"></script><script src="./workbench.js?v=267"></script><script src="./play.js?v=270"></script><script src="./flood.js?v=268"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=266"></script>
 <script src="./rest-shapes.js?v=233"></script><script src="./field-items.js?v=258"></script>
 <script src="./submarine.js?v=171"></script>
 <script src="./bodies.js?v=236"></script><script src="./buggy.js?v=268"></script><script src="./parkour.js?v=267"></script>
 <script src="./sandbox.js?v=179"></script>
 <script src="./survey.js?v=209"></script>
-<script src="./event-watch.js?v=264"></script>
+<script src="./event-watch.js?v=270"></script>
 <script src="./wildlife-clock.js?v=236"></script>
 <script src="./quick-find.js?v=268"></script>
 <script src="./dials.js?v=267"></script>
@@ -2122,8 +2130,8 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./action-dial.js?v=220"></script>
 <script src="./garden.js?v=267"></script>
 <script src="./play-controls.js?v=176"></script>
-<script src="./wildfire.js?v=268"></script>
-<script src="./world-events.js?v=268"></script>
+<script src="./wildfire.js?v=270"></script>
+<script src="./world-events.js?v=270"></script>
 <script src="./god.js?v=267"></script>
 <script src="./quest-film.js?v=238"></script>
 <script src="./lessons.js?v=267"></script>
