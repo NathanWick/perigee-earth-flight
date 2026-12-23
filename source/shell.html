@@ -18,7 +18,7 @@
 <link rel="stylesheet" href="./gallery.css?v=171"><link rel="stylesheet" href="./navigation.css?v=211"><link rel="stylesheet" href="./workbench.css?v=206">
 <link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=207">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin?v=117">
-<link rel="stylesheet" href="./worlds.css?v=157">
+<link rel="stylesheet" href="./worlds.css?v=218">
 <link rel="stylesheet" href="./god.css?v=190">
 <link rel="stylesheet" href="./field-guide.css?v=171">
 <link rel="stylesheet" href="./gear.css?v=171">
@@ -335,6 +335,7 @@
 <div id="party" hidden>
 <p id="crewInfo">Fly together and share a wildlife survey. Anyone in the crew can change the time and weather.</p>
 <button id="host">Create co-op link</button>
+<button id="sharedWorld">Enter the shared world</button>
 <a id="sharedSite" hidden target="_blank" rel="noopener noreferrer" style="color:#84ffed" href="/">Open public game in a new tab</a>
 <div id="online" hidden><label for="invite">INVITE LINK</label>
 <div class="link"><input id="invite" readonly><button id="copy">Copy</button></div>
@@ -536,6 +537,7 @@
  <button class="scenic" data-page="worldTools"><strong>World</strong><small>Wildlife &amp; weather</small></button>
  <button class="scenic" data-page="gearPage"><strong id="gearTitle">On foot</strong><small id="gearAbout">Tools &amp; companions</small></button>
  <button id="worldButton" data-page="worldFiles"><strong>Saved worlds</strong><small id="worldLabel">Pinecrest</small><span aria-hidden="true">›</span></button>
+ <button id="accountButton" data-page="accountPage"><strong>Sign in to save</strong><small id="accountLabel">Guest</small><span aria-hidden="true">›</span></button>
  <button id="fieldButton" data-icon="lab" data-page="fieldPage">Sandbox</button>
  <button id="godButton" data-icon="pin">God mode <kbd>⇧ G</kbd></button>
  <button data-icon="ship" data-act="exit"><span id="menuExit"></span><kbd>E</kbd></button>
@@ -559,6 +561,11 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
+  <article data-release="218">
+   <h3>A shared world, and saves you can sign in to</h3>
+   <p>Go to nomanscraft.com/world, or open Co-op and choose Enter the shared world. Everyone there explores and builds in the same place. Your solo worlds stay as they are.</p>
+   <p>You still start playing right away. To keep your save online, press Start/Options or Esc and choose Sign in to save. Pick a name once, then choose it from the list on any computer. Add a password if you want to be the only one who can open it.</p>
+  </article>
   <article data-release="217">
    <h3>Softer rain</h3>
    <p>Rain is now a steady patter on leaves and soil. It no longer sounds like drops falling into puddles.</p>
@@ -1385,6 +1392,48 @@
  <div id="worldShelf"></div>
  <p>Save now creates a restore point that autosave leaves alone. Select another save and press X to delete it. Dev worlds reset on reload. Export to keep a backup.</p>
 </div>
+<div id="accountPage" class="menuPage" hidden>
+ <div class="sectionTitle"><button data-page="">‹ Back</button>Online save</div>
+ <div id="accountGuest">
+  <p id="accountIntro"></p>
+  <section>
+   <h3>New here</h3>
+   <label for="accountNewName">Your name</label>
+   <input type="text" id="accountNewName" maxlength="20" autocomplete="off" spellcheck="false">
+   <label for="accountNewPassword">Password (optional)</label>
+   <input type="password" id="accountNewPassword" maxlength="64" autocomplete="new-password">
+   <small>Leave it blank and anyone can pick your name and open your save.</small>
+   <button id="accountCreate" class="accountMain">Save with this name</button>
+  </section>
+  <section>
+   <h3>Played before</h3>
+   <input type="search" id="accountFind" maxlength="20" autocomplete="off" spellcheck="false" placeholder="Find your name" aria-label="Find your name">
+   <div id="accountUnlock" hidden>
+    <label for="accountUnlockPassword" id="accountUnlockLabel">Password</label>
+    <input type="password" id="accountUnlockPassword" maxlength="64" autocomplete="current-password">
+    <button id="accountOpen" class="accountMain">Open save</button>
+   </div>
+   <div id="accountList"></div>
+   <p id="accountEmpty" hidden></p>
+  </section>
+ </div>
+ <div id="accountMember" hidden>
+  <section>
+   <strong id="accountName"></strong>
+   <small id="accountState" role="status"></small>
+   <button id="accountDone" class="accountMain">Save now</button>
+   <button id="accountReplace" hidden>Make this world my online save</button>
+  </section>
+  <section>
+   <small id="accountLock"></small>
+   <label for="accountPassword">New password</label>
+   <input type="password" id="accountPassword" maxlength="64" autocomplete="new-password">
+   <div class="worldRow"><button id="accountSetPassword">Add password</button><button id="accountClearPassword" hidden>Remove password</button></div>
+  </section>
+  <button id="accountLeave">Sign out</button>
+ </div>
+ <div id="accountMessage" role="alert"></div>
+</div>
 <div id="worldTools" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>World</div>
  <div id="skySwitches">
@@ -1640,7 +1689,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./ecology.js?v=193"></script>
 <script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=217"></script><script src="./field-audio.js?v=216"></script>
 <script src="./instruments.js?v=209"></script>
-<script src="./flight.js?v=217"></script>
+<script src="./flight.js?v=218"></script>
 <script src="./divine.js?v=195"></script>
 <script src="./lives.js?v=198"></script>
 <script src="./world-bestiary.js?v=191"></script>
@@ -1656,7 +1705,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./sanctuary.js?v=197"></script>
 <script src="./habitat.js?v=157"></script>
 <script src="./companions.js?v=198"></script>
-<script src="./session.js?v=142"></script><script src="./coop.js?v=168"></script>
+<script src="./session.js?v=142"></script><script src="./coop.js?v=218"></script>
 <script src="./crew-water.js?v=142"></script>
 <script src="./rafts.js?v=198"></script>
 <script src="./joinery.js?v=208"></script>
@@ -1667,9 +1716,9 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./juniper.js?v=174"></script>
 <script src="./commons.js?v=197"></script>
 <script src="./camp.js?v=211"></script>
-<script src="./controller.js?v=214"></script>
+<script src="./controller.js?v=218"></script>
 <script src="./admin.js?v=179"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=177"></script><script src="./traffic.js?v=144"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=171"></script><script src="./trail.js?v=207"></script><script src="./giants.js?v=195"></script><script src="./pacing.js?v=176"></script><script src="./spawn.js?v=207"></script><script src="./profiler.js?v=126"></script><script src="./inertia.js?v=148"></script><script src="./workbench.js?v=208"></script><script src="./play.js?v=211"></script><script src="./flood.js?v=206"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=214"></script>
+<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=177"></script><script src="./traffic.js?v=144"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=171"></script><script src="./trail.js?v=207"></script><script src="./giants.js?v=195"></script><script src="./pacing.js?v=176"></script><script src="./spawn.js?v=207"></script><script src="./profiler.js?v=126"></script><script src="./inertia.js?v=148"></script><script src="./workbench.js?v=208"></script><script src="./play.js?v=218"></script><script src="./flood.js?v=206"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=218"></script>
 <script src="./field-items.js?v=171"></script>
 <script src="./submarine.js?v=171"></script>
 <script src="./buggy.js?v=171"></script>
@@ -1695,5 +1744,6 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./phone-water.js?v=185"></script>
 <script src="./phone.js?v=195"></script>
 </template>
-<script src="./world-vault.js?v=208" onerror="document.getElementById('phase').textContent='World loader unavailable';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script><output id="waterAdvance" role="status" hidden></output>
+<script src="./account.js?v=218"></script>
+<script src="./world-vault.js?v=218" onerror="document.getElementById('phase').textContent='World loader unavailable';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script><output id="waterAdvance" role="status" hidden></output>
 </body></html>

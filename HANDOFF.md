@@ -1,6 +1,13 @@
 # No Man’s Craft
 
-## Start here · Build 217
+## Start here · Build 218
+
+- `/world` is one public co-op room with a fixed key (`sharedRoom` in `public/coop.js`). It never opens or writes a solo save: `public/account.js` gives it an in-memory vault. Leaving goes to `/`. Invite rooms are unchanged. The room service still returns the 12 most recently active players.
+- Sign-in is optional and lives in the main menu. `worker/players.js` serves `/api/player`, creating its tables (`drizzle/0003_players.sql`) on first use. The browser derives the password key and the server stores only a salted hash. A name with no password is open to anyone.
+- The online solo save follows one linked local world. Each upload names the revision it replaces, so an older device gets a conflict instead of overwriting. When a newer save opens, unsent local progress is kept as a separate "(this device)" world. The `/world` save holds the player's position, pack, gear, pets and vehicles.
+- Room settings and the water lease are now written only when due. Twenty idle polls write 20 rows instead of 140. See `source/test-players.mjs` and `source/test-account-play.mjs`.
+
+## Build 217
 
 - Rain in `source/foley.py` is dense unpitched taps over a wash. Ringing sine drops sounded like puddles.
 

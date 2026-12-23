@@ -71,7 +71,14 @@ globalThis.worlds=(()=>{
    }}
   }finally{flushing=false}
  }
- function apply(data){
+// A shared-world save holds the player. Terrain and water belong to the room.
+ function traveller(){
+  return {player:pilot(s),hull:flightDeck.condition,firstPerson,sound:audio,seen:[...sightings],
+   sky:{utc:skyTime.utc,speed:skyTime.speed,follow:skyTime.follow,figures:skyTime.figures},
+   driving:!!s.rover,vehicles:typeof buggy!=='undefined'?buggy.snapshot?.():undefined}
+ }
+ function belongings(){fieldcraft.flush();trail.flush();companions.flush();return vault.snapshot()}
+ function apply(data,visiting=false){
   const r=data.runtime
   if(r){
    validate(r)
@@ -81,12 +88,14 @@ globalThis.worlds=(()=>{
    flightDeck.restoreHull(r.hull)
    firstPerson=r.firstPerson!==false
    const {utc,speed,figures}=r.sky
-   skyTime.set(utc,speed,false,true);skyTime.figures=!!figures
+   // A room owns its clock. A returning player brings only themselves.
+   if(!visiting)skyTime.set(utc,speed,false,true)
+   skyTime.figures=!!figures
    sightings.clear();scanMask=0;extraSightings.clear()
    for(const id of r.seen)if(Number.isInteger(id)&&id>=0&&id<1000000)sight(id)
-   waterLab.restore(r.flood)
+   if(!visiting)waterLab.restore(r.flood)
   }
-  globalThis.garden?.restore(r?.garden)
+  if(!visiting)globalThis.garden?.restore(r?.garden)
   if(typeof buggy!=='undefined')buggy.restore?.(r?.vehicles,r?.driving===true)
   resumeWater(data.water)
  }
@@ -98,8 +107,9 @@ globalThis.worlds=(()=>{
  window.addEventListener('keydown',soundOn,true)
  window.addEventListener('touchend',soundOn,true)
  function restore(){
-  if(!suspended&&!room){
-   try{apply(vault.current)}catch(e){
+  const arrival=globalThis.account?.shared&&account.arrival
+  if(arrival||!suspended&&!room){
+   try{if(arrival)apply({runtime:arrival},true);else apply(vault.current)}catch(e){
     lastError=e.message+' · Restored the saved terrain and pack. Check your position.'
     setTimeout(()=>notify(lastError),950)
    }
@@ -110,6 +120,7 @@ globalThis.worlds=(()=>{
  function saved(w){
   lastError='';title()
   by('worldStatus').textContent='Saved here · '+when(w.updated)
+  globalThis.account?.saved()
   return w
  }
  function save(name,mark=false){
@@ -301,5 +312,5 @@ globalThis.worlds=(()=>{
   if(data[2]==='god')godMode.enter()
   if(data[2]==='exit')surfaceMode()
  }
- return {askDelete,changeBody,onArrival,waterSnapshot,resumeWater,show:()=>show().catch(report),restore,pauseSolo,resumeSolo,auto,visitSandbox}
+ return {traveller,belongings,keep:()=>solo()?save():Promise.resolve(),askDelete,changeBody,onArrival,waterSnapshot,resumeWater,show:()=>show().catch(report),restore,pauseSolo,resumeSolo,auto,visitSandbox}
 })()

@@ -22,6 +22,8 @@ nomanscraft.com runs as a Cloudflare Worker named `nomanscraft`, with a D1 datab
 
 ## Later changes
 
+The name and online save tables in `drizzle/0003_players.sql` are created by the Worker on first use, so that file needs no manual step. For other files:
+
 Cloudflare's default build token cannot edit D1. Run a new file in `drizzle/` in the D1 Console before merging code that needs it.
 
 Browser saves belong to one web address. Use the world export and import to move worlds between addresses, including `workers.dev` and `www`.
