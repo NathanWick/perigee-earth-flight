@@ -1615,10 +1615,10 @@ const alpine=(()=>{
    gl.uniform1i(pass,0)
    gl.bindVertexArray(dynamic.array)
    if(dynamic.size){
-    if(m.waveVertices()||config[134]===6&&!funnelView?.[0]||config[252]){gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)}
+    if(m.waveVertices()||(config[134]===6&&!funnelView?.[0]||config[134]===5&&!frontView)||config[252]){gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)}
     if(typeof costScope!=='undefined'&&costScope.on)costScope.draw(gl,0,dynamic.size)
     else gl.drawArrays(gl.TRIANGLES,0,dynamic.size)
-    if(m.waveVertices()||config[134]===6&&!funnelView?.[0]||config[252])gl.disable(gl.BLEND)
+    if(m.waveVertices()||(config[134]===6&&!funnelView?.[0]||config[134]===5&&!frontView)||config[252])gl.disable(gl.BLEND)
    }
    paintSoil(soil)
    silhouette(x,y,w,h,scale,split)
@@ -1709,10 +1709,18 @@ const alpine=(()=>{
   gl.useProgram(program)
   const funnelView=twister&&m.twisterView?new Float32Array(m.memory.buffer,m.twisterView(),21):null
   m.twisterVolume?.(+!!funnelView)
-  function drawTwister(p,w,h){
-   if(!funnelView?.[0])return
+  // A browser that cannot copy the scene's depth keeps the plain dust sheets.
+  let haboob=null
+  try{haboob=globalThis.haboobPass?.(gl,mobile)||null}
+  catch(error){console.warn('Dust storm volume',error)}
+  gl.useProgram(program)
+  const frontView=haboob&&m.dustView?new Float32Array(m.memory.buffer,m.dustView(),17):null
+  m.dustVolume?.(+!!frontView)
+  function drawStorm(p,w,h){
+   const storm=[[twister,funnelView],[haboob,frontView]].filter(([,view])=>view?.[0])
+   if(!storm.length)return
    const day=config[174]+.42*config[245],dusk=config[179]
-   twister.draw(funnelView,{axes:config.subarray(7,16),lens:[p.fov*w/(2*h),p.fov/2],sun:config.subarray(171,174),
+   for(const [pass,view] of storm)pass.draw(view,{axes:config.subarray(7,16),lens:[p.fov*w/(2*h),p.fov/2],sun:config.subarray(171,174),
     ambient:[.15+.85*day+.23*dusk,.235+.765*day+.05*dusk,.405+.595*day-.06*dusk],
     w,h,target:overhead.active?page.live.fb:null,level:earthBoot.state.level})
    gl.useProgram(program);gl.bindVertexArray(vao)
@@ -1850,7 +1858,7 @@ const alpine=(()=>{
     overheadPage(w,h,p)
     drawGround(x,y,count,w,h,air,chartScale(p),soil,p)
     drawMist(layer)
-    drawTwister(p,overhead.active?overhead.width:w,overhead.active?overhead.height:h)
+    drawStorm(p,overhead.active?overhead.width:w,overhead.active?overhead.height:h)
     if(overhead.active)finishPage(w,h)
     surveyAhead(x,y,p.h,began)
     return !gl.isContextLost()&&gl.drawingBufferWidth===w&&gl.drawingBufferHeight===h
@@ -1878,16 +1886,38 @@ const alpine=(()=>{
    }
    paint()
    gl.uniform1i(terrain,0)
-   if(m.waveVertices()||config[134]===6&&!funnelView?.[0]||config[252]){gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)}
+   if(m.waveVertices()||(config[134]===6&&!funnelView?.[0]||config[134]===5&&!frontView)||config[252]){gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)}
    if(typeof costScope!=='undefined'&&costScope.on)costScope.draw(gl,split)
    else gl.drawArrays(gl.TRIANGLES,split,count-split)
-   if(m.waveVertices()||config[134]===6&&!funnelView?.[0]||config[252])gl.disable(gl.BLEND)
+   if(m.waveVertices()||(config[134]===6&&!funnelView?.[0]||config[134]===5&&!frontView)||config[252])gl.disable(gl.BLEND)
    paintSoil(soil)
    silhouette(x,y,w,h,1,null)
    drawMist(layer)
-   drawTwister(p,w,h)
+   drawStorm(p,w,h)
    return !gl.isContextLost()&&gl.drawingBufferWidth===w&&gl.drawingBufferHeight===h
   }
+ }
+ // The dust front as it is drawn. It rises when a storm begins, sinks when it
+ // ends and stays where it was meanwhile, whatever the forecast says next.
+ let front=null
+ function dustFront(p,x,y,grade){
+  if(!m.dustFront)return
+  if(p.noClouds||p.mapPose||(p.mirror||p.tune)&&!p.godSurvey){m.dustFront(0,0,0,0,0,0,0);return}
+  const wall=config[135],u=config[136],v=config[137],dir=config[138]
+  const moved=front&&(Math.abs(wall-front.wall)>70||Math.hypot(u-front.u,v-front.v)>150||Math.abs(Math.sin((dir-front.dir)/2))>.1)
+  if(grade&&(!front||moved))front={rise:0,time:p.time,shelter:indoors?1:0}
+  if(!front){m.dustFront(0,0,0,0,0,0,0);return}
+  const dt=Math.min(.25,Math.max(0,p.time-front.time))
+  front.time=p.time
+  if(grade)Object.assign(front,{wall,u,v,dir,power:(grade-1)*.25})
+  front.rise=Math.min(1,front.rise+(grade?dt/3.5:-dt/4))
+  if(front.rise<0){front=null;m.dustFront(0,0,0,0,0,0,0);return}
+  // Under a roof the dust stays outside.
+  const roof=indoors||!!p.walk&&p.h<4&&m.ceiling(x,y,config[21]+(p.jump||0)+.4)<config[21]+p.h+14
+  front.shelter+=((roof?1:0)-front.shelter)*(1-Math.exp(-dt*2.5))
+  const past=s.eventStorm?1:smooth(-309,-250,front.wall)
+  // From God mode the ground stays readable through a thinner storm.
+  m.dustFront(front.u,front.v,front.wall,front.dir,front.power,smooth(0,1,front.rise)*past*(p.godSurvey?.3:1),front.shelter)
  }
  // The atmosphere is transparent. Composite after opaque objects while
  // their depth is still available, before the HUD and mobile blit.
@@ -2565,6 +2595,7 @@ const alpine=(()=>{
    config[136]=a.u;config[137]=a.v
    if(a.kind===5){config[135]=a.wall;config[138]=a.dir}
   }
+  dustFront(p,x,y,climate===5&&grade)
   if(!p.noClouds&&climate===6)config[4]=Math.max(.2+.45*force,config[4])
   if(climate===5)config[4]=0
   config[131]=+!festive;config[132]=+(climate===1);config[128]=+!!p.walk;config[129]=p.speed;config[127]=joined?(roomSky.now()/1000)%86400:0;config[25]=count;config[122]=p.mapPose?0:forge.fragments(p)

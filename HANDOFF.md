@@ -1,6 +1,11 @@
 # No Man’s Craft
 
-## Start here · Build 249
+## Start here · Build 250
+
+- `public/haboob.js` draws the haboob as a volume from `weather::Front` (`source/storms.h`). A small picture keeps the running total of dust at four distances per ray. The full picture reads the scene's depth, copied from the visible buffer once a frame, and blends between them, so scenery sinks into the dust by distance. While it is on, `dustDensity` is zero: retained scenery is painted in clear air. If the depth cannot be copied, or without WebGL, `haboob()` draws plain sheets and dust stays in the haze.
+- `dustFront` in `public/alpine.js` raises, sinks and roofs the storm. God mode gets a thinner one. `weather::dust()` now depends on where the player stands relative to the front, so walking out of it clears the air. Both storm passes share `stormKit` in `public/twister.js`. Run `node source/test-haboob.mjs`.
+
+## Build 249
 
 - Timber beyond about 25 m is drawn in five parts that each keep their own pose (`timberPart` in `source/grove-parts.h`, `farTimber` in `source/surface.h`), one refresh per frame. Near and far overlap by more than either can fall behind: if you raise `travel` or the near distance, raise `overlap` too. The renderer opts in with `timberParts()`. Software drawing, the map, flight and caves keep the single layer. Run `node source/test-far-timber.mjs`.
 - The ranges in `terrainBands` are now two far terrain borders, three forest parts, then five timber parts. Timber layers carry `timber` in `public/alpine.js` and draw as Blocks.
