@@ -79,7 +79,7 @@ const places={
  driving:"buggy.toggle('truck')",
  water:"waterLab.active||handlers.Period()",
  ship:"s.walk=false;s.landed=true",flying:"s.walk=false;s.landed=false;s.h=900;s.v=60",orbit:"s.walk=false;s.landed=false;s.h=400000;s.v=7000",
- travel:"openPanel('reserves')",planets:"openPanel('atlas')",pets:"openPanel('bonds')",
+ travel:"openPanel('reserves',true)",planets:"openPanel('atlas',true)",pets:"openPanel('bonds')",
  god:'godMode.enter()',terrain:"godMode.enter();document.querySelector('#godTabs button').click()",
  wheel:'',sandbox:"fieldStation.visit('race')",
 }
