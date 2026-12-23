@@ -222,9 +222,12 @@ The game models water locally in metre cells and carries changes farther downstr
 | `node source/test-felling.mjs` | Actual axe strikes remove trunk collision only at the final hit. The cut matches the preview. The stump remains round and selectable during a full orbit, and replay preserves the log length. |
 | `node source/test-stumps.mjs` | Stationary stump geometry survives local and background falls, nearby construction, reload and chipping in both mesh submission modes. Removal clears it. |
 | `node source/test-timber.mjs` | A felled tree can be trimmed, split, lifted, bound, milled and reloaded. Cancelled cuts leave the intended piece intact. |
+| `node source/test-farm-crops.mjs` | Pick all ten farm crops by hand, hold the key to keep picking, eat one, reload and wait for the gaps to grow back. Wild animals and every pen's herd eat real plants. |
 | `node source/test-leveler.mjs` | Drive the ground leveler over a slope, down to a lower height, up to a higher one and into a steep hill. The lane ends flat at the set height, flat ground adds no edits, joined timber stops the blade, and saves and replays match. |
 | `node source/test-houses.mjs` | Build post, log and kit houses with controller actions on level, sloping and steep ground. Every part must join, stay still and reload the same. |
 | `node source/test-rolling-copy.mjs` | Copy, hold on to, place and lift a log and a joined pair while they still roll down a slope. |
+| `node source/test-let-go.mjs` | Let go of single, joined, copied and new wood while standing, running, turning, changing tools and boarding. It drops or flies on and reloads the same. |
+| `node source/test-build-up.mjs` | Keep the trigger down after stacking a post or a log: the pillar or wall grows until the reach, the wood or the room runs out. |
 | `node source/test-build-reach.mjs` | Set log walls and stacked posts up to 13 m and more from one spot on the ground. |
 | `node source/test-driven-posts.mjs` | Set posts free or drive them in, plumb and leaning, hang a wall on them, copy it, dig a post out and reload. |
 | `node source/test-house.mjs` | Harvest, copy and assemble a cabin, reload it, then open the door and enter. |

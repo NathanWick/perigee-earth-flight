@@ -20,6 +20,8 @@ globalThis.worldEvents=(()=>{
  // a lookout on the ground, where the sky is the show.
  const castTime=2.6,castLimit=8
  let casts=0
+ // Seconds the aircraft is heard and seen before it lets go.
+ const inbound=9,leaving=48
  const flyTime=14,airSpeed=68,waveSpeed=343,groundSpeed=2600
  const sat=v=>Math.min(1,Math.max(0,v))
  const ramp=v=>sat(v)**2*(3-2*sat(v))
@@ -48,6 +50,15 @@ globalThis.worldEvents=(()=>{
  function falling(z,along=0){
   return {z,along,forward:airSpeed,vertical:0,elapsed:0}
  }
+ // Bombs burst in the air. The height grows with the fireball, up to what
+ // still leaves the aircraft in sight.
+ const burstHeight=r=>Math.min(700,.45*r)
+ const around=Array.from({length:16},(_,i)=>[Math.sin(i*Math.PI/4),Math.cos(i*Math.PI/4),i<8?.25:.5])
+ // A slope beside the bomb counts as well as the ground beneath it.
+ function slopeNear(q,m,y,z){
+  const reach=.6*q.fuse
+  return around.some(([a,b,f])=>Math.hypot(f*q.fuse,Math.max(0,z-m.terrainLevel(q.x+a*f*q.fuse,y+b*f*q.fuse)))<reach)
+ }
  function payload(q,m,dt){
   q.age+=dt
   if(q.age<=0)return [0,planeAlong(q)*q.approach,q.height]
@@ -58,9 +69,10 @@ globalThis.worldEvents=(()=>{
    const y=q.y+p.along*q.approach
    const bed=m.terrainLevel(q.x,y),water=m.waterDepth(q.x,y)
    const floor=Math.max(bed+Math.max(0,water),m.footing(q.x,y,lastZ+4))
-   // The rendered nose extends four metres below the centre under canopy.
-   if(p.z-4<=floor){
-    const part=sat((lastZ-4-floor)/(lastZ-p.z))
+   const low=p.z-q.fuse<=floor
+   if(low||Math.round(p.elapsed/quantum)%5===0&&slopeNear(q,m,y,p.z)){
+    const part=low?sat((lastZ-q.fuse-floor)/(lastZ-p.z)):1
+    q.burst=Math.max(0,lastZ+(p.z-lastZ)*part-floor)
     const offset=(lastY+(p.along-lastY)*part)*q.approach
     q.y+=offset;q.z=floor;q.water=water;q.height=q.altitude-floor
     q.planeOffset=offset
@@ -83,18 +95,20 @@ globalThis.worldEvents=(()=>{
   const group=[q,...q.children]
   let ceiling=q.z+Math.max(0,q.water)
   for(const b of group)ceiling=Math.max(ceiling,b.z+Math.max(0,b.water))
-  for(const b of group)for(let i=-32;i<=32;i++)ceiling=Math.max(ceiling,m.terrainLevel(b.x,b.y-i*airSpeed*flyTime/32))
+  const fuse=burstHeight(q.r),low=ceiling
+  for(const b of group)for(let i=-32;i<=32;i++)for(const side of [-.6,-.3,0,.3,.6])ceiling=Math.max(ceiling,m.terrainLevel(b.x+side*fuse,b.y-i*airSpeed*flyTime/32))
   for(const b of group){
-   b.altitude=ceiling+245
+   b.fuse=fuse;b.burst=0
+   b.altitude=Math.max(low+fuse+245,ceiling+.6*fuse+60)
    b.height=b.altitude-b.z
    const predicted=falling(b.altitude)
-   const contact=b.z+Math.max(0,b.water)+4
+   const contact=b.z+Math.max(0,b.water)+fuse
    do integrate(predicted,quantum)
    while(predicted.z>contact)
    b.lead=predicted.along
    b.duration=predicted.elapsed
    // A cast joins the same fall three seconds before contact.
-   b.age=q.quick?Math.max(-.4,q.duration-3):-3
+   b.age=q.quick?Math.max(-.4,q.duration-3):-inbound
    b.time=b.age-b.duration
    b.body=falling(b.altitude,-b.lead)
   }
@@ -274,7 +288,7 @@ globalThis.worldEvents=(()=>{
   $('eventHarm').classList.toggle('danger',harm)
   if(controls&&!pinning)showDialCenter($('eventWatch'),$('eventIcon'),plan.length?'Add '+(plan.length+1):'Cast')
   else $('eventWatch').textContent=pinning?plan.length?'Stand here and start':'Stand here':plan.length?'Add':'Cast'
-  $('eventHint').textContent=pinning?'':air?'Flyover · '+salvo+(salvo===1?' drop':' drops')+' · Contact on landing':meteor()?hint[selected]+' · '+showTime(realEntry,selected===8?showerCount[power]-1:0)/speed+' s approach from the ground':hint[selected]
+  $('eventHint').textContent=pinning?'':air?'Flyover · '+salvo+(salvo===1?' drop':' drops')+' · Bursts in the air':meteor()?hint[selected]+' · '+showTime(realEntry,selected===8?showerCount[power]-1:0)/speed+' s approach from the ground':hint[selected]
   globalThis.godMode?.guide?.()
  }
  let drawn=''
@@ -888,7 +902,7 @@ globalThis.worldEvents=(()=>{
   const east=q.u+dx*toward-x,north=q.v+dy*toward-y
   const ground=q.z-alpine.height(actor)-(actor.walk?1.72+(actor.jump||0):actor.h)
   q.drop=drop
-  const lift=kind===2&&t>0?.72*columnHeight(q):0
+  const lift=kind===2&&t>=0?q.burst+.72*columnHeight(q):0
   const high=ground+dz*toward+(storm?28:kind===3?Math.min(1,Math.max(0,t))*r*.4:lift)
   if(q.aim){
    // Any deliberate look input releases tracking immediately.
@@ -908,11 +922,11 @@ globalThis.worldEvents=(()=>{
    }
   }
   if(t>(kind===2?29:1.2)&&kind!==6)q.aim=false
-  const path=drop||q.direction,rangeArg=kind===2&&t<12?q.height:toward
+  const path=drop||q.direction,rangeArg=kind===2&&t<leaving?q.height:toward
   if(q!==lead){if(kind<=3)m.showerPose(q.x,q.y,q.z,...path,r,t,rangeArg,q.water,kind)}
   else m.eventPose(kind===8?0:kind,q.x,q.y,q.z,...path,r,t,rangeArg,q.water)
   if(kind===2&&rangeArg)m.eventPlane(planeAlong(q)*q.approach-(q.planeOffset||0),q.approach,canopyAt(q.age))
-  const range=Math.hypot(d,ground)
+  const range=Math.hypot(d,ground+(t>=0&&q.burst||0))
   // Light arrives on contact. The sound, visible front and optional
   // player response all travel on one clock, even at 2× or 4×.
   q.front=waveSpeed*t
@@ -1114,7 +1128,7 @@ globalThis.worldEvents=(()=>{
   const ctx=veil,t=q.time,wet=q.water>=.3,r=q.r
   const swell=1-Math.exp(-2.8*Math.sqrt(t)),rise=1-Math.exp(-.058*t)
   q.wind??=globalThis.atmosphere?.wind?.(q.x,q.y)||[0,0]
-  const height=columnHeight(q),wind=q.wind[0]*t,north=q.wind[1]*t
+  const height=columnHeight(q)+q.burst,wind=q.wind[0]*t,north=q.wind[1]*t
   const fade=Math.min(1,(plumeLife-t)/17),heat=Math.exp(-.147*t)
   const radius=r*(.52*swell+rise*1.21)
   const center=pointInView(p,e+wind,n+north,z+height)
@@ -1218,7 +1232,7 @@ globalThis.worldEvents=(()=>{
     const forward=p.basis[2],m=alpine.hydro()
     let light=main.light={power:0}
     for(const q of [main,...main.children||[]]){
-     const e=q.x-x,n=q.y-y,h=q.z+.08*q.r-z
+     const e=q.x-x,n=q.y-y,h=q.z+(q.burst||0)+.08*q.r-z
      const dist=Math.max(1,Math.hypot(e,n,h))
      const bearing=(forward[0]*e+forward[1]*n+forward[2]*h)/dist
      // A rock turns to light too, over a far smaller circle.
@@ -1276,7 +1290,7 @@ globalThis.worldEvents=(()=>{
    puff(puffs,H/(p.fov*k),color,a,b,span,opacity)
   }
   for(const q of [main,...main.children||[]]){
-   const R=q.front,e=q.x-x,n=q.y-y,u=q.z-z,d=Math.hypot(e,n,u)
+   const R=q.front,e=q.x-x,n=q.y-y,up=q.burst||0,u=q.z+up-z,d=Math.hypot(e,n,u)
    const age=R-d
    if(age>Math.max(140,.16*d))continue
    const alpha=ramp(R/65)*ramp(1-age/Math.max(140,.16*d))*(.82+.035*q.power)
@@ -1309,7 +1323,7 @@ globalThis.worldEvents=(()=>{
     const angle=Math.PI*2*j/samples
     const a=bearing+Math.PI+angle-focus*Math.sin(angle)
     const dx=Math.cos(a),dy=Math.sin(a)
-    const bed=m.terrainLevel(q.x+R*dx,q.y+R*dy)-q.z
+    const bed=m.terrainLevel(q.x+R*dx,q.y+R*dy)-q.z-up
     if(Math.abs(bed)>=R)continue
     const run=Math.sqrt(R*R-bed*bed)
     const puff=Math.min(R*.086,16+q.r*.185)*(.94+.17*Math.cos(17*a))
@@ -1338,7 +1352,8 @@ globalThis.worldEvents=(()=>{
   // Fresh ones matter most when a salvo is larger than the pass allows.
   out.sort((a,b)=>Math.abs(a.time)-Math.abs(b.time)||b.r-a.r);out.length=Math.min(out.length,5)
   for(const q of out){
-   const R=q.front||0
+   // An air burst meets the ground in a circle smaller than its front.
+   const R=Math.sqrt(Math.max(0,(q.front||0)**2-(q.burst||0)**2))
    q.quiet=R>12000
    if(q.time<=0||q.quiet)continue
    q.ring??=new Float32Array(fronts)
@@ -1350,6 +1365,30 @@ globalThis.worldEvents=(()=>{
   return out
  }
  const none=[]
+ // The aircraft as the listener hears it: from where it was when the sound
+ // left, so a jet passing overhead trails its own picture.
+ function aircraft(){
+  if(!event||suspended)return null
+  const m=alpine.hydro(),camera=globalThis.godMode?.active&&globalThis.godMode.camera,p=camera||s
+  const [x,y]=alpine.local(p),z=camera?m.terrainLevel(x,y)+camera.h:alpine.height(s)+(s.walk?1.72+(s.jump||0):s.h)
+  let near=null,count=0
+  for(const site of event.sites?[event,...event.sites]:[event])for(const q of [site,...site.children||[]]){
+   if(q.kind!==2||q.gone||q.time>leaving)continue
+   count++
+   let late=0,e,n,u,d
+   const place=()=>{
+    const t=Math.max(0,q.time-late)
+    e=q.x-x;n=q.y-y+(planeAlong(q)-late*airSpeed)*q.approach-(q.planeOffset||0);u=q.z+q.height+(t<4?2*t*t:32+16*(t-4))-z
+    d=Math.hypot(e,n,u)
+   }
+   for(let i=0;i<4;i++){place();late=d/waveSpeed}
+   if(near&&near.range<=d)continue
+   // Metres per second away from the listener, and how far behind it is.
+   const away=airSpeed*q.approach*n/Math.max(1,d)
+   near={range:d,away:away*q.speed,behind:away/airSpeed,pan:Math.sin(Math.atan2(e,n)-(p.yaw||0))*Math.hypot(e,n)/Math.max(1,d),left:leaving-q.time}
+  }
+  return near&&Object.assign(near,{count})
+ }
  // How much of the sky over a place a blast volume still fills. The slow
  // smoke banks of the atmosphere wait behind it and take over as it fades.
  function shrouds(x,y){
@@ -1428,7 +1467,7 @@ globalThis.worldEvents=(()=>{
   const [x,y]=alpine.local(p),[a,b,c]=q.direction
   const e=q.x-x,n=q.y-y,z=q.z-alpine.height(p)-p.h
   const at=d=>pointInView(p,e+a*d,n+b*d,z+c*d)
-  const pos=at(q.range)||nuclear&&pointInView(p,e,n,z+columnHeight(q))
+  const pos=at(q.range)||nuclear&&pointInView(p,e,n,z+q.burst+columnHeight(q))
   if(!pos)return
   const [u,v,k]=pos
   if(!nuclear&&(u<-W||u>W*2||v<-H||v>H*2))return
@@ -1527,7 +1566,7 @@ globalThis.worldEvents=(()=>{
   const depth=H/(p.fov*k),margin=q.r*(t<0?.28:1.4)
   return {canvas,inverse:1/Math.max(.1,depth*.34,depth-margin)}
  }
- return {blasts,shrouds,get soft(){return softFlash||!!reduced?.matches},
+ return {blasts,shrouds,aircraft,get soft(){return softFlash||!!reduced?.matches},
   // World-clock seconds since the first strike landed and until the last
   // one has cleared.
   get timing(){

@@ -1,7 +1,7 @@
 // Select the journal before any of the game systems read their preferences.
 // Room queues and the multiplayer author identity are never portable.
 function openWorldVault(env){
- const names=['perigee.plumbing.v1','perigee.cargo.v1','perigee.trip.v1','perigee.kits.v1','perigee.gear.v1','perigee.guide.v1','perigee.atmosphere.v1','pg10:solo','pg.fps','perigee.quality1','perigee.surface','perigee.herd.v1','perigee.nudge.v1','perigee.bonds.v1','perigee.zoo.settled.v1','perigee.winter','perigee.raftMotion.v1','perigee.fairClouds','perigee.sky.v1','perigee.rangers.1','perigee.steady','perigee.flight13','perigee.crests.v1','perigee.renderDistance','perigee.detailDistance','perigee.treeDetailDistance','perigee.shipLights','perigee.pack.v1','perigee.axe.v1','perigee.trials.v1','perigee.loose.v1','perigee.raceway','perigee.civicLots','perigee.cityLot','perigee.farmLot']
+ const names=['perigee.plumbing.v1','perigee.cargo.v1','perigee.trip.v1','perigee.kits.v1','perigee.gear.v1','perigee.guide.v1','perigee.atmosphere.v1','pg10:solo','pg.fps','perigee.quality1','perigee.surface','perigee.herd.v1','perigee.nudge.v1','perigee.bonds.v1','perigee.zoo.settled.v1','perigee.winter','perigee.raftMotion.v1','perigee.fairClouds','perigee.sky.v1','perigee.rangers.1','perigee.steady','perigee.flight13','perigee.crests.v1','perigee.renderDistance','perigee.detailDistance','perigee.treeDetailDistance','perigee.shipLights','perigee.pack.v1','perigee.axe.v1','perigee.trials.v1','perigee.loose.v1','perigee.raceway','perigee.civicLots','perigee.cityLot','perigee.farmLot','perigee.farmCrops']
  const keys=new Set(names),pointer='perigee.currentWorld',prefix='perigee.file.',limits=[1,131072,6144,65536,6144,32768,131072,131072]
  const uuid=()=>env.crypto.randomUUID()
  const check=ok=>{if(!ok)throw Error('Invalid or incompatible world file. Your world is unchanged.')}
@@ -174,6 +174,7 @@ function openWorldVault(env){
     if(data.quest)check([0,1,2].includes(data.quest.job)&&Number.isInteger(data.quest.goal)&&data.quest.goal>=0&&data.quest.goal<=8)
    }
    if(k==='perigee.bonds.v1')check(Array.isArray(data.pets)&&data.pets.length<=4096&&data.pets.every(p=>Array.isArray(p)&&typeof p[3]==='string'&&p[3].length<=128))
+   if(k==='perigee.farmCrops')check(obj(data.basket)&&Object.values(data.basket).every(n=>Number.isSafeInteger(n)&&n>=0)&&Array.isArray(data.picked)&&data.picked.length<=4096&&data.picked.every(n=>Number.isSafeInteger(n)&&n>=0))
    if(k==='perigee.loose.v1')check(Array.isArray(data.items)&&data.items.every(v=>obj(v)&&[v.x,v.y,v.z,v.kind].every(Number.isFinite)))
    if(k==='perigee.pack.v1')check(obj(data.goods)&&Number.isSafeInteger(data.logs)&&data.logs>=0&&(!data.drops||Array.isArray(data.drops)))
    if(k==='perigee.raftMotion.v1')check(Object.values(data).every(a=>Array.isArray(a)&&a.length===3&&a.every(Number.isFinite)))

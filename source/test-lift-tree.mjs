@@ -35,9 +35,24 @@ assert.deepEqual(held.slice(9,14),felled.slice(9,14),'same root, height and iden
 const near=p=>{let best=[9];for(let i=0;i<=200;i++){const q=[0,1,2].map(j=>p[j]+(p[j+3]-p[j])*i/200),[x,y]=game.local(),d=Math.hypot(q[0]-x,q[1]-y);if(d<best[0])best=[d,q[2]]}return best}
 let [gap,height]=near(held),feet=wasm.elevation(...game.local())
 assert(gap>.4&&gap<1.1,'at arm’s length '+gap);assert(height-feet>.9&&height-feet<2.4,'waist high '+(height-feet))
-// Putting it back changes nothing.
-assert(game.kit.beamKey('Backspace'));settle()
-assert.deepEqual(row(),felled);assert.equal(log().length,before)
+// Back lets it drop from the arms. It does not return to where it fell.
+assert(game.kit.beamKey('Backspace'));assert(!game.kit.hauling);assert.equal(game.notice,'Let go')
+frame(.05);draw();assert(row()[2]>wasm.terrainLevel(row()[0],row()[1])+row()[6]+.05,'still falling')
+settle();const dropped=row()
+assert(Math.hypot(dropped[0]-held[0],dropped[1]-held[1])<.05,'straight down')
+close(length(dropped),span,.01,'length after the drop');assert.equal(log().length,before+1)
+// Walking or boarding something, it goes on in the same direction.
+for(const leave of ['back','ride']){
+ approach();assert(game.kit.beamKey('KeyF'));settle()
+ let [x,y]=game.local()
+ for(let i=0;i<20;i++){x-=.2;game.at(x,y);Object.assign(game.s,{east:-4,north:0});frame(.05)}
+ draw();const p=row()
+ if(leave==='back')assert(game.kit.beamKey('Backspace'))
+ else{game.s.rover={};frame(.05);game.s.rover=null}
+ assert(!game.kit.hauling,leave);game.s.east=0;settle()
+ const q=row();assert(p[0]-q[0]>.5&&p[0]-q[0]<4.2&&Math.abs(q[1]-p[1])<.4,leave+' '+(p[0]-q[0]))
+}
+before=log().length
 
 // Walk 40 m with it, turn it, set it down.
 approach();assert(game.kit.beamKey('KeyF'));settle()

@@ -1,6 +1,6 @@
 // The sound of a very large explosion. Close by it is one hard crack, the
 // pressure front itself, and then a roar that rolls between the hills for a
-// quarter of a minute. Four takes are written once, while the bomb or the
+// quarter of a minute. The takes are written once, while the bomb or the
 // rock is still falling, and shared by every blast after that.
 globalThis.blastAudio=(()=>{
  const takes={},playing=[]
@@ -23,7 +23,37 @@ globalThis.blastAudio=(()=>{
   const size=Math.round(seconds*rate)
   return [ac.createBuffer(2,size,rate),[new Float32Array(size),new Float32Array(size)]]
  }
+ // Join the end of a loop to its start without a seam.
+ const seamless=(a,over)=>{
+  const n=a.length-over,out=new Float32Array(n)
+  for(let i=0;i<n;i++){const k=i/over;out[i]=k<1?a[i]*Math.sqrt(k)+a[n+i]*Math.sqrt(1-k):a[i]}
+  return out
+ }
  const recipes={
+  // Four jet engines a long way off: a torn, uneven roar.
+  jet(ac){
+   const rate=24000,length=6,over=12000,ch=[0,1].map(()=>{
+    const a=new Float32Array(length*rate+over)
+    let p=0,q=0,r=0,g=0
+    for(let i=0;i<a.length;i++){
+     const w=noise();p+=.022*(w-p);q+=.11*(w-q);r+=.4*(w-r)
+     if(i%240===0)g+=.12*(noise()-g)
+     a[i]=(1+1.5*g)*(5*p+1.6*(q-p)+.34*(r-q))
+    }
+    return seamless(a,over)
+   })
+   return finish(ac.createBuffer(2,length*rate,rate),ch,1.2)
+  },
+  // Their compressors, heard from ahead. Whole turns per loop, so it closes.
+  whine(ac){
+   const rate=24000,length=4,n=length*rate,ch=[new Float32Array(n),new Float32Array(n)]
+   const tones=[[1410,.5],[1423,.42],[1437,.4],[2115,.2],[2140,.16],[2830,.13],[355,.3],[359,.26]]
+   for(let c=0;c<2;c++)for(const [hz,level] of tones){
+    const turn=2*Math.PI*hz/rate,from=random()*6.283,slow=2*Math.PI*(1+Math.floor(random()*3))/n
+    for(let i=0;i<n;i++)ch[c][i]+=level*Math.sin(from+turn*i+1.6*Math.sin(slow*i+c))
+   }
+   return finish(ac.createBuffer(2,n,rate),ch,.9)
+  },
   // Pressure jumps in under a millisecond, falls below normal, recovers.
   // The ground returns a second front, and torn air crackles behind both.
   crack(ac){
@@ -165,5 +195,38 @@ globalThis.blastAudio=(()=>{
  function fade(ac){
   if(ac)for(const g of playing)g.gain.setTargetAtTime(0,ac.currentTime,.25)
  }
- return {warm,play,tremor,fade,deafness,get ready(){return Object.keys(takes).length===4}}
+ // The bomber comes, passes and goes. Called with every audio update, or
+ // with nothing once it is gone.
+ let craft=null
+ function flyby(ac,at,bus){
+  const now=ac.currentTime
+  if(!at||!takes.jet||!takes.whine){
+   if(craft){
+    for(const v of craft.voices){v.gain.gain.setTargetAtTime(0,now,.3);v.source.stop(now+1.8)}
+    craft=null
+   }
+   return
+  }
+  if(!craft){
+   const air=ac.createBiquadFilter(),pan=ac.createStereoPanner?.();air.type='lowpass';air.Q.value=.4
+   if(pan){air.connect(pan);pan.connect(bus)}else air.connect(bus)
+   const voices=['jet','whine'].map(name=>{
+    const source=ac.createBufferSource(),gain=ac.createGain()
+    source.buffer=takes[name];source.loop=true;gain.gain.value=0
+    source.connect(gain);gain.connect(air);source.start(now)
+    return {source,gain}
+   })
+   craft={air,pan,voices,began:now}
+  }
+  // Pitch follows its speed toward or away from the ear. Whine leads the
+  // aircraft, the roar trails it, and distance leaves only the rumble.
+  const pitch=Math.min(1.6,Math.max(.6,343/(343+at.away))),[jet,whine]=craft.voices
+  const level=.4*Math.min(1,(now-craft.began)/2.5)*Math.min(1,Math.max(0,at.left/8))*(1+.12*Math.min(4,at.count-1))/(1+(at.range/420)**1.2)
+  for(const v of craft.voices)v.source.playbackRate.setTargetAtTime(pitch,now,.08)
+  jet.gain.gain.setTargetAtTime(level*(1.15+.2*at.behind),now,.12)
+  whine.gain.gain.setTargetAtTime(level*.34*(.55-.45*at.behind)/(1+at.range/900),now,.12)
+  craft.air.frequency.setTargetAtTime(260+9000/(1+at.range/330),now,.12)
+  craft.pan?.pan.setTargetAtTime(.8*at.pan,now,.12)
+ }
+ return {warm,play,flyby,tremor,fade,deafness,get ready(){return Object.keys(takes).length===Object.keys(recipes).length}}
 })()

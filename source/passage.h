@@ -192,6 +192,120 @@ void schedule(){
   else movingCells[inFlight++]=i;
  }
 }
+U marked[capacity],generation; // Visited cells, for any walk.
+// Seed from intact water-bearing rock, then walk the connected void,
+// including unedited side chambers below the new spill level. A brook can
+// fill a small chamber to its own level. It cannot raise a whole hall, so
+// give up once the water has left the cut and run far across the cave floor.
+constexpr int seepage=600;
+bool spread(bool remember){
+ int natural=0;
+ while(front<tail){
+  auto &a=layer[pendingCells[(front++)&mask]];
+  auto &p=a.n;p.slot=0;
+  for(int k=0;k<4;k++){
+   int x=a.x+dx[k],y=a.y+dy[k];
+   if(!a.regulated&&(a.source<=p.bed||a.edited))gather(x,y,p.bed,p.head,remember);
+   each(x,y,[&](Layer &b){
+    auto &n=b.n;
+    // A managed reach already includes its banks and lowest spillway.
+    // Do not turn every edge into another infinite source at crest height.
+    if(b.basin||(a.regulated&&!b.edited)||b.regulated||b.source>n.bed)return;
+    float h=sharedTop(a,b,p.head);
+    if(h<=n.head+.001f)return;
+    if(!b.edited&&b.roof<strata::sky&&n.head<=n.bed)natural++;
+    n.head=h;queueCell(b);
+   });
+  }
+  if(natural>seepage)return false;
+ }
+ return true;
+}
+// The bed under this part of a brook has been dug away. A natural channel
+// is never this deep, so its water falls instead of hanging at the old line.
+bool undercut(const Layer &a){return a.stream&&a.edited&&!a.regulated&&a.n.bed<a.natural-1.3f;}
+// Find the brook that still has an unbroken bed up to its spring. The rest
+// runs dry unless the pit fills up and spills into it.
+void divide(){
+ const U kept=generation+=2,seen=kept-1;
+ auto *cells=springs::members;
+ for(int i=0;i<size;i++){
+  if(!undercut(layer[i])||marked[i]>=seen)continue;
+  int n=1,spring=i;cells[0]=i;marked[i]=seen;
+  for(int j=0;j<n;j++){
+   auto &a=layer[cells[j]];
+   if(!undercut(a)&&a.natural>layer[spring].natural)spring=cells[j];
+   springs::neighbours(a,[&](Layer &b){
+    int k=int(&b-layer);
+    if(!b.stream||b.regulated||marked[k]>=seen)return;
+    marked[k]=seen;cells[n++]=k;
+   });
+  }
+  for(int j=0;j<n;j++){
+   auto &a=layer[cells[j]];
+   a.n.head=a.n.bed;
+  }
+  if(undercut(layer[spring]))continue;
+  auto *fed=springs::wave;
+  fed[0]=spring;marked[spring]=kept;n=1;
+  for(int j=0;j<n;j++){
+   auto &a=layer[fed[j]];a.n.head=mx(a.n.bed,a.source);
+   springs::neighbours(a,[&](Layer &b){
+    int k=int(&b-layer);
+    if(!b.stream||undercut(b)||marked[k]!=seen)return;
+    marked[k]=kept;fed[n++]=k;
+   });
+  }
+ }
+}
+// Keep the brook inside the excavation. Every pit fills to its lowest rim:
+// natural floor, a lake, or the brook itself where it carries on downhill.
+// Steeper cuts above that rim only carry a thin running sheet.
+void contain(){
+ constexpr float sheet=.05f;
+ auto native=[](const Layer &a){return a.source>a.n.bed&&!undercut(a);};
+ auto dug=[&](const Layer &a){return a.edited&&!a.basin&&!a.regulated&&!native(a);};
+ while(front<tail)layer[pendingCells[(front++)&mask]].n.slot=0;
+ front=tail=0;
+ for(int i=0;i<size;i++){
+  auto &a=layer[i];
+  if(!a.basin&&!a.regulated&&a.source<=a.n.bed)a.n.head=a.n.bed;
+  a.n.spill=1e7f;
+ }
+ divide();
+ // Lowest escape from each dug cell, working inward from the rim.
+ for(int i=0;i<size;i++){
+  auto &a=layer[i];if(!dug(a))continue;
+  springs::neighbours(a,[&](Layer &b){
+   if(dug(b))return;
+   float rim=b.basin?b.natural:b.regulated?b.n.head:native(b)?b.source:b.n.bed;
+   a.n.spill=mn(a.n.spill,mx(a.n.bed,mx(b.n.bed,rim)));
+  });
+  if(a.n.spill<1e7f)queueCell(a);
+ }
+ while(front<tail){
+  auto &a=layer[pendingCells[(front++)&mask]];a.n.slot=0;
+  springs::neighbours(a,[&](Layer &b){
+   if(!dug(b))return;
+   float line=mx(a.n.spill,b.n.bed);
+   if(line<b.n.spill-.0001f){b.n.spill=line;queueCell(b);}
+  });
+ }
+ // Then follow the supply through the cut without ever leaving it. A pit
+ // that brims over into the lower brook feeds it again.
+ for(int i=0;i<size;i++)if(layer[i].n.head>layer[i].n.bed+.001f&&!layer[i].basin)queueCell(layer[i]);
+ while(front<tail){
+  auto &a=layer[pendingCells[(front++)&mask]];a.n.slot=0;
+  springs::neighbours(a,[&](Layer &b){
+   float h;
+   if(dug(b))h=mn(sharedTop(a,b,a.n.head),mx(b.n.spill,b.n.bed+sheet));
+   else if(b.stream&&native(b)&&a.n.head>=mn(b.source,b.natural)-.02f)h=b.source;
+   else return;
+   if(h<=b.n.head+.001f)return;
+   b.n.head=h;queueCell(b);
+  });
+ }
+}
 void rebuild(bool remember){
  ++builds;
  wetCount=interfaceCount=mouthCount=0;
@@ -234,25 +348,7 @@ void rebuild(bool remember){
   auto &a=layer[i];if(!a.basin)continue;
   for(int k=0;k<4;k++)gather(a.x+dx[k],a.y+dy[k],a.natural-.01f,a.natural+.02f,remember,true);
  }
- // Seed from intact water-bearing rock, then walk the connected void,
- // including unedited side chambers below the new spill level.
- while(front<tail){
-  auto &a=layer[pendingCells[(front++)&mask]];
-  auto &p=a.n;p.slot=0;
-  for(int k=0;k<4;k++){
-   int x=a.x+dx[k],y=a.y+dy[k];
-   if(!a.regulated&&(a.source<=p.bed||a.edited))gather(x,y,p.bed,p.head,remember);
-   each(x,y,[&](Layer &b){
-    auto &n=b.n;
-    // A managed reach already includes its banks and lowest spillway.
-    // Do not turn every edge into another infinite source at crest height.
-    if(b.basin||(a.regulated&&!b.edited)||b.regulated||b.source>n.bed)return;
-    float h=sharedTop(a,b,p.head);
-    if(h<=n.head+.001f)return;
-    n.head=h;queueCell(b);
-   });
-  }
- }
+ if(!spread(remember))contain();
  // The surface solver already owns all open-air cuts (including blast
  // craters). Only exchange across an opening into a roofed neighbour.
  touchesSurface=false;
@@ -376,7 +472,6 @@ float recharge(){
 // of a lake. Leave shoals, newly cut channels and fronts on face flux.
 // The wet footprint changes with the level, so never link through a sill
 // by comparing only the original lake ID or its sea-level elevation.
-U marked[capacity],generation;
 void balanceInterior(int start){
  auto eligible=[](Layer &a){
   return a.basin&&!a.edited&&!a.external&&a.extra>.2f&&a.roof-top(a)>.2f;

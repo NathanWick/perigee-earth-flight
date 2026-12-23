@@ -32,9 +32,14 @@ const {yaw}=game.s
 close((stems[3]-stems[0])*Math.sin(yaw)+(stems[4]-stems[1])*Math.cos(yaw),0)
 close((.8+(stems[3]+stems[0])/2)*Math.cos(yaw)-(2-y+(stems[4]+stems[1])/2)*Math.sin(yaw),0)
 assert(!game.kit.adjusting)
-tap('cancel')
-assert.equal(JSON.parse(data.get('pg10:solo')).length,1)
-console.log('Off-axis lift, stand, lay flat, re-centre, drag and cancel passed')
+{
+ // Back lets go of the piece where it is, once.
+ const [x,z]=[stems[0],stems[1]]
+ tap('cancel');assert(!game.kit.placing)
+ assert.equal(JSON.parse(data.get('pg10:solo')).length,2)
+ assert(Math.hypot(stems[0]-x,stems[1]-z)<.3)
+}
+console.log('Off-axis lift, stand, lay flat, re-centre, drag and let go passed')
 at()
 place(-1.67);place(1.67);frame()
 tap('build')

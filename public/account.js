@@ -10,7 +10,7 @@ globalThis.account=(()=>{
  if(shared&&/^#(live)?crew=/i.test(location.hash)){shared=false;history.replaceState(null,'','/'+location.hash)}
  const isolated=!!query.get('sandbox')||query.get('dev')==='1',slot=shared?'world':'solo'
  // Personal belongings only. Terrain, water and city state are the room's.
- const belongings=['perigee.gear.v1','perigee.guide.v1','perigee.nudge.v1','perigee.bonds.v1','perigee.rangers.1','perigee.flight13','perigee.crests.v1','perigee.shipLights','perigee.pack.v1','perigee.trials.v1','perigee.loose.v1']
+ const belongings=['perigee.gear.v1','perigee.guide.v1','perigee.nudge.v1','perigee.bonds.v1','perigee.rangers.1','perigee.flight13','perigee.crests.v1','perigee.shipLights','perigee.pack.v1','perigee.trials.v1','perigee.loose.v1','perigee.farmCrops']
  const device=['pg.fps','perigee.quality1','perigee.surface','perigee.winter','perigee.fairClouds','perigee.steady','perigee.renderDistance','perigee.detailDistance','perigee.treeDetailDistance']
  const by=id=>document.getElementById(id)
  const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}}
