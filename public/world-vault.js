@@ -112,7 +112,7 @@ function openWorldVault(env){
      z[0]===13&&z.length===2&&z[1]>0&&z[1]<=192||z[0]===14&&z.length===4||
      z[0]===12&&z.length===11&&z[3]>0&&z[4]>0&&z[3]+z[4]<=192&&z.slice(5).every(n=>Math.abs(n)<=11000)||
      z[0]===11&&z.length===3&&z[1]>=8&&z[2]>0&&z[1]+z[2]<=192||
-     z[0]===9&&z.length===5&&z[1]>=2&&[1,3].includes(z[2])&&z[1]*(z[2]+1)<=192||z[0]===8&&z.length===3&&[0,1].includes(z[1])&&[0,1].includes(z[2])&&Math.max(Math.abs(x),Math.abs(y))<=10000000||[9,1,2,7,11,1,7][z[0]]===z.length||z[0]===20&&z.length===8&&z[7]===1||z[0]===7&&z.length===8&&z[7]>0&&z[7]<=192||z.at(-1)===1000&&(z[0]===3&&z.length===8||z[0]===4&&z.length===12)||[1,5].includes(z[0])&&z.length===4||z[0]===2&&(z.length===5||[3,6].includes(z.length)&&[1,2].includes(z[2])&&z[1]>0&&z[1]<=2046))&&z.every(n=>Number.isSafeInteger(n)&&Math.abs(n)<=30000000000)
+     z[0]===9&&z.length===5&&z[1]>=2&&[1,3].includes(z[2])&&z[1]*(z[2]+1)<=192||z[0]===32&&z.length===4&&z[3]>=0&&z[3]<62832||z[0]===8&&z.length===3&&[0,1].includes(z[1])&&[0,1].includes(z[2])&&Math.max(Math.abs(x),Math.abs(y))<=10000000||[9,1,2,7,11,1,7][z[0]]===z.length||z[0]===20&&z.length===8&&z[7]===1||z[0]===7&&z.length===8&&z[7]>0&&z[7]<=192||z.at(-1)===1000&&(z[0]===3&&z.length===8||z[0]===4&&z.length===12)||[1,5].includes(z[0])&&z.length===4||z[0]===2&&(z.length===5||[3,6].includes(z.length)&&[1,2].includes(z[2])&&z[1]>0&&z[1]<=2046))&&z.every(n=>Number.isSafeInteger(n)&&Math.abs(n)<=30000000000)
   if(m===48&&Array.isArray(z))return z.length===2&&[x,y,...z].every(Number.isSafeInteger)&&
    Math.abs(x)<=30000000&&Math.abs(y)<=16000000&&z[0]>=3&&z[0]<=1500000&&z[1]>=0&&z[1]<=102632
   if(m===46&&Array.isArray(z))return z.length===2&&[x,y,...z].every(Number.isSafeInteger)&&
@@ -181,8 +181,26 @@ function openWorldVault(env){
  // Materialize the text overlay at snapshot boundaries, not on every
  // swing. Freeze the string before an asynchronous IndexedDB write.
  let journal
+ // Edits are only ever added to the end, or the list is replaced. Extend
+ // the previous text by the new edits instead of writing every edit again.
+ let text=null,list,size=0,tail
  function flushJournal(){
-  if(journal){entries['pg10:solo']=JSON.stringify(journal);journal=null}
+  if(!journal)return
+  const n=journal.length
+  if(text!=null&&journal===list&&n>=size&&size&&journal[size-1]===tail&&entries['pg10:solo']===text){
+   if(n>size)text=text.slice(0,-1)+','+JSON.stringify(journal.slice(size)).slice(1)
+  }else text=JSON.stringify(journal)
+  entries['pg10:solo']=text
+  list=journal;size=n;tail=journal[n-1];journal=null
+ }
+ // The world list shows how many edits and pets a world holds. Read each
+ // text once, not on every save.
+ const counted=new Map()
+ function tally(key,value,count){
+  const known=counted.get(key)
+  if(known&&known.value===value)return known.n
+  const n=key==='pg10:solo'&&value===text?size:count(JSON.parse(value))
+  counted.set(key,{value,n});return n
  }
  let db,current,change,entries,queue,active=true
  const read=(type,key)=>{try{return env[type].getItem(key)}catch{return null}}
@@ -191,7 +209,7 @@ function openWorldVault(env){
   for(const t of ['sessionStorage','localStorage'])try{env[t].setItem(pointer,id);linked=true}catch{}
   if(!linked)throw Error('Browser storage is blocked. Allow site data to switch worlds.')
  }
- const summary=w=>({id:w.id,name:w.name,updated:w.updated,revision:w.revision,edits:JSON.parse(w.entries['pg10:solo']||'[]').length,pets:JSON.parse(w.entries['perigee.bonds.v1']||'{}')?.pets?.length||0})
+ const summary=w=>({id:w.id,name:w.name,updated:w.updated,revision:w.revision,edits:tally('pg10:solo',w.entries['pg10:solo']||'[]',a=>a.length),pets:tally('perigee.bonds.v1',w.entries['perigee.bonds.v1']||'{}',a=>a?.pets?.length||0)})
  const markId=id=>'checkpoint:'+id
  const storageKey=id=>id.startsWith('checkpoint:')?'perigee.lastSave.'+id.slice(11):prefix+id
  function local(id){
@@ -290,6 +308,8 @@ function openWorldVault(env){
   return run
  }
  function commit(snapshot,name,mark=false){
+  // A restore point is written out in full.
+  if(mark&&text!=null&&entries['pg10:solo']===text){journal??=list;text=null}
   flushJournal()
   const data={...snapshot,entries:{...entries}}
   return enqueue(async()=>current=await write({...current,...data,name:clean(name)||current.name},mark))
