@@ -1,6 +1,6 @@
 # No Man’s Craft
 
-## Start here · Build 233
+## Start here · Build 900
 
 - `public/wildfire.js` is the one fire model. `ignite` and `blast` are the only ways in: God mode's Fire, an ignited tree or bush, nuclear bursts, meteors and volcanoes. `source/wildfire.h` reports fuel per cell (`fireFuel`) and draws flames on the listed trees. Spread depends on fuel, wind, slope, cured grass, rain and water. Builds act as a firebreak and never burn from it.
 - Burnt ground uses the existing scorch edit (operation 48), so the save format is unchanged. Every scorch edit rebuilds nearby ground and trees, so cells wait and are saved in about ten batches of covering circles. Keep it that way. Live flames are not saved: a reload keeps the scorch and drops the fire.
