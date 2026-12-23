@@ -19,7 +19,7 @@
 #menu:has(#quickOptions:not([hidden])) .menuTop{position:relative;inset:auto;justify-content:center}
 #menu:has(#quickOptions:not([hidden])) .menuTop>div,
 #menu:has(#quickOptions:not([hidden])) #menuBack span{display:none}
-#menu:has(#quickOptions:not([hidden])) .menuTop img{width:min(274px,63vw);max-height:17dvh;object-fit:contain}
+#menu:has(#quickOptions:not([hidden])) .menuTop img{width:min(274px,63vw,calc(100% - 96px));max-height:17dvh;object-fit:contain}
 #menu:has(#quickOptions:not([hidden])) #menuBack{position:absolute;right:0;top:0}
 #menu:has(#quickOptions:not([hidden])) #menuBack svg{display:block}
 #menu #quickOptions{grid-template-columns:repeat(6,minmax(0,1fr))}

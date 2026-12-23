@@ -980,12 +980,15 @@ float mountains(vec2 p,float base){
     mini.style.top=top+'px'
     field.style.setProperty('--below-map',Math.ceil(mini.getBoundingClientRect().bottom+8)+'px')
    }
+   globalThis.hudRoom?.arrange()
   }
   const obstacles=new Set()
   if(typeof ResizeObserver!=='undefined'){
    const watch=new ResizeObserver(dockMap)
    const scan=()=>{
-    for(const el of document.querySelectorAll('#hud > :not(#miniMap,#walkControls,#touch),#walkControls > button,#touch > button,#pacing,#pilot > *')){
+    for(const el of document.querySelectorAll('#hud > :not(#miniMap,#walkControls,#touch),#walkControls > button,#touch > button,#pilot > *')){
+     // Notices make way for the map. hud-room.js finds them a place.
+     if(el.id!=='fieldStatus'&&globalThis.hudRoom?.movers.includes(el.id))continue
      if(!obstacles.has(el)){obstacles.add(el);watch.observe(el)}
     }
    }

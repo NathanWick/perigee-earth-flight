@@ -108,3 +108,5 @@ body:has(dialog[open]) :is(#costRects,#liveCosts){visibility:hidden}
 .missing-animals .portrait:after{content:'🐾'}
 .missing-weather .panorama:after{content:'☁'}
 .missing-pilots .pilotPortrait:after{content:'👤'}
+/* Two switches side by side don't fit their labels on a narrow phone. */
+@media(max-width:480px){#skySwitches{grid-template-columns:minmax(0,1fr)}}

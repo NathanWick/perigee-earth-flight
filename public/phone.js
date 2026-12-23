@@ -113,14 +113,31 @@ globalThis.fieldPhone=(()=>{
  // renderers use the same thresholds and leave the centre aim clear.
  const palette=['#ffb25c','#55e5cc','#a99aff']
  let previous,velocity=0
+ // Where the window sits, in shares of the view. Its heading and scale hang
+ // above and below, and all of it keeps clear of the panels on the page.
+ const lensBox=[.04,.41,.25,.26]
+ let boxedAt=-1e9,boxed=true
+ function findRoom(){
+  const now=performance.now()
+  if(now-boxedAt<250)return boxed
+  boxedAt=now
+  const W=innerWidth,H=innerHeight,size=Math.min(W/102,H/56),above=2*size,below=6.82*size
+  for(const [w,h] of [[.25,.26],[.17,.18]]){
+   const spot=globalThis.hudRoom?globalThis.hudRoom.free(w*W,h*H+above+below,.04*W,.41*H-above):[.04*W,.41*H-above]
+   if(!spot)continue
+   lensBox.splice(0,4,spot[0]/W,(spot[1]+above)/H,w,h)
+   return boxed=true
+  }
+  return boxed=false
+ }
  function lens(p){
   if(!active||!expanded&&innerWidth<1100||paused||panel||hidden||p.mirror||p.body||p.pinFlight||globalThis.godMode?.active||
-    (s.walk?!trail.phone:!flight)||!p.basis||globalThis.shipCabin?.active&&!shipCabin.windowVisible)return 0
+    (s.walk?!trail.phone:!flight)||!p.basis||globalThis.shipCabin?.active&&!shipCabin.windowVisible||!findRoom())return 0
   return 10**Math.max(0,Math.ceil(Math.log10(Math.max(1,p.h/60))))
  }
  function tint(pen,m,image,w,h,unit){
   const depth=new Float32Array(m.memory.buffer,m.eventDepth(),w*h)
-  const x=Math.floor(w*.04),y=Math.floor(h*.41),width=Math.floor(w*.25),height=Math.floor(h*.26)
+  const [x,y,width,height]=lensBox.map((v,i)=>Math.floor(v*(i%2?h:w)))
   const patch=pen.createImageData(width,height),out=patch.data
   for(let j=0,k=0;j<height;j++)for(let i=0;i<width;i++,k+=4){
    const index=(j+y)*w+x+i,inv=depth[index]*unit
@@ -137,7 +154,7 @@ globalThis.fieldPhone=(()=>{
   const unit=p.depthLens
   if(!unit){previous=null;velocity=0;return}
   const [a,b]=alpine.local(p),[u,v]=p.basis[0],now=performance.now()
-  const x=.04*W,y=.41*H,w=.25*W,h=.26*H
+  const [x,y,w,h]=lensBox.map((v,i)=>v*(i%2?H:W))
   const dt=previous?(now-previous.now)/1000:0
   const dx=previous?(a-previous.a)*(p.chartEast||1)*u+(b-previous.b)*v:0
   // Ignore teleportation and camera rotation. A lateral translation
@@ -218,5 +235,5 @@ globalThis.fieldPhone=(()=>{
   if(s.walk)trail.select(14)
   else flight=!flight
  }
- return {toggle,draw,geometry,lens,tint,get active(){return active}}
+ return {toggle,draw,geometry,lens,lensBox,tint,get active(){return active}}
 })()

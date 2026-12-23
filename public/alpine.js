@@ -798,7 +798,7 @@ const alpine=(()=>{
    uniform int fireCount;
    uniform highp sampler2D grass,rock,cuts,channels,forms;
    ${typeof earthChart==='undefined'?'uniform highp sampler2DArray district; float reserveSupply(vec2 p){return 1.;} float formLight(vec4 h,vec3 s,float w){return 0.;} float terrainLight(vec2 p,float px,float d,vec3 s,float r){return 1.;} vec3 streamTint(float d,float g){return vec3(0.);} vec3 drainage(vec2 p,float s,bool v,vec2 dx,vec2 dy){return vec3(0.,9999.,0.);} vec3 drainage(vec2 p,float s,bool v){return vec3(0.,9999.,0.);} struct RockChart {vec3 a,b,c;vec4 weight;vec2 raw;}; RockChart rockChart(vec2 p){return RockChart(vec3(p,0.),vec3(p,0.),vec3(p,0.),vec4(0.,0.,0.,1.),p);} vec4 groundSlope(vec4 s,float r){return s;}':earthChart.waterShader}
-   uniform vec3 depthLens;
+   uniform vec3 depthLens;uniform vec4 lensBox;
    ${titanShader}
    ${typeof metro==='undefined'?'':metro.ground}
    ${typeof groundDetail==='undefined'?'uniform vec2 detailMix;vec4 detailGround(vec2 ray,float width){return vec4(0.);}':groundDetail.shader}
@@ -1237,7 +1237,7 @@ const alpine=(()=>{
     }
     if(depthLens.z>0.){
      vec2 uv=gl_FragCoord.xy/depthLens.xy;
-     if(uv.x>=.04&&uv.x<.29&&uv.y>=.33&&uv.y<.59){
+     if(all(greaterThanEqual(uv,lensBox.xy))&&all(lessThan(uv,lensBox.zw))){
       float z=point.z/depthLens.z;
       vec3 tint=z<32.?vec3(255,178,92):z<256.?vec3(85,229,204):vec3(169,154,255);
       col=mix(col,tint/255.,.53);
@@ -1249,7 +1249,7 @@ const alpine=(()=>{
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
   gl.useProgram(program)
   const loc=k=>gl.getUniformLocation(program,k)
-  const depthLens=loc('depthLens')
+  const depthLens=loc('depthLens'),lensBox=loc('lensBox')
   const cityView=typeof metro==='undefined'?null:metro.attach(gl,attach,mobile||earthBoot.state.level===2)
   const cityFrame=loc('cityFrame'),cityNight=loc('cityNight')
   const lerp=(a,b,t)=>a+(b-a)*t,skylight=[1,1,1]
@@ -1853,6 +1853,10 @@ const alpine=(()=>{
    gl.uniform1i(nFire,lamps.length)
    if(lamps.length)gl.uniform4fv(hearth,lights)
    gl.uniform3f(depthLens,w,h,p.depthLens)
+   if(p.depthLens){
+    const [x,y,u,v]=fieldPhone.lensBox
+    gl.uniform4f(lensBox,x,1-y-v,x+u,1-y)
+   }
    gl.uniform2f(focal,2*h/(p.fov*w),2/p.fov)
    if(cityView){
     if(cityView.prepare(x,y,config[123],p)&&page)page.valid=false
