@@ -5672,7 +5672,7 @@ const fieldcraft=(()=>{
    return {name:titles[area]||area,children,examples,art:()=>craftPicture(covers[area]),note:children.length+' recipes'}
   })
   function labelForTool(key,name){return key==='torches'?'Two torches · Slot 4':name+' equipped'}
-  if(globalThis.gear)items.push({name:'Equipment',icon:'shield',note:'View and equip',choose:()=>globalThis.gear.open()})
+  if(globalThis.gear)items.push(globalThis.panelDial?.gear()||{name:'Equipment',icon:'shield',note:'View and equip',choose:()=>globalThis.gear.open()})
   if(!scope()&&globalThis.garden?.seedMenu)items.push(garden.seedMenu(close))
   if(supply())items.push({name:'Wood type',icon:'tree',note:'Choose for next build',
    children:woodNames.map((name,i)=>({name,art:'<svg viewBox="0 0 80 64"><circle cx="40" cy="32" r="29" fill="'+tones[i]+'"/><circle cx="40" cy="32" r="22" fill="#ffd58e"/><circle cx="40" cy="32" r="14" stroke="#ab6843" stroke-width="4" fill="none"/><circle cx="40" cy="32" r="5" fill="#ab6843"/></svg>',disabled:!unlimited()&&!bins[i],
@@ -5768,7 +5768,7 @@ const fieldcraft=(()=>{
    if(!button.hidden)items.push({key:id,name:$(label||id).textContent,icon,disabled:button.disabled,
     note:button.disabled?'Check campsite or supplies':'Use',choose:()=>button.click()})
   }
-  if(globalThis.gear)items.push({name:'Equipment',icon:'shield',note:'View and equip',choose:()=>globalThis.gear.open()})
+  if(globalThis.gear)items.push(globalThis.panelDial?.gear()||{name:'Equipment',icon:'shield',note:'View and equip',choose:()=>globalThis.gear.open()})
   if(!scope()&&globalThis.garden?.seedMenu)items.push(garden.seedMenu(close))
   const food=globalThis.garden?.food?.()
   if(food)items.push(food)
