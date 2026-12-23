@@ -833,8 +833,11 @@ const buggy=(()=>{
   globalThis.instruments?.hit?.([x,y,z],wood?10:7)
   if(q===s)globalThis.instruments?.quake?.(Math.min(1,speed/26))
  }
+ // Games hear what became of a vehicle.
+ const report=(q,b,outcome)=>globalThis.signals?.report('vehicle',()=>({outcome,kind:b.kind,driver:q===s?'player':'other'}))
  function wrecked(q,b,was){
   if(!b.wreck?.dead||was)return
+  report(q,b,'wrecked')
   if(q===s)notify('Wrecked · Pack it, then take out a new one')
  }
  const inBody=(b,nx,ny)=>[nx*Math.sin(b.heading)+ny*Math.cos(b.heading),nx*Math.cos(b.heading)-ny*Math.sin(b.heading)]
@@ -932,6 +935,7 @@ const buggy=(()=>{
   // Grapple suspension seals the motor, so a sunk truck can crawl out.
   const drowned=b.flood>.3&&!b.grapple
   if(drowned&&!b.drowned&&q===s)notify('Flooded · Exit to swim out'+(b.kind==='buggy'?', or use Grapple suspension to crawl ashore':''))
+  if(drowned&&!b.drowned)report(q,b,'flooded')
   b.drowned=drowned
   contacts.immerse(v,dt,under,(spec.float||1)*(1-b.flood)+.16,.22)
   return under

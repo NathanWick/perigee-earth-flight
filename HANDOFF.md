@@ -90,6 +90,12 @@
 - `settles` decides which territories are lived in, `quarry` puts one family of prey near each pack, `shelter` hides wary groups among trees and hollows. Named grounds inside a reserve (`special`) keep full, calmer herds. Other planets keep their old rules.
 - `m.poseSex(sex, grown)` shows every rig as one sex and age, for portraits. Run `node source/test-sexes.mjs`.
 
+## Games
+
+- Read [docs/games.md](docs/games.md) before adding a game, a score, a timer or a goal. The world reports facts through `public/signals.js`. A game is data in `public/game-list.js`, played by `public/games.js`. Keep rules out of physics and animal code.
+- `trail.js` reports each animal hit once, from `hurt`, `crash` and a shot at an injured animal. `lessons.mark` passes its reports on as signals too.
+- Games save nothing. Run `node source/test-games.mjs`.
+
 ## Going somewhere by itself
 
 `public/journeys.js` lets anything that moves have a destination. The first half, `journeyPlan`, is a planner that knows nothing about the game: it is given a `land` (floor, ceiling, water, things, crowd) and a `body` (size, step, slope, turning circle) and answers "head for this point at this speed". The mover's own physics does the moving, so nothing here can pass through a wall. The second half, `journeys`, is the player's trips: `go(q,{name,stops})`, `stop(q)`, `active(q)`, and `steer`, which `advance` in physics.js calls first and which only ever returns input. A villager uses `journeys.planner(body)`, then `.set([{x,y}])` and `.guide({x,y,z,heading,speed},dt,ms)` for the next point.

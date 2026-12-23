@@ -1,0 +1,156 @@
+// Games are data on top of the world. Plays every game's rules on their own,
+// the referee against a stand-in screen, and the real rifle in the real
+// engine. A game may watch and count. It must never change the world.
+import assert from 'node:assert/strict'
+import {readFileSync as read} from 'node:fs'
+const file=n=>read('public/'+n+'.js','utf8')
+const load=(names,give,env={})=>Function(...Object.keys(env),names.map(file).join('\n').replaceAll('globalThis.','G.')+'\nreturn {'+give+'}')(...Object.values(env))
+const species=['Red deer','Elk','Bison','Red fox']
+const quiet=console.warn
+
+// Signals: silent worlds do no work, a broken listener harms nobody.
+{
+ const G={},{createSignals,odometer}=load(['signals'],'createSignals,odometer',{G,species})
+ const bus=createSignals();let worked=0,heard=[]
+ bus.report('animal',()=>{worked++;return {}})
+ assert.equal(worked,0,'no fact is built without a listener')
+ console.warn=()=>{};bus.on('animal',()=>{throw Error('broken')});console.warn=quiet
+ const off=bus.on('animal',f=>heard.push(f))
+ console.warn=()=>{};bus.report('animal',()=>{worked++;return {a:1}});console.warn=quiet
+ assert.deepEqual([worked,heard],[1,[{a:1}]])
+ off();assert(bus.live('animal'))
+ let at=[0,0],by='foot';const meter=odometer(()=>at,()=>by)
+ assert(!meter.read(.2));at=[3,4];assert.deepEqual(meter.read(.2),{metres:5,by:'foot'})
+ at=[9000,0];assert(!meter.read(.2),'fast travel is not distance')
+ by='vehicle';at=[9010,0];assert(!meter.read(.2),'getting in is not distance')
+ at=[9012,0];assert.deepEqual(meter.read(.2),{metres:2,by:'vehicle'})
+}
+
+const gameRun=Function(file('games').split('// The referee')[0]+'return gameRun')()
+const {gameList}=load(['game-list'],'gameList')
+const named=id=>gameList.find(g=>g.id===id),play=(id,mode)=>gameRun(named(id),named(id).modes.find(m=>m.id===mode))
+// Every game is plain data, so it can be stored, sent or edited later.
+assert.deepEqual(JSON.parse(JSON.stringify(gameList)),gameList)
+assert.equal(new Set(gameList.map(g=>g.id)).size,gameList.length)
+for(const g of gameList)for(const mode of g.modes){
+ const run=gameRun(g,mode)
+ assert(run.left>0&&g.results.at(-1).if===undefined,'a game ends and always has a result')
+ // Text only names things that exist.
+ const known=new Set([...Object.keys(g.vars),'left','gain','label','mass','points','species'])
+ for(const t of [...g.show.map(r=>r[1]),...g.rules.map(r=>r.say||''),...g.results.map(r=>r.text)])for(const [,k] of t.matchAll(/\{(\w+)\}/g))assert(known.has(k),g.id+' names '+k)
+}
+
+const kill=(o={})=>({outcome:'killed',by:'player',pet:false,sex:'male',stage:'adult',points:0,horn:0,mass:0,label:'Animal',...o})
+{
+ const h=play('hunt','five')
+ const [a]=h.hear('animal',kill({points:14,mass:200,label:'Red deer stag, 7 by 7'}))
+ assert.equal(h.vars.score,180);assert.equal(a.text,'Red deer stag, 7 by 7 · 200 kg · +180')
+ const small=play('hunt','five');small.hear('animal',kill({points:4,mass:120}))
+ assert(small.vars.score<h.vars.score/2,'a bigger buck is worth more')
+ assert.equal(h.hear('animal',kill({sex:'female',points:0}))[0].text,'Animal · Female · −50')
+ h.hear('animal',kill({stage:'young',sex:'female'}))
+ assert.equal(h.vars.score,55,'one penalty for a young female');assert.equal(h.vars.mistakes,2)
+ // Reindeer cows carry antlers. They are still females.
+ h.hear('animal',kill({sex:'female',points:9}));assert.equal(h.vars.score,5)
+ for(const f of [kill({by:'other',sex:'female'}),kill({outcome:'hurt',points:9}),kill({pet:true,sex:'female'}),kill({sex:'both'}),kill()])h.hear('animal',f)
+ assert.equal(h.vars.score,5,'wounds, other hunters, pets and snails change nothing');assert.equal(h.vars.bucks,1)
+ h.hear('travel',{metres:500,by:'foot'});assert.equal(h.vars.score,5)
+ h.hear('animal',kill({horn:.8,trophy:80,mass:4200}));assert.equal(h.vars.score,85,'horned males score against their own kind')
+ h.pass(299);assert(!h.over);assert.equal(h.clock(),'0:01');h.pass(2)
+ assert.equal(h.over.text,'Score 85. Bucks: 2, best 14 antler points. Mistakes: 3')
+ h.hear('animal',kill({points:20}));assert.equal(h.vars.score,85,'nothing counts after the end')
+ const none=play('hunt','ten');none.pass(601);assert.match(none.over.text,/No bucks/)
+ const t=play('hunt','trophy');t.hear('animal',kill({points:9}));assert(!t.over)
+ t.pass(100);t.hear('animal',kill({points:11,mass:100}));assert.equal(t.over.title,'Trophy taken');assert.match(t.over.text,/^11 .*Score 220, with 8:20/)
+ const miss=play('hunt','trophy');miss.pass(601);assert.equal(miss.over.title,'No trophy this time')
+}
+{
+ const d=play('dash','two')
+ for(let i=0;i<25;i++)d.hear('travel',{metres:10,by:i%2?'foot':'vehicle'})
+ d.hear('travel',{metres:900,by:'wings'})
+ assert.deepEqual([d.vars.score,d.vars.hundreds],[20,2]);d.hear('travel',{metres:150,by:'foot'});assert.equal(d.vars.score,40)
+ d.pass(120);assert.equal(d.over.text,'Score 40. You covered 400 m')
+}
+// Nathan's third example needs no new code, only a signal and data.
+{
+ const boats=gameRun({vars:{score:0,own:0},rules:[{on:'vehicle',when:{outcome:'destroyed',kind:'boat',owner:'rival'},add:{score:1}},{on:'vehicle',when:{owner:'me'},add:{own:1}}],end:[{if:{score:{min:3}}}],results:[{title:'Won'}]})
+ for(let i=0;i<3;i++)boats.hear('vehicle',{outcome:'destroyed',kind:'boat',owner:'rival'})
+ assert.equal(boats.over.title,'Won');assert.equal(boats.left,Infinity)
+}
+
+// The referee, with a stand-in screen.
+{
+ class Node{constructor(){this.dataset={};this.attrs={};this.children=[];this.hidden=true;this.textContent=''}
+  querySelector(q){return (this.found??={})[q]??=new Node()} append(...a){this.children.push(...a)} replaceChildren(...a){this.children=a}
+  toggleAttribute(k,v){this.attrs[k]=v} close(){}}
+ const nodes={},notes=[],env={G:{},now:0,dial:null,timers:0}
+ const $=id=>nodes[id]??=new Node(),picked=[]
+ const world={G:env.G,species,s:{walk:true,body:0},alpine:{local:()=>[env.x||0,0]},R:1,room:null,paused:false,panel:'',started:true,mobileDisplay:false,
+  pad:{using:true,legend:t=>t},trail:{selected:-1,select(i){picked.push(i)}},itemDial:{show:o=>env.dial=o},menu(){},notify:t=>notes.push(t),sound(){},
+  performance:{now:()=>env.now},setInterval:()=>{env.timers++;return 1},clearInterval(){env.timers=0},getComputedStyle:()=>({visibility:'visible'}),
+  document:{hidden:false,createElement:()=>new Node(),getElementById:$,body:{classList:{contains:()=>false}}}}
+ // `s` and the other globals change during play, as in the game.
+ const code=['signals','game-list','games'].map(file).join('\n').replaceAll('globalThis.','G.')
+ const {signals,games}=Function('W','with(W){'+code.replace(/^const /gm,'var ')+'\nreturn {signals:G.signals,games:G.games}}')(new Proxy(world,{has:(t,k)=>k in t||k==='signals'||k==='$',get:(t,k)=>k==='signals'?env.G.signals:k==='$'?$:t[k]}))
+ const beat=(n=1)=>{for(let i=0;i<n;i++){env.now+=1000;games.step()}}
+ assert(!signals.live('animal')&&!signals.live('travel')&&!games.active&&!env.timers,'nothing runs without a game')
+ const before=JSON.stringify(world.s)
+ games.open()
+ assert.deepEqual(env.dial.items.map(i=>i.name),['Timed hunt','Distance dash'])
+ env.dial.items[0].children[0].choose()
+ assert.equal(games.active.id,'hunt');assert.deepEqual(picked,[4],'the hunt hands over the rifle');assert(!nodes.gameCard.hidden)
+ signals.report('animal',kill({points:10,mass:100}))
+ beat(10);assert.equal(games.active.vars.score,120);assert.equal(games.active.left,290)
+ world.paused=true;beat(50);assert.equal(games.active.left,290,'a pause stops the clock');world.paused=false
+ games.open();assert.deepEqual(env.dial.items.map(i=>i.name).slice(0,2),['Leave game','Start over'])
+ env.dial.items[0].choose()
+ assert(!games.active&&nodes.gameCard.hidden&&!signals.live('animal')&&!env.timers,'leaving clears everything')
+ games.start('dash','two');beat();for(let i=0;i<30;i++){env.x=(env.x||0)+10;beat()}
+ assert.equal(games.active.vars.score,30);beat(100)
+ assert.equal(games.active.over.title,'Time is up');assert(!signals.live('travel'));beat(25);assert(!games.active,'the result clears itself')
+ games.start('dash','two');world.room='camp';beat();assert(!games.active,'another world ends the game');world.room=null
+ world.s.body=1;assert.equal(games.start('hunt'),false);assert.match(notes.at(-1),/Earth/);world.s.body=0
+ assert.equal(JSON.stringify(world.s),before,'a game only watches')
+}
+console.log('Rules, clock, results, referee and clean exit passed')
+
+// The real rifle, in the real engine, with and without a listener.
+{
+ const {m}=await import('./earth-fixture.mjs')
+ const c=new Float32Array(m.memory.buffer,m.config(),256)
+ const stub=()=>({children:[],setAttribute(){},after(){},append(b){this.children.push(b);els[b.id]=b},querySelector(){return stub()},showModal(){},close(){},style:{},firstChild:{style:{}},lastChild:{}})
+ const els={},$=id=>els[id]??=stub()
+ const lib=['physics','universe','wild','signals','herd','traffic','characters','marksman','trail'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+  .replace('return {flush:save,attach','return {flush:save,hurt,crash,readAnimals,attach')
+ const reserves=read('public/reserves.js','utf8').split('function reservePoint')[0]
+ Function('m','c','$','document','localStorage','assert','const trials={sound:true,fear:true,falls:true},heard={},room="",H=1080;const liveWorld={on(k,f){heard[k]=f},post(a){heard[a[0]]?.(a,{mine:true,age:0,time:s.time})},now:()=>s.time};'+reserves+lib+`
+let s=home(),panel='',joined=false,forge={enabled:false},audio=false,paused=false
+const fieldcraft={lit:false,reward(){},swish(){}}
+function notify(){}
+function menu(v){paused=v}
+const alpine={local:p=>[(p.lon-HOME_LON)*R*Math.cos(HOME_LAT),(p.lat-HOME_LAT)*R],height:()=>c[21],scout(i){m.scout(i,s.time);return c.slice(150,162)}}
+trail.attach(m,c);trail.select(4);m.terrainBands();m.enableWalkTrees()
+const x=0,y=-3600
+for(let i=0;i<6;i++){
+ s.time+=1/30;s.lat=HOME_LAT+y/R;s.lon=HOME_LON+x/(R*Math.cos(HOME_LAT))
+ const p=view(s);c.set([x,y,1.72,s.time,0,0,1.235,...p.basis.flat(),0]);c[20]=c[128]=1;c[21]=m.walkHeight(x,y)
+ trail.frame(p,x,y);m.prepareFrame(1920,1080,2,0);m.visualPass(1)
+}
+const heardFacts=[],near=trail.readAnimals()
+assert(near.length>3)
+const hit=o=>{for(let i=0;i<40&&!heardFacts.some(f=>f.id===o.id&&f.outcome==='killed');i++)trail.hurt(o,true,0,true,0)}
+for(let i=0;i<9;i++)trail.hurt(near[0],true,0,true,0)
+const off=signals.on('animal',f=>heardFacts.push(f))
+hit(near[0]);assert.equal(heardFacts.length,0,'a dead animal is not reported again')
+hit(near[1])
+const last=heardFacts.at(-1)
+assert.equal(heardFacts.filter(f=>f.outcome==='killed').length,1)
+assert.deepEqual([last.id,last.species,last.cause,last.by,last.pet],[near[1].id,species[near[1].type],'rifle','player',false])
+assert(['male','female','both'].includes(last.sex)&&last.mass>=0&&Number.isFinite(last.points)&&last.label)
+assert.deepEqual(animalTraits({id:last.id,type:last.type,scale:near[1].k}),animalTraits({id:last.id,type:last.type,scale:near[1].k}),'the same animal reads the same')
+trail.crash(near[2],3,0,0,true)
+assert.deepEqual([heardFacts.at(-1).outcome,heardFacts.at(-1).cause,heardFacts.at(-1).by],['injured','vehicle','other'])
+off()
+`)(m,c,$,{createElement:stub,body:stub(),addEventListener(){},querySelector:()=>stub()},{getItem:()=>null,setItem(){}},assert)
+ console.log('The rifle reports each animal once')
+}
