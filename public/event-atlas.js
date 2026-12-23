@@ -99,7 +99,7 @@ globalThis.eventAtlas=(()=>{
    const speed=Math.hypot(...f.wind)
    add({id:'wildfire',key:'fire '+f.id,kind:'fire',name:f.name==='Firestorm'?'Firestorm':'Fire',what:f.burning+(f.burning===1?' spot is':' spots are')+' burning'+(f.rained?', and rain is putting it out.':'.'),
     x:f.x,y:f.y,r:f.r,color:colors.fire,age:f.age,left:f.left,least:true,dir:speed>.5?f.wind:null,drift:'The wind drives it',
-    why:f.name==='Firestorm'?'The heat of a nuclear burst lit it':f.cast?'You set it off in God mode':'Something hot touched the ground, such as a torch or an impact'})
+    why:f.cause?'The heat of a '+f.cause+' lit it':f.cast?'You set it off in God mode':'Something hot touched the ground, such as a torch or an impact'})
   }
  }
  function clouds(add,at){

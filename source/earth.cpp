@@ -1818,6 +1818,23 @@ void coat(int start,int type,float x,float y,float z,float yaw,float size,U id,f
 #include "woodcut.h"
 #include "succession.h"
 #include "canopy.h"
+// The retained forest is a plain list of triangles. Write how high each corner
+// sits in its tree into the spare byte of its colour, in metres from code 208,
+// so the surface shader can bend a whole stand in the wind of a blast.
+struct Rooted {
+ int start;V up;float foot;bool on;
+ Rooted(float z):start(count),on(gpu&&cachedGrove&&!shadowPass&&!walkTrees::baking){
+  if(!on)return;
+  V o=modelCam({0,0,0}),a=modelCam({0,0,1});
+  up=a-o;foot=dot(o,up)+z;
+ }
+ ~Rooted(){
+  if(on)for(int i=start;i<count;i++){
+   auto &v=verts[i];
+   if((v.c>>24)==255)v.c=(v.c&0xffffff)|(U(208.5f+mx(0,mn(46,dot(v.p,up)-foot)))<<24);
+  }
+ }
+};
 void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false,float transition=0){
  const bool moved=grove::laid>=0;
  float d2=moved?sq(grove::laid):sq(x-X)+sq(y-Y);
@@ -1826,6 +1843,7 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false
  const bool bake=walkTrees::baking;
  if(!bake&&!grove::bend&&!shadowPass&&!visible({x,y,z+ht*.48f},ht*.9f+d*.068f))return;
  if(!bake&&!moved&&(modified(fl(x),fl(y))||(hollows::near(x,y)&&rockCover(x,y)<=0)))return;
+ Rooted rooted(z);
  float soilHeight=z;
  if(!bake&&!shadowPass&&(d<610||(compact&&z>42)))z=mix(z,groundAt(x,y),compact&&z>42?1:sm(610,395,d));
  if(shadowPass)d=15;
@@ -1836,6 +1854,16 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false
  LocalRig rig;
  const float u=x-modelTile.x,v=y-modelTile.y;
  if(grove::bend)grove::pivot=grove::pivot+(rig.oldTile-modelTile);
+ // Without a graphics card the stem is tilted here, as one rigid piece.
+ struct Swayed {bool on=false;~Swayed(){if(on)grove::bend=false;}} swayed;
+ if(!gpu&&weather::shocks.count>0&&!bake&&!stump&&!shadowPass&&!grove::bend){
+  V lean=weather::shockLean(x,y);
+  float a=root(dot(lean,lean));
+  if(a>.02f){
+   swayed.on=grove::bend=true;grove::pivot={u,v,z};grove::dir=lean*(1/a);grove::restShift={};
+   grove::sine=sin1(.8f*a);grove::cosine=cos1(.8f*a);
+  }
+ }
  if(!bake&&!stump&&(regions::cover(x,y)==2||succession::snag(id,x,y))){
   // The previous tree's haze must not bleach this one.
   fade=fog(d);
@@ -3648,7 +3676,7 @@ API(prepareFrame) int prepareFrame(int width,int height,int hardware,int hullCou
  if(grove::pilot[16]!=lastDoor){changedLight=true;stored=false;lastDoor=grove::pilot[16];}
  bool skip=gpu&&params[245]<.01f&&!changedLight&&!params[243]&&profile==params[144]&&rev==revision&&params[16]!=2&&T>=lastPose&&T-lastPose<.25f&&pose[20]==W&&pose[21]==H&&pose[22]==Z&&params[131]==params[133]&&params[140]==params[134]&&ab(wet-wetAt)<.04f;
  if(skip)for(int i=0;i<20;i++)if(i!=3&&i!=4&&i!=5&&pose[i]!=params[i])skip=false;
- bool reuse=params[245]<.01f&&!params[243]&&profile==params[144]&&params[140]==params[134]&&params[133]==params[131]&&Z==params[123]&&stored&&!gpu&&key[20]==W&&key[21]==H&&ab(T-key[3])<.46f;
+ bool reuse=!weather::swaying()&&params[245]<.01f&&!params[243]&&profile==params[144]&&params[140]==params[134]&&params[133]==params[131]&&Z==params[123]&&stored&&!gpu&&key[20]==W&&key[21]==H&&ab(T-key[3])<.46f;
  for(int i=0;i<20;i++)if(i!=3&&i!=4&&i!=5&&params[i]!=key[i])reuse=false;
  // When hovering, redraw only dynamic objects if the camera, ship and gear
  // are stationary. Voxel edits invalidate stored even at the same pose.
