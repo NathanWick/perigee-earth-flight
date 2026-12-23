@@ -16,6 +16,8 @@ const earthBoot=(()=>{
   const mode=(globalThis.worldVault||localStorage).getItem('perigee.surface')
   if(mode==='gpu'||mode==='cpu')state.surface=mode
  }catch{}
+ // What this computer can draw stays with it, not with a world file.
+ if(typeof autoGraphics!=='undefined')try{state.graphics=autoGraphics(localStorage)}catch{}
  const show=(value,title,detail='')=>{
   if(stopped||done)return
   pulse=performance.now()
