@@ -9,6 +9,13 @@
 - A dev world lives in memory only, and arriving on another planet reloads the page. `fieldStorage` in `public/world-vault.js` carries it over that one reload in session storage. A normal refresh still resets it.
 - Pinecrest's doors and furniture: see “Pinecrest's houses” below.
 
+## City street things
+
+- In solo worlds, lamps, traffic lights, benches, bins, hydrants, stalls, planters and parked cars break. `public/collapse.js` keeps the hits (never saved) and `forge.smash` writes one edit, `[id,x,y,0-4,237]`: the square metre of the thing, then 0-3 for the way it fell (east, north, west, south) or 4 once its remains are cleared. `forge.shared` stops it in rooms and /world.
+- The engine keeps them in `broken` in `source/metro.h`, at most 12,000 per world. `Mark` tags each thing's boxes while a street scene is built, and `wreck` turns them a quarter turn or squashes them. While `public/metro.js` plays the fall, `metroHold` hides the remains.
+- A thing's address is its square metre, so changing the layout of `curbLine` or the parks leaves saved entries without a thing. They are then ignored.
+- Vehicles above 5 m/s go through poles, benches and bins (`plow`). Street trees still stop them. Run `node source/test-street-things.mjs`.
+
 ## Build 265
 
 - City buildings fall in solo worlds. `public/collapse.js` keeps the hits (never saved) and `forge.raze` writes one edit, `[id,x,y,0,236]`, for the plot under that point. `forge.shared` stops it in rooms and /world. The engine marks the lot `razed` and gives it a one-storey ruin plan (`Ruin` in `source/metro.h`), which is what people climb. Undo replays the log, and `metro::rebuild()` clears every ruin first. Run `node source/test-collapse.mjs`.

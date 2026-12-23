@@ -704,6 +704,10 @@ const buggy=(()=>{
   const travel=Math.hypot(dx,dy)+Math.abs(turn)*spec.length
   if(travel<1e-6)return [dx,dy,turn]
   const [x,y]=alpine.local(q)
+  if(!b.toppled&&dt>0){
+   const go=Math.hypot(dx,dy)||1,lost=globalThis.collapse?.plow?.(q,x+dx,y+dy,Math.sin(b.heading),Math.cos(b.heading),spec.length,spec.width,dx/go,dy/go,go/dt,spec.mass)
+   if(lost){q.east*=1-lost;q.north*=1-lost;dx*=1-lost;dy*=1-lost}
+  }
   const near=neighbourhood(q,b,travel/dt),rivals=others(q)
   const hull=hullOf(q,b),low=b.toppled?hull:hullOf(q,b,.12),hits=[],quick=travel/dt>3
   const bar=barOf(q,b,hull)

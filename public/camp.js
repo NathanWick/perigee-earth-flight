@@ -692,7 +692,7 @@ const fieldcraft=(()=>{
  function hitBuilding(look=false){
   if(!globalThis.collapse)return false
   const {u,v,w,ox,oy,oz}=forge.shovelRay()
-  return look?!!collapse.aim([ox,oy,oz],[u,v,w],4.5):collapse.pick([ox,oy,oz],[u,v,w])
+  return look?collapse.aim([ox,oy,oz],[u,v,w],4.5):collapse.pick([ox,oy,oz],[u,v,w])
  }
  function fracture(x,y,target){
   if(target?.terrain){
@@ -5376,6 +5376,10 @@ const fieldcraft=(()=>{
    return true
   }
   if(tree?.wood?.loose)return beamKey('KeyF')
+  if(!tree&&globalThis.collapse){
+   const {u,v,w,ox,oy,oz}=forge.shovelRay()
+   if(collapse.chop([ox,oy,oz],[u,v,w])){swing={start:s.time,struck:true};return true}
+  }
   if(!tree){
    // An empty swing animates, but cannot acquire a hit after wind-up.
    if(c?.[248]===1&&!snake){
@@ -5930,10 +5934,10 @@ const fieldcraft=(()=>{
    if(repeat&&s.time>=lastSculpt&&s.time-lastSculpt<.17)return false
    lastSculpt=s.time;flashAt=s.time
    if(audio)trailSound('rock',.82)
-   // One held stroke brings down one building.
+   // One held stroke brings down one building or street thing.
    if(felled)return false
    const struck=collapse.strike(hit.wall,.6,true)
-   felled=!!m.metroLost?.(hit.wall.lot)
+   felled=collapse.finished(hit.wall)
    return struck
   }
   if(hit.area)return removeArea(hit.area,repeat)
@@ -6206,7 +6210,7 @@ const fieldcraft=(()=>{
   // A building in the way takes the beam itself, in every mode.
   const wall=!fire&&globalThis.collapse?.aim(from,ray,Math.min(60,target?reach:limit))
   if(wall){
-   target={wall,mode:trail.beamMode,label:'Building',data:[-1]}
+   target={wall,mode:trail.beamMode,label:collapse.title(wall),data:[-1]}
    hits.clear()
    if(firing&&trail.sweeping)removeTarget(true,true)
   }
@@ -7205,8 +7209,8 @@ const fieldcraft=(()=>{
   if(tree&&!tree.wood&&tree.d<=3.2&&tree.f>=.55&&(!siteHint||tree.d<siteHint.d))return tree
   return siteHint
  },prepareWood,collectBrush,inspectText,awardSample,undoSample,get rockHint(){
-   const name=inspectText(4.5).split(' · ')[0]
-   if((!name||name==='Built surface'||name==='Timber')&&hitBuilding(true))return 'Building · '+(goods.pick||unlimited()?(pad.using?pad.legend('RT'):'Click or X')+' to break':'Craft pickaxe in backpack')
+   const name=inspectText(4.5).split(' · ')[0];let struck
+   if((!name||name==='Built surface'||name==='Timber')&&(struck=hitBuilding(true)))return collapse.title(struck)+' · '+(goods.pick||unlimited()?(pad.using?pad.legend('RT'):'Click or X')+(struck.thing?.state>=0?' to clear':' to break'):'Craft pickaxe in backpack')
    if(!name)return 'Pickaxe · Aim at rock, soil or a seam'
    if(name==='Timber'||name==='Built surface')return name
    return name+' · '+(goods.pick||unlimited()?(pad.using?pad.legend('RT'):'Click or X')+(['Grass','Sand','Soil','Snow','Clay'].includes(name)?' to dig':' to mine'):'Craft pickaxe in backpack')

@@ -70,6 +70,8 @@ globalThis.metro=(()=>{
  const ruin=255
  let known=new Set(),falls=[]
  let m,ride=null,player=[0,0,0],serial=0,artworks=0
+ // Lamps and the like on their way over, and when WebGL last drew the city.
+ const tips=[];let drawn=-1e9
  const inside=(x,y,margin=0)=>Math.abs(x-centre[0])<span[0]/2+12+margin&&Math.abs(y-centre[1])<span[1]/2+9+margin
  const words=()=>new Int32Array(m.memory.buffer),reals=()=>new Float32Array(m.memory.buffer)
  function where(lot,x,y,z){
@@ -276,6 +278,7 @@ globalThis.metro=(()=>{
   layout(location=6) in uvec4 kind;layout(location=7) in vec4 data;
   uniform mat3 axes;uniform vec2 focal;uniform vec3 camera,player;uniform float eastRatio,shut;
   uniform vec4 fall; // lean east and north, metres sunk, ground
+  uniform vec4 hinge;uniform float swing; // foot and direction of something tipping over
   flat out vec3 base,edge;flat out uvec4 code;flat out vec4 info;flat out vec3 extent;
   out vec3 ray,local,face;
   void main(){
@@ -295,6 +298,11 @@ globalThis.metro=(()=>{
     at.xy=data.xy+mat2(c,d,-d,c)*r;
    }else if(kind.y==13u)at.xy+=data.xy*smoothstep(2.5,1.4,distance(player.xy,data.zw))*(1.-shut)*step(abs(player.z-center.z),1.6);
    if(fall.z>0.){float up=max(0.,at.z-fall.w);at.xy+=fall.xy*up*up;at.z-=fall.z;}
+   if(swing!=0.){
+    float c=cos(swing),d=sin(swing),up=at.z-fall.w,a=dot(at.xy-hinge.xy,hinge.zw),n=dot(around.xy,hinge.zw);
+    at=vec3(at.xy+hinge.zw*(a*c+up*d-a),fall.w+up*c-a*d);
+    around=vec3(around.xy+hinge.zw*(n*c+around.z*d-n),around.z*c-n*d);
+   }
    base=tint.bgr;edge=trim.bgr;code=kind;info=data;extent=s;
    local=p*s;face=around;
    vec3 delta=at-camera;delta.x*=eastRatio;
@@ -669,7 +677,7 @@ uniform sampler2D letters;
   compile(gl.VERTEX_SHADER,vertex,program);compile(gl.FRAGMENT_SHADER,fragment(),program)
   gl.linkProgram(program)
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
-  const at={};for(const k of ['fall','axes','focal','camera','player','eastRatio','shut','sun','ambient','haze','air','handoff','night','grade','clockTurn','grass','letters','active_[0]','activeCount','hearth[0]','fireCount','sunMaps','lampMaps','sunFrame[0]','sunTilt[0]','sunStrength'])at[k]=gl.getUniformLocation(program,k)
+  const at={};for(const k of ['fall','hinge','swing','axes','focal','camera','player','eastRatio','shut','sun','ambient','haze','air','handoff','night','grade','clockTurn','grass','letters','active_[0]','activeCount','hearth[0]','fireCount','sunMaps','lampMaps','sunFrame[0]','sunTilt[0]','sunStrength'])at[k]=gl.getUniformLocation(program,k)
   const {data,ranges}=solids(),mesh=gl.createBuffer()
   gl.bindBuffer(gl.ARRAY_BUFFER,mesh);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW)
   function batch(){
@@ -813,7 +821,7 @@ uniform sampler2D letters;
    let dirty=false
    if(version!==serial||impact!==m.impactVersion()){if(version!==serial)heaps.clear();version=serial;impact=m.impactVersion();shells();streetKey=roomKey='';dirty=true;stamp++}
    const low=z-grade<420&&inside(px,py,260)
-   const key=low?i+','+j+','+planting:''
+   const key=low?i+','+j+','+planting+','+m.metroBroken():''
    if(key!==streetKey){
     streetKey=key;const lists=[],reach=mobile?1:2
     if(low)for(let b=j-reach-1;b<=j+reach+1;b++)for(let a=i-reach;a<=i+reach;a++){
@@ -880,7 +888,7 @@ uniform sampler2D letters;
    if(!m||!inside(x,y,9000))return false
    player=stance(s,x,y,z)
    const changed=survey(x,y,z)
-   return changed||!!ride||falls.length>0
+   return changed||!!ride||falls.length>0||tips.length>0
   }
   function draw(u){
    if(!m||!inside(u.camera[0],u.camera[1],14000))return
@@ -920,6 +928,8 @@ uniform sampler2D letters;
     }
    }
    if(falls.length)drawFalls()
+   if(tips.length)drawTips()
+   drawn=performance.now()
   }
   // Buildings on their way down. The heap already lies inside the walls.
   function drawFalls(){
@@ -931,6 +941,23 @@ uniform sampler2D letters;
     gl.bindVertexArray(drop.array);gl.bindBuffer(gl.ARRAY_BUFFER,drop.buffer)
     for(const [shape,start,n] of drop.groups[0].ranges){point(start);gl.drawArraysInstanced(gl.TRIANGLES,ranges[shape][0],ranges[shape][1],n)}
    }
+  }
+  function drawTips(){
+   for(const q of tips){
+    q.list??=[view(m.metroWhole(q.x,q.y))]
+    if(!q.list[0].length)continue
+    fill(drop,q.list)
+    // The foot nearest to where it falls. Only the solid pieces stand on it.
+    if(!q.hinge){
+     const w=q.list[0],f=new Float32Array(w.buffer);let foot=0
+     for(let i=0;i<w.length;i+=stride)if(w[i+8]>>>24&1)foot=Math.max(foot,(f[i]-q.cx)*q.dx+(f[i+1]-q.cy)*q.dy+(q.dx?f[i+3]:f[i+4]))
+     q.hinge=[q.cx+q.dx*foot,q.cy+q.dy*foot,q.dx,q.dy]
+    }
+    gl.uniform4fv(at.hinge,q.hinge);gl.uniform1f(at.swing,Math.max(.0001,q.angle));gl.uniform4f(at.fall,0,0,0,grade)
+    gl.bindVertexArray(drop.array);gl.bindBuffer(gl.ARRAY_BUFFER,drop.buffer)
+    for(const [shape,start,n] of drop.groups[0].ranges){point(start);gl.drawArraysInstanced(gl.TRIANGLES,ranges[shape][0],ranges[shape][1],n)}
+   }
+   gl.uniform1f(at.swing,0)
   }
   return {prepare,draw,map,cast,near:(x,y)=>!!m&&inside(x,y,14000),get stamp(){return stamp}}
  }
@@ -947,6 +974,20 @@ uniform sampler2D letters;
   const [u,v,z]=stance(q,x,y,grade+Math.max(0,q.h||0))
   if(m.metroPlant(u,v,+((q.body||0)===(globalThis.groundId||0)&&z-grade<420&&inside(u,v,260))))planting++
  }
+ // Street things of one block: address, kind, state and bounds.
+ const kept=new Map();let keptKey=''
+ function things(i,j){
+  const key=serial+':'+m.impactVersion()+':'+m.metroBroken()
+  if(key!==keptKey||kept.size>40){kept.clear();keptKey=key}
+  const id=i+','+j,old=kept.get(id)
+  if(old)return old
+  const list=read(i,j);kept.set(id,list)
+  return list
+ }
+ function read(i,j){
+  const p=m.metroThings(i,j)/4,w=words(),f=reals(),n=w[p],o=w[p+1]/4
+  return Array.from({length:n},(_,k)=>{const q=o+k*10;return {x:w[q],y:w[q+1],what:w[q+2],state:w[q+3],cx:f[q+4],cy:f[q+5],hx:f[q+6],hy:f[q+7],low:f[q+8],high:f[q+9]}})
+ }
  // Buildings lost since the last look. Undo and replay only refresh the set.
  function losses(){
   const now=new Set(),fresh=[]
@@ -954,6 +995,6 @@ uniform sampler2D letters;
   known=now
   return fresh.map(describe)
  }
- return {describe,losses,tend,get falls(){return falls},open,place,occupied,name,trading,stalls,action,use,step,travel,inside,where,title,attach,ground,span,pitch,columns,rows,shopNames,
+ return {describe,losses,tend,things,get tips(){return tips},get live(){return performance.now()-drawn<400},get falls(){return falls},open,place,occupied,name,trading,stalls,action,use,step,travel,inside,where,title,attach,ground,span,pitch,columns,rows,shopNames,
   get centre(){return centre},get grade(){return grade},get west(){return west},get south(){return south},get square(){return square},get riding(){return ride},get stats(){return stats},get mesh(){return m}}
 })()
