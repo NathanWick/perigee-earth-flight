@@ -457,6 +457,12 @@ body.riding #hud #pilot{left:auto;right:var(--edge);bottom:max(17px,env(safe-are
 
 #belt button[hidden]{display:none!important}
 
+#skinTones{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border:0;margin:0 0 10px;padding:0}
+#dialFace i.skinSwatch{display:block;width:62%;aspect-ratio:1;height:auto;margin:auto;border-radius:50%}
+#skinTones legend{padding:0 0 6px;font:15px Space,system-ui}
+#menu #skinTones button{width:40px;height:40px;min-height:0;margin:0;padding:0;border-radius:50%;border:2px solid #477084;background:var(--tone,#173a4e)}
+#menu #skinTones button:not([style]){width:auto;padding:0 14px;border-radius:20px;font:14px Space,system-ui}
+#menu #skinTones [aria-pressed=true]{border-color:#77efd4;box-shadow:0 0 0 3px #77efd455}
 #pilotGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 #menu #pilotGrid button{display:flex;border-radius:18px;flex-direction:column;justify-content:center;gap:1px;padding:4px 0 9px;font:15px Space,system-ui;background:radial-gradient(ellipse at center,#2e596f,#0c2437);border:2px solid #477084;margin:0;color:#edfaff}
 .pilotPortrait{aspect-ratio:220/288;background:var(--art-pilots) 0 center/1100% 100% no-repeat;filter:drop-shadow(0 6px 3px #0005)}

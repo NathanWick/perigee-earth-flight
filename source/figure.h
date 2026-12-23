@@ -52,7 +52,7 @@ void limb(V a,V b,V ahead,float r0,float r1,float swell,float back,V c0,V c1,int
   {.96f*len,r1,r1,0,c1},{len+.28f*r1,.86f*r1,.86f*r1,0,c1},{len+.66f*r1,.38f*r1,.38f*r1,0,c1}};
  loft(a,f,side,r,8,sides);
 }
-struct Glove {V hide,pad,trim;float size;bool fine;};
+struct Glove {V hide,pad,trim;float size;bool fine;bool bare=false;};
 // Phalanges between explicit joints. The tip is closed and slightly padded.
 void digit(const V *p,int n,float r,const Glove &g){
  int sides=g.fine?8:5;
@@ -63,8 +63,24 @@ void digit(const V *p,int n,float r,const Glove &g){
   if(g.fine||i+2==n)oval(p[i+1],{b*1.03f,b*1.03f,b*1.03f},i+2==n?g.pad:g.hide,sides);
   axisX=x;axisY=y;axisZ=z;
  }
+ if(!g.bare||!g.fine||n<3)return;
+ // A nail sits on the outside of the bend.
+ V d=norm(p[n-1]-p[n-2]),bend=norm(p[n-1]-p[n-2])-norm(p[n-2]-p[n-3]);
+ V out=(bend-d*dot(bend,d))*-1;
+ if(dot(out,out)<.0004f)return;
+ float e=r*(1-.10f*(n-1));
+ V x=axisX,y=axisY,z=axisZ;axisX=d;axisZ=norm(out);axisY=cross(axisZ,axisX);
+ // The upper half is all that shows, so a small fan is enough.
+ V c=p[n-1]+d*(e*.12f),top=c+axisZ*(e*1.10f);
+ for(int i=0;i<8;i++){
+  float u=TAU*i/8,v=TAU*(i+1)/8;
+  V q=c+axisX*(cos1(u)*e*.80f)+axisY*(sin1(u)*e*.62f)+axisZ*(e*.80f),w=c+axisX*(cos1(v)*e*.80f)+axisY*(sin1(v)*e*.62f)+axisZ*(e*.80f);
+  soft(bead(q,sheen(axisZ,g.trim),axisZ),bead(w,sheen(axisZ,g.trim),axisZ),bead(top,sheen(axisZ,g.trim),axisZ));
+ }
+ axisX=x;axisY=y;axisZ=z;
 }
-// Back of the hand between the wrist and the knuckles, with stitched ridges.
+// Back of the hand between the wrist and the knuckles. Gloves carry a plate
+// and stitched ridges, bare hands show soft tendons and knuckles.
 void palm(V root,V along,V thumb,V out,const Glove &g){
  float s=g.size;
  Band r[]={{-.016f*s,.030f*s,.026f*s,0,g.hide},{.012f*s,.034f*s,.026f*s,0,g.hide},{.05f*s,.044f*s,.025f*s,0,g.hide},
@@ -74,10 +90,11 @@ void palm(V root,V along,V thumb,V out,const Glove &g){
  V back=out*-1;
  for(int i=0;i<4;i++){
   V k=root+thumb*((1.5f-i)*.0225f*s)+back*(.017f*s);
-  rod(k+along*(.04f*s),k+along*(.082f*s),.004f*s,.0075f*s,g.pad,6);
+  if(g.bare)rod(k+along*(.045f*s)-back*(.0045f*s),k+along*(.088f*s)-back*(.003f*s),.005f*s,.0085f*s,mix(g.hide,g.pad,.25f),6);
+  else rod(k+along*(.04f*s),k+along*(.082f*s),.004f*s,.0075f*s,g.pad,6);
  }
  V plate=root+along*(.055f*s)+back*(.0095f*s);
- rod(plate-along*(.011f*s),plate+along*(.010f*s),.012f*s,.016f*s,g.trim,6);
+ if(!g.bare)rod(plate-along*(.011f*s),plate+along*(.010f*s),.012f*s,.016f*s,g.trim,6);
  // A round wrist keeps a bent hand from ending in a corner past the sleeve.
  V x=axisX,y=axisY,z=axisZ;axisX=along;axisY=thumb;axisZ=back;
  oval(root+along*(.002f*s)+back*(.002f*s),{.036f*s,.040f*s,.036f*s},g.hide,12);

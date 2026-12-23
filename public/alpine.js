@@ -2153,7 +2153,7 @@ const alpine=(()=>{
   return {hop,speed,fly,off,sitting:p.sitting,useReach:p.useReach,useHand:p.useHand,boots,turn}
  }
  function suitPose({hop,fly,speed,sitting,useReach,useHand,boots,turn,drop},off){
-  avatar[40]=globalThis.pilotStyle||0
+  avatar[40]=(globalThis.pilotStyle||0)+(globalThis.pilotSkin||0)/16
   avatar.set([1,...(off||[0,0,0]),+!!off,s.stride||0,s.v||0,hop?0:smooth(0,.34,s.jump),+!!fieldcraft.goods?.axe,+!!fieldcraft.goods?.sword])
   if(drop){
    avatar[0]=3;avatar[6]=avatar[7]=0
@@ -2540,7 +2540,7 @@ const alpine=(()=>{
    // off so a map camera cannot start interactions or alert animals.
    avatar.set([4,x-a.x,y-a.y,config[21]+p.h-a.z,1])
    avatar[11]=a.yaw-p.yaw
-   avatar[40]=globalThis.pilotStyle||0
+   avatar[40]=(globalThis.pilotStyle||0)+(globalThis.pilotSkin||0)/16
   }
   // Peer coordinates originate at the player. The renderer adds the
   // final camera origin, including chase distance and collision shortening.
