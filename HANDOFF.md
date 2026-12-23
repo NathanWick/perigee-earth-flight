@@ -154,6 +154,7 @@
 
 ## Build 235
 
+- `source/trolls.h` draws the village residents and sentinels as masked trolls, after the staff bearer in the Cinema short. It uses the same joints, gestures and trail state as `resident()`, which still draws the people. Settings > Village switches between them (`villageTrolls` in the engine, `nmc.villageTrolls` on the device, trolls by default). The trolls are an experiment: to remove them, delete the header, the branch in `resident()` and `showFolk()` in `trail.js`. `people::Bold` gives the human residents wider shoulders, larger hands and stronger faces without changing co-op players.
 - `source/people.h` holds faces, hair, hats, clothes, arms and legs for village residents (`resident()` in `outposts.h`, looks in `folk`) and for co-op players without an outfit (rig style 11, looks in `crew`). `visage()` also draws the faces of the ten outfits. `closeUp()` sets where eyelashes, lips and fingers stop, sooner in a crowd or on low detail. `NearSide` skips the hidden half of limbs, for residents and crew only. `faceOf` in `session.js` picks a crew face from the player's name. Run `node source/test-people.mjs`.
 
 ## Build 234
