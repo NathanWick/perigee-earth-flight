@@ -56,6 +56,8 @@ assert(game.forge.beamStroke(far))
 assert(game.forge.beamGround(null,'Dig').d>far.d)
 console.log('High flight and oblique shots, and a 103 m cave stroke passed')
 
+// Laser strokes keep their width and height in one number.
+const height=v=>v>=1e6?(v-1e6)%3e6-1.5e6:v
 // Build a 10 m cliff in the normal edit journal. A horizontal bore can
 // exit through its side without any roof column breaking into the sky.
 function ridge(dx,dy,tilt){
@@ -89,7 +91,7 @@ function ridge(dx,dy,tilt){
   if(!t||t.d>19)break
   assert.equal(t.op,34,'horizontal laser should remove a volume, not lower the skin')
   assert(t.d>prev,'each cut exposes rock farther down the sightline')
-  assert(Math.abs(t.value/100+1.325-(feet+1.72-Math.sin(tilt)*t.d))<.01)
+  assert(Math.abs(height(t.value)/100+1.325-(feet+1.72-Math.sin(tilt)*t.d))<.01)
   assert(m.digVolume(t.x,t.y,t.value,t.op)>0)
   assert(game.forge.beamStroke(t))
   assert.equal(summit(),top)
@@ -121,7 +123,7 @@ console.log('Level, diagonal and rising sightlines, intact roof, open lips, walk
 for(const mode of ['Dig','Fill','Trench']){
  m.resetWorld();restore(new Map());game.at(0,-38)
  Object.assign(game.s,{feet:0,tilt:1.56,yaw:0,wings:true,jump:4200})
- for(let i=0;i<8;i++)game.forge.laserSize(1)
+ while(game.forge.laserWidth<2000)game.forge.laserSize(1)
  const hit=game.forge.beamTrace(mode)
  assert(hit?.regional&&hit.distance>4100&&hit.radius===2000,mode)
  const before=m.elevation(hit.x,hit.y)
@@ -133,7 +135,7 @@ for(const mode of ['Dig','Fill','Trench']){
  assert(Math.abs(m.elevation(hit.x,hit.y)-before)<.01)
 }
 for(const size of [5000,12000]){
- game.forge.laserSize(1)
+ while(game.forge.laserWidth<size)game.forge.laserSize(1)
  const hit=game.forge.beamTrace('Fill')
  assert.equal(hit.radius,size)
  assert(hit.regional&&hit.distance>4100)

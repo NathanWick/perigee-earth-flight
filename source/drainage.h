@@ -52,7 +52,7 @@ namespace passage{
 // the same event. Edits still route and still displace water at once.
 enum Pause {Channels=1,Regions=2,Waves=4,Rivers=8,Floods=16,Passages=32};
 int paused;
-namespace flood{extern int used;void rebed();bool discover(int,int);}
+namespace flood{extern int used;void rebed();bool discover(int,int);void rouse(float,float,float);}
 // Keep a compact footprint for inland edits. Only connected waterways
 // need a full hydraulic grid. Cutting into a dormant ditch wakes all of it.
 struct Footprint{int x,y,next;bool idle;};
@@ -465,13 +465,20 @@ API(waterPause) int pause(int mask){
 API(flowCalendar) int flowCalendar(float seconds){
  if(!live||!(seconds>0))return 0;
  update();
+ flood::since+=seconds;
  if(!(paused&Regions))regional::step(seconds);
  if(!(paused&Rivers))reach::step(seconds);
  return regions::active;
 }
+// A calendar owes every tick. Out of credit, it keeps the time in hand and
+// takes up the same tick later. Ordinary play lets a big flood run slower.
+bool held;
+API(flowHeld) int flowHeld(){return held;}
 int runFlow(float seconds,bool localOnly){
+ held=false;
  if(!live)return 0;
  update();
+ if(!localOnly)flood::since+=mx(0,seconds); // A calendar adds its own.
  flood::ageSoil(mn(.35f,seconds));
  const bool waves=surge::active&&!(paused&Waves);
  if(waves&&seconds>0)surge::tick(mn(.35f,seconds));
@@ -497,11 +504,16 @@ int runFlow(float seconds,bool localOnly){
  // One tenth of a second in float falls just shy of three ticks.
  // Round at sub-microsecond boundaries instead of losing a whole step.
  while(remainder+1.e-7f>=dt&&active()){
+  const bool fresh=!flood::busy(),owed=localOnly&&spread();
+  if(owed&&!flood::ready()){held=true;break;}
+  if(fresh)scope::begin();
+  if(spread()&&flood::ready()){flood::awake=flood::tick();stored=false;++epoch;}
+  if(owed&&flood::busy()){held=true;break;}
   remainder=mx(0,remainder-dt);
-  scope::begin();
-  if(spread()){flood::awake=flood::tick();stored=false;++epoch;}
+  const bool sampling=scope::recording;
+  scope::recording=sampling&&fresh;
   if(!(paused&Passages))passage::tick();
-  scope::recording=false;
+  scope::recording=sampling&&flood::busy();
   if(!surface())continue;
   bool changed=river::lake::previous>0||river::lake::filling();
   river::lake::tick(dt);

@@ -799,6 +799,19 @@ const trail=(()=>{
   if(marked===id&&distance({x,y},...alpine.local(s))<=6){marked=null;return true}
   notify('Mark with Longshot, then L + click within 6 m');return false
  }
+ // Who lives in the village: the masked trolls, or the people they replaced.
+ const folkKey='nmc.villageTrolls'
+ let trolls=true
+ try{trolls=localStorage.getItem(folkKey)!=='0'}catch{}
+ function showFolk(){
+  m?.villageTrolls?.(+trolls)
+  const b=$('villageFolk')
+  if(b)b.textContent='Village · '+(trolls?'Trolls':'People')
+ }
+ if($('villageFolk'))$('villageFolk').onclick=()=>{
+  trolls=!trolls;showFolk()
+  try{localStorage.setItem(folkKey,trolls?'1':'0')}catch{}
+ }
  let bound=false
  function attach(mesh,config){
   globalThis.gear?.attach(mesh,config)
@@ -807,7 +820,7 @@ const trail=(()=>{
   wildOffset=mesh.trailOffsets?new Float32Array(mesh.memory.buffer,mesh.trailOffsets(),4096):new Float32Array(4096)
   phases=mesh.trailPhases?new Float32Array(mesh.memory.buffer,mesh.trailPhases(),64):null
   gestures=new Float32Array(mesh.memory.buffer,mesh.trailGestures(),192)
-  m=mesh;c=config;syncWraps();syncCuts();actorKeys=m.actorKeys&&new Uint32Array(m.memory.buffer,m.actorKeys(),64);scene=new Float32Array(m.memory.buffer,m.trailObjects(),512)
+  m=mesh;c=config;showFolk();syncWraps();syncCuts();actorKeys=m.actorKeys&&new Uint32Array(m.memory.buffer,m.actorKeys(),64);scene=new Float32Array(m.memory.buffer,m.trailObjects(),512)
   key=null;stations=null;waterCache=null;field=new Float32Array(m.memory.buffer,m.fieldPoint(),3)
   wild=new DataView(m.memory.buffer,m.trailTargets(),2048*20)
  }
@@ -863,7 +876,7 @@ const trail=(()=>{
   $('brushRange').value=scale.indexOf(radius)
   $('brushRange').setAttribute?.('aria-valuetext',erase&&!radius?'One object':radius+' metres')
   $('shovelRadius').textContent=erase&&!radius?'One':radius+' m'
-  $('shovelLess').disabled=radius===(erase?0:laser?1:3)
+  $('shovelLess').disabled=radius===scale[0]
   $('shovelMore').disabled=radius===scale.at(-1)
  }
  function resizeShovel(dir){

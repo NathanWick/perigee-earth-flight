@@ -81,8 +81,11 @@ Use a disposable solo world for destructive tests. Open the L1 + R1 wheel and ch
 - `node source/test-climate.mjs` checks the actual clock, snow cover, melt, seasonal hemispheres, accelerated time, saved state, and rain versus flakes. The seasonal tint contributes no extra runoff. Atmospheric deposits retain their own measured water balance.
 - `node source/test-atmosphere.mjs` checks mass transfer, capacity, altitude separation, cancellation and reload. `node source/test-storm-mixture.mjs` checks spray, forest pickup, plume carry, near-camera transparency and the voxel bed beneath a crater.
 - `node source/test-older-rooms.mjs` runs a co-op room's journal through the real server code and checks that the city stands clear of builds older than it.
+- `node source/test-village-doors.mjs` works every door in Pinecrest from both sides, and checks that its fittings keep clear of older builds and leave stock numbers alone.
 - `node source/test-metro.mjs` checks Juniper City's scale, building footprints, sampled rooms and stairs, lifts, shops, streets and blast damage.
 - `node source/test-city-flight.mjs` checks that the sky above Juniper City is open everywhere, flies eight ways from over a roof and lands on rooftop equipment.
+- `node source/test-collapse.mjs` checks hits, falling, rubble, undo, ramming, craters and rooms for the buildings of Juniper City.
+- `node source/test-city-trees.mjs` fells a city tree, walks away and back, undoes it, and checks that a falling building leaves other trees in place.
 - `node source/test-civic-damage.mjs`, `node source/test-timber-impacts.mjs` and `node source/test-wildlife-impacts.mjs` exercise targeting and collision, displaced animals, generated and player-built structures, undo and replay.
 - `python3 source/test-storm-play.py http://127.0.0.1:3000/` follows an impact through crop loss, a tornado picking up fallout, and undo in an isolated Chromium world.
 - `python3 source/test-smoke-depth.py http://127.0.0.1:3000/ /tmp` uses Chromium WebGL to compare hull pixels with a layer on each side of the ship. It then captures an actual fallout plume viewed from orbit. The last argument is an optional output directory.
@@ -93,7 +96,7 @@ Use a fresh browser profile for each run. The Python scripts require Playwright 
 
 - `python3 source/test-world-ui.py http://127.0.0.1:3000/` exercises creation, base selection, content kits, reload, restore and dev worlds.
 - `python3 source/test-pad-surfaces.py http://127.0.0.1:3000/` exercises the controller menus with simulated input, including Cinema, the guide, settings and equipment.
-- `node source/test-people.mjs` checks village residents and crew faces: vertex budget by distance, a full room, low detail, the wave, and that nobody in a room shares a face. In the game, walk up to Mira, Rowan and Ivo and look for a wave on arrival.
+- `node source/test-people.mjs` checks village trolls, the human residents and crew faces: vertex budget by distance, a full room, low detail, the wave, and that nobody in a room shares a face. In the game, walk up to Mira, Rowan and Ivo and look for a wave or a raised staff on arrival. Switch Settings > Village and look again.
 - `node source/test-crew.mjs` checks the built co-op worker. Run `npm run build` first.
 - `node source/test-fixes.mjs` checks who can send a fix request, its delivery and retry, and answers, against the built worker.
 - `node source/test-homepage.mjs` checks the guide at `/homepage` against a fresh `npm run build`. If you change a control, change it in `source/homepage.html` too. Choose each device on the page and look at it at phone width.
@@ -212,6 +215,7 @@ The game models water locally in metre cells and carries changes farther downstr
 | `node source/test-stumps.mjs` | Stationary stump geometry survives local and background falls, nearby construction, reload and chipping in both mesh submission modes. Removal clears it. |
 | `node source/test-timber.mjs` | A felled tree can be trimmed, split, lifted, bound, milled and reloaded. Cancelled cuts leave the intended piece intact. |
 | `node source/test-houses.mjs` | Build post, log and kit houses with controller actions on level, sloping and steep ground. Every part must join, stay still and reload the same. |
+| `node source/test-rolling-copy.mjs` | Copy, hold on to, place and lift a log and a joined pair while they still roll down a slope. |
 | `node source/test-house.mjs` | Harvest, copy and assemble a cabin, reload it, then open the door and enter. |
 | `node source/test-collisions.mjs` | Live trunks, stumps and removed stumps have distinct contact volumes. |
 | `node source/test-wall-clearance.mjs` | Dig a six-metre shaft and switch from walking to flight on the first 52 cm tread. Backfill under a low ceiling. Restore overlapping shoulders, walk out and fly away. Verify that only a fully cleared ledge starts a fall. |
