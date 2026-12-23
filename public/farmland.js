@@ -549,8 +549,8 @@ globalThis.farmland=(()=>{
 
  // Where a herd member is now. Every stop is a pure function of the clock
  // and its own column, so all players see the same grazing animal.
- const herd=pens.flatMap((p,k)=>Array.from({length:p.n},(_,i)=>({p,i,salt:k*97+i*13,animal:{type:p.type,scale:p.scale*(.94+.12*random(k*7+i)),id:0,resident:true,publicPen:true,color:0,name:p.name}})))
- const flock=Array.from({length:ducks.n},(_,i)=>({i,animal:{type:ducks.type,scale:ducks.scale*(.92+.05*i),id:0,resident:true,publicPen:true,color:0,name:'Mill pond ducks'}}))
+ const herd=pens.flatMap((p,k)=>Array.from({length:p.n},(_,i)=>({p,i,salt:k*97+i*13,animal:{breed:40961+k*97+i*13,type:p.type,scale:p.scale*(.94+.12*random(k*7+i)),id:0,resident:true,publicPen:true,color:0,name:p.name}})))
+ const flock=Array.from({length:ducks.n},(_,i)=>({i,animal:{breed:41983+i,type:ducks.type,scale:ducks.scale*(.92+.05*i),id:0,resident:true,publicPen:true,color:0,name:'Mill pond ducks'}}))
  function stop({p,i,salt},n){
   const lane=2*(p.w-1.4)/p.n,x=p.u-p.w+1.4+lane*(i+.5),slack=Math.max(0,lane*.5-.75*p.scale)
   if((n+i)%4===0)return {u:x,v:p.v-p.d+2.35+.55*p.scale,feed:true}

@@ -86,7 +86,9 @@ globalThis.wildlifeClock=(()=>{
    (trail.saveRemains?.()||[]).some(([,u,v])=>Math.hypot(u-x,v-y)<12)
   if(food==='hunt'){
    supply=local.some(p=>!p.ref&&p.type!==o.type&&Math.abs(p.x-x)<32&&Math.abs(p.y-y)<32&&
-    m.dietMatch?.(o.type,p.type))
+    m.dietMatch?.(o.type,p.type))||
+    // Wild prey lives apart. A hunter ranges farther than the player sees.
+    !o.ref&&!!m.preyNear?.(o.type,x,y)
   }
   return {wet,supply,heat:sky?sat((sky.temperature-18)/16):0,cold:sky?.frost||0}
  }

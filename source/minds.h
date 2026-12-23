@@ -25,6 +25,7 @@ struct Agent{
  // An animal starts out full. Its reserves run down only after its first
  // visit to the source its family knows. The first trips are staggered.
  float debt,drinkAt,eatAt,sips,glanceAt;int romp;
+  double scentX,scentY;float scentAt;bool scented; // Ground of the nearest prey.
  float overUntil; // Hemmed in by the dead: may step over them until then.
 };
 bool smellsFood[sizeof(lives::all)/sizeof(*lives::all)];
@@ -142,13 +143,14 @@ struct Sense{
  float rally=0,alarmX=0,alarmY=0;
  const Peer *prey=nullptr,*rival=nullptr;
  float watching=1e6f;double wx=0,wy=0;bool hunted=false;
+ float bolt=1; // How much farther than usual it runs from a walker.
 };
 // How far off an animal reacts to a predator it can see. Shy species and
 // wary individuals leave early. Big, bold ones let trouble come closer.
 float wariness(const Agent &o,int t,float k){
  const auto kind=all[t].response;
  float base=kind==Response::shy?23:kind==Response::curious?17:12;
- return base*(.75f+.5f*rand1(o.id+79))*mn(1.15f,mx(.45f,1.2f-.22f*k+.12f*o.young));
+ return base*(.75f+.5f*rand1(o.id+79))*mn(1.15f,mx(.45f,1.2f-.22f*k+.12f*o.young))*mn(1.35f,mx(.9f,.6f+.4f*all[t].wary));
 }
 // A resting lion is watched. A walking one is given room. A stalking one
 // is hard to see, most of all from behind, and a charge is heard by all.
@@ -374,6 +376,17 @@ bool payAttention(Agent &o,int t,float k,float pace){
  o.desire=pace;o.action=Roam;o.until=T+.52f;
  return true;
 }
+ // Wild prey lives far apart. A hungry hunter with nothing in sight walks to
+// the nearest ground that something it eats calls home, and looks there.
+constexpr float trackRange=260;
+bool preyGround(int t,double x,double y,float range,double &u,double &v);
+bool follow(Agent &o,int t){
+ if(T>=o.scentAt){
+  o.scentAt=T+24+12*rand1(o.id+U(fl(T)));
+  o.scented=preyGround(t,o.x,o.y,trackRange,o.scentX,o.scentY);
+ }
+ return o.scented;
+}
 void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &r,bool young,bool close){
  decisions++;
  if(!swims(t)){
@@ -404,7 +417,9 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
   else {home.x=x=o.bedX;home.y=y=o.bedY;}
  }
  const float bold=rand1(o.id+79),toHome=dist(o.x-home.x,o.y-home.y);
+ const bool tracking=hunter&&!air&&!water&&hungry(o)&&!s.prey&&!special(t,home.id)&&!params[127]&&follow(o,t);
  float leash=(hunter&&hungry(o)?36:all[t].radius)+mx(5,root(groupSize(t,home.id))*k*1.65f);
+ if(hunter&&o.scented&&hungry(o))leash=mx(leash,trackRange+20);
  float stroll=(.57f+.57f*bold)*mn(1.7f,mx(.32f,k))+.24f;
  if(air)stroll=k>.35f?3.3f:1.05f;
  if(water)stroll=mn(3,.42f+1.23f*k);
@@ -430,17 +445,19 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
     o.action!=Charge&&o.action!=Chase&&o.action!=Flee){
   float dx=o.x-encounter::px,dy=o.y-encounter::py;
   float closing=dx*encounter::dx+dy*encounter::dy;
-  if(closing>0&&dx*dx+dy*dy<900){
+  // A place that sees people every day minds them less.
+  const float wary=special(t,home.id)?1:all[t].wary;
+  if(closing>0&&dx*dx+dy*dy<900*sq(wary)){
    float d=dist(dx,dy),speed=closing/(mx(.1f,d)*encounter::elapsed);
    float urgency=sm(.7f,3.6f,speed);
    auto response=all[t].response;
    // A walk is noticed at a few metres, a sprint across the meadow.
-   float caution=(response==Response::shy?8.5f:response==Response::curious?5.2f:2.6f)*(1+.9f*sm(3.8f,7,speed));
+   float caution=(response==Response::shy?8.5f:response==Response::curious?5.2f:2.6f)*(1+.9f*sm(3.8f,7,speed))*wary;
    float radius=mn(1.5f,.52f+.48f*k)+urgency*caution*(1.15f-.38f*bold);
    float danger=sm(radius,.35f,d)*(.36f+.48f*urgency);
    if(danger>s.threat&&ab(terrainZ(o.x,o.y)-encounter::pz)<1.5f+.25f*d&&
       openLine(o.x,o.y,encounter::px,encounter::py,d)){
-    s.tx=encounter::px;s.ty=encounter::py;s.threat=danger;s.hunted=false;
+    s.tx=encounter::px;s.ty=encounter::py;s.threat=danger;s.hunted=false;s.bolt=wary;
    }
   }
  }
@@ -493,13 +510,13 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
    float dx=alarm?o.x-s.tx:s.alarmX,dy=alarm?o.y-s.ty:s.alarmY;
    float a=angleOf(dy,dx)+(bold-.5f)*.74f;
    // A hunter needs real distance. A footstep needs a few strides.
-   float leg=(alarm?s.hunted?15+12*s.threat:3.4f+4.8f*s.threat:s.friends?6.f:2.65f)*mn(1.27f,mx(.41f,k));
+   float leg=(alarm?s.hunted?15+12*s.threat:(3.4f+4.8f*s.threat)*sq(s.bolt):s.friends?6.f:2.65f)*mn(1.27f,mx(.41f,k));
    if(air){
     // Fan out a little, then hold the escape heading past the threat.
     if(o.action==Flee&&waiting&&range>run&&cos1(a-o.yaw)>.36f)return;
     leg=run*(alarm?6.1f:5.3f);
    }
-   goal(Flee,o.x+leg*cos1(a)+s.spaceX,o.y+leg*sin1(a)+s.spaceY,run*(.62f+.38f*o.stamina),air?5.2f+.45f*bold:alarm?(s.hunted?3.4f:1.45f)+.45f*bold:1.04f);
+   goal(Flee,o.x+leg*cos1(a)+s.spaceX,o.y+leg*sin1(a)+s.spaceY,run*(.62f+.38f*o.stamina),air?5.2f+.45f*bold:alarm?(s.hunted?3.4f:1.45f*s.bolt)+.45f*bold:1.04f);
    if(s.hunted){o.avoidUntil=T+9+11*bold;o.settled=o.settled&&dist(o.bedX-s.tx,o.bedY-s.ty)>14;o.sips=0;}
    o.safe=T+4.6f+bold*2;
   }
@@ -616,6 +633,11 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
   float sprint=mx(run,lives::dash[t]>0?lives::dash[t]:t==110?12.f:0.f);
   goal(rush?Chase:Stalk,p.x+lead*p.dx,p.y+lead*p.dy,rush?sprint*(.48f+.52f*o.stamina):stroll*.87f,.45f);
   if(rush)o.next=T+.095f;
+ }else if(tracking&&T>=o.winded&&dist(o.scentX-o.x,o.scentY-o.y)>14&&o.stuck<.3f){
+  if(!waiting||range<1.5f||o.action!=Roam){
+   const float a=angleOf(o.scentY-o.y,o.scentX-o.x)+.5f*(random(o)-.5f),leg=mn(18,dist(o.scentX-o.x,o.scentY-o.y));
+   goal(Roam,o.x+leg*cos1(a),o.y+leg*sin1(a),stroll*1.5f,9);
+  }
  }else if(o.action==Watch&&waiting){
  }else if(s.friends&&dist(s.avgX,s.avgY)>regroupRange(all[t].form,young,k)){
   goal(Regroup,o.x+.78f*s.avgX+s.flowX,o.y+.78f*s.avgY+s.flowY,stroll*1.86f,1.3f);
@@ -1032,8 +1054,9 @@ void advanceGuests(){
   float age=succession::phase(regions::day,all[p.t].lifeYears*succession::year)+rand1(p.id^populationSeed);
   age-=fl(age);
   if(away::returning(o,p.id)&&!away::resume(o,p.t,p.k,r,p.x,p.y,p.yaw,0,true))o.stamp=T-4;
-  advance(o,p.id,p.t,site,p.k,p.x,p.y,p.yaw,r,age<.38f,true,0,true);
-  o.cycle=age;o.young=age<.38f;
+  const bool young=sexes::of(p.id,p.t,p.k).young();
+  advance(o,p.id,p.t,site,p.k,p.x,p.y,p.yaw,r,young,true,0,true);
+  o.cycle=age;o.young=young;
  }
  nGuests=0;
 }

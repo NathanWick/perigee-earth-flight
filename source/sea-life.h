@@ -217,4 +217,4 @@ if(f==snake||f==cobra||t==46||t==47){
  }
  bonds::band(head-axisX*.1f,head,.12f*k,k,.25f);return;
 }
-if(f<=whale){anatomy::swim(t,k,phase,d,c,m);return;}
+if(f<=whale){anatomy::swim(t,k,phase,d,c,m,t==48?self.male()?.9f+.75f*self.grown:.85f:1);return;}

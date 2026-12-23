@@ -65,10 +65,13 @@ if(f==crab||(f>=bee&&f<=snail)){
   }
   if(t==87)ball(.016f,0,.557f,.067f,.066f,.048f,ink);
   if(t==88){
+   // Only the male carries the pincer.
+   if(self.male()){
    V horn=pos(.661f,0,.663f);
    tube(pos(.094f,0,.37f),horn,.099f,.037f,ink);
    tube(horn,pos(.92f,0,.551f),.042f,0,ink);
    tube(pos(.266f,0,.291f),pos(.816f,0,.484f),.056f,.006f,ink);
+   }
   }
  }else if(f==mantis){
   ball(-.214f,0,.282f,.437f,.146f,.146f,c);
