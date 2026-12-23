@@ -755,6 +755,7 @@ const giants=(()=>{
   huntView(on)
   c[252]=c[253]=0
   tailHint=null
+  layer.classList.toggle('sighting',!!(on&&scope))
   layer.hidden=true;alert.hidden=palm.hidden=route.hidden=cannon.hidden=true
   if(p.body!==(globalThis.groundId||0)||p.h>10500)return
   populate(x,y,t)
@@ -791,7 +792,7 @@ const giants=(()=>{
   }else if(on){
    const touch=typeof mobileDisplay!=='undefined'&&mobileDisplay
    const hunting=near.some(o=>o.hp&&o.d<reach)
-   layer.hidden=!touch&&!scope&&!hunting
+   layer.hidden=!touch&&!hunting
    $('findGiant').hidden=!!touch&&!hunting
    $('rifleScope').hidden=false;$('findGiant').textContent='Locate'
   }
@@ -914,16 +915,19 @@ const giants=(()=>{
    ctx.stroke();ctx.rotate(Math.PI/2)
   }
   ctx.fillStyle='#ff4e28';ctx.beginPath();ctx.arc(0,0,2*dpr,0,TAU);ctx.fill()
-  ctx.shadowBlur=0;ctx.font=12*dpr+'px Mono';ctx.fillStyle='#e4fcfa';ctx.textAlign='center'
-  ctx.fillText('LONGSHOT   /   '+(sight?.power||6)+'×',0,-R*.81)
+  ctx.shadowBlur=0
   if(sight){
-   const {range:far,name}=sight.range(),mark=(text,x,y,color='#e4fcfa')=>{
-    ctx.lineWidth=3*dpr;ctx.strokeStyle='#06121acc';ctx.strokeText(text,x,y);ctx.fillStyle=color;ctx.fillText(text,x,y)
+   const {range:far,name}=sight.range(),mark=(text,x,y,size,color='#e4fcfa')=>{
+    ctx.font=size*dpr+'px Mono';ctx.lineWidth=3*dpr;ctx.strokeStyle='#06121acc';ctx.strokeText(text,x,y);ctx.fillStyle=color;ctx.fillText(text,x,y)
    }
-   mark(far?Math.round(far)+' m'+(name?'  ·  '+name:''):'—  m',0,-R*.7,name?'#9dffe6':'#e4fcfa')
-   if(sight.note)mark(sight.note,0,-R*.59,'#ffe08a')
-   ctx.textAlign='left';ctx.font=10*dpr+'px Mono'
-   for(const {r,y} of posts)mark(String(r),R*.045,y+3.5*dpr)
+   // Clear of the post, below the tool badge and above the belt.
+   ctx.lineJoin='round';ctx.textAlign='right'
+   mark(sight.power+'×',-R*.07,-R*.56,12)
+   mark(far?Math.round(far)+' m':'— m',-R*.07,-R*.45,16,name?'#9dffe6':'#e4fcfa')
+   ctx.textAlign='left'
+   if(name)mark(name,R*.07,-R*.45,14,'#9dffe6')
+   if(sight.note)mark(sight.note,R*.07,-R*.56,12,'#ffe08a')
+   for(const {r,y} of posts)mark(String(r),R*.045,y+3.5*dpr,10)
   }
   if(t-fireAt<.18){ctx.fillStyle='rgba(255,204,116,'+(.4*smooth(.18,0,t-fireAt))+')';ctx.fillRect(-W,-H,2*W,2*H)}
   ctx.restore()

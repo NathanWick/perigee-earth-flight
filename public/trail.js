@@ -1017,7 +1017,7 @@ const trail=(()=>{
   if(state.hand===1)return ['Sword','Strike','RT',use,'Heavy sweep','Hold RT','Hold click']
   if(state.hand===2)return ['Water tin · '+(state.full?'12 L':'Empty'),state.full?'Pour':'Fill at water','RT',use]
   if(state.hand===3||state.hand===7)return ['Torch',state.hand===7?sling?'Sling · aim high':'Place':ignite?'Ignite':'Toggle light','RT',use,'Change mode','LT','4']
-  if(state.hand===4)return ['Rifle','Aim','Hold LT','RMB / C','Fire','RT','Click',...(s.scoped?['Zoom','↑ / ↓','Wheel / + −']:[]),'Check / locate','R3','Shift + I']
+  if(state.hand===4)return ['Rifle','Aim','Hold LT','RMB / C','Fire','RT','Click','Zoom while aiming','↑ / ↓','Wheel / + −','Check / locate','R3','Shift + I']
   if(state.hand===5)return ['Pickaxe','Mine','Hold RT','Hold click']
   if(state.hand===6||state.hand===8){
    const beam=state.hand===8,mode=beam?['Clear','Dig','Trench','Fill'][beamMode]:spadeModes[spade]

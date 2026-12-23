@@ -71,8 +71,14 @@ for(const [x,y] of [[0,0],[9000,14000],[0,-3600]]){
  }
  if(!best){console.log('No open line at',x,y);continue}
  checked++
- const drawn=m.triangles()
- assert(m.huntReach()>300)
+ assert(m.huntReach()>280)
+ // The sight shows the finished animal, not the far shape of a dozen faces.
+ const span=()=>{const a=m.prepareFrame(1920,1080,2,0);return m.visualPass(1)-a}
+ zoom=16;frame(x,y,1e-4);const close=span()
+ m.huntRange(0);frame(x,y,1e-4);const plain=span()
+ m.huntRange(1500);for(let j=0;j<6;j++)frame(x,y)
+ assert(close>plain+1000,'no finished animals at range: '+close+' against '+plain)
+ best=trail.readAnimals(best.id)[0];assert(best,'the target left the list')
  // The round goes under without the hold, and home with it.
  const d=where(best)
  s.tilt=-Math.atan2(best.z-c[21]-1.72,d)-Math.atan(marksman.hold(d))

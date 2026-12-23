@@ -6,21 +6,20 @@ constexpr int surveyRadius=360,routeMargin=45;
 // the player stays as it is, so distant herds cost a wedge and not a disc.
 // A crowded reserve draws in the far end a little at a time, so the herds in
 // front stay whole and the frame stays short. Open country gets it all.
-float sightAsked,sightReach,crowd=1,crowdClock;
+float sightAsked,crowd=.5f,crowdClock;
 API(huntRange) void huntRange(float metres){
  sightAsked=metres>0?mn(1600,metres):0;
- if(!sightAsked)crowd=1;
+ if(!sightAsked)crowd=.5f;
  sightReach=sightAsked*crowd;
 }
 API(huntReach) float huntReach(){return sightReach;}
 void settle(int vertices,int targets){
  const float dt=T-crowdClock;crowdClock=T;
  if(!sightAsked||dt<=0||dt>1)return;
- const float load=mx(vertices/100000.f,targets/800.f);
- if(load>1||load<.7f)crowd=mn(1,mx(.4f,crowd*(1+mn(2.5f*dt,.2f)*mx(-1,mn(.35f,.85f/mx(.1f,load)-1)))));
+ const float load=mx(vertices/120000.f,targets/800.f);
+ if(load>1||load<.7f)crowd=mn(1,mx(.35f,crowd*(1+mn(6*dt,.25f)*mx(-1,mn(.35f,.85f/mx(.1f,load)-1)))));
  sightReach=sightAsked*crowd;
 }
-bool hunting(){return sightReach>0&&!surveyView;}
 float localReach(){return surveyView?surveyRadius:bonds::wide()?275:235;}
 float reach(){return hunting()?mx(localReach(),sightReach):localReach();}
 // Does a circle on the map meet the view? Allow for relief above and below
@@ -38,8 +37,12 @@ bool searched(float x,float y,float pad=0){
  if(d2<=sq(localReach()+routeMargin+pad))return true;
  return hunting()&&d2<=sq(sightReach+routeMargin+pad)&&ahead(dx,dy,routeMargin+pad);
 }
+// How large an animal looks through this lens, in pixels of a 1080-line
+// view. The drawing resolution moves with the frame rate and must not
+// decide who is worth drawing.
+float apparent(float k){return 1.5f*k*540/viewScale;}
 // Too small to make out, so not worth a route or a target.
-bool noticeable(float k,float d2){return sq(1.5f*k*fov)>12*d2;}
+bool noticeable(float k,float d2){return sq(apparent(k))>12*d2;}
 float ceiling(){return surveyView?680:420;}
 API(animalReach) float animalReach(){return reach();}
 API(animalCeiling) float animalCeiling(){return ceiling();}
@@ -54,10 +57,9 @@ V coat(int t){
  return rgb(t==26?0xdce6f5:colors[t]);
 }
 // Through a sight, keep the real animal for as long as it covers more than
-// a few pixels. A small screen or a weak zoom gives way to the shape sooner.
-// Extra pixels on a dense display add sharpness, not more animals.
+// a few pixels. A weak zoom gives way to the shape sooner.
 float sighted(float end,float k){
- return hunting()?mx(end,mn(sightReach,1.5f*k*mn(fov,540/viewScale)/10)):end;
+ return hunting()?mx(end,mn(sightReach,apparent(k)/8)):end;
 }
 // The far shape has taken over from every skin past this distance.
 float skinRange(){

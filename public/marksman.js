@@ -5,7 +5,7 @@ const marksman=globalThis.marksman=(()=>{
  const MUZZLE=700,DRAG=.00045,ZERO=100,STEP=1/120,REACH=1600
  // The opening stretch resolves with the trigger, so a close shot is instant.
  const OPENING=.08
- const powers=[4,6,10,16],rounds=[],marks=[]
+ const powers=[4,6,10,16,25],rounds=[],marks=[]
  let power=1,shift={from:6,at:-1e4},owner,last=0,note=null
  let kick=null,aim=1,sight={range:0},sightAt=-1
  try{aim=Math.max(.5,Math.min(2.5,Number(localStorage.getItem('nmc.rifleAim'))/100||1))}catch{}
@@ -85,7 +85,7 @@ const marksman=globalThis.marksman=(()=>{
  function recoil(){
   const zoom=s.scoped?magnification():1,steady=1-.4*Math.min(1,(s.crouch||0)/.6)
   const calm=typeof motionFx!=='undefined'&&motionFx.steady?.4:1
-  const size=.034*zoom**-.55*steady*calm
+  const size=.034*zoom**-.7*steady*calm
   kick={size,side:size*.32*(Math.random()*2-1),time:s.time,done:0,owner:s}
  }
  function settle(){
