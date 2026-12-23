@@ -1707,6 +1707,8 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false
  const float u=x-modelTile.x,v=y-modelTile.y;
  if(grove::bend)grove::pivot=grove::pivot+(rig.oldTile-modelTile);
  if(!bake&&!stump&&(regions::cover(x,y)==2||succession::snag(id,x,y))){
+  // The previous tree's haze must not bleach this one.
+  fade=fog(d);
   V a={u,v,z},b=a+V{0,0,.62f*ht};
   rod(a,b,.029f*ht,.009f*ht,rgb(0x352723),8);
   for(int j=0;j<4;j++){
@@ -2066,6 +2068,7 @@ bool grassGround(float x,float y){
   if(strata::cut(x,y)||hollows::near(x,y)&&rockCover(x,y)<=0)return false;
   return true;
 }
+#include "wildfire.h"
 // Keep a small set of actual rendered grass and flower clumps to accompany
 // nearby tree and shrub sites in the hoe overlay. No second scatter pass.
 namespace woodland {
@@ -2720,7 +2723,7 @@ bool crewRig(int i,float x,float y,float z,const float *q,const float *kit,float
  pilot[5]=s.phase;pilot[6]=speed;pilot[11]=turn-TAU*fl(turn/TAU+.5f);
  int armor=kit[1],tool=kit[0];
  const int outfit=grove::styleIndex(armor>>3);
- pilot[40]=outfit&&outfit<11?outfit:11;pilot[33]=.42f*brace;
+ pilot[40]=(outfit&&outfit<11?outfit:11)+kit[1]-armor;pilot[33]=.42f*brace;
  const equipment::Finish copper={0xc98a4a,0x7a4224,1};
  if(armor&1)equipment::kit[equipment::Head]=copper;
  if(armor&2)equipment::kit[equipment::Torso]=copper;
@@ -2784,6 +2787,7 @@ void explorers(){
   if(style){auto skin=grove::livery(style);suit=rgb(skin.shell);blue=rgb(skin.cloth);boot=rgb(skin.sole);}
   float brace=catchStep(0xf2010000u+i,x,y,z,1,d);
   if(d<(params[144]==2?15:34)*detailScale&&count<vertexLimit-62000){crewRig(i,x,y,z,q,kit,brace);continue;}
+  portrait::Restore own(grove::pilot[40]);grove::pilot[40]=kit[1];
   if(armor&2)blue=rgb(0xbd722c);
   if(armor&4)boot=rgb(0x865136);
   float swingTool=kit[2];
@@ -2823,9 +2827,10 @@ void explorers(){
   auto face=person;
   if(style){
    auto &skin=grove::outfit::looks[style];
-   face.skin=skin.skin;face.hair=skin.hair;face.hat=grove::people::Bare;face.beard=0;
+   face.hair=skin.hair;face.hat=grove::people::Bare;face.beard=0;
    if(d<65)grove::gear(style,pos(0,0,1.66f),axisX,axisY*-1,axisZ,pos(-.23f,0,1.66f),swing);
   }
+  face.skin=grove::skinTone(style,kit[1]);
   if(armor&1)oval(pos(0,0,1.64f),{.215f,.210f,.225f},rgb(0xc49458),9);
   else grove::people::head(face,{pos(0,0,1.655f),axisY*-1,axisX,axisZ,1.13f},axisX,0,.5f,0,0);
  }
@@ -3591,7 +3596,7 @@ API(visualPass) int visualPass(int id){
   case 1: if(h<210||wildlifeView::enabled()){Supple rig;fauna();}break;
   case 2: commons::moving();crossing::draw();{Supple rig;if(params[247])outposts::render();explorers();}dragon::draw();break;
   case 3: titanBegin=count;if(params[252]||params[253]){Supple rig;summits::draw();}titanEnd=count;break;
-  case 4: hollows::draw();rubble();seismic::render();spectacle::draw();break;
+  case 4: hollows::draw();rubble();seismic::render();spectacle::draw();wildfire::draw();break;
   case 5: if(h<=1200&&params[134]==6)weather::cyclone();break;
   case 6: if(h<=1200&&params[134]==5)weather::haboob();break;
   case 7: if(h<=1200){

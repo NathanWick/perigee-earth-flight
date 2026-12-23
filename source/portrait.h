@@ -33,7 +33,7 @@ template<class T>struct Restore {
  Restore(T &r):ref(r){memcpy(&before,&r,sizeof(T));}
  ~Restore(){memcpy(&ref,&before,sizeof(T));}
 };
-API(gearPortrait) U* portraitImage(int style,int hand,float time,float angle){
+API(gearPortrait) U* portraitImage(float style,int hand,float time,float angle){
  using grove::pilot;
  Restore a(pilot);Restore b(params);Restore c(lamps::source);Restore d(portable::task[0]);
  Restore e(eye),f(right),g(up),i(front),j(sun),k(cameraTail),l(modelTail),m(origin),n(axisX),o(axisY),p(axisZ);

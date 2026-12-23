@@ -155,6 +155,17 @@ globalThis.worlds=(()=>{
   apply(lastSolo||vault.current);lastSolo=null
   displays()
  }
+ // Finish every save, this device first, then close the world so that
+ // nothing writes to it again while the page reloads.
+ async function settle(){
+  if(busy||switching)throw Error('The game is busy with another world.')
+  if(solo()){
+   const pending=save()
+   switching=true
+   try{await pending}catch(e){switching=false;throw e}
+  }
+  await globalThis.account?.finish()
+ }
  const actions=['saveWorld','freshWorld','copyWorld','renameWorld','importWorld','exportWorld','worldConfirm']
  let others=new Map(),deleting
  async function show(){
@@ -313,5 +324,5 @@ globalThis.worlds=(()=>{
   if(data[2]==='god')godMode.enter()
   if(data[2]==='exit')surfaceMode()
  }
- return {traveller,belongings,keep:()=>solo()?save():Promise.resolve(),askDelete,changeBody,onArrival,waterSnapshot,resumeWater,show:()=>show().catch(report),restore,pauseSolo,resumeSolo,auto,visitSandbox}
+ return {settle,traveller,belongings,keep:()=>solo()?save():Promise.resolve(),askDelete,changeBody,onArrival,waterSnapshot,resumeWater,show:()=>show().catch(report),restore,pauseSolo,resumeSolo,auto,visitSandbox}
 })()
