@@ -466,12 +466,15 @@ const playMenu=(()=>{
    const event=!eventWatch.barred&&globalThis.worldEvents?.activity,source=alpine.waterSources?.(s)
    // Keep its clock running while the box shows it.
    if(source)eventWatch.since(source.split(' · ')[0])
+   // The diagnostics tool has the full card of the event next to you.
+   const told=globalThis.fieldPhone?.telling||''
    if(!listed){
     if(event&&!weather.startsWith(event)){labels.push(event);times.set(event,worldEvents.timing)}
-    if(globalThis.wildfire?.burning&&event!=='Fire'){labels.push('Fire');times.set('Fire',wildfire.timing)}
+    if(globalThis.wildfire?.burning&&event!=='Fire'&&told!=='fire'){labels.push('Fire');times.set('Fire',wildfire.timing)}
     // A named water event already says what the water is doing.
     const work=alpine.hydro()?.waterSignals?.()||0
-    if(source)labels.push(source)
+    if(told.startsWith('water')){}
+    else if(source)labels.push(source)
     else if(work&8)labels.push('Flood leveling')
     else if(work&3)labels.push(work&2?'River flow':'Water leveling')
     else if(work&4)labels.push('Tunnel flow')

@@ -74,7 +74,7 @@ globalThis.wildfire=(()=>{
    drop(least)
   }
   const f={id:++serial,x,y,power,reach:options.reach||reaches[power],size:options.size||8,speed:options.speed||1,
-   cast:options.cast||0,name:options.name||'Fire',cells:new Map(),live:[],embers:[],pending:[],edits:[],
+   cast:options.cast||0,name:options.name||'Fire',cause:options.cause||'',cells:new Map(),live:[],embers:[],pending:[],edits:[],
    span:0,burnt:0,since:0,wait:batchEvery,smoked:0,alarm:0,began:clock,limit:options.limit||1400}
   const spot=options.spot??Math.max(0,(power-1)*4)
   const n=spot<0?-1:Math.ceil(spot/f.size)
@@ -355,14 +355,19 @@ globalThis.wildfire=(()=>{
  }
  // A fire ends once nothing left in reach can burn. The youngest flame
  // still has to finish, so that is the least it can last.
+ const lasts=f=>f.live.reduce((n,c)=>Math.max(n,(c.life-c.age)/f.speed/(f.rained?f.drowned?1.6:3:1)),0)
  function timing(){
   if(!fires.length)return null
-  const lasts=f=>f.live.reduce((n,c)=>Math.max(n,(c.life-c.age)/f.speed/(f.rained?f.drowned?1.6:3:1)),0)
   return {gone:clock-Math.min(...fires.map(f=>f.began)),left:Math.max(0,...fires.map(lasts)),least:true}
+ }
+ // One line for each fire, for the event cards.
+ function report(){
+  return fires.map(f=>({id:f.id,name:f.name,cast:f.cast,cause:f.cause,burning:f.live.length,rained:f.rained,x:f.x,y:f.y,r:f.span,
+   age:(clock-f.began)/f.speed,left:Math.max(0,lasts(f)),wind:wind(f.x,f.y)}))
  }
  const count=()=>fires.reduce((n,f)=>n+f.live.length,0)
  ;(globalThis.eventSources??=[]).push({id:'wildfire',name:'Fire',active:()=>count()>0,
   detail:()=>count()+' burning',timing,hold(on){held=!!on;carry=0}})
- return {ignite,blast,douse,step,layer,lights,loudness,heatAt,get active(){return fires.length>0},get fires(){return fires},
+ return {ignite,blast,douse,report,step,layer,lights,loudness,heatAt,get active(){return fires.length>0},get fires(){return fires},
   get burning(){return count()},get timing(){return timing()},get held(){return held}}
 })()

@@ -177,7 +177,9 @@ const buggy=(()=>{
    const spec=specs[q.rover.kind]
    if(!spec||q.rover.sub)continue
    const [x,y]=alpine.local(q),w=globalThis.shockwave.crossed(x,y,q.jump||0)
-   if(w)shove(q,w.nx,w.ny,Math.min(13*spec.mass,1.3*w.wind*w.wind*w.time),x,y,q.rover.z+1.1,.5)
+   if(!w)continue
+   shove(q,w.nx,w.ny,Math.min(13*spec.mass,1.3*w.wind*w.wind*w.time),x,y,q.rover.z+1.1,.5)
+   q.v=Math.hypot(q.east,q.north) // A driven one at rest would hold its brakes.
   }
  }
  function displayFleet(m,x,y){

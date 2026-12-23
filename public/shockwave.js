@@ -7,7 +7,7 @@
 globalThis.shockwave=(()=>{
  const speed=343,slots=8,farthest=12000,linger=45
  const waves=[]
- let held=false,view=null,sent=0,struck=null
+ let view=null,sent=0,struck=null
  const engine=()=>typeof alpine!=='undefined'?alpine.hydro():null
  const sat=v=>Math.min(1,Math.max(0,v))
  // Peak wind in m/s at a distance. Large bursts reach farther in proportion,
@@ -39,7 +39,8 @@ globalThis.shockwave=(()=>{
  }
  function clear(){waves.length=0;struck=null;if(sent)publish()}
  function step(q,dt,jump=false){
-  if(!waves.length||held)return
+  // The wind belongs to its strike, so pausing strikes holds it too.
+  if(!waves.length||globalThis.eventWatch?.held?.('strikes'))return
   if(jump||q.trip||(q.body||0)!==(globalThis.groundId||0))return clear()
   for(const w of waves){w.before=w.age;w.age+=dt*w.rate}
   for(let i=waves.length;i--;)if(waves[i].age>reach(waves[i].r)/speed+linger)waves.splice(i,1)
@@ -82,10 +83,5 @@ globalThis.shockwave=(()=>{
   }
   return out.sort((a,b)=>b[0]-a[0]).slice(0,most).map(e=>e[1])
  }
- ;(globalThis.eventSources??=[]).push({id:'blastwind',name:'Blast wind',active:()=>waves.some(w=>w.age<reach(w.r)/speed),
-  timing:()=>{
-   const live=waves.filter(w=>w.age<reach(w.r)/speed)
-   return live.length?{gone:Math.max(...live.map(w=>w.age/w.rate)),left:Math.max(...live.map(w=>(reach(w.r)/speed-w.age)/w.rate))}:null
-  },hold(on){held=!!on}})
  return {add,step,clear,crossed,take,near,bends,peak,push,reach,speed,linger,get active(){return waves.length>0},get waves(){return waves}}
 })()

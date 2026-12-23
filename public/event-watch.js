@@ -162,6 +162,7 @@ globalThis.eventWatch=(()=>{
   world=place
   const gap=last===undefined?0:t-last
   last=t
+  globalThis.eventAtlas?.tick(t)
   if(gap>0&&gap<1000){
    recent.ms+=cpu;recent.frames++;recent.worst=Math.max(recent.worst,cpu)
    if(t-recent.start>=1000){work=recent.ms/recent.frames;worst=recent.worst;recent={...sum(),start:t}}
@@ -214,11 +215,11 @@ globalThis.eventWatch=(()=>{
  let direct=false,timer
  function button(e){
   const b=document.createElement('button'),name=document.createElement('strong'),note=document.createElement('span')
-  const off=held.has(e.id),r=results.get(e.id)
+  const off=held.has(e.id),r=results.get(e.id),hit=globalThis.eventAtlas?.impact(e)
   b.type='button';b.dataset.event=e.id
   b.setAttribute('role','switch');b.setAttribute('aria-checked',String(!off))
   name.textContent=e.name
-  note.textContent=(off?'Paused':'Running')+(off?'':' · '+described(e))+(r?' · '+cost(r):'')
+  note.textContent=(off?'Paused':'Running')+(off?'':' · '+described(e))+(off||r||!hit?'':' · Impact '+hit.score+' · '+hit.ms.toFixed(1)+' ms a frame')+(r?' · '+cost(r):'')
   b.append(name,note)
   b.onclick=()=>{cancel();set(e.id,!held.has(e.id));list(e.id)}
   return b
@@ -269,6 +270,6 @@ globalThis.eventWatch=(()=>{
    e.preventDefault();e.stopImmediatePropagation();toggle()
   },true)
  }
- return {span,since,add,set,release,find,cancel,sample,listed,show,open,toggle,held:id=>held.has(id),
+ return {clock,span,since,add,set,release,find,cancel,sample,listed,show,open,toggle,held:id=>held.has(id),
  get barred(){return barred()},get shown(){return !!strip&&!strip.hidden&&!strip.hasAttribute('data-crowded')},get direct(){return direct},get testing(){return !!test},get results(){return results},get summary(){return summary}}
 })()
