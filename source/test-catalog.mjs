@@ -11,6 +11,7 @@ class Element {
  append(e){this.children.push(e)}
  replaceChildren(...items){this.children=items}
  focus(){this.onfocus?.()}
+ addEventListener(){}
  showModal(){this.open=true}
  close(){this.open=false}
 }
@@ -105,16 +106,16 @@ const sim=Function('itemDial','$','window','document',[
  slice(flight,'function menu(v,help=', 'function manual('),
  `board(s);s.landed=false;setGeo(s,.3,.3,0,450)
  s.v=42;s.vel=mul(s.nose,42)
- return {s,menu,toggleSettings,toggleMenu,setPanel(v){panel=v},playMenu,cabin:shipCabin,get paused(){return paused},
+ return {s,menu,toggleMenu,setPanel(v){panel=v},playMenu,cabin:shipCabin,get paused(){return paused},
  advance(dt){tick(lastTime+dt);return [s.time,s.lat,water]}}`
 ].join('\n'))(dial,get,{addEventListener(){}},document)
 for(const inside of [false,true]){
  if(inside)sim.cabin.toggle()
  const start=sim.advance(100)
- sim.toggleSettings()
- assert.equal(sim.playMenu.current,'optionsPage')
+ sim.toggleMenu()
+ assert.equal(sim.playMenu.current,'')
  assert.deepEqual(sim.advance(5000),start)
- sim.toggleSettings()
+ sim.toggleMenu()
  assert.equal(sim.cabin.active,inside)
  assert.equal(sim.s.walk,false)
  const after=sim.advance(100)
@@ -128,10 +129,10 @@ assert.equal(name(),'Pickaxe')
 const before=sim.advance(100)
 const moving=sim.advance(100)
 assert(moving.every((n,i)=>n>before[i]),'time, ship and water advance during selection')
-sim.toggleSettings()
+sim.toggleMenu()
 assert(!dial.active&&sim.paused)
 assert.deepEqual(sim.advance(8000),moving)
-sim.toggleSettings()
+sim.toggleMenu()
 assert(dial.active&&!sim.paused&&sim.cabin.active)
 assert.equal(name(),'Pickaxe')
 assert.equal(sim.playMenu.current,'worldTools')
@@ -139,28 +140,27 @@ step(1);step(1)
 assert(!dial.active&&sim.paused,'back to a non-wheel page restores its pause')
 assert.deepEqual(sim.advance(1000),moving)
 
-// Start opens the main menu in play and leaves it from any wheel inside it.
+// Start returns to the top of the menu from a wheel inside it, then resumes.
 dial.show({...root,at:0})
+sim.playMenu.rooted=true
 sim.toggleMenu()
-assert(!dial.active&&!sim.paused&&!get('menu').open,'Start leaves a menu wheel and resumes')
-sim.toggleMenu()
-assert(sim.paused&&get('menu').open)
+assert(!dial.active&&sim.paused&&get('menu').open,'Start leaves a menu wheel for the top of the menu')
 assert.equal(sim.playMenu.current,'')
 sim.toggleMenu()
 assert(!sim.paused&&!get('menu').open)
-// A wheel opened during play and the map keep their place under Settings.
+// A wheel opened during play and the map keep their place under the main menu.
 dial.show({...root,at:0})
 sim.toggleMenu()
-assert.equal(sim.playMenu.current,'optionsPage')
+assert.equal(sim.playMenu.current,'')
 assert(!dial.active&&sim.paused)
 sim.toggleMenu()
 assert(dial.active&&!sim.paused)
 dial.suspend()
 sim.setPanel('chartPanel')
 sim.toggleMenu()
-assert.equal(sim.playMenu.current,'optionsPage')
+assert.equal(sim.playMenu.current,'')
 sim.toggleMenu()
 assert(!sim.paused)
 sim.setPanel('')
-console.log('Start opens the main menu, or Settings over a wheel or the map.')
+console.log('Start opens the main menu over play, a wheel and the map, then restores each one.')
 console.log('Settings freezes the pilot, cabin and water. Nested wheels run live and retain selection.')
