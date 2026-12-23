@@ -74,7 +74,7 @@ const pad=(()=>{
   }
   return {x,y,look,pitch,lift:buildTap.climbing?1:0,boost:running,quick:false}
  }
- let utilityTap=false,shapeTap=false,copyHold=null
+ let utilityTap=false,shapeTap=false,copyHold=null,sizeHold=null
  let divePress=null,diving=false
  let running=false,owner=null,travelMode='',raking=false,rotating=false,lastPoll=0,airButton=null
  function releaseTrigger(released=false){globalThis.garden?.release?.('pad');if(typeof trail!=='undefined')trail.stopBeam?.('pad',released);if(typeof fieldcraft!=='undefined')fieldcraft.releaseAxe?.('pad')}
@@ -1032,6 +1032,13 @@ const pad=(()=>{
      return motion
     }
     if(!placing||!(s.wings||s.swim))airButton=null
+    // Holding the D-pad runs through the brush sizes. Aim, movement and a
+    // cut in progress carry on meanwhile.
+    if(sizeHold&&(placing||!btn[sizeHold.button]||pressed.some(Boolean)))sizeHold=null
+    if(sizeHold&&now>=sizeHold.at){
+     sizeHold.at=now+88
+     if(!trail.resizeShovel?.(sizeHold.button===12?1:-1))sizeHold=null
+    }
     if(placing){
      if(btn[2]&&(pressed[14]||pressed[15])&&kit.cycleSnap?.(pressed[14]?-1:1))return motion
      if(rotate&&pressed[10]){
@@ -1101,6 +1108,7 @@ const pad=(()=>{
      companions.pointer({button:0,pointerType:'gamepad',clientX:innerWidth/2,clientY:innerHeight/2,preventDefault(){}})
      companions.arm(false);return motion
     }else if((pressed[12]||pressed[13])&&typeof trail!=='undefined'&&trail.resizeShovel?.(pressed[12]?1:-1)){
+     sizeHold={button:pressed[12]?12:13,at:now+330}
      return motion
     }else if(pressed[3]){
      // A move request is independent of the tool in hand. It never

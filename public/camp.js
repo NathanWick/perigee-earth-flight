@@ -5901,7 +5901,7 @@ const fieldcraft=(()=>{
  // Clear takes one object, or everything within a radius of the aim
  // point. A joint pin always acts on its own joint, whatever the range.
  // A shared world takes one network packet's worth of edits at a time.
- const eraseSizes=[0,1,2,4,7,10],eraseLimit=()=>scope()?24:240
+ const eraseSizes=[0,1,2,3,4,5,6,7,8,10],eraseLimit=()=>scope()?24:240
  let eraseSize=0,areaStroke=null,areaAt=-10,stockCache
  const clearing=()=>typeof trail!=='undefined'&&trail.beamMode==='Clear'
  function sizeEraser(d){
