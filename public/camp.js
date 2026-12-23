@@ -696,7 +696,7 @@ const fieldcraft=(()=>{
  // 61 stores the hinge, species seed and heading. 62 advances one cut.
  // 63 stores a structural member in absolute centimetres.
  const fallen=new Map(),beams=new Map(),landing=new Map()
- const rafts=typeof createRafts==='function'?createRafts(()=>m,scope,t=>forge.campEdit(...t.ids,shop.payload(t,14),234),woodIndex):null
+ const rafts=typeof createRafts==='function'?createRafts(()=>m,scope,t=>forge.campEdit(...t.ids,shop.payload(t,14),234),woodIndex,geo):null
  window.addEventListener('pagehide',()=>{dynamics?.flush(true);if(!scope())save();rafts?.save()})
  function raftStep(q,dt,ctrl){return rafts?.step(q,dt,ctrl)}
  // 232 consumes one addressed piece. Children receive distinct, replayable
@@ -775,7 +775,7 @@ const fieldcraft=(()=>{
  function modifiers(tool=handTool){
   const t=focus,hit=tree
   if(!shop||!axeOut()||!eligible()||paused||panel||sitting||swing||marked||carrying()||
-     !t||t.stage!==3||hit?.wood!==t||t.board||t.loose||shop.rackState(t))return
+     !t||t.stage!==3||hit?.wood!==t||t.stock||t.board||t.loose||shop.rackState(t))return
   const {cm,half,single}=hit,group=t.group,pose=t.pose,original=shop.pose(t).slice()
   const board=!!original[12],end=cm>t.cm/2?1:0
   const title=woodTools[tool]+' · '+(board?'Plank':'Log')
@@ -5397,7 +5397,7 @@ const fieldcraft=(()=>{
     actions+=button('Slash',(gamepad?pad.legend('LT'):'/')+' · Take','lift',n>0)
     actions+=button('KeyF','Lift')+button('nudge',gamepad?'Nudge':'Shift F · Nudge')
    }else if(active){
-    if(!marked&&!focus.loose&&!focus.board)actions+=button('modify',(gamepad?'':'Q · ')+'Modify · '+woodTools[handTool],['log','saw','plane','log'][handTool])
+    if(!marked&&!focus.loose&&!focus.board&&!focus.stock&&!shop.rackState(focus))actions+=button('modify',(gamepad?'':'Q · ')+'Modify · '+woodTools[handTool],['log','saw','plane','log'][handTool])
     if(!marked&&shop.canMill(focus))actions+=button('KeyG',(gamepad?'':'G · ')+'Woodshop')
     if(focus.group&&!marked){
      html+=row('<small>'+(gamepad?pad.legend('LT move group · X + LT cut/copy'):'/ · Cut or copy')+'</small>'+

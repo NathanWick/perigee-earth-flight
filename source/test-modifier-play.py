@@ -1,5 +1,4 @@
 """Use the timber wheel in an isolated solo game."""
-from math import hypot, radians, tan
 from pathlib import Path
 import sys
 from playwright.sync_api import sync_playwright
@@ -7,7 +6,7 @@ from playwright.sync_api import sync_playwright
 url = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:3000/'
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path='/usr/bin/chromium', args=['--disable-webgl'])
-    page = browser.new_page(viewport={'width': 1120, 'height': 720})
+    page = browser.new_page(viewport={'width': 1120, 'height': 720},has_touch=True)
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
     # Drive frames explicitly to hold the camera steady between actions.
@@ -42,8 +41,8 @@ with sync_playwright() as pw:
     choose('2 planks')
     assert not wheel.is_visible()
     page.evaluate('aimAtWood(-1,.25)')
-    page.locator('#joinTools [data-key=modify]').click(timeout=3000)
-    choose('Saw')
+    page.locator('#joinTools [data-key=modify]').tap(timeout=7000)
+    wheel.get_by_text('Saw',exact=True).first.tap(timeout=7000)
     if len(sys.argv)>2:
         page.screenshot(path=Path(sys.argv[2])/'saw-wheel.png')
     page.keyboard.press('Escape')
@@ -56,5 +55,27 @@ with sync_playwright() as pw:
     page.keyboard.press('Tab')
     assert wheel.is_visible() and not wheel.locator('[data-action^=modify]').count()
     page.keyboard.press('Escape')
+    page.evaluate("""()=>{
+      const game={index:0,id:'Xbox',mapping:'standard',buttons:[],axes:[0,0,0,0]}
+      Object.defineProperty(navigator,'getGamepads',{value:()=>[game]})
+      window.buttons=(...ids)=>{
+       game.buttons=Array.from({length:18},(_,i)=>({pressed:ids.includes(i),value:+ids.includes(i)}))
+       pad.poll(performance.now())
+      }
+      forge.campEdit(0,0,[4,0,380,62,0x863f2a,8000,-32000,620,0,0,0],234)
+      aimAtWood(8,.62)
+      buttons();buttons(11)
+    }""")
+    assert wheel.is_visible() and wheel.get_attribute('data-page')=='modify'
+    page.evaluate('buttons();buttons(1);buttons()')
+    assert not wheel.is_visible()
+    page.keyboard.press('q')
+    choose('Adze')
+    choose('Dugout')
+    page.evaluate('aimAtWood(8,.35)')
+    assert page.evaluate('fieldcraft.target.wood.group.size')==5
+    if len(sys.argv)>2:
+        page.evaluate("s.wings=true;s.jump=2.3;s.tilt=1;draw();draw()")
+        page.screenshot(path=Path(sys.argv[2])/'dugout.png')
     assert not errors,errors
-    print('Keyboard, wheel button, cancel, release to miter and normal Tab passed')
+    print('Keyboard, wheel button, cancel, release to miter, normal Tab, R3, B and dugout passed')

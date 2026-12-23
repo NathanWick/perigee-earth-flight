@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
 import {game,frame,wasm,stems,data,restore,draw} from './timber-fixture.mjs'
 const {geo,hit,rafts}=Function(['joinery','builder','rafts'].map(f=>read('public/'+f+'.js','utf8')).join('\n')+
- ';return {geo:createJoinery(),hit:timberRayHit,rafts:createRafts(()=>({}),()=>true)}')()
+ ';return {geo:createJoinery(),hit:timberRayHit,rafts:createRafts(()=>({}),()=>true,null,undefined,createJoinery())}')()
 function aim(x=0,z=.5){
  game.at(x,-34);game.s.feet=0;game.s.tilt=Math.atan2(1.72-z,2);frame()
  return game.kit.target?.wood
@@ -69,3 +69,18 @@ assert(Math.abs(canoe.reduce((n,t)=>n+t.stockCm,0)-300)<1e-6)
 rafts.launch(canoe,'boat')
 assert(canoe.every(t=>t.rig===canoe[0].rig&&t.rig.ride))
 console.log('Planks, both miters, crosscuts, stale focus, notch and buoyant dugout replayed')
+
+// Replay the whole-tree journal including both words of the forest ID.
+// A stripped redwood yields a usable dugout blank after one crosscut.
+reset()
+assert(game.forge.campEdit(30,-3200,(710021*2048+2046)*1024,61))
+for(let stage=1;stage<=3;stage++)assert(game.forge.campEdit(0,-32,stage,62))
+const redwood=aim(3.6,.62)
+assert.equal(redwood.r,.62)
+assert.equal(redwood.cm,2016)
+pick('Cut here',pick('Saw'))
+const blank=aim(1,.62)
+assert(blank.cm>=240&&blank.cm<=600)
+pick('Dugout',pick('Adze'))
+assert.equal(aim(1,.35).group.size,5)
+console.log('Whole redwood to dugout passed')

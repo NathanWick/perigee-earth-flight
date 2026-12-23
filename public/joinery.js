@@ -1195,12 +1195,19 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
   if(kind!==3||value!==0||p[12]||r<.4||length<2.399||length>6.001)return
   // Each facet fits inside the original circular cross section. End
   // the floor before each raked stem.
-  const w=.78*r,lip=.13*r,low=-.51*r,high=.46*r,run=.58*r
+  const w=.78*r,lip=.13*r,low=-.51*r,high=.46*r,run=.66*r
   const hull=[board(run,length-run,0,low+lip/2,w,lip)]
+  // The sides flare out lengthwise with the 30° rake of the stems.
+  // Use their vertical axis as the miter width so the inside corners
+  // stay closed up to the gunwales when viewed from above.
+  const height=high-low-lip,rake=geo.slope(2),tip=run-height*rake
+  const y=w-lip/2,z=high-height/2
   for(const sign of [-1,1]){
-   hull.push(board(run,length-run,sign*(w-lip/2),(high+low+lip)/2,lip/2,(high-low-lip)/2))
+   const panel=[...point(tip,sign*y,z),...point(length-tip,sign*y,z),height/2,p[7],4,...up,lip/2]
+   hull.push(setEnds(panel,-2,-2))
    const x=sign<0?0:length
-   hull.push([...point(x-sign*run,0,low+lip/2),...point(x-sign*lip,0,high-lip/2),w,p[7],4,...side,lip/2])
+   const stem=h=>point(x-sign*(run-h*rake-lip*Math.cos(Math.PI/6)/2),0,low+lip+h-lip/4)
+   hull.push([...stem(-lip/2),...stem(height),w,p[7],4,...side,lip/2])
   }
   return hull
  }
@@ -1215,7 +1222,7 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
  }
  function canMill(t){
   return t?.stage===3&&!t.group&&!t.rig&&!t.stock&&!t.board&&!t.hull&&!t.loose&&!t.hinge&&
-   t.cm>=10&&t.r>=.045&&!(t.pose?.[12]&&t.pose[13]>=10)&&(!t.placed||t.pose[9]!==-1||!!t.pose[12])
+   t.cm>=10&&t.r>=.045&&!(t.placed&&t.pose[12]&&t.pose[13]>=10)&&(!t.placed||t.pose[9]!==-1||!!t.pose[12])
  }
  function mill(t,tool,option){
   if(!canMill(t)||![0,1,2].includes(tool)||![0,1].includes(option))return

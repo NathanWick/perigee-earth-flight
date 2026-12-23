@@ -1,6 +1,6 @@
 // Rafts use the persistent timber journal. Store each plank in assembly
 // coordinates, so a later lashing still fits after the current moves it.
-function createRafts(mesh,scope,beach,woodIndex=()=>0){
+function createRafts(mesh,scope,beach,woodIndex=()=>0,geo){
  const groups=new Set(),spacing=.735,storage='perigee.raftMotion.v1'
  let sample,elapsed=0,saveTime=0,rider=null,positions={}
  try{positions=JSON.parse((globalThis.worldVault||localStorage).getItem(storage))||{}}catch{}
@@ -46,10 +46,15 @@ function createRafts(mesh,scope,beach,woodIndex=()=>0){
   const parts=new Set()
   let volume=0,base=Infinity,top=-Infinity
   for(const {pose:p,cm} of list){
-   const [x,y,z,u,v,w,r]=p,len=Math.hypot(u-x,v-y,w-z),half=p[12]||r
-   const size=len*(p[12]?4*r*half:Math.PI*r*r)
+   const [x,y,z,u,v,w]=p,len=Math.hypot(u-x,v-y,w-z)
+   // An edge-on plank (e.g. the side of a dugout) displaces water
+   // through its width. Account for the wedges removed at each end.
+   const edge=p[12]&&Math.abs(p[11])>.998
+   const half=edge?p[6]:p[12]||p[6],r=edge?p[12]:p[6]
+   const loss=geo&&p[12]&&p[13]>=10?geo.miters(p).reduce((n,k)=>n+geo.trim(p,k,0),0):0
+   const size=(len-loss)*(p[12]?4*r*half:Math.PI*r*r)
    volume+=size
-   if(!len||Math.abs(w-z)>.035*len||p[12]&&Math.abs(p[11])>.05)continue
+   if(!len||Math.abs(w-z)>.035*len||p[12]&&!edge&&Math.abs(p[11])>.05)continue
    const mid=(z+w)*.5
    parts.add({x:(x+u)/2,y:(y+v)/2,ax:(u-x)/len,ay:(v-y)/len,cm,r,half,mid,size,round:!p[12]})
    base=Math.min(base,mid-half);top=Math.max(top,mid+half)
