@@ -57,6 +57,24 @@ for(const name of powers){
   assert(m[16+14]<-20,name+' stays in front of the eye')
  }
 }
+// The player's own hands, the change and every idle sign keep the same promises.
+const sound=(opts,frames,what)=>{
+ matrices.length=0
+ for(let i=0;i<frames;i++){clock+=1000/60;divine.begin();divine.draw(view,'Dig',.2,opts(i/frames));divine.end()}
+ for(const m of matrices){
+  assert(m.every(Number.isFinite),what+' keeps a finite pose')
+  for(let b=0;b<17;b++)assert(Math.abs(Math.hypot(m[b*16],m[b*16+1],m[b*16+2])-1)<.01,what+' never stretches')
+ }
+}
+for(const flying of [true,false])sound(t=>({form:t,flying}),60,'the change')
+sound(()=>({}),60,'rest')
+for(const name of ['gather','rise','clench','ripple']){divine.omen(name);sound(()=>({}),250,name);assert.equal(divine.sign,'',name+' ends')}
+let seen=false
+for(let i=0;i<1500&&!seen;i++){clock+=1000/60;divine.begin();divine.draw(view,'Dig',0);divine.end();seen=!!divine.sign}
+assert(seen,'idle hands make a sign now and then')
+divine.cast('Dig');assert.equal(divine.sign,'','a power interrupts it')
+sound(()=>({away:true}),60,'leaving');assert(layer.hidden,'hands lower out of view instead of vanishing')
+sound(()=>({}),5,'return');assert(!layer.hidden)
 divine.begin();divine.end();assert(layer.hidden,'an open menu or a journey clears the hands')
 toggle.checked=false;divine.begin();divine.draw(view,'Dig',0);divine.end();assert(layer.hidden,'the setting turns them off')
 toggle.checked=true;toggle.onchange();assert.equal(stored['perigee.hands'],'on')

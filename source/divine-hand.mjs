@@ -99,6 +99,7 @@ function finger(p,b,i){
   }
   d=smin(d,e,.35)
  })
+ d=smin(d,talon(p,b,i),.1)
  for(const k of [1,2]){
   const s=b[k],w=s.r[0]
   d=smin(d,cone(p,add(add(s.at,s.up,w*.16),s.side,-w*.22),add(add(s.at,s.up,w*.16),s.side,w*.22),w*.95,w*.95),.3)
@@ -112,6 +113,13 @@ function nail(p,b,i){
  const w=r*(i===4?.86:.8),a=s.length*.34,z=s.length+r*.62,m=(a+z)/2,t=(z-a)/2
  const x=Math.abs(l)-w+.32,y=Math.abs(u-m)-t+.32
  return clamp(.32-Math.hypot(Math.max(x,0),Math.max(y,0))-Math.min(Math.max(x,y),0),-.5,.5)
+}
+// A god's nail outgrows the fingertip into a curved, tapering talon.
+function talon(p,b,i){
+ const s=b[2],q=sub(p,s.at),r=s.r[1],from=s.length*.62,to=s.length+r*(i===4?2:2.35),u=dot(q,s.axis)
+ const t=clamp((u-from)/(to-from)),wide=mix(r*(i===4?.8:.74),.1,t**1.7),thick=mix(.2,.13,t)
+ const n=dot(q,s.up)-r*(.8-.95*t*t),l=dot(q,s.side),over=Math.max(from-u,u-to,0)
+ return Math.hypot((Math.hypot(l/wide,n/thick)-1)*thick*(Math.abs(l)>wide?1.6:1),over)*(Math.hypot(l/wide,n/thick)<1&&!over?-1:1)
 }
 const veins=[
  [[-2.5,-1],[-2.2,2.2],[-2.5,4.6],[-2.2,6.6],[-2.35,8]],
@@ -153,7 +161,7 @@ const gradient=(f,p,e=.035)=>unit([0,1,2].map(i=>{const a=[...p],b=[...p];a[i]+=
 
 // Surface nets over the distance field. Blocks far from the skin are skipped.
 function skin(cell,hide){
- const lo=[-7.5,-32,-6.5],hi=[11,20,6.8],n=lo.map((v,i)=>Math.ceil((hi[i]-v)/cell/8)*8+1)
+ const lo=[-7.5,-32,-6.5],hi=[11,23,6.8],n=lo.map((v,i)=>Math.ceil((hi[i]-v)/cell/8)*8+1)
  const at=(i,j,k)=>i+n[0]*(j+n[1]*k),field=new Float32Array(n[0]*n[1]*n[2]).fill(5)
  for(let k=0;k<n[2]-1;k+=8)for(let j=0;j<n[1]-1;j+=8)for(let i=0;i<n[0]-1;i+=8){
   const mid=[i+4,j+4,k+4].map((v,a)=>lo[a]+v*cell)
@@ -206,7 +214,7 @@ function hardBone(p){
   if(k===0&&u<(i===4?.9:.1))return
   if(k<2&&dot(sub(p,s.end),unit(add(s.axis,b[k+1].axis)))>0||k&&dot(sub(p,s.at),unit(add(s.axis,b[k-1].axis)))<0)return
   const d=cone(p,s.at,s.end,0,0)-s.r[0]
-  if(d<best&&d<1.1){best=d;bone=2+i*3+k}
+  if(d<best&&d<(k===2?2.8:1.1)){best=d;bone=2+i*3+k}
  }))
  return bone||1
 }
@@ -252,7 +260,7 @@ function put(p,n,ao,uv,mat,aux,w){
    for(const j of [1,2])crease=Math.max(crease,bell(s.along+u-b[j].along,j===1?.75:.5)*smooth(.05,.7,dot(q,s.up)))
    for(const j of [1,2])crease=Math.max(crease,.7*bell(s.along+u-b[j].along,.3)*smooth(0,-.5,dot(q,s.up)))
   }))
-  digits.forEach((b,f)=>{const v=nail(p,b,f);if(v>plate&&cone(p,b[2].at,b[2].end,0,0)<b[2].r[0]+.4)plate=v})
+  digits.forEach((b,f)=>{const v=nail(p,b,f);if(v>plate&&cone(p,b[2].at,b[2].end,0,0)<b[2].r[0]+.4)plate=v;if(talon(p,b,f)<.05)plate=.5})
   put(p,n,occlusion(flesh,p,n),uv,0,[crease,plate+.5,vein(p),0],w[i])
  })
  for(const v of faces)triangles.push(v+base)
