@@ -16,20 +16,39 @@ constexpr Look folk[]={
  {0xf0bd98,0xa9481f,0xe07b35,0x4f8f55,0x1f9a58,0xffc94f,0xfff1d6,0x6a4b34,0x55301f,0xffb52e,people::Curls,people::Knit,2,1},
  {0xe2a681,0xc9ccd4,0xffffff,0x4d86b8,0x6a4fd0,0xffd0b4,0xf6f0e6,0x2f4478,0x4a2f3a,0xff8d5c,people::Swept,people::Goggles,3,.55f}
 };
+// Everyone else comes from public/characters.js as one row of numbers: ten
+// colours, hair, hat, beard, build, then proportions and gear. wears[slot] is
+// that row plus one, and zero keeps the look that belongs to the kind.
+constexpr int Wardrobe=128,Row=32;
+float wardrobe[Wardrobe][Row];int wears[64];
+API(castLooks) float* castLooks(){return wardrobe[0];}
+API(castWears) int* castWears(){return wears;}
+enum Gear {Spear,Satchel,Binoculars,Rope,None};
+struct Outfit {Look look;people::Shape shape;float height,head,wide,tall,legs,hem,open,smile;int gear;bool troll;};
+Outfit outfit(const float *q){
+ auto col=[&](int i){return U(mx(0,mn(16777215,q[i])));};
+ auto in=[&](int i,float a,float b){return q[i]>=a?mn(b,q[i]):a;}; // NaN becomes a
+ return {{col(0),col(1),col(2),col(3),col(4),col(5),col(6),col(7),col(8),col(9),int(in(10,0,people::Jagged)),int(in(11,0,people::Hood)),int(in(12,0,3)),in(13,0,1)},
+  {in(18,.6f,2.2f),in(19,.6f,1.6f),in(21,0,1),in(22,.02f,.8f)},in(14,.35f,1.8f),in(15,.6f,2.4f),in(16,.7f,1.5f),in(17,.7f,1.5f),in(20,.45f,1.3f),-in(22,.02f,.8f),in(23,0,.6f),in(25,-1,1),int(in(24,0,None)),q[26]>.5f};
+}
 }
 namespace people=grove::people;
 #include "trolls.h"
 namespace outposts {
-void resident(int i,int kind,float x,float y,float z,float heading,float grow,float d,bool fallen,float stride,V viewer){
- const bool guard=kind==3;const Look &l=folk[guard?0:kind-3];
+void resident(int i,int kind,const Outfit *own,float x,float y,float z,float heading,float grow,float d,bool fallen,float stride,V viewer){
+ const int gear=own?own->gear:kind-3;
+ const bool guard=gear==Spear;const Look &l=own?own->look:folk[kind-3];
+ const float legs=own?own->legs:1,big=own?own->head:1,tall=own?own->height:1;
  const int detail=d<people::closeUp()*1.15f?2:d<48*detailScale?1:0;
  NearSide visible;
  figure::plain=d>11;
- if(trolls::village){
-  trolls::draw(i,kind,pose[i],phase[i],x,y,z,grow,d,fallen,stride,viewer,fallen?0:catchStep(0xf4010000u+i,x,y,z,grow,d),detail);
+ if(own?own->troll:trolls::village){
+  const trolls::Look mine={l.skin,l.hair,l.streak,l.iris,l.coat,l.lining,l.shirt,l.trousers,l.boots,l.trim,1,.92f+.22f*l.build};
+  trolls::draw(own?mine:trolls::folk[kind-3],i,own?mn(gear,3)+3:kind,pose[i],phase[i],x,y,z,grow,d,fallen,stride,viewer,fallen?0:catchStep(0xf4010000u+i,x,y,z,grow,d),detail);
   figure::plain=false;return;
  }
- people::Bold larger;
+ if(own)kind=4+i*5%23; // From here on only a personal rhythm.
+ people::Bold larger;people::Shaped mine(own?own->shape:people::Shape{});
  float t=fallen?0:T,gait=fallen?0:stride,cycle=phase[i],still=1-gait;
  float lift=fallen?0:pose[i][0],signal=fallen?0:pose[i][1],duck=fallen?0:pose[i][2];
  float pace=sin1(cycle)*gait,step=cos1(cycle)*gait;
@@ -39,7 +58,7 @@ void resident(int i,int kind,float x,float y,float z,float heading,float grow,fl
  float lean=still*(1-duck)*sm(-.5f,.5f,sin1(t*.37f+kind*1.9f))-.5f*still;if(fallen)lean=0;
  float bob=.028f*pace*pace-.022f*gait-duck*.27f-.012f*brace;
  V r=axisY*-1,f=axisX,u=axisZ;
- V hip=pos(-.01f-.05f*duck,.046f*lean+.022f*step,.925f+bob);
+ V hip=pos(-.01f-.05f*duck,.046f*lean+.022f*step,.925f*legs+bob);
  V spine=norm(u+f*(.075f*gait+.30f*duck-.05f*signal)-r*(-.055f*lean));
  float turn=-.19f*pace+.12f*lean;
  V chestR=norm(r*cos1(turn)+f*sin1(turn)),pelvisR=norm(r*cos1(turn*.7f)-f*sin1(turn*.7f));
@@ -48,45 +67,46 @@ void resident(int i,int kind,float x,float y,float z,float heading,float grow,fl
  body.r=body.r*root(dot(axisX,axisX));body.f=body.f*root(dot(axisX,axisX));body.u=body.u*root(dot(axisX,axisX));
  if(!fallen)contact(x,y,.36f,.26f,d,z,rgb(0x464635),true);
  for(int j=-1;j<=1;j+=2){ // +1 is the person's left
-  float swing=mx(0,j*step),fore=.30f*j*pace;
+  float swing=mx(0,j*step),fore=.30f/tall*mn(1,legs*1.1f)*j*pace;
   V boot=pos(fore+(j>0?.02f:-.015f)*still,j*(.108f+.030f*still),.092f+swing*swing*.15f);
   if(d<32&&!fallen)boot.z=legSupport(boot.x,boot.y,z,.19f)+.092f*grow+swing*swing*.15f*grow;
   float roll=grove::bootRoll(.34f*j*pace-.01f,fallen?0:sat(gait*1.4f));
   V ahead=norm(f-r*(.22f*j*still)),toe=ahead*cos1(roll)+norm(u)*sin1(roll);
   if(roll<0)boot=boot+u*(-.13f*sin1(roll));
   V top=hip-pelvisR*(.088f*j)*grow+u*(-.035f);
-  V knee=people::bent(top,boot,.432f*grow,ahead-r*(.10f*j));
+  V knee=people::bent(top,boot,.432f*legs*grow,ahead-r*(.10f*j));
   people::leg(l,top,knee,boot,toe,norm(r),detail);
  }
- float smile=guard?-.25f:.45f+.55f*mx(signal,sm(9,4,d)*still);
- V crown=body.at(0,.014f+.03f*gait,.768f+.004f*breath);
+ float smile=own?own->smile*(.7f+.3f*sm(9,4,d)*still)+.3f*signal:guard?-.25f:.45f+.55f*mx(signal,sm(9,4,d)*still);
+ V crown=body.at(0,.014f+.03f*gait,.768f+.205f*(big*(own?own->tall:1)-1)+.004f*breath);
  // Look at whoever is close by. Otherwise glance around the green.
  float near=fallen?0:sm(guard?22.f:14.f,guard?16.f:9.f,d);
  float glance=still*(.5f*sin1(.41f*t+kind)*sm(.1f,.8f,sin1(t*.23f+kind*2)));
  V idle=norm(chestF*cos1(glance)+chestR*sin1(glance)),gaze=people::regard(crown,viewer,norm(f),norm(r),norm(u),1);
  V see=norm(mix(idle,gaze,near)),turned=norm(mix(norm(f),see,.80f));
- people::Frame head;head.p=crown;head.s=1.35f*grow;
+ people::Frame head;head.p=crown;head.s=1.35f*grow*big;
  head.u=norm(spine-turned*dot(spine,turned)+norm(chestR)*(.075f*sin1(t*.31f+kind)*still+.14f*signal));
  head.f=norm(turned-head.u*dot(turned,head.u));head.r=norm(cross(head.f,head.u));
+ if(own){head.r=head.r*own->wide;head.u=head.u*own->tall;}
  float shut=fallen?1:sm(.988f,.998f,cos1(t*(1.13f+.071f*kind)+kind*2.17f));
- people::clothes(l,body,head.at(0,-.022f,-.080f),guard?-.10f:kind==4?-.17f:-.13f,guard?.02f:kind==6?.14f:.34f,pace,detail);
+ people::clothes(l,body,head.at(0,-.022f,-.080f),own?own->hem:guard?-.10f:gear==Satchel?-.17f:-.13f,own?own->open:guard?.02f:gear==Rope?.14f:.34f,pace,detail);
  people::head(l,head,see,mx(shut,duck*.3f),smile,.5f*pace+.12f*sin1(t*1.3f+kind),detail);
  for(int j=-1;j<=1;j+=2){
   V side=body.r*float(-j);
-  V shoulder=body.at(-j*(.202f+.034f*l.build),-.008f-j*.020f*pace,.432f+.006f*breath+.03f*mx(lift,j>0?signal:0));
+  V shoulder=body.at(-j*(.202f+.034f*l.build)*people::shape.shoulders,-.008f-j*.020f*pace,.432f+.006f*breath+.03f*mx(lift,j>0?signal:0));
   // Arms hang with a soft elbow and swing against the legs.
-  V hand=body.at(-j*(.318f+.024f*l.build),.055f+.012f*breath-j*.31f*pace,-.075f+.07f*pace*pace+.04f*gait);
+  V hand=body.at(-j*((.318f+.024f*l.build)*people::shape.shoulders+.085f*people::shape.belly),.055f+.012f*breath-j*.31f*pace,-.075f+.07f*pace*pace+.04f*gait);
   V pole=body.f*-1+side*.45f,palm=side*-1+body.f*.15f,handle={};float curl=.42f,radius=.02f;
   if(!guard&&still>0&&!fallen){
    V rest=hand;
-   if(kind==4&&j<0){rest=body.at(.232f,.050f,.060f);pole=side*1.2f-body.f*.5f;curl=mix(.42f,.75f,still);}
-   if(kind==5&&j<0){rest=body.at(.112f,.236f,.185f+.004f*breath);curl=.9f;palm=body.f*-1;pole=side*.9f-body.u*.8f;}
-   if(kind==5&&j>0){rest=body.at(-.108f,.238f,.178f+.004f*breath);curl=.9f;palm=body.f*-1;pole=side*.9f-body.u*.8f;}
+   if(gear==Satchel&&j<0){rest=body.at(.232f,.050f,.060f);pole=side*1.2f-body.f*.5f;curl=mix(.42f,.75f,still);}
+   if(gear==Binoculars&&j<0){rest=body.at(.112f,.236f,.185f+.004f*breath);curl=.9f;palm=body.f*-1;pole=side*.9f-body.u*.8f;}
+   if(gear==Binoculars&&j>0){rest=body.at(-.108f,.238f,.178f+.004f*breath);curl=.9f;palm=body.f*-1;pole=side*.9f-body.u*.8f;}
    hand=mix(hand,rest,still*(1-duck));
   }
-  if(kind==6&&j<0&&!fallen){ // walking pole, planted at rest and swung in step
+  if(gear==Rope&&j<0&&!fallen){ // walking pole, planted at rest and swung in step
    V tip=pos(.27f+.12f*pace,-.38f,.02f);
-   hand=mix(pos(.30f+.05f*pace,-.36f,1.02f+bob),hand,.15f);
+   hand=mix(pos(.30f+.05f*pace,-.36f,1.02f-.925f*(1-legs)+bob),hand,.15f);
    handle=norm(hand-tip);radius=.014f;
    rod(tip,hand+handle*(.10f*grow),.010f*grow,.013f*grow,rgb(0xc8d0da),detail>1?8:5);
    rod(hand-handle*(.055f*grow),hand+handle*(.085f*grow),.017f*grow,.019f*grow,rgb(0x2a2630),detail>1?9:5);
@@ -126,7 +146,7 @@ void resident(int i,int kind,float x,float y,float z,float heading,float grow,fl
    float s=a/6.f-1,v=b/5.f;c=rgb(0x7a2228)*(1-.10f*v+.07f*sin1(a*2.1f));
    return at(s*(.20f+.10f*v),-.135f-.07f*v-.03f*sq(s)*(1-2*v)-.05f*gait*v+.012f*v*sin1(a*2.1f+t*2),.50f-.98f*v);
   },false);
- }else if(kind==4){ // Water bottle, satchel and its strap
+ }else if(gear==Satchel){ // Water bottle, satchel and its strap
   strap(at(.15f,.120f,.470f),at(-.02f,.180f,.235f),at(-.185f,.070f,.015f),.0135f,hide);
   strap(at(.15f,.02f,.480f),at(.02f,-.150f,.27f),at(-.190f,-.050f,.020f),.0135f,hide);
   oval(at(-.236f,.010f,-.050f),{.092f,.046f,.080f},hide,11);
@@ -134,7 +154,7 @@ void resident(int i,int kind,float x,float y,float z,float heading,float grow,fl
   oval(at(-.294f,.014f,-.052f),{.014f,.008f,.014f},rgb(0xe3b04b),7);
   V p=at(.196f,-.085f,-.06f);
   rod(p-body.u*.075f,p+body.u*.070f,.036f*grow,.036f*grow,rgb(0x2aa7b5),11);rod(p+body.u*.070f,p+body.u*.090f,.036f*grow,.018f*grow,rgb(0x2aa7b5),11);rod(p+body.u*.090f,p+body.u*.115f,.019f*grow,.017f*grow,ink,9);
- }else if(kind==5){ // Binoculars held ready and a field scarf
+ }else if(gear==Binoculars){ // Binoculars held ready and a field scarf
   for(int k=-1;k<=1;k+=2){
    V p=at(.042f*k,.225f,.205f+.004f*breath);
    rod(p-body.u*.052f,p+body.u*.010f,.031f*grow,.026f*grow,ink,11);rod(p+body.u*.010f,p+body.u*.050f,.020f*grow,.022f*grow,ink,10);
@@ -142,7 +162,7 @@ void resident(int i,int kind,float x,float y,float z,float heading,float grow,fl
    strap(p+body.u*.03f,at(.085f*k,.165f,.38f),at(.088f*k,.02f,.545f),.0060f,hide);
   }
   oval(at(0,.226f,.200f+.004f*breath),{.018f,.030f,.020f},ink,8);
- }else{ // Coiled rope over a small summit pack
+ }else if(gear==Rope){ // Coiled rope over a small summit pack
   for(int k=-1;k<=1;k+=2){strap(at(.125f*k,-.10f,.480f),at(.128f*k,.085f,.480f),at(.132f*k,.150f,.350f),.0165f,ink);strap(at(.132f*k,.150f,.350f),at(.160f*k,.120f,.200f),at(.170f*k,-.08f,.130f),.0165f,ink);};
   oval(at(0,-.205f,.270f),{.088f,.142f,.190f},rgb(0xd9603f),12);
   oval(at(0,-.262f,.190f),{.060f,.105f,.085f},rgb(0xb84c35),10);
@@ -157,14 +177,16 @@ void render(){
   auto q=objects[i];int kind=q[0];
   float x=q[1],y=q[2],z=q[3],d=root(sq(X-x)+sq(Y-y)),a=q[4];
   if(count>vertexLimit-36000||!visible({x,y,z+2},7))continue;
+  const int worn=wears[i];Outfit own;if(worn>0&&worn<=Wardrobe)own=outfit(wardrobe[worn-1]);
   float grow=sm(310,219,d)*sm(320,190,h);
   if(grow<.01f)continue;
+  if(worn>0&&worn<=Wardrobe)grow*=own.height;
   LocalRig tile;const V gazeAt=eye-modelTile;modelTail={q[6],q[7],0};
   int start=count;bool fallen=q[5]<0;
   if(fallen)rollBody=-q[5];
   space({x,y,z},a,grow,d);
   rollBody=0;
-  if(kind>=3)resident(i,kind,x,y,z,a,grow,d,fallen,q[5],gazeAt);
+  if(kind>=3)resident(i,kind,worn>0&&worn<=Wardrobe?&own:nullptr,x,y,z,a,grow,d,fallen,q[5],gazeAt);
   if(kind>=3)care::marks(start,care::people[i],true,toCam({x,y,z}),
     projectRay({cos1(a),sin1(a),0}),projectRay({-sin1(a),cos1(a),0}),projectRay({0,0,1}),grow);
   if(fallen)settleRig(start,x,y,1,z);
