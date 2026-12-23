@@ -9,7 +9,7 @@ const pad=(()=>{
   const flight=localStorage.getItem('perigee.flySprint')
   flySprint=flight==null?turbo:flight==='1'
   const saved=Number(localStorage.getItem('perigee.flightBoost'))
-  if(saved===2||saved===4)flightBoost=saved
+  if(flightSprints.includes(saved))flightBoost=saved
  }catch{}
  function sprintLabel(flying=false){
   const air=flySprint?flightBoost+'×':'Off',run=turbo?'On':'Off'
@@ -42,7 +42,10 @@ const pad=(()=>{
   notify(message)
  }
  $('sprintSpeed').onclick=()=>toggleSprint(false)
- const nextFlight=()=>setSprint(!flySprint?2:flightBoost===4?0:flightBoost+1)
+ function nextFlight(){
+  const index=flySprint?flightSprints.indexOf(flightBoost)+1:0
+  setSprint(flightSprints[index]??0)
+ }
  $('airSprint').onclick=nextFlight
  sprintLabel()
  let triangle=null,carryPress=null,buildTap=null

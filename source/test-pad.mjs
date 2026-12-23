@@ -465,7 +465,7 @@ step(4,5);game.step(t+=1010)
 point(action('groupSpeed'));confirm()
 assert.deepEqual(visible().map(i=>i.dataset.action),['flySprint','runSprint'])
 point(action('flySprint'))
-for(const factor of [2,3,4,0]){
+for(const factor of [2,3,4,8,16,0]){
  tap(factor===3?0:11)
  assert(!dial.hidden&&dial.dataset.page==='speed')
  assert.equal(action('flySprint').dataset.state,factor?factor+'×':'Off')
@@ -477,12 +477,12 @@ assert.equal(action('flySprint').dataset.state,'Off')
 tap(1);tap(1)
 assert(dial.hidden)
 assert(step().superSprint&&!step().flySprint)
-for(const factor of [2,3,4,0]){
+for(const factor of [2,3,4,8,16,0]){
  $('airSprint').onclick()
  const c=step()
  assert.equal(c.flySprint,!!factor)
  assert.equal(c.superSprint,true)
- assert.equal(c.flightBoost,factor||4)
+ assert.equal(c.flightBoost,factor||16)
 }
 $('sprintSpeed').onclick()
 assert(!step().superSprint&&!step().flySprint)

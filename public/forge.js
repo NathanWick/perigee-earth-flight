@@ -908,7 +908,7 @@ const forge=(()=>{
   }
   // Personal flight only. Keep glides, mount speed and the last metres
   // of descent under the same control as a normal landing.
-  const turbo=(c.flySprint??c.superSprint)&&!q.riding?(c.flightBoost===2||c.flightBoost===4?c.flightBoost:3):1
+  const turbo=(c.flySprint??c.superSprint)&&!q.riding?(flightSprints.includes(c.flightBoost)?c.flightBoost:3):1
   const cruise=dragon?(boost?38:12):boost?c.padPower?10.5+14*c.padPower:51:10.5
   // Above the detailed terrain use the transported tangent, avoiding
   // thousands of ground collision probes per tick at orbital speeds.

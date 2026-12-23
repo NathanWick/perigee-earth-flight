@@ -1,6 +1,10 @@
 # No Man’s Craft
 
-## Start here · Build 209
+## Start here · Build 210
+
+- Flight sprint now offers 8× and 16× after 4×. The next selection is Off. Existing choices and default speeds are unchanged. Check both the Sprint speeds wheel and Settings. In personal flight, L3 on the open wheel toggles your last selection.
+
+## Build 209
 
 - Blue drop arrows point to the same active water sources and gauges as the status readout. Nearby arrows overlap into one marker until you zoom in. Check the minimap with the player stationary, then tilt and zoom the Earth Map, switch to God mode and let a finite release settle. The arrows should clear without panning or reopening the map.
 - Check Dig, Fill, Level and Nudge against bright and dark ground. The preview uses wider outlined arrows and keeps samples of the entire terrain change even when individual arrows would overlap.

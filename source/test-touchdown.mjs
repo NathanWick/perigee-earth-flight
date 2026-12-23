@@ -15,20 +15,27 @@ assert(!g.s.wings&&g.s.third)
 assert.equal(g.pose()[33],0)
 console.log('Third-person approach, brace, weight transfer and recovery passed')
 
-function flight(superSprint,input,gliding=false){
+function flight(superSprint,input,gliding=false,height=75){
  g.at(0,-32)
- Object.assign(g.s,{wings:true,gliding,jump:75,feet:0,east:0,north:0,jv:0})
+ Object.assign(g.s,{wings:true,gliding,jump:height,feet:0,east:0,north:0,jv:0})
  for(let i=0;i<90;i++)g.step({...input,superSprint})
  return g.s.v
 }
 for(const c of [{forward:1},{side:1,boost:true},{lift:1},{lift:-1},{forward:1,side:-1,padPower:1,boost:true}]){
- const base=flight(false,c),fast=flight(true,c)
+ // A 16× descent covers ~94 m over this sample. Compare velocities
+ // above the landing zone, then check ground contact separately.
+ const height=c.lift<0?120:75
+ const base=flight(false,c,false,height),fast=flight(true,c,false,height)
  assert(base>7&&Math.abs(fast/base-3)<.01,[c,base,fast])
- for(const flightBoost of [2,4,100]){
-  const factor=flightBoost>4?3:flightBoost
-  assert(Math.abs(flight(true,{...c,flightBoost})/base-factor)<.01)
+ for(const flightBoost of [2,3,4,8,16,100]){
+  const factor=flightBoost===100?3:flightBoost
+  const speed=flight(false,{...c,flySprint:true,flightBoost},false,height)
+  assert(Math.abs(speed/base-factor)<.01,JSON.stringify({c,flightBoost,speed,base}))
  }
+ assert.equal(flight(true,{...c,flySprint:false,flightBoost:16},false,height),base,'walking sprint must not enable flight sprint')
 }
+flight(false,{lift:-1,flySprint:true,flightBoost:16})
+assert(!g.s.wings&&g.s.jump===0&&g.s.feet===0,'16× descent must stop on the surface')
 function distance(turbo){
  flight(turbo,{forward:1})
  const [x,y]=g.local()
@@ -36,6 +43,7 @@ function distance(turbo){
 }
 assert(Math.abs(distance(true)/distance(false)-3)<.01)
 assert.equal(flight(true,{},true),flight(false,{},true),'glide speed must stay gentle')
+assert.equal(flight(false,{forward:1,flySprint:true,flightBoost:16},true),flight(false,{forward:1},true))
 console.log('Personal flight multiplier and unboosted glide passed')
 
 g.at(0,-32)

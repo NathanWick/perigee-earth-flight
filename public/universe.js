@@ -376,6 +376,8 @@ function swimStep(q,dt,c){
 // Player tuning only. Keep the relative gravity of each world and
 // leave flight, free objects, and the boarding animation independent.
 const jumpSpeed=4.4
+// One ordered list for the settings button, quick wheel and flight physics.
+const flightSprints=Object.freeze([2,3,4,8,16])
 function footGravity(q){
  // Heavier descent without changing takeoff speed, jump height or mounts.
  return (!q.riding&&q.jv<0?2.36:1.18)*localGravity(q.body,q.jump)
