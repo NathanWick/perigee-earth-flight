@@ -28,6 +28,7 @@
 - In solo worlds, lamps, traffic lights, benches, bins, hydrants, stalls, planters and parked cars break. `public/collapse.js` keeps the hits (never saved) and `forge.smash` writes one edit, `[id,x,y,0-4,237]`: the square metre of the thing, then 0-3 for the way it fell (east, north, west, south) or 4 once its remains are cleared. `forge.shared` stops it in rooms and /world.
 - The engine keeps them in `broken` in `source/metro.h`, at most 12,000 per world. `Mark` tags each thing's boxes while a street scene is built, and `wreck` turns them a quarter turn or squashes them. While `public/metro.js` plays the fall, `metroHold` hides the remains.
 - A thing's address is its square metre, so changing the layout of `curbLine` or the parks leaves saved entries without a thing. They are then ignored.
+- `metroLampsOut` gives each block a 16-bit mask of its broken lamps. `map()` in `public/metro.js` puts it in extra rows of the zoning texture, and the ground shader leaves those pools of light out. Its steps must match `curbLine`.
 - Vehicles above 5 m/s go through poles, benches and bins (`plow`). Street trees still stop them. Run `node source/test-street-things.mjs`.
 
 ## Build 265

@@ -194,6 +194,11 @@ globalThis.metro=(()=>{
    float cityGrain(vec2 p){return texture(grass,p/64.).g-.46;}
    // Whole numbers. Some drivers return six as a hair under six.
    vec4 cityBlock(vec2 c){return floor(texelFetch(cityBlocks,ivec2(clamp(c,vec2(0.),vec2(${columns-1}.,${rows-1}.))),0)*255.+.5);}
+   // Lamps that lie broken, one bit each, in the rows above the zoning map.
+   float lampLit(ivec2 cell,int bit){
+    vec4 b=floor(texelFetch(cityBlocks,cell+ivec2(0,${rows}),0)*255.+.5);
+    return 1.-float((int(b.r)+int(b.g)*256>>bit)&1);
+   }
    float band(float d,float w,float px){return 1.-smoothstep(w-px*.5,w+px*.5,abs(d));}
    vec4 cityGround(vec2 p,float px,float dist){
     const vec2 pitch=vec2(${pitch[0]},${pitch[1]});
@@ -265,7 +270,14 @@ globalThis.metro=(()=>{
      vec2 gap=vec2(${(pitch[0]/5).toFixed(3)},${(pitch[1]/3).toFixed(3)});
      vec2 s=abs(mod(p,gap)-gap*.5);
      float x=min(abs(ay-5.6)+.0,60.),y=min(abs(ax-8.4),60.);
-     glow=exp(-(s.x*s.x+x*x)/46.)*step(12.,ax)+exp(-(s.y*s.y+y*y)/46.)*step(9.,ay);
+     float wide=exp(-(s.x*s.x+x*x)/46.)*step(12.,ax),tall=exp(-(s.y*s.y+y*y)/46.)*step(9.,ay);
+     ivec2 here=ivec2(cell);
+     if(here.x>=0&&here.y>=0&&here.x<${columns}&&here.y<${rows}){
+      ivec2 k=min(ivec2((p-cell*pitch)/gap),ivec2(4,2));
+      if(wide>.004)wide*=lampLit(here,k.x+(q.y<0.?5:0));
+      if(tall>.004)tall*=lampLit(here,10+k.y+(q.x<0.?3:0));
+     }
+     glow=wide+tall;
     }
     return vec4(col,glow*cityNight);
    }`
@@ -865,14 +877,20 @@ uniform sampler2D letters;
    }
    return dirty
   }
-  const block=gl.createTexture();let painted=-1
+  const block=gl.createTexture();let painted=''
   // The terrain shader reads the zoning map from its own texture unit.
   function map(){
    gl.activeTexture(gl.TEXTURE12);gl.bindTexture(gl.TEXTURE_2D,block)
    // Other worlds have no city, so there is no plan to upload.
-   if(!m||painted===serial)return
-   painted=serial
-   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,columns,rows,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(m.memory.buffer,m.metroBlocks(),columns*rows*4))
+   if(!m)return
+   const key=serial+':'+m.impactVersion()+':'+m.metroBroken()
+   if(painted===key)return
+   painted=key
+   const texels=new Uint8Array(columns*rows*8)
+   const out=m.metroLampsOut(),plan=m.metroBlocks()
+   texels.set(new Uint8Array(m.memory.buffer,plan,columns*rows*4))
+   new Uint16Array(m.memory.buffer,out,columns*rows).forEach((bits,k)=>{const at=(columns*rows+k)*4;texels[at]=bits&255;texels[at+1]=bits>>8})
+   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,columns,rows*2,0,gl.RGBA,gl.UNSIGNED_BYTE,texels)
    for(const k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.NEAREST)
    for(const k of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE)
   }

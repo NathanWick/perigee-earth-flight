@@ -1433,6 +1433,34 @@ API(metroThings) View* metroThingsApi(int i,int j){
  answer={n,reinterpret_cast<Item*>(listed)};
  return &answer;
 }
+// Which street lamps are out, for the pools of light in the ground shader.
+// Bits run along each kerb of a block: south, north, west, east.
+unsigned short lampsOut[columns*rows];
+API(metroLampsOut) unsigned short* metroLampsOutApi(){
+ constexpr int across=int(pitchX/26+.5f),along=int(pitchY/26+.5f);
+ static_assert(2*(across+along)<=16);
+ const Frame old=at;
+ for(int j=0;j<rows;j++)for(int i=0;i<columns;i++){
+  const float x=west+i*pitchX,y=south+j*pitchY;
+  U mask=0;
+  auto kerb=[&](float length,int n,float start,bool vertical,int first){
+   for(int k=0;k<n;k++){
+    // The same steps as curbLine, so that both land on the same square metre.
+    Within lamp((k+.5f)*(length/n),.55f,2);
+    if(!brokenAt(fl(at.x),fl(at.y)).used&&!(damage::count&&impactArea(at.x,at.y)))continue;
+    mask|=1u<<(first+int(((vertical?at.y:at.x)-start)*n/length));
+   }
+  };
+  at={x,y,0};
+  {Within q(0,street,0);kerb(pitchX,across,x,false,0);}
+  {Within q(pitchX,pitchY-street,2);kerb(pitchX,across,x,false,across);}
+  {Within q(avenue,pitchY,3);kerb(pitchY,along,y,true,2*across);}
+  {Within q(pitchX-avenue,0,1);kerb(pitchY,along,y,true,2*across+along);}
+  lampsOut[i+j*columns]=mask;
+ }
+ at=old;
+ return lampsOut;
+}
 // One thing as it stood, to show it going over.
 API(metroWhole) View* metroWholeApi(int x,int y){
  answer={0,nullptr};

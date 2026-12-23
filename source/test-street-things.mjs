@@ -61,6 +61,18 @@ at(lx,ly-4,0,ground)
 assert.equal(collapse.plow(s,lx,ly-3,0,1,2.8,1.36,0,1,2,3100),0)
 assert.equal(collapse.plow({},lx,ly-3,0,1,2.8,1.36,0,1,20,3100),0,'a passenger car of someone else')
 assert(collapse.plow(s,lx,ly-3,0,1,2.8,1.36,0,1,20,3100)>0);assert.equal(find(lamp).state>=0,true)
+// A broken lamp's light goes out, at the place where the shader looks for it.
+{
+ const {columns,rows,pitch:[px,py],west,south}=city,out=new Uint16Array(m.memory.buffer,m.metroLampsOut(),columns*rows),dark=new Set()
+ for(const t of first.filter(t=>t.what===1&&!(find(t)?.state<0))){
+  const [x,y]=[t.x+.5-west,t.y+.5-south],i=Math.floor(x/px),j=Math.floor(y/py),u=x-i*px,v=y-j*py
+  const alongStreet=Math.min(v,py-v)<7,bit=alongStreet?(v>py/2?5:0)+Math.floor(u/px*5):10+(u>px/2?3:0)+Math.floor(v/py*3)
+  assert(out[i+j*columns]>>bit&1,'a pool of light stayed on')
+  dark.add([i,j,bit].join())
+ }
+ assert(dark.size>20)
+ assert.equal(out.reduce((n,v)=>n+v.toString(2).replaceAll('0','').length,0),dark.size)
+}
 // The save file takes these entries, and nothing out of range.
 const vault=read('public/world-vault.js','utf8');assert(vault.includes('if(m===237)return z>=0&&z<=4&&Number.isInteger(z)'))
 // Rooms keep their streets.
