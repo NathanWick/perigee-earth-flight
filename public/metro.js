@@ -8,8 +8,8 @@
 globalThis.metro=(()=>{
  const columns=18,rows=20,pitch=[130.8,79.6]
  const span=[columns*pitch[0],rows*pitch[1]],stride=13
- // Every shared world uses the first site. A solo world whose player had
- // already built there gets the same city on the second.
+ // A world where somebody had already built on the first site gets the same
+ // city on the second. commons.js chooses.
  const lots=[{x:-3637.6,y:-4016,z:62},{x:-3600,y:-10400,z:69}]
  let centre,grade,west,south,square
  const stalls=[]
@@ -24,15 +24,31 @@ globalThis.metro=(()=>{
   for(const j of [9,10])for(let k=0;k<3;k++)for(const a of [24,pitch[0]-24])stalls.push([west+9*pitch[0]+a,south+j*pitch[1]+20+k*16])
  }
  place(0)
- // Would the city, or the slope around it, reach any of these edits?
+ // Where an edit puts something, as [x, y, reach] in metres. Felled trees,
+ // picked plants and removals build nothing. Joints and cuts carry the
+ // identity of a timber instead of a place, and that timber has its own edit.
+ function footprint([,x,y,z,m]){
+  if(m===49){
+   const points=[[x,y,z[0]]]
+   for(let i=3;i+1<z.length;i+=2)points.push([z[i],z[i+1],z[0]])
+   return points
+  }
+  if(m>=44&&m<=48)return [[x,y,Math.abs(Array.isArray(z)?z[0]:z)]]
+  if(m===60||m===63)return [[x/100,y/100,0]]
+  if(m===61)return []
+  if(m===233)return [[Math.floor(x/512)/100,Math.floor(y/256)/100,0]]
+  if(m===234){
+   const at={3:1,4:5,7:1,9:3,20:1,32:1}[z[0]]
+   return at?[[z[at]/1000,z[at+1]/1000,0]]:[]
+  }
+  if(m<50||m===51||m===54||m===56||m===58||m===59||m>=64&&m<232)return [[x,y,0]]
+  return []
+ }
+ // How many of these edits would the city, or the slope around it, reach?
  function occupied(log,n){
   const q=lots[n]
-  return log.reduce((sum,[,x,y,z,m])=>{
-   if(m===234&&z[0]===4){x=z[5]/1000;y=z[6]/1000}
-   else if(m>=50&&m!==53&&m!==57)return sum
-   const margin=290+(m>=44&&m<=48?Math.abs(z):24)
-   return sum+(Math.abs(x-q.x)<span[0]/2+margin&&Math.abs(y-q.y)<span[1]/2+margin)
-  },0)
+  return log.filter(op=>op.length===5&&footprint(op).some(([x,y,r])=>
+   Math.abs(x-q.x)<span[0]/2+314+r&&Math.abs(y-q.y)<span[1]/2+314+r)).length
  }
  const kinds=['Offices','Apartments','Hotel','Townhouse','House','Warehouse','Library','Church','Museum','School','Hospital','Supermarket','Garage','Clocktower']
  const uses=['Hallway','Living room','Bedroom','Bathroom','Kitchen','Office floor','Meeting room','Lobby','Suite','Classroom','Ward','Storage','Aisles','Reading room','Nave','Gallery','Parking','Roof terrace','Tower hall']

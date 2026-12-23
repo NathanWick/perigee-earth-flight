@@ -30,6 +30,10 @@ API(wildActivity) int* wildActivity(){return signals;}
 float bump;
 API(wildBearing) float wildBearing(){return bump;}
 API(wildContact) int wildContact(){int t=signals[4];signals[4]=0;return t;}
+void shift(float by){
+ meal.start+=by;border.until+=by;
+ nextBorder+=by;nextMeal+=by;nextVisit+=by;nextCharge+=by;
+}
 void tick(float last){
  if(T<last){
   meal={};border={};nextBorder=nextMeal=nextVisit=nextCharge=0;
@@ -79,7 +83,7 @@ bool caught(Agent &o,int t,float k,const Peer *p){
  // Only the visible feeding slot is shared. A lion eating in one
  // territory must not keep an unrelated hungry wolf idle for a minute.
  nextMeal=T+9;
- bonds::defeat(p->id,T+120);
+ bonds::fell(p->id,T+120);
  o.look=angleOf(y-o.y,x-o.x);
  o.winded=T+260+rand1(o.id+17)*240;o.quarry=0;o.speed=0;
  return true;

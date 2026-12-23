@@ -89,13 +89,13 @@ assert.match(civic.name(...at(-0+70,-19)),/Pig pen/)
 assert.match(civic.name(...at(150,80)),/Rice/)
 assert.equal(farmland.name(0,0),undefined)
 
-const key='6e6d63776f7240008000000000000099'
+const key='6e6d63776f7240008000000000000099',marked=civic.invite(key)
 // Moving between the solo world and rooms swaps the farms with the terrain.
 const solo=m.terrainLevel(10,310),z=k=>{civic.sync(k);return m.terrainLevel(10,310)}
 assert(solo-z(key)>3,'no farms in an older room')
 assert.equal(farmland.lot,null)
-assert.equal(z(farmland.mark(key)),solo)
-assert.equal(civic.sync(farmland.mark(key)),false)
+assert.equal(z(marked),solo)
+assert.equal(civic.sync(marked),false)
 assert(solo-z(key)>3&&z('')===solo)
 assert.match(read('public/forge.js','utf8'),/civic\?\.sync\(shared\)/,'rooms are chosen by their key')
 // A world that already has something here keeps it.
@@ -112,6 +112,7 @@ assert.equal(pick([],{runtime:{garden:{plots:[{x:40,y:100}]}}}),1,'a garden bed'
 const saved=vault({}, {'perigee.farmLot':'2'})
 assert.equal(load(saved).farmland.choose([]),2,'the first choice stays with the world')
 assert.equal(farmland.inRoom(key),2,'rooms already in use stay as they are')
-assert.equal(farmland.inRoom(farmland.mark(key)),0)
-assert.equal(farmland.mark(key).length,key.length)
+assert.equal(farmland.inRoom(marked),0)
+assert.equal(farmland.inRoom(key.slice(0,16)+'f'+key.slice(17)),0,'rooms from the first farm release')
+assert.equal(marked.length,key.length)
 console.log('farmland: ok',sections,'sections')

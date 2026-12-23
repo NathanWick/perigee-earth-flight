@@ -107,6 +107,10 @@ const forge=(()=>{
   rendered=list
   settleChanges()
  }
+ function restart(){
+  m.resetWorld();rendered=[];seed()
+  if(typeof fieldcraft!=='undefined')fieldcraft.clear()
+ }
  function world(id,copy=false){
   globalThis.worldEvents?.stop();globalThis.wildfire?.douse()
   grade.choose(0);mapGrade.choose(0)
@@ -128,10 +132,7 @@ const forge=(()=>{
   }
   s.feet=undefined
   const version=shared?+(['8','a'].includes(shared[12])):+(globalThis.worldVault?.current?.streams===1)
-  if(globalThis.civic?.sync(shared)||m.worldStreams&&m.worldStreams(-1)!==version||m.racewayEnabled&&m.racewayEnabled(-1)!==+raceOn()){
-   m.resetWorld();rendered=[];seed()
-   if(typeof fieldcraft!=='undefined')fieldcraft.clear()
-  }
+  if(globalThis.civic?.sync(shared)||m.worldStreams&&m.worldStreams(-1)!==version||m.racewayEnabled&&m.racewayEnabled(-1)!==+raceOn())restart()
   if(shared&&!rendered.length)m.archiveStock?.()
   m.liveFlow?.(0)
   update()
@@ -174,6 +175,10 @@ const forge=(()=>{
   }
   if(data.reject.length)notify('Edit declined · Check room permissions')
   cursor=data.cursor;pending=pending.filter(e=>!ack.has(e[0]))
+  // An older room may need the city on its other site. Replay the journal there.
+  if(globalThis.civic?.heed?.(shared,data.edits.slice(0,data.early||0))){
+   civic.sync(shared);restart();s.feet=undefined
+  }
   save('queue'+shared,pending);update(new Set(transfers.map(op=>op[0])),recent)
   for(const op of transfers)if(ack.has(op[0]))fieldcraft.rackAck(op)
  }

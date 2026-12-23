@@ -143,6 +143,11 @@ body.walking #hud #pilot{bottom:calc(max(17px,env(safe-area-inset-bottom)) + 64p
 #hunt button:hover,#relay button:hover,#relay button[aria-pressed=true]{background:#c2edfc;color:#092332}
 #hunt span{min-width:192px}
 #incoming{top:24%;color:white;background:#8e2b17ef;border:1px solid #ffb65d;padding:9px 15px;font:14px Space}
+#titanName{position:absolute;left:50%;top:15%;transform:translateX(-50%);text-align:center;color:#fff;pointer-events:none;text-shadow:0 2px 18px #041018,0 0 3px #041018;animation:titanName 6.4s ease both}
+#titanName strong{display:block;font:500 clamp(30px,5.2vw,62px)/1.05 Space;letter-spacing:.42em;margin-right:-.42em;text-transform:uppercase}
+#titanName span{display:block;margin-top:9px;font:14px/1.4 Space;letter-spacing:.05em;color:#e4eef5}
+#titanName[hidden]{display:none}
+@keyframes titanName{0%,100%{opacity:0}16%,72%{opacity:1}}
 #incoming.clear{background:#103938ed;border-color:#7bffe1}
 #hud:has(#cannon:not([hidden])) #pilot,#hud:has(#hunt:not([hidden])) #aim{display:none!important}
 #belt #tool1 svg{fill:#fac377;stroke:#ffd096}

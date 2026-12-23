@@ -18,6 +18,20 @@ const liveWorld=(()=>{
   return face
  }
  const handlers=new Map()
+ // A paused game or a hidden tab keeps syncing, but its animals stand
+ // still. Such a pilot must not decide where everyone's animals are.
+ const quiet=1500
+ let ticked=null,tickedAt=-Infinity,settleUntil=0,together=false
+ function beat(){
+  const at=performance.now()
+  if(joined&&!together)settleUntil=at+900
+  together=joined
+  if(s.time===ticked)return
+  // Back from a pause: follow the crew's animals before leading them.
+  if(at-tickedAt>quiet)settleUntil=at+900
+  ticked=s.time;tickedAt=at
+ }
+ const leading=()=>{const at=performance.now();return at-tickedAt<=quiet&&at>=settleUntil}
  const now=()=>room?roomSky.now()/1000:s.time
  function reset(){
   pending=[];inflight=[];cursor=0;busy=false
@@ -44,7 +58,7 @@ const liveWorld=(()=>{
  function packet(){
   inflight=pending.slice(0,12)
   const near=[]
-  if(m&&s.body===0&&s.walk){
+  if(m&&s.body===0&&s.walk&&leading()){
    const [x,y]=alpine.local(s),n=m.poseCount()
    for(let i=0;i<n*9;i+=9){
     const d=(poses[i+2]-x)**2+(poses[i+3]-y)**2
@@ -83,14 +97,16 @@ const liveWorld=(()=>{
  // its transform. Blend successive snapshots across the network interval.
  function animals(){
   if(!m)return
+  beat()
+  const at=performance.now(),settling=at<settleUntil
   let count=0
   if(joined){
    const done=new Set()
    for(const id of [...peers.keys()].sort()){
-    if(id>=pilotId||count===256)break
+    if(id>=pilotId&&!settling||count===256)break
     const peer=peers.get(id),list=peer.a[20]
-    if(!list?.length)continue
-    const t=sat((performance.now()-peer.at)/320)
+    if(!list?.length||at-peer.ticked>2*quiet)continue
+    const t=sat((at-peer.at)/320)
     const prior=new Map((peer.from[20]||[]).map(o=>[o[0],o]))
     for(const row of list){
      const n=row[0]

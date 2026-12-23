@@ -13,10 +13,10 @@
 <link rel="stylesheet" href="./fieldguide.css?v=110">
 <link rel="stylesheet" href="./flood.css?v=207">
 <link rel="stylesheet" href="./sandbox.css?v=178">
-<link rel="stylesheet" href="./play.css?v=238">
+<link rel="stylesheet" href="./play.css?v=244">
 <link rel="stylesheet" href="./sanctuary.css?v=240">
 <link rel="stylesheet" href="./gallery.css?v=233"><link rel="stylesheet" href="./navigation.css?v=231"><link rel="stylesheet" href="./workbench.css?v=206">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=240">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=244">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin?v=117">
 <link rel="stylesheet" href="./worlds.css?v=237">
 <link rel="stylesheet" href="./fix-desk.css?v=243">
@@ -600,6 +600,22 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
+  <article data-release="245">
+   <h3>Older co-op rooms keep their builds</h3>
+   <p>If someone had built where Juniper City now stands, the city moves farther south in that room, and everything you made is back in the open. Nothing was deleted. Rooms you start from now on put the city where your own world has it.</p>
+  </article>
+  <article data-release="244">
+   <h3>Titans as big as they really are</h3>
+   <p>Cairn is a walking mountain with snowfields, waterfalls and molten seams. Vesper is a horned storm beast with glowing veins. Beacon is a walking city, and its windows light up at night. Each stands about 1.2 km tall.</p>
+   <p>They stride slowly and heavily. Dust rolls out from every step, clouds and birds gather around them, and their shadows cross the valley. You see the foot land, feel the ground shake, then hear the boom arrive.</p>
+   <h3>Tornadoes look like tornadoes</h3>
+   <p>Tornadoes are now soft, turning funnels instead of flat panels. They throw up dust in the colour of the ground, spray over water and leaves in a forest, and hang from a dark, turning cloud. Weak ones are thin ropes and strong ones are wide wedges.</p>
+   <h3>Animal dens keep their shape</h3>
+   <p>Dens, burrows, nests and hives far from the village were squashed flat. They are now full size everywhere on Earth.</p>
+   <h3>People and animals no longer freeze</h3>
+   <p>Groups of animals could stand like statues and ignore an attack. This happened in worlds played for a long time, at night under Always day, and in co-op when a friend opened a menu. They now move, notice and run.</p>
+   <p>Village people walk about near their homes. Strike one and that person runs, and so does everyone who sees it.</p>
+  </article>
   <article data-release="243">
    <h3>Building a house is easier</h3>
    <p>Wood that snaps into place is now joined as you set it down, so walls hold each other up. A house stays standing on sloping ground as long as one part rests firmly on the ground.</p>
@@ -1898,7 +1914,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./junctions.js?v=87"></script>
 <script src="./chart.js?v=211"></script>
 <script src="./auto-graphics.js?v=231"></script>
-<script src="./boot.js?v=240"></script>
+<script src="./boot.js?v=244"></script>
 <script src="./astronomy.min.js"></script>
 <script src="./sky-time.js?v=171"></script>
 <script src="./climate.js?v=175"></script>
@@ -1912,19 +1928,21 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./wild.js?v=171"></script>
 <script src="./ground-detail.js?v=225"></script>
 <script src="./shadow-maps.js?v=241"></script>
-<script src="./metro.js?v=241"></script>
- <script src="./alpine.js?v=242"></script>
+<script src="./titan-skin.js?v=244"></script>
+<script src="./twister.js?v=244"></script>
+<script src="./metro.js?v=245"></script>
+ <script src="./alpine.js?v=244"></script>
 <script src="./ecology.js?v=193"></script>
 <script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=232"></script><script src="./field-audio.js?v=216"></script>
-<script src="./instruments.js?v=221"></script>
+<script src="./instruments.js?v=244"></script>
 <script src="./flight.js?v=243"></script>
 <script src="./divine.js?v=232"></script>
 <script src="./lives.js?v=236"></script>
 <script src="./world-bestiary.js?v=191"></script>
-<script src="./tracking.js?v=171"></script>
+<script src="./tracking.js?v=244"></script>
 <script src="./lunar.js?v=169"></script>
 <script src="./expedition.js?v=232"></script>
-<script src="./forge.js?v=240"></script>
+<script src="./forge.js?v=245"></script>
 <script src="./ship.js?v=78"></script>
 <script src="./cabin.js?v=238"></script>
 <script src="./reserves.js?v=190"></script>
@@ -1933,7 +1951,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./sanctuary.js?v=197"></script>
 <script src="./habitat.js?v=157"></script>
 <script src="./companions.js?v=224"></script>
-<script src="./session.js?v=235"></script><script src="./coop.js?v=240"></script>
+<script src="./session.js?v=244"></script><script src="./coop.js?v=245"></script>
 <script src="./crew-water.js?v=142"></script>
 <script src="./rafts.js?v=198"></script>
 <script src="./joinery.js?v=243"></script>
@@ -1941,12 +1959,12 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./aim-dock.js?v=207"></script>
 <script src="./builder.js?v=243"></script>
 <script src="./market-place.js?v=174"></script>
-<script src="./farmland.js?v=240"></script>
-<script src="./commons.js?v=241"></script>
+<script src="./farmland.js?v=245"></script>
+<script src="./commons.js?v=245"></script>
 <script src="./camp.js?v=243"></script>
 <script src="./controller.js?v=243"></script>
 <script src="./admin.js?v=179"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=177"></script><script src="./traffic.js?v=144"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=238"></script><script src="./trail.js?v=239"></script><script src="./giants.js?v=195"></script><script src="./pacing.js?v=234"></script><script src="./spawn.js?v=233"></script><script src="./profiler.js?v=126"></script><script src="./inertia.js?v=234"></script><script src="./workbench.js?v=208"></script><script src="./play.js?v=238"></script><script src="./flood.js?v=239"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=237"></script>
+<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=177"></script><script src="./traffic.js?v=144"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=238"></script><script src="./trail.js?v=244"></script><script src="./giants.js?v=244"></script><script src="./pacing.js?v=234"></script><script src="./spawn.js?v=233"></script><script src="./profiler.js?v=126"></script><script src="./inertia.js?v=244"></script><script src="./workbench.js?v=208"></script><script src="./play.js?v=238"></script><script src="./flood.js?v=239"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=237"></script>
 <script src="./rest-shapes.js?v=233"></script><script src="./field-items.js?v=239"></script>
 <script src="./submarine.js?v=171"></script>
 <script src="./bodies.js?v=236"></script><script src="./buggy.js?v=236"></script>
@@ -1957,7 +1975,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./quick-find.js?v=238"></script>
 <script src="./field-check.js?v=168"></script>
 <script src="./action-dial.js?v=220"></script>
-<script src="./garden.js?v=238"></script>
+<script src="./garden.js?v=244"></script>
 <script src="./play-controls.js?v=176"></script>
 <script src="./wildfire.js?v=238"></script>
 <script src="./world-events.js?v=238"></script>

@@ -46,6 +46,13 @@ float perch(int type,U id){
  return (a==lives::nest||a==lives::roost||a==lives::hive)?1.42f:0.f;
 }
 
+// A shelter stands at its own chart address, not at the fractional offset
+// that the last animal left behind.
+struct Site {
+ LocalRig rig;V tail=modelTail;
+ Site(){modelTail={};}
+ ~Site(){modelTail=tail;}
+};
 void draw(int type,float x,float y,U id,float k){
  auto home=lives::all[type].home;
  if(home==lives::shoal||(home==lives::range&&lives::all[type].area==9)||sq(x-X)+sq(y-Y)>55*55||modified(fl(x),fl(y))||count>vertexLimit-20000)return;
@@ -58,6 +65,10 @@ void draw(int type,float x,float y,U id,float k){
  bool perched=perch(type,id)>0;
  if(livesInTree(type)&&!perched)return;
  float size=f*(perched?1.f:mn(1.6f,mx(.61f,.48f+.59f*k))*(.92f+.15f*rand1(id+47)));
+ // Shape the shelter in metres around the eye. Corners rounded to planet
+ // coordinates are up to 2 m apart, which squashes a den into a flat slab.
+ Site site;
+ if(grove::bend)grove::pivot=grove::pivot+(site.rig.oldTile-modelTile);
  space({x,y,z},TAU*rand1(id+401),size,d);
  int n=near?7:5;
  auto ball=[&](float a,float b,float c,float u,float v,float w,V color){
@@ -83,16 +94,17 @@ void draw(int type,float x,float y,U id,float k){
    auto &b=hosts[hash(id)&1023];
    float level=elevation(x,y)+b.height;
    space({x,y,level-1.42f},TAU*rand1(id+401),1,d);
-   stem({b.tree.x,b.tree.y,level-.79f},pos(.22f,0,1.28f),.105f,.034f,bark);
+   stem({b.tree.x-modelTile.x,b.tree.y-modelTile.y,level-.79f},pos(.22f,0,1.28f),.105f,.034f,bark);
   }else{
   V root=pos(-.61f,.03f,-.29f),fork=pos(-.52f,0,1.03f),crown=pos(-.79f,.17f,2.47f);
-  grove::perchAt(root.x,root.y,id,x,y,type);
-  if(!grove::bend&&grove::gone(root.x,root.y)){
-   if(!tracks::hit(root.x,root.y)&&!grove::cell(fl(root.x),fl(root.y)).removed)
+  const float u=root.x+modelTile.x,v=root.y+modelTile.y;
+  grove::perchAt(u,v,id,x,y,type);
+  if(!grove::bend&&grove::gone(u,v)){
+   if(!tracks::hit(u,v)&&!grove::cell(fl(u),fl(v)).removed)
     grove::trunk(root,fork,.105f,.074f,bark,near?6:4,z,d,true);
    return;
   }
-  if(!grove::bend&&grove::active(root.x,root.y))return;
+  if(!grove::bend&&grove::active(u,v))return;
   grove::trunk(root,fork,.105f,.074f,bark,near?6:4,z,d);
   stem(fork,crown,.115f,.046f,bark);
   V start=bees?pos(-.68f,.1f,1.8f):fork,limb=pos(.38f,0,bees?1.98f:1.29f);

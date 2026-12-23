@@ -103,12 +103,12 @@ Reaction recent[64];int last;
 API(clearCuts) void clearCuts(){
  cursor=last=targetCount=0;memset(heads,0,sizeof heads);memset(recent,0,sizeof recent);
 }
-API(animalReaction) void react(U key,float at,float x,float y,int attack,float power){
+API(animalReaction) void react(U key,double at,float x,float y,int attack,float power){
  if(!key)return;
  int slot=last&63;
  for(int i=0;i<64;i++)if(recent[i].key==key){slot=i;break;}
  if(slot==(last&63))last++;
- recent[slot]={key,at,norm({x,y,0}),bool(attack),sat(power)};
+ recent[slot]={key,float(at-bonds::clockStart),norm({x,y,0}),bool(attack),sat(power)};
 }
 struct Pose{
  V chest,head;bool active;
