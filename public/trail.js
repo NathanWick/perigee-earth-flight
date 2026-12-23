@@ -1002,7 +1002,7 @@ const trail=(()=>{
    const packet=garden.sowing
    return [packet?garden.packet.name+' seeds':'Hoe',
     packet?'Plant / tend':'Till / tend','RT','Click','Seed dial','LT + R','Q',
-    'Select','LT + A','Enter','Check','R3','Shift + I','Back','LT + B','Esc']
+    'Select','LT + A','Enter','Check','R3','Shift + I','Back',s.wings?'LT + B':'B','Esc']
   }
   if(state.hand===0){
    // Keep the core shortcuts anchored while scanning. The live timber
@@ -1068,9 +1068,9 @@ const trail=(()=>{
   }
   else if(state.hand===1)toolHint((typeof pad!=='undefined'&&pad.using?pad.legend('RT'):typeof mobileDisplay!=='undefined'&&mobileDisplay?'Swing':'Click or X')+' · Tap to strike · Hold to sweep')
   else if(state.hand===4)toolHint(typeof pad!=='undefined'&&pad.using?pad.legend('Hold LT to aim · RT fire'):typeof mobileDisplay!=='undefined'&&mobileDisplay?'':'Hold right mouse or C to aim · Click to fire')
-  else if(state.hand===7)toolHint((sling?'Torch sling · Aim a little high':'Place torch')+(typeof pad!=='undefined'&&pad.using?' · RT use   LT switch':' · X use   4 switch'))
+  else if(state.hand===7)toolHint((sling?'Torch sling · Aim a little high':'Place torch')+(typeof pad!=='undefined'&&pad.using?pad.legend(' · RT use   LT switch'):' · X use   4 switch'))
   else if(state.hand===11)toolHint(species[eggType]+' egg · '+(pad.using?pad.legend('RT hatch · LT eggs'):mobileDisplay?'Tap Hatch':'Click or X to hatch'))
-  else if(state.hand===2)toolHint(state.full?'Water tin · 12 L · X or RT to pour':'Water tin · Empty · X or RT near water')
+  else if(state.hand===2)toolHint((state.full?'Water tin · 12 L · ':'Water tin · Empty · ')+(typeof pad!=='undefined'&&pad.using?pad.legend('RT'):'Click or X')+(state.full?' to pour':' near water'))
   else toolHint('')
   for(let i=0;i<3;i++)arm.children[i].setAttribute('aria-pressed',String(!!(state.armor&(1<<i))))
   const q=state.quest

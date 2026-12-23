@@ -57,6 +57,16 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals){
   }
   return touching&&mass>0&&!support(feet,scale(center,1/mass))
  }
+ // How deep the foot of an upright piece stands in the soil, straight
+ // down, once that is deep enough to hold it. Like a footing this comes
+ // from the pose and the live ground, so a save needs nothing new and
+ // digging the post out frees it again.
+ function driven(p){
+  const m=mesh(),ground=m.terrainFoot||m.footing,v=span(p),steep=Math.abs(v[2])/Math.hypot(...v)
+  if(!ground||!(steep>.5))return 0
+  const [x,y,z]=g.at(p,v[2]>0?0:1),depth=ground(x,y,z+1.2)-z
+  return depth>=.22*steep?depth:0
+ }
  function wake(t,delay=0,force=false){
   if(!valid(t))return
   const key=t.group||t,prior=active.get(key)
@@ -68,7 +78,9 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals){
   if(globalThis.fieldSession==='channel'&&list.some(({pose:p})=>
    !p[12]&&Math.hypot(p[3]-p[0],p[4]-p[1])<.01&&
    mesh().elevation(p[0],p[1])-Math.min(p[2],p[5])>=.24))return
-  if(!force&&footed(list))return
+  // One driven post holds everything joined to it. Only a storm or a blast
+  // can pull it out.
+  if(!force&&(list.some(u=>driven(u.pose))||footed(list)))return
   const start=list.map(t=>t.pose),weights=start.map(p=>Math.hypot(...span(p))*p[6]*(p[12]?4*p[12]:Math.PI*p[6]))
   const mass=weights.reduce((a,b)=>a+b)
   const center=start.reduce((sum,p,i)=>add(sum,scale(mid(p),weights[i]/mass)),zero)
@@ -678,5 +690,5 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals){
   const b=active.get(t.group||t)
   return !!b&&b.changed&&(Math.hypot(...b.vel)>.12||Math.abs(b.omega)>.12)
  }
- return {strike,unseat,columns,balance,tick,flush,wake,launch,nearby,awake:t=>active.has(t.group||t),rolling,saveMotion,restoreMotion,get moving(){return active.size>0},clear(){active.clear();cells.clear();last=undefined;lag=0}}
+ return {strike,unseat,columns,balance,tick,flush,wake,launch,nearby,awake:t=>active.has(t.group||t),rolling,driven,saveMotion,restoreMotion,get moving(){return active.size>0},clear(){active.clear();cells.clear();last=undefined;lag=0}}
 }
