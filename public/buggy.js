@@ -1258,7 +1258,7 @@ const buggy=(()=>{
   }
   // Frame the direction of travel during a drift. Free-look never steers.
   if(!sport)q.yaw+=(input.look||0)*dt*2.6
-  if((sport||!input.look)&&(q.v>.35||!q.third)){
+  if((sport||!input.look&&!(b.gaze>0))&&(q.v>.35||!q.third)){
    const desired=b.heading+limit(Math.atan2(lateral,Math.max(5,speed))*.48,-.5,.5)
    q.yaw+=steerAngle(desired-q.yaw)*(1-Math.exp(-dt*(q.third?sport?8:5:18)))
   }

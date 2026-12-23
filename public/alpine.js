@@ -2511,7 +2511,7 @@ const alpine=(()=>{
   }else if(s.riding||s.rideExit){
    const exit=s.rideExit,rig=s.riding||exit.rig
    avatar[6]=avatar[7]=0
-   avatar[11]=exit?exit.angle-s.yaw:s.third?-rig.orbit:0
+   avatar[11]=exit?exit.angle-s.yaw:s.third||rig.gaze?-rig.orbit:0
    avatar[19]=rig.width
    // The footwork slots are free while seated. Supply unseated
    // fraction and the difference between saddle and standing eye.
