@@ -94,6 +94,18 @@ const huge=ponds.collect([[id(1),0,0,10000,44],...Array.from({length:30000},(_,i
 assert(ponds.valid(huge)&&JSON.stringify(huge).length<2e5)
 const covered=(x,y)=>{const i=Math.floor(x/step),j=Math.floor(y/step);for(let k=0;k<huge.length;k+=3)if(Math.abs(huge[k]-i)<=huge[k+2]&&Math.abs(huge[k+1]-j)<=huge[k+2])return true}
 for(const [x,y] of [[-9000,9000],[79600,59600],[40000,20000]])assert(covered(x,y))
+// Every pond is drawn on the fine bank mesh, and the horizon holds hundreds.
+// They may not multiply the ground a frame draws.
+{
+ const c=new Float32Array(m.memory.buffer,m.config(),256),near=new Int32Array(m.memory.buffer,m.batches(),12),far=new Int32Array(m.memory.buffer,m.terrainBands(),4)
+ let t=0
+ const drawn=x=>{let n;for(let k=0;k<3;k++){
+  c.set([x+k*300,-3000,300,++t,0,-1,1.235,1,0,0,0,.2,.9798,0,.9798,-.2,0]);c[20]=c[128]=c[131]=c[144]=1;c[21]=0;c[22]=300;c[129]=0;c.set([1,-.6,0,.8,1,1,-.6,0,.8,0],170)
+  m.prepareFrame(1280,720,4,0);n=near[3]+far[1]+far[3]
+ }return n}
+ m.renderRange(2);m.detailRange(1);m.pondsReset()
+ for(const x of [-13000,3600]){m.pondsOn(0);const none=drawn(x);m.pondsOn(1);const all=drawn(x);assert(all>none&&all<none+230000,'ponds take too much ground: '+all+' for '+none)}
+}
 console.log('Ponds stay clear of everything that was there · '+JSON.parse(chosen).skip.length/3+' squares left as they were')
 // The choice is part of the world file, and stays with Earth on a trip.
 const create=Function(read('public/world-vault.js','utf8')+';return openWorldVault')()
