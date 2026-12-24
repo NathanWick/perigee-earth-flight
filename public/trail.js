@@ -103,7 +103,7 @@ const trail=(()=>{
  let spawn=null,grace=-1,scanAt=-1
  function playerHit(points,part,name){
   if(clock<grace)return
-  const {lost,name:where}=things.harm('person',state.condition,part,Math.ceil(points*(1-protection()/100)),100)
+  const {lost,name:where}=things.harm('person',state.condition,part,{edge:'blunt',force:Math.ceil(points*(1-protection()/100))},100)
   state.hp-=lost;lastWound=clock
   const died=state.hp<=0
   if(died){
@@ -1827,10 +1827,16 @@ const trail=(()=>{
   }
   return victim?{d:best,victim,part}:wall===best?{d:wall}:undefined
  }
+ // Kinds that a round finds by itself in shotStep.
+ const alive=['animal','person','vehicle','actor']
  function shotEnd(round,hit,at,missed){
   if(hit?.victim)shotHit(hit.victim,hit.part)
   // A strike close by scatters the animals around it, wherever the rifle is.
   if(hit&&!hit.victim)noise(at,60)
+  // Whatever stopped it takes the blow like that of any other tool.
+  const {vx,vy,vz}=round,way=[vx,vy,vz].map(n=>n/Math.hypot(vx,vy,vz))
+  const thing=hit&&!hit.victim&&things.reach(at.map((n,i)=>n-way[i]),way,1.7,alive)
+  if(thing)return void things.land(thing,things.hit('rifle'))
   if(!hit?.victim)missed?.(round,hit,at)
  }
  // True when the round has already struck someone as the trigger breaks.
@@ -1866,7 +1872,7 @@ const trail=(()=>{
  }
  function shotHit(victim,part){
   if(victim.actor){hitUntil=clock+.18;games.shot(victim.actor,victim.way,victim.speed);return true}
-  if(victim.rig){const c=victim.rig;noise(c.rover?[...alpine.local(c),c.rover.z]:[c.x,c.y,c.z],60);buggy.pierce(victim,68,true);hitUntil=clock+.18;return true}
+  if(victim.rig){const c=victim.rig;noise(c.rover?[...alpine.local(c),c.rover.z]:[c.x,c.y,c.z],60);buggy.pierce(victim,things.hit('rifle'),true);hitUntil=clock+.18;return true}
   if(victim.patient){animalReport(victim,'killed','rifle',true);expire(victim);return true}
   if(!online()&&flags.tag&&!victim.kind){
    if(!victim.ref){marked=victim.id;notify('Tagged '+species[victim.type]+' · L + click within 6 m')}
@@ -1919,7 +1925,11 @@ const trail=(()=>{
   }
   if(!victim){
    // A game's own things are met last.
-   if(globalThis.games?.slash([x,y,c[21]+1.72+(s.jump||0)-(s.crouch||0)],[c[13],c[14],c[15]],heavy?3.1:2.6,heavy?1.32:.94)){hitUntil=clock+.18;if(audio)trailSound('stone',1.18)}
+   const from=[x,y,c[21]+1.72+(s.jump||0)-(s.crouch||0)],way=[c[13],c[14],c[15]]
+   if(globalThis.games?.slash(from,way,heavy?3.1:2.6,heavy?1.32:.94)){hitUntil=clock+.18;if(audio)trailSound('stone',1.18);return}
+   // The blade does to things what their material lets it.
+   const thing=things.reach(from,way,kinds.tools.sword.reach)
+   if(thing){hitUntil=clock+.18;m.toolBite?.(things.blow(Infinity,.8));if(audio)trailSound(kinds.materials[thing.material].noise||'stone',1.18);things.land(thing,bladeBlow(heavy))}
    return
   }
   if(!victim.kind&&isFox(victim.type)&&typeof companions!=='undefined'&&companions.foxCall){
@@ -1938,6 +1948,29 @@ const trail=(()=>{
   }
   hurt(victim,true,0,false,0,cut,heavy)
  }
+ // What the sword in hand lands with. Holding it back for a wide swing adds.
+ function bladeBlow(heavy){
+  const by=things.hit(fieldcraft.goods?.sword?'forgedSword':'sword')
+  by.force=(by.force+(globalThis.gear?.power||0))*(heavy?1.75:1)
+  return by
+ }
+ // Any other tool that lands on somebody.
+ function meets(person,[x,y,z],ray,len){
+  if(!enabled()||!m||flags.tag)return
+  let best
+  for(const o of combatants()){
+   if(!!o.kind!==person||Math.hypot(o.x-x,o.y-y)>len+4)continue
+   const hit=regionHit(o,x,y,z,ray,best?.d??len)
+   if(hit)best={d:hit.d,part:hit.part,who:o,name:person?characters.name(o.id,o.kind):species[o.type],material:'flesh'}
+  }
+  return best
+ }
+ function take({who,part},by){
+  if(!online()||who.ref)return hurt(who,true,0,false,part,null,false,by)
+  const site=characters.find(who.id)||who
+  liveWorld.post([2,who.kind||0,who.kind?0:who.id,who.type||0,site.x,site.y,part,0])
+  hitUntil=clock+.18
+ }
  let assisting=false
  // Tell listeners what became of an animal. Who was hit, by what and how
  // far away are facts of the world. What they are worth is a game's business.
@@ -1948,7 +1981,7 @@ const trail=(()=>{
     at:[o.x,o.y,o.z||0],pet:!!o.ref&&!o.ref.visitor,distance:Math.round(Math.hypot(o.x-x,o.y-y))}
   })
  }
- function hurt(o,mine,age,rifle=false,part=0,cut,heavy=false){
+ function hurt(o,mine,age,rifle=false,part=0,cut,heavy=false,by){
   if(o.ref&&!canHit(o.ref))return
   if((down.get(o.id)??-Infinity)>clock-age)return
   o=o.ref?o:o.kind?actors.find(v=>v.id===o.id)||o:readAnimals(o.id)[0]||o
@@ -1965,8 +1998,9 @@ const trail=(()=>{
   const visitor=o.ref?.visitor&&!chase()
   const injuries=o.ref?labWounds:wounds
   const max=maxHealth(o),record=(visitor?o.ref.injury:injuries.get(o.id))||{hp:max,condition:things.whole(planOf(o))}
-  const strength=rifle?68:mine&&!online()&&state.hand===1?(fieldcraft.goods?.sword?48:32)+(globalThis.gear?.power||0):32
-  const hit=things.harm(planOf(o),record.condition,part,heavy?strength*1.75:strength,max)
+  // In a shared world everybody's sword is the plain one, so all agree.
+  by??=rifle?things.hit('rifle'):mine&&!online()&&state.hand===1?bladeBlow(heavy):things.hit('sword',heavy?1.75:1)
+  const hit=things.harm(planOf(o),record.condition,part,by,max)
   record.hp=Math.max(0,record.hp-hit.lost)
   const health=record.hp
   if(!o.ref&&!o.kind){
@@ -2759,5 +2793,5 @@ const trail=(()=>{
  return {flush:save,attach,frame,draw,key:keyDown,get tinFull(){return !!state.full},fillTin(){
   if(state.full)return false
   state.full=true;state.source=-1;save();refresh();return true
- },toolBadge,saveRemains,restoreRemains,collapse,impact,guideJobs,preview,stand,refreshBelt,guide,autoEquip,get threat(){return enabled()?menace:0},get reach(){return harvest(false)},get hand(){return state.hand},scanAnimal,assess,mauled,noticeBody,calendar,reborn,noise,nudge,knock,people:()=>actors.map(({kind,id,x,y,z,tall,name})=>({kind,id,x,y,z,tall,name,charisma:traitsOf({kind,id}).charisma,down:down.get(id)>clock})),nearby:()=>m?readAnimals().concat(party.map(o=>o.ref?.wildAgent?{...o,id:o.ref.id,ref:null}:o)):[],eventHit:playerHit,get gait(){return mobility({kind:1},state.condition)},eat(){repair(25);save();refresh()},get phone(){return state.hand===14&&handActive()},get pocket(){return state.hand===16&&handActive()},get saw(){return saw&&state.hand===0&&handActive()},get selected(){return state.hand===11?previousHand:saw&&state.hand===0?15:state.hand},get chase(){return chase()},chaseText,option,listMember,beginParty,populate,vehicleStep,wake,reportShot,captureAllowed,action,press,resizeShovel,get sizeKind(){return sizeKind()},fireBeam,stopBeam,get beamMode(){return ['Clear','Dig','Trench','Fill'][beamMode]},get firing(){return !!beam},get sweeping(){return !!beam&&s.time-beam.at>.18},get aerial(){return aerial()},refresh,kit,blast,select,cycle,claim,shoot,inFront,sightRange,get pickaxe(){return handActive()&&state.hand===5},get removing(){return handActive()&&state.hand===8},get binding(){return handActive()&&state.hand===10},get axe(){return handActive()&&state.hand===0},get tin(){return handActive()&&state.hand===2},get handTorch(){return handActive()&&state.hand===3},get igniting(){return handActive()&&state.hand===3&&ignite},get sling(){return sling},get torchTool(){return handActive()&&state.hand===7},get editView(){return inspecting()&&compare},get spadeMode(){return handActive()&&state.hand===6?spadeModes[spade]:null},get spawnEgg(){return handActive()&&state.hand===11},get rifle(){return state.hand===4&&handActive()},wield,hide(flying){tray.hidden=!(flying&&enabled()&&!panel);$('contextAction').hidden=$('gradeControls').hidden=$('gradeMode').hidden=sizing.hidden=use.hidden=talk.hidden=way.hidden=hp.hidden=true}}
+ },toolBadge,saveRemains,restoreRemains,meets,take,collapse,impact,guideJobs,preview,stand,refreshBelt,guide,autoEquip,get threat(){return enabled()?menace:0},get reach(){return harvest(false)},get hand(){return state.hand},scanAnimal,assess,mauled,noticeBody,calendar,reborn,noise,nudge,knock,people:()=>actors.map(({kind,id,x,y,z,tall,name})=>({kind,id,x,y,z,tall,name,charisma:traitsOf({kind,id}).charisma,down:down.get(id)>clock})),nearby:()=>m?readAnimals().concat(party.map(o=>o.ref?.wildAgent?{...o,id:o.ref.id,ref:null}:o)):[],eventHit:playerHit,get gait(){return mobility({kind:1},state.condition)},eat(){repair(25);save();refresh()},get phone(){return state.hand===14&&handActive()},get pocket(){return state.hand===16&&handActive()},get saw(){return saw&&state.hand===0&&handActive()},get selected(){return state.hand===11?previousHand:saw&&state.hand===0?15:state.hand},get chase(){return chase()},chaseText,option,listMember,beginParty,populate,vehicleStep,wake,reportShot,captureAllowed,action,press,resizeShovel,get sizeKind(){return sizeKind()},fireBeam,stopBeam,get beamMode(){return ['Clear','Dig','Trench','Fill'][beamMode]},get firing(){return !!beam},get sweeping(){return !!beam&&s.time-beam.at>.18},get aerial(){return aerial()},refresh,kit,blast,select,cycle,claim,shoot,inFront,sightRange,get pickaxe(){return handActive()&&state.hand===5},get removing(){return handActive()&&state.hand===8},get binding(){return handActive()&&state.hand===10},get axe(){return handActive()&&state.hand===0},get tin(){return handActive()&&state.hand===2},get handTorch(){return handActive()&&state.hand===3},get igniting(){return handActive()&&state.hand===3&&ignite},get sling(){return sling},get torchTool(){return handActive()&&state.hand===7},get editView(){return inspecting()&&compare},get spadeMode(){return handActive()&&state.hand===6?spadeModes[spade]:null},get spawnEgg(){return handActive()&&state.hand===11},get rifle(){return state.hand===4&&handActive()},wield,hide(flying){tray.hidden=!(flying&&enabled()&&!panel);$('contextAction').hidden=$('gradeControls').hidden=$('gradeMode').hidden=sizing.hidden=use.hidden=talk.hidden=way.hidden=hp.hidden=true}}
 })()
