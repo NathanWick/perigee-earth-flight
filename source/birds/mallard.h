@@ -152,7 +152,8 @@ void head(const Stand &s,float blink,float gape,bool fine){
   return;
  }
  // The lower half hangs from the cheek.
- if(gape>.02f){
+ // It is always there, so the bill never gains or loses a piece.
+ {
   origin=pos(.95f*r,0,-.42f*r);pitch(-.42f*gape);
   anatomy::Skin skin(false);
   for(int i=0;i<4;i++)skin.section(pos((-.1f+.36f*i)*r,0,-.03f*r),(i==3?0:.30f)*r,(i==3?0:.055f)*r,[&](float,bool){return base*.8f;});
