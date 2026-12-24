@@ -4,6 +4,7 @@
 struct Stance {
  float *q;int id;float t,wind,bob,lean,hit;bool alive;
  V neck,head;
+ int part=0; // a single limb that has come off, or 0 for the whole
  void join();
 };
 Bone thighOf(int side){return side>0?THIGH_L:THIGH_R;}
@@ -48,6 +49,13 @@ constexpr Build builds[4]={
   {-20,250,752},{-22,292,530},{52,286,306},.8f,.8f,.6f,{66,60,44,62,66},430,-24,770,140,196,92,
   79,853,164,{{-140,446},{-150,510},{-168,580},{-182,660},{-182,740},{-150,824},{-44,892},{0,968}}}};
 const Build &buildOf(const Stance &s){return builds[int(s.q[5])&3];}
+// A ruined arm has come off: it is an object of its own by then.
+bool lost(int id,int part){return (part==2||part==3)&&ruined[id]>>part&1;}
+template<class F> void arms(const Stance &s,F &arm){
+ for(int a=-1;a<=1;a+=2)if(!lost(s.id,a>0?2:3))arm(a);
+  // Cairn's shoulder tops are part of its back. The others lose the seat too.
+  else if(int(s.q[5])&3)seats[s.id][a>0?1:2][2]=0;
+}
 void Stance::join(){
  auto &o=builds[int(q[5])&3];
  neck=pos(lean,0,775+bob);head=pos(lean+o.headX,0,o.headZ+bob);
@@ -138,6 +146,20 @@ void cairn(Stance &s){
  Coat high=rock;high.snow=1;high.dense=.16f;Coat scree=rock;scree.main=mix(rock.main,rgb(0x5a6148),.35f)*.9f;
  V glow={255,122,38};
  float bob=s.bob,lean=s.lean;
+ auto arm=[&](int a){
+  Region limb(s.id,a>0?2:3);
+  Coat own=rock;own.salt=50+a*4;own.snow=.8f;
+  Reach r=armOf(s,a);
+  if(a<0&&openPalm(s.id,r.a,r.b,r.c,rock.main,scree.main))return;
+  // The left forearm has grown heavier than the right one.
+  Girth g=buildOf(s).arm;if(a>0){g.lower*=1.12f;g.end*=1.1f;}
+  limbSkin(s.id,r.a,r.b,r.c,g,axisX,upperOf(a),own);
+  int from=count;
+  own.salt+=3;own.grows=BARE;fist(r.c+norm(r.c-r.b)*(k*42),r.c-r.b,axisX*.4f-axisY*float(a),a>0?1.26f:1.14f,own,false,{});
+  bind(s.id,from,Bone(upperOf(a)+1),r.b,pitchOf(r.b,r.c));
+  heldRock(s,r.c,rock);
+ };
+ if(s.part){Torso bent(s.id);return arm(s.part==2?1:-1);}
  legs(s,scree,false,{});
  Torso bent(s.id);
  int from=count;
@@ -160,19 +182,7 @@ void cairn(Stance &s){
   crag(pos(92-j*15+lean*.7f,y,z+48),pos(80-j*17+lean*.5f,y*.86f,z-128-40*(j%2)),42,p);
  }
  bind(s.id,from,TRUNK,pos(lean,0,bob));
- for(int a=-1;a<=1;a+=2){
-  Region limb(s.id,a>0?2:3);
-  Coat own=rock;own.salt=50+a*4;own.snow=.8f;
-  Reach r=armOf(s,a);
-  if(a<0&&openPalm(s.id,r.a,r.b,r.c,rock.main,scree.main))continue;
-  // The left forearm has grown heavier than the right one.
-  Girth g=buildOf(s).arm;if(a>0){g.lower*=1.12f;g.end*=1.1f;}
-  limbSkin(s.id,r.a,r.b,r.c,g,axisX,upperOf(a),own);
-  from=count;
-  own.salt+=3;own.grows=BARE;fist(r.c+norm(r.c-r.b)*(k*42),r.c-r.b,axisX*.4f-axisY*float(a),a>0?1.26f:1.14f,own,false,{});
-  bind(s.id,from,Bone(upperOf(a)+1),r.b,pitchOf(r.b,r.c));
-  heldRock(s,r.c,rock);
- }
+ arms(s,arm);
  Region face(s.id,1);
  from=count;
  V head=s.head;rock.grows=high.grows=BARE;
@@ -230,6 +240,19 @@ void vesper(Stance &s){
  Coat bone={PLATE,rgb(0x8f8672),rgb(0x35302a),rgb(0),0,0,0};
  V glow={126,226,255};
  float bob=s.bob,lean=s.lean;
+ auto arm=[&](int a){
+  Region limb(s.id,a>0?2:3);
+  Coat own=mane;own.salt=40+a*3;own.rough=18;own.dense=.46f;own.tall=78;
+  Reach r=armOf(s,a);
+  seat(s.id,a>0?1:2,r.a+axisZ*100);
+  if(a<0&&openPalm(s.id,r.a,r.b,r.c,hide.main,hide.dark))return;
+  limbSkin(s.id,r.a,r.b,r.c,buildOf(s).arm,axisX,upperOf(a),own);
+  int from=count;own.grows=BARE;
+  fist(r.c+norm(r.c-r.b)*(k*34),r.c-r.b,axisX*.2f-axisZ*.5f-axisY*(.8f*a),1.02f,own,true,bone.main*.6f);
+  bind(s.id,from,Bone(upperOf(a)+1),r.b,pitchOf(r.b,r.c));
+  heldRock(s,r.c,{STONE,slate,basalt,rgb(0),30,0,2});
+ };
+ if(s.part){Torso bent(s.id);return arm(s.part==2?1:-1);}
  // Shaggy to the shin, bare below it.
  for(int i=-1;i<=1;i+=2){
   Region leg(s.id,i<0?4:5);
@@ -245,18 +268,7 @@ void vesper(Stance &s){
   {pos(-72+lean*.5f,0,660+bob*.85f),188,162},{pos(-56+lean*.8f,0,756+bob),226,182},{pos(-28+lean,0,842+bob),184,154},{pos(14+lean,0,884+bob),124,108},{pos(56+lean,0,880+bob),90,82},{pos(84+lean,0,868+bob),60,56}};
  skin(body,10,axisY,36,44,mane);
  bind(s.id,from,TRUNK,pos(lean,0,bob));
- for(int a=-1;a<=1;a+=2){
-  Region limb(s.id,a>0?2:3);
-  Coat own=mane;own.salt=40+a*3;own.rough=18;own.dense=.46f;own.tall=78;
-  Reach r=armOf(s,a);
-  seat(s.id,a>0?1:2,r.a+axisZ*100);
-  if(a<0&&openPalm(s.id,r.a,r.b,r.c,hide.main,hide.dark))continue;
-  limbSkin(s.id,r.a,r.b,r.c,buildOf(s).arm,axisX,upperOf(a),own);
-  from=count;own.grows=BARE;
-  fist(r.c+norm(r.c-r.b)*(k*34),r.c-r.b,axisX*.2f-axisZ*.5f-axisY*(.8f*a),1.02f,own,true,bone.main*.6f);
-  bind(s.id,from,Bone(upperOf(a)+1),r.b,pitchOf(r.b,r.c));
-  heldRock(s,r.c,{STONE,slate,basalt,rgb(0),30,0,2});
- }
+ arms(s,arm);
  Region face(s.id,1);
  from=count;
  {Nod tilt(s.id,s.t);
@@ -307,6 +319,32 @@ void beacon(Stance &s){
   beam(a,b,r,r,dark,14);V n=norm(b-a)*k;
   for(int j=0;j<=1;j++){V p=j?b:a;beam(p-n*4,p+n*4,r*1.13f,r*1.13f,trim,14);}
  };
+ auto arm=[&](int a){
+  Region limb(id,a>0?2:3);
+  Reach r=armOf(s,a);
+  // The cap of the arm stands clear of the towers.
+  seat(id,a>0?1:2,r.a+axisZ*92);
+  if(a<0&&openPalm(id,r.a,r.b,r.c,steel,trim))return;
+  int from=count;
+  auto strut=[&](V p,V q,float w,float d,V col,float f0,float f1){
+   V f=norm(q-p),x=axisX,y=axisY,z=axisZ;V m=mix(p,q,(f0+f1)*.5f);float len=root(dot(q-p,q-p))*(f1-f0)*.5f/k;
+   axisZ=f*k;axisY=norm(y-f*dot(y,f))*k;axisX=cross(axisY,axisZ)*(1/k);casing(m,d,w,len,1,col);axisX=x;axisY=y;axisZ=z;
+  };
+  casing(r.a+axisZ*12,98,66,58,.9f,steel);casing(r.a+axisZ*78,82,54,14,.8f,trim*.8f);
+  strut(r.a,r.b,42,46,dark,0,1);strut(r.a,r.b,56,60,steel,.34f,.82f);
+  bind(id,from,upperOf(a),r.a,pitchOf(r.a,r.b));from=count;
+  drum(r.b-axisY*58,r.b+axisY*58,48);
+  strut(r.b,r.c,46,50,dark,0,1);strut(r.b,r.c,64,70,steel,.16f,.50f);strut(r.b,r.c,69,76,steel,.54f,.90f);
+  if(!farRig)warn(mix(r.b,r.c,.5f)+axisY*(a*70),a+9);
+  V x=norm(r.c-r.b)*k,palm=r.c+x*26;strut(r.c-x*8,r.c+x*58,50,44,dark,0,1);
+  for(int j=-1;j<=1;j++){
+   V p=palm+x*30+axisX*(j*30),q=p+x*52-axisY*(a*5),e=q+x*28-axisY*(a*38);
+   beam(p,q,15,14,steel,8);beam(q,e,14,10,pale,8);
+  }
+  bind(id,from,Bone(upperOf(a)+1),r.b,pitchOf(r.b,r.c));
+  heldRock(s,r.c,{STONE,slate,basalt,rgb(0),30,0,2});
+ };
+ if(s.part){Torso bent(s.id);return arm(s.part==2?1:-1);}
  // Legs: girdered pylons with a lift shaft down the calf.
  for(int i=-1;i<=1;i+=2){
   Region leg(id,i<0?4:5);
@@ -357,31 +395,7 @@ void beacon(Stance &s){
   if(!farRig){V top=p+axisZ*(ht*1.36f);beam(top,top+axisZ*(18+50*rand1(n+6)),1.8f,.6f,pale,4);if(j%2==0)warn(top+axisZ*(20+50*rand1(n+6)),n);}
  }
  bind(id,from,TRUNK,pos(lean,0,bob));
- for(int a=-1;a<=1;a+=2){
-  Region limb(id,a>0?2:3);
-  Reach r=armOf(s,a);
-  // The cap of the arm stands clear of the towers.
-  seat(id,a>0?1:2,r.a+axisZ*92);
-  if(a<0&&openPalm(id,r.a,r.b,r.c,steel,trim))continue;
-  from=count;
-  auto strut=[&](V p,V q,float w,float d,V col,float f0,float f1){
-   V f=norm(q-p),x=axisX,y=axisY,z=axisZ;V m=mix(p,q,(f0+f1)*.5f);float len=root(dot(q-p,q-p))*(f1-f0)*.5f/k;
-   axisZ=f*k;axisY=norm(y-f*dot(y,f))*k;axisX=cross(axisY,axisZ)*(1/k);casing(m,d,w,len,1,col);axisX=x;axisY=y;axisZ=z;
-  };
-  casing(r.a+axisZ*12,98,66,58,.9f,steel);casing(r.a+axisZ*78,82,54,14,.8f,trim*.8f);
-  strut(r.a,r.b,42,46,dark,0,1);strut(r.a,r.b,56,60,steel,.34f,.82f);
-  bind(id,from,upperOf(a),r.a,pitchOf(r.a,r.b));from=count;
-  drum(r.b-axisY*58,r.b+axisY*58,48);
-  strut(r.b,r.c,46,50,dark,0,1);strut(r.b,r.c,64,70,steel,.16f,.50f);strut(r.b,r.c,69,76,steel,.54f,.90f);
-  if(!farRig)warn(mix(r.b,r.c,.5f)+axisY*(a*70),a+9);
-  V x=norm(r.c-r.b)*k,palm=r.c+x*26;strut(r.c-x*8,r.c+x*58,50,44,dark,0,1);
-  for(int j=-1;j<=1;j++){
-   V p=palm+x*30+axisX*(j*30),q=p+x*52-axisY*(a*5),e=q+x*28-axisY*(a*38);
-   beam(p,q,15,14,steel,8);beam(q,e,14,10,pale,8);
-  }
-  bind(id,from,Bone(upperOf(a)+1),r.b,pitchOf(r.b,r.c));
-  heldRock(s,r.c,{STONE,slate,basalt,rgb(0),30,0,2});
- }
+ arms(s,arm);
  Region face(id,1);
  from=count;
  V head=s.head;
@@ -436,6 +450,25 @@ void bellwether(Stance &s){
   beam(p-axisY*w,p+axisY*w,r,r,deepIron,farRig?10:18);
   for(int a=-1;a<=1;a+=2){beam(p+axisY*(a*(w-8)),p+axisY*(a*(w+4)),r*1.08f,r*1.08f,pale,farRig?10:18);beam(p+axisY*(a*w),p+axisY*(a*(w+12)),r*.42f,r*.34f,brass,8);}
  };
+ constexpr float shell[][2]={{-74,0},{-73,92},{-66,102},{-52,96},{-22,78},{16,68},{44,54},{62,30},{70,0}};
+ auto arm=[&](int a){
+  Region limb(id,a>0?2:3);
+  Reach r=armOf(s,a);
+  seat(id,a>0?1:2,r.a+axisZ*86);
+  if(a<0&&openPalm(id,r.a,r.b,r.c,iron,deepIron))return;
+  int from=count;
+  // Each arm swings inside a bell like a clapper.
+  turned(r.a+axisZ*16,shell,9,26,18,green);
+  beam(r.a-axisZ*50,r.a-axisZ*42,103,103,brass,farRig?12:26);beam(r.a+axisZ*82,r.a+axisZ*98,14,10,brass,8);
+  shaft(r.a,r.b,38);pier(r.a,r.b,.40f,.84f,52,48,4);
+  bind(id,from,upperOf(a),r.a,pitchOf(r.a,r.b));from=count;
+  pin(r.b,42,44);shaft(r.b,r.c,36);pier(r.b,r.c,.20f,.94f,52,66,6);
+  Coat glove=shade;glove.main=iron*.8f;glove.dark=iron*.4f;
+  fist(r.c+(r.c-r.b)*.09f,r.c-r.b,axisX+axisY*(-.4f*a),.9f,glove,false,pale);
+  bind(id,from,Bone(upperOf(a)+1),r.b,pitchOf(r.b,r.c));
+  heldRock(s,r.c,{STONE,slate,basalt,rgb(0),30,0,2});
+ };
+ if(s.part){Torso bent(s.id);return arm(s.part==2?1:-1);}
  for(int i=-1;i<=1;i+=2){
   Region leg(id,i<0?4:5);
   const float foot=s.q[i<0?14:15];auto [hip,knee,ankle]=legOf(s,i);
@@ -491,24 +524,7 @@ void bellwether(Stance &s){
   stone(p+axisZ*(h*1.35f),h*.55f,h*.55f,h*.62f,mix(rgb(0xc2401f),rgb(0xeaa62c),rand1(j+77)),5);
  }
  bind(id,from,TRUNK,pos(lean,0,bob));
- constexpr float shell[][2]={{-74,0},{-73,92},{-66,102},{-52,96},{-22,78},{16,68},{44,54},{62,30},{70,0}};
- for(int a=-1;a<=1;a+=2){
-  Region limb(id,a>0?2:3);
-  Reach r=armOf(s,a);
-  seat(id,a>0?1:2,r.a+axisZ*86);
-  if(a<0&&openPalm(id,r.a,r.b,r.c,iron,deepIron))continue;
-  from=count;
-  // Each arm swings inside a bell like a clapper.
-  turned(r.a+axisZ*16,shell,9,26,18,green);
-  beam(r.a-axisZ*50,r.a-axisZ*42,103,103,brass,farRig?12:26);beam(r.a+axisZ*82,r.a+axisZ*98,14,10,brass,8);
-  shaft(r.a,r.b,38);pier(r.a,r.b,.40f,.84f,52,48,4);
-  bind(id,from,upperOf(a),r.a,pitchOf(r.a,r.b));from=count;
-  pin(r.b,42,44);shaft(r.b,r.c,36);pier(r.b,r.c,.20f,.94f,52,66,6);
-  Coat glove=shade;glove.main=iron*.8f;glove.dark=iron*.4f;
-  fist(r.c+(r.c-r.b)*.09f,r.c-r.b,axisX+axisY*(-.4f*a),.9f,glove,false,pale);
-  bind(id,from,Bone(upperOf(a)+1),r.b,pitchOf(r.b,r.c));
-  heldRock(s,r.c,{STONE,slate,basalt,rgb(0),30,0,2});
- }
+ arms(s,arm);
  Region face(id,1);
  from=count;
  V head=s.head;
@@ -629,7 +645,7 @@ API(titanBones) float* titanBones(int id){
   add(r.a,r.b,o.leg.root,o.leg.joint,leg);add(r.b,r.c,o.leg.lower,o.leg.end,leg);
   add(pos(f[0]-60,f[1],up+46),pos(f[0]+128,f[1],up+42),76,68,leg);
   // A palm held open for a rider is a place to stand.
-  if(i<0&&palms[id][3]>0)continue;
+  if(i<0&&palms[id][3]>0||lost(id,arm))continue;
   Torso bent(id);r=armOf(s,i);
   add(r.a,r.b,o.arm.root,o.arm.joint,arm);add(r.b,r.c+(r.c-r.b)*.3f,o.arm.lower,o.arm.end,arm);
  }

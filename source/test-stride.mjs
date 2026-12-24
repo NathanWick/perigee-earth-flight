@@ -7,7 +7,7 @@ wasm.prepare();wasm.bake()
 const c=new Float32Array(wasm.memory.buffer,wasm.config(),256)
 const stub=()=>({append(){},classList:{toggle(){},remove(){},add(){}},querySelector:()=>stub(),setAttribute(){},addEventListener(){}})
 const el={},$=id=>el[id]??=stub()
-const js=['physics','universe','session','things','giants'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+const js=['physics','universe','session','kinds','things','giants'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
  .replace('return {frame,draw,attach,hide,equip','return {actor,pose,impacts,frame,draw,attach,hide,equip')
 let steps=0,queries=0
 const m={...wasm,terrainLevel(x,y){queries++;return wasm.terrainLevel(x,y)},giantStep(...args){steps++;return wasm.giantStep(...args)}}

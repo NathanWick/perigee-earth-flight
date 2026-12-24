@@ -3,7 +3,7 @@
 const fieldcraft=(()=>{
  const bagKey='perigee.pack.v1',fires=new Map(),scars=new Map()
  const goods={kindling:0,stone:0,sand:0,soil:0,snow:0,clay:0,torches:0,axe:false,pick:false,spade:false,sword:false,copper:0,iron:0,quartz:0}
- const terrainNames=['Air','Copper','Iron','Quartz','Stone','Grass','Soil','Sand','Snow','Clay','Timber','Built surface']
+ const terrainNames=kinds.ground,woodDensity=kinds.materials.wood.density
  const dugSamples=new Map()
  // Names also serve as stable pack keys. Each find is tied to a
  // successful edit, so replaying that edit never rolls a second prize.
@@ -1500,7 +1500,7 @@ const fieldcraft=(()=>{
   // Hold the bare foot of the trunk, clear of the branches. A top
   // that pointed back through the player swings to the nearer side.
   const turn=Math.max(-tau/4,Math.min(tau/4,wrap(tau/4-s.yaw-t.angle)))
-  haul={t,turn,to:turn,kg:560*Math.PI*t.r*t.r*len*.6,drag:things.drag(.5),along:Math.min(len*.07,.8),from:trunkPose(t).slice(),start:s.time,last:s.time}
+  haul={t,turn,to:turn,kg:woodDensity*Math.PI*t.r*t.r*len*.6,drag:things.drag(.5),along:Math.min(len*.07,.8),from:trunkPose(t).slice(),start:s.time,last:s.time}
   releaseAxe();swing=tree=focus=null
   if(audio)trailSound('plank',.7)
   notify('Picked up the whole tree · '+(pad.using?pad.legend('RT Set down · X Turn · B Let go'):'Click or tap to set down · X to turn'))
@@ -2462,7 +2462,7 @@ const fieldcraft=(()=>{
   if(copy)spend(b.cost)
   const placed=plain?null:shop.lookup(!copy&&b.source?.ids||address(token))
   if(placed&&dynamics){
-   const mass=shop.parts(placed).reduce((a,{pose:p})=>a+560*Math.hypot(...geo.span(p))*p[6]*(p[12]?4*p[12]:Math.PI*p[6]),0)
+   const mass=shop.parts(placed).reduce((a,{pose:p})=>a+woodDensity*Math.hypot(...geo.span(p))*p[6]*(p[12]?4*p[12]:Math.PI*p[6]),0)
    const [u,v]=geo.mid(placed.pose),speed=handVelocity(Math.hypot(u-held.x,v-held.y),mass)
    if(Math.hypot(...speed)>.6)dynamics.launch(placed,()=>speed)
    else dynamics.wake(placed)
@@ -4155,7 +4155,7 @@ const fieldcraft=(()=>{
    if(door&&open)globalThis.lessons?.mark('open')
    const list=hinge?shop.parts(actor).filter(u=>u.hinge===hinge):control.ids.map(i=>t.item.list[i])
    // Heavy leaves take longer to get going.
-   const kg=560*list.reduce((n,{pose:p})=>n+Math.hypot(...geo.span(p))*p[6]*(p[12]?4*p[12]:Math.PI*p[6]),0)
+   const kg=woodDensity*list.reduce((n,{pose:p})=>n+Math.hypot(...geo.span(p))*p[6]*(p[12]?4*p[12]:Math.PI*p[6]),0)
    const duration=pulse?2.4:things.swingTime(kg)
    // The glove takes hold of a door first. The leaf follows the hand.
    const wait=door?.1:0,start=s.time+(seat?sitting.approach+.39:wait)

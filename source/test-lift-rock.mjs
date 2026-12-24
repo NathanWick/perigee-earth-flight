@@ -9,7 +9,7 @@ const saved=()=>JSON.parse(data.get('perigee.loose.v1')).items
 let here=[0,0],notice,props
 function boot(){
  const build=Function('s','fieldcraft','$','localStorage','trail','alpine','notify','species',`
- const room='',panel='',paused=false,earthBoot={state:{}},family=()=>'Mammals',view=p=>p
+ const lifeProfiles=[{sexes:{horn:'antler'}},{sexes:{horn:'none'}}],room='',panel='',paused=false,earthBoot={state:{}},family=()=>'Mammals',view=p=>p
  `+aimingCode+read('public/field-items.js','utf8')+';return globalThis.fieldItems')
  props=build(g.s,g.kit,g.$,storage,{},{local:()=>here,hydro:()=>m},text=>notice=text,['Red deer'])
 }

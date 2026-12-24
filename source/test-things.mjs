@@ -9,7 +9,7 @@ const env={
  buggy:{bodies:(x,y,r)=>Math.hypot(4-x,y)<r?[{x:4,y:0,z:0,h:3,r:3,mass:3100,hull:{}}]:[],specs:{buggy:{mass:3100}},label:()=>'Truck'},
  characters:{find:()=>null,name:()=>'Resident'},alpine:{local:()=>[4,0]},s:{}
 }
-const make=Function('globalThis',...Object.keys(env),['wild','lives','bodies','pieces','crumple','things'].map(read).join('\n')+';const things=globalThis.things;return {things,species,lifeProfiles,crumple}')
+const make=Function('globalThis',...Object.keys(env),['wild','lives','bodies','pieces','crumple','kinds','things'].map(read).join('\n')+';const things=globalThis.things;return {things,species,lifeProfiles,crumple}')
 const {things,species,lifeProfiles,crumple}=make({},...Object.values(env))
 const id=n=>species.indexOf(n),kg=n=>things.mass('animal',{type:id(n),scale:lifeProfiles[id(n)].scale})
 
