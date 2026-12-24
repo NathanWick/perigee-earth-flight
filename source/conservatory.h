@@ -96,7 +96,7 @@ void galleries(){
     float r=stalls[i]?.31f:.38f+.54f*rand1(id);
     if(j%2||sand)oval(a,{r,r*.84f,r*.77f},rgb(sand?0xb76d47:0x737165),6);
     else if(garden::gone(garden::manor+8*i+(s>0?4:0)+j/2))continue;
-    else rooms::shrub(a,r,j);
+    else if(!(stand::live&&gpu))rooms::shrub(a,r,j);
     if(d<38&&habitat==7)for(int k=0;k<4;k++){
      V b=a+V{-.62f*s,.17f*k-.28f,.23f+.12f*sin1(k)};
      rod(b-V{0,0,.34f},b,.02f,.014f,rgb(0x55752b),4);

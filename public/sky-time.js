@@ -4,7 +4,7 @@
 const skyTime=(()=>{
  const labels=['Earth','Moon','Mars','Mercury','Venus','Jupiter','Saturn','Uranus','Neptune','Sun']
  const available=typeof Astronomy!=='undefined'
- let utc=Date.now(),speed=1,follow=false,figures=true
+ let utc=Date.now(),speed=1,follow=false,figures=globalThis.playerSettings?.get('figures')!=='false'
  let network=null
  let previous,following,at=-Infinity,clock=null
  const xyz=v=>[v.x,v.y,v.z]
@@ -87,5 +87,7 @@ const skyTime=(()=>{
   const hours=(desired-hour+24)%24
   set(utc+hours*3600000,speed)
  }
- return {available,frame,set,link,update,rest,get utc(){return utc},get speed(){return speed},get follow(){return follow},get figures(){return figures},set figures(x){figures=x}}
+ return {available,frame,set,link,update,rest,get utc(){return utc},get speed(){return speed},get follow(){return follow},get figures(){return figures},set figures(x){figures=x},
+  // The player's own switch for star lines, in any world.
+  showFigures(on){figures=!!on;globalThis.playerSettings?.set('figures',figures)}}
 })()
