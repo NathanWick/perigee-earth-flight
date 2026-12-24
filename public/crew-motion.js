@@ -6,11 +6,11 @@ const crewMotion=(()=>{
  // A body is one row of numbers: the 80 slots of playerPose() in camp.h, then
  // the held tool, the saw and what both arms hold. Slots 1 to 4 depend on who is looking, so they
  // carry the eye above the feet, the tilt of the head and a mark instead.
- const slots=120,tool=80,saw=92,strokes=105,arms=108
+ const slots=120,tool=80,saw=92,stroke=105,arms=108
  const toolSlots=[180,181,182,248,249,250]
  const step=62,most=20,vehicle=27
  // These choose a shape or a state. Nothing lies between two of them.
- const whole=new Set([0,4,8,9,13,14,16,23,36,38,40,41,46,tool+2,tool+3,tool+6,tool+11,saw+11,strokes+2,arms+3])
+ const whole=new Set([0,4,8,9,13,14,16,23,36,38,40,41,46,tool+2,tool+3,tool+6,tool+11,saw+11,stroke+2,arms+3])
  const strokes=new Set([tool+1,tool+4,saw+10])
  const wrap=v=>Math.atan2(Math.sin(v),Math.cos(v))
  const metres=lat=>R*Math.max(1e-6,Math.cos(lat))
@@ -164,8 +164,8 @@ const crewMotion=(()=>{
   toolSlots.forEach((n,i)=>scratch[tool+i]=config[n])
   if(m.toolPose)scratch.set(new Float32Array(m.memory.buffer,m.toolPose(),5),tool+6)
   if(m.heldState){
-   const [wood,,...stroke]=new Float32Array(m.memory.buffer,m.heldState(),5)
-   scratch[tool+11]=wood;scratch.set(stroke,strokes)
+   const [wood,,...cut]=new Float32Array(m.memory.buffer,m.heldState(),5)
+   scratch[tool+11]=wood;scratch.set(cut,stroke)
   }
   if(m.sawPose&&config[182]){
    const blade=new Float32Array(m.memory.buffer,m.sawPose(),13)
