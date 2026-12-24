@@ -352,6 +352,7 @@ API(tuneEarth) void tuneEarth(float relief,float width,float frost,float valley)
  ++revision;
 }
 #include "sculpt.h"
+#include "street-age.h"
 #include "pressure-yard.h"
 #include "blocks.h"
 // The survey and flight floor keep reporting the waterline. Derive a
