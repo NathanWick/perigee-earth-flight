@@ -28,6 +28,7 @@ globalThis.shockwave=(()=>{
    waves.splice(waves.indexOf(least),1)
   }
   waves.push(w);publish()
+  if(typeof trail!=='undefined')trail.noise?.([x,y,burst],10*r)
   return w
  }
  function publish(){
