@@ -244,7 +244,7 @@ void draw(const Look &l,int i,int kind,const float *pose,float cycle,float x,flo
  for(int j=-1;j<=1;j+=2){ // +1 is the troll's left
   const float swing=mx(0,j*step),fore=.30f/k*j*pace;
   V foot=root0.at(-j*(.205f+.02f*still)*w,fore+(j>0?.05f:-.03f)*still,.118f+swing*swing*.22f+.09f*hop);
-  if(d<32&&!fallen)foot.z=legSupport(foot.x,foot.y,z,.19f)+(.118f+swing*swing*.22f+.09f*hop)*s;
+  if(d<32&&!fallen)foot.z=bootSupport(foot,f,z,.34f,swing,d)+(.118f+swing*swing*.22f+.09f*hop)*s;
   const float roll=grove::bootRoll(.34f*j*pace-.01f,fallen?0:sat(gait*1.4f));
   const V ahead=norm(f-r*(.34f*j)),toe=ahead*cos1(roll)+u*sin1(roll);
   if(roll<0)foot=foot-u*(.13f*s*sin1(roll));

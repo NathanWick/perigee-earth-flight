@@ -122,7 +122,7 @@ void resident(int i,int kind,const Outfit *own,float x,float y,float z,float hea
   const int k=j>0;
   float swing=mx(0,j*step),fore=.31f/tall*mn(1,legs*1.1f)*j*pace;
   V boot=pos(fore+(j>0?.02f:-.015f)*still,j*(.092f+.030f*still),j0.ankle.z+swing*swing*.13f);
-  if(d<32&&!fallen)boot.z=legSupport(boot.x,boot.y,z,.19f)+j0.ankle.z*grow+swing*swing*.13f*grow;
+  if(d<32&&!fallen)boot.z=bootSupport(boot,f,z,.34f,swing,d)+j0.ankle.z*grow+swing*swing*.13f*grow;
   float roll=grove::bootRoll(.34f*j*pace-.01f,fallen?0:sat(gait*1.4f));
   V ahead=norm(f-r*(.20f*j*still)),toe=ahead*cos1(roll)+norm(u)*sin1(roll);
   if(roll<0)boot=boot+u*(-.12f*sin1(roll));
