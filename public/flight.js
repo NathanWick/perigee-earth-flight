@@ -1959,7 +1959,7 @@ const handlers={LandingSpeed:()=>landingSpeed.open(),Digit8:()=>{
  }
  if(!s.free||s.h<20000)return notify('Release thrust above 20 km for accelerated free fall')
  s.fallFast=!s.fallFast;notify(s.fallFast?'Accelerated free fall · 8 for real time':'Real time')
-},Course:toggleCourse,Digit0:toggleHover,KeyR:orbitAssist,KeyB:changeWeather,KeyL:guidance,KeyT:fastForward,KeyK:coast,KeyG:guidance,KeyF:full,KeyM:setAudio,KeyC:()=>crouch()||menu(true,true),KeyH:()=>{hidden=!hidden;document.body.classList.toggle('hide',hidden)},KeyV:()=>{if(s.walk){if(!fieldcraft.switchCamera?.())s.third=!s.third;notify(walkingThird()?'Third person':'First person');return}firstPerson=!firstPerson;s.freeLook=false;s.orbitYaw=s.orbitPitch=0;notify(firstPerson?'Pilot view':'Chase camera')}}
+},Course:toggleCourse,Digit0:toggleHover,KeyR:orbitAssist,KeyB:changeWeather,KeyL:guidance,KeyT:fastForward,KeyK:coast,KeyG:guidance,KeyF:full,KeyM:setAudio,KeyC:()=>crouch()||menu(true,true),KeyH:()=>{hidden=!hidden;document.body.classList.toggle('hide',hidden)},KeyV:()=>{if(globalThis.mounts?.camera())return;if(s.walk){if(!fieldcraft.switchCamera?.())s.third=!s.third;notify(walkingThird()?'Third person':'First person');return}firstPerson=!firstPerson;s.freeLook=false;s.orbitYaw=s.orbitPitch=0;notify(firstPerson?'Pilot view':'Chase camera')}}
 window.onkeydown=e=>{
  if(globalThis.fieldGuide?.active)return fieldGuide.key(e)
  if(globalThis.gear?.active)return gear.key(e)
@@ -2030,6 +2030,7 @@ window.onkeydown=e=>{
   if(!e.repeat){if(k==='KeyQ')companions.frontView();else handlers[k]()}
   e.preventDefault();return
  }
+ if(!paused&&!panel&&!e.shiftKey&&globalThis.mounts?.active&&mounts.key(k)){e.preventDefault();return}
  if(!paused&&!panel&&typeof giants!=='undefined'&&giants.interact(k)){e.preventDefault();return}
  if(!paused&&!panel&&s.walk&&(s.body||0)===(globalThis.groundId||0)&&!s.trip&&e.shiftKey&&k==='KeyF'){
   e.preventDefault()
@@ -2039,6 +2040,7 @@ window.onkeydown=e=>{
  if(!paused&&!panel&&s.walk&&(s.body||0)===(globalThis.groundId||0)&&!s.trip&&e.shiftKey&&k==='KeyB'){trail.select(10);e.preventDefault();return}
  if(!paused&&!panel&&typeof trail!=='undefined'&&trail.key(k)){e.preventDefault();return}
  if(!paused&&!panel&&fieldcraft.key(k)){e.preventDefault();return}
+ if(!paused&&!panel&&!e.shiftKey&&k==='KeyE'&&globalThis.mounts?.key(k)){e.preventDefault();return}
  if(k==='Escape'&&document.pointerLockElement===canvas){document.exitPointerLock();return}
  if(!paused&&panel&&k==='Escape'){openPanel('');return}
  if(panel&&(k==='Enter'||k==='Space')&&$('drawer').contains(document.activeElement))return

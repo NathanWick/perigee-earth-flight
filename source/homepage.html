@@ -10,29 +10,22 @@
 <meta property="og:description" content="Build, explore, tame animals, shape rivers and fly to other planets, right in your browser.">
 <meta property="og:image" content="https://nomanscraft.com/home/events.webp">
 <link rel="icon" href="./favicon.svg?v=100">
-<link rel="preload" as="image" href="./home/events.webp?v=310">
-<link rel="stylesheet" href="./home/home.css?v=310">
+<link rel="preload" as="image" href="./home/events.webp?v=318">
+<link rel="stylesheet" href="./home/home.css?v=318">
 </head>
 <body>
 <nav class="bar" aria-label="Page">
  <a class="home" href="#top">No Man’s Craft</a>
- <div class="links"><a href="#trailer">Trailers</a><a href="#players">Players</a><a href="#start">Start</a><a href="#mechanics">Things to do</a><a href="#controls">Controls</a><a href="#places">Places</a><a href="#new">What’s new</a></div>
+ <div class="links"><a href="#trailer">Trailer</a><a href="#gallery">Photos</a><a href="#players">Players</a><a href="#start">Start</a><a href="#mechanics">Things to do</a><a href="#controls">Controls</a><a href="#places">Places</a><a href="#new">What’s new</a></div>
  <a class="play" href="./">Play</a>
 </nav>
 <header id="top">
- <div class="wrap">
-  <div class="intro">
+ <div class="film lead" id="trailer">
+  <video src="./home/events.mp4?v=318" poster="./home/events.webp?v=318" width="1920" height="1080" preload="none" controls playsinline aria-label="No Man’s Craft events trailer"></video>
+  <div class="cover">
    <h1><img src="./no-mans-craft.webp" width="1180" height="535" alt="No Man’s Craft"></h1>
-   <p>A whole Earth to build on, dig into and fly away from. It runs in your browser, saves by itself and has no set goal.</p>
-   <div class="go"><a class="play" href="./">Play now</a><a class="second" href="./world">Join the shared world</a></div>
-  </div>
-  <div class="film" id="trailer">
-   <video src="./home/events.mp4?v=310" poster="./home/events.webp?v=310" width="1920" height="1080" preload="none" controls playsinline aria-label="No Man’s Craft events trailer"></video>
-   <button class="watch" hidden><span>Watch the new trailer</span> <small>3 min, with sound</small></button>
-  </div>
-  <div class="film second-film">
-   <video src="./home/trailer.mp4?v=292" poster="./home/trailer.webp?v=292" width="1920" height="1080" preload="none" controls playsinline aria-label="No Man’s Craft first trailer"></video>
-   <button class="watch" hidden><span>Watch the first trailer</span> <small>2 min, with sound</small></button>
+   <p>A whole Earth to build on, dig into, set on fire and fly away from. It runs in your browser and saves by itself.</p>
+   <div class="go"><a class="play" href="./">Play now</a><button class="watch" hidden>Watch the trailer <small>3 min</small></button><a class="second" href="./world">Join the shared world</a></div>
   </div>
  </div>
 </header>
@@ -46,6 +39,28 @@
   <div><h3>Last here</h3><ol data-list="recent"></ol></div>
  </div>
  <p class="aside">Sign in from the game’s menu to be listed by name. Everyone else gets a made-up callsign. Time counts while you move around, not while the game sits open.</p>
+</section>
+<section id="gallery" aria-labelledby="galleryTitle">
+ <div class="wrap"><h2 id="galleryTitle">Seen in the game</h2></div>
+ <div class="mosaic">
+  <button class="shot big" data-photo="./home/blast.webp?v=318"><img src="./home/blast.webp?v=318" width="1600" height="900" loading="lazy" alt="A blast behind the mountains, seen from a quiet farm"><span>Look up from the farm</span></button>
+  <button class="shot" data-photo="./home/waterspout.webp?v=318"><img src="./home/waterspout.webp?v=318" width="1600" height="900" loading="lazy" alt="A jet ski rider in front of a waterspout in the rain"><span>Waterspouts</span></button>
+  <button class="shot" data-photo="./home/fire.webp?v=318"><img src="./home/fire.webp?v=318" width="1600" height="900" loading="lazy" alt="Burning pines in a night forest"><span>Forest fires</span></button>
+  <button class="shot" data-photo="./home/cave.webp?v=318"><img src="./home/cave.webp?v=318" width="1600" height="900" loading="lazy" alt="A beam of light falling into an underground lake"><span>Caves and hidden lakes</span></button>
+  <button class="shot" data-photo="./home/night.webp?v=318"><img src="./home/night.webp?v=318" width="1600" height="900" loading="lazy" alt="A fireball rising behind a city street at night"><span>A city that can fall</span></button>
+  <button class="shot wide" data-photo="./home/meteors.webp?v=318"><img src="./home/meteors.webp?v=318" width="1600" height="900" loading="lazy" alt="Meteors lighting the mountains behind a farmhouse"><span>Meteor showers</span></button>
+  <button class="shot" data-photo="./home/moon.webp?v=318"><img src="./home/moon.webp?v=318" width="1600" height="900" loading="lazy" alt="A person in a suit walking on the Moon"><span>The Moon</span></button>
+  <button class="shot" data-photo="./home/storm.webp?v=318"><img src="./home/storm.webp?v=318" width="1600" height="900" loading="lazy" alt="A wall of dust rolling over the plains toward a person"><span>Walls of dust</span></button>
+  <button class="shot wide" data-photo="./home/glide.webp?v=318"><img src="./home/glide.webp?v=318" width="1600" height="900" loading="lazy" alt="Gliding above green valleys and snowy mountains"><span>Glide anywhere</span></button>
+  <button class="shot wide" data-photo="./home/herd.webp?v=318"><img src="./home/herd.webp?v=318" width="1600" height="900" loading="lazy" alt="Zebras and giraffes on an autumn plain"><span>Herds on the move</span></button>
+ </div>
+ <div class="wrap second-film">
+  <div><h2>The first trailer</h2><p>Two minutes of building, digging, driving and flying, for a quieter start.</p></div>
+  <div class="film">
+   <video src="./home/trailer.mp4?v=292" poster="./home/trailer.webp?v=292" width="1920" height="1080" preload="none" controls playsinline aria-label="No Man’s Craft first trailer"></video>
+   <button class="watch over" hidden><span>Watch the first trailer</span> <small>2 min, with sound</small></button>
+  </div>
+ </div>
 </section>
 <div class="device"><div class="wrap">
  <span id="deviceLabel">Show buttons for</span>
@@ -68,63 +83,63 @@
  <h2>Things to do</h2>
  <div class="acts">
 
- <article class="wide"><img src="./home/build.webp" width="960" height="540" loading="lazy" alt="Log cabins, towers and a picnic table on a dry plain"><div>
+ <article class="wide"><img src="./home/build.webp?v=318" width="1600" height="900" loading="lazy" alt="A log house with a garden of red flowers below the mountains"><div>
   <h3>Build with real timber</h3>
   <p>Trees fall, get trimmed and split into logs. Pieces snap together, and a log aimed between two posts is cut to fit. Doors, windows, roofs, fences and gates all work. A house stands on a slope as long as part of it rests on the ground. Look up to stack walls and pillars well above your head. Hold the trigger after stacking a post and the pillar keeps growing. Drive a post into the ground and it stays put, whatever you attach. Let go of anything in your hands while you move and it flies on.</p>
   <dl><dt>Chop or place</dt><dd>{RT|Click|Chop}</dd><dt>Split a trunk into logs</dt><dd>{LT|/|Split}</dd><dt>Open Crafting</dt><dd>{X|Z|Menu › On foot}</dd><dt>Copy a whole wall</dt><dd>{Hold ↑|C|Copy group}</dd><dt>Make it four walls</dt><dd>{↑|H|Square}</dd></dl></div></article>
 
- <article><img src="./home/dig.webp" width="960" height="540" loading="lazy" alt="A laser tool cutting a tunnel into red rock"><div>
+ <article><img src="./home/dig.webp?v=318" width="1600" height="900" loading="lazy" alt="A laser tool cutting a tunnel into red rock"><div>
   <h3>Dig and mine</h3>
   <p>The laser clears, digs, trenches and fills. Make a cellar, a tunnel or a hill. A pickaxe outlines what it will take, opens tunnels in the side of a trench and knocks copper, iron and quartz out of deposits one ore at a time.</p>
   <dl><dt>Take out the laser</dt><dd>{LB / RB|9|the tool bar}</dd><dt>Change what it does</dt><dd>{LT|9|the mode button}</dd><dt>Change its size</dt><dd>{D-pad up or down, or hold|[ or ], or hold|the slider}</dd><dt>Undo</dt><dd>{X|Backspace|Undo}</dd></dl></div></article>
 
- <article><img src="./home/water.webp" width="960" height="540" loading="lazy" alt="River water spilling between two raised banks"><div>
+ <article><img src="./home/water.webp?v=318" width="1600" height="900" loading="lazy" alt="River water breaking through a dam between red cliffs"><div>
   <h3>Move the water</h3>
   <p>Water runs downhill, fills hollows and pushes through gaps. Dig a channel to steer a river, raise a bank to hold a lake, or break a dam and watch the valley flood.</p>
   <dl><dt>Water tools</dt><dd>{Quick wheel › World › Earthworks|Quick wheel › World › Earthworks|Menu › World › Water god}</dd></dl></div></article>
 
- <article><img src="./home/flamingos.webp" width="960" height="540" loading="lazy" alt="Flamingos beside a bright river"><div>
+ <article><img src="./home/flamingos.webp?v=318" width="1600" height="900" loading="lazy" alt="Flamingos wading beside a bright river"><div>
   <h3>Befriend animals</h3>
-  <p>Animals graze, drink, hunt and run away. Walk up slowly and adopt one. It follows you, and you can ride it if it is big enough. Wildhaven Zoo has 137 habitats.</p>
-  <dl><dt>Adopt</dt><dd>{↑|L + click|Adopt}</dd><dt>Ride or get off</dt><dd>{Y|Shift + R|Ride}</dd><dt>Call your pets</dt><dd>{R3|R|Menu › On foot › Companions}</dd><dt>Collars, snacks and herds</dt><dd>{Quick wheel › Companions|K|Menu › On foot › Companions}</dd></dl></div></article>
+  <p>Animals graze, drink, hunt and run away. Walk up slowly and adopt one. It follows you, and you can ride it if it is big enough. Wildhaven Zoo has 137 habitats. You can also climb on the city’s dragon, a giant Titan, a parked truck, a person’s shoulders, a tree or a roof, and look around from up there.</p>
+  <dl><dt>Adopt</dt><dd>{↑|L + click|Adopt}</dd><dt>Ride or get off</dt><dd>{Y|Shift + R|Ride}</dd><dt>Climb on the dragon or a Titan</dt><dd>{Y|E|the prompt}</dd><dt>Climb on anything else</dt><dd>Aim at it, then {Quick wheel › Crew &amp; wildlife › Mount|Quick wheel › Crew &amp; wildlife › Mount|Quick wheel › Crew &amp; wildlife › Mount}</dd><dt>Call your pets</dt><dd>{R3|R|Menu › On foot › Companions}</dd><dt>Collars, snacks and herds</dt><dd>{Quick wheel › Companions|K|Menu › On foot › Companions}</dd></dl></div></article>
 
- <article><img src="./home/farm.webp" width="960" height="540" loading="lazy" alt="Cows in a fenced field below snowy mountains"><div>
+ <article><img src="./home/farm.webp?v=318" width="1600" height="900" loading="lazy" alt="A person in a suit standing in the rice at Terrace Farms"><div>
   <h3>Pick crops and grow a garden</h3>
   <p>Terrace Farms, just north of the starting village, always has ripe crops to pick and eat. To grow your own, till soil, sow seeds and harvest what comes up. You can move time forward from the wheel if you don’t want to wait. Gardening works in your own world, not in co-op.</p>
   <p>Saturday Corners, north of the city, is five little cartoon towns around one crossroads. Walk between them, talk to the people who live there, and aim at a colorful critter in Critterton to take it home.</p>
   <dl><dt>Pick a crop</dt><dd>{Y|F|the prompt}</dd><dt>Garden hoe</dt><dd>{Quick wheel › World › Garden hoe|Quick wheel › World › Garden hoe|the tool bar}</dd><dt>Till and plant</dt><dd>{RT|Click|Till}</dd></dl></div></article>
 
- <article class="wide"><img src="./home/space.webp" width="960" height="540" loading="lazy" alt="The ship approaching an orange planet"><div>
+ <article class="wide"><img src="./home/space.webp?v=318" width="1600" height="900" loading="lazy" alt="The ship flying home toward the Earth"><div>
   <h3>Leave the planet</h3>
   <p>Your ship is parked near the village. Board it and climb to orbit, or keep going in just your suit. Land on the Moon, Mars, Mercury or Venus, circle Jupiter and Saturn, or pick a star. Choose Fly me to and the ship takes you to Paris, the Pyramids or once around the Earth by itself, while you walk about the cabin and watch the Earth go by. From space you can dive straight home.</p>
   <dl><dt>Board or call the ship</dt><dd>{Quick wheel › Ship|E|Board ship}</dd><dt>Climb to orbit</dt><dd>{↑ in the ship|R in the ship|To orbit}</dd><dt>Land</dt><dd>{X|L|Land}</dd><dt>Choose a planet</dt><dd>{Quick wheel › Travel › Planets|N|Menu › Travel › Planets}</dd><dt>Slam down</dt><dd>{Hold L3|Shift + X|}</dd></dl></div></article>
 
- <article><img src="./home/drive.webp" width="960" height="540" loading="lazy" alt="A red sports car with its wheels off the ground"><div>
+ <article><img src="./home/drive.webp?v=318" width="1600" height="900" loading="lazy" alt="A red sports car crossing a city street"><div>
   <h3>Drive, sail and dive</h3>
   <p>Pick a truck, sports car, tractor, ground leveler, jet ski or submarine. They have real weight: they dent, lose parts in a hard crash, knock down trees and poles and can roll over. In deep water they float for a while, fill up and sink. Hold steering to one side to climb back onto the wheels. Choose Take me to and sit back: a vehicle or the animal you ride finds the way itself, and a zoo tour passes every animal.</p>
   <dl><dt>Choose one</dt><dd>{Quick wheel › Vehicles|Quick wheel › Vehicles|}</dd><dt>Go and stop</dt><dd>{RT / LT|W / S|Up / Down}</dd><dt>Get out</dt><dd>{Y|E|Exit}</dd><dt>Let it drive you</dt><dd>{→ to pick a place, → to stop|G to pick a place, G to stop|Quick wheel › Vehicles › Take me to}</dd><dt>Level a building site</dt><dd>{X in the ground leveler, ↑ ↓ for height|F in the ground leveler, [ ] for height|Lower blade in the ground leveler}</dd></dl></div></article>
 
- <article><img src="./home/village.webp" width="960" height="540" loading="lazy" alt="Pinecrest village in the snow with decorated trees"><div>
+ <article><img src="./home/village.webp?v=318" width="1600" height="900" loading="lazy" alt="Pinecrest village in the snow with decorated trees"><div>
   <h3>Take on quests</h3>
   <p>Mira, Rowan and Ivo in Pinecrest need water, animal sightings and mountain surveys. A short film shows where each quest leads. Rewards are logs and full health.</p>
   <dl><dt>Talk to someone</dt><dd>{the button shown|F|the prompt}</dd><dt>Ask someone along</dt><dd>Talk, then Walk with me</dd><dt>Field guide</dt><dd>{Quick wheel › World › Field guide|Q|Menu › On foot › Field guide}</dd></dl></div></article>
 
- <article class="wide"><img src="./home/titan.webp" width="960" height="540" loading="lazy" alt="Cairn, a walking mountain, towering over elephants and goats"><div>
+ <article class="wide"><img src="./home/titan.webp?v=318" width="1600" height="900" loading="lazy" alt="Cairn, a walking mountain, rising out of the hills"><div>
   <h3>Face a Titan</h3>
   <p>Cairn, Vesper and Beacon are about 1.2 km tall. Climb one and break its seals with your sword, or shoot the glowing jewel in its crown from far away. Ruin its left arm and it stops throwing, ruin a leg and it limps. Take the crown as your trophy.</p>
   <dl><dt>Summon one</dt><dd>{Quick wheel › World › All world tools|F2|Menu › World › Giants}</dd><dt>Aim the rifle</dt><dd>{Hold LT, ↑ ↓ to zoom|Hold C, wheel to zoom|Hold to aim}</dd><dt>Climb its tail</dt><dd>{the button shown|6|Menu › On foot › Reach tail}</dd></dl></div></article>
 
- <article><img src="./home/tornado.webp" width="960" height="540" loading="lazy" alt="A tornado crossing an autumn plain in the rain"><div>
+ <article><img src="./home/tornado.webp?v=318" width="1600" height="900" loading="lazy" alt="A tornado crossing an autumn plain in the rain"><div>
   <h3>Change the sky</h3>
   <p>Call up rain, thunder, hail, a tornado or a wall of dust. Skip ahead an hour, a month or ten years. Fire spreads through trees, uphill and with the wind, until rain or bare ground stops it.</p>
   <dl><dt>Weather</dt><dd>{Quick wheel › World › Weather|B|Menu › World › Weather}</dd><dt>Time</dt><dd>{Quick wheel › World › Time|F7|Menu › World › Sky &amp; time}</dd></dl></div></article>
 
- <article><img src="./home/phone.webp" width="960" height="540" loading="lazy" alt="The in-game phone taking a picture of the village hall"><div>
+ <article><img src="./home/phone.webp?v=318" width="1600" height="900" loading="lazy" alt="The in-game phone taking a picture of the village hall"><div>
   <h3>Take photos</h3>
   <p>Your phone has a working camera and an album. Save the good ones to your computer.</p>
   <dl><dt>Phone</dt><dd>{the tool bar|Shift + C|the tool bar}</dd><dt>Take a picture</dt><dd>{RT|Click|Photo}</dd><dt>Open the album</dt><dd>{LT|C|Photos}</dd></dl></div></article>
 
- <article class="wide"><img src="./home/nuke.webp" width="960" height="540" loading="lazy" alt="A fireball rising over the hills"><div>
+ <article class="wide"><img src="./home/nuke.webp?v=318" width="1600" height="900" loading="lazy" alt="God’s glowing hands gathering light above the world"><div>
   <h3>Play god</h3>
   <p>Rise above the world to raise mountains, cut rivers and plant forests, or send meteors, volcanoes, tsunamis, earthquakes, tornadoes and nuclear bursts. Drag a disaster’s icon with a mouse or a finger and drop it right where you want it, on land, on water, in the city or in the rain. Line up several at once, put a pin on the map and watch from the ground as they arrive. The map marks every event with where it is going, why it started, about how long is left and how hard your computer works for it. Walk up to one with the diagnostics tool to read the same. Undo restores the ground afterwards. High in the air it opens right where you are, and your own hands turn into a god’s. God mode works in your own world, not in co-op.</p>
   <dl><dt>Enter or leave</dt><dd>{L3 + R3|Shift + G|Menu › God mode}</dd><dt>Zoom</dt><dd>{LT / RT|Mouse wheel|Slider}</dd><dt>Use a power</dt><dd>{A|Space|Apply}</dd><dt>Undo</dt><dd>{Y|Z|Undo}</dd><dt>Add a disaster to your plan</dt><dd>{A|Enter|Add}</dd><dt>Start it from above</dt><dd>{X|X|Strike now}</dd><dt>Pick your spot and watch</dt><dd>{RB|R|Watch from the ground}</dd><dt>Next event on the map</dt><dd>{RB|N|Next event}</dd><dt>Fly to the spot in view</dt><dd>{RB + ↑|F|Fly here}</dd><dt>Show or hide clouds</dt><dd>{RB + ↓|V|Clouds}</dd></dl></div></article>
@@ -162,6 +177,7 @@
  </tbody></table>
  <table><caption>Menus and travel</caption><tbody>
   <tr><th>Quick wheel</th><td>{Hold LB + RB|Tab|}</td></tr>
+  <tr><th>Search for anything</th><td>{Quick wheel, then hold X|Tab, then /|}</td></tr>
   <tr><th>Menu and pause</th><td>{Start|P|Menu}</td></tr>
   <tr><th>Crafting</th><td>{X|Z|Menu › On foot}</td></tr>
   <tr><th>Earth map</th><td>{View|U, then Map|the small map}</td></tr>
@@ -192,10 +208,10 @@
  <h2>Places worth the trip</h2>
  <p>Open Travel. Juniper City and Bikini Atoll are in Towns &amp; zoos and Ember Canyon is in Places.</p>
  <ul class="places">
-  <li><img src="./home/city.webp" width="960" height="540" loading="lazy" alt="A green dragon standing by the clocktower in Juniper City"><h3>Juniper City</h3><p>2.4 km of streets with buildings you can walk into, and a dragon in Clock Square. In your own world, buildings fall when you hit them enough, and lamps, benches, stalls and parked cars break.</p></li>
-  <li><img src="./home/canyon.webp" width="1600" height="900" loading="lazy" alt="A turquoise river between red canyon walls"><h3>Ember Canyon</h3><p>Red walls and a river to follow, by jet ski or on the back of something with wings.</p></li>
-  <li><img src="./home/sub.webp" width="960" height="540" loading="lazy" alt="A yellow submarine lighting up a coral reef"><h3>Under the sea</h3><p>Choose the submarine under Vehicles, then dive to the Great Barrier Reef or the Titanic.</p></li>
-  <li><img src="./home/bikini.webp" width="960" height="540" loading="lazy" alt="A huge column of water rising between anchored warships"><h3>Bikini Atoll</h3><p>Stand on the beach, set off the underwater atomic test of 1946 and watch 28 warships ride the waves. Use the firing box again to bring the fleet back.</p></li>
+  <li><img src="./home/city.webp?v=318" width="1600" height="900" loading="lazy" alt="The city’s dragon spreading its wings in front of the clock tower"><h3>Juniper City</h3><p>2.4 km of streets with buildings you can walk into, and a dragon in Clock Square. In your own world, buildings fall when you hit them enough, and lamps, benches, stalls and parked cars break.</p></li>
+  <li><img src="./home/canyon.webp?v=318" width="1600" height="900" loading="lazy" alt="A turquoise river winding through a red canyon"><h3>Ember Canyon</h3><p>Red walls and a river to follow, by jet ski or on the back of something with wings.</p></li>
+  <li><img src="./home/sub.webp?v=318" width="1600" height="900" loading="lazy" alt="A yellow submarine over a coral reef"><h3>Under the sea</h3><p>Choose the submarine under Vehicles, then dive to the Great Barrier Reef or the Titanic.</p></li>
+  <li><img src="./home/bikini.webp?v=318" width="1600" height="900" loading="lazy" alt="A column of water rising out of the lagoon at Bikini Atoll"><h3>Bikini Atoll</h3><p>Stand on the beach, set off the underwater atomic test of 1946 and watch 28 warships ride the waves. Use the firing box again to bring the fleet back.</p></li>
  </ul>
 </section>
 
@@ -204,7 +220,8 @@
  <!--releases-->
 </section>
 </main>
+<dialog id="photo" aria-label="Photo"><img alt=""><p></p><button aria-label="Close">Close</button></dialog>
 <footer class="wrap"><a class="play" href="./">Play now</a><a href="#top">Back to top</a></footer>
-<script src="./home/home.js?v=310"></script>
+<script src="./home/home.js?v=318"></script>
 </body>
 </html>
