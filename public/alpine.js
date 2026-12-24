@@ -1986,6 +1986,16 @@ const alpine=(()=>{
   gl.useProgram(program)
   const funnelView=twister&&m.twisterView?new Float32Array(m.memory.buffer,m.twisterView(),21):null
   m.twisterVolume?.(+!!funnelView)
+  // Rain, snow and hail placed by the card, as a trial (rain-trial.js).
+  let rainChip=null
+  try{rainChip=m.rainChip&&globalThis.rainTrial&&globalThis.rainChipPass?.(gl,m)||null}
+  catch(error){console.warn('Rain on the graphics card',error)}
+  if(rainChip)rainTrial.attach(gl)
+  gl.useProgram(program)
+  function drawRain(p,w,h){
+   if(!rainChip?.draw({axes:config.subarray(7,16),focal:[2*h/(p.fov*w),2/p.fov],more:rainTrial.more}))return
+   gl.useProgram(program);gl.bindVertexArray(vao)
+  }
   // A browser that cannot copy the scene's depth keeps the plain dust sheets.
   let haboob=null
   try{haboob=globalThis.haboobPass?.(gl,mobile)||null}
@@ -2075,6 +2085,7 @@ const alpine=(()=>{
    // shrink the framebuffer to compensate for a hydraulic mesh rebuild.
    const meter=!air&&ground&&m.flowTiles?.()&&(m.riverFronts?.()||m.lakeSize?.())
    const mark=meter?performance.now():0
+   if(rainChip){rainTrial.begin();m.rainChip(+(rainTrial.chip&&!p.diveView&&eyeDepth(p)<=0))}
    if(typeof costScope!=='undefined'&&costScope.on)costScope.render(m,w,h,hardware,nHull,config)
    else m.render(w,h,hardware,nHull)
    if(meter)hydraulicCPU+=Math.max(0,performance.now()-mark-4)
@@ -2183,12 +2194,14 @@ const alpine=(()=>{
     if(closeGround?.(p,x,y,chartScale(p),w,h,earthBoot.state.level)&&page)page.valid=false
     overheadPage(w,h,p)
     drawGround(x,y,count,w,h,air,chartScale(p),soil,p)
+    drawRain(p,w,h)
     drawMist(layer,p,overhead.active?overhead.width:w,overhead.active?overhead.height:h)
     drawDust()
     drawStorm(p,overhead.active?overhead.width:w,overhead.active?overhead.height:h)
     drawBlasts(p,x,y,overhead.active?overhead.width:w,overhead.active?overhead.height:h)
     if(overhead.active)finishPage(w,h)
     finishLook(p,w,h)
+    if(rainChip){m.rainChip(0);rainTrial.end()}
     surveyAhead(x,y,p.h,began)
     return !gl.isContextLost()&&gl.drawingBufferWidth===w&&gl.drawingBufferHeight===h
    }
@@ -2221,11 +2234,13 @@ const alpine=(()=>{
    if(m.waveVertices()||(config[134]===6&&!funnelView?.[0]||config[134]===5&&!frontView)||config[252])gl.disable(gl.BLEND)
    paintSoil(soil)
    if(!outlineTree(x,y,w,h))silhouette(x,y,w,h,1,null)
+   drawRain(p,w,h)
    drawMist(layer,p,w,h)
    drawDust()
    drawStorm(p,w,h)
    drawBlasts(p,x,y,w,h)
    finishLook(p,w,h)
+   if(rainChip){m.rainChip(0);rainTrial.end()}
    return !gl.isContextLost()&&gl.drawingBufferWidth===w&&gl.drawingBufferHeight===h
   }
  }
@@ -3187,6 +3202,8 @@ const alpine=(()=>{
   m.diveView?.(+p.diveView)
   if(typeof metro!=='undefined')metro.tend(p,renderX,renderY)
   m.waterEye(p.diveView?0:eyeDepth(p))
+  // The comparison rains only in the picture. The world stays as it is.
+  if(globalThis.rainTrial?.testing){config[4]=1;config[134]=3;config[244]=5}
   if(renderer){
    let rendered=false
    try{rendered=renderer(w,h,p,renderX,renderY,layer,soil)}catch(error){console.warn('Switching surface renderer',error)}
