@@ -299,6 +299,24 @@ Unicorn .2
 for(const [name,v] of fierceRows)assert(species.includes(name)&&v>=0&&v<=1,name)
 for(const [i,p] of profiles.entries())p.fierce=fierceRows.find(([name])=>name===species[i])?.[1]??
  +({shy:.08,curious:.16,bold:.45}[p.response]+(p.temper.escape==='stand'?.15:0)).toFixed(2)
+// How readily a kind takes to a person, 0 to 1. Most kinds are at ease with
+// someone they like. These few stay very afraid of people. See ease in minds.h.
+const trustRows=`
+Red fox .3
+Hare .2
+Snow leopard .1
+Jaguar .3
+Fennec fox .3
+Meerkat .35
+Ibex .35
+Tapir .35
+American badger .35
+Snowy owl .2
+Kingfisher .2
+Starling .3
+`.trim().split('\n').map(line=>[line.slice(0,line.lastIndexOf(' ')),+line.slice(line.lastIndexOf(' ')+1)])
+for(const [name,v] of trustRows)assert(species.includes(name)&&v>=0&&v<=1,name)
+for(const [i,p] of profiles.entries())p.trust=trustRows.find(([name])=>name===species[i])?.[1]??1
 // Sex, growth, horns, rarity and caution. Every species is listed by the
 // ways it departs from the defaults below. Source of truth for the rigs, the
 // territories, the field guide and any game that scores an animal.
@@ -652,6 +670,121 @@ for(const [i,p] of profiles.entries()){
  p.menu=land?p.meals.reduce((n,w,j)=>n|(w?1<<j:0),0)|(/grass|lichen|roots/.test(p.meals[0])?8:0):plants?15:0
 }
 for(const [i,p] of profiles.entries())p.predators=profiles.flatMap((q,j)=>q.prey.includes(i)?[j]:[])
+// What gives an animal away: its voice, its feet and what it leaves behind.
+// Every kind with any of them has one row, and wild-voices.js, wild-calls.js
+// and tracks.js do the rest for all of them.
+// voice hz reach often when alarm: which voice, how high a typical grown animal
+// sounds, how many metres it carries, calls an hour from one group, and the
+// hours it keeps. The alarm is the voice of fright and anger.
+// foot shape cm: length of a typical print. scat: the shape of its droppings.
+const voices='howl bark yelp roar growl bellow bleat whinny grunt trumpet bugle hoot shriek whistle song chatter squawk quack honk croak chirr buzz hiss rattle meow'.split(' ')
+const feet='cloven hoof dog cat bear round bird web hand hare camel'.split(' ')
+const scats='pellets balls pat twist splash tubes'.split(' ')
+const signRows=`
+Red deer|voice bleat 190 260 9 any bark foot cloven 7.5 scat pellets
+Elk|voice bugle 1500 900 10 dawn bark foot cloven 11 scat pellets
+Bison|voice grunt 62 420 12 day bellow foot cloven 14 scat pat
+Red fox|voice yelp 620 520 9 night yelp foot dog 5.5 scat twist
+Grey wolf|voice howl 430 1700 14 night growl foot dog 11.5 scat twist
+Brown bear|voice growl 85 320 6 any roar foot bear 25 scat pat
+Hare|foot hare 12 scat pellets
+Wild horse|voice whinny 760 620 9 day whinny foot hoof 13 scat balls
+Mountain sheep|voice bleat 270 320 12 day bark foot cloven 8 scat pellets
+Boar|voice grunt 88 180 22 night shriek foot cloven 6.5 scat tubes
+Eagle|voice whistle 2700 700 14 day whistle foot bird 14 scat splash
+Elephant|voice trumpet 420 1400 7 any trumpet foot round 45 scat balls
+Giraffe|foot cloven 30 scat pellets
+Zebra|voice bark 720 520 12 day bark foot hoof 10 scat balls
+Lion|voice roar 118 1700 8 night growl foot cat 12.5 scat twist
+Flamingo|voice honk 420 360 26 day honk foot web 9 scat splash
+Crocodile|voice growl 52 260 3 night hiss foot hand 19 scat tubes
+Dromedary|voice bellow 135 420 7 day bellow foot camel 19 scat pellets
+Ibex|voice bleat 340 260 8 day whistle foot cloven 6.5 scat pellets
+Starling|voice chatter 3000 160 34 day chatter foot bird 4 scat splash
+Scarlet macaw|voice squawk 1050 620 20 day squawk scat splash
+Tapir|voice whistle 1900 220 5 night whistle foot hand 16 scat balls
+Aurora reindeer|voice grunt 105 260 9 any bark foot cloven 10 scat pellets
+Red king crab|foot bird 4
+Blue crab|foot bird 3
+Galápagos tortoise|voice bellow 72 120 3 day hiss foot round 11 scat tubes
+Box turtle|foot hand 3
+King cobra|voice hiss 1900 26 3 day hiss
+Western rattlesnake|voice rattle 5200 34 2 any rattle
+Komodo dragon|voice hiss 700 60 4 day hiss foot hand 14 scat twist
+Gila monster|voice hiss 1800 16 2 any hiss foot hand 5
+Green iguana|foot hand 7
+Bearded dragon|foot hand 4
+American alligator|voice growl 48 420 4 night hiss foot hand 19 scat tubes
+Dart frog|voice chirr 2700 60 30 day chirr
+Red-eyed tree frog|voice croak 1500 80 34 night croak
+Bullfrog|voice croak 105 340 30 night yelp foot web 7
+Honeybee|voice buzz 235 14 40 day buzz
+Bumblebee|voice buzz 165 14 30 day buzz
+Hornet|voice buzz 105 18 34 day buzz
+Emperor dragonfly|voice buzz 40 8 14 day buzz
+Grasshopper|voice chirr 5600 60 40 day chirr
+Siberian husky|voice howl 540 900 7 any bark foot dog 8.5 scat twist
+Golden retriever|voice bark 420 380 8 day bark foot dog 8.5 scat twist
+Border collie|voice bark 560 380 8 day bark foot dog 7 scat twist
+Corgi|voice bark 680 340 9 day bark foot dog 6 scat twist
+Tabby cat|voice meow 560 90 7 any hiss foot cat 3.5 scat twist
+Tuxedo cat|voice meow 600 90 7 any hiss foot cat 3.5 scat twist
+Siamese cat|voice meow 480 120 12 any hiss foot cat 3.5 scat twist
+Snow leopard|voice meow 260 420 3 dawn growl foot cat 10 scat twist
+Bengal tiger|voice roar 98 1300 6 night growl foot cat 15 scat twist
+Jaguar|voice growl 105 620 7 night growl foot cat 11 scat twist
+Cheetah|voice whistle 1700 260 7 day growl foot dog 9 scat twist
+Red panda|voice whistle 2200 80 4 dawn hiss foot bear 6 scat pellets
+Giant panda|voice bleat 330 160 4 any bark foot bear 14 scat tubes
+Raccoon|voice chatter 1300 130 9 night growl foot hand 8 scat twist
+Polar bear|voice growl 78 420 4 any roar foot bear 30 scat pat
+Black bear|voice growl 118 220 5 dawn growl foot bear 17 scat pat
+Highland cow|voice bellow 118 620 9 day bellow foot cloven 12 scat pat
+Holstein cow|voice bellow 130 620 11 day bellow foot cloven 12.5 scat pat
+Mountain goat|voice bleat 390 260 9 day bleat foot cloven 6.5 scat pellets
+Alpaca|voice bleat 480 120 9 day shriek foot camel 5.5 scat pellets
+Llama|voice bleat 400 130 7 day shriek foot camel 7.5 scat pellets
+Pig|voice grunt 112 140 28 day shriek foot cloven 6 scat tubes
+Hedgehog|voice grunt 210 26 14 night hiss foot hand 3 scat twist
+Emperor penguin|voice honk 520 620 22 any honk foot web 11 scat splash
+Mallard duck|voice quack 310 320 20 day quack foot web 7 scat splash
+Mute swan|voice honk 260 260 6 day hiss foot web 16 scat splash
+Barn owl|voice shriek 2400 520 9 night hiss scat splash
+Snowy owl|voice hoot 320 900 9 any bark foot bird 9 scat splash
+Toucan|voice croak 820 520 14 day croak scat splash
+Kingfisher|voice chatter 4300 220 12 day chatter scat splash
+Hummingbird|voice buzz 46 12 26 day chatter
+Puffin|voice growl 170 120 9 day growl foot web 6 scat splash
+Peacock|voice squawk 840 900 9 dawn squawk foot bird 12 scat splash
+Harbor seal|voice grunt 190 220 12 any growl
+Walrus|voice bellow 95 520 12 any bellow
+Fennec fox|voice yelp 980 220 9 night yelp foot dog 3 scat twist
+Meerkat|voice chatter 1700 140 16 day bark foot dog 3 scat twist
+American badger|voice grunt 150 60 6 night growl foot bear 7 scat twist
+Unicorn|voice whinny 980 620 6 dawn whinny foot hoof 12 scat balls
+Dragon|voice roar 62 2200 4 day roar foot bird 62 scat balls
+`.trim().split('\n').map(line=>line.split('|'))
+for(const [name] of signRows)assert(species.includes(name),name)
+for(const [i,p] of profiles.entries()){
+ const words=signRows.find(([name])=>name===species[i])?.[1].split(' ')||[]
+ p.voice=p.foot=p.scat=null
+ for(let j=0;j<words.length;){
+  const key=words[j++]
+  if(key==='voice'){
+   const [call,hz,reach,often,when,alarm]=words.slice(j,j+=6)
+   p.voice={call,hz:+hz,reach:+reach,often:+often,when,alarm}
+   assert(voices.includes(call)&&voices.includes(alarm)&&cycles.includes(when)&&p.voice.hz>20&&p.voice.reach>0&&p.voice.often>0,species[i])
+  }else if(key==='foot'){
+   p.foot={shape:words[j++],cm:+words[j++]}
+   // Metres between two prints at a walk, one foot after the other.
+   p.foot.stride=+Math.max(.05,.2*p.sexes.kg**.25).toFixed(3)
+   // These come and go by air. They leave prints only where they stand.
+   if(['Eagle','Starling','Snowy owl','Puffin','Dragon'].includes(species[i]))p.foot.flies=true
+   assert(feet.includes(p.foot.shape)&&p.foot.cm>0,species[i])
+  }else if(key==='scat'){p.scat=words[j++];assert(scats.includes(p.scat),species[i])}
+  else assert.fail(species[i]+': '+key)
+ }
+}
 function output(path,content){
  if(process.argv.includes('--check')){
   assert(readFileSync(path,'utf8')===content,path+' is out of date. Run node source/ecology.mjs')
@@ -659,11 +792,11 @@ function output(path,content){
 }
 const banner='// Generated by node source/ecology.mjs\n'
 output('public/lives.js',banner+'const lifeProfiles=[\n'+profiles.map((p,i)=>' '+JSON.stringify(p)+', // '+species[i]).join('\n')+'\n]\n')
-const lines=profiles.map(({area,lo,hi,home,food,active,radius,scale,form,response,territorial,habitatType,breath,lifeYears,prey,temper,sexes,menu,fierce},i)=>
+const lines=profiles.map(({area,lo,hi,home,food,active,radius,scale,form,response,territorial,habitatType,breath,lifeYears,prey,temper,sexes,menu,fierce,trust},i)=>
  ' {'+[area,lo,hi,home,food,active,radius.toFixed(1)+'f',scale.toFixed(3)+'f','Form::'+form,'Response::'+response,territorial,habitatType==='aquatic',breath==='air',lifeYears.toFixed(4)+'f',
   '{'+Array.from({length:Math.ceil(profiles.length/32)},(_,word)=>'0x'+(prey.reduce((bits,t)=>t>>>5===word?bits|1<<(t%32):bits,0)>>>0).toString(16)+'u').join(',')+'}','Escape::'+temper.escape,...[temper.play,temper.watch,temper.team].map(v=>v.toFixed(2)+'f'),
   '{'+[sexes.males,sexes.maleSize,sexes.femaleSize,sexes.grow].map(v=>v.toFixed(3)+'f')+',Horn::'+sexes.horn+','+[sexes.maleHorn,sexes.femaleHorn].map(v=>v.toFixed(2)+'f')+','+sexes.points+','+[sexes.sack,sexes.udder].map(v=>v.toFixed(2)+'f')+','+sexes.kg.toPrecision(4)+'}',
-  ...sexes.group,sexes.apart.toFixed(1)+'f',sexes.wary.toFixed(2)+'f',menu,fierce.toFixed(2)+'f'].join(',')+'}, // '+species[i])
+  ...sexes.group,sexes.apart.toFixed(1)+'f',sexes.wary.toFixed(2)+'f',menu,fierce.toFixed(2)+'f',trust.toFixed(2)+'f'].join(',')+'}, // '+species[i])
 output('source/lives.h',banner+`#pragma once
 namespace lives {
 enum Home{${homeTypes}};
@@ -675,7 +808,7 @@ enum class Escape{${escapes}};
 enum class Horn{${hornTypes}};
 // Share of males, full size of each sex, how long males grow, headgear, weight.
 struct Sexes{float males,male,female,grow; Horn horn; float maleHorn,femaleHorn; int points; float sack,udder,kg;};
-struct Profile{int area,lo,hi; Home home; Diet food; Active active; float radius,scale; Form form; Response response; bool territorial,aquatic,airBreather; float lifeYears; unsigned prey[${Math.ceil(profiles.length/32)}]; Escape escape; float play,watch,team; Sexes sexes; int few,many; float apart,wary; int menu; float fierce;};
+struct Profile{int area,lo,hi; Home home; Diet food; Active active; float radius,scale; Form form; Response response; bool territorial,aquatic,airBreather; float lifeYears; unsigned prey[${Math.ceil(profiles.length/32)}]; Escape escape; float play,watch,team; Sexes sexes; int few,many; float apart,wary; int menu; float fierce,trust;};
 inline Profile all[]={
 ${lines.join('\n')}
 };

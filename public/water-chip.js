@@ -4,17 +4,8 @@
 // into crests, foam and a clipped shoreline. The sums repeat crest, shore and
 // draw in source/water.h: change both together.
 globalThis.waterChip=(()=>{
- const UNIT=19,KEY='perigee.waterChip',button=()=>document.getElementById('waterMode')
- // A trial, so the choice belongs to this computer and starts at the old way.
- let on=false,ready=false
- try{on=localStorage.getItem(KEY)==='chip'}catch{}
- function label(){
-  const b=globalThis.document&&button();if(!b)return
-  b.firstChild.nodeValue='Water: '+(on?'Graphics chip':'Processor');b.disabled=!ready
-  b.title=ready?'Who works out the waves near you':'Needs the 3D graphics of this computer'
- }
- function set(yes){on=!!yes;try{localStorage.setItem(KEY,on?'chip':'old')}catch{}label()}
- if(globalThis.document&&button())button().onclick=()=>set(!on)
+ const UNIT=19
+ const work=chipWork.choice({key:'perigee.waterChip',name:'Water',button:'waterMode',note:'Who works out the waves near you'})
  // Goes into the vertex shader of the surface, so water keeps the same light,
  // fog, shadows and lamps in both versions.
  const shader=`
@@ -156,10 +147,12 @@ globalThis.waterChip=(()=>{
   const SIDE=196,view=new Float32Array(m.memory.buffer,m.waterChipView(),90)
   const at=Object.fromEntries(['swell','swellMap','swellRing','swellWrap','swellFoam','swellStreak','swellAir','swellHaze','swellClock'].map(k=>[k,loc(k)]))
   const phase=loc('swellPhase[0]')
-  gl.uniform1i(at.swellMap,UNIT)
   const map=gl.createTexture()
-  gl.activeTexture(gl.TEXTURE0+UNIT);gl.bindTexture(gl.TEXTURE_2D,map)
-  gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA32F,2*SIDE,3*SIDE)
+  work.can(chipWork.proven(gl,()=>{
+   gl.uniform1i(at.swellMap,UNIT)
+   gl.activeTexture(gl.TEXTURE0+UNIT);gl.bindTexture(gl.TEXTURE_2D,map)
+   gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA32F,2*SIDE,3*SIDE)
+  }))
   for(const k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.NEAREST)
   const array=gl.createVertexArray(),cells=[gl.createBuffer(),gl.createBuffer()]
   // The attribute has a value of its own while other things are drawn.
@@ -199,9 +192,7 @@ globalThis.waterChip=(()=>{
    gl.uniform1i(at.swell,0)
    return true
   }
-  ready=true;label()
-  return {draw,wet:()=>view[0]>0}
+  return {draw:()=>view[0]>0&&work.draw(gl,draw),wet:()=>view[0]>0}
  }
- label()
- return {shader,main,attach,set,get on(){return on&&ready}}
+ return {shader,main,attach,set:work.set,get on(){return work.on}}
 })()

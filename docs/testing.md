@@ -18,6 +18,8 @@ In a disposable world, place a Roost ladder on flat ground. Approach from the lo
 
 `node source/test-footprints.mjs` walks a flat stand-in field and the real engine. It checks the order of the feet, slow walking, stopping, slow frames, landings, floors, water, digging, a thaw, fading, leaving and returning, friends, and that a world without a city can still draw. In the game, walk through the snow at Pinecrest Green, turn round and look down, at noon and at night. Repeat in the dunes, on the Moon and with a friend in a room. On the Moon, `alpine.accelerated` should stay true.
 
+`node source/test-tracks.mjs` checks animal prints and droppings: that they fit the kind, are the same whenever you come back at the same date, lead to the animal's home, fade, wash out in rain and stay out of saves. In the game, follow a deer trail at Pinecrest Green in the snow, press Check on a print and on a dropping, and walk the way it points until you stand by the deer. Repeat on grass and in the dunes. With `perigee.surface` set to `cpu` only droppings show.
+
 `node source/test-craters.mjs` checks the shape of the Moon's ground across tile seams and near the poles, that an older Moon keeps its ground, and digging in a crater. In the game, look straight down from 200 km to 2 m and watch one crater the whole way. Repeat with `perigee.surface` set to `cpu`.
 
 ## Notices and panels
@@ -267,7 +269,7 @@ The game models water locally in metre cells and carries changes farther downstr
 
 | Command | What should stay true |
 | --- | --- |
-| `node source/test-glide.mjs` | After a hitch the view moves at most about twice its speed and no time is lost. The ship moves evenly at six display cadences. A jump counts shortly before landing and shortly after an edge, and never twice in the air. |
+| `node source/test-glide.mjs` | After a hitch the view moves at most about twice its speed and no time is lost. The ship moves evenly at six display cadences. A jump counts shortly before landing and shortly after an edge, and never twice in the air. The third-person arm closes in and eases out without a jump. |
 | `node source/test-felling.mjs` | Actual axe strikes remove trunk collision only at the final hit. The cut matches the preview. The stump remains round and selectable during a full orbit, and replay preserves the log length. |
 | `node source/test-stumps.mjs` | Stationary stump geometry survives local and background falls, nearby construction, reload and chipping in both mesh submission modes. Removal clears it. |
 | `node source/test-timber.mjs` | A felled tree can be trimmed, split, lifted, bound, milled and reloaded. Cancelled cuts leave the intended piece intact. |

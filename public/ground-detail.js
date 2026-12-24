@@ -147,8 +147,9 @@ const groundDetail=(()=>{
      const job=layers.job,same=job&&job.l===l&&job.bi===bi&&job.bj===bj&&job.rev===rev
      const task=same?job:{l,bi,bj,rev,row:0,water:m.detailWater(bi,bj,sizes[l]),shape:m.detailShape(bi,bj,sizes[l])}
      while(task.row<side){
-      m.detailRows(bi,bj,sizes[l],task.row,task.row+8)
-      task.row+=8
+      // A cold row of 64 surveys alone can take a millisecond.
+      m.detailRows(bi,bj,sizes[l],task.row,task.row+1)
+      task.row++
       if(performance.now()-now>budget)break
      }
      if(task.row<side){layers.job=task;break}

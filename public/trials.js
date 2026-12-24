@@ -34,7 +34,7 @@ const trials=(()=>{
   const b=document.createElement('button')
   b.setAttribute('data-trial',name)
   b.innerHTML='<svg viewBox="0 0 52 48" aria-hidden="true"><path fill="currentColor" opacity=".15" d="M0 34 9 22 16 30 30 16 52 36V48H0Z"/><path d="'+d+'" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg><span><strong>'+title+'</strong>'+desc+'</span><b></b>'
-  b.onclick=()=>{set(name,!flags[name]);$('trialTip').textContent=title+(flags[name]?' enabled':' disabled')+' · Saved with this world'}
+  b.onclick=()=>{set(name,!flags[name]);$('trialTip').textContent=title+(flags[name]?' enabled':' disabled')+' · Remembered'}
   buttons.push(b);cards.append(b)
  }
  refresh()

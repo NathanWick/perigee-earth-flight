@@ -1,25 +1,14 @@
 // Close-up rig in the same camera-local metre frame as the other tools.
 void handSnake(V palm,float k){
- const figure::Glove worn=gloves(styleIndex(int(pilot[40])),true);
- V skin=worn.hide,tip=worn.pad,cloth=rgb(0x284051),trim=rgb(0xd88339);
+ figure::Glove worn=gloves(styleIndex(int(pilot[40])),true);worn.size=1.62f*k;
+ V cloth=rgb(0x284051),trim=rgb(0xd88339);
  V u=up*k,r=right*(-k),f=front*k;
  V wrist=palm-u*.128f-r*.047f-f*.04f;
  rod(wrist-u*.24f-r*.16f,wrist,.089f*k,.061f*k,cloth,12);
  rod(wrist-u*.036f-r*.012f,wrist,.069f*k,.067f*k,trim,12);
- rod(wrist,palm,.054f*k,.067f*k,skin,10);
- axisX=right;axisY=front;axisZ=up;
- oval(palm,V{.094f,.05f,.083f}*k,skin,12);
- V thumb=palm-r*.093f+u*.023f-f*.028f;
- rod(palm-r*.046f-u*.025f,thumb,.039f*k,.027f*k,skin,9);
- rod(thumb,thumb+u*.047f-f*.022f,.027f*k,.021f*k,tip,9);
- oval(thumb+u*.049f-f*.022f,V{.021f,.021f,.023f}*k,tip,8);
- for(int i=0;i<4;i++){
-  float x=.041f*(i-1.5f),curl=.036f+.008f*sin1(2*T+i*.57f);
-  V base=palm+r*x+u*.036f,joint=base+u*(.098f-.01f*ab(i-1.f))+r*(x*.21f);
-  V end=joint+u*(.045f-.007f*ab(i-1.f))-f*curl;
-  rod(base,joint,.023f*k,.02f*k,skin,9);rod(joint,end,.0205f*k,.017f*k,tip,9);
-  oval(end,V{.017f,.018f,.019f}*k,tip,8);
- }
+ // The palm faces the snake's keeper, with the fingers up between the coils.
+ V rise=norm(u+r*.10f);
+ figure::open(wrist+rise*(.018f*k+.052f*worn.size),rise,front*-1,.20f+.05f*sin1(2*T),1,worn,wrist-u*.24f-r*.16f);
  // A tapered, banded tube winds round two separate pairs of fingers.
  // The coils slide along the fingers as the suspended neck sways.
  V body[77];

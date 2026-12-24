@@ -335,26 +335,9 @@ void draw(int allowance=groveBudget){
   return true;
  });
 }
-// A broken rock face and a sloping, lichen or snow covered cap.
-// Years smooth its edges and lichen spreads from the top.
-void stone(V o,float size,U id,float snow,float years,float damp){
- V base=mix(rgb(0x505868),rgb(0x9f856a),rand1(id+9));
- const float smooth=years/(years+220);
- V top=ages::worn(base*1.23f,ages::Stone,years,damp,1);
- base=ages::worn(base,ages::Stone,years,damp,rand1(id+13));
- top=mix(top,rgb(0xeaf5ff),snow);
- V peak=o+V{.12f,-.07f,.64f}*size,last={},rim={};
- for(int j=0;j<=6;j++){
-  int i=j%6;float angle=i*TAU/6+id%17;
-  V v=V{cos1(angle),.81f*sin1(angle),0}*(size*mix(.73f+.3f*rand1(id+i),.88f,smooth));
-  V foot=o+v-V{0,0,.29f*size};
-  V high=o+v*mix(.64f+.2f*rand1(id+27+i),.80f,smooth)+V{0,0,size*mix(.27f+.28f*rand1(id+61+i),.41f,smooth)};
-  if(j){
-   surface(last,foot,high,base*.75f);surface(last,high,rim,base);
-   surface(rim,high,peak,top);
-  }
-  last=foot;rim=high;
- }
+// A loose rock with its paint for that place and date, drawn by the engine.
+void stone(V o,float wide,float tall,U id,float snow,float years,float damp,int level,float dx,float dy){
+ boulders::draw(o,wide,tall,boulders::shapeOf(id),boulders::dress(id,snow,years,damp),level,dx,dy);
 }
 }
 namespace hollows {void nodule(V at,V out,float r,int kind,U seed,bool close);}
@@ -442,6 +425,21 @@ struct Patch {U id;float x,y,z,size;bool rock;int ore=0;};
 // been cleared and what it blocks all stay as they were.
 int loneOre(U id){return rand1(id+1187)<.1f?1+int(hash(id^0x5e11au)%3):0;}
 API(rockOre) int rockOre(int x,int y,int layer){return layer?0:loneOre(hash(seed(x,y)^0x735389u));}
+// How such a rock lies on the ground. Drawing and contact both ask here. A
+// small one has a second stone at its side, which is `mate`. It leans half as
+// much as the slope and sits a little deeper there, so its foot stays buried.
+boulders::Rest restOf(const Patch &p,int layer,bool mate=false){
+ constexpr float e=.7f;
+ float dx=(terrainZ(p.x+e,p.y)-terrainZ(p.x-e,p.y))*(.5f/e),dy=(terrainZ(p.x,p.y+e)-terrainZ(p.x,p.y-e))*(.5f/e);
+ const float steep=root(dx*dx+dy*dy),k=.5f*(steep>1.1f?1.1f/steep:1);dx*=k;dy*=k;
+ const float turn=layer?p.id%60:p.id%100;
+ boulders::Rest r{p.x,p.y,terrainZ(p.x,p.y)-.16f*p.size*mn(1.1f,steep),p.size*(layer?.85f:.76f),p.size*(layer?.47f:.57f),turn,dx,dy,boulders::shapeOf(p.id)};
+ if(mate){
+  const float u=cos1(turn)*.87f*p.size,v=sin1(turn)*.87f*p.size;
+  r.x+=u;r.y+=v;r.z+=dx*u+dy*v;r.wide*=.45f;r.tall*=.45f;r.shape=boulders::shapeOf(p.id+9);
+ }
+ return r;
+}
 // The coarse terrain ring bridges a cave even where its faces are cut
 // out. Props there would float over the opening. Share the support check
 // across rendering, harvesting and collision for both sizes of brush.
@@ -526,6 +524,7 @@ void floor(){
  patchRings(3,int(range/3)+1,[&](int x,int y){
   Patch site;
   if(!patchAt(x,y,0,site,range,X,Y,true))return;
+  if(!site.rock&&stand::live&&gpu)return; // public/trees.js has it
   interaction::Record selected{2,site.x,site.y};
   U id=site.id;float a=site.x,b=site.y,d=root(sq(a-X)+sq(b-Y));
   float size=site.size*sm(range,range*(.57f+.15f*rand1(id+75)),d)*sm(36,19,h);
@@ -533,14 +532,20 @@ void floor(){
   float snow=winterCover(a,b);
   space({a,b,groundAt(a,b)-size*.07f},id%100,1,d);
   if(site.rock){
-   const float years=ages::since(0),damp=years>0?1-dryland(a,b):0;
-   stone(origin,size,id,snow,years,damp);
-   stone(origin+axisX*(size*.87f),size*.45f,id+9,snow,years,damp);
+   const auto lie=restOf(site,0);
    if(site.ore){
+    const float up=boulders::over(lie,site.x,site.y);
     V out=norm(axisZ+axisX*(.3f*rand1(id+31)-.15f)+axisY*(.3f*rand1(id+32)-.15f));
     float r=mx(.36f*size,mn(.17f,size));
-    hollows::nodule(origin+V{.1f,-.06f,.57f}*size,out,r,site.ore-1,id+5,d<24);
+    hollows::nodule(V{a-modelTile.x,b-modelTile.y,lie.z+up*size/site.size-.1f*r},out,r,site.ore-1,id+5,d<24);
    }
+   if(boulders::carded()&&!shadowPass)return;
+   const float years=ages::since(0),damp=years>0?1-dryland(a,b):0,k=size/site.size;
+   const int level=d<(gpu?22:9)?1:0;
+   const V at{a-modelTile.x,b-modelTile.y,groundAt(a,b)};
+   stone(at,lie.wide*k,lie.tall*k,id,snow,years,damp,level,lie.dx,lie.dy);
+   const auto mate=restOf(site,0,true);
+   stone(V{float(mate.x-modelTile.x),float(mate.y-modelTile.y),at.z+mate.z-lie.z},mate.wide*k,mate.tall*k,id+9,snow,years,damp,level,lie.dx,lie.dy);
   }else if(id%3==0||.36f+.82f*rand1(id+3)<.54f){
    V leaf=mix(rgb(0x70a93b),rgb(0x28614c),snow);
    fern(origin,size,id,succession::foliage(leaf,id,a,b,site.z,succession::Shrub));
@@ -637,8 +642,9 @@ float* sites(float x,float y,int festive,int range,bool physical){
    if(physical){
     if(!p.rock)continue;
     float z=ground(p.x,p.y);
-    add(2+layer,i,j,p.x,p.y,z,p.size*(layer?.47f:.57f),p.size*(layer?.85f:.76f));
-    if(!layer)add(2,i,j,p.x+cos1(p.id%100)*.87f*p.size,p.y+sin1(p.id%100)*.87f*p.size,z,.215f*p.size,.34f*p.size);
+    const auto lie=restOf(p,layer);
+    add(2+layer,i,j,p.x,p.y,z,boulders::over(lie,p.x,p.y),lie.wide);
+    if(!layer){const auto mate=restOf(p,0,true);add(2,i,j,mate.x,mate.y,mate.z,boulders::over(mate,mate.x,mate.y),mate.wide);}
    }else add((p.rock?2:4)+layer,i,j,p.x,p.y,groundAt(p.x,p.y),p.size*(p.rock?.65f:1.05f),p.size*(p.rock?.85f:.71f));
   }
  }
@@ -652,8 +658,8 @@ API(beamNear) float* beamNear(float x,float y,int festive){return sites(x,y,fest
 API(contactSites) float* contactSites(float x,float y,int festive){return sites(x,y,festive,10,true);}
 API(contactStamp) U contactStamp(){return grove::treeStamp+brushStamp+revision;}
 
-// Every boulder near a point, as a round cap on the ground. The search first
-// rejects most plots by their cheap horizontal footprint.
+// Every boulder near a point and how it lies. The search first rejects most
+// plots by their cheap horizontal footprint.
 template<class F> void stones(double x,double y,float w,F see){
  for(int layer=0;layer<2;layer++){
   int step=layer?9:3;
@@ -661,10 +667,11 @@ template<class F> void stones(double x,double y,float w,F see){
   for(int i=fl((x-2.6f)/step);i<=fl((x+2.6f)/step);i++){
    U id=layer?seed(i,j):hash(seed(i,j)^0x735389u);
    float a=(i+rand1(id+1-layer))*step,b=(j+rand1(id+2-layer))*step;
-   if(sq(x-a)+sq(y-b)>sq(w+1.36f))continue;
+   if(sq(x-a)+sq(y-b)>sq(w+1.82f))continue;
    Patch p;
-   if(!patchAt(i,j,layer,p,3,x,y,false)||!p.rock)continue;
-   see(double(a),double(b),terrainZ(a,b),p.size*(layer?.47f:.57f),p.size*(layer?.85f:.76f));
+   if(!patchAt(i,j,layer,p,4,x,y,false)||!p.rock)continue;
+   see(restOf(p,layer));
+   if(!layer)see(restOf(p,0,true));
   }
  }
 }
@@ -672,11 +679,11 @@ template<class F> void stones(double x,double y,float w,F see){
 // that one taller than that is in the way.
 float rockContact(double x,double y,float w,float threshold,float floor){
  bool found=false;float highest=floor;
- stones(x,y,w,[&](double a,double b,float z,float height,float radius){
-  const float d=sq(x-a)+sq(y-b);radius+=w;
-  if(d>=sq(radius))return;
-  if(threshold>=0)found=found||height>threshold;
-  else if(z<=floor+.55f&&height<=2.05f)highest=mx(highest,z+height*root(1-d/sq(radius)));
+ stones(x,y,w,[&](const boulders::Rest &r){
+  if(threshold>=0){found=found||r.tall>threshold&&sq(x-r.x)+sq(y-r.y)<sq(r.wide+w);return;}
+  if(r.z>floor+.55f||r.tall>2.05f)return;
+  const float up=boulders::over(r,x,y);
+  if(up>-8)highest=mx(highest,r.z+up);
  });
  return threshold<0?highest:found;
 }

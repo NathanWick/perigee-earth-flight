@@ -1,4 +1,4 @@
-// Every standing tree, drawn by the graphics card.
+// Every standing tree and bush, drawn by the graphics card.
 //
 // Models are grown once from a rule for each species: a trunk, limbs, twigs
 // and sprays of leaves, at three levels of detail. Each model is then
@@ -17,8 +17,8 @@ globalThis.treeline=(()=>{
  // Species. Shape numbers are fractions of the height. `trunk` repeats
  // stand::trunk in source/stand.h: lean, top, foot radius, tip radius.
  const Bark={plates:0,furrows:1,papery:2,rings:3,ribs:4,strands:5,smooth:6}
- const Leaf={fir:0,spruce:1,cedar:2,oak:3,maple:4,beech:5,aspen:6,willow:7,acacia:8,frond:9,fan:10,birch:11,twigs:12,switches:13}
- const cone=[0,1,.0223,.0012],round=[.024,.68,.030,.012],palm=[.16,.93,.024,.014]
+ const Leaf={fir:0,spruce:1,cedar:2,oak:3,maple:4,beech:5,aspen:6,willow:7,acacia:8,frond:9,fan:10,birch:11,twigs:12,switches:13,fern:14,berry:15,box:16,sage:17,blossom:18,juniper:19},LEAF_KINDS=20
+ const cone=[0,1,.0223,.0012],round=[.024,.68,.030,.012],palm=[.16,.93,.024,.014],none=[0,.02,0,0]
  const kinds=[
   {name:'Pine',form:'conifer',trunk:cone,bark:Bark.plates,leaf:Leaf.fir,wide:.215,from:.17,power:.92,droop:.12,whorls:28,ring:7,card:.098},
   {name:'Cactus',form:'cactus',trunk:[0,.52,.031,.021],bark:Bark.ribs},
@@ -36,7 +36,17 @@ globalThis.treeline=(()=>{
   {name:'Willow',form:'broad',trunk:round,bark:Bark.furrows,leaf:Leaf.willow,wide:.38,deep:.30,mid:.72,low:.36,limbs:12,rise:.55,card:.085,strands:1},
   {name:'Beech',form:'broad',trunk:round,bark:Bark.smooth,leaf:Leaf.beech,wide:.33,deep:.42,mid:.61,low:.20,limbs:15,rise:.40,card:.094},
   {name:'Spruce',form:'conifer',trunk:cone,bark:Bark.plates,leaf:Leaf.spruce,wide:.20,from:.11,power:.95,droop:.26,whorls:34,ring:7,card:.088},
+  // Undergrowth, in the order of stand::Shrub. Height 1 is the whole bush. The
+  // half width goes with the reach of its leaves in softAt (source/solids.h).
+  {name:'Fern',form:'fern',trunk:none,bark:Bark.strands,leaf:Leaf.fern,fronds:15,long:1.22,arch:.62,card:.36},
+  {name:'Hazel',form:'shrub',trunk:none,bark:Bark.smooth,leaf:Leaf.beech,wide:.60,stems:13,splay:.20,card:.25,forks:5,shoots:3,wood:.017},
+  {name:'Berry bush',form:'shrub',trunk:none,bark:Bark.smooth,leaf:Leaf.berry,wide:.66,stems:14,splay:.10,card:.22,forks:5,shoots:3,wood:.013},
+  {name:'Boxwood',form:'shrub',trunk:none,bark:Bark.strands,leaf:Leaf.box,wide:.60,stems:17,splay:.03,card:.17,forks:4,shoots:2,wood:.013,trim:1},
+  {name:'Sagebrush',form:'shrub',trunk:none,bark:Bark.strands,leaf:Leaf.sage,wide:.66,stems:13,splay:.12,card:.23,forks:4,shoots:3,wood:.018,rough:1.5},
+  {name:'Juniper',form:'shrub',trunk:none,bark:Bark.strands,leaf:Leaf.juniper,wide:.70,stems:14,splay:.05,card:.22,slim:.85,forks:5,shoots:4,wood:.015,rough:1.3},
+  {name:'Flowering shrub',form:'shrub',trunk:none,bark:Bark.smooth,leaf:Leaf.blossom,wide:.63,stems:14,splay:.12,card:.22,forks:5,shoots:3,wood:.013},
  ]
+ const BUSH=16
 
  // Grow one tree of height 1. Limbs are chains of points with a radius, leaves
  // are cards that carry a whole spray.
@@ -47,7 +57,12 @@ globalThis.treeline=(()=>{
   let centre=[lean,0,q.mid||.55],size=[q.wide||.3,q.wide||.3,q.deep||.4]
   const limb=(points,radii,flex,rank,level)=>limbs.push({points,radii,flex,rank,level})
   // A card hangs from `at` along `dir`. `up` is the side that faces the light.
-  const spray=(at,dir,up,long,wide,flex,rank,more={})=>leaves.push({at,dir:unit(dir),up:unit(up),long,wide,flex,rank,turn:r(),...more})
+  const spray=(at,dir,up,long,wide,flex,rank,more={})=>{
+   dir=unit(dir)
+   // Nothing grows into the soil.
+   if(q.form==='shrub'&&at[2]+dir[2]*long*1.3<.03)dir=unit([dir[0],dir[1],Math.max(0,.03-at[2])/long+.06*r()])
+   leaves.push({at,dir,up:unit(up),long,wide,flex,rank,turn:r(),...more})
+  }
   if(q.form==='conifer'){
    const whorls=young?Math.round(q.whorls*.6):q.whorls,from=young?.04:q.from+.03*variant,wide=q.wide*(young?1.15:1)
    centre=[0,0,.42];size=[wide,wide,.6]
@@ -94,6 +109,16 @@ globalThis.treeline=(()=>{
      leaves.push({strip,side,wide:q.card*1.25,flex:.9,rank,turn:r(),ao:mix(1,.6,t),keel:.32})
     }
    }
+  }else if(q.form==='fern'){
+   // A shuttlecock of fronds. The young ones in the middle stand up.
+   centre=[0,0,.20];size=[.50,.50,.42]
+   for(let i=0;i<q.fronds;i++){
+    const t=(i+.5)/q.fronds,a=i*GOLD+.5*(r()-.5),climb=mix(1.34,.62,Math.pow(t,.7))+.16*(r()-.5),out=[Math.cos(a),Math.sin(a),0],long=q.long*within(.82,1.08)*mix(.84,1,t)
+    let dir=unit([out[0]*Math.cos(climb),out[1]*Math.cos(climb),Math.sin(climb)]),p=[out[0]*.03,out[1]*.03,-.03]
+    const steps=6,strip=[];for(let j=0;j<=steps;j++){if(p[2]<.03&&j){p[2]=.03;dir=unit([dir[0],dir[1],.02])}strip.push({p,dir});p=add(p,dir,long/steps);dir=unit(add(add(dir,[0,0,-1],q.arch*.46*(.25+j/steps)),out,.05))}
+    const twist=.35*(r()-.5)
+    leaves.push({strip,side:unit([-out[1],out[0],twist]),wide:q.card*within(.85,1.1),flex:.8,rank:r(),turn:r(),ao:mix(.86,1,t),keel:.22})
+   }
   }else if(q.form==='cactus'){
    centre=[0,0,.35];size=[.15,.15,.4]
    for(let j=0,n=young?0:2+variant%2;j<n;j++){
@@ -103,7 +128,7 @@ globalThis.treeline=(()=>{
    }
   }else{
    const strands=q.strands,knotty=q.knotty||1,weep=q.weep||0,wide=q.wide*(young?.85:1),count=young?Math.round(q.limbs*.6):q.limbs
-   centre=[lean*.9,0,q.mid];size=[wide,wide,q.deep]
+   centre=[lean*.9,0,q.mid||.24];size=[wide,wide,q.deep||.74]
    // How far along a ray the crown ends.
    const edge=(p,d)=>{const a=[0,1,2].map(i=>(p[i]-centre[i])/size[i]),b=[0,1,2].map(i=>d[i]/size[i]),A=dot(b,b),B=dot(a,b),C=dot(a,a)-1;return Math.max(.02,(-B+Math.sqrt(Math.max(0,B*B-A*C)))/A)}
    const lumps=Array.from({length:9},()=>[unit([r()-.5,r()-.5,(r()-.35)*.9]),within(-.30,.26)])
@@ -133,11 +158,35 @@ globalThis.treeline=(()=>{
     for(let k=0;k<n;k++){
      const dir=add(add(d,out,.7),[r()-.5,r()-.5,(r()-.5)*(q.flat?.5:1.1)-weep*.6],1.25)
      const up=q.flat?[.5*(r()-.5),.5*(r()-.5),1]:add([(r()-.5)*1.3,(r()-.5)*1.3,.75],out,.75)
-     spray(add(p,d,-reach*.25*k),dir,up,q.card*within(.85,1.25),q.card*within(.8,1.1),flex,rank)
+     spray(add(p,d,-reach*.25*k),dir,up,q.card*within(.85,1.25),q.card*within(.8,1.1)*(q.slim||1),flex,rank)
     }
    }
    const heavy=q.flat?.012:.0135
-   for(let i=-2;i<count;i++){
+   // A bush has no trunk: many stems leave the soil together, the inner ones
+   // upright and the outer ones low, and end at the same rounded outline.
+   if(q.form==='shrub')for(let i=0;i<q.stems;i++){
+    const t=(i+.5)/q.stems,a=i*GOLD+.5*(r()-.5),climb=Math.max(.07,mix(1.42,q.splay,Math.pow(t,.62))+.2*(r()-.5)),out=[Math.cos(a)*Math.cos(climb),Math.sin(a)*Math.cos(climb),Math.sin(climb)]
+    const base=[Math.cos(a)*.10*t,Math.sin(a)*.10*t,-.03],bumps=q.trim?1+.14*(uneven(out)-1):1+(q.rough||1)*(uneven(out)-1)
+    const long=edge(base,out)*bumps*within(q.trim?.72:.80,q.trim?.80:.98),pts=chain(base,out,long,5,.18*(1-t),.34),rank=r()
+    limb(pts,taper(6,q.wood*within(.75,1.1),.002),.35,rank,1)
+    for(let j=0;j<q.forks;j++){
+     const u=mix(.24,1,(j+.8*r())/q.forks),[p,d]=along(pts,u),spin=j*GOLD+6*r(),side=unit(cross(d,[.1,.05,1])),over=cross(side,d)
+     const dir=add(add(add(d,side,Math.cos(spin)*1.1),over,Math.sin(spin)*.9),[0,0,1],.2),len=Math.min(long*.5,Math.max(.05,edge(p,unit(dir))*.9*bumps)),sub=chain(p,dir,len,3,.2,.4)
+     limb(sub,taper(4,q.wood*.42,.0012),.62,rank,2)
+     for(let k=0;k<q.shoots;k++){
+      const [o,e]=along(sub,mix(.35,1,(k+.8*r())/q.shoots)),swing=k*GOLD+6*r(),s2=unit(cross(e,[.05,.1,1])),way=unit(add(add(add(e,s2,Math.cos(swing)),cross(s2,e),Math.sin(swing)*.9),[0,0,1],.2)),reach=within(.03,.07),tip=add(o,way,reach)
+      if(k%2)limb([o,tip],[.0014,.0006],.85,rank,3)
+      twig(tip,way,rank,.9,reach)
+     }
+    }
+   }
+   // A clipped bush ends in a closed skin of leaves.
+   if(q.trim)for(let i=0;i<230;i++){
+    const h=(i+.5)/230,a=i*GOLD,w=Math.sqrt(1-h*h),out=unit([Math.cos(a)*w/size[0],Math.sin(a)*w/size[1],h/size[2]]),ray=unit([Math.cos(a)*w,Math.sin(a)*w,h+.02])
+    const at=add([0,0,.03],ray,edge([0,0,.03],ray)*(1+.14*(uneven(ray)-1))*within(.90,.99)),side=unit(cross(out,[r()-.5,r()-.5,1.2]))
+    spray(at,add(add(out,side,r()-.5),cross(side,out),within(-.5,.7)),add([(r()-.5)*.8,(r()-.5)*.8,.5],out),q.card*within(.85,1.15),q.card*within(.9,1.2),.8,r())
+   }
+   if(q.form!=='shrub')for(let i=-2;i<count;i++){
     // Two leaders carry on where the trunk ends.
     const lead=i<0,t=lead?.98:(i+.5*r())/count,z=mix(q.low,top*.985,Math.pow(t,.9)),a=lead?i*Math.PI+r():i*GOLD+.6*(r()-.5),base=axis(lead?top-.004:z),rank=Math.max(0,i/count)
     const rise=mix(q.rise*.55,q.rise*2.1,t*t)+.25*(r()-.5)+(lead?q.flat?.6:1.3:0),out=unit([Math.cos(a),Math.sin(a),rise])
@@ -172,7 +221,10 @@ globalThis.treeline=(()=>{
  // whether the next level keeps it. As a tree shrinks on the screen the parts
  // that the next level lacks shrink away and the others grow to take their
  // place, so the exchange itself changes nothing.
- const STRIDE=36,TRUNK=64,LEAF=128,SPREAD=[1,1.38,2.15],SHARE=[1,.46,.165]
+ const STRIDE=36,TRUNK=64,LEAF=128
+ // How much larger the leaves of each level are, and how many of them it has.
+ const spreads=q=>q.form==='palm'||q.form==='fern'?[1,1,1]:q.form==='shrub'?[1,1.24,1.62]:[1,1.38,2.15]
+ const shares=q=>q.form==='palm'?[1,1,.62,0]:q.form==='fern'?[1,1,1,0]:q.form==='shrub'?[1,.60,.33,0]:[1,.46,.165,0]
  function mesher(){
   let room=1<<16,data=new ArrayBuffer(room*STRIDE),f=new Float32Array(data),b=new Int8Array(data),u=new Uint8Array(data),h=new Int16Array(data)
   let n=0;let index=new Uint32Array(1<<18),m=0
@@ -214,7 +266,7 @@ globalThis.treeline=(()=>{
   const line=heights.map(t=>{const z=t<=.1?t:mix(.1,top,(t-.1)/.9),k=(z+.08)/(top+.08);return [[lean*k,0,z],mix(r0,r1,k),z]})
   const flare={id:q.bark|TRUNK,flare:(a,j)=>{const z=line[j][2],k=sat(1-z/.05);return q.form==='palm'||q.form==='cactus'?1:1+k*k*(.22+.42*Math.pow(.5+.5*Math.cos(5*a),2))}}
   if(q.form==='cactus'){line.push([[0,0,top+.012],.013,top+.012],[[0,0,top+.017],.001,top+.017])}
-  tube(line.map(v=>v[0]),line.map(v=>v[1]),sides,0,0,0,flare,line.map(v=>mix(.62,1,ease(-.02,.06,v[2]))*mix(1,.62,ease(.9,.2,inside(v[0])))),q.form==='cactus'?3:3,q.form==='cactus'?9:11)
+  if(r0)tube(line.map(v=>v[0]),line.map(v=>v[1]),sides,0,0,0,flare,line.map(v=>mix(.62,1,ease(-.02,.06,v[2]))*mix(1,.62,ease(.9,.2,inside(v[0])))),q.form==='cactus'?3:3,q.form==='cactus'?9:11)
   const branches=out.indices
   for(const l of limbs){
    const missing=k=>k===2&&(l.level>1||q.form==='conifer')||k===1&&(l.level>2||q.form==='conifer'&&l.rank>.6)
@@ -226,7 +278,7 @@ globalThis.treeline=(()=>{
   const crown=out.indices
   // Fewer, larger sprays further away cover the same area.
   // The first leaves of the list belong to every level.
-  const share=q.form==='palm'?[1,1,.62,0]:[...SHARE,0],spread=q.form==='palm'?1:SPREAD[level],count=share[level]*leaves.length,kept=share[Math.min(2,level+1)]*leaves.length
+  const share=shares(q),spread=spreads(q)[level],count=share[level]*leaves.length,kept=share[Math.min(2,level+1)]*leaves.length
   for(let i=0;i<count;i++){
    const c=leaves[i],mat=q.leaf|LEAF,phase=c.turn,strips=c.strip,keep=i<kept?1:0
    const light=p=>{const d=inside(p);return (c.ao||1)*mix(.36,1,ease(.25,1.02,d))*mix(.72,1,ease(centre[2]-size[2],centre[2]+size[2]*.3,p[2]))}
@@ -265,7 +317,7 @@ globalThis.treeline=(()=>{
   const canvas=document.createElement('canvas');canvas.width=canvas.height=size
   const pen=canvas.getContext('2d',{willReadFrequently:true}),layers=[]
   const ink=(b,h)=>`rgb(${Math.round(255*sat(b))},${Math.round(255*sat(h))},0)`
-  for(let id=0;id<14;id++){
+  for(let id=0;id<LEAF_KINDS;id++){
    const r=dice(id*71+5);pen.setTransform(1,0,0,1,0,0);pen.clearRect(0,0,size,size)
    // The stem starts at the middle of the first row.
    pen.setTransform(size,0,0,size,size/2,0);pen.lineCap='round';pen.lineJoin='round'
@@ -333,6 +385,41 @@ globalThis.treeline=(()=>{
     shoot(0,0,Math.PI/2,.93,.021,2);shoot(-.02,.03,Math.PI/2+.62,.52,.014,1);shoot(.02,.03,Math.PI/2-.62,.52,.014,1)
    }
    else if(id===Leaf.switches){for(let i=0;i<9;i++){const x=within(-.43,.43),end=Math.max(-.47,Math.min(.47,x+.34*(r()-.5))),long=within(.5,.99);pen.strokeStyle=ink(within(.4,.85),.3);pen.lineWidth=within(.009,.019);pen.beginPath();pen.moveTo(x*.3,0);pen.bezierCurveTo(x*.9,long*.25,x+.2*(r()-.5),long*.65,end,long);pen.stroke()}}
+   else if(id===Leaf.fern){
+    // Pairs of leaflets, long at the foot and short at the tip, each toothed.
+    stem([0,0],[0,.985],.018)
+    for(let i=0;i<30;i++)for(const s of [-1,1]){
+     const t=mix(.09,.975,Math.pow(i/29,.92)),l=.49*Math.pow(1-t,.62)*mix(.55,1,sat(t*5))*within(.93,1.04)+.012,a=Math.PI/2-s*mix(1.38,1.0,t),n=Math.max(3,Math.round(l*38)),dx=Math.cos(a),dy=Math.sin(a)
+     for(let k=0;k<n;k++)for(const e of [-1,1]){const v=(k+.3)/n,w=.030*(1-v*.85)*mix(1,.6,t)+.006;blade(dx*l*v,t+dy*l*v,a+e*.95,w*1.35,w*.95,'oval')}
+     blade(dx*l*.8,t+dy*l*.8,a,l*.22,.016,'oval')
+    }
+   }
+   else if(id===Leaf.berry){
+    leafy(12,.135,.088,'oval',3)
+    // Green and blue together mark what a bush bears. The engine sets its colour.
+    for(let i=0;i<8;i++){const x=within(-.33,.33),y=within(.25,.88);for(let k=0;k<3;k++){const u=x+within(-.032,.032),v=y+within(-.032,.032),w=within(.017,.023);pen.fillStyle='rgb(150,255,255)';pen.beginPath();pen.arc(u,v,w,0,TAU);pen.fill();pen.fillStyle='rgb(255,255,255)';pen.beginPath();pen.arc(u-w*.3,v+w*.35,w*.34,0,TAU);pen.fill()}}
+   }
+   else if(id===Leaf.box)leafy(17,.092,.062,'round',4)
+   else if(id===Leaf.juniper){
+    // Feathers: thin side shoots, each covered in scales no longer than a tooth.
+    stem([0,0],[0,.9],.012)
+    for(let i=0;i<17;i++){
+     const t=.10+.80*i/16,sd=i%2?1:-1,l=.46*Math.pow(1-t,.55)*within(.75,1.05)+.06,a=Math.PI/2-sd*within(.62,.92)*(1-.45*t),dx=Math.cos(a),dy=Math.sin(a),n=Math.ceil(l*42)
+     stem([0,t],[dx*l,t+dy*l],.007)
+     for(let k=0;k<n;k++)for(const e of [-1,1]){const v=(k+.5)/n;blade(dx*l*v,t+dy*l*v,a+e*.62,.042*(1-.35*v),.017,'oval')}
+     blade(dx*l*.94,t+dy*l*.94,a,.04,.018,'oval')
+    }
+    blade(0,.88,Math.PI/2,.09,.024,'oval')
+   }
+   else if(id===Leaf.sage)leafy(15,.150,.030,'oval',4)
+   else if(id===Leaf.blossom){
+    leafy(11,.150,.082,'oval',3)
+    for(let i=0;i<11;i++){
+     const x=within(-.36,.36),y=within(.18,.90),w=within(.036,.054),turn=r()*TAU
+     for(let k=0;k<5;k++){const a=turn+k*TAU/5;pen.fillStyle=`rgb(${Math.round(within(175,250))},255,255)`;pen.beginPath();pen.ellipse(x+Math.cos(a)*w*.55,y+Math.sin(a)*w*.55,w*.56,w*.40,a,0,TAU);pen.fill()}
+     pen.fillStyle='rgb(110,255,255)';pen.beginPath();pen.arc(x,y,w*.22,0,TAU);pen.fill()
+    }
+   }
    layers.push(pen.getImageData(0,0,size,size).data)
   }
   return layers
@@ -467,6 +554,8 @@ globalThis.treeline=(()=>{
   uniform vec4 wind; // direction, strength, time
   vec3 stem(){return vec3((corner+siteA.xy)*vec2(eastRatio,1.),siteA.z-cameraZ);}
   // Pictures exist in four states: in leaf, half shed, bare twigs, dead wood.
+  bool bare(float id){return abs(id-12.5)<.9;}
+  bool bushy(){return siteC.w>15.5;}
   int state(float leaves){return leaves<0.?3:leaves<.25?2:leaves<.75?1:0;}
   float worn(float leaves){return leaves<0.?leaves:leaves<.25?0.:leaves<.75?.5:1.;}
   float gust(vec2 at){return .62+.38*sin(wind.w*1.3+at.x*.021+at.y*.017+siteB.w)*sin(wind.w*.47+at.y*.031);}
@@ -488,20 +577,23 @@ globalThis.treeline=(()=>{
   layout(location=9) in vec4 fold; // which way a spray folds, and how far
   uniform float flat_;
   uniform vec3 morph; // size at the exchange, growth of leaves, metres to pixels
-  uniform vec4 stemShape; // lean, top
+  uniform vec4 stemShape; // lean, top, radius at the soil
   uniform bool posed;
   uniform vec4 pivot,direction,shift; // sine, cosine, trim
   uniform vec2 fallen; // state, slope
   bool leafMat(){return (trait.w&128u)!=0u;}
   uniform float settle; // size below which a tree wears just what its picture wears
   // A spray loses its leaves at its own moment of the autumn and stays as twigs.
-  bool twiggy(){
-   if(!leafMat()||siteD.y>=1.)return false;
+  // Above zero it still has leaves, and near zero it is about to lose them.
+  float leafed(){
+   if(!leafMat()||siteD.y>=1.)return 1.;
    float own=float((trait.y*167u+trait.z*59u)&255u)/255.,have=siteD.y;
    if(settle>0.)have=mix(worn(have),have,smoothstep(settle,settle*2.4,siteA.w*morph.z/length(stem()+vec3(0.,0.,siteA.w*.5))));
-   return own>=have;
+   return have-own;
   }
-  uint dress(){return twiggy()?128u|((trait.w&15u)==7u?13u:12u):trait.w;}
+  bool twiggy(){return leafed()<=0.;}
+  uint sticks(){return 128u|((trait.w&31u)==7u?13u:12u);}
+  uint dress(){return twiggy()?sticks():trait.w;}
   bool dropped(){
    if(leafMat()&&siteD.y<0.)return true;
    return posed&&shift.w>0.&&(trait.w&64u)==0u&&float(trait.z)/255.<.34*shift.w;
@@ -525,6 +617,11 @@ globalThis.treeline=(()=>{
     p+=h*flex*flex*.0075*power*vec3(sin(t*1.9+phase+up*5.),cos(t*1.6+phase*1.3),.7*sin(t*2.3+phase*.7));
     if(leafMat())p+=n*.045*power*flex*sin(t*(5.+3.*fract(phase*3.7))+phase*7.);
    }
+   // A bush gives way to whoever walks through it.
+   if(bushy()&&settle>0.){
+    vec3 b=stem()+p;float d=length(b.xy)+.001,push=(1.-smoothstep(.12,.85,d))*smoothstep(0.,.35,up)*(1.-smoothstep(.2,.9,b.z));
+    p.xy+=b.xy/d*.42*push;p.z-=.22*h*push;
+   }
    if(posed){
     if(fallen.x>1.5||p.z>pivot.z&&fallen.x>.5){
      vec3 r=p-pivot.xyz;float t=dot(r,direction.xyz);
@@ -539,7 +636,7 @@ globalThis.treeline=(()=>{
  `
  const weaving=`
   uniform highp sampler2DArray leaves,barks;
-  float weave(vec2 q){return fract(52.9829189*fract(dot(floor(q),vec2(.06711056,.00583715))));}
+  bool bare_(float id){return abs(id-12.5)<.9;}float weave(vec2 q){return fract(52.9829189*fract(dot(floor(q),vec2(.06711056,.00583715))));}
  `
  const lighting=`
   uniform vec3 sun,ambient,haze;uniform vec4 air;uniform vec2 handoff;
@@ -586,13 +683,19 @@ globalThis.treeline=(()=>{
   const meshVertex=`
    ${place}${posing}${shadowMaps.shader}${lighting}
    uniform mat3 axes;uniform vec2 focal,rimStep;uniform float pixels;out vec3 glow_;out vec2 mist_;
-   out float cast_;out vec3 ray,normal_,leaf_;out vec2 uv_;out float shade_,size_,snow_,tone_,open_;flat out uint mat_;flat out vec3 bark_;
+   out float cast_;out vec3 ray,normal_,leaf_;out vec2 uv_;out float shade_,size_,snow_,tone_,open_;flat out uint mat_;flat out vec3 bark_,twig_,fruit_;flat out float full_,clear_;
    void main(){
-    vec3 p,n;pose(p,n);vec3 base=stem();
+    vec3 p,n;pose(p,n);vec3 base=stem();fruit_=bushy()&&siteC.y>0.?tint(siteC.y):vec3(-1.);
     p.x*=eastRatio;ray=base+p;normal_=n;uv_=uv/2048.;open_=facing.w;mat_=dress();snow_=siteD.x;
     size_=siteA.w*pixels/length(base+vec3(0.,0.,siteA.w*.5));
     tone_=float(trait.y)/255.;leaf_=siteB.rgb/255.;bark_=tint(siteD.z);glow_=fires(ray);
-    if(siteD.y>=0.){vec3 fine=twigs(bark_,leaf_,siteD.y);if(leafMat()){if((mat_&15u)>11u)leaf_=fine;}else bark_=mix(bark_,fine,smoothstep(.45,.75,float(trait.x)/255.));}mist_=mist(ray);
+    if(siteD.y>=0.){vec3 fine=twigs(bark_,leaf_,siteD.y);twig_=fine;if(leafMat()){if(bare(float(mat_&31u)))leaf_=fine;}else bark_=mix(bark_,fine,smoothstep(.45,.75,float(trait.x)/255.));}mist_=mist(ray);
+    // A whole limb goes bare at one moment. Its sprays follow one by one, and
+    // each sheds tuft by tuft, so a limb never changes at a stroke.
+    full_=leafMat()&&siteD.y<1.?clamp((leafed()/.05+siteD.y)*1.5-.5-sin(dot(pos-part.xyz,vec3(97.,131.,83.)))*.5,0.,1.):1.;
+    // A trunk that the lens stands in gives way, so that none is cut open.
+    float girth=stemShape.z*siteC.y*siteA.w;
+    clear_=!bushy()&&(trait.w&64u)!=0u&&base.z<0.&&base.z+siteA.w>0.?smoothstep(girth+.02,girth+.2,length(base.xy)):1.;
     // Leaves are small. One look at the shadow for each corner is enough.
     cast_=leafMat()&&sunStrength>0.?.84*sunStrength*sunShade(ray+sun*.45,vec2(0.)):0.;
     vec3 v=transpose(axes)*ray;
@@ -601,33 +704,40 @@ globalThis.treeline=(()=>{
    }`
   const surface=`
    // Colour, opacity and normal of leaf or bark at this pixel.
-   vec4 leafInk(vec2 uv,float id,vec3 leaf,float tone){
+   vec4 leafInk(vec2 uv,float id,vec3 leaf,float tone,vec3 fruit){
     vec4 t=texture(leaves,vec3(uv,id));
-    if(id>11.5)return vec4(leaf*(.50+.80*t.r)*(.82+.36*tone),t.a);
+    if(bare_(id))return vec4(leaf*(.50+.80*t.r)*(.82+.36*tone),t.a);
     leaf=mix(leaf,vec3(dot(leaf,vec3(.3,.55,.15))),.14);
     vec3 c=leaf*(.46+.86*t.r)*(.80+.40*tone);
-    c=mix(c,c*vec3(1.30,1.12,.62),(t.g-.3)*.55);
-    return vec4(mix(c,vec3(.36,.29,.20)*(.5+t.r),t.b*.85),t.a);
+    float grown=smoothstep(.45,.85,t.g*t.b);
+    c=mix(c,c*vec3(1.30,1.12,.62),(t.g-.3)*.55*(1.-grown));
+    c=mix(c,vec3(.36,.29,.20)*(.5+t.r),t.b*.85*(1.-grown));
+    if(fruit.r>=0.)c=mix(c,fruit*(.40+.72*t.r),grown);
+    return vec4(c,t.a);
    }
    ${barkInk('barks')}`
   const mesh=make(meshVertex,`
    precision highp int;
-   in float cast_;in vec3 ray,normal_,leaf_;in vec2 uv_;in float shade_,size_,snow_,tone_,open_;in vec3 glow_;in vec2 mist_;flat in uint mat_;flat in vec3 bark_;
+   in float cast_;in vec3 ray,normal_,leaf_;in vec2 uv_;in float shade_,size_,snow_,tone_,open_;in vec3 glow_;in vec2 mist_;flat in uint mat_;flat in vec3 bark_,twig_,fruit_;flat in float full_,clear_;
    uniform vec2 range;uniform vec4 rimInk;uniform bool samples;
    ${weaving}${lighting}${shadowMaps.shader}${surface}
    out vec4 pixel;
+   // Fixed to the leaves, so nothing crawls over them as the view moves.
+   float tuft(vec2 uv){vec2 q=floor(uv*9.+.35*sin(uv.yx*31.));return fract(sin(dot(q,vec2(12.99,78.23)))*437.58)*.998+.001;}
    void main(){
     float w=weave(gl_FragCoord.xy);
-    if(w>=smoothstep(range.x,range.x*1.28,size_))discard;
-    bool leafy=(mat_&128u)!=0u;float id=float(mat_&15u);
+    if(w>=smoothstep(range.x,range.x*1.28,size_)||w>=clear_)discard;
+    bool leafy=(mat_&128u)!=0u;float id=float(mat_&31u);
     vec3 n=normalize(normal_),col;float through=0.;
     if(leafy){
-     vec4 c=leafInk(uv_,id,leaf_,tone_);
+     vec3 ink=leaf_;
+     if(!bare_(id)&&tuft(uv_)>=full_){id=id>6.5&&id<7.5?13.:12.;ink=twig_;}
+     vec4 c=leafInk(uv_,id,ink,tone_,fruit_);
      // A flat spray seen along its edge would look like a blade.
      float edge=abs(dot(normalize(cross(dFdx(ray),dFdy(ray))),normalize(ray)));
      // Leaves right in front of the eyes give way.
      if(c.a<.42||w>=smoothstep(.35,1.5,length(ray))||edge<(id<3.?.03+.09*w:.09+.17*w))discard;
-     col=c.rgb;through=id>11.5?.3:.75;
+     col=c.rgb;through=bare_(id)?.3:.75;
     }else col=barkInk(uv_,dFdx(uv_),dFdy(uv_),id,bark_,n,vec3(0.,0.,1.));
     if(rimInk.a>0.){pixel=rimInk;return;}
     float cover=snow_*(leafy?.82:.9)*smoothstep(leafy?.10:.45,leafy?.85:.85,n.z+.5*(tone_-.5)+.35*(dot(col,vec3(.4))-.12));
@@ -640,19 +750,19 @@ globalThis.treeline=(()=>{
    ${place}
    layout(location=0) in vec2 at;
    uniform mat3 axes;uniform vec2 focal;uniform float pixels,scale,switchAt;uniform vec4 layers[64],extents[64];
-   flat out vec3 leaf_,right_,up_,front_,glow_;flat out vec2 mist_;out vec2 at_;flat out float size_,snow_,shade_,near_;flat out vec4 frame;flat out float layer_,through_,solid_;flat out vec3 bark_;flat out vec2 mixing;
+   flat out vec3 leaf_,right_,up_,front_,glow_;flat out vec2 mist_;out vec2 at_;flat out float size_,snow_,shade_,near_;flat out vec4 frame;flat out float layer_,through_,solid_;flat out vec4 jewel_;flat out vec3 bark_;flat out vec2 mixing;
    ${lighting}${shadowMaps.shader}
    void main(){
     vec3 base=stem();float h=siteA.w,d=length(base+vec3(0.,0.,h*.5));
     size_=h*pixels/d;
-    float flat_=length(base.xy),end=siteC.z*scale;
+    float flat_=bushy()?length(base):length(base.xy),end=siteC.z*scale;
     near_=1.-smoothstep(end*.80,end,flat_);
     // Out of range, still a model, or outside the view: nothing to work out.
     vec3 eye=transpose(axes)*(base+vec3(0.,0.,h*.5));float room=h*1.1;
     gl_Position=vec4(2.,2.,2.,1.);
     if(near_<=0.||size_>switchAt*1.3||eye.z<-room||abs(eye.x)*focal.x>eye.z+room*(1.+focal.x)||abs(eye.y)*focal.y>eye.z+room*(1.+focal.y))return;
     float young=siteD.w>=2.?1.:0.;
-    int model=int(siteC.w)*4+(young>.5?3:int(fract(siteD.w)*3.));
+    int model=(int(siteC.w)&15)*4+(young>.5?3:int(fract(siteD.w)*3.));
     vec4 e=extents[model];
     // Seen from which side, and how steeply?
     vec3 to=-(base+vec3(0.,0.,h*e.z))/max(.001,length(base+vec3(0.,0.,h*e.z)));
@@ -670,13 +780,14 @@ globalThis.treeline=(()=>{
     int wear=state(siteD.y);layer_=layers[model][wear];if(layer_<0.)return;
     through_=wear==2?.3:.75;if(wear==2)leaf_=twigs(bark_,leaf_,siteD.y);
     else leaf_=mix(leaf_,vec3(dot(leaf_,vec3(.3,.55,.15))),.14)*vec3(1.033,1.013,.958);
+    jewel_=bushy()&&siteC.y>0.?vec4(tint(siteC.y),siteC.w>21.5?.17:.07):vec4(0.);
     solid_=wear==2?.52:.36;
     shade_=sunStrength>0.?.84*sunStrength*sunShade(base+vec3(0.,0.,h*.62)+sun*h*.34,vec2(0.)):0.;
     vec3 v=transpose(axes)*ray;
     gl_Position=vec4(v.xy*focal,.1-v.z,v.z);
    }`,`
    precision highp int;
-   flat in vec3 leaf_,right_,up_,front_,glow_;flat in vec2 mist_;in vec2 at_;flat in float size_,snow_,shade_,near_;flat in vec4 frame;flat in float layer_,through_,solid_;flat in vec3 bark_;flat in vec2 mixing;
+   flat in vec3 leaf_,right_,up_,front_,glow_;flat in vec2 mist_;in vec2 at_;flat in float size_,snow_,shade_,near_;flat in vec4 frame;flat in float layer_,through_,solid_;flat in vec4 jewel_;flat in vec3 bark_;flat in vec2 mixing;
    uniform float switchAt;uniform highp sampler2DArray cards;
    ${weaving}${lighting}
    out vec4 pixel;
@@ -708,6 +819,12 @@ globalThis.treeline=(()=>{
     bool wood=q.r<.5;float bright=max(0.,wood?.96-q.r*2.:q.r*2.-1.04);
     vec2 e=q.gb*2.-1.;vec3 n=normalize(right_*e.x+up_*e.y+front_*sqrt(max(.04,1.-dot(e,e))));
     vec3 col=(wood?bark_:leaf_)*1.5*bright;
+    if(jewel_.a>0.&&!wood){
+     // Flowers and berries are dots up close and a hint of colour far away.
+     vec2 cell=at_*vec2(23.,19.),own=floor(cell)+layer_*7.;vec3 luck=fract(sin(own.x*vec3(12.99,39.35,73.16)+own.y*vec3(78.23,11.14,52.24))*43758.55);
+     float dot_=step(luck.x,jewel_.a*1.7)*(1.-smoothstep(.30,.42,length(fract(cell)-.3-.4*luck.yz)));
+     col=mix(col,jewel_.rgb*(.4+.6*bright),mix(jewel_.a*.7,dot_,smoothstep(34.,70.,size_)));
+    }
     col=mix(col,vec3(.90,.93,.97),snow_*smoothstep(.0,.8,n.z*.7+.75*(bright*1.5-.62))*(wood?.6:.8));
     pixel=finish(lit(col,n,shade_,1.,wood?0.:through_,glow_),mist_);
    }`)
@@ -722,14 +839,14 @@ globalThis.treeline=(()=>{
     vec3 p,n;pose(p,n);p.z-=frame.z;
     uv_=uv/2048.;normal_=vec3(dot(n,right),dot(n,up),dot(n,front));open_=facing.w;tone_=float(trait.y)/255.;mat_=dress();
     // Twigs count as foliage, darker between leaves. Inside the crown even the trunk does.
-    fine_=siteD.y<0.?0.:(mat_&128u)!=0u?((mat_&15u)>11u?1.:0.):smoothstep(.45,.75,float(trait.x)/255.);crown_=siteD.y==0.?1.:0.;high_=pos.z-base_;
+    fine_=siteD.y<0.?0.:(mat_&128u)!=0u?(bare(float(mat_&31u))?1.:0.):smoothstep(.45,.75,float(trait.x)/255.);crown_=siteD.y==0.?1.:0.;high_=pos.z-base_;
     gl_Position=dropped()?vec4(2.,2.,2.,1.):vec4(dot(p,right)/frame.x,dot(p,up)/frame.y,dot(p,front)*.4,1.);
    }`,`
    precision highp int;
    in vec2 uv_;in vec3 normal_;in float open_,tone_,fine_,high_;flat in float crown_;flat in uint mat_;${weaving}
    out vec4 pixel;
    void main(){
-    bool leafy=(mat_&128u)!=0u;vec4 t=leafy?texture(leaves,vec3(uv_,float(mat_&15u))):vec4(texture(barks,vec3(uv_,float(mat_&15u))).r,0.,0.,1.);
+    bool leafy=(mat_&128u)!=0u;vec4 t=leafy?texture(leaves,vec3(uv_,float(mat_&31u))):vec4(texture(barks,vec3(uv_,float(mat_&31u))).r,0.,0.,1.);
     if(t.a<.42)discard;
     // The same brightness as the model has here, with the shade inside the crown.
     float b=(leafy?(.46+.86*t.r)*(.80+.40*tone_):.42+.86*t.r)*pow(mix(.42,1.,open_),.75);
@@ -746,13 +863,13 @@ globalThis.treeline=(()=>{
    out vec2 uv_;flat out uint mat_;
    void main(){vec3 p,n;pose(p,n);p.x*=eastRatio;uv_=uv/2048.;mat_=dress();put(stem()+p);if(dropped())gl_Position=vec4(2.,2.,2.,1.);}`,`
    precision highp int;in vec2 uv_;flat in uint mat_;${weaving}
-   void main(){if((mat_&128u)!=0u&&texture(leaves,vec3(uv_,float(mat_&15u))).a<.42)discard;}`)
+   void main(){if((mat_&128u)!=0u&&texture(leaves,vec3(uv_,float(mat_&31u))).a<.42)discard;}`)
   const farCaster=make(`
    ${place}${casting}
    layout(location=0) in vec2 at;uniform float scale,reach_;uniform vec4 layers[64],extents[64];uniform vec3 toward;
    out vec2 at_;flat out float way,tier,layer;
    void main(){
-    vec3 base=stem();float h=siteA.w;int model=int(siteC.w)*4+(siteD.w>=2.?3:int(fract(siteD.w)*3.));vec4 e=extents[model];
+    vec3 base=stem();float h=siteA.w;int model=(int(siteC.w)&15)*4+(siteD.w>=2.?3:int(fract(siteD.w)*3.));vec4 e=extents[model];
     way=mod(floor((atan(toward.y,toward.x)-siteB.w)/6.2831853*8.+.5),8.);
     layer=layers[model][state(siteD.y)];at_=at;
     // The picture stands square to the sun, seen the way the sun sees it.
@@ -773,12 +890,12 @@ globalThis.treeline=(()=>{
   }
   const sharp=gl.getExtension('EXT_texture_filter_anisotropic')
   const crisp=n=>{if(sharp)gl.texParameterf(gl.TEXTURE_2D_ARRAY,sharp.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(n,gl.getParameter(sharp.MAX_TEXTURE_MAX_ANISOTROPY_EXT)))}
-  array(LEAVES,side,14,gl.RGBA8,gl.CLAMP_TO_EDGE);crisp(4)
+  array(LEAVES,side,LEAF_KINDS,gl.RGBA8,gl.CLAMP_TO_EDGE);crisp(4)
   paintLeaves(side).forEach((data,i)=>shrink(data,side).forEach((d,k)=>gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,k,0,0,i,side>>k,side>>k,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(d.buffer,d.byteOffset,d.length))))
   // Red is light and shade, which the eye follows more than the direction.
   const pack=globalThis.texturePack?.(gl)||null,care=[4,1,1,2]
-  pack?.swap(gl.TEXTURE_2D_ARRAY,gl.getParameter(gl.TEXTURE_BINDING_2D_ARRAY),side,side,{unit:LEAVES,count:14,care})
-  const grainSide=small?256:512,grain=array(BARK,grainSide,7,gl.RGBA8,gl.REPEAT);crisp(8)
+  pack?.swap(gl.TEXTURE_2D_ARRAY,gl.getParameter(gl.TEXTURE_BINDING_2D_ARRAY),side,side,{unit:LEAVES,count:LEAF_KINDS,care})
+  const grainSide=small?256:512,grain=array(BARK,grainSide,7+(globalThis.rocks?.layers||0),gl.RGBA8,gl.REPEAT);crisp(8)
   {
    const running=gl.getParameter(gl.CURRENT_PROGRAM),press=make('out vec2 uv;void main(){vec2 at=vec2(gl_VertexID==1?2.:0.,gl_VertexID==2?2.:0.);uv=at;gl_Position=vec4(2.*at-1.,0.,1.);}','precision highp int;'+barkPaint)
    const frame=gl.createFramebuffer(),blank=gl.createVertexArray();gl.bindVertexArray(blank);gl.bindFramebuffer(gl.FRAMEBUFFER,frame);gl.viewport(0,0,grainSide,grainSide)
@@ -796,7 +913,9 @@ globalThis.treeline=(()=>{
   }
 
   // ------------------------------------------------ models and their pictures
-  const models=Array(64).fill(null),extents=new Float32Array(256),layers=new Float32Array(256).fill(-1)
+  const models=Array(128).fill(null),extents=new Float32Array(512),layers=new Float32Array(512).fill(-1)
+  // The shaders know 16 kinds at a time: the trees, or the bushes.
+  const pages=[0,1].map(k=>[layers.subarray(k*256,k*256+256),extents.subarray(k*256,k*256+256)])
   const stats={trees:0,hidden:0,near:0,triangles:0,draws:0,squares:0,models:0,waiting:0,detail:1,gather:0}
   const siteSize=64,sites=()=>new Float32Array(m.memory.buffer,m.standSites(),16*4096)
   const lone=gl.createBuffer(),stream=gl.createBuffer()
@@ -868,7 +987,7 @@ globalThis.treeline=(()=>{
   const free=[],stateOf=leaves=>leaves<0?3:leaves<.25?2:leaves<.75?1:0
   function clear(){
    const worn=new Set;for(const q of squares.values())if(q.data)for(let o=0;o<q.data.length;o+=16)worn.add(modelOf(q.data[o+11],q.data[o+15])*4+stateOf(q.data[o+13]))
-   for(let k=0;k<256;k++)if(layers[k]>=0&&!worn.has(k)){free.push(layers[k]);layers[k]=-1}
+   for(let k=0;k<layers.length;k++)if(layers[k]>=0&&!worn.has(k)){free.push(layers[k]);layers[k]=-1}
   }
   function photograph(model,state){
    if(!free.length&&used===room){if(room)clear();if(!free.length){if(packed)repack(256);else shelves(room?room+(small?16:32):small?16:32)}}
@@ -876,14 +995,14 @@ globalThis.treeline=(()=>{
    gl.bindFramebuffer(gl.FRAMEBUFFER,studio);gl.viewport(0,0,wide,tall)
    gl.clearColor(.75,.5,.5,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
    gl.useProgram(photo.program);pose(photo,model.q)
-   gl.uniform1f(photo.at('base_'),model.q.form==='broad'&&state<3?model.q.low*1.05:9);gl.uniform2f(photo.at('corner'),0,0);gl.uniform1f(photo.at('eastRatio'),1);gl.uniform1f(photo.at('cameraZ'),0)
+   gl.uniform1f(photo.at('base_'),model.q.form==='broad'&&state<3?model.q.low*1.05:model.q.form==='shrub'&&state<3?-1:9);gl.uniform2f(photo.at('corner'),0,0);gl.uniform1f(photo.at('eastRatio'),1);gl.uniform1f(photo.at('cameraZ'),0)
    gl.bindVertexArray(model.array);places(lone,state)
    for(let t=0;t<tiers;t++)for(let w=0;w<ways;w++){
     const a=w*TAU/ways,e=slopes[t],front=[Math.cos(a)*Math.cos(e),Math.sin(a)*Math.cos(e),Math.sin(e)],right=[-Math.sin(a),Math.cos(a),0],up=cross(front,right)
     gl.viewport(w*tile,t*tile,tile,tile)
     gl.uniform3f(photo.at('right'),...right);gl.uniform3f(photo.at('up'),...up);gl.uniform3f(photo.at('front'),...front)
     gl.uniform4f(photo.at('frame'),half[0],half[1]*Math.cos(e)+half[0]*Math.sin(e),middle,0)
-    const [start,n]=state===3?g[0].wood:g[0].all;gl.drawElements(gl.TRIANGLES,n,gl.UNSIGNED_INT,start*4)
+    const [start,n]=state===3&&model.q.form!=='fern'?g[0].wood:g[0].all;gl.drawElements(gl.TRIANGLES,n,gl.UNSIGNED_INT,start*4)
    }
    gl.bindFramebuffer(gl.READ_FRAMEBUFFER,studio);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,photoFrame)
    gl.framebufferTextureLayer(gl.DRAW_FRAMEBUFFER,gl.COLOR_ATTACHMENT0,page,0,at)
@@ -910,9 +1029,9 @@ globalThis.treeline=(()=>{
    gl.vertexAttribPointer(2,2,gl.SHORT,false,STRIDE,16);gl.vertexAttribIPointer(3,4,gl.UNSIGNED_BYTE,STRIDE,20)
    gl.enableVertexAttribArray(8);gl.vertexAttribPointer(8,4,gl.SHORT,true,STRIDE,24)
    gl.enableVertexAttribArray(9);gl.vertexAttribPointer(9,4,gl.BYTE,true,STRIDE,32)
-   let high=0,broad=.02
+   let high=0,broad=.02;const soil=kind<BUSH?0:.07 // leaves of a bush brush the ground
    for(let i=0;i<out.vertices;i++){const o=i*STRIDE/4;high=Math.max(high,f[o+2]);broad=Math.max(broad,Math.hypot(f[o],f[o+1]))}
-   const model={q:kinds[kind],array,mesh:parts,size:[broad*1.02,(high+.012)/2],middle:(high-.006)/2,bytes:data.length+out.indices*4}
+   const model={q:kinds[kind],array,mesh:parts,size:[broad*1.02,(high+.012+soil)/2],middle:(high-.006-soil)/2,bytes:data.length+out.indices*4}
    models[id]=model;extents.set([model.size[0],model.size[1],model.middle,0],id*4)
    gl.bindVertexArray(null)
    stats.models++
@@ -924,7 +1043,10 @@ globalThis.treeline=(()=>{
   function show(id,leaves){const k=id*4+stateOf(leaves);if(layers[k]<0)layers[k]=photograph(models[id],k&3)}
 
   // -------------------------------------------------- squares of the forest
-  const spans=[0,1,2].map(k=>m.standSquare(k)),depth=[640,1550,2240]
+  // Layers 0 to 2 are the forest, 3 the city's trees, 4 the undergrowth, 5 the
+  // bushes along the streets and 6 the garden beds.
+  const spans=[0,1,2].map(k=>m.standSquare(k)),depth=[640,1550,2240,1250],brushSide=m.standSquare(4),brushDepth=245,ceiling=230
+  const brushy=q=>q.layer>3,beds=[...new Float32Array(m.memory.buffer,m.standBeds(),4)]
   const squares=new Map(),wanted=[]
   let lastStamp=null,home=null
   // Four squares share one buffer and one call.
@@ -945,7 +1067,8 @@ globalThis.treeline=(()=>{
    // Sixteen cells, each one run of the buffer, so that those behind a ridge
    // can stay out of the call.
    const cells=Array.from({length:16},()=>({count:0,low:1e9,high:-1e9,west:1e9,east:-1e9,south:1e9,north:-1e9}))
-   const cellOf=(x,y)=>Math.min(3,Math.max(0,Math.floor(4*x/b.wide)))+4*Math.min(3,Math.max(0,Math.floor(4*y/b.deep)))
+   // Squares of bushes are no larger than one such cell.
+   const cellOf=brushy(b)?()=>0:(x,y)=>Math.min(3,Math.max(0,Math.floor(4*x/b.wide)))+4*Math.min(3,Math.max(0,Math.floor(4*y/b.deep)))
    const each=visit=>{for(const q of b.squares)if(q.count){const d=q.data,dx=q.west-b.west,dy=q.south-b.south;for(let o=0;o<d.length;o+=16)visit(d,o,d[o]+dx,d[o+1]+dy)}}
    each((d,o,x,y)=>{
     const c=cells[cellOf(x,y)],h=d[o+3];c.count++
@@ -959,11 +1082,15 @@ globalThis.treeline=(()=>{
    b.buffer??=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b.buffer);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW)
    if(!b.array){b.array=gl.createVertexArray();gl.bindVertexArray(b.array);gl.bindBuffer(gl.ARRAY_BUFFER,corners);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);places(b.buffer,0);gl.bindVertexArray(null)}
   }
-  function fill(q){
-   const n=m.standFill(q.layer,q.i,q.j),fresh=sites().subarray(0,n*16),old=q.data
-   q.stamp=lastStamp
+  // With a time to stop at, returns false when rows are left for a later frame.
+  function fill(q,stamped,until){
+   let n=-1
+   if(until&&m.standPart)while((n=m.standPart(q.layer,q.i,q.j))<0)if(performance.now()>until)return false
+   if(n<0)n=m.standFill(q.layer,q.i,q.j)
+   const fresh=sites().subarray(0,n*16),old=q.data
+   q.stamp=stamped
    // Most squares come back unchanged. Those cost no upload and no new shadow.
-   if(old?.length===fresh.length&&old.every((v,k)=>v===fresh[k]))return
+   if(old?.length===fresh.length&&old.every((v,k)=>v===fresh[k]))return true
    const data=fresh.slice()
    q.data=data;q.count=n
    let low=1e9,high=-1e9
@@ -975,37 +1102,55 @@ globalThis.treeline=(()=>{
    }
    q.low=low;q.high=high
    blockOf(q).dirty=true
-   stamp++
+   if(!brushy(q)||q.away<130)stamp++
+   return true
   }
   const corners=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,corners);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW)
   let stamp=0,cityFrom=null
   const nearest=(q,x,y)=>Math.hypot(Math.max(q.west-x,0,x-q.west-q.wide),Math.max(q.south-y,0,y-q.south-q.deep))
   // Keep every square in reach, and a border beyond it so that walking never
   // finds an empty one. The nearest come first.
-  function tend(x,y,far,urgent){
-   const began=performance.now(),now=m.standStamp(),scale=far
-   const moved=!home||Math.hypot(x-home[0],y-home[1])>24||home[2]!==scale
+  // In flight the trees also reach round the place the camera is about to reach.
+  const pace={x:0,y:0,t:0,east:0,north:0}
+  function tend(x,y,far,urgent,height=0){
+   const began=performance.now(),stamps=[m.standStamp(),m.standBrushStamp(4),m.standBrushStamp(5),m.standBrushStamp(6)],now=stamps.join(),scale=far
+   const stampOf=q=>stamps[Math.max(0,q.layer-3)],reachOf=k=>k>3?brushReach:depth[k]*scale
+   const dt=(began-pace.t)/1000,vx=(x-pace.x)/dt,vy=(y-pace.y)/dt
+   if(dt>0&&dt<.25&&Math.hypot(vx,vy)<4000){pace.east+=(vx-pace.east)*Math.min(1,5*dt);pace.north+=(vy-pace.north)*Math.min(1,5*dt)}else pace.east=pace.north=0
+   Object.assign(pace,{x,y,t:began})
+   const speed=Math.hypot(pace.east,pace.north),lead=speed>12?Math.min(.6,200/speed):0,ax=x+lead*pace.east,ay=y+lead*pace.north
+   // Nobody sees a bush from high up.
+   const ground=height<ceiling,brushReach=(small?.6:1)*brushDepth*Math.min(1.6,scale)
+   const moved=!home||Math.hypot(x-home[0],y-home[1])>(ground?12:24)||home[2]!==scale||home[3]!==ground
    if(moved){
-    home=[x,y,scale];const keep=new Set
+    home=[x,y,scale,ground];const keep=new Set
+    const want=(layer,i,j,west,south,wide,deep)=>{const key=layer+','+i+','+j;keep.add(key);if(!squares.has(key))squares.set(key,{layer,i,j,west,south,wide,deep,stamp:null,count:0})}
+    if(ground){
+     const reach=brushReach+brushSide*.5
+     for(let j=Math.floor((y-reach)/brushSide);j<=Math.floor((y+reach)/brushSide);j++)for(let i=Math.floor((x-reach)/brushSide);i<=Math.floor((x+reach)/brushSide);i++)
+      if(nearest({west:i*brushSide,south:j*brushSide,wide:brushSide,deep:brushSide},x,y)<=reach)want(4,i,j,i*brushSide,j*brushSide,brushSide,brushSide)
+     if(nearest({west:beds[0],south:beds[1],wide:beds[2],deep:beds[3]},x,y)<=reach)want(6,0,0,...beds)
+    }
     for(let layer=0;layer<3;layer++){
      const side=spans[layer],reach=depth[layer]*scale+side*.6
-     for(let j=Math.floor((y-reach)/side);j<=Math.floor((y+reach)/side);j++)for(let i=Math.floor((x-reach)/side);i<=Math.floor((x+reach)/side);i++){
+     for(let j=Math.floor((Math.min(y,ay)-reach)/side);j<=Math.floor((Math.max(y,ay)+reach)/side);j++)for(let i=Math.floor((Math.min(x,ax)-reach)/side);i<=Math.floor((Math.max(x,ax)+reach)/side);i++){
       const q={layer,i,j,west:i*side,south:j*side,wide:side,deep:side,stamp:null,count:0}
-      if(nearest(q,x,y)>reach)continue
+      if(nearest(q,x,y)>reach&&(!lead||nearest(q,ax,ay)>reach))continue
       const key=layer+','+i+','+j;keep.add(key);if(!squares.has(key))squares.set(key,q)
      }
     }
     if(globalThis.metro?.columns){
      const [px,py]=metro.pitch,nx=metro.columns,ny=metro.rows,reach=1250*scale
      for(let j=Math.max(0,Math.floor((y-metro.south-reach)/py));j<Math.min(ny,(y-metro.south+reach)/py);j++)for(let i=Math.max(0,Math.floor((x-metro.west-reach)/px));i<Math.min(nx,(x-metro.west+reach)/px);i++){
-      const key='3,'+i+','+j;keep.add(key);if(!squares.has(key))squares.set(key,{layer:3,i,j,west:metro.west+i*px,south:metro.south+j*py,wide:px,deep:py,stamp:null,count:0})
+      const at=[i,j,metro.west+i*px,metro.south+j*py,px,py];want(3,...at)
+      if(ground&&nearest({west:at[2],south:at[3],wide:px,deep:py},x,y)<=brushReach)want(5,...at)
      }
     }
-    for(const [key,q] of squares)if(!keep.has(key)&&nearest(q,x,y)>(depth[q.layer]||1250)*scale+2.5*q.wide){if(q.stamp!==null)leave(q);squares.delete(key);stamp++}
+    for(const [key,q] of squares)if(!keep.has(key)&&(brushy(q)&&!ground||nearest(q,x,y)>reachOf(q.layer)+(brushy(q)?1.5:2.5)*Math.min(q.wide,640))){if(q.stamp!==null)leave(q);squares.delete(key);stamp++}
    }
    if(now!==lastStamp||moved){
     lastStamp=now;wanted.length=0
-    for(const q of squares.values())if(q.stamp!==now){q.away=nearest(q,x,y);wanted.push(q)}
+    for(const q of squares.values())if(q.stamp!==stampOf(q)){q.away=nearest(q,x,y);wanted.push(q)}
     wanted.sort((a,b)=>b.away-a.away)
    }
    let done=0
@@ -1013,8 +1158,9 @@ globalThis.treeline=(()=>{
     const q=wanted[wanted.length-1]
     // What changed beside the player shows in this very frame. So does
     // everything the first time.
-    if(!urgent&&q.away>70&&performance.now()-began>(q.data?2:3.5))break
-    wanted.pop();if(q.stamp!==lastStamp)fill(q)
+    const wait=!urgent&&q.away>(brushy(q)?q.data?14:40:70),until=began+(q.data?2:3.5)
+    if(wait&&performance.now()>until||q.stamp!==stampOf(q)&&!fill(q,stampOf(q),wait&&until))break
+    wanted.pop()
     done++
    }
    repack(1)
@@ -1024,12 +1170,13 @@ globalThis.treeline=(()=>{
   }
   // Spare time before the next frame also prepares the species not yet seen.
   const batchRoom=new Float32Array(16*24000)
+  const wear=(use,page)=>{gl.uniform4fv(use.at('layers[0]'),pages[page][0]);gl.uniform4fv(use.at('extents[0]'),pages[page][1])}
   let detail=1,view=null
   const thresholds=[760,240,small?150:112]
-  function gather(x,y,limit,test){
+  function gather(x,y,limit,test,bushes=1){
    // Lists of trees near enough for a model, by model and level.
    const lists=new Map(),close=[]
-   for(const q of squares.values())if(q.count&&(q.near=nearest(q,x,y))<=limit)close.push(q)
+   for(const q of squares.values())if(q.count&&(q.near=nearest(q,x,y))<=(brushy(q)?limit*bushes:limit))close.push(q)
    close.sort((a,b)=>a.near-b.near)
    for(const q of close){
     const d=q.data
@@ -1052,11 +1199,11 @@ globalThis.treeline=(()=>{
    gl.bindBuffer(gl.ARRAY_BUFFER,stream);gl.bufferData(gl.ARRAY_BUFFER,batchRoom.subarray(0,n*16),gl.STREAM_DRAW)
    for(const [id,level,first,count] of runs){
     const model=models[id],[start,size]=model.mesh[level][part];gl.bindVertexArray(model.array);places(stream,first)
-    gl.uniform4f(use.at('stemShape'),model.q.trunk[0],model.q.trunk[1],0,0)
+    gl.uniform4f(use.at('stemShape'),model.q.trunk[0],model.q.trunk[1],model.q.trunk[2],0)
     if(use===mesh){
      // Only the last level fades, into its picture.
      gl.uniform2f(use.at('range'),level===2?thresholds[2]*detail:.001,1e9)
-     gl.uniform3f(use.at('morph'),level<2?thresholds[level]*detail:0,level<2&&model.q.form!=='palm'?SPREAD[level+1]/SPREAD[level]:1,view.pixels)
+     gl.uniform3f(use.at('morph'),level<2?thresholds[level]*detail:0,level<2?spreads(model.q)[level+1]/spreads(model.q)[level]:1,view.pixels)
      gl.uniform1f(use.at('flat_'),level===1?1:0)
     }
     gl.drawElementsInstanced(gl.TRIANGLES,size,gl.UNSIGNED_INT,start*4,count)
@@ -1093,7 +1240,7 @@ globalThis.treeline=(()=>{
     const one=c.slice(o,o+16);one[0]=dx;one[1]=dy
     gl.bindVertexArray(model.array);gl.bindBuffer(gl.ARRAY_BUFFER,stream);gl.bufferData(gl.ARRAY_BUFFER,one,gl.STREAM_DRAW);places(stream,0)
     // The engine keeps the notched trunk upright, so its branches stay too.
-    crownPose(use,c,o);gl.uniform1i(use.at('shocks'),0);gl.uniform4f(use.at('stemShape'),model.q.trunk[0],model.q.trunk[1],0,0)
+    crownPose(use,c,o);gl.uniform1i(use.at('shocks'),0);gl.uniform4f(use.at('stemShape'),model.q.trunk[0],model.q.trunk[1],model.q.trunk[2],0)
     if(use===mesh){gl.uniform2f(use.at('range'),.001,1e9);gl.uniform3f(use.at('morph'),0,1,view.pixels)}
     const g=model.mesh[level],start=g.branches[0],size=g.leaves[0]+g.leaves[1]-start
     gl.drawElements(gl.TRIANGLES,size,gl.UNSIGNED_INT,start*4);stats.triangles+=size/3;stats.draws++
@@ -1144,19 +1291,19 @@ globalThis.treeline=(()=>{
     if(s<low||!seen(dx,dy,dz,h*(.52+.3*d[o+8]))||m.hidden(x+dx,y+dy,d[o+2]+1.15*h+1,h))return -1
     stats.near++
     return s>big?1:s>mid?2:4
-   })
+   },.045)
    submit(lists,x,y,mesh,'all')
    crowns(x,y,mesh,(dx,dy,c,o)=>{const h=c[o+3],s=h*K/Math.max(1,Math.hypot(dx,dy,c[o+2]-z));return seen(dx,dy,c[o+2]-z+h*.5,h*1.6)?s>big?0:s>mid?1:2:-1})
    // Pictures of everything else, one call for each block.
    gl.useProgram(card.program);lights(card,u)
    gl.activeTexture(gl.TEXTURE0+CARDS);gl.bindTexture(gl.TEXTURE_2D_ARRAY,album)
-   gl.uniform1f(card.at('switchAt'),low);gl.uniform1f(card.at('scale'),u.reach);gl.uniform4fv(card.at('layers[0]'),layers);gl.uniform4fv(card.at('extents[0]'),extents)
-   // Near blocks first, so that hidden trees behind them cost nothing.
-   const row=[];for(const q of blocks.values()){if(q.dirty)settle(q);if(!q.count)continue;q.near=nearest(q,x,y);if(q.near<=(depth[q.layer]||1100)*u.reach)row.push(q)}
-   row.sort((a,b)=>a.near-b.near)
+   gl.uniform1f(card.at('switchAt'),low);   // Near blocks first, so that hidden trees behind them cost nothing.
+   const row=[];for(const q of blocks.values()){if(q.dirty)settle(q);if(!q.count)continue;q.near=nearest(q,x,y);if(q.near<=(brushy(q)?u.camera[2]-q.high<brushDepth?brushDepth:-1:depth[q.layer])*u.reach)row.push(q)}
+   row.sort((a,b)=>a.near-b.near);let shown=-1
    for(const q of row){
     const mid=(q.low+q.high)/2
     if(!seen(q.west+q.wide/2-x,q.south+q.deep/2-y,mid-z,Math.hypot(q.wide/2+12,q.deep/2+12,(q.high-q.low)/2)))continue
+    if(shown!==+brushy(q)){shown=+brushy(q);wear(card,shown);gl.uniform1f(card.at('scale'),shown?Math.min(1.6,u.reach)*(small?.6:1):u.reach)}
     gl.uniform2f(card.at('corner'),q.west-x,q.south-y)
     // Leave out what stands behind land. Short gaps are cheaper to draw.
     let from=0,to=0
@@ -1181,15 +1328,17 @@ globalThis.treeline=(()=>{
    gl.bindVertexArray(null)
   }
   // Mark the trunk under the crosshair with a thin outline.
-  function outline(u,tx,ty,w,h,unit){
+  function outline(u,tx,ty,w,h,unit,bush){
    const [x,y]=u.camera;let found=null
-   for(const q of squares.values()){if(!q.count||nearest(q,tx,ty)>1)continue;for(let o=0;o<q.data.length;o+=16)if(Math.hypot(q.west+q.data[o]-tx,q.south+q.data[o+1]-ty)<.35)found=[q,o]}
+   for(const q of squares.values()){if(!q.count||brushy(q)!==bush||nearest(q,tx,ty)>1)continue;for(let o=0;o<q.data.length;o+=16)if(Math.hypot(q.west+q.data[o]-tx,q.south+q.data[o+1]-ty)<.35)found=[q,o]}
    if(!found)return false
    const [q,o]=found,one=q.data.slice(o,o+16),model=models[modelOf(one[11],one[15])];one[0]=q.west+q.data[o]-x;one[1]=q.south+q.data[o+1]-y
+   // From inside a bush the lines would only cover the view.
+   if(bush&&Math.hypot(one[0],one[1])<.8)return true
    gl.useProgram(mesh.program);lights(mesh,u);gl.uniform2f(mesh.at('corner'),0,0);gl.uniform1i(mesh.at('posed'),0);gl.uniform2f(mesh.at('range'),.001,1e9);gl.uniform3f(mesh.at('morph'),0,1,1)
-   gl.uniform4f(mesh.at('stemShape'),model.q.trunk[0],model.q.trunk[1],0,0)
+   gl.uniform4f(mesh.at('stemShape'),model.q.trunk[0],model.q.trunk[1],model.q.trunk[2],0)
    gl.bindVertexArray(model.array);gl.bindBuffer(gl.ARRAY_BUFFER,stream);gl.bufferData(gl.ARRAY_BUFFER,one,gl.STREAM_DRAW);places(stream,0,8)
-   const s=one[3]*u.pixels/Math.hypot(one[0],one[1],one[2]-u.camera[2]+one[3]*.5),[start,size]=model.mesh[s>thresholds[0]*detail?0:s>thresholds[1]*detail?1:2].trunk
+   const s=one[3]*u.pixels/Math.hypot(one[0],one[1],one[2]-u.camera[2]+one[3]*.5),[start,size]=model.mesh[s>thresholds[0]*detail?0:s>thresholds[1]*detail?1:2][bush?'all':'trunk']
    const pass=(ink,step,copies)=>{gl.uniform4f(mesh.at('rimInk'),...ink);gl.uniform2f(mesh.at('rimStep'),step/w,step/h);gl.drawElementsInstanced(gl.TRIANGLES,size,gl.UNSIGNED_INT,start*4,copies)}
    gl.enable(gl.STENCIL_TEST);gl.clear(gl.STENCIL_BUFFER_BIT);gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)
    gl.stencilFunc(gl.EQUAL,0,255);gl.stencilOp(gl.KEEP,gl.KEEP,gl.INCR)
@@ -1209,9 +1358,9 @@ globalThis.treeline=(()=>{
    if(level){
     const at=farCaster.at,n=Math.hypot(push,1);begin(farCaster)
     gl.activeTexture(gl.TEXTURE0+CARDS);gl.bindTexture(gl.TEXTURE_2D_ARRAY,album);gl.uniform1i(at('cards'),CARDS)
-    gl.uniform4fv(at('layers[0]'),layers);gl.uniform4fv(at('extents[0]'),extents);gl.uniform1f(at('reach_'),reach*1.1)
+    gl.uniform1f(at('reach_'),reach*1.1);let shown=-1
     gl.uniform3f(at('toward'),v.slope[0]/n,v.slope[1]/n,1/n)
-    for(const q of blocks.values()){if(q.dirty)settle(q);if(!q.count||nearest(q,v.x,v.y)>reach)continue;gl.uniform2f(at('corner'),q.west-v.x,q.south-v.y);gl.bindVertexArray(q.array);if(q.first)places(q.buffer,q.first=0);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,q.count)}
+    for(const q of blocks.values()){if(q.dirty)settle(q);if(!q.count||brushy(q)&&level>1||nearest(q,v.x,v.y)>reach)continue;if(shown!==+brushy(q))wear(farCaster,shown=+brushy(q));gl.uniform2f(at('corner'),q.west-v.x,q.south-v.y);gl.bindVertexArray(q.array);if(q.first)places(q.buffer,q.first=0);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,q.count)}
    }
    if(level<2){
     begin(caster);gl.uniform1i(caster.at('posed'),0);gl.uniform1i(caster.at('leaves'),LEAVES)
@@ -1229,5 +1378,5 @@ globalThis.treeline=(()=>{
    }}
   return globalThis.stand=self
  }
- return {attach,grow,kinds,paintLeaves,barkInk:barkInk('crowns')}
+ return {attach,grow,kinds,paintLeaves,lighting,barkInk:barkInk('crowns')}
 })()
