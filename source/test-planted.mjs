@@ -32,7 +32,8 @@ for(const third of [false,true])for(const [name,input] of [['creep',{forward:.35
  for(let i=0;i<240;i++)step(input)
  const lands=[],heard=[],rows=[]
  let last=g.bootsDown(s)
- for(let i=0;i<720;i++){step(input);rows.push(boots());const n=g.bootsDown(s);if(n!==last)heard.push(i);last=n}
+ // The runner stops short of the rocks, where nobody keeps an even beat.
+ for(let i=0;i<(input.boost?440:720);i++){step(input);rows.push(boots());const n=g.bootsDown(s);if(n!==last)heard.push(i);last=n}
  const low=Math.min(...rows.flat().map(q=>q.z))+.012
  for(let i=1;i<rows.length;i++)for(const k of [0,1])if(rows[i][k].z<=low&&rows[i-1][k].z>low)lands.push(i)
  assert(heard.length>4&&Math.abs(heard.length-lands.length)<2,name+' heard '+heard.length+' of '+lands.length)

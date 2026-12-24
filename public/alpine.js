@@ -198,20 +198,20 @@ const alpine=(()=>{
   const z=p.walk?stoneFloor(p,x,y,e,n,walkingGround(x+e,y+n)):m.elevation(x+e,y+n)
   return p.walk&&typeof fieldcraft!=='undefined'&&fieldcraft.timberFloor?fieldcraft.timberFloor(x+e,y+n,z):z
  }
- // A loose boulder is part of the ground under a walker. Its rounded cap
- // meets the terrain at the rim, so low stones are simply walked over.
+ // A loose boulder is part of the ground under a walker, in the very shape
+ // that is drawn.
  function stoneFloor(p,x,y,e,n,z){
   if((p.mounted??(p.riding||p.rover||p.wings))||Math.abs(e)>4||Math.abs(n)>4||!m.contactSites||!m.contactStamp)return z
-  return stoneCap(stoneContacts(x,y).rocks,x+e,y+n,z)
+  return stoneTop(stoneContacts(x,y).rocks,x+e,y+n,z)
  }
- function stoneCap(rocks,x,y,z){
-  let top=z
+ // The list only says which rocks are close. The engine knows their shape.
+ function stoneTop(rocks,x,y,z){
   if(rocks)for(const o of rocks){
-   const a=x-o.x,b=y-o.y,d=a*a+b*b,r=o.r*o.r
+   const a=x-o.x,b=y-o.y,r=1.45*o.r
    // An older dig can leave a boulder's site far from the present ground.
-   if(d<r&&Math.abs(o.z-z)<2.2)top=Math.max(top,o.z+o.h*Math.sqrt(1-d/r))
+   if(a*a+b*b<r*r&&Math.abs(o.z-z)<2.2)return Math.max(z,m.rockTread(x,y,z))
   }
-  return top
+  return z
  }
  // Keep the volume in front of the ship until it clears the upper deck.
  // Stars and the globe itself fill the sky of a world without air. The flight
@@ -2625,7 +2625,9 @@ const alpine=(()=>{
  let steps
  function steppingStones(x,y){
   const terrain=stoneContacts(x,y),props=globalThis.fieldItems?.solids
-  return props?.length?terrain.concat(props):terrain
+  if(!props?.length)return terrain
+  const all=terrain.concat(props);all.rocks=terrain.rocks
+  return all
  }
  function stoneContacts(x,y){
   const stamp=m.contactStamp()
@@ -2768,6 +2770,274 @@ const alpine=(()=>{
   const hips=Math.min(pose[6],pose[9])+1.72-p.crouch-.108
   pose[3]=mix(pose[3],hips,w)
  }
+ // ---- Footholds ----
+ // Where the ground has an edge, a boot is no longer carried along by the
+ // stride alone. As it leaves the ground it looks for a place where the whole
+ // sole can stand, short of the edge or on top of it, lifts before the toe
+ // reaches the edge, and comes down once the heel has cleared the last one.
+ // While it carries weight it stays exactly there. On even ground there is no
+ // plan at all and footwork() places the boots.
+ const soleAt=[[-.14,-.055],[-.14,.055],[.03,-.065],[.03,.065],[.20,-.05],[.20,.05]]
+ // What a boot can stand on: ground, builds, logs, stumps, loose things, and
+ // rocks in the shape they are drawn in.
+ function standable(x,y,base,stones){
+  let z=treadHeight(x,y,base)
+  for(const o of stones){
+   if(o.rock){z=stoneTop([o],x,y,z);continue}
+   const d=Math.hypot(x-o.x,y-o.y)
+   if(d>=o.r||o.z>base+.55||o.z+o.h<base-.45)continue
+   z=Math.max(z,o.z+o.h*(o.stump?1:Math.sqrt(1-d*d/(o.r*o.r))))
+  }
+  return z
+ }
+ function footfalls(q,plan,base,dt){
+  if(!m||(q.body||0)!==(globalThis.groundId||0)||!Number.isFinite(base))return null
+  const [x,y]=local(q),speed=Math.hypot(q.east,q.north),third=!!q.third
+  const face=q.yaw-(third&&q.walkOrbit||0),fx=Math.sin(face),fy=Math.cos(face),rx=fy,ry=-fx
+  const idle=speed<.15,dx=idle?plan?.dx??fx:q.east/speed,dy=idle?plan?.dy??fy:q.north/speed
+  const phase=q.stride||0,span=bootReach(q,speed,third),beat=footCadence({...q,v:speed}),pace=speed/Math.max(.1,beat)
+  const duck=(q.crouch||0)/crouchDrop,width=(third?.125:.169)+.05*duck
+  let stones
+  const floor=(a,b)=>standable(a,b,base,stones??=steppingStones(x,y).filter(o=>Math.hypot(o.x-x,o.y-y)<o.r*1.5+3))
+  // The ground under a whole sole: its highest point and how badly it lies.
+  const sole=(a,b)=>{
+   const z=soleAt.map(([f,r])=>floor(a+f*fx+r*rx,b+f*fy+r*ry))
+   const heel=(z[0]+z[1])/2,mid=(z[2]+z[3])/2,toe=(z[4]+z[5])/2
+   const pitch=Math.abs(toe-heel)*.8,bend=Math.abs(mid-mix(heel,toe,.5)),roll=Math.max(Math.abs(z[0]-z[1]),Math.abs(z[2]-z[3]),Math.abs(z[4]-z[5]))
+   return {z:Math.max(...z),bad:Math.max(0,pitch-.11)+Math.max(0,bend-.03)*2+Math.max(0,roll-.05)}
+  }
+  const hold=(a,b)=>({x:a,y:b,z:sole(a,b).z})
+  // The spot nearest to a,b that carries the whole sole, along the way.
+  function foothold(a,b,side){
+   let best
+   for(const w of side?[0,.07,-.07,.14,-.14]:[0])for(let i=0;i<13;i++){
+    const o=(i&1?1:-1)*.05*Math.ceil(i/2),u=a+o*dx+w*rx,v=b+o*dy+w*ry,s=sole(u,v)
+    let cost=Math.abs(o)*(o>0?1.6:1)+1.2*Math.abs(w)+7*s.bad
+    // Leave the shin some room in front of a face.
+    if(cost<(best?.cost??1e9)&&floor(u+(o>=0?.27:.3)*dx,v+.28*dy)>s.z+.14)cost+=.09
+    if(cost<(best?.cost??1e9))best={x:u,y:v,z:s.z,cost,moved:Math.abs(o)+Math.abs(w)}
+    if(!i&&!w&&cost<.01)return best
+   }
+   return best
+  }
+  const natural=(k,b)=>{
+   const side=k*width,go=b.fore*span*smooth(.1,.9,speed)
+   return [x+rx*side-.01*fx+go*dx,y+ry*side-.01*fy+go*dy]
+  }
+  // Read the ground between two holds once and shape the swing after it.
+  function route(f){
+   const {from,to}=f,gx=to.x-from.x,gy=to.y-from.y,far=Math.hypot(gx,gy)
+   let high=Math.max(from.z,to.z),first=1,last=0,rough=0
+   if(far>.03){
+    const ux=gx/far,uy=gy/far,ahead=fx*ux+fy*uy,front=ahead>-.3?.20:.14,rear=ahead>-.3?.14:.20
+    for(let d=-rear;d<=far+front;d+=.06)for(const w of [-.06,.06]){
+     const z=floor(from.x+d*ux-w*uy,from.y+d*uy+w*ux)
+     if(z>from.z+.045)first=Math.min(first,(d-front)/far)
+     if(z>to.z+.045)last=Math.max(last,(d+rear)/far)
+     high=Math.max(high,z)
+     rough=Math.max(rough,Math.abs(z-mix(from.g??from.z,to.z,d/far)))
+    }
+   }
+   first=sat(first-.04);last=sat(last+.03)
+   const climb=high-from.z,drop=high-to.z
+   f.high=high;f.flat=rough<.055
+   // Up before the toe gets there, down once the heel is past.
+   const up=climb>.045?.2+.34*sat(climb/.35):.5,down=drop>.045?1-(.2+.2*sat(drop/.35)):.5
+   const r=stepShare(first),s=stepShare(last)
+   f.start=climb>.045?Math.max(0,Math.min(up,(up-r)/Math.max(.05,1-r))):0
+   f.end=drop>.045?Math.max(f.start+.25,Math.min(1,f.start+(down-f.start)/Math.max(.05,s))):1
+   f.lift=climb>.045?Math.max(up,f.start+(f.end-f.start)*r):.5
+   f.fall=drop>.045?Math.min(.86,Math.max(down*.8,f.start+(f.end-f.start)*s)):Math.max(.5,f.lift)
+   if(f.fall<f.lift)f.fall=f.lift=(f.fall+f.lift)/2
+   f.clear=f.flat?0:.05
+  }
+  function swing(f,w,free){
+   const {from,to}=f,g=share((w-f.start)/(f.end-f.start)),top=f.high+f.clear
+   const z=w<f.lift?mix(from.z,top,smooth(0,f.lift,w)):mix(top,to.z,smooth(f.fall,1,w))
+   const bump=(f.flat?.17:.04)*Math.sin(Math.PI*w)
+   const at=[mix(from.x,to.x,g)+f.off[0],mix(from.y,to.y,g)+f.off[1],z+bump+f.off[2]]
+   if(free)return at
+   // No farther from the hip than a leg reaches.
+   const e=at[0]-x,n=at[1]-y,go=e*dx+n*dy,over=go-Math.max(-.56,Math.min(.58,go))
+   at[0]-=over*dx;at[1]-=over*dy
+   return at
+  }
+ // A kerb, a stair or a cut block with nothing lying on it is a tread, and
+  // walkTread() has its own plan for those.
+  function onTread(f){
+   const far=Math.hypot(f.to.x-f.from.x,f.to.y-f.from.y)
+   if(far<.05)return false
+   for(let d=0;d<=far+.25;d+=.12){const a=f.from.x+d*dx,c=f.from.y+d*dy;if(Math.abs(floor(a,c)-treadHeight(a,c,base))>.02)return false}
+   for(let d=0;d<far+.35;d+=.2)if(treadEdge(f.from.x+d*dx,f.from.y+d*dy,dx,dy,treadHeight(f.from.x+d*dx,f.from.y+d*dy,base),true))return true
+   return false
+  }
+  function begin(f,from,to,u){
+   const now={from,to,u,at:from,off:[0,0,0],aim:[to.x,to.y]}
+   route(now);return now
+  }
+  const old=plan
+  plan??={feet:[null,null],down:[true,true],pos:[null,null],checked:[0,0],prev:null,cur:null}
+  plan.was=plan.pos;plan.pos=[null,null];plan.dx=dx;plan.dy=dy
+  let next=null,active=false
+  for(const i of [0,1]){
+   const k=i?1:-1,b=bootStep(phase+(k>0?0:Math.PI),span,pace),spot=natural(k,b);(plan.spot??=[])[i]=spot
+   let f=plan.feet[i]
+   if(idle){
+    // Come to rest on something that holds the whole sole.
+    const rest=[x+rx*k*width-.01*fx,y+ry*k*width-.01*fy],at=f?.down?f:null
+    if(f&&!f.down&&f.timed==null){f=begin(f,{x:f.at.x,y:f.at.y,z:f.at.z},foothold(...rest,true),0);f.timed=0}
+    if(!f){
+     const s=plan.rested===undefined||Math.hypot(plan.rested[0]-x,plan.rested[1]-y)>.02?sole(...rest):null
+     if(s&&(s.bad>.02||Math.abs(s.z-base)>.05)){f=begin(null,hold(...spot),foothold(...rest,true),0);f.timed=0}
+    }else if(at&&Math.hypot(at.x-rest[0],at.y-rest[1])>.24&&!(plan.feet[1-i]?.timed>=0)){
+     f=begin(f,{x:at.x,y:at.y,z:at.z},foothold(...rest,true),0);f.timed=0
+    }
+   }else if(b.down){
+    // A walker who slows down keeps each boot on the ground for longer. One
+    // that had only just left goes back, one in full swing carries on.
+    if(f&&!f.down&&f.timed==null&&!(f.w>=.7))f=f.w<.12?{...f.at,down:true,at:f.at,off:[0,0,0]}:f
+    else if(f&&!f.down&&f.timed==null){
+     // Landed. From here it stays where it is.
+     const gap=f.at?[f.at.x-f.to.x,f.at.y-f.to.y,f.at.z-f.to.z]:[0,0,0]
+     f=f.plain&&f.flat?null:{...f.to,down:true,at:f.at,off:gap}
+    }
+   }else{
+    const reach=landsAhead(b.turn,span,pace)
+    const a=x+rx*k*width-.01*fx+reach*dx,c=y+ry*k*width-.01*fy+reach*dy
+    if(!f){
+     // Look as the boot leaves the ground, and once more on the way.
+     const look=b.turn<.3?1:2
+     if(b.turn<.55&&(plan.down[i]||plan.checked[i]<look)){
+      plan.checked[i]=look
+      const from=hold(...spot),to=foothold(a,c)
+      from.g=from.z;if(b.turn>.12)from.z+=.18*b.lift*smooth(.1,2.2,speed)
+      const t=begin(null,from,to,b.turn)
+      if((!t.flat||to.moved)&&!onTread(t))f=t
+     }
+    }else if(f.down||f.timed!=null){
+     f=begin(f,{x:f.at.x,y:f.at.y,z:f.at.z},foothold(a,c),b.turn)
+     plan.checked[i]=1
+     if(!f.flat&&onTread(f))return null
+    }else if(b.turn<.88&&Math.hypot(a-f.aim[0],c-f.aim[1])>.05){
+     // Speed or direction changed: land somewhere else, without a jerk.
+     const w=Math.max(f.w||0,sat((b.turn-f.u)/(1-f.u))),before=[f.at.x,f.at.y,f.at.z]
+     f.aim=[a,c];f.to=foothold(a,c);route(f)
+     f.off=[0,0,0]
+     const after=swing(f,w,true)
+     for(const j of [0,1,2])f.off[j]=before[j]-after[j]
+    }
+    if(f&&f.plain===undefined||f&&!f.down)f.plain=Math.hypot(f.to.x-a,f.to.y-c)<.03
+   }
+   plan.down[i]=b.down;if(b.down)plan.checked[i]=0
+   if(f){
+    active=true
+    const fade=Math.exp(-dt*(f.down?22:12))
+    for(const j of [0,1,2])f.off[j]*=fade
+    let at
+    if(f.down)at=[f.x+f.off[0],f.y+f.off[1],f.z+f.off[2]]
+    else{
+     let w
+     if(f.timed!=null){f.timed+=dt/(.34+.3*Math.min(.5,f.high-Math.min(f.from.z,f.to.z)));w=Math.min(1,f.timed)}
+     else w=b.down?f.w:Math.max(f.w||0,sat((b.turn-f.u)/(1-f.u)))
+     at=swing(f,w);f.w=w
+     if(w>=1&&f.timed!=null)f={...f.to,down:true,off:[0,0,0]}
+    }
+    // Whatever happens, a sole never enters what it passes over. A boot that
+    // is still too low waits in front of it and goes up first.
+    const last=f.at
+    if(last&&!f.down){
+     // The leg takes the boot along as the hips rise.
+     if(plan.line!=null)at[2]=Math.max(at[2],plan.line+.79-Math.sqrt(Math.max(.04,.7-(last.x-x)**2-(last.y-y)**2)))
+     const e=at[0]-last.x,n=at[1]-last.y,far=Math.hypot(e,n),most=(2.6*speed+4)*dt
+     if(far>most){at[0]=last.x+e*most/far;at[1]=last.y+n*most/far}
+     let need=sole(at[0],at[1]).z
+     if(need>last.z+.03&&Math.hypot(last.x-x,last.y-y)<.72){at[0]=last.x;at[1]=last.y;at[2]=Math.max(at[2],need+.02);need=sole(at[0],at[1]).z}
+     at[2]=Math.max(need,Math.min(last.z+7*dt,Math.max(last.z-6*dt,at[2])))
+    }else at[2]=Math.max(at[2],sole(at[0],at[1]).z)
+    f.at={x:at[0],y:at[1],z:at[2]};plan.pos[i]=at
+    if(f.down){
+     if(plan.cur?.id!==f.id||!f.id){f.id??=plan.count=(plan.count||0)+1;plan.prev=plan.cur;plan.cur={x:f.x,y:f.y,z:f.z,id:f.id}}
+     // Too far behind to stand on: let it go with the next stride.
+     if(Math.hypot(f.x-x,f.y-y)>.95)f=null
+    }else if(!next||f.w>next.turn)next={...f.to,turn:f.w}
+   }else if(!idle){
+    const left=b.down?0:landsAhead(b.turn,span,pace)
+    if(b.down){if(!plan.free?.[i]){(plan.free??=[])[i]=true;plan.prev=plan.cur;plan.cur=hold(...spot)}}
+    else{(plan.free??=[])[i]=false;if(!next||b.turn>next.turn)next={x:x+left*dx,y:y+left*dy,turn:b.turn}}
+   }
+   plan.feet[i]=f
+  }
+  if(idle)plan.rested=[x,y];else plan.rested=undefined
+  // The line the hips follow. It waits for the leading boot, rises over it as
+  // the leg straightens, and sinks early toward a lower hold.
+  let line=base
+  // Not over before the hips are level again.
+  const planned=active
+  active||=plan.line!=null&&Math.abs(plan.line-base)>.008
+  if(planned){
+   const along=t=>(t.x-x)*dx+(t.y-y)*dy
+   if(idle){
+    const z=plan.pos.map((t,i)=>t?t[2]:base)
+    line=Math.min(base,Math.min(...z)+.04)
+   }else{
+    let a=plan.cur,b=next
+    if(b&&b.z===undefined)b.z=floor(b.x,b.y)
+    if(a&&along(a)>0){b=a;a=plan.prev}
+    if(a&&b&&along(b)>along(a)+.05){
+     const t=-along(a)/(along(b)-along(a))
+     line=mix(a.z,b.z,b.z>a.z?smooth(.3,1,t):smooth(0,.85,t))
+    }else line=(b||a||{z:base}).z
+   }
+   // A leg bends but does not stretch. Bend the rear knee in time for a boot
+   // that is on its way down to a lower hold.
+   for(const f of plan.feet.map((f,i)=>f||!idle&&plan.free?.[i]&&{x:plan.spot[i][0],y:plan.spot[i][1],z:floor(...plan.spot[i]),down:true}))if(f){
+    const t=f.down?f:f.to,ahead=(t.x-x)*dx+(t.y-y)*dy
+    const far=f.down?Math.hypot(t.x-x,t.y-y):Math.min(.4,Math.hypot(t.x-x,t.y-y))
+    const most=t.z+.108+Math.sqrt(Math.max(.09,.73-far*far))-.87+.10*smooth(.1,.4,-ahead)
+    if(most<line)line=f.down?most:mix(line,most,smooth(.2,.95,f.w||0))
+   }
+   // The seat stays above what the body is still coming off.
+   if(line<base-.3)line=Math.max(line,Math.max(floor(x-.08*dx,y-.08*dy),floor(x-.26*dx,y-.26*dy))-.47)
+   line=Math.max(base-1.1,Math.min(base+.7,line))
+  }
+  // Hips have weight: they follow that line without a jerk.
+  plan.line??=base;plan.speed??=0
+  const rate=20,gap=plan.line-line,pull=plan.speed+rate*gap,decay=Math.exp(-rate*dt)
+  plan.speed=(plan.speed-rate*pull*dt)*decay
+  line+=(gap+pull*dt)*decay
+  plan.line=line;plan.active=active
+  if(!active&&!old)return null
+  plan.idleFor=active?0:(plan.idleFor||0)+dt
+  return plan.idleFor>.4?null:plan
+ }
+ // Where both boots are right now, on the chart, for a move that takes them
+ // over from the stride.
+ function bootsNow(q,plan){
+  const [x,y]=local(q),speed=Math.hypot(q.east,q.north),third=!!q.third,base=height(q)
+  const face=q.yaw-(third&&q.walkOrbit||0),fx=Math.sin(face),fy=Math.cos(face)
+  const dx=speed>.01?q.east/speed:fx,dy=speed>.01?q.north/speed:fy,span=bootReach(q,speed,third),pace=speed/Math.max(.1,footCadence({...q,v:speed}))
+  return [0,1].map(i=>{
+   const t=plan?.active&&plan.pos[i]
+   if(t)return [...t]
+   const k=i?1:-1,b=bootStep((q.stride||0)+(k>0?0:Math.PI),span,pace),side=k*(third?.125:.169),go=b.fore*span*smooth(.1,.9,speed)
+   return [x+fy*side-.01*fx+go*dx,y-fx*side-.01*fy+go*dy,base+(q.jump||0)+.18*b.lift*smooth(.1,2.2,speed)]
+  })
+ }
+ // A climb has just set both boots down. They stay there until they step.
+ function landedAt(q,spots){
+  const base=height(q)
+  return {feet:spots.map(([x,y,z],i)=>({x,y,z:Math.max(base-.1,Math.min(z,base+.1)),down:true,off:[0,0,0],at:{x,y,z},id:i+1})),
+   down:[true,true],pos:spots,checked:[0,0],prev:null,cur:null,count:2,line:base,speed:0,active:true}
+ }
+ // How much of its way a boot has covered after this much of the swing. The
+ // body keeps moving, so the boot never stops at either end.
+ const share=t=>{t=sat(t);return mix(t,t*t*(3-2*t),.5)}
+ // The other way round.
+ function stepShare(part){
+  let lo=0,hi=1
+  for(let i=0;i<12;i++){const t=(lo+hi)/2;if(share(t)<part)lo=t;else hi=t}
+  return hi
+ }
  // Render-only targets. Travel speed, collision response and aim are still
  // governed by the walk tick. Use the interpolated eye before the chase offset.
  function footwork(p,third,speed,facing){
@@ -2782,7 +3052,7 @@ const alpine=(()=>{
   const stones=(p.body||0)!==(globalThis.groundId||0)?[]:steppingStones(x,y)
   function floor(e,n){
    if((p.body||0)!==(globalThis.groundId||0))return height(p,e,n)
-   return treadHeight(x+e,y+n,base)
+   return stoneTop(stones.rocks,x+e,y+n,treadHeight(x+e,y+n,base))
   }
   // Read the grade along travel, including strafing and backing downhill.
   // A second long beat makes successive weight transfers a little uneven.
@@ -2812,6 +3082,7 @@ const alpine=(()=>{
     z=Math.max(z,mix(z,floor(e+lead*dx,n+lead*dy),lift))
    }
    for(const o of stones){
+    if(o.rock)continue // already part of the floor
     const u=o.x-x-e,v=o.y-y-n
     const lead=Math.min(.66,speed*.07)*lift
     const t=Math.max(0,Math.min(lead,u*dx+v*dy))
@@ -2834,6 +3105,17 @@ const alpine=(()=>{
   const offset=1.72-p.crouch-p.h
   pose[3]=Math.min(.39,Math.max(0,support)*.72+sag+offset*(offset<0?1:.6)+lope)
   if(p.tread){stairPose(p,pose,x,y,base,eye,rx,ry,fx,fy,third);soles.fill(0)}
+  if(p.steps){
+   // Planned boots. The others keep to the stride.
+   for(const i of [0,1]){
+    const t=p.steps.feet[i]
+    if(!t)continue
+    const e=t[0]-x,n=t[1]-y
+    pose[4+3*i]=rx*e+ry*n;pose[5+3*i]=fx*e+fy*n;pose[6+3*i]=t[2]-eye+.111
+    soles[2*i]=soles[2*i+1]=0
+   }
+   pose[3]=Math.min(.39,p.steps.line+1.72-p.crouch-eye)
+  }
   pose.soles=soles
   return pose
  }
@@ -3931,7 +4213,7 @@ const alpine=(()=>{
    footprints.step(m,q,x,y,height(q),dt,(globalThis.groundId||0)+'/'+(room||globalThis.worldVault?.current?.id||''),s.rain||0,list)
   },
   takeBody(){const seen=crewSeen;crewSeen=null;return seen},
-  walkTread,exitBlocked,get indoors(){return indoors},get severe(){return severe},height,ride,local,water,line,inGallery:q=>!!(m?.tubeZone&&m.tubeZone(...local(q)))||underground(q,...local(q)),
+  walkTread,footfalls,bootsNow,landedAt,exitBlocked,get indoors(){return indoors},get severe(){return severe},height,ride,local,water,line,inGallery:q=>!!(m?.tubeZone&&m.tubeZone(...local(q)))||underground(q,...local(q)),
   swimSpace,swimClear(q,dx,dy){
    const [x,y]=local(q),a=x+dx,b=y+dy
    const site=swimSite(q,a,b)
@@ -3944,5 +4226,5 @@ const alpine=(()=>{
     return z<=q.feet+.91&&m.ceiling(a,b,z)>Math.max(z,q.feet)+1.8
    }
    return !m.modified(Math.floor(a),Math.floor(b))&&m.terrainLevel(a,b)-m.terrainLevel(x,y)<.9
-  },shore:q=>m?.shoreDistance(...local(q))??9999,region:q=>m?.region(...local(q))||0,weight,openSky,solidReach,bootGrains,boom,clearance,leaves:q=>m?.softAt?m.softAt(...local(q),(q.feet??height(q))+(q.jump||0)):0,init,present,spaceCamera,surfaceCrew,suitLayer,cabinCrew,deflect,stoneCap:(x,y,z)=>m?.contactSites&&m.contactStamp?stoneCap(stoneContacts(x,y).rocks,x,y,z):z,stones:(x,y)=>m?.contactSites?steppingStones(x,y):[],get accelerated(){return !!renderer}}
+  },shore:q=>m?.shoreDistance(...local(q))??9999,region:q=>m?.region(...local(q))||0,weight,openSky,solidReach,bootGrains,boom,clearance,leaves:q=>m?.softAt?m.softAt(...local(q),(q.feet??height(q))+(q.jump||0)):0,init,present,spaceCamera,surfaceCrew,suitLayer,cabinCrew,deflect,stoneCap:(x,y,z)=>m?.contactSites&&m.contactStamp?stoneTop(stoneContacts(x,y).rocks,x,y,z):z,stones:(x,y)=>m?.contactSites?steppingStones(x,y):[],get accelerated(){return !!renderer}}
 })()
