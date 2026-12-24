@@ -87,6 +87,7 @@ const liveWorld=(()=>{
  function stance(q=s){
   if(!q.walk||q.rover||q.trip||(q.body||0)!==(globalThis.groundId||0))return
   const rig=q.riding
+  if(rig&&!species[rig.animal?.type])return
   if(rig)return [...[3,rig.width||0,rig.eye||0,rig.animal.type,rig.scale].map(round),rig.animal.group?0:(rig.animal.id||0)>>>0]
   if(q.swim)return [2,0,0,0,0,0]
   if(q.climb&&!q.climb.air&&!q.climb.hand)return [6,(q.climb.j||0)%100,0,0,0,0].map(round)
