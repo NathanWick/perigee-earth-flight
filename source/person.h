@@ -124,7 +124,9 @@ template<int A,int B,int C,int D> void cloth(const Wear &w,int level,const Stitc
    const float in=(level>1?.013f:.034f)*cover*mx(sm(.055f,.10f,ab(o.at.x)),sm(.03f,-.02f,o.at.y));
    const V d=norm(V{o.at.x-(o.at.x>0?1:-1)*.06f*sm(j.hips.z,j.hips.z-.12f,o.at.z),o.at.y,0});o.at=o.at-d*in;
   }
-  o.col=shaded(palette(w,s.slot),s.shade/255.f,s.slot==Skin);
+  // A closed front has no gap for shade to settle in.
+  const float shut=s.slot==Trim&&layer>0&&ab(o.at.x)<.03f&&o.at.y>0?1-sm(0,.25f,w.open):0;
+  o.col=shaded(palette(w,s.slot),mix(s.shade/255.f,.92f,shut),s.slot==Skin);
   return o;
  },[&](int i){return int(q[i].twin);});
 }
@@ -243,7 +245,8 @@ void visage(const Wear &w,int level){
  const float grow=.13f+mx(0,w.shape.eyes-1)*.52f+(id==11?.10f:0); // a little larger than life
  auto wide=[&](V p){ // Bright eyes are larger eyes, lids and all.
   const V c={p.x<0?-f.eye.x:f.eye.x,f.eye.y,f.eye.z},d=p-c;const float r=root(dot(d,d));
-  return p+d*(grow*(1-sm(.018f,.052f,r)));
+  const float g=grow*(1-sm(.018f,.050f+.045f*grow,r))*sm(-.002f,.020f,ab(p.x))*sm(-.058f,-.010f,p.z);
+  return p+V{d.x*g,d.y*g*(1-.85f*sm(.017f,.034f,r)),d.z*g};
  };
  const bool bald=l.cut==people::Bald,capped=l.hat&&l.hat!=people::Goggles&&l.hat!=people::Headset;
  // The hairline: how far each point of the scalp or beard is from bare skin.
@@ -253,7 +256,7 @@ void visage(const Wear &w,int level){
   bool edge=false;const Flesh &t=headPoints[q.twin];
   if(t.slot!=q.slot)edge=true;
   for(int k=0;!edge&&k<headCount[level>1?0:1];k++)if(headPoints[k].twin==q.twin&&headPoints[k].slot!=q.slot)edge=true;
-  if(edge&&rims[q.slot==Beard]<200)rim[q.slot==Beard][rims[q.slot==Beard]++]=triple(q.p+3*id);
+  if(edge&&rims[q.slot==Beard]<200)rim[q.slot==Beard][rims[q.slot==Beard]++]=wide(triple(q.p+3*id));
  }
  auto inside=[&](V p,int which){float d=1;for(int i=0;i<rims[which];i++){const V e=rim[which][i]-p;d=mn(d,dot(e,e));}return root(d);};
  const float beard=l.beard==1?.0022f:l.beard==2?.013f:0;
@@ -261,11 +264,11 @@ void visage(const Wear &w,int level){
  auto raise=[&](V p,V out,int slot){
   if(slot==Scalp&&volume>0){
    const float in=inside({ab(p.x),p.y,p.z},0);
-   return out*(volume*sm(-.004f,.030f,in)*(1+.35f*sm(.02f,.10f,p.z)));
+   return out*(volume*sm(.0005f,.030f,in)*(1+.35f*sm(.02f,.10f,p.z)));
   }
   if(slot==Beard&&beard>0){
    const float in=inside({ab(p.x),p.y,p.z},1);
-   return out*(beard*sm(-.002f,.020f,in))+V{0,0,-(l.beard==2?.022f:0)*sm(-.065f,-.105f,p.z)*sm(.02f,.07f,p.y)};
+   return out*(beard*sm(.0005f,.020f,in))+V{0,0,-(l.beard==2?.022f:0)*sm(-.065f,-.105f,p.z)*sm(.02f,.07f,p.y)};
   }
   return V{};
  };
@@ -273,12 +276,13 @@ void visage(const Wear &w,int level){
  halves(n,tris,count,[&](int i){
   const Flesh &q=headPoints[i];const V p=triple(q.p+3*id);
   Point o={};o.at=wide(p);
-  const float k=1+grow*(1-sm(.018f,.052f,root(dot(p-f.eye,p-f.eye))));
+  if(w.parts&Clothes&&p.y>0)o.at.y-=.060f*sm(-.150f,-.225f,p.z); // stays under a collar
+  const float k=1+grow*(1-sm(.018f,.050f+.030f*grow,root(dot(p-f.eye,p-f.eye))));
   const V blink=triple(q.slide),smile=triple(q.slide+3);
   if(dot(blink,blink)>dot(smile,smile)){o.slide=blink*k;o.slider=Blink;}
   else if(dot(smile,smile)>1e-9f){o.slide=smile;o.slider=Smile;}
   o.bone[0]=Head;o.bone[1]=Neck;o.weight[0]=q.head;o.weight[1]=255-q.head;
-  const float s=q.shade/255.f;
+  const float s=mix(q.shade/255.f,1,id==11?.55f:.34f*w.woman); // young skin has few folds
   if(q.slot==Ink)o.col=mix(base,rgb(0x1a1216),.7f);
   else if(q.slot==Scalp&&!bald){
    const float strand=.5f+.5f*sin1(9*p.x*30+4*sin1(p.z*60)+p.y*40);
@@ -305,7 +309,7 @@ void visage(const Wear &w,int level){
  // The head as hair, hats and gear feel it: a coarse copy.
  skulls=0;
  for(int i=0;i<headTris[1];i++){
-  V v[3];for(int k=0;k<3;k++){const Flesh &q=headPoints[headFaces1[3*i+k]];v[k]=triple(q.p+3*id);
+  V v[3];for(int k=0;k<3;k++){const Flesh &q=headPoints[headFaces1[3*i+k]];v[k]=wide(triple(q.p+3*id));
    const V d=norm(v[k]-Middle);v[k]=v[k]+raise(v[k],d,q.slot);}
   skull[skulls++]={v[0],v[1],v[2]};skull[skulls++]={over(v[0]),over(v[2]),over(v[1])};
  }
@@ -341,13 +345,13 @@ void visage(const Wear &w,int level){
  // Brows follow the ridge above each eye.
  {
   V col=mix(base,rgb(0x1a1216),.25f);if(dot(col,{.3f,.6f,.1f})>150)col=col*.78f;
-  const float full=mix(1.12f,.78f,w.woman)*(w.look.build>.7f?1.1f:1);
+  const float full=mix(1.12f,.78f,w.woman)*(w.look.build>.7f?1.1f:1)*(id==11?.74f:1);
   const float high[]={.0034f,.0042f,.0040f,.0031f,.0009f};
   const int step=level>1?1:2,m=level>1?5:3;
-  for(int k=1;k>=-1&&level;k-=2){
+  for(int k=1;k>=-1&&level&&l.hat!=people::Helmet;k-=2){
    V p[5],o[5];float ws[5],ts[5];
    for(int i=0;i<m;i++){
-    const V b=f.brow[i*step];p[i]=V{b.x*k,b.y+.0012f,b.z+.014f*grow+.0042f*(1-sm(0,2.6f,i*step))-.0012f*(i*step==4)}+shift;
+    const V b=wide(f.brow[i*step]);p[i]=V{b.x*k,b.y+.0016f,b.z+.0042f*(1-sm(0,2.6f,i*step))-.0012f*(i*step==4)}+shift;
     o[i]=norm(V{b.x*k*4,.16f,.05f});ws[i]=high[i*step]*full;ts[i]=.0030f*full;
    }
    const int at=np;lock(p,o,ws,ts,m,col,col,level>1?6:4,Head);

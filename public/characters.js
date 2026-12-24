@@ -37,9 +37,15 @@ const characters=(()=>{
  let version=0,mesh=null
  const unknown=(what,names,ok)=>{for(const k of Object.keys(names||{}))if(!(k in ok))throw new Error('Unknown '+what+' '+k)}
  const pick=(names,v,what)=>{const i=names.indexOf(v);if(i<0)throw new Error('Unknown '+what+' '+v);return i}
+ // Eyes nobody chose a colour for: brown in dark faces, mixed in fair ones.
+ const eyes=l=>{
+  const tone=(l.skin>>16)*.3+(l.skin>>8&255)*.6+(l.skin&255)*.1,k=(Math.imul(l.hair^l.coat,2654435761)>>>0)%8
+  return tone<150?[0x5a3420,0x6b4226,0x4a2a1c,0x7a5230][k%4]:[0x4d86b8,0x6b4226,0x5f8a5a,0x7a5230,0x6f93a8,0x86703a,0x5a3420,0x4d86b8][k]
+ }
  function pack(look){
   unknown('look',look,plain)
   const l={...plain,...look}
+  if(look.iris==null)l.iris=eyes(l)
   const r=[...colours.map(k=>l[k]),pick(cuts,l.cut,'cut'),pick(hats,l.hat,'hat'),l.beard,l.build,l.height,l.head,l.headWide,l.headTall,l.eyes,l.shoulders,l.legs,l.belly,l.hem,l.open,
    pick(gears,l.gear,'gear'),l.smile,+(pick(['person','troll'],l.form,'form')===1),pick(visages,l.face,'face'),pick(bodies,l.body,'body')]
   if(!r.every(Number.isFinite))throw new Error('A look needs plain numbers')

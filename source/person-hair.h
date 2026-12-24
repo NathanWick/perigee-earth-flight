@@ -108,7 +108,7 @@ void hair(const Wear &w,int level,bool capped){
    comb({.03f*k,1.02f+.50f*mn(1,.5f*i),.003f},{k*(a+.22f),1.05f-.03f*i,.010f},{k*(1.72f-.02f*i),.05f+.09f*i,.006f},.0165f,dye(i,.35f),dye(i+k,.5f),level,.5f,.28f);
   }
   for(int k=-1;k<=1;k+=2){
-   const V a=V{.083f*k,-.020f,-.020f},b={.100f*k,.010f,-.100f},c={.095f*k,.075f,-.150f},d={.092f*k,.082f,-.265f};
+   const V a=V{.083f*k,-.020f,-.020f},b={.100f*k,.010f,-.100f},c={.095f*k,.086f,-.150f},d={.092f*k,.100f,-.262f};
    const int n=level>1?9:level?6:3;
    for(int i=0;i<n;i++){
     const float t=(i+.4f)/n,u=1-t;const V p=a*(u*u*u)+b*(3*u*u*t)+c*(3*u*t*t)+d*(t*t*t),q=norm((b-a)*(u*u)+(c-b)*(2*u*t)+(d-c)*(t*t));
@@ -166,7 +166,13 @@ void hat(const Wear &w,int level){
  float W=.07f,fore=.09f,back=-.07f;
  for(int i=0;i<skulls;i++)if(const V p=skull[i].a;p.z>.034f){W=mx(W,ab(p.x));fore=mx(fore,p.y);back=mn(back,p.y);}
  W+=.0045f;const float D=(fore-back)*.5f+.0050f,mid=(fore+back)*.5f,H=scalp(Z,0).z+.004f;
- auto crown=[&](const Turn *q,int m,V lean={0,0,1}){Turn r[12];for(int i=0;i<m;i++)r[i]={q[i].z*H,q[i].w*W,q[i].d*D,mid+q[i].y*D,q[i].col};turned(shift,X,Y,lean,r,m,n,Head);};
+ // No forehead or lock of hair comes through what is worn over it.
+ auto fit=[&](V p,float lift){
+  const V from={0,mid,p.z},d={p.x,p.y-mid,0};const float far=root(dot(d,d));if(far<.03f)return p;
+  const V u=d*(1/far);return from+u*mx(far,reach(skull,skulls,from,u,0)+lift);
+ };
+ auto crown=[&](const Turn *q,int m,V lean={0,0,1}){const int from=np;Turn r[12];for(int i=0;i<m;i++)r[i]={q[i].z*H,q[i].w*W,q[i].d*D,mid+q[i].y*D,q[i].col};turned(shift,X,Y,lean,r,m,n,Head);
+  for(int i=from;i<np;i++){const int row=(i-from)/(n+1);P[i].at=fit(P[i].at-shift,.0035f+.03f*mx(0,q[row].w-1))+shift;}};
  if(l.hat==Brim){
   const V felt=b;
   const Turn q[]={{.42f,1.02f,1.02f,0,t*.9f},{.60f,1.01f,1.01f,0,t},{.60f,.99f,.99f,0,felt},{.98f,.93f,.94f,0,felt},{1.20f,.80f,.86f,0,felt},{1.26f,.62f,.70f,0,felt*.97f},{1.20f,.30f,.34f,0,felt*.86f},{1.18f,.01f,.01f,0,felt*.84f}};
@@ -188,14 +194,15 @@ void hat(const Wear &w,int level){
    const V p[]={c+Z*(.34f*H)+shift,c+Z*(.63f*H)+shift},u[]={o,o};const float r[]={.0052f,.0052f},s[]={.0035f,.0035f};lock(p,u,r,s,2,t*1.06f,t*1.06f,4,Head);
   }
  }else if(l.hat==Cap){
-  const Turn q[]={{.36f,1.01f,1.01f,0,t},{.46f,1.02f,1.02f,0,t},{.46f,1.01f,1.01f,0,b},{.82f,.97f,.96f,0,b},{1.06f,.74f,.76f,-.02f,b},{1.19f,.38f,.40f,-.03f,b},{1.22f,.01f,.01f,-.03f,b}};
-  crown(q,7);
+  const Turn q[]={{.36f,1.01f,1.01f,0,t},{.46f,1.02f,1.02f,0,t},{.46f,1.01f,1.01f,0,b},{.62f,1.01f,1.01f,0,b},{.82f,.97f,.96f,0,b},{1.06f,.74f,.76f,-.02f,b},{1.19f,.38f,.40f,-.03f,b},{1.22f,.01f,.01f,-.03f,b}};
+  crown(q,8);
   const int m=level>1?12:6;
   if(room(6*(m+1),4*m))for(int side=0;side<2;side++){
    const int first=np;
    for(int j=0;j<3;j++)for(int i=0;i<=m;i++){
     const float g=(2.f*i/m-1)*1.02f,o=.5f*j,c=mx(0,cos1(g));
-    put(V{W*sin1(g)*(1-.05f*o),mid+D*cos1(g)+.064f*o*root(c),(.40f-.22f*o*o)*H-.010f*sq(sin1(g))*o-(side?.0035f:0)}+shift,side?V{0,0,-1}:norm(V{.3f*sin1(g),.25f,1}),(j==2?t:b)*(side?.6f:.96f),Head);
+    const V rim=fit({W*sin1(g),mid+D*cos1(g),.42f*H},.002f);
+    put(V{rim.x*(1-.05f*o),rim.y+.070f*o*root(c),(.42f-.15f*o*o)*H-.012f*sq(sin1(g))*o-(side?.0035f:0)}+shift,side?V{0,0,-1}:norm(V{.3f*sin1(g),.25f,1}),t*(side?.55f:.98f-.06f*o),Head);
    }
    for(int j=1;j<3;j++)for(int i=0;i<m;i++){const int p=first+(j-1)*(m+1)+i,q=p+m+1;join(p,q,q+1);join(p,q+1,p+1);}
   }
@@ -237,8 +244,8 @@ void hat(const Wear &w,int level){
    tube(m,r,4,ink*1.2f,level>1?6:4,Head);
   }
  }else if(l.hat==Helmet){
-  const Turn q[]={{.12f,1.12f,1.12f,0,t*.9f},{.40f,1.13f,1.13f,0,t},{.40f,1.09f,1.09f,0,a},{.75f,1.00f,1.00f,0,a},{1.08f,.74f,.76f,0,a},{1.24f,.36f,.38f,0,a},{1.27f,.01f,.01f,0,a}};
-  crown(q,7);
+  const Turn q[]={{.14f,1.13f,1.13f,0,t*.9f},{.27f,1.14f,1.14f,0,t},{.40f,1.13f,1.13f,0,t},{.40f,1.09f,1.09f,0,a},{.75f,1.00f,1.00f,0,a},{1.08f,.74f,.76f,0,a},{1.24f,.36f,.38f,0,a},{1.27f,.01f,.01f,0,a}};
+  crown(q,8);
   for(int s=-1;s<=1;s+=2){ // cheek plates
    const V p[]={V{1.08f*W*s,.018f,.020f}+shift,V{1.10f*W*s,.030f,-.030f}+shift,V{.98f*W*s,.052f,-.074f}+shift},o[]={{float(s),.2f,0},{float(s),.2f,0},{float(s),.4f,-.1f}};
    const float ws[]={.026f,.023f,.009f},ts[]={.006f,.006f,.004f};lock(p,o,ws,ts,3,a,a*.95f,level>1?8:4,Head);
