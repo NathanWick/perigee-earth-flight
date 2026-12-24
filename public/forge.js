@@ -924,8 +924,9 @@ const forge=(()=>{
   if(t.regional)return regionalStroke(t,true)
   const {x,y,z,value,op:kind}=t,impact=brushFrame(t)
   const feet=s.feet??m.elevation(...alpine.local(s))
-  const voice=groundVoice(x,y,z,impact)
+  const voice=groundVoice(x,y,z,impact),before=m.worldRevision()
   if(!m.edit(x,y,value,kind))return false
+  alpine.surfaceEdit?.(before,x,y,(t.radius||10)+1)
   globalThis.instruments?.hit(impact.center,m.surfaceMaterial(x,y,z-.2)||6)
   if(s.feet==null&&!s.swim)s.feet=feet
   const op=[uuid(),x,y,value,kind]
