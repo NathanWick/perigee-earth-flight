@@ -225,6 +225,94 @@ void landing(const Shell &s,bool hail,V color){
   params[142]++;
  }
 }
+// The graphics card can place every drop by itself (public/rain-chip.js). It
+// repeats the sums of falling, landing and impact below, and only lacks what
+// stands under each drop. That comes as two pictures of the ground and roofs
+// about the eye, whose pixels hold heights. A pixel keeps its place in the
+// world, so walking replaces a thin strip and the rest stays.
+constexpr float unseen=-1e6f;
+int least(int a,int b){return a<b?a:b;}
+int most(int a,int b){return a>b?a:b;}
+template<int N,int R> struct RoofMap{
+ float metre;
+ float z[N*N];
+ int east[N*N],north[N*N];
+ short dx[N*N],dy[N*N];
+ int places,next,round,hurry,cx,cy,first,last;
+ U seen;
+ bool ready;
+ // Nearest places first.
+ void prepare(){
+  static int from[R*R+2];
+  for(int &v:from)v=0;
+  for(int b=-R;b<=R;b++)for(int a=-R;a<=R;a++)if(a*a+b*b<=R*R)from[a*a+b*b+1]++;
+  for(int i=0;i<=R*R;i++)from[i+1]+=from[i];
+  for(int b=-R;b<=R;b++)for(int a=-R;a<=R;a++)if(a*a+b*b<=R*R){int i=from[a*a+b*b]++;dx[i]=a;dy[i]=b;places++;}
+  for(int i=0;i<N*N;i++){z[i]=unseen;east[i]=2147483647;}
+  ready=true;cx=1<<30;
+ }
+ void measure(int i){
+  int a=cx+dx[i],b=cy+dy[i],row=b&(N-1);
+  z[row*N+(a&(N-1))]=elevation((a+.5f)*metre,(b+.5f)*metre);
+  first=least(first,row);last=most(last,row);
+ }
+ void update(float size,int budget,int idle){
+  metre=size;first=N;last=-1;
+  if(!ready)prepare();
+  int a=fl(X/metre),b=fl(Y/metre);
+  if(a!=cx||b!=cy){
+   cx=a;cy=b;next=places;
+   for(int i=places;i--;){
+    int e=cx+dx[i],n=cy+dy[i],k=(n&(N-1))*N+(e&(N-1));
+    if(east[k]!=e||north[k]!=n){
+     east[k]=e;north[k]=n;z[k]=unseen;
+     first=least(first,n&(N-1));last=most(last,n&(N-1));
+    }
+    if(z[k]==unseen)next=i;
+   }
+  }
+  for(;next<places&&budget>0;next++){
+   int e=cx+dx[next],n=cy+dy[next];
+   if(z[(n&(N-1))*N+(e&(N-1))]==unseen){measure(next);budget--;}
+  }
+  // An edit is caught within half a second. Quiet ground is looked at again
+  // now and then, for whatever moves without an edit.
+  if(seen!=revision){seen=revision;hurry=places;}
+  int again=least(budget,hurry>0?most(idle,places/24):idle);
+  hurry-=again;
+  while(again-->0){if(++round>=places)round=0;measure(round);}
+ }
+};
+RoofMap<128,46> nearRoofs;
+RoofMap<256,100> farRoofs;
+struct RainView{
+ float on,kind,wet,force,time;
+ float ground,approach,gust,day,share,fov,east,eyeZ,low;
+ V haze;float tail[2];
+ float box[9];          // the eye's place in the box of each shell
+ float nearAt[4],farAt[4]; // pixel under the eye, and how far into it
+ float rows[4];         // rows of each picture that changed
+};
+RainView rainView;
+bool chip;
+API(rainChip) void rainChip(int on){chip=on;rainView.on=0;}
+API(rainChipView) RainView* rainChipView(){return &rainView;}
+API(roofMap) float* roofMap(int far){return far?farRoofs.z:nearRoofs.z;}
+template<class Map> void under(const Map &r,int n,float *at,float *rows){
+ at[0]=r.cx&(n-1);at[1]=r.cy&(n-1);at[2]=X-r.cx*r.metre;at[3]=Y-r.cy*r.metre;
+ rows[0]=r.first;rows[1]=r.last;
+}
+void describeRain(int kind,float approach,float gust){
+ nearRoofs.update(.25f,500,24);
+ farRoofs.update(1,900,40);
+ RainView &v=rainView;
+ v={1,float(kind),wet,force(),now(),params[21]-Z,approach,gust,params[170]?grove::daylight:-1,params[144]==2?.45f:1,fov,chartEast,Z,-h,haze,{cameraTail.x,cameraTail.y}};
+ for(int i=0;i<3;i++){
+  const Shell &s=shells[i];
+  v.box[3*i]=X-s.side*fl(X/s.side);v.box[3*i+1]=Y-s.side*fl(Y/s.side);v.box[3*i+2]=Z-s.tall*fl(Z/s.tall);
+ }
+ under(nearRoofs,128,v.nearAt,v.rows);under(farRoofs,256,v.farAt,v.rows+2);
+}
 void rain(){
  params[141]=params[142]=0;
  if(h>480||wet<.025f)return;
@@ -235,6 +323,7 @@ void rain(){
  bool flakes=!hail&&!yellow&&!planet::id&&climate::enabled&&climate::at(Y,Z,.65f).temperature<=0;
  float approach=params[16]==2?sm(165,15,params[22]):0;
  float f=force(),t=now(),gust=(.65f+f*5.7f)*(.95f+.27f*sin1(1.7f*t));
+ if(chip&&gpu){describeRain(yellow?3:hail?2:flakes?1:0,approach,gust);return;}
  const V tone=yellow?rgb(0xffe730):hail?rgb(0xe5f9ff):rgb(0xacbbd1);
  for(const Shell &s:shells){
   const bool close=!s.from;
