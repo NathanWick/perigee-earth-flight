@@ -12,7 +12,9 @@ globalThis.quickFind=(()=>{
   autoGraphics:'slow fps lag performance quality weak computer',renderDistance:'graphics view distance',detailHeight:'graphics zoom altitude far god view flying zoo textures',petZoc:'companions zone',pilotPage:'character skins skin tone color hands',animalsPage:'wildlife spawn eggs',
   fieldPage:'experiments playground',waterPage:'water physics',gearPage:'tools',weatherPage:'sky climate'
  }
- let entries=[],visible=[],index=0,held=0,again=0,pad,labels
+ let entries=[],visible=[],index=0,held=0,again=0,pad,labels,recalled=false
+ // The last search belongs to this browser, not to any world's save.
+ const lastKey='nmc.lastSearch'
  function focus(el){
   if(!el||el.disabled)return false
   for(let p=el.parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true
@@ -128,7 +130,15 @@ globalThis.quickFind=(()=>{
   if(next>=list.children.length)appendRows()
   select(next)
  }
+ // Which characters can come next and still find something.
+ function nextLetters(){
+  const letters=new Set(),term=/\s$/.test(input.value)?'':fold(input.value).split(' ').at(-1)
+  for(const {words} of visible)for(let at=words.indexOf(term);at>=0&&at+term.length<words.length;at=words.indexOf(term,at+1))letters.add(words[at+term.length])
+  return letters
+ }
+ function type(){padText.open(input,{fresh:recalled,live:{next:nextLetters,step,choose:accept}});hints()}
  function close(){
+  try{localStorage.setItem(lastKey,input.value.trim())}catch{}
   padText.dismiss();box.close()
   list.replaceChildren();entries=[];visible=[];held=0
   menu(false)
@@ -143,14 +153,17 @@ globalThis.quickFind=(()=>{
   menu(true)
   entries=catalog(wheel)
   $('menu').close();box.showModal()
-  input.value='';input.focus();refresh()
-  if(pad)padText.open(input)
+  input.value='';try{input.value=localStorage.getItem(lastKey)||''}catch{}
+  // Offer it as if selected, so typing starts a new search.
+  recalled=!!input.value;input.classList.toggle('recalled',recalled)
+  input.focus();input.select();refresh()
+  if(pad)type()
   hints()
  }
  function hints(){
-  $('findKeys').textContent=!pad?'↑ ↓  Browse     Enter  Choose     Esc  Close':labels($('padText')?'A  Type     X  Erase     Y  Results     B  Back':'↑ ↓  Browse     A  Choose     X  Type     B  Close')
+  $('findKeys').textContent=!pad?'↑ ↓  Browse     Enter  Choose     Esc  Close':labels($('padText')?'A  Type     X  Erase     RB  Space     RT  Choose     Y  Results':'↑ ↓  Browse     A  Choose     X  Type     B  Close')
  }
- input.oninput=refresh
+ input.oninput=()=>{recalled=false;input.classList.remove('recalled');refresh()}
  box.oncancel=e=>{e.preventDefault();close()}
  $('findClose').onclick=close
  box.onkeydown=e=>{
@@ -167,7 +180,7 @@ globalThis.quickFind=(()=>{
   if(!box.open)return false
   if(!pad){pad=true;hints()}
   if(pressed[1]||pressed[9])close()
-  else if(pressed[2]){padText.open(input);hints()}
+  else if(pressed[2])type()
   else if(pressed[0])accept()
   else{
    const d=btn[12]||y<-.55?-1:btn[13]||y>.55?1:0

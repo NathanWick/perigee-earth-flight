@@ -7,7 +7,7 @@ const cityOpened=Date.UTC(2026,11,23,10,45)
 // site in the public world.
 const townsOpened=Date.UTC(2026,11,24,0,2)
 // Tamarack Hollow. Must match the time its build went live.
-const hollowOpened=Date.UTC(2026,11,24,8,0)
+const hollowOpened=Date.UTC(2026,11,24,6,35)
 const response=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}})
 export async function sync(req,db,now=Date.now(),preview=false){
  if(req.method!=='POST'||!req.headers.get('content-type')?.startsWith('application/json'))return response({},405)
