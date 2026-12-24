@@ -90,6 +90,11 @@ const liveWorld=(()=>{
   if(rig&&!species[rig.animal?.type])return
   if(rig)return [...[3,rig.width||0,rig.eye||0,rig.animal.type,rig.scale].map(round),rig.animal.group?0:(rig.animal.id||0)>>>0]
   if(q.swim)return [2,0,0,0,0,0]
+  // Sitting on something other than an animal: the same body, nothing drawn under it.
+  if(q.climb?.mount){
+   const seat=globalThis.mounts?.rig
+   return seat&&q.climb.eye<1.7?[3,seat.width,round(q.climb.eye),0,0,0]:undefined
+  }
   if(q.climb&&!q.climb.air&&!q.climb.hand)return [6,(q.climb.j||0)%100,0,0,0,0].map(round)
   if(q.wings){
    const speed=q.v||0,fly=q.gliding?0:smooth(9,23,Math.max(speed,-q.jv,q.jv-25))*smooth(.45,3,q.jump)

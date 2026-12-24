@@ -127,6 +127,12 @@ float bearing(float y,float x){
  return y<0?-t:t;
 }
 struct Gaze {float at=-1e9f,yaw=0,pitch=0;} gaze;
+// Three places to sit: crown, shoulders and back, in chart metres and as drawn.
+// Whoever sits up there steers the gaze instead of being stared at.
+float seats[9];struct {float at=-1e9f,yaw=0,pitch=0;} rider;
+API(dragonSeats) float* dragonSeats(){return seats;}
+API(dragonLook) void dragonLook(float yaw,float pitch){rider={T,yaw,pitch};}
+void seat(int i,V p){p=p+modelTile;seats[i*3]=p.x;seats[i*3+1]=p.y;seats[i*3+2]=p.z;}
 struct Pose {float breath,open,jaw,yaw,pitch,blink,shift;};
 Pose pose(){
  // The cached shadow is refreshed only now and then. Use a neutral stance.
@@ -147,6 +153,7 @@ Pose pose(){
   yaw=mx(-1.25f,mn(1.25f,bearing(y,x)));
   pitch=mx(-.92f,mn(.42f,bearing(z,flat)));
  }
+ if(ab(T-rider.at)<.4f){yaw=mx(-1.25f,mn(1.25f,rider.yaw));pitch=mx(-.6f,mn(.42f,rider.pitch));}
  float dt=T-gaze.at;
  if(dt<0||dt>2){gaze.yaw=yaw;gaze.pitch=pitch;}
  else{float k=1-1/(1+1.7f*dt);gaze.yaw+=(yaw-gaze.yaw)*k;gaze.pitch+=(pitch-gaze.pitch)*k;}
@@ -159,6 +166,7 @@ void head(V at,float yaw,float pitch,const Pose &q){
  V f=flat*cos1(pitch)+axisZ*sin1(pitch),u=cross(f,s);
  constexpr float size=1.2f;
  auto to=[&](float x,float y,float z){return at+f*(x*size)+s*(y*size)+u*(z*size);};
+ if(!shadowPass)seat(0,to(-.62f,0,.72f));
  int sides=lod>1?14:lod?10:7,steps=lod>1?3:lod?2:1;
  auto put=[&](float x,float z,float w,float h){return Joint{to(x,0,z),w*size,h*size};};
  Joint skull[]={put(-.75f,-.05f,.62f,.68f),put(-.1f,.1f,.84f,.76f),put(.65f,.17f,.82f,.66f),put(1.2f,.08f,.62f,.47f),
@@ -321,6 +329,7 @@ void draw(){
  }
  int joints=trunk+neckParts;
  sweep(line,joints,lod>1?5:lod?3:1,lod>1?16:lod?10:7,axisX*.35f+axisY*.94f,5,body);
+ if(!shadowPass){seat(1,line[12].p+axisZ*(line[12].h*.98f));seat(2,line[10].p+axisZ*(line[10].h*.98f));}
  // Dorsal plates taller over the shoulders and neck, small at the tail.
  int per=lod>1?3:lod?2:1;
  for(int i=1;i<joints-1;i++)for(int n=0;n<per;n++){

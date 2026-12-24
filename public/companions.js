@@ -817,7 +817,7 @@ const companions=(()=>{
   // The animal under a friend moves with its rider, in the air as well.
   for(const [peer,,t] of nearby){
    const held=peer.a[24],j=labels.length*16
-   if(held?.[0]!==3||j>=slots.length)continue
+   if(held?.[0]!==3||!held[4]||j>=slots.length)continue
    const [,,eye,type,scale,id]=held,{a,from}=peer
    const [e,n]=crewVector(p,peer,t),u=x+e,v=y+n
    const yaw=from[4]+Math.atan2(Math.sin(a[4]-from[4]),Math.cos(a[4]-from[4]))*t
