@@ -4,7 +4,7 @@ globalThis.panelDial=(()=>{
  const el=(name,cls)=>{const e=document.createElement(name);if(cls)e.className=cls;return e}
  // The wheel's pictures. Its plain line icons take the color of the badge.
  const wheelArt=action=>()=>{
-  const art=$('padWheel').querySelector('[data-action="'+action+'"] svg')
+  const art=document.querySelector(':is(#padWheel,#dialArt) [data-action="'+action+'"] svg')
   if(art.classList.contains('art'))return art
   const line=art.cloneNode(true)
   line.classList.add('siteArt');return line
@@ -120,7 +120,7 @@ globalThis.panelDial=(()=>{
  }
 
  // --- Travel ------------------------------------------------------------
- const order=['explore','places','towns','planets','map','animals','guide']
+ const order=['explore','places','towns','planets','map','animals']
  function travel(section,item,toggle='KeyU'){
   const {at,path}=section==='planets'?planetPath():{at:item||0,path:[]}
   const inner=(key,option,make)=>lazy({...option,at:key===section?at:0},make)
@@ -132,8 +132,9 @@ globalThis.panelDial=(()=>{
    {name:'Map',art:wheelArt('map'),note:'Pick any spot on Earth',choose:()=>openPanel('chartPanel')},
    civic.mapped?inner('animals',{name:'Zoo animals',art:wheelArt('animals'),note:'137 pens at Wildhaven'},()=>animalsRing()):
     {name:'Zoo animals',art:wheelArt('animals'),note:'Loading the zoo',disabled:true},
-   lazy({name:'Field guide',art:wheelArt('guide'),note:'Track or adopt wildlife'},wildlifeRing),
-   ...onGround()?[{name:'Take me to',art:wheelArt('takeMe'),note:'Ride there and look around',choose:()=>tripGuide.open()}]:!s.walk&&!shipTrips.refusal()?[{name:'Fly me to',art:wheelArt('takeMe'),note:'The ship flies itself while you look around',choose:()=>tripGuide.open()}]:[]
+   ...onGround()?[{name:'Take me to',art:wheelArt('takeMe'),note:'Ride there and look around',choose:()=>tripGuide.open()}]:!s.walk&&!shipTrips.refusal()?[{name:'Fly me to',art:wheelArt('takeMe'),note:'The ship flies itself while you look around',choose:()=>tripGuide.open()}]:[],
+   ...s.walk?[]:[{name:'Go home',art:wheelArt('base'),note:busy()||'Fly back to Pinecrest',disabled:!!busy(),choose:()=>handlers.KeyY()},
+    {name:'Chase sunset',art:wheelArt('sunset'),note:busy()||'Fly along with the evening',disabled:!!busy(),choose:()=>handlers.F4()}]
   ]
   const start=order.indexOf(section)
   itemDial.show({title:'Travel',detail:'From '+titleOf(s.body),items,toggle,
@@ -203,7 +204,7 @@ globalThis.panelDial=(()=>{
   return [
    ...few?pets.map(pet):[lazy({name:'My pets',art:portrait(pets[0].type),note:pets.length+' pets'},()=>dialPages(pets.map(pet),'pets'))],
    ...pets.length||herd.count?[{name:$('callPets').textContent,icon:'sound',note:'They come to you',choose:()=>$('callPets').click()}]:[],
-   lazy({name:'New friend',art:plus,note:'Adopt from '+species.length+' animals'},wildlifeRing),
+   {name:'New friend',art:plus,note:'Adopt from '+species.length+' animals',choose:()=>fieldGuide.open('animals')},
    {name:'Pick an animal',icon:'pin',note:'Aim at an animal or egg · '+companions.eggs+' eggs found',choose:()=>$('pickPet').click()},
    lazy({name:'Snacks',art:snack('Fish'),note:'Hold one out'},snacksRing),
    lazy({name:'Herd',icon:'crew',note:herd.count?herd.count+' following':'Up to 500 animals'},herdRing),
@@ -249,26 +250,6 @@ globalThis.panelDial=(()=>{
    path:!moving&&filter==='walking'&&items[1].children?[1]:[],at:0,
    exit:()=>{if(moving)pets(moving)},list:()=>openPanel('zooMap',true)})
  }
-
- // --- Wildlife ------------------------------------------------------------
- function wildlifeRing(){
-  const enabled=i=>globalThis.worldContent?.speciesEnabled?.(i)!==false
-  const animal=(name,i)=>({name,i,art:portrait(i),note:(logged(i)?'Logged':'Not seen yet')+' · '+reserves[lifeProfiles[i].area][0],examples:[],children:[
-   {name:'Travel to it',icon:'pin',note:busy()||'In '+reserves[lifeProfiles[i].area][0],disabled:!!busy(),choose:()=>wildlifeTrail.track(i)},
-   {name:'Adopt',art:plus,note:onGround()?'It follows you':'Explore on foot first',disabled:!onGround(),choose:()=>companions.adopt(i)},
-   {name:'Read about it',icon:'book',note:lifeProfiles[i].habitat,choose:()=>{
-    category='All';$('speciesSearch').value=name;openPanel('guideBook',true)
-   }}
-  ]})
-  const all=species.map(animal).filter(o=>enabled(o.i))
-  return groups.slice(1).map(name=>{
-   const list=all.filter(o=>family(o.i)===name)
-   return {name,art:list[0]?.art,note:list.filter(o=>logged(o.i)).length+' of '+list.length+' seen',children:dialPages(list,'animals')}
-  }).filter(o=>o.children.length)
- }
- const wildlife=()=>itemDial.show({title:'Wildlife',items:[...wildlifeRing(),
-  {name:'Earth travel',art:wheelArt('forest'),note:'Forests, coasts and landmarks',choose:()=>openPanel('reserves')}],
-  toggle:'KeyQ',exit(){},listName:'Search',list:()=>openPanel('guideBook',true)})
 
  // --- Co-op ---------------------------------------------------------------
  function crew(){
@@ -336,8 +317,9 @@ globalThis.panelDial=(()=>{
   const speeds=[[0,'Hold still'],[.5,'0.5×'],[1,'Real time'],[2,'2×'],[4,'4×'],[60,'1 min a second'],[360,'6 min a second'],[600,'10 min a second'],
    [1440,'1 day a minute'],[3600,'1 hour a second'],[86400,'1 day a second']].filter(([n])=>!room||[0,1,60,600,3600].includes(n))
   const items=[
-   {name:'Skip ahead',art:wheelArt('day'),disabled:!!room,get note(){return solo||'An hour to ten years'},children:room?null:[
-    skip('hour','+1 hour'),skip('day','+1 day'),skip('week','+1 week'),skip('month','+1 month'),skip('twoMonths','+2 months'),
+   skip('hour','+1 hour'),skip('day','+1 day'),
+   {name:'Skip further',art:wheelArt('month'),disabled:!!room,get note(){return solo||'A week to ten years'},children:room?null:[
+    skip('week','+1 week'),skip('month','+1 month'),skip('twoMonths','+2 months'),
     {...ask({name:'+10 years',art:wheelArt('decade'),note:'Crops and wildlife age'},'Skip 10 years',()=>{garden.clock('decade',true);garden.clock('decade',true)},'Stay in '+new Date(skyTime.utc).getUTCFullYear())}
    ]},
    {name:'Clock speed',art:wheelArt('clockRate'),examples:[],get note(){return speeds.find(([n])=>n===skyTime.speed)?.[1]||skyTime.speed+'×'},
@@ -353,6 +335,8 @@ globalThis.panelDial=(()=>{
    {name:'Today, right now',icon:'clock',note:'The real date and time',choose:()=>{skyTime.set(Date.now(),1,true);notify('Sky · '+now())}},
    {name:'Always day',icon:'sun',note:'A high sun at any hour',readState:()=>skyRules.dayLock,cycleValue:()=>$('alwaysDay').click()},
    {name:'Constellations',short:'Star lines',icon:'star',note:'Lines and names',readState:()=>skyTime.figures,cycleValue(){skyTime.showFigures(!skyTime.figures)}},
+   {name:'Pin time panel',short:'Time panel',art:wheelArt('clockPanel'),disabled:!!globalThis.garden?.clockBlocked,note:garden.clockBlocked?'Solo play only':'Keep it on screen while you play',
+    readState:()=>playControls.active==='clockPanel',cycleValue:()=>playControls.toggle('clockPanel')},
    {name:'Exact date',icon:'keys',note:'Type any date from 1900 to 2300',choose:()=>skyPanel()}
   ]
   itemDial.show({title:'Sky & time',get detail(){return now()},items,toggle:'F7',exit(){}})
@@ -381,8 +365,17 @@ globalThis.panelDial=(()=>{
  const gearOption=()=>lazy({name:'Equipment',icon:'shield',note:'Armor, sword and shield'},gearRing)
  const equipment=()=>itemDial.show({title:'Equipment',items:gearRing(),exit(){}})
 
- const panels={reserves:()=>travel(),atlas:()=>travel('planets',0,'KeyN'),bonds:()=>pets(),zooMap:homes,guideBook:wildlife,party:crew,hangar:ship}
- return {art:{wheel:wheelArt,photo,portrait},pens:animalsRing,
+ const panels={reserves:()=>travel(),atlas:()=>travel('planets',0,'KeyN'),bonds:()=>pets(),zooMap:homes,party:crew,hangar:ship}
+ // Choices one ring down, for the search on the quick wheel.
+ const finds=()=>[
+  ...wild.map(([kind,name])=>({name,section:'Travel · Wild Earth',tags:'teleport '+kind,art:wheelArt(kind),reason:busy(),choose:()=>api.explore(kind)})),
+  ...[...townsRing(),...cornersRing()].filter(o=>o.choose).map(o=>({name:o.name,section:'Travel · Towns & zoos',tags:'town city zoo',art:o.art,reason:o.disabled?o.note:'',choose:o.choose})),
+  {name:'Planets',section:'Travel',tags:'space atlas',art:wheelArt('atlas'),choose:()=>openPanel('atlas')},
+  {name:'Map',section:'Travel',tags:'earth map',art:wheelArt('map'),choose:()=>openPanel('chartPanel')},
+  {name:'Zoo homes',section:'Pets',tags:'zoo map pinecrest',art:wheelArt('zoo'),choose:()=>park.directory()},
+  ...[['hour','+1 hour'],['day','+1 day'],['week','+1 week'],['month','+1 month'],['clockRate','Clock speed'],['clockPanel','Pin time panel']].map(([key,name])=>({name,section:'Time',tags:'fast forward calendar skip speed',art:wheelArt(key),reason:room?'Solo play only':'',choose:sky}))
+ ]
+ const api={finds,art:{wheel:wheelArt,photo,portrait},pens:animalsRing,
   // The live view of one animal at home stays a panel over the picture.
   has:id=>id in panels&&!(id==='zooMap'&&park.watching),open:id=>panels[id](),
   pet:i=>pets(companions.pets[i]),sky,equipment,gear:gearOption,
@@ -394,4 +387,5 @@ globalThis.panelDial=(()=>{
    itemDial.confirm()
   }
  }
+ return api
 })()

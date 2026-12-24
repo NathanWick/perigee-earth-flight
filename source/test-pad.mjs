@@ -12,7 +12,8 @@ const $=id=>{
   scrollIntoView(){},focus(){document.activeElement=this},click(){this.onclick()},querySelectorAll(){return [$('padTravel'),$('worldTools'),$('gearPage'),$('christmas')]}})
  return els.get(id)
 }
-const commands=Array.from(read('source/shell.html','utf8').matchAll(/<div( data-flight| data-walk)? data-action="(\w+)" data-kind="(\w+)">.*?<span[^>]*>([^<]+)/g),
+// The pictures the dials borrow, in #dialArt, are not choices on the wheel.
+const commands=Array.from(read('source/shell.html','utf8').split('id="padWheel"')[1].matchAll(/<div( data-flight| data-walk)? data-action="(\w+)" data-kind="(\w+)">.*?<span[^>]*>([^<]+)/g),
  ([,flight,action,kind,textContent])=>({
   dataset:{action,kind,flight:flight===' data-flight'?flight:undefined,walk:flight===' data-walk'?flight:undefined},textContent,querySelector(){return null},style:{},setAttribute(k,v){this[k]=v}
  }))
@@ -36,7 +37,7 @@ const boot=()=>Function('navigator','document','$','events','localStorage',`
  const fieldcraft={releaseAxe(){},key(k){events.push(k)}}
  const trail={stopBeam(){},key(){return false},action(){return false},cycle(i){events.push('slot'+i)}}
  function releaseSteering(){}
- const godMode={enter(){events.push('god')},swap(){events.push('swap')}}
+ const godMode={enter(){events.push('god')},swap(){events.push('swap')},garden(){events.push('garden')}}
  const buggy={drive(){},toggle(kind){
   if(kind==='tractor')s.rover={tractor:true,plow:false}
   else delete s.rover
@@ -94,22 +95,22 @@ function keyboardWheel(ship){
  assert(!keyboard('Tab',{target:input(1)}),'a visible slider keeps native Tab')
  assert(!keyboard('Tab',{shiftKey:true}))
  assert(keyboard('Tab',{target:input(0)}),'hidden sliders cannot steal Tab')
- assert(!dial.hidden&&dial.dataset.choice==='groupWarp')
+ assert(!dial.hidden&&dial.dataset.choice==='up')
  assert.equal(dial.dataset.mode,ship?'ship':'walk')
  assert.match($('wheelTip').textContent,/Enter/)
  assert.match($('wheelCancel').textContent,/Esc/)
  assert.equal(commands.find(i=>i.dataset.action==='craft').hidden,ship)
  assert.equal(commands.find(i=>i.dataset.action==='groupSpeed').hidden,ship)
- for(let i=0;i<3;i++)keyboard('ArrowLeft')
- assert.equal(dial.dataset.choice,'groupView')
+ keyboard('ArrowRight')
+ assert.equal(dial.dataset.choice,'groupCrew')
  keyboard('Enter')
- assert.equal(dial.dataset.page,'view')
- assert.equal(dial.dataset.choice,'fps')
+ assert.equal(dial.dataset.page,'crew')
+ assert.equal(dial.dataset.choice,'fieldGuide')
  keyboard('ArrowDown')
  keyboard('ArrowUp')
  keyboard('Escape')
- assert.equal(dial.dataset.choice,'groupView')
- keyboard('ArrowRight')
+ assert.equal(dial.dataset.choice,'groupCrew')
+ for(let i=0;i<2;i++)keyboard('ArrowLeft')
  assert.equal(dial.dataset.choice,'sound')
  game.step(t+=1800)
  assert(!dial.hidden,'keyboard highlights cannot time out')
@@ -415,7 +416,7 @@ function testRing(ship){
  const linked=!!globalThis.fixDesk?.linked
  step(4,5);game.step(t+=1010)
  const main=visible(),found=[]
- assert.deepEqual(main.map(i=>i.dataset.action==='god'?i.dataset.action:i.dataset.kind),['warp','crew','viewKey','god',...(ship?[]:['vehicles']),'world','clock',...(ship?[]:['craft','games','learn','gear','speed']),'pilot','view','soundKey',...(linked?['fix']:[]),'nav'])
+ assert.deepEqual(main.map(i=>i.dataset.action==='god'?i.dataset.action:i.dataset.kind),['nav','crew','viewKey','god',...(ship?[]:['vehicles']),'world','clock',...(ship?[]:['craft','games','learn','speed']),'pilot','soundKey',...(linked?['fix']:[])])
  const geometry=()=>visible().map(item=>[item.style.left,item.style.top,item.style.width,item.style.height])
  const before=geometry()
  for(const parent of main){
@@ -432,20 +433,17 @@ function testRing(ship){
    found.push('down') // sole on-foot ship action is a shortcut on the first ring
    continue
   }
-  if(kind==='warp'||kind==='view')game.step(t+=21)
+  if(kind==='crew'||kind==='world')game.step(t+=21)
   else tap(0)
   assert.equal(dial.dataset.page,kind)
   assert.equal(dial.dataset.choice,'','held direction must not pick a destination')
   const items=visible(),fixed=geometry()
-  assert(items.length>1&&items.length<=(kind==='clock'||kind==='warp'||kind==='pilot'?12:11))
-  if(kind==='clock')assert.deepEqual(items.map(i=>i.dataset.action),['clockPanel','hour','day','week','month','twoMonths','decade','clockRate'])
+  assert(items.length>1&&items.length<=(kind==='pilot'?12:9))
   if(kind==='vehicles')assert.deepEqual(items.map(i=>i.dataset.action),['buggy','roadster','tractor','front','leveler','submarine','ski','takeMe'])
-  if(kind==='warp'){assert.equal(items.length,ship?11:12);assert(items.includes(action('lake')))}
-  if(!ship&&kind==='warp')assert(items.includes(action('city')))
-  if(!ship&&kind==='crew')assert(items.includes(action('wildpark')))
-  if(kind==='view')assert(items.includes(action('character')),'Character must be available in Settings')
+  if(kind==='crew')assert(['fieldGuide','left','character'].every(id=>items.includes(action(id))),'the field guide, pets and Character belong together')
+  if(kind==='world')assert(['weather','giants','christmas'].every(id=>items.includes(action(id))))
   // Rotate straight to another sector without centring first.
-  if(kind==='warp'){point(items[2]);assert.equal(dial.dataset.choice,'mountain')}
+  if(kind==='world'){point(items[2]);assert.equal(dial.dataset.choice,items[2].dataset.action)}
   padDevice.axes.fill(0);step()
   for(const item of items){
    point(item)
@@ -456,13 +454,13 @@ function testRing(ship){
    found.push(item.dataset.action)
   }
   assert.deepEqual(geometry(),fixed)
-  if(kind==='warp'){
+  if(kind==='world'){
    point(items[4]);point(items[4],.54)
-   assert.equal(dial.dataset.choice,'river','jitter at boundary')
+   assert.equal(dial.dataset.choice,items[4].dataset.action,'jitter at boundary')
    tap(7)
-   assert.equal(dial.dataset.choice,'coast','held stick must not undo fine step')
+   assert.equal(dial.dataset.choice,items[5].dataset.action,'held stick must not undo fine step')
    tap(6)
-   assert.equal(dial.dataset.choice,'river')
+   assert.equal(dial.dataset.choice,items[4].dataset.action)
   }
   padDevice.axes.fill(0);tap(1)
   assert.equal(dial.dataset.choice,parent.dataset.action,'return to highlighted parent')
@@ -471,16 +469,15 @@ function testRing(ship){
  const expected=commands.filter(i=>!i.dataset.action.startsWith('group')&&i.dataset[ship?'walk':'flight']===undefined&&(i.dataset.action!=='fix'||linked))
  assert.equal(found.includes('roadster'),!ship)
  assert.equal(found.includes('submarine'),!ship)
- assert.equal(found.length,(ship?57:62)+(linked?1:0))
+ assert.equal(found.length,(ship?28:35)+(linked?1:0))
  assert(found.includes('fieldGuide')&&found.includes('equipment'))
  assert.deepEqual(found.sort(),expected.map(i=>i.dataset.action).sort())
- point(action(ship?'groupPilot':'groupWarp'));confirm()
- point(action(ship?'orbitHold':'coast'))
+ point(action(ship?'groupPilot':'groupWorld'));confirm()
+ point(action(ship?'orbitHold':'garden'))
  game.step(t+=779);assert(!dial.hidden)
  game.step(t+=1);assert(dial.hidden)
  padDevice.axes.fill(0);step()
- assert.equal(events.pop(),ship?'orbit hold':'[data-explore="coast"]')
- if(!ship)tap(1)
+ assert.equal(events.pop(),ship?'orbit hold':'garden')
  step(4,5);game.step(t+=1010)
  point(main[1]);tap(1);padDevice.axes.fill(0);step();step()
  assert(dial.hidden)
@@ -529,7 +526,7 @@ tap(3);assert(!game.s.rover)
 assert.equal(step().flightBoost,3)
 step(4,5);game.step(t+=1010)
 point(action('groupSpeed'));confirm()
-assert.deepEqual(visible().map(i=>i.dataset.action),['flySprint','runSprint'])
+assert.deepEqual(visible().map(i=>i.dataset.action),['flySprint','runSprint','wings'])
 point(action('flySprint'))
 for(const factor of [2,3,4,8,16,0]){
  tap(factor===3?0:11)

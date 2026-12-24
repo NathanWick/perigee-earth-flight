@@ -2731,7 +2731,7 @@ const trail=(()=>{
   }
   // The same buttons get you off a mount or to its next place.
   if(globalThis.mounts?.active){name='';actions=[]}
-  const tint=typeof earthBoot==='undefined'||earthBoot.state?.highlight!==false
+  const tint=!globalThis.clearHands?.on&&(typeof earthBoot==='undefined'||earthBoot.state?.highlight!==false)
   m?.targetAnimal?.(tint?animal:0,tint?slot:0)
   const signature=name+'|'+actions.join('|')
   const hold=globalThis.aimDock?.hold(prompt,actions.length?signature:'',
