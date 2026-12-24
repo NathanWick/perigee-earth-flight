@@ -42,6 +42,7 @@
 #include "fauna/piranha.h"
 #include "fauna/catfish.h"
 #include "fauna/moray-eel.h"
+#include "fauna/electric-eel.h"
 #include "fauna/orca.h"
 #include "fauna/humpback-whale.h"
 #include "fauna/beluga.h"
@@ -59,22 +60,32 @@
 #include "fauna/western-rattlesnake.h"
 #include "fauna/emerald-tree-boa.h"
 #include "fauna/corn-snake.h"
+#include "fauna/green-anaconda.h"
 #include "fauna/gila-monster.h"
 #include "fauna/leopard-gecko.h"
+#include "fauna/crested-gecko.h"
 #include "fauna/green-iguana.h"
 #include "fauna/panther-chameleon.h"
 #include "fauna/komodo-dragon.h"
 #include "fauna/bearded-dragon.h"
+#include "fauna/american-alligator.h"
 #include "fauna/dart-frog.h"
 #include "fauna/red-eyed-tree-frog.h"
 #include "fauna/bullfrog.h"
+#include "fauna/axolotl.h"
+#include "fauna/fire-salamander.h"
 #include "fauna/honeybee.h"
 #include "fauna/bumblebee.h"
 #include "fauna/hornet.h"
 #include "fauna/blue-morpho.h"
+#include "fauna/luna-moth.h"
+#include "fauna/swallowtail.h"
 #include "fauna/emperor-dragonfly.h"
+#include "fauna/scarlet-dragonfly.h"
 #include "fauna/seven-spot-ladybird.h"
+#include "fauna/hercules-beetle.h"
 #include "fauna/carpenter-ant.h"
+#include "fauna/fire-ant.h"
 #include "fauna/tarantula.h"
 #include "fauna/jumping-spider.h"
 #include "fauna/emperor-scorpion.h"
@@ -153,6 +164,7 @@ bool draw(const Call &a){
   case 44:draw44(a);return true;
   case 45:draw45(a);return true;
   case 46:draw46(a);return true;
+  case 47:draw47(a);return true;
   case 48:draw48(a);return true;
   case 49:draw49(a);return true;
   case 50:draw50(a);return true;
@@ -170,22 +182,32 @@ bool draw(const Call &a){
   case 62:draw62(a);return true;
   case 63:draw63(a);return true;
   case 64:draw64(a);return true;
+  case 65:draw65(a);return true;
   case 66:draw66(a);return true;
   case 67:draw67(a);return true;
+  case 68:draw68(a);return true;
   case 69:draw69(a);return true;
   case 70:draw70(a);return true;
   case 71:draw71(a);return true;
   case 72:draw72(a);return true;
+  case 73:draw73(a);return true;
   case 74:draw74(a);return true;
   case 75:draw75(a);return true;
   case 76:draw76(a);return true;
+  case 77:draw77(a);return true;
+  case 78:draw78(a);return true;
   case 79:draw79(a);return true;
   case 80:draw80(a);return true;
   case 81:draw81(a);return true;
   case 82:draw82(a);return true;
+  case 83:draw83(a);return true;
+  case 84:draw84(a);return true;
   case 85:draw85(a);return true;
+  case 86:draw86(a);return true;
   case 87:draw87(a);return true;
+  case 88:draw88(a);return true;
   case 90:draw90(a);return true;
+  case 91:draw91(a);return true;
   case 94:draw94(a);return true;
   case 95:draw95(a);return true;
   case 98:draw98(a);return true;
@@ -267,6 +289,7 @@ bool has(int t){
   case 44:
   case 45:
   case 46:
+  case 47:
   case 48:
   case 49:
   case 50:
@@ -284,22 +307,32 @@ bool has(int t){
   case 62:
   case 63:
   case 64:
+  case 65:
   case 66:
   case 67:
+  case 68:
   case 69:
   case 70:
   case 71:
   case 72:
+  case 73:
   case 74:
   case 75:
   case 76:
+  case 77:
+  case 78:
   case 79:
   case 80:
   case 81:
   case 82:
+  case 83:
+  case 84:
   case 85:
+  case 86:
   case 87:
+  case 88:
   case 90:
+  case 91:
   case 94:
   case 95:
   case 98:
