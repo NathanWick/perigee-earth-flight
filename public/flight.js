@@ -830,6 +830,7 @@ function driveStatus(q){
 }
 function displays(){
  checkNotice()
+ globalThis.speedometer?.update(s)
  earthChart.update()
  if(typeof skyTime!=='undefined'){
   const speed=Math.round(skyTime.speed*(sharedWeather?1:rate(s))*10)/10,stamp=new Date(skyTime.utc).toISOString().slice(11,16)+' UTC · '+(speed?speed+'×':'Hold')

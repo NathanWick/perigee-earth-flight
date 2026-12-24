@@ -805,7 +805,13 @@ globalThis.godMode=(()=>{
   }
   confirm=''
   const m=alpine.hydro()
-  if(tool===4&&m.waterDepth(x,y)>.04)return readout('Underwater · Choose dry ground')
+  // There is no ground to blacken here, so the fire burns on the water.
+  if(tool===4&&m.waterDepth(x,y)>.04){
+   const spot=Math.min(r,80)
+   globalThis.divine?.cast(brushes[tool][0])
+   globalThis.wildfire?.ignite(x,y,{called:true,power:3,spot,size:Math.max(8,spot/5)})
+   return readout('Fire on the water')
+  }
   const reduced=!!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   globalThis.divine?.cast(brushes[tool][0])
   const shot={x,y,r,tool,reduced,start:effectTime()}
@@ -911,8 +917,7 @@ globalThis.godMode=(()=>{
   if(!load?.up)return
   const r=load.icon.getBoundingClientRect(),home=load.px>r.left&&load.px<r.right&&load.py>r.top&&load.py<r.bottom
   load.at=home?null:penPoint({clientX:load.px,clientY:load.py})||null
-  load.bad=load.at?globalThis.worldEvents.refusal(...load.at):''
-  ghost.classList.toggle('bad',!load.at||!!load.bad)
+  ghost.classList.toggle('bad',!load.at)
  }
  function letGo(){
   if(load?.up){
@@ -951,12 +956,12 @@ globalThis.godMode=(()=>{
   if(!load?.at)return
   const at=project(...load.at)
   if(!at)return
-  const px=W/innerWidth,r=Math.max(10*px,globalThis.worldEvents.radius*at[2]),tint=load.bad?'#ff9c86':'#ffd78c'
+  const px=W/innerWidth,r=Math.max(10*px,globalThis.worldEvents.radius*at[2]),tint='#ffd78c'
   ctx.save()
   ctx.beginPath();ctx.arc(at[0],at[1],r,0,Math.PI*2)
-  ctx.fillStyle=load.bad?'#ff6c5426':'#ff982b2e';ctx.fill();ctx.lineWidth=2.5*px;ctx.strokeStyle=tint;ctx.stroke()
+  ctx.fillStyle='#ff982b2e';ctx.fill();ctx.lineWidth=2.5*px;ctx.strokeStyle=tint;ctx.stroke()
   ctx.beginPath();ctx.arc(at[0],at[1],3.5*px,0,Math.PI*2);ctx.fillStyle=tint;ctx.fill()
-  const text=load.bad||'Drop here'
+  const text='Drop here'
   ctx.font='600 '+13*px+'px Space, system-ui';ctx.textAlign='center';ctx.textBaseline='middle'
   const w=ctx.measureText(text).width+22*px,y=at[1]+22*px
   ctx.fillStyle='#071c2be6';ctx.beginPath();ctx.roundRect(at[0]-w/2,y-12*px,w,24*px,12*px);ctx.fill()
@@ -1822,8 +1827,8 @@ globalThis.godMode=(()=>{
    const d=Math.hypot(a.x-x,a.y-y)
    if(d<best){best=d;near=a}
   }
-  let text=tool===6&&editing&&!dial()&&!globalThis.worldEvents?.picking&&!globalThis.worldEvents?.locked&&globalThis.worldEvents?.refusal(x,y)||'',warn=!!text
-  if(!text&&near){
+  let text=''
+  if(near){
    text=near.name
    const ptr=near.id&&m.wildCondition?.(near.id)
    if(ptr){
@@ -1838,7 +1843,6 @@ globalThis.godMode=(()=>{
   }
   const box=$('godTarget')
   if(box.textContent!==text)box.textContent=text
-  box.classList.toggle('warn',warn)
  }
  function drawSeen(project){
   const px=W/innerWidth,groups=[]

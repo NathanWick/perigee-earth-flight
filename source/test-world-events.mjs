@@ -27,7 +27,8 @@ const api=Function('path','ctx','s','$','alpine','motionFx','trail','forge','fie
  {epicentre(){quakes++}},{eventHit(){hits++}},{godEdit(x,y,r,op){changes++;craters.push([x,y,r]);return m.edit(x,y,r,op)}},craft,Object.assign(Object.create(Math),{random:()=>roll}),sounds)
 // Fire is its own system. Load the real one, driven by the same clock.
 globalThis.wildfire=Function('alpine','forge','room','notify',readFileSync('public/wildfire.js','utf8')+'\nreturn globalThis.wildfire')(
- {hydro:()=>hydro},{godEdit(x,y,r,op){changes++;return m.edit(x,y,r,op)}},'',text=>{throw new Error(text)})
+ {hydro:()=>hydro},{godEdit(x,y,r,op){changes++;return m.edit(x,y,r,op)}},'',text=>{if(!quiet)throw new Error(text)})
+let quiet=false
 const select=()=>api.select((api.index+1)%api.options().length)
 const speed=()=> $('eventSpeed').onclick()
 const reset=()=>{globalThis.wildfire.douse();api.stop();m.resetWorld();m.liveFlow(1);api.setup(true);api.select(api.index)}
@@ -222,18 +223,19 @@ for(let i=0;i<100;i++)advance(.25)
 assert(api.active&&globalThis.wildfire.burning>20,'trees carry the fire outwards')
 assert(changes>old&&changes<=old+24,'burnt ground is saved in batches')
 assert(air.state().clouds.some(c=>c.kind==='smoke'&&c.source!=='meteor'),'a growing fire feeds smoke')
-s.rain=1;assert.throws(()=>{for(let i=0;i<160;i++)advance(.25)},/Rain/);advance(1.1);assert(!api.active);s.rain=0
+s.rain=1;assert.throws(()=>{for(let i=0;i<960;i++)advance(.25)},/Rain/);advance(1.1);assert(!api.active);s.rain=0
 // The smallest smoke lives for five minutes, a forest fire's for up to thirty.
 air.step(180,s,m)
 assert(air.state().clouds.some(c=>c.kind==='smoke'&&c.source!=='meteor'&&c.age>=180),'quenching does not erase downwind smoke')
 reset();choose([415,100]);for(let i=0;i<24;i++)advance(.5)
-assert.equal(changes>0&&globalThis.wildfire.burning,0,'bare ground has nothing to burn')
-advance(12);advance(12);assert(!api.active)
+assert(globalThis.wildfire.burning>10,'a called fire burns on bare ground')
+for(let i=0;i<400&&globalThis.wildfire.burning;i++)advance(.5)
+advance(12);advance(12);assert(!api.active,'and goes out')
 air.step(7200,s,m);assert.equal(air.state().clouds.length,0)
 reset();select()
-api.pick(dry,txt=>assert.match(txt,/water/),assert.fail)
-assert(!api.locked)
-choose(sea);advance(2.55);assert(m.waterWork()>0)
+choose(dry);advance(2.55);assert(m.waterWork()>0);for(let i=0;i<20;i++)m.flowStep(.1);assert(m.waterDepth(...dry)>.5,'a wave wells up on land')
+for(let i=0;i<60;i++)m.flowStep(1);assert(m.waterDepth(...dry)<.001)
+reset();choose(sea);advance(2.55);assert(m.waterWork()>0)
 reset();select();choose();advance(2.65);const first=s.eventStorm.v
 assert.equal(air.state().clouds.at(-1).kind,'tornado')
 advance(.1);assert(s.eventStorm.v<first);assert.equal(s.eventStorm.power,3)
@@ -248,8 +250,9 @@ advance(1);assert(s.eventStorm.wall<wall)
 assert(api.timing.left>600,'a called storm stands for more than ten minutes')
 reset();select()
 assert.equal(api.options()[api.index],'Meteor shower')
-api.pick(dry,msg=>assert.match(msg,/open terrain/),assert.fail)
-assert(!api.locked,'no automatic scattering over the village')
+extras.length=0;choose(dry,700);assert(extras.length>4,'a shower aimed at the village falls there')
+craft.timberNear=()=>true;reset();extras.length=0;choose(dry,700);assert.equal(extras.length,0,'strays spare the timber a player built')
+craft.timberNear=()=>false;reset()
 const ridge=[2200,0]
 extras.length=0
 choose(ridge,700)
@@ -398,8 +401,8 @@ const ground=()=>{assert(api.commit());next=[8000,-6000];api.arrival()}
  const begin=craters.length,flights=planes.length
  api.setup(false);api.setup(true);assert.equal(api.planning,3,'menus keep the plan')
  api.select(5);assert(api.add([20000,0],assert.fail));api.select(7)
- let why='';assert(!api.add([22000,0],t=>why=t));assert.match(why,/One storm/)
- assert.equal(api.unplan(),'Tornado')
+ assert(api.add([22000,0],assert.fail),'a second storm is planned too')
+ assert.equal(api.unplan(),'Haboob');assert.equal(api.unplan(),'Tornado')
  api.select(1);assert(!api.cast(dry,assert.fail),'nothing goes off while a plan waits')
  assert.equal(craters.length,begin)
  api.pick(dry,assert.fail,assert.fail);assert(api.locked)
@@ -435,6 +438,17 @@ const ground=()=>{assert(api.commit());next=[8000,-6000];api.arrival()}
  for(let i=0;i<580;i++)advance(1)
  assert(!s.eventStorm,'then it leaves')
  assert(air.drifting,'and the smoke of the impact remains')
+ api.stop()
+}
+{
+ // Storms and waves take turns, each with time of its own.
+ lineUp([5,415,0],[7,6000,0],[4,415,0],[4,2200,0]);ground()
+ for(let i=0;i<20;i++)advance(1)
+ assert(s.eventStorm&&s.eventStorm.kind!==5,'the first storm has the sky')
+ for(let i=0;i<60;i++)advance(1)
+ assert.equal(s.eventStorm.kind,5,'then the second one takes over')
+ for(let i=0;i<30;i++)advance(1)
+ assert.equal(s.eventStorm.kind,5,'and stays')
  api.stop()
 }
 {
@@ -502,9 +516,8 @@ assert(!api.recall(),'landed craters belong to undo')
 api.dropCast(kept[0]);assert(api.active,'the clock passes to the next shot')
 advance(.1);api.dropCast(kept[1]);assert(!api.active)
 advance(5);assert.equal(craters.length,hits0+2,'nothing lands twice')
-for(let i=0;i<8;i++)assert(cast([30000+900*i,17000]))
-let full='';assert(!api.cast([39000,17000],t=>full=t));assert.match(full,/land/)
-advance(3);assert.equal(craters.length,hits0+10)
+for(let i=0;i<14;i++)assert(cast([30000+900*i,17000]),'never told to wait')
+advance(3);assert.equal(craters.length,hits0+14,'the oldest make room')
 advance(30);assert(!api.active)
 reset();api.select(0);api.pad({12:true});api.pad({13:true})
 kept.length=0;hits0=craters.length
@@ -516,10 +529,13 @@ for(let i=0;i<120;i++)advance(.25)
 assert(kept.length>2&&new Set(kept).size===1,'one undo for every burn ring')
 reset();api.select(1);hits0=craters.length;assert(cast(dry))
 advance(2.5);assert.equal(craters.length,hits0);advance(1);assert.equal(craters.length,hits0+1,'a bomb lands three seconds after the cast')
-reset();api.select(4)
-let why='';assert(!api.cast(dry,t=>why=t));assert.equal(why,api.refusal(...dry));assert.match(why,/water/)
-assert.equal(api.refusal(...sea),'')
-api.select(5);assert(cast(dry));advance(2);assert(s.eventStorm)
+// Rain, water and buildings refuse nothing.
+s.rain=1;quiet=true
+for(let k=0;k<9;k++)for(const site of [dry,sea,wood]){
+ reset();api.select(k);assert(cast(site),api.options()[k]+' starts anywhere');advance(4)
+ assert(api.active,api.options()[k]+' runs anywhere')
+}
+s.rain=0;quiet=false;reset();api.select(5);assert(cast(dry));advance(2);assert(s.eventStorm)
 assert(api.recall()&&!s.eventStorm&&!api.active,'a storm can be sent away')
 delete globalThis.godMode
-console.log('Quick casts, overlapping bursts, recall, grouped undo and site refusals passed')
+console.log('Quick casts, overlapping bursts, recall, grouped undo and starting anywhere passed')
