@@ -10,6 +10,8 @@ API(greensOn) void turnOn(int value){
 }
 // In the order of `kinds` in public/plants.js. The first 24 are cropList.
 enum Kind {Sunflower=2,Carrot=3,Corn=5,Pumpkin=15,Daisy=22,Poppy=23,Rice=24,Wheat,Millet,Cabbage,Tea,Lavender,Reeds,Lily,Coral,SeaGrass=37,Clipped,Blossom};
+// The plant for each kind of field in farmland.h, wherever it grows.
+constexpr int fieldPlants[]={0,0,0,0,0,Rice,Tea,Wheat,Millet,Cabbage,Carrot,Pumpkin,Sunflower,Lavender,Corn};
 // Place from the corner of the square. `state` is the illness as a whole number
 // plus how far the plant droops. `blend` is how much of the leaves takes `tint`.
 struct Site {float x,y,z,k,turn,grown,state,tint,snow,kind,rank,blend;};
@@ -27,13 +29,12 @@ Site* put(double x,double y,double west,double south,float z,float k,float turn,
 }
 void farm(double west,double south){
  using namespace farmland;
- constexpr int kindOf[]={0,0,0,0,0,greens::Rice,greens::Tea,greens::Wheat,greens::Millet,greens::Cabbage,greens::Carrot,greens::Pumpkin,greens::Sunflower,greens::Lavender,greens::Corn};
  const float half=.5f*squares[Field];
  eachPlant(float(south+half-Y0),float(west+half-X0),half*1.415f,[&](const Stem &q){
   const double x=X0+q.v,y=Y0+q.u;
   if(x<west||y<south||x>=west+2*half||y>=south+2*half||!standing(x,y)||tracks::hit(x,y))return filled<most;
   const float snow=winterCover(x,y);
-  if(auto s=put(x,y,west,south,terrainZ(x,y)-.02f,(.86f+.28f*rand1(q.id+12))*(1-.25f*snow),TAU*rand1(q.id+1),grown(q.key),kindOf[q.kind],q.id)){
+  if(auto s=put(x,y,west,south,terrainZ(x,y)-.02f,(.86f+.28f*rand1(q.id+12))*(1-.25f*snow),TAU*rand1(q.id+1),farmland::grown(q.key),fieldPlants[q.kind],q.id)){
    s->snow=.8f*snow;
    // Every sunflower looks at the same side of the sky, give or take.
    if(q.kind==farmland::Sunflower)s->turn=PI-2.42f+.4f*(rand1(q.id+4)-.5f);
@@ -80,8 +81,9 @@ void garden(double west,double south){
   if(a[4]<0||(a[4]<.04f&&issue!=5)||a[0]<west||a[1]<south||a[0]>=west+squares[Loose]||a[1]>=south+squares[Loose])continue;
   const U id=hash(U(fl(a[0]*16))*73856093u^U(fl(a[1]*16))*19349663u);
   const float z=terrainZ(a[0],a[1]);
-  auto s=put(a[0],a[1],west,south,z+.02f,.94f+.14f*rand1(id+3),a[7]*2,issue==5?mn(.5f,a[4]):a[4],int(a[5])%24,id);
-  if(!s)return;
+  // A seed that is a field crop looks as it does in the field, a few to a bed.
+  const int species=int(a[5]);const auto form=U(species)<64?orchard::forms[species]:orchard::Form{};
+  const int kind=form.field?fieldPlants[form.field]:species%24,stems=form.field?form.stems:1;
   V tint=rgb(ills[issue]);float blend=marks[issue],droop=droops[issue];
   if(issue!=5&&climate::enabled){
    const auto c=climate::at(a[1],z,a[3]);
@@ -89,20 +91,24 @@ void garden(double west,double south){
    tint=mix(blend>0?tint:rgb(0xb89043),rgb(0xb89043),dry);tint=mix(tint,rgb(0x99b6b2),ice);
    blend=mx(blend,mx(dry,ice));
   }
-  s->tint=float(pack(tint)&0xffffff);s->blend=blend;s->state=(issue>1&&issue<5?issue:0)+mn(.96f,droop);
-  s->snow=.6f*winterCover(a[0],a[1],z);
+  const float snow=.6f*winterCover(a[0],a[1],z);
+  for(int j=0;j<stems;j++){
+   const float b=a[7]*2+j*2.4f,r=stems>2||j?.13f:0;
+   auto s=put(a[0]+r*cos1(b),a[1]+r*sin1(b),west,south,z+.02f,.94f+.14f*rand1(id+3+j),b,issue==5?mn(.5f,a[4]):a[4],kind,id+j);
+   if(!s)break;
+   s->tint=float(pack(tint)&0xffffff);s->blend=blend;s->state=(issue>1&&issue<5?issue:0)+mn(.96f,droop);s->snow=snow;
+  }
  }
 }
 // Clumps that the herd eats in the pens, from the outside in.
 void feed(double west,double south){
- constexpr int kindOf[]={0,0,0,0,0,greens::Rice,greens::Tea,greens::Wheat,greens::Millet,greens::Cabbage,greens::Carrot,greens::Pumpkin,greens::Sunflower,greens::Lavender,greens::Corn};
  for(int i=0;i<farmland::nFeed;i++){
   auto &f=farmland::feed[i];
   if(f.x<west-1||f.y<south-1||f.x>west+squares[Loose]+1||f.y>south+squares[Loose]+1||!farmland::standing(f.x,f.y))continue;
   for(int j=0;j<5;j++){
    const U id=seed(i*7+3,f.kind+j*31);const float b=j*TAU*.25f+rand1(i*5+1),r=j?.34f:0;
    const double x=f.x+r*cos1(b),y=f.y+r*sin1(b);
-   put(x,y,west,south,terrainZ(x,y)-.02f,1.05f*(.82f+.3f*rand1(id+20)),TAU*rand1(id+1),sat(f.grown*(j?1.f+.2f*(j-1):1.8f)),kindOf[f.kind],id);
+   put(x,y,west,south,terrainZ(x,y)-.02f,1.05f*(.82f+.3f*rand1(id+20)),TAU*rand1(id+1),sat(f.grown*(j?1.f+.2f*(j-1):1.8f)),fieldPlants[f.kind],id);
   }
  }
 }

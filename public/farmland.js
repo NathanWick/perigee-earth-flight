@@ -55,16 +55,9 @@ globalThis.farmland=(()=>{
  // Only gaps are remembered, never the thousands of plants that stand.
  const crops=(()=>{
   const key='perigee.farmCrops',period=30*60000,reach=2.7,feedKey=2**31,most=2048
-  const ear='<path stroke="#7d8f3a" stroke-width="3" fill="none" d="M24 46V20"/>'
-  const grain=c=>ear+'<g fill="'+c+'">'+[8,15,22].map(y=>'<ellipse cx="18" cy="'+(y+3)+'" rx="4" ry="6" transform="rotate(-24 18 '+(y+3)+')"/><ellipse cx="30" cy="'+(y+3)+'" rx="4" ry="6" transform="rotate(24 30 '+(y+3)+')"/>').join('')+'<ellipse cx="24" cy="6" rx="4" ry="6"/></g>'
-  const leaf='<path fill="#5f9a3e" d="M24 44Q4 34 8 8Q30 10 28 30Q34 16 44 16Q44 38 24 44Z"/><path stroke="#dff0b5" stroke-width="2" fill="none" d="M24 44Q22 26 12 13M25 42Q32 28 41 20"/>'
-  // Name, verb, and an icon where the garden has no seed of the same kind.
-  const kindsOf={
-   rice:['Rice','Eat',grain('#e3cf86')],tea:['Tea leaves','Brew',leaf],wheat:['Wheat','Eat',grain('#e8bd52')],millet:['Millet','Eat',grain('#b04a35')],
-   cabbage:['Cabbage','Eat','<path fill="#7fb26c" d="M4 26Q4 6 24 6T44 26Q44 44 24 44T4 26"/><path fill="#b9d992" d="M12 26Q12 14 24 14T36 26Q36 38 24 38T12 26"/><path stroke="#6d9a58" stroke-width="2" fill="none" d="M24 38V18M24 30Q16 28 14 22M24 30Q32 28 34 22"/>'],
-   carrot:['Carrot','Eat'],pumpkin:['Pumpkin','Eat'],sunflower:['Sunflower','Eat the seeds of'],
-   lavender:['Lavender','Brew','<path stroke="#7c9070" stroke-width="3" fill="none" d="M24 46V18M24 40Q14 34 13 24M24 40Q34 34 35 24"/><g fill="#9a77d3"><ellipse cx="24" cy="12" rx="5" ry="10"/><ellipse cx="12" cy="19" rx="4" ry="8"/><ellipse cx="36" cy="19" rx="4" ry="8"/></g>'],
-   corn:['Corn','Eat']}
+  // Names, verbs and pictures are in the one list of crops (crops.js).
+  const crop=field=>globalThis.harvest?.byField(field)??-1
+  const named=field=>cropList[crop(field)][0]
   let gaps=new Map(),away=new Map(),where='',basket={},loaded=false,dirty=false,savedAt=0
   let target=null,checked=-1,grownAt=-1,held='',next=0,resend=false,told=false
   const clock=()=>typeof skyTime==='undefined'?Date.now():skyTime.utc
@@ -76,7 +69,7 @@ globalThis.farmland=(()=>{
   }
   function valid(d){
    return !!d&&typeof d==='object'&&!!d.basket&&typeof d.basket==='object'&&!Array.isArray(d.basket)&&
-    Object.entries(d.basket).every(([k,n])=>Object.hasOwn(kindsOf,k)&&Number.isSafeInteger(n)&&n>=0)&&
+    Object.entries(d.basket).every(([k,n])=>crop(k)>=0&&Number.isSafeInteger(n)&&n>=0)&&
     Array.isArray(d.picked)&&d.picked.length<=2*most&&!(d.picked.length%2)&&d.picked.every(n=>Number.isSafeInteger(n)&&n>=0)
   }
   function load(){
@@ -146,7 +139,7 @@ globalThis.farmland=(()=>{
    if(!lot||!mesh?.farmAim)return false
    target=aim()
    if(!target)return false
-   const t=target,[label]=kindsOf[t.kind]
+   const t=target,label=named(t.kind)
    if(t.key<feedKey&&!mesh.farmGrown(t.key,0))return false
    open(t.key)
    if(shared()&&typeof liveWorld!=='undefined')liveWorld.post([13,t.key])
@@ -179,20 +172,19 @@ globalThis.farmland=(()=>{
   }
   globalThis.addEventListener?.('keyup',e=>{if(e.code==='KeyF'&&held==='key')held=''})
   globalThis.addEventListener?.('blur',()=>held='')
-  const art=k=>kindsOf[k][2]?'<svg viewBox="0 0 48 48">'+kindsOf[k][2]+'</svg>':globalThis.garden?.seeds?.().find(q=>q.name===kindsOf[k][0])?.art
-  function foods(){
-   if(!loaded&&mesh)load()
-   return Object.keys(kindsOf).filter(k=>basket[k]>0).map(k=>{
-    const [label,verb]=kindsOf[k]
-    return {name:label+' ×'+basket[k],art:art(k),note:verb+' '+label.toLowerCase()+' · Restores health',choose:()=>{
-     if(!(basket[k]>0))return
-     basket[k]--;dirty=true;save()
-     trail.eat();notify((verb==='Brew'?'Drank '+(k==='tea'?'fresh tea':'lavender tea'):'Ate '+label.toLowerCase())+' · '+basket[k]+' left')
-    }}
-   })
-  }
-  return {reset,load,save,tick,use,foods,feedLeft,valid,
-   get target(){return target&&{...target,name:kindsOf[target.kind][0],count:basket[target.kind]||0}},
+  globalThis.harvest?.join({
+   count(type){
+    if(!loaded&&mesh)load()
+    return basket[harvest.more(type).field]||0
+   },
+   take(type){
+    const {field}=harvest.more(type)
+    if(!(basket[field]>0))return false
+    basket[field]--;dirty=true;save();return true
+   }
+  })
+  return {reset,load,save,tick,use,feedLeft,valid,
+   get target(){return target&&{...target,name:named(target.kind),count:basket[target.kind]||0}},
    get basket(){return {...basket}},get gaps(){return list().size}}
  })()
  const at=(u,v)=>[lot.x+v,lot.y+u]
@@ -228,7 +220,7 @@ globalThis.farmland=(()=>{
   }
   // Garden beds, vehicles, dropped goods and staying pets sit on the old ground.
   const run=row?.runtime
-  const things=[...run?.garden?.plots||[]]
+  const things=[...run?.garden?.plots||[],...run?.garden?.more?.plots||[]]
   if(typeof HOME_LAT==='number')for(const v of run?.vehicles||[])
    things.push({x:(v[2]-HOME_LON)*R*Math.cos(HOME_LAT),y:(v[1]-HOME_LAT)*R})
   return !things.some(t=>t&&near(t.x,t.y))
@@ -265,7 +257,7 @@ globalThis.farmland=(()=>{
   function member(a,b,w,t,side,color,style){
    if(!m.groundsMember(site,...a,...b,w,t,...side,color,style))throw Error('Invalid farm section '+[a,b])
   }
-  const group=()=>{const id=m.groundsGroup?.();built.push(id);return id},end=()=>m.groundsEndGroup?.()
+  const group=kind=>{const id=m.groundsGroup?.(globalThis.kinds?.list[kind]?.building||0);built.push(id);return id},end=()=>m.groundsEndGroup?.()
   // A frame puts x along the front, y into the building, on one level.
   // An unturned building has its back to the east.
   function frame(u,v,turn=0,base=ground(u,v)){
@@ -309,7 +301,7 @@ globalThis.farmland=(()=>{
    }
   }
   function house(u,v,turn,w=10.6,d=7.2,salt=1){
-   group();const f=frame(u,v,turn),{box,pole,beam,plank}=f,floor=.46,top=2.95
+   group('cabin');const f=frame(u,v,turn),{box,pole,beam,plank}=f,floor=.46,top=2.95
    for(let i=0;i<=4;i++)for(const y of [-d/2-1.35,-d/2,d/2])box((i/4-.5)*w,y,.1,.52,.52,.36,stone)
    box(0,0,floor-.09,w,d,.18,0xa9814f);box(0,-d/2-.75,floor-.13,w,1.5,.14,pale)
    box(0,-d/2-1.9,.13,2.2,.9,.26,stone);box(-w/2+1.5,-d/2-1.8,.1,1.3,.6,.2,0x6e7a58)
@@ -325,7 +317,12 @@ globalThis.farmland=(()=>{
    for(let i=0;i<4;i++){
     const x=(i-1.5)*bay
     box(x,d/2,z,bay-.2,.13,h,plaster);box(x,d/2+.08,floor+.42,bay-.2,.05,.8,0x7a5a37)
-    if(i===1)continue
+    // The one to the hall slides along in front of the next.
+    if(i===1){
+     const [u0,v0]=at(u,v),c=[0,1,0,-1][turn],q=[-1,0,1,0][turn]
+     if(m.groundsDoor&&!m.groundsDoor(site,u0+x*c+d/2*q,v0+x*q-d/2*c,ground(u,v)+floor,c,q,bay/2-.12,h-.14,1,1,1,1,paper))throw Error('Invalid farmhouse door')
+     continue
+    }
     box(x,-d/2,z,bay-.22,.09,h-.12,paper)
     for(let j=1;j<4;j++)box(x+(j/4-.5)*bay,-d/2-.055,z,.045,.05,h-.14,oak,furniture)
     for(let j=1;j<4;j++)box(x,-d/2-.06,floor+j*h/4,bay-.2,.05,.045,oak,furniture)
@@ -359,7 +356,7 @@ globalThis.farmland=(()=>{
   }
   // Grain is kept off the damp ground. The wide discs stop mice climbing.
   function granary(u,v,turn,salt){
-   group();const f=frame(u,v,turn),{box,pole,beam}=f
+   group('cabin');const f=frame(u,v,turn),{box,pole,beam}=f
    for(const a of signs)for(const b of signs){
     box(a*1.3,b*1.1,.05,.6,.6,.24,stone);pole(a*1.3,b*1.1,0,1.75,.15,log)
     pole(a*1.3,b*1.1,1.56,.1,.42,0x8a8776)
@@ -375,7 +372,7 @@ globalThis.farmland=(()=>{
    roof(f,3.3,3.1,4.15,2.05,.62,salt);end()
   }
   function barn(u,v,turn){
-   group();const f=frame(u,v,turn),{box,pole,beam,plank,pitch}=f,w=15,d=8.6,h=3.7
+   group('cabin');const f=frame(u,v,turn),{box,pole,beam,plank,pitch}=f,w=15,d=8.6,h=3.7
    for(let i=0;i<=4;i++)for(const y of [-d/2,0,d/2]){
     const x=(i/4-.5)*w
     if(y||i===0||i===4||i===2)pole(x,y,-.1,y?h:h+2.6,.18,log)
@@ -404,7 +401,7 @@ globalThis.farmland=(()=>{
    box(1.3,-6.6,1.05,1.7,.95,.42,straw,furniture);end()
   }
   function mill(u,v,turn){
-   group();const f=frame(u,v,turn),{box,pole,beam}=f,w=5.6,d=5,h=3.1
+   group('cabin');const f=frame(u,v,turn),{box,pole,beam}=f,w=5.6,d=5,h=3.1
    for(const s of signs)for(let i=0;i<8;i++){box(0,s*d/2,.25+i*.38,w,.11,.35,i%2?oak:0x684a2d);if(s>0||i>5)box(s*w/2,0,.25+i*.38,.11,d,.35,i%2?0x684a2d:oak);else for(const q of signs)box(s*w/2,q*1.65,.25+i*.38,.11,1.7,.35,i%2?0x684a2d:oak)}
    for(const a of signs)for(const b of signs)pole(a*w/2,b*d/2,-.4,h+.6,.17,log)
    box(0,0,.05,w,d,.12,pale);pole(.6,0,.1,.42,.75,0x8f8d80);pole(.6,0,.53,.24,.62,0xa3a091);pole(.6,0,.7,2.3,.08,log,furniture)
@@ -424,7 +421,7 @@ globalThis.farmland=(()=>{
    end()
   }
   function tower(u,v,salt){
-   group();const f=frame(u,v,0),{box,beam}=f,top=6.4
+   group('cabin');const f=frame(u,v,0),{box,beam}=f,top=6.4
    for(const a of signs)for(const b of signs)beam([a*1.75,b*1.75,-.3],[a*1.15,b*1.15,top+2.5],.17,log)
    for(const s of signs)for(const z of [1.2,3.6]){const q=1.72-z*.09;beam([-q,s*q,z],[q-.1,s*(q-.12),z+2.1],.075,oak);beam([s*q,q,z],[s*(q-.12),-q+.1,z+2.1],.075,oak)}
    box(0,0,top,3.3,3.3,.16,pale)
@@ -666,7 +663,7 @@ globalThis.farmland=(()=>{
  }
  return {lots,plots,pens,ducks,half,length,kinds,choose,vacant,touches,inRoom,build,populate,name,
   graze:(x,y)=>!!lot&&!!mesh?.farmBite?.(x,y,.9),
-  tick:crops.tick,use:crops.use,foods:crops.foods,save:crops.save,load:crops.load,valid:crops.valid,
+  tick:crops.tick,use:crops.use,kindOf:name=>kind[name]??0,save:crops.save,load:crops.load,valid:crops.valid,
   get target(){return crops.target},get basket(){return crops.basket},get gaps(){return crops.gaps},
   get places(){return places},get lot(){return lot},get site(){return site},structures:()=>built}
 })()

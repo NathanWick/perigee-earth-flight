@@ -162,6 +162,20 @@ template<typename Test> bool visit(float x,float y,float reach,Test test){
   if(auto p=at(i,j))if(test(p->tree,p->id))return true;
  return false;
 }
+// Every tree that stands within reach, wherever it comes from: planted one by
+// one, on the old 19 m grid, planted by a town, on a street, or wild. Calls
+// test(tree, id) until it returns true. Trees slightly out of reach can be
+// among them. Ones that a building or the player has displaced are not.
+template<typename Test> bool every(float x,float y,float reach,Test test){
+ if(planted([&](Fir t,U id,int){
+  return ab(t.x-x)<=reach&&ab(t.y-y)<=reach&&!blocked(t)&&test(t,id);
+ }))return true;
+ for(int j=fl((y-reach)/19);j<=fl((y+reach)/19);j++)
+ for(int i=fl((x-reach)/19);i<=fl((x+reach)/19);i++){
+  Fir t;if(firAt(i,j,t)&&test(t,seed(i,j)))return true;
+ }
+ return visit(x,y,reach,test);
+}
 void draw(int allowance);
 void floor();
 }

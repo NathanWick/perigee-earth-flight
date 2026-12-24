@@ -196,7 +196,7 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals,standing){
   for(let j=Math.floor((y-r)/10);j<=Math.floor((y+r)/10);j++){
    const key=i+','+j
    if(!cells.has(key)){
-    const ptr=m.contactSites(10*i+5,10*j+5,holiday())
+    const ptr=m.contactSites(10*i+5,10*j+5)
     const v=new Float32Array(m.memory.buffer,ptr),found=new Map()
     for(let k=1;k<=v[0]*8;k+=8){
      const u=v[k+3],w=v[k+4]

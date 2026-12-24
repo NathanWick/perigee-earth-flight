@@ -30,11 +30,7 @@ Branch& branch(float x,float y,U id){
   b={id,tree,u,v,z,T};best=d;
   return false;
  };
- for(auto tree:trees)consider(tree);
- for(int j=fl((y-64)/19);j<=fl((y+64)/19);j++)for(int i=fl((x-64)/19);i<=fl((x+64)/19);i++){
-  Fir p;if(firAt(i,j,p))consider(p);
- }
- woodland::visit(x,y,mn(48,root(best)),[&](Fir p,U){return consider(p);});
+ woodland::every(x,y,64,[&](Fir p,U){return consider(p);});
  return b;
 }
 

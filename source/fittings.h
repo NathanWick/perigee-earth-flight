@@ -14,19 +14,11 @@ struct Group {
  V lo,hi;
  bool crowded,away;
 };
-struct Door {
- int group,leaf[2];
- V at;            // middle of the threshold
- float half,tall;
- U paint;
- int state;       // contact: 0 shut, 1 open to the north, -1 to the south
- float swing;     // picture: the same, with every angle between
-};
-constexpr int groupLimit=640,doorLimit=24,lanternLimit=24;
-Group groups[groupLimit];Door doors[doorLimit];
+constexpr int groupLimit=640,lanternLimit=24;
+Group groups[groupLimit];
 struct Lantern {V p;int group;} lanterns[lanternLimit];
 int size,doorCount,lanternCount;
-void clear(){size=doorCount=lanternCount=0;}
+void clear(){size=doorCount=lanternCount=0;for(int i=0;i<doors::village;i++)doors::list[i]={};}
 constexpr U iron=0x2b2f36,straw=0xe9dfc6,brass=0xd9a441;
 
 // The nearest member of the village whose surface comes within `slack` of p.
@@ -235,14 +227,14 @@ void gable(float x,float y,float w,float top,float peak,float rise){
   beam({x+s*(w+.12f),y,peak+rise*.88f/(w+1)-.26f},{x,y,peak+rise-.26f},.17f,oak);
 }
 void hang(const House &a,float z){
- if(doorCount>=doorLimit)return;
+ if(doorCount>=doors::village)return;
  const float half=1,tall=2.4f;
- auto &d=doors[doorCount];
+ auto &d=doors::list[doorCount];
  {
   Piece g;
   for(int s=-1;s<=1;s+=2)g.on({a.x+1.23f*s,a.y,z+1.5f});
   g.on({a.x,a.y,z+3.32f});
-  d={size,{},{a.x,a.y,z},half,tall,a.paint,0,0};
+  d={{},{a.x,a.y,z},east,half,tall,a.paint,2,0,false,0,0};
   for(int s=-1;s<=1;s+=2)box({a.x+s*(half+.09f),a.y,z+1.57f},.18f,.3f,3.14f,cedar);
   box({a.x,a.y,z+tall+.07f},2*half,.24f,.12f,cedar);
   box({a.x,a.y,z+3.1f},2*half,.24f,.12f,cedar);
@@ -251,22 +243,11 @@ void hang(const House &a,float z){
   // Contact is thicker than the picture, so the eye never meets the wood.
   for(int k=0;k<2;k++){
    float s=k?1:-1;
-   d.leaf[k]=add({a.x+s*half,a.y,z+tall*.5f+.01f},{a.x+s*.004f,a.y,z+tall*.5f+.01f},tall*.5f-.02f,.16f,up,cedar,a.paint,6,1.6f);
+   int leaf=add({a.x+s*half,a.y,z+tall*.5f+.01f},{a.x+s*.004f,a.y,z+tall*.5f+.01f},tall*.5f-.02f,.16f,up,cedar,a.paint,6,1.6f);
+   d.leaf[k]=leaf<0?nullptr:parts+leaf;
   }
  }
  ++doorCount;
-}
-// Turn the contact of both leaves. They swing on the outer edges.
-void pose(Door &d,int state){
- d.state=state;
- for(int k=0;k<2;k++){
-  auto &q=parts[d.leaf[k]];
-  float s=k?1:-1;
-  V hinge={d.at.x+s*d.half,d.at.y,d.at.z+d.tall*.5f+.01f};
-  V dir=state?north*float(state):east*-s;
-  q.a=hinge;q.b=hinge+dir*(d.half-.004f);q.axis=dir;q.side=up;q.normal=cross(dir,up);
-  q.center=(q.a+q.b)*.5f;
- }
 }
 void house(const House &a,int n){
  const float D=a.depth,z=a.levels==2?1:.35f,top=z+(a.levels-1)*5+4.55f,peak=z+(a.levels==2?9.6f:4.6f),rise=.75f*a.w;
@@ -388,20 +369,11 @@ void furnish(){
 }
 float sheet[10];
 API(villageDoors) int villageDoors(){return doorCount;}
-// Middle of the threshold, half width, height, state, swing, standing.
-API(villageDoor) float *villageDoor(int i){
- if(U(i)>=U(doorCount))return nullptr;
- auto &d=doors[i];
- sheet[0]=d.at.x;sheet[1]=d.at.y;sheet[2]=d.at.z;sheet[3]=d.half;sheet[4]=d.tall;sheet[5]=float(d.state);sheet[6]=d.swing;
- sheet[7]=!parts[d.leaf[0]].lost();
- return sheet;
-}
 API(villageLanterns) int villageLanterns(){return lanternCount;}
 API(villageLantern) float *villageLantern(int i){
  if(U(i)>=U(lanternCount)||parts[groups[lanterns[i].group].first].lost())return nullptr;
  sheet[0]=lanterns[i].p.x;sheet[1]=lanterns[i].p.y;sheet[2]=lanterns[i].p.z;return sheet;
 }
-API(turnDoor) void turnDoor(int i,int state){if(U(i)<U(doorCount))pose(doors[i],state);}
 API(fittingGroups) int fittingGroups(){return size;}
 // Bounds, then the first member and the one past the last.
 API(fittingGroup) float *fittingGroup(int i){

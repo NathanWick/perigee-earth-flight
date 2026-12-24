@@ -7,7 +7,7 @@ import {m,cityFixture} from './city-fixture.mjs'
 const lib=cityFixture(),city=lib.civic.city,noon=Date.UTC(2026,11,24,12,20)
 let utc=noon,speed=1
 globalThis.metro=city;globalThis.skyTime={get utc(){return utc},get speed(){return speed}}
-globalThis.characters={ordinary:{health:100},outfit:()=>1};globalThis.motorcar={styles:['sedan','hatchback','coupe','wagon','city car','SUV','pickup','van']}
+globalThis.characters={ordinary:{health:100},outfit:()=>1};globalThis.eval(read('public/motorcar.js','utf8'))
 globalThis.eval(read('public/bodies.js','utf8')+';globalThis.physicalBodies=physicalBodies')
 globalThis.eval(read('public/kinds.js','utf8')+read('public/things.js','utf8'));globalThis.eval(read('public/routines.js','utf8'))
 const r=globalThis.routines,mid=[city.west+city.span[0]/2,city.south+city.span[1]/2],[px,py]=city.pitch

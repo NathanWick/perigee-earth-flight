@@ -43,13 +43,20 @@ its own starts with the last choice. The shared world never takes a player's sky
 
 - `Build` in `source/titan-forms.h` is one row of measurements per Titan: legs, arms, chest, head and the line of its back. Legs, solid shapes and the climbing route all read that row. A new Titan is a new row plus its drawing function. Bellwether is its own design (belfry head, copper shoulder bells, bell in the chest). Keep it that way.
 - A step is 539 m and takes about 5.3 s, at the same speed over the ground as before. `gaitOf` in `public/giants.js` fills ten numbers a frame: weight shift, chest and hip roll and turn, step, gaze and lift. `Torso` in `source/titan-body.h` applies them while drawing, and `twist` in giants.js repeats the same sum for the page. Change both together.
-- `watch()` turns the head slowly toward a player close by.
+- `watch()` turns the head slowly toward a player close by. On an errand it looks its target, a player or another Titan, in the eye.
 - The way up is `titanRoute` (25 points: heel, calf, thigh, back, crown). The page reads it through `m.routeInput()`, so what you climb is what is drawn. `ledge(kind)` is how far a climber keeps from the bare limb. A climb starts looking sideways, with the leg on one hand and the country on the other.
-- `source/titan-hand.h` is one hand for all four: a palm, four fingers and a thumb of three bones each. `handOf` sets the pose (hanging, holding a rock, throwing), `openArm` turns the right one into the level palm you ride in, `drawHand` dresses the bones by `Make` (CLIFF, PAW, TOWER, FOUNDRY). `landing` is the floor of the open palm: it is exactly the plane that `handPose` in giants.js walks, so nothing else of the hand or arm may rise above it.
-- A thrown rock leaves the hand at (203, 248, 1017). giants.js starts its flight there, on every computer. Move both or neither.
+- `source/titan-hand.h` is one hand for all four: a palm, four fingers and a thumb of three bones each. `handOf` sets the pose (hanging, a fist, flat on the ground), `openArm` turns the right one into the level palm you ride in, `drawHand` dresses the bones by `Make` (CLIFF, PAW, TOWER, FOUNDRY). `landing` is the floor of the open palm: it is exactly the plane that `handPose` in giants.js walks, so nothing else of the hand or arm may rise above it.
 - Each Titan's arm is its own step (`auto arm`), drawn on the shoulder or, once broken off, where it lies. A fallen arm keeps the gait it broke off in (`gait` in `shed`), or it would jump.
 - `Growth` puts pines or hanging hair on a skin. It is left out on the plain renderer and far away.
 - Speed close up, in the cloud: `KIND=0 node source/bench-giants.mjs`. Rerun `source/test-solids.mjs` when a limb changes.
+
+## Titans · looking, striking and fighting
+
+- They throw nothing. `minds` in `public/giants.js` decides what one wants: come over and look (`look`), come for whoever shot it (`hunt`), strike (`hammer`, `both`, `sweep`, `stomp`, or `swat` at a ship), or settle it with another Titan (`duel`). Lightning from the head is only the answer to a shot from more than a kilometre, or from a ship. Bellwether (`gentle`) never strikes a player, but holds its own in a duel.
+- Every wish is one shared event, `[14, titan, want, x, y, z, other]`, posted by the player it is about. In a duel z is the seed and `other` the second Titan. Everything after that follows from the event, so nothing else is sent. `worker/session.js` checks its shape. A new wish goes at the end of `WANTS`, with the range there.
+- An errand (`setOff`, `homeward`) leaves the route in whole strides, stands, and walks back onto it. The lost time heals over nine minutes or more, so somebody who joins later sees the Titan in the same place. Ask `whereabouts` where a Titan is, never `point` alone.
+- The moves live in `public/titan-moves.js`: when each lands and ends (`kinds`), and what the body does (`act`). A move sets bend, drop, twist, jaw and a place for each wrist, and `reachOf` in titan-forms.h bends the arm to it. `turned` and `carry` exist there and in titan-body.h: change both together. They are slow on purpose (`slow`), or the size is lost.
+- A strike aims at where you stood when it began, with a ring on the ground, and must be possible to run from. test-giants.mjs walks all of it: each blow hits whoever stays and misses whoever runs, no foot jumps, and a late visitor sees the same duel.
 
 ## Rocks on the graphics card
 
@@ -855,7 +862,7 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 
 ## Build 235
 
-- `source/trolls.h` draws the village residents and sentinels as masked trolls, after the staff bearer in the Cinema short. It takes the same `Look`, joints, gestures and trail state as `resident()`, which still draws the people. Settings > Village switches between them (`villageTrolls` in the engine, `nmc.villageTrolls` on the device, trolls by default). The trolls are an experiment: to remove them, delete the header, the branch in `resident()` and `showFolk()` in `trail.js`.
+- `source/trolls.h` draws the village residents and sentinels as masked trolls, after the staff bearer in the Cinema short. It takes the same `Look`, joints, gestures and trail state as `resident()`, which still draws the people. Settings > Village switches between them (`villageTrolls` in the engine, `nmc.villageTrolls` on the device, people by default). The trolls are an experiment: to remove them, delete the header, the branch in `resident()` and `showFolk()` in `trail.js`.
 - `source/people.h` holds the looks: `Look`, the crew (`crew`, rig style 11), worn looks (`disguise`) and `regard()` for the gaze. Bodies are in `source/person.h`, see "People on one body". `closeUp()` sets where the finest level stops, sooner in a crowd or on low detail. `faceOf` in `session.js` picks a crew face from the player's name. Run `node source/test-people.mjs`.
 
 ## Build 234

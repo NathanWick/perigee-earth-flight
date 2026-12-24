@@ -801,7 +801,8 @@ const fieldcraft=(()=>{
    const k=kinds.list[site.rock?'rock':'bush'],now=things.wear(site.key,by,k.material,k.thick)
    if(now.broke)clearSite(site);else if(!quiet)more(name,now)
   },
-  timber({wood,thick,name},by,quiet){
+  timber({wood,thick,name,point,dir},by,quiet){
+   if(wood.stock&&globalThis.collapse?.jolt?.(point,dir,by)){things.worn.delete('wood'+wood.key);return}
    const now=things.wear('wood'+wood.key,by,'wood',thick)
    if(!now.broke){if(!quiet)more(name,now);return}
    // The same edit as the Arc beam's, so it undoes like one.
@@ -1319,7 +1320,7 @@ const fieldcraft=(()=>{
   const saved=Array.from(c.slice(162,169));let t
   for(const turn of [0,1.6,-1.6,3.1]){
    const a=dir+turn,x=o.x-1.4*Math.cos(a),y=o.y-1.4*Math.sin(a)
-   if(m.findTree(x,y,Math.atan2(o.x-x,o.y-y),o.z,+festive)&&point(c[162],c[163])===key){
+   if(m.findTree(x,y,Math.atan2(o.x-x,o.y-y),o.z)&&point(c[162],c[163])===key){
     t={key,x:c[162],y:c[163],h:c[164],lo:c[165],hi:c[166]};break
    }
   }
@@ -5783,7 +5784,7 @@ const fieldcraft=(()=>{
  }
  // The trunks and stumps about the player, with their outlines.
  function woodNear(x,y,floor=c[21]){
-  const v=new Float32Array(m.memory.buffer,m.woodNear(x,y,floor,+festive),769),list=[]
+  const v=new Float32Array(m.memory.buffer,m.woodNear(x,y,floor),769),list=[]
   for(let k=0;k<v[0];k++){
    const [stump,a,b,z,h,lo,hi,ax,ay,ar,bx,by,br,top,need,hits]=v.subarray(1+16*k,17+16*k)
    const d=Math.hypot(a-Math.fround(x),b-Math.fround(y)),key=point(a,b)
@@ -6041,7 +6042,7 @@ const fieldcraft=(()=>{
   for(const [e,n] of [[0,0],[.75,0],[-.75,0],[0,.75],[0,-.75]]){
    if(Math.abs(m.elevation(u+e,v+n)-z)>.42||m.ceiling(u+e,v+n,z)<9999)return
   }
-  if(m.findTree(u,v,s.yaw,z,+festive)&&c[168]<1.45)return
+  if(m.findTree(u,v,s.yaw,z)&&c[168]<1.45)return
   spot=[u,v,z]
  }
  function build(){
@@ -6199,10 +6200,8 @@ const fieldcraft=(()=>{
   }
   if(globalThis.gear)items.push(globalThis.panelDial?.gear()||{name:'Equipment',icon:'shield',note:'View and equip',choose:()=>globalThis.gear.open()})
   if(!scope()&&globalThis.garden?.seedMenu)items.push(garden.seedMenu(close))
-  const food=globalThis.garden?.food?.(),farm=globalThis.farmland?.foods?.()||[]
-  if(farm.length)items.push({name:'Harvest',art:farm[0].art,note:farm.length+(farm.length===1?' crop':' crops')+' to eat or brew',
-   children:[...food?[{...food,name:'From your garden'}]:[],...farm]})
-  else if(food)items.push(food)
+  const food=globalThis.harvest?.foods()||[]
+  if(food.length)items.push({name:'Harvest',art:food[0].art,note:food.length+(food.length===1?' crop':' crops')+' to eat or brew',children:food})
   if(requested?.gem!=null){
    itemDial.show({title:'Gems',items:items[2].children,at:requested.gem,exit:()=>packDial()})
    return
@@ -6573,7 +6572,7 @@ const fieldcraft=(()=>{
   if(remote)remoteCache={x,y,rev,time:s.time,list}
   else beamCache={x,y,rev,time:s.time,list}
   if(m.beamNear){
-   const v=new Float32Array(m.memory.buffer,m.beamNear(x,y,+festive),1+768*8)
+   const v=new Float32Array(m.memory.buffer,m.beamNear(x,y),1+768*8)
    for(let k=0;k<v[0];k++){
     const n=1+8*k,type=v[n],a=v[n+3],b=v[n+4],z=v[n+5],h=v[n+6],r=v[n+7]
     const ids=[v[n+1],v[n+2]],data=type<2?[2]:[7,type%2]
@@ -7564,7 +7563,7 @@ const fieldcraft=(()=>{
   for(let i=0;i<6;i++){
    const angle=now*2.14+i*2.4,r=(i+1)*2.1
    const a=x+r*Math.cos(angle),b=y+r*Math.sin(angle)
-   if(!m.findTree(a,b,angle,m.terrainLevel(a,b),0))continue
+   if(!m.findTree(a,b,angle,m.terrainLevel(a,b)))continue
    const [u,v,h,lo,hi]=c.slice(162,167),air=alpine.flow(u,v,m.terrainLevel(u,v),{dry:true})?.air
    if(!air||h<2||m.logBark(u,v,h,lo,hi)===0||Math.hypot(u-x,v-y)>15)continue
    const key=point(u,v)
@@ -7605,7 +7604,7 @@ const fieldcraft=(()=>{
   if(i<0)return
   const [t]=snapping.splice(i,1)
   const a=t.x-Math.sin(t.angle),b=t.y-Math.cos(t.angle)
-  if(!m.findTree(a,b,t.angle,m.terrainLevel(t.x,t.y),0))return
+  if(!m.findTree(a,b,t.angle,m.terrainLevel(t.x,t.y)))return
   const [u,w,h,lo,hi]=c.slice(162,167),key=point(u,w)
   if(Math.hypot(u-t.x,w-t.y)>.5||fallen.has(key)||key===action?.key||key===tree?.key||m.logBark(u,w,h,lo,hi)===0)return
   if(!fellWhole({x:u,y:w,key,h,lo,hi,angle:t.angle},.25+.5*Math.random(),undefined,now))return snapping.length=0

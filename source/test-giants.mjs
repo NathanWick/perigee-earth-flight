@@ -5,24 +5,29 @@ m.prepare();m.bake();m.seedVillage()
 const c=new Float32Array(m.memory.buffer,m.config(),256)
 const stub=()=>({append(){},classList:{toggle(){},remove(){},add(){}},querySelector:()=>stub(),setAttribute(){},addEventListener(){}})
 const el={},$=id=>el[id]??=stub()
-const code=['physics','universe','mirror','helios','session','kinds','things','giants'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
- .replace('return {frame,draw,attach,hide,equip','return {actors,actor,hobble,pose,point,distance,populate,wildCell,tread,near:()=>near,rocks,frame,draw,attach,hide,equip')
+const code=['physics','universe','mirror','helios','session','kinds','things','titan-moves','giants'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+ .replace('return {frame,draw,attach,hide,equip','return {actors,actor,hobble,pose,point,distance,populate,wildCell,tread,near:()=>near,whereabouts,busy,steady,halting,blasts:()=>blasts,frame,draw,attach,hide,equip')
 Function('m','c','$','document','window','assert','performance','const handlers={};'+code+`
 const ambientLoad={level:0}
 let alpine,flightDeck,firstPerson=true,s=home(),room='',pilotId='test',panel='',paused=false,joined=false,audio=false,forge={enabled:false,active:()=>false},hurt=0,keys,drag,joyX,joyY
-const keygen=()=>'',trail={rifle:true,blast(v){hurt+=v}},notify=()=>{},W=680,H=410,waitForMaps=()=>false,openPanel=()=>{}
+const keygen=()=>'',trail={rifle:true,blast(v,name){hurt+=v;blows.push(name)}},notify=()=>{},W=680,H=410,waitForMaps=()=>false,openPanel=()=>{}
 const [lo,la]=[s.lon,s.lat]
 const skyTime={available:true,frame(q){return {sun:[Math.cos(lo),Math.sin(lo),0],days:0,toSky:x=>x}}}
 liveWorld.attach(m)
 giants.attach(m,c)
 let x=0,y=0
 c[20]=c[128]=c[170]=c[174]=1;c[173]=.44;c[177]=.6;c[178]=.8
+const blows=[],posts=[],send=liveWorld.post
+liveWorld.post=a=>{posts.push([s.time,...a]);return send(a)}
+// Left alone it neither comes over to look nor picks a fight.
+const calm=o=>{o.met=o.fought=1e9;return o}
+let drawn=true
 function frame(t,hw=1){
  s.time=t;const p=view(s)
  c.set([x,y,1.72,t,0,0,s.scoped?.205:1.235,...p.basis.flat(),0])
  c[21]=m.terrainLevel(x,y)
  giants.frame(p,x,y)
- m.render(W,H,hw,0)
+ if(drawn)m.render(W,H,hw,0)
 }
 function aim(i,t,offset=0,hw=1){
  frame(t,hw)
@@ -33,7 +38,7 @@ function aim(i,t,offset=0,hw=1){
  return m.scopePick()
 }
 frame(1);assert.equal(giants.near().length,0)
-giants.actor(1,[-1550,2400,1.12,-.44,0,0]);giants.actor(2,[1480,2230,1.06,-2.85,1,0])
+calm(giants.actor(1,[-1550,2400,1.12,-.44,0,0]));calm(giants.actor(2,[1480,2230,1.06,-2.85,1,0]))
 frame(1)
 giants.zoom(true,'pad');giants.zoom(true,'pad')
 assert(s.scoped,'holding LT must never toggle off')
@@ -51,9 +56,12 @@ for(const hw of [0,1])for(const id of [1,2]){
 assert(aim(1,3,-280)<0)
 giants.fire()
 assert.equal(giants.actors.get(1).hp,4)
-const rock=giants.rocks[0],site=rock.end.slice()
-frame(6);assert(c[253]>0)
-x=70;frame(rock.impact+.13);assert.equal(hurt,0);assert.deepEqual(rock.end,site);x=0
+// Its head answers from afar with lightning at the place it was shot from.
+// Whoever moves on in time is not hit.
+const bolt=giants.blasts().at(-1),site=bolt.end.slice()
+for(let t=3.1;t<6;t+=.1)frame(t)
+assert(c[253]>0);x=130;for(let t=6;t<7.2;t+=.1)frame(t)
+assert.equal(hurt,0);assert.deepEqual(bolt.end,site);assert(bolt.done);x=0
 for(let i=0;i<4;i++){
  // Faster orbits change the angle of the armor and the jump window.
  // Reacquire a clear shot rather than firing through an occluding plate.
@@ -62,7 +70,7 @@ for(let i=0;i<4;i++){
  assert(aim(1,t)>0,'jewel occluded '+i)
  giants.fire();giants.fire()
  assert.equal(giants.actors.get(1).hp,3-i)
- if(!i){frame(giants.rocks.at(-1).impact+.08);assert(hurt>0)}
+ if(!i){for(let u=.1;u<5;u+=.1)frame(t+u);assert.deepEqual(blows,['Lightning']);assert(posts.some(a=>a[1]===14&&a[3]===1),'it comes for whoever shot it')}
 }
 const down=s.time;frame(down+8);assert(giants.near().some(o=>o.id===1),'a guardian takes many seconds to come down')
 frame(down+14)
@@ -170,9 +178,18 @@ giants.actors.clear();giants.summon(1);frame(441)
 const foe=giants.near()[0]
 liveWorld.post([0,foe.id,4,...alpine.local(s),alpine.height(s)+s.h+1.81,.1])
 assert.equal(foe.hp,3)
-frame(445);frame(giants.rocks.at(-1).impact+.05)
-assert.deepEqual(hits,['LIGHTNING','BOULDER'])
-console.log('Both retaliation types reached the stationary ship damage handler')
+for(let t=441.1;t<446;t+=.1)frame(t)
+assert.deepEqual(hits,['LIGHTNING'])
+// A ship within its arms is swatted, unless it flies off in time.
+for(const stay of [true,false]){
+ hits.length=0;const at=[foe.x+300*Math.cos(foe.yaw),foe.y+300*Math.sin(foe.yaw)]
+ setGeo(s,HOME_LAT+at[1]/R,HOME_LON+at[0]/(R*Math.cos(HOME_LAT)),0,600);[x,y]=at
+ foe.moves.length=0;const t=s.time;liveWorld.post([14,foe.id,6,...at,m.terrainLevel(...at)+600,0])
+ assert.equal(foe.moves.at(-1).kind,'swat')
+ for(let u=.05;u<7;u+=.05){if(!stay&&u>1)setGeo(s,s.lat,s.lon,0,1500);frame(t+u)}
+ assert.deepEqual(hits.filter(n=>n!=='LIGHTNING'),stay?['TITAN HAND']:[])
+}
+console.log('Lightning and a swat reached the stationary ship, and a ship that climbs away is spared')
 giants.actors.clear()
 for(let k=0;k<3;k++){
  const o=giants.actor(84+k,[0,0,1,0,k,500])
@@ -222,12 +239,12 @@ for(const altitude of [2500,3601,6500,8700,10100]){
 // trees, and it stands on the ground instead of in it.
 giants.actors.clear()
 {
- s=home();const start=1700,before=hurt,shots=giants.rocks.length
+ s=home();const start=1700,before=hurt,shots=giants.blasts().length
  x=y=0;giants.actor(3,[0,2300,1,-Math.PI/2,3,start])
  let t=start+12;while(t<start+90&&aim(3,t)<=0)t+=.5
  assert(aim(3,t)>0,'its jewel can be shot');giants.fire()
  assert.equal(giants.actors.get(3).hp,3);for(let i=1;i<9;i++)frame(t+i*2)
- assert.equal(hurt,before);assert(giants.rocks.length<=shots,'it throws nothing back')
+ assert.equal(hurt,before);assert(giants.blasts().length<=shots,'no lightning');assert(!posts.some(a=>a[1]===14&&a[2]===3&&a[3]>0),'it does not come after anybody')
  giants.actors.clear()
  const ring=Array.from({length:40},(_,i)=>[90*Math.cos(i*Math.PI/20),90*Math.sin(i*Math.PI/20)])
  giants.lodge(77,[0,0,.03,0,3,-1,ring])
@@ -240,7 +257,86 @@ giants.actors.clear()
  giants.lodge(77,null)
  console.log('Bellwether passed at both sizes')
 }
-giants.actors.clear()
+// --- Close quarters: it walks over, bows and looks, strikes, and two fight ---
+// A clock that ran backward would start the world afresh, so each scene has its own time.
+let era=1000
+drawn=false
+const restart=()=>{era+=1000;giants.actors.clear();giants.blasts().length=0;blows.length=posts.length=0;hurt=0;x=y=0;s=home()}
+// Every frame of it: feet and body never jump, and nobody is pulled along.
+function observe(from,to,each=()=>{}){
+ const old=new Map(),dt=1/20
+ for(let t=from;t<=to;t+=dt){
+  frame(t);each(t)
+  for(const o of giants.near()){
+   const cs=Math.cos(o.yaw),sn=Math.sin(o.yaw),f=o.rig.feet
+   const now=[[o.x,o.y,o.z],...[0,1].map(i=>[o.x+o.k*(f[2*i]*cs-f[2*i+1]*sn),o.y+o.k*(f[2*i]*sn+f[2*i+1]*cs),o.z+o.k*o.row[14+i]])],was=old.get(o)
+   if(was&&!o.air)now.forEach((p,i)=>assert(Math.hypot(...p.map((v,j)=>v-was[i][j]))/dt<(i?700:400),'jump of '+(i?'a foot':'the body')+' at '+t.toFixed(2)))
+   assert([...o.row,...o.rig.gait,...o.eye].every(Number.isFinite));old.set(o,now)
+  }
+ }
+}
+const angle=v=>Math.abs(Math.atan2(Math.sin(v),Math.cos(v)))
+for(const kind of [0,1,2,3]){
+ restart();const o=giants.actor(1,[-600,1500,1.04,-1.2,kind,era]);let low=Infinity,seen=0
+ observe(era+.1,era+75,t=>{
+  const w=giants.whereabouts(o,t)
+  if(w.standing&&o.posture.bend>1){low=Math.min(low,o.eye[2]-c[21]);seen=Math.max(seen,t);assert(angle(Math.atan2(y-o.y,x-o.x)-o.yaw)<.55,'it faces the player');assert(o.d>560&&o.d<850,'at arm’s length: '+o.d)}
+ })
+ assert.equal(posts.filter(a=>a[1]===14&&a[3]===0).length,1,'it notices once');assert(seen&&low<900*o.k,o.name+' bows its head: '+low)
+ assert.equal(hurt,0,'looking harms nobody')
+ // Then back to the route, and in time to where it would have been anyway.
+ observe(era+75,era+200);assert(!giants.busy(o,era+200));frame(era+640)
+ const free=calm(giants.actor(50,[-600,1500,1.04,-1.2,kind,era]));free.seed=o.seed;free.id=1;free.path=null
+ giants.pose(o,era+639);giants.pose(free,era+639);assert(Math.hypot(o.x-free.x,o.y-free.y)<1,'everybody finds it in the same place again: '+Math.hypot(o.x-free.x,o.y-free.y))
+}
+// Each blow hurts whoever stays and spares whoever runs.
+for(const [want,kind] of [[2,'hammer'],[3,'both'],[4,'sweep'],[5,'stomp']])for(const stay of [true,false]){
+ restart();const o=calm(giants.actor(1,[-600,1500,1.04,-1.2,0,era]));frame(era+12)
+ const h=want===5?200:460;x=o.x+h*Math.cos(o.yaw);y=o.y+h*Math.sin(o.yaw);setGeo(s,HOME_LAT+y/R,HOME_LON+x/(R*Math.cos(HOME_LAT)),0,0)
+ liveWorld.post([14,1,1,x,y,m.terrainLevel(x,y),0]);let t=era+12
+ while(!(giants.whereabouts(o,t).standing)){frame(t+=.05);assert(t<era+90,"it arrives")}
+ const at=[x,y];liveWorld.post([14,1,want,x,y,m.terrainLevel(x,y),0]);assert.equal(o.moves.at(-1).kind,kind)
+ const k=titanMoves.kinds[kind],before=t
+ for(;t<before+k.end;t+=.05){
+  // Away from its feet at a sprint, or up in a jump over the hand.
+  if(!stay&&t>before+1){const d=Math.hypot(at[0]-o.x,at[1]-o.y),go=Math.min(190,45*(t-before-1));x=at[0]+(at[0]-o.x)/d*go;y=at[1]+(at[1]-o.y)/d*go}
+  frame(t);if(o.moves.at(-1).t>before)break
+ }
+ assert.equal(blows.length,+stay,kind+(stay?' lands':' misses')+' '+blows)
+}
+// Whoever climbs into its hand while it looks is lifted, and it stays put.
+for(const [key,part] of [['Digit7','hand'],['Digit6','heel']]){
+ restart();const o=giants.actor(1,[-600,1500,1.04,-1.2,1,era]);let t=era+.1
+ while(!(giants.whereabouts(o,t).standing&&o.posture.bend>1)){frame(t+=.05);assert(t<era+90)}
+ assert(giants.interact(key),part);assert(s.climb);const at=[o.x,o.y];let last=null
+ for(const end=s.time+30;s.time<end;){
+  fly(s,.05,{});[x,y]=alpine.local(s);frame(s.time);assert(s.climb,part+' keeps hold')
+  const now=[x,y,s.feet+(s.jump||0)];if(last&&s.time>end-28)assert(Math.hypot(...now.map((v,i)=>v-last[i]))/.05<330,part+' is carried smoothly '+s.time);last=now
+ }
+ if(part==='hand')assert(s.feet-c[21]>400,'lifted to '+s.feet)
+}
+// Two of them fight. One seed gives one fight, whoever computes it.
+for(const seed of [.1,.42,.77]){
+ const a=titanMoves.duel(seed,.02),b=titanMoves.duel(seed,.02);assert.deepEqual(a,b)
+ assert(a.span>60&&a.span<130);for(const q of a.script)assert(titanMoves.kinds[q.kind])
+}
+{
+ const end=[]
+ for(const late of [false,true]){
+  restart();const [a,b]=[[1,[-1200,2400,1.12,-.44,0,era]],[2,[1480,2230,1.06,-2.85,1,era]]].map(([i,v])=>giants.actor(i,v))
+  a.met=b.met=1e9
+  if(!late){observe(era+.1,era+99.9);const e=posts.find(a=>a[1]===14);end.push([e[0]-era,...e.slice(1)])}
+  else{const [t,...event]=end[0];a.fought=b.fought=1e9;s.time=era+t;liveWorld.post(event)}
+  frame(era+100);giants.pose(a,era+100);end.push([a.x,a.y,a.yaw,b.x,b.y,b.yaw].map(v=>v.toFixed(3)).join())
+  assert(Math.abs(angle(a.yaw-b.yaw)-Math.PI)<.02,'they stand face to face')
+  const gap=Math.hypot(a.x-b.x,a.y-b.y);assert(gap>560&&gap<760,'within reach '+gap)
+  assert(a.hp===4&&b.hp===4)
+  observe(era+100.1,era+200)
+ }
+ assert.equal(end[1],end[2],'somebody who arrives in the middle sees the same fight')
+}
+console.log('Looking closely, four blows, their escapes, the way back and a fight between two passed')
+drawn=true;giants.actors.clear();x=y=0;s=home()
 let candidate=51005000
 while(!giants.wildCell(candidate))candidate++
 const wild=giants.actor(candidate),at=giants.point(wild,giants.distance(wild,615))

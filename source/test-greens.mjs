@@ -85,6 +85,10 @@ for(let k=0;k<24;k++)for(const [y,g,issue] of [[33.5,1,0],[36.5,.4,k%7]]){
  const own=grown.filter(q=>same(q,40.5+k,y)&&q.kind<24);assert.equal(own.length,1,names[k]+' is not drawn once')
  assert.equal(own[0].kind,k);assert(Math.abs(own[0].grown-g)<.02||issue===5);assert.equal(own[0].state>0,issue>0,names[k]+' hides its illness')
 }
+// Later crops are the plants of the fields, as many as the bed holds.
+m.cropForm(29,14,2);beds[0]=0;bed(0,40.5,40.5,1,29,0);beds[0]=1
+const corn=square(LOOSE,2,2).filter(q=>Math.hypot(q.x-40.5,q.y-40.5)<.4);assert.equal(corn.length,2);assert(corn.every(q=>names[q.kind]==='Corn'))
+bed(0,40.5,33.5,1,0,0);beds[0]=48
 const first=stamps();assert.notDeepEqual(first,none)
 assert.deepEqual(stamps(),first,'squares are read again for nothing')
 bed(3,43.5,33.5,1,3,4);const sick=stamps();assert.equal(sick.filter((v,k)=>v!==first[k]).length,1,'one bed changes one square')

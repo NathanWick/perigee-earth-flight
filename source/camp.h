@@ -26,26 +26,18 @@ API(treeSpan) int treeSpan(float x,float y,float yaw){
  float sy=sin1(yaw),cy=cos1(yaw);
  auto obstruct=[&](Fir p){
   float dx=p.x-x,dy=p.y-y;
-  if(dx*dx+dy*dy>84||gone(p.x,p.y)||woodland::blocked(p))return false;
+  if(dx*dx+dy*dy>84||gone(p.x,p.y))return false;
   if(!hullOverlap(dx,dy,sy,cy,.6f))return false;
   contactCell[0]=fl(p.x);contactCell[1]=fl(p.y);contactCell[3]=-3;
   return true;
  };
- if(ab(x)<65&&ab(y)<90){
-  for(auto p:trees)if(obstruct(p))return 1;
-  if(!params[131]&&(obstruct({-6.18f,11.8f,7.42f})||obstruct({6.18f,11.8f,7.42f})))return 1;
- }
- for(int j=fl((y-10)/19);j<=fl((y+10)/19);j++)
- for(int i=fl((x-10)/19);i<=fl((x+10)/19);i++){
-  Fir p;if(firAt(i,j,p)&&obstruct(p))return 1;
- }
- return woodland::visit(x,y,10,[&](Fir p,U){return obstruct(p);});
+ return woodland::every(x,y,10,[&](Fir p,U){return obstruct(p);});
 }
 // Every standing tree within five metres that is not behind a wall.
-template<class Visit> void treesAbout(float x,float y,float feet,int festive,Visit visit){
+template<class Visit> void treesAbout(float x,float y,float feet,Visit visit){
  auto check=[&](Fir p,U id){
   float u=p.x-x,v=p.y-y;
-  if(u*u+v*v>5.f*5.f||gone(p.x,p.y)||woodland::blocked(p))return;
+  if(u*u+v*v>5.f*5.f||gone(p.x,p.y))return;
   float z=terrainZ(p.x,p.y);
   if(ab(feet-z)>2.4f)return;
   auto biome=habitat(p.x,p.y);
@@ -56,20 +48,14 @@ template<class Visit> void treesAbout(float x,float y,float feet,int festive,Vis
   }
   visit(p,id,z);
  };
- for(auto &t:perches)if(t.p.h&&ab(T-t.time)<1)check(t.p,t.id);
- if(festive){check({-6.18f,11.8f,7.42f},12);check({6.18f,11.8f,7.42f},24);}
- int n=0;for(auto t:trees)check(t,hash(n++*991));
- int a=fl(x/19),b=fl(y/19);
- for(int i=a-1;i<=a+1;i++)for(int j=b-1;j<=b+1;j++){
-  Fir t;if(firAt(i,j,t))check(t,seed(i,j));
- }
- woodland::visit(x,y,5,[&](Fir p,U id){check(p,id);return false;});
+ for(auto &t:perches)if(t.p.h&&ab(T-t.time)<1&&!woodland::blocked(t.p))check(t.p,t.id);
+ woodland::every(x,y,5,[&](Fir p,U id){check(p,id);return false;});
 }
 // The tree nearest to a place in some direction. The crosshair does not ask
 // here, see woodNear.
-API(findTree) int findTree(float x,float y,float angle,float feet,int festive){
+API(findTree) int findTree(float x,float y,float angle,float feet){
  float best=1e6f;
- treesAbout(x,y,feet,festive,[&](Fir p,U id,float){
+ treesAbout(x,y,feet,[&](Fir p,U id,float){
   float u=p.x-x,v=p.y-y,d=root(u*u+v*v),f=(u*sin1(angle)+v*cos1(angle))/mx(.01f,d);
   float score=d+(1-f)*7+(d>3.2f&&f<.94f?1.6f:0);
   if(score>=best)return;
@@ -668,9 +654,9 @@ API(grassland) int grassland(int a,int b){
 // its height, radius, and the blows it needs and has had.
 constexpr int woodRows=48;
 float woodList[1+woodRows*16];
-API(woodNear) float* woodNear(float x,float y,float feet,int festive){
+API(woodNear) float* woodNear(float x,float y,float feet){
  int n=0;
- treesAbout(x,y,feet,festive,[&](Fir p,U id,float z){
+ treesAbout(x,y,feet,[&](Fir p,U id,float z){
   if(n>=woodRows)return;
   float* v=woodList+1+16*n++;
   const int kind=treeKind(p.x,p.y,p.h,id,z);
@@ -1340,17 +1326,21 @@ void legs(V o,Motion &m){
 
  rod(o-u*.236f,o-u*.20f,.156f,.156f,gold,9);
 }
+}
+namespace motor {void show(V floor,V f,V r,V u,int style,float squash,V shove,V paint,float distance);}
+namespace grove {
 #include "buggy.h"
 // The same seeds are shown in the player's palm and in planted soil.
 // The ridged sunflower hull, flattened tomato seed and round radish
 // each have a different silhouette even in the shade.
+U seedTint[64]; // a crop's own seed colour, if the page gave one
 void seedModel(int type,V p,V a,V b,V n,float k){
  V tip=p+a*k;
  if(type>=3){
   // Larger kernels, tubers, beans, flat squash seeds and tiny berry pips.
   bool pod=type==18||type==19,flat=type>=12&&type<=17;
   U colors[]={0xb97934,0xe6d789,0xffbc35,0xb24a53,0x433145,0xffedcb,0x974c51,0xb3824e,0xbe6956,0xf2d98c,0xd29359,0xf6f0ca,0xffe4ae,0x483038,0xe5c682,0x87c445,0xb63c48,0xdeb561,0x665340,0x594535,0x3b3c51};
-  V tint=rgb(colors[(type-3)%21]);
+  V tint=rgb(seedTint[type&63]?seedTint[type&63]:colors[(type-3)%21]);
   float w=pod?.75f:flat?.56f:type>=20?.33f:.65f;
   rod(p-a*k,p-a*(.2f*k),.18f*k,w*k,tint*.81f,8);
   rod(p-a*(.2f*k),tip,w*k,(pod?.48f:.08f)*k,tint,8);
