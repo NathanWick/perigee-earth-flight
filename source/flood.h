@@ -183,7 +183,7 @@ void discard(){
  meter={};
  passage::clearDose();
  if(!on)return;
- on=awake=limited=drying=checkFilms=false;count=quiet=0;escaped=absorbed=soilClock=0;
+ on=awake=limited=drying=checkFilms=false;count=quiet=0;escaped=absorbed=soilClock=leaving[0]=leaving[1]=leaving[2]=0;
  memset(exchanges,0,used*64*sizeof(Exchange));
  memset(pool,0,used*64*sizeof(Cell));memset(chain,0,sizeof chain);
  cursor=-1;owed=credit=0;settling=false;extent={};
@@ -250,6 +250,15 @@ API(floodVolume) float remaining(){
  return sum;
 }
 API(floodOut) float outflow(){return escaped;}
+// What reached a river or the sea since it was last asked, in m³, and the
+// middle of where it went in.
+double leaving[3],handed[3];
+void leave(double d,int x,int y){escaped+=d;leaving[0]+=d;leaving[1]+=d*x;leaving[2]+=d*y;}
+API(floodLeaving) double *takeLeaving(){
+ const double n=leaving[0];
+ handed[0]=n;handed[1]=n>0?leaving[1]/n:0;handed[2]=n>0?leaving[2]/n:0;
+ leaving[0]=leaving[1]=leaving[2]=0;return handed;
+}
 Cell patch[total];
 API(floodNear) int nearby(int x,int y){return near(x,y,70);}
 API(floodFocus) void focus(int x,int y){
@@ -465,7 +474,7 @@ bool tick(){
   float z=support(k);
   if(receiving(k,a.x*8+u,a.y*8+v)){
    if(scope::recording&&scope::nearby(a.x*8+u,a.y*8+v))scope::sample[4]+=30*d;
-   p.delta-=d;escaped+=d;moved+=d;continue;
+   p.delta-=d;leave(d,a.x*8+u,a.y*8+v);moved+=d;continue;
   }
   // Surface tension arrests residual sheets. Only undisturbed soil
   // columns age into this regime. A replenished front can still spill.
