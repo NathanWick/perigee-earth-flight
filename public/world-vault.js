@@ -1,7 +1,7 @@
 // Select the journal before any of the game systems read their preferences.
 // Room queues and the multiplayer author identity are never portable.
 function openWorldVault(env){
- const names=['perigee.plumbing.v1','perigee.cargo.v1','perigee.trip.v1','perigee.kits.v1','perigee.gear.v1','perigee.guide.v1','perigee.atmosphere.v1','pg10:solo','pg.fps','perigee.quality1','perigee.surface','perigee.herd.v1','perigee.nudge.v1','perigee.bonds.v1','perigee.zoo.settled.v1','perigee.winter','perigee.raftMotion.v1','perigee.fairClouds','perigee.sky.v1','perigee.rangers.1','perigee.steady','perigee.flight13','perigee.crests.v1','perigee.renderDistance','perigee.detailDistance','perigee.treeDetailDistance','perigee.shipLights','perigee.pack.v1','perigee.axe.v1','perigee.trials.v1','perigee.loose.v1','perigee.raceway','perigee.rivers','perigee.land','perigee.built','perigee.civicLots','perigee.cityLot','perigee.farmLot','perigee.farmCrops','perigee.townLot','perigee.hollowLot']
+ const names=['perigee.plumbing.v1','perigee.cargo.v1','perigee.trip.v1','perigee.kits.v1','perigee.gear.v1','perigee.guide.v1','perigee.atmosphere.v1','pg10:solo','pg.fps','perigee.quality1','perigee.surface','perigee.herd.v1','perigee.nudge.v1','perigee.bonds.v1','perigee.zoo.settled.v1','perigee.winter','perigee.raftMotion.v1','perigee.fairClouds','perigee.sky.v1','perigee.rangers.1','perigee.steady','perigee.flight13','perigee.crests.v1','perigee.renderDistance','perigee.detailDistance','perigee.treeDetailDistance','perigee.shipLights','perigee.pack.v1','perigee.axe.v1','perigee.trials.v1','perigee.loose.v1','perigee.raceway','perigee.rivers','perigee.land','perigee.built','perigee.civicLots','perigee.cityLot','perigee.farmLot','perigee.farmCrops','perigee.townLot','perigee.hollowLot','perigee.ponds']
  const keys=new Set(names),pointer='perigee.currentWorld',prefix='perigee.file.',limits=[1,131072,6144,65536,6144,32768,131072,131072]
  const uuid=()=>env.crypto.randomUUID()
  const check=ok=>{if(!ok)throw Error('Invalid or incompatible world file. Your world is unchanged.')}
@@ -181,6 +181,12 @@ function openWorldVault(env){
     continue
    }
    if(k==='perigee.rivers'||k==='perigee.land'){check(v==='1');continue}
+   // Earth's own, whichever planet the traveller is on (ponds.js).
+   if(k==='perigee.ponds'){
+    const skip=parse(v)?.skip
+    check(Array.isArray(skip)&&skip.length<=24576&&!(skip.length%3)&&skip.every((n,i)=>Number.isSafeInteger(n)&&(i%3===2?n>=0&&n<=8192:Math.abs(n)<200000)))
+    continue
+   }
    if(k==='perigee.raceway'){check(v==='1'||v==='0');continue}
    const data=parse(v)
    if(k==='perigee.shipLights'){check(Array.isArray(data)&&data.length===4&&data.every(Number.isFinite));continue}

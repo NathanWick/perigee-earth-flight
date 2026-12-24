@@ -7,8 +7,11 @@ struct Pool {
  float datum,sill,level,initial,area[bands],seconds[bands+1];
  double clock;
  int station,down;
- bool limited;
- float own,hold,still,brim,drop,deep; // time to fill, time until water arrives, stage till then
+ bool limited,snap,older;
+ float own,hold,brim; // time to fill, time until water arrives
+ // While it waits: the water it has, the river still running in, and how
+ // long nothing has moved (see stretch.h).
+ double volume;float inflow,steady;int mouth;
  int band(float z)const{return int(mn(bands-1,mx(0,fl((z-datum)*2))));}
  void admit(float threshold,float areaM2){area[band(threshold)]+=areaM2;}
  float when(float z)const{
@@ -24,7 +27,7 @@ struct Pool {
   }
   level=initial=live?mx(datum,here):sill+.14f;
   clock=when(level);
-  still=live&&drop>.05f*deep?datum-drop/deep:1e9f;
+  volume=-1;inflow=steady=0;snap=!live;older=false;
   return own=mx(0,when(brim)-clock);
  }
  void tick(float dt);
@@ -32,13 +35,21 @@ struct Pool {
 Pool poolRoom[2][N],*pool=poolRoom[0];int activeRoom[2][N],*active=activeRoom[0],num;
 // How far a full pool stands above its lowest pass.
 constexpr float over=.14f;
+bool again; // a pool fills sooner than expected: tell the river below
 void Pool::tick(float dt){
  if(level>=sill+.14f){level=mx(sill+.14f,level-.55f*dt);return;}
  // A taller dam below will drown this one. Wait for its pool to come up.
  if(down>=0&&level>=brim){
   level=mx(level,mn(sill+over,pool[down].level));clock=when(level);return;
  }
- if(hold>0){hold-=dt;return;}
+ if(hold>0){
+  hold-=dt;
+  if(hold>0)return;
+  // The water is back. Go on filling from here.
+  volume=-1;level=mx(level,datum);clock=when(level);
+  if(const float left=mx(0,when(brim)-clock);ab(left-own)>.05f){own=left;again=true;}
+  return;
+ }
  clock+=dt;
  int i=band(level);
  while(i<bands-1&&seconds[i+1]<clock)i++;
@@ -264,6 +275,18 @@ bool supply(){
  }
  return changed;
 }
+#include "stretch.h"
+// After loading: how long each pool has to wait, from what the save says.
+void wait(){
+ for(int a=0;a<num;a++){
+  auto &p=pool[active[a]];p.own=mx(0,p.when(p.brim)-float(p.clock));
+  // Saves from before this rule kept no stage for a pool that waits, only
+  // the water itself.
+  p.snap=p.level!=p.datum;p.older=!p.snap;p.volume=-1;p.steady=0;
+ }
+ for(int a=0;a<num;a++)waiting(active[a]);
+ carry(0,true);
+}
 Task<> rebuild(){
  co_await remember();
  co_await breath();
@@ -285,14 +308,10 @@ Task<> rebuild(){
   // The new pool starts from what is left of the river.
   if(s.pool&&!s.pooled&&cells[i].depth>.001f&&reach::count)
    if(float lost=reach::drained(px(i),py(i));lost>0)cells[i].level=mx(cells[i].bed,mn(cells[i].level,cells[i].z-lost));
-  s.pooled=s.pool>0;
+  s.pooled=s.pool>0;s.fresh=s.basin&&!s.caught;s.caught=s.basin>0;
   if(!s.pool)continue;
   int t=s.pool-1;
   auto &p=pool[t];
-  if(s.side==Inlet&&cells[i].z-cells[i].bed>1){
-   // A dry cell says only that the water is gone, not how deep it would lie.
-   auto &n=cells[i];p.deep++;p.drop+=n.level<n.bed+.01f?6:mx(0,n.z-n.level);
-  }
   p.admit(mx(cells[i].depth>.001f?cells[i].z:cells[i].bed,s.threshold),1);
   if(!edge(i)||s.threshold>=p.sill-.001f)continue;
   auto &seed=seeds[n];
@@ -300,6 +319,7 @@ Task<> rebuild(){
   seed={i,t,s.threshold};++n;
  }
  pools=num>0;
+ co_await survey();
  co_await breath();
  reuse=reuse&&n==seedCount&&num==prior;
  seedCount=n;
@@ -333,12 +353,13 @@ Task<> rebuild(){
 bool filling(){
  for(int j=0;j<num;j++){
   auto &p=pool[active[j]];
-  if(p.hold<reach::never/2&&ab(p.level-p.sill-.14f)>.0005f)return true;
+  if(p.hold>0?p.steady<=5:ab(p.level-p.sill-.14f)>.0005f)return true;
  }
  return false;
 }
 void tick(float dt){
  for(int a=0;a<num;a++)pool[active[a]].tick(dt);
+ carry(dt);
  if(previous){
   recession+=dt*.55f;
   if(recession>=remaining){memset(links,0,slots*sizeof(int));previous=0;}

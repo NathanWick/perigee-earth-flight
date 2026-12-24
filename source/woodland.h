@@ -100,7 +100,7 @@ float cover(float x,float y){
  return sm(.26f,.82f,density)*sm(.24f,.62f,.76f*gap+.24f*fringe);
 }
 bool site(float x,float y){
- if(commons::which(x,y)>=0||raceway::lane(x,y)||highways::lane(x,y)||(ab(x)<46&&ab(y)<62)||(ab(x)<12&&y>0&&y<168)||keeps::treeless(x,y))return false;
+ if(commons::which(x,y)>=0||raceway::lane(x,y)||highways::lane(x,y)||(ab(x)<46&&ab(y)<62)||(ab(x)<12&&y>0&&y<168)||keeps::treeless(x,y)||ponds::bank(x,y)<.7f)return false;
  if(district::ready){
   if(district::weight(x,y)>.16f)return false;
   auto line=district::at(x,y);
@@ -133,6 +133,13 @@ bool populate(Plot &p){
  p.mature=p.tree.h;
  return true;
 }
+}
+void ponds::clearWoods(){
+ for(auto &p:woodland::plots)p.state=0;
+ for(auto &p:woodland::peaks)p.state=0;
+ for(auto &c:cells)c.state=0;
+}
+namespace woodland {
 // Nearby placed timber from a pre-expansion world takes precedence.
 bool builtOver(float x,float y,bool solid=false);
 Plot *at(int i,int j){
