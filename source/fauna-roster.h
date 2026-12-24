@@ -20,14 +20,24 @@
 #include "fauna/tapir.h"
 #include "fauna/aurora-reindeer.h"
 #include "fauna/great-white-shark.h"
+#include "fauna/hammerhead-shark.h"
+#include "fauna/whale-shark.h"
+#include "fauna/blacktip-reef-shark.h"
 #include "fauna/giant-pacific-octopus.h"
 #include "fauna/blue-ringed-octopus.h"
+#include "fauna/manta-ray.h"
+#include "fauna/clownfish.h"
+#include "fauna/blue-tang.h"
+#include "fauna/swordfish.h"
+#include "fauna/rainbow-trout.h"
+#include "fauna/moray-eel.h"
 #include "fauna/orca.h"
 #include "fauna/humpback-whale.h"
 #include "fauna/beluga.h"
 #include "fauna/moon-jellyfish.h"
 #include "fauna/sea-nettle.h"
 #include "fauna/reef-squid.h"
+#include "fauna/cuttlefish.h"
 #include "fauna/green-sea-turtle.h"
 #include "fauna/leatherback-turtle.h"
 #include "fauna/gala-pagos-tortoise.h"
@@ -91,14 +101,24 @@ bool draw(const Call &a){
   case 25:draw25(a);return true;
   case 26:draw26(a);return true;
   case 27:draw27(a);return true;
+  case 28:draw28(a);return true;
+  case 29:draw29(a);return true;
+  case 30:draw30(a);return true;
   case 31:draw31(a);return true;
   case 32:draw32(a);return true;
+  case 33:draw33(a);return true;
+  case 35:draw35(a);return true;
+  case 36:draw36(a);return true;
+  case 40:draw40(a);return true;
+  case 43:draw43(a);return true;
+  case 46:draw46(a);return true;
   case 48:draw48(a);return true;
   case 49:draw49(a);return true;
   case 50:draw50(a);return true;
   case 51:draw51(a);return true;
   case 52:draw52(a);return true;
   case 53:draw53(a);return true;
+  case 54:draw54(a);return true;
   case 57:draw57(a);return true;
   case 58:draw58(a);return true;
   case 59:draw59(a);return true;
@@ -165,14 +185,24 @@ bool has(int t){
   case 25:
   case 26:
   case 27:
+  case 28:
+  case 29:
+  case 30:
   case 31:
   case 32:
+  case 33:
+  case 35:
+  case 36:
+  case 40:
+  case 43:
+  case 46:
   case 48:
   case 49:
   case 50:
   case 51:
   case 52:
   case 53:
+  case 54:
   case 57:
   case 58:
   case 59:
