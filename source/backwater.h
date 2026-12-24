@@ -4,6 +4,9 @@
 namespace reach{
 bool flatAxis(float,float,float&,float&);
 float drained(float x,float y),returns(float x,float y);
+bool place(int x,int y,watershed::Id &id,float &metres);
+float lossAt(watershed::Id id,float metres);
+float loss(watershed::Id id,float t,float *blend=nullptr);
 extern int count;
 constexpr float never=1e9f;
 }
@@ -22,6 +25,10 @@ struct State {
  float threshold;
  // Actual route over/around the wall and back to the original bed.
  int feeder,arrival;
+ // The dam that holds this stretch of river, plus one, and where it lies
+ // along the river (see stretch.h).
+ int basin;short bin;
+ bool caught,fresh; // was in such a stretch after the last update, or has just joined
 };
 State stateRoom[2][capacity],*state=stateRoom[0];
 int path[capacity],towardOutlet[capacity];
@@ -89,7 +96,7 @@ Task<Cut> split(int size,int &wall,int label=0){
  Cut cut;
  co_await eachCell(size,[&](int i){
   auto &s=state[i];
-  s.side=Land;s.pool=0;s.feeder=s.arrival=-1;
+  s.side=Land;s.pool=s.basin=0;s.feeder=s.arrival=-1;
   if(cells[i].depth>.001f)s.side=Channel;
  });
  // The last one will do, so stop there. Asking the survey is the slow part.
@@ -271,6 +278,81 @@ Task<Cut> measure(int size,Cut cut,int label){
 // Enlarge a closed reach along the natural waterway, with dry margins
 // for bypasses. Reserve half the tile budget for actual user edits.
 int halo;
+// The water between two dams is one body, so both have to be solved together.
+// Look along the river for the next wall and take in the stretch up to it.
+Task<> bridge(int &size,int *steps){
+ constexpr int most=N,slots=4*N,reach=150,margin=16;
+ static struct Spot{int x,y;short from,to;} spot[most];
+ static int name[slots],order[most];
+ auto find=[&](int x,int y){
+  int h=seed(x,y)&(slots-1);
+  while(name[h]&&(spot[name[h]-1].x!=x||spot[name[h]-1].y!=y))h=(h+1)&(slots-1);
+  return h;
+ };
+ // Is there another wall in a river nearby at all?
+ int x0=1<<30,y0=x0,x1=-x0,y1=-x0;
+ for(int q=0;q<size;q++){auto &t=tile[queue[q]];x0=mn(x0,t.x);x1=mx(x1,t.x);y0=mn(y0,t.y);y1=mx(y1,t.y);}
+ static bool wall[N];bool any=false;
+ for(int t=0;t<tiles;t++){
+  wall[t]=false;
+  auto &a=tile[t];
+  if(steps[t]!=-2||!a.core||a.x<x0-reach||a.x>x1+reach||a.y<y0-reach||a.y>y1+reach)continue;
+  if(a.dirty)refresh(t);
+  if(a.wet)for(int j=0;j<64&&!wall[t];j++)wall[t]=cells[t*64+j].depth>.3f&&!open(t*64+j);
+  any|=wall[t];
+ }
+ if(!any)co_return;
+ co_await breath();
+ memset(name,0,sizeof name);
+ int n=0,met=-1;
+ auto add=[&](int x,int y,int d){
+  const int h=find(x,y);if(name[h]||n==most)return;
+  spot[n]={x,y,short(d),-1};name[h]=++n;
+ };
+ for(int q=0;q<size;q++)if(tile[queue[q]].wet)add(tile[queue[q]].x,tile[queue[q]].y,0);
+ for(int q=0;q<n;q++){
+  if(!(q&31))co_await breath();
+  auto s=spot[q];
+  if(s.from>=reach||(met>=0&&s.from>met+margin))break;
+  for(int k=0;k<4;k++){
+   const int x=s.x+dx[k],y=s.y+dy[k],t=get(x,y);
+   if(t>=0){if(wall[t]&&met<0)met=s.from+1;}
+   else if(shoreDistance(x*8+4,y*8+4)>14)continue;
+   add(x,y,s.from+1);
+  }
+ }
+ if(met<0)co_return;
+ // Keep what lies on the way there, not the arms that lead elsewhere.
+ int m=0;
+ for(int i=0;i<n;i++){
+  const int t=get(spot[i].x,spot[i].y);
+  if(t>=0&&wall[t]){spot[i].to=0;order[m++]=i;}
+ }
+ for(int q=0;q<m;q++){
+  if(!(q&255))co_await breath();
+  auto &s=spot[order[q]];
+  if(s.to>met+margin)break;
+  for(int k=0;k<4;k++){
+   const int h=find(s.x+dx[k],s.y+dy[k]);
+   if(name[h]&&spot[name[h]-1].to<0){spot[name[h]-1].to=s.to+1;order[m++]=name[h]-1;}
+  }
+ }
+ int need=0;
+ auto between=[&](Spot &s){return s.to>=0&&s.from+s.to<=met+margin;};
+ for(int i=0;i<n;i++)if(between(spot[i])&&get(spot[i].x,spot[i].y)<0)need++;
+ // Too wide a river for that. The two go on by themselves.
+ if(need>(N/2-halo)/2)co_return;
+ for(int i=0;i<n;i++){
+  if(!(i&31))co_await breath();
+  if(!between(spot[i]))continue;
+  int t=get(spot[i].x,spot[i].y);
+  if(t<0){t=get(spot[i].x,spot[i].y,true);if(t<0)continue;halo++;}
+  else if(steps[t]!=-2)continue;
+  steps[t]=-1;tile[t].seen=true;queue[size++]=t;
+  if(tile[t].dirty)refresh(t);
+  tile[t].stale=false;
+ }
+}
 Task<> extend(int &size,int rings=28){
  // A new halo can connect two groups that began this update apart.
  // Track membership in this search independently of the per-update flag.
@@ -300,6 +382,7 @@ Task<> extend(int &size,int rings=28){
    if(steps[a]<0){steps[a]=steps[id]+1;order[n++]=a;}
   }
  }
+ if(rings==28)co_await bridge(size,steps);
  // An extension can meet an older edit group. Solve that group as well.
  for(int q=0;q<size;q++)for(int k=0;k<4;k++){
   auto &t=tile[queue[q]];
@@ -321,6 +404,7 @@ constexpr int maxJoints=16;
 #include "reservoir.h"
 bool parked(int i){
  auto &s=state[i];
+ if(s.basin&&lake::pool[s.basin-1].hold>0)return lake::pool[s.basin-1].hold>reach::never/2&&lake::pool[s.basin-1].steady>5;
  return s.pool?lake::pool[s.pool-1].hold>reach::never/2:s.refill>reach::never/2;
 }
 void resetGauge(int size){
@@ -497,6 +581,7 @@ Task<> solve(int size,Cut cut,float cap=-dry,bool returns=true){
   s.downstream=true;
  });
  if(station<0)co_return;
+ co_await eachCell(size,[&](int i){if(state[i].side==Inlet)state[i].basin=(station>>6)+1;});
  for(int q=0;q<size;q++)meter[queue[q]]={station,cut.datum,crest,overflow>0,cut.diversion,cut.x,cut.y,overflow>0&&!lost?3.35f:0.f,fillTime,flank?-1:lipAt,0,0,brim};
  if(cut.diversion)co_return;
  // Connect the saddle to the downstream river with a shallow spillway.

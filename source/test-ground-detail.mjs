@@ -40,11 +40,14 @@ assert.equal(m.fullDetail(2000),2000)
 
 const code=readFileSync('public/ground-detail.js','utf8')
 const detail=Function(code+';return groundDetail')()
-assert.deepEqual(detail.choose(1),[0,2])
+assert.deepEqual(detail.choose(1),[0,2,4])
+assert.deepEqual(detail.choose(1.5,false,0),[0,2,4])
+assert.deepEqual(detail.choose(1.5,false,1),[1,3,4])
 assert.deepEqual(detail.choose(30),[3,4])
+const card=new Map(),painted=l=>[...card].filter(([k,v])=>v&&k.endsWith('/'+l)).length
 let uploads=0,uniforms={},rev=5,flow=0,shape=()=>0,clears=0
 const gl=new Proxy({
- texSubImage3D(...a){if(a[10].some(v=>v))uploads++;else clears++},
+ texSubImage3D(...a){card.set(a[2]+'/'+a[3]+'/'+a[4],a[10].some(v=>v));if(a[10].some(v=>v))uploads++;else clears++},
  uniform2f(l,a,b){uniforms[l]=[a,b]},createTexture(){return {}}
 },{get:(o,k)=>o[k]??(()=>{})})
 const pages={memory:m.memory,detailCells:m.detailCells,detailRows(){},detailWater:()=>flow,detailShape:(...a)=>shape(...a),detailEpoch:()=>1,worldRevision:()=>rev}
@@ -71,8 +74,34 @@ for(let i=0;i<4000;i++)run()
 settle();assert(uploads>before)
 // Travel reuses resident blocks, and the ground view hands back control.
 before=uploads;settle(pose,200);assert(uploads-before<first/2)
-assert.equal(run({...pose,h:40}),true);assert.equal(uniforms.detailMix[0],0)
-assert.equal(run({...pose,h:40}),false)
+// Near the ground its own materials take over, and the far land keeps its pages.
+settle({...pose,h:60},200);assert.deepEqual(uniforms.detailMix,[0,1])
+assert.equal(run({...pose,h:5},200),true);assert.deepEqual(uniforms.detailMix,[0,0])
+assert.equal(run({...pose,h:5},200),false)
+// Going up, down, close to the ground and back never clears what is painted,
+// and a place seen once from a height needs no work the second time.
+{
+ const oblique={...pose,basis:[[1,0,0],[0,.35,.94],[0,.94,-.35]]}
+ settle({...oblique,h:3000},200);settle(oblique,200)
+ const had=[0,1,2,3,4].map(painted);clears=0;before=uploads
+ for(const h of [3000,400,60,5,60,1500,3000,1200])run({...oblique,h},200)
+ assert.equal(clears,0,'far detail was thrown away')
+ assert(uploads===before||[0,1,2,3,4].every((l)=>painted(l)>=had[l]))
+ before=uploads;settle({...oblique,h:3000},200);settle(oblique,200)
+ assert(had[4]>100&&painted(4)>=had[4],'the widest layer stays')
+ // A layer that is only kept may not outlive an edit or its daylight.
+ settle({...oblique,h:3000},200)
+ const fine=painted(0);assert(fine>20)
+ rev++;detail.touched(rev-1,200,400,300)
+ const t=performance.now();while(performance.now()-t<130);
+ run({...oblique,h:3000},200);assert(painted(0)<fine,'an edited block of a kept layer')
+ for(let i=0;i<2;i++){const t=performance.now();while(performance.now()-t<2600);run({...oblique,h:3000,sun:[0,.8,.6]},200)}
+ for(let i=0;i<60;i++)run({...oblique,h:3000,sun:[0,.8,.6]},200)
+ assert.equal(painted(0),0,'old daylight')
+ const s0=performance.now();for(let i=0;i<200;i++)run({...oblique,h:3000,sun:[0,.8,.6]},200)
+ console.log('still frame',((performance.now()-s0)/200).toFixed(3),'ms')
+ run({...pose,h:5});rev=9
+}
 assert.equal(run({...pose,body:3}),false)
 assert.equal(run({...pose,godSurvey:false}),false)
 // Close a river under the camera. From this height the picture of the old

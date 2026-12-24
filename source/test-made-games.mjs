@@ -6,6 +6,7 @@ import {DatabaseSync} from 'node:sqlite'
 import {fixes} from '../worker/fixes.js'
 import {species} from '../worker/species.js'
 const file=n=>read('public/'+n+'.js','utf8')
+Function(file('makings'))()
 const names=species(file('wild'))
 assert(names.length>130&&names[4]==='Grey wolf'&&names.includes('Bengal tiger'))
 const {check}=globalThis.gameCheck
@@ -43,6 +44,16 @@ wrong(g=>g.narrator.keep=[{kind:'wolf',count:300,ring:[50,90]}],/count.*0 to 40/
 wrong(g=>g.narrator.keep=[{kind:'wolf',count:3,ring:[50,90],after:0}],/after.*3 to 600/)
 wrong(g=>g.narrator.keep=[{kind:'wolf',count:3}],/needs ring or near/)
 wrong(g=>g.rules.push({on:'ended',do:[{setup:'rack'}]}),/no setup "rack"/)
+wrong(g=>g.guide=[{to:'bear cub'}],/nothing is called "bear cub"/)
+wrong(g=>g.guide=[{say:'x'}],/guide\[0\].*to is missing/)
+wrong(g=>g.chain={seconds:3},/most is missing/)
+wrong(g=>g.modes[0].medals=[5,3],/higher than the one before/)
+wrong(g=>g.nudge={after:1,say:['x']},/after.*10 to 600/)
+wrong(g=>g.rules[0].time='nine',/not a field/)
+wrong(g=>g.rules.push({on:'dealt',do:[{deal:'sale'}]}),/no deal "sale"/)
+wrong(g=>g.scene.deals={sale:{who:{gives:{coins:-4}}}},/coins.*0 to/)
+wrong(g=>g.scene.deals={sale:{seller:{}}},/unknown field seller/)
+wrong(g=>g.scene.mine={score:'gold'},/nobody has "gold"/)
 wrong(g=>g.note='x'.repeat(50000),/40,000/)
 for(const odd of [null,7,'x',[],{},{modes:7,results:{},scene:[],vars:null},{modes:[null],scene:{kinds:{a:null},place:[null],rules:[null]},results:[null],end:[null]}])assert(check(odd,names).length,'odd data is refused, not run')
 const rude=JSON.parse('{"__proto__":{"x":1},"constructor":2}');assert(check({...copy(raid),vars:rude},names).length)
