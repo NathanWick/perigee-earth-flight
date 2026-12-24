@@ -64,15 +64,23 @@ const pieces=(()=>{
   // Light parts are slowed by the air, and all of them dig into soft ground.
   const drag=Math.exp(-dt*(.5*Math.hypot(...q.v)/q.kind.mass+(hits.length?q.kind.round?.45:.9:0)))
   for(let i=0;i<3;i++)q.v[i]*=drag
-  if(wall){q.p[0]=old[0];q.p[1]=old[1];q.v[0]*=-.25;q.v[1]*=-.25}
-  // Trunks and boulders turn it back.
-  const reach=q.kind.reach*q.size*.7
+  if(wall){
+   // Slide along the wall on whichever axis is still open, and drop.
+   const shut=(a,b)=>ground(a,b,z)-z>.5,[a,b]=q.p,u=shut(a,old[1]),v=shut(old[0],b)
+   if(u||!v){q.p[0]=old[0];q.v[0]*=-.08}
+   if(v||!u){q.p[1]=old[1];q.v[1]*=-.08}
+  }
+  // It glances off trunks, posts and boulders and carries on past them.
+  const reach=q.kind.reach*q.size*.45
   for(const o of near(q)){
    const a=q.p[0]-o.x,b=q.p[1]-o.y,d=Math.hypot(a,b)||1,r=o.r+reach
    if(d>=r||q.p[2]>o.z+o.h||q.p[2]<o.z-.5)continue
    const into=-(q.v[0]*a+q.v[1]*b)/d
    q.p[0]+=a/d*(r-d);q.p[1]+=b/d*(r-d)
-   if(into>0){q.v[0]+=a/d*into*1.25;q.v[1]+=b/d*into*1.25}
+   if(into>0){
+    const side=Math.sign(b*q.v[0]-a*q.v[1])||(Math.random()<.5?1:-1)
+    q.v[0]+=a/d*into*1.06+side*b/d*into*.45;q.v[1]+=b/d*into*1.06-side*a/d*into*.45
+   }
   }
   // A vehicle kicks a light piece aside. A new piece first clears its parent.
   if(q.clear<0)for(const c of cars){
@@ -112,7 +120,7 @@ const pieces=(()=>{
   for(const q of list)if(q.asleep&&cars.some(c=>c.speed>.4&&Math.hypot(c.hull.x-q.p[0],c.hull.y-q.p[1])<c.hull.reach+1)){q.asleep=false;q.still=0;awake.push(q)}
   const near=q=>{
    if(!kit?.columns)return []
-   if(!q.site||Math.hypot(q.site.x-q.p[0],q.site.y-q.p[1])>1.5)q.site={x:q.p[0],y:q.p[1],items:kit.columns(q.p[0],q.p[1],3).filter(o=>o.h>.3)}
+   if(!q.site||Math.hypot(q.site.x-q.p[0],q.site.y-q.p[1])>1.5)q.site={x:q.p[0],y:q.p[1],items:kit.columns(q.p[0],q.p[1],3).filter(o=>o.h>.3).concat(globalThis.buggy?.posts?.(m,q.p[0],q.p[1],3)||[])}
    return q.site.items
   }
   while(lag>=step){
@@ -121,12 +129,14 @@ const pieces=(()=>{
   }
   for(let i=list.length;i--;)if(list[i].gone||!list[i].p.every(Number.isFinite))list.splice(i,1)
  }
+ // Places in the chart. The camera moves after this runs, so nothing here may
+ // be measured from it, or the pieces would swing round with the view.
  function draw(m,x,y){
   if(!m.pieceRows)return
   if(!buffer||buffer.buffer!==m.memory.buffer)buffer=new Float32Array(m.memory.buffer,m.pieceRows(),1+row*shown)
   const near=list.map(q=>[(q.p[0]-x)**2+(q.p[1]-y)**2,q]).filter(a=>a[0]<260**2).sort((a,b)=>a[0]-b[0]).slice(0,shown)
   buffer[0]=near.length
-  near.forEach(([,q],i)=>buffer.set([q.kind.id,q.p[0]-x,q.p[1]-y,q.p[2],...q.axes[0],...q.axes[1],q.size,q.paint,q.style],1+row*i))
+  near.forEach(([,q],i)=>buffer.set([q.kind.id,...q.p,...q.axes[0],...q.axes[1],q.size,q.paint,q.style],1+row*i))
  }
  return {shapes,launch,split,tick,draw,clear(){list.length=0;lag=0},get list(){return list}}
 })()

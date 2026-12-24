@@ -982,6 +982,21 @@ a few hundredths of a second. `fells` in a spec multiplies the reach of a
 machine such as the tractor. A new vehicle, a motorcycle for example, needs
 only its own spec.
 
+Nathan wants vehicles to feel heavier than life in the air (2026-12-24). `heft`
+in buggy.js (2.2) is how many times faster than a stone they drop. On the ground
+the same extra weight presses them to the road along its normal, so a crest or
+ramp needs speed, while grip and climbing stay as they were. Water and the
+Roadster's jets take it off again. Loose parts fall at the ordinary rate.
+
+Things that go over share one form: a round column with `give`, the force that
+starts it over, the work until it is down and `fall(u,v,speed)`. Trees get theirs
+from `trunkHold`. `posts()` in buggy.js collects the rest: `roadPosts` in
+source/race-markers.h (track flags, the gate, bridge piers) and `collapse.posts`
+(the city's lamps, traffic lights, bins and hydrants). One without `give` is
+concrete: it stops or wrecks the vehicle and throws it back a little. Track
+flags stay down for the session only. City ones use the city's own edit, in solo
+worlds. The rail along a bridge is a fixed member in `solidMembers`.
+
 public/crumple.js holds the dents: a coarse cage around the body whose points
 get pushed in. source/crumple.h moves every panel with the cage and leaves out
 parts that broke off. `dentCage` has slot 0 for the driven vehicle and one per
@@ -990,7 +1005,9 @@ parked row. Damage lasts for the session and is not in the save format.
 public/pieces.js is the general way to turn one thing into several: `split` and
 `launch` give a parent's motion to free bodies, and `born` turns a piece into
 another actor once it lies still. source/pieces.h draws them. Add a shape to
-both files. source/test-crashes.mjs holds the real-world limits.
+both files. Rows hold places in the chart, never measured from the player: the
+camera moves after they are written. Parts leave with the speed from before the
+first touch and glance off trunks and posts. source/test-crashes.mjs holds the real-world limits.
 
 ### Vehicles in water
 
