@@ -961,7 +961,7 @@ const alpine=(()=>{
    vec3 stoneCoat(vec3 col,vec3 rel,vec3 n,float id,float size,float amount){
     // An even part of the 1024 m that the camera's own place wraps at.
     vec3 p=vec3(fieldPhase+vec2(rel.x/chartEast,rel.y),camera.z+rel.z)/size,rough=n;
-    vec4 t=stoneInk(p,log2(max(length(dFdx(rel)),length(dFdy(rel)))*float(textureSize(crowns,0).x)/size)-.6,id,rough,1.7*amount);
+    vec4 t=stoneInk(p,log2(max(length(dFdx(rel)),length(dFdy(rel)))*float(textureSize(crowns,0).x)/size)-.6,id,rough,1.25*amount);
     vec3 key=normalize(vec3(sunSlope,1.));
     vec2 k=clamp(vec2(dot(n,key),dot(rough,key))*.78+.2+vec2(n.z,rough.z)*.18,0.,1.);
     float patch_=texture(grass,(p.xy+p.z)*size/32.).g*1.3-.1;

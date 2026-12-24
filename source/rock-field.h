@@ -8,7 +8,7 @@ API(boulderOn) void boulderOn_(int value){
 }
 // Place from the corner of the square, size, turn, the slope below it, what
 // it is made of, and how far it is worth drawing at the normal distance.
-struct Site {float x,y,z,wide,tall,turn,dx,dy;float shape,base,top,snow,kind,reach,seed,mate;};
+struct Site {float x,y,z,wide,tall,turn,dx,dy;float shape,base,top,snow,kind,reach,seed,soil;};
 constexpr int most=4096;
 Site sites[most];int filled;
 API(boulderSites) Site* boulderSites_(){return sites;}
@@ -21,15 +21,26 @@ Site describe(const Rest &r,U id,float snow,float years,float damp,float reach){
  const Paint paint=dress(id,snow,years,damp);
  return {0,0,r.z,r.wide,r.tall,r.turn,r.dx,r.dy,float(r.shape),float(pack(paint.base)&0xffffff),float(pack(paint.top)&0xffffff),snow,float(r.shape%4),reach,rand1(id+404),0};
 }
+// The earth around a rock. It gathers at the foot, lies on the flat parts and
+// throws its colour back at the undersides, so a rock belongs where it lies.
+// 5, 6 and 5 bits of colour, and one bit for a rock that belongs to another.
+float earthBy(double x,double y){
+ const float z=terrainZ(x,y);
+ const auto flow=runoff::sample(x,y);
+ const auto s=groundPaint(x,y,z,0,0,flow,nullptr,0).shade(x,y,z,0,flow);
+ const V c=(s.base+s.diffuse*.85f)*(1/255.f);
+ return float(int(31*sat(c.x)+.5f)|int(63*sat(c.y)+.5f)<<5|int(31*sat(c.z)+.5f)<<11);
+}
 API(boulderFill) int boulderFill_(int layer,int i,int j){
  filled=0;
  if(planet::barren())return 0;
  const int wide=squares[layer];const double west=double(i)*wide,south=double(j)*wide;
  const float years=ages::since(0);
+ float earth=0;
  auto put=[&](const Rest &r,U id,float snow,float damp,float reach,bool mate){
   if(filled>=most)return;
   Site s=describe(r,id,snow,years,damp,reach);
-  s.x=float(r.x-west);s.y=float(r.y-south);s.mate=mate;sites[filled++]=s;
+  s.x=float(r.x-west);s.y=float(r.y-south);s.soil=earth+(mate?65536.f:0.f);sites[filled++]=s;
  };
  for(int kind=layer==Large;kind<(layer==Small?1:2);kind++){
   const int step=kind?9:3;
@@ -45,6 +56,7 @@ API(boulderFill) int boulderFill_(int layer,int i,int j){
    if(!woodland::patchAt(u,v,kind,p,9,x,y,false)||!p.rock||p.size<.05f)continue;
    const Rest r=woodland::restOf(p,kind);
    const float snow=winterCover(p.x,p.y),damp=years>0?1-dryland(p.x,p.y):0;
+   earth=earthBy(p.x,p.y);
    if(layer!=Chips){
     // Seen until it is about a dot: a stone of one metre from 500 m. Each has a distance of its own.
     put(r,id,snow,damp,(kind?40+480*r.wide:30+420*r.wide)*(.82f+.36f*rand1(id+75)),false);

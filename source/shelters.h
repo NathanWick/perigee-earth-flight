@@ -131,6 +131,14 @@ void draw(int type,float x,float y,U id,float k){
  }
  if(home==lives::den||home==lives::reef||home==lives::rock||home==lives::ice){
   bool reef=home==lives::reef,ice=home==lives::ice;
+  // The stones of a den have the breaks and grain of every other rock.
+  const bool real=gpu&&boulders::live&&!shadowPass&&home!=lives::reef&&home!=lives::ice;
+  int nth=0;
+  auto rock=[&](float a,float l,float h,float w,float d,float t,V col){
+   nth++;
+   if(real)boulders::filling(pos(a,l,h),{w,d,t},col,hash(id*31u+nth),near?3:mid?2:1);
+   else ball(a,l,h,w,d,t,col);
+  };
   V stone=ice?rgb(0xacd9e5):reef?rgb(0x346873):lives::all[type].area==1?rgb(0xa2593b):slate;
   if(ice){
    ball(0,0,-.08f,1.61f,1.13f,.37f,stone);
@@ -141,16 +149,16 @@ void draw(int type,float x,float y,U id,float k){
   if(home==lives::rock){
    for(int j=0;j<3;j++){
     float a=j*2.1f;
-    ball(.39f*cos1(a),.31f*sin1(a),.014f,.52f,.34f,(.29f+.15f*j)*(lives::all[type].area==9?.41f:1.f),stone*(.85f+j*.21f));
+    rock(.39f*cos1(a),.31f*sin1(a),.014f,.52f,.34f,(.29f+.15f*j)*(lives::all[type].area==9?.41f:1.f),stone*(.85f+j*.21f));
    }
    if(mid&&lives::all[type].area!=9&&lives::all[type].area!=4)grass(.44f,.23f,.31f,leaf,8);
    return;
   }
   float height=reef?.45f:1;
-  ball(-.41f,0,.19f*height,.85f,1,.85f*height,stone*.67f);
+  rock(-.41f,0,.19f*height,.85f,1,.85f*height,stone*.67f);
   ball(.045f,0,.19f*height,.16f,.55f,.66f*height,shade);
-  for(int j=-1;j<=1;j+=2)ball(.31f,j*.68f,.26f*height,.63f,.52f,.8f*height,stone*(1+.15f*j));
-  ball(.065f,0,.91f*height,.77f,.85f,.48f*height,stone*1.29f);
+  for(int j=-1;j<=1;j+=2)rock(.31f,j*.68f,.26f*height,.63f,.52f,.8f*height,stone*(1+.15f*j));
+  rock(.065f,0,.91f*height,.77f,.85f,.48f*height,stone*1.29f);
   if(reef){
    // Branching coral, backed by a dark crevice.
    for(int j=-1;j<=1;j+=2){
@@ -165,7 +173,7 @@ void draw(int type,float x,float y,U id,float k){
    }
   }else if(mid){
    grass(.52f,-.8f,.52f,leaf,10);grass(-.33f,.89f,.37f,leaf,8);
-   ball(.71f,.65f,.03f,.49f,.38f,.31f,stone*1.28f);
+   rock(.71f,.65f,.03f,.49f,.38f,.31f,stone*1.28f);
   }
   return;
  }
