@@ -11,6 +11,15 @@
 - `perigee.texturePack` in local storage: `off` keeps plain pictures, `on` also packs in software browsers, `astc` prefers ASTC. Processors that stand in for a graphics card are skipped otherwise.
 - Tests: `source/test-texture-pack.mjs`, and `source/test-texture-pack-play.mjs` for the packed colours in a browser.
 
+## Rain on the graphics card (a trial)
+
+- Start, Dev lab, Rain switches between the processor's rain (the default), the same rain on the graphics card, and four times the drops. Compare rain runs all three in turn on one spot for 25 seconds and shows FPS, processor time, graphics time where the browser gives it, and which chip sets the pace. The choice stays on the computer (`perigee.rainTrial`). The comparison rains only in the picture.
+- `describeRain` in `source/storms.h` hands over about 40 numbers and two pictures of heights (`RoofMap`): 0.25 m pixels within 11 m, 1 m pixels within 98 m. A pixel keeps its place in the world, so a walk paints only the new strip. Edits are caught within about half a second.
+- `public/rain-chip.js` works out every drop and splash in the vertex shader. It repeats `falling`, `landing` and `impact`, with the same hash, so a drop lands where the processor would put it. Change both together. Underwater, on the plain renderer and for the village's flurries the processor's version is used.
+- `node source/bench-rain.mjs` times both. In the cloud the heaviest rain fell from about 1.9 ms to 0.05 ms of processor time a frame, 0.2 ms at 40 m/s. Not measured on a real graphics card yet.
+- Use this pattern for effects that are only drawn. Whatever the game has to ask about needs a coarse copy on the processor, because reading a picture back from the card stalls.
+- Test: `source/test-rain-chip.mjs`.
+
 ## Car bodies · smooth shapes from numbers
 
 - `source/motorcar.h` makes every parked car from one row of numbers (`Spec`: length, wheels, screens, doors, and two side curves). The body is one rounded surface with its normals worked out from the formula, so corners never look flat. A new kind of car is a new row in `specs` plus its name in `styles` in `public/motorcar.js`.
@@ -148,7 +157,8 @@
 
 - Read [docs/games.md](docs/games.md) before adding a game, a score, a timer or a goal. The world reports facts through `public/signals.js`. A game is data in `public/game-list.js`, played by `public/games.js`. Keep rules out of physics and animal code.
 - `trail.js` reports each animal hit once, from `hurt`, `crash` and a shot at an injured animal. `lessons.mark` passes its reports on as signals too.
-- Games save nothing. Run `node source/test-games.mjs`.
+- A game with a `scene` brings its own actors, moved by `public/game-cast.js`: contacts, health, spawning, carrying and credit, all as data. `buggy.coast` drives them, `pieces.draw` draws them, `trail.js` lets the rifle hit them. They ask `things.sweep` for solids, so they need no collision code of their own.
+- Games save nothing. Run `node source/test-games.mjs` and `node source/test-game-cast.mjs`.
 
 ## Going somewhere by itself
 
@@ -271,6 +281,8 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 
 ## City street things
 
+- The bushes by the houses are things too (`Hedge`, number 9, one per bush). One blow clears one with state 4 and pays the usual kindling through `collectBrush`; vehicles lay them flat. The save entry is the same 237. A new thing needs a number in `What`, a row in `wares` and a line in `stuff`.
+- `solidRay` in `source/solids.h` says how far a straight line gets. Rounds, looks and the sight ask it, so a new solid thing stops them without any code of its own. `softAt` is the same for leaves.
 - In solo worlds, lamps, traffic lights, benches, bins, hydrants, stalls, planters and parked cars break. `public/collapse.js` keeps the hits (never saved) and `forge.smash` writes one edit, `[id,x,y,0-4,237]`: the square metre of the thing, then 0-3 for the way it fell (east, north, west, south) or 4 once its remains are cleared. `forge.shared` stops it in rooms and /world.
 - The engine keeps them in `broken` in `source/metro.h`, at most 12,000 per world. `Mark` tags each thing's boxes while a street scene is built, and `wreck` turns them a quarter turn or squashes them. While `public/metro.js` plays the fall, `metroHold` hides the remains.
 - A thing's address is its square metre, so changing the layout of `curbLine` or the parks leaves saved entries without a thing. They are then ignored.
