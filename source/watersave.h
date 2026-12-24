@@ -23,7 +23,7 @@ Row rows[capacity];
 API(waterPort) Row* port(){return rows;}
 // Read-only HUD snapshot. Never trigger a survey from a status label.
 API(waterSignals) int signals(){
- return (surge::active||regions::active||movingCount||shelf::previous||shelf::filling()?1:0)|(reach::active?2:0)|
+ return (surge::active||boil::count||regions::active||movingCount||shelf::previous||shelf::filling()?1:0)|(reach::active?2:0)|
   (passage::inFlight||(passage::finite&&passage::quiet<30)?4:0)|
   (flood::awake||flood::count?8:0)|((limited||reach::clipped||flood::limited)?16:0);
 }

@@ -1,5 +1,14 @@
 # No Man’s Craft
 
+## Car bodies · smooth shapes from numbers
+
+- `source/motorcar.h` makes every parked car from one row of numbers (`Spec`: length, wheels, screens, doors, and two side curves). The body is one rounded surface with its normals worked out from the formula, so corners never look flat. A new kind of car is a new row in `specs` plus its name in `styles` in `public/motorcar.js`.
+- Three grades of detail share one shape: about 6,900, 2,200 and 700 triangles. `park()` in `public/metro.js` picks the grade by distance and draws all cars of one kind together.
+- `public/motorcar.js` holds the shader part: shut lines, handles, lamps, grille, plates, wheels, seats behind the glass, and reflections. It must load right before metro.js. `source/motorcar-view.h` draws the same cars for computers without a graphics card, and comes right after camp.h in earth.cpp.
+- In `metro.h` a car is one `Auto` item plus hidden solid boxes for collisions, and a wreck is the same mesh bent in the shader. The dice are drawn in the same order as before, so no street changed.
+- Driven vehicles: `coach::Skin` in `coachwork.h` rounds its panels between stations when the eye is within 18 m (`coach::near`). Creases stay sharp. Fittings that lie on the skin take their place from `Skin::on(...)`.
+- Tests: `source/test-motorcar.mjs`, `source/test-vehicle-models.mjs`, `source/test-street-things.mjs`.
+
 ## Build 296 · Saturday Corners, the five towns
 
 - `source/townland.h` shapes one 348 m pad (ground patches, ponds, lasting snow). `public/townland.js` builds the towns on it, and `public/townsfolk.js` lists who lives there through `characters.add`. Trees come from `groundsTree`, so they chop, burn and spread fire like all others.
@@ -56,6 +65,7 @@
 - Wrap timber models in `ages::Wearing` to colour them. Outside a scope wood keeps the colour it was given.
 - `perigee.built` in the save holds marks, `[edit id, world day]`. A mark dates its edit and every later timber edit until the next mark, at most one a month. The journal is unchanged. `forge.js` keeps the marks (`mark`, `drop`) and tells `camp.js` the day (`dated`) before each edit; a cut piece keeps the day of the piece it came from. Timber from before this counts as new on the day the world first opened with it. Run `node source/test-built-ages.mjs`.
 - Rivers move only in worlds whose save has `perigee.rivers`, set when a world is made (`worlds.js`, and the first world in `world-vault.js`). Never add it to an existing world: Nathan chose new worlds only. Set the date through `forge.redate`, which lays the journal again when the rivers have moved. `district::drift` slides every bend along its channel in both river systems, in steps of five years (`ages::flow`). Junctions, water levels and ponds stay, so dams and saved reaches keep their addresses. The valley moves with the water. Any cache of a river survey must check `watershed::mark()`, `watershed::stage`, `drawn::epoch` or `revision`. `chart.js` holds the same bend formula twice, in script and shader.
+- The land has two recipes. A world whose save has `perigee.land` uses the natural one (`source/landform.h`: worn massifs instead of folded ridges, `watershed::carve` lowering wide valleys to the rivers, `reserveGround` in biomes.h for the four reserves). Every other world, /world and old rooms keep the earlier land to the last bit. `perigee.land` is set only when a world is made. Never add it to an existing one: the ground would move under what was built. `m.worldLand(0|1)` switches the engine and must come before the first chart; boot.js passes it to earth-prepare.js too. A room's key says which land it uses (`b`, or `c` with a race), and coop.js reloads the page when a room's land differs. The shader copies are `landRecipe` in chart.js. Far views use `uplands-2.webp` and `valleys-2.webp`: after changing the natural land, bake both with `node source/bake-flight.mjs uplands --land` and `valleys --land`. `source/test-landform.mjs` holds a hash of the earlier land; if it fails, old worlds have moved.
 - The city's street things (`Thing` in `source/metro.h`) age in `source/street-age.h`: `fate` says whether one stands, lies or is gone, `decay` colours the pieces. It runs when a block is composed and again every half year of world time (`era`), so `metroBroken` also changes with the date. Weathered pieces carry the flag 8, with the share worn, a number of their own and the colour underneath in `data[1..3]`. `metro.js` lays that on in patches and `metro-view.h` mixes it evenly. Edit 237 still records only what somebody broke. Buildings, roofs, roadway and paint share one set of numbers (`wear` in `street-age.h`, `metroAge`), all zero on the first day. The facade shader turns them into soot, moss and ivy, `cityGround` into flaking paint, cracks and grass, and `metro-view.h` tints whole storeys. Buildings never fall by age.
 - Run `node source/test-ages.mjs` and `node source/test-street-age.mjs`.
 
@@ -323,6 +333,15 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 - `snapStep` in `camp.js` fells up to 12 trees within 75 m of the player when the front passes 48 m/s. They go through `fellWhole`, the same saved entry as a tree a tornado brings down, solo only.
 - `wildfire.blast(x,y,r,power,{heat,cause})` lights fires around the crater. `heat` is 1 for a nuclear flash and .5 for glowing rock. `damp(x,y)` is how wet it is, 0 to 1: rain means fewer fires that go out where they stand, never a silent refusal.
 - Run `node source/test-shockwave.mjs` and `node source/test-wildfire.mjs`.
+
+## Dust, smoke and steam of explosions
+
+- The dust at the foot of a blast lies on the land. `blastModel.survey` reads a 64 × 64 grid of `terrainLevel` and `waterDepth` around the target, some rows a frame while the bomb falls. `flow` moves the rim of the dust in 48 directions: the blast throws it outward, then it runs downhill like a heavy cloud. `lie` packs land, rim, depth and steam into one small texture that the `march` shader reads (`below`). Never measure ground dust from `q.z`, which is one level for the whole footprint: that made the flat disk that hung over mountains. The painted fallback (`column` in world-events.js) uses the same rim.
+- `flow` takes fixed steps from the burst on, so the picture depends on the age of the blast alone and is the same at any frame rate and from both renderers.
+- `shockwave.carried` is how far air near the ground has been blown, for smoke that is renewed (fires). `shockwave.sweep` is the shift for one step, for smoke that stays (`atmosphere.step`). New smoke needs one of the two.
+- Smoke in `atmosphere.js` climbs while it is hot, then sinks and sags. `footing` lifts its cards over the land under them.
+- `boilWater(x,y,full,none,deep)` in earth.cpp and `source/boil.h` take water away around an explosion: all of it (down to `deep` metres) within `full`, none beyond `none`. `boil` in world-events.js derives these from the size of the blast and its height. It only changes what `columnSample` reports, never a solver or a save, and the water returns from the rim inward: 1 to 3.5 minutes on land, well under a minute at sea. Only loose puddles on open ground go for good, into `floodAbsorbed`, which comes back as rain. Removing water from a lake or river for good would change saved worlds: ask Nathan first.
+- Run `node source/test-boil.mjs`, `test-blast.mjs`, `test-shockwave.mjs` and `test-atmosphere.mjs`.
 
 ## Build 263 · Blasts
 

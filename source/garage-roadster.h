@@ -11,7 +11,7 @@ constexpr float sportLines[][5]={
 coach::Skin<21,8> sportBody;
 coach::Skin<9,5> sportTop;
 // Station, roof height, roof half width, belt height, belt half width.
-constexpr float sportRoof[][5]={{1.42f,1.115f,.80f,1.10f,.86f},{1.0f,1.37f,.77f,1.115f,.96f},{.55f,1.61f,.715f,1.095f,1.0f},{.15f,1.765f,.665f,1.09f,1.02f},
+constexpr float sportRoof[][5]={{1.42f,1.085f,.80f,1.06f,.86f},{1.0f,1.37f,.77f,1.115f,.96f},{.55f,1.61f,.715f,1.095f,1.0f},{.15f,1.765f,.665f,1.09f,1.02f},
  {-.25f,1.805f,.65f,1.1f,1.02f},{-.62f,1.78f,.65f,1.13f,1.0f},{-1.1f,1.64f,.66f,1.18f,.95f},{-1.6f,1.44f,.68f,1.21f,.88f},{-2.05f,1.24f,.7f,1.2f,.8f}};
 void shapeRoadster(){
  if(sportBody.ready)return;
@@ -56,6 +56,7 @@ void roadster(const Rig &g){
   if(ab(ab((a.x+b.x)*.5f)-1.75f)<.6f)g.pair(a,b,{b.x,1.12f,b.z},{a.x,1.12f,a.z},{(a.x<0?-1.75f:1.75f)-a.x,0,-.5f},chassis);
  }
  if(!cabin)sportTop.draw(k,[&](int i,int j)->const Finish*{
+  if(!i&&j>2)return nullptr; // below the bonnet
   if(j==2)return &paint;
   if(j<2&&i>2&&i<5)return &carbon;
   return &glass;
@@ -85,7 +86,7 @@ void roadster(const Rig &g){
   g.pipe(mix(a,d,.85f)+lift*1.2f,mix(b,c,.85f)+lift*1.2f,.013f,white,5);
   if(fine)for(int j=0;j<3;j++)g.box(2.655f,s*(.52f+.14f*j),.55f,.012f,.012f,.09f,rim);
   // Side scoop ahead of the rear wheel and a carbon sill.
-  auto scoop=[&](int j,float t,float v){V q=mix(mix(sportBody.p[11][j],sportBody.p[12][j],t),mix(sportBody.p[11][j+1],sportBody.p[12][j+1],t),v);return g.at(q.x,(q.y+.014f)*s,q.z);};
+  auto scoop=[&](int j,float t,float v){V q=sportBody.on(11,j,t,v);return g.at(q.x,(q.y+.014f)*s,q.z);};
   V away=k.r*float(s);
   coach::plate(scoop(5,.5f,.4f),scoop(5,.9f,.4f),scoop(5,.9f,1),scoop(5,.3f,1),away,carbon);
   coach::plate(scoop(6,.3f,0),scoop(6,.9f,0),scoop(6,.86f,.75f),scoop(6,.16f,.75f),away,carbon);
@@ -96,9 +97,12 @@ void roadster(const Rig &g){
   // Shut lines on the door, and vents over the front wheels.
   for(int s=-1;s<=1;s+=2){
    for(int e=10;e<12;e++)for(int j=3;j<7;j++){
-    V a=sportBody.p[e][j],b=sportBody.p[e][j+1],lift={0,.007f,j<5?.005f:0};a=a+lift;b=b+lift;
-    V h={.011f,0,0};auto q=[&](V v){return g.at(v.x,v.y*s,v.z);};
-    coach::plate(q(a-h),q(a+h),q(b+h),q(b-h),k.r*float(s)+k.u*.3f,chassis);
+    V lift={0,.007f,j<5?.005f:0},h={.011f,0,0};auto q=[&](V v){return g.at(v.x,v.y*s,v.z);};
+    const int steps=coach::near?2:1;
+    for(int t=0;t<steps;t++){
+     V a=sportBody.on(e,j,0,float(t)/steps)+lift,b=sportBody.on(e,j,0,float(t+1)/steps)+lift;
+     coach::plate(q(a-h),q(a+h),q(b+h),q(b-h),k.r*float(s)+k.u*.3f,chassis);
+    }
    }
    g.box(-.3f,s*1.158f,.99f,.07f,.009f,.011f,rim);
    for(int j=0;j<4;j++)g.box(1.86f-.09f*j,s*1.03f,1.203f+.004f*j,.022f,.055f,.012f,black);

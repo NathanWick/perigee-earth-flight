@@ -30,6 +30,8 @@ const ditch=Function(readFileSync('public/sandbox.js','utf8')+';return fieldExpe
 const events={
  pour:{at:[-130,40,8],run(){m.pourWater(-130,67,3000)}},
  dam:{at:[-3598,-38,38],run(){dam(-3600,0,16)}},
+ // An explosion takes the river away and it runs back.
+ boil:{at:[-3598,-38,38],run(){assert(m.boilWater(-3600,0,500,900,20)>0)}},
  // Only metre tiles move here, so the survey may skip the rest of the view.
  ditch:{at:[-3576,-21,16],local:true,setup(){ditch.setup?.()},run(){ditch.run()}},
 }
@@ -65,6 +67,7 @@ const pauses={
  channels:{bit:1,at:[-3600,0],run(){dam(-3600,0,16)}},
  rivers:{bit:8,at:[-3600,0],run(){dam(-3600,0,16)}},
  floods:{bit:16,at:[-130,67],run(){m.pourWater(-130,67,300)}},
+ steam:{bit:4,at:[-3600,0],run(){m.boilWater(-3600,0,500,900,20)}},
  waves:{bit:4,at:[-1100000,0],run(){m.startSurge(-1100000,0,3,1)}},
 }
 for(const [name,{bit,at,run}] of Object.entries(pauses)){

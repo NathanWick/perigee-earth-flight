@@ -298,7 +298,7 @@ globalThis.metro=(()=>{
    }`
 
  // ------------------------------------------------------------- the drawing
- const vertex=`
+ const vertex=()=>`
   layout(location=0) in vec3 pos;layout(location=1) in vec3 normal;
   layout(location=2) in vec3 center;layout(location=3) in vec3 size;
   layout(location=4) in vec4 tint;layout(location=5) in vec4 trim;
@@ -308,10 +308,17 @@ globalThis.metro=(()=>{
   uniform vec4 hinge;uniform float swing; // foot and direction of something tipping over
   flat out vec3 base,edge;flat out uvec4 code;flat out vec4 info;flat out vec3 extent;
   out vec3 ray,local,face;
+  ${motorcar.vertex}
   void main(){
-   vec3 p=pos,s=size;
+   vec3 p=pos,s=size;trimmed=dress;turned=dented=0.;
    if(kind.x==7u||kind.x==8u){float t=p.z*.5+.5;p.xy*=mix(1.,kind.z==9u?.02:.76,t);}
-   vec3 at=center+p*s,around=normalize(normal/s);
+   vec3 at=center+p*s,around=normalize(normal/s),here=p*s;
+   if(kind.x==9u){ // a car: x runs forward, whichever way it stands
+    turned=data.x;
+    vec3 box=vec3(abs(cos(turned))>.7?s.yx:s.xy,s.z);
+    here=p*box; // lamps and doors keep their places on a bent panel
+    at=center+motorTurn(motorPlace(here,box,kind.z,turned),turned);around=motorTurn(normalize(normal/box),turned);
+   }
    if(kind.y==27u){ // rubble lies as it fell, each piece at its own angle
     vec3 h=fract(sin(vec3(dot(center.xy,vec2(12.98,78.23)),dot(center.yx,vec2(39.35,11.13)),dot(center.xy,vec2(73.16,52.24))))*43758.55)-.5;
     float most=max(s.z,min(s.x,s.y));h*=vec3(vec2(.85/max(1.,most*1.4)),1.5);
@@ -331,7 +338,7 @@ globalThis.metro=(()=>{
     around=vec3(around.xy+hinge.zw*(n*c+around.z*d-n),around.z*c-n*d);
    }
    base=tint.bgr;edge=trim.bgr;code=kind;info=data;extent=s;
-   local=p*s;face=around;
+   local=here;face=around;
    vec3 delta=at-camera;delta.x*=eastRatio;
    ray=delta;
    vec3 v=transpose(axes)*delta;
@@ -350,6 +357,7 @@ uniform sampler2D letters;
   uniform vec4 active_[8];uniform int activeCount;
   uniform vec4 hearth[4];uniform int fireCount;
   out vec4 pixel;
+  ${motorcar.fragment}
   float h1(float n){return fract(sin(n*12.9898)*43758.5453);}
   float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
   float h3(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);}
@@ -415,13 +423,26 @@ uniform sampler2D letters;
     bool indoor=(flags&2u)!=0u,back=dot(dir,n)>0.;
    vec3 world=ray+camera,p=local+extent;
    float px=dist*${(1/700).toFixed(6)}/max(.12,abs(dot(dir,n)));
-   vec3 col=base;float glow=0.,hold=1.;vec3 light_=vec3(0.);bool lit=true;
+   vec3 col=base;float glow=0.,hold=1.,sunny=1.;vec3 light_=vec3(0.),shine=vec3(0.),own=vec3(0.);bool lit=true,car=code.x==9u;
    // Metres along the visible face, and up it.
    int side=abs(n.x)>.5?(n.x>0.?1:3):(n.y>0.?2:0);
    float len=(side&1)==1?2.*extent.y:2.*extent.x;
    float s=side==0?p.x:side==1?p.y:side==2?len-p.x:len-p.y;
    vec2 wall=abs(n.z)>.6?p.xy:vec2(s,p.z);
-   if(what==1u){
+   if(car){
+    vec2 q=vec2(cos(turned),sin(turned));
+    vec3 D=vec3(-q.y*dir.x+q.x*dir.y,q.x*dir.x+q.y*dir.y,dir.z),N=vec3(-q.y*n.x+q.x*n.y,q.x*n.x+q.y*n.y,n.z);
+    if(back)N=-N;
+    float tall=motorSpecs[int(look&15u)*7].z*.5;
+    // A wreck is read as the car it was. Its glass is gone and its paint is dull.
+    vec3 P=vec3(local.xy,(local.z+extent.z)*tall/extent.z);
+    p=P;wall=abs(N.y)>.6?P.xz:abs(N.z)>.6?P.xy:P.yz;
+    col=motorSkin(P,N,D,int(look&15u),base,dot(edge,vec3(41.,97.,53.)),px,shine,own);
+    hold=trimmed.x<1.5&&dot(col,col)>.002||trimmed.x>3.5?1.:.25;
+    if((flags&8u)!=0u){shine*=vec3(1.-info.y);own=mix(own,vec3(.10,.095,.085),info.y*step(.001,dot(own,own)));}
+    if(dented>0.){shine.y*=1.-.75*dented;shine.z*=.2;if(dot(own,own)>.0001){own*=.35;shine.y*=.3;}
+     col=mix(col,vec3(.16,.155,.15),smoothstep(.25,.5,tex(P.xz*.9)+dented*.35)*.8);}
+   }else if(what==1u){
     if(back&&!open_(info.x,world.z))discard;
     if(abs(n.z)>.5){
      if(back||n.z<0.)discard;
@@ -675,7 +696,7 @@ uniform sampler2D letters;
      if(ivy>.5){lit=true;col=mix(vec3(.15,.23,.09),vec3(.37,.48,.21),clamp(.5+2.4*leaf,0.,1.));glow=0.;}
     }
    }
-   if(what!=1u&&back&&code.x==0u&&what!=9u)n=-n;
+   if(back&&(car||what!=1u&&code.x==0u&&what!=9u))n=-n;
    if(lit){
     if(indoor){
      // Ceiling lamps and window light, with darker corners at the floor.
@@ -684,7 +705,7 @@ uniform sampler2D letters;
      light_=col*lamps*up*.9;
     }else{
      float k=clamp(dot(n,sun)*.78+.2+n.z*.18,0.,1.);
-     if(sunStrength>0.&&dot(n,sun)>0.)k*=1.-.84*sunStrength*sunShade(ray+n*.06,-n.xy/max(.12,abs(n.z)));
+     if(sunStrength>0.&&dot(n,sun)>0.)sunny=1.-.84*sunStrength*sunShade(ray+n*.06,-n.xy/max(.12,abs(n.z)));k*=sunny;
      // Streets gather less sky than rooftops.
      float open=mix(.80,1.,smoothstep(0.,26.,world.z-grade));
      light_=(col*(vec3(.50,.60,.73)*open+k*vec3(.71,.57,.38))+vec3(.012,.018,.028))*ambient;
@@ -694,6 +715,14 @@ uniform sampler2D letters;
     if(fireCount>0&&dist<90.)for(int i=0;i<4;i++){if(i>=fireCount)break;vec3 d=ray-hearth[i].xyz;float r=dot(d,d),f=max(0.,1.-r/196.);light_+=col*vec3(.84,.50,.21)*hearth[i].w*(f*f/(1.+r/48.)+.55*f/(1.+.65*r))*(1.-.7*ambient.r);}
    }
    light_+=col*glow;
+   if(car){
+    // Clear coat, glass and chrome: the street, then the sun itself.
+    light_+=own*ambient;
+    vec3 r=reflect(dir,n);float toward=clamp(-dot(dir,n),0.,1.),sunward=max(0.,dot(r,sun))*step(0.,dot(n,sun));
+    float share=clamp((shine.x+(1.-shine.x)*pow(1.-toward,5.))*shine.y,0.,1.);
+    light_=mix(light_,streetView(r,haze,info.x+floor(camera.x*.02))*ambient+night*vec3(.10,.07,.04),share);
+    light_+=vec3(1.,.95,.85)*ambient*shine.y*sunny*(.8*pow(sunward,mix(20.,500.,shine.z))+.10*pow(sunward,12.));
+   }
    vec3 shoulder=max(light_-.76,vec3(0.));light_=min(light_,vec3(.76))+.24*shoulder/(.24+shoulder);
    if(!indoor||what==1u){
     float d=length(ray.xy),t=d*air.x,f=1.-(1.-smoothstep(7000.,14400.,d/(1.+air.w)))/((1.+t+t*t)*(1.+air.y*d*smoothstep(240.,1900.,d)));
@@ -723,8 +752,11 @@ uniform sampler2D letters;
    quad(q(-1,-1,-1),q(1,-1,-1),q(1,1,-1),q(-1,1,-1),[0,0,-1])}
   add(box);add(rod(2));add(rod(0));add(rod(1));add(oval());add(gable(0));add(gable(1));add(box);add(box)
   // Plainer rounds for the next block over.
+  // Eighteen ranges in all. The cars follow them; see garage().
   add(box);add(rod(2,6));add(rod(0,6));add(rod(1,6));add(oval(6,4));add(gable(0));add(gable(1));add(box);add(box)
-  return {data:new Float32Array(out),ranges}
+  const data=new Float32Array(out.length/6*10)
+  for(let i=0,k=0;i<out.length;i+=6,k+=10)data.set(out.slice(i,i+6),k)
+  return {data,ranges}
  }
  function lettering(){
   const c=document.createElement('canvas');c.width=1024;c.height=1024
@@ -736,17 +768,18 @@ uniform sampler2D letters;
  let stats={near:0,rooms:0,draws:0}
  function attach(gl,compile,mobile){
   const program=gl.createProgram()
-  compile(gl.VERTEX_SHADER,vertex,program);compile(gl.FRAGMENT_SHADER,fragment(),program)
+  compile(gl.VERTEX_SHADER,vertex(),program);compile(gl.FRAGMENT_SHADER,fragment(),program)
   gl.linkProgram(program)
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
-  const at={};for(const k of ['fall','hinge','swing','axes','focal','camera','player','eastRatio','shut','sun','ambient','haze','air','handoff','night','grade','clockTurn','old','grass','letters','active_[0]','activeCount','hearth[0]','fireCount','sunMaps','lampMaps','sunFrame[0]','sunTilt[0]','sunStrength'])at[k]=gl.getUniformLocation(program,k)
+  const at={};for(const k of ['fall','hinge','swing','axes','focal','camera','player','eastRatio','shut','sun','ambient','haze','air','handoff','night','grade','clockTurn','old','grass','letters','active_[0]','activeCount','hearth[0]','fireCount','sunMaps','lampMaps','sunFrame[0]','sunTilt[0]','sunStrength','motorSpecs[0]'])at[k]=gl.getUniformLocation(program,k)
   const {data,ranges}=solids(),mesh=gl.createBuffer()
   gl.bindBuffer(gl.ARRAY_BUFFER,mesh);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW)
   function batch(){
    const array=gl.createVertexArray(),buffer=gl.createBuffer()
    gl.bindVertexArray(array);gl.bindBuffer(gl.ARRAY_BUFFER,mesh)
-   gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,24,0)
-   gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,3,gl.FLOAT,false,24,12)
+   gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,40,0)
+   gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,3,gl.FLOAT,false,40,12)
+   gl.enableVertexAttribArray(8);gl.vertexAttribPointer(8,4,gl.FLOAT,false,40,24)
    for(let i=2;i<8;i++){gl.enableVertexAttribArray(i);gl.vertexAttribDivisor(i,1)}
    return {array,buffer,groups:[]}
   }
@@ -756,7 +789,7 @@ uniform sampler2D letters;
    gl.vertexAttribPointer(4,4,gl.UNSIGNED_BYTE,true,n,o+24);gl.vertexAttribPointer(5,4,gl.UNSIGNED_BYTE,true,n,o+28)
    gl.vertexAttribIPointer(6,4,gl.UNSIGNED_BYTE,n,o+32);gl.vertexAttribPointer(7,4,gl.FLOAT,false,n,o+36)
   }
-  const far=batch(),street=batch(),rooms=batch(),cab=batch(),drop=batch(),rubble=batch()
+  const far=batch(),street=batch(),rooms=batch(),cab=batch(),drop=batch(),rubble=batch(),cars=batch()
   // Heaps by address, kept until a crater changes one.
   let heaps=new Map(),craters=-1,ruins=[]
   function heap(lot){
@@ -783,6 +816,45 @@ uniform sampler2D letters;
    const lists=[...areas.values()]
    fill(rubble,lists.flat(),lists)
   }
+  // Curved car bodies join the unit solids the first time a street shows them:
+  // three grades of every style.
+  let grades=0,parked=[],carKey=''
+  function garage(){
+   if(grades||!m.motorMesh)return
+   const extra=[];let size=data.length
+   for(let style=0;style<motorcar.styles.length;style++)for(let grade=0;grade<3;grade++){
+    const f=motorcar.solid(m,style,grade);ranges.push([size/10,f.length/10]);extra.push(f);size+=f.length
+   }
+   const all=new Float32Array(size);all.set(data);let o=data.length
+   for(const f of extra){all.set(f,o);o+=f.length}
+   gl.bindBuffer(gl.ARRAY_BUFFER,mesh);gl.bufferData(gl.ARRAY_BUFFER,all,gl.STATIC_DRAW)
+   gl.useProgram(program);gl.uniform4fv(at['motorSpecs[0]'],motorcar.specs(m))
+   grades=3
+  }
+  const autos=q=>{const out=[];for(let i=0;i<q.length;i+=stride)if((q[i+8]&255)===9)out.push(i);return out}
+  // The nearest cars are drawn in full and the rest in lighter grades. The far
+  // ones are kept in four quarters, so that those behind the player drop out.
+  function park(px,py){
+   const groups=[],near=mobile?9:20,middle=mobile?30:62,sets=new Map()
+   for(const {q,list} of parked){
+    const f=new Float32Array(q.buffer,q.byteOffset,q.length)
+    for(const i of list){
+     const x=f[i]-px,y=f[i+1]-py,d=Math.hypot(x,y),grade=d<near?0:d<middle?1:2
+     const area=grade<2?-1:(x>0?1:0)+(y>0?2:0),key=(area+1)*64+(q[i+8]>>>16&15)*3+grade
+     let set=sets.get(key);if(!set)sets.set(key,set=[]);set.push([q,i,f])
+    }
+   }
+   const total=[...sets.values()].reduce((n,l)=>n+l.length,0),out=new Int32Array(total*stride),quarters=new Map();let n=0
+   for(const [key,set] of [...sets].sort((a,b)=>a[0]-b[0])){
+    const area=key>>6,start=n
+    let g=quarters.get(area);if(!g){quarters.set(area,g={ranges:[],box:[1e9,-1e9,1e9,-1e9]});groups.push(g)}
+    for(const [q,i,f] of set){out.set(q.subarray(i,i+stride),n*stride);n++;const b=g.box;b[0]=Math.min(b[0],f[i]);b[1]=Math.max(b[1],f[i]);b[2]=Math.min(b[2],f[i+1]);b[3]=Math.max(b[3],f[i+1])}
+    g.ranges.push([18+(key&63),start,n-start])
+   }
+   for(const g of groups){const b=g.box;g.bounds=[(b[0]+b[1])/2,(b[2]+b[3])/2,grade+1,Math.hypot(b[1]-b[0],b[3]-b[2])/2+4]}
+   gl.bindBuffer(gl.ARRAY_BUFFER,cars.buffer);gl.bufferData(gl.ARRAY_BUFFER,out,gl.DYNAMIC_DRAW)
+   cars.groups=groups;stats.cars=total
+  }
   const scratch={words:new Int32Array(0)}
   // Bucket instances by solid. Hidden boxes only exist for contact.
   function fill(b,lists,groupsOf=null){
@@ -801,6 +873,8 @@ uniform sampler2D letters;
      }
      if(n>start)group.ranges.push([shape+plain,start,n-start])
     }
+    // A car on its own, such as one that is being pushed over.
+    if(members.cars)for(const l of members)for(const i of autos(l)){for(let j=0;j<stride;j++)out[n*stride+j]=l[i+j];group.ranges.push([18+(l[i+8]>>>16&15)*3+1,n++,1])}
     groups.push(group)
    }
    gl.bindBuffer(gl.ARRAY_BUFFER,b.buffer);gl.bufferData(gl.ARRAY_BUFFER,out,gl.DYNAMIC_DRAW,0,n*stride)
@@ -819,12 +893,14 @@ uniform sampler2D letters;
   // Silhouettes for the sun. Interiors and far-off kerbs stay out.
   const caster=gl.createProgram()
   compile(gl.VERTEX_SHADER,`
-   layout(location=0) in vec3 pos;layout(location=2) in vec3 center;layout(location=3) in vec3 size;layout(location=6) in uvec4 kind;
+   layout(location=0) in vec3 pos;layout(location=2) in vec3 center;layout(location=3) in vec3 size;layout(location=6) in uvec4 kind;layout(location=7) in vec4 data;
    uniform vec3 origin;uniform vec2 slope,zoom;uniform float eastRatio;
    void main(){
     vec3 p=pos;
     if(kind.x==7u||kind.x==8u)p.xy*=mix(1.,kind.z==9u?.02:.76,p.z*.5+.5);
-    vec3 d=center+p*size-origin;d.x*=eastRatio;
+    p*=size;
+    if(kind.x==9u){float c=cos(data.x),s=sin(data.x);vec2 q=p.xy/size.xy*(abs(c)>.7?size.yx:size.xy);p.xy=vec2(-s*q.x+c*q.y,c*q.x+s*q.y);}
+    vec3 d=center+p-origin;d.x*=eastRatio;
     gl_Position=vec4((d.xy-slope*d.z)*zoom.x,clamp(d.z*zoom.y,-1.,1.),1.);
    }`,caster)
   compile(gl.FRAGMENT_SHADER,'void main(){}',caster)
@@ -835,7 +911,7 @@ uniform sampler2D letters;
   function cast(level,v,east){
    gl.useProgram(caster)
    gl.uniform3f(from.origin,v.x,v.y,v.z);gl.uniform2f(from.slope,...v.slope);gl.uniform2f(from.zoom,2/v.wide,1/v.tall);gl.uniform1f(from.eastRatio,east)
-   for(const q of level<2?[street,far,rubble]:[far]){
+   for(const q of level<2?[street,cars,far,rubble]:[far]){
     if(!q.groups.length)continue
     gl.bindVertexArray(q.array);gl.bindBuffer(gl.ARRAY_BUFFER,q.buffer)
     for(const g of q.groups){
@@ -885,14 +961,17 @@ uniform sampler2D letters;
    const low=z-grade<420&&inside(px,py,260)
    const key=low?i+','+j+','+planting+','+m.metroBroken():''
    if(key!==streetKey){
-    streetKey=key;const lists=[],reach=mobile?1:2
+    streetKey=key;const lists=[],reach=mobile?1:2;parked=[];carKey=''
     if(low)for(let b=j-reach-1;b<=j+reach+1;b++)for(let a=i-reach;a<=i+reach;a++){
-     let q=view(m.metroStreet(a,b));const far=globalThis.stand?new Int32Array(0):view(m.metroCrowns(a,b)),x=west+(a+.5)*pitch[0],y=south+(b+.5)*pitch[1]
+     let q=view(m.metroStreet(a,b));const list=autos(q);if(list.length)parked.push({q,list})
+     const far=globalThis.stand?new Int32Array(0):view(m.metroCrowns(a,b)),x=west+(a+.5)*pitch[0],y=south+(b+.5)*pitch[1]
      if(far.length){const all=new Int32Array(q.length+far.length);all.set(q);all.set(far,q.length);q=all}
      if(q.length)lists.push(Object.assign([sift(q,Math.hypot(a-i,(b-j)*.6))],{bounds:[x,y,grade+5,82],plain:a!==i||Math.abs(b-j)>1}))
     }
     stats.near=fill(street,lists.flat(),lists);dirty=true;stamp++
    }
+   const spot=Math.floor(px/5)+','+Math.floor(py/5)
+   if(spot!==carKey){carKey=spot;if(parked.length||cars.groups.length){garage();park(px,py);dirty=true}}
    const beat=stamp+':'+Math.floor(px/60)+','+Math.floor(py/60)
    if(beat!==rubbleKey){rubbleKey=beat;if(ruins.length||rubble.groups.length){layRubble(px,py);dirty=true}}
    const chosen=[]
@@ -980,7 +1059,7 @@ uniform sampler2D letters;
    stats.draws=0
    if(ride)liftCab();else cab.groups=[]
    const [ax,ay,az]=u.camera,b=u.axes,tx=1/u.focal[0],ty=1/u.focal[1]
-   for(const q of [cab,rooms,street,rubble,far]){
+   for(const q of [cab,rooms,street,cars,rubble,far]){
     if(!q.groups.length)continue
     gl.bindVertexArray(q.array);gl.bindBuffer(gl.ARRAY_BUFFER,q.buffer)
     for(const g of q.groups){
@@ -1012,7 +1091,7 @@ uniform sampler2D letters;
   }
   function drawTips(){
    for(const q of tips){
-    q.list??=[view(m.metroWhole(q.x,q.y))]
+    if(!q.list){q.list=[view(m.metroWhole(q.x,q.y))];q.list.cars=true;garage()}
     if(!q.list[0].length)continue
     fill(drop,q.list)
     // The foot nearest to where it falls. Only the solid pieces stand on it.

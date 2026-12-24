@@ -135,7 +135,7 @@ function lessonList(){
    {say:'Open '+wheel+' › Vehicles and pick one',done:()=>!!s.rover},
    {say:'Drive: {RT|W|Up} goes, {LT|S|Down} slows and reverses, {Left stick|A D|the left pad} steers',done:b=>!!s.rover&&b.moved()>40},
    {say:'Get out with {Y|E|Exit}',done:()=>!s.rover}
-  ],end:'It stays where you left it'},
+  ],end:'It stays where you left it. While driving, {D-pad left|V|Camera} goes to the roof, the hood and the back'},
   {id:'photo',name:'Take a photo',note:'Your phone and its album',icon:'photo',steps:[
    {say:'Take out your phone: '+wheel+' › Crew & wildlife › Phone{| or Shift + C|}',done:()=>!!trail.pocket},
    {say:'Point it at something and press {RT|Click|Photo}',done:b=>b.saw('photo')},

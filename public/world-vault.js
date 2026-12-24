@@ -1,7 +1,7 @@
 // Select the journal before any of the game systems read their preferences.
 // Room queues and the multiplayer author identity are never portable.
 function openWorldVault(env){
- const names=['perigee.plumbing.v1','perigee.cargo.v1','perigee.trip.v1','perigee.kits.v1','perigee.gear.v1','perigee.guide.v1','perigee.atmosphere.v1','pg10:solo','pg.fps','perigee.quality1','perigee.surface','perigee.herd.v1','perigee.nudge.v1','perigee.bonds.v1','perigee.zoo.settled.v1','perigee.winter','perigee.raftMotion.v1','perigee.fairClouds','perigee.sky.v1','perigee.rangers.1','perigee.steady','perigee.flight13','perigee.crests.v1','perigee.renderDistance','perigee.detailDistance','perigee.treeDetailDistance','perigee.shipLights','perigee.pack.v1','perigee.axe.v1','perigee.trials.v1','perigee.loose.v1','perigee.raceway','perigee.rivers','perigee.built','perigee.civicLots','perigee.cityLot','perigee.farmLot','perigee.farmCrops','perigee.townLot']
+ const names=['perigee.plumbing.v1','perigee.cargo.v1','perigee.trip.v1','perigee.kits.v1','perigee.gear.v1','perigee.guide.v1','perigee.atmosphere.v1','pg10:solo','pg.fps','perigee.quality1','perigee.surface','perigee.herd.v1','perigee.nudge.v1','perigee.bonds.v1','perigee.zoo.settled.v1','perigee.winter','perigee.raftMotion.v1','perigee.fairClouds','perigee.sky.v1','perigee.rangers.1','perigee.steady','perigee.flight13','perigee.crests.v1','perigee.renderDistance','perigee.detailDistance','perigee.treeDetailDistance','perigee.shipLights','perigee.pack.v1','perigee.axe.v1','perigee.trials.v1','perigee.loose.v1','perigee.raceway','perigee.rivers','perigee.land','perigee.built','perigee.civicLots','perigee.cityLot','perigee.farmLot','perigee.farmCrops','perigee.townLot']
  const keys=new Set(names),pointer='perigee.currentWorld',prefix='perigee.file.',limits=[1,131072,6144,65536,6144,32768,131072,131072]
  const uuid=()=>env.crypto.randomUUID()
  const check=ok=>{if(!ok)throw Error('Invalid or incompatible world file. Your world is unchanged.')}
@@ -39,7 +39,7 @@ function openWorldVault(env){
  }
  // Only one planet is resident in the renderer. Park each other
  // surface's edits and simulation state alongside the player's save.
- const regional=['perigee.plumbing.v1','perigee.cargo.v1','perigee.trip.v1','perigee.atmosphere.v1','perigee.guide.v1','pg10:solo','perigee.bonds.v1','perigee.herd.v1','perigee.loose.v1','perigee.raftMotion.v1','perigee.civicLots','perigee.cityLot','perigee.farmLot','perigee.townLot','perigee.raceway','perigee.rivers','perigee.built','perigee.zoo.settled.v1']
+ const regional=['perigee.plumbing.v1','perigee.cargo.v1','perigee.trip.v1','perigee.atmosphere.v1','perigee.guide.v1','pg10:solo','perigee.bonds.v1','perigee.herd.v1','perigee.loose.v1','perigee.raftMotion.v1','perigee.civicLots','perigee.cityLot','perigee.farmLot','perigee.townLot','perigee.raceway','perigee.rivers','perigee.land','perigee.built','perigee.zoo.settled.v1']
  const surfaceId=id=>Number.isInteger(id)&&((id>=0&&id<9)||(id>=100&&id<100+4608*2048*4&&id%4!==0))
  // The Moon got its craters after some worlds had already dug or built on
  // it, and a new mix of sizes later. On the Moon, streams tells which ground
@@ -180,7 +180,7 @@ function openWorldVault(env){
     check(Array.isArray(marks)&&marks.length<=8192&&marks.every(a=>Array.isArray(a)&&a.length===2&&/^[a-f\d]{32}$/.test(a[0])&&Number.isSafeInteger(a[1])&&a[1]>=0&&a[1]<=102632))
     continue
    }
-   if(k==='perigee.rivers'){check(v==='1');continue}
+   if(k==='perigee.rivers'||k==='perigee.land'){check(v==='1');continue}
    if(k==='perigee.raceway'){check(v==='1'||v==='0');continue}
    const data=parse(v)
    if(k==='perigee.shipLights'){check(Array.isArray(data)&&data.length===4&&data.every(Number.isFinite));continue}
@@ -304,7 +304,7 @@ function openWorldVault(env){
    for(const k of names){const v=read('localStorage',k);if(v!=null)legacy[k]=v}
    const initial={id:'first',revision:0,name:'Pinecrest',entries:legacy,streams:legacy['pg10:solo']||legacy['perigee.flight13']||legacy['perigee.raftMotion.v1']?0:1,runtime:null,water:null}
    // Rivers move with the years only in worlds that start out that way.
-   if(initial.streams)initial.entries['perigee.rivers']='1'
+   if(initial.streams)initial.entries['perigee.rivers']=initial.entries['perigee.land']='1'
    try{current=await write(initial)}catch{current=await get('data','first')||initial}
   }
   settle()
