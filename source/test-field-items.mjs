@@ -159,9 +159,9 @@ const inside=(c,b,x,y,margin=0)=>{
  return Math.abs(u)<c.w+margin&&Math.abs(v)<c.h+margin
 }
 // Look along the animal for a part that the table does not cover.
-const look=(c,b)=>{
+const look=(c,b,high=1)=>{
  for(const k of [0,-.4,.4,-.8,.8]){
-  aim(c.x+k*c.w*Math.cos(b.a),c.y+k*c.w*Math.sin(b.a),.3)
+  aim(c.x+k*c.w*Math.cos(b.a),c.y+k*c.w*Math.sin(b.a),Math.min(.3,high/2))
   if(props.label==='Table actions')return
  }
 }
@@ -190,7 +190,7 @@ for(const [key,w,h] of [['craftTable',.8,.55],['workTable',1.5,.825]]){
    assert(!b.flat&&Math.abs(b.z)<.3,what+' is on the ground')
    assert(!inside(c,b,0,-36,.35),what+' is clear of the player')
    for(const x of [-w,0,w])for(const y of [-h,0,h])assert(!inside(c,b,x,y-34),what+' is clear of the table')
-   look(c,b)
+   look(c,b,restShapes[type][4]/100*scale)
    assert.equal(props.label,'Table actions',what)
   }
   if(scale===natural[type])(o.anchor?on:by).push(type)

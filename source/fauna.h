@@ -31,7 +31,8 @@ Stride& stride(U id,double x,double y,float k,float phase){
  for(U j=0;j<8;j++){
   U i=(base+j)&2047;
   if(strides[i].id==id){slot=i;break;}
-  if(strides[i].t<strides[slot].t)slot=i;
+  // One from later than now is left over from another clock.
+  if(strides[i].t<strides[slot].t&&strides[slot].t<=T||strides[i].t>T&&strides[slot].t<=T)slot=i;
  }
  return strides[slot];
 }
@@ -51,7 +52,7 @@ Move moving(U id,float x,float y,float k,float phase,float hip,Way way){
   const float dt=T-s.t,d=root(float((px-s.x)*(px-s.x)+(py-s.y)*(py-s.y)));
   if(s.id!=id||dt<0||dt>.6f||d>8){
    s={id,px,py,T,phase,strideWeight*.8f*root(height),phase*(3.25f/TAU)+rand1(id)};
-  }else if(dt>.0001f){
+  }else if(dt>.001f){
    // A rider's or a guest's animal may step without its place changing here.
    const float turned=phase-s.phase,steps=turned>0&&turned<1.2f?turned*k*.4587f:0;
    s.speed+=sat(9*dt)*(mx(d,steps)/dt-s.speed);
