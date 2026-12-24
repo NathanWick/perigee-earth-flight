@@ -36,9 +36,10 @@ its own starts with the last choice. The shared world never takes a player's sky
 - A rock is left out once it would be smaller than a dot on the screen in use (`span` in rocks.js).
 - Test with `node source/test-boulders.mjs`.
 
-## The enhanced look (a choice, off by default)
+## The enhanced look (on where the computer stays smooth)
 
-- Settings, Graphics, Enhanced look. `public/enhanced.js` holds the choice (`perigee.enhanced` on this computer: absent, `look`, `gpu` or `on`) and the lighting pass. Other work for strong graphics cards follows `enhanced.gpu`. With the choice off, nothing is built or drawn and the engine's frames stay byte for byte the same.
+- Settings, Graphics, Enhanced look. `public/enhanced.js` holds the choice (`perigee.enhanced` on this computer: `off`, `look`, `gpu` or `on`, absent while the computer decides) and the lighting pass. Other work for strong graphics cards follows `enhanced.gpu`. With the look off, nothing is built or drawn and the engine's frames stay byte for byte the same.
+- Without a choice, `enhanced.frame` decides from frame times (called in alpine.js next to `graphics.frame`). Three seconds of smooth walking at full resolution earn the look a try. If play slows down, the look comes off for one more measurement: only if that helped was it to blame. `perigee.enhancedAuto` keeps the result, `yes` or `no` with a date, and a `no` is tried again after 30 days. Phones, Performance quality and software drawing never try it. When filming or comparing pictures set `perigee.enhanced` to `off` or `on` first, or the look can change under you.
 - The pass is the last thing drawn (`finishLook` in alpine.js). It copies the finished picture and its depth, then works at half size or less, at most 520,000 pixels, so a sharp screen costs little more: contact shadows and light bounced off neighbors, a short shadow search toward the sun, clouds, glow, sun beams, and one final step for haze and color. Hands and tools (depth above .9) get only the color. `u.target` lets it draw into a framebuffer instead of the canvas.
 - The clouds are ray marched between 1,800 and 4,600 m from the same weather map as before (`weatherField`), so they hang where they always did and shade the land. `openAir(1)` tells the engine to leave its painted clouds out of the sky.
 - `public/sward.js` grows the dense grass on the card. `source/sward.h` fills one cell for each metre of ground with height, density, blade color and soil color by the rules of `flora()`. `swardLive(1)` drops the engine's own blades and keeps its flowers. The card adds wind, footsteps, blasts, shadows and light through the blades.
@@ -47,6 +48,15 @@ its own starts with the last choice. The shared world never takes a player's sky
 - Texture units 20 to 31. `enhanced.compare=true` shows the current look on the left half.
 - Phones: a canvas without alpha and with smoothed edges copies only into RGB8, so the pass tries both formats.
 - Tests: `node source/test-enhanced.mjs`.
+
+## Third person camera and body
+
+- `stairLine` in physics.js gives one even line over a flight of steps, for the lens and for the hips. `steady` in alpine.js holds both to it. The boots, the solver and the aim still go step by step. A leg bends but never stretches: the hips stay within reach of the lower boot.
+- When the pair of steps changes, the line moves a little. `gapFader` is told the difference on the spot and fades it out. Nothing is filtered, so nothing lags on a long flight.
+- `cameraArm` eases the length of the boom for walking, riding and driving. The sweep in `prepare` only says how long it may be. Don't add a second ease in `buggy.sight`.
+- On a steep descent the boom rises up to 0.9 m to look over the steps behind.
+- In `walkStep`, a gap of under 2 cm between two ticks is contact, not a jump.
+- Measure: `node source/test-stair-motion.mjs` and `node source/test-glide.mjs`.
 
 ## Packed textures · a quarter of the graphics memory
 
@@ -799,7 +809,7 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 
 ## Build 227
 
-- Wood hits are one dry blow of about 0.2 s, `chop` for a strike or saw pass and `crack` for the blow that goes through. No tones, tails or cloth swishes on wood: earlier versions sounded like paper. See `thck` in `source/foley.py`.
+- Wood hits are one dry blow of about 0.2 s, `chop` for a strike or saw pass and `crack` for the blow that goes through. No tones, tails or cloth swishes on wood: earlier versions sounded like paper. See docs/sound-prompts.md.
 
 ## Build 226
 
@@ -850,11 +860,11 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 
 ## Build 217
 
-- Rain in `source/foley.py` is dense unpitched taps over a wash. Ringing sine drops sounded like puddles.
+- Rain is a dense, unpitched patter. Ringing sine drops sounded like puddles.
 
 ## Build 216
 
-- Effects play from one recorded bank, `public/audio/foley.mp3`, indexed by `foley.js`. Rebuild both with `source/foley.py`. Authors and licences are in `public/audio/CREDITS.md`. Use only CC0 or CC BY recordings and update that file with any change. Synthesis remains the fallback until the bank loads or if it cannot.
+- Effects play from one bank, `public/audio/foley.mp3`, indexed by `foley.js`. Since build 338 they are made with ChatGPT's Sound generation: `source/sound-model.py` trims and levels a folder of WAV files, and docs/sound-prompts.md has the prompts. Synthesis remains the fallback until the bank loads or if it cannot. `recordedLoop` in flight.js plays a steady recording (`loop-*`) at the level of the noise it replaces and returns the share of that noise to keep.
 - The master chain is leveler, limiter, trim, then a hard ceiling at -6 dBFS. Everything must connect through `soundMaster`. Run `node source/bench-loudness.mjs` after changing any level. See [sound checks](docs/testing.md#sound-and-loudness).
 
 ## Build 215
