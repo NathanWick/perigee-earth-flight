@@ -212,7 +212,7 @@ struct Comb {float a,e,lift;};
 // A lock that lies on the head from one place to another.
 void comb(Comb a,Comb b,Comb c,float w,V root,V tip,int level,float blunt=.12f,float thick=.36f){
  if(!level)return;
- const int n=level>1?6:4;V p[6],o[6];float ws[6],ts[6];
+ const int n=level>1?5:3;V p[6],o[6];float ws[6],ts[6];
  for(int i=0;i<n;i++){
   const float t=i/(n-1.f),x=sq(1-t),y=2*t*(1-t),z=t*t;
   const V d=norm(toward(a.a,a.e)*x+toward(b.a,b.e)*y+toward(c.a,c.e)*z);
@@ -224,14 +224,14 @@ void comb(Comb a,Comb b,Comb c,float w,V root,V tip,int level,float blunt=.12f,f
 }
 // A lock that hangs in the open. The first point sits on the head.
 void hang(V a,V b,V c,V d,float w,float thick,V root,V tip,int level,float blunt=.25f,int second=-1){
- const int n=level>1?7:level?4:3;V p[7],o[7];float ws[7],ts[7];
+ const int n=level>1?6:3;V p[7],o[7];float ws[7],ts[7];
  for(int i=0;i<n;i++){
   const float t=i/(n-1.f),u=1-t;
   p[i]=a*(u*u*u)+b*(3*u*u*t)+c*(3*u*t*t)+d*(t*t*t);
   o[i]=norm(V{p[i].x,p[i].y+.01f,.0f}+V{0,-.0001f,0});p[i]=p[i]+shift;
   const float s=mix(.6f,1,sm(0,.3f,t))*mix(1,blunt,sm(.6f,1,t));ws[i]=w*s;ts[i]=w*thick*s;
  }
- lock(p,o,ws,ts,n,root,tip,level>1?7:level?5:3,Head,second);
+ lock(p,o,ws,ts,n,root,tip,level>1?6:level?4:3,Head,second);
 }
 #include "person-hair.h"
 #include "person-gear.h"
@@ -362,13 +362,31 @@ void visage(const Wear &w,int level){
  facial(w,level);
  hat(w,level);
 }
+// A long coat that hangs open shows its inside behind the legs.
+void lined(int from,int first,float waist,U lining){
+ const int last=nf,span=np-from;static unsigned short inner[2*Half];
+ for(int i=0;i<span;i++)inner[i]=0;
+ for(int i=first;i<last;i++){
+  bool in=true;for(int k=0;k<3;k++){const V p=P[F[i][k]].at;in&=p.z<waist+.03f&&p.y<.09f;}
+  if(!in||!room(3,1))continue;
+  int v[3];
+  for(int k=0;k<3;k++){
+   unsigned short &q=inner[F[i][k]-from];
+   if(!q){q=np;P[np]=P[F[i][k]];P[np].n=P[np].n*-1;P[np].at=P[np].at+P[np].n*.003f;P[np].col=rgb(lining)*.42f;np++;}
+   v[k]=q;
+  }
+  join(v[0],v[2],v[1]);
+ }
+}
 bool make(const Wear &w,int level,Model &m){
  P=points+pointsUsed;F=faces+facesUsed;np=nf=0;shift=headRest(w);
  const int before=np;
  if(w.parts&Suit)cloth(w,level,suitPoints,suitFaces0,suitFaces1,suitFaces2,suitCount);
  else{
   if(w.parts&Clothes){
+   const int coat=np,first=nf;
    cloth(w,level,jacketPoints,jacketFaces0,jacketFaces1,jacketFaces2,jacketCount,1);
+   if(level&&w.open>.05f&&w.hem>.2f)lined(coat,first,joints(w).hips.z,w.look.lining);
    cloth(w,level,shirtPoints,shirtFaces0,shirtFaces1,shirtFaces2,shirtCount,-1);
   }
   if(w.parts&Legs)cloth(w,level,trousersPoints,trousersFaces0,trousersFaces1,trousersFaces2,trousersCount,w.parts&Clothes?-1:0);

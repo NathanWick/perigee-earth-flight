@@ -3201,7 +3201,7 @@ void explorers(){
    doll.elbow[k]=mix(doll.shoulder[k],hand,.52f)-axisX*(.115f+.06f*swing*j);
    oval(hand+norm(hand-doll.elbow[k])*.05f,{.040f,.038f,.050f},rgb(grove::skinTone(style?style:11,kit[1])&0xffffff));
   }
-  doll.finish(d<65?1:0);
+  doll.finish(d<45?1:0);
   if(armor&1)oval(pos(0,0,1.70f),{.165f,.150f,.185f},rgb(0xc49458),9);
   if(armor&2)rod(pos(0,0,1.08f),pos(0,0,1.44f),.185f,.215f,rgb(0xbd722c),8);
  }

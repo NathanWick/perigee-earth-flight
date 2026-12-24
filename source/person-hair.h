@@ -66,7 +66,7 @@ void hair(const Wear &w,int level,bool capped){
     if(z<.86f-.52f*sm(.45f,-.10f,d.y))continue;    // above the forehead and the ears
     if(capped&&z>.40f)continue;
     const float q=size*(1+.18f*sin1(i*1.7f));
-    ball(scalp(d,capped?.001f:.005f)+shift,{q,q,q*.94f},dye(i,.55f)*(.94f+.08f*sin1(i*3.1f)),level>1?7:level?6:4,Head);
+    ball(scalp(d,capped?.001f:.005f)+shift,{q,q,q*.94f},dye(i,.55f)*(.94f+.08f*sin1(i*3.1f)),level>1?7:level?5:4,Head);
    }
    for(int i=0;i<7&&level&&!capped;i++){const float a=(i-3)*.24f,q=.0165f*(1+.15f*sin1(i*2.3f));ball(scalp(toward(a,1.0f-.05f*(i&1)-.25f*sq(a)),.004f)+shift,{q,q,q},dye(i+4,.6f),level>1?7:5,Head);}
   }
