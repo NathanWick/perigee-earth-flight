@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 const js=name=>read('public/'+name+'.js','utf8')
 const game=Function(js('physics')+'\n'+js('universe')+`
  const flightDeck={advance(){},settings:{level:true}}
- return {home,fly,framePace,flyingView,mountView,askJump,jumpSpeed,jumpEarly,jumpLate,board,liftOff,setGeo,airborne,R,HOME_LON,DT}`)()
+ return {home,fly,framePace,flyingView,mountView,askJump,jumpSpeed,jumpEarly,jumpLate,board,liftOff,setGeo,airborne,cameraArm,gapFader,R,HOME_LON,DT}`)()
 const {home,fly,framePace,flyingView,mountView,askJump,jumpSpeed}=game
 {
  // How far the view moves for each millisecond the last frame stayed up.
@@ -75,3 +75,20 @@ console.log('The ship glides evenly at six display cadences')
  for(let i=0;i<20;i++){fly(s,game.DT,{});assert(!(s.jv>0))}
  console.log('A jump counts '+game.jumpEarly*1000+' ms early and '+game.jumpLate*1000+' ms late')
 }
+
+// The third-person arm closes in and eases out without a jump, and starts
+// afresh after a cut. A gap that was told of fades instead of showing.
+for(const hz of [30,60,144]){
+ const arm=game.cameraArm(),fast=.45*60/hz;let t=1,last=arm(1,t,'foot'),speed=0
+ for(let i=0;i<4*hz;i++){
+  t+=1/hz;const now=arm(i<2*hz?.3:1,t,'foot');speed=Math.max(speed,Math.abs(now-last));last=now
+  assert(now>.299&&now<=1.0001)
+  if(i===Math.round(hz*.6))assert(now<.32,'close enough '+now)
+ }
+ assert(last>.99&&speed<fast*.3,[hz,last,speed])
+ assert.equal(arm(.4,t+2,'foot'),.4);assert.equal(arm(.9,t+2.01,'drive'),.9)
+ const gap=game.gapFader(9);gap.shift(.5);let g=gap.step(1/hz);assert(g>.4)
+ for(let i=0;i<hz;i++){const n=gap.step(1/hz);assert(n<g&&n>=0);g=n}
+ assert(g<.002)
+}
+console.log('The third-person arm moves without a jump at three frame rates')

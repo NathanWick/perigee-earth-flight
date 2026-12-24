@@ -195,3 +195,35 @@ close(g.s.feet,-118.75)
 close(z,g.s.feet+1.72)
 assert(peak<.105,peak)
 console.log('Both boot soles rendered on a rung and 1.25 m ledge crossed, peak rise',peak.toFixed(4))
+// In third person the body and the lens follow one even line over the zoo
+// steps, walking and sprinting, while the solver still takes them one by one.
+{
+ const real=performance.now;let clock=1e6;performance.now=()=>clock
+ for(const [down,boost,most] of [[true,false,.02],[false,false,.02],[true,true,.05]]){
+  clock+=5000
+  start(220.5,down?-77.8:-82.2,down?15:10,down?Math.PI:0,true)
+  const hips=[],lens=[];let shoes=[]
+  for(let i=0;i<(boost?100:200);i++){
+   g.walkStep(g.s,{forward:1,boost});if(i%2)continue
+   clock+=1000/60
+   const p=g.walkingView(g.s),pose=g.alpine.pilotPose(p),z=eye(p)
+   if(!p.tread?.plant||!p.tread.next)continue
+   hips.push(z+pose.boots[3]);lens.push(z+pose.rise);shoes.push(Math.min(pose.boots[6],pose.boots[9])+z)
+  }
+  assert(hips.length>25,'on the steps '+hips.length)
+  // A leg bends but does not stretch.
+  hips.forEach((h,i)=>assert(h-shoes[i]<1.72-.108+.06,[i,h-shoes[i]]))
+  const jerk=a=>Math.max(...a.slice(12,-1).map((v,i)=>Math.abs(a[i+13]-2*v+a[i+11])))
+  assert(jerk(hips)<most&&jerk(lens)<most,[down,boost,jerk(hips),jerk(lens)])
+  console.log('Third person',down?'down':'up',boost?'sprinting':'walking','largest jerk per frame, body',jerk(hips).toFixed(3),'lens',jerk(lens).toFixed(3))
+ }
+ performance.now=real
+}
+// Ground that falls away by a hair is still contact, so the first step up
+// after it reaches the lens gradually.
+{
+ start(220.5,-94,undefined,0,true)
+ let was=eye(g.walkingView(g.s)),most=0
+ for(let i=0;i<110;i++){g.walkStep(g.s,{forward:1,boost:true,runBoost:2});g.s.accumulator=dt;const z=eye(g.walkingView(g.s));most=Math.max(most,Math.abs(z-was));was=z}
+ assert(most<.09,'no pop at the first step '+most)
+}
