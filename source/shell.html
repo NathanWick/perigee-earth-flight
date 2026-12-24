@@ -12,10 +12,10 @@
 <link rel="stylesheet" href="./catalog.css?v=288">
 <link rel="stylesheet" href="./flood.css?v=207">
 <link rel="stylesheet" href="./sandbox.css?v=178">
-<link rel="stylesheet" href="./play.css?v=372">
+<link rel="stylesheet" href="./play.css?v=377">
 <link rel="stylesheet" href="./sanctuary.css?v=323">
-<link rel="stylesheet" href="./gallery.css?v=371"><link rel="stylesheet" href="./navigation.css?v=369"><link rel="stylesheet" href="./workbench.css?v=321">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=374">
+<link rel="stylesheet" href="./gallery.css?v=375"><link rel="stylesheet" href="./navigation.css?v=369"><link rel="stylesheet" href="./workbench.css?v=321">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=377">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin?v=117">
 <link rel="stylesheet" href="./worlds.css?v=237">
 <link rel="stylesheet" href="./fix-desk.css?v=280">
@@ -28,7 +28,7 @@
 <link rel="stylesheet" href="./phone.css?v=369"><link rel="stylesheet" href="./pocket.css?v=238">
 <link rel="stylesheet" href="./quest-film.css?v=238">
 <link rel="stylesheet" href="./lessons.css?v=248">
-<link rel="stylesheet" href="./games.css?v=333">
+<link rel="stylesheet" href="./games.css?v=377">
 <link rel="stylesheet" href="./instruments.css?v=195">
 <link rel="stylesheet" href="./button-labels.css?v=267">
 <link rel="stylesheet" href="./phone-screen.css?v=319">
@@ -611,6 +611,39 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
+  <article data-release="377">
+   <h3>Games show you the way</h3>
+   <p>In a hunt an arrow now points to the nearest buck and says how far it is. Once the buck is in view, the arrow hangs over it. In Trophy buck it leads to one with 10 antler points or more. In Rival camps it follows what comes next: a deer, the food it left, your camp when your hands are full. In Rock storm and Wolf raid small red arrows warn you of what comes from behind.</p>
+   <h3>And they answer you</h3>
+   <ul>
+    <li>Points rise from the spot where you won them.</li>
+    <li>A hit shows a mark at the crosshair, and the controller shakes a little. When something hits you, the edge of the picture turns red and an arc shows where it came from.</li>
+    <li>Do it again quickly and it counts more, up to three or four times. A ring beside the crosshair shows how long you have.</li>
+    <li>Bronze, silver and gold: the card shows the score for the next medal.</li>
+    <li>If nothing happens for a while, the game gives you a hint. You hear the last five seconds.</li>
+   </ul>
+   <h3>A new game: Gate run</h3>
+   <p>Follow the arrow from gate to gate, on foot, on an animal or in a vehicle. Every gate gives you a little more time, but less and less.</p>
+   <h3>A new game: Market day</h3>
+   <p>Buy apples, bake pies and sell them at the inn. Peel is left over, and the pig will pay for it. Stalls run out and fill up again, the inn only has so many coins, and a thief is after yours. Stop the thief and you get back what was taken. Walk up to a stall to trade, and follow the arrow for what comes next.</p>
+   <h3>Traders have a purse</h3>
+   <p>At the trading post and the market, traders now have their own coins and their own shelf, both filled again every day. What you sell them is there to buy back.</p>
+   <h3>Technical</h3>
+   <p>Everything that changes hands follows one rule: who gives what, who gets what, and what is left over. A sale, a wage, a meal or a theft is one row of data.</p>
+   <h3>See the animals on your maps</h3>
+   <p>The small map now shows the animals within 300 meters of you as little pictures. Several of one kind close together share a picture with their number. The big map names the closest of each kind within 500 meters and says how many there are and how far away. Dots show where the others are.</p>
+   <h3>See how closely the game follows each event</h3>
+   <p>The Running events list, the event cards on the map and the diagnostics tool now show how finely each event is calculated and how it is drawn at this moment: 1 metre squares every frame beside you, coarser and less often far away. Press Shift + F3 and choose List view to compare 1, 10 and 100 km.</p>
+   <p>A bomb cloud, tornado or dust storm that is out of view no longer costs graphics power.</p>
+  </article>
+  <article data-release="375">
+   <h3>Forty-one more animals made anew, from bees to alligators</h3>
+   <p>Salmon, koi, lionfish, pufferfish, butterflyfish, barracudas, piranhas, catfish, electric eels, stingrays, king crabs and blue crabs, box turtles, anacondas, alligators, Komodo dragons, Gila monsters, bearded dragons, chameleons, two geckos, dart frogs, bullfrogs, axolotls, fire salamanders, bees, hornets, dragonflies, ladybirds, Hercules beetles, ants, spiders, scorpions, butterflies and luna moths have new bodies, skins, eyes and ways of moving.</p>
+   <p>Crabs, insects, spiders and scorpions put each foot down and leave it there while they step over it. The pufferfish swells, the box turtle shuts its shell, the chameleon shoots its tongue, the ladybird opens its wing cases, and the anaconda rests in a heap.</p>
+   <p>That makes 119. The last eleven follow, the dragon among them.</p>
+   <h3>Fixed</h3>
+   <p>The pictures of animals in the menus no longer have jagged patches of colour, and butterflies no longer have feathers printed on their wings up close.</p>
+  </article>
   <article data-release="374">
    <h3>Wrists that bend like real ones</h3>
    <p>Your hand no longer curls around a tool at a sharp angle. The forearm runs straight on into the hand and the handle lies slanted across the palm, as in photos of real hands on axes and hammers. It holds for every tool, at rest and through every swing, and for the people around you.</p>
@@ -3038,14 +3071,14 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./menu-art.js?v=271"></script>
 <script src="./junctions.js?v=87"></script>
 <script src="./hud-room.js?v=372"></script>
-<script src="./chart.js?v=376"></script>
+<script src="./chart.js?v=377"></script>
 <script src="./auto-graphics.js?v=231"></script>
-<script src="./boot.js?v=374"></script>
+<script src="./boot.js?v=377"></script>
 <script src="./astronomy.min.js"></script>
 <script src="./sky-time.js?v=336"></script>
 <script src="./climate.js?v=309"></script>
 <script src="./layers.js?v=339"></script>
-<script src="./atmosphere.js?v=367"></script>
+<script src="./atmosphere.js?v=377"></script>
 <script src="./physics.js?v=338"></script>
 <script src="./ocean.js?v=171"></script>
 <script src="./content-registry.js?v=171"></script>
@@ -3056,10 +3089,10 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./ground-detail.js?v=344"></script><script src="./mountainside.js?v=366"></script>
 <script src="./shadow-maps.js?v=320"></script>
 <script src="./titan-skin.js?v=366"></script>
-<script src="./twister.js?v=360"></script>
-<script src="./haboob.js?v=252"></script>
+<script src="./twister.js?v=377"></script>
+<script src="./haboob.js?v=377"></script>
 <script src="./rain-chip.js?v=327"></script><script src="./chip-work.js?v=337"></script><script src="./rain-trial.js?v=337"></script><script src="./water-chip.js?v=337"></script><script src="./body-chip.js?v=357"></script>
-<script src="./blast.js?v=369"></script>
+<script src="./blast.js?v=377"></script>
 <script src="./puffs.js?v=319"></script>
 <script src="./far-effects.js?v=363"></script>
 <script src="./motorcar.js?v=351"></script>
@@ -3072,7 +3105,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./collapse.js?v=356"></script>
 <script src="./enhanced.js?v=360"></script><script src="./sward.js?v=344"></script>
 <script src="./boot-dust.js?v=271"></script><script src="./footprints.js?v=335"></script>
- <script src="./upscale.js?v=332"></script><script src="./alpine.js?v=372"></script>
+ <script src="./upscale.js?v=332"></script><script src="./alpine.js?v=377"></script>
 <script src="./ecology.js?v=282"></script>
 <script src="./signals.js?v=334"></script><script src="./moment.js?v=362"></script>
 <script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=341"></script><script src="./field-audio.js?v=338"></script><script src="./blast-audio.js?v=348"></script><script src="./weather-audio.js?v=338"></script><script src="./wild-voices.js?v=335"></script><script src="./wild-calls.js?v=335"></script><script src="./audio/score.js?v=342"></script><script src="./music.js?v=342"></script>
@@ -3094,7 +3127,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./herd.js?v=334"></script>
 <script src="./sanctuary.js?v=334"></script>
 <script src="./habitat.js?v=157"></script>
-<script src="./kinds.js?v=370"></script><script src="./makings.js?v=354"></script><script src="./things.js?v=372"></script><script src="./aiming.js?v=333"></script>
+<script src="./kinds.js?v=370"></script><script src="./makings.js?v=377"></script><script src="./things.js?v=372"></script><script src="./aiming.js?v=333"></script>
 <script src="./mounts.js?v=372"></script>
 <script src="./companions.js?v=372"></script>
 <script src="./crew-motion.js?v=372"></script><script src="./session.js?v=372"></script><script src="./coop.js?v=372"></script>
@@ -3108,21 +3141,21 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./crops.js?v=354"></script>
 <script src="./farmland.js?v=354"></script>
 <script src="./townland.js?v=351"></script>
-<script src="./crossroads.js?v=363"></script>
+<script src="./crossroads.js?v=377"></script>
  <script src="./commons.js?v=334"></script>
 <script src="./village-doors.js?v=351"></script>
-<script src="./camp.js?v=372"></script>
+<script src="./camp.js?v=377"></script>
 <script src="./controller.js?v=372"></script>
 <script src="./admin.js?v=179"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=336"></script><script src="./traffic.js?v=351"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=333"></script><script src="./routines.js?v=351"></script><script src="./characters.js?v=350"></script><script src="./townsfolk.js?v=350"></script><script src="./tamarack.js?v=372"></script><script src="./marksman.js?v=277"></script><script src="./jobs.js?v=354"></script><script src="./holidays.js?v=354"></script><script src="./trail.js?v=372"></script><script src="./titan-moves.js?v=372"></script><script src="./giants.js?v=372"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=307"></script><script src="./phone-screen.js?v=319"></script><script src="./clear-hands.js?v=369"></script><script src="./spawn.js?v=371"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=333"></script><script src="./workbench.js?v=321"></script><script src="./play.js?v=369"></script><script src="./flood.js?v=363"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=336"></script>
-<script src="./rest-shapes.js?v=371"></script><script src="./field-items.js?v=344"></script>
+<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=336"></script><script src="./traffic.js?v=351"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=333"></script><script src="./routines.js?v=351"></script><script src="./characters.js?v=350"></script><script src="./townsfolk.js?v=350"></script><script src="./tamarack.js?v=372"></script><script src="./marksman.js?v=277"></script><script src="./jobs.js?v=354"></script><script src="./holidays.js?v=354"></script><script src="./trail.js?v=372"></script><script src="./titan-moves.js?v=372"></script><script src="./giants.js?v=372"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=307"></script><script src="./phone-screen.js?v=319"></script><script src="./clear-hands.js?v=369"></script><script src="./spawn.js?v=375"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=333"></script><script src="./workbench.js?v=321"></script><script src="./play.js?v=369"></script><script src="./flood.js?v=363"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=336"></script>
+<script src="./rest-shapes.js?v=375"></script><script src="./field-items.js?v=344"></script>
 <script src="./submarine.js?v=363"></script>
 <script src="./bodies.js?v=334"></script><script src="./pieces.js?v=334"></script><script src="./crumple.js?v=351"></script><script src="./buggy.js?v=351"></script><script src="./parkour.js?v=326"></script><script src="./journeys.js?v=351"></script>
 <script src="./sandbox.js?v=179"></script>
 <script src="./survey.js?v=279"></script>
-<script src="./event-watch.js?v=327"></script>
-<script src="./event-atlas.js?v=331"></script>
-<script src="./animal-map.js?v=376"></script>
+<script src="./event-watch.js?v=377"></script>
+<script src="./event-atlas.js?v=377"></script>
+<script src="./animal-map.js?v=377"></script>
 <script src="./wild-rules.js?v=372"></script>
 <script src="./wildlife-clock.js?v=335"></script>
 <script src="./quick-find.js?v=372"></script>
@@ -3133,12 +3166,12 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./garden.js?v=354"></script>
 <script src="./play-controls.js?v=176"></script>
 <script src="./shockwave.js?v=367"></script>
-<script src="./wildfire.js?v=363"></script>
+<script src="./wildfire.js?v=377"></script>
 <script src="./world-events.js?v=367"></script>
-<script src="./god.js?v=376"></script>
+<script src="./god.js?v=377"></script>
 <script src="./quest-film.js?v=326"></script>
 <script src="./lessons.js?v=319"></script>
-<script src="./game-check.js?v=336"></script><script src="./game-list.js?v=336"></script><script src="./game-cast.js?v=333"></script><script src="./games.js?v=343"></script>
+<script src="./game-check.js?v=377"></script><script src="./game-list.js?v=377"></script><script src="./game-cast.js?v=377"></script><script src="./games.js?v=377"></script>
 <script src="./marine-life.js?v=171"></script>
 <script src="./field-guide.js?v=369"></script>
 <script src="./kits.js?v=171"></script>
