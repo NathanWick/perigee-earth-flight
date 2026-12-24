@@ -164,11 +164,14 @@ API(solidMembers) float* solidMembers(float x,float y,float z,float range){
  fixtures[0]=n;return fixtures;
 }
 API(unfastenStock) int unfastenStock(int id){
- if(!stockData(id))return 0;
+ const float *s=stockData(id);
+ if(!s)return 0;
+ const V a={s[0],s[1],s[2]},b={s[3],s[4],s[5]};
  if(id>=framewood::base)framewood::parts[id-framewood::base].removed=true;
  else stock[id].removed=true;
+ ++revision;bedCache::brush(fl((a.x+b.x)*.5f),fl((a.y+b.y)*.5f),int(root(sq(a.x-b.x)+sq(a.y-b.y))*.5f)+4);
  framewood::fittings::settle();
- ++revision;stored=false;
+ stored=false;
  return 1;
 }
 }

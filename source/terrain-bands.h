@@ -41,7 +41,8 @@ void reset(){for(auto &b:kept)b.valid=false;terrainAhead::drop();}
 float heightSlack(float altitude){return mx(3,.015f*altitude);}
 API(terrainBands) int *buffers(){enabled=true;reset();return range[0];}
 void hide(){reset();for(int i=0;i<2;i++)range[i][0]=count;}
-void nextFrame(){terrainAhead::nextFrame();for(auto &r:range){r[0]=-1;r[1]=0;}}
+void follow();
+void nextFrame(){follow();terrainAhead::nextFrame();for(auto &r:range){r[0]=-1;r[1]=0;}}
 int snap(double v,int step){return int(__builtin_floor(v/step))*step;}
 // `ease` allows a slow drift of the light or the wetness more room.
 // Reuse requires the same light, weather and view, and *every* changed
@@ -50,7 +51,7 @@ bool current(const Border &b,float ease=1){
  // These rings start at 8 m, where fineWater is identically zero.
  // Sun, motion, wetness, terrain and flow stamps drive their lifetime.
  if(!b.valid||N!=b.n||T<b.t||
-    ab(wet-b.wetness)>.03f*ease||snowSeason()!=b.season||params[134]!=b.weather||
+    ab(wet-b.wetness)>.03f*ease||ab(snowSeason()-b.season)>.02f||params[134]!=b.weather||
     ab(chartEast-b.east)>.001f||ab(caveView::strength-b.cave)>.06f||caveView::span!=b.caveSpan||
     (!b.radial&&(aspect>b.hf+.01f||viewScale>b.vf+.01f||
      dot(front-b.forward,front-b.forward)>.004f||dot(right-b.side,right-b.side)>.004f))||
@@ -71,7 +72,8 @@ bool current(const Border &b,float ease=1){
 }
 // Good enough to stay on screen while fresher ones are made.
 bool holds(const Border &b){return b.valid&&ab(h-b.altitude)<=heightSlack(b.altitude)&&current(b,3);}
-bool fresh(const Border &b){return b.radial&&!b.shade&&current(b);}
+// The season moves a little every day. Rings a day old can wait for new ones.
+bool fresh(const Border &b){return b.radial&&!b.shade&&b.season==snowSeason()&&current(b);}
 bool reusable(int id){
  return holds(kept[id])&&within(here(),kept[id],id)&&(id||kept[0].horizon==kept[1].horizon);
 }
