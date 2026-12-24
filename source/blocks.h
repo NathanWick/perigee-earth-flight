@@ -166,7 +166,9 @@ void craterColumns(int x,int y,int radius){
 // A crater, burn, fill or grade of ordinary size changes only its footprint.
 // Keep the same survey, water and edit path, but preserve distant cached
 // samples. Name the place first: the survey for the stroke fills the caches.
-void footprint(int x,int y,int r){
+// Fire and clearing take only what grows, so they change the ground's colour.
+void footprint(int x,int y,int r,bool tint=false){
+ if(tint&&r>=3&&r<=1500000){bedCache::brush(x,y,r+8,true,true);return;}
  if(r>=3&&r<=4096&&ab(float(x))<=30000000&&ab(float(y))<=16000000)bedCache::brush(x,y,int(r*damage::apron)+8,true);
  else bedCache::last=bedCache::baseline=revision;
 }
@@ -205,7 +207,7 @@ API(edit) int edit(int x,int y,int z,int mat){
  else if(mat==37||mat==39)bedCache::brush(x,y,mat==39?41:13);
  if(mat==39){stored=false;return strata::chamber(x,y,z);}
  if(mat>=44&&mat<=48){
-  footprint(x,y,z<0?-z:z);
+  footprint(x,y,z<0?-z:z,mat>=47);
   // Negative radius tags the new fill falloff in the journal. Existing
   // positive stamps always replay the original field without migration.
   bool playerFill=mat==45&&z<0&&z>=-1500000;
