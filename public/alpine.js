@@ -970,13 +970,15 @@ const alpine=(()=>{
     return col*mix(vec3(1.),c,amount);
    }
    // Bare faces, too steep for soil. Farther off the mountainside takes over.
-   vec3 rockFace(vec3 col,vec3 rel,float dist){
+   // steep: the slope of the place, not of its triangle, or every patch of rock
+   // would end along the edges of the mesh.
+   vec3 rockFace(vec3 col,vec3 rel,float dist,float steep){
     vec3 n=normalize(cross(dFdx(rel),dFdy(rel)));if(n.z<0.)n=-n;
-    float steep=length(n.xy)/max(.05,n.z);
     if(dist>260.||steep<.42)return col;
     // Turf and snow lie on it where they can hold on.
-    float loose=smoothstep(.02,.10,col.g-max(col.r,col.b))+smoothstep(.66,.84,min(col.r,min(col.g,col.b)));
-    float bare=smoothstep(.45,1.05,steep-.35*min(1.,loose))*(1.-smoothstep(60.,260.,dist));
+    // Snow that is still there after the mountainside hides the rock under it.
+    float turf=smoothstep(.02,.10,col.g-max(col.r,col.b)),snow=smoothstep(.60,.76,min(col.r,min(col.g,col.b)));
+    float bare=smoothstep(.45,1.05,steep-.35*turf)*(1.-snow)*(1.-smoothstep(60.,260.,dist));
     return bare>.01?stoneCoat(col,rel,n,3.+${globalThis.rocks?.first??7}.,3.2,bare):col;
    }
    vec3 soilGrain(vec2 offset,float dist){
@@ -1081,7 +1083,8 @@ const alpine=(()=>{
      face*=(face.z<0.?-1.:1.)/max(1.e-12,length(face));
      float grade=length(face.xy)/max(face.z,.05);
      // Triangles turn at every edge. The broad slope of the place does not.
-     if(flank.y>.01)grade=mix(grade,flank.x/flank.y,flank.y*smoothstep(20.,32.,dist));
+     // Only a real wall, a dug one for instance, is judged by its own triangle.
+     if(flank.y>.01)grade=mix(grade,max(flank.x/flank.y,grade*smoothstep(1.4,2.4,grade)),flank.y);
      float craggy=${typeof mountainside==='undefined'?'0.':'smoothstep(.55,.85,grade)*(1.-smoothstep(3500.,6500.,dist))'};
      vec3 stone=vec3(0.);
      if(craggy<1.){
@@ -1142,7 +1145,7 @@ const alpine=(()=>{
      col=mountainside(col,delta,vec3(fieldPhase+chartRay,world.z),face,grade,stepX,stepY,dist,shape,formed,grain,fog,haze,vec3(sunSlope,1.),1.);`}
      // Close to a bare face its cracks and grain go on top of the mountain's
      // own colour, and leave with distance, so walking up to it shows no edge.
-     if(boleCount>=0)col=rockFace(col,delta,dist);
+     if(boleCount>=0)col=rockFace(col,delta,dist,grade);
      if(urban>0.&&dist>260.){
       vec3 info=textureLod(district,vec3(city,0.),log2(max(1.,width/128.))).rgb;
       float w=urban*smoothstep(260.,1300.,dist);
@@ -1269,7 +1272,7 @@ const alpine=(()=>{
         vec3 face=rockNormal*(rockNormal.z<0.?-1.:1.);
         float country=texture(grass,world.xy/1970.).r+.51*texture(grass,world.xy/5760.).r-.65;
         vec3 hill=mountainside(col,delta,p,face,length(face.xy)/max(face.z,.05),dFdx(delta),dFdy(delta),dist,vec4(128./255.),0.,country,0.,vec3(0.),vec3(sunSlope,1.),1.);
-        if(boleCount>=0)hill=rockFace(hill,delta,dist);
+        if(boleCount>=0)hill=rockFace(hill,delta,dist,length(face.xy)/max(face.z,.05));
         col=mix(col,hill,lip);
         }`}
        }
