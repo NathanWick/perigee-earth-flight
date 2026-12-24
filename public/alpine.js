@@ -2969,7 +2969,7 @@ const alpine=(()=>{
   const paced=adjust(now,level,!!renderer,p.walk&&!document.hidden&&typeof started!=='undefined'&&started&&!paused)
   hydraulicCPU=0
   const fine=renderer?globalThis.upscale:null,adapt=Math.max(fine?.floor||0,paced)
-  const scale=Math.min(1,Math.sqrt(budget*(fine?.share||1)/(W*H)),renderer?1:1540/W,renderer?1:990/H)*adapt
+  const scale=Math.min(1,Math.sqrt(budget/(W*H)),renderer?1:1540/W,renderer?1:990/H)*Math.sqrt(fine?.share||1)*adapt
   const w=Math.max(1,Math.round(W*scale)),h=Math.max(1,Math.round(H*scale))
   // With upscaling the canvas keeps its size, whatever the scene is drawn at.
   const a=fine?.active?W:w,b=fine?.active?H:h

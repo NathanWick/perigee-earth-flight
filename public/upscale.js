@@ -22,7 +22,7 @@
 // THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 globalThis.upscale=(()=>{
  const KEY='perigee.upscale'
- // share: how much of the usual pixel budget the world is drawn with.
+ // share: how many of the usual pixels the world is drawn with.
  // floor: how far slow frames may still shrink it. A picture that starts
  // from half the pixels has less to give away.
  const modes=[
