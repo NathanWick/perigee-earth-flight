@@ -2,7 +2,7 @@
 // position. A preparation commits once, only while its inputs still exist.
 globalThis.fieldItems=(()=>{
  const key='perigee.loose.v1',items=[],solids=[]
- const names=['','Stick','Stone','Field meal','Feathers','Hide','Horns','Head','Trophy staff','Egg dish','Egg','Stone hatchet','Feather fan','Horn fork','Hide mallet']
+ const sorts=kinds.loose,names=['',...sorts.slice(1).map(k=>k.name)]
  // [head, stick] is one recipe in the same system as other lashings.
  const lashings=[[7,8],[2,11],[4,12],[6,13],[5,14]]
  const bird=o=>family(o.type)==='Birds'
@@ -15,7 +15,7 @@ globalThis.fieldItems=(()=>{
   const [x0,x1,y0,y1,h,belly]=(globalThis.restShapes?.[o.type]||[-90,90,-65,45,80,0]).map((v,i)=>i<5?v/100:v)
   return {w:(x1-x0)/2,h:(y1-y0)/2,cx:(x0+x1)/2,cy:(y0+y1)/2,tall:h,belly}
  }
- const height=o=>[o.anchor?.5*shape(o).tall*o.scale:.34*o.scale,.04,.09,.1,.05,.1,.08,.15,.79,.1,.1,.08,.06,.08,.09][o.kind]*(rock(o)?o.scale:1)
+ const height=o=>o.kind?sorts[o.kind].high*(rock(o)?o.scale:1):o.anchor?.5*shape(o).tall*o.scale:.34*o.scale
  const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)
  // A stone fits a palm. A rock keeps the size it had on the hillside and
  // takes both arms. Its scale is relative to the small stone.
@@ -735,12 +735,11 @@ globalThis.fieldItems=(()=>{
   const [a,b]=footprint(o)
   // Large objects keep their real extents in the basket. Weight sets
   // the impulse needed to launch a stone, a feather or a full carcass.
-  const weight=[o.kind?0:things.mass(o.patient?.kind?'person':'animal',o),.32,o.kind===2?things.mass('rock',o):0,.42,.03,.85,.9,2,2.3,.28,.09,1.8,.4,.8,1.2][o.kind]
+  const weight=!o.kind?things.mass(o.patient?.kind?'person':'animal',o):o.kind===2?things.mass('rock',o):sorts[o.kind].kg
   return {width:2*a,depth:2*b,height:height(o),weight}
  }
  // Its card, for whoever asks (things.js).
- const made=['flesh','wood','stone','food','cloth','cloth','stone','flesh','wood','food','food','stone','cloth','stone','wood']
- const facts=o=>o.kind?{name:name(o),kg:dimensions(o).weight,material:made[o.kind],id:o.id||null}:null
+ const facts=o=>o.kind?{name:name(o),kg:dimensions(o).weight,material:sorts[o.kind].material,id:o.id||null}:null
  function releaseCargo(record){
   if(!held||held.patient||!items.includes(held))return false
   glides.delete(held)

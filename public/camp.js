@@ -3,7 +3,7 @@
 const fieldcraft=(()=>{
  const bagKey='perigee.pack.v1',fires=new Map(),scars=new Map()
  const goods={kindling:0,stone:0,sand:0,soil:0,snow:0,clay:0,torches:0,axe:false,pick:false,spade:false,sword:false,copper:0,iron:0,quartz:0}
- const terrainNames=['Air','Copper','Iron','Quartz','Stone','Grass','Soil','Sand','Snow','Clay','Timber','Built surface']
+ const terrainNames=kinds.ground,woodDensity=kinds.materials.wood.density
  const dugSamples=new Map()
  // Names also serve as stable pack keys. Each find is tied to a
  // successful edit, so replaying that edit never rolls a second prize.
@@ -1583,7 +1583,7 @@ const fieldcraft=(()=>{
  function flingTree(){
   if(haul?.at){
    const {t,at,rest,pose,lift}=haul,[x,y]=[at.x,at.y]
-   const mass=560*Math.PI*t.r*t.r*(t.h-t.cut)*.6,time=Math.min(1.6,dropTime(lift))
+   const mass=woodDensity*Math.PI*t.r*t.r*(t.h-t.cut)*.6,time=Math.min(1.6,dropTime(lift))
    const v=handVelocity(1,mass),far=Math.min(1,4/Math.max(.01,Math.hypot(v[0],v[1])*time))*time
    for(const f of [1,.5,0]){
     const X=x+v[0]*far*f,Y=y+v[1]*far*f
@@ -2461,7 +2461,7 @@ const fieldcraft=(()=>{
   if(copy)spend(b.cost)
   const placed=plain?null:shop.lookup(!copy&&b.source?.ids||address(token))
   if(placed&&dynamics){
-   const mass=shop.parts(placed).reduce((a,{pose:p})=>a+560*Math.hypot(...geo.span(p))*p[6]*(p[12]?4*p[12]:Math.PI*p[6]),0)
+   const mass=shop.parts(placed).reduce((a,{pose:p})=>a+woodDensity*Math.hypot(...geo.span(p))*p[6]*(p[12]?4*p[12]:Math.PI*p[6]),0)
    const [u,v]=geo.mid(placed.pose),speed=handVelocity(Math.hypot(u-held.x,v-held.y),mass)
    if(Math.hypot(...speed)>.6)dynamics.launch(placed,()=>speed)
    else dynamics.wake(placed)

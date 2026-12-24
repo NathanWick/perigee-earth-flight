@@ -30,7 +30,7 @@ const m=new WebAssembly.Instance(new WebAssembly.Module(read('public/earth3d.was
 m.prepare();m.bake();m.seedVillage()
 const c=new Float32Array(m.memory.buffer,m.config(),256),els={}
 const stub=()=>({children:[],setAttribute(){},after(){},append(b){this.children.push(b);els[b.id]=b},querySelector(){return stub()},showModal(){},close(){},style:{},firstChild:{style:{}},lastChild:{}})
-const store=new Map(),lib=['physics','universe','wild','lives','things','herd','traffic','marksman','characters','trail'].map(source).join('\n')
+const store=new Map(),lib=['physics','universe','wild','lives','kinds','things','herd','traffic','marksman','characters','trail'].map(source).join('\n')
 const out=Function('m','c','$','document','localStorage','const trials={sound:true};'+source('reserves').split('function reservePoint')[0]+lib+`
 let s=home(),panel='',joined=false,forge={enabled:false},audio=false,paused=false
 const fieldcraft={lit:false,reward(){},swish(){}}

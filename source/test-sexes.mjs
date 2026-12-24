@@ -5,7 +5,7 @@ import {readFileSync as read} from 'node:fs'
 const m=new WebAssembly.Instance(new WebAssembly.Module(read('public/earth3d.wasm'))).exports
 m.prepare();m.bake()
 
-const names=['physics','universe','wild','lives','things','wild-traits'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+const names=['physics','universe','wild','lives','kinds','things','wild-traits'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
 const {species,profiles,wildTraits}=Function('alpine',names+';return {species,profiles:lifeProfiles,wildTraits:globalThis.wildTraits}')({hydro:()=>m})
 const type=n=>{const i=species.indexOf(n);assert(i>=0,n);return i}
 const id=(i,salt=0)=>(Math.imul(i+1,2654435761)^salt)>>>0

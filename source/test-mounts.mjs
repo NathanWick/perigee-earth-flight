@@ -16,7 +16,7 @@ const env={s,R:1,HOME_LAT:0,HOME_LON:0,mix:(a,b,t)=>a+(b-a)*t,sat:n=>Math.max(0,
 const world={groundId:0,civic:{dragonHosts:()=>gone?[]:[dragon],dragonSeats:()=>gone?[]:[{name:'Head',yaw:heading,at:[0,24,12]},{name:'Back',yaw:heading,at:[0,32,7]}]}}
 world.things=null
 const {things,mounts}=Function('globalThis',...Object.keys(env),
- ['wild','lives','things'].map(read).join('\n')+';const things=globalThis.things;'+read('mounts')+';return {things,mounts:globalThis.mounts}')(world,...Object.values(env))
+ ['wild','lives','kinds','things'].map(read).join('\n')+';const things=globalThis.things;'+read('mounts')+';return {things,mounts:globalThis.mounts}')(world,...Object.values(env))
 env.trail.people=()=>[{...person,kind:3}]
 const go=(seconds,input={})=>{for(let t=0;t<seconds;t+=1/120)mounts.ride(1/120,input)}
 const near=(a,b,e=.02)=>assert(Math.abs(a-b)<e,a+' is not '+b)

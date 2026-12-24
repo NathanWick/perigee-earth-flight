@@ -6,7 +6,7 @@ export function cityFixture(){
  const el={},$=id=>el[id]??=stub()
  $('toolTabs').children=[stub(),stub(),stub()]
  const data=new Map()
- const code=['physics','universe','alpine','forge','buggy','wild','lives','habitat','joinery','metro','collapse','market-place','commons'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+ const code=['physics','universe','alpine','forge','buggy','wild','lives','habitat','joinery','kinds','metro','collapse','market-place','commons'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
  return Function('wasm','$','document','window','canvas','localStorage','handlers',
   code.replace('let m,config,nHull','let m=wasm,config=new Float32Array(wasm.memory.buffer,wasm.config(),256),nHull')+`
   let s=home(),panel='',paused=false,audio=false,dialog,trades=0

@@ -6,7 +6,7 @@ import {m} from './earth-fixture.mjs'
 const stub=()=>({children:[],style:{},dataset:{},classList:{add(){},remove(){}},append(b){this.children.push(b)},firstChild:{},setAttribute(){},addEventListener(){},close(){},replaceChildren(){}})
 const el={},$=id=>el[id]??=stub()
 $('toolTabs').children=[stub(),stub(),stub()]
-const names=['physics','universe','alpine','forge','bodies','buggy','wild','lives','habitat','rafts','things','joinery','timber-physics','builder','village-doors','metro','collapse','market-place','farmland','commons','camp','journeys']
+const names=['physics','universe','alpine','forge','bodies','buggy','wild','lives','habitat','rafts','kinds','things','joinery','timber-physics','builder','village-doors','kinds','metro','collapse','market-place','farmland','commons','camp','journeys']
 const code=names.map(n=>read('public/'+n+'.js','utf8').replace(/^'use strict'/,'')).join('\n')
 const data=new Map()
 const game=Function('wasm','$','document','window','canvas','localStorage','handlers',

@@ -10,7 +10,7 @@ const pilot=new Float32Array(m.memory.buffer,m.playerPose(),20)
 const store=new Map(),nodes={}
 const stub=()=>({children:[],append(child){this.children.push(child)},replaceChildren(...e){this.children=e},setAttribute(){},style:{setProperty(){}},classList:{toggle(){}}})
 const $=id=>nodes[id]??=stub()
-const code=['physics','universe','alpine','wild','forge','reserves','lives','things','herd','spawn','companions'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+const code=['physics','universe','alpine','wild','forge','reserves','lives','kinds','things','herd','spawn','companions'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
  .replace('let m,config,nHull','let m=wasm,config=values,nHull')
  .replace('exitBlocked,get indoors','pilotPose,suitPose,exitBlocked,get indoors')
 const game=Function('wasm','values','$','document','window','localStorage',`

@@ -24,6 +24,16 @@ Nathan's rule: a rock, an animal, a person, a tree, a vehicle and a Titan are th
 - The engine writes the seats of the city dragon (`dragonSeats`) and the Titans (`titanSeats`) as it draws them. Titan seats leave out lean and bob, and the page adds those of the moment.
 - Wild and tame animals are still ridden through `companions.ride`, which steers them. Check with `node source/test-mounts.mjs`.
 
+## What things are and what they are made of
+
+`public/kinds.js` is the one list. `materials` holds weight, whether it burns, its noise and how it ages. `list` holds one row for each kind: a tree, a bench, a parked car, a stick to pick up. No code may ask for a name or compare a number: read the row (`kinds.street[t.what]`, `kinds.loose[o.kind]`, `kinds.list.bench`).
+
+- A new street thing is one row with the next `street` number and a drawing in `source/metro.h` that starts with `Mark mark(ItsName)`. Falling, breaking, ageing, noises, vehicles and tools follow from the row. Numbers never change, because saves and the engine know them.
+- `tool` is the one made for a kind. `breaks` says how it comes down, and `wreck` in metro.h draws that.
+- Run `node source/kinds.mjs` after a change. It writes `source/kinds.h` for the engine, so rebuild the wasm too.
+- Animals are rows in `source/ecology.mjs`. `bodyRows` gives each kind of body its `family`, its `build` (where a hit lands) and whether it flies (`fly`: free or short). `hp`, `bite`, `tame` and `pace` sit beside it. All are read from `lifeProfiles`. Whether one swims is `habitatType==='aquatic'`.
+- Check with `node source/test-kinds.mjs`.
+
 ## Solid shapes
 
 Do not write a collision rule for a kind. List its shapes, and every mover meets them.
@@ -58,4 +68,4 @@ Do not write a collision rule for a kind. List its shapes, and every mover meets
 
 People and self-driving cars of the city live by the clock until something touches them: see [routines.md](routines.md).
 
-Still to move over: buildings and tools (facts) and people's own list of wishes. Run `node source/test-things.mjs`.
+Still to move over: benches and lamps of the cartoon towns (they are parts of buildings there), buildings and tools (facts) and people's own list of wishes. Run `node source/test-things.mjs`.
