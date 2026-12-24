@@ -36,9 +36,16 @@
 
 ## Rain on the graphics card (a trial)
 
-## Herds and crowds on the graphics card (a trial)
+## Work on the graphics card: when it is on
 
-- Start, Dev lab, Bodies switches between bodies built by the engine (the default) and the same bodies built by the graphics card. Saved on the computer as `perigee.bodyChip`.
+- `public/chip-work.js` holds the one rule. Rain, water and bodies are on the graphics card by default where the computer has a real one, off where WebGL is drawn in software, and a choice saved in Dev lab wins (Nathan, 2026-12-24). The usual setting is never saved as a choice.
+- New work of this kind calls `chipWork.choice({key,name,button,note})`, then `can(...)` with the outcome of its setup and `draw(gl,work)` for its drawing. If the setup or the first drawing raises a WebGL error, the processor's version goes on.
+- `enhanced.js` and `upscale.js` change the picture, so they stay off by default and don't use this.
+- The cloud browser is software. To see the default there, set the keys (`perigee.rainTrial`, `perigee.waterChip`, `perigee.bodyChip`) to `chip`. Test: `source/test-chip-work.mjs`.
+
+## Herds and crowds on the graphics card
+
+- Start, Dev lab, Bodies switches between bodies built by the engine and the same bodies built by the graphics card. Saved on the computer as `perigee.bodyChip`.
 - `source/body-chip.h`: while a `bodyChip::Open` is in scope, `rod`, `oval`, the trolls' `ball` and `tube`, `figure::loft` and `people::strand` write one part or ring instead of triangles. Everything else that draws a body still makes triangles, so both can be mixed in one animal. A new body part made from those calls needs nothing extra.
 - The animal's coat, build, reaction and sleep are one `Skin` that `coat()` fills in. `wear` repeats what `coat()` does to a corner, and `public/body-chip.js` repeats `corner` and `wear` in the shader. Change all together.
 - The tongues of a fire (`tongue` in `wildfire.h`) are parts too, of the kind `Flame`. Embers stay triangles.
@@ -48,9 +55,9 @@
 - `node source/bench-body-chip.mjs` times both in turn. In the cloud: big meadow 5.2 to 2.7 ms, 40 people close by 20 to 9 ms, 40 trolls close by 24 to 3 ms, 120 burning trees 2.1 to 0.5 ms. Not measured on a real graphics card yet.
 - Test: `source/test-body-chip.mjs` builds the parts out again and compares every triangle.
 
-## Water on the graphics card (a trial)
+## Water on the graphics card
 
-- Start, Dev lab, Water switches between the engine's water surface (the default) and the same surface with its waves worked out by the graphics card. Saved on the computer as `perigee.waterChip`.
+- Start, Dev lab, Water switches between the engine's water surface and the same surface with its waves worked out by the graphics card. Saved on the computer as `perigee.waterChip`.
 - `source/water-chip.h` keeps one picture, two pixels a column: level, depth, distance to the bank, current. Columns are read again by `resolve` in `water.h`, shared with the usual version. Only rows that changed are sent. Wet squares go in one list, squares with a shoreline in another. `public/water-chip.js` repeats `crest`, `shore` and `draw`: change both together.
 - Its shader part sits at the top of the surface's own vertex shader, so light, fog and shadows are the same code for both. Texture unit 19, vertex attribute 7.
 - The flow itself stays on the processor. It was 0.2 to 1.5 ms of a frame in a dam break and a 36,000 m³ flood, against 3 to 5 ms for drawing the surface, and pushing, floating, co-op and saves all ask it questions.
@@ -59,7 +66,7 @@
 
 ## Rain on the graphics card
 
-- Start, Dev lab, Rain switches between the rain on the graphics card (the default since Nathan saw both), the processor's older version, and four times the drops. Compare rain runs all three in turn on one spot for 25 seconds and shows FPS, processor time, graphics time where the browser gives it, and which chip sets the pace. The choice stays on the computer (`perigee.rainTrial`). The comparison rains only in the picture.
+- Start, Dev lab, Rain switches between the rain on the graphics card (the default where there is one), the processor's older version, and four times the drops. Compare rain runs all three in turn on one spot for 25 seconds and shows FPS, processor time, graphics time where the browser gives it, and which chip sets the pace. The choice stays on the computer (`perigee.rainTrial`). The comparison rains only in the picture.
 - `describeRain` in `source/storms.h` hands over about 40 numbers and two pictures of heights (`RoofMap`): 0.25 m pixels within 11 m, 1 m pixels within 98 m. A pixel keeps its place in the world, so a walk paints only the new strip. Edits are caught within about half a second.
 - `public/rain-chip.js` works out every drop and splash in the vertex shader. It repeats `falling`, `landing` and `impact`, with the same hash, so a drop lands where the processor would put it. Change both together. Underwater, on the plain renderer and for the village's flurries the processor's version is used.
 - `node source/bench-rain.mjs` times both. In the cloud the heaviest rain fell from about 1.9 ms to 0.05 ms of processor time a frame, 0.2 ms at 40 m/s. Not measured on a real graphics card yet.

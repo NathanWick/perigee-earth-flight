@@ -639,6 +639,7 @@ const alpine=(()=>{
    const info=gl.getExtension?.('WEBGL_debug_renderer_info')
    if(info&&/SwiftShader|llvmpipe|softpipe|Software Rasterizer/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)))return null
   }
+  globalThis.chipWork?.meet(gl)
   const program=gl.createProgram()
   function attach(type,src,destination=program){
    const shader=gl.createShader(type)

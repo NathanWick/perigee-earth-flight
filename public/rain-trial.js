@@ -1,6 +1,6 @@
 // The same rain, snow and hail placed by the graphics card (rain-chip.js, the
-// usual way) or by the processor. Both stay in the game. The choice belongs
-// to this computer, and a short test runs them in turn on one spot.
+// usual way where there is one) or by the processor. Both stay in the game.
+// The choice belongs to this computer, and a short test runs them in turn on one spot.
 // The same test compares other choices the game keeps side by side.
 globalThis.rainTrial=(()=>{
  const el=id=>document.getElementById(id),KEY='perigee.rainTrial'
@@ -9,25 +9,27 @@ globalThis.rainTrial=(()=>{
   {id:'chip',name:'Graphics chip',note:'The same rain'},
   {id:'more',name:'Graphics chip, 4× drops',note:'Four times as many, finer drops',more:4}
  ]
- let mode=1,ready=false,test=null,last,box,hideAt=0
- try{const kept=modes.findIndex(v=>v.id===localStorage.getItem(KEY));if(kept>=0)mode=kept}catch{}
+ let picked=null,ready=false,test=null,last,box,hideAt=0
+ try{const kept=modes.findIndex(v=>v.id===localStorage.getItem(KEY));if(kept>=0)picked=kept}catch{}
  // What can be compared: its name, its choices, how to show one of them for a
  // moment (null ends that) and where the switch is.
  const subjects={
   rain:{name:'Rain',modes,where:'Start, Dev lab, Rain'},
   upscale:{name:'Upscaling',get modes(){return upscale.modes},show:id=>upscale.preview(id),where:'Start, Settings, Smart upscaling'}
  }
- const now=()=>test?.kind==='rain'?test.steps[test.at]:mode
+ const usual=()=>picked??(chipWork.real?1:0)
+ const now=()=>test?.kind==='rain'?test.steps[test.at]:usual()
  const show=()=>test.subject.show?.(test.subject.modes[test.steps[test.at]].id)
  function label(){
   const b=el('rainMode');if(!b)return
+  const mode=usual()
   b.firstChild.nodeValue='Rain: '+modes[mode].name
   b.disabled=el('rainCompare').disabled=!ready
   b.title=ready?modes[mode].note:'Needs the 3D graphics of this computer'
  }
  function set(i){
-  mode=(i+modes.length)%modes.length
-  try{localStorage.setItem(KEY,modes[mode].id)}catch{}
+  picked=(i+modes.length)%modes.length
+  try{localStorage.setItem(KEY,modes[picked].id)}catch{}
   label()
  }
  // Time the graphics card needs for one whole scene. The answer arrives some
@@ -102,11 +104,11 @@ globalThis.rainTrial=(()=>{
   say(rows,60000)
  }
  if(el('rainMode')){
-  el('rainMode').onclick=()=>set(mode+1)
+  el('rainMode').onclick=()=>set(usual()+1)
   el('rainCompare').onclick=()=>{openPanel('');start()}
  }
- label()
+ chipWork.hear(label);label()
  return {attach,begin,end,sample,start,cancel,set,limit,modes,
   get chip(){return ready&&now()>0},get more(){return modes[now()].more||1},
-  get testing(){return test?test.kind:''},get mode(){return modes[mode].id}}
+  get testing(){return test?test.kind:''},get mode(){return modes[usual()].id}}
 })()

@@ -4,17 +4,8 @@
 // tongues of a fire go the same way. The sums repeat
 // corner and wear in source/body-chip.h: change both together.
 globalThis.bodyChip=(()=>{
- const SKIN=20,RING=21,KEY='perigee.bodyChip',SKINS=512,WIDE=64,TALL=256,button=()=>document.getElementById('bodyMode')
- // A trial, so the choice belongs to this computer and starts at the old way.
- let on=false,ready=false
- try{on=localStorage.getItem(KEY)==='chip'}catch{}
- function label(){
-  const b=globalThis.document&&button();if(!b)return
-  b.firstChild.nodeValue='Bodies: '+(on?'Graphics chip':'Processor');b.disabled=!ready
-  b.title=ready?'Who builds the bodies of herds and crowds':'Needs the 3D graphics of this computer'
- }
- function set(yes){on=!!yes;try{localStorage.setItem(KEY,on?'chip':'old')}catch{}label()}
- if(globalThis.document&&button())button().onclick=()=>set(!on)
+ const SKIN=20,RING=21,SKINS=512,WIDE=64,TALL=256
+ const work=chipWork.choice({key:'perigee.bodyChip',name:'Bodies',button:'bodyMode',note:'Who builds the bodies of herds and crowds'})
  // Goes into the vertex shader of the surface, so bodies keep the same light,
  // fur, fog, shadows and lamps in both versions.
  const shader=`
@@ -134,7 +125,8 @@ globalThis.bodyChip=(()=>{
    for(const k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.NEAREST)
    return image
   }
-  const skins=table(at.partSkins,SKIN,7,SKINS),rings=table(at.partRings,RING,6*WIDE,TALL)
+  let skins,rings
+  work.can(chipWork.proven(gl,()=>{skins=table(at.partSkins,SKIN,7,SKINS);rings=table(at.partRings,RING,6*WIDE,TALL)}))
   const array=gl.createVertexArray(),parts=gl.createBuffer(),bandArray=gl.createVertexArray(),bands=gl.createBuffer()
   const numbers=(from,n)=>new Float32Array(m.memory.buffer,from,n)
   // With the program of the surface in use and its uniforms set. Goes before
@@ -174,9 +166,7 @@ globalThis.bodyChip=(()=>{
    }
    gl.uniform2i(at.partShape,0,0)
   }
-  ready=true;label()
-  return {draw}
+  return {draw:()=>work.draw(gl,draw)}
  }
- label()
- return {shader,main,attach,set,get on(){return on&&ready}}
+ return {shader,main,attach,set:work.set,get on(){return work.on}}
 })()
