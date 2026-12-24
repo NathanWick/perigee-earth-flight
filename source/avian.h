@@ -298,3 +298,29 @@ void draw(int look,int type,float d,float k,U id,float open,float phase){
  }
 }
 }
+// The kinds that live on the ground or on the water have a shape of their own.
+namespace avian {
+struct Stand{
+ int type;bool male,swimming,near,fine;
+ float k,d,phase,rest,wings; // Size, distance, stride, lying down 0 to 1, wings open 0 to 1.
+ U id;
+};
+}
+#include "birds/flamingo.h"
+#include "birds/mallard.h"
+#include "birds/swan.h"
+#include "birds/penguin.h"
+#include "birds/peacock.h"
+namespace avian {
+bool stands(const Stand &s){
+ Supple smooth;glow=0;
+ switch(s.type){
+  case 17:return flamingo::draw(s);
+  case 123:return penguin::draw(s);
+  case 124:return mallard::draw(s);
+  case 125:return swan::draw(s);
+  case 132:return peacock::draw(s);
+ }
+ return false;
+}
+}
