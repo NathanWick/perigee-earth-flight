@@ -57,7 +57,8 @@ async function drags(touch){
  const x=touch?150:400,y=touch?330:260
  let r=await drag(tile(5),x,y)
  assert(r.held&&r.plan===1&&!r.quick&&r.picking&&r.undo&&!r.ghost&&/^Added/.test(r.say),label+': a dropped tornado joins the plan and the icons stay out '+JSON.stringify(r))
- r=await drag(tile(4),x+40,y);assert.equal(r.say,'Aim at open water',label+': a tsunami needs water')
+ r=await drag(tile(4),x+40,y);assert(r.plan===2&&/^Added/.test(r.say),label+': a tsunami can be dropped on land '+JSON.stringify(r))
+ await p.evaluate(()=>{document.getElementById('dropUndo').click()})
  const [a,b]=await spot(tile(0));r=await drag(tile(0),a+16,b+(touch?74:8))
  assert(!/Meteor/.test(r.say),label+': dropping it back where it came from does nothing')
  await p.evaluate(()=>{document.getElementById('dropUndo').click()})
