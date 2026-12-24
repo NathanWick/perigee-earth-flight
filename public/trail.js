@@ -116,6 +116,10 @@ const trail=(()=>{
   return died
  }
  let attack
+ // Every animal with a mind of its own, spawned ones included.
+ function wildOnes(id){
+  return readAnimals(id).concat(party.filter(o=>o.ref?.wildAgent&&!o.ref.down&&(id===undefined||o.ref.id===id)).map(o=>({...o,id:o.ref.id,ref:null})))
+ }
  function danger(x,y){
   if(clock<grace||s.wings||s.jump>2.8||s.trip||s.exitHop){attack=null;return}
   // Resolve the hit at full extension. An escape, counter-hit or newly
@@ -123,7 +127,7 @@ const trail=(()=>{
   if(attack){
    if(clock<attack.due)return
    const {id,due}=attack;attack=null
-   const o=readAnimals(id)[0]
+   const o=wildOnes(id)[0]
    if(o&&clock-due<.28&&clock-lastWound>1.65&&!(down.get(id)>clock)&&
       distance(o,x,y)<=1.05+.77*o.k&&clear(o,x,y)){
     const health=wounds.get(id),part=(id+Math.floor(clock*3))%6
@@ -135,26 +139,31 @@ const trail=(()=>{
   }
   if(clock<scanAt)return
   scanAt=clock+.18
-  for(const o of readAnimals()){
+  // Two or three close in at once and the others ring the player.
+  const list=wildOnes().filter(o=>distance(o,x,y)<45).sort((a,b)=>distance(a,x,y)-distance(b,x,y))
+  let front=0
+  for(const o of list){
    const profile=traits[o.type]
    if(down.get(o.id)>clock)continue
    const health=wounds.get(o.id)
    if(health)m.injury?.(o.id,mobility(health.condition))
    // A game can make any kind harmless, or set it on people.
    const fierce=globalThis.wildRules?.get(o.type).aggression??1,hostile=fierce>1.5
-   if(!fierce||!profile?.bold&&!hostile)continue
+   // Some of a group stand up for one of their own. See rouse in minds.h.
+   const roused=!!fierce&&m.wildRoused?.(o.id)>0
+   if(!fierce||!profile?.bold&&!hostile&&!roused)continue
    const d=distance(o,x,y)
-   const provoked=health?.angry>clock
+   const provoked=roused||health?.angry>clock
    // Only some roaming hunters seek out a player unprovoked, and only
    // with room in the stomach. A fed one has no reason to.
-   if(d>(provoked?29:Math.min(45,8*Math.max(1,fierce)))||!provoked&&!hostile&&(!profile.hunt||o.id%7!==0))continue
+   if(d>(provoked?29:Math.min(45,8*Math.max(1,fierce)))||!provoked&&!hostile&&(!profile.hunt||(m.wildFury?m.wildFury(o.id)<.76:o.id%7!==0)))continue
    if(!provoked&&!hostile){
     const ptr=m.needs?.(o.id)
     if(ptr&&new Float32Array(m.memory.buffer,ptr,1)[0]<.3)continue
    }
    if(!clear(o,x,y))continue
    const reach=1.05+.77*o.k
-   m.pursue?.(o.id,x,y,reach*.8)
+   m.pursue?.(o.id,x,y,++front>3?reach*.8+2.4:reach*.8)
    if(d<=reach&&clock-lastWound>1.65){
     attack={id:o.id,due:clock+.31}
     m.animalReaction?.(o.id,s.time,x-o.x,y-o.y,1,1)
@@ -1854,12 +1863,15 @@ const trail=(()=>{
   }
   if(mine)hitUntil=clock+.18
   if(mine&&audio)trailSound('stone',1.37)
+  // Whoever strikes one answers to its group.
+  const turned=!o.kind&&mine&&(!o.ref||o.ref.wildAgent)&&m.rouse?.(o.ref?.id||o.id,x,y,+(health<=0))||0
+  const stand=turned?' · '+turned+' of the group '+(turned>1?'defend':'defends')+' it':''
   if(!o.kind&&age<4)animalReport(o,health>0?'hurt':'killed',rifle?'rifle':'blade',mine)
   if(health>0){
    if(visitor)o.ref.injury=record
    else injuries.set(o.id,record)
    const area=o.kind?regions[part]:['Body','Head',traits[o.type]?.bird?'Left wing':'Left front',traits[o.type]?.bird?'Right wing':'Right front','Left hind','Right hind'][part]
-   if(mine)notify((o.kind?characters.name(o.id,o.kind):species[o.type])+' · '+area+' · '+health+' / '+max+' HP')
+   if(mine)notify((o.kind?characters.name(o.id,o.kind):species[o.type])+' · '+area+' · '+health+' / '+max+' HP'+stand)
    return
   }
   injuries.delete(o.id)
@@ -1868,7 +1880,7 @@ const trail=(()=>{
   if(visitor){
    o.ref.down=true
    spawnLife.remove(o.ref.id)
-   if(mine)notify(species[o.type]+' defeated')
+   if(mine)notify(species[o.type]+' defeated'+stand)
    return
   }
   if(o.ref){
@@ -1888,7 +1900,7 @@ const trail=(()=>{
   }else{
    const life=flags.falls&&!online()?1e9:150
    down.set(o.id,clock-age+life);if(age<life)m.defeat(o.id,s.time+life-age)
-   if(mine)notify(species[o.type]+' defeated')
+   if(mine)notify(species[o.type]+' defeated'+stand)
    if(mine&&o.type===0)complete(1,'Wild red deer taken')
   }
  }
@@ -2027,16 +2039,17 @@ const trail=(()=>{
   const vital=globalThis.wildlifeClock?.vitals?.(id),record=o.ref?.injury||(o.ref?labWounds:wounds).get(o.id)
   const health=Math.min(record?record.hp/maxHealth(o):1,vital?.health??1,1-ill)
   const type=lifeProfiles[o.type]
-  const wanted={graze:'grass or browse',browse:'leaves or grass',forage:'seeds or grass',hunt:'prey',fish:'fish',filter:'plankton',scavenge:'carrion',nectar:'nectar'}[type.food]
+  const wanted=(type.eats||[]).join(' or ')||'food'
   const state=['Resting','Exploring','Eating','Returning home','Fleeing','Sheltering','Watching','Stalking','Chasing','Regrouping','Investigating','Recovering','Travelling','Sniffing','Charging','Competing','Feeding','Seeking water','Drinking','Swimming to shore'][action]
-  const meal=['','Grass','Leaves','Seeds','Crops',species[prey],'Aquatic food','Nectar','Carrion'][diet]
+  const named=n=>{const w=globalThis.wildMotives?.meal(o.type,n)||'food';return w[0].toUpperCase()+w.slice(1)},meal=!diet?'':diet===5?species[prey]:named(diet)
   const lines=[(state||'Companion')+' · Health '+percent(health),'Fullness '+percent(1-hunger)+' · Water '+percent(1-thirst)]
   const urgency=thirst>.7?'Water critical':thirst>.4?'Very thirsty':hunger>.7?'Very hungry':hunger>.5?'Hungry':thirst>.2?'Thirsty':''
   if(type.breath)lines.push([urgency,'Breathes '+type.breath,type.habitatType,vital?.age!=null?(vital.age*type.lifeYears).toFixed(1)+' yr':''].filter(Boolean).join(' · '))
   const lean=address&&m.wildNature?.(id,o.type)
   if(lean){
    const [bold,play,watch,escape]=new Float32Array(m.memory.buffer,lean,4)
-   const nature=[bold>.66?'Bold':bold<.33?'Timid':'Steady',play>.3&&'playful',watch>.3&&'watchful',
+   const fury=m.wildFury?.(id)??0
+   const nature=[bold>.66?'Bold':bold<.33?'Timid':'Steady',fury>.6?'fierce':fury>.35?'quick to fight':fury<.12&&'gentle',play>.3&&'playful',watch>.3&&'watchful',
     ['','darts when chased','hides when scared','stands its ground'][escape]].filter(Boolean)
    lines.push('Nature · '+nature.join(', '))
   }
@@ -2046,7 +2059,7 @@ const trail=(()=>{
    'Water · '+(wet?where(wx,wy):'No known source'),'Home · '+(home?type.home+' '+where(hx,hy):'Unsettled'))
   else if(o.ref){
    const food=m.wildForage?.(o.x,o.y,o.type,hunger||0)
-   lines.push('Food · '+(food?['','Grass','Leaves','Seeds','Crops','Prey','Aquatic food','Nectar'][food]+' here':wanted))
+   lines.push('Food · '+(food?named(food)+' here':wanted))
    if(o.ref.waterStop)lines.push('Water · '+where(o.ref.waterStop.x,o.ref.waterStop.y))
   }
   return {o,fallen,title,lines}
@@ -2095,7 +2108,7 @@ const trail=(()=>{
     ['health','Health',Math.min(hp/max,vital?.health??1),hurt?.length?hurt.join(', '):vital?Math.round(100*vital.health)+'% condition':hp+' / '+max+' HP'],
     ['food',hunger>.92?'Starving':hunger>.65?'Hungry':'Fullness',1-hunger,'Last meal · '+ago(f?.[3]??s.time-p.lastMeal)+resource(0)],
     ['water',thirst>.2?'Thirsty':'Hydration',1-thirst,'Last drink · '+ago(f?.[4]??s.time-p.lastDrink)+resource(1)]],
-    details:[globalThis.wildTraits?.of(p)?.note||(f?(f[5]?'Young':'Adult'):''),family,wraps.has(id)?'Bandaged':''],
+    details:[lifeProfiles[p.type]?.eats?'Eats '+lifeProfiles[p.type].eats.join(', '):'',p.visitor&&m.wildFury?(n=>'Aggression '+Math.round(n*100)+'%')(m.wildFury(id)):'',globalThis.wildTraits?.of(p)?.note||(f?(f[5]?'Young':'Adult'):''),family,wraps.has(id)?'Bandaged':''],
     remove:wraps.has(id)?()=>bandage(id,false):null}
   })
  }
