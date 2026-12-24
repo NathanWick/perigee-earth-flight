@@ -384,6 +384,8 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 
 ## Build 256
 
+- The simple phone screen is `public/phone-screen.js` and `public/phone-screen.css`, on for touch screens unless `perigee.clearView` is 0. It adds the class `clear-view` and hides or moves what is already on the page, so new readouts need a line in its hidden list. `phoneScreen.words` drops the parts of a notice that name a key. On a touch screen a drag only looks; `tapView` in `flight.js` uses the tool on a still tap, and never with empty hands.
+- The game always starts with empty hands (`state.hand=-1` in `trail.js`), whatever the save says. 8 empties them, and so does clicking the held tool on the belt.
 - `/homepage` is the guide: `source/homepage.html`, filled in by `worker/homepage.js`, with its style, script and pictures in `public/home/`. The main address still opens the game. Controls are written `{controller|keyboard|touch}` as in lessons, and an empty one hides its row on that device. When a control changes, change it here as well as in `public/lessons.js`. The latest six notes come from What's new by themselves. Run `node source/test-homepage.mjs` after a build.
 
 ## Build 254

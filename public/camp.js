@@ -7113,6 +7113,8 @@ const fieldcraft=(()=>{
   if(preview?.drivable)Object.assign(shortcuts,fine?{'drive-free':'LT + ↑','drive-in':'LT + ↓'}:{'drive-free':'↑','drive-in':'↓'})
   const button=(key,label,icon,active)=>{
    const glyph=gamepad&&shortcuts[key]
+   // A phone has no keys to name.
+   if(globalThis.phoneScreen?.on)label=label.replace(/^(Shift )?(Enter|Click|[A-Z/↑]) · /,'')
    return buildButton(key,(glyph?'<kbd>'+pad.legend(glyph)+'</kbd>':'')+label,gamepad?null:icon,active)
   }
   const row=(html,cls='')=>'<div class="'+cls+'">'+html+'</div>'
