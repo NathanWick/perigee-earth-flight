@@ -369,7 +369,7 @@ const companions=(()=>{
      if(d>=limit||Math.abs((p.floor??floor)-(other.floor??floor))>1.6)continue
      let amount=Math.max(1.25-d,Math.min(budget,limit-d+.015))
      if(!arrival&&d>.001&&dt>0){
-      const push=amount*p.scale**3/(p.scale**3+other.scale**3)
+      const own=things.mass('animal',p),push=amount*own/(own+things.mass('animal',other))
       const tx=other.x-a*push/d,ty=other.y-b*push/d
       if(other.canStand?.(tx,ty)){other.x=tx;other.y=ty;amount-=push}
      }
@@ -598,15 +598,15 @@ const companions=(()=>{
  function timberBodies(near){
   const bodies=[]
   if(!mesh||(s.body||0)!==(globalThis.groundId||0)||s.trip)return bodies
-  function add(x,y,z,k,push){
-   bodies.push({x,y,z,h:1.22*k,r:Math.max(.09,.4*k),mass:Math.min(820,Math.max(3,65*k**3)),push})
+  function add(x,y,z,k,push,type){
+   bodies.push({x,y,z,h:1.22*k,r:Math.max(.09,.4*k),mass:things.mass('animal',{type,scale:k}),push})
   }
   for(const {r,spawned} of loose){
    if(near&&!near(r.x,r.y))continue
    add(r.x,r.y,r.visualZ,r.scale,(nx,ny,d,speed)=>{
     if(speed>.72&&!r.fright)r.fright={severity:1,end:s.time+1.6,dir:Math.atan2(ny,nx),x:r.x+nx*8,y:r.y+ny*8,speed:0,kick:0}
     return shift(r,nx*d,ny*d,spawned)?d:0
-   })
+   },r.type)
   }
   const count=mesh.trailCount?.()||0
   if(count&&mesh.pushWild){
@@ -619,7 +619,7 @@ const companions=(()=>{
     const x=view.getFloat32(j+8,true)+(offsets?.[2*i]||0),y=view.getFloat32(j+12,true)+(offsets?.[2*i+1]||0)
     if(near&&!near(x,y))continue
     add(x,y,view.getFloat32(j+16,true)-k*.69,k,
-     (nx,ny,d,speed)=>mesh.pushWild(i,key,nx,ny,d,speed))
+     (nx,ny,d,speed)=>mesh.pushWild(i,key,nx,ny,d,speed),view.getInt32(j+4,true))
    }
   }
   return bodies

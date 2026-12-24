@@ -720,9 +720,12 @@ globalThis.fieldItems=(()=>{
   const [a,b]=footprint(o)
   // Large objects keep their real extents in the basket. Weight sets
   // the impulse needed to launch a stone, a feather or a full carcass.
-  const weight=[18*o.scale**3,.32,1.7*(rock(o)?o.scale**3:1),.42,.03,.85,.9,2,2.3,.28,.09,1.8,.4,.8,1.2][o.kind]
+  const weight=[o.kind?0:things.mass(o.patient?.kind?'person':'animal',o),.32,1.7*(rock(o)?o.scale**3:1),.42,.03,.85,.9,2,2.3,.28,.09,1.8,.4,.8,1.2][o.kind]
   return {width:2*a,depth:2*b,height:height(o),weight}
  }
+ // Its card, for whoever asks (things.js).
+ const made=['flesh','wood','stone','food','cloth','cloth','stone','flesh','wood','food','food','stone','cloth','stone','wood']
+ const facts=o=>o.kind?{name:name(o),kg:dimensions(o).weight,material:made[o.kind],id:o.id||null}:null
  function releaseCargo(record){
   if(!held||held.patient||!items.includes(held))return false
   glides.delete(held)
@@ -909,7 +912,7 @@ globalThis.fieldItems=(()=>{
   if(items.length<before)save()
  }
  const groundBodies=()=>room?[]:items.filter(o=>!o.kind&&o.id&&!o.patient&&!o.anchor&&!o.cargo&&o!==held)
- return {solids,dimensions,wither,releaseCargo,liftCargo,letGo,groundBodies,
+ return {solids,dimensions,wither,facts,get aimed(){return held?null:focus},releaseCargo,liftCargo,letGo,groundBodies,
   nudgeBody:o=>nudges.set(o,s.time),patients:()=>items.filter(o=>o.patient),save,populate,camera,use,grab,take,get canTake(){return !!bench(focus)},primary,controls,people,choose,get options(){return picker?.options},get busy(){return !!(picker||task)},
   lean(delta){
    if(!(progress?.[0]>0))return

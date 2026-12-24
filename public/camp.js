@@ -572,6 +572,14 @@ const fieldcraft=(()=>{
   if(!m||!eligible())return false
   const [x,y]=alpine.local(s),ore=vein(x,y,Math.sin(s.yaw),Math.cos(s.yaw))
   const wood=tree&&!tree.wood&&tree.d<4&&!tree.brush?tree:null
+  const rock=!ore&&siteHint?.rock?siteHint:null
+  if(rock){
+   const size=rock.size
+   return fieldCheck.open('rock/'+rock.key,()=>siteHint?.key===rock.key?{x:rock.x,y:rock.y,z:rock.point[2]}:null,()=>{
+    const c=things.card('rock',{size,name:rock.ore?terrainNames[rock.ore]+' rock':'Rock',x:rock.x,y:rock.y,z:rock.point[2]})
+    return {kind:'Resource',title:c.name,state:size>.74||rock.ore?'Use a pickaxe':'Pick it up or use a pickaxe',meters:[],details:things.lines(c)}
+   })
+  }
   if(!ore&&!wood)return false
   const name=ore?minerals[ore.kind]:'Tree',u=ore?ore.a+.5:wood.x,v=ore?ore.b+.5:wood.y
   if(!name||!Number.isFinite(u+v))return false
@@ -581,8 +589,8 @@ const fieldcraft=(()=>{
     if(initial){picture=document.createElement('span');picture.textContent=ore?'⛏':'🌲'}
     const life=ore?lodeLeft(ore)/ore.total:1-(wood.hits||0)/Math.max(1,wood.need||1)
     return {kind:'Resource',title:name[0].toUpperCase()+name.slice(1),state:ore?'Use a pickaxe':'Use an axe',picture,
-     meters:[['wood','Remaining',life,'','neutral']],details:ore?[lodeLeft(ore)+' of '+ore.total+' ores left']:wood.stump||!m.treeAge?[]:
-      [(m.treeAge(wood.hi*65536+wood.lo,u,v)).toFixed(1)+' years old',wood.h.toFixed(1)+' m tall']}
+     meters:[['wood','Remaining',life,'','neutral']],details:ore?[lodeLeft(ore)+' of '+ore.total+' ores left']:
+      things.lines(things.card('tree',{...wood,years:wood.stump||!m.treeAge?null:m.treeAge(wood.hi*65536+wood.lo,u,v)}))}
    })
  }
  function harvestTarget(commit=false,material=true){
@@ -1153,8 +1161,7 @@ const fieldcraft=(()=>{
  }
  const dynamics=shop&&typeof timberPhysics==='function'?timberPhysics(geo,shop,beams,()=>m,saveMotion,list=>{
   if(rafts?.afloat(list))forge.campEdit(...list[0].ids,[13,list.length],234)
- },near=>[...(typeof companions!=='undefined'&&companions.timberBodies?.(near)||[]),
-  ...(typeof buggy!=='undefined'&&buggy.bodies?.(near)||[])]):null
+ },near=>things.around(near)||[]):null
  // What a vehicle can run into. A joined, fitted or loaded piece belongs to
  // a build and holds. A single log lying free gives way.
  function hullTimber(x,y,range,z){

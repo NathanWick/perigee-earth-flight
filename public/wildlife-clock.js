@@ -36,8 +36,7 @@ globalThis.wildlifeClock=(()=>{
  // Its size on any date follows from the day it died, with nothing in between.
  // `whole` is its size then, less what others have eaten since.
  function lasting(type,whole){
-  const p=lifeProfiles[type],kg=(p?.sexes?.kg||9*whole**3)*(whole/(p?.scale||whole))**3
-  return Math.max(3,Math.min(30,4*kg**.25))
+  return Math.max(3,Math.min(30,4*things.mass('animal',{type,scale:whole})**.25))
  }
  // Returns false once nothing is left of it.
  function wither(o,day){

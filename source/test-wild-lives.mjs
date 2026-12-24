@@ -18,7 +18,7 @@ const s={body:0,walk:true,time:0}
 let animals=[]
 const fallen=[]
 const trail={nearby:()=>animals,collapse:(o,cause)=>fallen.push(cause)}
-const load=()=>Function('s','trail','alpine',['wild','lives','wildlife-clock'].map(n=>readFileSync('public/'+n+'.js','utf8')).join('\n')+';return [wildlifeClock,lifeProfiles,species]')(s,trail,{hydro:()=>m})
+const load=()=>Function('s','trail','alpine',['wild','lives','things','wildlife-clock'].map(n=>readFileSync('public/'+n+'.js','utf8')).join('\n')+';return [wildlifeClock,lifeProfiles,species]')(s,trail,{hydro:()=>m})
 const [clock,profiles,species]=load()
 for(const i of want){
  let at=places[names[i]]
