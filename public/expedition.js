@@ -484,9 +484,9 @@ const journal=(()=>{
  function build(name,i){
   const p=lifeProfiles[i],place=reserves[p.area][0],group=social(p)
   const behavior=(i===83?'Seeks mates':diets[p.food])+' '+timing[p.active]
-  const cue=p.response==='bold'?'May charge':p.response==='curious'?'May approach you':
+  const cue=p.trust<.5?'Very shy of people':p.response==='bold'?p.food==='hunt'?'Dangerous when hungry':'Stands its ground':p.response==='curious'?'May approach you':
    p.form==='pack'||p.form==='school'||p.form==='flock'||p.form==='pod'?'Travels in formation':
-   p.form==='family'||p.form==='pair'&&p.lo===2?'Stays close to companions':'Keeps its distance'
+   p.form==='family'||p.form==='pair'&&p.lo===2?'Stays close to companions':'At ease with people'
   const habits=cue+(p.territorial?' · Defends territory':'')
   const portrait=document.createElement('i')
   portrait.className='portrait'
