@@ -22,7 +22,7 @@ wrong(g=>g.scene.kinds.wolf.look='Werewolf',/kinds\.wolf\.look.*Werewolf/)
 wrong(g=>g.scene.kinds.wolf.look='Orca',/lives in water/)
 wrong(g=>g.scene.kinds.wolf.speed=9999,/wolf\.speed.*0 to 60/)
 wrong(g=>g.scene.kinds.wolf.mind[0].seek='castle',/nothing in this game is called "castle"/)
-wrong(g=>g.scene.rules[0].do=[{explode:'what'}],/exactly one of spawn/)
+wrong(g=>g.scene.rules[0].do=[{explode:'what'}],/exactly one of setup, spawn/)
 wrong(g=>g.scene.rules[3].do[0].spawn='constructor',/no kind "constructor"/)
 wrong(g=>g.scene.rules[3].do[0].count=500,/count.*0 to 12/)
 wrong(g=>g.scene.rules[3].every={seconds:0},/every\.seconds/)
@@ -37,20 +37,26 @@ wrong(g=>g.results.pop(),/last row/)
 wrong(g=>{delete g.minutes;delete g.end},/never stops/)
 wrong(g=>g.minutes=0,/game\.minutes/)
 wrong(g=>g.wild={Yeti:{count:2}},/no animal "Yeti"/)
+wrong(g=>g.narrator.setup.start[1].kind='bear',/no kind "bear"/)
+wrong(g=>g.narrator.keep=[{animal:'Yeti',count:3,ring:[50,90]}],/no animal "Yeti"/)
+wrong(g=>g.narrator.keep=[{kind:'wolf',count:300,ring:[50,90]}],/count.*0 to 40/)
+wrong(g=>g.narrator.keep=[{kind:'wolf',count:3,ring:[50,90],after:0}],/after.*3 to 600/)
+wrong(g=>g.narrator.keep=[{kind:'wolf',count:3}],/needs ring or near/)
+wrong(g=>g.rules.push({on:'ended',do:[{setup:'rack'}]}),/no setup "rack"/)
 wrong(g=>g.note='x'.repeat(50000),/40,000/)
 for(const odd of [null,7,'x',[],{},{modes:7,results:{},scene:[],vars:null},{modes:[null],scene:{kinds:{a:null},place:[null],rules:[null]},results:[null],end:[null]}])assert(check(odd,names).length,'odd data is refused, not run')
 const rude=JSON.parse('{"__proto__":{"x":1},"constructor":2}');assert(check({...copy(raid),vars:rude},names).length)
 
 // Plays the raid on flat ground, by nobody and by somebody who shoots.
-const createCast=Function(file('game-cast')+'\nreturn createCast')(),gameRun=Function(file('games').split('// The referee')[0]+'return gameRun')()
+const {createCast,narration}=Function(file('game-cast')+'\nreturn {createCast,narration}')(),gameRun=Function(file('games').split('// The referee')[0]+'return gameRun')()
 function play(game,mode,shoot,minutes=10){
  const world={floor:()=>0,gravity:()=>9.8,sweep:()=>null,player:()=>({p:[0,0,.95],v:[0,0,0],yaw:0})}
  const scene=copy(game.scene)
  Object.assign(scene.kinds.wolf,{beast:4,hover:.6,r:.62,kg:60,turn:14})
  let run;const said=[]
- const cast=createCast(scene,world,(n,f)=>said.push(...run.hear(n,f)),5)
+ const cast=createCast(scene,world,(n,f)=>said.push(...run.hear(n,f)),5,narration(game,game.modes.find(m=>m.id===mode)))
  run=gameRun(game,game.modes.find(m=>m.id===mode),{act:cast.act,count:cast.count,now:()=>cast.clock})
- cast.begin();let next=0
+ cast.begin(run);let next=0
  for(let t=0;t<minutes*60&&!run.over;t+=.2){
   for(let i=0;i<12&&!run.over;i++)cast.step()
   if(run.over)break

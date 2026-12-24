@@ -348,10 +348,13 @@ API(farmForget) void farmForget(){forget();tracks::dirty|=6;}
 API(farmGaps) int farmGaps(){return nGaps;}
 constexpr float tall[Kinds]={0,0,0,0,0,.6f,.75f,.95f,1.15f,.3f,.35f,.35f,1.6f,.5f,1.9f};
 constexpr U feedKey=1u<<31;
-// The ripe plant nearest to a line of sight. The key needs all 32 bits.
+// The ripe plant that a line of sight means, by the rule and the numbers of
+// public/aiming.js. `last` is the one from a moment ago. The key needs all 32
+// bits.
 double aimed[7];
-API(farmAim) double* farmAim(double x,double y,double z,float dx,float dy,float dz,float reach){
+API(farmAim) double* farmAim(double x,double y,double z,float dx,float dy,float dz,float reach,float beside,float spread,float grip,float favour,double last){
  if(site<0)return nullptr;
+ constexpr float stalk=.15f; // Half the width of its leaves.
  float best=9,ox=float(x-X0),oy=float(y-Y0);bool found=false;
  auto test=[&](U key,int kind,float sx,float sy,double wx,double wy){
   // Closest approach between the sight and an upright stalk.
@@ -359,9 +362,12 @@ API(farmAim) double* farmAim(double x,double y,double z,float dx,float dy,float 
   float flat=dx*dx+dy*dy,s=(dx*sx+dy*sy)/mx(.02f,flat);
   float a=mx(base+.05f,mn(base+top,dz*s));
   s=mx(0,dx*sx+dy*sy+dz*a);
-  float ex=dx*s-sx,ey=dy*s-sy,ez=dz*s-a,miss=root(ex*ex+ey*ey+ez*ez);
-  if(s>reach||s<.25f||miss>.3f+.03f*s||s+4*miss>best||!standing(wx,wy))return;
-  best=s+4*miss;found=true;
+  float ex=dx*s-sx,ey=dy*s-sy,ez=dz*s-a,miss=mx(0,root(ex*ex+ey*ey+ez*ez)-stalk),slack=beside+spread*s;
+  const bool held=last==double(key);
+  if(s>reach||s<.25f||miss>slack*(held?grip:1))return;
+  const float cost=.9f*s/(s+6)+(miss>0?mx(.02f,.1f+.9f*miss/slack-(held?favour:0)):0);
+  if(cost>=best||!standing(wx,wy))return;
+  best=cost;found=true;
   aimed[0]=key;aimed[1]=wx;aimed[2]=wy;aimed[3]=z+a;aimed[4]=kind;aimed[5]=root(sx*sx+sy*sy);aimed[6]=s;
  };
  eachPlant(oy,ox,mn(reach,4),[&](const Stem &q){

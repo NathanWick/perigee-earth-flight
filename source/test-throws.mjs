@@ -1,5 +1,6 @@
 // Thrown and dropped things must fall as hard as the player beside them,
 // rise before they fall, go less far when heavy and follow local gravity.
+import {aimingCode} from './aiming-fixture.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
 import {game,wasm} from './timber-fixture.mjs'
@@ -13,7 +14,7 @@ function toss(weight,{tilt=0,world=0,fps=60,drop=false,east=0}={}){
  env.fieldItems={get heldItem(){return held},dimensions:()=>({width:.2,depth:.2,height:.1,weight}),
   releaseCargo(o){field.cargo=o;held=null;return true},save(){}}
  const mesh={footing:()=>0,torchSolid:()=>false,terrainLevel:()=>0}
- Function('globalThis','s','alpine','thrownGravity',source('cargo'))(env,s,{local:()=>[0,0],hydro:()=>mesh},physics.thrownGravity)
+ Function('globalThis','s','alpine','thrownGravity',aimingCode+source('cargo'))(env,s,{local:()=>[0,0],hydro:()=>mesh},physics.thrownGravity)
  assert(env.cargo.throw(drop))
  const o=field.cargo,from={...o},path=[]
  let peak=o.z,time=0,far,impact

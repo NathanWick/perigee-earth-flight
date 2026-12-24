@@ -1,7 +1,7 @@
 // Aim the crosshair at the visible trunk, foot included, from many sides, near
 // home and where metres lose their decimals. Then fell trees and trim them.
 import assert from 'node:assert/strict'
-import {game,cut,frame,wasm,c,restore} from './timber-fixture.mjs'
+import {game,cut,frame,draw,wasm,c,restore} from './timber-fixture.mjs'
 let seed=1
 const dice=()=>(seed=seed*16807%2147483647)/2147483647
 function look(t,distance,bearing,height,off=0){
@@ -54,6 +54,8 @@ look(t,2.2,.4,.6)
 for(let i=game.kit.target.need;i--;){assert(cut());frame(.25);frame(.4)}
 frame(6)
 const angle=c[189]
+// The first picture measures the cut face.
+look({x:t.x,y:t.y,h:t.h},2.2,.4,.3);draw()
 let butt=0,stump=0
 for(let k=0;k<12;k++){
  const a=angle+Math.PI*(.5+k/12)
