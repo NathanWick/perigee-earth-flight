@@ -238,7 +238,7 @@ void ore(float x,float y,float z,U id,float dx=0,float dy=0){
 bool outcrop(int i,int j,double x,double y,float radius,float &a,float &b,U &id,float &dx,float &dy){
   id=seed(i,j);if(rand1(id+702)>.39f)return false;
   a=(i+rand1(id+282))*13;b=(j+rand1(id+27))*13;
-  if(sq(x-a)+sq(y-b)>radius*radius||highways::lane(a,b)||modified(fl(a),fl(b))||land(a,b)<.9f||shoreDistance(a,b)<1)return false;
+  if(sq(x-a)+sq(y-b)>radius*radius||raceway::lane(a,b)||highways::lane(a,b)||modified(fl(a),fl(b))||land(a,b)<.9f||shoreDistance(a,b)<1)return false;
   a=fl(a)+.5f;b=fl(b)+.5f;
   if(impactArea(a,b))return false;
   float z=terrainZ(a,b);
