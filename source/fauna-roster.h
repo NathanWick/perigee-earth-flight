@@ -5,15 +5,19 @@
 #include "fauna/red-fox.h"
 #include "fauna/grey-wolf.h"
 #include "fauna/brown-bear.h"
+#include "fauna/hare.h"
 #include "fauna/wild-horse.h"
 #include "fauna/mountain-sheep.h"
 #include "fauna/boar.h"
+#include "fauna/dolphin.h"
 #include "fauna/elephant.h"
 #include "fauna/giraffe.h"
 #include "fauna/zebra.h"
 #include "fauna/lion.h"
+#include "fauna/crocodile.h"
 #include "fauna/dromedary.h"
 #include "fauna/ibex.h"
+#include "fauna/tapir.h"
 #include "fauna/aurora-reindeer.h"
 #include "fauna/great-white-shark.h"
 #include "fauna/siberian-husky.h"
@@ -21,11 +25,15 @@
 #include "fauna/border-collie.h"
 #include "fauna/corgi.h"
 #include "fauna/tabby-cat.h"
+#include "fauna/tuxedo-cat.h"
+#include "fauna/siamese-cat.h"
 #include "fauna/snow-leopard.h"
 #include "fauna/bengal-tiger.h"
 #include "fauna/jaguar.h"
 #include "fauna/cheetah.h"
+#include "fauna/red-panda.h"
 #include "fauna/giant-panda.h"
+#include "fauna/raccoon.h"
 #include "fauna/polar-bear.h"
 #include "fauna/black-bear.h"
 #include "fauna/highland-cow.h"
@@ -34,6 +42,12 @@
 #include "fauna/alpaca.h"
 #include "fauna/llama.h"
 #include "fauna/pig.h"
+#include "fauna/hedgehog.h"
+#include "fauna/harbor-seal.h"
+#include "fauna/walrus.h"
+#include "fauna/fennec-fox.h"
+#include "fauna/meerkat.h"
+#include "fauna/american-badger.h"
 #include "fauna/unicorn.h"
 namespace beasts {
 bool draw(const Call &a){
@@ -44,15 +58,19 @@ bool draw(const Call &a){
   case 3:draw3(a);return true;
   case 4:draw4(a);return true;
   case 5:draw5(a);return true;
+  case 6:draw6(a);return true;
   case 7:draw7(a);return true;
   case 8:draw8(a);return true;
   case 9:draw9(a);return true;
+  case 12:draw12(a);return true;
   case 13:draw13(a);return true;
   case 14:draw14(a);return true;
   case 15:draw15(a);return true;
   case 16:draw16(a);return true;
+  case 18:draw18(a);return true;
   case 19:draw19(a);return true;
   case 20:draw20(a);return true;
+  case 25:draw25(a);return true;
   case 26:draw26(a);return true;
   case 27:draw27(a);return true;
   case 100:draw100(a);return true;
@@ -60,11 +78,15 @@ bool draw(const Call &a){
   case 102:draw102(a);return true;
   case 103:draw103(a);return true;
   case 104:draw104(a);return true;
+  case 105:draw105(a);return true;
+  case 106:draw106(a);return true;
   case 107:draw107(a);return true;
   case 108:draw108(a);return true;
   case 109:draw109(a);return true;
   case 110:draw110(a);return true;
+  case 111:draw111(a);return true;
   case 112:draw112(a);return true;
+  case 113:draw113(a);return true;
   case 114:draw114(a);return true;
   case 115:draw115(a);return true;
   case 116:draw116(a);return true;
@@ -73,6 +95,12 @@ bool draw(const Call &a){
   case 119:draw119(a);return true;
   case 120:draw120(a);return true;
   case 121:draw121(a);return true;
+  case 122:draw122(a);return true;
+  case 133:draw133(a);return true;
+  case 134:draw134(a);return true;
+  case 135:draw135(a);return true;
+  case 136:draw136(a);return true;
+  case 137:draw137(a);return true;
   case 138:draw138(a);return true;
  }
  return false;
@@ -86,15 +114,19 @@ bool has(int t){
   case 3:
   case 4:
   case 5:
+  case 6:
   case 7:
   case 8:
   case 9:
+  case 12:
   case 13:
   case 14:
   case 15:
   case 16:
+  case 18:
   case 19:
   case 20:
+  case 25:
   case 26:
   case 27:
   case 100:
@@ -102,11 +134,15 @@ bool has(int t){
   case 102:
   case 103:
   case 104:
+  case 105:
+  case 106:
   case 107:
   case 108:
   case 109:
   case 110:
+  case 111:
   case 112:
+  case 113:
   case 114:
   case 115:
   case 116:
@@ -115,6 +151,12 @@ bool has(int t){
   case 119:
   case 120:
   case 121:
+  case 122:
+  case 133:
+  case 134:
+  case 135:
+  case 136:
+  case 137:
   case 138:
   return true;
  }
