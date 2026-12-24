@@ -1659,7 +1659,12 @@ const trail=(()=>{
     }else if(!same){
      state.quest={job,goal,x:npc.x,y:npc.y,id:npc.id,ready:supplied}
      notify(supplied?'Tin ready · Talk to '+rangers[job]:g.title)
-     if(!supplied)globalThis.questFilm?.play(preview(goal))
+     if(!supplied){
+      const film=preview(goal),here=alpine.local(s)
+      // A good-looking place may turn up beside the way there.
+      if(film)globalThis.wayside?.raise({x:here[0],y:here[1]},film.target)
+      globalThis.questFilm?.play(film)
+     }
     }
     trackReset();save();refresh()
    }
