@@ -109,6 +109,7 @@
 - Soil moisture: `source/ground.h` answers how much water the ground holds above what is usual there. `atmosphere.js` keeps up to 48 wet places (`a.showers`, one row each, saved with the weather) and the engine works out what is left from the age, the kind of ground and the warmth: about half a day in sand, a day and a half in a meadow, longer when cold. `rootWetness` joins it with the water within reach (`waterReach`) and flood damp. Read `rootWetness` for plants and `rainSoil` for the rain alone. Floods sink in by `ground::drink`: three times faster in sand, slower in clay, frozen or soaked ground. Fires, crops and thirsty animals read it. Shared worlds have none. Run `node source/test-soil-moisture.mjs`.
 - Things: `public/things.js` is the one base object for everything in the world, with facts, outline, parts and an optional mind. Read `docs/things.md` before adding a kind of object, a weight or a collision.
 - Births: `wildlifeClock.lose` in `public/wildlife-clock.js` is the one way an animal dies in a solo world, for hunger, hunters, hunting and crashes alike (`died` for the last two). It sets `back`, the day its place is filled. `renew` then passes the birthday to the engine (`reborn` in `source/bonds.h`), and `nature.h` counts the age from it. Losses without `back` come from older saves and stay gone. Animals deleted with the eraser are in the build journal and never return. Courting is `Mate` in `source/motives.h`. Test: `source/test-births.mjs`.
+- Parts that matter: `things.bodies` says what each part of a body, vehicle or Titan is worth, `things.harm` is the only place a part takes damage, and `things.able` says what the whole can still do. In `giants.js`, `hobble` slows a Titan without moving it, because its place is worked out from the clock.
 - Breaking and hearing: `things.split` gives the parts of a broken rock and `fieldItems.split` lays them down as loose items. `trail.noise([x, y, z], metres)` is the one way a sound reaches animals and people. A new loud thing calls it once. Below 60 metres only wild animals mind. Test: `source/test-rocks-and-hearing.mjs`.
 - In rain, thirsty walkers drink where they stand (`puddleUntil`).
 - A new absolute time on `Agent` must also shift in `clockBase` (`source/nature.h`). Run `node source/test-motives.mjs` and `node source/test-wild-social.mjs`.
@@ -1052,7 +1053,8 @@ parked row. Damage lasts for the session and is not in the save format.
 
 How deep a body folds comes from real tests: NHTSA's Cybertruck into a flat wall
 and a side pole, FHWA's pickups into a pole (`stiff` in crumple.js, checked in
-source/test-crashes.mjs). In those tests every wheel stayed on, so `torn` only
+source/test-crashes.mjs). Their reports mention no lost
+wheels. The wheel limits are estimates: `torn` only
 takes one when something narrow meets it squarely above about 64 km/h, or above
 about 110 km/h. `felt()` in buggy.js takes the extra weight back out of a fall
 before damage is judged, so hubs hold up to a drop of about nine metres.

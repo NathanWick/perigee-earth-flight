@@ -14,10 +14,20 @@ API(ridgeData) float* ridgeData(){return ridges[0][0];}
 int start[limit],stop[limit],gem[limit],endGem[limit],last;
 // Mesh ranges keep limb identification accurate through the stride.
 int firstPart[limit][6],afterPart[limit][6],struckPart;
+U ruined[limit];
+API(giantRuin) U* ruinData(){return ruined;}
 struct Region {
- int i,j;
- Region(int id,int part):i(id),j(part){firstPart[i][j]=count;}
- ~Region(){afterPart[i][j]=count;}
+ int i,j,from;
+ // The face and the crown are both the head, drawn one after the other.
+ Region(int id,int part):i(id),j(part),from(count){if(!afterPart[i][j])firstPart[i][j]=count;}
+ ~Region(){
+  afterPart[i][j]=count;
+  // A ruined limb goes dark and its lights go out.
+  if(ruined[i]>>j&1)for(int n=from;n<count;n++){
+   U c=verts[n].c;
+   verts[n].c=(c>>2&0x3f3f3f)+(c>>4&0xf0f0f)|(c>>24==0x40?0xff000000:c&0xff000000);
+  }
+ }
 };
 API(scopePart) int scopePart(){return struckPart;}
 API(giantBuffer) float* bodyData(){return bodies[0];}
@@ -183,6 +193,7 @@ void colossus(float *q,int id){
  V primary=metal?rgb(0x738b9c):mix(rock?rgb(0x6d6860):rgb(0x40575a),rgb(0xe0a171),hit*.46f),dark=metal?rgb(0x1c2a35):rock?rgb(0x25211f):rgb(0x0e1719);
  V glow=metal?rgb(0xffb441):rock?V{255,111+73*pulse,30}:V{69,208+45*pulse,246};
  start[id]=count;
+ memset(afterPart[id],0,sizeof afterPart[id]);
  if(id<boned)memset(bones[id],0,sizeof bones[id]);
  if(rock)cairn(stance);else if(metal)beacon(stance);else vesper(stance);
  {Region faceRegion(id,1);

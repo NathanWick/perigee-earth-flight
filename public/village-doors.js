@@ -59,7 +59,7 @@ globalThis.villageDoors=(()=>{
   // Away from whoever opens it.
   const state=d.state?0:y<d.y?1:-1
   if(!turn(i,state))return
-  if(typeof room!=='undefined'&&room)liveWorld.post([12,i,state])
+  if(typeof liveWorld!=='undefined')liveWorld.post([12,i,state])
   const side=y<d.y?-1:1,k=x<d.x?-1:1
   return {open:!d.state,at:()=>pull(door(mesh,i)||d,k,side)}
  }

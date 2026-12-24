@@ -604,15 +604,15 @@ const companions=(()=>{
  function timberBodies(near){
   const bodies=[]
   if(!mesh||(s.body||0)!==(globalThis.groundId||0)||s.trip)return bodies
-  function add(x,y,z,k,push,type){
-   bodies.push({x,y,z,h:1.22*k,r:Math.max(.09,.4*k),mass:things.mass('animal',{type,scale:k}),push})
+  function add(x,y,z,k,push,type,who){
+   bodies.push({x,y,z,h:1.22*k,r:Math.max(.09,.4*k),mass:things.mass('animal',{type,scale:k}),push,...who})
   }
   for(const {r,spawned} of loose){
-   if(near&&!near(r.x,r.y))continue
+   if(r.down||near&&!near(r.x,r.y))continue
    add(r.x,r.y,r.visualZ,r.scale,(nx,ny,d,speed)=>{
     if(speed>.72&&!r.fright)r.fright={severity:1,end:s.time+1.6,dir:Math.atan2(ny,nx),x:r.x+nx*8,y:r.y+ny*8,speed:0,kick:0}
     return shift(r,nx*d,ny*d,spawned)?d:0
-   },r.type)
+   },r.type,{ref:r})
   }
   const count=mesh.trailCount?.()||0
   if(count&&mesh.pushWild){
@@ -625,7 +625,7 @@ const companions=(()=>{
     const x=view.getFloat32(j+8,true)+(offsets?.[2*i]||0),y=view.getFloat32(j+12,true)+(offsets?.[2*i+1]||0)
     if(near&&!near(x,y))continue
     add(x,y,view.getFloat32(j+16,true)-k*.69,k,
-     (nx,ny,d,speed)=>mesh.pushWild(i,key,nx,ny,d,speed),view.getInt32(j+4,true))
+     (nx,ny,d,speed)=>mesh.pushWild(i,key,nx,ny,d,speed),view.getInt32(j+4,true),{index:i,id:key})
    }
   }
   return bodies

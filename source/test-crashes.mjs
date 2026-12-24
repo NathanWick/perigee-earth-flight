@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
 import {m as engine} from './earth-fixture.mjs'
-const code=['bodies','pieces','crumple','buggy'].map(n=>read('public/'+n+'.js','utf8')).join('')
+const code=['things','bodies','pieces','crumple','buggy'].map(n=>read('public/'+n+'.js','utf8')).join('')
 const spawn=Function('ground','kind','kit',code+`
  const fieldcraft=kit,s={body:0,lat:0,lon:0,h:0,feet:0,walk:true,x:0,y:0,yaw:0,tilt:0,ship:{},jump:0,time:0},
  m={modified:()=>0,elevation:ground,terrainLevel:ground,waterDepth:kit.depth||(()=>0),ceiling:()=>99999,footing:ground,...kit.map},
@@ -210,5 +210,13 @@ for(const kind of ['buggy','tractor']){
  engine.leanPost(id,0,1);assert.equal(new Float32Array(memory.buffer,engine.roadPosts(-157,0,5),1)[0],0,'one that is down is out of the way')
  engine.leanPost(id,0,0);v=new Float32Array(memory.buffer,engine.roadPosts(-157,-111,3),8);assert(v[0]===1&&v[6]===1,'the gate stands fast');engine.racewayEnabled(0)
  f.crumple.draw(engine,0,null);assert.equal(new Float32Array(memory.buffer,dentCage(),1)[0],0)
+}
+// Loose parts meet people, and a heavy animal is as hard as a wall.
+{
+ const f=run('buggy',{ticks:2}),struck=[],man={kind:'person',x:20,y:24,z:0,h:1.8,r:.4,mass:75}
+ globalThis.things={around:()=>man.gone?[]:[man],strike:(o,nx,ny,speed,kg)=>{struck.push([ny,speed,kg]);o.gone=true;return speed*75/(75+kg)}}
+ f.pieces.launch(null,{shape:'wheel',at:[20,20,1],velocity:[18,0,0]});for(let i=0;i<60;i++)f.pieces.tick(1/60)
+ delete globalThis.things
+ assert.equal(struck.length,1);assert(struck[0][0]>.9&&struck[0][1]>15&&struck[0][2]===38);assert(f.pieces.list[0].p[1]>24.5,'a wheel carries on past')
 }
 console.log('Real speeds, drops, trips, trunks, dents, loose parts and water passed')
