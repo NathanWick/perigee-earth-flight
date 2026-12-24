@@ -18,6 +18,7 @@
 //  meets(from,dir,reach)  the nearest of its own that a straight line hits:
 //            {d,name,material,point}, with whatever its owner needs to know it by
 //  take(hit,blow,quiet)  a blow lands on what `meets` found
+//  reins(o)  how a rider steers it, for a kind that can be driven (mounts.js)
 //  seats(o,rider)  its places to sit, {name,at:[x,y,z],yaw}, where they are
 //            right now, or none once it is gone. The rider is only passed when seated
 // A body that can be hurt has a plan in `bodies`: its parts, how tough each is,
@@ -28,7 +29,7 @@
 globalThis.things=(()=>{
  // What things are made of and which sorts there are: kinds.js.
  const {materials,list,tools}=globalThis.kinds
- const kinds=new Map(),calls=['read','near','solid','parts','mind','hosts','seats','meets','take','fuel','burn','impact','gust'],unit=n=>Math.max(0,Math.min(1,n))
+ const kinds=new Map(),calls=['read','near','solid','parts','mind','hosts','seats','reins','meets','take','fuel','burn','impact','gust'],unit=n=>Math.max(0,Math.min(1,n))
  // read(o) gives name, kg, material, and where known at [x,y,z], years or
  // born (a world day), condition 0 to 1, id and a note.
  function define(kind,entry){
@@ -152,6 +153,10 @@ globalThis.things=(()=>{
   }
   return list
  }
+ // Whoever is strong enough to carry a rider can be steered by one:
+ // {steer(dt,input), strike(kind), call(), off(), lens(p,third,eye)}.
+ const reins=(kind,o)=>kinds.get(kind)?.reins?.(o)||null
+ const steered=kind=>!!kinds.get(kind)?.reins
  const names={animal:'Animal',person:'Shoulders',vehicle:'Vehicle'}
  function seats(kind,o,rider=null){
   const k=kinds.get(kind)
@@ -412,7 +417,7 @@ globalThis.things=(()=>{
  // One place, for as long as something still holds it up.
  define('solid',{seats:o=>Math.abs(alpine.hydro().elevation(o.x,o.y)-o.z-o.h)<.6?[{name:'On top',at:[o.x,o.y,o.z+o.h]}]:[]})
  // A walking mountain, in the build of a person but made of stone.
- define('titan',{solid:true,gust:()=>{if(typeof giants!=='undefined')giants.blast?.()},near:(x,y,r)=>typeof giants==='undefined'?[]:giants.solids?.(x,y,r)||[],
+ define('titan',{solid:true,hosts:()=>typeof giants==='undefined'?[]:giants.hosts?.()||[],seats:o=>giants.seats(o),reins:o=>giants.reins(o),gust:()=>{if(typeof giants!=='undefined')giants.blast?.()},near:(x,y,r)=>typeof giants==='undefined'?[]:giants.solids?.(x,y,r)||[],
   parts:o=>bodies.titan.map((p,i)=>({name:p.name,condition:o.condition[i],on:o.condition[i]>0})),
   read:o=>({name:o.name,at:[o.x,o.y,o.z],kg:75*(656*o.k)**3*materials.stone.density/materials.flesh.density,material:'stone',alive:o.hp>0,condition:o.hp/4})})
  // A limb that came off one of the above. It is stone like any boulder now.
@@ -423,5 +428,5 @@ globalThis.things=(()=>{
  // cameras meet it like anything else. It is gone when the game ends.
  define('actor',{meets:(...line)=>globalThis.games?.aimed(...line),take:(o,by)=>games.shot(o.actor,o.dir,6,1.4,'blade'),near:(x,y,r)=>globalThis.games?.outlines(x,y,r)||[],read:o=>o.def&&{name:o.def.name||'Thing',kg:o.kg,material:games.madeOf(o.def)}})
  define('item',{solid:true,near:(x,y,r)=>(globalThis.fieldItems?.solids||[]).filter(o=>Math.hypot(o.x-x,o.y-y)<r).map(o=>({...o,kind:'item'})),read:o=>globalThis.fieldItems?.facts?.(o)})
- return {materials,define,card,met,around,roof,standing,sweep,clearance,outlook,place,hosts,seats,solid,strike,knockdown,injury,parts,mind,split,rockScale,mass,heave,swingTime,ease,drag,gear,blow,weight,age,lines,bodies,hit,through,holds,wear,worn,mend:()=>worn.clear(),fuel,burn,light,impact,gust,reach,land,whole,harm,able,hurt,kinds:()=>[...kinds.keys()]}
+ return {materials,define,card,met,around,roof,standing,sweep,clearance,outlook,place,hosts,seats,reins,steered,solid,strike,knockdown,injury,parts,mind,split,rockScale,mass,heave,swingTime,ease,drag,gear,blow,weight,age,lines,bodies,hit,through,holds,wear,worn,mend:()=>worn.clear(),fuel,burn,light,impact,gust,reach,land,whole,harm,able,hurt,kinds:()=>[...kinds.keys()]}
 })()

@@ -2264,8 +2264,9 @@ const alpine=(()=>{
    // At touchdown the dust mask still needs the CPU hull silhouette.
    // The terrain editor can retain the same world-space terrain and
    // scenery buffers as free flight, even when hovering by the bank.
-   const air=p.godSurvey||p.film&&!p.diveView||(p.walk&&p.h>=210&&!p.mirror)||(!p.walk&&(p.body||0)===(globalThis.groundId||0)&&!p.tune&&!p.mirror&&config[22]>=39)
-   const ground=!p.diveView&&(air||(p.walk&&p.h<210&&config[16]!==2))
+   // The height of the lens decides, as in the engine: it may be far from whoever it follows.
+   const air=p.godSurvey||p.film&&!p.diveView||(p.walk&&config[2]>=210&&!p.mirror)||(!p.walk&&(p.body||0)===(globalThis.groundId||0)&&!p.tune&&!p.mirror&&config[22]>=39)
+   const ground=!p.diveView&&(air||(p.walk&&config[2]<210&&config[16]!==2))
    const hardware=air?4:ground?2:1
    // Mesh generation in hardware mode has no per-pixel cost. Do not
    // shrink the framebuffer to compensate for a hydraulic mesh rebuild.
@@ -2927,13 +2928,15 @@ const alpine=(()=>{
    off=add(mul(f,-boom),add(mul(r,.64-.53*k),u,.36-.91*k))
    if(!s.third)off=mul(off,k)
   }
+  const driven=!p.crewBody&&globalThis.mounts?.driving
+  if(driven)off=mounts.lens(p,config[21]+p.h)
   const grounded=!hop&&!s.riding&&!s.wings&&!s.swim&&!s.gliding&&!s.falling&&!s.climb&&s.jump<=0&&!p.sitting
   const facing=grounded&&third&&s.walkOrbit?s.yaw-s.walkOrbit:null
   const hold=(s.scramble||s.lower)&&!hop?grips(p,third):null
   const boots=hold?hold.boots:grounded?footwork(p,third,speed,facing):null
   const turn=hold?hold.turn:facing==null?0:facing-p.yaw
-  const rise=chase&&third&&!p.crewBody?steady(p,hold?null:boots,speed):0
-  return {rise,hop,speed,fly,cruise,pitch:p.pitch,off,sitting:p.sitting,useReach:p.useReach,useHand:p.useHand,boots,hold,turn,crouch:(p.crouch||0)/crouchDrop}
+  const rise=chase&&third&&!p.crewBody&&!driven?steady(p,hold?null:boots,speed):0
+  return {driven,rise,hop,speed,fly,cruise,pitch:p.pitch,off,sitting:p.sitting,useReach:p.useReach,useHand:p.useHand,boots,hold,turn,crouch:(p.crouch||0)/crouchDrop}
  }
  // Hold the lens and the hips to the even line over a flight of steps.
  // Changing from one pair of steps to the next moves that line a little, so
@@ -3475,7 +3478,7 @@ const alpine=(()=>{
     const off=p.workLean||pose.off,rise=p.workLean?0:pose.rise||0
     let t=0
     if(off){
-     const samples=pose.rover&&!s.third?1:Math.max(24,Math.ceil(Math.hypot(...off)*5))
+     const samples=pose.driven||pose.rover&&!s.third?1:Math.max(24,Math.ceil(Math.hypot(...off)*5))
      // Room between the lens and the ground at one point of the arm. None
      // where something is in the way.
      const room=(k,raise)=>{
@@ -3521,8 +3524,8 @@ const alpine=(()=>{
       if(raise>.005){off[2]+=raise;t=sweep(0)}
      }
      if(pose.rover&&s.third&&!s.rover.sub&&typeof buggy!=='undefined')t=buggy.sight(x,y,config[21]+p.h,off,t)
-     else if(s.third&&!pose.rover&&!s.rover&&typeof things!=='undefined')t=things.outlook([x,y,config[21]+p.h],off,t)
-     if(eased)t=arm(t,now,mode)
+     else if(s.third&&!pose.driven&&!pose.rover&&!s.rover&&typeof things!=='undefined')t=things.outlook([x,y,config[21]+p.h],off,t)
+     if(eased&&!pose.driven)t=arm(t,now,mode)
      if(t>.24){
       // Close behind the helmet, go down with the bent knees as well.
       const crouched=rise?Math.min(0,stance)*(1-t):0

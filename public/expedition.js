@@ -92,7 +92,7 @@ function leap(t=performance.now()){
  }
  if(s.rover)return
  if(s.exitHop)return
- if(globalThis.mounts?.active&&!panel&&!paused){mounts.off(true);return}
+ if(globalThis.mounts?.active&&!panel&&!paused){if(!mounts.strike('stomp'))mounts.off(true);return}
  if(s.climb&&!panel&&!paused){
   if(t-lastJump<350){lastJump=-Infinity;wings()}
   else{lastJump=t;giants.spring()}

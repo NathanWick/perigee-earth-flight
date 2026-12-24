@@ -21,7 +21,9 @@ Nathan's rule: a rock, an animal, a person, a tree, a vehicle and a Titan are th
 - `push` needs no mind. Return how far the thing really moved.
 - `public/mounts.js` does the mounting for every kind and knows none of them. It uses the `s.climb` slot, so everything that waits for free hands already waits. A kind with `hosts` answers Y / E when nothing else does. The rest is on the quick wheel, under Mount. Nothing is saved: after a reload the player falls from where they sat.
 - `lens` in a seat is how far above it a driving camera stands (`mounts.camera`, `mounts.lens`).
-- The engine writes the seats of the city dragon (`dragonSeats`) as it draws it. A Titan is not a mount: you walk onto its hand when it lowers one (`o.palm` in giants.js).
+- The engine writes the seats of the city dragon (`dragonSeats`) as it draws it. A Titan still lowers its hand for you to walk onto (`o.palm` in giants.js); from the hand, or from anywhere near its feet, Y / E takes its reins.
+- Mount means drive for a kind with `reins(o)`: it returns `{steer(dt,input), strike(kind), call(), off(), lens(p,third,eye)}`, and mounts.js passes on the stick, the look and the buttons. Third person starts by itself, the camera belongs to the kind. A kind without `reins` still carries a passenger.
+- A host can say `far:true` (named, but out of reach), `on:true` (the player stands on it already) and `ask:{label,do}`, a second thing it does when asked (F, or up on the pad). `mounts.show` and the prompt in trail.js do the rest.
 - Wild and tame animals are still ridden through `companions.ride`, which steers them. Check with `node source/test-mounts.mjs`.
 
 ## Pointing at things

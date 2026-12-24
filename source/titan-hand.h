@@ -156,8 +156,7 @@ void palmistry(const Hand &h,const HandLook &o,int kind){
    last=p;had=has;
   }
  };
- // Snow lies in the open hand of a stone Titan, so its lines are only a shade darker than that.
- const V ink=o.make==CLIFF?mix(o.coat.main,o.coat.cap,.5f):rock?mix(o.coat.dark,flat,.5f):o.trim;const float w=o.make==CLIFF?.9f:rock?1.5f:1.1f;
+ const V ink=rock?mix(o.coat.dark,flat,.5f):o.trim;const float w=rock?1.5f:1.1f;
  line(58,66,26,-2,52,-76,w,ink,26);line(34,80,20,8,-12,-74,w,ink,26);line(40,80,-6,12,-76,18,w,ink,26);
  // Two folds under each joint of every finger, and the thumb's.
  for(int j=0;j<5;j++){
@@ -172,7 +171,7 @@ void palmistry(const Hand &h,const HandLook &o,int kind){
  if(rock)for(int i=0;i<120;i++){
   const float a=-70+300*rand1(i*5+1),b=-90+180*rand1(i*5+2),turnBy=rand1(i*5+3)*1.4f-.7f+(i%3?0:1.5f),len=5+11*rand1(i*5+4),bend=len*(rand1(i*5+5)-.5f);
   const float c=cos1(turnBy),s=sin1(turnBy);
-  line(a-s*len,b-c*len,a+c*bend,b-s*bend,a+s*len,b+c*len,.16f+.3f*rand1(i*7+9),o.make==CLIFF?ink:mix(o.coat.dark,flat,.3f),7);
+  line(a-s*len,b-c*len,a+c*bend,b-s*bend,a+s*len,b+c*len,.16f+.3f*rand1(i*7+9),mix(o.coat.dark,flat,.3f),7);
  }else for(int i=-4;i<=5;i++)for(int j=-5;j<=5;j++){
   V p;if(on(i*15.5f,j*15.5f,p))oval(p,{.42f,.42f,.2f},o.trim*.8f,5);
  }
@@ -198,6 +197,8 @@ void drawHand(const Hand &h,const HandLook &o,int kind=-1){
  if(kind>=0&&!farRig&&imprint::known(kind)&&!imprint::open)palmistry(h,o,kind);
  const Make make=o.make;const V side=h.t;const float s=h.size;
  Coat c=o.coat;c.grows=BARE;
+ // The wind keeps an open hand clear: bare rock shows how it lies, snow hides it.
+ c.snow*=1-.92f*h.open;
  if(make==CLIFF||make==PAW){
   const float fat=make==CLIFF?1.08f:1,sink=-3*h.open,thin=1-.18f*h.open;c.rough*=1-.55f*h.open;
   Ring palm[]={{h(-40,0,sink),41*s,38*s*thin},{h(-6,0,sink),47*s,37*s*thin},{h(30,2,sink),60*s*fat,37*s*thin},{h(66,2,sink-1),65*s*fat,32*s*thin},{h(94,1,sink-3),61*s*fat,26*s*thin},{h(112,0,-4),44*s,15*s},{h(118,0,-4),0,0}};
