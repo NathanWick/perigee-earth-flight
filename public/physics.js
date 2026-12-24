@@ -485,21 +485,19 @@ function orbitalSpeed(q){const [radius,mu]=well(q.body);return Math.sqrt(mu/(rad
 function airLoad(q){
  return q.walk||q.landed?0:.5*airDensity(q)*q.v*q.v
 }
-// A loose object's position is advanced in chart metres, never screen
-// pixels. Lift is independent of free fall and winds can subside midair.
-function blowLoose(o,dt,m,z,mass=1){
- if(!dt||typeof alpine==='undefined'||!alpine.gust)return false
- const air=alpine.gust(o.x,o.y,o.windHeight||0)
- if(!air&&!o.windHeight)return false
- if(!o.windHeight&&m.ceiling(o.x,o.y,z+.3)<9999)return false
- const step=Math.min(dt,.14),drag=Math.min(1.25,1/Math.max(.5,mass))
- if(air){
-  const x=o.x+air[0]*step*drag,y=o.y+air[1]*step*drag
-  if(!m.torchSolid(x,y,z+(o.windHeight||0)+.7)){o.x=x;o.y=y}
+// Someone on the ground or something loose, moved by whatever flows there. A
+// lift can pick it up, and it comes down again when the wind subsides.
+function blowLoose(o,dt,m,z,mass=75){
+ if(!dt||typeof alpine==='undefined'||!alpine.flow)return false
+ const up=o.windHeight||0,flow=alpine.flow(o.x,o.y,z+up,{tall:Math.min(1.7,.4*Math.cbrt(mass)),mass,grip:up?.05:.6})
+ if(!flow&&!up)return false
+ const step=Math.min(dt,.14),speed=o.windSpeed||0
+ if(flow){
+  const x=o.x+flow.go[0]*step,y=o.y+flow.go[1]*step
+  if(!m.torchSolid(x,y,z+up+.7)&&(up>.5||!m.solidStep?.(o.x,o.y,x,y,z,.3))){o.x=x;o.y=y}
  }
- const speed=o.windSpeed||0
- o.windSpeed=speed+step*((air?.[2]||0)*drag-9.81-1.24*speed)
- o.windHeight=Math.max(0,(o.windHeight||0)+o.windSpeed*step)
+ o.windSpeed=speed+step*((flow?.go[2]||0)-9.81-1.24*speed)
+ o.windHeight=Math.max(0,up+o.windSpeed*step)
  if(!o.windHeight)o.windSpeed=0
  return true
 }
@@ -674,8 +672,8 @@ function mountStep(q,dt,input){
   vz=along*Math.sin(theta)+vz*Math.cos(theta)
   along=fwd
  }
- if(!q.body&&(h<110||globalThis.shockwave?.active)&&typeof alpine!=='undefined'&&alpine.gust){
-  const air=alpine.gust(...alpine.local(q),h)
+ if(!q.body&&(h<400||globalThis.shockwave?.active)&&typeof alpine!=='undefined'&&alpine.airMoving){
+  const [x,y]=alpine.local(q),air=alpine.flow(x,y,alpine.hydro().terrainLevel(x,y)+h,{dry:true})?.air
   if(air){
    const k=.34*(1-Math.exp(-response*dt)),u=Math.sin(q.yaw),v=Math.cos(q.yaw)
    along+=(air[0]*u+air[1]*v)*k;side+=(air[0]*v-air[1]*u)*k;vz+=air[2]*k*.48

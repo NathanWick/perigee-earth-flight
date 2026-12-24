@@ -3,11 +3,11 @@
 import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
 import {m} from './earth-fixture.mjs'
-let paused=false,shoves=0
+let paused=false
 const g={groundId:0,eventWatch:{held:id=>id==='strikes'&&paused}}
 const alpine={hydro:()=>m,local:q=>[q.x,q.y]}
-const wave=Function('globalThis','alpine','buggy',read('public/shockwave.js','utf8')+';return globalThis.shockwave')(g,alpine,{blast(){shoves++}})
-const wind=(x,y,h=0)=>[...new Float32Array(m.memory.buffer,m.windAt(x,y,h),3)]
+const wave=Function('globalThis','alpine',read('public/shockwave.js','utf8')+';return globalThis.shockwave')(g,alpine)
+const wind=(x,y,h=0)=>[...new Float32Array(m.memory.buffer,m.flowAt(x,y,m.terrainLevel(x,y)+h,1.7,75,.6,0,0,0),3)]
 const lean=(w,d)=>{w.age=d/343;wave.step(actor,1e-6)}
 const actor={x:0,y:0,walk:true,jump:0},r=350
 const calm=wind(1000,0)
@@ -38,7 +38,7 @@ wave.add({x:0,y:0,r});actor.x=1200
 for(let i=0;i<8;i++)wave.step(actor,.5)
 const hit=wave.take()
 assert(hit&&hit.nx>.99&&Math.abs(hit.wind-wave.peak(r,1200))<1e-6)
-assert.equal(wave.take(),null);assert(shoves>=8,'vehicles are asked on every step')
+assert.equal(wave.take(),null)
 
 // Pausing the strike holds its wind. A long jump or another world ends it.
 const age=wave.waves[0].age

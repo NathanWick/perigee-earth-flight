@@ -1298,7 +1298,7 @@ const forge=(()=>{
    const rise=l>0?l*turbo*(boost?dragon?21:32:8):l<0?l*(4+soft*(boost?23:5))*(1+soft*(turbo-1)):0
    q.jv=mix(q.jv,rise*altitudeGain,k)
   }
-  const wind=terrain&&!orbital&&alpine.gust?.(x,y,q.jump)
+  const wind=terrain&&!orbital&&alpine.flow?.(x,y,(q.feet??0)+q.jump,{dry:true})?.air
   if(wind&&!alpine.belowRock(q)){
    q.east+=k*wind[0];q.north+=k*wind[1];q.jv+=k*wind[2]*.42
   }

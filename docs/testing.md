@@ -40,6 +40,10 @@ In a disposable world, hold the phone while walking, turning quickly, flying and
 
 `node source/test-game-update.mjs` runs the notice, the two-press warnings and the order of saving and reloading against a stand-in page. In a disposable profile, answer `/api/version` with a higher build. The notice should appear once during play, not over a menu or again for the next build. Press Start, go up to Refresh to update and press A. The player should come back to the same spot. Repeat as a guest in `/world`, signed in, and in God mode. A signed-in player should still have one world in Saved worlds after several refreshes.
 
+## Voice notes
+
+`node source/test-voice-notes.mjs` checks pauses, dropped sessions, the change of session in a long note, a silent or unplugged controller and cancelling. `node source/test-voice-notes-play.mjs http://127.0.0.1:3000 [folder]` speaks a long note on the wheel with a stand-in speech service. In real Chrome, speak for over a minute without stopping. Every sentence should appear within about a second and none should go missing. Repeat with a DualSense on a USB cable: the sign should say Through your controller.
+
 ## Suit in space and fast dives
 
 Run `node source/test-suit-space.mjs` and `node source/test-slam.mjs`. In a disposable world, take off with a tool in hand and climb past 320 m, 6 km and 8 km in first person, then in third. The arms and tool should stay solid through each change of view. Repeat with the torch lit, in fast level flight, and on a suit trip to the Moon. Fast dive from orbit and time the fall. It should land within 20 seconds in the same view.
@@ -84,6 +88,8 @@ Build 214 reached +0.2 dBFS and -8.3 LUFS in the pile-up, and -10.0 LUFS for one
 `node source/test-remains.mjs` checks that every kind of body is gone within 3 to 30 days whatever the steps in between, and that only hungry animals that eat that kind feed on it.
 
 `node source/test-things.mjs` checks the one base object: weights, the shared list of nearby things, parts and minds.
+
+`node source/test-flows.mjs` checks that wind and water carry everybody by weight, that a haboob passes and ends, and that a swimmer goes with the stream.
 
 `node source/test-solids.mjs` checks that walkers and vehicles measure the same distance to every shape, that corners slide and insides let go, and that every limb of every Titan is solid. It also limits the time a step may take.
 
