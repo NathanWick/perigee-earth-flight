@@ -61,4 +61,26 @@ for(const [x,y,h,pitch] of places){
  assert.equal(ground(x,y,h).count,rocky.count)
  console.log('crags at',x,y+':',raised,'corners raised, seam',rocky.seam.toExponential(1),'(was '+plain.seam.toExponential(1)+'),',rocky.count-plain.count,'more corners')
 }
+// Rock and snow follow a slope that every corner carries. On a hillside by
+// Pinecrest they once followed each flat triangle and drew squares. With the
+// crags on or off, all corners at one place must name about the same slope.
+for(const on of [1,0]){
+ const x=-1411.5,y=-1044.2,h=19.1;redraw(on,x,y,h,.3)
+ const [a,k]=[near[2],near[3]],p=new Float32Array(m.memory.buffer,m.geometry()+16*a,4*k),ink=new Uint32Array(p.buffer,p.byteOffset,4*k)
+ const eye=[c[0],c[1]],R=c.slice(7,10),U=c.slice(10,13),F=c.slice(13,16),codes=new Map();let coded=0,all=0,apart=0,off=0
+ for(let i=0;i<k;i++){
+  const q=j=>eye[j]+R[j]*p[4*i]+U[j]*p[4*i+1]+F[j]*p[4*i+2],u=q(0),v=q(1)
+  if(Math.hypot(u-x,v-y)>60)continue
+  const code=ink[4*i+3]>>>24;all++;if(code<209||code>239)continue
+  coded++;const key=Math.round(2*u)+' '+Math.round(2*v),was=codes.get(key)??code;codes.set(key,code);apart=Math.max(apart,Math.abs(code-was))
+ }
+ let n=0
+ for(const [key,code] of codes){if(n++%97)continue
+  const [u,v]=key.split(' ').map(q=>q/2),z=(a,b)=>m.elevation(u+a,v+b),real=Math.hypot(z(4,0)-z(-4,0),z(0,4)-z(0,-4))/8
+  off=Math.max(off,Math.abs(Math.min(1.5,real)-(code-209.5)/20))}
+ assert(coded>.97*all&&codes.size>1000,'corners close by without a slope: '+(all-coded)+' of '+all)
+ assert(apart<=3,'a jump in slope where rings meet: '+apart)
+ assert(off<.3,'not the slope of the place: '+off)
+ console.log('slope close by, crags',on?'on:':'off:',codes.size,'places, largest jump',apart,'of 30, error',off.toFixed(2))
+}
 console.log('rocky outlines: the ground stays where it is, close by and at every seam')

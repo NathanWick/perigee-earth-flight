@@ -140,6 +140,15 @@ globalThis.titanShader=`
      float edge=1.-abs(dot(n,normalize(rel)));
      col+=surfaceHorizon.rgb*edge*edge*edge*.16;
     }
+    // Underfoot, for whoever stands on it: grit, pores or worn metal, down to
+    // a boot print's size.
+    float near=SHOW(.42),nearest=SHOW(.09);
+    if(near>0.){
+     bool stiff=family>1;
+     float v=titanNoise(p/(stiff?vec3(.42,.42,2.1):vec3(.42))),w=titanCrease(p/(family==1?vec3(1.1,1.1,.7):vec3(1.3)));
+     height+=near*(stiff?.012*v:.075*v+.10*w);tone+=near*((stiff?.10:.22)*(v-.5)+(stiff?.05:.16)*(w-.6));
+     if(nearest>0.){float u=titanNoise(p/.09);height+=.012*u*nearest*(stiff?.3:1.);tone+=(stiff?.08:.18)*(u-.5)*nearest;}
+    }
     // Relief lit by the real sun, from the height field's screen slope.
     vec3 r1=cross(dy,n),r2=cross(n,dx);
     float det=dot(dx,r1);
@@ -148,7 +157,11 @@ globalThis.titanShader=`
     float turn=dot(bent,solarRay)-dot(n,solarRay),sky=bent.z-n.z;
     col*=max(.18,1.+tone+clamp(.95*turn*(1.-night)+.30*sky,-.62,.75));
     // Air is thickest by the ground, so the feet pale before the crown does.
-    float reach=away*mix(.00034,.000085,smoothstep(-40.,1050.,hide.w))*(1.+1.1*wet)*(1.-.6*clarity);
+    // Seen from high up the sight line runs above most of it, as the land
+    // around the feet does, so color and light carry much farther there.
+    float clear=max(clarity,.85*smoothstep(150.,1600.,hide.w-rel.z)),far=smoothstep(1800.,6500.,away);
+    col=max(vec3(0.),mix(vec3(dot(col,vec3(.3,.5,.2))),col,1.+.45*far))*(1.+.22*far);
+    float reach=away*mix(.00030,.000080,smoothstep(-40.,1050.,hide.w))*(1.+1.1*wet)*(1.-.84*clear);
     float air=1.-exp(-reach*(1.+.25*reach));
     col=mix(col,surfaceHorizon.rgb,air);
     return col+glow*(1.-.72*air);

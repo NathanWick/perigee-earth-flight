@@ -30,6 +30,9 @@ const mountainside=(()=>{
     // there. The change happens where the detail has faded out.
     float squeeze=chartEast<.66?.5:1.;
     amount*=(1.-smoothstep(7000.,12000.,dist))*smoothstep(0.,.012,abs(chartEast-.66));
+    // Each triangle is flat and has a slope of its own. Keep the way it faces,
+    // but lean it as the place does, or light and snow would change at its edges.
+    face=normalize(vec3(face.xy*grade/max(length(face.xy),.0001),1.));
     // The survey adds the folds that are smaller than the mesh.
     grade=mix(grade,length((form.xy*255.-128.)/127.),.45*formed);
     if(grade<.03||amount<=.004||fog>.985)return paint;
@@ -60,6 +63,9 @@ const mountainside=(()=>{
     // would run in a row of triangles along the foot of a wall.
     float fray=.20*middle.a+.16*small.a+.10*broad.a+.05*fine.a;
     float white=smoothstep(.36,.66,bare.b+fray)*smoothstep(-.10,.03,bare.b-bare.r);
+    // How much snow the engine laid here, without the fray. Rock below it shows
+    // its own colour, not that of the snow.
+    float snowy=smoothstep(.50,.72,bare.b)*smoothstep(-.10,.0,bare.b-bare.r);
     float warm=smoothstep(.10,.30,(bare.r-bare.b)/max(.05,lum)-.12)*(1.-leafy);
 
     // Light on the folds, as the engine lights the mesh itself.
@@ -82,7 +88,7 @@ const mountainside=(()=>{
     float bed=at.z+21.*broad.a+5.*middle.a;
     float beds=.55*sin(bed*.23+1.9*sin(bed*.051))*(1.-smoothstep(7.,16.,px))+.45*sin(bed*.83+1.3*sin(bed*.19))*(1.-smoothstep(2.,5.,px));
     vec3 stone=mix(vec3(.50,.47,.435),vec3(.42,.405,.39),smoothstep(-.3,.4,broad.a));
-    stone=mix(stone,look*vec3(.86,.80,.77),max(warm,.2*(1.-leafy)*(1.-white)));
+    stone=mix(stone,look*vec3(.86,.80,.77),max(warm,.2*(1.-leafy))*(1.-max(white,snowy)));
     stone*=1.+.15*beds+.18*small.a+.14*middle.a+.12*fine.a;
 
     // Loose stones collect below the cliffs and in the hollows.
@@ -99,8 +105,16 @@ const mountainside=(()=>{
 
     // Snow lies on ledges and in gullies, and slides off steep faces.
     float ledge=smoothstep(.46,.74,n.z-.22*rough);
-    float drift=white*mix(1.,ledge,cliff);
-    float bareRock=cliff*(1.-drift),loose=scree*(1.-cliff)*(1.-.85*white);
+    float drift=max(white,snowy*(1.-cliff))*mix(1.,ledge,cliff);
+    float bareRock=cliff*(1.-drift);
+    // Up close snow ends in a ragged edge and the rock beyond it is all rock.
+    // Half of each would look like a stain.
+    float near=max(white,snowy)*(1.-smoothstep(.12,.45,px)),crisp=smoothstep(.27,.37,bareRock*amount+(.28*small.a+.34*fine.a)*smoothstep(.0,.22,bareRock*amount));
+    bareRock=mix(bareRock,crisp,near);
+    amount=max(amount,crisp*near);
+    // Melting snow keeps the rock beside it wet and dark.
+    stone*=1.-.30*near;
+    float loose=scree*(1.-cliff)*(1.-.85*white);
     vec3 skin=mix(soil,rubble,.8*loose);
     skin=mix(skin,stone,.92*bareRock);
     vec3 result=min(skin*after,vec3(1.05));
