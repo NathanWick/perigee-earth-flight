@@ -81,10 +81,11 @@ run(5);assert(depth(between)<.6)
 assert(level(above)>datum+1.5,'the upper pool keeps its water')
 const far=[-1500,-470],behind=[-1330,-420]
 fresh()
-dam(upper);run(150)
+dam(upper);run(100)
 assert.equal(depth(behind),0,'the river is dry this far down')
 for(let y=-750;y<=-200;y+=50)assert(m.edit(...at([far[0],y]),-70,45))
 assert(depth(behind)<.6,'and stays dry behind a new dam')
+assert.equal(status(far),3,'and it is closed, although another dam stands further up')
 run(5);assert(depth(behind)<.6)
 console.log('Dams across a dry bed hold no water of their own')
 

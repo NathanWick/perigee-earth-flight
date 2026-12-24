@@ -15,6 +15,16 @@ copy over it. `device` settings are the same everywhere. `rules` (Dev lab, sky,
 ship setup, lights, pet nudging) may differ between worlds, and a world without
 its own starts with the last choice. The shared world never takes a player's sky.
 
+## Rivers · many dams at once
+
+- One connected group of river tiles can hold several dams. `survey` in `source/dam-chain.h` finds the walls that part the water and which stretch lies above and below each one. `chain` solves them in the order of the current. One dam alone still takes the old path in `solve` (`source/drainage.h`).
+- A pool rises only while water reaches it. `supply` in `source/reservoir.h` gives each pool its `hold`: how long until the dams above it spill, on its own grid (`Gauge::up`) or further up the river (`reach::returns`). Until then it stands still, and the bed below stays dry.
+- A taller dam below can drown the one above. `raise` gives the upper pool the final level, `brim` is where it first spills, and `down` lets it follow the lower pool from there.
+- `escape` in `source/reservoir.h` looks for the way out of a pool beyond the metre grid. Without it a pool filled the next valley to its brim, 30 m deep.
+- `N` in `source/drainage.h` is 8,192 tiles, four dams of 140 m on a river 300 m wide. Strokes count exactly the tiles they need, and tiles more than 48 m from the river are left out of wide strokes. The water save keeps its old size limit (`capacity` in `source/watersave.h`) and format. Changing that limit needs Nathan's yes.
+- `source/test-many-dams.mjs` builds dams while others fill, breaches them, and dams a bed that already dried out.
+- Overhead pages: a stroke marks the pages it touches as wrong, not just old. A wrong page is painted first, and cleared after 120 ms so the mesh shows. Before this, a page with the old river stayed blue on top of a new dam. `detailShape` in `source/overhead.h` tells wrong pages from pages that only drift with light or season.
+
 ## Titans · weight, no tails, a climb by the heel
 
 - `Build` in `source/titan-forms.h` is one row of measurements per Titan: legs, arms, chest, head and the line of its back. Legs, solid shapes and the climbing route all read that row. A new Titan is a new row plus its drawing function. Bellwether is its own design (belfry head, copper shoulder bells, bell in the chest). Keep it that way.
