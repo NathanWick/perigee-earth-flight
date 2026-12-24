@@ -57,3 +57,15 @@ Within 8 m a steep face showed pale cracked stone, and beyond a sharp curved edg
 The mouth of a cave in a steep hill had a row of tall brown spikes beside it. The rock shell takes two metres of hillside along around every opening, and only its outermost corners were pinned to the drawn ground. The rest climbed the hill in one-metre steps, painted as bare soil.
 
 In `source/rockmesh.h` every corner with unbroken ground on all four sides now lies on the drawn hill (`rim`), so only the ring that touches the opening bends away. Where that hill is steep enough for bare rock, the top half of the shell's soil range (vertex alpha 246 to 252) tells the ground shader to draw the hill's own rock there. Holes in level ground look as before. Run `node source/test-cave-entrance.mjs`.
+
+## CAVE-02 · Evening sky at the end of a tunnel
+
+**Fixed · Player report, December 24, 2026**
+
+Deep in a cave the tunnel seemed to open onto a dark blue evening, but walking on there was only more cave. The rock is loaded for 59 m around the player and closed with a wall, and that wall and the last metres before it were tinted a striped navy blue. They now fade into near black (`caveDark` in `source/rockmesh.h`), from 26 m on. Water underground fades to the same tone, in `source/flowstone.h` and in `public/alpine.js`.
+
+The real way out had the opposite fault. From 50 to 168 m inside it was a flat patch of one color, pink by day, because `exitDistance` put the outdoors to sleep as soon as the opening was more than 50 m away, even in plain view. It now looks for an opening in the picture at any distance. Run `node source/test-cave-shelter.mjs`.
+
+## Storms and strikes underground
+
+Events may start anywhere, also right above a cave, but they stay outside. `flow::at` lets no wind through five metres of rock. In the page `alpine.belowRock(s)` decides for the player: no label or arrow, no weather line, no storm music, no roar of fire and no damage. A quake still shakes and hurts, and a crater that opens the roof ends the shelter.

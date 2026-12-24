@@ -169,6 +169,8 @@ globalThis.twisterPass=(gl,small)=>{
       col=mix(col,mix(vec3(.20,.17,.11),vec3(.44,.47,.26),lit),.62*load.y*smoothstep(.62,.04,u)*(.45+.55*band));
       col=mix(col,soot*(.55+.8*lit),load.z*(.42+.5*band)*smoothstep(1.05,.5,u));
       col=mix(col,mix(vec3(.23,.26,.31)+.26*lit,haze*.8,.35+.4*smoothstep(.2,1.,wide)),smoothstep(.74,1.04,u)*(1.-over));
+      // Far off, a funnel is a dark shape against a paler sky.
+      col*=1.-.52*smoothstep(110.,560.,at)*(1.-.45*smoothstep(.75,1.15,u));
       col=mix(col,haze,cut.z)*ambient+vec3(.38,.5,.69)*shape.w*(.25+.75*smoothstep(.1,.95,u));
       // Hand over to the next depth once the ray passes its border.
       float z=at*facing;
@@ -264,7 +266,7 @@ globalThis.twisterPass=(gl,small)=>{
   gl.uniform4f(at.load,v[11],v[12],v[13],v[14]/Math.max(.01,v[13]))
   const TAU=2*Math.PI
   gl.uniform4f(at.phase,wrap(time,.47/TAU)*TAU,wrap(time,.36/TAU)*TAU,wrap(time,2*1.76/TAU),wrap(time,.045))
-  gl.uniform3f(at.cut,single?1e9:axisDepth,mid,.62*v[19])
+  gl.uniform3f(at.cut,single?1e9:axisDepth,mid,.34*v[19])
   gl.uniform1f(at.steps,low?32:48)
   gl.drawArrays(gl.TRIANGLES,0,3)
   gl.bindFramebuffer(gl.FRAMEBUFFER,target)
