@@ -97,12 +97,12 @@ void galleries(){
     if(j%2||sand)oval(a,{r,r*.84f,r*.77f},rgb(sand?0xb76d47:0x737165),6);
     else if(garden::gone(garden::manor+8*i+(s>0?4:0)+j/2))continue;
     else if(!(stand::live&&gpu))rooms::shrub(a,r,j);
-    if(d<38&&habitat==7)for(int k=0;k<4;k++){
+    if(d<38&&habitat==7&&!(greens::live&&gpu))for(int k=0;k<4;k++){
      V b=a+V{-.62f*s,.17f*k-.28f,.23f+.12f*sin1(k)};
      rod(b-V{0,0,.34f},b,.02f,.014f,rgb(0x55752b),4);
      oval(b,{.115f,.115f,.072f},rgb(k%2?0xffb037:0xfc93ae),5);
     }
-    if(d<38&&marsh)for(int k=0;k<5;k++){
+    if(d<38&&marsh&&!(greens::live&&gpu))for(int k=0;k<5;k++){
      V b=a+V{.2f*k-.4f,.19f*sin1(k),0};
      rod(b,b+V{.16f*cos1(k),.05f,.64f+.32f*sin1(k*2)},.062f,.017f,rgb(0xb1cb54),4);
     }

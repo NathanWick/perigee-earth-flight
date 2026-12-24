@@ -48,7 +48,9 @@ void drawMember(const framewood::Timber &q){
    }
    if(q.style==Cone&&q.t>.02f){V top={q.a.x,q.a.y,q.b.z};for(int i=0;i<sides;i++)surface(top,last[i],last[i+1],col);}
   }else if(q.style==Foliage||q.style==Glow){
-   oval(q.center,{q.w,q.t,q.length*.5f},col,d<40?7:5);
+   // public/plants.js grows leaves and petals on the smaller ones close by.
+   const float left=!shadowPass&&greens::live&&gpu&&h<90&&greens::cushion(q)?sm(58,84,d):1;
+   if(left>0)oval(q.center,V{q.w,q.t,q.length*.5f}*left,col,d<40?7:5);
   }else if(!q.t){
    // Close the circular dials and the ends of the rail posts.
    int sides=q.w>1?24:d<33?7:4;
