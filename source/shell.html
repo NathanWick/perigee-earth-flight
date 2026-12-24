@@ -16,7 +16,7 @@
 <link rel="stylesheet" href="./play.css?v=336">
 <link rel="stylesheet" href="./sanctuary.css?v=323">
 <link rel="stylesheet" href="./gallery.css?v=323"><link rel="stylesheet" href="./navigation.css?v=339"><link rel="stylesheet" href="./workbench.css?v=321">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=344">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=346">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin?v=117">
 <link rel="stylesheet" href="./worlds.css?v=237">
 <link rel="stylesheet" href="./fix-desk.css?v=280">
@@ -624,6 +624,21 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
+  <article data-release="346">
+   <h3>Floods that remember when, not where every drop was</h3>
+   <p>Ground that a flood soaked now knows the time it will be dry, like the rain, snow and ash before it. The game no longer has to dry it bit by bit.</p>
+   <p>The game can also open a new, much smaller kind of flood save. It doesn't write them yet. That comes in a later build, so that a page from before this update can never open a world it doesn't understand.</p>
+   <h3>Technical notes</h3>
+   <p>Each 8 metre patch of a flood keeps one dry date and a list of its wet metres, in place of a moisture number for every square metre. Saved worlds and world files keep the format they had.</p>
+  </article>
+  <article data-release="345">
+   <h3>Cave entrances far away are whole again</h3>
+   <p>Far from the village you could see straight through a long gap beside a cave entrance, and from above its edge stood up in tall thin sheets. The rock now meets the mountain all the way round, from the side and from the air.</p>
+   <h3>Mountains keep their look up close</h3>
+   <p>Within a few steps of a cliff, a circle of pale cracked stone replaced the mountain, most noticeable while digging. Now the mountain keeps its own color and the cracks and grain appear on it gradually as you walk up.</p>
+   <h3>Technical</h3>
+   <p>A cave rim now follows the same blended ground samples as the terrain where coordinates only hold every other meter. Collision, digs and saves are unchanged.</p>
+  </article>
   <article data-release="344">
    <h3>Rivers with many dams</h3>
    <p>You can dam a river in several places at once. The upper lake fills first, then its overflow fills the next one, and the bed below stays dry until the last lake is full. Before, the river counted only one of the dams, and big dams further along held no water at all.</p>
@@ -2783,7 +2798,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./hud-room.js?v=336"></script>
 <script src="./chart.js?v=336"></script>
 <script src="./auto-graphics.js?v=231"></script>
-<script src="./boot.js?v=344"></script>
+<script src="./boot.js?v=346"></script>
 <script src="./astronomy.min.js"></script>
 <script src="./sky-time.js?v=336"></script>
 <script src="./climate.js?v=309"></script>
@@ -2813,7 +2828,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./collapse.js?v=344"></script>
 <script src="./enhanced.js?v=338"></script><script src="./sward.js?v=344"></script>
 <script src="./boot-dust.js?v=271"></script><script src="./footprints.js?v=335"></script>
- <script src="./upscale.js?v=332"></script><script src="./alpine.js?v=344"></script>
+ <script src="./upscale.js?v=332"></script><script src="./alpine.js?v=345"></script>
 <script src="./ecology.js?v=282"></script>
 <script src="./signals.js?v=334"></script><script src="./moment.js?v=342"></script>
 <script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=341"></script><script src="./field-audio.js?v=338"></script><script src="./blast-audio.js?v=272"></script><script src="./weather-audio.js?v=338"></script><script src="./wild-voices.js?v=335"></script><script src="./wild-calls.js?v=335"></script><script src="./audio/score.js?v=342"></script><script src="./music.js?v=342"></script>

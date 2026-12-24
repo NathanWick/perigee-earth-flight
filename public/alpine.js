@@ -1108,7 +1108,6 @@ const alpine=(()=>{
      // Wrap the camera in JS double precision, then add local rays. Rotate
      // and bend the fine fibres with the coarse layer to break up tiling.
      col*=soilGrain(delta.xy,dist);
-     if(boleCount>=0)col=rockFace(col,delta,dist);
      // Far triangles may span a whole stream. Recover its coverage
      // until the native animated water can resolve both banks.
      vec2 chartRay=vec2(delta.x/chartEast,delta.y);
@@ -1136,7 +1135,10 @@ const alpine=(()=>{
       col*=mix(1.,clamp(slopes,.48,1.52),relief*smoothstep(50.,460.,dist));
      }
      ${typeof mountainside==='undefined'?'':`// The slopes across a valley. The mesh gives the face, the survey its folds.
-     if(dist>8.)col=mountainside(col,delta,vec3(fieldPhase+chartRay,world.z),face,grade,stepX,stepY,dist,shape,formed,grain,fog,haze,vec3(sunSlope,1.),1.);`}
+     col=mountainside(col,delta,vec3(fieldPhase+chartRay,world.z),face,grade,stepX,stepY,dist,shape,formed,grain,fog,haze,vec3(sunSlope,1.),1.);`}
+     // Close to a bare face its cracks and grain go on top of the mountain's
+     // own colour, and leave with distance, so walking up to it shows no edge.
+     if(boleCount>=0)col=rockFace(col,delta,dist);
      if(urban>0.&&dist>260.){
       vec3 info=textureLod(district,vec3(city,0.),log2(max(1.,width/128.))).rgb;
       float w=urban*smoothstep(260.,1300.,dist);
