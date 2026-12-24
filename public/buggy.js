@@ -177,6 +177,7 @@ const buggy=(()=>{
  }
  function coast(dt){
   globalThis.pieces?.tick(dt)
+  globalThis.games?.frame(dt)
   if(fallen.size)dropPosts(alpine.hydro(),dt)
   follow()
   for(const q of fleet()){

@@ -1,17 +1,25 @@
 // Games on top of the world. The world runs by itself and reports what
 // happened (signals.js). A game (game-list.js) is data that listens, counts
-// and ends. Nothing here changes physics, terrain, animals or a save, and
-// with no game running nothing here runs.
+// and ends. It may bring its own actors (game-cast.js), which leave with it.
+// Nothing here changes physics, terrain or a save, and with no game running
+// nothing here runs.
 
 // Plays one game. It knows nothing about the screen or the world, so the
 // same rules can be tested, or run for somebody else, on their own.
-const gameRun=(game,mode)=>{
- const vars={...game.vars,...mode?.set},carry=game.rules.map(()=>0)
+// `act` carries out what a rule does to actors, `count` says how many are left.
+const gameRun=(game,mode,{act,count,now}={})=>{
+ const scene=game.scene||{},vars={...game.vars,...mode?.set},tally=Object.entries(scene.tally||{})
+ // What things do to each other, then what it is worth. Each sheet answers
+ // on its own, so the goal can change while the world stays the same.
+ const sheets=[scene.rules,game.rules,mode?.rules].filter(Boolean).map(rules=>rules.map(rule=>({rule,carry:0,ready:0})))
+ const trace=[]
  const value=v=>typeof v==='string'&&v[0]==='$'?vars[v.slice(1)]:v
  const total=60*value(game.minutes??0)
  let left=total||Infinity,elapsed=0,over=null
  // A condition is a value, a list of allowed values, or limits.
  function fits(test,v){
+  // `who` and `what` carry a kind and its tags. Any of them will do.
+  if(Array.isArray(v))return v.some(q=>fits(test,q))
   if(Array.isArray(test))return test.includes(v)
   if(test===null||typeof test!=='object')return value(test)===v
   if(!Number.isFinite(v))return false
@@ -26,42 +34,62 @@ const gameRun=(game,mode)=>{
  const fill=(text,fact={})=>text.replace(/\{(\w+)\}/g,(_,k)=>k==='left'?clock():words(fact[k]??vars[k]))
  const fields=rows=>rows.map(([name,text])=>[name,fill(text)])
  function finish(){
-  const row=(game.results||[]).find(r=>all(r.if,vars))||{title:'Game over',text:''}
+  recount()
+  const row=[...mode?.results||[],...game.results||[]].find(r=>all(r.if,vars))||{title:'Game over',text:''}
   over={title:row.title,text:fill(row.text||''),tone:row.tone||''}
  }
- function settle(){if(!over&&(left<=0||(game.end||[]).some(e=>all(e.if,vars))))finish()}
+ function settle(){if(!over&&(left<=0||[...game.end||[],...mode?.end||[]].some(e=>all(e.if,vars))))finish()}
+ const recount=()=>{if(count)for(const [k,tag] of tally)vars[k]=count(tag)}
  // Rules are tried in order. The first that fits answers, unless it lets
- // the ones below it look too.
+ // the ones below it look too. A meeting has two sides. Either may fit.
  function hear(name,fact){
   const said=[]
   if(over)return said
-  for(const [i,rule] of game.rules.entries()){
-   if(rule.on!==name||!all(rule.if,vars)||!all(rule.when,fact))continue
-   let times=1
-   if(rule.every){
-    const [unit,size]=Object.entries(rule.every)[0]
-    carry[i]+=fact[unit]||0
-    times=Math.floor(carry[i]/size+1e-9);carry[i]-=times*size
+  const views=fact.flip?[fact,fact.flip]:[fact],fired=[],was=vars.score||0
+  sheets.forEach((sheet,page)=>{
+   for(const [i,row] of sheet.entries()){
+    const {rule}=row
+    if(over||![rule.on].flat().includes(name))continue
+    recount()
+    if(!all(rule.if,vars)||(now?now():elapsed)<row.ready)continue
+    const f=views.find(v=>all(rule.when,v))
+    if(!f)continue
+    let times=1
+    if(rule.every){
+     const [unit,size]=Object.entries(rule.every)[0]
+     row.carry+=f[unit]||0
+     times=Math.floor(row.carry/value(size)+1e-9);row.carry-=times*value(size)
+    }
+    if(times){
+     if(rule.wait)row.ready=(now?now():elapsed)+value(rule.wait)
+     const before=vars.score||0
+     for(const [k,a] of Object.entries(rule.add||{}))vars[k]=(vars[k]||0)+times*amount(a,f)
+     for(const [k,a] of Object.entries(rule.set||{}))vars[k]=amount(a,f)
+     for(const [k,a] of Object.entries(rule.max||{}))vars[k]=Math.max(vars[k]||0,amount(a,f))
+     const n=(vars.score||0)-before
+     if(rule.say)said.push({text:fill(rule.say,{...f,gain:(n>0?'+':'')+words(n)}),tone:rule.tone||''})
+     if(rule.sound)said.push({text:'',sound:rule.sound})
+     if(rule.do&&act)act(rule.do,f,value)
+     fired.push((['scene','game','mode'][scene.rules?page:page+1])+' '+(i+1))
+    }
+    if(!rule.more)break
    }
-   if(times){
-    const before=vars.score||0
-    for(const [k,a] of Object.entries(rule.add||{}))vars[k]=(vars[k]||0)+times*amount(a,fact)
-    for(const [k,a] of Object.entries(rule.set||{}))vars[k]=amount(a,fact)
-    for(const [k,a] of Object.entries(rule.max||{}))vars[k]=Math.max(vars[k]||0,amount(a,fact))
-    const n=(vars.score||0)-before
-    if(rule.say)said.push({text:fill(rule.say,{...fact,gain:(n>0?'+':'')+words(n)}),tone:rule.tone||''})
-   }
-   if(!rule.more)break
+  })
+  // The last things that happened and why, to look back from any score.
+  if(name!=='beat'&&(fired.length||fact.event)){
+   trace.push({event:fact.event,cause:fact.cause||undefined,time:+elapsed.toFixed(2),name,who:label(fact.who,fact.whoId),what:label(fact.what,fact.whatId),by:fact.by,rules:fired,score:(vars.score||0)-was})
+   if(trace.length>300)trace.shift()
   }
-  settle()
+  recount();settle()
   return said
  }
+ const label=(tags,id)=>tags&&(tags[0]+(id>0?' '+id:''))
  function pass(seconds){
   if(over)return
-  elapsed+=seconds;left=Math.max(0,left-seconds);settle()
+  elapsed+=seconds;left=Math.max(0,left-seconds);recount();settle()
  }
- return {game,mode,vars,hear,pass,clock,get left(){return left},get elapsed(){return elapsed},get over(){return over},get lines(){return fields(game.show||[])},
-  signals:[...new Set(game.rules.map(r=>r.on))]}
+ return {game,mode,vars,hear,pass,clock,trace,get left(){return left},get elapsed(){return elapsed},get over(){return over},get lines(){return fields(mode?.show||game.show||[])},
+  signals:[...new Set(sheets.flat().flatMap(r=>r.rule.on))]}
 }
 
 // The referee: connects one run to the world, the clock and the screen.
@@ -72,11 +100,13 @@ const games=globalThis.games=(()=>{
  const icons={
   hunt:'<path fill="none" stroke="#ffda84" stroke-width="3.4" stroke-linecap="round" d="M21 25Q8 22 7 5M8 14 2 10M12 20 14 10M27 25Q40 22 41 5M40 14 46 10M36 20 34 10"/><path fill="#b87549" d="M17 25H31L29 39 24 45 19 39Z"/><path fill="#fff1d2" d="M20 38H28L24 45Z"/><circle cx="20" cy="31" r="1.7" fill="#10293d"/><circle cx="28" cy="31" r="1.7" fill="#10293d"/>',
   dash:'<path fill="#8edcff" d="M4 40 18 12H30L44 40Z"/><path d="M24 15V20M24 25V30M24 34V40" stroke="#fff5db" stroke-width="3.4"/><path fill="#ff7a5c" d="M31 4V18H28V4ZM31 4H43L39 8 43 12H31Z"/>',
+  camp:'<path fill="#4fd1a5" d="M6 38 24 10 42 38Z"/><path fill="#10293d" d="M24 22 31 38H17Z"/><path d="M24 10V3" stroke="#fff5db" stroke-width="3"/><path fill="#e2683f" d="M24 3H36L32 6 36 9H24Z"/>',
+  storm:'<path fill="#a59a8c" d="M17 12 30 9 38 18 35 30 22 34 11 25Z"/><path fill="#7a6d62" d="M22 34 35 30 38 18 28 24Z"/><path fill="#c9bfb2" d="M6 36 12 33 16 38 11 43 5 41ZM36 36 42 34 45 40 39 44Z"/>',
   leave:'<path fill="#ff9c8a" d="M10 10H38V38H10Z"/>',
   again:'<path fill="none" stroke="#83f6c4" stroke-width="5" stroke-linecap="round" d="M37 15A16 16 0 1 0 40 27"/><path fill="#83f6c4" d="M42 5V19H28Z"/>'
  }
  const art=name=>()=>'<svg viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.45" stroke-linejoin="round">'+(icons[name]||icons.dash)+'</g></svg>'
- let run=null,ears=[],timer=0,then=0,warned=0,said=null,shut=0,home,shown=''
+ let run=null,cast=null,ears=[],timer=0,then=0,warned=0,said=null,shut=0,home,shown=''
  const best=new Map()
  const blocked=g=>g.solo&&typeof room!=='undefined'&&room?'Solo play only':(s.body||0)!==(globalThis.groundId||0)||!s.walk?'Walk on Earth first':
   s.trip||s.homing?'Finish the current flight first':''
@@ -88,16 +118,40 @@ const games=globalThis.games=(()=>{
   const why=blocked(game)
   if(why){notify(why);return false}
   stop()
-  run=gameRun(game,mode);home=world();warned=run.left>90?60:10
-  ears=run.signals.map(name=>signals.on(name,fact=>{
-   for(const o of run?.hear(name,fact)||[]){tell(o.text,o.tone);chime(o.tone==='bad'?220:o.tone==='good'?880:520)}
-   if(run?.over)finish()
-  }))
+  const scene=game.scene
+  if(scene)cast=createCast(scene,around,heard,Math.random()*4294967296)
+  run=gameRun(game,mode,cast?{act:cast.act,count:cast.count,now:()=>cast.clock}:{});home=world();warned=run.left>90?60:10
+  ears=run.signals.map(name=>signals.on(name,fact=>{heard(name,cast?cast.outside(fact):fact);cast?.settle()}))
+  for(const [kind,change] of Object.entries(game.wild||{}))globalThis.wildRules?.set(kind,change)
+  cast?.begin()
   if(game.equip!=null&&trail.selected!==game.equip)trail.select(game.equip)
   tell(game.intro,'',9000);chime(660,880)
   then=performance.now();if(!timer)timer=setInterval(step,200)
   draw();return true
  }
+ function heard(name,fact){
+  if(!run||run.over)return
+  for(const o of run.hear(name,fact)){
+   if(o.sound){if(typeof sound==='function')sound(o.sound,.12,.03);continue}
+   tell(o.text,o.tone);chime(o.tone==='bad'?220:o.tone==='good'?880:520)
+  }
+  if(run.over)finish()
+ }
+ // The little that a game's actors need to know of the real world.
+ const around={
+  floor(x,y,z){const m=alpine.hydro();return physicalBodies.bed(m,x,y,m.footing(x,y,z+.3))},
+  gravity:()=>physicalBodies.gravity(),
+  // things.js answers for trunks, rocks, vehicles, people and giants alike.
+  sweep:(a,b,r)=>things.sweep?.(a,b,r,['actor']),
+  player(){const [x,y]=alpine.local(s);return {p:[x,y,alpine.height(s)+(s.jump||0)+.95],v:[s.east||0,s.north||0,0],yaw:s.yaw}}
+ }
+ // Moves the actors in step with the physics, so a pause stops them too.
+ function frame(dt){if(cast&&!run.over&&!resting())cast.advance(dt)}
+ const looks={rock:8,crate:9,bolt:10,drone:11,camp:12}
+ // The same rows that loose parts use, for the engine to draw.
+ const rows3d=()=>cast?cast.actors.filter(a=>a.def.look&&!a.holder?.guest).map(a=>({kind:{id:looks[a.def.look]},p:a.p,axes:a.axes,size:a.def.size??a.r,paint:a.def.paint||0,style:a.seed%64})):[]
+ const aimed=(from,way,len)=>cast?.ray(from,way,len)
+ const shot=(...hit)=>cast?.shot(...hit)
  function tell(text,tone='',ms=5000){said={text,tone,until:performance.now()+ms}}
  function deafen(){for(const off of ears)off();ears=[]}
  function finish(){
@@ -109,7 +163,9 @@ const games=globalThis.games=(()=>{
   draw()
  }
  function stop(){
-  deafen();clearInterval(timer);timer=0;run=said=null;shut=0;shown='';card.hidden=true
+  deafen();clearInterval(timer);timer=0;
+  if(run?.game.wild)globalThis.wildRules?.reset()
+  run=said=cast=null;shut=0;shown='';card.hidden=true
  }
  const resting=()=>!started||paused||document.hidden
  function step(){
@@ -124,7 +180,7 @@ const games=globalThis.games=(()=>{
    return draw()
   }
   if(resting())return
-  signals.sample(dt)
+  signals.sample(dt);if(!run)return
   if(run.over)return
   run.pass(dt)
   if(run.over)return finish()
@@ -146,6 +202,8 @@ const games=globalThis.games=(()=>{
   if(stamp===shown)return
   shown=stamp
   card.hidden=false;card.dataset.state=over?'over':'play';card.dataset.tone=tone
+  // Out of the way while playing. Touch keeps the button in sight.
+  card.toggleAttribute('data-small',!over&&!note&&!!key)
   title.textContent=over?over.title:run.game.name
   time.textContent=over||run.left===Infinity?'':run.clock();time.dataset.low=String(!over&&run.left<=10)
   rows.replaceChildren(...lines.map(([name,text])=>{
@@ -171,6 +229,23 @@ const games=globalThis.games=(()=>{
      children:why?null:g.modes.map(m=>({name:m.name,note:m.note,art:art(g.icon),choose:act(()=>start(g.id,m.id))}))}
    })]})
  }
+ // A name and a distance over whatever the kind says is worth finding.
+ function marks(p){
+  if(!cast||run.over)return
+  const [x,y]=alpine.local(s),eye=alpine.height(p)+p.h
+  ctx.save();ctx.textAlign='center';ctx.font='600 '+12*dpr+'px system-ui'
+  for(const a of cast.actors){
+   const d=Math.hypot(a.p[0]-x,a.p[1]-y)
+   if(!a.def.mark||a.holder||d<(a.def.markFrom??6))continue
+   const at=pointInView(p,a.p[0]-x,a.p[1]-y,a.p[2]+(a.def.markUp??.8)-eye)
+   if(!at||at[0]<0||at[0]>W||at[1]<0||at[1]>H)continue
+   const text=a.def.mark+' · '+Math.round(d)+' m',w=ctx.measureText(text).width/2+7*dpr
+   ctx.fillStyle='rgba(8,22,34,.62)';ctx.beginPath();ctx.roundRect(at[0]-w,at[1]-25*dpr,2*w,19*dpr,9*dpr);ctx.fill()
+   ctx.fillStyle=a.def.markColor||'#ffe39a';ctx.fillText(text,at[0],at[1]-11*dpr)
+   ctx.beginPath();ctx.moveTo(at[0]-4*dpr,at[1]-5*dpr);ctx.lineTo(at[0]+4*dpr,at[1]-5*dpr);ctx.lineTo(at[0],at[1]);ctx.fill()
+  }
+  ctx.restore()
+ }
  const button=$('openGames');if(button)button.onclick=()=>{menu(false);open()}
- return {open,start,stop,step,list:gameList,get active(){return run&&{id:run.game.id,mode:run.mode?.id,vars:{...run.vars},left:run.left,over:run.over}}}
+ return {open,start,stop,step,frame,marks,aimed,shot,get rows(){return rows3d()},get cast(){return cast},get trace(){return run?.trace||[]},list:gameList,get active(){return run&&{id:run.game.id,mode:run.mode?.id,vars:{...run.vars},left:run.left,over:run.over}}}
 })()
