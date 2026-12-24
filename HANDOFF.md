@@ -1,5 +1,14 @@
 # No Man’s Craft
 
+## Titans · weight, no tails, a climb by the heel
+
+- `Build` in `source/titan-forms.h` is one row of measurements per Titan: legs, arms, chest, head and the line of its back. Legs, solid shapes and the climbing route all read that row. A new Titan is a new row plus its drawing function. Bellwether is its own design (belfry head, copper shoulder bells, bell in the chest). Keep it that way.
+- A step is 539 m and takes about 5.3 s, at the same speed over the ground as before. `gaitOf` in `public/giants.js` fills ten numbers a frame: weight shift, chest and hip roll and turn, step, gaze and lift. `Torso` in `source/titan-body.h` applies them while drawing, and `twist` in giants.js repeats the same sum for the page. Change both together.
+- `watch()` turns the head slowly toward a player close by.
+- The way up is `titanRoute` (25 points: heel, calf, thigh, back, crown). The page reads it through `m.routeInput()`, so what you climb is what is drawn. `ledge(kind)` is how far a climber keeps from the bare limb. A climb starts looking sideways, with the leg on one hand and the country on the other.
+- `Growth` puts pines or hanging hair on a skin. It is left out on the plain renderer and far away.
+- Speed close up, in the cloud: `KIND=0 node source/bench-giants.mjs`. Rerun `source/test-solids.mjs` when a limb changes.
+
 ## Rain on the graphics card (a trial)
 
 - Start, Dev lab, Rain switches between the processor's rain (the default), the same rain on the graphics card, and four times the drops. Compare rain runs all three in turn on one spot for 25 seconds and shows FPS, processor time, graphics time where the browser gives it, and which chip sets the pace. The choice stays on the computer (`perigee.rainTrial`). The comparison rains only in the picture.
@@ -469,8 +478,8 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 
 ## Build 244
 
-- Summit guardians (giants in code, Titans to players): `source/titan-body.h` lofts skins over rings and remembers their relief, `source/titan-forms.h` holds Cairn, Vesper and Beacon, and `public/titan-skin.js` adds rock, scales, windows, air and the valley shadow in the shader. `bind()` puts a joint number in the low bits of red and green, so surface detail swings with its limb. Vertex alpha 1 to 9 is soft dust or cloud. The crown jewel and the climbing spine must stay where `giants.js` expects them.
-- A guardian takes about 4.5 s per step (`rate`). It leaps once in five traverses. Light, ground and sound each arrive at their own speed (`GROUND`, `AIR`). Run `node source/test-giants.mjs`, `source/test-stride.mjs` and `source/bench-giants.mjs`. The menu pictures of giants in `public/forecasts.webp` are photographs from the game, which `source/gallery.mjs` leaves alone.
+- Summit guardians (giants in code, Titans to players): `source/titan-body.h` lofts skins over rings and remembers their relief, `source/titan-forms.h` holds Cairn, Vesper, Beacon and Bellwether, and `public/titan-skin.js` adds rock, scales, windows, air and the valley shadow in the shader. `bind()` puts a joint number in the low bits of red and green, so surface detail swings with its limb. Vertex alpha 1 to 9 is soft dust or cloud. The crown jewel and the climbing spine must stay where `giants.js` expects them.
+- A guardian takes about 5.3 s per step (`strideOf`). It leaps once in five traverses. Light, ground and sound each arrive at their own speed (`GROUND`, `AIR`). Run `node source/test-giants.mjs`, `source/test-stride.mjs` and `source/bench-giants.mjs`. The menu pictures of giants in `public/forecasts.webp` are photographs from the game, which `source/gallery.mjs` leaves alone.
 - `public/twister.js` draws the tornado as a volume from `weather::Twister` (`source/storms.h`). `girth` and `axis` in its shader mirror the mesh in `cyclone()`; change both together. Sample its noise with `textureLod`, because Windows drivers reject gradients inside the loop. It uses texture units 12 and 14, which the city shares with other texture types. Run `node source/test-twister.mjs`.
 - `shelters::draw` shapes dens, burrows, nests and hives in metres around the eye (`Placed`). Planet coordinates rounded their corners to a 2 m grid far from the village. Run `node source/test-shelter-shape.mjs`.
 - The engine clock `T` is single precision. After hours of play or a fast flight the game clock grew so large that one frame no longer registered, and every animal stood still, even when struck. `engineClock` in `public/alpine.js` now hands the engine a clock that starts again every 15,360 s (64 territory rounds, the same for a whole crew), and `clockBase` in `source/nature.h` moves every remembered moment with it. A new absolute time in `minds::Agent` belongs in that list. Pass game time to the engine as a double and subtract `bonds::clockStart`, as `defeat` does. `s.time` and the save format are unchanged.
