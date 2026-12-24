@@ -1490,7 +1490,7 @@ function fieldVoices(now,volume,high){
  if(region===1||region===7)lastBird+=13
  if(region===8||region===2)lastBird-=1.6
  const base=night?3710+Math.random()*240:(region===2||region===9?815:1430)+Math.random()*965
- if(globalThis.fieldAudio?.play(ac,night?'call-chirr':'call-song',(region===2||region===9?.72:.9)+.2*Math.random(),.12*volume,outsideBus))return
+ if(globalThis.fieldAudio?.play(ac,night?'call-chirr':'call-song',(region===2||region===9?.72:.9)+.2*Math.random(),.032*volume,outsideBus))return
  const count=night?5:2+Math.floor(Math.random()*3)
  for(let i=0;i<count;i++){
   const voice=ac.createOscillator(),vol=ac.createGain(),t=now+i*(night?.094:.16),f=base*(.98+Math.random()*.04)

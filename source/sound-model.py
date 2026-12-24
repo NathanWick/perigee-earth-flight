@@ -147,7 +147,7 @@ for name in SPEC:
     index[name] = []
     for x in takes:
         x = x / np.abs(x).max() * .8
-        gain = 10 ** ((SPEC[name][1] - loudness(x)) / 20)
+        gain = min(1, 10 ** ((SPEC[name][1] - loudness(x)) / 20))
         body = np.concatenate([x[-GUARD:], x, x[:GUARD]]) if name in LOOPS else x
         start = at + (GUARD if name in LOOPS else 0)
         index[name].append([round((start - n(.05)) / SR, 5), round(len(x) / SR, 5), round(gain, 4)])
