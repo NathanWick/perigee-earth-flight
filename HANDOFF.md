@@ -36,6 +36,18 @@
 
 ## Rain on the graphics card (a trial)
 
+## Herds and crowds on the graphics card (a trial)
+
+- Start, Dev lab, Bodies switches between bodies built by the engine (the default) and the same bodies built by the graphics card. Saved on the computer as `perigee.bodyChip`.
+- `source/body-chip.h`: while a `bodyChip::Open` is in scope, `rod`, `oval`, the trolls' `ball` and `tube`, `figure::loft` and `people::strand` write one part or ring instead of triangles. Everything else that draws a body still makes triangles, so both can be mixed in one animal. A new body part made from those calls needs nothing extra.
+- The animal's coat, build, reaction and sleep are one `Skin` that `coat()` fills in. `wear` repeats what `coat()` does to a corner, and `public/body-chip.js` repeats `corner` and `wear` in the shader. Change all together.
+- The tongues of a fire (`tongue` in `wildfire.h`) are parts too, of the kind `Flame`. Embers stay triangles.
+- Handed over: wild animals beyond 12.5 m, and all residents. Kept as triangles: whoever is picked out, speaks, has fallen, or wears a cut or a bandage, plus companions, co-op explorers, the dragon and Titans. Code that reads `verts` of a body must either stay outside the scope or borrow them with `expandNear`, as `bonds::aim` and `care::probe` do.
+- Bodies made of parts are posed in every frame. Keeping a pose (`notice::Skin`) is for the triangle version only.
+- Texture units 20 and 21, vertex attributes 8 to 13. Bodies are drawn before the moving triangles, because those hold water and smoke.
+- `node source/bench-body-chip.mjs` times both in turn. In the cloud: big meadow 5.2 to 2.7 ms, 40 people close by 20 to 9 ms, 40 trolls close by 24 to 3 ms, 120 burning trees 2.1 to 0.5 ms. Not measured on a real graphics card yet.
+- Test: `source/test-body-chip.mjs` builds the parts out again and compares every triangle.
+
 ## Water on the graphics card (a trial)
 
 - Start, Dev lab, Water switches between the engine's water surface (the default) and the same surface with its waves worked out by the graphics card. Saved on the computer as `perigee.waterChip`.

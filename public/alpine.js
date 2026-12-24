@@ -708,8 +708,10 @@ const alpine=(()=>{
    uniform int terrain;
    ${blastShader}
    ${globalThis.waterChip?.shader||''}
+   ${globalThis.bodyChip?.shader||''}
    void main(){
     ${globalThis.waterChip?.main||''}
+    ${globalThis.bodyChip?.main||''}
     if(pass==5){
      vec2 uv=vec2(gl_VertexID==1?2.:0.,gl_VertexID==2?2.:0.);
      paint=vec3(uv.x,1.-uv.y,0.);
@@ -1472,6 +1474,13 @@ const alpine=(()=>{
    gl.useProgram(program)
   }
   const sea=globalThis.waterChip?.attach(gl,m,loc)
+  const bodies=globalThis.bodyChip?.attach(gl,m,loc)
+  // Animals in the graphics card's version. They are solid, so they go before
+  // water, smoke and all else that lets the light through.
+  function drawBodies(){
+   if(!bodies||!m.bodyChipCorners())return
+   gl.uniform1i(pass,0);gl.uniform1i(terrain,0);bodies.draw()
+  }
   // Water in the graphics card's version, on top of all that is solid.
   function drawSea(){
    if(!sea?.wet())return
@@ -1869,6 +1878,7 @@ const alpine=(()=>{
    gl.uniform1f(breeze,(config[3]*2.1+x*.37+y*.64)%(2*Math.PI))
    gl.uniform3f(walker,...parting);drawLayer(5)
    gl.uniform1i(pass,0)
+   drawBodies()
    gl.bindVertexArray(dynamic.array)
    if(dynamic.size){
     if(m.waveVertices()||(config[134]===6&&!funnelView?.[0]||config[134]===5&&!frontView)||config[252]){gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)}
@@ -2073,6 +2083,7 @@ const alpine=(()=>{
    const meter=!air&&ground&&m.flowTiles?.()&&(m.riverFronts?.()||m.lakeSize?.())
    const mark=meter?performance.now():0
    if(sea)m.waterChip(+waterChip.on)
+   if(bodies)m.bodyChip(+bodyChip.on)
    if(rainChip){rainTrial.begin();m.rainChip(+(rainTrial.chip&&!p.diveView&&eyeDepth(p)<=0))}
    if(typeof costScope!=='undefined'&&costScope.on)costScope.render(m,w,h,hardware,nHull,config)
    else m.render(w,h,hardware,nHull)
@@ -2220,6 +2231,7 @@ const alpine=(()=>{
    }
    paint()
    gl.uniform1i(terrain,0)
+   drawBodies();gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,immediate)
    if(m.waveVertices()||(config[134]===6&&!funnelView?.[0]||config[134]===5&&!frontView)||config[252]){gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)}
    moving(split,count-split,split)
    if(m.waveVertices()||(config[134]===6&&!funnelView?.[0]||config[134]===5&&!frontView)||config[252])gl.disable(gl.BLEND)

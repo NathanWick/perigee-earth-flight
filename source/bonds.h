@@ -26,7 +26,7 @@ bool extended=false;
 // the unscoped preference. Keep physics and contact distances in metres.
 bool wide(){return extended||params[254];}
 float detail(){
- if(!params[254]||count-dynamicBase>560000)return detailScale;
+ if(!params[254]||count-dynamicBase+bodyChip::corners>560000)return detailScale;
  float zoom=mn(25,1.235f/mx(.04f,params[6]));
  return mx(detailScale,zoom*(1+.7f*sm(1,6,zoom)*sm(16,8,zoom)));
 }
@@ -151,10 +151,12 @@ void dye(int start,U coat){
  }
 }
 float itemOffsets[4096][2];
+int itemParts[4096][2]; // The parts of an animal the graphics card draws.
 API(itemOffsets) float* itemCoords(){return itemOffsets[0];}
 API(petBuffer) float* buffer(){return pets[0];}
 API(itemBuffer) Item* targets(){return items;}
 API(itemCount) int itemCount(){return nItems;}
+struct Range {int start,stop;};
 U key(U n,int type){return hash(n+0x914ab33u*U(type+1))|1u;}
 U identity(float *p){return U(p[0])+(U(p[1])<<16);}
 // A companion can walk on an upper floor or under the mansion roof.
@@ -182,11 +184,12 @@ struct Capture {
   }
   if(nItems>=4096||sq(X-x)+sq(Y-y)>120*120)return;
   index=nItems++;items[index]={id,type,x,y,k,heading,count,count};
+  itemParts[index][0]=itemParts[index][1]=bodyChip::used;
   itemOffsets[index][0]=modelTail.x;itemOffsets[index][1]=modelTail.y;
  }
  ~Capture(){
   if(index<0)return;
-  items[index].stop=count;
+  items[index].stop=count;itemParts[index][1]=bodyChip::used;
   if(highlight&&items[index].id==highlight)tint(items[index].start);
  }
 };
@@ -220,9 +223,20 @@ int aim(float ax,float ay,float tolerance,bool petsAlso){
  struct Restore{int before=count;~Restore(){count=before;}} restore;
  bool prepared=false;
  int nearby[4096+MAX],n=0;
+ // Borrow the triangles of parts the graphics card draws, near the ray only.
+ static Range lent[4096];
+ const float cx=(ax-.5f)*W/fov,cy=(.5f-ay)*H/fov,wide=tolerance*H/fov+.00001f;
+ for(int j=0;j<nItems;j++){
+  lent[j].start=count;
+  bodyChip::expandNear(itemParts[j][0],itemParts[j][1],cx,cy,wide);
+  lent[j].stop=count;
+ }
+ // People can stand in the way.
+ for(int i=0;i<bodyChip::used;i++)if(bodyChip::parts[i].skin<0)bodyChip::expandNear(i,i+1,cx,cy,wide);
+ bodyChip::expandBands(0,bodyChip::bandsUsed,cx,cy,wide);
  for(int j=0;j<size;j++){
   const Item &p=j<nItems?items[j]:local[j-nItems];
-  if(inCone(p,(ax-.5f)*W/fov,(.5f-ay)*H/fov,tolerance*H/fov+.00001f))nearby[n++]=j;
+  if(j<nItems&&lent[j].stop>lent[j].start||inCone(p,cx,cy,wide))nearby[n++]=j;
  }
  if(!n)return -1;
  // Include a little grace around small wings and gaps between legs.
@@ -236,6 +250,10 @@ int aim(float ax,float ay,float tolerance,bool petsAlso){
    int j=nearby[k];
    Item &p=j<nItems?items[j]:local[j-nItems];
    for(int i=p.start;i<p.stop;i+=3){
+    float hit=intersect(i,u,v);
+    if(hit<dist){dist=hit;found=j;}
+   }
+   if(j<nItems)for(int i=lent[j].start;i<lent[j].stop;i+=3){
     float hit=intersect(i,u,v);
     if(hit<dist){dist=hit;found=j;}
    }
@@ -254,7 +272,7 @@ int aim(float ax,float ay,float tolerance,bool petsAlso){
    }
    Item &selected=found<nItems?items[found]:local[found-nItems];
    for(int i=batches::live?batches::dynamicStart:0;i<count;i+=3){
-    if(i>=selected.start&&i<selected.stop)continue;
+    if(i>=selected.start&&i<selected.stop||found<nItems&&i>=lent[found].start&&i<lent[found].stop)continue;
     if(intersect(i,u,v)<dist-.08f){blocked=true;break;}
    }
   }else{

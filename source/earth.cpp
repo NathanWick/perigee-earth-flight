@@ -1676,12 +1676,14 @@ void soft(const Corner &a,const Corner &b,const Corner &c){
  }
  tri(a.cam,b.cam,c.cam,a.ink,b.ink,c.ink);
 }
+#include "body-chip.h"
 void rod(V a,V b,float r,float end,V col,int n=5,bool structural=false){
  if(crowdLOD){if(crowdLOD>1&&r<.021f)return;n=3;}
  else if(!structural&&n>3&&smallProp(a,mx(r,end)))n=3;
  V f=norm(b-a),l=norm(cross(f,ab(f.z)>.92f?V{0,1,0}:V{0,0,1})),t=cross(f,l);
  if(supple&&n!=4&&!structural&&!walkTrees::baking){
   n=rounder(a,mx(r,end),n);
+  if(bodyChip::open()&&n<bodyChip::sizes){bodyChip::tube(a,b,l,r,end,col,n);return;}
   V d=b-a,slope=f*((r-end)/mx(.0001f,root(dot(d,d))));
   Corner p,q;
   for(int i=0;i<=n;i++){
@@ -1709,6 +1711,7 @@ void oval(V a,V size,V col,int n=7){
  if(supple&&!walkTrees::baking)n=rounder(a,mx(size.x,mx(size.y,size.z))*root(dot(axisX,axisX)),n);
  V l=axisX*size.x,t=axisY*size.y,u=axisZ*size.z;
  V prev[5]={};int rows=n>=7?5:3;
+ if(supple&&!walkTrees::baking&&bodyChip::open()&&n<bodyChip::sizes){bodyChip::oval(a,size,l,t,u,col,n);return;}
  if(supple&&!walkTrees::baking){
   V nx=axisX*(1/size.x),ny=axisY*(1/size.y),nz=axisZ*(1/size.z);
   Corner band[6]={};
@@ -1848,6 +1851,11 @@ void coat(int start,int type,float x,float y,float z,float yaw,float size,U id,f
  float scale=1.f/size;
  U key=contactId?contactId:id;
  care::Pose pose(key,size,top);
+ if(bodyChip::wearing>=0){
+  auto &q=bodyChip::skins[bodyChip::wearing];
+  q={anchor,width,dir,id?tone:0,side,warmth,top,size,pose.active?pose.chest:V{},float(pose.active),pose.active?pose.head:V{},encounter::fatigue,
+     sleep>.001f?sleep*(1+.03f*sin1(2.1f*T+id%17)):0,float(category),float(texture)};
+ }
  for(int i=start;i<count;i++){
   auto &p=verts[i];V delta=p.p-anchor;
   if(id){
@@ -3695,7 +3703,7 @@ API(herdEnd) int herdEnd(){return afterPets;}
 API(reused) int reused(){return savedPart;}
 API(stillEnd) int stillEnd(){return staticEnd;}
 API(prepareFrame) int prepareFrame(int width,int height,int hardware,int hullCount){
- dynamicBase=0;vertexLimit=CAP;hiding::seat.on=false;
+ dynamicBase=0;vertexLimit=CAP;bodyChip::begin();hiding::seat.on=false;
  interaction::recording=true;
  interaction::used=0;
  W=width;H=height;gpu=hardware;nHull=hullCount;count=0;seen=0;grove::inFront=grove::Nothing;

@@ -1,0 +1,182 @@
+// Limbs and torsos drawn as parts. The engine still decides where every joint
+// is; it hands over a short list of tubes, ovals and swelling limbs, and the
+// graphics card builds their triangles, lights them and lays the coat on. The
+// tongues of a fire go the same way. The sums repeat
+// corner and wear in source/body-chip.h: change both together.
+globalThis.bodyChip=(()=>{
+ const SKIN=20,RING=21,KEY='perigee.bodyChip',SKINS=512,WIDE=64,TALL=256,button=()=>document.getElementById('bodyMode')
+ // A trial, so the choice belongs to this computer and starts at the old way.
+ let on=false,ready=false
+ try{on=localStorage.getItem(KEY)==='chip'}catch{}
+ function label(){
+  const b=globalThis.document&&button();if(!b)return
+  b.firstChild.nodeValue='Bodies: '+(on?'Graphics chip':'Processor');b.disabled=!ready
+  b.title=ready?'Who builds the bodies of herds and crowds':'Needs the 3D graphics of this computer'
+ }
+ function set(yes){on=!!yes;try{localStorage.setItem(KEY,on?'chip':'old')}catch{}label()}
+ if(globalThis.document&&button())button().onclick=()=>set(!on)
+ // Goes into the vertex shader of the surface, so bodies keep the same light,
+ // fur, fog, shadows and lamps in both versions.
+ const shader=`
+  layout(location=8) in vec4 partAt;         // or the number of a ring
+  layout(location=9) in vec4 partX;
+  layout(location=10) in vec4 partY;
+  layout(location=11) in vec4 partZ;
+  layout(location=12) in vec4 partBase;
+  layout(location=13) in vec4 partLit;
+  uniform ivec2 partShape;                   // 1 oval, 2 tube, 3 cone, 4 ball, 5 rings, 6 flame, and its sides
+  uniform vec4 partSun;                      // where the sun stands, east ratio
+  uniform vec3 partShade[4];                 // what a colour keeps, gains and has at least, and the haze
+  uniform highp sampler2D partSkins,partRings;
+  float bodyRamp(float a,float b,float x){float t=clamp((x-a)/(b-a),0.,1.);return t*t*(3.-2.*t);}
+  vec3 bodyInk(vec3 c){return floor(clamp(c,0.,255.));}
+  // One corner of a part: where it is in front of the eye and its colour, as
+  // the engine packs it.
+  void bodyCorner(out vec3 at,out vec4 ink){
+   int n=partShape.y,id=gl_VertexID,round_,along;
+   vec3 n_,from,c;
+   if(partShape.x==5){
+    int k=id%6,row=int(partAt.x+.5)+(k==2||k==4||k==5?1:0);
+    round_=id/6+(k==1||k==2||k==4?1:0);
+    ivec2 cell=ivec2(6*(row%64),row/64);
+    vec4 q[6];for(int i=0;i<6;i++)q[i]=texelFetch(partRings,cell+ivec2(i,0),0);
+    float turn=6.283185307*float(round_%n)/float(n),x=cos(turn),y=sin(turn);
+    float w=q[0].w,d=q[1].w;
+    at=q[0].xyz+q[1].xyz*(w*x)+q[2].xyz*(d*y);
+    n_=normalize(q[1].xyz*(x*d)+q[2].xyz*(y*w)-q[5].yzw*(q[2].w*x*x*d+(q[3].w*y+q[4].w)*y*w));
+    // The offset from the eye is stretched already, what is added is not.
+    at.x+=(partSun.w-1.)*(at.x-q[0].x);
+    at=at*axes;
+    vec3 col=mix(q[3].xyz,q[4].xyz,.5+.5*cos(2.*turn));
+    col=col*(partShade[0]+partShade[1]*clamp(dot(n_,partSun.xyz)*.78+.2+n_.z*.18,0.,1.))+partShade[2];
+    ink=vec4(bodyInk(mix(col,partShade[3],q[5].x)),255.)/255.;
+    return;
+   }
+   if(partShape.x==6){
+    int sides=n>1?5:3,rows=n>1?7:n==1?4:3,full=6*sides*(rows-2),k,r,j;
+    if(id<full){r=id/(6*sides);j=id%(6*sides)/6;k=id%6;}else{r=rows-2;j=(id-full)/3;k=(id-full)%3;}
+    if(k==1||k==4||k==5)r++;
+    if(k==2||k==3||k==5)j=(j+1)%sides;
+    float u=float(r)/float(rows-1),len=partY.x,bend=.11*len*sqrt(u);
+    float wide=r==rows-1?0.:partY.y*(.55+1.5*u)*(1.-u)*(1.12+.1*sin(partZ.z-6.*u)),turn=6.283185307*float(j)/float(sides)+partY.z+1.6*u;
+    vec3 hot=vec3(255.,212.,94.),mid=vec3(255.,160.,44.),low=vec3(244.,96.,26.),tip=vec3(184.,42.,16.);
+    c=u<.34?mix(hot,mid,u*2.95):u<.7?mix(mid,low,(u-.34)*2.78):mix(low,tip,(u-.7)*3.33);
+    from=vec3(partX.xy*(u*u*len)+vec2(bend*sin(partZ.x-5.2*u)+cos(turn)*wide,bend*cos(partZ.y-4.6*u)+sin(turn)*wide),partX.z*u);
+    from.x*=partSun.w;at=(partAt.xyz+from)*axes;
+    ink=vec4(bodyInk(c*partBase.x),64.)/255.;
+    return;
+   }
+   if(partShape.x==1||partShape.x==4){
+    int rows=partShape.x==4?(n>9?6:n>6?4:3):n>=7?5:3,strip=2*rows-2,t=id/3,k=id%3,s=t%strip;
+    round_=t/strip;along=(s+1)/2;             // the corner both triangles share
+    if((s&1)==1){if(k>0)round_++;if(k==2)along++;}
+    else{if(k==1)round_++;if(k>0)along++;}
+    float turn=6.283185307*float(round_%n)/float(n),lift=3.141592654*(float(along)/float(rows)-.5);
+    vec3 w=vec3(cos(turn)*cos(lift),sin(turn)*cos(lift),sin(lift));
+    if(along==0||along==rows)w=vec3(0.,0.,along==0?-1.:1.);
+    from=partX.xyz*w.x+partY.xyz*w.y+partZ.xyz*w.z;
+    n_=normalize(partX.xyz*(w.x/(partY.w*partY.w))+partY.xyz*(w.y/(partZ.w*partZ.w))+partZ.xyz*(w.z/(partBase.w*partBase.w)));
+   }else{
+    int each=partShape.x==2?6:3,k=id%each;
+    round_=id/each+(k==1||k==4||k==5?1:0);along=k==2||k==3||k==5?1:0;
+    float turn=6.283185307*float(round_%n)/float(n),reach=length(partX.xyz);
+    vec3 f=partX.xyz/max(.0000001,reach);
+    vec3 v=partY.xyz*cos(turn)+cross(f,partY.xyz)*sin(turn);
+    from=v*(along==1?partZ.w:partY.w)+partX.xyz*float(along);
+    n_=normalize(v+f*((partY.w-partZ.w)/max(.0001,reach)));
+   }
+   from.x*=partSun.w;
+   at=(partAt.xyz+from)*axes;
+   c=bodyInk(partBase.xyz+partLit.xyz*clamp(dot(n_,partSun.xyz)*.78+.2+n_.z*.18,0.,1.));
+   float code=255.;
+   if(partX.w>-.5){
+    int row=int(partX.w+.5);
+    vec4 q[8];for(int i=0;i<7;i++)q[i]=texelFetch(partSkins,ivec2(i,row),0);
+    vec3 delta=at-q[0].xyz;float size=q[3].w;
+    float up=dot(delta,q[3].xyz)/size,ahead=dot(delta,q[1].xyz)/size,side=dot(delta,q[2].xyz);
+    if(q[1].w>0.){
+     at+=q[2].xyz*(q[0].w*side);
+     c=bodyInk(c*vec3(q[1].w+q[2].w,q[1].w,q[1].w-q[2].w));
+    }
+    if(q[4].w>0.)at+=(q[4].xyz+q[5].xyz*bodyRamp(.23,.93,ahead))*bodyRamp(.06,.58,up);
+    if(q[5].w>.001)c=bodyInk(mix(c,vec3(.92,.89,.75)*dot(c,vec3(.3,.58,.12)),.74*q[5].w));
+    if(q[6].x>0.)at-=q[3].xyz*(min(max(0.,up)*.52,.26+.16*bodyRamp(.12,.7,ahead))*size*q[6].x);
+    if(q[6].z>0.){
+     side/=size;
+     int u=int(clamp(32.+ahead*15.+side*3.,0.,63.)),v=int(clamp((q[6].y==1.?16.:7.)+up*10.+side*6.,0.,31.));
+     int bits=u+64*v+2048*int(q[6].y+.5);
+     ivec3 low=ivec3(bits&3,(bits>>2)&3,(bits>>4)&3);
+     c=vec3((ivec3(c)&ivec3(252))|low);code=float(80+(bits>>6));
+    }
+   }
+   ink=vec4(c,code)/255.;
+  }`
+ // The end repeats how the shader reads the fur out of a colour.
+ const main=`if(partShape.x>0){
+     vec3 spot;vec4 ink;
+     bodyCorner(spot,ink);
+     point=spot;paint=ink.rgb;receiveSun=ink.a<.3?ink.a:1.;pelage=vec3(0.);titanHide=vec4(0.);
+     if(ink.a>.3&&ink.a<.815){
+      ivec4 v=ivec4(ink*255.+.5);
+      int bits=(v.a-80)*64+(v.r&3)+4*(v.g&3)+16*(v.b&3);
+      pelage=vec3(float(bits&63)/15.,float((bits>>6)&31)*.1,float(1+(bits>>11)));
+     }
+     gl_Position=vec4(spot.xy*focal,.1-spot.z,spot.z);
+     return;
+    }`
+ function attach(gl,m,loc){
+  const at=Object.fromEntries(['partShape','partSun','partSkins','partRings'].map(k=>[k,loc(k)]))
+  const shade=loc('partShade[0]')
+  const table=(name,unit,width,height)=>{
+   const image=gl.createTexture()
+   gl.uniform1i(name,unit);gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,image)
+   gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA32F,width,height)
+   for(const k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.NEAREST)
+   return image
+  }
+  const skins=table(at.partSkins,SKIN,7,SKINS),rings=table(at.partRings,RING,6*WIDE,TALL)
+  const array=gl.createVertexArray(),parts=gl.createBuffer(),bandArray=gl.createVertexArray(),bands=gl.createBuffer()
+  const numbers=(from,n)=>new Float32Array(m.memory.buffer,from,n)
+  // With the program of the surface in use and its uniforms set. Goes before
+  // everything that lets the light through.
+  function draw(){
+   const shapes=m.bodyChipSort();if(!shapes)return
+   const rows=new Int32Array(m.memory.buffer,m.bodyChipDraws(),5*shapes)
+   const coats=m.bodyChipSkinCount(),lines=Math.ceil(m.bodyChipRingCount()/WIDE),light=numbers(m.bodyChipLight(),16)
+   let total=0,joints=0
+   for(let k=0;k<shapes;k++)if(rows[5*k]===4)joints+=rows[5*k+4];else total+=rows[5*k+4]
+   gl.pixelStorei(gl.UNPACK_ALIGNMENT,4)
+   gl.activeTexture(gl.TEXTURE0+SKIN);gl.bindTexture(gl.TEXTURE_2D,skins)
+   if(coats)gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,7,coats,gl.RGBA,gl.FLOAT,numbers(m.bodyChipSkins(),28*coats))
+   gl.activeTexture(gl.TEXTURE0+RING);gl.bindTexture(gl.TEXTURE_2D,rings)
+   if(lines)gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,6*WIDE,lines,gl.RGBA,gl.FLOAT,numbers(m.bodyChipRings(),24*WIDE*lines))
+   if(joints){
+    gl.bindBuffer(gl.ARRAY_BUFFER,bands)
+    gl.bufferData(gl.ARRAY_BUFFER,new Int32Array(m.memory.buffer,m.bodyChipBands(),2*joints),gl.STREAM_DRAW)
+   }
+   gl.bindBuffer(gl.ARRAY_BUFFER,parts)
+   if(total)gl.bufferData(gl.ARRAY_BUFFER,numbers(m.bodyChipParts(),24*total),gl.STREAM_DRAW)
+   gl.uniform4fv(at.partSun,light.subarray(0,4));gl.uniform3fv(shade,light.subarray(4))
+   for(let k=0;k<shapes;k++){
+    const [kind,sides,corners,first,count]=rows.subarray(5*k,5*k+5)
+    if(kind===4){
+     gl.bindVertexArray(bandArray);gl.bindBuffer(gl.ARRAY_BUFFER,bands)
+     gl.enableVertexAttribArray(8);gl.vertexAttribDivisor(8,1);gl.vertexAttribPointer(8,1,gl.INT,false,8,8*first)
+    }else{
+     gl.bindVertexArray(array);gl.bindBuffer(gl.ARRAY_BUFFER,parts)
+     for(let i=0;i<6;i++){
+      gl.enableVertexAttribArray(8+i);gl.vertexAttribDivisor(8+i,1)
+      gl.vertexAttribPointer(8+i,4,gl.FLOAT,false,96,96*first+16*i)
+     }
+    }
+    gl.uniform2i(at.partShape,kind+1,sides)
+    gl.drawArraysInstanced(gl.TRIANGLES,0,corners,count)
+   }
+   gl.uniform2i(at.partShape,0,0)
+  }
+  ready=true;label()
+  return {draw}
+ }
+ label()
+ return {shader,main,attach,set,get on(){return on&&ready}}
+})()

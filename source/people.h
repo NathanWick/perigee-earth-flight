@@ -61,8 +61,10 @@ void strand(const V *p,const float *r,int n,V col,V light,int sides){
   l=i?figure::across(l,axis[i],V{0,0,1}):figure::across(V{.3f,.8f,.1f},axis[i],V{0,0,1});side[i]=l;
  }
  Corner prev[17]={};if(sides>16)sides=16;
+ const bool handed=bodyChip::openRings(sides,n);
  for(int i=0;i<n;i++){
   Corner last={},old={};V t=cross(axis[i],side[i]);
+  if(handed){bodyChip::ring(p[i],axis[i],side[i],t,r[i],r[i],0,0,0,col,light,sides,i);continue;}
   for(int k=0;k<=sides;k++){
    V v=side[i]*cos1(TAU*k/sides)+t*sin1(TAU*k/sides);
    Corner q=bead(p[i]+v*r[i],sheen(v,mix(col,light,.5f+.5f*cos1(TAU*2*k/sides))),v);
