@@ -7,7 +7,7 @@ wasm.prepare();wasm.bake()
 const c=new Float32Array(wasm.memory.buffer,wasm.config(),256)
 const data=new Map(),storage={setItem:(k,v)=>data.set(k,v),getItem:k=>data.get(k)}
 const stub=()=>({children:[],style:{},dataset:{},classList:{add(){},remove(){}},append(b){this.children.push(b)},firstChild:{},setAttribute(){},addEventListener(){},showModal(){this.open=true},close(){this.open=false}})
-const code=['physics','universe','alpine','aiming','forge','camp'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+const code=['physics','universe','alpine','forge','things','aiming','camp'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
 const run=(online=false)=>{
  const el={},$=id=>el[id]??=stub()
  const stream=online?`const room='a'.repeat(32),liveWorld={on(id,fn){if(id===1)this.handler=fn},post(row){this.last=row;this.handler(row,{age:0,id:crypto.randomUUID().replaceAll('-',''),mine:true})}}`:''

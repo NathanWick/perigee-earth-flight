@@ -6,6 +6,14 @@
 - `notice::Skin` keeps the finished triangles between updates and places them for every frame's camera, so things glide. Adding a drawer takes three lines.
 - Tests: `source/test-notice.mjs`. Times: `source/bench-notice.mjs`.
 
+## Feet, hands and weight
+
+- Boots: `bootStep` in `public/universe.js` moves a boot that carries weight exactly as fast as the ground, so it never slides. `soleTilt` in alpine.js lays the sole on the slope (`pilot[64..67]`). At an edge or on stairs the sole stays level.
+- Hands: `grip()` in field-items.js, `timberHold()` and `haulHands()` in camp.js say where a load is held, in the one buffer that `carry::cargo` reads. `fieldcraft.reachTo(() => point)` sends the right hand to anything else for a moment. Arms never stay stretched toward a thing out of reach.
+- Weight: `things.heave(kg)` is the one pace for all that is held, carried or swung. `things.drag()` makes a load trail a turn, `things.swingTime(kg)` and `things.ease(t, slow)` time doors and lids, `things.gear` holds the weights of the hand tools, and `Heft` in camp.h reads the pace as `pilot[68]`.
+- Hits: `things.blow(kg, hard)` gives the camera kick (`motionFx.knock`, off with reduced motion), the controller's rumble (`instruments.thump`) and how far the edge stops, which goes to `m.toolBite`. The pause is in the picture of the arm only. No input waits for it, and walking with a load is not slower.
+- Tests: `source/test-planted.mjs`, `source/test-weight.mjs`.
+
 ## Rain on the graphics card (a trial)
 
 ## Water on the graphics card (a trial)

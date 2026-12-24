@@ -761,7 +761,7 @@ void swingPose(const Swing& s,bool axe,V o,V front,V right,V up,float bob,V &g,V
   edge=norm(bit-axis*dot(axis,bit));
 
 }
-extern float pilot[64];
+extern float pilot[80];
 // A carried load settles just after each footfall, on the boots' own clock.
 float carryBob(){return .008f*sin1(T*1.7f)+.016f*sat(params[129]*.28f)*sin1(2*pilot[5]-.7f);}
 // 0 at a walk, 1 at a full run.
@@ -796,7 +796,7 @@ API(trunkAim) float* trunkAim(float x,float y,float eye,float yaw,float pitch,fl
 U skinTone(int style,float code);
 #include "people.h"
 #include "outfits.h"
-float pilot[64]; // +41 personal flight, +42 ledge transfer, +43..45 hand hold from the eye, +46 has a hold, +47 crouch, +48..62 climbing and falling, +63 slower in low gravity
+float pilot[80]; // +41 personal flight, +42 ledge transfer, +43..45 hand hold from the eye, +46 has a hold, +47 crouch, +48..62 climbing and falling, +63 slower in low gravity, +64..67 ground under the boots, +68 pace of what the hands hold
  // +16 canopy opening, +17 seat, +18 signed step over the rim, +19 saddle half-width
 // +20 seated ankle drop, +21 helmet glance, +22 use gesture
 // +23 grounded, +24..26 body shift, +27..32 left and right ankle targets
@@ -804,6 +804,8 @@ float pilot[64]; // +41 personal flight, +42 ledge transfer, +43..45 hand hold f
 // Climbing and vaulting: +48 active, +49 chest lean, +50 sink, +51..54 and
 // +55..58 the left and right hand in the boot targets' axes with a hold
 // weight, +62 progress. +59 is a long fall, +61 a full run.
+// +64..67 the ground under the left and right boot, rise per metre toward the
+// toe and toward the right.
 API(playerPose) float* playerPose(){return pilot;}
 // +33 contact compression, approach, vertical speed, swimming, stroke
 // phase, climb, flight release weight. The same shoulder drives the arm and tool.
@@ -831,8 +833,9 @@ struct Stroke {
    if(tail<strokeEnd)tail+=dt/span;
    if(last>0&&last<1&&(!active||t<last-.001f)){tail=last+dt/span;aimed=aimed&&!active;}
   }
-  // A hoe always meets soil. Only the axe and the pickaxe report a hit.
-  const float bite=id==15?1:id==100||id==7?toolBite:0;
+  // A hoe always meets soil. The others report what they hit: a trunk stops
+  // the edge, a hare hardly does.
+  const float bite=id==15?1:id==100||id==7||id==2?toolBite:0;
   now=active?strokeAt(t,hit,bite,strokeEnd):Swing{};
   if(tail<strokeEnd){
    Swing o=strokeAt(tail,hit,met,strokeEnd);
@@ -1212,8 +1215,18 @@ void legs(V o,Motion &m){
   V side=r*k;
   V toe=norm(f*(1-.61f*fly)-u*(.86f*fly));
   if(roll)toe=toe*cos1(roll)+norm(cross(r,toe))*sin1(roll);
-  equipment::boots(b,c,toe,r,u);
-  suitLeg(style,a,b,c,toe,r,k);
+  V level=r;
+  if(planted){
+   // The sole lies on the ground, and the ankle stands square above it.
+   const float *lie=pilot+(k<0?64:66);
+   if(lie[0]||lie[1]){
+    V n=norm(u-f*lie[0]-r*lie[1]);
+    c=c+(n-u)*.111f;
+    toe=norm(toe+u*(dot(toe,f)*lie[0]));level=norm(r+u*lie[1]);
+   }
+  }
+  equipment::boots(b,c,toe,level,u);
+  suitLeg(style,a,b,c,toe,level,k);
   if(dive){
    float ripple=load*(.078f*sin1(17*T+k)+.042f*sin1(33*T+2*k));
    V a=o+shoulderAxis*(k*.274f)-u*.293f;
@@ -1476,26 +1489,31 @@ void sawCurls(V origin,V along,V rise,float phase){
  }
 }
 // Weight in the hands. They trail a quick look, dip on landing and lift a new
-// tool into view. Everything fades out before a strike reaches its mark, and
+// tool into view. The heavier it is (pilot[68], from things.heave), the later
+// it follows and the further it swings on. Everything fades out before a strike reaches its mark, and
 // a skipped or repeated frame starts from rest.
 struct Heft {
- float at=-1,yaw=0,pitch=0,x=0,y=0,drawn=-9,roll=0;int tool=-1;
+ float at=-1,yaw=0,pitch=0,x=0,y=0,vx=0,vy=0,drawn=-9,roll=0;int tool=-1;
  V offset(V right,V up,V front){
   float dt=T-at,a=angleOf(front.x,front.y),b=front.z;
-  int now=int(params[248])+(params[182]?100+100*woodTool:0)+(params[180]?1000:0);
-  if(dt<0||dt>.2f){x=y=0;drawn=T-9;tool=now;}
+  int now=int(params[248])+(params[182]?100+100*woodTool:0)+(params[180]?1000:0)+(portable::task[0]==-1?10000*int(portable::task[1]):0);
+  const float pace=pilot[68]>0?pilot[68]:18,late=mx(1,mn(1.6f,15/pace));
+  if(dt<0||dt>.2f){x=y=vx=vy=0;drawn=T-9;tool=now;}
   else if(dt>.0001f){
    float turn=a-yaw;turn-=TAU*fl(turn/TAU+.5f);
-   float pace=sat(params[129]*.28f);
-   float goalX=mx(-.050f,mn(.050f,-.011f*turn/dt))+.018f*pace*sin1(pilot[5]-.35f);
-   float goalY=mx(-.040f,mn(.040f,-.013f*(b-pitch)/dt))-.030f*pilot[35]-.085f*pilot[33]-.030f*sprint()+pilot[59]*(.035f+.012f*sin1(T*9*(1-pilot[63])));
-   float ease=1-1/(1+12*dt+60*dt*dt);
-   x+=(goalX-x)*ease;y+=(goalY-y)*ease;
+   float walk=sat(params[129]*.28f);
+   float goalX=late*mx(-.050f,mn(.050f,-.011f*turn/dt))+.018f*walk*sin1(pilot[5]-.35f);
+   float goalY=late*(mx(-.040f,mn(.040f,-.013f*(b-pitch)/dt))-.085f*pilot[33])-.030f*pilot[35]-.030f*sprint()+pilot[59]*(.035f+.012f*sin1(T*9*(1-pilot[63])));
+   const int n=1+int(dt*100);const float h=dt/n,slow=mn(1,.70f+.02f*pace);
+   for(int i=0;i<n;i++){
+    vx+=(pace*pace*(goalX-x)-2*slow*pace*vx)*h;x+=vx*h;
+    vy+=(pace*pace*(goalY-y)-2*slow*pace*vy)*h;y+=vy*h;
+   }
    if(tool!=now)drawn=T;
   }
   at=T;yaw=a;pitch=b;tool=now;
   float calm=1-strokes.read().away;
-  float lift=1-sm(0,.32f,T-drawn);
+  float lift=1-sm(0,.32f*late,T-drawn);
   // The shoulders turn against the hips, so a carried tool also tips.
   roll=(.016f*sat(params[129]*.28f)+.026f*sprint())*sin1(pilot[5]-.5f)*calm*(1-sat(sawing[9]));
   return (right*x+up*(y-.34f*lift*lift))*(calm*(1-sat(sawing[9])));
@@ -1833,7 +1851,8 @@ void handGeometry(){
      if(kind==3||kind==9||kind==5)glove(hand-right*.143f+up*.038f,lw,-1);
     }
    }else{
-    for(int i=-1;i<=1;i+=2)glove(at(i*(t[0]==-2?.56f:.34f),-.76f+sway,.56f),i<0?lw:rw);
+    // Choosing at the table, or resting while the load waits over its spot.
+    for(int i=-1;i<=1;i+=2)glove(t[0]==-2?at(i*.56f,-.76f+sway,.56f):at(i*.62f,-1.f+sway,.47f),i<0?lw:rw);
    }
    modelTail={};return;
   }
@@ -1947,6 +1966,18 @@ void handGeometry(){
     V hand=at(k*(.61f+.085f*dive+.014f*pulse),-.57f+.043f*pulse-.08f*dive,.47f);
     V wrist=at(k*.87f,-1.37f,.31f);
     glove(hand,wrist,k,{},0,.22f+.05f*pulse);
+    continue;
+   }
+   if(pilot[36]>0||pilot[38]>0){
+    // The same strokes the body makes, seen from the eye: one arm reaches
+    // ahead while the other pulls past the hip, or hand over hand upward.
+    const bool swim=pilot[36]>0;
+    const float a=k*sin1(pilot[37]),drive=k*cos1(pilot[37]),out=sm(-.5f,1,a),pull=mx(0,-drive);
+    V g=swim?at(k*(.56f-.30f*out+.16f*pull),-1.12f+.66f*out+.08f*drive,.43f+.15f*out):at(k*.44f,-.62f+.46f*a,.52f-.05f*drive);
+    V elbow=g-front*.18f-up*.23f+right*(k*(swim?.07f:.03f));
+    V aim[]={swim?norm(front*.94f+up*.14f-right*(k*.16f*out)):norm(up*.9f+front*.36f),
+     swim?norm(up*-.9f-right*(k*.34f*pull)+front*.1f):norm(front*.92f-up*.3f)};
+    glove(g,elbow,k,{},0,swim?.10f:.35f+.45f*sm(.2f,-.4f,drive),nullptr,aim);
     continue;
    }
    // Arms hang beside the body with the thumbs up and swing from the

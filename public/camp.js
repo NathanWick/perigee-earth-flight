@@ -1500,7 +1500,7 @@ const fieldcraft=(()=>{
   // Hold the bare foot of the trunk, clear of the branches. A top
   // that pointed back through the player swings to the nearer side.
   const turn=Math.max(-tau/4,Math.min(tau/4,wrap(tau/4-s.yaw-t.angle)))
-  haul={t,turn,to:turn,along:Math.min(len*.07,.8),from:trunkPose(t).slice(),start:s.time,last:s.time}
+  haul={t,turn,to:turn,kg:560*Math.PI*t.r*t.r*len*.6,drag:things.drag(.5),along:Math.min(len*.07,.8),from:trunkPose(t).slice(),start:s.time,last:s.time}
   releaseAxe();swing=tree=focus=null
   if(audio)trailSound('plank',.7)
   notify('Picked up the whole tree · '+(pad.using?pad.legend('RT Set down · X Turn · B Let go'):'Click or tap to set down · X to turn'))
@@ -1516,9 +1516,11 @@ const fieldcraft=(()=>{
   // Changing tools frees both hands. Leave the tree here, not far behind.
   if(!axeOut()){flingTree();return}
   const dt=Math.max(0,Math.min(.1,s.time-haul.last));haul.last=s.time
-  haul.turn+=(haul.to-haul.turn)*(1-Math.exp(-dt*11))
-  const sin=Math.sin(s.yaw),cos=Math.cos(s.yaw),reach=.58+t.r
-  const angle=tau/4-s.yaw-haul.turn,along=Math.max(.3,haul.along*Math.abs(Math.sin(haul.turn)))
+  haul.turn+=(haul.to-haul.turn)*(1-Math.exp(-dt*Math.min(11,1.6*things.heave(haul.kg))))
+  // The trunk comes round after the player, and swings on a little.
+  const yaw=s.yaw+haul.drag(s.yaw,s.time,haul.kg)
+  const sin=Math.sin(yaw),cos=Math.cos(yaw),reach=.58+t.r
+  const angle=tau/4-yaw-haul.turn,along=Math.max(.3,haul.along*Math.abs(Math.sin(haul.turn)))
   const at={...t,x:x+sin*reach-Math.cos(angle)*along,y:y+cos*reach-Math.sin(angle)*along,angle}
   // Solve the resting place, then hold the same rigid tree at the waist.
   // A rising slope keeps its branches above ground without bending it.
@@ -1540,9 +1542,9 @@ const fieldcraft=(()=>{
   if(u<1){
    // Move the rigid axis, never its two ends, so the trunk cannot shrink.
    const f=u*u*(3-2*u),a=haul.from,b=Math.asin((a[5]-a[2])/len),e=Math.asin(dz/len)
-   const yaw=t.angle+wrap(angle-t.angle)*f,tilt=b+(e-b)*f
+   const way=t.angle+wrap(angle-t.angle)*f,tilt=b+(e-b)*f
    for(let i=0;i<3;i++)p[i]=a[i]+(p[i]-a[i])*f
-   p[3]=p[0]+len*Math.cos(tilt)*Math.cos(yaw);p[4]=p[1]+len*Math.cos(tilt)*Math.sin(yaw);p[5]=p[2]+len*Math.sin(tilt)
+   p[3]=p[0]+len*Math.cos(tilt)*Math.cos(way);p[4]=p[1]+len*Math.cos(tilt)*Math.sin(way);p[5]=p[2]+len*Math.sin(tilt)
   }
   haul.shown=p;dirty=true
   haul.problem=haulProblem(x,y)
@@ -1568,7 +1570,7 @@ const fieldcraft=(()=>{
  function flingTree(){
   if(haul?.at){
    const {t,at,rest,pose,lift}=haul,[x,y]=[at.x,at.y]
-   const mass=560*Math.PI*t.r*t.r*(t.h-t.cut)*.6,time=Math.min(1.6,dropTime(lift))
+   const mass=haul.kg,time=Math.min(1.6,dropTime(lift))
    const v=handVelocity(1,mass),far=Math.min(1,4/Math.max(.01,Math.hypot(v[0],v[1])*time))*time
    for(const f of [1,.5,0]){
     const X=x+v[0]*far*f,Y=y+v[1]*far*f
@@ -1610,10 +1612,22 @@ const fieldcraft=(()=>{
   }else return ['KeyG','KeyB','KeyC','Slash','ArrowUp','ArrowDown'].includes(k)
   return true
  }
+ // Timber that is close enough lies in both hands. Further away it is a plan.
+ function timberHold(){
+  const p=axeOut()&&eligible()&&carrying()&&preview?.pose
+  if(!p)return
+  const [x,y]=alpine.local(s),z=(s.feet??c[21])+(s.jump||0)+1.25-(s.crouch||0)
+  const v=geo.span(p),f=sat(geo.dot(geo.sub([x,y,z],p),v)/(geo.dot(v,v)||1)),at=geo.at(p,f)
+  const near=smooth(1.35,.95,Math.hypot(at[0]-x,at[1]-y,at[2]-z)-p[6])
+  if(!near)return
+  const across=Math.abs(v[0]*Math.cos(s.yaw)-v[1]*Math.sin(s.yaw))/(Math.hypot(...v)||1)
+  return [...at,across>.6?3:2,2*p[6],0,near]
+ }
  // Both arms reach the bark. The same grip carries shopping and boxes.
  function haulHands(){
   if(!hands||hands.buffer!==m.memory.buffer)return
-  if(haul?.grip){hands.set([...haul.grip,3,.4,.1,sat((s.time-haul.start)/.4)]);hands.used=true}
+  const load=haul?.grip?[...haul.grip,3,.4,.1,sat((s.time-haul.start)/.4)]:globalThis.fieldItems?.grip||timberHold()
+  if(load){hands.set(load);hands.used=true}
   else if(hands.used){hands[3]=0;hands.used=false}
  }
  function axis(dir,len){return dir===16?[0,0]:[Math.cos(dir*tau/16)*len/2,-Math.sin(dir*tau/16)*len/2]}
@@ -4140,10 +4154,12 @@ const fieldcraft=(()=>{
    }
    if(door&&open)globalThis.lessons?.mark('open')
    const list=hinge?shop.parts(actor).filter(u=>u.hinge===hinge):control.ids.map(i=>t.item.list[i])
-   const duration=pulse?2.4:control?.mode==='slide'?.34:.44
+   // Heavy leaves take longer to get going.
+   const kg=560*list.reduce((n,{pose:p})=>n+Math.hypot(...geo.span(p))*p[6]*(p[12]?4*p[12]:Math.PI*p[6]),0)
+   const duration=pulse?2.4:things.swingTime(kg)
    // The glove takes hold of a door first. The leaf follows the hand.
    const wait=door?.1:0,start=s.time+(seat?sitting.approach+.39:wait)
-   const motion={actor,h,open,start,end:start+duration,duration}
+   const motion={actor,h,open,start,end:start+duration,duration,slow:Math.min(1,kg/60)}
    for(const u of list)u.motion=motion
    if(t.item.key==='belfry'){
     for(const f of [392,784,1177])sound(f,2,.09)
@@ -4305,7 +4321,7 @@ const fieldcraft=(()=>{
  }
  function progress(motion){
   const t=sat((s.time-motion.start)/motion.duration)
-  return t*t*(3-2*t)
+  return things.ease(t,motion.slow)
  }
  function drawerTray(u,p,draw){
   const h=u.control
@@ -7511,6 +7527,7 @@ const fieldcraft=(()=>{
     strike(x,y)
     // The edge stops in the wood. The last blow and a plane carry on through.
     if(swing)swing.bite=missed||plane?0:action?.mode===2&&action.start===s.time?.35:1
+    if(swing?.bite)things.blow(Infinity,.8)
    }
    m.toolBite?.(t>=.218&&swing?.bite||0)
    if(t>=.502){
@@ -7535,7 +7552,7 @@ const fieldcraft=(()=>{
   if(mine&&(!on||s.time-mine.start>=.164)){
    const deposit=mine.target&&!mine.target.terrain,wall=on&&!deposit&&hitBuilding()
    if(on&&!wall)fracture(x,y,mine.target)
-   m.toolBite?.(wall||mine.target?1:0)
+   m.toolBite?.(wall||mine.target?things.blow(Infinity):0)
    mine=null
   }
   if(debris&&s.time-debris.time>.65)debris=null

@@ -5,6 +5,7 @@ import {game as g,wasm as m,frame,data,restore} from './timber-fixture.mjs'
 const source=n=>read('public/'+n+'.js','utf8')
 const geo=Function(source('joinery')+';return createJoinery()')()
 const table=geo.recipes.findIndex(r=>r[0]==='trestle')+1
+globalThis.lifeProfiles=Function(source('lives')+';return lifeProfiles')()
 const storage={setItem:(k,v)=>data.set(k,v),getItem:k=>data.get(k)}
 const rows=()=>JSON.parse(data.get('perigee.loose.v1')).items
 let notice,eaten=0,savedPatient,props,rigs=[]

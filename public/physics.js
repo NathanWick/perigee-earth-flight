@@ -224,7 +224,7 @@ function walkStep(s,input){
  const gain=contact?smooth(.15,3,s.v)*mix(.013,.024,smooth(6.5,12,s.v)):0
  a.bob=mix(a.bob0,gain,1-Math.exp(-DT*14))
  // In low gravity the eye also rises and sinks with each floating stride.
- a.lope=mix(a.lope0,contact?footLope(s,s.v,Math.PI):0,1-Math.exp(-DT*14))
+ a.lope=mix(a.lope0,contact?footLope(s,s.v,Math.PI/2):0,1-Math.exp(-DT*14))
  a.du=s.yaw-yaw;a.dv=s.tilt-tilt
  a.endLat=s.lat;a.endLon=s.lon;a.t=s.time
  // Track the change in support in world metres, including the first
@@ -294,7 +294,7 @@ function walkingView(s){
  if(Number.isFinite(a.floor)&&s.feet===a.feet)p.h+=a.floor-walkFloor(p)-mix(a.offset,a.lag,f)
  if(a.tread&&s.feet===a.feet)p.tread=a.tread
  if(!s.third&&!s.swim&&!s.wings&&!s.scoped)
-  p.h+=mix(a.bob0,a.bob,f)*Math.sin(2*mix(a.phase,s.stride||0,f))+mix(a.lope0,a.lope,f)*Math.cos(mix(a.phase,s.stride||0,f))**2-landingDip(q)
+  p.h+=mix(a.bob0,a.bob,f)*Math.sin(2*mix(a.phase,s.stride||0,f))+mix(a.lope0,a.lope,f)*Math.sin(mix(a.phase,s.stride||0,f))**2-landingDip(q)
  return p
 }
 // The nozzle servo follows the commanded flight mode, never the camera.

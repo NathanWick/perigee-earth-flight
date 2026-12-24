@@ -2537,7 +2537,7 @@ const alpine=(()=>{
   const [rx,ry]=facing==null?p.basis[0]:[Math.cos(facing),-Math.sin(facing)],fx=-ry,fy=rx
   const dx=speed>.01?s.east/speed:fx,dy=speed>.01?s.north/speed:fy
   const across=dx*rx+dy*ry,along=dx*fx+dy*fy
-  const phase=s.stride||0,stride=smooth(.17,4,speed),sprint=third?smooth(6,11,speed):0
+  const phase=s.stride||0,stride=smooth(.1,.9,speed),raise=smooth(.1,2.2,speed),sprint=third?smooth(6,11,speed):0
   // A floating stride lifts both boots off the ground and opens the legs.
   const slow=Math.max(0,1-footTempo(s)),lope=footLope(s,speed,phase),reach=1+.5*slow
   const pivot=third&&facing!=null&&s.orbitReturn?Math.min(1,Math.abs(s.walkOrbit)*2):0
@@ -2552,16 +2552,21 @@ const alpine=(()=>{
   const run=smooth(5,12,speed)*smooth(.055,.36,grade)
   const lean=run*(.048*Math.cos(phase)+.017*Math.sin(.57*phase))
   const pose=[1,along*lean,-across*lean,0]
-  let support=Infinity
+  // Metres of ground under the boots for each radian of the stride.
+  const pace=speed/Math.max(.1,footCadence({...s,v:speed})),span=(.34+.13*sprint)*reach
+  let support=Infinity,sag=0
+  const soles=[]
   for(const k of [-1,1]){
    // Unweight each boot in turn while pivoting into the first stride.
    const step=pivot?Math.max(0,k*Math.sign(s.walkOrbit)*Math.sin(s.orbitReturn*2*Math.PI))*pivot:0
-   const swing=k*Math.sin(phase)*stride,lift=Math.max(step*.72,k*Math.cos(phase)*stride,0)
-   const side=k*(third?.125:.169)+.34*swing*across,fore=(third?-.01:-.027)+.34*reach*swing*along
+   const boot=bootStep(phase+(k>0?0:Math.PI),span,pace),swing=boot.fore*span*stride,lift=Math.max(step*.72,boot.lift*raise)
+   const side=k*(third?.125:.169)+swing*across,fore=(third?-.01:-.027)+swing*along
    const e=rx*side+fx*fore,n=ry*side+fy*fore
    // Plant heel and toe on their own tread. Lift the swinging leg early
    // enough to clear a narrow step at speed, without snapping up the hips.
-   let z=Math.max(floor(e,n),floor(e+.17*fx,n+.17*fy))
+   const under=floor(e,n),toe=floor(e+.17*fx,n+.17*fy),sole=soleTilt(floor,e,n,fx,fy,rx,ry,under)
+   // On an even slope the whole sole lies on the ground.
+   let z=sole?mix(under,Math.max(under,toe),lift):Math.max(under,toe)
    if(lift>0){
     const lead=Math.min(.65,speed*.065)
     z=Math.max(z,mix(z,floor(e+lead*dx,n+lead*dy),lift))
@@ -2578,16 +2583,30 @@ const alpine=(()=>{
    }
    const rise=Math.max(-.24,Math.min(.8,z-base))
    support=Math.min(support,rise)
+   // Knees give so that the lower boot reaches the ground too.
+   sag=Math.min(sag,Math.min(0,rise+.05)*(1-lift))
    // At a run the heel folds up behind and the stride opens out.
-   const fold=sprint*Math.max(0,k*Math.cos(phase)),kick=fold*fold*(1-.6*sat(rise/.6))
-   pose.push(side+.13*sprint*swing*across,fore+(.13*swing-.09*kick)*sprint*along,base-eye+.111+rise+(.18-.13*sat(rise/.6))*lift+.24*kick+lope)
+   const fold=sprint*boot.lift*sat(.5-boot.fore),kick=1.6*fold*fold*(1-.6*sat(rise/.6))
+   const flat=1-lift
+   soles.push(...sole?[sole[0]*flat,sole[1]*flat]:[0,0])
+   pose.push(side,fore-.09*kick*sprint*along,base-eye+.111+rise+(.18-.13*sat(rise/.6))*lift+.24*kick+(boot.down?0:lope*Math.min(1,lift*3)))
   }
   const offset=1.72-p.crouch-p.h
-  pose[3]=Math.min(.39,Math.max(0,support)*.72+offset*(offset<0?1:.6)+lope)
-  if(p.tread)stairPose(p,pose,x,y,base,eye,rx,ry,fx,fy,third)
+  pose[3]=Math.min(.39,Math.max(0,support)*.72+sag+offset*(offset<0?1:.6)+lope)
+  if(p.tread){stairPose(p,pose,x,y,base,eye,rx,ry,fx,fy,third);soles.fill(0)}
+  pose.soles=soles
   return pose
  }
- const poseSize=64
+ // How the ground lies under one boot: rise per metre toward the toe and
+ // toward the right. An edge, a log or a kerb is no slope, and gives null.
+ function soleTilt(floor,e,n,fx,fy,rx,ry,z){
+  const at=(a,b)=>floor(e+a*fx+b*rx,n+a*fy+b*ry)
+  const toe=at(.15,0),heel=at(-.11,0),left=at(0,-.09),right=at(0,.09)
+  const pitch=(toe-heel)/.26,roll=(right-left)/.18
+  if(Math.abs(pitch)>1.1||Math.abs(roll)>1.1||Math.abs((toe-z)/.15-(z-heel)/.11)>.45||Math.abs(left+right-2*z)>.05)return null
+  return [Math.max(-.7,Math.min(.7,pitch)),Math.max(-.5,Math.min(.5,roll))]
+ }
+ const poseSize=80
  // One camera and pose for both the Earth scene and the other worlds.
  // The engine keeps time in single precision. Hours of play, a fast
  // flight or a friend's clock can carry the game clock past the point
@@ -2692,7 +2711,13 @@ const alpine=(()=>{
   const [x,y]=local(p)
   dust.draw(p,ctx,{x,y,z:height(p)+p.h,gravity:localGravity(p.body),kind:kind(p.body),light:smooth(-.05,.12,p.sun[2]),project:pointInView})
  }
- function suitPose({lens,hop,fly,cruise,pitch,speed,sitting,useReach,useHand,boots,hold,turn,drop,crouch},off){
+ function suitPose(pose,off){
+  posture(pose,off)
+  // How fast the hands move what they hold, once the tool is decided.
+  const load=globalThis.fieldItems?.heldWeight||things.gear[config[182]?100:Math.trunc(config[248])]
+  avatar[68]=load?things.heave(load):0
+ }
+ function posture({lens,hop,fly,cruise,pitch,speed,sitting,useReach,useHand,boots,hold,turn,drop,crouch},off){
   avatar[40]=(globalThis.pilotStyle||0)+(globalThis.pilotSkin||0)/16
   if(globalThis.bootDust)m.bootDust?.(bootDust.coat,...bootDust.tint)
   avatar.set([1,...(off||[0,0,0]),+!!off,s.stride||0,s.v||0,hop?0:smooth(0,.34,s.jump),+!!fieldcraft.goods?.axe,+!!fieldcraft.goods?.sword])
@@ -2743,6 +2768,7 @@ const alpine=(()=>{
    if(boots){
     if(off&&turn)avatar[11]=turn
     avatar.set(boots,23)
+    if(boots.soles)avatar.set(boots.soles,64)
    }
    config[248]=config[182]=0
   }else if(cruise>0&&!off){
@@ -2759,6 +2785,7 @@ const alpine=(()=>{
   }else if(boots){
    if(off&&turn)avatar[11]=turn
    avatar.set(boots,23)
+   if(boots.soles)avatar.set(boots.soles,64)
    if(off)avatar[61]=smooth(6.5,11,speed)*(1-crouch)
    // A glove reaches before the leading boot takes the weight. Keep the
    // real tool equipped and resume its normal pose after the transfer.
