@@ -238,7 +238,7 @@ void visage(const Wear &w,int level){
  const int n=headCount[2-level],count=headTris[2-level],id=w.face;
  const V flesh=rgb(l.skin),base=rgb(l.hair),light=rgb(l.streak);
  const V blush=mix(flesh,rgb(0xd8483a),.26f),lips=mix(flesh,rgb(0xb0303c),mix(.30f,.50f,w.woman));
- const float grow=.13f+mx(0,w.shape.eyes-1)*.52f+(id==11?.10f:0); // a little larger than life
+ const float grow=.24f+mx(0,w.shape.eyes-1)*.52f+(id==11?.10f:0); // a little larger than life
  auto wide=[&](V p){ // Bright eyes are larger eyes, lids and all.
   const V c={p.x<0?-f.eye.x:f.eye.x,f.eye.y,f.eye.z},d=p-c;const float r=root(dot(d,d));
   const float g=grow*(1-sm(.018f,.050f+.045f*grow,r))*sm(-.002f,.020f,ab(p.x))*sm(-.058f,-.010f,p.z);
@@ -539,5 +539,5 @@ Wear dress(const Look &l,const Shape &shape,float open,float hem,int gear,int fa
 }
 // A little larger than life, so a face still reads across a square. Cartoon
 // heads stay larger than that.
-float headSize(float big){return mx(1.12f+.5f*(big-1),1.05f+1.25f*(big-1.1f));}
+float headSize(float big){return mx(1.22f+.4f*(big-1),1.05f+1.25f*(big-1.1f));}
 }
