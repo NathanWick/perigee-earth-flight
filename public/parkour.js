@@ -104,9 +104,9 @@ globalThis.parkour=(()=>{
    if(Math.abs(rise)>.055)rough=d
    else if(d-rough>.12){
     const h=Math.abs(z-flat)
-    if(!single&&!late&&h>.12&&h<.7&&rough)single={at:Math.max(0,rough-(z<flat?1.05:.75)),slow:oneStep(z-flat,limit),edge:rough,h:z-flat}
+    if(!single&&!late&&h>.12&&h<.7&&rough)single={at:Math.max(0,rough-(z<flat?1.05:.75)),slow:oneStep(z-flat,limit),edge:rough,h:z-flat,foot:flat}
     // A runner clears a narrow one in stride.
-    else if(single&&speed>6&&single.h>0&&rough-single.edge<1.3&&Math.abs(z-flat+single.h)<.16)single=null
+    else if(single&&speed>6&&single.h>0&&rough-single.edge<1.3&&Math.abs(z-single.foot)<.16)single=null
     if(d-rough>.24)flat=z
    }
    if(Math.abs(rise)>.1)edges.push([d,rise,z])
@@ -133,7 +133,7 @@ globalThis.parkour=(()=>{
   if(!p)paces.set(q,p={wait:0,hold:0,cap:Infinity})
   // A fresh start, or another place, has nothing held back.
   const [px,py]=alpine.local(q)
-  if(Math.abs(q.time-p.last)>.2||Math.hypot(px-p.x,py-p.y)>2+speed*.1){Object.assign(p,{wait:0,hold:0,cap:Infinity,found:null,hill:0});flights.delete(q)}
+  if(Math.abs(q.time-p.last)>.2||Math.hypot(px-p.x,py-p.y)>.3+speed*.1){Object.assign(p,{wait:0,hold:0,cap:Infinity,found:null,hill:0});flights.delete(q)}
   p.last=q.time;p.x=px;p.y=py;p.wait-=dt;p.hold-=dt
   if(p.found)p.found.at-=speed*dt
   if(p.wait<=0){
