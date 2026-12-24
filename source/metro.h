@@ -1319,11 +1319,10 @@ void rebuild(){
  for(auto &n:stamps)++n;
 }
 // Edit 237: the thing on this square metre lies toward 0 east, 1 north,
-// 2 west or 3 south, or is cleared away with 4. 5 is a car that was driven off.
+// 2 west or 3 south, or is cleared away with 4.
 bool smash(int x,int y,int state){
  const int c=cellAt(x+.5f,y+.5f);
- if(!ready||c<0||U(state)>cleared+1)return false;
- state=mn(state,cleared);
+ if(!ready||c<0||U(state)>cleared)return false;
  auto &b=brokenAt(x,y);
  if(b.used&&(b.state==state||b.state==cleared))return false;
  if(!b.used){if(brokenCount>=brokenLimit)return false;++brokenCount;}

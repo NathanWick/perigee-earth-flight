@@ -172,7 +172,7 @@ const buggy=(()=>{
  // Take a parked car out of the street. The world remembers the empty place.
  function unpark(q){
   if(parked.length>=64){notify('Pack a parked vehicle first');return false}
-  if(!forge.smash(q.place.x,q.place.y,5))return false
+  if(!forge.smash(q.place.x,q.place.y,4,true))return false
   lined.delete(q.lot);delete q.lot;delete q.place
   parked.push(q);initSprings(q,q.rover,alpine.hydro())
   return true

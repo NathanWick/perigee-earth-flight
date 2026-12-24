@@ -37,7 +37,7 @@ for(const c of [...found.values()].sort((a,b)=>a.style-b.style)){
  const edits=forge.history().length
  assert(!buggy.cars().length||fleet,'a parked car is drawn twice')
  assert(buggy.board(q));fleet++
- assert.equal(forge.history().length,edits+1);assert.equal(forge.history().at(-1).op[3],5)
+ assert.equal(forge.history().length,edits+1);assert.equal(forge.history().at(-1).op[3],4);assert(forge.history().at(-1).op[0].startsWith('ca50ffca'),'marked as driven off')
  assert.equal(m.metroCar(c.t.x,c.t.y),0,'it still stands at the kerb')
  assert(!collapse.nearby(c.x,c.y,.5).some(t=>t.state<0&&t.x===c.t.x&&t.y===c.t.y))
  const shown=buggy.cars().at(-1)

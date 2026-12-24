@@ -317,7 +317,12 @@ globalThis.farmland=(()=>{
    for(let i=0;i<4;i++){
     const x=(i-1.5)*bay
     box(x,d/2,z,bay-.2,.13,h,plaster);box(x,d/2+.08,floor+.42,bay-.2,.05,.8,0x7a5a37)
-    if(i===1)continue
+    // The one to the hall slides along in front of the next.
+    if(i===1){
+     const [u0,v0]=at(u,v),c=[0,1,0,-1][turn],q=[-1,0,1,0][turn]
+     if(m.groundsDoor&&!m.groundsDoor(site,u0+x*c+d/2*q,v0+x*q-d/2*c,ground(u,v)+floor,c,q,bay/2-.12,h-.14,1,1,1,1,paper))throw Error('Invalid farmhouse door')
+     continue
+    }
     box(x,-d/2,z,bay-.22,.09,h-.12,paper)
     for(let j=1;j<4;j++)box(x+(j/4-.5)*bay,-d/2-.055,z,.045,.05,h-.14,oak,furniture)
     for(let j=1;j<4;j++)box(x,-d/2-.06,floor+j*h/4,bay-.2,.05,.045,oak,furniture)

@@ -43,7 +43,7 @@ globalThis.tamarack=(()=>{
   for(const [a,b,w,d] of [[0,0,6,106],[27,6,27,4],[49,0,4.2,90],[-24,-78,25,4],[-92,-40,4,50],[-84,-78,11,4],[-62,-58,15,40],[-34,44,14,22]])keep(a,b,w,d)
 
   // ------------------------------------------------------- shared shapes
-  const swing=(f,x,d,color,z=.18)=>{f.box(x-.72,-d/2+.74,z+1.1,.09,1.25,2.2,color,near);f.box(x,-d/2-.7,.08,2.3,1.1,.2,stone)}
+  const step=(f,x,d)=>f.box(x,-d/2-.7,.08,2.3,1.1,.2,stone)
   function chimney(f,x,y,z,h,w=1){f.box(x,y,z+h/2,w,w*.9,h,brick,skyline);f.box(x,y,z+h,w+.26,w*.9+.26,.24,stone,skyline)}
   // A bell of any size: flared lip, waist, shoulder and crown.
   function bell(f,x,y,z,k,color=copper){
@@ -54,7 +54,7 @@ globalThis.tamarack=(()=>{
    keep(u,v,d/2+3,w/2+2)
    group(()=>{
     const f=frame(u,v,turn),{box}=f
-    walls(f,{w,d,wall,door:-1,h:3,edge:cream,floor:0x9a6a42});gable(f,{w,d,z:3.18,rise:3.1,roof,wall,over:.7});swing(f,-1,d,door)
+    walls(f,{w,d,leaf:door,wall,door:-1,h:3,edge:cream,floor:0x9a6a42});gable(f,{w,d,z:3.18,rise:3.1,roof,wall,over:.7});step(f,-1,d)
     chimney(f,w/2-1.4,1.2,3.4,4.4)
     // One steep dormer, and a woodpile under the eaves.
     box(2,-d/2+1.7,4.7,2,2,1.6,wall);for(const s of both)f.side(-d/2+1.6,2+s*1.35,5.1,2,6.3,2.6,.18,roof);window_(f,2,-d/2+.68,4.7,1.1,.9,cream,warm,0)
@@ -83,7 +83,7 @@ globalThis.tamarack=(()=>{
   keep(10.4,-27,6,5)
   group(()=>{
    const f=frame(10.4,-27,1),w=9.4,d=9,h=4.2
-   walls(f,{w,d,h,wall:0x3f5f63,edge:cream,sill:.7,tall:2});front(f,{w,d,z:h+.18,rise:5.4,roof:0x5a3a34,wall:0x3f5f63,over:.6});swing(f,0,d,copper)
+   walls(f,{w,d,leaf:copper,h,wall:0x3f5f63,edge:cream,sill:.7,tall:2});front(f,{w,d,z:h+.18,rise:5.4,roof:0x5a3a34,wall:0x3f5f63,over:.6});step(f,0,d)
    f.beam([0,-d/2-.12,h+2],[0,-d/2-.4,h+2],1.55,cream,skyline);f.beam([0,-d/2-.1,h+2],[0,-d/2-.34,h+2],1.75,copper,skyline)
    for(let i=0;i<12;i++){const q=i/12*TAU;f.box(1.25*Math.sin(q),-d/2-.43,h+2+1.25*Math.cos(q),.13,.06,.24,dark,skyline)}
    f.beam([0,-d/2-.46,h+2],[.55,-d/2-.46,h+2.6],.06,dark,skyline);f.beam([0,-d/2-.46,h+2],[-.2,-d/2-.46,h+3.1],.045,dark,skyline)
@@ -94,7 +94,12 @@ globalThis.tamarack=(()=>{
   group(()=>{
    const f=frame(61,7,1),{box,pole,beam}=f,w=15,d=10,h=3.8
    walls(f,{w,d,h,wall:0x7d5534,edge:dark,wide:2.4,sill:.9,tall:1.7,pane:warm});gable(f,{w,d,z:h+.18,rise:4.6,roof:0x54604a,wall:0x7d5534,over:1})
-   for(let i=0;i<7;i++)for(const s of both)beam([-w/2-.3,s*(d/2+.02),.45+i*.54],[w/2+.3,s*(d/2+.02),.45+i*.54],.16,i%2?0x855c39:0x70492b,s<0&&i<5?furniture:near)
+   for(let i=0;i<7;i++)for(const s of both){
+    const y=s*(d/2+.02),z=.45+i*.54,c=i%2?0x855c39:0x70492b
+    // The logs of the front stop at the doorposts.
+    if(s<0&&i<4)for(const q of both)beam([q*1.36,y,z],[q*(w/2+.3),y,z],.16,c,furniture)
+    else beam([-w/2-.3,y,z],[w/2+.3,y,z],.16,c,s<0&&i<5?furniture:near)
+   }
    box(0,-d/2-.34,4.15,8.6,.2,.95,dark,rail);f.text('CIDER HOUSE',0,-d/2-.48,3.82,.66,0xe8a62c,rail);counter(f,w,d,.2,oak,[0xc2401f,0xe8a62c,0x8a9a3c]);chimney(f,-5,1.6,4.4,5.6,1.2)
    for(let i=0;i<4;i++){const x=9+i%2*1.15,y=-3+(i>>1)*1.2;pole(x,y,0,1.05,.46,0x8a5a34,rail);for(const z of [.2,.78])pole(x,y,z,.07,.49,iron,rail)}
    pole(-9.6,-3,0,.5,1.2,stone,rail);for(const s of both)beam([-9.6+s*.95,-3,.4],[-9.6+s*.95,-3,2.9],.13,oak,rail);beam([-10.8,-3,2.85],[-8.4,-3,2.85],.17,oak,rail);pole(-9.6,-3,1,1.8,.11,iron,rail);pole(-9.6,-3,.5,.62,.72,0x8a5a34,rail)
@@ -103,7 +108,7 @@ globalThis.tamarack=(()=>{
   keep(16.5,56,8,9)
   group(()=>{
    const f=frame(16.5,56,1),w=12,d=9.6,h=3.8
-   walls(f,{w,d,h,wall:0xa83e2e,edge:cream,wide:1.6,sill:.9,tall:1.9});front(f,{w,d,z:h+.18,rise:3.8,roof:slate,wall:0xa83e2e,over:.6});swing(f,0,d,patina)
+   walls(f,{w,d,leaf:patina,h,wall:0xa83e2e,edge:cream,wide:1.6,sill:.9,tall:1.9});front(f,{w,d,z:h+.18,rise:3.8,roof:slate,wall:0xa83e2e,over:.6});step(f,0,d)
    for(const a of both)for(const b of both)f.pole(a*.95,-2.4+b*.95,6.4,3.3,.12,cream,skyline)
    f.box(0,-2.4,6.9,2.4,2.4,1,cream,skyline);f.cone(0,-2.4,9.6,2.3,1.75,.05,slate);bell(f,0,-2.4,7.9,1.15,0xd08648)
    f.text('SCHOOL',0,-d/2-.22,4.3,.6,cream,rail)
@@ -114,10 +119,10 @@ globalThis.tamarack=(()=>{
   keep(-11,-24,6,9)
   group(()=>{
    const f=frame(-11,-24,3),{box}=f,w=16,d=9.6
-   walls(f,{w,d,h:3.2,wall:cream,edge:oak,wide:1.7,floor:0x80573a,pane:warm});box(0,0,3.45,w+.7,d+.9,.24,oak)
+   walls(f,{w,d,leaf:0x8a2f26,h:3.2,wall:cream,edge:oak,wide:1.7,floor:0x80573a,pane:warm});box(0,0,3.45,w+.7,d+.9,.24,oak)
    for(const s of both){box(0,s*(d/2+.2),4.95,w+.4,.2,2.8,cream);box(s*(w/2+.1),0,4.95,.2,d+.5,2.8,cream)}
    for(let i=0;i<5;i++){window_(f,(i-2)*3.1,-d/2-.24,4.9,1.2,1.4,oak,warm,0);if(i<4)for(const q of both)f.beam([(i-1.5)*3.1-q*.42,-d/2-.34,3.6],[(i-1.5)*3.1+q*.42,-d/2-.34,6.3],.07,oak,near)}
-   gable(f,{w:w+.4,d:d+.6,z:6.35,rise:3.6,roof:0x6a3c30,wall:cream,over:.8});chimney(f,5.4,1.4,6.8,5,1.2);chimney(f,-5.4,1.4,6.8,5,1.2);swing(f,0,d,0x8a2f26)
+   gable(f,{w:w+.4,d:d+.6,z:6.35,rise:3.6,roof:0x6a3c30,wall:cream,over:.8});chimney(f,5.4,1.4,6.8,5,1.2);chimney(f,-5.4,1.4,6.8,5,1.2);step(f,0,d)
    f.beam([3.4,-d/2,3],[3.4,-d/2-1.7,3],.07,iron,near);box(3.4,-d/2-1.05,2.35,.1,1.1,.9,dark,rail);bell(f,3.4,-d/2-1.05,2.1,.42,0xe0a847)
    box(0,-d/2-.4,3.8,7,.1,.86,dark,rail);f.text('THE QUIET BELL',0,-d/2-.5,3.55,.5,0xf2c667,rail);lounge(f,w,d,.2,0x8a2f26);counter(f,w,d,.2,oak,[0xc2401f,cream,patina])
   })
@@ -195,7 +200,7 @@ globalThis.tamarack=(()=>{
   keep(-39,-46,9,9)
   group(()=>{
    const f=frame(-39,-46,1),{box,beam,pole}=f,w=11,d=9,h=3.4
-   walls(f,{w,d,h,wall:stone,edge:oak,wide:1.8});box(0,0,4.7,w,d,2.4,0x7d5534);gable(f,{w,d,z:5.9,rise:3.6,roof:0x54604a,wall:0x7d5534,over:.7});swing(f,0,d,oak)
+   walls(f,{w,d,leaf:oak,h,wall:stone,edge:oak,wide:1.8});box(0,0,4.7,w,d,2.4,0x7d5534);gable(f,{w,d,z:5.9,rise:3.6,roof:0x54604a,wall:0x7d5534,over:.7});step(f,0,d)
    for(const s of both)window_(f,s*3,-d/2-.02,4.7,1.2,1.2,oak,warm,0)
    pole(0,1,.2,.5,1.5,stone,furniture);pole(0,1,.7,.42,1.4,0x9c968a,furniture);beam([0,1,1],[0,1,3.4],.12,oak,furniture)
    // An overshot wheel at the edge of the pond.

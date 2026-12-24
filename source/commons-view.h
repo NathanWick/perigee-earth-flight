@@ -129,7 +129,7 @@ void draw(){
    while(k<buildings&&i>=blocks[k].end)k++;
    auto &q=parts[i];
    bool shell=q.style==Skyline||q.style==Dome||q.style==Cone||q.style==Proxy||q.style==Wall||q.style==Structure||(q.style==Rail&&memberRange(q)>353);
-   if(q.style==Moving||shell!=(pass==0))continue;
+   if(q.style==Moving||q.style==Leaf||shell!=(pass==0))continue;
    if(k<buildings&&i>=blocks[k].begin){
     // Re-evaluate on entry even when the first batch was culled.
     V delta=blocks[k].center-eye;

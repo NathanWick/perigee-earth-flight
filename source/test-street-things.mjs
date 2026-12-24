@@ -80,7 +80,7 @@ assert(collapse.plow(s,bx,by-3,0,1,2.8,1.36,0,1,20,3100)>0);assert.equal(find(se
  assert.equal(out.reduce((n,v)=>n+v.toString(2).replaceAll('0','').length,0),dark.size)
 }
 // The save file takes these entries, and nothing out of range.
-const vault=read('public/world-vault.js','utf8');assert(vault.includes('if(m===237)return z>=0&&z<=5&&Number.isInteger(z)'))
+const vault=read('public/world-vault.js','utf8');assert(vault.includes('if(m===237)return z>=0&&z<=4&&Number.isInteger(z)'))
 // Rooms keep their streets.
 assert(read('public/forge.js','utf8').includes("if(!m||shared)return false\n  if(m.metroRoom()<1)"))
 console.log(first.length+' street things. Falling, clearing, tools, dives, vehicles and undo checked.')

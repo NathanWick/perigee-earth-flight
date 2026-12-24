@@ -66,8 +66,8 @@ try{
  const [m,n]=await both(horse);assert(m&&n&&Math.hypot(m[0]-n[0],m[1]-n[1])<2.5,'it stays where the rider got off')
 
  // A village door and a crop.
- const door=()=>{const m=alpine.hydro();return new Float32Array(m.memory.buffer,m.villageDoor(0),8)[5]}
- await a.evaluate(()=>{const m=alpine.hydro(),d=new Float32Array(m.memory.buffer,m.villageDoor(0),8);go(d[0]+.2,d[1]-1.7)});await b.evaluate(()=>go(0,-55));await a.waitForTimeout(400)
+ const door=()=>{const m=alpine.hydro();return new Float32Array(m.memory.buffer,m.doorAt(0),8)[5]}
+ await a.evaluate(()=>{const m=alpine.hydro(),d=new Float32Array(m.memory.buffer,m.doorAt(0),8);go(d[0]+.2,d[1]-1.7)});await b.evaluate(()=>go(0,-55));await a.waitForTimeout(400)
  assert.equal(await b.evaluate(door),0);assert((await a.evaluate(()=>villageDoors.press(0))).open)
  await b.waitForTimeout(1200);assert.equal(await b.evaluate(door),1,'the door opened for both')
  await both(()=>go(20,116,0,.6));await a.waitForTimeout(700)
@@ -86,7 +86,7 @@ try{
  await a.evaluate(()=>{keys={};liveWorld.post([12,-9,0]);liveWorld.post([12,1,1])})
  await a.waitForTimeout(400);await until(a,'joined&&!liveWorld.queued()')
  // The other player hears of it at their next check-in.
- await until(b,'new Float32Array(alpine.hydro().memory.buffer,alpine.hydro().villageDoor(1),8)[5]===1')
+ await until(b,'new Float32Array(alpine.hydro().memory.buffer,alpine.hydro().doorAt(1),8)[5]===1')
  assert.deepEqual(errors,[])
  console.log('Two players: parked vehicles, one driver at a time, stances, mounts, doors, crops, submarine, jet ski and recovery passed')
 }finally{await browser.close()}
