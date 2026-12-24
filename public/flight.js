@@ -1653,6 +1653,7 @@ function updateAudio(input,frozen=false){
  const foot=Math.floor(s.stride/Math.PI)
  if(s.walk&&!car&&!s.skid&&!s.falling&&!s.wings&&foot!==lastStep&&s.v>.3&&s.jump===0)playFootstep(s,buried,ground)
  lastStep=foot
+ globalThis.music?.step(ac,soundMaster)
 }
 function menu(v,help=false,keep=false){
  if(globalThis.earthStudio?.active)return

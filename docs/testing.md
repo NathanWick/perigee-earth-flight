@@ -75,6 +75,8 @@ In a disposable world, park a truck side-on and hit it with another at about 40 
 
 `node source/test-sounds.mjs` checks what plays, the recording index and the shape of the output ceiling. `node source/bench-loudness.mjs` needs Playwright. It renders the production mixer offline in Chromium for each effect, the ambient scenes and a deliberate pile-up of blasts, rifle fire and storm. It fails above -6 dBFS peak or -14 LUFS in any 400 ms. Add `--wav folder` to listen to the renders, or `--root folder` to measure another checkout.
 
+`node source/test-music.mjs` checks what each moment feels like and what the music does with it. `node source/bench-loudness.mjs music --wav DIR` renders every mood, a hunt and a blast with the real mixer, to measure and to listen to. In build 330 calm moods measure -29 to -34 LUFS at their loudest, a chase -24, against -28 for a river bank.
+
 Build 214 reached +0.2 dBFS and -8.3 LUFS in the pile-up, and -10.0 LUFS for one nearby nuclear blast. Build 216 measures about -12 dBFS and -20 LUFS, and about -21 LUFS. Since the blast sounds of build 263, a nearby nuclear blast measures about -6 dBFS and -19 LUFS, because its first crack is allowed up to the ceiling. Takes are chosen at random, so expect results to move by a decibel or so. These are electronic levels. Judge realism by ear in the game.
 
 ## Wild lives

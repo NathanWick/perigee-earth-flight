@@ -123,13 +123,13 @@ const trail=(()=>{
   if(died)globalThis.worlds?.auto?.()
   return died
  }
- let attack
+ let attack,menace=0
  // Every animal with a mind of its own, spawned ones included.
  function wildOnes(id){
   return readAnimals(id).concat(party.filter(o=>o.ref?.wildAgent&&!o.ref.down&&(id===undefined||o.ref.id===id)).map(o=>({...o,id:o.ref.id,ref:null})))
  }
  function danger(x,y){
-  if(clock<grace||s.wings||s.jump>2.8||s.trip||s.exitHop){attack=null;return}
+  if(clock<grace||s.wings||s.jump>2.8||s.trip||s.exitHop){attack=null;menace=0;return}
   // Resolve the hit at full extension. An escape, counter-hit or newly
   // placed obstruction during the crouch must actually dodge the attack.
   if(attack){
@@ -147,9 +147,10 @@ const trail=(()=>{
   }
   if(clock<scanAt)return
   scanAt=clock+.18
+  menace=0
   // Two or three close in at once and the others ring the player.
   const list=wildOnes().filter(o=>distance(o,x,y)<45).sort((a,b)=>distance(a,x,y)-distance(b,x,y))
-  let front=0
+  let front=0,pack=0
   for(const o of list){
    const profile=traits[o.type]
    if(down.get(o.id)>clock)continue
@@ -162,6 +163,9 @@ const trail=(()=>{
    if(!fierce||!profile?.bold&&!hostile&&!roused)continue
    const d=distance(o,x,y)
    const provoked=roused||health?.angry>clock
+   // Hunters that are merely about are felt before they do anything, and
+   // several of them that circle more than one.
+   if(profile?.hunt||hostile||provoked)menace=Math.max(menace,Math.min(.5,.32*(1-d/45)*(1+.25*pack++)))
    // Only some roaming hunters seek out a player unprovoked, and only
    // with room in the stomach. A fed one has no reason to.
    if(d>(provoked?29:Math.min(45,8*Math.max(1,fierce)))||!provoked&&!hostile&&(!profile.hunt||(m.wildFury?m.wildFury(o.id)<.76:o.id%7!==0)))continue
@@ -171,6 +175,7 @@ const trail=(()=>{
    }
    if(!clear(o,x,y))continue
    const reach=1.05+.77*o.k
+   menace=Math.max(menace,Math.min(1,.5+.35*(1-d/45)+.08*front))
    m.pursue?.(o.id,x,y,++front>3?reach*.8+2.4:reach*.8)
    if(d<=reach&&clock-lastWound>1.65){
     attack={id:o.id,due:clock+.31}
@@ -2472,7 +2477,7 @@ const trail=(()=>{
   if(on&&!paused&&s.walk&&!s.trip&&!s.exitHop){
    if(!spawn&&Number.isFinite(s.lat+s.lon+s.yaw)&&!s.wings&&!s.swim)spawn={lat:s.lat,lon:s.lon,yaw:s.yaw}
    if(dt>0)danger(x,y)
-  }else attack=null
+  }else{attack=null;menace=0}
   locate(x,y)
   if(on){
    if(holding&&holding.hand!==1)action(true)
@@ -2715,5 +2720,5 @@ const trail=(()=>{
  return {flush:save,attach,frame,draw,key:keyDown,get tinFull(){return !!state.full},fillTin(){
   if(state.full)return false
   state.full=true;state.source=-1;save();refresh();return true
- },toolBadge,saveRemains,restoreRemains,collapse,impact,guideJobs,preview,stand,refreshBelt,guide,autoEquip,get reach(){return harvest(false)},get hand(){return state.hand},scanAnimal,assess,mauled,noticeBody,calendar,reborn,noise,nudge,knock,people:()=>actors.map(({kind,id,x,y,z,tall,name})=>({kind,id,x,y,z,tall,name,down:down.get(id)>clock})),nearby:()=>m?readAnimals().concat(party.map(o=>o.ref?.wildAgent?{...o,id:o.ref.id,ref:null}:o)):[],eventHit:playerHit,get gait(){return mobility({kind:1},state.condition)},eat(){repair(25);save();refresh()},get phone(){return state.hand===14&&handActive()},get pocket(){return state.hand===16&&handActive()},get saw(){return saw&&state.hand===0&&handActive()},get selected(){return state.hand===11?previousHand:saw&&state.hand===0?15:state.hand},get chase(){return chase()},chaseText,option,listMember,beginParty,populate,vehicleStep,wake,reportShot,captureAllowed,action,press,resizeShovel,get sizeKind(){return sizeKind()},fireBeam,stopBeam,get beamMode(){return ['Clear','Dig','Trench','Fill'][beamMode]},get firing(){return !!beam},get sweeping(){return !!beam&&s.time-beam.at>.18},get aerial(){return aerial()},refresh,kit,blast,select,cycle,claim,shoot,inFront,sightRange,get pickaxe(){return handActive()&&state.hand===5},get removing(){return handActive()&&state.hand===8},get binding(){return handActive()&&state.hand===10},get axe(){return handActive()&&state.hand===0},get tin(){return handActive()&&state.hand===2},get handTorch(){return handActive()&&state.hand===3},get igniting(){return handActive()&&state.hand===3&&ignite},get sling(){return sling},get torchTool(){return handActive()&&state.hand===7},get editView(){return inspecting()&&compare},get spadeMode(){return handActive()&&state.hand===6?spadeModes[spade]:null},get spawnEgg(){return handActive()&&state.hand===11},get rifle(){return state.hand===4&&handActive()},wield,hide(flying){tray.hidden=!(flying&&enabled()&&!panel);$('contextAction').hidden=$('gradeControls').hidden=$('gradeMode').hidden=sizing.hidden=use.hidden=talk.hidden=way.hidden=hp.hidden=true}}
+ },toolBadge,saveRemains,restoreRemains,collapse,impact,guideJobs,preview,stand,refreshBelt,guide,autoEquip,get threat(){return enabled()?menace:0},get reach(){return harvest(false)},get hand(){return state.hand},scanAnimal,assess,mauled,noticeBody,calendar,reborn,noise,nudge,knock,people:()=>actors.map(({kind,id,x,y,z,tall,name})=>({kind,id,x,y,z,tall,name,down:down.get(id)>clock})),nearby:()=>m?readAnimals().concat(party.map(o=>o.ref?.wildAgent?{...o,id:o.ref.id,ref:null}:o)):[],eventHit:playerHit,get gait(){return mobility({kind:1},state.condition)},eat(){repair(25);save();refresh()},get phone(){return state.hand===14&&handActive()},get pocket(){return state.hand===16&&handActive()},get saw(){return saw&&state.hand===0&&handActive()},get selected(){return state.hand===11?previousHand:saw&&state.hand===0?15:state.hand},get chase(){return chase()},chaseText,option,listMember,beginParty,populate,vehicleStep,wake,reportShot,captureAllowed,action,press,resizeShovel,get sizeKind(){return sizeKind()},fireBeam,stopBeam,get beamMode(){return ['Clear','Dig','Trench','Fill'][beamMode]},get firing(){return !!beam},get sweeping(){return !!beam&&s.time-beam.at>.18},get aerial(){return aerial()},refresh,kit,blast,select,cycle,claim,shoot,inFront,sightRange,get pickaxe(){return handActive()&&state.hand===5},get removing(){return handActive()&&state.hand===8},get binding(){return handActive()&&state.hand===10},get axe(){return handActive()&&state.hand===0},get tin(){return handActive()&&state.hand===2},get handTorch(){return handActive()&&state.hand===3},get igniting(){return handActive()&&state.hand===3&&ignite},get sling(){return sling},get torchTool(){return handActive()&&state.hand===7},get editView(){return inspecting()&&compare},get spadeMode(){return handActive()&&state.hand===6?spadeModes[spade]:null},get spawnEgg(){return handActive()&&state.hand===11},get rifle(){return state.hand===4&&handActive()},wield,hide(flying){tray.hidden=!(flying&&enabled()&&!panel);$('contextAction').hidden=$('gradeControls').hidden=$('gradeMode').hidden=sizing.hidden=use.hidden=talk.hidden=way.hidden=hp.hidden=true}}
 })()
