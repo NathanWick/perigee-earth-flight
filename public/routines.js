@@ -595,11 +595,12 @@ globalThis.routines=(()=>{
   things.harm('vehicle',c.condition,1,Math.max(0,speed-5)*8,100)
   if(was&&!c.condition[1])smoke(c)
  }
+ const outline=c=>physicalBodies.hull({x:c.x,y:c.y,yaw:c.yaw,z:c.z,low:.2,high:c.high,length:c.half,width:c.wide})
  // The outline other things meet, in the form buggy.bodies gives.
  function bodies(test){
   if(!physicalBodies||!usable())return []
   return nearCars.filter(c=>!test||test(c.x,c.y)).map(c=>{
-   const hull=physicalBodies.hull({x:c.x,y:c.y,yaw:c.yaw,z:c.z,low:.2,high:c.high,length:c.half,width:c.wide}),sin=Math.sin(c.yaw),cos=Math.cos(c.yaw)
+   const hull=outline(c),sin=Math.sin(c.yaw),cos=Math.cos(c.yaw)
    const velocity=c.loose?[c.vx,c.vy]:[sin*c.v,cos*c.v]
    return {hull,x:c.x,y:c.y,z:c.z,h:c.high,r:hull.reach,mass:c.mass,moving:c.v>.05,velocity,car:c,
     // Turns about its middle as a box of this size and weight.
@@ -660,7 +661,7 @@ globalThis.routines=(()=>{
  // Who a car near the player gives way to.
  function company(close){
   const list=[],beside=(x,y)=>close.some(c=>Math.abs(c.x-x)+Math.abs(c.y-y)<45)
-  if(s.walk&&!s.rover){const [x,y]=alpine.local(s);list.push({x,y,r:.4})}
+  if(s.walk&&!s.rover&&!s.climb){const [x,y]=alpine.local(s);list.push({x,y,r:.4})}
   if(typeof trail!=='undefined')for(const o of trail.people())if(!o.down&&beside(o.x,o.y))list.push({x:o.x,y:o.y,r:.35})
   if(typeof buggy!=='undefined')for(const o of buggy.bodies(beside))if(!o.car)list.push({x:o.x,y:o.y,r:o.hull.length*.8,w:1.2})
   return list
@@ -693,7 +694,7 @@ globalThis.routines=(()=>{
  }
  const label=c=>'Self-driving '+motorcar.styles[c.style]
  const purpose=c=>{const s=state[c.routine]||{},w=awake.get(c.routine);return wrecked(c)?'Broken down':s.why==='garage'?'Going back to the garage':'Taking '+(s.load||'somebody')+(s.arrive?' · there by '+hour(s.arrive+(w?.late||0)):'')}
- return {at,frame,step,crowd,follow,traffic,bodies,aimed,pierce,hear,blast,wants,when,lamp:across=>rate()>20?across?2:0:lamp(clock,across),label,purpose,hour,wrecked,find:id=>byId.get(id),awake,people,cars,
+ return {at,frame,step,crowd,follow,traffic,bodies,hull:c=>nearCars.includes(c)?outline(c):null,aimed,pierce,hear,blast,wants,when,lamp:across=>rate()>20?across?2:0:lamp(clock,across),label,purpose,hour,wrecked,find:id=>byId.get(id),awake,people,cars,
   get driving(){return driving},get close(){return nearCars},get clock(){return clock},get ready(){return ready},
   get stats(){return {...stats,awake:awake.size,moving:legs.reduce((n,q,i)=>n+(q&&clock<until[i]?1:0),0),people:listed.length,cars:driving.length}}}
 })()

@@ -91,6 +91,7 @@ function leap(){
  }
  if(s.rover)return
  if(s.exitHop)return
+ if(globalThis.mounts?.active&&!panel&&!paused){mounts.off(true);return}
  if(s.climb&&!panel&&!paused){giants.interact("Space");return}
  if(!s.walk||s.climb||panel||paused)return
  s.ducking=false

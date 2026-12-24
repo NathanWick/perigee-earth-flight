@@ -2546,7 +2546,7 @@ const trail=(()=>{
     struck=true;strike(x,y,windup.style===2)
    }
   }
-  if(nearest){
+  if(nearest&&!globalThis.mounts?.active){
    talk.hidden=false;talk.textContent='Talk to '+nearest.name+' · '+(typeof pad!=='undefined'&&pad.using?pad.legend('Y'):'F')
   }
   navigate(x,y,dt,true)
@@ -2628,6 +2628,14 @@ const trail=(()=>{
    name=buggy.label(rideable)
    actions=[[gamepad?pad.legend('Y'):'E','Get in']]
   }
+  // The last claim on the button: something big enough to climb on.
+  const host=!actions.length&&!name&&enabled()&&!hidden&&!panel&&!paused&&talk.hidden&&!facingShip(s)&&globalThis.mounts?.target()
+  if(host){
+   name=host.name
+   actions=[[gamepad?pad.legend('Y'):mobileDisplay?'Tap':'E','Climb on']]
+  }
+  // The same buttons get you off a mount or to its next place.
+  if(globalThis.mounts?.active){name='';actions=[]}
   const tint=typeof earthBoot==='undefined'||earthBoot.state?.highlight!==false
   m?.targetAnimal?.(tint?animal:0,tint?slot:0)
   const signature=name+'|'+actions.join('|')
@@ -2639,7 +2647,7 @@ const trail=(()=>{
    if(name){const title=document.createElement('strong');title.textContent=name;prompt.append(title)}
    for(const [key,label] of actions){
     const ride=label==='Ride',select=label==='Adopt'||label==='Collect'
-    const row=document.createElement(ride||select||label==='Get in'||label==='Pick'||label==='Take home'||label==='Check'||label===loose?.label||(loose?.canTake||lift)&&label==='Pick up'?'button':'span'),cap=document.createElement('kbd')
+    const row=document.createElement(ride||select||label==='Get in'||label==='Climb on'||label==='Pick'||label==='Take home'||label==='Check'||label===loose?.label||(loose?.canTake||lift)&&label==='Pick up'?'button':'span'),cap=document.createElement('kbd')
     cap.textContent=key
     row.append(cap,' '+label)
     if(label===loose?.label)row.onclick=()=>loose.use()
@@ -2647,6 +2655,7 @@ const trail=(()=>{
     else if(lift&&label==='Pick up')row.onclick=()=>fieldcraft.padMove()
     if(label==='Pick')row.onclick=()=>farmland.use('tap')
     if(label==='Take home')row.onclick=()=>townland.use()
+    if(label==='Climb on')row.onclick=()=>mounts.press()
     if(label==='Get in')row.onclick=()=>buggy.board()
     if(label==='Check')row.onclick=assess
     if(ride){row.className='rideAction';row.onclick=()=>companions.quickRide()}

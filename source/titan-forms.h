@@ -61,7 +61,8 @@ void cairn(Stance &s){
   float f=rand1(j*7+a+40),y=a*(112+j*35.f+f*16),x=-138+(j%3)*56+lean*.9f;
   float base=822-sq(j-1)*3.6f+bob,ht=(j<2?92:j<5?176:104)*(.62f+.62f*f);
   Coat p=high;p.salt=j+a*9;p.rough=30;
-  crag(pos(x,y,base-64),pos(x-16+22*f,y+a*(13+20*f),base+ht),64+22*f-j*3,p);
+  V top=pos(x-16+22*f,y+a*(13+20*f),base+ht);if(j==5)seat(s.id,a>0?1:2,top);
+  crag(pos(x,y,base-64),top,64+22*f-j*3,p);
  }
  // Buttresses down the flanks and a hanging collar of slabs.
  for(int a=-1;a<=1;a+=2)for(int j=0;j<4;j++){
@@ -157,6 +158,7 @@ void vesper(Stance &s){
   Region limb(s.id,a>0?2:3);
   Coat own=hide;own.salt=40+a*3;own.rough=17;
   Reach r=reachOf(s,a,{4+lean*.8f,a*178.f,706+bob},{58,a*246.f,560+bob*.8f},{182,a*192.f,484+bob*.7f});
+  seat(s.id,a>0?1:2,r.a+axisZ*92);
   if(a<0&&openPalm(s.id,r.a,r.b,r.c,hide.main,hide.dark))continue;
   limbSkin(s.id,r.a,r.b,r.c,{98,82,56,62,42},axisX,upperOf(a),own);
   from=count;
@@ -314,6 +316,8 @@ void beacon(Stance &s){
  for(int a=-1;a<=1;a+=2){
   Region limb(id,a>0?2:3);
   Reach r=reachOf(s,a,{-26+lean*.7f,a*252.f,712+bob},{-30,a*300.f,510+bob*.8f},{66,a*308.f,300+bob*.6f});
+  // The cap of the arm stands clear of the towers.
+  seat(id,a>0?1:2,r.a+axisZ*92);
   if(a<0&&openPalm(id,r.a,r.b,r.c,steel,trim))continue;
   from=count;
   auto strut=[&](V p,V q,float w,float d,V col,float f0,float f1){
@@ -366,6 +370,7 @@ void crown(V p,int id,bool alive){
   float a=i*TAU/11;V out=axisX*cos1(a)+axisY*sin1(a);
   float ht=i%2?58+20*rand1(i+5):88+30*rand1(i+5);
   V foot=p+out*61-axisZ*50,knee=p+out*88+axisZ*(ht*.16f),neck=p+out*82+axisZ*(ht*.55f),tip=p+out*64+axisZ*ht;
+  if(!i)seat(id,0,tip);
   beam(foot,knee,8.5f,6.4f,iron,6);beam(knee,neck,6.4f,4.2f,mix(iron,gold,.35f),6);beam(neck,tip,4.2f,.3f,gold,5);
  }
  if(alive){
