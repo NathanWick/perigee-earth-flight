@@ -5,7 +5,7 @@ Nathan's rule: a rock, an animal, a person, a tree, a vehicle and a Titan are th
 | Call | What it answers | Who has it now |
 | --- | --- | --- |
 | `read(o)` | Facts: name, place, age or birth, weight, material, condition | animal, person, tree, rock, vehicle, titan, item |
-| `near(x, y, r)` | Outlines that can be touched: one upright column, a `hull` for a vehicle or a `bone` for one limb, with `mass` and `push` | animal, person, vehicle, titan, item |
+| `near(x, y, r)` | Outlines that can be touched: one upright column, a `hull` for a vehicle or a `bone` for one limb, with `mass` and `push` | animal, person, vehicle, titan, limb, item |
 | `solid` | Its outlines stand in the way of all who walk | vehicle, titan, item |
 | `parts(o)` | The objects it is made of | vehicle, titan |
 | `mind(o)` | What it wants, with weights | animal, person |
@@ -48,6 +48,7 @@ Do not write a collision rule for a kind. List its shapes, and every mover meets
 - Leaves are soft. They never stop anybody. `softAt` says how deep a walker stands in any bush, wild, in a bed or by a city house, and walking slows by it.
 - One rule for all: a step is refused only when it goes deeper. Whoever is inside something can walk out.
 - Give an outline its `mass`. Without one it cannot be moved. Give it a `velocity` when it moves by itself, as a Titan's foot does.
+- A part that comes off takes its shapes along. `pieces.launch(parent, {bones, density})` turns any list of bones into a free body with its own weight, and `pieces.solids` lists it for everybody until the session ends. A Titan's ruined arm does this. The engine draws it with the code that drew it on the shoulder: `giantLies` says how the old body would be turned if it had fallen along.
 - The limbs of the Titans come from one joint table in `source/titan-forms.h`, read by the drawing and by `titanBones`. A new guardian is one more row.
 
 ## Flows

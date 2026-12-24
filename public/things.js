@@ -308,6 +308,8 @@ globalThis.things=(()=>{
  define('titan',{solid:true,near:(x,y,r)=>typeof giants==='undefined'?[]:giants.solids?.(x,y,r)||[],hosts:()=>typeof giants==='undefined'?[]:giants.hosts?.()||[],seats:o=>giants.seats(o),
   parts:o=>bodies.titan.map((p,i)=>({name:p.name,condition:o.condition[i],on:o.condition[i]>0})),
   read:o=>({name:o.name,at:[o.x,o.y,o.z],kg:75*(656*o.k)**3*materials.stone.density/materials.flesh.density,material:'stone',alive:o.hp>0,condition:o.hp/4})})
+ // A limb that came off one of the above. It is stone like any boulder now.
+ define('limb',{solid:true,near:(x,y,r)=>globalThis.pieces?.solids(x,y,r)||[],read:o=>({name:o.name,at:[o.x,o.y,o.z],kg:o.mass,material:'stone'})})
  define('dragon',{hosts:()=>globalThis.civic?.dragonHosts?.()||[],seats:(o,rider)=>globalThis.civic.dragonSeats(rider),
   read:()=>({name:'City dragon',kg:38000,material:'flesh',alive:true})})
  // What a running game has put here (game-cast.js). Cars, loose parts and
