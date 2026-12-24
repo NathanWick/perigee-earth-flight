@@ -5,7 +5,7 @@ const key=/^[a-f0-9]{32}$/
 const cityOpened=Date.UTC(2026,11,23,10,45)
 // The five towns, build 296. Older edits decide whether they take their first
 // site in the public world.
-const townsOpened=Date.UTC(2026,11,24,0,15)
+const townsOpened=Date.UTC(2026,11,24,0,2)
 const response=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}})
 export async function sync(req,db,now=Date.now(),preview=false){
  if(req.method!=='POST'||!req.headers.get('content-type')?.startsWith('application/json'))return response({},405)
