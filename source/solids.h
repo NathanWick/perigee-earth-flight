@@ -140,18 +140,18 @@ API(treeNear) int treeNear(double x,double y,float w){
  return trunks(x,y,w+.6f,[&](const Shape &s){return sq(x-s.x)+sq(y-s.y)<sq(w+s.r);});
 }
 // An animal or a person takes a step.
-bool refuses(double fromX,double fromY,double x,double y,float z,float w,bool dead){
+int refuses(double fromX,double fromY,double x,double y,float z,float w,bool dead){
  auto refuse=[&](const Shape &s){
   Gap g,was;
   if(!gap(s,x,y,z,1.55f,g)||g.d>=w)return false;
   return !gap(s,fromX,fromY,z,1.55f,was)||was.d>=w||g.d<was.d-1e-4f;
  };
- return trunks(x,y,w,refuse)||woodland::rockContact(x,y,w,2.05f,0)>0||
-  objects(x,y,z,w,refuse,dead)||orchard::rail(x,y,z,w*.85f)||orchard::crop(x,y,w);
+ return trunks(x,y,w,refuse)?1:woodland::rockContact(x,y,w,2.05f,0)>0?2:
+  objects(x,y,z,w,refuse,dead)?3:orchard::rail(x,y,z,w*.85f)||orchard::crop(x,y,w)?4:0;
 }
 API(solidStep) int solidStep(double fromX,double fromY,double x,double y,float z,float w){
  // Somebody pressed between several of the dead steps over them.
- return refuses(fromX,fromY,x,y,z,w,!nature::minds::amid(fromX,fromY,w));
+ return refuses(fromX,fromY,x,y,z,w,!nature::minds::amid(fromX,fromY,w))>0;
 }
 // The player walks up to things and slides along them. A low edge is a step
 // up, and `stride` is how high a boulder they get onto.

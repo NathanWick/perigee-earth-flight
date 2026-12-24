@@ -64,6 +64,11 @@ globalThis.fixDesk=(()=>{
    s.walk?(s.wings?'Suit flight':s.swim?'Swimming':'On foot'):'Flying the ship',view:s.walk?walkingThird()?'Third person':'First person':globalThis.shipCabin?.active?shipCabin.third?'Third person':'First person':firstPerson?'Pilot view':'Chase camera'}))
   add(()=>({holding:document.querySelector('button[id^=tool][aria-pressed=true]')?.getAttribute('aria-label')||undefined,panel:panel||undefined}))
   add(()=>({controller:pad.using,screen:innerWidth+'×'+innerHeight+' @'+devicePixelRatio,graphics:earthBoot.state.surface+' · level '+earthBoot.state.level,browser:navigator.userAgent}))
+  // The animals close by, with what each wants and what is in its way.
+  add(()=>{
+   const list=near?globalThis.wildMotives?.meant?.(view(s),3):null
+   return list?.length?{animals:list.map(({name,d,aimed,lines,row})=>({name,away:round(d,1),...aimed&&{aimed},state:lines.join('\n'),row}))}:{}
+  })
   out.errors=errors.slice()
   return out
  }

@@ -1058,7 +1058,7 @@ const companions=(()=>{
    try{(globalThis.worldVault||localStorage).setItem('perigee.nudge.v1',nudge?'1':'0')}catch{}
   }
   $('callPets').onclick=call
-  $('findPets').onclick=()=>openPanel('guideBook')
+  $('findPets').onclick=()=>fieldGuide.open('animals')
   const orbit=handlers.KeyR
   handlers.KeyR=()=>s.walk&&s.body===(globalThis.groundId||0)?call():orbit()
   const coast=handlers.KeyK

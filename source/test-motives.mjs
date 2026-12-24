@@ -95,3 +95,15 @@ rules.reset();console.log('Gathered',(near/count).toFixed(2));assert(near/count>
  }
  console.log('Grazer ·',acts.join(' > '));assert(fed&&sheltered,'a meal, then shelter')
 }
+// The diagnostics tool and notes from the game say why an animal stands
+// where it is, in the same words for every kind.
+{
+ const deer=12805,why=motives.plight(deer),text=why.lines.join('\n')
+ assert(why.verdict&&!/undefined|NaN/.test(text),text)
+ for(const part of ['Wants: ','Doing: ','Speed: ','Next step: ','Last hit or scare: none','Updated ','No. '+deer])assert(text.includes(part),part+' missing in\n'+text)
+ assert(why.row.length===42&&why.row.every(Number.isFinite))
+ assert(m.startle(deer,why.row[17]-2,why.row[18],2,1))
+ assert.match(motives.plight(deer).lines.join('\n'),/running away, going[\s\S]*scare: 0.0 s ago/)
+ assert.equal(motives.plight(987654321),null)
+ console.log('Readout ·',why.verdict)
+}
