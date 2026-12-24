@@ -1547,7 +1547,7 @@ const alpine=(()=>{
    gl.stencilFunc(gl.ALWAYS,+on,255)
   }
   // Where the scene is drawn: the canvas, or upscale.js's smaller picture.
-  const upscaler=globalThis.upscale?.attach(gl,mobile)
+  const upscaler=globalThis.upscale?.attach(gl)
   let stage=null
   // The last step of a frame. Later effects belong right before it.
   function conclude(){
@@ -2044,7 +2044,7 @@ const alpine=(()=>{
    const began=performance.now()
    overhead.active=false
    if(gl.isContextLost())return false
-   stage=upscaler?.begin(w,h,earthBoot.state.level)||null
+   stage=upscaler?.begin(w,h)||null
    if(tuning)gl.uniform4fv(tuning,p.tune||[0,0,0,0])
    if(bends)gl.uniform1f(bends,m.riversAge?.(-1)??0)
    if(regional)regional(waterLoc,chartHeight,x,y,p.h)
@@ -2144,7 +2144,9 @@ const alpine=(()=>{
    }
    gl.uniform2f(focal,2*h/(p.fov*w),2/p.fov)
    if(cityView){
+    // Loading the city's pictures leaves another program running.
     if(cityView.prepare(x,y,config[123],p)&&page)page.valid=false
+    gl.useProgram(program)
     cityFrameNow=cityView.near(x,y)?cityScene(p,x,y,w,h):null
     cityView.map()
     gl.uniform4f(cityFrame,x-metro.west,y-metro.south,metro.grade,cityFrameNow?1:0)

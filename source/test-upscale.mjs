@@ -34,7 +34,7 @@ assert.equal(c.bound.FRAMEBUFFER,null);assert.deepEqual(c.bound.view,[0,0,2400,1
 const all=c.live.size
 for(let i=0;i<9;i++){pass.begin(1300+i%2*86,730+i%2*49,0);pass.finish(2400,1350)}
 assert.equal(c.live.size,all,'a changing size gives its memory back')
-assert(c.calls.some(([k,,n])=>k==='renderbufferStorageMultisample'&&n===4),'edges are smoothed')
+assert(!c.calls.some(([k])=>k==='renderbufferStorageMultisample'),'one sample a pixel, as on the canvas')
 // The choice is remembered. A test shows others without changing it.
 u=load();assert.equal(u.mode,'fast');assert.equal(u.active,false,'not before there is a renderer')
 pass=u.attach(c.gl,false)

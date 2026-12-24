@@ -1,8 +1,8 @@
 // Draw the world with fewer pixels and rebuild a sharp picture from them.
 // Without this the browser stretches the small canvas over the screen, which
-// blurs it. The scene goes to a target of its own with smoothed edges, then
-// two passes rebuild it at the canvas size: one follows the edges, one
-// sharpens. The method is AMD FidelityFX Super Resolution 1.0 (EASU and RCAS),
+// blurs it. The scene goes to a target of its own. One pass smooths its
+// edges, then two rebuild it at the canvas size: one follows the edges, one
+// sharpens. The last two are AMD FidelityFX Super Resolution 1.0 (EASU and RCAS),
 // written out for WebGL 2.
 //
 // Copyright (c) 2021 Advanced Micro Devices, Inc. All rights reserved.
@@ -35,6 +35,41 @@ globalThis.upscale=(()=>{
  try{mode=Math.max(0,modes.findIndex(v=>v.id===localStorage.getItem(KEY)))}catch{}
  const VERTEX='#version 300 es\nvoid main(){gl_Position=vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,0.,1.);}'
  const HEAD='#version 300 es\nprecision highp float;precision highp sampler2D;uniform sampler2D photo;out vec4 pixel;\n'
+ // Smooth the stairs along edges first, or the next pass would rebuild them
+ // faithfully. Find the end of each step on both sides and blend by how near it
+ // is, after FXAA by Timothy Lottes. Several samples a pixel would do this too,
+ // but they pick up every hairline gap between two faces as a dark dotted line.
+ const SMOOTH=HEAD+`uniform vec2 texel;
+  float luma(vec3 c){return dot(c,vec3(.299,.587,.114));}
+  float at(vec2 uv){return luma(textureLod(photo,uv,0.).rgb);}
+  void main(){
+   vec2 uv=gl_FragCoord.xy*texel;
+   vec4 here=textureLod(photo,uv,0.);
+   float m=luma(here.rgb),n=at(uv+vec2(0.,texel.y)),s=at(uv-vec2(0.,texel.y)),e=at(uv+vec2(texel.x,0.)),w=at(uv-vec2(texel.x,0.));
+   float high=max(m,max(max(n,s),max(e,w))),low=min(m,min(min(n,s),min(e,w))),span=high-low;
+   if(span<max(.04,high*.12)){pixel=here;return;}
+   float ne=at(uv+texel),sw=at(uv-texel),nw=at(uv+texel*vec2(-1.,1.)),se=at(uv+texel*vec2(1.,-1.));
+   bool level=abs(n+s-2.*m)*2.+abs(ne+se-2.*e)+abs(nw+sw-2.*w)>=abs(e+w-2.*m)*2.+abs(ne+nw-2.*n)+abs(se+sw-2.*s);
+   float a=level?s:w,b=level?n:e,da=abs(a-m),db=abs(b-m),steep=.25*max(da,db);
+   float across=level?texel.y:texel.x,middle;
+   if(da>=db){across=-across;middle=.5*(a+m);}else middle=.5*(b+m);
+   vec2 walk=level?vec2(texel.x,0.):vec2(0.,texel.y),edge=uv+(level?vec2(0.,.5*across):vec2(.5*across,0.));
+   vec2 back=edge,ahead=edge;float lb=0.,la=0.;bool endB=false,endA=false;
+   for(int i=0;i<9;i++){
+    float stride=i<4?1.:i<7?2.:4.;
+    if(!endB){back-=walk*stride;lb=at(back)-middle;endB=abs(lb)>=steep;}
+    if(!endA){ahead+=walk*stride;la=at(ahead)-middle;endA=abs(la)>=steep;}
+    if(endA&&endB)break;
+   }
+   float x=level?uv.x-back.x:uv.y-back.y,y=level?ahead.x-uv.x:ahead.y-uv.y;
+   bool nearBack=x<y;
+   // Only the side that belongs to the step moves.
+   float shift=((nearBack?lb:la)<0.)!=(m-middle<0.)?.5-min(x,y)/(x+y):0.;
+   // Single stray pixels lean on their neighbours a little.
+   float lone=clamp(abs((2.*(n+s+e+w)+ne+nw+se+sw)/12.-m)/span,0.,1.);
+   lone=lone*lone*(3.-2.*lone);shift=max(shift,.6*lone*lone);
+   pixel=textureLod(photo,uv+(level?vec2(0.,shift*across):vec2(shift*across,0.)),0.);
+  }`
  const EDGES=HEAD+`uniform vec2 ratio;
   ivec2 last;
   vec4 at(ivec2 p){return texelFetch(photo,clamp(p,ivec2(0),last),0);}
@@ -102,10 +137,10 @@ globalThis.upscale=(()=>{
    pixel=vec4(clamp(c,0.,e.a),e.a);
   }`
  // The passes of one drawing context.
- function attach(gl,mobile){
+ function attach(gl){
   ready=true
   const UNIT=10
-  let edges,sharpen,blank,scene=null,smooth=null,wide=null,failed=false
+  let soften,edges,sharpen,blank,scene=null,smooth=null,wide=null,failed=false
   function build(source){
    const program=gl.createProgram()
    for(const [type,text] of [[gl.VERTEX_SHADER,VERTEX],[gl.FRAGMENT_SHADER,source]]){
@@ -119,49 +154,41 @@ globalThis.upscale=(()=>{
    const at=k=>gl.getUniformLocation(program,k)
    const running=gl.getParameter(gl.CURRENT_PROGRAM)
    gl.useProgram(program);gl.uniform1i(at('photo'),UNIT);gl.useProgram(running)
-   return {program,ratio:at('ratio'),sharp:at('sharp')}
+   return {program,ratio:at('ratio'),sharp:at('sharp'),texel:at('texel')}
   }
   function drop(t){
    if(!t)return
-   gl.deleteFramebuffer(t.fb);if(t.color)gl.deleteTexture(t.color)
-   for(const b of t.buffers||[])gl.deleteRenderbuffer(b)
+   gl.deleteFramebuffer(t.fb);gl.deleteTexture(t.color)
+   if(t.depth)gl.deleteRenderbuffer(t.depth)
   }
-  // One target for the scene. With smoothed edges it has several samples a
-  // pixel, and a plain one beside it to read from.
-  function target(w,h,{samples=0,depth=false}){
-   const t={w,h,samples,fb:gl.createFramebuffer(),buffers:[]}
+  function target(w,h,{depth=false,filter=gl.NEAREST}={}){
+   const t={w,h,fb:gl.createFramebuffer(),color:gl.createTexture()}
    gl.bindFramebuffer(gl.FRAMEBUFFER,t.fb)
-   const buffer=(format,point)=>{
-    const b=gl.createRenderbuffer();t.buffers.push(b);gl.bindRenderbuffer(gl.RENDERBUFFER,b)
-    if(samples)gl.renderbufferStorageMultisample(gl.RENDERBUFFER,samples,format,w,h)
-    else gl.renderbufferStorage(gl.RENDERBUFFER,format,w,h)
-    gl.framebufferRenderbuffer(gl.FRAMEBUFFER,point,gl.RENDERBUFFER,b)
-   }
-   if(samples)buffer(gl.RGBA8,gl.COLOR_ATTACHMENT0)
-   else{
-    t.color=gl.createTexture();gl.activeTexture(gl.TEXTURE0+UNIT);gl.bindTexture(gl.TEXTURE_2D,t.color)
-    gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,w,h)
-    for(const k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.NEAREST)
-    for(const k of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE)
-    gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t.color,0)
-   }
+   gl.activeTexture(gl.TEXTURE0+UNIT);gl.bindTexture(gl.TEXTURE_2D,t.color)
+   gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,w,h)
+   for(const k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,filter)
+   for(const k of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE)
+   gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t.color,0)
    // The same depth format as the canvas and the copies the effects take.
-   if(depth)buffer(gl.DEPTH24_STENCIL8,gl.DEPTH_STENCIL_ATTACHMENT)
+   if(depth){
+    t.depth=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,t.depth)
+    gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH24_STENCIL8,w,h)
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_STENCIL_ATTACHMENT,gl.RENDERBUFFER,t.depth)
+   }
    if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE){drop(t);throw Error('No room for the scene picture')}
    return t
   }
-  const fits=(t,w,h,samples=0)=>t&&t.w===w&&t.h===h&&t.samples===samples
+  const fits=(t,w,h)=>t&&t.w===w&&t.h===h
   function release(){for(const t of [scene,smooth,wide])drop(t);scene=smooth=wide=null}
   // Where to draw this frame's scene, or null for the canvas itself.
-  function begin(w,h,level){
+  function begin(w,h){
    if(!modes[now()].sharp||failed){if(scene)release();return null}
    try{
-    if(!edges){edges=build(EDGES);sharpen=build(SHARPEN);blank=gl.createVertexArray()}
-    const samples=Math.min(mobile||level===2?2:4,gl.getParameter(gl.MAX_SAMPLES))
-    if(!fits(scene,w,h,samples)){
+    if(!edges){soften=build(SMOOTH);edges=build(EDGES);sharpen=build(SHARPEN);blank=gl.createVertexArray()}
+    if(!fits(scene,w,h)){
      drop(scene);drop(smooth);scene=smooth=null
-     scene=target(w,h,{samples,depth:true})
-     smooth=target(w,h,{})
+     scene=target(w,h,{depth:true,filter:gl.LINEAR})
+     smooth=target(w,h)
      gl.bindFramebuffer(gl.FRAMEBUFFER,null)
     }
     return scene.fb
@@ -175,13 +202,14 @@ globalThis.upscale=(()=>{
   // Rebuild the finished scene on the canvas. The caller restores its program.
   function finish(W,H){
    const {w,h}=scene
-   gl.bindFramebuffer(gl.READ_FRAMEBUFFER,scene.fb);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,smooth.fb)
-   gl.blitFramebuffer(0,0,w,h,0,0,w,h,gl.COLOR_BUFFER_BIT,gl.NEAREST)
-   // Depth and samples are done with. A phone or a Mac need not store them.
-   gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER,[gl.COLOR_ATTACHMENT0,gl.DEPTH_STENCIL_ATTACHMENT])
-   if(!fits(wide,W,H)){drop(wide);wide=null;wide=target(W,H,{})}
+   // Depth is done with. A phone or a Mac need not store it.
+   gl.bindFramebuffer(gl.FRAMEBUFFER,scene.fb);gl.invalidateFramebuffer(gl.FRAMEBUFFER,[gl.DEPTH_STENCIL_ATTACHMENT])
+   if(!fits(wide,W,H)){drop(wide);wide=null;wide=target(W,H)}
    for(const k of [gl.DEPTH_TEST,gl.BLEND,gl.STENCIL_TEST,gl.SCISSOR_TEST])gl.disable(k)
-   gl.bindVertexArray(blank);gl.activeTexture(gl.TEXTURE0+UNIT);gl.viewport(0,0,W,H)
+   gl.bindVertexArray(blank);gl.activeTexture(gl.TEXTURE0+UNIT);gl.viewport(0,0,w,h)
+   gl.bindTexture(gl.TEXTURE_2D,scene.color);gl.bindFramebuffer(gl.FRAMEBUFFER,smooth.fb)
+   gl.useProgram(soften.program);gl.uniform2f(soften.texel,1/w,1/h);gl.drawArrays(gl.TRIANGLES,0,3)
+   gl.viewport(0,0,W,H)
    gl.bindTexture(gl.TEXTURE_2D,smooth.color);gl.bindFramebuffer(gl.FRAMEBUFFER,wide.fb)
    gl.useProgram(edges.program);gl.uniform2f(edges.ratio,w/W,h/H);gl.drawArrays(gl.TRIANGLES,0,3)
    gl.bindTexture(gl.TEXTURE_2D,wide.color);gl.bindFramebuffer(gl.FRAMEBUFFER,null)
