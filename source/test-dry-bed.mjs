@@ -24,6 +24,8 @@ const river=[];for(let y=-1250;y<=-100;y+=25)for(let x=-300;x<=300;x+=25)if(dept
 assert(river.length>150)
 dam();const bed=river.filter(([x,y])=>depth(x,y)===0)
 assert(bed.length>120,'the river below the dam is dry')
+// Between the metre points too, where a film of water once covered the bed.
+for(let y=-135;y<-95;y+=.5)for(let x=60;x<200;x+=.5)assert(depth(x,y)<.001,'a film of water at '+[x,y])
 
 for(const [x,y] of [[200,-460],[100,-250],[130,-100]])for(const name of ['block','stack','wall']){
  dam();build[name](x,y);let wet=0
