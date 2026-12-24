@@ -2,7 +2,9 @@
 // time so fast-forward never accelerates the vibration or moves the reticle.
 const motionFx=(()=>{
  let steady=false,t=0,air=0,level=0,age=0,ground=0,actor,manual,load=0,response=0
- let throttle=0,silenced=-1,shaking=0,stilled=false,timing=null
+ let throttle=0,silenced=-1,shaking=0,stilled=false,timing=null,jolt=0,hitAt=-9
+ // A blow that lands shakes the arm, and the head a little with it.
+ const knock=force=>{jolt=force;hitAt=t}
  try{steady=((globalThis.worldVault||localStorage).getItem('perigee.steady')??String(matchMedia('(prefers-reduced-motion: reduce)').matches))==='true'}catch{}
  function reduce(v){steady=v;try{(globalThis.worldVault||localStorage).setItem('perigee.steady',String(v))}catch{}}
  function tremor(wt){
@@ -127,14 +129,15 @@ const motionFx=(()=>{
   }
   const step=typeof giants!=='undefined'&&giants.tremor&&!q.climb?giants.tremor():0
   const quake=Math.max(ground,step)*(1-smooth(.2,9,q.walk?q.jump||0:q.h))
-  if(!quake)return p
+  const since=t-hitAt,kick=!steady&&since<.4?jolt*Math.min(1,since/.025)*Math.exp(-since/.06):0
+  if(!quake&&!kick)return p
   const strength=quake*(steady?.09:1)
   // A guardian's step is a slow heave. An earthquake chatters.
   const slow=step>ground?.42:1
   const pulse=(x,y,z,phase)=>.52*Math.sin(x*slow*t+phase)+.31*Math.sin(y*slow*t)+.17*Math.cos(z*slow*t)
-  const pitch=strength*.035*pulse(18,32,61,.2)
+  const pitch=strength*.035*pulse(18,32,61,.2)+.016*kick
   const yaw=strength*.02*pulse(25,43,62,1)
-  const roll=strength*.042*pulse(13,32,47,1)
+  const roll=strength*.042*pulse(13,32,47,1)-.009*kick
   // Rotate both sky bases, light, and the projected ship as one camera.
   const front=unit([yaw,-pitch,1]),right=unit(cross([-roll,1,0],front))
   const turn=[right,cross(front,right),front]
@@ -147,5 +150,5 @@ const motionFx=(()=>{
   }
   return p
  }
- return {epicentre(x,y,strength,event){manual={x,y,strength,event}},update,camera,trigger,reduce,tremor,get air(){return air},get ground(){return ground},get level(){return level},get centre(){return manual?{x:manual.x,y:manual.y}:null},get timing(){return timing},get called(){return !!manual?.event},get shaking(){return shaking},hold(on){stilled=on},get age(){return age},get steady(){return steady},get pressure(){return load}}
+ return {epicentre(x,y,strength,event){manual={x,y,strength,event}},update,camera,knock,trigger,reduce,tremor,get air(){return air},get ground(){return ground},get level(){return level},get centre(){return manual?{x:manual.x,y:manual.y}:null},get timing(){return timing},get called(){return !!manual?.event},get shaking(){return shaking},hold(on){stilled=on},get age(){return age},get steady(){return steady},get pressure(){return load}}
 })()

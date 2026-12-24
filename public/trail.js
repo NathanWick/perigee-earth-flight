@@ -1686,6 +1686,8 @@ const trail=(()=>{
  function swordSwing(style,source,preload=0){
   windup={yaw:source.yaw,tilt:source.tilt,style,span:style===2?.69:.49,owner:s}
   swing=clock-preload*windup.span;struck=false
+  // Through the air, until it meets something.
+  m.toolBite?.(0)
   fieldcraft.swish()
  }
  function lightStyle(){return windup?.style===0&&clock-swing<1.27?1:0}
@@ -1888,6 +1890,7 @@ const trail=(()=>{
    if(online())liveWorld.post([2,0,b.id,b.type,b.x,b.y,0,2,...cut])
    else strikeBody(b,cut)
    hitUntil=clock+.18
+   m.toolBite?.(things.blow(things.mass(b.kind?'person':'animal',b),.7))
    if(audio)trailSound('stone',1.18)
    return
   }
@@ -1896,6 +1899,7 @@ const trail=(()=>{
    if(foxInReach(victim.ref||victim.id)!=null){hitUntil=clock+.18;companions.foxCall()}
    return
   }
+  m.toolBite?.(things.blow(things.mass(victim.kind?'person':'animal',victim),.7))
   const angle=slashAngle()
   const key=victim.kind?personKey(victim):victim.ref?.id||victim.ref?.cutKey||victim.id
   const cut=bladeProbe(key,+!!victim.kind,angle)?.cut||[...bladePoint(victim,x,y),angle,0]

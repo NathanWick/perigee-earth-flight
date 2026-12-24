@@ -797,6 +797,7 @@ globalThis.garden=(()=>{
    const n=g.harvest(p)
    if(!n)return say('Planted '+g.date(p.born)+' · '+Math.round(p.g*100)+'% grown')
    say('Harvested '+n+' · '+g.crops[p.type][0])
+   fieldcraft.reachTo?.([x,y,alpine.hydro().terrainLevel(x,y)+.25])
   }else if(tilling){
    const m=alpine.hydro(),u=Math.floor(x),v=Math.floor(y)
    // Reuse the original one-square save operation for each dry patch.

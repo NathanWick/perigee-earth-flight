@@ -153,6 +153,39 @@ globalThis.things=(()=>{
   }
   return card(kind,o)?.kg
  }
+ // How fast arms move a weight, in radians a second. Everything that is held,
+ // carried or pushed takes its pace from here: a stick follows at once, a
+ // boulder starts late and swings on.
+ const heave=kg=>Math.max(4,20/Math.sqrt(1+Math.max(0,kg||0)/2))
+ // Seconds to swing a door or a lid of that weight. Short, because the next
+ // press waits for it.
+ const swingTime=kg=>.2+1.1/heave(kg)
+ // Its way there, 0 to 1. A heavy one (slow 1) starts later and arrives faster.
+ function ease(t,slow=0){t=t**(1+.45*slow);return t*t*(3-2*t)}
+ // A load in the arms follows a turn of the body late, by its weight.
+ function drag(limit=.8){
+  let lag=0,speed=0,yaw,time
+  return (now,at,kg)=>{
+   const dt=at-time,turn=Math.atan2(Math.sin(now-yaw),Math.cos(now-yaw))
+   time=at;yaw=now
+   if(!(dt>=0&&dt<.3)){lag=speed=0;return 0}
+   lag=Math.max(-limit,Math.min(limit,lag-turn))
+   const w=heave(kg),n=Math.ceil(dt/.01)
+   for(let i=0;i<n;i++){speed+=(-w*w*lag-1.5*w*speed)*dt/n;lag+=speed*dt/n}
+   return lag
+  }
+ }
+ // What the hands hold, by the engine's number for the picture (camp.h). 100
+ // is the axe.
+ const gear={2:1.4,3:4,4:.8,5:5.4,7:3.2,8:1.8,9:.8,10:2.6,12:.3,13:.06,15:1.7,100:2.2}
+ // A blow by the player's hand that landed. The arm feels how much weight
+ // stood behind the surface: returns how far that stops it, 0 to 1.
+ function blow(kg,hard=1){
+  const force=kg===Infinity?1:kg/(kg+30)
+  if(typeof motionFx!=='undefined')motionFx.knock?.(force*hard)
+  globalThis.instruments?.thump?.(force*hard)
+  return force
+ }
  function weight(kg){
   if(!(kg>0))return ''
   if(kg>=1e9)return Math.round(kg/1e9)+' million t'
@@ -268,5 +301,5 @@ globalThis.things=(()=>{
  define('dragon',{hosts:()=>globalThis.civic?.dragonHosts?.()||[],seats:(o,rider)=>globalThis.civic.dragonSeats(rider),
   read:()=>({name:'City dragon',kg:38000,material:'flesh',alive:true})})
  define('item',{solid:true,near:(x,y,r)=>(globalThis.fieldItems?.solids||[]).filter(o=>Math.hypot(o.x-x,o.y-y)<r).map(o=>({...o,kind:'item'})),read:o=>globalThis.fieldItems?.facts?.(o)})
- return {materials,define,card,around,standing,sweep,place,hosts,seats,solid,strike,knockdown,injury,parts,mind,split,rockScale,mass,weight,age,lines,bodies,whole,harm,able,hurt,kinds:()=>[...kinds.keys()]}
+ return {materials,define,card,around,standing,sweep,place,hosts,seats,solid,strike,knockdown,injury,parts,mind,split,rockScale,mass,heave,swingTime,ease,drag,gear,blow,weight,age,lines,bodies,whole,harm,able,hurt,kinds:()=>[...kinds.keys()]}
 })()

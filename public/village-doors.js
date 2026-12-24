@@ -4,7 +4,7 @@
 // player has already built. Nothing here is saved: doors are shut when a
 // world opens, and room for a build follows from the build itself.
 globalThis.villageDoors=(()=>{
- const reach=2.1,time=.44,hold=.1
+ const reach=2.1,hold=.1
  const moving=new Map(),guests=new Map()
  const far=(x,y)=>Math.abs(x)>60||y<-60||y>75
  let mesh,boxes=[],stamp,geo
@@ -45,7 +45,9 @@ globalThis.villageDoors=(()=>{
  function turn(i,state){
   const d=door(mesh,i);if(!d||d.state===state)return false
   mesh.turnDoor(i,state)
-  moving.set(i,{from:d.swing,to:state,start:s.time})
+  // One leaf of planks, 5 cm thick.
+  const kg=560*d.half*d.tall*.05
+  moving.set(i,{from:d.swing,to:state,start:s.time,time:things.swingTime(kg),slow:Math.min(1,kg/60)})
   return true
  }
  // Returns what the glove does, 'blocked', or nothing at all.
@@ -70,14 +72,13 @@ globalThis.villageDoors=(()=>{
   // Turning a leaf north moves its south face toward the middle.
   return [d.x+k*(d.half-r*Math.cos(a))+k*across*Math.sin(a),d.y+r*Math.sin(a)+across*Math.cos(a),d.z+1.07]
  }
- const ease=t=>t*t*(3-2*t)
  function tick(){
   const m=engine();if(!m){moving.clear();guests.clear();return}
   mesh=m
   for(const [i,q] of moving){
-   const t=(s.time-q.start-hold)/time
+   const t=(s.time-q.start-hold)/q.time
    if(s.time<q.start||t>=1){m.swingDoor(i,q.to);moving.delete(i)}
-   else if(t>0)m.swingDoor(i,q.from+(q.to-q.from)*ease(t))
+   else if(t>0)m.swingDoor(i,q.from+(q.to-q.from)*things.ease(t,q.slow))
   }
   visit(m);room(m)
  }

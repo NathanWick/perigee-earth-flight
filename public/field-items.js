@@ -440,7 +440,7 @@ globalThis.fieldItems=(()=>{
    return Math.abs(u)<.6*b.w&&Math.abs(v)<.6*b.h // Buried in the body.
   })
  }
- let ghost
+ let ghost,pull=things.drag()
  function support(o,m){
   if(o.anchor){
    const p=fieldcraft.counterAnchor(o.anchor)
@@ -653,29 +653,52 @@ globalThis.fieldItems=(()=>{
  }
  // Carry an animal at its real size, below the line of sight. One that is
  // too big for that is dragged alongside. Near a table or clear ground it
- // eases into the exact pose it will be set down in.
+ // eases into the exact pose it will be set down in. Its weight decides how
+ // fast it comes up and how late it follows a turn.
  function carry(o,x,y,eye,dir){
   let to
+  const kg=dimensions(o).weight,yaw=s.yaw+pull(s.yaw,s.time,kg)
   const [w,h]=footprint(o),large=animal(o)&&Math.max(w,h)>.95
   const low=spot&&!spot.anchor&&(large||!(spot.z<eye-1.3&&dir[2]>-.4&&Math.hypot(spot.x-x,spot.y-y)>1.3))
   if(spot?.fit)to={...spot.fit,a:spot.fit.face,k:o.scale,c:1,b:1}
   else if(spot?.floor)to={...spot.floor,k:o.scale,c:0,b:1}
   else if(low)to={...spot,a:spot.a??-s.yaw,k:o.scale,c:0,b:0}
   else if(large){
-   const c=Math.sin(s.yaw),d=Math.cos(s.yaw),r=h+.8,m=alpine.hydro()
-   const p=rooted(o,x+.3*c+r*d,y+.3*d-r*c,Math.PI/2-s.yaw)
+   const c=Math.sin(yaw),d=Math.cos(yaw),r=h+.8,m=alpine.hydro()
+   const p=rooted(o,x+.3*c+r*d,y+.3*d-r*c,Math.PI/2-yaw)
    to={...p,z:ground(m,p.x,p.y,(s.feet??0)+.6),k:o.scale,c:0,b:0}
-  }else if(rock(o)){
+  }else{
    // Hugged below the line of sight, and never lower than the ground.
-   const r=.35+Math.max(w,h),top=.17*o.scale
-   to={x:x+Math.sin(s.yaw)*r,y:y+Math.cos(s.yaw)*r,z:Math.max(eye-.6-top,eye-1.6),a:-s.yaw,k:o.scale,c:1,b:1}
-  }else to={x:x+dir[0]*1.22,y:y+dir[1]*1.22,z:eye+dir[2]*1.22-shape(o).tall*o.scale-.2,a:-s.yaw,k:o.scale,c:1,b:1}
+   const r=.3+(rock(o)?Math.max(w,h):h),top=(rock(o)?.17:shape(o).tall)*o.scale
+   to={x:x+Math.sin(yaw)*r,y:y+Math.cos(yaw)*r,z:Math.max(eye-.6-top,eye-1.6),a:-yaw,k:o.scale,c:1,b:1}
+  }
   // Ease relative to the player, so walking does not leave it behind.
-  if(ghost?.o!==o)ghost={o,time:s.time,p:{...(ghost?.from||to)}}
+  if(ghost?.o!==o)ghost={o,time:s.time,start:s.time,p:{...(ghost?.from||to)}}
   else Object.assign(ghost.p,{x:ghost.p.x+x-ghost.x,y:ghost.p.y+y-ghost.y,z:ghost.p.z+eye-ghost.eye})
-  ghost.p=blend(ghost.p,to,1-Math.exp(-15*Math.max(0,s.time-ghost.time)))
+  const heave=things.heave(kg),pace=Math.min(15,1.5*heave)*(.15+.85*ease((s.time-ghost.start)*heave/3))
+  ghost.p=blend(ghost.p,to,1-Math.exp(-pace*Math.max(0,s.time-ghost.time)))
   Object.assign(ghost,{x,y,eye,time:s.time})
   return ghost.p
+ }
+ // Where both hands lie on what is carried in the arms, for camp.h: on
+ // either side of it, where the player sees them. They reach for it on the way up and are the
+ // last to let go. While it is only held over a spot out of reach, they rest.
+ let laid
+ function grip(){
+  if(!alpine.hydro()?.productCount)return
+  const o=held||laid?.o,loose=held?0:laid?ease((s.time-laid.time)/.24):1
+  if(!o||loose>=1||o.kind&&!rock(o)||o.patient||!s.walk){laid=null;return}
+  const p=held?ghost?.o===o&&ghost.p:displayed(o)
+  if(!p)return
+  const [x,y]=alpine.local(s),[w,h]=footprint(o),dx=p.x-x,dy=p.y-y,d=Math.hypot(dx,dy)||1
+  const large=animal(o)&&Math.max(w,h)>.95
+  // An animal that is dragged gives one hand something to hold.
+  // A big one is held by its near edge, as far round as the arms go.
+  const near=large?.8*h:Math.min(.9*h,Math.max(.28*h,d-.6)),half=large?0:Math.min(.46,w*Math.sqrt(1-(near/h)**2))
+  const at=[p.x-dx/d*near,p.y-dy/d*near,p.z+.85*o.scale*(rock(o)?.17:shape(o).tall)],eye=(s.feet??0)+1.72+(s.jump||0)-(s.crouch||0)
+  const age=held?s.time-ghost.start:9,close=ease((1.25-Math.hypot(at[0]-x,at[1]-y,at[2]-eye+.4))/.3)
+  const hold=(1-loose)*ease(age/.16)*Math.max(close,ease((.6-age)/.3))
+  return hold>0?[...at,large?1:2,2*half,0,hold]:undefined
  }
  // The workpiece gives under each stroke of the hands in camp.h.
  function react(t){
@@ -728,7 +751,7 @@ globalThis.fieldItems=(()=>{
  function lift(o){
   close();hover=null
   ghost={from:displayed(o)}
-  glides.delete(o);held=o;focus=site=null;label=''
+  glides.delete(o);held=o;pull=things.drag();focus=site=null;label=''
   notify(name(o)+' · Aim at a table or the ground · '+(typeof pad!=='undefined'&&pad.using?pad.legend('B'):'Backspace')+' lets go')
  }
  function dimensions(o){
@@ -790,6 +813,9 @@ globalThis.fieldItems=(()=>{
    }else{delete held.anchor;place(held,spot);held.yaw=spot.a??-s.yaw}
    const where=held.anchor?'On table · Aim at it for actions':spot.anchor?'Beside table · Aim at it for actions':'Set down'
    glide(held,held.kind&&!rock(held)||ghost?.o!==held?handPose():ghost.p,held.kind&&!rock(held)?.26:.2,.05,true)
+   laid={o:held,time:s.time}
+   // A small thing goes down with the hand still on it.
+   if(held.kind&&!rock(held))fieldcraft.reachTo?.(()=>{const p=displayed(laid?.o||o);return [p.x,p.y,p.z+.05]})
    held=ghost=null;label='';save()
    notify(where)
    return true
@@ -927,7 +953,7 @@ globalThis.fieldItems=(()=>{
   if(items.length<before)save()
  }
  const groundBodies=()=>room?[]:items.filter(o=>!o.kind&&o.id&&!o.patient&&!o.anchor&&!o.cargo&&o!==held)
- return {solids,split,get rockAimed(){return rockAimed()},dimensions,wither,facts,get aimed(){return held?null:focus},releaseCargo,liftCargo,letGo,groundBodies,holds:id=>items.some(o=>!o.kind&&o.id===id&&!o.patient?.kind),
+ return {get grip(){return grip()},get heldWeight(){return held?dimensions(held).weight:0},solids,split,get rockAimed(){return rockAimed()},dimensions,wither,facts,get aimed(){return held?null:focus},releaseCargo,liftCargo,letGo,groundBodies,holds:id=>items.some(o=>!o.kind&&o.id===id&&!o.patient?.kind),
   nudgeBody:o=>nudges.set(o,s.time),patients:()=>items.filter(o=>o.patient),save,populate,camera,use,grab,take,get canTake(){return !!bench(focus)},primary,controls,people,choose,get options(){return picker?.options},get busy(){return !!(picker||task)},
   lean(delta){
    if(!(progress?.[0]>0))return
