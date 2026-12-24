@@ -63,7 +63,7 @@ for(const {name,up,out,hit,mark,set,down} of strokes){
  const seen=[]
  for(const met of [1,0,1]){
   // Where the middle of the edge stands in view, right and up.
-  const path=[]
+  const path=[];clock+=3 // At rest again.
   for(const t of [0,.5*hit,.85*hit,hit,hit+.12,hit+.3,.99]){
    const r=hold(c=>{set(c,t);m.toolBite(t>=hit?met:0)},3),q=r.poses
    assert.equal(r.hands,1,`one hand holds the ${name}`)
