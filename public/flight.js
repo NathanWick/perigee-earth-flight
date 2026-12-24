@@ -1283,7 +1283,7 @@ function trailSound(kind,pitch=1,range=null,blast=null){
    voice(1640,530,.14,.44,0,true);voice(184,90,.21,.17);voice(432,319,.11,.078,.008)
    if(kind==='crack')for(let i=0;i<7;i++)voice(1200+i*130,290,.22,.25,.06+i*.105,true)
    break
-  case 'timber':
+  case 'treefall':case 'timber':
    voice(107,32,.76,.27);voice(540,70,.83,.52,0,true)
    for(let i=0;i<5;i++)voice(2100,755,.29,.19,.075*i,true)
    break
@@ -1515,7 +1515,7 @@ function hearSurroundings(buried){
 }
 // How loud each recorded loop is for one unit of the filtered noise or tone
 // it replaces, so both sound equally loud. The rest is what stays of that.
-const loopShare={breeze:[1,.12],gale:[1,.2],rush:[1,.2],under:[1,.15],cabin:[1,.15],engine:[1,.1],tractor:[1,.1],electric:[1,.12],jet:[1,.15],tyres:[1,.15]}
+const loopShare={breeze:[2.6,.12],gale:[1.4,.2],rush:[3.2,.2],under:[1.8,.15],cabin:[2,.15],engine:[2.6,.1],tractor:[4.8,.1],electric:[4,.12],jet:[2.3,.15],tyres:[2.4,.15]}
 function recordedLoop(name,value,now,time,rate=1){
  const [share,rest]=loopShare[name]
  if(!beds?.level('loop-'+name,share*value,now,time))return 1

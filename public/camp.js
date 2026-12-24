@@ -5443,6 +5443,8 @@ const fieldcraft=(()=>{
   catch{notify('Backpack changes could not be saved')}
  }
  const fallTime=h=>m?.fallSeconds?.(h)??1.46
+ // The leaves of a falling crown are heard this long before the trunk lands.
+ const crownLead=.9
  let falling
  const motions=new Map(),sharedHits=new Set()
  // A new trunk can shake while the previous one is still toppling.
@@ -7540,7 +7542,8 @@ const fieldcraft=(()=>{
   const age=action?s.time-action.start:0
   if(action?.mode===2){
    const split=fallTime(action.h)
-   if(age>=split&&!action.sound){if(audio)trailSound('timber');if(typeof trail!=='undefined')trail?.noise?.([action.x,action.y,c[21]],55);action.sound=true}
+   if(age>=split-crownLead&&!action.leaves){if(audio)trailSound('treefall');action.leaves=true}
+   if(age>=split&&!action.sound){if(typeof trail!=='undefined')trail?.noise?.([action.x,action.y,c[21]],55);action.sound=true}
   }
   // The chips fly as the point lands.
   if(mine&&(!on||s.time-mine.start>=.164)){
@@ -7569,8 +7572,8 @@ const fieldcraft=(()=>{
   c[255]=0
   for(const [key,move] of motions){
    const a=move.values,t=(move.local?s.time:liveWorld.now())-move.start
-   if(move.local&&!move.local.sound&&t>=fallTime(a[2])){
-    if(audio)trailSound('timber')
+   if(move.local&&!move.local.sound&&t>=fallTime(a[2])-crownLead){
+    if(audio)trailSound('treefall')
     move.local.sound=true
    }
    if(t>(a[5]===2?fallTime(a[2])+1.94:.62)){motions.delete(key);continue}

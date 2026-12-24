@@ -11,7 +11,11 @@ globalThis.fieldAudio=(()=>{
   try{
    const res=await fetch('./audio/foley.mp3?v='+info.version)
    if(!res.ok)return
-   const buffer=await ac.decodeAudioData(await res.arrayBuffer()),head=buffer.getChannelData(0)
+   // A lower rate holds all these sounds and takes a third less memory.
+   // Browsers that refuse it decode at the usual rate.
+   let small=ac
+   try{small=new OfflineAudioContext(1,1,32000)}catch{}
+   const buffer=await small.decodeAudioData(await res.arrayBuffer()),head=buffer.getChannelData(0)
    const limit=Math.min(head.length,Math.round(.2*buffer.sampleRate))
    let peak=0
    for(let i=0;i<limit;i++)if(Math.abs(head[i])>peak){peak=Math.abs(head[i]);origin=i/buffer.sampleRate}
@@ -22,13 +26,13 @@ globalThis.fieldAudio=(()=>{
   }catch{ /* Synthesis keeps playing. */ }
  }
  // A steady recording as a buffer of its own, at its place in the mix.
- function loop(ac,name){
+ function loop(ac,name,lift=1){
   const take=bank&&foleyBank.takes[name]?.[0]
   if(!take)return null
   const rate=bank.sampleRate,size=Math.round(take[1]*rate),from=Math.round((origin+take[0])*rate)
   const copy=ac.createBuffer(1,size,rate),a=copy.getChannelData(0)
   a.set(bank.getChannelData(0).subarray(from,from+size))
-  for(let i=0;i<size;i++)a[i]*=take[2]
+  for(let i=0;i<size;i++)a[i]*=take[2]*lift
   return copy
  }
  // Steady recordings loop at zero gain until the mixer raises them.

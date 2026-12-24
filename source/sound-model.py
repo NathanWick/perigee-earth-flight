@@ -25,11 +25,15 @@ CALLS = dict(howl=6, roar=4, bugle=4, bark=.7, bleat=1.2, yelp=1.4, growl=2.4, g
              whistle=2, quack=.6, honk=.8, croak=1.2, chirr=1.2, meow=1.2, squawk=1, song=1.8, woof=.6)
 SPEC.update({'call-' + k: (v, -26) for k, v in CALLS.items()})
 SPEC.update({'loop-' + k: (6, -20) for k in ('breeze', 'gale', 'rush', 'roof', 'metal', 'leaves', 'hail', 'engine', 'tractor', 'electric', 'jet',
-                                             'cabin', 'under', 'tyres', 'surf')})
+                                             'cabin', 'under', 'tyres')})
+SPEC['treefall'] = (6.2, -23)
+# Seconds from the start of a falling tree to its thud. camp.js starts it this early.
+THUD = .9
 LOOPS = {'stream', 'rain', 'fire'} | {k for k in SPEC if k.startswith('loop-')}
 # Close microphones hear more hiss than an ear at head height. Corner in Hz.
 SOFTER = dict(rain=4200, fire=7500, earth=3600, snow=5000, sand=4800, stream=6500, chop=4200, crack=2600, splash=7000, dig=2400,
-              digrock=2600, stone=5000, ore=5000, shatter=5000, sling=4000, bolt=5500, latch=5000, spark=6500)
+              digrock=2600, stone=5000, ore=5000, shatter=5000, sling=4000, bolt=5500, latch=5000, spark=6500, treefall=5000,
+              **{'loop-breeze': 3800, 'loop-roof': 2600, 'loop-metal': 3200, 'loop-leaves': 4500, 'loop-hail': 4500})
 # Sand is all grain. Its thud belongs to firmer ground.
 LEANER = dict(sand=170)
 # These answer something seen, so the blow itself must come first.
@@ -77,6 +81,21 @@ def shot(x, longest, sharp=False):
     return x
 
 
+def fall(x, longest):
+    """Leaves first, and the trunk lands at the same moment in every take."""
+    x = highpass(x)
+    power = np.convolve(soften(soften(x, 140), 140) ** 2, np.ones(n(.06)) / n(.06), 'same')
+    at = int(np.argmax(power[:n(2.6)])) - n(THUD)
+    x = np.concatenate([np.zeros(max(0, -at)), x[max(0, at):]])[:n(longest)]
+    # The leaves are the sound. Hold the thud back and lift the long tail.
+    k = np.hanning(n(.24))
+    e = np.sqrt(np.convolve(x ** 2, k / k.sum(), 'same'))
+    x = x * (e + .02 * e.max()) ** -.62
+    x[:n(.12)] *= np.linspace(0, 1, n(.12))
+    x[-n(2):] *= np.cos(np.linspace(0, np.pi / 2, n(2))) ** 2
+    return x
+
+
 def bed(x, longest, low=60, crest=6, overlap=1.2):
     """A loop with an equal-power join and no swell that marks its period."""
     x = highpass(x, low)
@@ -112,8 +131,8 @@ for path in sorted(SRC.rglob('*.wav')):
     if name in SOFTER: x = soften(x, SOFTER[name])
     if name in LEANER: x = highpass(x, LEANER[name])
     # A campfire is its crackle: thin the rumble and keep the snaps.
-    how = dict(low=190, crest=11) if name == 'fire' else {} if name in LOOPS else dict(sharp=name in SHARP)
-    fresh.setdefault(name, []).append((bed if name in LOOPS else shot)(x, SPEC[name][0], **how))
+    how = dict(low=190, crest=11) if name == 'fire' else {} if name in LOOPS or name == 'treefall' else dict(sharp=name in SHARP)
+    fresh.setdefault(name, []).append((bed if name in LOOPS else fall if name == 'treefall' else shot)(x, SPEC[name][0], **how))
 
 bank = json.loads((OUT / 'foley.js').read_text().split('foleyBank=')[1])
 tape0 = read(OUT / 'foley.mp3')

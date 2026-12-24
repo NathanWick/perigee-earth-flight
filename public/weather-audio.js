@@ -114,7 +114,9 @@ globalThis.weatherAudio=(()=>{
   for(let i=0;i<size;i++)a[i]*=gain
   return buffer
  }
- const recorded=(ac,name)=>globalThis.fieldAudio?.loop?.(ac,name==='far'?'rain':'loop-'+name)||null
+ // Recordings are duller than the written taps, so they stand a little higher.
+ const lifted={roof:2,metal:1.8,leaves:1.5,hail:1.2,far:1.3}
+ const recorded=(ac,name)=>globalThis.fieldAudio?.loop?.(ac,name==='far'?'rain':'loop-'+name,lifted[name])||null
  function beds(ac,bus){
   const voices={},tone=ac.createBiquadFilter()
   tone.type='lowpass';tone.frequency.value=6000;tone.connect(bus)

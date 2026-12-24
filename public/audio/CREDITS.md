@@ -1,6 +1,8 @@
 # Sound credits
 
-The sound effects in foley.mp3 are AI-generated. They were made for this game with OpenAI's Sound generation in ChatGPT in December 2026, then trimmed, filtered and levelled. The prompts are in docs/sound-prompts.md in the game's repository.
+Most sound effects in foley.mp3 are AI-generated. They were made for this game with OpenAI's Sound generation in ChatGPT in December 2026, then trimmed, filtered and levelled. The prompts are in docs/sound-prompts.md in the game's repository.
+
+The axe, the pickaxe on rock, digging in soil and landing logs are edited from the recordings under Earlier effects.
 
 A few sounds are written in code while you play: the first crack and roar of very large blasts, the bomber, propellers, the whale, the village bells and the quiet tones of buttons and instruments.
 
@@ -8,7 +10,7 @@ The notes of the music are described in score.js.
 
 # Earlier effects
 
-Builds 216 to 332, and films recorded with them, use effects that were edited, layered, filtered and re-pitched from these recordings.
+The axe, pickaxe and soil digging, all effects in builds 216 to 336, and films recorded with those builds use effects that were edited, layered, filtered and re-pitched from these recordings.
 
 ## Creative Commons Attribution 3.0
 
