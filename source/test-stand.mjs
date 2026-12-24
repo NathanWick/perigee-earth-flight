@@ -86,4 +86,10 @@ const {treeline}=Function('globalThis',readFileSync('public/trees.js','utf8')+';
 let on=0
 assert.equal(treeline.attach({getParameter:()=>16,MAX_COMBINED_TEXTURE_IMAGE_UNITS:1},{standFill(){},standOn(){on++}}),null)
 assert.equal(on,0)
+// A carried tree is looked for where it is now, not where it grew.
+const pose=(state,sine,cosine,shift)=>{const c=new Float32Array(36);c[3]=14;c.set([0,0,1.6,sine],16);c.set([1,0,0,cosine],20);c.set(shift,24);c[28]=state;return c}
+const near=(a,b)=>a.forEach((v,i)=>assert(Math.abs(v-b[i])<1e-4,a+' '+b))
+near(treeline.middle(pose(0,0,1,[0,0,0]),0),[0,0,7])
+near(treeline.middle(pose(1,1,0,[0,0,0]),0),[5.4,0,1.6])
+near(treeline.middle(pose(2,1,0,[-120,6,9]),0),[-114.6,6,10.6])
 console.log('Trees on the card stand where the player meets them and follow the date',{trunks,summer:summer.length/16})
