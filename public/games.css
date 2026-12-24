@@ -26,3 +26,4 @@ body.gamepad #gameCard footer button{display:none}
 body:has(:is(#padWheel:not([hidden]),dialog[open])) #gameCard,#gameCard[data-veiled]{visibility:hidden}
 @media(max-width:670px){#gameCard{min-width:170px;font-size:13px;padding:8px 11px}}
 @media(max-height:480px){#gameCard{top:62px;font-size:13px;padding:7px 11px}#gameCard dl{margin-top:3px}}
+#gameCard[data-small] footer{display:none}

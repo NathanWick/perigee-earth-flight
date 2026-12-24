@@ -177,6 +177,7 @@ const buggy=(()=>{
  }
  function coast(dt){
   globalThis.pieces?.tick(dt)
+  globalThis.games?.frame(dt)
   if(fallen.size)dropPosts(alpine.hydro(),dt)
   follow()
   for(const q of fleet()){
@@ -1256,6 +1257,8 @@ const buggy=(()=>{
      if(!hit.timber&&!hit.column)globalThis.collapse?.ram(q,hit.x,hit.y,hit.z,-nx,-ny,speed,spec.mass)
     }
     shove(q,nx,ny,j,hit.x,hit.y,hit.z,hit.rig?.6:.45)
+    if(speed>1)globalThis.things?.met(b,['vehicle',b.kind],hit.rig?{kind:'vehicle',type:hit.rig.rover.kind,id:hit.rig.id}:hit.body||hit.timber&&{kind:'timber'}||hit.column&&{kind:hit.column.kind||'tree',id:hit.column.id},
+     ()=>({speed,push:j,kg:spec.mass,at:[hit.x,hit.y,hit.z],n:[-nx,-ny,0],by:q===s?'player':'other'}))
     const dv=j/spec.mass
     dx+=nx*dv*dt;dy+=ny*dv*dt
     if(!b.toppled)turn+=arm*dv/spec.k[2]*dt

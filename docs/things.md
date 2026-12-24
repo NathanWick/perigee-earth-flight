@@ -16,12 +16,25 @@ Nathan's rule: a rock, an animal, a person, a tree, a vehicle and a Titan are th
 - `things.mass(kind, o)` is the only place that knows a weight. Do not estimate one from a size elsewhere.
 - The facts are read from their owner when asked. Do not store them here, and do not add them to a save.
 - Thousands of animals and trees stay in the engine and answer through this file.
+- `things.met(striker, who, o, facts)` tells games of a contact that physics has settled. Call it once where a new kind of mover settles its contacts.
 - `things.strike(o, nx, ny, speed, kg)` lets something loose hit an outline. Both share the blow by weight, and a hard one knocks a person or an animal down through `trail.knock`. Loose vehicle parts use it. Vehicles use the same two limits in traffic.js.
 - `push` needs no mind. Return how far the thing really moved.
 - `public/mounts.js` does the mounting for every kind and knows none of them. It uses the `s.climb` slot, so everything that waits for free hands already waits. A kind with `hosts` answers Y / E when nothing else does. The rest is on the quick wheel, under Mount. Nothing is saved: after a reload the player falls from where they sat.
 - `lens` in a seat is how far above it a driving camera stands (`mounts.camera`, `mounts.lens`).
 - The engine writes the seats of the city dragon (`dragonSeats`) and the Titans (`titanSeats`) as it draws them. Titan seats leave out lean and bob, and the page adds those of the moment.
 - Wild and tame animals are still ridden through `companions.ride`, which steers them. Check with `node source/test-mounts.mjs`.
+
+## Pointing at things
+
+Do not write an aim check for a kind. `public/aiming.js` decides what the player means, for every object and every hand tool, and knows no kinds.
+
+- The owner lists what is in reach, each with its outline (`hull`, `bone`, `ball` or a column) and a `key`, and calls `aiming.pick(question, aiming.line(), list)`. The answer carries `aim`: `cost`, `d`, `miss`, `range`, `f` and `sure`.
+- Order: a hit under the crosshair, the nearest first. Then a miss of about four degrees, or the ground just in front of something with a `foot`. Then, only for things that give `facing`, whatever the player faces, such as a door.
+- What was meant within the last half second may be missed by 1.6 times as much and wins a close call. It never beats a clean hit. `question` keeps these memories apart.
+- `aim.cost` is one scale for everything, so two answers can be compared: the lower one is meant.
+- `sure` is false when the thing is only faced. A tool that changes something by itself, such as the automatic switch of tools, should wait for `sure`.
+- The rifle is exact and asks `solidRay`. Building places wood by its own finer rules, and asks only for the cost.
+- Test: `source/test-aiming.mjs`. Tests that load camp.js, buggy.js, field-items.js, cargo.js or another file that picks also load aiming.js.
 
 ## Solid shapes
 
