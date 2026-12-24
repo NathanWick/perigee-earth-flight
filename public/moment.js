@@ -61,21 +61,24 @@ globalThis.moment=(()=>{
   landing:(was,is)=>is.landed>was.landed&&is.landing>28?['blow',.35+.5*ramp(28,90,is.landing)]:null
  }
  // How far one strike has come: 1 on its way, 2 landed, 3 heard.
- const stage=(q,d)=>q.due?1:q.age<d/343?2:3
+ const stage=(q,d)=>q.due&&q.due===q.count?1:q.age<d/343?2:3
  // Follows the world from look to look and gives the dramas in it.
  function watcher(){
   let was,hunted=false,tight=false
-  const seen=new WeakMap()
+  let seen=new Map()
   return (w,q)=>{
    const out=[],add=(from,what,power)=>out.push({from,what,power})
    if(w.away){was=null;hunted=tight=false;return out}
+   // Every look describes the strikes afresh, so they go by their key.
+   const known=new Map()
    for(const [k,d] of w.strikes){
-    const now=stage(k,d),old=seen.get(k),reach=2500+20*k.r,near=ramp(2*reach,.5*reach,d)
-    seen.set(k,now)
+    const now=stage(k,d),old=seen.get(k.key),reach=2500+20*k.r,near=ramp(2*reach,.5*reach,d)
+    known.set(k.key,now)
     if(near<.1||![1,2,3,5].includes(k.kind))continue
-    if(now===1&&!old&&was&&k.until>8)add('strike','omen',.5+.5*near)
+    if(now===1&&!old&&was&&k.until>10)add('strike','omen',.5+.5*near)
     if(now===3&&old&&old<3)add('strike',k.kind===5?'arrival':'blow',.4+.6*near)
    }
+   seen=known
    if(was)for(const [from,turn] of Object.entries(turns)){const f=turn(was,w);if(f)add(from,...f)}
    // An animal goes from watching to attacking. Once for each hunt.
    if(w.threat>=.6&&!hunted){hunted=true;if(was)add('beasts','turn',w.threat)}

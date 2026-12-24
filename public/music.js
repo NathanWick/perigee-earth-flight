@@ -63,7 +63,7 @@ globalThis.music=(()=>{
  let mood='',wanted='',since=0,turn=-1,chordAt=0,until=0,resting=false,tune=0
  let fear=0,peak=0,lastAt=0,shake=0,bass=0,shine=0,beat=0,count=0,silent=false
  let next=0,swing=0,runs=0,pattern=0,opens=0,shuts=0,winds=false
- let deep,rings=0,feel,told={},said={}
+ let deep,rings=0,struck=0,feel,told={},said={}
 
  // Half the sample rate of the effects is enough for these notes, and takes
  // half the memory. Browsers that refuse it decode at the usual rate.
@@ -85,7 +85,7 @@ globalThis.music=(()=>{
   bus=ac.createGain();calm=ac.createGain();dark=ac.createGain();clock=ac.createGain();deep=ac.createGain()
   bus.gain.value=deep.gain.value=clock.gain.value=calm.gain.value=dark.gain.value=0
   calm.connect(bus);dark.connect(bus);clock.connect(bus);bus.connect(out);deep.connect(out)
-  chordAt=ac.currentTime+4;until=0;mood=wanted='';resting=false;fear=peak=runs=next=opens=shuts=rings=0;told={};silent=false
+  chordAt=ac.currentTime+4;until=0;mood=wanted='';resting=false;fear=peak=runs=next=opens=shuts=rings=struck=0;told={};silent=false
  }
  // One note, from the nearest pitch that was made. No filters, no effects.
  function note(voice,pitch,at,level,layer){
@@ -198,7 +198,7 @@ globalThis.music=(()=>{
   // The breath before a blast stays empty.
   if(what!=='blow'&&(feel?.hush>.4||now<rings-3))return false
   if(now<(told[what]??-1e9)+spare[what])return false
-  told[what]=now;rings=now+8
+  told[what]=now;rings=now+8;if(what==='blow')struck=now+9
   const all=hits[what],i=said[what]=said[what]==null?Math.floor(Math.random()*all.length):(said[what]+1+Math.floor(Math.random()*(all.length-1)))%all.length
   // Music fades with its slider. So does this.
   deep.gain.setTargetAtTime((volume/100)**1.5,now,.01)
@@ -223,6 +223,8 @@ globalThis.music=(()=>{
   dark.gain.setTargetAtTime(ramp(.05,.35,fear),now,.7)
   clock.gain.setTargetAtTime((now<runs||fear>.08)&&now>=rings?1:0,now,now<rings?.1:1.6)
   if(held){
+   // What announced the blast stops too. Its answer may ring out.
+   if(now>=struck)deep.gain.setTargetAtTime(0,now,.35)
    // Not a note until it is over. Then begin again from nothing.
    silent=true;fear=peak=0;shake=bass=beat=next=runs=opens=shuts=0;mood='';turn=-1;resting=false
    return

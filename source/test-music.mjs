@@ -41,7 +41,7 @@ assert.equal(weigh({},{from:'temple',place:'deep'}).place,'deep')
 // Big things are told once, at the step where they happen.
 const watching=()=>{const w=moment.watcher();return f=>{const a={...calm,...f};return w(a,moment.weigh(a)).map(d=>d.what)}}
 let see=watching();assert.deepEqual(see({}),[])
-const falling={kind:2,r:110,until:30,age:0,due:1,count:1},at=f=>see({strikes:[[Object.assign(falling,f),1500]]})
+const falling={key:'a',kind:2,r:110,until:30,age:0,due:1,count:1},at=f=>see({strikes:[[{...Object.assign(falling,f)},1500]]})
 assert.deepEqual(at({}),['omen']);assert.deepEqual(at({until:12}),[],'only once')
 assert.deepEqual(at({until:3}),[]);assert.deepEqual(at({until:0,due:0,age:2}),[],'its light is silent')
 assert.deepEqual(at({age:1500/343+.1}),['blow'],'with the sound, not the light');assert.deepEqual(at({age:9}),[])
