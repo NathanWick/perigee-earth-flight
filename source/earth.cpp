@@ -1896,6 +1896,7 @@ void coat(int start,int type,float x,float y,float z,float yaw,float size,U id,f
 
 #include "rooms.h"
 #include "keeps.h"
+namespace greens {bool live;int current;} // public/plants.js draws the crops (greens.h)
 #include "conservatory.h"
 #include "commons-view.h"
 #include "metro-view.h"
@@ -3698,6 +3699,7 @@ API(lampCasters) int lampCasters(double x,double y,double z){
 #include "walk-raster.h"
 #include "abyss.h"
 #include "submarine.h"
+#include "greens.h"
 API(distanceHaze) void distanceHaze(int on,int chart){
  bool next=on==2||chart;
  if(next!=surveyView)viewChanged=true;
