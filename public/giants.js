@@ -2,7 +2,8 @@
 // movement, climbable surfaces, weapon targeting and multiplayer replay.
 const giants=(()=>{
  const actors=new Map(),rocks=[],flashes=[],layer=document.createElement('div')
- const hp=4,reach=5900,reload=1.12,windup=2.4,falling=13,settle=9
+ // One round of the rifle is the measure of its stone.
+ const toughness=68,hp=4,reach=5900,reload=1.12,windup=2.4,falling=13,settle=9
  const names=['Cairn','Vesper','Beacon','Bellwether'],wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
  let attention,cross,soleData,feetData,ridges,palms,airgun=false,volley=0,aimNext,turn=0,tailHint,clampTime=0,lastSlice=-100,blasts=[]
  let aimStart=0,boltStage=0
@@ -279,7 +280,7 @@ const giants=(()=>{
   for(const o of near){
    const w=o.hp&&shockwave.crossed(o.x,o.y,600*o.k)
    if(!w||w.wind<25)continue
-   for(let part=1;part<6;part++)things.harm('titan',o.condition,part,9*(w.wind/110)**2,1)
+   for(let part=1;part<6;part++)things.harm('titan',o.condition,part,things.hit('blast',(w.wind/110)**2),toughness)
    o.last=t;hobble(o,t)
   }
  }
@@ -534,7 +535,7 @@ const giants=(()=>{
   const part=gem?1:a[7]||0
   if(part>0){
    // A crown hit shakes the whole head. Ship guns count for two rifles.
-   const hit=things.harm('titan',o.condition,part,gem?7.7/hp:ship?1.85:1,1)
+   const hit=things.harm('titan',o.condition,part,gem?things.hit('rifle',7.7/hp):things.hit(ship?'shipGun':'rifle'),toughness)
    o.last=t;hobble(o,t)
    if(hit.broke&&arms.includes(part)&&event.age<4)shed(o,part)
    if(hit.broke&&event.mine&&event.age<4&&!gem)notify(o.name+' · '+hit.name+' ruined'+(part===1?' · No more lightning':part===2?' · It comes off':part>3?' · It can barely walk':''))

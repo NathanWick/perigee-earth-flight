@@ -10,21 +10,43 @@ globalThis.kinds=(()=>{
  // soft     a walker pushes through it, slowly
  // noise    what a tool sounds like on it
  // ages     how years change it, a row in source/ages.h
+ // tough    points of a blow that one centimetre of it takes before it gives way
+ // gives    how much of a blow gets through to it, by the edge that lands. 1 when
+ //          an edge is not named
  const materials={
-  flesh:{name:'Flesh and bone',density:1000},
-  wood:{name:'Wood',density:560,burns:true,noise:'chop',ages:'Timber'},
-  leaf:{name:'Leaves and twigs',density:60,burns:true,soft:true,noise:'chop',ages:'Shrub'},
-  stone:{name:'Stone',density:2600,noise:'stone',ages:'Stone'},
-  steel:{name:'Steel',density:7800,noise:'stone',ages:'Iron'},
-  cloth:{name:'Cloth and leather',density:300,burns:true,noise:'chop',ages:'Cloth'},
-  food:{name:'Food',density:900}
+  flesh:{name:'Flesh and bone',density:1000,tough:4},
+  wood:{name:'Wood',density:560,burns:true,noise:'chop',ages:'Timber',tough:8,gives:{point:.5,slash:.4,round:.15}},
+  leaf:{name:'Leaves and twigs',density:60,burns:true,soft:true,noise:'chop',ages:'Shrub',tough:10,gives:{round:.5}},
+  stone:{name:'Stone',density:2600,noise:'stone',ages:'Stone',tough:8,gives:{cut:.5,slash:.2,round:.1}},
+  giant:{name:'Living stone',density:2600,noise:'stone',ages:'Stone',tough:4},
+  steel:{name:'Steel',density:7800,noise:'stone',ages:'Iron',tough:100,gives:{cut:.5,slash:.3,round:.4}},
+  rubber:{name:'Rubber',density:1100,noise:'land',tough:10},
+  cloth:{name:'Cloth and leather',density:300,burns:true,noise:'chop',ages:'Cloth',tough:4},
+  food:{name:'Food',density:900,tough:1}
+ }
+ // What a blow is made with. Whoever swings, shoots or drives names a row.
+ // edge     what lands: cut, point, slash, round, blunt or heat
+ // force    in points. A hundred is the health of a person
+ // reach    metres from the eye, for what is held in the hand
+ const tools={
+  axe:{edge:'cut',force:40,reach:3.2},
+  pick:{edge:'point',force:40,reach:4.5},
+  fist:{edge:'blunt',force:32},
+  sword:{edge:'slash',force:32,reach:3},
+  forgedSword:{edge:'slash',force:48,reach:3},
+  rifle:{edge:'round',force:68},
+  shipGun:{edge:'round',force:126},
+  arcBeam:{edge:'heat',force:24},
+  vehicle:{edge:'blunt',force:40},
+  dive:{edge:'blunt',force:40},
+  blast:{edge:'blunt',force:612}
  }
  // The ground itself, in the order of `geology` in source/materials.h.
  const ground=['Air','Copper','Iron','Quartz','Stone','Grass','Soil','Sand','Snow','Clay','Timber','Built surface']
  // name, material
  // tool     the one made for it: axe or pick. Others may do as well
  // street   its number on a street, which the engine and old saves know
- // blows    of a tool before it gives way
+ // thick    centimetres of its material to get through before it gives way
  // breaks   how: over (it falls), crush, collapse, crumble or flatten
  // crash    the noise of that
  // clears   nothing is left lying
@@ -39,18 +61,18 @@ globalThis.kinds=(()=>{
  // loose    its number among things to pick up, with kg and height in metres
  const list={
   tree:{name:'Tree',material:'wood',tool:'axe'},
-  stump:{name:'Stump',material:'wood',tool:'axe'},
-  bush:{name:'Bush',material:'leaf',tool:'axe',street:9,blows:1,breaks:'flatten',crash:'chop',clears:true,drag:8,lasts:true},
-  rock:{name:'Rock',material:'stone',tool:'pick'},
+  stump:{name:'Stump',material:'wood',thick:5,tool:'axe'},
+  bush:{name:'Bush',material:'leaf',tool:'axe',street:9,thick:4,breaks:'flatten',crash:'chop',clears:true,drag:8,lasts:true},
+  rock:{name:'Rock',material:'stone',thick:5,tool:'pick'},
   ore:{name:'Ore',material:'stone',tool:'pick'},
-  lampPost:{name:'Street lamp',material:'steel',tool:'pick',street:1,blows:3,breaks:'over',crash:'spark',post:[.09,2e5,22e3]},
-  bench:{name:'Bench',material:'wood',tool:'axe',street:2,blows:2,breaks:'over',crash:'timber',sideways:true,drag:60},
-  stall:{name:'Market stall',material:'wood',tool:'axe',street:3,blows:3,breaks:'collapse',crash:'crack',drag:60,stock:true},
-  bin:{name:'Bin',material:'steel',tool:'pick',street:4,blows:1,breaks:'over',crash:'land',post:[.28,12e3,1500]},
-  hydrant:{name:'Hydrant',material:'steel',tool:'pick',street:5,blows:2,breaks:'over',crash:'land',post:[.15,9e4,8e3]},
-  trafficLight:{name:'Traffic light',material:'steel',tool:'pick',street:6,blows:3,breaks:'over',crash:'spark',post:[.1,2.4e5,3e4]},
-  car:{name:'Car',material:'steel',tool:'pick',street:7,blows:4,breaks:'crush',crash:'shatter',ages:'Coachwork'},
-  planter:{name:'Planter',material:'stone',tool:'pick',street:8,blows:3,breaks:'crumble',crash:'stone',lasts:true},
+  lampPost:{name:'Street lamp',material:'steel',tool:'pick',street:1,thick:1.2,breaks:'over',crash:'spark',post:[.09,2e5,22e3]},
+  bench:{name:'Bench',material:'wood',tool:'axe',street:2,thick:10,breaks:'over',crash:'timber',sideways:true,drag:60},
+  stall:{name:'Market stall',material:'wood',tool:'axe',street:3,thick:15,breaks:'collapse',crash:'crack',drag:60,stock:true},
+  bin:{name:'Bin',material:'steel',tool:'pick',street:4,thick:0.4,breaks:'over',crash:'land',post:[.28,12e3,1500]},
+  hydrant:{name:'Hydrant',material:'steel',tool:'pick',street:5,thick:0.8,breaks:'over',crash:'land',post:[.15,9e4,8e3]},
+  trafficLight:{name:'Traffic light',material:'steel',tool:'pick',street:6,thick:1.2,breaks:'over',crash:'spark',post:[.1,2.4e5,3e4]},
+  car:{name:'Car',material:'steel',tool:'pick',street:7,thick:1.6,breaks:'crush',crash:'shatter',ages:'Coachwork'},
+  planter:{name:'Planter',material:'stone',tool:'pick',street:8,thick:15,breaks:'crumble',crash:'stone',lasts:true},
   stick:{name:'Stick',material:'wood',loose:1,kg:.32,high:.04},
   pebble:{name:'Stone',material:'stone',loose:2,high:.09},
   meal:{name:'Field meal',material:'food',loose:3,kg:.42,high:.1},
@@ -72,5 +94,5 @@ globalThis.kinds=(()=>{
   if(!materials[k.material])throw Error(id+' is made of nothing known')
   for(const [n,by] of [[k.street,street],[k.loose,loose]])if(n){if(by[n])throw Error(id+' has the number of '+by[n].id);by[n]=k}
  }
- return {materials,ground,list,street,loose}
+ return {materials,tools,ground,list,street,loose}
 })()

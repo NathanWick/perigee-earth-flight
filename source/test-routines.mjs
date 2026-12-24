@@ -86,7 +86,7 @@ here=[d.x+600,d.y];tick(3);assert(!r.driving.includes(d),'a wreck nobody sees st
 i=find(cruising);o=r.when(i,now());here=[o.x,o.y];tick(2);c=r.close.find(q=>q.routine===i)
 const from=[c.x+Math.cos(c.yaw)*8,c.y-Math.sin(c.yaw)*8,c.z+.8],hit=r.aimed(from,[-Math.cos(c.yaw),Math.sin(c.yaw),0],30)
 assert(hit?.rig===c&&hit.d>6&&hit.d<8)
-r.pierce({rig:c,part:2},68);assert.equal(c.condition[2],0);assert.equal(things.card('vehicle',c).condition,0)
+r.pierce({rig:c,part:2},things.hit('rifle'));assert.equal(c.condition[2],0);assert.equal(things.card('vehicle',c).condition,0)
 r.hear(c.x,c.y,100);tick(30);assert(r.wants(c).some(w=>w.name==='Get away from danger'))
 
 // People: pushed off their way they join it again, late, and still arrive.
