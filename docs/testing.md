@@ -85,6 +85,8 @@ Build 214 reached +0.2 dBFS and -8.3 LUFS in the pile-up, and -10.0 LUFS for one
 
 `node source/test-births.mjs` checks that a dead animal's place is filled again by date alone, that older losses stay gone, and that only males court and fight for a mate.
 
+`node source/test-rocks-and-hearing.mjs` checks that a rock breaks into smaller rocks without gaining weight, and how far an axe and a crash are heard.
+
 `node source/test-soil-moisture.mjs` checks that rain soaks in, dries out by soil and warmth with the same answer after one jump or many steps, waters crops, and slows or speeds a flood's soaking.
 
 `node source/test-motives.mjs` watches a pride: some lions are hungry, they look and chase, most hunts fail and prey is faster. It also checks the settings a game can change.

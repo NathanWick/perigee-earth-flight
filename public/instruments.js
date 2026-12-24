@@ -227,6 +227,7 @@ globalThis.instruments=(()=>{
   const wood=id===10,water=id===0
   buzz(wood?'wood':id>0&&id<=4?'rock':'laser')
   if(!at||!Number.isFinite(at[0]+at[1]+at[2]))return
+  if(id&&typeof trail!=='undefined')trail.noise?.(at,wood?18:id===7?45:24)
   const tint=['#a1ecff','#e09c62','#95acc0','#affcff','#adadab','#a49465','#97664a','#ecc480','#f0fbff','#d6946d','#f9c685','#949ba6'][id]||'#bd935b'
   for(let i=0;i<(id===7?25:14);i++){
    const a=i*2.4,k=(id===7?3:wood?2:1.5)*Math.random()

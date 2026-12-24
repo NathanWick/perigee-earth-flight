@@ -91,8 +91,16 @@ globalThis.things=(()=>{
   return {name:o.stump?'Stump':'Tree',kg:materials.wood.density*Math.PI*r*r*h*(o.stump?1:.75),material:'wood',years:o.years,condition:1-cut,
    note:h.toFixed(1)+' m tall'}
  }})
- // `size` is half its width in metres.
- define('rock',{read:o=>({name:o.name||'Rock',kg:materials.stone.density*2.1*o.size**3,material:'stone'})})
+ // How big the ground's rocks are once they lie loose. 1 is a stone for the hand.
+ const rockScale=size=>size<.74?1:size*5.5
+ define('rock',{read:o=>({name:o.name||'Rock',kg:1.7*(o.scale??rockScale(o.size))**3,material:'stone'})})
+ // A blow breaks a rock into three smaller ones and some chips. Each is a rock
+ // again, until the parts are stones for the hand. Nothing gains weight.
+ const shares=[.4,.3,.2]
+ function split(o){
+  const parts=shares.map(n=>o.scale*Math.cbrt(n))
+  return parts[2]<1.2?[]:parts
+ }
  // A wheel is a thing. While it is bolted on, it is part of the car's weight.
  const partMass=name=>globalThis.pieces?.shapes[/^wheel/.test(name)?'wheel':name]?.mass||0
  define('vehicle',{near:near=>typeof buggy==='undefined'?[]:buggy.bodies?.(near).map(o=>Object.assign(o,{kind:'vehicle'}))||[],
@@ -105,5 +113,5 @@ globalThis.things=(()=>{
    note:wreck?.dead?'Wrecked':flat?flat+(flat>1?' wheels':' wheel')+' missing':b.drowned?'Flooded':''}
  }})
  define('item',{read:o=>globalThis.fieldItems?.facts?.(o)})
- return {materials,define,card,around,parts,mind,mass,weight,age,lines,kinds:()=>[...kinds.keys()]}
+ return {materials,define,card,around,parts,mind,split,rockScale,mass,weight,age,lines,kinds:()=>[...kinds.keys()]}
 })()

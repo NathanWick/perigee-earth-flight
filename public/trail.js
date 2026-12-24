@@ -647,7 +647,7 @@ const trail=(()=>{
   return walkActor(o,item.x+r*Math.cos(a),item.y+r*Math.sin(a),t.walk,dt)
  }
  function respond(src,victim){
-  const sound=!victim
+  const sound=!victim,reach=src.reach??(src.ship?175:106),great=reach>=60
   const alarm=!!victim?.ref&&chase()
   // A hit always reaches its victim. Hearing, bystander reactions
   // and fallen-body physics are independent options.
@@ -661,7 +661,7 @@ const trail=(()=>{
     // A replayed hit outside this tile may have no local height.
     if(!direct&&!Number.isFinite(d))continue
     const group=victim?.ref&&o.ref&&(o.type===victim.type||alarm&&!o.ref.visitor&&!victim.ref.visitor&&typeof companions!=='undefined'&&companions.patient?.(o.ref.id))
-    if(sound?d>(src.ship?175:106):!direct&&!(group&&alarm)&&(!flags.fear||d>36||!sees(o,p,d)))continue
+    if(sound?d>reach*(!great&&lifeProfiles[o.type]?.response==='bold'?.5:1)||!great&&o.ref&&!o.ref.visitor:!direct&&!(group&&alarm)&&(!flags.fear||d>36||!sees(o,p,d)))continue
     const severity=direct?3:sound?1:2
     const origin=!direct&&victim&&!group?victim:src
     if(o.ref){
@@ -670,7 +670,7 @@ const trail=(()=>{
      // Solo land visitors already have a live wildlife brain. Keep
      // recoil, escape, avoidance and recovery on that same position.
      if(r.wildAgent&&!r.fright&&!chase()&&
-        (sound&&m.gunAlarm?m.gunAlarm(r.id,origin.x,origin.y,o.type,o.k):m.startle(r.id,origin.x,origin.y,severity,o.k)))continue
+        (sound&&great&&m.gunAlarm?m.gunAlarm(r.id,origin.x,origin.y,o.type,o.k):m.startle(r.id,origin.x,origin.y,severity,o.k)))continue
      const dir=Math.atan2(o.y-origin.y,o.x-origin.x)+.97*((r.temper??.5)-.5)
      const rush=group&&alarm
      const range=rush?44+12*(r.temper??.5):severity===1?16:27
@@ -678,7 +678,7 @@ const trail=(()=>{
      r.fright={severity,rush,end:s.time+(rush?7.8:sound?2.75:4.8),x:o.x+range*Math.cos(dir),y:o.y+range*Math.sin(dir),dir,kick:direct?.21:0}
      r.bypass=r.route=null;r.planAt=s.time
      if(!r.visitor||chase())scared.add(r)
-    }else if(sound&&m.gunAlarm)m.gunAlarm(o.id,origin.x,origin.y,o.type,o.k||1)
+    }else if(sound&&great&&m.gunAlarm)m.gunAlarm(o.id,origin.x,origin.y,o.type,o.k||1)
     else m.startle(o.id,origin.x,origin.y,severity,o.k||1)
    }
   }
@@ -695,7 +695,7 @@ const trail=(()=>{
    const p=victim||src,d=distance(o,p.x,p.y)
    if(struck)alertActor(o,src,4)
    else if(!flags.people&&!victim?.kind&&(sound?!flags.sound:d>14))continue
-   else if(sound?Math.hypot(d,o.z-p.z)<88:d<34&&sees(o,p,d))alertActor(o,src,sound?2:3)
+   else if(sound?great&&Math.hypot(d,o.z-p.z)<.83*reach:d<34&&sees(o,p,d))alertActor(o,src,sound?2:3)
   }
  }
  // An animal ran into a resident. They run, and a few blows put them down
@@ -726,6 +726,16 @@ const trail=(()=>{
   const src={x,y,z,ship}
   respond(src)
   if(online()&&(flags.sound||flags.people))liveWorld.post([8,x,y,z,+ship])
+ }
+ // One sense of hearing. Any loud thing says where it is and how many metres
+ // off it is heard. Everything with ears nearby answers in its own way: wild
+ // animals leave, bold ones only when it is close, pets are used to work, and
+ // people mind only what sounds like danger.
+ let heard=-9,loudest=0
+ function noise([x,y,z],reach){
+  if(!m||online()||!flags.sound||s.time>=heard&&s.time-heard<.4&&reach<=loudest)return
+  heard=s.time;loudest=reach
+  respond({x,y,z,reach})
  }
  function alertActor(o,src,rank,direct=false){
   if(o.until>clock&&o.rank>=rank)return
@@ -1763,9 +1773,7 @@ const trail=(()=>{
  function shotEnd(round,hit,at,missed){
   if(hit?.victim)shotHit(hit.victim,hit.part)
   // A strike close by scatters the animals around it, wherever the rifle is.
-  if(hit&&flags.sound&&!online()&&m.gunAlarm)for(const o of readAnimals()){
-   if(o.id!==hit.victim?.id&&!(down.get(o.id)>clock)&&Math.hypot(o.x-at[0],o.y-at[1],o.z-at[2])<18)m.gunAlarm(o.id,at[0],at[1],o.type,o.k||1)
-  }
+  if(hit&&!hit.victim)noise(at,60)
   if(!hit?.victim)missed?.(round,hit,at)
  }
  // True when the round has already struck someone as the trigger breaks.
@@ -2639,5 +2647,5 @@ const trail=(()=>{
  return {flush:save,attach,frame,draw,key:keyDown,get tinFull(){return !!state.full},fillTin(){
   if(state.full)return false
   state.full=true;state.source=-1;save();refresh();return true
- },toolBadge,saveRemains,restoreRemains,collapse,impact,guideJobs,preview,stand,refreshBelt,guide,autoEquip,scanAnimal,assess,mauled,noticeBody,calendar,reborn,nudge,people:()=>actors.map(({kind,id,x,y,z,tall,name})=>({kind,id,x,y,z,tall,name})),nearby:()=>m?readAnimals().concat(party.map(o=>o.ref?.wildAgent?{...o,id:o.ref.id,ref:null}:o)):[],eventHit:playerHit,get gait(){return mobility(state.condition)},eat(){repair(25);save();refresh()},get phone(){return state.hand===14&&handActive()},get pocket(){return state.hand===16&&handActive()},get saw(){return saw&&state.hand===0&&handActive()},get selected(){return state.hand===11?previousHand:saw&&state.hand===0?15:state.hand},get chase(){return chase()},chaseText,option,listMember,beginParty,populate,vehicleStep,wake,reportShot,captureAllowed,action,press,resizeShovel,get sizeKind(){return sizeKind()},fireBeam,stopBeam,get beamMode(){return ['Clear','Dig','Trench','Fill'][beamMode]},get firing(){return !!beam},get sweeping(){return !!beam&&s.time-beam.at>.18},get aerial(){return aerial()},refresh,kit,blast,select,cycle,claim,shoot,inFront,sightRange,get pickaxe(){return handActive()&&state.hand===5},get removing(){return handActive()&&state.hand===8},get binding(){return handActive()&&state.hand===10},get axe(){return handActive()&&state.hand===0},get tin(){return handActive()&&state.hand===2},get handTorch(){return handActive()&&state.hand===3},get igniting(){return handActive()&&state.hand===3&&ignite},get sling(){return sling},get torchTool(){return handActive()&&state.hand===7},get editView(){return inspecting()&&compare},get spadeMode(){return handActive()&&state.hand===6?spadeModes[spade]:null},get spawnEgg(){return handActive()&&state.hand===11},get rifle(){return state.hand===4&&handActive()},wield,hide(flying){tray.hidden=!(flying&&enabled()&&!panel);$('contextAction').hidden=$('gradeControls').hidden=$('gradeMode').hidden=sizing.hidden=use.hidden=talk.hidden=way.hidden=hp.hidden=true}}
+ },toolBadge,saveRemains,restoreRemains,collapse,impact,guideJobs,preview,stand,refreshBelt,guide,autoEquip,scanAnimal,assess,mauled,noticeBody,calendar,reborn,noise,nudge,people:()=>actors.map(({kind,id,x,y,z,tall,name})=>({kind,id,x,y,z,tall,name})),nearby:()=>m?readAnimals().concat(party.map(o=>o.ref?.wildAgent?{...o,id:o.ref.id,ref:null}:o)):[],eventHit:playerHit,get gait(){return mobility(state.condition)},eat(){repair(25);save();refresh()},get phone(){return state.hand===14&&handActive()},get pocket(){return state.hand===16&&handActive()},get saw(){return saw&&state.hand===0&&handActive()},get selected(){return state.hand===11?previousHand:saw&&state.hand===0?15:state.hand},get chase(){return chase()},chaseText,option,listMember,beginParty,populate,vehicleStep,wake,reportShot,captureAllowed,action,press,resizeShovel,get sizeKind(){return sizeKind()},fireBeam,stopBeam,get beamMode(){return ['Clear','Dig','Trench','Fill'][beamMode]},get firing(){return !!beam},get sweeping(){return !!beam&&s.time-beam.at>.18},get aerial(){return aerial()},refresh,kit,blast,select,cycle,claim,shoot,inFront,sightRange,get pickaxe(){return handActive()&&state.hand===5},get removing(){return handActive()&&state.hand===8},get binding(){return handActive()&&state.hand===10},get axe(){return handActive()&&state.hand===0},get tin(){return handActive()&&state.hand===2},get handTorch(){return handActive()&&state.hand===3},get igniting(){return handActive()&&state.hand===3&&ignite},get sling(){return sling},get torchTool(){return handActive()&&state.hand===7},get editView(){return inspecting()&&compare},get spadeMode(){return handActive()&&state.hand===6?spadeModes[spade]:null},get spawnEgg(){return handActive()&&state.hand===11},get rifle(){return state.hand===4&&handActive()},wield,hide(flying){tray.hidden=!(flying&&enabled()&&!panel);$('contextAction').hidden=$('gradeControls').hidden=$('gradeMode').hidden=sizing.hidden=use.hidden=talk.hidden=way.hidden=hp.hidden=true}}
 })()
