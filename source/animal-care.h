@@ -225,20 +225,56 @@ void wrap(int start,V origin,V dir,float width){
   for(int j=2;j<n;j++)emit(a[0]*.99955f,a[j-1]*.99955f,a[j]*.99955f,c,c,c);
  }
 }
-float traces[1+5*160];
+// What an animal leaves on the ground. Eight numbers each: x, y, size, facing,
+// whether it is liquid (2 while it falls), the shape, how old (0 to 1) and
+// this one's own number.
+constexpr int signLimit=240;
+float traces[1+8*signLimit];
 API(animalSigns) float* signs(){return traces;}
+enum Scat{Heap,Pellets,Balls,Pat,Twist,Splash,Tubes};
+void droppings(const float *s){
+ const int kind=int(s[5]);const float old=s[6];const U id=U(s[7]);
+ auto r=[&](int n){return rand1(id+n*977);};
+ // Fresh is dark and wet. It dries pale and sinks into the ground.
+ const V dark=mix(rgb(0x33261a),rgb(0x9a8a6c),old*.8f);
+ const V light=mix(rgb(0x56422b),rgb(0xb4a585),old*.8f);
+ const float low=1-.5f*old;
+ if(kind==Pellets)for(int j=0;j<9;j++){
+  const float a=TAU*r(j),d=.1f*root(r(j+20));
+  oval(pos(d*cos1(a),d*sin1(a),.015f*low+(j>6?.018f:0)),{.018f+.005f*r(j+40),.0135f,.0135f*low},j%3?dark:light,4);
+ }else if(kind==Balls)for(int j=0;j<7;j++){
+  const float a=TAU*j/5.f+r(j),d=j<5?.085f:.03f;
+  oval(pos(d*cos1(a),d*sin1(a),(j<5?.036f:.085f)*low),{.052f+.01f*r(j+9),.045f,.042f*low},j%2?dark:light,5);
+ }else if(kind==Pat){
+  oval(pos(0,0,.01f),{.17f,.155f,.026f*low},dark,9);
+  oval(pos(.02f,.012f,.026f*low),{.115f,.1f,.021f*low},light,8);
+  oval(pos(.025f,.02f,.041f*low),{.055f,.05f,.014f*low},dark,6);
+ }else if(kind==Twist||kind==Tubes){
+  const int n=kind==Twist?3:5;const float thick=kind==Twist?.026f:.032f;
+  for(int j=0;j<n;j++){
+   const float a=(r(j)-.5f)*(kind==Twist?1.1f:2.6f),u=(j-(n-1)*.5f)*(kind==Twist?.068f:.045f),v=(r(j+7)-.5f)*.05f,l=kind==Twist?.044f:.052f;
+   rod(pos(u-l*cos1(a),v-l*sin1(a),thick*low),pos(u+l*cos1(a),v+l*sin1(a),thick*low),thick,thick*(j==n-1?.35f:.9f),j%2?light:dark,5);
+  }
+ }else if(kind==Splash){
+  const V white=mix(rgb(0xf0ede0),rgb(0xb9b39c),old);
+  oval(pos(0,0,.004f),{.05f,.036f,.006f},white,7);
+  oval(pos(.045f,.02f,.004f),{.02f,.013f,.005f},white,5);
+  oval(pos(.004f,-.003f,.009f),{.016f,.01f,.006f},dark,4);
+ }
+}
 void draw(){
- for(int i=0;i<160&&i<traces[0];i++){
-  const float* s=traces+1+5*i;
+ for(int i=0;i<signLimit&&i<traces[0];i++){
+  const float* s=traces+1+8*i;
   float x=s[0],y=s[1],d=root(sq(x-X)+sq(y-Y));
-  if(d>36)continue;
+  if(d>40)continue;
   float z=terrainZ(x,y);
   if(!visible({x,y,z},1))continue;
   LocalRig rig;space({x,y,z},s[3],s[2],d);
   if(s[4]){
    oval(pos(0,0,.006f),{.21f,.13f,.012f},rgb(0x79613a),7);
    if(s[4]>1)rod(pos(.12f,0,.39f),pos(0,0,.014f),.009f,.013f,rgb(0xd9b558),4);
-  }else for(int j=0;j<4;j++){
+  }else if(int(s[5])!=Heap)droppings(s);
+  else for(int j=0;j<4;j++){
    oval(pos(.071f*cos1(j*2),.069f*sin1(j*2),j==3?.092f:.035f),{.076f,.067f,.065f},rgb(j==3?0x78553b:0x583c2c),5);
   }
  }
