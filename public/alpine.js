@@ -1291,7 +1291,7 @@ const alpine=(()=>{
       }
       // Fade reflected light with the cave mist too. Otherwise the
       // highlights expose the square edge of the resident water patch.
-      if(spring)col=mix(col,vec3(.053,.09,.129),smoothstep(43.,59.,length(delta.xy)));
+      if(spring)col=mix(col,vec3(.039,.043,.051),smoothstep(43.,59.,length(delta.xy)));
       vec3 n=cross(dFdx(delta),dFdy(delta));
       float slope=dot(n,vec3(sunSlope,1.));
       if(abs(slope)>1.e-12)lean=-n.xy/slope;

@@ -165,7 +165,7 @@ console.log('Crack, rolling roar, debris, spray and dulled hearing passed')
   const W=800,H=600,pointInView=()=>[400,300,1];let firstPerson=false,room='',ac
   function trailSound(){} function notify(t){throw Error(t)}
   ${js('world-events')};return globalThis.worldEvents`)({save(){},restore(){},fillRect(){lit.push(this.globalAlpha)},createRadialGradient:()=>({addColorStop(){}})},s,get,
-  {height:()=>m.terrainLevel(...here),local:()=>here,hydro:()=>m,blastVolumes:true},{epicentre(){}},{eventHit(){}},{godEdit:()=>1},{timberNear:()=>false})
+  {height:()=>m.terrainLevel(...here),local:()=>here,hydro:()=>m,belowRock:()=>false,blastVolumes:true},{epicentre(){}},{eventHit(){}},{godEdit:()=>1},{timberNear:()=>false})
  const tilt=()=>{const p={walk:true,basis:[[1,0,0],[0,0,1],[0,1,0]]};api.kick(p)
   for(const v of p.basis)assert(Math.abs(Math.hypot(...v)-1)<1e-9)
   return Math.acos(Math.min(1,p.basis[2][1]))}
