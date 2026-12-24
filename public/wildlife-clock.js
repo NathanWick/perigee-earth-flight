@@ -32,6 +32,28 @@ globalThis.wildlifeClock=(()=>{
   records.set(key,Object.assign(r,{last:days,health:0,dead:true,cause}))
   remove(id,m)
  }
+ // A body goes back to the soil. A mouse takes days and an elephant a month.
+ // Its size on any date follows from the day it died, with nothing in between.
+ // `whole` is its size then, less what others have eaten since.
+ function lasting(type,whole){
+  const p=lifeProfiles[type],kg=(p?.sexes?.kg||9*whole**3)*(whole/(p?.scale||whole))**3
+  return Math.max(3,Math.min(30,4*kg**.25))
+ }
+ // Returns false once nothing is left of it.
+ function wither(o,day){
+  if(!Number.isFinite(day))return true
+  o.whole??=o.scale
+  // Saved bodies from before this had no date, and a clock can be set back.
+  if(!(o.died<=day))o.died=day
+  const t=(day-o.died)/lasting(o.type,o.whole)
+  if(t>=1||!(o.whole>.02))return false
+  o.scale=o.whole*(t<.15?1:Math.sqrt((1-t)/.85))
+  return true
+ }
+ // What scavengers and hunters took, as a share of the body's weight.
+ function devour(o,share){
+  o.whole=Math.cbrt(Math.max(0,1-share))*(o.whole??o.scale)
+ }
  function vitals(id){return records.get('w'+id)}
  // Stress accumulates only while reserves are exhausted. Recovery needs
  // a meal or a drink. Count time in view, never time spent on a trip.
@@ -101,7 +123,7 @@ globalThis.wildlifeClock=(()=>{
    else if(r[5])dirty=true
   }
   if(typeof trail==='undefined'||typeof lifeProfiles==='undefined')return
-  trail.calendar?.(days)
+  trail.calendar?.(days,elapsed)
   if((s.body||0)!==(globalThis.groundId||0)||s.trip||globalThis.fieldSession)return
   const m=alpine.hydro()
   if(!m?.needs)return
@@ -305,5 +327,5 @@ globalThis.wildlifeClock=(()=>{
   if(Array.isArray(data.traces))for(const r of data.traces.slice(-160))if(Array.isArray(r)&&r.length===6&&r.every(Number.isFinite)&&r[2]>0&&r[2]<=1.6&&r[4]>day)traces.push(r)
   if(Array.isArray(data.history))for(const h of data.history.slice(-14))if(Number.isInteger(h?.day)&&Array.isArray(h.rows)&&h.rows.length<=species.length&&h.rows.every(r=>Array.isArray(r)&&r.length===5&&lifeProfiles[r[0]]&&r.every(Number.isInteger)))history.push(h)
  }
- return {observe,carcass,snapshot,restore,report,table,signs,vitals,reapply,loss:id=>losses.get(id)}
+ return {observe,carcass,snapshot,restore,report,table,signs,vitals,reapply,wither,devour,loss:id=>losses.get(id)}
 })()
