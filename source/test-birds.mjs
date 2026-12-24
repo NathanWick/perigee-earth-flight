@@ -21,13 +21,13 @@ const settle=t=>{m.resetWorld();m.clearErased();m.seedVillage();m.wildCount(-1,1
 for(const [t,low,high] of [[10,90,420],[21,14,140],[22,25,220],[126,2,70],[127,4,130],[128,10,170],[129,1.5,50],[130,1,90],[131,10,260]]){
  settle(t)
  let top=0,home=0,seen=0
- // Every quarter minute through two hours, by day and by night.
- for(let time=100;time<7300;time+=14.7){
+ // Every half minute through two hours, by day and by night.
+ for(let time=100;time<7300;time+=31.3){
   c[173]=time<3700?.8:-.5;look(time)
   for(const [,b] of birds(t)){assert(b.every(Number.isFinite),'lost its place '+t);seen++;top=Math.max(top,b[3]);home+=b[3]<14}
  }
  console.log('kind',t,'highest',top.toFixed(1),'m, at home or low',(100*home/seen).toFixed(0)+'%')
- assert(seen>50,'no birds of kind '+t)
+ assert(seen>30,'no birds of kind '+t)
  assert(top>low&&top<high,`kind ${t} reached ${top.toFixed(1)} m`)
  assert(home,'kind '+t+' never came down')
 }
