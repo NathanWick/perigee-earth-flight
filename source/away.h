@@ -22,11 +22,11 @@ float cycle(float v,bool &met,float dt,float lo,float hi,float rise,float fall){
 }
 float parch(int t){return thirstRate*(t==19?.3f:1.25f);}
 void spend(Agent &o,int t,float dt){
- if(o.ate)o.hunger=mn(mx(o.hunger,wanting),o.hunger+hungerRate*dt);
+ o.hunger=mn(mx(o.hunger,wanting),motives::hungrier(o.hunger,o.id,t,dt,o.ate));
  if(o.drank)o.thirst=mn(mx(o.thirst,wanting),o.thirst+parch(t)*dt);
 }
 void unseenNeeds(Agent &o,int t,float dt){
- if(o.ate)o.hunger=cycle(o.hunger,o.fedAway,dt,.05f,.5f,hungerRate,.13f);
+ if(o.ate)o.hunger=cycle(o.hunger,o.fedAway,dt,.05f,.5f,motives::refill(o.id,t)*mx(.01f,motives::appetite(t)),.13f);
  if(swims(t))o.thirst=mx(0,o.thirst-.16f*dt);
  else if(o.drank)o.thirst=cycle(o.thirst,o.sippedAway,dt,.08f,.4f,parch(t),.16f);
 }

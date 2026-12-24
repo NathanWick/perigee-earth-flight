@@ -7,11 +7,12 @@ const companions=(()=>{
  // gate and walk, even if the first of two identical pets leaves.
  const rooms=new Map(),vacated=new Set()
  let nudge=true
- let records=[],collected=new Set(),selected=0,armed=false,mesh,slots,petKeys,labels=[],previous=null
- function fromRecord([id,type,scale,name,color]){
-  return {id,type,scale,name,color,phase:0,motion:0}
+ let records=[],collected=new Set(),selected=0,armed=false,mesh,slots,petKeys,breeds,labels=[],previous=null
+ // A coat is an extra colour of the pet's own, 0xRRGGBB. Most have none.
+ function fromRecord([id,type,scale,name,color,coat]){
+  return {id,type,scale,name,color,...(Number.isInteger(coat)&&coat>=0&&coat<16777216?{coat}:{}),phase:0,motion:0}
  }
- function basic(p){return [p.id,p.type,p.scale,p.name,p.color]}
+ function basic(p){return [p.id,p.type,p.scale,p.name,p.color,...(p.coat!=null?[p.coat]:[])]}
  try{
   nudge=(globalThis.worldVault||localStorage).getItem('perigee.nudge.v1')!=='0'
   const v=JSON.parse((globalThis.worldVault||localStorage).getItem(key))
@@ -230,6 +231,7 @@ const companions=(()=>{
  }
  function attach(m){
   tails=m.petOffsets&&new Float32Array(m.memory.buffer,m.petOffsets(),8192)
+  breeds=m.petBreeds&&new Uint32Array(m.memory.buffer,m.petBreeds(),4096)
   petKeys=m.petKeys&&new Uint32Array(m.memory.buffer,m.petKeys(),4096)
   offered=undefined;mesh=m;slots=new Float32Array(m.memory.buffer,m.petBuffer(),4096*16)
   eggCell=null
@@ -393,7 +395,7 @@ const companions=(()=>{
   stepGrid.get(cell).push(p)
   animalMotion.animate(p,dt,Math.hypot(p.x-prevX,p.y-prevY),false)
  }
- function adopt(type,id,scale,x,y,a){
+ function adopt(type,id,scale,x,y,a,coat){
   if(globalThis.worldContent?.speciesEnabled?.(type)===false)return notify('Enable its wildlife pack first')
   if(!s.walk||s.body!==(globalThis.groundId||0)){notify('Explore Earth on foot to adopt');return}
   if(!id){
@@ -403,7 +405,7 @@ const companions=(()=>{
   // Ocean adults can exceed the size of an entire public aquarium.
   // The portable companion uses its catalogue size, as do spawn eggs.
   if(type>=140&&scale>=4)scale=wildlife[type-27][2]
-  const pet=fromRecord([id,type,scale,species[type],records.length%colors.length])
+  const pet=fromRecord([id,type,scale,species[type],records.length%colors.length,coat])
   if(Number.isFinite(x))Object.assign(pet,{x,y,a})
   records.push(pet);selected=records.length-1
   globalThis.lessons?.mark('adopt')
@@ -486,7 +488,7 @@ const companions=(()=>{
   if(type===512)return {name:'Painted egg',select:'Collect',id}
   if(!species[type])return
   const animal={id,type,name:species[type],scale:v.getFloat32(16,true),color:0,visitor:true}
-  return {name:animal.name,id,select:records.some(p=>p.id===id)?null:'Adopt',ride:near,animal}
+  return {name:globalThis.wildTraits?.of(animal)?.label||animal.name,id,select:records.some(p=>p.id===id)?null:'Adopt',ride:near,animal}
  }
  function quickRide(){
   if(typeof fieldcraft!=='undefined'&&(fieldcraft.placing||fieldcraft.binding||fieldcraft.seated||fieldcraft.canMove))return false
@@ -569,7 +571,7 @@ const companions=(()=>{
  }
  function packet(){
   if(!s.walk||s.body!==(globalThis.groundId||0))return []
-  return records.filter(p=>Number.isFinite(p.x)).map(p=>[...basic(p),p.x,p.y,p.a,p.motion,...(p.house!=null?[p.house]:[])])
+  return records.filter(p=>Number.isFinite(p.x)).map(p=>[...basic(p).slice(0,5),p.x,p.y,p.a,p.motion,...(p.house!=null?[p.house]:[])])
  }
  let windAt
  // Only this player's free animals and the current wildlife simulation
@@ -679,11 +681,12 @@ const companions=(()=>{
    if(physical)loose.push({r,spawned:owner===-4})
    const scale=housed||r.journey?park.displaySize(r):r.gateExit?.size??r.scale
    const skin=owner===-5?r.skinId??r.id:r.id
-   const tint=owner===-5?(r.highlight?-1-(r.fatigue||0):r.fatigue||0):parseInt(colors[r.color][1].slice(1),16)
+   const tint=owner===-5?(r.highlight?-1-(r.fatigue||0):r.fatigue||0):r.coat!=null?0x1000000+r.coat:parseInt(colors[r.color][1].slice(1),16)
    slots.set([skin&65535,skin>>>16,r.type,r.x||0,r.y||0,r.a||0,scale,r.phase,r.motion,tint,owner,owner!==-5&&r.doze>.01&&!r.sipping?-r.doze:(r.sipping?2:0)+(r.graze||0),r.glance||0,placed?surveyZ??r.visualZ:0,placed?r.flat?-2:-1:0,0],j)
    if(tails){tails[j/8]=(r.x||0)-slots[j+3];tails[j/8+1]=(r.y||0)-slots[j+4]}
    if(watch&&placed&&!r.publicPen)trail.listMember(r,owner)
    if(petKeys)petKeys[j/16]=r.cutKey||r.id||0
+   if(breeds)breeds[j/16]=globalThis.wildTraits?.breed(r)??0
    const exit=s.rideExit
    if(!survey&&exit&&r.id===exit.rig.animal.id&&(!r.group||r===exit.rig.animal)){
     const t=smooth(.1,.68,p.time-exit.start)
@@ -777,6 +780,7 @@ const companions=(()=>{
    r.motion=Math.min(1,p.speed/4)
    const bottom=config[21]+p.h-.98-back
    if(petKeys)petKeys[j/16]=r.id||0
+   if(breeds)breeds[j/16]=globalThis.wildTraits?.breed(r)??0
    slots.set([r.id&65535,r.id>>>16,r.type,x,y,r.a,scale,r.phase,r.motion,0,-6,0,riding.bank||0,bottom,-1,0],j)
    if(tails){tails[j/8]=x-slots[j+3];tails[j/8+1]=y-slots[j+4]}
    labels.push(r)

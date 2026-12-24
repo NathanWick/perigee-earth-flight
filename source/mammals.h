@@ -160,10 +160,10 @@ if(f>=dog&&f<=hedgehog){
      if(t==120)tube(tip,tip-axisY*(j*.065f)+axisZ*.066f,.022f,.002f,c);
      if(t==102)tube(tip,tip+axisX*.117f-axisZ*.088f,.052f,.009f,c);
      if(near)fin(base+axisX*.109f-axisY*.064f,base+axisX*.109f+axisY*.064f,tip+axisX*.012f,stock?m:blush);
-     if(f==cow||f==goat){
-      V tip=base+axisY*(j*(f==goat?.066f:t==116?.394f:.177f))+axisZ*.139f;
-      tube(base,tip,.066f,.045f,milk);
-      tube(tip,tip+axisZ*(f==goat?.231f:.126f)-axisX*.09f,.045f,.004f,f==goat?m:milk);
+     if((f==cow||f==goat)&&self.horn>0){
+      const float size=self.horn/k;
+      if(f==goat)sexes::curved(base+axisY*(-j*.03f),axisZ*.98f+axisY*(j*.12f),axisX*-1.f,size*1.1f,1.05f,k*(self.male()?.052f:.038f),m,ink,close?6:3,.1f);
+      else sexes::curved(base,axisY*(j*.98f)+axisZ*.08f,axisZ*.9f-axisX*.25f,size*.8f,t==116?self.male()?.75f:1.35f:1.7f,k*(self.male()?.064f:.050f),milk,ink,close?7:3);
      }
     }
    }
@@ -199,7 +199,7 @@ if(f>=dog&&f<=hedgehog){
   float tip=nose+l*(feline?1.37f:canine?1.154f:red?1.26f:1.33f);
   ball(tip,0,neck-.041f,f==pig?.076f:.052f,stock||f==pig?.117f:hog?.042f:.062f,stock||f==pig?.075f:.043f,noseColor);
   if(f==pig||stock)for(int j=-1;j<=1;j+=2)ball(tip+(stock?.043f:.061f),j*.047f,neck-.033f,.016f,.018f,.021f,espresso);
-  if(f==goat)tube(pos(nose+.1f,0,neck-.17f),pos(nose+.146f,0,neck-.372f),.083f,0,m);
+  if(f==goat&&!self.young())tube(pos(nose+.1f,0,neck-.17f),pos(nose+.146f,0,neck-(self.male()?.372f:.292f)),self.male()?.083f:.056f,0,m);
   if(near&&canine&&!fennec){
    float pant=.5f+.5f*sin1(T*5.11f+TAU*expression.seed);
    ball(nose+.236f,0,neck-.126f,.061f,.047f,.044f+.023f*pant,blush);
@@ -245,6 +245,7 @@ if(f>=dog&&f<=hedgehog){
   oval(foot+axisX*.031f,{big?.145f:.109f,thick*.756f,.067f},sock,6);
   care::finishLeg();
  }
+ if(near&&!hog)sexes::marks(self,t,-len*(stock||f==pig?.68f:.95f),back-belly*(stock||f==pig?.88f:.34f),len,k,c);
  if(hog||giant||corgi||f==bear){if(!hog)ball(-len,0,back,.104f,.087f,.079f,c);return;}
  V p=pos(-len*.833f,0,back+.069f);
  float wagTime=T*(canine?4.31f:stock?1.55f:2.17f)+expression.seed*TAU;

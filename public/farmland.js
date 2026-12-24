@@ -193,12 +193,12 @@ globalThis.farmland=(()=>{
  // Anything in the journal may name its place in metres, or in smaller
  // units inside an identity. Read every plausible pair: a needless move
  // is harmless, but the farms must never land on a build.
- function touches(op,{x,y},margin=14){
+ function touches(op,{x,y,half:size=half,margin:edge=14},margin=edge){
   if(!Array.isArray(op)||op.length!==5)return false
   const [,a,b,z,m]=op
   // Felled trees, stumps and picked shrubs are not construction.
   if(m===50||m===53||m===57||m===62||m===234&&z?.[0]===8||m===235&&(z?.[0]===7||z?.[0]===2))return false
-  const near=(p,q,r=0)=>Math.abs(p-x)<half.v+margin+r&&Math.abs(q-y-half.u)<half.u+margin+r
+  const near=(p,q,r=0)=>Math.abs(p-x)<size.v+margin+r&&Math.abs(q-y-size.u)<size.u+margin+r
   const reach=m>=44&&m<=48?Math.abs(Array.isArray(z)?z[0]:z):m===49?z[0]:0
   if(m<50||m===54||m===51||m===55||m===56)return near(a,b,reach)||m===49&&z.slice(3).some((v,i,p)=>i%2===0&&near(v,p[i+1],reach))
   // A moved timber lists its position first, then its bearing and size.
@@ -210,7 +210,8 @@ globalThis.farmland=(()=>{
  }
  function vacant(place,log,row){
   if(log.some(op=>touches(op,place)))return false
-  const near=(x,y)=>Math.abs(x-place.x)<half.v+6&&Math.abs(y-place.y-half.u)<half.u+6
+  const size=place.half||half,edge=place.margin??6
+  const near=(x,y)=>Math.abs(x-place.x)<size.v+edge&&Math.abs(y-place.y-size.u)<size.u+edge
   for(const block of row?.water||[]){
    if(!block?.length)continue
    const ints=new Int32Array(block.buffer,block.byteOffset,block.byteLength>>2)
@@ -239,7 +240,7 @@ globalThis.farmland=(()=>{
  // The public world was empty here when the farms were added. An invite
  // room says in its key whether it began with them (civic.invite), so
  // nothing shifts under a room that is already in use.
- const marked=k=>'f7e'.includes(k[16])
+ const marked=k=>'f7e13'.includes(k[16])
  const inRoom=k=>k===(typeof sharedRoom==='string'?sharedRoom:'6e6d63776f72a0000000000000000001')||marked(k)?0:lots.length
 
  function build(m,index){
@@ -549,8 +550,8 @@ globalThis.farmland=(()=>{
 
  // Where a herd member is now. Every stop is a pure function of the clock
  // and its own column, so all players see the same grazing animal.
- const herd=pens.flatMap((p,k)=>Array.from({length:p.n},(_,i)=>({p,i,salt:k*97+i*13,animal:{type:p.type,scale:p.scale*(.94+.12*random(k*7+i)),id:0,resident:true,publicPen:true,color:0,name:p.name}})))
- const flock=Array.from({length:ducks.n},(_,i)=>({i,animal:{type:ducks.type,scale:ducks.scale*(.92+.05*i),id:0,resident:true,publicPen:true,color:0,name:'Mill pond ducks'}}))
+ const herd=pens.flatMap((p,k)=>Array.from({length:p.n},(_,i)=>({p,i,salt:k*97+i*13,animal:{breed:40961+k*97+i*13,type:p.type,scale:p.scale*(.94+.12*random(k*7+i)),id:0,resident:true,publicPen:true,color:0,name:p.name}})))
+ const flock=Array.from({length:ducks.n},(_,i)=>({i,animal:{breed:41983+i,type:ducks.type,scale:ducks.scale*(.92+.05*i),id:0,resident:true,publicPen:true,color:0,name:'Mill pond ducks'}}))
  function stop({p,i,salt},n){
   const lane=2*(p.w-1.4)/p.n,x=p.u-p.w+1.4+lane*(i+.5),slack=Math.max(0,lane*.5-.75*p.scale)
   if((n+i)%4===0)return {u:x,v:p.v-p.d+2.35+.55*p.scale,feed:true}

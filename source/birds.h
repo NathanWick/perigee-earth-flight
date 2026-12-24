@@ -1,5 +1,8 @@
 if(f>=penguin&&f<=peacock){
  bool owlFace=f==owl,emperor=f==penguin,mallard=t==124,swan=t==125,hummer=t==130,puffin=t==131,fan=f==peacock;
+ // Hens of the showy kinds wear brown or grey and no display.
+ const bool drake=mallard&&self.male(),cock=fan&&self.male(),gorget=hummer&&self.male(),plain=(mallard||fan)&&!self.male();
+ if(plain){c=mallard?rgb(0x96805d):rgb(0x857259);m=mallard?rgb(0xb7793a):rgb(0x6d5f4c);}
  bool toucanBill=t==128,king=t==129,near=lod<11&&!crowdLOD;
  anatomy::Expression expression(seed,t);
  // Fold the wrist back against the flank as the bird settles.
@@ -13,17 +16,17 @@ if(f>=penguin&&f<=peacock){
  float neck=h+(swan?.818f:fan?.639f:emperor?.461f:f==duck?.327f:owlFace?.392f:.294f)-.104f*feeding+.013f*beat+.017f*strideWeight*sin1(phase*6.5f-.44f);
  float l=f==duck?.372f:emperor?.055f:owlFace?.101f:.238f;
  float w=owlFace?.323f:hummer?.198f:.268f,r=owlFace?.328f:hummer?.181f:emperor?.227f:.239f;
- V body=mallard?rgb(0x887c67):c,bill=owlFace?rgb(0xd7a04b):king||hummer?ink:m;
- V breast=mallard?rgb(0x883e29):king?rgb(0xff922f):hummer?m:fan?rgb(0x0c649f):milk;
+ V body=drake?rgb(0x887c67):c,bill=owlFace?rgb(0xd7a04b):king||hummer?ink:m;
+ V breast=plain||(hummer&&!gorget)?mix(c,milk,plain?.3f:.72f):mallard?rgb(0x883e29):king?rgb(0xff922f):hummer?m:fan?rgb(0x0c649f):milk;
  V feet=owlFace||fan?rgb(0xcb9a56):m;
  float len=emperor?.269f:owlFace?.321f:swan?.603f:hummer?.338f:puffin?.307f:.472f;
  ball(0,0,h,len,w,emperor?.462f:owlFace?.347f:.269f,body);
  ball(len*.45f,0,h-.042f,len*.635f,w*.879f,emperor?.394f:owlFace?.289f:.22f,breast);
  if(owlFace&&near)for(int i=-2;i<=2;i++)ball(.29f-.022f*ab(i),i*.067f,h-.1f+.043f*ab(i),.021f,.022f,.034f,mix(body,rgb(0x916947),.53f));
  if(near){
-  if(hummer)ball(.267f,0,h+.098f,.141f,.164f,.143f,rgb(0xef1556));
+  if(gorget)ball(.267f,0,h+.098f,.141f,.164f,.143f,rgb(0xef1556));
   if(emperor)ball(.141f,0,h+.235f,.129f,.196f,.134f,rgb(0xf6bb3f));
-  if(mallard)for(int j=-1;j<=1;j+=2)tube(pos(-.408f,0,h+.07f),pos(-.578f,.045f*j,h+.18f),.043f,.013f,ink);
+  if(drake)for(int j=-1;j<=1;j+=2)tube(pos(-.408f,0,h+.07f),pos(-.578f,.045f*j,h+.18f),.043f,.013f,ink);
   if(t==127)for(int i=0;i<15;i++){
    float x=i%5*.077f-.154f;
    ball(.316f-.0016f*sq(i%5-2),x,h+.141f-.101f*(i/5),.029f,.043f,.018f,m);
@@ -43,7 +46,7 @@ if(f>=penguin&&f<=peacock){
   tube(start,end,base,tip,c);
   bonds::neckBand(start,end,k*base,k*tip,k,.58f);
  }
- if(mallard)tube(pos(l-.146f,0,neck-.178f),pos(l-.084f,0,neck-.137f),.175f,.17f,milk);
+ if(drake)tube(pos(l-.146f,0,neck-.178f),pos(l-.084f,0,neck-.137f),.175f,.17f,milk);
  {
   auto glance=encounter::gaze(x,y,a,seed);
   encounter::Neck gaze(l,foldBody?0:glance.angle*(owlFace?1.36f:.8f));
@@ -63,7 +66,7 @@ if(f>=penguin&&f<=peacock){
    }
    if(near&&(mallard||emperor||hummer||fan)){
     V mark=pos(l+.037f,r*j*.896f,neck+.041f);
-    V tone=fan?milk:mallard?rgb(0x48af89):hummer?rgb(0x9af9c2):rgb(0xfad369);
+    V tone=fan||plain?milk:mallard?rgb(0x48af89):hummer?rgb(0x9af9c2):rgb(0xfad369);
     tube(mark,mark+axisX*.117f-axisY*(.043f*j)+axisZ*.016f,.011f,.024f,tone);
    }
   }
@@ -104,7 +107,7 @@ if(f>=penguin&&f<=peacock){
     fin(end,feather,mix(tip,back,(n+1)*.19f),n%2?c*.83f:c);
    }
   }
-  ball(-.082f,y,h,emperor?.109f:len*.78f,.081f,emperor?.318f:.177f,mallard?rgb(0x514c40):body*.851f);
+  ball(-.082f,y,h,emperor?.109f:len*.78f,.081f,emperor?.318f:.177f,drake?rgb(0x514c40):body*.851f);
   if(mallard)ball(-.151f,y*1.26f,h+.03f,.148f,.033f,.076f,rgb(0x2f5797));
   if(near){
    V primary=emperor||puffin?ink:swan?milk:t==127?rgb(0xb9c7d6):king?rgb(0x1260ac):body*.76f;
@@ -131,7 +134,8 @@ if(f>=penguin&&f<=peacock){
   }
   if(!emperor&&!fan)fin(pos(-.186f,0,h+.117f),pos(-len-.222f,j*.167f,h+.046f),pos(-len,0,h-.029f),body);
  }
- if(fan)for(int i=-7;i<=7;i++){
+ if(fan&&!cock)for(int i=-2;i<=2;i++)anatomy::vane(pos(-.30f,.04f*i-.05f,h+.02f),pos(-.30f,.04f*i+.05f,h+.02f),pos(-.86f,.07f*i,h-.10f),i%2?c:c*.8f);
+ if(cock)for(int i=-7;i<=7;i++){
   float theta=i*(.196f+.011f*sin1(T*1.62f-.185f*ab(i)));
   V end=pos(-.601f,sin1(theta),.487f+cos1(theta));
   tube(pos(-.286f,0,.33f),end,.037f,.115f,m);

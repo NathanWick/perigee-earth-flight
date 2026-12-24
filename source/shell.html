@@ -13,10 +13,10 @@
 <link rel="stylesheet" href="./fieldguide.css?v=110">
 <link rel="stylesheet" href="./flood.css?v=207">
 <link rel="stylesheet" href="./sandbox.css?v=178">
-<link rel="stylesheet" href="./play.css?v=290">
-<link rel="stylesheet" href="./sanctuary.css?v=283">
-<link rel="stylesheet" href="./gallery.css?v=253"><link rel="stylesheet" href="./navigation.css?v=283"><link rel="stylesheet" href="./workbench.css?v=271">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=296">
+<link rel="stylesheet" href="./play.css?v=297">
+<link rel="stylesheet" href="./sanctuary.css?v=296">
+<link rel="stylesheet" href="./gallery.css?v=297"><link rel="stylesheet" href="./navigation.css?v=283"><link rel="stylesheet" href="./workbench.css?v=271">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=298">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin?v=117">
 <link rel="stylesheet" href="./worlds.css?v=237">
 <link rel="stylesheet" href="./fix-desk.css?v=280">
@@ -29,6 +29,7 @@
 <link rel="stylesheet" href="./phone.css?v=279"><link rel="stylesheet" href="./pocket.css?v=238">
 <link rel="stylesheet" href="./quest-film.css?v=238">
 <link rel="stylesheet" href="./lessons.css?v=248">
+<link rel="stylesheet" href="./games.css?v=297">
 <link rel="stylesheet" href="./instruments.css?v=195">
 <link rel="stylesheet" href="./button-labels.css?v=267">
 </head>
@@ -222,6 +223,7 @@
  <div data-action="groupWorld" data-kind="world"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.45"><circle cx="31" cy="14" r="10" fill="#ffd572"/><path fill="#7498b1" d="M2 39 20 8 32 26 37 20 47 39Z"/><path fill="#f5fbff" d="M11 23 20 8 29 22 22 20 19 24 16 20Z"/><path fill="#68cb90" d="M4 39 19 33 36 35 44 41 7 43Z"/><path fill="#319973" d="M31 38 35 31 32 31 38 21 44 31 41 31 46 38Z"/></g></svg><span>World</span></div>
  <div data-action="groupClock" data-kind="clock"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" fill="#ffe19a" stroke="#122536" stroke-width="2"/><circle cx="24" cy="24" r="17" fill="#fff5db"/><path d="M24 11v13l10 5" fill="none" stroke="#233d57" stroke-width="4" stroke-linecap="round"/><circle cx="24" cy="24" r="3" fill="#e67142"/></svg><span>Time</span></div>
  <div data-walk data-action="craft" data-kind="craft"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.45"><path fill="#b87549" d="M5 32 14 25 33 30 35 43 26 45 26 38 13 35 13 40 5 39Z"/><path fill="#f1b26c" d="M2 23 17 17 46 24 31 32 2 27Z"/><path fill="#a85833" d="M31 32 46 24 46 30 31 37Z"/><path fill="#ffda84" d="M15 29 24 11 29 14 20 31Z"/><path fill="#c4e7f9" d="M17 5 32 9 40 20 33 17 28 18 21 13 16 14 12 11Z"/></g></svg><span>Crafting</span></div>
+ <div data-walk data-action="games" data-kind="games"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.45" stroke-linejoin="round"><path fill="#ffd572" d="M13 5H35V17Q35 29 24 30 13 29 13 17Z"/><path fill="none" stroke="#ffd572" stroke-width="4" d="M13 9H5Q5 20 14 21M35 9H43Q43 20 34 21"/><path fill="#ff9d5c" d="M21 29H27V37H21Z"/><path fill="#5d8fe0" d="M13 36H35V44H13Z"/></g><path fill="#fff5db" d="m24 9 2.2 4.6 5 .6-3.7 3.4 1 5L24 20l-4.500 2.600 1-5-3.700-3.400 5-.600Z"/></svg><span>Games</span></div>
  <div data-walk data-action="lessons" data-kind="learn"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.45" stroke-linejoin="round"><path fill="#ffda84" d="M11 23V34Q24 43 37 34V23Z"/><path fill="#5d8fe0" d="M24 7 46 18 24 29 2 18Z"/></g><path fill="none" stroke="#ffe98f" stroke-width="3" stroke-linecap="round" d="M42 20V34"/><circle cx="42" cy="37" r="3.4" fill="#ff9d5c"/></svg><span>Lessons</span></div>
  <div data-walk data-action="gear" data-kind="gear"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.45"><path fill="#b87549" d="M12 4H27L28 23 41 29Q45 31 44 38H10Z"/><path fill="#ffda84" d="M10 3H29V10H10Z"/><path fill="#354559" d="M8 37H45V44H8Z"/><path d="M21 15H28M21 20H28M27 26 32 23" stroke="#fff1d2" stroke-width="2.4"/></g></svg><span>On foot</span></div>
  <div data-walk data-action="groupSpeed" data-kind="speed"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.45"><path fill="#ff965a" d="M10 21 17 10 27 20 33 26 42 29Q46 31 44 37L31 38 6 26Z"/><path fill="#f5fbff" d="M5 25 30 35 44 34 44 39 29 40 3 29Z"/><path fill="#ffd572" d="M14 4 25 3 20 10 27 9 13 24 16 14 9 15Z"/><path d="M2 18H9M3 35H12M27 24L30 21M31 27L34 24" stroke="#fff5c4" stroke-width="2.5"/></g></svg><span id="wheelPace">Super sprint</span></div>
@@ -378,6 +380,7 @@
  <button id="goPark"><strong>Wildhaven Zoo</strong><small>137 habitats · Main gate</small></button>
  <button id="goCity"><strong>Juniper City</strong><small>2.4 km of streets, towers &amp; shops</small></button>
  <button id="goFarms"><strong>Terrace Farms</strong><small>Rice terraces · Herds</small></button>
+ <button id="goTowns"><strong>Saturday Corners</strong><small>Five little cartoon towns</small></button>
  <button id="goBikini"><strong>Bikini Atoll</strong><small>The 1946 fleet · Atomic test</small></button>
 </div>
 <details id="wildGuideList">
@@ -457,7 +460,7 @@
 </dialog>
 <aside id="fieldCard" hidden aria-labelledby="fieldName">
  <header><div id="fieldImage"></div><div><small id="fieldKind"></small><h2 id="fieldName"></h2><strong id="fieldState"></strong></div></header>
- <div id="fieldMeters"></div><div id="fieldFacts"></div>
+ <div id="fieldMeters"></div><div id="fieldMissions" hidden></div><div id="fieldFacts"></div>
  <footer><button id="fieldClose"><span id="fieldCloseKey">R3</span> Stop tracking</button><button id="fieldRemove" hidden>Unwrap</button></footer>
 </aside>
 <dialog id="writeSign" aria-labelledby="signTitle">
@@ -620,11 +623,34 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
-  <article data-release="296">
+  <article data-release="298">
    <h3>What you build grows old with the world</h3>
    <p>Signs, cabins and everything else you make from wood now remember the day you built them. They turn silver grey over the years and gather a little moss, but they never fall apart. What you built before today starts aging now.</p>
    <h3>Rivers move in new worlds</h3>
    <p>Start a new world and its river bends slowly travel along their valleys. Skip ahead a century or two and look at the same spot again. Worlds you already have keep their rivers exactly where they are.</p>
+  </article>
+  <article data-release="297">
+   <h3>Males, females and bigger antlers</h3>
+   <p>Every kind of animal now has males and females. A stag starts with a single spike and grows up to about 8 points a side, and only male lions wear a mane. Aim at an animal to see what it is.</p>
+   <h3>Wild animals are harder to find</h3>
+   <p>They live in small groups, far apart, and keep to trees and hollows. The reserves and the zoo are as full as before, and your pets stay with you.</p>
+   <h3>Animals with a reason</h3>
+   <p>Hunger now drives wild animals. A few hunters in every pride or pack look for prey, stalk it and chase it. Most hunts fail. A kill feeds the family, and then they rest. Aim at an animal and choose Check to see its missions, where it is heading and what it is after.</p>
+   <h3>Games in the world</h3>
+   <p>The quick wheel (L1 + R1 or Tab) has a new choice, Games. Timed hunt gives you the rifle and 5 or 10 minutes: big bucks score by their antler points and weight, while females and young animals cost you points. Trophy buck asks for one with 10 points or more. Distance dash scores every 100 m you run, ride or drive.</p>
+   <h3>Vehicles knock trees down</h3>
+   <p>Drive into a tree fast enough and it breaks and falls. It depends on the trunk and on what you drive: a truck snaps a thin tree at town speed, a thick one stops it cold, and a tractor pushes straight through the woods. The fallen tree is real timber, and it stays down when you come back to your world.</p>
+  </article>
+  <article data-release="296">
+   <h3>Saturday Corners, five little cartoon towns</h3>
+   <p>North of Juniper City, five small towns share one crossroads: sunny Butterfield, snowy North Park, the harbor of Chowder Bay, the red desert of Thunder Mesa, and Critterton in the middle, where colorful pets roam. Walk from one to the next, step inside the houses and shops, and meet the 29 people who live there.</p>
+   <p>Every tree there is a real one. You can chop it, and a fire spreads if the ground is dry. Aim at a critter in Critterton to take it home. Open Travel, then Towns &amp; zoos, to go there.</p>
+   <p>If you have already built on that ground, your world gets the towns on a second site, so nothing you made is covered.</p>
+  </article>
+  <article data-release="295">
+   <h3>The Moon has its real craters</h3>
+   <p>The large craters on the Moon are now real ground in their real places. Fly to Tycho or Copernicus and land inside. All 31,042 craters wider than 9 km on the real Moon are there, and the smaller ones follow the real mix of sizes.</p>
+   <p>A Moon where you already dug, built, dropped or parked something keeps its ground, so nothing you made moves. Start a new world to see the new craters there.</p>
   </article>
   <article data-release="294">
    <h3>All new trees</h3>
@@ -2012,6 +2038,7 @@
  <div class="sectionTitle"><button data-page="">‹ Back</button><span id="gearLabel"></span></div>
  <div class="optionGrid">
  <button data-icon="craft" data-foot id="openCrafting">Crafting</button>
+ <button data-icon="star" data-foot id="openGames">Games</button>
  <button data-icon="book" data-foot id="openLessons">Lessons</button>
  <button data-icon="pack" data-foot data-act="packOpen">Backpack<kbd>Z</kbd></button>
  <button data-icon="paw" data-foot data-act="bondButton">Companions<kbd>K</kbd></button>
@@ -2242,6 +2269,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <div class="skyActions"><button type="button" id="sunsetHere">Next sunset</button><button type="button" id="realTime">Use current UTC</button><button type="submit">Apply</button></div>
 <small>Astronomy Engine · XHIP stars and d3-celestial figures</small>
 </form></dialog>
+<aside id="gameCard" aria-label="Game" hidden><div class="gameTop"><strong></strong><time></time></div><dl></dl><p aria-live="polite" hidden></p><footer><span></span><button type="button" id="gameAgain" tabindex="-1" hidden>Play again</button><button type="button" id="gameLeave" tabindex="-1">Leave game</button></footer></aside>
 <aside id="lessonCard" aria-label="Lesson" aria-live="polite" hidden><strong></strong><i></i><p></p><div class="lessonWay" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#83f6c4" d="M12 2 20 21 12 16 4 21Z"/></svg><span></span></div><small hidden></small><footer><span></span><button type="button" id="lessonSkip" tabindex="-1">Skip step</button><button type="button" id="lessonStop" tabindex="-1">Stop</button></footer></aside>
 <aside id="tripCard" aria-label="Trip" hidden>
  <header><strong data-show="name"></strong><span data-show="left"></span></header>
@@ -2272,10 +2300,10 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./catalog.js?v=288"></script>
 <script src="./menu-art.js?v=271"></script>
 <script src="./junctions.js?v=87"></script>
-<script src="./hud-room.js?v=283"></script>
-<script src="./chart.js?v=296"></script>
+<script src="./hud-room.js?v=297"></script>
+<script src="./chart.js?v=298"></script>
 <script src="./auto-graphics.js?v=231"></script>
-<script src="./boot.js?v=296"></script>
+<script src="./boot.js?v=298"></script>
 <script src="./astronomy.min.js"></script>
 <script src="./sky-time.js?v=171"></script>
 <script src="./climate.js?v=175"></script>
@@ -2285,7 +2313,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./content-registry.js?v=171"></script>
 <script src="./highways.js?v=171"></script>
 <script src="./universe.js?v=283"></script>
-<script src="./regolith.js?v=273"></script><script src="./scene.js?v=296"></script>
+<script src="./regolith.js?v=295"></script><script src="./scene.js?v=298"></script>
 <script src="./wild.js?v=171"></script>
 <script src="./ground-detail.js?v=225"></script>
 <script src="./shadow-maps.js?v=294"></script>
@@ -2299,19 +2327,21 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./trees.js?v=294"></script>
 <script src="./collapse.js?v=271"></script>
 <script src="./boot-dust.js?v=271"></script><script src="./footprints.js?v=271"></script>
- <script src="./alpine.js?v=296"></script>
+ <script src="./alpine.js?v=298"></script>
 <script src="./ecology.js?v=282"></script>
+<script src="./signals.js?v=297"></script>
 <script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=232"></script><script src="./field-audio.js?v=216"></script><script src="./blast-audio.js?v=272"></script><script src="./weather-audio.js?v=272"></script>
 <script src="./instruments.js?v=278"></script>
 <script src="./flight.js?v=286"></script>
 <script src="./scene-veil.js?v=285"></script>
 <script src="./divine.js?v=285"></script>
-<script src="./lives.js?v=236"></script>
+<script src="./lives.js?v=297"></script>
+<script src="./wild-traits.js?v=297"></script>
 <script src="./world-bestiary.js?v=191"></script>
 <script src="./tracking.js?v=244"></script>
 <script src="./lunar.js?v=271"></script>
 <script src="./expedition.js?v=291"></script>
-<script src="./forge.js?v=296"></script>
+<script src="./forge.js?v=298"></script>
 <script src="./ship.js?v=78"></script>
 <script src="./ship-interior.js?v=286"></script><script src="./cabin.js?v=286"></script><script src="./ship-trips.js?v=286"></script>
 <script src="./reserves.js?v=267"></script>
@@ -2319,44 +2349,47 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./herd.js?v=272"></script>
 <script src="./sanctuary.js?v=271"></script>
 <script src="./habitat.js?v=157"></script>
-<script src="./companions.js?v=283"></script>
+<script src="./companions.js?v=297"></script>
 <script src="./session.js?v=290"></script><script src="./coop.js?v=282"></script>
 <script src="./crew-water.js?v=142"></script>
 <script src="./rafts.js?v=198"></script>
-<script src="./joinery.js?v=296"></script>
+<script src="./joinery.js?v=298"></script>
 <script src="./timber-physics.js?v=281"></script>
 <script src="./aim-dock.js?v=207"></script>
 <script src="./builder.js?v=267"></script>
 <script src="./market-place.js?v=174"></script>
-<script src="./farmland.js?v=272"></script>
+<script src="./farmland.js?v=297"></script>
+<script src="./townland.js?v=296"></script>
 <script src="./crossroads.js?v=283"></script>
- <script src="./commons.js?v=283"></script>
+ <script src="./commons.js?v=297"></script>
 <script src="./village-doors.js?v=266"></script>
-<script src="./camp.js?v=296"></script>
-<script src="./controller.js?v=286"></script>
+<script src="./camp.js?v=298"></script>
+<script src="./controller.js?v=297"></script>
 <script src="./admin.js?v=179"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=271"></script><script src="./traffic.js?v=144"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=271"></script><script src="./characters.js?v=290"></script><script src="./marksman.js?v=277"></script><script src="./trail.js?v=290"></script><script src="./giants.js?v=277"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./spawn.js?v=269"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=279"></script><script src="./workbench.js?v=286"></script><script src="./play.js?v=290"></script><script src="./flood.js?v=281"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=296"></script>
-<script src="./rest-shapes.js?v=233"></script><script src="./field-items.js?v=283"></script>
+<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=271"></script><script src="./traffic.js?v=144"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=271"></script><script src="./characters.js?v=290"></script><script src="./townsfolk.js?v=296"></script><script src="./marksman.js?v=277"></script><script src="./trail.js?v=297"></script><script src="./giants.js?v=277"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./spawn.js?v=297"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=279"></script><script src="./workbench.js?v=286"></script><script src="./play.js?v=290"></script><script src="./flood.js?v=281"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=298"></script>
+<script src="./rest-shapes.js?v=297"></script><script src="./field-items.js?v=297"></script>
 <script src="./submarine.js?v=291"></script>
-<script src="./bodies.js?v=291"></script><script src="./pieces.js?v=291"></script><script src="./crumple.js?v=287"></script><script src="./buggy.js?v=291"></script><script src="./parkour.js?v=283"></script><script src="./journeys.js?v=283"></script>
+<script src="./bodies.js?v=291"></script><script src="./pieces.js?v=291"></script><script src="./crumple.js?v=287"></script><script src="./buggy.js?v=297"></script><script src="./parkour.js?v=283"></script><script src="./journeys.js?v=283"></script>
 <script src="./sandbox.js?v=179"></script>
 <script src="./survey.js?v=279"></script>
 <script src="./event-watch.js?v=293"></script>
 <script src="./event-atlas.js?v=293"></script>
-<script src="./wildlife-clock.js?v=236"></script>
+<script src="./wild-rules.js?v=297"></script>
+<script src="./wildlife-clock.js?v=297"></script>
 <script src="./quick-find.js?v=286"></script>
-<script src="./dials.js?v=286"></script>
+<script src="./dials.js?v=296"></script>
 <script src="./trip-guide.js?v=286"></script>
-<script src="./field-check.js?v=168"></script>
+<script src="./field-check.js?v=297"></script>
 <script src="./action-dial.js?v=220"></script>
-<script src="./garden.js?v=296"></script>
+<script src="./garden.js?v=298"></script>
 <script src="./play-controls.js?v=176"></script>
 <script src="./shockwave.js?v=283"></script>
 <script src="./wildfire.js?v=288"></script>
 <script src="./world-events.js?v=285"></script>
-<script src="./god.js?v=286"></script>
+<script src="./god.js?v=297"></script>
 <script src="./quest-film.js?v=238"></script>
-<script src="./lessons.js?v=285"></script>
+<script src="./lessons.js?v=297"></script>
+<script src="./game-list.js?v=297"></script><script src="./games.js?v=297"></script>
 <script src="./marine-life.js?v=171"></script>
 <script src="./field-guide.js?v=257"></script>
 <script src="./kits.js?v=171"></script>
@@ -2374,5 +2407,5 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./fix-desk.js?v=285"></script>
 </template>
 <script src="./account.js?v=282"></script>
-<script src="./world-vault.js?v=296" onerror="document.getElementById('phase').textContent='World loader unavailable';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script><output id="waterAdvance" role="status" hidden></output>
+<script src="./world-vault.js?v=298" onerror="document.getElementById('phase').textContent='World loader unavailable';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script><output id="waterAdvance" role="status" hidden></output>
 </body></html>

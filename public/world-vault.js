@@ -1,7 +1,7 @@
 // Select the journal before any of the game systems read their preferences.
 // Room queues and the multiplayer author identity are never portable.
 function openWorldVault(env){
- const names=['perigee.plumbing.v1','perigee.cargo.v1','perigee.trip.v1','perigee.kits.v1','perigee.gear.v1','perigee.guide.v1','perigee.atmosphere.v1','pg10:solo','pg.fps','perigee.quality1','perigee.surface','perigee.herd.v1','perigee.nudge.v1','perigee.bonds.v1','perigee.zoo.settled.v1','perigee.winter','perigee.raftMotion.v1','perigee.fairClouds','perigee.sky.v1','perigee.rangers.1','perigee.steady','perigee.flight13','perigee.crests.v1','perigee.renderDistance','perigee.detailDistance','perigee.treeDetailDistance','perigee.shipLights','perigee.pack.v1','perigee.axe.v1','perigee.trials.v1','perigee.loose.v1','perigee.raceway','perigee.rivers','perigee.built','perigee.civicLots','perigee.cityLot','perigee.farmLot','perigee.farmCrops']
+ const names=['perigee.plumbing.v1','perigee.cargo.v1','perigee.trip.v1','perigee.kits.v1','perigee.gear.v1','perigee.guide.v1','perigee.atmosphere.v1','pg10:solo','pg.fps','perigee.quality1','perigee.surface','perigee.herd.v1','perigee.nudge.v1','perigee.bonds.v1','perigee.zoo.settled.v1','perigee.winter','perigee.raftMotion.v1','perigee.fairClouds','perigee.sky.v1','perigee.rangers.1','perigee.steady','perigee.flight13','perigee.crests.v1','perigee.renderDistance','perigee.detailDistance','perigee.treeDetailDistance','perigee.shipLights','perigee.pack.v1','perigee.axe.v1','perigee.trials.v1','perigee.loose.v1','perigee.raceway','perigee.rivers','perigee.built','perigee.civicLots','perigee.cityLot','perigee.farmLot','perigee.farmCrops','perigee.townLot']
  const keys=new Set(names),pointer='perigee.currentWorld',prefix='perigee.file.',limits=[1,131072,6144,65536,6144,32768,131072,131072]
  const uuid=()=>env.crypto.randomUUID()
  const check=ok=>{if(!ok)throw Error('Invalid or incompatible world file. Your world is unchanged.')}
@@ -39,11 +39,12 @@ function openWorldVault(env){
  }
  // Only one planet is resident in the renderer. Park each other
  // surface's edits and simulation state alongside the player's save.
- const regional=['perigee.plumbing.v1','perigee.cargo.v1','perigee.trip.v1','perigee.atmosphere.v1','perigee.guide.v1','pg10:solo','perigee.bonds.v1','perigee.herd.v1','perigee.loose.v1','perigee.raftMotion.v1','perigee.civicLots','perigee.cityLot','perigee.farmLot','perigee.raceway','perigee.rivers','perigee.built','perigee.zoo.settled.v1']
+ const regional=['perigee.plumbing.v1','perigee.cargo.v1','perigee.trip.v1','perigee.atmosphere.v1','perigee.guide.v1','pg10:solo','perigee.bonds.v1','perigee.herd.v1','perigee.loose.v1','perigee.raftMotion.v1','perigee.civicLots','perigee.cityLot','perigee.farmLot','perigee.townLot','perigee.raceway','perigee.rivers','perigee.built','perigee.zoo.settled.v1']
  const surfaceId=id=>Number.isInteger(id)&&((id>=0&&id<9)||(id>=100&&id<100+4608*2048*4&&id%4!==0))
  // The Moon got its craters after some worlds had already dug or built on
- // it. As with the rivers, streams=1 marks ground that uses today's survey.
- // Anything placed on the older ground keeps that ground under it.
+ // it, and a new mix of sizes later. On the Moon, streams tells which ground
+ // is under a save: 2 today's, 1 the craters of build 273, 0 the one
+ // before. Anything placed on an older ground keeps that ground under it.
  function marked(site){
   if(!site)return false
   const list=(key,pick)=>{try{return pick(JSON.parse(site.entries?.[key]||'null'))?.length>0}catch{return true}}
@@ -51,9 +52,10 @@ function openWorldVault(env){
    list('perigee.bonds.v1',a=>a?.homes)||list('perigee.plumbing.v1',a=>a?.sites)||
    site.runtime?.garden?.plots?.length>0||site.runtime?.vehicles?.length>0
  }
+ const survey=n=>n===1||n===2?n:0
  const cratered=row=>{
   const site=row.groundId===1?row:row.sites?.[1]
-  return site?.streams===1||!marked(site)
+  return marked(site)?survey(site.streams):2
  }
  function mount(row,id){
   const before=row.groundId||0
@@ -79,10 +81,10 @@ function openWorldVault(env){
   sites[before]=here;delete sites[id]
   const runtime={...traveller,...next.runtime,driving:false}
   delete runtime.player?.feet
-  return {...row,entries,runtime,water:next.water?.map(decode)||null,streams:id===1?+cratered(row):next.streams||0,groundId:id,sites}
+  return {...row,entries,runtime,water:next.water?.map(decode)||null,streams:id===1?cratered(row):next.streams||0,groundId:id,sites}
  }
  function portable(w){
-  return JSON.stringify({format:'Perigee',version:1,base:73,groundId:w.groundId,sites:w.sites,streams:w.streams===1?1:0,name:w.name,entries:w.entries,runtime:w.runtime,water:w.water?.map(encode)||null})
+  return JSON.stringify({format:'Perigee',version:1,base:73,groundId:w.groundId,sites:w.sites,streams:survey(w.streams),name:w.name,entries:w.entries,runtime:w.runtime,water:w.water?.map(encode)||null})
  }
  const obj=v=>v&&typeof v==='object'&&!Array.isArray(v)
  function validEdit(op){
@@ -170,7 +172,7 @@ function openWorldVault(env){
   for(const [k,v] of Object.entries(f.entries)){
    check(keys.has(k)&&typeof v==='string')
    if(['pg.fps','perigee.quality1','perigee.surface','perigee.renderDistance','perigee.detailDistance','perigee.treeDetailDistance','perigee.steady','perigee.winter','perigee.fairClouds','perigee.nudge.v1','perigee.zoo.settled.v1'].includes(k)){check(v.length<50);continue}
-   if(k==='perigee.farmLot'){check(/^[0-2]$/.test(v));continue}
+   if(k==='perigee.farmLot'||k==='perigee.townLot'){check(/^[0-2]$/.test(v));continue}
    if(k==='perigee.civicLots'){check(/^[0-3]$/.test(v));continue}
    if(k==='perigee.cityLot'){check(/^[01]$/.test(v));continue}
    if(k==='perigee.built'){
@@ -200,7 +202,7 @@ function openWorldVault(env){
    if(k==='perigee.raftMotion.v1')check(Object.values(data).every(a=>Array.isArray(a)&&a.length===3&&a.every(Number.isFinite)))
   }
   check(!f.water||Array.isArray(f.water)&&f.water.length===8)
-  return {streams:f.streams===1?1:0,name:clean(f.name),entries:f.entries,runtime:f.runtime,water:f.water?.map(decode)||null}
+  return {streams:survey(f.streams),name:clean(f.name),entries:f.entries,runtime:f.runtime,water:f.water?.map(decode)||null}
  }
  // Materialize the text overlay at snapshot boundaries, not on every
  // swing. Freeze the string before an asynchronous IndexedDB write.
@@ -310,8 +312,8 @@ function openWorldVault(env){
  function settle(){
   const pilot=current.runtime?.player
   if(pilot&&!pilot.trip)current=mount(current,pilot.body)
-  if(current.groundId===1&&current.streams!==1&&cratered(current)){
-   current={...current,streams:1}
+  if(current.groundId===1&&current.streams!==cratered(current)){
+   current={...current,streams:cratered(current)}
    // The remembered height belongs to the older ground.
    if(current.runtime?.player){current.runtime={...current.runtime,player:{...current.runtime.player}};delete current.runtime.player.feet}
   }
@@ -381,7 +383,7 @@ function openWorldVault(env){
    })
   })
  }
- return {open,carry:()=>env.carry?.(),stays:key=>regional.includes(key),adopt,select,commit,create,revert,remove,portable,unpack,list:()=>get('list'),get current(){return current},get cratered(){return !current||cratered(current)},
+ return {open,carry:()=>env.carry?.(),stays:key=>regional.includes(key),adopt,select,commit,create,revert,remove,portable,unpack,list:()=>get('list'),get current(){return current},get cratered(){return current?cratered(current):2},
   set onChange(fn){change=fn},set active(v){active=v},
   setJournal(list){if(active){journal=list;change?.()}},
   getItem(k){if(k==='pg10:solo')flushJournal();return keys.has(k)?entries[k]??null:read('localStorage',k)},

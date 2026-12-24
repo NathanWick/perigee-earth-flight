@@ -1,5 +1,15 @@
 # No Man’s Craft
 
+## Build 296 · Saturday Corners, the five towns
+
+- `source/townland.h` shapes one 348 m pad (ground patches, ponds, lasting snow). `public/townland.js` builds the towns on it, and `public/townsfolk.js` lists who lives there through `characters.add`. Trees come from `groundsTree`, so they chop, burn and spread fire like all others.
+- Names, buildings and people are our own inventions. The shows only set the mood. Keep it that way: the site is public.
+- `perigee.townLot` saves the site a world got: 0 first, 1 second, 2 none. A world with builds on the ground moves on to the next. Never move the first site.
+- Rooms: key character 16 is `0` to `3` when the room has the towns. Older rooms keep their ground.
+- `Dome` and `Cone` are new structure styles for anything built with `groundsMember`.
+- A pet can have a `coat`, any color, saved as the sixth field of its row. Friends in a room see its plain color.
+- Test: `source/test-townland.mjs`.
+
 ## Start here · Build 290
 
 - A player can wear the look of anyone in `public/characters.js`, from Character › People. `characters.wear(slot,id)` and `disguise()` in `source/people.h` dress the player's own rig, for this player and for guests. Read "Wear a look" in `docs/characters.md`.
@@ -75,6 +85,28 @@
 - A called haboob arrives at full speed, stands over the player between `inside` and `outside` at `stay` metres a second, then lifts at full speed (`haboobPath` in `public/physics.js`). Shared rooms keep the old single-speed path, so every version agrees there. A tornado from the weather menu lasts 15 minutes, one from the events menu 10.
 - Falling ash is laid down at most every 8 minutes, because each time redraws the ground.
 - Run `node source/test-event-times.mjs`, `node source/test-atmosphere.mjs` and `node source/test-world-events.mjs`.
+
+## Motives: hunger, missions and rules a game can change
+
+- `source/motives.h` holds appetite and the missions. Appetite returns within the hour, and starving from there takes about a day. `firstHunger` keeps most animals content when they are first met. `chooseGoal` in `source/minds.h` weighs every mission in `Agent::want`, then acts.
+- A game changes a kind with `wildRules.set('Lion', {count, aggression, hunger})` in `public/wild-rules.js`. 1 is normal. `'*'` is every kind. Aggression 0 is harmless, and above 1.5 the kind goes for people. `wildRules.rally('Lion', {x, y})` gathers it, and `wildRules.reset()` returns to nature. Outside a kind's habitat, density counts from its natural spacing: `count: 60` puts a few lions by the village. Rules are never saved and do nothing in a room.
+- `wildMotives.of(id)` returns the missions in order of urgency, with place, heading, speed and target. The field card, the phone and God mode's label read it.
+- A new absolute time on `Agent` must also shift in `clockBase` (`source/nature.h`). Run `node source/test-motives.mjs` and `node source/test-wild-social.mjs`.
+
+## Males, females and how common animals are
+
+- A species' ways are one row in `sexRows` in `source/ecology.mjs`: the share of males, how much bigger one sex is, how long it keeps growing, horns or antlers by sex, anatomy, group size, metres between groups (`apart`) and wariness. Run `node source/ecology.mjs` after a change.
+- `source/sexes.h` derives an individual from its key, species and size: sex, full size, how grown it is, horn length and antler points. Nothing is saved, and the save format did not change. Herd, farm and zoo animals have no key. They send a stable one through `petBreeds()` (`wildTraits.breed`).
+- A game reads `wildTraits.of(animal)` in `public/wild-traits.js`: sex, stage, age, mass, antlers `[left, right]`, horn, trophy 0 to 100, name and label.
+- `m.wildCount(type, factor)` in `source/nature.h` sets how common a kind is: 1 is natural, 0 is none, type -1 is every kind and -2 resets. Above 1, one kind also settles outside its habitat. It is never saved. Tests that need crowds call `m.wildCount(-1, 200)`.
+- `settles` decides which territories are lived in, `quarry` puts one family of prey near each pack, `shelter` hides wary groups among trees and hollows. Named grounds inside a reserve (`special`) keep full, calmer herds. Other planets keep their old rules.
+- `m.poseSex(sex, grown)` shows every rig as one sex and age, for portraits. Run `node source/test-sexes.mjs`.
+
+## Games
+
+- Read [docs/games.md](docs/games.md) before adding a game, a score, a timer or a goal. The world reports facts through `public/signals.js`. A game is data in `public/game-list.js`, played by `public/games.js`. Keep rules out of physics and animal code.
+- `trail.js` reports each animal hit once, from `hurt`, `crash` and a shot at an injured animal. `lessons.mark` passes its reports on as signals too.
+- Games save nothing. Run `node source/test-games.mjs`.
 
 ## Going somewhere by itself
 
@@ -158,10 +190,12 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 
 ## Build 273 · Craters on the Moon
 
-- `source/craters.h` puts real craters, from about 14 m to 16 km in radius, into the shared ground on five grids. Landing, feet, digging and drawing all read it through `regolith::relief`. No survey or saved data is involved.
-- `moonCraters` in `public/regolith.js` repeats the same formula to light every pixel, in the globe and on the ground. Change both together, or the shading leaves the shape. Vertices carry only the broad swells under WebGL.
-- `regolith.maps` keeps the slopes in five nested square maps and draws only the strips that come into reach. They borrow the texture slot of the river charts, so bind them just before the draw.
-- **Saves:** `streams` 1 on the Moon's surface means the cratered ground. `settle` in `public/world-vault.js` gives it to a Moon where nothing was dug, built, planted, dropped or parked. Any other Moon keeps the ground it was built on. A new kind of saved thing needs a line in `marked`.
+- `source/craters.h` puts craters into the shared ground. Landing, feet, digging and drawing all read it through `regolith::relief`. The 31,042 widest (above 0.252% of the Moon's width) are the real ones in their real places, from `source/moon-craters.h`, so they lie under the lunar photograph. Smaller ones, down to about 31 m across, come from ten nested grids whose shares follow the real count.
+- `source/moon-craters.py` writes that header from the crater database of the US Geological Survey (Robbins, 2019). `COUNT=1 node source/test-craters.mjs` prints the game's count in 13 sizes. The test holds each within 30% of the real one.
+- The game's Moon is as wide as its Earth, 3.67 times the real one. Compare sizes as a share of the Moon's width.
+- `moonCraters` and `craterTilt` in `public/regolith.js` repeat the same formula to light every pixel, in the globe and on the ground. Change both together, or the shading leaves the shape. Vertices carry only the broad swells under WebGL.
+- `regolith.maps` keeps the slopes in five nested square maps and draws only the strips that come into reach. The real craters are added to them as one rectangle each (`reaching`). The maps borrow the texture slot of the river charts, so bind them just before the draw.
+- **Saves:** on the Moon's surface `streams` tells which ground is under a save: 2 today's, 1 the craters of build 273, 0 the smooth one before. `settle` in `public/world-vault.js` gives today's ground to a Moon where nothing was dug, built, planted, dropped or parked. Any other Moon keeps the ground it was built on, so the engine keeps all three. A new kind of saved thing needs a line in `marked`.
 - Changing the shape again moves the ground under everything saved on it. It would need a new `streams` number.
 - Test with `node source/test-craters.mjs`.
 
@@ -939,8 +973,8 @@ Settings button Vehicle gravity uses the same value.
 `meet()` in buggy.js decides what happens at something fixed. `trunkHold`
 gives the strength of a trunk from the cube of its width. A vehicle that can
 break it fells the tree through `fieldcraft.ramTree`, which writes the axe's own
-record and plays the axe's own fall. `vehiclesFell` in camp.js holds this back
-until Nathan agrees to save those trees; until then they only shake. Anything stronger folds the bodywork over
+record and plays the axe's own fall. Felled trees are saved with
+the world (Nathan, 2026-12-23), dents and wreckage are not. Anything stronger folds the bodywork over
 a few hundredths of a second. `fells` in a spec multiplies the reach of a
 machine such as the tractor. A new vehicle, a motorcycle for example, needs
 only its own spec.

@@ -65,7 +65,7 @@ globalThis.worlds=(()=>{
   try{
    fieldcraft.flush();trail.flush();companions.flush()
    globalThis.plumbing?.save?.();globalThis.atmosphere?.save?.();globalThis.cargo?.save?.();globalThis.marketTrip?.save?.();globalThis.farmland?.save?.()
-   return {groundId:vault.current.groundId,sites:vault.current.sites,streams:vault.current.streams===1?1:0,entries:vault.snapshot(),water:waterSnapshot(),runtime:{
+   return {groundId:vault.current.groundId,sites:vault.current.sites,streams:[1,2].includes(vault.current.streams)?vault.current.streams:0,entries:vault.snapshot(),water:waterSnapshot(),runtime:{
     player:pilot(s),hull:flightDeck.condition,firstPerson,sound:audio,
     seen:[...sightings],sky:{utc:skyTime.utc,speed:skyTime.speed,follow:skyTime.follow,figures:skyTime.figures},
     driving:!!s.rover,vehicles:typeof buggy!=='undefined'?buggy.snapshot?.():undefined,garden:globalThis.garden?.snapshot(),flood:waterLab.snapshot()
@@ -175,7 +175,7 @@ globalThis.worlds=(()=>{
   const w=vault.current
   by('worldPrompt').hidden=true
   by('worldCurrent').textContent=w.name
-  by('worldRivers').textContent=w.streams===1?'Worldwide tributaries'+(vault.getItem('perigee.rivers')==='1'?' · Rivers move over the years':''):'Original terrain · Start a new world for worldwide tributaries'
+  by('worldRivers').textContent=w.streams>0?'Worldwide tributaries'+(vault.getItem('perigee.rivers')==='1'?' · Rivers move over the years':''):'Original terrain · Start a new world for worldwide tributaries'
   by('worldStatus').textContent=solo()?'Autosave · '+when(w.updated):'Co-op expedition'
   status(solo()?lastError:'Leave co-op to manage your solo worlds.')
   for(const id of actions)by(id).disabled=!solo()

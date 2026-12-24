@@ -43,6 +43,10 @@ const fast=s=>s.v>27.78
  assert(f.air>1.3&&f.air<1.9,'12 m takes about 1.6 s, not '+f.air)
  assert(run('buggy',{ground:cliff,v:30}).dead,'a fast drop of 12 m wrecks a truck')
  const step=run('buggy',{ground:(x,y)=>y<30?1:0,v:12});assert(!step.b.wreck?.lost,'a metre does not')
+ // Games hear of a wreck once.
+ const told=[];globalThis.signals={report:(name,fact)=>told.push([name,fact()])}
+ run('buggy',{ground:cliff,v:30});delete globalThis.signals
+ assert.deepEqual(told,[['vehicle',{outcome:'wrecked',kind:'buggy',driver:'player'}]])
  // The same fall on the Moon.
  const moon=spawn(cliff,'buggy',{});moon.physicalBodies.pull=.165;moon.s.v=moon.s.north=15
  let air=0;for(let i=0;i<1500;i++){moon.tick();if(!moon.s.rover.contacts)air++}
@@ -93,8 +97,10 @@ for(const kind of ['buggy','tractor']){
  assert(run('buggy',{kit:ford,input:{forward:1}}).s.y>40,'a truck fords 60 cm')
  for(const [kind,floats] of [['buggy',true],['roadster',true],['tractor',false]]){
   const f=spawn(flat,kind,{...lake}),b=f.s.rover;f.s.v=f.s.north=8;let afloat=0,sunk=0
+  const told=[];globalThis.signals={report:(name,fact)=>told.push(fact().outcome)}
   for(let i=0;i<120*40;i++){f.tick({forward:f.s.y<15?.5:0});if(b.wet&&!b.contacts)afloat++;if(!sunk&&b.z<-3.5)sunk=i/120}
   assert(floats?afloat/120>8&&sunk>12:sunk&&sunk<15,kind+' floats '+afloat/120+' s, down at '+sunk)
+  delete globalThis.signals;assert.deepEqual(told,['flooded'],'games hear of it once')
   assert(Math.abs(b.z+4)<.2&&f.s.v<.2&&b.drowned&&!b.wreck,kind+' rests on the bed')
   const y=f.s.y;for(let i=0;i<600;i++)f.tick({forward:-1});assert(Math.abs(f.s.y-y)<.5,'a drowned motor does not pull')
   if(kind!=='buggy')continue

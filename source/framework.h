@@ -59,11 +59,17 @@ struct Timber {
  }
  float extent(V n)const{
   float v=dot(n,side),u=dot(n,normal);
+  if(style>=12)return ab(dot(axis,n))*.5f*length+w*root(v*v+u*u);
   return ab(dot(axis,n))*.5f*length+(t?w*ab(v)+t*ab(u):w*root(v*v+u*u));
  }
  // Intersect a vertical line against the member, in its own frame.
  bool interval(float x,float y,float &lo,float &hi)const{
   if(lost())return false;
+  if(style>=12){ // an upright dome, or a cone that narrows from w to t
+   float r=root(sq(x-a.x)+sq(y-a.y))/w,k=style==12?0:t/w;
+   if(r>1)return false;
+   lo=a.z;hi=a.z+length*(style==12?root(1-r*r):r<=k?1:(1-r)/(1-k));return true;
+  }
   V p={x-center.x,y-center.y,0};
   lo=-32;hi=32;
   auto slab=[&](V u,float size){

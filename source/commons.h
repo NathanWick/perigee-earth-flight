@@ -1,9 +1,10 @@
 // Fixed public grounds use the same section/interval math as player timber.
 // Keep their addresses separate from the historical Pinecrest salvage IDs.
 #include "farmland.h"
+#include "townland.h"
 extern U revision;
 namespace commons {
-constexpr int cells=12,grid=96,capacity=81920,maxLinks=327680,maxSites=6;
+constexpr int cells=12,grid=96,capacity=98304,maxLinks=393216,maxSites=7;
 constexpr int cityGround=999;
 struct Site {float x,y,z,w,d,margin;U color;};
 Site sites[maxSites];
@@ -52,9 +53,9 @@ API(groundsDestroyed) bool gone(int id){
 constexpr int batch=32;
 // Near walls and their opaque skyline stand-ins exchange as one block.
 // The lift floor and landing gates move vertically within fixed XY bins.
-enum Style { Structure, Rail, Furniture, Foliage, Trim, Skyline, Wall, Proxy, Moving, Inside, Detail, Hidden };
+enum Style { Structure, Rail, Furniture, Foliage, Trim, Skyline, Wall, Proxy, Moving, Inside, Detail, Hidden, Dome, Cone };
 // Hidden members carry the contact and roof plan of an animated resident.
-constexpr float ranges[]={780,900,96,370,340,2200,180,2200,42,40,39,0};
+constexpr float ranges[]={780,900,96,370,340,2200,180,2200,42,40,39,0,2200,2200};
 // Keep the main fence runs, posts and facade bands across a whole
 // district. Their tiny plaques and decorative joints retire sooner.
 float memberRange(const framewood::Timber &q){
@@ -95,7 +96,7 @@ int plot(float &x,float &y){
 }
 float bank(float x,float y){
  if(!ready)return 9999;
- if(distance2(x,y,0)>=156)return farmland::bank(x,y);
+ if(distance2(x,y,0)>=156)return mn(farmland::bank(x,y),townland::bank(x,y));
  x-=sites[0].x;y-=sites[0].y;
  if(plot(x,y)!=1)return 9999;
  // The very same signed bank feeds bathymetry, runoff and surface colour.
@@ -120,7 +121,7 @@ float grade(float x,float y,float z){
   if(d>=s.margin)continue;
   float a=sm(s.margin,0,d);
   if(a>weight){
-   weight=a;level=i==farmland::site?farmland::level(x,y):s.z;
+   weight=a;level=i==farmland::site?farmland::level(x,y):i==townland::site?townland::level(x,y):s.z;
    if(!i)level-=.48f*sm(1.5f,0,bank(x,y));
    if(d<=0)return level;
   }
@@ -146,6 +147,7 @@ V landscape(float x,float y,V base){
   return mix(rgb(q.color),base,sm(q.r-.4f,q.r+1.1f,d));
  }
  if(k==farmland::site)return farmland::soil(x,y,base);
+ if(k==townland::site)return townland::soil(x,y,base);
  if(k>=2)return rgb(sites[k].color)*(.9f+.18f*noise(x*.42f,y*.42f));
  float d=distance2(x,y,k);
  x-=sites[k].x;y-=sites[k].y;
@@ -163,7 +165,7 @@ V landscape(float x,float y,V base){
 }
 API(groundsStart) B* start(float x,float y,float z,float u,float v,float w){
  size=links=buildings=nMovable=0;ready=false;
- nSites=nRoads=0;farmland::clear();nextLot=framewood::firstCivic;activeLot=0;dragonPlaced=false;
+ nSites=nRoads=0;farmland::clear();townland::clear();nextLot=framewood::firstCivic;activeLot=0;dragonPlaced=false;
  groundsDistrict(x,y,z,174,174,62,0);groundsDistrict(u,v,w,174,174,62,0);
  memset(head,0,sizeof head);
  return zones;

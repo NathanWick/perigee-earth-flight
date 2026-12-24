@@ -235,7 +235,7 @@ const forge=(()=>{
   if(data.reject.length)notify('Edit declined · Check room permissions')
   cursor=data.cursor;pending=pending.filter(e=>!ack.has(e[0]))
   // An older room may need the city on its other site. Replay the journal there.
-  if(globalThis.civic?.heed?.(shared,data.edits.slice(0,data.early||0))){
+  if(globalThis.civic?.heed?.(shared,data.edits.slice(0,data.early||0),data.edits.slice(0,data.prior||0))){
    civic.sync(shared);restart();s.feet=undefined
   }
   save('queue'+shared,pending);update(new Set(transfers.map(op=>op[0])),recent)

@@ -37,7 +37,8 @@ function approach(type,walking){
   assert(moved.size>=herd.size*.25,'awake herd all stayed still during a pause')
  }
 }
-for(const type of [0,1,2]){
+// Herds of the reserves. In open country groups are a few animals at most.
+for(const type of [2,8,19]){
  approach(type,false)
  approach(type,true)
 }

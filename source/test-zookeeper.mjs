@@ -20,7 +20,8 @@ for(const [i,name] of species.entries()){
  assert(p.form&&p.response&&p.habitat&&p.tracks,name)
  assert.equal(m.territory(i),1)
  assert(Math.abs(c[152]-p.scale)<.001&&Math.abs(c[153]-p.radius)<.001,name)
- assert(c[154]>=p.lo&&c[154]<=p.hi,name)
+ // Outside the reserves groups are smaller than the full herds of p.lo to p.hi.
+ assert(c[154]>=(p.area?p.lo:1)&&c[154]<=p.hi,name)
  const left=i%12*184,top=Math.floor(i/12)*122
  let opaque=0,margin=122,signature=0
  for(let y=top;y<top+122;y++)for(let x=left;x<left+184;x++){
