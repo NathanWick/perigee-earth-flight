@@ -488,20 +488,23 @@ globalThis.treeline=(()=>{
   layout(location=9) in vec4 fold; // which way a spray folds, and how far
   uniform float flat_;
   uniform vec3 morph; // size at the exchange, growth of leaves, metres to pixels
-  uniform vec4 stemShape; // lean, top
+  uniform vec4 stemShape; // lean, top, radius at the soil
   uniform bool posed;
   uniform vec4 pivot,direction,shift; // sine, cosine, trim
   uniform vec2 fallen; // state, slope
   bool leafMat(){return (trait.w&128u)!=0u;}
   uniform float settle; // size below which a tree wears just what its picture wears
   // A spray loses its leaves at its own moment of the autumn and stays as twigs.
-  bool twiggy(){
-   if(!leafMat()||siteD.y>=1.)return false;
+  // Above zero it still has leaves, and near zero it is about to lose them.
+  float leafed(){
+   if(!leafMat()||siteD.y>=1.)return 1.;
    float own=float((trait.y*167u+trait.z*59u)&255u)/255.,have=siteD.y;
    if(settle>0.)have=mix(worn(have),have,smoothstep(settle,settle*2.4,siteA.w*morph.z/length(stem()+vec3(0.,0.,siteA.w*.5))));
-   return own>=have;
+   return have-own;
   }
-  uint dress(){return twiggy()?128u|((trait.w&15u)==7u?13u:12u):trait.w;}
+  bool twiggy(){return leafed()<=0.;}
+  uint sticks(){return 128u|((trait.w&15u)==7u?13u:12u);}
+  uint dress(){return twiggy()?sticks():trait.w;}
   bool dropped(){
    if(leafMat()&&siteD.y<0.)return true;
    return posed&&shift.w>0.&&(trait.w&64u)==0u&&float(trait.z)/255.<.34*shift.w;
@@ -586,13 +589,18 @@ globalThis.treeline=(()=>{
   const meshVertex=`
    ${place}${posing}${shadowMaps.shader}${lighting}
    uniform mat3 axes;uniform vec2 focal,rimStep;uniform float pixels;out vec3 glow_;out vec2 mist_;
-   out float cast_;out vec3 ray,normal_,leaf_;out vec2 uv_;out float shade_,size_,snow_,tone_,open_;flat out uint mat_;flat out vec3 bark_;
+   out float cast_;out vec3 ray,normal_,leaf_;out vec2 uv_;out float shade_,size_,snow_,tone_,open_;flat out uint mat_;flat out vec3 bark_,twig_;flat out float full_,clear_;
    void main(){
     vec3 p,n;pose(p,n);vec3 base=stem();
     p.x*=eastRatio;ray=base+p;normal_=n;uv_=uv/2048.;open_=facing.w;mat_=dress();snow_=siteD.x;
     size_=siteA.w*pixels/length(base+vec3(0.,0.,siteA.w*.5));
     tone_=float(trait.y)/255.;leaf_=siteB.rgb/255.;bark_=tint(siteD.z);glow_=fires(ray);
-    if(siteD.y>=0.){vec3 fine=twigs(bark_,leaf_,siteD.y);if(leafMat()){if((mat_&15u)>11u)leaf_=fine;}else bark_=mix(bark_,fine,smoothstep(.45,.75,float(trait.x)/255.));}mist_=mist(ray);
+    if(siteD.y>=0.){vec3 fine=twigs(bark_,leaf_,siteD.y);twig_=fine;if(leafMat()){if((mat_&15u)>11u)leaf_=fine;}else bark_=mix(bark_,fine,smoothstep(.45,.75,float(trait.x)/255.));}mist_=mist(ray);
+    // A spray turns from leaves to twigs pixel by pixel, never at a stroke.
+    full_=leafMat()&&siteD.y<1.?smoothstep(0.,.05,leafed()+.05*siteD.y):1.;
+    // A trunk that the lens stands in gives way, so that none is cut open.
+    float girth=stemShape.z*siteC.y*siteA.w;
+    clear_=(trait.w&64u)!=0u&&base.z<0.&&base.z+siteA.w>0.?smoothstep(girth+.02,girth+.2,length(base.xy)):1.;
     // Leaves are small. One look at the shadow for each corner is enough.
     cast_=leafMat()&&sunStrength>0.?.84*sunStrength*sunShade(ray+sun*.45,vec2(0.)):0.;
     vec3 v=transpose(axes)*ray;
@@ -612,17 +620,19 @@ globalThis.treeline=(()=>{
    ${barkInk('barks')}`
   const mesh=make(meshVertex,`
    precision highp int;
-   in float cast_;in vec3 ray,normal_,leaf_;in vec2 uv_;in float shade_,size_,snow_,tone_,open_;in vec3 glow_;in vec2 mist_;flat in uint mat_;flat in vec3 bark_;
+   in float cast_;in vec3 ray,normal_,leaf_;in vec2 uv_;in float shade_,size_,snow_,tone_,open_;in vec3 glow_;in vec2 mist_;flat in uint mat_;flat in vec3 bark_,twig_;flat in float full_,clear_;
    uniform vec2 range;uniform vec4 rimInk;uniform bool samples;
    ${weaving}${lighting}${shadowMaps.shader}${surface}
    out vec4 pixel;
    void main(){
     float w=weave(gl_FragCoord.xy);
-    if(w>=smoothstep(range.x,range.x*1.28,size_))discard;
+    if(w>=smoothstep(range.x,range.x*1.28,size_)||w>=clear_)discard;
     bool leafy=(mat_&128u)!=0u;float id=float(mat_&15u);
     vec3 n=normalize(normal_),col;float through=0.;
     if(leafy){
-     vec4 c=leafInk(uv_,id,leaf_,tone_);
+     vec3 ink=leaf_;
+     if(id<11.5&&fract(w*7.13+.37)>=full_){id=id>6.5&&id<7.5?13.:12.;ink=twig_;}
+     vec4 c=leafInk(uv_,id,ink,tone_);
      // A flat spray seen along its edge would look like a blade.
      float edge=abs(dot(normalize(cross(dFdx(ray),dFdy(ray))),normalize(ray)));
      // Leaves right in front of the eyes give way.
@@ -1021,7 +1031,7 @@ globalThis.treeline=(()=>{
    gl.bindBuffer(gl.ARRAY_BUFFER,stream);gl.bufferData(gl.ARRAY_BUFFER,batchRoom.subarray(0,n*16),gl.STREAM_DRAW)
    for(const [id,level,first,count] of runs){
     const model=models[id],[start,size]=model.mesh[level][part];gl.bindVertexArray(model.array);places(stream,first)
-    gl.uniform4f(use.at('stemShape'),model.q.trunk[0],model.q.trunk[1],0,0)
+    gl.uniform4f(use.at('stemShape'),model.q.trunk[0],model.q.trunk[1],model.q.trunk[2],0)
     if(use===mesh){
      // Only the last level fades, into its picture.
      gl.uniform2f(use.at('range'),level===2?thresholds[2]*detail:.001,1e9)
@@ -1062,7 +1072,7 @@ globalThis.treeline=(()=>{
     const one=c.slice(o,o+16);one[0]=dx;one[1]=dy
     gl.bindVertexArray(model.array);gl.bindBuffer(gl.ARRAY_BUFFER,stream);gl.bufferData(gl.ARRAY_BUFFER,one,gl.STREAM_DRAW);places(stream,0)
     // The engine keeps the notched trunk upright, so its branches stay too.
-    crownPose(use,c,o);gl.uniform1i(use.at('shocks'),0);gl.uniform4f(use.at('stemShape'),model.q.trunk[0],model.q.trunk[1],0,0)
+    crownPose(use,c,o);gl.uniform1i(use.at('shocks'),0);gl.uniform4f(use.at('stemShape'),model.q.trunk[0],model.q.trunk[1],model.q.trunk[2],0)
     if(use===mesh){gl.uniform2f(use.at('range'),.001,1e9);gl.uniform3f(use.at('morph'),0,1,view.pixels)}
     const g=model.mesh[level],start=g.branches[0],size=g.leaves[0]+g.leaves[1]-start
     gl.drawElements(gl.TRIANGLES,size,gl.UNSIGNED_INT,start*4);stats.triangles+=size/3;stats.draws++
@@ -1156,7 +1166,7 @@ globalThis.treeline=(()=>{
    if(!found)return false
    const [q,o]=found,one=q.data.slice(o,o+16),model=models[modelOf(one[11],one[15])];one[0]=q.west+q.data[o]-x;one[1]=q.south+q.data[o+1]-y
    gl.useProgram(mesh.program);lights(mesh,u);gl.uniform2f(mesh.at('corner'),0,0);gl.uniform1i(mesh.at('posed'),0);gl.uniform2f(mesh.at('range'),.001,1e9);gl.uniform3f(mesh.at('morph'),0,1,1)
-   gl.uniform4f(mesh.at('stemShape'),model.q.trunk[0],model.q.trunk[1],0,0)
+   gl.uniform4f(mesh.at('stemShape'),model.q.trunk[0],model.q.trunk[1],model.q.trunk[2],0)
    gl.bindVertexArray(model.array);gl.bindBuffer(gl.ARRAY_BUFFER,stream);gl.bufferData(gl.ARRAY_BUFFER,one,gl.STREAM_DRAW);places(stream,0,8)
    const s=one[3]*u.pixels/Math.hypot(one[0],one[1],one[2]-u.camera[2]+one[3]*.5),[start,size]=model.mesh[s>thresholds[0]*detail?0:s>thresholds[1]*detail?1:2].trunk
    const pass=(ink,step,copies)=>{gl.uniform4f(mesh.at('rimInk'),...ink);gl.uniform2f(mesh.at('rimStep'),step/w,step/h);gl.drawElementsInstanced(gl.TRIANGLES,size,gl.UNSIGNED_INT,start*4,copies)}
