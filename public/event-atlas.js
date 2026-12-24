@@ -98,7 +98,7 @@ globalThis.eventAtlas=(()=>{
   for(const f of list){
    const speed=Math.hypot(...f.wind)
    add({id:'wildfire',key:'fire '+f.id,kind:'fire',name:f.name==='Firestorm'?'Firestorm':'Fire',what:f.burning+(f.burning===1?' spot is':' spots are')+' burning'+(f.rained?', and rain is putting it out.':'.'),
-    x:f.x,y:f.y,r:f.r,color:colors.fire,age:f.age,left:f.left,least:true,size:f.burning,dir:speed>.5?f.wind:null,drift:'The wind drives it',
+    x:f.x,y:f.y,r:f.r,cell:f.size,color:colors.fire,age:f.age,left:f.left,least:true,size:f.burning,dir:speed>.5?f.wind:null,drift:'The wind drives it',
     why:f.cause?'The heat of a '+f.cause+' lit it':f.cast?'You set it off in God mode':'Something hot touched the ground, such as a torch or an impact'})
   }
  }
@@ -294,7 +294,27 @@ globalThis.eventAtlas=(()=>{
   for(const id of costs.keys())if(!running.has(id))costs.delete(id)
   charges.clear();frames=0;since=now
  }
- function tick(now){read();count(now);draw(now)}
+ // Whoever draws an event says what this frame took for it: pixels and steps
+ // of a volume, flames, puffs. An event that no one has drawn for a while is
+ // out of view or too small to show. Counted in frames, so a menu that stops
+ // the game leaves the last picture standing.
+ const sights=new Map(),painters=new Set(['clouds','wildfire','storm','crossroads'])
+ let turn=0
+ function drew(id,what,part=id){
+  let list=sights.get(id)
+  if(!list)sights.set(id,list=new Map())
+  list.set(part,{...what,turn})
+ }
+ function sight(id){
+  const list=sights.get(id),sum={}
+  for(const [part,o] of list||[]){
+   if(turn-o.turn>20){list.delete(part);continue}
+   for(const k of ['pixels','flames','puffs'])if(o[k])sum[k]=(sum[k]||0)+o[k]
+   if(o.steps)sum.steps=Math.max(sum.steps||0,o.steps)
+  }
+  return Object.keys(sum).length?sum:null
+ }
+ function tick(now){turn++;read();count(now);draw(now)}
 
  // 100 means the event alone fills a whole frame at 60 FPS.
  function impact(e){
@@ -326,21 +346,74 @@ globalThis.eventAtlas=(()=>{
  }
  // When the game works on an event again. Floods and fires are followed
  // closely beside the player and every few seconds from afar.
+ const often=every=>every<.05?'Every frame':every<.67?Math.round(1/every)+' times a second':every<1.05?'Every second':'Every '+Number(every.toFixed(1))+' seconds'
+ const pulseOf=e=>e.kind==='held'?null:e.id==='floods'?alpine.floodPulse:e.id==='wildfire'?globalThis.wildfire?.pulse:null
  function pulse(e){
   if(e.kind==='held')return ''
   if(e.id==='floods'||e.id==='wildfire'){
-   const p=e.id==='floods'?alpine.floodPulse:globalThis.wildfire?.pulse
+   const p=pulseOf(e)
    if(!p)return ''
-   const rate=p.every<.05?'Every frame':p.every<.95?Math.round(1/p.every)+' times a second':p.every<1.05?'Every second':'Every '+Number(p.every.toFixed(1))+' seconds'
-   return rate+(p.behind>Math.max(1.5,1.5*p.every)?', catching up '+Math.ceil(p.behind)+' s':'')
+   return often(p.every)+(p.behind>Math.max(1.5,1.5*p.every)?', catching up '+Math.ceil(p.behind)+' s':'')
   }
   return e.id==='clouds'||e.id==='storm'||e.id==='inlets'?'Worked out from the clock':e.id==='rivers'?'When the water gets somewhere new':
    e.id==='channels'||e.id==='tunnels'?'30 times a second':'Every frame'
  }
+ // The level of detail. `work` is the finest piece the game calculates with,
+ // `drawn` what the picture is made of right now. Both are read back from the
+ // code that does it, never worked out here from the distance.
+ const metres=v=>v>=1000?(v/1000).toFixed(v<10000?1:0)+' km':Number(v.toFixed(v<10?1:0))+' m'
+ const grounded=new Set(['floods','channels','inlets','waves','rivers'])
+ function work(e){
+  if(e.kind==='held')return ''
+  switch(e.id){
+   case 'floods':case 'tunnels':return '1 m squares'
+   case 'channels':return e.k===14?'1 m squares':'One level per lake, 1 m squares in the river'
+   case 'inlets':return 'One level for the whole basin'
+   case 'rivers':return 'One change travelling down the river'
+   case 'waves':return e.r?metres(e.r/48)+' squares':''
+   case 'wildfire':return e.cell?metres(e.cell)+' squares':''
+   case 'clouds':return 'One body each'
+   case 'storm':return 'One body'
+   case 'strikes':case 'crossroads':return 'One body each'
+   case 'timber':return 'Every log'
+  }
+  return ''
+ }
+ function squares(e,x=e.x,y=e.y){
+  const g=grounded.has(e.id)&&Number.isFinite(x)?alpine.grain?.(x,y):null
+  return !g?'':!g.ground?'not drawn from here':metres(g.water)+' squares, '+often(g.wait).toLowerCase()
+ }
+ function drawn(e){
+  if(e.kind==='held')return ''
+  const o=sight(e.id),list=[]
+  if(o?.pixels)list.push(o.pixels.toLocaleString('en-US')+' pixels, '+o.steps+' steps deep')
+  if(o?.flames)list.push(o.flames+(o.flames===1?' flame':' flames'))
+  if(o?.puffs)list.push(o.puffs+(o.puffs===1?' soft puff':' soft puffs'))
+  const g=squares(e)
+  if(g)list.push(g)
+  const text=list.join(', ')
+  return text?text[0].toUpperCase()+text.slice(1):painters.has(e.id)?'Out of view, or too small to see':''
+ }
+ // The same questions for a place at other distances, asked of the same code
+ // with the present height, lens and settings.
+ const ranges=[1000,10000,100000]
+ function farther(e){
+  if(e.kind==='held')return ''
+  const p=pulseOf(e),me=here()
+  if(!p?.at&&!grounded.has(e.id))return e.id==='timber'?'':'Calculated the same at any distance'
+  const list=ranges.map(d=>[d/1000+' km',[p?.at&&often(p.at(d)).toLowerCase(),me&&grounded.has(e.id)&&drawnAs(squares(e,me[0]+d,me[1]))].filter(Boolean).join(', ')]).filter(([,text])=>text)
+  return (p?.at?'':'Calculated the same at any distance. ')+list.map(([d,text])=>d+': '+text).join('. ')
+ }
+ const drawnAs=text=>text&&(text.startsWith('not')?text:'drawn in '+text.split(',')[0])
+ // Both in one line, for the list over the game.
+ function detail(e){
+  const a=[work(e),pulse(e).toLowerCase().replace('worked out ','')].filter(Boolean).join(', '),b=drawn(e)
+  return {work:a,drawn:b,farther:farther(e)}
+ }
  // The same for a whole kind, for the list of running events.
  function gauge(id){
   const list=events.filter(e=>e.id===id&&e.kind!=='held'),shares=list.map(fade).filter(v=>v!=null)
-  return {fade:shares.length?Math.max(...shares):null,pulse:list.length?pulse(list[0]):''}
+  return {fade:shares.length?Math.max(...shares):null,pulse:list.length?pulse(list[0]):'',detail:list.length?detail(list[0]):null}
  }
  function bar(share){
   const b=document.createElement('i'),fill=document.createElement('i')
@@ -369,6 +442,10 @@ globalThis.eventAtlas=(()=>{
   const share=fade(e),rate=pulse(e)
   if(share!=null)out.push(['Fading',Math.round(100*share)+'% left',share])
   if(rate)out.push(['Refreshed',rate])
+  const fine=work(e),seen=drawn(e),away=farther(e)
+  if(fine)out.push(['Calculated in',fine])
+  if(seen)out.push(['Drawn in',seen])
+  if(away)out.push(['Farther off',away])
   out.push(['Cost',cost?(cost.ms<.05?'Under 0.1':cost.ms.toFixed(1))+' of '+frame.toFixed(1)+' ms a frame · measured'+
    (cost.shared>1?', '+cost.shared+' of these together':''):'Being measured'])
   return out
@@ -540,5 +617,5 @@ globalThis.eventAtlas=(()=>{
   return best?.e||null
  }
  const cloud=id=>read().find(e=>e.key==='cloud '+id)||null
- return {get shown(){return !!center&&!el('eventAtlas')?.hidden},tick,read,cloud,charge,impact,fade,pulse,gauge,bar,lines,fill,near,marks:marksOn,open,close,next,pick,brief,get chosen(){return chosen},get events(){return events}}
+ return {get shown(){return !!center&&!el('eventAtlas')?.hidden},tick,read,cloud,charge,drew,impact,fade,pulse,detail,gauge,bar,lines,fill,near,marks:marksOn,open,close,next,pick,brief,get chosen(){return chosen},get events(){return events}}
 })()

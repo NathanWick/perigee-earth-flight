@@ -108,6 +108,7 @@ What a material does in a fire is `burns` in `kinds.materials`. No fire, bomb or
 - `becomes`: what a kind of `kinds.js` turns into, by what was done to it: `tree:{felled:{log:{per:3,least:3}}}` is one log for every 3 m and never fewer than 3. A thing of the street that is `cleared` away pays by its own row. Without a row it gives nothing.
 - `recipes`, `builds`, `campfire`: what can be made, and what it `needs`. Any mix of goods is a price, and cancelling gives all of it back. The place of a row in `builds` is saved in every world, so only add at the end.
 - `join(name, row)`: goods that somebody else keeps. A harvest stays in the garden's basket and the farms' own, with their own saves, and joins with `kept: {count, take, add, room}`. It can then be sold, bought and asked for by a recipe (`needs: {Wheat: 2}`) like the rest. The next thing with a store of its own joins the same way.
+- `deal(row, who, what, times)`: the one rule for anything that changes hands. A holder is anything with `count`, `take`, `add` and `room`, and `holder(has, room)` makes a plain one. See docs/games.md, "Who gives what to whom".
 - `bindings`: two loose things tied together on a table.
 
 In `camp.js`, `gain` and `lose` are the only ways goods come and go, `affords` and `pay` handle a price, and `collect` pays for an edit once and lets undo take it back. `source/test-makings.mjs` holds today's numbers still.

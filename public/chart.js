@@ -861,11 +861,18 @@ float mountains(vec2 p,float base){
   let level=2,previous=2,folded=false,tile,lastMini='',lastChart='',lastPaint=0
   // Refresh markers even for a stationary player. A changing source
   // invalidates the overlay only, never the cached terrain thumbnail.
-  let marks='',nextMarkCheck=0
+  let marks='',nextMarkCheck=0,herds='',herdsAt=0
   function refreshEvents(){
    const now=performance.now()
    if(now<nextMarkCheck)return
    nextMarkCheck=now+500
+   // Animals walk all the time. The small map follows them closely and the
+   // large one, which draws the whole land again, every other second.
+   const alive=ranges[level]<=5000||!panel.hidden?globalThis.animalMap?.trace(Math.max(1,ranges[level]/180)):''
+   if(alive!==herds){
+    herds=alive;lastMini=''
+    if(now-herdsAt>2000){herdsAt=now;lastChart=''}
+   }
    // A moving storm or front counts once it has gone a pixel or so.
    const step=ranges[level]/120,events=globalThis.groundId?[]:globalThis.eventAtlas?.read()||[]
    const next=events.map(e=>[e.kind,...[e.x,e.y,...(e.to||[])].map(v=>Math.round(v/step))]).join('/')
@@ -931,6 +938,9 @@ float mountains(vec2 p,float base){
    lastMini=key
    if(range>=1200000)overview(hud,360,216,a,b,range)
    else localTile(a,b,range)
+   if(range<=5000)globalThis.animalMap?.marks(hud,(x,y)=>[u(x),v(y)],1.4,
+    // The compass, the fold button and the scale sit in three corners.
+    {avoid:[[0,0,42,42],[312,0,360,48],[0,174,112,216]]})
    if(s.walk&&s.ship&&range<=5000){
     const [sx,sy]=alpine.local(s.ship)
     disc(hud,u(sx),v(sy),10,ink);disc(hud,u(sx),v(sy),7,'#fff')
@@ -993,7 +1003,7 @@ float mountains(vec2 p,float base){
   if(typeof ResizeObserver!=='undefined'){
    const watch=new ResizeObserver(dockMap)
    const scan=()=>{
-    for(const el of document.querySelectorAll('#hud > :not(#miniMap,#walkControls,#touch,#fpsCounter,#speedometer),#walkControls > button,#touch > button,#pilot > *')){
+    for(const el of document.querySelectorAll('#hud > :not(#miniMap,#walkControls,#touch,#fpsCounter,#pilotHud),#walkControls > button,#touch > button,#pilot > *')){
      // Notices make way for the map. hud-room.js finds them a place.
      if(el.id!=='fieldStatus'&&globalThis.hudRoom?.movers.includes(el.id))continue
      if(!obstacles.has(el)){obstacles.add(el);watch.observe(el)}
@@ -1201,6 +1211,8 @@ float mountains(vec2 p,float base){
    if(span<430000)for(const [n,a,b] of [...stops.slice(0,2),['Phoenix',-30510,15450],...stops.slice(2)])if(n!==name)label(n,a,b,n==='Phoenix'||n==='Gilbert'?'#f4f9ff':'#91e6ff')
    const bar=Math.pow(10,Math.floor(Math.log10(width/scale/4))),bottom=height-(width<800?250:175)
    g.fillStyle='#071925cf';g.fillRect(12,bottom,Math.max(128,bar*scale+28),56);g.fillStyle='#edf9ff';g.font='22px Inter,sans-serif';g.fillText(bar>=1000?bar/1000+' km':bar+' m',24,bottom+28);g.fillRect(24,bottom+39,bar*scale,4)
+   if(span<24000)globalThis.animalMap?.marks(g,project,width/(globalThis.innerWidth||width),{names:true,avoid:boxes.map(([l,t,w])=>[l,t,l+w,t+34]),
+    under:'#travelTabs,#geoPosition,#geoTools,#pinActions,#geoPlaces,#padAtlasHint'})
    if(!s.body&&!s.trip){
     const [a,b]=alpine.local(s)
     const [i,j]=project(a,b)||[-100,-100]
