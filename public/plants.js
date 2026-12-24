@@ -31,7 +31,7 @@ globalThis.plants=(()=>{
   // A leaf starts at `at`, heads for `az` at the angle `up` and bends over.
   function leaf(o){
    if(skip(o))return
-   const segs=level>1?2:level?Math.min(3,o.segs||4):o.segs||5,wide=level>1||(o.wide/o.len<.06)?2:3
+   const small=level&&o.len<.22,segs=level>1||small?2:level?Math.min(3,o.segs||4):o.segs||5,wide=level>1||small||(o.wide/o.len<.06)?2:3
    const shape=shapes[o.shape||'lance'],q={...o,mat:o.mat??M.leaf,rgb:tint(o.col)},side=[-Math.sin(o.az),Math.cos(o.az),0]
    const rows=[];let p=[0,0,0],fold=o.fold??.25
    for(let i=0;i<=segs;i++){
@@ -251,7 +251,7 @@ globalThis.plants=(()=>{
  const grow=(kind,level)=>{const b=builder(level);kinds[kind].make(b,dice(kind*7919+3));return b.done()}
 
  // ---------------------------------------------------------------- drawing
- const SITE=10,ENGINE=12,NEAR=[6,18] // metres where a plant drops to the next level
+ const SITE=10,ENGINE=12,NEAR=[5,14] // metres where a plant drops to the next level
  const still='uniform int shocks;uniform vec4 shock[8];vec2 blastLean(vec3 p){return vec2(0.);}vec3 bent(vec2 a,float b,float c){return vec3(0.);}'
  const vertex=blast=>`
   precision highp int;
