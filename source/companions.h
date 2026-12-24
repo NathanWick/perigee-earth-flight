@@ -189,7 +189,8 @@ void draw(int begin=0,int end=nPets){
    }else if(type==12)dolphin(x,y,a,phase,0);
    else if(type==24){
     space({x,y,ground(x,y)+(ridden()?0:cruise(x,y,1,phase))},a,k,0);
-    anatomy::swim(24,k,phase,root(sq(x-X)+sq(y-Y)),rgb(0xe55243),rgb(0x7f963f));
+    if(!beasts::draw({24,x,y,ground(x,y),a,k,phase,root(sq(x-X)+sq(y-Y)),0,sexes::seen(0,24,k),false,true}))
+     anatomy::swim(24,k,phase,root(sq(x-X)+sq(y-Y)),rgb(0xe55243),rgb(0x7f963f));
    }else if(type==10||type==11||(type>=21&&type<=23)){
     float z=ground(x,y)+(ridden()?0:fallen?.18f:loft+.21f*k);
     float beat=type==11||type==23?17:type==10?5:8;
