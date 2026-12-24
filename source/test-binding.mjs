@@ -2,7 +2,7 @@
 // Only the camera and DOM are stubbed. Run the real journal replay on commit.
 import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
-const code=['joinery','builder'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+const code=['makings','joinery','builder'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
 const {s,binder,parts,draw,add,edits,hint,view,shop,geo,beams,markers}=Function(code+`
  const W=1000,H=800,innerWidth=W,innerHeight=H,alpine={local:()=>[0,0]}
  const s={time:0},view={basis:[[1,0,0],[0,0,1],[0,1,0]],fov:1,h:1.6}

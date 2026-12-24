@@ -42,12 +42,12 @@ const code=readFileSync('public/ground-detail.js','utf8')
 const detail=Function(code+';return groundDetail')()
 assert.deepEqual(detail.choose(1),[0,2])
 assert.deepEqual(detail.choose(30),[3,4])
-let uploads=0,uniforms={},rev=5,flow=0
+let uploads=0,uniforms={},rev=5,flow=0,shape=()=>0,clears=0
 const gl=new Proxy({
- texSubImage3D(){uploads++},
+ texSubImage3D(...a){if(a[10].some(v=>v))uploads++;else clears++},
  uniform2f(l,a,b){uniforms[l]=[a,b]},createTexture(){return {}}
 },{get:(o,k)=>o[k]??(()=>{})})
-const pages={memory:m.memory,detailCells:m.detailCells,detailRows(){},detailWater:()=>flow,detailEpoch:()=>1,worldRevision:()=>rev}
+const pages={memory:m.memory,detailCells:m.detailCells,detailRows(){},detailWater:()=>flow,detailShape:(...a)=>shape(...a),detailEpoch:()=>1,worldRevision:()=>rev}
 const frame=detail.attach(gl,pages,n=>n,11,false)
 const pose={h:1200,fov:.9,body:0,basis:[[1,0,0],[0,1,0],[0,0,-1]],godSurvey:true,mirror:true,tune:true,sun:[0,0,1]}
 const run=(p=pose,x=0)=>frame(p,x,0,1,1280,720,1)
@@ -75,4 +75,33 @@ assert.equal(run({...pose,h:40}),true);assert.equal(uniforms.detailMix[0],0)
 assert.equal(run({...pose,h:40}),false)
 assert.equal(run({...pose,body:3}),false)
 assert.equal(run({...pose,godSurvey:false}),false)
+// Close a river under the camera. From this height the picture of the old
+// river may not outlast a moment, however long the new one takes to paint.
+{
+ const x=2472976-180,y=599801+25,s=32
+ m.resetWorld();m.liveFlow(1)
+ const i=Math.floor(x/s),j=Math.floor(y/s),seen=()=>m.detailShape(i,j,1),before=seen(),old=block(x,y,1)
+ assert(mean(old)[2]>mean(old)[0]+40,'the river is painted blue')
+ for(let k=-3;k<=3;k++)m.edit(Math.round(x+k*70),Math.round(y-k*70),-100,45)
+ assert.notEqual(seen(),before,'a dam changes what the block was painted from')
+ const now=block(x,y,1)
+ for(let k=0;k<w;k+=4)assert(!now[k+3]||now[k+2]<now[k]+30,'water on the dam')
+ m.resetWorld()
+}
+const wait=ms=>{const t=performance.now();while(performance.now()-t<ms);}
+const slow={...pages,memory:{buffer:new Uint8Array(1<<16).fill(9).buffer},detailCells:()=>0,detailRows(){wait(3)}}
+{
+ const late=Function(code+';return groundDetail')(),draw=late.attach(gl,slow,n=>n,11,false)
+ const near={...pose,h:300}
+ const pass=()=>draw(near,0,0,1,1280,720,1)
+ for(let i=0;i<30;i++)pass()
+ // A stroke that covers more than one frame can paint.
+ rev=20;late.touched(9,0,0,150);clears=0;pass();assert.equal(clears,0,'no flash on a small delay')
+ wait(130);pass();assert(clears>0,'an old picture outlasted its ground')
+ // An undo has no brush. Only blocks whose ground changed are cleared.
+ clears=0;rev=21;pass();wait(130);pass();const drift=clears
+ shape=(a,b)=>a===0&&b===0?7:0
+ rev=22;pass();wait(130);pass();pass()
+ assert.equal(drift,0,'an unchanged block was cleared')
+}
 console.log('Overhead colours, local edits, water, travel and still views passed',first)

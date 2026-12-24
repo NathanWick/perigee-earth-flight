@@ -1,12 +1,13 @@
 // A metre grid exists only near soil edits. Rivers and sea have a head.
 // A closed surveyed lake instead contributes its original inventory once.
 namespace runoff {
-constexpr int N=2048;
+// Three wide rivers can each be closed by a hill of 200 m strokes.
+constexpr int N=8192;
 constexpr float dry=-50000;
 struct Tile{int x,y,next;bool dirty,seen,wet,core;U stamp;bool bank;int adjacent[4];};
 struct Node{float z,depth,bed,spill,head,level,next,front;int slot;bool finite,axisKnown;signed char east,north;};
 Tile tile[N];Node cells[N*64];
-int table[4096],tiles,queue[N],heap[N*64+1],len;
+int table[8192],tiles,queue[N],heap[N*64+1],len;
 bool pending,busy,live;
 // A new routing layout can bring water to a previously dry vertex.
 // Ordinary wave ticks only change levels in the existing footprint.
@@ -78,7 +79,7 @@ void reset(){
 }
 constexpr int dx[]={1,-1,0,0},dy[]={0,0,1,-1};
 int get(int i,int j,bool add=false){
- int &p=table[seed(i,j)&4095];
+ int &p=table[seed(i,j)&8191];
  for(int k=p;k;k=tile[k-1].next){
   auto &t=tile[k-1];if(t.x==i&&t.y==j)return k-1;
  }
@@ -96,6 +97,19 @@ int get(int i,int j,bool add=false){
 }
 namespace regional {void resolve();void inlets(int size);}
 namespace river {bool running(float,float);}
+namespace reach {float drained(float x,float y);}
+// A hill reaches far past the river it closes. Only its foot in the channel
+// and this much of each bank steer the water.
+constexpr int bankReach=48;
+// Count what a stroke still needs. Later strokes on the same dam share its
+// tiles, so they always fit. Leave as much again, up to a thousand tiles,
+// for the banks and the spill around it.
+bool roomFor(int x,int y,int r){
+ int need=0;
+ for(int j=(y-r-5)>>3;j<=(y+r+5)>>3;j++)for(int i=(x-r-5)>>3;i<=(x+r+5)>>3;i++)
+  if(get(i,j)<0&&shoreDistance(i*8+4,j*8+4)<=bankReach&&++need>N)return false;
+ return need+mn(need,1000)<=N-tiles;
+}
 void regionalChange(int x,int y,int r){
  regional::resolve();
  // Wake only existing detail within the footprint, without reserving
@@ -109,25 +123,26 @@ void regionalChange(int x,int y,int r){
  // Sample at half a tile and bound the footprint before reserving tiles.
  // Regional inundation already owns submerged ground inside a large cut.
  auto &edit=regions::list[regions::size-1];
- // Leave at least as much room for surrounding bank and spill tiles.
- if(edit.kind!=44&&!regions::affectedCount&&2*sq(4+r/4)<=N-tiles){
+ if(edit.kind!=44&&!regions::affectedCount){
   bool blocked=false;
   for(int j=-r;j<=r&&!blocked;j+=4)for(int i=-r;i<=r;i+=4){
    if(i*i+j*j>=r*r||!river::running(x+i,y+j))continue;
    float d=basinDepth(x+i,y+j,shoreDistance(x+i,y+j),false);
    if(d>0&&regions::offset(x+i,y+j)>=d){blocked=true;break;}
   }
-  if(blocked)changed(x,y,r);
+  if(blocked&&roomFor(x,y,r))changed(x,y,r,bankReach);
  }
  flood::breach(edit);
  if(flood::used)pending=true;
  ++layout;++epoch;
 }
-void changed(int x,int y,int r){
+void changed(int x,int y,int r,int reach){
+ auto beyond=[&](int i,int j){return reach<anyReach&&get(i,j)<0&&shoreDistance(i*8+4,j*8+4)>reach;};
  int left=(x-r-5)>>3,right=(x+r+5)>>3,low=(y-r-5)>>3,high=(y+r+5)>>3;
  bool connected=false;
  for(int j=low;j<=high;j++)for(int i=left;i<=right;i++){
   int u=i*8+4,v=j*8+4;
+  if(beyond(i,j))continue;
   if(get(i,j)>=0||land(u,v)<.12f||shoreDistance(u,v)<11||
      river::lake::surface(u,v)>dry)connected=true;
   for(int k=0;k<4&&!connected;k++)if(get(i+dx[k],j+dy[k])>=0)connected=true;
@@ -146,7 +161,7 @@ void changed(int x,int y,int r){
   if(a>=0)inland[a].idle=false;
   queue[n++]=b;
  };
- for(int j=low;j<=high;j++)for(int i=left;i<=right;i++)activate(i,j);
+ for(int j=low;j<=high;j++)for(int i=left;i<=right;i++)if(!beyond(i,j))activate(i,j);
  for(int q=0;q<n;q++){
   auto &t=tile[queue[q]];
   for(int k=0;k<4;k++){
@@ -225,7 +240,7 @@ void refresh(int id){
   // When refining a reservoir, inherit the previous coarse stage.
   if(fresh){
    float surface=river::lake::surface(x,y);
-   if(n.depth>.001f)surface=mx(surface,n.z);
+   if(n.depth>.001f)surface=mx(surface,n.z-reach::drained(x,y));
    n.level=mx(n.bed,surface);
   }else n.level=mx(n.bed,mn(n.level,n.bed+previous));
   if(n.finite)n.level=n.bed;
@@ -249,13 +264,17 @@ void solve(int first){
    if(a>=0&&!tile[a].seen){tile[a].seen=true;queue[size++]=a;}
   }
  }
- auto cut=river::partition(size);
+ auto cut=river::partition(size);bool chained=false;
  if(cut.island){
   // A short margin for spreading around an island, on edits only.
   int before=size;river::extend(size,5);
   if(size!=before)cut=river::partition(size);
  }
- if(cut.high>=0){river::extend(size);cut=river::partition(size);}
+ if(cut.high>=0){
+  river::extend(size);
+  chained=river::survey(size)>0;
+  if(!chained)cut=river::partition(size);
+ }
  len=0;
  for(int q=0;q<size;q++)for(int j=0;j<64;j++){
   int i=queue[q]*64+j;auto &n=cells[i];n.head=dry;n.slot=0;n.spill=-dry;
@@ -288,7 +307,25 @@ void solve(int first){
    else put(id,false);
   }
  }
- river::solve(size,cut);
+ bool held=chained&&river::chain(size);
+ if(!held){
+  if(chained){
+   cut=river::partition(size);
+   for(int q=0;q<size;q++)for(int j=0;j<64;j++)cells[queue[q]*64+j].head=dry;
+   river::resetGauge(size);
+  }
+  river::solve(size,cut);
+  if(auto &g=river::meter[first];cut.high>=0&&g.station>=0&&!g.diverts){
+   auto way=river::lake::escape(size,g.crest,g.datum,g.station,cut.low);
+   if(way.level<g.crest+river::lake::over){
+    cut=river::partition(size);
+    for(int q=0;q<size;q++)for(int j=0;j<64;j++){auto &n=cells[queue[q]*64+j];n.head=dry;n.slot=0;}
+    river::resetGauge(size);
+    river::solve(size,cut,way.level-river::lake::over,way.returns);
+   }
+  }
+  held=river::meter[first].station>=0;
+ }
  // Supply must be connected to a wetted bed. Below-sea-level pits
  // isolated by dry ridges cannot produce water.
  for(int q=0;q<size;q++)for(int j=0;j<64;j++){
@@ -298,7 +335,7 @@ void solve(int first){
   if(regions::size)river::towardOutlet[i]=river::path[i]=i;
   if(!n.finite&&n.depth>.001f&&n.z>n.bed+.001f&&n.head==dry)n.head=n.z;
   auto &r=river::state[i];
-  if(r.downstream&&(cut.high<0||river::meter[first].station<0||r.side!=river::Outlet)){
+  if(r.downstream&&(!held||r.side!=river::Outlet)){
    r.delay=refillDelay(mx(0,r.distance-2)/10);r.refill=0;r.downstream=false;
   }else if(!r.downstream&&n.head<=n.z)r.delay=0;
   // Only an edge can supply an unsurveyed bank. Interior channel
@@ -348,6 +385,7 @@ void update(){
  ++epoch;++layout;
  for(int i=0;i<tiles;i++)if(tile[i].seen)tile[i].stamp=epoch;
  river::lake::rebuild();reach::sync();
+ if(river::lake::supply())reach::sync();
  schedule();flood::rebed();busy=false;
 }
 // Keep the priority flood as the equilibrium solution. A newly opened
@@ -432,7 +470,7 @@ API(restoreFlow) void restoreFlow(int count){
   }
   tile[t].stamp=epoch+1;
  }
- river::lake::rebuild();reach::sync();schedule();stored=false;++epoch;
+ river::lake::rebuild();reach::sync();if(river::lake::supply())reach::sync();schedule();stored=false;++epoch;
 }
 #include "water-scope.h"
 #include "flood.h"
@@ -576,7 +614,7 @@ int runFlow(float seconds,bool localOnly){
    if(r.pool){
     auto &p=river::lake::pool[r.pool-1];
     float stage=p.level>=r.threshold?p.level:n.bed;
-    if(r.side==river::Inlet)stage=mx(n.z,stage);
+    if(r.side==river::Inlet)stage=p.hold>0?mn(mx(n.z,stage),p.still):mx(n.z,stage);
     // Fill newly connected coves from the sill instead of teleporting
     // their entire water column in a single frame.
     n.next=n.level+mx(-.65f*dt,mn(1.8f*dt,mx(n.bed,stage)-n.level));
@@ -619,7 +657,8 @@ int runFlow(float seconds,bool localOnly){
    int i=moving[j];auto &n=cells[i];
    bool done=river::state[i].refill<=0&&ab(n.next-mx(n.head,n.bed))<.00025f;
    if(done){n.next=mx(n.head,n.bed);n.front=0;}
-   else moving[out++]=i;
+   // Water that no dam above will let through can stand still for good.
+   else if(n.level!=n.next||!river::parked(i))moving[out++]=i;
    if(n.level!=n.next){
     n.level=n.next;changed=true;
     if(flood::used&&!flood::awake)flood::levelChanged(tile[i>>6].x*8+(i&7),tile[i>>6].y*8+((i>>3)&7));
@@ -836,10 +875,11 @@ Sample baseline(float x,float y,Bed *bed=nullptr){
   if(shift!=0){
    float soil=land(x,y);
    if(soil<.12f&&terrainZ(x,y)>0)return {0,0};
-   float d=basinDepth(x,y,bankMeter(x,y,soil),soil<.12f);
+   const float edge=bankMeter(x,y,soil);
+   float d=basinDepth(x,y,edge,soil<.12f);
    if(d>0&&(shift>0||river::running(x,y))){
     float left=mx(0,d-shift);a={left,left? -shift:0};
-   }
+   }else if(shift>.02f&&edge<2)a={0,0}; // The old waterline is under the fill.
   }
  }
  if(a.depth<0&&(river::lake::used||river::lake::previous)){

@@ -163,36 +163,9 @@ function createJoinery(){
   }
  }
  const penSizes={paddock:4,meadowPen:6,aviary:4,burrowPen:3}
- const recipes=[['sawn','Sawn plank',1],['pillar','Pillar',1],['fence','Fence',3],['door','Door',3],['gate','Gate',4],['tracks','Tracks',4],['rack','Log rack',4]]
- // Journal recipe numbers are permanent. Append new entries at the end.
- // The thumbnail, placement preview and saved assembly use the same parts.
- const furniture=[
-  ['innBench','Inn bench',2,'Town'],['cabinBench','Cabin bench',3,'Town'],['gallerySeat','Zoo bench',2,'Town'],
-  ['hallTable','Banquet table',4,'Town'],['stall','Market stall',14,'Town'],['well','Village well',8,'Town'],
-  ['belfry','Bell tower',18,'Town'],['chalet','Log chalet',28,'Town'],['shelter','Zoo shelter',12,'Town'],['pavilion','Pavilion',16,'Town'],
-  ['porchRail','Porch railing',2,'Building'],['steps','Porch steps',3,'Building'],['stair','Gallery stairs',6,'Building'],
-  ['deck','Deck panel',4,'Building'],['gable','Roof truss',3,'Building'],['roofKit','Gable roof',9,'Building'],
-  ['footbridge','Zoo bridge',9,'Building'],['wallKit','Log wall',7,'Building'],['windowKit','Window wall',6,'Building'],['entry','Door frame',4,'Building'],
-  ['stool','Milking stool',1,'Seats'],['windsor','Spindle chair',2,'Seats'],['armchair','Armchair',2,'Seats'],['rocker','Rocking chair',3,'Seats'],
-  ['lounger','Sun lounger',3,'Seats'],['sofa','Lodge sofa',4,'Seats'],['cornerSeat','Corner sofa',6,'Seats'],
-  ['swingSeat','Porch swing',6,'Seats'],['throne','High throne',4,'Seats'],['pew','Long pew',3,'Seats'],
-  ['trestle','Trestle table',3,'Home'],['sideTable','Side table',1,'Home'],['lowTable','Coffee table',2,'Home'],
-  ['writing','Writing desk',3,'Home'],['bookcase','Bookcase',3,'Home'],['cupboard','Cupboard',4,'Home'],['dresser','Dresser',3,'Home'],
-  ['bed','Sleigh bed',4,'Home'],['bunk','Bunk beds',6,'Home'],['chest','Hope chest',2,'Home'],
-  ['picnic','Picnic table',5,'Garden'],['cart','Handcart',4,'Garden'],['planter','Planter box',2,'Garden'],['arch','Rose arch',4,'Garden'],
-  ['pergola','Pergola',8,'Garden'],['birdhouse','Birdhouse',1,'Garden'],['kennel','Doghouse',3,'Garden'],
-  ['signpost','Trail sign',1,'Garden'],['potting','Garden table',3,'Garden'],['wheel','Water wheel',5,'Garden'],
-  // Only append. Recipe numbers and individual member indices are journal IDs.
-  ['paddock','Animal pen',12,'Zoo'],['manger','Feeding rack',2,'Zoo'],['trough','Water trough',2,'Zoo'],
-  ['shade','Shade den',5,'Zoo'],['perches','Climbing tree',3,'Zoo'],['forage','Forage patch',2,'Zoo'],
-  ['meadowPen','Pasture · 12 m',18,'Zoo'],['aviary','Aviary · 8 m',16,'Zoo'],['burrowPen','Small run · 6 m',8,'Zoo'],
-  ['hayCradle','Hay cradle',3,'Zoo'],['browse','Leaf tower',3,'Zoo'],['nectar','Nectar stand',2,'Zoo'],
-  ['fishTray','Fish bar',2,'Zoo'],['nestBox','Nesting loft',4,'Zoo'],['tunnel','Burrow tunnel',3,'Zoo'],
-  ['bask','Basking deck',3,'Zoo'],['scratcher','Scratching frame',3,'Zoo'],['roost','Roost ladder',3,'Zoo'],
-  ['craftTable','Crafting table · 1.6 m',3,'Tables'],['workTable','Workshop table · 3 m',6,'Tables'],
-  ['fieldTable','Field station · 5 m',10,'Tables']
- ]
- recipes.push(...furniture)
+ // What can be made, by its number in the journal. What it costs is a matter
+ // of the game (makings.js), how it is put together is below.
+ const recipes=makings.builds
  // Dimensions are in metres. Front is -Y. Planks run along the grain
  // and cylindrical parts keep genuine end faces, even on diagonal braces.
  function furnish(key,beam,board){

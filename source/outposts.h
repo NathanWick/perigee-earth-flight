@@ -171,16 +171,17 @@ void resident(int i,int kind,const Outfit *own,float x,float y,float z,float hea
  V x0=axisX,y0=axisY,z0=axisZ;axisX=body.f;axisY=body.r;axisZ=body.u;
  const V hide=rgb(l.boots),brass=rgb(l.trim),ink=rgb(0x2a2630);
  // Straps and gear lie on the deeper chest.
- auto at=[&](float a,float b,float c){return body.at(a*(ab(a)<.19f?1.10f:1),b*(c>.17f?1.12f:1.04f)+(b>0?.006f:0),c);};
+ auto chest=[](float a,float b,float c){return V{a*(ab(a)<.19f?1.10f:1),b*(c>.17f?1.12f:1.04f)+(b>0?.006f:0),c};};
+ auto at=[&](float a,float b,float c){const V p=chest(a,b,c);return body.at(p.x,p.y,p.z);};
  auto strap=[&](V a,V b,V c,float w,V col){V p[5]={a,mix(mix(a,b,.5f),b,.3f),b,mix(b,mix(b,c,.5f),.7f),c};float s[]={w,w,w,w,w};people::strand(p,s,5,col,col,6);};
  if(guard){
   for(int k=-1;k<=1;k+=2){
    oval(at(.258f*k,-.006f,.462f),{.082f,.088f,.062f},ink,11);
    oval(at(.266f*k,-.006f,.480f),{.066f,.072f,.054f},brass,10);
   }
-  people::sheet(12,5,at(0,.10f,.2f),[&](int a,int b,V &c){
+  people::sheet(body,people::passing,12,5,chest(0,.10f,.2f),[&](int a,int b,V &c,float){
    float s=a/6.f-1,v=b/5.f;c=rgb(0x7a2228)*(1-.10f*v+.07f*sin1(a*2.1f));
-   return at(s*(.20f+.10f*v),-.135f-.07f*v-.03f*sq(s)*(1-2*v)-.05f*gait*v+.012f*v*sin1(a*2.1f+t*2),.50f-.98f*v);
+   return chest(s*(.20f+.10f*v),-.135f-.07f*v-.03f*sq(s)*(1-2*v)-.05f*gait*v+.012f*v*sin1(a*2.1f+t*2),.50f-.98f*v);
   },false);
  }else if(gear==Satchel){ // Water bottle, satchel and its strap
   strap(at(.15f,.120f,.470f),at(-.02f,.180f,.235f),at(-.185f,.070f,.015f),.0135f,hide);

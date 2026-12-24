@@ -65,6 +65,14 @@ bool overlaps(int x,int y,int size){
  float lo=place.turn>0?-front:-back,hi=place.turn>0?back:front;
  return u<half&&u+size>-half&&v<hi&&v+size>lo;
 }
+// Far from the start a float cannot hold every metre. The rings blend the
+// missing ones between two survey samples (terrainNode), so do the same, or
+// this ground stands up to a metre and a half beside the drawn one.
+float height(int x,int y){
+ auto at=[&](int i){return strata::skin(i,y)+runoff::sample(i,y).lift;};
+ U n=x<0?-x:x;int step=n<(1u<<24)?1:2,rest=x&(step-1);
+ return rest?.5f*(at(x-rest)+at(x-rest+step)):at(x);
+}
 Node& node(int x,int y){
  auto &n=nodes[y&(side-1)][x&(side-1)];
  U rev=bedCache::at(x,y);
@@ -76,14 +84,14 @@ Node& node(int x,int y){
   int air=0;n.drop=0;
   for(int j=-1;j<=0;j++)for(int i=-1;i<=0;i++){
    float drop;
-   if(opening(x+i+.5f,y+j+.5f,drop)){air++;n.drop+=drop;}
+   if(opening(float(x+i)+.5f,float(y+j)+.5f,drop)){air++;n.drop+=drop;}
   }
   n.hole=air*.25f;if(air)n.drop/=air;
  }
  U flow=runoff::tiles||runoff::reach::count||runoff::flood::used||runoff::surge::active||runoff::boil::count||regions::active?runoff::stamp(x,y,n.excluded):0;
  if(fresh||flow!=n.flow){
   n.flow=flow;n.water=runoff::sample(x,y);
-  n.z=strata::skin(x,y)+n.water.lift;
+  n.z=height(x,y);
   n.cover=chartWater(x,y,n.water);n.tones=0;n.settled=-1;
  }
  return n;
@@ -167,10 +175,17 @@ Grid vertex(int x,int y,Grid parent){
  parent.col=mix(parent.col,mix(col,haze,mapLens?0:fog(d)),k);
  return parent;
 }
+bool fine(double x,double y){
+ if(firstRing)return false;
+ V c=corner[0];float u=(float(x-terrainOrigin.x)-c.x)/c.z,v=(float(y-terrainOrigin.y)-c.y)/c.z;
+ return u>=0&&v>=0&&u<2*N&&v<2*N;
+}
 // Triangles as drawn, for the pinned rim and for things standing on it.
 // The retained outer rings keep no vertices, so read the survey itself.
 bool read(double x,double y,float &z){
  if(strength<1||span>1)return false;
+ // Right around the eye the half-metre ring is what is drawn.
+ if(fine(x,y))return false;
  int i=__builtin_floor(x),j=__builtin_floor(y);
  float u=x-i,v=y-j;
  if(weight(i,j)<1||weight(i+1,j+1)<1||weight(i+1,j)<1||weight(i,j+1)<1)return false;

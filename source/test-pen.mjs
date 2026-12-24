@@ -1,7 +1,7 @@
 // Exercise the journal, physical gate, care requirements and gate paths together.
 import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
-const source=['joinery','habitat','lives'].map(file=>read('public/'+file+'.js','utf8')).join('\n')
+const source=['makings','joinery','habitat','lives'].map(file=>read('public/'+file+'.js','utf8')).join('\n')
 const {pen,profiles,geo,shop,beams}=Function(source+`
  const geo=createJoinery(),beams=new Map(),timberId=ids=>ids.join(':')
  const shop=timberWorkshop(geo,{beams,fallen:new Map(),timberId,address:key=>[key,0],member(ids,pose,cm){

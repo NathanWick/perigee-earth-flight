@@ -92,6 +92,8 @@ globalThis.collapse=(()=>{
   const order=[0,1,2,3].filter(k=>!kindOf(t).sideways||(k&1?t.hy<t.hx:t.hx<t.hy)).sort((a,b)=>ways[b][0]*dir[0]+ways[b][1]*dir[1]-ways[a][0]*dir[0]-ways[a][1]*dir[1])
   return order.find(k=>free(ways[k]))??order[0]
  }
+ // What the player has of it once it is gone is the game's business (makings.js).
+ const spoils=(t,id,done)=>fieldcraft.collectThing([id,t.x,t.y,4,237],kindOf(t).id,done)
  function bump(hit,by,quiet){
   const t=hit.thing,key=place(t),{name,material,thick,clears}=kindOf(t)
   if(!allowed())return false
@@ -104,13 +106,14 @@ globalThis.collapse=(()=>{
    const id=forge.smash(t.x,t.y,4)
    if(!id)return false
    dust(t,.5)
-   if(!quiet&&typeof fieldcraft!=='undefined')fieldcraft.collectBrush?.(true,[id,t.x,t.y,4,237])
+   if(!quiet)spoils(t,id,'broken')
    return true
   }
   if(t.state>=0){
-   if(!forge.smash(t.x,t.y,4))return false
+   const id=forge.smash(t.x,t.y,4)
+   if(!id)return false
    dust(t,.7)
-   if(!quiet)notify(name+' cleared away')
+   if(!quiet)spoils(t,id,'cleared')
    return true
   }
   return topple(t,hit.dir)

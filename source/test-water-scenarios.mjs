@@ -235,7 +235,8 @@ function channelOpacity(height){
  for(let i=0;i<start;i+=4){
   if(Math.abs(data[i])>180||Math.abs(data[i+1])>180)continue
   const a=rgba[i+3]>>>24
-  if(a>=240){sum+=a-240;count++}
+  // 209 to 239 mean the same as 255, with the slope of the land.
+  if(a>208){sum+=a<240?15:a-240;count++}
  }
  assert(count>100)
  return sum/(15*count)

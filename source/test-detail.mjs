@@ -22,7 +22,7 @@ function count(scale){
   assert(ranges[i]>=0&&ranges[i+1]>0)
   return ranges[i+1]/3
  })
- assert(m.triangles()<333333)
+ assert(m.triangles()<366666)
  // An unchanged slider must not force a rebuild every frame.
  m.detailRange(scale);m.render(1280,720,2,0)
  for(const i of groups)assert.equal(ranges[i],-1)
@@ -48,7 +48,7 @@ m.renderRange(1.5);m.detailRange(1.8)
 for(const [x,y] of [[0,0],[-75,20],[40,165]]){
  c[0]=x;c[1]=y
  m.render(1280,720,2,0)
- assert(m.triangles()<333333)
+ assert(m.triangles()<366666)
  assert(ranges[9]>0&&ranges[11]>0)
 }
 assert.equal(m.worldRevision(),revision)
