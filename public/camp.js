@@ -6200,10 +6200,8 @@ const fieldcraft=(()=>{
   }
   if(globalThis.gear)items.push(globalThis.panelDial?.gear()||{name:'Equipment',icon:'shield',note:'View and equip',choose:()=>globalThis.gear.open()})
   if(!scope()&&globalThis.garden?.seedMenu)items.push(garden.seedMenu(close))
-  const food=globalThis.garden?.food?.(),farm=globalThis.farmland?.foods?.()||[]
-  if(farm.length)items.push({name:'Harvest',art:farm[0].art,note:farm.length+(farm.length===1?' crop':' crops')+' to eat or brew',
-   children:[...food?[{...food,name:'From your garden'}]:[],...farm]})
-  else if(food)items.push(food)
+  const food=globalThis.harvest?.foods()||[]
+  if(food.length)items.push({name:'Harvest',art:food[0].art,note:food.length+(food.length===1?' crop':' crops')+' to eat or brew',children:food})
   if(requested?.gem!=null){
    itemDial.show({title:'Gems',items:items[2].children,at:requested.gem,exit:()=>packDial()})
    return

@@ -41,7 +41,7 @@ assert.equal(air.state().layers.damp.length,1,'one row for one wet place');const
 assert(stood.wet>.75&&m.rainSoil(stood.x,stood.y)>.7,'twenty minutes of rain')
 
 // Crops use what fell, and not the whole month after it.
-const {gardenModel}=Function(read('garden').split('globalThis.garden=')[0]+';return {gardenModel}')()
+const {gardenModel}=Function(read('crops')+read('garden').split('globalThis.garden=')[0]+';return {gardenModel}')()
 const farm=soaking=>{
  const g=gardenModel({terrainLevel:()=>0,waterDepth:()=>0,soilAt:()=>1,modified:()=>0,shaftAt:()=>0,rootWetness:()=>soaking,waterReach:()=>0,soilLasts:()=>1.5*day})
  assert(g.plant(0,0,0));return g

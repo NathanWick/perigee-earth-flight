@@ -167,8 +167,9 @@ void rowsDraw(){
 }
 // One plant, rooted on the drawn ground. Leaves share the wind attribute
 // of the wild grass: alpha is the height of a tip above its root.
+V sickly;float sickness; // a garden plant in trouble loses its own colour
 struct Sprig {
- V p;float k;U id;V hue(U c,float l=1)const{return rgb(c)*(l*(.88f+.24f*rand1(id+5)));}
+ V p;float k;U id;V hue(U c,float l=1)const{V own=rgb(c);if(sickness>0)own=mix(own,sickly,sickness);return own*(l*(.88f+.24f*rand1(id+5)));}
  U tip(V c,float l)const{U t=pack(c);return guard?(t&0xffffff)|(U(mn(200,l*70))<<24):t;}
  void leaf(float a,float lean,float len,float width,U color,float base=0,float shade=1)const{
   float u=cos1(a),v=sin1(a);

@@ -1401,13 +1401,14 @@ namespace grove {
 // The same seeds are shown in the player's palm and in planted soil.
 // The ridged sunflower hull, flattened tomato seed and round radish
 // each have a different silhouette even in the shade.
+U seedTint[64]; // a crop's own seed colour, if the page gave one
 void seedModel(int type,V p,V a,V b,V n,float k){
  V tip=p+a*k;
  if(type>=3){
   // Larger kernels, tubers, beans, flat squash seeds and tiny berry pips.
   bool pod=type==18||type==19,flat=type>=12&&type<=17;
   U colors[]={0xb97934,0xe6d789,0xffbc35,0xb24a53,0x433145,0xffedcb,0x974c51,0xb3824e,0xbe6956,0xf2d98c,0xd29359,0xf6f0ca,0xffe4ae,0x483038,0xe5c682,0x87c445,0xb63c48,0xdeb561,0x665340,0x594535,0x3b3c51};
-  V tint=rgb(colors[(type-3)%21]);
+  V tint=rgb(seedTint[type&63]?seedTint[type&63]:colors[(type-3)%21]);
   float w=pod?.75f:flat?.56f:type>=20?.33f:.65f;
   rod(p-a*k,p-a*(.2f*k),.18f*k,w*k,tint*.81f,8);
   rod(p-a*(.2f*k),tip,w*k,(pod?.48f:.08f)*k,tint,8);

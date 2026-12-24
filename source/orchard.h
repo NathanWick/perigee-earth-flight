@@ -146,6 +146,27 @@ void blade(V base,V out,float len,float width,float lift,V color){
   surface(base,back,edge,shade*.67f);surface(back,tip,edge,shade*.74f);
  }
 }
+// How the page wants a crop shown that has no model here: as the plant of a
+// farm field, in a clump of so many stems. public/crops.js holds the list.
+struct Form {int field,stems;};
+Form forms[64];
+API(cropForm) void cropForm(int type,int field,int stems,U seed){
+ if(U(type)<64)forms[type]={field>=farmland::Rice&&field<farmland::Kinds?field:0,stems<1?1:stems>7?7:stems};
+ if(U(type)<64)grove::seedTint[type]=seed;
+}
+// Sick and dead leaves take the same tint the garden's own plants do.
+void fieldPlant(const Form &form,V at,float phase,float g,V leaf,int issue){
+ float dx=at.x-X,dy=at.y-Y,d=root(dx*dx+dy*dy),k=.25f+.8f*g;
+ auto &sick=farmland::sickly;
+ if(issue){sick=leaf;farmland::sickness=issue==5?.95f:.6f;}
+ if(issue==5||issue==1||issue==4)k*=.72f;
+ LocalRig rig;
+ for(int j=0;j<form.stems;j++){
+  float b=phase+j*2.4f,r=j||form.stems>2?.13f:0;
+  farmland::plant(form.field,{dx+r*cos1(b),dy+r*sin1(b),at.z-.02f},k*(1-.05f*(j%3)),seed(int(phase*97)+j,form.field),d);
+ }
+ farmland::sickness=0;
+}
 void draw(){
  if(plots[0]<1)return;
  LocalRig tile;V old=modelTail;modelTail={};
@@ -169,13 +190,14 @@ void draw(){
    }
    continue;
   }
-  bool dead=issue==5;
+  bool dead=issue==5;const Form form=U(species)<64?forms[species]:Form{};
   V leaf=rgb(issue==1?0x9b9779:issue==2?0xbecf45:issue==3?0xb08244:issue==4?0xda9530:dead?0x61402b:0x63b83e);
   if(!dead&&climate::enabled){
    auto c=climate::at(at.y,at.z,wet);
    leaf=mix(leaf,rgb(0xb89043),.65f*(1-c.growth));
    leaf=mix(leaf,rgb(0x99b6b2),issue==6?.84f:.7f*c.frost);
   }
+  if(form.field){fieldPlant(form,at,phase,g,leaf,issue);continue;}
   // Stable IDs match the garden save format. Use different habits and
   // fruit arrangements as well as colours as the plants mature.
   constexpr float heights[]={.43f,1.03f,1.49f,.48f,.29f,1.65f,.39f,.52f,.61f,.42f,.56f,.37f,.73f,.8f,.53f,.34f,.32f,.37f,1.17f,1.29f,.33f,.71f,.68f,.72f};

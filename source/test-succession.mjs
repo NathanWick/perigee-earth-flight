@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {m} from './earth-fixture.mjs'
-const {gardenModel,checkGarden}=Function(readFileSync('public/garden.js','utf8').split('globalThis.garden=')[0]+';return {gardenModel,checkGarden}')()
+const {gardenModel,checkGarden}=Function(readFileSync('public/crops.js','utf8')+readFileSync('public/garden.js','utf8').split('globalThis.garden=')[0]+';return {gardenModel,checkGarden}')()
 const farm=gardenModel(m)
 const sites=Array.from({length:1024},(_,i)=>i)
 const cohort=()=>sites.map(i=>m.treeGrowth(i,415,100))
