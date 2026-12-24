@@ -35,3 +35,17 @@ Build 247 gives earthquake cracks, sandstorms, tornado debris, meteor and erupti
 The explorer hung about 0.8 m above the floor with both knees bent, and could not get down. The game had them standing on the floor the whole time. Only the pose was wrong. `treadHeight` in `public/alpine.js` finds the floor under each boot, and in a cave that nobody has dug it returned the land overhead, so both boots reached for a step 0.8 m up. In dug caves and galleries, a boot beside a wall did the same.
 
 It now uses the floor of the cave the explorer stands in, and a wall counts as no step. Collision, cave shapes and saves are unchanged. Run `node source/test-cave-boots.mjs`.
+
+## TERRAIN-03 · See-through wedge and tall sheets at a far cave entrance
+
+**Fixed · Player report, December 24, 2026**
+
+At x = 22,806 km a wedge of distant snow showed between the brown rock of a cave mouth and the hill beside it, and from above the rim stood up in tall thin sheets. The same kind of entrance near the start was whole.
+
+Past 16,777 km a 32-bit float only holds every other metre. The terrain rings blend the missing metres between two survey samples (`terrainNode`), but `caveView::node` read the nearest sample, up to 14 m higher or lower on a cliff, and the rock shell pinned its rim to that. `caveView::height` now blends the same way. `caveView::read` leaves the half-metre ring around the eye to the ring itself, and the shell asks `drawHeight` with doubles, also halfway along an edge. Whole ground in the apron takes the drawn height (`gather` in `source/rockmesh.h`). Only the picture changes: columns, collision, digs and saves are the same. Run `node source/test-cave-entrance.mjs`.
+
+## TERRAIN-04 · A circle of cracked stone around the player on a cliff
+
+**Fixed · Player report, December 24, 2026**
+
+Within 8 m a steep face showed pale cracked stone, and beyond a sharp curved edge it was brown mountain. It looked tied to the pickaxe because you stand that close to dig, but any tool or empty hands showed it. `mountainside()` replaced the close-up rock from 8 m outward. In `public/alpine.js` the mountain's color now comes first at every distance and `rockFace` puts its cracks and grain on top, fading from 60 to 260 m.

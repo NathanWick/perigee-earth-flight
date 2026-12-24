@@ -14,6 +14,7 @@ struct Set {
  int size,unique,at0; // at0: its place in this frame's vertices, or -1
  V origin,at,tail,side,top,ahead;
  RingEye around[3];
+ cragLand::View view;
  Border key;
  bool busy,ready,taken;
  int level,phase,row,column;
@@ -22,12 +23,12 @@ struct Set {
  float calls,steps;
  bool any()const{return busy||ready;}
 };
-Vert nearStore[90000],farStore[260000];
-U nearIndex[260000],farIndex[800000],slots[2][8192];
+Vert nearStore[90000],farStore[308000];
+U nearIndex[260000],farIndex[980000],slots[2][8192];
 Grid grids[2][73][73];
 V lattice[7][73][73],corners[7];
 bool plain[7][73][73];
-Set sets[2]={{nearStore,nearIndex,90000,260000,4,2,grids[0]},{farStore,farIndex,260000,800000,6,5,grids[1]}};
+Set sets[2]={{nearStore,nearIndex,90000,260000,4,2,grids[0]},{farStore,farIndex,308000,980000,6,5,grids[1]}};
 void nextFrame(){for(auto &s:sets)s.at0=-1;}
 void drop(int id){
  auto &s=sets[id];
@@ -74,6 +75,7 @@ float ahead(const Set &s){return left(s)*mx(1,s.calls/mx(.1f,s.steps));}
 void use(int id){
  auto &s=sets[id];
  terrainBands::kept[id]=s.key;
+ if(id)cragLand::horizon=s.view;
  terrainOrigin=s.origin;
  memcpy(::lattice[s.first],lattice[s.first-4],s.rings*sizeof lattice[0]);
  memcpy(corner+s.first,corners+s.first-4,s.rings*sizeof(V));
@@ -150,10 +152,13 @@ void slice(int id){
  const V eye0=eye,tail0=cameraTail,right0=right,up0=up,front0=front,origin0=terrainOrigin,terrainEye0=terrainEye;
  const float X0=X,Y0=Y,Z0=Z,h0=h;
  const int count0=count,limit0=vertexLimit;
+ const cragLand::View horizon0=cragLand::horizon;
  const RingEye around0[3]={ringEye[0],ringEye[1],ringEye[2]};
  eye=s.at;cameraTail=s.tail;right=s.side;up=s.top;front=s.ahead;X=s.at.x;Y=s.at.y;Z=s.at.z;h=s.key.altitude;
  for(int i=0;i<3;i++)ringEye[i]=s.around[i];
  terrainOrigin=s.origin;terrainEye=(eye-terrainOrigin)+cameraTail;radialTerrain=bankMesh::ahead=true;vertexLimit=CAP;
+ if(id)s.view=cragLand::here();
+ if(id||s.key.horizon!=terrainBands::kept[1].horizon)cragLand::horizon=sets[1].view;
  const int width=2*N+1;
  Ring r={ringPlace(s.level,ringMorph(),s.grid),lattice[s.level-4],plain[s.level-4],s.row,s.row+1,CAP,s.column,s.column+=columns};
  if(!s.phase){
@@ -161,7 +166,7 @@ void slice(int id){
   if(s.column>=width){s.column=0;s.row++;}
   if(s.row==width){
    corners[s.level-4]={r.at.cx-N*r.at.step,r.at.cy-N*r.at.step,r.at.step};
-   if(s.level>=6)ringShade(r);
+   ringLean(r);ringCrags(r);if(s.level>=6)ringShade(r);
    s.phase=1;s.row=0;
   }
  }else{
@@ -178,6 +183,7 @@ void slice(int id){
    if(++s.level==s.first+s.rings&&s.busy){s.busy=false;s.ready=true;}
   }
  }
+ cragLand::horizon=horizon0;
  radialTerrain=bankMesh::ahead=false;vertexLimit=limit0;count=count0;
  for(int i=0;i<3;i++)ringEye[i]=around0[i];
  eye=eye0;cameraTail=tail0;right=right0;up=up0;front=front0;X=X0;Y=Y0;Z=Z0;h=h0;

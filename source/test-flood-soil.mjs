@@ -8,7 +8,7 @@ const alpine=Function('wasm','skyTime','HOME_LAT','HOME_LON','R',readFileSync('p
  .replace('let m,config,nHull','let m=wasm,config,nHull')+';return alpine')(m,clock,0,0,6371000)
 const view={body:0,lat:0,lon:0}
 const sources=()=>alpine.waterSources(view,true)
-m.worldStreams(1)
+m.worldStreams(1);m.datedFloods(1)
 function reset(){
  m.liveFlow(0);m.clearFlood();m.resetWorld();m.liveFlow(1)
 }
@@ -35,6 +35,8 @@ function balance(initial){
  const total=m.floodVolume()+m.floodOut()+m.floodAbsorbed()
  assert(Math.abs(total-initial)<Math.max(.00001,initial*.00002),[total,initial])
 }
+// The save rounds the shape of moving water to one part in 500.
+const same=()=>assert(Math.abs(m.floodSoil(36,138)/damp-1)<2e-3,[m.floodSoil(36,138),damp])
 function groundColor(){
  m.floodFocus(36,138)
  return new Uint8Array(m.memory.buffer,m.floodMap(80,1)+4*(80*161+80),3).slice()
@@ -53,11 +55,11 @@ assert.equal(m.waterWork(),0)
 assert.equal(sources(),'')
 balance(.012)
 resume(wet);step(120)
-assert.equal(m.floodSoil(36,138),damp)
+same()
 resume(save())
-assert.equal(m.floodSoil(36,138),damp)
+same()
 clock.speed=0;alpine.flowStep(86400)
-assert.equal(m.floodSoil(36,138),damp)
+same()
 alpine.jumpWater(86400)
 assert.equal(m.floodNear(36,138),0)
 assert.equal(m.saveWater(6),0)
@@ -84,11 +86,8 @@ function status(label){
  assert.equal(row.hidden,!label)
 }
 function spread(x,y){
- const count=m.saveWater(6)
- const a=new Float32Array(m.memory.buffer,m.waterPort(),count*8)
- const xy=new Int32Array(a.buffer,a.byteOffset,a.length)
  let radius=0
- for(let k=0;k<a.length;k+=8)if(a[k+2]>.001)radius=Math.max(radius,Math.hypot(xy[k]-x,xy[k+1]-y))
+ for(let j=-300;j<=300;j++)for(let i=-300;i<=300;i++)if(m.floodAt(x+i,y+j)>.001)radius=Math.max(radius,Math.hypot(i,j))
  return radius
 }
 function release(x,r,dose){
@@ -200,7 +199,7 @@ const before=save(),version=m.waterBedVersion()
 for(let i=0;i<100;i++)sources()
 assert.deepEqual(save(),before)
 assert.equal(m.waterBedVersion(),version)
-assert(before[7].length>12*32,'source tags should span more rows than the emitter limit')
+assert(before[7].length<=3*32,'two releases need a name each and no list of metres')
 resume(portable(before));step(2)
 assert.equal(sources(),initial)
 balance(240)

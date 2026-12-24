@@ -18,7 +18,9 @@ int liveReach(int id){
  return id<oldReserve?id:id<oldReserve+reach::routes?reach::reserve+id-oldReserve:id-reach::routes;
 }
 struct Row{int x,y;float a,b,c,d,e,f;};
-constexpr int capacity=N*64;
+// The size limit of a save, not of the simulation. What does not fit comes
+// back settled, as the edits alone would leave it.
+constexpr int capacity=2048*64;
 Row rows[capacity];
 API(waterPort) Row* port(){return rows;}
 // Read-only HUD snapshot. Never trigger a survey from a status label.
@@ -86,6 +88,7 @@ bool retained(){
  }
  return false;
 }
+#include "floodsave.h"
 API(saveWater) int write(int k){
  int len=0;
  if(k==0){
@@ -94,12 +97,12 @@ API(saveWater) int write(int k){
   if(!state&&!flood::on&&!passage::finite&&!retained())return 0;
   rows[len++]={state,flood::on?1:0,remainder,remainder,remainder,float(flood::escaped),float(flood::quiet),float(passage::quiet)};
  }else if(k==1){
-  for(int j=0;j<movingCount;j++){
+  for(int j=0;j<movingCount&&len<capacity;j++){
    int i=moving[j];auto &n=cells[i];auto &r=river::state[i];
    rows[len++]={river::px(i),river::py(i),n.level,n.front,r.delay,r.refill,n.bed,n.head};
   }
  }else if(k==2){
-  for(int j=0;j<shelf::num;j++){
+  for(int j=0;j<shelf::num&&len<capacity;j++){
    auto &p=shelf::pool[shelf::active[j]];
    rows[len++]={river::px(p.station),river::py(p.station),p.level,float(p.clock)};
   }
@@ -137,11 +140,7 @@ API(saveWater) int write(int k){
    rows[len++]={v.x,v.y,n.bed,n.level,n.front,v.extra,v.remaining,v.rate};
   }
  }else if(k==6&&flood::on){
-  for(int j=0;j<flood::used*64;j++){
-   auto &p=flood::pool[j];if(p.water<=0&&!p.natural&&!p.soil)continue;
-   auto &a=flood::patches[j>>6];
-   rows[len++]={a.x*8+(j&7),a.y*8+((j>>3)&7),p.water,p.u,p.v,p.natural,p.deep?1.f+p.age:-p.age,p.soil};
-  }
+  len=sheets::write();
  }else if(k==7&&flood::on){
   // Radius zero is metadata, never an emitter. Preserve the old eight
   // blocks and all legacy release rows (radius >= 1).
@@ -150,21 +149,14 @@ API(saveWater) int write(int k){
   for(int j=0;j<flood::count;j++){
    auto &s=flood::sources[j];rows[len++]={s.x,s.y,s.radius,s.amount,s.perTick};
   }
-  // Optional provenance, after every physical row. Persist by world
-  // address, compress adjacent tags and never allocate water on restore.
+  // Optional provenance, after every physical row. The water in block 6
+  // refers to these by their order.
   if(flood::awake&&flood::originCount){
    for(int i=1;i<=flood::originCount;i++){
     auto &o=flood::origins[i];
     rows[len++]={o.x,o.y,-1,float(o.cause),mn(30,flood::revisionTick-o.last)};
    }
-   for(int i=0;i<flood::used*64&&len<capacity;i++){
-    auto &p=flood::pool[i];if(!p.origin||!p.water)continue;
-    auto &a=flood::patches[i>>6];
-    int run=1;
-    while((i+run)%8&&flood::pool[i+run].origin==p.origin&&flood::pool[i+run].water)run++;
-    rows[len++]={a.x*8+(i&7),a.y*8+((i>>3)&7),-2,float(p.origin),float(run)};
-    i+=run-1;
-   }
+   if(!sheets::dated)len=sheets::namesByMetre(len);
   }
  }
  return len;
@@ -198,8 +190,10 @@ API(loadWater) int read(int k,int len){
   flood::restoreLakes();
   if(flags&2){reach::rebuild();reach::active=reach::count>0;reach::version++;}
   regional::schedule();schedule();passage::schedule();stored=false;++epoch;++layout;++resets;
+  sheets::settle();
   return 1;
  }
+ if(k==6&&sheets::packed(len))return flood::on&&sheets::read(len);
  for(int j=0;j<len;j++){
   auto r=rows[j];int x=r.x,y=r.y;
   if(x< -30000000||x>30000000||y< -16000000||y>16000000)return 0;
@@ -288,8 +282,9 @@ API(loadWater) int read(int k,int len){
    auto &p=flood::pool[i];p.water=r.a;p.u=r.b;p.v=r.c;
    // Positive e still denotes a deep cell. A negative value records
    // residence time in a shallow film. Old rows have zero spare depth.
-   p.age=mn(flood::soakTime,mx(0,r.e>0?r.e-1:-r.e));p.soil=mn(flood::film,mx(0,r.f));
-   flood::drying|=p.soil>0;
+   p.age=mn(flood::soakTime,mx(0,r.e>0?r.e-1:-r.e));
+   // Older worlds kept the damp of every single metre.
+   if(r.f>0)sheets::older(i,r.f);
    flood::checkFilms|=p.water>0;
    if((r.d>0||r.e>0)&&!p.deep){
     if(r.d>0)p.natural=flood::standingDepth(x,y);

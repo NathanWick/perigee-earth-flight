@@ -128,6 +128,19 @@ API(detailWater) int ripples(int bi,int bj,int step){
  }
  return sum;
 }
+// What a picture of a block was painted from: raised or dug ground, cleared
+// land, and where the water lies. If this still matches, the picture is only
+// drifting with the light or season. If not, it shows something that is gone.
+API(detailShape) int shape(int bi,int bj,int step){
+ U sum=0;
+ for(int j=0;j<8;j++)for(int i=0;i<8;i++){
+  float x=(bi*side+i*4+2)*float(step),y=(bj*side+j*4+2)*float(step);
+  auto flow=runoff::sample(x,y);
+  int water=flow.depth<0?0:flow.depth>.001f?1:2;
+  sum=sum*33+U(int(fl(sculpt::offset(x,y)*4+.5f))*9+regions::cover(x,y)*3+water);
+ }
+ return sum;
+}
 // World changes that a local brush stroke does not already describe.
 API(detailEpoch) int epoch(){return int(U(int(40*snowSeason())*131+int(50*climate::declination)*17)+(grove::treeStamp-grove::woodOverlay)*31+runoff::layout*7+stockKey()-revision*31);}
 }

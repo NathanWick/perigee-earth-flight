@@ -1,15 +1,23 @@
 // The unedited channel is a bed and an initial condition. When an edit
 // separates two reaches, only the uphill one still has a river feeding it.
 // All searches share the metre lattice used by sculpt, collision and tide.
-namespace reach{bool flatAxis(float,float,float&,float&);}
+namespace reach{
+bool flatAxis(float,float,float&,float&);
+float drained(float x,float y),returns(float x,float y);
+extern int count;
+constexpr float never=1e9f;
+}
 namespace river {
 constexpr int capacity=N*64;
-enum Side : B {Land,Channel,Inlet,Outlet};
+enum Side : B {Land,Channel,Inlet,Outlet,Held};
 struct State {
  float spill,delay,refill,pond;
  int distance;
  Side side;
  bool downstream;
+ B turn;    // the dam that placed this cell, where one grid holds several
+ Side role;
+ bool pooled; // was part of a pool after the last update
  int pool;
  float threshold;
  // Actual route over/around the wall and back to the original bed.
@@ -36,6 +44,34 @@ bool running(float x,float y){
 bool running(int i){return running(px(i),py(i));}
 struct Cut{int high=-1,low=-1;float datum=0,level=0,x=0,y=0;bool diversion=false,island=false;};
 int gap[N];
+int turn;
+// Trace the wet edges of the very same triangles as bankMesh::draw
+// and tide::shore. A SW-NE seam can carry water through two opposing
+// shoulder cuts. The other diagonal crosses solid ground. Never turn a
+// corner between two solid block columns into a hole in a built dam.
+int fill(int start,Side to,Side from=Channel){
+ towardOutlet[start]=-1;
+ int n=1;path[0]=start;state[start].side=to;
+ for(int a=0;a<n;a++){
+  int here=path[a];
+  auto visit=[&](int i){
+   if(i<0||state[i].side!=from||!open(i))return;
+   state[i].side=to;towardOutlet[i]=here;path[n++]=i;
+  };
+  for(int k=0;k<4;k++)visit(neighbour(here,k));
+  for(int k=0;k<2;k++){
+   int u=neighbour(here,k),v=neighbour(here,k+2);
+   // Where either orthogonal step is wet the normal walk gets there.
+   if(u<0||v<0||open(u)||open(v))continue;
+   int d=neighbour(u,k+2);
+   if(d<0||state[d].side!=from||!open(d))continue;
+   if(lookup(px(u),py(u))||lookup(px(v),py(v)))continue;
+   visit(d);
+  }
+ }
+ return n;
+}
+Cut measure(int size,Cut cut,int label);
 Cut partition(int size){
  for(int q=0;q<size;q++)gap[queue[q]]=-1;
  Cut cut;
@@ -43,36 +79,80 @@ Cut partition(int size){
  for(int q=0;q<size;q++)for(int j=0;j<64;j++){
   int i=queue[q]*64+j;auto &s=state[i];
   s.side=Land;s.pool=0;s.feeder=s.arrival=-1;
-  if(cells[i].depth<=.001f)continue;
-  s.side=Channel;
-  if(!open(i)&&tile[i>>6].core&&running(i))wall=i;
+  if(cells[i].depth>.001f)s.side=Channel;
+ }
+ // The last one will do, so stop there. Asking the survey is the slow part.
+ for(int q=size-1;q>=0&&wall<0;q--)if(tile[queue[q]].core)for(int j=63;j>=0&&wall<0;j--){
+  int i=queue[q]*64+j;
+  if(state[i].side==Channel&&!open(i)&&running(i))wall=i;
  }
  if(wall<0)return {};
  // Trace the ORIGINAL wetted component through the obstruction first.
  // A nearby pond, another bend or an ocean edge in the expanded block
  // used to replace the true head or tail of this particular channel.
- int total=1;path[0]=wall;state[wall].side=Inlet;
+ auto trace=[&]{
+  int total=1;path[0]=wall;state[wall].side=Inlet;
+  for(int a=0;a<total;a++)for(int k=0;k<4;k++){
+   int b=neighbour(path[a],k);
+   if(b<0||state[b].side!=Channel)continue;
+   state[b].side=Inlet;path[total++]=b;
+  }
+  return total;
+ };
+ int total=trace();
  for(int a=0;a<total;a++){
   int i=path[a];
   if(cells[i].depth>.012f&&open(i)&&edge(i)&&running(i)){
    if(cut.high<0||cells[i].z>cells[cut.high].z)cut.high=i;
    if(cut.low<0||cells[i].z<cells[cut.low].z)cut.low=i;
   }
-  for(int k=0;k<4;k++){
-   int b=neighbour(i,k);
-   if(b<0||state[b].side!=Channel)continue;
-   state[b].side=Inlet;path[total++]=b;
-  }
  }
- for(int a=0;a<total;a++)state[path[a]].side=Channel;
+ // The highest and lowest ends can both lie on one side of the dam, up a
+ // side stream that joins there. Then the river looked open and was never
+ // held back. Take the stretches of water that the wall itself parts, leave
+ // out narrow side streams, and order them along the current at the wall.
+ int above=-1,below=-1;
+ if(float u,v;cut.high>=0&&reach::flatAxis(px(wall),py(wall),u,v)){
+  struct Stretch{int start,touch;float along;bool ends;};
+  Stretch part[16];int parts=0,most=0;
+  auto touches=[](int i){
+   for(int k=0;k<4;k++){int a=neighbour(i,k);if(a>=0&&state[a].side==Inlet&&!open(a))return true;}
+   return false;
+  };
+  for(int q=0;q<size&&parts<16;q++)for(int j=0;j<64&&parts<16;j++){
+   int i=queue[q]*64+j;
+   if(state[i].side!=Inlet||!open(i)||!touches(i))continue;
+   Stretch s={i,0,0,false};
+   int n=fill(i,Outlet,Inlet);double sum=0;
+   for(int a=0;a<n;a++){
+    int b=path[a];
+    if(touches(b)){s.touch++;sum+=(px(b)-px(wall))*u+(py(b)-py(wall))*v;}
+    if(!s.ends)s.ends=cells[b].depth>.012f&&edge(b)&&running(b);
+   }
+   if(!s.ends)continue;
+   s.along=float(sum/s.touch);most=mx(most,s.touch);part[parts++]=s;
+  }
+  float lo=1e9f,hi=-1e9f;
+  for(int k=0;k<parts;k++){
+   auto &s=part[k];if(s.touch*5<most*2)continue;
+   if(s.along<lo){lo=s.along;above=s.start;}
+   if(s.along>hi){hi=s.along;below=s.start;}
+  }
+  if(above==below||hi-lo<2)above=below=-1;
+ }
+ for(int q=0;q<size;q++)for(int j=0;j<64;j++){
+  auto &s=state[queue[q]*64+j];if(s.side!=Land)s.side=Channel;
+ }
  if(cut.high<0)return {};
- if(cells[cut.high].z-cells[cut.low].z<.001f){
+ if(above>=0){cut.high=above;cut.low=below;}
+ else if(cells[cut.high].z-cells[cut.low].z<.001f){
   // A metre-scale patch may fall entirely on one quantized contour.
   // Take the surveyed downstream direction, excluding lakes and sea.
   float u,v,lo=1e9f,hi=-1e9f;
   if(!reach::flatAxis(px(wall),py(wall),u,v))return {};
+  total=trace();
   for(int a=0;a<total;a++){
-   int i=path[a];
+   int i=path[a];state[i].side=Channel;
    if(cells[i].depth<=.012f||!open(i)||!edge(i)||!running(i))continue;
    float along=(px(i)-px(wall))*u+(py(i)-py(wall))*v;
    if(along<lo){lo=along;cut.high=i;}
@@ -80,31 +160,6 @@ Cut partition(int size){
   }
   if(hi-lo<6)return {};
  }
- // Trace the wet edges of the very same triangles as bankMesh::draw
- // and tide::shore. A SW-NE seam can carry water through two opposing
- // shoulder cuts. The other diagonal crosses solid ground. Never turn a
- // corner between two solid block columns into a hole in a built dam.
- auto fill=[](int start,Side to){
-  towardOutlet[start]=-1;
-  int n=1;path[0]=start;state[start].side=to;
-  for(int a=0;a<n;a++){
-   int from=path[a];
-   auto visit=[&](int i){
-    if(i<0||state[i].side!=Channel||!open(i))return;
-    state[i].side=to;towardOutlet[i]=from;path[n++]=i;
-   };
-   for(int k=0;k<4;k++)visit(neighbour(from,k));
-   for(int k=0;k<2;k++){
-    int u=neighbour(from,k),v=neighbour(from,k+2);
-    // Where either orthogonal step is wet the normal walk gets there.
-    if(u<0||v<0||open(u)||open(v))continue;
-    int d=neighbour(u,k+2);
-    if(d<0||state[d].side!=Channel||!open(d))continue;
-    if(lookup(px(u),py(u))||lookup(px(v),py(v)))continue;
-    visit(d);
-   }
-  }
- };
  fill(cut.high,Inlet);
  if(state[cut.low].side==Inlet){
   // A diagonal bank can appear closed from the air. Locate the nearest
@@ -128,6 +183,12 @@ Cut partition(int size){
   Cut bypass;bypass.island=true;return bypass;
  }
  fill(cut.low,Outlet);
+ return measure(size,cut,0);
+}
+short mark[capacity];
+// Where the pool meets its wall, and how far each cell lies from there. With
+// several dams, `label` names the wall in `mark`.
+Cut measure(int size,Cut cut,int label){
  // Shortest wet-path distance from the obstruction, rather than distance
  // from the camera. Disconnected channels must keep their own supply.
  int n=0;double sum=0,level=0;
@@ -136,7 +197,7 @@ Cut partition(int size){
   if(state[i].side!=Inlet)continue;
   for(int k=0;k<4;k++){
    int b=neighbour(i,k);
-   if(b>=0&&state[b].side==Channel&&!open(b)){
+   if(b>=0&&state[b].side==Channel&&!open(b)&&(!label||mark[b]==label)){
     path[n++]=i;cut.x+=px(i);cut.y+=py(i);sum+=cells[i].z;level+=cells[i].level;break;
    }
   }
@@ -201,9 +262,17 @@ void extend(int &size,int rings=28){
 }
 constexpr float rise=.14f;
 // One gauge per connected edit group. Positions are in the world frame.
-struct Gauge{int station;float datum,crest;bool spills,diverts;float x,y,passing,wait;int lip;};
+// `up` and `down` are one more than the tile of another station, or 0. The
+// water passes this dam at `brim`. A taller dam below can raise it to `crest`.
+struct Gauge{int station;float datum,crest;bool spills,diverts;float x,y,passing,wait;int lip,up,down;float brim;};
+float raise=dry;
 Gauge meter[N];
+constexpr int maxJoints=16;
 #include "reservoir.h"
+bool parked(int i){
+ auto &s=state[i];
+ return s.pool?lake::pool[s.pool-1].hold>reach::never/2:s.refill>reach::never/2;
+}
 void resetGauge(int size){
  bool work=false;
  for(int q=0;q<size&&!work;q++)if(tile[queue[q]].core&&tile[queue[q]].wet)
@@ -224,7 +293,7 @@ API(riverStatus) int status(int x,int y){
  auto &g=meter[t];if(g.station<0)return g.station==-1?1:0;
  if(g.diverts)return 5;
  if(!g.spills)return 2;
- return cells[g.station].level<g.crest?3:4;
+ return cells[g.station].level<g.brim?3:4;
 }
 API(riverGauge) float gauge(int x,int y){
  update();
@@ -280,17 +349,25 @@ void constriction(int size){
   if(rise>.001f)cells[i].head=cells[i].z+rise;
  }
 }
-void solve(int size,Cut cut){
+// A pool that escapes somewhere else stands no higher than cap. The water
+// returns to this river below the dam, or it is lost to another one.
+void solve(int size,Cut cut,float cap=-dry,bool returns=true){
  if(cut.high<0){if(cut.island)constriction(size);return;}
 
  // Minimax flood from the downstream reach. A ditch around either bank
  // is an outlet too. Preserve the original spill field for isolated pools.
+ auto rim=[](int i){
+  for(int k=0;k<4;k++){int a=neighbour(i,k);if(a>=0&&state[a].side!=state[i].side)return true;}
+  return false;
+ };
  len=0;
  for(int q=0;q<size;q++)for(int j=0;j<64;j++){
   int i=queue[q]*64+j;auto &n=cells[i];auto &s=state[i];
   s.spill=n.spill;n.spill=-dry;n.slot=0;
   if(s.side==Outlet){
-   path[i]=i;towardOutlet[i]=-1;n.spill=n.bed;put(i,false);
+   path[i]=i;towardOutlet[i]=-1;n.spill=n.bed;
+   // Every cell of the bed starts at its own level. Only its rim leads on.
+   if(rim(i))put(i,false);else n.slot=-1;
   }
  }
  float saddle=-dry;int lipAt=-1;
@@ -308,7 +385,13 @@ void solve(int size,Cut cut){
  for(int q=0;q<size;q++)for(int j=0;j<64;j++){
   int i=queue[q]*64+j;auto &n=cells[i];n.slot=0;n.spill=state[i].spill;
  }
+ float brim=saddle;
+ const bool drowned=lipAt>=0&&raise>saddle;
+ if(drowned)saddle=raise;
+ const bool flank=cap<saddle||drowned;
+ saddle=mn(saddle,cap);brim=mn(brim,saddle);
  if(lipAt<0||saddle<=cut.datum+.0005f)return;
+ const bool lost=flank&&!returns;
  // Keep the descending part of the minimax path. A spill around a
  // shoulder must enter the channel there, not across the whole toe.
  int exit=lipAt,travel=0;
@@ -347,59 +430,72 @@ void solve(int size,Cut cut){
   s.pond=mix(n.z,pond,reach);
   // A free overfall is shallow at the toe. As stored inflow starts
   // spilling, the original discharge recovers down the channel.
-  float through=overflow>0?mix(mn(n.z,pond+.86f*root(overflow)),n.z,sm(5,40,s.distance)):pond;
+  float through=overflow>0&&!lost?mix(mn(n.z,pond+.86f*root(overflow)),n.z,sm(5,40,s.distance)):pond;
   // Keep the outlet dry until the connecting cascade actually arrives.
-  s.feeder=exit;
+  s.feeder=flank?-1:exit;
   n.head=mix(n.z,through,reach);
   float lag=mx(0,s.distance-2)/10;
-  if(!s.downstream)s.delay=lag;
+  // A released pool falls at once. Only the river's own level waits.
+  if(!s.downstream)s.delay=n.level>n.z+.3f?0:lag;
   float refill=refillDelay(lag);
-  if(overflow>0)s.refill=fillTime+(s.downstream?mn(refill,mx(0,s.refill-fillTime)):refill);
+  if(overflow>0&&!lost)s.refill=fillTime+(s.downstream?mn(refill,mx(0,s.refill-fillTime)):refill);
   else s.refill=0;
   s.downstream=true;
  }
  if(station<0)return;
- for(int q=0;q<size;q++)meter[queue[q]]={station,cut.datum,crest,overflow>0,cut.diversion,cut.x,cut.y,overflow>0?3.35f:0.f,fillTime,lipAt};
+ for(int q=0;q<size;q++)meter[queue[q]]={station,cut.datum,crest,overflow>0,cut.diversion,cut.x,cut.y,overflow>0&&!lost?3.35f:0.f,fillTime,flank?-1:lipAt,0,0,brim};
  if(cut.diversion)return;
  // Connect the saddle to the downstream river with a shallow spillway.
  // Each step is bounded by the lowest remaining pass. Keep the donor
  // link even across raised cells that were originally part of the river.
- for(int i=lipAt;i!=exit;){
+ if(!flank)for(int i=lipAt;i!=exit;){
   int a=towardOutlet[i];
-  state[a].feeder=i;
+  state[a].feeder=i;state[a].turn=B(turn);
   i=a;
  }
  // Back up the spillway over each intervening sill. Independent film
  // heights can otherwise demand more head from a lower feeder forever.
  float tail=dry;
- for(int i=exit;i!=lipAt;i=state[i].feeder){
+ if(!flank)for(int i=exit;i!=lipAt;i=state[i].feeder){
   auto &n=cells[i];
   tail=mn(stage,mx(tail,mx(n.bed+.14f,n.spill+.07f)));
   n.head=mx(n.head,tail);
  }
+ auto admit=[&](int i){
+  auto &n=cells[i];auto &s=state[i];
+  s.turn=B(turn);s.pool=(station>>6)+1;s.threshold=n.spill;s.delay=s.refill=0;
+  n.head=s.side==Inlet?mx(n.z,stage):stage;
+ };
  // Flood from upstream in order of entry height. Remember each cell's
  // minimum connecting pass so dry hollows wait for the rim to be reached.
  for(int q=0;q<size;q++)for(int j=0;j<64;j++){
   int i=queue[q]*64+j;auto &n=cells[i];n.slot=0;
   if(state[i].side!=Inlet||n.bed>=stage)continue;
-  n.spill=n.bed;put(i,false);
+  n.spill=n.bed;
+  if(rim(i))put(i,false);else{n.slot=-1;admit(i);}
  }
- while(len){
-  int i=pop(false);auto &n=cells[i];auto &s=state[i];
-  s.pool=(station>>6)+1;s.threshold=n.spill;s.delay=s.refill=0;
-  n.head=s.side==Inlet?mx(n.z,stage):stage;
+ int queued=0,next=0;
+ while(next<queued||len){
+  int i=next<queued?path[next++]:pop(false);auto &n=cells[i];
+  if(next==queued)next=queued=0;
+  admit(i);
   for(int k=0;k<4;k++){
    int a=neighbour(i,k);if(a<0||state[a].side==Outlet||state[a].feeder>=0)continue;
    auto &b=cells[a];if(b.slot||b.bed>=stage-.002f)continue;
+   // Another pool gets here first.
+   if(state[a].pool&&state[a].turn!=turn&&state[a].threshold<=mx(n.spill,b.bed))continue;
    b.spill=mx(n.spill,b.bed);
    // Do not flood the entire downstream plain through an overtopped
    // crest. Beyond the lip only the downhill outflow is supplied.
    if(b.spill>=crest-.001f&&b.bed<crest-.2f)continue;
-   put(a,false);
+   // Ground below the present level floods with it, in no special order.
+   if(b.bed<=n.spill&&queued<capacity){b.slot=-1;path[queued++]=a;}
+   else put(a,false);
   }
  }
  for(int q=0;q<size;q++)for(int j=0;j<64;j++){
   int i=queue[q]*64+j;cells[i].spill=state[i].spill;cells[i].slot=0;
  }
 }
+#include "dam-chain.h"
 }

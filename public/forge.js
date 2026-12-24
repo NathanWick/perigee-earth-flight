@@ -296,7 +296,7 @@ const forge=(()=>{
   const current=camera&&camera.yaw===s.yaw&&camera.pitch===pitch
   const [u,v,w]=current?camera.direction:[Math.sin(s.yaw)*Math.cos(pitch),Math.cos(s.yaw)*Math.cos(pitch),-Math.sin(pitch)]
   const eye=(s.feet??m.elevation(x,y))+(current?camera.height:1.72+(s.jump||0)-(s.crouch||0))
-  const off=(camera?.third??s.third)&&camera?.offset
+  const off=(camera?.lens||(camera?.third??s.third))&&camera?.offset
   const along=off?off[0]*u+off[1]*v+off[2]*w:0
   const ox=off?x+off[0]-along*u:x,oy=off?y+off[1]-along*v:y,oz=off?eye+off[2]-along*w:eye
   return {u,v,w,ox,oy,oz,drawn:current&&camera.revision===m.worldRevision()}
@@ -924,8 +924,9 @@ const forge=(()=>{
   if(t.regional)return regionalStroke(t,true)
   const {x,y,z,value,op:kind}=t,impact=brushFrame(t)
   const feet=s.feet??m.elevation(...alpine.local(s))
-  const voice=groundVoice(x,y,z,impact)
+  const voice=groundVoice(x,y,z,impact),before=m.worldRevision()
   if(!m.edit(x,y,value,kind))return false
+  alpine.surfaceEdit?.(before,x,y,(t.radius||10)+1)
   globalThis.instruments?.hit(impact.center,m.surfaceMaterial(x,y,z-.2)||6)
   if(s.feet==null&&!s.swim)s.feet=feet
   const op=[uuid(),x,y,value,kind]
@@ -1754,7 +1755,7 @@ const forge=(()=>{
   if(!s.walk||panel||typeof trail==='undefined'||globalThis.garden?.walking)return
   if(s.rover?.leveler)buggy.guide(p)
   const mode=trail.spadeMode
-  shovelCamera=mode||trail.removing||trail.torchTool||trail.pickaxe?{actor:s,pick:!!trail.pickaxe,time:s.time,third:p.buildThird??s.third,offset:p.shoulder,height:p.h,direction:p.basis[2],
+  shovelCamera=mode||trail.removing||trail.torchTool||trail.pickaxe?{actor:s,pick:!!trail.pickaxe,time:s.time,third:p.buildThird??s.third,offset:p.shoulder,lens:!!p.ownEye,height:p.h,direction:p.basis[2],
    yaw:s.yaw,pitch:s.tilt||0,revision:m.worldRevision()}:null
   if(globalThis.fieldStation?.tool&&!fieldcraft.placing){
    const a=airPoint()

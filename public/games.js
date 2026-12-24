@@ -340,7 +340,13 @@ const games=globalThis.games=(()=>{
  const looks={rock:8,crate:9,bolt:10,drone:11,camp:12,bell:13,walker:14,lantern:15}
  // The same rows that loose parts use, for the engine to draw.
  const rows3d=()=>cast?cast.actors.filter(a=>looks[a.def.look]&&!a.holder?.guest).map(a=>({kind:{id:looks[a.def.look]},p:a.p,axes:a.axes,size:a.def.size??a.r,paint:a.def.paint||0,style:looks[a.def.look]>12?Math.floor((cast.clock*.5+a.seed*.13)*64)%64:a.seed%64})):[]
- const aimed=(from,way,len)=>cast?.ray(from,way,len)
+ // What an actor is made of: one that looks like an animal is flesh.
+ const madeOf=def=>def.beast===undefined?'stone':'flesh'
+ // Every tool asks this, so it says what it met, like all kinds in things.js.
+ function aimed(from,way,len){
+  const hit=cast?.ray(from,way,len)
+  return hit&&Object.assign(hit,{name:hit.actor.def.name||'Thing',material:madeOf(hit.actor.def)})
+ }
  const shot=(...hit)=>cast?.shot(...hit)
  // Outlines for things.js: each actor is a ball, as a short upright column.
  const outlines=(x,y,r)=>!cast||run?.over?[]:cast.actors.filter(a=>!a.gone&&!a.holder&&a.def.solid!==false&&!a.def.passes&&!a.def.carried&&Math.hypot(a.p[0]-x,a.p[1]-y)<r+a.r).map(a=>(
@@ -443,5 +449,5 @@ const games=globalThis.games=(()=>{
   ctx.restore()
  }
  const button=$('openGames');if(button)button.onclick=()=>{menu(false);open()}
- return {open,start,stop,step,frame,allows,swing,rein,pen,mutes,bars,get penned(){return penned()},marks,outlines,aimed,shot,slash,bring,populate,find,get made(){return made},get rows(){return rows3d()},get cast(){return cast},get trace(){return run?.trace||[]},list:gameList,get active(){return run&&{id:run.game.id,mode:run.mode?.id,vars:{...run.vars},left:run.left,over:run.over}}}
+ return {open,start,stop,step,frame,madeOf,allows,swing,rein,pen,mutes,bars,get penned(){return penned()},marks,outlines,aimed,shot,slash,bring,populate,find,get made(){return made},get rows(){return rows3d()},get cast(){return cast},get trace(){return run?.trace||[]},list:gameList,get active(){return run&&{id:run.game.id,mode:run.mode?.id,vars:{...run.vars},left:run.left,over:run.over}}}
 })()
