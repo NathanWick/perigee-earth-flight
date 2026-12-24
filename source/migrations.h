@@ -239,6 +239,7 @@ void wings(float x,float y,float z,float a,float k,float flap,int type,U signatu
  bonds::Capture record(signature,type,x,y,k,a);if(record.skip)return;
  if(!bonds::active&&d<(butterfly?21:130))seen|=1<<type;
  LocalRig tile;space(p,a,k,d);p=origin;
+ if(beasts::draw({type,x,y,z,a,k,phase,d,signature,sexes::seen(signature,type,k)}))return;
  bonds::band(p,pos(.44f,0,0),.14f*k,k,.54f);
  V c=rgb(type==10?0x432d23:type==11?0xff9632:coats[type-13]);
 if(const int look=avian::lookOf(type);look>=0){
