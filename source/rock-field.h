@@ -55,7 +55,7 @@ API(boulderFill) int boulderFill_(int layer,int i,int j){
    woodland::Patch p;
    if(!woodland::patchAt(u,v,kind,p,9,x,y,false)||!p.rock||p.size<.05f)continue;
    const Rest r=woodland::restOf(p,kind);
-   const float snow=winterCover(p.x,p.y),damp=years>0?1-dryland(p.x,p.y):0;
+   const float snow=winterCover(p.x,p.y,r.z),damp=years>0?1-dryland(p.x,p.y):0;
    earth=earthBy(p.x,p.y);
    if(layer!=Chips){
     // Seen until it is about a dot: a stone of one metre from 500 m. Each has a distance of its own.
