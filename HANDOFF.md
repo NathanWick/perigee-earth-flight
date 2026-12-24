@@ -12,6 +12,26 @@
 - Phones: a canvas without alpha and with smoothed edges copies only into RGB8, so the pass tries both formats.
 - Tests: `node source/test-enhanced.mjs`.
 
+## Build 331 · rain, soil and rivers as dated layers
+
+- `public/layers.js` keeps what people and storms lay over nature. A row is `{x,y,r,at,ends,...}` in seconds on the atmosphere's clock. Its kind has one pure `state(o,t)`, and `causes(o,from,to)` lists what it brings about with exact dates. A new effect that fades should be a new kind here, not a list with its own timer. It must load right before atmosphere.js, also in tests.
+- The kinds so far are in `atmosphere.js`: `damp` (wet ground, read by ground.h), `wave` (water going down a river, `source/swell.h`) and `spring` (a flood the ground drank, which releases rain clouds).
+- `step` walks the clock in 900 s marks at fixed dates, so watched and skipped time agree. Skips over 60 days play the first 2 and the last 58. Never use the end of a step as the date of an event. The weather around the player (fronts, funnels, standing rain) is only known now, so it still counts only at the end of a skip.
+- `flood::leave` collects what a flood gives a river, and `floodLeaving` hands it over once.
+- `older(v)` turns `showers`, `soils` and `flows` of older saves into rows. New files carry an empty `flows` so that an older build can still open them.
+- Test: `source/test-dated-weather.mjs`.
+
+
+## Fire by date
+
+- In `public/wildfire.js` every cell has a date on which the fire arrives (`due`, then `lit`). `spread` adds what a burning cell gives its eight neighbours, `arrival` solves for the date from the exact sum of that heat (`given`), and `reach(f,until)` lights cells in the order of their dates. No tick, no carried time: a skip calls `reach(f,Infinity)`.
+- When rain changes, `weather` settles the heat so far and works out only the cells that are not burning yet. The wind is read for the date a cell caught. In a skip the rain stays as it was at the start, because the clouds of that time are not known to the fire.
+- Never use `Math.random` or the frame's time in there. `chance(f,c,k)` belongs to the place and the fire's `seed`. Cells inside a scorch circle are surveyed before the edit, or the fire would find less fuel for having been watched.
+- Not saved: a fire that is burning when the page closes is still gone after a reload.
+
+
+
+
 ## Rain on the graphics card (a trial)
 
 - Start, Dev lab, Rain switches between the processor's rain (the default), the same rain on the graphics card, and four times the drops. Compare rain runs all three in turn on one spot for 25 seconds and shows FPS, processor time, graphics time where the browser gives it, and which chip sets the pace. The choice stays on the computer (`perigee.rainTrial`). The comparison rains only in the picture.
@@ -282,6 +302,8 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 
 ## City street things
 
+- The bushes by the houses are things too (`Hedge`, number 9, one per bush). One blow clears one with state 4 and pays the usual kindling through `collectBrush`; vehicles lay them flat. The save entry is the same 237. A new thing needs a number in `What`, a row in `wares` and a line in `stuff`.
+- `solidRay` in `source/solids.h` says how far a straight line gets. Rounds, looks and the sight ask it, so a new solid thing stops them without any code of its own. `softAt` is the same for leaves.
 - In solo worlds, lamps, traffic lights, benches, bins, hydrants, stalls, planters and parked cars break. `public/collapse.js` keeps the hits (never saved) and `forge.smash` writes one edit, `[id,x,y,0-4,237]`: the square metre of the thing, then 0-3 for the way it fell (east, north, west, south) or 4 once its remains are cleared. `forge.shared` stops it in rooms and /world.
 - The engine keeps them in `broken` in `source/metro.h`, at most 12,000 per world. `Mark` tags each thing's boxes while a street scene is built, and `wreck` turns them a quarter turn or squashes them. While `public/metro.js` plays the fall, `metroHold` hides the remains.
 - A thing's address is its square metre, so changing the layout of `curbLine` or the parks leaves saved entries without a thing. They are then ignored.
@@ -361,7 +383,7 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 ## The wind and heat of explosions
 
 - `public/shockwave.js` is the one place an explosion announces itself: `shockwave.add({x,y,r,burst,rate})`. Each of up to eight waves runs out at 343 m/s, pushes for up to 3.5 s and then draws a little air back. `impact()` in `world-events.js` adds one for bombs, meteors and volcanoes. Anything new that blows up needs only that call. Nothing about a wave is saved.
-- `Shock` in `source/storms.h` holds the wind itself, and `weather::gust` adds it to the tornado's. Everything that already felt a tornado through `alpine.gust` or `gust` feels a blast too: people on foot or flying, the ship, animals, rafts, timber and loose things. Vehicles have no wind of their own, so `buggy.blast` shoves each one as the front passes it.
+- `Shock` in `source/storms.h` holds the wind itself. `source/flows.h` adds it to that of tornadoes and haboobs, and `alpine.flow` hands it to everybody: people on foot or flying, the ship, animals, vehicles, boats, timber and loose things. See docs/things.md, "Flows". Do not write a push for one kind of storm or one kind of body.
 - `shockPeak` and `shockPush` are written three times: in storms.h, in shockwave.js and in `blastLean` in `alpine.js`. Change them together. `test-shockwave.mjs` compares them.
 - Trees lean by `weather::shockLean(x,y)`, in radians east and north. With WebGL the surface shader bends them (`blastLean`, `bent`), using the height codes that `Rooted` in earth.cpp writes into the alpha of retained trees. Without it `walkTrees::paint` tips the near models and `Swayed` the others. A retained picture stays valid until `weather::swaying()`.
 - `snapStep` in `camp.js` fells up to 12 trees within 75 m of the player when the front passes 48 m/s. They go through `fellWhole`, the same saved entry as a tree a tornado brings down, solo only.
@@ -555,7 +577,7 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 
 - `GET /api/version` returns the live build and its newest changelog title, read from the newest `data-release` entry in the shell (`worker/release.js`). Every release needs its own entry at the top of What’s new; `source/test-game-update.mjs` fails when a file is stamped newer than that entry. No database. `public/game-update.js` asks every five minutes while the page is visible, shows `#updateNotice` during play at most once an hour, and keeps `#updateButton` in the main menu until the refresh. It never reloads by itself. Call `gameUpdate.refresh()` for any other refresh.
 - `worlds.settle()` saves on this device, stops later writes, then `account.finish()` waits for the online copy. An upload cut off by a reload could still land, and the next start would then treat this device's save as an older rival and keep a spare. Solo waits at most 8 s for the network. Guests in `/world`, invited rooms and temporary worlds get a warning and a second press. Run `node source/test-game-update.mjs`.
-- `public/fix-desk.js` is the owner's fix request screen: Tell Claude on the quick wheel, a row in the main menu and F7. The controls stay hidden until the computer is linked under Dev lab. `picture()` composites the canvases in the frame it draws, and `describe()` adds the spot, view, build and recent script errors. Speech uses the browser's own recognition. Picking Tell Claude on the quick wheel calls `talk()`, which keeps the wheel up, shows the words in `#fixVoice` and never sends by itself: only the player sends or cancels it. `hear()` drives the microphone sign from the browser's own `audiostart`, `speechstart` and `end` events, restarts every session the browser ends, and waits up to 3 seconds for the last words before a note is sent. While `fixDesk.talking` is set, controller.js gives it every button and flight.js mutes the game. A blocked microphone, a failed send or anything that closes the wheel keeps the words as `draft`, and the next `talk()` or `open()` carries on from them. Run `node source/test-voice-notes.mjs`.
+- `public/fix-desk.js` is the owner's fix request screen: Tell Claude on the quick wheel, a row in the main menu and F7. The controls stay hidden until the computer is linked under Dev lab. `picture()` composites the canvases in the frame it draws, and `describe()` adds the spot, view, build and recent script errors. Speech uses the browser's own recognition. Picking Tell Claude on the quick wheel calls `talk()`, which keeps the wheel up, shows the words in `#fixVoice` and never sends by itself: only the player sends or cancels it. `hear()` drives the microphone sign from the browser's own `audiostart`, `speechstart` and `end` events, and waits up to 3 seconds for the last words before a note is sent, with the wheel already closed. In Chrome it opens the microphone itself and runs a chain of short sessions on it, changing in a pause: one session past about 35 seconds stalls for seconds and drops sentences. Older browsers and Safari get one session at a time. `openMic()` prefers a plugged-in PlayStation controller's microphone while a controller is in use, and goes back to the computer's if that one is silent. Keep per-word work out of `heard`: words arrive up to 25 times a second, so `redraw` draws once a frame. While `fixDesk.talking` is set, controller.js gives it every button and flight.js mutes the game. A blocked microphone, a failed send or anything that closes the wheel keeps the words as `draft`, and the next `talk()` or `open()` carries on from them. Run `node source/test-voice-notes.mjs` and, against a running game, `node source/test-voice-notes-play.mjs`.
 - `worker/fixes.js` serves `/api/fix`. It stores requests in the `fix_` tables (`drizzle/0004_fix_requests.sql`, created on first use), then posts each note to the scheduled task address in `CLAUDE_FIRE_URL`. A failed delivery is retried from the game's own polling, at most once a minute. The secrets `CLAUDE_FIRE_TOKEN` and `FIX_PASSWORD` live in Cloudflare. Without both, or with a password under 12 characters, the endpoint answers 503.
 - Each request has its own key, an HMAC of its id. The link in a delivered note reads that request, and `{"action":"answer","id","key","state","text"}` replies to it. States are `working`, `question`, `live` and `closed`. Never put a link in a commit, pull request or issue. Run `node source/test-fixes.mjs`.
 

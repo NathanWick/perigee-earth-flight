@@ -2,6 +2,7 @@
 // in m³ of liquid equivalent in a representative headwater catchment.
 // Aerosol is counted separately in kg. No particle history is retained.
 globalThis.atmosphere=(()=>{
+ const {layers}=globalThis
  const key='perigee.atmosphere.v1',R=6371000,rad=Math.PI/180,home=33.31*rad,west=-111.7462*rad
  const east=R*Math.cos(home),turn=2*Math.PI*east,left=(-Math.PI-west)*east,pole=Math.PI/2
  const sat=v=>Math.max(0,Math.min(1,v)),wrap=x=>x-turn*Math.floor((x-left)/turn)
@@ -9,7 +10,43 @@ globalThis.atmosphere=(()=>{
  const span=x=>x-turn*Math.round(x/turn),local=q=>[(q.lon-west)*east,(q.lat-home)*R]
  const kinds=['ocean','front','tornado','smoke','ash','fallout']
  const total=()=>({evaporated:0,entrained:0,rain:0,snow:0,melt:0,river:0,soil:0,sea:0,dissipated:0,emitted:0,dispersed:0,washed:0,ended:0})
- const fresh=()=>({v:1,time:0,serial:0,clouds:[],deposits:[],settled:0,caps:[],flows:[],totals:total(),ocean:-1,coast:-1,front:-1,forecast:0})
+ const fresh=()=>({v:1,time:0,serial:0,clouds:[],deposits:[],settled:0,caps:[],totals:total(),ocean:-1,coast:-1,front:-1,forecast:0})
+ // Three layers that rain and floods lay over nature (layers.js).
+ // Damp: how wet the ground was left. Its soil and warmth set `lasts`.
+ const dries=8,showerLimit=256
+ layers.define('damp',{limit:showerLimit,weigh:(o,t)=>o.wet*Math.exp(-Math.max(0,t-o.at)/o.lasts),
+  state:(o,t)=>[o.x,o.y,o.r,o.wet,Math.max(0,t-o.at)]})
+ // Wave: water on its way down a river. swell.h follows it from the inlet.
+ const waveLimit=48,waveTop=.32,waveTravel=300
+ const waveLasts=o=>Math.min(1500,240*Math.max(1,3*o.amount/(Math.PI*o.r*o.r)/waveTop))
+ layers.define('wave',{limit:waveLimit,weigh:(o,t)=>o.amount*(o.ends-t),state:(o,t)=>[o.x,o.y,o.r,o.amount,t-o.at]})
+ function wave(x,y,r,amount,at){
+  const o={x,y,r,amount,at}
+  o.ends=at+waveLasts(o)+1.36*waveTravel
+  return o
+ }
+ // Spring: a flood that the ground drank. It dries out by the clock, sooner in
+ // warm air, and its vapour gathers into rain clouds of `cloud` m³ over the
+ // place that was flooded. `up` is vapour that already hung there at the start.
+ const breathe=1200,cloudful=60,nearlyAll=.97
+ layers.define('spring',{limit:24,weigh:(o,t)=>remaining(o,t),
+  state:(o,t)=>({x:o.x,y:o.y,water:o.amount*Math.exp(-(t-o.at)/o.pace),vapour:o.up-o.amount*Math.expm1(-(t-o.at)/o.pace)-o.cloud*formed(o,t)}),
+  causes(o,from,to){
+   const out=[]
+   for(let k=1;k<=o.clouds;k++){const at=cloudAt(o,k);if(at>from&&at<=to)out.push({at,x:o.x,y:o.y,r:o.r,mass:o.cloud})}
+   return out
+  }})
+ const cloudAt=(o,k)=>o.at+Math.max(1,-o.pace*Math.log1p(-Math.max(0,k*o.cloud-o.up)/o.amount))
+ const formed=(o,t)=>{let k=0;while(k<o.clouds&&cloudAt(o,k+1)<=t)k++;return k}
+ const remaining=(o,t)=>o.amount+o.up-o.cloud*formed(o,t)
+ function spring(x,y,water,up,pace,at){
+  const amount=Math.max(1e-6,water),cloud=Math.max(cloudful,(amount+up)/12)
+  const o={x,y,amount,up,pace,cloud,at,clouds:Math.floor((up+nearlyAll*amount)/cloud)}
+  o.r=1400+90*Math.sqrt(cloud)
+  // Too little for a cloud waits a while for more, and is then forgotten.
+  o.ends=Math.max(at+4*pace,o.clouds?cloudAt(o,o.clouds)+1:0)
+  return o
+ }
  const shared=()=>typeof room!=='undefined'&&room
  const clock=()=>typeof skyTime!=='undefined'?skyTime.utc:Date.UTC(2020,0,1)
  const here=()=>typeof alpine!=='undefined'?alpine.hydro?.():null
@@ -19,20 +56,30 @@ globalThis.atmosphere=(()=>{
   const positive=n=>Number.isFinite(n)&&n>=0&&n<1e16
   return v?.v===1&&positive(v.settled??0)&&inRange(v.deposits??[],64)&&
    (v.deposits??[]).every(c=>positive(c.at)&&positive(c.r)&&c.r<=2000&&positive(c.opacity))&&positive(v.time)&&positive(v.serial)&&Object.keys(total()).every(k=>positive(v.totals?.[k]))&&
-   ['ocean','coast','front','forecast'].every(k=>Number.isFinite(v[k]))&&inRange(v.clouds,48)&&inRange(v.caps,64)&&inRange(v.flows,16)&&
+   ['ocean','coast','front','forecast'].every(k=>Number.isFinite(v[k]))&&inRange(v.clouds,48)&&inRange(v.caps,64)&&
+   (v.layers===undefined||typeof v.layers==='object'&&!!v.layers)&&
    v.clouds.every(c=>kinds.includes(c.kind)&&Number.isFinite(c.start)&&['id','life','power','r0','z0','age','water','dust','mass','released','yield'].every(k=>positive(c[k]))&&
     ['x0','y0','vx','vy','z','r'].every(k=>Number.isFinite(c[k]))&&c.life>0&&c.life<86400&&c.age<c.life&&Number.isInteger(c.released)&&c.released<=3&&
     (c.loft===undefined||Number.isSafeInteger(c.loft)&&c.loft>0&&c.water===0)&&positive(c.liftedKg??0))&&
-   v.caps.every(c=>[c.amount,c.r,c.z,c.at].every(Number.isFinite)&&c.amount>0&&c.r>0&&c.r<=2000)&&
-   v.flows.every(c=>[c.amount,c.r,c.start].every(Number.isFinite)&&c.amount>0&&c.r>0&&c.r<=2000)
+   v.caps.every(c=>[c.amount,c.r,c.z,c.at].every(Number.isFinite)&&c.amount>0&&c.r>0&&c.r<=2000)
  }
- let a=fresh(),dirty=false,savedAt=0,lastTime=null,loaded=false,visible=0,published=null,ashNext=0
+ let book=layers.book(),a=fresh(),dirty=false,savedAt=0,lastTime=null,loaded=false,visible=0,published=null,ashNext=0
  function load(){
   if(loaded)return
   loaded=true
-  try{const old=JSON.parse(store()?.getItem(key));if(valid(old)){a={deposits:[],settled:0,...old};savedAt=a.time;shorten()
-   a.showers=(Array.isArray(a.showers)?a.showers:[]).filter(c=>c&&[c.x,c.y,c.r,c.wet,c.at,c.lasts].every(Number.isFinite)&&Math.abs(c.x)<3e7&&Math.abs(c.y)<16e6&&c.r>0&&c.wet>0&&c.wet<=1&&c.lasts>0).slice(0,48)
+  try{const old=JSON.parse(store()?.getItem(key));if(valid(old)){a={deposits:[],settled:0,...old};savedAt=a.time
+   book=layers.book(a.layers);if(!a.layers)older(a)
+   delete a.layers;delete a.flows;shorten()
   }}catch{}
+ }
+ // Worlds from before the layers kept wet ground, soaked-up floods and river
+ // rises in three lists of their own. Each becomes the row it always was.
+ function older(v){
+  const rows=q=>Array.isArray(q)?q:Object.values(q||{})
+  for(const c of rows(v.showers))if(c?.wet>0&&c.wet<=1&&c.lasts>0)book.add('damp',{x:c.x,y:c.y,r:c.r,wet:c.wet,lasts:c.lasts,at:c.at,ends:c.at+dries*c.lasts})
+  for(const c of rows(v.soils))if(c?.water+c?.vapour>0)book.add('spring',spring(c.x,c.y,c.water,c.vapour,breathe,v.time))
+  for(const c of rows(v.flows))if(c?.amount>0)book.add('wave',wave(c.x,c.y,c.r,c.amount,c.start))
+  delete v.showers;delete v.soils;delete v.flows;dirty=true
  }
  // Seconds on the world clock, so a faster clock clears the sky sooner.
  // The aftermath of an event stays for 10 to 30 minutes: ten for a small
@@ -63,7 +110,8 @@ globalThis.atmosphere=(()=>{
  }
  function save(){
   if(!dirty||shared()||globalThis.fieldSession)return
-  try{store()?.setItem(key,JSON.stringify(a));dirty=false;savedAt=a.time}catch{}
+  // An older build, should one open this world again, looks for `flows`.
+  try{store()?.setItem(key,JSON.stringify({...a,flows:[],layers:book}));dirty=false;savedAt=a.time}catch{}
  }
  // Integrated zonal and meridional flow of the cloud atlas. Keeping the
  // displacement bounded preserves sub-metre precision in the shader even
@@ -223,38 +271,43 @@ globalThis.atmosphere=(()=>{
  function thermal(x,y,z,utc){
   return globalThis.worldClimate?.at(x,y,z,.7,utc).temperature??(24-.0065*z-32*Math.sin(home+y/R)**2)
  }
- // A finite runoff volume joins a surveyed river. The stage response is
- // transient. Keep cumulative discharge after the crest leaves the site.
- const transit=240
+ // How wet earlier rain left a place, at that date.
+ function wetness(x,y,t){
+  let dry=1
+  for(const o of book.list('damp')){
+   const d=Math.hypot(span(o.x-x),o.y-y)
+   if(d<o.r&&t<o.ends)dry*=1-sat(o.wet*smooth(o.r,.5*o.r,d)*Math.exp(-Math.max(0,t-o.at)/o.lasts))
+  }
+  return 1-dry
+ }
+ // Water that reaches a river travels down it as a wave. What enters at one
+ // place within moments is one wave, and a millimetre is none.
+ function flood(m,x,y,amount,t,share){
+  if(!m.weatherOutlet)return 0
+  const [u,v,bank]=new Float32Array(m.memory.buffer,m.weatherOutlet(x,y),3)
+  if(!(bank>0))return 0
+  const q=share*amount,r=Math.min(98,17+1.6*bank)
+  const c=book.list('wave').find(c=>Math.abs(t-c.at)<100&&Math.hypot(span(c.x-u),c.y-v)<c.r)
+  if(c)Object.assign(c,wave(c.x,c.y,c.r,c.amount+q,c.at))
+  else if(3*q/(Math.PI*r*r)>.001)book.add('wave',wave(u,v,r,q,t))
+  return q
+ }
+ // Ground that is already full takes less, so more runs off.
  function runoff(m,x,y,amount,t){
   if(m.soilAt(x,y)<.12){a.totals.sea+=amount;return}
-  if(m.weatherOutlet){
-   const [u,v,bank]=new Float32Array(m.memory.buffer,m.weatherOutlet(x,y),3)
-   if(bank>0){
-    const q=.67*amount
-    a.totals.river+=q;amount-=q
-    if(t+transit>a.time){
-     if(a.flows.length===16)a.flows.shift()
-     a.flows.push({x:u,y:v,r:Math.min(98,17+1.6*bank),amount:q,start:t})
-    }
-   }
-  }
-  a.totals.soil+=amount
+  const q=flood(m,x,y,amount,t,.67+.15*wetness(x,y,t))
+  a.totals.river+=q;a.totals.soil+=amount-q
  }
- // What rain leaves in the ground. Each wet place keeps one row: how wet it
- // was at a moment. The engine works out what is left by soil and warmth.
- const showerLimit=48
+ // What rain leaves in the ground: one row for each wet place.
  function soak(m,x,y,r,wet,at){
   if(!m.publishShowers||!(wet>.002))return
-  const list=a.showers??=[]
-  const left=c=>c.wet*Math.exp(-Math.max(0,at-c.at)/(c.lasts||129600))
-  let c=list.find(c=>Math.hypot(span(c.x-x),c.y-y)<.3*c.r&&r<2*c.r&&c.r<2*r)
-  if(c)c.wet=left(c)
-  else{
-   if(list.length>=showerLimit)list.splice(list.reduce((b,c,i)=>left(c)<left(list[b])?i:b,0),1)
-   list.push(c={x,y,r,wet:0,at,lasts:m.soilLasts(x,y)})
+  const c=book.list('damp').find(c=>Math.hypot(span(c.x-x),c.y-y)<.3*c.r&&r<2*c.r&&c.r<2*r)
+  if(!c){
+   const lasts=m.soilLasts(x,y)
+   book.add('damp',{x,y,r,wet:sat(wet),lasts,at,ends:at+dries*lasts});return
   }
-  c.wet=1-(1-c.wet)*(1-sat(wet));c.at=Math.max(at,c.at)
+  const left=c.wet*Math.exp(-Math.max(0,at-c.at)/c.lasts)
+  c.wet=1-(1-left)*(1-sat(wet));c.at=Math.max(at,c.at);c.ends=c.at+dries*c.lasts
  }
  function fall(m,c,n,t,utc){
   const {x,y}=position(c,t),mass=Math.min(c.water,c.mass*c.yield*[.25,.5,.25][n])
@@ -318,7 +371,7 @@ globalThis.atmosphere=(()=>{
    if(melt>0){
     b.amount-=melt;a.totals.melt+=melt
     if(b.buried)for(const token of Object.keys(b.buried))b.buried[token]=Math.min(b.buried[token],b.amount)
-    runoff(m,b.x,b.y,melt,days>2?end-86400:end)
+    runoff(m,b.x,b.y,melt,end)
    }
    return b.amount>0
   })
@@ -326,20 +379,20 @@ globalThis.atmosphere=(()=>{
  function publish(m){
   if(!m?.publishWeather)return
   if(m.publishShowers){
-   const list=a.showers=(a.showers||[]).filter(c=>a.time-c.at<8*c.lasts)
+   const list=book.at('damp',a.time)
    const rows=new Float32Array(m.memory.buffer,m.showerPort(),5*showerLimit)
-   list.forEach((c,i)=>rows.set([c.x,c.y,c.r,c.wet,Math.max(0,a.time-c.at)],5*i))
+   list.forEach((c,i)=>rows.set(c,5*i))
    m.publishShowers(list.length)
   }
   published=m
   const snow=new Float32Array(m.memory.buffer,m.snowPort(),256)
   a.caps.forEach((c,i)=>snow.set([c.x,c.y,c.r,c.amount*21/(Math.PI*c.r*c.r)],4*i))
-  const flow=new Float32Array(m.memory.buffer,m.riverRainPort(),64)
-  a.flows.forEach((c,i)=>{
-   const f=sat((a.time-c.start)/transit)
-   flow.set([c.x,c.y,c.r,Math.min(.32,3*c.amount/(Math.PI*c.r*c.r))*4*f*(1-f)],4*i)
-  })
-  m.publishWeather(a.caps.length,a.flows.length)
+  m.publishWeather(a.caps.length)
+  if(m.publishWaves){
+   const list=book.at('wave',a.time),rows=new Float32Array(m.memory.buffer,m.wavePort(),5*waveLimit)
+   list.forEach((c,i)=>rows.set(c,5*i))
+   m.publishWaves(list.length)
+  }
   // New ash redraws the ground out to the horizon. While a plume is still
   // falling, lay it down in a few batches, and the rest when it has cleared.
   const real=typeof performance==='undefined'?0:performance.now()
@@ -371,14 +424,15 @@ globalThis.atmosphere=(()=>{
  }
  // Use a low-discrepancy series of global evaporation samples. The air
  // crossing the coastline gets a separate local sample. No camera position
- // enters the source calculation. A long skip reconstructs only live banks.
- function sources(m,q,start,end){
+ // enters the source calculation. Only the end of a skip knows the weather
+ // where the player is, so fronts and funnels wait for that.
+ function sources(m,q,start,end,utc,ending){
   if(typeof skyRules!=='undefined'&&skyRules.calm)return
   const last=Math.floor(end/900)
   for(let i=a.ocean<0?last-17:Math.max(a.ocean+1,last-17);i<=last;i++){
    const n=i+18,x=left+turn*((n*.618033989+.17)%1),y=R*(Math.asin(1.85*((n*.41421356+.31)%1)-.925)-home)
    const soil=m.soilAt(x,y)
-   if(soil>.075||thermal(x,y,0,clock())< -2)continue
+   if(soil>.075||thermal(x,y,0,utc)< -2)continue
    const [u,v]=wind(x,y,i*900)
    const shore=m.soilAt(wrap(x+6500*u),y+6500*v)>.35
    emit('ocean',x,y,0,shore?172000:93000,shore?5:2,null,i*900)
@@ -391,10 +445,11 @@ globalThis.atmosphere=(()=>{
    const [u,v]=wind(x,y)
    for(const d of [0,500,1800,4000]){
     const px=wrap(x-u*d),py=y-v*d
-    if(m.soilAt(px,py)>.075||thermal(px,py,0,clock())< -2)continue
+    if(m.soilAt(px,py)>.075||thermal(px,py,0,utc)< -2)continue
     emit('ocean',px,py,0,45000,4,null,Math.max(start,slot*1800));break
    }
   }
+  if(!ending)return
   const kind=typeof stormKind==='function'?stormKind(q):q.climate
   const grade=typeof stormLevel==='function'?stormLevel(q,kind):3
   const forecast=kind===6&&!q.eventStorm?6:[3,4,7].includes(kind)&&(q.climate||q.frontalRain>.1)?kind:0
@@ -408,45 +463,60 @@ globalThis.atmosphere=(()=>{
   }
   a.forecast=forecast
  }
- // Water that a flood lost to the ground comes back as weather. The ground is
- // one store for each eighth of the globe, never a list of puddles. It dries
- // out by the clock, sooner in warm air, and its vapour gathers into a rain
- // cloud over the place that was flooded. What is too little for a cloud
- // stays in the store.
- const breathe=1200,cloudful=60
+ // Floods hand over what they lose in batches: to the ground, which becomes a
+ // spring, and to rivers, which becomes a wave. Exact books are not needed.
+ const seepBatch=300,spillBatch=120
  let puddle=null
- function soil(m,q,start,end,utc){
-  if(!m.floodAbsorbed)return
-  const drunk=m.floodAbsorbed(),at=m.floodSoaking?.()
-  if(at){
-   const v=new Float64Array(m.memory.buffer,at,4)
-   if(v[0]>0)puddle=[v[2],v[3]]
-  }
-  // A world opened from an older save starts from what is there now.
-  const gained=Math.max(0,drunk-(a.drunk??drunk))
-  if(a.drunk!==drunk){a.drunk=drunk;dirty=true}
-  if(gained>0){
-   const [x,y]=puddle||(q&&Number.isFinite(q.lon)?local(q):[0,0])
-   const id=(y<0?4:0)+Math.max(0,Math.min(3,Math.floor(4*(wrap(x)-left)/turn))),store=(a.soils??={})[id]??={water:0,vapour:0,x,y}
-   const w=gained/(store.water+gained)
-   store.x=wrap(store.x+span(x-store.x)*w);store.y+=(y-store.y)*w;store.water+=gained
-  }
-  for(const store of Object.values(a.soils||{})){
-   if(store.water>1e-3){
-    const warm=Math.max(.05,Math.min(2,(thermal(store.x,store.y,m.terrainLevel(store.x,store.y),utc)+4)/24))
-    const up=-store.water*Math.expm1(-(end-start)*warm/breathe)
-    store.water-=up;store.vapour+=up;dirty=true
+ function collect(k,x,y,water,at){
+  const c=a[k]??={x,y,water:0,at},w=water/(c.water+water)
+  c.x=wrap(c.x+span(x-c.x)*w);c.y+=(y-c.y)*w;c.water+=water
+ }
+ function drink(m,q,start){
+  if(m.floodAbsorbed){
+   const drunk=m.floodAbsorbed(),at=m.floodSoaking?.()
+   if(at){
+    const v=new Float64Array(m.memory.buffer,at,4)
+    if(v[0]>0)puddle=[v[2],v[3]]
    }
-   if(store.vapour<cloudful||typeof skyRules!=='undefined'&&skyRules.calm)continue
-   const mass=Math.min(store.vapour,500)
-   const id=emit('ocean',store.x,store.y,m.terrainLevel(store.x,store.y),1400+90*Math.sqrt(mass),3,'soil',end)
-   const c=a.clouds.find(c=>c.id===id)
-   if(!c)continue
-   store.vapour-=mass
-   a.totals.evaporated+=mass-c.mass
-   Object.assign(c,{family:'Rain cloud',mass,water:mass,life:2400,yield:.87})
-   Object.assign(c,position(c,end))
+   // A world opened from an older save starts from what is there now.
+   const gained=Math.max(0,drunk-(a.drunk??drunk))
+   if(a.drunk!==drunk){a.drunk=drunk;dirty=true}
+   if(gained>0){
+    const [x,y]=puddle||(q&&Number.isFinite(q.lon)?local(q):[0,0])
+    // Two floods far apart are two springs.
+    if(a.seep&&Math.hypot(span(a.seep.x-x),a.seep.y-y)>3000)seep(m,start,clock())
+    collect('seep',x,y,gained,start)
+   }
   }
+  const out=m.floodLeaving?.()
+  if(out){
+   const [water,x,y]=new Float64Array(m.memory.buffer,out,3)
+   if(water>0)collect('spill',x,y,water,start)
+  }
+ }
+ function seep(m,t,utc){
+  const {x,y,water}=a.seep;delete a.seep
+  const warm=Math.max(.05,Math.min(2,(thermal(x,y,m.terrainLevel(x,y),utc)+4)/24)),pace=breathe/warm
+  const list=book.list('spring'),c=list.find(c=>Math.hypot(span(c.x-x),c.y-y)<3000)
+  if(!c){book.add('spring',spring(x,y,water,0,pace,t));return}
+  const old=layers.kinds.get('spring').state(c,t)
+  list.splice(list.indexOf(c),1)
+  book.add('spring',spring(c.x,c.y,old.water+water,Math.max(0,old.vapour),pace,t))
+ }
+ function batches(m,t,utc){
+  if(a.seep&&t-a.seep.at>=seepBatch)seep(m,t,utc)
+  if(a.spill&&t-a.spill.at>=spillBatch){
+   const {x,y,water,at}=a.spill;delete a.spill
+   if(m.soilAt(x,y)>=.12)flood(m,x,y,water,at,1)
+  }
+ }
+ function rise({at,x,y,r,mass},m){
+  if(typeof skyRules!=='undefined'&&skyRules.calm)return
+  const id=emit('ocean',x,y,m.terrainLevel(x,y),r,3,'soil',at),c=a.clouds.find(c=>c.id===id)
+  if(!c)return
+  a.totals.evaporated+=mass-c.mass
+  Object.assign(c,{family:'Rain cloud',mass,water:mass,life:2400,yield:.87})
+  Object.assign(c,position(c,at))
  }
  // Sample the plume along its trajectory at fixed world times, even
  // across a calendar jump. Retain only the latest 64 ground patches.
@@ -464,38 +534,58 @@ globalThis.atmosphere=(()=>{
    a.deposits.push({x,y,r:Math.min(2000,r),at,opacity:sat(kg/52)})
   }
  }
+ // The world clock is walked in quarter hours that begin at fixed dates, so a
+ // skipped month and a watched month meet the same clouds. A longer skip plays
+ // out what was under way, then the last weeks, which are all that still show.
+ const mark=900,playOut=2*86400,recent=58*86400
  function step(dt,q,m=here()){
   if(!(dt>0&&Number.isFinite(dt))||globalThis.groundId||shared()||globalThis.eventWatch?.held('clouds')||!m?.soilAt)return
   load()
-  const start=a.time,end=a.time+=dt,utc=clock()
+  const start=a.time,end=start+dt,utc=clock(),skip=dt>playOut+recent
   lastTime=q?.time
-  a.flows=a.flows.filter(c=>end-c.start<transit)
-  sources(m,q,start,end)
-  soil(m,q,start,end,utc)
+  drink(m,q,start)
+  // An explosion nearby blows smoke aside, and there it stays.
+  if(globalThis.shockwave?.active)for(const c of a.clouds)if(dry(c.kind)&&!c.loft){
+   const [e,n]=globalThis.shockwave.sweep(c.x,c.y,Math.max(0,c.z-c.z0),dt)
+   if(e||n){c.x0=wrap(c.x0+e);c.y0+=n}
+  }
+  for(let t=start;t<end;){
+   const next=skip&&t>=start+playOut&&t<end-recent?end-recent:Math.min(end,(Math.floor(t/mark)+1)*mark)
+   advance(m,q,t,next,utc-(end-next)*1000,next===end)
+   t=next
+  }
   // The rain the player stands in. A jump of the clock says nothing about
   // the weather in between.
   if(q&&q.rain>.1&&!q.body&&!q.trip&&!q.eventStorm&&Number.isFinite(q.lon)&&Number.isFinite(q.lat)){
    const [x,y]=local(q)
    if(thermal(x,y,m.terrainLevel(x,y),utc)>0)soak(m,x,y,2500,-.95*q.rain*Math.expm1(-Math.min(900,dt)/600),end)
   }
+  publish(m)
+  dirty=true
+  if(end-savedAt>=Math.max(45,dt*30))save()
+ }
+ function advance(m,q,start,end,utc,ending){
+  a.time=end
+  sources(m,q,start,end,utc,ending)
+  batches(m,end,utc)
+  for(const c of book.causes(start,end))rise(c,m)
+  // Rain falls in the order of its dates, whichever cloud it comes from.
+  const falls=[]
   for(const c of a.clouds){
-   // An explosion nearby blows smoke aside, and there it stays.
-   if(globalThis.shockwave?.active&&dry(c.kind)&&!c.loft){
-    const [e,n]=globalThis.shockwave.sweep(c.x,c.y,Math.max(0,c.z-c.z0),dt)
-    if(e||n){c.x0=wrap(c.x0+e);c.y0+=n}
-   }
    settle(c,end)
    Object.assign(c,position(c,end))
-   if(c.water)while(c.released<3){
+   if(c.water)for(;c.released<3;c.released++){
     const t=c.start+[.22,.46,.7][c.released]*c.life
     if(t>end)break
-    fall(m,c,c.released++,t,utc-(end-t)*1000)
+    falls.push([t,c,c.released])
    }
   }
+  falls.sort((p,q)=>p[0]-q[0])
+  for(const [t,c,n] of falls)fall(m,c,n,t,utc-(end-t)*1000)
   for(let i=a.clouds.length-1;i>=0;i--){
    const c=a.clouds[i]
    if(c.dust>0){
-    const washed=-c.dust*Math.expm1(-dt*rain(c.x,c.y)/130)
+    const washed=-c.dust*Math.expm1(-(end-start)*rain(c.x,c.y)/130)
     a.totals.washed+=washed;c.dust-=washed
    }
    // When rain has scrubbed a dry plume below the opacity cutoff,
@@ -503,9 +593,10 @@ globalThis.atmosphere=(()=>{
    if(c.age>=c.life||!c.water&&c.dust<.09*c.power||end-leaving.get(c.id)>=leaveTime)release(c)
   }
   a.deposits=a.deposits.filter(c=>end-c.at<604800)
-  thaw(m,end,utc);publish(m)
-  dirty=true
-  if(end-savedAt>=Math.max(45,dt*30))save()
+  // Snow melts by the full hour, so it does not matter who is looking.
+  const hour=Math.floor(end/3600)*3600
+  if(hour>start)thaw(m,hour,utc-(end-hour)*1000)
+  book.prune(end)
  }
 
  // Interpolate within a batched calendar tick. The survey camera can
@@ -806,14 +897,16 @@ globalThis.atmosphere=(()=>{
    const age=a.time-c.start,old=times?.get(name)
    times?.set(name,{gone:Math.max(age,old?.gone||0),left:Math.max(c.life-age,old?.left||0)})
   }
-  if(a.flows.length)labels.push('Runoff')
+  if(running().length)labels.push('Runoff')
  }
+ // Rivers that are still taking in runoff. The wave itself goes on downstream.
+ function running(){return book.list('wave').filter(o=>a.time>=o.at&&a.time-o.at<waveLasts(o)).map(o=>({x:o.x,y:o.y,r:o.r,start:o.at,left:o.at+waveLasts(o)-a.time}))}
  return {appendActivity,get active(){return a.clouds.length},
   get timing(){
    const list=a.clouds.filter(c=>c.kind!=='ocean'&&c.kind!=='front'&&c.start<=a.time)
    return list.length?{gone:Math.max(...list.map(c=>a.time-c.start)),left:Math.max(...list.map(c=>c.life-a.time+c.start))}:null
   },
   // Sea clouds are the everyday sky. Only these come from an event.
-  get drifting(){return a.clouds.filter(c=>c.kind!=='ocean'&&c.kind!=='front').length},get runoffSites(){return a.flows},get aimed(){return aimed},impactSnow,emit,burn,cancel,entrain,sweep,step,wind,rain,snow,layer,offset,geographic,airborne,lens,cloudTime,time:now,save,valid,
-  state(){load();return {...a,visible}}}
+  get drifting(){return a.clouds.filter(c=>c.kind!=='ocean'&&c.kind!=='front').length},get runoffSites(){return running()},get aimed(){return aimed},impactSnow,emit,burn,cancel,entrain,sweep,step,wind,rain,snow,layer,offset,geographic,airborne,lens,cloudTime,time:now,save,valid,
+  state(){load();return {...a,layers:JSON.parse(JSON.stringify(book)),visible}}}
 })()

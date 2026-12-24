@@ -636,11 +636,14 @@ globalThis.routines=(()=>{
  }
  // Anything loud makes the cars in earshot hurry on.
  function hear(x,y,reach){for(const c of nearCars)if(Math.hypot(c.x-x,c.y-y)<reach){c.alarm=6;waking(c.routine,'noise')}}
- // A blast throws whatever stands inside it.
- function blast(){
+ // Wind and floods throw whatever they can move, a few times a second.
+ let blown=0
+ function blow(now){
+  if(!alpine.airMoving||now-blown<.25&&now>=blown)return
+  blown=now
   for(const o of bodies()){
-   const w=shockwave.crossed(o.x,o.y)
-   if(w)o.strike(w.nx,w.ny,Math.min(13*o.mass,1.3*w.wind*w.wind*w.time),o.x,o.y)
+   const go=alpine.flow(o.x,o.y,o.z,{mass:o.mass,grip:1,dry:true})?.go,hard=go?Math.hypot(go[0],go[1]):0
+   if(hard>.5)o.strike(go[0]/hard,go[1]/hard,Math.min(3,hard*.5)*o.mass,o.x,o.y)
   }
  }
  // -------------------------------------------------------------- the frame
@@ -652,6 +655,7 @@ globalThis.routines=(()=>{
   const shared=typeof room!=='undefined'&&!!room||!!globalThis.groundId||(q.body||0)!==0||q.h>1200
   const dt=player===s?limit(s.time-stamp,0,.1):0;player=s;stamp=s.time
   if(!step(m,globalThis.metro,x,y,HOME_LON,shared)){driving.length=0;return}
+  blow(s.time)
   traffic(x,y,(a,b)=>m.terrainLevel(a,b),dt,company)
   if(m.metroTraffic){
    const near=driving.length>48?[...driving].sort((a,b)=>a.far-b.far).slice(0,48):driving,f=new Float32Array(m.memory.buffer,m.metroTraffic(),1+7*48)
@@ -694,7 +698,7 @@ globalThis.routines=(()=>{
  }
  const label=c=>'Self-driving '+motorcar.styles[c.style]
  const purpose=c=>{const s=state[c.routine]||{},w=awake.get(c.routine);return wrecked(c)?'Broken down':s.why==='garage'?'Going back to the garage':'Taking '+(s.load||'somebody')+(s.arrive?' · there by '+hour(s.arrive+(w?.late||0)):'')}
- return {at,frame,step,crowd,follow,traffic,bodies,hull:c=>nearCars.includes(c)?outline(c):null,aimed,pierce,hear,blast,wants,when,lamp:across=>rate()>20?across?2:0:lamp(clock,across),label,purpose,hour,wrecked,find:id=>byId.get(id),awake,people,cars,
+ return {at,frame,step,crowd,follow,traffic,bodies,hull:c=>nearCars.includes(c)?outline(c):null,aimed,pierce,hear,wants,when,lamp:across=>rate()>20?across?2:0:lamp(clock,across),label,purpose,hour,wrecked,find:id=>byId.get(id),awake,people,cars,
   get driving(){return driving},get close(){return nearCars},get clock(){return clock},get ready(){return ready},
   get stats(){return {...stats,awake:awake.size,moving:legs.reduce((n,q,i)=>n+(q&&clock<until[i]?1:0),0),people:listed.length,cars:driving.length}}}
 })()
