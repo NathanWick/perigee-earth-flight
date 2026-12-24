@@ -13,6 +13,7 @@ Nathan's rule: a rock, an animal, a person, a tree, a vehicle and a Titan are th
 - `things.mass(kind, o)` is the only place that knows a weight. Do not estimate one from a size elsewhere.
 - The facts are read from their owner when asked. Do not store them here, and do not add them to a save.
 - Thousands of animals and trees stay in the engine and answer through this file.
+- `things.strike(o, nx, ny, speed, kg)` lets something loose hit an outline. Both share the blow by weight, and a hard one knocks a person or an animal down through `trail.knock`. Loose vehicle parts use it. Vehicles use the same two limits in traffic.js.
 - `push` needs no mind. Return how far the thing really moved.
 
-Still to move over: Titans, buildings and tools (facts), loose parts and boulders (outlines), and people's own list of wishes. Run `node source/test-things.mjs`.
+Still to move over: Titans, buildings and tools (facts), boulders and loose parts at rest (outlines), and people's own list of wishes. Run `node source/test-things.mjs`.
