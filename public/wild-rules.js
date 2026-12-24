@@ -67,37 +67,41 @@ globalThis.wildMotives=(()=>{
  const points=['east','northeast','north','northwest','west','southwest','south','southeast']
  const way=(dx,dy)=>points[(Math.round(Math.atan2(dy,dx)*4/Math.PI)+8)%8]
  const strength=w=>w>=.8?'urgent':w>=.55?'strong':w>=.3?'some':'slight'
- const plants=['','grass','leaves','seeds','crops','prey','food in the water','nectar','a carcass']
+ // The engine's kinds of meal, in the words of the species that eats it.
+ const meal=(type,kind)=>{
+  const p=lifeProfiles[type],own=p?.meals||[]
+  return kind===4?'crops':kind===8?'carrion':kind===7?'nectar':kind===6?(own.length===1?own[0]:p?.food==='hunt'?'fish':'water plants'):own[kind-1]||({graze:'grass',browse:'leaves',forage:'seeds'})[p?.food]||'food'
+ }
  const names=['Safety','Water','Food','Shelter','Rival','Herd','Gathering','People','Rest','Look around']
  const colors=['#ff9d8a','#74d9ff','#ffd275','#b7a5ff','#ff9d8a','#9ff0c0','#ffb25c','#ff7f6e','#b7a5ff','#c8dfe8']
  function of(id){
   const m=typeof alpine!=='undefined'?alpine.hydro?.():null,ptr=m?.wildMotives?.(id)
   if(!ptr)return null
   const f=new Float64Array(m.memory.buffer,ptr,56).slice(),[now,action,yaw,speed,gx,gy]=f
-  const at=m.wildSpot?.(id),[x,y]=at?new Float64Array(m.memory.buffer,at,2):[NaN,NaN]
+  const at=m.wildSpot?.(id),[x,y,type]=at?new Float64Array(m.memory.buffer,at,3):[NaN,NaN,-1]
   const where=(u,v)=>{const d=Math.hypot(u-x,v-y);return d<1.5?'here':Math.round(d)+' m '+way(u-x,v-y)}
   // A tie keeps its place in the list, except for the one it acts on.
   const missions=[]
   for(let i=0;i<10;i++){
    const [,weight,u,v,kind]=f.slice(6+5*i,11+5*i)
    if(weight<.1&&i!==now)continue
-   const known=kind>=0,prey=kind>=1000?species[kind-1000]:'',spot=known?' · '+where(u,v):''
+   const known=kind>=0,track=kind>=2000?species[kind-2000]:'',prey=kind>=1000&&!track?species[kind-1000]:'',food=i===2&&known&&kind<1000?meal(type,kind):'',spot=known?' · '+where(u,v):''
    let text=names[i]
    if(i===0)text=action===4?'Run for safety':action===5?'Hide':'Watch for danger'
-   if(i===1)text=(action===18?'Drink':'Find water')+(known?spot:' · none known')
+   if(i===1)text=known&&kind===1?'Drink rain water':(action===18?'Drink':'Find water')+(known?kind===1?'':spot:' · none known')
    if(i===2)text=action===16?'Eat '+prey+' · here':action===8?'Chase '+prey+spot:action===7?'Stalk '+prey+spot:
-    prey?'Hunt '+prey+spot:kind===9?'Look for prey'+spot:known?'Eat '+(plants[kind]||'food')+spot:'Look for food'
+    prey?'Hunt '+prey+spot:track?'Track '+track+spot:food?'Eat '+food+spot:'Look for '+(lifeProfiles[type]?.eats?.[0]||'food')
    if(i===3)text=(action===0&&i===now?'Rest in shelter':'Go to shelter')+spot
-   if(i===4)text='Drive off a rival';if(i===5)text='Stay with the group';if(i===6)text='Gather'+spot
+   if(i===4)text=['Drive off a rival','Fight back','Defend the group','Defend its young'][known?kind:0]+(kind>0?spot:'');if(i===5)text='Stay with the group';if(i===6)text='Gather'+spot
    if(i===7)text='Attack people';if(i===8)text=action===11?'Catch its breath':'Rest'
    if(i===9)text='Look around'
-   missions.push({kind:names[i].toLowerCase(),text,weight:Math.min(1,Math.max(0,weight)),strength:strength(weight),now:i===now,x:known?u:undefined,y:known?v:undefined,color:colors[i],prey})
+   missions.push({kind:names[i].toLowerCase(),text,weight:Math.min(1,Math.max(0,weight)),strength:strength(weight),now:i===now,x:known?u:undefined,y:known?v:undefined,color:colors[i],prey,food:food||(track?track+' tracks':'')})
   }
   missions.sort((a,b)=>b.weight-a.weight||b.now-a.now)
   const first=missions.find(q=>q.now),moving=speed>.12
-  const label=first?.prey||{water:'Water',food:'Food',shelter:'Shelter',gathering:'Gathering'}[first?.kind]
+  const label=first?.prey||first?.food&&first.food[0].toUpperCase()+first.food.slice(1)||{water:'Water',food:'Food',shelter:'Shelter',gathering:'Gathering'}[first?.kind]
   return {missions,action,yaw,speed,heading:moving?'Heading '+way(Math.cos(yaw),Math.sin(yaw))+' · '+speed.toFixed(1)+' m/s':'Standing, facing '+way(Math.cos(yaw),Math.sin(yaw)),
    target:first&&first.x!==undefined&&Math.hypot(first.x-x,first.y-y)>1.5?{x:first.x,y:first.y,color:first.color,label:label||'Heading here'}:null}
  }
- return {of}
+ return {of,meal}
 })()
