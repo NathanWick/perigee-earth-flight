@@ -614,8 +614,11 @@ function wingWind(p){
  }
  ctx.restore()
 }
+// The last view that was drawn, with the step back that the third-person
+// camera took from the player's eye.
+let drawnView=null
 function draw(){
- const fresh=flightView(),alpha=alpine.weight(fresh),before=displayed
+ const fresh=drawnView=flightView(),alpha=alpine.weight(fresh),before=displayed
  let p=fresh
  if(fresh.crust===1&&fresh.body!==1){
   fitDisplay()

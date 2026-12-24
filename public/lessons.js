@@ -150,11 +150,11 @@ function lessonList(){
   {id:'disasters',name:'Watch disasters up close',note:'Plan them, then stand among them',icon:'god',solo:true,steps:[
    {say:'Rise above the world: {L3 + R3|Shift + G|Menu › God mode}',done:()=>!!godMode.active},
    {say:'Choose Disasters, then one you like, with {right stick and A|the arrows and Enter|a tap}',done:()=>godMode.armed&&godMode.disaster},
-   {say:'Move the map with {the left stick|W A S D|a finger} and put it in your plan with {X|X|Add to a plan}',done:()=>worldEvents.planning>0},
+   {say:'Move the map with {the left stick|W A S D|a finger} and put it in your plan with {A|Enter|Add}',done:()=>worldEvents.planning>0},
    {say:'Add another one somewhere else. {LB|Esc|Back} shows the others',done:()=>worldEvents.planning>1},
    {say:'Choose where to stand: {RB|R|Pick your spot and start}',done:()=>worldEvents.locked},
    {say:'Move the pin if you like, then press {A|Enter|Stand here and start}',done:()=>!godMode.active}
-  ],end:'In a hurry? Drag an icon out of the Disasters menu with a mouse or a finger and drop it on the map'}
+  ],end:'In a hurry? Strike now does not wait for a plan. You can also drag an icon onto the map with a mouse or a finger'}
  ]
 }
 globalThis.lessons=(()=>{

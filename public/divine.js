@@ -361,7 +361,8 @@ globalThis.divine=(()=>{
  function move(x,y){dx=x;dy=y;lastInput=now()}
  // God mode brackets each frame, so the layer clears whenever nothing drew.
  function begin(){drawn=false;load()}
- function end(){if(!drawn&&!layer.hidden){layer.hidden=true;shown=0}}
+ function hide(){layer.hidden=true;shown=0}
+ function end(){if(!drawn&&!layer.hidden)hide()}
  // The player's skin, as chosen under Settings.
  const tones=[[.95,.74,.64],[.97,.84,.77],[.95,.74,.64],[.85,.63,.47],[.73,.5,.33],[.54,.32,.22],[.37,.23,.16]].map(c=>c.map(v=>v**2.2))
 
@@ -496,5 +497,5 @@ globalThis.divine=(()=>{
  }
  // Fetch the mesh once the game has settled, so the first change has hands.
  if(!globalThis.earthBoot?.state?.mobile)globalThis.setTimeout?.(load,9000)
- return {cast,move,draw,begin,end,omen(name){sign=name;signAt=now();signs++},get sign(){return sign}}
+ return {cast,move,draw,begin,end,hide,omen(name){sign=name;signAt=now();signs++},get sign(){return sign}}
 })()

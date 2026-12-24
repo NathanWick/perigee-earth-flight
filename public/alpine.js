@@ -2996,7 +2996,7 @@ const alpine=(()=>{
   if(p.mirror||p.tune){
    config[180]=config[182]=config[188]=config[192]=config[247]=config[248]=config[252]=config[253]=config[255]=config[130]=0
    if(p.zooCam)park.lights(x,y,config)
-   if(p.film&&typeof trail!=='undefined')trail.stand(x,y)
+   if((p.film||p.company&&p.h<260)&&typeof trail!=='undefined')trail.stand(x,y)
    if(p.zooCam||p.godSurvey||p.mapPose)companions.prepare(p,config,[])
   }else{
   if(typeof fieldcraft!=='undefined')fieldcraft.frame(p,x,y)

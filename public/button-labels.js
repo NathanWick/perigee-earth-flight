@@ -26,7 +26,7 @@ globalThis.buttonLabels=(()=>{
   ['#fieldGuide .fg-pin','A'],
   ['#miniOpen',wideMap],
   ...['godToggle','godSitesToggle','godFly','godRide','godClouds','godHome','godBack','godParent','godLayout','godRepeat','dialCore','godSmall','godBig','godUndo','godApply','godFlow','atlasNext',
-   'eventUndo','eventWatch','eventGround','eventOrder','eventRate','eventSpeed','eventHarm','eventCount','eventMap','eventAdd','eventEnd'].map(id=>['#'+id,god(id)]),
+   'eventUndo','eventWatch','eventGround','eventOrder','eventRate','eventSpeed','eventHarm','eventCount','eventMap','eventNow','eventEnd'].map(id=>['#'+id,god(id)]),
   ['#farmPlant',()=>globalThis.garden?.choosing?s.wings&&!globalThis.godMode?.active?'':'B':globalThis.godMode?.active?'A':'RT']
  ]
  // Help written for a keyboard, with its controller version in the page.

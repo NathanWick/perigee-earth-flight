@@ -32,7 +32,7 @@ const places={
 }
 // These start a cast, a recording or a cut at the aim point. What they do
 // depends on the ground under the pointer, so only the key itself is read.
-const aimed=['eventWatch','eventAdd','eventGround','godApply','farmPlant','fixSpeak','godFlow','godUndo','eventUndo','eventEnd']
+const aimed=['eventWatch','eventNow','eventGround','godApply','farmPlant','fixSpeak','godFlow','godUndo','eventUndo','eventEnd']
 // These do the same on every screen, so pressing them once is enough.
 const once=['pause','dialMenu','miniOpen','godSettings','godSitesToggle','godBack','godHome'],pressed=new Set()
 // The choice these step through is kept, so the two ways end one step apart.
