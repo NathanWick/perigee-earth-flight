@@ -810,6 +810,7 @@ function clearNotice(){
 }
 function notify(text,type=''){
  clearNotice()
+ if(globalThis.phoneScreen?.on&&!pad.using&&!(text=phoneScreen.words(text)))return
  const note=$('note')
  if(type)$('lensValue').hidden=true
  note.textContent=text;note.dataset.kind=type;note.style.opacity=1

@@ -84,7 +84,7 @@ function crouch(){
  return true
 }
 let jumpActor,lastJump=-Infinity
-function leap(){
+function leap(t=performance.now()){
  if(s.skydive){
   if(deployChute(s))notify('Parachute opening')
   return
@@ -94,7 +94,6 @@ function leap(){
  if(s.climb&&!panel&&!paused){giants.interact("Space");return}
  if(!s.walk||s.climb||panel||paused)return
  s.ducking=false
- const t=performance.now()
  if(solid(s.body)&&jumpActor===s&&t-lastJump<350){lastJump=-Infinity;wings();return}
  jumpActor=s;lastJump=t
  if(s.riding?.animal?.type===139&&!s.wings&&!s.swim)return wings()
@@ -736,7 +735,7 @@ if($('diveSwitches')){
  $('diveLight').onclick=()=>submarine.flood()
  $('diveLamps').onclick=()=>submarine.lamps()
 }
-$('jump').onpointerdown=e=>{if(!s.rover?.sub)leap();keys.upWing=true;e.currentTarget.setPointerCapture(e.pointerId)}
+$('jump').onpointerdown=e=>{if(!s.rover?.sub)leap(e.timeStamp);keys.upWing=true;e.currentTarget.setPointerCapture(e.pointerId)}
 $('jump').onlostpointercapture=()=>keys.upWing=false
 $('wingDown').onpointerdown=e=>{if(!s.wings&&!s.swim&&!s.riding&&!s.rover)crouch();keys.downWing=true;e.currentTarget.setPointerCapture(e.pointerId)}
 $('wingDown').onlostpointercapture=()=>keys.downWing=false

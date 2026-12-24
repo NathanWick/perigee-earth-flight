@@ -26,8 +26,8 @@ const trail=(()=>{
  const matches=(g,area)=>!g.basin||area===g.basin
  const state={hand:-1,crowns:[],armor:0,hp:100,full:false,done:[0,0,0],quest:null}
  try{Object.assign(state,JSON.parse((globalThis.worldVault||localStorage).getItem(store)||'{}'))}catch{}
- // The torch starts put away, also after leaving the game with it in hand.
- if(state.hand===3)state.hand=-1
+ // Every start is with empty hands, whatever was out when the game was left.
+ state.hand=-1
  // Regions 0..5 are torso, head, left/right forelimbs and left/right
  // hindlimbs. The stored number is remaining function as a fraction.
  const regions=['Body','Head','Left arm','Right arm','Left leg','Right leg']
@@ -1248,8 +1248,9 @@ const trail=(()=>{
    next=(next+dir+belt.length)%belt.length
   select(belt[next])
  }
- // The belt and the number keys. Picking the tool already in hand puts it
- // away. Tools with several modes step through those instead.
+ // Picking the tool already in hand on the belt puts it away. Tools with
+ // several modes step through those instead. The number keys never put one
+ // away, because a job may have just handed over the tool you reach for.
  function pick(i){
   const plain=[0,1,2,4,5,9,15].includes(i)
   if(plain&&i===equippedSlot()&&!fieldcraft.placing&&!fieldcraft.hauling&&!s.wings)i=-1
@@ -2302,7 +2303,7 @@ const trail=(()=>{
    // 7 is an old shortcut for the laser brushes. 8 empties the hands.
    const key=+k[5]-1
    if(key===7)select(-1)
-   else pick(key===6&&state.hand===6?8:key)
+   else select(key===6&&state.hand===6?8:key)
    return true
   }
   if(state.hand===4&&typeof giants!=='undefined'&&giants.key(k))return true

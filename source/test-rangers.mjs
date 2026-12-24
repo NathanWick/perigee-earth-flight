@@ -60,9 +60,10 @@ trail.key('Digit1')
 assert(!trail.saw&&trail.axe)
 trail.select(0)
 for(const i of [15,5,1,2,3,4,8,9,16,14,-1,0]){trail.cycle(1);assert.equal(trail.selected,i)}
-// The key of the tool in hand puts it away, and 8 empties the hands. Using
-// them with nothing to chop or mine leaves them empty.
-trail.key('Digit1');assert.equal(trail.selected,-1)
+// 8 empties the hands, and so does a second click on the belt. Using empty
+// hands with nothing to chop or mine leaves them empty.
+trail.key('Digit1');assert.equal(trail.selected,0)
+trail.select(-1)
 trail.action();assert.equal(trail.selected,-1)
 trail.key('Digit2');assert.equal(trail.selected,1)
 trail.key('Digit8');assert.equal(trail.selected,-1);assert.equal(trail.kit()[0],0)
@@ -167,7 +168,7 @@ for(let i=0;i<5;i++){
 }
 assert.equal(deer.type,0)
 const id=deer.id
-trail.select(2)
+trail.key('Digit2')
 for(let j=0;j<6&&!q.ready;j++){
  const animal=trail.readAnimals().find(o=>o.id===id)
  if(!animal)break
@@ -285,6 +286,7 @@ for(const ready of [false,true]){
  function notify(){};const fieldcraft={lit:false}
  trail.attach(m,c);return trail.state`)(m,c,$,{createElement:stub,body:stub()},{getItem:()=>JSON.stringify(saved)},assert)
  assert.equal(copy.quest.goal,2);assert.equal(copy.quest.ready,ready);assert.equal(copy.quest.x,6.8)
- for(const k of ['armor','full','hp','hand','done','crowns'])assert.deepEqual(copy[k],saved[k])
+ for(const k of ['armor','full','hp','done','crowns'])assert.deepEqual(copy[k],saved[k])
+ assert.equal(copy.hand,-1,'every start is with empty hands')
 }
 console.log('Active and completed older arch quests migrate to Pinecrest with gear and rewards intact')

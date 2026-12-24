@@ -43,8 +43,10 @@ body.clear-view.tray-open #hud #useItem{visibility:hidden}
 /* What is next to the player: a person, a door, the ship. */
 body.clear-view.walking #hud #controlDock{--base:calc(var(--safe-b) + 112px);left:var(--safe-l)}
 body.clear-view #hud #controlDock :is(#exit,#interact) kbd{display:none}
+/* Its words are all about keys. */
+body.clear-view #godView #godGuide{display:none}
 /* The dock has a frame only around tools that need one. */
-body.clear-view.walking #hud #controlDock:not(:has(#floodHud:not([hidden]),#toolRack>[id]:not([hidden],#toolHint,#chop,#joinTools,#timberMore,[data-mode=ready]),#joinTools[data-mode=place]:not([hidden]))){border:0;background:none;box-shadow:none;padding:0;overflow:visible}
+body.clear-view #hud #controlDock:not(:has(#floodHud:not([hidden]),#toolRack>[id]:not([hidden],#toolHint,#chop,#joinTools,#timberMore,[data-mode=ready]),#joinTools[data-mode=place]:not([hidden]))){border:0;background:none;box-shadow:none;padding:0;overflow:visible}
 body.clear-view #hud #joinTools[data-mode=ready]{display:none!important}
 body.clear-view:not(.timber-more) #hud #joinTools[data-mode=select]{display:flex;width:auto;padding:0;border:0;background:none;box-shadow:none}
 body.clear-view:not(.timber-more) #hud #joinTools[data-mode=select] :is(strong,small,span,button:not([data-key=KeyF],[data-key=Enter])){display:none}
