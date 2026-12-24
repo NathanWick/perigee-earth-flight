@@ -151,7 +151,7 @@ void dye(int start,U coat){
  }
 }
 float itemOffsets[4096][2];
-int itemParts[4096][2]; // The parts of an animal the graphics card draws.
+int itemParts[4096][2],itemBands[4096][2]; // What the graphics card draws of an animal.
 API(itemOffsets) float* itemCoords(){return itemOffsets[0];}
 API(petBuffer) float* buffer(){return pets[0];}
 API(itemBuffer) Item* targets(){return items;}
@@ -184,12 +184,12 @@ struct Capture {
   }
   if(nItems>=4096||sq(X-x)+sq(Y-y)>120*120)return;
   index=nItems++;items[index]={id,type,x,y,k,heading,count,count};
-  itemParts[index][0]=itemParts[index][1]=bodyChip::used;
+  itemParts[index][0]=itemParts[index][1]=bodyChip::used;itemBands[index][0]=itemBands[index][1]=bodyChip::bandsUsed;
   itemOffsets[index][0]=modelTail.x;itemOffsets[index][1]=modelTail.y;
  }
  ~Capture(){
   if(index<0)return;
-  items[index].stop=count;itemParts[index][1]=bodyChip::used;
+  items[index].stop=count;itemParts[index][1]=bodyChip::used;itemBands[index][1]=bodyChip::bandsUsed;
   if(highlight&&items[index].id==highlight)tint(items[index].start);
  }
 };
@@ -228,12 +228,12 @@ int aim(float ax,float ay,float tolerance,bool petsAlso){
  const float cx=(ax-.5f)*W/fov,cy=(.5f-ay)*H/fov,wide=tolerance*H/fov+.00001f;
  for(int j=0;j<nItems;j++){
   lent[j].start=count;
-  bodyChip::expandNear(itemParts[j][0],itemParts[j][1],cx,cy,wide);
+  bodyChip::expandNear(itemParts[j][0],itemParts[j][1],cx,cy,wide);bodyChip::expandBands(itemBands[j][0],itemBands[j][1],cx,cy,wide);
   lent[j].stop=count;
  }
  // People can stand in the way.
  for(int i=0;i<bodyChip::used;i++)if(bodyChip::parts[i].skin<0)bodyChip::expandNear(i,i+1,cx,cy,wide);
- bodyChip::expandBands(0,bodyChip::bandsUsed,cx,cy,wide);bodyChip::expandWorn(0,kept::worn,cx,cy,wide);
+ bodyChip::expandBands(0,bodyChip::bandsUsed,cx,cy,wide,true);bodyChip::expandWorn(0,kept::worn,cx,cy,wide);
  for(int j=0;j<size;j++){
   const Item &p=j<nItems?items[j]:local[j-nItems];
   if(j<nItems&&lent[j].stop>lent[j].start||inCone(p,cx,cy,wide))nearby[n++]=j;

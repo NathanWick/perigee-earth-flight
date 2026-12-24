@@ -89,23 +89,44 @@ Pose &poseAt(int row){return *reinterpret_cast<Pose*>(joints+row);}
 // A point of a sheet. It moves by slide for every unit the sheet swings, and
 // by lift whichever way that is.
 struct Spot {V at;float slide;V col;float lift;};
-constexpr int wide=512,keptMost=160*wide,spotsMost=192*wide,shapesMost=2048;
+constexpr int wide=512,keptMost=160*wide,spotsMost=416*wide,shapesMost=2048;
 Spot spots[spotsMost];
-int stored,sent,fresh=keptMost;     // Spots that stay, those the card has, and those of this frame.
+int stored,sent;                    // Spots that stay, and those the card has.
+// Behind them is a ring for points that change. What was written lately can be
+// drawn again. A frame may fill half of it, so a pose no older than the other
+// half is safe.
+constexpr int ringRoom=spotsMost-keptMost;
+unsigned long long ringHead,ringSent,ringFrame;
+// Room for some points in a row, or -1.
+int passingSpots(int many){
+ unsigned long long at=ringHead;
+ if(int(at%ringRoom)+many>ringRoom)at+=ringRoom-at%ringRoom;
+ if(at+many-ringFrame>ringRoom/2)return -1;
+ ringHead=at+many;return keptMost+int(at%ringRoom);
+}
 struct Shape {unsigned long long key;int first;float reach,wrap;};
 Shape shapes[shapesMost];int shapesUsed;
 void forget(){stored=sent=shapesUsed=0;for(auto &q:shapes)q.key=0;}
 API(bodyChipSpots) Spot* bodySpots(){return spots;}
-// Rows of spots the card still needs: first and number, kept and then fresh.
-int due[4];
+// Rows of spots the card still needs, three times first and number: those that
+// stay, and the ring, which may go around its end.
+int due[6];
 API(bodyChipDue) int* bodySpotsDue(){
- due[0]=sent/wide;due[1]=sent<stored?(stored-1)/wide-due[0]+1:0;due[2]=keptMost/wide;due[3]=(fresh-keptMost+wide-1)/wide;
- sent=stored;return due;
+ due[0]=sent/wide;due[1]=sent<stored?(stored-1)/wide-due[0]+1:0;sent=stored;
+ for(int i=2;i<6;i++)due[i]=0;
+ if(ringHead-ringSent>=ringRoom){due[2]=keptMost/wide;due[3]=ringRoom/wide;}
+ else if(ringHead>ringSent){
+  const int from=int(ringSent%ringRoom),to=int((ringHead-1)%ringRoom),first=from/wide,last=to/wide;
+  due[2]=keptMost/wide+first;
+  if(from<=to)due[3]=last-first+1;
+  else{due[3]=ringRoom/wide-first;due[4]=keptMost/wide;due[5]=last+1;}
+ }
+ ringSent=ringHead;return due;
 }
 // The card starts empty.
-API(bodyChipForget) void bodySpotsForget(){sent=0;}
+API(bodyChipForget) void bodySpotsForget(){sent=0;ringSent=ringHead>ringRoom?ringHead-ringRoom:0;}
 void begin(){
- used=skinsUsed=ringsUsed=bandsUsed=corners=0;wearing=-2;fresh=keptMost;::kept::begin();
+ used=skinsUsed=ringsUsed=bandsUsed=corners=0;wearing=-2;ringFrame=ringHead;::kept::begin();
  if(stored>keptMost*7/8||shapesUsed>shapesMost*3/4)forget();
 }
 // Everything a sheet's points depend on, besides its frame and its swing.
@@ -142,7 +163,7 @@ void colours(Part &p,V col){
  const V dark=::light(col,0),full=::light(col,1);
  p.base=mix(dark,haze,fade);p.lit=(full-dark)*(1-fade);
 }
-bool seen(V center,float r){return visibleCam(projectRay(center),r);}
+bool seen(V center,float r){return notice::whole||visibleCam(projectRay(center),r);}
 void add(const Part &p,int kind,int n){
  corners+=cornersOf(kind,n);
  Part &q=parts[used++];q=p;q.code=kind*sizes+n;q.skin=wearing;
@@ -194,9 +215,9 @@ template<class F> bool sheet(Key key,V p,V x,V y,V z,int nu,int nv,V inside,F po
   shape=shapes+i;
  }
  if(!shape->key){
-  int &next=key.v?stored:fresh;
-  if(next+many>(key.v?keptMost:spotsMost)||shapesUsed>shapesMost-2)return false;
-  *shape={key.v,next,0,0};shapesUsed+=key.v>0;next+=many;
+  if(key.v&&stored+many>keptMost||shapesUsed>shapesMost-2)return false;
+  const int first=key.v?stored:passingSpots(many);if(first<0)return false;
+  *shape={key.v,first,0,0};shapesUsed+=key.v>0;if(key.v)stored+=many;
   Spot *q=spots+shape->first;
   for(int j=0;j<=nv;j++)for(int i=0;i<=nu;i++,q++){
    V col,other;q->at=point(i,j,col,0.f);q->col=col;q->slide=q->lift=0;
@@ -216,6 +237,72 @@ template<class F> bool sheet(Key key,V p,V x,V y,V z,int nu,int nv,V inside,F po
  corners+=6*nu*nv;
  joints[ringsUsed++].sheet={at,float(shape->first),x,swing.far,y,float(swing.axis),z,float(nu),inside,shape->wrap,fade,float(nv),reach,0};
  return true;
+}
+// A direction in one number: two of twelve bits, on a folded octahedron.
+float folded(V n){
+ const float s=1/mx(1e-9f,ab(n.x)+ab(n.y)+ab(n.z));float x=n.x*s,y=n.y*s;
+ if(n.z<0){const float u=(1-ab(y))*(x<0?-1:1);y=(1-ab(x))*(y<0?-1:1);x=u;}
+ return fl((x*.5f+.5f)*4095+.5f)*4096+fl((y*.5f+.5f)*4095+.5f);
+}
+V unfolded(float v){
+ const float a=fl(v/4096),x=a/4095*2-1,y=(v-a*4096)/4095*2-1,z=1-ab(x)-ab(y);
+ return z<0?norm(V{(1-ab(y))*(x<0?-1:1),(1-ab(x))*(y<0?-1:1),z}):norm(V{x,y,z});
+}
+// Hand over a finished piece of skin, or say no: `strips` rows of `sides`
+// faces. point(i,j) is a Knot. Its colour comes without the light. A coated
+// body may wear it.
+struct Knot {V p,n,col;};
+// With apart, every second strip is a gap between two pieces.
+void strips(int ring,const Sheet &p){
+ const int sides=int(p.sides),rows=int(p.rows),step=p.sway>0?2:1;
+ for(int j=1;j<=rows;j+=step){bands[bandsUsed++]={ring|j<<16,sides};corners+=6*sides;}
+}
+template<class F> bool grid(int sides,int strips,F point,bool apart=false){
+ if(wearing<-1||sides>=sizes||ringsUsed>=ringsMost||bandsUsed+strips>bandsMost||!open())return false;
+ const int first=passingSpots((sides+1)*(strips+1));if(first<0)return false;
+ Spot *q=spots+first;V base={},lo={},hi={};
+ // Columns run the other way, so faces are cut along the same diagonal as in
+ // fauna.h.
+ for(int j=0;j<=strips;j++)for(int i=sides;i>=0;i--,q++){
+  const Knot k=point(i,j);if(q==spots+first)base=k.p;
+  const V d=k.p-base;*q={d,0,k.col,folded(k.n)};
+  lo={mn(lo.x,d.x),mn(lo.y,d.y),mn(lo.z,d.z)};hi={mx(hi.x,d.x),mx(hi.y,d.y),mx(hi.z,d.z)};
+ }
+ const V d=hi-lo;
+ joints[ringsUsed].sheet={fromEye(base),float(first),{1,0,0},float(apart),{0,1,0},-2,{0,0,1},float(sides),(lo+hi)*.5f,0,fade,float(strips),.55f*root(dot(d,d)),float(wearing+1)};
+ bodyChip::strips(ringsUsed,joints[ringsUsed].sheet);ringsUsed++;return true;
+}
+// Poses that wait (notice.h). Parts and sheets are the same size.
+constexpr int heldRoom=1<<15;
+union Piece {Part part;Row row;Piece(){}};static_assert(sizeof(Piece)==96);
+Piece heldPieces[heldRoom];unsigned long long heldHead;
+struct Held {U id;int parts,rings;unsigned long long from,spots;V foot;float yaw;} held[notice::slots];
+Mark mark(){return {used,ringsUsed,ringHead};}
+bool holds(int slot,U id){
+ const Held &h=held[slot];if(h.id!=id)return false;
+ return !(h.parts+h.rings)||heldHead-h.from<=heldRoom&&ringHead-h.spots<=ringRoom&&ringFrame+ringRoom/2-h.spots<=ringRoom
+  &&open()&&wearing>=0&&used+h.parts<=most&&ringsUsed+h.rings<=ringsMost&&bandsUsed<bandsMost-1800;
+}
+void hold(int slot,U id,const Mark &m,V foot,float yaw){
+ Held &h=held[slot];h={0,used-m.parts,ringsUsed-m.rings,heldHead,m.spots,foot,yaw};
+ const int n=h.parts+h.rings;if(n>heldRoom/8)return;
+ if(int(heldHead%heldRoom)+n>heldRoom)heldHead+=heldRoom-heldHead%heldRoom;
+ h.id=id;h.from=heldHead;heldHead+=n;Piece *q=heldPieces+h.from%heldRoom;
+ for(int i=0;i<h.parts;i++)(q++)->part=parts[m.parts+i];
+ for(int i=0;i<h.rings;i++)(q++)->row=joints[m.rings+i];
+}
+void again(int slot,V foot,float yaw){
+ const Held &h=held[slot];const Piece *q=heldPieces+h.from%heldRoom;
+ const float c=cos1(yaw-h.yaw),s=sin1(yaw-h.yaw);
+ auto turn=[&](V v){return V{v.x*c-v.y*s,v.y*c+v.x*s,v.z};};
+ for(int i=0;i<h.parts;i++,q++){
+  Part &p=parts[used++];p=q->part;p.at=foot+turn(p.at-h.foot);p.x=turn(p.x);p.y=turn(p.y);p.z=turn(p.z);
+  p.skin=wearing;corners+=cornersOf(int(p.code)/sizes,int(p.code)%sizes);
+ }
+ for(int i=0;i<h.rings;i++,q++){
+  Sheet &p=joints[ringsUsed].sheet;p=q->row.sheet;p.at=foot+turn(p.at-h.foot);p.x=turn(p.x);p.y=turn(p.y);p.z=turn(p.z);
+  p.spare=wearing+1;strips(ringsUsed++,p);
+ }
 }
 U inked(const Part &p,V n){
  return pack(p.base+p.lit*sat(dot(n,sun)*.78f+.2f+n.z*.18f));
@@ -255,6 +342,11 @@ Vert corner(const Sheet &q,int i,int j){
  const int nu=int(q.sides),nv=int(q.rows);
  auto rest=[&](V v){return q.x*v.x+q.y*v.y+q.z*v.z;};
  auto spot=[&](int i,int j)->const Spot&{return spots[int(q.first)+j*(nu+1)+i];};
+ if(q.axis<-1.5f){
+  const Spot &s=spot(i,j);const V dark=light(s.col,0),full=light(s.col,1);
+  Part k={};k.base=mix(dark,haze,q.fade);k.lit=(full-dark)*(1-q.fade);
+  return {projectRay(q.at+geographic(rest(s.at))),inked(k,rest(unfolded(s.lift)))};
+ }
  auto place=[&](int i,int j){
   const Spot &s=spot(i,j);const float far=s.slide*q.sway+s.lift*ab(q.sway);
   return rest(s.at)+(q.axis>1?q.z:q.axis>0?q.y:q.x)*far;
@@ -345,7 +437,9 @@ void expand(const Part &p){
 }
 void expand(const Band &b){
  for(int i=1;i<=b.sides;i++){
-  const Vert p=corner(b,i-1,0),q=corner(b,i,0),r=corner(b,i-1,1),s=corner(b,i,1);
+  const int coat=b.ring>>16?int(joints[b.ring&65535].sheet.spare)-1:-1;
+  auto at=[&](int i,int end){const Vert v=corner(b,i,end);return coat>=0?wear(skins[coat],v):v;};
+  const Vert p=at(i-1,0),q=at(i,0),r=at(i-1,1),s=at(i,1);
   emit(p.p,q.p,s.p,p.c,q.c,s.c);emit(p.p,s.p,r.p,p.c,s.c,r.c);
  }
 }
@@ -362,7 +456,7 @@ bool nearRay(const Band &b,float u,float v,float r){
  V c;float reach;
  if(b.ring>>16){
   const Sheet &p=joints[b.ring&65535].sheet;
-  c=projectRay(p.at+geographic(p.x*p.inside.x+p.y*p.inside.y+p.z*p.inside.z));reach=p.reach;
+  c=projectRay(p.at+geographic(p.x*p.inside.x+p.y*p.inside.y+p.z*p.inside.z));reach=p.reach+(p.spare>0?.35f*skins[int(p.spare)-1].size:0);
  }else{
   const Ring &p=joints[b.ring].ring,&q=joints[b.ring+1].ring;const V d=q.at-p.at;
   c=projectRay(mix(p.at,q.at,.5f));reach=.6f*root(dot(d,d))+mx(mx(p.w,p.d),mx(q.w,q.d));
@@ -374,8 +468,9 @@ bool nearRay(const Band &b,float u,float v,float r){
 void expandNear(int from,int to,float u,float v,float r){
  for(int i=from;i<to;i++)if(nearRay(parts[i],u,v,r))expand(parts[i]);
 }
-void expandBands(int from,int to,float u,float v,float r){
- for(int i=from;i<to;i++)if(nearRay(bands[i],u,v,r))expand(bands[i]);
+void expandBands(int from,int to,float u,float v,float r,bool people=false){
+ auto coated=[](const Band &b){return b.ring>>16&&joints[b.ring&65535].sheet.spare>0;};
+ for(int i=from;i<to;i++)if(!(people&&coated(bands[i]))&&nearRay(bands[i],u,v,r))expand(bands[i]);
 }
 void expandWorn(int from,int to,float u,float v,float r){
  for(int i=from;i<to;i++){

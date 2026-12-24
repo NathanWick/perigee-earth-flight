@@ -4,6 +4,7 @@
 // be as easy to pick out. The usual version is the default and hands over
 // nothing.
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
 import {m} from './earth-fixture.mjs'
 const view=(at,n)=>new Float32Array(m.memory.buffer,at,n),c=view(m.config(),256),scene=view(m.trailObjects(),512)
 // Far bodies may keep their last pose for a moment. Compare fresh ones.
@@ -24,22 +25,23 @@ function drawn(pass,chip){
 }
 const middle=(v,i)=>[0,1,2].map(k=>(v[i+k]+v[i+4+k]+v[i+8+k])/3)
 const inks=(v,i)=>{const u=new Uint32Array(v.buffer,4*i,12);return [u[3],u[7],u[11]].map(q=>[q&255,q>>8&255,q>>16&255,q>>>24])}
-function same(old,chip,where){
+function same(old,chip,where,loose=0){
+ const cells=loose?1/loose:50
  const places=new Map()
- for(let i=0;i<chip.length;i+=12){const p=middle(chip,i),k=p.map(q=>Math.round(q*50)).join();places.has(k)||places.set(k,[]);places.get(k).push([p,i])}
+ for(let i=0;i<chip.length;i+=12){const p=middle(chip,i),k=p.map(q=>Math.round(q*cells)).join();places.has(k)||places.set(k,[]);places.get(k).push([p,i])}
  let lost=0,tone=0
  for(let i=0;i<old.length;i+=12){
-  const p=middle(old,i),[a,b,d]=p.map(q=>Math.round(q*50)),ink=inks(old,i).map(q=>q.reduce((s,n)=>s+n)).sort((x,y)=>x-y)
+  const p=middle(old,i),[a,b,d]=p.map(q=>Math.round(q*cells)),ink=inks(old,i).map(q=>q.reduce((s,n)=>s+n)).sort((x,y)=>x-y)
   let found=false,close=false
   for(let x=-1;x<2;x++)for(let y=-1;y<2;y++)for(let z=-1;z<2;z++)for(const [q,j] of places.get([a+x,b+y,d+z].join())||[]){
-   if(Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])>.001)continue
+   if(Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])>(loose||.001))continue
    found=true
    close||=inks(chip,j).map(q=>q.reduce((s,n)=>s+n)).sort((x,y)=>x-y).every((n,k)=>Math.abs(n-ink[k])<9)
   }
   if(!found)lost++;else if(!close)tone++
  }
- assert.equal(lost,0,where+': triangles are missing')
- assert(tone<=old.length/12*.001,where+': colours differ '+tone)
+ assert(lost<=(loose&&old.length/12*.02),where+': triangles are missing '+[lost,old.length/12])
+ if(!loose)assert(tone<=old.length/12*.001,where+': colours differ '+tone)
 }
 const usual=(pass,where,least,share=.6)=>{
  drawn(pass,false);const old=drawn(pass,false),chip=drawn(pass,true)
@@ -58,6 +60,20 @@ for(let i=0;i<60;i++){stand(-3600,45+i/30);m.prepareFrame(1280,720,2,0);m.visual
 // The animals on the shared body (source/fauna.h) have one skin of their own,
 // so the card gets only their eyes, noses and horns.
 usual(1,'herd',2000,1)
+// Every kind with a body of its own (source/fauna), a meadow full of each. A
+// pose that waits and is drawn again from another place must be the same body.
+const kinds=[...new Set([...readFileSync('source/fauna-roster.h','utf8').matchAll(/case (\d+):/g)].map(q=>+q[1]))];let kindsSeen=0
+for(const t of kinds){
+ m.wildCount(-2,1);m.wildCount(-1,.2);m.wildCount(t,1000);stand(-3600,47)
+ if(drawn(1,false).v.length<12*3000)continue
+ kindsSeen++;usual(1,'kind '+t,3000)
+ // Hardly any time passes, so a pose that waits is nearly the pose of now.
+ m.noticeEnable(1);stand(-3600,47.7);drawn(1,true);stand(-3600,47.7001);c[0]+=.05;const before=m.noticeCount(1),waited=drawn(1,true),again=m.noticeCount(1)-before
+ assert(again>0,'kind '+t+': no pose waits')
+ m.noticeEnable(0);same(drawn(1,false).v,waited.v,'waiting kind '+t,.05)
+}
+assert(kindsSeen>15,'too few kinds were seen '+kindsSeen)
+m.wildCount(-2,1);stand(-3600,47)
 // Pick out animals all over the view. Both versions must find the same ones.
 function picks(chip){
  m.bodyChip(+chip);m.prepareFrame(1280,720,2,0);for(let i=0;i<10;i++)m.visualPass(i);m.finishFrame()

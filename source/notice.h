@@ -3,6 +3,14 @@
 // how fast the thing moves decide, never what kind of thing it is. In between
 // it is carried along its path, so it glides and its place stays exact.
 // See docs/notice.md. Scripts ask the same question through noticeWait().
+// What the graphics card draws of a thing is kept beside its triangles.
+namespace bodyChip {
+struct Mark {int parts,rings;unsigned long long spots;};
+Mark mark();
+bool holds(int slot,U id);                                       // Is that pose still whole?
+void hold(int slot,U id,const Mark &from,V foot,float yaw);      // Keep what came since.
+void again(int slot,V foot,float yaw);                           // Draw it once more.
+}
 namespace notice {
 constexpr float grain=2,longest=.1f; // Pixels of a 1080-line view, and seconds.
 constexpr float close=8;             // Metres around the eye where nothing waits.
@@ -43,15 +51,15 @@ Entry &entry(U id){
 }
 struct Skin {
  bool held=false,keep=false;
- U id,look;V foot;float yaw,pause;int start;
+ U id,look;V foot;float yaw,pause;int start;bodyChip::Mark mark;
  // `foot` is in camera space and `heading` turns about it. Between two builds
  // both keep changing. A change of `look`, `fresh`, or a sudden start or zoom
  // that makes the wait much shorter builds anew.
- Skin(U n,U shape,V p,float heading,float wait,bool fresh=false):id(n),look(shape),foot(p),yaw(heading),pause(wait),start(count){
+ Skin(U n,U shape,V p,float heading,float wait,bool fresh=false):id(n),look(shape),foot(p),yaw(heading),pause(wait),start(count),mark(bodyChip::mark()){
   if(wait<=1.5f*frame||shadowPass||guard>0||completeRig||whole)return;
   keep=true;
   auto &e=entry(id);
-  if(fresh||e.id!=id||e.look!=look||e.at>T||wait<.5f*e.wait||due(id,T-e.at,wait)||head-e.from>room){whole=true;return;}
+  if(fresh||e.id!=id||e.look!=look||e.at>T||wait<.5f*e.wait||due(id,T-e.at,wait)||head-e.from>room||!bodyChip::holds(int(&e-entries),id)){whole=true;return;}
   held=true;
  }
  // Called where the thing would have been drawn.
@@ -67,6 +75,7 @@ struct Skin {
    to[i]={{foot.x+p.x*a.x+p.y*a.y+p.z*a.z,foot.y+p.x*b.x+p.y*b.y+p.z*b.z,foot.z+p.x*c.x+p.y*c.y+p.z*c.z},q[i].c};
   }
   count+=e.n;reused++;
+  bodyChip::again(int(&e-entries),right*foot.x+up*foot.y+front*foot.z,yaw);
  }
  ~Skin(){
   if(!keep||held)return;
@@ -78,6 +87,7 @@ struct Skin {
   if((head&(room-1))+n>room)head+=room-(head&(room-1));
   e={id,look,T,yaw,pause,n,head};
   Vert *to=kept+(head&(room-1));head+=n;
+  bodyChip::hold(int(&e-entries),id,mark,right*foot.x+up*foot.y+front*foot.z,yaw);
   for(int i=0;i<n;i++){
    const V p=verts[start+i].p-foot;
    to[i]={right*p.x+up*p.y+front*p.z,verts[start+i].c};

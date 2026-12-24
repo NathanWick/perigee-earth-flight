@@ -43,7 +43,7 @@ struct GiraffeNet {
  }
 };
 // One cell: the pale skin, and the patch a line's width inside its border.
-template<class Place> void giraffeCell(const GiraffeNet &net,int r,int c,Place place,float gap,float lift,V pale,V patch,bool fine){
+template<class Place> void giraffeCell(Fans &fans,const GiraffeNet &net,int r,int c,Place place,float gap,float lift,V pale,V patch,bool fine){
  float u[6],v[6],mu=0,mv=0;GiraffePoint q[6];V centre={},face={};
  net.cell(r,c,u,v);
  for(int e=0;e<6;e++){q[e]=place(u[e],v[e]);mu+=u[e]/6;mv+=v[e]/6;centre=centre+q[e].p*(1.f/6);face=face+q[e].n;}
@@ -60,21 +60,20 @@ template<class Place> void giraffeCell(const GiraffeNet &net,int r,int c,Place p
   const GiraffePoint m=place(mu,mv);face=m.n;const float over=mx(0,dot(centre-m.p,face));
   centre=m.p+face*over;
  }
- Corner rim[6],in[6];
+ bodyChip::Knot rim[6],in[6];
  for(int e=0;e<6;e++){
   const V d=q[e].p-centre;const float far=root(mx(1e-10f,dot(d,d))),s=mx(.35f,1-gap/far);
   const V n=norm(mix(face,q[e].n,s));
-  rim[e]=bead(q[e].p,sheen(q[e].n,pale),q[e].n);
-  in[e]=bead(centre+d*s+n*lift,sheen(n,patch*1.06f),n);
+  rim[e]={q[e].p,q[e].n,pale};
+  in[e]={centre+d*s+n*lift,n,patch*1.06f};
  }
- // Corners run round the cell the other way on a skin that faces out.
- if(fine){
-  const Corner o=bead(centre+face*lift,sheen(face,patch*.86f),face);
-  for(int e=0;e<6;e++)soft(o,in[(e+1)%6],in[e]);
- }else for(int e=1;e<5;e++)soft(in[first],in[(first+e+1)%6],in[(first+e)%6]);
- // Close by, the pale skin has a middle as well, so it never folds another way.
- if(fine){const Corner o=bead(centre,sheen(face,pale),face);for(int e=0;e<6;e++)soft(o,rim[(e+1)%6],rim[e]);}
- else for(int e=1;e<5;e++)soft(rim[first],rim[(first+e+1)%6],rim[(first+e)%6]);
+ // Corners run round the cell the other way on a skin that faces out. Close
+ // by, the pale skin has a middle as well, so it never folds another way.
+ for(int k=0;k<2;k++){
+  const bodyChip::Knot *edge=k?rim:in,middle={k?centre:centre+face*lift,face,k?pale:patch*.86f};
+  bodyChip::Knot *to=fans.add(fine?middle:edge[first]);
+  for(int e=0;e<=(fine?6:4);e++)to[e]=edge[(fine?e:first+e+1)%6];
+ }
 }
 // The upper leg in patches. Its rings are the ones legs() is about to draw:
 // they are kept here, and what legs() draws itself sinks inside.
@@ -97,9 +96,10 @@ void giraffeLimb(const Beast &b,const GiraffeNet &net,int each,int side,V pale,V
   const V p=mix(mix(giraffeRings.p[i][e],giraffeRings.p[i][e+1],g),mix(giraffeRings.p[i+1][e],giraffeRings.p[i+1][e+1],g),f);
   return {p,norm(p-mix(mid[i],mid[i+1],f))};
  };
+ Fans fans(6);
  for(int r=0;r<net.rows;r++)for(int c=0;c<net.cols;c++){
   const float tone=.88f+.24f*rand1(hash(net.seed+U(r*31+c)*77u)),fade=float(r)/(net.rows-1);
-  giraffeCell(net,r,c,place,b.k*mix(.0105f,.0125f,fade),b.k*.004f,mix(pale,tan,fade),mix(patch*tone,tan,.78f*fade*fade),true);
+  giraffeCell(fans,net,r,c,place,b.k*mix(.0105f,.0125f,fade),b.k*.004f,mix(pale,tan,fade),mix(patch*tone,tan,.78f*fade*fade),true);
  }
 }
 // A stiff brush of short hair from the withers to the ears.
@@ -206,11 +206,13 @@ void draw14(const Call &a){
    const float f=(u-trunkRows)/neckRows;return skin.neck+(1-skin.neck)*f*(1.28f-.28f*f);
   };
   auto place=[&](float u,float v){return skin.on(along(u),TAU*v);};
+  Fans fans(b.close?6:4);
   for(int r=0;r<net.rows;r++)for(int c=0;c<net.cols;c++){
    const float low=sin1(TAU*(2*c+(r&1)+1)/(2.f*net.cols)),tone=.86f+.28f*rand1(hash(net.seed+U(r*53+c)*131u));
    const float t=along(r+.5f),under=edge(-.72f,-1.f,low)*edge(skin.neck+.12f,skin.neck-.10f,t);
-   giraffeCell(net,r,c,place,b.k*(b.far?.020f:mix(.0125f,.0075f,t))*(1+1.1f*under),b.k*(b.far?.010f:.0045f),mix(pale,cream,under),mix(patch*tone,pale,.62f*under),b.close);
+   giraffeCell(fans,net,r,c,place,b.k*(b.far?.020f:mix(.0125f,.0075f,t))*(1+1.1f*under),b.k*(b.far?.010f:.0045f),mix(pale,cream,under),mix(patch*tone,pale,.62f*under),b.close);
   }
+  fans.draw();
   // The rump closes behind the first row.
   const GiraffePoint o=skin.on(0,0),q=skin.on(0,PI);const V back=skin.at[0].along*-1.f,tip=mix(o.p,q.p,.5f)+back*(.030f*b.k);
   Corner last={},mid=bead(tip,sheen(back,pale),back);
