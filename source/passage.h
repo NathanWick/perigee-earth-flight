@@ -10,8 +10,11 @@ struct Layer{
  int x,y,link;
  bool edited,external,inlet;
  float natural,stage,mouth;int gate,route; // mouth: the open water last seen above it
+ float deep; // Water that the unbroken brook carries here.
  bool stream,regulated,basin,listed;
+ bool apart; // A metre of the brook that no cut touches.
 };
+bool untouched(const Layer &a){return a.apart&&!a.regulated&&a.extra<.0001f&&a.n.level==a.source&&a.n.head==a.source;}
 struct Saved {int x,y,link;float bed,roof,line,front,extra,remaining,rate;bool basin;};
 struct Change {int x,y,low,high;};
 Layer layer[capacity];
@@ -102,7 +105,7 @@ void queueCell(Layer &a){
  if(a.n.slot)return;
  a.n.slot=1;pendingCells[(tail++)&mask]=int(&a-layer);
 }
-void add(int x,int y,float bed,float roof,float source,bool edited,bool external,bool remember,bool stream=false,float natural=absent,float reserve=-1){
+void add(int x,int y,float bed,float roof,float source,bool edited,bool external,bool remember,bool stream=false,float natural=absent,float reserve=-1,float deep=0){
  if(size==capacity){limited=true;return;}
  int &b=head[bucket(x,y)];
  for(int k=b;k;k=layer[k-1].link){
@@ -111,7 +114,7 @@ void add(int x,int y,float bed,float roof,float source,bool edited,bool external
  }
  Layer &a=layer[size++];
  a={};a.x=x;a.y=y;a.link=b;b=size;a.roof=roof;a.scanned=absent;
- a.edited=edited;a.external=external;a.stream=stream;a.natural=natural;a.gate=-1;a.mouth=mouth;
+ a.edited=edited;a.external=external;a.stream=stream;a.natural=natural;a.deep=deep;a.gate=-1;a.mouth=mouth;
  auto &n=a.n;
  n.bed=bed;n.level=n.head=bed;
  a.source=source>bed+.002f?mn(source,roof-.015f):absent;
@@ -123,19 +126,21 @@ void add(int x,int y,float bed,float roof,float source,bool edited,bool external
  if(a.extra>0)wake(a);
  if(a.source>bed)queueCell(a);
 }
-// Add only the air intervals intersecting a passage. Overlapping projected
-// footprints alone cannot wet a tunnel on the other side of a stone roof.
-void gather(int x,int y,float low,float high,bool remember,bool anchor=false){
- // The same column is often visited from all four neighbours.
- // Reuse only its solid spans. Live heads and openings are read below.
- footprintArea.include(x,y,2);
+// The same column is often visited from all four neighbours, and again when the
+// water is drawn. Reuse only its solid spans. Live heads are read elsewhere.
+const strata::Column &columnAt(int x,int y,int band){
  struct ColumnSample{int x,y,k;U rev;strata::Column c;};
  static ColumnSample cache[16384];
- int band=strata::band(low);
  auto &p=cache[seed(x,y)&16383];
  U rev=bedCache::at(x,y);
  if(p.rev!=rev||p.x!=x||p.y!=y||p.k!=band)p={x,y,band,rev,strata::section(x,y,band)};
- const auto &c=p.c;
+ return p.c;
+}
+// Add only the air intervals intersecting a passage. Overlapping projected
+// footprints alone cannot wet a tunnel on the other side of a stone roof.
+void gather(int x,int y,float low,float high,bool remember,bool anchor=false){
+ int band=strata::band(low);
+ const auto &c=columnAt(x,y,band);
  auto *voxel=lookup(x,y);
  bool dug=strata::cut(x,y)||voxel;
  auto visit=[&](float bed,float roof){
@@ -166,7 +171,7 @@ void gather(int x,int y,float low,float high,bool remember,bool anchor=false){
   }
   if(!anchor&&bed>=high-.012f)return;
   bool stream=c.stream>.01f&&c.water>0&&c.line<roof&&c.line>bed-5&&!external;
-  add(x,y,bed,roof,source,dug,external,remember,stream,c.line,reserve);
+  add(x,y,bed,roof,source,dug,external,remember,stream,c.line,reserve,stream?mx(0,c.line-c.originalBed):0);
  };
  if(voxel){
   float floor=voxel->base-LOW;
@@ -258,51 +263,133 @@ void divide(){
   }
  }
 }
-// Keep the brook inside the excavation. Every pit fills to its lowest rim:
-// natural floor, a lake, or the brook itself where it carries on downhill.
-// Steeper cuts above that rim only carry a thin running sheet.
-void contain(){
- constexpr float sheet=.05f;
+// Where the brook goes once it has left its bed. Search outward from the foot
+// of the fall, lowest ground first. Whatever lies below the first way out is a
+// pit and fills to that rim. From there on the water takes one narrow course,
+// and starts again at the next lower ground, over the cut and the cave floor
+// alike. It joins any water it meets, and soaks away after `course` metres.
+namespace descent {
+constexpr int course=48,hollow=250;
+int heap[capacity],waiting,order;
+U owner[capacity],runs; // This course may cross its own water, and only that.
+// A lake keeps its own stock of water. A pit beside it can fill to its line.
+float surface(const Layer &a){return a.basin?mx(a.n.bed,a.natural):a.n.bed;}
+bool before(int a,int b){
+ float p=surface(layer[a]),q=surface(layer[b]);
+ return p<q||(p==q&&layer[a].n.next<layer[b].n.next);
+}
+void push(int i){
+ auto &a=layer[i]; // Level ground: wander a little, but keep the nearest first.
+ a.n.next=order++ +(a.edited?0:6*noise(a.x*.31f,a.y*.31f));
+ int k=waiting++;
+ while(k&&before(i,heap[(k-1)/2])){heap[k]=heap[(k-1)/2];k=(k-1)/2;}
+ heap[k]=i;
+}
+int pop(){
+ int top=heap[0],last=heap[--waiting],k=0;
+ for(int c;(c=2*k+1)<waiting;k=c){
+  if(c+1<waiting&&before(heap[c+1],heap[c]))c++;
+  if(!before(heap[c],last))break;
+  heap[k]=heap[c];
+ }
+ heap[k]=last;return top;
+}
+bool wet(const Layer &a){return a.basin||a.n.head>a.n.bed+.001f;}
+void wetten(Layer &a,float line){
+ line=mn(line,a.roof-.015f);
+ if(line<=mx(a.n.head,a.n.bed+.012f))return;
+ a.n.head=line;queueCell(a);
+}
+void run(int at,float feed,bool remember){
+ int *seen=springs::members,*from=springs::parent,gone=0;
+ const U self=++runs;
+ auto met=[&](Layer &a){return wet(a)&&owner[&a-layer]!=self;};
+ // Water never stands higher than what feeds it.
+ auto claim=[&](Layer &a,float line){if(!met(a)){owner[&a-layer]=self;wetten(a,mn(line,feed));}};
+ while(true){
+  const U mark=++generation;
+  waiting=order=0;push(at);marked[at]=mark;from[at]=-1;
+  float line=layer[at].n.bed,rim=absent;
+  int n=0,wild=0,exit=-1;
+  while(waiting){
+   int i=pop();auto &a=layer[i];
+   if(n&&(met(a)||a.n.bed<line-.02f)){
+    if(a.basin)line=mx(line,surface(a));
+    exit=i;break;
+   }
+   if(a.n.bed>feed-.02f)break;
+   line=mx(line,a.n.bed);seen[n++]=i;
+   if(!a.edited){
+    if(rim==absent)rim=line;
+    if(++wild>hollow)break;
+   }
+   for(int k=0;k<4;k++)gather(a.x+dx[k],a.y+dy[k],a.n.bed,a.n.bed+.4f,remember);
+   springs::neighbours(a,[&](Layer &b){
+    int k=int(&b-layer);
+    if(marked[k]==mark||b.regulated||b.roof>=strata::sky)return;
+    marked[k]=mark;from[k]=i;push(k);
+   });
+  }
+  const bool lost=exit<0&&wild>hollow;
+  const float film=.03f+.09f*mx(0,1-float(gone)/course);
+  float level=exit>=0?line+film:lost?rim+film:mn(feed,line+film);
+  if(exit<0&&!lost&&n&&waiting)level=feed; // The pit holds all of it.
+  if(lost&&!layer[at].edited){
+   // The floor of a wide hollow: gravel takes what arrives, a puddle stays.
+   level=layer[at].n.bed+.2f;
+   for(int j=0;j<n;j++)if(layer[seen[j]].n.bed<level-.012f)claim(layer[seen[j]],level);
+   return;
+  }
+  bool pit=false;
+  for(int j=0;j<n;j++)pit|=layer[seen[j]].n.bed<(lost?rim:line)-.02f;
+  if(exit<0&&!lost)pit=true;
+  if(pit)for(int j=0;j<n;j++)if(layer[seen[j]].n.bed<level-.012f)claim(layer[seen[j]],level);
+  if(exit<0&&!lost)return;
+  int end=lost?seen[n-1]:exit;
+  const bool arrived=!lost&&met(layer[end]);
+  float crest=absent;
+  for(int i=end;i>=0;i=from[i]){
+   auto &a=layer[i];
+   crest=mx(crest,a.n.bed);
+   if(!a.edited)gone++;
+   if(i==end&&arrived)continue;
+   claim(a,crest+film);
+   if(gone<course-10)springs::neighbours(a,[&](Layer &b){
+    if(!wet(b)&&!b.regulated&&b.roof<strata::sky&&ab(b.n.bed-a.n.bed)<.07f)claim(b,crest+film);
+   });
+  }
+  if(arrived||lost||gone>=course||(layer[end].stream&&!layer[end].edited))return;
+  at=end;feed=layer[end].n.head;
+ }
+}
+}
+// The brook leaves its bed through the cut. `divide` decides which part of it
+// is still fed, and every fed cell beside lower dug ground spills there.
+void contain(bool remember){
  auto native=[](const Layer &a){return a.source>a.n.bed&&!undercut(a);};
- auto dug=[&](const Layer &a){return a.edited&&!a.basin&&!a.regulated&&!native(a);};
  while(front<tail)layer[pendingCells[(front++)&mask]].n.slot=0;
  front=tail=0;
  for(int i=0;i<size;i++){
   auto &a=layer[i];
   if(!a.basin&&!a.regulated&&a.source<=a.n.bed)a.n.head=a.n.bed;
-  a.n.spill=1e7f;
  }
  divide();
- // Lowest escape from each dug cell, working inward from the rim.
  for(int i=0;i<size;i++){
-  auto &a=layer[i];if(!dug(a))continue;
-  springs::neighbours(a,[&](Layer &b){
-   if(dug(b))return;
-   float rim=b.basin?b.natural:b.regulated?b.n.head:native(b)?b.source:b.n.bed;
-   a.n.spill=mn(a.n.spill,mx(a.n.bed,mx(b.n.bed,rim)));
-  });
-  if(a.n.spill<1e7f)queueCell(a);
+  auto &a=layer[i];
+  // The water falls with the bed. It never hangs as a pillar at the old line.
+  if(undercut(a))a.n.level=mn(a.n.level,a.n.bed+a.deep);
+  if(descent::wet(a)&&!a.basin)queueCell(a);
  }
  while(front<tail){
   auto &a=layer[pendingCells[(front++)&mask]];a.n.slot=0;
+  const bool brook=native(a)||a.regulated;
   springs::neighbours(a,[&](Layer &b){
-   if(!dug(b))return;
-   float line=mx(a.n.spill,b.n.bed);
-   if(line<b.n.spill-.0001f){b.n.spill=line;queueCell(b);}
-  });
- }
- // Then follow the supply through the cut without ever leaving it. A pit
- // that brims over into the lower brook feeds it again.
- for(int i=0;i<size;i++)if(layer[i].n.head>layer[i].n.bed+.001f&&!layer[i].basin)queueCell(layer[i]);
- while(front<tail){
-  auto &a=layer[pendingCells[(front++)&mask]];a.n.slot=0;
-  springs::neighbours(a,[&](Layer &b){
-   float h;
-   if(dug(b))h=mn(sharedTop(a,b,a.n.head),mx(b.n.spill,b.n.bed+sheet));
-   else if(b.stream&&native(b)&&a.n.head>=mn(b.source,b.natural)-.02f)h=b.source;
-   else return;
-   if(h<=b.n.head+.001f)return;
-   b.n.head=h;queueCell(b);
+   if(b.basin||b.regulated||descent::wet(b))return;
+   if(b.stream&&native(b)){
+    // Water that runs into the lower brook feeds it again.
+    if(!brook||a.n.head>=mn(b.source,b.natural)-.02f)descent::wetten(b,b.source);
+   }else if(brook&&b.edited&&b.roof<strata::sky&&sharedTop(a,b,a.n.head)>absent)
+    descent::run(int(&b-layer),a.n.head,remember);
   });
  }
 }
@@ -348,7 +435,7 @@ void rebuild(bool remember){
   auto &a=layer[i];if(!a.basin)continue;
   for(int k=0;k<4;k++)gather(a.x+dx[k],a.y+dy[k],a.natural-.01f,a.natural+.02f,remember,true);
  }
- if(!spread(remember))contain();
+ if(!spread(remember))contain(remember);
  // The surface solver already owns all open-air cuts (including blast
  // craters). Only exchange across an opening into a roofed neighbour.
  touchesSurface=false;
@@ -365,6 +452,11 @@ void rebuild(bool remember){
   });
   if(a.inlet)interfaces[interfaceCount++]=i;
   touchesSurface|=a.inlet;
+ }
+ for(int i=0;i<size;i++){
+  auto &a=layer[i];if(!a.stream||a.edited||a.external||a.source<=a.n.bed)continue;
+  a.apart=true;
+  for(int k=0;k<4;k++)each(a.x+dx[k],a.y+dy[k],[&](Layer &b){if(b.edited)a.apart=false;});
  }
  schedule();stamp=revision;waterStamp=epoch;
 }
