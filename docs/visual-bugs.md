@@ -69,3 +69,17 @@ The real way out had the opposite fault. From 50 to 168 m inside it was a flat p
 ## Storms and strikes underground
 
 Events may start anywhere, also right above a cave, but they stay outside. `flow::at` lets no wind through five metres of rock. In the page `alpine.belowRock(s)` decides for the player: no label or arrow, no weather line, no storm music, no roar of fire and no damage. A quake still shakes and hurts, and a crater that opens the roof ends the shelter.
+
+## CAVE-03 · Smeared walls, a bright floor and sky inside a cave after digging
+
+**Fixed · Player report, December 24, 2026**
+
+After digging beside the lagoon of a cave there was a lag spike, and then the rock looked like the lowest graphics: tall smeared stripes for walls, a blurry floor, and sky and rain in the cave. The graphics level had not changed. A wide surface crater had taken the roof off the cave, and the rock shell drew such a pit badly. A crater of radius 60 beside the lagoon reproduces it. Which stroke made it is not known: from inside the cave the laser only ever makes bores of up to 10 m.
+
+- The curtains: at the edge of the loaded rock, 60 m from the player, the floor of an open pit had its outer corners pinned to the hill. One floor tile became a sheet up to 40 m tall. `brink` in `source/rockmesh.h` now pins only what is near the height of the hill, and `connect` closes the rest with a wall of ordinary metre faces.
+- The blurry floor: rock open to the sky lost its cave relief in `public/alpine.js`. It keeps it now, and only the lip hands over to the hillside.
+- Sky in the wall: a bore that broke out past the loaded rock into a roofed cave left the wall open there. Only a gap under the open sky stays open.
+- Spikes on the rim: the rings of ground are drawn after the rock, so the first frame after a wide dig, or after arriving from afar, set the rim on the old ground, and it stayed there until the player walked on. `unsettled` sets it once more.
+- Stalagmites went missing after a few digs, because ground and rock filled the buffer. They may use the forest's part of it underground.
+
+Limit: a pit wider than the 60 m of loaded rock ends in that wall, which moves along with the player. Run `node source/test-cave-crater.mjs`.

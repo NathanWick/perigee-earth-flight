@@ -4001,6 +4001,7 @@ API(prepareFrame) int prepareFrame(int width,int height,int hardware,int hullCou
   batches::batch[batches::Blocks].valid=false;
  }
  if(grove::relight){++strata::stonework::lamps;grove::relight=false;batches::batch[batches::Blocks].valid=false;changedLight=true;}
+ if(strata::stonework::unsettled()){strata::stonework::retained.valid=false;batches::batch[batches::Blocks].valid=false;changedLight=true;}
  static U waterEpoch;
  // The separate metre wave pass follows every change. Coalesce updates
  // of the opaque bed under it (sub-centimetre pool rise per refresh).
