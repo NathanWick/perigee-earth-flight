@@ -43,6 +43,17 @@ for(const style of [0,3,8]){
 }
 assert.equal(draw(9).length,alone.length,'first-person view after drawing friends')
 
+// A crouch opens the knees, standing still and through a whole stride.
+// The gap is measured on a friend who faces the lens, at the height of the
+// knees and ahead of the hips.
+const stance=view(m.crewStances(),5)
+const kneeGap=speed=>{
+ stage();c.set([0,3,0,Math.PI,speed,1],26);c[25]=1;stance.set([1,1])
+ const v=draw(2),gap=[9,9];stance.fill(0)
+ for(let i=0;i<v.length;i+=4)if(v[i+1]>-.76&&v[i+1]<-.58&&v[i+2]<2.82){const k=+(v[i]>0);gap[k]=Math.min(gap[k],Math.abs(v[i]))}
+ return gap[0]+gap[1]
+}
+for(const speed of [0,.8,1.6])assert(kneeGap(speed)>.2,'knees stay apart in a crouch at '+speed+' m/s: '+kneeGap(speed))
 // Every tool keeps a hand on it, and a strike moves the hand.
 const tools={empty:()=>{},axe:()=>c[182]=1,sword:()=>c[248]=2,bucket:()=>c[248]=3,rifle:()=>c[248]=5,shovel:()=>c[248]=7,rake:()=>c[248]=8,torch:()=>c[180]=1,phone:()=>c[248]=16}
 const seen=new Map()
