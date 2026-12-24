@@ -5,8 +5,8 @@ m.prepare();m.bake();m.seedVillage()
 const c=new Float32Array(m.memory.buffer,m.config(),256)
 const stub=()=>({append(){},classList:{toggle(){},remove(){},add(){}},querySelector:()=>stub(),setAttribute(){},addEventListener(){}})
 const el={},$=id=>el[id]??=stub()
-const code=['physics','universe','mirror','helios','session','giants'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
- .replace('return {frame,draw,attach,hide,equip','return {actors,actor,pose,point,distance,populate,wildCell,tread,near:()=>near,rocks,frame,draw,attach,hide,equip')
+const code=['physics','universe','mirror','helios','session','things','giants'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+ .replace('return {frame,draw,attach,hide,equip','return {actors,actor,hobble,pose,point,distance,populate,wildCell,tread,near:()=>near,rocks,frame,draw,attach,hide,equip')
 Function('m','c','$','document','window','assert','performance','const handlers={};'+code+`
 const ambientLoad={level:0}
 let alpine,flightDeck,firstPerson=true,s=home(),room='',pilotId='test',panel='',paused=false,joined=false,audio=false,forge={enabled:false,active:()=>false},hurt=0,keys,drag,joyX,joyY
@@ -203,6 +203,20 @@ for(const altitude of [2500,3601,6500,8700,10100]){
 }
 // Pick a real seeded territory outside the starting area and view the
 // same moving root from three distances. No survey until admitted.
+// A ruined leg slows it down without a jump, and it heals later.
+{
+ giants.actors.clear()
+ const o=giants.actor(120,[0,0,1,0,0,1000]);giants.pose(o,1040)
+ const walk=(from,to)=>{let far=0,old=null;for(let t=from;t<=to;t+=.1){giants.pose(o,t);if(old)far=Math.max(far,Math.hypot(o.x-old[0],o.y-old[1],(o.eye[2]-old[2])/2));old=[o.x,o.y,o.eye[2]]}return far}
+ const far=()=>giants.distance(o,1200)-giants.distance(o,1060)
+ const healthy=far(),before=walk(1040,1060)
+ for(let i=0;i<8;i++)things.harm('titan',o.condition,4,1,1)
+ assert.equal(o.condition[4],0);o.last=1060;giants.hobble(o,1060)
+ assert(o.pace>.5&&o.pace<.65);assert(far()<.75*healthy,far()+' '+healthy)
+ assert(walk(1060.01,1200)<Math.max(before*1.6,16),'no jump while it limps')
+ const at=[o.x,o.y];giants.pose(o,1299.9);const a=[o.x,o.y];giants.pose(o,1300.1)
+ assert.equal(o.condition[4],1);assert.equal(o.pace,1);assert(Math.hypot(o.x-a[0],o.y-a[1])<16,'no jump when it heals')
+}
 giants.actors.clear()
 let candidate=51005000
 while(!giants.wildCell(candidate))candidate++

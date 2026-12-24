@@ -11,6 +11,8 @@
 //            {x,y,z,h,r,reach,name}, a column and how far away one can start
 //  seats(o,rider)  its places to sit, {name,at:[x,y,z],yaw}, where they are
 //            right now, or none once it is gone. The rider is only passed when seated
+// A body that can be hurt has a plan in `bodies`: its parts, how tough each is,
+// and what the whole can no longer do without it.
 // The facts belong to whoever owns the object and are read when asked, so
 // nothing is stored twice and saves do not change. A crowd of animals or trees
 // stays in the engine and answers through here.
@@ -38,6 +40,16 @@ globalThis.things=(()=>{
   const list=[]
   for(const [kind,k] of kinds)if(k.near&&!skip.includes(kind))for(const o of k.near(near)){o.kind??=kind;list.push(o)}
   return list
+ }
+ // Something of `kg` strikes an outline at `speed` metres a second along nx,ny.
+ // Both share the blow by weight. A light one pushes, a hard one knocks down
+ // whoever stands there. Returns the speed the striker loses.
+ const knockdown=4.2,injury=12
+ function strike(o,nx,ny,speed,kg,metres=0){
+  const gain=speed*kg/(kg+(o.mass||Infinity)),kick=Math.min(22,gain*.69)
+  if(gain>=knockdown&&typeof trail!=='undefined'&&trail.knock?.(o,nx*kick,ny*kick,Math.min(10.2,1.05+.31*gain),gain>=injury))o.gone=true
+  else if(o.push){const d=o.push(nx,ny,Math.min(.28,metres),gain)||0;o.x+=nx*d;o.y+=ny*d}
+  return speed-gain
  }
  const parts=(kind,o)=>kinds.get(kind)?.parts?.(o)||[]
  // What a person could climb on. Anything with an outline will do, without a
@@ -104,6 +116,7 @@ globalThis.things=(()=>{
  }
  function weight(kg){
   if(!(kg>0))return ''
+  if(kg>=1e9)return Math.round(kg/1e9)+' million t'
   if(kg>=1000)return (kg/1000).toFixed(kg<10000?1:0)+' t'
   return kg>=10?Math.round(kg)+' kg':kg>=1?kg.toFixed(1)+' kg':Math.max(1,Math.round(kg*1000))+' g'
  }
@@ -115,6 +128,53 @@ globalThis.things=(()=>{
  // The lines every inspector shows.
  const lines=c=>c?[weight(c.kg),age(c.years),c.made,c.note].filter(Boolean):[]
 
+ // One row for each part, in the order that a hit reports it.
+ //  tough  share of the whole's health it takes to ruin the part alone
+ //  counts how much of a blow there the whole feels
+ //  move, work, sense  what of each the whole loses with it, bit by bit
+ //  lame   how much more movement goes once it is ruined
+ //  ends   the whole stops with it: a body dies, an engine no longer drives
+ const limb=(name,does,tough=.36)=>({name,tough,counts:.53,...does})
+ const trunk={name:'Body',counts:1},skull={name:'Head',tough:.8,counts:2.7,move:.18,sense:1}
+ const arm={work:.5},leg={move:.29,lame:.25},heart={name:'Heart',ends:true}
+ const creature=(a,b,c,d,fore)=>[trunk,skull,limb(a,fore),limb(b,fore),limb(c,leg),limb(d,leg),heart]
+ // For a vehicle, move is its grip on the road. One rifle round bursts a tire.
+ const tire={tough:.5,counts:0,move:.14}
+ const bodies={
+  person:creature('Left arm','Right arm','Left leg','Right leg',arm),
+  beast:creature('Left front','Right front','Left hind','Right hind',{...arm,move:.15,lame:.25}),
+  bird:creature('Left wing','Right wing','Left hind','Right hind',arm),
+  vehicle:[trunk,{name:'Engine',tough:1.6,counts:0,ends:true},...['front left','front right','rear left','rear right'].map(n=>({...tire,name:'Tire, '+n}))],
+  // Legs carry it, the left arm throws, and only the crown ends it.
+  titan:[{name:'Stone armor',counts:0},{name:'Head',tough:7.7,counts:0,sense:1},
+   {name:'Left arm',tough:7.7,counts:0,work:.5},{name:'Right arm',tough:7.7,counts:0,work:.5},
+   {name:'Right leg',tough:7.7,counts:0,move:.3,lame:.12},{name:'Left leg',tough:7.7,counts:0,move:.3,lame:.12}]
+ }
+ const whole=plan=>bodies[plan].filter(p=>p.tough||!p.ends).map(()=>1)
+ // A blow lands on one part. Changes `condition` and returns what the whole
+ // feels, whether this ruined the part, and whether that ends the whole.
+ function harm(plan,condition,part,points,max){
+  const p=bodies[plan][part]
+  if(!p)throw new Error('No part '+part+' in '+plan)
+  const before=condition[part]??1
+  if(p.tough)condition[part]=Math.max(0,before-points/(max*p.tough))
+  const broke=p.tough?before>0&&!condition[part]:!!p.ends
+  return {name:p.name,lost:p.ends&&broke&&!p.tough?Infinity:p.counts?Math.max(1,Math.round(points*p.counts)):0,broke,ends:broke&&!!p.ends}
+ }
+ // What is left of moving, working (arms, jaws, tools) and sensing, 0 to 1.
+ function able(plan,condition){
+  const out={move:1,work:1,sense:1}
+  if(condition)bodies[plan].forEach((p,i)=>{
+   const gone=1-(condition[i]??1)
+   if(!gone)return
+   for(const k of ['move','work','sense'])if(p[k])out[k]-=p[k]*gone
+   if(p.lame&&gone===1)out.move-=p.lame
+  })
+  for(const k in out)out[k]=unit(out[k])
+  return out
+ }
+ const hurt=(plan,condition)=>condition?bodies[plan].filter((p,i)=>(condition[i]??1)<.995).map(p=>p.name):[]
+
  define('animal',{near:near=>typeof companions==='undefined'?[]:companions.timberBodies?.(near)||[],
   mind:o=>globalThis.wildMotives?.of(o.ref?o.ref.id:o.id)?.missions.map(q=>({name:q.text,weight:q.weight,now:q.now}))||[],
   read(o){
@@ -122,8 +182,8 @@ globalThis.things=(()=>{
   return {name:t?.label||species[o.type],kg:mass('animal',o),material:'flesh',years:t?.age,alive:!dead,
    condition:dead&&o.whole>0?(o.scale/o.whole)**3:1}
  }})
- define('person',{near:near=>(typeof trail==='undefined'?[]:trail.people?.()||[]).filter(o=>near(o.x,o.y)).map(o=>(
-   {id:o.id,name:characters.name(o.id,o.kind),x:o.x,y:o.y,z:o.z??0,h:1.8*(o.tall||1),r:.4,mass:mass('person',o),push:(nx,ny,d,speed)=>trail.nudge?.(o.id,nx,ny,d,speed)||0})),
+ define('person',{near:near=>(typeof trail==='undefined'?[]:trail.people?.()||[]).filter(o=>!o.down&&near(o.x,o.y)).map(o=>(
+   {x:o.x,y:o.y,z:o.z??0,h:1.8*(o.tall||1),r:.4,mass:mass('person',o),id:o.id,name:characters.name(o.id,o.kind),push:(nx,ny,d,speed)=>trail.nudge?.(o.id,nx,ny,d,speed)||0})),
   mind:o=>o.mode?[{name:o.mode,weight:1,now:true}]:[],
   read(o){
   const who=characters.find(o.id)
@@ -153,16 +213,19 @@ globalThis.things=(()=>{
   read(q){
   const b=q.rover,spec=b&&buggy.specs[b.kind];if(!spec)return null
   const wreck=b.wreck,lost=wreck?Math.max(...wreck.crush):0,flat=typeof crumple==='undefined'?0:4-crumple.wheels(b)
+  const burst=wreck?[0,1,2,3].filter(i=>crumple.flat(b,i)).length:0
   const [x,y]=alpine.local(q)
-  return {id:q.id,name:buggy.label(q)||'Vehicle',at:[x,y,b.z+1],kg:spec.mass-parts('vehicle',q).reduce((n,p)=>n+(p.on?0:p.kg),0),material:'steel',condition:wreck?.dead?0:1-Math.max(lost,flat/4),
-   note:wreck?.dead?'Wrecked':flat?flat+(flat>1?' wheels':' wheel')+' missing':b.drowned?'Flooded':''}
+  return {id:q.id,name:buggy.label(q)||'Vehicle',at:[x,y,b.z+1],kg:spec.mass-parts('vehicle',q).reduce((n,p)=>n+(p.on?0:p.kg),0),material:'steel',condition:wreck?.dead?0:1-Math.max(lost,(flat+burst/2)/4),
+   note:wreck?.dead?'Wrecked':burst?burst+' flat tire'+(burst>1?'s':''):flat?flat+(flat>1?' wheels':' wheel')+' missing':b.drowned?'Flooded':''}
  }})
  // One place, for as long as something still holds it up.
  define('solid',{seats:o=>Math.abs(alpine.hydro().elevation(o.x,o.y)-o.z-o.h)<.6?[{name:'On top',at:[o.x,o.y,o.z+o.h]}]:[]})
+ // A walking mountain, in the build of a person but made of stone.
  define('titan',{hosts:()=>typeof giants==='undefined'?[]:giants.hosts?.()||[],seats:o=>giants.seats(o),
-  read:o=>({name:o.name,kg:materials.stone.density*2.4e6*(o.k||1)**3,material:'stone'})})
+  parts:o=>bodies.titan.map((p,i)=>({name:p.name,condition:o.condition[i],on:o.condition[i]>0})),
+  read:o=>({name:o.name,at:[o.x,o.y,o.z],kg:75*(656*o.k)**3*materials.stone.density/materials.flesh.density,material:'stone',alive:o.hp>0,condition:o.hp/4})})
  define('dragon',{hosts:()=>globalThis.civic?.dragonHosts?.()||[],seats:(o,rider)=>globalThis.civic.dragonSeats(rider),
   read:()=>({name:'City dragon',kg:38000,material:'flesh',alive:true})})
  define('item',{read:o=>globalThis.fieldItems?.facts?.(o)})
- return {materials,define,card,around,hosts,seats,solid,parts,mind,split,rockScale,mass,weight,age,lines,kinds:()=>[...kinds.keys()]}
+ return {materials,define,card,around,hosts,seats,solid,strike,knockdown,injury,parts,mind,split,rockScale,mass,weight,age,lines,bodies,whole,harm,able,hurt,kinds:()=>[...kinds.keys()]}
 })()
