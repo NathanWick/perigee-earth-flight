@@ -977,7 +977,7 @@ extern bool guestStance;
 void suitArm(V shoulder,V elbow,V wrist,int k,V r){
  auto &d=person::doll;const int i=k<0;if(!d.open)return;(void)r;
  if(flightFrom>=0){const Lean lean;shoulder=lean.rig(shoulder);elbow=lean.rig(elbow);wrist=lean.rig(wrist);}
- d.arm[i]=true;d.shoulder[i]=shoulder;d.elbow[i]=elbow;d.wrist[i]=wrist;
+ d.arm[i]=true;d.idle[i].on=false;d.shoulder[i]=shoulder;d.elbow[i]=elbow;d.wrist[i]=wrist;
 }
 // One boot per leg. The heel lands first, the sole rolls flat, and the toe
 // pushes off. Pitch comes from where the boot is, so it follows stairs,
@@ -1059,7 +1059,7 @@ void legs(V o,Motion &m){
  auto sleeve=[&](V shoulder,V elbow,V hand,int k,float curl){
   suitArm(shoulder,elbow,hand,k,r);
   V along=norm(hand-elbow),in=figure::across(r*(-.86f*k)-f*.5f,along,u);
-  figure::open(hand+along*.052f,norm(along+in*.12f),in,curl,k,gloves(style,false),elbow);
+  person::doll.idle[k<0]={true,hand+along*.052f,norm(along+in*.12f),in,elbow,curl,k,style};
  };
  const bool planted=pilot[23]&&!dive&&!saddle&&seat<=0;
  for(int k=-1;k<=1;k+=2){
