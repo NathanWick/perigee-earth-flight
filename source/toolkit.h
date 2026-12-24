@@ -7,7 +7,7 @@
 namespace grove {extern int inFront;}
 namespace toolkit {
 enum Matter {Coat,Wood,Steel,Leather,Brass,Polymer,Glow,Glass,Iron,Zinc,Cord,Liquid};
-enum Tool {Axe,CopperAxe,Pickaxe,Fork,Staff,Hoe,Sword,Practice,Bucket,Water,Rifle,Bolt,Laser,Sling,Torch,Saw,Plane,Adze,Total};
+enum Tool {Axe,CopperAxe,Pickaxe,Fork,Staff,Hoe,Sword,Practice,Bucket,Water,Rifle,Bolt,Laser,Sling,Torch,Saw,Plane,Adze,Longsword,Total};
 // One corner. `own` is where it sits on its part, so that grain follows every
 // piece of wood; `wear` is how bright use has rubbed it.
 struct Point {V p;float ao;V n;float matter;V col;float wear;V own;float part;};
@@ -215,6 +215,21 @@ void sword(bool wood){
   if(!wood)ball({0,.0185f*k,.147f},{.0118f,.0062f,.0118f},Glass,rgb(0x1fb5ae),16);
  }
 }
+// Made for two hands: a long blade, a straight cross and a grip with room for
+// both, waisted by a ring in the middle.
+void longsword(){
+ const int metal=Steel+dye,trim=Brass+2*dye;
+ auto fuller=[&](V q){const float k=sm(.17f,.22f,q.z)*sm(.80f,.66f,q.z),u=q.x/.0115f;return V{q.x,q.y*(1-.74f*k*sm(1.f,.45f,ab(u))),q.z};};
+ part(plain,{{.150f,.0330f,.0096f,0,0,-1,.1f},{.340f,.0315f,.0088f,0,0,-1,.15f},{.560f,.0292f,.0080f,0,0,-1,.2f},{.780f,.0262f,.0072f,0,0,-1,.2f},{.960f,.0226f,.0062f,0,0,-1,.3f},{1.060f,.0160f,.0050f,0,0,-1,.5f},{1.115f,.0076f,.0030f,0,0,-1,.8f},{1.140f,.0006f,.0006f,0,0,-1,1}},32,metal,steel,fuller);
+ // The cross reaches wide and swells into a bead at each end.
+ auto lay=[](V q){return V{q.x,q.z,.147f+q.y};};
+ smooth(plain,{{-.176f,.0008f,.0008f},{-.173f,.0100f,.0100f,0,0,0,.4f},{-.160f,.0132f,.0132f,0,0,0,.3f},{-.146f,.0088f,.0086f},{-.070f,.0088f,.0092f,0,0,.4f},{0,.0215f,.0150f,0,0,.5f},{.070f,.0088f,.0092f,0,0,.4f},{.146f,.0088f,.0086f},{.160f,.0132f,.0132f,0,0,0,.3f},{.173f,.0100f,.0100f,0,0,0,.4f},{.176f,.0008f,.0008f}},3,24,trim,brass,lay);
+ smooth(plain,{{-.232f,.0165f,.0142f},{-.150f,.0190f,.0162f},{-.070f,.0208f,.0180f},{.040f,.0218f,.0188f},{.134f,.0192f,.0164f}},4,24,Leather,rgb(0x27303f));
+ const float rings[]={-.229f,-.060f,.131f};for(float z:rings)part(plain,{{z-.006f,.0190f,.0160f},{z-.004f,.0232f,.0202f,0,0,0,.5f},{z+.004f,.0232f,.0202f,0,0,0,.5f},{z+.006f,.0190f,.0160f}},24,trim,brass);
+ // A wheel for a pommel, with a boss on both faces.
+ part(along({0,-.0155f,-.266f},{0,.0155f,-.266f},{1,0,0}),{{0,.0004f,.0004f},{.0002f,.0250f,.0250f,0,0,0,.2f},{.0055f,.0365f,.0365f,0,0,0,.4f},{.0255f,.0365f,.0365f,0,0,0,.4f},{.0308f,.0250f,.0250f,0,0,0,.2f},{.0310f,.0004f,.0004f}},32,trim,brass);
+ for(int k=-1;k<=1;k+=2)ball({0,.0165f*k,-.266f},{.0150f,.0058f,.0150f},Glass,rgb(0xa8322b),16);
+}
 void bucket(){
  // A pail of galvanised steel: wall, rolled lip and pressed ribs, and the
  // inside of it too.
@@ -378,7 +393,7 @@ void build(int id,Point *to,int points,unsigned short *list,int most,bool close)
   case Axe:axe(false);break;case CopperAxe:axe(true);break;case Pickaxe:pickaxe();break;case Fork:fork();break;case Staff:staff();break;
   case Hoe:hoe();break;case Sword:sword(false);break;case Practice:sword(true);break;case Bucket:bucket();break;case Water:water();break;
   case Rifle:rifle();break;case Bolt:bolt();break;case Laser:laser();break;case Sling:sling();break;case Torch:torch();break;
-  case Saw:saw();break;case Plane:planer();break;case Adze:adze();break;
+  case Saw:saw();break;case Plane:planer();break;case Adze:adze();break;case Longsword:longsword();break;
  }
 }
 // The finer cut, for the graphics card. One model at a time.
