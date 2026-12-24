@@ -924,6 +924,7 @@ const alpine=(()=>{
    uniform vec3 offworld; // another planet, one without air, and its local tone
    ${typeof footprints==='undefined'?'':footprints.shader}
    ${typeof regolith==='undefined'?'':regolith.ground}
+   ${typeof mountainside==='undefined'?'':mountainside.shader}
    out vec4 outColor;
    uniform vec4 rimInk;
    uniform int pass;
@@ -1034,11 +1035,19 @@ const alpine=(()=>{
      RockChart sites=rockChart(world.xy);
      vec4 sw=sites.weight;
      float rockLod=log2(max(1.,max(length(dFdx(delta.xy)),length(dFdy(delta.xy)))/4.));
+     // Steep faces carry their own rock (mountainside.js). Spend nothing there
+     // on the wide textures it would cover.
+     vec3 stepX=dFdx(delta),stepY=dFdy(delta),face=cross(stepX,stepY);
+     face*=(face.z<0.?-1.:1.)/max(1.e-12,length(face));
+     float craggy=${typeof mountainside==='undefined'?'0.':'smoothstep(.55,.85,length(face.xy)/max(face.z,.05))*(1.-smoothstep(3500.,6500.,dist))'};
      vec3 stone=vec3(0.);
+     if(craggy<1.){
      if(sw.w>0.)stone+=sw.w*textureLod(rock,(world.xy+2.)/8192.,rockLod).rgb;
      if(sw.w<1.)stone+=sw.x*textureLod(rock,(sites.a.xy+2.)/8192.,rockLod).rgb
        +sw.y*textureLod(rock,(sites.b.xy+2.)/8192.,rockLod).rgb
        +sw.z*textureLod(rock,(sites.c.xy+2.)/8192.,rockLod).rgb;
+     }
+     stone=mix(stone,vec3(.434),craggy);
      float zone=max(abs(world.x),abs(world.y));
      float wild=max(smoothstep(1840.,2290.,abs(world.x-7200.)),smoothstep(1830.,2210.,abs(world.y)));
      float zoneMix=max(1.-smoothstep(1220.,1800.,zone),min(wild,smoothstep(5400.,5950.,zone)));
@@ -1065,13 +1074,15 @@ const alpine=(()=>{
      vec2 chartRay=vec2(delta.x/chartEast,delta.y);
      vec2 pdx=dFdx(chartRay),pdy=dFdy(chartRay);
      float width=max(length(pdx),length(pdy));
+     vec4 shape=vec4(vec2(128./255.),128./255.,128./255.);
+     float formed=0.;
      if(dist>50.&&fog<.999){
       vec3 key=normalize(vec3(sunSlope,1.));
-      float slopes=terrainLight(world.xy,width,dist,key,.38+.36*zoneMix);
+      float slopes=craggy<1.?mix(terrainLight(world.xy,width,dist,key,.38+.36*zoneMix),1.,craggy):1.;
       if(climate>0.){
        // A small mip bias preserves distant relief at grazing angles.
        float lod=log2(max(1.,width/(16.+7.*smoothstep(800.,3000.,dist))));
-       vec4 shape=vec4(0.);
+       shape=vec4(0.);formed=climate;
        if(sw.w>0.)shape+=sw.w*textureLod(forms,(world.xy+2.)/8192.,lod);
        if(sw.w<1.)shape+=sw.x*groundSlope(textureLod(forms,(sites.a.xy+2.)/8192.,lod),sites.a.z)
           +sw.y*groundSlope(textureLod(forms,(sites.b.xy+2.)/8192.,lod),sites.b.z)
@@ -1084,6 +1095,8 @@ const alpine=(()=>{
       float relief=mix(1.-fog,sqrt(max(0.,1.-fog)),ridge);
       col*=mix(1.,clamp(slopes,.48,1.52),relief*smoothstep(50.,460.,dist));
      }
+     ${typeof mountainside==='undefined'?'':`// The slopes across a valley. The mesh gives the face, the survey its folds.
+     if(dist>8.)col=mountainside(col,delta,vec3(fieldPhase+chartRay,world.z),face,stepX,stepY,dist,shape,formed,grain,fog,haze,vec3(sunSlope,1.),1.);`}
      if(urban>0.&&dist>260.){
       vec3 info=textureLod(district,vec3(city,0.),log2(max(1.,width/128.))).rgb;
       float w=urban*smoothstep(260.,1300.,dist);
@@ -1919,6 +1932,7 @@ const alpine=(()=>{
   gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
   gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
   gl.uniform1i(loc('crowns'),9)
+  if(typeof mountainside!=='undefined')mountainside.attach(gl,loc)
   for(const [id,key,at] of [[0,'grass',m.grass()],[1,'rock',m.rock()]]){
    texture(id,key,2048,at)
    globalThis.texturePack?.(gl)?.swap(gl.TEXTURE_2D,gl.getParameter(gl.TEXTURE_BINDING_2D),2048,2048,{unit:id,opaque:true})

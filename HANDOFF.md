@@ -25,6 +25,15 @@ its own starts with the last choice. The shared world never takes a player's sky
 - `Growth` puts pines or hanging hair on a skin. It is left out on the plain renderer and far away.
 - Speed close up, in the cloud: `KIND=0 node source/bench-giants.mjs`. Rerun `source/test-solids.mjs` when a limb changes.
 
+## Mountainsides across a valley
+
+- `public/mountainside.js` gives slopes cliffs with rock beds, loose stones, brush, gullies and snow on ledges, per pixel in the ground shader of alpine.js. The mesh has a corner only every 16 to 64 m there, so vertex colours alone look bare. It changes colour and light only: no height, collision, save or room is touched, and it needs the graphics card (the software renderer keeps the plain slopes).
+- One 64³ volume of rock relief (slope in three directions, height) is made at start-up in about 60 ms and read at up to four sizes. Its smaller copies average to nothing, so detail leaves with distance without an edge. Windings per 1024 m must stay whole and even, because the camera's place wraps there and the east axis is halved in the far north.
+- What the slope is made of is read from the colour the engine painted (green, white, warm), so biomes, seasons and fresh snow keep working. Steepness comes from the mesh, mixed with the survey's folds where they exist, and is broken up by the relief so triangles don't show.
+- `craggy` in alpine.js skips the wide rock texture and the coarse light on steep faces, which pays for most of the new work.
+- The ground program now reads 15 textures of the 16 that WebGL 2 promises. Before adding another, share one. Texture unit 31 is taken.
+- Run `node source/test-mountainside.mjs`.
+
 ## The enhanced look (a choice, off by default)
 
 - Settings, Graphics, Enhanced look. `public/enhanced.js` holds the choice (`perigee.enhanced` on this computer: absent, `look`, `gpu` or `on`) and the lighting pass. Other work for strong graphics cards follows `enhanced.gpu`. With the choice off, nothing is built or drawn and the engine's frames stay byte for byte the same.
