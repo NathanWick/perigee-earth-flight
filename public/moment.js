@@ -119,15 +119,17 @@ globalThis.moment=(()=>{
   else if(s.walk&&alpine.belowRock(s))w.place='deep'
   const [x,y]=alpine.local(s),off=q=>Math.hypot(q.x-x,q.y-y)
   w.threat=typeof trail==='undefined'?0:trail?.threat||0
+  w.quake=typeof motionFx==='undefined'?0:motionFx.shaking||0
+  const game=globalThis.games?.active
+  w.left=game&&!game.over&&Number.isFinite(game.left)?game.left:0
+  // Of all that happens up there, only a quake is felt in a cave.
+  if(w.place==='deep')return Object.assign(w,{rain:0,charge:0})
   w.strikes=(globalThis.worldEvents?.sites||[]).map(q=>[q,off(q)])
   w.echo=!!globalThis.shockwave?.due?.(x,y,s.walk?s.jump||0:s.h||0)
   const funnel=alpine.funnel,dust=alpine.dustWall
   if(funnel)w.funnel=Math.hypot(funnel[0]-x,funnel[1]-y)
   if(dust)w.dust=dust[0]
-  w.quake=typeof motionFx==='undefined'?0:motionFx.shaking||0
   w.fire=globalThis.wildfire?.loudness()||0
-  const game=globalThis.games?.active
-  w.left=game&&!game.over&&Number.isFinite(game.left)?game.left:0
   return w
  }
  // A report lasts a few seconds, so one that is forgotten ends by itself.

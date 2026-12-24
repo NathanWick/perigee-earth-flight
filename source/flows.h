@@ -36,8 +36,9 @@ const Here &at(double x,double y,float z,float tall){
   const float a=dot(storm,storm),b=dot(blast,blast);
   here.air=storm+blast;
   if(a+b>0)here.thick*=(a*bite+b*squeeze)/(a+b);
-  // Walls and a roof keep most of it out.
-  if(dot(here.air,here.air)>0&&ceiling(x,y,z+.3f)<9999)here.air=here.air*.15f;
+  // Walls and a roof keep most of it out, and a few metres of rock all of it.
+  if(dot(here.air,here.air)>0&&ceiling(x,y,z+.3f)<9999)
+   here.air=here.air*(.15f*sm(5,0,strata::skin(x,y)-(z+2)));
  }
  return here;
 }
