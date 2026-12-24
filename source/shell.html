@@ -16,7 +16,7 @@
 <link rel="stylesheet" href="./play.css?v=350">
 <link rel="stylesheet" href="./sanctuary.css?v=323">
 <link rel="stylesheet" href="./gallery.css?v=364"><link rel="stylesheet" href="./navigation.css?v=339"><link rel="stylesheet" href="./workbench.css?v=321">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=365">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=366">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin?v=117">
 <link rel="stylesheet" href="./worlds.css?v=237">
 <link rel="stylesheet" href="./fix-desk.css?v=280">
@@ -624,6 +624,23 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
+  <article data-release="367">
+   <h3>Mushroom clouds feel the shock wave</h3>
+   <p>When the ring from one bomb reaches the mushroom cloud of another, you see it hit: the stem bends as the ring sweeps through, the near side of the cap caves in, and the whole cloud is shoved over. The bright, punchy start of a bomb or an asteroid lasts about half as long again. Mushroom clouds then stay thick for three and a half minutes before they thin out, and up to eight of them can stand at once.</p>
+  </article>
+  <article data-release="366">
+   <h3>Titans, seen from far up</h3>
+   <p>From the air a Titan used to turn into a gray cutout after a few kilometers while the land beside it kept its colors. Now you see its rock, fur, steel or copper, its light side and its shade from much farther out. They still rise out of the haze at the horizon, now up to 18 kilometers away, and stay in view up to 16 kilometers high.</p>
+   <h3>Real hands to stand on</h3>
+   <p>The flat disk in a Titan's palm is gone. You stand on the hand itself, with the ball of its thumb, a pad behind every finger, folds of skin and a hollow in the middle. Walk out along any finger or the thumb, right to the tip. Rims hold you, only a jump takes you off.</p>
+   <h3>Up close</h3>
+   <p>Rock, hide and metal keep their detail down to the size of a boot print.</p>
+   <h3>Snow meets rock naturally</h3>
+   <p>On steep snowy slopes the rock no longer shows through in squares and sharp corners. Snow ends in a ragged edge, and the rock beside it is dark and wet.</p>
+   <h3>Technical</h3>
+   <p>The game takes a cast of the open hand as it is drawn, in a few milliseconds, once for each kind of Titan. What you walk on is always what you see, also on computers without graphics acceleration.</p>
+   <p>The ground close to you now carries the slope of the place at every corner. Before, each flat triangle within about 30 metres decided for itself how much rock it showed.</p>
+  </article>
   <article data-release="365">
    <h3>One-handed axe and pickaxe</h3>
    <p>The axe and the pickaxe now swing in your right hand alone, always in the same sweep from the upper right to the lower left. The edge catches in the wood or stone for a moment, then goes on through. Other players see the same stroke.</p>
@@ -2970,26 +2987,26 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./hud-room.js?v=336"></script>
 <script src="./chart.js?v=363"></script>
 <script src="./auto-graphics.js?v=231"></script>
-<script src="./boot.js?v=365"></script>
+<script src="./boot.js?v=366"></script>
 <script src="./astronomy.min.js"></script>
 <script src="./sky-time.js?v=336"></script>
 <script src="./climate.js?v=309"></script>
 <script src="./layers.js?v=339"></script>
-<script src="./atmosphere.js?v=363"></script>
+<script src="./atmosphere.js?v=367"></script>
 <script src="./physics.js?v=338"></script>
 <script src="./ocean.js?v=171"></script>
 <script src="./content-registry.js?v=171"></script>
 <script src="./highways.js?v=171"></script>
 <script src="./universe.js?v=351"></script>
-<script src="./regolith.js?v=295"></script><script src="./scene.js?v=334"></script>
+<script src="./regolith.js?v=295"></script><script src="./scene.js?v=366"></script>
 <script src="./wild.js?v=171"></script>
-<script src="./ground-detail.js?v=344"></script><script src="./mountainside.js?v=344"></script>
+<script src="./ground-detail.js?v=344"></script><script src="./mountainside.js?v=366"></script>
 <script src="./shadow-maps.js?v=320"></script>
-<script src="./titan-skin.js?v=336"></script>
+<script src="./titan-skin.js?v=366"></script>
 <script src="./twister.js?v=360"></script>
 <script src="./haboob.js?v=252"></script>
 <script src="./rain-chip.js?v=327"></script><script src="./chip-work.js?v=337"></script><script src="./rain-trial.js?v=337"></script><script src="./water-chip.js?v=337"></script><script src="./body-chip.js?v=357"></script>
-<script src="./blast.js?v=363"></script>
+<script src="./blast.js?v=367"></script>
 <script src="./puffs.js?v=319"></script>
 <script src="./far-effects.js?v=363"></script>
 <script src="./motorcar.js?v=351"></script>
@@ -3002,7 +3019,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./collapse.js?v=356"></script>
 <script src="./enhanced.js?v=360"></script><script src="./sward.js?v=344"></script>
 <script src="./boot-dust.js?v=271"></script><script src="./footprints.js?v=335"></script>
- <script src="./upscale.js?v=332"></script><script src="./alpine.js?v=364"></script>
+ <script src="./upscale.js?v=332"></script><script src="./alpine.js?v=366"></script>
 <script src="./ecology.js?v=282"></script>
 <script src="./signals.js?v=334"></script><script src="./moment.js?v=362"></script>
 <script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=341"></script><script src="./field-audio.js?v=338"></script><script src="./blast-audio.js?v=348"></script><script src="./weather-audio.js?v=338"></script><script src="./wild-voices.js?v=335"></script><script src="./wild-calls.js?v=335"></script><script src="./audio/score.js?v=342"></script><script src="./music.js?v=342"></script>
@@ -3044,7 +3061,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./camp.js?v=365"></script>
 <script src="./controller.js?v=363"></script>
 <script src="./admin.js?v=179"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=336"></script><script src="./traffic.js?v=351"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=333"></script><script src="./routines.js?v=351"></script><script src="./characters.js?v=350"></script><script src="./townsfolk.js?v=350"></script><script src="./tamarack.js?v=351"></script><script src="./marksman.js?v=277"></script><script src="./jobs.js?v=354"></script><script src="./holidays.js?v=354"></script><script src="./trail.js?v=363"></script><script src="./titan-moves.js?v=351"></script><script src="./giants.js?v=351"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=307"></script><script src="./phone-screen.js?v=319"></script><script src="./spawn.js?v=364"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=333"></script><script src="./workbench.js?v=321"></script><script src="./play.js?v=363"></script><script src="./flood.js?v=363"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=336"></script>
+<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=336"></script><script src="./traffic.js?v=351"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=333"></script><script src="./routines.js?v=351"></script><script src="./characters.js?v=350"></script><script src="./townsfolk.js?v=350"></script><script src="./tamarack.js?v=351"></script><script src="./marksman.js?v=277"></script><script src="./jobs.js?v=354"></script><script src="./holidays.js?v=354"></script><script src="./trail.js?v=363"></script><script src="./titan-moves.js?v=351"></script><script src="./giants.js?v=366"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=307"></script><script src="./phone-screen.js?v=319"></script><script src="./spawn.js?v=364"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=333"></script><script src="./workbench.js?v=321"></script><script src="./play.js?v=363"></script><script src="./flood.js?v=363"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=336"></script>
 <script src="./rest-shapes.js?v=364"></script><script src="./field-items.js?v=344"></script>
 <script src="./submarine.js?v=363"></script>
 <script src="./bodies.js?v=334"></script><script src="./pieces.js?v=334"></script><script src="./crumple.js?v=351"></script><script src="./buggy.js?v=351"></script><script src="./parkour.js?v=326"></script><script src="./journeys.js?v=351"></script>
@@ -3061,9 +3078,9 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./action-dial.js?v=220"></script>
 <script src="./garden.js?v=354"></script>
 <script src="./play-controls.js?v=176"></script>
-<script src="./shockwave.js?v=363"></script>
+<script src="./shockwave.js?v=367"></script>
 <script src="./wildfire.js?v=363"></script>
-<script src="./world-events.js?v=363"></script>
+<script src="./world-events.js?v=367"></script>
 <script src="./god.js?v=363"></script>
 <script src="./quest-film.js?v=326"></script>
 <script src="./lessons.js?v=319"></script>
