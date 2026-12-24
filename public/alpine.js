@@ -1546,6 +1546,14 @@ const alpine=(()=>{
   function markLand(on){
    gl.stencilFunc(gl.ALWAYS,+on,255)
   }
+  // Where the scene is drawn: the canvas, or upscale.js's smaller picture.
+  const upscaler=globalThis.upscale?.attach(gl)
+  let stage=null
+  // The last step of a frame. Later effects belong right before it.
+  function conclude(){
+   if(stage&&!overhead.active){upscaler.finish(canvas.width,canvas.height);gl.useProgram(program);gl.bindVertexArray(vao)}
+   return !gl.isContextLost()&&gl.drawingBufferWidth===canvas.width&&gl.drawingBufferHeight===canvas.height
+  }
   function clearScene(){
    gl.clear(gl.DEPTH_BUFFER_BIT|gl.COLOR_BUFFER_BIT|(markSoil?gl.STENCIL_BUFFER_BIT:0))
   }
@@ -1612,11 +1620,12 @@ const alpine=(()=>{
    overhead.active=true;overhead.width=a;overhead.height=b
    gl.viewport(0,0,a,b)
   }
-  function finishPage(w,h){
+  function finishPage(){
    gl.bindFramebuffer(gl.FRAMEBUFFER,null)
    gl.activeTexture(gl.TEXTURE10);gl.bindTexture(gl.TEXTURE_2D,page.live.color)
    gl.generateMipmap(gl.TEXTURE_2D)
-   gl.viewport(0,0,w,h)
+   // The page is already finer than the canvas and shrinks straight onto it.
+   gl.viewport(0,0,canvas.width,canvas.height)
    gl.disable(gl.DEPTH_TEST);gl.useProgram(resolve);gl.bindVertexArray(null)
    gl.drawArrays(gl.TRIANGLES,0,3)
    gl.useProgram(program);gl.enable(gl.DEPTH_TEST);gl.bindVertexArray(vao)
@@ -1625,7 +1634,7 @@ const alpine=(()=>{
   // clear the visible buffer once a frame has been shown, so pixels copied
   // into it from a retained framebuffer can vanish and leave a black screen.
   function background(dirty,paint){
-   if(!overhead.active){paint();return}
+   if(!overhead.active){gl.bindFramebuffer(gl.FRAMEBUFFER,stage);paint();return}
    const {base,live,w:a,h:b}=page
    if(dirty||!page.valid){
     gl.bindFramebuffer(gl.FRAMEBUFFER,base.fb);paint()
@@ -1922,7 +1931,7 @@ const alpine=(()=>{
    if(Array.isArray(layer)){for(const cloud of layer)drawMist(cloud,p,w,h);return}
    if(layer.puffs){
     puffPass??=softPuffs.pass(gl)
-    puffPass.draw(layer.puffs,{w,h,wide:p.fov*w/(2*h),target:overhead.active?page.live.fb:null})
+    puffPass.draw(layer.puffs,{w,h,wide:p.fov*w/(2*h),target:overhead.active?page.live.fb:stage})
     gl.useProgram(program);gl.bindVertexArray(vao)
     return
    }
@@ -1983,7 +1992,7 @@ const alpine=(()=>{
    for(const q of list)q.at=[(q.x-x)*east,q.y-y,q.z-config[123]]
    const {dust,haze,air}=blastEarth(list[0])
    const drawn=blast.draw(list,{axes:config.subarray(7,16),lens:[p.fov*w/(2*h),p.fov/2],sun:config.subarray(171,174),ambient:dayLight(),
-    w,h,target:overhead.active?page.live.fb:null,level:earthBoot.state.level,soft:worldEvents.soft,above:!!p.godSurvey,clock:p.time,
+    w,h,target:overhead.active?page.live.fb:stage,level:earthBoot.state.level,soft:worldEvents.soft,above:!!p.godSurvey,clock:p.time,
     dust,haze,air})
    if(!drawn&&blast.failed)m.blastVolume(0)
    gl.useProgram(program);gl.bindVertexArray(vao)
@@ -2005,7 +2014,7 @@ const alpine=(()=>{
    if(!storm.length)return
    cost(s.eventStorm?'strikes':'storm',()=>{for(const [pass,view] of storm)pass.draw(view,{axes:config.subarray(7,16),lens:[p.fov*w/(2*h),p.fov/2],sun:config.subarray(171,174),
     ambient:dayLight(),
-    w,h,target:overhead.active?page.live.fb:null,level:earthBoot.state.level})})
+    w,h,target:overhead.active?page.live.fb:stage,level:earthBoot.state.level})})
    gl.useProgram(program);gl.bindVertexArray(vao)
   }
   // Survey the ground ahead of the camera after a light frame, so the next
@@ -2037,6 +2046,7 @@ const alpine=(()=>{
    const began=performance.now()
    overhead.active=false
    if(gl.isContextLost())return false
+   stage=upscaler?.begin(w,h)||null
    if(tuning)gl.uniform4fv(tuning,p.tune||[0,0,0,0])
    if(bends)gl.uniform1f(bends,m.riversAge?.(-1)??0)
    if(regional)regional(waterLoc,chartHeight,x,y,p.h)
@@ -2136,7 +2146,9 @@ const alpine=(()=>{
    }
    gl.uniform2f(focal,2*h/(p.fov*w),2/p.fov)
    if(cityView){
+    // Loading the city's pictures leaves another program running.
     if(cityView.prepare(x,y,config[123],p)&&page)page.valid=false
+    gl.useProgram(program)
     cityFrameNow=cityView.near(x,y)?cityScene(p,x,y,w,h):null
     cityView.map()
     gl.uniform4f(cityFrame,x-metro.west,y-metro.south,metro.grade,cityFrameNow?1:0)
@@ -2164,10 +2176,11 @@ const alpine=(()=>{
     drawDust()
     drawStorm(p,overhead.active?overhead.width:w,overhead.active?overhead.height:h)
     drawBlasts(p,x,y,overhead.active?overhead.width:w,overhead.active?overhead.height:h)
-    if(overhead.active)finishPage(w,h)
+    if(overhead.active)finishPage()
+    const shown=conclude()
     if(rainChip){m.rainChip(0);rainTrial.end()}
     surveyAhead(x,y,p.h,began)
-    return !gl.isContextLost()&&gl.drawingBufferWidth===w&&gl.drawingBufferHeight===h
+    return shown
    }
    if(page)page.valid=false
    gl.uniform2f(cutOrigin,x-Math.floor(config[0]),y-Math.floor(config[1]))
@@ -2181,6 +2194,7 @@ const alpine=(()=>{
     gl.bufferSubData(gl.ARRAY_BUFFER,0,new Uint8Array(m.memory.buffer,m.geometry(),count*16))
    }else gl.bufferSubData(gl.ARRAY_BUFFER,saved*16,new Uint8Array(m.memory.buffer,m.geometry()+saved*16,(count-saved)*16))
    const paint=()=>{
+    gl.bindFramebuffer(gl.FRAMEBUFFER,stage)
     clearScene()
     drawCity();drawTrees()
     gl.bindVertexArray(vao)
@@ -2203,8 +2217,9 @@ const alpine=(()=>{
    drawDust()
    drawStorm(p,w,h)
    drawBlasts(p,x,y,w,h)
+   const shown=conclude()
    if(rainChip){m.rainChip(0);rainTrial.end()}
-   return !gl.isContextLost()&&gl.drawingBufferWidth===w&&gl.drawingBufferHeight===h
+   return shown
   }
  }
  // Colour of the soil a blast throws up, and of the air around it.
@@ -2311,6 +2326,7 @@ const alpine=(()=>{
   old.width=old.height=1
   image=null
   pen=screen.getContext('2d',{alpha:false});renderer=null
+  globalThis.upscale?.lost()
  }
  async function init(){
   const bundle=await earthBoot.setup()
@@ -2954,13 +2970,16 @@ const alpine=(()=>{
   const budget=p.cabin&&level!==2?(renderer?(mobile?1500000:4600000):(mobile?560000:1450000)):
    mobile?(renderer?[700000,1000000,430000]:[380000,560000,220000])[level]:
    renderer?[2160000,3600000,720000][level]:[912000,1450000,490000][level]
-  const adapt=adjust(now,level,!!renderer,p.walk&&!document.hidden&&typeof started!=='undefined'&&started&&!paused)
+  const paced=adjust(now,level,!!renderer,p.walk&&!document.hidden&&typeof started!=='undefined'&&started&&!paused)
   hydraulicCPU=0
-  const scale=Math.min(1,Math.sqrt(budget/(W*H)),renderer?1:1540/W,renderer?1:990/H)*adapt
+  const fine=renderer?globalThis.upscale:null,adapt=Math.max(fine?.floor||0,paced)
+  const scale=Math.min(1,Math.sqrt(budget/(W*H)),renderer?1:1540/W,renderer?1:990/H)*Math.sqrt(fine?.share||1)*adapt
   const w=Math.max(1,Math.round(W*scale)),h=Math.max(1,Math.round(H*scale))
-  if(screen.width!==w||screen.height!==h||(!renderer&&!image)){
-   if(screen.width!==w)screen.width=w
-   if(screen.height!==h)screen.height=h
+  // With upscaling the canvas keeps its size, whatever the scene is drawn at.
+  const a=fine?.active?W:w,b=fine?.active?H:h
+  if(screen.width!==a||screen.height!==b||(!renderer&&!image)){
+   if(screen.width!==a)screen.width=a
+   if(screen.height!==b)screen.height=b
    if(!renderer)image=new ImageData(new Uint8ClampedArray(m.memory.buffer,m.framebuffer(),w*h*4),w,h)
   }
   earthBoot.state.surfaceSize=w+' × '+h
@@ -2968,7 +2987,7 @@ const alpine=(()=>{
   config[144]=earthBoot.state.level
   // High keeps every setting exactly as chosen.
   const graphics=earthBoot.state.graphics
-  graphics?.frame(now,level!==1&&p.walk&&!document.hidden&&typeof started!=='undefined'&&started&&!paused,adapt,adapt<=.735)
+  graphics?.frame(now,level!==1&&p.walk&&!document.hidden&&typeof started!=='undefined'&&started&&!paused,paced,paced<=.735)
   const reach=(name,normal)=>{
    const value=earthBoot.state[name]||normal
    return graphics&&level!==1?graphics.scale(name,value):value
@@ -3166,7 +3185,7 @@ const alpine=(()=>{
   if(typeof metro!=='undefined')metro.tend(p,renderX,renderY)
   m.waterEye(p.diveView?0:eyeDepth(p))
   // The comparison rains only in the picture. The world stays as it is.
-  if(globalThis.rainTrial?.testing){config[4]=1;config[134]=3;config[244]=5}
+  if(globalThis.rainTrial?.testing==='rain'){config[4]=1;config[134]=3;config[244]=5}
   if(renderer){
    let rendered=false
    try{rendered=renderer(w,h,p,renderX,renderY,layer,soil)}catch(error){console.warn('Switching surface renderer',error)}
