@@ -170,6 +170,7 @@ globalThis.gear=(()=>{
   const item=reward('chest',box.id)
   if(!item)return false
   nearby=null;cache[3]=0
+  globalThis.fieldcraft?.reachTo?.([box.x,box.y,box.z+.35])
   notify('Found '+item.name+' · Open Equipment to wear it')
   return true
  }

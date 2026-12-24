@@ -23,15 +23,8 @@
 // nothing is stored twice and saves do not change. A crowd of animals or trees
 // stays in the engine and answers through here.
 globalThis.things=(()=>{
- // kg per cubic metre, whether it burns, and what it is called.
- const materials={
-  flesh:{density:1000,name:'Flesh and bone'},
-  wood:{density:560,burns:true,name:'Wood'},
-  stone:{density:2600,name:'Stone'},
-  steel:{density:7800,name:'Steel'},
-  cloth:{density:300,burns:true,name:'Cloth and leather'},
-  food:{density:900,name:'Food'}
- }
+ // What things are made of and which sorts there are: kinds.js.
+ const {materials,list}=globalThis.kinds
  const kinds=new Map(),calls=['read','near','solid','parts','mind','hosts','seats'],unit=n=>Math.max(0,Math.min(1,n))
  // read(o) gives name, kg, material, and where known at [x,y,z], years or
  // born (a world day), condition 0 to 1, id and a note.
@@ -163,6 +156,39 @@ globalThis.things=(()=>{
   }
   return card(kind,o)?.kg
  }
+ // How fast arms move a weight, in radians a second. Everything that is held,
+ // carried or pushed takes its pace from here: a stick follows at once, a
+ // boulder starts late and swings on.
+ const heave=kg=>Math.max(4,20/Math.sqrt(1+Math.max(0,kg||0)/2))
+ // Seconds to swing a door or a lid of that weight. Short, because the next
+ // press waits for it.
+ const swingTime=kg=>.2+1.1/heave(kg)
+ // Its way there, 0 to 1. A heavy one (slow 1) starts later and arrives faster.
+ function ease(t,slow=0){t=t**(1+.45*slow);return t*t*(3-2*t)}
+ // A load in the arms follows a turn of the body late, by its weight.
+ function drag(limit=.8){
+  let lag=0,speed=0,yaw,time
+  return (now,at,kg)=>{
+   const dt=at-time,turn=Math.atan2(Math.sin(now-yaw),Math.cos(now-yaw))
+   time=at;yaw=now
+   if(!(dt>=0&&dt<.3)){lag=speed=0;return 0}
+   lag=Math.max(-limit,Math.min(limit,lag-turn))
+   const w=heave(kg),n=Math.ceil(dt/.01)
+   for(let i=0;i<n;i++){speed+=(-w*w*lag-1.5*w*speed)*dt/n;lag+=speed*dt/n}
+   return lag
+  }
+ }
+ // What the hands hold, by the engine's number for the picture (camp.h). 100
+ // is the axe.
+ const gear={2:1.4,3:4,4:.8,5:5.4,7:3.2,8:1.8,9:.8,10:2.6,12:.3,13:.06,15:1.7,100:2.2}
+ // A blow by the player's hand that landed. The arm feels how much weight
+ // stood behind the surface: returns how far that stops it, 0 to 1.
+ function blow(kg,hard=1){
+  const force=kg===Infinity?1:kg/(kg+30)
+  if(typeof motionFx!=='undefined')motionFx.knock?.(force*hard)
+  globalThis.instruments?.thump?.(force*hard)
+  return force
+ }
  function weight(kg){
   if(!(kg>0))return ''
   if(kg>=1e9)return Math.round(kg/1e9)+' million t'
@@ -241,12 +267,13 @@ globalThis.things=(()=>{
  define('tree',{seats:o=>alpine.hydro().treeNear?.(o.x,o.y,.6)?[{name:'Treetop',at:[o.x,o.y,o.z+o.h*.97]}]:[],read(o){
   // A trunk tapers, and its crown weighs about half as much again.
   const r=o.r||.2,h=o.h||6,cut=(o.hits||0)/Math.max(1,o.need||1)
-  return {name:o.stump?'Stump':'Tree',kg:materials.wood.density*Math.PI*r*r*h*(o.stump?1:.75),material:'wood',years:o.years,condition:1-cut,
+  const k=o.stump?list.stump:list.tree
+  return {name:k.name,kg:materials[k.material].density*Math.PI*r*r*h*(o.stump?1:.75),material:k.material,years:o.years,condition:1-cut,
    note:h.toFixed(1)+' m tall'}
  }})
  // How big the ground's rocks are once they lie loose. 1 is a stone for the hand.
  const rockScale=size=>size<.74?1:size*5.5
- define('rock',{read:o=>({name:o.name||'Rock',kg:1.7*(o.scale??rockScale(o.size))**3,material:'stone'})})
+ define('rock',{read:o=>({name:o.name||list.rock.name,kg:1.7*(o.scale??rockScale(o.size))**3,material:list.rock.material})})
  // A blow breaks a rock into three smaller ones and some chips. Each is a rock
  // again, until the parts are stones for the hand. Nothing gains weight.
  const shares=[.4,.3,.2]
@@ -275,11 +302,13 @@ globalThis.things=(()=>{
  define('titan',{solid:true,near:(x,y,r)=>typeof giants==='undefined'?[]:giants.solids?.(x,y,r)||[],hosts:()=>typeof giants==='undefined'?[]:giants.hosts?.()||[],seats:o=>giants.seats(o),
   parts:o=>bodies.titan.map((p,i)=>({name:p.name,condition:o.condition[i],on:o.condition[i]>0})),
   read:o=>({name:o.name,at:[o.x,o.y,o.z],kg:75*(656*o.k)**3*materials.stone.density/materials.flesh.density,material:'stone',alive:o.hp>0,condition:o.hp/4})})
+ // A limb that came off one of the above. It is stone like any boulder now.
+ define('limb',{solid:true,near:(x,y,r)=>globalThis.pieces?.solids(x,y,r)||[],read:o=>({name:o.name,at:[o.x,o.y,o.z],kg:o.mass,material:'stone'})})
  define('dragon',{hosts:()=>globalThis.civic?.dragonHosts?.()||[],seats:(o,rider)=>globalThis.civic.dragonSeats(rider),
   read:()=>({name:'City dragon',kg:38000,material:'flesh',alive:true})})
  // What a running game has put here (game-cast.js). Cars, loose parts and
  // cameras meet it like anything else. It is gone when the game ends.
  define('actor',{near:(x,y,r)=>globalThis.games?.outlines(x,y,r)||[],read:o=>o.def&&{name:o.def.name||'Thing',kg:o.kg,material:'stone'}})
  define('item',{solid:true,near:(x,y,r)=>(globalThis.fieldItems?.solids||[]).filter(o=>Math.hypot(o.x-x,o.y-y)<r).map(o=>({...o,kind:'item'})),read:o=>globalThis.fieldItems?.facts?.(o)})
- return {materials,define,card,met,around,standing,sweep,place,hosts,seats,solid,strike,knockdown,injury,parts,mind,split,rockScale,mass,weight,age,lines,bodies,whole,harm,able,hurt,kinds:()=>[...kinds.keys()]}
+ return {materials,define,card,met,around,standing,sweep,place,hosts,seats,solid,strike,knockdown,injury,parts,mind,split,rockScale,mass,heave,swingTime,ease,drag,gear,blow,weight,age,lines,bodies,whole,harm,able,hurt,kinds:()=>[...kinds.keys()]}
 })()

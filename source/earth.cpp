@@ -203,6 +203,7 @@ float reliefBias=0,widthBias=0,frostBias=0,valleyBias=0;
 #include "impact-area.h"
 #include "framework.h"
 #include "motorcar.h"
+#include "kinds.h"
 #include "metro.h"
 #include "fleet.h"
 #include "commons.h"
@@ -503,6 +504,7 @@ int count,nHull;
 constexpr int groveBudget=540000;
 Vert verts[2*CAP+groveBudget];
 int dynamicBase=0,vertexLimit=CAP;
+namespace notice{extern bool whole;}
 API(geometryBytes) int geometryBytes(){return sizeof verts;}
 float depth[PIX];
 U image[PIX];
@@ -586,10 +588,12 @@ bool visibleCam(V v,float r){
  return v.z>-r&&ab(v.x)<v.z*aspect+2*r&&ab(v.y)<v.z*viewScale+2*r;
 }
 bool inCastRange(V p,float r);
+// Behind a ridge or the wall of a cave. See hiding.h.
+namespace hiding {bool sphere(V p,float r);}
 bool visible(V p,float r){
  if(inCastRange(p,r))return true;
  if(cachedGrove)return true;
- return visibleCam(toCam(p),r);
+ return visibleCam(toCam(p),r)&&(riderBounds||!hiding::sphere(p,r));
 }
 void emit(V a,V b,V c,U x,U y,U z){
  if(count>vertexLimit-3)return;
@@ -610,6 +614,7 @@ void tri(V a,V b,V c,U x,U y,U z){
   else emit(a,b,c,x,y,z);
   return;
  }
+ if(notice::whole){emit(a,b,c,x,y,z);return;}
  if(guard>0){
   // Defer near clipping to WebGL. Geometry currently just behind the
   // eye can enter the view before this batch next needs to be rebuilt.
@@ -642,6 +647,7 @@ bool inCastRange(V p,float r){
  return casters::active&&sq(p.x-X)+sq(p.y-Y)<sq(75+r);
 }
 float groundAt(float,float);
+#include "notice.h"
 #include "grove.h"
 void face(V a,V b,V c,U color){if(grove::shaped){a=grove::shape(a);b=grove::shape(b);c=grove::shape(c);}if(grove::bend){a=grove::rotate(a);b=grove::rotate(b);c=grove::rotate(c);}if(shadowPass){castFace(a,b,c,modelTile);return;}tri(modelCam(a),modelCam(b),modelCam(c),color,color,color);}
 struct Grid{V p;V col;V local;float cover,edge;};
@@ -699,6 +705,9 @@ Grid grid[73][73];
 // Every position in the lattice is horizontal metres from the last
 // terrain rebuild. Its origin must outlive camera motion between batches.
 V lattice[11][73][73],corner[11],terrainOrigin,terrainEye;
+// Cells drawn as two plain triangles, without a bank, pit or mouth of their own.
+bool plain[11][73][73];
+U drawnGround[11]; // counts how often each ring was drawn
 V terrainCam(V p){return projectRay(geographic(p-terrainEye));}
 // Find the drawn surface directly under a root, including the moving part
 // of each grid ring. Interpolate along the actual diagonal of its triangle.
@@ -1453,7 +1462,7 @@ V unpack(U);
 // One nested grid. A whole ring is drawn at once in the frame, or a few
 // rows at a time when a distant one is prepared before it is needed.
 struct RingPlace{int level,ox,oy;float step,cx,cy,px,py,hole,morph,collapse;Grid (*grid)[73];};
-struct Ring{RingPlace at;V (*lattice)[73];int from,to,room,left=0,right=72;};
+struct Ring{RingPlace at;V (*lattice)[73];bool (*plain)[73];int from,to,room,left=0,right=72;};
 void ringNodes(const Ring &r){
  const auto &[level,ox,oy,step,cx,cy,px,py,hole,morph,collapse,grid]=r.at;
  const float apron=flightStream?guard*(1+mx(aspect,viewScale)):0;
@@ -1534,6 +1543,7 @@ void ringFaces(const Ring &r){
  const float apron=flightStream?guard*(1+mx(aspect,viewScale)):0;
  for(int j=r.from;j<mn(r.to,2*N);j++)for(int i=r.left;i<mn(r.right,2*N);i++){
   float x=cx+(i-N+.5f)*step,y=cy+(j-N+.5f)*step;
+  r.plain[j][i]=false;
   if(ab(x-px)<hole&&ab(y-py)<hole)continue;
   Grid &a=grid[j][i],&b=grid[j][i+1],&c=grid[j+1][i],&e=grid[j+1][i+1];
   if(!radialTerrain&&params[145]!=1&&(a.p.z<-5*step-apron||ab(a.p.x)>a.p.z*aspect+step*9+apron||ab(a.p.y)>a.p.z*viewScale+step*9+apron))continue;
@@ -1544,7 +1554,7 @@ void ringFaces(const Ring &r){
    bankMesh::draw(a,b,c,e,int(step),caveView::span);
   else if(bankMesh::riverCell(x+terrainOrigin.x,y+terrainOrigin.y,step)&&count<r.room)
    bankMesh::river(a,b,c,e,int(step));
-  else{groundFace(a,b,e);groundFace(a,e,c);}
+  else{groundFace(a,b,e);groundFace(a,e,c);r.plain[j][i]=true;}
  }
 }
 RingPlace ringPlace(int level,float morph,Grid (*grid)[73]){
@@ -1591,9 +1601,9 @@ void terrain(bool streaming=false){
  terrainEye=(eye-terrainOrigin)+cameraTail;
  for(int level=firstRing;level<stop;level++){
   if(streaming)terrainBands::mark(level);
-  Ring r={ringPlace(level,morph,grid),lattice[level],0,2*N+1,CAP-270000};
+  Ring r={ringPlace(level,morph,grid),lattice[level],plain[level],0,2*N+1,CAP-270000};
   corner[level]={r.at.cx-N*r.at.step,r.at.cy-N*r.at.step,r.at.step};
-  ringNodes(r);
+  ringNodes(r);++drawnGround[level];
   if(level>=6&&(!planet::id||(planet::airless()&&!(gpu&&planet::pitted()))))ringShade(r);
   ringFaces(r);
  }
@@ -2325,6 +2335,7 @@ namespace woodland {
   data[0]=n;return data;
  }
 }
+namespace thatch{bool live;} // the graphics card draws the blades (sward.h)
 void flora(){
  if(!shadowPass)woodland::tuftCount=0;
  if(!shadowPass&&interaction::recording)interaction::scene[1].begin();
@@ -2433,7 +2444,7 @@ void flora(){
    auto p=woodland::tufts[woodland::tuftCount++];
    p[0]=x;p[1]=y;p[2]=z;p[3]=len;
   }
-  int blades=quick?4:compact?8:10;
+  int blades=thatch::live&&gpu&&!shadowPass?0:quick?4:compact?8:10;
   for(int k=0;k<blades;k++){
    float strand=k<3?1:sm(372,96,fine);
    if(strand<.02f)break;
@@ -2478,6 +2489,7 @@ void flora(){
  }
 
 }
+#include "sward.h"
 // Each quadruped is posed in a local anatomical frame. Bend knees and hocks
 // separately and plant the feet on the elevation sampled under each hoof.
 float resting=0,feeding=0,loft=-1,strideWeight=1,headTurn=0;
@@ -3109,6 +3121,9 @@ void explorers(){
  }
 }
 #include "weather-field.h"
+// The graphics card paints the everyday clouds itself (public/enhanced.js).
+bool openAir;
+API(openAir) void airOpen(int on){if(openAir!=(on>0)){openAir=on>0;viewChanged=true;}}
 V skyAt(float x,float y){
  V d=norm(front+right*x+up*y);
  if(planet::barren()){
@@ -3122,7 +3137,7 @@ V skyAt(float x,float y){
  sky=mix(sky,rgb(0x133e84),sm(.48f,1,t));
 
  float density=0,light=.55f;
- float alpha=cloudfield::through(d,density,light);
+ float alpha=openAir?0:cloudfield::through(d,density,light);
  if(alpha>0){
   V cloudLight=mix(rgb(0x546f95),rgb(0xfffcf6),light)+V{69,45,24}*(glow*(1-.5f*density));
   sky=mix(sky,cloudLight,alpha);
@@ -3665,6 +3680,7 @@ API(lampCasters) int lampCasters(double x,double y,double z){
 #include "guide.h"
 #include "water-gauge.h"
 #include "hydraulics.h"
+#include "hiding.h"
 #include "surface.h"
 #include "water-pass.h"
 #include "overhead.h"
@@ -3685,7 +3701,7 @@ API(herdEnd) int herdEnd(){return afterPets;}
 API(reused) int reused(){return savedPart;}
 API(stillEnd) int stillEnd(){return staticEnd;}
 API(prepareFrame) int prepareFrame(int width,int height,int hardware,int hullCount){
- dynamicBase=0;vertexLimit=CAP;
+ dynamicBase=0;vertexLimit=CAP;hiding::seat.on=false;
  interaction::recording=true;
  interaction::used=0;
  W=width;H=height;gpu=hardware;nHull=hullCount;count=0;seen=0;grove::inFront=grove::Nothing;
@@ -3698,7 +3714,7 @@ API(prepareFrame) int prepareFrame(int width,int height,int hardware,int hullCou
  cloudfield::origin();
  Z=(params[20]?params[21]:elevation(X,Y))+h;
  cameraTail={params[241],params[242],0};
- eye={X,Y,Z};locateSkylight();viewScale=params[6]*.5f;aspect=viewScale*W/H;fov=H/(2*viewScale);
+ notice::begin();eye={X,Y,Z};locateSkylight();viewScale=params[6]*.5f;aspect=viewScale*W/H;fov=H/(2*viewScale);
  right={params[7],params[8],params[9]};up={params[10],params[11],params[12]};front={params[13],params[14],params[15]};
  grove::daylight=params[170]?params[174]:1;
  grove::dusk=params[170]?params[179]:0;
@@ -3829,6 +3845,7 @@ API(prepareFrame) int prepareFrame(int width,int height,int hardware,int hullCou
   }
  }
  }
+ hiding::settle(!stream||batches::ranges[batches::Blocks][0]>=0,stream&&batches::insideRock);
  memset(zoo::logbook,0,sizeof zoo::logbook);
  interaction::used=0;
  care::targetCount=0;bonds::nPub=0;bonds::nWild=0;bonds::nItems=0;bonds::nLocal=0;bonds::nPets=mn(bonds::MAX,params[130]);

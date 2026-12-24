@@ -91,6 +91,8 @@ const depths=()=>spots.map(([x,y])=>m.floodAt(x,y))
  assert.deepEqual(run(1,1/30),always);assert.deepEqual(run(0,.25),always)
  console.log('A look every second, every frame or in quarter seconds gives the same flood')
 }
+// One frame through an ordinary lens, which decides how much shows from afar.
+new Float32Array(m.memory.buffer,m.config(),17).set([0,0,1.72,1,0,-1,1.235,1,0,0,0,0,1,0,1,0,0]);m.prepareFrame(960,540,2,0);m.finishFrame()
 const minutes=(n,view,seen)=>{for(let i=0;i<n*60*30;i++){alpine.flowStep(1/30,view);seen?.()}}
 start();minutes(2,at(3200,-3200))
 const stayed=depths()

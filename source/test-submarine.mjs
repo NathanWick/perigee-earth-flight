@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
 import {m} from './earth-fixture.mjs'
-const code=['physics','universe','ocean','submarine','buggy'].map(n=>read('public/'+n+'.js','utf8')).join(';\n')
+const code=['physics','universe','ocean','submarine','aiming','buggy'].map(n=>read('public/'+n+'.js','utf8')).join(';\n')
 const s={walk:true,body:0,third:false,yaw:0,tilt:.2,ship:{lat:0,lon:0},feet:0}
 const local=q=>[(q.lon+111.7462*Math.PI/180)*6371000*Math.cos(33.31*Math.PI/180),(q.lat-33.31*Math.PI/180)*6371000]
 const env={},alpine={hydro:()=>m,local}

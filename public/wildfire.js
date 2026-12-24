@@ -316,7 +316,7 @@ globalThis.wildfire=(()=>{
   const [x,y]=alpine.local(actor),from=[[x,y,actor.h||0]]
   if(camera)from.push(camera)
   const away=Math.min(...fires.flatMap(f=>from.map(([a,b,h])=>Math.hypot(Math.max(0,Math.hypot(f.x-a,f.y-b)-f.span),h))))
-  return Math.max(0,Math.min(4,(away-600)/1000))
+  return alpine.notice?.(2.6,away,600,4)||0
  }
  function step(q,seconds,jump=false){
   if(!fires.length||held)return

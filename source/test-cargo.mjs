@@ -1,5 +1,6 @@
 // Exercise stock, journaled timber, loose objects and throws against the
 // same store geometry and ground contact queries used by gameplay.
+import {aimingCode} from './aiming-fixture.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
 import {game,frame,stems,wasm as m,data} from './timber-fixture.mjs'
@@ -17,7 +18,7 @@ m.groundsStart(2500,2500,71,3800,3800,71)
 place.install(m,true)
 m.groundsFinish()
 function load(){
- Function('globalThis','s','fieldcraft','alpine','thrownGravity',source('cargo'))(env,s,fieldcraft,alpine,v=>thrownGravity(v,0))
+ Function('globalThis','s','fieldcraft','alpine','thrownGravity',aimingCode+source('cargo'))(env,s,fieldcraft,alpine,v=>thrownGravity(v,0))
  return env.cargo
 }
 let c=load()
@@ -116,10 +117,10 @@ console.log('Shelf, hand, cart, animated truck loading, box, missed throws, capa
 // launch, in-flight reload and settling, without a second cargo copy.
 const loose='perigee.loose.v1'
 const field=()=>Function('globalThis','s','fieldcraft','alpine','notify','localStorage',`
- const species=['Red deer','Mallard duck'],room='',panel='',earthBoot={state:{}}
+ const species=['Red deer','Mallard duck'],lifeProfiles=[{sexes:{horn:'antler'}},{sexes:{horn:'none'}}],room='',panel='',earthBoot={state:{}}
  let paused=false
  const family=t=>t===1?'Birds':'Mammals'
- `+source('field-items'))(env,s,fieldcraft,alpine,()=>{},storage)
+ `+aimingCode+source('field-items'))(env,s,fieldcraft,alpine,()=>{},storage)
 at(place.bay,0,.96)
 storage.setItem(loose,JSON.stringify({items:[{id:0,type:0,kind:2,scale:1,x:p.x,y:p.y+1.2,z:s.feet,yaw:0}]}))
 field()
