@@ -18,7 +18,7 @@ Coverage tile(int i,int j){
  }
  t={i,j,grove::treeStamp,revision,{}};
  auto add=[&](Fir p,U id,float z){
-  if(grove::gone(p.x,p.y)||weather::bare(p.x,p.y)||regions::cover(p.x,p.y)==2||
+  if(grove::gone(p.x,p.y)||weather::bare(p.x,p.y)||history::charred(p.x,p.y)||
      succession::snag(id,p.x,p.y))return;
   int kind=treeKind(p.x,p.y,p.h,id,z);
   // Same mature widths as the distant crown, scaled by actual growth.

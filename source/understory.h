@@ -114,7 +114,7 @@ void distant(Fir t,U id,float z,float d,bool skyline=false,int species=-1,bool u
   if(rand1(id^0xa9618u)>.28f)size*=sm(end,end*.7f,d);
  }
  if(size<=.002f||weather::bare(t.x,t.y)||regions::cover(t.x,t.y)==1)return;
- if(regions::cover(t.x,t.y)==2||succession::snag(id,t.x,t.y)){
+ if(history::charred(t.x,t.y)||succession::snag(id,t.x,t.y)){
   LocalRig rig;
   V o={t.x-modelTile.x,t.y-modelTile.y,z};
   // LocalRig shifts the tile origin but does not reset the previous
@@ -456,12 +456,12 @@ bool patchAt(int x,int y,int layer,Patch& out,float range,float cx,float cy,bool
  if(cleared[siteIndex(x,y,layer)].layer)return false;
  if(layer){
   U id=seed(x,y);float a=(x+rand1(id))*9,b=(y+rand1(id+1))*9;
-  if(sq(a-cx)+sq(b-cy)>sq(range)||commons::which(a,b)>=0||raceway::lane(a,b)||highways::lane(a,b)||regions::cover(a,b)==1||tracks::hit(a,b)||shoreDistance(a,b)<1||modified(fl(a),fl(b))||a*a+b*b<510)return false;
+  if(sq(a-cx)+sq(b-cy)>sq(range)||commons::which(a,b)>=0||raceway::lane(a,b)||highways::lane(a,b)||regions::cover(a,b)==1||shoreDistance(a,b)<1||modified(fl(a),fl(b))||a*a+b*b<510)return false;
   float z=elevation(a,b);
   if((draw&&!visible({a,b,z},2))||sculpt::offset(a,b)<-.06f||!supportedPatch(a,b))return false;
   float k=sm(.04f,.25f,land(a,b))*(.25f+1.3f*sq(rand1(id+3)));
   out={id,a,b,z,k,planet::barren()||!(id%7<3&&z<325&&waterDepth(a,b)==0)};
-  if(out.rock)out.size*=ages::at(ages::Stone,id).left;
+  if(out.rock)out.size*=history::swept(a,b)?0:ages::at(ages::Stone,id).left;
   else out.size*=succession::plant(id,a,b,1)*succession::shoots(a,b,z,succession::Shrub);
   return out.size>=.005f;
  }
@@ -469,7 +469,7 @@ bool patchAt(int x,int y,int layer,Patch& out,float range,float cx,float cy,bool
   U id=hash(seed(x,y)^0x735389u);
   float a=(x+rand1(id+1))*3,b=(y+rand1(id+2))*3;
 
-  if(sq(a-cx)+sq(b-cy)>sq(range)||regions::cover(a,b)==1||!site(a,b)||tracks::hit(a,b)||modified(fl(a),fl(b)))return false;
+  if(sq(a-cx)+sq(b-cy)>sq(range)||regions::cover(a,b)==1||!site(a,b)||modified(fl(a),fl(b)))return false;
   float z=terrainZ(a,b);
   if((draw&&!visible({a,b,z},1.8f))||z>395||land(a,b)<.48f||waterDepth(a,b)>.01f||strata::cut(a,b)||!supportedPatch(a,b))return false;
   auto bio=habitat(a,b);
@@ -481,7 +481,7 @@ bool patchAt(int x,int y,int layer,Patch& out,float range,float cx,float cy,bool
   if(!rock&&(rand1(id+8)>.95f*grove+.33f*patch-.09f||dryland(a,b)>.56f))return false;
 
  out={id,a,b,z,.36f+.82f*rand1(id+3),rock,rock?loneOre(id):0};
- if(rock)out.size*=ages::at(ages::Stone,id).left;
+ if(rock)out.size*=history::swept(a,b)?0:ages::at(ages::Stone,id).left;
  else out.size*=succession::plant(id,a,b,1)*succession::shoots(a,b,z,succession::Shrub);
  return out.size>=.005f;
 }

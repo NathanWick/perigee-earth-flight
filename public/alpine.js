@@ -1155,7 +1155,8 @@ const alpine=(()=>{
      if(trackOrigin.z>0.){
       vec2 uv=(world.xy-trackOrigin.xy)/4096.;
       if(all(greaterThan(uv,vec2(.001)))&&all(lessThan(uv,vec2(.999)))){
-       float mark=textureLod(imprints,uv,0.).r;
+       // A river runs on over the mark.
+       float mark=textureLod(imprints,uv,0.).r*(1.-clamp((receiveSun*255.-240.)/15.,0.,1.));
        float edge=smoothstep(.01,.19,mark)*(1.-smoothstep(.23,.49,mark));
        vec3 soil=(col*.43+vec3(.12,.064,.029))*mix(1.25,.73,mark);
        col=mix(col,soil,smoothstep(.28,.8,mark)*(1.-fog))+.054*edge*(1.-fog);

@@ -42,7 +42,7 @@ API(chipStump) void chipStump(int x,int y){
 API(removeStump) void removeStump(int x,int y){
  Cut &c=cell(x,y);if(c.used){c.removed=true;touch(x+.5f,y+.5f);}
 }
-bool gone(float x,float y){return tracks::hit(x,y)||(total&&cell(fl(x),fl(y)).used);}
+bool gone(float x,float y){return (total&&cell(fl(x),fl(y)).used)||(!history::quiet()&&history::tree(x,y).gone);}
 constexpr float kerf=1.08f;
 API(fallSeconds) float fallSeconds(float h){return mx(1.01f,1.46f*root(mx(0,h-kerf)/(14-kerf)));}
 // Distance to a felled tree that lies away from its root, or below zero.
@@ -58,10 +58,17 @@ V shape(V p){
  return stem+V{v.x*w,v.y*w,v.z};
 }
 struct Shaped {~Shaped(){shaped=false;}};
+// A tree under a Titan's foot: slope of the ground it is crushed against.
+bool crushed=false;float bank;
 V rotate(V p){
- if(!severed&&p.z<=pivot.z)return p;
+ if(!severed&&!crushed&&p.z<=pivot.z)return p;
  V r=p-pivot;float t=dot(r,dir);
  V out=p+restShift+dir*(t*(cosine-1)+r.z*sine)+V{0,0,r.z*(cosine-1)-t*sine};
+ if(crushed){
+  const float soil=pivot.z+bank*dot(out-pivot,dir),over=out.z-soil;
+  out.z=soil+over*(over>0?.3f:.06f)+.06f;
+  return out;
+ }
  // Flexible shoots compress against the actual drawn slope. Rigid
  // support along the stem is solved independently of the camera.
  if(severed&&sine>.35f&&out.z<pivot.z+5){

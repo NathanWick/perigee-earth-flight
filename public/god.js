@@ -1542,6 +1542,12 @@ globalThis.godMode=(()=>{
     if(day>=end)return false
     nextHealing=Math.min(nextHealing,end)
    }
+   // Cleared land shows on the map until young trees close over it.
+   const cleared=forge.clearedOn?.(a)??-1
+   if(cleared>=0){
+    if(day>=cleared+1280)return false
+    nextHealing=Math.min(nextHealing,cleared+1280)
+   }
    return a[4]>=44&&a[4]<=49
   }):stamps
   const snow=m.snowVersion?.()||0

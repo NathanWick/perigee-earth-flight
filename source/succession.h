@@ -1,34 +1,41 @@
 // Evaluate only the plants requested by the active landscape tiles.
-// The procedural site and its mature size never change. Fire restarts
-// succession locally, while felled/cleared sites stay in the build journal.
+// The procedural site and its mature size never change. An event on the
+// ground restarts succession there (history.h), while felled/cleared sites
+// stay in the build journal.
 namespace succession {
 using ages::year;
 using ages::phase;
 float lifetime(U k){return ages::life(ages::Tree,k);}
+// Years on a day, for a tree that began on another or with the world.
+float ageOn(U k,float day,bool began,float from){
+ const float years=lifetime(k);
+ return began?phase(mx(0,day-from)/year,years)*years:phase(day/year+years*rand1(k+601),years)*years;
+}
 API(treeAge) float age(U k,float x,float y){
- float years=lifetime(k);
- float days=regions::sinceFire(x,y);
- if(days>=0){
-  // Each seed takes a different time to establish after a burn.
-  float rest=.6f+2.4f*rand1(k+602);
-  return phase(mx(0,days/year-rest),years)*years;
- }
- return phase(regions::day/year+years*rand1(k+601),years)*years;
+ const auto f=history::tree(x,y,k);
+ return ageOn(k,regions::day,f.any,f.from);
 }
 bool snag(U k,float x,float y){
  return age(k,x,y)>lifetime(k)-3;
 }
-API(treeGrowth) float treeScale(U k,float x,float y){
- float elapsed=regions::sinceFire(x,y);
- if(elapsed>=0&&elapsed<365)return 1;
- float a=age(k,x,y),life=lifetime(k);
- // Young crown, full canopy and brief period of standing deadwood.
+// Young crown, full canopy and brief period of standing deadwood.
+float scaleAt(U k,float a){
+ const float life=lifetime(k);
  return (.103f+.897f*sm(0,14+9*rand1(k+702),a))*(1-.58f*sm(life-3,life,a));
+}
+API(treeGrowth) float treeScale(U k,float x,float y){
+ // Burnt trees keep their size for as long as they stand.
+ if(history::charred(x,y))return 1;
+ return scaleAt(k,age(k,x,y));
+}
+// The size of the tree that lies here, on the day it came down.
+float fallenScale(U k,const history::Fate &f){
+ return f.charred?1:scaleAt(k,ageOn(k,regions::day-f.laid,f.aged,f.before));
 }
 float plantAge(U k,float x,float y,int layer){
  float period=ages::life(layer?ages::Shrub:ages::Grass,k)*year;
- float fire=regions::sinceFire(x,y);
- float days=fire<0?regions::day+period*rand1(k+601):fire-(layer?45:6)*(1+2*rand1(k+92));
+ float days=0;
+ if(!history::regrowth(x,y,layer?history::Shrub:history::Grass,k,days))days=regions::day+period*rand1(k+601);
  return days<0?-1:phase(days,period);
 }
 API(plantGrowth) float plant(U k,float x,float y,int layer){

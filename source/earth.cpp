@@ -839,6 +839,7 @@ template<bool original> U mapColor(float x,float y){
   if(land(x,y)<.45f&&terrainZ(x,y)<=0)return 0xff593214;
   if(regions::cover(x,y)==2)return 0xff363137;
   if(regions::cover(x,y))return regions::offset(x,y)<-.15f?0xff556b87:0xff599585;
+  if(history::open(x,y)>.5f)return 0xff599585;
  }
  if(land(x,y)<.45f)return 0xff593214;
  float z=ground(x,y),height=sm(8,415,z);
@@ -1041,6 +1042,7 @@ template<bool atlas=false> WaterPaint groundPaint(float x,float y,float z,float 
  // Use the same eligibility as placeFir. A high ridge with no trees
  // must not become a green slope as the forest meshes recede.
  float trees=forest(x,y)*canopy*mix(sm(376,226,z),.72f*sm(460,330,sample(x,y))*sm(.2f,.68f,soil),climate);
+ if(trees>0&&!atlas)trees*=1-history::open(x,y);
  if(trees>0){
   V foliage=local>=0&&local<1?crowns::seasonal(canopyZ,y,mix(.65f,wet,climate)):rgb(0x16563d);
   color=mix(color,foliage,trees*.86f*(1-mx(0,local)));
@@ -1063,7 +1065,7 @@ template<bool atlas=false> WaterPaint groundPaint(float x,float y,float z,float 
    b0.kind==7||(b0.kind==9&&stream(b0)<15)?geology::Sand:geology::Grass;
  }
  if(local>0&&canopy>0&&!planet::barren()&&!regions::cover(x,y))
-  color=crowns::paint(color,x,y,canopy*local);
+  color=crowns::paint(color,x,y,canopy*local*(1-history::open(x,y)));
  auto network=atlas?district::survey(x,y):district::at(x,y);
  if(city>0){
   V desert=mix(rgb(0xa87354),rgb(0xe6bf91),.34f+.34f*b+.24f*a);
@@ -1337,7 +1339,7 @@ void groundFace(const Grid &a,const Grid &b,const Grid &c){
 // Paint three fixed cases once and blend them: bare ground, the regional
 // canopy estimate and the measured crowns of the surrounding plots.
 struct Tone{V base,diffuse;};
-struct Sample {int x,y;U rev,flow;float z,until,canopy,season,depth,cover;Surface material;float bed;WaterPaint ground;runoff::Sample water;U excluded;runoff::Bed column;bool regional;float local,declination;U trees,edit;int reclaimed;Tone tone[3];B tones;int pass;bool field;float steep,gx,gy,crest;};
+struct Sample {int x,y;U rev,flow;float z,until,canopy,season,depth,cover;Surface material;float bed;WaterPaint ground;runoff::Sample water;U excluded;runoff::Bed column;bool regional;float local,declination;U trees,edit,event;int reclaimed;Tone tone[3];B tones;int pass;bool field;float steep,gx,gy,crest;};
 #include "ground.h"
 #include "regolith.h"
 float planet::ground(float x,float y){
@@ -1432,6 +1434,8 @@ Sample& fetch(int level,int i,int j,float step,bool paint){
   bool opaque=v.water.depth>=4.5f;
   bool shift=ab(canopy-v.canopy)>.018f||ab(local-v.local)>.018f;
   bool aged=canopy>0&&(edited||v.season!=snowSeason()||v.declination!=climate::declination);
+  // A print takes the forest's colour off the ground under it, at any distance.
+  aged|=tracks::pressed(x,y,v.event);
   // An old road gives its ground back in a few visible steps.
   const int reclaimed=highways::size?int(24*ages::overgrown()):0;
   if(v.reclaimed!=reclaimed&&highways::lane(x,y))aged=true;
@@ -2147,7 +2151,7 @@ struct Rooted {
   }
  }
 };
-void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false,float transition=0){
+void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false,float transition=0,const history::Fate *fallen=nullptr){
  const bool moved=grove::laid>=0;
  float d2=moved?sq(grove::laid):sq(x-X)+sq(y-Y);
  if(d2>sq(treeReach()))return;
@@ -2157,10 +2161,11 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false
  if(!bake&&!moved&&(modified(fl(x),fl(y))||(hollows::near(x,y)&&rockCover(x,y)<=0)))return;
  Rooted rooted(z);
  float soilHeight=z;
+ const bool charred=!bake&&(fallen?fallen->charred||fallen->laid>10:history::charred(x,y));
  if(!bake&&!shadowPass&&(d<610||(compact&&z>42)))z=mix(z,groundAt(x,y),compact&&z>42?1:sm(610,395,d));
  if(shadowPass)d=15;
  int kind=bake?walkTrees::species:treeKind(x,y,ht,id,soilHeight);
- if(!bake&&!kind&&!stump&&regions::cover(x,y)!=2)winter::ornaments(x,y,z,ht,id,d);
+ if(!bake&&!kind&&!stump&&!history::charred(x,y))winter::ornaments(x,y,z,ht,id,d);
  if(stand::live&&gpu&&!bake){
   if(stump||grove::bend||!shadowPass||!stand::shade({x,y,ht},id,z))stand::draw(x,y,ht,id,kind,d,z,stump);
   return;
@@ -2180,19 +2185,21 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false
    grove::sine=sin1(.8f*a);grove::cosine=cos1(.8f*a);
   }
  }
- if(!bake&&!stump&&(regions::cover(x,y)==2||succession::snag(id,x,y))){
+ if(!bake&&!stump&&(charred||succession::snag(id,x,y))){
   // The previous tree's haze must not bleach this one.
   fade=fog(d);
+  // Crushed wood that is rotting is brown, and burnt wood black.
+  const V stem=rgb(fallen&&!fallen->charred?0x75593f:0x352723),limb=rgb(fallen&&!fallen->charred?0x86694b:0x473630);
   V a={u,v,z},b=a+V{0,0,.62f*ht};
   // Dead wood takes the axe like living wood: the same wound, and the same
   // clean break when it comes down.
-  if(grove::severed||grove::cutLayers(x,y))grove::trunk(a-V{0,0,.08f},b,.029f*ht,.009f*ht,rgb(0x352723),8,z,d);
-  else rod(a,b,.029f*ht,.009f*ht,rgb(0x352723),8);
+  if(grove::severed||grove::cutLayers(x,y))grove::trunk(a-V{0,0,.08f},b,.029f*ht,.009f*ht,stem,8,z,d);
+  else rod(a,b,.029f*ht,.009f*ht,stem,8);
   for(int j=0;j<4;j++){
    if(grove::severed&&(.24f+j*.075f)*ht<grove::atHeight(x,y))continue;
    float t=j*2.4f+rand1(id)*TAU;
    V arm=a+V{0,0,(.24f+j*.075f)*ht};
-   rod(arm,arm+V{cos1(t),sin1(t),.8f}*(ht*.13f),.013f*ht,.004f*ht,rgb(0x473630));
+   rod(arm,arm+V{cos1(t),sin1(t),.8f}*(ht*.13f),.013f*ht,.004f*ht,limb);
   }
   return;
  }
@@ -2381,6 +2388,7 @@ API(natureDate) void natureDate(int day){
  regions::day=day;
  ages::flow();
  ageGrove();
+ tracks::heal();
  ++grove::treeStamp;stored=false;
 }
 // Rivers keep their first day's courses unless the world opts in.
@@ -2455,11 +2463,30 @@ bool firAt(int i,int j,Fir &p){
 #include "portrait.h"
 #include "timber-town.h"
 #include "walk-stands.h"
+// A tree pressed flat, for computers without a graphics card. The engine lays
+// down the model it draws anyway.
+void pressedPine(float x,float y,float ht,U id,float ground){
+ const auto f=history::tree(x,y,id);
+ if(f.laid<0)return;
+ const float z=ground==-1e8f?terrainZ(x,y):ground;
+ // Street trees are tended and come without a sapling's size.
+ ht*=succession::fallenScale(id,f)/succession::treeScale(id,x,y);
+ ht=mn(ht,21);
+ const float far=.7f*ht,slope=mx(-.6f,mn(.6f,(terrainZ(x+f.dx*far,y+f.dy*far)-z)/far)),l=1/root(1+slope*slope);
+ const float sunk=.09f*ht*sm(.55f,1,f.laid/f.lies)-.02f*ht;
+ grove::bend=true;grove::pivot={x-modelTile.x,y-modelTile.y,z-sunk};grove::dir={f.dx,f.dy,0};grove::restShift={};
+ grove::sine=l;grove::cosine=slope*l;grove::crushed=true;grove::bank=slope;
+ pineModel(x,y,ht,id,z-sunk,false,0,&f);
+ grove::bend=grove::crushed=false;
+}
 void pine(float x,float y,float ht,U id,float ground=-1e8f){
  interaction::Record selected{1,x,y};
  if(grove::gone(x,y)){
-  if(!impactArea(x,y)&&!tracks::hit(x,y)&&!grove::cell(fl(x),fl(y)).removed&&sq(x-X)+sq(y-Y)<120*120)
-   pineModel(x,y,ht,id,ground,true);
+  const float d2=sq(x-X)+sq(y-Y);
+  if(grove::total&&grove::cell(fl(x),fl(y)).used){
+   if(!impactArea(x,y)&&!history::tree(x,y).gone&&!grove::cell(fl(x),fl(y)).removed&&d2<120*120)
+    pineModel(x,y,ht,id,ground,true);
+  }else if(!stand::live&&!grove::bend&&d2<(shadowPass?40*40:220*220))pressedPine(x,y,ht,id,ground);
   return;
  }
  if(!grove::active(x,y)&&!woodland::blocked({x,y,ht})){
@@ -2568,7 +2595,7 @@ void forestScene(int allowance=groveBudget){
 // Shared by the grass scatter and wildlife, including player clearings.
 bool grassGround(float x,float y){
   if((commons::which(x,y)>=0&&!farmland::meadow(x,y)&&!townland::meadow(x,y))||raceway::lane(x,y)||(highways::lane(x,y)&&!ages::reclaimed(x,y))||regions::cover(x,y)==1||sculpt::offset(x,y)<-.03f)return false;
-  if(tracks::hit(x,y)||modified(fl(x),fl(y))||sculpt::worked(fl(x),fl(y))||district::channel(x,y)<.25f||ponds::bank(x,y)<.25f)return false;
+  if(history::bare(x,y)||modified(fl(x),fl(y))||sculpt::worked(fl(x),fl(y))||district::channel(x,y)<.25f||ponds::bank(x,y)<.25f)return false;
   if(strata::cut(x,y)||hollows::near(x,y)&&rockCover(x,y)<=0)return false;
   return true;
 }

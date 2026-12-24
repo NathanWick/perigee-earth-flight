@@ -137,7 +137,7 @@ API(detailShape) int shape(int bi,int bj,int step){
   float x=(bi*side+i*4+2)*float(step),y=(bj*side+j*4+2)*float(step);
   auto flow=runoff::sample(x,y);
   int water=flow.depth<0?0:flow.depth>.001f?1:2;
-  sum=sum*33+U(int(fl(sculpt::offset(x,y)*4+.5f))*9+regions::cover(x,y)*3+water);
+  sum=sum*33+U(int(fl(sculpt::offset(x,y)*4+.5f))*9+regions::cover(x,y)*3+water)+U(int(4*history::open(x,y))*7919);
  }
  return sum;
 }
