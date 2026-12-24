@@ -624,6 +624,26 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
+  <article data-release="332">
+   <h3>Music that follows the moment</h3>
+   <p>The game now has music, and it listens to what is happening. Dawn is slow and warm. Night, caves, the sea, storms and space each have their own mood. When something hunts you, the calm slips away, a heartbeat starts, and it runs faster the closer you are to being caught.</p>
+   <p>A clock ticks softly under all of it. It takes its time at dawn, slows down at night and in space, and hurries when you are in danger.</p>
+   <p>When a bomb or an asteroid is on its way, the music tightens and then stops. Nothing plays until the blast has reached you and rolled away.</p>
+   <p>It is quiet by design and often leaves you alone. Settings has a Music volume next to Sound. Slide it all the way left to turn it off.</p>
+   <h3>Smoother when the frame rate dips</h3>
+   <p>When the game stutters for a moment, the world no longer leaps to catch up. It glides back over the next few frames. The ship also moves evenly on screens faster than 120 Hz.</p>
+   <p>Short button taps on a controller now always count, even when frames are slow, and the game reacts to them sooner.</p>
+   <p>Jumps are more forgiving. Press jump just before you land and you jump as soon as you touch the ground. Press it just after you walk off an edge and it still works.</p>
+   <h3>Wolf raid</h3>
+   <p>A new game on the quick wheel under Games. A camp goes up in front of you and wolves come for it from every side, 12 or 33 of them. Shoot them, use the sword or drive into them before they tear it down. Solo play only.</p>
+   <h3>Games from a description</h3>
+   <p>Games can now use any land animal or bird. They walk round trees and houses, keep their feet on the ground and fall when they are beaten, and they leave with the game. A game can also arrive as a list of data while you play, without a new build. Every list is checked field by field first, on the server and again in the browser, and nothing in it can run as code.</p>
+   <h3>Smart upscaling</h3>
+   <p>The world can be drawn with half the pixels and rebuilt into a sharp picture with smooth edges. Choose Off, Faster or Sharper in Settings, Smart upscaling. Compare upscaling runs all three where you stand and shows the frame rate of each. It is off until you turn it on.</p>
+   <h3>Technical</h3>
+   <p>There is no recording of a song. Sixteen sounds of strings, cello, breath, drum and clock are put together as you play, so it never repeats. One small reader sums up any moment as danger, silence, light and place, and any game or creature can add to it with one line.</p>
+   <p>Physics already ran 120 times a second with the walking view drawn between steps. After a 90 ms stutter the view used to move at 5.4 times its speed for one frame. Now it peaks at about 2 times and no time is lost. The world is never more than 0.12 seconds behind. A jump counts up to 0.15 seconds early and 0.12 seconds late.</p>
+  </article>
   <article data-release="331">
    <h3>Rain, soil and rivers run by the calendar</h3>
    <p>Rain that falls into a river now travels down it. The water rises where the rain came in, and a while later farther down, longer and lower, until the river has taken it in. Flood water that runs into a river does the same.</p>
@@ -2414,6 +2434,11 @@
   <small id="autoGraphicsTip">If this computer falls behind, trees and distant places are drawn a little nearer until play is smooth. The distances below are the most it will draw.</small>
  </div>
  <div class="rangeSetting">
+  <button id="upscaleMode" data-icon="peaks" aria-pressed="false" aria-describedby="upscaleTip">Smart upscaling · Off</button>
+  <button id="upscaleCompare" data-icon="gauge" aria-describedby="upscaleTip">Compare upscaling<kbd>25 s</kbd></button>
+  <small id="upscaleTip">The browser stretches the picture.</small>
+ </div>
+ <div class="rangeSetting">
   <label data-icon="peaks" for="renderDistance">Render distance <output id="distanceRead" for="renderDistance"></output></label>
   <input id="renderDistance" data-setting-group="Graphics" type="range" min="70" max="260" step="10" value="200" aria-describedby="distanceTip">
   <small id="distanceTip">See farther. Longer views can slow the game.</small>
@@ -2451,7 +2476,12 @@
   <small id="rifleAimTip">How fast the view turns with the rifle out and through its sight.</small>
  </div>
  <button id="airSprint" aria-pressed="false" title="Cycle personal flight speed through 2×, 3×, 4×, 8×, 16× and Off">Flight sprint · Off</button>
- <button data-icon="sound" data-act="sound" id="menuSound">Sound</button>
+ <button data-icon="sound" data-act="sound" id="menuSound" data-setting-group="Sound">Sound</button>
+ <div class="rangeSetting" style="grid-column:1/-1">
+  <label data-icon="sound" for="musicVolume">Music volume <output id="musicRead" for="musicVolume"></output></label>
+  <input id="musicVolume" type="range" min="0" max="100" step="5" value="60" aria-describedby="musicTip">
+  <small id="musicTip">Music follows the moment and often leaves you alone. Slide left to turn it off.</small>
+ </div>
  <button data-icon="full" data-act="full">Fullscreen<kbd>F</kbd></button>
  <button data-icon="minus" data-act="zoomOut">Zoom out<kbd>−</kbd></button>
  <button data-icon="plus" data-act="zoomIn">Zoom in<kbd>+</kbd></button>
@@ -2546,11 +2576,11 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./climate.js?v=309"></script>
 <script src="./layers.js?v=331"></script>
 <script src="./atmosphere.js?v=331"></script>
-<script src="./physics.js?v=330"></script>
+<script src="./physics.js?v=332"></script>
 <script src="./ocean.js?v=171"></script>
 <script src="./content-registry.js?v=171"></script>
 <script src="./highways.js?v=171"></script>
-<script src="./universe.js?v=330"></script>
+<script src="./universe.js?v=332"></script>
 <script src="./regolith.js?v=295"></script><script src="./scene.js?v=315"></script>
 <script src="./wild.js?v=171"></script>
 <script src="./ground-detail.js?v=225"></script>
@@ -2558,7 +2588,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./titan-skin.js?v=323"></script>
 <script src="./twister.js?v=250"></script>
 <script src="./haboob.js?v=252"></script>
-<script src="./rain-chip.js?v=327"></script><script src="./rain-trial.js?v=327"></script>
+<script src="./rain-chip.js?v=327"></script><script src="./rain-trial.js?v=332"></script>
 <script src="./blast.js?v=314"></script>
 <script src="./puffs.js?v=319"></script>
 <script src="./far-effects.js?v=314"></script>
@@ -2567,12 +2597,12 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./trees.js?v=304"></script>
 <script src="./collapse.js?v=329"></script>
 <script src="./boot-dust.js?v=271"></script><script src="./footprints.js?v=324"></script>
- <script src="./alpine.js?v=330"></script>
+ <script src="./upscale.js?v=332"></script><script src="./alpine.js?v=332"></script>
 <script src="./ecology.js?v=282"></script>
-<script src="./signals.js?v=328"></script>
-<script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=232"></script><script src="./field-audio.js?v=216"></script><script src="./blast-audio.js?v=272"></script><script src="./weather-audio.js?v=326"></script>
+<script src="./signals.js?v=328"></script><script src="./moment.js?v=332"></script>
+<script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=232"></script><script src="./field-audio.js?v=216"></script><script src="./blast-audio.js?v=272"></script><script src="./weather-audio.js?v=326"></script><script src="./audio/score.js?v=332"></script><script src="./music.js?v=332"></script>
 <script src="./instruments.js?v=312"></script>
-<script src="./flight.js?v=328"></script>
+<script src="./flight.js?v=332"></script>
 <script src="./scene-veil.js?v=285"></script>
 <script src="./divine.js?v=301"></script>
 <script src="./lives.js?v=303"></script>
@@ -2580,7 +2610,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./world-bestiary.js?v=303"></script>
 <script src="./tracking.js?v=244"></script>
 <script src="./lunar.js?v=271"></script>
-<script src="./expedition.js?v=319"></script>
+<script src="./expedition.js?v=332"></script>
 <script src="./forge.js?v=330"></script>
 <script src="./ship.js?v=78"></script>
 <script src="./ship-interior.js?v=286"></script><script src="./cabin.js?v=286"></script><script src="./ship-trips.js?v=286"></script>
@@ -2591,7 +2621,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./habitat.js?v=157"></script>
 <script src="./things.js?v=328"></script>
 <script src="./mounts.js?v=326"></script>
-<script src="./companions.js?v=330"></script>
+<script src="./companions.js?v=332"></script>
 <script src="./session.js?v=319"></script><script src="./coop.js?v=319"></script>
 <script src="./crew-water.js?v=142"></script>
 <script src="./rafts.js?v=330"></script>
@@ -2606,9 +2636,9 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
  <script src="./commons.js?v=323"></script>
 <script src="./village-doors.js?v=319"></script>
 <script src="./camp.js?v=330"></script>
-<script src="./controller.js?v=321"></script>
+<script src="./controller.js?v=332"></script>
 <script src="./admin.js?v=179"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=271"></script><script src="./traffic.js?v=316"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=326"></script><script src="./routines.js?v=330"></script><script src="./characters.js?v=320"></script><script src="./townsfolk.js?v=296"></script><script src="./tamarack.js?v=323"></script><script src="./marksman.js?v=277"></script><script src="./trail.js?v=330"></script><script src="./giants.js?v=329"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=307"></script><script src="./phone-screen.js?v=319"></script><script src="./spawn.js?v=326"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=279"></script><script src="./workbench.js?v=321"></script><script src="./play.js?v=323"></script><script src="./flood.js?v=318"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=315"></script>
+<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=271"></script><script src="./traffic.js?v=316"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=326"></script><script src="./routines.js?v=330"></script><script src="./characters.js?v=320"></script><script src="./townsfolk.js?v=296"></script><script src="./tamarack.js?v=323"></script><script src="./marksman.js?v=277"></script><script src="./trail.js?v=332"></script><script src="./giants.js?v=329"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=307"></script><script src="./phone-screen.js?v=319"></script><script src="./spawn.js?v=332"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=279"></script><script src="./workbench.js?v=321"></script><script src="./play.js?v=332"></script><script src="./flood.js?v=318"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=315"></script>
 <script src="./rest-shapes.js?v=297"></script><script src="./field-items.js?v=326"></script>
 <script src="./submarine.js?v=319"></script>
 <script src="./bodies.js?v=330"></script><script src="./pieces.js?v=330"></script><script src="./crumple.js?v=317"></script><script src="./buggy.js?v=330"></script><script src="./parkour.js?v=326"></script><script src="./journeys.js?v=326"></script>
@@ -2618,7 +2648,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./event-atlas.js?v=331"></script>
 <script src="./wild-rules.js?v=312"></script>
 <script src="./wildlife-clock.js?v=312"></script>
-<script src="./quick-find.js?v=321"></script>
+<script src="./quick-find.js?v=332"></script>
 <script src="./dials.js?v=323"></script>
 <script src="./trip-guide.js?v=286"></script>
 <script src="./field-check.js?v=297"></script>
@@ -2631,7 +2661,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./god.js?v=330"></script>
 <script src="./quest-film.js?v=326"></script>
 <script src="./lessons.js?v=319"></script>
-<script src="./game-list.js?v=328"></script><script src="./game-cast.js?v=328"></script><script src="./games.js?v=328"></script>
+<script src="./game-check.js?v=332"></script><script src="./game-list.js?v=332"></script><script src="./game-cast.js?v=332"></script><script src="./games.js?v=332"></script>
 <script src="./marine-life.js?v=171"></script>
 <script src="./field-guide.js?v=257"></script>
 <script src="./kits.js?v=171"></script>
@@ -2646,7 +2676,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./game-update.js?v=282"></script>
 <script src="./button-labels.js?v=301"></script>
 <script src="./play-time.js?v=282"></script>
-<script src="./fix-desk.js?v=330"></script>
+<script src="./fix-desk.js?v=332"></script>
 </template>
 <script src="./account.js?v=282"></script>
 <script src="./world-vault.js?v=323" onerror="document.getElementById('phase').textContent='World loader unavailable';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script><output id="waterAdvance" role="status" hidden></output>

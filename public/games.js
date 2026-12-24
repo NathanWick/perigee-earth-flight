@@ -108,29 +108,55 @@ const games=globalThis.games=(()=>{
  const art=name=>()=>'<svg viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.45" stroke-linejoin="round">'+(icons[name]||icons.dash)+'</g></svg>'
  let run=null,cast=null,ears=[],timer=0,then=0,warned=0,said=null,shut=0,home,shown=''
  const best=new Map()
+ // Games that arrived as data (fix-desk.js), newest first. They are checked
+ // again here, because this is where they run.
+ let made=[]
+ const find=id=>gameList.find(g=>g.id===id)||made.find(g=>g.id===id)
+ function bring(list){
+  const good=[]
+  for(const g of list){
+   const problems=gameCheck.check(g,species)
+   if(problems.length)console.warn('A game was refused',problems)
+   else if(!gameList.some(o=>o.id===g.id)&&!good.some(o=>o.id===g.id))good.push(g)
+  }
+  made=good
+  return made.map(g=>g.id)
+ }
+ // A kind that looks like an animal gets that animal's size and feet.
+ function cased(scene){
+  const kinds={}
+  for(const [k,d] of Object.entries(scene.kinds||{})){
+   const t=looks[d.look]||!d.look?-1:gameCheck.find(species,d.look)
+   if(t<0){kinds[k]=d;continue}
+   const size=d.size??spawnLife.scale(t),r=d.r??Math.max(.35,.62*size)
+   kinds[k]={bounce:.1,turn:14,kg:60*size**3,...d,beast:t,size,r,hover:d.hover??(gameCheck.flies(t)?1.4+.3*size:Math.max(.2,.62*size))}
+  }
+  return {...scene,kinds}
+ }
  const blocked=g=>g.solo&&typeof room!=='undefined'&&room?'Solo play only':(s.body||0)!==(globalThis.groundId||0)||!s.walk?'Walk on Earth first':
   s.trip||s.homing?'Finish the current flight first':''
  const chime=(...notes)=>{if(typeof sound==='function')for(const n of notes)sound(n,.4,.035)}
  const world=()=>[typeof room==='undefined'?'':room||'',globalThis.worldVault?.current?.id||'',s.body||0].join('/')
  function start(id,modeId){
-  const game=gameList.find(g=>g.id===id),mode=game?.modes?.find(m=>m.id===modeId)||game?.modes?.[0]
+  const game=find(id),mode=game?.modes?.find(m=>m.id===modeId)||game?.modes?.[0]
   if(!game)return false
   const why=blocked(game)
   if(why){notify(why);return false}
   stop()
-  const scene=game.scene
+  const scene=game.scene&&cased(game.scene);fallen=[]
   if(scene)cast=createCast(scene,around,heard,Math.random()*4294967296)
   run=gameRun(game,mode,cast?{act:cast.act,count:cast.count,now:()=>cast.clock}:{});home=world();warned=run.left>90?60:10
   ears=run.signals.map(name=>signals.on(name,fact=>{heard(name,cast?cast.outside(fact):fact);cast?.settle()}))
   for(const [kind,change] of Object.entries(game.wild||{}))globalThis.wildRules?.set(kind,change)
   cast?.begin()
   if(game.equip!=null&&trail.selected!==game.equip)trail.select(game.equip)
-  tell(game.intro,'',9000);chime(660,880)
+  tell(game.intro,'',9000);said.first=true;chime(660,880)
   then=performance.now();if(!timer)timer=setInterval(step,200)
   draw();return true
  }
  function heard(name,fact){
   if(!run||run.over)return
+  if(name==='ended')drop(fact.actors?.who)
   for(const o of run.hear(name,fact)){
    if(o.sound){if(typeof sound==='function')sound(o.sound,.12,.03);continue}
    tell(o.text,o.tone);chime(o.tone==='bad'?220:o.tone==='good'?880:520)
@@ -143,13 +169,60 @@ const games=globalThis.games=(()=>{
   gravity:()=>physicalBodies.gravity(),
   // things.js answers for trunks, rocks, vehicles, people and giants alike.
   sweep:(a,b,r)=>things.sweep(a,b,r,['actor']),
+  // An animal steps by the same rules as the wild ones: up a kerb, not a wall.
+  walk([x0,y0,z0],x,y,r){
+   const m=alpine.hydro(),z=m.footing(x,y,z0+.85),w=Math.min(.9,r)
+   return Math.abs(z-z0)>.8||m.ceiling?.(x,y,z)-z<.7||m.waterDepth?.(x,y)>1.2||m.solidStep?.(x0,y0,x,y,z,w)?null:z
+  },
+  fits(x,y,z,r){
+   const m=alpine.hydro(),w=Math.min(1.2,r)+.2
+   return !(m.solidHit?.(x,y,z,w,1)||m.waterDepth?.(x,y)>.6||Math.abs(z-m.elevation(x,y))>.7||m.ceiling?.(x,y,z)-z<2)
+  },
   player(){const [x,y]=alpine.local(s);return {p:[x,y,alpine.height(s)+(s.jump||0)+.95],v:[s.east||0,s.north||0,0],yaw:s.yaw}}
  }
  // Moves the actors in step with the physics, so a pause stops them too.
- function frame(dt){if(cast&&!run.over&&!resting())cast.advance(dt)}
+ // A game that breaks is closed. It never takes the world down with it.
+ function frame(dt){
+  if(!cast||resting())return
+  try{if(!run.over)cast.advance(dt)}
+  catch(e){console.error('Game stopped',e);stop();return notify('This game stopped because of a mistake in it','warning')}
+  for(const b of fallen){b.age+=dt;b.roll=Math.min(1.54,b.roll+b.spin*dt);b.spin+=9*dt}
+  if(fallen[0]?.age>20)fallen.shift()
+ }
+ // Animals of a game that lost their life lie down for a moment, and leave
+ // with the game. They are no part of the real wildlife.
+ let fallen=[]
+ function drop(a){
+  if(a?.def.beast===undefined||a.cause!=='harm')return
+  fallen.push({id:beastId(a),type:a.def.beast,name:a.def.name,scale:a.def.size,x:a.p[0],y:a.p[1],z:around.floor(...a.p),a:Math.atan2(a.axes[0][1],a.axes[0][0]),
+   phase:a.gait||0,motion:0,color:0,resident:true,age:0,roll:.05,spin:1.5,side:a.id%2?1:-1})
+  if(fallen.length>24)fallen.shift()
+ }
+ const beastId=a=>0x70000000+a.seed%0xffff*256+a.id%256
+ // The same rows that the zoo's animals use, for companions.js to publish.
+ let gaitAt=0
+ function populate(x,y,push,range=86){
+  if(!cast)return
+  const dt=Math.max(0,Math.min(.1,s.time-gaitAt));gaitAt=s.time
+  if(!run.over)for(const a of cast.actors){
+   if(a.def.beast===undefined||a.gone)continue
+   const pace=Math.min(1,Math.hypot(a.v[0],a.v[1])/4);a.pace=(a.pace||0)+(pace-(a.pace||0))*(1-Math.exp(-8*dt))
+   a.gait=(a.gait??a.seed%7)+dt*(.24+a.pace*3.7)
+   if(Math.hypot(a.p[0]-x,a.p[1]-y)>range)continue
+   push({id:beastId(a),type:a.def.beast,name:a.def.name,scale:a.def.size,x:a.p[0],y:a.p[1],z:a.p[2]-a.def.hover,a:Math.atan2(a.axes[0][1],a.axes[0][0]),
+    phase:a.gait,motion:a.pace,color:0,resident:true,publicPen:true},-3)
+  }
+  for(const b of fallen)if(Math.hypot(b.x-x,b.y-y)<range)push({...b,glance:b.side*b.roll,graze:Math.min(1,b.roll*.69)},-5)
+ }
+ // The sword reaches a game's actors when nothing real is nearer.
+ function slash(from,way,far,wide){
+  const a=!run?.over&&cast?.reach(from,way,far,wide)
+  if(a)cast.shot(a,way,6,1.4,'blade')
+  return !!a
+ }
  const looks={rock:8,crate:9,bolt:10,drone:11,camp:12}
  // The same rows that loose parts use, for the engine to draw.
- const rows3d=()=>cast?cast.actors.filter(a=>a.def.look&&!a.holder?.guest).map(a=>({kind:{id:looks[a.def.look]},p:a.p,axes:a.axes,size:a.def.size??a.r,paint:a.def.paint||0,style:a.seed%64})):[]
+ const rows3d=()=>cast?cast.actors.filter(a=>looks[a.def.look]&&!a.holder?.guest).map(a=>({kind:{id:looks[a.def.look]},p:a.p,axes:a.axes,size:a.def.size??a.r,paint:a.def.paint||0,style:a.seed%64})):[]
  const aimed=(from,way,len)=>cast?.ray(from,way,len)
  const shot=(...hit)=>cast?.shot(...hit)
  // Outlines for things.js: each actor is a ball, as a short upright column.
@@ -168,6 +241,7 @@ const games=globalThis.games=(()=>{
  function stop(){
   deafen();clearInterval(timer);timer=0;
   if(run?.game.wild)globalThis.wildRules?.reset()
+  fallen=[]
   run=said=cast=null;shut=0;shown='';card.hidden=true
  }
  const resting=()=>!started||paused||document.hidden
@@ -205,8 +279,9 @@ const games=globalThis.games=(()=>{
   if(stamp===shown)return
   shown=stamp
   card.hidden=false;card.dataset.state=over?'over':'play';card.dataset.tone=tone
-  // Out of the way while playing. Touch keeps the button in sight.
-  card.toggleAttribute('data-small',!over&&!note&&!!key)
+  // Out of the way while playing: after the first words, how to leave is
+  // only said again at the end. Touch keeps the button in sight.
+  card.toggleAttribute('data-small',!over&&!!key&&!(note&&said.first))
   title.textContent=over?over.title:run.game.name
   time.textContent=over||run.left===Infinity?'':run.clock();time.dataset.low=String(!over&&run.left<=10)
   rows.replaceChildren(...lines.map(([name,text])=>{
@@ -226,9 +301,9 @@ const games=globalThis.games=(()=>{
   itemDial.show({title:'Games',detail:playing?run.game.name+' · '+run.clock()+' left':'Play in this world',exit:()=>menu(false),items:[
    ...playing?[{name:'Leave game',note:run.game.name,art:art('leave'),choose:act(stop)}]:[],
    ...run?[{name:playing?'Start over':'Play again',note:run.game.name+(run.mode?' · '+run.mode.name:''),art:art('again'),choose:act(replay)}]:[],
-   ...gameList.map(g=>{
+   ...[...made,...gameList].map(g=>{
     const why=blocked(g)
-    return {name:g.name,note:why||(best.has(g.id)?'Best today '+best.get(g.id):g.note),disabled:!!why,art:art(g.icon),examples:[],
+    return {name:g.name,note:why||(best.has(g.id)?'Best today '+best.get(g.id):made.includes(g)?'Made for you · '+g.note:g.note),disabled:!!why,art:art(g.icon),examples:[],
      children:why?null:g.modes.map(m=>({name:m.name,note:m.note,art:art(g.icon),choose:act(()=>start(g.id,m.id))}))}
    })]})
  }
@@ -250,5 +325,5 @@ const games=globalThis.games=(()=>{
   ctx.restore()
  }
  const button=$('openGames');if(button)button.onclick=()=>{menu(false);open()}
- return {open,start,stop,step,frame,marks,outlines,aimed,shot,get rows(){return rows3d()},get cast(){return cast},get trace(){return run?.trace||[]},list:gameList,get active(){return run&&{id:run.game.id,mode:run.mode?.id,vars:{...run.vars},left:run.left,over:run.over}}}
+ return {open,start,stop,step,frame,marks,outlines,aimed,shot,slash,bring,populate,find,get made(){return made},get rows(){return rows3d()},get cast(){return cast},get trace(){return run?.trace||[]},list:gameList,get active(){return run&&{id:run.game.id,mode:run.mode?.id,vars:{...run.vars},left:run.left,over:run.over}}}
 })()
