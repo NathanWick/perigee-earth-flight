@@ -14,6 +14,8 @@ struct Border {
  bool valid,extended,radial;
  // The point its rings surround, and the horizon it was joined to.
  RingEye eye;U horizon;
+ // A tree on them was felled or bared since. Only its shade is out of date.
+ bool shade;
 };
 Border kept[2];
 U horizons; // counts every set of far rings, drawn or prepared
@@ -32,6 +34,8 @@ bool within(RingEye p,const Border &b,int id){
  return ab(p.x-b.eye.x)<=r&&ab(p.y-b.eye.y)<=r;
 }
 RingEye here(){return {double(X)+cameraTail.x,double(Y)+cameraTail.y,slackCells()};}
+// How far the opening in the middle of these rings reaches from its centre.
+int opening(const Border &b){return N*b.step/2-2*b.step;}
 void reset(){for(auto &b:kept)b.valid=false;terrainAhead::drop();}
 // How far the eye may rise or sink before haze and refinement are redrawn.
 float heightSlack(float altitude){return mx(3,.015f*altitude);}
@@ -51,7 +55,7 @@ bool current(const Border &b,float ease=1){
     (!b.radial&&(aspect>b.hf+.01f||viewScale>b.vf+.01f||
      dot(front-b.forward,front-b.forward)>.004f||dot(right-b.side,right-b.side)>.004f))||
     dot(grove::star-b.star,grove::star-b.star)>.00016f*ease)return false;
- int radius=N*b.step/2-2*b.step;
+ const int radius=opening(b);
  auto inside=[&](int x,int y,int r){return mx(ab(x-b.x),ab(y-b.y))+r<radius;};
  if(!bedCache::allLocal(b.stamp,[&](bedCache::Stroke a){return inside(a.x,a.y,a.r);}))return false;
  if(b.water!=runoff::epoch&&!waterPass::live){
@@ -67,7 +71,7 @@ bool current(const Border &b,float ease=1){
 }
 // Good enough to stay on screen while fresher ones are made.
 bool holds(const Border &b){return b.valid&&ab(h-b.altitude)<=heightSlack(b.altitude)&&current(b,3);}
-bool fresh(const Border &b){return b.radial&&current(b);}
+bool fresh(const Border &b){return b.radial&&!b.shade&&current(b);}
 bool reusable(int id){
  return holds(kept[id])&&within(here(),kept[id],id)&&(id||kept[0].horizon==kept[1].horizon);
 }
