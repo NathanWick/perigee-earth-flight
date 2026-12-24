@@ -25,7 +25,7 @@ void decay(Street &q){
   Item &p=q.items[k];
   while(next<q.things&&k>=q.list[next].first+q.list[next].count)next++;
   const Thing *t=next<q.things&&k>=q.list[next].first?&q.list[next]:nullptr;
-  if(p.flags==255||p.flags&Hidden)continue;
+  if(p.flags==255||(p.flags&Hidden&&!t))continue;
   const int m=p.material;
   // Parts of one thing age alike.
   const float vary=rand1(t?named(fl(t->x),fl(t->y))+5:named(fl(p.x*4),fl(p.y*4)));
@@ -36,6 +36,7 @@ void decay(Street &q){
    const float left=1-.8f*sat((s-whole)/(1-whole));
    p.z=ground+(p.z-ground)*left;p.hz*=left;
   }
+  if(p.flags&Hidden)continue;
   if(m==Wood||(m==Goods&&t))wear(p,ages::Timber,damp,vary);
   else if(m==Fabric||m==Sign)wear(p,ages::Cloth,damp,vary);
   else if(m==Paint)wear(p,ages::Coachwork,damp,vary);

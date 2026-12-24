@@ -11,12 +11,13 @@ struct Frame {
 };
 // Small fittings and round sections follow the size on screen. The shadow
 // map resolves 17 cm, so it never needs them.
-bool fine=true,open=false;
+bool fine=true,open=false,near=false; // near: curved skins in full
 int side=1; // the half of a symmetric body being drawn
 V lens;
 void begin(V centre,bool cabin){
  lens=(eye-modelTile)-(modelTail-cameraTail);
  fine=!shadowPass&&dot(lens-centre,lens-centre)<sq(.075f*fov*detailScale);
+ near=fine&&dot(lens-centre,lens-centre)<sq(18);
  // From inside, and in a retained batch, both faces of a panel matter.
  open=cabin||shadowPass||guard>0||completeRig;
 }
@@ -204,6 +205,9 @@ void orb(const Frame &k,V p,V size,const Finish &m,int n=12,float from=-1,float 
 template<int R,int C> struct Skin {
  V p[R][C],n[R][C][4];
  bool ready;
+ // A finer grid for a vehicle close by; see round().
+ static constexpr int K=2;
+ V q[(R-1)*K+1][(C-1)*K+1];
  void bake(float mid,float crease=.74f){
   if(ready)return;
   static V face[R][C];
@@ -226,7 +230,43 @@ template<int R,int C> struct Skin {
    }
    n[i][j][k]=norm(sum+own*.001f);
   }
+  round();
   ready=true;
+ }
+ // Bend every edge of the grid through its neighbours. An edge depends on its
+ // own line of points alone, so the panels on both sides of it still meet. It
+ // stays straight on either side of a sharp corner.
+ static V bent(V a,V b,V c,V d,float t){
+  const V m=c-b;const float l=root(dot(m,m));
+  if(l<1e-5f)return b;
+  auto lean=[&](V u,V v){ // how the line runs through a point, from u to v
+   const float x=root(dot(u,u)),y=root(dot(v,v));
+   if(x<1e-5f||y<1e-5f||dot(u,v)<.82f*x*y)return m;
+   return (u*(y/x)+v*(x/y))*(l/(x+y));
+  };
+  const V s=lean(b-a,m),e=lean(m,d-c);
+  const float w=1-t;
+  return b*((1+2*t)*w*w)+c*((1+2*w)*t*t)+s*(t*w*w)-e*(t*t*w);
+ }
+ void round(){
+  // Across the centreline the other half carries on.
+  auto at=[&](int i,int j){
+   i=mx(0,mn(R-1,i));
+   if(j<0){V v=p[i][1];if(ab(p[i][0].y)>.001f)return p[i][0];v.y=-v.y;return v;}
+   return p[i][int(mn(C-1,j))];
+  };
+  auto down=[&](int i,int j,float t){return bent(at(i-1,j),at(i,j),at(i+1,j),at(i+2,j),t);};
+  auto over=[&](int i,int j,float t){return bent(at(i,j-1),at(i,j),at(i,j+1),at(i,j+2),t);};
+  for(int i=0;i+1<R;i++)for(int j=0;j+1<C;j++)for(int a=0;a<=K;a++)for(int b=0;b<=K;b++){
+   const float u=float(a)/K,v=float(b)/K;
+   q[i*K+a][j*K+b]=mix(down(i,j,u),down(i,j+1,u),v)+mix(over(i,j,v),over(i+1,j,v),u)
+    -mix(mix(p[i][j],p[i+1][j],u),mix(p[i][j+1],p[i+1][j+1],u),v);
+  }
+ }
+ // A point of the finer skin: a cell and a place in it, both 0 to 1.
+ V on(int i,int j,float u,float v)const{
+  const float x=mn(i*K+u*K,(R-1)*K-.001f),y=mn(j*K+v*K,(C-1)*K-.001f);const int a=x,b=y;
+  return coach::near?mix(mix(q[a][b],q[a+1][b],x-a),mix(q[a][b+1],q[a+1][b+1],x-a),y-b):mix(mix(p[i][j],p[i+1][j],u),mix(p[i][j+1],p[i+1][j+1],u),v);
  }
  // choose(row,column) returns a finish, or null for an opening.
  template<class F> void draw(const Frame &k,F choose){
@@ -237,8 +277,16 @@ template<int R,int C> struct Skin {
    auto turn=[&](V q){return k.f*q.x+side*q.y+k.u*q.z;};
    for(int i=0;i+1<R;i++)for(int j=0;j+1<C;j++){
     const Finish *m=choose(i,j);if(!m)continue;
-    const V *q=n[i][j];
-    quad(at(p[i][j]),at(p[i+1][j]),at(p[i+1][j+1]),at(p[i][j+1]),turn(q[0]),turn(q[1]),turn(q[2]),turn(q[3]),*m);
+    const V *w=n[i][j];
+    if(coach::near){
+     auto lean=[&](int a,int b){const float u=float(a)/K,v=float(b)/K;return turn(norm(mix(mix(w[0],w[1],u),mix(w[3],w[2],u),v)));};
+     for(int a=0;a<K;a++)for(int b=0;b<K;b++){
+      const V *x=q[i*K+a]+j*K+b,*y=q[i*K+a+1]+j*K+b;
+      quad(at(x[0]),at(y[0]),at(y[1]),at(x[1]),lean(a,b),lean(a+1,b),lean(a+1,b+1),lean(a,b+1),*m);
+     }
+     continue;
+    }
+    quad(at(p[i][j]),at(p[i+1][j]),at(p[i+1][j+1]),at(p[i][j+1]),turn(w[0]),turn(w[1]),turn(w[2]),turn(w[3]),*m);
    }
   }
  }
