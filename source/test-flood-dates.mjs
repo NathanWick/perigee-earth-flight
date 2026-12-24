@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {m} from './earth-fixture.mjs'
 const vault=Function(readFileSync('public/world-vault.js','utf8')+';return openWorldVault({})')()
-m.worldStreams(1);m.liveFlow(1)
+m.worldStreams(1);m.liveFlow(1);m.datedFloods(1)
 const reset=()=>m.clearFlood()
 const run=s=>{for(let i=0;i<s*4;i++)m.flowStep(.25)}
 const save=()=>Array.from({length:8},(_,k)=>new Uint8Array(m.memory.buffer,m.waterPort(),m.saveWater(k)*32).slice())
@@ -68,6 +68,22 @@ run(780)
  for(const other of days.slice(1))for(const [k,at] of days[0].entries())
   assert(at.every((v,i)=>Math.abs(v-other[k][i])<1e-3),'watched and skipped ground is equally damp')
  assert(sum(days[0][3])===0,'and at the end nothing is left of it')
+}
+// Until every page can read the new rows, a world is saved in the old ones. They
+// carry the same flood, and nothing drifts from one save to the next.
+reset();for(let i=0;i<4;i++)assert(m.pourWater(x+i*20,y,3000));run(180)
+{
+ const seen=look(x,y),volume=m.floodVolume(),fresh=save()
+ m.datedFloods(0)
+ const old=save(),kinds=new Float32Array(old[6].buffer)
+ assert(kinds.every((v,i)=>i%8!==2||v>=0)&&size(old)>5*size(fresh),'a row for each metre')
+ for(const pages of [old,fresh,old]){
+  open(pages);open(save())
+  const mine=look(x,y),shift=mine.damp.map((v,i)=>Math.abs(v-seen.damp[i])).reduce((a,b)=>Math.max(a,b))
+  assert(Math.abs(m.floodVolume()-volume)<.01&&moved(seen.water,mine.water)<.002)
+  assert(shift<.002&&mine.damp.every((v,i)=>(v>0)===(seen.damp[i]>0)),'as damp as before: '+shift)
+ }
+ m.datedFloods(1)
 }
 // A lake that a flood reached is level: its head and its volume say it all.
 reset();assert(m.edit(400,138,14,44)&&m.pourWater(400,138,3000));run(600);m.ageFloodSoil(172800);run(60)

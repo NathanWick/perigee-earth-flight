@@ -29,7 +29,36 @@ float unpack(U v){
  for(int e=v>>8;e>0;e--)d*=.5f;
  return d;
 }
+// A page from before these rows can't read them, and would save the world again
+// without its flood. So this build reads both kinds and still writes a row for
+// each metre. Once it is live, no page can load that doesn't know the new rows,
+// and the next build can set this to true and drop byMetre().
+bool dated=false;
+API(datedFloods) void writeDated(int on){dated=on;}
+int byMetre(){
+ int len=0;
+ for(int j=0;j<flood::used*64;j++){
+  auto &p=flood::pool[j];auto &a=flood::patches[j>>6];
+  const float soil=flood::damp(j)?flood::film*sat(flood::dampLeft(a)/a.fade):0;
+  if(p.water<=0&&!p.natural&&!soil)continue;
+  rows[len++]={a.x*8+(j&7),a.y*8+((j>>3)&7),p.water,p.u,p.v,p.natural,p.deep?1.f+p.age:-p.age,soil};
+ }
+ return len;
+}
+// The release that the water of each metre came from, after those of block 7.
+int namesByMetre(int len){
+ for(int i=0;i<flood::used*64&&len<capacity;i++){
+  auto &p=flood::pool[i];if(!p.origin||!p.water)continue;
+  auto &a=flood::patches[i>>6];
+  int run=1;
+  while((i+run)%8&&flood::pool[i+run].origin==p.origin&&flood::pool[i+run].water)run++;
+  rows[len++]={a.x*8+(i&7),a.y*8+((i>>3)&7),-2,float(p.origin),float(run)};
+  i+=run-1;
+ }
+ return len;
+}
 int write(){
+ if(!dated)return byMetre();
  int len=0;
  for(int i=0;i<flood::used;i++){
   auto &a=flood::patches[i];auto *p=flood::pool+i*64;

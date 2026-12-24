@@ -154,6 +154,7 @@ API(saveWater) int write(int k){
     auto &o=flood::origins[i];
     rows[len++]={o.x,o.y,-1,float(o.cause),mn(30,flood::revisionTick-o.last)};
    }
+   if(!sheets::dated)len=sheets::namesByMetre(len);
   }
  }
  return len;

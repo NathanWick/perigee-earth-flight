@@ -113,6 +113,7 @@ its own starts with the last choice. The shared world never takes a player's sky
 - `older(v)` turns `showers`, `soils` and `flows` of older saves into rows. New files carry an empty `flows` so that an older build can still open them.
 - Floods: the damp ground a flood leaves is dated too. Each 8 m patch in `source/flood.h` has `damp` (which metres), `dries` (when, on the flood's own clock `era`) and `fade`. Nothing dries it; `soilWetness` reads the date. Standing water still sinks as before, and moving water is still simulated.
 - `source/floodsave.h` writes block 6 of the save: one row for a damp patch, two more for its water, and the shape of the surface only while it moves. Every word stays a plain number under 2^24, because `decode` in world-vault.js checks world files. Rows of single metres from older saves are still read. While a save is loading, don't ask `ground::` anything: it sees half the water, and its wrong answer stays cached. `sheets::settle` does that at the end.
+- A page that doesn't know these rows drops the flood when it opens such a world, and its next autosave keeps it that way. So they come in two releases. In the first, `sheets::dated` is false: the game reads both kinds and still writes a row for each metre. Set it to true only in a release after that one is live everywhere, and delete `byMetre` and `namesByMetre` with it. `source/play-old-page.cjs` plays both pages against each other. Any later change to a saved format needs the same two steps.
 - Tests: `source/test-dated-weather.mjs`, `source/test-flood-dates.mjs`.
 
 

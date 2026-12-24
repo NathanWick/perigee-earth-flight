@@ -8,7 +8,7 @@ const alpine=Function('wasm','skyTime','HOME_LAT','HOME_LON','R',readFileSync('p
  .replace('let m,config,nHull','let m=wasm,config,nHull')+';return alpine')(m,clock,0,0,6371000)
 const view={body:0,lat:0,lon:0}
 const sources=()=>alpine.waterSources(view,true)
-m.worldStreams(1)
+m.worldStreams(1);m.datedFloods(1)
 function reset(){
  m.liveFlow(0);m.clearFlood();m.resetWorld();m.liveFlow(1)
 }
