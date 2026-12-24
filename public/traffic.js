@@ -52,10 +52,14 @@ function trafficSweep(b,x,y,z,dx,dy,dt,visit,dodge,bump,impact){
   let a=nx*.42+ux*.58+uy*lateral,h=ny*.42+uy*.58-ux*lateral
   if(!nx&&!ny){a=uy*sign;h=-ux*sign}
   const d=Math.hypot(a,h);a/=d;h/=d
-  if(transfer<4.2){bump(o,a,h,Math.min(.28,transfer*dt+.018),normal);return}
+  // A big animal is no feather. The car gives up speed, and may fold.
+  const taken=mass*transfer/carMass
+  if(taken>(b.met?.speed||0))b.met={x:o.x-r*nx,y:o.y-r*ny,z:Math.max(ground,z)+.7,nx,ny,speed:taken}
+  if(transfer<things.knockdown){if(normal>2&&mass>300)loss+=taken
+   bump(o,a,h,Math.min(.28,transfer*dt+.018),normal);return}
   const kick=Math.min(22,transfer*.69)
-  if(impact(o,a*kick,h*kick,Math.min(10.2,1.05+.31*transfer),transfer>=12))
-   loss+=mass*transfer/carMass
+  if(impact(o,a*kick,h*kick,Math.min(10.2,1.05+.31*transfer),transfer>=things.injury))
+   loss+=taken
  }
  visit(test,extent)
  return 1-Math.min(.58,loss/Math.max(speed,1))

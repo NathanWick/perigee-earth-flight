@@ -6,7 +6,7 @@ const c=new Float32Array(m.memory.buffer,m.config(),256)
 const data=new Map()
 const stub=()=>({children:[],setAttribute(){},after(){},append(b){this.children.push(b);els[b.id]=b},querySelector(){return stub()},showModal(){},close(){},style:{},firstChild:{style:{}},lastChild:{}})
 const els={},$=id=>els[id]??=stub()
-const lib=['physics','universe','wild','characters','trail'].map(n=>read('public/'+n+'.js','utf8')).join('\n').replace('return {flush:save,attach,frame,draw,key:keyDown','return {flush:save,state,traits,regionHit,playerHit,hurt,wounds,down,aim,water,atWater,sites:()=>sites,readAnimals,attach,frame,draw,key:keyDown')
+const lib=['physics','universe','wild','things','characters','trail'].map(n=>read('public/'+n+'.js','utf8')).join('\n').replace('return {flush:save,attach,frame,draw,key:keyDown','return {flush:save,state,traits,regionHit,playerHit,hurt,wounds,down,aim,water,atWater,sites:()=>sites,readAnimals,attach,frame,draw,key:keyDown')
 const reserveData=read('public/reserves.js','utf8').split('function reservePoint')[0]
 const results=Function('m','c','$','document','localStorage','assert',reserveData+lib+`
 let s=home(),panel='',joined=false,forge={enabled:false,trench:{reset(){},label:'Depth 2 m'}},audio=false,paused=false,stowed=0,log=''
@@ -252,7 +252,11 @@ for(const [x,z,part] of [[.684,1.08,1],[0,.79,0],[.403,.24,3],[-.411,.24,5]]){
  assert.equal(trail.regionHit(bear,x,-5,z,[0,1,0]).part,part)
 }
 assert.equal(trail.regionHit(bear,2,-5,1,[0,1,0]),null)
+// The heart lies low behind the front legs. Any round that crosses it ends the animal.
+assert.equal(trail.regionHit(bear,.27,-5,.7,[0,1,0]).part,6);assert.equal(trail.regionHit(bear,.1,-5,.9,[0,1,0]).part,0)
+trail.hurt({...bear,id:9880},true,0,true,6);assert(trail.down.has(9880))
 const ranger={kind:4,x:0,y:0,z:0,renderYaw:Math.PI/2}
+assert.equal(trail.regionHit(ranger,-.04,-4,1.36,[0,1,0]).part,6)
 assert.equal(trail.regionHit(ranger,.32,-4,1.2,[0,1,0]).part,3)
 assert.equal(trail.regionHit(ranger,-.32,-4,1.2,[0,1,0]).part,2)
 trail.hurt(bear,true,0,true,4)

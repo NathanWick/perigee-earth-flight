@@ -8,7 +8,7 @@ const src=name=>read('public/'+name+'.js','utf8')
 const node=()=>({children:[],setAttribute(){},after(){},append(b){this.children.push(b);nodes[b.id]=b},querySelector:node,style:{},firstChild:{style:{}},lastChild:{}})
 const nodes={},$=id=>nodes[id]??=node()
 const expedition=src('expedition')
-const code=['physics','universe','wild','lives','spawn','characters','trail'].map(src).join('\n')+expedition.slice(expedition.indexOf('function family(i)'),expedition.indexOf('// These are the same homes'))
+const code=['physics','universe','wild','lives','things','spawn','characters','trail'].map(src).join('\n')+expedition.slice(expedition.indexOf('function family(i)'),expedition.indexOf('// These are the same homes'))
 const hooks={},trials={fear:true,falls:true}
 const liveWorld={now:()=>s.time,on:(type,fn)=>hooks[type]=fn}
 const {s,trail,spawnLife,view}=Function('m','c','$','document','liveWorld','trials',src('reserves').split('function reservePoint')[0]+code+`

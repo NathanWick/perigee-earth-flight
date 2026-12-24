@@ -9,7 +9,7 @@ const env={
  buggy:{bodies:near=>near(4,0)?[{x:4,y:0,z:0,h:3,r:3,mass:3100,hull:{}}]:[],specs:{buggy:{mass:3100}},label:()=>'Truck'},
  characters:{find:()=>null,name:()=>'Resident'},alpine:{local:()=>[4,0]},s:{}
 }
-const make=Function('globalThis',...Object.keys(env),['wild','lives','bodies','pieces','crumple','things'].map(read).join('\n')+';return {things:globalThis.things,species,lifeProfiles,crumple}')
+const make=Function('globalThis',...Object.keys(env),['wild','lives','bodies','pieces','crumple','things'].map(read).join('\n')+';const things=globalThis.things;return {things,species,lifeProfiles,crumple}')
 const {things,species,lifeProfiles,crumple}=make({},...Object.values(env))
 const id=n=>species.indexOf(n),kg=n=>things.mass('animal',{type:id(n),scale:lifeProfiles[id(n)].scale})
 
@@ -19,6 +19,17 @@ assert.deepEqual(list.map(o=>o.kind),['animal','person','vehicle'])
 for(const o of list)assert([o.x,o.y,o.z,o.h,o.r,o.mass].every(Number.isFinite)&&o.mass>0,o.kind)
 assert.equal(list[1].push(1,0,.2,1),.2);assert.equal(nudged[0][0],'a','a push moves a person, without a mind to ask')
 assert.deepEqual(things.around(near,['vehicle','person']).map(o=>o.kind),['animal'])
+
+// A blow is shared by weight. Hard ones knock down, light ones push.
+{
+ const fell=[],stood=[],g={trail:{knock:(o,x,y,z,bad)=>(fell.push([o.kind,Math.hypot(x,y),bad]),true)}}
+ const t=make({},...Object.values({...env,...g})).things,body=(kind,mass)=>({kind,mass,x:0,y:0,push:(x,y,d,v)=>(stood.push(v),d)})
+ const man=body('person',75),lost=t.strike(man,1,0,20,38,.1)
+ assert(Math.abs(lost-20*75/113)<1e-9&&man.gone&&!fell[0][2],'a flying wheel knocks a person over')
+ t.strike(body('person',75),1,0,25,190);assert.equal(fell[1][2],true,'an engine injures')
+ const bull=body('animal',5000);assert(t.strike(bull,1,0,20,38,.1)>19.8&&!bull.gone,'and a wheel bounces off an elephant')
+ assert.equal(stood.length,1);assert.equal(bull.x,.1)
+}
 
 // The weight is the animal's own everywhere.
 assert.equal(kg('Red deer'),160);assert.equal(kg('Bison'),620);assert(kg('Hare')<5&&kg('Elephant')>2000)

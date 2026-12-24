@@ -85,6 +85,8 @@ Build 214 reached +0.2 dBFS and -8.3 LUFS in the pile-up, and -10.0 LUFS for one
 
 `node source/test-things.mjs` checks the one base object: weights, the shared list of nearby things, parts and minds.
 
+`node source/test-parts.mjs` checks what a hit does to one part: hearts, legs, tires, engines and Titan limbs.
+
 `node source/test-births.mjs` checks that a dead animal's place is filled again by date alone, that older losses stay gone, and that only males court and fight for a mate.
 
 `node source/test-rocks-and-hearing.mjs` checks that a rock breaks into smaller rocks without gaining weight, and how far an axe and a crash are heard.
