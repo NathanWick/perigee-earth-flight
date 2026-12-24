@@ -1337,7 +1337,7 @@ void groundFace(const Grid &a,const Grid &b,const Grid &c){
 // Paint three fixed cases once and blend them: bare ground, the regional
 // canopy estimate and the measured crowns of the surrounding plots.
 struct Tone{V base,diffuse;};
-struct Sample {int x,y;U rev,flow;float z,until,canopy,season,depth,cover;Surface material;float bed;WaterPaint ground;runoff::Sample water;U excluded;runoff::Bed column;bool regional;float local,declination;U trees,edit;int reclaimed;Tone tone[3];B tones;int pass;bool field;float steep,gx,gy,crest;};
+struct Sample {int x,y;U rev,flow;float z,until,canopy,season,depth,cover;Surface material;float bed;WaterPaint ground;runoff::Sample water;U excluded;runoff::Bed column;bool regional;float local,declination;U trees,edit,event;int reclaimed;Tone tone[3];B tones;int pass;bool field;float steep,gx,gy,crest;};
 #include "ground.h"
 #include "regolith.h"
 float planet::ground(float x,float y){
@@ -1431,6 +1431,8 @@ Sample& fetch(int level,int i,int j,float step,bool paint){
   bool opaque=v.water.depth>=4.5f;
   bool shift=ab(canopy-v.canopy)>.018f||ab(local-v.local)>.018f;
   bool aged=canopy>0&&(edited||v.season!=snowSeason()||v.declination!=climate::declination);
+  // A print takes the forest's colour off the ground under it, at any distance.
+  aged|=tracks::pressed(x,y,v.event);
   // An old road gives its ground back in a few visible steps.
   const int reclaimed=highways::size?int(24*ages::overgrown()):0;
   if(v.reclaimed!=reclaimed&&highways::lane(x,y))aged=true;

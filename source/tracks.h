@@ -49,6 +49,13 @@ template<class F> bool over(float x,float y,F see){
  }
  return false;
 }
+// Whether a print came down here since `seen`, which moves on to now. Kept
+// colours of the ground ask this, however far off they are.
+bool pressed(float x,float y,U &seen){
+ if(seen==regions::happened)return false;
+ const U was=seen;seen=regions::happened;
+ return over(x,y,[&](const Print &p){return p.order>was;});
+}
 // Pressed soil shows for a season. After that nothing tells the place apart.
 constexpr int fresh=90;
 API(footprintAt) int hit(float x,float y){
