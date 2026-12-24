@@ -1941,6 +1941,7 @@ void oval(V a,V size,V col,int n=7){
  }
 }
 #include "figure.h"
+#include "toolkit.h"
 // An overhead block is never the floor for a hoof or a shadow. Resolve
 // against the body's own support plane and cap leg reach at discontinuities.
 float supportAt(float x,float y,float z,float reach){
@@ -3940,7 +3941,7 @@ API(herdEnd) int herdEnd(){return afterPets;}
 API(reused) int reused(){return savedPart;}
 API(stillEnd) int stillEnd(){return staticEnd;}
 API(prepareFrame) int prepareFrame(int width,int height,int hardware,int hullCount){
- dynamicBase=0;vertexLimit=CAP;bodyChip::begin();hiding::seat.on=false;
+ dynamicBase=0;vertexLimit=CAP;bodyChip::begin();toolkit::begin();hiding::seat.on=false;
  interaction::recording=true;
  interaction::used=0;
  W=width;H=height;gpu=hardware;nHull=hullCount;count=0;seen=0;grove::inFront=grove::Nothing;

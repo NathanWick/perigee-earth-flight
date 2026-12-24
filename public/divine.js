@@ -427,5 +427,5 @@ globalThis.divine=(()=>{
  }
  // Fetch the mesh once the game has settled, so the first change has hands.
  if(!globalThis.earthBoot?.state?.mobile)globalThis.setTimeout?.(load,9000)
- return {cast,move,draw,begin,end,hide,omen(name){sign=name;signAt=now();signs++},get sign(){return sign}}
+ return {cast,move,draw,begin,end,hide,load,get mesh(){return mesh},omen(name){sign=name;signAt=now();signs++},get sign(){return sign}}
 })()
