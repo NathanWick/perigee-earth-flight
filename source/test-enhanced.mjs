@@ -54,4 +54,16 @@ for(const id of ['enhancedLook','lookCompare'])assert(shell.includes('id="'+id+'
 {const box=page('enhanced');page('rain-trial',box)
  assert.equal(box.rainTrial.card,false);box.rainTrial.attach({getExtension:()=>null},false)
  assert(box.rainTrial.card);assert.equal(box.enhanced.mode,'off')}
+// Eight turns, half of them in each look, and the choice is untouched.
+{const box=page('enhanced');box.s={walk:true,h:0};globalThis.s=box.s;page('rain-trial',box)
+ const panel={replaceChildren(){},hidden:true},node=()=>({append(){}})
+ globalThis.document={getElementById:()=>panel,createElement:node}
+ Function('globalThis','localStorage','document',read('public/rain-trial.js','utf8'))(box,box.localStorage,{getElementById:id=>id==='rainResult'?panel:null,createElement:node})
+ const trial=box.rainTrial;trial.attach({getExtension:()=>null},false)
+ trial.start('rain');assert(!trial.testing,'no rain test without the rain chip')
+ trial.start('look');let worn=0,plain=0
+ for(let t=0;t<30000&&trial.testing;t+=16){box.enhanced.look?worn++:plain++;trial.sample(t+1000,4)}
+ assert(!trial.testing,'it ends by itself');assert(Math.abs(worn-plain)<20&&worn>500,[worn,plain].join())
+ assert.equal(box.enhanced.mode,'off')
+ trial.start('look');trial.sample(50000,4);trial.cancel();assert.equal(box.enhanced.mode,'off')}
 console.log('Enhanced look: a choice, off by default, grass by the same rules ('+standing+' cells)')
