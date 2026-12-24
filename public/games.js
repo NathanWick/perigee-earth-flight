@@ -256,7 +256,7 @@ const games=globalThis.games=(()=>{
  }
  const barred='Not during this game'
  // Keys that still work when a game holds the controls. The rest wait.
- const kept=/^(Key[WASDXMV]|Arrow\w+|Shift(Left|Right)|Space|Escape|Tab|Enter|F\d+|Equal|Minus)$/
+ const kept=/^(Key[WASDXCMV]|Arrow\w+|Shift(Left|Right)|Space|Escape|Tab|Enter|F\d+|Equal|Minus)$/
  const mutes=code=>penned()&&!kept.test(code)&&!(allows('tools')&&/^Digit/.test(code))
  const bars=action=>penned()&&!['games','fix','sound','fps','view','options'].includes(action)?barred:''
  // The little that a game's actors need to know of the real world.
