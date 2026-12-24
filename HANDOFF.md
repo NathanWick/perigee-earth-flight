@@ -95,6 +95,7 @@
 - Aggression: `fierceRows` in `source/ecology.mjs` gives each kind a base, `fury` in `source/minds.h` adds the individual, the game's rule, hunger and defending. `m.wildFury(id)` reads it.
 - When a player strikes an animal, `hurt` in `public/trail.js` calls `m.rouse(id, x, y, killed)`. Some of its group turn on the player by `heart`, and `m.wildRoused(id)` says why. The attacks themselves run in `danger`.
 - Food: `menuRows` in `source/ecology.mjs` lists what each kind finds, and the prey lists what it catches. `forageAt` in `source/waterholes.h` never offers anything else, and `wildMotives.meal` names it. A new plant eater needs a menu row. Run `node source/test-kin-and-food.mjs`.
+- Bodies: `wildlifeClock.wither(o, day)` works out what is left of a body from the date it died, 3 days for the smallest and 30 for the largest, and `trail.calendar` removes it. `whole` is its size at death less what was eaten, and it is what the save keeps. The dead animal stays gone. In `source/minds.h`, `eatsBody` lets hunters and scavengers eat any noted body of a kind they eat, and `remainsEaten` tells the page how much. Bodies on a table, in a vehicle or in the hands wait. Shared worlds are unchanged. Run `node source/test-remains.mjs`.
 - In rain, thirsty walkers drink where they stand (`puddleUntil`).
 - A new absolute time on `Agent` must also shift in `clockBase` (`source/nature.h`). Run `node source/test-motives.mjs` and `node source/test-wild-social.mjs`.
 
@@ -1008,6 +1009,13 @@ public/crumple.js holds the dents: a coarse cage around the body whose points
 get pushed in. source/crumple.h moves every panel with the cage and leaves out
 parts that broke off. `dentCage` has slot 0 for the driven vehicle and one per
 parked row. Damage lasts for the session and is not in the save format.
+
+How deep a body folds comes from real tests: NHTSA's Cybertruck into a flat wall
+and a side pole, FHWA's pickups into a pole (`stiff` in crumple.js, checked in
+source/test-crashes.mjs). In those tests every wheel stayed on, so `torn` only
+takes one when something narrow meets it squarely above about 64 km/h, or above
+about 110 km/h. `felt()` in buggy.js takes the extra weight back out of a fall
+before damage is judged, so hubs hold up to a drop of about nine metres.
 
 public/pieces.js is the general way to turn one thing into several: `split` and
 `launch` give a parent's motion to free bodies, and `born` turns a piece into
