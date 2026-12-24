@@ -2016,9 +2016,9 @@ const alpine=(()=>{
    // surveys its own samples from the same allowance. A busy frame has none.
    const spare=busy?0:Math.min(10,Math.max(2,125*dt))-waterTime,ahead=[travel.east,travel.north,travel.rise]
    // The engine knows when it needs the work. If that is not enough, a fast
-   // flight takes up to a third of the frame, as long as the frame has it.
-   // Rows that are late cost far more than that, all in one frame.
-   const room=Math.min(12,350*dt,750*dt-cost)
+   // flight takes up to a third of the frame, or an eighth when the frame is
+   // full. Rows that are late cost far more than that, all in one frame.
+   const room=Math.min(12,350*dt,Math.max(125*dt,750*dt-cost))
    let calls=0
    const near=(until,rate,limit)=>{
     for(let t=performance.now();t<until||48*calls<rate()&&t<limit;t=performance.now()){calls++;if(!(m.warmTerrain(48,...ahead)>0))return true}

@@ -29,7 +29,7 @@ API(warmTerrain) int warm(int amount,float east,float north,float rise){
    if(h+rise*1.5f>=limit)continue;
   }
   // Look further ahead on coarse rings, whose steps come less often.
-  float lead=flightStream?soon:mn(4.f,.7f+.12f*level);
+  float lead=swift()?soon:mn(4.f,.7f+.12f*level);
   const int most=level<6?50:2;
   double x=double(X)+cameraTail.x,y=double(Y)+cameraTail.y;
   int ox=2*int(__builtin_floor(x/(2*step))),oy=2*int(__builtin_floor(y/(2*step)));

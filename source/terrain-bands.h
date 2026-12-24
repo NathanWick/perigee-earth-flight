@@ -2,7 +2,7 @@
 // A cut in the centre shouldn't re-survey a horizon kilometres away.
 // The renderer opts in. Software and single-range clients still
 // receive a complete, contiguous triangle list.
-namespace terrainAhead {bool take(int);void append(int,int*);void drop();void nextFrame();}
+namespace terrainAhead {bool take(int);void append(int,int*);void drop();void drop(int);void nextFrame();}
 namespace terrainBands {
 bool enabled;
 int range[2+grovePart::extra+timberPart::extra][2]; // two borders, the other forest parts, far timber
@@ -39,17 +39,18 @@ API(terrainBands) int *buffers(){enabled=true;reset();return range[0];}
 void hide(){reset();for(int i=0;i<2;i++)range[i][0]=count;}
 void nextFrame(){terrainAhead::nextFrame();for(auto &r:range){r[0]=-1;r[1]=0;}}
 int snap(double v,int step){return int(__builtin_floor(v/step))*step;}
+// `ease` allows a slow drift of the light or the wetness more room.
 // Reuse requires the same light, weather and view, and *every* changed
 // terrain and water sample (including filters) inside the central hole.
-bool current(const Border &b){
+bool current(const Border &b,float ease=1){
  // These rings start at 8 m, where fineWater is identically zero.
  // Sun, motion, wetness, terrain and flow stamps drive their lifetime.
  if(!b.valid||N!=b.n||T<b.t||
-    ab(wet-b.wetness)>.03f||snowSeason()!=b.season||params[134]!=b.weather||
+    ab(wet-b.wetness)>.03f*ease||snowSeason()!=b.season||params[134]!=b.weather||
     ab(chartEast-b.east)>.001f||ab(caveView::strength-b.cave)>.06f||caveView::span!=b.caveSpan||
     (!b.radial&&(aspect>b.hf+.01f||viewScale>b.vf+.01f||
      dot(front-b.forward,front-b.forward)>.004f||dot(right-b.side,right-b.side)>.004f))||
-    dot(grove::star-b.star,grove::star-b.star)>.00016f)return false;
+    dot(grove::star-b.star,grove::star-b.star)>.00016f*ease)return false;
  int radius=N*b.step/2-2*b.step;
  auto inside=[&](int x,int y,int r){return mx(ab(x-b.x),ab(y-b.y))+r<radius;};
  if(!bedCache::allLocal(b.stamp,[&](bedCache::Stroke a){return inside(a.x,a.y,a.r);}))return false;
@@ -64,7 +65,9 @@ bool current(const Border &b){
  }
  return true;
 }
-bool holds(const Border &b){return b.valid&&ab(h-b.altitude)<=heightSlack(b.altitude)&&current(b);}
+// Good enough to stay on screen while fresher ones are made.
+bool holds(const Border &b){return b.valid&&ab(h-b.altitude)<=heightSlack(b.altitude)&&current(b,3);}
+bool fresh(const Border &b){return b.radial&&current(b);}
 bool reusable(int id){
  return holds(kept[id])&&within(here(),kept[id],id)&&(id||kept[0].horizon==kept[1].horizon);
 }
@@ -83,12 +86,12 @@ int begin(bool stream){
  // Keep this moving centre in the near range and cache only its parent.
  if(firstRing>=4)kept[0].valid=false;
  bool near=reusable(0)&&holds(kept[1]);
- // Replace rings that hold only the part in view as soon as possible.
- if(firstRing<4&&!(near&&kept[0].radial))near|=terrainAhead::take(0);
+ // Replace rings that hold only the part in view, or older light, as soon as possible.
+ if(firstRing<4&&!(near&&fresh(kept[0])&&fresh(kept[1])))near|=terrainAhead::take(0);
  if(near){ringEye[1]=kept[0].eye;ringEye[2]=kept[1].eye;return 4;}
  kept[0].valid=false;
  bool far=reusable(1);
- if(!(far&&kept[1].radial))far|=terrainAhead::take(1);
+ if(!(far&&fresh(kept[1])))far|=terrainAhead::take(1);
  if(!far){terrainAhead::drop();return 11;}
  ringEye[2]=kept[1].eye;
  return 6;

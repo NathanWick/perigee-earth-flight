@@ -9,6 +9,7 @@ struct Batch {
  V light;
  U stamp;
  bool valid;
+ float reach; // the travel that its guard band allows
 };
 Batch batch[Size];
 Batch grove[grovePart::extra]; // the other forest parts, each at its own pose
@@ -119,7 +120,7 @@ void draw(){
  const bool split=gpu&&timberPart::enabled&&framewood::total&&!flightStream&&!surveyView&&!panorama&&!insideRock;
  // Expand the off-screen guard in proportion to altitude. A moving
  // camera still reprojects all resident geometry on every single frame.
- float stride=flightStream?mn(76,mx(1,h*.112f)):1;
+ const float stride=refreshStride();
  // A radial canopy needs no refresh when pitching up or down. Anchor
  // the batch to the eye and rebuild on travel, lighting or edits.
  const float distance[Size]={32*stride,landReach(),insideRock?3.f:split?1.9f:mn(12,1.68f*stride),
@@ -139,7 +140,7 @@ void draw(){
   // A full local rock shell can turn through 360 degrees on the GPU.
   // No view-dependent clipping is baked into that buffer.
   bool dome=i==Blocks&&panorama;
-  float cost=dome?root(dot(delta,delta))/2.8f:mx(root(dot(delta,delta))/(far?timberPart::travel:distance[i]),(turn+spread)/(far?timberPart::turn:angle[i]));
+  float cost=dome?root(dot(delta,delta))/2.8f:mx(root(dot(delta,delta))/(far?timberPart::travel:b.reach>0?mn(b.reach,distance[i]):distance[i]),(turn+spread)/(far?timberPart::turn:angle[i]));
   if(!gpu)cost*=2;
   if(!dome&&i!=Trees)cost=mx(cost,(T-b.time)/(far?timberPart::life:age[i]));
   if(flightStream&&i==Land&&b.valid){
@@ -185,7 +186,7 @@ void draw(){
    if(terrainAhead::due())load[i]=mx(load[i],1);
    // In flight the ground ahead is made ready for the full interval.
    // The view keeps its guard band while the last rows are finished.
-   else if(flightStream&&load[i]<(terrainAhead::waiting()?firstRing>=2?3.f:2.f:1.f))load[i]=mn(load[i],.6f);
+   else if(swift()&&load[i]<(terrainAhead::waiting()?firstRing>=2?3.f:2.f:1.f))load[i]=mn(load[i],.6f);
   }
   float cost=load[i];
   if(cost>=1)urgent=true;
@@ -262,7 +263,7 @@ void draw(){
   }
   auto &b=part?grove[part-1]:batch[i];
   int *range=part?terrainBands::range[1+part]:ranges[i];
-  b={eye,cameraTail,front,right,hf,vf,T,wet,cloud,params[144],seasonKey(i),params[134],params[245],chartEast,grove::star,revision,true};
+  b={eye,cameraTail,front,right,hf,vf,T,wet,cloud,params[144],seasonKey(i),params[134],params[245],chartEast,grove::star,revision,true,distance[i]};
   float extent=root(1+hf*hf+vf*vf);
   float margin=angle[i]*extent*(gpu?1:.5f);
   float bound=mx(.54f,1-margin);

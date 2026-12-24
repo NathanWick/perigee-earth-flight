@@ -42,12 +42,12 @@ bool joined(){
  return a.horizon==terrainBands::kept[1].horizon?terrainBands::holds(terrainBands::kept[1]):
         a.horizon==sets[1].key.horizon&&sets[1].ready&&terrainBands::holds(sets[1].key);
 }
-// These rings show only the part that was in view, or no longer hold. Do not
-// wait for the next refresh to replace them.
+// These rings show only the part that was in view, or older light. Do not wait
+// for the next refresh to replace them.
 bool due(){
  using namespace terrainBands;
- auto poor=[](const Border &b){return !b.radial||!holds(b);};
- return firstRing<4&&poor(kept[0])?usable(0)&&joined():poor(kept[1])&&usable(1);
+ if(firstRing<4&&!fresh(kept[0]))return usable(0)&&joined();
+ return !fresh(kept[1])&&usable(1);
 }
 // A refresh now would need rings that are still being made.
 bool waiting(){
@@ -205,7 +205,7 @@ struct Course {
 API(warmBands) int drawAhead(float east,float north,float rise){
  using namespace terrainBands;
  if(!enabled||!gpu||!split||!kept[1].valid||planet::id){drop();return 0;}
- for(int i=1;i>=0;i--)if(sets[i].any()&&!current(sets[i].key))drop(i);
+ for(int i=1;i>=0;i--)if(sets[i].any()&&!current(sets[i].key,2))drop(i);
  const Course go={here(),east,north,rise};
  const float near=reach(0,go.at),far=reach(1,go.at),kept0=reach(0,kept[0].eye),kept1=reach(1,kept[1].eye);
  auto &a=sets[0],&b=sets[1];
@@ -214,7 +214,7 @@ API(warmBands) int drawAhead(float east,float north,float rise){
  auto refresh=[&](float t){return t>0?terrainPace::after(t,pace):0;};
  // The horizon has to be there before the near rings that will join it.
  const bool held=holds(kept[1]);
- const float tb=held&&kept[1].radial?go.until(kept[1],kept1-mn(2.5f*near,.6f*kept1)):0;
+ const float tb=held&&fresh(kept[1])?go.until(kept[1],kept1-mn(2.5f*near,.6f*kept1)):0;
  auto work=[&](int id,float t)->int{
   slice(id);
   // Both sets share the time. The later one needs what is left of both.
@@ -236,14 +236,15 @@ API(warmBands) int drawAhead(float east,float north,float rise){
   if(b.any()&&!go.meets(b.key,mn(refresh(tb),9),1))drop(1);
   return horizon(tb);
  }
- const float ta=kept[0].radial&&holds(kept[0])&&kept[0].horizon==kept[1].horizon?refresh(go.until(kept[0],kept0)):0;
+ const float ta=fresh(kept[0])&&holds(kept[0])&&kept[0].horizon==kept[1].horizon?refresh(go.until(kept[0],kept0)):0;
  if(b.any()&&!go.meets(b.key,mn(refresh(tb),9),1)&&!go.meets(b.key,mn(ta,9),1))drop(1);
  if(a.any()&&(!go.meets(a.key,mn(ta,9),0)||!(a.key.horizon==kept[1].horizon?held:b.ready&&a.key.horizon==b.key.horizon)))drop(0);
- if(b.busy&&tb<ta)return horizon(tb);
+ // Older light in both: the near rings on screen can wait for the horizon.
+ if(tb<ta?b.busy:!tb&&!b.ready&&!fresh(kept[1])&&kept[1].radial&&reusable(0))return horizon(tb);
  if(!a.any()&&ta<=5){
   const auto p=go.lead(ta,near);
   const float z=go.altitude(ta);
-  if(held&&(kept[1].radial||!b.ready)&&within(p,kept[1],1)&&(go.level(kept[1],ta)||!b.ready))start(0,p,z,kept[1].eye,kept[1].horizon);
+  if(held&&(fresh(kept[1])||!b.ready)&&within(p,kept[1],1)&&(go.level(kept[1],ta)||!b.ready))start(0,p,z,kept[1].eye,kept[1].horizon);
   else if(b.ready&&within(p,b.key,1))start(0,p,z,b.key.eye,b.key.horizon);
   else{if(b.ready)drop(1);return horizon(mn(ta,tb));}
  }

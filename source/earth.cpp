@@ -516,6 +516,10 @@ API(triangles) int triangles(){return count/3;}
 V eye,right,up,front;
 float X,Y,Z,h,fov,aspect,T,wet,cloud,viewScale;
 int W,H;bool gpu,flightStream;U seen;
+// A suit at speed is refreshed by distance like a ship, also below the height
+// where flight has its own pass. Otherwise every frame would redraw the ground.
+bool swift(){return flightStream||(gpu&&params[128]&&h>=20&&ab(params[129])>30);}
+float refreshStride(){return swift()?mn(76,mx(1,h*.112f)):1;}
 V sun={-.62f,-.55f,.56f},haze;
 bool surveyView=false,aerial=true,mapLens=false,shipView=false;
 float flightClarity(){return shipView?sm(100,1600,h):0;}
@@ -937,8 +941,8 @@ V exposedEarth(float grain,float depth){
 // Width of the slope that lights a sample. A coarse ring of the ground looks
 // across its own cells, or every small fold in between turns to noise.
 float slopeSpan=4;
-// The spacing of a coarse ring while its corners are painted. Their slopes
-// come from the corners beside them, which the ring surveys anyway.
+// The spacing of a ring while its corners are painted. Their slopes come from
+// the corners beside them, which the ring surveys anyway.
 float cellSpan=0;
 // Negative local means an unseasoned survey or material query.
 template<bool atlas=false> WaterPaint groundPaint(float x,float y,float z,float canopy,float fineWater,runoff::Sample flow,int *material=nullptr,float local=-1){
@@ -963,7 +967,7 @@ template<bool atlas=false> WaterPaint groundPaint(float x,float y,float z,float 
  if(!atlas){
   const bool exact=commons::which(x,y)>=0||raceway::lane(x,y)||sculpt::nearby(x,y)||hollows::near(x,y);
   if(exact||b0.w){
-   const float e=exact||cellSpan<4?.6f:cellSpan;
+   const float e=exact||cellSpan<1?.6f:cellSpan;
    gx=(terrainZ(x+e,y)-terrainZ(x-e,y))/(2*e);
    gy=(terrainZ(x,y+e)-terrainZ(x,y-e))/(2*e);
   }
@@ -1480,7 +1484,7 @@ struct RingPlace{int level,ox,oy;float step,cx,cy,px,py,hole,morph,collapse;Grid
 struct Ring{RingPlace at;V (*lattice)[73];int from,to,room,left=0,right=73,pause=CAP+groveBudget;};
 void ringNodes(const Ring &r){
  const auto &[level,ox,oy,step,cx,cy,px,py,hole,morph,collapse,grid,ex,ey]=r.at;
- const float apron=flightStream?guard*(1+mx(aspect,viewScale)):0;
+ const float apron=swift()?guard*(1+mx(aspect,viewScale)):0;
  for(int j=r.from-N;j<r.to-N;j++)for(int i=r.left-N;i<mn(r.right,2*N+1)-N;i++){
   float east=cx+i*step,north=cy+j*step;
   if(ab(east-px)<hole&&ab(north-py)<hole)continue;
@@ -1556,7 +1560,7 @@ void ringShade(const Ring &r){
 // Returns the column to go on from.
 int ringFaces(const Ring &r){
  const auto &[level,ox,oy,step,cx,cy,px,py,hole,morph,collapse,grid,ex,ey]=r.at;
- const float apron=flightStream?guard*(1+mx(aspect,viewScale)):0;
+ const float apron=swift()?guard*(1+mx(aspect,viewScale)):0;
  for(int j=r.from;j<mn(r.to,2*N);j++)for(int i=r.left;i<mn(r.right,2*N);i++){
   float x=cx+(i-N+.5f)*step,y=cy+(j-N+.5f)*step;
   if(ab(x-px)<hole&&ab(y-py)<hole)continue;
@@ -1616,17 +1620,18 @@ float after(float t,float speed){
 }
 #include "terrain-ahead.h"
 // How far a refresh of the ground lets the camera travel in flight.
-float landReach(){return 1.55f*(flightStream?mn(76,mx(1,h*.112f)):1);}
+float landReach(){return 1.55f*refreshStride();}
 // The finest ring that is worth drawing.
 int finestRing(){
  int level=0;
  const float resolution=detailScale*regions::lens(X,Y);
  while(level<5&&h>=resolution*float(170<<level))level++;
- // From high up a fast camera leaves the smallest rings behind before they are
- // renewed. They would be surveyed in full each time and hardly be seen.
+ // A fast camera crosses the smallest rings in a few frames, or leaves them
+ // behind before they are renewed. Their corners would be most of the work and
+ // hardly be seen.
  static int passed;
- if(!flightStream)return passed=0,level;
- const float travel=mn(landReach(),.85f*ab(params[129]));
+ if(!swift())return passed=0,level;
+ const float speed=ab(params[129]),travel=mx(mn(landReach(),.85f*speed),.15f*speed);
  auto left=[&](float far){int l=0;while(l<2&&.375f*N*(1<<l)<far)l++;return l;};
  passed=mn(mx(passed,left(.8f*travel)),left(travel));
  return mx(level,passed);

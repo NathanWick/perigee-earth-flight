@@ -72,7 +72,7 @@ void publish(int id){
  b.drift=0;
  batches::batch[batches::Land].valid=false;
  if(id)terrainBands::kept[id-1].valid=false;
- if(id)terrainAhead::drop();
+ if(id)terrainAhead::drop(id-1);
 }
 // Water that only moves between metre tiles, as in a ditch, cannot change a
 // sample beyond them. Survey just that part instead of the whole view. The

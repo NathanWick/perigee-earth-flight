@@ -920,11 +920,15 @@ globalThis.treeline=(()=>{
    b.buffer??=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b.buffer);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW)
    if(!b.array){b.array=gl.createVertexArray();gl.bindVertexArray(b.array);gl.bindBuffer(gl.ARRAY_BUFFER,corners);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);places(b.buffer,0);gl.bindVertexArray(null)}
   }
-  function fill(q){
-   const n=m.standFill(q.layer,q.i,q.j),fresh=sites().subarray(0,n*16),old=q.data
+  // With a time to stop at, returns false when rows are left for a later frame.
+  function fill(q,until){
+   let n=-1
+   if(until&&m.standPart)while((n=m.standPart(q.layer,q.i,q.j))<0)if(performance.now()>until)return false
+   if(n<0)n=m.standFill(q.layer,q.i,q.j)
+   const fresh=sites().subarray(0,n*16),old=q.data
    q.stamp=lastStamp
    // Most squares come back unchanged. Those cost no upload and no new shadow.
-   if(old?.length===fresh.length&&old.every((v,k)=>v===fresh[k]))return
+   if(old?.length===fresh.length&&old.every((v,k)=>v===fresh[k]))return true
    const data=fresh.slice()
    q.data=data;q.count=n
    let low=1e9,high=-1e9
@@ -937,22 +941,29 @@ globalThis.treeline=(()=>{
    q.low=low;q.high=high
    blockOf(q).dirty=true
    stamp++
+   return true
   }
   const corners=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,corners);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW)
   let stamp=0,cityFrom=null
   const nearest=(q,x,y)=>Math.hypot(Math.max(q.west-x,0,x-q.west-q.wide),Math.max(q.south-y,0,y-q.south-q.deep))
   // Keep every square in reach, and a border beyond it so that walking never
   // finds an empty one. The nearest come first.
+  // In flight they also reach round the place the camera is about to reach.
+  const pace={x:0,y:0,t:0,east:0,north:0}
   function tend(x,y,far,urgent){
    const began=performance.now(),now=m.standStamp(),scale=far
+   const dt=(began-pace.t)/1000,vx=(x-pace.x)/dt,vy=(y-pace.y)/dt
+   if(dt>0&&dt<.25&&Math.hypot(vx,vy)<4000){pace.east+=(vx-pace.east)*Math.min(1,5*dt);pace.north+=(vy-pace.north)*Math.min(1,5*dt)}else pace.east=pace.north=0
+   Object.assign(pace,{x,y,t:began})
+   const speed=Math.hypot(pace.east,pace.north),lead=speed>12?Math.min(.6,200/speed):0,ax=x+lead*pace.east,ay=y+lead*pace.north
    const moved=!home||Math.hypot(x-home[0],y-home[1])>24||home[2]!==scale
    if(moved){
     home=[x,y,scale];const keep=new Set
     for(let layer=0;layer<3;layer++){
      const side=spans[layer],reach=depth[layer]*scale+side*.6
-     for(let j=Math.floor((y-reach)/side);j<=Math.floor((y+reach)/side);j++)for(let i=Math.floor((x-reach)/side);i<=Math.floor((x+reach)/side);i++){
+     for(let j=Math.floor((Math.min(y,ay)-reach)/side);j<=Math.floor((Math.max(y,ay)+reach)/side);j++)for(let i=Math.floor((Math.min(x,ax)-reach)/side);i<=Math.floor((Math.max(x,ax)+reach)/side);i++){
       const q={layer,i,j,west:i*side,south:j*side,wide:side,deep:side,stamp:null,count:0}
-      if(nearest(q,x,y)>reach)continue
+      if(nearest(q,x,y)>reach&&(!lead||nearest(q,ax,ay)>reach))continue
       const key=layer+','+i+','+j;keep.add(key);if(!squares.has(key))squares.set(key,q)
      }
     }
@@ -974,8 +985,9 @@ globalThis.treeline=(()=>{
     const q=wanted[wanted.length-1]
     // What changed beside the player shows in this very frame. So does
     // everything the first time.
-    if(!urgent&&q.away>70&&performance.now()-began>(q.data?2:3.5))break
-    wanted.pop();if(q.stamp!==lastStamp)fill(q)
+    const wait=!urgent&&q.away>70,until=began+(q.data?2:3.5)
+    if(wait&&performance.now()>until||q.stamp!==lastStamp&&!fill(q,wait&&until))break
+    wanted.pop()
     done++
    }
    stats.waiting=wanted.length;stats.squares=squares.size
