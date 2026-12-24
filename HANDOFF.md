@@ -1,5 +1,14 @@
 # No Man’s Craft
 
+## Birds
+
+- Every flyer shares one body, `source/avian.h`. A kind is one file in `source/birds/`: a row of measurements (`Build`) and small functions for its colours, face and extras. Flamingo, mallard, swan, penguin and peacock draw themselves from a `Stand` in the same folder, and `hen.h` belongs to the farm. A new measurement goes into `Build` with a default, never a branch on a kind.
+- Where a bird is follows from the clock: `source/skyways.h` turns `wingRows` in `source/ecology.mjs` (lowest and highest flight, pace, loop, seconds aloft and at rest, and soar, cloud or line) into a path. Far birds are drawn right on it. Close ones steer along it with the turns and climbs a body can make (`fly` in `source/minds.h`), and look ahead for hills.
+- Between flights they sit on the branch of their nest tree, or hop about on the ground. Someone who comes within 6 m of a branch flushes them, less if they trust people. `flushUntil` is how long they stay away.
+- `avian::pose` says what a body does (effort, bank, climb, flare). Pets, portraits and other players' birds leave it alone and beat their wings by the clock.
+- A bird of a few pixels is `avian::mark`. Wingbeats are part of `stir`, so the shared update rule draws them often enough.
+- Test with `node source/test-birds.mjs`. Bake `source/rest-shapes.mjs` and `source/gallery.mjs --animals` after changing a body.
+
 ## The camera stays in front of walls
 
 - A body may stand closer to a wall than a lens may: the near plane is 5 cm ahead, its corners about 8 cm. `lensRoom` in `source/lens.h` returns the smallest move (`lensShift`) that leaves 13 cm to the drawn rock (`stonework::clearance` in `rock-pick.h`, also from up to half a metre behind it) and to everything built that `built()` knows: blocks, houses, the city, bridges. A new kind of solid wall belongs in `built()`.

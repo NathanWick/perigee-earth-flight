@@ -1,3 +1,4 @@
+if(avian::stands({t,self.male(),swimming,lod<11&&!crowdLOD,lod<20*bonds::detail()&&!crowdLOD,k,d,phase,resting,fly&&!foldBody&&loft>=0?sm(.07f,.51f,loft):0,U(seed)}))return;
 if(f>=penguin&&f<=peacock){
  bool owlFace=f==owl,emperor=f==penguin,mallard=t==124,swan=t==125,hummer=t==130,puffin=t==131,fan=f==peacock;
  // Hens of the showy kinds wear brown or grey and no display.
