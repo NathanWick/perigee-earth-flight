@@ -381,11 +381,24 @@ ONE_COPY void hide(Beast &b,float x,float y,float heading,U id,Dye paint){
   ring(line[1],side*size,up*size,mx(.002f,wide),mx(.002f,high),mx(.002f,low),r,q.flat*sm(full,at[w],t));
  }
  stitch(paint);
- // The collar sits half way along the neck.
- if(links>0){
-  const int a=w,e=n-1;
-  bonds::neckBand(c[a],c[e],b.k*root(W[a]*.5f*(Up[a]+Dn[a])),b.k*root(W[e]*.5f*(Up[e]+Dn[e])),b.k,.62f);
- }else bonds::neckBand(c[w-1],c[w],b.k*W[w-1],b.k*W[w],b.k,.6f);
+ // The collar lies on the skin itself, half way along the neck: the same
+ // section as the coat there, a finger wider.
+ V color;
+ if(bonds::collared(color)){
+  const float place=links>0?mix(at[w],at[n-1],.55f):mix(at[w-1],at[w],.6f);
+  const float half=mn(.05f,.34f*curve(Dn,at,n,place)),room=.012f;
+  open(b.far?8:16);V throat={},along={};
+  for(int i=0;i<4;i++){
+   const float d=i==0?-1:i==1?-.72f:i==2?.72f:1,t=mn(full,mx(0,place+d*half)),e=i%3?room+.012f:room*.2f;
+   V o=mid(t);along=norm(mid(mn(full,t+.03f*full))-mid(mx(0,t-.03f*full)));
+   V side=norm(axisY-along*dot(axisY,along)),up=cross(along,side);
+   const float low=curve(Dn,at,n,t)*1.02f+e,flat=q.flat*sm(full,at[w],t);
+   ring(o,side*b.k,up*b.k,curve(W,at,n,t)*1.02f+e,curve(Up,at,n,t)*1.02f+e,low,{},flat);
+   if(i==1||i==2)throat=throat+(o-up*(low*b.k))*.5f;
+  }
+  stitch([&](const Spot&){return color;},false,false);
+  bonds::buckle(throat,mx(c[mx(0,w-1)].z,c[n-1].z)+.45f*b.k,mn(.048f,.9f*half));
+ }
 }
 // Everything between begin and end is drawn in the head's own axes: pos() is
 // then measured from the skull joint, ahead along the muzzle, left, and up.

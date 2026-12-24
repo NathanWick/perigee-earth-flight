@@ -1346,7 +1346,12 @@ const alpine=(()=>{
      vec2 cell=fract(q)-.5;
      float grains=texture(grass,uv*vec2(.32,1.28)).g-.46;
      float coat=.095*sin(12.*uv.x+2.7*cos(8.*uv.y))+.55*grains;
-     if(family==1.)coat+=.069*sin(192.*uv.y+5.*sin(22.*uv.x)+grains*4.);
+     if(family==1.){
+      // Short strands that lie along the body, broken up so they never
+      // join into rings on a smooth round flank.
+      float strands=texture(grass,uv*vec2(1.3,8.7)+grains*.05).g+.6*texture(grass,uv.yx*vec2(17.,2.9)).g-.74;
+      coat=.05*sin(9.*uv.x+2.*cos(7.*uv.y))+.22*grains+.34*strands;
+     }
      else if(family==4.)coat+=.113*sin(91.*uv.x+63.*uv.y+3.6*abs(sin(17.*uv.y)));
      else {
       float rim=smoothstep(.31,.49,length(cell));

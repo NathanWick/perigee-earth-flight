@@ -285,8 +285,19 @@ int aim(float ax,float ay,float tolerance,bool petsAlso){
 }
 API(animalAt) int pick(float ax,float ay,float tolerance){return aim(ax,ay,tolerance,false);}
 API(rideAt) int rideAt(float tolerance){return aim(.5f,.5f,tolerance,true);}
+bool collared(V &color){
+ if(!active||active[10]<=-4||!identity(active))return false;
+ color=rgb(U(active[9])&0xffffff);return true;
+}
+// Tells the page where the collar hangs, and draws its buckle there. The stud
+// is in metres.
+void buckle(V p,float top,float stud){
+ active[11]=p.x+modelTile.x;active[12]=p.y+modelTile.y;active[13]=p.z;
+ active[14]=top;active[15]=1;
+ oval(p,{stud,stud,stud},rgb(0xffcc45),6);
+}
 void band(V start,V end,float radius,float k,float fraction,float taper=0){
- if(!active||active[10]<=-4||!identity(active))return;
+ V color;if(!collared(color))return;
  V center=mix(start,end,fraction),dir=norm(end-start);
  // The buckle follows the posed animal's throat, including near-vertical
  // necks. A world-up cross product reverses sides while grazing.
@@ -295,16 +306,10 @@ void band(V start,V end,float radius,float k,float fraction,float taper=0){
  V down=norm(cross(axisY,dir));
  float half=mn(length*.22f,mn(radius*.36f,k*.051f));
  float slope=taper*half/length;
- V color=rgb(U(active[9])&0xffffff);
  V u=center-dir*half,v=center+dir*half;
  rod(u,v,radius-slope,radius+slope,color*1.34f,12);
  rod(v,v+dir*(half*.18f),(radius+slope)*1.015f,(radius+1.18f*slope)*1.015f,rgb(0xffdd86),12);
- V buckle=center+down*radius;
- active[11]=buckle.x+modelTile.x;active[12]=buckle.y+modelTile.y;active[13]=buckle.z;
- active[14]=mx(start.z,end.z)+.45f*k;
- active[15]=1;
- float stud=mn(.048f,half*.96f/k);
- oval(buckle,{stud,stud,stud},rgb(0xffcc45),6);
+ buckle(center+down*radius,mx(start.z,end.z)+.45f*k,mn(.048f,half*.96f/k));
 }
 void neckBand(V start,V end,float base,float tip,float k,float fraction){
  // Match the two radii used to draw this exact animated neck segment.
