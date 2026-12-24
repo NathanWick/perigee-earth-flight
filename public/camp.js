@@ -2162,8 +2162,8 @@ const fieldcraft=(()=>{
  }
  let buildCamera=null
  // The mouse turns the player with wood in hand as it does with any tool, so
- // there is no edge of the screen to stop at. Esc frees the pointer for the
- // buttons. Projects are chosen with those buttons and keep it free.
+ // there is no edge of the screen to stop at. A right click frees the pointer
+ // for the buttons and takes it back. Projects are chosen with those buttons and keep it free.
  const mouseLook=()=>document.pointerLockElement===canvas
  let lookedWith=null
  // A menu takes the mouse for a moment. Take it back when the menu closes.
@@ -2175,7 +2175,7 @@ const fieldcraft=(()=>{
    lookedWith=b;buildCursor=null
    if(b.grip)b.grip.follow=true
   }else if(lookedWith!==b&&!pad.using&&globalThis.matchMedia?.('(hover:hover) and (pointer:fine)').matches){
-   // Ask once for each piece. After Esc the pointer stays free.
+   // Ask once for each piece. A pointer that was freed stays free.
    lookedWith=b
    try{canvas.requestPointerLock?.()?.catch(()=>{})}catch{}
   }
@@ -7855,5 +7855,8 @@ const fieldcraft=(()=>{
   },
   get placementItem(){return haul||carrying()},get bindPending(){return !!binder?.pending},
   handVelocity,letGo,get canBuildUp(){return !!tower&&!carrying()},buildUp,stopBuildUp(){tower=null},get canThrowTimber(){return !!throwableBeam()},throwTimber,wheelPower,
-  dated(day){buildDay=day},modifiers,sawKey,sizeEraser,get eraseRadius(){return forge.sizeOf('clear')},get eraseArea(){return clearing()&&target?.area||null},get sawActive(){return sawActive()},get seated(){return !!sitting},get seatPose(){return seatPose()},seatStep,buildView,selectionView,switchCamera,buildPointer,padRotate,adjust,drawBuild,get choosing(){return !!moving?.project},get placing(){return !!(haul||carrying())&&axeOut()&&eligible()&&!paused&&!panel},get joining(){return axeOut()&&!!(haul||carrying()||marked||focus?.stage===3)},get adjusting(){return !!fine&&!!carrying()&&axeOut()},flush(){dynamics?.flush(true);if(!scope()){rafts?.save();save();saveCuts()}},raftStep,holdAxe,releaseAxe,axeButton,collectPiece,beamKey,timberBlock,timberFloor,timberCeiling,rewardWood,restoreCuts,stumpLog,goods,market,useCraft,get snake(){return snake},stow(){snake=false},get lit(){return torch},toolTorch,get timberMoving(){return !!dynamics?.moving},swish(){sound(326,.19,.06)},reward(n){collectLog(barks[0],n);save()},attach,frame,clear,replay,editSite,travel,key,chop,hide:()=>hud(false),get unlimited(){return !!unlimited()},get building(){return building()},get logs(){return logs},get target(){return tree}}
+  dated(day){buildDay=day},modifiers,sawKey,sizeEraser,get eraseRadius(){return forge.sizeOf('clear')},get eraseArea(){return clearing()&&target?.area||null},get sawActive(){return sawActive()},get seated(){return !!sitting},get seatPose(){return seatPose()},seatStep,buildView,selectionView,switchCamera,buildPointer,padRotate,adjust,drawBuild,get choosing(){return !!moving?.project},
+  // Whether a right click switches between looking and the wood buttons.
+  get pointing(){return axeOut()&&eligible()&&!paused&&!panel&&!controls.hidden&&!moving?.project&&!globalThis.fieldItems?.holding},
+  get placing(){return !!(haul||carrying())&&axeOut()&&eligible()&&!paused&&!panel},get joining(){return axeOut()&&!!(haul||carrying()||marked||focus?.stage===3)},get adjusting(){return !!fine&&!!carrying()&&axeOut()},flush(){dynamics?.flush(true);if(!scope()){rafts?.save();save();saveCuts()}},raftStep,holdAxe,releaseAxe,axeButton,collectPiece,beamKey,timberBlock,timberFloor,timberCeiling,rewardWood,restoreCuts,stumpLog,goods,market,useCraft,get snake(){return snake},stow(){snake=false},get lit(){return torch},toolTorch,get timberMoving(){return !!dynamics?.moving},swish(){sound(326,.19,.06)},reward(n){collectLog(barks[0],n);save()},attach,frame,clear,replay,editSite,travel,key,chop,hide:()=>hud(false),get unlimited(){return !!unlimited()},get building(){return building()},get logs(){return logs},get target(){return tree}}
 })()

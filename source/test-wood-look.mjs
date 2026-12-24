@@ -27,10 +27,11 @@ for(const way of [1,-1])for(let i=0;i<60;i++){
  assert(off(Math.atan2(u-x,v-y),s.yaw,tau)<.02,'the log left the view')
  assert(off(heading()-s.yaw,grip,tau)<.02,'the log did not turn with the player')
 }
-// Esc frees the pointer for the buttons, and it stays free.
+// Once freed for the buttons, the pointer stays free.
+assert(kit.pointing,'the buttons cannot be reached')
 document.exitPointerLock();const before=asked,[u,v]=middle()
 for(let i=0;i<5;i++)frame()
-assert(!locked()&&asked===before,'the pointer was taken back after Esc')
+assert(!locked()&&asked===before,'the pointer was taken back')
 assert(Math.hypot(middle()[0]-u,middle()[1]-v)<.001,'the log jumped when the pointer was freed')
 tap('KeyF');assert(!kit.placing)
 // A new log and a copy ask for the mouse too. A copy keeps its direction.
@@ -43,4 +44,4 @@ mouse=false;s.yaw=Math.PI;frame();const n=asked;tap('build');frame()
 assert(kit.placing&&!locked()&&asked===n);tap('cancel')
 mouse=refuse=true;tap('build');for(let i=0;i<5;i++)frame()
 assert(kit.placing&&asked===n+1,'asked '+(asked-n)+' times')
-console.log('Wood in hand turns with the mouse both ways, and Esc frees the pointer')
+console.log('Wood in hand turns with the mouse both ways, and the pointer can be freed')
