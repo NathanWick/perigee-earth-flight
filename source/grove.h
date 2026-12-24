@@ -2,6 +2,22 @@
 // motion bends the same geometry that produced the standing tree.
 namespace grove {
 U treeStamp=1;
+// Where each of the latest changes was, the way bedCache keeps the strokes of
+// a shovel. The shade under trees is measured over a wide area. One felled
+// tree must not have all of it measured again, out to the horizon. A plain
+// ++treeStamp is a change without a place, which still refreshes everything.
+struct Spot {float x,y,r;U stamp;};
+Spot spots[32];
+void touch(float x,float y,float r=1){++treeStamp;spots[treeStamp&31]={x,y,r,treeStamp};stored=false;}
+// Every change after `since` has a place, and is clear of what the caller kept.
+template<class Clear> bool elsewhere(U since,Clear clear){
+ if(treeStamp-since>32)return false;
+ while(since!=treeStamp){
+  auto &s=spots[++since&31];
+  if(s.stamp!=since||!clear(s))return false;
+ }
+ return true;
+}
 struct Cut{int x,y;bool used,removed,chipped;float height,cx,cy,radius;};
 constexpr int cutSlots=131072,cutLimit=cutSlots*3/4;
 Cut table[cutSlots];
@@ -15,16 +31,16 @@ Cut& cell(int x,int y){
 API(fell) void remove(int x,int y){
  if(total>=cutLimit)return;
  Cut &c=cell(x,y);if(c.used)return;
- c={x,y,true};++total;stored=false;++treeStamp;
+ c={x,y,true};++total;touch(x+.5f,y+.5f);
 }
 // Room left for cleared trees. A cut tree can still lose its stump.
 API(treeRoom) int treeRoom(){return cutLimit-total;}
 API(treeCut) int treeCut(int x,int y){return cell(x,y).used;}
 API(chipStump) void chipStump(int x,int y){
- auto &c=cell(x,y);if(c.used){c.chipped=true;stored=false;++treeStamp;}
+ auto &c=cell(x,y);if(c.used){c.chipped=true;touch(x+.5f,y+.5f);}
 }
 API(removeStump) void removeStump(int x,int y){
- Cut &c=cell(x,y);if(c.used){c.removed=true;stored=false;++treeStamp;}
+ Cut &c=cell(x,y);if(c.used){c.removed=true;touch(x+.5f,y+.5f);}
 }
 bool gone(float x,float y){return tracks::hit(x,y)||(total&&cell(fl(x),fl(y)).used);}
 constexpr float kerf=1.08f;

@@ -91,7 +91,7 @@ void draw107(const Call &a){
   const int n=b.close?6:b.near?5:4;
   // Rows from the spine down to the belly, each set between the last.
   const float place[]={0,.095f,.160f,.225f,.290f},size[]={.032f,.040f,.044f,.041f,.034f};
-  const float gap=cub?.092f:.102f;const int most=int(.94f*full/gap);
+  const float gap=(cub?.092f:.102f)*(crowdLOD>1?1.6f:1);const int most=int(.94f*full/gap);
   for(int j=-1;j<=1;j+=2)for(int row=0;row<(b.far?3:b.close?5:4);row++)for(int e=0;e<most;e++){
    const U h=hash(who+U(e*37+row*101+(j+1)*577));const float r1=rand1(h),r2=rand1(h+3),r3=rand1(h+7);
    const float u=(.055f*full+gap*(e+.5f*(row&1)+.30f*(r1-.5f)))/full;

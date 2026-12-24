@@ -100,7 +100,7 @@ void draw(){
  // Timber in motion affects the live blocking test every frame. Its
  // filtered ground tint can wait for the normal Land refresh, while
  // felling, planting, tracks and edits must still update it immediately.
- static U planted,wood;
+ static U planted,wood,known;
  const U nonWood=grove::treeStamp-grove::woodOverlay;
  if(wood!=grove::woodOverlay){
   wood=grove::woodOverlay;
@@ -109,8 +109,12 @@ void draw(){
  if(planted!=nonWood||(tracks::dirty&1)){
   planted=nonWood;
   batch[Land].valid=batch[Trees].valid=batch[Grass].valid=false;
-  terrainBands::reset();
+  const bool placed=!(tracks::dirty&1)&&grove::elsewhere(known,[](const grove::Spot &a){
+   terrainBands::shaded(a.x,a.y,a.r+38);return true;
+  });
+  if(!placed)terrainBands::reset();
  }
+ known=grove::treeStamp;
  if(thatch::repaint){
   thatch::repaint=false;batch[Land].valid=batch[Grass].valid=false;terrainBands::reset();
  }

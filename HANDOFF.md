@@ -1,5 +1,15 @@
 # No Man’s Craft
 
+## Held tools and the player's own hands
+
+- `source/toolkit.h` holds the shape of every held tool, one function per tool. Its space: the origin is the grip, x points along the edge, y across, z up the shaft, in metres. `loft` and its helpers sweep rings; every point carries a material (`Matter`) and a place on its part, which gives the grain its direction. Add a tool at the end of `Tool`, in `build`, and call `toolkit::draw(id, grip, edge, shaft)` from `handGeometry` in `camp.h`.
+- With a graphics card the engine only records where each tool is (`toolPoses`) and how the bones of the player's bare hands lie (`toolPalms`). `public/tools.js` uploads the fine model the first time it is held and draws it with its materials, in front of the world. Everywhere else (slow computers, shadows, portraits, hands in armor, phones before the hand mesh is there) the engine draws a coarse cut of the same shapes itself.
+- The fine hands are the mesh of God mode (`divine.mesh`). God mode shades them with the same lines (`tools.skin`) and measures the shadow on them once (`tools.shade`), so nothing changes in the moment it opens. Change skin in `handInk` and `handLight` only.
+- `chopPose` in `camp.h` is the stroke of the axe and the pickaxe: the right hand alone, one sweep from the upper right through the mark to the lower left, the same for every blow, in third person and for co-op guests too (Nathan's wish). `swingPose` is every other stroke. Both share the clock of `Swing`; `land` in `handGeometry` brings the edge onto the marked spot.
+- `woodChips` starts a burst of chips. Each chip is worked out from the time since the blow. Read `modelTile` only after `LocalRig`.
+- `glove` closes the hand around a handle only when the direction it gets is a unit vector. A short one opens the hand, which is how the laser was held wrongly for a long time.
+- Run `node source/test-tools.mjs` and `node source/test-figures.mjs`.
+
 ## Animals · one shared body
 
 `docs/fauna.md` is the guide. `source/fauna.h` holds the shared body (skin, legs, gaits, eyes, ears, collar), each animal is one file in `source/fauna/`, and `source/fauna-roster.mjs` writes the list of finished ones to `source/fauna-roster.h`. Run `node source/fauna-roster.mjs` (without `--dev`) before `source/forge.sh`. An animal without a file keeps its old drawing. `source/fauna-build.sh` and `source/fauna-sheet.mjs` build one animal quickly and draw a sheet of it from all sides and in every gait.
@@ -868,6 +878,7 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 - The leveler is a tractor with `leveler` set (`public/buggy.js`, drawn by `blade` in `source/garage-tractor.h`, pose kind 5). `level` moves the ground at the blade toward the driver's set height, at most half a metre a stroke, so a height far from the ground becomes a ramp.
 - Each stroke is the shovel's ordinary six-metre Level edit, operation 30, about one per 1.6 m. `forge.levelStroke` skips flat ground, so going over a finished pad adds nothing to the journal, and stops at water, caves and joined timber. One pass shares the first 28 characters of its identities and one undo removes it.
 - Every `edit` that raises `revision` must also name its place with `bedCache::brush`, even if it changed nothing. One missing record makes the whole view stale. The plow's overlapping strokes did that, at about 200 ms a stroke.
+- A change to one standing tree calls `grove::touch(x,y,r)`, never a plain `++treeStamp` or `++revision`. The ground keeps every sample whose shade the tree doesn't reach (`grove::elsewhere`). Kept far rings that hold its shade are marked (`Border::shade`) and replaced by a set prepared between frames. The tornado raised `revision` without a place for each tree it stripped, at over a second a tree on a cloud computer. `source/test-felled-ground.mjs` compares kept ground with ground worked out anew.
 - Vehicle records store it as `tractor` with mode bit 32. A build from before the leveler opens the same world and shows a tractor.
 - `guide` paints the lane ahead, orange to cut and blue to fill, and `#levelCard` shows the set height. Its buttons appear on touch screens only. Run `node source/test-leveler.mjs`.
 
