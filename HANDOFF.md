@@ -197,6 +197,18 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 - `highDrift` in `public/physics.js`: from 60 km up, fully from 150 km, holding station settles on the scenic pace instead of zero.
 - Run `node source/test-ship-interior.mjs` and `node source/test-ship-cabin.mjs`.
 
+## Music that follows the moment
+
+- `public/moment.js` sums up the present in five values: `danger`, `hush`, `after`, `light`, `place`. Each entry of `senses` reads one part of the world. A new hazard gets a line there. It names no creature: `trail.threat` covers every animal that hunts, guards or was provoked.
+- A game, town or creature adds its own with `signals.report('mood',{from,danger,seconds})`. It ends by itself after `seconds`.
+- `public/music.js` plays. `moods` is data: chords, pace, voices, and how long it plays and rests. All calm chords share one scale (G major, like the village bells) so any mood can follow any other. Danger is a second layer over it: bows from .08, a pulse from .3, a chase from .55.
+- A clock ticks under every mood while it plays (`tick` in `moods`: seconds, pitch, level). Fear shortens the gap, and from .3 it is tied to the heartbeat. It rests and falls silent with the music.
+- `hush` closes the music from about 5 s before a bomb or meteor lands until 9 s after its sound arrives. No note starts in between.
+- Notes come from `public/audio/score.mp3`, made by `python3 source/score-bank.py`. It is fetched only once sound is on and the volume is above 0. A note is one buffer and one gain, with its room already in it, so keep filters and effects out of `note`.
+- Nathan did not want a piano or a small repeated tune. Keep voices bowed, blown or struck, and let `song` wander.
+- The volume is a setting of this browser (`nmc.music`), never part of a save.
+- Run `node source/test-music.mjs` and `node source/bench-loudness.mjs music`.
+
 ## Weather and surroundings
 
 - Rain, snow, hail and the village's flurries share `shells` in `source/storms.h`: three round volumes about the eye, 11, 32 and 98 m in radius, each larger and thinner than the last. `falling` places the drops, `landing` the splashes beyond the nearest ones. Never go back to one wrapped box: its walls show as a square. A new kind of weather uses the same shells.

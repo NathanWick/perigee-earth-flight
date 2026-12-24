@@ -6,7 +6,7 @@ globalThis.quickFind=(()=>{
  const aliases={
   buggy:'vehicle truck car cybertruck',ski:'watercraft jetski',front:'tractor plow',tractor:'plow farming',takeMe:'self driving autopilot drive there destination zoo tour ride',flyMe:'autopilot destination scenic trip around earth cabin',leveler:'bulldozer dozer grader flat ground foundation level terrain',
   left:'companion friend',ride:'ride animal climb on dragon titan giant roof shoulders tree vantage',right:'multiplayer online join invite',view:'camera first third person',character:'skin outfit avatar',
-  sound:'volume audio mute',god:'map disasters asteroid meteor',hour:'fast forward time calendar',garden:'hoe plant farm crops seeds soil wetness',
+  sound:'volume audio mute',musicVolume:'soundtrack song quiet sound off',god:'map disasters asteroid meteor',hour:'fast forward time calendar',garden:'hoe plant farm crops seeds soil wetness',
   options:'preferences',fps:'performance frames',craft:'build workbench crafting',down:'spaceship',sprint:'run speed',
   refreshGame:'reload restart tab update new version latest build',
   autoGraphics:'slow fps lag performance quality weak computer',renderDistance:'graphics view distance',detailHeight:'graphics zoom altitude far god view flying zoo textures',petZoc:'companions zone',pilotPage:'character skins skin tone color hands',animalsPage:'wildlife spawn eggs',
