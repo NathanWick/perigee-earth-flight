@@ -1497,6 +1497,10 @@ const alpine=(()=>{
   let grown=null
   try{grown=globalThis.treeline?.attach(gl,m,attach,mobile||earthBoot.state.level===2,blastShader)||null}
   catch(error){console.warn('Tree models',error)}
+  // Crops, garden plants and coral (plants.js).
+  let planted=null,crops=null
+  try{planted=globalThis.plants?.attach(gl,m,attach,mobile||earthBoot.state.level===2,blastShader)||null}
+  catch(error){console.warn('Plant models',error)}
   // The resolution follows the load in steps, and a turn towards thicker woods
   // can bring one. The size of a tree follows it slowly, so its detail never
   // jumps along.
@@ -1528,7 +1532,12 @@ const alpine=(()=>{
    return drawn
   }
   const crownsAt=loc('crowns'),boleAt=loc('boles[0]'),boleCount=loc('boleCount')
+  function drawPlants(waves=0){
+   if(!crops)return
+   crops.shocks=waves;planted.draw(crops,crops.dive);gl.useProgram(program)
+  }
   function drawTrees(waves=0){
+   drawPlants(waves)
    if(grown)gl.uniform1i(crownsAt,grownNow?grown.bark:9)
    if(!grownNow){gl.uniform1i(boleCount,-1);return}
    grownNow.shocks=waves
@@ -2320,6 +2329,11 @@ const alpine=(()=>{
     if(grown.tend(x,y,m.standReach(),!grown.stats.squares,p.h)&&page)page.valid=false
     if(stones?.tend(x,y,m.standReach(),!stones.stats.squares)&&page)page.valid=false
     grownNow=treeScene(p,x,y,w,h);gl.useProgram(program);gl.bindVertexArray(vao);gl.viewport(0,0,w,h)
+   }
+   crops=null
+   if(planted&&!globalThis.groundId&&!(p.body||0)&&!m.interiorPass?.()&&p.h<120&&!p.mapPose){
+    if(planted.tend(x,y,p.time,!planted.tiles.size,p.diveView)){crops={...treeScene(p,x,y,w,h),dive:p.diveView,rows:h};if(page)page.valid=false}
+    gl.useProgram(program);gl.bindVertexArray(vao);gl.viewport(0,0,w,h)
    }
    markSoil=!!soil
    if(markSoil){
