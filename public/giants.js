@@ -312,6 +312,7 @@ const giants=(()=>{
  // a pair of foghorns.
  function voice(o,x,y,d,power=1){
   if(!outdoors()||d>7000)return
+  if(!small(o)&&d<4500)globalThis.signals?.report('drama',{from:'giant',what:o.hp?'arrival':'blow',power:.4+.6*smooth(4500,600,d)})
   const bus=horizon(d,x,y,o),near=4.2*power/Math.sqrt(1+d/900),throat=ac.createBiquadFilter()
   throat.type='lowpass';throat.Q.value=2.2;throat.connect(bus)
   const t=ac.currentTime
