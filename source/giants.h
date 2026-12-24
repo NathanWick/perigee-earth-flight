@@ -31,7 +31,9 @@ struct Region {
   // A ruined limb goes dark and its lights go out.
   if(ruined[i]>>j&1)for(int n=from;n<count;n++){
    U c=verts[n].c;
-   verts[n].c=(c>>2&0x3f3f3f)+(c>>4&0xf0f0f)|(c>>24==0x40?0xff000000:c&0xff000000);
+   // On the ground it is a rock like any other, only a little scorched.
+   const U dim=lies[i][0]?(c>>1&0x7f7f7f)+(c>>2&0x3f3f3f):(c>>2&0x3f3f3f)+(c>>4&0xf0f0f);
+   verts[n].c=dim|(c>>24==0x40?0xff000000:c&0xff000000);
   }
  }
 };
