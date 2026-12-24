@@ -854,6 +854,7 @@ const companions=(()=>{
   if(herd.inZoo&&p.body===(globalThis.groundId||0))herd.exhibit(x,y,clock,push,range)
   else if(herd.marching&&p.body===(globalThis.groundId||0))herd.parade(x,y,clock,push,range)
   if(herd.following&&s.walk&&s.body===(globalThis.groundId||0))herd.move(mesh,x,y,dt,reset,s.time<recallUntil?rally:null,push)
+  if(p.body===(globalThis.groundId||0))globalThis.games?.populate(x,y,push,range)
   for(const [peer,index,t] of nearby)herd.remote(peer,index,t,push,x,y,p.time)
   if(watch&&p.body===(globalThis.groundId||0))trail.populate(x,y,dt,push,follow)
   config[130]=labels.length

@@ -1,0 +1,142 @@
+// Reads a game that arrives as data and says exactly what is wrong with it.
+// A game can only be numbers, words and lists that games.js already knows, so
+// one written from a description can be loaded without a new build. Anything
+// unknown is refused by name. The browser and the server run this same file.
+// docs/games.md explains the fields.
+globalThis.gameCheck=(()=>{
+ const looks=['rock','crate','bolt','drone','camp'],icons=['hunt','dash','camp','storm']
+ // Contacts with things a game did not place itself, by what games.js calls them.
+ const world=['player','round','shot','blade','vehicle','part','solid','tree','stump','rock','ore','post','item','person','animal','titan','dragon','timber']
+ const facts='who what name other by team otherTeam friendly damage worth otherWorth kg at speed push seconds lost left free room carrying why outcome cause pet distance id type species sex stage mass antlers points horn trophy label metres kind driver value'.split(' ')
+ const signals='touch stay hurt ended taken dropped delivered landed fire beat animal travel vehicle fell trim mine shape undo place fit square door roof open till plant adopt photo god'.split(' ')
+ // Fish and whales need water, which actors don't know yet.
+ const swims=t=>t===12||t===24||t>=27&&t<=58||t===77||t>=140
+ const flies=t=>t===10||t===11||t>=21&&t<=23||t>=79&&t<=86||t>=126&&t<=131
+ const find=(species,name)=>typeof name==='string'?species.findIndex(n=>n.toLowerCase()===name.trim().toLowerCase()):-1
+ const plain=v=>v!==null&&typeof v==='object'&&!Array.isArray(v),named=/^[A-Za-z][A-Za-z0-9]{0,23}$/
+ function check(game,species=[]){
+  const problems=[],bad=(at,text)=>{if(problems.length<40)problems.push(at+': '+text)}
+  const has=(o,k)=>Object.prototype.hasOwnProperty.call(o,k)
+  if(!plain(game))return ['game: must be one object']
+  let size=0
+  try{size=JSON.stringify(game).length}catch{return ['game: must be plain data']}
+  if(size>40000)return ['game: larger than 40,000 characters']
+  const scene=plain(game.scene)?game.scene:{},kinds=plain(scene.kinds)?scene.kinds:{},modes=Array.isArray(game.modes)?game.modes:[]
+  const vars=new Set([game.vars,...modes.map(m=>m?.set),scene.tally].flatMap(o=>plain(o)?Object.keys(o):[]))
+  const tags=new Set(['player',...Array.isArray(scene.player?.tags)?scene.player.tags:[],...Object.entries(kinds).flatMap(([k,d])=>[k,...Array.isArray(d?.tags)?d.tags:[]])])
+  const spots=new Set(['who','what','here','home','player',...Array.isArray(scene.place)?scene.place.map(p=>p?.name):[]])
+
+  // ---- Values. Each takes the value and where it stands.
+  const text=(max,tokens)=>(v,at)=>{
+   if(typeof v!=='string'||v.length>max)return bad(at,'must be text of at most '+max+' characters')
+   if(tokens)for(const [,k] of v.matchAll(/\{(\w+)\}/g))if(!vars.has(k)&&!facts.includes(k)&&!['left','gain'].includes(k))bad(at,'{'+k+'} is not a number of the game or a field of a signal')
+  }
+  const ref=(v,at)=>{if(!vars.has(v.slice(1)))bad(at,v+' is not in vars')}
+  const num=(lo,hi,ask)=>(v,at)=>{
+   if(ask&&typeof v==='string'&&v[0]==='$')return ref(v,at)
+   if(!Number.isFinite(v)||v<lo||v>hi)bad(at,'must be a number from '+lo+' to '+hi+(ask?', or \'$name\'':''))
+  }
+  const span=(lo,hi)=>(v,at)=>Array.isArray(v)?v.length===2&&v[0]<=v[1]?v.forEach((n,i)=>num(lo,hi)(n,at+'['+i+']')):bad(at,'a range is [low, high]'):num(lo,hi)(v,at)
+  const flag=(v,at)=>{if(typeof v!=='boolean')bad(at,'must be true or false')}
+  const one=(list,what='one of '+list.join(', '))=>(v,at)=>{if(!list.includes(v))bad(at,'must be '+what)}
+  const list=(each,max,min=0)=>(v,at)=>{
+   if(!Array.isArray(v)||v.length>max||v.length<min)return bad(at,'must be a list of '+min+' to '+max)
+   v.forEach((o,i)=>each(o,at+'['+i+']'))
+  }
+  const map=(each,max,key=(k,at)=>{if(!named.test(k))bad(at,'"'+k+'" is not a simple name')})=>(v,at)=>{
+   if(!plain(v)||Object.keys(v).length>max)return bad(at,'must be an object with at most '+max+' entries')
+   for(const [k,o] of Object.entries(v)){key(k,at);each(o,at+'.'+k,k)}
+  }
+  const shape=(fields,must=[])=>(v,at)=>{
+   if(!plain(v))return bad(at,'must be an object')
+   for(const k of must)if(!has(v,k))bad(at,k+' is missing')
+   for(const [k,o] of Object.entries(v))has(fields,k)?fields[k](o,at+'.'+k):bad(at,'unknown field '+k+'. Known: '+Object.keys(fields).join(', '))
+  }
+  const name=(v,at)=>{if(typeof v!=='string'||!named.test(v))bad(at,'must be a simple name of letters and digits')}
+  const tag=(v,at)=>{if(!tags.has(v))bad(at,'nothing in this game is called "'+v+'"')}
+  const kind=(v,at)=>{if(typeof v!=='string'||!has(kinds,v))bad(at,'no kind "'+v+'"')}
+  const place=(v,at)=>{if(!spots.has(v))bad(at,'no place "'+v+'"')}
+  const team=text(24),many=1e6
+  const beast=(v,at)=>{
+   if(looks.includes(v))return
+   const t=find(species,v)
+   if(t<0)bad(at,'"'+v+'" is not '+looks.join(', ')+' or the exact name of an animal in the game')
+   else if(swims(t))bad(at,v+' lives in water, which game actors can\'t use yet')
+  }
+
+  // ---- Tests and amounts, as gameRun reads them.
+  const limits=shape({min:num(-many,many,true),max:num(-many,many,true),above:num(-many,many,true),below:num(-many,many,true)})
+  const single=(v,at)=>{if(typeof v==='string'){if(v[0]==='$')ref(v,at);else if(v.length>40)bad(at,'too long')}else if(typeof v!=='boolean'&&!Number.isFinite(v))bad(at,'must be text, a number, or true or false')}
+  const test=(v,at)=>plain(v)?limits(v,at):Array.isArray(v)?list(single,20,1)(v,at):single(v,at)
+  const when=(v,at)=>map((o,here,k)=>{
+   if(!facts.includes(k))bad(here,'no signal has this field')
+   test(o,here)
+   if(k==='who'||k==='what')for(const q of [o].flat())if(typeof q==='string'&&!tags.has(q)&&!world.includes(q)&&find(species,q)<0)bad(here,'nothing is called "'+q+'"')
+  },12)(v,at)
+  const iff=map((o,here,k)=>{if(!vars.has(k))bad(here,'not in vars');test(o,here)},12)
+  const amount=(v,at)=>{
+   if(plain(v))return map((n,here,k)=>{if(!facts.includes(k))bad(here,'no signal has this field');num(-many,many)(n,here)},6)(v,at)
+   if(typeof v==='string')return v[0]==='$'?ref(v,at):facts.includes(v)?undefined:bad(at,'"'+v+'" is not a field of a signal')
+   num(-many,many)(v,at)
+  }
+  const sums=map((o,here,k)=>{if(!vars.has(k))bad(here,'not in vars');amount(o,here)},12)
+  const side=one(['who','what']),up=span(-50,200),ring=(v,at)=>Array.isArray(v)?span(0,400)(v,at):bad(at,'must be [near, far]')
+  const wish=shape({seek:tag,flee:tag,go:one(['home']),if:one(['full','carrying','room']),within:num(.5,1000),speed:num(0,60),pull:num(0,20),stop:num(0,60),team:one(['own','other'])})
+  const mind=list((v,at)=>{wish(v,at);if(plain(v)&&['seek','flee','go'].filter(k=>has(v,k)).length!==1)bad(at,'needs one of seek, flee or go')},8)
+
+  // ---- What a rule may do. One verb each.
+  const verbs={
+   spawn:{spawn:kind,count:num(0,12,true),at:place,ring,up,spread:num(0,60),speed:span(0,300),flat:flag,aim:one(['ray','player']),after:num(0,600,true),keep:list(one(['motion','team','credit']),3),team,by:team,any:tag},
+   harm:{harm:side,by:amount},remove:{remove:side},take:{take:side,for:side},drop:{drop:side},deliver:{deliver:side},push:{push:side,by:num(-many,many,true)},
+   change:{change:side,to:shape({team,hp:num(1,many),mind})}}
+  const deed=(v,at)=>{
+   const verb=plain(v)&&Object.keys(verbs).filter(k=>has(v,k))
+   if(!verb||verb.length!==1)return bad(at,'needs exactly one of '+Object.keys(verbs).join(', '))
+   shape(verbs[verb[0]])(v,at)
+  }
+  const rules=list((v,at)=>{
+   shape({on:(o,here)=>(Array.isArray(o)?list(one(signals),6,1):one(signals))(o,here),when,if:iff,add:sums,set:sums,max:sums,
+    every:(o,here)=>{shape({metres:num(.5,many),seconds:num(.2,many)})(o,here);if(plain(o)&&Object.keys(o).length!==1)bad(here,'needs one of metres or seconds')},
+    say:text(120,true),tone:one(['good','bad','']),more:flag,wait:num(0,3600,true),sound:num(60,2000),do:list(deed,8,1)},['on'])(v,at)
+   if(!plain(v))return
+   if([v.on].flat().includes('beat')&&!v.every&&!v.wait)bad(at,'a rule on beat needs every, or it answers five times a second')
+   if([v.on].flat().some(n=>['touch','stay'].includes(n))&&!v.when?.who&&!v.when?.what)bad(at,'a rule on touch or stay needs who or what in when')
+  },40)
+  const row=(v,at)=>{if(!Array.isArray(v)||v.length!==2)return bad(at,'must be [label, text]');text(24)(v[0],at+'[0]');text(60,true)(v[1],at+'[1]')}
+  const show=list(row,5,1),end=list(shape({if:iff},['if']),8),results=list(shape({if:iff,title:text(40),text:text(160,true),tone:one(['good','bad',''])},['title','text']),10,1)
+  const mode=shape({id:name,name:text(30),note:text(90),set:map(num(-many,many),24),rules,show,end,results},['id','name','note'])
+  const def=shape({name:text(30),tags:list(name,8),look:beast,size:num(.05,12),r:num(.05,20),kg:num(.01,many),hp:num(.1,many),damage:num(0,many),worth:num(-many,many),
+   speed:num(0,60),turn:num(0,60),bounce:num(0,1),spin:span(0,20),life:span(.05,3600),weight:num(-2,5),hover:num(0,60),rests:num(0,2),fixed:flag,solid:flag,ghost:flag,breaks:flag,bound:flag,carried:flag,
+   holds:num(0,20),team,by:team,passes:list(tag,12),paint:num(0,0xffffff),mark:text(30),markFrom:num(0,1000),markUp:num(0,30),markColor:(v,at)=>{if(!/^#[0-9a-f]{6}$/i.test(v))bad(at,'must look like #83f6c4')},mind},['name','look'])
+  shape({
+   id:name,name:text(30),note:text(90),icon:one(icons),intro:text(140,true),solo:flag,equip:num(0,12),minutes:num(.2,60,true),
+   vars:map(num(-many,many),40),modes:list(mode,8,1),show,rules,end,results,
+   wild:map(shape({count:num(0,60),aggression:num(0,10),hunger:num(0,20)}),8,(k,at)=>{if(k!=='*'&&find(species,k)<0)bad(at,'no animal "'+k+'"')}),
+   scene:shape({player:shape({holds:num(0,20),tags:list(name,8),hp:num(1,many),r:num(.2,3),team}),kinds:map(def,30),
+    place:list((v,at)=>{
+     shape({kind,name,at:list(num(-400,400),3,2),ring,up,count:num(1,40),speed:span(0,60),team,by:team,home:place},['kind'])(v,at)
+     if(plain(v)&&has(v,'at')===has(v,'ring'))bad(at,'needs either at or ring')
+    },40),
+    bounds:shape({radius:num(5,1000),low:num(0,200),high:num(1,400),edge:one(['turn','wrap'])},['radius','low','high']),
+    tally:map(tag,12),rules,round:num(0,many),blade:num(0,many),most:num(1,120)},['kinds'])
+  },['id','name','note','intro','vars','modes','results'])(game,'game')
+
+  // ---- What only shows when the whole is read together.
+  if(modes.some(m=>!has(m||{},'show'))&&!has(game,'show'))bad('game','show is missing')
+  if(new Set(modes.map(m=>m?.id)).size!==modes.length)bad('game.modes','two modes share an id')
+  if(has(game,'scene')&&game.solo!==true)bad('game','a game with a scene needs solo:true')
+  if(Array.isArray(game.results)&&plain(game.results.at(-1))&&has(game.results.at(-1),'if'))bad('game.results','the last row must have no if')
+  for(const m of modes)if(plain(m)){
+   const start={...game.vars,...m.set},minutes=typeof game.minutes==='string'?start[game.minutes.slice(1)]:game.minutes
+   if(minutes!==undefined&&!(minutes>=.2&&minutes<=60))bad('game.minutes','is not between 0.2 and 60 in mode '+m.id)
+   if(minutes===undefined&&!(game.end?.length||m.end?.length))bad('game','needs minutes or an end, or it never stops')
+   const all={...start,...Object.fromEntries(Object.keys(plain(scene.tally)?scene.tally:{}).map(k=>[k,1]))}
+   // Limits only: enough to catch a game that is over before it begins.
+   const holds=(t,v)=>plain(t)?Object.entries(t).every(([k,n])=>{n=typeof n==='string'?all[n.slice(1)]:n;return k==='min'?v>=n:k==='max'?v<=n:k==='above'?v>n:v<n}):Array.isArray(t)?t.includes(v):t===v
+   for(const e of [...Array.isArray(game.end)?game.end:[],...Array.isArray(m.end)?m.end:[]])
+    if(plain(e?.if)&&Object.keys(e.if).length&&!Object.keys(e.if).some(k=>scene.tally&&has(scene.tally,k))&&Object.entries(e.if).every(([k,t])=>holds(t,all[k])))bad('game.end','is already true when mode '+m.id+' starts')
+  }
+  return problems
+ }
+ return {check,find,flies,swims,looks}
+})()
