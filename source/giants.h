@@ -5,6 +5,12 @@ constexpr int limit=12;
 float bodies[limit][16],shots[28][16],kit[11][5];
 float soles[limit][2][4];
 API(soleData) float* soleData(){return soles[0][0];}
+// The body in mid stride: hips shifted sideways, chest roll and turn, hip roll
+// and turn, stride phase, pace, where the head looks, lift. giants.js, gaitOf.
+float gaits[limit][10];
+API(gaitData) float* gaitData(){return gaits[0];}
+// The frame of the actor itself, before a stride leans it.
+V plainX,plainY,plainZ,ground;
 float palms[limit][4],feet[limit][4],crosses[limit][25][3];
 API(footData) float* footData(){return feet[0];}
 API(crossData) float* crossData(){return crosses[0][0];}
@@ -35,8 +41,8 @@ struct Region {
 float seats[limit][3][3];
 API(titanSeats) float* titanSeats(){return seats[0][0];}
 void seat(int id,int i,V p){
- float *q=bodies[id],w=1/(q[3]*q[3]);p=p-pos(0,0,0);
- seats[id][i][0]=dot(p,axisX)*w-q[11];seats[id][i][1]=dot(p,axisY)*w;seats[id][i][2]=dot(p,axisZ)*w-q[10];
+ float *q=bodies[id],w=1/(q[3]*q[3]);p=p-ground;
+ seats[id][i][0]=dot(p,plainX)*w-q[11];seats[id][i][1]=dot(p,plainY)*w;seats[id][i][2]=dot(p,plainZ)*w-q[10];
 }
 API(scopePart) int scopePart(){return struckPart;}
 API(giantBuffer) float* bodyData(){return bodies[0];}
@@ -100,6 +106,8 @@ void spire(V a,V b,float r,V col){
 bool openPalm(int id,V shoulder,V elbow,V wrist,V body,V trim){
  float *q=palms[id],amount=q[3];
  if(amount<=0)return false;
+ // The palm is a level floor for its rider, however the body leans.
+ struct Level{V x=axisX,y=axisY,z=axisZ,o=origin;Level(){axisX=plainX;axisY=plainY;axisZ=plainZ;origin=ground;}~Level(){axisX=x;axisY=y;axisZ=z;origin=o;}} level;
  V top=mix(wrist+axisZ*34,pos(q[0],q[1],q[2]),amount);
  V heel=top-axisX*49-axisZ*38;
  V hinge=mix(elbow,mix(shoulder,heel,.54f)-axisX*95-axisY*87-axisZ*83,amount);
@@ -144,9 +152,9 @@ struct Sole {
  void contact(bool metal,V color){
   // Heel, metatarsal pad, and three splayed digits with a buried lip.
   for(int j=0;j<5;j++){
-   V p=base+axisX*(j==0?-60:j==1?39:j==3?156:141)+axisY*(j<2?0:(j-3)*58);
-   V a=axisX*(j==0?78:j==1?105:39),b=axisY*(j==0?73:j==1?97:26);
-   float h=j<2?(metal?27:62):30;int n=farRig?6:10;
+   V p=base+axisX*(j==0?metal?-60:-46:j==1?39:j==3?156:141)+axisY*(j<2?0:(j-3)*58);
+   V a=axisX*(j==0?metal?78:62:j==1?105:39),b=axisY*(j==0?metal?73:62:j==1?97:26);
+   float h=j<2?(metal?27:34):26;int n=farRig?6:10;
    V side=a;
    for(int t=1;t<=n;t++){
     V dir=a*cos1(TAU*t/n)+b*sin1(TAU*t/n);
@@ -172,14 +180,16 @@ struct Sole {
 };
 float inspect[limit];
 API(inspectData) float* inspectData(){return inspect;}
-// Pitch only the face. The crown socket remains on the climbing frame.
+// Pitch and turn only the face. The crown socket remains on the climbing frame.
 struct Nod{
- V x=axisX,z=axisZ;
+ V x=axisX,y=axisY,z=axisZ;
  Nod(int i,float t){
+  wasX=axisX;float w=gaits[i][7];x=x*cos1(w)+y*sin1(w);axisY=y*cos1(w)-axisX*sin1(w);
   float a=inspect[i]*(.87f+.052f*sin1(t*3));
   axisX=x*cos1(a)-z*sin1(a);axisZ=z*cos1(a)+x*sin1(a);
  }
- ~Nod(){axisX=x;axisZ=z;}
+ ~Nod(){axisX=wasX;axisY=y;axisZ=z;}
+ V wasX;
 };
 #include "titan-steel.h"
 #include "titan-body.h"
@@ -191,69 +201,24 @@ void colossus(float *q,int id){
  farRig=d>4200*k&&!params[254];
  if(d>12000||death>=6.7f||!visible({x,y,z+450*k},1850*k))return;
  space({x,y,z-sink*k},q[4],k,d);
+ plainX=axisX;plainY=axisY;plainZ=axisZ;ground=origin;
  // The surface shader adds the air in front of a guardian by height, and
  // the mist it arrives from. Other views fade its colors here instead.
  bool shaded=gpu&&h<3600;
  fade=shaded?0:sat(fog(d)*.42f+sm(8300,12000,d)*.97f+(1-sm(0,1,q[12]))*.985f);
  const float veil=fade;
- float pulse=.5f+.5f*sin1(t*2.5f),bob=q[10],lean=q[11];
+ float bob=q[10],lean=q[11];
  bool rock=q[5]==0,metal=q[5]==2,bell=q[5]==3;
- Stance stance={q,id,t,q[9],bob,lean,hit,death<0,pos(lean,0,775+bob),pos(lean+(rock?23:79),0,(metal?864:853)+bob)};
- V primary=metal?rgb(0x738b9c):mix(rock?rgb(0x6d6860):rgb(0x40575a),rgb(0xe0a171),hit*.46f),dark=metal?rgb(0x1c2a35):rock?rgb(0x25211f):rgb(0x0e1719);
- if(bell){primary=mix(rgb(0x5a6064),rgb(0xffc27a),hit*.46f);dark=rgb(0x25292c);}
- V glow=metal||bell?rgb(0xffb441):rock?V{255,111+73*pulse,30}:V{69,208+45*pulse,246};
+ Stance stance={q,id,t,q[9],bob,lean,hit,death<0,{},{}};
+ stance.join();
+ V primary=metal?rgb(0x738b9c):bell?rgb(0x474d50):mix(rock?rgb(0x6d6860):rgb(0x4d5558),rgb(0xe0a171),hit*.46f);
  start[id]=count;
  memset(afterPart[id],0,sizeof afterPart[id]);
  if(id<boned)memset(bones[id],0,sizeof bones[id]);
  if(rock)cairn(stance);else if(metal)beacon(stance);else if(bell)bellwether(stance);else vesper(stance);
- {Region faceRegion(id,1);
- int from=count;V top=stance.head+axisZ*(metal?153:164);if(bell)vane(top,id,death<0);else crown(top,id,death<0);bind(id,from,SKULL,stance.head);}
- int trail=count;
- // The tail is one tapering body beneath the footholds.
- {
-  Coat hide={rock?STONE:metal||bell?PLATE:SCALE,primary*(rock?.9f:.96f),dark,rgb(0xe6eef7),rock?30.f:metal||bell?0.f:17.f,rock?.75f:0.f,8};
-  Ring r[17];int n=0;
-  for(int j=0;j<=18;j+=farRig?3:j<16?2:1){float *s=ridges[id][j],w=s[3];
-   // Bellwether trails a flat iron ramp, not a heavy tail.
-   if(bell)r[n++]={pos(s[0],s[1],s[2]-w*.47f),w*.98f,w*.43f};else
-   r[n++]={pos(s[0],s[1],s[2]-w*1.02f),w*1.13f,w*.98f};}
-  for(int from=0;from+1<n;from+=5){
-   // Overlap by one ring on each side so the curve stays continuous.
-   int a=mx(0,from),m=mn(n-a,6);hide.salt=8+from;if(m>1)skin(r+a,m,axisY,20,m*7,hide);
-  }
- }
- if(!rock&&!metal&&!bell)sierra(stance);
- // Each row has a level central foothold, sloping armor either
- // side and bright seams outlining the climbable dorsal plates.
- const int step=farRig?2:1;
- for(int j=step;j<=24;j+=step){
-  float *r=ridges[id][j-step],*s=ridges[id][j];
-  V a=pos(r[0],r[1],r[2]),b=pos(s[0],s[1],s[2]);
-  float w=r[3],v=s[3];
-  auto lateral=[&](int i){auto t=crosses[id][i];return axisX*t[0]+axisY*t[1]+axisZ*t[2];};
-  V A=lateral(j-step),B=lateral(j);
-  float refine=sm(700,280,root(range2((a+b)*.5f))/k);
-  V col=primary*(.89f+.08f*sin1(j*57.2f));
-  for(int side=-1;side<=1;side+=2){
-   V l=a+A*(w*side*.47f),m=b+B*(v*side*.47f);
-   V u=a+A*(w*side)-axisZ*(w*.62f),z=b+B*(v*side)-axisZ*(v*.62f);
-   surface(a,b,l,col);surface(l,b,m,col);
-   surface(l,m,u,col*.85f);surface(u,m,z,col*.85f);
-   if(refine>.001f){
-    V p=mix(l,u,.47f);
-    if(metal||bell)beam(l,m,4,4,bell?rgb(0xa3a9ac):rgb(0xe17b3e),4);
-    else beam(p,p+(A*(w*side*.35f)+axisZ*(w*.58f)-axisX*(.33f*w))*refine,w*.27f*refine,.4f,rock?slate:deep,6);
-    int first=count;
-    beam(l,m,.29f,.32f,glow,4);shine(first);
-   }
-  }
-  if(refine>.6f)for(int n=1;n<6;n++){
-   float f=n/6.f; V p=mix(a,b,f)+axisZ*.035f;
-   float span=mix(w,v,f)*.44f;
-   V side=mix(A,B,f);beam(p-side*span,p+side*span,.069f,.063f,dark,4);
-  }
- }
- bind(id,trail,TRUNK,pos(lean,0,bob));
+ {Region faceRegion(id,1);Torso bent(id);
+ int from=count;V top=stance.head+axisZ*buildOf(stance).poll;if(bell)vane(top,id,death<0);else crown(top,id,death<0,stance);bind(id,from,SKULL,stance.head);}
+ path(stance);
  fade=veil;
  stop[id]=count;
  if(gpu)for(int i=start[id];i<count;i++)if((verts[i].c>>24)==255)
@@ -335,6 +300,16 @@ void company(float *q,int id){
   float a=TAU*rand1(j+300+id),r=k*(270+210*g);
   V p=origin+V{cos1(a)*r+k*(u-.5f)*760,sin1(a)*r+k*(u-.5f)*240,k*(j%3==0?905+70*f:j%3==1?600+90*f:760+80*g)};
   puff(p,k*(120+90*f),(.30f+.22f*wet)*sm(0,.2f,u)*sm(1,.8f,u)*sky,{226,233,241});
+ }
+ // Each footfall shakes loose earth and snow from high up. It falls as fast
+ // as anything falls, which from there takes a long time.
+ for(int i=0;i<2&&still>.5f;i++){
+  float u=(1-soles[id][i][3])*7;if(u<.4f||u>6.5f)continue;
+  for(int j=0;j<6;j++){
+   float f=rand1(j+i*9+id*31),t=u-.8f*f,a=TAU*rand1(j+i*5+77);if(t<0)continue;
+   float down=mn(620*k,4.9f*t*t);
+   puff(origin+V{cos1(a)*k*(210+50*f),sin1(a)*k*(210+50*f),k*(690+90*f)-down},k*(9+7*t),.42f*sm(6.2f,3.5f,u),mix(soil,{226,233,241},q[5]==0?.7f:.25f));
+  }
  }
  // Ground mist gathers in the lee of its feet.
  for(int j=0;j<6&&sky>.02f;j++){

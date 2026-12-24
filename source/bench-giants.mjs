@@ -7,13 +7,13 @@ m.prepare();m.bake()
 const c=new Float32Array(m.memory.buffer,m.config(),256)
 const stub=()=>({append(){},classList:{toggle(){},remove(){},add(){}},querySelector:()=>stub(),setAttribute(){},addEventListener(){}})
 const el={},$=id=>el[id]??=stub()
-const js=['physics','universe','session','giants'].map(n=>read(n==='giants'&&process.argv[3]?process.argv[3]:'public/'+n+'.js','utf8')).join('\n')
+const js=['physics','universe','session','things','giants'].map(n=>read(n==='giants'&&process.argv[3]?process.argv[3]:'public/'+n+'.js','utf8')).join('\n')
  .replace('return {frame,draw,attach,hide,equip','return {actor,pose,tread,near:()=>near,frame,draw,attach,hide,equip')
-Function('m','c','$','document','window','performance','const handlers={};'+js+`
+Function('m','c','$','document','window','performance','process','const handlers={};'+js+`
 let firstPerson=true,s=home(),room='',pilotId='test',panel='',paused=false,joined=false,audio=false,forge={enabled:false,active:()=>false},keys={},drag,joyX,joyY
 const trail={rifle:false},notify=()=>{},W=680,H=410,alpine={local:()=>[0,0],height:()=>0}
 liveWorld.attach(m);giants.attach(m,c)
-const o=giants.actor(1,[0,0,1,1.57,0,0])
+const o=giants.actor(1,[0,0,1,1.57,+(process.env.KIND||0),0])
 c[20]=c[128]=c[170]=c[174]=1;c[173]=.44;c[177]=.6;c[178]=.8
 const p=view(s)
 for(const d of [5200,2200,1370]){
@@ -48,7 +48,7 @@ if(o.rig){
   if(step)max=Math.max(max,Math.hypot(q[0]-step[0],q[1]-step[1]))
   step=q
  }
- if(!(plant>4000&&slip<.002&&max<6&&refresh<1800))throw Error(JSON.stringify({plant,slip,max,refresh}))
- console.log('8000 frames: support samples',plant,'max horizontal slip (m)',slip,'terrain refreshes',refresh,'max lateral tail step (m)',max)
+ if(!(plant>4000&&slip<.002&&max<7&&refresh<1800))throw Error(JSON.stringify({plant,slip,max,refresh}))
+ console.log('8000 frames: support samples',plant,'max horizontal slip (m)',slip,'terrain refreshes',refresh,'max lateral climb step (m)',max)
 }
-`)(m,c,$,{body:stub(),createElement:stub},stub(),performance)
+`)(m,c,$,{body:stub(),createElement:stub},stub(),performance,process)

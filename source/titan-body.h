@@ -12,7 +12,7 @@ API(boneData) float* boneData(){return bones[0][0];}
 void bind(int id,int from,Bone b,V at,float pitch=0){
  if(!gpu)return;
  if(id<boned){
-  V p=at-origin;p.z=p.z+origin.z-bodies[id][2];
+  V p=at-ground;p.z=p.z+ground.z-bodies[id][2];
   float s=sin1(bodies[id][4]),c=cos1(bodies[id][4]);
   float *q=bones[id][b];q[0]=p.x*c+p.y*s;q[1]=p.y*c-p.x*s;q[2]=p.z;q[3]=pitch;
  }
@@ -35,11 +35,25 @@ float noise3(V p){
 }
 float crease(V p){return 1-ab(2*noise3(p)-1);}
 
-enum Hide {STONE,SCALE,PLATE};
+// The hips and everything above them in mid stride. The same as `twist` in
+// giants.js, which places the rider, the crown and the climb.
+struct Torso {
+ V x=axisX,y=axisY,z=axisZ,o=origin;
+ Torso(int id){
+  const float *g=gaits[id];
+  axisX=x+y*g[2];axisY=y-x*g[2]-z*g[1];axisZ=z+y*g[1];
+  origin=o+y*(g[0]-410*g[1])+z*g[8];
+ }
+ ~Torso(){axisX=x;axisY=y;axisZ=z;origin=o;}
+};
+enum Hide {STONE,HIDE,PLATE};
+// What grows on a skin: pines on its ledges, or long hair down its sides.
+enum Growth {BARE,PINES,HAIR};
 struct Coat {
  Hide kind;V main,dark,cap;
  // Relief in metres, and how much snow settles on ledges.
  float rough,snow;int salt;
+ Growth grows=BARE;float dense=0,tall=0;V tip={};
 };
 struct Ring {V c;float w,d;};
 // Light, then the air between the eye and this point. Deep folds stay dark.
@@ -61,6 +75,38 @@ Relief &reliefFor(U key,bool &made){
   if(!r.key){r.key=key;made=false;return r;}
  }
  Relief &r=reliefs[slot&255];r.key=key;made=false;return r;
+}
+// A stand of pines on a ledge. Trees the player knows the size of say more
+// about the size of what they stand on than anything else can.
+void pines(V p,U n,const Coat &c){
+ for(int i=0;i<3;i++){
+  float f=rand1(n+i*7),g=rand1(n+i*13+3),h=c.tall*(.6f+.7f*f);
+  V at=p+(axisX*(g-.5f)+axisY*(rand1(n+i*3+9)-.5f))*44-axisZ*5;
+  V green=mix(rgb(0x1d3a27),rgb(0x37552c),g);
+  for(int j=0;j<2;j++){
+   V foot=at+axisZ*(h*(.12f+.34f*j)),top=at+axisZ*(h*(.66f+.34f*j));float r=h*(.27f-.09f*j);
+   V last=foot+axisX*r;
+   for(int q=1;q<=5;q++){
+    V d=axisX*cos1(TAU*q/5)+axisY*sin1(TAU*q/5),now=foot+d*r;
+    float l=sat(dot(norm(d+axisZ*.5f),sun)*.7f+.36f);
+    tri(modelCam(last),modelCam(now),modelCam(top),tint(green*.6f,l),tint(green*.6f,l),tint(mix(green,c.cap,c.snow*.3f),l));last=now;
+   }
+  }
+ }
+}
+// One long lock of hair. It hangs from the skin, and swings behind the body.
+void lock(V p,V n,V down,U seedOf,const Coat &c){
+ float f=rand1(seedOf),len=c.tall*(.55f+.9f*f),w=len*.095f;
+ float swing=(sin1(age*(.55f+.2f*f)+f*9+p.z*.004f)*.10f)*len;
+ V fall=norm(mix(down,axisZ*-1,.45f)+n*(.36f/k*k)),side=norm(cross(fall,n));
+ // Two or three strands, so its edge is ragged and not one big tooth.
+ for(int i=0;i<3;i++){
+ V a=p+n*(k*3)+side*(k*w*(i-1)*1.25f),m=a+fall*(k*len*.55f)+n*(k*len*.13f)+side*(k*swing*.4f),b=m-axisZ*(len*(.34f+.34f*rand1(seedOf+i*11)))+side*(k*(swing+w*(i-1)*.8f));
+ V ink=mix(c.main,c.tip,.15f+.7f*rand1(seedOf+5+i));float l=sat(dot(n,sun)*.62f+.34f+n.z*.2f);
+ U root0=tint(c.dark,l*.8f),mid=tint(ink*.8f,l),end=tint(ink*1.12f,l);
+ V A=modelCam(a-side*(k*w*.3f)),B=modelCam(a+side*(k*w*.3f)),C=modelCam(m-side*(k*w*.8f)),D=modelCam(m+side*(k*w*.8f)),E=modelCam(b);
+ tri(A,B,C,root0,root0,mid);tri(C,B,D,mid,root0,mid);tri(C,D,E,mid,mid,end);
+ }
 }
 // A closed skin over rings. Rings are Catmull-Rom interpolated, displaced by
 // relief fixed to the limb, and lit from the displaced surface.
@@ -98,7 +144,7 @@ void skin(const Ring *r,int n,V side,int around,int along,const Coat &c){
     float ledge=p.z/47+1.9f*noise3(p*(1/160.f));ledge-=fl(ledge);
     lift=(.95f*block+.52f*joint+.42f*sm(.12f,.86f,ledge)*(1-sm(.9f,1,ledge))-.98f);
     open=sat(.32f+1.05f*block*joint+.34f*ledge);
-   }else if(c.kind==SCALE){
+   }else if(c.kind==HIDE){
     // Heavy folds across the limb and long muscle beneath them.
     float fold=crease(V{p.x/150,p.y/150,p.z/38}),brawn=noise3(p*V{1/84.f,1/84.f,1/210.f});
     lift=.62f*fold+.9f*brawn-.76f;open=sat(.40f+.72f*fold);
@@ -110,7 +156,7 @@ void skin(const Ring *r,int n,V side,int around,int along,const Coat &c){
   }
  }
  U prev[A+1],now[A+1];V old[A+1],cam[A+1];bool hid[A+1],away[A+1];
- V eyeAt=eye-modelTile;
+ V eyeAt=eye-modelTile;const int n0=n*7;
  for(int j=0;j<=along;j++){
   int a=mx(0,j-1),b=mn(along,j+1);
   for(int q=0;q<=around;q++){
@@ -122,6 +168,11 @@ void skin(const Ring *r,int n,V side,int around,int along,const Coat &c){
    if(c.snow>0){
     float bed=sm(.38f,.71f,nrm.z+.20f*(open-.5f))*c.snow;
     col=mix(col,c.cap,bed);open=mix(open,1,bed*.7f);
+   }
+   if(c.grows&&gpu&&!farRig&&params[144]!=2&&q<around&&dot(out,out)>k*k*400){
+    U n=seed(j*37+c.salt*5,q+n0);float chance=rand1(n);
+    if(c.grows==PINES){if(nrm.z>.52f&&chance<c.dense)pines(at[j][q],n,c);}
+    else if(chance<c.dense){int e=j?j:1;V run=norm(heart[e]-heart[e-1]);if(run.z>0)run=run*-1;lock(at[j][q]+(at[j][m]-at[j][l])*(.4f*(rand1(n+2)-.5f)),nrm,run,n,c);}
    }
    now[q]=inkAt(nrm,col,open);cam[q]=modelCam(at[j][q]);
    V d=eyeAt-at[j][q];float s=dot(nrm,d);away[q]=s<0&&s*s>.05f*dot(d,d);
@@ -173,20 +224,23 @@ void footSkin(int id,const Sole &s,V ankle,Bone bone,const Coat &c,bool clawed,V
 }
 // Coarse stone fingers curled toward the palm. Closes as the arm lifts.
 void fist(V c,V reach,V in,float s,const Coat &coat,bool clawed,V nail){
+ // Stone hands are blunt.
+ const float fat=coat.kind==STONE?1.34f:1,bite=coat.kind==STONE?.75f:.36f;
  V x=norm(reach)*k,z=norm(in-x*(dot(in,x)/(k*k)))*k,y=cross(x,z)*(1/k);
  Ring back[]={{c-x*(46*s),42*s,34*s},{c-x*(8*s),66*s,46*s},{c+x*(40*s),71*s,42*s},{c+x*(66*s),50*s,26*s}};
  skin(back,4,y,16,9,coat);
  for(int j=0;j<4;j++){
   float w=(j-1.5f)*34*s,len=(j==0||j==3?.84f:1)*s;
   V a=c+x*(54*s)+y*w,b=a+x*(58*len)+z*(17*s),e=b+x*(20*len)+z*(56*len);
-  Coat f=coat;f.salt+=j;f.rough*=.36f;
-  Ring q[]={{a-x*(20*s),16*s,17*s},{a,20*s,21*s},{b,18*s,19*s},{mix(b,e,.6f)+x*(5*s),15*s,16*s},{e,8*s,8*s}};
+  Coat f=coat;f.salt+=j;f.rough*=bite;
+  const float r=s*fat;
+  Ring q[]={{a-x*(20*s),16*r,17*r},{a,20*r,21*r},{b,18*r,19*r},{mix(b,e,.6f)+x*(5*s),16*r,17*r},{e,10*r,10*r}};
   skin(q,5,y,10,8,f);
   if(clawed){f.kind=PLATE;f.main=nail;f.dark=nail*.5f;f.snow=0;horn(mix(b,e,.85f),e+z*(40*s)-x*(9*s),x*(8*s),12*s,.8f,7,f);}
  }
  V a=c+y*(56*s)+z*(14*s),b=a+x*(39*s)+y*(26*s)+z*(26*s),e=b+x*(38*s)-y*(12*s)+z*(28*s);
- Coat f=coat;f.rough*=.36f;
- Ring q[]={{a-x*(22*s),16*s,18*s},{a,24*s,25*s},{b,20*s,21*s},{e,9*s,9*s}};
+ Coat f=coat;f.rough*=bite;const float r=s*fat;
+ Ring q[]={{a-x*(22*s),16*r,18*r},{a,24*r,25*r},{b,20*r,21*r},{e,10*r,10*r}};
  skin(q,4,z,10,7,f);
 }
 void drawPuffs(){
