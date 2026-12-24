@@ -94,6 +94,7 @@ A blow has an edge and a force. The material it lands on lets some of it through
 - `ground`: what one dig of each material gives.
 - `becomes`: what a kind of `kinds.js` turns into, by what was done to it: `tree:{felled:{log:{per:3,least:3}}}` is one log for every 3 m and never fewer than 3. A thing of the street that is `cleared` away pays by its own row. Without a row it gives nothing.
 - `recipes`, `builds`, `campfire`: what can be made, and what it `needs`. Any mix of goods is a price, and cancelling gives all of it back. The place of a row in `builds` is saved in every world, so only add at the end.
+- `join(name, row)`: goods that somebody else keeps. A harvest stays in the garden's basket and the farms' own, with their own saves, and joins with `kept: {count, take, add, room}`. It can then be sold, bought and asked for by a recipe (`needs: {Wheat: 2}`) like the rest. The next thing with a store of its own joins the same way.
 - `bindings`: two loose things tied together on a table.
 
 In `camp.js`, `gain` and `lose` are the only ways goods come and go, `affords` and `pay` handle a price, and `collect` pays for an edit once and lets undo take it back. `source/test-makings.mjs` holds today's numbers still.
@@ -107,6 +108,16 @@ A thing somebody put somewhere is a row in one list, and whoever needs it asks t
 - **Crops.** `cropList` in `public/crops.js` has one row for each crop: roots, looks, words, and which field of a farm it grows in. Only add at the end, because the number is saved. The first 24 are in the old part of a garden's save and later ones in its `more` part, so older pages still read it. `harvest.join({count, take})` makes any store of food part of the Harvest dial.
 - **Cars at the curb.** `m.metroCar(x, y)` gives the place, kind and color of a parked one. Getting in clears its place in the street and makes it an ordinary vehicle. The cleared place is a normal edit 237 whose id starts with `ca50ffca`, so undo leaves it alone.
 - Test: `test-crops.mjs`, `test-doors.mjs`, `test-street-cars.mjs`, `test-houses.mjs`, `test-stand.mjs`.
+
+## What belongs to this game
+
+The engine runs without any of these. Another game leaves a list empty or brings its own.
+
+- `public/jobs.js`: who hands out jobs, what they say, what a job pays, and the jobs. A job names its `task` (fetch, hunt, watch or survey) and trail.js carries it out. The place of a job in the list is saved and shared in co-op, so only add at the end.
+- `public/holidays.js`: what hangs where in the village, as rows of lights, garlands, wreaths, canes, parcels and snowmen. `source/christmas.h` draws the pieces and knows no place. A new piece is a new number in `order` and in `square()`.
+- `public/characters.js`, `game-list.js`, `makings.js`, `kinds.js` and `crops.js`: people, games, goods and recipes, kinds of things, crops.
+- Still in the engine's own language: the buildings of Pinecrest (`source/pinecrest.h`). Their boards are saved by number, so they can only move without changing a single one.
+- Check with `node source/test-holidays.mjs` and `node source/test-rangers.mjs`.
 
 ## Parts that matter
 

@@ -8,7 +8,7 @@ m.prepare();m.bake();m.seedVillage()
 const c=new Float32Array(m.memory.buffer,m.config(),256),data=new Map(),els={}
 const stub=()=>({children:[],dataset:{},setAttribute(){},after(){},append(b){this.children.push(b);if(b)els[b.id]=b},querySelector(q){return this[q]??=stub()},showModal(){},close(){},style:{},firstChild:{style:{}},lastChild:{}})
 const $=id=>els[id]??=stub()
-const lib=['physics','universe','wild','lives','kinds','things','herd','session','characters','trail'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+const lib=['physics','universe','wild','lives','kinds','things','herd','session','characters','jobs','trail'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
  .replace('return {flush:save,attach','return {flush:save,state,actors:()=>actors,guards,wounds,down,hurt,personKey,converse,locate,attach')
 const reserveData=read('public/reserves.js','utf8').split('function reservePoint')[0]
 Function('m','c','$','document','localStorage','assert','read',reserveData+lib+`
