@@ -47,6 +47,8 @@ p.on('pageerror',e=>errors.push(now+': '+e.message))
 await p.addInitScript(id=>{
  localStorage.setItem('perigee.surface','gpu')
  localStorage.setItem('perigee.lessons','{"met":true,"done":[]}')
+ // Empty hands clear the screen, and with it the labels this reads.
+ localStorage.setItem('nmc.setting.clearHands','0')
  window.confirm=()=>false
  // Draw only when asked: a software renderer spends the whole run on frames.
  window.frames_=1e9;let held
