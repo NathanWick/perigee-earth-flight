@@ -1,55 +1,156 @@
-// The meadow for the graphics card (public/sward.js). The card grows and bends
-// every blade itself. From here it only needs to know, once for each metre of
-// ground, how high the land lies, how thickly grass stands and which colours
-// blade and soil have. The rules are those of flora(), so both agree.
+// Fields, meadows and prairies. A field is one thing with a few facts: how tall
+// it stands, how thick, how dry, whether it blooms or has gone to seed. They
+// follow from the place and the date alone, so nothing about grass is stored
+// and no blade is ever visited here. The graphics card makes the blades from
+// these facts (public/sward.js), and the ground takes its colour from the same
+// ones, so a field keeps its colour from underfoot to the horizon.
 namespace thatch {
+struct Field {float cover,height,dry,seed,bloom;V leaf;};
+// The colour of living grass, then what the season makes of it. This is the
+// mean over all blades. The card varies them.
+V season(V leaf,const climate::Response &sky,float old=.25f){
+ float shortDay=sm(12.6f,9.5f,sky.hours),chill=sm(14,2,sky.temperature);
+ float drought=sm(.75f,.13f,sky.growth)*sm(14,28,sky.temperature);
+ float stress=sat(mx(drought,.64f*shortDay+.55f*chill)+.34f*old);
+ leaf=mix(leaf,rgb(0x9acb4d),sky.growth*(.10f+.10f*sm(.85f,.42f,sky.sun)));
+ V straw=mix(rgb(0xc9a75c),rgb(0x8a6b4c),mx(sky.frost*.8f,.2f*old));
+ return mix(leaf,straw,.88f*stress);
+}
+// Broad drifts, tens of metres wide, of taller and shorter ground. Slow enough
+// for the coarse cells of the distance to follow.
+float drift(float x,float y){return sm(.24f,.76f,.62f*noise(.031f*x+.017f*y+9,.031f*y-.017f*x)+.38f*noise(.0083f*x+3,.0083f*y+31));}
+bool golden(const Habitat &b){return b.w>.5f&&(b.kind==3||b.kind==5||b.kind==6);}
+// Colour of the grass at a place. wet is the moisture of the wide Earth.
+V tone(float x,float y,const Habitat &b,const climate::Response &sky,float wet,float weight,float wave){
+ V leaf=golden(b)?mix(rgb(0xa07a35),rgb(0xe2bd62),.15f+.7f*wave):mix(rgb(0x456f2f),rgb(0x93b84a),.12f+.76f*wave);
+ if(weight>0)leaf=mix(leaf,mix(rgb(0xb3a35c),rgb(0x5d8a3c),sat(1.5f*wet-.12f+.5f*(wave-.5f))),.72f*weight);
+ return climate::enabled?season(leaf,sky):leaf;
+}
+// What the ground is painted under and beyond the blades: the same field seen
+// from above, with the shade between its stems.
+V floor(V soil,float x,float y,float z,const Habitat &b,float wet,float weight,float cover){
+ if(cover<=.01f)return soil;
+ auto sky=climate::at(y,z,mix(.65f,wet,weight));
+ return mix(soil,tone(x,y,b,sky,wet,weight,drift(x,y))*.94f,.78f*cover);
+}
 constexpr int most=256;
-struct Cell {float z,length;U blade,soil;}; // the top byte of blade is density
+// One cell on its way to the card. blade has the density in its top byte.
+// facts: height in 5 mm steps to 1.27 m, dryness, seed heads, bloom.
+struct Cell {float z;U facts,blade,soil;};
 Cell row[most];
 API(swardCells) Cell *thatchCells(){return row;}
-API(swardLive) int thatchLive(int on){if(on>=0&&live!=(on>0)){live=on>0;viewChanged=true;}return live;}
-Cell grow(int i,int j){
- // Cell middles. Doubles keep far charts exact.
- double east=i+.5,north=j+.5;
+bool repaint;
+API(swardLive) int thatchLive(int on){
+ if(on>=0&&live!=(on>0)){
+  live=on>0;viewChanged=true;
+  repaint=true; // the ground wears the colour of the field
+ }
+ return live;
+}
+Field at(float x,float y,float z,float bank){
+ Field f={};
+ float w=sm(.1f,.35f,land(x,y))*sm(535,260,z);
+ if(w<=0)return f;
+ Habitat hb=habitat(x,y);
+ const float wave=drift(x,y);
+ auto sky=succession::response(x,y,z);
+ float wet=.65f,weight=0,tall=mix(.20f,.56f,wave);
+ if(hb.w>.5f){
+  float edge=stream(hb);
+  if(edge<.3f||hb.kind==4)return f;
+  if(hb.kind==1||hb.kind==7){w*=.10f;tall*=.8f;}
+  if(golden(hb))tall=mix(tall,mix(.34f,.98f,wave),hb.w);
+  if(hb.kind==2)tall*=1.35f;
+  bank=mn(bank,edge);
+ }else if(district::ready){
+  auto a=district::weatherAt(x,y);
+  weight=district::earthWeight(x,y);wet=a.wet;
+  float bare=mx(polar(y),sm(frostLine(y)-320,frostLine(y)+120,a.elevation));
+  w*=mix(1,(1-bare)*(.013f+.987f*sm(.055f,.24f,wet)),weight)*(1-.93f*district::weight(x,y));
+  // Dry steppe stays short. Prairie is tallest where rain is fair and trees are few.
+  float prairie=sm(.10f,.27f,wet)*sm(.92f,.55f,wet)*sm(2300,900,a.elevation);
+  tall=mix(tall,mix(.16f,.40f,wave)+prairie*mix(.14f,.72f,wave),weight);
+ }
+ w*=1-.92f*dryland(x,y);
+ if(w<.004f)return f;
+ // Mown and grazed ground stays short.
+ const bool kept=farmland::meadow(x,y)||townland::meadow(x,y);
+ float mown=kept||commons::which(x,y)>=0?.55f:0;
+ if(!weight&&!mown&&hb.w<.5f)mown=.5f*sm(230,120,mx(ab(x),ab(y)));
+ tall*=1-mown;
+ // Rushes and long grass in the damp strip beside water.
+ float damp=bank<9?sm(7.5f,1.5f,bank)*(1-mown):0;
+ tall=mx(tall,mix(tall,.95f+.25f*wave,damp));
+ float growth=climate::enabled&&!sky.ice?sky.growth:sky.ice?0:1;
+ float shoots=mix(.23f,1,growth);
+ if(sky.ice)return f;
+ if(kept)shoots=mx(shoots,.8f);
+ // New shoots are low. Last year's stems still stand in winter, beaten down.
+ float wild=sm(.3f,.6f,tall);
+ tall*=mix(mix(.42f,1,shoots),mix(.66f,1,shoots),wild);
+ w*=mix(.45f+.55f*shoots,.82f+.18f*shoots,wild);
+ float snow=winterCover(x,y,z);
+ w*=1-snow*mix(1,.45f,wild);tall=mx(.05f,tall-.13f*snow);
+ f.dry=golden(hb)?mix(.55f,.92f,1-growth*.6f):sat(mx(1-growth,weight*sm(.38f,.10f,wet)));
+ f.seed=wild*sm(.35f,.8f,tall+.2f*f.dry)*(1-.4f*damp);
+ // Flowers while days are long and it is warm, in drifts of their own.
+ f.bloom=growth*sm(10.8f,12.6f,sky.hours)*(1-.75f*sm(.6f,.95f,f.dry))*(.12f+.88f*sm(.46f,.74f,noise(.019f*x+71,.019f*y+13)))*(1-.7f*mown)*(golden(hb)?.35f:1);
+ // After a fire: bare soot, then green shoots for a season.
+ float fire=regions::sinceFire(x,y);
+ if(fire>=0){float back=sm(9,75,fire);w*=mix(.10f,1,back);tall=mix(.05f,tall,sm(20,150,fire));f.seed*=back;f.bloom*=back;}
+ f.leaf=tone(x,y,hb,sky,wet,weight,wave);
+ if(fire>=0)f.leaf=mix(rgb(0x2b2520),mix(rgb(0x7fb43c),f.leaf,sm(60,300,fire)),sm(9,40,fire));
+ f.cover=w;f.height=tall;
+ return f;
+}
+U byte(float v){return U(255*sat(v)+.5f);}
+// Cells are 1 m wide beside the player and 4 m wide in the distance.
+Cell grow(double i,double j,double size){
+ double east=(i+.5)*size,north=(j+.5)*size;
  float x=east,y=north,z=drawHeight(east,north);
  Cell out={z,0,0,0};
- if(planet::barren()||land(x,y)<.12f||z>560||!grassGround(x,y))return out;
- float floor=elevation(x,y);
- if(floor>z+.07f&&floor<z+1.7f||woodland::builtOver(x,y,true))return out;
+ if(planet::barren()||land(x,y)<.12f||z>560)return out;
+ float open=grassGround(x,y);
+ if(size>1){
+  // A wide cell counts what part of it is open, so paths keep their edges.
+  const float q=size*.3f;
+  for(int k=0;k<4;k++)open+=grassGround(x+(k&1?q:-q),y+(k&2?q:-q));
+  open/=5;
+ }
+ if(open<=0)return out;
+ float roof=elevation(x,y);
+ if(roof>z+.07f&&roof<z+1.7f||woodland::builtOver(x,y,true))return out;
  auto flow=runoff::sample(x,y);
  if(flow.depth>.02f)return out;
- float w=sm(.1f,.35f,land(x,y))*sm(535,260,z);
- Habitat hb=habitat(x,y);
- if(hb.w>.5f){
-  if(stream(hb)<.3f||hb.kind==4)return out;
-  if(hb.kind==1||hb.kind==7)w*=.05f;
- }
- if(hb.w<.5f&&district::ready){
-  auto a=district::weatherAt(x,y);
-  float bare=mx(polar(y),sm(frostLine(y)-320,frostLine(y)+120,a.elevation));
-  float growth=mix(1,(1-bare)*(.013f+.987f*sm(.055f,.405f,a.wet)),district::earthWeight(x,y));
-  w*=growth*(1-.93f*district::weight(x,y));
- }
- float shoots=succession::shoots(x,y,z,succession::Grass);
- if(shoots<.8f&&(farmland::meadow(x,y)||townland::meadow(x,y)))shoots=.8f;
- w*=(1-winterCover(x,y,z))*shoots;
- if(w<.01f)return out;
- // The drifts of thick and open ground that the engine's own tufts follow.
- float patch=noise(.221f*x+.157f*y,.221f*y-.157f*x),growth=sm(.19f,.83f,patch);
- U id=seed(i,j);
- V tint=hb.kind==3||hb.kind==5||hb.kind==6?mix(rgb(0x97742e),rgb(0xf3cc66),.25f+.5f*patch):mix(rgb(0x417a32),rgb(0xbada53),.2f+.5f*patch);
- tint=succession::foliage(tint,id,x,y,z,succession::Grass);
- auto ground=colorAt(x,y,z,0,0);
- V lit=ground.lit();
+ // The one full look at the ground. It gives the slope and the nearest water.
+ auto ground=groundPaint(x,y,z,0,0,flow,nullptr,0);
+ Field f=at(x,y,z,mn(ground.bank,ground.weight>0?ground.river:9999));
+ auto lit=ground.shade(x,y,z,0,flow);
+ out.soil=pack(lit.lit());
  // Steep faces are rock and soil. Grass thins out before them.
- float level=sm(.62f,.86f,ground.normal.z);
- out.length=(.16f+.30f*growth)*(.55f+.45f*w)*(hb.kind==2&&stream(hb)<3?2.2f:1);
- out.blade=(pack(tint)&0xffffffu)|(U(255*sat(w*level*(.45f+.55f*growth)))<<24);
- out.soil=pack(lit);
+ float cover=f.cover*open*sm(.62f,.86f,lit.normal.z);
+ if(cover<.012f)return out;
+ out.facts=byte(f.height/1.275f)|byte(f.dry)<<8|byte(f.seed)<<16|byte(f.bloom)<<24;
+ out.blade=(pack(f.leaf)&0xffffffu)|byte(cover)<<24;
  return out;
 }
-API(swardRow) void thatchRow(int i,int j,int n){
+// Changes when cells should be read again: an edit, a fire, or a few days.
+API(swardStamp) U thatchStamp(){return revision*4099u+U(int(climate::declination*60)+int(climate::lagged*60)*131+int(regions::day/5)*17);}
+API(swardRow) void thatchRow(double i,double j,int n,int size){
  watershed::Regional scope(false);
- for(int k=0;k<n&&k<most;k++)row[k]=grow(i+k,j);
+ for(int k=0;k<n&&k<most;k++)row[k]=grow(i+k,j,size);
+}
+// The clumps that the hoe shows, for the ground close to one spot. With the
+// card drawing, no list of them exists, so they are worked out when asked.
+int clumps(float x,float y,float (*out)[4],int room){
+ int n=0;
+ for(int j=fl(y-3);j<=fl(y+3)&&n<room;j++)for(int i=fl(x-3);i<=fl(x+3)&&n<room;i++){
+  U id=seed(i,j);float a=i+rand1(id+1),b=j+rand1(id+2);
+  if(sq(a-x)+sq(b-y)>9)continue;
+  auto c=grow(fl(a),fl(b),1);
+  if(rand1(id+3)*255>(c.blade>>24))continue;
+  out[n][0]=a;out[n][1]=b;out[n][2]=c.z;out[n++][3]=(c.facts&255)*.005f;
+ }
+ return n;
 }
 }

@@ -945,6 +945,8 @@ V exposedEarth(float grain,float depth){
 // Width of the slope that lights a sample. A coarse ring of the ground looks
 // across its own cells, or every small fold in between turns to noise.
 float slopeSpan=4;
+// The colour of a field, shared by its blades and the ground (sward.h).
+namespace thatch {bool live;V floor(V soil,float x,float y,float z,const Habitat &b,float wet,float weight,float cover);}
 // Negative local means an unseasoned survey or material query.
 template<bool atlas=false> WaterPaint groundPaint(float x,float y,float z,float canopy,float fineWater,runoff::Sample flow,int *material=nullptr,float local=-1){
  float soil=land(x,y);
@@ -1022,6 +1024,7 @@ template<bool atlas=false> WaterPaint groundPaint(float x,float y,float z,float 
  color=mix(color,mix(rgb(0x4b5360),rgb(0xb4a399),a),rock);
  float sand=dryland(x,y)*mix(sm(310,80,z),.98f-.45f*rock,climate);
  color=mix(color,mix(rgb(0xab7654),rgb(0xeaca97),b),sand);
+ float field=(1-sat(trees)*.86f)*(1-rock)*(1-sand)*(1-mx(snow,polar(y)));
  int id=mx(snow,polar(y))>.5f?geology::Snow:sand>.5f?geology::Sand:rock>.5f?geology::Stone:geology::Grass;
  color=mix(color,rgb(0xf1f8ff),mx(snow,polar(y)));
  if(b0.w){
@@ -1031,6 +1034,7 @@ template<bool atlas=false> WaterPaint groundPaint(float x,float y,float z,float 
   float edge=radius+380*(noise(x*.0021f,y*.0021f)-.5f)+135*(b-.5f);
   float blend=mx(sm(1810,670,edge),sm(105,8,stream(b0)));
   color=mix(color,wildTint(b0,z,a,b,1-n.z),b0.w*blend);
+  field=mix(field,b0.kind==1||b0.kind==4||b0.kind==7||b0.kind==9?0:sm(3,10,stream(b0))*sm(.45f,.2f,1-n.z),b0.w*blend);
   if(b0.w*blend>.5f)id=b0.kind==4?geology::Snow:b0.kind==1?geology::Clay:
    b0.kind==7||(b0.kind==9&&stream(b0)<15)?geology::Sand:geology::Grass;
  }
@@ -1043,6 +1047,7 @@ template<bool atlas=false> WaterPaint groundPaint(float x,float y,float z,float 
   color=mix(color,desert,city);
   if(city>.5f)id=n.z<.89f?geology::Stone:geology::Sand;
  }
+ if(thatch::live&&!atlas&&local>=0&&!planet::id)color=thatch::floor(color,x,y,canopyZ,b0,wet,climate,field*(1-city));
  if(network.water<110){
   float bank=sm(110,5,network.water)*(.52f+.38f*b)*(1-snow*.7f);
   color=mix(color,mix(rgb(0x426436),rgb(0x97ad50),a),bank);
@@ -1301,7 +1306,7 @@ void groundFace(const Grid &a,const Grid &b,const Grid &c){
 // Paint three fixed cases once and blend them: bare ground, the regional
 // canopy estimate and the measured crowns of the surrounding plots.
 struct Tone{V base,diffuse;};
-struct Sample {int x,y;U rev,flow;float z,until,canopy,season,depth,cover;Surface material;float bed;WaterPaint ground;runoff::Sample water;U excluded;runoff::Bed column;bool regional;float local,declination;U trees,edit;int prints,reclaimed;Tone tone[3];B tones;int pass;};
+struct Sample {int x,y;U rev,flow;float z,until,canopy,season,depth,cover;Surface material;float bed;WaterPaint ground;runoff::Sample water;U excluded;runoff::Bed column;bool regional;float local,declination;U trees,edit;int prints,reclaimed;Tone tone[3];B tones;int pass;bool field;};
 #include "ground.h"
 #include "regolith.h"
 float planet::ground(float x,float y){
@@ -1385,6 +1390,9 @@ Sample& fetch(int level,int i,int j,float step,bool paint){
   // An old road gives its ground back in a few visible steps.
   const int reclaimed=highways::size?int(24*ages::overgrown()):0;
   if(v.reclaimed!=reclaimed&&highways::lane(x,y))aged=true;
+  // The ground under grass follows the season like the trees do.
+  if(v.field!=thatch::live||(thatch::live&&v.declination!=climate::declination))aged=true;
+  v.field=thatch::live;
   v.reclaimed=reclaimed;
   if(v.until<0||(!opaque&&(shift||aged))||T+6<v.until){
    if(v.until<0||aged||T+6<v.until)v.tones=0;
@@ -2318,6 +2326,7 @@ bool grassGround(float x,float y){
   return true;
 }
 #include "wildfire.h"
+namespace thatch {int clumps(float x,float y,float (*out)[4],int room);}
 // Keep a small set of actual rendered grass and flower clumps to accompany
 // nearby tree and shrub sites in the hoe overlay. No second scatter pass.
 namespace woodland {
@@ -2325,6 +2334,7 @@ namespace woodland {
  API(rootSites) float* rootSites(float x,float y,int festive){
   auto data=sites(x,y,festive,8,false);
   int n=int(data[0]);
+  if(thatch::live)tuftCount=thatch::clumps(x,y,tufts,512);
   for(int i=0;i<tuftCount&&n<768;i++){
    auto p=tufts[i];
    if(sq(x-p[0])+sq(y-p[1])>9)continue;
@@ -2335,7 +2345,6 @@ namespace woodland {
   data[0]=n;return data;
  }
 }
-namespace thatch{bool live;} // the graphics card draws the blades (sward.h)
 void flora(){
  if(!shadowPass)woodland::tuftCount=0;
  if(!shadowPass&&interaction::recording)interaction::scene[1].begin();
@@ -2383,6 +2392,7 @@ void flora(){
   }else oval(origin,{1,.74f,.61f},ages::weathered(mix(rgb(0x716e65),rgb(0xa2a191),rand1(id+55)),ages::Stone,id,x,y),5);
  });
  if(planet::barren()||(!params[131]&&mx(ab(X),ab(Y))+30*root(rangeScale)<560&&winterCover(X,Y)>.999f))return;
+ if(thatch::live&&gpu)return; // the graphics card draws the field (sward.h)
  int cx=fl(X*2),cy=fl(Y*2);
  float scale=root(rangeScale);
  // A sparse fringe extends the grass silhouette. Every clump has its
@@ -2444,7 +2454,7 @@ void flora(){
    auto p=woodland::tufts[woodland::tuftCount++];
    p[0]=x;p[1]=y;p[2]=z;p[3]=len;
   }
-  int blades=thatch::live&&gpu&&!shadowPass?0:quick?4:compact?8:10;
+  int blades=quick?4:compact?8:10;
   for(int k=0;k<blades;k++){
    float strand=k<3?1:sm(372,96,fine);
    if(strand<.02f)break;

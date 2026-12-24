@@ -54,7 +54,7 @@
 #menu #steadyLabel{display:flex;align-items:center;gap:9px;margin:12px 0 0;font:14px Inter;color:#d0e2ee;padding:12px;cursor:pointer}
 #steadyLabel input{order:1;margin-left:auto;width:19px;height:19px;accent-color:#a3edff}
 #menu #optionsPage .rangeSetting label{align-items:center;gap:8px}
-#menu :is(#truckGrapple,#autoGraphics,#enhancedLook,#lookCompare){display:flex;align-items:center;gap:9px;width:100%;min-height:42px;border-radius:10px;padding:7px 10px;margin-bottom:6px;font:15px Space;text-align:left;white-space:normal}
+#menu :is(#truckGrapple,#autoGraphics,#grassSetting,#enhancedLook,#lookCompare){display:flex;align-items:center;gap:9px;width:100%;min-height:42px;border-radius:10px;padding:7px 10px;margin-bottom:6px;font:15px Space;text-align:left;white-space:normal}
 #menu :is(#truckGrapple,#autoGraphics,#enhancedLook)::after{content:'';margin-left:auto;flex:0 0 36px;height:21px;border-radius:12px;background:radial-gradient(circle at 10.5px 50%,#e7f2f9 7px,transparent 8px),#486678}
 #menu :is(#truckGrapple,#autoGraphics,#enhancedLook)[aria-pressed=true]::after{background:radial-gradient(circle at 25.5px 50%,#0b3144 7px,transparent 8px),#80f2db}
 #menu #lookCompare kbd{margin-left:auto}

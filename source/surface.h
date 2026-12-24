@@ -94,6 +94,9 @@ void draw(){
   batch[Land].valid=batch[Trees].valid=batch[Grass].valid=false;
   terrainBands::reset();
  }
+ if(thatch::repaint){
+  thatch::repaint=false;batch[Land].valid=batch[Grass].valid=false;terrainBands::reset();
+ }
  static int month;
  if(month!=ages::shown()){
   month=ages::shown();++grove::woodStamp;
