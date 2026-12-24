@@ -62,6 +62,10 @@ body #hud #condition:not([hidden]){top:24px}
 body #hud #pacing{top:var(--instrumentTop,150px)}
 /* In the 16px margin above the map, so nothing has to make way for it. */
 #hud #fpsCounter{position:absolute;top:1px;left:var(--edge);width:60px;height:14px;box-sizing:border-box;padding:0 6px;border-radius:5px;background:#061421c4;contain:strict;pointer-events:none;white-space:pre;font:12px/14px Mono,monospace;color:#d9fff4}
+/* Same margin, right of it. The box keeps its size while the words change. */
+#hud #speedometer{position:absolute;top:1px;left:calc(var(--edge) + 66px);width:290px;height:14px;contain:strict;pointer-events:none;white-space:pre;font:12px/14px Mono,monospace;color:#ffe3a1}
+#speedometer span{display:inline-block;height:14px;padding:0 6px;border-radius:5px;background:#061421c4}
+#speedometer span:empty{display:none}
 /* The other views hide the HUD around it. */
 body.god-view #hud #fpsCounter{visibility:visible}
 @media(max-width:540px),(max-height:540px){body.god-view #hud #fpsCounter{visibility:hidden}}

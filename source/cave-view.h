@@ -80,7 +80,7 @@ Node& node(int x,int y){
   }
   n.hole=air*.25f;if(air)n.drop/=air;
  }
- U flow=runoff::tiles||runoff::reach::count||runoff::flood::used||regions::active?runoff::stamp(x,y,n.excluded):0;
+ U flow=runoff::tiles||runoff::reach::count||runoff::flood::used||runoff::surge::active||regions::active?runoff::stamp(x,y,n.excluded):0;
  if(fresh||flow!=n.flow){
   n.flow=flow;n.water=runoff::sample(x,y);
   n.z=strata::skin(x,y)+n.water.lift;

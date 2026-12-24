@@ -1,6 +1,8 @@
 // Fire as one shared system. Anything hot can light the ground: God mode,
 // a torch, a nuclear flash, a meteor or a volcano. What happens next depends
 // only on fuel, wind, slope, rain and water. Trees carry it. Bare sand does not.
+// A fire called by the player's own hand (options.called) starts anywhere: it
+// burns on sand, roofs and water for a while, and rain needs time to beat it.
 // Spread runs on a fixed tick and sleeps when nothing burns. Burnt ground uses
 // the existing scorch edit, saved in a few batches because each batch makes
 // the ground and trees around it redraw.
@@ -13,7 +15,7 @@ globalThis.wildfire=(()=>{
  const fires=[]
  let carry=0,clock=0,serial=0,held=false,alight=0,actor=null,camera=null,gap=0,catching=false
  const engine=()=>typeof alpine!=='undefined'?alpine.hydro():null
- const solo=()=>!(typeof room!=='undefined'&&room)&&!globalThis.groundId&&!globalThis.fieldSession
+ const solo=()=>!(typeof room!=='undefined'&&room)&&!globalThis.fieldSession
  const wind=(x,y)=>globalThis.atmosphere?.wind?.(x,y)||[0,0]
  const moist=dry=>.8+.4*ramp(.05,.6,dry)
  // How wet the weather keeps the fuel, 0 to 1. Drizzle slows a fire, a proper
@@ -25,7 +27,9 @@ globalThis.wildfire=(()=>{
    const [u,v]=typeof alpine!=='undefined'&&alpine.local&&Number.isFinite(actor.lat)?alpine.local(actor):[x,y]
    if(actor.climate||Math.hypot(u-x,v-y)<2500)here=actor.rain
   }
-  return ramp(.12,.7,Math.max(here,globalThis.atmosphere?.rain?.(x,y)||0))
+  // Grass dries sooner than the ground under it, so only soaked ground counts.
+  const soaked=.35*(engine()?.rainSoil?.(x,y)||0)**2
+  return ramp(.12,.7,Math.max(here,soaked,globalThis.atmosphere?.rain?.(x,y)||0))
  }
  // Ask the engine once per cell what stands there. Homes, beds and other
  // builds act as a firebreak, so a fire never runs through a cabin.
@@ -47,10 +51,18 @@ globalThis.wildfire=(()=>{
   f.cells.set(key,c)
   return c
  }
- function kindle(f,c){
-  if(c.age>=0||c.wet)return false
+ const called=c=>c.fuel<.3
+ function kindle(f,c,hot=false){
+  if(c.age>=0||c.wet&&!hot)return false
   c.age=0
-  c.life=(c.trees.length?15+6*c.wood:c.grass>.05?7:4.5)*Math.sqrt(f.size/8)*(.85+.3*Math.random())
+  if(hot&&called(c)){
+   // Nothing here feeds it, so the call does. It stands on whatever is on
+   // top: the ground, the water or a roof.
+   const m=engine()
+   c.hot=true;c.life=(16+5*f.power)*(.8+.4*Math.random())
+   c.z=Math.max(c.z+Math.max(0,m.waterDepth(c.x,c.y)),m.footing?.(c.x,c.y,c.z+500)??-Infinity)
+   c.beds=[c.z,c.z,c.z]
+  }else c.life=(c.trees.length?15+6*c.wood:c.grass>.05?7:4.5)*Math.sqrt(f.size/8)*(.85+.3*Math.random())
   f.live.push(c);alight++
   f.span=Math.max(f.span,Math.hypot(c.x-f.x,c.y-f.y)+f.size/2)
   return true
@@ -58,31 +70,33 @@ globalThis.wildfire=(()=>{
  // options: power 1-5, reach in metres, size of a cell, speed, cast number.
  function ignite(x,y,options={}){
   const m=engine()
-  if(!m?.fireFuel||!solo()||![x,y].every(Number.isFinite))return null
+  if(!m?.fireFuel||!solo()||globalThis.groundId&&!options.called||![x,y].every(Number.isFinite))return null
   // A flash is hot enough to dry what it lights. A spark is not.
-  if(!options.flash&&(damp(x,y)>=.13||m.waterDepth(x,y)>.04))return null
+  if(!options.flash&&!options.called&&(damp(x,y)>=.13||m.waterDepth(x,y)>.04))return null
   const power=Math.max(1,Math.min(5,options.power||1))
   // A second spark inside a burning area joins that fire.
-  const near=!options.cast&&!options.flash&&fires.find(f=>!f.cast&&!f.blast&&Math.hypot(f.x-x,f.y-y)<f.span+f.size)
+  const near=!options.cast&&!options.flash&&!options.called&&fires.find(f=>!f.cast&&!f.blast&&Math.hypot(f.x-x,f.y-y)<f.span+f.size)
   if(near){
    kindle(near,survey(near,Math.round((x-near.x)/near.size),Math.round((y-near.y)/near.size)))
    return near
   }
   if(fires.length>=8){
-   if(!options.flash)return null
-   // A great flash matters more than the smallest fire still going.
+   if(!options.flash&&!options.called)return null
+   // A great flash or a called fire matters more than the smallest fire still going.
    const least=fires.reduce((a,b)=>b.live.length<a.live.length?b:a)
    for(const c of least.live)if(!c.spent){c.spent=true;if(c.fuel>.02)least.pending.push(c)}
    if(least.pending.length)commit(least,true)
    drop(least)
   }
-  const f={id:++serial,x,y,power,reach:options.reach||reaches[power],size:options.size||8,speed:options.speed||1,
+  const f={id:++serial,x,y,power,called:!!options.called,body:globalThis.groundId||0,reach:options.reach||reaches[power],size:options.size||8,speed:options.speed||1,
    cast:options.cast||0,name:options.name||'Fire',cause:options.cause||'',cells:new Map(),live:[],embers:[],pending:[],edits:[],
    span:0,burnt:0,since:0,wait:batchEvery,smoked:0,alarm:0,began:clock,limit:options.limit||1400}
-  const spot=options.spot??Math.max(0,(power-1)*4)
+  // Where little can burn, a called fire makes up for it with a wider start.
+  const poor=options.called&&called(survey(f,0,0))
+  const spot=options.spot??Math.max(0,poor?6+5*power:(power-1)*4)
   const n=spot<0?-1:Math.ceil(spot/f.size)
   for(let j=-n;j<=n;j++)for(let i=-n;i<=n;i++)
-   if(Math.hypot(i,j)*f.size<=spot)kindle(f,survey(f,i,j))
+   if(Math.hypot(i,j)*f.size<=spot)kindle(f,survey(f,i,j),f.called)
   if(!f.live.length&&!options.flash)return null
   fires.push(f)
   return f
@@ -114,7 +128,8 @@ globalThis.wildfire=(()=>{
   const dt=tick*f.speed
   f.since+=tick
   // Rain counts while it falls. A fire that outlives a shower picks up again.
-  const wet=damp(f.x,f.y)
+  // It takes a called fire a while to give in.
+  const wet=damp(f.x,f.y)*(f.called?ramp(40,160,(clock-f.began)*f.speed):1)
   f.rained=wet>.5
   if(f.rained)f.soaked=true
   const [wx,wy]=wind(f.x,f.y),pace=Math.sqrt(8/f.size)
@@ -125,8 +140,8 @@ globalThis.wildfire=(()=>{
     c.spent=true;f.burnt++
     if(c.fuel>.02)f.pending.push(c)
    }
-   const force=strength(c)
-   if(wet<.95&&force>.15&&c.fuel>.02)for(const [i,j] of around){
+   const force=strength(c),fuel=c.hot?Math.max(.5,c.fuel):c.fuel
+   if(wet<.95&&force>.15&&fuel>.02)for(const [i,j] of around){
     if(Math.abs(c.i+i)>=half||Math.abs(c.j+j)>=half)continue
     const n=survey(f,c.i+i,c.j+j)
     if(n.age>=0||n.fuel<.02)continue
@@ -134,7 +149,7 @@ globalThis.wildfire=(()=>{
     // Heat rises, so fire runs uphill and downwind.
     const push=Math.exp(.055*(wx*i+wy*j)/d+1.9*Math.max(-.6,Math.min(.6,(n.z-c.z)/(d*f.size))))
     const edge=1-ramp(.68,1,Math.hypot(n.x-f.x,n.y-f.y)/f.reach)
-    n.heat+=dt*(1-wet)*force*(.35+.65*c.fuel)*n.fuel*push*edge*pace*.19/d
+    n.heat+=dt*(1-wet)*force*(.35+.65*fuel)*n.fuel*push*edge*pace*.19/d
     if(n.heat>=n.need&&alight<cellLimit&&f.burnt+f.live.length<f.limit)kindle(f,n)
    }
    // Keep a low flame until the blackened trees are ready to replace it.
@@ -237,6 +252,8 @@ globalThis.wildfire=(()=>{
  function step(q,seconds,jump=false){
   if(!fires.length||held)return
   if(!engine()||!solo()||q.trip||(q.body||0)!==(globalThis.groundId||0))return douse()
+  for(const f of fires.slice())if(f.body!==(q.body||0))drop(f)
+  if(!fires.length)return
   actor=q
   if(jump){
    // Hours passed. Whatever was alight has burnt out.
@@ -297,7 +314,7 @@ globalThis.wildfire=(()=>{
  function layer(p){
   if(!fires.length){if(lit.length){lit=[];clear()}return}
   const m=engine()
-  if(!m?.flameBuffer||p.mirror&&!p.godSurvey||!p.basis||(p.body||0)||p.h>9000){camera=null;clear();return}
+  if(!m?.flameBuffer||p.mirror&&!p.godSurvey||!p.basis||(p.body||0)!==(globalThis.groundId||0)||p.h>9000){camera=null;clear();return}
   const [x,y]=alpine.local(p),z=(p.anchor??alpine.height(p))+p.h
   camera=[x,y,p.h]
   const seen=[]
@@ -337,7 +354,7 @@ globalThis.wildfire=(()=>{
   const time=clock+carry,windy=globalThis.shockwave?.active
   const put=(e,n,u,r,alpha,kind)=>{
    // An explosion nearby blows the smoke away.
-   if(windy&&kind!=='glow'){const [a,b]=shockwave.carried(e,n,20);e+=a;n+=b}
+   if(windy&&kind!=='glow'){const [a,b]=globalThis.shockwave.carried(e,n,20);e+=a;n+=b}
    const at=pointInView(p,e-x,n-y,u-z)
    if(!at)return
    const size=at[2]*r

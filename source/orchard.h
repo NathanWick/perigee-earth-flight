@@ -1,7 +1,7 @@
 // Query an arbitrary soil point on demand. Wetness is an index of access
 // to water, never an additional supply in the hydraulic balance.
 namespace orchard {
-API(rootWetness) float moisture(float x,float y,float z){
+API(waterReach) float reachable(float x,float y,float z){
  // Visit nearest columns first. Once even a full column at the next
  // radius could not improve the reading, no farther survey is needed.
  constexpr float reach=7.2f;
@@ -34,6 +34,12 @@ API(rootWetness) float moisture(float x,float y,float z){
   }
  }
  return best;
+}
+// Everything the ground holds there: what water is within reach of the roots,
+// and what the rain left. Rain does not sink far.
+API(rootWetness) float moisture(float x,float y,float z){
+ const float near=reachable(x,y,z),rain=ground::rained(x,y);
+ return rain>near?mx(near,rain*sm(1.8f,.6f,terrainZ(x,y)-z)):near;
 }
 // Only nearby plots are submitted. Every plant uses ordinary 3D opaque
 // geometry, with a separate silhouette for seeds, buds, fruit and stubble.

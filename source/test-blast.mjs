@@ -29,6 +29,39 @@ for(const kind of [1,2])for(let power=1;power<=5;power++){
  assert(Math.abs(at(2,3,60).rise-6700)<900,'a megaton cloud climbs about 6.7 km in its first minute')
 }
 console.log('Fireball, double pulse, climb and fade passed')
+{
+ // Dust lies on the land. Over a mountain none of it hangs at the height of
+ // the burst: it runs down every side, farther than on a plain, drains off
+ // the top and gathers in the valleys. The bomb and the ground are inputs.
+ const land=height=>({terrainLevel:(x,y)=>height(x,y),waterDepth:(x,y)=>x>900&&x<1300?2:0})
+ const cast=(height,extra)=>{const q={kind:2,power:3,r:1100,x:0,y:0,z:height(0,0),burst:300,time:0,...extra};blastModel.survey(q,land(height));return q}
+ const lie=(q,time)=>{q.time=time;const b=blastModel.shape(q),l=blastModel.lie(q,b);return {b,l,rim:[...l.rim]}}
+ const plain=cast(()=>200),peak=cast((x,y)=>900*Math.exp(-(x*x+y*y)/2.4e6)),slope=cast(x=>1000-.25*x)
+ const mean=a=>a.reduce((n,v)=>n+v,0)/a.length
+ for(const q of [plain,peak,slope]){
+  let far=0
+  for(let t=.05;t<95;t+=1.3){const {b,l}=lie(q,t);assert(l.data.every(Number.isFinite)&&l.far>=far*.9&&l.far<l.half);far=l.far}
+ }
+ const flat=lie(plain,40),hill=lie(peak,40),tilt=lie(slope,40)
+ assert(Math.max(...flat.rim)-Math.min(...flat.rim)<1&&Math.abs(mean(flat.rim)-flat.b.skirt)<flat.b.skirt*.03,'a ring on a plain, as before')
+ assert(mean(hill.rim)>mean(flat.rim)*1.04,'it runs down a mountain')
+ assert(tilt.rim[0]>flat.rim[0]*1.1&&tilt.rim[24]<flat.rim[24]*.97,'down a slope rather than up it')
+ const n=blastModel.cells,cell=(l,x,y)=>4*(Math.round((y/l.half*.5+.5)*(n-1))*n+Math.round((x/l.half*.5+.5)*(n-1)))
+ const top=cell(hill.l,0,0),foot=cell(hill.l,2600,0)
+ assert(hill.l.data[foot]<-500,'and lies at the foot, not level with the top')
+ assert(hill.l.data[top+2]<hill.l.data[foot+2],'thin on the summit, deep at the foot')
+ assert(lie(plain,80).b.skirtHeight<lie(plain,20).b.skirtHeight*.75,'it settles')
+ assert(flat.l.wet.some(v=>v)&&!flat.l.wet.every(v=>v),'steam only where there was water')
+ // The same at any frame rate, and after a jump back.
+ const slow=cast(x=>1000-.25*x),quick=cast(x=>1000-.25*x)
+ for(let t=0;t<=30;t+=.016)lie(slow,t)
+ assert(Math.max(...lie(slow,30).rim.map((v,i)=>Math.abs(v-lie(quick,30).rim[i])))<1e-3)
+ lie(quick,3);assert.deepEqual(lie(quick,30).rim,lie(slow,30).rim)
+ // Survey a few rows at a time while the bomb falls.
+ const late={kind:2,power:1,r:350,x:0,y:0,z:0,burst:160,time:-1};let turns=0
+ while(!blastModel.survey(late,land(()=>0),3)&&turns++<99);assert.equal(turns,21)
+ console.log('Dust that follows the land, runs downhill, settles and steams over water passed')
+}
 
 // The engine leaves out its flat water sheet and ring once the picture is
 // drawn as a volume, and hands over the air and soil of the place.

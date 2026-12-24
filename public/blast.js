@@ -112,8 +112,8 @@ globalThis.blastModel=(()=>{
    for(let i=0;i<rays;i++){
     const at=i/rays*2*Math.PI,c=Math.cos(at),n=Math.sin(at),r=land.rim[i]
     const drop=(height(land,c*(r-probe),n*(r-probe))-height(land,c*(r+probe),n*(r+probe)))/(2*probe)
-    // Dusty air is about an eighth heavier than clean air.
-    let v=land.speed[i]+step*1.2*Math.max(-1,Math.min(1,drop))
+    // Dusty air is about a quarter heavier than clean air.
+    let v=land.speed[i]+step*2.4*Math.max(-1,Math.min(1,drop))
     v/=1+step*(.02*Math.abs(v)/tall*4+.02)
     // Uphill only the blast itself carries it, and not as far.
     land.speed[i]=v=Math.max(v,-.55*blown/step)

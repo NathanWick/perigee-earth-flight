@@ -487,7 +487,6 @@ body.god-view #eventLive:not([hidden]){display:flex;align-items:center;gap:8px;z
 /* Sight: a short answer under the cursor, clear of the brush centre. */
 #godView #godTarget{position:absolute;left:50%;top:calc(50% + 22px);transform:translateX(-50%);z-index:1;pointer-events:none;
  padding:4px 11px;border-radius:13px;background:#071c2bd9;color:#d9fff5;font:600 13px/1.3 Space,system-ui;white-space:nowrap}
-#godView #godTarget.warn{background:#4b2a1ce6;color:#ffd9ae}
 #godView.reveal:has(#godBar:not([hidden])) #godPins{visibility:visible}
 #godView.reveal:has(#godBar:not([hidden])) #godPins button{pointer-events:none}
 #godView #eventUndo{min-height:26px;padding:2px 12px;font-size:12px}
