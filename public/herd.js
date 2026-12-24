@@ -658,7 +658,7 @@ const herd=(()=>{
      }
      if(d2>=gap*gap)continue
      const d=Math.sqrt(d2)||.001,k=(gap-d)/d
-     const share=p.scale**3/(p.scale**3+other.scale**3)
+     const own=things.mass('animal',p),share=own/(own+things.mass('animal',other))
      const push=Math.min(share,dt*4/Math.max(.01,gap-d))*k
      const u=other.x-dx*push,v=other.y-dy*push
      if(free(u,v)){

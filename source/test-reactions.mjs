@@ -6,7 +6,7 @@ const c=new Float32Array(m.memory.buffer,m.config(),256)
 const data=new Map()
 const stub=()=>({children:[],setAttribute(){},after(){},append(b){this.children.push(b);els[b.id]=b},querySelector(){return stub()},showModal(){},close(){},style:{},firstChild:{style:{}},lastChild:{}})
 const els={},$=id=>els[id]??=stub()
-const lib=['physics','universe','wild','herd','traffic','marksman','characters','trail'].map(n=>read('public/'+n+'.js','utf8')).join('\n').replace('return {flush:save,attach,frame,draw,key:keyDown','return {flush:save,fall,groundDrag,actors:()=>actors,bodies,party,pack,respond,think,alertActor,hurt,state,aim,water,atWater,sites:()=>sites,readAnimals,attach,frame,draw,key:keyDown')
+const lib=['physics','universe','wild','lives','things','herd','traffic','marksman','characters','trail'].map(n=>read('public/'+n+'.js','utf8')).join('\n').replace('return {flush:save,attach,frame,draw,key:keyDown','return {flush:save,fall,groundDrag,actors:()=>actors,bodies,party,pack,respond,think,alertActor,hurt,state,aim,water,atWater,sites:()=>sites,readAnimals,attach,frame,draw,key:keyDown')
 const reserveData=read('public/reserves.js','utf8').split('function reservePoint')[0]
 const results=Function('m','c','$','document','localStorage','assert','const trials={people:true};'+reserveData+lib+`
 let s=home(),panel='',joined=false,forge={enabled:false},audio=false,paused=false,stowed=0,log=''

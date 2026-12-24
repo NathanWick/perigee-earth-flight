@@ -102,6 +102,18 @@ API(clearErased) void clearErased(){
  erasedCount=0;
 }
 API(isErased) int isErased(U id){return id&&erasedCount&&erased[eraseSlot(id)]==id;}
+// A place in a herd is filled again after a death. It keeps its identity,
+// and its life counts from this day instead of its first one.
+struct Birth{U id;int day;};
+Birth births[8192];U nBirths;
+Birth &birthSlot(U id){U i=hash(id)&8191;while(births[i].id&&births[i].id!=id)i=(i+1)&8191;return births[i];}
+API(reborn) int reborn(U id,int day){
+ auto &b=birthSlot(id);
+ if(!id||!b.id&&nBirths>=6144)return 0;
+ nBirths+=!b.id;b={id,day};return 1;
+}
+API(clearReborn) void clearReborn(){if(nBirths)memset(births,0,sizeof births);nBirths=0;}
+const Birth *birthOf(U id){if(!nBirths)return nullptr;auto &b=birthSlot(id);return b.id?&b:nullptr;}
 bool unavailable(U id){
  if(isErased(id))return true;
  for(int i=0;i<128;i++)if(down[i]==id&&returns[i]>T)return true;

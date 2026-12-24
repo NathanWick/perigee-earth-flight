@@ -46,7 +46,7 @@ console.log(species.length,'named habitats, tracks, social profiles, live home r
 const data=new Map(),el={}
 const $=id=>el[id]??={children:[],append(e){this.children.push(e)},replaceChildren(...e){this.children=e},setAttribute(){},style:{setProperty(){}},classList:{toggle(){}}}
 const doc={createElement:()=>({...$('stub')}),body:$('body')}
-const code=['physics','universe','alpine','wild','reserves','herd','companions'].map(name=>read('public/'+name+'.js','utf8')).join('\n').replace('let m,config,nHull','let m=wasm,config=values,nHull')
+const code=['physics','universe','alpine','wild','reserves','lives','things','herd','companions'].map(name=>read('public/'+name+'.js','utf8')).join('\n').replace('let m,config,nHull','let m=wasm,config=values,nHull')
 const run=()=>Function('wasm','values','$','document','window','localStorage',`
  let handlers={},keys={},panel='',s
  function notify(){}

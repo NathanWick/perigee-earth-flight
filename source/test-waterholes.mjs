@@ -74,7 +74,7 @@ console.log('Horses fleeing fire',fled)
 // A whistle may interrupt a sip, and thirst should then rise again.
 const read=k=>readFileSync('public/'+k+'.js','utf8')
 const pets=read('companions')
-const [motion,shore]=Function('mesh',read('lives')+read('herd').split('const herd=')[0]+
+const [motion,shore]=Function('mesh',read('lives')+read('things')+read('herd').split('const herd=')[0]+
  pets.slice(pets.indexOf('let shoreBudget='),pets.indexOf('function follow('))+
  ';shoreBudget=2;return [animalMotion,shoreline]')(m)
 const p={id:42,type:7,x:-3579,y:0,a:3.14,scale:1.26,thirst:.9}
