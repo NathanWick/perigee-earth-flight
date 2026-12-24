@@ -2152,7 +2152,7 @@ window.onkeyup=e=>{
 }
 window.onblur=()=>{landingSpeed.close();keys={};drag=null;joyX=joyY=0;releaseSteering()}
 document.addEventListener('visibilitychange',()=>{if(document.hidden && started&&!paused){menu(true)}})
-canvas.oncontextmenu=e=>{if(!s.walk||trail.rifle||trail.pocket)e.preventDefault()}
+canvas.oncontextmenu=e=>{if(!s.walk||trail.rifle||trail.pocket||fieldcraft.pointing)e.preventDefault()}
 function lensZoom(step){
  if(s.trip)return
  // The sight has its own steps.
@@ -2234,6 +2234,14 @@ canvas.onpointerdown=e=>{
  if(s.walk&&e.button===0&&globalThis.cargo?.carrying){
   e.preventDefault();if(cargo.canThrow)cargo.throw();return
  }
+ // With the axe or wood in hand, the right button frees the pointer for the
+ // buttons on screen and takes it back.
+ if(s.walk&&e.button===2&&e.pointerType==='mouse'&&canvas.requestPointerLock&&fieldcraft.pointing){
+  e.preventDefault()
+  if(document.pointerLockElement===canvas)document.exitPointerLock()
+  else try{canvas.requestPointerLock()?.catch(()=>{})}catch{}
+  return
+ }
  // Keep the packets and clock clickable while aiming with the hoe.
  if(globalThis.garden?.walking){
   e.preventDefault()
@@ -2290,7 +2298,12 @@ canvas.onpointerup=e=>{
   if(drag.id!==e.pointerId)return
   if(!drag.moved&&Math.hypot(e.clientX-drag.cx,e.clientY-drag.cy)<5&&e.button===0){
    if(drag.binding&&fieldcraft.binding)fieldcraft.bindPointer(e.clientX,e.clientY,true)
-   else if(!drag.binding&&fieldcraft.placing)fieldcraft.beamKey('KeyF')
+   else if(!drag.binding&&fieldcraft.placing){
+    // A click on the view takes the mouse back.
+    const choosing=fieldcraft.choosing
+    fieldcraft.beamKey('KeyF')
+    if(!choosing&&e.pointerType==='mouse'&&document.pointerLockElement!==canvas)try{canvas.requestPointerLock?.()?.catch(()=>{})}catch{}
+   }
   }
   drag=null;return
  }
