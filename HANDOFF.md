@@ -1,5 +1,15 @@
 # No Man’s Craft
 
+## Packed textures · a quarter of the graphics memory
+
+- `public/texture-pack.js` lets the graphics card repack large pictures as BC7 (Macs, PCs) or ASTC 4×4 (phones). Files and downloads are unchanged. It must load before trees.js.
+- Upload a plain RGBA8 texture with its mipmaps as always, then call `texturePack(gl)?.swap(target,texture,w,h,{unit,count,levels,opaque,done})`. The plain one is used until the packed one is complete. `done` hears the new texture when you keep a reference. The old one is deleted, and must not change in between.
+- Nothing waits for it. The program compiles in the background, then a strip of 16,384 blocks is packed every 12 ms. A small picture is packed and read back first. If it differs too much, or the card has neither format, plain pictures stay.
+- Never pack what a shader reads as exact numbers: `range.webp` (ground heights), `ground-cover.webp`, the `district` array of chart.js, masks and page caches. Colours that move together pack best, unrelated channels worst.
+- The far pictures of trees move to a packed album one per frame (`repack` in trees.js). New ones are drawn on `proof` first, because a packed page can't be drawn on. An album has three rows of views, not four.
+- `perigee.texturePack` in local storage: `off` keeps plain pictures, `on` also packs in software browsers, `astc` prefers ASTC. Processors that stand in for a graphics card are skipped otherwise.
+- Tests: `source/test-texture-pack.mjs`, and `source/test-texture-pack-play.mjs` for the packed colours in a browser.
+
 ## Car bodies · smooth shapes from numbers
 
 - `source/motorcar.h` makes every parked car from one row of numbers (`Spec`: length, wheels, screens, doors, and two side curves). The body is one rounded surface with its normals worked out from the formula, so corners never look flat. A new kind of car is a new row in `specs` plus its name in `styles` in `public/motorcar.js`.
