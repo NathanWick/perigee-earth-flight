@@ -108,6 +108,16 @@ A thing somebody put somewhere is a row in one list, and whoever needs it asks t
 - **Cars at the curb.** `m.metroCar(x, y)` gives the place, kind and color of a parked one. Getting in clears its place in the street and makes it an ordinary vehicle. The cleared place is a normal edit 237 whose id starts with `ca50ffca`, so undo leaves it alone.
 - Test: `test-crops.mjs`, `test-doors.mjs`, `test-street-cars.mjs`, `test-houses.mjs`, `test-stand.mjs`.
 
+## What belongs to this game
+
+The engine runs without any of these. Another game leaves a list empty or brings its own.
+
+- `public/jobs.js`: who hands out jobs, what they say, what a job pays, and the jobs. A job names its `task` (fetch, hunt, watch or survey) and trail.js carries it out. The place of a job in the list is saved and shared in co-op, so only add at the end.
+- `public/holidays.js`: what hangs where in the village, as rows of lights, garlands, wreaths, canes, parcels and snowmen. `source/christmas.h` draws the pieces and knows no place. A new piece is a new number in `order` and in `square()`.
+- `public/characters.js`, `game-list.js`, `makings.js`, `kinds.js` and `crops.js`: people, games, goods and recipes, kinds of things, crops.
+- Still in the engine's own language: the buildings of Pinecrest (`source/pinecrest.h`). Their boards are saved by number, so they can only move without changing a single one.
+- Check with `node source/test-holidays.mjs` and `node source/test-rangers.mjs`.
+
 ## Parts that matter
 
 `things.bodies` holds one plan for each build of body: person, beast, bird, vehicle, titan. A plan is a list of parts. Each part says how tough it is, how much of a blow the whole feels, and what the whole loses without it.
