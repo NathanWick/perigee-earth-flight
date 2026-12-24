@@ -5,7 +5,7 @@ import {readFileSync as read} from 'node:fs'
 const m=new WebAssembly.Instance(new WebAssembly.Module(read('public/earth3d.wasm'))).exports
 m.prepare();m.bake();m.seedVillage()
 const config=new Float32Array(m.memory.buffer,m.config(),256)
-const code=['lives','things','herd','companions'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+const code=['lives','kinds','things','herd','aiming','companions'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
 const fixture=Function('mesh','localStorage','spawnLife',`
  function $(){return {style:{setProperty(){}},classList:{toggle(){}},append(){},setAttribute(){}}}
  const document={createElement:$}

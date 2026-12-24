@@ -7,7 +7,7 @@ wasm.prepare();wasm.bake()
 const storage=new Map()
 const store={setItem:(k,v)=>storage.set(k,v),getItem:k=>storage.get(k)}
 const stub=()=>({children:[],style:{},dataset:{},classList:{add(){},remove(){}},append(b){this.children.push(b)},firstChild:{},setAttribute(){},addEventListener(){}})
-const code=['physics','universe','alpine','forge','camp'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+const code=['physics','universe','alpine','aiming','forge','kinds','camp'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
 const x=-3600
 function boot(){
  const el={},$=id=>el[id]??=stub()
