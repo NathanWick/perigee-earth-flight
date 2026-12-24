@@ -38,7 +38,7 @@ void show(int t,float x,float y,float a,float phase,float k,U seed,float dive=1e
   axisY=side*cos1(bank)+up*sin1(bank);
   axisZ=up*cos1(bank)-side*sin1(bank);
   origin=origin+(up-axisZ)*.88f;
- }else if(!foldBody&&!mounted&&(swimming||fly)){
+ }else if(!foldBody&&!mounted&&(swimming||fly)&&avian::lookOf(t)<0){
   // Bank around the spine. Keep the contact point and seat stationary.
   float roll=swimming?.062f*sin1(phase*2.1f+.8f):.092f*sin1(phase*2.4f)*strideWeight;
   V side=axisY;
@@ -60,6 +60,13 @@ void show(int t,float x,float y,float a,float phase,float k,U seed,float dive=1e
   }
  };
  auto tag=[&](float l,float h,float r){bonds::band(pos(l-.1f,0,h),pos(l+.1f,0,h),r*k,k,.5f);};
+ if(const int look=avian::lookOf(t);look>=0){
+  const float open=foldBody?0:loft>=0?sm(.05f,.55f,loft)*(1-sm(.31f,.92f,resting)):params[145]==3&&(f==owl||t==131)?0:1;
+  if(open<.1f&&d<18)contact(x,y,.45f*k,.32f*k,d,z,rgb(0x3c4833),true);
+  avian::tilt(open);
+  avian::draw(look,t,d,k,seed,open,avian::beatAt(look,phase));
+  return;
+ }
  if(lod>34&&k<.8f){ball(0,0,.22f,.52f,.24f,.24f,c);return;}
  if(!(mounted&&afloat)&&(!fly||loft>=0&&loft<.12f)&&!swimming&&d<18)contact(x,y,.45f*k,.32f*k,d,z,rgb(0x3c4833),true);
 #include "frogs.h"

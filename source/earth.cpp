@@ -2795,6 +2795,7 @@ void dolphin(float x,float y,float a,float t,U id){
  if(!bonds::active&&d<50)seen|=4096;
  anatomy::swim(12,k,t,d,rgb(0x427994),rgb(0xc0e4e7));
 }
+#include "avian.h"
 #include "migrations.h"
 #include "zoo.h"
 #include "lives.h"

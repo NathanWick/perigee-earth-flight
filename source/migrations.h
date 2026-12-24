@@ -226,18 +226,24 @@ void creature(int t,float x,float y,float a,float scale,float phase,float speed,
 }
 }
 namespace migration {
-void wings(float x,float y,float z,float a,float k,float flap,int type,U signature){
+void wings(float x,float y,float z,float a,float k,float flap,int type,U signature,float phase=0){
  V p={x,y,z};
  float d=root(sq(x-X)+sq(y-Y)+sq(z-Z));
  if(!visible(p,2)||d>520)return;
  bool butterfly=type==23||type==11,parrot=type==22;
- k*=sm(520,310,d)*sm(290,135,h);
+ k*=sm(520,310,d)*sm(290,135,mn(h,ab(z-Z)));
  if(k<.002f)return;
  bonds::Capture record(signature,type,x,y,k,a);if(record.skip)return;
  if(!bonds::active&&d<(butterfly?21:130))seen|=1<<type;
  LocalRig tile;space(p,a,k,d);p=origin;
  bonds::band(p,pos(.44f,0,0),.14f*k,k,.54f);
  V c=rgb(type==10?0x432d23:type==11?0xff9632:coats[type-13]);
+if(const int look=avian::lookOf(type);look>=0){
+ origin=origin-axisZ*.21f;
+ avian::tilt(foldBody?0:1-resting);
+ avian::draw(look,type,d,k,signature,foldBody?0:1-resting,avian::beatAt(look,phase));
+ return;
+}
 #include "flight-plumage.h"
 }
 void currents(Habitat b){

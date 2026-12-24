@@ -33,6 +33,8 @@ struct Agent{
  float want[11];bool planned; // How much each mission matters right now.
  float courtUntil; // Beside a female, or facing another male for her.
  U carrion; // The body it is eating from.
+ bool aloft,perched; // On its path through the sky, or on its branch.
+ float rise,floor,spread,effort,flare,flushUntil; // Climb in m/s, ground below, how open and how busy its wings are.
  float rousedUntil,puddleUntil;double foeX,foeY;int cause; // Stands up to whoever harmed one of its own.
 };
 bool smellsFood[sizeof(lives::all)/sizeof(*lives::all)];
@@ -745,8 +747,8 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
    bearing=a+.18f*wrap(bearing-a);
   }else if(s.friends&&dist(s.flowX,s.flowY)>.8f)bearing=angleOf(s.flowY,s.flowX);
   bearing+=.12f*(bold-.5f);
-  float duration=(t==10?5.4f:6.4f)+.68f*random(o);
-  float speed=stroll*(t==10?1.96f:1.25f)*(.97f+.06f*bold);
+  float duration=6.4f+.68f*random(o);
+  float speed=stroll*1.25f*(.97f+.06f*bold);
   goal(Travel,o.x+cos1(bearing)*speed*duration,o.y+sin1(bearing)*speed*duration,speed,duration);
  }else if(o.action==Flee){
   o.look=o.yaw+(bold>.5f?1:-1)*1.38f;stop(Watch,.85f+bold);
@@ -1015,11 +1017,104 @@ float steer(Agent &o,int t,float k,float a,float z,bool close,Footpath steps){
  return o.yaw;
 }
 #include "away.h"
+// One bird on the wing. It steers along its path with the turns and climbs a
+// body can make, and settles where the path ends.
+void fly(Agent &o,int t,float k,float dt){
+ const auto &c=skyway::course;const auto &w=all[t].wings;
+ const bool flushed=T<o.flushUntil;
+ for(float left=mn(dt,.24f);left>.00001f;){
+  const float step=mn(left,.05f);left-=step;
+  const float alt=elevation(o.x,o.y)+o.loft;
+  double gx=c.x+.8f*c.vx,gy=c.y+.8f*c.vy;float gz=c.z+.8f*c.vz;
+  if(flushed){gx=o.x+30*o.dx;gy=o.y+30*o.dy;gz=skyway::surface(o.x,o.y)+mn(14,.6f*w.high);}
+  float dx=gx-o.x,dy=gy-o.y,d=dist(dx,dy);
+  const bool down=!c.up&&!flushed;float steep=0;
+  const float slow=mx(.7f,.55f*w.pace);
+  float want=flushed?1.25f*w.pace:down?mn(w.pace,1.6f*d+.4f):mx(slow,mn(1.6f*w.pace,dist(c.vx,c.vy)+.55f*(dist(c.x-o.x,c.y-o.y)-1)));
+  if(down)gz=c.homeZ+mn(mx(0,alt-c.homeZ),.38f*mx(0,d-.5f));
+  else{
+   // Look ahead for the hill, not only at the ground below. One that comes
+   // faster than it can climb makes it slow down and work harder.
+   const float over=flushed?6.f:mn(.5f*c.low,c.z-c.homeZ);
+   gz=mx(gz,skyway::surface(o.x,o.y)+over);
+   for(int i=1;i<=3;i++){
+    const float in=.7f*i,run=in*mx(3,o.speed),top=skyway::surface(o.x+run*cos1(o.yaw),o.y+run*sin1(o.yaw))+over;
+    gz=mx(gz,top);steep=mx(steep,(top-alt)/in);
+   }
+   if(steep>4)want=mn(want,mx(3,.45f*w.pace));
+  }
+  const float agile=mx(1.15f,13/mx(3,o.speed)),target=d>.02f?angleOf(dy,dx):o.yaw;
+  const float rate=limit(wrap(target-o.yaw)*2.2f,agile);
+  o.turn+=limit(rate-o.turn,5.5f*step*agile);
+  o.yaw=wrap(o.yaw+o.turn*step);
+  o.speed+=limit(want-o.speed,(down?9.f:5.5f)*step);
+  // The last wingbeats of a landing go straight to the perch.
+  const float close=down?sm(5,1.5f,d):0,pull=mn(1,o.speed*step/mx(.001f,d));
+  o.x+=(1-close)*o.speed*step*cos1(o.yaw)+close*dx*pull;
+  o.y+=(1-close)*o.speed*step*sin1(o.yaw)+close*dy*pull;
+  const float up=mx(skyway::climb(w)*(flushed?1.5f:1.2f),mn(16,1.3f*steep));
+  o.rise+=limit(mx(-1.7f*skyway::sink(w),mn(up,(gz-alt)*1.1f+(down||flushed?0:c.vz)))-o.rise,(flushed||steep>4?20.f:7.f)*step);
+  const float floor=elevation(o.x,o.y);
+  o.loft=mx(down?0:mn(.05f,o.loft+.02f),alt+o.rise*step-floor);o.floor=floor;
+  o.flare+=limit((down?sm(6,1.2f,dist(d,alt-c.homeZ)):0)-o.flare,3*step);
+  if(down&&d<.12f&&ab(alt-c.homeZ)<.15f){
+   o.aloft=false;o.perched=c.branch;o.x=c.homeX;o.y=c.homeY;
+   o.loft=c.branch?mx(0,c.homeZ-elevation(o.x,o.y)):0;
+   o.speed=o.rise=o.turn=0;o.action=Rest;o.desire=0;o.gx=o.x;o.gy=o.y;o.until=T+4+3*rand1(o.id+61);o.next=T+.5f;
+   break;
+  }
+  const float odd=TAU*rand1(o.id+4);
+  float effort=1;
+  if(w.style==lives::Wings::soar){
+   // Beats up from the trees, then holds its wings still, with a few beats
+   // now and then. Close to the ground there is no air to hang on.
+   effort=o.loft<22&&o.rise>.3f||flushed||o.flare>.3f?1:.8f*sm(.86f,.95f,sin1(T*.45f+odd));
+  }else if(o.flare<.3f&&!flushed){
+   effort=o.rise<-1.2f?.12f:w.style==lives::Wings::cloud?.5f+.5f*sm(-.5f,.1f,sin1(T*4.1f+odd)):
+    o.rise<1&&sin1(T*1.1f+odd)>.55f?.25f:1;
+  }
+  o.effort+=mn(1,5*step)*(effort-o.effort);
+  o.phase+=step*TAU*avian::rate(t)*(.45f+.55f*o.effort)*(1+.25f*mx(o.flare,sm(1,4,o.rise)));
+ }
+ if(o.phase>4096)o.phase-=TAU*600;
+}
+// Birds between two flights keep to their branch or walk about. Returns true
+// while the sky, or the perch, decides for them.
+bool airborne(Agent &o,int t,float k,float dt){
+ const auto &c=skyway::course;
+ if(!c.has)return false;
+ if(!o.aloft){
+  if(o.action==Flee&&T>=o.flushUntil){
+   // Up and away from whatever it was, and then back to its rounds.
+   const float a=angleOf(o.gy-o.y,o.gx-o.x);
+   o.dx=cos1(a);o.dy=sin1(a);o.flushUntil=T+4.5f+2*rand1(o.id+31);o.aloft=true;o.rise=2;
+  }else if(c.up&&!o.foodVisit&&!o.feeding&&o.action!=Drink&&o.action!=SeekWater&&o.shock<T){
+   o.aloft=true;o.rise=1;
+  }
+  if(o.aloft){o.perched=false;o.action=Travel;o.speed=mx(o.speed,1.2f);o.effort=1;o.panic=0;}
+ }
+ if(o.perched&&(!c.branch||T>o.until&&(hungry(o)||dry(o))&&c.homeZ-elevation(o.x,o.y)>0&&!params[134]))o.perched=false;
+ if(o.aloft)fly(o,t,k,dt);
+ else if(!o.perched)return false;
+ else{
+  o.x=c.homeX;o.y=c.homeY;o.loft=mx(0,c.homeZ-elevation(o.x,o.y));
+  if(o.action==Flee)o.action=Rest;
+  o.speed=0;o.turn=0;o.rise=0;o.phase+=dt;
+ }
+ const float glance=limit(.2f*sin1(T*.9f+o.id%97)+.2f*o.turn,.3f);
+ o.gaze+=mn(1,dt*6)*(glance-o.gaze);
+ o.gait+=mn(1,5*dt)*(float(o.aloft)-o.gait);
+ o.rest+=mn(1,2*dt)*(float(o.perched)-o.rest);o.eat+=mn(1,5*dt)*(0-o.eat);
+ o.stamina=sat(o.stamina+.13f*dt);
+ o.debt+=dt;if(o.debt>=1){away::unseenNeeds(o,t,o.debt);o.debt=0;}
+ o.stamp=T;
+ return true;
+}
 // How fast most of this animal moves about its own middle, in metres a second,
 // for the shared rule in notice.h. Measured on the drawn bodies: breathing and
 // looking about, the legs in a walk or a run, and the tip of a beating wing.
 float stir(const Agent &o,int t,float k){
- const float wing=flies(t)&&o.loft>.02f?k*(k<.35f?17:6):0;
+ const float wing=avian::lookOf(t)>=0?k*o.spread*(1.5f+4.4f*avian::rate(t)*o.effort):flies(t)&&o.loft>.02f?k*(k<.35f?17:6):0;
  return mx(mx(.3f*k,mn(2*o.speed,2+.6f*o.speed)),wing);
 }
 // May it finish this moment later? Whatever just happened to it comes first.
@@ -1072,8 +1167,13 @@ Agent &advance(Agent &o,U key,int t,Site home,float k,float x,float y,float yaw,
    if(r.rest<.6f&&height>.6f){
     o.loft=height;o.speed=k>.35f?3.3f:1.05f;
    }
+   if(const auto &c=skyway::course;c.has){
+    o.aloft=c.up;o.perched=!c.up&&c.branch;o.loft=height;o.floor=elevation(x,y);o.rise=c.vz;
+    o.speed=c.up?dist(c.vx,c.vy):0;o.spread=c.up;o.effort=c.up;o.action=c.up?Travel:Rest;o.until=T+3*rand1(key+61);
+   }
   }
   // Allow time for the full local neighbourhood to enter the index.
+ }else if(dt>.00001f&&airborne(o,t,k,dt)){
  }else if(dt>.00001f){
   if(o.shock>T){
    float kick=mn(dt,.06f)*(o.shock-T)*13/mx(.65f,k);
@@ -1204,18 +1304,22 @@ Agent &advance(Agent &o,U key,int t,Site home,float k,float x,float y,float yaw,
   o.eat+=mn(1,step*(nose?2.35f:5.8f))*(nose-o.eat);
   float glance=limit(o.turn*.065f+.152f*(1-o.gait)*sin1(T*1.35f+rand1(key)*TAU),.245f);
   o.gaze+=mn(1,step*6)*(glance-o.gaze);
-  if(wing||water)o.phase+=step*(.82f+.38f*o.gait);
+  if(wing&&avian::lookOf(t)>=0)o.phase+=o.loft>.02f?step*TAU*avian::rate(t):travel*2.18f/mx(.24f,k);
+  else if(wing||water)o.phase+=step*(.82f+.38f*o.gait);
   else o.phase+=mn(step*5.5f,travel*2.18f/mx(.24f,k));
   if(wing){
    // A routine's rest/forage blend shouldn't make an airborne bird
    // bob up and down. Hold a cruising height until landing.
-   float cruise=t==10?10.2f:k>.35f?3.25f:1.12f;
+   float cruise=k>.35f?3.25f:1.12f;
+   // Between two flights a bird hops to what is near and flutters to the rest.
+   if(skyway::course.has)cruise=o.loft<.02f&&d<1.7f?0:mn(cruise,.3f+.4f*d);
    float alt=o.action==SwimOut?cruise:walk?cruise*(.94f+.12f*rand1(key+19))+.08f*sin1(o.phase*.67f):0;
    if(o.action==Flee&&walk)alt=mx(alt,1.81f+1.85f*k);
    if((o.action==SeekWater||o.foodVisit)&&d<cruise)alt=mn(alt,d);
    if(!walk&&o.loft>.02f&&waterDepth(o.x,o.y)>.04f){alt=1.1f;o.until=T;o.next=T;}
-   o.loft+=limit(alt-o.loft,step*(t==10?5.9f:k>.35f?3.25f:1.55f));
+   o.loft+=limit(alt-o.loft,step*(k>.35f?3.25f:1.55f));
    if(o.loft<.001f)o.loft=0;
+   o.effort=1;o.rise=o.flare=0;
   }
  }
  // Wind and currents carry it as they carry everybody. In the air there is
@@ -1230,6 +1334,7 @@ Agent &advance(Agent &o,U key,int t,Site home,float k,float x,float y,float yaw,
   o.airZ=mx(0,o.airZ+age*o.airV);
   if(o.airZ<=0)o.airV=0;
  }
+ if(skyway::course.has&&!fresh)o.spread+=limit(float(o.aloft||!o.perched&&o.loft>.03f)-o.spread,5*mx(0,dt));
  report(o,home.id,t,k);
  return o;
 }
