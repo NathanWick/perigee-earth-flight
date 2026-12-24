@@ -190,8 +190,9 @@ globalThis.shockwave=(()=>{
  // The same for smoke that keeps its place in the sky: metres that it moved in
  // the last dt seconds, and the part of it that was torn away in them. `own`
  // is the wave of the burst that made this smoke. `late` looks that many
- // seconds back, for steps finer than a frame.
- function sweep(x,y,h,dt,own=0,late=0){
+ // seconds back, for steps finer than a frame. `heed` says how much of a wave
+ // this smoke gives way to, 0 to 1.
+ function sweep(x,y,h,dt,own=0,late=0,heed=null){
   let e=0,n=0,left=1
   if(globalThis.eventWatch?.held?.('strikes'))return [0,0,0]
   for(const w of everything()){
@@ -199,8 +200,8 @@ globalThis.shockwave=(()=>{
    const d=range(w,x,y,h),t=w.age-d/speed-late*w.rate,last=drifts(w.r,d)
    if(!(t>0)||t-dt*w.rate>8*last)continue
    // The tearing is done while the wind is hard, the drifting takes longer.
-   const wind=peak(w.r,d),from=Math.max(0,t-dt*w.rate),part=s=>Math.exp(-from/s)-Math.exp(-t/s),share=part(last),far=.6*wind*last*share/Math.max(1,d)
-   e+=(x-w.x)*far;n+=(y-w.y)*far;left*=(1-shreds(wind))**part(2*push(w.r,d))
+   const wind=peak(w.r,d),from=Math.max(0,t-dt*w.rate),part=s=>Math.exp(-from/s)-Math.exp(-t/s),share=part(last),yields=heed?heed(w):1,far=yields*.6*wind*last*share/Math.max(1,d)
+   e+=(x-w.x)*far;n+=(y-w.y)*far;left*=(1-shreds(wind))**(yields*part(2*push(w.r,d)))
   }
   return [e,n,1-left]
  }
@@ -214,5 +215,5 @@ globalThis.shockwave=(()=>{
   }
   return out.sort((a,b)=>b[0]-a[0]).slice(0,most).map(e=>e[1])
  }
- return {add,step,clear,crossed,carried,sweep,born,take,near,due,rings,bends,peak,push,reach,speed,linger,get active(){return waves.length>0},get waves(){return waves},get echoes(){return echoes}}
+ return {add,step,clear,crossed,carried,sweep,born,take,near,due,rings,bends,peak,shreds,push,reach,speed,linger,get active(){return waves.length>0},get waves(){return waves},get echoes(){return echoes}}
 })()

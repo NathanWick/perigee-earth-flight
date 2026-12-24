@@ -180,19 +180,22 @@ struct Nod{
 };
 #include "titan-steel.h"
 #include "titan-body.h"
+// How far a Titan can be seen from this height. sightAt in giants.js agrees.
+float titanSight(){return mix(12000,18000,sm(100,1600,h));}
+float titanHaze(float d){const float far=titanSight();return sm(.7f*far,.985f*far,d);}
 void colossus(float *q,int id){
  float t=q[6],hit=sm(.7f,0,q[7]),death=q[8];
  float sink=sm(0,5.3f,death)*1130;
  k=q[3];age=T;float x=q[0],y=q[1],z=q[2],d=root(sq(x-X)+sq(y-Y));
  low=d>1180*k||params[144]==2;
  farRig=d>4200*k&&!params[254];
- if(d>12000||death>=6.7f||!visible({x,y,z+450*k},1850*k))return;
+ if(d>titanSight()||death>=6.7f||!visible({x,y,z+450*k},1850*k))return;
  space({x,y,z-sink*k},q[4],k,d);
  plainX=axisX;plainY=axisY;plainZ=axisZ;ground=origin;
  // The surface shader adds the air in front of a guardian by height, and
  // the mist it arrives from. Other views fade its colors here instead.
  bool shaded=gpu&&h<3600;
- fade=shaded?0:sat(fog(d)*.42f+sm(8300,12000,d)*.97f+(1-sm(0,1,q[12]))*.985f);
+ fade=shaded?0:sat(fog(d)*.42f+titanHaze(d)*.97f+(1-sm(0,1,q[12]))*.985f);
  const float veil=fade;
  float bob=q[10],lean=q[11];
  bool rock=q[5]==0,metal=q[5]==2,bell=q[5]==3;
@@ -228,12 +231,12 @@ void fallen(float *q,int id){
  V mid=at+(V{2*(x*z+w*y),2*(y*z-w*x),1-2*(x*x+y*y)})*(560*k);
  const float d=root(sq(mid.x-X)+sq(mid.y-Y));
  low=d>1180*k||params[144]==2;farRig=d>4200*k&&!params[254];
- if(d>12000||!visible(mid,900*k))return;
+ if(d>titanSight()||!visible(mid,900*k))return;
  space(at,0,k,d);
  axisX=V{1-2*(y*y+z*z),2*(x*y+w*z),2*(x*z-w*y)}*k;
  axisY=V{2*(x*y-w*z),1-2*(x*x+z*z),2*(y*z+w*x)}*k;
  axisZ=V{2*(x*z+w*y),2*(y*z-w*x),1-2*(x*x+y*y)}*k;
- fade=gpu&&h<3600?0:sat(fog(d)*.42f+sm(8300,12000,d)*.97f);
+ fade=gpu&&h<3600?0:sat(fog(d)*.42f+titanHaze(d)*.97f);
  start[id]=count;
  memset(afterPart[id],0,sizeof afterPart[id]);
  if(id<boned)memset(bones[id],0,sizeof bones[id]);
