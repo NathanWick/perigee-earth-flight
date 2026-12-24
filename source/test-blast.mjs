@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
 import {m} from './earth-fixture.mjs'
 const js=name=>read('public/'+name+'.js','utf8')
-Function(js('blast'))();Function(js('blast-audio'))()
+Function(js('shockwave'))();Function(js('blast'))();Function(js('blast-audio'))()
 const radii={2:[350,650,1100,1800,2750],1:[45,75,110,165,220]}
 const at=(kind,power,time)=>blastModel.shape({kind,power,time,r:radii[kind][power-1]})
 for(const kind of [1,2])for(let power=1;power<=5;power++){
@@ -77,8 +77,26 @@ console.log('Fireball, double pulse, climb and fade passed')
  const old=cloud(0,{time:20}),young=cloud(1500,{time:-1});run([old,young],25);assert(old.sway.x>0&&young.sway.z>old.sway.z,'the later one is drawn up through the older')
  const far=run([cloud(0),cloud(40000)],30);assert(!far[0].mates.length&&Math.hypot(far[0].sway?.x||0,far[0].sway?.z||0)<1e-9)
  const mixed=run([cloud(0),{kind:1,power:5,r:220,x:1800,y:300,z:40,time:0}],40);assert(mixed[1].sway.x<mixed[0].sway.x*-1,'the small one gives way more')
- const many=run(Array.from({length:12},(_,i)=>cloud(700*i,{y:300*(i%4),time:-i*.7})),50,.25);assert(many.every(q=>q.mates.length<=3&&Object.values(q.sway).every(Number.isFinite)))
- const [blown]=run([cloud(0)],10,1/30,(x,y,h,dt)=>[5*dt,0]);assert(Math.abs(blown.sway.x-50)<1,'a front shoves a single cloud')
+ const many=run(Array.from({length:12},(_,i)=>cloud(700*i,{y:300*(i%4),time:-i*.7})),50,.25);assert(many.every(q=>q.mates.length<=3&&Object.values(q.sway).flat().every(Number.isFinite)))
+ const blown=time=>run([cloud(0,{time})],10,1/30,(x,y,h,dt)=>[5*dt,0])[0].sway
+ assert(Math.abs(blown(40).x-50)<1,'a front shoves a single cloud');assert(blown(0).x>2&&blown(0).x<15&&Math.abs(blown(0).low[0]-50)<1,'one that still boils stands up to it: '+blown(0).x)
+ // Another blast beside an older cloud: the wind cuts the stem and drives the
+ // dust, moves the cap least, and leaves less smoke the closer it is.
+ const gust=(x,age=30,dt=1/30)=>{
+  shockwave.clear();const q=cloud(0,{time:age});blastModel.survey(q,{terrainLevel:()=>0,waterDepth:()=>0});q.sway=undefined
+  shockwave.add({x,y:0,r:1100,burst:400});const actor={body:0}
+  for(let t=0;t<30-1e-6;t+=dt){shockwave.step(actor,dt);q.time+=dt;blastModel.mingle([q],dt,shockwave.sweep)}
+  blastModel.flow(q);shockwave.clear();return q
+ }
+ const hit=gust(-3000),s=hit.sway,off=gust(-9000),[a0,,b0]=blastModel.bow(hit),mid=.25*a0+.5*b0+.25*s.x
+ assert(s.low[0]>150&&s.low[0]>s.mid[0]&&s.mid[0]>s.x&&s.x>10,'blown away, the foot most: '+[s.low[0],s.mid[0],s.x])
+ assert(Math.abs(mid-s.mid[0])<1e-6,'the axis passes through all three')
+ assert(s.torn[0]>.4&&s.torn[0]>s.torn[1]&&s.torn[1]>s.torn[2]&&s.torn[2]>.03&&s.torn[0]<.95,'and torn: '+s.torn)
+ assert(off.sway.torn[0]<.45*s.torn[0]&&off.sway.low[0]<.5*s.low[0],'less from farther away: '+off.sway.torn)
+ const fresh=gust(-3000,1).sway.torn;assert(fresh[0]<.7*s.torn[0]&&fresh[1]<.7*s.torn[1],'a young cloud boils on: '+fresh+' and '+s.torn)
+ const rough=gust(-3000,30,1/6).sway;assert(Math.abs(rough.low[0]-s.low[0])<.03*s.low[0]&&Math.abs(rough.torn[0]-s.torn[0])<.03,'the same at any frame rate')
+ const half=blastModel.cells&&hit.land.rim.length/2;assert(hit.land.rim[0]>hit.land.rim[half]+200,'its dust runs before the wind: '+[hit.land.rim[0],hit.land.rim[half]])
+ assert.deepEqual(blastModel.bow(cloud(0)),[0,0,0,0]);assert.deepEqual(blastModel.drawn(cloud(0)),[0,0,0])
  // Their dust stops where it meets and piles up there.
  const flat={terrainLevel:()=>0,waterDepth:()=>0},pair=[cloud(0),cloud(3000)],one=cloud(0)
  for(const q of [...pair,one])blastModel.survey(q,flat);run(pair,30);one.time=30
