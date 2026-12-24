@@ -1410,10 +1410,13 @@ Sample& fetch(int level,int i,int j,float step,bool paint){
   // Without overhead pages the vertices carry the measured crowns alone.
   float spread=gpu?410:mx(410,h),near=gpu?1:mx(1,1.4f*detailTop/2060);
   float local=sm(spread,spread*(270.f/410),radius)*sm(2060*near,1220*near,h),fine=sm(8,1,step);
-  bool edited=local>0&&(v.trees!=grove::treeStamp||v.prints!=tracks::serial||
+  bool edited=local>0&&(!grove::elsewhere(v.trees,[&](const grove::Spot &a){
+       return mx(ab(x-a.x),ab(y-a.y))>38+a.r;
+      })||v.prints!=tracks::serial||
       !bedCache::allLocal(v.edit,[&](bedCache::Stroke a){
        return mx(ab(x-a.x),ab(y-a.y))>30+a.r;
       }));
+  if(local>0&&!edited){v.trees=grove::treeStamp;v.edit=revision;}
   // A fully submerged vertex has zero ground contribution. Retain the
   // original canopy key so exposed ground is repainted on drawdown.
   bool opaque=v.water.depth>=4.5f;
@@ -1941,6 +1944,7 @@ void oval(V a,V size,V col,int n=7){
  }
 }
 #include "figure.h"
+#include "toolkit.h"
 // An overhead block is never the floor for a hoof or a shadow. Resolve
 // against the body's own support plane and cap leg reach at discontinuities.
 float supportAt(float x,float y,float z,float reach){
@@ -3334,7 +3338,7 @@ void explorers(){
     V p=pos(.2f,-.25f,1.39f);rod(p-aim*.27f,p+aim*1.23f,.062f,.033f,boot,7);
     rod(p+axisZ*.11f,p+axisZ*.11f+aim*.4f,.055f,.062f,suit,6);
    }else if(tool<3){
-    V p=hand+axisZ*(.72f-.51f*swingTool)+axisX*(.2f+.62f*swingTool);
+    V p=hand+axisZ*(.72f-.51f*swingTool)+axisX*(.2f+.62f*swingTool)+axisY*(tool==1?.44f*swingTool-.12f:0);
     rod(hand,p,.032f,.025f,tool==1?rgb(0x7d5136):suit,6);
     if(tool==1)rod(p,p+axisX*.22f,.056f,.12f,blue);
    }
@@ -3941,7 +3945,7 @@ API(herdEnd) int herdEnd(){return afterPets;}
 API(reused) int reused(){return savedPart;}
 API(stillEnd) int stillEnd(){return staticEnd;}
 API(prepareFrame) int prepareFrame(int width,int height,int hardware,int hullCount){
- dynamicBase=0;vertexLimit=CAP;bodyChip::begin();hiding::seat.on=false;
+ dynamicBase=0;vertexLimit=CAP;bodyChip::begin();toolkit::begin();hiding::seat.on=false;
  interaction::recording=true;
  interaction::used=0;
  W=width;H=height;gpu=hardware;nHull=hullCount;count=0;seen=0;grove::inFront=grove::Nothing;

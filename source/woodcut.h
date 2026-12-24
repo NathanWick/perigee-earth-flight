@@ -86,7 +86,7 @@ API(notch) float notch(float x,float y,float dir,float strength){
   m->depth[j]=mn(.92f,m->depth[j]+.92f*bite);
   if(dot>.962f)score=mx(score,m->depth[j]/.92f);
  }
- stored=false;++treeStamp;return score;
+ touch(x,y);return score;
 }
 // A blade removes a wedge. The profile is the maximum of all the
 // wedges at this angle. A new strike cannot put wood back into a cut.

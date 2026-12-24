@@ -100,7 +100,10 @@ V streak(float u,float phase){
 U scar(float x,float y){return seed(fl(x),fl(y))|1;}
 API(stripLeaves) void stripLeaves(float x,float y){
  U id=scar(x,y);
- if(stripped[id%2048]!=id){stripped[id%2048]=id;stored=false;revision++;}
+ if(stripped[id%2048]==id)return;
+ // Name the tree. A change of the world without a place makes every kept
+ // sample of the ground stale, out to the horizon, all in one frame.
+ stripped[id%2048]=id;grove::touch(x,y);
 }
 // How far the haboob has turned from dust into cloud, from 0 to 1.
 float lifted=0;

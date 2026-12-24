@@ -64,7 +64,7 @@ void bengaltigerStripes(const Beast &b,const Sleeve &s,U id,V ink,bool cub){
   bengaltigerStripe(b,s,u0,u1,PI*.5f-j*g0,PI*.5f-j*g1,w,ink,bow,blunt,seed);
  };
  const int count=b.near?14:12;
- for(int i=0;i<count;i++)for(int j=-1;j<=1;j+=2){
+ for(int i=0;i<count;i+=crowdLOD>1?2:1)for(int j=-1;j<=1;j+=2){
   const U h=hash(id*131+i*29+j*7+11);const float r1=rand1(h),r2=rand1(h+3),r3=rand1(h+5);
   const float base=.050f+.066f*i+.010f*(rand1(hash(id+i))-.5f);
   // Close and bold on the loins, few and short over the shoulder.
@@ -81,7 +81,7 @@ void bengaltigerStripes(const Beast &b,const Sleeve &s,U id,V ink,bool cub){
   if(kind==0||b.far){
    // A pair that closes at both ends round a strip of orange.
    const float to=1.75f+.35f*r1;
-   if(b.far)lay(j,base,base+lean,from,to,w*1.35f,0,from==0,r1);
+   if(b.far)lay(j,base,base+lean,from,to,w*(crowdLOD>1?1.9f:1.35f),0,from==0,r1);
    else{lay(j,base,base+lean,from,to,w*.68f,.0125f,from==0,r1);lay(j,base,base+lean,from+.10f,to-.05f,w*.62f,-.0125f,0,r2);}
   }else if(kind==1){
    // One that forks low on the flank.

@@ -6002,6 +6002,7 @@ const fieldcraft=(()=>{
   if(!online)depth=tally(tree.key,part,depth)
   const fall=depth>=.9999
   globalThis.instruments?.hit([tree.x,tree.y,c[21]+contact],10,tree.bark)
+  {const [a,b,h]=tree.point||[tree.x-Math.cos(dir)*tree.r,tree.y-Math.sin(dir)*tree.r,m.terrainLevel(tree.x,tree.y)+contact];m.woodChips?.(a,b,h,dir,tree.h,tree.lo,tree.hi)}
   if(!online){tree.depth=depth;tree.hits=Math.round(depth*tree.need)}
   if(audio&&!online)trailSound(fall?'crack':'chop',1-.02*tree.hits)
   if(fall||online){

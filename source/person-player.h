@@ -1,7 +1,7 @@
 // The player and their friends. The suit rig in camp.h works out where the
 // joints are for every way to walk, swim, ride, climb and fly. It hands them
 // over one limb at a time, and finish() puts a person on them.
-int flightFrom=-1;V flightBody;   // the arms and tools that lean into flight
+int flightFrom=-1,flightPose=0;V flightBody;   // the arms and tools that lean into flight
 int leanSkip[2];                  // the person, who leans already
 struct Lean {
  V r0=norm(V{right.x,right.y,0}),f0={-r0.y,r0.x,0},r,f,u,origin;
