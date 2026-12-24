@@ -79,13 +79,11 @@ API(solidBox) void addBox(double x,double y,float z,float h,float sn,float cs,fl
 }
 
 // Each kind only lists its shapes near a point. `see` returns true to stop.
-template<class F> bool trunks(double x,double y,float w,F see){
+template<class F> bool standing(double x,double y,float w,F see){
  auto tree=[&](Fir t,U id){
   const float d2=sq(x-t.x)+sq(y-t.y);
   if(d2>=sq(.065f*t.h+w)||grove::gone(t.x,t.y)||woodland::blocked(t))return false;
-  const float z=terrainZ(t.x,t.y);
-  const auto g=woodland::bole(t,id,z);
-  return see(post(t.x+g.x,t.y+g.y,z,t.h,g.r));
+  return see(t,id,terrainZ(t.x,t.y));
  };
  if(ab(x)<95&&ab(y)<95){
   int id=0;
@@ -98,6 +96,12 @@ template<class F> bool trunks(double x,double y,float w,F see){
  }
  if(woodland::visit(x,y,w+.7f,[&](Fir t,U id){return tree(t,id);}))return true;
  return false;
+}
+template<class F> bool trunks(double x,double y,float w,F see){
+ return standing(x,y,w,[&](Fir t,U id,float z){
+  const auto g=woodland::bole(t,id,z);
+  return see(post(t.x+g.x,t.y+g.y,z,t.h,g.r));
+ });
 }
 template<class F> bool stumps(double x,double y,float w,F see){
  if(grove::total)for(int i=fl(x-w-.6f);i<=fl(x+w+.6f);i++)for(int j=fl(y-w-.6f);j<=fl(y+w+.6f);j++){
@@ -193,5 +197,82 @@ API(solidSlide) void slide(double x,double y,float z,float tall,float stride,flo
   a+=u;b+=v;
  }
  params[120]=a;params[121]=b;
+}
+// How deep a body stands in leaves, from 0 to 1. Leaves never stop anybody, they
+// hold them back. Every bush counts, wild, in a bed or by a house in the city.
+API(softAt) float softAt(double x,double y,float z){
+ float most=0;
+ auto leaves=[&](float a,float b,float r,float top){
+  const float d=root(sq(a-x)+sq(b-y));
+  if(d<r)most=mx(most,sat((r-d)/(.6f*r))*sm(.2f,.8f,top-z));
+ };
+ for(int layer=0;layer<2;layer++){
+  const int step=layer?9:3;
+  for(int j=fl((y-1.2f)/step);j<=fl((y+1.2f)/step);j++)for(int i=fl((x-1.2f)/step);i<=fl((x+1.2f)/step);i++){
+   woodland::Patch p;
+   if(woodland::patchAt(i,j,layer,p,1.2f,x,y,false)&&!p.rock)leaves(p.x,p.y,.71f*p.size,terrainZ(p.x,p.y)+1.05f*p.size);
+  }
+ }
+ woodland::gardenNear(x,y,1.2f,[&](const garden::Plant &t){leaves(t.p.x,t.p.y,.86f*t.r,t.p.z+.77f*t.r);});
+ const int c=metro::inside(x,y)?metro::cellAt(x,y):-1;
+ if(c>=0){
+  auto &q=metro::scene(c%metro::columns,c/metro::columns);
+  for(int k=0;k<q.things;k++){
+   auto &t=q.list[k];
+   if(!kinds::street[t.what].soft||t.state>=0||!t.count||ab(t.x-x)>1||ab(t.y-y)>1)continue;
+   const auto &p=q.items[t.first];
+   leaves(p.x,p.y,mx(p.hx,p.hy)+.1f,p.z+p.hz);
+  }
+ }
+ return most;
+}
+// How far a straight line gets before something that stays put stops it: a
+// trunk, stump, boulder, post or any wall, roof and street thing. Below zero it
+// gets all the way. The page adds the ground, and whoever can be hurt.
+API(solidRay) float ray(double x,double y,double z,float u,float v,float w,float len){
+ float best=len;bool found=false;
+ const float flat=u*u+v*v;
+ // An upright post, by the circle its line of sight crosses.
+ auto meet=[&](const Shape &s){
+  const float a=s.x-x,b=s.y-y,t=flat>1e-6f?(a*u+b*v)/flat:0,side=sq(a-u*t)+sq(b-v*t);
+  if(side>=s.r*s.r)return false;
+  const float half=flat>1e-6f?root((s.r*s.r-side)/flat):0;
+  float from=t-half,to=flat>1e-6f?t+half:len;
+  const float low=s.z-z,high=low+s.dz;
+  if(ab(w)<1e-6f){if(low>0||high<0)return false;}
+  else{from=mx(from,mn(low/w,high/w));to=mn(to,mx(low/w,high/w));}
+  if(to<=0||from>=to)return false;
+  from=mx(0,from);
+  if(from<best){best=from;found=true;}
+  return false;
+ };
+ // Eight metres at a time, nearest first, so that a wall ends the search.
+ for(float start=0;start<best;start+=8){
+  const float go=mn(8,len-start),mid=start+go*.5f;
+  const double a=x+u*mid,b=y+v*mid;
+  const float c=z+w*mid,w1=go*.5f+.7f;
+  standing(a,b,w1,[&](Fir t,U id,float foot){
+   const float p=t.x-x,q=t.y-y,d=flat>1e-6f?mx(0,mn(len,(p*u+q*v)/flat)):0,h=z+w*d-foot;
+   if(h<-.5f||h>t.h)return false;
+   const auto g=trunkAt(t.x,t.y,t.h,id,treeKind(t.x,t.y,t.h,id,foot),mx(0,h));
+   return meet(post(t.x+g.x,t.y+g.y,foot,t.h,g.r));
+  });
+  stumps(a,b,w1,meet);
+  hollows::lodes(a,b,w1,meet);
+  roadside::posts(a,b,w1,[&](float p,float q,float foot,float h,float r,bool,int){return meet(post(p,q,foot,h,r));});
+  if(c-terrainZ(a,b)<6)for(float t=start+1;t<start+go;t+=2)
+   woodland::stones(x+u*t,y+v*t,1.1f,[&](double p,double q,float foot,float h,float r){meet(post(p,q,foot,h*.8f,r*.8f));});
+  // City trees too far off to be planted.
+  const metro::Sprout *far;
+  const int n=metro::distant(fl((a-metro::west)/metro::pitchX),fl((b-metro::south)/metro::pitchY),far);
+  for(int k=0;k<n;k++)if(!grove::gone(far[k].x,far[k].y))meet(post(far[k].x,far[k].y,metro::ground,far[k].h,far[k].h*.02f));
+  if(frameAt(a,b)||frameAt(x+u*start,y+v*start)||frameAt(x+u*(start+go),y+v*(start+go)))
+   for(float t=mx(.05f,start);t<mn(best,start+go);t+=.1f){
+    const float p=x+u*t,q=y+v*t,r=z+w*t;
+    if(!commons::solid(p,q,r)&&!framewood::solid(p,q,r))continue;
+    best=t;found=true;
+   }
+ }
+ return found?best:-1;
 }
 }

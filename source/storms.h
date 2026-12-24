@@ -20,7 +20,7 @@ V funnelWind(float x,float y,float h){
 struct Shock{float x,y,burst,r,age;};
 struct {float count;Shock wave[8];} shocks;
 API(shockData) float* shockData(){return &shocks.count;}
-bool blowing(){return params[134]==6||shocks.count>0;}
+bool blowing(){return params[134]==5||params[134]==6||shocks.count>0;}
 constexpr float soundSpeed=343;
 float shockPeak(float r,float d){float k=mx(.5f,d/r);return mx(0,mn(110,250/(k*root(root(k))))-2);}
 float shockPush(float r,float d){return mn(3.5f,.35f+.0011f*r+.00012f*d);}
@@ -39,9 +39,15 @@ V shockWind(float x,float y,float h){
  }
  return sum;
 }
-V gust(float x,float y,float h){
- V air=funnelWind(x,y,h);
- return shocks.count>0?air+shockWind(x,y,h):air;
+// The front of a haboob. The gust runs a little ahead of the dust and blows
+// over in seconds. A steady wind follows until the storm lifts.
+V frontWind(float x,float y,float h){
+ if(params[134]!=5||h>400)return {};
+ const float sn=sin1(params[138]),cs=cos1(params[138]);
+ const float ahead=params[135]-(x-params[136])*sn-(y-params[137])*cs;
+ if(ahead>45||ahead<-650)return {};
+ const float blow=(7+15*force())*sm(45,0,ahead)*(.3f+.7f*sm(-24,-2,ahead))*sm(-650,-130,ahead)*sm(400,150,h);
+ return V{-sn,-cs,0}*(blow*(1+.18f*sin1(1.7f*now()+x*.05f)*sin1(.63f*now()+y*.04f)));
 }
 // How far a tree or stem leans at a place, in radians, and which way. It is
 // thrown over with the front, springs back past upright and settles. After a
@@ -71,10 +77,6 @@ bool swaying(){
   if(t>0&&t<14&&shockPeak(w.r,d)>3)return true;
  }
  return false;
-}
-V flow;
-API(windAt) V* windAt(float x,float y,float height){
- flow=gust(x,y,height);return &flow;
 }
 // Loss of foliage is local to this storm session. Whole-tree falls
 // go through the ordinary persistent timber journal.
@@ -225,6 +227,94 @@ void landing(const Shell &s,bool hail,V color){
   params[142]++;
  }
 }
+// The graphics card can place every drop by itself (public/rain-chip.js). It
+// repeats the sums of falling, landing and impact below, and only lacks what
+// stands under each drop. That comes as two pictures of the ground and roofs
+// about the eye, whose pixels hold heights. A pixel keeps its place in the
+// world, so walking replaces a thin strip and the rest stays.
+constexpr float unseen=-1e6f;
+int least(int a,int b){return a<b?a:b;}
+int most(int a,int b){return a>b?a:b;}
+template<int N,int R> struct RoofMap{
+ float metre;
+ float z[N*N];
+ int east[N*N],north[N*N];
+ short dx[N*N],dy[N*N];
+ int places,next,round,hurry,cx,cy,first,last;
+ U seen;
+ bool ready;
+ // Nearest places first.
+ void prepare(){
+  static int from[R*R+2];
+  for(int &v:from)v=0;
+  for(int b=-R;b<=R;b++)for(int a=-R;a<=R;a++)if(a*a+b*b<=R*R)from[a*a+b*b+1]++;
+  for(int i=0;i<=R*R;i++)from[i+1]+=from[i];
+  for(int b=-R;b<=R;b++)for(int a=-R;a<=R;a++)if(a*a+b*b<=R*R){int i=from[a*a+b*b]++;dx[i]=a;dy[i]=b;places++;}
+  for(int i=0;i<N*N;i++){z[i]=unseen;east[i]=2147483647;}
+  ready=true;cx=1<<30;
+ }
+ void measure(int i){
+  int a=cx+dx[i],b=cy+dy[i],row=b&(N-1);
+  z[row*N+(a&(N-1))]=elevation((a+.5f)*metre,(b+.5f)*metre);
+  first=least(first,row);last=most(last,row);
+ }
+ void update(float size,int budget,int idle){
+  metre=size;first=N;last=-1;
+  if(!ready)prepare();
+  int a=fl(X/metre),b=fl(Y/metre);
+  if(a!=cx||b!=cy){
+   cx=a;cy=b;next=places;
+   for(int i=places;i--;){
+    int e=cx+dx[i],n=cy+dy[i],k=(n&(N-1))*N+(e&(N-1));
+    if(east[k]!=e||north[k]!=n){
+     east[k]=e;north[k]=n;z[k]=unseen;
+     first=least(first,n&(N-1));last=most(last,n&(N-1));
+    }
+    if(z[k]==unseen)next=i;
+   }
+  }
+  for(;next<places&&budget>0;next++){
+   int e=cx+dx[next],n=cy+dy[next];
+   if(z[(n&(N-1))*N+(e&(N-1))]==unseen){measure(next);budget--;}
+  }
+  // An edit is caught within half a second. Quiet ground is looked at again
+  // now and then, for whatever moves without an edit.
+  if(seen!=revision){seen=revision;hurry=places;}
+  int again=least(budget,hurry>0?most(idle,places/24):idle);
+  hurry-=again;
+  while(again-->0){if(++round>=places)round=0;measure(round);}
+ }
+};
+RoofMap<128,46> nearRoofs;
+RoofMap<256,100> farRoofs;
+struct RainView{
+ float on,kind,wet,force,time;
+ float ground,approach,gust,day,share,fov,east,eyeZ,low;
+ V haze;float tail[2];
+ float box[9];          // the eye's place in the box of each shell
+ float nearAt[4],farAt[4]; // pixel under the eye, and how far into it
+ float rows[4];         // rows of each picture that changed
+};
+RainView rainView;
+bool chip;
+API(rainChip) void rainChip(int on){chip=on;rainView.on=0;}
+API(rainChipView) RainView* rainChipView(){return &rainView;}
+API(roofMap) float* roofMap(int far){return far?farRoofs.z:nearRoofs.z;}
+template<class Map> void under(const Map &r,int n,float *at,float *rows){
+ at[0]=r.cx&(n-1);at[1]=r.cy&(n-1);at[2]=X-r.cx*r.metre;at[3]=Y-r.cy*r.metre;
+ rows[0]=r.first;rows[1]=r.last;
+}
+void describeRain(int kind,float approach,float gust){
+ nearRoofs.update(.25f,500,24);
+ farRoofs.update(1,900,40);
+ RainView &v=rainView;
+ v={1,float(kind),wet,force(),now(),params[21]-Z,approach,gust,params[170]?grove::daylight:-1,params[144]==2?.45f:1,fov,chartEast,Z,-h,haze,{cameraTail.x,cameraTail.y}};
+ for(int i=0;i<3;i++){
+  const Shell &s=shells[i];
+  v.box[3*i]=X-s.side*fl(X/s.side);v.box[3*i+1]=Y-s.side*fl(Y/s.side);v.box[3*i+2]=Z-s.tall*fl(Z/s.tall);
+ }
+ under(nearRoofs,128,v.nearAt,v.rows);under(farRoofs,256,v.farAt,v.rows+2);
+}
 void rain(){
  params[141]=params[142]=0;
  if(h>480||wet<.025f)return;
@@ -235,6 +325,7 @@ void rain(){
  bool flakes=!hail&&!yellow&&!planet::id&&climate::enabled&&climate::at(Y,Z,.65f).temperature<=0;
  float approach=params[16]==2?sm(165,15,params[22]):0;
  float f=force(),t=now(),gust=(.65f+f*5.7f)*(.95f+.27f*sin1(1.7f*t));
+ if(chip&&gpu){describeRain(yellow?3:hail?2:flakes?1:0,approach,gust);return;}
  const V tone=yellow?rgb(0xffe730):hail?rgb(0xe5f9ff):rgb(0xacbbd1);
  for(const Shell &s:shells){
   const bool close=!s.from;

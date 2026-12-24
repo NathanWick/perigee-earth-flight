@@ -1,0 +1,590 @@
+// The narrator of a game: an invisible actor with a mind but no body. It lays
+// out the pieces before play begins, keeps enough of them within reach while
+// the game runs, and can lay them out again. What it does is data:
+//  setup  {start:[rows],rack:[rows]}   layouts. `start` runs by itself
+//  keep   [{animal or kind,count,…}]   how many there should always be
+//  field  {width,ahead,behind} or {radius}   how far the game reaches
+//  controls {side:true,…}   what the player can do meanwhile (games.js)
+// It has no idea what anything is worth.
+const createNarrator=(plan,cast)=>{
+ const LOOK=.5,{you,world,roll,between,refuse,tell,fact,frame}=cast
+ const self={id:-2,kind:'narrator',tags:['narrator'],def:{name:'Narrator',solid:false},team:'',by:'narrator',p:[0,0,0],v:[0,0,0],held:[],holder:null,gone:false,guest:true}
+ const laid=new Map(),ready=new Map(),aims=(plan.keep||[]).map(row=>({row,list:[],due:[]}))
+ let value=n=>n,all=()=>true,look=0
+ const amount=row=>Math.max(0,Math.min(row.most??40,40,Math.round(value(row.count??1))||0))
+ // Both sorts of thing answer the same three questions.
+ const actor=a=>({here:()=>!a.gone,at:()=>a.p,leave(){if(!a.gone)cast.dismiss(a)}})
+ const beast=h=>({here:()=>!!world.animals.look(h)?.alive,at:()=>world.animals.look(h)?.p||frame.o,leave:()=>world.animals.leave(h)})
+ const middle=(row,usual)=>row.near==='player'?you.p:cast.places.get(row.near)||usual
+ // A triangle of balls, or ranks and files, as steps right and ahead.
+ function pattern(row){
+  const gap=row.gap??1,out=[]
+  if(row.rack)for(let r=0;r<row.rack;r++)for(let i=0;i<=r;i++)out.push([(i-r/2)*gap,r*gap*.866])
+  else if(row.grid)for(let r=0;r<row.grid[1];r++)for(let i=0;i<row.grid[0];i++)out.push([(i-(row.grid[0]-1)/2)*gap,r*gap,r*(row.rise||0)])
+  return out
+ }
+ function announce(what,more){tell('placed',fact(self,what,{by:'narrator',...more}))}
+ // Somewhere in the ring where this animal can live. Each try looks a little
+ // farther out, so a lake or a town does not leave the game empty.
+ function animal(row,centre,turn,again){
+  if(!world.animals?.able())return null
+  for(let i=0;i<14;i++){
+   const a=i<4&&turn!==undefined?turn+(roll()-.5)*.6:Math.PI*2*roll(),d=between(row.ring||[60,180])*(1+i*.06)
+   const x=centre[0]+d*Math.cos(a),y=centre[1]+d*Math.sin(a)
+   if(again&&row.hidden!==false&&world.seen?.(x,y))continue
+   const h=world.animals.put(row.animal,q=>all(row.when,q),x,y,roll)
+   if(!h)continue
+   announce(null,{what:['animal',row.animal],other:row.animal,...h.traits,at:[x,y,centre[2]],again})
+   return beast(h)
+  }
+  return null
+ }
+ function piece(row,p,home,lift){
+  if(cast.full())return refuse('crowded'),null
+  const way=[2*roll()-1,2*roll()-1,(2*roll()-1)*.3],l=Math.hypot(...way)||1,speed=between(row.speed)
+  // A drift in any direction, or a course: metres a second right, ahead, up.
+  const v=row.move?frame.way(...row.move.map(value)):way.map(q=>q/l*speed)
+  return cast.make(row.kind,{p,v,lift,team:row.team,by:row.by,home:cast.places.get(row.home)||home||p})
+ }
+ function row(q){
+  const out=[]
+  if(q.animal){
+   const n=amount(q),turn=roll()*Math.PI*2,centre=middle(q,frame.o)
+   for(let i=0;i<n;i++){const o=animal(q,centre,turn+2*Math.PI*i/n,false);o?out.push(o):world.animals?.able()&&refuse('no ground')}
+   return out
+  }
+  const centre=middle(q,frame.o)
+  // A round may put the player back where it began.
+  if(q.kind==='player'){const [x,y]=frame.way(...q.at||[0,0]);world.put?.(centre[0]+x,centre[1]+y);return out}
+  const steps=pattern(q),n=steps.length||amount(q),[r,a,u=0]=q.at||[0,0,0]
+  for(let i=0;i<Math.min(n,40);i++){
+   const [dx,dy,dz=0]=steps[i]||[0,0],[e,n]=frame.way(r+dx,a+dy),x=centre[0]+e,y=centre[1]+n
+   const p=q.ring?cast.ring(q,centre):[x,y,world.floor(x,y,centre[2]+50)+u+dz+(cast.kinds[q.kind].hover||0)]
+   if(q.name&&!i)cast.places.set(q.name,p)
+   const o=piece(q,p,null,u+dz)
+   if(o)out.push(actor(o))
+  }
+  return out
+ }
+ // The same layout laid out again takes its old pieces away first.
+ function lay(name){
+  if(!plan.setup?.[name])return refuse('no setup '+name)
+  if(cast.clock()<(ready.get(name)??-1))return refuse('setup too soon')
+  ready.set(name,cast.clock()+1)
+  for(const o of laid.get(name)||[])o.leave()
+  laid.set(name,plan.setup[name].flatMap(row))
+  tell('ready',fact(self,null,{by:'narrator',value:name}))
+ }
+ function fill(aim,turn,again){
+  const {row}=aim,centre=middle(row,you.p)
+  if(row.animal){const o=animal(row,centre,turn,again);if(o)aim.list.push(o);return !!o}
+  let p
+  if(row.ring){
+   for(let i=0;i<8;i++){p=cast.ring(row,centre);if(!again||!row.hidden||!world.seen?.(p[0],p[1]))break;p=null}
+   if(!p)return false
+  }else p=[centre[0],centre[1],world.floor(...centre)+between(row.up)+(cast.kinds[row.kind].hover||0)]
+  const o=piece(row,p);if(!o)return false
+  aim.list.push(actor(o));announce(o,{again});return true
+ }
+ // Opportunity: whoever is lost is replaced after a while. Whoever was left
+ // far behind is let go, and somebody new turns up nearer by.
+ function mind(){
+  const now=cast.clock()
+  if(now<look)return
+  look=now+LOOK
+  for(const aim of aims){
+   const {row}=aim,centre=middle(row,you.p),far=row.ring?1.7*row.ring[1]+20:Infinity
+   if(row.animal&&!world.animals?.able())continue
+   aim.list=aim.list.filter(o=>{
+    if(!o.here()){aim.due.push(now+value(row.after??10));o.leave();return false}
+    const p=o.at()
+    if(Math.hypot(p[0]-centre[0],p[1]-centre[1])<far||world.seen?.(p[0],p[1]))return true
+    o.leave();return false
+   })
+   const want=amount(row)
+   aim.due=aim.due.filter(t=>t>now).slice(0,want)
+   for(let i=want-aim.list.length-aim.due.length,n=0;i>0&&n<2;i--,n++)if(!fill(aim,undefined,true))break
+  }
+ }
+ function begin(read={}){
+  value=read.value||value;all=read.all||all
+  self.p=[...you.p]
+  if(plan.setup?.start)lay('start')
+  const turn=roll()*Math.PI*2
+  aims.forEach((aim,k)=>{const n=amount(aim.row);for(let i=0;i<n;i++)fill(aim,turn+k*.7+2*Math.PI*i/n,false)})
+ }
+ const brings=(name,wanted)=>(plan.setup?.[name]||[]).reduce((n,q)=>n+(q.kind&&wanted(q.kind)?pattern(q).length||amount(q):0),0)
+ return {self,begin,mind,lay,brings,
+  leave(){for(const o of [...laid.values(),...aims.map(a=>a.list)].flat())o.leave()},
+  get kept(){return aims.map(a=>({of:a.row.animal||a.row.kind,want:amount(a.row),here:a.list.filter(o=>o.here()).length,waiting:a.due.length,at:a.list.map(o=>o.at())}))}}
+}
+// Everything a game starts with. A mode adds its own rows to the game's.
+// Rows under scene.place are the older way to write setup.start.
+const narration=(game,mode)=>{
+ const a=game.narrator||{},b=mode?.narrator||{}
+ return {setup:{...a.setup,...b.setup,start:[...game.scene?.place||[],...a.setup?.start||[],...b.setup?.start||[]]},keep:[...a.keep||[],...b.keep||[]],field:b.field||a.field,controls:b.controls||a.controls}
+}
+
+// What a game puts into the world: balls of matter with a kind, a side and a
+// purpose. A kind is data (game-list.js). An actor made by a rule, such as a
+// fragment or dropped food, can do everything that one placed at the start
+// can. This file moves them, notices what happens and reports it as plain
+// facts. What a fact means is up to the rules of the game (games.js).
+// Nothing here is saved, and nothing runs without a game.
+//
+// `world` is the little it needs to know of the real one:
+//  floor(x,y,z)     height of what a thing there would rest on
+//  gravity()        m/s²
+//  sweep(a,b,r)     first solid that a ball meets from a to b: {t,nx,ny}
+//  player()         {p:[x,y,z],v:[x,y,z],yaw}
+//  walk(from,x,y,r) the floor an animal steps onto there, or null (optional)
+//  fits(x,y,z,r)    whether something may be put down there (optional)
+// Metres, kilograms and seconds, in the chart: east, north, up.
+const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=>{
+ const STEP=1/60,most=scene.most||120,burst=12,deepest=6,perTick=40
+ const kinds=scene.kinds||{},actors=[],places=new Map(),events=[],later=[],refused={}
+ // Where the game was laid out: its middle, and which way is ahead.
+ const field=plan.field,frame={o:[0,0,0],a:[0,1],way:(right,ahead,up=0)=>[frame.a[0]*ahead+frame.a[1]*right,frame.a[1]*ahead-frame.a[0]*right,up],
+  of(p){const x=p[0]-frame.o[0],y=p[1]-frame.o[1];return [x*frame.a[1]-y*frame.a[0],x*frame.a[0]+y*frame.a[1]]}}
+ let value=n=>n
+ let touching=new Map(),clock=0,lag=0,ids=0,made=0,peak=0,pairs=0,state=seed>>>0||1,cause=0,serial=0
+ // The same seed plays the same way, so a test or a replay can repeat it.
+ const roll=()=>{state=Math.imul(state^state>>>15,0x2c1b3c6d)+0x9e3779b9>>>0;let x=Math.imul(state^state>>>12,0x297a2d39);return ((x^x>>>15)>>>0)/4294967296}
+ const between=a=>Array.isArray(a)?a[0]+(a[1]-a[0])*roll():a??0
+ const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],size=v=>Math.hypot(...v)
+ const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
+ const some=()=>{const z=2*roll()-1,a=Math.PI*2*roll(),k=Math.sqrt(1-z*z);return [k*Math.cos(a),k*Math.sin(a),z]}
+ const refuse=why=>{refused[why]=(refused[why]||0)+1}
+
+ function make(kind,o={}){
+  const def=kinds[kind]
+  if(!def)throw new Error('No kind '+kind+' in this game')
+  const a={id:++ids,kind,def,tags:[kind,...def.tags||[]],team:o.team??def.team??'',by:o.by??def.by??'',hp:def.hp??Infinity,life:1,
+   p:[...o.p],v:[...o.v||[0,0,0]],axes:[[0,1,0],[1,0,0],[0,0,1]],w:def.spin?some().map(n=>n*between(def.spin)):[0,0,0],
+   r:def.r??.5,kg:def.kg??1,age:0,ends:between(def.life)||Infinity,depth:o.depth||0,from:o.from??null,held:[],holder:null,gone:false,lift:o.lift||0,
+   home:o.home||[...o.p],mind:def.mind||null,seed:Math.floor(roll()*1e6)}
+  actors.push(a);made++;peak=Math.max(peak,actors.length)
+  return a
+ }
+ // The player takes part like everyone else, but moves by the real world.
+ const you={id:0,kind:'player',def:{name:'You',...scene.player},tags:['player',...scene.player?.tags||[]],team:scene.player?.team??'home',by:'player',hp:scene.player?.hp??Infinity,life:1,
+  p:[0,0,0],v:[0,0,0],w:[0,0,0],axes:[[0,1,0],[1,0,0],[0,0,1]],r:scene.player?.r??.9,kg:75,age:0,ends:Infinity,depth:0,held:[],holder:null,gone:false,guest:true}
+ function follow(){const q=world.player();if(q){you.p=q.p;you.v=q.v;you.yaw=q.yaw}}
+
+ // ---- Facts -------------------------------------------------------------
+ // One fact tells one side of what happened: `who` did or met `what`.
+ function fact(who,what,more={}){
+  const f={whoId:who?.id,whatId:what?.id,who:who?.tags,what:what?.tags,name:who?.def.name||who?.kind,other:what?.def.name||what?.kind,
+   by:who?.by||who?.team||'',team:who?.team||'',otherTeam:what?.team||'',friendly:!!who&&!!what&&who.team===what.team,
+   damage:who?.def.damage||0,worth:who?.def.worth||0,otherWorth:what?.def.worth||0,kg:who?.kg,at:[...(who||what).p],...more}
+  // These can change between two facts of the same moment, so they are read
+  // when a rule asks. That is why one crate never has two owners.
+  Object.defineProperties(f,{
+   free:{enumerable:true,get:()=>!!what&&!what.gone&&!what.holder&&what.def.carried===true},
+   room:{enumerable:true,get:()=>!!who&&who.held.length<(who.def.holds||0)},
+   carrying:{enumerable:true,get:()=>who?.held.length||0},
+   actors:{value:{who,what}}})
+  return f
+ }
+ function tell(name,f){
+  if(events.length>=400)return refuse('events')
+  f.event=++serial;f.cause=cause;f.time=+clock.toFixed(3);events.push([name,f])
+ }
+ function settle(){
+  let n=0
+  while(events.length&&n++<200){
+   const [name,f]=events.shift(),{who,what}=f.actors||{}
+   // Whoever is already gone can't act again in the same moment.
+   if((name==='touch'||name==='stay')&&(who.gone||what.gone))continue
+   cause=f.event;emit(name,f);cause=0
+  }
+  if(events.length)refuse('events put off')
+ }
+
+ // ---- What a rule can do --------------------------------------------------
+ function end(a,by,why){
+  if(a.gone)return
+  a.gone=true;a.cause=why
+  // Nothing vanishes with its carrier.
+  release(a)
+  if(a.holder){a.holder.held.splice(a.holder.held.indexOf(a),1);a.holder=null}
+  tell('ended',fact(a,null,{by,why}))
+ }
+ function harm(a,points,by){
+  if(!a||a.gone||!(points>0))return
+  a.hp-=points
+  if(a.guest)return tell('hurt',fact(a,null,{by,lost:points}))
+  a.hp>0?tell('hurt',fact(a,null,{by,lost:points,left:a.hp})):end(a,by,'harm')
+ }
+ function release(a){
+  for(const o of a.held.splice(0)){
+   o.holder=null;o.p=[a.p[0],a.p[1],a.p[2]+.2];o.v=[a.v[0]*.5+(roll()-.5)*2,a.v[1]*.5+(roll()-.5)*2,1.5];o.shy=[a.id,clock+1.5]
+   tell('dropped',fact(a,o))
+  }
+ }
+ function take(o,a){
+  if(!o||!a||o.gone||a.gone||o.holder||a.held.length>=(a.def.holds||0)||o.def.carried!==true)return false
+  if(o.shy?.[0]===a.id&&o.shy[1]>clock)return false
+  o.holder=a;a.held.push(o);o.ends=Infinity;tell('taken',fact(a,o));return true
+ }
+ const spot=(name,f,who,what)=>name==='who'?who?.p:name==='what'?what?.p:name==='home'?who?.home:name==='player'?you.p:
+  places.has(name)?places.get(name):f.at||you.p
+ // Somewhere around a place. Whatever walks or rests there needs open ground,
+ // so a trunk, a rock or a house is tried past.
+ function ring(o,centre){
+  const def=kinds[o.spawn||o.kind]||{}
+  let p
+  for(let i=0;i<12;i++){
+   const a=Math.PI*2*roll(),d=between(o.ring),x=centre[0]+d*Math.cos(a),y=centre[1]+d*Math.sin(a),z=world.floor(x,y,centre[2]+50)
+   p=[x,y,z+between(o.up)]
+   if(o.up||!world.fits||world.fits(x,y,z,def.r??.5))break
+  }
+  return p
+ }
+ // One rule for everything that appears: fragments, dropped goods, shots,
+ // waves and returns. `keep` lists what the new ones take from `who`.
+ function spawn(o,f={},value=n=>n){
+  // `any` picks one of a tag, so a crowd can take turns to act.
+  if(o.any){
+   const crowd=actors.filter(a=>!a.gone&&!a.holder&&a.tags.includes(o.any)),who=crowd[Math.floor(roll()*crowd.length)]
+   return who&&spawn({at:'who',...o,any:undefined},fact(who),value)
+  }
+  const {who,what}=f.actors||{},count=Math.round(value(o.count??1)),at=spot(o.at||'here',f,who,what),depth=(who?.depth??-1)+1
+  if(!at)return refuse('no place')
+  if(count>burst)refuse('too many at once')
+  if(depth>deepest)return refuse('too deep')
+  const parent=who&&(o.keep||[]).includes('motion')?{v:[...who.v],w:[...who.w]}:null
+  const plan={o,at:[...at],depth,n:Math.min(count,burst),parent,ray:f.ray,from:who?.id??null,
+   team:o.team??((o.keep||[]).includes('team')?who?.team??f.team:undefined),by:(o.keep||[]).includes('credit')?f.by||who?.by:o.by,cause}
+  o.after?later.push({time:clock+value(o.after),plan}):put(plan)
+ }
+ let budget=perTick
+ function put({o,at,depth,n,parent,ray,from,team,by}){
+  // Pushed apart evenly, so together they still move as the parent did.
+  const turn=roll()*Math.PI*2,flat=!!o.flat
+  const u=flat?[Math.cos(turn),Math.sin(turn),0]:some(),v=(()=>{let q=cross(u,flat?[0,0,1]:some());const l=size(q)||1;return q.map(n=>n/l)})()
+  for(let i=0;i<n;i++){
+   if(actors.length>=most){refuse('crowded');continue}
+   if(budget<=0){refuse('busy');continue}
+   budget--
+   const a=2*Math.PI*i/n,out=n>1?u.map((q,j)=>q*Math.cos(a)+v[j]*Math.sin(a)):[0,0,0]
+   const p=o.ring?ring(o,at):at.map((q,j)=>q+out[j]*(o.spread||0)+(j===2&&!Array.isArray(o.up)?o.up||0:0))
+   const speed=between(o.speed),w=parent?cross(parent.w,out.map(q=>q*(o.spread||0))):[0,0,0]
+   const to=o.aim==='player'?you.p.map((q,j)=>q-p[j]):null
+   const way=o.aim==='ray'&&ray?ray:o.aim==='near'?frame.way(0,-1):to?to.map(q=>q/(size(to)||1)):o.ring?some().map((q,j)=>j===2?q*.3:q):out
+   const vel=way.map((q,j)=>q*speed+(parent?parent.v[j]+w[j]:0))
+   make(o.spawn,{p,v:vel,depth,from,team,by,home:at})
+  }
+ }
+ const doing={
+  setup(o,f,value){const name=o.setup;o.after?later.push({time:clock+value(o.after),name}):narrator.lay(name)},
+  spawn:(o,f,value)=>spawn(o,f,value),
+  harm:(o,f,value)=>harm(f.actors?.[o.harm],typeof o.by==='string'&&o.by[0]!=='$'?f[o.by]:value(o.by??1),f.by),
+  remove:(o,f)=>{const a=f.actors?.[o.remove];if(a&&!a.guest)a.gone||end(a,f.by,'removed')},
+  take:(o,f)=>take(f.actors?.[o.take],f.actors?.[o.for||'who']),
+  drop:(o,f)=>{const a=f.actors?.[o.drop];if(a)release(a)},
+  deliver(o,f){
+   const a=f.actors?.[o.deliver],to=f.actors?.what
+   for(const q of a?.held.splice(0)||[]){q.holder=null;q.gone=true;tell('delivered',fact(q,to,{by:a.by||a.team,team:a.team,friendly:a.team===to?.team}))}
+  },
+  push(o,f,value){const a=f.actors?.[o.push],n=f.n||[0,0,1];if(a&&!a.guest){const k=value(o.by??1)/a.kg;a.v=a.v.map((q,i)=>q+n[i]*k)}},
+  change(o,f){const a=f.actors?.[o.change];if(a)for(const [k,v] of Object.entries(o.to))if(['team','hp','mind'].includes(k))a[k]=v}
+ }
+ // Carries out the `do` list of one rule.
+ function act(list,f,value=n=>n){
+  for(const o of list||[]){
+   const name=Object.keys(o).find(k=>k in doing)
+   if(!name)throw new Error('Unknown action '+Object.keys(o).join())
+   doing[name](o,f,value)
+  }
+ }
+
+ // ---- Minds ---------------------------------------------------------------
+ // Rows are tried from the top. The first that has something to go to wins.
+ function nearest(a,want){
+  let best=null,gap=want.within||Infinity
+  for(const o of [you,...actors]){
+   if(o===a||o.gone||o.holder||!o.tags.includes(want.tag))continue
+   if(want.team==='own'&&o.team!==a.team||want.team==='other'&&o.team===a.team)continue
+   const d=Math.hypot(o.p[0]-a.p[0],o.p[1]-a.p[1],o.p[2]-a.p[2])
+   if(d<gap){best=o;gap=d}
+  }
+  return best
+ }
+ // Marching in ranks is not a path that somebody drew. Each one keeps on its
+ // course, turns back at the edge of the field, and does what the neighbour
+ // with the latest news does. The rest follows from that.
+ // A course is news: which way, how far to step nearer first, and since when.
+ const course=a=>a.course||=(()=>{const [right,ahead]=frame.of([frame.o[0]+a.v[0],frame.o[1]+a.v[1]]),l=Math.hypot(right,ahead);return {way:l>.01?[right/l,ahead/l]:[1,0],news:0,heard:0,step:0}})()
+ function outlook(a){
+  const [right,ahead]=frame.of(a.p),w=field.radius?Math.sqrt(Math.max(0,field.radius**2-ahead**2)):field.width/2
+  a.brink=right>w-a.r?'right':right<a.r-w?'left':''
+  const near=ahead<(field.radius?-field.radius:-(field.behind||0))+a.r?'near':ahead>(field.radius||field.ahead)-a.r?'far':''
+  const at=near||a.brink
+  if(at!==(a.at||'')){a.at=at;if(at&&a.def.bound!==false)tell('edge',fact(a,null,{value:at}))}
+ }
+ function turnBack(a,row){
+  const c=course(a)
+  if(c.step>0||!(a.brink==='right'&&c.way[0]>0||a.brink==='left'&&c.way[0]<0))return
+  c.way=[-c.way[0],c.way[1]];c.step=c.told=value(row.step||0);c.news=c.heard=clock
+ }
+ function hearsay(a,row){
+  const c=course(a),lag=row.after??.05,far=(row.within??5)**2
+  let best=null
+  for(const o of actors){
+   if(o===a||o.gone||!o.course||o.course.news<=c.news||clock-o.course.heard<lag||!o.tags.includes(row.match))continue
+   if((o.p[0]-a.p[0])**2+(o.p[1]-a.p[1])**2<=far&&(!best||o.course.news>best.news))best=o.course
+  }
+  // The whole step is still ahead of it, wherever the neighbour has got to.
+  if(best){c.way=[...best.way];c.step=best.told??best.step;c.told=c.step;c.news=best.news;c.heard=clock}
+ }
+ function keepOn(a,row,dt){
+  const c=course(a),speed=value(row.speed??a.def.speed??3),v=c.step>0?frame.way(0,-speed):frame.way(...c.way.map(q=>q*speed))
+  c.step=Math.max(0,c.step-speed*dt);a.v[0]=v[0];a.v[1]=v[1];if(!a.def.hover)a.v[2]=v[2]
+  a.want='on'
+ }
+ function think(a,dt){
+  a.aim=undefined
+  const full=a.held.length>=(a.def.holds||0)
+  for(const row of a.mind){
+   if(row.match){hearsay(a,row);continue}
+   if(row.turn){turnBack(a,row);continue}
+   if(row.go==='on'){keepOn(a,row,dt);return}
+   if(row.if==='full'&&!full||row.if==='carrying'&&!a.held.length||row.if==='room'&&full)continue
+   const o=row.seek||row.flee?nearest(a,{tag:row.seek||row.flee,...row}):null,to=o?o.p:row.go==='home'?a.home:null
+   if(!to)continue
+   const k=row.flee?-1:1,d=[0,1,2].map(i=>k*(to[i]-a.p[i]));if(a.def.hover)d[2]=0
+   const l=size(d),goal=value(row.speed??a.def.speed??3),near=row.flee||row.pull?1:Math.max(0,Math.min(1,(l-(row.stop||0))/2))
+   a.want=row.seek||row.flee||row.go
+   if(l<.05)return
+   // Legs carry a body where it looks, so one on foot only sets out a course.
+   if(!row.pull){a.aim=Math.atan2(d[1],d[0]);a.haste=goal*near;if(afoot(a)){if(row.stop)a.face=[d[0]/l,d[1]/l,0];return}}
+   if(row.stop)a.face=[d[0]/l,d[1]/l,0]
+   // `pull` only bends the path a little. Otherwise it steers with purpose.
+   const speed=size(a.v),rate=(row.pull??(a.def.turn||8))*dt
+   if(row.pull){a.v=a.v.map((q,i)=>q+d[i]/l*rate);const now=size(a.v),cap=Math.max(goal,Math.min(speed,now));if(now>cap)a.v=a.v.map(q=>q*cap/now)}
+   else for(let i=0;i<(a.def.hover?2:3);i++){const gap=d[i]/l*goal*near-a.v[i];a.v[i]+=Math.max(-rate,Math.min(rate,gap))}
+   return
+  }
+  if(a.def.hover){a.v[0]*=Math.exp(-2*dt);a.v[1]*=Math.exp(-2*dt)}
+ }
+
+ // ---- Motion ---------------------------------------------------------------
+ // An animal goes on foot. It walks round what is in its way, keeps to the
+ // side it chose, and never climbs a wall. One that has been held up for long
+ // slips through, so no game waits for an animal that cannot get out.
+ const afoot=a=>a.def.beast!==undefined&&!a.def.ghost&&!!world.walk
+ const sweepWay=[.45,.9,1.35,1.8,2.3,2.8]
+ function stride(a,dt){
+  const now=Math.hypot(a.v[0],a.v[1]),gain=(a.def.turn||8)*dt,wish=a.aim===undefined?0:a.haste
+  const speed=now+Math.max(-gain,Math.min(gain,wish-now)),foot=[a.p[0],a.p[1],a.p[2]-(a.def.hover||0)]
+  if(clock>(a.markAt??-1)){
+   const stood=a.mark&&Math.hypot(a.p[0]-a.mark[0],a.p[1]-a.mark[1])<1.5
+   if(stood&&a.blocked){a.free=clock+1.5}
+   a.mark=[...a.p];a.markAt=clock+5;a.blocked=false
+  }
+  if(speed>.05){
+   const want=a.aim??Math.atan2(a.v[1],a.v[0])
+   if(!(a.sideUntil>clock))a.side=0
+   const sides=a.side?[a.side,-a.side]:a.id%2?[1,-1]:[-1,1]
+   let done=false
+   for(const w of [0,...sides.flatMap(q=>sweepWay.map(n=>n*q))]){
+    const x=foot[0]+Math.cos(want+w)*speed*dt,y=foot[1]+Math.sin(want+w)*speed*dt
+    const z=a.free>clock?world.floor(x,y,foot[2]):world.walk(foot,x,y,a.r)
+    if(z===null)continue
+    a.v[0]=Math.cos(want+w)*speed;a.v[1]=Math.sin(want+w)*speed
+    if(w){a.side=Math.sign(w);a.sideUntil=clock+2;a.blocked=true}
+    a.p=[x,y,z+(a.def.hover||0)];done=true;break
+   }
+   if(!done){a.v[0]=a.v[1]=0;a.blocked=true}
+  }else a.p[2]=world.floor(...foot)+(a.def.hover||0)
+  a.v[2]=0;facing(a,dt)
+ }
+ function facing(a,dt){
+  const go=Math.hypot(a.v[0],a.v[1]),f=a.def.faces==='near'?frame.way(0,-1):go>.3?[a.v[0]/go,a.v[1]/go,0]:a.face
+  if(!f)return
+  if(a.def.beast===undefined){a.axes=[f,[f[1],-f[0],0],[0,0,1]];return}
+  // Nothing with legs turns on the spot in one frame.
+  const from=Math.atan2(a.axes[0][1],a.axes[0][0]),gap=Math.atan2(f[1],f[0])-from,turn=from+Math.max(-7*dt,Math.min(7*dt,Math.atan2(Math.sin(gap),Math.cos(gap))))
+  const e=[Math.cos(turn),Math.sin(turn),0];a.axes=[e,[e[1],-e[0],0],[0,0,1]]
+ }
+ function turnBody(a,dt){
+  const angle=size(a.w)*dt
+  if(angle<1e-5)return
+  const n=a.w.map(q=>q*dt/angle),c=Math.cos(angle),s=Math.sin(angle)
+  a.axes=a.axes.map(q=>{const d=dot(q,n)*(1-c),x=cross(n,q);return q.map((e,i)=>e*c+x[i]*s+n[i]*d)})
+ }
+ function move(a,dt){
+  a.old=[...a.p]
+  if(a.def.fixed||a.asleep)return
+  if(field)outlook(a)
+  if(a.mind)think(a,dt)
+  if(afoot(a))return stride(a,dt)
+  if(a.def.weight)a.v[2]-=world.gravity()*a.def.weight*dt
+  const to=a.p.map((q,i)=>q+a.v[i]*dt),hit=a.def.ghost?null:world.sweep?.(a.p,to,a.r)
+  if(hit){
+   // Slide off trunks, walls and whatever else is solid.
+   const into=a.v[0]*hit.nx+a.v[1]*hit.ny,back=1+(a.def.bounce??.3)
+   for(let i=0;i<3;i++)to[i]=a.p[i]+(to[i]-a.p[i])*Math.max(0,hit.t-.01)
+   if(into<0){
+    a.v[0]-=back*into*hit.nx;a.v[1]-=back*into*hit.ny
+    if(a.def.breaks)tell('landed',fact(a,null,{speed:-into}))
+    // Something that wants to get past goes round.
+    if(a.mind){const side=a.id%2?1:-1;a.v[0]+=-hit.ny*side*2;a.v[1]+=hit.nx*side*2}
+   }
+  }
+  a.p=to
+  const floor=world.floor(a.p[0],a.p[1],a.p[2])
+  if(a.def.hover){
+   const z=floor+a.def.hover+a.lift;a.p[2]=a.def.beast===undefined?a.p[2]+(z-a.p[2])*(1-Math.exp(-4*dt)):z;a.v[2]=0
+   facing(a,dt)
+   return
+  }
+  const rest=floor+a.r*(a.def.rests??1)
+  if(a.p[2]<rest){
+   a.p[2]=rest
+   if(a.v[2]<0){
+    const speed=-a.v[2];a.v[2]=speed*(a.def.bounce??.3)
+    if(a.def.weight){for(let i=0;i<2;i++)a.v[i]*=.8;a.w=a.w.map(q=>q*.7)}
+    if(a.def.breaks)tell('landed',fact(a,null,{speed}))
+    if(a.def.weight&&speed<.7&&Math.hypot(a.v[0],a.v[1])<.3){a.v=[0,0,0];a.w=[0,0,0];a.asleep=true}
+   }
+  }
+  const b=scene.bounds
+  if(b&&a.def.bound!==false){
+   // The edge turns a thing back, or brings it in again on the far side.
+   const dx=a.p[0]-centre[0],dy=a.p[1]-centre[1],d=Math.hypot(dx,dy),nx=dx/d,ny=dy/d,out=a.v[0]*nx+a.v[1]*ny
+   if(d>b.radius&&out>0){
+    if(b.edge==='wrap'){a.p[0]-=2*nx*b.radius;a.p[1]-=2*ny*b.radius;a.old=[...a.p]}
+    else{a.v[0]-=2*out*nx;a.v[1]-=2*out*ny}
+   }
+   const high=a.p[2]-floor
+   if(high>b.high&&a.v[2]>0||high<b.low&&a.v[2]<0)a.v[2]*=-1
+  }
+ }
+
+ // ---- Contacts --------------------------------------------------------------
+ // Two moving balls, over the whole step, so nothing fast skips anything thin.
+ function meets(a,b){
+  const p=a.old.map((q,i)=>q-b.old[i]),d=a.p.map((q,i)=>q-b.p[i]-p[i]),r=a.r+b.r
+  const c=dot(p,p)-r*r
+  if(c<=0)return 0
+  const aa=dot(d,d),bb=dot(p,d)
+  if(aa<1e-12||bb>=0)return -1
+  const disc=bb*bb-aa*c
+  if(disc<0)return -1
+  const t=(-bb-Math.sqrt(disc))/aa
+  return t<=1?t:-1
+ }
+ function contact(a,b,t){
+  const key=a.id<b.id?a.id+'/'+b.id:b.id+'/'+a.id
+  const since=touching.get(key)
+  if(since!==undefined){
+   // Still together. That is told twice a second, never sixty times.
+   const due=clock-since>=.5;now.set(key,due?clock:since)
+   if(due){const f=fact(a,b,{seconds:.5});Object.defineProperty(f,'flip',{value:fact(b,a,{seconds:.5})});tell('stay',f)}
+   return
+  }
+  now.set(key,clock)
+  const pa=a.old.map((q,i)=>q+(a.p[i]-q)*t),pb=b.old.map((q,i)=>q+(b.p[i]-q)*t)
+  let n=pa.map((q,i)=>q-pb[i]);const l=size(n)||1;n=n.map(q=>q/l)
+  const speed=Math.max(0,-dot(a.v.map((q,i)=>q-b.v[i]),n)),solid=o=>o.def.solid!==false&&!o.holder
+  let push=0
+  if(solid(a)&&solid(b)&&speed>0){
+   // The blow is shared by weight, once. The rules only hear of it.
+   const ia=a.def.fixed||a.guest?0:1/a.kg,ib=b.def.fixed||b.guest?0:1/b.kg
+   if(ia+ib){
+    push=speed*(1+Math.min(a.def.bounce??.3,b.def.bounce??.3))/(ia+ib)
+    a.v=a.v.map((q,i)=>q+n[i]*push*ia);b.v=b.v.map((q,i)=>q-n[i]*push*ib)
+    a.asleep=b.asleep=false
+   }
+  }
+  const at=pb.map((q,i)=>q+n[i]*b.r),more={speed,push,at,n:n.map(q=>-q)}
+  const f=fact(a,b,more);Object.defineProperty(f,'flip',{value:Object.assign(fact(b,a,{...more,n})) })
+  tell('touch',f)
+ }
+ const passes=(a,b)=>!!a.def.passes?.some(tag=>b.tags.includes(tag))
+ let now=new Map(),centre=[0,0,0]
+ function contacts(){
+  now=new Map()
+  // Sorted along one line, so only neighbours are compared.
+  const list=[you,...actors].filter(a=>!a.gone&&!a.holder).map(a=>({a,lo:Math.min(a.old[0],a.p[0])-a.r,hi:Math.max(a.old[0],a.p[0])+a.r})).sort((p,q)=>p.lo-q.lo)
+  const hits=[]
+  for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length&&list[j].lo<=list[i].hi;j++){
+   const {a}=list[i],{a:b}=list[j]
+   if(Math.abs(a.p[1]-b.p[1])>a.r+b.r+Math.abs(a.p[1]-a.old[1])+Math.abs(b.p[1]-b.old[1])||a.def.fixed&&b.def.fixed)continue
+   if(passes(a,b)||passes(b,a))continue
+   pairs++
+   const t=meets(a,b)
+   if(t>=0)hits.push([t,a,b])
+  }
+  // Earliest first, so of two shots the one that got there counts.
+  hits.sort((p,q)=>p[0]-q[0]||p[1].id-q[1].id)
+  for(const [t,a,b] of hits)contact(a,b,t)
+  touching=now
+ }
+ function step(){
+  clock+=STEP;budget=perTick;pairs=0
+  you.old=[...you.p];follow()
+  if(Math.hypot(...you.p.map((q,i)=>q-you.old[i]))>10)you.old=[...you.p]
+  for(let i=later.length;i--;)if(later[i].time<=clock){const [q]=later.splice(i,1);q.plan?put(q.plan):narrator.lay(q.name)}
+  narrator.mind()
+  for(const a of actors){
+   if(a.gone)continue
+   a.age+=STEP
+   if(a.holder){a.old=a.p;a.p=[a.holder.p[0],a.holder.p[1],a.holder.p[2]+(a.holder.guest?.4:-.55)-.28*a.holder.held.indexOf(a)];continue}
+   if(a.age>a.ends){end(a,a.by,'time');continue}
+   move(a,STEP);turnBody(a,STEP)
+  }
+  contacts();settle()
+  for(let i=actors.length;i--;)if(actors[i].gone||!actors[i].p.every(Number.isFinite))actors.splice(i,1)
+ }
+ function advance(dt){
+  lag=Math.min(.25,lag+dt)
+  while(lag>=STEP){lag-=STEP;step()}
+ }
+ // The narrator is one more actor. It has no body, so nothing meets it.
+ const narrator=createNarrator(plan,{frame,you,world,roll,between,refuse,tell,fact,places,kinds,make,ring,clock:()=>clock,full:()=>actors.length>=most,
+  // Put away, not beaten: nothing is told and nothing is scored.
+  dismiss(a){release(a);if(a.holder){a.holder.held.splice(a.holder.held.indexOf(a),1);a.holder=null}a.gone=true}})
+ function begin(read){follow();you.old=[...you.p];centre=[...you.p];frame.o=[...you.p];frame.a=[Math.sin(you.yaw||0),Math.cos(you.yaw||0)];value=read?.value||value;narrator.begin(read)}
+ // The first actor a straight line meets, for aimed shots.
+ function ray(from,way,len){
+  let best=null,d=len
+  for(const a of actors){
+   if(a.gone||a.holder||a.def.solid===false)continue
+   const m=a.p.map((q,i)=>from[i]-q),b=dot(m,way),disc=b*b-dot(m,m)+a.r*a.r
+   if(disc<0)continue
+   const t=-b-Math.sqrt(disc)
+   if(t>0&&t<d){d=t;best=a}
+  }
+  return best&&{d,actor:best}
+ }
+ // A round of the real rifle arrives, or a blade. It meets the actor like
+ // anything else.
+ function shot(a,way,speed,kg=.0097,kind='round'){
+  if(a.gone)return
+  const round={id:-1,kind,tags:kind==='round'?['round','shot']:[kind],def:{name:kind==='round'?'Round':'Blade',damage:scene[kind]??1},team:you.team,by:'player',held:[],p:a.p.map((q,i)=>q-way[i]*a.r),kg,axes:you.axes}
+  const push=kg*speed
+  if(!a.def.fixed){a.v=a.v.map((q,i)=>q+way[i]*push/a.kg);a.asleep=false}
+  tell('touch',fact(round,a,{speed,push,n:way}));settle()
+ }
+ // What a swing from here reaches: the nearest actor in front, within `reach`.
+ function reach(from,way,far,wide){
+  let best=null,score=Infinity
+  for(const a of actors){
+   if(a.gone||a.holder||a.def.solid===false)continue
+   const d=a.p.map((q,i)=>q-from[i]),l=size(d),side=Math.acos(Math.max(-1,Math.min(1,dot(d,way)/(l||1))))
+   if(l-a.r>far||side>wide||l+side>=score)continue
+   best=a;score=l+side
+  }
+  return best
+ }
+ // A fact from the real world, so its rules can use the same actions.
+ const outside=f=>{if(f.actors)return f;const g={...f};Object.defineProperty(g,'actors',{value:{who:f.by==='player'?you:undefined,what:f.what&&actors.find(a=>a.id===f.whatId&&f.what[0]===a.kind)}});return g}
+ // Things that are on their way count too, so a wave is never called twice.
+ const kin=(kind,tag)=>kind===tag||!!kinds[kind]?.tags?.includes(tag)
+ const count=tag=>actors.reduce((n,a)=>n+(!a.gone&&a.tags.includes(tag)),0)+later.reduce((n,q)=>n+(!q.plan?narrator.brings(q.name,k=>kin(k,tag)):kin(q.plan.o.spawn,tag)?q.plan.n:0),0)
+ return {begin,field,frame,leave:()=>narrator.leave(),narrator,advance,step,act,ray,reach,shot,outside,count,settle,make,you,get actors(){return actors},get clock(){return clock},
+  get stats(){return {actors:actors.length,peak,made,pairs,waiting:later.length,events:events.length,refused:{...refused}}}}
+}

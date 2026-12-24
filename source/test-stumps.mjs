@@ -1,5 +1,6 @@
 // Check the visible cut face, not just the pickable journal cell. The animated
 // trunk is drawn separately and cannot satisfy a stationary forest assertion.
+import {stumpNear} from './aiming-fixture.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 const m=new WebAssembly.Instance(new WebAssembly.Module(readFileSync(process.env.WASM||'public/earth3d.wasm'))).exports
@@ -36,7 +37,7 @@ for(const [u,v] of [[-78,0],[-10,5.8]]){
   c.set([x,y,h,lo,.42,2,0,0,0],183);c[169]=hi
   check('falling')
   c[187]=impact+.1
-  assert(m.findStump(x,y-2.6,0,ground))
+  assert(stumpNear(m,x,y-2.6,ground))
   check('on impact')
   c[188]=0;c[255]=1
   falls.set([x,y,h,lo,impact+.5,2,0,0,0,hi])
@@ -55,7 +56,7 @@ for(const [u,v] of [[-78,0],[-10,5.8]]){
   check('chipped',height*.51)
   m.removeStump(a,b)
   check('removed',height*.51,false)
-  assert(!m.findStump(x,y-2.6,0,ground))
+  assert(!stumpNear(m,x,y-2.6,ground))
  }
 }
 console.log('Stump caps persisted through local and background falls, replay, chipping and removal in both forest render paths')

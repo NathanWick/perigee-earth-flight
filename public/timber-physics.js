@@ -92,7 +92,7 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals,standing){
   }
   const pins=(shop.links?.(t)||[]).filter(e=>e.offset).map(e=>[e,e.offset])
   const radius=Math.max(...start.flatMap(p=>[0,1].map(i=>Math.hypot(...sub(g.at(p,i),center))+p[6]+(p[12]||0))))
-  active.set(key,{radius,mass:mass*560,yawRate:0,t,list,start,poses:start,hinges,controls,pins,center,inertia,age:-delay,vel:[0,0,0],omega:0,spin:0,
+  active.set(key,{radius,mass:mass*kinds.materials.wood.density,yawRate:0,t,list,start,poses:start,hinges,controls,pins,center,inertia,age:-delay,vel:[0,0,0],omega:0,spin:0,
    axes:[[1,0,0],[0,1,0],up],changed:false,quiet:0})
  }
  function nearby(x,y,r=2,force=false){
@@ -338,7 +338,7 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals,standing){
   const center=poses.reduce((sum,p,i)=>add(sum,scale(mid(p),weights[i]/mass)),zero)
   const radius=Math.max(...poses.flatMap(p=>[0,1].map(i=>Math.hypot(...sub(g.at(p,i),center))+p[6]+(p[12]||0))))
   if(radius>40)return
-  return advance({poses,t:t||{},center,radius,inertia:radius*radius,age:0,mass:mass*560,list:poses},true)
+  return advance({poses,t:t||{},center,radius,inertia:radius*radius,age:0,mass:mass*kinds.materials.wood.density,list:poses},true)
  }
  function advance(b,inspect=false){
   const gravity=9.81*localGravity(globalThis.groundId||0)/localGravity(0)
@@ -437,12 +437,8 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals,standing){
   }
   // Apply wind to the assembly as a whole. Long joined walls catch
   // lateral gusts but have much more dead weight per exposed face.
-  const wind=typeof alpine!=='undefined'&&alpine.gust?.(b.center[0],b.center[1],Math.max(0,gap))
-  if(wind&&m.ceiling(...b.center)>9999){
-   const load=Math.sqrt(list.length),drag=dt*2.65/(1+.36*load)
-   vel[0]+=(wind[0]-vel[0])*drag;vel[1]+=(wind[1]-vel[1])*drag
-   vel[2]+=dt*(wind[2]/load-1.1*vel[2])
-  }
+  const wind=typeof alpine!=='undefined'&&alpine.airMoving&&alpine.flow?.(...b.center,{tall:.3,mass:b.mass||30,u:vel[0],v:vel[1],dt,dry:true})
+  if(wind){for(let i=0;i<3;i++)vel[i]+=wind.go[i];if(wind.go[2])vel[2]*=Math.exp(-1.1*dt)}
   const landed=(gap<=.004||b.grounded&&gap<.14)&&vel[2]<=gravity*dt
   b.grounded=landed
   let delta=[0,0,0],rotation=v=>v,pivot=b.center,angle=0

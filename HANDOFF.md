@@ -1,5 +1,82 @@
 # No Man’s Craft
 
+## The enhanced look (a choice, off by default)
+
+- Settings, Graphics, Enhanced look. `public/enhanced.js` holds the choice (`perigee.enhanced` on this computer: absent, `look`, `gpu` or `on`) and the lighting pass. Other work for strong graphics cards follows `enhanced.gpu`. With the choice off, nothing is built or drawn and the engine's frames stay byte for byte the same.
+- The pass is the last thing drawn (`finishLook` in alpine.js). It copies the finished picture and its depth, then works at half size or less, at most 520,000 pixels, so a sharp screen costs little more: contact shadows and light bounced off neighbors, a short shadow search toward the sun, clouds, glow, sun beams, and one final step for haze and color. Hands and tools (depth above .9) get only the color. `u.target` lets it draw into a framebuffer instead of the canvas.
+- The clouds are ray marched between 1,800 and 4,600 m from the same weather map as before (`weatherField`), so they hang where they always did and shade the land. `openAir(1)` tells the engine to leave its painted clouds out of the sky.
+- `public/sward.js` grows the dense grass on the card. `source/sward.h` fills one cell for each metre of ground with height, density, blade color and soil color by the rules of `flora()`. `swardLive(1)` drops the engine's own blades and keeps its flowers. The card adds wind, footsteps, blasts, shadows and light through the blades.
+- A fault in either part switches only that part off (`guarded`). If the game would give up the graphics card for being too slow, it turns the enhanced look off first.
+- Compare speed of both looks uses the test in rain-trial.js: eight turns of 2.6 seconds, with the resolution held still. `enhanced.force` wears a look for the test and leaves the choice alone.
+- Texture units 20 to 31. `enhanced.compare=true` shows the current look on the left half.
+- Phones: a canvas without alpha and with smoothed edges copies only into RGB8, so the pass tries both formats.
+- Tests: `node source/test-enhanced.mjs`.
+
+## Packed textures · a quarter of the graphics memory
+
+- `public/texture-pack.js` lets the graphics card repack large pictures as BC7 (Macs, PCs) or ASTC 4×4 (phones). Files and downloads are unchanged. It must load before trees.js.
+- Upload a plain RGBA8 texture with its mipmaps as always, then call `texturePack(gl)?.swap(target,texture,w,h,{unit,count,levels,opaque,care,done})`. The plain one is used until the packed one is complete. `done` hears the new texture when you keep a reference. The old one is deleted, and must not change in between.
+- Nothing waits for it. The program compiles in the background, then a strip of 16,384 blocks is packed every 12 ms. A small picture is packed and read back first. If it differs too much, or the card has neither format, plain pictures stay.
+- `care` weighs the channels. Tree pictures use [4,1,1,2], because red holds their light and shade: without it leaves look soft. Compare pictures at graphics level 1, or the changing resolution hides or fakes differences.
+- Never pack what a shader reads as exact numbers: `range.webp` (ground heights), `ground-cover.webp`, the `district` array of chart.js, masks and page caches. Colours that move together pack best, unrelated channels worst.
+- The far pictures of trees move to a packed album one per frame (`repack` in trees.js). New ones are drawn on `proof` first, because a packed page can't be drawn on. An album has three rows of views, not four.
+- `perigee.texturePack` in local storage: `off` keeps plain pictures, `on` also packs in software browsers, `astc` prefers ASTC. Processors that stand in for a graphics card are skipped otherwise.
+- Tests: `source/test-texture-pack.mjs`, and `source/test-texture-pack-play.mjs` for the packed colours in a browser.
+
+## Update things at the rate you notice
+
+- `source/notice.h` holds the one rule for how often a moving thing is worked on: again once something on it could have moved about two pixels. Animals, people, companions, bodies, the dragon, floods and fires ask it. Scripts use `alpine.notice`. Don't add another distance table; see [docs/notice.md](docs/notice.md).
+- `notice::Skin` keeps the finished triangles between updates and places them for every frame's camera, so things glide. Adding a drawer takes three lines.
+- Tests: `source/test-notice.mjs`. Times: `source/bench-notice.mjs`.
+
+## Feet, hands and weight
+
+- Boots: `bootStep` in `public/universe.js` moves a boot that carries weight exactly as fast as the ground, so it never slides. `soleTilt` in alpine.js lays the sole on the slope (`pilot[64..67]`). At an edge or on stairs the sole stays level.
+- Hands: `grip()` in field-items.js, `timberHold()` and `haulHands()` in camp.js say where a load is held, in the one buffer that `carry::cargo` reads. `fieldcraft.reachTo(() => point)` sends the right hand to anything else for a moment. Arms never stay stretched toward a thing out of reach.
+- Weight: `things.heave(kg)` is the one pace for all that is held, carried or swung. `things.drag()` makes a load trail a turn, `things.swingTime(kg)` and `things.ease(t, slow)` time doors and lids, `things.gear` holds the weights of the hand tools, and `Heft` in camp.h reads the pace as `pilot[68]`.
+- Hits: `things.blow(kg, hard)` gives the camera kick (`motionFx.knock`, off with reduced motion), the controller's rumble (`instruments.thump`) and how far the edge stops, which goes to `m.toolBite`. The pause is in the picture of the arm only. No input waits for it, and walking with a load is not slower.
+- Tests: `source/test-planted.mjs`, `source/test-weight.mjs`.
+
+## Build 331 · rain, soil and rivers as dated layers
+
+- `public/layers.js` keeps what people and storms lay over nature. A row is `{x,y,r,at,ends,...}` in seconds on the atmosphere's clock. Its kind has one pure `state(o,t)`, and `causes(o,from,to)` lists what it brings about with exact dates. A new effect that fades should be a new kind here, not a list with its own timer. It must load right before atmosphere.js, also in tests.
+- The kinds so far are in `atmosphere.js`: `damp` (wet ground, read by ground.h), `wave` (water going down a river, `source/swell.h`) and `spring` (a flood the ground drank, which releases rain clouds).
+- `step` walks the clock in 900 s marks at fixed dates, so watched and skipped time agree. Skips over 60 days play the first 2 and the last 58. Never use the end of a step as the date of an event. The weather around the player (fronts, funnels, standing rain) is only known now, so it still counts only at the end of a skip.
+- `flood::leave` collects what a flood gives a river, and `floodLeaving` hands it over once.
+- `older(v)` turns `showers`, `soils` and `flows` of older saves into rows. New files carry an empty `flows` so that an older build can still open them.
+- Test: `source/test-dated-weather.mjs`.
+
+
+## Fire by date
+
+- In `public/wildfire.js` every cell has a date on which the fire arrives (`due`, then `lit`). `spread` adds what a burning cell gives its eight neighbours, `arrival` solves for the date from the exact sum of that heat (`given`), and `reach(f,until)` lights cells in the order of their dates. No tick, no carried time: a skip calls `reach(f,Infinity)`.
+- When rain changes, `weather` settles the heat so far and works out only the cells that are not burning yet. The wind is read for the date a cell caught. In a skip the rain stays as it was at the start, because the clouds of that time are not known to the fire.
+- Never use `Math.random` or the frame's time in there. `chance(f,c,k)` belongs to the place and the fire's `seed`. Cells inside a scorch circle are surveyed before the edit, or the fire would find less fuel for having been watched.
+- Not saved: a fire that is burning when the page closes is still gone after a reload.
+
+
+
+
+## Rain on the graphics card (a trial)
+
+## Water on the graphics card (a trial)
+
+- Start, Dev lab, Water switches between the engine's water surface (the default) and the same surface with its waves worked out by the graphics card. Saved on the computer as `perigee.waterChip`.
+- `source/water-chip.h` keeps one picture, two pixels a column: level, depth, distance to the bank, current. Columns are read again by `resolve` in `water.h`, shared with the usual version. Only rows that changed are sent. Wet squares go in one list, squares with a shoreline in another. `public/water-chip.js` repeats `crest`, `shore` and `draw`: change both together.
+- Its shader part sits at the top of the surface's own vertex shader, so light, fog and shadows are the same code for both. Texture unit 19, vertex attribute 7.
+- The flow itself stays on the processor. It was 0.2 to 1.5 ms of a frame in a dam break and a 36,000 m³ flood, against 3 to 5 ms for drawing the surface, and pushing, floating, co-op and saves all ask it questions.
+- `node source/bench-water-chip.mjs` times both in turn. In the cloud the water pass fell to about half. Not measured on a real graphics card yet. The waves of the atoll test use the engine's version.
+- Test: `source/test-water-chip.mjs`.
+
+## Rain on the graphics card
+
+- Start, Dev lab, Rain switches between the rain on the graphics card (the default since Nathan saw both), the processor's older version, and four times the drops. Compare rain runs all three in turn on one spot for 25 seconds and shows FPS, processor time, graphics time where the browser gives it, and which chip sets the pace. The choice stays on the computer (`perigee.rainTrial`). The comparison rains only in the picture.
+- `describeRain` in `source/storms.h` hands over about 40 numbers and two pictures of heights (`RoofMap`): 0.25 m pixels within 11 m, 1 m pixels within 98 m. A pixel keeps its place in the world, so a walk paints only the new strip. Edits are caught within about half a second.
+- `public/rain-chip.js` works out every drop and splash in the vertex shader. It repeats `falling`, `landing` and `impact`, with the same hash, so a drop lands where the processor would put it. Change both together. Underwater, on the plain renderer and for the village's flurries the processor's version is used.
+- `node source/bench-rain.mjs` times both. In the cloud the heaviest rain fell from about 1.9 ms to 0.05 ms of processor time a frame, 0.2 ms at 40 m/s. Not measured on a real graphics card yet.
+- Use this pattern for effects that are only drawn. Whatever the game has to ask about needs a coarse copy on the processor, because reading a picture back from the card stalls.
+- Test: `source/test-rain-chip.mjs`.
+
 ## Car bodies · smooth shapes from numbers
 
 - `source/motorcar.h` makes every parked car from one row of numbers (`Spec`: length, wheels, screens, doors, and two side curves). The body is one rounded surface with its normals worked out from the formula, so corners never look flat. A new kind of car is a new row in `specs` plus its name in `styles` in `public/motorcar.js`.
@@ -111,6 +188,7 @@
 - `source/motives.h` holds appetite and the missions. Appetite returns within the hour, and starving from there takes about a day. `firstHunger` keeps most animals content when they are first met. `chooseGoal` in `source/minds.h` weighs every mission in `Agent::want`, then acts.
 - A game changes a kind with `wildRules.set('Lion', {count, aggression, hunger})` in `public/wild-rules.js`. 1 is normal. `'*'` is every kind. Aggression 0 is harmless, and above 1.5 the kind goes for people. `wildRules.rally('Lion', {x, y})` gathers it, and `wildRules.reset()` returns to nature. Outside a kind's habitat, density counts from its natural spacing: `count: 60` puts a few lions by the village. Rules are never saved and do nothing in a room.
 - `wildMotives.of(id)` returns the missions in order of urgency, with place, heading, speed and target. The field card, the phone and God mode's label read it.
+- What a body can do (fly, swim, health, bite, where a hit lands) is `bodyRows` in `source/ecology.mjs`. Things and materials are `public/kinds.js`. See docs/things.md. Never read an ability from a name or a range of numbers.
 - Aggression: `fierceRows` in `source/ecology.mjs` gives each kind a base, `fury` in `source/minds.h` adds the individual, the game's rule, hunger and defending. `m.wildFury(id)` reads it.
 - When a player strikes an animal, `hurt` in `public/trail.js` calls `m.rouse(id, x, y, killed)`. Some of its group turn on the player by `heart`, and `m.wildRoused(id)` says why. The attacks themselves run in `danger`.
 - Food: `menuRows` in `source/ecology.mjs` lists what each kind finds, and the prey lists what it catches. `forageAt` in `source/waterholes.h` never offers anything else, and `wildMotives.meal` names it. A new plant eater needs a menu row. Run `node source/test-kin-and-food.mjs`.
@@ -137,7 +215,10 @@
 
 - Read [docs/games.md](docs/games.md) before adding a game, a score, a timer or a goal. The world reports facts through `public/signals.js`. A game is data in `public/game-list.js`, played by `public/games.js`. Keep rules out of physics and animal code.
 - `trail.js` reports each animal hit once, from `hurt`, `crash` and a shot at an injured animal. `lessons.mark` passes its reports on as signals too.
-- Games save nothing. Run `node source/test-games.mjs`.
+- A game with a `scene` brings its own actors, moved by `public/game-cast.js`: contacts, health, spawning, carrying and credit, all as data. `buggy.coast` drives them, `pieces.draw` draws them, `trail.js` lets the rifle hit them. They ask `things.sweep` for solids, so they need no collision code of their own.
+- The narrator of a game (`createNarrator` in game-cast.js) lays out its pieces and keeps enough of them near. Wild animals it asks for are `guests` in `source/nature.h`: one animal to a site, chosen by number with `guestLook`, placed with `guestPut`, and let go with `guestLeave` once out of sight.
+- A game can hold the player to a field and to some controls (`narrator.field` and `controls`). `games.rein` filters the input at the top of `advance`, `games.swing` every turn in `turnWalker`, `games.pen` the place after `run`. `leap`, `trail.select`, `trail.press`, the wheel's `locked` and the keydown handler ask `games` too. A new way to move, turn or leave asks there as well. Without a game all of them let everything through.
+- Games save nothing. Run `node source/test-games.mjs` and `node source/test-game-cast.mjs`.
 
 ## Going somewhere by itself
 
@@ -186,6 +267,18 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 - Speed: inside, `cabinHold` keeps the velocity, but eases a fast ship down to `scenicPace` (physics.js) so the ground passes slowly. `s.regain` gives the helm its old speed back. Back at the helm `s.steady` keeps it until thrust, hover or landing. It used to brake to a stop. `adrift` means the ship was at rest when the walk began.
 - `highDrift` in `public/physics.js`: from 60 km up, fully from 150 km, holding station settles on the scenic pace instead of zero.
 - Run `node source/test-ship-interior.mjs` and `node source/test-ship-cabin.mjs`.
+
+## Music that follows the moment
+
+- `public/moment.js` sums up the present in five values: `danger`, `hush`, `after`, `light`, `place`. Each entry of `senses` reads one part of the world. A new hazard gets a line there. It names no creature: `trail.threat` covers every animal that hunts, guards or was provoked.
+- A game, town or creature adds its own with `signals.report('mood',{from,danger,seconds})`. It ends by itself after `seconds`.
+- `public/music.js` plays. `moods` is data: chords, pace, voices, and how long it plays and rests. All calm chords share one scale (G major, like the village bells) so any mood can follow any other. Danger is a second layer over it: bows from .08, a pulse from .3, a chase from .55.
+- A clock ticks under every mood while it plays (`tick` in `moods`: seconds, pitch, level). Fear shortens the gap, and from .3 it is tied to the heartbeat. It rests and falls silent with the music.
+- `hush` closes the music from about 5 s before a bomb or meteor lands until 9 s after its sound arrives. No note starts in between.
+- Notes come from `public/audio/score.mp3`, made by `python3 source/score-bank.py`. It is fetched only once sound is on and the volume is above 0. A note is one buffer and one gain, with its room already in it, so keep filters and effects out of `note`.
+- Nathan did not want a piano or a small repeated tune. Keep voices bowed, blown or struck, and let `song` wander.
+- The volume is a setting of this browser (`nmc.music`), never part of a save.
+- Run `node source/test-music.mjs` and `node source/bench-loudness.mjs music`.
 
 ## Weather and surroundings
 
@@ -260,6 +353,8 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 
 ## City street things
 
+- The bushes by the houses are things too (`Hedge`, number 9, one per bush). One blow clears one with state 4 and pays the usual kindling through `collectBrush`; vehicles lay them flat. The save entry is the same 237. A new thing needs a number in `What`, a row in `wares` and a line in `stuff`.
+- `solidRay` in `source/solids.h` says how far a straight line gets. Rounds, looks and the sight ask it, so a new solid thing stops them without any code of its own. `softAt` is the same for leaves.
 - In solo worlds, lamps, traffic lights, benches, bins, hydrants, stalls, planters and parked cars break. `public/collapse.js` keeps the hits (never saved) and `forge.smash` writes one edit, `[id,x,y,0-4,237]`: the square metre of the thing, then 0-3 for the way it fell (east, north, west, south) or 4 once its remains are cleared. `forge.shared` stops it in rooms and /world.
 - The engine keeps them in `broken` in `source/metro.h`, at most 12,000 per world. `Mark` tags each thing's boxes while a street scene is built, and `wreck` turns them a quarter turn or squashes them. While `public/metro.js` plays the fall, `metroHold` hides the remains.
 - A thing's address is its square metre, so changing the layout of `curbLine` or the parks leaves saved entries without a thing. They are then ignored.
@@ -336,10 +431,22 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 - Trees bend in a blast through the shared `blastShader`. The forest layer in `alpine.js` and the crowns in `metro.js` are skipped while `stand` exists.
 - Run `node source/test-stand.mjs` and `node source/test-shockwave.mjs`.
 
+## Skipping what the land hides
+
+- `source/hiding.h` is the one place that answers "can the player's eye see this, or is ground in the way?". In the engine ask `hiding::behind(x,y,top,r,outside)` or, for moving things, `hiding::sphere(p,r)`, which `visible()` already does. In JavaScript ask `alpine.hydro().hidden(x,y,top,r)`. `top` is the height of the thing's highest point and `r` its reach around `x,y`. Give generous numbers: too big only skips less, too small makes a thing vanish.
+- The answer comes from the ground that is really drawn (`lattice`), never from the terrain formula. Square loops of ground edges around the eye each block a slope in 512 directions. A thing is hidden when all of it lies beyond a loop and under its slope.
+- It is worked out for the eye and the ground of the frame being drawn, so nothing is remembered from an earlier view and nothing arrives late when the player turns or steps out of a cave. Each ring keeps its loops until it is redrawn or the eye has moved 8% of its cell, and those loops hold for that whole distance.
+- Ground that cannot be trusted hides nothing: cells that are not two plain triangles (`plain`: river banks, cave mouths) and 16 m tiles with digs or cave passages (`bored`). A new way to open the ground must be added to `bored`.
+- Whatever rewrites a ring of `lattice` must also raise `drawnGround[level]`, or old loops stay in use.
+- Deep in rock, the outdoors shows only through the openings of the drawn cave. `walled()` tells alpine.js that there are none, and it then leaves out the sky, the land and the trees.
+- Trees are asked for in 16 groups per block (`settle` in trees.js), the city by its chunks (`draw` in metro.js). Shadow maps do not ask: a hidden tree can still throw a shadow into view.
+- It is off above 1,500 m, on other planets, in the edit inspector and in the map lens. In the console `alpine.hydro().hideLand(0)` switches it off and `hideLand(1)` on, to compare pictures; `hideCount(0)` and `hideCount(1)` give how many were asked and skipped. `stand.stats.hidden` counts trees.
+- Run `node source/test-hiding.mjs`.
+
 ## The wind and heat of explosions
 
 - `public/shockwave.js` is the one place an explosion announces itself: `shockwave.add({x,y,r,burst,rate})`. Each of up to eight waves runs out at 343 m/s, pushes for up to 3.5 s and then draws a little air back. `impact()` in `world-events.js` adds one for bombs, meteors and volcanoes. Anything new that blows up needs only that call. Nothing about a wave is saved.
-- `Shock` in `source/storms.h` holds the wind itself, and `weather::gust` adds it to the tornado's. Everything that already felt a tornado through `alpine.gust` or `gust` feels a blast too: people on foot or flying, the ship, animals, rafts, timber and loose things. Vehicles have no wind of their own, so `buggy.blast` shoves each one as the front passes it.
+- `Shock` in `source/storms.h` holds the wind itself. `source/flows.h` adds it to that of tornadoes and haboobs, and `alpine.flow` hands it to everybody: people on foot or flying, the ship, animals, vehicles, boats, timber and loose things. See docs/things.md, "Flows". Do not write a push for one kind of storm or one kind of body.
 - `shockPeak` and `shockPush` are written three times: in storms.h, in shockwave.js and in `blastLean` in `alpine.js`. Change them together. `test-shockwave.mjs` compares them.
 - Trees lean by `weather::shockLean(x,y)`, in radians east and north. With WebGL the surface shader bends them (`blastLean`, `bent`), using the height codes that `Rooted` in earth.cpp writes into the alpha of retained trees. Without it `walkTrees::paint` tips the near models and `Swayed` the others. A retained picture stays valid until `weather::swaying()`.
 - `snapStep` in `camp.js` fells up to 12 trees within 75 m of the player when the front passes 48 m/s. They go through `fellWhole`, the same saved entry as a tree a tornado brings down, solo only.
@@ -534,6 +641,11 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 - `GET /api/version` returns the live build and its newest changelog title, read from the newest `data-release` entry in the shell (`worker/release.js`). Every release needs its own entry at the top of What’s new; `source/test-game-update.mjs` fails when a file is stamped newer than that entry. No database. `public/game-update.js` asks every five minutes while the page is visible, shows `#updateNotice` during play at most once an hour, and keeps `#updateButton` in the main menu until the refresh. It never reloads by itself. Call `gameUpdate.refresh()` for any other refresh.
 - `worlds.settle()` saves on this device, stops later writes, then `account.finish()` waits for the online copy. An upload cut off by a reload could still land, and the next start would then treat this device's save as an older rival and keep a spare. Solo waits at most 8 s for the network. Guests in `/world`, invited rooms and temporary worlds get a warning and a second press. Run `node source/test-game-update.mjs`.
 - `public/fix-desk.js` is the owner's fix request screen: Tell Claude on the quick wheel, a row in the main menu and F7. The controls stay hidden until the computer is linked under Dev lab. `picture()` composites the canvases in the frame it draws, and `describe()` adds the spot, view, build and recent script errors. Speech uses the browser's own recognition. Picking Tell Claude on the quick wheel calls `talk()`, which keeps the wheel up, shows the words in `#fixVoice` and never sends by itself: only the player sends or cancels it. `hear()` drives the microphone sign from the browser's own `audiostart`, `speechstart` and `end` events, restarts every session the browser ends, and waits up to 3 seconds for the last words before a note is sent. While `fixDesk.talking` is set, controller.js gives it every button and flight.js mutes the game. A blocked microphone, a failed send or anything that closes the wheel keeps the words as `draft`, and the next `talk()` or `open()` carries on from them. Run `node source/test-voice-notes.mjs`.
+- An answer to a request can bring a game as data. `public/game-check.js` is the only judge of what a game may hold and runs on the server (`worker/fixes.js`) and again in the browser (`games.bring`). Add a field to a game and it must be added there too, or `source/test-made-games.mjs` fails on the shipped games. Games live in `made_games`, one for each request, and are fetched only when the mark in `list` changes. How to write one: docs/games.md, "A game from a note".
+- `public/fix-desk.js` is the owner's fix request screen: Tell Claude on the quick wheel, a row in the main menu and F7. The controls stay hidden until the computer is linked under Dev lab. `picture()` composites the canvases in the frame it draws, and `describe()` adds the spot, view, build and recent script errors. Speech uses the browser's own recognition. Picking Tell Claude on the quick wheel calls `talk()`, which keeps the wheel up, shows the words in `#fixVoice` and never sends by itself: only the player sends or cancels it. `hear()` drives the microphone sign from the browser's own `audiostart`, `speechstart` and `end` events, and waits up to 3 seconds for the last words before a note is sent, with the wheel already closed. In Chrome it opens the microphone itself and runs a chain of short sessions on it, changing in a pause: one session past about 35 seconds stalls for seconds and drops sentences. Older browsers and Safari get one session at a time. `openMic()` prefers a plugged-in PlayStation controller's microphone while a controller is in use, and goes back to the computer's if that one is silent. Keep per-word work out of `heard`: words arrive up to 25 times a second, so `redraw` draws once a frame. While `fixDesk.talking` is set, controller.js gives it every button and flight.js mutes the game. A blocked microphone, a failed send or anything that closes the wheel keeps the words as `draft`, and the next `talk()` or `open()` carries on from them. Run `node source/test-voice-notes.mjs` and, against a running game, `node source/test-voice-notes-play.mjs`.
+
+- `public/fix-desk.js` is the owner's fix request screen: Tell Claude on the quick wheel, a row in the main menu and F7. The controls stay hidden until the computer is linked under Dev lab. `picture()` composites the canvases in the frame it draws, and `describe()` adds the spot, view, build and recent script errors. Speech uses the browser's own recognition. Picking Tell Claude on the quick wheel calls `talk()`, which keeps the wheel up, shows the words in `#fixVoice` and never sends by itself: only the player sends or cancels it. `hear()` drives the microphone sign from the browser's own `audiostart`, `speechstart` and `end` events, and waits up to 3 seconds for the last words before a note is sent, with the wheel already closed. In Chrome it opens the microphone itself and runs a chain of short sessions on it, changing in a pause: one session past about 35 seconds stalls for seconds and drops sentences. Older browsers and Safari get one session at a time. `openMic()` prefers a plugged-in PlayStation controller's microphone while a controller is in use, and goes back to the computer's if that one is silent. Keep per-word work out of `heard`: words arrive up to 25 times a second, so `redraw` draws once a frame. While `fixDesk.talking` is set, controller.js gives it every button and flight.js mutes the game. A blocked microphone, a failed send or anything that closes the wheel keeps the words as `draft`, and the next `talk()` or `open()` carries on from them. Run `node source/test-voice-notes.mjs` and, against a running game, `node source/test-voice-notes-play.mjs`.
+- An answer to a request can bring a game as data. `public/game-check.js` is the only judge of what a game may hold and runs on the server (`worker/fixes.js`) and again in the browser (`games.bring`). Add a field to a game and it must be added there too, or `source/test-made-games.mjs` fails on the shipped games. Games live in `made_games`, one for each request, and are fetched only when the mark in `list` changes. How to write one: docs/games.md, "A game from a note".
 - `worker/fixes.js` serves `/api/fix`. It stores requests in the `fix_` tables (`drizzle/0004_fix_requests.sql`, created on first use), then posts each note to the scheduled task address in `CLAUDE_FIRE_URL`. A failed delivery is retried from the game's own polling, at most once a minute. The secrets `CLAUDE_FIRE_TOKEN` and `FIX_PASSWORD` live in Cloudflare. Without both, or with a password under 12 characters, the endpoint answers 503.
 - Each request has its own key, an HMAC of its id. The link in a delivered note reads that request, and `{"action":"answer","id","key","state","text"}` replies to it. States are `working`, `question`, `live` and `closed`. Never put a link in a commit, pull request or issue. Run `node source/test-fixes.mjs`.
 

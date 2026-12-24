@@ -216,15 +216,18 @@ function walkStep(s,input){
  const walking=onFoot(s)&&s.v<18
  const feet=walking?(continuous?a.floor:walkFloor(s)):s.feet,up=s.jump
  a.lat=s.lat;a.lon=s.lon;a.height=up;a.crouch=s.crouch||0;a.phase=s.stride||0;a.bob0=a.bob||0;a.lope0=a.lope||0
- const yaw=s.yaw,tilt=s.tilt
+ const yaw=s.yaw,tilt=s.tilt,rover=s.rover,chassis=rover?.z
  advance(s,DT,input)
+ // A vehicle rides on its springs, so its height moves with the ticks too.
+ const heave=rover&&s.rover===rover?rover.z-chassis:0
+ a.heave=Math.abs(heave)<1?heave:0
  // Absorb footfalls in the vertical camera offset only. Never feed it
  // back into aiming, collision, targeting, hand position or physics.
  const contact=!s.rover&&!s.riding&&!s.third&&!s.swim&&!s.wings&&!s.falling&&!s.climb&&!s.scoped&&s.jump<=0
  const gain=contact?smooth(.15,3,s.v)*mix(.013,.024,smooth(6.5,12,s.v)):0
  a.bob=mix(a.bob0,gain,1-Math.exp(-DT*14))
  // In low gravity the eye also rises and sinks with each floating stride.
- a.lope=mix(a.lope0,contact?footLope(s,s.v,Math.PI):0,1-Math.exp(-DT*14))
+ a.lope=mix(a.lope0,contact?footLope(s,s.v,Math.PI/2):0,1-Math.exp(-DT*14))
  a.du=s.yaw-yaw;a.dv=s.tilt-tilt
  a.endLat=s.lat;a.endLon=s.lon;a.t=s.time
  // Track the change in support in world metres, including the first
@@ -292,9 +295,10 @@ function walkingView(s){
  // The interpolated chart position can straddle the cell boundary even
  // when neither endpoint had an explicit floor.
  if(Number.isFinite(a.floor)&&s.feet===a.feet)p.h+=a.floor-walkFloor(p)-mix(a.offset,a.lag,f)
+ if(s.rover&&a.heave)p.h-=a.heave*(1-f)
  if(a.tread&&s.feet===a.feet)p.tread=a.tread
  if(!s.third&&!s.swim&&!s.wings&&!s.scoped)
-  p.h+=mix(a.bob0,a.bob,f)*Math.sin(2*mix(a.phase,s.stride||0,f))+mix(a.lope0,a.lope,f)*Math.cos(mix(a.phase,s.stride||0,f))**2-landingDip(q)
+  p.h+=mix(a.bob0,a.bob,f)*Math.sin(2*mix(a.phase,s.stride||0,f))+mix(a.lope0,a.lope,f)*Math.sin(mix(a.phase,s.stride||0,f))**2-landingDip(q)
  return p
 }
 // The nozzle servo follows the commanded flight mode, never the camera.
@@ -332,9 +336,69 @@ function vectorDrive(q,input,dt){
  q.nozzle=mix(q.nozzle??angle,angle,1-Math.exp(-dt*6.4))
  q.burn=mix(q.burn||0,power,1-Math.exp(-dt*(power?11:7)))
 }
+// After a hitch the display owes the world a burst of time. Paid at once it
+// is a leap across the screen, so hand it out over the next few frames. No
+// time is lost, input always acts on the frame that reads it, and the world
+// is never more than LIMIT behind the wall clock.
+function framePace(){
+ const LIMIT=.12
+ let owed=0,usual=1/60
+ return {
+  take(dt){
+   if(!(dt>0))return 0
+   usual+=.3*Math.max(-.006,Math.min(.006,dt-usual))
+   owed+=dt
+   const give=Math.max(Math.min(owed,usual+(owed-usual)*.2),owed-LIMIT)
+   owed-=give
+   return give
+  },
+  get owed(){return owed}
+ }
+}
+const glide=framePace()
+// The picture falls between two fixed ticks. Anything that moves by ticks
+// can be drawn there: `note` what one tick changed, then `at` takes back the
+// part of it that has not happened yet. Changes made outside a tick, such as
+// a mouse turn, are kept whole. A jump to another place is never blended.
+const between={
+ note(row,keys,a,b){for(const k of keys){const d=b[k]-a[k];row[k]=Number.isFinite(d)?d:0}return row},
+ at(q,row,keys,f){for(const k of keys)if(row[k])q[k]-=row[k]*(1-f);return q}
+}
+const hullKeys=['lat','lon','h','yaw','pitch','bank','thrust','lookTilt'],turnKeys=['pitch','bank','yaw']
+const hullFrames=new WeakMap()
+function hullBefore(s){
+ let a=hullFrames.get(s)
+ if(!a){a={from:{},turn:{},step:{},swing:{},go:[0,0,0]};hullFrames.set(s,a)}
+ for(const k of hullKeys)a.from[k]=s[k]
+ a.pos=s.pos;a.body=s.body
+ a.posed=!!s.attitude
+ if(a.posed)for(const k of turnKeys)a.turn[k]=s.attitude[k]
+ return a
+}
+function hullAfter(s,a){
+ between.note(a.step,hullKeys,a.from,s)
+ a.step.yaw=Math.atan2(Math.sin(a.step.yaw),Math.cos(a.step.yaw))
+ a.posed=a.posed&&!!s.attitude
+ if(a.posed){
+  between.note(a.swing,turnKeys,a.turn,s.attitude)
+  a.swing.yaw=Math.atan2(Math.sin(a.swing.yaw),Math.cos(a.swing.yaw))
+ }
+ a.go=add(s.pos,a.pos,-1);a.t=s.time;a.end=s.pos
+ a.whole=s.body===a.body&&!s.landed&&length3(a.go)<=length3(s.vel)*DT*3+.5&&Math.abs(a.step.lon)<1
+}
+// The ship as it should be drawn right now, for the camera only.
+function flyingView(s){
+ const a=hullFrames.get(s)
+ if(!a?.whole||a.t!==s.time||a.end!==s.pos||s.landed||s.trip||s.body!==a.body)return s
+ const f=sat(s.accumulator/DT),q=between.at({...s,actor:s},a.step,hullKeys,f)
+ q.pos=add(s.pos,a.go,f-1)
+ if(a.posed&&s.attitude)q.attitude=between.at({...s.attitude},a.swing,turnKeys,f)
+ return q
+}
 function step(s,dt,input){
  s.accumulator+=dt
  while(s.accumulator+1e-12>=DT){
+  const hull=s.walk||s.trip||s.accumulator>=2*DT?null:hullBefore(s)
   if(s.walk&&!s.homing&&!s.trip){
    walkStep(s,input);if(s.edge||s.tip)heating(s,DT,0,0,0)
   }
@@ -345,6 +409,7 @@ function step(s,dt,input){
    if(!s.walk&&!s.trip&&!s.landed&&!s.homing&&typeof flightDeck!=='undefined')flightDeck.advance(s,DT)
   }
   if(!s.walk)vectorDrive(s,input,DT)
+  if(hull)hullAfter(s,hull)
   s.accumulator-=DT
  }
 }
@@ -420,21 +485,19 @@ function orbitalSpeed(q){const [radius,mu]=well(q.body);return Math.sqrt(mu/(rad
 function airLoad(q){
  return q.walk||q.landed?0:.5*airDensity(q)*q.v*q.v
 }
-// A loose object's position is advanced in chart metres, never screen
-// pixels. Lift is independent of free fall and winds can subside midair.
-function blowLoose(o,dt,m,z,mass=1){
- if(!dt||typeof alpine==='undefined'||!alpine.gust)return false
- const air=alpine.gust(o.x,o.y,o.windHeight||0)
- if(!air&&!o.windHeight)return false
- if(!o.windHeight&&m.ceiling(o.x,o.y,z+.3)<9999)return false
- const step=Math.min(dt,.14),drag=Math.min(1.25,1/Math.max(.5,mass))
- if(air){
-  const x=o.x+air[0]*step*drag,y=o.y+air[1]*step*drag
-  if(!m.torchSolid(x,y,z+(o.windHeight||0)+.7)){o.x=x;o.y=y}
+// Someone on the ground or something loose, moved by whatever flows there. A
+// lift can pick it up, and it comes down again when the wind subsides.
+function blowLoose(o,dt,m,z,mass=75){
+ if(!dt||typeof alpine==='undefined'||!alpine.flow)return false
+ const up=o.windHeight||0,flow=alpine.flow(o.x,o.y,z+up,{tall:Math.min(1.7,.4*Math.cbrt(mass)),mass,grip:up?.05:.6})
+ if(!flow&&!up)return false
+ const step=Math.min(dt,.14),speed=o.windSpeed||0
+ if(flow){
+  const x=o.x+flow.go[0]*step,y=o.y+flow.go[1]*step
+  if(!m.torchSolid(x,y,z+up+.7)&&(up>.5||!m.solidStep?.(o.x,o.y,x,y,z,.3))){o.x=x;o.y=y}
  }
- const speed=o.windSpeed||0
- o.windSpeed=speed+step*((air?.[2]||0)*drag-9.81-1.24*speed)
- o.windHeight=Math.max(0,(o.windHeight||0)+o.windSpeed*step)
+ o.windSpeed=speed+step*((flow?.go[2]||0)-9.81-1.24*speed)
+ o.windHeight=Math.max(0,up+o.windSpeed*step)
  if(!o.windHeight)o.windSpeed=0
  return true
 }
@@ -609,8 +672,8 @@ function mountStep(q,dt,input){
   vz=along*Math.sin(theta)+vz*Math.cos(theta)
   along=fwd
  }
- if(!q.body&&(h<110||globalThis.shockwave?.active)&&typeof alpine!=='undefined'&&alpine.gust){
-  const air=alpine.gust(...alpine.local(q),h)
+ if(!q.body&&(h<400||globalThis.shockwave?.active)&&typeof alpine!=='undefined'&&alpine.airMoving){
+  const [x,y]=alpine.local(q),air=alpine.flow(x,y,alpine.hydro().terrainLevel(x,y)+h,{dry:true})?.air
   if(air){
    const k=.34*(1-Math.exp(-response*dt)),u=Math.sin(q.yaw),v=Math.cos(q.yaw)
    along+=(air[0]*u+air[1]*v)*k;side+=(air[0]*v-air[1]*u)*k;vz+=air[2]*k*.48
@@ -774,6 +837,7 @@ function frontRain(s,wt){return smooth(.72,.98,frontPhase(s,wt))}
 function flashPeriod(s){return 19.1-1.8*stormLevel(s,s.climate)}
 function advance(s,dt,input){
  if(s.walk&&globalThis.journeys)input=journeys.steer(s,dt,input)
+ if(s.walk&&globalThis.games)input=games.rein(s,input)
  if(typeof buggy!=='undefined'&&s.body===0)buggy.coast?.(dt)
  s.time+=dt
  if(skyRules.calm){s.cover=-1;s.rain=s.charge=0}
@@ -798,7 +862,7 @@ function advance(s,dt,input){
   if(s.climb?.mount&&mounts.ride(dt,input))return
   if(s.climb&&typeof giants!=='undefined'&&giants.ride(dt,input))return
   if(s.rover&&!s.body)return buggy.drive(s,dt,input)
-  run(s,dt,input);return
+  run(s,dt,input);globalThis.games?.pen(s);return
  }
  if(s.scenic&&shipTrips.step(s,dt,input))return
  if(s.duskCruise){

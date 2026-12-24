@@ -6,7 +6,7 @@ constexpr int D=196;
 // double in width. All share one falloff, so a join never shows a fade.
 // Borders sit on the widest cell, 4 m, where every level has a vertex.
 constexpr int inner=64,middle=112,outer=192;
-struct Node{int i,j; U stamp;float edge,z,bed,warp;bool wide;V current;U excluded;bool regional,local;};
+struct Node{int i,j; U stamp;float edge,z,bed,warp;bool wide;V current;U excluded;bool regional,local;float soil;};
 Node cache[3][D][D];
 struct Point{V p; U color;bool water;float z,bed;Node *bank;};
 // A wet/dry edge ends where the bed meets the water plane. In particular
@@ -126,15 +126,54 @@ void garden(){
 // have changed by a hundred metres since the column was last in view.
 struct ColumnView{
  V rise=projectRay({0,0,1});
- bool sees(V offset)const{
+ bool sees(V offset,float extra=0)const{
   if(riderBounds)return true;
   V v=gridCam(offset,Z-h);
-  float span=600,r=12+guard,ahead=v.z+span*ab(rise.z);
+  float span=600,r=12+guard+extra,ahead=v.z+span*ab(rise.z);
   return ahead>-r&&ab(v.x)-span*ab(rise.x)<ahead*aspect+2*r;
  }
 };
+// Read the water of one column again, if anything there has moved.
+bool resolve(Node &a,U &flowStamp,float x,float y,bool fresh,bool fine,bool regional,U excluded,runoff::Bed *bed,U bedRev){
+ const U stamp=fine||runoff::reach::count||bed?runoff::stamp(x,y,excluded,bed):0;
+ a.excluded=excluded;
+ if(!fresh&&flowStamp==stamp)return false;
+ flowStamp=stamp;
+ auto flow=runoff::sample(x,y,bed);
+ // The natural ground under a column never changes while it stays here.
+ const float soil=fresh?land(x,y):a.soil;
+ bool wide=fresh?soil<.12f||habitat(x,y).kind==9:a.wide;
+ float edge=flow.depth>=0?(flow.depth>.001f?-mx(.5f,flow.depth*3):.8f):bankMeter(x,y,soil);
+ int index=runoff::index(int(x),int(y));
+ // The solver already owns the bed and level for this metre. Avoid
+ // surveying its river and geology again for every wave vertex.
+ float z=0;
+ if(edge<4){
+  z=bed?bed->rock:index>=0&&!strata::cut(x,y)?runoff::cells[index].z+runoff::localChange(x,y):terrainZ(x,y);
+  z+=flow.lift;
+ }
+ float warp=fresh?4.4f*(noise(.025f*x,.025f*y)-.5f):a.warp;
+ a={int(x),int(y),bedRev,edge,z,flow.depth>=0?flow.depth:basinDepth(x,y,edge,soil<.12f),warp,wide,{},excluded,regional,false,soil};
+ if(flow.depth>0){
+  a.current=runoff::current(x,y,z);
+  a.local=!a.wide&&(runoff::flood::water(int(x),int(y))>0||ab(sculpt::localOffset(x,y))>.01f);
+ }
+ if(flow.depth>=0){
+  if(index>=0){
+   auto &node=runoff::cells[index];if(flow.lift>=-.001f)a.z=mx(a.z,node.level+runoff::flood::water(x,y));
+   if(node.depth<=.001f)a.wide=false;
+  }
+ }
+ if(modified(fl(x),fl(y))&&flow.depth<=.001f){
+  float top=runoff::flood::water(x,y);
+  if(top>.001f)a.z=elevation(x,y)+top;
+  else if(flow.depth<=.001f)a.edge=100;
+ }
+ return true;
+}
+#include "water-chip.h"
 void draw(){
- total=0;
+ total=0;chip::idle();
  if(h>=145||count>vertexLimit-75000)return;
  // Include a visible edited shore even when the camera is outside its tile.
  bool fine=runoff::flood::near(X,Y,outer+4);
@@ -182,6 +221,7 @@ void draw(){
  bool paced=T>drawn&&T-drawn<.1f;
  drawn=T;++frame;
  const int borders[]={0,inner,fine?middle:outer,outer};
+ if(chip::on&&gpu&&fleet::age<=0){chip::describe(borders,fine,clipBanks,reach,clip,fade,t,view,paced);return;}
  for(int ring=0;ring<(fine?3:2);ring++){
  int from=borders[ring],to=borders[ring+1];
  if(ring&&(reach<from||count>vertexLimit-150000))break;
@@ -211,41 +251,7 @@ void draw(){
    // occasionally in case the level has moved into the picture.
    due=visibleCam(gridCam(offset,a.edge<4?a.z:Z-h),step*3+2)?d2<24*24||!(turn%(ring?6:2)):!(turn&7);
   }
-  U stamp=!due?flowStamp:fine||runoff::reach::count||bed?runoff::stamp(x,y,excluded,bed):0;
-  if(due)a.excluded=excluded;
-  if(fresh||flowStamp!=stamp){
-   flowStamp=stamp;
-   auto flow=runoff::sample(x,y,bed);
-   float soil=fresh||flow.depth<0?land(x,y):0;
-   bool wide=fresh?soil<.12f||habitat(x,y).kind==9:a.wide;
-   float edge=flow.depth>=0?(flow.depth>.001f?-mx(.5f,flow.depth*3):.8f):bankMeter(x,y,soil);
-   int index=runoff::index(int(x),int(y));
-   // The solver already owns the bed and level for this metre. Avoid
-   // surveying its river and geology again for every wave vertex.
-   float z=0;
-   if(edge<4){
-    z=bed?bed->rock:index>=0&&!strata::cut(x,y)?runoff::cells[index].z+runoff::localChange(x,y):terrainZ(x,y);
-    z+=flow.lift;
-   }
-   float warp=fresh?4.4f*(noise(.025f*x,.025f*y)-.5f):a.warp;
-   a={int(x),int(y),bedRev,edge,z,flow.depth>=0?flow.depth:basinDepth(x,y,edge,soil<.12f),warp,wide,{},excluded,regional};
-   if(flow.depth>0){
-    a.current=runoff::current(x,y,z);
-    a.local=!a.wide&&(runoff::flood::water(int(x),int(y))>0||ab(sculpt::localOffset(x,y))>.01f);
-   }
-   if(flow.depth>=0){
-
-    if(index>=0){
-     auto &node=runoff::cells[index];if(flow.lift>=-.001f)a.z=mx(a.z,node.level+runoff::flood::water(x,y));
-     if(node.depth<=.001f)a.wide=false;
-    }
-   }
-   if(modified(fl(x),fl(y))&&flow.depth<=.001f){
-    float top=runoff::flood::water(x,y);
-    if(top>.001f)a.z=elevation(x,y)+top;
-    else if(flow.depth<=.001f)a.edge=100;
-   }
-  }
+  if(due)resolve(a,flowStamp,x,y,fresh,fine,regional,excluded,bed,bedRev);
   // The waves of the atoll test lift the near water and run up its beach.
   float edge=a.edge,level=a.z,bedDepth=a.bed;
   if(const float rise=fleet::seaRise(x,y)){

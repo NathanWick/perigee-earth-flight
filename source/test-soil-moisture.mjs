@@ -6,7 +6,7 @@ import {m} from './earth-fixture.mjs'
 const read=n=>readFileSync('public/'+n+'.js','utf8')
 const files=new Map(),store={localStorage:{getItem:k=>files.get(k),setItem:(k,v)=>files.set(k,v)}}
 const sky={utc:Date.UTC(2025,6,1),speed:1}
-const boot=()=>Function('globalThis','skyTime','skyRules','HOME_LAT','HOME_LON',read('climate')+'\n'+read('atmosphere')+'\nreturn globalThis.atmosphere')(store,sky,{calm:true},0,0)
+const boot=()=>Function('globalThis','skyTime','skyRules','HOME_LAT','HOME_LON',read('climate')+'\n'+read('layers')+'\n'+read('atmosphere')+'\nreturn globalThis.atmosphere')(store,sky,{calm:true},0,0)
 let air=boot()
 m.worldStreams(1);m.liveFlow(1)
 const day=86400,wet=(x,y,d=0)=>m.rootWetness(x,y,m.terrainLevel(x,y)-d)
@@ -33,11 +33,11 @@ const before=air.state().time;step(day*.5);const jump=wet(...meadow)
  assert(age>=day*1.4,'age follows the clock '+[age,before]);assert(jump<later&&jump>.05)
 }
 step(7*day);assert(wet(...meadow)<.02,'back to normal within the week')
-step(30*day);assert(!air.state().showers.length,'and nothing left to work out')
+step(30*day);assert(!air.state().layers.damp,'and nothing left to work out')
 // Rain where the player stands.
 const q={rain:1,lon:meadow[0]/6371000,lat:meadow[1]/6371000}
 for(let i=0;i<60;i++){sky.utc+=2e4;air.step(20,q,m)}
-assert.equal(air.state().showers.length,1,'one row for one wet place');const stood=air.state().showers[0]
+assert.equal(air.state().layers.damp.length,1,'one row for one wet place');const stood=air.state().layers.damp[0]
 assert(stood.wet>.75&&m.rainSoil(stood.x,stood.y)>.7,'twenty minutes of rain')
 
 // Crops use what fell, and not the whole month after it.
@@ -52,7 +52,7 @@ assert(watered.plots[0].wet>parched.plots[0].wet+.1);watered.advance(12);assert(
 // The same pool on the same ground lasts longer when rain has filled it.
 const lasts=([x,y],rows=[])=>{
  m.liveFlow(0);m.clearFlood();m.liveFlow(1)
- new Float32Array(m.memory.buffer,m.showerPort(),5*48).set(rows);m.publishShowers(rows.length/5)
+ new Float32Array(m.memory.buffer,m.showerPort(),5*256).set(rows);m.publishShowers(rows.length/5)
  const drunk=m.floodAbsorbed();assert(m.pourWater(x,y,1000));let t=0
  for(;t<1500&&(t<140||m.floodVolume()>30);t+=15){for(let i=0;i<60;i++)m.flowStep(.25);m.ageFloodSoil(15)}
  const taken=m.floodAbsorbed()-drunk

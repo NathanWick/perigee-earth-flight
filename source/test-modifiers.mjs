@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
 import {game,frame,wasm,stems,data,restore,draw} from './timber-fixture.mjs'
-const {geo,hit,rafts}=Function(['joinery','builder','rafts'].map(f=>read('public/'+f+'.js','utf8')).join('\n')+
+const {geo,hit,rafts}=Function(['kinds','joinery','builder','rafts'].map(f=>read('public/'+f+'.js','utf8')).join('\n')+
  ';return {geo:createJoinery(),hit:timberRayHit,rafts:createRafts(()=>({}),()=>true,null,undefined,createJoinery())}')()
 function aim(x=0,z=.5){
  game.at(x,-34);game.s.feet=0;game.s.tilt=Math.atan2(1.72-z,2);frame()

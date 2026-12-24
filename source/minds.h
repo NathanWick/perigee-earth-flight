@@ -1015,7 +1015,30 @@ float steer(Agent &o,int t,float k,float a,float z,bool close,Footpath steps){
  return o.yaw;
 }
 #include "away.h"
+// How fast most of this animal moves about its own middle, in metres a second,
+// for the shared rule in notice.h. Measured on the drawn bodies: breathing and
+// looking about, the legs in a walk or a run, and the tip of a beating wing.
+float stir(const Agent &o,int t,float k){
+ const float wing=flies(t)&&o.loft>.02f?k*(k<.35f?17:6):0;
+ return mx(mx(.3f*k,mn(2*o.speed,2+.6f*o.speed)),wing);
+}
+// May it finish this moment later? Whatever just happened to it comes first.
+bool waits(const Agent &o,U key,int t,float k){
+ if(params[127]||o.id!=key||T<o.stamp||o.impacts<0||o.shock>T||o.airZ>0||weather::blowing())return false;
+ const float d=notice::distance(o.x,o.y,Z-h+o.loft);
+ if(encounter::walking&&sq(o.x-encounter::px)+sq(o.y-encounter::py)<sq(notice::close))return false;
+ const float wait=notice::wait(stir(o,t,k),d);
+ return wait>0&&!notice::due(key,T-o.stamp,wait);
+}
+// What the others see of it, and the numbers for the performance panel.
+void report(const Agent &o,U group,int t,float k){
+ // Keep the existing 13-counter wire layout for the performance panel.
+ if(o.action>=Sniff&&o.action<=Feed)social::signals[o.action-Sniff]++;
+ activity[o.action==Feed?Eat:o.action==Sniff?Investigate:o.action>=Charge?Watch:o.action]++;
+ data[bank].add(o,group,t,k);
+}
 Agent &advance(Agent &o,U key,int t,Site home,float k,float x,float y,float yaw,const Routine &r,bool young,bool close,float height,bool visitor=false){
+ if(!visitor&&waits(o,key,t,k)){report(o,home.id,t,k);return o;}
  float dt=T-o.stamp;
  bool fresh=o.id!=key||dt<0||dt>3;
  bool wing=flies(t),water=swims(t);
@@ -1195,20 +1218,19 @@ Agent &advance(Agent &o,U key,int t,Site home,float k,float x,float y,float yaw,
    if(o.loft<.001f)o.loft=0;
   }
  }
- if(!water&&(weather::blowing()||o.airZ>0)&&!fresh&&dt>0){
-  float age=mn(.2f,dt);
-  V air=weather::gust(o.x,o.y,o.airZ);
-  float drag=1/mx(1,.52f+k*.5f);
-  double a=o.x+air.x*age*drag,b=o.y+air.y*age*drag;
-  if(o.airZ>2||(!modified(fl(a),fl(b))&&shoreDistance(a,b)>-.5f)){o.x=a;o.y=b;}
-  o.airV+=age*(air.z*drag-9.81f-1.3f*o.airV);
+ // Wind and currents carry it as they carry everybody. In the air there is
+ // little to hold on to.
+ if(!water&&(weather::blowing()||o.airZ>0||o.deep>.05f)&&!fresh&&dt>0){
+  const float age=mn(.2f,dt),up=o.loft+o.airZ;
+  const V go=flow::drift(flow::at(o.x,o.y,terrainZ(o.x,o.y)+up,.9f*k),weightOf(t,k),up>0?.12f:.6f);
+  const double a=o.x+go.x*age,b=o.y+go.y*age;
+  if((go.x||go.y)&&(o.airZ>2||o.deep>.05f&&waterDepth(a,b)>.05f||!modified(fl(a),fl(b))&&shoreDistance(a,b)>-.5f)&&
+     (up>.5f||!solid::refuses(o.x,o.y,a,b,steps.height(o.x,o.y),mn(.53f,.31f*k),false))){o.x=a;o.y=b;}
+  o.airV+=age*(go.z-9.81f-1.3f*o.airV);
   o.airZ=mx(0,o.airZ+age*o.airV);
   if(o.airZ<=0)o.airV=0;
  }
- // Keep the existing 13-counter wire layout for the performance panel.
- if(o.action>=Sniff&&o.action<=Feed)social::signals[o.action-Sniff]++;
- activity[o.action==Feed?Eat:o.action==Sniff?Investigate:o.action>=Charge?Watch:o.action]++;
- data[bank].add(o,home.id,t,k);
+ report(o,home.id,t,k);
  return o;
 }
 // A solo spawn uses the same index, terrain steering and appetite as

@@ -12,20 +12,15 @@ globalThis.collapse=(()=>{
  const random=(a,b)=>a+(b-a)*Math.random()
  // Pickaxe blows it takes. A house goes in five, the tallest tower in 26.
  const strength=b=>Math.round(clamp(4+b.levels*.55,5,26))
- // What stands on the streets: name, pickaxe blows it takes, and height that
- // decides how long it takes to go over. Cars, stalls and planters give way
- // where they are.
- const wares=[,['Street lamp',3,'spark'],['Bench',2,'timber'],['Market stall',3,'crack'],['Bin',1,'land'],['Hydrant',2,'land'],['Traffic light',3,'spark'],['Car',4,'shatter'],['Planter',3,'stone']]
- const tippy=new Set([1,2,4,5,6])
- // What a vehicle meets in a slim one: its radius in metres, the force that
- // shears it off in N, and the work until it is down in J. The city's lamps
- // stand on bolts that break, so that a car comes out of it dented, not dead.
- const stems={1:[.09,2e5,22e3],4:[.28,12e3,1500],5:[.15,9e4,8e3],6:[.1,2.4e5,3e4]}
+ // What stands on the streets is a kind like any other, see kinds.js. Its
+ // height decides how long it takes to go over.
+ const kindOf=t=>kinds.street[t.what],falls=t=>kindOf(t).breaks==='over'
+ const ends={over:'knocked over',crush:'wrecked',collapse:'smashed',crumble:'smashed',flatten:'flattened'}
  function posts(q,x,y,range){
   const c=city(),list=[]
   if(!c?.mesh?.metroThings||!c.inside(x,y,range))return list
   for(const t of nearby(x,y,range)){
-   const stem=stems[t.what]
+   const stem=kindOf(t).post
    if(!stem||t.state>=0)continue
    const [u,v]=foot(t),[r,force,work]=stem
    if(Math.hypot(u-x,v-y)>range)continue
@@ -41,22 +36,16 @@ globalThis.collapse=(()=>{
    if(Math.abs(t.cx-x)<r+t.hx&&Math.abs(t.cy-y)<r+t.hy)list.push(t)
   return list
  }
- // The first bench, lamp or car on a ray. Thin poles get a little margin.
+ // The bench, lamp, car or bush that is meant.
  function touch(from,dir,reach){
   const c=city()
   if(!c?.mesh?.metroThings||!allowed()||!c.inside(from[0],from[1],reach)||from[2]-c.grade>reach+7)return
-  let best
-  for(const t of nearby(from[0]+dir[0]*reach/2,from[1]+dir[1]*reach/2,reach/2+1)){
-   let a=0,b=reach
-   for(const [p,v,m,h] of [[from[0],dir[0],t.cx,t.hx+.07],[from[1],dir[1],t.cy,t.hy+.07],[from[2],dir[2],(t.low+t.high)/2,(t.high-t.low)/2+.05]]){
-    if(Math.abs(v)<1e-9){if(Math.abs(p-m)>h)b=-1;continue}
-    const k=(m-h-p)/v,l=(m+h-p)/v;a=Math.max(a,Math.min(k,l));b=Math.min(b,Math.max(k,l))
-   }
-   if(a<=b&&(!best||a<best.d))best={thing:t,d:a,point:from.map((p,i)=>p+dir[i]*a),dir}
-  }
-  return best
+  const list=nearby(from[0]+dir[0]*reach/2,from[1]+dir[1]*reach/2,reach/2+1).map(t=>({
+   thing:t,key:place(t),hull:aiming.box(t.cx,t.cy,t.hx,t.hy,t.low,t.high),foot:c.grade,limit:reach,open:true}))
+  const best=list.length?aiming.pick('street',aiming.sight(from,dir),list):null
+  return best?{thing:best.thing,d:best.aim.d,point:from.map((p,i)=>p+dir[i]*best.aim.d),dir}:undefined
  }
- const title=hit=>!hit.thing?'Building':hit.thing.state<0?wares[hit.thing.what][0]:'Broken '+wares[hit.thing.what][0].toLowerCase()
+ const title=hit=>!hit.thing?'Building':hit.thing.state<0?kindOf(hit.thing).name:'Broken '+kindOf(hit.thing).name.toLowerCase()
  // Follow a ray to the first wall, floor or roof of a standing building.
  function aim(from,dir,reach){
   const thing=touch(from,dir,reach),wall=front(from,dir,thing?thing.d:reach)
@@ -97,16 +86,23 @@ globalThis.collapse=(()=>{
  // Which way it goes: along the blow, unless a wall is in the way.
  const ways=[[1,0],[0,1],[-1,0],[0,-1]]
  function heading(t,dir){
-  const m=city().mesh,tall=tippy.has(t.what)?t.high-t.low:1
+  const m=city().mesh,tall=falls(t)?t.high-t.low:1
   const free=([a,b])=>{for(let d=.6;d<tall+.3;d+=.6)if(m.metroLotAt(t.cx+a*d,t.cy+b*d)>=0)return false;return true}
-  // A bench goes over backwards or forwards, never onto its end.
-  const order=[0,1,2,3].filter(k=>t.what!==2||(k&1?t.hy<t.hx:t.hx<t.hy)).sort((a,b)=>ways[b][0]*dir[0]+ways[b][1]*dir[1]-ways[a][0]*dir[0]-ways[a][1]*dir[1])
+  const order=[0,1,2,3].filter(k=>!kindOf(t).sideways||(k&1?t.hy<t.hx:t.hx<t.hy)).sort((a,b)=>ways[b][0]*dir[0]+ways[b][1]*dir[1]-ways[a][0]*dir[0]-ways[a][1]*dir[1])
   return order.find(k=>free(ways[k]))??order[0]
  }
  function bump(hit,amount,quiet){
-  const t=hit.thing,key=place(t),[name,full]=wares[t.what],now=(hits.get(key)||0)+amount
+  const t=hit.thing,key=place(t),{name,blows:full,clears}=kindOf(t),now=(hits.get(key)||0)+amount
   if(!allowed())return false
   blow(hit.point,.35)
+  // A bush by a house gives what any other bush gives.
+  if(clears){
+   const id=forge.smash(t.x,t.y,4)
+   if(!id)return false
+   dust(t,.5)
+   if(!quiet&&typeof fieldcraft!=='undefined')fieldcraft.collectBrush?.(true,[id,t.x,t.y,4,237])
+   return true
+  }
   // What is left on the ground goes at the next blow.
   if(t.state>=0){
    if(!forge.smash(t.x,t.y,4))return false
@@ -120,35 +116,36 @@ globalThis.collapse=(()=>{
   return topple(t,hit.dir)
  }
  function topple(t,dir,quiet=false){
-  const c=city(),m=c.mesh,way=heading(t,dir),[name,,noise]=wares[t.what]
+  const c=city(),m=c.mesh,way=heading(t,dir),{name,crash,breaks}=kindOf(t)
   if(!forge.smash(t.x,t.y,way))return false
   t.far=Math.hypot(t.cx-alpine.local(s)[0],t.cy-alpine.local(s)[1])
-  if(typeof trailSound==='function')trailSound(noise,.95+.1*Math.random(),t.far)
-  if(tippy.has(t.what)&&c.live&&c.tips.length<8){
+  if(typeof trailSound==='function')trailSound(crash,.95+.1*Math.random(),t.far)
+  if(falls(t)&&c.live&&c.tips.length<8){
    // The bounds of a lamp include its arm. Its address is where it stands.
    const [cx,cy]=foot(t)
    m.metroHold(t.x,t.y,1)
    c.tips.push({x:t.x,y:t.y,cx,cy,dx:ways[way][0],dy:ways[way][1],start:s.time,time:.35+.33*Math.sqrt(t.high-t.low),angle:0,tall:t.high-t.low,far:t.far})
   }else dust(t,1)
-  if(!quiet)notify(name+(t.what===7?' wrecked':t.what===3||t.what===8?' smashed':' knocked over')+' · Undo with the laser')
+  if(!quiet)notify(name+' '+ends[breaks]+' · Undo with the laser')
   return true
  }
  const foot=t=>{const w=city().mesh.metroFoot(t.x,t.y)/4,f=new Float32Array(city().mesh.memory.buffer);return [f[w],f[w+1]]}
  function dust(t,k){
-  const n=t.what===7?9:5
+  const n=kindOf(t).breaks==='crush'?9:5
   for(let i=0;i<n;i++)puff(s.time+random(0,.12),t.cx+random(-t.hx,t.hx),t.cy+random(-t.hy,t.hy),t.low+random(.1,.5),random(-1,1),random(-1,1),random(.1,.7),.25*k,.9*k,random(1.2,2.6),.05)
  }
- // Benches and stalls in the path of a vehicle go down before the body meets
+ // Benches, stalls and bushes in the path of a vehicle go down before the body meets
  // them. Lamps and the like are posts the bodywork folds round; see posts.
  // Cars and planters stop the truck first; see ram.
  function plow(q,x,y,sin,cos,long,wide,u,v,speed,mass){
   if(q!==s||speed<5||!allowed()||!city()?.mesh?.metroThings||!city().inside(x,y,8))return 0
   let lost=0
   for(const t of nearby(x,y,long+1)){
-   if(t.state>=0||t.what!==2&&t.what!==3||t.low>city().grade+1)continue
+   const {drag,clears}=kindOf(t)
+   if(t.state>=0||!drag||t.low>city().grade+1)continue
    const [a,b]=foot(t),dx=a-x,dy=b-y,ahead=dx*sin+dy*cos,side=dx*cos-dy*sin
    if(Math.abs(side)>wide+.3||Math.abs(ahead)>long+.35||dx*u+dy*v<0)continue
-   if(topple(t,[u,v]))lost+=60/mass,globalThis.instruments?.hit([a,b,t.low+.6],7)
+   if(topple(t,[u,v],clears))lost+=drag/mass,globalThis.instruments?.hit([a,b,t.low+.6],7)
   }
   return Math.min(.4,lost)
  }
@@ -160,7 +157,7 @@ globalThis.collapse=(()=>{
  function pick(from,dir){
   const hit=aim(from,dir,4.5)
   if(!hit)return false
-  if(typeof trailSound==='function')trailSound(hit.thing?hit.thing.what===2||hit.thing.what===3?'chop':'stone':'rock',.94)
+  if(typeof trailSound==='function')trailSound(hit.thing?kinds.materials[kindOf(hit.thing).material].noise:'rock',.94)
   globalThis.instruments?.hit(hit.point,4)
   strike(hit,1)
   return true

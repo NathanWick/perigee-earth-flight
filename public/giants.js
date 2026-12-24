@@ -21,7 +21,7 @@ const giants=(()=>{
   if(!at){residents.delete(id);if(actors.delete(id)&&s.climb?.id===id)dismount()}
   else residents.set(id,at)
  }
- let m,c,bodies,ruins,stones,near=[],scope=false,chosen,fireAt=-Infinity,last=0,camera,seen,stunned=-1e12
+ let m,c,bodies,lies,ruins,stones,near=[],scope=false,chosen,fireAt=-Infinity,last=0,camera,seen,stunned=-1e12
  layer.id='hunt';layer.hidden=true
  layer.innerHTML='<button id="findGiant">Locate</button><span></span><button id="rifleScope">Scope</button>'
  $('hud').append(layer)
@@ -40,6 +40,7 @@ const giants=(()=>{
   ridges=new Float32Array(m.memory.buffer,m.ridgeData(),12*25*4)
   ruins=new Uint32Array(m.memory.buffer,m.giantRuin(),12)
   bodies=new Float32Array(m.memory.buffer,m.giantBuffer(),12*16)
+  lies=new Float32Array(m.memory.buffer,m.giantLies(),12*6)
   stones=new Float32Array(m.memory.buffer,m.stoneBuffer(),28*16)
  }
  function actor(id,spawn){
@@ -188,7 +189,8 @@ const giants=(()=>{
   if(o.poseTime===t)return
   o.poseTime=t
   if(t-o.last>240&&o.last!==-1e12){
-   o.condition.fill(1);hobble(o,o.last+240)
+   // Legs mend. An arm that came off lies somewhere, so it stays off.
+   o.condition=o.condition.map((v,i)=>o.hp&&arms.includes(i)&&!v?0:1);hobble(o,o.last+240)
    o.last=-1e12;o.hp=hp;o.dead=-1e12;o.locks=3
   }
   const total=distance(o,t),leg=Math.floor(total/23),d=total-leg*23,at=point(o,total)
@@ -350,6 +352,52 @@ const giants=(()=>{
    globalThis.fieldAudio?.play(ac,'rumble',.6,.25*near,bus)
   }
  }
+ // The ground carries a blow of this strength to the player, `d` metres away.
+ function shake(t,d,strength){
+  if(strength<=.004||s.climb)return
+  // A distant step never cuts short a stronger one still arriving.
+  if(t>=impactAt+.5||strength>force){force=Math.max(tremor(),strength);impactAt=t+d/GROUND;felt=false}
+ }
+ // An arm that is ruined comes off and is an object of its own from then on:
+ // pieces.js lets it fall, and everybody meets the same outline as before.
+ const arms=[2,3],fallen=[]
+ function shed(o,part){
+  const i=near.indexOf(o)
+  if(part===3){o.reach=null;if(s.climb?.id===o.id&&s.climb.hand)dismount()}
+  if(i<0||!m?.titanBones||!globalThis.pieces)return
+  const v=new Float32Array(m.memory.buffer,m.titanBones(i),1+9*40),cs=Math.cos(o.yaw),sn=Math.sin(o.yaw),bones=[]
+  // From the chart to the way it faces: ahead, right and up.
+  const turn=(x,y,z)=>[x*cs+y*sn,x*sn-y*cs,z]
+  for(let n=0;n<v[0];n++)if(v[9+9*n]===part)bones.push([...turn(...v.subarray(1+9*n,4+9*n)),...turn(...v.subarray(4+9*n,7+9*n)),v[7+9*n],v[8+9*n]])
+  if(!bones.length)return
+  const side=part===2?-1:1,velocity=limbs.find(l=>l.titan===o.id&&l.part===part)?.velocity||[0,0,0]
+  const piece=pieces.launch({id:o.id,position:[o.x,o.y,o.z],velocity:[...velocity],axes:[[cs,sn,0],[sn,-cs,0],[0,0,1]]},
+   {bones,density:things.materials.stone.density,velocity:[0,side*14*o.k,0],spin:[side*.11,0,0],landed:thud})
+  if(!piece)return
+  piece.name=o.name+' · '+things.bodies.titan[part].name
+  fallen.push(Object.assign(piece,{titan:o.kind,size:o.k,part,row:o.row.slice(),feet:Array.from(feetData.subarray(4*i,4*i+4))}))
+  while(fallen.length>8)fallen.shift().gone=true
+ }
+ // The end of the whole: what still hung on it drops as well.
+ function collapse(o,age){for(const i of arms){if(o.condition[i]&&age<4)shed(o,i);o.condition[i]=0}}
+ function thud(q,speed){
+  const t=liveWorld.now(),[x,y]=alpine.local(s),d=Math.hypot(q.p[0]-x,q.p[1]-y),power=Math.min(1,speed/60)*Math.min(1,q.size)
+  if(power<.05||t-(q.dust??-1e9)<3)return
+  q.dust=t
+  shake(t,d,1.2*power*smooth(5000,200,d))
+  footfall({kind:q.titan,x:q.p[0],y:q.p[1]},x,y,d,1.3*power)
+  // So much stone pushes the air out from under it.
+  globalThis.shockwave?.add({x:q.p[0],y:q.p[1],r:46*power*q.size,burst:q.p[2]})
+ }
+ // The slots behind the walking ones. Where would the old body stand now?
+ function lay(q,i,t){
+  const [f,r,u]=q.axes,l=r.map(v=>-v),at=[0,1,2].map(n=>q.p[n]-f[n]*q.from[0]-r[n]*q.from[1]-u[n]*q.from[2])
+  // Its axes as one turn: x, y, z, w.
+  const w=Math.sqrt(Math.max(0,1+f[0]+l[1]+u[2]))/2,x=Math.sqrt(Math.max(0,1+f[0]-l[1]-u[2]))/2,y=Math.sqrt(Math.max(0,1-f[0]+l[1]-u[2]))/2,z=Math.sqrt(Math.max(0,1-f[0]-l[1]+u[2]))/2
+  const row=q.row.slice();row[0]=at[0];row[1]=at[1];row[2]=at[2];row[4]=0;row[7]=9;row[8]=-1;row[12]=1
+  bodies.set(row,16*i);feetData.set(q.feet,4*i);palms[4*i+3]=0;ruins[i]=1<<q.part
+  lies.set([q.part,Math.sign(l[2]-u[1])*x,Math.sign(u[0]-f[2])*y,Math.sign(f[1]-l[0])*z,w,q.dust==null?0:Math.max(0,1-(t-q.dust)/14)],6*i)
+ }
  function impacts(o,t,x,y){
   const r=o.rig,continuous=t>o.tick&&t-o.tick<.36,land=continuous&&o.wasAir&&!o.air
   for(let i=0;i<2;i++){
@@ -359,11 +407,7 @@ const giants=(()=>{
     leg.dust=t;leg.power=land?1:.64
     const d=Math.hypot(x-pad.x,y-pad.y)
     const strength=(small(o)?.22*smooth(90,10,d):1)*leg.power*(.3*smooth(4200,900,d)+.7*smooth(1500,85,d))
-    if(strength>.004&&!s.climb&&(!land||i===0)){
-     const due=t+d/GROUND
-     // A distant step never cuts short a stronger one still arriving.
-     if(t>=impactAt+.5||strength>force){force=Math.max(tremor(),strength);impactAt=due;felt=false}
-    }
+    if(!land||i===0)shake(t,d,strength)
     if(d<(small(o)?300:6000)&&(!land||i===0))footfall(o,x,y,d,(small(o)?.16:1)*(s.climb?.35:land?1:.72))
    }
    leg.prev=leg.n
@@ -433,8 +477,11 @@ const giants=(()=>{
   for(const [id,[u,v]] of residents)if(Math.hypot(x-u,y-v)<3200)collect(actor(id))
   for(const id of territories)collect(actor(id))
   if(actors.size>48)for(const [id,o] of actors)if(o.born<0&&t-o.last>250&&!active.includes(o))actors.delete(id)
-  near=active.sort((a,b)=>a.d-b.d).slice(0,12)
-  c[252]=near.length
+  for(let i=fallen.length;i--;)if(fallen[i].gone||!pieces.list.includes(fallen[i]))fallen.splice(i,1)
+  const away=q=>Math.hypot(q.p[0]-x,q.p[1]-y),lying=fallen.filter(q=>away(q)<12000).sort((a,b)=>away(a)-away(b)).slice(0,4)
+  near=active.sort((a,b)=>a.d-b.d).slice(0,12-lying.length)
+  c[252]=near.length+lying.length
+  lies.fill(0);lying.forEach((q,i)=>lay(q,near.length+i,t))
   if(!felt&&t>=impactAt){felt=true;if(force>.16&&s.walk)globalThis.instruments?.buzz?.('stride')}
   introduce(t,x,y)
   near.forEach((o,i)=>{impacts(o,t,x,y);attention[i]=o.inspect;soleData.set(o.rig.soles,i*8);feetData.set(o.rig.feet,i*4);cross.set(o.rig.cross,i*75);bodies.set(o.row,i*16);ruins[i]=o.condition.reduce((bits,v,j)=>v?bits:bits|1<<j,0);ridges.set(o.spine,i*100);if(o.reach!=null)palms.set(handPose(o,t),i*4);else palms[i*4+3]=0})
@@ -462,7 +509,7 @@ const giants=(()=>{
   osc.connect(gain);gain.connect(outsideBus);osc.start();osc.stop(start+duration)
  }
  function receive(a,event){
-  if(!a){if(s.climb)dismount();tailHint=null;stunned=-1e12;actors.clear();met.clear();plate.hidden=true;rocks.length=flashes.length=blasts.length=0;chosen=aimNext=undefined;fireAt=lastSlice=-Infinity;airgun=false;return}
+  if(!a){if(s.climb)dismount();tailHint=null;stunned=-1e12;actors.clear();met.clear();plate.hidden=true;rocks.length=flashes.length=blasts.length=0;for(const q of fallen)q.gone=true;chosen=aimNext=undefined;fireAt=lastSlice=-Infinity;airgun=false;return}
   const [,id,quality,x,y,z,seed]=a,t=event.time
   if(id>=70000000&&!actors.has(id))return
   const o=actor(id)
@@ -474,7 +521,7 @@ const giants=(()=>{
     o.locks--;o.condition[1]=Math.min(o.condition[1],o.locks/3);o.last=t
     if(event.mine&&event.age<2){notify(o.locks?'Head strike · '+o.locks+(o.locks===1?' seal left':' seals left'):'Crown released · E to grab');play(542,.26,.18)}
    }else if(quality===6&&o.locks===0){
-    o.dead=o.last=t;o.hp=0;o.condition[1]=0
+    collapse(o,event.age);o.dead=o.last=t;o.hp=0;o.condition[1]=0
     if(event.mine&&event.age<10)trail.claim(o.name,event.id)
     if(s.climb?.id===id)dismount()
    }
@@ -489,7 +536,8 @@ const giants=(()=>{
    // A crown hit shakes the whole head. Ship guns count for two rifles.
    const hit=things.harm('titan',o.condition,part,gem?7.7/hp:ship?1.85:1,1)
    o.last=t;hobble(o,t)
-   if(hit.broke&&event.mine&&event.age<4&&!gem)notify(o.name+' · '+hit.name+' ruined'+(part===1?' · No more lightning':part===2?' · It can no longer throw':part>3?' · It can barely walk':''))
+   if(hit.broke&&arms.includes(part)&&event.age<4)shed(o,part)
+   if(hit.broke&&event.mine&&event.age<4&&!gem)notify(o.name+' · '+hit.name+' ruined'+(part===1?' · No more lightning':part===2?' · It comes off':part>3?' · It can barely walk':''))
   }
   if(gem){
    o.hp--;o.last=t
@@ -498,7 +546,8 @@ const giants=(()=>{
     else if(event.mine)notify('Crown hit · '+o.hp+' / '+hp+' remaining')
     if(event.mine||!o.hp)play(o.hp?946:119,o.hp?.45:2.3,.19)
    }
-   if(!o.hp){o.dead=t;if(event.age<4&&camera)voice(o,camera.x,camera.y,o.d,1.2);return}
+   if(!o.hp){
+    collapse(o,event.age);o.dead=t;if(event.age<4&&camera)voice(o,camera.x,camera.y,o.d,1.2);return}
   }
   if(tempers[o.kind].gentle)return
   const {work,sense}=things.able('titan',o.condition)
@@ -571,6 +620,7 @@ const giants=(()=>{
  function approachHand(){
   const o=near.find(a=>a.id===chosen&&a.hp)||near.find(a=>a.hp)
   if(!o||!s.walk||(s.body||0)!==(globalThis.groundId||0)||s.trip||s.climb)return notify('Summon a giant on foot first · F2')
+  if(!o.condition[3])return notify(o.name+' has lost that hand')
   if(liveWorld.now()-o.last<9)return notify('Let the giant settle first')
   liveWorld.post([7,o.id])
  }
@@ -778,12 +828,13 @@ const giants=(()=>{
   if(!ship&&typeof trailSound==='function')trailSound('rifle')
   else {play(ship?92:184,.48,.28);play(910,.088,.11)}
   if(ship){airgun=true;volley=t}
-  const hit=m.scopePick(),o=hit?near[Math.abs(hit)-1]:target()
+  // A limb on the ground is one more thing in the way of a round.
+  const pick=m.scopePick(),hit=Math.abs(pick)>near.length?0:pick,o=hit?near[Math.abs(hit)-1]:target()
   const {x,y,z}=camera
   trail.reportShot?.(x,y,z,ship)
   // A guardian takes the shot when the sight rests on it and nobody
   // stands in between. Anything else is up to the round in flight.
-  if(!ship&&typeof trail.shoot==='function'&&(!hit||trail.inFront?.())){
+  if(!ship&&typeof trail.shoot==='function'&&(!hit||trail.inFront?.(o.d-15))){
    const surface=!hit&&globalThis.instruments&&typeof fieldcraft!=='undefined'?fieldcraft.inspect?.(90):null
    const close=!hit&&o?.hp&&o.d<=reach&&aim(o,x,y,z).diff<=.26
    trail.shoot((round,end)=>{

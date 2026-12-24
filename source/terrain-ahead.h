@@ -23,6 +23,7 @@ Vert nearStore[90000],farStore[260000];
 U nearIndex[260000],farIndex[800000],slots[2][8192];
 Grid grids[2][73][73];
 V lattice[7][73][73],corners[7];
+bool plain[7][73][73];
 Set sets[2]={{nearStore,nearIndex,90000,260000,4,2,grids[0]},{farStore,farIndex,260000,800000,6,5,grids[1]}};
 void nextFrame(){for(auto &s:sets)s.at0=-1;}
 void drop(int id){
@@ -71,6 +72,8 @@ void use(int id){
  terrainOrigin=s.origin;
  memcpy(::lattice[s.first],lattice[s.first-4],s.rings*sizeof lattice[0]);
  memcpy(corner+s.first,corners+s.first-4,s.rings*sizeof(V));
+ memcpy(::plain[s.first],plain[s.first-4],s.rings*sizeof plain[0]);
+ for(int l=s.first;l<s.first+s.rings;l++)++drawnGround[l];
  s.ready=false;s.taken=true;
 }
 bool take(int id){
@@ -147,7 +150,7 @@ void slice(int id){
  for(int i=0;i<3;i++)ringEye[i]=s.around[i];
  terrainOrigin=s.origin;terrainEye=(eye-terrainOrigin)+cameraTail;radialTerrain=bankMesh::ahead=true;vertexLimit=CAP;
  const int width=2*N+1;
- Ring r={ringPlace(s.level,ringMorph(),s.grid),lattice[s.level-4],s.row,s.row+1,CAP,s.column,s.column+=columns};
+ Ring r={ringPlace(s.level,ringMorph(),s.grid),lattice[s.level-4],plain[s.level-4],s.row,s.row+1,CAP,s.column,s.column+=columns};
  if(!s.phase){
   ringNodes(r);
   if(s.column>=width){s.column=0;s.row++;}

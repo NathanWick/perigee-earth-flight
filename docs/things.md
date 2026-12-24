@@ -5,7 +5,7 @@ Nathan's rule: a rock, an animal, a person, a tree, a vehicle and a Titan are th
 | Call | What it answers | Who has it now |
 | --- | --- | --- |
 | `read(o)` | Facts: name, place, age or birth, weight, material, condition | animal, person, tree, rock, vehicle, titan, item |
-| `near(x, y, r)` | Outlines that can be touched: one upright column, a `hull` for a vehicle or a `bone` for one limb, with `mass` and `push` | animal, person, vehicle, titan, item |
+| `near(x, y, r)` | Outlines that can be touched: one upright column, a `hull` for a vehicle or a `bone` for one limb, with `mass` and `push` | animal, person, vehicle, titan, limb, item |
 | `solid` | Its outlines stand in the way of all who walk | vehicle, titan, item |
 | `parts(o)` | The objects it is made of | vehicle, titan |
 | `mind(o)` | What it wants, with weights | animal, person |
@@ -16,12 +16,35 @@ Nathan's rule: a rock, an animal, a person, a tree, a vehicle and a Titan are th
 - `things.mass(kind, o)` is the only place that knows a weight. Do not estimate one from a size elsewhere.
 - The facts are read from their owner when asked. Do not store them here, and do not add them to a save.
 - Thousands of animals and trees stay in the engine and answer through this file.
+- `things.met(striker, who, o, facts)` tells games of a contact that physics has settled. Call it once where a new kind of mover settles its contacts.
 - `things.strike(o, nx, ny, speed, kg)` lets something loose hit an outline. Both share the blow by weight, and a hard one knocks a person or an animal down through `trail.knock`. Loose vehicle parts use it. Vehicles use the same two limits in traffic.js.
 - `push` needs no mind. Return how far the thing really moved.
 - `public/mounts.js` does the mounting for every kind and knows none of them. It uses the `s.climb` slot, so everything that waits for free hands already waits. A kind with `hosts` answers Y / E when nothing else does. The rest is on the quick wheel, under Mount. Nothing is saved: after a reload the player falls from where they sat.
 - `lens` in a seat is how far above it a driving camera stands (`mounts.camera`, `mounts.lens`).
 - The engine writes the seats of the city dragon (`dragonSeats`) and the Titans (`titanSeats`) as it draws them. Titan seats leave out lean and bob, and the page adds those of the moment.
 - Wild and tame animals are still ridden through `companions.ride`, which steers them. Check with `node source/test-mounts.mjs`.
+
+## Pointing at things
+
+Do not write an aim check for a kind. `public/aiming.js` decides what the player means, for every object and every hand tool, and knows no kinds.
+
+- The owner lists what is in reach, each with its outline (`hull`, `bone`, `ball` or a column) and a `key`, and calls `aiming.pick(question, aiming.line(), list)`. The answer carries `aim`: `cost`, `d`, `miss`, `range`, `f` and `sure`.
+- Order: a hit under the crosshair, the nearest first. Then a miss of about four degrees, or the ground just in front of something with a `foot`. Then, only for things that give `facing`, whatever the player faces, such as a door.
+- What was meant within the last half second may be missed by 1.6 times as much and wins a close call. It never beats a clean hit. `question` keeps these memories apart.
+- `aim.cost` is one scale for everything, so two answers can be compared: the lower one is meant.
+- `sure` is false when the thing is only faced. A tool that changes something by itself, such as the automatic switch of tools, should wait for `sure`.
+- The rifle is exact and asks `solidRay`. Building places wood by its own finer rules, and asks only for the cost.
+- Test: `source/test-aiming.mjs`. Tests that load camp.js, buggy.js, field-items.js, cargo.js or another file that picks also load aiming.js.
+
+## What things are and what they are made of
+
+`public/kinds.js` is the one list. `materials` holds weight, whether it burns, its noise and how it ages. `list` holds one row for each kind: a tree, a bench, a parked car, a stick to pick up. No code may ask for a name or compare a number: read the row (`kinds.street[t.what]`, `kinds.loose[o.kind]`, `kinds.list.bench`).
+
+- A new street thing is one row with the next `street` number and a drawing in `source/metro.h` that starts with `Mark mark(ItsName)`. Falling, breaking, ageing, noises, vehicles and tools follow from the row. Numbers never change, because saves and the engine know them.
+- `tool` is the one made for a kind. `breaks` says how it comes down, and `wreck` in metro.h draws that.
+- Run `node source/kinds.mjs` after a change. It writes `source/kinds.h` for the engine, so rebuild the wasm too.
+- Animals are rows in `source/ecology.mjs`. `bodyRows` gives each kind of body its `family`, its `build` (where a hit lands) and whether it flies (`fly`: free or short). `hp`, `bite`, `tame` and `pace` sit beside it. All are read from `lifeProfiles`. Whether one swims is `habitatType==='aquatic'`.
+- Check with `node source/test-kinds.mjs`.
 
 ## Solid shapes
 
@@ -31,9 +54,23 @@ Do not write a collision rule for a kind. List its shapes, and every mover meets
 - `source/solids.h` asks for whoever walks: the player (`solidSlide`), animals and people (`solidStep`), and anything about to be put down (`solidHit`). Trees, stumps, rocks, ore, builds and the dead are listed there by the part of the engine that owns them.
 - `public/bodies.js` asks for whatever the page moves: vehicles, logs, loose wheels, the camera (`touch` for a vehicle, `point` for a ball). It measures the same distances. `node source/test-solids.mjs` compares the two.
 - `things.place` hands the engine every outline of the kinds marked `solid`, once a frame. Animals and people are not marked: walkers step round each other by themselves.
+- `solidRay` in the same file asks for a straight line: how far it gets before something that stays put stops it. Rounds, looks (`sees` in trail.js) and the sight use it. The page adds the ground and whoever can be hurt. Check with `node source/test-solid-lines.mjs`.
+- Leaves are soft. They never stop anybody. `softAt` says how deep a walker stands in any bush, wild, in a bed or by a city house, and walking slows by it.
 - One rule for all: a step is refused only when it goes deeper. Whoever is inside something can walk out.
 - Give an outline its `mass`. Without one it cannot be moved. Give it a `velocity` when it moves by itself, as a Titan's foot does.
+- A part that comes off takes its shapes along. `pieces.launch(parent, {bones, density})` turns any list of bones into a free body with its own weight, and `pieces.solids` lists it for everybody until the session ends. A Titan's ruined arm does this. The engine draws it with the code that drew it on the shoulder: `giantLies` says how the old body would be turned if it had fallen along.
 - The limbs of the Titans come from one joint table in `source/titan-forms.h`, read by the drawing and by `titanBones`. A new guardian is one more row.
+
+## Flows
+
+A solid stops you, a flow carries you. A tornado, a haboob, a blast, a river and a flood are flows. Each says one thing: which way it goes at a place, and how fast. `source/flows.h` does the rest, as one flow meeting one body. Nothing counts drops or grains.
+
+- `alpine.flow(x, y, z, {tall, mass, grip})` returns the air, the water, how much of the body is under water, and `go`, the speed at which it is carried. Without a `grip` it takes a speed `u, v` and `dt` and gives the change of speed instead, for things that fly or roll by themselves. It returns nothing where all is still.
+- A body needs only its weight. A light one is carried, a heavy one stands, and `grip` is how well it holds on: about .6 on foot, .05 when afloat or in the air.
+- A new storm adds its wind in `flow::at`, with its density. New moving water shows up in `runoff::current`. Everybody then feels it.
+- Animals ask `flow::drift` in the engine, the rest ask `alpine.flow`. It is the same function.
+- Storms blow about two and a half times slower than real ones, so their air counts six times as dense (`bite`).
+- `node source/test-flows.mjs` checks weight, edges, rivers, swimming and frame rate.
 
 ## Parts that matter
 
@@ -55,4 +92,4 @@ Do not write a collision rule for a kind. List its shapes, and every mover meets
 
 People and self-driving cars of the city live by the clock until something touches them: see [routines.md](routines.md).
 
-Still to move over: buildings and tools (facts) and people's own list of wishes. Run `node source/test-things.mjs`.
+Still to move over: benches and lamps of the cartoon towns (they are parts of buildings there), buildings and tools (facts) and people's own list of wishes. Run `node source/test-things.mjs`.

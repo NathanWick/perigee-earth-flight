@@ -296,7 +296,7 @@ function stepSkydive(q,dt,c){
  const rho=airDensity({body:q.body,h:d.z}),gravity=localGravity(q.body,d.z)
  const f=c.forward||0,r=c.side||0,norm=Math.max(1,Math.hypot(f,r))
  const a=Math.sin(q.yaw),b=Math.cos(q.yaw)
- const gust=alpine.gust?.(...alpine.local(q),q.jump)||[0,0,0]
+ const gust=alpine.flow?.(...alpine.local(q),(q.feet??0)+q.jump,{dry:true})?.air||[0,0,0]
  // A spread body has CdA ~0.54 m². A fully inflated ram-air canopy
  // presents ~44 m². Use the exact quadratic drag decay for a fixed step
  // so a high-speed exit never reverses the velocity on canopy opening.
@@ -341,6 +341,12 @@ function landOnFoot(q){
 }
 // Motion follows the resolved waterline at each tick. A swimmer can
 // hold a chosen depth and will be lifted out by a rising bottom.
+// How fast wind and water carry somebody on foot, swimming or in the saddle.
+function carrying(q){
+ if(typeof alpine==='undefined'||!alpine.flow)return
+ const back=q.riding?.animal&&typeof things!=='undefined'?things.mass('animal',q.riding.animal):0,afloat=q.falling||q.jump>.3
+ return alpine.flow(...alpine.local(q),(q.feet??alpine.line?.(q)??0)+(q.jump||0),{mass:75+back,grip:afloat?.05:.6})?.go
+}
 function swimStep(q,dt,c){
  const here=alpine.swimSpace?.(q,true)
  const depth=alpine.water(q,here)
@@ -354,6 +360,8 @@ function swimStep(q,dt,c){
  q.east=mix(Math.max(-8,Math.min(8,q.east)),(f*Math.sin(q.yaw)+r*Math.cos(q.yaw))*speed,k)
  q.north=mix(Math.max(-8,Math.min(8,q.north)),(f*Math.cos(q.yaw)-r*Math.sin(q.yaw))*speed,k)
  q.v=Math.hypot(q.east,q.north);q.stride+=q.v*dt
+ const stream=q.swim&&carrying(q)
+ if(stream){q.east+=k*stream[0];q.north+=k*stream[1];q.v=Math.hypot(q.east,q.north)}
  q.skid=q.dashTime=q.jump=q.jv=0
  const dx=q.east*dt,dy=q.north*dt
  if(q.v>.001){
@@ -403,7 +411,20 @@ function footCadence(q){
 // Each stride floats where gravity is low. Highest midway between two boots.
 function footLope(q,speed=q.v,phase=q.stride||0){
  const slow=1-footTempo(q)
- return slow>0?.21*slow*smooth(.4,3,speed)*Math.cos(phase)**2:0
+ return slow>0?.21*slow*smooth(.4,3,speed)*Math.sin(phase)**2:0
+}
+// Where a boot is in its step: `fore` from -1 behind to 1 ahead, `lift` 0 to
+// 1. A boot carries the body midway, at half a turn, and moves back exactly as
+// fast as the ground does while it is down, so it never slides. `length` is
+// how far it reaches from the hip and `pace` the metres covered in a radian.
+function bootStep(phase,length,pace){
+ const turn=2*Math.PI,a=phase-Math.PI-turn*Math.floor((phase-Math.PI)/turn+.5)
+ // At a crawl one boot takes over as the other lifts, and steps are short.
+ const down=Math.max(.5,Math.min(1.5,length/Math.max(.001,pace))),size=Math.min(1,down*pace/length)
+ if(Math.abs(a)<=down)return {fore:-a/down*size,lift:0,down:true}
+ const u=((a<0?a+turn:a)-down)/(turn-2*down)
+ // It trails on for a moment as it leaves the ground.
+ return {fore:(2*u*u*(3-2*u)-1-1.4*u*(1-u)*(1-2*u))*size,lift:Math.sin(Math.PI*u),down:false}
 }
 // Yaw remains the sightline for tools. The body holds its heading during
 // a stationary orbit, including when the camera passes the front of the suit.
@@ -413,6 +434,7 @@ function canOrbitWalker(q){
   !(typeof fieldcraft!=='undefined'&&(fieldcraft.placing||fieldcraft.seated))
 }
 function turnWalker(q,angle,idle=canOrbitWalker(q)&&!q.orbitReturn&&q.v<.12){
+ if(globalThis.games)angle=games.swing(q,angle)
  q.yaw+=angle
  if(idle&&angle){
   const a=(q.walkOrbit||0)+angle
@@ -456,7 +478,34 @@ function crouchStep(q,dt,c){
  if(next<old&&(q.body||0)===(globalThis.groundId||0)&&typeof forge!=='undefined'&&forge.headroom?.(q,next)===false)next=old
  q.crouch=next
 }
+// Forgiving jumps. A press shortly before landing waits for the ground, and
+// one just after walking off an edge still counts. Human timing, so the
+// windows are the same in every gravity.
+const jumpEarly=.15,jumpLate=.12,footings=new WeakMap()
+function footing(q){
+ let a=footings.get(q)
+ if(!a){a={ground:-10,wish:-10,power:0};footings.set(q,a)}
+ return a
+}
+const airborne=q=>q.jump>0||q.falling||q.jv>0
+function askJump(q,power){
+ const a=footing(q)
+ // jv is only positive here after a jump or a push, never after a step off.
+ const late=q.time-a.ground<=jumpLate&&q.time>=a.ground
+ if(airborne(q)&&!late){a.wish=q.time;a.power=power;return false}
+ q.jv=power;q.falling=false;q.skid=0
+ a.wish=a.ground=-10
+ return true
+}
+function footingStep(q){
+ const a=footing(q)
+ if(q.wings||q.swim||q.climb||q.scramble){a.wish=a.ground=-10;return}
+ if(airborne(q)){if(q.jv>0)a.ground=-10;return}
+ a.ground=q.time
+ if(q.time-a.wish<=jumpEarly&&q.time>=a.wish)askJump(q,a.power)
+}
 function run(q,dt,c){
+ footingStep(q)
  if(q.ship?.altitude>0){
   const h=q.ship.altitude
   q.ship.altitude=Math.max(0,h-dt*Math.min(28,1.5+Math.sqrt(h*6)))
@@ -516,21 +565,19 @@ function run(q,dt,c){
  // A sustained run ramps identically with or without a tool in hand.
  const ramp=c.superSprint&&drive?Math.max(0,Math.min(1,(q.dashTime-.45)/4)):0
  const gait=q.riding||typeof trail==="undefined"?1:trail.gait??1
- const limit=(drive?mix(runSpeed,620,ramp*ramp):q.riding?5.7:3.2)*gait*(1-.5*low)
+ let limit=(drive?mix(runSpeed,620,ramp*ramp):q.riding?5.7:3.2)*gait*(1-.5*low)
+ // Leaves hold a walker back. A super sprint tears through them.
+ if((f||x)&&limit<=16&&!q.riding&&!q.falling&&q.body===(globalThis.groundId||0)&&typeof alpine!=='undefined')limit*=1-.6*(alpine.leaves?.(q)||0)
  const pace=drive&&!q.riding&&!q.falling?globalThis.parkour?.pace(q,dt,f,x,limit)??limit:limit
  const speed=(q.falling?3.4:pace)/Math.max(1,Math.hypot(x,f))
  // Starting off feels the same when stairs hold the pace down.
  const a=1-Math.exp(-dt*(q.falling?.52:drive&&q.v<=limit?(q.v<7?28:10)*(q.v<pace?limit/pace:1):32))
  q.east=mix(q.east,(f*Math.sin(heading)+x*Math.cos(heading))*speed,a)
  q.north=mix(q.north,(f*Math.cos(heading)-x*Math.sin(heading))*speed,a)
- if((q.body||0)===(globalThis.groundId||0)&&typeof alpine!=='undefined'&&alpine.gust&&q.jump<110){
-  const air=alpine.gust(...alpine.local(q),q.jump)
-  if(air&&!alpine.belowRock(q)){
-   // Walls keep most of a blast out. The front itself is felt anywhere.
-   if(globalThis.shockwave?.active&&alpine.hydro()?.ceiling?.(...alpine.local(q),(q.feet??0)+(q.jump||0)+.3)<9999)for(let i=0;i<3;i++)air[i]*=.15
-   q.east+=a*air[0];q.north+=a*air[1]
-   q.jv=Math.min(21,q.jv+dt*(air[2]-.88*q.jv))
-  }
+ const flow=carrying(q)
+ if(flow){
+  q.east+=a*flow[0];q.north+=a*flow[1]
+  if(flow[2])q.jv=Math.min(21,q.jv+dt*(flow[2]-.88*q.jv))
  }
  // A bluff charge can jostle the walker, never damage a build.
  // Apply before the ordinary terrain, ship and wall collision sweeps.
@@ -714,7 +761,7 @@ function home(slot=0){
 const chaseTweens=new WeakMap()
 function chaseDistance(q,foot=false){
  const to=foot?q.walkDistance||3.75:q.zoomDistance||28
- const a=chaseTweens.get(q)
+ const a=chaseTweens.get(q.actor||q)
  if(!a||a.foot!==foot)return to
  return mix(a.from,to,smooth(0,.19,q.time-a.time))
 }

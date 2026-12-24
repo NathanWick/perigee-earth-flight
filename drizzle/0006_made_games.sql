@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS made_games (
+ ask TEXT PRIMARY KEY,
+ stamp INTEGER NOT NULL,
+ data TEXT NOT NULL
+);

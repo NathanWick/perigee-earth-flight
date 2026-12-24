@@ -748,12 +748,12 @@ body:has(#liveControls:not([hidden])):not(:has(#seedKit:not([hidden]))) #fieldCa
 
 /* Use the current boolean for both the knob and the text, including when
    the control is reached through another menu. */
-#menu :is(#optionsPage,#labPage .optionGrid,#worldTools .optionGrid) button[aria-pressed]:not(#truckGrapple,#autoGraphics)::after,
+#menu :is(#optionsPage,#labPage .optionGrid,#worldTools .optionGrid) button[aria-pressed]:not(#truckGrapple,#autoGraphics,#enhancedLook)::after,
 #worldRoads::after{
  content:"";margin-inline-start:auto;flex:0 0 29px;height:17px;border-radius:12px;
  background:radial-gradient(circle at 8.5px 50%,#f6fbff 5.5px,transparent 6px),#536d80
 }
-#menu :is(#optionsPage,#labPage .optionGrid,#worldTools .optionGrid) button[aria-pressed=true]:not(#truckGrapple,#autoGraphics)::after,
+#menu :is(#optionsPage,#labPage .optionGrid,#worldTools .optionGrid) button[aria-pressed=true]:not(#truckGrapple,#autoGraphics,#enhancedLook)::after,
 #worldRoads[aria-pressed=true]::after{
  background:radial-gradient(circle at 20.5px 50%,#0a3541 5.5px,transparent 6px),#85efd0
 }
@@ -887,3 +887,10 @@ body:has(#padWheel:not([hidden])) #eventStrip{visibility:hidden}
 }
 @media(max-width:600px) and (pointer:coarse){body:not(.walking):not(.gamepad) #hud #controlDock{--base:128px}}
 #fieldCloseKey{margin-right:6px}
+#rainResult{position:absolute;left:var(--edge,12px);bottom:120px;width:460px;max-width:calc(100vw - 24px);box-sizing:border-box;padding:10px 14px;pointer-events:none;border-radius:14px;border:1px solid #a4e8fb45;background:#051521e6;color:#e8f4f9;font:600 13px Space,system-ui;font-variant-numeric:tabular-nums}
+#rainResult p{display:grid;grid-template-columns:1fr repeat(4,68px);gap:6px;margin:0;padding:4px 0}
+#rainResult b{font-weight:600}
+#rainResult p:first-child{color:#a5e6d3}
+#rainResult p:not(:has(span:nth-of-type(2))){display:block}
+#rainResult span{color:#b3ccdb;text-align:right}
+#rainResult span:empty{display:none}
