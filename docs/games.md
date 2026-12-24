@@ -120,6 +120,7 @@ Writing one well:
 - A game can't change the hour, the weather or the land. Animals that live in water can't be actors yet.
 - Every game needs a way to lose or a clock, a number that moves within the first 20 seconds, and a last result without `if`.
 - Something that attacks a fixed thing needs `hp` on that thing, `solid:false` on it so a crowd can gather, a `stay` rule that harms it, and `stop` in the mind of the attackers.
+- `within` in a mind is measured from where the actor is now. Leave it out, or make it larger than the ring it starts in, or it never comes.
 - Rules on `hurt` carry `left`, so `set:{camp:'left'}` shows health on the card.
 - A wolf at `speed:5.5` that starts 50 to 65 m out arrives in about 12 seconds.
 - Our own names only. The site is public, so no names or characters from other games.

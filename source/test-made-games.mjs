@@ -131,4 +131,11 @@ console.log('Delivery of described games passed')
  cast.act([{spawn:'wolf',count:12,at:'player',ring:[20,30]}],{})
  assert(cast.actors.slice(3).every(a=>a.p[0]>0),'nobody starts inside something')
 }
+// One that hunts the player reaches them, and is told as a meeting.
+{
+ const met=[],cast=createCast({kinds:{tiger:{look:'Bengal tiger',beast:109,hover:.9,r:.9,speed:4.2,turn:14,mind:[{seek:'player',stop:.8}]}},place:[{kind:'tiger',count:2,ring:[60,90]}]},
+  {floor:()=>0,gravity:()=>9.8,player:()=>({p:[0,0,.95],v:[0,0,0],yaw:0}),walk:()=>0},(n,f)=>{if(n==='touch'&&[f.who,f.what].some(q=>q.includes('player')))met.push(f)},3)
+ cast.begin();for(let i=0;i<60*24;i++)cast.step()
+ assert(met.length>=2,'both reach the player');assert(cast.actors.every(a=>Math.hypot(a.p[0],a.p[1])<3))
+}
 console.log('Animals of described games find their way')
