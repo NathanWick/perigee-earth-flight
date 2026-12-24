@@ -32,7 +32,7 @@ globalThis.gameCheck=(()=>{
   // ---- Values. Each takes the value and where it stands.
   const text=(max,tokens)=>(v,at)=>{
    if(typeof v!=='string'||v.length>max)return bad(at,'must be text of at most '+max+' characters')
-   if(tokens)for(const [,k] of v.matchAll(/\{(\w+)\}/g))if(!vars.has(k)&&!facts.includes(k)&&!['left','gain'].includes(k))bad(at,'{'+k+'} is not a number of the game or a field of a signal')
+   if(tokens)for(const [,k] of v.matchAll(/\{(\w+)\}/g))if(!vars.has(k)&&!facts.includes(k)&&!['left','gain','time'].includes(k))bad(at,'{'+k+'} is not a number of the game or a field of a signal')
   }
   const ref=(v,at)=>{if(!vars.has(v.slice(1)))bad(at,v+' is not in vars')}
   const num=(lo,hi,ask)=>(v,at)=>{
@@ -91,7 +91,7 @@ globalThis.gameCheck=(()=>{
   // ---- What a rule may do. One verb each.
   const verbs={
    setup:{setup:(v,at)=>{if(!setups.has(v))bad(at,'no setup "'+v+'"')},after:num(0,600,true)},
-   spawn:{spawn:kind,count:num(0,12,true),at:place,ring,up,spread:num(0,60),speed:span(0,300),flat:flag,aim:one(['ray','player','near']),after:num(0,600,true),keep:list(one(['motion','team','credit']),3),team,by:team,any:tag},
+   spawn:{spawn:kind,count:num(0,12,true),at:place,ring,steep:num(.02,2),up,spread:num(0,60),speed:span(0,300),flat:flag,aim:one(['ray','player','near']),after:num(0,600,true),keep:list(one(['motion','team','credit']),3),team,by:team,any:tag},
    harm:{harm:side,by:amount},remove:{remove:side},take:{take:side,for:side},drop:{drop:side},deliver:{deliver:side},push:{push:side,by:num(-many,many,true)},
    change:{change:side,to:shape({team,hp:num(1,many),mind})}}
   const deed=(v,at)=>{
@@ -100,7 +100,7 @@ globalThis.gameCheck=(()=>{
    shape(verbs[verb[0]])(v,at)
   }
   const rules=list((v,at)=>{
-   shape({on:(o,here)=>(Array.isArray(o)?list(one(signals),6,1):one(signals))(o,here),when,if:iff,add:sums,set:sums,max:sums,
+   shape({on:(o,here)=>(Array.isArray(o)?list(one(signals),6,1):one(signals))(o,here),when,if:iff,add:sums,set:sums,max:sums,time:amount,
     every:(o,here)=>{shape({metres:num(.5,many),seconds:num(.2,many)})(o,here);if(plain(o)&&Object.keys(o).length!==1)bad(here,'needs one of metres or seconds')},
     say:text(120,true),tone:one(['good','bad','']),more:flag,wait:num(0,3600,true),sound:num(60,2000),do:list(deed,8,1)},['on'])(v,at)
    if(!plain(v))return
@@ -111,7 +111,7 @@ globalThis.gameCheck=(()=>{
   const show=list(row,5,1),end=list(shape({if:iff},['if']),8),results=list(shape({if:iff,title:text(40),text:text(160,true),tone:one(['good','bad',''])},['title','text']),10,1)
   // ---- The narrator: layouts, and how many there should always be.
   const creature=(v,at)=>{if(find(species,v)<0)bad(at,'no animal "'+v+'"')}
-  const fields={kind:(v,at)=>v==='player'||kind(v,at),move:list(num(-60,60,true),3,2),animal:creature,when,name,at:list(num(-400,400),3,2),near:place,ring,up,count:num(0,40,true),most:num(1,40),rack:num(1,8),grid:list(num(1,20),2,2),gap:num(.02,60),rise:num(0,20),speed:span(0,60),team,by:team,home:place}
+  const fields={kind:(v,at)=>v==='player'||kind(v,at),move:list(num(-60,60,true),3,2),animal:creature,when,name,at:list(num(-400,400),3,2),near:place,ring,steep:num(.02,2),up,count:num(0,40,true),most:num(1,40),rack:num(1,8),grid:list(num(1,20),2,2),gap:num(.02,60),rise:num(0,20),speed:span(0,60),team,by:team,home:place}
   const lone=(v,at)=>{
    if(!plain(v))return
    if(has(v,'kind')===has(v,'animal'))bad(at,'needs either kind or animal')
@@ -133,12 +133,19 @@ globalThis.gameCheck=(()=>{
   const swing=(v,at)=>v===true||span(-180,180)(v,at)
   const controls=shape({side:flag,forward:flag,turn:swing,tilt:swing,run:flag,jump:flag,use:flag,tools:flag,roam:flag})
   const narrator=shape({setup:map(layout,8),keep:list(target,8),field,controls})
-  const mode=shape({narrator,id:name,name:text(30),note:text(90),set:map(num(-many,many),24),rules,show,end,results},['id','name','note'])
+  // What the screen adds: the way to go, points in a row, medals and advice.
+ const guide=list((v,at)=>{
+   shape({to:(o,here)=>[o].flat().forEach(q=>{if(!tags.has(q)&&!spots.has(q)&&find(species,q)<0)bad(here,'nothing is called "'+q+'"')}),when,if:iff,say:text(30),tone:one(['good','bad','']),count:num(1,6),within:num(1,1000),close:num(0,200),near:place,edge:flag,more:flag},['to'])(v,at)
+   if(plain(v)&&Array.isArray(v.to)&&(!v.to.length||v.to.length>8))bad(at+'.to','names 1 to 8 things')
+  },8,1)
+  const extras={guide,chain:shape({seconds:num(.2,120),most:num(2,10)},['seconds','most']),nudge:shape({after:num(10,600),say:list(text(120,true),6,1)},['after','say']),
+   medals:(v,at)=>{list(num(1,many),3,1)(v,at);if(Array.isArray(v)&&v.some((n,i)=>i&&n<=v[i-1]))bad(at,'each must be higher than the one before')}}
+  const mode=shape({...extras,narrator,id:name,name:text(30),note:text(90),set:map(num(-many,many),24),rules,show,end,results},['id','name','note'])
   const def=shape({name:text(30),tags:list(name,8),look:beast,size:num(.05,12),r:num(.05,20),kg:num(.01,many),hp:num(.1,many),damage:num(0,many),worth:num(-many,many),
    speed:num(0,60),turn:num(0,60),bounce:num(0,1),spin:span(0,20),life:span(.05,3600),weight:num(-2,5),hover:num(0,60),rests:num(0,2),faces:one(['near']),fixed:flag,solid:flag,ghost:flag,breaks:flag,bound:flag,carried:flag,
    holds:num(0,20),team,by:team,passes:list(tag,12),paint:num(0,0xffffff),mark:text(30),markFrom:num(0,1000),markUp:num(0,30),markColor:(v,at)=>{if(!/^#[0-9a-f]{6}$/i.test(v))bad(at,'must look like #83f6c4')},mind},['name','look'])
   shape({
-   id:name,name:text(30),note:text(90),icon:one(icons),intro:text(140,true),solo:flag,equip:num(0,12),charisma:num(0,10),minutes:num(.2,60,true),
+   id:name,name:text(30),note:text(90),icon:one(icons),intro:text(140,true),solo:flag,equip:num(0,12),charisma:num(0,10),minutes:num(.2,60,true),...extras,
    narrator,vars:map(num(-many,many),40),modes:list(mode,8,1),show,rules,end,results,
    wild:map(shape({count:num(0,60),aggression:num(0,10),hunger:num(0,20)}),8,(k,at)=>{if(k!=='*'&&find(species,k)<0)bad(at,'no animal "'+k+'"')}),
    scene:shape({player:shape({holds:num(0,20),tags:list(name,8),hp:num(1,many),r:num(.2,3),team}),kinds:map(def,30),

@@ -27,6 +27,9 @@ const gameList=(()=>{
   {animal:'Elk',when:{sex:'male',points:{min:2}},count:4,ring:[70,200],after:20},
   {animal:'Red deer',when:{sex:'female'},count:3,ring:[50,190],after:30}
  ]
+ const stag={sex:'male',points:{min:2}}
+ const toBuck={to:['Red deer','Elk'],when:stag,say:'Buck'}
+ const hunting={after:50,say:['The arrow points to the nearest buck','Antlers mean a male. Walk up slowly and crouch to hold the rifle steady','Shoot two bucks quickly, one after the other, for double points']}
  // Two camps in the wild and a rival that picks up what others leave.
  const meadow={
   player:{holds:3,tags:['collector']},
@@ -110,14 +113,19 @@ const gameList=(()=>{
    {on:'ended',when:{who:'glim'},if:{glims:0},add:{wave:1,fresh:.5},set:{pace:'$fresh'},do:[{setup:'start',after:3}]}
   ]
  }
+ // Gates to run through, each somewhere new.
+ const gate={name:'Gate',tags:['gate'],look:'camp',rests:0,fixed:true,solid:false,worth:100,paint:0xffc93c}
+ const course={kinds:{gate:{...gate,r:3.4},wide:{...gate,size:2,r:7}},rules:[]}
  return [
   {id:'hunt',name:'Timed hunt',note:'Find a big buck before time runs out',icon:'hunt',equip:4,charisma:0,
-   intro:'Big bucks score by antler points and weight. Females and young cost points',
+   intro:'Follow the arrow to the nearest buck. Females and young cost points',
+   guide:[toBuck],chain:{seconds:45,most:3},nudge:hunting,
    vars:{score:0,bucks:0,mistakes:0,best:0,minutes:5,trophy:0,found:0},
    modes:[
-    {id:'five',name:'5 minutes',note:'Score as much as you can',set:{minutes:5}},
-    {id:'ten',name:'10 minutes',note:'Score as much as you can',set:{minutes:10}},
+    {id:'five',name:'5 minutes',note:'Score as much as you can',set:{minutes:5},medals:[150,500,1000]},
+    {id:'ten',name:'10 minutes',note:'Score as much as you can',set:{minutes:10},medals:[300,1000,2000]},
     {id:'trophy',name:'Trophy buck',note:'10 antler points or more, in 10 minutes',set:{minutes:10,trophy:10},
+     guide:[{to:['Elk','Red deer'],when:{sex:'male',points:{min:'$trophy'}},say:'Trophy buck'}],nudge:{after:60,say:['The arrow points to a buck with 10 antler points or more']},
      narrator:{keep:[{animal:'Elk',when:{sex:'male',points:{min:'$trophy'}},count:2,ring:[120,240],after:30}]}}
    ],
    minutes:'$minutes',
@@ -136,6 +144,8 @@ const gameList=(()=>{
    vars:{score:0,bucks:0,mistakes:0,best:0,trophy:0,found:0,rival:0,stored:0,need:6,minutes:10},minutes:'$minutes',
    modes:[
     {id:'supply',name:'Stock the camp',note:'Bring 6 food home. A hunt alone is worth nothing',
+     guide:[{to:'camp',when:{friendly:true,room:false},say:'Your camp'},{to:'food',when:{free:true},within:70,say:'Food'},{to:'camp',when:{friendly:true,carrying:{min:1}},say:'Your camp'},{to:['Red deer','Elk'],say:'Deer'}],
+     nudge:{after:50,say:['Every deer leaves food. The arrow shows the nearest one','Shoot the rival drone to win half a minute']},
      show:[['Score','{score}'],['Food','{stored} of {need}'],['Rival','{rival}']],
      rules:[
       {on:'delivered',when:{team:'home'},add:{score:'worth',stored:1},say:'Food stored · {gain}',tone:'good'},
@@ -148,15 +158,17 @@ const gameList=(()=>{
       {if:{rival:{min:'$need'}},title:'The rival was faster',text:'You stored {stored} of {need}'},
       {title:'Time is up',text:'You stored {stored} of {need}. The rival got {rival}'}]},
     {id:'bucks',name:'Best buck',note:'Only the hunt counts. Food is worth nothing',
+     guide:[toBuck],chain:{seconds:45,most:3},nudge:hunting,medals:[300,1000,2000],
      show:[['Score','{score}'],['Bucks','{bucks}']],rules:bucks,results:hunted}
    ],
    rules:[{on:'ended',when:{who:'drone',by:'player'},say:'Rival drone down for 30 seconds'}],
    results:[{title:'Time is up',text:'Score {score}'}]},
   {id:'storm',name:'Rock storm',note:'Break drifting rocks before they hit you',icon:'storm',equip:4,solo:true,scene:storm,
-   intro:'Aim up and hold the trigger. Rocks split in two. Small ones score most',
+   intro:'Aim up and hold the trigger. Hits in quick succession score up to four times as much',
+   guide:[{to:'rock',within:34,count:3,edge:true,tone:'bad',more:true},{to:'rock',say:'Rock'}],chain:{seconds:2.5,most:4},nudge:{after:20,say:['The arrows show rocks you can’t see. Red ones are close','Hold the trigger and sweep across a rock']},
    narrator:{setup:{start:[{kind:'big',count:'$next',most:12,near:'player',ring:[30,50],up:[8,22],speed:5}]}},
    vars:{score:0,wave:1,next:4,rocks:0,shields:3,minutes:5},minutes:'$minutes',
-   modes:[{id:'five',name:'5 minutes',note:'3 shields, a bigger wave each time',set:{minutes:5}},{id:'hard',name:'One shield',note:'One hit ends it',set:{shields:1,minutes:10}}],
+   modes:[{id:'five',name:'5 minutes',note:'3 shields, a bigger wave each time',set:{minutes:5},medals:[2000,6000,12000]},{id:'hard',name:'One shield',note:'One hit ends it',set:{shields:1,minutes:10},medals:[1500,5000,10000]}],
    show:[['Score','{score}'],['Shields','{shields}'],['Wave','{wave}']],
    rules:[
     {on:'ended',when:{who:'rock',by:'player'},add:{score:'worth'}},
@@ -165,7 +177,8 @@ const gameList=(()=>{
    end:[{if:{shields:{max:0}}}],
    results:[{if:{shields:{max:0}},title:'Shields gone',text:'Score {score}, wave {wave}'},{title:'You held out',tone:'good',text:'Score {score}, wave {wave}'}]},
   {id:'march',name:'Glim march',note:'Rows of aliens come down a hill at you',icon:'march',equip:4,solo:true,scene:slope,
-   intro:'Step left and right, aim up and fire. Don’t let them reach you',
+   intro:'Step left and right, aim up and fire. Quick hits in a row score up to four times as much',
+   guide:[{to:'scout',say:'Scout'}],chain:{seconds:1.6,most:4},nudge:{after:15,say:['Hide behind a boulder when sparks come down','Shoot the outer files first, so the rest walk farther before they come closer']},
    narrator:{
     field:{width:46,ahead:66,behind:0,face:'uphill'},
     controls:{side:true,run:true,tilt:[-30,50],use:true},
@@ -177,7 +190,7 @@ const gameList=(()=>{
       {kind:'flag',grid:[2,1],gap:46,at:[0,2]},{kind:'flag',grid:[2,1],gap:46,at:[0,34]},{kind:'flag',grid:[2,1],gap:46,at:[0,66]}],
      scout:[{kind:'scout',at:[-23,65,15],move:[9,0,0]}]}},
    vars:{score:0,wave:1,last:3,glims:0,shields:5,pace:2,fresh:2,haste:.06},
-   modes:[{id:'three',name:'3 rounds',note:'Each round is faster',set:{last:3}},{id:'endless',name:'No end',note:'See how many rounds you last',set:{last:999}}],
+   modes:[{id:'three',name:'3 rounds',note:'Each round is faster',set:{last:3},medals:[1500,3500,6000]},{id:'endless',name:'No end',note:'See how many rounds you last',set:{last:999},medals:[2500,7000,15000]}],
    show:[['Score','{score}'],['Shields','{shields}'],['Round','{wave}'],['Left','{glims}']],
    rules:[
     {on:'ended',when:{who:['glim','scout'],by:'player'},add:{score:'worth'},more:true},
@@ -190,7 +203,8 @@ const gameList=(()=>{
    end:[{if:{shields:{max:0}}},{if:{wave:{above:'$last'}}}],
    results:[{if:{shields:{max:0}},title:'The hill is theirs',text:'Score {score}, round {wave}'},{title:'You held the hill',tone:'good',text:'All {last} rounds, score {score}'}]},
   {id:'raid',name:'Wolf raid',note:'Keep the wolves off your camp',icon:'camp',equip:4,solo:true,scene:raid,
-   intro:'Wolves come from every side. Each one is worth a point. Don’t let them tear down the camp',
+   intro:'Wolves come from every side. The red arrows show those nearest to your camp',
+   guide:[{to:'wolf',near:'camp',count:3,edge:true,tone:'bad',more:true},{to:'wolf',near:'camp',say:'Wolf',tone:'bad'}],
    narrator:{setup:{start:[{kind:'camp',name:'camp',at:[0,9]},{kind:'wolf',count:3,ring:[50,65]}]}},
    vars:{score:0,camp:100,sent:3,pack:12,wave:3,wolves:0,minutes:6},minutes:'$minutes',
    modes:[{id:'dozen',name:'12 wolves',note:'Three at a time',set:{pack:12,wave:3}},{id:'pack',name:'33 wolves',note:'Six at a time',set:{pack:33,wave:6,minutes:8}}],
@@ -206,10 +220,24 @@ const gameList=(()=>{
     {if:{camp:{max:0}},title:'The camp is gone',text:'You stopped {score} of {pack} wolves'},
     {if:{score:{min:'$pack'}},title:'The camp is safe',tone:'good',text:'All {pack} wolves stopped, with {camp}% of the camp left'},
     {title:'You held out',tone:'good',text:'{score} wolves stopped, {camp}% of the camp left'}]},
+  // One gate at a time, and the clock only stretches for those who hurry.
+  {id:'gates',name:'Gate run',note:'Follow the arrow from gate to gate',icon:'dash',solo:true,scene:course,
+   intro:'Follow the arrow. Every gate gives you more time, and gates in a row score more',
+   guide:[{to:'gate',say:'Gate',close:0}],
+   vars:{score:0,gates:0,bonus:9,least:4,minutes:.5},minutes:'$minutes',
+   modes:[
+    {id:'foot',name:'On foot',note:'Gates about 100 m apart',medals:[1500,5000,10000],chain:{seconds:10,most:5},
+     narrator:{setup:{start:[{kind:'gate',ring:[70,100],steep:.22}]}},rules:[{on:'touch',when:{who:'player',what:'gate'},do:[{remove:'what'},{spawn:'gate',at:'who',ring:[70,130],steep:.22}]}]},
+    {id:'wheels',name:'Riding or driving',note:'Gates 200 to 350 m apart',set:{bonus:20,least:10,minutes:1},medals:[1500,5000,10000],chain:{seconds:20,most:5},
+     narrator:{setup:{start:[{kind:'wide',ring:[180,260],steep:.22}]}},rules:[{on:'touch',when:{who:'player',what:'gate'},do:[{remove:'what'},{spawn:'wide',at:'who',ring:[200,350],steep:.22}]}]}
+   ],
+   show:[['Score','{score}'],['Gates','{gates}']],
+   rules:[{on:'touch',when:{who:'player',what:'gate'},time:'$bonus',add:{score:100,gates:1,bonus:-1},max:{bonus:'$least'},say:'{time} more seconds · {gain}',tone:'good'}],
+   results:[{if:{gates:{min:1}},title:'Time is up',tone:'good',text:'{gates} gates, score {score}'},{title:'Time is up',text:'No gate this time. Follow the arrow'}]},
   {id:'dash',name:'Distance dash',note:'10 points for every 100 m',icon:'dash',
    intro:'Every 100 m on foot, on an animal or in a vehicle scores 10. Flying does not count',
    vars:{score:0,hundreds:0,minutes:2},
-   modes:[{id:'two',name:'2 minutes',note:'On foot, riding or driving',set:{minutes:2}},{id:'five',name:'5 minutes',note:'On foot, riding or driving',set:{minutes:5}}],
+   modes:[{id:'two',name:'2 minutes',note:'On foot, riding or driving',set:{minutes:2},medals:[60,150,300]},{id:'five',name:'5 minutes',note:'On foot, riding or driving',set:{minutes:5},medals:[150,400,800]}],
    minutes:'$minutes',
    show:[['Score','{score}'],['Distance','{hundreds}00 m']],
    rules:[{on:'travel',when:{by:['foot','animal','vehicle']},every:{metres:100},add:{score:10,hundreds:1}}],

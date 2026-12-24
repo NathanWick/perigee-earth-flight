@@ -86,7 +86,7 @@ const game=(scene,rules=[],vars={score:0})=>({vars,rules,scene:{kinds:{},...scen
  const mid=t.of('mid')[0];mid.v=[0,0,0];mid.mind=null;mid.p=[20,0,10]
  t.outside('fire',{by:'player',at:[0,0,10],ray:[1,0,0]});t.outside('fire',{by:'player',at:[0,0,10],ray:[1,0,0]})
  assert.equal(t.of('bolt').length,1,'the trigger has its own pace');t.go(.3)
- assert.equal(t.of('small').length,2);assert.equal(t.run.vars.score,70)
+ assert.equal(t.of('small').length,2);assert.equal(t.run.vars.score,120,'the second in a row counts twice')
  // Clearing them all brings a bigger wave.
  for(let i=0;i<9;i++){for(const a of [...t.cast.actors])if(a.tags.includes('rock'))t.cast.act([{harm:'what',by:9}],{by:'player',actors:{what:a}});t.cast.settle();if(t.run.vars.wave>1)break}
  assert.deepEqual([t.run.vars.wave,t.run.vars.next,t.run.vars.rocks],[2,5,5],'rocks on their way count')
@@ -156,6 +156,32 @@ const country=(o={})=>{
  t.cast.leave();assert(w.list.every(h=>h.left||!h.alive),'all leave with the game')
  const big=country();stage(g,mode(g,'trophy'),{world:big});assert.equal(big.list.filter(h=>h.name==='Elk'&&h.traits.points>=10).length>=2,true)
 }
+// The way to go. The hunt points to the nearest buck it brought and stays with
+// it, the camp game to whatever comes next, the raid to who is at the camp.
+{
+ const lead=(t,old)=>t.cast.leads(t.run.guide,t.run.all,old),far=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1])
+ const g=named('hunt'),w=country(),t=stage(g,mode(g,'five'),{world:w}),bucks=()=>w.list.filter(h=>h.alive&&h.traits.sex==='male').sort((a,b)=>far(a.p,t.player.p)-far(b.p,t.player.p))
+ const [first,second]=bucks();let now=lead(t);assert.equal(now.length,1);assert.deepEqual(now[0].at().slice(0,2),first.p.slice(0,2))
+ second.p=[first.p[0]*.9,first.p[1]*.9,0];now=lead(t,now);assert.deepEqual(now[0].at().slice(0,2),first.p.slice(0,2),'a little nearer is not enough')
+ first.alive=false;assert.equal(now[0].at(),null);now=lead(t,now);assert.deepEqual(now[0].at().slice(0,2),second.p.slice(0,2))
+ const big=country(),h=stage(g,mode(g,'trophy'),{world:big}),aim=lead(h)[0].at();assert(big.list.find(q=>far(q.p,aim)<.01).traits.points>=10)
+ const c=named('camps'),b=stage(c,mode(c,'supply'),{world:country()}),says=()=>lead(b).map(q=>q.row.say)
+ assert.deepEqual(says(),['Deer']);b.outside('animal',kill());b.go(.5);assert.deepEqual(says(),['Food'])
+ b.player.p=[...b.of('food')[0].p];b.go(.6);for(const f of b.of('food'))if(!f.holder)b.cast.act([{remove:'what'}],{actors:{what:f}})
+ b.go(.1);assert.deepEqual(says(),['Your camp']);assert.deepEqual(lead(b)[0].at().slice(0,2),b.of('camp')[0].p.slice(0,2),'home, not the rival')
+ const r=named('raid'),k=stage(r,mode(r,'dozen')),reds=lead(k);assert.equal(reds.filter(q=>q.row.edge).length,3);assert.equal(reds.length,4)
+}
+// Gates: through one, the next one stands somewhere else and the clock grows.
+{
+ for(const id of ['foot','wheels']){
+  const g=named('gates'),t=stage(g,mode(g,id));let old
+  for(let i=1;i<=12;i++){
+   const [q]=t.cast.leads(t.run.guide,t.run.all);old=q.at();const left=t.run.left;t.player.p=[...old];t.go(.1)
+   assert.equal(t.run.vars.gates,i);assert(t.run.left>left);assert.equal(t.cast.actors.length,1);assert(Math.hypot(...t.cast.actors[0].p.map((n,j)=>n-old[j]))>=70)
+  }
+  assert.equal(t.run.vars.bonus,t.run.vars.least,"it asks for more and more");t.run.pass(999);assert.match(t.run.over.text,/^12 gates/)
+ }
+}
 // Nobody appears in sight, a lake is walked round, and friends keep nature.
 {
  const g=named('hunt');let watch=false;const w=country({seen:()=>watch,lake:x=>x>0}),t=stage(g,mode(g,'five'),{world:w})
@@ -192,7 +218,7 @@ const country=(o={})=>{
  // The outer files fall: the rest go farther before they turn.
  const t2=stage(g,mode(g,'three')),list=()=>t2.cast.actors.filter(a=>a.tags.includes('glim')&&!a.gone);t2.player.p=[0,-50,1]
  for(const a of list())if(t2.cast.frame.of(a.p)[0]>0)t2.cast.act([{harm:'what',by:1}],{actors:{what:a},by:'player'})
- t2.cast.settle();assert.equal(list().length,20);assert.equal(t2.run.vars.score,360);assert(t2.run.vars.pace>3,'fewer are faster')
+ t2.cast.settle();assert.equal(list().length,20);assert.equal(t2.run.vars.score,1260,'all in a row, up to four times');assert(t2.run.vars.pace>3,'fewer are faster')
  let most=0;for(let i=0;i<120;i++){t2.go(.1);most=Math.max(most,...list().map(a=>t2.cast.frame.of(a.p)[0]))}
  assert(most>21&&t2.count('edge')>0)
  // Two bands out of each other's reach go their own ways.
@@ -204,4 +230,4 @@ const country=(o={})=>{
  // One of them at the near end is the end.
  const a=list()[0],[dx,dy]=t2.cast.frame.way(0,.5);a.p=[dx,dy,1.7];a.mind=null;t2.go(.1);assert.equal(t2.run.over?.title,'The hill is theirs')
 }
-console.log('Contacts, carrying, spawning, credit and three games on the same parts passed')
+console.log('Contacts, carrying, spawning, credit and the games on the same parts passed')

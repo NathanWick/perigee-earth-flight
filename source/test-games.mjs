@@ -36,7 +36,7 @@ for(const g of gameList)for(const mode of g.modes){
  const run=gameRun(g,mode)
  assert(run.left>0&&g.results.at(-1).if===undefined,'a game ends and always has a result')
  // Text only names things that exist.
- const known=new Set([...Object.keys(g.vars),'left','gain','label','mass','points','species']),both=k=>[...g[k]||[],...mode[k]||[],...g.scene?.[k]||[]]
+ const known=new Set([...Object.keys(g.vars),'left','gain','time','label','mass','points','species']),both=k=>[...g[k]||[],...mode[k]||[],...g.scene?.[k]||[]]
  assert(both('show').length)
  for(const t of [...both('show').map(r=>r[1]),...both('rules').map(r=>r.say||''),...both('results').map(r=>r.text)])for(const [,k] of t.matchAll(/\{(\w+)\}/g))assert(known.has(k),g.id+' names '+k)
 }
@@ -72,6 +72,19 @@ const kill=(o={})=>({outcome:'killed',by:'player',pet:false,sex:'male',stage:'ad
  assert.deepEqual([d.vars.score,d.vars.hundreds],[20,2]);d.hear('travel',{metres:150,by:'foot'});assert.equal(d.vars.score,40)
  d.pass(120);assert.equal(d.over.text,'Score 40. You covered 400 m')
 }
+// Quick hits count more, trouble ends that, medals and advice follow.
+{
+ const base={name:'x',vars:{score:0,hp:3},rules:[{on:'pop',add:{score:10},say:'{gain}'},{on:'ow',add:{hp:-1},tone:'bad',say:'Ow'},{on:'more',time:5,say:'{time} more'}],results:[{title:'End',text:'{score}'}],minutes:1}
+ const g=gameRun({...base,chain:{seconds:3,most:3},medals:[50,100],nudge:{after:10,say:['a','b']}},null),gain=l=>l.find(o=>o.gain!==undefined&&!o.text)
+ assert.deepEqual([0,1,2,3].map(()=>g.hear('pop',{at:[1,2,3]})).map(l=>[l[0].text,gain(l).gain,gain(l).times]),[['+10',10,1],['+20',20,2],['+30',30,3],['+30',30,3]])
+ assert.equal(g.vars.score,90);assert.equal(g.chain.n,3);assert.deepEqual(g.next,['Silver',100])
+ g.pass(4);assert.equal(g.chain,null);assert.equal(gain(g.hear('pop',{})).times,1);assert.equal(g.next,null)
+ g.hear('pop',{});assert(gain(g.hear('ow',{})).bad);assert.equal(gain(g.hear('pop',{})).times,1,'a blow ends the row')
+ const left=g.left;assert.equal(g.hear('more',{})[0].text,'5 more');assert.equal(g.left,left+5)
+ assert.deepEqual([g.pass(9),g.pass(2)[0].text,g.pass(5),g.pass(6)[0].text],[[],'a',[],'b'])
+ g.pass(99);assert.equal(g.over.medal,'Silver');assert.deepEqual(g.pass(1),[])
+ const plain=gameRun({...base,minutes:undefined},null);plain.hear('more',{});assert.equal(plain.left,Infinity,'no clock, nothing to stretch');plain.hear('pop',{});plain.hear('pop',{});assert.equal(plain.vars.score,20)
+}
 // Nathan's third example needs no new code, only a signal and data.
 {
  const boats=gameRun({vars:{score:0,own:0},rules:[{on:'vehicle',when:{outcome:'destroyed',kind:'boat',owner:'rival'},add:{score:1}},{on:'vehicle',when:{owner:'me'},add:{own:1}}],end:[{if:{score:{min:3}}}],results:[{title:'Won'}]})
@@ -97,7 +110,7 @@ const kill=(o={})=>({outcome:'killed',by:'player',pet:false,sex:'male',stage:'ad
  assert(!signals.live('animal')&&!signals.live('travel')&&!games.active&&!env.timers,'nothing runs without a game')
  const before=JSON.stringify(world.s)
  games.open()
- assert.deepEqual(env.dial.items.map(i=>i.name),['Timed hunt','Rival camps','Rock storm','Glim march','Wolf raid','Distance dash'])
+ assert.deepEqual(env.dial.items.map(i=>i.name),['Timed hunt','Rival camps','Rock storm','Glim march','Wolf raid','Gate run','Distance dash'])
  env.dial.items[0].children[0].choose()
  assert.equal(games.active.id,'hunt');assert.deepEqual(picked,[4],'the hunt hands over the rifle');assert(!nodes.gameCard.hidden)
  signals.report('animal',kill({points:10,mass:100}))
