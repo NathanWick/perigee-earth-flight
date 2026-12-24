@@ -624,6 +624,13 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
+  <article data-release="337">
+   <h3>The enhanced look comes on by itself</h3>
+   <p>Softer shadows, sunlight in the haze, real clouds and thick grass are now the normal look on computers that can handle them. The game tries the look once play is smooth. If the picture stops being smooth, it goes back to the simpler look. Phones keep the simpler look.</p>
+   <p>To decide yourself, open Settings, Graphics, Enhanced look. Your choice stays.</p>
+   <h3>Technical</h3>
+   <p>The game measures how long each frame takes, first without the look and then with it. When play slows down, the look comes off for a moment, and it stays off only if that helped. A flood or a crowd that slows the game either way does not count against it.</p>
+  </article>
   <article data-release="335">
    <h3>Hear animals and follow them</h3>
    <p>Every animal that has a voice now uses it, from the place where it really is. A wolf howls, a deer bleats, an elk bugles, and you can turn your head and walk toward the sound to find it. Far calls are soft and echo, near ones are clear. Wolves and lions answer each other. A frightened animal gives an alarm call, and one that is stalking stays silent.</p>
@@ -2492,7 +2499,7 @@
  <div class="rangeSetting">
   <button id="enhancedLook" data-setting-group="Graphics" data-icon="peaks" aria-pressed="false" aria-describedby="enhancedTip">Enhanced look · Off</button>
   <button id="lookCompare" data-setting-group="Graphics" data-icon="gauge">Compare speed of both looks<kbd>21 s</kbd></button>
-  <small id="enhancedTip">Richer light, haze, glow, real clouds and dense grass. It asks more of the graphics chip, so it starts off.</small>
+  <small id="enhancedTip">Richer light, haze, glow, real clouds and dense grass. It comes on by itself on computers that stay smooth with it. Once you choose On or Off here, that stays.</small>
  </div>
  <div class="rangeSetting">
   <button id="autoGraphics" data-setting-group="Graphics" data-icon="peaks" aria-pressed="true" aria-describedby="autoGraphicsTip">Automatic graphics · On</button>
@@ -2662,9 +2669,9 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./texture-pack.js?v=334"></script>
 <script src="./trees.js?v=334"></script>
 <script src="./collapse.js?v=334"></script>
-<script src="./enhanced.js?v=334"></script><script src="./sward.js?v=334"></script>
+<script src="./enhanced.js?v=337"></script><script src="./sward.js?v=334"></script>
 <script src="./boot-dust.js?v=271"></script><script src="./footprints.js?v=335"></script>
- <script src="./upscale.js?v=332"></script><script src="./alpine.js?v=335"></script>
+ <script src="./upscale.js?v=332"></script><script src="./alpine.js?v=337"></script>
 <script src="./ecology.js?v=282"></script>
 <script src="./signals.js?v=334"></script><script src="./moment.js?v=332"></script>
 <script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=232"></script><script src="./field-audio.js?v=216"></script><script src="./blast-audio.js?v=272"></script><script src="./weather-audio.js?v=326"></script><script src="./wild-voices.js?v=335"></script><script src="./wild-calls.js?v=335"></script><script src="./audio/score.js?v=332"></script><script src="./music.js?v=332"></script>

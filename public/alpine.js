@@ -3051,7 +3051,7 @@ const alpine=(()=>{
   if(renderer&&slowSurface(now,!document.hidden&&!!p.walk&&!p.mirror&&typeof started!=='undefined'&&started&&!paused&&!panel,earthBoot.state.surface==='auto'||!!globalThis.enhanced?.on)){
    // The enhanced look goes first. Only a card that is slow without it is given up.
    if(globalThis.enhanced?.on){
-    globalThis.rainTrial?.cancel();enhanced.set('off');sampleAt=0
+    globalThis.rainTrial?.cancel();enhanced.drop(now);sampleAt=0
     notify('Enhanced look turned off · This computer is too slow for it')
    }else{
    fallback()
@@ -3085,7 +3085,9 @@ const alpine=(()=>{
   config[144]=earthBoot.state.level
   // High keeps every setting exactly as chosen.
   const graphics=earthBoot.state.graphics
-  graphics?.frame(now,level!==1&&p.walk&&!document.hidden&&typeof started!=='undefined'&&started&&!paused&&!globalThis.rainTrial?.testing,paced,paced<=.735)
+  const changed=globalThis.enhanced?.frame(now,p.walk&&!p.mirror&&!document.hidden&&typeof started!=='undefined'&&started&&!paused&&!globalThis.rainTrial?.testing,paced===1&&!graphics?.tier,!!renderer&&!mobile&&level!==2)
+  if(changed)notify(changed==='on'?'Enhanced look on · Your computer can handle it · Settings, Graphics':'Enhanced look off · Your computer runs smoother without it')
+  graphics?.frame(now,!globalThis.enhanced?.judging&&level!==1&&p.walk&&!document.hidden&&typeof started!=='undefined'&&started&&!paused&&!globalThis.rainTrial?.testing,paced,paced<=.735)
   const reach=(name,normal)=>{
    const value=earthBoot.state[name]||normal
    return graphics&&level!==1?graphics.scale(name,value):value
