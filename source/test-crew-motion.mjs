@@ -28,7 +28,7 @@ function play({move,seconds=14,trip=()=>35+30*random(),news=230,frame=1000/60}){
   clock+=frame
   const t=(clock-begun)/1000
   move(a.s,t,frame/1000)
-  const body=new Float32Array(112);body[1]=1.72;body[4]=1
+  const body=new Float32Array(120);body[1]=1.72;body[4]=1
   a.motion.due();a.motion.record(a.s,{body,ground:0})
   if(clock>=nextA){
    const state=a.world.snapshot();while(state.length<25)state.push(null)
@@ -83,7 +83,7 @@ const circle=(s,t,dt)=>{s.yaw=1.4*t;s.v=4;s.lat+=4*Math.cos(s.yaw)*dt/R;s.lon+=4
 // The room keeps what this page sends, and turns away what it can't read.
 {
  const a=page(0);a.world.peers.set('b',{})
- for(let i=0;i<60;i++){clock+=17;circle(a.s,i*.017,.017);const body=new Float32Array(112).fill(1.23456);a.motion.due();a.motion.record(a.s,{body,ground:0})}
+ for(let i=0;i<60;i++){clock+=17;circle(a.s,i*.017,.017);const body=new Float32Array(120).fill(1.23456);a.motion.due();a.motion.record(a.s,{body,ground:0})}
  const state=a.world.snapshot(),path=a.motion.packet(state)
  assert(path.length>8&&JSON.stringify(path).length<6000,'small enough: '+JSON.stringify(path).length)
  let kept=null

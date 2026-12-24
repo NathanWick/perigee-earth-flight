@@ -72,7 +72,7 @@ API(crewStances) float* heldData(){return held[0];}
 // A friend's whole body as their own game draws it (public/crew-motion.js): the
 // slots of playerPose(), then the held tool and the saw. Slots 1 to 4 are the
 // eye above the feet, the tilt of the head, nothing, and whether there is one.
-constexpr int BodySlots=112,BodyTool=80,BodySaw=92,BodyMore=105;
+constexpr int BodySlots=120,BodyTool=80,BodySaw=92,BodyMore=105,BodyGrip=108;
 float friendBody[11][BodySlots];
 API(crewBodies) float* friendData(){return friendBody[0];}
 float k,age,throb;

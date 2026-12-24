@@ -3225,7 +3225,7 @@ bool crewRig(int i,float x,float y,float z,const float *q,const float *kit,float
  portrait::Restore a(pilot);portrait::Restore b(params);portrait::Restore c(lamps::source);portrait::Restore d(portable::task[0]);
  portrait::Restore e(equipment::kit);portrait::Restore g(grove::sawing);portrait::Restore t(grove::instrument);
  portrait::Restore w(grove::woodTool);portrait::Restore clock(T);
- portrait::Restore hose(carry::nozzle.mode);portrait::Restore box(carry::cargo.mode);
+ portrait::Restore hose(carry::nozzle.mode);portrait::Restore box(carry::cargo);
  carry::nozzle.mode=carry::cargo.mode=0;
  memset(pilot,0,sizeof pilot);memset(equipment::kit,0,sizeof equipment::kit);
  constexpr int borrowed[]={115,116,117,118,180,181,182,248,249,250,254};
@@ -3290,6 +3290,11 @@ bool crewRig(int i,float x,float y,float z,const float *q,const float *kit,float
   grove::woodTool=held[11];
   memcpy(grove::sawing,blade,sizeof grove::sawing);
   tilt=b[2];
+  // What both arms hold, ahead of and beside the friend.
+  if(const float *grip=b+summits::BodyGrip;grip[3]>0){
+   const float fx=sin1(q[3]),fy=cos1(q[3]);
+   carry::cargo={x+fx*grip[0]+fy*grip[1],y+fy*grip[0]-fx*grip[1],z+grip[2],grip[3],grip[4],grip[5],grip[6]};
+  }
  }
  T+=i*1.7f;
  figure::plain=sq(x-X)+sq(y-Y)>sq(params[144]==2?6:11);

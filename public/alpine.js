@@ -3006,7 +3006,7 @@ const alpine=(()=>{
    suitPose(pose,pose.off||[0,0,0])
    const orbit=s.riding?s.third||s.riding.gaze?s.riding.orbit:0:s.third?s.walkOrbit||0:0
    const eye=p.sitting?1.72:p.h-(p.jump??s.jump??0)
-   body=crewMotion.own(avatar,config,m,eye,(avatar[11]||0)+p.yaw-(s.yaw-orbit))
+   body=crewMotion.own(avatar,config,m,eye,(avatar[11]||0)+p.yaw-(s.yaw-orbit),s.yaw-orbit,config[21])
   }
   avatar.set(kept);config.set(options,180);config.set(held,248)
   return body
@@ -3365,6 +3365,20 @@ const alpine=(()=>{
    if(typeof liveWorld!=='undefined')liveWorld.guest(peer,count,callsign(id))
    if(way.mode===2)companionsNearby.push([peer,count,t])
    config.set([e,n,way.h+way.lift,way.yaw,way.v,+(way.mode===2)],26+count++*6)
+  }
+  // The ships friends have left parked, in the rows that no friend needs.
+  // Many arrive on the same pad, so two never stand in each other.
+  if(joined&&!p.mapPose){
+   const seen=s.ship&&(s.walk||s.landed)?[surfaceDelta(s,s.ship.lat,s.ship.lon)]:[]
+   for(const {a} of peers.values()){
+    if(count>=11)break
+    if(a[0]!==0||a[11]>=0||a[5]!==2||Math.abs(a[13])>7)continue
+    const at=surfaceDelta(s,a[15],a[16])
+    if(at[2]>1600||seen.some(b=>Math.hypot(at[0]-b[0],at[1]-b[1])<14))continue
+    seen.push(at)
+    const [u,v]=alpine.local({lat:a[15],lon:a[16]})
+    config.set([u-x,v-y,0,a[13],0,0],26+count++*6)
+   }
   }
   indoors=!!m.covered(x,y,config[21]+p.h)
   // Record the origin and direction once. Turning or walking cannot drag

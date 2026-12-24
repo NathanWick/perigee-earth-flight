@@ -59,16 +59,22 @@ const roomSky=(()=>{
  }
  return {change,packet,receive,reset,now:()=>offset==null?Date.now():performance.now()+offset}
 })()
+// How the ship this pilot walked away from stands, for the ship friends see.
+// 99 is no ship on this ground.
+function parkedShip(){
+ const {ship}=s
+ return ship&&!(ship.altitude>0)&&(ship.body??s.body)===s.body?Math.atan2(Math.sin(ship.yaw),Math.cos(ship.yaw))||0:99
+}
 function snapshot(){
  // A friend sees the sitter on the seat, not where they walked up to it.
  const seat=s.walk&&typeof fieldcraft!=='undefined'?fieldcraft.seatPose:null
  if(seat){
   const z=(s.feet||0)+seat.h-1.72-alpine.hydro().elevation(...alpine.local(seat))
-  return [s.body,seat.lat,seat.lon,s.h,seat.yaw,2,0,s.time,s.climate,0,s.fast?1:0,-1,0,s.pitch,z,s.ship?.lat??s.lat,s.ship?.lon??s.lon]
+  return [s.body,seat.lat,seat.lon,s.h,seat.yaw,2,0,s.time,s.climate,0,s.fast?1:0,-1,0,parkedShip(),z,s.ship?.lat??s.lat,s.ship?.lon??s.lon]
  }
  // The head may turn while the body, or the animal under it, keeps its way.
  const orbit=!s.walk?0:s.riding?s.third||s.riding.gaze?s.riding.orbit:0:s.third?s.walkOrbit||0:0
- return [s.body,s.lat,s.lon,s.h,s.yaw-orbit,s.walk?2:s.landed?1:0,s.v,s.time,s.climate,s.launch?2:s.auto?1:0,s.fast?1:0,s.trip?.to??-1,s.trip?.time||0,s.pitch,(s.rover?s.rover.z-s.feet:s.jump||0)+forge.offset(s),s.ship?.lat??s.lat,s.ship?.lon??s.lon]
+ return [s.body,s.lat,s.lon,s.h,s.yaw-orbit,s.walk?2:s.landed?1:0,s.v,s.time,s.climate,s.launch?2:s.auto?1:0,s.fast?1:0,s.trip?.to??-1,s.trip?.time||0,s.walk?parkedShip():s.pitch,(s.rover?s.rover.z-s.feet:s.jump||0)+forge.offset(s),s.ship?.lat??s.lat,s.ship?.lon??s.lon]
 }
 // A ship can fall while facing up. Replicate velocity in the local
 // tangent frame so quick travel preserves drift at the offset position.
@@ -189,6 +195,8 @@ function crewPacket(bits){
  if(level)return {...msg,eventCursor:live.eventCursor,events:live.events}
  const path=crewMotion.packet(msg.state)
  if(path)msg.path=path
+ const load=fieldcraft.inHands?.(msg.state[4])
+ if(load)msg.load=load
  Object.assign(msg,{motion:flightMotion(s),pets:companions.packet().slice(0,256),herd:herd.packet(),...live})
  if(JSON.stringify(msg).length>65000)msg.poses=[]
  if(typeof crewWater!=='undefined')msg.flow=crewWater.packet(msg)

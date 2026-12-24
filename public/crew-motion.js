@@ -4,13 +4,13 @@
 // it. This page plays that way back a moment later, at an even pace.
 const crewMotion=(()=>{
  // A body is one row of numbers: the 80 slots of playerPose() in camp.h, then
- // the held tool and the saw. Slots 1 to 4 depend on who is looking, so they
+ // the held tool, the saw and what both arms hold. Slots 1 to 4 depend on who is looking, so they
  // carry the eye above the feet, the tilt of the head and a mark instead.
- const slots=112,tool=80,saw=92
+ const slots=120,tool=80,saw=92,arms=108
  const toolSlots=[180,181,182,248,249,250]
  const step=62,most=20,vehicle=27
  // These choose a shape or a state. Nothing lies between two of them.
- const whole=new Set([0,4,8,9,13,14,16,23,36,38,40,41,46,tool+2,tool+3,tool+6,tool+11,saw+11])
+ const whole=new Set([0,4,8,9,13,14,16,23,36,38,40,41,46,tool+2,tool+3,tool+6,tool+11,saw+11,arms+3])
  const strokes=new Set([tool+1,tool+4,saw+10])
  const wrap=v=>Math.atan2(Math.sin(v),Math.cos(v))
  const metres=lat=>R*Math.max(1e-6,Math.cos(lat))
@@ -157,7 +157,7 @@ const crewMotion=(()=>{
    mode:mode===3?2:mode,body:mode===2?body:null,car:mode===3?body:null}
  }
  // The own body as others see it, from the slots the picture has just used.
- function own(avatar,config,m,eye,heading){
+ function own(avatar,config,m,eye,heading,yaw,ground){
   scratch??=new Float32Array(slots)
   scratch.fill(0);scratch.set(avatar.subarray(0,80))
   scratch[1]=eye;scratch[2]=s.tilt||0;scratch[3]=0;scratch[4]=1;scratch[11]=heading
@@ -167,6 +167,11 @@ const crewMotion=(()=>{
   if(m.sawPose&&config[182]){
    const blade=new Float32Array(m.memory.buffer,m.sawPose(),13)
    if(blade[9]>0)scratch.set(blade,saw)
+  }
+  const hold=typeof fieldcraft==='undefined'?null:fieldcraft.grip
+  if(hold?.[3]>0){
+   const [x,y]=alpine.local(s),dx=hold[0]-x,dy=hold[1]-y
+   scratch.set([dx*Math.sin(yaw)+dy*Math.cos(yaw),dx*Math.cos(yaw)-dy*Math.sin(yaw),hold[2]-ground-(s.jump||0),...hold.slice(3,7)],arms)
   }
   return scratch.slice()
  }
