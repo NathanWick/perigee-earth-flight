@@ -120,7 +120,7 @@ API(detailRows) void draw(int bi,int bj,int step,int first,int end){
 }
 // A cheap fingerprint of the simulated water crossing a block.
 API(detailWater) int ripples(int bi,int bj,int step){
- if(!runoff::tiles&&!runoff::reach::count&&!runoff::flood::used&&!regions::size)return 0;
+ if(!runoff::tiles&&!runoff::reach::count&&!runoff::flood::used&&!runoff::surge::active&&!regions::size)return 0;
  U sum=0;
  for(int j=0;j<8;j++)for(int i=0;i<8;i++){
   U skip=0;float x=(bi*side+i*4+2)*float(step),y=(bj*side+j*4+2)*float(step);

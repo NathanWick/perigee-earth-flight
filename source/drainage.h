@@ -905,6 +905,8 @@ Sample columnSample(float x,float y,Bed *bed=nullptr,bool *poured=nullptr){
    int i=fl((x-surge::cx)/surge::spacing+.5f)+surge::half,j=fl((y-surge::cy)/surge::spacing+.5f)+surge::half;
    const auto &p=surge::grid[i+j*surge::side];
    d=mn(d,mx(0,p.level+p.eta-terrainZ(x,y)-a.lift));
+   // The last film sinks in instead of leaving flecks on the slope.
+   d*=sm(.01f,.09f,d);
   }
   a.depth+=d;a.lift+=d;
  }
