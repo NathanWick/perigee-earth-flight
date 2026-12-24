@@ -63,7 +63,30 @@ for(const [i,j] of [[1392,218],...Array.from({length:60},(_,k)=>[1100+k,k%5*40])
  }
 }
 assert(seen>1)
+// The rock lies on the hill until the last metre before the opening. It used to
+// climb steep hills in steps, which stood around the mouth as a row of teeth.
+let teeth=0,probes=0
+for(const [x,y] of [...mouths.slice(0,8),[22806384,3572188]]){
+ look(x+.5,y-24,40)
+ const cut=mask(),row=y-24
+ const rock=(i,j)=>cut[256+i-x+512*(256+j-row)]
+ for(let j=y-30;j<y+30;j++)for(let i=x-40;i<x+40;i++){
+  if(!rock(i,j))continue
+  // Two metres to a float over there, so stay one metre further away.
+  const wide=x>2**24?2:1
+  let hill=true
+  for(let b=-1;b<=1&&hill;b++)for(let a=-wide;a<=wide;a++)if(m.tube(i+a+.5,j+b+.5)){hill=false;break}
+  if(!hill)continue
+  // Right beside a corner of the mesh, which the hill itself holds.
+  const u=i+.004,v=j+.004,z=m.drawHeight(u,v),face=m.digFace(u,v,z+20,0,0,-1,40)
+  if(!face)continue
+  const hit=new Float64Array(m.memory.buffer,face,13)
+  probes++;teeth=Math.max(teeth,Math.abs(hit[2]-z))
+ }
+}
+assert(probes>100,'only '+probes+' places to look at')
+assert(teeth<.2,`The rim stands ${teeth.toFixed(2)} m off the hill`)
 // Far from any cave nothing changes.
 look(3600,-140,80)
 assert(!mask().some(Boolean))
-console.log(mouths.length*2,'cave entrances meet the ground from 30 to 300 m up, largest gap',worst.toFixed(3),'m; far away',far.toFixed(3),'m')
+console.log(mouths.length*2,'cave entrances meet the ground from 30 to 300 m up, largest gap',worst.toFixed(3),'m; far away',far.toFixed(3),'m; rim',teeth.toFixed(2),'m off the hill at',probes,'places')
