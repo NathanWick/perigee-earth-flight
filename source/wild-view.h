@@ -81,7 +81,8 @@ bool distant(U id,int t,V foot,V tail,float k,float yaw,float rest,bool ambient=
  if(blend<=0)return false;
  float limit=reach()*(.88f+.12f*rand1(id+76));
  float top=ceiling()*(.87f+.13f*rand1(id+58));
- const bool air=wing(t);
+ int look=avian::lookOf(t);
+ const bool air=wing(t)||look>=0;
  // A high bird is close to a high camera, however far down the ground is.
  float strength=sm(limit,.69f*limit,root(d2))*sm(top,.66f*top,air?mn(h,ab(delta.z)):h);
  if(strength<=.002f||count>vertexLimit-60)return true;
@@ -97,7 +98,9 @@ bool distant(U id,int t,V foot,V tail,float k,float yaw,float rest,bool ambient=
  V mid=delta+V{0,0,k*back*(1-.38f*rest)};
  if(!visibleCam(projectRay(mid),2*scale)||hiding::sphere(foot+tail,2*scale+k))return true;
  // Wings are what anyone sees of a far bird, so it keeps them, and beats.
- if(const int look=avian::lookOf(t);look>=0&&!surveyView){
+ if(look>=0&&!surveyView){
+  look=avian::dress(look,id,t,k);
+  if(avian::twoShapes(look))foot.z-=avian::sunk(look,k,rest>.5f&&waterDepth(foot.x,foot.y)>.24f*k);
   const int detail=crowdLOD;const V priorTail=modelTail;
   LocalRig tile;modelTail=tail;crowdLOD=2;
   space(foot,yaw,scale,dist);avian::tilt(1-rest);
