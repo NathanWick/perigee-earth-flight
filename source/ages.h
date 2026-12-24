@@ -5,7 +5,7 @@
 float dryland(float,float);
 namespace ages {
 constexpr float year=365.2425f;
-enum Kind {Grass,Shrub,Tree,Stone,Timber,Painted,Asphalt,Marking,River,Iron,Coachwork,Cloth,kinds};
+enum Kind {Grass,Shrub,Tree,Stone,Timber,Painted,Asphalt,Marking,River,Iron,Coachwork,Cloth,Masonry,kinds};
 // The one table. Lifetimes are in years, different for each individual:
 // least+extra*random. A living kind starts again at the end of its life and
 // everything else ends there. Its shape holds for the share `whole`, then
@@ -23,7 +23,8 @@ constexpr Nature table[kinds]={
  {1100,0,1326,true},                                     // River: a bend travels its own length
  {90,100,1327,false,.72f,34,.96f,0x6e4430,0},            // Iron: posts, signals, bins
  {48,70,1328,false,.66f,20,.84f,0x623a28,0},             // Coachwork: a car left at the kerb
- {30,40,1329,false,.60f,9,.90f,0xa39d8d,.16f}            // Cloth: canopies and painted boards
+ {30,40,1329,false,.60f,9,.90f,0xa39d8d,.16f},           // Cloth: canopies and painted boards
+ {900,900,1330,false,.60f,70,.62f,0x6d685d,.75f}         // Masonry: tall walls, streaked by soot and rain
 };
 float phase(float elapsed,float period){
  float cycles=elapsed/period;

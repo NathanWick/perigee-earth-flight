@@ -1086,6 +1086,7 @@ void settle(Street &q);
 // a street. Both follow from the date alone; see street-age.h.
 enum Fate {Standing,Fallen,Gone};
 int era();
+const float *wear();
 Fate fate(int what,int x,int y);
 void decay(Street &q);
 // Going over right now, drawn by metro.js. The remains wait until it lands.

@@ -32,4 +32,14 @@ assert.equal(forge.history().length,saved,'age was saved')
 const t=first.find(t=>t.what===1);assert(m.edit(t.x,t.y,1,237))
 const find=()=>all().find(q=>place(q)===place(t))
 assert.equal(find().state,1);at(60);assert.equal(find().state,1);at(280);assert(!find());at(0);assert.equal(find().state,1)
+// Walls, roofs, road and paint: untouched on the first day, never fresher
+// later, the same however the date was reached. Every building still stands.
+const wear=y=>{at(y);return [...new Float32Array(m.memory.buffer,m.metroAge(),8)]},without=v=>v.filter((_,i)=>i!==3)
+assert(without(wear(0)).every(v=>v===0));let last=without(wear(0))
+const shells=m.metroShellCount();
+for(const y of [1,10,30,100,281]){const now=without(wear(y));assert(now.every((v,i)=>v>=last[i]&&Number.isFinite(v)));last=now}
+assert(wear(1)[4]<.1&&wear(10)[4]>.3&&wear(30)[4]>1,'road paint lasts about 18 years')
+assert(wear(281)[0]<.6&&wear(281)[6]===1);assert.equal(m.metroShellCount(),shells)
+const once=wear(77);wear(200);wear(0);assert.deepEqual(wear(77),once);assert.deepEqual([...city.wear()],once)
+at(0);assert.equal(forge.history().length,saved)
 console.log('street things age by the date')

@@ -1378,7 +1378,7 @@ const alpine=(()=>{
   const loc=k=>gl.getUniformLocation(program,k)
   const depthLens=loc('depthLens'),lensBox=loc('lensBox')
   const cityView=typeof metro==='undefined'?null:metro.attach(gl,attach,mobile||earthBoot.state.level===2)
-  const cityFrame=loc('cityFrame'),cityNight=loc('cityNight')
+  const cityFrame=loc('cityFrame'),cityNight=loc('cityNight'),cityAge=loc('cityAge')
   const lerp=(a,b,t)=>a+(b-a)*t,skylight=[1,1,1]
   // Everything the city shader needs from this frame. It shares the sun,
   // haze, shadows and lamps with the surface around it.
@@ -2084,6 +2084,7 @@ const alpine=(()=>{
     cityView.map()
     gl.uniform4f(cityFrame,x-metro.west,y-metro.south,metro.grade,cityFrameNow?1:0)
     gl.uniform1f(cityNight,cityFrameNow?.night||0)
+    if(cityFrameNow)gl.uniform4fv(cityAge,metro.wear().subarray(4))
    }
    grownNow=null
    if(grown&&!p.diveView&&!globalThis.groundId&&(p.body||0)===(globalThis.groundId||0)&&!m.interiorPass?.()){
