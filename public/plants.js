@@ -62,7 +62,7 @@ globalThis.plants=(()=>{
   // top (1), ribs run from pole to pole.
   function ball(o){
    if(skip(o))return
-   const lat=level>1?3:level?5:o.lat||8,lon=level>1?5:level?8:o.lon||12,q={mat:M.fruit,flex:.3,...o,rgb:tint(o.col)},rows=[],[rx,ry,rz]=o.r
+   const L=o.lat||8,W=o.lon||12,lat=level>1?(o.broad?4:3):level?(o.broad?8:Math.min(5,Math.ceil(L*.7))):L,lon=level>1?(o.broad?9:5):level?(o.broad?18:Math.min(8,Math.ceil(W*.7))):W,q={mat:M.fruit,flex:.3,...o,rgb:tint(o.col)},rows=[],[rx,ry,rz]=o.r
    const form=o.form||(t=>Math.sin(Math.PI*t)),height=o.height||(t=>-Math.cos(Math.PI*t)),tilt=o.tilt||0,ta=o.az||0
    const at=(t,g)=>{const w=form(t)*(1-(o.ribs?(o.deep||.12)*(.5-.5*Math.cos(g*o.ribs))**.6*Math.min(1,form(t)*1.6):0));let v=[w*rx*Math.cos(g),w*ry*Math.sin(g),height(t)*rz]
     if(tilt){const c=Math.cos(tilt),s=Math.sin(tilt),x=v[0]*Math.cos(ta)+v[1]*Math.sin(ta),y=-v[0]*Math.sin(ta)+v[1]*Math.cos(ta),X=x*c+v[2]*s;v=[X*Math.cos(ta)-y*Math.sin(ta),X*Math.sin(ta)+y*Math.cos(ta),v[2]*c-x*s]}return v}
@@ -165,9 +165,9 @@ globalThis.plants=(()=>{
  const stag=(b,r,o)=>{
   const branch=(p,d,l,w,rank)=>{
    const m=plus(plus(p,d,l*.55),[0,0,l*.08]),e=plus(plus(p,d,l),[0,0,l*.22])
-   b.tube([p,m,e],[w,w*.86,w*.62],{col:o.col,mat:M.polyp,flex:0,sides:7,order:Math.min(1,rank)})
-   b.ball({at:e,r:[w*.62,w*.62,w*.62],col:o.tip,mat:M.polyp,flex:0,lat:3,lon:7,order:Math.min(1,rank+.1)})
-   if(l>.14)for(let k=0;k<3;k++){const a=r()*TAU,q=k?m:e;branch(q,unit([d[0]*.8+Math.cos(a)*.75,d[1]*.8+Math.sin(a)*.75,d[2]+.35]),l*(.5+.22*r()),w*.72,rank+.22)}
+   b.tube([p,m,e],[w,w*.86,w*.62],{col:o.col,mat:M.polyp,flex:0,sides:l>.2?7:5,order:Math.min(1,rank)})
+   b.ball({at:e,r:[w*.62,w*.62,w*.62],col:o.tip,mat:M.polyp,flex:0,lat:2,lon:5,order:Math.min(1,rank+.1)})
+   if(l>.14)for(let k=0;k<(l>.24?3:2);k++){const a=r()*TAU,q=k?m:e;branch(q,unit([d[0]*.8+Math.cos(a)*.75,d[1]*.8+Math.sin(a)*.75,d[2]+.35]),l*(.5+.22*r()),w*.72,rank+.22)}
   }
   for(let j=0;j<6;j++){const a=j*TAU/6+.4*r();branch([.06*Math.cos(a),.06*Math.sin(a),-.04],unit([Math.cos(a)*.8,Math.sin(a)*.8,1]),.42,.058,.04*j)}
  }
@@ -230,8 +230,8 @@ globalThis.plants=(()=>{
   {name:'Sea fan',tall:1,sea:1,make(b,r){
    const grow=(p,a,l,w,k)=>{const e=[p[0]+Math.sin(a)*l,p[1]+.03*(r()-.5),p[2]+Math.cos(a)*l],o={col:k>2?0xffffff:0xd4d4d4,mat:M.polyp,flex:.25,sides:k>2?3:5,order:Math.min(1,k*.15)};b.tube([p,mid(p,e,.012*(r()-.5)),e],[w,w*.85,w*.7],o);if(k<6)for(const s of k<1?[-.62,-.2,.25,.66]:[-.42,.36])grow(e,a*.9+s*(.8+.5*r()),l*(.76+.2*r()),w*.70,k+1)}
    grow([0,0,-.05],0,.20,.034,0)}},
-  {name:'Plate coral',tall:.8,sea:1,make(b,r){for(let j=0;j<6;j++){const a=j*GOLD,d=j?.22:0,R=.46-.045*j,at=[d*Math.cos(a),d*Math.sin(a),.12+.115*j];b.tube([[d*.4*Math.cos(a),d*.4*Math.sin(a),-.05],at],[.09,.13],{col:0xb0b0b0,mat:M.polyp,flex:0,order:.1*j,sides:8});b.ball({at,r:[R,R*.86,.055],ribs:7,deep:.10,form:t=>Math.pow(Math.sin(Math.PI*t),.35),height:t=>-Math.cos(Math.PI*t)+.0,tilt:.10,az:a,col:0xe2e2e2,mat:M.polyp,flex:0,order:.09*j,lat:8,lon:28})}}},
-  {name:'Brain coral',tall:.65,sea:1,make(b,r){b.ball({at:[0,0,.16],r:[.54,.48,.47],form:t=>Math.pow(Math.sin(Math.PI*t),.8),col:0xdedede,mat:M.maze,flex:0,order:0,lat:14,lon:28});for(let j=0;j<4;j++){const a=j*1.7;b.ball({at:[.45*Math.cos(a),.42*Math.sin(a),.03],r:[.24,.21,.2],col:0xc8c8c8,mat:M.maze,flex:0,order:.2+.15*j,lat:8,lon:14})}}},
+  {name:'Plate coral',tall:.8,sea:1,make(b,r){for(let j=0;j<6;j++){const a=j*GOLD,d=j?.22:0,R=.46-.045*j,at=[d*Math.cos(a),d*Math.sin(a),.12+.115*j];b.tube([[d*.4*Math.cos(a),d*.4*Math.sin(a),-.05],at],[.09,.13],{col:0xb0b0b0,mat:M.polyp,flex:0,order:.1*j,sides:8});b.ball({at,r:[R,R*.86,.055],ribs:7,deep:.10,form:t=>Math.pow(Math.sin(Math.PI*t),.35),height:t=>-Math.cos(Math.PI*t)+.0,tilt:.10,az:a,col:0xe2e2e2,mat:M.polyp,flex:0,order:.09*j,broad:1,lat:8,lon:28})}}},
+  {name:'Brain coral',tall:.65,sea:1,make(b,r){b.ball({at:[0,0,.16],r:[.54,.48,.47],form:t=>Math.pow(Math.sin(Math.PI*t),.8),col:0xdedede,mat:M.maze,flex:0,order:0,broad:1,lat:14,lon:28});for(let j=0;j<4;j++){const a=j*1.7;b.ball({at:[.45*Math.cos(a),.42*Math.sin(a),.03],r:[.24,.21,.2],col:0xc8c8c8,mat:M.maze,flex:0,order:.2+.15*j,lat:8,lon:14})}}},
   {name:'Sea grass',tall:1,sea:1,make(b,r){for(let j=0;j<22;j++){const a=j*GOLD,d=.035*Math.sqrt(j);b.leaf({at:[d*Math.cos(a),d*Math.sin(a),-.03],az:a+r(),up:1.45-.02*j,bend:.35+.5*r(),len:.65+.45*r(),wide:.017,shape:'strap',mat:M.strap,col:[0x4fae6c,0x6fb858,0x3f9a62][j%3],order:j/22,segs:8,twist:1.5,flex:1.6/1.6})}}}
  ]
  function mid(a,b,lift){return [(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2+lift]}
@@ -292,7 +292,7 @@ globalThis.plants=(()=>{
    // Low in a stand it is dark.
    open_=mix(.42,1.,smoothstep(0.,.8,high));
    ink_=ink.rgb*ink.rgb*.15+ink.rgb*.85;
-   if(trait.x!=3u&&trait.x!=4u&&trait.x!=9u&&trait.x<11u){float l=dot(ink_,vec3(.35,.5,.15));ink_=mix(ink_,siteC.rgb*(.35+1.35*l),siteC.a);}
+   if(trait.x!=3u&&trait.x!=4u&&trait.x!=9u&&(trait.x<11u||trait.x==14u)){float l=dot(ink_,vec3(.35,.5,.15));ink_=mix(ink_,siteC.rgb*(.35+1.35*l),siteC.a);}
    ink_*=.88+.24*fract(siteB.z*7.7);
    glow_=fires(ray);mist_=mist(ray);
    shade_=sunStrength>0.?.84*sunStrength*sunShade(ray+vec3(0.,0.,.05)+sun*.1,vec2(0.)):0.;
@@ -351,8 +351,8 @@ globalThis.plants=(()=>{
     col=mix(col*(.80+.30*noise(vec2(u*6.,v*8.)+luck_*9.)),col*1.3+.05,(1.-smoothstep(.10,.32,near_))*.6*f);
    }else if(mat_==14){
     // Winding ridges.
-    through=.15;vec2 g=vec2(u*11.,v*12.);float bend=noise(g*.8)*2.4+noise(g*1.7+9.)*1.2,f=1.-smoothstep(.12,.4,max(fwidth(g.x),fwidth(g.y)));
-    float ridge=.5+.5*sin(6.2831853*(bend+.12*g.x));col*=mix(.92,.55+.65*smoothstep(.12,.75,ridge),f);
+    through=.15;vec2 g=vec2(u*17.,v*19.);float bend=noise(g*.8+luck_*40.)*2.4+noise(g*1.7+9.)*1.2,f=1.-smoothstep(.12,.4,max(fwidth(g.x),fwidth(g.y)));
+    float ridge=.5+.5*sin(6.2831853*(bend+.12*g.x));col*=mix(.94,.70+.40*smoothstep(.10,.80,ridge),f);
    }
    if(ill_>1&&mat_!=2&&mat_!=4){
     float spot=noise(vec2(u*3.2,v*7.)+luck_*50.);
@@ -468,9 +468,9 @@ globalThis.plants=(()=>{
    gl.uniform2f(at('thin'),from,fall);gl.uniform1f(at('reach'),reach)
    for(const q of row){
     if(q.near>reach)continue
-    const level=q.near<NEAR[0]*rich?0:q.near<NEAR[1]*rich?1:2
+    const at0=NEAR[0]*rich*(dive?.8:1),at1=NEAR[1]*rich*(dive?.8:1),level=q.near<at0?0:q.near<at1?1:2
     gl.uniform2f(at('corner'),q.west-x,q.south-y);gl.uniform2f(at('grain'),(q.west%1024+1024)%1024,(q.south%1024+1024)%1024)
-    gl.uniform3f(at('morph'),level>1?1e6:NEAR[level]*rich,level>1?1:keeps[level+1],0);stats.tiles++
+    gl.uniform3f(at('morph'),level>1?1e6:level?at1:at0,level>1?1:keeps[level+1],0);stats.tiles++
     for(const r of q.runs){
      const g=model(r.kind,level),n=Math.ceil(r.count*(q.layer===LOOSE?1:share(q.near)))
      gl.bindVertexArray(g.array);places(q.buffer,r.first);gl.uniform1f(at('tall'),kinds[r.kind].tall)

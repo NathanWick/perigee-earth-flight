@@ -17,7 +17,7 @@ constexpr int most=4096;
 Site sites[most];int filled;
 API(greensData) Site* siteList(){return sites;}
 enum Layer {Field,Loose,Sea};
-constexpr int squares[]={12,16,20};
+constexpr int squares[]={12,16,10};
 API(greensSide) int side(int layer){return squares[layer];}
 Site* put(double x,double y,double west,double south,float z,float k,float turn,float grown,int kind,U id){
  if(filled>=most||x<west||y<south||x>=west+side(current)||y>=south+side(current))return nullptr;
@@ -122,11 +122,11 @@ void reef(double west,double south){
   };
   if(c.coralHead(bed)){
    const float k=c.scale(bed),turn=rand1(c.id+4)*TAU;
-   coral(c.x,c.y,bed+.368f*k,c.id,k,0);
+   coral(c.x,c.y,bed+.455f*k,c.id,k,0);
    for(int n=0;n<3;n++){
     const float t=turn+n*2.11f,v=k*(.57f+.38f*rand1(c.id+n*3)),w=turn+2.09f*n;
-    if(rand1(c.id+n+12)>.47f)coral(c.x+.93f*k*cos1(t),c.y+.93f*k*sin1(t),bed-.09f*k+.41f*v,hash(c.id+n+2),.64f*v,1);
-    coral(c.x+.59f*k*cos1(w),c.y+.59f*k*sin1(w),bed+.18f*k,hash(c.id+91*(n+1)),k*.53f,2);
+    if(rand1(c.id+n+12)>.47f)coral(c.x+.93f*k*cos1(t),c.y+.93f*k*sin1(t),bed-.09f*k+.47f*v,hash(c.id+n+2),.64f*v,1);
+    coral(c.x+.59f*k*cos1(w),c.y+.59f*k*sin1(w),bed+.35f*k,hash(c.id+91*(n+1)),k*.53f,2);
    }
   }else if(c.chance<.62f)for(int n=0;n<4&&filled<most;n++){
    const U id=hash(c.id+n*57);const float t=TAU*rand1(id),r=n?.35f+.9f*rand1(id+1):0,h=.53f+1.41f*rand1(c.id+41);
