@@ -97,7 +97,7 @@ void ember(V p,float h,float seed,V lean){
 }
 void draw(){
  int n=mn(flameLimit,int(flames[0]));
- if(!n||planet::barren())return;
+ if(!n)return;
  LocalRig rig;
  V lean={flames[1],flames[2],0};
  float gust=root(dot(lean,lean));

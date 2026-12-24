@@ -376,6 +376,7 @@ float basinDepth(float x,float y,float edge,bool sea){
 }
 API(waterDepth) float waterDepth(float x,float y);
 #include "orifice.h"
+namespace ground{float drink(double,double);float damp(double,double);} // ground.h
 #include "drainage.h"
 #include "impact-snow.h"
 API(waterDepth) float waterDepth(float x,float y){
@@ -393,13 +394,15 @@ API(waterDepth) float waterDepth(float x,float y){
 // cannot create a wave. Peak velocity scales with local wave celerity.
 API(startSurge) int startSurge(int x,int y,int strength,int rate){
  using namespace runoff::surge;
- if(strength<1||strength>5||rate<1||rate>4||waterDepth(x,y)<.3f)return 0;
+ if(strength<1||strength>5||rate<1||rate>4)return 0;
+ const bool dry=waterDepth(x,y)<.3f;
  if(active)stop();
+ swell=dry?(2.6f+1.5f*strength)/welling:0;
  cx=x;cy=y;scale=rate;spacing=2+strength;age=remaining=0;
  for(int j=0;j<n;j++){
   float dx=j%side-half,dy=j/side-half,u=x+dx*spacing,v=y+dy*spacing;
   float z=freeSurface(u,v),depth=waterDepth(u,v);
-  float d=root(sq(dx)+sq(dy)),k=sm(6,1,d)*(1.1f+.42f*strength)*root(mn(depth,20))*mn(depth,18)/mx(d,1);
+  float d=root(sq(dx)+sq(dy)),k=dry?0:sm(6,1,d)*(1.1f+.42f*strength)*root(mn(depth,20))*mn(depth,18)/mx(d,1);
   grid[j]={z,depth,0,k*(dx+.5f),k*(dy+.5f),0};
  }
  last=revision;stamp=++runoff::epoch;active=true;++runoff::layout;
@@ -1232,6 +1235,7 @@ void groundFace(const Grid &a,const Grid &b,const Grid &c){
 // canopy estimate and the measured crowns of the surrounding plots.
 struct Tone{V base,diffuse;};
 struct Sample {int x,y;U rev,flow;float z,until,canopy,season,depth,cover;Surface material;float bed;WaterPaint ground;runoff::Sample water;U excluded;runoff::Bed column;bool regional;float local,declination;U trees,edit;int prints,reclaimed;Tone tone[3];B tones;int pass;};
+#include "ground.h"
 #include "regolith.h"
 float planet::ground(float x,float y){
  int i=fl(x/8192),j=fl(y/8192);
@@ -1278,7 +1282,7 @@ Sample& fetch(int level,int i,int j,float step,bool paint){
  const bool held=!fresh&&waterPass::hold(level,v.pass);
  if(held)flow=v.flow;
  else v.pass=waterPass::band[waterPass::bandOf(level)].pass;
- if(!held&&(regional||runoff::flood::used||((runoff::tiles||runoff::reach::count)&&v.excluded!=runoff::layout)))
+ if(!held&&(regional||runoff::flood::used||runoff::surge::active||((runoff::tiles||runoff::reach::count)&&v.excluded!=runoff::layout)))
   flow=runoff::stamp(x,y,v.excluded,regional?&v.column:nullptr);
  bool changed=fresh||v.flow!=flow;
  // The water tint saturates at 4.5 m. Still update geometry on every

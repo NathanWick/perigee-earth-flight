@@ -20,6 +20,7 @@ function helpers(){
   game(){games.start('hunt');signals.report('animal',{outcome:'killed',by:'player',pet:false,sex:'male',stage:'adult',points:13,mass:210,label:'Red deer stag, 6 by 7'})},
   update(){show('updateNotice').classList.add('shown')},
   fps(){show('pacing')},
+  speed(){document.querySelector('#speedometer span').textContent='145,000 mph · 8.5× the Space Station'},
   events(){html('eventStrip','<p>Running events<span>3.1 ms · worst 9</span></p><p><b>Kaibab flood</b><span>12 min</span></p><p><b>Tornado</b><span>held</span></p>')},
   pace(){show('timePace','1 day/sec · Resume 1×')},
   quest(){const e=show('questArrow');e.querySelector('i').hidden=false;e.lastElementChild.textContent='Tortoise survey · 412 m'},
@@ -51,7 +52,7 @@ function helpers(){
    [...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim())
  }
  // World views, aiming marks and full-screen layers are meant to be covered.
- const scenery='#gpu,#alpine,#space,#pocketGlass,#shade,#wheelShield,#load,script,style,#marketCaption,#godPan,#godPins,#divineArms,#aim,#jointPins,.postTarget,#costRects,#godRing,#godTarget,#questFilm,#dialCore,#pressTag'
+ const scenery='#gpu,#projected,#alpine,#space,#pocketGlass,#shade,#wheelShield,#load,script,style,#marketCaption,#godPan,#godPins,#divineArms,#aim,#jointPins,.postTarget,#costRects,#godRing,#godTarget,#questFilm,#dialCore,#pressTag'
  window.overlaps=()=>{
   const list=[]
   const walk=(e,alpha)=>{
@@ -88,7 +89,7 @@ const places={
  wheel:'',sandbox:"fieldStation.visit('race')",
 }
 const alone=['lesson','update','fps','events','pace','quest','waypoint','market','titan','strike','whale','zoom','storm','clock','animal','race','hose','titanHand','damage']
-const outside=[...alone.map(n=>[n]),['lesson','fps','storm'],['lesson','clock','fps'],['waypoint','quest','update','titan'],['animal','fps','lesson','events'],
+const outside=[...alone.map(n=>[n]),['lesson','fps','storm'],['lesson','clock','fps'],['speed','quest','update','storm'],['waypoint','quest','update','titan'],['animal','fps','lesson','events'],
  ['market','lesson','fps','events'],['pace','waypoint','race'],['strike','titan','titanHand','damage'],['lesson','animal','clock','events','quest','update','storm']]
 const god=[['lesson'],['disaster'],['basin'],['message'],['update'],['lesson','disaster','basin','message','update']]
 const browser=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']})
@@ -141,7 +142,7 @@ async function run(name,options){
     for(const n of group)notices[n]()
     dispatchEvent(new Event('resize'));globalThis.hudRoom?.arrange()
     const r=overlaps()
-    window.undo=()=>{lessons.stop?.();playControls.close();for(const [e,h] of before)if(e.hidden!==h&&!e.closest('dialog'))e.hidden=h}
+    window.undo=()=>{document.querySelector('#speedometer span').textContent='';lessons.stop?.();playControls.close();for(const [e,h] of before)if(e.hidden!==h&&!e.closest('dialog'))e.hidden=h}
     return r
    },group)
    checked++

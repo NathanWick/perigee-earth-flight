@@ -15,12 +15,12 @@
 <link rel="stylesheet" href="./sandbox.css?v=178">
 <link rel="stylesheet" href="./play.css?v=297">
 <link rel="stylesheet" href="./sanctuary.css?v=296">
-<link rel="stylesheet" href="./gallery.css?v=297"><link rel="stylesheet" href="./navigation.css?v=283"><link rel="stylesheet" href="./workbench.css?v=271">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=306">
+<link rel="stylesheet" href="./gallery.css?v=297"><link rel="stylesheet" href="./navigation.css?v=283"><link rel="stylesheet" href="./workbench.css?v=307">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=308">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin?v=117">
 <link rel="stylesheet" href="./worlds.css?v=237">
 <link rel="stylesheet" href="./fix-desk.css?v=280">
-<link rel="stylesheet" href="./god.css?v=301">
+<link rel="stylesheet" href="./god.css?v=308">
 <link rel="stylesheet" href="./field-guide.css?v=171">
 <link rel="stylesheet" href="./gear.css?v=171">
 <link rel="stylesheet" href="./kits.css?v=283">
@@ -623,9 +623,26 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
-  <article data-release="307">
+  <article data-release="310">
    <h3>A new trailer about big events</h3>
    <p>The homepage opens with a new three-minute trailer: a giant asteroid, a trip from the Moon to a river farm, meteors, a waterspout, a dam break and the desert bomb. The first trailer is right below it. The dinosaurs were made for the film and are not in the game.</p>
+  </article>
+  <article data-release="309">
+   <h3>Rain soaks into the ground</h3>
+   <p>The ground now stays wet after rain and dries out over the next days, quickly in hot sand and slowly in cold clay. Your crops live off it, thirsty animals drink from the puddles, and soaked grass is hard to set on fire.</p>
+   <h3>Sand drinks a flood faster</h3>
+   <p>Floods sink into dry sand faster than into a meadow, and slowly into clay, frozen ground or ground that is already full of rain.</p>
+   <h3>Technical</h3>
+   <p>Rain, flood damp and drying used to be separate and did not know about each other. There is now one soil moisture for each place, in ground.h. Plants, crops, fire, thirsty animals and floods all read it. It is worked out from the list of recent showers when something asks, so nothing runs in the background and a skipped week gives the same answer as a watched one. Saved worlds gain one short list of showers.</p>
+  </article>
+  <article data-release="308">
+   <h3>Every disaster, anywhere</h3>
+   <p>Fire now starts wherever you put it: in the rain, on water, on sand, on a city roof, even on the Moon. If trees are near, it takes them too. Rain still wins in the end, but it takes a while.</p>
+   <p>A tsunami no longer needs the sea. On land the wave rises out of the ground, rolls outwards and drains away. A meteor shower can fall on a town, though stray meteors spare what you built. You can also plan several storms or tsunamis, and they come one after another.</p>
+  </article>
+  <article data-release="307">
+   <h3>Your speed, next to real life</h3>
+   <p>While you move, the top left corner shows how fast you are going and how many times real life that is. Running is compared with real running, a car with highway driving, the ship with a helicopter, an airliner or the Space Station.</p>
   </article>
   <article data-release="306">
    <h3>Wheels stay on until a real crash</h3>
@@ -2354,14 +2371,14 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./catalog.js?v=288"></script>
 <script src="./menu-art.js?v=271"></script>
 <script src="./junctions.js?v=87"></script>
-<script src="./hud-room.js?v=297"></script>
-<script src="./chart.js?v=298"></script>
+<script src="./hud-room.js?v=307"></script>
+<script src="./chart.js?v=307"></script>
 <script src="./auto-graphics.js?v=231"></script>
-<script src="./boot.js?v=306"></script>
+<script src="./boot.js?v=309"></script>
 <script src="./astronomy.min.js"></script>
 <script src="./sky-time.js?v=171"></script>
-<script src="./climate.js?v=175"></script>
-<script src="./atmosphere.js?v=293"></script>
+<script src="./climate.js?v=309"></script>
+<script src="./atmosphere.js?v=309"></script>
 <script src="./physics.js?v=286"></script>
 <script src="./ocean.js?v=171"></script>
 <script src="./content-registry.js?v=171"></script>
@@ -2386,7 +2403,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./signals.js?v=297"></script>
 <script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=232"></script><script src="./field-audio.js?v=216"></script><script src="./blast-audio.js?v=272"></script><script src="./weather-audio.js?v=272"></script>
 <script src="./instruments.js?v=278"></script>
-<script src="./flight.js?v=301"></script>
+<script src="./flight.js?v=307"></script>
 <script src="./scene-veil.js?v=285"></script>
 <script src="./divine.js?v=301"></script>
 <script src="./lives.js?v=303"></script>
@@ -2420,7 +2437,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./camp.js?v=298"></script>
 <script src="./controller.js?v=297"></script>
 <script src="./admin.js?v=179"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=271"></script><script src="./traffic.js?v=144"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=271"></script><script src="./characters.js?v=290"></script><script src="./townsfolk.js?v=296"></script><script src="./marksman.js?v=277"></script><script src="./trail.js?v=305"></script><script src="./giants.js?v=277"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./spawn.js?v=297"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=279"></script><script src="./workbench.js?v=286"></script><script src="./play.js?v=290"></script><script src="./flood.js?v=281"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=298"></script>
+<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=271"></script><script src="./traffic.js?v=144"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=271"></script><script src="./characters.js?v=290"></script><script src="./townsfolk.js?v=296"></script><script src="./marksman.js?v=277"></script><script src="./trail.js?v=305"></script><script src="./giants.js?v=277"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=307"></script><script src="./spawn.js?v=297"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=279"></script><script src="./workbench.js?v=286"></script><script src="./play.js?v=290"></script><script src="./flood.js?v=281"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=298"></script>
 <script src="./rest-shapes.js?v=297"></script><script src="./field-items.js?v=305"></script>
 <script src="./submarine.js?v=291"></script>
 <script src="./bodies.js?v=291"></script><script src="./pieces.js?v=302"></script><script src="./crumple.js?v=306"></script><script src="./buggy.js?v=306"></script><script src="./parkour.js?v=283"></script><script src="./journeys.js?v=283"></script>
@@ -2435,12 +2452,12 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./trip-guide.js?v=286"></script>
 <script src="./field-check.js?v=297"></script>
 <script src="./action-dial.js?v=220"></script>
-<script src="./garden.js?v=298"></script>
+<script src="./garden.js?v=309"></script>
 <script src="./play-controls.js?v=176"></script>
 <script src="./shockwave.js?v=283"></script>
-<script src="./wildfire.js?v=288"></script>
-<script src="./world-events.js?v=301"></script>
-<script src="./god.js?v=301"></script>
+<script src="./wildfire.js?v=309"></script>
+<script src="./world-events.js?v=308"></script>
+<script src="./god.js?v=308"></script>
 <script src="./quest-film.js?v=238"></script>
 <script src="./lessons.js?v=301"></script>
 <script src="./game-list.js?v=297"></script><script src="./games.js?v=297"></script>
