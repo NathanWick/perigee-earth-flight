@@ -2118,18 +2118,31 @@ const alpine=(()=>{
    meadow.draw(treeScene(p,x,y,w,h),{x,y,h:p.h,tall:h,time:p.time,walker:parting,feet:p.walk&&!p.jump&&!p.mirror&&parting[2]>-3?{yaw:p.yaw}:null,shocks,shock,level:earthBoot.state.level})
    gl.useProgram(program);gl.bindVertexArray(vao)
   },()=>{meadow=null;m.swardLive(0)})
+  // The storms darken config[4] and config[5], not the view's own weather.
+  function lookNow(p,w,h){
+   const clouds=!openSky(p)&&!globalThis.groundId&&!p.godSurvey&&p.weather[0]>=-.95&&!overhead.active
+   const high=smooth(900,3000,p.h),whole=weight(p),under=eyeDepth(p)>0||m.caveStrength()>0,wet=config[4]
+   return {target:overhead.active?null:stage,lens:[p.fov*w/(2*h),p.fov/2],axes:config.subarray(7,16),sun:config.subarray(171,174),strength:smooth(-.03,.1,config[173])*(1-.68*wet)*(1-high),
+    wet,near:under||openSky(p)?0:(1-high)*whole,solid:overhead.active?0:(1-high)*whole,clock:p.time,whole,
+    clouds,cover:config[5],ambient:[...skylight],height:p.h,home:[config[0]/.835711526-.31040612*40030173.6-16*config[23],config[1]+.0925278*40030173.6-5*config[23],1/Math.max(.12,Math.cos(config[1]/6371000+.5813692))]}
+  }
+  const plainLens=p=>p.diveView||p.mapPose||p.depthLens||p.tune
+  const spoiled=()=>{polish=null;m.openAir?.(0)}
+  // Behind all smoke, dust, rain and funnels, so it comes before them.
+  const drawClouds=guarded((p,w,h)=>{
+   if(!enrich()||!polish||plainLens(p))return
+   const look=lookNow(p,w,h)
+   m.openAir?.(+look.clouds)
+   polish.clouds(w,h,look)
+   gl.useProgram(program);gl.bindVertexArray(vao)
+  },spoiled)
   const finishLook=guarded((p,w,h)=>{
-   if(!enrich()||!polish||p.diveView||p.mapPose||p.depthLens||p.tune)return
-   const clouds=!openSky(p)&&!globalThis.groundId&&!p.godSurvey&&p.weather[0]>=-.95
-   m.openAir?.(+clouds)
-   const high=smooth(900,3000,p.h),whole=weight(p),under=eyeDepth(p)>0||m.caveStrength()>0
+   if(!polish||!globalThis.enhanced?.look||plainLens(p))return
    // An overhead page is on the canvas already, at the canvas size.
    const flat=overhead.active
-   polish.draw(flat?canvas.width:w,flat?canvas.height:h,{target:flat?null:stage,lens:[p.fov*w/(2*h),p.fov/2],axes:config.subarray(7,16),sun:config.subarray(171,174),strength:smooth(-.03,.1,config[173])*(1-.68*p.weather[1])*(1-high),
-    wet:p.weather[1],near:under||openSky(p)?0:(1-high)*whole,solid:overhead.active?0:(1-high)*whole,clock:p.time,
-    clouds,cover:p.weather[0],ambient:[...skylight],height:p.h,home:[config[0]/.835711526-.31040612*40030173.6-16*config[23],config[1]+.0925278*40030173.6-5*config[23],1/Math.max(.12,Math.cos(config[1]/6371000+.5813692))]})
+   polish.draw(flat?canvas.width:w,flat?canvas.height:h,lookNow(p,w,h))
    gl.useProgram(program);gl.bindVertexArray(vao)
-  },()=>{polish=null;m.openAir?.(0)})
+  },spoiled)
   gl.useProgram(program)
   const funnelView=twister&&m.twisterView?new Float32Array(m.memory.buffer,m.twisterView(),21):null
   m.twisterVolume?.(+!!funnelView)
@@ -2366,6 +2379,7 @@ const alpine=(()=>{
     if(closeGround?.(p,x,y,chartScale(p),w,h,earthBoot.state.level)&&page)page.valid=false
     overheadPage(w,h,p)
     drawGround(x,y,count,w,h,air,chartScale(p),soil,p)
+    drawClouds(p,w,h)
     drawRain(p,w,h)
     drawMist(layer,p,overhead.active?overhead.width:w,overhead.active?overhead.height:h)
     drawDust()
@@ -2412,6 +2426,7 @@ const alpine=(()=>{
    drawSea()
    paintSoil(soil)
    if(!outlineTree(x,y,w,h))silhouette(x,y,w,h,1,null)
+   drawClouds(p,w,h)
    drawRain(p,w,h)
    drawMist(layer,p,w,h)
    drawDust()
