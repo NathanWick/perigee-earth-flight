@@ -80,7 +80,7 @@ function createRafts(mesh,scope,beach,woodIndex=()=>0,geo){
    }
    return hi-base
   }
-  const mass=.55*volume
+  const mass=kinds.materials.wood.density/1000*volume // tonnes
   if(displaced(top)<mass)return
   const unloaded=draft(mass),loaded=draft(mass+.065)
   return {parts:deck,base,unloaded,loaded,ride:loaded<top-base-.01}
