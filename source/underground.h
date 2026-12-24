@@ -363,17 +363,19 @@ void draw(){
     const float away=root(sq(p.x-m)+sq(p.y-j)+sq(Z-z)),bulk=far>60?sm(188,130,away):1;
     for(int side=-1;side<=1;side+=2){
      if(foot.shut&(side>0?2:1))continue;
+     // Only the larger stones are still two pixels wide a long way off.
+     const U id=p.id+17*j+side;
+     const float size=(.18f+.61f*rand1(id+14))*bulk;
+     if(!p.lava&&size<.004f*away)continue;
      V a={x0+m+side*(r-.63f),y0+j,z},b={x0+n+side*(w-.63f),y0+j+2,zz};
      // A missing bank is a junction. Keep passage mouths clear.
      if(strata::cut(a.x,a.y)||strata::cut(b.x,b.y))continue;
      if(visible(a,3)){
-      U id=p.id+17*j+side;
       LocalRig rig;
       space(a,rand1(id)*TAU,1,0);
       V bank={(x0-X)+m+side*(r-.63f),(y0-Y)+j,z};
       V endBank={(x0-X)+n+side*(w-.63f),(y0-Y)+j+2,zz};
       V col=mix(rgb(p.lava?0x644338:0x596677),rgb(0x090b13),far>60?.3f*sm(7,39,away)+.7f*strata::depths::dark(away):sm(7,39,ab(j-p.y)));
-      float size=(.18f+.61f*rand1(id+14))*bulk;
       if(size>.004f*away)oval(bank,{size,size*.87f,size*.94f},col*.72f,away<40?8:away<80?6:4);
       // Chips are gone before they are two pixels wide.
       const float chips=far>60?sm(66,40,away):1;
