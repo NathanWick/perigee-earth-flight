@@ -551,7 +551,7 @@ const fieldcraft=(()=>{
  function collectBrush(plant,op){
   const ore=!plant&&op&&m.rockOre?.(op[1],op[2],op[3][1])||0
   const item=plant?'kindling':ore?minerals[ore]:'stone'
-  const key=op&&[scope(),'site',op[1],op[2],op[3][1]].join('/')
+  const key=op&&[scope(),'site',op[1],op[2],op[4]===237?'street':op[3][1]].join('/')
   if(key&&dugSamples.has(key))return
   const gem=!plant&&key?gemFind(key,'rock'):null
   if(key)dugSamples.set(key,[op[0],item,gem])
