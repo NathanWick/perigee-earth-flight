@@ -1118,6 +1118,9 @@ void board(Agent &o,float height){
 // One that was out of sight for a while is further along, and hungrier.
 void rejoin(Agent &o,int t,float yaw,float height){
  const auto &c=skyway::course;
+ // It used the water it comes down on, and the water and food it knows of.
+ if(away::waterThere(o)||!flies(t)&&waterDepth(c.homeX,c.homeY)>.04f)o.drank=true;
+ if(away::foodThere(o,t))o.ate=true;
  away::unseenNeeds(o,t,T-o.stamp);
  o.x=o.gx=c.x;o.y=o.gy=c.y;o.yaw=o.look=yaw;o.flushUntil=0;o.next=T;o.debt=0;
  board(o,height);o.stamp=T;
