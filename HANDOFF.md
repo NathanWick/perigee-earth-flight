@@ -18,6 +18,7 @@
 - Not saved: a fire that is burning when the page closes is still gone after a reload.
 
 
+
 ## Rain on the graphics card (a trial)
 
 - Start, Dev lab, Rain switches between the processor's rain (the default), the same rain on the graphics card, and four times the drops. Compare rain runs all three in turn on one spot for 25 seconds and shows FPS, processor time, graphics time where the browser gives it, and which chip sets the pace. The choice stays on the computer (`perigee.rainTrial`). The comparison rains only in the picture.
@@ -288,6 +289,8 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 
 ## City street things
 
+- The bushes by the houses are things too (`Hedge`, number 9, one per bush). One blow clears one with state 4 and pays the usual kindling through `collectBrush`; vehicles lay them flat. The save entry is the same 237. A new thing needs a number in `What`, a row in `wares` and a line in `stuff`.
+- `solidRay` in `source/solids.h` says how far a straight line gets. Rounds, looks and the sight ask it, so a new solid thing stops them without any code of its own. `softAt` is the same for leaves.
 - In solo worlds, lamps, traffic lights, benches, bins, hydrants, stalls, planters and parked cars break. `public/collapse.js` keeps the hits (never saved) and `forge.smash` writes one edit, `[id,x,y,0-4,237]`: the square metre of the thing, then 0-3 for the way it fell (east, north, west, south) or 4 once its remains are cleared. `forge.shared` stops it in rooms and /world.
 - The engine keeps them in `broken` in `source/metro.h`, at most 12,000 per world. `Mark` tags each thing's boxes while a street scene is built, and `wreck` turns them a quarter turn or squashes them. While `public/metro.js` plays the fall, `metroHold` hides the remains.
 - A thing's address is its square metre, so changing the layout of `curbLine` or the parks leaves saved entries without a thing. They are then ignored.
