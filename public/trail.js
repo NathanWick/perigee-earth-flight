@@ -34,13 +34,13 @@ const trail=(()=>{
  state.deaths=Number.isSafeInteger(state.deaths)&&state.deaths>=0?state.deaths:0
  if(state.condition?.length!==6||!Array.isArray(state.condition)||!state.condition.every(v=>v>=0&&v<=1))state.condition=whole()
  const traits=species.map((name,t)=>{
-  const profile=typeof lifeProfiles==='undefined'?null:lifeProfiles[t]
-  const build=profile?.build,bear=build==='bear',size=profile?.scale||1
+  const profile=lifeProfiles[t]
+  const {build,scale:size}=profile,bear=build==='bear'
   const definition=globalThis.worldContent?.profile?.('animal',t)
-  const max=definition?.hp??profile?.hp??60
-  const bold=bear||profile?.response==='bold'&&size>=.75
-  const hunt=bold&&(bear||profile?.food==='hunt')
-  return {bird:build==='bird',bear,low:build==='crawler',max,bold,hunt,scale:size,damage:definition?.damage??profile?.bite??16}
+  const max=definition?.hp??profile.hp
+  const bold=bear||profile.response==='bold'&&size>=.75
+  const hunt=bold&&(bear||profile.food==='hunt')
+  return {bird:build==='bird',bear,low:build==='crawler',max,bold,hunt,scale:size,damage:definition?.damage??profile.bite}
  })
  const maxHealth=o=>o.kind?traitsOf(o).health:traits[o.type]?.max||60
  // Which plan in things.bodies a character or an animal has.

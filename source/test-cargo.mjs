@@ -116,7 +116,7 @@ console.log('Shelf, hand, cart, animated truck loading, box, missed throws, capa
 // launch, in-flight reload and settling, without a second cargo copy.
 const loose='perigee.loose.v1'
 const field=()=>Function('globalThis','s','fieldcraft','alpine','notify','localStorage',`
- const species=['Red deer','Mallard duck'],room='',panel='',earthBoot={state:{}}
+ const species=['Red deer','Mallard duck'],lifeProfiles=[{sexes:{horn:'antler'}},{sexes:{horn:'none'}}],room='',panel='',earthBoot={state:{}}
  let paused=false
  const family=t=>t===1?'Birds':'Mammals'
  `+source('field-items'))(env,s,fieldcraft,alpine,()=>{},storage)
