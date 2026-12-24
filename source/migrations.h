@@ -10,6 +10,7 @@ void creature(int t,float x,float y,float a,float scale,float phase,float speed,
  bonds::Capture record(signature,t,x,y,k,a);if(record.skip)return;
  if(!bonds::active&&d<55&&visible({x,y,z+.9f*k},.3f))seen|=1<<t;
  LocalRig tile;space({x,y,z},a,k,d);
+ if(beasts::draw({t,x,y,z,a,k,phase,d,signature,self}))return;
  float brace=catchStep(encounter::identity(signature),x,y,z,k,d);
  V fur=rgb(coats[t-13]),dark=fur*.6f,black=rgb(0x271f20),bone=rgb(0xffedc1);
  bool elephant=t==13,tall=t==14,zebra=t==15,lion=t==16,bird=t==17,croc=t==18,camel=t==19,goat=t==20,tapir=t==25;

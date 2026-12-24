@@ -1,0 +1,7 @@
+#!/bin/sh
+# A quick engine for looking at animals. Not for release: use forge.sh for that.
+# With a number it holds only that animal's file, so a mistake in another one
+# doesn't stop it.
+#   sh source/fauna-build.sh out.wasm [number]
+set -eu
+"${ZIG:-zig}" c++ -target wasm32-freestanding -fno-exceptions -fno-rtti -nostdlib -O0 -DFAUNA_LOOK ${2:+-DFAUNA_ONLY=$2} -mbulk-memory -ffast-math -fno-associative-math -Wl,--no-entry -Wl,--export-memory -Wl,--export-table -Wl,-z,stack-size=2097152 source/earth.cpp -o "$1"
