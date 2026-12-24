@@ -306,7 +306,7 @@ void projectile(float *q){
   }
  }
 }
-// What lives around a guardian: cloud caught on its shoulders, birds that
+// What lives around a guardian, besides its clouds (titan-air.js): birds that
 // nest in it and the snow, dust or steam it sheds. None of it stops a shot.
 void company(float *q,int id){
  float death=q[8],t=T+id*37.f;
@@ -316,15 +316,6 @@ void company(float *q,int id){
  farRig=d>4200*k;
  float still=(1-sm(0,3,death))*sm(.3f,1,q[12]);
  space(at,q[4],k,d);
- float sky=(1-sm(7000,9500,d))*still;
- // Cloud streams past level with the wind, so it stays put while the body
- // walks through it.
- for(int j=0;j<(farRig?9:18)&&sky>.02f;j++){
-  float f=rand1(j*3+id+7),g=rand1(j*5+id+91),u=t*.006f*(.7f+.6f*g)+f;u-=fl(u);
-  float a=TAU*rand1(j+300+id),r=k*(270+210*g);
-  V p=origin+V{cos1(a)*r+k*(u-.5f)*760,sin1(a)*r+k*(u-.5f)*240,k*(j%3==0?905+70*f:j%3==1?600+90*f:760+80*g)};
-  puff(p,k*(120+90*f),(.30f+.22f*wet)*sm(0,.2f,u)*sm(1,.8f,u)*sky,{226,233,241});
- }
  // Each footfall shakes loose earth and snow from high up. It falls as fast
  // as anything falls, which from there takes a long time.
  for(int i=0;i<2&&still>.5f;i++){
@@ -334,21 +325,6 @@ void company(float *q,int id){
    float down=mn(620*k,4.9f*t*t);
    puff(origin+V{cos1(a)*k*(210+50*f),sin1(a)*k*(210+50*f),k*(690+90*f)-down},k*(9+7*t),.42f*sm(6.2f,3.5f,u),mix(soil,{226,233,241},q[5]==0?.7f:.25f));
   }
- }
- // It breathes, slowly. Up close you stand in it.
- if(still>.9f&&d<2600*k){
-  Stance body={q,id,0,q[9],q[10],q[11],0,true};body.join();
-  float u=t/8.5f;u=8.5f*(u-fl(u));const float w=gaits[id][7],a=acts[id][10];
-  const V ahead=(axisX*cos1(w)+axisY*sin1(w))*cos1(a)-axisZ*sin1(a);
-  for(int j=0;j<9;j++){
-   const float f=rand1(j+id+611),g=rand1(j+id+641),age=u-.24f*j,far=1-sq(1-sat(age/5));if(age<0||age>5)continue;
-   puff(body.head+(ahead*(95+230*far)+axisY*((f-.5f)*(30+110*far))+axisZ*((g-.6f)*50*far-26))*k,k*(12+(44+26*f)*far),.34f*sm(0,.5f,age)*sm(5,1.5f,age),{226,233,241});
-  }
- }
- // Ground mist gathers in the lee of its feet.
- for(int j=0;j<6&&sky>.02f;j++){
-  float f=rand1(j+id+51),a=TAU*j/6+t*.01f;
-  puff(origin+V{cos1(a)*k*330,sin1(a)*k*330,k*(34+30*f)},k*(130+70*f),.17f*sky,{214,223,231});
  }
  if(farRig||still<.9f)return;
  // A skein of large birds circles far below the crown.

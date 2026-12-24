@@ -1501,5 +1501,11 @@ const giants=(()=>{
   return limbs.filter(o=>Math.hypot(o.x-x,o.y-y)<r+o.r)
  }
  function hide(){huntView(false);layer.hidden=alert.hidden=cannon.hidden=plate.hidden=true;camera=null;releaseAim()}
- return {frame,draw,attach,hide,equip,ceiling,haze,lodge,lodger:id=>actors.get(id),power(step){return scope&&!!globalThis.marksman?.change(step)},tremor,fire,key,zoom,magnification,releaseAim,locate,summon,ride,spring,leave(){dismount()},interact,canFly,blast,stun(){stunned=liveWorld.now()+5;releaseAim();for(const o of actors.values())if(o.prey===pilotId)o.prey=null},solids}
+ // The cloud and haze they stand in, for the soft sprites of puffs.js.
+ function airs(p,w,h,light){
+  if(!near.length||!camera||!p.basis||p.body||p.h>=ceiling||p.mirror&&!p.godSurvey||globalThis.eventWatch?.held('clouds'))return null
+  const [e=1,n=.3]=globalThis.atmosphere?.wind?.(near[0].x,near[0].y)||[]
+  return titanAir.layer(p,w,h,near,camera,last,{hidden:haze,wet:sat(c[4]),wind:Math.hypot(e,n)>.2?[e,n]:[1,.3],light})
+ }
+ return {airs,frame,draw,attach,hide,equip,ceiling,haze,lodge,lodger:id=>actors.get(id),power(step){return scope&&!!globalThis.marksman?.change(step)},tremor,fire,key,zoom,magnification,releaseAim,locate,summon,ride,spring,leave(){dismount()},interact,canFly,blast,stun(){stunned=liveWorld.now()+5;releaseAim();for(const o of actors.values())if(o.prey===pilotId)o.prey=null},solids}
 })()
