@@ -123,13 +123,13 @@ const buggy=(()=>{
  const label=q=>names[kinds.indexOf(q.rover.kind)]
  function nearby(){
   if(!s.walk||(s.body||0)!==(globalThis.groundId||0)||s.rover||s.riding||s.wings||s.trip||s.climb||fieldcraft.placing||fieldcraft.seated||fieldcraft.joining)return
-  let best,range=4.3
-  for(const q of fleet()){
-   if(q.v>3.5||Math.abs((s.feet??q.feet)-q.rover.z)>3.1)continue
-   const [dx,dy,d]=surfaceDelta(s,q.lat,q.lon)
-   if(d<range&&(d<2.55||dx*Math.sin(s.yaw)+dy*Math.cos(s.yaw)>d*.45)){best=q;range=d}
-  }
-  return best
+  const list=[]
+  fleet().forEach((q,i)=>{
+   if(q.v>3.5||Math.abs((s.feet??q.feet)-q.rover.z)>3.1)return
+   const [,,range]=surfaceDelta(s,q.lat,q.lon)
+   if(range<4.3)list.push({q,key:q.id??q.rover.kind+i,hull:hullOf(q),range,facing:range<2.55?-1:.45,open:true})
+  })
+  return list.length?aiming.pick('vehicle',aiming.line(),list)?.q:undefined
  }
  function board(q=nearby()){
   const cars=fleet(),i=cars.indexOf(q)

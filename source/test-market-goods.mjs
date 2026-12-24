@@ -6,7 +6,7 @@ m.prepare();m.bake();m.seedVillage()
 const store=new Map([['perigee.kits.v1',JSON.stringify({base:'trip',imports:[],toggles:{}})]])
 const s={walk:true,body:0,third:false,tilt:.3,yaw:Math.PI/2,jump:0,time:0}
 const env=vm.createContext({s,worldVault:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)},alpine:{hydro:()=>m,local:q=>[q.x,q.y]},Event,notify(){},panel:'',paused:false})
-for(const f of ['content-registry','market-place','market','cargo'])vm.runInContext(read('public/'+f+'.js','utf8'),env)
+for(const f of ['content-registry','market-place','market','aiming','cargo'])vm.runInContext(read('public/'+f+'.js','utf8'),env)
 const {cargo,marketGoods:g,marketPlace:z,worldContent:w}=env
 m.groundsStart(0,0,0,0,0,0);z.install(m,true);m.groundsFinish()
 const c=new Float32Array(m.memory.buffer,m.config(),256),p=new Float32Array(m.memory.buffer,m.playerPose(),41)

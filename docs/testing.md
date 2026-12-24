@@ -91,6 +91,8 @@ Build 214 reached +0.2 dBFS and -8.3 LUFS in the pile-up, and -10.0 LUFS for one
 
 `node source/test-things.mjs` checks the one base object: weights, the shared list of nearby things, parts and minds.
 
+`node source/test-notice.mjs` checks the shared rule for how often things are updated, that held animals and people stand where a fresh drawing would put them, and that none jumps. `node source/bench-notice.mjs` times the wildlife pass with and without it.
+
 `node source/test-flows.mjs` checks that wind and water carry everybody by weight, that a haboob passes and ends, and that a swimmer goes with the stream.
 
 `node source/test-solids.mjs` checks that walkers and vehicles measure the same distance to every shape, that corners slide and insides let go, and that every limb of every Titan is solid. It also limits the time a step may take.

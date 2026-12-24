@@ -3,13 +3,13 @@
 import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
 const file=n=>read('public/'+n+'.js','utf8')
-const {createCast,gameRun,gameList}=Function(file('game-cast')+file('game-list')+file('games').split('// The referee')[0]+'return {createCast,gameRun,gameList}')()
+const {createCast,narration,gameRun,gameList}=Function(file('game-cast')+file('game-list')+file('games').split('// The referee')[0]+'return {createCast,narration,gameRun,gameList}')()
 // A flat world and one game on it.
 function stage(game,mode,o={}){
- const player={p:[0,0,1],v:[0,0,0],yaw:0},heard=[],world={floor:()=>0,gravity:()=>9.81,player:()=>player,sweep:o.sweep}
- let run;const cast=createCast(game.scene,world,(name,f)=>{heard.push([name,f]);run.hear(name,f)},o.seed??7)
+ const player={p:[0,0,1],v:[0,0,0],yaw:0},heard=[],world={floor:()=>0,gravity:()=>9.81,player:()=>player,sweep:o.sweep,...o.world}
+ let run;const cast=createCast(game.scene||{},world,(name,f)=>{heard.push([name,f]);run.hear(name,f)},o.seed??7,narration(game,mode))
  run=gameRun(game,mode,{act:cast.act,count:cast.count,now:()=>cast.clock})
- if(!o.empty)cast.begin()
+ if(!o.empty)cast.begin(run)
  const go=seconds=>{for(let i=0;i<Math.round(seconds*60);i++){cast.step();run.hear('beat',{seconds:1/60})}}
  const outside=(name,f)=>{run.hear(name,cast.outside(f));cast.settle()}
  return {cast,run,player,heard,go,outside,of:kind=>cast.actors.filter(a=>a.kind===kind&&!a.gone),count:name=>heard.filter(h=>h[0]===name).length}
@@ -130,5 +130,78 @@ const game=(scene,rules=[],vars={score:0})=>({vars,rules,scene:{kinds:{},...scen
 {
  const t=stage(game({kinds:{ball:{r:.5,bounce:1}}}),null,{empty:true,sweep:(a,b,r)=>a[0]<10-r&&b[0]>=10-r?{t:(10-r-a[0])/(b[0]-a[0]),nx:-1,ny:0}:null})
  const o=t.cast.make('ball',{p:[0,0,5],v:[60,0,0]});t.go(.4);assert(o.p[0]<10&&o.v[0]===-60)
+}
+// The narrator. A made-up countryside answers for the wild animals.
+const country=(o={})=>{
+ const list=[];let n=0
+ return {list,seen:o.seen||(()=>false),animals:{able:()=>!o.shared,
+  put(name,fits,x,y,roll){
+   if(o.lake?.(x,y))return null
+   for(let i=0;i<200;i++){const q={sex:roll()<.4?'male':'female',points:Math.floor(roll()*16),stage:'adult',mass:150,label:name};if(q.sex==='female')q.points=0
+    if(fits(q)){const h={id:++n,name,p:[x,y,0],alive:true,traits:q};list.push(h);return h}}
+   return null},
+  look:h=>h.left?null:h,leave(h){h.left=true}}}
+}
+{
+ const g=named('hunt'),w=country(),t=stage(g,mode(g,'five'),{world:w}),bucks=()=>w.list.filter(h=>h.alive&&!h.left&&h.traits.sex==='male')
+ assert.equal(bucks().length,10,'ten bucks to begin with');assert(bucks().every(h=>h.traits.points>=2&&Math.hypot(...h.p)<=200&&Math.hypot(...h.p)>=50))
+ const corners=new Set(bucks().map(h=>Math.floor((Math.atan2(h.p[1],h.p[0])+Math.PI)/(Math.PI/2))));assert(corners.size>=3,'on every side')
+ // One is taken. After a while another arrives, once, and the card says so.
+ bucks()[0].alive=false;t.go(5);assert.equal(bucks().length,9);t.go(20);assert.equal(bucks().length,10);t.go(60);assert.equal(bucks().length,10,'never more than asked for')
+ assert.equal(t.heard.filter(([n,f])=>n==='placed'&&f.again).length,1)
+ // All of them at once: they come back a few at a time.
+ for(const h of bucks())h.alive=false;t.go(30);assert.equal(bucks().length,10)
+ // Walk far away: the old ones are let go and new ones are near.
+ t.player.p=[3000,0,1];t.go(8);assert.equal(bucks().length,10);assert(bucks().every(h=>Math.hypot(h.p[0]-3000,h.p[1])<=200));assert.equal(w.list.filter(h=>!h.left&&h.alive).length,13)
+ t.cast.leave();assert(w.list.every(h=>h.left||!h.alive),'all leave with the game')
+ const big=country();stage(g,mode(g,'trophy'),{world:big});assert.equal(big.list.filter(h=>h.name==='Elk'&&h.traits.points>=10).length>=2,true)
+}
+// Nobody appears in sight, a lake is walked round, and friends keep nature.
+{
+ const g=named('hunt');let watch=false;const w=country({seen:()=>watch,lake:x=>x>0}),t=stage(g,mode(g,'five'),{world:w})
+ assert(w.list.filter(h=>h.traits.sex==='male').length>=9&&w.list.every(h=>h.p[0]<=0))
+ watch=true;const n=w.list.length;w.list[0].alive=false;t.go(60);assert.equal(w.list.length,n,'not while the player looks');watch=false;t.go(1);assert.equal(w.list.length,n+1)
+ const shared=country({shared:true});stage(g,mode(g,'five'),{world:shared});assert.equal(shared.list.length,0)
+}
+// Pool: a cue ball and a rack of fifteen, touching but not overlapping. The
+// rack is laid again when the table is clear, and nothing scores for it.
+{
+ const g={vars:{score:0,balls:0},scene:{kinds:{cue:{r:.028,kg:.17,fixed:true},ball:{r:.028,kg:.16,fixed:true}},tally:{balls:'ball'}},
+  narrator:{setup:{start:[{kind:'cue',at:[0,1]}],rack:[{kind:'ball',rack:5,gap:.057,at:[0,2]}]}},
+  rules:[{on:'ready',when:{value:'start'},do:[{setup:'rack'}]},{on:'ended',when:{who:'ball'},add:{score:1},more:true},{on:'ended',when:{who:'ball'},if:{balls:0},do:[{setup:'rack',after:2}]}],results:[{title:'',text:''}]}
+ const t=stage(g);t.go(.1);const balls=t.of('ball');assert.equal(balls.length,15)
+ const gaps=balls.flatMap((a,i)=>balls.slice(i+1).map(b=>Math.hypot(a.p[0]-b.p[0],a.p[1]-b.p[1])));assert(Math.min(...gaps)>.056&&gaps.filter(d=>d<.058).length===30)
+ for(const b of balls)t.cast.act([{remove:'what'}],{actors:{what:b}});t.cast.settle();assert.equal(t.run.vars.score,15)
+ t.go(3);assert.equal(t.of('ball').length,15);t.cast.act([{setup:'rack'}],{});t.go(.1)
+ assert.equal(t.of('ball').length,15,'laid again, not doubled');assert.equal(t.run.vars.score,15);assert.equal(t.of('cue').length,1)
+}
+// Marching in ranks. No row knows a path: it follows from keeping on, turning
+// back at the edge and doing what the neighbour did.
+{
+ const g=named('march'),t=stage(g,mode(g,'three'),{world:{floor:(x,y)=>.2*y+Math.sin(x/9)}}),glims=()=>t.cast.actors.filter(a=>a.tags.includes('glim')&&!a.gone),at=()=>glims().map(a=>t.cast.frame.of(a.p))
+ t.player.p=[0,0,2];assert.equal(glims().length,40);const first=at(),turns=[];let last=1
+ for(let i=0;i<240;i++){
+  t.go(.1);const way=Math.sign(glims()[0].v[0]);if(way&&way!==last){turns.push(at());last=way}
+  assert(at().every(([r])=>Math.abs(r)<23.2),'nobody leaves the field')
+ }
+ assert(turns.length>=2,'they come back from both edges')
+ const now=at(),fell=first.map((q,i)=>q[1]-now[i][1]);assert(Math.min(...fell)>=4.9&&Math.max(...fell)<=7.6,'each came nearer by whole steps');assert(new Set(fell.map(n=>Math.round(n/2.5))).size<=2)
+ // Ranks hold, although each only minds its neighbours.
+ for(let r=0;r<5;r++){const row=now.slice(r*8,r*8+8);for(let i=1;i<8;i++)assert(Math.abs(row[i][0]-row[i-1][0]-3.6)<1.2,'ranks hold')}
+ for(const a of glims())assert(Math.abs(a.p[2]-(.2*a.p[1]+Math.sin(a.p[0]/9))-1.7-a.lift)<1,'they follow the hill')
+ // The outer files fall: the rest go farther before they turn.
+ const t2=stage(g,mode(g,'three')),list=()=>t2.cast.actors.filter(a=>a.tags.includes('glim')&&!a.gone);t2.player.p=[0,-50,1]
+ for(const a of list())if(t2.cast.frame.of(a.p)[0]>0)t2.cast.act([{harm:'what',by:1}],{actors:{what:a},by:'player'})
+ t2.cast.settle();assert.equal(list().length,20);assert.equal(t2.run.vars.score,360);assert(t2.run.vars.pace>3,'fewer are faster')
+ let most=0;for(let i=0;i<120;i++){t2.go(.1);most=Math.max(most,...list().map(a=>t2.cast.frame.of(a.p)[0]))}
+ assert(most>21&&t2.count('edge')>0)
+ // Two bands out of each other's reach go their own ways.
+ const two=stage({...g,narrator:{...g.narrator,setup:{start:[{kind:'bell',at:[15,60],move:[1,0,0]},{kind:'bell',at:[-15,60],move:[1,0,0]}]}}},mode(g,'three'));two.player.p=[0,-50,1];two.go(5.3)
+ const [p,q]=two.of('bell').map(a=>Math.sign(a.v[0]));assert.equal(p,-1);assert.equal(q,1)
+ // All down: the next round is laid out again, faster, and only once.
+ for(const a of list()){t2.cast.act([{harm:'what',by:1}],{actors:{what:a},by:'player'});t2.cast.settle()}
+ assert.equal(t2.run.vars.wave,2);assert.equal(t2.run.vars.pace,2.5);t2.go(4);assert.equal(list().length,40);assert.equal(t2.of('flag').length,6);assert.equal(t2.of('boulder').length,4)
+ // One of them at the near end is the end.
+ const a=list()[0],[dx,dy]=t2.cast.frame.way(0,.5);a.p=[dx,dy,1.7];a.mind=null;t2.go(.1);assert.equal(t2.run.over?.title,'The hill is theirs')
 }
 console.log('Contacts, carrying, spawning, credit and three games on the same parts passed')

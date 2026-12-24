@@ -1,16 +1,16 @@
-// A trial: the same rain, snow and hail placed by the processor or by the
-// graphics card (rain-chip.js). Both versions stay in the game. The choice
-// belongs to this computer, and a short test runs them in turn on one spot.
+// The same rain, snow and hail placed by the graphics card (rain-chip.js, the
+// usual way) or by the processor. Both stay in the game. The choice belongs
+// to this computer, and a short test runs them in turn on one spot.
 // The same test compares other choices the game keeps side by side.
 globalThis.rainTrial=(()=>{
  const el=id=>document.getElementById(id),KEY='perigee.rainTrial'
  const modes=[
-  {id:'old',name:'Processor',note:'The way it has always worked'},
+  {id:'old',name:'Processor',note:'The way it used to work'},
   {id:'chip',name:'Graphics chip',note:'The same rain'},
   {id:'more',name:'Graphics chip, 4× drops',note:'Four times as many, finer drops',more:4}
  ]
- let mode=0,card=false,ready=false,test=null,last,box,hideAt=0
- try{mode=Math.max(0,modes.findIndex(v=>v.id===localStorage.getItem(KEY)))}catch{}
+ let mode=1,card=false,ready=false,test=null,last,box,hideAt=0
+ try{const kept=modes.findIndex(v=>v.id===localStorage.getItem(KEY));if(kept>=0)mode=kept}catch{}
  // What can be compared: its name, its choices, how to show one of them for a
  // moment (null ends that) and where the switch is.
  const subjects={
