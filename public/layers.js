@@ -16,7 +16,7 @@ globalThis.layers=(()=>{
   kinds.set(kind,{state,causes,limit,weigh})
  }
  const fine=o=>o&&[o.x,o.y,o.r,o.at,o.ends].every(Number.isFinite)&&Math.abs(o.x)<3e7&&Math.abs(o.y)<1.6e7&&o.r>0&&o.ends>o.at&&
-  Object.values(o).every(v=>typeof v==='number'?Number.isFinite(v):typeof v==='string'&&v.length<24)
+  Object.values(o).every(v=>typeof v==='number'?Number.isFinite(v):typeof v==='string'?v.length<24:!!v&&typeof v==='object'&&Object.values(v).every(Number.isFinite))
  // The rows of one world.
  function book(saved){
   const rows=new Map()
