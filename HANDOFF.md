@@ -756,12 +756,16 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 ## Co-op: what friends share
 
 - `/api/crew` answers 400 to a request it can't read, and stores none of it. `crewRefused` in `public/coop.js` then sends no poses for a few seconds, then one queued action at a time, and drops only the one at fault (`forge.refuse`, `liveWorld.refuse`). Before this one bad number ended the connection for good. Anything new in the packet still needs its check in `worker/session.js` first.
-- Optional parts of a pilot's snapshot are 21 motion, 22 the vehicle being driven, 23 standing vehicles and 24 the stance.
+- Optional parts of a pilot's snapshot are 21 motion, 22 the vehicle being driven, 23 standing vehicles, 24 the stance, 25 the way since the last check-ins and 26 the wood in both arms. On foot, value 13 is the heading of the parked ship, or 99 for none on this ground.
+- `public/crew-motion.js` makes friends move evenly. Each game records its own walker every 62 ms: place, heading, speed and the whole pose its player would see from outside (`takeBody` in `alpine.js`, 120 numbers, sent as changes). Each check-in carries the last two stretches. The other games play it back on the sender's clock, 0.4 to 0.7 s late, wait when nothing newer has arrived, and never jump except for travel. Read a friend's place with `crewMotion.pose(peer)`, not from `peer.a`.
+- `crewRig` in `earth.cpp` puts `summits::friendBody` on the pilot rig, so a new pose or tool shows for friends by itself. A new number the pose needs takes a free slot after 104: 105 to 107 are free, 108 to 114 are what both arms hold (`carry::cargo`).
+- `inHands` in `camp.js` is the wood a player carries, measured from the feet. Friends draw it there and leave out the pieces it came from (`guestHolds`). A plan for a new piece stays private.
+- The ships friends have parked take the rows in `config[26..]` that no friend needs. Two within 14 m of each other are drawn once.
 - A standing vehicle has one owner, whose game moves it and sends it (`standing`, up to eight). In every other game it is a normal member of `fleet()` marked `guest`, placed by `follow`. Boarding or hitting it calls `claim`, event 11. The first claim in room order wins, and the other driver steps out. They leave with their owner and are never saved.
 - `stance()` in `public/session.js` and `Held` in `source/giants.h` list the same six: crouching, swimming, riding (with the animal), wings, seated, climbing. `crewRig` puts them on the pilot rig. The animal is drawn by `prepare` in `public/companions.js`. While seated, `snapshot()` sends the seat's place.
 - Event 12 turns a village door, 13 picks a crop, and 5 for a known animal moves it to where its rider got off. Dive scenes draw `explorers()` too.
-- On purpose each player keeps their own: backpack and resources, vehicle dents, quests, God mode and disasters from its menu, gardens, time travel. A room stays on the world's first day, so nothing ages. Animals more than 90 m from everyone may differ.
-- `source/test-crew.mjs` covers the service, `source/test-crew-recovery.mjs` the recovery, and `source/test-coop-play.mjs` plays all of it with two browsers.
+- On purpose each player keeps their own: backpack and resources, vehicle dents, quests, God mode and disasters from its menu, gardens, time travel. A room stays on the world's first day, so nothing ages. Animals more than 150 m from everyone may differ. Disasters are solo only.
+- `source/test-crew.mjs` covers the service, `source/test-crew-recovery.mjs` the recovery, `source/test-crew-motion.mjs` even movement on slow and stalling connections, and `source/test-coop-play.mjs` plays all of it with two browsers.
 
 ## Build 248
 

@@ -88,9 +88,14 @@ const circle=(s,t,dt)=>{s.yaw=1.4*t;s.v=4;s.lat+=4*Math.cos(s.yaw)*dt/R;s.lon+=4
  assert(path.length>8&&JSON.stringify(path).length<6000,'small enough: '+JSON.stringify(path).length)
  let kept=null
  const db={prepare:q=>({bind:(...v)=>({q,v})}),batch:async list=>{kept=list.find(o=>/INSERT INTO pilots/.test(o.q)).v[3];return list.map(()=>({results:[]}))}}
- const ask=async path=>{const res=await sync(new Request('http://x/api/crew',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({room:'a'.repeat(32),pilot:'b'.repeat(32),state,kit:[0,0,0,0,0,100],poses:[],path})}),db);return res.status}
+ const ask=async (path,load)=>{const res=await sync(new Request('http://x/api/crew',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({room:'a'.repeat(32),pilot:'b'.repeat(32),state,kit:[0,0,0,0,0,100],poses:[],path,load})}),db);return res.status}
  assert.equal(await ask(path),200);assert.deepEqual(JSON.stringify(JSON.parse(kept)[25]),JSON.stringify(path))
+ assert.equal(await ask([1,[0,2.98e10,-1.99e10,0,0,0,0,2]]),200,"the far side of the world")
  assert.equal(await ask(undefined),200);assert.equal(JSON.parse(kept)[25],undefined)
  for(const bad of [[],[1],[1,[0,0]],[1,[0,0,0,0,0,0,0,9]],[1,[0,0,0,0,0,0,0,2,1,200,1]],[1,[0,0,0,0,0,0,0,2,1,3]],[1,...Array(30).fill([0,0,0,0,0,0,0,2])],[1,[0,'x',0,0,0,0,0,2]]])assert.equal(await ask(bad),400,JSON.stringify(bad))
+ // What someone carries: the pieces it came from and how they lie in the arms.
+ const log=[.5,-1,1,.5,2,1,.2,6896677,5,0,0,0,0,0,0,0],held=[[[12,-34]],[log]]
+ assert.equal(await ask(path,held),200);assert.deepEqual(JSON.parse(kept)[26],held)
+ for(const bad of [[],[[],[]],[[[1]],[log]],[[[.5,1]],[log]],[[],[log.slice(1)]],[[],[[99,...log.slice(1)]]],[[],Array(13).fill(log)],'log'])assert.equal(await ask(path,bad),400,JSON.stringify(bad))
 }
 console.log('Friends turn, walk, step and drive at an even pace')

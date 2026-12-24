@@ -79,7 +79,7 @@ export async function sync(req,db,now=Date.now(),preview=false){
  const path=msg.path
  let size=0
  if(path!==undefined&&(!Array.isArray(path)||path.length<2||path.length>21||!Number.isFinite(path[0])||path[0]<0||path[0]>1e13||
-    path.slice(1).some(r=>!Array.isArray(r)||r.length<8||(size+=r.length)>2600||r.some(v=>!Number.isFinite(v)||Math.abs(v)>1e10)||
+    path.slice(1).some(r=>!Array.isArray(r)||r.length<8||(size+=r.length)>2600||r.some(v=>!Number.isFinite(v)||Math.abs(v)>1e11)||
      r[0]<0||r[0]>4000||![0,1,2,3].includes(r[7])||r.length>8&&(r.length%2===0||r[8]!==1||
       r.some((v,i)=>i>8&&(i%2?!Number.isInteger(v)||v<0||v>119:Math.abs(v)>1e7))))))return response({},400)
  // Wood in the hands: which pieces of the world it is, then the pieces as they

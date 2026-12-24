@@ -96,6 +96,14 @@ try{
  await until(b,`(${titan})()?.moves.length===1`);await same('and the same blow');await b.waitForTimeout(6200);await shot('titan-strikes')
  assert.deepEqual(refused,[],'the room takes what a Titan does')
 
+ // A friend's parked ship stands where it was left, and their body is the one
+ // their own game would draw.
+ await a.evaluate(()=>{keys={};s.rover=null;go(-40,-60);s.climate=1;const t={...s};displace(t,14,0);s.ship={lat:t.lat,lon:t.lon,yaw:.4,altitude:0,body:0}})
+ await b.evaluate(()=>{go(-48,-60,Math.PI/2);s.ship={...s.ship,lat:s.lat+60/R}})
+ const parked=()=>{const m=alpine.hydro(),c=new Float32Array(m.memory.buffer,m.config(),256),[x,y]=alpine.local(s);return Array.from({length:c[25]},(_,i)=>Array.from(c.subarray(26+6*i,32+6*i))).filter(r=>!r[5]).map(r=>[r[0]+x,r[1]+y,r[3]])}
+ await until(b,`(${parked})().some(r=>Math.hypot(r[0]+26,r[1]+60)<1&&Math.abs(r[2]-.4)<.01)`)
+ await until(b,'(()=>{const m=alpine.hydro();return new Float32Array(m.memory.buffer,m.crewBodies(),120)[4]>0})()');await shot('ship')
+
  // Even so, one bad action costs that action and no more.
  await a.evaluate(()=>{keys={};liveWorld.post([12,-9,0]);liveWorld.post([12,1,1])})
  await a.waitForTimeout(400);await until(a,'joined&&!liveWorld.queued()')
