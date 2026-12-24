@@ -1174,7 +1174,7 @@ const forge=(()=>{
   if(!m)return true
   const [x,y]=alpine.local(q),stone=cavity(x,y),floor=q.feet??m.elevation(x,y),up=floor+(q.jump||0)
   if(stone)m.rockStep(x,y,floor,.53)
-  if((stone?m.rockTop():m.ceiling(x,y,floor))<up+bodyHeight(q,stone)+(q.crouch||0)-crouch)return false
+  if(Math.min(stone?m.rockTop():m.ceiling(x,y,floor),globalThis.things?.roof(x,y,up)??Infinity)<up+bodyHeight(q,stone)+(q.crouch||0)-crouch)return false
   for(let i=0;i<9;i++){
    const a=i*Math.PI/4,r=i<8?.26:0
    if(roofLimit(x+r*Math.sin(a),y+r*Math.cos(a),up,{crouch})<up)return false
@@ -1343,7 +1343,7 @@ const forge=(()=>{
    return
   }
   q.feet=support
-  if(terrain&&q.jv>0)top=Math.min(top,roofLimit(a,b,z,q))
+  if(terrain&&q.jv>0)top=Math.min(top,roofLimit(a,b,z,q),(globalThis.things?.roof(a,b,z)??Infinity)-bodyHeight(q,stone))
   let next=z+q.jv*dt
   if(next>=top){next=top;q.jv=Math.min(0,q.jv)}
   const limit=q.riding?175:farRange
