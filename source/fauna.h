@@ -170,8 +170,6 @@ ONE_COPY void stitch(Dye paint,bool capA=true,bool capB=true,bool ghostA=false,b
  if(paint.sew){paint.sew(paint.own,capA,capB,ghostA,ghostB);return;}
  const int N=sleeve.n,S=sleeve.sides;if(N<2)return;
  auto centre=[&](int r){V c={};for(int i=0;i<S;i++)c=c+sleeve.p[r][i];return c*(1.f/S);};
- static Corner row[2][sidesMost];
- int now=0;
  V ends[2]={centre(0),centre(N-1)};
  // A closed end swells out a little past its last ring.
  auto swell=[&](int r,int inner){
@@ -179,28 +177,63 @@ ONE_COPY void stitch(Dye paint,bool capA=true,bool capB=true,bool ghostA=false,b
   V e=sleeve.p[r][0]-c;const float w=root(dot(e,e));return c+d*(mn(1.2f,.42f*w/l));
  };
  V tipA=swell(0,1),tipB=swell(N-1,N-2);
+ // Paints are asked in this order: ring by ring, a closed end after its ring.
+ static bodyChip::Knot skin[ringsMost][sidesMost],tips[2];
  for(int r=0;r<N;r++){
-  now=r&1;
   for(int i=0;i<=S;i++){
    const int a=(i+S-1)%S,b=(i+1)%S;
    V round=sleeve.p[r][b]-sleeve.p[r][a];
    V along=(r<N-1?sleeve.p[r+1][i%S]:capB?tipB:sleeve.p[r][i%S])-(r?sleeve.p[r-1][i%S]:capA?tipA:sleeve.p[r][i%S]);
    V normal=norm(cross(along,round)*-1.f);
    if(sleeve.share[r]>0)normal=norm(mix(normal,sleeve.under[r][i],sleeve.share[r]));
-   row[now][i]=bead(sleeve.p[r][i],sheen(normal,paint(sleeve.at[r][i])),normal);
+   const V place=sleeve.p[r][i];skin[r][i]={place,normal,paint(sleeve.at[r][i])};
   }
-  if(r>int(ghostA)&&r<N-int(ghostB))for(int i=0;i<S;i++){
+  if((r==0&&capA)||(r==N-1&&capB)){
+   const bool first=r==0;
+   Spot q=sleeve.at[r][0],o=sleeve.at[r][S/2];q.y=(q.y+o.y)*.5f;q.z=(q.z+o.z)*.5f;q.side=q.top=0;
+   tips[!first]={first?tipA:tipB,norm(first?tipA-centre(1):tipB-centre(N-2)),paint(q)};
+  }
+ }
+ const int from=ghostA,to=N-1-int(ghostB);
+ if(!(capA&&ghostA)&&!(capB&&ghostB)){
+  // For the graphics card a closed end is one more row, all in one place.
+  const int start=from-int(capA);
+  if(bodyChip::grid(S,to+int(capB)-start,[&](int i,int j){const int r=start+j;return r<from?tips[0]:r>to?tips[1]:skin[r][i];}))return;
+ }
+ auto made=[](const bodyChip::Knot &k){return bead(k.p,sheen(k.n,k.col),k.n);};
+ static Corner row[2][sidesMost];
+ for(int r=0;r<N;r++){
+  const int now=r&1;
+  for(int i=0;i<=S;i++)row[now][i]=made(skin[r][i]);
+  if(r>from&&r<=to)for(int i=0;i<S;i++){
    soft(row[!now][i],row[!now][i+1],row[now][i]);
    soft(row[!now][i+1],row[now][i+1],row[now][i]);
   }
   if((r==0&&capA)||(r==N-1&&capB)){
-   const bool first=r==0;V tip=first?tipA:tipB,d=norm(first?tipA-centre(1):tipB-centre(N-2));
-   Spot q=sleeve.at[r][0],o=sleeve.at[r][S/2];q.y=(q.y+o.y)*.5f;q.z=(q.z+o.z)*.5f;q.side=q.top=0;
-   Corner c=bead(tip,sheen(d,paint(q)),d);
-   for(int i=0;i<S;i++)first?soft(c,row[now][i+1],row[now][i]):soft(row[now][i],row[now][i+1],c);
+   const Corner c=made(tips[r>0]);
+   for(int i=0;i<S;i++)r==0?soft(c,row[now][i+1],row[now][i]):soft(row[now][i],row[now][i+1],c);
   }
  }
 }
+// Many small pieces, each a middle and a rim of the same number of faces, such
+// as the patches of a giraffe. Faces run from rim[i+1] to rim[i].
+struct Fans {
+ static constexpr int most=1024;
+ int faces,n=0;
+ static bodyChip::Knot knots[most][8];
+ Fans(int f):faces(f){}
+ // rim has faces+1 places.
+ bodyChip::Knot *add(const bodyChip::Knot &middle){if(n==most)draw();knots[n][0]=middle;return knots[n++]+1;}
+ void draw(){
+  if(n&&!bodyChip::grid(faces,2*n-1,[&](int i,int j){return j&1?knots[j/2][i+1]:knots[j/2][0];},true))for(int k=0;k<n;k++){
+   Corner c[8];for(int i=0;i<=faces+1;i++)c[i]=bead(knots[k][i].p,sheen(knots[k][i].n,knots[k][i].col),knots[k][i].n);
+   for(int i=1;i<=faces;i++)soft(c[0],c[i+1],c[i]);
+  }
+  n=0;
+ }
+ ~Fans(){draw();}
+};
+bodyChip::Knot Fans::knots[Fans::most][8];
 // Smooth values between a few given ones.
 ONE_COPY float curve(const float *v,const float *at,int n,float t){
  int i=0;while(i<n-2&&t>at[i+1])i++;
@@ -253,7 +286,7 @@ struct Beast {
  // How finely it is drawn. The fuller the picture, the sooner it gets simpler,
  // so a herd at arm's length leaves room for whatever is behind it.
  void detail(){
-  const int used=count-dynamicBase;
+  const int used=count-dynamicBase+bodyChip::corners;
   close=lod<(used<200000?8:3)&&used<330000&&!crowdLOD&&params[144]!=2;near=lod<12&&used<430000&&!crowdLOD;far=lod>28||crowdLOD>1;
  }
 };

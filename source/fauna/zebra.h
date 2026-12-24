@@ -48,8 +48,9 @@ template<class Band,class Dark,class Light> void zebraSew(const ZebraSkin<Band,D
   const int r=int(mn(N-2,fl(t)));const float u=t-r;const Spot &x=sleeve.at[r][i],&y=sleeve.at[r+1][i];
   const V p=mix(sleeve.p[r][i],sleeve.p[r+1][i],u),n=norm(mix(normal[r][i],normal[r+1][i],u));
   const Spot s={mix(x.u,y.u,u),mix(x.x,y.x,u),mix(x.y,y.y,u),mix(x.z,y.z,u),mix(x.side,y.side,u),mix(x.top,y.top,u)};
-  return bead(p,sheen(n,dark?skin.dark(s):skin.light(s)),n);
+  return bodyChip::Knot{p,n,dark?skin.dark(s):skin.light(s)};
  };
+ auto made=[](const bodyChip::Knot &k){return bead(k.p,sheen(k.n,k.col),k.n);};
  float from[sidesMost],to[sidesMost];static Corner row[2][sidesMost];
  for(int i=0;i<=S;i++)from[i]=float(first);
  const int start=int(fl(least)),end=int(fl(most))+1;
@@ -61,9 +62,9 @@ template<class Band,class Dark,class Light> void zebraSew(const ZebraSkin<Band,D
   if(span<1e-4f)continue;
   const bool light=rest?false:dark;
   const int parts=int(mx(1,fl(span/2.3f+.95f)));
-  for(int e=0;e<=parts;e++){
+  if(!bodyChip::grid(S,parts,[&](int i,int e){return corner(mix(from[i],to[i],float(e)/parts),i,light);}))for(int e=0;e<=parts;e++){
    Corner *now=row[e&1],*old=row[!(e&1)];const float u=float(e)/parts;
-   for(int i=0;i<=S;i++)now[i]=corner(mix(from[i],to[i],u),i,light);
+   for(int i=0;i<=S;i++)now[i]=made(corner(mix(from[i],to[i],u),i,light));
    if(e)for(int i=0;i<S;i++){
     if(to[i]-from[i]>1e-4f)soft(old[i],old[i+1],now[i]);
     if(to[i+1]-from[i+1]>1e-4f)soft(old[i+1],now[i+1],now[i]);
@@ -76,8 +77,11 @@ template<class Band,class Dark,class Light> void zebraSew(const ZebraSkin<Band,D
   Spot q=sleeve.at[r][0],o=sleeve.at[r][S/2];q.y=(q.y+o.y)*.5f;q.z=(q.z+o.z)*.5f;q.side=q.top=0;
   const ZebraBand z=skin.band(q);const bool dark=ab(z.at-fl(z.at+.5f))<.5f*z.wide;
   auto colour=[&](const Spot &s){return dark?skin.dark(s):skin.light(s);};
-  const Corner c=bead(tip,sheen(d,colour(q)),d);
-  for(int i=0;i<=S;i++)row[0][i]=bead(sleeve.p[r][i],sheen(normal[r][i],colour(sleeve.at[r][i])),normal[r][i]);
+  const bodyChip::Knot top={tip,d,colour(q)};
+  auto knot=[&](int i){return bodyChip::Knot{sleeve.p[r][i],normal[r][i],colour(sleeve.at[r][i])};};
+  if(bodyChip::grid(S,1,[&](int i,int j){return j==g?top:knot(i);}))continue;
+  const Corner c=made(top);
+  for(int i=0;i<=S;i++)row[0][i]=made(knot(i));
   for(int i=0;i<S;i++)g?soft(row[0][i],row[0][i+1],c):soft(c,row[0][i+1],row[0][i]);
  }
 }

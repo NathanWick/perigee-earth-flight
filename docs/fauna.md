@@ -29,6 +29,7 @@ It defines `void draw<number>(const Call &a)` in `namespace beasts`. Read `red-d
 - `a.swimming` says it is in the water. `a.mounted` says someone rides it.
 
 - Relatives share parts. `#include "lion.h"` in the tiger's file and call `lionPaw`. Every file starts with `#pragma once`. Helpers carry the name of their animal. `grey-wolf.h` has fur tufts and a ruff, `brown-bear.h` shaggy fur, `wild-horse.h` a mane and tail that stream, `red-deer.h` antlers and spots, `bison.h` wool and horns, `lion.h` and `tabby-cat.h` cat paws, ears and coat patterns, `fish-body.h` everything that swims.
+- The graphics card builds the skins where there is one. `hide`, `shell`, `hose`, `rod` and `oval` need nothing extra. For many small patches that lie on the skin use `Fans` (see `giraffeCell`), and for a surface of your own `bodyChip::grid` with `Knot`s (see `zebraSew`), not `bead` and `soft` one by one: those stay on the processor. `node source/test-body-chip.mjs` compares both ways for every kind.
 
 ## What makes one look right
 
