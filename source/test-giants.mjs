@@ -294,6 +294,12 @@ for(let k=0;k<4;k++){
   while(!until()){
    fly(s,.05,controls()||{});[x,y]=alpine.local(s);frame(s.time);q=o.palm;each()
    const now=[x,y,alpine.height(s)+(s.jump||0)];if(last&&s.time-start>1)assert(Math.hypot(...now.map((v,i)=>v-last[i]))<14,o.name+' carries smoothly '+(s.time-start).toFixed(1)+' '+now.map((v,i)=>v-last[i])+' '+JSON.stringify([s.climb,q]));last=now
+   if(s.climb){
+    // The hand never carries you through its head.
+    const b=new Float32Array(m.memory.buffer,m.titanBones(0),30),r=b.slice(19,28),p=[x-o.x,y-o.y,s.feet+1.7-o.z];let gap=1e9
+    for(let u=0;u<=1;u+=.1)gap=Math.min(gap,Math.hypot(...p.map((v,i)=>v-r[i]-u*(r[3+i]-r[i])))-r[6]-u*(r[7]-r[6]))
+    assert(gap>60,o.name+' has you '+gap+' m from its skull')
+   }
    assert(s.time<end,o.name+' takes too long: '+until)
   }
  }

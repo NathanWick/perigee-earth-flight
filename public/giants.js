@@ -747,7 +747,9 @@ const giants=(()=>{
    // Its next steps still carry it on, so what counts is where they end.
    const end=halting(o,t),dx=x-end.x,dy=y-end.y,left=Math.hypot(dx,dy)/o.k
    const here=small(o)||left>gap*(kind==='look'?.88:.72)&&left<gap*1.12&&Math.abs(wrap(Math.atan2(dy,dx)-end.b))<.5
-   setOff(o,t,here?null:facing(o,x,y,gap),{kind,hold:kind==='look'?21:9,hurry:kind==='hunt'?1.18:1,who:event.author,target:[x,y,z],deep:small(o)?.5:1})
+   // Best from a side where its hand can lie down afterwards.
+   const sides=facing(o,x,y,gap),fit=kind==='look'&&!here&&!small(o)?sides.filter(([u,v,b])=>bedAt(...tipFor(o,{x:u,y:v,b},x,y).tip,b,o.k)):[]
+   setOff(o,t,here?null:fit.length?fit:sides,{kind,hold:kind==='look'?21:9,hurry:kind==='hunt'?1.18:1,who:event.author,target:[x,y,z],deep:small(o)?.5:1})
    if(kind==='look')o.met=t
    if(event.age<3&&camera){
     voice(o,camera.x,camera.y,o.d||far*o.k,kind==='look'?.55:1)
@@ -860,7 +862,7 @@ const giants=(()=>{
    }
    if(busy(o,t)||t-(o.given??-1e9)<60)continue
    // It has seen you. It comes over, or a small one just stops.
-   if(t-o.met>(small(o)?150:260)&&(o.born<0||t-o.born>settle+3)&&o.d<(small(o)?26:1900*o.k)&&rivals.length<2)ask(o,'look',ground)
+   if(t-o.met>(small(o)?150:260)&&(o.born<0||t-o.born>settle+3)&&o.d<(small(o)?26:2300*o.k)&&rivals.length<2)ask(o,'look',ground)
   }
  }
  // A little ahead of a ship, where it will be when the hand arrives.
@@ -1029,7 +1031,9 @@ const giants=(()=>{
    ahead=(q.bed.ahead-ramp)*rest;side=q.bed.side*rest
    const [X,Y,Z]=frameOf(q.bed.ahead-ramp,q.bed.side),at=around(o,...q.tip,q.bed.z+.12),up=under(o,...tip)
    const lie=at.map((v,i)=>v-X[i]*tip[0]-Y[i]*tip[1]-Z[i]*(up>-900?up:20))
-   p=air.map((v,i)=>mix(v,lie[i],rest))
+   // On its way it swings out around the face that is bent over it.
+   const wide=Math.sin(Math.PI*rest)**2
+   p=air.map((v,i)=>mix(v,lie[i],rest)+[120,-90,0][i]*wide)
   }
   return {p,w,rest,ahead,side}
  }

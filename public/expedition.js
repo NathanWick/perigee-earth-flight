@@ -52,7 +52,7 @@ function walkInput(){
 }
 function wings(){
  if(s.skydive)return leap()
- if(!panel&&!paused)giants.leave() // off a Titan's hand
+ if(s.climb&&!panel&&!paused)giants.leave() // off a Titan's hand
  if(s.rover)return notify("Exit the truck first")
  if(s.riding&&!s.riding.air)return notify('Dismount first or ride a flying animal')
  if(!s.walk||s.trip||!solid(s.body)||s.climb||s.exitHop){notify('Start personal flight on foot');return}
