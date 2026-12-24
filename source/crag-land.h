@@ -33,9 +33,11 @@ bool isSettled(float x,float y){
 // Slopes over 64 m for the paint, and over 192 m for the shape.
 struct Lie {float crest,steep,gx,gy;};
 // How much this place is a crest above steep ground, and its broad slope.
-Lie survey(float x,float y,float z){
+// `shape` is false for rings that only paint.
+Lie survey(float x,float y,float z,bool shape){
  float w=baseTerrain(x-probe,y),e=baseTerrain(x+probe,y),s=baseTerrain(x,y-probe),n=baseTerrain(x,y+probe);
  const float steep=root(sq(e-w)+sq(n-s))/(2*probe);
+ if(!shape)return {0,steep,0,0};
  float bulge=(z-.25f*(w+e+s+n))/probe,drop=(z-mn(mn(w,e),mn(s,n)))/probe;
  // A broad summit is nearly flat at that scale. Look farther out too.
  constexpr float wide=3*probe;
