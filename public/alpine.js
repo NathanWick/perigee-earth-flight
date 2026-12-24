@@ -707,7 +707,9 @@ const alpine=(()=>{
    uniform vec2 rimStep;
    uniform int terrain;
    ${blastShader}
+   ${globalThis.waterChip?.shader||''}
    void main(){
+    ${globalThis.waterChip?.main||''}
     if(pass==5){
      vec2 uv=vec2(gl_VertexID==1?2.:0.,gl_VertexID==2?2.:0.);
      paint=vec3(uv.x,1.-uv.y,0.);
@@ -1469,6 +1471,15 @@ const alpine=(()=>{
    cityView.draw(cityFrameNow)
    gl.useProgram(program)
   }
+  const sea=globalThis.waterChip?.attach(gl,m,loc)
+  // Water in the graphics card's version, on top of all that is solid.
+  function drawSea(){
+   if(!sea?.wet())return
+   gl.uniform1i(pass,0);gl.uniform1i(terrain,0)
+   gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)
+   sea.draw();gl.disable(gl.BLEND)
+   gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,immediate)
+  }
   const immersion=loc('immersion'),solarRay=loc('solarRay'),caveLight=loc('caveLight')
   const rimStep=loc('rimStep'),rimInk=loc('rimInk')
   const lamp=new Float32Array(m.memory.buffer,m.caveGlow(),3)
@@ -1855,6 +1866,7 @@ const alpine=(()=>{
     moving(0,dynamic.size,split)
     if(m.waveVertices()||(config[134]===6&&!funnelView?.[0]||config[134]===5&&!frontView)||config[252])gl.disable(gl.BLEND)
    }
+   drawSea()
    paintSoil(soil)
    if(!outlineTree(x,y,w,h))silhouette(x,y,w,h,scale,split)
    gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,immediate)
@@ -2050,6 +2062,7 @@ const alpine=(()=>{
    // shrink the framebuffer to compensate for a hydraulic mesh rebuild.
    const meter=!air&&ground&&m.flowTiles?.()&&(m.riverFronts?.()||m.lakeSize?.())
    const mark=meter?performance.now():0
+   if(sea)m.waterChip(+waterChip.on)
    if(rainChip){rainTrial.begin();m.rainChip(+(rainTrial.chip&&!p.diveView&&eyeDepth(p)<=0))}
    if(typeof costScope!=='undefined'&&costScope.on)costScope.render(m,w,h,hardware,nHull,config)
    else m.render(w,h,hardware,nHull)
@@ -2196,6 +2209,7 @@ const alpine=(()=>{
    if(m.waveVertices()||(config[134]===6&&!funnelView?.[0]||config[134]===5&&!frontView)||config[252]){gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)}
    moving(split,count-split,split)
    if(m.waveVertices()||(config[134]===6&&!funnelView?.[0]||config[134]===5&&!frontView)||config[252])gl.disable(gl.BLEND)
+   drawSea()
    paintSoil(soil)
    if(!outlineTree(x,y,w,h))silhouette(x,y,w,h,1,null)
    drawRain(p,w,h)

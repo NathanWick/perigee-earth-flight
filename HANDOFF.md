@@ -8,7 +8,18 @@
 
 ## Rain on the graphics card (a trial)
 
-- Start, Dev lab, Rain switches between the processor's rain (the default), the same rain on the graphics card, and four times the drops. Compare rain runs all three in turn on one spot for 25 seconds and shows FPS, processor time, graphics time where the browser gives it, and which chip sets the pace. The choice stays on the computer (`perigee.rainTrial`). The comparison rains only in the picture.
+## Water on the graphics card (a trial)
+
+- Start, Dev lab, Water switches between the engine's water surface (the default) and the same surface with its waves worked out by the graphics card. Saved on the computer as `perigee.waterChip`.
+- `source/water-chip.h` keeps one picture, two pixels a column: level, depth, distance to the bank, current. Columns are read again by `resolve` in `water.h`, shared with the usual version. Only rows that changed are sent. Wet squares go in one list, squares with a shoreline in another. `public/water-chip.js` repeats `crest`, `shore` and `draw`: change both together.
+- Its shader part sits at the top of the surface's own vertex shader, so light, fog and shadows are the same code for both. Texture unit 19, vertex attribute 7.
+- The flow itself stays on the processor. It was 0.2 to 1.5 ms of a frame in a dam break and a 36,000 m³ flood, against 3 to 5 ms for drawing the surface, and pushing, floating, co-op and saves all ask it questions.
+- `node source/bench-water-chip.mjs` times both in turn. In the cloud the water pass fell to about half. Not measured on a real graphics card yet. The waves of the atoll test use the engine's version.
+- Test: `source/test-water-chip.mjs`.
+
+## Rain on the graphics card
+
+- Start, Dev lab, Rain switches between the rain on the graphics card (the default since Nathan saw both), the processor's older version, and four times the drops. Compare rain runs all three in turn on one spot for 25 seconds and shows FPS, processor time, graphics time where the browser gives it, and which chip sets the pace. The choice stays on the computer (`perigee.rainTrial`). The comparison rains only in the picture.
 - `describeRain` in `source/storms.h` hands over about 40 numbers and two pictures of heights (`RoofMap`): 0.25 m pixels within 11 m, 1 m pixels within 98 m. A pixel keeps its place in the world, so a walk paints only the new strip. Edits are caught within about half a second.
 - `public/rain-chip.js` works out every drop and splash in the vertex shader. It repeats `falling`, `landing` and `impact`, with the same hash, so a drop lands where the processor would put it. Change both together. Underwater, on the plain renderer and for the village's flurries the processor's version is used.
 - `node source/bench-rain.mjs` times both. In the cloud the heaviest rain fell from about 1.9 ms to 0.05 ms of processor time a frame, 0.2 ms at 40 m/s. Not measured on a real graphics card yet.
