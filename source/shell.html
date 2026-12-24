@@ -648,6 +648,10 @@
    <p>You now hear each step at the moment the boot touches the ground. At a walk it came an eighth of a second late, and at a slow walk half a step late.</p>
    <h3>Technical</h3>
    <p>The sound was timed to the body passing over the boot instead of the boot landing. Both now come from the same measure of the stride, at every pace and gravity.</p>
+   <h3>Sharper mountains</h3>
+   <p>Mountains farther away have a rocky outline now. Ridges break into teeth, towers and notches against the sky, where they used to be one smooth line. As you come closer they settle onto the real land, step by step.</p>
+   <p>Only the picture changed. The ground you walk, drive and build on is exactly where it was, in every world. You can turn it off under Settings, Graphics, Sharper mountains.</p>
+   <p>Snow at the foot of a steep wall no longer ends in a row of triangles.</p>
   </article>
   <article data-release="340">
    <h3>Real rocks</h3>
@@ -2609,6 +2613,10 @@
   <small id="grassTip">Full fields, half as many blades, or the simple grass from before. A busy graphics chip gets fewer blades by itself.</small>
  </div>
  <div class="rangeSetting">
+  <button id="cragLines" data-setting-group="Graphics" data-icon="peaks" aria-pressed="true" aria-describedby="cragTip">Sharper mountains · On</button>
+  <small id="cragTip">Mountains farther away get a rocky outline. Only the picture changes: the ground you walk and build on stays as it is.</small>
+ </div>
+ <div class="rangeSetting">
   <button id="autoGraphics" data-setting-group="Graphics" data-icon="peaks" aria-pressed="true" aria-describedby="autoGraphicsTip">Automatic graphics · On</button>
   <small id="autoGraphicsTip">If this computer falls behind, trees and distant places are drawn a little nearer until play is smooth. The distances below are the most it will draw.</small>
  </div>
@@ -2762,7 +2770,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./universe.js?v=341"></script>
 <script src="./regolith.js?v=295"></script><script src="./scene.js?v=334"></script>
 <script src="./wild.js?v=171"></script>
-<script src="./ground-detail.js?v=345"></script><script src="./mountainside.js?v=339"></script>
+<script src="./ground-detail.js?v=345"></script><script src="./mountainside.js?v=344"></script>
 <script src="./shadow-maps.js?v=320"></script>
 <script src="./titan-skin.js?v=336"></script>
 <script src="./twister.js?v=250"></script>
@@ -2779,7 +2787,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./collapse.js?v=339"></script>
 <script src="./enhanced.js?v=338"></script><script src="./sward.js?v=339"></script>
 <script src="./boot-dust.js?v=271"></script><script src="./footprints.js?v=335"></script>
- <script src="./upscale.js?v=332"></script><script src="./alpine.js?v=341"></script>
+ <script src="./upscale.js?v=332"></script><script src="./alpine.js?v=344"></script>
 <script src="./ecology.js?v=282"></script>
 <script src="./signals.js?v=334"></script><script src="./moment.js?v=342"></script>
 <script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=341"></script><script src="./field-audio.js?v=338"></script><script src="./blast-audio.js?v=272"></script><script src="./weather-audio.js?v=338"></script><script src="./wild-voices.js?v=335"></script><script src="./wild-calls.js?v=335"></script><script src="./audio/score.js?v=342"></script><script src="./music.js?v=342"></script>
@@ -2820,7 +2828,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./camp.js?v=339"></script>
 <script src="./controller.js?v=333"></script>
 <script src="./admin.js?v=179"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=336"></script><script src="./traffic.js?v=316"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=333"></script><script src="./routines.js?v=339"></script><script src="./characters.js?v=336"></script><script src="./townsfolk.js?v=296"></script><script src="./tamarack.js?v=323"></script><script src="./marksman.js?v=277"></script><script src="./trail.js?v=339"></script><script src="./giants.js?v=342"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=307"></script><script src="./phone-screen.js?v=319"></script><script src="./spawn.js?v=336"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=333"></script><script src="./workbench.js?v=321"></script><script src="./play.js?v=339"></script><script src="./flood.js?v=318"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=336"></script>
+<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=336"></script><script src="./traffic.js?v=316"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=333"></script><script src="./routines.js?v=339"></script><script src="./characters.js?v=336"></script><script src="./townsfolk.js?v=296"></script><script src="./tamarack.js?v=323"></script><script src="./marksman.js?v=277"></script><script src="./trail.js?v=339"></script><script src="./giants.js?v=342"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=307"></script><script src="./phone-screen.js?v=319"></script><script src="./spawn.js?v=336"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=333"></script><script src="./workbench.js?v=321"></script><script src="./play.js?v=344"></script><script src="./flood.js?v=318"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=336"></script>
 <script src="./rest-shapes.js?v=297"></script><script src="./field-items.js?v=334"></script>
 <script src="./submarine.js?v=319"></script>
 <script src="./bodies.js?v=334"></script><script src="./pieces.js?v=334"></script><script src="./crumple.js?v=339"></script><script src="./buggy.js?v=339"></script><script src="./parkour.js?v=326"></script><script src="./journeys.js?v=326"></script>
@@ -2830,7 +2838,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./event-atlas.js?v=331"></script>
 <script src="./wild-rules.js?v=336"></script>
 <script src="./wildlife-clock.js?v=335"></script>
-<script src="./quick-find.js?v=339"></script>
+<script src="./quick-find.js?v=344"></script>
 <script src="./dials.js?v=336"></script>
 <script src="./trip-guide.js?v=286"></script>
 <script src="./field-check.js?v=297"></script>

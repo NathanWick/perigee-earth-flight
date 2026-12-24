@@ -70,6 +70,18 @@ its own starts with the last choice. The shared world never takes a player's sky
 - `craggy` in alpine.js skips the wide rock texture and the coarse light on steep faces, which pays for most of the new work.
 - The ground program now reads 15 textures of the 16 that WebGL 2 promises. Before adding another, share one. Texture unit 31 is taken.
 - Run `node source/test-mountainside.mjs`.
+- The vertex colour of land carries its broad slope in alpha codes 209 to 239, which otherwise mean the same as 255 (`tint` in earth.cpp, `flank` in alpine.js, for pass 0 and 1). Rock and snow follow that slope, so they don't end at the edge of a triangle. Near rings measure it over 16 m (`ringLean`), far rings over 64 m.
+
+## Rocky outlines on far mountains
+
+- `source/crag-land.h` raises ribs and teeth on steep crests against the sky, where a ring has one corner every 16 to 128 m. It cuts those cells into finer triangles. Drawn only: `elevation`, contacts, hiding (`r.lattice`), builds and saves never see it, so don't use the drawn corners as the ground.
+- `survey` says how much a place is a crest (bare, steep, away from water, roads and towns), `outline` keeps only what stands near the skyline, `lift` adds folded noise in four sizes. Each size grows in at 10 to 16 times its own length and leaves before the rings are too coarse for it. Nothing rises within 320 m, so a ridge settles onto the real land as the player comes near.
+- Cells beside a coarser ring follow its corners (`rim`), and river banks use the same rule (`between`). `ringCrags` allows a fixed number of finer cells in each ring, the strongest crests first, fewer when the rings are small.
+- The far rings are kept while the player moves on, so rings 16 m and 32 m meet with crags seen from the same place (`horizon`). In fast flight crags stand half as high, because a renewed ring sees them from much farther on.
+- Give `Grid` and other structs with global arrays no default member values. The linker then runs every constructor in each call from the page: a lookup took 200 µs instead of 0.2, and prepared rings were wiped.
+- Off on other planets, through a scope, where something was built (`settle`), and without a graphics card.
+- Settings, Graphics, Sharper mountains (`cragLines`, on by default) calls the engine's `cragLand(0 or 1)`; -1 only reads it.
+- Run `node source/test-crag-land.mjs`.
 
 ## The enhanced look (on where the computer stays smooth)
 

@@ -706,6 +706,7 @@ const alpine=(()=>{
    uniform float titanSize[12];
    uniform vec4 titanTurn[12];
    out vec4 titanHide;
+   out vec2 flank;
    uniform vec2 rimStep;
    uniform int terrain;
    ${blastShader}
@@ -720,7 +721,9 @@ const alpine=(()=>{
      gl_Position=vec4(2.*uv-1.,.1*mistDepth-1.,1.);
      return;
     }
-    paint=color.rgb;receiveSun=color.a;pelage=vec3(0.);titanHide=vec4(0.);
+    paint=color.rgb;receiveSun=color.a;pelage=vec3(0.);titanHide=vec4(0.);flank=vec2(0.);
+    // Codes 209..239 stand for 255 and carry the broad slope (crag-land.h).
+    if(terrain==1&&pass<2&&color.a>.818&&color.a<.939){flank=vec2((color.a*255.-209.)/20.,1.);receiveSun=1.;}
     if(pass==0&&color.a>.312&&color.a<.815){
      ivec4 v=ivec4(color*255.+.5);
      int bits=(v.a-80)*64+(v.r&3)+4*(v.g&3)+16*(v.b&3);
@@ -867,6 +870,7 @@ const alpine=(()=>{
    uniform vec3 trackOrigin;
    in vec3 pelage;
    in vec4 titanHide;
+   in vec2 flank;
    uniform vec4 titanShade[8];
    uniform int titanShades;
    uniform vec3 camera;
@@ -1071,7 +1075,10 @@ const alpine=(()=>{
      // on the wide textures it would cover.
      vec3 stepX=dFdx(delta),stepY=dFdy(delta),face=cross(stepX,stepY);
      face*=(face.z<0.?-1.:1.)/max(1.e-12,length(face));
-     float craggy=${typeof mountainside==='undefined'?'0.':'smoothstep(.55,.85,length(face.xy)/max(face.z,.05))*(1.-smoothstep(3500.,6500.,dist))'};
+     float grade=length(face.xy)/max(face.z,.05);
+     // Triangles turn at every edge. The broad slope of the place does not.
+     if(flank.y>.01)grade=mix(grade,flank.x/flank.y,flank.y*smoothstep(20.,32.,dist));
+     float craggy=${typeof mountainside==='undefined'?'0.':'smoothstep(.55,.85,grade)*(1.-smoothstep(3500.,6500.,dist))'};
      vec3 stone=vec3(0.);
      if(craggy<1.){
      if(sw.w>0.)stone+=sw.w*textureLod(rock,(world.xy+2.)/8192.,rockLod).rgb;
@@ -1129,7 +1136,7 @@ const alpine=(()=>{
       col*=mix(1.,clamp(slopes,.48,1.52),relief*smoothstep(50.,460.,dist));
      }
      ${typeof mountainside==='undefined'?'':`// The slopes across a valley. The mesh gives the face, the survey its folds.
-     if(dist>8.)col=mountainside(col,delta,vec3(fieldPhase+chartRay,world.z),face,stepX,stepY,dist,shape,formed,grain,fog,haze,vec3(sunSlope,1.),1.);`}
+     if(dist>8.)col=mountainside(col,delta,vec3(fieldPhase+chartRay,world.z),face,grade,stepX,stepY,dist,shape,formed,grain,fog,haze,vec3(sunSlope,1.),1.);`}
      if(urban>0.&&dist>260.){
       vec3 info=textureLod(district,vec3(city,0.),log2(max(1.,width/128.))).rgb;
       float w=urban*smoothstep(260.,1300.,dist);
@@ -2506,6 +2513,7 @@ const alpine=(()=>{
   forge.attach(m)
   m.liveFlow?.(1)
   m.paintedEggs?.(+!!globalThis.paintedEggs)
+  m.cragLand?.(+(globalThis.playerSettings?.get('cragLines')!=='off'))
   if(typeof liveWorld!=='undefined')liveWorld.attach(m)
   if(typeof giants!=='undefined')giants.attach(m,config)
   if(typeof fortress!=='undefined')fortress.attach(m)
