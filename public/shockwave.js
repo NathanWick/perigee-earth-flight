@@ -47,6 +47,7 @@ globalThis.shockwave=(()=>{
   for(let i=waves.length;i--;)if(waves[i].age>reach(waves[i].r)/speed+linger)waves.splice(i,1)
   publish()
   if(typeof buggy!=='undefined')buggy.blast?.()
+  if(typeof giants!=='undefined')giants.blast?.()
   if(q.walk&&typeof alpine!=='undefined'){
    const hit=crossed(...alpine.local(q),q.jump||0)
    if(hit&&!(struck?.wind>=hit.wind))struck=hit

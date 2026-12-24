@@ -364,8 +364,8 @@ const buggy=(()=>{
    // rounded stone lifts a wheel without tripping the truck.
    if(dt)b.kerb=Math.max(b.kerb,bed-Math.max(b.h[i],b.bed?.[i]??-1e9)-.07-1.2*dt*q.v)
    ;(b.bed??=[])[i]=bed
-   // A corner without its wheel drops onto the hub.
-   b.h[i]=stoneTop(b,u,v,bed+lift[i>>1])-(b.wreck?.lost>>i&1?.34:0)
+   // A corner without its wheel drops onto the hub, and with a flat one onto the rim.
+   b.h[i]=stoneTop(b,u,v,bed+lift[i>>1])-(b.wreck?.lost>>i&1?.34:b.wreck&&crumple.flat(b,i)?.13:0)
   }
   return !blocked
  }
@@ -889,6 +889,50 @@ const buggy=(()=>{
   shed(q,b,crumple.torn(b,face,face<2?touch(q,b,hit,face)[1]:touch(q,b,hit,face)[0]*-1,speed),push,speed)
   clang(q,b,speed,hit.x,hit.y,hit.z);wrecked(q,b,dead)
  }
+ // Where a straight line first meets a vehicle, and which of its parts. A wheel
+ // stands proud of the body. The engine is reached through the bodywork.
+ const block3=(from,ray,low,high)=>{
+  let a=-Infinity,z=Infinity
+  for(let i=0;i<3;i++){
+   if(Math.abs(ray[i])<1e-9){if(from[i]<low[i]||from[i]>high[i])return;continue}
+   const p=(low[i]-from[i])/ray[i],q=(high[i]-from[i])/ray[i]
+   a=Math.max(a,Math.min(p,q));z=Math.min(z,Math.max(p,q))
+  }
+  return a<=z&&a>0?a:undefined
+ }
+ function aimed(from,ray,reach){
+  let best
+  if(!contacts||typeof crumple==='undefined')return
+  for(const q of others(null)){
+   const b=q.rover,spec=specs[b.kind],[x,y]=alpine.local(q)
+   if(b.sub||!spec||Math.hypot(x-from[0],y-from[1])>reach+4)continue
+   const {axes,position}=frameOf(q,b),{dot}=contacts,c=b.toppled?centre/Math.hypot(1,b.pitch):0
+   // A toppled one has turned about its centre of mass, above the origin.
+   const mid=[-Math.sin(b.heading)*b.pitch*c,-Math.cos(b.heading)*b.pitch*c,c],off=from.map((n,i)=>n-position[i]-mid[i])
+   const p=axes.map(a=>dot(off,a)),v=axes.map(a=>dot(ray,a)),big=b.tractor?1.38:1
+   if(b.toppled)p[2]+=centre
+   let d=block3(p,v,[-spec.length,-spec.width,spec.low],[spec.length,spec.width,spec.profile?1.5:spec.high]),part=0
+   if(d!==undefined&&!b.ski&&!crumple.has(b,'engine')&&block3(p,v,[1.2,-.7,.45],[2.5,.7,1.3])!==undefined)part=1
+   if(!b.ski)for(let i=0;i<4;i++){
+    if(b.wreck?.lost>>i&1)continue
+    const f=i<2?1.75:-1.75,l=(i%2?1:-1)*1.2,w=block3(p,v,[f-.5*big,l-.2,.1],[f+.5*big,l+.2,1.05*big])
+    if(w!==undefined&&w<(d??Infinity)+.25){d=w;part=2+i}
+   }
+   if(d!==undefined&&d<(best?.d??reach))best={d,part,rig:q,at:p.map((n,i)=>n+v[i]*d),ray:v}
+  }
+  return best
+ }
+ // A round arrives. It dents what it hits, and some parts matter to the rest.
+ function pierce({rig:q,part,at,ray},points,mine){
+  const b=q.rover,dead=b.wreck?.dead,hit=crumple.pierce(b,part,points),[x,y]=alpine.local(q)
+  if(part<2)crumple.dent(b,at,ray,.05,.3,.5)
+  b.asleep=false;b.still=0;if(q!==s)q.coasting=true
+  if(typeof trailSound==='function')trailSound(part>1?'stone':'shatter',part>1?1.4:.8,Math.hypot(...alpine.local(s).map((n,i)=>n-[x,y][i])))
+  if(hit.ends)globalThis.atmosphere?.emit?.('smoke',x,y,b.z+1.2,30,.25)
+  if(mine)notify((label(q)||'Vehicle')+' · '+hit.name+(hit.broke?part>1?' · Burst':' · Will not run':part===1?' · '+Math.round(100*b.wreck.condition[1])+'%':''))
+  wrecked(q,b,dead)
+  return hit
+ }
  // The bending strength of green wood and its roots grows with the cube of
  // the trunk. Returns the force to start it over at bumper height, in N, and
  // the work until it is down, in J.
@@ -1163,7 +1207,7 @@ const buggy=(()=>{
  function limits(q){
   const spec=specs[q.rover?.kind]
   if(!spec?.grip)return
-  const grip=spec.grip*weight()*(typeof crumple==='undefined'?1:crumple.wheels(q.rover)/4),sport=q.rover.roadster
+  const grip=spec.grip*weight()*(typeof crumple==='undefined'?1:crumple.grip(q.rover)),sport=q.rover.roadster
   return {grip,accel:Math.min(spec.ease,grip),brake:.94*grip,top:spec.cruise,wrecked:!!(q.rover.wreck?.dead||q.rover.drowned),
    turnRadius:v=>Math.max(wheelbase/Math.tan(sport?.66/(1+v*.041):.53/(1+v*.047)),v*v/grip)}
  }
@@ -1543,7 +1587,7 @@ const buggy=(()=>{
    along=forward
   }
   const speed=Math.abs(along),load=rig?Math.min(1,b.load):b.contacts*.25
-  const spec=specs[b.kind],g=weight(),hurt=b.wreck,rolling=hurt?crumple.wheels(b)/4:1
+  const spec=specs[b.kind],g=weight(),hurt=b.wreck,rolling=hurt?crumple.grip(b):1
   // Everything a tyre does has to fit inside its grip: pulling, braking and
   // cornering share one budget, and it shrinks with the weight on the wheels.
   // Grapple suspension claws at the ground, so it still climbs mountainsides.
@@ -1572,7 +1616,7 @@ const buggy=(()=>{
   const skid=hand?smooth(5,15,speed):0
   // No car can turn faster than its tyres can push it round.
   const maxTurn=Math.min(sport?2.12:1.54,1.04*hold/Math.max(1,speed))
-  const turn=limit(Math.tan(b.steer)*along/wheelbase,-maxTurn,maxTurn)*(1+.51*skid)
+  const turn=limit(Math.tan(b.steer)*along/wheelbase,-maxTurn,maxTurn)*(1+.51*skid)+(hurt?crumple.pull(b)*.11*limit(along/14,-1,1):0)
   b.yawRate=damp(b.yawRate,turn*load,load?(sport?15:7):.08,dt)
   const heading=b.heading
   b.heading+=b.yawRate*dt
@@ -1686,5 +1730,5 @@ const buggy=(()=>{
   pilot[25]=b.roadster||b.toppled?b.rollAngle:0
   pilot[26]=b.roadster?b.pitchAngle:0
  }
- return {movers,limits,trunkHold,specs,bodies,sight,obstruct,block,posts,hull:hullOf,toggle,drive,nearby,board,coast,blast,displayFleet,snapshot,validate,restore,label,pose,setGrapple,plow,guide,levelCard,levelPad,levelKey,matchGround,nudgeHeight}
+ return {aimed,pierce,movers,limits,trunkHold,specs,bodies,sight,obstruct,block,posts,hull:hullOf,toggle,drive,nearby,board,coast,blast,displayFleet,snapshot,validate,restore,label,pose,setGrapple,plow,guide,levelCard,levelPad,levelKey,matchGround,nudgeHeight}
 })()
