@@ -1,5 +1,13 @@
 # No Man’s Craft
 
+## Animals on the maps
+
+- `public/animal-map.js` answers who lives around the player and draws them on the minimap (300 m), the chart panel and the Earth Map of `god.js` (500 m). `read()` joins three sources: `trail.nearby()` beside the player, `wildHome` and `wildGround` for herds farther off (nobody is woken), and the pens of the zoos, farms and towns through their `populate`. A new kind of pen only needs to answer `populate`.
+- `member(id,i,type)` repeats `bonds::key` of the engine, so an animal beside the player isn't counted again with its herd. Change both together.
+- The engine follows the camera, so while a map is open the last look beside the player counts.
+- One kind close together on the map shares a picture with its number. The full map names only the closest group of each kind. Pictures move aside on a line where there is no room. Bugs are left out because they live everywhere by the hundred.
+- A quarter of the herds is asked again every half second. Run `node source/test-animal-map.mjs`.
+
 ## Held tools and the player's own hands
 
 - `source/toolkit.h` holds the shape of every held tool, one function per tool. Its space: the origin is the grip, x points along the edge, y across, z up the shaft, in metres. `loft` and its helpers sweep rings; every point carries a material (`Matter`) and a place on its part, which gives the grain its direction. Add a tool at the end of `Tool`, in `build`, and call `toolkit::draw(id, grip, edge, shaft)` from `handGeometry` in `camp.h`.
