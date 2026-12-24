@@ -210,7 +210,7 @@ for(const altitude of [2500,3601,6500,8700,10100]){
  const walk=(from,to)=>{let far=0,old=null;for(let t=from;t<=to;t+=.1){giants.pose(o,t);if(old)far=Math.max(far,Math.hypot(o.x-old[0],o.y-old[1],(o.eye[2]-old[2])/2));old=[o.x,o.y,o.eye[2]]}return far}
  const far=()=>giants.distance(o,1200)-giants.distance(o,1060)
  const healthy=far(),before=walk(1040,1060)
- for(let i=0;i<8;i++)things.harm('titan',o.condition,4,1,1)
+ for(let i=0;i<8;i++)things.harm('titan',o.condition,4,things.hit('rifle'),68)
  assert.equal(o.condition[4],0);o.last=1060;giants.hobble(o,1060)
  assert(o.pace>.5&&o.pace<.65);assert(far()<.75*healthy,far()+' '+healthy)
  assert(walk(1060.01,1200)<Math.max(before*1.6,16),'no jump while it limps')

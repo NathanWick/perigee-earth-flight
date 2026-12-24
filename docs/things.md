@@ -72,6 +72,19 @@ A solid stops you, a flow carries you. A tornado, a haboob, a blast, a river and
 - Storms blow about two and a half times slower than real ones, so their air counts six times as dense (`bite`).
 - `node source/test-flows.mjs` checks weight, edges, rivers, swimming and frame rate.
 
+## Damage: one rule
+
+A blow has an edge and a force. The material it lands on lets some of it through, and a thing holds for its thickness. No tool has a list of targets, and no kind counts blows.
+
+- `things.hit(tool, scale)` makes a blow from a row in `kinds.tools`: `edge` (cut, point, slash, round, blunt, heat) and `force` in points. A hundred points is the health of a person.
+- `kinds.materials` holds `tough`, the points one centimetre takes, and `gives`, the share that gets through for each edge. An edge that is not named gets through whole. An axe does half as much to steel as to wood.
+- `thick` in a row of `kinds.list` is how many centimetres have to give way. A tree counts five for each stroke of `cutResistance`, a city building five for each blow of the pickaxe, a built log its real diameter.
+- `things.reach(from, dir, length, skip)` finds the first thing on a line, of any kind, and `things.land(hit, blow)` strikes it. A kind joins in with two calls: `meets(from, dir, length)` returns the nearest of its own as `{d, name, material}`, and `take(hit, blow, quiet)` does what follows.
+- A hand tool first does what it is made for, chosen by `aiming.js`: the axe cuts and joins wood, the pickaxe digs. When there is nothing of that sort, whatever is right under the crosshair takes the blow. A round lands on whatever stopped it.
+- `things.wear(key, blow, material, thick)` remembers how worn a thing is that has no record of its own. It is gone after a reload and in no save. Trees keep their marks and creatures their health, as before.
+- Not yet: the houses of the village and the cartoon towns can't be broken, because a broken one would have to be saved.
+- Check with `node source/test-damage.mjs` and `node source/test-any-tool.mjs`.
+
 ## Parts that matter
 
 `things.bodies` holds one plan for each build of body: person, beast, bird, vehicle, titan. A plan is a list of parts. Each part says how tough it is, how much of a blow the whole feels, and what the whole loses without it.
@@ -84,7 +97,7 @@ A solid stops you, a flow carries you. A tornado, a haboob, a blast, a river and
 | `lame` | Extra loss of movement once the part is ruined |
 | `ends` | Without it the whole stops: a body dies, a vehicle no longer drives |
 
-- `things.harm(plan, condition, part, points, max)` is the only place where a part takes damage. It returns `{name, lost, broke, ends}`.
+- `things.harm(plan, condition, part, blow, max)` is the only place where a part takes damage. The part's `material`, flesh if it names none, says how much of the blow gets through. It returns `{name, lost, broke, ends}`.
 - `things.able(plan, condition)` gives what is left of moving, working and sensing, 0 to 1. Slower walking, weaker bites, wider misses and less grip all read it.
 - The owner keeps `condition`, a list with one number for each part. `things.whole(plan)` starts one.
 - Which part a line meets first is the owner's job, because it knows the pose: `trail.regionHit`, `buggy.aimed`, `m.scopePart`.

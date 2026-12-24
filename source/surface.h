@@ -9,6 +9,7 @@ struct Batch {
  V light;
  U stamp;
  bool valid;
+ float reach; // the travel that its guard band allows
 };
 Batch batch[Size];
 Batch grove[grovePart::extra]; // the other forest parts, each at its own pose
@@ -94,6 +95,9 @@ void draw(){
   batch[Land].valid=batch[Trees].valid=batch[Grass].valid=false;
   terrainBands::reset();
  }
+ if(thatch::repaint){
+  thatch::repaint=false;batch[Land].valid=batch[Grass].valid=false;terrainBands::reset();
+ }
  static int month;
  if(month!=ages::shown()){
   month=ages::shown();++grove::woodStamp;
@@ -119,10 +123,10 @@ void draw(){
  const bool split=gpu&&timberPart::enabled&&framewood::total&&!flightStream&&!surveyView&&!panorama&&!insideRock;
  // Expand the off-screen guard in proportion to altitude. A moving
  // camera still reprojects all resident geometry on every single frame.
- float stride=flightStream?mn(76,mx(1,h*.112f)):1;
+ const float stride=refreshStride();
  // A radial canopy needs no refresh when pitching up or down. Anchor
  // the batch to the eye and rebuild on travel, lighting or edits.
- const float distance[Size]={32*stride,1.55f*stride,insideRock?3.f:split?1.9f:mn(12,1.68f*stride),
+ const float distance[Size]={32*stride,landReach(),insideRock?3.f:split?1.9f:mn(12,1.68f*stride),
                              mn(12,2.25f*stride),mn(72,8.f+.105f*mx(0,h)),1.12f};
  const float angle[Size]={.15f,.129f,insideRock?.23f:split?.12f:.095f,.14f,.11f,.112f};
  // Above the last fine water ring there is no time-driven pigment.
@@ -139,15 +143,12 @@ void draw(){
   // A full local rock shell can turn through 360 degrees on the GPU.
   // No view-dependent clipping is baked into that buffer.
   bool dome=i==Blocks&&panorama;
-  float cost=dome?root(dot(delta,delta))/2.8f:mx(root(dot(delta,delta))/(far?timberPart::travel:distance[i]),(turn+spread)/(far?timberPart::turn:angle[i]));
+  float cost=dome?root(dot(delta,delta))/2.8f:mx(root(dot(delta,delta))/(far?timberPart::travel:b.reach>0?mn(b.reach,distance[i]):distance[i]),(turn+spread)/(far?timberPart::turn:angle[i]));
   if(!gpu)cost*=2;
   if(!dome&&i!=Trees)cost=mx(cost,(T-b.time)/(far?timberPart::life:age[i]));
   if(flightStream&&i==Land&&b.valid){
    // A change in ring count must update the fine centre at once.
-   int level=0;
-   float resolution=detailScale*regions::lens(X,Y);
-   while(level<5&&h>=resolution*float(170<<level))level++;
-   if(level!=firstRing)cost=2;
+   if(finestRing()!=firstRing)cost=2;
   }
   if(!b.valid||T<b.time||params[144]!=b.quality||seasonKey(i)!=b.season||
       (i!=Sky&&b.stamp!=revision&&(i==Land||i==Grass||!bedCache::onlyTilled(b.stamp)))||(i==Trees&&action)||
@@ -186,7 +187,9 @@ void draw(){
   }else load[i]=staleness(i,b);
   if(i==Land&&gpu){
    if(terrainAhead::due())load[i]=mx(load[i],1);
-   else if(load[i]<1&&terrainAhead::waiting())load[i]=mn(load[i],.6f);
+   // In flight the ground ahead is made ready for the full interval.
+   // The view keeps its guard band while the last rows are finished.
+   else if(swift()&&load[i]<(terrainAhead::waiting()?firstRing>=2?3.f:2.f:1.f))load[i]=mn(load[i],.6f);
   }
   float cost=load[i];
   if(cost>=1)urgent=true;
@@ -263,7 +266,7 @@ void draw(){
   }
   auto &b=part?grove[part-1]:batch[i];
   int *range=part?terrainBands::range[1+part]:ranges[i];
-  b={eye,cameraTail,front,right,hf,vf,T,wet,cloud,params[144],seasonKey(i),params[134],params[245],chartEast,grove::star,revision,true};
+  b={eye,cameraTail,front,right,hf,vf,T,wet,cloud,params[144],seasonKey(i),params[134],params[245],chartEast,grove::star,revision,true,distance[i]};
   float extent=root(1+hf*hf+vf*vf);
   float margin=angle[i]*extent*(gpu?1:.5f);
   float bound=mx(.54f,1-margin);
@@ -272,7 +275,7 @@ void draw(){
   int start=count;
   switch(i){
    case Sky: sky();nightSky();break;
-   case Land: terrain(gpu);terrainAhead::refreshed(age[Land],distance[Land]);break;
+   case Land: terrain(gpu);terrainPace::refreshed(age[Land],distance[Land]);break;
    case Blocks:
     if(panorama)guard=130;
     timberPart::part=split?0:-1;
@@ -336,6 +339,7 @@ void draw(){
 // extra WASM heap is needed. Dynamic ranges and ray IDs are never touched.
 API(weld) int weld(int first,int length,int hullCount){
  if(first<0||length<=0||length>CAP||first>CAP+groveBudget-length)return 0;
+ if(!hullCount)if(int n=terrainAhead::welded(first,length,image))return n;
  auto *src=verts+first;
  if(hullCount){
   if(length>140000)return 0;

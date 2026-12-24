@@ -31,6 +31,14 @@ for(let k=0;k<160;k++){
  }
 }
 assert(trunks>60,'too few trunks to compare')
+// In flight a square is collected a few rows at a time, with the same result.
+for(const layer of [0,1,2])for(const [i,j] of [[-2,-1],[3,2]]){
+ const whole=square(layer,i,j);let n,calls=0
+ m.standPart(layer,i,j);m.standPart(layer,i+1,j)
+ while((n=m.standPart(layer,i,j))<0)calls++
+ assert(calls>4,'the square came in one go')
+ assert.deepEqual(new Float32Array(m.memory.buffer,m.standSites(),n*16),whole,'a square in parts has other trees')
+}
 // A date gives one look, however it was reached, and the seasons differ.
 const s=m.standSquare(1),place=[Math.floor(-262/s),Math.floor(-14/s)]
 const looks=n=>{day(n);return square(1,...place)}

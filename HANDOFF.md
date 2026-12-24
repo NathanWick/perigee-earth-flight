@@ -25,18 +25,40 @@ its own starts with the last choice. The shared world never takes a player's sky
 - `Growth` puts pines or hanging hair on a skin. It is left out on the plain renderer and far away.
 - Speed close up, in the cloud: `KIND=0 node source/bench-giants.mjs`. Rerun `source/test-solids.mjs` when a limb changes.
 
+## Mountainsides across a valley
+
+- `public/mountainside.js` gives slopes cliffs with rock beds, loose stones, brush, gullies and snow on ledges, per pixel in the ground shader of alpine.js. The mesh has a corner only every 16 to 64 m there, so vertex colours alone look bare. It changes colour and light only: no height, collision, save or room is touched, and it needs the graphics card (the software renderer keeps the plain slopes).
+- One 64³ volume of rock relief (slope in three directions, height) is made at start-up in about 60 ms and read at up to four sizes. Its smaller copies average to nothing, so detail leaves with distance without an edge. Windings per 1024 m must stay whole and even, because the camera's place wraps there and the east axis is halved in the far north.
+- What the slope is made of is read from the colour the engine painted (green, white, warm), so biomes, seasons and fresh snow keep working. Steepness comes from the mesh, mixed with the survey's folds where they exist, and is broken up by the relief so triangles don't show.
+- `craggy` in alpine.js skips the wide rock texture and the coarse light on steep faces, which pays for most of the new work.
+- The ground program now reads 15 textures of the 16 that WebGL 2 promises. Before adding another, share one. Texture unit 31 is taken.
+- Run `node source/test-mountainside.mjs`.
+
+## The enhanced look (a choice, off by default)
+
 ## The enhanced look (on where the computer stays smooth)
 
 - Settings, Graphics, Enhanced look. `public/enhanced.js` holds the choice (`perigee.enhanced` on this computer: `off`, `look`, `gpu` or `on`, absent while the computer decides) and the lighting pass. Other work for strong graphics cards follows `enhanced.gpu`. With the look off, nothing is built or drawn and the engine's frames stay byte for byte the same.
 - Without a choice, `enhanced.frame` decides from frame times (called in alpine.js next to `graphics.frame`). Three seconds of smooth walking at full resolution earn the look a try. If play slows down, the look comes off for one more measurement: only if that helped was it to blame. `perigee.enhancedAuto` keeps the result, `yes` or `no` with a date, and a `no` is tried again after 30 days. Phones, Performance quality and software drawing never try it. When filming or comparing pictures set `perigee.enhanced` to `off` or `on` first, or the look can change under you.
 - The pass is the last thing drawn (`finishLook` in alpine.js). It copies the finished picture and its depth, then works at half size or less, at most 520,000 pixels, so a sharp screen costs little more: contact shadows and light bounced off neighbors, a short shadow search toward the sun, clouds, glow, sun beams, and one final step for haze and color. Hands and tools (depth above .9) get only the color. `u.target` lets it draw into a framebuffer instead of the canvas.
 - The clouds are ray marched between 1,800 and 4,600 m from the same weather map as before (`weatherField`), so they hang where they always did and shade the land. `openAir(1)` tells the engine to leave its painted clouds out of the sky.
-- `public/sward.js` grows the dense grass on the card. `source/sward.h` fills one cell for each metre of ground with height, density, blade color and soil color by the rules of `flora()`. `swardLive(1)` drops the engine's own blades and keeps its flowers. The card adds wind, footsteps, blasts, shadows and light through the blades.
 - A fault in either part switches only that part off (`guarded`). If the game would give up the graphics card for being too slow, it turns the enhanced look off first.
 - Compare speed of both looks uses the test in rain-trial.js: eight turns of 2.6 seconds, with the resolution held still. `enhanced.force` wears a look for the test and leaves the choice alone.
-- Texture units 20 to 31. `enhanced.compare=true` shows the current look on the left half.
+- Texture units 20 to 30, bound again each time (30 is shared with the trodden grass). `enhanced.compare=true` shows the current look on the left half.
 - Phones: a canvas without alpha and with smoothed edges copies only into RGB8, so the pass tries both formats.
 - Tests: `node source/test-enhanced.mjs`.
+
+## Grass, fields and prairies
+
+- A field is one thing with a few facts for each patch of ground: height, thickness, dryness, seed heads, flowers and color. `thatch::at` in `source/sward.h` works them out from the place and the date, and `thatch::floor` colors the ground under and beyond the grass by the same rule. Never look at, list or store single blades.
+- `vigour` says how well grass does at a spot: water runs off slopes and gathers near banks, trees take the light, and soil comes in patches. `hold` turns that into thick, thin and bare ground, `suited` into color. The blades and the ground paint both use them, so the patches agree out to the horizon.
+- `public/sward.js` draws the blades on the graphics card for every look, not only the enhanced one. It keeps three rings of patches: 1 m patches to 54 m, 4 m to 235 m and 8 m to 490 m. Far blades stand for tufts and are never thinner than a pixel. Thin ground asks for fewer blades, which pays for the distance. A blade comes from its number alone. Blades shrink away before the edge and the ground takes over their color, so nothing pops.
+- Work per frame is capped: new patches get .9 ms of processor time, and a timer on the card thins the blades when they take more than 2.4 ms. Tiles that `hidden` reports are skipped. `sward.stats` shows the counts.
+- `sward.tread.press(x,y,r,yaw,seconds)` lays the field flat. People, animals and vehicles call it through `things.around`. It is a look only and is never saved. Grass has no contact.
+- Fire, hoeing, floods, snow, roads and farms clear or change grass through the same checks as before. `swardStamp()` says when the patches must be read again.
+- Settings, Graphics, Grass: Full, Light, Simple (`perigee.grass`). Simple, the software renderer and the Moon use the engine's own tufts (`flora()`). A computer that falls behind goes to Simple before it gives up the graphics card.
+- Texture units 31 (patches) and 30 (trodden ground, bound again every frame). Whole numbers must never lie on a unit that the surface program reads (19 to 21): every draw of the ground then fails.
+- Tests: `node source/test-sward.mjs`.
 
 ## Third person camera and body
 
@@ -75,6 +97,7 @@ its own starts with the last choice. The shared world never takes a player's sky
 ## Build 331 · rain, soil and rivers as dated layers
 
 - `public/layers.js` keeps what people and storms lay over nature. A row is `{x,y,r,at,ends,...}` in seconds on the atmosphere's clock. Its kind has one pure `state(o,t)`, and `causes(o,from,to)` lists what it brings about with exact dates. A new effect that fades should be a new kind here, not a list with its own timer. It must load right before atmosphere.js, also in tests.
+- Snow and ash are layers too, `snow` and `ash` in `public/atmosphere.js`, up to 256 patches each. `unmelted(o,t)` is what is left of a patch at a date, from the warmth of each day at its height, plus a little that the air takes, so snow ends even where it always freezes. `lying` is what the ground shows: it goes down in steps of about a sixth, looked up every six hours, because each change redraws the ground everywhere. `season` starts the patches anew when someone sets the calendar. The save still has `caps` and `deposits` with 64 of each, as every build expects, and the rest under `layers`.
 - The kinds so far are in `atmosphere.js`: `damp` (wet ground, read by ground.h), `wave` (water going down a river, `source/swell.h`) and `spring` (a flood the ground drank, which releases rain clouds).
 - `step` walks the clock in 900 s marks at fixed dates, so watched and skipped time agree. Skips over 60 days play the first 2 and the last 58. Never use the end of a step as the date of an event. The weather around the player (fronts, funnels, standing rain) is only known now, so it still counts only at the end of a skip.
 - `flood::leave` collects what a flood gives a river, and `floodLeaving` hands it over once.
@@ -449,7 +472,7 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 - In the air above 100 m, `enter` calls `stay`: the survey's target goes where the middle of the view meets the ground, so its eye lands on the player's. `perch` holds back the ridge margin of `surveyView` until the view moves, and `between` glides both ways.
 - Both ways start and end at `playEye()`, the camera that play itself uses, moved back by the third-person `shoulder` of `drawnView`. `company` on the pose keeps nearby people drawn during the flight. Measure any change by comparing the last frame of play with the first of God mode: the `hands` part of `source/test-god-drag-play.mjs` does.
 - `divine.hide()` runs on leaving, so the plain map never starts with hands left over.
-- `showHands` passes `form` to `divine.draw`: 0 is the player's own hands, 1 the god's. It only runs in between when the player's hands were in view (`own`). `omen` holds the signs the hands make after about seven idle seconds, and none with reduced motion. The nails are part of the mesh (`talon` in `source/divine-hand.mjs`).
+- `showHands` passes `form` to `divine.draw`: 0 is the player's own hands, 1 the god's. It only runs in between when the player's hands were in view (`own`). `omen` holds the signs the hands make after about seven idle seconds, and none with reduced motion. God mode shows the player's own hands: `heldHands` in `camp.h` gives the 17 bones, the lens and the colours of the last first-person view, and `between` in `divine.js` turns every joint from there to the god's pose. Keep the light at `form` 0 equal to `sheen` and `light` in `earth.cpp`, or the change shows. The suit is not drawn while the camera is within 2.6 m of the player's eye.
 - Drag and drop: `load` in `god.js` starts from any icon in `#eventTiles`, `#eventIcon` or `#eventWatch`, adds to the plan at `penPoint`, and leaves the picker open. A finger aims 58 px above itself. Panels fade while dragging, and dropping on the icon's own place cancels.
 - Run `node source/test-divine.mjs`, `node source/test-god-mode.mjs`, and with a local server `node source/test-god-drag-play.mjs`.
 
@@ -678,7 +701,10 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 
 ## Build 239
 
-- `source/terrain-ahead.h` draws the far terrain rings (32 m cells and coarser) for the next crossing a few rows at a time, into a side buffer. `terrainBands::begin` takes the set when the camera enters that cell, otherwise the frame draws the rings as before. Anything that invalidates the outer rings must also call `terrainAhead::drop()`. `surveyAhead` in `public/alpine.js` shares its allowance between `warmTerrain` and `warmBands`. Run `node source/test-terrain-ahead.mjs`.
+- The ground comes in three parts, each round a point of its own (`ringEye` in `source/earth.cpp`): the 0.5 to 2 m rings follow the camera, the 4 to 16 m rings and the rings from 32 m on each stay where they are until the camera has moved `reach` metres from their point. A ring's hole can therefore lie off its centre: use `ringCentre(level)`, and `plain` or the finer ring to know which cells are drawn.
+- `source/terrain-ahead.h` draws the next middle rings and the next far rings (`sets`) a few tiles at a time between frames, all the way round, about a point ahead of the camera. `terrainBands::begin` takes a finished set. Without one, the frame draws the rings itself. A middle set belongs to one horizon (`horizon`) and is only used with it. Older light may stay on screen (`holds`) while fresher rings are made. Anything that invalidates the outer rings must also call `terrainAhead::drop()`.
+- `surveyAhead` in `public/alpine.js` is the one place that spends a frame's spare time on later frames. `warmTerrain` and `warmBands` say how much work a second they need, and it paces them. Give other look-ahead work its time there. Run `node source/test-terrain-ahead.mjs`, and `node source/bench-flight-ahead.mjs` for the time of every frame in five straight flights. Never run the two at once: the pacing reads the clock.
+- Near trees for a new square are made in parts too (`standPart` in `source/stand.h`, `tend` in `public/trees.js`).
 - The far rings now accept a height change of 1.5% (3 m at least) before a redraw, instead of 3 m at any height.
 - `source/regions.h` holds 16,384 large terrain edits. Excavations carry a water survey and stop at 4,096. `regions::at(x,y)` finds the edits over a point from a grid of links by size, in journal order. Run `node source/test-terrain-limits.mjs`.
 - `flushJournal` in `public/world-vault.js` appends new edits to the cached save text. The format is unchanged and "Save now" still writes everything. Run `node source/test-journal-text.mjs`.
@@ -703,7 +729,7 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 - Run `node source/test-quest-film.mjs`. In the browser, accept a job from each ranger, then use Show me on a wreck.
 - The phone is `public/pocket.js`, `public/pocket.css` and `source/pocket.h`, hand 16 on the belt. The diagnostics tool is still `public/phone.js` (`fieldPhone`, hand 14, Shift + P). `pocketPose()` takes the shutter press, the raise and a hand-free flag, and returns the four corners of the glass after sway and flight lean. The screen is a DOM canvas mapped onto those corners, or docked at the side when the glass is out of view (third person). `shoot()` draws one frame without the hand or labels (`pocketPhone.shooting`), then the normal frame before anything is shown. Photos are JPEGs in the browser database `Perigee.photos`, at most 200, outside world saves and accounts. The save keeps the tool held before the phone.
 - Skin tone is `pilotSkin` (0 to 6), kept in `perigee.pilotSkin` on the device, like the chosen character. It is not part of a save. It travels as sixteenths added to the style number in `pilot[40]` and in the shared kit, so older pages still read the style. `skinTone()` in `source/outfits.h` turns it into a color. Zero means light skin for the plain suit and co-op people, or an outfit's own tone.
-- `gloves()` in `camp.h` returns bare hands for the plain suit, unless hand armor is worn, and gloves for the ten outfits. Run `node source/test-figures.mjs`.
+- `gloves()` in `camp.h` returns bare human hands in the chosen skin for the plain suit and every outfit. Only hand armor covers them. Run `node source/test-figures.mjs`.
 
 ## Build 237
 
@@ -756,7 +782,7 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 
 ## Build 233
 
-- `source/figure.h` holds the shared body parts: `loft` and `limb` for muscle, `digit`, `grip` and `open` for hands, `boot` for feet. Wrap a character in a `Supple` scope to smooth-shade its `rod` and `oval` parts. Machines and buildings stay faceted. `rounder()` adds sides only when a part is large on screen, and never for crowds or low detail (`params[144]==2`).
+- `source/figure.h` holds the shared body parts: `loft` and `limb` for muscle, `grip`, `open` and `cradle` for hands, `boot` for feet. Wrap a character in a `Supple` scope to smooth-shade its `rod` and `oval` parts. Machines and buildings stay faceted. `rounder()` adds sides only when a part is large on screen, and never for crowds or low detail (`params[144]==2`).
 - Every tool swing is one `Swing` from `strokeAt` in `camp.h`: wind-up, a drive that keeps gathering speed until the hit, then either a bite (stop, hold, pull out) or a follow-through. `strokes` plays the tail on its own clock after the game's swing ends, and fades it into the next wind-up when a held button strikes again. `camp.js` says how deep a blow bit with `toolBite` (1 stuck, .35 felled the tree, 0 missed). Move the hit time in both places or chips and blade come apart. `node source/test-figures.mjs` checks it.
 - First-person hands and tools are the foreground: `grove::inFront` in `camp.h` marks their first vertex, and everything after it in the frame is theirs. `moving` in `alpine.js` draws them in the nearest tenth of the depth range, and `raster` in `earth.cpp` adds `nearer` to their depth, so a trunk, leaf or wall never cuts them. A saw in its cut, a carried load and a held knot stay in the world's depth. Draw nothing after `grove::hands()` that belongs to the world. `node source/test-figures.mjs` checks both.
 - `glove()` in `camp.h` closes the fingers around each tool's handle. `Heft` adds first-person sway, landing dip and draw-in, and fades out during strikes so contact timing is unchanged.
@@ -766,7 +792,7 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 ## Build 232
 
 - Wildhaven's pools vanished from the path, a garden or the air just outside a pen. `commons::bank` returns 9999 outside the pen that holds the viewer, so `tide::draw` skipped the whole nearby water patch while the ground pass had already left it out. `commons::poolWithin` now looks for pool pens in range. See the shark pen sweep in `source/test-commons.mjs`.
-- The God mode hands are one skinned 3D mesh in their own WebGL layer (`#divineArms`, `public/divine.js`), drawn under the God mode panels and above the world. `node source/divine-hand.mjs` sculpts the hand from a distance field, fits the wraps and guard around it, and writes `public/divine-hand.bin` (about 400 KB, fetched on the first God mode entry). Edit the sculptor, never the binary.
+- All hands come from one sculpture, `source/human-hand.mjs`. It writes `source/hand-mesh.h` in two sizes, which `figure::Hand` bends for every pose: `grip`, `open` and `cradle` only choose where the joints go, and bones never stretch. After a change run `node source/human-hand.mjs`, then `node source/divine-hand.mjs`, which writes the finer copy for God mode (`public/divine-hand.bin`, about 130 KB, with the same cuff and sleeve), and rebuild the engine. God mode draws it in its own WebGL layer (`#divineArms`, `public/divine.js`), under its panels and above the world.
 - `gesture()` holds each power's pose and color. `begin` and `end` bracket the God mode frame and hide the layer when nothing drew it. Phones and lower quality levels shade fewer pixels. Run `node source/test-divine.mjs`.
 - A fast dive can start from a jump or a fall. `canPlunge` in `universe.js` decides when. `plunge` marks such a dive: `run` lends it the flight solver, ignores a jump button still held from takeoff, and resumes the fall on release. L3 needs 180 ms there and 500 ms in flight.
 - Mining clips: `mine` for a rock face, `ore` for a vein strike, `shatter` when a rock or vein breaks. `burst` in `forge.js` picks the dig clip from the material under the tool. The old tones on these actions are gone.
@@ -774,7 +800,7 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 ## Build 231
 
 - The retained forest is written in four parts, one per frame (`source/grove-parts.h`, `batches::draw`). Plots are dealt to parts in small world squares, so every part has a quarter of each distance and a tree never changes part. Each part keeps its own camera pose. JavaScript opts in with `forestParts()`; ranges for parts 1 to 3 follow the two borders in `terrainBands`. Without that call the whole forest is one layer, as before.
-- `warmTerrain` (`source/terrain-warm.h`) fills the terrain sample cache just ahead of the camera. `surveyAhead` in `public/alpine.js` calls it for up to 2 ms after a frame that took less than 7 ms. It only fills the cache, so skipping it is always safe.
+- `warmTerrain` (`source/terrain-warm.h`) fills the terrain sample cache just ahead of the camera. `surveyAhead` in `public/alpine.js` calls it between frames, timed to the next refresh of the ground. It only fills the cache, so skipping it is always safe.
 - Ground colour blends three cached tones by canopy share instead of repainting when the eye moves. The river node ring holds 131,072 records. It used to hold 65,535, and high views over branching rivers evicted every record before its next use, repainting about 55,000 nodes per refresh. Run `node source/test-engine-pacing.mjs`.
 - `public/auto-graphics.js` lowers draw distances on a computer that still misses frames at its lowest resolution, and remembers the result in this browser (`perigee.autoGraphics`). The sliders are the most it will draw, High quality ignores it, and it undoes itself when less detail does not help, as on a display locked to 30 Hz. The star map no longer builds unused mipmaps. Run `node source/test-auto-graphics.mjs`.
 
@@ -802,7 +828,6 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 
 ## Build 226
 
-- The God mode hands (`public/divine.js`) are a 2D drawing, separate from the first-person gloves in `source/camp.h`. Each finger is one tapered limb behind a single hand-and-forearm shape. Poses ease between powers, and reduced motion still snaps.
 - With a power in hand, LT alone zooms out in `padInput`. The right stick under LT steers the zoom both ways, because RT uses the power. The height limits are unchanged.
 
 ## Build 225

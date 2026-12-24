@@ -353,12 +353,14 @@ bool dirty(float x,float y,U prior,U now){
 // fractional coordinates so neither side of a bank borrows the other.
 float surveyTerrain(float x,float y){
  auto survey=[&](){if(planet::id)return planet::ground(x,y);float rock=countryRock(x,y);if(highways::size)rock=highways::grade(x,y,rock);if(atoll::near(x,y))return atoll::height(x,y);return commons::grade(x,y,hollows::surface(x,y,raceway::height(x,y,rock),hollows::site(x,y)));};
- if(bedCache::last!=revision||watershed::regional||!district::ready)return survey();
+ if(watershed::regional||!district::ready)return survey();
  struct Bed {float x,y,z;U key;};
  static Bed beds[32768][2];
  U id=seed(__builtin_bit_cast(int,x),__builtin_bit_cast(int,y))&32767;
  auto &v=beds[id][0];
- U key=bedCache::baseline*2+watershed::enabled;
+ // A new world has had no edit yet, and some changes keep no record of
+ // where they happened. Those answers hold until the revision moves on.
+ U key=(bedCache::last==revision?bedCache::baseline:revision)*8+4*metro::ready+2*commons::ready+watershed::enabled;
  if(v.key!=key||v.x!=x||v.y!=y){
   auto &alt=beds[id][1];
   if(alt.key==key&&alt.x==x&&alt.y==y)return alt.z;
@@ -517,6 +519,10 @@ API(triangles) int triangles(){return count/3;}
 V eye,right,up,front;
 float X,Y,Z,h,fov,aspect,T,wet,cloud,viewScale;
 int W,H;bool gpu,flightStream;U seen;
+// A suit at speed is refreshed by distance like a ship, also below the height
+// where flight has its own pass. Otherwise every frame would redraw the ground.
+bool swift(){return flightStream||(gpu&&params[128]&&h>=20&&ab(params[129])>30);}
+float refreshStride(){return swift()?mn(76,mx(1,h*.112f)):1;}
 V sun={-.62f,-.55f,.56f},haze;
 bool surveyView=false,aerial=true,mapLens=false,shipView=false;
 float flightClarity(){return shipView?sm(100,1600,h):0;}
@@ -945,6 +951,11 @@ V exposedEarth(float grain,float depth){
 // Width of the slope that lights a sample. A coarse ring of the ground looks
 // across its own cells, or every small fold in between turns to noise.
 float slopeSpan=4;
+// The spacing of a ring while its corners are painted. Their slopes come from
+// the corners beside them, which the ring surveys anyway.
+float cellSpan=0;
+// The colour of a field, shared by its blades and the ground (sward.h).
+namespace thatch {bool live;V floor(V soil,float x,float y,float z,const Habitat &b,float wet,float weight,float cover,float up,float bank);}
 // Negative local means an unseasoned survey or material query.
 template<bool atlas=false> WaterPaint groundPaint(float x,float y,float z,float canopy,float fineWater,runoff::Sample flow,int *material=nullptr,float local=-1){
  float soil=land(x,y);
@@ -965,9 +976,13 @@ template<bool atlas=false> WaterPaint groundPaint(float x,float y,float z,float 
   gx=(district::height(x+24,y)-district::height(x-24,y))/48;
   gy=(district::height(x,y+24)-district::height(x,y-24))/48;
  }
- if(!atlas&&(commons::which(x,y)>=0||raceway::lane(x,y)||b0.w||sculpt::nearby(x,y)||hollows::near(x,y))){
-  gx=(terrainZ(x+.6f,y)-terrainZ(x-.6f,y))/1.2f;
-  gy=(terrainZ(x,y+.6f)-terrainZ(x,y-.6f))/1.2f;
+ if(!atlas){
+  const bool exact=commons::which(x,y)>=0||raceway::lane(x,y)||sculpt::nearby(x,y)||hollows::near(x,y);
+  if(exact||b0.w){
+   const float e=exact||cellSpan<1?.6f:cellSpan;
+   gx=(terrainZ(x+e,y)-terrainZ(x-e,y))/(2*e);
+   gy=(terrainZ(x,y+e)-terrainZ(x,y-e))/(2*e);
+  }
  }
  // Shade smaller folds within the broad landform. Leave actual
  // foundations, channels and the shared collision surface unchanged.
@@ -1022,6 +1037,7 @@ template<bool atlas=false> WaterPaint groundPaint(float x,float y,float z,float 
  color=mix(color,mix(rgb(0x4b5360),rgb(0xb4a399),a),rock);
  float sand=dryland(x,y)*mix(sm(310,80,z),.98f-.45f*rock,climate);
  color=mix(color,mix(rgb(0xab7654),rgb(0xeaca97),b),sand);
+ float field=(1-sat(trees)*.86f)*(1-rock)*(1-sand)*(1-mx(snow,polar(y)));
  int id=mx(snow,polar(y))>.5f?geology::Snow:sand>.5f?geology::Sand:rock>.5f?geology::Stone:geology::Grass;
  color=mix(color,rgb(0xf1f8ff),mx(snow,polar(y)));
  if(b0.w){
@@ -1031,6 +1047,7 @@ template<bool atlas=false> WaterPaint groundPaint(float x,float y,float z,float 
   float edge=radius+380*(noise(x*.0021f,y*.0021f)-.5f)+135*(b-.5f);
   float blend=mx(sm(1810,670,edge),sm(105,8,stream(b0)));
   color=mix(color,wildTint(b0,z,a,b,1-n.z),b0.w*blend);
+  field=mix(field,b0.kind==1||b0.kind==4||b0.kind==7||b0.kind==9?0:sm(3,10,stream(b0))*sm(.45f,.2f,1-n.z),b0.w*blend);
   if(b0.w*blend>.5f)id=b0.kind==4?geology::Snow:b0.kind==1?geology::Clay:
    b0.kind==7||(b0.kind==9&&stream(b0)<15)?geology::Sand:geology::Grass;
  }
@@ -1043,6 +1060,7 @@ template<bool atlas=false> WaterPaint groundPaint(float x,float y,float z,float 
   color=mix(color,desert,city);
   if(city>.5f)id=n.z<.89f?geology::Stone:geology::Sand;
  }
+ if(thatch::live&&!atlas&&local>=0&&!planet::id)color=thatch::floor(color,x,y,canopyZ,b0,wet,climate,field*(1-city),n.z,mn(network.water,b0.w>.5f?stream(b0):9999));
  if(network.water<110){
   float bank=sm(110,5,network.water)*(.52f+.38f*b)*(1-snow*.7f);
   color=mix(color,mix(rgb(0x426436),rgb(0x97ad50),a),bank);
@@ -1301,7 +1319,7 @@ void groundFace(const Grid &a,const Grid &b,const Grid &c){
 // Paint three fixed cases once and blend them: bare ground, the regional
 // canopy estimate and the measured crowns of the surrounding plots.
 struct Tone{V base,diffuse;};
-struct Sample {int x,y;U rev,flow;float z,until,canopy,season,depth,cover;Surface material;float bed;WaterPaint ground;runoff::Sample water;U excluded;runoff::Bed column;bool regional;float local,declination;U trees,edit;int prints,reclaimed;Tone tone[3];B tones;int pass;};
+struct Sample {int x,y;U rev,flow;float z,until,canopy,season,depth,cover;Surface material;float bed;WaterPaint ground;runoff::Sample water;U excluded;runoff::Bed column;bool regional;float local,declination;U trees,edit;int prints,reclaimed;Tone tone[3];B tones;int pass;bool field;};
 #include "ground.h"
 #include "regolith.h"
 float planet::ground(float x,float y){
@@ -1316,7 +1334,14 @@ float planet::swell(float x,float y){
  regolith::frame(id,i,j);
  return regolith::swell(x-8192*i,y-8192*j);
 }
-Sample samples[11][76][76];
+Sample samples[6][128][128],farSamples[5][76][76];
+// The surveyed corner at one address. A frame draws the first six rings, and
+// a fast camera has them move many cells at once. Keep room for the rows of
+// the ring on screen and of the next one.
+Sample &sampleAt(int level,int i,int j){
+ if(level<6)return samples[level][U(j+64000000)&127][U(i+64000000)&127];
+ return farSamples[level-6][U(j+64000000)%76][U(i+64000000)%76];
+}
 // Water moves on every tick, but its bed is redrawn a band at a time. While
 // a sliced survey is running, a build uses the levels that survey left.
 namespace waterPass {
@@ -1329,7 +1354,7 @@ bool hold(int level,int pass){return live&&!surveying&&pass&&pass>=band[bandOf(l
 Sample& fetch(int level,int i,int j,float step,bool paint){
  if(regolith::active)return regolith::fetch(level,i,j,step,paint);
  watershed::Regional scope(step>=128);
- Sample &v=samples[level][U(j+64000000)%76][U(i+64000000)%76];
+ Sample &v=sampleAt(level,i,j);
  float x=i*step,y=j*step;
  U bedRev=bedCache::at(x,y);
  // A new regional stamp may extend the survey rectangle over a
@@ -1385,6 +1410,9 @@ Sample& fetch(int level,int i,int j,float step,bool paint){
   // An old road gives its ground back in a few visible steps.
   const int reclaimed=highways::size?int(24*ages::overgrown()):0;
   if(v.reclaimed!=reclaimed&&highways::lane(x,y))aged=true;
+  // The ground under grass follows the season like the trees do.
+  if(v.field!=thatch::live||(thatch::live&&v.declination!=climate::declination))aged=true;
+  v.field=thatch::live;
   v.reclaimed=reclaimed;
   if(v.until<0||(!opaque&&(shift||aged))||T+6<v.until){
    if(v.until<0||aged||T+6<v.until)v.tones=0;
@@ -1393,9 +1421,9 @@ Sample& fetch(int level,int i,int j,float step,bool paint){
    for(int k=0;k<3;k++){
     if(share[k]<=0)continue;
     if(!(v.tones&(1<<k))){
-     slopeSpan=mx(4,step*1.5f);
+     slopeSpan=mx(4,step*1.5f);cellSpan=step;
      v.ground=groundPaint(x,y,v.bed,k?1:0,fine,v.water,nullptr,k==2?1:0);
-     slopeSpan=4;
+     slopeSpan=4;cellSpan=0;
      v.tone[k]={v.ground.earth.base,v.ground.earth.diffuse};v.tones|=1<<k;
     }
     base=base+v.tone[k].base*share[k];diffuse=diffuse+v.tone[k].diffuse*share[k];
@@ -1457,21 +1485,30 @@ V unpack(U);
 #include "lighting.h"
 #include "cave-view.h"
 #include "riverbank.h"
+// The point each part of the terrain surrounds: rings 0-2, 3-4 and 5-10. The
+// nearest follow the eye. The others may stay behind it, or wait ahead of it.
+// `slack` is how many cells the next finer centre may lie away from it.
+struct RingEye{double x,y;int slack;};
+RingEye ringEye[3];
+RingEye ringCentre(int level){return ringEye[level<3?0:level<5?1:2];}
+// Even integer centres make each hole coincide with the finer ring.
+int evenCell(double at,float step){return 2*int(__builtin_floor(at/(2*step)));}
 #include "terrain-bands.h"
 #include "ocean-floor.h"
 // One nested grid. A whole ring is drawn at once in the frame, or a few
 // rows at a time when a distant one is prepared before it is needed.
-struct RingPlace{int level,ox,oy;float step,cx,cy,px,py,hole,morph,collapse;Grid (*grid)[73];};
-struct Ring{RingPlace at;V (*lattice)[73];bool (*plain)[73];int from,to,room,left=0,right=72;};
+struct RingPlace{int level,ox,oy;float step,cx,cy,px,py,hole,morph,collapse;Grid (*grid)[73];float ex,ey;};
+// `pause` ends a prepared row early once it has drawn that many corners.
+struct Ring{RingPlace at;V (*lattice)[73];bool (*plain)[73];int from,to,room,left=0,right=73,pause=CAP+groveBudget;};
 void ringNodes(const Ring &r){
- const auto &[level,ox,oy,step,cx,cy,px,py,hole,morph,collapse,grid]=r.at;
- const float apron=flightStream?guard*(1+mx(aspect,viewScale)):0;
- for(int j=r.from-N;j<r.to-N;j++)for(int i=-N;i<=N;i++){
+ const auto &[level,ox,oy,step,cx,cy,px,py,hole,morph,collapse,grid,ex,ey]=r.at;
+ const float apron=swift()?guard*(1+mx(aspect,viewScale)):0;
+ for(int j=r.from-N;j<r.to-N;j++)for(int i=r.left-N;i<mn(r.right,2*N+1)-N;i++){
   float east=cx+i*step,north=cy+j*step;
   if(ab(east-px)<hole&&ab(north-py)<hole)continue;
   int ix=ox+i,iy=oy+j;
   float x=ix*step,y=iy*step,dx=east-terrainEye.x,dy=north-terrainEye.y;
-  float dist=mx(ab(dx),ab(dy))/step;
+  float dist=mx(ab(east-ex),ab(north-ey))/step;
   // Sample at fixed chart addresses. At every shared boundary
   // the fine triangles become subdivisions of the exact parent surface.
   float factor=level==10?0:mx(collapse,sm(morph,N-2,dist));
@@ -1516,7 +1553,7 @@ void ringNodes(const Ring &r){
  }
 }
 void ringShade(const Ring &r){
- const auto &[level,ox,oy,step,cx,cy,px,py,hole,morph,collapse,grid]=r.at;
+ const auto &[level,ox,oy,step,cx,cy,px,py,hole,morph,collapse,grid,ex,ey]=r.at;
  // Distant faces already contain fine material normals. Recover the
  // broad illumination of entire mountain flanks from adjacent samples
  // at this level's scale, never from the view direction or a second DEM.
@@ -1538,13 +1575,15 @@ void ringShade(const Ring &r){
   p.col=p.col*(1+seams*opacity*sm(.003f,.08f,slope)*(.34f*side-.02f));
  }
 }
-void ringFaces(const Ring &r){
- const auto &[level,ox,oy,step,cx,cy,px,py,hole,morph,collapse,grid]=r.at;
- const float apron=flightStream?guard*(1+mx(aspect,viewScale)):0;
+// Returns the column to go on from.
+int ringFaces(const Ring &r){
+ const auto &[level,ox,oy,step,cx,cy,px,py,hole,morph,collapse,grid,ex,ey]=r.at;
+ const float apron=swift()?guard*(1+mx(aspect,viewScale)):0;
  for(int j=r.from;j<mn(r.to,2*N);j++)for(int i=r.left;i<mn(r.right,2*N);i++){
   float x=cx+(i-N+.5f)*step,y=cy+(j-N+.5f)*step;
   r.plain[j][i]=false;
   if(ab(x-px)<hole&&ab(y-py)<hole)continue;
+  if(count>=r.pause)return i;
   Grid &a=grid[j][i],&b=grid[j][i+1],&c=grid[j+1][i],&e=grid[j+1][i+1];
   if(!radialTerrain&&params[145]!=1&&(a.p.z<-5*step-apron||ab(a.p.x)>a.p.z*aspect+step*9+apron||ab(a.p.y)>a.p.z*viewScale+step*9+apron))continue;
   if(regolith::active){groundFace(a,b,e);groundFace(a,e,c);}
@@ -1556,28 +1595,66 @@ void ringFaces(const Ring &r){
    bankMesh::river(a,b,c,e,int(step));
   else{groundFace(a,b,e);groundFace(a,e,c);r.plain[j][i]=true;}
  }
+ return r.right;
 }
 RingPlace ringPlace(int level,float morph,Grid (*grid)[73]){
  const float step=.5f*(1<<level);
  float limit=detailScale*float(170<<level);
  float collapse=level==firstRing&&level<5?sm(limit*.71f,limit,h):0;
- // Even integer centres make each hole coincide with the finer ring.
  // Never add a half-cell to an absolute float. Rounding that midpoint
  // can select an uninitialised vertex inside the excluded rectangle.
- auto even=[](double at,float step){return 2*int(__builtin_floor(at/(2*step)));};
- const double x=double(X)+cameraTail.x,y=double(Y)+cameraTail.y;
- int ox=even(x,step),oy=even(y,step);
+ const auto p=ringCentre(level);
+ int ox=evenCell(p.x,step),oy=evenCell(p.y,step);
  float cx=double(ox)*step-terrainOrigin.x,cy=double(oy)*step-terrainOrigin.y,px=0,py=0,hole=0;
  if(level>firstRing){
-  px=double(even(x,step/2))*(step/2)-terrainOrigin.x;py=double(even(y,step/2))*(step/2)-terrainOrigin.y;
+  const auto q=ringCentre(level-1);
+  px=double(evenCell(q.x,step/2))*(step/2)-terrainOrigin.x;py=double(evenCell(q.y,step/2))*(step/2)-terrainOrigin.y;
   hole=N*step*.5f;
+  // A centre that may move within this ring must meet its own detail.
+  if(terrainBands::split&&(level==3||level==5))morph=mx(morph,N/2+1+p.slack);
  }
- return {level,ox,oy,step,cx,cy,px,py,hole,morph,collapse,grid};
+ return {level,ox,oy,step,cx,cy,px,py,hole,morph,collapse,grid,float(p.x-terrainOrigin.x),float(p.y-terrainOrigin.y)};
 }
 // Even a full lattice keeps fine relief longer at higher detail.
 // Reserve the outer two cells for a complete morph to the parent.
 float ringMorph(){return mx(N-12,N*.5f+2)+5*(detailScale-1);}
+// The ground is refreshed after a set time or distance. A fast camera is then
+// several cells on, so everything made ahead of time is made for that moment.
+namespace terrainPace {
+struct Refresh{double x,y;float time,life,reach;} last;
+void refreshed(float life,float reach){last={double(X)+cameraTail.x,double(Y)+cameraTail.y,T,life,reach};}
+float period(float speed){return speed<1?last.life:mn(last.life,last.reach/speed);}
+// Seconds until the next one.
+float next(float speed){
+ const float gone=root(sq(float(double(X)+cameraTail.x-last.x))+sq(float(double(Y)+cameraTail.y-last.y)));
+ float t=last.life-(T-last.time);
+ if(speed>=1)t=mn(t,(last.reach-gone)/speed);
+ return mx(t,0);
+}
+// The first refresh after a moment.
+float after(float t,float speed){
+ const float first=next(speed),each=mx(.004f,period(speed));
+ return t<=first?first:first+each*__builtin_ceilf(mn((t-first)/each,1e6f));
+}
+}
 #include "terrain-ahead.h"
+// How far a refresh of the ground lets the camera travel in flight.
+float landReach(){return 1.55f*refreshStride();}
+// The finest ring that is worth drawing.
+int finestRing(){
+ int level=0;
+ const float resolution=detailScale*regions::lens(X,Y);
+ while(level<5&&h>=resolution*float(170<<level))level++;
+ // A fast camera crosses the smallest rings in a few frames, or leaves them
+ // behind before they are renewed. Their corners would be most of the work and
+ // hardly be seen.
+ static int passed;
+ if(!swift())return passed=0,level;
+ const float speed=ab(params[129]),travel=mx(mn(landReach(),.85f*speed),.15f*speed);
+ auto left=[&](float far){int l=0;while(l<2&&.375f*N*(1<<l)<far)l++;return l;};
+ passed=mn(mx(passed,left(.8f*travel)),left(travel));
+ return mx(level,passed);
+}
 void terrain(bool streaming=false){
  ++bankMesh::frame;
  landing::anchor();
@@ -1590,9 +1667,7 @@ void terrain(bool streaming=false){
  const float morph=ringMorph();
  // Retire subpixel rings as the camera climbs. Morph the last fine
  // vertices onto their parent before letting the parent fill the centre.
- firstRing=0;
- float resolution=detailScale*regions::lens(X,Y);
- while(firstRing<5&&h>=resolution*float(170<<firstRing))firstRing++;
+ firstRing=finestRing();
  caveView::begin();
  // A whole-metre local origin also keeps the hole comparisons exact
  // at fractional camera positions near the village.
@@ -2326,6 +2401,7 @@ bool grassGround(float x,float y){
   return true;
 }
 #include "wildfire.h"
+namespace thatch {int clumps(float x,float y,float (*out)[4],int room);}
 // Keep a small set of actual rendered grass and flower clumps to accompany
 // nearby tree and shrub sites in the hoe overlay. No second scatter pass.
 namespace woodland {
@@ -2333,6 +2409,7 @@ namespace woodland {
  API(rootSites) float* rootSites(float x,float y,int festive){
   auto data=sites(x,y,festive,8,false);
   int n=int(data[0]);
+  if(thatch::live)tuftCount=thatch::clumps(x,y,tufts,512);
   for(int i=0;i<tuftCount&&n<768;i++){
    auto p=tufts[i];
    if(sq(x-p[0])+sq(y-p[1])>9)continue;
@@ -2343,7 +2420,6 @@ namespace woodland {
   data[0]=n;return data;
  }
 }
-namespace thatch{bool live;} // the graphics card draws the blades (sward.h)
 void flora(){
  if(!shadowPass)woodland::tuftCount=0;
  if(!shadowPass&&interaction::recording)interaction::scene[1].begin();
@@ -2392,6 +2468,7 @@ void flora(){
   }else oval(origin,{1,.74f,.61f},ages::weathered(mix(rgb(0x716e65),rgb(0xa2a191),rand1(id+55)),ages::Stone,id,x,y),5);
  });
  if(planet::barren()||(!params[131]&&mx(ab(X),ab(Y))+30*root(rangeScale)<560&&winterCover(X,Y)>.999f))return;
+ if(thatch::live&&gpu)return; // the graphics card draws the field (sward.h)
  int cx=fl(X*2),cy=fl(Y*2);
  float scale=root(rangeScale);
  // A sparse fringe extends the grass silhouette. Every clump has its
@@ -2453,7 +2530,7 @@ void flora(){
    auto p=woodland::tufts[woodland::tuftCount++];
    p[0]=x;p[1]=y;p[2]=z;p[3]=len;
   }
-  int blades=thatch::live&&gpu&&!shadowPass?0:quick?4:compact?8:10;
+  int blades=quick?4:compact?8:10;
   for(int k=0;k<blades;k++){
    float strand=k<3?1:sm(372,96,fine);
    if(strand<.02f)break;
