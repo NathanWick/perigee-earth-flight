@@ -933,7 +933,7 @@ const alpine=(()=>{
    uniform vec3 depthLens;uniform vec4 lensBox;
    ${titanShader}
    ${typeof metro==='undefined'?'':metro.ground}
-   ${typeof groundDetail==='undefined'?'uniform vec2 detailMix;vec4 detailGround(vec2 ray,float width){return vec4(0.);}':groundDetail.shader}
+   ${typeof groundDetail==='undefined'?'uniform vec2 detailMix;float detailShare(float dist){return 0.;}vec4 detailGround(vec2 ray,float width){return vec4(0.);}':groundDetail.shader}
    uniform vec3 offworld; // another planet, one without air, and its local tone
    ${typeof footprints==='undefined'?'':footprints.shader}
    ${typeof regolith==='undefined'?'':regolith.ground}
@@ -1056,12 +1056,13 @@ const alpine=(()=>{
      float veil=airLayer*.000041*(1.-.75*clarity)*length(delta.xy)*smoothstep(240.,1900.,length(delta.xy))*(1.-smoothstep(180.,3100.,camera.z));
      fog=airLayer<0.?0.:1.-(1.-fog)/(1.+veil);
      vec3 haze=mix(vec3(.7569,.851,.918),vec3(.475,.545,.608),wet);
-     if(detailMix.x>0.){
+     float paged=detailShare(dist);
+     if(paged>0.){
       vec2 ray=vec2(delta.x/chartEast,delta.y);
       vec4 close=detailGround(ray,max(length(dFdx(ray)),length(dFdy(ray))));
       // On bare dust the survey's edge would show as a square from high up.
       if(offworld.y>0.)close*=1.-smoothstep(260.,950.,dist);
-      if(close.a>.002)col=mix(col,mix(close.rgb/close.a,haze,fog),close.a*detailMix.x);
+      if(close.a>.002)col=mix(col,mix(close.rgb/close.a,haze,fog),close.a*paged);
      }
      // Everything below is painted from surveys of the Earth: its cliffs,
      // valleys, rivers and streets. No other planet may wear them.

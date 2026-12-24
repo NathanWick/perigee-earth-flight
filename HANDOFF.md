@@ -994,6 +994,9 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 
 - From about 190 m up, the ground is coloured by overhead pages: 32 by 32 blocks of 1 to 16 m texels baked by `detailRows` in `source/overhead.h` from the close materials, real tree crowns and rooftops. `public/ground-detail.js` keeps them in one wrapped texture array, fills them inside a per-frame time budget and repaints only blocks touched by an edit or moving water. The mesh still supplies height and water. Before this, the ground above 1.2 km switched to generic dark forest sampled at 8 to 32 m vertices.
 - Full detail height in Settings (`perigee.detailHeight`, 500 to 4500 m, 2000 by default, 1000 on phones) sets `detailTop`, where building and tree models stop. It belongs to the computer, not the world file. The software renderer keeps its earlier building range, because its triangle budget is smaller. See `source/test-ground-detail.mjs`.
+- The shader reads all five layers at every height, the sharpest first, so far detail stays when the height changes. Only two or three are painted: `choose` gives the one near a screen pixel, a middle one and always the widest (16 m, out to 8 km). It used to draw just the two being painted, so rivers and forest between 2 and 8 km vanished at about 1,500 m up although they were still in the texture.
+- A layer that is only kept is never repainted. Its blocks are cleared when an edit makes them wrong, or when they were painted in another light or season (`turn`).
+- Below 190 m the close materials take over near the eye, and the pages stay beyond 700 to 1,700 m (`detailShare`). Below 12 m they are off, so walking costs nothing. Their blocks stay in the texture for the next climb.
 
 ## Build 224
 
