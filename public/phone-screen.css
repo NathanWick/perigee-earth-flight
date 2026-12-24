@@ -44,7 +44,7 @@ body.clear-view.tray-open #hud #useItem{visibility:hidden}
 body.clear-view.walking #hud #controlDock{--base:calc(var(--safe-b) + 112px);left:var(--safe-l)}
 body.clear-view #hud #controlDock :is(#exit,#interact) kbd{display:none}
 /* Its words are all about keys. */
-body.clear-view #godView #godGuide{display:none}
+body.clear-view #godView #godGuide{display:none!important}
 /* The dock has a frame only around tools that need one. */
 body.clear-view #hud #controlDock:not(:has(#floodHud:not([hidden]),#toolRack>[id]:not([hidden],#toolHint,#chop,#joinTools,#timberMore,[data-mode=ready]),#joinTools[data-mode=place]:not([hidden]))){border:0;background:none;box-shadow:none;padding:0;overflow:visible}
 body.clear-view #hud #joinTools[data-mode=ready]{display:none!important}
