@@ -71,6 +71,7 @@ API(rock) U* rock(){return stone;}
 float raw(int i,int j){return relief[((j&mask)<<11)+(i&mask)];}
 #include "relief.h"
 #include "craters.h"
+#include "landform.h"
 float cone(float x,float y,float a,float b,float peak,float width){
  return peak*mx(0,1-root(sq(x-a)+sq(y-b))/width);
 }
@@ -83,6 +84,10 @@ API(prepareRows) void prepareRows(int first,int last){
   float x=(i-1024)*4,y=(j-1024)*4;
   float a=cos1(x*TAU/8192),b=cos1(y*TAU/8192);
   float rim=sm(2900,4060,mx(ab(x),ab(y)));
+  if(landform::on){
+   relief[((j+1024)&mask)*DIM+((i+1024)&mask)]=mix(landform::ranges(x,y),215+72*a*b+90*(a+b+1),rim);
+   continue;
+  }
   float patch=0,amp=1,t=1,u=x*.00165f+23,v=y*.00165f+82;
   for(int k=0;k<8;k++){
    float r=1-ab(noise(u,v)*2-1);
@@ -197,6 +202,7 @@ float reliefBias=0,widthBias=0,frostBias=0,valleyBias=0;
 #include "district.h"
 #include "impact-area.h"
 #include "framework.h"
+#include "motorcar.h"
 #include "metro.h"
 #include "fleet.h"
 #include "commons.h"
@@ -224,12 +230,15 @@ float bareRock(float x,float y,bool originalSurvey,district::Layer w){
  float soil=land(x,y);
  float surface=(originalSurvey?geology::atlas(x,y):sample(x,y))+rough*(noise(x*.27f,y*.27f)-.5f)*.18f;
  surface*=sm(72,130,mx(ab(x),ab(y)));
- surface=wildGround(habitat(x,y),surface);
+ surface=landform::on?reserveGround(x,y,surface):wildGround(habitat(x,y),surface);
  float city=district::weight(x,y);
  if(city>0)surface=mix(surface,district::height(x,y),city);
  surface=earthSurface(x,y,surface)*(1+reliefBias);
  if(district::ready&&soil>0){
   w.span*=1+valleyBias;
+  // The city chart has its own survey of these rivers. The coarse one of
+  // the globe disagrees about their level and must not shape the land.
+  if(landform::on)w.span=mix(w.span,mn(w.span,130),city);
   if(w.water<w.span){
    float d=mx(0,w.water),u=d/w.span;
    float bank=sm(0,14,d)*1.6f+mn(d*.035f,21);
@@ -237,7 +246,7 @@ float bareRock(float x,float y,bool originalSurvey,district::Layer w){
    // Keep this in sync with valleyFloor in chart.js.
    float rise=surface-w.level-bank;
    float shoulder=mix(.39f,.98f,sm(24,360,rise));
-   surface=w.level+bank+rise*(rise>0?sm(0,shoulder,u):sm(.68f,1,u));
+   surface=w.level+bank+rise*(rise>0?sm(0,shoulder,u):landform::on?sm(.01f,.9f,u):sm(.68f,1,u));
   }
  }
  // The waterline must be shared by every grid. Short swells live only
@@ -253,6 +262,10 @@ float countryRock(float x,float y,bool originalSurvey=false){
  auto w=district::survey(x,y);
  float z=bareRock(x,y,originalSurvey,w);
  if(originalSurvey||!watershed::eligible(x,y))return z;
+ if(landform::on){
+  if(w.water<=0)return z;
+  return watershed::carve(x,y,z);
+ }
  watershed::overlay(x,y,w);
  if(w.reach<watershed::first)return z;
  float d=mx(0,w.water);
@@ -269,6 +282,16 @@ bool watershed::portal(float x,float y){
 }
 U revision=1;
 #include "highways.h"
+// Which recipe shaped the land. Set once, before prepareRows and before any
+// edit is replayed. See landform.h.
+API(worldLand) int worldLand(int value){
+ if(value>=0&&landform::on!=bool(value)){
+  landform::on=value!=0;
+  watershed::forget();highways::forget();
+  ++revision;
+ }
+ return landform::on;
+}
 API(raceLane) int raceLane(float x,float y){return raceway::lane(x,y);}
 API(racewayEnabled) int racewayEnabled(int value){
  if(value>=0&&raceway::enabled!=bool(value)){
@@ -408,6 +431,40 @@ API(startSurge) int startSurge(int x,int y,int strength,int rate){
  last=revision;stamp=++runoff::epoch;active=true;++runoff::layout;
  return 1;
 }
+// The heat of an explosion on the water around it. Everything within `full`
+// metres boils down to `deep` metres, and none beyond `none`. Returns the m³ that
+// left as steam. Call it after the crater exists.
+API(boilWater) float boilWater(float x,float y,float full,float none,float deep){
+ using namespace runoff;
+ if(planet::id||!(full>=0&&none>full&&none<=20000&&deep>0)||!(ab(x)<30000000)||!(ab(y)<16000000))return 0;
+ if(boil::count==boil::most){
+  int old=0;
+  for(int i=1;i<boil::count;i++)if(boil::sites[i].age>boil::sites[old].age)old=i;
+  boil::sites[old]=boil::sites[--boil::count];
+ }
+ // How much water stands there now, sampled over the disc.
+ double wet=0;int open=0,all=0;
+ constexpr int half=20;
+ const float step=none/half;
+ for(int j=-half;j<=half;j+=4)for(int i=-half;i<=half;i+=4)if(sq(i)+sq(j)<half*half){all++;if(land(x+i*step,y+j*step)<.12f)open++;}
+ // The open sea has more water than any heat can lift. It dips and closes
+ // at once. A river has to run there first.
+ const bool sea=open*3>all;
+ if(sea)deep=mn(deep,25);
+ boil::Site s{x,y,full,none,deep,0,sea?14+.012f*none:60+.05f*mn(none,3000),epoch+1};
+ for(int j=-half;j<=half;j++)for(int i=-half;i<=half;i++){
+  const float d=root(sq(i)+sq(j))*step;
+  if(d>=none)continue;
+  const float u=x+i*step,v=y+j*step,depth=waterDepth(u,v);
+  if(depth<=.01f)continue;
+  wet+=mn(depth,deep)*sm(none,full,d);
+ }
+ const double steam=wet*sq(step)+flood::evaporate(s);
+ boil::sites[boil::count++]=s;boil::bound();
+ ++layout;boil::changed();
+ return steam;
+}
+API(boiling) int boiling(){return runoff::boil::count;}
 #include "passage.h"
 // Sample before the shovel changes the bank. A lake, ocean or a cave
 // under a surface river must not pay out as river gravel.
@@ -1282,7 +1339,7 @@ Sample& fetch(int level,int i,int j,float step,bool paint){
  const bool held=!fresh&&waterPass::hold(level,v.pass);
  if(held)flow=v.flow;
  else v.pass=waterPass::band[waterPass::bandOf(level)].pass;
- if(!held&&(regional||runoff::flood::used||runoff::surge::active||((runoff::tiles||runoff::reach::count)&&v.excluded!=runoff::layout)))
+ if(!held&&(regional||runoff::flood::used||runoff::surge::active||runoff::boil::count||((runoff::tiles||runoff::reach::count)&&v.excluded!=runoff::layout)))
   flow=runoff::stamp(x,y,v.excluded,regional?&v.column:nullptr);
  bool changed=fresh||v.flow!=flow;
  // The water tint saturates at 4.5 m. Still update geometry on every
@@ -2121,6 +2178,7 @@ bool firAt(int i,int j,Fir &p){
 #include "market.h"
 #include "field-station.h"
 #include "camp.h"
+#include "motorcar-view.h"
 #include "portrait.h"
 #include "timber-town.h"
 #include "walk-stands.h"

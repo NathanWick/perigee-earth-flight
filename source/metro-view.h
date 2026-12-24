@@ -1,5 +1,6 @@
 // The city for browsers without WebGL. metro.js draws it everywhere else.
 // Windows become open bands around the player and dark bands farther out.
+namespace motor {void show(V centre,float hz,int pattern,float heading,V paint,float distance);}
 namespace metro {
 void block(const Item &q,V col,float z0,float z1){
  // The eye sees at most three sides of an upright box.
@@ -43,6 +44,7 @@ void draw(const Item &q,float limit){
  space(c,0,1,d);
  V col=rgb(q.tint);
  if(q.flags&Weathered)col=mix(col,rgb(U(q.data[3])),q.data[1]);
+ if(q.shape==Auto){motor::show(c,q.hz,q.pattern,q.data[0],col,d);return;}
  if(q.shape==Oval){oval(c,{q.hx,q.hy,q.hz},col,d<30?7:5);return;}
  if(q.shape==Pillar){rod({q.x,q.y,q.z-q.hz},{q.x,q.y,q.z+q.hz},q.hx,q.hx,col,d<25?8:5,true);return;}
  block(q,col,q.z-q.hz,q.z+q.hz);

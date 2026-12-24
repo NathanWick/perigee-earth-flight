@@ -42,6 +42,7 @@ float remainder;
 namespace river {namespace lake{void clear();float surface(float,float);} extern int halo;void init(int);}
 namespace reach{void reset();}
 #include "surge.h"
+#include "boil.h"
 namespace passage{extern bool relaxed;extern int frame;
  void reset();void refresh();void settle();int tick();int work();
  bool snapshot();void restore();
@@ -68,7 +69,7 @@ int footprint(int x,int y,bool add=false){
 }
 API(flowLimited) int hydraulicLimit(){return limited;}
 void reset(){
- surge::active=false;passage::reset();reach::reset();river::lake::clear();
+ surge::active=false;boil::stop();passage::reset();reach::reset();river::lake::clear();
  river::halo=0;limited=false;
  if(recorded)memset(buckets,0,sizeof buckets);
  recorded=0;
@@ -523,6 +524,8 @@ int runFlow(float seconds,bool localOnly){
  if(localOnly||!flood::awake||(paused&Floods))flood::ageSoil(mn(.35f,seconds));
  const bool waves=surge::active&&!(paused&Waves);
  if(waves&&seconds>0){cost::Timer timer(Waves);surge::tick(mn(.35f,seconds));}
+ const bool steaming=boil::count&&!(paused&Waves);
+ if(steaming&&seconds>0){cost::Timer timer(Waves);boil::tick(mn(.35f,seconds));}
  if(!localOnly){
   if(!(paused&Regions)){cost::Timer timer(Regions);regional::step(mn(.35f,mx(0,seconds)));}
   if(!(paused&Rivers)){cost::Timer timer(Rivers);reach::step(mn(.35f,mx(0,seconds)));}
@@ -541,7 +544,7 @@ int runFlow(float seconds,bool localOnly){
  auto tunnels=[](){return !(paused&Passages)&&passage::work();};
  auto active=[&](){return surface()||spread()||tunnels();};
  if(!flood::awake)flood::owed=0;
- if(!active()){if(!paused)remainder=0;return localOnly?int(waves&&surge::active):regions::active;}
+ if(!active()){if(!paused)remainder=0;return localOnly?int((waves&&surge::active)||(steaming&&boil::count)):regions::active;}
  remainder+=mn(.35f,mx(0,seconds));
  constexpr float dt=flowDt;
  // One tenth of a second in float falls just shy of three ticks.
@@ -637,7 +640,7 @@ int runFlow(float seconds,bool localOnly){
   if(!flood::busy())flood::paid(dt);
  }
  if(!active()&&!paused)remainder=0;
- if(localOnly)return int(active()||(waves&&surge::active));
+ if(localOnly)return int(active()||(waves&&surge::active)||(steaming&&boil::count));
  return movingCount+passage::work()+regions::active;
 }
 API(flowStep) int flowStep(float seconds){return runFlow(seconds,false);}
@@ -685,6 +688,7 @@ U stamp(float x,float y,U &excluded,Bed *bed=nullptr){
  U basin=basinStamp(x,y,bed);
  if(precipitation::rivers.at(x,y)>0)basin^=precipitation::stamp;
  if(surge::near(x,y))basin^=surge::stamp;
+ if(boil::count)basin^=boil::mark(x,y);
  if(!flood::used){
   if(excluded==layout)return basin;
   if(!reach::count&&!gridArea.overlaps(x,y,0)&&!river::lake::bounds.overlaps(x,y,0)){
@@ -909,6 +913,16 @@ Sample columnSample(float x,float y,Bed *bed=nullptr,bool *poured=nullptr){
    d*=sm(.01f,.09f,d);
   }
   a.depth+=d;a.lift+=d;
+ }
+ if(!busy&&boil::count&&boil::extent.overlaps(x,y,0)&&!planet::id){
+  if(a.depth<0){
+   float soil=land(x,y);
+   a.depth=modified(fl(x),fl(y))?0:basinDepth(x,y,bankMeter(x,y,soil),soil<.12f);
+  }
+  if(a.depth>0){
+   float d=boil::loss(x,y,a.depth);
+   a.depth-=d;a.lift-=d;
+  }
  }
  if(!flood::used||busy)return a;
  int i=fl(x),j=fl(y);
