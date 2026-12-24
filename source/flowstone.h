@@ -66,14 +66,14 @@ API(caveDrips) int dripCount(){return drops;}
 // Where the four cells differ, `bank` draws the water in under the rock beside
 // it, `rim` lets a shallow sheet run out on dry floor, and `lean` points the
 // way that water falls from here.
-struct WaterCorner{U frame;float z,depth;bool common,rim;unsigned char mask;V bank,lean;float lip;};
+struct WaterCorner{U frame;int x,y;float z,depth;bool common,rim;unsigned char mask;V bank,lean;float lip;};
 WaterCorner surface[128*128];
 U surfaceFrame;
 constexpr float feather=.35f;
 WaterCorner surfaceAt(int x,int y,float level,float depth){
  namespace flow=runoff::passage;
  auto &c=surface[(x&127)+128*(y&127)];
- if(c.frame!=surfaceFrame){
+ if(c.frame!=surfaceFrame||c.x!=x||c.y!=y){
   float lo=1e7f,hi=-1e7f,bed=-1e7f,roof=1e7f;
   double sum=0,volume=0;int wet=0;unsigned char mask=0;
   float top[4]={dry,dry,dry,dry};
@@ -85,7 +85,7 @@ WaterCorner surfaceAt(int x,int y,float level,float depth){
    lo=mn(lo,w);hi=mx(hi,w);bed=mx(bed,b.n.bed);roof=mn(roof,b.roof);
    sum+=w;volume+=w-b.n.bed;wet++;mask|=1<<q;top[q]=mx(top[q],w);
   });
-  c={surfaceFrame,0,0,wet>1&&lo>bed&&hi<roof&&hi-lo<.65f};
+  c={surfaceFrame,x,y,0,0,wet>1&&lo>bed&&hi<roof&&hi-lo<.65f};
   if(c.common){c.z=float(sum/wet);c.depth=float(volume/wet);}
   // Cells that spill over the same edge meet at one height as well.
   for(int q=0;q<4;q++)if(top[q]>hi-.65f){lip+=top[q];falls++;}
@@ -146,12 +146,14 @@ void channels(){
  for(int i=0;i<flow::size&&count<vertexLimit-5000;i++){
   auto &a=flow::layer[i];auto &n=a.n;
   float z=flow::top(a);
-  if((a.external&&a.extra<.005f)||flow::untouched(a)||z-n.bed<.005f||z<Z-60||n.bed>Z+60)continue;
+  if((a.external&&a.extra<.005f)||flow::untouched(a)||z-n.bed<.005f||z<Z-90||n.bed>Z+90)continue;
   // An absolute float x+1 could equal x or x+2, leaving a two-metre
   // gap every four metres. Project shared corners exactly as for lake().
   V centre=gridOffset(a.x,a.y)+V{.5f,.5f,0};
   float depth=z-n.bed;
-  if(ab(centre.x)>60||ab(centre.y)>60)continue;
+  // Under a roof it is seen as far as the rock around it.
+  const float far=a.roof<sky?200:60;
+  if(ab(centre.x)>far||ab(centre.y)>far)continue;
   // A player in the receiving pool may see only the middle of a fall.
   // Include all visible openings in the bounds before frustum culling.
   float bottom=n.bed;
@@ -176,7 +178,7 @@ void channels(){
    });
   }
   if(!visibleCam(gridCam(centre,.5f*(z+bottom)),1.4f+.5f*(z-bottom)))continue;
-  float mist=a.roof<sky?sm(42,59,root(dot(centre,centre))):0;
+  float mist=a.roof<sky?farDark(root(dot(centre,centre))):0;
   U tag=U(210+dir)<<24;
   V p[4],col[4],at[4];U tint[4];WaterCorner c[4];
   // A film shows the wet stone under it.
@@ -298,20 +300,23 @@ struct LakeVertex {V p;U tint;float shore;};
 struct Corner {U frame;int x,y;LakeVertex vertex;};
 Corner corners[128*128];
 U stamp;
-LakeVertex lake(int x,int y){
- auto &v=corners[(x&127)+128*(y&127)];
- if(v.frame==stamp&&v.x==x&&v.y==y)return v.vertex;
- v.frame=stamp;v.x=x;v.y=y;
+V lakeTone(int x,int y,float &level,float &stream,float &shore){
  auto s=hollows::site(x,y);
  auto &r=hollows::survey(s);
  auto g=hollows::gallery(r,s.x);
  float d=sat(g.shore*.35f),source=g.light;
  V shallow={46,138,125},deep={4,52,68};
  V col=mix(shallow,deep,d)*(.39f+.88f*source+.15f*noise(.28f*x,.25f*y));
- col=col+V{30,80,83}*(source*source);
- V offset=gridOffset(x,y);
- col=mix(col,rgb(caveDark),sm(42,59,root(dot(offset,offset))));
- return v.vertex={gridCam(offset,g.water),U(210+4*g.stream+.5f)<<24|(pack(col)&0xffffff),g.shore};
+ level=g.water;stream=g.stream;shore=g.shore;
+ return col+V{30,80,83}*(source*source);
+}
+LakeVertex lake(int x,int y){
+ auto &v=corners[(x&127)+128*(y&127)];
+ if(v.frame==stamp&&v.x==x&&v.y==y)return v.vertex;
+ v.frame=stamp;v.x=x;v.y=y;
+ float level,stream,shore;V col=lakeTone(x,y,level,stream,shore),offset=gridOffset(x,y);
+ col=mix(col,rgb(caveDark),farDark(root(dot(offset,offset))));
+ return v.vertex={gridCam(offset,level),U(210+4*stream+.5f)<<24|(pack(col)&0xffffff),shore};
 }
 U lakeTint(int x,int y){return lake(x,y).tint;}
 // Cut the surface along the shore itself, a little way under the bank. Whole
@@ -357,16 +362,26 @@ void cobbles(int x,int y,const Column &c,U id){
   return;
  }
 }
+// The resident shell of a cave turns through a full circle without a refresh.
+// Its furthest parts lie beyond the guard band that tri() tests against.
+void shell(V a,V b,V c,U x,U y,U z){if(guard>=130)emit(a,b,c,x,y,z);else tri(a,b,c,x,y,z);}
 // Fluted, tapered spires. Stalactites root into the actual limestone roof
 // and reserve headroom. Low drip deposits grow towards them from the bed.
+V spireTone(U id,float t,float facing,float skylight,float vary,bool lava){
+ V stone=lava?mix(rgb(0x524044),rgb(0xc37244),rand1(id+3)):mix(rgb(0x887764),rgb(0xe1d0ab),rand1(id+3));
+ V col=stone*((.15f+.26f*facing+skylight*.68f)*vary*(.87f+.27f*t));
+ col=col+V{7,21,30}*((.4f+.6f*t)*facing);
+ return lava?col+V{37,8,2}*sat(.22f+.56f*t):col;
+}
 void spire(V base,float height,float radius,U id,float skylight,bool lava){
- float dist=root(sq(base.x)+sq(base.y)+sq(base.z-Z+height*.5f));
+ const V middle=gridCam(base,base.z+.42f*height);
+ float dist=root(dot(middle,middle));
+ // Past 58 m the coarser cave draws them (cave-depths.h).
  if(dist>58||!visibleCam(gridCam(base,base.z+.5f*height),ab(height)*.57f+radius))return;
- float fade=sm(58,42,dist);
+ float fade=1-farDark(dist);
  int n=dist<14?10:dist<27?7:5;
  int bands=dist<20?6:4;
  float phase=rand1(id)*TAU;
- V stone=lava?mix(rgb(0x524044),rgb(0xc37244),rand1(id+3)):mix(rgb(0x887764),rgb(0xe1d0ab),rand1(id+3));
  V ring[2][10];U tint[2][10];
  float lean=radius*(rand1(id+22)-.5f)*.67f;
  for(int j=0;j<=bands;j++){
@@ -379,32 +394,32 @@ void spire(V base,float height,float radius,U id,float skylight,bool lava){
    V p=base+V{ca*rad*flute+lean*t,sa*rad*flute+lean*sin1(t*3),height*t};
    V normal=norm({ca,sa,(height>0?1.f:-1.f)*(.18f+.6f*sq(1-t))});
    float facing=sat(.42f-.36f*ca+.22f*sa+.24f*normal.z);
-   V col=stone*((.15f+.26f*facing+skylight*.68f)*(.77f+.5f*rand1(id+i+20))*(.87f+.27f*t));
-   col=col+V{7,21,30}*((.4f+.6f*t)*facing);
-   if(lava)col=col+V{37,8,2}*sat(.22f+.56f*t);
+   V col=spireTone(id,t,facing,skylight,.77f+.5f*rand1(id+i+20),lava);
    ring[now][i]=gridCam(p,p.z);
-   tint[now][i]=(pack(mix(lava?rgb(0x0b101b):rgb(0x162431),col,.27f+.73f*fade))&0xffffff)|0xd8000000;
+   tint[now][i]=(pack(mix(rgb(caveDark),col,fade))&0xffffff)|0xd8000000;
   }
   if(!j)continue;
   for(int i=0;i<n;i++){
    int k=(i+1)%n;
-   tri(ring[last][i],ring[last][k],ring[now][i],tint[last][i],tint[last][k],tint[now][i]);
-   tri(ring[now][i],ring[last][k],ring[now][k],tint[now][i],tint[last][k],tint[now][k]);
+   shell(ring[last][i],ring[last][k],ring[now][i],tint[last][i],tint[last][k],tint[now][i]);
+   shell(ring[now][i],ring[last][k],ring[now][k],tint[now][i],tint[last][k],tint[now][k]);
   }
  }
 }
-void deposits(int x,int y,const Column &c,U id,float bed){
+// `get` reads a metre column and `spire` takes each point, in metres from
+// the corner of this one.
+template<class G,class F> void deposits(int x,int y,const Column &c,U id,float bed,G get,F spire,bool live=false){
  if(c.breach||cut(x,y)||modified(x,y))return;
  float roof=-1e6f,lo=0;
  for(int k=0;k<c.n-1;k++)if(ab(c.air[k].lo-bed)<9){
   roof=c.air[k].hi;lo=c.air[k].lo;
  }
- if(roof-lo<3.7f||ab(roof-Z)>43||c.skin-roof<1.4f)return;
+ if(roof-lo<3.7f||c.skin-roof<1.4f)return;
  // Link each cluster to the highest adjacent roof sample, even where
  // relaxation softened the boundary between two different roof heights.
  float rootZ=roof;
  for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
-  const auto &column=load(x+i,y+j);
+  const auto &column=get(x+i,y+j);
   if(column.breach)return;
   for(int q=0;q<column.n-1;q++){
    auto span=column.air[q];
@@ -420,9 +435,9 @@ void deposits(int x,int y,const Column &c,U id,float bed){
   float dx=k?.75f*(rand1(code+26)-.5f):0,dy=k?.83f*(rand1(code+49)-.5f):0;
   float height=size*(k?.26f+.66f*rand1(code+2):1);
   float width=mn(.92f,.065f+height*(.067f+.092f*rand1(code+33)));
-  V centre=gridOffset(x,y)+V{.5f+dx,.5f+dy,0};
+  V centre={.5f+dx,.5f+dy,0};
   spire(centre+V{0,0,rootZ},roof-height-rootZ,width*1.34f,code,c.light,c.lava);
-  if(!k&&!c.lava&&rand1(code+46)<.39f&&drops<128){
+  if(live&&!k&&!c.lava&&rand1(code+46)<.39f&&drops<128){
    float lean=width*1.34f*(rand1(code+22)-.5f)*.67f;
    float stop=c.water>0?mx(lo,c.line):lo;
    points[drops++]={x,y,{.5f+dx+lean,.5f+dy+lean*sin1(3),roof-height},

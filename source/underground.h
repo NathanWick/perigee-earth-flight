@@ -149,22 +149,27 @@ void nodule(V at,V out,float r,int kind,U seed,bool close){
  }
  axisX=oldX;axisY=oldY;axisZ=oldZ;
 }
-void ore(float x,float y,float z,U id,float dx=0,float dy=0){
+void ore(float x,float y,float z,U id,float dx=0,float dy=0,float full=39,float gone0=60){
  int a=fl(x),b=fl(y);if(total>=256||spent(a,b,id))return;
  int kind=hash(id)%3,gone=sites?mineralAt(a,b).gone:0;
  int n=ores(id),left=0;
  for(int k=0;k<n;k++)left+=!(gone>>k&1);
  float bulk=lodeScale(id);
- float *part=parts+total*maxOres*4;
- for(int k=0;k<maxOres*4;k++)part[k]=0;
- lodeSize[total]=bulk;
- tips[total]=left;seats[total]=n;
- list[total++]={a,b,kind,z};
  float d=root(sq(x-X)+sq(y-Y));
+ // Tools look through the list. Further off an ore is only a picture.
+ static float unlisted[maxOres*4];
+ const bool within=d<60;
+ float *part=within?parts+total*maxOres*4:unlisted;
+ for(int k=0;k<maxOres*4;k++)part[k]=0;
+ if(within){
+  lodeSize[total]=bulk;
+  tips[total]=left;seats[total]=n;
+  list[total++]={a,b,kind,z};
+ }
  bool shown=visible({a+.5f,b+.5f,z},1.65f*bulk);
  if(!shown&&d>12)return;
  LocalRig rig;
- space({a+.5f,b+.5f,z},rand1(id)*TAU,bulk*sm(60,39,d),d);
+ space({a+.5f,b+.5f,z},rand1(id)*TAU,bulk*sm(gone0,full,d),d);
  // Match the half-metre centre used by the mining reticle.
  origin.x=(a-int(X))+.5f-(X-int(X));
  origin.y=(b-int(Y))+.5f-(Y-int(Y));
@@ -316,6 +321,25 @@ template<class F> bool lodes(double x,double y,float w,F see){
  }
  return false;
 }
+// The foot of both walls, every two metres along a gallery. It is geology and
+// never changes, so it is worked out once for the cave the eye is in.
+struct Foot {float m,n,r,w,z,zz;unsigned char shut;bool known;};
+Foot feet[int(length)/2+1][2];Site feetOf;
+const Foot& footAt(const Site &p,int j,int k){
+ if(feetOf.id!=p.id||feetOf.i!=p.i||feetOf.j!=p.j){memset(feet,0,sizeof feet);feetOf=p;}
+ auto &q=feet[j/2][k];
+ if(q.known)return q;
+ q.known=true;
+ const float split=offset(j,p.id),next=offset(j+2,p.id);
+ q.m=axis(j,p)+(k?split:0);q.n=axis(j+2,p)+(k?next:0);
+ q.r=width(j,p.id);q.w=width(j+2,p.id);q.z=floor(j,p,k);q.zz=floor(j+2,p,k);
+ for(int side=-1;side<=1;side+=2){
+  Site s=p;s.x=q.m+side*(q.r-.63f+1.9f);s.y=j;
+  // Where both galleries are one, and at the mouth of a side chamber.
+  if((separation(j)<.01f&&ab(split)<2*q.r&&(side==1)==((split>=0)!=bool(k)))||!k&&wing(s))q.shut|=side>0?2:1;
+ }
+ return q;
+}
 void draw(){
  total=0;if(h>140||(!params[128]&&!near(X,Y)))return;
  float t=impact[3];
@@ -333,27 +357,35 @@ void draw(){
  Site p=site(X,Y);float x0=X-p.x,y0=Y-p.y;
  bool cave=zone(p)&&land(X,Y)>.92f;
  if(cave){
-  int first=mx(0,fl((p.y-52)/2)*2),end=mn(length,p.y+52);
+  // Seen as far as the rock behind them. They shrink to nothing at the end of
+  // that, so none of them pops into view.
+  const float far=gpu&&params[128]&&strata::depths::now().valid?190:52;
+  int first=mx(0,fl((p.y-far)/2)*2),end=mn(length,p.y+far);
   for(int j=first;j<end;j+=2)for(int k=0;k<2;k++){
-    float m=axis(j,p)+(k?offset(j,p.id):0),n=axis(j+2,p)+(k?offset(j+2,p.id):0);
-    float r=width(j,p.id),w=width(j+2,p.id),z=floor(j,p,k),zz=floor(j+2,p,k);
-    if(ab(p.x-m)>54||ab(Z-z)>62)continue;
+    const Foot &foot=footAt(p,j,k);
+    float m=foot.m,n=foot.n,r=foot.r,w=foot.w,z=foot.z,zz=foot.zz;
+    if(ab(p.x-m)>far+2||ab(Z-z)>mx(62,far*.6f))continue;
+    const float away=root(sq(p.x-m)+sq(p.y-j)+sq(Z-z)),bulk=far>60?sm(188,130,away):1;
     for(int side=-1;side<=1;side+=2){
-     if(separation(j)<.01f&&ab(offset(j,p.id))<2*r&&((side==1)==((offset(j,p.id)>=0)!=bool(k))))continue;
+     if(foot.shut&(side>0?2:1))continue;
+     // Only the larger stones are still two pixels wide a long way off.
+     const U id=p.id+17*j+side;
+     const float size=(.18f+.61f*rand1(id+14))*bulk;
+     if(!p.lava&&size<.004f*away)continue;
      V a={x0+m+side*(r-.63f),y0+j,z},b={x0+n+side*(w-.63f),y0+j+2,zz};
      // A missing bank is a junction. Keep passage mouths clear.
-     if(strata::cut(a.x,a.y)||strata::cut(b.x,b.y)||(!k&&wing(site(a.x+side*1.9f,a.y))))continue;
+     if(strata::cut(a.x,a.y)||strata::cut(b.x,b.y))continue;
      if(visible(a,3)){
-      U id=p.id+17*j+side;
       LocalRig rig;
       space(a,rand1(id)*TAU,1,0);
       V bank={(x0-X)+m+side*(r-.63f),(y0-Y)+j,z};
       V endBank={(x0-X)+n+side*(w-.63f),(y0-Y)+j+2,zz};
-      V col=mix(rgb(p.lava?0x644338:0x596677),rgb(0x090b13),sm(7,39,ab(j-p.y)));
-      float size=.18f+.61f*rand1(id+14);
-      oval(bank,{size,size*.87f,size*.94f},col*.72f,8);
-      for(int chip=0;chip<5;chip++){
-       float s=.047f+.14f*rand1(id+chip);
+      V col=mix(rgb(p.lava?0x644338:0x596677),rgb(0x090b13),far>60?.3f*sm(7,39,away)+.7f*strata::depths::dark(away):sm(7,39,ab(j-p.y)));
+      if(size>.004f*away)oval(bank,{size,size*.87f,size*.94f},col*.72f,away<40?8:away<80?6:4);
+      // Chips are gone before they are two pixels wide.
+      const float chips=far>60?sm(66,40,away):1;
+      if(chips>.01f)for(int chip=0;chip<5;chip++){
+       float s=(.047f+.14f*rand1(id+chip))*chips;
        V q=mix(bank,endBank,chip*.2f)-V{side*(size+rand1(id+chip)*1.37f),0,-.24f*s};
        oval(q,{s,s*.81f,s*.79f},col*(.44f+.42f*rand1(id+chip+10)),6);
       }
@@ -373,7 +405,7 @@ void draw(){
      }
     }
     Pocket o;
-    if(j%24==0&&ab(p.y-j)<44&&wallPocket(p,x0,y0,j,k,o))ore(o.x,o.y,o.z,o.id,o.slope);
+    if(j%24==0&&ab(p.y-j)<(far>60?far:44)&&wallPocket(p,x0,y0,j,k,o))ore(o.x,o.y,o.z,o.id,o.slope,0,far>60?130:39,far>60?188:60);
    }
  }
  if(!params[128])return;

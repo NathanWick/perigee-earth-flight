@@ -1255,7 +1255,7 @@ const alpine=(()=>{
        float detail=.49*grit.g+.35*grain.r+.24*grain.b;
        // Rock that a dig or a crater laid open to the sky keeps its own
        // relief. Only the lip hands over to the hillside's material.
-       float w=(1.-lip)*(1.-smoothstep(28.,59.,dist));
+       float w=(1.-lip)*(1.-.6*smoothstep(28.,120.,dist))*(1.-smoothstep(150.,270.,dist));
        col*=clamp(1.+w*(layer+.50*ridges.r+detail),.52,1.48);
        // Mineral seams follow the same folded rock across floor and wall.
        vec3 rockNormal=cross(dFdx(delta),dFdy(delta));
@@ -1295,9 +1295,12 @@ const alpine=(()=>{
        col+=vec3(.30,.449,.52)*beam*(.69+.68*shafts);
        if(spring)col+=vec3(.27,.47,.57)*caveLight.w*(1.-smoothstep(0.,7.,distance(caveLight.xy,delta.xy)));
       }
-      // Fade reflected light with the cave mist too. Otherwise the
-      // highlights expose the square edge of the resident water patch.
-      if(spring)col=mix(col,vec3(.039,.043,.051),smoothstep(43.,59.,length(delta.xy)));
+      // Fade reflected light with the dark of the cave too. The same curve
+      // as depths::dark in source/cave-depths.h.
+      if(spring){
+       float away=max(0.,length(delta)-18.)/110.;
+       col=mix(col,vec3(.039,.043,.051),max(1.-1./(1.+away*away),smoothstep(180.,270.,length(delta))));
+      }
       vec3 n=cross(dFdx(delta),dFdy(delta));
       float slope=dot(n,vec3(sunSlope,1.));
       if(abs(slope)>1.e-12)lean=-n.xy/slope;
