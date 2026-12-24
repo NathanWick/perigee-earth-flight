@@ -2776,7 +2776,41 @@ const alpine=(()=>{
   const hold=(s.scramble||s.lower)&&!hop?grips(p,third):null
   const boots=hold?hold.boots:grounded?footwork(p,third,speed,facing):null
   const turn=hold?hold.turn:facing==null?0:facing-p.yaw
-  return {hop,speed,fly,cruise,pitch:p.pitch,off,sitting:p.sitting,useReach:p.useReach,useHand:p.useHand,boots,hold,turn,crouch:(p.crouch||0)/crouchDrop}
+  const rise=chase&&third?steady(p,hold?null:boots,speed):0
+  return {rise,hop,speed,fly,cruise,pitch:p.pitch,off,sitting:p.sitting,useReach:p.useReach,useHand:p.useHand,boots,hold,turn,crouch:(p.crouch||0)/crouchDrop}
+ }
+ // Hold the lens and the hips to the even line over a flight of steps.
+ // Changing from one pair of steps to the next moves that line a little, so
+ // the difference is measured on the spot and fades out.
+ let lensGap,hipGap,arm,lift,onSteps=null,onFloor=0,steadied=-9,lensRise=0,hipDrop=0,stance=0,steadyAt=[0,0]
+ function steady(p,pose,speed){
+  lensGap??=gapFader(9);hipGap??=gapFader(16)
+  const now=performance.now()/1000,dt=now-steadied,[x,y]=local(p),floor=height(p),eye=floor+p.h
+  const stand=1.72-(p.crouch||0),raw=pose?.[3]||0
+  const line=(t,floor)=>{
+   if(!t)return [eye,eye+raw]
+   const l=stairLine(t,x,y,speed,floor)
+   return [l.eye+stand,l.hips+stand]
+  }
+  const fresh=!(dt>=0&&dt<.3)||Math.hypot(x-steadyAt[0],y-steadyAt[1])>4
+  if(fresh){lensGap.clear();hipGap.clear();onSteps=p.tread}
+  const to=line(p.tread,floor)
+  if(p.tread!==onSteps){
+   const from=line(onSteps,onFloor)
+   lensGap.shift(from[0]-to[0]);hipGap.shift(from[1]-to[1])
+   onSteps=p.tread
+  }
+  onFloor=floor
+  if(fresh||dt>.0005){
+   lensRise=to[0]+lensGap.step(Math.max(0,Math.min(.3,dt||0)))-eye
+   hipDrop=to[1]+hipGap.step(Math.max(0,Math.min(.3,dt||0)))-eye
+   // A boot that finds a higher spot lifts the hips over a few frames.
+   stance=fresh?hipDrop-lensRise:mix(stance,hipDrop-lensRise,1-Math.exp(-dt*22))
+   steadied=now;steadyAt=[x,y]
+  }
+  // A leg can bend as far as it likes but never stretch.
+  if(pose)pose[3]=Math.min(stance+lensRise,raw+.05)
+  return lensRise
  }
  // Planted hands and boots, turned from the direction of the climb into the
  // axes the rig uses. They stay put in the world as the lens moves past.
@@ -3069,7 +3103,7 @@ const alpine=(()=>{
   if(renderer&&slowSurface(now,!document.hidden&&!!p.walk&&!p.mirror&&typeof started!=='undefined'&&started&&!paused&&!panel,earthBoot.state.surface==='auto'||!!globalThis.enhanced?.on)){
    // The enhanced look goes first. Only a card that is slow without it is given up.
    if(globalThis.enhanced?.on){
-    globalThis.rainTrial?.cancel();enhanced.set('off');sampleAt=0
+    globalThis.rainTrial?.cancel();enhanced.drop(now);sampleAt=0
     notify('Enhanced look turned off · This computer is too slow for it')
    }else{
    fallback()
@@ -3103,7 +3137,9 @@ const alpine=(()=>{
   config[144]=earthBoot.state.level
   // High keeps every setting exactly as chosen.
   const graphics=earthBoot.state.graphics
-  graphics?.frame(now,level!==1&&p.walk&&!document.hidden&&typeof started!=='undefined'&&started&&!paused&&!globalThis.rainTrial?.testing,paced,paced<=.735)
+  const changed=globalThis.enhanced?.frame(now,p.walk&&!p.mirror&&!document.hidden&&typeof started!=='undefined'&&started&&!paused&&!globalThis.rainTrial?.testing,paced===1&&!graphics?.tier,!!renderer&&!mobile&&level!==2)
+  if(changed)notify(changed==='on'?'Enhanced look on · Your computer can handle it · Settings, Graphics':'Enhanced look off · Your computer runs smoother without it')
+  graphics?.frame(now,!globalThis.enhanced?.judging&&level!==1&&p.walk&&!document.hidden&&typeof started!=='undefined'&&started&&!paused&&!globalThis.rainTrial?.testing,paced,paced<=.735)
   const reach=(name,normal)=>{
    const value=earthBoot.state[name]||normal
    return graphics&&level!==1?graphics.scale(name,value):value
@@ -3233,28 +3269,61 @@ const alpine=(()=>{
   if(m.playerPose){
    const pose=pilotPose(p)
    if(pose){
-    const off=p.workLean||pose.off
+    const off=p.workLean||pose.off,rise=p.workLean?0:pose.rise||0
     let t=0
     if(off){
      const samples=pose.rover&&!s.third?1:Math.max(24,Math.ceil(Math.hypot(...off)*5))
-     for(let j=1;j<=samples;j++){
-      const k=j/samples,a=x+k*off[0],b=y+k*off[1],z=config[21]+p.h+k*off[2]
+     // Room between the lens and the ground at one point of the arm. None
+     // where something is in the way.
+     const room=(k,raise)=>{
+      const a=x+k*off[0],b=y+k*off[1],z=config[21]+p.h+rise+k*(off[2]+raise)
       // The outdoor water mesh uses the waterline as terrain height.
       // Sweep the chase camera against its submerged bed instead.
-      if(s.rover?.sub){
-       if(z<m.oceanFloor(a,b)+.18||m.oceanStructure?.(a,b,z,.16))break
-       t=k;continue
-      }
+      if(s.rover?.sub)return z<m.oceanFloor(a,b)+.18||m.oceanStructure?.(a,b,z,.16)?0:9
       const depth=(p.swim||s.rover?.wet)&&!underground(p,a,b)&&!m.modified(Math.floor(a),Math.floor(b))?m.waterDepth(a,b):0
-      if(depth>0){
-       if(z<m.terrainLevel(a,b)-depth+.18)break
-      }else if(m.solidAt(Math.floor(a),Math.floor(b),Math.floor(z))||m.footing(a,b,z)>z-.18||m.ceiling(a,b,z-.17)<z+.18)break
-      t=k
+      if(depth>0)return z<m.terrainLevel(a,b)-depth+.18?0:9
+      if(m.solidAt(Math.floor(a),Math.floor(b),Math.floor(z))||m.ceiling(a,b,z-.17)<z+.18)return 0
+      const over=z-m.footing(a,b,z)
+      return over<.18?0:over
+     }
+     const sweep=raise=>{
+      let t=1,free=0
+      for(let j=1;j<=samples&&free<t;j++){
+       const k=j/samples,gap=room(k,raise)
+       if(!gap){
+        let far=k
+        for(let i=0;i<3;i++){const mid=(free+far)/2;if(room(mid,raise))free=mid;else far=mid}
+        return Math.min(t,free)
+       }
+       // Shorten the arm bit by bit as the ground comes up to it, so that the
+       // edge of a step does not cut the picture when it reaches the lens.
+       if(gap<.3)t=Math.min(t,mix(k,1,smooth(.18,.3,gap)))
+       free=k
+      }
+      return t
+     }
+     const now=performance.now()/1000,mode=pose.rover?'drive':pose.hop?'hop':s.riding?'ride':'foot',eased=s.third&&!p.workLean
+     arm??=cameraArm();lift??=cameraArm(3,8)
+     t=sweep(0)
+     // Going down a stair or a bank, look over the ground behind the walker
+     // rather than close in on the helmet.
+     if(eased&&mode==='foot'){
+      let best=t,want=0
+      for(const raise of [.45,.9]){
+       if(best>.9)break
+       const far=sweep(raise)
+       if(far>best+.08){best=far;want=raise}
+      }
+      const raise=lift(want,now,mode)
+      if(raise>.005){off[2]+=raise;t=sweep(0)}
      }
      if(pose.rover&&s.third&&!s.rover.sub&&typeof buggy!=='undefined')t=buggy.sight(x,y,config[21]+p.h,off,t)
      else if(s.third&&!pose.rover&&!s.rover&&typeof things!=='undefined')t=things.outlook([x,y,config[21]+p.h],off,t)
+     if(eased)t=arm(t,now,mode)
      if(t>.24){
-      const [dx,dy,dz]=p.shoulder=mul(off,t)
+      // Close behind the helmet, go down with the bent knees as well.
+      const crouched=rise?Math.min(0,stance)*(1-t):0
+      const [dx,dy,dz]=p.shoulder=add(mul(off,t),[0,0,rise+crouched])
       renderX=x+dx;renderY=y+dy
       config[0]=renderX;config[1]=renderY;config[2]+=dz
       config[241]=renderX-config[0];config[242]=renderY-config[1]

@@ -33,6 +33,7 @@ globalThis.scene=async(play,seconds)=>{
  const load=fieldAudio.load;let loaded;fieldAudio.load=ac=>loaded=load(ac)
  const game=Function('AudioContext',${JSON.stringify(js('physics')+'\n'+js('universe')+`
  let ac,engine,wind,amp,audio=true,paused=false,festive=false
+ const firstPerson=false
  let s={...home(),time:1,v:0,skid:0,rain:0,charge:0,h:0,thrust:0,impactTime:-9,impactSpeed:0}
  const local={buried:false,z:0,material:5,water:0,shore:9999}
  const fieldcraft={fireRange:Infinity,night:false}
@@ -90,7 +91,7 @@ globalThis.scenes={
  'tornado 30 m':steady((s,l,g)=>{Object.assign(s,{rain:1,charge:1,climate:6});Object.assign(g.alpine,{severe:true,funnel:[0,30,5]})}),
  'inside a haboob':steady((s,l,g)=>{s.climate=5;Object.assign(g.alpine,{severe:true,dustWall:[-90,5]})}),
  'personal flight':steady(s=>{Object.assign(s,{wings:true,jump:60,v:80})}),'terminal dive':steady(s=>{Object.assign(s,{wings:true,jump:400,v:260,jv:-260})}),
- 'roadster 120 mph':steady(s=>{Object.assign(s,{v:54,east:0,north:54,rover:{roadster:true,heading:0}})}),tractor:steady(s=>{Object.assign(s,{v:8,east:0,north:8,rover:{tractor:true,heading:0}})}),
+ 'roadster 120 mph':steady(s=>{Object.assign(s,{v:54,east:0,north:54,rover:{roadster:true,heading:0}})}),buggy:steady(s=>{Object.assign(s,{v:18,east:0,north:18,rover:{heading:0}})}),dive:steady((s,l)=>{Object.assign(s,{swim:true,dive:4,v:1})}),tractor:steady(s=>{Object.assign(s,{v:8,east:0,north:8,rover:{tractor:true,heading:0}})}),
  'ship burn':[6,(g,t,at)=>{if(!g.input){g.ship(300);g.input={forward:1}};Object.assign(g.s,{thrust:1,free:true,v:200,h:300,landed:false})}],
  'everything at once':[8,(g,t,at)=>{Object.assign(g.s,{rain:1,charge:1,wings:true,jump:30,v:260});g.local.shore=1;for(let i=0;i<5;i++)at(.5+i*.08,()=>{for(const k of ['rifle','timber','crack','touchdown'])g.trailSound(k)});for(let i=0;i<4;i++)at(.6+i*.3,()=>{g.trailSound('nuclear',1,2,{power:10,pan:0});g.trailSound('eruption',1,2,{power:10,pan:0})})}]
 }
