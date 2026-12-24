@@ -82,19 +82,20 @@ Reach armOf(const Stance &s,int a){
 float route[16],way[175];
 API(routeInput) float* routeInput(){return route;}
 // How far a climber keeps from the bare limb.
-float ledge(int kind){return kind==0?44:kind==1?36:13;}
+float ledge(int kind){return kind==0?44:kind==1?46:13;}
 API(titanRoute) float* titanRoute(){
  const Build &o=builds[int(route[0])&3];const float *g=route+6,bob=route[4],lean=route[5];
  const Reach r=legAt(o,1,route[1],route[2],route[3],bob,g);
  auto put=[&](int j,V p,float w){float *q=way+4*j;q[0]=p.x;q[1]=p.y;q[2]=p.z;q[3]=w;};
- // Out of the skin of a limb, straight behind it.
- auto behind=[&](V a,V b,float t,float r){V d=norm(b-a),n=norm(V{-1,0,0}+d*d.x);return mix(a,b,t)+n*r;};
  // Rock and hair stand further out than plate does.
  const int kind=int(route[0])&3;const float clear=ledge(kind);
+ // Out of the skin of a limb, then clear of it straight back. The clearance
+ // doesn't turn with the limb, or a fast knee would fling the climber about.
+ auto behind=[&](V a,V b,float t,float r){V d=norm(b-a),n=norm(V{-1,0,0}+d*(d.x*.7f));return mix(a,b,t)+n*r-axisX*clear;};
  put(0,{route[1]-138,route[2],route[3]+3},26);
  put(1,{route[1]-clear-104,route[2],route[3]+58},26);
- for(int j=2;j<9;j++){float t=(j-1.5f)/7;put(j,behind(r.c,r.b,t,1.10f*(t<.5f?mix(o.leg.end,o.leg.lower,t*2):mix(o.leg.lower,o.leg.joint,t*2-1))+clear),28);}
- for(int j=9;j<16;j++){float t=(j-8.5f)/8;put(j,behind(r.b,r.a,t,1.08f*(t<.5f?mix(o.leg.joint,o.leg.upper,t*2):mix(o.leg.upper,o.leg.root,t*2-1))+clear+(j>12?6*(j-12):0)),32);}
+ for(int j=2;j<9;j++){float t=(j-1.5f)/7;put(j,behind(r.c,r.b,t,1.10f*(t<.5f?mix(o.leg.end,o.leg.lower,t*2):mix(o.leg.lower,o.leg.joint,t*2-1))),28);}
+ for(int j=9;j<16;j++){float t=(j-8.5f)/8;put(j,behind(r.b,r.a,t,1.08f*(t<.5f?mix(o.leg.joint,o.leg.upper,t*2):mix(o.leg.upper,o.leg.root,t*2-1))+(j>12?6*(j-12):0)),32);}
  for(int j=16;j<25;j++){
   const float *b=o.back[j<17?0:j-17],up=sm(350,860,b[1]);
   V p={b[0]+lean*up-clear-6*sm(24,17,j),j==16?r.a.y*.55f-g[0]*.55f:0,b[1]+bob*mix(.3f,1,up)-(j==16?26:0)};
@@ -593,7 +594,8 @@ void path(const Stance &s){
   const int from=count;
   for(int i=0;i<n;i++){
    float f=float(i)/n,w=mix(r[3],l[3],f)*.5f;V p=mix(a,b,f);U h=seed(j,i*7+kind);
-   if(kind<2)stone(p+axisX*(ledge(kind)-6)-axisZ*4+B*(w*.3f*(rand1(h)-.5f)),ledge(kind)-4,w*(.85f+.3f*rand1(h+1)),4.2f,tone*(.85f+.2f*rand1(h+2)),6);
+   // Footholds stay close to the skin, or the climber passes through each one.
+   if(kind<2)stone(p+axisX*(ledge(kind)-6)-axisZ*3+B*(w*.3f*(rand1(h)-.5f)),16,w*(.85f+.3f*rand1(h+1)),2.8f,tone*(.85f+.2f*rand1(h+2)),6);
    else beam(p-B*w+axisX*3-axisZ*1.1f,p+B*w+axisX*3-axisZ*1.1f,1.1f,1.1f,tone,5);
   }
   if(kind>1&&!farRig)for(int e=-1;e<=1;e+=2)beam(a+B*(r[3]*.5f*e)+axisX*4,b+B*(l[3]*.5f*e)+axisX*4,1.7f,1.7f,tone*.7f,4);
