@@ -2372,6 +2372,10 @@
   <small id="autoGraphicsTip">If this computer falls behind, trees and distant places are drawn a little nearer until play is smooth. The distances below are the most it will draw.</small>
  </div>
  <div class="rangeSetting">
+  <button id="upscaleMode" data-icon="peaks" aria-pressed="false" aria-describedby="upscaleTip">Smart upscaling · Off</button>
+  <small id="upscaleTip">The browser stretches the picture.</small>
+ </div>
+ <div class="rangeSetting">
   <label data-icon="peaks" for="renderDistance">Render distance <output id="distanceRead" for="renderDistance"></output></label>
   <input id="renderDistance" data-setting-group="Graphics" type="range" min="70" max="260" step="10" value="200" aria-describedby="distanceTip">
   <small id="distanceTip">See farther. Longer views can slow the game.</small>
@@ -2523,7 +2527,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./trees.js?v=304"></script>
 <script src="./collapse.js?v=302"></script>
 <script src="./boot-dust.js?v=271"></script><script src="./footprints.js?v=324"></script>
- <script src="./alpine.js?v=326"></script>
+ <script src="./upscale.js?v=330"></script><script src="./alpine.js?v=330"></script>
 <script src="./ecology.js?v=282"></script>
 <script src="./signals.js?v=312"></script>
 <script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=232"></script><script src="./field-audio.js?v=216"></script><script src="./blast-audio.js?v=272"></script><script src="./weather-audio.js?v=326"></script>
