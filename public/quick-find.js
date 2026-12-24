@@ -5,12 +5,12 @@ globalThis.quickFind=(()=>{
  const fold=value=>value.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()
  const aliases={
   buggy:'vehicle truck car cybertruck',ski:'watercraft jetski',front:'tractor plow',tractor:'plow farming',takeMe:'self driving autopilot drive there destination zoo tour ride',flyMe:'autopilot destination scenic trip around earth cabin',leveler:'bulldozer dozer grader flat ground foundation level terrain',
-  left:'companion friend',ride:'ride animal climb on dragon titan giant roof shoulders tree vantage',right:'multiplayer online join invite',view:'camera first third person',character:'skin outfit avatar',
-  sound:'volume audio mute',musicVolume:'soundtrack song quiet sound off',god:'map disasters asteroid meteor',hour:'fast forward time calendar',garden:'hoe plant farm crops seeds soil wetness',
+  left:'companion friend',fieldGuide:'animals wildlife rolodex animal picker spawn eggs adopt track plants quests wildlife log',up:'teleport fast travel planets map places towns zoo',time:'clock sky date calendar speed',giants:'titans summon',wings:'fly jetpack suit',ride:'ride animal climb on dragon titan giant roof shoulders tree vantage',right:'multiplayer online join invite',view:'camera first third person',character:'skin outfit avatar',
+  sound:'volume audio mute',musicVolume:'soundtrack song quiet sound off',god:'map disasters asteroid meteor',garden:'hoe plant farm crops seeds soil wetness',
   options:'preferences',fps:'performance frames',craft:'build workbench crafting',down:'spaceship',sprint:'run speed',
   refreshGame:'reload restart tab update new version latest build',
   cragLines:'graphics mountain peak ridge cliff crag rock outline jagged rugged',grassSetting:'graphics grass meadow prairie field lawn flowers blades density',enhancedLook:'graphics quality pretty beautiful realistic lighting clouds grass shaders',lookCompare:'graphics fps speed benchmark performance enhanced',
-  autoGraphics:'slow fps lag performance quality weak computer',upscaleMode:'fps performance sharp blurry resolution fsr dlss pixels graphics',renderDistance:'graphics view distance',detailHeight:'graphics zoom altitude far god view flying zoo textures',petZoc:'companions zone',pilotPage:'character skins skin tone color hands',animalsPage:'wildlife spawn eggs',
+  autoGraphics:'slow fps lag performance quality weak computer',upscaleMode:'fps performance sharp blurry resolution fsr dlss pixels graphics',renderDistance:'graphics view distance',detailHeight:'graphics zoom altitude far god view flying zoo textures',petZoc:'companions zone',pilotPage:'character skins skin tone color hands',
   fieldPage:'experiments playground',waterPage:'water physics',gearPage:'tools',weatherPage:'sky climate'
  }
  let entries=[],visible=[],index=0,held=0,again=0,pad,labels,recalled=false
@@ -35,7 +35,7 @@ globalThis.quickFind=(()=>{
   const drawers={hangar:'Ship setup',party:'Co-op',bonds:'Companions',reserves:'Travel'}
   const selector='#menu button,#menu label,#menu summary,#hangar button,#hangar label,#party button,#petActions button,#petExtras button,#zooFeature button,#civicTrips button'
   for(const b of document.querySelectorAll(selector)){
-   if(b.closest('#changesPage,#animalGrid,#habitats,#worldShelf,#grades')||b.dataset.page===''||b.id==='menuBack'||b.hidden)continue
+   if(b.closest('#changesPage,#worldShelf,#grades')||b.dataset.page===''||b.id==='menuBack'||b.hidden)continue
    const el=b.tagName==='LABEL'?b.control:b
    if(!el)continue
    const root=b.closest('.menuPage'),id=root?.id||'',drawer=b.closest('#hangar,#party,#bonds,#reserves')?.id
@@ -58,7 +58,7 @@ globalThis.quickFind=(()=>{
  }
  function catalog(wheel){
   const seen=new Set(wheel.map(x=>fold(x.name)))
-  const items=[...wheel,...controls().filter(x=>!seen.has(fold(x.name))),...fieldcraft.searchRecipes(),...garden.seeds()]
+  const items=[...wheel,...(globalThis.panelDial?.finds?.()||[]).filter(x=>!seen.has(fold(x.name))),...controls().filter(x=>!seen.has(fold(x.name))),...fieldcraft.searchRecipes(),...garden.seeds()]
   // Select a tool or event, but never fire it from a text search.
   for(const b of document.querySelectorAll('button[id^=tool][aria-label]')){
    if(!/^tool\d+$/.test(b.id))continue
@@ -71,9 +71,9 @@ globalThis.quickFind=(()=>{
   worldEvents.options().forEach((name,i)=>items.push({name,section:'God mode · Events',tags:'disaster '+(i?'':'asteroid'),
    art:()=>picture(god[6]),choose:()=>{if(openTool(6))worldEvents.select(i)}}))
   for(const [i,name] of species.entries())items.push({
-   name,section:'Animals',tags:'wildlife spawn egg creature',reason:$('browseAnimals').disabled?'Walk on Earth first':'',
+   name,section:'Field guide',tags:'wildlife animals spawn egg creature adopt track rolodex',
    art:()=>{const pic=document.createElement('i');pic.className='portrait';pic.style.backgroundPosition=(i%12)*100/11+'% '+Math.floor(i/12)*100/11+'%';return pic},
-   choose:()=>playMenu.findAnimal(i)
+   choose:()=>fieldGuide.open('animals',i)
   })
   for(const [i,[name,tags]] of reserves.entries())items.push({name,tags,section:'Travel · Earth',
    art:()=>{const img=document.createElement('img');img.alt='';img.src='reserve'+i+'.webp?v='+(i?18:90);return img},

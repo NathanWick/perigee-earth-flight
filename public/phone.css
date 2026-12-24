@@ -35,3 +35,10 @@ body #hud #fieldPhone header{position:static;display:flex;justify-content:space-
 @media(max-height:450px){#hud #fieldPhone.eventful{scale:.62}}
 #hud #fieldPhone .eventCard header{font:700 14px/1.2 Space,system-ui;letter-spacing:0;color:#fff;text-transform:none}
 #hud #fieldPhone .eventCard header b{font:inherit;letter-spacing:0}
+#animalWhy{margin-top:8px;padding:7px 9px;background:#001524b0;border-radius:10px;font-size:11px;line-height:1.4}
+#animalWhy[hidden]{display:none}
+#animalWhy b,#animalWhy strong{display:block;color:#fff}
+#animalWhy strong{color:#ffd88c}
+#animalWhy div{white-space:pre-line;overflow-wrap:anywhere}
+#fieldPhone.animal:not(.expanded) :is(footer,canvas.sample){display:none}
+@media(max-height:810px){#fieldPhone.animal:not(.expanded) section{display:none}}
