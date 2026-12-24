@@ -26,17 +26,19 @@
  }
  addEventListener('gamepadconnected',e=>{if(!chosen)show(/054c|playstation|dualshock|dualsense|sony/i.test(e.gamepad.id)?'ps':'xbox')})
 })();
-// The trailer. Nothing of it is fetched before the visitor asks, and it then
-// plays with sound. Without this script the browser's own controls remain.
-(()=>{
- const video=document.querySelector('#trailer video'),watch=document.querySelector('#watch')
- if(!video||!watch)return
+// The trailers. Nothing of a film is fetched before the visitor asks, and it
+// then plays with sound. Without this script the browser's own controls remain.
+for(const film of document.querySelectorAll('.film')){
+ const video=film.querySelector('video'),watch=film.querySelector('.watch')
  video.controls=false;watch.hidden=false
- const begin=()=>{watch.hidden=true;video.controls=true}
+ const begin=()=>{
+  watch.hidden=true;video.controls=true
+  for(const other of document.querySelectorAll('.film video'))if(other!==video)other.pause()
+ }
  watch.onclick=()=>{begin();video.focus();video.play().catch(()=>{})}
  video.addEventListener('play',begin)
  video.addEventListener('ended',()=>{if(!document.fullscreenElement){video.controls=false;watch.hidden=false;video.load()}})
-})();
+}
 // Who is playing. Names come from players, so they are only ever set as text.
 (()=>{
  const sum=document.getElementById('playersSum'),lists=document.getElementById('playersLists')
