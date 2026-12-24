@@ -36,6 +36,8 @@ It defines `void draw<number>(const Call &a)` in `namespace beasts`. Read `red-d
 - Give the trunk its real outline: withers, loin, tuck of the belly, depth of the chest. Give the skull a stop between brow and muzzle where the animal has one.
 - `b.move` carries the true pace: `go`, `trot`, `gallop`, `cycle`, `wave(n,offset)`. Hang secondary movement on it: ears, mane, dewlap, belly, tail.
 - `b.idle` gives breath, blink and ear twitches, different for each individual.
+- `almond` draws a finer eye than `eye`, with a dark rim, two real lids and a slant: use it for pale irises.
+- A sheet draws both sides of every face. The game may skip the back, so wind faces outward.
 - Anything on the body uses `trunk(b,x,z)` for its place, so it follows when the animal lies down or gallops.
 
 ## Limits

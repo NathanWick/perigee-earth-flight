@@ -109,6 +109,9 @@ struct Station {float x,z,w,up,down;};
 constexpr int ringsMost=72,sidesMost=25;
 struct Sleeve {
  V p[ringsMost][sidesMost];Spot at[ringsMost][sidesMost];int n=0,sides=12;
+ // Where this skin comes out of another one: the light of that one, and how
+ // much of it to take over, row by row.
+ V under[ringsMost][sidesMost];float share[ringsMost]={};
 };
 Sleeve sleeve;
 // Rows of a smooth surface. Give it posed rings, then stitch() closes both
@@ -116,6 +119,7 @@ Sleeve sleeve;
 void open(int sides){sleeve.n=0;sleeve.sides=int(mn(sidesMost-1,mx(4,sides)));}
 void ring(V c,V side,V top,float w,float up,float down,Spot rest,float flat=0){
  if(sleeve.n>=ringsMost)return;
+ sleeve.share[sleeve.n]=0;
  for(int i=0;i<=sleeve.sides;i++){
   const float a=TAU*(i%sleeve.sides)/sleeve.sides;float s=cos1(a),t=sin1(a);
   // Flat sides and a square back: the section turns from round to boxy.
@@ -150,6 +154,7 @@ template<class Paint> void stitch(Paint paint,bool capA=true,bool capB=true,bool
    V round=sleeve.p[r][b]-sleeve.p[r][a];
    V along=(r<N-1?sleeve.p[r+1][i%S]:capB?tipB:sleeve.p[r][i%S])-(r?sleeve.p[r-1][i%S]:capA?tipA:sleeve.p[r][i%S]);
    V normal=norm(cross(along,round)*-1.f);
+   if(sleeve.share[r]>0)normal=norm(mix(normal,sleeve.under[r][i],sleeve.share[r]));
    row[now][i]=bead(sleeve.p[r][i],sheen(normal,paint(sleeve.at[r][i])),normal);
   }
   if(r>int(ghostA)&&r<N-int(ghostB))for(int i=0;i<S;i++){
@@ -404,11 +409,15 @@ Spot onTrunk(const Beast &b,const Spot &s){
  const float z=mix(q[i].z,q[i+1].z,u),h=s.z>z?mix(q[i].up,q[i+1].up,u):mix(q[i].down,q[i+1].down,u);
  // The outside of a thigh is flank, never belly.
  const float top=mx(-.22f,mn(1,(s.z-z)/mx(.01f,h)));
- return {(i+u)/(b.plan.all-1),s.x,s.y,s.z,(s.y>0?1.f:-1.f)*root(1-top*top),top};
+ // hide() counts u by length.
+ float before=0,full=0;
+ for(int e=1;e<b.plan.all;e++){const float l=root(sq(q[e].x-q[e-1].x)+sq(q[e].z-q[e-1].z));full+=l;if(e<=i)before+=l;else if(e==i+1)before+=u*l;}
+ return {before/full,s.x,s.y,s.z,(s.y>0?1.f:-1.f)*root(1-top*top),top};
 }
 // Muscle under one skin: what stands out of the trunk near the top of a leg is
 // pressed back onto the trunk's surface, and rises from it further down.
-V flush(const Beast &b,const Leg &l,V hip,V p,float keep){
+V flush(const Beast &b,const Leg &l,V hip,V p,float keep,V &normal){
+ normal=axisY*(dot(p-hip,axisY)<0?-1.f:1.f);
  const float e=1/dot(axisZ,axisZ);const V o=p-hip;
  const float x=l.x+dot(o,axisX)*e,z=l.z+dot(o,axisZ)*e,y=dot(p-trunk(b,l.x,l.z),axisY)*e;
  const Station *q=b.plan.body;const int n=int(mn(b.plan.all,b.plan.torso+1));
@@ -419,6 +428,7 @@ V flush(const Beast &b,const Leg &l,V hip,V p,float keep){
  const float round=mx(1e-4f,root(sq(y/w)+sq((z-c)/h))),e4=sq(sq(y/w/round))+sq(sq((z-c)/h/round));
  // The trunk is a little boxy, as ring() draws it.
  const float far=round/mix(1,1/mx(.62f,root(root(e4))),b.plan.flat);
+ normal=norm(axisY*(y/(w*w))+axisZ*((z-c)/(h*h)));
  if(far<=.97f)return p;
  const float to=(.97f+(far-.97f)*keep)/far;
  return p+axisY*(y*(to-1))+axisZ*((z-c)*(to-1));
@@ -486,7 +496,12 @@ template<class Coat,class Paint,class Boot> void legs(const Beast &b,Coat flank,
     // top is the front of the leg, bottom its back: a calf sits behind.
     ring(c,s*k,front*k,w,h,h*(i<0&&t<1.7f?1.14f:1.04f),{t/3,l.x,j*l.y,mix(l.z,0,t/3),0,0});
     for(int e=0;e<=sleeve.sides;e++){Spot &q=sleeve.at[sleeve.n-1][e];q.x+=h*q.top;q.y=j*l.y+w*q.side;q.z=mix(l.z,0,t/3);}
-    if(t<1)for(int e=0;e<=sleeve.sides;e++)sleeve.p[sleeve.n-1][e]=flush(b,l,hip,sleeve.p[sleeve.n-1][e],sm(.05f,.95f,t));
+    if(t<1){
+     const int row=sleeve.n-1;
+     for(int e=0;e<=sleeve.sides;e++){V &p=sleeve.p[row][e];p=flush(b,l,hip,p,sm(.05f,.95f,t),sleeve.under[row][e]);}
+     // The light of the flank fades into that of the leg.
+     sleeve.share[row]=1-sm(.25f,.95f,t);
+    }
    }
   };
   auto coat=[&](const Spot &s){V c=paint(s,i,j);return s.u<.24f?mix(flank(onTrunk(b,s)),c,sm(.06f,.24f,s.u)):c;};
@@ -591,10 +606,12 @@ void eye(const Beast &b,float x,float y,float z,float r,V iris,V lid,float pupil
   const float wide=r*.80f;
   disc(c+out*(k*r*1.01f),wide,wide*h,iris,iris*.55f,10);
   disc(c+out*(k*r*1.05f),wide*size*pupil,wide*size*(pupil>1?.72f:1.15f)*h,rgb(0x0b0809),rgb(0x0b0809),8);
-  if(open>.35f){
+  {
+   // A closed eye keeps its glint at no size, so the corners stay the same.
+   const float seen=open>.35f?1.f:.001f;
    V s=c+out*(k*r*1.10f)+up*(k*r*.32f*h)+along*(k*r*.24f*(j>0?1:-1));
-   disc(s,r*.21f,r*.21f*h,rgb(0xffffff),rgb(0xffffff),6);
-   if(b.close)disc(s-up*(k*r*.62f*h)-along*(k*r*.40f*(j>0?1:-1)),r*.09f,r*.09f,rgb(0xdfe9f4),rgb(0xdfe9f4),5);
+   disc(s,r*.21f*seen,r*.21f*h*seen,rgb(0xffffff),rgb(0xffffff),6);
+   if(b.close)disc(s-up*(k*r*.62f*h)-along*(k*r*.40f*(j>0?1:-1)),r*.09f*seen,r*.09f*seen,rgb(0xdfe9f4),rgb(0xdfe9f4),5);
   }
   // Upper lid: part of a slightly larger ball, down to where it is open.
   const int n=b.close?8:6,rows=3;const float big=1.13f*r,to=mix(-.35f,1.02f,open);
@@ -610,6 +627,61 @@ void eye(const Beast &b,float x,float y,float z,float r,V iris,V lid,float pupil
    for(int e=0;e<=rows;e++)prev[e]=cur[e];
   }
   axisX=X;axisY=Y;axisZ=Zz;
+ }
+}
+// Almond eyes with a dark rim that keeps a pale iris clean: pupil, iris and rim
+// are one skin, and both lids are fur with a black edge. slant lifts the outer
+// corner. The upper lid really closes.
+void almond(const Beast &b,V at,float r,V iris,V lid,float ahead,float pupil,float slant=.20f){
+ if(!b.near){for(int j=-1;j<=1;j+=2)oval(pos(at.x,j*at.y,at.z),{r*1.05f,r*1.05f,r*.9f},anatomy::ink,5);return;}
+ const float open=foldBody>0?.08f:mn(b.idle.blink,1-.85f*sm(.75f,1,b.rest)*sm(.2f,.6f,sin1(T*.21f+TAU*b.idle.seed)));
+ const float k=b.k;const V ink=rgb(0x100d0e);
+ for(int j=-1;j<=1;j+=2){
+  const V c=pos(at.x,j*at.y,at.z),X=norm(axisX),Y=norm(axisY)*float(j),Z=norm(axisZ);
+  const V out=norm(X*ahead+Y*root(1-ahead*ahead));
+  V up=norm(Z-out*dot(Z,out)),along=norm(cross(up,out));if(dot(along,Y)<0)along=along*-1.f;
+  const V l=along*cos1(slant)+up*sin1(slant),u=up*cos1(slant)-along*sin1(slant);
+  // Wind every face outward on both sides.
+  auto tri=[&](const Corner &p,const Corner &q,const Corner &o){j>0?soft(p,q,o):soft(q,p,o);};
+  const V light=out*.35f+up*.75f;
+  const float A[]={pupil,pupil+.05f,.84f,.95f,1.12f};const V C[]={ink,iris*.80f,iris,ink,ink};
+  const int n=b.close?10:8;const Corner mid=bead(c+out*(k*r),sheen(light,ink));Corner row[2][13];
+  for(int i=0;i<5;i++)for(int e=0;e<=n;e++){
+   const float t=TAU*(e%n)/n,s=sin1(A[i]),h=sin1(t);
+   // The iris is darker under the lid and brighter below, like wet glass.
+   const V d=out*cos1(A[i])+(l*cos1(t)+u*h)*s;
+   row[i&1][e]=bead(c+d*(k*r),sheen(light,i&&i<3?C[i]*(1-.16f*h):C[i]));
+   if(!e)continue;
+   if(!i)tri(mid,row[0][e-1],row[0][e]);
+   else{tri(row[!(i&1)][e-1],row[i&1][e-1],row[i&1][e]);tri(row[!(i&1)][e-1],row[i&1][e],row[!(i&1)][e]);}
+  }
+  for(int g=0;g<(b.close?2:1);g++){
+   const V o=norm(out+up*(g?-.42f:.40f)+Y*(g?-.25f:.18f)-X*(g?-.2f:0));const float w=g?.10f:.20f;
+   const Corner m=bead(c+o*(k*r*1.05f),sheen(light,rgb(0xffffff)));Corner a={},z={};
+   for(int e=0;e<=6;e++){
+    z=bead(c+(o+(l*cos1(TAU*(e%6)/6)+u*sin1(TAU*(e%6)/6))*w)*(k*r*1.02f),sheen(light,rgb(g?0xb9cfe0:0xffffff)));
+    if(e)tri(m,a,z);
+    a=z;
+   }
+  }
+  const int m=b.close?7:5;constexpr float far=1.32f;
+  for(int g=-1;g<=1;g+=2){
+   Corner old[5],now[5];
+   for(int i=0;i<=m;i++){
+    const float a=far*(2.f*i/m-1),bow=1-sq(a/far);
+    const float low=-.60f*bow-.02f,rim=g>0?mix(low+.02f,.76f*bow+.02f,open):low;
+    const float H[]={rim,rim+g*.17f,rim+g*.24f,.5f*(rim+g*1.69f),1.45f*g};
+    for(int e=0;e<5;e++){
+     const float t=H[e];const V d=(out*cos1(a)+l*sin1(a))*cos1(t)+u*sin1(t);
+     now[e]=bead(c+d*(k*r*(e==0?1.05f:e==4?.80f:1.12f)),sheen(norm(d+up*.2f),e<2?ink:lid));
+     if(i&&e){
+      if(g>0){tri(old[e-1],now[e-1],now[e]);tri(old[e-1],now[e],old[e]);}
+      else{tri(now[e-1],old[e-1],now[e]);tri(now[e],old[e-1],old[e]);}
+     }
+    }
+    for(int e=0;e<5;e++)old[e]=now[e];
+   }
+  }
  }
 }
 // A leaf-shaped ear with a hollow front. base and tip are for the left one.
