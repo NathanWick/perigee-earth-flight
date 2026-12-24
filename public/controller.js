@@ -240,6 +240,7 @@ const pad=(()=>{
   if(action==='levelFly'||action==='repair')$(action==='repair'?'repair':'level').click()
  }
  function locked(action){
+  const bar=globalThis.games?.bars(action);if(bar)return bar
   if(action==='submarine'&&s.body)return 'Earth only'
   if((action==='weatherPanel'||action==='weather')&&s.body)return 'Earth only'
   if((page==='clock'||action==='clockPanel'||action==='weatherPanel')&&globalThis.garden?.clockBlocked)return 'Solo play only'
@@ -767,6 +768,20 @@ const pad=(()=>{
   trackChoice(wheel)
   return true
  }
+ // What the pad did since the last frame, noticed between slow frames.
+ const down=b=>b.pressed||b.value>.52
+ let tapped=[],seen=null,axesSeen=[]
+ function sense(){
+  let game
+  try{game=navigator.getGamepads?.()[index]}catch{}
+  if(!active||!game||game.connected===false)return false
+  let news=false
+  const last=seen||prev
+  seen=Array.from(game.buttons,down)
+  seen.forEach((on,i)=>{if(on&&!last[i])news=tapped[i]=true})
+  if(game.axes.slice(0,4).some((v,i)=>Math.abs(v-(axesSeen[i]||0))>.25)){axesSeen=game.axes.slice(0,4);news=true}
+  return news
+ }
  function poll(now){
   globalThis.fixDesk?.tickTalk?.()
   diving=false
@@ -791,7 +806,11 @@ const pad=(()=>{
    touchpad=ps&&game.buttons.length>=18
    $('padGuide').textContent=legend(touchpad?$('padGuide').dataset.copy.replace('Touchpad or View opens the full Earth map','The touchpad opens the full Earth map and View opens Travel'):$('padGuide').dataset.copy)
   }
-  const btn=Array.from(game.buttons,b=>b.pressed||b.value>.52)
+  const btn=Array.from(game.buttons,down)
+  // A tap that began and ended between two frames still counts, and so does
+  // a second press of a button that was down on the last frame.
+  tapped.forEach((on,i)=>{if(on){btn[i]=true;prev[i]=false}})
+  tapped=[];seen=null;axesSeen=game.axes.slice(0,4)
   if(typeof giants!=='undefined'&&(!btn[6]||panel||paused))giants.zoom(false,'pad')
   if(!btn[7]||panel||paused||companions.armed)releaseTrigger(!btn[7]&&!panel&&!paused&&!companions.armed)
   globalThis.instruments?.connect(game)
@@ -936,6 +955,12 @@ const pad=(()=>{
    utilityTap=shapeTap=false
    if(rotating){rotating=false;fieldcraft.padRotate(0,0,0)}
    return
+  }
+  if(globalThis.games?.penned){
+   if(pressed[0])leap()
+   if(pressed[6]&&trail.rifle)giants.zoom(true,'pad')
+   if(pressed[7])trail.press('pad')
+   return {x,y,look,pitch,lift:0,boost:running,quick:false}
   }
   if(globalThis.shipCabin?.active){
    if(pressed[3]){shipCabin.toggle();ready=false;return}
@@ -1524,7 +1549,7 @@ const pad=(()=>{
  // What a button already does must not start again on the next page.
  return {get stage(){return {index,prev,active,ready,connected,ps,touchpad,running}},
   set stage(v){({index,prev,ready,connected,ps,touchpad}=v);mode(v.active);running=v.running},
-  held:i=>!!prev[i],poll,mixInput,display,legend,openModifier,cancelWheel:walkReset,closeWheel,
+  held:i=>!!prev[i],poll,sense,mixInput,display,legend,openModifier,cancelWheel:walkReset,closeWheel,
   get running(){return active?running:!!keys.runToggle},
   toggleRun(){
    if(active)toggleRun()

@@ -11,9 +11,11 @@ function world({rain=0,near=()=>false,ground=0,say=()=>{}}={}){
  const edits=[],records=[],smoke=[],g={groundId:ground,godMode:{record:(id,cast)=>records.push([id,cast])},
   atmosphere:{wind:()=>[9,2],rain:()=>rain,emit:(...a)=>smoke.push(a),cancel(){}}}
  const fire=Function('globalThis','alpine','forge','fieldcraft','room','notify',source+';return globalThis.wildfire')(
-  g,{hydro:()=>m,local:q=>[q.x,q.y]},{godEdit(x,y,r,k){assert.equal(k,48);edits.push([x,y,r]);return m.edit(x,y,r,k)?'e'+edits.length:null}},{timberNear:near},'',say)
+  g,{hydro:()=>m,local:q=>[q.x,q.y],notice:m.noticeWait},{godEdit(x,y,r,k){assert.equal(k,48);edits.push([x,y,r]);return m.edit(x,y,r,k)?'e'+edits.length:null}},{timberNear:near},'',say)
  return {fire,edits,records,smoke,g}
 }
+// One frame through an ordinary lens, which decides how much shows from afar.
+new Float32Array(m.memory.buffer,m.config(),17).set([0,0,1.72,1,0,-1,1.235,1,0,0,0,0,1,0,1,0,0]);m.prepareFrame(960,540,2,0);m.finishFrame()
 const actor={rain:0}
 function run(w,limit=900){
  let t=0,batches=0,peak=0
@@ -73,7 +75,7 @@ w.fire.douse(9);assert(!w.fire.active&&!source0.active())
 w=world();f=w.fire.blast(forest[0],forest[1],350,1,{cast:2})
 const lit=f.live.filter(c=>Math.hypot(c.x-forest[0],c.y-forest[1])>340).length
 assert(lit>25,'fires around the crater: '+lit);r=run(w,300)
-assert(r.peak<=340)
+assert(r.peak<=340,r.peak)
 assert.equal(w.fire.blast(sea[0],sea[1],350,1),null)
 // In the rain the flash still lights what it touches, but nothing spreads.
 {
@@ -111,7 +113,7 @@ console.log('Water, rain, builds, undo, hold and nuclear ignition passed',{lit,p
    const {behind}=w.fire.pulse,[f]=w.fire.report()
    if(behind<n)looks++
    n=behind;late=Math.max(late,behind)
-   if(f)assert(Math.abs(f.age+behind-t)<1e-6,'every second is burnt or still owed')
+   if(f)assert(Math.abs(f.age-t)<1e-6,'the clock never falls behind')
   }
   return {t:Math.round(t),looks,late}
  }
@@ -119,4 +121,26 @@ console.log('Water, rain, builds, undo, hold and nuclear ignition passed',{lit,p
  console.log('A fire beside the player and one 5 km away',near,far)
  assert(near.late<.26&&far.late<4.3&&far.t<300,'both keep the time and burn out')
  assert(far.looks/far.t<.4*near.looks/near.t,'a far fire is looked at less often')
+}
+
+// Watched, looked at now and then, or skipped at any moment: the same places
+// burn on the same dates. A shower in the middle changes only what comes after.
+{
+ const burn=(look,skip=Infinity,shower)=>{
+  const w=world(),f=w.fire.ignite(...forest,{power:3,seed:5});let t=0
+  for(;w.fire.burning&&t<900&&t<skip;t+=look){
+   actor.rain=shower&&t>=30&&t<40?.45:0;w.fire.step(actor,look)
+  }
+  actor.rain=0;if(w.fire.active)w.fire.step(actor,86400,true)
+  assert(!w.fire.active)
+  const cells=[...f.cells.values()].filter(c=>c.age>=0)
+  return {burnt:f.burnt,dates:new Map(cells.map(c=>[c.i+' '+c.j,c.lit])),black:cells.filter(c=>c.wood&&m.regionCover(c.x,c.y)===2).length/cells.filter(c=>c.wood).length}
+ }
+ const same=(a,b)=>{assert.equal(a.burnt,b.burnt);for(const [k,t] of a.dates)assert(Math.abs(b.dates.get(k)-t)<1e-6,k)}
+ const watched=burn(.25),dry=[burn(4),burn(.25,0),burn(.25,10),burn(1,60)]
+ for(const r of dry){same(watched,r);assert(r.black>.95,'a skipped fire leaves black trees too: '+r.black)}
+ const wet=burn(.25,Infinity,true),later=burn(.25,60,true)
+ same(wet,later);assert(wet.burnt!==watched.burnt||[...wet.dates].some(([k,t])=>t!==watched.dates.get(k)),'rain matters')
+ for(const [k,t] of wet.dates)if(t<30)assert.equal(watched.dates.get(k),t)
+ console.log('The same fire watched, glanced at and skipped',watched.burnt,dry.map(r=>r.burnt),'with a shower',wet.burnt)
 }

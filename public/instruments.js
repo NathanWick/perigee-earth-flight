@@ -14,6 +14,13 @@ globalThis.instruments=(()=>{
   const [duration,strongMagnitude,weakMagnitude]=vibration[kind]||vibration.laser
   try{a.playEffect('dual-rumble',{duration,strongMagnitude,weakMagnitude})?.catch(()=>{})}catch{}
  }
+ // A blow by hand: heavier and longer the more weight stood behind it.
+ function thump(force){
+  const a=controller?.vibrationActuator
+  if(!a?.playEffect||force<.05)return
+  lastBuzz=performance.now()
+  try{a.playEffect('dual-rumble',{duration:50+90*force,strongMagnitude:.75*force,weakMagnitude:.2+.25*force})?.catch(()=>{})}catch{}
+ }
  // The controller follows an explosion: one full strike, then a long shake
  // that dies away. The ground wave ahead of it is the heavy motor alone.
  let shaking=0
@@ -465,6 +472,6 @@ globalThis.instruments=(()=>{
   }
   ctx.restore()
  }
- return {mapPreview,assemble,assembly,supports,inspect,torch,gardenAim,plumbing,shot(){shot=s.time;buzz('rock')},plan,equip,hit,buzz,quake,project,path,dot,label,preview,detail,draw,connect:g=>controller=g,
+ return {mapPreview,assemble,assembly,supports,inspect,torch,gardenAim,plumbing,shot(){shot=s.time;buzz('rock')},plan,equip,hit,buzz,thump,quake,project,path,dot,label,preview,detail,draw,connect:g=>controller=g,
   begin(){info=warning=null},reject:t=>warning=t,target:(at,label)=>info={at,label}}
 })()

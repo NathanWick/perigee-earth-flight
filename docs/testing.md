@@ -79,6 +79,8 @@ In a disposable world, park a truck side-on and hit it with another at about 40 
 
 `node source/test-sounds.mjs` checks what plays, the recording index and the shape of the output ceiling. `node source/bench-loudness.mjs` needs Playwright. It renders the production mixer offline in Chromium for each effect, the ambient scenes and a deliberate pile-up of blasts, rifle fire and storm. It fails above -6 dBFS peak or -14 LUFS in any 400 ms. Add `--wav folder` to listen to the renders, or `--root folder` to measure another checkout.
 
+`node source/test-music.mjs` checks what each moment feels like and what the music does with it. `node source/bench-loudness.mjs music --wav DIR` renders every mood, a hunt and a blast with the real mixer, to measure and to listen to. In build 332 calm moods measure -29 to -34 LUFS at their loudest, a chase -24, against -28 for a river bank.
+
 Build 214 reached +0.2 dBFS and -8.3 LUFS in the pile-up, and -10.0 LUFS for one nearby nuclear blast. Build 216 measures about -12 dBFS and -20 LUFS, and about -21 LUFS. Since the blast sounds of build 263, a nearby nuclear blast measures about -6 dBFS and -19 LUFS, because its first crack is allowed up to the ceiling. Takes are chosen at random, so expect results to move by a decibel or so. These are electronic levels. Judge realism by ear in the game.
 
 ## Wild lives
@@ -88,6 +90,8 @@ Build 214 reached +0.2 dBFS and -8.3 LUFS in the pile-up, and -10.0 LUFS for one
 `node source/test-remains.mjs` checks that every kind of body is gone within 3 to 30 days whatever the steps in between, and that only hungry animals that eat that kind feed on it.
 
 `node source/test-things.mjs` checks the one base object: weights, the shared list of nearby things, parts and minds.
+
+`node source/test-notice.mjs` checks the shared rule for how often things are updated, that held animals and people stand where a fresh drawing would put them, and that none jumps. `node source/bench-notice.mjs` times the wildlife pass with and without it.
 
 `node source/test-flows.mjs` checks that wind and water carry everybody by weight, that a haboob passes and ends, and that a swimmer goes with the stream.
 
@@ -261,6 +265,7 @@ The game models water locally in metre cells and carries changes farther downstr
 
 | Command | What should stay true |
 | --- | --- |
+| `node source/test-glide.mjs` | After a hitch the view moves at most about twice its speed and no time is lost. The ship moves evenly at six display cadences. A jump counts shortly before landing and shortly after an edge, and never twice in the air. |
 | `node source/test-felling.mjs` | Actual axe strikes remove trunk collision only at the final hit. The cut matches the preview. The stump remains round and selectable during a full orbit, and replay preserves the log length. |
 | `node source/test-stumps.mjs` | Stationary stump geometry survives local and background falls, nearby construction, reload and chipping in both mesh submission modes. Removal clears it. |
 | `node source/test-timber.mjs` | A felled tree can be trimmed, split, lifted, bound, milled and reloaded. Cancelled cuts leave the intended piece intact. |

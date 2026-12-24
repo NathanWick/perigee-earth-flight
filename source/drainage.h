@@ -682,11 +682,12 @@ U basinStamp(float x,float y,Bed *bed){
  return s.front>=s.end-s.fill||s.front>bed->arrival?s.wetStamp:0;
 }
 #include "air-water.h"
+#include "swell.h"
 U stamp(float x,float y,U &excluded,Bed *bed=nullptr){
  // A large moving shoreline can cross previously dry cached vertices
  // without creating a single metre tile. All mesh passes track it.
  U basin=basinStamp(x,y,bed);
- if(precipitation::rivers.at(x,y)>0)basin^=precipitation::stamp;
+ if(swell::near(x,y))basin^=swell::mark(x,y);
  if(surge::near(x,y))basin^=surge::stamp;
  if(boil::count)basin^=boil::mark(x,y);
  if(!flood::used){
@@ -888,12 +889,12 @@ Sample columnSample(float x,float y,Bed *bed=nullptr,bool *poured=nullptr){
  auto a=baseline(x,y,bed);
  // The short-lived stage response is confined to existing wet channel
  // sections. An impoundment, exposed bed or a dam still owns its level.
- if(!busy&&precipitation::rivers.size){
-  float rise=precipitation::rivers.at(x,y);
-  if(rise>0&&a.depth<0&&land(x,y)>=.12f&&!modified(fl(x),fl(y))){
+ if(!busy&&a.depth<0&&swell::near(x,y)){
+  float rise=swell::at(x,y);
+  if(rise>0&&land(x,y)>=.12f&&!modified(fl(x),fl(y))){
    float d=basinDepth(x,y,shoreDistance(x,y),false);
    if(d>0){
-    rise=mn(.32f,rise)*sm(0,.32f,d);
+    rise*=sm(0,.32f,d);
     a={d+rise,rise};
    }
   }

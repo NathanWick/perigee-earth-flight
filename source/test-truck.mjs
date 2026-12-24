@@ -196,7 +196,8 @@ console.log('Both vehicles dodge, bump, launch, jump clear and hit in reverse')
 
 // A drop from an upper tributary, a short gap, lower river then beach.
 // Chart units in this fixture are radians. Terrain samples are metres.
-const crossing=Function(readFileSync('public/buggy.js','utf8')+`
+const crossing=Function(['bodies','aiming','buggy'].map(n=>readFileSync('public/'+n+'.js','utf8')).join('\n')+`
+ const things={standing:()=>[],around:()=>[]}
  const height=(x,y)=>y<20?5:0,wet=(x,y)=>y<20||y>24&&y<70
  const m={terrainLevel:height,waterDepth:(x,y)=>wet(x,y)?2:0,ceiling:()=>1e6,footing:height,elevation:height,modified:()=>0}
  const s={walk:true,body:0,lat:0,lon:0,time:0,yaw:0,tilt:0,jump:0,ship:{lat:1,lon:1}},fieldcraft={}

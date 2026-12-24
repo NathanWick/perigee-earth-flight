@@ -24,6 +24,18 @@ Nathan's rule: a rock, an animal, a person, a tree, a vehicle and a Titan are th
 - The engine writes the seats of the city dragon (`dragonSeats`) and the Titans (`titanSeats`) as it draws them. Titan seats leave out lean and bob, and the page adds those of the moment.
 - Wild and tame animals are still ridden through `companions.ride`, which steers them. Check with `node source/test-mounts.mjs`.
 
+## Pointing at things
+
+Do not write an aim check for a kind. `public/aiming.js` decides what the player means, for every object and every hand tool, and knows no kinds.
+
+- The owner lists what is in reach, each with its outline (`hull`, `bone`, `ball` or a column) and a `key`, and calls `aiming.pick(question, aiming.line(), list)`. The answer carries `aim`: `cost`, `d`, `miss`, `range`, `f` and `sure`.
+- Order: a hit under the crosshair, the nearest first. Then a miss of about four degrees, or the ground just in front of something with a `foot`. Then, only for things that give `facing`, whatever the player faces, such as a door.
+- What was meant within the last half second may be missed by 1.6 times as much and wins a close call. It never beats a clean hit. `question` keeps these memories apart.
+- `aim.cost` is one scale for everything, so two answers can be compared: the lower one is meant.
+- `sure` is false when the thing is only faced. A tool that changes something by itself, such as the automatic switch of tools, should wait for `sure`.
+- The rifle is exact and asks `solidRay`. Building places wood by its own finer rules, and asks only for the cost.
+- Test: `source/test-aiming.mjs`. Tests that load camp.js, buggy.js, field-items.js, cargo.js or another file that picks also load aiming.js.
+
 ## Solid shapes
 
 Do not write a collision rule for a kind. List its shapes, and every mover meets them.

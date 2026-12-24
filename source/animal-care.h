@@ -110,6 +110,11 @@ API(animalReaction) void react(U key,double at,float x,float y,int attack,float 
  if(slot==(last&63))last++;
  recent[slot]={key,float(at-bonds::clockStart),norm({x,y,0}),bool(attack),sat(power)};
 }
+// A body that has just been struck shows every moment of it.
+bool reacting(U key){
+ if(last)for(auto &r:recent)if(r.key==key&&T>=r.start&&T-r.start<.7f)return true;
+ return false;
+}
 struct Pose{
  V chest,head;bool active;
  Pose(U id,float k,V up){

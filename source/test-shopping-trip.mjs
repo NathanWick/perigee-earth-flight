@@ -1,5 +1,6 @@
 // Drive distance excludes map jumps. Route each pickup and delivery through
 // the real store, collision queries, cart and persistent inventory.
+import {aimingCode} from './aiming-fixture.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
 import {m} from './earth-fixture.mjs'
@@ -18,7 +19,7 @@ m.groundsFinish()
 const shoppingTrip=Function(src('trip').split('globalThis.marketTrip=')[0]+'\nreturn shoppingTrip')()
 let cargo,run
 function restore(saved){
- Function('globalThis','s','alpine',src('cargo'))(env,s,alpine)
+ Function('globalThis','s','alpine',aimingCode+src('cargo'))(env,s,alpine)
  cargo=env.cargo
  run=shoppingTrip(place,products,cargo,saved,()=>{})
 }

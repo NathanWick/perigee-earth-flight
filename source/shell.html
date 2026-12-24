@@ -16,7 +16,7 @@
 <link rel="stylesheet" href="./play.css?v=327">
 <link rel="stylesheet" href="./sanctuary.css?v=323">
 <link rel="stylesheet" href="./gallery.css?v=323"><link rel="stylesheet" href="./navigation.css?v=283"><link rel="stylesheet" href="./workbench.css?v=321">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=330">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=333">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin?v=117">
 <link rel="stylesheet" href="./worlds.css?v=237">
 <link rel="stylesheet" href="./fix-desk.css?v=280">
@@ -29,7 +29,7 @@
 <link rel="stylesheet" href="./phone.css?v=279"><link rel="stylesheet" href="./pocket.css?v=238">
 <link rel="stylesheet" href="./quest-film.css?v=238">
 <link rel="stylesheet" href="./lessons.css?v=248">
-<link rel="stylesheet" href="./games.css?v=328">
+<link rel="stylesheet" href="./games.css?v=333">
 <link rel="stylesheet" href="./instruments.css?v=195">
 <link rel="stylesheet" href="./button-labels.css?v=267">
 <link rel="stylesheet" href="./phone-screen.css?v=319">
@@ -624,6 +624,68 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
+  <article data-release="333">
+   <h3>Glim march</h3>
+   <p>A new game on the quick wheel under Games. Forty small aliens come down a real hill in rows, and faster the fewer are left. You stand at the foot of it. You can step left and right, aim up and fire, and hide behind the boulders until they are shot to pieces. If one reaches you, the hill is theirs. Play three rounds or as many as you last. Solo play only.</p>
+   <p>The game looks for an open slope near you and starts there. When it is over, you are back where you were, with the tool you had.</p>
+   <h3>The hunt always has something to hunt</h3>
+   <p>Timed hunt now starts with ten bucks within a short walk, on every side of you, and a few females to tell apart from them. When you take one, a new buck moves in after a while, out of your sight. In Trophy buck, two of them always carry ten points or more. Rival camps has the same herd.</p>
+   <h3>More room for a smooth picture</h3>
+   <p>The game no longer works out things in more detail than you can see. An animal far away used to be posed again 60 times a second. Now it is done about 10 times a second, and it still glides, turns and walks the way it did.</p>
+   <p>The same goes for people, your companions, the city's dragon, floods and fires. Anything near you, hurt, startled or seen through a rifle sight keeps its full pace.</p>
+   <h3>What the land hides is no longer drawn</h3>
+   <p>Trees, city blocks, animals and people behind a mountain or a ridge are now skipped, because you can't see them. In valleys, forests and beside mountains this leaves out many thousands of trees each frame. Deep in a cave with no opening in sight, the sky, the land and the forest outside are skipped too.</p>
+   <p>You should see no difference, only a smoother game. The game checks again for every frame from where you stand, so nothing pops in when you turn around, climb over a ridge or walk out of a cave.</p>
+   <h3>Rain on the graphics chip for everyone</h3>
+   <p>Rain, snow and hail are now placed by the graphics chip. It looks the same and leaves the processor more time for animals, water and building. If you picked a version yourself, your choice stays. Switch in Dev lab, Rain.</p>
+   <h3>Try water on the graphics chip</h3>
+   <p>The waves, foam and shorelines near you can now be worked out by the graphics chip too, on rivers, lakes, floods and the sea. It looks the same and costs the processor about half as much. The old way is still the one you start with. In Dev lab, choose Water to switch.</p>
+   <h3>Feet, hands and weight that feel real</h3>
+   <p>Boots stay where you plant them, and their soles lie flat on a slope. Before, they slid along the ground as you walked.</p>
+   <p>Both hands take hold of a rock, an animal or timber that you carry. You see your arms when you swim and when you climb.</p>
+   <p>Weight counts. A boulder rises slowly and swings round after you, a whole tree even more. Heavy doors start slower than light ones. A blade stops in something big and passes through something small, with a short jolt you can feel in the controller. Nothing waits for it: your next move starts at once.</p>
+   <h3>Aiming that understands what you mean</h3>
+   <p>One rule now decides what you are pointing at, whatever it is and whatever you hold: trees, stumps, bushes, rocks, ore, loose things, wood, doors, vehicles, crops, animals, goods in the shop and things on the city's streets. What lies under the crosshair always comes first. A little beside it counts too, and so does the ground just in front of something low. When two things are close together, the one you were already pointing at stays chosen, so the highlight no longer jumps between them.</p>
+   <p>With the axe in your hand, facing a tree is enough. The game no longer picks a wall behind a tree, a parked car you only stand beside, or a shop item you are not looking at when a better choice is under the crosshair. Animals are easier to point at too. The rifle is as exact as before.</p>
+   <h3>Technical</h3>
+   <p>Every game now has a narrator: an object without a body that lays out the pieces, keeps enough of them within reach and can lay them out again. What it does is data, like the rest of a game. The animals it brings are real wild ones, and they are not saved.</p>
+   <p>A game can now say how far you can go and what your controls do while it runs. Whatever it leaves out is off, and all of it comes back at the end. Nobody wrote a path for the aliens. Each one keeps going, turns back at the edge of the field after a step nearer, and does what the neighbour beside it did. The march follows from that, and it changes when you shoot gaps into it.</p>
+   <p>One rule replaces separate guesses: a thing is worked on again once something on it could have moved by about two pixels. Distance, zoom and its own speed decide, whatever it is. In between, its triangles are kept and placed again for every frame, so only the pose waits, never the movement. Floods and fires used to have their own distance formula, which is gone.</p>
+   <p>In a test without a graphics card, the animals' share of a frame fell by about a quarter on the savanna and more than a third in the woods.</p>
+   <p>There is one shared answer to "is this behind the ground?", worked out from the land that is really drawn. Ground with tunnels, digs, cave mouths or river banks never hides anything. Above 1,500 m and on other planets nothing is skipped this way.</p>
+   <p>The new aiming.js takes the outlines that things.js already uses and compares every choice on one scale. About fourteen separate aim checks, each with its own numbers, were removed for it. Saves are unchanged.</p>
+  </article>
+  <article data-release="332">
+   <h3>Music that follows the moment</h3>
+   <p>The game now has music, and it listens to what is happening. Dawn is slow and warm. Night, caves, the sea, storms and space each have their own mood. When something hunts you, the calm slips away, a heartbeat starts, and it runs faster the closer you are to being caught.</p>
+   <p>A clock ticks softly under all of it. It takes its time at dawn, slows down at night and in space, and hurries when you are in danger.</p>
+   <p>When a bomb or an asteroid is on its way, the music tightens and then stops. Nothing plays until the blast has reached you and rolled away.</p>
+   <p>It is quiet by design and often leaves you alone. Settings has a Music volume next to Sound. Slide it all the way left to turn it off.</p>
+   <h3>Smoother when the frame rate dips</h3>
+   <p>When the game stutters for a moment, the world no longer leaps to catch up. It glides back over the next few frames. The ship also moves evenly on screens faster than 120 Hz.</p>
+   <p>Short button taps on a controller now always count, even when frames are slow, and the game reacts to them sooner.</p>
+   <p>Jumps are more forgiving. Press jump just before you land and you jump as soon as you touch the ground. Press it just after you walk off an edge and it still works.</p>
+   <h3>Wolf raid</h3>
+   <p>A new game on the quick wheel under Games. A camp goes up in front of you and wolves come for it from every side, 12 or 33 of them. Shoot them, use the sword or drive into them before they tear it down. Solo play only.</p>
+   <h3>Games from a description</h3>
+   <p>Games can now use any land animal or bird. They walk round trees and houses, keep their feet on the ground and fall when they are beaten, and they leave with the game. A game can also arrive as a list of data while you play, without a new build. Every list is checked field by field first, on the server and again in the browser, and nothing in it can run as code.</p>
+   <h3>Smart upscaling</h3>
+   <p>The world can be drawn with half the pixels and rebuilt into a sharp picture with smooth edges. Choose Off, Faster or Sharper in Settings, Smart upscaling. Compare upscaling runs all three where you stand and shows the frame rate of each. It is off until you turn it on.</p>
+   <h3>Technical</h3>
+   <p>There is no recording of a song. Sixteen sounds of strings, cello, breath, drum and clock are put together as you play, so it never repeats. One small reader sums up any moment as danger, silence, light and place, and any game or creature can add to it with one line.</p>
+   <p>Physics already ran 120 times a second with the walking view drawn between steps. After a 90 ms stutter the view used to move at 5.4 times its speed for one frame. Now it peaks at about 2 times and no time is lost. The world is never more than 0.12 seconds behind. A jump counts up to 0.15 seconds early and 0.12 seconds late.</p>
+  </article>
+  <article data-release="331">
+   <h3>Rain, soil and rivers run by the calendar</h3>
+   <p>Rain that falls into a river now travels down it. The water rises where the rain came in, and a while later farther down, longer and lower, until the river has taken it in. Flood water that runs into a river does the same.</p>
+   <p>Skipping ahead a week and watching that week pass now bring the same rain, the same wet ground and the same snow. Many more places can stay wet at once, and two floods far apart each get a rain cloud of their own.</p>
+   <h3>Forest fires burn the same whether you watch or not</h3>
+   <p>Skip ahead in the middle of a forest fire and you now find the whole burnt area it would have left. Until now a fire stopped where it was when you skipped, so a fire that would have taken 700 patches left 20. The same goes for the fires around an explosion.</p>
+   <h3>Technical</h3>
+   <p>What rain and floods leave behind is now a layer over nature. Each wet place, river wave and soaked-up flood is one row with a place, a size and the two dates between which it exists. One formula says what it is at any date, so a row costs nothing until someone looks, and at the end it is gone. The clock is walked in quarter hours that start at fixed dates, whoever is watching. Skipping a year takes about a tenth of a second.</p>
+   <p>These were removed: the store of soil water for each eighth of the globe, the list of river bumps that stayed where the rain fell, and the shortcut that dropped most of the rain from a long skip. Older worlds open as before, and their wet ground, river rises and soaked-up water are carried over into the new rows.</p>
+   <p>Fire works like a route map now. Trees, wind and slopes decide how fast it passes from one patch to the next, and each patch gets the date on which the fire arrives. Any moment is a look at those dates. When rain starts or stops, only the patches that are not burning yet are worked out again. The fixed quarter-second tick, the time a distant fire was behind, and the dice thrown on every step were removed. The spreading itself takes about a third less processor time.</p>
+  </article>
   <article data-release="330">
    <h3>Wind and water carry you</h3>
    <p>The front of a haboob is a moving wall of air now. It shoves you along as it hits, then settles into a wind you can walk in. Rivers and floods take you with them: ankle deep you hold your footing, in deep water you drift along.</p>
@@ -2318,7 +2380,7 @@
  <div class="optionGrid">
  <button data-icon="layers" id="costToggle">Visual costs<kbd>F10</kbd></button><button data-icon="graph" id="perfToggle">Frame graph<kbd>F3</kbd></button>
  <button data-icon="drop" id="eventsButton" data-page="eventPage">Running events<kbd>Shift F3</kbd></button><button data-icon="gauge" id="adminButton">Performance<kbd>F8</kbd></button>
- <button data-icon="drop" id="rainMode">Rain: Processor</button><button data-icon="gauge" id="rainCompare">Compare rain<kbd>25 s</kbd></button>
+ <button data-icon="drop" id="rainMode">Rain: Graphics chip</button><button data-icon="gauge" id="rainCompare">Compare rain<kbd>25 s</kbd></button><button data-icon="drop" id="waterMode">Water: Processor</button>
  </div>
 </div>
 <div id="eventPage" class="menuPage gallery" hidden>
@@ -2403,6 +2465,11 @@
   <small id="autoGraphicsTip">If this computer falls behind, trees and distant places are drawn a little nearer until play is smooth. The distances below are the most it will draw.</small>
  </div>
  <div class="rangeSetting">
+  <button id="upscaleMode" data-icon="peaks" aria-pressed="false" aria-describedby="upscaleTip">Smart upscaling · Off</button>
+  <button id="upscaleCompare" data-icon="gauge" aria-describedby="upscaleTip">Compare upscaling<kbd>25 s</kbd></button>
+  <small id="upscaleTip">The browser stretches the picture.</small>
+ </div>
+ <div class="rangeSetting">
   <label data-icon="peaks" for="renderDistance">Render distance <output id="distanceRead" for="renderDistance"></output></label>
   <input id="renderDistance" data-setting-group="Graphics" type="range" min="70" max="260" step="10" value="200" aria-describedby="distanceTip">
   <small id="distanceTip">See farther. Longer views can slow the game.</small>
@@ -2440,7 +2507,12 @@
   <small id="rifleAimTip">How fast the view turns with the rifle out and through its sight.</small>
  </div>
  <button id="airSprint" aria-pressed="false" title="Cycle personal flight speed through 2×, 3×, 4×, 8×, 16× and Off">Flight sprint · Off</button>
- <button data-icon="sound" data-act="sound" id="menuSound">Sound</button>
+ <button data-icon="sound" data-act="sound" id="menuSound" data-setting-group="Sound">Sound</button>
+ <div class="rangeSetting" style="grid-column:1/-1">
+  <label data-icon="sound" for="musicVolume">Music volume <output id="musicRead" for="musicVolume"></output></label>
+  <input id="musicVolume" type="range" min="0" max="100" step="5" value="60" aria-describedby="musicTip">
+  <small id="musicTip">Music follows the moment and often leaves you alone. Slide left to turn it off.</small>
+ </div>
  <button data-icon="full" data-act="full">Fullscreen<kbd>F</kbd></button>
  <button data-icon="minus" data-act="zoomOut">Zoom out<kbd>−</kbd></button>
  <button data-icon="plus" data-act="zoomIn">Zoom in<kbd>+</kbd></button>
@@ -2529,16 +2601,17 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./hud-room.js?v=327"></script>
 <script src="./chart.js?v=315"></script>
 <script src="./auto-graphics.js?v=231"></script>
-<script src="./boot.js?v=330"></script>
+<script src="./boot.js?v=333"></script>
 <script src="./astronomy.min.js"></script>
 <script src="./sky-time.js?v=171"></script>
 <script src="./climate.js?v=309"></script>
-<script src="./atmosphere.js?v=314"></script>
-<script src="./physics.js?v=330"></script>
+<script src="./layers.js?v=331"></script>
+<script src="./atmosphere.js?v=331"></script>
+<script src="./physics.js?v=333"></script>
 <script src="./ocean.js?v=171"></script>
 <script src="./content-registry.js?v=171"></script>
 <script src="./highways.js?v=171"></script>
-<script src="./universe.js?v=330"></script>
+<script src="./universe.js?v=333"></script>
 <script src="./regolith.js?v=295"></script><script src="./scene.js?v=315"></script>
 <script src="./wild.js?v=171"></script>
 <script src="./ground-detail.js?v=225"></script>
@@ -2546,21 +2619,21 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./titan-skin.js?v=323"></script>
 <script src="./twister.js?v=250"></script>
 <script src="./haboob.js?v=252"></script>
-<script src="./rain-chip.js?v=327"></script><script src="./rain-trial.js?v=327"></script>
+<script src="./rain-chip.js?v=327"></script><script src="./rain-trial.js?v=333"></script><script src="./water-chip.js?v=333"></script>
 <script src="./blast.js?v=314"></script>
 <script src="./puffs.js?v=319"></script>
 <script src="./far-effects.js?v=314"></script>
 <script src="./motorcar.js?v=320"></script>
-<script src="./metro.js?v=320"></script>
-<script src="./trees.js?v=304"></script>
-<script src="./collapse.js?v=329"></script>
+<script src="./metro.js?v=333"></script>
+<script src="./trees.js?v=333"></script>
+<script src="./collapse.js?v=333"></script>
 <script src="./boot-dust.js?v=271"></script><script src="./footprints.js?v=324"></script>
- <script src="./alpine.js?v=330"></script>
+ <script src="./upscale.js?v=332"></script><script src="./alpine.js?v=333"></script>
 <script src="./ecology.js?v=282"></script>
-<script src="./signals.js?v=328"></script>
-<script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=232"></script><script src="./field-audio.js?v=216"></script><script src="./blast-audio.js?v=272"></script><script src="./weather-audio.js?v=326"></script>
-<script src="./instruments.js?v=312"></script>
-<script src="./flight.js?v=328"></script>
+<script src="./signals.js?v=328"></script><script src="./moment.js?v=332"></script>
+<script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=232"></script><script src="./field-audio.js?v=216"></script><script src="./blast-audio.js?v=272"></script><script src="./weather-audio.js?v=326"></script><script src="./audio/score.js?v=332"></script><script src="./music.js?v=332"></script>
+<script src="./instruments.js?v=333"></script>
+<script src="./flight.js?v=333"></script>
 <script src="./scene-veil.js?v=285"></script>
 <script src="./divine.js?v=301"></script>
 <script src="./lives.js?v=303"></script>
@@ -2568,7 +2641,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./world-bestiary.js?v=303"></script>
 <script src="./tracking.js?v=244"></script>
 <script src="./lunar.js?v=271"></script>
-<script src="./expedition.js?v=319"></script>
+<script src="./expedition.js?v=333"></script>
 <script src="./forge.js?v=330"></script>
 <script src="./ship.js?v=78"></script>
 <script src="./ship-interior.js?v=286"></script><script src="./cabin.js?v=286"></script><script src="./ship-trips.js?v=286"></script>
@@ -2577,9 +2650,9 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./herd.js?v=326"></script>
 <script src="./sanctuary.js?v=326"></script>
 <script src="./habitat.js?v=157"></script>
-<script src="./things.js?v=328"></script>
-<script src="./mounts.js?v=326"></script>
-<script src="./companions.js?v=330"></script>
+<script src="./things.js?v=333"></script><script src="./aiming.js?v=333"></script>
+<script src="./mounts.js?v=333"></script>
+<script src="./companions.js?v=333"></script>
 <script src="./session.js?v=319"></script><script src="./coop.js?v=319"></script>
 <script src="./crew-water.js?v=142"></script>
 <script src="./rafts.js?v=330"></script>
@@ -2588,42 +2661,42 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./aim-dock.js?v=207"></script>
 <script src="./builder.js?v=267"></script>
 <script src="./market-place.js?v=174"></script>
-<script src="./farmland.js?v=319"></script>
-<script src="./townland.js?v=323"></script>
-<script src="./crossroads.js?v=283"></script>
+<script src="./farmland.js?v=333"></script>
+<script src="./townland.js?v=333"></script>
+<script src="./crossroads.js?v=333"></script>
  <script src="./commons.js?v=323"></script>
-<script src="./village-doors.js?v=319"></script>
-<script src="./camp.js?v=330"></script>
-<script src="./controller.js?v=321"></script>
+<script src="./village-doors.js?v=333"></script>
+<script src="./camp.js?v=333"></script>
+<script src="./controller.js?v=333"></script>
 <script src="./admin.js?v=179"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=271"></script><script src="./traffic.js?v=316"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=326"></script><script src="./routines.js?v=330"></script><script src="./characters.js?v=320"></script><script src="./townsfolk.js?v=296"></script><script src="./tamarack.js?v=323"></script><script src="./marksman.js?v=277"></script><script src="./trail.js?v=330"></script><script src="./giants.js?v=329"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=307"></script><script src="./phone-screen.js?v=319"></script><script src="./spawn.js?v=326"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=279"></script><script src="./workbench.js?v=321"></script><script src="./play.js?v=323"></script><script src="./flood.js?v=318"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=315"></script>
-<script src="./rest-shapes.js?v=297"></script><script src="./field-items.js?v=326"></script>
+<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=271"></script><script src="./traffic.js?v=316"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=333"></script><script src="./routines.js?v=330"></script><script src="./characters.js?v=320"></script><script src="./townsfolk.js?v=296"></script><script src="./tamarack.js?v=323"></script><script src="./marksman.js?v=277"></script><script src="./trail.js?v=333"></script><script src="./giants.js?v=329"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=307"></script><script src="./phone-screen.js?v=319"></script><script src="./spawn.js?v=332"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=333"></script><script src="./workbench.js?v=321"></script><script src="./play.js?v=332"></script><script src="./flood.js?v=318"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=315"></script>
+<script src="./rest-shapes.js?v=297"></script><script src="./field-items.js?v=333"></script>
 <script src="./submarine.js?v=319"></script>
-<script src="./bodies.js?v=330"></script><script src="./pieces.js?v=330"></script><script src="./crumple.js?v=317"></script><script src="./buggy.js?v=330"></script><script src="./parkour.js?v=326"></script><script src="./journeys.js?v=326"></script>
+<script src="./bodies.js?v=330"></script><script src="./pieces.js?v=330"></script><script src="./crumple.js?v=317"></script><script src="./buggy.js?v=333"></script><script src="./parkour.js?v=326"></script><script src="./journeys.js?v=326"></script>
 <script src="./sandbox.js?v=179"></script>
 <script src="./survey.js?v=279"></script>
 <script src="./event-watch.js?v=327"></script>
-<script src="./event-atlas.js?v=293"></script>
+<script src="./event-atlas.js?v=331"></script>
 <script src="./wild-rules.js?v=312"></script>
 <script src="./wildlife-clock.js?v=312"></script>
-<script src="./quick-find.js?v=321"></script>
+<script src="./quick-find.js?v=332"></script>
 <script src="./dials.js?v=323"></script>
 <script src="./trip-guide.js?v=286"></script>
 <script src="./field-check.js?v=297"></script>
 <script src="./action-dial.js?v=220"></script>
-<script src="./garden.js?v=309"></script>
+<script src="./garden.js?v=333"></script>
 <script src="./play-controls.js?v=176"></script>
 <script src="./shockwave.js?v=330"></script>
-<script src="./wildfire.js?v=314"></script>
+<script src="./wildfire.js?v=333"></script>
 <script src="./world-events.js?v=314"></script>
 <script src="./god.js?v=330"></script>
 <script src="./quest-film.js?v=326"></script>
 <script src="./lessons.js?v=319"></script>
-<script src="./game-list.js?v=328"></script><script src="./game-cast.js?v=328"></script><script src="./games.js?v=328"></script>
+<script src="./game-check.js?v=333"></script><script src="./game-list.js?v=333"></script><script src="./game-cast.js?v=333"></script><script src="./games.js?v=333"></script>
 <script src="./marine-life.js?v=171"></script>
 <script src="./field-guide.js?v=257"></script>
 <script src="./kits.js?v=171"></script>
-<script src="./cargo.js?v=281"></script>
+<script src="./cargo.js?v=333"></script>
 <script src="./market.js?v=174"></script>
 <script src="./trip.js?v=238"></script>
 <script src="./plumbing.js?v=258"></script>
@@ -2634,7 +2707,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./game-update.js?v=282"></script>
 <script src="./button-labels.js?v=301"></script>
 <script src="./play-time.js?v=282"></script>
-<script src="./fix-desk.js?v=330"></script>
+<script src="./fix-desk.js?v=332"></script>
 </template>
 <script src="./account.js?v=282"></script>
 <script src="./world-vault.js?v=323" onerror="document.getElementById('phase').textContent='World loader unavailable';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script><output id="waterAdvance" role="status" hidden></output>
