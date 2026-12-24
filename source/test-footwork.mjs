@@ -11,11 +11,16 @@ const [kind,i,j,x,y,z,h,r]=rock
 for(const third of [false,true]){
  s.third=third
  const a=third?.125:.169
- // One boot is on the flank, the other outside the footprint.
+ // One boot is on the flank, the other outside the footprint. A rock has the
+ // shape that is drawn, so look for its edge.
  for(const side of [-1,1]){
-  at(x-side*(r+.03),y)
+  let off=r*1.4
+  while(off>0&&m.rockTread(x-side*off,y,z)<z+.02)off-=.01
+  at(x-side*(off-.12+a),y)
   const v=pose(),near=side<0?29:32,far=side<0?32:29
-  assert(v[near]-v[far]>.09&&v[near]-v[far]<h+.05,[...v])
+  const [u,w]=g.local(),up=k=>m.rockTread(u+k*a,w,m.elevation(u+k*a,w))
+  const want=up(side)-up(-side)
+  assert(want>.02&&v[near]-v[far]>Math.min(want,.03)-.005&&v[near]-v[far]<h+.05,[want,...v])
   assert(Math.abs(Math.abs(v[near-2])-a)<.001)
  }
 }

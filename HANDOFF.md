@@ -222,7 +222,10 @@ its own starts with the last choice. The shared world never takes a player's sky
 - Hands: `grip()` in field-items.js, `timberHold()` and `haulHands()` in camp.js say where a load is held, in the one buffer that `carry::cargo` reads. `fieldcraft.reachTo(() => point)` sends the right hand to anything else for a moment. Arms never stay stretched toward a thing out of reach.
 - Weight: `things.heave(kg)` is the one pace for all that is held, carried or swung. `things.drag()` makes a load trail a turn, `things.swingTime(kg)` and `things.ease(t, slow)` time doors and lids, `things.gear` holds the weights of the hand tools, and `Heft` in camp.h reads the pace as `pilot[68]`.
 - Hits: `things.blow(kg, hard)` gives the camera kick (`motionFx.knock`, off with reduced motion), the controller's rumble (`instruments.thump`) and how far the edge stops, which goes to `m.toolBite`. The pause is in the picture of the arm only. No input waits for it, and walking with a load is not slower.
-- Tests: `source/test-planted.mjs`, `source/test-weight.mjs`.
+- Steps up and down: `footfalls` in alpine.js runs on the walk tick and plans each boot wherever the ground has an edge (rocks, logs, loose things). As a boot leaves the ground it picks a spot that carries the whole sole (`foothold`), lifts before the toe gets to the edge (`route`), and stays where it lands. The hips and the lens follow the line between the holds (`a.steps.line`, `hang` in physics.js). Stairs, kerbs and cut blocks still belong to `walkTread`, and level ground has no plan. `treads` in parkour.js slows the walk before a single step, the more the higher it is (`oneStep`). `takeBoots` and `landedAt` hand the boots to a climb and back.
+- A rock has only one shape, for the eye and for the boot: `stoneTop` asks `m.rockTread`. The radius and height in `contactSites` only say that one is near. Never stand on a dome made from them.
+- Villagers and other people step onto rocks up to 54 cm in `walkActor` (trail.js), slow down for them, and `bootSupport` in earth.cpp lifts their boots early.
+- Tests: `source/test-planted.mjs`, `source/test-weight.mjs`, `source/test-step-up.mjs`.
 
 ## Build 331 · rain, soil and rivers as dated layers
 

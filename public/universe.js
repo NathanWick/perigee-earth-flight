@@ -440,7 +440,12 @@ function bootStep(phase,length,pace){
  if(Math.abs(a)<=down)return {fore:-a/down*size,lift:0,down:true}
  const u=((a<0?a+turn:a)-down)/(turn-2*down)
  // It trails on for a moment as it leaves the ground.
- return {fore:(2*u*u*(3-2*u)-1-1.4*u*(1-u)*(1-2*u))*size,lift:Math.sin(Math.PI*u),down:false}
+ return {fore:(2*u*u*(3-2*u)-1-1.4*u*(1-u)*(1-2*u))*size,lift:Math.sin(Math.PI*u),down:false,turn:u}
+}
+// Metres from the body now to where a boot in the air comes down, at this pace.
+function landsAhead(turn,length,pace){
+ const down=stance(length,pace)
+ return (1-turn)*(2*Math.PI-2*down)*pace+Math.min(length,down*pace)
 }
 // How far a boot reaches from the hip.
 function bootReach(q,speed=q.v,third=q.third){return (.34+.13*(third?smooth(6,11,speed):0))*(1+.5*Math.max(0,1-footTempo(q)))}
@@ -592,8 +597,9 @@ function run(q,dt,c){
  let limit=(drive?mix(runSpeed,620,ramp*ramp):q.riding?5.7:3.2)*gait*(1-.5*low)
  // Leaves hold a walker back. A super sprint tears through them.
  if((f||x)&&limit<=16&&!q.riding&&!q.falling&&q.body===(globalThis.groundId||0)&&typeof alpine!=='undefined')limit*=1-.6*(alpine.leaves?.(q)||0)
- const pace=drive&&!q.riding&&!q.falling?globalThis.parkour?.pace(q,dt,f,x,limit)??limit:limit
- const speed=(q.falling?3.4:pace)/Math.max(1,Math.hypot(x,f))
+ const pace=(f||x)&&!q.riding&&!q.falling?globalThis.parkour?.pace(q,dt,f,x,limit)??limit:limit
+ // Held back, a stick pushed halfway still goes as fast as the step allows.
+ const speed=(q.falling?3.4:pace<limit?Math.min(limit,pace/Math.max(.05,Math.min(1,Math.hypot(x,f)))):limit)/Math.max(1,Math.hypot(x,f))
  // Starting off feels the same when stairs hold the pace down.
  const a=1-Math.exp(-dt*(q.falling?.52:drive&&q.v<=limit?(q.v<7?28:10)*(q.v<pace?limit/pace:1):32))
  q.east=mix(q.east,(f*Math.sin(heading)+x*Math.cos(heading))*speed,a)
