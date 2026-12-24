@@ -2906,6 +2906,21 @@ const alpine=(()=>{
   const [x,y]=local(p)
   dust.draw(p,ctx,{x,y,z:height(p)+p.h,gravity:localGravity(p.body),kind:kind(p.body),light:smooth(-.05,.12,p.sun[2]),project:pointInView})
  }
+ // The lens keeps this far from walls. The near plane is 5 cm ahead, and
+ // its corners are about twice that away on a wide screen.
+ const lensRoom=.13
+ let lensHeld=null
+ // Move a camera that stands `off` from the player's eye out of a wall. A dig
+ // changes the rock before it is drawn again, so for that one picture the last
+ // answer still counts.
+ function clearLens(p,x,y,off){
+  if(!m.lensRoom||p.body!==(globalThis.groundId||0))return off
+  const a=x+off[0],b=y+off[1],c=config[21]+p.h+off[2],now=performance.now()
+  const known=m.lensRoom(a,b,c,lensRoom),move=[...new Float32Array(m.memory.buffer,m.lensShift(),3)]
+  if(known||move.some(Boolean))lensHeld=move.some(Boolean)?{move,a,b,c,now}:null
+  else if(lensHeld&&(now-lensHeld.now>250||Math.hypot(a-lensHeld.a,b-lensHeld.b,c-lensHeld.c)>.5))lensHeld=null
+  return lensHeld?add(off,lensHeld.move):off
+ }
  function suitPose(pose,off){
   posture(pose,off)
   // How fast the hands move what they hold, once the tool is decided.
@@ -3402,7 +3417,7 @@ const alpine=(()=>{
      if(t>.24){
       // Close behind the helmet, go down with the bent knees as well.
       const crouched=rise?Math.min(0,stance)*(1-t):0
-      const [dx,dy,dz]=p.shoulder=add(mul(off,t),[0,0,rise+crouched])
+      const [dx,dy,dz]=p.shoulder=clearLens(p,x,y,add(mul(off,t),[0,0,rise+crouched]))
       renderX=x+dx;renderY=y+dy
       config[0]=renderX;config[1]=renderY;config[2]+=dz
       config[241]=renderX-config[0];config[242]=renderY-config[1]
@@ -3411,6 +3426,18 @@ const alpine=(()=>{
     }
     if(p.workLean&&p.shoulder)globalThis.fieldItems?.lean?.(p.shoulder)
     suitPose(pose,p.workLean?null:p.shoulder)
+   }
+  }
+  // Through the player's own eye. The body can stand closer to a wall than a
+  // lens may, so only the picture steps back, never the player.
+  if(p.walk&&!p.shoulder&&!p.mirror&&!p.mapPose&&!p.godSurvey&&!p.zooCam&&!p.trip){
+   const [dx,dy,dz]=clearLens(p,x,y,[0,0,0])
+   if(dx||dy||dz){
+    p.shoulder=[dx,dy,dz];p.ownEye=true
+    renderX=x+dx;renderY=y+dy
+    config[0]=renderX;config[1]=renderY;config[2]+=dz
+    config[241]=renderX-config[0];config[242]=renderY-config[1]
+    config[17]-=dx;config[18]-=dy
    }
   }
   // God mode can open right at the player's eye. Nobody sees their own head
@@ -3437,7 +3464,7 @@ const alpine=(()=>{
   }
   let bits
   // Clear the lookout sightline without changing the equipped tool.
-  if(p.walk&&!p.shoulder&&!p.mirror&&(globalThis.worldEvents?.trackingMeteor||globalThis.worldEvents?.watchingBlast)){
+  if(p.walk&&(!p.shoulder||p.ownEye)&&!p.mirror&&(globalThis.worldEvents?.trackingMeteor||globalThis.worldEvents?.watchingBlast)){
    config[180]=config[182]=config[248]=0
   }
   sceneLights(p)

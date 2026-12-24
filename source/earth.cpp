@@ -3772,6 +3772,7 @@ API(lampCasters) int lampCasters(double x,double y,double z){
 
 #include "underground.h"
 #include "solids.h"
+#include "lens.h"
 #include "flows.h"
 #include "guide.h"
 #include "water-gauge.h"

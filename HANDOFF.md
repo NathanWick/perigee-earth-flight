@@ -1,5 +1,12 @@
 # No Man’s Craft
 
+## The camera stays in front of walls
+
+- A body may stand closer to a wall than a lens may: the near plane is 5 cm ahead, its corners about 8 cm. `lensRoom` in `source/lens.h` returns the smallest move (`lensShift`) that leaves 13 cm to the drawn rock (`stonework::clearance` in `rock-pick.h`, also from up to half a metre behind it) and to everything built that `built()` knows: blocks, houses, the city, bridges. A new kind of solid wall belongs in `built()`.
+- `clearLens` in `public/alpine.js` applies it to the first-person eye and to the end of the third-person boom. Only the picture moves, up to about 20 cm. Never use it to decide where the player stands. After a dig the last answer holds until the rock is drawn again.
+- In first person the move is in `p.shoulder` and `p.ownEye` is true, so guides and tools line up with the picture. Ask `!p.shoulder||p.ownEye` for "is this the player's own eye".
+- Run `node source/test-cave-lens.mjs`.
+
 ## Settings are remembered by default
 
 `public/settings.js` loads first and keeps the player's menu choices on this
