@@ -80,6 +80,16 @@ globalThis.things=(()=>{
   }
   return null
  }
+ // Physics has settled a contact. Tell whoever listens, once for each blow, in
+ // the words of docs/games.md. What it is worth is never decided here.
+ const told=new WeakMap()
+ function met(striker,who,o,facts){
+  if(!globalThis.signals?.live?.('touch'))return
+  const what=o?.tags||[o?.kind||'solid',...o?.type&&typeof o.type==='string'?[o.type]:[]],key=what[0]+'/'+(o?.id??''),last=told.get(striker)
+  if(last?.key===key&&s.time>=last.time&&s.time-last.time<.5)return
+  told.set(striker,{key,time:s.time})
+  signals.report('touch',()=>({who,what,whatId:o?.id,...facts()}))
+ }
  // Something of `kg` strikes an outline at `speed` metres a second along nx,ny.
  // Both share the blow by weight. A light one pushes, a hard one knocks down
  // whoever stands there. Returns the speed the striker loses.
@@ -267,6 +277,9 @@ globalThis.things=(()=>{
   read:o=>({name:o.name,at:[o.x,o.y,o.z],kg:75*(656*o.k)**3*materials.stone.density/materials.flesh.density,material:'stone',alive:o.hp>0,condition:o.hp/4})})
  define('dragon',{hosts:()=>globalThis.civic?.dragonHosts?.()||[],seats:(o,rider)=>globalThis.civic.dragonSeats(rider),
   read:()=>({name:'City dragon',kg:38000,material:'flesh',alive:true})})
+ // What a running game has put here (game-cast.js). Cars, loose parts and
+ // cameras meet it like anything else. It is gone when the game ends.
+ define('actor',{near:(x,y,r)=>globalThis.games?.outlines(x,y,r)||[],read:o=>o.def&&{name:o.def.name||'Thing',kg:o.kg,material:'stone'}})
  define('item',{solid:true,near:(x,y,r)=>(globalThis.fieldItems?.solids||[]).filter(o=>Math.hypot(o.x-x,o.y-y)<r).map(o=>({...o,kind:'item'})),read:o=>globalThis.fieldItems?.facts?.(o)})
- return {materials,define,card,around,standing,sweep,place,hosts,seats,solid,strike,knockdown,injury,parts,mind,split,rockScale,mass,weight,age,lines,bodies,whole,harm,able,hurt,kinds:()=>[...kinds.keys()]}
+ return {materials,define,card,met,around,standing,sweep,place,hosts,seats,solid,strike,knockdown,injury,parts,mind,split,rockScale,mass,weight,age,lines,bodies,whole,harm,able,hurt,kinds:()=>[...kinds.keys()]}
 })()

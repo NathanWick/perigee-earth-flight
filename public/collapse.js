@@ -15,7 +15,7 @@ globalThis.collapse=(()=>{
  // What stands on the streets: name, pickaxe blows it takes, and height that
  // decides how long it takes to go over. Cars, stalls and planters give way
  // where they are.
- const wares=[,['Street lamp',3,'spark'],['Bench',2,'timber'],['Market stall',3,'crack'],['Bin',1,'land'],['Hydrant',2,'land'],['Traffic light',3,'spark'],['Car',4,'shatter'],['Planter',3,'stone']]
+ const wares=[,['Street lamp',3,'spark'],['Bench',2,'timber'],['Market stall',3,'crack'],['Bin',1,'land'],['Hydrant',2,'land'],['Traffic light',3,'spark'],['Car',4,'shatter'],['Planter',3,'stone'],['Bush',1,'chop']]
  const tippy=new Set([1,2,4,5,6])
  // What a vehicle meets in a slim one: its radius in metres, the force that
  // shears it off in N, and the work until it is down in J. The city's lamps
@@ -107,6 +107,14 @@ globalThis.collapse=(()=>{
   const t=hit.thing,key=place(t),[name,full]=wares[t.what],now=(hits.get(key)||0)+amount
   if(!allowed())return false
   blow(hit.point,.35)
+  // A bush by a house gives what any other bush gives.
+  if(t.what===9){
+   const id=forge.smash(t.x,t.y,4)
+   if(!id)return false
+   dust(t,.5)
+   if(!quiet&&typeof fieldcraft!=='undefined')fieldcraft.collectBrush?.(true,[id,t.x,t.y,4,237])
+   return true
+  }
   // What is left on the ground goes at the next blow.
   if(t.state>=0){
    if(!forge.smash(t.x,t.y,4))return false
@@ -138,17 +146,17 @@ globalThis.collapse=(()=>{
   const n=t.what===7?9:5
   for(let i=0;i<n;i++)puff(s.time+random(0,.12),t.cx+random(-t.hx,t.hx),t.cy+random(-t.hy,t.hy),t.low+random(.1,.5),random(-1,1),random(-1,1),random(.1,.7),.25*k,.9*k,random(1.2,2.6),.05)
  }
- // Benches and stalls in the path of a vehicle go down before the body meets
+ // Benches, stalls and bushes in the path of a vehicle go down before the body meets
  // them. Lamps and the like are posts the bodywork folds round; see posts.
  // Cars and planters stop the truck first; see ram.
  function plow(q,x,y,sin,cos,long,wide,u,v,speed,mass){
   if(q!==s||speed<5||!allowed()||!city()?.mesh?.metroThings||!city().inside(x,y,8))return 0
   let lost=0
   for(const t of nearby(x,y,long+1)){
-   if(t.state>=0||t.what!==2&&t.what!==3||t.low>city().grade+1)continue
+   if(t.state>=0||![2,3,9].includes(t.what)||t.low>city().grade+1)continue
    const [a,b]=foot(t),dx=a-x,dy=b-y,ahead=dx*sin+dy*cos,side=dx*cos-dy*sin
    if(Math.abs(side)>wide+.3||Math.abs(ahead)>long+.35||dx*u+dy*v<0)continue
-   if(topple(t,[u,v]))lost+=60/mass,globalThis.instruments?.hit([a,b,t.low+.6],7)
+   if(topple(t,[u,v],t.what===9))lost+=(t.what===9?8:60)/mass,globalThis.instruments?.hit([a,b,t.low+.6],7)
   }
   return Math.min(.4,lost)
  }
