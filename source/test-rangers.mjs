@@ -39,7 +39,7 @@ trail.restoreRemains([])
 assert(!trail.scanAnimal(lens))
 assert.equal(trail.saveRemains().length,0)
 delete globalThis.wildlifeClock
-assert.deepEqual($('belt').children.map(b=>b.id),["toolNone",...[0,15,5,12,13,1,2,3,4,8,9,16,14].map(i=>"tool"+i)])
+assert.deepEqual($('belt').children.map(b=>b.id),["toolNone",...[0,15,5,12,13,1,17,2,3,4,8,9,16,14].map(i=>"tool"+i)])
 fieldcraft.lit=true
 globalThis.garden={walking:false,onFoot(packet){this.walking=true;this.sowing=packet},leave(){this.walking=false}}
 trail.select(5);trail.cycle(1);assert(garden.walking)
