@@ -1807,6 +1807,8 @@ void handGeometry(){
  auto land=[&](V ray,float high,float out,V &g,V &cuff){
   const float t=Stroke::phase(),depth=dot(ray,front);
   if(t>0&&t<1&&(t<Stroke::mark()||!strokes.aimed)&&depth>.12f){
+   // A low stump or log can lie under the view. The blow still lands in sight.
+   ray=ray+up*mx(0,-.34f*depth-dot(ray,up));
    Swing mark;mark.drive=mark.away=1;
    V hand,shaft,bit,arm,other;
    if(params[182]?woodTool:params[248]==7)swingPose(mark,true,{},front,right,up,bob,hand,shaft,bit,arm);

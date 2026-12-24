@@ -53,10 +53,11 @@ for(const [name,set] of Object.entries(held)){
 
 // One hand on the axe and the pickaxe, and every blow is the same. At a
 // standing tree the axe comes from the upper right through the mark and goes on
-// to the lower left. At a log it chops straight down, and so does the pickaxe.
+// to the lower left. At a log it chops straight down, and so does the pickaxe. The mark of the log
+// is far below, and the blow is kept in view (1.2 ahead, .34 of that down).
 const strokes=[
  {name:'axe at a tree',up:.522,out:.17,hit:.218/.502,mark:[.05,1.3,-.12],set:(c,t)=>{c[182]=1;c[181]=t;c.set([.05,1.3,-.12,2],115)}},
- {name:'axe at a log',up:.522,out:.17,hit:.218/.502,mark:[0,1.2,-.7],down:true,set:(c,t)=>{c[182]=1;c[181]=t;c.set([0,1.2,-.7,1],115)}},
+ {name:'axe at a log',up:.522,out:.17,hit:.218/.502,mark:[0,1.2,-.408],down:true,set:(c,t)=>{c[182]=1;c[181]=t;c.set([0,1.2,-.7,1],115)}},
  {name:'pickaxe',up:.471,out:.30,hit:.164/.49,mark:[0,1,0],down:true,set:(c,t)=>{c[248]=7;c[249]=t}}
 ]
 for(const {name,up,out,hit,mark,set,down} of strokes){
@@ -84,7 +85,7 @@ for(const {name,up,out,hit,mark,set,down} of strokes){
   if(process.env.SHOW)console.log(name,path.map(p=>p.map(v=>v.toFixed(2)).join()).join(' '))
   assert(off<(name==='pickaxe'?.3:.14),`the ${name} lands ${off.toFixed(3)} off the mark`)
   assert(top[1]>land[1]+.3,`the ${name} comes from above`)
-  if(down)assert(Math.abs(top[0]-land[0])<.4&&Math.abs(near[0]-land[0])<.12,`the ${name} comes straight down`)
+  if(down)assert(Math.abs(top[0]-land[0])<.45&&Math.abs(near[0]-land[0])<.12,`the ${name} comes straight down`)
   else{
    assert(top[0]>land[0]+.15,`the ${name} comes from the right`)
    // Wood holds it back, air does not.
@@ -121,8 +122,8 @@ for(const [wide,high] of [[1600,1000],[560,1000]]){
 }
 assert(cuts[0][2]<cuts[1][2]-.2||cuts[0][1]<cuts[1][1]-.2,'one cut falls, the next comes in level')
 
-// Chips fly, lie still and then are gone.
-const count=()=>hold(()=>{},3).triangles,before=count(),z=m.elevation(0,-2)
-m.woodChips(0,-2,z+1,1.57,12,3,5)
-assert(count()>before+100,'chips fly');clock+=1;assert(count()>before,'chips lie on the ground');clock+=3;assert(count()<before+60,'chips are gone')
+// Chips fly, lie still and then are gone. The view looks down to where they land.
+const count=()=>hold(c=>c.set([0,.8,.6,0,.6,-.8],10),3).triangles,before=count(),z=m.elevation(0,-1.6)
+m.woodChips(0,-1.6,z+1,1.57,12,3,5)
+clock+=.5;assert(count()>before+100,'chips fly');clock+=.9;assert(count()>before+100,'chips lie on the ground');clock+=3;assert(count()<before+60,'chips are gone')
 console.log(`Held tools: ${kinds.length} models, ${points} points, ${Object.keys(held).length} grips, one-handed strokes, clear arms and chips passed`)
