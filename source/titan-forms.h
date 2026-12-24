@@ -210,7 +210,7 @@ void cairn(Stance &s){
  {Nod tilt(s.id);
  // A small head for such a body, and eyes far back under one long lintel.
  Coat b=high;b.rough=18;b.salt=61;b.snow=.9f;
- Ring skull[]={{head-axisX*62+axisZ*6,32,32},{head-axisX*28+axisZ*18,84,78},{head+axisX*26+axisZ*18,86,72},{head+axisX*58+axisZ*2,68,48},{head+axisX*74-axisZ*4,40,28},{head+axisX*80-axisZ*6,6,5}};
+ Ring skull[]={{head-axisX*62+axisZ*6,32,32},{head-axisX*28+axisZ*18,84,78},{head+axisX*26+axisZ*18,86,72},{head+axisX*58+axisZ*2,68,48},{head+axisX*74-axisZ*4,40,28},{head+axisX*80-axisZ*6,.2f,.2f}};
  skin(skull,6,axisY,22,14,b);
  Coat d=rock;d.rough=13;d.main=d.main*.86f;
  V brow=head+axisX*76+axisZ*25;
@@ -219,10 +219,10 @@ void cairn(Stance &s){
  eyes(head+axisX*68-axisZ*5,8,4,33,glow*.86f,blink(s),acts[s.id][14]);
  // The dark of its mouth, and a slow jaw with a beard of hanging stone.
  {Coat gum=rock;gum.main=gum.main*.22f;gum.dark=gum.dark*.22f;gum.grows=BARE;gum.rough=6;gum.snow=0;
-  Ring throat[]={{head-axisX*52-axisZ*20,40,36},{head-axisX*20-axisZ*26,66,56},{head+axisX*34-axisZ*30,60,46},{head+axisX*56-axisZ*30,40,30},{head+axisX*60-axisZ*30,6,5}};
+  Ring throat[]={{head-axisX*52-axisZ*20,40,36},{head-axisX*20-axisZ*26,66,56},{head+axisX*34-axisZ*30,60,46},{head+axisX*46-axisZ*30,40,30},{head+axisX*49-axisZ*30,.2f,.2f}};
   skin(throat,5,axisY,14,8,gum);}
  V jaw=head+axisX*36-axisZ*(41+3*sin1(s.t*2)+34*acts[s.id][11]);
- Ring chin[]={{jaw-axisX*58+axisZ*15,64,34},{jaw,80,42},{jaw+axisX*32,64,34},{jaw+axisX*47,33,18},{jaw+axisX*52,5,4}};
+ Ring chin[]={{jaw-axisX*58+axisZ*15,64,34},{jaw,80,42},{jaw+axisX*32,64,34},{jaw+axisX*47,33,18},{jaw+axisX*52,.2f,.2f}};
  skin(chin,5,axisY,16,10,d);
  for(int j=0;j<(farRig?5:11);j++){
   float y=(j-(farRig?2:5))*(farRig?26:12.2f),f=rand1(j+90);
