@@ -204,7 +204,7 @@ bool resume(Agent &o,int t,float k,const Routine &r,double x,double y,float yaw,
  }
  // Deadlines from before the trip have passed. Progress starts afresh.
  o.stamp=o.lived=T;o.next=T+.24f*rand1(o.id+61);o.search=T+1.7f*rand1(o.id+152);
- o.task=0;o.stuck=0;o.blocked=false;o.detourUntil=0;
+ o.task=0;o.stuck=0;o.blocked=false;o.detourUntil=o.outUntil=o.outCheck=0;o.heldSince=T;
  return true;
 }
 }

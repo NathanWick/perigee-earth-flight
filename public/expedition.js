@@ -185,7 +185,7 @@ function craftOnFoot(p){
  ctx.restore()
 }
 function tag(x,y,text,color){
- if(x<0||y<0||x>W||y>H)return
+ if(x<0||y<0||x>W||y>H||globalThis.clearHands?.on)return
  ctx.save();ctx.translate(x,y);ctx.scale(dpr,dpr)
  ctx.font='12px Mono,monospace';ctx.textAlign='center';const width=ctx.measureText(text).width+18
  ctx.fillStyle='#051221cb';ctx.beginPath();ctx.roundRect(-width/2,-22,width,22,6);ctx.fill()
@@ -456,106 +456,13 @@ function listAtlas(){
   };list.append(row)
  }
 }
-let category='All'
 const groups=['All','Mammals','Birds','Reptiles','Bugs','Aquatic','Amphibians']
 function family(i){return lifeProfiles[i].family}
-// These are the same homes, encounter sizes and routines used by the simulation.
-const journal=(()=>{
- const homes={den:'Den',burrow:'Burrow',nest:'Nest',roost:'Roost',hive:'Hive',mound:'Mound',
-  lodge:'Homestead',bed:'Grass bed',reed:'Reed bed',reef:'Reef',shoal:'Feeding grounds',
-  range:'Open range',rock:'Rock shelter',flower:'Flower patch',ice:'Ice shelf'}
- const diets={graze:'Grazes',browse:'Browses',hunt:'Hunts',forage:'Forages',fish:'Fishes',
-  nectar:'Sips nectar',filter:'Filter feeds',scavenge:'Scavenges'}
- const timing={day:'by day',night:'at night',dawn:'at dawn and dusk',any:'day or night'}
- const biomes=['village meadow mountain','canyon river sandstone','wetlands delta marsh',
-  'savanna plains','glacier arctic snow','prairie grassland','forest woodland','desert oasis',
-  'rainforest jungle river','ocean sea coast lagoon']
- const rows=[]
- const fold=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
- function social(p){
-  if(p.form==='solo')return 'Solitary'
-  if(p.form==='pair')return p.lo===2?'Pair':'Solo or paired'
-  const n=p.lo===p.hi?p.lo:p.lo+'–'+p.hi
-  const group=p.form[0].toUpperCase()+p.form.slice(1)
-  return group+' of '+n
- }
- function build(name,i){
-  const p=lifeProfiles[i],place=reserves[p.area][0],group=social(p)
-  const behavior=(i===83?'Seeks mates':diets[p.food])+' '+timing[p.active]
-  const cue=p.trust<.5?'Very shy of people':p.response==='bold'?p.food==='hunt'?'Dangerous when hungry':'Stands its ground':p.response==='curious'?'May approach you':
-   p.form==='pack'||p.form==='school'||p.form==='flock'||p.form==='pod'?'Travels in formation':
-   p.form==='family'||p.form==='pair'&&p.lo===2?'Stays close to companions':'At ease with people'
-  const habits=cue+(p.territorial?' · Defends territory':'')
-  const portrait=document.createElement('i')
-  portrait.className='portrait'
-  portrait.setAttribute('aria-hidden','true')
-  portrait.dataset.area=p.area
-  portrait.style.backgroundPosition=(i%12)*100/11+'% '+Math.floor(i/12)*100/11+'%'
-  const row=document.createElement('div'),info=document.createElement('div')
-  row.className='track'
-  const status=lineElement('span','Logged')
-  const title=lineElement('strong',name)
-  title.append(status)
-  info.append(title,lineElement('em',place+' · '+group),lineElement('em',homes[p.home]+' · '+behavior),lineElement('em',habits))
-  const track=lineElement('button','Travel'),take=lineElement('button','Adopt')
-  track.className='trackWild'
-  track.setAttribute('aria-label','Travel to '+name)
-  track.title='Travel to '+name+' in '+place
-  track.onclick=()=>wildlifeTrail.track(i)
-  take.setAttribute('aria-label','Adopt '+name)
-  take.onclick=()=>companions.adopt(i)
-  const clues=document.createElement('small')
-  clues.className='fieldClues'
-  for(const [label,text] of [['Habitat',p.habitat],['Signs',p.tracks]]){
-   const clue=document.createElement('span')
-   clue.append(lineElement('b',label),text)
-   clues.append(clue)
-  }
-  row.append(portrait,info,track,take,clues)
-  const search=[name,family(i),place,biomes[p.area],group,homes[p.home],behavior,habits,p.response,p.habitat,p.tracks,
-   p.territorial?'territorial':'',p.form==='solo'?'':p.form,i===83?'':p.food,p.home,
-   p.active==='night'?'nocturnal':p.active==='day'?'diurnal':p.active==='dawn'?'crepuscular':'',
-   p.hi===1?'solo alone':''].join(' ').toLowerCase()
-  return {row,status,track,take,search:fold(search),group:family(i)}
- }
- return function update(){
-  const list=$('journal'),query=fold($('speciesSearch').value.trim())
-  const enabled=i=>globalThis.worldContent?.speciesEnabled?.(i)!==false
-  const total=species.filter((_,i)=>enabled(i)).length
-  const found=species.filter((_,i)=>enabled(i)&&logged(i)).length,locked=!!(s.homing||s.trip)
-  const filter=category+'|'+query+'|'+total
-  const key=[filter,found,s.walk,s.body,locked].join('|')
-  if(list.dataset.mask===key&&$('drawerTag').textContent.startsWith('SURVEY'))return
-  list.dataset.mask=key
-  $('drawerTag').textContent='SURVEY  ·  '+found+' / '+total
-  if(!rows.length){
-   $('speciesSearch').placeholder='Search animals, habitats or tracks'
-   for(const group of groups){
-    const b=lineElement('button',group)
-    b.onclick=()=>{category=group;$('speciesSearch').value='';journal()}
-    $('families').append(b)
-   }
-   species.forEach((name,i)=>rows.push(build(name,i)))
-  }
-  for(const btn of $('families').children)btn.setAttribute('aria-pressed',String(btn.textContent===category))
-  // Keep controller focus in place as the co-op survey gains new sightings.
-  rows.forEach(({row,status,track,take},i)=>{
-   status.hidden=!logged(i)
-   row.classList.toggle('active',!status.hidden)
-   take.disabled=!s.walk||s.body!==(globalThis.groundId||0)
-   track.disabled=locked
-  })
-  if(list.dataset.filter===filter)return
-  list.dataset.filter=filter
-  const words=query.split(/\s+/)
-  const visible=rows.filter((r,i)=>enabled(i)&&(category==='All'||r.group===category)&&words.every(w=>r.search.includes(w)))
-  list.replaceChildren(...(visible.length?visible.map(r=>r.row):[lineElement('p','No matches. Try a species, a biome or a time of day.')]))
- }
-})()
-$('speciesSearch').oninput=()=>{category='All';journal()}
 // A panel opens as a dial. Its page remains as the list view, for typing a
 // search and for controls that a search result points to.
 function openPanel(next,list=false){
+ // The field guide is a book of its own over the game.
+ if(next==='guideBook'){if(panel)openPanel('');return globalThis.fieldGuide?.open('animals')}
  if(next!=='zooMap'&&typeof park!=='undefined'&&park.watching)park.stopWatching()
  if(next&&typeof trail!=='undefined')trail.stopBeam?.()
  if(next!=='chartPanel')$('drawer').classList?.remove?.('bigMap')
@@ -565,13 +472,13 @@ function openPanel(next,list=false){
  const dial=next&&!list&&globalThis.panelDial?.has(next)?next:''
  panel=dial?'':next;keys={};drag=null
  $('drawer').hidden=!panel
- for(const id of ['atlas','chartPanel','party','guideBook','hangar','reserves','bonds','zooMap'])$(id).hidden=id!==panel
+ for(const id of ['atlas','chartPanel','party','hangar','reserves','bonds','zooMap'])$(id).hidden=id!==panel
  if(dial)return panelDial.open(dial)
  if(!panel)return
  const travel=['atlas','chartPanel','reserves'].includes(panel)
  $('travelTabs').hidden=!travel
  if(travel)for(const tab of $('travelTabs').children)tab.setAttribute('aria-pressed',String(tab.dataset.route===panel))
- $('drawerTitle').textContent=travel?'Travel':panel==='party'?'Online co-op':panel==='hangar'?'Ship settings':panel==='bonds'?'Companions':'Field guide'
+ $('drawerTitle').textContent=travel?'Travel':panel==='party'?'Online co-op':panel==='hangar'?'Ship settings':panel==='bonds'?'Companions':'Pinecrest Zoo'
  $('drawerTag').textContent=travel?'NAVIGATION':'EXPEDITION'
  if(panel==='bonds')companions.menu()
  if(panel==='reserves')listReserves()
@@ -580,7 +487,6 @@ function openPanel(next,list=false){
  if(panel==='hangar')flightDeck.refresh()
  if(panel==='atlas')listAtlas()
  if(panel==='party')crewUI()
- if(panel==='guideBook')journal()
  $('drawer').scrollTop=0
  if(travel)$('travelTabs').querySelector('[aria-pressed=true]').focus({preventScroll:true})
 }
@@ -718,7 +624,6 @@ function expeditionHUD(){
   $('route').textContent='DRIVE  ·  '+Math.ceil(s.trip.duration-s.trip.time)+' s'
  }else if(!landable){$('autoText').textContent='Travel';$('route').textContent='ORBIT ONLY'}
  else if(!s.landed&&!s.launch&&!s.auto)$('autoText').textContent=s.body===0&&s.h<400?'Safe land in place':'Land on '+titleOf(s.body)
- if(panel==='guideBook')journal()
  flightDeck.display()
 }
 $('atlasButton').onclick=()=>togglePanel('atlas')

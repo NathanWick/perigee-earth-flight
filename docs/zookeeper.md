@@ -1,8 +1,8 @@
 # Zookeeper
 
-The roster includes 142 animals by default. The optional **Mystical** kit adds unicorns and dragons. Press **F1** for Wildlife Rolodex. Flag up to six targets for the compass. Select **Quests** to track expeditions or start a dive to survey the Titanic or Bismarck.
+The roster includes 142 animals by default. The optional **Mystical** kit adds unicorns and dragons. Press **Q** for the field guide. Track up to six targets for the compass. Select **Quests** to track expeditions or start a dive to survey the Titanic or Bismarck.
 
-The **Wildlife field guide** shows the enabled species. Search for a species, habitat, track, shelter, social group or time of day. **Travel** finds a wild member of that species at its home reserve and starts tracking it. **Adopt** adds a companion where you are. Player pets can also walk to their individual homes at the zoo.
+The **field guide** shows the enabled species. Search for a species, habitat, track, shelter, social group or time of day. **Place one here** puts a wild one in front of you and **Take its egg** puts its egg in your hand. **Go to its home** finds a wild member of that species at its home reserve and starts tracking it. **Adopt** adds a companion where you are. Player pets can also walk to their individual homes at the zoo.
 
 ## How to read the roster
 

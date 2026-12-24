@@ -432,7 +432,7 @@ body.riding #hud #pilot{left:auto;right:var(--edge);bottom:max(17px,env(safe-are
 }
 #padWheel[data-dense=true] [data-action] span{max-width:17cqw}
 #padWheel [aria-current=true] span{color:var(--key)}
-#padWheel[data-page=""] [data-action=groupWarp] span{color:var(--warp)}
+#padWheel[data-page=""] [data-action=up] span{color:var(--nav)}
 
 #padWheel [data-action] svg.art{width:78%;height:78%;filter:drop-shadow(0 .35cqw .35cqw #04192c88)}
 #padWheel [data-action=groupSpeed] span{max-width:27cqw}

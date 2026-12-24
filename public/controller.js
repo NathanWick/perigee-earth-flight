@@ -27,7 +27,7 @@ const pad=(()=>{
   $('sprintSpeed').setAttribute('aria-pressed',String(!!run))
   $('airSprint').textContent='Flight sprint · '+air
   $('airSprint').setAttribute('aria-pressed',String(flySprint))
-  $('wheelPace').textContent='Sprint speeds'
+  $('wheelPace').textContent='Movement'
   $('runPace').textContent='Walk sprint'
   $('wheelSprint').textContent=flying?'L3 · Flight sprint · '+air:'L3 · Walk sprint · '+foot
  }
@@ -167,7 +167,7 @@ const pad=(()=>{
  }
  // Delay single shoulder taps until release. Once the buttons overlap
  // neither release can change the equipped tool, even on an early cancel.
- const kinds={warp:'Teleport',nav:'Travel',craft:'Building',learn:'Lessons',games:'Games',gear:'On foot',viewKey:'Camera',fix:'Fix request',soundKey:'Sound',pilot:'Ship',view:'Settings',crew:'People & wildlife',vehicles:'Vehicles',clock:'Time',world:'World'}
+ const kinds={nav:'Travel',craft:'Building',learn:'Lessons',games:'Games',gear:'On foot',viewKey:'Camera',fix:'Fix request',soundKey:'Sound',pilot:'Ship',crew:'People & wildlife',vehicles:'Vehicles',clock:'Time',world:'World'}
  function wheelAction({action,kind}){
   if(action==='cabin')return globalThis.shipCabin?.toggle()
   if(action==='fix')return globalThis.fixDesk?.open()
@@ -179,9 +179,9 @@ const pad=(()=>{
    if(action==='hover')return shipCabin.hover()
    if(action==='orbitHold')return shipCabin.coast()
    if(action==='view')return shipCabin.switchView()
-   if(['down','course','orbit','fall','base','center','god'].includes(action)||kind==='warp')shipCabin.toggle()
+   if(['down','course','orbit','fall','center','god'].includes(action))shipCabin.toggle()
   }
-  const panels={up:s.body===0?'reserves':'atlas',left:'bonds',right:'party',atlas:'atlas',guide:'guideBook',hangar:'hangar'}
+  const panels={up:s.body===0?'reserves':'atlas',left:'bonds',right:'party',hangar:'hangar'}
   if(action==='submarine'){
    if(s.rover?.sub)return submarine.toggle()
    const choices=[
@@ -201,9 +201,11 @@ const pad=(()=>{
   if(action==='buggy'||action==='roadster'||action==='tractor'||action==='front'||action==='leveler'||action==='ski')return buggy.toggle(action)
   if(action==='takeMe'||action==='flyMe')return tripGuide.open()
   if(action==='fieldGuide')return globalThis.fieldGuide?.open()
+  if(action==='time')return panelDial.sky()
+  if(action==='wings')return handlers.Digit0()
+  if(action==='christmas')return $('christmas').click()
   if(action==='equipment')return globalThis.gear?.open()
-  if(action==='census')return wildlifeClock.report()
-  if(action==='clockPanel'||action==='weatherPanel')return playControls.toggle(action)
+  if(action==='weatherPanel')return playControls.toggle(action)
   if(action==='garden')return globalThis.garden?garden.onFoot():godMode.garden()
   if(action==='god')return godMode.enter()
   if(action==='craft')return fieldcraft.key('KeyZ')
@@ -211,39 +213,24 @@ const pad=(()=>{
   if(action==='ride')return !s.riding&&!companions.inspectAim?.()?.ride&&globalThis.mounts?.press(true)||companions.ride()
   if(action==='runSprint')return nextRun()
   if(action==='flySprint')return nextFlight()
-  if(action==='clockRate'){
-   const list=garden.clockSteps
-   garden.clock(list[(list.findIndex(garden.activeRate)+1)%list.length],true)
-   return
-  }
-  if(kind==='clock')return garden.clock(action)
   if(action==='events')return eventWatch.open()
-  if(action==='wildpark'||action==='city')return civic.visit(action)
-  if(action==='zoo')return park.directory()
   if(panels[action])return openPanel(panels[action])
   if(action==='down')return s.walk||s.landed?surfaceMode():guidance()
-  if(kind==='warp'&&action!=='experiments'){
-   if(globalThis.panelDial)return panelDial.explore(action)
-   openPanel('reserves')
-   return $('scout').querySelector('[data-explore="'+action+'"]').click()
-  }
-  if(action==='map')return earthChart.padMap(0,null,null,0,0,0,0,ps)
-  const sub={worldTools:'worldTools',gear:'gearPage',options:'optionsPage',animals:'animalsPage',water:'waterPage',weather:'weatherPage',lab:'labPage',experiments:'fieldPage'}
+  const sub={water:'waterPage',weather:'weatherPage',giants:'giantsPage',experiments:'fieldPage'}
   if(sub[action]){
    menu(true);playMenu.page(sub[action]);return
   }
-  const key={view:'KeyV',sound:'KeyM',fps:'F3',orbit:'KeyR',orbitHold:'KeyK',course:'Course',hover:'Digit0',base:'KeyY',fall:'Digit8',sunset:'F4'}
+  const key={view:'KeyV',sound:'KeyM',orbit:'KeyR',orbitHold:'KeyK',course:'Course',hover:'Digit0',fall:'Digit8'}
   if(key[action])return handlers[key[action]]()
   if(action==='rate')return landingSpeed.open()
   if(action==='fast')return fastForward()
   if(action==='center')return recenter()
-  if(action==='levelFly'||action==='repair')$(action==='repair'?'repair':'level').click()
  }
  function locked(action){
   const bar=globalThis.games?.bars(action);if(bar)return bar
   if(action==='submarine'&&s.body)return 'Earth only'
   if((action==='weatherPanel'||action==='weather')&&s.body)return 'Earth only'
-  if((page==='clock'||action==='clockPanel'||action==='weatherPanel')&&globalThis.garden?.clockBlocked)return 'Solo play only'
+  if(action==='weatherPanel'&&globalThis.garden?.clockBlocked)return 'Solo play only'
   if(action==='god'&&s.body&&!solid(s.body))return 'Choose a planet'
   if((action==='buggy'||action==='roadster'||action==='tractor'||action==='front'||action==='leveler'||action==='ski'||action==='experiments')&&s.body!==(globalThis.groundId||0))return 'Earth only'
   if(s.rover&&['god','ride','craft','hover'].includes(action))return 'Exit the vehicle first'
@@ -251,17 +238,17 @@ const pad=(()=>{
   if(action==='flyMe')return globalThis.shipTrips?.refusal()||''
   if(action==='ride'&&!s.riding&&!globalThis.mounts?.active&&((s.body||0)!==(globalThis.groundId||0)||s.climb))return 'Explore on foot first'
   if(action==='ride'&&!s.riding&&typeof fieldcraft!=='undefined'&&fieldcraft.joining)return 'Finish building first'
-  if((action==='water'||action==='zoo')&&s.body!==(globalThis.groundId||0))return 'Earth only'
-  if(action==='animals'&&(!s.walk||(s.body||0)!==(globalThis.groundId||0)))return 'Walk on the ground first'
+  if((action==='water'||action==='giants')&&s.body!==(globalThis.groundId||0))return 'Earth only'
+  if(action==='giants'&&(s.trip||s.climb||s.homing||s.h>3200))return 'Near the ground only'
+  if(action==='wings'&&s.rover)return 'Exit the vehicle first'
   if(action==='hover'&&s.landed)return 'Lift off first'
   if((action==='fast'||action==='rate')&&!landingSpeed.available())return 'Fly above 35 m first'
   if(action==='fall'&&!(s.free||s.coast))return 'Release thrust at 20 km'
   if(action==='orbit'&&(s.launch||s.h>=START))return 'Already in space'
-  if(action==='repair'&&$('repair').disabled)return 'Land to repair'
   return ''
  }
  // DOM order is clockwise. Derive rendering, hit sectors and fine steps
- // from the same visible commands. Teleport is always north.
+ // from the same visible commands. Travel is always north.
  let ring=[],page='',aim=-1,angles=[],sector=0,shortcut=null
  let shoulder=0,downAt=null,choice=null,neutral=false,stepKey=-1,stepAt=0
  const wheelDelay=650
@@ -297,7 +284,7 @@ const pad=(()=>{
  }
  // Keep a choice in its original sector when changing a preference. The
  // badge reflects the actual value, rather than the action the button takes.
- const switches=new Set(['sound','fps','levelFly','runSprint','flySprint','clockRate','clockPanel','weatherPanel'])
+ const switches=new Set(['sound','runSprint','flySprint','weatherPanel','christmas'])
  function refreshSettings(){
   for(const item of ring){
    const k=item.dataset.action
@@ -305,15 +292,13 @@ const pad=(()=>{
    switch(k){
     case 'flySprint':on=flySprint;if(on)value=flightBoost+'×';break
     case 'runSprint':on=!!run;value=runName();break
-    case 'clockRate':on=!globalThis.garden?.activeRate('clockStop');value=globalThis.garden?.speed;break
-    case 'clockPanel':case 'weatherPanel':on=globalThis.playControls?.active===k;break
+    case 'weatherPanel':on=globalThis.playControls?.active===k;break
+    case 'christmas':on=festive;break
     case 'weather':on=typeof skyRules!=='undefined'&&!skyRules.calm;break
     case 'sound':on=typeof audio!=='undefined'&&audio;break
-    case 'fps':on=!$('pacing')?.hidden;break
     case 'hover':on=!!s.hold;break
     case 'fast':on=!!s.fast;break
     case 'course':on=!!s.course;break
-    case 'levelFly':on=!!flightDeck.settings.level;break
     default:continue
    }
    value??=on?'On':'Off'
@@ -327,7 +312,7 @@ const pad=(()=>{
   }
  }
  const group=item=>item.dataset.action.startsWith('group')
- const groups={speed:'Sprint speeds',warp:'Fast travel',crew:'People & wildlife',vehicles:'Vehicles',world:'World',clock:'Time',pilot:'Flight controls',view:'Settings',nav:'Travel'}
+ const groups={speed:'Movement',crew:'People & wildlife',vehicles:'Vehicles',world:'World',pilot:'Flight controls'}
  function showRing(wheel,next='',back=''){
   dwelling=holdSource=null;press?.clear()
   wheel.dataset.filling=''
@@ -343,7 +328,7 @@ const pad=(()=>{
    if(item.dataset.action==='fix'&&!globalThis.fixDesk?.linked){item.hidden=true;return false}
    item.dataset.favorite=String(favorite.includes(item)||group(item)&&favorite.some(b=>b.dataset.kind===item.dataset.kind&&b.dataset.action!=='god'))
    const {kind,flight,walk}=item.dataset
-   const main=group(item)||['craft','learn','games','gear','viewKey','soundKey','fix'].includes(kind)||item.dataset.action==='god'
+   const main=group(item)||['craft','learn','games','nav','clock','viewKey','soundKey','fix'].includes(kind)||item.dataset.action==='god'
    item.hidden=(s.walk?flight!==undefined:walk!==undefined)||(page?main||kind!==page:!main)
    return !item.hidden
   })
@@ -450,7 +435,6 @@ const pad=(()=>{
   const opens=choice&&group(choice)&&!shortcut&&!(kind==='pilot'&&s.walk)
   const reason=choice&&locked(action)
   if(choice)wheel.style.setProperty('--bearing',angles[ring.indexOf(choice)]+'deg')
-  const style=action==='river'&&typeof riverStyle==='function'?riverStyle()+' · ':''
   const write=(id,val)=>{if($(id).textContent!==val)$(id).textContent=val}
   if(modifier){
    const pick=modifier.options[ring.indexOf(choice)]
@@ -461,23 +445,23 @@ const pad=(()=>{
   }
   const direct={up:'Travel',down:$('wheelShip').textContent,left:'Pets',right:'Co-op'}
   const title=shortcut?direct[shortcut]:!page&&kind==='pilot'&&s.walk?direct.down:choice?.querySelector?.('span')?.textContent.trim()||choice?.textContent.trim()
-  write('wheelType',page==='clock'&&globalThis.garden?garden.calendar:page?groups[page]:opens?'Quick actions':kind?kinds[kind]:'Quick actions')
+  write('wheelType',page?groups[page]:opens?'Quick actions':kind?kinds[kind]:'Quick actions')
   const state=shortcut?'':choice?.dataset.state
   const detail=action==='weather'&&state==='On'&&typeof forecasts!=='undefined'?' · '+forecasts[s.climate||0]:''
   write('wheelHelp',state?title+' · '+state+detail:title||(page?'Pick an option':'Aim either stick'))
   if(action==='weather'||switches.has(action)){
-   const cycle=action==='clockRate'||action==='flySprint'||action==='runSprint'
+   const cycle=action==='flySprint'||action==='runSprint'
    const keys=keyboardWheel?'Enter':'A'
    const quick=keyboardWheel?'R':'R3'
    write('wheelTip',reason||legend(action==='weather'?keys+'  Skies  ·  '+quick+'  Toggle':keys+' / '+quick+(cycle?'  Cycle':'  Toggle')))
    return
   }
   if(keyboardWheel){
-   write('wheelTip',reason||style+(opens?'Enter  Open':'Enter  Select')+' · Hold arrow')
+   write('wheelTip',reason||(opens?'Enter  Open':'Enter  Select')+' · Hold arrow')
    return
   }
   const label=opens?'A  Open':'A  Select'
-  write('wheelTip',reason||style+legend(!choice?(page?'Aim either stick':'Release shoulders to browse'):label+' · Hold direction'))
+  write('wheelTip',reason||legend(!choice?(page?'Aim either stick':'Release shoulders to browse'):label+' · Hold direction'))
 
  }
  function quickSetting(){
@@ -1267,7 +1251,7 @@ const pad=(()=>{
      // stroke before switching so held RT can't turn a dig into a fill.
      const motion={x,y,look,pitch,lift:s.wings||s.swim?+btn[0]-btn[1]:0,boost:running,quick:false}
      if(pressed[6]&&typeof trail!=='undefined'){
-      if(trail.spawnEgg){menu(true);playMenu.eggs();return}
+      if(trail.spawnEgg){fieldGuide.open('animals');return}
       if(trail.rifle){giants.zoom(true,'pad');if(pressed[7])trail.press('pad');return motion}
       if(trail.axe){trail.key('Slash');return motion}
       if(trail.handTorch){trail.select(3);return motion}
