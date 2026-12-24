@@ -233,6 +233,11 @@ globalThis.atmosphere=(()=>{
   dirty=true
   return c.id
  }
+ // Neighbours can draw a cloud along.
+ function nudge(id,e,n){
+  const c=a?.clouds.find(c=>c.id===id)
+  if(c){c.x0=wrap(c.x0+e);c.y0+=n}
+ }
  // One growing fire feeds one plume. Debit fuel only on each newly
  // scorched annulus. A passing shower ends future emissions immediately.
  function burn(q,stamp,band){
@@ -981,6 +986,6 @@ globalThis.atmosphere=(()=>{
    return list.length?{gone:Math.max(...list.map(c=>a.time-c.start)),left:Math.max(...list.map(c=>c.life-a.time+c.start))}:null
   },
   // Sea clouds are the everyday sky. Only these come from an event.
-  get drifting(){return a.clouds.filter(c=>c.kind!=='ocean'&&c.kind!=='front').length},get runoffSites(){return running()},get aimed(){return aimed},impactSnow,emit,burn,cancel,entrain,sweep,step,wind,rain,snow,layer,offset,geographic,airborne,lens,cloudTime,time:now,save,valid,
+  get drifting(){return a.clouds.filter(c=>c.kind!=='ocean'&&c.kind!=='front').length},get runoffSites(){return running()},get aimed(){return aimed},impactSnow,emit,nudge,burn,cancel,entrain,sweep,step,wind,rain,snow,layer,offset,geographic,airborne,lens,cloudTime,time:now,save,valid,
   state(){load();return {...a,caps:snowRows(),deposits:book.list('ash').map(o=>({...o})),layers:JSON.parse(JSON.stringify(book)),visible}}}
 })()

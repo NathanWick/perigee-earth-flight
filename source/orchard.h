@@ -170,6 +170,14 @@ void draw(){
    continue;
   }
   bool dead=issue==5;
+  // public/plants.js has the plants nearby. Farther off a plain shape rises.
+  if(greens::live&&gpu){
+   const float d=root(sq(at.x-X)+sq(at.y-Y)),k=sm(58,84,d);
+   if(k<=0)continue;
+   rod(p,p+axisZ*(k*(.1f+.5f*g)),.02f*k,.01f*k,rgb(0x63a03e),4);
+   oval(p+axisZ*(k*(.1f+.5f*g)),V{.26f,.26f,.22f}*(k*(.24f+.76f*g)),rgb(dead?0x61402b:0x63a03e),5);
+   continue;
+  }
   V leaf=rgb(issue==1?0x9b9779:issue==2?0xbecf45:issue==3?0xb08244:issue==4?0xda9530:dead?0x61402b:0x63b83e);
   if(!dead&&climate::enabled){
    auto c=climate::at(at.y,at.z,wet);

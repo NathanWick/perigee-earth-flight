@@ -32,6 +32,10 @@ struct Gap {U key;float x,y,grown,shown;};
 constexpr int gapLimit=4096,gapSlots=16384;
 Gap gaps[gapLimit];int nGaps;
 short gapAt[gapSlots]; // index + 1, open addressing
+// Counts the changes in every square of greens.h, which draws the plants.
+U touched[4096];
+int patch(int i,int j){return (i&63)|(j&63)<<6;}
+void touch(float x,float y){++touched[patch(fl(x/12),fl(y/12))];}
 U address(int plot,int row,int place){return U(plot)|U(row+64)<<6|U(place)<<17;}
 int gapSlot(U key){
  int s=hash(key)&(gapSlots-1);
@@ -114,10 +118,20 @@ void rowsDraw(){
   int merge=d>95?4:d>45?2:1;
   if(r.every%merge||!visible(m,4.2f))continue;
   space(m,0,1,d);
-  float shrink=sm(far,.84f*far,d),tall=q.height*shrink,half=q.half*(merge==1?1:merge*.86f);
+  // Where single plants are drawn, the row under them is only its litter.
+  // It rises as they thin out.
+  // From the air a plant hides less of the ground, so the row is green sooner.
+  const bool planted=greens::live&&gpu;const float up_=mx(0,h-4);
+  const float full=planted?sm(30,76,d+1.7f*up_):1,rise=planted?mix(.10f,1,sm(30,76,d+.35f*up_)):1;
+  float shrink=sm(far,.84f*far,d),tall=q.height*shrink*rise,half=q.half*(merge==1?1:merge*.86f);
   V f=norm(r.b-r.a),side=norm(V{-f.y,f.x,0}),up={0,0,tall};
   float white=winterCover(m.x,m.y),tone=.9f+.2f*rand1(i*733+9);
   V low=mix(rgb(q.side)*tone,rgb(0xdfe9ec),.3f*white),high=mix(rgb(q.top)*tone,rgb(0xeef5f6),.72f*white);
+  if(planted){
+   // Tilled soil and old leaves close by, the crop's own colours far off.
+   const float bare=.82f*(1-full);const V earth=mix(rgb(0x6a5839)*tone,rgb(0xe4ecee),.6f*white);
+   low=mix(low,earth*.9f,bare);high=mix(high,earth,bare);
+  }
   V w=side*half,t=side*(half*q.crown);
   // One unbroken stretch of the row. Picked plants leave holes in it.
   auto stretch=[&](V from,V to){
@@ -135,6 +149,7 @@ void rowsDraw(){
   for(int j=0;j<cuts;j++){
    U id=seed(i,j);
    // Two narrow blades lean out of each side of the row.
+   if(planted&&d<34)break;
    for(int k=0;k<(d<34?3:2);k++){
     float t=(j+rand1(id+k*7))/cuts,l=.7f+.5f*rand1(id+k*7+1),g=(d<34?.09f:.2f)+.35f*q.half*(q.crown-.5f);
     float turn=k?k*2-3:0;
@@ -265,7 +280,7 @@ void stalk(V p,float k,U id){
  for(int j=0;j<4;j++)s.leaf(TAU*rand1(id+j),.3f,.09f+.05f*rand1(id+j+4),.012f,j%2?0x9a8648:0x7f8a45);
 }
 void cropDraw(){
- if(site<0||shadowPass)return;
+ if(site<0||shadowPass||(greens::live&&gpu))return;
  const float U0=Y-Y0,V0=X-X0,R=(gpu?quick?15:23:13)*root(mn(1.6f,rangeScale));
  if(h>20)return;
  LocalRig rig; // plants are placed in metres from the player
@@ -294,7 +309,7 @@ API(farmFeed) void farmFeed(int i,float x,float y,int kind,float g){
  if(i<320&&kind>=Rice&&kind<Kinds){feed[i]={x,y,g,kind};nFeed=mx(nFeed,i+1);}
 }
 void feedDraw(){
- if(h>40)return;
+ if(h>40||(greens::live&&gpu))return;
  LocalRig rig;
  for(int i=0;i<nFeed;i++){
   auto &f=feed[i];float dx=f.x-X,dy=f.y-Y,d=root(dx*dx+dy*dy);
@@ -323,22 +338,22 @@ bool placeOf(U key,float &x,float &y){
  eachPlant(u,v,1.2f,[&](const Stem &s){if(s.key==key){x=X0+s.v;y=Y0+s.u;found=true;}return !found;});
  return found;
 }
-void forget(){nGaps=0;memset(gapAt,0,sizeof gapAt);for(int i=0;i<nRows;i++)rows[i].nicks=0;}
+void forget(){for(int i=0;i<nGaps;i++)touch(gaps[i].x,gaps[i].y);nGaps=0;memset(gapAt,0,sizeof gapAt);for(int i=0;i<nRows;i++)rows[i].nicks=0;}
 API(farmGrown) int farmGrown(U key,float g){
  int s=gapSlot(key),i=gapAt[s]-1;
  if(i<0){
   if(g>=1)return 1;
   float x,y;if(nGaps>=gapLimit||!placeOf(key,x,y))return 0;
   gaps[nGaps]={key,x,y,g,g};gapAt[s]=++nGaps;nick(gaps[nGaps-1],1);
-  tracks::dirty|=6;return 1;
+  touch(x,y);tracks::dirty|=6;return 1;
  }
  auto &a=gaps[i];
  if(g<1){
   a.grown=g;
-  if(ab(g-a.shown)>.05f){a.shown=g;if(sq(a.x-X)+sq(a.y-Y)<1600)tracks::dirty|=2;}
+  if(ab(g-a.shown)>.05f){a.shown=g;touch(a.x,a.y);if(sq(a.x-X)+sq(a.y-Y)<1600)tracks::dirty|=2;}
   return 1;
  }
- nick(a,-1);tracks::dirty|=6;
+ nick(a,-1);touch(a.x,a.y);tracks::dirty|=6;
  a=gaps[--nGaps];
  memset(gapAt,0,sizeof gapAt);
  for(int k=0;k<nGaps;k++)gapAt[gapSlot(gaps[k].key)]=short(k+1);

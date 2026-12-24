@@ -574,6 +574,17 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 - Trees bend in a blast through the shared `blastShader`. The forest layer in `alpine.js` and the crowns in `metro.js` are skipped while `stand` exists.
 - Run `node source/test-stand.mjs` and `node source/test-shockwave.mjs`.
 
+## Crops, garden plants, hedges and coral on the graphics card
+
+`public/plants.js` builds 40 kinds of plants from leaves, tubes, balls and flowers when they are first seen, and draws them with one shader. There are no textures and no downloads. `source/greens.h` says where they stand: it lists one square of the world at a time and adds nothing to the picking, growing or saving rules, which stay in farmland-view.h, orchard.h and public/farmland.js.
+
+- Kinds 0 to 23 follow the garden's `cropList`. After them come the farm crops, zoo reeds, water lilies, five corals, sea grass, and the round bushes and flower cushions of buildings (`Foliage` parts in commons.h). The order must match `Kind` in greens.h.
+- Each part of a plant has a birth, an end, an order and a stiffness. One number, how far the plant has grown, opens leaves, flowers and fruit in turn. Order says which parts go first with distance. Illness, drought, frost and snow are colours and droop in the same shader.
+- There are three layers of squares: the fields, loose plants (garden beds, feed in the pens, hedges) and the sea. A square is read again only when its stamp changes.
+- Close by, every plant gets the detail its own distance needs, in one small buffer a frame. Further on a square is one draw per kind, thinned by rank, with the remaining plants broader. The rows in farmland-view.h lie flat as soil close by and take over further out.
+- `greens::live` with `gpu` turns the old shapes off. Computers without graphics acceleration keep them.
+- `node source/test-greens.mjs` compares what is drawn with what can be picked, tended or touched, and limits how heavy each plant may be.
+
 ## Bushes on the graphics card
 
 - With WebGL2, `public/trees.js` also draws every bush, fern and hedge, with the machinery of the trees. Seven kinds follow the trees in `kinds`, from `BUSH` on: fern, hazel, berry bush, boxwood, sagebrush, juniper, flowering shrub. Their order is `stand::Shrub` in source/stand.h.
@@ -607,6 +618,17 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 - `snapStep` in `camp.js` fells up to 12 trees within 75 m of the player when the front passes 48 m/s. They go through `fellWhole`, the same saved entry as a tree a tornado brings down, solo only.
 - `wildfire.blast(x,y,r,power,{heat,cause})` lights fires around the crater. `heat` is 1 for a nuclear flash and .5 for glowing rock. `damp(x,y)` is how wet it is, 0 to 1: rain means fewer fires that go out where they stand, never a silent refusal.
 - Run `node source/test-shockwave.mjs` and `node source/test-wildfire.mjs`.
+
+## Explosions that meet
+
+- `shockwave.js` lets waves meet. Where the fronts of two blasts touch, a third wave is born (`meeting`), and a front that reaches the hot cloud of another blast is thrown back (`rebound`). Both live in `shockwave.echoes`. An echo is a wave like any other, only weaker, and makes no echoes. The engine still gets at most eight waves, blasts first. Nothing knows which event a wave came from: whatever calls `shockwave.add` takes part.
+- `listen` plays echoes, and high in the air the boom that the ground returns, with `trailSound(..., {echo})`. The direct booms are still played by their events. Fronts less than .14 s apart are one boom. `crowd` in `blast-audio.js` keeps the sum of many booms as loud as one near blast. `node source/bench-loudness.mjs nuclear` measures a pair and a salvo.
+- Echoes do not fell trees and do not hurt. `shockwave.take` and `crossed` report blasts only, so saves stay as they were.
+- `blastModel.mingle` moves clouds near each other: a growing fireball pushes, a climbing cloud draws the other in, shared heat lifts both, and `shockwave.sweep` shoves them. The result is `q.sway`, in metres. `shape` adds its height, `leaning` in `draw` its sideways part. It takes fixed small steps, so it does not depend on the frame rate.
+- `q.mates` are the up to three nearest live clouds. The `march` shader melts caps into theirs (`capOf`) and each volume draws its own side of the seam. In `flow` and `lie` the dust of two blasts stops at the line between them (`border`) and piles up there.
+- A blast added in the middle of a step passes `age` below zero, or its wind runs ahead of its sound after a slow frame.
+- The copy of the scene must have the format of the canvas (`snapshot`): phones have a smoothed canvas without alpha, and since they were smoothed the volumes had been refused there.
+- Run `node source/test-shockwave.mjs` and `node source/test-blast.mjs`.
 
 ## Dust, smoke and steam of explosions
 
