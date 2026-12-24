@@ -210,8 +210,8 @@ assert(craters.slice(-3).every(c=>c[2]===2750))
 advance(.5);assert.equal(craters.length,beforeFlight+3)
 advance(31);assert(api.active,'the rising cloud still lingers after half a minute')
 assert.equal(craters.length,beforeFlight+3,'lingering clouds cannot repeat the impact')
-advance(34);assert(api.active,'the column stands for a minute and a half')
-advance(31);assert(!api.active,'release the finished effect')
+advance(180);assert(api.active,'the cloud still stands thick after three and a half minutes')
+advance(90);assert(!api.active,'release the finished effect')
 {
  // Smoke from the fires may have taken the place of an older plume.
  const plumes=air.state().clouds.filter(c=>c.kind==='fallout')
@@ -417,7 +417,7 @@ const ground=()=>{assert(api.commit());next=[8000,-6000];api.arrival()}
  api.pick(dry,assert.fail,assert.fail);api.pad({2:true},assert.fail)
  assert(api.active&&api.quick&&!api.planning)
  assert.equal(planes.length,flights+2)
- for(let i=0;i<125&&api.active;i++)advance(1)
+ for(let i=0;i<360&&api.active;i++)advance(1)
  assert(!api.active)
  assert.deepEqual(craters.slice(begin).map(c=>c[0]),[415,6000,11000],'in the order they were placed')
  assert(air.state().clouds.some(c=>c.source==='meteor'&&c.x0===11000))
@@ -536,6 +536,20 @@ for(let i=0;i<120;i++)advance(.25)
 assert(kept.length>2&&new Set(kept).size===1,'one undo for every burn ring')
 reset();api.select(1);hits0=craters.length;assert(cast(dry))
 advance(2.5);assert.equal(craters.length,hits0);advance(1);assert.equal(craters.length,hits0+1,'a bomb lands three seconds after the cast')
+// Clouds stand for minutes. When many bombs fall the oldest clouds thin out
+// before their place is needed, so none of them vanishes while it is thick.
+Function(readFileSync('public/blast.js','utf8'))()
+reset();api.select(1);advance(1)
+{
+ const thick=()=>api.blasts().filter(q=>blastModel.shape(q).fade>.05)
+ let before=[]
+ for(let i=0;i<20;i++){
+  const now=thick();assert(cast([30000+2500*i,17000]))
+  const left=new Set(api.blasts());assert(now.every(q=>left.has(q)),'none vanishes')
+  for(let n=0;n<8;n++)advance(1)
+ }
+ before=api.blasts();assert(before.length>=7&&before.at(-1).leave==null,'standing: '+before.length)
+}
 // Rain, water and buildings refuse nothing.
 s.rain=1;quiet=true
 for(let k=0;k<9;k++)for(const site of [dry,sea,wood]){
