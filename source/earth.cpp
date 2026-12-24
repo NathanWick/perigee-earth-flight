@@ -2324,6 +2324,7 @@ namespace woodland {
   data[0]=n;return data;
  }
 }
+namespace thatch{bool live;} // the graphics card draws the blades (sward.h)
 void flora(){
  if(!shadowPass)woodland::tuftCount=0;
  if(!shadowPass&&interaction::recording)interaction::scene[1].begin();
@@ -2432,7 +2433,7 @@ void flora(){
    auto p=woodland::tufts[woodland::tuftCount++];
    p[0]=x;p[1]=y;p[2]=z;p[3]=len;
   }
-  int blades=quick?4:compact?8:10;
+  int blades=thatch::live&&gpu&&!shadowPass?0:quick?4:compact?8:10;
   for(int k=0;k<blades;k++){
    float strand=k<3?1:sm(372,96,fine);
    if(strand<.02f)break;
@@ -2477,6 +2478,7 @@ void flora(){
  }
 
 }
+#include "sward.h"
 // Each quadruped is posed in a local anatomical frame. Bend knees and hocks
 // separately and plant the feet on the elevation sampled under each hoof.
 float resting=0,feeding=0,loft=-1,strideWeight=1,headTurn=0;
@@ -3102,6 +3104,9 @@ void explorers(){
  }
 }
 #include "weather-field.h"
+// The graphics card paints the everyday clouds itself (public/enhanced.js).
+bool openAir;
+API(openAir) void airOpen(int on){if(openAir!=(on>0)){openAir=on>0;viewChanged=true;}}
 V skyAt(float x,float y){
  V d=norm(front+right*x+up*y);
  if(planet::barren()){
@@ -3115,7 +3120,7 @@ V skyAt(float x,float y){
  sky=mix(sky,rgb(0x133e84),sm(.48f,1,t));
 
  float density=0,light=.55f;
- float alpha=cloudfield::through(d,density,light);
+ float alpha=openAir?0:cloudfield::through(d,density,light);
  if(alpha>0){
   V cloudLight=mix(rgb(0x546f95),rgb(0xfffcf6),light)+V{69,45,24}*(glow*(1-.5f*density));
   sky=mix(sky,cloudLight,alpha);

@@ -1846,6 +1846,7 @@ const alpine=(()=>{
    })
    gl.uniform1f(breeze,(config[3]*2.1+x*.37+y*.64)%(2*Math.PI))
    gl.uniform3f(walker,...parting);drawLayer(5)
+   drawMeadow(p,x,y,w,h,shocked)
    gl.uniform1i(pass,0)
    gl.bindVertexArray(dynamic.array)
    if(dynamic.size){
@@ -1946,6 +1947,42 @@ const alpine=(()=>{
   let twister=null
   try{twister=globalThis.twisterPass?.(gl,mobile)||null}
   catch(error){console.warn('Tornado volume',error)}
+  gl.useProgram(program)
+  // The enhanced look (enhanced.js) is built the first time someone turns it on.
+  let polish=null,meadow=null,tried=false
+  function enrich(){
+   if(!globalThis.enhanced?.look){if(meadow)m.swardLive(0);m.openAir?.(0);return false}
+   if(!tried){
+    tried=true
+    try{polish=enhanced.pass(gl,m)}catch(error){console.warn('Enhanced look',error)}
+    try{meadow=globalThis.sward?.attach(gl,m,attach,blastShader)||null}catch(error){console.warn('Dense grass',error)}
+    gl.useProgram(program);gl.bindVertexArray(vao)
+   }
+   return true
+  }
+  // A fault here must never cost the player the graphics card.
+  const guarded=(work,drop)=>(...a)=>{
+   try{work(...a)}catch(error){
+    console.warn('Enhanced look stopped',error);drop()
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.useProgram(program);gl.bindVertexArray(vao)
+   }
+  }
+  const drawMeadow=guarded((p,x,y,w,h,shocks)=>{
+   if(!meadow)return
+   if(!enrich()||p.diveView||p.godSurvey||p.mapPose||globalThis.groundId||overhead.active||enhanced.compare){m.swardLive(0);return}
+   meadow.draw(treeScene(p,x,y,w,h),{x,y,h:p.h,walker:parting,shocks,shock,level:earthBoot.state.level})
+   gl.useProgram(program);gl.bindVertexArray(vao)
+  },()=>{meadow=null;m.swardLive(0)})
+  const finishLook=guarded((p,w,h)=>{
+   if(!enrich()||!polish||p.diveView||p.mapPose||p.depthLens||p.tune)return
+   const clouds=!openSky(p)&&!globalThis.groundId&&!p.godSurvey&&p.weather[0]>=-.95
+   m.openAir?.(+clouds)
+   const high=smooth(900,3000,p.h),whole=weight(p),under=eyeDepth(p)>0||m.caveStrength()>0
+   polish.draw(w,h,{lens:[p.fov*w/(2*h),p.fov/2],axes:config.subarray(7,16),sun:config.subarray(171,174),strength:smooth(-.03,.1,config[173])*(1-.68*p.weather[1])*(1-high),
+    wet:p.weather[1],near:under||openSky(p)?0:(1-high)*whole,solid:overhead.active?0:(1-high)*whole,clock:p.time,
+    clouds,cover:p.weather[0],ambient:[...skylight],height:p.h,home:[config[0]/.835711526-.31040612*40030173.6-16*config[23],config[1]+.0925278*40030173.6-5*config[23],1/Math.max(.12,Math.cos(config[1]/6371000+.5813692))]})
+   gl.useProgram(program);gl.bindVertexArray(vao)
+  },()=>{polish=null;m.openAir?.(0)})
   gl.useProgram(program)
   const funnelView=twister&&m.twisterView?new Float32Array(m.memory.buffer,m.twisterView(),21):null
   m.twisterVolume?.(+!!funnelView)
@@ -2151,6 +2188,7 @@ const alpine=(()=>{
     drawStorm(p,overhead.active?overhead.width:w,overhead.active?overhead.height:h)
     drawBlasts(p,x,y,overhead.active?overhead.width:w,overhead.active?overhead.height:h)
     if(overhead.active)finishPage(w,h)
+    finishLook(p,w,h)
     surveyAhead(x,y,p.h,began)
     return !gl.isContextLost()&&gl.drawingBufferWidth===w&&gl.drawingBufferHeight===h
    }
@@ -2187,6 +2225,7 @@ const alpine=(()=>{
    drawDust()
    drawStorm(p,w,h)
    drawBlasts(p,x,y,w,h)
+   finishLook(p,w,h)
    return !gl.isContextLost()&&gl.drawingBufferWidth===w&&gl.drawingBufferHeight===h
   }
  }
