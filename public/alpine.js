@@ -734,7 +734,7 @@ const alpine=(()=>{
      pelage=vec3(0.,0.,-50.-float((v.r&3)+4*(v.g&3)));receiveSun=1.;
     }
     // Code 64 is stone that the engine draws itself, such as the bed of an ore.
-    if(color.a>.2495&&color.a<.2525){pelage=vec3(0.,0.,-68.);receiveSun=1.;}
+    if(color.a>.2530&&color.a<.2565){pelage=vec3(0.,0.,-68.);receiveSun=1.;}
     // Code 79 is a cut log. Each corner says where it lies on the bark.
     if(color.a>.3085&&color.a<.312){
      ivec4 v=ivec4(color*255.+.5);
