@@ -1220,11 +1220,25 @@ const buggy=(()=>{
    if(near&&!near(x,y))continue
    const hull=hullOf(q,q.rover,.12)
    if(!hull)continue
-   list.push({hull,x:hull.x,y:hull.y,z:q.rover.z,h:3,r:hull.reach,mass:specs[q.rover.kind].mass,moving:q.v>.05,
+   list.push({rig:q,hull,x:hull.x,y:hull.y,z:q.rover.z,h:3,r:hull.reach,mass:specs[q.rover.kind].mass,moving:q.v>.05,
     velocity:[q.east,q.north],
     strike:(nx,ny,j,x,y,z)=>shove(q,nx,ny,j,x,y,z,.45)})
   }
   return list
+ }
+ // Places to sit or to put a camera, on the body as it stands now. Metres
+ // come from the shape itself, so a dent or a roll moves them too.
+ function seats(o){
+  const q=o.rig
+  if(!q?.rover||q!==s&&!others(null).includes(q))return []
+  const hull=hullOf(q)
+  if(!hull)return []
+  const {sin:u,cos:v}=hull,yaw=Math.atan2(u,v)
+  Object.assign(o,{x:hull.x,y:hull.y,z:q.rover.z,r:2.2})
+  return [['Roof',-.08,.8],['Hood',.68,.42],['Back',-.82,.9]].map(([name,f,lens])=>{
+   const a=f*hull.length
+   return {name,lens,yaw,at:[hull.x+a*u,hull.y+a*v,hull.top(a,0)]}
+  })
  }
  // A parked vehicle is an obstacle to every animal, wild or tame. Anything
  // already standing there is eased out before the space closes.
@@ -1733,5 +1747,5 @@ const buggy=(()=>{
   pilot[25]=b.roadster||b.toppled?b.rollAngle:0
   pilot[26]=b.roadster?b.pitchAngle:0
  }
- return {aimed,pierce,movers,limits,trunkHold,specs,bodies,sight,obstruct,block,posts,hull:hullOf,toggle,drive,nearby,board,coast,blast,displayFleet,snapshot,validate,restore,label,pose,setGrapple,plow,guide,levelCard,levelPad,levelKey,matchGround,nudgeHeight}
+ return {aimed,pierce,movers,limits,trunkHold,specs,bodies,seats,sight,obstruct,block,posts,hull:hullOf,toggle,drive,nearby,board,coast,blast,displayFleet,snapshot,validate,restore,label,pose,setGrapple,plow,guide,levelCard,levelPad,levelKey,matchGround,nudgeHeight}
 })()

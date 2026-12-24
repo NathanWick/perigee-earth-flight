@@ -2599,6 +2599,8 @@ const alpine=(()=>{
    return {off,rover:true}
   }
   if(s.rover){
+   const lens=globalThis.mounts?.lens(p,config[21]+p.h)
+   if(lens)return {off:lens,rover:true,lens:true}
    if(off){
     off=add(mul(f,-(boom+5.2+Math.min(1.6,s.v*.022))),u,.6)
     // A sinking vehicle takes the lens under with it.
@@ -2654,7 +2656,7 @@ const alpine=(()=>{
   const [x,y]=local(p)
   dust.draw(p,ctx,{x,y,z:height(p)+p.h,gravity:localGravity(p.body),kind:kind(p.body),light:smooth(-.05,.12,p.sun[2]),project:pointInView})
  }
- function suitPose({hop,fly,cruise,pitch,speed,sitting,useReach,useHand,boots,hold,turn,drop,crouch},off){
+ function suitPose({lens,hop,fly,cruise,pitch,speed,sitting,useReach,useHand,boots,hold,turn,drop,crouch},off){
   avatar[40]=(globalThis.pilotStyle||0)+(globalThis.pilotSkin||0)/16
   if(globalThis.bootDust)m.bootDust?.(bootDust.coat,...bootDust.tint)
   avatar.set([1,...(off||[0,0,0]),+!!off,s.stride||0,s.v||0,hop?0:smooth(0,.34,s.jump),+!!fieldcraft.goods?.axe,+!!fieldcraft.goods?.sword])
@@ -2667,7 +2669,7 @@ const alpine=(()=>{
    return
   }
   if(s.rover){
-   avatar[4]=+!!s.third
+   avatar[4]=+!!(s.third||lens)
    buggy.pose(avatar,s)
    config[248]=config[180]=config[182]=0
    return
@@ -2676,6 +2678,9 @@ const alpine=(()=>{
    avatar[5]=sitting.phase;avatar[6]=3.1*sitting.gait;avatar[7]=0
    avatar[11]=sitting.angle;avatar[12]=sitting.lean
    avatar[17]=sitting.fold;avatar[20]=sitting.drop;avatar[21]=sitting.glance
+   config[248]=config[180]=config[182]=0
+  }else if(globalThis.mounts?.rig?.settle>.5){
+   avatar[6]=avatar[7]=0;avatar[19]=mounts.rig.width
    config[248]=config[180]=config[182]=0
   }else if(s.riding||s.rideExit){
    const exit=s.rideExit,rig=s.riding||exit.rig

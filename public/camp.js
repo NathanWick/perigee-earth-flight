@@ -594,7 +594,7 @@ const fieldcraft=(()=>{
    })
  }
  function harvestTarget(commit=false,material=true){
-  if(!eligible()||paused||panel||sitting||s.swim||s.wings||haul||carrying()||marked||snake||mine||swing)return
+  if(!eligible()||paused||panel||sitting||globalThis.mounts?.active||s.swim||s.wings||haul||carrying()||marked||snake||mine||swing)return
   const [x,y]=alpine.local(s)
   // Keep the actual hit fraction found by measureStem, including which
   // side of a joint was hit. Tool changes must not lose the first cut.
