@@ -70,6 +70,14 @@ V place(int t,const Leg &q,int i,float k,float s){
 // it stands between flights and `roost` the height of its branch, or 0.
 struct Course{bool has=false,up=false;double x,y,homeX,homeY;float z,homeZ,vx,vy,vz,low;bool branch;};
 Course course;
+// The height of the land under a home hardly ever changes. A colony asks for
+// it many times in every frame, so remember it for a second.
+struct Spot{float x,y,z,at;U edits;} spots[512];
+float homeLand(float x,float y,U id){
+ Spot &s=spots[id&511];
+ if(s.x!=x||s.y!=y||s.edits!=::revision+1||T<s.at||T-s.at>1)s={x,y,elevation(x,y),T,::revision+1};
+ return s.z;
+}
 Course chart(int t,const Site &p,int i,float k,float awake,float time,float x,float y){
  Course c;c.has=true;c.low=all[t].wings.low;
  // The group sits along the branch that carries the nest, leader at the tip.
@@ -80,10 +88,10 @@ Course chart(int t,const Site &p,int i,float k,float awake,float time,float x,fl
   const auto &b=shelters::hosts[hash(p.id)&1023];
   const float a=TAU*rand1(p.id+401),r=minds::dist(b.tree.x-p.x,b.tree.y-p.y),step=mn(.34f*i,r*.8f);
   c.homeX=p.x-step*cos1(a);c.homeY=p.y-step*sin1(a);
-  z=elevation(p.x,p.y)+height+(i?-.12f-.65f*(step+.22f)/(r+.22f):.03f);
+  z=homeLand(p.x,p.y,p.id)+height+(i?-.12f-.65f*(step+.22f)/(r+.22f):.03f);
  }else{
   if(waterDepth(x,y)>.03f||modified(fl(x),fl(y))){x=p.x;y=p.y;}
-  c.homeX=x;c.homeY=y;z=elevation(x,y);
+  c.homeX=x;c.homeY=y;z=homeLand(x,y,p.id+19*i+7);
  }
  c.homeZ=z;c.x=c.homeX;c.y=c.homeY;c.z=z;c.vx=c.vy=c.vz=0;
  // Nobody sets out in the dark, or small in a downpour.
@@ -99,9 +107,15 @@ Course chart(int t,const Site &p,int i,float k,float awake,float time,float x,fl
 // The surface a bird must stay above: the ground, or the water on it.
 float surface(float x,float y){return elevation(x,y)+mx(0,waterDepth(x,y));}
 // A hill that rises into the path lifts the path.
-float clear(const Course &c){
+float clear(const Course &c,float land){
  const float over=mn(.5f*c.low,c.z-c.homeZ);
- return mx(c.z,surface(c.x,c.y)+over);
+ return mx(c.z,land+mx(0,waterDepth(c.x,c.y))+over);
+}
+// How high above the land the bird is there.
+float height(const Course &c){
+ if(!c.up)return mx(0,c.homeZ-homeLand(c.homeX,c.homeY,U(int(c.homeX*7))*31u+U(int(c.homeY*7))));
+ const float land=elevation(c.x,c.y);
+ return mx(0,clear(c,land)-land);
 }
 // Pose of a bird that nobody is simulating, from its path alone.
 avian::Pose pose(int t,const Course &c,U id,float bank=0){

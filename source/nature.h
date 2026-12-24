@@ -311,7 +311,7 @@ API(scout) void scout(int t,float time){
   if(!nearby&&skyway::lives(t)){
    const auto c=skyway::chart(t,atHome(t,places[t]),0,sizeOf(t),r.awake,time,x,y);
    x=c.x;y=c.y;params[159]=x;params[160]=y;
-   params[161]=skyway::clear(c)-elevation(x,y);return;
+   params[161]=skyway::height(c);return;
   }
   lift=nearby?lead.loft+lead.airZ:r.rest>=.6f?0:
    mix(shelters::perch(t,p.id)+.18f,sizeOf(t)>.36f?3.25f:1.12f,1-r.rest)+(t==10?6.95f*(1-r.rest):0);
@@ -428,9 +428,9 @@ void colony(int t,Site p,bool primary,bool remote=false,bool stray=false){
   if(winged){
    const auto c=skyway::course=skyway::chart(t,p,i,size,r.awake,now,x,y);
    x=c.x;y=c.y;motion=c.up;
-   const auto ahead=c.up?skyway::chart(t,p,i,size,r.awake,now+.5f,p.x,p.y):c;
+   const auto ahead=c.up&&remote?skyway::chart(t,p,i,size,r.awake,now+.5f,p.x,p.y):c;
    if(c.up)facing=angleOf(c.vy,c.vx);
-   avian::pose=skyway::pose(t,c,key,c.up?avian::banked(minds::dist(c.vx,c.vy),skyway::turning(c,ahead,.5f)):0);
+   avian::pose=skyway::pose(t,c,key,c.up&&remote?avian::banked(minds::dist(c.vx,c.vy),skyway::turning(c,ahead,.5f)):0);
   }
   auto &memory=minds::find(key);
   bool arrival=memory.id!=key||T<memory.stamp||T-memory.stamp>3;
@@ -463,7 +463,7 @@ void colony(int t,Site p,bool primary,bool remote=false,bool stray=false){
   if(i&&r.rest>.75f&&!winged)facing=spreadAngle;
   float perch=shelters::perch(t,p.id);
   float flight=air?mix(perch+.18f+.05f*sin1(phase),k>.36f?3.25f:1.12f,motion):0;
-  if(winged)flight=mx(0,skyway::clear(skyway::course)-elevation(x,y));
+  if(winged)flight=skyway::height(skyway::course);
   if(remote){
    // An active animal owns its pose, including fractional metres. Ease
    // it back to its offscreen route over the existing memory lifetime.

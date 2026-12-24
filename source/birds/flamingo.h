@@ -124,7 +124,7 @@ bool draw(const Stand &s){
   frame.to(lean);
   V p;
   for(int i=0;i<n;i++){
-   if(crowdLOD>1&&(i&1))continue;
+   if(!s.near&&(i&1))continue;
    p=middle+axisX*(a[i]*len)+axisZ*(lift[i]*deep);
    skin.section(p,wide*girth[i]*puff,deep*girth[i]*puff,[&](float z,bool){return z<-.35f?blush:pink;});
   }
@@ -208,7 +208,7 @@ bool draw(const Stand &s){
   const float lift=1.55f*step.lift+tread,fold=raised?perch:0;
   const V hip=middle+axisX*(-.015f+.45f*step.reach)+axisY*(j*.052f)-axisZ*(.085f);
   V foot=origin+axisX*(.02f+step.reach)+axisY*(raised?j*.052f:mix(j*.052f,side*.030f,perch));
-  if(!dead)foot.z=legSupport(foot.x,foot.y,z,.215f*s.k)-modelTile.z;
+  if(!dead&&s.d<32)foot.z=legSupport(foot.x,foot.y,z,.215f*s.k)-modelTile.z;
   foot=foot+up*(.020f+lift);
   // The spare leg folds up under the breast, with its ankle hanging down.
   const V rests=hip+axisX*.12f-up*(.050f+.12f*(1-fold));

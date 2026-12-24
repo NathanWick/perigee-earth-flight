@@ -106,8 +106,8 @@ bool draw(const Stand &s){
   Hoop hoop[bibs];
   auto keep=[&](int i,const float *q){const int n=i-(trunk-5);if(n>=0&&n<bibs)hoop[n]={p,axisY*q[1],axisZ*q[2]};};
   for(int i=0;i<trunk;i++){
-   // From far away half the rings still give the outline.
-   if(crowdLOD>1&&(i==1||i==3||i==5||i==8))continue;
+   // A colony is large. From a few steps away fewer rings give the same outline.
+   if(!s.near&&(i==1||i==3||i==5)||crowdLOD>1&&i==8)continue;
    const float *q=spine[i],ribs=1+.018f*mood.breath*(q[2]>.17f);
    p=at(q[0],0,-q[3]);
    skin.section(p,q[1],q[2]*ribs,[&](float z,bool){return coat(i,z,patch,s.near);});
@@ -121,7 +121,7 @@ bool draw(const Stand &s){
    p=p+axisX*(q[0]*(1+.25f*flap*(i<trunk+2)));
    if(i==trunk+2)skull=p;
    keep(i,q);
-   if(crowdLOD>1&&(i==trunk+1||i==rings-2))continue;
+   if(crowdLOD>1&&i==trunk+1||!s.near&&i==rings-2)continue;
    skin.section(p,q[1],q[2],[&](float z,bool){return coat(i,z,patch,s.near);});
   }
   snout=p;
@@ -134,7 +134,7 @@ bool draw(const Stand &s){
    anatomy::eye(skull+axisX*.054f+axisY*(.082f*j)+axisZ*.026f,j,.029f,rgb(0x754a2c),s.near,mood.blink*(1-.55f*rest),.78f,.60f);
   anatomy::Skin skin(false);
   V b=snout-axisX*.03f;
-  const int n=crowdLOD?2:5;
+  const int n=s.near?5:2;
   for(int i=0;i<=n;i++){
    const float u=float(i)/n;
    body.to(to,gaze-.04f-.34f*u*u);
@@ -160,7 +160,7 @@ bool draw(const Stand &s){
   float last=0;
   for(int i=0;i<6;i++){
    const float u=blade[i][0];
-   if(crowdLOD>1&&(i==1||i==3))continue;
+   if(!s.near&&(i==1||i==3||i==4))continue;
    // The end of the blade follows a little behind its root.
    const float open=out-(afloat?0:.16f*u*(1-flap)),drag=afloat?-.30f*u*late:0;
    const V d=norm(up*(-cos1(open))+away*sin1(open)+dorsal*drag);

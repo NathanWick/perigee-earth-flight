@@ -106,6 +106,21 @@ struct Lean{
  ~Lean(){axisX=x;axisZ=z;}
 };
 
+// A bird of a few pixels: a body, a tail and two wings that beat.
+void mark(int look,float open,float phase){
+ const Kind &kind=kinds[look];const Build &q=kind.build;glow=q.glow;
+ const float s=sm(0,1,open),lift=.12f+q.beat*pose.effort*sin1(phase)*s;
+ const V back=kind.coat(4,.8f,false),belly=kind.coat(4,-.8f,false),wing=kind.cover(1,1,true);
+ const V m=origin+axisZ*(q.leg+q.deep),a=m-axisX*(q.len+.7f*q.tail),b=m+axisX*(q.len+q.head+.5f*q.neck);
+ const V l=m+axisY*(1.15f*q.wide),r=m-axisY*(1.15f*q.wide),high=m+axisZ*q.deep,low=m-axisZ*q.deep;
+ surface(a,high,l,back);surface(l,high,b,back);surface(a,r,high,back);surface(r,b,high,back);
+ surface(a,l,low,belly);surface(l,b,low,belly);surface(a,low,r,belly);surface(r,low,b,belly);
+ for(int j=-1;j<=1;j+=2){
+  const V tip=mix(m-axisX*(.9f*q.len),m+axisX*(-.10f*q.span)+axisY*(j*q.span*cos1(lift))+axisZ*(q.span*sin1(lift)),s);
+  sheet(m+axisX*(.6f*q.len),tip,m-axisX*(q.chord-.4f*q.len),axisZ,wing,kind.below(Arm,wing));
+ }
+}
+
 // `open` runs from folded against the flank (0) to fully spread (1). The
 // origin of the frame is on the ground below the bird.
 void draw(int look,int type,float d,float k,U id,float open,float phase){

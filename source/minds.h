@@ -1048,11 +1048,18 @@ float steer(Agent &o,int t,float k,float a,float z,bool close,Footpath steps){
 void fly(Agent &o,int t,float k,float dt){
  const auto &c=skyway::course;const auto &w=all[t].wings;
  const bool flushed=T<o.flushUntil;
+ // The land in front is looked up once, however many steps follow.
+ const float over=flushed?6.f:mn(.5f*c.low,c.z-c.homeZ),here=skyway::surface(o.x,o.y);
+ float tops[3]={};
+ if(c.up||flushed)for(int i=0;i<3;i++){
+  const float run=.7f*(i+1)*mx(3,o.speed);
+  tops[i]=skyway::surface(o.x+run*cos1(o.yaw),o.y+run*sin1(o.yaw))+over;
+ }
  for(float left=mn(dt,.24f);left>.00001f;){
   const float step=mn(left,.05f);left-=step;
   const float alt=elevation(o.x,o.y)+o.loft;
   double gx=c.x+.8f*c.vx,gy=c.y+.8f*c.vy;float gz=c.z+.8f*c.vz;
-  if(flushed){gx=o.x+30*o.dx;gy=o.y+30*o.dy;gz=skyway::surface(o.x,o.y)+mn(14,.6f*w.high);}
+  if(flushed){gx=o.x+30*o.dx;gy=o.y+30*o.dy;gz=here+mn(14,.6f*w.high);}
   float dx=gx-o.x,dy=gy-o.y,d=dist(dx,dy);
   const bool down=!c.up&&!flushed;float steep=0;
   const float slow=mx(.7f,.55f*w.pace);
@@ -1061,12 +1068,8 @@ void fly(Agent &o,int t,float k,float dt){
   else{
    // Look ahead for the hill, not only at the ground below. One that comes
    // faster than it can climb makes it slow down and work harder.
-   const float over=flushed?6.f:mn(.5f*c.low,c.z-c.homeZ);
-   gz=mx(gz,skyway::surface(o.x,o.y)+over);
-   for(int i=1;i<=3;i++){
-    const float in=.7f*i,run=in*mx(3,o.speed),top=skyway::surface(o.x+run*cos1(o.yaw),o.y+run*sin1(o.yaw))+over;
-    gz=mx(gz,top);steep=mx(steep,(top-alt)/in);
-   }
+   gz=mx(gz,here+over);
+   for(int i=0;i<3;i++){gz=mx(gz,tops[i]);steep=mx(steep,(tops[i]-alt)/(.7f*(i+1)));}
    if(steep>4)want=mn(want,mx(3,.45f*w.pace));
   }
   const float agile=mx(1.15f,13/mx(3,o.speed)),target=d>.02f?angleOf(dy,dx):o.yaw;

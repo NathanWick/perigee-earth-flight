@@ -101,7 +101,7 @@ bool distant(U id,int t,V foot,V tail,float k,float yaw,float rest,bool ambient=
   const int detail=crowdLOD;const V priorTail=modelTail;
   LocalRig tile;modelTail=tail;crowdLOD=2;
   space(foot,yaw,scale,dist);avian::tilt(1-rest);
-  avian::draw(look,t,dist,scale,id,1-rest,phase);
+  if(scale<.008f*dist)avian::mark(look,1-rest,phase);else avian::draw(look,t,dist,scale,id,1-rest,phase);
   crowdLOD=detail;modelTail=priorTail;
   return blend>=1;
  }
