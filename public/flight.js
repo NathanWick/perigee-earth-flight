@@ -993,9 +993,11 @@ function loop(timestamp){
  padTimer=pad.using?setTimeout(watchPad,22):0
  const submittedEarly=submitted
  submitted=false
- if(timestamp>lastTime)tick(timestamp)
- else if(submittedEarly&&!paused)reportFrame(null,0)
- requestAnimationFrame(loop)
+ // A mistake in one frame is reported, and must not stop all the next ones.
+ try{
+  if(timestamp>lastTime)tick(timestamp)
+  else if(submittedEarly&&!paused)reportFrame(null,0)
+ }finally{requestAnimationFrame(loop)}
 }
 // Read the monotonic clock after drawing. RAF timestamps can predate a
 // long task in this very frame. Coalesce an early input draw and the
@@ -1703,9 +1705,10 @@ function updateAudio(input,frozen=false){
  if(s.walk&&s.time-s.impactTime<.4&&s.impactTime!==lastImpact){
   trailSound('land',1.15-.36*smooth(3,19,s.impactSpeed));lastImpact=s.impactTime
  }
- const foot=Math.floor(s.stride/Math.PI)
- if(s.walk&&!car&&!s.skid&&!s.falling&&!s.wings&&foot!==lastStep&&s.v>.3&&s.jump===0)playFootstep(s,buried,ground)
- lastStep=foot
+ // A change of pace moves the landing a little. One boot never lands twice.
+ const foot=bootsDown(s),landed=foot>lastStep||foot<lastStep-1
+ if(s.walk&&!car&&!s.skid&&!s.falling&&!s.wings&&landed&&s.v>.3&&s.jump===0)playFootstep(s,buried,ground)
+ if(landed)lastStep=foot
  globalThis.music?.step(ac,soundMaster)
 }
 function menu(v,help=false,keep=false){

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
 import {game,wasm,frame,stems,data,restore} from './timber-fixture.mjs'
-const {geo,shop,beams}=Function(read('public/joinery.js','utf8')+`
+const {geo,shop,beams}=Function(read('public/makings.js','utf8')+read('public/joinery.js','utf8')+`
  const geo=createJoinery(),beams=new Map(),timberId=ids=>ids.join(':')
  const shop=timberWorkshop(geo,{beams,fallen:new Map(),timberId,address:key=>key==='duplicate'?[7,1]:[0,1],member(ids,pose,cm){
   const part={ids,key:timberId(ids),pose,cm,stage:3,placed:true}

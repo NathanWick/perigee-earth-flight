@@ -43,7 +43,27 @@ for(const [mx,my] of mouths)for(const end of [0,4224]){
  const size=look(x,y-turn*100,80)
  assert(size<240000,'Terrain grew to '+size)
 }
+// On the far side of the world a float skips every other metre. The rim must
+// still follow the ground as it is drawn there, halfway points included.
+// Nathan saw through a gap up to 14 m tall at the first of these.
+let far=0,seen=0
+for(const [i,j] of [[1392,218],...Array.from({length:60},(_,k)=>[1100+k,k%5*40])]){
+ if(!m.caveMouth(i,j)||seen>5)continue
+ seen++
+ const x=c[162],y=c[163]
+ for(const [back,h] of [[1,2],[45,30],[100,80]]){
+  look(x+2,y-back,h)
+  for(let b=-40;b<=30;b++)for(let a=-36;a<=36;a++){
+   const u=x+a,v=y+b
+   if(m.tube(u,v))continue // walkHeight answers with the cave floor there
+   const gap=Math.abs(m.drawHeight(u,v)-m.walkHeight(u,v))
+   far=Math.max(far,gap)
+   assert(gap<.12,`Rim is ${gap.toFixed(2)} m off the drawn ground at ${[i,j,back,h,a,b]}`)
+  }
+ }
+}
+assert(seen>1)
 // Far from any cave nothing changes.
 look(3600,-140,80)
 assert(!mask().some(Boolean))
-console.log(mouths.length*2,'cave entrances meet the ground from 30 to 300 m up, largest gap',worst.toFixed(3),'m')
+console.log(mouths.length*2,'cave entrances meet the ground from 30 to 300 m up, largest gap',worst.toFixed(3),'m; far away',far.toFixed(3),'m')

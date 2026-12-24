@@ -110,37 +110,6 @@ void spire(V a,V b,float r,V col){
  int from=count;float old=fade;fade*=.36f;
  beam(a,b,r,0,col,5);shine(from);fade=old;
 }
-// Palm, knuckles and thumb share the same local contact plane as the rider.
-bool openPalm(int id,V shoulder,V elbow,V wrist,V body,V trim){
- float *q=palms[id],amount=q[3];
- if(amount<=0)return false;
- // The palm is a level floor for its rider, however the body leans.
- struct Level{V x=axisX,y=axisY,z=axisZ,o=origin;Level(){axisX=plainX;axisY=plainY;axisZ=plainZ;origin=ground;}~Level(){axisX=x;axisY=y;axisZ=z;origin=o;}} level;
- V top=mix(wrist+axisZ*34,pos(q[0],q[1],q[2]),amount);
- V heel=top-axisX*49-axisZ*38;
- V hinge=mix(elbow,mix(shoulder,heel,.54f)-axisX*95-axisY*87-axisZ*83,amount);
- beam(shoulder,hinge,83,60,body,9);stone(shoulder,98,92,92,trim);
- stone(hinge,77,74,76,trim);beam(hinge,heel,70,47,body,9);
- beam(mix(hinge,heel,.72f),mix(hinge,heel,.84f),63,61,trim,9);
- beam(top-axisZ*62,top,69,94,body,16);
- for(int i=0;i<16;i++){
-  float a=i*.3926991f,b=a+.3926991f;
-  V u=axisX*cos1(a)+axisY*sin1(a),v=axisX*cos1(b)+axisY*sin1(b);
-  surface(top,top+u*94,top+v*94,body);
- }
- for(int j=0;j<4;j++){
-  float h=j==1?112:j==2?98:j==0?88:68;
-  V a=top+axisX*54+axisY*((j-1.5f)*40)-axisZ*27;
-  V b=a+axisX*(h*.65f)+axisY*((j-1.5f)*6)+axisZ*10;
-  V e=b+axisX*(h*.39f)+axisZ*(19+10*amount);
-  beam(a,b,24,19,body,8);stone(b,20,20,20,trim);
-  beam(b,e,19,15,body,7);stone(e,15,15,15,trim);
- }
- V a=top+axisY*59-axisZ*32,b=a+axisY*66+axisX*16;
- beam(a,b,34,27,body);stone(b,29,30,30,trim);
- beam(b,b+axisX*61+axisZ*67,27,18,body);
- return true;
-}
 // Soft particles of dust, spray and cloud. The renderer reads alpha 1 to 9 as
 // optical depth, so the rim of each one fades away completely.
 struct Puff {V p;float r,thick;V col;};
