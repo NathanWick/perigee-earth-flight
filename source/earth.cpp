@@ -2238,32 +2238,6 @@ API(stormLoad) Load* stormLoad(float x,float y,float grade,float dt,float smoke,
  return &load;
 }
 }
-// Swept collision circle. Preserve the tangent component around the trunk.
-API(slide) void slide(float x,float y,float dx,float dy){
- auto avoid=[&](Fir p){
-  if(grove::gone(p.x,p.y)||woodland::blocked(p))return;
-  float a=x-p.x,b=y-p.y,r=.31f+.021f*p.h*grove::girth(p.x,p.y,p.h);
-  float along=a*dx+b*dy;if(along>=0)return;
-  float t=sat(-along/mx(.0000001f,dx*dx+dy*dy));
-  float u=a+t*dx,v=b+t*dy;
-  if(u*u+v*v>=r*r)return;
-  float k=1/mx(.0001f,root(u*u+v*v));
-  if(k>100){float m=1/mx(.0001f,root(dx*dx+dy*dy));u=-dy*m;v=dx*m;}
-  else{u*=k;v*=k;}
-  float n=mx(0,r-(a+dx)*u-(b+dy)*v);
-  dx+=n*u;dy+=n*v;
- };
- if(x*x+y*y<95*95){
-  for(auto p:trees)avoid(p);
-  if(!params[131]){avoid({-6.18f,11.8f,7.42f});avoid({6.18f,11.8f,7.42f});}
- }
- int i0=fl(x/19),j0=fl(y/19);
- for(int j=j0-1;j<=j0+1;j++)for(int i=i0-1;i<=i0+1;i++){
-  Fir p;if(firAt(i,j,p))avoid(p);
- }
- woodland::visit(x,y,2,[&](Fir p,U){avoid(p);return false;});
- params[120]=dx;params[121]=dy;
-}
 #include "race-markers.h"
 void forestScene(int allowance=groveBudget){
  if(planet::barren())return;
@@ -2817,8 +2791,12 @@ void dolphin(float x,float y,float a,float t,U id){
 #include "content.h"
 #include "outposts.h"
 #include "shelters.h"
-namespace orchard { void indexBeds(); bool obstacle(double,double,float,float,bool=true); bool seek(double,double,float,double&,double&,float&,bool=false); }
-namespace hollows { bool mineralBarrier(double,double,float,float); }
+namespace orchard { void indexBeds(); bool seek(double,double,float,double&,double&,float&,bool=false); }
+namespace solid {
+struct Shape{double x,y;float z,dx,dy,dz,r,q,len,wid,sn,cs;};
+bool refuses(double,double,double,double,float,float,bool);
+extern "C" int hits(double,double,float,float,int);
+}
 #include "nature.h"
 #include "deep-life.h"
 void fauna(){
@@ -3676,6 +3654,7 @@ API(lampCasters) int lampCasters(double x,double y,double z){
 #include "orchard.h"
 
 #include "underground.h"
+#include "solids.h"
 #include "guide.h"
 #include "water-gauge.h"
 #include "hydraulics.h"

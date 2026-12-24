@@ -21,7 +21,7 @@ const draw=()=>{
 const exposed=draw()
 assert(exposed.length>=4)
 for(const {x,y,z,size} of exposed){
- assert(m.oreBlock(x,y,z,.1))
+ assert(m.solidHit(x,y,z,.1,0))
  assert(size>1.38)
  assert(m.tube(x-2,y)!==m.tube(x+2,y),'socket must be on a wall bordering open space')
 }
@@ -41,7 +41,7 @@ const a=Math.floor(x),b=Math.floor(y),find=()=>draw().find(sameSite)
  for(let n=0;n<2;n++)m.fieldEdit(a,b,58,3)
  const after=find()
  assert.equal(after.left,before.total-1)
- assert(after.size===size&&after.kind===kind&&m.oreBlock(x,y,z,.1),'the rock keeps its size and stays solid')
+ assert(after.size===size&&after.kind===kind&&m.solidHit(x,y,z,.1,0),'the rock keeps its size and stays solid')
  for(let k=0;k<before.total;k++){
   assert.equal(m.oreTaken(a,b,k+1),+(k===2))
   if(k===2)assert.equal(after.parts[k][3],0)
@@ -50,14 +50,14 @@ const a=Math.floor(x),b=Math.floor(y),find=()=>draw().find(sameSite)
  // When two players each take one of the last two, no one sends the final
  // edit. The bed must still go.
  for(let k=1;k<=before.total;k++)m.fieldEdit(a,b,58,k)
- assert(!find()&&!m.oreBlock(x,y,z,.1))
+ assert(!find()&&!m.solidHit(x,y,z,.1,0))
  m.clearField();assert.deepEqual(find(),before)
  // Older worlds stored one and two strikes without naming an ore.
  m.fieldEdit(a,b,58,0);assert.equal(find().left,before.total-1)
  m.fieldEdit(a,b,59,0);assert.equal(find().left,before.total-2)
 }
 m.fieldEdit(Math.floor(x),Math.floor(y),55)
-assert(!draw().some(sameSite)&&!m.oreBlock(x,y,z,.1))
+assert(!draw().some(sameSite)&&!m.solidHit(x,y,z,.1,0))
 assert.deepEqual(draw(),exposed.filter(v=>!sameSite(v)),'other veins should be undisturbed')
 m.clearField()
 assert.deepEqual(draw(),exposed)

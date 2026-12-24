@@ -521,7 +521,7 @@ globalThis.journeys=(()=>{
   const own=h=>{if(!q.rover)return false;const [x,y]=alpine.local(q);return Math.hypot(h.x-x,h.y-y)<1}
   return {
    floor:(x,y,z)=>m.footing(x,y,Math.min(z,9e4)),ceiling:(x,y,z)=>m.ceiling(x,y,z),water:(x,y)=>m.waterDepth(x,y),
-   trees:(x,y,r)=>!!m.petTrunk?.(x,y,r),revision:()=>m.worldRevision?.(),
+   trees:(x,y,r)=>!!m.treeNear?.(x,y,r),revision:()=>m.worldRevision?.(),
    // Fences, walls of planks and beams. Much cheaper than asking for trees.
    rails(x,y,z,r){
     const list=[],w=kit()
@@ -534,14 +534,14 @@ globalThis.journeys=(()=>{
    },
    things(x,y,z,r){
     const list=[],w=kit(),low=body.water==='only'?.3:body.turn?.75:body.step
-    for(const o of (w?.columns?.(x,y,r+2)||[]).concat(globalThis.fieldItems?.solids||[])){
+    for(const o of things.standing(x,y,r+2,q)){
      if(Math.hypot(o.x-x,o.y-y)>r+o.r)continue
      const rock=o.type===2||o.type===3
      if(rock?o.h<=low:o.type===1&&o.h<=.5)continue
      list.push(post(o.x,o.y,o.r,o.z-1,o.z+Math.max(o.h,.9)))
     }
     list.push(...this.rails(x,y,z,r))
-    if(typeof buggy!=='undefined')for(const o of buggy.bodies?.((a,b)=>Math.hypot(a-x,b-y)<r+4)||[]){
+    if(typeof buggy!=='undefined')for(const o of buggy.bodies?.(x,y,r+4)||[]){
      const {hull:h}=o
      if(o.moving||own(h))continue
      const l=Math.max(0,h.length-h.width)
@@ -551,7 +551,7 @@ globalThis.journeys=(()=>{
    },
    crowd(x,y,r){
     const near=(a,b)=>Math.abs(a-x)<r&&Math.abs(b-y)<r,list=[]
-    for(const o of things.around(near)||[])if(!o.hull||o.moving&&!own(o.hull))list.push(o)
+    for(const o of things.around(x,y,r*1.42,['item']))if(!o.hull||o.moving&&!own(o.hull))list.push(o)
     if(typeof joined!=='undefined'&&joined)for(const peer of peers.values()){
      if(peer.a[0]!==q.body||peer.a[11]>=0)continue
      const [e,n]=crewVector(q,peer),[a,b]=alpine.local(q)

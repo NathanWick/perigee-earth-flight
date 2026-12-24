@@ -54,10 +54,10 @@ for(let i=0;i<species.length;i++){
 replay(null);g.lagoon(false);spawnLife.place(0)
 const deer=visitor(),{x:dx,y:dy,a:yaw}=deer
 deer.fright={dir:yaw, end:s.time+5}
-m.placedItem(dx,dy,deer.z-.3,.85,3)
+m.solidPost(dx,dy,deer.z-.3,3,.85)
 for(let i=0;i<75;i++){s.time+=1/60;visitor()}
 assert(Math.abs(deer.a-yaw)<.02 && Math.hypot(deer.x-dx,deer.y-dy)<.01)
-m.clearPlaced()
+m.clearSolids()
 for(let i=0;i<100;i++){s.time+=1/60;visitor()}
 assert(Math.hypot(deer.x-dx,deer.y-dy)>1,'deer did not resume escape')
 spawnLife.adopt(deer.id)

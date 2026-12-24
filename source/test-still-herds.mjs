@@ -68,15 +68,15 @@ for(const [name,ring] of [['beside a body',[.5]],['in a heap',[.4,.7,.9,.8]],['r
   fallen=ring.map((d,i)=>{const a=i*Math.PI*2/ring.length+.4,x=o.x+d*k*Math.cos(a),y=o.y+d*k*Math.sin(a);return [900+i,2,x,y,m.terrainLevel(x,y),k]})
   play(-3600,-3600,2);trail.hurt(trail.readAnimals(o.id)[0],true,0);play(-3600,-3600,75)
   const v=trail.readAnimals(o.id)[0],far=v?Math.hypot(v.x-o.x,v.y-o.y):9 // Small ones die of the blow.
-  assert.equal(m.petObstacle(...fallen[0].slice(2,5),.01),1)
+  assert.equal(m.solidHit(...fallen[0].slice(2,5),.01,0),1)
   assert(far>1,'animal '+o.type+' is held '+name+': '+far)
  }
 }
 // A walker still goes round a body in its way.
 {
  const [,,x,y,z]=fallen[0],k=fallen[0][5]
- assert.equal(m.petStep(x-4,y,x-.3,y,z,.3),1,'walked through a body')
- assert.equal(m.petStep(x-.3,y,x-.4,y,z,.3),0,'held by a body')
+ assert.equal(m.solidStep(x-4,y,x-.3,y,z,.3),1,'walked through a body')
+ assert.equal(m.solidStep(x-.3,y,x-.4,y,z,.3),0,'held by a body')
 }
 assert(kinds.size>=8,'too few kinds: '+[...kinds])
 console.log('Animals of '+kinds.size+' kinds get away when struck among the dead')

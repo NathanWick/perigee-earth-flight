@@ -80,31 +80,14 @@ bool rail(double x,double y,float z,float radius){
  }
  return false;
 }
-struct Item{double x,y;float z,r,h;};
-Item placed[128];int countPlaced;
-API(placedItem) void placedItem(double x,double y,float z,float r,float h){
- if(countPlaced<128)placed[countPlaced++]={x,y,z,r,h};
-}
-API(clearPlaced) void clearPlaced(){countPlaced=0;}
-bool obstacle(double x,double y,float z,float width,bool bodies){
- for(int i=0;i<countPlaced;i++){
-  auto &p=placed[i];
-  if(z<p.z+p.h&&z+1.55f>p.z&&sq(x-p.x)+sq(y-p.y)<sq(p.r+width))return true;
- }
- if(rail(x,y,z,width*.85f)||hollows::mineralBarrier(x,y,z,width))return true;
- if(bodies&&nature::minds::body(x,y,z,width))return true;
+// Animals and people walk between the plants of a bed.
+bool crop(double x,double y,float width){
  if(!near(x,y))return false;
  for(int i=0;i<limit&&i<plots[0];i++){
   auto p=plots+1+i*8;
   if(p[4]>.12f&&p[6]!=5&&sq(x-p[0])+sq(y-p[1])<sq(.20f+.38f*width))return true;
  }
  return false;
-}
-API(petObstacle) int petObstacle(double x,double y,float z,float width){return obstacle(x,y,z,width);}
-// The same test for a step that starts at (fromX, fromY). Whoever is
-// already against a body may step over it, or it could never leave.
-API(petStep) int petStep(double fromX,double fromY,double x,double y,float z,float width){
- return obstacle(x,y,z,width,!nature::minds::body(fromX,fromY,z,width));
 }
 bool seek(double x,double y,float k,double &gx,double &gy,float &hunger,bool inspect){
  if(!near(x,y))return farmland::seek(x,y,k,gx,gy,hunger,inspect);

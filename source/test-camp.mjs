@@ -53,7 +53,7 @@ assert(!cut())
 key('V');assert.match(game.notice,/needs 3/)
 game.at(-10,5.8)
 assert(game.kit.target&&game.kit.target.h===14)
-wasm.slide(-10,7,0,.85);const blocked=c[121];assert(blocked<.8)
+wasm.solidSlide(-10,7,wasm.terrainLevel(-10,7),1.8,.62,0,.85);const blocked=c[121];assert(blocked<.8)
 let lastDepth=0
 for(let i=1;i<=3;i++){
  assert(cut());frame(.24);draw()
@@ -83,7 +83,7 @@ for(let i=1;i<=3;i++){
 assert.equal(c[188],2)
 assert(game.kit.target?.stump,'Stump should target during the fall, even before impact')
 assert.equal(game.kit.logs,0)
-wasm.slide(-10,7,0,.85);assert(c[121]>.84)
+wasm.solidSlide(-10,7,wasm.terrainLevel(-10,7),1.8,.62,0,.85);assert(c[121]<.8,'the stump still stands');assert(!wasm.treeNear(-10,8,.3))
 frame(.6);draw()
 frame(.64);draw()
 assert(c[187]>1.45&&c[190]===4)

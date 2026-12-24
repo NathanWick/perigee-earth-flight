@@ -1012,6 +1012,29 @@ const giants=(()=>{
  // ridge that a climber walks.
  const hosts=()=>s.walk?near.filter(o=>o.hp&&o.d<(small(o)?70:2600)&&(o.born<0||liveWorld.now()-o.born>settle)).map(o=>(
   {titan:o.id,name:o.name,x:o.x,y:o.y,z:o.z,h:1180*o.k,r:210*o.k,reach:small(o)?70:2600})):[]
+ // Its limbs as solid shapes, straight from the joints it is drawn with, each
+ // with the speed it moves at. Worked out once a frame, when somebody asks.
+ let limbs=[],limbsAt=null,limbsBefore=new Map()
+ function solids(x,y,r){
+  if(!near.length||!m?.titanBones||(s.body||0)!==(globalThis.groundId||0)||s.trip)return []
+  if(limbsAt!==last){
+   const before=limbsBefore,dt=last-limbsAt;limbs=[];limbsBefore=new Map();limbsAt=last
+   near.forEach((o,i)=>{
+    const v=new Float32Array(m.memory.buffer,m.titanBones(i),1+9*40)
+    const mass=things.mass('titan',o)
+    for(let n=0;n<v[0];n++){
+     const [a,b,c,d,e,f,p,q,part]=v.subarray(1+9*n,10+9*n),key=o.id+'/'+n,thick=Math.max(p,q)
+     const at=[o.x+a,o.y+b,o.z+c,o.x+d,o.y+e,o.z+f],old=before.get(key)
+     // Between two looks a second apart it may have gone anywhere.
+     const velocity=old&&dt>0&&dt<.5?[0,1,2].map(k=>(at[k]+at[k+3]-old[k]-old[k+3])/2/dt):[0,0,0]
+     limbsBefore.set(key,at)
+     limbs.push({titan:o.id,part,name:o.name,bone:[...at,p,q],mass,x:(at[0]+at[3])/2,y:(at[1]+at[4])/2,z:Math.min(at[2],at[5])-thick,
+      h:Math.abs(f-c)+2*thick,r:thick+Math.hypot(d-a,e-b)/2,moving:Math.hypot(...velocity)>.05,velocity})
+    }
+   })
+  }
+  return limbs.filter(o=>Math.hypot(o.x-x,o.y-y)<r+o.r)
+ }
  function seats(q){
   const o=actors.get(q.titan)
   if(!o?.hp)return []
@@ -1029,5 +1052,5 @@ const giants=(()=>{
   return [...list,{name:'Tail',yaw:face,at:[x,y,z+.19]}]
  }
  function hide(){huntView(false);layer.hidden=alert.hidden=cannon.hidden=palm.hidden=route.hidden=plate.hidden=true;tailHint=null;camera=null;releaseAim()}
- return {frame,draw,attach,hide,equip,lodge,lodger:id=>actors.get(id),power(step){return scope&&!!globalThis.marksman?.change(step)},tremor,fire,key,zoom,magnification,releaseAim,locate,summon,approachTail,ride,interact,slash,canFly,blast,stun(){stunned=liveWorld.now()+5;releaseAim()},hosts,seats}
+ return {frame,draw,attach,hide,equip,lodge,lodger:id=>actors.get(id),power(step){return scope&&!!globalThis.marksman?.change(step)},tremor,fire,key,zoom,magnification,releaseAim,locate,summon,approachTail,ride,interact,slash,canFly,blast,stun(){stunned=liveWorld.now()+5;releaseAim()},hosts,seats,solids}
 })()

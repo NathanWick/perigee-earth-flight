@@ -142,7 +142,7 @@ const games=globalThis.games=(()=>{
   floor(x,y,z){const m=alpine.hydro();return physicalBodies.bed(m,x,y,m.footing(x,y,z+.3))},
   gravity:()=>physicalBodies.gravity(),
   // things.js answers for trunks, rocks, vehicles, people and giants alike.
-  sweep:(a,b,r)=>things.sweep?.(a,b,r,['actor']),
+  sweep:(a,b,r)=>things.sweep(a,b,r,['actor']),
   player(){const [x,y]=alpine.local(s);return {p:[x,y,alpine.height(s)+(s.jump||0)+.95],v:[s.east||0,s.north||0,0],yaw:s.yaw}}
  }
  // Moves the actors in step with the physics, so a pause stops them too.
@@ -152,6 +152,9 @@ const games=globalThis.games=(()=>{
  const rows3d=()=>cast?cast.actors.filter(a=>a.def.look&&!a.holder?.guest).map(a=>({kind:{id:looks[a.def.look]},p:a.p,axes:a.axes,size:a.def.size??a.r,paint:a.def.paint||0,style:a.seed%64})):[]
  const aimed=(from,way,len)=>cast?.ray(from,way,len)
  const shot=(...hit)=>cast?.shot(...hit)
+ // Outlines for things.js: each actor is a ball, as a short upright column.
+ const outlines=(x,y,r)=>!cast||run?.over?[]:cast.actors.filter(a=>!a.gone&&!a.holder&&a.def.solid!==false&&!a.def.passes&&!a.def.carried&&Math.hypot(a.p[0]-x,a.p[1]-y)<r+a.r).map(a=>(
+  {kind:'actor',id:a.id,actor:true,tags:a.tags,name:a.def.name,x:a.p[0],y:a.p[1],z:a.p[2]-a.r*.8,h:a.r*1.6,r:a.r*.9,mass:a.def.fixed?Infinity:a.kg,velocity:[a.v[0],a.v[1]],strike(nx,ny,j){if(!a.def.fixed){a.v[0]+=nx*j/a.kg;a.v[1]+=ny*j/a.kg;a.asleep=false}}}))
  function tell(text,tone='',ms=5000){said={text,tone,until:performance.now()+ms}}
  function deafen(){for(const off of ears)off();ears=[]}
  function finish(){
@@ -247,5 +250,5 @@ const games=globalThis.games=(()=>{
   ctx.restore()
  }
  const button=$('openGames');if(button)button.onclick=()=>{menu(false);open()}
- return {open,start,stop,step,frame,marks,aimed,shot,get rows(){return rows3d()},get cast(){return cast},get trace(){return run?.trace||[]},list:gameList,get active(){return run&&{id:run.game.id,mode:run.mode?.id,vars:{...run.vars},left:run.left,over:run.over}}}
+ return {open,start,stop,step,frame,marks,outlines,aimed,shot,get rows(){return rows3d()},get cast(){return cast},get trace(){return run?.trace||[]},list:gameList,get active(){return run&&{id:run.game.id,mode:run.mode?.id,vars:{...run.vars},left:run.left,over:run.over}}}
 })()

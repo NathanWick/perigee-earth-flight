@@ -329,9 +329,8 @@ const companions=(()=>{
    if(limit!==null&&!p.swimming&&!p.gateExit&&mesh.waterDepth(u,w)>limit)return false
    if(!p.gateExit&&swimming&&mesh.waterDepth)return mesh.waterDepth(u,w)>.42+.75*p.scale
    const width=Math.min(.49,p.scale*.28)
-   if(!p.air&&(mesh.petTrunk?.(u,w,width)||mesh.tallRock?.(u,w,width)))return false
    const z=mesh.footing(u,w,floor+.82)
-   return (p.air||!mesh.petStep?.(p.x??u,p.y??w,u,w,z,width))&&Math.abs(z-floor)<2.6&&mesh.ceiling(u,w,z)-z>Math.min(3,Math.max(.64,1.4*p.scale))
+   return (p.air||!mesh.solidStep?.(p.x??u,p.y??w,u,w,z,width))&&Math.abs(z-floor)<2.6&&mesh.ceiling(u,w,z)-z>Math.min(3,Math.max(.64,1.4*p.scale))
   }
   p.canStand=free
   const spread=Math.min(24,Math.sqrt(i)*.86)
@@ -458,7 +457,7 @@ const companions=(()=>{
    const tx=x+d*Math.sin(a),ty=y+d*Math.cos(a)
    const floor=mesh.footing(tx,ty,z+.72)
    if(!s.swim&&(Math.abs(floor-z)>1||mesh.ceiling(tx,ty,floor)<floor+rig.eye||
-      mesh.petTrunk?.(tx,ty,.42)||mesh.petRock?.(tx,ty,.4)))continue
+      mesh.solidHit?.(tx,ty,mesh.elevation(tx,ty),.42,1)))continue
    if(rig.water&&mesh.waterDepth?.(tx,ty)<.42+.75*r.scale)continue
    u=tx;v=ty;h=floor;break
   }
@@ -586,8 +585,8 @@ const companions=(()=>{
  const aquatic=t=>t===12||t===24||t>=27&&t<=58||t>=140||t===77
  function shift(r,dx,dy,spawned,free){
   const x=r.x+dx,y=r.y+dy,w=Math.min(.49,r.scale*.28)
-  if(free&&!free(x,y)||mesh.petTrunk?.(x,y,w)||mesh.tallRock?.(x,y,w))return false
   const z=(spawned?r.z:r.floor)??mesh.elevation(r.x,r.y)
+  if(free&&!free(x,y)||mesh.solidStep?.(r.x,r.y,x,y,z,w))return false
   const floor=mesh.footing(x,y,z+.42)
   if(Math.abs(z-floor)>.38||mesh.ceiling(x,y,floor)-floor<Math.min(2,r.scale))return false
   if(typeof fieldcraft!=='undefined'&&fieldcraft.timberBlock){
@@ -601,14 +600,14 @@ const companions=(()=>{
   }
   return true
  }
- function timberBodies(near){
+ function timberBodies(u,v,range=Infinity){
   const bodies=[]
   if(!mesh||(s.body||0)!==(globalThis.groundId||0)||s.trip)return bodies
   function add(x,y,z,k,push,type,who){
    bodies.push({x,y,z,h:1.22*k,r:Math.max(.09,.4*k),mass:things.mass('animal',{type,scale:k}),push,...who})
   }
   for(const {r,spawned} of loose){
-   if(r.down||near&&!near(r.x,r.y))continue
+   if(r.down||Math.hypot(r.x-u,r.y-v)>=range)continue
    add(r.x,r.y,r.visualZ,r.scale,(nx,ny,d,speed)=>{
     if(speed>.72&&!r.fright)r.fright={severity:1,end:s.time+1.6,dir:Math.atan2(ny,nx),x:r.x+nx*8,y:r.y+ny*8,speed:0,kick:0}
     return shift(r,nx*d,ny*d,spawned)?d:0
@@ -623,7 +622,7 @@ const companions=(()=>{
     const j=i*20,key=view.getUint32(j,true),k=sizes[i*2]
     if(!k||aquatic(view.getInt32(j+4,true)))continue
     const x=view.getFloat32(j+8,true)+(offsets?.[2*i]||0),y=view.getFloat32(j+12,true)+(offsets?.[2*i+1]||0)
-    if(near&&!near(x,y))continue
+    if(Math.hypot(x-u,y-v)>=range)continue
     add(x,y,view.getFloat32(j+16,true)-k*.69,k,
      (nx,ny,d,speed)=>mesh.pushWild(i,key,nx,ny,d,speed),view.getInt32(j+4,true),{index:i,id:key})
    }

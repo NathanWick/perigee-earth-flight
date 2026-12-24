@@ -54,7 +54,7 @@ const pieces=(()=>{
   return piece
  }
  const split=(parent,parts)=>parts.map(p=>launch(parent,p)).filter(Boolean)
- function advance(q,dt,m,near,cars,others){
+ function advance(q,dt,m,near){
   q.age+=dt;q.clear-=dt
   const {water,bed,immerse}=physicalBodies,g=physicalBodies.gravity(),[x,y,z]=q.p,ground=(a,b,c)=>bed(m,a,b,m.footing(a,b,c+.3))
   const e=(ground(x+.3,y,z)-ground(x-.3,y,z))/.6,n=(ground(x,y+.3,z)-ground(x,y-.3,z))/.6
@@ -70,36 +70,28 @@ const pieces=(()=>{
    if(u||!v){q.p[0]=old[0];q.v[0]*=-.08}
    if(v||!u){q.p[1]=old[1];q.v[1]*=-.08}
   }
-  // It glances off trunks, posts and boulders and carries on past them.
+  // It glances off whatever stands and carries on past it, shares a blow by
+  // weight with people and animals, and is kicked aside by a vehicle or a
+  // giant's foot. A new piece first clears the vehicle it came from.
   const reach=q.kind.reach*q.size*.45
   for(const o of near(q)){
-   const a=q.p[0]-o.x,b=q.p[1]-o.y,d=Math.hypot(a,b)||1,r=o.r+reach
-   if(d>=r||q.p[2]>o.z+o.h||q.p[2]<o.z-.5)continue
-   const into=-(q.v[0]*a+q.v[1]*b)/d
-   q.p[0]+=a/d*(r-d);q.p[1]+=b/d*(r-d)
-   if(into>0){
-    const side=Math.sign(b*q.v[0]-a*q.v[1])||(Math.random()<.5?1:-1)
-    q.v[0]+=a/d*into*1.06+side*b/d*into*.45;q.v[1]+=b/d*into*1.06-side*a/d*into*.45
+   if(o.gone||o.hull&&q.clear>=0)continue
+   const c=physicalBodies.point(o,...q.p,reach)
+   if(!c||c.gap>=0)continue
+   const {nx,ny,gap}=c,[east,north]=o.velocity||[0,0],into=(east-q.v[0])*nx+(north-q.v[1])*ny
+   if(into>1)things.met?.(q,['part',q.shape],o,()=>({speed:into,push:into*q.mass,kg:q.mass,at:[...q.p],n:[-nx,-ny,0],by:'other'}))
+   if(o.push){
+    if(into<.3)continue
+    const lost=things.strike(o,-nx,-ny,into,q.mass,-gap)
+    q.v[0]+=nx*lost*1.06;q.v[1]+=ny*lost*1.06
+    continue
    }
-  }
-  // People and animals share the blow by weight. A hard one knocks them down.
-  for(const o of others){
-   const a=q.p[0]-o.x,b=q.p[1]-o.y,d=Math.hypot(a,b)||1,r=o.r+reach
-   if(o.gone||d>=r||q.p[2]>o.z+o.h+reach||q.p[2]<o.z-reach)continue
-   const nx=a/d,ny=b/d,into=-(q.v[0]*nx+q.v[1]*ny)
-   if(into<.3)continue
-   const lost=things.strike(o,-nx,-ny,into,q.mass,r-d)
-   q.v[0]+=nx*lost*1.06;q.v[1]+=ny*lost*1.06
-  }
-  // A vehicle kicks a light piece aside. A new piece first clears its parent.
-  if(q.clear<0)for(const c of cars){
-   const [f,l]=c.hull.local(q.p[0],q.p[1]),a=c.hull.length+reach-Math.abs(f),b=c.hull.width+reach-Math.abs(l)
-   if(a<=0||b<=0||q.p[2]>c.hull.top(0,0)+reach)continue
-   const side=b<a?1:0,s=Math.sign(side?l:f)||1,h=c.hull
-   const nx=side?s*h.cos:s*h.sin,ny=side?-s*h.sin:s*h.cos,d=Math.min(a,b,.12)
-   q.p[0]+=nx*d;q.p[1]+=ny*d
-   const into=(c.velocity[0]-q.v[0])*nx+(c.velocity[1]-q.v[1])*ny
-   if(into>0){q.v[0]+=nx*into*1.1;q.v[1]+=ny*into*1.1;q.v[2]+=Math.min(2.4,into*.16);q.asleep=false}
+   const out=o.velocity?Math.min(-gap,.12):-gap,k=o.velocity?1.1:1.06
+   q.p[0]+=nx*out;q.p[1]+=ny*out
+   if(into<=0)continue
+   q.v[0]+=nx*into*k;q.v[1]+=ny*into*k
+   if(o.velocity){q.v[2]+=Math.min(2.4,into*.16);q.asleep=false}
+   else{const side=(Math.sign(ny*q.v[0]-nx*q.v[1])||(Math.random()<.5?1:-1))*into*.45;q.v[0]+=side*ny;q.v[1]-=side*nx}
   }
   const wet=water(m,q.p[0],q.p[1]),under=wet?limit((wet.top-q.p[2])/(.5*q.size)+.5,0,1):0
   if(under){immerse(q.v,dt,under,q.kind.float||.35,.6,g);for(let i=0;i<3;i++)q.w[i]*=Math.exp(-2*under*dt)}
@@ -121,22 +113,23 @@ const pieces=(()=>{
   if(!list.length)return
   lag=Math.min(.1,lag+dt)
   if(lag<step)return
-  const m=alpine.hydro(),kit=typeof fieldcraft==='undefined'?null:fieldcraft
+  const m=alpine.hydro()
   if(!m)return
   const revision=m.worldRevision?.(),awake=list.filter(q=>!q.asleep||q.revision!==revision)
-  const cars=typeof buggy==='undefined'?[]:buggy.movers?.()||[]
-  // A sleeping piece only wakes for a vehicle on the move beside it.
-  for(const q of list)if(q.asleep&&cars.some(c=>c.speed>.4&&Math.hypot(c.hull.x-q.p[0],c.hull.y-q.p[1])<c.hull.reach+1)){q.asleep=false;q.still=0;awake.push(q)}
+  const about=(q,o)=>Math.hypot(o.x-q.p[0],o.y-q.p[1])
+  // One search for all of them, about the middle and out to the farthest.
+  const mid=[0,1].map(i=>list.reduce((n,q)=>n+q.p[i],0)/list.length),far=Math.max(...list.map(q=>Math.hypot(q.p[0]-mid[0],q.p[1]-mid[1])))
+  const others=typeof things==='undefined'?[]:things.around(...mid,far+5,awake.length?['item']:['item','animal','person'])
+  // A sleeping piece only wakes for something big on the move beside it.
+  for(const q of list)if(q.asleep&&others.some(o=>!o.push&&o.velocity&&Math.hypot(...o.velocity)>.4&&about(q,o)<o.r+1)){q.asleep=false;q.still=0;awake.push(q)}
   const near=q=>{
-   if(!kit?.columns)return []
-   if(!q.site||Math.hypot(q.site.x-q.p[0],q.site.y-q.p[1])>1.5)q.site={x:q.p[0],y:q.p[1],items:kit.columns(q.p[0],q.p[1],3).filter(o=>o.h>.3).concat(globalThis.buggy?.posts?.(m,q.p[0],q.p[1],3)||[])}
-   return q.site.items
+   if(!q.site||Math.hypot(q.site.x-q.p[0],q.site.y-q.p[1])>1.5)q.site={x:q.p[0],y:q.p[1],items:things.standing(q.p[0],q.p[1],3).filter(o=>o.h>.3)}
+   return q.site.items.concat(others.filter(o=>about(q,o)<o.r+3))
   }
   const live=[...new Set(awake)]
-  const others=live.length&&globalThis.things?things.around((x,y)=>live.some(q=>Math.abs(x-q.p[0])<4&&Math.abs(y-q.p[1])<4),['vehicle']):[]
   while(lag>=step){
    lag-=step
-   for(const q of live)if(!q.asleep||q.revision!==revision){q.asleep=false;advance(q,step,m,near,cars,others)}
+   for(const q of live)if(!q.asleep||q.revision!==revision){q.asleep=false;advance(q,step,m,near)}
   }
   for(let i=list.length;i--;)if(list[i].gone||!list[i].p.every(Number.isFinite))list.splice(i,1)
  }

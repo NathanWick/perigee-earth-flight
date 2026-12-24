@@ -289,15 +289,16 @@ bool wallPocket(Site p,float x0,float y0,int j,int lane,Pocket &o){
  o={x,y,floor(j+.5f,p,lane)+.83f,side*3.1f,id};
  return true;
 }
-bool mineralBarrier(double x,double y,float z,float w){
- auto overlaps=[&](float a,float b,float h,U seed){
+// Ore stands out of the ground and out of cave walls.
+template<class F> bool lodes(double x,double y,float w,F see){
+ auto lump=[&](float a,float b,float h,U seed){
   float scale=lodeScale(seed);
-  return z<h+.99f*scale&&z+1.67f>h-.45f*scale&&sq(x-a)+sq(y-b)<sq(.76f*scale+w);
+  return see(solid::Shape{a,b,h-.45f*scale,0,0,1.44f*scale,.76f*scale,.76f*scale,0,0,0,0});
  };
  for(int i=fl((x-w-2.3)/13);i<=fl((x+w+2.3)/13);i++)
  for(int j=fl((y-w-2.3)/13);j<=fl((y+w+2.3)/13);j++){
   float a,b,dx,dy;U id;
-  if(outcrop(i,j,x,y,w+2.3f,a,b,id,dx,dy)&&overlaps(a,b,terrainZ(a,b),id))return true;
+  if(outcrop(i,j,x,y,w+2.3f,a,b,id,dx,dy)&&lump(a,b,terrainZ(a,b),id))return true;
  }
  // Cave veins are emitted at both sides of each 24 m cross-section.
  auto p=site(x,y);
@@ -306,11 +307,10 @@ bool mineralBarrier(double x,double y,float z,float w){
  if(j<0||j>=length||ab(p.y-j)>w+2.3f)return false;
  for(int k=0;k<2;k++){
   Pocket o;
-  if(wallPocket(p,x-p.x,y-p.y,j,k,o)&&overlaps(o.x,o.y,o.z,o.id))return true;
+  if(wallPocket(p,x-p.x,y-p.y,j,k,o)&&lump(o.x,o.y,o.z,o.id))return true;
  }
  return false;
 }
-API(oreBlock) int oreBlock(double x,double y,float z,float w){return mineralBarrier(x,y,z,w);}
 void draw(){
  total=0;if(h>140||(!params[128]&&!near(X,Y)))return;
  float t=impact[3];

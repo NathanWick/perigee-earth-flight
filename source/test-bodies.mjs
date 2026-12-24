@@ -105,22 +105,6 @@ function ram(speed,heading,offset=0){
  const glance=ram(12,0,1.9)
  assert(Math.abs(glance.other.heading)>.05,'an off-centre hit turns it')
 }
-// Animals meet a parked truck as an obstacle. Whoever is inside leaves first.
-{
- const f=spawn(flat),{s,buggy}=f
- buggy.toggle();s.x=30
- const placed=[],m={placedItem:(...a)=>placed.push(a)}
- let deer={x:.6,y:1,z:0,r:.4,push(nx,ny,d){this.x+=nx*d;this.y+=ny*d;return d}}
- settle(f,{},30)
- buggy.obstruct(m,()=>[deer]);assert.equal(placed.length,0,'wait for the animal')
- for(let i=0;i<80&&!placed.length;i++)buggy.obstruct(m,()=>[deer])
- assert(placed.length>=2&&Math.abs(deer.x)>1.6)
- for(const [x,y] of [[0,0],[0,2.5],[0,-2.5],[1,1]])assert(placed.some(p=>Math.hypot(p[0]-x,p[1]-y)<p[3]+.21))
- // The pilot walks up to the door and stops. From inside, out is open.
- assert(Math.abs(buggy.block({feet:0},-2,0,.6,0)[0]-.34)<.02)
- assert.deepEqual(buggy.block({feet:0},-1,0,-.1,0),[-.1,0])
- assert.deepEqual(buggy.block({feet:0},-2,0,0,.3),[0,.3])
-}
 console.log('Rollovers, righting, side slopes, truck impacts and parked obstacles passed')
 
 // The real engine, builder, journal and driver.
@@ -211,13 +195,19 @@ run(2,{forward:1,boost:true});run(4,{handbrake:true})
  const [tx,ty]=game.local()
  assert(h<.35||Math.hypot(p[0]-tx,p[1]-ty)<3.4,'nothing hangs in the air '+h)
 }
-// Wild and tame animals use the engine's own obstacle query.
+// Whoever walks meets a truck in the engine's one list: the player, animals and
+// people. Whoever is inside can leave.
 {
  fresh();truck();game.buggy.toggle();run(1);go(Y-30)
- const z=ground(X,Y),blocked=()=>[[0,0],[1,2],[-1,-2]].map(([x,y])=>wasm.petObstacle(X+x,Y+y,z,.3))
- wasm.clearPlaced();assert.deepEqual(blocked(),[0,0,0])
- game.buggy.obstruct(wasm,()=>[]);assert.deepEqual(blocked(),[1,1,1])
- assert.equal(wasm.petObstacle(X+2.6,Y,z,.3),0);wasm.clearPlaced()
+ const z=ground(X,Y),blocked=()=>[[0,0],[1,2],[-1,-2]].map(([x,y])=>wasm.solidHit(X+x,Y+y,z,.3,0))
+ wasm.clearSolids();assert.deepEqual(blocked(),[0,0,0])
+ things.place(wasm,X,Y);assert.deepEqual(blocked(),[1,1,1])
+ assert.equal(wasm.solidHit(X+2.6,Y,z,.3,0),0)
+ assert.equal(wasm.solidStep(X-2.2,Y,X-1.4,Y,z,.3),1,'no step into it');assert.equal(wasm.solidStep(X-1,Y,X-1.2,Y,z,.3),0,'a step out')
+ // The pilot walks up to the door and stops. From inside, out is open.
+ const slide=(x,y,dx,dy)=>{wasm.solidSlide(X+x,Y+y,z,1.8,.62,dx,dy);return [...new Float32Array(wasm.memory.buffer,wasm.config()+480,2)]}
+ const near=(a,b)=>assert(Math.hypot(a[0]-b[0],a[1]-b[1])<.03,a+' not '+b)
+ near(slide(-2,0,.6,0),[.34,0]);near(slide(-1,0,-.1,0),[-.1,0]);near(slide(-2,0,0,.3),[0,.3]);wasm.clearSolids()
 }
 // Cost of driving beside a large build, against the same drive without one.
 function cost(){

@@ -12,7 +12,7 @@ const data=new Map()
 const game=Function('wasm','$','document','window','canvas','localStorage','handlers',
  code.replace('let m,config,nHull','let m=wasm,config=new Float32Array(wasm.memory.buffer,wasm.config(),256),nHull')+`
  let s=home(),panel='',paused=false,audio=false,festive=false,joined=false,trail,crowd=[]
- const itemDial={show(){}},pad={using:false,legend:k=>k},companions={timberBodies:near=>crowd.filter(o=>near(o.x,o.y))}
+ const itemDial={show(){}},pad={using:false,legend:k=>k},companions={timberBodies:(x,y,r)=>crowd.filter(o=>Math.hypot(o.x-x,o.y-y)<r)}
  function menu(){}
  function notify(text){s.notice=text}
  fieldcraft.attach(wasm,new Float32Array(wasm.memory.buffer,wasm.config(),256));forge.attach(wasm);civic.install(wasm,[])

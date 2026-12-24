@@ -36,6 +36,7 @@ const gameList=(()=>{
    {on:['touch','stay'],when:{who:'collector',what:'food',free:true,room:true},do:[{take:'what'}]},
    {on:['touch','stay'],when:{who:'collector',what:'camp',friendly:true,carrying:{min:1}},do:[{deliver:'who'}]},
    {on:'touch',when:{who:'round',what:'drone'},do:[{harm:'what',by:'damage'}]},
+   {on:'touch',when:{who:'vehicle',what:'drone',speed:{min:4}},do:[{harm:'what',by:3}]},
    {on:'ended',when:{who:'drone'},do:[{spawn:'drone',at:'home',up:1.5,after:30}]}
   ]
  }

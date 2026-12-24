@@ -358,7 +358,7 @@ const createCast=(scene,world,emit,seed=1)=>{
   tell('touch',fact(round,a,{speed,push,n:way}));settle()
  }
  // A fact from the real world, so its rules can use the same actions.
- const outside=f=>{if(f.actors)return f;const g={...f};Object.defineProperty(g,'actors',{value:{who:f.by==='player'?you:undefined}});return g}
+ const outside=f=>{if(f.actors)return f;const g={...f};Object.defineProperty(g,'actors',{value:{who:f.by==='player'?you:undefined,what:f.what&&actors.find(a=>a.id===f.whatId&&f.what[0]===a.kind)}});return g}
  const count=tag=>actors.reduce((n,a)=>n+(!a.gone&&a.tags.includes(tag)),0)+later.reduce((n,q)=>n+([q.plan.o.spawn,...kinds[q.plan.o.spawn]?.tags||[]].includes(tag)?q.plan.n:0),0)
  return {begin,advance,step,act,ray,shot,outside,count,settle,make,you,get actors(){return actors},get clock(){return clock},
   get stats(){return {actors:actors.length,peak,made,pairs,waiting:later.length,events:events.length,refused:{...refused}}}}

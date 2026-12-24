@@ -161,7 +161,7 @@ const buggy=(()=>{
    for(const side of [-1,1]){
     const w=side*(b.ski?1.26:2.15),dx=w*Math.cos(b.heading),dy=-w*Math.sin(b.heading)
     const [a,c]=alpine.deflect(q,dx,dy)
-    if(Math.hypot(a-dx,c-dy)>.02||m.footing(x+a,y+c,b.z+.85)>b.z+.8||m.ceiling(x+a,y+c,b.z)<b.z+1.9)continue
+    if(Math.hypot(a-dx,c-dy)>.02||m.solidHit?.(x+a,y+c,b.z,.35,0)||m.footing(x+a,y+c,b.z+.85)>b.z+.8||m.ceiling(x+a,y+c,b.z)<b.z+1.9)continue
     chartMove(q,a,c);break
    }
   }
@@ -624,8 +624,9 @@ const buggy=(()=>{
   return contacts.hull({x:x+f*u+r*v,y:y+f*v-r*u,yaw:b.heading,z,low:-tall,high:tall,
    length:spec.length*cp+h*sp*ca+spec.width*sp*sa,width:spec.width*ca+h*sa})
  }
- // Cars that drive themselves about the city are bodies like any other.
- const strangers=(x,y,r)=>globalThis.routines?.bodies((u,v)=>Math.hypot(u-x,v-y)<r)||[]
+ // Whatever big moves about: cars that drive themselves, a giant's legs. What
+ // has a rig answers below, and people and animals dodge in traffic.js.
+ const strangers=(x,y,r)=>typeof things==='undefined'?[]:things.around(x,y,r,['item','animal','person']).filter(o=>!o.rig)
  const others=q=>{
   const list=fleet().filter(o=>o!==q)
   if(s.rover&&s!==q&&!s.rover.sub)list.unshift(s)
@@ -790,37 +791,36 @@ const buggy=(()=>{
   // A trunk just brought down is not in the way of whoever is on top of it.
   if(b.felled)for(const [key,[u,v]] of b.felled)if(Math.hypot(u-x,v-y)>26)b.felled.delete(key)
   const list=kit?.hullTimber?.(x,y,range,b.z)||[],columns=[],stones=[]
-  const props=globalThis.fieldItems?.solids||[]
-  for(const o of (kit?.columns?.(x,y,range)||[]).concat(props)){
-   if(Math.hypot(o.x-x,o.y-y)>range+o.r)continue
+  for(const o of scenery(x,y,range,q)){
    const rock=o.type===2||o.type===3
    // Seedlings bend and pebbles disappear under a tyre.
    if(rock&&o.h<.06)continue
    if(!b.ski&&(rock?o.h<=.75:o.type===1&&o.h<=.5))stones.push(o)
    else columns.push(rock?{...o,rock}:o)
   }
-  columns.push(...posts(m,x,y,range,q))
   // A felled tree lying across the way is as solid as the one that stood.
   const fixed=spec.fells?[]:(kit?.fallenTrunks?.(x,y,range)||[]).filter(t=>!(b.felled?.has(t.key))).map(t=>({pose:t.pose,fixed:true}))
   if(m.solidMembers){
    const v=new Float32Array(m.memory.buffer,m.solidMembers(x,y,b.z,range))
    for(let i=0;i<v[0];i++)fixed.push({pose:Array.from(v.subarray(1+13*i,14+13*i)),fixed:true})
   }
-  return b.near={x,y,at:now,list:list.concat(fixed),columns,stones,
-   ore:!!m.oreBlock?.(x,y,b.z,range-1)}
+  return b.near={x,y,at:now,list:list.concat(fixed),columns,stones}
  }
- // Posts, poles and pylons that are not trees: along the race track, under
- // bridges and on the city's streets. One with `give` goes over when hit hard
+ // Ore, posts, poles and pylons: along the race track, under bridges and on
+ // the city's streets. One with `give` goes over when hit hard
  // enough. Any other stands like concrete. A post along the track that was run
  // over lies there for the session.
  const fallen=new Map()
+ // All of it that keeps its place, in one list.
+ const scenery=(x,y,range,q)=>typeof things==='undefined'?[]:things.standing(x,y,range,q)
  function posts(m,x,y,range,q){
   const list=globalThis.collapse?.posts?.(q,x,y,range)||[]
-  if(!m.roadPosts)return list
-  const v=new Float32Array(m.memory.buffer,m.roadPosts(x,y,range))
+  if(!m.solidNear)return list
+  const v=new Float32Array(m.memory.buffer,m.solidNear(x,y,range))
   for(let i=0;i<v[0];i++){
    const [u,w,z,h,r,fast,id]=v.subarray(1+7*i,8+7*i)
-   list.push({x:u,y:w,z,h,r,post:true,give:fast?null:{force:7e4,work:9e3,fall:(a,b,speed)=>{
+   if(id===-2)list.push({x:u,y:w,z,h,r,ore:true})
+   else list.push({x:u,y:w,z,h,r,post:true,give:fast?null:{force:7e4,work:9e3,fall:(a,b,speed)=>{
     m.leanPost(id,Math.atan2(b,a),.01);fallen.set(id,{dir:Math.atan2(b,a),lean:.01,rate:Math.min(5,.8+speed/3)});return 'post'+id}}})
   }
   return list
@@ -845,7 +845,6 @@ const buggy=(()=>{
   function filled(u,v,f,l){
    const i=Math.floor(u),j=Math.floor(v),hi=hull.top(f,l)-.06
    const line=b.toppled?hull.bottom(f,l):b.z+limit(b.pitch,-1.5,1.5)*f+limit(b.roll,-1,1)*l
-   if(near.ore&&m.oreBlock(u,v,line+.3,.06))return true
    if(keep?.(u,v)&&line<sample(u,v)+25)return true
    const rough=deep||roads||m.modified(i,j)||m.frameAt?.(u,v)||m.shaftAt?.(u,v)
    let lo=line+climb
@@ -1030,10 +1029,10 @@ const buggy=(()=>{
   return hit
  }
  // The bending strength of green wood and its roots grows with the cube of
- // the trunk. Returns the force to start it over at bumper height, in N, and
+ // the trunk at hip height. Returns the force to start it over there, in N, and
  // the work until it is down, in J.
  function trunkHold(r,fells=1){
-  const moment=1.9e6*(2*r)**3/fells
+  const moment=2.9e6*(2*r)**3/fells
   return {force:moment/.75,work:.7*moment}
  }
  // Meet something that does not move. Bodywork folds while it slows the
@@ -1205,7 +1204,7 @@ const buggy=(()=>{
    hits.push(t.fixed?c:{...c,timber:t})
   }
   for(const o of b.toppled?near.columns.concat(near.stones):near.columns)for(const h of bar?[hull,bar]:[hull]){
-   const c=contacts.column(h,o,travel+.05)
+   const c=contacts.touch(h,o,travel+.05)
    if(c&&c.gap<=travel)hits.push({...c,column:o})
   }
   // A wall is felt at many points of one bumper. Take the nearest first, and
@@ -1224,7 +1223,7 @@ const buggy=(()=>{
    if(c&&c.gap<=travel)hits.push({...c,rig:o})
   }
   for(const o of strangers(x,y,7+travel)){
-   const c=contacts.pair(hull,o.hull)
+   const c=contacts.touch(hull,o,travel+.05)
    if(c&&c.gap<=travel)hits.push({...c,body:o})
   }
   for(let pass=0;pass<3;pass++)for(const hit of hits){
@@ -1245,7 +1244,7 @@ const buggy=(()=>{
      shove(o,-nx,-ny,j,hit.x,hit.y,hit.z)
     }else if(hit.body){
      j=contacts.impulse(speed,own/spec.mass,1.5/hit.body.mass,.06)
-     bruise(q,b,spec,nx,ny,hit,speed*.55);hit.body.strike(-nx,-ny,j,hit.x,hit.y)
+     bruise(q,b,spec,nx,ny,hit,speed*.55);hit.body.strike?.(-nx,-ny,j,hit.x,hit.y)
     }else{
      const pushed=hit.timber&&timber.strikeTimber?.(hit.timber,-nx,-ny,into,speed,spec.mass/own,hit.x,hit.y)
      if(pushed){free=pushed.moved;j=pushed.impulse}
@@ -1258,6 +1257,8 @@ const buggy=(()=>{
      if(!hit.timber&&!hit.column)globalThis.collapse?.ram(q,hit.x,hit.y,hit.z,-nx,-ny,speed,spec.mass)
     }
     shove(q,nx,ny,j,hit.x,hit.y,hit.z,hit.rig?.6:.45)
+    if(speed>1)globalThis.things?.met(b,['vehicle',b.kind],hit.rig?{kind:'vehicle',type:hit.rig.rover.kind,id:hit.rig.id}:hit.body||hit.timber&&{kind:'timber'}||hit.column&&{kind:hit.column.kind||'tree',id:hit.column.id},
+     ()=>({speed,push:j,kg:spec.mass,at:[hit.x,hit.y,hit.z],n:[-nx,-ny,0],by:q===s?'player':'other'}))
     const dv=j/spec.mass
     dx+=nx*dv*dt;dy+=ny*dv*dt
     if(!b.toppled)turn+=arm*dv/spec.k[2]*dt
@@ -1279,7 +1280,7 @@ const buggy=(()=>{
   const now=performance.now()/1000,range=length+1.5
   if(!lens||now-lens.at>.25||Math.hypot(x-lens.x,y-lens.y)>1)lens={...lens,x,y,at:now,
    list:kit.hullTimber?.(x,y,range,z)||[],
-   columns:(kit.columns?.(x,y,range)||[]).filter(o=>o.h>.5)}
+   solid:scenery(x,y,range,s).filter(o=>o.h>.5)}
   const ray=off.map(n=>n/length),from=[x,y,z],posts=[]
   let d=k*length
   if(kit.timberRay)for(const {pose:p} of lens.list){
@@ -1289,14 +1290,10 @@ const buggy=(()=>{
    if(post)posts.push(p)
    else d=Math.max(0,hit.depth-.05)
   }
-  const rigs=others(s.rover?s:null).filter(q=>{
-   const [u,v]=alpine.local(q);return Math.hypot(u-x,v-y)<range+3
-  }).map(q=>hullOf(q)).filter(Boolean)
+  const big=lens.solid.concat(typeof things==='undefined'?[]:things.around(x,y,range,['item','animal','person']).filter(o=>o.rig!==s))
   const inside=d=>{
    const [u,v,w]=from.map((n,i)=>n+ray[i]*d)
-   return lens.columns.some(o=>w>o.z-.2&&w<o.z+o.h+.25&&Math.hypot(u-o.x,v-o.y)<o.r+.3)||
-    posts.some(p=>Math.hypot(u-(p[0]+p[3])/2,v-(p[1]+p[4])/2)<p[6]+.3)||
-    rigs.some(h=>{const [f,l]=h.local(u,v);return Math.abs(f)<h.length+.25&&Math.abs(l)<h.width+.25&&w<h.top(f,l)+.25&&w>h.bottom(f,l)-.25})
+   return big.some(o=>contacts.point(o,u,v,w,.27)?.gap<0)||posts.some(p=>Math.hypot(u-(p[0]+p[3])/2,v-(p[1]+p[4])/2)<p[6]+.3)
   }
   while(d>2&&inside(d))d-=.2
   // Close in at once, then ease back out when the way is clear.
@@ -1305,8 +1302,6 @@ const buggy=(()=>{
   lens.d=d;lens.seen=now
   return Math.min(k,d/length)
  }
- // Vehicles near loose pieces, driven or parked.
- const movers=()=>contacts?others(null).filter(q=>!q.rover.sub).map(q=>({hull:hullOf(q,q.rover,0),velocity:[q.east,q.north],speed:q.v})).filter(c=>c.hull).concat((globalThis.routines?.bodies()||[]).map(o=>({hull:o.hull,velocity:o.velocity,speed:Math.hypot(...o.velocity)}))):[]
  // What a driver, or anything that steers for one, can ask of this vehicle.
  function limits(q){
   const spec=specs[q.rover?.kind]
@@ -1316,19 +1311,19 @@ const buggy=(()=>{
    turnRadius:v=>Math.max(wheelbase/Math.tan(sport?.66/(1+v*.041):.53/(1+v*.047)),v*v/grip)}
  }
  // Timber and animals ask for vehicles in the same form as each other.
- function bodies(near){
+ function bodies(u,v,r=Infinity){
   if(!contacts||(s.body||0)!==(globalThis.groundId||0)||s.trip)return []
   const list=[]
   for(const q of others(null)){
    const [x,y]=alpine.local(q)
-   if(near&&!near(x,y))continue
+   if(Math.hypot(x-u,y-v)>=r)continue
    const hull=hullOf(q,q.rover,.12)
    if(!hull)continue
    list.push({rig:q,hull,x:hull.x,y:hull.y,z:q.rover.z,h:3,r:hull.reach,mass:specs[q.rover.kind].mass,moving:q.v>.05,
     velocity:[q.east,q.north],
     strike:(nx,ny,j,x,y,z)=>shove(q,nx,ny,j,x,y,z,.45)})
   }
-  return list.concat(globalThis.routines?.bodies(near)||[])
+  return list.concat(globalThis.routines?.bodies(u,v,r)||[])
  }
  // Places to sit or to put a camera, on the body as it stands now. Metres
  // come from the shape itself, so a dent or a roll moves them too.
@@ -1343,60 +1338,6 @@ const buggy=(()=>{
    const a=f*hull.length
    return {name,lens,yaw,at:[hull.x+a*u,hull.y+a*v,hull.top(a,0)]}
   })
- }
- // A parked vehicle is an obstacle to every animal, wild or tame. Anything
- // already standing there is eased out before the space closes.
- function obstruct(m,animals){
-  if(!contacts||!m.placedItem||(s.body||0)!==(globalThis.groundId||0))return
-  const [x,y]=alpine.local(s)
-  for(const q of fleet()){
-   const b=q.rover
-   if(b.sub||q.coasting||q.v>.05){b.closed=false;continue}
-   const [u,v]=alpine.local(q)
-   if(Math.hypot(u-x,v-y)>170)continue
-   const hull=hullOf(q),r=Math.min(hull.length,hull.width)
-   if(!b.closed){
-    let clear=true
-    for(const o of animals?.((a,c)=>Math.hypot(a-hull.x,c-hull.y)<hull.reach+1)||[]){
-     const [f,l]=hull.local(o.x,o.y),w=o.r+.12
-     if(Math.abs(f)>hull.length+w||Math.abs(l)>hull.width+w||o.z>hull.top(0,0))continue
-     const side=l<0?-1:1
-     if(o.push(side*hull.cos,-side*hull.sin,.06,0))clear=false
-    }
-    if(!clear&&(b.easing=(b.easing||0)+1)<240)continue
-    b.closed=true;b.easing=0
-   }
-   const n=Math.max(1,Math.ceil(hull.length/r))
-   for(let i=0;i<n;i++){
-    const f=n>1?(hull.length-r)*(2*i/(n-1)-1):0
-    m.placedItem(hull.x+f*hull.sin,hull.y+f*hull.cos,hull.bottom(0,0)-.55,r,hull.top(0,0)-hull.bottom(0,0)+.55)
-   }
-  }
- }
- // Someone on foot or in the saddle walks round a vehicle. As with timber,
- // only the step into it is refused.
- function block(q,x,y,dx,dy){
-  if(!contacts)return [dx,dy]
-  const z=(q.feet??0)+(q.jump||0),r=.3,hulls=strangers(x,y,5).map(o=>o.hull)
-  for(const o of fleet()){
-   if(o.rover.sub)continue
-   const [u,v]=alpine.local(o)
-   if(Math.hypot(u-x,v-y)<=5)hulls.push(hullOf(o))
-  }
-  for(const h of hulls){
-   const [f,l]=h.local(x,y)
-   if(q.feet!=null&&(z>h.top(0,0)+.6||z+1.8<h.bottom(0,0)))continue
-   const df=dx*h.sin+dy*h.cos,dl=dx*h.cos-dy*h.sin
-   const a=Math.abs(f+df)-h.length-r,c=Math.abs(l+dl)-h.width-r
-   if(a>=0||c>=0)continue
-   const lengthwise=Math.abs(f)-h.length>Math.abs(l)-h.width
-   const at=lengthwise?f:l,d=lengthwise?df:dl
-   if(at*d>=0)continue
-   const back=-Math.sign(d)*Math.min(Math.abs(d),-(lengthwise?a:c))
-   if(lengthwise){dx+=back*h.sin;dy+=back*h.cos}
-   else{dx+=back*h.cos;dy-=back*h.sin}
-  }
-  return [dx,dy]
  }
  // Four ways to go over: tripping sideways on a step, a side slope past the
  // balance point, landing on one side and a knock from another body.
@@ -1853,5 +1794,5 @@ const buggy=(()=>{
   pilot[25]=b.roadster||b.toppled?b.rollAngle:0
   pilot[26]=b.roadster?b.pitchAngle:0
  }
- return {standing,aimed,pierce,movers,limits,trunkHold,specs,bodies,seats,sight,obstruct,block,posts,hull:hullOf,toggle,drive,nearby,board,coast,blast,displayFleet,snapshot,validate,restore,label,pose,setGrapple,plow,guide,levelCard,levelPad,levelKey,matchGround,nudgeHeight}
+ return {standing,aimed,pierce,limits,trunkHold,specs,bodies,seats,sight,posts,hull:hullOf,toggle,drive,nearby,board,coast,blast,displayFleet,snapshot,validate,restore,label,pose,setGrapple,plow,guide,levelCard,levelPad,levelKey,matchGround,nudgeHeight}
 })()

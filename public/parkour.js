@@ -36,16 +36,16 @@ globalThis.parkour=(()=>{
    wooden=top>z+.001;if(wooden)stony=false;z=top
    roof=Math.min(roof,k.timberCeiling(x,y,z))
   }
-  if(roof<z+(stone?1.9:tall)||m.oreBlock?.(x,y,z+.05,.05))return Infinity
+  if(roof<z+(stone?1.9:tall))return Infinity
   return z
  }
- // Trunks, vehicles, walls and upright timber have no floor of their own.
+ // Solid things, walls and upright timber have no floor of their own.
  function clear(q,x,y,z,dx,dy){
   const m=alpine.hydro(),back=.12,body={feet:z,jump:0,crouch:0}
-  if(m.petTrunk?.(x,y,.3)||m.oreBlock?.(x,y,z+.05,.24)||globalThis.fortress?.solid?.(x,y))return false
+  if(globalThis.fortress?.solid?.(x,y))return false
   const same=move=>!move||Math.hypot(move[0]-dx*back,move[1]-dy*back)<.03
   return same(kit()?.timberBlock?.(body,x-dx*back,y-dy*back,dx*back,dy*back))&&
-   same(typeof buggy==='undefined'?null:buggy.block?.({...body,feet:z},x-dx*back,y-dy*back,dx*back,dy*back))
+   same(m.solidSlide&&(m.solidSlide(x-dx*back,y-dy*back,z,1.8,2.05,dx*back,dy*back),new Float32Array(m.memory.buffer,m.config()+480,2)))
  }
  // Ladders and timber stairs rise as steeply as a log, but one tread at a
  // time. Walk the way ahead with the ordinary step to tell them apart.
@@ -179,7 +179,7 @@ globalThis.parkour=(()=>{
   // Room above the start and over the edge, bent low across it.
   const over=(d,z)=>{
    const u=x+d*dx,v=y+d*dy
-   return m.ceiling(u,v,z+.02)>=z+1.25&&(kit()?.timberCeiling?.(u,v,z)??Infinity)>=z+1.25&&!m.petTrunk?.(u,v,.24)
+   return m.ceiling(u,v,z+.02)>=z+1.25&&(kit()?.timberCeiling?.(u,v,z)??Infinity)>=z+1.25&&!m.treeNear?.(u,v,.24)
   }
   if((forge.cavity?.(x,y)?m.rockTop():m.ceiling(x,y,feet))<crest+1.25)return null
   // A narrow top is crossed in one move, a wide one is stood on.

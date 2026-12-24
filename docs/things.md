@@ -5,22 +5,36 @@ Nathan's rule: a rock, an animal, a person, a tree, a vehicle and a Titan are th
 | Call | What it answers | Who has it now |
 | --- | --- | --- |
 | `read(o)` | Facts: name, place, age or birth, weight, material, condition | animal, person, tree, rock, vehicle, titan, item |
-| `near(in)` | Outlines that can be touched: one upright column with `push` | animal, person, vehicle |
+| `near(x, y, r)` | Outlines that can be touched: one upright column, a `hull` for a vehicle or a `bone` for one limb, with `mass` and `push` | animal, person, vehicle, titan, item |
+| `solid` | Its outlines stand in the way of all who walk | vehicle, titan, item |
 | `parts(o)` | The objects it is made of | vehicle, titan |
 | `mind(o)` | What it wants, with weights | animal, person |
 | `hosts()` | Ones to climb on that have no outline in `near`: a column, plus `reach`, how far away one can start | titan, dragon |
 | `seats(o, rider)` | Its places to sit, `{name, at, yaw}`, where they are right now. None once it is gone. | vehicle, tree, titan, dragon, solid; anything with an outline gets one on top |
 
-- `things.around(near)` lists everything touchable nearby, whatever it is. Logs, self-driving vehicles and parked vehicles use it. Test the outline first and the exact shape only for what is left. An object too big for one column, such as a Titan, should answer with one column for each limb.
+- `things.around(x, y, r, skip)` lists everything touchable nearby, whatever it is, and `things.standing(x, y, r)` everything that keeps its place: trees, stumps, rocks, ore, posts, loose items. `things.sweep(a, b, r)` finds the first outline a ball meets between two places.
 - `things.mass(kind, o)` is the only place that knows a weight. Do not estimate one from a size elsewhere.
 - The facts are read from their owner when asked. Do not store them here, and do not add them to a save.
 - Thousands of animals and trees stay in the engine and answer through this file.
+- `things.met(striker, who, o, facts)` tells games of a contact that physics has settled. Call it once where a new kind of mover settles its contacts.
 - `things.strike(o, nx, ny, speed, kg)` lets something loose hit an outline. Both share the blow by weight, and a hard one knocks a person or an animal down through `trail.knock`. Loose vehicle parts use it. Vehicles use the same two limits in traffic.js.
 - `push` needs no mind. Return how far the thing really moved.
 - `public/mounts.js` does the mounting for every kind and knows none of them. It uses the `s.climb` slot, so everything that waits for free hands already waits. A kind with `hosts` answers Y / E when nothing else does. The rest is on the quick wheel, under Mount. Nothing is saved: after a reload the player falls from where they sat.
 - `lens` in a seat is how far above it a driving camera stands (`mounts.camera`, `mounts.lens`).
 - The engine writes the seats of the city dragon (`dragonSeats`) and the Titans (`titanSeats`) as it draws them. Titan seats leave out lean and bob, and the page adds those of the moment.
 - Wild and tame animals are still ridden through `companions.ride`, which steers them. Check with `node source/test-mounts.mjs`.
+
+## Solid shapes
+
+Do not write a collision rule for a kind. List its shapes, and every mover meets them.
+
+- A shape is a post, a leaning post (`bone`, may be thicker at one end) or a box (`hull`). A mouse has one, a tree has its trunk, a Titan has about twenty, one for every limb.
+- `source/solids.h` asks for whoever walks: the player (`solidSlide`), animals and people (`solidStep`), and anything about to be put down (`solidHit`). Trees, stumps, rocks, ore, builds and the dead are listed there by the part of the engine that owns them.
+- `public/bodies.js` asks for whatever the page moves: vehicles, logs, loose wheels, the camera (`touch` for a vehicle, `point` for a ball). It measures the same distances. `node source/test-solids.mjs` compares the two.
+- `things.place` hands the engine every outline of the kinds marked `solid`, once a frame. Animals and people are not marked: walkers step round each other by themselves.
+- One rule for all: a step is refused only when it goes deeper. Whoever is inside something can walk out.
+- Give an outline its `mass`. Without one it cannot be moved. Give it a `velocity` when it moves by itself, as a Titan's foot does.
+- The limbs of the Titans come from one joint table in `source/titan-forms.h`, read by the drawing and by `titanBones`. A new guardian is one more row.
 
 ## Parts that matter
 
@@ -42,4 +56,4 @@ Nathan's rule: a rock, an animal, a person, a tree, a vehicle and a Titan are th
 
 People and self-driving cars of the city live by the clock until something touches them: see [routines.md](routines.md).
 
-Still to move over: buildings and tools (facts), boulders and loose parts at rest (outlines), and people's own list of wishes. Run `node source/test-things.mjs`.
+Still to move over: buildings and tools (facts) and people's own list of wishes. Run `node source/test-things.mjs`.

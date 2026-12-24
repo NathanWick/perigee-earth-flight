@@ -48,7 +48,7 @@ globalThis.weatherAudio=(()=>{
   place=[x,y,ear]
   let open=0
   for(const v of heard)open+=v/rays
-  const leaves=buried||covered?0:m.petTrunk?.(x,y,1.6)?1:m.petTrunk?.(x,y,2.8)?.55:0
+  const leaves=buried||covered?0:m.treeNear?.(x,y,1.6)?1:m.treeNear?.(x,y,2.8)?.55:0
   return {open,covered,roof:covered&&!buried?Math.max(.3,m.elevation(x,y)-ear):Infinity,leaves}
  }
  // Metal over the driver's head. The closed cabins keep the rain out only

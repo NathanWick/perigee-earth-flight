@@ -279,7 +279,7 @@ const trail=(()=>{
    if(score>=best)return
    for(let t=.13;t<along-.1;t+=.12){
     const q=t/along,px=x+a*q,py=y+b*q,pz=z+f*q
-    if(m.footing(px,py,pz+.02)>pz-.01||m.ceiling(px,py,pz)<pz+.015||m.petTrunk?.(px,py,.015))return
+    if(m.footing(px,py,pz+.02)>pz-.01||m.ceiling(px,py,pz)<pz+.015||m.solidHit?.(px,py,pz,.015,0))return
    }
    best=score;hit=id
   }
@@ -367,9 +367,8 @@ const trail=(()=>{
    follow(r,i,x,y,s,dt,false);push(r,-1)
   }
   checkPatients()
-  m.clearRemains?.();m.clearPlaced?.()
+  m.clearRemains?.()
   globalThis.fieldItems?.populate(m,bodies,x,y,push)
-  if(!online()&&typeof buggy!=='undefined')buggy.obstruct?.(m,near=>things.around(near,['vehicle','person'])||[])
   if(globalThis.fieldItems?.priority){stopBeam();holding=null;fieldcraft.releaseAxe?.()}
   const terrainRev=bodies.length?m.worldRevision():0
   for(const b of bodies){
@@ -778,7 +777,7 @@ const trail=(()=>{
    let z=o.z
    for(let k=1;k<=26;k++){
     const x=o.x+Math.cos(b)*k*.48,y=o.y+Math.sin(b)*k*.48,h=m.footing(x,y,z+.61)
-    if(Math.abs(h-z)>.59||m.ceiling(x,y,h)<h+1.87||m.petTrunk(x,y,.31))break
+    if(Math.abs(h-z)>.59||m.ceiling(x,y,h)<h+1.87||m.solidHit(x,y,h,.31,0))break
     z=h
     if(k>2&&k%4)continue
     const hidden=k>5&&!sees({x,y,z,kind:o.kind},src,Math.min(38,distance(src,x,y)))
@@ -795,7 +794,7 @@ const trail=(()=>{
   const gap=a=>Math.atan2(Math.sin(a),Math.cos(a))
   const clearStep=(a,b)=>{
    const z=m.footing(a,b,o.z+.53)
-   return Math.abs(z-o.z)<.54&&m.ceiling(a,b,z)>z+1.82&&!m.petTrunk(a,b,.23)&&!m.tallRock?.(a,b,.23)&&!m.petStep?.(o.x,o.y,a,b,z,.25)?z:null
+   return Math.abs(z-o.z)<.54&&m.ceiling(a,b,z)>z+1.82&&!m.solidStep?.(o.x,o.y,a,b,z,.25)?z:null
   }
   for(let left=dt;left>1e-6;){
    const h=Math.min(left,1/40);left-=h
@@ -897,7 +896,7 @@ const trail=(()=>{
    let z=o.z,tight=now
    for(let k=1;k<=24;k++){
     const x=o.x+u*k,y=o.y+v*k,h=m.footing(x,y,z+.61)
-    if(Math.abs(h-z)>.59||m.ceiling(x,y,h)<h+1.87||m.petTrunk(x,y,.31))break
+    if(Math.abs(h-z)>.59||m.ceiling(x,y,h)<h+1.87||m.solidHit(x,y,h,.31,0))break
     z=h
     if(k%3)continue
     const d=room(x,y);tight=Math.min(tight,d)
@@ -1400,7 +1399,7 @@ const trail=(()=>{
    const a=(i+o.kind*4)*Math.PI/6,x=o.x+d*Math.cos(a),y=o.y+d*Math.sin(a)
    if(m.impactArea(x,y,3)||m.waterDepth(x,y)>.1||m.modified(Math.floor(x),Math.floor(y)))continue
    const z=m.elevation(x,y)
-   if(m.petObstacle?.(x,y,z,.45)||m.ceiling(x,y,z)<z+2)continue
+   if(m.solidHit?.(x,y,z,.45,0)||m.ceiling(x,y,z)<z+2)continue
    return {...o,x,y}
   }
   return null

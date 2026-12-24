@@ -89,6 +89,8 @@ scene:{
 | `fire` | The trigger, with the rifle in hand. While a game listens, the game decides what leaves the barrel |
 | `beat` | Time itself: `{on:'beat',every:{seconds:20}}` |
 
+Physics reports `touch` too: `who:'vehicle'` or `who:'part'` (a loose wheel or door) against anything solid, with the same `speed`, `push` and `kg`. So `{on:'touch',when:{who:'vehicle',what:'drone',speed:{min:4}}}` works as written. `things.met` is the one place that tells it.
+
 `who` did it, `what` it was done to. Both match a kind or a tag. A touch fits whichever way round the rule names the two. Also there: `friendly` (same team), `team`, `otherTeam`, `by` (who gets the credit), `damage`, `worth`, `free` (`what` can be picked up), `room` (`who` can carry more), `carrying`. A round from the real rifle is `who:'round'`, with `scene.round` as its damage.
 
 **What a rule can do.** `{spawn:'mid',count,at,spread,speed,keep,after}`, `{harm:'what',by}`, `{remove:'who'}`, `{take:'what'}`, `{drop:'who'}`, `{deliver:'who'}`, `{push:'what',by}`, `{change:'who',to:{team,hp,mind}}`. `at` is `who`, `what`, `here`, `home`, `player` or a named place. `keep` hands on `motion`, `team` and `credit`. `aim` is `ray` or `player`. `any:'raider'` lets one of a crowd do it.

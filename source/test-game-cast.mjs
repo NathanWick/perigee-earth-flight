@@ -35,6 +35,9 @@ const game=(scene,rules=[],vars={score:0})=>({vars,rules,scene:{kinds:{},...scen
  // Look back from the score to the shot.
  const paid=b.run.trace.filter(t=>t.score===25);assert.equal(paid.length,2)
  const by=n=>b.run.trace.find(t=>t.event===n);assert.equal(by(paid[0].cause).name,'touch')
+ // A truck that rams the drone ends it, and it comes back later.
+ const d=b.of('drone')[0];b.outside('touch',{who:['vehicle','buggy'],what:d.tags,whatId:d.id,speed:12,push:4000,by:'player'})
+ assert.equal(b.of('drone').length,0);b.go(31);assert.equal(b.of('drone').length,1)
  // The rival takes what is left and is paid by its own rule.
  b.outside('animal',kill({at:[-30,60,0]}));b.go(30)
  assert(b.run.vars.rival>=1,'the drone brings one home');assert.equal(b.run.vars.stored,2)
