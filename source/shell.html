@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="./play.css?v=377">
 <link rel="stylesheet" href="./sanctuary.css?v=323">
 <link rel="stylesheet" href="./gallery.css?v=375"><link rel="stylesheet" href="./navigation.css?v=369"><link rel="stylesheet" href="./workbench.css?v=377">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=377">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=378">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin?v=117">
 <link rel="stylesheet" href="./worlds.css?v=237">
 <link rel="stylesheet" href="./fix-desk.css?v=280">
@@ -617,6 +617,17 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
+  <article data-release="378">
+   <h3>Ponds everywhere, and a life around them</h3>
+   <p>The land is full of small natural ponds now, usually one within a few minutes’ walk, with reeds and lilies along the shore. In worlds you already play in they keep away from everything you built, dug or planted. The shared world stays as it was.</p>
+   <p>Sit by one and watch. A deer stops a little way off, looks around, goes down for a few seconds, lifts its head between two draughts and leaves again. Kinds take turns, and the small wait for the big. Hungry hunters know this too, and some lie in wait close by.</p>
+   <p>The ponds hold real water: dig their bank away and they run out.</p>
+   <h3>Water between two dams stays in one piece</h3>
+   <p>Dam a river, walk on past the water that is running off, and dam it again. What you caught now flows on down to the second dam and gathers there, instead of stopping in a straight wall or dropping all at once. A dam in the middle of it parts the water. In worlds you saved earlier, the water between two dams levels out the same way.</p>
+   <h3>Cave streams that flow</h3>
+   <p>Dig through a stream in a cave and the water now falls over the edge in a curve, runs on across the floor to lower ground and soaks away at the end. It used to stand in the gap as square blocks and stop where you had dug. This holds for streams you dug through earlier, too.</p>
+   <p>The banks of cave streams are smooth instead of jagged.</p>
+  </article>
   <article data-release="377">
    <h3>Games show you the way</h3>
    <p>In a hunt an arrow now points to the nearest buck and says how far it is. Once the buck is in view, the arrow hangs over it. In Trophy buck it leads to one with 10 antler points or more. In Rival camps it follows what comes next: a deer, the food it left, your camp when your hands are full. In Rock storm and Wolf raid small red arrows warn you of what comes from behind.</p>
@@ -3091,7 +3102,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./hud-room.js?v=377"></script>
 <script src="./chart.js?v=377"></script>
 <script src="./auto-graphics.js?v=231"></script>
-<script src="./boot.js?v=377"></script>
+<script src="./boot.js?v=378"></script>
 <script src="./astronomy.min.js"></script>
 <script src="./sky-time.js?v=336"></script>
 <script src="./climate.js?v=309"></script>
@@ -3137,7 +3148,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./tracking.js?v=244"></script>
 <script src="./lunar.js?v=271"></script>
 <script src="./expedition.js?v=377"></script>
-<script src="./forge.js?v=363"></script>
+<script src="./forge.js?v=378"></script>
 <script src="./ship.js?v=78"></script>
 <script src="./ship-interior.js?v=286"></script><script src="./cabin.js?v=363"></script><script src="./ship-trips.js?v=286"></script>
 <script src="./reserves.js?v=369"></script>
@@ -3157,7 +3168,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./builder.js?v=267"></script>
 <script src="./market-place.js?v=174"></script>
 <script src="./crops.js?v=354"></script>
-<script src="./ponds.js?v=1"></script>
+<script src="./ponds.js?v=378"></script>
 <script src="./farmland.js?v=354"></script>
 <script src="./townland.js?v=351"></script>
 <script src="./crossroads.js?v=377"></script>
@@ -3209,5 +3220,5 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 </template>
 <script src="./settings.js?v=336"></script>
 <script src="./account.js?v=336"></script>
-<script src="./world-vault.js?v=351" onerror="document.getElementById('phase').textContent='World loader unavailable';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script><output id="waterAdvance" role="status" hidden></output>
+<script src="./world-vault.js?v=378" onerror="document.getElementById('phase').textContent='World loader unavailable';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script><output id="waterAdvance" role="status" hidden></output>
 </body></html>
