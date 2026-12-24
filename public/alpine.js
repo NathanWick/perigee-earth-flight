@@ -3502,5 +3502,5 @@ const alpine=(()=>{
     return z<=q.feet+.91&&m.ceiling(a,b,z)>Math.max(z,q.feet)+1.8
    }
    return !m.modified(Math.floor(a),Math.floor(b))&&m.terrainLevel(a,b)-m.terrainLevel(x,y)<.9
-  },shore:q=>m?.shoreDistance(...local(q))??9999,region:q=>m?.region(...local(q))||0,weight,openSky,solidReach,bootGrains,boom,clearance,init,present,spaceCamera,surfaceCrew,suitLayer,cabinCrew,deflect,stoneCap:(x,y,z)=>m?.contactSites&&m.contactStamp?stoneCap(stoneContacts(x,y).rocks,x,y,z):z,stones:(x,y)=>m?.contactSites?steppingStones(x,y):[],get accelerated(){return !!renderer}}
+  },shore:q=>m?.shoreDistance(...local(q))??9999,region:q=>m?.region(...local(q))||0,weight,openSky,solidReach,bootGrains,boom,clearance,leaves:q=>m?.softAt?m.softAt(...local(q),(q.feet??height(q))+(q.jump||0)):0,init,present,spaceCamera,surfaceCrew,suitLayer,cabinCrew,deflect,stoneCap:(x,y,z)=>m?.contactSites&&m.contactStamp?stoneCap(stoneContacts(x,y).rocks,x,y,z):z,stones:(x,y)=>m?.contactSites?steppingStones(x,y):[],get accelerated(){return !!renderer}}
 })()
