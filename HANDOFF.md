@@ -260,6 +260,8 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 ## Always-on frame rate
 
 - `public/fps-counter.js` is the small number above the map. It counts drawn scenes in `reportFrame` and in God mode, and changes one text node at most twice a second. Keep readings, graphs and causes out of it: those belong to F3 and the diagnostics tool. It sits in the 16 px margin, is firm in `public/hud-room.js`, and `dockMap` in `public/chart.js` skips it so the map stays put. Run `node source/test-fps-counter.mjs`.
+- `public/speedometer.js` sits right of it: the speed in mph and how many times real life it is. `compare` names the real thing for each way of moving; a new vehicle or way to move adds a line there. `displays` in `public/flight.js` calls it, and it writes at most about three times a second. Run `node source/test-speedometer.mjs`.
+
 ## God mode: no cuts, dropped disasters and living hands
 
 - Nothing may cut. `sceneVeil.take()` (`public/scene-veil.js`) keeps the last picture on top and dissolves it. Call it just before anything that changes the view at once: `enter`, `finish` and `visit` in `god.js` do. WebGL canvases are empty once shown, so it copies them in the task that drew them. `sceneLayers()` in `flight.js` lists what makes up the picture, and the fix desk's picture uses it too.
