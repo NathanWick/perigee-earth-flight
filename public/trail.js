@@ -529,7 +529,7 @@ const trail=(()=>{
     if(lock.get(id)>s.time)return false
     if(lock.size>=128)lock.clear()
     lock.set(id,s.time+2)
-    const site=o.kind&&roster.find(p=>p.id===id)
+    const site=o.kind&&characters.find(id)
     liveWorld.post([10,o.kind||0,o.kind?0:id,o.type||0,o.x,o.y,o.z,o.k||1,o.a??o.facing??0,vx,vy,vz,+critical,site?.x||0,site?.y||0])
    }else crash(o,vx,vy,vz,critical,0,b===s.rover)
    return true
@@ -757,6 +757,7 @@ const trail=(()=>{
  function noise([x,y,z],reach){
   if(!m||online()||!flags.sound||s.time>=heard&&s.time-heard<.4&&reach<=loudest)return
   heard=s.time;loudest=reach
+  globalThis.routines?.hear(x,y,reach)
   respond({x,y,z,reach})
  }
  function alertActor(o,src,rank,direct=false){
@@ -955,7 +956,7 @@ const trail=(()=>{
   }
   o.mode=''
   greet(item,index,d,dt)
-  return duel(o,item,x,y,d,dt,on)??tagAlong(o,x,y,dt)??(t.weather&&d>=7&&weatherBreak(o)?(o.speed=0):stroll(o,item,x,y,d,dt))
+  return duel(o,item,x,y,d,dt,on)??tagAlong(o,x,y,dt)??(item.routine!=null?routines.follow(o,item,dt,walkActor):t.weather&&d>=7&&weatherBreak(o)?(o.speed=0):stroll(o,item,x,y,d,dt))
  }
  // Visitors share the companion renderer, but have no owner. Bonded
  // animals remain protected unless the solo pet-chase trial is on.
@@ -1427,7 +1428,7 @@ const trail=(()=>{
    const old=posts.get(id),item=sites.find(item=>item.id===id)
    // A crater can move a post. Its keeper goes with it.
    if(item&&old&&item.x===old.x&&item.y===old.y)o.z=m.footing(o.x,o.y,o.z+1.5)
-   else guards.delete(id)
+   else if(!globalThis.routines?.find(id))guards.delete(id)
   }
   waterCache=null;lastSearch=-3
  }
@@ -1841,7 +1842,7 @@ const trail=(()=>{
   return best<reach?{range:best,name}:{range:0,name:''}
  }
  function shotHit(victim,part){
-  if(victim.rig){noise([...alpine.local(victim.rig),victim.rig.rover.z],60);buggy.pierce(victim,68,true);hitUntil=clock+.18;return true}
+  if(victim.rig){const c=victim.rig;noise(c.rover?[...alpine.local(c),c.rover.z]:[c.x,c.y,c.z],60);buggy.pierce(victim,68,true);hitUntil=clock+.18;return true}
   if(victim.patient){animalReport(victim,'killed','rifle',true);expire(victim);return true}
   if(!online()&&flags.tag&&!victim.kind){
    if(!victim.ref){marked=victim.id;notify('Tagged '+species[victim.type]+' · L + click within 6 m')}
@@ -1849,7 +1850,7 @@ const trail=(()=>{
    return true
   }
   if(victim.ref){hurt(victim,true,0,true,part);return true}
-  const site=roster.find(a=>a.id===victim.id)||victim
+  const site=characters.find(victim.id)||victim
   liveWorld.post([2,victim.kind||0,victim.kind?0:victim.id,victim.type||0,site.x,site.y,part,1])
   hitUntil=clock+.18;return true
  }
@@ -1900,7 +1901,7 @@ const trail=(()=>{
   const key=victim.kind?personKey(victim):victim.ref?.id||victim.ref?.cutKey||victim.id
   const cut=bladeProbe(key,+!!victim.kind,angle)?.cut||[...bladePoint(victim,x,y),angle,0]
   if(typeof room!=='undefined'&&room){
-   const base=roster.find(site=>site.id===victim.id)||victim
+   const base=characters.find(victim.id)||victim
    liveWorld.post([2,victim.kind||0,victim.kind?0:victim.id,victim.type||0,base.x,base.y,0,heavy?3:0,...cut])
    hitUntil=clock+.18
    return
@@ -1990,7 +1991,7 @@ const trail=(()=>{
    if(!a||!m||!online())return
    const [,kind,key,type,x,y,z,k,heading,vx,vy,vz,critical,hx,hy]=a
    const id=kind?[kind,hx,hy].join(':'):key
-   if(kind&&!roster.some(o=>o.id===id))return
+   if(kind&&!characters.find(id))return
    crash({id,kind,type,x,y,z,k,a:heading},vx,vy,vz,!!critical,event.age,event.mine)
   })
   liveWorld.on(8,(a,event)=>{
@@ -2154,7 +2155,7 @@ const trail=(()=>{
    const d=regionHit(o,x,y,z,ray,best)?.d
    if(d<best){best=d;who=o}
   }
-  const loose=who?null:globalThis.fieldItems?.aimed,car=who||loose||typeof buggy==='undefined'?null:buggy.nearby()
+  const loose=who?null:globalThis.fieldItems?.aimed,car=who||loose||typeof buggy==='undefined'?null:buggy.nearby(),taxi=who||loose||car?null:globalThis.routines?.aimed([x,y,z],ray,12)?.rig
   const show=(kind,o,key,here,state,meters=()=>[])=>fieldCheck.open(kind+'/'+key,()=>here()?{x:(at=things.card(kind,o()).at)[0],y:at[1],z:at[2]}:null,()=>{
    const card=things.card(kind,o())
    return card&&{kind:{person:'Person',item:'Thing',vehicle:'Vehicle'}[kind],title:card.name,state:state(card),meters:meters(card),details:things.lines(card)}
@@ -2168,6 +2169,7 @@ const trail=(()=>{
    })
   }
   if(loose?.kind)return show('item',()=>loose,loose.kind+'/'+loose.x+'/'+loose.y,()=>globalThis.fieldItems.aimed===loose,()=>'Can be picked up')
+  if(taxi)return show('vehicle',()=>taxi,'city/'+taxi.routine,()=>routines.close.includes(taxi),v=>v.note,v=>[['health','Condition',v.condition,'']])
   if(car)return show('vehicle',()=>car,car.id||car.rover.kind,()=>buggy.nearby()===car,v=>v.note||'Ready to drive',v=>[['health','Condition',v.condition,'']])
   return false
  }
@@ -2414,6 +2416,12 @@ const trail=(()=>{
   if(state.hand===1&&!resting)bladeFrame()
   c[182]=+(state.hand===0)
  }
+ // Busy with something other than their own day.
+ const strangers=new Set()
+ function occupied(id){
+  const o=guards.get(id)
+  return down.get(id)>clock||!!o&&(o.until>clock||o.avoidCar>clock||o.angry>clock||!!o.follows)
+ }
  function frame(p,x,y){
   const on=enabled()&&!panel&&!p.sitting
   tray.hidden=use.hidden=!on
@@ -2476,13 +2484,20 @@ const trail=(()=>{
   }
   let count=0,rangerSlot=-1;actors=[]
   actorKeys?.fill(0)
-  for(const item of sites){
+  const crowd=globalThis.routines?.crowd(x,y,(a,b)=>m.footing(a,b,m.terrainLevel(a,b)+.5),dt,occupied)||[],gone=new Set(strangers)
+  strangers.clear()
+  for(const item of crowd.length?sites.concat(crowd):sites){
+   if(item.routine!=null){
+    strangers.add(item.id);gone.delete(item.id)
+    // Far away their day alone says where they are.
+    if(item.far>=120&&!occupied(item.id))guards.delete(item.id)
+   }
    // Someone who was led away is where they walked to, not at home.
    const d=distance(guards.get(item.id)||item,x,y)
    if(d>310)guards.delete(item.id)
    if(d>310||down.get(item.id)>clock||globalThis.fieldItems?.treating?.(item.id)||count>=64)continue
    // Beyond 120 m people stand at home, unless something is under way.
-   let o=item,motion=0
+   let o=item,motion=item.gait||0
    if(d<120||guards.has(item.id)){
     o=resident(item,x,y)
     motion=live(o,item,x,y,dt,count,on)
@@ -2505,6 +2520,7 @@ const trail=(()=>{
    if(wears)wears[count]=item.look
    scene.set([o.kind,o.x,o.y,o.z+(o.windHeight||0),yaw,o.gait,o.x-Math.fround(o.x),o.y-Math.fround(o.y)],count++*8)
   }
+  for(const id of gone)if(!occupied(id))guards.delete(id)
   for(let i=bodies.length-1;i>=0;i--){
    const b=bodies[i]
    if(!b.kind)continue
@@ -2682,7 +2698,8 @@ const trail=(()=>{
   }
   for(const o of actors){
    const d=distance(o,x,y)
-   if(d>(globalThis.phoneScreen?.on?5:32)||d<1||Math.abs(o.z-c[21]-p.h)>32||!clear(o,x,y))continue
+   // On a phone and in a crowd only the closest have a name, until something is up.
+   if(d>(globalThis.phoneScreen?.on?5:o.routine!=null&&!o.mode&&!wounds.has(o.id)?6:32)||d<1||Math.abs(o.z-c[21]-p.h)>32||!clear(o,x,y))continue
    const pt=pointInView(p,o.x-x,o.y-y,o.z+2.17*(o.tall||1)-c[21]-p.h)
    if(!pt||pt[1]<86*dpr)continue
    const foe=traitsOf(o).fight?.when==='near'||o.angry>clock

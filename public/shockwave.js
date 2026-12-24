@@ -48,6 +48,7 @@ globalThis.shockwave=(()=>{
   publish()
   if(typeof buggy!=='undefined')buggy.blast?.()
   if(typeof giants!=='undefined')giants.blast?.()
+  globalThis.routines?.blast()
   if(q.walk&&typeof alpine!=='undefined'){
    const hit=crossed(...alpine.local(q),q.jump||0)
    if(hit&&!(struck?.wind>=hit.wind))struck=hit

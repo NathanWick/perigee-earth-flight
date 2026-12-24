@@ -77,6 +77,12 @@ const characters=(()=>{
   list.push(person);byId.set(c.id,person);signs.set(sign(c.id),c.id);byWire.set(wire,person);version++;dress()
   return person
  }
+ // A look for people who are not on this list, such as the crowd of a city.
+ function outfit(look){
+  if(wardrobe.length>=room)throw new Error('The wardrobe is full')
+  wardrobe.push(pack(look));dress()
+  return wardrobe.length
+ }
  function dress(){
   if(!mesh?.castLooks)return
   const v=new Float32Array(mesh.memory.buffer,mesh.castLooks(),room*row)
@@ -116,8 +122,8 @@ const characters=(()=>{
   add({id:'sentinel.'+(i+1),name:'Sentinel',kind:3,x,y,role:'sentinel'})
  // Call this when the land changes under people whose place may be missing.
  const refresh=()=>{version++}
- return {add,role,attach,refresh,wear,sign,looks,signed:n=>signs.get(n)||'',redress:dress,list,cuts,hats,gears,ordinary,plain,get version(){return version},
+ const find=id=>byWire.get(id)||byId.get(id)||globalThis.routines?.find(id)
+ return {add,outfit,role,attach,refresh,wear,sign,looks,signed:n=>signs.get(n)||'',redress:dress,list,cuts,hats,gears,ordinary,plain,get version(){return version},
   // By saved id, for anyone, also a person this build no longer knows.
-  find:id=>byWire.get(id)||byId.get(id),
-  name:(id,kind)=>byWire.get(id)?.name||(kind===3?'Sentinel':'Visitor')}
+  find,name:(id,kind)=>find(id)?.name||(kind===3?'Sentinel':'Visitor')}
 })()

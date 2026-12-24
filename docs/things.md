@@ -40,4 +40,6 @@ Nathan's rule: a rock, an animal, a person, a tree, a vehicle and a Titan are th
 - Which part a line meets first is the owner's job, because it knows the pose: `trail.regionHit`, `buggy.aimed`, `m.scopePart`.
 - A new kind of body is one more plan. Run `node source/test-parts.mjs`.
 
+People and self-driving cars of the city live by the clock until something touches them: see [routines.md](routines.md).
+
 Still to move over: buildings and tools (facts), boulders and loose parts at rest (outlines), and people's own list of wishes. Run `node source/test-things.mjs`.

@@ -530,6 +530,11 @@ int shopUse(const Building &b,int side){return Cafe+int(hash(b.key+91*side)%U(sh
 int shopName(const Building &b,int side){return (shopUse(b,side)-Cafe)*4+int(hash(b.key+57*side)&3);}
 constexpr float lobbyHalf=3.5f;
 bool hasShops(const Building &b){return b.shops&&b.w>=15;}
+API(metroShop) int metroShopApi(int lot,int side){return lot>=0&&lot<total&&hasShops(lots[lot])?shopName(lots[lot],side):-1;}
+// Cars on the move, for the software view: a count, then east, north, up,
+// heading, half height, style with bends, and colour. routines.js fills it.
+float traffic[1+7*48];
+API(metroTraffic) float* metroTrafficApi(){return traffic;}
 void perimeter(const Building &b,const Extent &e,float top,int level){
  // Glass and masonry both stop a player. The visible wall, with its
  // openings, belongs to the facade.
