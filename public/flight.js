@@ -1703,9 +1703,10 @@ function updateAudio(input,frozen=false){
  if(s.walk&&s.time-s.impactTime<.4&&s.impactTime!==lastImpact){
   trailSound('land',1.15-.36*smooth(3,19,s.impactSpeed));lastImpact=s.impactTime
  }
- const foot=Math.floor(s.stride/Math.PI)
- if(s.walk&&!car&&!s.skid&&!s.falling&&!s.wings&&foot!==lastStep&&s.v>.3&&s.jump===0)playFootstep(s,buried,ground)
- lastStep=foot
+ // A change of pace moves the landing a little. One boot never lands twice.
+ const foot=bootsDown(s),landed=foot>lastStep||foot<lastStep-1
+ if(s.walk&&!car&&!s.skid&&!s.falling&&!s.wings&&landed&&s.v>.3&&s.jump===0)playFootstep(s,buried,ground)
+ if(landed)lastStep=foot
  globalThis.music?.step(ac,soundMaster)
 }
 function menu(v,help=false,keep=false){
