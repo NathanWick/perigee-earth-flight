@@ -1,8 +1,10 @@
 // Fix requests the owner sends from inside the game. A computer is linked once
 // with FIX_PASSWORD, then every note goes straight to the owner's Claude
 // project. Both secrets live in Cloudflare. Without them the feature is off.
+// An answer can bring a game, as data, for the owner's linked computers.
+import '../public/game-check.js'
 const hex=/^[a-f0-9]{32}$/,states=['working','question','live','closed']
-const pictureLimit=1200000,textLimit=6000,tries=10,wait=15*60000,linkLife=365*86400000,pictureLife=60*86400000,hourly=25
+const pictureLimit=1200000,textLimit=6000,tries=10,wait=15*60000,mostGames=40,linkLife=365*86400000,pictureLife=60*86400000,hourly=25
 const reply=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}})
 const no=(status,error)=>reply({error},status)
 const token=()=>crypto.randomUUID().replaceAll('-','')
@@ -20,7 +22,7 @@ const same=(a,b)=>{let d=a.length^b.length;for(let i=0;i<a.length;i++)d|=a.charC
 const plain=v=>typeof v==='string'?v.normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase():''
 const clean=(v,limit)=>typeof v==='string'?v.replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g,' ').trim().slice(0,limit):''
 let ready
-export async function fixes(req,env,schema,now=Date.now()){
+export async function fixes(req,env,schema,now=Date.now(),species=[]){
  const db=env.DB,url=new URL(req.url),reading=req.method==='GET'
  if(!reading&&(req.method!=='POST'||!req.headers.get('content-type')?.startsWith('application/json')))return no(405,'Unsupported request.')
  if(req.headers.get('sec-fetch-site')==='cross-site')return no(403,'Open the game to send a request.')
@@ -52,7 +54,16 @@ export async function fixes(req,env,schema,now=Date.now()){
   if(action==='answer'){
    const text=clean(msg.text,500)
    if(!states.includes(msg.state)||!text)return no(400,'An answer needs a state ('+states.join(', ')+') and a short text.')
+   const rows=[]
+   if(msg.game!==undefined){
+    // Every problem goes back at once, so the writer can fix them together.
+    const problems=globalThis.gameCheck.check(msg.game,species)
+    if(problems.length)return reply({error:'This game was not accepted, and the answer was not posted.',problems},400)
+    if(msg.trial===true)return reply({fits:true})
+    rows.push(db.prepare('INSERT INTO made_games(ask,stamp,data) VALUES(?,?,?) ON CONFLICT(ask) DO UPDATE SET stamp=excluded.stamp,data=excluded.data').bind(ask.id,now,JSON.stringify(msg.game)))
+   }
    await db.batch([
+    ...rows,
     db.prepare('UPDATE fix_asks SET state=? WHERE id=?').bind(msg.state,ask.id),
     db.prepare('INSERT INTO fix_notes(token,ask,author,text,stamp,sent) VALUES(?,?,1,?,?,1)').bind(token(),ask.id,text,now)
    ])
@@ -60,7 +71,8 @@ export async function fixes(req,env,schema,now=Date.now()){
   }
   const notes=await all('SELECT seq,author,text,stamp FROM fix_notes WHERE ask=? ORDER BY seq',ask.id)
   const [picture]=await all('SELECT 1 AS yes FROM fix_pictures WHERE ask=?',ask.id)
-  return reply({id:ask.id,state:ask.state,sent:new Date(ask.stamp).toISOString(),detail:JSON.parse(ask.detail),
+  const [made]=await all('SELECT data FROM made_games WHERE ask=?',ask.id)
+  return reply({id:ask.id,state:ask.state,...made&&{game:JSON.parse(made.data)},sent:new Date(ask.stamp).toISOString(),detail:JSON.parse(ask.detail),
    picture:picture?url.origin+'/api/fix?id='+ask.id+'&key='+msg.key+'&picture':null,
    notes:notes.map(n=>({number:n.seq,from:n.author?'Claude':'Nathan',at:new Date(n.stamp).toISOString(),text:n.text}))})
  }
@@ -88,6 +100,13 @@ export async function fixes(req,env,schema,now=Date.now()){
  if(action==='unlink'){
   await all('DELETE FROM fix_devices WHERE token=?',device)
   return reply({unlinked:true})
+ }
+
+ if(action==='games')return reply({games:(await all('SELECT ask,stamp,data FROM made_games ORDER BY stamp DESC LIMIT ?',mostGames)).map(g=>({ask:g.ask,stamp:g.stamp,game:JSON.parse(g.data)}))})
+ if(action==='drop'){
+  if(!hex.test(msg.ask||''))return no(400,'Invalid request.')
+  await all('DELETE FROM made_games WHERE ask=?',msg.ask)
+  return reply({dropped:true})
  }
 
  async function deliver(note){
@@ -142,7 +161,9 @@ export async function fixes(req,env,schema,now=Date.now()){
   }
   const asks=await all('SELECT id,stamp,state FROM fix_asks ORDER BY stamp DESC LIMIT 12')
   const notes=asks.length?await all('SELECT seq,ask,author,text,stamp,sent FROM fix_notes WHERE ask IN ('+asks.map(()=>'?').join(',')+') ORDER BY seq',...asks.map(a=>a.id)):[]
-  return reply({asks:asks.map(a=>({...a,notes:notes.filter(n=>n.ask===a.id).map(n=>({seq:n.seq,claude:!!n.author,text:n.text,stamp:n.stamp,sent:!!n.sent}))}))})
+  // Changes whenever a game comes, changes or goes.
+  const [mark]=await all('SELECT count(*) AS n,max(stamp) AS stamp FROM made_games')
+  return reply({games:mark.n?mark.stamp+mark.n:0,asks:asks.map(a=>({...a,notes:notes.filter(n=>n.ask===a.id).map(n=>({seq:n.seq,claude:!!n.author,text:n.text,stamp:n.stamp,sent:!!n.sent}))}))})
  }
  return no(400,'Invalid request.')
 }

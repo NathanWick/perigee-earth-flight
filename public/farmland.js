@@ -131,9 +131,11 @@ globalThis.farmland=(()=>{
    if(!s.walk||s.rover||s.riding||s.wings||s.swim&&s.dive>-.2||s.climb||s.trip||s.body||panel||paused||(s.jump||0)>.5)return null
    const [x,y]=alpine.local(s),z=(s.feet??mesh.elevation(x,y))+1.72+(s.jump||0)-(s.crouch||0)
    const look=a=>{
-    const at=mesh.farmAim(x,y,z,Math.sin(s.yaw)*Math.cos(a),Math.cos(s.yaw)*Math.cos(a),-Math.sin(a),reach)
+    const at=mesh.farmAim(x,y,z,Math.sin(s.yaw)*Math.cos(a),Math.cos(s.yaw)*Math.cos(a),-Math.sin(a),reach,
+     aiming.beside,aiming.spread,aiming.grip,aiming.favour,aiming.recall('crop')??-1)
     if(!at)return null
     const q=new Float64Array(mesh.memory.buffer,at,7)
+    aiming.remember('crop',q[0])
     return {key:q[0],x:q[1],y:q[2],z:q[3],kind:kinds[q[4]]}
    }
    // A glance downward is enough for a row at the player's feet.

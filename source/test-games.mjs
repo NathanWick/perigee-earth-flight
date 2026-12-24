@@ -86,18 +86,18 @@ const kill=(o={})=>({outcome:'killed',by:'player',pet:false,sex:'male',stage:'ad
   toggleAttribute(k,v){this.attrs[k]=v} close(){}}
  const nodes={},notes=[],env={G:{},now:0,dial:null,timers:0}
  const $=id=>nodes[id]??=new Node(),picked=[]
- const world={G:env.G,species,s:{walk:true,body:0},alpine:{local:()=>[env.x||0,0]},R:1,room:null,paused:false,panel:'',started:true,mobileDisplay:false,
+ const world={G:env.G,species,s:{walk:true,body:0},alpine:{local:()=>[env.x||0,0],height:()=>0,hydro:()=>({})},R:1,room:null,paused:false,panel:'',started:true,mobileDisplay:false,
   pad:{using:true,legend:t=>t},trail:{selected:-1,select(i){picked.push(i)}},itemDial:{show:o=>env.dial=o},menu(){},notify:t=>notes.push(t),sound(){},
   performance:{now:()=>env.now},setInterval:()=>{env.timers++;return 1},clearInterval(){env.timers=0},getComputedStyle:()=>({visibility:'visible'}),
   document:{hidden:false,createElement:()=>new Node(),getElementById:$,body:{classList:{contains:()=>false}}}}
  // `s` and the other globals change during play, as in the game.
- const code=['signals','game-list','game-cast','games'].map(file).join('\n').replaceAll('globalThis.','G.')
+ const code=['signals','game-check','game-list','game-cast','games'].map(file).join('\n').replaceAll('globalThis.','G.')
  const {signals,games}=Function('W','with(W){'+code.replace(/^const /gm,'var ')+'\nreturn {signals:G.signals,games:G.games}}')(new Proxy(world,{has:(t,k)=>k in t||k==='signals'||k==='$',get:(t,k)=>k==='signals'?env.G.signals:k==='$'?$:t[k]}))
  const beat=(n=1)=>{for(let i=0;i<n;i++){env.now+=1000;games.step()}}
  assert(!signals.live('animal')&&!signals.live('travel')&&!games.active&&!env.timers,'nothing runs without a game')
  const before=JSON.stringify(world.s)
  games.open()
- assert.deepEqual(env.dial.items.map(i=>i.name),['Timed hunt','Rival camps','Rock storm','Distance dash'])
+ assert.deepEqual(env.dial.items.map(i=>i.name),['Timed hunt','Rival camps','Rock storm','Glim march','Wolf raid','Distance dash'])
  env.dial.items[0].children[0].choose()
  assert.equal(games.active.id,'hunt');assert.deepEqual(picked,[4],'the hunt hands over the rifle');assert(!nodes.gameCard.hidden)
  signals.report('animal',kill({points:10,mass:100}))
@@ -112,6 +112,26 @@ const kill=(o={})=>({outcome:'killed',by:'player',pet:false,sex:'male',stage:'ad
  games.start('dash','two');world.room='camp';beat();assert(!games.active,'another world ends the game');world.room=null
  world.s.body=1;assert.equal(games.start('hunt'),false);assert.match(notes.at(-1),/Earth/);world.s.body=0
  assert.equal(JSON.stringify(world.s),before,'a game only watches')
+
+ // A field and fewer controls, and all of it back at the end.
+ const at={x:40,y:7};world.alpine.local=()=>[at.x,at.y];world.chartMove=(s,x,y)=>{at.x+=x;at.y+=y};world.setGeo=(s,lat,lon,yaw)=>{at.x=lon;at.y=lat;s.yaw=yaw};world.physicalBodies={gravity:()=>9.81,bed:()=>0};world.canvas=null
+ const hill=(x,y)=>Math.max(0,.2*(y-30));world.alpine.hydro=()=>({footing:hill,elevation:hill,waterDepth:()=>0,solidHit:()=>0})
+ const q=world.s;Object.assign(q,{yaw:2,tilt:0,lat:7,lon:40});world.trail.select=i=>{if(games.allows('tools'))world.trail.selected=i};world.trail.selected=1
+ const push={side:1,forward:1,lift:1,boost:true}
+ assert.equal(games.rein(q,push),push,'no game, no limits');assert.equal(games.swing(q,.3),.3)
+ q.rover={};assert.equal(games.start('march','three'),false,'not from a car');q.rover=null
+ assert(games.start('march','three'));assert(Math.cos(q.yaw)>.9,'it faces the hill');assert.equal(world.trail.selected,4)
+ const heading=q.yaw,foot={...at};assert.deepEqual([games.rein(q,push).side,games.rein(q,push).forward,games.rein(q,push).lift,games.rein(q,push).boost],[1,0,0,true])
+ assert.equal(games.swing(q,.7),0,'it faces forward');assert(!games.allows('jump')&&games.allows('use')&&games.mutes('KeyZ')&&!games.mutes('KeyA')&&games.bars('buggy')&&!games.bars('games'))
+ world.trail.select(2);assert.equal(world.trail.selected,4,'the tool stays')
+ q.tilt=-1.5;games.pen(q);assert(Math.abs(q.tilt+50*Math.PI/180)<1e-9)
+ at.x+=Math.cos(heading)*27;at.y-=Math.sin(heading)*27;games.pen(q);assert(Math.abs(Math.hypot(at.x-foot.x,at.y-foot.y)-23)<1e-6,'the edge holds')
+ games.stop();assert.deepEqual([at.x,at.y,q.yaw,q.tilt,world.trail.selected],[40,7,2,0,1],'everything comes back')
+ assert.equal(games.rein(q,push),push);assert(games.allows('jump')&&!games.mutes('KeyZ')&&!games.bars('buggy'))
+ // Taken elsewhere, or into a car: the game ends and does not pull back.
+ for(const go of [()=>at.x+=900,()=>q.rover={}]){
+  games.start('march','three');beat();assert(games.active);go();games.pen(q);const x=at.x;beat();assert(!games.active);assert.equal(at.x,x);assert(games.allows('jump'));q.rover=null
+ }
 }
 console.log('Rules, clock, results, referee and clean exit passed')
 

@@ -88,7 +88,7 @@ const gameRun=(game,mode,{act,count,now}={})=>{
   if(over)return
   elapsed+=seconds;left=Math.max(0,left-seconds);recount();settle()
  }
- return {game,mode,vars,hear,pass,clock,trace,get left(){return left},get elapsed(){return elapsed},get over(){return over},get lines(){return fields(mode?.show||game.show||[])},
+ return {game,mode,vars,hear,pass,value,all,clock,trace,get left(){return left},get elapsed(){return elapsed},get over(){return over},get lines(){return fields(mode?.show||game.show||[])},
   signals:[...new Set(sheets.flat().flatMap(r=>r.rule.on))]}
 }
 
@@ -102,54 +102,243 @@ const games=globalThis.games=(()=>{
   dash:'<path fill="#8edcff" d="M4 40 18 12H30L44 40Z"/><path d="M24 15V20M24 25V30M24 34V40" stroke="#fff5db" stroke-width="3.4"/><path fill="#ff7a5c" d="M31 4V18H28V4ZM31 4H43L39 8 43 12H31Z"/>',
   camp:'<path fill="#4fd1a5" d="M6 38 24 10 42 38Z"/><path fill="#10293d" d="M24 22 31 38H17Z"/><path d="M24 10V3" stroke="#fff5db" stroke-width="3"/><path fill="#e2683f" d="M24 3H36L32 6 36 9H24Z"/>',
   storm:'<path fill="#a59a8c" d="M17 12 30 9 38 18 35 30 22 34 11 25Z"/><path fill="#7a6d62" d="M22 34 35 30 38 18 28 24Z"/><path fill="#c9bfb2" d="M6 36 12 33 16 38 11 43 5 41ZM36 36 42 34 45 40 39 44Z"/>',
+  march:'<path fill="#e05fb0" d="M8 18A8 8 0 0 1 24 18V22H21V19H18V23H14V19H11V22H8Z"/><path fill="#45c9b0" d="M26 18A8 8 0 0 1 42 18V22H39V19H36V23H32V19H29V22H26Z"/><path fill="#8ec86a" d="M3 44Q22 26 45 34V44Z"/><path fill="#8edcff" d="M20 44V38H23V34H26V38H29V44Z"/>',
   leave:'<path fill="#ff9c8a" d="M10 10H38V38H10Z"/>',
   again:'<path fill="none" stroke="#83f6c4" stroke-width="5" stroke-linecap="round" d="M37 15A16 16 0 1 0 40 27"/><path fill="#83f6c4" d="M42 5V19H28Z"/>'
  }
  const art=name=>()=>'<svg viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.45" stroke-linejoin="round">'+(icons[name]||icons.dash)+'</g></svg>'
  let run=null,cast=null,ears=[],timer=0,then=0,warned=0,said=null,shut=0,home,shown=''
  const best=new Map()
+ // Games that arrived as data (fix-desk.js), newest first. They are checked
+ // again here, because this is where they run.
+ let made=[]
+ const find=id=>gameList.find(g=>g.id===id)||made.find(g=>g.id===id)
+ function bring(list){
+  const good=[]
+  for(const g of list){
+   const problems=gameCheck.check(g,species)
+   if(problems.length)console.warn('A game was refused',problems)
+   else if(!gameList.some(o=>o.id===g.id)&&!good.some(o=>o.id===g.id))good.push(g)
+  }
+  made=good
+  return made.map(g=>g.id)
+ }
+ // A kind that looks like an animal gets that animal's size and feet.
+ function cased(scene){
+  const kinds={}
+  for(const [k,d] of Object.entries(scene.kinds||{})){
+   const t=looks[d.look]||!d.look?-1:gameCheck.find(species,d.look)
+   if(t<0){kinds[k]=d;continue}
+   const size=d.size??spawnLife.scale(t),r=d.r??Math.max(.35,.62*size)
+   kinds[k]={bounce:.1,turn:14,kg:60*size**3,...d,beast:t,size,r,hover:d.hover??(gameCheck.flies(t)?1.4+.3*size:Math.max(.2,.62*size))}
+  }
+  return {...scene,kinds}
+ }
  const blocked=g=>g.solo&&typeof room!=='undefined'&&room?'Solo play only':(s.body||0)!==(globalThis.groundId||0)||!s.walk?'Walk on Earth first':
   s.trip||s.homing?'Finish the current flight first':''
  const chime=(...notes)=>{if(typeof sound==='function')for(const n of notes)sound(n,.4,.035)}
  const world=()=>[typeof room==='undefined'?'':room||'',globalThis.worldVault?.current?.id||'',s.body||0].join('/')
  function start(id,modeId){
-  const game=gameList.find(g=>g.id===id),mode=game?.modes?.find(m=>m.id===modeId)||game?.modes?.[0]
+  const game=find(id),mode=game?.modes?.find(m=>m.id===modeId)||game?.modes?.[0]
   if(!game)return false
   const why=blocked(game)
   if(why){notify(why);return false}
   stop()
-  const scene=game.scene
-  if(scene)cast=createCast(scene,around,heard,Math.random()*4294967296)
+  const plan=narration(game,mode)
+  if(plan.controls&&!afoot()){notify('Stand on the ground first');return false}
+  settleIn(plan)
+  const scene=(game.scene||game.narrator||mode.narrator)&&cased(game.scene||{});fallen=[]
+  if(scene)cast=createCast(scene,around,heard,Math.random()*4294967296,plan)
   run=gameRun(game,mode,cast?{act:cast.act,count:cast.count,now:()=>cast.clock}:{});home=world();warned=run.left>90?60:10
   ears=run.signals.map(name=>signals.on(name,fact=>{heard(name,cast?cast.outside(fact):fact);cast?.settle()}))
   for(const [kind,change] of Object.entries(game.wild||{}))globalThis.wildRules?.set(kind,change)
-  cast?.begin()
-  if(game.equip!=null&&trail.selected!==game.equip)trail.select(game.equip)
-  tell(game.intro,'',9000);chime(660,880)
+  cast?.begin(run)
+  if(game.equip!=null&&trail.selected!==game.equip){if(hold)hold.tool=trail.selected;hold&&(hold.busy=true);trail.select(game.equip);hold&&(hold.busy=false)}
+  tell(game.intro,'',9000);said.first=true;chime(660,880)
   then=performance.now();if(!timer)timer=setInterval(step,200)
   draw();return true
  }
  function heard(name,fact){
   if(!run||run.over)return
+  if(name==='ended')drop(fact.actors?.who)
   for(const o of run.hear(name,fact)){
    if(o.sound){if(typeof sound==='function')sound(o.sound,.12,.03);continue}
    tell(o.text,o.tone);chime(o.tone==='bad'?220:o.tone==='good'?880:520)
   }
   if(run.over)finish()
  }
+ // ---- The field and the controls ------------------------------------------
+ // A game may say how far the player can go and what they can do meanwhile.
+ // With `controls`, whatever it doesn't list is off. All of it comes back the
+ // moment the game is over, and so do the place and the tool in hand.
+ let hold=null
+ const afoot=()=>s.walk&&!s.rover&&!s.riding&&!s.wings&&!s.climb&&!s.skydive&&!s.swim
+ const held=()=>run&&!run.over?hold:null
+ const near=(n,[a,b])=>Math.max(a,Math.min(b,n)),bend=n=>Math.atan2(Math.sin(n),Math.cos(n))
+ const allows=what=>{const h=held();return !h?.controls||h.busy||!!h.controls[what]}
+ // Only moving, aiming and shooting: no vehicles, building or travel.
+ const penned=()=>{const h=held();return !!h?.controls&&!h.controls.roam}
+ function settleIn({field,controls}){
+  hold=null
+  if(!field&&!controls)return
+  const spot=field?.face==='uphill'&&hillside(field)
+  hold={field,controls,back:spot?{lat:s.lat,lon:s.lon,yaw:s.yaw,tilt:s.tilt}:null}
+  if(spot){move(spot.x,spot.y);s.yaw=spot.yaw;s.tilt=-spot.pitch}
+  hold.yaw=s.yaw
+ }
+ function move(x,y){const [a,b]=alpine.local(s);chartMove(s,x-a,y-b);s.v=s.east=s.north=s.jump=s.jv=0;s.walkOrbit=s.orbitReturn=0}
+ function letGo(){
+  const h=hold;hold=null
+  if(!h||world()!==home)return
+  if(h.back&&!h.left){setGeo(s,h.back.lat,h.back.lon,h.back.yaw,0);s.tilt=h.back.tilt;s.v=s.east=s.north=s.jump=s.jv=0}
+  if(h.tool!==undefined&&trail.selected!==h.tool)trail.select(h.tool)
+ }
+ // How far a turn may go. The mouse, a stick and a drag all ask.
+ function swing(q,angle){
+  const h=held()
+  if(q!==s||!h?.controls||h.controls.turn===true)return angle
+  const off=bend(q.yaw-h.yaw),limit=(h.controls.turn||[0,0]).map(n=>n*Math.PI/180)
+  return near(off+angle,limit)-off
+ }
+ function rein(q,input){
+  const c=held()?.controls
+  if(q!==s||!c||c.roam)return input
+  return {...input,side:c.side?input.side:0,forward:c.forward?input.forward:0,lift:0,vertical:0,boost:!!c.run&&input.boost,quick:!!c.run&&input.quick,superSprint:!!c.run&&input.superSprint,runBoost:!!c.run&&input.runBoost,fastDive:false}
+ }
+ // The edge of the field holds the player, like a rail and not like a wall.
+ function pen(q){
+  const h=held()
+  if(q!==s||!h)return
+  const t=h.controls?.tilt
+  if(h.controls&&t!==true){const [a,b]=t||[0,0];q.tilt=near(q.tilt,[-b*Math.PI/180,-a*Math.PI/180])}
+  if(!h.field||!cast)return
+  const f=h.field,[x,y]=alpine.local(q),[right,ahead]=cast.frame.of([x,y]);let e=right,n=ahead
+  if(f.radius){const k=Math.min(1,f.radius/(Math.hypot(right,ahead)||1));e*=k;n*=k}
+  else{e=near(right,[-f.width/2,f.width/2]);n=near(ahead,[-(f.behind||0)-.5,f.ahead])}
+  const out=Math.hypot(e-right,n-ahead)
+  // Farther than anyone walks in one step: something else took them away.
+  if(out>15){h.left=true;return}
+  if(out>1e-4){const [dx,dy]=cast.frame.way(e-right,n-ahead);chartMove(q,dx,dy)}
+ }
+ // An open slope that climbs away from the player, looked for close by, so
+ // that a field with ranks in it can be seen from its foot.
+ function hillside(f){
+  const m=alpine.hydro(),[x0,y0]=alpine.local(s),cell=8,known=new Map(),w=f.width/2||f.radius,far=f.ahead||f.radius
+  const land=(x,y)=>{
+   const i=Math.round((x-x0)/cell),j=Math.round((y-y0)/cell),k=i*1000+j
+   if(known.has(k))return known.get(k)
+   const u=x0+i*cell,v=y0+j*cell,z=m.elevation(u,v),q=[z,m.waterDepth?.(u,v)>.1||m.solidHit?.(u,v,z,2.5,1)||Math.abs(m.footing(u,v,z+60)-z)>.6?1:0]
+   known.set(k,q);return q
+  }
+  let best=null
+  for(let d=0;d<=280;d+=28){
+   for(let k=0,n=Math.max(1,Math.round(d/7));k<n;k++){
+    const a=2*Math.PI*k/n,x=x0+d*Math.sin(a),y=y0+d*Math.cos(a),[z,shut]=land(x,y)
+    if(shut)continue
+    for(let t=0;t<16;t++){
+     const yaw=s.yaw+t*Math.PI/8,sn=Math.sin(yaw),cs=Math.cos(yaw)
+     let blocked=0,cells=0,lean=0,hidden=0,sight=-9
+     for(let g=6;g<=far;g+=cell){
+      const mid=land(x+sn*g,y+cs*g)[0],rise=(mid+1.4-z-1.7)/g
+      if(rise<sight-.01)hidden++
+      sight=Math.max(sight,(mid-z-1.7)/g)
+      for(const e of [-w,-w/2,0,w/2,w]){const q=land(x+sn*g+cs*e,y+cs*g-sn*e);blocked+=q[1];cells++;if(e===w)lean+=Math.abs(q[0]-land(x+sn*g-cs*e,y+cs*g+sn*e)[0])/(2*w)}
+     }
+     const rows=Math.ceil((far-5)/cell),top=land(x+sn*far,y+cs*far)[0]-z,slope=top/far
+     const score=5*Math.min(slope,.3)-5*Math.max(0,slope-.45)-6*blocked/cells-2*lean/rows-4*hidden/rows-d/500
+     if(!best||score>best.score)best={score,x,y,yaw,pitch:.1+Math.atan2(top*.6-1,far*.6),slope,blocked:blocked/cells,hidden,d}
+    }
+   }
+   if(best&&best.score>.55-d/1000)break
+  }
+  games.site=best
+  return best
+ }
+ const barred='Not during this game'
+ // Keys that still work when a game holds the controls. The rest wait.
+ const kept=/^(Key[WASDXCMV]|Arrow\w+|Shift(Left|Right)|Space|Escape|Tab|Enter|F\d+|Equal|Minus)$/
+ const mutes=code=>penned()&&!kept.test(code)&&!(allows('tools')&&/^Digit/.test(code))
+ const bars=action=>penned()&&!['games','fix','sound','fps','view','options'].includes(action)?barred:''
  // The little that a game's actors need to know of the real world.
  const around={
   floor(x,y,z){const m=alpine.hydro();return physicalBodies.bed(m,x,y,m.footing(x,y,z+.3))},
   gravity:()=>physicalBodies.gravity(),
+  put:(x,y)=>{move(x,y);if(hold)s.yaw=hold.yaw},
   // things.js answers for trunks, rocks, vehicles, people and giants alike.
   sweep:(a,b,r)=>things.sweep(a,b,r,['actor']),
+  // An animal steps by the same rules as the wild ones: up a kerb, not a wall.
+  walk([x0,y0,z0],x,y,r){
+   const m=alpine.hydro(),z=m.footing(x,y,z0+.85),w=Math.min(.9,r)
+   return Math.abs(z-z0)>.8||m.ceiling?.(x,y,z)-z<.7||m.waterDepth?.(x,y)>1.2||m.solidStep?.(x0,y0,x,y,z,w)?null:z
+  },
+  fits(x,y,z,r){
+   const m=alpine.hydro(),w=Math.min(1.2,r)+.2
+   return !(m.solidHit?.(x,y,z,w,1)||m.waterDepth?.(x,y)>.6||Math.abs(z-m.elevation(x,y))>.7||m.ceiling?.(x,y,z)-z<2)
+  },
+  // What the narrator asks of the wild: a real animal that fits the wish.
+  // Friends would not see it, so in a shared world nature provides alone.
+  seen:(x,y)=>!!alpine.hydro().guestSeen?.(x,y),
+  animals:{
+   able:()=>!(typeof room!=='undefined'&&room)&&!!alpine.hydro()?.guestPut,
+   put(name,fits,x,y,roll){
+    const m=alpine.hydro(),type=species.findIndex(n=>n.toLowerCase()===name.toLowerCase())
+    if(type<0||!m.guestFits(type,x,y))return null
+    for(let i=0;i<400;i++){
+     const n=roll()*4294967296>>>0,[id,scale]=new Float64Array(m.memory.buffer,m.guestLook(type,n),2),traits={...animalTraits({id,type,scale}),species:species[type],type,id}
+     if(!fits(traits))continue
+     const slot=m.guestPut(type,n,x,y)
+     return slot<0?null:{slot,id,traits}
+    }
+    return null
+   },
+   look(h){const m=alpine.hydro(),at=m.guestSpot(h.slot,h.id);if(!at)return null;const [alive,x,y]=new Float64Array(m.memory.buffer,at,3);return {alive:!!alive,p:[x,y,0]}},
+   leave(h){alpine.hydro()?.guestLeave?.(h.slot,h.id)}
+  },
   player(){const [x,y]=alpine.local(s);return {p:[x,y,alpine.height(s)+(s.jump||0)+.95],v:[s.east||0,s.north||0,0],yaw:s.yaw}}
  }
  // Moves the actors in step with the physics, so a pause stops them too.
- function frame(dt){if(cast&&!run.over&&!resting())cast.advance(dt)}
- const looks={rock:8,crate:9,bolt:10,drone:11,camp:12}
+ // A game that breaks is closed. It never takes the world down with it.
+ function frame(dt){
+  if(!cast||resting())return
+  try{if(!run.over)cast.advance(dt)}
+  catch(e){console.error('Game stopped',e);stop();return notify('This game stopped because of a mistake in it','warning')}
+  for(const b of fallen){b.age+=dt;b.roll=Math.min(1.54,b.roll+b.spin*dt);b.spin+=9*dt}
+  if(fallen[0]?.age>20)fallen.shift()
+ }
+ // Animals of a game that lost their life lie down for a moment, and leave
+ // with the game. They are no part of the real wildlife.
+ let fallen=[]
+ function drop(a){
+  if(a?.def.beast===undefined||a.cause!=='harm')return
+  fallen.push({id:beastId(a),type:a.def.beast,name:a.def.name,scale:a.def.size,x:a.p[0],y:a.p[1],z:around.floor(...a.p),a:Math.atan2(a.axes[0][1],a.axes[0][0]),
+   phase:a.gait||0,motion:0,color:0,resident:true,age:0,roll:.05,spin:1.5,side:a.id%2?1:-1})
+  if(fallen.length>24)fallen.shift()
+ }
+ const beastId=a=>0x70000000+a.seed%0xffff*256+a.id%256
+ // The same rows that the zoo's animals use, for companions.js to publish.
+ let gaitAt=0
+ function populate(x,y,push,range=86){
+  if(!cast)return
+  const dt=Math.max(0,Math.min(.1,s.time-gaitAt));gaitAt=s.time
+  if(!run.over)for(const a of cast.actors){
+   if(a.def.beast===undefined||a.gone)continue
+   const pace=Math.min(1,Math.hypot(a.v[0],a.v[1])/4);a.pace=(a.pace||0)+(pace-(a.pace||0))*(1-Math.exp(-8*dt))
+   a.gait=(a.gait??a.seed%7)+dt*(.24+a.pace*3.7)
+   if(Math.hypot(a.p[0]-x,a.p[1]-y)>range)continue
+   push({id:beastId(a),type:a.def.beast,name:a.def.name,scale:a.def.size,x:a.p[0],y:a.p[1],z:a.p[2]-a.def.hover,a:Math.atan2(a.axes[0][1],a.axes[0][0]),
+    phase:a.gait,motion:a.pace,color:0,resident:true,publicPen:true},-3)
+  }
+  for(const b of fallen)if(Math.hypot(b.x-x,b.y-y)<range)push({...b,glance:b.side*b.roll,graze:Math.min(1,b.roll*.69)},-5)
+ }
+ // The sword reaches a game's actors when nothing real is nearer.
+ function slash(from,way,far,wide){
+  const a=!run?.over&&cast?.reach(from,way,far,wide)
+  if(a)cast.shot(a,way,6,1.4,'blade')
+  return !!a
+ }
+ const looks={rock:8,crate:9,bolt:10,drone:11,camp:12,bell:13,walker:14,lantern:15}
  // The same rows that loose parts use, for the engine to draw.
- const rows3d=()=>cast?cast.actors.filter(a=>a.def.look&&!a.holder?.guest).map(a=>({kind:{id:looks[a.def.look]},p:a.p,axes:a.axes,size:a.def.size??a.r,paint:a.def.paint||0,style:a.seed%64})):[]
+ const rows3d=()=>cast?cast.actors.filter(a=>looks[a.def.look]&&!a.holder?.guest).map(a=>({kind:{id:looks[a.def.look]},p:a.p,axes:a.axes,size:a.def.size??a.r,paint:a.def.paint||0,style:looks[a.def.look]>12?Math.floor((cast.clock*.5+a.seed*.13)*64)%64:a.seed%64})):[]
  const aimed=(from,way,len)=>cast?.ray(from,way,len)
  const shot=(...hit)=>cast?.shot(...hit)
  // Outlines for things.js: each actor is a ball, as a short upright column.
@@ -158,7 +347,7 @@ const games=globalThis.games=(()=>{
  function tell(text,tone='',ms=5000){said={text,tone,until:performance.now()+ms}}
  function deafen(){for(const off of ears)off();ears=[]}
  function finish(){
-  deafen()
+  deafen();letGo()
   const score=run.vars.score
   if(Number.isFinite(score))best.set(run.game.id,Math.max(best.get(run.game.id)??-Infinity,score))
   shut=performance.now()+20000
@@ -168,6 +357,7 @@ const games=globalThis.games=(()=>{
  function stop(){
   deafen();clearInterval(timer);timer=0;
   if(run?.game.wild)globalThis.wildRules?.reset()
+  fallen=[];if(hold)letGo();cast?.leave()
   run=said=cast=null;shut=0;shown='';card.hidden=true
  }
  const resting=()=>!started||paused||document.hidden
@@ -176,6 +366,7 @@ const games=globalThis.games=(()=>{
   const now=performance.now(),dt=Math.min(1,(now-then)/1000);then=now
   veil()
   if(world()!==home)return stop()
+  if(!run.over&&hold&&(hold.left||penned()&&!afoot())){hold.left=true;stop();return notify('You left the game')}
   if(run.over){
    // Time spent behind a menu doesn't count as shown.
    if(resting()||getComputedStyle(card).visibility==='hidden')shut+=dt*1000
@@ -205,8 +396,9 @@ const games=globalThis.games=(()=>{
   if(stamp===shown)return
   shown=stamp
   card.hidden=false;card.dataset.state=over?'over':'play';card.dataset.tone=tone
-  // Out of the way while playing. Touch keeps the button in sight.
-  card.toggleAttribute('data-small',!over&&!note&&!!key)
+  // Out of the way while playing: after the first words, how to leave is
+  // only said again at the end. Touch keeps the button in sight.
+  card.toggleAttribute('data-small',!over&&!!key&&!(note&&said.first))
   title.textContent=over?over.title:run.game.name
   time.textContent=over||run.left===Infinity?'':run.clock();time.dataset.low=String(!over&&run.left<=10)
   rows.replaceChildren(...lines.map(([name,text])=>{
@@ -226,9 +418,9 @@ const games=globalThis.games=(()=>{
   itemDial.show({title:'Games',detail:playing?run.game.name+' · '+run.clock()+' left':'Play in this world',exit:()=>menu(false),items:[
    ...playing?[{name:'Leave game',note:run.game.name,art:art('leave'),choose:act(stop)}]:[],
    ...run?[{name:playing?'Start over':'Play again',note:run.game.name+(run.mode?' · '+run.mode.name:''),art:art('again'),choose:act(replay)}]:[],
-   ...gameList.map(g=>{
+   ...[...made,...gameList].map(g=>{
     const why=blocked(g)
-    return {name:g.name,note:why||(best.has(g.id)?'Best today '+best.get(g.id):g.note),disabled:!!why,art:art(g.icon),examples:[],
+    return {name:g.name,note:why||(best.has(g.id)?'Best today '+best.get(g.id):made.includes(g)?'Made for you · '+g.note:g.note),disabled:!!why,art:art(g.icon),examples:[],
      children:why?null:g.modes.map(m=>({name:m.name,note:m.note,art:art(g.icon),choose:act(()=>start(g.id,m.id))}))}
    })]})
  }
@@ -250,5 +442,5 @@ const games=globalThis.games=(()=>{
   ctx.restore()
  }
  const button=$('openGames');if(button)button.onclick=()=>{menu(false);open()}
- return {open,start,stop,step,frame,marks,outlines,aimed,shot,get rows(){return rows3d()},get cast(){return cast},get trace(){return run?.trace||[]},list:gameList,get active(){return run&&{id:run.game.id,mode:run.mode?.id,vars:{...run.vars},left:run.left,over:run.over}}}
+ return {open,start,stop,step,frame,allows,swing,rein,pen,mutes,bars,get penned(){return penned()},marks,outlines,aimed,shot,slash,bring,populate,find,get made(){return made},get rows(){return rows3d()},get cast(){return cast},get trace(){return run?.trace||[]},list:gameList,get active(){return run&&{id:run.game.id,mode:run.mode?.id,vars:{...run.vars},left:run.left,over:run.over}}}
 })()

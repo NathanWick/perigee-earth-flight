@@ -4,7 +4,7 @@
 // player has already built. Nothing here is saved: doors are shut when a
 // world opens, and room for a build follows from the build itself.
 globalThis.villageDoors=(()=>{
- const reach=2.1,time=.44,hold=.1
+ const reach=2.1,hold=.1
  const moving=new Map(),guests=new Map()
  const far=(x,y)=>Math.abs(x)>60||y<-60||y>75
  let mesh,boxes=[],stamp,geo
@@ -21,31 +21,26 @@ globalThis.villageDoors=(()=>{
  const feet=()=>(s.feet??mesh?.elevation(...alpine.local(s))??0)+(s.jump||0)
  // The door in front of a walker, by the same rule as a player's own doors:
  // near enough to reach, and in view. An open one answers from its doorway.
- function near(x,y,z=feet()){
+ function use(x,y){
   if(far(x,y))return null
   const m=engine();if(!m)return null
   mesh=m
-  let best=null
+  const list=[],z=feet()
   for(let i=m.villageDoors()-1;i>=0;i--){
    const d=door(m,i)
    if(!d||Math.abs(d.x-x)>4||Math.abs(d.y-y)>4||Math.abs(d.z-z)>1.2)continue
-   const a=Math.max(d.x-d.half,Math.min(d.x+d.half,x)),range=Math.hypot(a-x,d.y-y)
-   if(range>reach)continue
-   const l=Math.hypot(d.x-x,d.y-y),facing=l<.45?.6:((d.x-x)*Math.sin(s.yaw)+(d.y-y)*Math.cos(s.yaw))/l
-   if(facing<.42)continue
-   const score=range+1.5*(1-facing)
-   if(!best||score<best.score)best={d,score,range}
+   const range=Math.hypot(Math.max(d.x-d.half,Math.min(d.x+d.half,x))-x,d.y-y)
+   if(range<=reach)list.push({d,key:i,hull:aiming.box(d.x,d.y,d.half,.08,d.z,d.z+d.tall),range,facing:.42,open:true})
   }
-  return best
- }
- function use(x,y){
-  const found=near(x,y)
-  return found&&{label:found.d.state?'Close door':'Open door',village:found.d.i,range:found.range}
+  const found=list.length?aiming.pick('village door',aiming.line(z-(s.jump||0),m),list):null
+  return found&&{label:found.d.state?'Close door':'Open door',village:found.d.i,range:found.range,aim:found.aim}
  }
  function turn(i,state){
   const d=door(mesh,i);if(!d||d.state===state)return false
   mesh.turnDoor(i,state)
-  moving.set(i,{from:d.swing,to:state,start:s.time})
+  // One leaf of planks, 5 cm thick.
+  const kg=560*d.half*d.tall*.05
+  moving.set(i,{from:d.swing,to:state,start:s.time,time:things.swingTime(kg),slow:Math.min(1,kg/60)})
   return true
  }
  // Returns what the glove does, 'blocked', or nothing at all.
@@ -70,14 +65,13 @@ globalThis.villageDoors=(()=>{
   // Turning a leaf north moves its south face toward the middle.
   return [d.x+k*(d.half-r*Math.cos(a))+k*across*Math.sin(a),d.y+r*Math.sin(a)+across*Math.cos(a),d.z+1.07]
  }
- const ease=t=>t*t*(3-2*t)
  function tick(){
   const m=engine();if(!m){moving.clear();guests.clear();return}
   mesh=m
   for(const [i,q] of moving){
-   const t=(s.time-q.start-hold)/time
+   const t=(s.time-q.start-hold)/q.time
    if(s.time<q.start||t>=1){m.swingDoor(i,q.to);moving.delete(i)}
-   else if(t>0)m.swingDoor(i,q.from+(q.to-q.from)*ease(t))
+   else if(t>0)m.swingDoor(i,q.from+(q.to-q.from)*things.ease(t,q.slow))
   }
   visit(m);room(m)
  }
@@ -155,5 +149,5 @@ globalThis.villageDoors=(()=>{
   }
   if(at)c.set([at[0],at[1],at[2]-.67,-1.35*Math.min(1,(8.5-best)/2)*(1-c[174])],193+4*c[192]++)
  }
- return {use,press,tick,lights,near}
+ return {use,press,tick,lights}
 })()

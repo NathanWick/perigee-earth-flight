@@ -707,7 +707,9 @@ const alpine=(()=>{
    uniform vec2 rimStep;
    uniform int terrain;
    ${blastShader}
+   ${globalThis.waterChip?.shader||''}
    void main(){
+    ${globalThis.waterChip?.main||''}
     if(pass==5){
      vec2 uv=vec2(gl_VertexID==1?2.:0.,gl_VertexID==2?2.:0.);
      paint=vec3(uv.x,1.-uv.y,0.);
@@ -1469,6 +1471,15 @@ const alpine=(()=>{
    cityView.draw(cityFrameNow)
    gl.useProgram(program)
   }
+  const sea=globalThis.waterChip?.attach(gl,m,loc)
+  // Water in the graphics card's version, on top of all that is solid.
+  function drawSea(){
+   if(!sea?.wet())return
+   gl.uniform1i(pass,0);gl.uniform1i(terrain,0)
+   gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)
+   sea.draw();gl.disable(gl.BLEND)
+   gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,immediate)
+  }
   const immersion=loc('immersion'),solarRay=loc('solarRay'),caveLight=loc('caveLight')
   const rimStep=loc('rimStep'),rimInk=loc('rimInk')
   const lamp=new Float32Array(m.memory.buffer,m.caveGlow(),3)
@@ -1546,6 +1557,14 @@ const alpine=(()=>{
   function markLand(on){
    gl.stencilFunc(gl.ALWAYS,+on,255)
   }
+  // Where the scene is drawn: the canvas, or upscale.js's smaller picture.
+  const upscaler=globalThis.upscale?.attach(gl)
+  let stage=null
+  // The last step of a frame. Later effects belong right before it.
+  function conclude(){
+   if(stage&&!overhead.active){upscaler.finish(canvas.width,canvas.height);gl.useProgram(program);gl.bindVertexArray(vao)}
+   return !gl.isContextLost()&&gl.drawingBufferWidth===canvas.width&&gl.drawingBufferHeight===canvas.height
+  }
   function clearScene(){
    gl.clear(gl.DEPTH_BUFFER_BIT|gl.COLOR_BUFFER_BIT|(markSoil?gl.STENCIL_BUFFER_BIT:0))
   }
@@ -1612,11 +1631,12 @@ const alpine=(()=>{
    overhead.active=true;overhead.width=a;overhead.height=b
    gl.viewport(0,0,a,b)
   }
-  function finishPage(w,h){
+  function finishPage(){
    gl.bindFramebuffer(gl.FRAMEBUFFER,null)
    gl.activeTexture(gl.TEXTURE10);gl.bindTexture(gl.TEXTURE_2D,page.live.color)
    gl.generateMipmap(gl.TEXTURE_2D)
-   gl.viewport(0,0,w,h)
+   // The page is already finer than the canvas and shrinks straight onto it.
+   gl.viewport(0,0,canvas.width,canvas.height)
    gl.disable(gl.DEPTH_TEST);gl.useProgram(resolve);gl.bindVertexArray(null)
    gl.drawArrays(gl.TRIANGLES,0,3)
    gl.useProgram(program);gl.enable(gl.DEPTH_TEST);gl.bindVertexArray(vao)
@@ -1625,7 +1645,7 @@ const alpine=(()=>{
   // clear the visible buffer once a frame has been shown, so pixels copied
   // into it from a retained framebuffer can vanish and leave a black screen.
   function background(dirty,paint){
-   if(!overhead.active){paint();return}
+   if(!overhead.active){gl.bindFramebuffer(gl.FRAMEBUFFER,stage);paint();return}
    const {base,live,w:a,h:b}=page
    if(dirty||!page.valid){
     gl.bindFramebuffer(gl.FRAMEBUFFER,base.fb);paint()
@@ -1819,6 +1839,8 @@ const alpine=(()=>{
     else gl.drawElements(gl.TRIANGLES,obj.size,gl.UNSIGNED_INT,0)
    }
    const near=buried(p)
+   // Rock all around, with no opening in view: only the cave itself shows.
+   const walled=!!m.walled?.()
    background(dirty,()=>{
     const open=openSky(p)
     if(near)gl.clearColor(...dayLight().map((v,i)=>v*frontView[12+i]),1)
@@ -1829,7 +1851,7 @@ const alpine=(()=>{
     gl.uniform2f(cutOrigin,x-Math.floor(Math.fround(layers[2].x)),y-Math.floor(Math.fround(layers[2].y)))
     // Draw opaque structures first for early depth rejection.
     for(const i of drawOrder){
-     if((near||open)&&i===0)continue
+     if((near||open)&&i===0||walled&&(i<2||i===4))continue
      if(markSoil&&i===1)markLand(true)
      drawLayer(i)
      if(i===2)for(let k=6+extra;k<layers.length;k++)drawLayer(k)
@@ -1853,6 +1875,7 @@ const alpine=(()=>{
     moving(0,dynamic.size,split)
     if(m.waveVertices()||(config[134]===6&&!funnelView?.[0]||config[134]===5&&!frontView)||config[252])gl.disable(gl.BLEND)
    }
+   drawSea()
    paintSoil(soil)
    if(!outlineTree(x,y,w,h))silhouette(x,y,w,h,scale,split)
    gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,immediate)
@@ -1920,7 +1943,7 @@ const alpine=(()=>{
    if(Array.isArray(layer)){for(const cloud of layer)drawMist(cloud,p,w,h);return}
    if(layer.puffs){
     puffPass??=softPuffs.pass(gl)
-    puffPass.draw(layer.puffs,{w,h,wide:p.fov*w/(2*h),target:overhead.active?page.live.fb:null})
+    puffPass.draw(layer.puffs,{w,h,wide:p.fov*w/(2*h),target:overhead.active?page.live.fb:stage})
     gl.useProgram(program);gl.bindVertexArray(vao)
     return
    }
@@ -1981,7 +2004,7 @@ const alpine=(()=>{
    for(const q of list)q.at=[(q.x-x)*east,q.y-y,q.z-config[123]]
    const {dust,haze,air}=blastEarth(list[0])
    const drawn=blast.draw(list,{axes:config.subarray(7,16),lens:[p.fov*w/(2*h),p.fov/2],sun:config.subarray(171,174),ambient:dayLight(),
-    w,h,target:overhead.active?page.live.fb:null,level:earthBoot.state.level,soft:worldEvents.soft,above:!!p.godSurvey,clock:p.time,
+    w,h,target:overhead.active?page.live.fb:stage,level:earthBoot.state.level,soft:worldEvents.soft,above:!!p.godSurvey,clock:p.time,
     dust,haze,air})
    if(!drawn&&blast.failed)m.blastVolume(0)
    gl.useProgram(program);gl.bindVertexArray(vao)
@@ -2003,7 +2026,7 @@ const alpine=(()=>{
    if(!storm.length)return
    cost(s.eventStorm?'strikes':'storm',()=>{for(const [pass,view] of storm)pass.draw(view,{axes:config.subarray(7,16),lens:[p.fov*w/(2*h),p.fov/2],sun:config.subarray(171,174),
     ambient:dayLight(),
-    w,h,target:overhead.active?page.live.fb:null,level:earthBoot.state.level})})
+    w,h,target:overhead.active?page.live.fb:stage,level:earthBoot.state.level})})
    gl.useProgram(program);gl.bindVertexArray(vao)
   }
   // Survey the ground ahead of the camera after a light frame, so the next
@@ -2035,6 +2058,7 @@ const alpine=(()=>{
    const began=performance.now()
    overhead.active=false
    if(gl.isContextLost())return false
+   stage=upscaler?.begin(w,h)||null
    if(tuning)gl.uniform4fv(tuning,p.tune||[0,0,0,0])
    if(bends)gl.uniform1f(bends,m.riversAge?.(-1)??0)
    if(regional)regional(waterLoc,chartHeight,x,y,p.h)
@@ -2048,6 +2072,7 @@ const alpine=(()=>{
    // shrink the framebuffer to compensate for a hydraulic mesh rebuild.
    const meter=!air&&ground&&m.flowTiles?.()&&(m.riverFronts?.()||m.lakeSize?.())
    const mark=meter?performance.now():0
+   if(sea)m.waterChip(+waterChip.on)
    if(rainChip){rainTrial.begin();m.rainChip(+(rainTrial.chip&&!p.diveView&&eyeDepth(p)<=0))}
    if(typeof costScope!=='undefined'&&costScope.on)costScope.render(m,w,h,hardware,nHull,config)
    else m.render(w,h,hardware,nHull)
@@ -2134,7 +2159,9 @@ const alpine=(()=>{
    }
    gl.uniform2f(focal,2*h/(p.fov*w),2/p.fov)
    if(cityView){
+    // Loading the city's pictures leaves another program running.
     if(cityView.prepare(x,y,config[123],p)&&page)page.valid=false
+    gl.useProgram(program)
     cityFrameNow=cityView.near(x,y)?cityScene(p,x,y,w,h):null
     cityView.map()
     gl.uniform4f(cityFrame,x-metro.west,y-metro.south,metro.grade,cityFrameNow?1:0)
@@ -2162,10 +2189,11 @@ const alpine=(()=>{
     drawDust()
     drawStorm(p,overhead.active?overhead.width:w,overhead.active?overhead.height:h)
     drawBlasts(p,x,y,overhead.active?overhead.width:w,overhead.active?overhead.height:h)
-    if(overhead.active)finishPage(w,h)
+    if(overhead.active)finishPage()
+    const shown=conclude()
     if(rainChip){m.rainChip(0);rainTrial.end()}
     surveyAhead(x,y,p.h,began)
-    return !gl.isContextLost()&&gl.drawingBufferWidth===w&&gl.drawingBufferHeight===h
+    return shown
    }
    if(page)page.valid=false
    gl.uniform2f(cutOrigin,x-Math.floor(config[0]),y-Math.floor(config[1]))
@@ -2179,6 +2207,7 @@ const alpine=(()=>{
     gl.bufferSubData(gl.ARRAY_BUFFER,0,new Uint8Array(m.memory.buffer,m.geometry(),count*16))
    }else gl.bufferSubData(gl.ARRAY_BUFFER,saved*16,new Uint8Array(m.memory.buffer,m.geometry()+saved*16,(count-saved)*16))
    const paint=()=>{
+    gl.bindFramebuffer(gl.FRAMEBUFFER,stage)
     clearScene()
     drawCity();drawTrees()
     gl.bindVertexArray(vao)
@@ -2194,6 +2223,7 @@ const alpine=(()=>{
    if(m.waveVertices()||(config[134]===6&&!funnelView?.[0]||config[134]===5&&!frontView)||config[252]){gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)}
    moving(split,count-split,split)
    if(m.waveVertices()||(config[134]===6&&!funnelView?.[0]||config[134]===5&&!frontView)||config[252])gl.disable(gl.BLEND)
+   drawSea()
    paintSoil(soil)
    if(!outlineTree(x,y,w,h))silhouette(x,y,w,h,1,null)
    drawRain(p,w,h)
@@ -2201,8 +2231,9 @@ const alpine=(()=>{
    drawDust()
    drawStorm(p,w,h)
    drawBlasts(p,x,y,w,h)
+   const shown=conclude()
    if(rainChip){m.rainChip(0);rainTrial.end()}
-   return !gl.isContextLost()&&gl.drawingBufferWidth===w&&gl.drawingBufferHeight===h
+   return shown
   }
  }
  // Colour of the soil a blast throws up, and of the air around it.
@@ -2309,6 +2340,7 @@ const alpine=(()=>{
   old.width=old.height=1
   image=null
   pen=screen.getContext('2d',{alpha:false});renderer=null
+  globalThis.upscale?.lost()
  }
  async function init(){
   const bundle=await earthBoot.setup()
@@ -2521,7 +2553,7 @@ const alpine=(()=>{
   const [rx,ry]=facing==null?p.basis[0]:[Math.cos(facing),-Math.sin(facing)],fx=-ry,fy=rx
   const dx=speed>.01?s.east/speed:fx,dy=speed>.01?s.north/speed:fy
   const across=dx*rx+dy*ry,along=dx*fx+dy*fy
-  const phase=s.stride||0,stride=smooth(.17,4,speed),sprint=third?smooth(6,11,speed):0
+  const phase=s.stride||0,stride=smooth(.1,.9,speed),raise=smooth(.1,2.2,speed),sprint=third?smooth(6,11,speed):0
   // A floating stride lifts both boots off the ground and opens the legs.
   const slow=Math.max(0,1-footTempo(s)),lope=footLope(s,speed,phase),reach=1+.5*slow
   const pivot=third&&facing!=null&&s.orbitReturn?Math.min(1,Math.abs(s.walkOrbit)*2):0
@@ -2536,16 +2568,21 @@ const alpine=(()=>{
   const run=smooth(5,12,speed)*smooth(.055,.36,grade)
   const lean=run*(.048*Math.cos(phase)+.017*Math.sin(.57*phase))
   const pose=[1,along*lean,-across*lean,0]
-  let support=Infinity
+  // Metres of ground under the boots for each radian of the stride.
+  const pace=speed/Math.max(.1,footCadence({...s,v:speed})),span=(.34+.13*sprint)*reach
+  let support=Infinity,sag=0
+  const soles=[]
   for(const k of [-1,1]){
    // Unweight each boot in turn while pivoting into the first stride.
    const step=pivot?Math.max(0,k*Math.sign(s.walkOrbit)*Math.sin(s.orbitReturn*2*Math.PI))*pivot:0
-   const swing=k*Math.sin(phase)*stride,lift=Math.max(step*.72,k*Math.cos(phase)*stride,0)
-   const side=k*(third?.125:.169)+.34*swing*across,fore=(third?-.01:-.027)+.34*reach*swing*along
+   const boot=bootStep(phase+(k>0?0:Math.PI),span,pace),swing=boot.fore*span*stride,lift=Math.max(step*.72,boot.lift*raise)
+   const side=k*(third?.125:.169)+swing*across,fore=(third?-.01:-.027)+swing*along
    const e=rx*side+fx*fore,n=ry*side+fy*fore
    // Plant heel and toe on their own tread. Lift the swinging leg early
    // enough to clear a narrow step at speed, without snapping up the hips.
-   let z=Math.max(floor(e,n),floor(e+.17*fx,n+.17*fy))
+   const under=floor(e,n),toe=floor(e+.17*fx,n+.17*fy),sole=soleTilt(floor,e,n,fx,fy,rx,ry,under)
+   // On an even slope the whole sole lies on the ground.
+   let z=sole?mix(under,Math.max(under,toe),lift):Math.max(under,toe)
    if(lift>0){
     const lead=Math.min(.65,speed*.065)
     z=Math.max(z,mix(z,floor(e+lead*dx,n+lead*dy),lift))
@@ -2562,16 +2599,30 @@ const alpine=(()=>{
    }
    const rise=Math.max(-.24,Math.min(.8,z-base))
    support=Math.min(support,rise)
+   // Knees give so that the lower boot reaches the ground too.
+   sag=Math.min(sag,Math.min(0,rise+.05)*(1-lift))
    // At a run the heel folds up behind and the stride opens out.
-   const fold=sprint*Math.max(0,k*Math.cos(phase)),kick=fold*fold*(1-.6*sat(rise/.6))
-   pose.push(side+.13*sprint*swing*across,fore+(.13*swing-.09*kick)*sprint*along,base-eye+.111+rise+(.18-.13*sat(rise/.6))*lift+.24*kick+lope)
+   const fold=sprint*boot.lift*sat(.5-boot.fore),kick=1.6*fold*fold*(1-.6*sat(rise/.6))
+   const flat=1-lift
+   soles.push(...sole?[sole[0]*flat,sole[1]*flat]:[0,0])
+   pose.push(side,fore-.09*kick*sprint*along,base-eye+.111+rise+(.18-.13*sat(rise/.6))*lift+.24*kick+(boot.down?0:lope*Math.min(1,lift*3)))
   }
   const offset=1.72-p.crouch-p.h
-  pose[3]=Math.min(.39,Math.max(0,support)*.72+offset*(offset<0?1:.6)+lope)
-  if(p.tread)stairPose(p,pose,x,y,base,eye,rx,ry,fx,fy,third)
+  pose[3]=Math.min(.39,Math.max(0,support)*.72+sag+offset*(offset<0?1:.6)+lope)
+  if(p.tread){stairPose(p,pose,x,y,base,eye,rx,ry,fx,fy,third);soles.fill(0)}
+  pose.soles=soles
   return pose
  }
- const poseSize=64
+ // How the ground lies under one boot: rise per metre toward the toe and
+ // toward the right. An edge, a log or a kerb is no slope, and gives null.
+ function soleTilt(floor,e,n,fx,fy,rx,ry,z){
+  const at=(a,b)=>floor(e+a*fx+b*rx,n+a*fy+b*ry)
+  const toe=at(.15,0),heel=at(-.11,0),left=at(0,-.09),right=at(0,.09)
+  const pitch=(toe-heel)/.26,roll=(right-left)/.18
+  if(Math.abs(pitch)>1.1||Math.abs(roll)>1.1||Math.abs((toe-z)/.15-(z-heel)/.11)>.45||Math.abs(left+right-2*z)>.05)return null
+  return [Math.max(-.7,Math.min(.7,pitch)),Math.max(-.5,Math.min(.5,roll))]
+ }
+ const poseSize=80
  // One camera and pose for both the Earth scene and the other worlds.
  // The engine keeps time in single precision. Hours of play, a fast
  // flight or a friend's clock can carry the game clock past the point
@@ -2676,7 +2727,13 @@ const alpine=(()=>{
   const [x,y]=local(p)
   dust.draw(p,ctx,{x,y,z:height(p)+p.h,gravity:localGravity(p.body),kind:kind(p.body),light:smooth(-.05,.12,p.sun[2]),project:pointInView})
  }
- function suitPose({lens,hop,fly,cruise,pitch,speed,sitting,useReach,useHand,boots,hold,turn,drop,crouch},off){
+ function suitPose(pose,off){
+  posture(pose,off)
+  // How fast the hands move what they hold, once the tool is decided.
+  const load=globalThis.fieldItems?.heldWeight||things.gear[config[182]?100:Math.trunc(config[248])]
+  avatar[68]=load?things.heave(load):0
+ }
+ function posture({lens,hop,fly,cruise,pitch,speed,sitting,useReach,useHand,boots,hold,turn,drop,crouch},off){
   avatar[40]=(globalThis.pilotStyle||0)+(globalThis.pilotSkin||0)/16
   if(globalThis.bootDust)m.bootDust?.(bootDust.coat,...bootDust.tint)
   avatar.set([1,...(off||[0,0,0]),+!!off,s.stride||0,s.v||0,hop?0:smooth(0,.34,s.jump),+!!fieldcraft.goods?.axe,+!!fieldcraft.goods?.sword])
@@ -2727,6 +2784,7 @@ const alpine=(()=>{
    if(boots){
     if(off&&turn)avatar[11]=turn
     avatar.set(boots,23)
+    if(boots.soles)avatar.set(boots.soles,64)
    }
    config[248]=config[182]=0
   }else if(cruise>0&&!off){
@@ -2743,6 +2801,7 @@ const alpine=(()=>{
   }else if(boots){
    if(off&&turn)avatar[11]=turn
    avatar.set(boots,23)
+   if(boots.soles)avatar.set(boots.soles,64)
    if(off)avatar[61]=smooth(6.5,11,speed)*(1-crouch)
    // A glove reaches before the leading boot takes the weight. Keep the
    // real tool equipped and resume its normal pose after the transfer.
@@ -2952,13 +3011,16 @@ const alpine=(()=>{
   const budget=p.cabin&&level!==2?(renderer?(mobile?1500000:4600000):(mobile?560000:1450000)):
    mobile?(renderer?[700000,1000000,430000]:[380000,560000,220000])[level]:
    renderer?[2160000,3600000,720000][level]:[912000,1450000,490000][level]
-  const adapt=adjust(now,level,!!renderer,p.walk&&!document.hidden&&typeof started!=='undefined'&&started&&!paused)
+  const paced=adjust(now,level,!!renderer,p.walk&&!document.hidden&&typeof started!=='undefined'&&started&&!paused)
   hydraulicCPU=0
-  const scale=Math.min(1,Math.sqrt(budget/(W*H)),renderer?1:1540/W,renderer?1:990/H)*adapt
+  const fine=renderer?globalThis.upscale:null,adapt=Math.max(fine?.floor||0,paced)
+  const scale=Math.min(1,Math.sqrt(budget/(W*H)),renderer?1:1540/W,renderer?1:990/H)*Math.sqrt(fine?.share||1)*adapt
   const w=Math.max(1,Math.round(W*scale)),h=Math.max(1,Math.round(H*scale))
-  if(screen.width!==w||screen.height!==h||(!renderer&&!image)){
-   if(screen.width!==w)screen.width=w
-   if(screen.height!==h)screen.height=h
+  // With upscaling the canvas keeps its size, whatever the scene is drawn at.
+  const a=fine?.active?W:w,b=fine?.active?H:h
+  if(screen.width!==a||screen.height!==b||(!renderer&&!image)){
+   if(screen.width!==a)screen.width=a
+   if(screen.height!==b)screen.height=b
    if(!renderer)image=new ImageData(new Uint8ClampedArray(m.memory.buffer,m.framebuffer(),w*h*4),w,h)
   }
   earthBoot.state.surfaceSize=w+' × '+h
@@ -2966,7 +3028,7 @@ const alpine=(()=>{
   config[144]=earthBoot.state.level
   // High keeps every setting exactly as chosen.
   const graphics=earthBoot.state.graphics
-  graphics?.frame(now,level!==1&&p.walk&&!document.hidden&&typeof started!=='undefined'&&started&&!paused,adapt,adapt<=.735)
+  graphics?.frame(now,level!==1&&p.walk&&!document.hidden&&typeof started!=='undefined'&&started&&!paused,paced,paced<=.735)
   const reach=(name,normal)=>{
    const value=earthBoot.state[name]||normal
    return graphics&&level!==1?graphics.scale(name,value):value
@@ -3164,7 +3226,7 @@ const alpine=(()=>{
   if(typeof metro!=='undefined')metro.tend(p,renderX,renderY)
   m.waterEye(p.diveView?0:eyeDepth(p))
   // The comparison rains only in the picture. The world stays as it is.
-  if(globalThis.rainTrial?.testing){config[4]=1;config[134]=3;config[244]=5}
+  if(globalThis.rainTrial?.testing==='rain'){config[4]=1;config[134]=3;config[244]=5}
   if(renderer){
    let rendered=false
    try{rendered=renderer(w,h,p,renderX,renderY,layer,soil)}catch(error){console.warn('Switching surface renderer',error)}
@@ -3379,10 +3441,14 @@ const alpine=(()=>{
    if(now-floodGapAt>250){
     floodGapAt=now
     const away=!view||view.body?Infinity:Math.hypot(m.floodAway(...local(view)),view.h||0)
-    floodGap=typeof room!=='undefined'&&room||globalThis.fieldSession?0:Math.max(0,Math.min(4,(away-600)/1000))
+    floodGap=typeof room!=='undefined'&&room||globalThis.fieldSession?0:this.notice(2.6,away,600,4)
    }
    m.floodRefresh(floodGap)
   },
+  // Seconds until something that moves at `speed` metres a second, `away`
+  // metres off, has moved far enough to see through the current lens. One rule
+  // for everything that can wait: source/notice.h, docs/notice.md.
+  notice:(speed,away,near=8,most=.1)=>m?.noticeWait?m.noticeWait(speed,Math.min(1e7,away),near,most):0,
   // How often the flood is brought up to date, and how far behind it is.
   get floodPulse(){return {every:floodGap,behind:m?.floodOwed?.()||0}},
   fitSlice(step,cost,budget){

@@ -93,7 +93,7 @@ bool distant(U id,int t,V foot,V tail,float k,float yaw,float rest,bool ambient=
  float scale=root(k*k+apparent*apparent)*blend*strength;
  if(scale<.008f)return blend>=1;
  V mid=delta+V{0,0,k*back*(1-.38f*rest)};
- if(!visibleCam(projectRay(mid),2*scale))return true;
+ if(!visibleCam(projectRay(mid),2*scale)||hiding::sphere(foot+tail,2*scale+k))return true;
  float co=cos1(yaw),si=sin1(yaw);
  V forward={co,si,0},side={-si,co,0},up={0,0,1};
  V a=projectRay(mid-forward*(length*scale)),b=projectRay(mid+forward*(length*.82f*scale));
