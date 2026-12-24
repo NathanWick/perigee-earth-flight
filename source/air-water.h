@@ -6,18 +6,39 @@ struct Patch {float x,y,r,depth;};
 template<int N> struct Field {
  Patch port[N],sites[N];
  int head[256],next[N*4],size;
+ // Each patch that came, went or changed is a new tint of its own circle.
+ // Many at once share one circle.
+ void name(int count){
+  int n=0;float west=1e9f,east=-1e9f,south=1e9f,north=-1e9f;Patch few[8];
+  auto missing=[&](const Patch *a,int k,const Patch *b,int m){
+   for(int i=0;i<k;i++){
+    auto &p=a[i];bool same=i<m&&alike(p,b[i]);
+    for(int j=0;j<m&&!same;j++)same=alike(p,b[j]);
+    if(same||!valid(p))continue;
+    if(n<8)few[n]=p;
+    ++n;west=mn(west,p.x-p.r);east=mx(east,p.x+p.r);south=mn(south,p.y-p.r);north=mx(north,p.y+p.r);
+   }
+  };
+  missing(sites,size,port,count);missing(port,count,sites,size);
+  auto tint=[](float x,float y,float r){++revision;bedCache::brush(fl(x),fl(y),int(r)+4,true,true);};
+  if(n<=8)for(int i=0;i<n;i++)tint(few[i].x,few[i].y,few[i].r);
+  else{const float w=east-west,h=north-south;tint((west+east)*.5f,(south+north)*.5f,w<1e6f&&h<1e6f?root(w*w+h*h)*.5f:1e6f);}
+  if(!n){++revision;bedCache::brush(0,0,0);}
+ }
+ static bool alike(const Patch &a,const Patch &b){return a.x==b.x&&a.y==b.y&&a.r==b.r&&a.depth==b.depth;}
+ static bool valid(const Patch &a){return ab(a.x)<30000000&&ab(a.y)<16000000&&a.r>0&&a.r<=2000&&a.depth>0&&a.depth<=5;}
  bool publish(int count){
   if(count<0||count>N)return false;
   bool different=count!=size;
   for(int i=0;i<count&&!different;i++){
-   auto a=port[i],b=sites[i];
-   if(a.x!=b.x||a.y!=b.y||a.r!=b.r||a.depth!=b.depth)different=true;
+   if(!alike(port[i],sites[i]))different=true;
   }
   if(!different)return false;
+  name(count);
   memset(head,0,sizeof head);size=count;
   for(int i=0;i<count;i++){
    auto a=sites[i]=port[i];
-   if(!(ab(a.x)<30000000&&ab(a.y)<16000000&&a.r>0&&a.r<=2000&&a.depth>0&&a.depth<=5))continue;
+   if(!valid(a))continue;
    int id=4*i;
    for(int y=int(fl(a.y-a.r))>>12;y<=int(fl(a.y+a.r))>>12;y++)
    for(int x=int(fl(a.x-a.r))>>12;x<=int(fl(a.x+a.r))>>12;x++){
@@ -45,14 +66,14 @@ U snowVersion;
 API(ashPort) Patch* ashPort(){return ash.port;}
 API(ashCover) float ashCover(float x,float y){return ash.at(x,y);}
 API(publishAsh) void publishAsh(int count){
- if(ash.publish(count)){stored=false;++revision;++snowVersion;}
+ if(ash.publish(count)){stored=false;++snowVersion;}
 }
 API(snowVersion) U snowRevision(){return snowVersion;}
 API(snowPort) Patch* snowPort(){return snow.port;}
 API(snowDepth) float snowDepth(float x,float y){return snow.at(x,y);}
 API(publishWeather) void publish(int caps){
  if(snow.publish(caps)){
-  stored=false;++revision;++snowVersion;
+  stored=false;++snowVersion;
   for(int i=0;i<damage::used;i++){
    auto &b=damage::layers[i];
    if(b.mass<=0)continue;
