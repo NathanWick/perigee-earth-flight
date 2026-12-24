@@ -136,6 +136,12 @@ globalThis.titanMoves=(()=>{
    P.bend+=1.07*q;P.drop+=232*q;P.back-=66*q
    for(const side of [1,-1]){const w=ease(.15,.8,q);hold(P,side,[mix(120,235,q),side*mix(330,376,q),mix(420,floor(235,side*376)+52,ease(.2,.95,q))],w,.18,1)}
   },
+  // Down on one knee and one hand, while the open right hand goes to the ground.
+  // giants.js places that hand.
+  lay(P,u,{q,floor}){
+   P.bend+=1.0*q;P.drop+=226*q;P.back-=52*q;P.twist-=.06*q
+   const w=ease(.15,.8,q);hold(P,1,[mix(120,225,q),mix(330,372,q),mix(420,floor(225,372)+52,ease(.2,.95,q))],w,.18,1)
+  },
   guard(P,u,{q}){
    P.bend+=.13*q;P.drop+=34*q
    for(const side of [1,-1])hold(P,side,[205+12*Math.sin(u*1.7+side),side*(118+8*Math.sin(u*1.3)),(side>0?800:760)+14*Math.sin(u*1.9+side)],q)

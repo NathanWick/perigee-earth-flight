@@ -1,5 +1,6 @@
 // 0 structure, 1 rails, 2 furniture, 3 foliage, 4 facade trim, 5 skyline.
 // Static geometry shares the village batch. No work per distant resident.
+namespace boulders {void filling(V middle,V size,V col,U id,int level);}
 namespace commons {
 // From high above, walls and roofs are all in view at about the same
 // distance. Keep the ones that make up a building together to the top.
@@ -50,7 +51,10 @@ void drawMember(const framewood::Timber &q){
   }else if(q.style==Foliage||q.style==Glow){
    // public/plants.js grows leaves and petals on the smaller ones close by.
    const float left=!shadowPass&&greens::live&&gpu&&h<90&&greens::cushion(q)?sm(58,84,d):1;
-   if(left>0)oval(q.center,V{q.w,q.t,q.length*.5f}*left,col,d<40?7:5);
+   // Grey ones are stones. They get the breaks and grain of every other rock.
+   const float bright=mx(col.x,mx(col.y,col.z)),dull=mn(col.x,mn(col.y,col.z));
+   if(q.style==Foliage&&gpu&&!shadowPass&&d<90&&bright-dull<.14f*bright)boulders::filling(q.center,{q.w,q.t,q.length*.5f},col,hash(U(&q-parts)*2654435761u),d<16?3:d<40?2:1);
+   else if(left>0)oval(q.center,V{q.w,q.t,q.length*.5f}*left,col,d<40?7:5);
   }else if(!q.t){
    // Close the circular dials and the ends of the rail posts.
    int sides=q.w>1?24:d<33?7:4;

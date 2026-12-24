@@ -75,7 +75,7 @@ API(waterEvents) Event *waterEvents(){
 }
 API(waterWork) int work(){
  update();passage::refresh();
- return signals();
+ return signals()|(routing?1:0);
 }
 API(waterTravel) float distance(){
  float d=0;for(int i=0;i<reach::count;i++)d=mx(d,reach::sources[i].span);
@@ -92,7 +92,7 @@ bool retained(){
 API(saveWater) int write(int k){
  int len=0;
  if(k==0){
-  flood::complete();
+  whole();catchUp();flood::complete();
   int state=work();
   if(!state&&!flood::on&&!passage::finite&&!retained())return 0;
   rows[len++]={state,flood::on?1:0,remainder,remainder,remainder,float(flood::escaped),float(flood::quiet),float(passage::quiet)};
@@ -167,7 +167,7 @@ API(loadWater) int read(int k,int len){
   if(len!=1)return 0;
   auto r=rows[0];flags=r.x;
   if(flags<0||flags>31||r.y<0||r.y>1)return 0;
-  update();passage::refresh();
+  whole();waited=0;passage::refresh();
   flood::discard();flood::on=r.y;flood::awake=flags&8;
   flood::lastEdit=revision;flood::escaped=mx(0,r.d);
   // Older files stored separate fractions of the same 30 Hz tick.

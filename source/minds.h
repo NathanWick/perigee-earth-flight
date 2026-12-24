@@ -948,6 +948,7 @@ struct Footpath{
   if(placed&&built(x,y))return footing(x,y,terrainZ(x,y)+.6f);
   return ab(x)>=524288||ab(y)>=524288?walkHeight(x,y):terrainZ(x,y);
  }
+ bool rushed()const{return from.panic>T||from.action==Flee||from.action==Charge||from.action==Chase;}
  bool legal(double x,double y,float z,float stride,float w,bool careful)const{return !refusal(x,y,z,stride,w,careful);}
  // What stands in the way of a step, or 0. The diagnostics tool names it.
  int refusal(double x,double y,float z,float stride,float w,bool careful)const{
@@ -958,7 +959,7 @@ struct Footpath{
   if(!landOK&&!(thirst::wader(t)&&land(x,y)>.13f&&waterDepth(x,y)>.01f&&waterDepth(x,y)<=depth))return Shore;
   if(swims(t))return Free;
   if((runoff::gridArea.overlaps(x,y,0)||regions::near(x,y)||runoff::flood::used)&&waterDepth(x,y)>depth)return Water;
-  if(const int by=stride?solid::refuses(from.x,from.y,x,y,z,w,!over):solid::hits(x,y,z,w,0))return Solid+by;
+  if(const int by=stride?solid::refuses(from.x,from.y,x,y,z,w,!over,!rushed()):solid::hits(x,y,z,w,0))return Solid+by;
   const float rise=.31f+stride*((t==8||t==20||t==118)?1.8f:.95f);
   if(!placed){
    if(!careful)return Free;
