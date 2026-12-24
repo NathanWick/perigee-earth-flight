@@ -1,6 +1,6 @@
 // Held tools: every model is sound in both cuts, the card and the engine agree
-// on what is held, and an axe stroke at a tree slants into the marked spot and
-// throws chips that settle.
+// on what is held, the axe and the pickaxe sweep in one hand from the upper right
+// through the marked spot to the lower left, and chips fly and settle.
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 const {instance:{exports:m}}=await WebAssembly.instantiate(readFileSync('public/earth3d.wasm'))
@@ -50,26 +50,33 @@ for(const [name,set] of Object.entries(held)){
  assert(card.triangles<engine.triangles,name+' costs the engine less')
 }
 
-// A stroke at a standing tree. The middle of the edge meets the mark as the
-// blow lands, and the head comes in aslant, from another side each time.
-const mark=[.05,1.3,-.12],slants=[]
-for(let blow=0;blow<2;blow++){
- let landed=null
- for(let i=0;i<=10;i++){
-  const u=i===5?.218:i*.05,r=hold(c=>{c[182]=1;c[181]=u/.502;c.set([...mark,2],115);m.toolBite(u>=.218?1:0)},3)
-  assert.equal(r.hands,i<2||i>9?r.hands:2,'both hands hold the axe in a blow')
-  if(i===5)landed=r.poses
+// The axe and the pickaxe: the right hand alone, from the upper right through
+// the mark as the blow lands, on to the lower left. Every blow is the same.
+const strokes=[
+ {name:'axe',up:.522,out:.17,hit:.218/.502,mark:[.05,1.3,-.12],set:(c,t)=>{c[182]=1;c[181]=t}},
+ {name:'pickaxe',up:.471,out:.30,hit:.164/.49,mark:[0,1,0],set:(c,t)=>{c[248]=7;c[249]=t}}
+]
+for(const {name,up,out,hit,mark,set} of strokes){
+ const seen=[]
+ for(const met of [1,0,1]){
+  // Where the middle of the edge stands in view, right and up.
+  const path=[]
+  for(const t of [0,.5*hit,.85*hit,hit,hit+.12,hit+.3,.99]){
+   const r=hold(c=>{set(c,t);if(name==='axe')c.set([...mark,1],115);m.toolBite(t>=hit?met:0)},3)
+   assert.equal(r.hands,1,`one hand holds the ${name}`)
+   const e=[0,1,2].map(k=>r.poses[12+k]+up*r.poses[8+k]+out*r.poses[k]);path.push([e[0]/e[2],e[1]/e[2]])
+  }
+  const [,top,,land,through]=path,off=Math.hypot(land[0]-mark[0]/mark[1],land[1]-mark[2]/mark[1])
+  assert(off<.12,`the ${name} lands ${off.toFixed(3)} off the mark`)
+  assert(top[0]>land[0]+.15&&top[1]>land[1]+.3,`the ${name} comes from the upper right`)
+  assert(through[0]<land[0]-.1&&through[1]<land[1]-.05,`the ${name} goes on to the lower left`)
+  seen.push(land)
  }
- // x of the pose is the way of the edge, z runs up the haft, at the grip.
- const edge=[0,1,2].map(k=>landed[12+k]+.522*landed[8+k]+.17*landed[k])
- slants.push(landed.slice(0,3));const off=Math.hypot(edge[0]/edge[2]-mark[0]/mark[1],edge[1]/edge[2]-mark[2]/mark[1])
- assert(off<.12,`the edge lands ${off.toFixed(3)} off the mark`)
+ assert(Math.hypot(seen[0][0]-seen[2][0],seen[0][1]-seen[2][1])<.02,`every blow of the ${name} is the same`)
 }
-const turn=slants[0][0]*slants[1][0]+slants[0][1]*slants[1][1]+slants[0][2]*slants[1][2]
-assert(turn<.85,'the second blow comes from another side')
 
 // Chips fly, lie still and then are gone.
 const count=()=>hold(()=>{},3).triangles,before=count(),z=m.elevation(0,-2)
 m.woodChips(0,-2,z+1,1.57,12,3,5)
 assert(count()>before+100,'chips fly');clock+=1;assert(count()>before,'chips lie on the ground');clock+=3;assert(count()<before+60,'chips are gone')
-console.log(`Held tools: ${kinds.length} models, ${points} points, ${Object.keys(held).length} grips, two slants and chips passed`)
+console.log(`Held tools: ${kinds.length} models, ${points} points, ${Object.keys(held).length} grips, one-handed strokes and chips passed`)
