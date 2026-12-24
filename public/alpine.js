@@ -3595,6 +3595,7 @@ const alpine=(()=>{
   ground:(x,y)=>m.elevation(x,y),sighting:()=>[config[148],config[149],config[156],config[157],config[158]],
   // Leave prints where the player and nearby friends have just stepped.
   footprints(q,dt){
+   if(m&&q.walk&&!q.body&&!globalThis.groundId)globalThis.tracks?.step(m,...local(q),dt,'0/'+(room||globalThis.worldVault?.current?.id||''),s.rain||0)
    globalThis.bootDust?.wear((globalThis.groundId||0)+'/'+(q.body||0),dt,!!q.swim||!q.body&&s.rain>.3,!!q.body,kind(q.body||0))
    if(!m||typeof footprints==='undefined'||!q.walk||q.body!==(globalThis.groundId||0)||q.jump>4)return
    const [x,y]=local(q),list=[]

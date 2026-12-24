@@ -2826,6 +2826,7 @@ V drift(const Here&,float,float);
 V push(const Here&,float,V,float);
 }
 #include "nature.h"
+#include "wild-signs.h"
 #include "deep-life.h"
 void fauna(){
  if(!planet::id&&h<64)winter::hunt();

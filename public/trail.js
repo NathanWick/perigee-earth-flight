@@ -2215,6 +2215,7 @@ const trail=(()=>{
    if(globalThis.garden?.track?.())return true
    if(fieldCheck.active)return fieldCheck.close()
    if(assessThing())return true
+   if(typeof view==='function'&&globalThis.tracks?.check(view(s),m))return true
    return fieldcraft.checkMaterial?.()||false
   }
   const id=focus.id
@@ -2658,6 +2659,10 @@ const trail=(()=>{
    }
    if(foxPrompt)actions.push([mobileDisplay?'Tap Punch':gamepad?pad.legend('RT'):'Click or X','Send pets home'])
   }
+  // Prints and droppings answer when nothing standing does.
+  const sign=!actions.length&&enabled()&&!hidden&&!panel&&!paused&&!s.riding&&talk.hidden&&!fieldcraft.placing&&!fieldcraft.binding&&!fieldcraft.seated&&
+   !globalThis.fieldCheck?.active&&globalThis.tracks?.aim(p,m)
+  if(sign){name=tracks.label(sign);actions=[[gamepad?pad.legend('R3'):'Shift + I','Check']]}
   const loose=globalThis.fieldItems
   if(loose?.label&&enabled()&&!hidden&&!panel&&!paused){
    name=loose.title;animal=slot=0
@@ -2665,7 +2670,7 @@ const trail=(()=>{
    if(loose.canTake)actions.push([gamepad?pad.legend('Y'):mobileDisplay?'Tap':'E','Pick up'])
   }
   // A crop answers only when nothing else is in reach.
-  const crop=!actions.length&&enabled()&&!hidden&&!panel&&!paused&&talk.hidden&&!fieldcraft.placing&&!fieldcraft.binding&&!fieldcraft.seated&&
+  const crop=(!actions.length||sign)&&enabled()&&!hidden&&!panel&&!paused&&talk.hidden&&!fieldcraft.placing&&!fieldcraft.binding&&!fieldcraft.seated&&
    !globalThis.garden?.walking&&globalThis.farmland?.target
   if(crop){
    name=crop.name+(crop.count?' · '+crop.count+' picked':'')
