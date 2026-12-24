@@ -795,8 +795,12 @@ const trail=(()=>{
   pace*=mobility(o,wounds.get(o.id)?.condition)
   let travel=0
   const gap=a=>Math.atan2(Math.sin(a),Math.cos(a))
+  // Rocks carry people like the ground does, unless this one was put down
+  // around somebody: then the way out is open.
+  const ledge=(a,b)=>{const z=m.footing(a,b,o.z+.53);return Math.max(z,m.rockTread?.(a,b,z)??z)}
+  const stuck=ledge(o.x,o.y)>o.z+.54,tread=(a,b)=>stuck?m.footing(a,b,o.z+.53):ledge(a,b)
   const clearStep=(a,b)=>{
-   const z=m.footing(a,b,o.z+.53)
+   const z=tread(a,b)
    return Math.abs(z-o.z)<.54&&m.ceiling(a,b,z)>z+1.82&&!m.solidStep?.(o.x,o.y,a,b,z,.25)?z:null
   }
   for(let left=dt;left>1e-6;){
@@ -817,13 +821,19 @@ const trail=(()=>{
    o.facing??=direction
    const turn=gap(direction-o.facing)
    o.facing+=Math.max(-6*h,Math.min(6*h,turn))
-   const target=Math.min(pace,Math.sqrt(10*d))*Math.max(.14,Math.cos(turn))
+   // A high step takes its time, up or down.
+   const rise=Math.abs(tread(o.x+.42*Math.cos(direction),o.y+.42*Math.sin(direction))-o.z)
+   const over=rise>.14&&rise<.54?Math.max(.9,.5/rise)*(pace>3?1.6:1):pace
+   const target=Math.min(pace,over,Math.sqrt(10*d))*Math.max(.14,Math.cos(turn))
    o.speed=(o.speed||0)+Math.max(-7*h,Math.min(5.6*h,target-(o.speed||0)))
    const step=Math.min(d,h*o.speed)
    const x=o.x+step*Math.cos(direction),y=o.y+step*Math.sin(direction),z=clearStep(x,y)
    if(z==null){o.speed=0;break}
+   // The hips rise over the step while the leg straightens.
+   o.sunk=((o.sunk||0)+z-o.z)*Math.exp(-9*h)
    o.x=x;o.y=y;o.z=z;travel+=step
   }
+  if(!travel&&o.sunk)o.sunk*=Math.exp(-9*dt)
   o.phase=((o.phase||0)+travel*4.25)%TAU
   return dt?Math.min(1,travel/(dt*2.45)):0
  }
@@ -1566,7 +1576,7 @@ const trail=(()=>{
    if(actorKeys)actorKeys[count]=personKey(o)
    if(phases)phases[count]=o.phase||0
    if(wears)wears[count]=item.look||0
-   scene.set([o.kind,o.x,o.y,o.z+(o.windHeight||0),o.renderYaw??item.renderYaw??0,0,o.x-Math.fround(o.x),o.y-Math.fround(o.y)],count++*8)
+   scene.set([o.kind,o.x,o.y,o.z-(o.sunk||0)+(o.windHeight||0),o.renderYaw??item.renderYaw??0,0,o.x-Math.fround(o.x),o.y-Math.fround(o.y)],count++*8)
   }
   m.targetRanger?.(-1)
   c[247]=count
@@ -2591,7 +2601,7 @@ const trail=(()=>{
    if(actorKeys&&o.kind>=3)actorKeys[count]=personKey(o)
    if(phases)phases[count]=o.phase||0
    if(wears)wears[count]=item.look
-   scene.set([o.kind,o.x,o.y,o.z+(o.windHeight||0),yaw,o.gait,o.x-Math.fround(o.x),o.y-Math.fround(o.y)],count++*8)
+   scene.set([o.kind,o.x,o.y,o.z-(o.sunk||0)+(o.windHeight||0),yaw,o.gait,o.x-Math.fround(o.x),o.y-Math.fround(o.y)],count++*8)
   }
   for(const id of gone)if(!occupied(id))guards.delete(id)
   for(let i=bodies.length-1;i>=0;i--){

@@ -1977,6 +1977,19 @@ float legSupport(float x,float y,float z,float reach){
  if(sq(a-X)+sq(b-Y)>sq(30)||crowdLOD)return floor;
  return woodland::rockTread(a,b,floor);
 }
+// The same for a whole boot. A sole does not hang over an edge or cut through
+// one, and a boot in the air looks ahead, so it is up before it gets there.
+float bootSupport(V boot,V ahead,float z,float reach,float swing,float d){
+ const float here=legSupport(boot.x,boot.y,z,reach);
+ if(d>16)return here;
+ auto edge=[&](float t){
+  const float up=legSupport(boot.x+ahead.x*t,boot.y+ahead.y*t,z,reach)-here;
+  return up*sm(.04f,.10f,up); // a slope is no edge
+ };
+ float up=mx(edge(.17f),edge(-.11f));
+ if(swing>.01f)up=mx(up,edge(.36f)*sm(0,.4f,swing));
+ return here+up;
+}
 // Render-only secondary motion. Detect a drop in the actual support
 // plane, ease the body down under gravity, then compress on contact.
 // Never carry springs across teleports, pose ID reuse or long frame gaps.
