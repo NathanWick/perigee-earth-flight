@@ -3,7 +3,7 @@
 // This file loads before the world vault, because a save has to be in place
 // before any game system reads its preferences.
 globalThis.account=(()=>{
- const store='nmc.account',linkStore='nmc.accountWorlds',deviceStore='nmc.sharedDevice',endpoint='/api/player'
+ const store='nmc.account',linkStore='nmc.accountWorlds',oldDeviceStore='nmc.sharedDevice',endpoint='/api/player'
  const query=new URLSearchParams(location.search)
  let shared=location.pathname==='/world'&&!query.get('sandbox')&&query.get('dev')!=='1'
  // An invitation names its own room, whichever page it was opened from.
@@ -11,7 +11,6 @@ globalThis.account=(()=>{
  const isolated=!!query.get('sandbox')||query.get('dev')==='1',slot=shared?'world':'solo'
  // Personal belongings only. Terrain, water and city state are the room's.
  const belongings=['perigee.gear.v1','perigee.guide.v1','perigee.nudge.v1','perigee.bonds.v1','perigee.rangers.1','perigee.flight13','perigee.crests.v1','perigee.shipLights','perigee.pack.v1','perigee.trials.v1','perigee.loose.v1','perigee.farmCrops']
- const device=['pg.fps','perigee.quality1','perigee.surface','perigee.winter','perigee.fairClouds','perigee.steady','perigee.renderDistance','perigee.detailDistance','perigee.treeDetailDistance']
  const by=id=>document.getElementById(id)
  const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}}
  const write=(k,v)=>{try{if(v==null)localStorage.removeItem(k);else localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}}
@@ -78,7 +77,8 @@ globalThis.account=(()=>{
   // Room queues and the edit author stay in real storage across reloads.
   const real=k=>k.startsWith('pg10:')&&k!=='pg10:solo'
   const get=k=>{try{return source.getItem(k)}catch{return null}}
-  return {crypto:globalThis.crypto,localStorage:{
+  // The sky here belongs to everyone.
+  return {crypto:globalThis.crypto,place:'world',choices:playerSettings.forWorld(['perigee.sky.v1']),localStorage:{
    getItem:k=>real(k)?get(k):data.get(k)??null,
    setItem:(k,v)=>{if(real(k))source.setItem(k,v);else data.set(k,String(v))},
    removeItem:k=>real(k)?source.removeItem(k):data.delete(k),
@@ -87,9 +87,12 @@ globalThis.account=(()=>{
  }
  async function openShared(solo){
   const entries={}
-  for(const k of device){const v=solo.getItem(k);if(v!=null)entries[k]=v}
-  const chosen=read(deviceStore)
-  if(chosen)for(const k of device)if(typeof chosen[k]==='string'&&chosen[k].length<50)entries[k]=chosen[k]
+  // Before build 336 the shared world kept a list of its own.
+  const chosen=read(oldDeviceStore)
+  for(const k of playerSettings.device){
+   const v=solo.getItem(k)??chosen?.[k]
+   if(typeof v==='string'&&v.length<50)entries[k]=v
+  }
   const row=await fetchSave(0)
   if(row?.data)try{
    const save=solo.unpack(await unpack(row.data))
@@ -144,9 +147,6 @@ globalThis.account=(()=>{
    if(now===true)throw e
    return false
   }finally{sending=false;label()}
- }
- function keepDevice(){
-  if(shared)write(deviceStore,Object.fromEntries(device.map(k=>[k,worldVault.getItem(k)]).filter(([,v])=>v!=null)))
  }
  const names=new Map(),asked=new Map()
  async function meet(ids){
@@ -250,7 +250,6 @@ globalThis.account=(()=>{
  // Before a refresh. An upload cut off by the reload could still reach the
  // server and make this device's own save look like someone else's.
  async function finish(){
-  keepDevice()
   if(!signedIn()||isolated||!here())return
   if(shared){if(blocked)throw Error(blocked);await send();leaving=true;return}
   // The copy on this device is already safe, so an outage must not hold it up.
@@ -306,7 +305,7 @@ globalThis.account=(()=>{
   })
   if(shared){
    setInterval(()=>{if(!document.hidden&&!leaving)upload().catch(()=>{})},15000)
-   const last=()=>{keepDevice();if(!leaving)upload('last').catch(()=>{})}
+   const last=()=>{if(!leaving)upload('last').catch(()=>{})}
    document.addEventListener('visibilitychange',()=>{if(document.hidden)last()})
    window.addEventListener('pagehide',last)
   }
