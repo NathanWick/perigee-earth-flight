@@ -1481,6 +1481,13 @@ function fieldVoices(now,volume,high){
   voice.connect(vol);vol.connect(outsideBus);voice.start(t);voice.stop(t+duration+.005)
  }
 }
+// Height of the sun that animals keep their hours by. A locked noon counts
+// as day, as it does for the animals themselves.
+function calledSun(){
+ const now=performance.now()
+ if(!(now-calledSun.at<1000)){calledSun.at=now;calledSun.is=dot(unit(daylight(s).sun),unit(s.pos))}
+ return calledSun.is
+}
 // Where the listener stands decides what the weather sounds like. See
 // weather-audio.js. Null keeps the plain mix without an engine.
 function hearSurroundings(buried){
@@ -1555,7 +1562,9 @@ function updateAudio(input,frozen=false){
   nextSpark=now+.22+Math.random()*.74
   trailSound('spark',.7+.65*Math.random(),hearth)
  }
- if(onFoot&&nearGround&&!village&&!indoors&&!s.swim&&s.rain<.3&&river>=-2)fieldVoices(now,nearGround,ground)
+ // Real animals first. The nameless birds of the area fill the quiet.
+ if(nearGround&&!s.swim&&s.rain<.6)globalThis.wildCalls?.step(ac,outsideBus,{sun:calledSun(),place:(globalThis.groundId||0)+'/'+(room||globalThis.worldVault?.current?.id||'')})
+ if(onFoot&&nearGround&&!village&&!indoors&&!s.swim&&s.rain<.3&&river>=-2&&!globalThis.wildCalls?.sounding.length)fieldVoices(now,nearGround,ground)
  // The weather renderer enables rain only on worlds with this climate.
  const wet=air&&!s.trip&&(surface||kind(s.body)===11)?smooth(4100,1800,height)*(s.rain||0):0
  const delay=(weatherTime(s)+3.03)%flashPeriod(s)-.76
