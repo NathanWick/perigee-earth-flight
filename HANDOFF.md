@@ -407,6 +407,18 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 - Trees bend in a blast through the shared `blastShader`. The forest layer in `alpine.js` and the crowns in `metro.js` are skipped while `stand` exists.
 - Run `node source/test-stand.mjs` and `node source/test-shockwave.mjs`.
 
+## Bushes on the graphics card
+
+- With WebGL2, `public/trees.js` also draws every bush, fern and hedge, with the machinery of the trees. Seven kinds follow the trees in `kinds`, from `BUSH` on: fern, hazel, berry bush, boxwood, sagebrush, juniper, flowering shrub. Their order is `stand::Shrub` in source/stand.h.
+- Places are the engine's own. `standFill` layer 4 gives a 36 m square of wild bushes (`woodland::patchAt`, both lattices), layer 5 the hedges and planters of one city block (`metro::leafy`), layer 6 the garden beds and zoo planting. What you walk through, cut or burn is therefore what you see. Nothing is saved anew. Rocks still come from `floor()` and `flora()`.
+- The look follows from the date: `succession::leafing` and `foliage`, `winterCover`, and `jewels` for the weeks with flowers or berries. The girth slot of a site carries their colour, 0 for none.
+- `shrubKind` picks the kind from dryness, height, shade and a slow noise, so kinds grow in patches. Sizes come from the patch, so a new kind changes no save and no contact.
+- `standBrushStamp(layer)` changes when a bush of that layer may look different. A new way to remove or change bushes must reach it, or old bushes stay on the screen. `stockKey()` already holds `revision`: don't mix `revision` in a second time, the two cancel.
+- The shaders know 16 kinds at a time. `wear(program,page)` hands over the trees (0) or the bushes (1) before a call with pictures.
+- Bushes reach 245 m and are left out above 230 m (`brushDepth`, `ceiling`). Leaves part around a walker (`bushy()` in `place`). The outline of a bush under the hand is drawn by `outline(...,bush)`.
+- Without WebGL2 the older bushes of the engine remain (`stand::live`), so keep both.
+- Run `node source/test-brush.mjs`.
+
 ## Skipping what the land hides
 
 - `source/hiding.h` is the one place that answers "can the player's eye see this, or is ground in the way?". In the engine ask `hiding::behind(x,y,top,r,outside)` or, for moving things, `hiding::sphere(p,r)`, which `visible()` already does. In JavaScript ask `alpine.hydro().hidden(x,y,top,r)`. `top` is the height of the thing's highest point and `r` its reach around `x,y`. Give generous numbers: too big only skips less, too small makes a thing vanish.

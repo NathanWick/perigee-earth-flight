@@ -183,7 +183,7 @@ globalThis.treeline=(()=>{
    // A clipped bush ends in a closed skin of leaves.
    if(q.trim)for(let i=0;i<230;i++){
     const h=(i+.5)/230,a=i*GOLD,w=Math.sqrt(1-h*h),out=unit([Math.cos(a)*w/size[0],Math.sin(a)*w/size[1],h/size[2]]),ray=unit([Math.cos(a)*w,Math.sin(a)*w,h+.02])
-    const at=add([0,0,.03],ray,edge([0,0,.03],ray)*(1+.14*(uneven(ray)-1))*within(.80,.88)),side=unit(cross(out,[r()-.5,r()-.5,1.2]))
+    const at=add([0,0,.03],ray,edge([0,0,.03],ray)*(1+.14*(uneven(ray)-1))*within(.90,.99)),side=unit(cross(out,[r()-.5,r()-.5,1.2]))
     spray(at,add(add(out,side,r()-.5),cross(side,out),within(-.5,.7)),add([(r()-.5)*.8,(r()-.5)*.8,.5],out),q.card*within(.85,1.15),q.card*within(.9,1.2),.8,r())
    }
    if(q.form!=='shrub')for(let i=-2;i<count;i++){
@@ -1277,6 +1277,8 @@ globalThis.treeline=(()=>{
    for(const q of squares.values()){if(!q.count||brushy(q)!==bush||nearest(q,tx,ty)>1)continue;for(let o=0;o<q.data.length;o+=16)if(Math.hypot(q.west+q.data[o]-tx,q.south+q.data[o+1]-ty)<.35)found=[q,o]}
    if(!found)return false
    const [q,o]=found,one=q.data.slice(o,o+16),model=models[modelOf(one[11],one[15])];one[0]=q.west+q.data[o]-x;one[1]=q.south+q.data[o+1]-y
+   // From inside a bush the lines would only cover the view.
+   if(bush&&Math.hypot(one[0],one[1])<.8)return true
    gl.useProgram(mesh.program);lights(mesh,u);gl.uniform2f(mesh.at('corner'),0,0);gl.uniform1i(mesh.at('posed'),0);gl.uniform2f(mesh.at('range'),.001,1e9);gl.uniform3f(mesh.at('morph'),0,1,1)
    gl.uniform4f(mesh.at('stemShape'),model.q.trunk[0],model.q.trunk[1],0,0)
    gl.bindVertexArray(model.array);gl.bindBuffer(gl.ARRAY_BUFFER,stream);gl.bufferData(gl.ARRAY_BUFFER,one,gl.STREAM_DRAW);places(stream,0,8)
