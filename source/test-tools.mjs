@@ -53,7 +53,8 @@ for(const [name,set] of Object.entries(held)){
 
 // One hand on the axe and the pickaxe, and every blow is the same. At a
 // standing tree the axe comes from the upper right through the mark and goes on
-// to the lower left. At a log it chops straight down, and so does the pickaxe. The mark of the log
+// to the lower left. At a log it chops down with a slight slant from the right shoulder, and so
+// does the pickaxe. The mark of the log
 // is far below, and the blow is kept in view (1.2 ahead, .34 of that down).
 const strokes=[
  {name:'axe at a tree',up:.522,out:.17,hit:.218/.502,mark:[.05,1.3,-.12],set:(c,t)=>{c[182]=1;c[181]=t;c.set([.05,1.3,-.12,2],115)}},
@@ -72,20 +73,23 @@ for(const {name,up,out,hit,mark,set,down} of strokes){
    path.push(at(up,out))
    // Head and haft cross squarely in the view, not only in space.
    if(t===hit&&down){
-    const hand=at(0,0),tip=at(up,.15)
-    assert(Math.abs(hand[0]-tip[0])<.09,`${name}: hand and head fall in one line, ${(hand[0]-tip[0]).toFixed(2)}`)
+    // Haft and head slant in one line, a little to the left of upright.
+    const lean=(a,b)=>Math.atan2(a[0]-b[0],b[1]-a[1])*180/Math.PI,haft=lean(at(up-.2,0),at(up,0)),head=lean(at(up,out),at(up,-.1))
+    if(process.env.SHOW)console.log(name,'slant of haft and head',haft.toFixed(0),head.toFixed(0))
+    assert(haft>4&&haft<30,`${name}: the haft slants ${haft.toFixed(0)} degrees`)
+    assert(Math.abs(haft-head)<8,`${name}: the head slants ${head.toFixed(0)} degrees on a haft at ${haft.toFixed(0)}`)
    }else if(!t||t===hit){
     const eye=at(up,0),low=at(up-.12,0),tip=at(up,.12),a=[eye[0]-low[0],eye[1]-low[1]],b=[tip[0]-eye[0],tip[1]-eye[1]]
     const turn=Math.acos((a[0]*b[0]+a[1]*b[1])/Math.hypot(...a)/Math.hypot(...b))*180/Math.PI
     if(process.env.SHOW)console.log(name,t.toFixed(2),'haft to head',turn.toFixed(0))
-    assert(turn>70&&turn<118,`${name}: the haft meets the head at ${turn.toFixed(0)} degrees`)
+    assert(turn>70&&turn<126,`${name}: the haft meets the head at ${turn.toFixed(0)} degrees`)
    }
   }
   const [,top,near,land,through]=path,off=Math.hypot(land[0]-mark[0]/mark[1],land[1]-mark[2]/mark[1])
   if(process.env.SHOW)console.log(name,path.map(p=>p.map(v=>v.toFixed(2)).join()).join(' '))
   assert(off<(name==='pickaxe'?.3:.14),`the ${name} lands ${off.toFixed(3)} off the mark`)
   assert(top[1]>land[1]+.3,`the ${name} comes from above`)
-  if(down)assert(Math.abs(top[0]-land[0])<.45&&Math.abs(near[0]-land[0])<.12,`the ${name} comes straight down`)
+  if(down)assert(top[0]-land[0]<.55&&near[0]-land[0]<.2,`the ${name} comes down with only a slight slant`)
   else{
    assert(top[0]>land[0]+.15,`the ${name} comes from the right`)
    // Wood holds it back, air does not.

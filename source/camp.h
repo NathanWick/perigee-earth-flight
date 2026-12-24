@@ -766,6 +766,8 @@ Swing strokeAt(float t,float hit,float bite,float end){
  s.away=s.drive;
  return s;
 }
+// A low stump or log can lie under the view. The blow still lands in sight.
+V inSight(V ray,V front,V up){return ray+up*mx(0,-.34f*dot(ray,front)-dot(ray,up));}
 void swingPose(const Swing& s,bool axe,V o,V front,V right,V up,float bob,V &g,V &axis,V &edge,V &cuff){
  auto at=[&](float a,float b,float depth){
   return o+front*depth+right*(a*depth*mn(.96f,aspect>0?aspect:.96f))+up*(b*depth*(viewScale>0?viewScale:.6175f));
@@ -803,14 +805,14 @@ void swingPose(const Swing& s,bool axe,V o,V front,V right,V up,float bob,V &g,V
    }
   }
   if(axe&&(params[182]?!woodTool:params[248]==7)){
-   // At rest the haft leans across the broad head, so that the two meet
-   // squarely in the view and not only in space.
-   const float still=1-sat(wind+drive+follow);
-   axis=norm(mix(axis,norm(up*.86f+front*.42f-right*.27f),still));
-   bit=mix(bit,front*.48f-up*.45f-right*.78f,still);
-   // In the chop hand, haft and head fall in one upright plane ahead.
-   axis=norm(axis-right*(dot(axis,right)*drive));bit=bit-right*(dot(bit,right)*drive);
-   const V aside=right*(.075f*still-.135f*wind);g=g+aside;cuff=cuff+aside*.4f;
+   // At rest the head turns a little on its haft to meet it squarely in the view.
+   bit=bit-right*(.45f*(1-sat(wind+drive+follow)));
+   // The blow slants down from the right shoulder, with the head in the plane
+   // of the slanting haft: seen from the eye, both are one line.
+   V ray={params[115],params[116],params[117]};
+   ray=params[182]&&params[118]&&dot(ray,front)>.12f?inSight(ray,front,up):front;
+   // After a miss the haft points straight ahead, so a fixed slant steadies it.
+   const V flat=norm(cross(ray,axis)+(right*.96f+up*.28f)*.4f);bit=bit-flat*(dot(bit,flat)*drive);
   }
   edge=norm(bit-axis*dot(axis,bit));
 
@@ -1807,8 +1809,7 @@ void handGeometry(){
  auto land=[&](V ray,float high,float out,V &g,V &cuff){
   const float t=Stroke::phase(),depth=dot(ray,front);
   if(t>0&&t<1&&(t<Stroke::mark()||!strokes.aimed)&&depth>.12f){
-   // A low stump or log can lie under the view. The blow still lands in sight.
-   ray=ray+up*mx(0,-.34f*depth-dot(ray,up));
+   ray=inSight(ray,front,up);
    Swing mark;mark.drive=mark.away=1;
    V hand,shaft,bit,arm,other;
    if(params[182]?woodTool:params[248]==7)swingPose(mark,true,{},front,right,up,bob,hand,shaft,bit,arm);
