@@ -22,6 +22,7 @@ globalThis.music?.setVolume(0)
 const still={danger:0,hush:0,after:0,light:'day',place:'open'}
 let feel=still
 globalThis.moment={read:()=>feel}
+const drama=(what,power=.9)=>globalThis.music?.hit?.({what,power})
 // Scenes describe a place instead of building one.
 if(globalThis.weatherAudio){weatherAudio.room=(...a)=>a[0].place||{open:1,covered:false,roof:Infinity,leaves:0}}
 globalThis.scene=async(play,seconds)=>{
@@ -73,8 +74,10 @@ globalThis.scenes={
  'music wolves':mood(62,[0,{light:'dusk'}],[14,{danger:.25}],[22,{danger:.62}],[31,{danger:1}],[44,{danger:0}]),
  'music blast':[70,(g,t,at)=>{
   const land=24;feel={...still,danger:t>8&&t<land?.25+.5*Math.min(1,(t-8)/12):0,hush:t>land-5&&t<land+14?1:0,after:t>=land?1:0}
-  at(land+2.9,()=>g.trailSound('nuclear',1,1000,{power:3,pan:.2}))},60],
- 'music loudest':[30,(g,t,at)=>{feel={...still,danger:1};Object.assign(g.s,{rain:1,charge:1});for(let i=0;i<5;i++)at(18+i*.08,()=>{for(const k of ['rifle','timber','crack','touchdown'])g.trailSound(k,1,2)})},100],
+  at(9,()=>drama('omen'));at(land+2.9,()=>{g.trailSound('nuclear',1,1000,{power:3,pan:.2});drama('blow')});at(land+14.5,()=>drama('over',.6))},60],
+ 'music minutes':[170,()=>{feel={...still,light:'dusk'}},60],
+ ...Object.fromEntries(['omen','blow','arrival','turn','over'].map(k=>['music '+k,[60,(g,t,at)=>{feel={...still,light:'dusk'};for(let i=0;i<4;i++)at(4+i*13.5,()=>drama(k,1))},100]])),
+ 'music loudest':[30,(g,t,at)=>{feel={...still,danger:1};Object.assign(g.s,{rain:1,charge:1});for(let i=0;i<5;i++)at(18+i*.08,()=>{if(!i)drama('blow',1);for(const k of ['rifle','timber','crack','touchdown'])g.trailSound(k,1,2)})},100],
  ...Object.fromEntries('chop crack timber rifle bolt latch joint swing sling pickup stone mine ore shatter dig digrock land touchdown splash stroke snow sand earth plank rock drip spark rumble'.split(' ').map(k=>[k,one(k)])),
  'chop 9 m away':one('chop',1,9),'meteor near':boom('meteor',40,4),'meteor 4 km':boom('meteor',4000,4),
  'nuclear near':boom('nuclear',30,10),'nuclear 3 km':boom('nuclear',3000,10),'nuclear 1 km':boom('nuclear',1000,3),'nuclear 15 km':boom('nuclear',15000,5),'bomber passing':[24,(g,t,at)=>{const y=-900+68*t,d=Math.hypot(y,300);globalThis.worldEvents={aircraft:()=>({range:d,away:68*y/d,behind:y/d,pan:.3,left:30,count:1})}}],'bomber 3 km away':[8,()=>{globalThis.worldEvents={aircraft:()=>({range:3000,away:-60,behind:-.9,pan:.3,left:30,count:1})}}],'sea impact':boom('seaImpact',300,6),eruption:boom('eruption',500,8),
