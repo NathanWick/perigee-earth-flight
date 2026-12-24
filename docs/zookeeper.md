@@ -123,7 +123,7 @@ Run `node source/test-escape.mjs` after changing movement, targeting or shared p
 | 84 | Swallowtail | Pinecrest Green | flower | nectar | day | gathering 1–4 | shy | 5 | 0.38 | flutter H1 | From sunny gardens to damp mineral patches | No trail in flight, gatherings on wet soil |
 | 85 | Emperor dragonfly | Rosewater Delta | reed | hunt | day | solo 1 | shy | 6 | 0.38 | dragonfly H2 | Patrolling above reed-lined ponds | No trail in flight, cast larval skins on stems |
 | 86 | Scarlet dragonfly | Fern Ravine | reed | hunt | day | pair 1–2 | shy | 4 | 0.37 | dragonfly H3 | From waterside perches over sunny pools | No trail in flight, repeated returns to one twig |
-| 87 | Seven-spot ladybird | Pinecrest Green | flower | hunt | day | gathering 1–5 | shy | 1.5 | 0.22 | beetle H4 | Across garden leaves to aphid colonies | Tiny steps rarely register, look near aphids |
+| 87 | Seven-spot ladybird | Pinecrest Green | flower | forage | day | gathering 1–5 | shy | 1.5 | 0.22 | beetle H4 | Across garden leaves to aphid colonies | Tiny steps rarely register, look near aphids |
 | 88 | Hercules beetle | Fern Ravine | roost | forage | night | solo 1 | shy | 2 | 0.37 | beetle H5 | From decaying rainforest wood to fallen fruit | Larval feeding tunnels in rotten wood |
 | 89 | Jewel beetle | Amberwood | roost | browse | day | gathering 1–3 | shy | 2 | 0.28 | beetle H6 | Along sunlit trunks and woodland foliage | Some larvae leave D-shaped exit holes in bark |
 | 90 | Carpenter ant | Thunder Prairie | mound | forage | night | colony 8–23 | shy | 3 | 0.22 | ant H7 | From wood nests along branches to food | Single-file trails and coarse wood shavings |

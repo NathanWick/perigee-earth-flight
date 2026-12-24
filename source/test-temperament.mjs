@@ -30,7 +30,7 @@ const FLEE=4,COVER=5,CHARGE=14
 let fled=0,tucked=0,stood=0
 for(let i=0;i<8;i++){
  fled+=meet(16,0,1,1.24,i).acts.has(FLEE)
- const t=meet(114,59,1.09,1.97,20+i);tucked+=t.acts.has(COVER)&&!t.acts.has(FLEE)
+ const t=meet(109,59,1.09,1.97,20+i);tucked+=t.acts.has(COVER)&&!t.acts.has(FLEE)
  const e=meet(16,2,1.55,1.24,40+i);stood+=e.acts.has(CHARGE)
 }
 console.log({deerFled:fled,tortoiseTucked:tucked,bisonCharged:stood})

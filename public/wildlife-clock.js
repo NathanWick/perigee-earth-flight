@@ -103,7 +103,7 @@ globalThis.wildlifeClock=(()=>{
     soil&&=!sky.ice&&!sky.barren&&(food==='browse'?sky.temperature> -6:sky.growth>(food==='nectar'?.55:.075))
    if(sky.ice&&food!=='filter'&&food!=='fish')wet=false
   }
-  let supply=food==='filter'||food==='fish'?wet:soil
+  let supply=food==='filter'||food==='fish'||plant&&profile.habitatType==='aquatic'?wet:soil
   if(food==='scavenge')supply=profile.habitatType==='aquatic'?wet:
    (trail.saveRemains?.()||[]).some(([,u,v])=>Math.hypot(u-x,v-y)<12)
   if(food==='hunt'){

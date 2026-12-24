@@ -19,7 +19,7 @@
   const lifeYears=type===139?180:type===138?60:type===137?12:years[type]??(/tortoise|sea turtle|whale|orca/i.test(name)?70:p.food==='nectar'?.3:Math.max(2,Math.round(5+size*11)))
   return {id:'animal.'+type,kind:'animal',type,name,icon,mystical,category:mystical?'Mystical':'Wildlife',...p,hp,speed,lifeYears,
    temperature:climates[p.area],biomes:habitats[p.area],behavior:p.form+' · '+p.food+' · '+p.active,
-   description:p.habitat,consumes:[diets[p.food],'Water'],produces:bird?['Eggs','Feathers']:p.food==='nectar'?['Pollination']:['Nutrients'],
+   description:p.habitat,consumes:[...(p.eats?.map(w=>w[0].toUpperCase()+w.slice(1))||[diets[p.food]]),'Water'],produces:bird?['Eggs','Feathers']:p.food==='nectar'?['Pollination']:['Nutrients'],
    dexterity:Math.round(8+speed),armor:Math.round(8+size*2),strength:Math.round(size*12),accuracy:.75,
    movement:bird||type===139?'flight':p.area===9?'swim':'walk',traits:[...(mystical?['Mystical']:[]),p.response,p.form,p.home]}
  })
@@ -57,6 +57,7 @@
   if(row.layer!=='community'&&row.layer!=='scenario')continue
   const t=row.type,p=lifeProfiles[t]
   species[t]=row.name
+  if(row.food!==p.food)delete p.meals,delete p.eats
   Object.assign(p,{food:row.food,response:row.response,radius:row.radius,active:row.active,territorial:row.territorial,scale:row.scale})
   if(row.group)[p.lo,p.hi]=row.group
   changed.push([t,p.lo,p.hi,p.radius,p.scale,diet.indexOf(p.food),cycles.indexOf(p.active),responses.indexOf(p.response),+p.territorial,row.speed])

@@ -8,7 +8,9 @@ API(contentAnimal) int configure(int t,int low,int high,float radius,float scale
     !(scale>0&&scale<=4)||diet<0||diet>7||cycle<0||cycle>3||
     response<0||response>2||!(speed>=.1f&&speed<=30))return 0;
  Profile& p=all[t];
- p.lo=low;p.hi=high;p.radius=radius;p.scale=scale;p.food=Diet(diet);
+ p.lo=low;p.hi=high;p.radius=radius;p.scale=scale;
+ // Another diet eats what that diet finds. The kind's own menu fits only its own.
+ if(p.food!=diet){p.food=Diet(diet);p.menu=diet==graze||diet==browse||diet==forage?15:0;}
  p.active=Active(cycle);p.response=Response(response);p.territorial=hostile!=0;
  dash[t]=speed;
  return 1;

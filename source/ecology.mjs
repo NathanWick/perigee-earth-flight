@@ -113,7 +113,7 @@ Luna moth|6 1 1 roost forage night 4 solo shy
 Swallowtail|0 1 4 flower nectar day 5 gathering shy
 Emperor dragonfly|2 1 1 reed hunt day 6 solo shy
 Scarlet dragonfly|8 1 2 reed hunt day 4 pair shy
-Seven-spot ladybird|0 1 5 flower hunt day 1.5 gathering shy
+Seven-spot ladybird|0 1 5 flower forage day 1.5 gathering shy
 Hercules beetle|8 1 1 roost forage night 2 solo shy
 Jewel beetle|6 1 3 roost browse day 2 gathering shy
 Carpenter ant|5 8 23 mound forage night 3 colony shy
@@ -261,6 +261,44 @@ for(const [i,p] of profiles.entries()){
  p.temper=base
 }
 for(const [name] of temperRows)assert(species.includes(name),name)
+// How ready a kind is to fight, 0 to 1. Its nature gives a base and these rows
+// correct it. Each individual then lies somewhere around that, and hunger or
+// harm to its group raises it for a while. See fury in minds.h.
+const fierceRows=`
+Lion .58
+Grey wolf .5
+Bison .55
+Brown bear .6
+Polar bear .8
+Black bear .4
+Boar .62
+Elephant .5
+Elk .28
+Wild horse .22
+Crocodile .75
+American alligator .65
+King cobra .5
+Bengal tiger .6
+Jaguar .5
+Snow leopard .3
+Cheetah .25
+Hornet .7
+American badger .6
+Mute swan .45
+Highland cow .28
+Holstein cow .15
+Walrus .5
+Siberian husky .3
+Golden retriever .08
+Corgi .15
+Great white shark .7
+Orca .5
+Dragon .9
+Unicorn .2
+`.trim().split('\n').map(line=>[line.slice(0,line.lastIndexOf(' ')),+line.slice(line.lastIndexOf(' ')+1)])
+for(const [name,v] of fierceRows)assert(species.includes(name)&&v>=0&&v<=1,name)
+for(const [i,p] of profiles.entries())p.fierce=fierceRows.find(([name])=>name===species[i])?.[1]??
+ +({shy:.08,curious:.16,bold:.45}[p.response]+(p.temper.escape==='stand'?.15:0)).toFixed(2)
 // Sex, growth, horns, rarity and caution. Every species is listed by the
 // ways it departs from the defaults below. Source of truth for the rigs, the
 // territories, the field guide and any game that scores an animal.
@@ -444,6 +482,34 @@ const prey={
 }
 prey[110]=[0,1,6,15,119,120];prey[73]=prey[18];prey[109]=prey[108]
 for(const i of [28,30,48])prey[i]=prey[27]
+// Meat eaters whose size alone would send them after the wrong animals.
+const insects='Butterfly, Monarch, Honeybee, Bumblebee, Blue morpho, Luna moth, Swallowtail, Hercules beetle, Jewel beetle, Carpenter ant, Fire ant, Grasshopper'
+const small='Hare, Hedgehog, Starling, Mallard duck, Crested gecko, Leopard gecko'
+for(const row of `
+King cobra|Corn snake, Leopard gecko, Crested gecko, Bearded dragon, Box turtle, Bullfrog
+Western rattlesnake|Hare, Meerkat, Starling, Crested gecko, Leopard gecko, Bearded dragon
+Emerald tree boa|Starling, Scarlet macaw, Hummingbird, Crested gecko, Red-eyed tree frog, Hare
+Corn snake|Starling, Hummingbird, Crested gecko, Leopard gecko, Red-eyed tree frog
+Green anaconda|Tapir, Pig, Boar, Hare, Mallard duck, Mute swan
+Panther chameleon|${insects}
+Bullfrog|${insects}, Garden snail
+Tabby cat|${insects}, Starling, Hummingbird
+Tuxedo cat|${insects}, Starling, Hummingbird
+Siamese cat|${insects}, Starling, Hummingbird
+Polar bear|Harbor seal, Walrus, Aurora reindeer, Emperor penguin, Puffin
+Barn owl|${small}, Grasshopper, Luna moth, Hercules beetle
+Snowy owl|${small}, Puffin
+Fennec fox|${insects}, Hare, Starling, Crested gecko, Leopard gecko, Bearded dragon
+American badger|${small}, Bumblebee, Honeybee, Carpenter ant, Corn snake, Garden snail
+Leatherback turtle|Moon jellyfish, Sea nettle
+Jaguar|Tapir, Boar, Red deer, Galápagos tortoise, Box turtle
+Dragon|Red deer, Elk, Bison, Wild horse, Mountain sheep, Boar, Zebra, Dromedary, Ibex, Aurora reindeer, Highland cow, Holstein cow, Mountain goat, Alpaca, Llama, Pig
+Blacktip reef shark|Spotted stingray, Clownfish, Blue tang, Butterflyfish, Lionfish, Pufferfish, Swordfish, Barracuda, Koi, Rainbow trout
+`.trim().split('\n')){
+ const [name,list]=row.split('|'),i=species.indexOf(name),found=list.split(', ').map(n=>species.indexOf(n))
+ assert(i>=0&&found.every(j=>j>=0&&j!==i),row)
+ prey[i]=found
+}
 for(const [i,p] of profiles.entries()){
  p.prey=prey[i]??profiles.flatMap((q,j)=>{
   if(i===j)return []
@@ -453,6 +519,98 @@ for(const [i,p] of profiles.entries()){
   return ratio>.08&&ratio<.73&&q.food!=='hunt'?[j]:[]
  })
 }
+// What each kind finds to eat apart from prey: on the ground | from bushes and
+// trees | fallen under them. A dash is nothing. Aquatic feeders have one word.
+const menuRows=`
+Red deer|grass|leaves|acorns
+Elk|grass|leaves|-
+Bison|grass|leaves|-
+Brown bear|roots|-|berries
+Hare|grass|twigs|-
+Wild horse|grass|leaves|-
+Mountain sheep|grass|leaves|-
+Boar|roots|-|acorns
+Elephant|grass|leaves|fruit
+Giraffe|-|leaves|seed pods
+Zebra|grass|leaves|-
+Dromedary|dry grass|thorn leaves|-
+Ibex|grass|leaves|-
+Starling|insects|-|seeds
+Scarlet macaw|-|-|nuts
+Tapir|-|leaves|fruit
+Aurora reindeer|lichen|leaves|-
+Salmon|small fish
+Spotted stingray|shellfish
+Clownfish|algae
+Blue tang|algae
+Butterflyfish|coral
+Pufferfish|shellfish
+Koi|water plants
+Catfish|scraps
+Red king crab|scraps
+Blue crab|scraps
+Green sea turtle|seagrass
+Galápagos tortoise|grass|leaves|cactus fruit
+Box turtle|insects|-|berries
+Gila monster|eggs|-|-
+Crested gecko|insects|-|fruit
+Green iguana|-|leaves|fruit
+Bearded dragon|insects|leaves|-
+Blue morpho|-|-|fruit
+Luna moth|-|leaves|-
+Seven-spot ladybird|aphids|-|-
+Hercules beetle|-|-|fruit
+Jewel beetle|-|leaves|-
+Carpenter ant|insects|-|-
+Fire ant|insects|-|seeds
+Grasshopper|grass|leaves|-
+Garden snail|grass|leaves|-
+Siberian husky|scraps|-|-
+Golden retriever|scraps|-|-
+Border collie|scraps|-|-
+Corgi|scraps|-|-
+Red panda|-|bamboo|berries
+Giant panda|-|bamboo|-
+Raccoon|insects|-|fruit
+Black bear|roots|-|berries
+Highland cow|grass|leaves|-
+Holstein cow|grass|leaves|-
+Mountain goat|grass|leaves|-
+Alpaca|grass|leaves|-
+Llama|grass|leaves|-
+Pig|roots|-|fruit
+Hedgehog|insects|-|-
+Mallard duck|grass|-|seeds
+Mute swan|grass|water plants|-
+Toucan|insects|-|fruit
+Peacock|insects|-|seeds
+Walrus|shellfish|-|-
+Meerkat|insects|-|-
+Unicorn|grass|leaves|fruit
+Flamingo|shrimp
+Whale shark|plankton
+Manta ray|plankton
+Humpback whale|krill
+Moon jellyfish|plankton
+Blue whale|krill
+Komodo dragon|carrion
+`.trim().split('\n').map(r=>r.split('|'))
+for(const [name] of menuRows)assert(species.includes(name),name)
+const bugs=new Set([...insects.split(', '),'Garden snail','Seven-spot ladybird'])
+for(const [i,p] of profiles.entries()){
+ const words=(menuRows.find(([name])=>name===species[i])??[]).slice(1),plants=['graze','browse','forage'].includes(p.food)
+ const land=words.length===3
+ assert(!land||plants,species[i])
+ assert(!plants||land||words.length===1&&swimmers.has(i),species[i]+' needs a menu')
+ // Names for the engine's meals: grass, leaves, seeds and food in the water.
+ p.meals=land?words.map(w=>w==='-'?'':w):p.food==='nectar'?['nectar']:words.length?words:['fish']
+ const catches=p.food==='hunt'?[...new Set(p.prey.map(j=>bugs.has(species[j])?'insects':/jellyfish|nettle/i.test(species[j])&&p.prey.length<3?'jellyfish':swimmers.has(j)?'fish':'meat'))]:[]
+ if(p.food==='hunt')p.meals=[]
+ p.eats=p.food==='hunt'?catches.sort((a,b)=>p.prey.length&&(b==='meat')-(a==='meat')):p.meals.filter(Boolean)
+ assert(p.eats.length,species[i])
+ // Bits: ground, leaves, fallen, and whether the ground food is a plant.
+ p.menu=land?p.meals.reduce((n,w,j)=>n|(w?1<<j:0),0)|(/grass|lichen|roots/.test(p.meals[0])?8:0):plants?15:0
+}
 for(const [i,p] of profiles.entries())p.predators=profiles.flatMap((q,j)=>q.prey.includes(i)?[j]:[])
 function output(path,content){
  if(process.argv.includes('--check')){
@@ -461,11 +619,11 @@ function output(path,content){
 }
 const banner='// Generated by node source/ecology.mjs\n'
 output('public/lives.js',banner+'const lifeProfiles=[\n'+profiles.map((p,i)=>' '+JSON.stringify(p)+', // '+species[i]).join('\n')+'\n]\n')
-const lines=profiles.map(({area,lo,hi,home,food,active,radius,scale,form,response,territorial,habitatType,breath,lifeYears,prey,temper,sexes},i)=>
+const lines=profiles.map(({area,lo,hi,home,food,active,radius,scale,form,response,territorial,habitatType,breath,lifeYears,prey,temper,sexes,menu,fierce},i)=>
  ' {'+[area,lo,hi,home,food,active,radius.toFixed(1)+'f',scale.toFixed(3)+'f','Form::'+form,'Response::'+response,territorial,habitatType==='aquatic',breath==='air',lifeYears.toFixed(4)+'f',
   '{'+Array.from({length:Math.ceil(profiles.length/32)},(_,word)=>'0x'+(prey.reduce((bits,t)=>t>>>5===word?bits|1<<(t%32):bits,0)>>>0).toString(16)+'u').join(',')+'}','Escape::'+temper.escape,...[temper.play,temper.watch,temper.team].map(v=>v.toFixed(2)+'f'),
   '{'+[sexes.males,sexes.maleSize,sexes.femaleSize,sexes.grow].map(v=>v.toFixed(3)+'f')+',Horn::'+sexes.horn+','+[sexes.maleHorn,sexes.femaleHorn].map(v=>v.toFixed(2)+'f')+','+sexes.points+','+[sexes.sack,sexes.udder].map(v=>v.toFixed(2)+'f')+'}',
-  ...sexes.group,sexes.apart.toFixed(1)+'f',sexes.wary.toFixed(2)+'f'].join(',')+'}, // '+species[i])
+  ...sexes.group,sexes.apart.toFixed(1)+'f',sexes.wary.toFixed(2)+'f',menu,fierce.toFixed(2)+'f'].join(',')+'}, // '+species[i])
 output('source/lives.h',banner+`#pragma once
 namespace lives {
 enum Home{${homeTypes}};
@@ -477,7 +635,7 @@ enum class Escape{${escapes}};
 enum class Horn{${hornTypes}};
 // Share of males, full size of each sex, how long males grow, headgear.
 struct Sexes{float males,male,female,grow; Horn horn; float maleHorn,femaleHorn; int points; float sack,udder;};
-struct Profile{int area,lo,hi; Home home; Diet food; Active active; float radius,scale; Form form; Response response; bool territorial,aquatic,airBreather; float lifeYears; unsigned prey[${Math.ceil(profiles.length/32)}]; Escape escape; float play,watch,team; Sexes sexes; int few,many; float apart,wary;};
+struct Profile{int area,lo,hi; Home home; Diet food; Active active; float radius,scale; Form form; Response response; bool territorial,aquatic,airBreather; float lifeYears; unsigned prey[${Math.ceil(profiles.length/32)}]; Escape escape; float play,watch,team; Sexes sexes; int few,many; float apart,wary; int menu; float fierce;};
 inline Profile all[]={
 ${lines.join('\n')}
 };

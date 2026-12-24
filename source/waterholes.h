@@ -126,6 +126,8 @@ float* bankAt(double x,double y,int t,float k,float angle,int escape,const Agent
 API(drinkSite) float* drinkSite(double x,double y,int t,float k,float angle,int escape){
  return bankAt(x,y,t,k,angle,escape,nullptr);
 }
+// Whether a planted crop is food to it. A hedgehog leaves the carrots alone.
+bool cropEater(int t){return all[t].menu&14;}
 bool herbivore(int t){
  auto diet=all[t].food;
  return diet==graze||diet==browse||diet==forage;
@@ -133,7 +135,7 @@ bool herbivore(int t){
 // A diet is a preference with alternatives. Sample vegetation at the
 // mouth, not a second random acceptance mask over the visible pasture.
 API(wildForage) int forageAt(double x,double y,int t,float hunger){
- if(t<0||t>=N||(!herbivore(t)&&all[t].food!=nectar)||planet::barren()||land(x,y)<.16f||
+ if(t<0||t>=N||swims(t)||(!herbivore(t)&&all[t].food!=nectar)||planet::barren()||land(x,y)<.16f||
     waterDepth(x,y)>.02f||hazard(x,y)>-9||!grassGround(x,y))return 0;
  float z=terrainZ(x,y);
  if(winterCover(x,y,z)>.85f||succession::shoots(x,y,z,succession::Grass)<.001f)return 0;
@@ -149,11 +151,15 @@ API(wildForage) int forageAt(double x,double y,int t,float hunger){
  bool leaves=patch>.5f,seed=patch>.36f;
  auto diet=all[t].food;
  if(diet==nectar)return !sparse&&leaves&&wet<.8f?7:0;
- if(diet==browse&&leaves)return 2;
- if(diet==forage&&seed)return 3;
- if(!sparse&&(diet==graze||hunger>.38f))return 1;
- if(hunger>.68f&&leaves)return 2;
- if(hunger>.82f&&seed)return 3;
+ // Only what this kind eats. Its favourite first, the rest as it gets hungry.
+ const int menu=all[t].menu;
+ const bool ground=menu&1,browses=menu&2,fallen=menu&4,plant=menu&8;
+ if(diet==browse&&leaves&&browses)return 2;
+ if(diet==forage&&seed&&fallen)return 3;
+ // Insects and shellfish are found where grass is thin, too.
+ if(ground&&(!sparse||!plant&&seed)&&(diet==graze||diet==forage&&!fallen||hunger>.38f))return 1;
+ if(leaves&&browses&&(hunger>.68f||!ground))return 2;
+ if(hunger>.82f&&seed&&fallen)return 3;
  return 0;
 }
 // What a family knows about its own range. Survey it once when the
@@ -229,6 +235,11 @@ float pace(float need,float stroll,float run,float stamina){
  if(need>.70f)return run*(.78f+.22f*stamina);
  return mix(stroll*1.08f,run*.65f,sm(.4f,.70f,need));
 }
+// Whether there is enough rain on this spot to drink. One place to ask, for
+// when the ground keeps its own moisture.
+bool rainwater(double x,double y){
+ return wet>.4f&&!planet::barren()&&winterCover(x,y,terrainZ(x,y))<.2f;
+}
 bool visit(Agent &o,int t,float k,float stroll,float run,const Peer *prey){
  const bool shoreFood=all[t].food==fish||all[t].food==lives::filter;
  auto edible=[&](double x,double y){
@@ -256,6 +267,12 @@ bool visit(Agent &o,int t,float k,float stroll,float run,const Peer *prey){
    if(d>.26f){o.desire=pace(hungerOf(o),stroll,run,o.stamina);return true;}
   }
   o.foodVisit=false;o.search=T;
+ }
+ // Rain fills every hollow and leaf. Nobody walks far for a river in it.
+ if(o.puddleUntil>T&&o.action==Drink&&o.thirst>.05f){o.desire=0;return true;}
+ if(dry(o)&&o.action!=Drink&&!flies(t)&&(o.waterRange<0||o.waterRange>18)&&rainwater(o.x,o.y)){
+  o.puddleUntil=T+5+3*random(o);o.toward=o.look=o.yaw;o.gx=o.x;o.gy=o.y;
+  o.action=Drink;o.desire=0;o.until=o.puddleUntil;return true;
  }
  if(o.action==Drink||o.action==SeekWater){
   float d=dist(o.gx-o.x,o.gy-o.y),reachTo=reach(t,k);
@@ -308,7 +325,7 @@ bool visit(Agent &o,int t,float k,float stroll,float run,const Peer *prey){
  if(!p&&o.arid&&!o.drank&&o.thirst>.16f)o.thirst=.16f*rand1(o.id+700);
  double fx=o.x,fy=o.y;
  bool plants=herbivore(t)||all[t].food==nectar;
- bool crop=herbivore(t)&&orchard::seek(o.x,o.y,k,fx,fy,o.hunger,true)&&!excluded(&o,t,fx,fy);
+ bool crop=herbivore(t)&&cropEater(t)&&orchard::seek(o.x,o.y,k,fx,fy,o.hunger,true)&&!excluded(&o,t,fx,fy);
  // Retain an edible discovery even if the next sweep misses it.
  bool known=plants&&o.diet&&o.foodRange>=0&&forageAt(o.foodX,o.foodY,t,o.hunger)&&
   !excluded(&o,t,o.foodX,o.foodY)&&openLine(o.x,o.y,o.foodX,o.foodY,dist(o.x-o.foodX,o.y-o.foodY));
