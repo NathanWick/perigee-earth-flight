@@ -163,7 +163,7 @@ async def main():
           tap(0);check(fieldGuide.pins.length===before,'Restore pins')
           tap(10);check($('padText'),'Search keyboard')
           tap(0);tap(3)
-          check(document.querySelector('.fg-search input').value==='A'&&!$('padText'),'Guide search')
+          check(document.querySelector('.fg-search input').value==='G'&&!$('padText'),'Guide search')
         }""")
         await page.evaluate("""()=>{
           tap(1);check(!fieldGuide.active&&!paused,'Back from guide')
