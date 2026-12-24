@@ -84,6 +84,28 @@
 - Falling ash is laid down at most every 8 minutes, because each time redraws the ground.
 - Run `node source/test-event-times.mjs`, `node source/test-atmosphere.mjs` and `node source/test-world-events.mjs`.
 
+## Motives: hunger, missions and rules a game can change
+
+- `source/motives.h` holds appetite and the missions. Appetite returns within the hour, and starving from there takes about a day. `firstHunger` keeps most animals content when they are first met. `chooseGoal` in `source/minds.h` weighs every mission in `Agent::want`, then acts.
+- A game changes a kind with `wildRules.set('Lion', {count, aggression, hunger})` in `public/wild-rules.js`. 1 is normal. `'*'` is every kind. Aggression 0 is harmless, and above 1.5 the kind goes for people. `wildRules.rally('Lion', {x, y})` gathers it, and `wildRules.reset()` returns to nature. Outside a kind's habitat, density counts from its natural spacing: `count: 60` puts a few lions by the village. Rules are never saved and do nothing in a room.
+- `wildMotives.of(id)` returns the missions in order of urgency, with place, heading, speed and target. The field card, the phone and God mode's label read it.
+- A new absolute time on `Agent` must also shift in `clockBase` (`source/nature.h`). Run `node source/test-motives.mjs` and `node source/test-wild-social.mjs`.
+
+## Males, females and how common animals are
+
+- A species' ways are one row in `sexRows` in `source/ecology.mjs`: the share of males, how much bigger one sex is, how long it keeps growing, horns or antlers by sex, anatomy, group size, metres between groups (`apart`) and wariness. Run `node source/ecology.mjs` after a change.
+- `source/sexes.h` derives an individual from its key, species and size: sex, full size, how grown it is, horn length and antler points. Nothing is saved, and the save format did not change. Herd, farm and zoo animals have no key. They send a stable one through `petBreeds()` (`wildTraits.breed`).
+- A game reads `wildTraits.of(animal)` in `public/wild-traits.js`: sex, stage, age, mass, antlers `[left, right]`, horn, trophy 0 to 100, name and label.
+- `m.wildCount(type, factor)` in `source/nature.h` sets how common a kind is: 1 is natural, 0 is none, type -1 is every kind and -2 resets. Above 1, one kind also settles outside its habitat. It is never saved. Tests that need crowds call `m.wildCount(-1, 200)`.
+- `settles` decides which territories are lived in, `quarry` puts one family of prey near each pack, `shelter` hides wary groups among trees and hollows. Named grounds inside a reserve (`special`) keep full, calmer herds. Other planets keep their old rules.
+- `m.poseSex(sex, grown)` shows every rig as one sex and age, for portraits. Run `node source/test-sexes.mjs`.
+
+## Games
+
+- Read [docs/games.md](docs/games.md) before adding a game, a score, a timer or a goal. The world reports facts through `public/signals.js`. A game is data in `public/game-list.js`, played by `public/games.js`. Keep rules out of physics and animal code.
+- `trail.js` reports each animal hit once, from `hurt`, `crash` and a shot at an injured animal. `lessons.mark` passes its reports on as signals too.
+- Games save nothing. Run `node source/test-games.mjs`.
+
 ## Going somewhere by itself
 
 `public/journeys.js` lets anything that moves have a destination. The first half, `journeyPlan`, is a planner that knows nothing about the game: it is given a `land` (floor, ceiling, water, things, crowd) and a `body` (size, step, slope, turning circle) and answers "head for this point at this speed". The mover's own physics does the moving, so nothing here can pass through a wall. The second half, `journeys`, is the player's trips: `go(q,{name,stops})`, `stop(q)`, `active(q)`, and `steer`, which `advance` in physics.js calls first and which only ever returns input. A villager uses `journeys.planner(body)`, then `.set([{x,y}])` and `.guide({x,y,z,heading,speed},dt,ms)` for the next point.
@@ -949,8 +971,8 @@ Settings button Vehicle gravity uses the same value.
 `meet()` in buggy.js decides what happens at something fixed. `trunkHold`
 gives the strength of a trunk from the cube of its width. A vehicle that can
 break it fells the tree through `fieldcraft.ramTree`, which writes the axe's own
-record and plays the axe's own fall. `vehiclesFell` in camp.js holds this back
-until Nathan agrees to save those trees; until then they only shake. Anything stronger folds the bodywork over
+record and plays the axe's own fall. Felled trees are saved with
+the world (Nathan, 2026-12-23), dents and wreckage are not. Anything stronger folds the bodywork over
 a few hundredths of a second. `fells` in a spec multiplies the reach of a
 machine such as the tractor. A new vehicle, a motorcycle for example, needs
 only its own spec.

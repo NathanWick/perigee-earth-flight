@@ -5,6 +5,7 @@ API(discoveries) U* discoveries(){return logbook;}
 void show(int t,float x,float y,float a,float phase,float k,U seed,float dive=1e6f){
  if(t<27||!enabled(t))return;
  LocalRig tile;
+ const auto self=sexes::seen(seed,t,k);
  auto animal=animals[t-27];Rig f=animal.rig;
  // Even at rest, pelagic fins scull to balance the body. Keep a small
  // individual clock independent of the stride and the path around a shoal.

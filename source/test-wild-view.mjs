@@ -6,6 +6,8 @@ import {m} from './earth-fixture.mjs'
 const c=new Float32Array(m.memory.buffer,m.config(),256)
 const pets=new Float32Array(m.memory.buffer,m.petBuffer(),16*12)
 const tails=new Float32Array(m.memory.buffer,m.petOffsets(),24)
+// Wild animals are rare. Fill the land with them, so there is plenty to check.
+m.wildCount(-1,200)
 m.terrainBands()
 m.renderRange(2)
 m.treeRange(2.5)

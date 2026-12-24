@@ -6,6 +6,7 @@ void creature(int t,float x,float y,float a,float scale,float phase,float speed,
  float d=root(sq(x-X)+sq(y-Y)),z=bonds::ground(x,y);
  if(d>wildlifeView::rigRange(315)||!visible({x,y,z+1.5f},6)||(!bonds::active&&z>terrainZ(x,y)+1))return;
  float k=scale*wildlifeView::rigSize(315,195,d)*sm(300,160,h);if(k<.01f)return;
+ const auto self=sexes::seen(signature,t,scale);
  bonds::Capture record(signature,t,x,y,k,a);if(record.skip)return;
  if(!bonds::active&&d<55&&visible({x,y,z+.9f*k},.3f))seen|=1<<t;
  LocalRig tile;space({x,y,z},a,k,d);
@@ -108,11 +109,13 @@ void creature(int t,float x,float y,float a,float scale,float phase,float speed,
    }
   }
   if(!bird)bonds::neckBand(base,head,k*bulk*.83f,k*radius*.74f,k,.65f);
-  if(lion){
-   oval(head-axisX*.08f,{.26f,.29f,.328f},rgb(0x74391d),n);
+  const bool maned=lion&&self.male()&&self.grown>.55f;
+  if(maned){
+   const float full=mix(.55f,1,sm(.55f,1,self.grown));
+   oval(head-axisX*.08f,V{.26f,.29f,.328f}*full,rgb(0x74391d),n);
    if(close)for(int i=0;i<17;i++){
     V v=axisY*cos1(i*TAU/17)+axisZ*sin1(i*TAU/17);
-    rod(head+v*.193f,head+v*(.352f+.044f*sin1(i*4))-axisX*.164f,k*.112f,0,i%2?rgb(0x9d5423):rgb(0x64311e),6);
+    rod(head+v*.193f,head+v*((.352f+.044f*sin1(i*4))*full)-axisX*.164f,k*.112f*full,0,i%2?rgb(0x9d5423):rgb(0x64311e),6);
    }
   }
   oval(head,{radius*.98f,radius*.915f,radius},fur,n);
@@ -143,7 +146,7 @@ void creature(int t,float x,float y,float a,float scale,float phase,float speed,
     V ear=head+axisY*(.436f*j)-axisX*(.143f+.073f*sin1(T*2+phase));
     oval(ear,{.122f,.315f,.439f},dark,n);
     if(close)oval(ear+axisX*.057f,{.078f,.243f,.34f},rgb(0xaf8880),7);
-    rod(head+axisY*(.16f*j)-axisZ*.18f,mouth+axisY*(.21f*j)+axisX*.36f,.065f*k,0,bone,6);
+    if(self.horn>0)sexes::curved(head+axisY*(.16f*j)-axisZ*.18f,axisX*.72f-axisZ*.62f+axisY*(j*.12f),axisX*.45f+axisZ*.85f,self.horn/scale*.62f,1.5f,k*(self.male()?.068f:.044f),bone,bone,close?8:4);
    }else if(!bird&&!croc){
     float flick=.051f*expression.twitch(j);
     if(lion||tapir){
@@ -156,15 +159,16 @@ void creature(int t,float x,float y,float a,float scale,float phase,float speed,
      if(close)rod(head+axisX*.072f+axisY*(.105f*j)+axisZ*.073f,tip+axisX*.014f,.043f*k,.006f*k,zebra?black:rgb(0xb76146),5);
     }
    }
-   if(tall||goat){
-    V horn=head+axisY*(j*.077f)+axisZ*(goat?.48f:.26f);
-    rod(head,horn,(goat?.08f:.025f)*k,.022f*k,black);
-    if(goat){
-     V q=horn;
-     for(int i=1;i<=7;i++){
-      V r=horn-axisX*(i*.058f)+axisZ*(.133f*sin1(i*.587f));
-      rod(q,r,.056f*k*(1-i*.121f),k*.053f*(1-i*.14f),i%2?dark:black,5);q=r;
-     }
+   if(tall&&self.horn>0){
+    // A cow giraffe's are thin and tufted, a bull's thick and worn bare.
+    V base=head+axisY*(j*.06f)+axisZ*.12f,top=base+(axisZ*.95f+axisY*(j*.10f)-axisX*.15f)*(self.horn/scale+.05f);
+    const float r=self.male()?.040f:.024f;
+    rod(base,top,r*k,r*.85f*k,fur*.8f,6);
+    oval(top,V{1,1,.8f}*(r*1.25f),self.male()?fur*.7f:black,6);
+   }
+   if(goat){
+    if(self.horn>0)sexes::curved(head+axisY*(j*.062f)+axisZ*.12f,axisZ*.96f-axisX*.12f+axisY*(j*.12f),axisX*-1.f+axisY*(j*.18f),self.horn/scale*.85f,1.75f,k*(self.male()?.034f+.036f*self.grown:.028f),dark*.8f,black,close?self.male()?13:7:4,.16f);
+    if(self.male()&&self.grown>.5f){
      rod(mouth,mouth-axisZ*.152f,.044f*k,0,dark,5);
     }
    }
@@ -196,6 +200,7 @@ void creature(int t,float x,float y,float a,float scale,float phase,float speed,
    }
   }
  }
+ if(close&&!bird&&!croc)sexes::marks(self,t,-span*(lion?.95f:.62f),back-bulk*(lion?.36f:.90f),span,k,fur);
  if(camel)oval(pos(-.12f,0,back+.18f),{.34f,.218f,.35f},fur,n);
  for(int j=-1;j<=1;j+=2){
   if(!close&&tapir)oval(body+axisY*(j*.15f),{.257f,.095f,.266f},bone,5);

@@ -17,6 +17,7 @@ function helpers(){
  // their usual words.
  window.notices={
   lesson(){lessons.start('house')},
+  game(){games.start('hunt');signals.report('animal',{outcome:'killed',by:'player',pet:false,sex:'male',stage:'adult',points:13,mass:210,label:'Red deer stag, 6 by 7'})},
   update(){show('updateNotice').classList.add('shown')},
   fps(){show('pacing')},
   events(){html('eventStrip','<p>Running events<span>3.1 ms · worst 9</span></p><p><b>Kaibab flood</b><span>12 min</span></p><p><b>Tornado</b><span>held</span></p>')},

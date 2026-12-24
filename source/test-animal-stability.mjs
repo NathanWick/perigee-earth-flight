@@ -11,6 +11,8 @@ const g=new Uint32Array(m.memory.buffer,m.geometry())
 c[20]=c[128]=c[134]=c[170]=c[174]=c[144]=1
 c[173]=.28;c[177]=.6;c[178]=.8
 m.treeRange(2.5);m.renderRange(2.4);m.detailRange(1.5)
+// Wild animals are rare. Fill the land with them, so there is plenty to check.
+m.wildCount(-1,200)
 function frame(x,y,n,zoom=false){
  c[254]=+zoom
  c.set([x,y,1.72,45,0,0,1.19/(zoom?6:1),1,0,0,0,0,1,0,1,0])

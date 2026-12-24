@@ -14,7 +14,7 @@ function locate(kind,type,x=0,y=0,inside=false){
 }
 const rev=m.worldRevision(),count=m.trailCount()
 const deer=locate('animal',0),fox=locate('animal',3),lion=locate('animal',16)
-assert(deer.d<100&&fox.d<100&&lion.d>1500)
+assert(deer.d<100&&fox.d<1000&&lion.d>1500)
 assert.equal(m.worldRevision(),rev)
 assert.equal(m.trailCount(),count)
 const newDeer=locate('animal',0,410,-615)

@@ -46,7 +46,7 @@ globalThis.civic=(()=>{
    const p=lifeProfiles[type],kit=animalPen.needs(p).map(([key])=>animalPen.preferred(p,key))
    const swim=wet(type),fly=plot.zone===6||type===139||type===11||type===23||type>=79&&type<=86
    const scale=Math.max(.65,Math.min(swim?1.55:2.1,p.scale))
-   Object.assign(plot,{swim,fly,kit,scale,fittings:swim?[kit[0],'bask']:kit,animal:{type,scale,id:0,resident:true,publicPen:true,color:0,name:species[type]}})
+   Object.assign(plot,{swim,fly,kit,scale,fittings:swim?[kit[0],'bask']:kit,animal:{breed:50021+type*7,type,scale,id:0,resident:true,publicPen:true,color:0,name:species[type]}})
    byType[type]=plot
   }
   layouts=[

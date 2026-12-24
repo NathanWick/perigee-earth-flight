@@ -70,7 +70,7 @@ const spawnLife=(()=>{
   if(type===-1){animals.delete(id);return}
   if(event.age>lifetime||animals.has(id)||globalThis.worldContent?.speciesEnabled?.(type)===false)return
   if(animals.size>=limit)animals.delete(animals.keys().next().value)
-  const r={id,type,scale:scale(type),name:species[type],visitor:true,resident:true,color:0,born:event.time,x,y,z,a:heading,
+  const r={id,type,scale:globalThis.wildTraits?.size(id,type)??scale(type),name:species[type],visitor:true,resident:true,color:0,born:event.time,x,y,z,a:heading,
    cx:x,cy:y,cz:z,start:heading,motion:0,phase:0}
   planWalk(r,event.time+3)
   animals.set(id,r)
@@ -106,7 +106,7 @@ const spawnLife=(()=>{
  let preview,nextPreview=0,atlas
  function drawEgg(p,x,y,base,type=-1){
   if(type>=0&&!pending&&globalThis.instruments){
-   if(!atlas){atlas=new Image();atlas.src='./animals.webp?v=233'}
+   if(!atlas){atlas=new Image();atlas.src='./animals.webp?v=297'}
    if(s.time>=nextPreview||nextPreview-s.time>.13||preview?.type!==type){
     preview={type,...place(type,true,true)}
     nextPreview=s.time+.12

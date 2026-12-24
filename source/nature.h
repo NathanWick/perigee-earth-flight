@@ -23,9 +23,36 @@ bool suitable(int t,float x,float y){
  if(riverbank(t)&&r<9998)return r>=-.22f&&r<5.5f;
  return r>.12f&&land(x,y)>.16f;
 }
+// The first animal of a territory leads it. The same one leads at any size.
+U leader(int t,U id){return bonds::key(hash(id),t);}
+// Named grounds in a reserve are special: full herds, used to people. In the
+// open country around them, animals live as they do anywhere.
+bool special(int t,U id){return (all[t].area&&places[t].id==id)||(t==1&&id==45121)||(t==26&&id==9173);}
+// How common each kind is, as a multiple of its natural number. A game may
+// change it. It is never saved, so a game cannot alter a world.
+namespace rules {
+float everyone=1,counts[N];U revision=0; // Counts are kept less one.
+float count(int t){return everyone*(1+counts[t]);}
+}
+API(wildCount) void wildCount(int t,float factor){
+ factor=mx(0,mn(1000,factor));
+ if(t==-2){rules::everyone=1;for(auto &v:rules::counts)v=0;}
+ else if(t==-1)rules::everyone=factor;
+ else if(t>=0&&t<N)rules::counts[t]=factor-1;
+ rules::revision++;
+}
+API(wildCountOf) float wildCountOf(int t){return t>=0&&t<N?rules::count(t):0;}
 int groupSize(int t,U id){
  auto p=all[t];
  if(id==45121&&t==1)return 2; // A pair of elk visiting the green.
+ if(!special(t,id)&&!planet::id){
+  // Females and their young keep company. Where few males live with many
+  // females, a grown male without a herd walks alone or with one other.
+  if(p.sexes.males>0&&p.sexes.males<.45f&&p.few<p.many&&sexes::sexOf(leader(t,id),t)==sexes::Male&&
+     rand1(id+219)<.7f)return mn(p.many,1+int(rand1(id+31)*1.4f));
+  // Small groups are common and full ones are an event.
+  return p.few+int((p.many-p.few+1)*.9999f*rand1(id+471)*mx(.35f,rand1(id+735)));
+ }
  U span=p.hi-p.lo+1;
  // Keep schools and insect colonies intact. Most land territories hold
  // small families, with occasional large migrations in the open reserves.
@@ -194,7 +221,7 @@ API(clockBase) void clockBase(double start){
  bonds::clockStart=start;bonds::shift(by);social::shift(by);last+=by;
  float Agent::*moments[]={&Agent::stamp,&Agent::next,&Agent::until,&Agent::safe,&Agent::winded,&Agent::avoid,&Agent::detourUntil,
   &Agent::panic,&Agent::shock,&Agent::avoidUntil,&Agent::chargeUntil,&Agent::search,&Agent::shoreCheck,&Agent::retryAfter,
-  &Agent::progressAt,&Agent::attendUntil,&Agent::lived,&Agent::drinkAt,&Agent::eatAt,&Agent::glanceAt,&Agent::overUntil};
+  &Agent::progressAt,&Agent::attendUntil,&Agent::lived,&Agent::scentAt,&Agent::drinkAt,&Agent::eatAt,&Agent::glanceAt,&Agent::overUntil,&Agent::denUntil};
  for(auto &o:cache)if(o.id){
   for(auto field:moments)o.*field+=by;
   // Zero means never.
@@ -237,6 +264,7 @@ API(scout) void scout(int t,float time){
 constexpr Site greenElk={-11.1f,5.7f,45121},summitDeer={18,1558,9173};
 int colonySize(int t,Site p,bool primary){
  auto a=all[t];
+ if(!special(t,p.id)&&!planet::id)return groupSize(t,p.id);
  bool water=swims(t),air=flies(t);
  int n=groupSize(t,p.id);
  // A singleton wandering off a herd is common outside signature sites.
@@ -268,7 +296,7 @@ void target(U key,int t,float x,float y,float z,float size,float facing,double u
 // Outside local perception use the same route, group offsets, age and
 // identity, without scheduling another territory's AI or claiming a target.
 void colony(int t,Site p,bool primary,bool remote=false,bool stray=false){
- if(!zoo::enabled(t))return;
+ if(!zoo::enabled(t)||rules::count(t)<=0)return;
  float d2=sq(X-p.x)+sq(Y-p.y);
  remote=remote||d2>sq((bonds::wide()?176:114)+all[t].radius);
  if(remote&&!stray&&!wildlifeView::searched(p.x,p.y))return;
@@ -318,9 +346,11 @@ void colony(int t,Site p,bool primary,bool remote=false,bool stray=false){
   // A fast calendar changes age, walking a route never does.
   float birth=rand1((id+5)^populationSeed),life=succession::year*a.lifeYears;
   float age=succession::phase(regions::day+birth*life,life);
-  float juvenile=(i||n==1)?.38f:0;
-  bool young=age<juvenile;
-  float size=k*(i?.85f+.19f*rand1(id^populationSeed):.96f+.08f*rand1(id^populationSeed))*(young?.57f+.43f*sm(0,juvenile,age):1);
+  // A leader, and one that lives alone, has already left its mother.
+  if(!i)age=mix(n==1?.3f:.42f,1,age);
+  const U key=bonds::key(id,t);
+  bool young=age<sexes::infancy;
+  float size=sexes::sizeAt(key,t,age);
   float phase=now*(.78f+rand1(id+1)*.21f)+birth*TAU;
   float a0=rand1(p.id+401)*TAU;
   float spreadAngle=i*2.39996f+a0+(1-r.rest)*.28f*sin1(phase*.39f);
@@ -335,7 +365,6 @@ void colony(int t,Site p,bool primary,bool remote=false,bool stray=false){
   float x=r.center.x+radius*cos1(spreadAngle),y=r.center.y+radius*sin1(spreadAngle);
   float motion=1-r.rest;
   float facing=r.heading+.21f*sin1(phase*.8f);
-  U key=bonds::key(id,t);
   auto &memory=minds::find(key);
   bool arrival=memory.id!=key||T<memory.stamp||T-memory.stamp>3;
   // Test the last real position once per new footprint, even for a
@@ -492,10 +521,28 @@ void colony(int t,Site p,bool primary,bool remote=false,bool stray=false){
  }
  if(tracked)params[158]=live;
 }
+// How many 41 m cells of a habitat this species may settle, so that two of
+// its groups are typically `apart` metres from each other. share is the part
+// of the cells its habitat offers it. Reserves are richer than open country.
+constexpr float cellArea=41*41,plenty=6;
+bool settles(int t,U id,float share,bool reserve){
+ const float groups=cellArea/sq(all[t].apart)*(reserve?plenty:1)*rules::count(t);
+ return rand1(id^0x3d20f5u)*share<groups;
+}
+// More of one kind than nature has: they settle wherever they can stand.
+int newcomer(U id,float x,float y){
+ for(int t=0;t<N;t++)if(rules::counts[t]>0){
+  const float extra=cellArea/sq(all[t].apart)*rules::counts[t]*rules::everyone;
+  if(rand1(id^(0x51f3a7u+t*7919u))<extra&&zoo::enabled(t)&&suitable(t,x,y))return t;
+ }
+ return -1;
+}
 // Fall back to the underlying woodland, meadow and highland biomes.
 // Draw from local species by stable territory, never by camera position.
 // A large grazer group is interleaved with smaller species and lone hunters.
-int wildSpecies(int i,int j,float x,float y,U id,int kind){
+// With a hunter given, draws only from what it eats.
+int wildSpecies(int i,int j,float x,float y,U id,int kind,float &share,int hunter=-1){
+ share=1;
  constexpr int ridge[]={8,118,20,8,118,10,6,127,107,10,6,4};
  constexpr int wood[]={0,1,9,0,1,3,113,5,126,122,6,115};
  constexpr int meadow[]={0,7,0,1,9,6,10,3,11,21,6,84};
@@ -505,51 +552,138 @@ int wildSpecies(int i,int j,float x,float y,U id,int kind){
  // Open habitats in the American badger's range. Territories are denser
  // in the upper Midwest and absent on other continents at this latitude.
  float latitude=33.31f+y*.000008993216f,longitude=-111.7462f+x*(.000008993216f/.835711526f);
- if(!trees&&!kind&&latitude>28&&latitude<52&&longitude>-124&&longitude<-83){
+ if(hunter<0&&!trees&&!kind&&latitude>28&&latitude<52&&longitude>-124&&longitude<-83){
   bool prairie=latitude>39&&latitude<50&&longitude>-105&&longitude<-86;
-  if(hash(id+2261)%(prairie?19:71)==0)return 137;
+  if(hash(id+2261)%(prairie?19:71)==0){share=prairie?1/19.f:1/71.f;return 137;}
  }
- if(zoo::mythical&&hash(id+441)%89==0)return high?139:138;
+ // The mythical pack keeps the few it adds. They are rare as it is.
+ if(hunter<0&&zoo::mythical&&hash(id+441)%89==0){share=0;return high?139:138;}
  const int *pool=high?ridge:kind==2?floodplain:trees?wood:meadow;
+ if(hunter>=0){
+  for(int n=0;n<12;n++){const int q=pool[(id+n)%12];if(minds::food(hunter,q)&&!flies(q))return q;}
+  return -1;
+ }
  // One predictable grazing territory per 2x2 cells, jittered within it.
  U patch=seed(int(fl(i*.5f)),int(fl(j*.5f)));
  bool grazing=(i&1)==int(patch&1)&&(j&1)==int((patch>>1)&1);
- return pool[grazing?hash(id+55)%5:5+hash(id+65)%7];
+ const int t=pool[grazing?hash(id+55)%5:5+hash(id+65)%7];
+ share=0;
+ for(int n=0;n<12;n++)if(pool[n]==t)share+=n<5?.25f/5:.75f/7;
+ return t;
+}
+// Wild animals keep out of sight. Of a few spots in its cell, a wary group
+// picks the one with trees around it, and the hollow over the hilltop.
+Site shelter(int t,Site p,int i,int j){
+ if(all[t].wary<1.3f||swims(t)||flies(t)||riverbank(t))return p;
+ Site best=p;float most=-1e9f;
+ for(int n=0;n<4;n++){
+  const float x=n?(i+.12f+.76f*rand1(p.id+n*131))*41:p.x,y=n?(j+.12f+.76f*rand1(p.id+n*131+57))*41:p.y;
+  if(n&&(!suitable(t,x,y)||modified(fl(x),fl(y))))continue;
+  const float z=terrainZ(x,y);
+  float ring=0;for(int q=0;q<4;q++)ring+=terrainZ(x+(q==0?26:q==1?-26:0),y+(q==2?26:q==3?-26:0));
+  const float score=2.2f*forest(x,y)+mx(-1,mn(1,(ring*.25f-z)*.3f));
+  if(score>most){most=score;best.x=x;best.y=y;}
+ }
+ return best;
+}
+float roster[10]; // Species that share each reserve.
+float residents(int area){
+ if(!roster[0])for(int t=0;t<137;t++)if(t!=26&&all[t].home!=lives::lodge)roster[all[t].area]++;
+ return mx(1,roster[area]);
+}
+// Where a cell's own ground lies, before anyone settles it.
+Site lot(int i,int j){
+ const U id=seed(i,j)^0xa957e1u;
+ return {(i+.14f+.72f*rand1(id))*41,(j+.14f+.72f*rand1(id+3))*41,id};
+}
+bool openCountry(const Habitat &a,float x,float y){
+ if(sq(a.x)+sq(a.y)<sq(a.kind==9?174:88)||land(x,y)<.1f)return false;
+ const float bank=stream(a);
+ return !a.kind||(a.kind==9&&bank>5.5f)||(a.kind==2&&bank>12);
+}
+// The kind this ground would draw, and the share of such cells that draw it.
+int candidate(int i,int j,const Site &p,const Habitat &area,float &share,bool &reserve){
+ reserve=!openCountry(area,p.x,p.y);
+ if(!reserve)return wildSpecies(i,j,p.x,p.y,p.id,area.kind,share);
+ const bool ocean=land(p.x,p.y)<.1f;
+ const int which=ocean?9:area.kind;
+ share=1/residents(which);
+ constexpr int legacy=137;
+ for(int m=0;m<legacy;m++){
+  const int t=(p.id%legacy+m*37)%legacy;
+  if(t==26||all[t].area!=which||all[t].home==lives::lodge||(ocean&&!swims(t))||!suitable(t,p.x,p.y))continue;
+  return t;
+ }
+ return -1;
+}
+// Hunters live where there is something to hunt. Each pack has one family
+// of its prey a few cells away, on a side its seed picks.
+int quarry(int i,int j,const Site &p,const Habitat &here){
+ constexpr int gap=3,side[4][2]={{gap,0},{-gap,0},{0,gap},{0,-gap}};
+ for(int n=0;n<4;n++){
+  const int a=i+side[n][0],b=j+side[n][1];
+  const Site q=lot(a,b);
+  if((hash(q.id+77)&3)!=U(n^1))continue;
+  const Habitat area=habitat(q.x,q.y);
+  if(sq(area.x)+sq(area.y)<sq(area.kind==9?174:88)||land(q.x,q.y)<.1f)continue;
+  float share;bool reserve;const int t=candidate(a,b,q,area,share,reserve);
+  if(t<0||!minds::hunting(t)||flies(t)||swims(t)||!settles(t,q.id,share,reserve)||!suitable(t,q.x,q.y))continue;
+  int prey=-1;
+  if(openCountry(here,p.x,p.y))prey=wildSpecies(i,j,p.x,p.y,p.id,here.kind,share,t);
+  else for(int m=0;m<2*137&&prey<0;m++){
+   // Prey of this reserve first, then any that can stand here.
+   const int k=(p.id%137+m*37)%137;
+   if(k!=26&&(m>=137||all[k].area==here.kind)&&all[k].home!=lives::lodge&&minds::food(t,k)&&!flies(k)&&!swims(k)&&suitable(k,p.x,p.y))prey=k;
+  }
+  if(prey>=0&&rand1(p.id+913)<rules::count(prey)&&suitable(prey,p.x,p.y))return prey;
+ }
+ return -1;
 }
 // Pure territory lookup shared by rendering and the rangers. Looking up
 // tracks never materializes a herd, starts an AI tick or changes its pose.
 int localSpecies(int i,int j,float cx,float cy,float limit,Site &site){
-  U id=seed(i,j)^0xa957e1u;
-  float x=(i+.14f+.72f*rand1(id))*41,y=(j+.14f+.72f*rand1(id+3))*41;
+  site=lot(i,j);
+  U id=site.id;const float x=site.x,y=site.y;
   if(sq(cx-x)+sq(cy-y)>limit||modified(fl(x),fl(y)))return -1;
-  site={x,y,id};
   if(planet::id){
    id=hash(id^planet::id);
    if(id%4||waterDepth(x,y)>.1f)return -1;
    site.id=id;return id&4?3:6;
   }
+  const int added=newcomer(id,x,y);
+  if(added>=0){site=shelter(added,site,i,j);return added;}
   Habitat area=habitat(x,y);
   if(sq(area.x)+sq(area.y)<sq(area.kind==9?174:88))return -1;
   bool ocean=land(x,y)<.1f;
-  float bank=stream(area);
-  if(!ocean&&(!area.kind||(area.kind==9&&bank>5.5f)||(area.kind==2&&bank>12))){
-   int t=wildSpecies(i,j,x,y,id,area.kind);
-   return suitable(t,x,y)?t:-1;
-  }
-  int which=ocean?9:area.kind;
   // Keep pre-expansion territory keys stable for old journals and saves.
-  if(!ocean&&hash(id+571)%31==0){
-   int extra=which==5?137:which==6?138:which==1?139:-1;
-   if(zoo::enabled(extra)&&suitable(extra,x,y))return extra;
+  if(!ocean&&!openCountry(area,x,y)&&hash(id+571)%31==0){
+   int extra=area.kind==5?137:area.kind==6?138:area.kind==1?139:-1;
+   if(zoo::enabled(extra)&&suitable(extra,x,y))return rand1(id+913)<rules::count(extra)?extra:-1;
   }
-  constexpr int legacy=137;
-  for(int m=0;m<legacy;m++){
-   int t=(id%legacy+m*37)%legacy;
-   if(t==26||all[t].area!=which||all[t].home==lives::lodge||!suitable(t,x,y))continue;
-   if(ocean&&!swims(t))continue;
-   return t;
-  }
-  return -1;
+  float share;bool reserve;
+  int t=candidate(i,j,site,area,share,reserve);
+  if(t<0||!settles(t,id,share,reserve)||!suitable(t,x,y))t=ocean?-1:quarry(i,j,site,area);
+  if(t>=0)site=shelter(t,site,i,j);
+  return t;
+}
+// Pure lookup of the nearest home of something this hunter eats.
+bool minds::preyGround(int t,double x,double y,float range,double &u,double &v){
+ float best=sq(range);bool found=false;
+ auto offer=[&](int q,const Site &p){
+  const float d=sq(float(p.x-x))+sq(float(p.y-y));
+  if(d>=best||!food(t,q)||swims(q)!=swims(t)||flies(q))return;
+  best=d;u=p.x;v=p.y;found=true;
+ };
+ const int a=int(fl(x/41)),b=int(fl(y/41)),span=int(range/41)+1;
+ for(int i=a-span;i<=a+span;i++)for(int j=b-span;j<=b+span;j++){
+  Site p;const int q=localSpecies(i,j,x,y,1e9f,p);
+  if(q>=0)offer(q,p);
+ }
+ if(!planet::id)for(int q=0;q<N;q++)if(zoo::enabled(q))offer(q,places[q]);
+ return found;
+}
+API(preyNear) int preyNear(int t,double x,double y){
+ double u,v;return t>=0&&t<N&&minds::preyGround(t,x,y,minds::trackRange,u,v);
 }
 // On unusually large journals request only keys the active cells can
 // generate. Include both global sites, all named reserves, and the ranger
@@ -630,13 +764,13 @@ void draw(){
  for(int i=a-reach;i<=a+reach;i++)for(int j=c-reach;j<=c+reach;j++){
   if(!wildlifeView::searched((i+.5f)*41,(j+.5f)*41,22))continue;
   // Cache immutable territory selection between edits, never its pose.
-  struct Cell{int i,j,t;U rev,world;bool mythical;Site site;};
+  struct Cell{int i,j,t;U rev,world,rules;bool mythical;Site site;};
   static Cell map[128][128];
   auto &cell=map[i&127][j&127];
-  if(cell.rev!=revision||cell.i!=i||cell.j!=j||cell.world!=planet::id||cell.mythical!=zoo::mythical){
+  if(cell.rev!=revision||cell.i!=i||cell.j!=j||cell.world!=planet::id||cell.rules!=rules::revision||cell.mythical!=zoo::mythical){
    Site site={};
    int t=localSpecies(i,j,X,Y,1e9f,site);
-   cell={i,j,t,revision,planet::id,zoo::mythical,site};
+   cell={i,j,t,revision,planet::id,rules::revision,zoo::mythical,site};
   }
   if(cell.t<0)continue;
   bool remote=sq(X-cell.site.x)+sq(Y-cell.site.y)>sq(local);

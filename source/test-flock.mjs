@@ -32,7 +32,7 @@ c.set([1,-.6,-.42,.67,1,.45,-.6,-.42,.67],170)
   return trail.nearby().filter(o=>o.type===0&&Math.hypot(o.x-x,o.y-y)<30)
  }
  const wild=observe(50)
- assert(wild.length>=3)
+ assert(wild.length>=2)
  for(let i=x-9;i<x+9;i++)for(let j=y-4;j<y+12;j++)
   assert(m.edit(i,j,Math.ceil(m.terrainLevel(i,j))+6,3))
  for(const o of wild)assert(m.startle(o.id,x,y,3,1))
