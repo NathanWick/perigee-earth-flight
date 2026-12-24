@@ -9,9 +9,14 @@ namespace beasts {
 struct ZebraBand {float at,wide;};
 // A paint in two colours. band(Spot) must rise from the first ring to the last.
 // hide, shell and hose pass it on to the stitch() below.
-template<class Band,class Dark,class Light> struct ZebraSkin {Band band;Dark dark;Light light;};
+template<class Band,class Dark,class Light> struct ZebraSkin;
+template<class Band,class Dark,class Light> void zebraSew(const ZebraSkin<Band,Dark,Light> &skin,bool capA=true,bool capB=true,bool ghostA=false,bool ghostB=false);
+template<class Band,class Dark,class Light> struct ZebraSkin {
+ Band band;Dark dark;Light light;
+ operator Dye()const{return {this,[](const void *o,bool a,bool b,bool c,bool d){zebraSew(*(const ZebraSkin*)o,a,b,c,d);}};}
+};
 template<class Band,class Dark,class Light> ZebraSkin<Band,Dark,Light> zebraSkin(Band band,Dark dark,Light light){return {band,dark,light};}
-template<class Band,class Dark,class Light> void stitch(ZebraSkin<Band,Dark,Light> skin,bool capA=true,bool capB=true,bool ghostA=false,bool ghostB=false){
+template<class Band,class Dark,class Light> void zebraSew(const ZebraSkin<Band,Dark,Light> &skin,bool capA,bool capB,bool ghostA,bool ghostB){
  const int N=sleeve.n,S=sleeve.sides;if(N<2)return;
  static V normal[ringsMost][sidesMost];static float lo[ringsMost][sidesMost],hi[ringsMost][sidesMost];
  auto centre=[&](int r){V c={};for(int i=0;i<S;i++)c=c+sleeve.p[r][i];return c*(1.f/S);};

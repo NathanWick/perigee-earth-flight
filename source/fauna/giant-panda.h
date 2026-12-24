@@ -51,7 +51,7 @@ void giantPandaPatch(const Beast &b,const GiantPandaSkin &g,float x,float a,floa
 // Plush on the skin drawn last: short flat tufts, one to a place, with nearly
 // the light of the skin itself. flow -1 lays them towards the first ring. A
 // colour below zero leaves one out.
-template<class Paint> void giantPandaPlush(const Beast &b,int from,int to,int flow,float len,float wide,float lift,Paint paint){
+ONE_COPY void giantPandaPlush(const Beast &b,int from,int to,int flow,float len,float wide,float lift,Dye paint){
  const int S=sleeve.sides,N=sleeve.n;const float k=b.k;
  for(int q=int(mx(from,1));q<=to&&q<N-1;q++){
   V c={};for(int i=0;i<S;i++)c=c+sleeve.p[q][i];

@@ -41,7 +41,8 @@ void redFoxEyes(const Beast &b,float x,float turn,float r,V iris,V rim){
    if(i)for(int e=0;e<4;e++){soft(prev[e],prev[e+1],cur[e]);soft(prev[e+1],cur[e+1],cur[e]);}
    for(int e=0;e<5;e++)prev[e]=cur[e];
   }
-  if(open>.35f){dot3(.28f,.30f,.25f,.20f,.07f,rgb(0xffffff),7);if(b.close)dot3(-.30f,-.40f,.10f,.10f,.06f,rgb(0xdfe9f4),5);}
+  const float seen=open>.35f?1.f:.001f; // A closed eye keeps its glint at no size.
+  dot3(.28f,.30f,.25f*seen,.20f*seen,.07f*seen,rgb(0xffffff),7);if(b.close)dot3(-.30f,-.40f,.10f*seen,.10f*seen,.06f*seen,rgb(0xdfe9f4),5);
  }
 }
 void draw3(const Call &a){

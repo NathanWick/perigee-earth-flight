@@ -6,7 +6,7 @@ namespace beasts {
 // Dense fur in one soft layer, on the skin that was drawn last. A tuft has the
 // light and colour of the skin at its root, so a white coat shows it only by a
 // little shade at the tip. The numbers mean the same as in brownBearFur.
-template<class Paint> void polarBearFur(const Beast &b,int from,int to,int flow,float len,float wide,float lift,float sag,Paint paint,bool thick=false){
+ONE_COPY void polarBearFur(const Beast &b,int from,int to,int flow,float len,float wide,float lift,float sag,Dye paint,bool thick=false){
  const int S=sleeve.sides,N=sleeve.n;const float k=b.k;
  for(int r=int(mx(from,1));r<=to&&r<N-1;r++)for(int o=0;o<S*(thick?2:1);o++){
   const int i=thick?o/2:o,h=(i+S-1)%S;const bool half=thick?(o+r)&1:r&1;

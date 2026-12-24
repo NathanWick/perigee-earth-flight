@@ -7,7 +7,7 @@ namespace beasts {
 // len and wide are in rig units. lift is how far the points stand off, sag how
 // far they hang. A colour below zero leaves a tuft
 // out. thick puts a smaller tuft between every two.
-template<class Paint> void brownBearFur(const Beast &b,int from,int to,int flow,float len,float wide,float lift,float sag,Paint paint,bool thick=false){
+ONE_COPY void brownBearFur(const Beast &b,int from,int to,int flow,float len,float wide,float lift,float sag,Dye paint,bool thick=false){
  const int S=sleeve.sides,N=sleeve.n;const float k=b.k;
  for(int r=int(mx(from,1));r<=to&&r<N-1;r++){
   V c={};for(int i=0;i<S;i++)c=c+sleeve.p[r][i];

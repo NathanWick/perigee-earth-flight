@@ -27,7 +27,7 @@ struct GreyWolfSkin {
 GreyWolfSkin greyWolfSkin;
 // One pointed tuft, lying on the skin from ring r. way is +1 along the rings
 // or -1 against them, turn leans it round the body. The tip stands off by lift.
-template<class Paint> void greyWolfTuft(float r,float i,float way,float len,float w,float lift,float turn,float shade,Paint paint){
+ONE_COPY void greyWolfTuft(float r,float i,float way,float len,float w,float lift,float turn,float shade,Dye paint){
  const GreyWolfSkin &s=greyWolfSkin;const float k=s.k;
  const float r0=mx(0,mn(s.n-1.01f,r));V d=s.at(r0+.5f,i)-s.at(r0-.5f,i);
  // Never far past the rings that are close together inside a bent joint.

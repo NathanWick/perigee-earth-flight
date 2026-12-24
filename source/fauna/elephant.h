@@ -9,7 +9,7 @@ float elephantSkin(const Spot &s){
 }
 // Short dark creases on the skin that was drawn last, between ring `from` and
 // `to`. round is how many of them run around the body, the rest run along it.
-template<class Paint> void elephantCreases(const Beast &b,int from,int to,int count,float wide,float round,Paint paint,U seed){
+ONE_COPY void elephantCreases(const Beast &b,int from,int to,int count,float wide,float round,Dye paint,U seed){
  const int S=sleeve.sides,span=to-from;if(!b.close||span<4)return;
  for(int n=0;n<count;n++){
   const U o=seed*977+n*31;

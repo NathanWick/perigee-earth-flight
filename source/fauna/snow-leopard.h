@@ -34,7 +34,7 @@ void snowleopardMark(float r,float i,float size,float tall,float hollow,V ink,V 
 // The tail: thick to its round end, ringed with dark bands that stay open
 // below. It hangs in a long curve with the tip turned up, streams out behind in
 // a run and lies round the body at rest.
-template<class Paint> void snowleopardTail(const Beast &b,float len,float r0,float r1,int bands,Paint paint){
+ONE_COPY void snowleopardTail(const Beast &b,float len,float r0,float r1,int bands,Dye paint){
  const Station &s=b.plan.body[1];const float k=b.k;const Move &m=b.move;
  const int each=b.close?3:2,n=bands*each+1;V c[40];float r[40];
  const float time=T*.95f+TAU*b.idle.seed,run=m.gallop;

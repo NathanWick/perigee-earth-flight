@@ -25,7 +25,7 @@ void tabbycatPaw(const Beast &b,const Leg &l,V fur,float size=1){
 }
 // The round haunch: a shallow swelling that rises out of the flank and runs
 // down to the knee in the coat of the trunk. It leans a little with the step.
-template<class Coat> void tabbycatHaunch(const Beast &b,Coat coat){
+ONE_COPY void tabbycatHaunch(const Beast &b,Dye coat){
  if(b.far)return;
  const Leg &l=b.plan.hind;const int rings=b.close?7:5,sides=b.close?14:8;
  // From the hip joint: up, ahead, half length, and how far out it reaches.
@@ -45,7 +45,7 @@ template<class Coat> void tabbycatHaunch(const Beast &b,Coat coat){
 // A cat's tail. It leaves the back in one line, hangs in a shallow S as the cat
 // walks, stands up with a hooked tip when it stops to look, streams behind in
 // a gallop and lies round the body at rest.
-template<class Paint> void tabbycatTail(const Beast &b,float len,float r0,float r1,float raised,Paint paint){
+ONE_COPY void tabbycatTail(const Beast &b,float len,float r0,float r1,float raised,Dye paint){
  const Station &s=b.plan.body[2];const float k=b.k;
  constexpr int most=14;V c[most];float r[most];
  const int n=b.close?most:b.near?10:6;const Move &m=b.move;

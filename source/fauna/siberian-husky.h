@@ -30,7 +30,7 @@ void huskySkin(const Beast &b){
 }
 // Rows of tufts from u0 to u1 along the skin. mid is where round the body they
 // are centred (.25 is the top) and arc how much of the way round they reach.
-template<class Paint> void huskyTufts(float u0,float u1,int rows,int round,float mid,float arc,float way,float len,float w,float lift,Paint paint,int salt=0,float tuck=0){
+ONE_COPY void huskyTufts(float u0,float u1,int rows,int round,float mid,float arc,float way,float len,float w,float lift,Dye paint,int salt=0,float tuck=0){
  const float last=greyWolfSkin.n-1.f;
  for(int j=0;j<rows;j++)for(int i=0;i<round;i++){
   const float e=rand1(salt+j*31+i*7+5),v=rand1(salt+j*17+i*13+3);
@@ -92,7 +92,7 @@ void huskyJaw(const Beast &b,const HuskyHead &h,float gape){
  hose(p,r,n,[&](const Spot &s){return mix(rgb(0xd9737c),rgb(0xc05863),edge(.55f,.95f,s.top)*edge(.6f,.1f,ab(s.side)));},b.close?7:5,.22f);
  origin=o;axisX=x;axisZ=z;
 }
-template<class Paint> void huskyHead(const Beast &b,HuskyHead h,float gape,Paint paint){
+ONE_COPY void huskyHead(const Beast &b,HuskyHead h,float gape,Dye paint){
  // Without a jaw of its own the muzzle reaches down to the chin.
  if(!b.near)for(int i=4;i<8;i++)h.skull[i].down+=h.jawDeep*(i<7?.75f:.3f);
  shell(b,h.skull,8,paint,h.rings,h.sides);

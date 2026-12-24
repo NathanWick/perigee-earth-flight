@@ -8,6 +8,9 @@ import {readFileSync as read,writeFileSync} from 'node:fs'
 const roster=Function(read('public/wild.js','utf8')+';return species')()
 const m=new WebAssembly.Instance(new WebAssembly.Module(read('public/earth3d.wasm'))).exports
 m.prepare();m.bake();m.mythicalEnabled(1)
+// The body decides whether it fits on a table. Antlers and a mane may hang over
+// the edge, so measure a female.
+m.poseSex(0,1)
 const c=new Float32Array(m.memory.buffer,m.config(),256)
 const p=new Float32Array(m.memory.buffer,m.petBuffer(),16)
 // Look north from 8 m, so view depth is y + 8 and the eye is 1.3 m up.

@@ -110,7 +110,7 @@ struct Fish {
  }
  template<class Paint> void skin(Paint paint,int rings=30,int sides=16)const{skin(paint,rings,sides,[](float){return 0.f;},false);}
  // A thin curved blade. span and chord are its rows out and round, close by.
- template<class Paint> void fin(const FishFin &q,int j,Paint paint,int span=8,int chord=10)const{
+ ONE_COPY void fin(const FishFin &q,int j,Dye paint,int span=8,int chord=10)const{
   if(!b.close){span=b.near?mx(4,span*2/3):b.far?mx(2,span/3):mx(3,span/2);chord=b.near?8:b.far?4:6;}
   auto way=[&](V a,V m,V c,float v){V p=mix(mix(a,m,v),mix(m,c,v),v);p.y*=j;return p;};
   open(chord);

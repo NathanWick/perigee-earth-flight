@@ -41,10 +41,10 @@ function same(old,chip,where){
  assert.equal(lost,0,where+': triangles are missing')
  assert(tone<=old.length/12*.001,where+': colours differ '+tone)
 }
-const usual=(pass,where,least)=>{
+const usual=(pass,where,least,share=.6)=>{
  drawn(pass,false);const old=drawn(pass,false),chip=drawn(pass,true)
  assert.equal(old.handed,0,'nothing is handed over in the usual version')
- assert(chip.handed>least&&chip.own<old.own*.6,where+': too little is handed over '+[old.own,chip.own,chip.handed])
+ assert(chip.handed>least&&chip.own<old.own*share,where+': too little is handed over '+[old.own,chip.own,chip.handed])
  same(old.v,chip.v,where)
  // Every part is in one of the lists the card draws from.
  const n=m.bodyChipSort(),rows=[...new Int32Array(m.memory.buffer,m.bodyChipDraws(),5*n)]
@@ -53,7 +53,9 @@ const usual=(pass,where,least)=>{
 }
 // A meadow full of grazers.
 for(let i=0;i<60;i++){stand(-3600,45+i/30);m.prepareFrame(1280,720,2,0);m.visualPass(0);m.visualPass(1);m.finishFrame()}
-usual(1,'herd',20000)
+// The animals on the shared body (source/fauna.h) have one skin of their own,
+// so the card gets only their eyes, noses and horns.
+usual(1,'herd',2000,1)
 // Pick out animals all over the view. Both versions must find the same ones.
 function picks(chip){
  m.bodyChip(+chip);m.prepareFrame(1280,720,2,0);for(let i=0;i<10;i++)m.visualPass(i);m.finishFrame()

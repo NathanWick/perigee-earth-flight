@@ -106,6 +106,32 @@ struct Spot {
 // One cross-section of a body at rest. up and down are the heights above and
 // below the centre line, so a belly can sag while the back stays straight.
 struct Station {float x,z,w,up,down;};
+// Any function that paints, called through one address. So every animal shares
+// one copy of the code that builds its skin, and the engine stays small.
+#define ONE_COPY __attribute__((noinline))
+// sew is for a coat that lays its own faces, as the zebra's sharp stripes do.
+struct Dye {
+ const void *own;V (*call)(const void*,const Spot&);
+ void (*sew)(const void*,bool,bool,bool,bool)=nullptr;
+ Dye(const void *o,void (*w)(const void*,bool,bool,bool,bool)):own(o),call(nullptr),sew(w){}
+ template<class F,class=decltype((*(F*)0)(Spot{}))> Dye(const F &f):own(&f),call([](const void *o,const Spot &s)->V{return (*(F*)o)(s);}){}
+ Dye(const Dye&)=default;
+ V operator()(const Spot &s)const{return call(own,s);}
+};
+// The same for a leg, and for its foot.
+struct Leg;
+struct LegDye {
+ const void *own;V (*call)(const void*,const Spot&,int,int);
+ template<class F> LegDye(const F &f):own(&f),call([](const void *o,const Spot &s,int i,int j)->V{return (*(F*)o)(s,i,j);}){}
+ LegDye(const LegDye&)=default;
+ V operator()(const Spot &s,int i,int j)const{return call(own,s,i,j);}
+};
+struct Boot {
+ const void *own;void (*call)(const void*,int,int,const Leg&);
+ template<class F> Boot(const F &f):own(&f),call([](const void *o,int i,int j,const Leg &l){(*(F*)o)(i,j,l);}){}
+ Boot(const Boot&)=default;
+ void operator()(int i,int j,const Leg &l)const{call(own,i,j,l);}
+};
 constexpr int ringsMost=72,sidesMost=25;
 struct Sleeve {
  V p[ringsMost][sidesMost];Spot at[ringsMost][sidesMost];int n=0,sides=12;
@@ -116,12 +142,17 @@ struct Sleeve {
 Sleeve sleeve;
 // Rows of a smooth surface. Give it posed rings, then stitch() closes both
 // ends, works out the normals from the finished shape, and draws it.
-void open(int sides){sleeve.n=0;sleeve.sides=int(mn(sidesMost-1,mx(4,sides)));}
-void ring(V c,V side,V top,float w,float up,float down,Spot rest,float flat=0){
+void open(int sides){
+ // A herd of hundreds has to fit in one picture.
+ if(crowdLOD)sides=int(mn(sides,crowdLOD>1?4:6));
+ sleeve.n=0;sleeve.sides=int(mn(sidesMost-1,mx(4,sides)));}
+ONE_COPY void ring(V c,V side,V top,float w,float up,float down,Spot rest,float flat=0){
  if(sleeve.n>=ringsMost)return;
  sleeve.share[sleeve.n]=0;
+ static float round[2][sidesMost];static int cut=0;
+ if(cut!=sleeve.sides){cut=sleeve.sides;for(int i=0;i<=cut;i++){const float a=TAU*(i%cut)/cut;round[0][i]=cos1(a);round[1][i]=sin1(a);}}
  for(int i=0;i<=sleeve.sides;i++){
-  const float a=TAU*(i%sleeve.sides)/sleeve.sides;float s=cos1(a),t=sin1(a);
+  const float s=round[0][i],t=round[1][i];
   // Flat sides and a square back: the section turns from round to boxy.
   const float box=flat?1/mx(.62f,root(root(sq(sq(s))+sq(sq(t))))):1,g=mix(1,box,flat);
   const float h=t>0?up:down;
@@ -135,7 +166,8 @@ void ring(V c,V side,V top,float w,float up,float down,Spot rest,float flat=0){
 float edge(float a,float b,float v){return sm(a,b,v);}
 // A skin in two parts keeps one light over the join: with ghostA or ghostB the
 // first or last ring only shapes the normals and isn't drawn.
-template<class Paint> void stitch(Paint paint,bool capA=true,bool capB=true,bool ghostA=false,bool ghostB=false){
+ONE_COPY void stitch(Dye paint,bool capA=true,bool capB=true,bool ghostA=false,bool ghostB=false){
+ if(paint.sew){paint.sew(paint.own,capA,capB,ghostA,ghostB);return;}
  const int N=sleeve.n,S=sleeve.sides;if(N<2)return;
  auto centre=[&](int r){V c={};for(int i=0;i<S;i++)c=c+sleeve.p[r][i];return c*(1.f/S);};
  static Corner row[2][sidesMost];
@@ -170,7 +202,7 @@ template<class Paint> void stitch(Paint paint,bool capA=true,bool capB=true,bool
  }
 }
 // Smooth values between a few given ones.
-float curve(const float *v,const float *at,int n,float t){
+ONE_COPY float curve(const float *v,const float *at,int n,float t){
  int i=0;while(i<n-2&&t>at[i+1])i++;
  const float d=mx(1e-5f,at[i+1]-at[i]),u=sat((t-at[i])/d);
  auto slope=[&](int j){
@@ -213,11 +245,17 @@ struct Call {int t;float x,y,z,heading,k,phase,d;U id;sexes::Traits self;bool sw
 struct Beast {
  int t;const Plan &plan;sexes::Traits self;Move move;anatomy::Expression idle;
  float k,lod,z;          // Scale, distance for detail, height of the ground.
- bool close,near,far;    // Under 8 m, under 18 m, beyond 34 m.
+ bool close,near,far;    // Under 8 m, under 12 m, beyond 28 m or in the thick of a herd.
  float drop=0,dip=0,arch=0,pitch=0,bob=0,brace=0,bend=0,yaw=0,rest=0,ride=1;
  V joint={},look={};     // Skull joint, and where the head points.
  float headAngle=0,headYaw=0,eat=0; // eat is how far it is into a meal or a drink.
  int legSides=9;
+ // How finely it is drawn. The fuller the picture, the sooner it gets simpler,
+ // so a herd at arm's length leaves room for whatever is behind it.
+ void detail(){
+  const int used=count-dynamicBase;
+  close=lod<(used<200000?8:3)&&used<330000&&!crowdLOD&&params[144]!=2;near=lod<12&&used<430000&&!crowdLOD;far=lod>28||crowdLOD>1;
+ }
 };
 // The trunk moves as one spring: it rides up and down, rocks, sways, and
 // folds in the middle. Hips and shoulders hang on the same rule.
@@ -235,11 +273,11 @@ V bendAt(V a,V c,float l1,float l2,V toward){
  V out=toward-f*dot(toward,f);out=norm(out);
  return a+f*p+out*root(mx(0,l1*l1-p*p));
 }
-Beast begin(int t,const Plan &plan,const sexes::Traits &self,float x,float y,float z,float k,float phase,float d,U id){
+ONE_COPY Beast begin(int t,const Plan &plan,const sexes::Traits &self,float x,float y,float z,float k,float phase,float d,U id){
  const U who=encounter::identity(id);
  const float hip=mx(plan.hind.z,plan.fore.z);
  Beast b{t,plan,self,moving(who,x,y,k,phase,hip,plan.way),anatomy::Expression(id,t),k,d/bonds::detail(),z};
- b.close=b.lod<8&&!crowdLOD&&params[144]!=2;b.near=b.lod<15&&!crowdLOD;b.far=b.lod>34||crowdLOD>1;
+ b.detail();
  b.legSides=b.close?9:b.near?6:b.far?4:5;
  b.rest=resting;b.ride=bonds::ridden()?.45f:1;
  b.brace=catchStep(who,x,y,z,k,d);
@@ -261,13 +299,13 @@ Beast loose(const Call &a,float tall=.25f){
  static constexpr Station none[]={{0,0,.1f,.1f,.1f},{.1f,0,.1f,.1f,.1f}};
  static constexpr Plan bare={none,2,2,{-.1f,0,.1f,.05f,.05f,.02f,0,{.01f,.01f,.01f,.01f,.01f}},{.1f,0,.1f,.05f,.05f,.02f,0,{.01f,.01f,.01f,.01f,.01f}}};
  Beast b{a.t,bare,a.self,moving(encounter::identity(a.id),a.x,a.y,a.k,a.phase,tall,Way::Scurry),anatomy::Expression(a.id,a.t),a.k,a.d/bonds::detail(),a.z};
- b.close=b.lod<8&&!crowdLOD&&params[144]!=2;b.near=b.lod<15&&!crowdLOD;b.far=b.lod>34||crowdLOD>1;
+ b.detail();
  b.rest=resting;b.eat=bonds::active?sat(bonds::active[11]):feeding;b.joint=origin;
  return b;
 }
 // Trunk and neck in one skin. The neck turns along its whole length, so the
 // head can graze, drink, look round and nod. paint(Spot) gives the colour.
-template<class Paint> void hide(Beast &b,float x,float y,float heading,U id,Paint paint){
+ONE_COPY void hide(Beast &b,float x,float y,float heading,U id,Dye paint){
  const Plan &q=b.plan;const Station *s=q.body;const int n=q.all,w=q.torso-1,links=n-1-w;const Move &m=b.move;
  float at[24],X[24],Z[24],W[24],Up[24],Dn[24];V c[24],top[24];
  for(int i=0;i<n;i++){
@@ -317,27 +355,30 @@ template<class Paint> void hide(Beast &b,float x,float y,float heading,U id,Pain
   const float bite=encounter::drinking?0:.030f*sin1(5.1f*T+TAU*b.idle.seed);
   down=mix(still,lo+bite,eat);face=mix(face,muzzle+1.4f*bite,eat);
  }
- if(foldBody>0){down+=foldBody*.55f;face-=.25f*foldBody;}
+ if(foldBody>0)face+=.45f*foldBody; // Fallen, the neck lies as it was carried and the chin tucks in.
  else if(b.rest>0)down+=.10f*b.rest;
  chain(down,face,c,spare);
  b.bend=down;b.headAngle=face;b.headYaw=b.yaw;b.joint=c[n-1];
  if(!links){b.headAngle=q.headDown;}
- const int rings=b.close?30:b.near?20:b.far?8:12,sides=b.close?18:b.near?12:b.far?6:8;
+ const int rings=b.close?30:b.near?20:b.far?(crowdLOD>1?5:8):12,sides=b.close?18:b.near?12:b.far?6:8;
  float CX[24],CY[24],CZ[24];
  for(int i=0;i<n;i++){V o=c[i]-origin;const float e=1/dot(axisZ,axisZ);CX[i]=dot(o,axisX)*e;CY[i]=dot(o,axisY)*e;CZ[i]=dot(o,axisZ)*e;}
  open(sides);const float full=at[n-1];
  auto mid=[&](float t){return pos(curve(CX,at,n,t),curve(CY,at,n,t),curve(CZ,at,n,t));};
+ V line[3];
  for(int i=0;i<=rings;i++){
   // More rings where the neck bends and where the rump closes.
-  const float t=full*i/rings,e=full*.012f;
-  V along=norm(mid(mn(full,t+e))-mid(mx(0,t-e)));
+  const float t=full*i/rings;
+  if(!i){line[1]=mid(0);line[2]=mid(full/rings);line[0]=line[1]*2-line[2];}
+  else{line[0]=line[1];line[1]=line[2];line[2]=i<rings?mid(full*(i+1)/rings):line[1]*2-line[0];}
+  V along=norm(line[2]-line[0]);
   V side=norm(axisY-along*dot(axisY,along));V up=cross(along,side);
   const float size=b.k;
   float wide=curve(W,at,n,t),high=curve(Up,at,n,t),low=curve(Dn,at,n,t);
   // Lying on its belly it is a little wider and lower.
   const float lie=b.rest*sm(at[w],at[w]*.8f,t);wide*=1+.10f*lie;
   Spot r={t/full,curve(X,at,n,t),0,curve(Z,at,n,t),0,0};
-  ring(mid(t),side*size,up*size,mx(.002f,wide),mx(.002f,high),mx(.002f,low),r,q.flat*sm(full,at[w],t));
+  ring(line[1],side*size,up*size,mx(.002f,wide),mx(.002f,high),mx(.002f,low),r,q.flat*sm(full,at[w],t));
  }
  stitch(paint);
  // The collar sits half way along the neck.
@@ -363,7 +404,7 @@ struct Head {
 };
 // A closed skin through stations along x, in whatever axes are current. Skulls,
 // muzzles, shells, fish and anything else with one long axis.
-template<class Paint> void shell(const Beast &b,const Station *s,int n,Paint paint,int rings=12,int sides=14,float flat=0){
+ONE_COPY void shell(const Beast &b,const Station *s,int n,Dye paint,int rings=12,int sides=14,float flat=0){
  float at[24],X[24],Z[24],W[24],Up[24],Dn[24];
  for(int i=0;i<n;i++){at[i]=i?at[i-1]+root(sq(s[i].x-s[i-1].x)+sq(s[i].z-s[i-1].z)):0;X[i]=s[i].x;Z[i]=s[i].z;W[i]=s[i].w;Up[i]=s[i].up;Dn[i]=s[i].down;}
  if(!b.close){rings=b.near?rings*2/3:b.far?4:rings/2;sides=b.near?sides*2/3:b.far?5:sides/2;}
@@ -377,7 +418,7 @@ template<class Paint> void shell(const Beast &b,const Station *s,int n,Paint pai
 // A skin along any posed line: tails, trunks, tentacles, snakes, horns. r is
 // the half width at each point, in rig units. paint sees u along it, and side
 // and top around it. x is the length so far.
-template<class Paint> void hose(const V *p,const float *r,int n,Paint paint,int sides=8,float deep=1,V up=V{0,0,0}){
+ONE_COPY void hose(const V *p,const float *r,int n,Dye paint,int sides=8,float deep=1,V up=V{0,0,0}){
  if(crowdLOD)sides=4;
  V ref=dot(up,up)>0?up:axisZ;
  open(sides);const float k=root(dot(axisZ,axisZ));float far=0,full=1e-6f;
@@ -393,8 +434,8 @@ template<class Paint> void hose(const V *p,const float *r,int n,Paint paint,int 
  stitch(paint);
 }
 // One lock of a mane, beard or brush: a curved, flattened, pointed tuft.
-void lock(V root0,V dir,V fall,float len,float r,V col,int steps=4){
- const float k=root(dot(axisZ,axisZ));steps=int(mn(7,steps));
+ONE_COPY void lock(V root0,V dir,V fall,float len,float r,V col,int steps=4){
+ const float k=root(dot(axisZ,axisZ));steps=int(mn(crowdLOD?2:7,steps));
  V p=root0,d=norm(dir),g=norm(fall),c[8];float w[8];c[0]=p;w[0]=r*.8f;
  for(int i=0;i<steps;i++){
   const float v=float(i+1)/steps;
@@ -403,7 +444,7 @@ void lock(V root0,V dir,V fall,float len,float r,V col,int steps=4){
  hose(c,w,steps+1,[&](const Spot &s){return col*(1.04f-.16f*s.u);},6,.45f,cross(d,g)*k);
 }
 // The place on the trunk's skin next to a place on a leg at rest.
-Spot onTrunk(const Beast &b,const Spot &s){
+ONE_COPY Spot onTrunk(const Beast &b,const Spot &s){
  const Station *q=b.plan.body;int i=0;while(i<b.plan.torso-2&&s.x>q[i+1].x)i++;
  const float u=sat((s.x-q[i].x)/mx(1e-4f,q[i+1].x-q[i].x));
  const float z=mix(q[i].z,q[i+1].z,u),h=s.z>z?mix(q[i].up,q[i+1].up,u):mix(q[i].down,q[i+1].down,u);
@@ -416,7 +457,7 @@ Spot onTrunk(const Beast &b,const Spot &s){
 }
 // Muscle under one skin: what stands out of the trunk near the top of a leg is
 // pressed back onto the trunk's surface, and rises from it further down.
-V flush(const Beast &b,const Leg &l,V hip,V p,float keep,V &normal){
+ONE_COPY V flush(const Beast &b,const Leg &l,V hip,V p,float keep,V &normal){
  normal=axisY*(dot(p-hip,axisY)<0?-1.f:1.f);
  const float e=1/dot(axisZ,axisZ);const V o=p-hip;
  const float x=l.x+dot(o,axisX)*e,z=l.z+dot(o,axisZ)*e,y=dot(p-trunk(b,l.x,l.z),axisY)*e;
@@ -438,7 +479,7 @@ V flush(const Beast &b,const Leg &l,V hip,V p,float keep,V &normal){
 // other over the thigh.
 // boot(foot,fore,side,fold) draws the hoof or paw at the end: ground is under
 // it, axisX ahead. Use hoof() or paw().
-template<class Coat,class Paint,class Boot> void legs(const Beast &b,Coat flank,Paint paint,Boot boot){
+ONE_COPY void legs(const Beast &b,Dye flank,LegDye paint,Boot boot){
  const Plan &q=b.plan;const Move &m=b.move;const float k=b.k;
  for(int i=-1;i<=1;i+=2)for(int j=-1;j<=1;j+=2){
   const Leg &l=i>0?q.fore:q.hind;
@@ -483,7 +524,7 @@ template<class Coat,class Paint,class Boot> void legs(const Beast &b,Coat flank,
   const float r0=l.r[0],r1=l.r[1],r2=l.r[2],r3=l.r[3],r4=l.r[4];
   const float T0[]={0,.14f,.48f,1,1.45f,2,2.5f,3},R0[]={r0*.62f,r0*.88f,mix(r0,r1,.28f),r1,mix(r1,r2,.55f),r2*1.06f,r3,r4};
   const float D0[]={l.deep*1.15f,l.deep*1.22f,l.deep*1.10f,mix(l.deep,1,.35f),i<0?1.12f:1.06f,1.16f,1.05f,1.08f};
-  const int each=b.close?5:b.near?3:2,total=each*3;
+  const int each=b.close?5:b.near?3:crowdLOD>1?1:2,total=each*3;
   auto part=[&](int from,int to){
    open(b.legSides);
    for(int a=from;a<=to;a++){
@@ -521,7 +562,7 @@ template<class Coat,class Paint,class Boot> void legs(const Beast &b,Coat flank,
  }
 }
 // A hoof under the foot. Cloven ones have two toes, a horse has one.
-void hoof(const Beast &b,const Leg &l,bool cloven,V horn,V band,float size=1){
+ONE_COPY void hoof(const Beast &b,const Leg &l,bool cloven,V horn,V band,float size=1){
  const float r=l.r[4]*size*1.2f,h=r*1.7f;
  if(!b.near){rod(pos(0,0,h),pos(r*.2f,0,0),b.k*r*.9f,b.k*r*1.15f,horn,5);return;}
  for(int j=cloven?-1:0;j<=1;j+=2){
@@ -535,7 +576,7 @@ void hoof(const Beast &b,const Leg &l,bool cloven,V horn,V band,float size=1){
  }
 }
 // A soft paw with four toes, and claws where the animal shows them.
-void paw(const Beast &b,const Leg &l,V fur,V claw,float size=1,float claws=0){
+ONE_COPY void paw(const Beast &b,const Leg &l,V fur,V claw,float size=1,float claws=0){
  const float r=l.r[4]*size*1.25f;
  const Station s[]={{-.95f*r,.62f*r,.55f*r,.50f*r,.60f*r},{-.2f*r,.80f*r,.92f*r,.72f*r,.78f*r},{.75f*r,.62f*r,1.08f*r,.58f*r,.60f*r},{1.35f*r,.46f*r,.86f*r,.38f*r,.44f*r}};
  shell(b,s,4,[&](const Spot &q){return fur*mix(.80f,1,sm(-.8f,.1f,q.top));},b.close?6:4,b.close?10:8);
@@ -547,7 +588,7 @@ void paw(const Beast &b,const Leg &l,V fur,V claw,float size=1,float claws=0){
  }
 }
 // Male and female parts as sexes::marks draws them, carried by the trunk.
-void sexed(const Beast &b,float hind,float belly,float gap,V skin){
+ONE_COPY void sexed(const Beast &b,float hind,float belly,float gap,V skin){
  if(!b.near||b.rest>.3f)return;
  V o=origin;origin=trunk(b,hind,belly)-axisX*hind-axisZ*belly;
  sexes::marks(b.self,b.t,hind,belly,gap,b.k,skin);origin=o;
@@ -555,7 +596,7 @@ void sexed(const Beast &b,float hind,float belly,float gap,V skin){
 // A tail that follows its root with a delay. rise is the angle at the root
 // above level behind it, curl what it adds towards the tip, both in radians.
 struct Tail {float len,rise,curl,r0,r1,tip=.3f,wag=.2f,rate=2;};
-template<class Paint> V tail(const Beast &b,const Tail &q,Paint paint){
+ONE_COPY V tail(const Beast &b,const Tail &q,Dye paint){
  const Station &s=b.plan.body[0];
  V p=trunk(b,s.x+.35f*s.up,s.z+.45f*s.up);const float k=b.k;
  constexpr int most=13;V c[most];float r[most];
@@ -580,7 +621,7 @@ template<class Paint> V tail(const Beast &b,const Tail &q,Paint paint){
 // An eye in its socket: a dark ball, a coloured iris, a pupil, a wet shine,
 // and a lid of fur that really closes. y is given for the left eye. pupil is
 // 1 for round, less for a slit, more than 1 for the wide bar of a grazer.
-void eye(const Beast &b,float x,float y,float z,float r,V iris,V lid,float pupil=1,float ahead=.35f,float size=.56f){
+ONE_COPY void eye(const Beast &b,float x,float y,float z,float r,V iris,V lid,float pupil=1,float ahead=.35f,float size=.56f){
  const float open=foldBody>0?.10f:mn(b.idle.blink,1-.85f*sm(.75f,1,b.rest)*sm(.2f,.6f,sin1(T*.21f+TAU*b.idle.seed)));
  for(int j=-1;j<=1;j+=2){
   V c=pos(x,j*y,z);
@@ -632,7 +673,7 @@ void eye(const Beast &b,float x,float y,float z,float r,V iris,V lid,float pupil
 // Almond eyes with a dark rim that keeps a pale iris clean: pupil, iris and rim
 // are one skin, and both lids are fur with a black edge. slant lifts the outer
 // corner. The upper lid really closes.
-void almond(const Beast &b,V at,float r,V iris,V lid,float ahead,float pupil,float slant=.20f){
+ONE_COPY void almond(const Beast &b,V at,float r,V iris,V lid,float ahead,float pupil,float slant=.20f){
  if(!b.near){for(int j=-1;j<=1;j+=2)oval(pos(at.x,j*at.y,at.z),{r*1.05f,r*1.05f,r*.9f},anatomy::ink,5);return;}
  const float open=foldBody>0?.08f:mn(b.idle.blink,1-.85f*sm(.75f,1,b.rest)*sm(.2f,.6f,sin1(T*.21f+TAU*b.idle.seed)));
  const float k=b.k;const V ink=rgb(0x100d0e);
@@ -687,7 +728,7 @@ void almond(const Beast &b,V at,float r,V iris,V lid,float ahead,float pupil,flo
 // A leaf-shaped ear with a hollow front. base and tip are for the left one.
 // round is 0 for a leaf like a deer's, 1 for a round one like a bear's, and
 // -1 for a triangle like a cat's, widest at its foot.
-void ear(const Beast &b,V base,V tip,float w,V outer,V inner,float round=0,float cup=.3f,float forward=.6f){
+ONE_COPY void ear(const Beast &b,V base,V tip,float w,V outer,V inner,float round=0,float cup=.3f,float forward=.6f){
  for(int j=-1;j<=1;j+=2){
   const float t=b.idle.twitch(j),back=.35f*b.move.gallop;
   V p=pos(base.x,j*base.y,base.z),q=pos(tip.x-(.10f+.25f*t)*back*(tip.z-base.z)-.18f*t*w,j*(tip.y+.35f*t*w),tip.z-.12f*t*w);
@@ -708,13 +749,13 @@ void ear(const Beast &b,V base,V tip,float w,V outer,V inner,float round=0,float
  }
 }
 // A wet nose pad with nostrils. w is its half width.
-void nose(const Beast &b,float x,float z,float w,float h,V col,float gap=.45f){
+ONE_COPY void nose(const Beast &b,float x,float z,float w,float h,V col,float gap=.45f){
  oval(pos(x,0,z),{w*.62f,w,h},col,b.close?9:7);
  if(!b.near)return;
  oval(pos(x+w*.30f,0,z+h*.42f),{w*.22f,w*.42f,h*.22f},mix(col,rgb(0xffffff),.35f),6);
  for(int j=-1;j<=1;j+=2)oval(pos(x+w*.42f,j*w*gap,z-h*.05f),{w*.24f,w*.24f,h*.30f},col*.32f,6);
 }
-void whiskers(const Beast &b,float x,float y,float z,float len,V col,int n=3){
+ONE_COPY void whiskers(const Beast &b,float x,float y,float z,float len,V col,int n=3){
  if(!b.close)return;
  for(int j=-1;j<=1;j+=2)for(int i=0;i<n;i++){
   const float a=(i-(n-1)*.5f)*.30f+.05f*b.idle.twitch(j);
@@ -724,7 +765,7 @@ void whiskers(const Beast &b,float x,float y,float z,float len,V col,int n=3){
 }
 // A line of dark skin between two places on the left side, mirrored: lips,
 // tear marks, brows.
-void line(const Beast &b,V p,V q,float r,V col){
+ONE_COPY void line(const Beast &b,V p,V q,float r,V col){
  if(b.near)for(int j=-1;j<=1;j+=2)rod(pos(p.x,j*p.y,p.z),pos(q.x,j*q.y,q.z),b.k*r,b.k*r*.7f,col,4);
 }
 // Steady patches in a coat. blot is smooth noise from 0 to 1 at a resting

@@ -19,7 +19,7 @@ U auroraReindeerInk(V n,V col){
 }
 // A smooth branch of antler: wide in the plane that n is square to, thick
 // across it. Both are in rig units.
-template<class Paint> void auroraReindeerBranch(const V *c,const float *wide,const float *thick,int n,V square,int sides,float k,Paint paint){
+template<class Paint> ONE_COPY void auroraReindeerBranch(const V *c,const float *wide,const float *thick,int n,V square,int sides,float k,Paint paint){
  Corner row[2][10];
  for(int r=0;r<n;r++){
   const V d=norm(c[r<n-1?r+1:r]-c[r?r-1:0]),s=norm(cross(square,d)),t=cross(d,s);

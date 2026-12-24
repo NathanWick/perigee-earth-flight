@@ -57,8 +57,7 @@ template<class Place> void giraffeCell(const GiraffeNet &net,int r,int c,Place p
  }
  if(fine){
   // Its middle lies on the round skin, and never under the flat pale faces.
-  const GiraffePoint m=place(mu,mv);face=m.n;float over=mx(0,dot(centre-m.p,face));
-  for(int e=2;e<5;e++)over=mx(over,dot(mix(q[first].p,q[(first+e)%6].p,.5f)-m.p,face));
+  const GiraffePoint m=place(mu,mv);face=m.n;const float over=mx(0,dot(centre-m.p,face));
   centre=m.p+face*over;
  }
  Corner rim[6],in[6];
@@ -73,7 +72,9 @@ template<class Place> void giraffeCell(const GiraffeNet &net,int r,int c,Place p
   const Corner o=bead(centre+face*lift,sheen(face,patch*.86f),face);
   for(int e=0;e<6;e++)soft(o,in[(e+1)%6],in[e]);
  }else for(int e=1;e<5;e++)soft(in[first],in[(first+e+1)%6],in[(first+e)%6]);
- for(int e=1;e<5;e++)soft(rim[first],rim[(first+e+1)%6],rim[(first+e)%6]);
+ // Close by, the pale skin has a middle as well, so it never folds another way.
+ if(fine){const Corner o=bead(centre,sheen(face,pale),face);for(int e=0;e<6;e++)soft(o,rim[(e+1)%6],rim[e]);}
+ else for(int e=1;e<5;e++)soft(rim[first],rim[(first+e+1)%6],rim[(first+e)%6]);
 }
 // The upper leg in patches. Its rings are the ones legs() is about to draw:
 // they are kept here, and what legs() draws itself sinks inside.

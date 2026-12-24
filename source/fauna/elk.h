@@ -69,7 +69,7 @@ float elkAlong(const Beast &b,float x){
 // a ring from the sleeve and asks for its colours by reference, so the place
 // of a corner is known here. Near the trunk's skin a corner takes the colour
 // and the light of the trunk beside it. Further out it keeps its own.
-template<class Coat> V elkBlend(const Beast &b,const Leg &l,const Spot &s,V own,Coat coat){
+ONE_COPY V elkBlend(const Beast &b,const Leg &l,const Spot &s,V own,Dye coat){
  const long at=long(&s-&sleeve.at[0][0]);
  if(at<0||at>=ringsMost*sidesMost||s.u>.42f)return own;
  const int row=int(at/sidesMost),i=int(at%sidesMost),S=sleeve.sides;
