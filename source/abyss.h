@@ -467,22 +467,24 @@ void garden(){
    V stone=mix(rgb(0x3e6b65),rgb(0xac8b68),rand1(id+82));
    float shelf=rand1(id+69);
    oval(origin,{scale*(.73f+.52f*shelf),scale*(.67f+.34f*shelf),scale*.48f},stone,d>28?5:8);
+   const bool grown=greens::live&&gpu; // public/plants.js has the living coral
    if(d<29){
     // Irregular satellite outcrops join the coral heads into larger bommies.
     for(int n=0;n<3;n++){
      float a=n*2.11f,v=scale*(.57f+.38f*rand1(id+n*3));
      V p=origin+radial(a,.93f*scale,-.09f*scale);
      oval(p,{v,.76f*v,.49f*v},stone*(.75f+.36f*rand1(id+n)),5);
-     if(d<19&&rand1(id+n+12)>.47f)coral(p+axisZ*(.41f*v),hash(id+n+2),.64f*v,false);
+     if(!grown&&d<19&&rand1(id+n+12)>.47f)coral(p+axisZ*(.41f*v),hash(id+n+2),.64f*v,false);
     }
    }
-   if(d<37)coral(origin+axisZ*(scale*.368f),id,scale,d<17);
+   if(grown);
+   else if(d<37)coral(origin+axisZ*(scale*.368f),id,scale,d<17);
    else oval(origin+axisZ*(scale*.53f),{scale*.52f,scale*.49f,scale*.32f},rgb(id&1?0xe68569:0x96b777),5);
-   if(d<16)for(int k=0;k<3;k++)
+   if(!grown&&d<16)for(int k=0;k<3;k++)
     coral(origin+radial(2.09f*k,.59f*scale,.18f*scale),hash(id+91*(k+1)),scale*.53f,true);
   }else if(cell.thermal(bottom)){
    smoker(origin,id,cell.chimney(),cell.throat());
-  }else if(shallow&&chance<.62f&&d<26){
+  }else if(shallow&&chance<.62f&&d<26&&!(greens::live&&gpu)){
    grass(.53f+1.41f*rand1(id+41),mix(rgb(0x49ad71),rgb(0xaab141),rand1(id+57)),id);
   }else if(chance>.63f){
    float r=cell.rock();

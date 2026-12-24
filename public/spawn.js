@@ -112,7 +112,7 @@ const spawnLife=(()=>{
  let preview,nextPreview=0,atlas
  function drawEgg(p,x,y,base,type=-1){
   if(type>=0&&!pending&&globalThis.instruments){
-   if(!atlas){atlas=new Image();atlas.src='./animals.webp?v=297'}
+   if(!atlas){atlas=new Image();atlas.src='./animals.webp?v=350'}
    if(s.time>=nextPreview||nextPreview-s.time>.13||preview?.type!==type){
     preview={type,...place(type,true,true)}
     nextPreview=s.time+.12

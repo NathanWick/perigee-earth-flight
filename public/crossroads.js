@@ -39,6 +39,8 @@ globalThis.crossroads=(()=>{
   if(text)notify(text)
  }
  function fire(){
+  // Most of its force stays in the water.
+  globalThis.shockwave?.add({x:site.bx,y:site.by,r:140})
   phase='burst';clock=0;heard=false;struck=-1;force=lastRise=washes=0
   burst={sea:true,kind:2,x:site.bx,y:site.by,z:mesh.terrainLevel(site.bx,site.by),r:300,time:0,burst:0,front:0,wet:true,water:55,
    direction:[0,0,1],range:0,quiet:false,ring:new Float32Array(fronts),wind:globalThis.atmosphere?.wind?.(site.bx,site.by)||[0,0]}
