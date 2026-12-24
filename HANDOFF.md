@@ -1,5 +1,14 @@
 # No Man’s Craft
 
+## Car bodies · smooth shapes from numbers
+
+- `source/motorcar.h` makes every parked car from one row of numbers (`Spec`: length, wheels, screens, doors, and two side curves). The body is one rounded surface with its normals worked out from the formula, so corners never look flat. A new kind of car is a new row in `specs` plus its name in `styles` in `public/motorcar.js`.
+- Three grades of detail share one shape: about 6,900, 2,200 and 700 triangles. `park()` in `public/metro.js` picks the grade by distance and draws all cars of one kind together.
+- `public/motorcar.js` holds the shader part: shut lines, handles, lamps, grille, plates, wheels, seats behind the glass, and reflections. It must load right before metro.js. `source/motorcar-view.h` draws the same cars for computers without a graphics card, and comes right after camp.h in earth.cpp.
+- In `metro.h` a car is one `Auto` item plus hidden solid boxes for collisions, and a wreck is the same mesh bent in the shader. The dice are drawn in the same order as before, so no street changed.
+- Driven vehicles: `coach::Skin` in `coachwork.h` rounds its panels between stations when the eye is within 18 m (`coach::near`). Creases stay sharp. Fittings that lie on the skin take their place from `Skin::on(...)`.
+- Tests: `source/test-motorcar.mjs`, `source/test-vehicle-models.mjs`, `source/test-street-things.mjs`.
+
 ## Build 296 · Saturday Corners, the five towns
 
 - `source/townland.h` shapes one 348 m pad (ground patches, ponds, lasting snow). `public/townland.js` builds the towns on it, and `public/townsfolk.js` lists who lives there through `characters.add`. Trees come from `groundsTree`, so they chop, burn and spread fire like all others.

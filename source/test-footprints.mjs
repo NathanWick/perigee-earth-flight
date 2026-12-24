@@ -72,7 +72,7 @@ assert(shell.indexOf('./footprints.js')>0&&shell.indexOf('./footprints.js')<shel
 assert(/boots\?\.\(p,h,/.test(alpine)&&/bootPrints\(col/.test(alpine))
 // Other worlds have no city plan. Drawing them must not need one.
 {
- const metro={};Function('globalThis','shadowMaps',read('public/metro.js','utf8'))(metro,{shader:''})
+ const metro={};Function('globalThis','shadowMaps',read('public/motorcar.js','utf8')+'\nconst motorcar=globalThis.motorcar\n'+read('public/metro.js','utf8'))(metro,{shader:''})
  const gl=new Proxy({},{get:(o,k)=>k==='getProgramParameter'?()=>true:/^[A-Z0-9_]+$/.test(String(k))?1:()=>({})})
  let view=null
  try{view=metro.metro.attach(gl,()=>{},true)}catch(e){assert.fail('city view: '+e.message)}

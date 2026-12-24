@@ -70,7 +70,7 @@ void wheel(const Rig &g,int j,Tread tread,const Finish &face,const Finish &cap){
  }
  const float crown=radius-(tread==Road?0:.02f),wall=radius-rim;
  const float tyre[][2]={{-.186f,rim},{-.203f,rim+.4f*wall},{-.186f,crown-.035f},{-.14f,crown},{.14f,crown},{.186f,crown-.035f},{.203f,rim+.4f*wall},{.188f,rim}};
- const int n=coach::sides(tread==Farm?26:22);
+ const int n=coach::near?32:coach::sides(tread==Farm?26:22);
  coach::lathe(axle,side,rise,tyre,8,n,&rubber);
  const float back[][2]={{-.12f,0},{-.186f,rim}};
  coach::lathe(axle,side,rise,back,2,n,&chassis);
