@@ -44,7 +44,8 @@ globalThis.wildlifeClock=(()=>{
    if(r.back<=days&&globalThis.fieldItems?.holds?.(id))r.back=days+1
    if(r.back>days){nextBirth=Math.min(nextBirth,r.back);continue}
    losses.delete(id);births.delete(id);births.set(id,r.back)
-   records.delete('w'+id);trail.reborn?.(id)
+   // The newcomer does not take over the hunger of the one before it.
+   records.delete('w'+id);resume.delete('w'+id);trail.reborn?.(id)
    back.add(id)
   }
   if(births.size>4096)for(const id of [...births.keys()].slice(0,births.size-4096))births.delete(id)
@@ -204,7 +205,7 @@ globalThis.wildlifeClock=(()=>{
       m.seasonNeeds(id,hungry,dry,ill)
      }
     }
-    if(resume.delete(key)){
+    if(resume.delete(key)&&[r.hungry,r.dry,r.ill].every(Number.isFinite)){
      if(Array.isArray(r.home)&&r.home.length===2&&r.home.every(Number.isFinite))m.restoreWildHome?.(id,...r.home)
      hungry=r.hungry;dry=r.dry;ill=r.ill
      m.seasonNeeds(id,hungry,dry,ill)

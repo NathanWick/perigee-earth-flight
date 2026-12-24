@@ -56,6 +56,15 @@ assert(later>young,'and it grows up')
 clock.restore(saved,due-.1);assert(m.isErased(lost))
 clock.observe(due+400,400);assert(!m.isErased(lost))
 assert(Math.abs(look(Math.floor(due)+400)-later)<1e-6,'the date alone decides its age')
+// A newborn never takes over the record of the one that starved. It once got a
+// condition that was not a number from it, which crashed the whole game.
+{
+ const reopened=structuredClone(saved);reopened.records=[['w'+lost,{type:deer,dead:true,cause:'Predation',hungry:.4,dry:.3,ill:0,fed:99,drank:99,pee:101,stool:101,last:100,meals:1}]]
+ clock.restore(reopened,due-.1);look(Math.floor(due));clock.observe(due+.1,.2);look(Math.floor(due)+3);s.time=time
+ trail.nearby=()=>[{id:lost,type:deer,x:x0,y:y0,z:0,k:1}];clock.observe(due+3,1/86400);trail.nearby=()=>[]
+ const needs=[...new Float32Array(m.memory.buffer,m.needs(lost),3)];console.log('The newborn needs',needs)
+ assert(clock.vitals(lost)&&needs.every(v=>v>=0&&v<=1),'its needs are numbers')
+}
 // An animal lost before births existed stays gone.
 const old=structuredClone(saved);delete old.losses[0][1].back
 clock.restore(old,due);clock.observe(due+900,900);assert(m.isErased(lost))
