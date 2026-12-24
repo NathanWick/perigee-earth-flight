@@ -700,6 +700,7 @@ const alpine=(()=>{
    uniform vec4 titan[12];
    uniform vec4 titanBone[48];
    uniform float titanMist[12];
+   uniform float titanSize[12];
    out vec4 titanHide;
    uniform vec2 rimStep;
    uniform int terrain;
@@ -751,6 +752,8 @@ const alpine=(()=>{
       q.z+=float(joint)*317.;
      }
      titanHide.xyz=q;
+     // Below half size the skin shrinks with the body.
+     if(titanSize[who]<.5)titanHide/=titanSize[who];
      // Hidden by mist while it arrives and at the edge of its range.
      pelage=vec3(max(titanMist[who],smoothstep(8300.,11800.,length(frame.xy))),0.,6.+family);
      receiveSun=1.;
@@ -1470,7 +1473,7 @@ const alpine=(()=>{
   const handoff=loc('handoff'),horizon=loc('surfaceHorizon')
   let pitsMoved=false
   const skyline=new Float32Array(m.memory.buffer,m.surfaceHorizon(),4)
-  const giantLoc=loc('titan[0]'),titan=new Float32Array(48),boneLoc=loc('titanBone[0]'),bones=new Float32Array(m.memory.buffer,m.boneData(),192),mistLoc=loc('titanMist[0]'),mists=new Float32Array(12),shadeLoc=loc('titanShade[0]'),shadesLoc=loc('titanShades'),shades=new Float32Array(32),footing=new Float32Array(m.memory.buffer,m.footData(),48),actors=new Float32Array(m.memory.buffer,m.giantBuffer(),192)
+  const giantLoc=loc('titan[0]'),titan=new Float32Array(48),boneLoc=loc('titanBone[0]'),bones=new Float32Array(m.memory.buffer,m.boneData(),192),mistLoc=loc('titanMist[0]'),mists=new Float32Array(12),sizeLoc=loc('titanSize[0]'),sizes=new Float32Array(12),shadeLoc=loc('titanShade[0]'),shadesLoc=loc('titanShades'),shades=new Float32Array(32),footing=new Float32Array(m.memory.buffer,m.footData(),48),actors=new Float32Array(m.memory.buffer,m.giantBuffer(),192)
   const chartScaleLoc=loc('chartEast'),terrain=loc('terrain'),focal=loc('focal'),camera=loc('camera'),axes=loc('axes'),rain=loc('wet'),airLayer=loc('airLayer'),offworld=loc('offworld'),lunarChart=loc('lunarChart'),pitGrid=loc('pitGrid[0]'),pits=globalThis.groundId===1&&typeof regolith!=='undefined'?regolith.maps(gl,[1,4,16,64,256],5,mobile?512:1024):null,clarity=loc('clarity')
   const truckFrame=loc('truckFrame'),truckOffset=loc('truckOffset')
   const slope=loc('sunSlope'),ambient=loc('ambient'),lightVectors=loc('emitters[0]'),hearth=loc('hearth[0]'),nFire=loc('fireCount'),lights=new Float32Array(64)
@@ -2056,7 +2059,7 @@ const alpine=(()=>{
      const j=i*16,b=i*4
      titan[b]=(actors[j]-x)*east;titan[b+1]=actors[j+1]-y;titan[b+2]=actors[j+2]-config[123]
      titan[b+3]=((actors[j+4]%(2*Math.PI)+2*Math.PI)%(2*Math.PI))+16*actors[j+5]
-     mists[i]=1-smooth(0,1,actors[j+12])
+     mists[i]=1-smooth(0,1,actors[j+12]);sizes[i]=actors[j+3]
      // The two nearest giants throw a shadow over the whole valley.
      if(shaded<2&&actors[j+8]<0&&config[174]>.12&&config[173]>.03&&Math.hypot(titan[b],titan[b+1])<9000){
       const yaw=actors[j+4],k=actors[j+3],feet=n=>[footing[i*4+n],footing[i*4+n+1]]
@@ -2066,7 +2069,7 @@ const alpine=(()=>{
       shaded++
      }
     }
-    gl.uniform4fv(giantLoc,titan);gl.uniform4fv(boneLoc,bones);gl.uniform1fv(mistLoc,mists)
+    gl.uniform4fv(giantLoc,titan);gl.uniform4fv(boneLoc,bones);gl.uniform1fv(mistLoc,mists);gl.uniform1fv(sizeLoc,sizes)
     if(shaded)gl.uniform4fv(shadeLoc,shades)
    }
    gl.uniform1i(shadesLoc,shaded)

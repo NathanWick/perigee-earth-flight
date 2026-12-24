@@ -65,7 +65,7 @@ const earthBoot=(()=>{
  }
  // Which land a world stands on (source/landform.h). A world keeps the one
  // it started with. A room says it in its key, like its rivers.
- const landOf=room=>!globalThis.groundId&&(room?['b','c'].includes(room[12]):globalThis.worldVault?.getItem?.('perigee.land')==='1')
+ const landOf=room=>!globalThis.groundId&&(room?'bcef'.includes(room[12]):globalThis.worldVault?.getItem?.('perigee.land')==='1')
  const land=landOf(((globalThis.voyage?.page||globalThis).location?.hash||'').match(/crew=([a-f0-9]{32})/i)?.[1]?.toLowerCase())
  async function download(path,update){
   const controller=new AbortController()

@@ -4,7 +4,7 @@
 #include "townland.h"
 extern U revision;
 namespace commons {
-constexpr int cells=12,grid=96,capacity=98304,maxLinks=393216,maxSites=7;
+constexpr int cells=12,grid=96,capacity=98304,maxLinks=393216,maxSites=9;
 constexpr int cityGround=999;
 struct Site {float x,y,z,w,d,margin;U color;};
 Site sites[maxSites];
@@ -121,7 +121,8 @@ float grade(float x,float y,float z){
   if(d>=s.margin)continue;
   float a=sm(s.margin,0,d);
   if(a>weight){
-   weight=a;level=i==farmland::site?farmland::level(x,y):i==townland::site?townland::level(x,y):s.z;
+   weight=a;level=i==farmland::site?farmland::level(x,y):s.z;
+   if(auto *town=townland::at(i))level=town->level(x,y);
    if(!i)level-=.48f*sm(1.5f,0,bank(x,y));
    if(d<=0)return level;
   }
@@ -147,7 +148,7 @@ V landscape(float x,float y,V base){
   return mix(rgb(q.color),base,sm(q.r-.4f,q.r+1.1f,d));
  }
  if(k==farmland::site)return farmland::soil(x,y,base);
- if(k==townland::site)return townland::soil(x,y,base);
+ if(auto *town=townland::at(k))return town->soil(x,y,base);
  if(k>=2)return rgb(sites[k].color)*(.9f+.18f*noise(x*.42f,y*.42f));
  float d=distance2(x,y,k);
  x-=sites[k].x;y-=sites[k].y;

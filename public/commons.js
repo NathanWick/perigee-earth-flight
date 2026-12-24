@@ -25,7 +25,7 @@ globalThis.civic=(()=>{
  const extras=species.slice(order.length).map((_,i)=>order.length+i)
  const plots=[],byType=[],sites=[]
  const lots=[[{x:576,y:-516,z:58},{x:1100,y:0,z:85}],[{x:0,y:-550,z:17},{x:-1050,y:0,z:85}]]
- let soloLots=0,activeLots,soloCity=0,soloFarm=0,activeFarm,soloTowns=0,activeTowns
+ let soloLots=0,activeLots,soloCity=0,soloFarm=0,activeFarm,soloTowns=0,activeTowns,soloHollow=0,activeHollow
  function locate(mask,n=0){
   activeLots=mask+4*n
   metro.place(n)
@@ -89,7 +89,10 @@ globalThis.civic=(()=>{
  // A room copies its host's builds, so its key records the host's farms and
  // city site. The digit is 8 to b in keys that predate both, and f in those
  // that only know about farms. Rooms that began with the towns use 0 to 3.
- const invite=key=>key.slice(0,16)+(soloTowns===0?'0123':'c7de')[+(soloFarm===0)+2*soloCity]+key.slice(17)
+ // Digit 12 says which land the room has, and 5, 6, 7, d, e and f also say
+ // that it began with Tamarack Hollow.
+ const hollow={4:'5',8:'6',9:'7',a:'d',b:'e',c:'f'}
+ const invite=key=>key.slice(0,12)+(soloHollow===0?hollow[key[12]]||key[12]:key[12])+key.slice(13,16)+(soloTowns===0?'0123':'c7de')[+(soloFarm===0)+2*soloCity]+key.slice(17)
  // Other rooms are older than the city. It stands aside if anything had been
  // built on its first site before it arrived. The server says which edits are
  // that old, so every visitor counts the same ones.
@@ -98,27 +101,30 @@ globalThis.civic=(()=>{
  const open=key=>key===(typeof sharedRoom==='string'?sharedRoom:'6e6d63776f72a0000000000000000001')
  const settled=key=>!open(key)&&'c7de0123'.includes(key[16])
  // The towns do the same there, with the edits made before they arrived.
- let taken=new Set()
- function heed(key,edits,prior){
+ let taken=new Set(),takenHollow=new Set()
+ function heed(key,edits,prior,before){
   if(!mesh||settled(key))return false
+  const hills=open(key)&&before?.length?globalThis.tamarack?.crowded(before).filter(i=>!takenHollow.has(i))||[]:[]
+  for(const i of hills)takenHollow.add(i)
   const towns=open(key)&&prior?.length?globalThis.townland?.crowded(prior).filter(i=>!taken.has(i)):[]
   for(const i of towns||[])taken.add(i)
-  if(!edits?.length)return !!towns?.length
+  if(!edits?.length)return !!(towns?.length||hills.length)
   early=early.map((n,i)=>n+metro.occupied(edits,i))
   const n=+(early[0]>early[1]),moved=n!==roomCity
   roomCity=n
-  return moved||!!towns?.length
+  return moved||!!(towns?.length||hills.length)
  }
  // Room visitors must see the same streets independent of solo save history.
  function sync(shared){
   if(room!==(shared||'')){
-   room=shared||'';early=[0,0];taken=new Set();roomCity=+(!!shared&&'de23'.includes(room[16]))
+   room=shared||'';early=[0,0];taken=new Set();takenHollow=new Set();roomCity=+(!!shared&&'de23'.includes(room[16]))
   }
   const mask=shared?0:soloLots,n=shared?roomCity:soloCity
   const farm=shared?globalThis.farmland?.inRoom(String(shared)):soloFarm
   const corners=shared?globalThis.townland?.inRoom(String(shared),taken):soloTowns
-  if(!mesh||activeLots===mask+4*n&&activeFarm===farm&&activeTowns===corners)return false
-  activeFarm=farm;activeTowns=corners
+  const hills=shared?globalThis.tamarack?.inRoom(String(shared),takenHollow):soloHollow
+  if(!mesh||activeLots===mask+4*n&&activeFarm===farm&&activeTowns===corners&&activeHollow===hills)return false
+  activeFarm=farm;activeTowns=corners;activeHollow=hills
   locate(mask,n);build(mesh)
   return true
  }
@@ -270,6 +276,7 @@ globalThis.civic=(()=>{
   perch(m)
   globalThis.farmland?.build(m,activeFarm)
   globalThis.townland?.build(m,activeTowns)
+  globalThis.tamarack?.build(m,activeHollow)
   m.groundsFinish()
  }
  function install(m,log){
@@ -277,6 +284,7 @@ globalThis.civic=(()=>{
   soloLots=chooseLots(log);soloCity=chooseCity(log);locate(soloLots,soloCity)
   soloFarm=activeFarm=globalThis.farmland?.choose(log)
   soloTowns=activeTowns=globalThis.townland?.choose(log)
+  soloHollow=activeHollow=globalThis.tamarack?.choose(log)
   const geo=createJoinery()
   geo.recipes.forEach(([key,name],i)=>recipes.set(key,{name,parts:geo.pattern(i+1,3,.18,0)}))
   build(m);mesh=m
@@ -329,7 +337,7 @@ globalThis.civic=(()=>{
   return metro.trading(x,y)
  }
  function name(x,y,z){
-  const market=globalThis.marketPlace?.name(x,y)||globalThis.farmland?.name(x,y)||globalThis.townland?.name(x,y)
+  const market=globalThis.marketPlace?.name(x,y)||globalThis.farmland?.name(x,y)||globalThis.townland?.name(x,y)||globalThis.tamarack?.name(x,y)
   if(market)return market
   if(Math.max(Math.abs(x-sites[0].x),Math.abs(y-sites[0].y))<173){
    const p=nearby(x,y)
@@ -431,7 +439,7 @@ globalThis.civic=(()=>{
   }
   return seen
  }
- const all=()=>[...layouts,...globalThis.farmland?.places||[],...globalThis.townland?.places||[],...globalThis.crossroads?.places||[]]
+ const all=()=>[...layouts,...globalThis.farmland?.places||[],...globalThis.townland?.places||[],...globalThis.tamarack?.places||[],...globalThis.crossroads?.places||[]]
  return {get places(){return all()},get city(){return metro},get dragon(){return dragon},action:(q,x,y)=>metro.action(q,x,y),
   use:(q,x,y)=>metro.use(q,x,y),step:(q,dt)=>metro.step(q,dt),plots,byType,install,sync,heed,invite,populate,visit,tour,sights,nearby,entrance,name,directory,search,zones,get mapped(){return !!mesh},standing:p=>enabled(p.type)&&!destroyed(p),bind,trading}
 })()

@@ -184,20 +184,21 @@ void colossus(float *q,int id){
  fade=shaded?0:sat(fog(d)*.42f+sm(8300,12000,d)*.97f+(1-sm(0,1,q[12]))*.985f);
  const float veil=fade;
  float pulse=.5f+.5f*sin1(t*2.5f),bob=q[10],lean=q[11];
- bool rock=q[5]==0,metal=q[5]==2;
+ bool rock=q[5]==0,metal=q[5]==2,bell=q[5]==3;
  Stance stance={q,id,t,q[9],bob,lean,hit,death<0,pos(lean,0,775+bob),pos(lean+(rock?23:79),0,(metal?864:853)+bob)};
  V primary=metal?rgb(0x738b9c):mix(rock?rgb(0x6d6860):rgb(0x40575a),rgb(0xe0a171),hit*.46f),dark=metal?rgb(0x1c2a35):rock?rgb(0x25211f):rgb(0x0e1719);
- V glow=metal?rgb(0xffb441):rock?V{255,111+73*pulse,30}:V{69,208+45*pulse,246};
+ if(bell){primary=mix(rgb(0x4f9484),rgb(0xffc27a),hit*.46f);dark=rgb(0x3a2618);}
+ V glow=metal||bell?rgb(0xffb441):rock?V{255,111+73*pulse,30}:V{69,208+45*pulse,246};
  start[id]=count;
  memset(afterPart[id],0,sizeof afterPart[id]);
  if(id<boned)memset(bones[id],0,sizeof bones[id]);
- if(rock)cairn(stance);else if(metal)beacon(stance);else vesper(stance);
+ if(rock)cairn(stance);else if(metal)beacon(stance);else if(bell)bellwether(stance);else vesper(stance);
  {Region faceRegion(id,1);
- int from=count;crown(stance.head+axisZ*(metal?153:164),id,death<0);bind(id,from,SKULL,stance.head);}
+ int from=count;V top=stance.head+axisZ*(metal?153:164);if(bell)vane(top,id,death<0);else crown(top,id,death<0);bind(id,from,SKULL,stance.head);}
  int trail=count;
  // The tail is one tapering body beneath the footholds.
  {
-  Coat hide={rock?STONE:metal?PLATE:SCALE,primary*(rock?.9f:.96f),dark,rgb(0xe6eef7),rock?30.f:metal?0.f:17.f,rock?.75f:0.f,8};
+  Coat hide={rock?STONE:metal||bell?PLATE:SCALE,primary*(rock?.9f:.96f),dark,rgb(0xe6eef7),rock?30.f:metal||bell?0.f:17.f,rock?.75f:0.f,8};
   Ring r[17];int n=0;
   for(int j=0;j<=18;j+=farRig?3:j<16?2:1){float *s=ridges[id][j],w=s[3];r[n++]={pos(s[0],s[1],s[2]-w*1.02f),w*1.13f,w*.98f};}
   for(int from=0;from+1<n;from+=5){
@@ -205,7 +206,7 @@ void colossus(float *q,int id){
    int a=mx(0,from),m=mn(n-a,6);hide.salt=8+from;if(m>1)skin(r+a,m,axisY,20,m*7,hide);
   }
  }
- if(!rock&&!metal)sierra(stance);
+ if(!rock&&!metal&&!bell)sierra(stance);
  // Each row has a level central foothold, sloping armor either
  // side and bright seams outlining the climbable dorsal plates.
  const int step=farRig?2:1;
@@ -224,7 +225,7 @@ void colossus(float *q,int id){
    surface(l,m,u,col*.85f);surface(u,m,z,col*.85f);
    if(refine>.001f){
     V p=mix(l,u,.47f);
-    if(metal)beam(l,m,4,4,rgb(0xe17b3e),4);
+    if(metal||bell)beam(l,m,4,4,rgb(0xe17b3e),4);
     else beam(p,p+(A*(w*side*.35f)+axisZ*(w*.58f)-axisX*(.33f*w))*refine,w*.27f*refine,.4f,rock?slate:deep,6);
     int first=count;
     beam(l,m,.29f,.32f,glow,4);shine(first);
@@ -305,6 +306,7 @@ void projectile(float *q){
 void company(float *q,int id){
  float death=q[8],t=T+id*37.f;
  k=q[3];age=T;V at={q[0],q[1],q[2]};
+ if(k<.5f)return; // clouds and flocks belong to the ones as tall as weather
  float d=root(sq(at.x-X)+sq(at.y-Y));
  farRig=d>4200*k;
  float still=(1-sm(0,3,death))*sm(.3f,1,q[12]);

@@ -1,6 +1,6 @@
-// Cairn, Vesper and Beacon. Each is a different answer to the same question:
+// Cairn, Vesper, Beacon and Bellwether. Each is a different answer to the same question:
 // what tells the eye that this is a kilometre tall? Cairn carries snowfields,
-// pines and waterfalls, Vesper small eyes in a huge hide, Beacon lit storeys.
+// pines and waterfalls, Vesper small eyes in a huge hide, Beacon lit storeys, Bellwether a railing and a garden.
 struct Stance {
  float *q;int id;float t,wind,bob,lean,hit;bool alive;
  V neck,head;
@@ -356,6 +356,133 @@ void beacon(Stance &s){
  }
  }
  bind(id,from,SKULL,s.head,inspect[id]*.87f);
+}
+// A walking bell. It is hung from a timber yoke, stands on four-square stilts
+// and looks out through a lantern with one flame, no face at all.
+void bellwether(Stance &s){
+ const int id=s.id;const float bob=s.bob,lean=s.lean;
+ const V patina=mix(rgb(0x4f9484),rgb(0xffc27a),s.hit*.5f),copper=rgb(0xb8673a),oak=rgb(0x5a3b26),cream=rgb(0xe8dcc0),iron=rgb(0x2b2723);
+ const V flame=V{255,184,84}*(.88f+.12f*sin1(s.t*3.1f)*sin1(s.t*1.7f+1));
+ Coat hide={PLATE,patina,patina*.55f,rgb(0),0,0,1},band=hide,wood=hide;
+ band.main=copper;band.dark=copper*.5f;wood.main=oak;wood.dark=oak*.5f;
+ // Turned parts: a skin over rings around one upright axis.
+ auto turned=[&](V at,const float (*q)[2],int n,int around,int along,const Coat &c){
+  Ring r[12];for(int i=0;i<n;i++)r[i]={at+axisZ*q[i][0],q[i][1],q[i][1]};
+  skin(r,n,axisY,around,along,c);
+ };
+ auto hoop=[&](V a,V b,float f,float r,float w){V n=norm(b-a)*k,p=mix(a,b,f);beam(p-n*w,p+n*w,r,r,copper,12);};
+ for(int i=-1;i<=1;i+=2){
+  Region leg(id,i<0?4:5);
+  float *f=feet[id]+(i<0?0:2),stride=f[0]/113,foot=s.q[i<0?14:15];
+  V hip=pos(-20,i*112,470+bob*.4f),knee=pos(66+inspect[id]*60+stride*54,i*146,250+foot*.46f),ankle=pos(f[0],f[1],74+foot);
+  int from=count;
+  // Each half of a leg is a bundle of three spars that meets at the joint.
+  auto bundle=[&](V a,V b,float wide,float r){
+   for(int j=0;j<3;j++){
+    V out=axisX*(cos1(j*TAU/3+.5f)*wide)+axisY*(sin1(j*TAU/3+.5f)*wide);
+    beam(a+out*.45f,mix(a,b,.5f)+out,r*.8f,r,oak,8);beam(mix(a,b,.5f)+out,b+out*.45f,r,r*.8f,oak,8);
+   }
+   hoop(a,b,.5f,wide+r*1.1f,9);if(!farRig){hoop(a,b,.26f,wide*.78f+r,6);hoop(a,b,.74f,wide*.78f+r,6);}
+  };
+  bundle(hip,knee,40,23);bind(id,from,thighOf(i),hip,pitchOf(hip,knee));from=count;
+  oval(knee,{58,58,58},copper,farRig?8:16);beam(knee-axisY*70,knee+axisY*70,24,24,iron,10);
+  bundle(knee,ankle,34,21);bind(id,from,Bone(thighOf(i)+1),knee,pitchOf(knee,ankle));from=count;
+  {Sole pad(id,i,foot);pad.contact(true,iron);
+   // A broad round shoe, like the foot of a bell stand.
+   constexpr float shoe[][2]={{4,0},{6,112},{26,118},{48,96},{74,52},{96,40},{104,0}};
+   turned(pad.base+axisX*22,shoe,7,22,14,band);}
+  bind(id,from,Bone(thighOf(i)+2),ankle);
+ }
+ int from=count;
+ // The bell itself. Its mouth is open and the clapper swings inside.
+ V hang=pos(-20+lean*.8f,0,bob);
+ constexpr float bell[][2]={{404,214},{416,252},{446,247},{496,212},{566,184},{650,170},{724,158},{772,126},{796,70},{802,0}};
+ turned(hang,bell,10,40,34,hide);
+ constexpr float well[][2]={{406,226},{430,196},{520,160},{620,140},{660,0}};
+ {Coat in=hide;in.main=iron*1.5f;in.dark=iron;turned(hang,well,5,24,10,in);}
+ for(int j=0;j<4;j++){
+  constexpr float at[][2]={{428,254},{520,204},{672,171},{742,151}};
+  V p=hang+axisZ*at[j][0];beam(p-axisZ*(j?6:10),p+axisZ*(j?6:10),at[j][1]+3,at[j][1]+(j?2:0),copper,farRig?16:32);
+ }
+ if(!farRig)for(int j=0;j<16;j++){
+  // A frieze of leaves between the bands.
+  float a=j*TAU/16;V out=axisX*cos1(a)+axisY*sin1(a),up=out*-.06f+axisZ;
+  V p=hang+out*181+axisZ*604,side=axisY*cos1(a)-axisX*sin1(a);
+  for(int q=-1;q<=1;q++)beam(p-up*22,p+up*(q?20:40)+side*(q*24),7,1.5f,copper*1.1f,5);
+ }
+ {float swing=sin1(s.t*2)*34;V a=hang+axisZ*640,b=hang+axisX*swing+axisZ*398;
+ beam(a,b,11,13,iron,8);oval(b-axisZ*14,{44,44,50},copper*.8f,12);}
+ // The yoke: one great beam, strapped to the crown of the bell.
+ V yoke=hang+axisZ*806;
+ casing(yoke,46,272,30,.94f,oak);casing(yoke+axisZ*40,34,150,14,.8f,oak*.8f);
+ for(int a=-1;a<=1;a+=2)for(int j=0;j<2;j++)casing(yoke+axisY*(a*(74+j*118.f)),52,14,36,1,copper);
+ // A garden has taken root along it.
+ if(!farRig)for(int j=0;j<14;j++){
+  float f=rand1(j+id+811),y=(j-6.5f)*37;if(ab(y)<80)continue;
+  V p=yoke+axisY*y+axisX*(f*44-22)+axisZ*30;
+  beam(p,p+axisZ*(26+20*f),3.6f,2,oak*.7f,5);
+  V leaf=mix(rgb(0xc2401f),rgb(0xeaa62c),rand1(j+77));
+  stone(p+axisZ*(44+26*f),24+9*f,24+9*f,20+8*f,leaf,6);
+ }
+ bind(id,from,TRUNK,pos(lean,0,bob));
+ for(int a=-1;a<=1;a+=2){
+  Region limb(id,a>0?2:3);
+  Reach r=reachOf(s,a,{-20+lean*.8f,a*262.f,800+bob},{-26,a*318.f,560+bob*.8f},{58,a*300.f,322+bob*.6f});
+  if(a<0&&openPalm(id,r.a,r.b,r.c,oak,copper))continue;
+  from=count;
+  oval(r.a,{44,44,44},copper,12);beam(r.a,r.b,27,21,oak,9);hoop(r.a,r.b,.5f,30,10);
+  bind(id,from,upperOf(a),r.a,pitchOf(r.a,r.b));from=count;
+  oval(r.b,{36,36,36},copper,12);beam(r.b,r.c,22,27,oak,9);hoop(r.b,r.c,.7f,32,16);
+  V x=norm(r.c-r.b)*k;oval(r.c,{38,38,38},copper,12);
+  for(int j=0;j<3;j++){
+   float u=j*TAU/3;V out=axisX*cos1(u)+axisY*sin1(u),p=r.c+x*20+out*22,q=p+x*46+out*20,e=q+x*44-out*26;
+   beam(p,q,12,10,oak,7);beam(q,e,10,5,copper,7);
+  }
+  bind(id,from,Bone(upperOf(a)+1),r.b,pitchOf(r.b,r.c));
+  heldRock(s,r.c,{STONE,slate,basalt,rgb(0),30,0,2});
+ }
+ Region face(id,1);
+ from=count;
+ V head=s.head;
+ beam(yoke+axisZ*20,head-axisZ*66,44,58,copper,12);
+ {Nod tilt(id,s.t);
+ // Lantern house: a gallery with a rail, eight panes and a steep roof.
+ beam(head-axisZ*70,head-axisZ*56,104,112,oak,16);
+ for(int j=0;j<16&&!farRig;j++){float u=j*TAU/16;V p=head+axisX*(106*cos1(u))+axisY*(106*sin1(u))-axisZ*56;beam(p,p+axisZ*30,2.6f,2.6f,iron,4);
+  float w=u+TAU/16;V q=head+axisX*(106*cos1(w))+axisY*(106*sin1(w))-axisZ*56;beam(p+axisZ*30,q+axisZ*30,3,3,copper,4);}
+ float lid=blink(s);
+ for(int j=0;j<8;j++){
+  float u=(j+.5f)*TAU/8,w=u+TAU/8;
+  V p=head+axisX*(76*cos1(u))+axisY*(76*sin1(u)),q=head+axisX*(76*cos1(w))+axisY*(76*sin1(w));
+  beam(p-axisZ*56,p+axisZ*52,6,6,iron,5);
+  // The panes glow softly. The one it looks through is brightest, and a
+  // louvre falls across it for a blink.
+  V m=(p+q)*.5f-head;float ahead=.5f+.5f*dot(norm(m),norm(axisX));
+  float high=52*lid;int first=count;V c=flame*(.34f+.66f*ahead*ahead);
+  surface(p-axisZ*high,q-axisZ*high,p+axisZ*high,c);surface(p+axisZ*high,q-axisZ*high,q+axisZ*high,c);shine(first);
+  if(!farRig)beam((p+q)*.5f-axisZ*52,(p+q)*.5f+axisZ*52,2.4f,2.4f,iron,4);
+ }
+ jewel(head+axisX*(52+8*sin1(s.t*.7f))+axisY*(24*sin1(s.t*.9f)),{26,17,34*lid+2},mix(flame,V{255,255,240},.6f),8);
+ constexpr float roof[][2]={{50,0},{52,108},{62,110},{88,74},{122,38},{150,16},{158,0}};
+ turned(head,roof,7,16,14,band);
+ }
+ bind(id,from,SKULL,s.head,inspect[id]*.87f);
+}
+// Its crown is a weathervane that carries the jewel in a ring.
+void vane(V p,int id,bool alive){
+ gem[id]=count;const V iron=rgb(0x2c2622),gold=rgb(0xe0a847);
+ beam(p-axisZ*20,p+axisZ*22,7,4,iron,6);
+ if(alive){
+  p=p+axisZ*62;int from=count;
+  for(int i=0;i<6;i++){
+   float u=i*TAU/6,v=(i+1)*TAU/6;
+   V l=p+axisX*(cos1(u)*36)+axisY*(sin1(u)*36),r=p+axisX*(cos1(v)*36)+axisY*(sin1(v)*36);
+   face(l,r,p-axisZ*44,i%2?0xff1f7fe8:0xff3fa4ff);face(l,r,p+axisZ*44,i%2?0xff6cc4ff:0xffb4e4ff);
+  }
+  shine(from);
+  for(int i=0;i<14;i++){float u=i*TAU/14,v=(i+1)*TAU/14;beam(p+axisY*(cos1(u)*58)+axisZ*(sin1(u)*58),p+axisY*(cos1(v)*58)+axisZ*(sin1(v)*58),4,4,gold,5);}
+ }
+ endGem[id]=count;
 }
 // A crown of forged tines that lean inward around a floating ruby.
 void crown(V p,int id,bool alive){

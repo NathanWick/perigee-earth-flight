@@ -3,10 +3,24 @@
 const giants=(()=>{
  const actors=new Map(),rocks=[],flashes=[],layer=document.createElement('div')
  const hp=4,reach=5900,reload=1.12,windup=2.4,falling=13,settle=9
- const names=['Cairn','Vesper','Beacon'],wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
+ const names=['Cairn','Vesper','Beacon','Bellwether'],wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
  let attention,cross,soleData,feetData,ridges,palms,airgun=false,volley=0,aimNext,turn=0,tailHint,clampTime=0,lastSlice=-100,blasts=[]
  let aimStart=0,boltStage=0
  const aiming=new Set()
+ // How each kind behaves. A gentle one never answers a shot.
+ const tempers=[{},{},{},{gentle:true}]
+ // Titans that live somewhere, by number: [x, y, size, heading, kind, -1,
+ // loop]. A place adds its own, and a loop of [east, north] metres around
+ // x, y if it should keep to a path instead of wandering. Below half size a stride is as long as the legs allow
+ // and a rider's pace is a person's.
+ const residents=new Map()
+ const small=o=>o.k<.5
+ // Only the tall ones call up the sights and the ride buttons from afar.
+ const quarry=o=>o.hp&&!small(o)&&o.d<reach
+ function lodge(id,at){
+  if(!at){residents.delete(id);if(actors.delete(id)&&s.climb?.id===id)dismount()}
+  else residents.set(id,at)
+ }
  let m,c,bodies,ruins,stones,near=[],scope=false,chosen,fireAt=-Infinity,last=0,camera,seen,stunned=-1e12
  layer.id='hunt';layer.hidden=true
  layer.innerHTML='<button id="findGiant">Locate</button><span></span><button id="rifleScope">Scope</button>'
@@ -30,10 +44,11 @@ const giants=(()=>{
  }
  function actor(id,spawn){
   if(actors.has(id))return actors.get(id)
+  spawn??=residents.get(id)
   const n=Math.floor(id/10001)-5000,r=id%10001-5000
   const rand=j=>((Math.imul(id^j,19349663)>>>0)%997)/997
-  const [x,y,k,dir,kind,born]=spawn||[(n+rand(521)*.48-.24)*6500,(r+rand(281)*.48-.24)*6500,.86+rand(18)*.39,TAU*rand(823),id&1,-1]
-  const o={id,x,y,homeX:x,homeY:y,k,dir,kind,born,name:names[kind],hp,condition:things.whole('titan'),locks:3,last:-1e12,dead:-1e12,attack:-1e12,bearing:dir,seed:rand(328)*12,spine:new Float32Array(100)}
+  const [x,y,k,dir,kind,born,loop]=spawn||[(n+rand(521)*.48-.24)*6500,(r+rand(281)*.48-.24)*6500,.86+rand(18)*.39,TAU*rand(823),id&1,-1]
+  const o={id,x,y,homeX:x,homeY:y,k,dir,kind,born,loop,name:names[kind],hp,condition:things.whole('titan'),locks:3,last:-1e12,dead:-1e12,attack:-1e12,bearing:dir,seed:rand(328)*12,spine:new Float32Array(100)}
   actors.set(id,o);return o
  }
  // Integrate the heading in equal steps of arc length. Opposite halves
@@ -42,9 +57,20 @@ const giants=(()=>{
  const rate=2.1,legs=5,period=23*legs,res=12,N=period*res
  function routeFor(o){
   const path=new Float64Array(3*(N+1))
+  if(o.loop){
+   // Equal steps along the closed loop, however its points are spaced.
+   const n=o.loop.length,far=[0]
+   for(let i=0;i<n;i++)far.push(far[i]+Math.hypot(o.loop[(i+1)%n][0]-o.loop[i][0],o.loop[(i+1)%n][1]-o.loop[i][1]))
+   const on=d=>{d=(d%far[n]+far[n])%far[n];let i=0;while(far[i+1]<d)i++;const a=o.loop[i],b=o.loop[(i+1)%n],f=(d-far[i])/(far[i+1]-far[i]);return [mix(a[0],b[0],f),mix(a[1],b[1],f)]}
+   for(let i=0;i<=N;i++){
+    const d=far[n]*i/N,a=on(d-3),b=on(d+3),yaw=Math.atan2(b[1]-a[1],b[0]-a[0]),j=3*i
+    ;[path[j],path[j+1]]=on(d);path[j+2]=i?path[j-1]+wrap(yaw-path[j-1]):yaw
+   }
+   return path
+  }
   const mirror=o.id&1?1:-1,phase=o.seed,wide=1.18+.21*Math.sin(phase*13)
   const bend=a=>wide*Math.sin(2*a+phase)+.55*Math.sin(4*a+phase*3)+.24*Math.sin(8*a-phase)
-  const start=bend(0),step=211/res
+  const start=bend(0),step=211*(small(o)?o.k:1)/res
   for(let i=0;i<=N;i++){
    const t=i*TAU/N,j=3*i
    path[j+2]=o.dir+mirror*(t+bend(t)-start)
@@ -185,14 +211,15 @@ const giants=(()=>{
   }
   // A guardian strides over most crests. Once in each circuit of five
   // traverses it leaves the ground, and the landing is felt for miles.
-  const leaps=((leg%legs)+legs)%legs===3&&!(t>=o.lameAt&&(o.pace<1||leg===o.grounded))
+  const leaps=!small(o)&&((leg%legs)+legs)%legs===3&&!(t>=o.lameAt&&(o.pace<1||leg===o.grounded))
   const flight=leaps?(d-o.crest+1.5)/3:0,u=sat(flight),air=4*u*(1-u)
   const tuck=smooth(0,.79,air),compress=leaps?88*smooth(.42,0,Math.abs(flight+.09))+104*smooth(.38,0,Math.abs(flight-1.07)):0
   const left=plant(o,r,0,total,cs,sn,tuck),right=plant(o,r,1,total,cs,sn,tuck)
   const floor=.6*base+.2*(left+right)-compress*o.k
   const leap=air*o.apex+tuck*(mix(o.take,o.land,u)-floor)
   o.air=air;o.progress=d
-  o.z=floor-22+leap
+  const sunk=small(o)?22*o.k:22 // how deep the soles press in
+  o.z=floor-sunk+leap
   const age=t-o.last,wind=t-o.attack,death=t-o.dead
   const phase=t*.51+o.seed,hit=smooth(.78,0,age)
   // Examine the verge during alternate rest stops. Ease into the crouch
@@ -203,7 +230,7 @@ const giants=(()=>{
   const bob=-Math.max(inspect*137,sag(o,t))+10*Math.sin(phase)+hit*14+12*pace*Math.sin(step*2)*(1-tuck)-22*air
   const ew=(o.kind?79:23)+lean
   o.eye=[o.x+ew*o.k*cs,o.y+ew*o.k*sn,o.z+(1079+bob)*o.k]
-  o.row=[o.x,o.y,o.z,o.k,yaw,o.kind,phase%TAU,age,o.hp?-1:death*6.7/falling,wind*1.6/windup,bob,lean,o.born<0?1:sat((t-o.born)/settle),pace*(1-tuck),mix((left-floor+22)/o.k,22,tuck)+r.legs[0].lift,mix((right-floor+22)/o.k,22,tuck)+r.legs[1].lift]
+  o.row=[o.x,o.y,o.z,o.k,yaw,o.kind,phase%TAU,age,o.hp?-1:death*6.7/falling,wind*1.6/windup,bob,lean,o.born<0?1:sat((t-o.born)/settle),pace*(1-tuck),mix((left-floor+sunk)/o.k,22,tuck)+r.legs[0].lift,mix((right-floor+sunk)/o.k,22,tuck)+r.legs[1].lift]
   // Continuous surface from the tail tip over the shoulders to the crown.
   // The renderer consumes exactly these cross-sections.
   const tailZ=r.floor[0]
@@ -285,7 +312,7 @@ const giants=(()=>{
   if(!outdoors())return
   const near=1.9/Math.sqrt(1+d/360),bus=horizon(d,x,y,o),rate=.92+.16*Math.random()
   const recorded=globalThis.fieldAudio?.play(ac,'bigboom',.52*rate,.62*power*near,bus)
-  if(recorded)fieldAudio.play(ac,o.kind===2?'land':'digrock',.34*rate,.34*power*near,bus)
+  if(recorded)fieldAudio.play(ac,o.kind>1?'land':'digrock',.34*rate,.34*power*near,bus)
   // The pressure wave itself, too low for small speakers to exaggerate.
   tone(bus,46*rate,25,1.25,(recorded?.16:.3)*power*near,.02)
  }
@@ -304,7 +331,12 @@ const giants=(()=>{
   const bus=horizon(d,x,y,o),near=4.2*power/Math.sqrt(1+d/900),throat=ac.createBiquadFilter()
   throat.type='lowpass';throat.Q.value=2.2;throat.connect(bus)
   const t=ac.currentTime
-  if(o.kind===2){
+  if(o.kind===3){
+   // One slow stroke of a great bell: a hum, the note and its partials.
+   throat.frequency.value=1500;throat.Q.value=.3
+   const pitch=small(o)?2.4:1
+   for(const [hz,level,length] of [[49,.10,9],[98,.09,7],[117.6,.05,5],[147,.035,4],[196,.045,3],[261,.02,2]])tone(throat,hz*pitch,hz*pitch*.998,length,level*near*(small(o)?.35:1),.012)
+  }else if(o.kind===2){
    throat.frequency.value=310
    for(const [hz,late] of [[55,0],[55.4,0],[82.6,.05],[41.2,3.6],[41.5,3.6],[61.9,3.65]])tone(throat,hz,hz*.988,late?4.6:3.2,.05*near,.35,'sawtooth',late)
   }else if(o.kind===1){
@@ -323,16 +355,16 @@ const giants=(()=>{
   for(let i=0;i<2;i++){
    const leg=r.legs[i],pad=leg[0]
    if(continuous&&o.hp&&!o.air&&(land||!o.wasAir&&leg.n!==leg.prev&&o.progress<22.99)){
-    m.giantStep(pad.x,pad.y,pad.b,o.k)
+    if(!small(o))m.giantStep(pad.x,pad.y,pad.b,o.k) // a small one treads softly
     leg.dust=t;leg.power=land?1:.64
     const d=Math.hypot(x-pad.x,y-pad.y)
-    const strength=leg.power*(.3*smooth(4200,900,d)+.7*smooth(1500,85,d))
+    const strength=(small(o)?.22*smooth(90,10,d):1)*leg.power*(.3*smooth(4200,900,d)+.7*smooth(1500,85,d))
     if(strength>.004&&!s.climb&&(!land||i===0)){
      const due=t+d/GROUND
      // A distant step never cuts short a stronger one still arriving.
      if(t>=impactAt+.5||strength>force){force=Math.max(tremor(),strength);impactAt=due;felt=false}
     }
-    if(d<6000&&(!land||i===0))footfall(o,x,y,d,s.climb?.35:land?1:.72)
+    if(d<(small(o)?300:6000)&&(!land||i===0))footfall(o,x,y,d,(small(o)?.16:1)*(s.climb?.35:land?1:.72))
    }
    leg.prev=leg.n
    r.soles[i*4+3]=leg.dust===undefined?0:Math.max(0,1-(t-leg.dust)/(11*leg.power))
@@ -347,18 +379,18 @@ const giants=(()=>{
  }
  // A name and a height, once for each guardian that comes into view.
  const plate=document.createElement('div');plate.id='titanName';plate.hidden=true;$('hud').append(plate)
- const met=new Set(),titles=['The mountain that walks','The storm that breathes','The city that wandered off']
+ const met=new Set(),titles=['The mountain that walks','The storm that breathes','The city that wandered off','The bell that went looking for its valley']
  let named=-1e8
  function introduce(t,x,y){
   if(named>t+1)named=-1e8
   if(t-named>=6.5)plate.hidden=true
   if(panel||s.climb||scope||trail.chase||t-named<9)return
-  const o=near.find(o=>o.hp&&!met.has(o.id)&&o.d<4600&&(o.born<0||t-o.born>4.5)&&Math.abs(wrap(Math.atan2(o.x-x,o.y-y)-s.yaw))<.5)
+  const o=near.find(o=>o.hp&&!met.has(o.id)&&o.d<(small(o)?260:4600)&&(o.born<0||t-o.born>4.5)&&Math.abs(wrap(Math.atan2(o.x-x,o.y-y)-s.yaw))<.5)
   if(!o)return
   met.add(o.id);if(met.size>200)met.clear()
   named=t
   const title=document.createElement('strong'),line=document.createElement('span')
-  title.textContent=o.name;line.textContent=titles[o.kind]+'  ·  '+(Math.round(118*o.k)*10).toLocaleString('en-US')+' m tall'
+  title.textContent=o.name;line.textContent=titles[o.kind]+'  ·  '+(small(o)?Math.round(1180*o.k):Math.round(118*o.k)*10).toLocaleString('en-US')+' m tall'
   plate.replaceChildren?.(title,line);plate.hidden=false
  }
  let cellX,cellY
@@ -398,6 +430,7 @@ const giants=(()=>{
     if((Math.abs(u)>1||Math.abs(v)>1)&&wildCell(id))territories.push(id)
    }
   }
+  for(const [id,[u,v]] of residents)if(Math.hypot(x-u,y-v)<3200)collect(actor(id))
   for(const id of territories)collect(actor(id))
   if(actors.size>48)for(const [id,o] of actors)if(o.born<0&&t-o.last>250&&!active.includes(o))actors.delete(id)
   near=active.sort((a,b)=>a.d-b.d).slice(0,12)
@@ -467,6 +500,7 @@ const giants=(()=>{
    }
    if(!o.hp){o.dead=t;if(event.age<4&&camera)voice(o,camera.x,camera.y,o.d,1.2);return}
   }
+  if(tempers[o.kind].gentle)return
   const {work,sense}=things.able('titan',o.condition)
   // The left arm throws and the head strikes with lightning.
   if(!o.condition[2]&&!sense||t-o.attack<3.7+1.1*(1-work))return
@@ -591,6 +625,7 @@ const giants=(()=>{
   s.climb=null;s.feet=undefined;s.east=s.north=s.v=s.jv=0
   s.jump=Math.max(0,(h||0)-alpine.height(s));s.falling=s.jump>0
  }
+ const pace=o=>small(o)?.12/o.k:1
  function ride(dt,input){
   const r=s.climb,o=actors.get(r.id)
   if(!o||!o.hp||(s.body||0)!==(globalThis.groundId||0)){dismount();return false}
@@ -605,7 +640,7 @@ const giants=(()=>{
    const v=(f*Math.sin(angle)+l*Math.cos(angle))/n,w=(f*Math.cos(angle)-l*Math.sin(angle))/n
    const put=(a,b,z)=>{place(o.x+(a*cs-b*sn)*o.k,o.y+(a*sn+b*cs)*o.k);s.feet=o.z+z*o.k+.16}
    if(r.air){
-    const p=r.air,speed=input.boost?85:52,g=9.81/o.k,old=p.z
+    const p=r.air,speed=(input.boost?85:52)*pace(o),g=9.81/o.k,old=p.z
     p.va=mix(p.va,v*speed,1-Math.exp(-dt*6));p.vb=mix(p.vb,w*speed,1-Math.exp(-dt*6))
     // Stay in the moving upper-body frame on a hand-to-head leap,
     // even when the guardian lowers its shoulders to investigate.
@@ -637,7 +672,7 @@ const giants=(()=>{
     if(s.feet<m.terrainLevel(x,y)+1||p.z< -250){dismount();s.jv=0}
     return true
    }
-   const speed=input.boost?43:9
+   const speed=(input.boost?43:9)*pace(o)
    r.a+=dt*speed*v;r.b+=dt*speed*w
    const root=Math.max(1,Math.hypot(r.a,r.b)/91)
    r.a/=root;r.b/=root;s.v=Math.hypot(v,w)*speed*o.k;s.stride+=s.v*dt*1.45
@@ -645,7 +680,7 @@ const giants=(()=>{
    return true
   }
   const dir=input.forward||0,side=input.side||0
-  s.v=Math.abs(dir)*(input.boost?84:17);s.stride+=s.v*dt*.36
+  s.v=Math.abs(dir)*(input.boost?84:17)*(small(o)?.14:1);s.stride+=s.v*dt*.36
   const i=Math.min(23,Math.floor(r.j)),u=tread(o,i),v=tread(o,i+1)
   const len=Math.max(1,Math.hypot(u[0]-v[0],u[1]-v[1],u[2]-v[2]))
   r.j=Math.max(0,Math.min(24,r.j+Math.sign(dir)*s.v*dt/len))
@@ -679,7 +714,7 @@ const giants=(()=>{
    const p=r.air
    if(p.count<3){
     // A powered impulse, then a gravity arc in the moving giant frame.
-    p.vz=Math.min(94,Math.max(0,p.vz)+(p.count?29:43));p.count++
+    p.vz=Math.min(94*pace(o),Math.max(0,p.vz)+(p.count?29:43)*pace(o));p.count++
     notify('Jump '+p.count+'/3 · Steer toward the head or back')
    }
    return true
@@ -695,6 +730,7 @@ const giants=(()=>{
  cannon.onclick=()=>fire()
  handlers.F2=()=>summon()
  handlers.Beacon=()=>summon(2)
+ handlers.Bellwether=()=>summon(3)
  handlers.Digit6=approachTail
  handlers.Digit5=()=>{if(canFly())locate()}
  function equip(i,prior){
@@ -807,7 +843,7 @@ const giants=(()=>{
     const [a,b,z]=tread(o,0)
     return Math.hypot(a-x,b-y,z-victim[2])<15
    })
-   palm.hidden=!!s.climb||!near.some(o=>o.hp&&(o.d<2600||on))
+   palm.hidden=!!s.climb||!near.some(o=>o.hp&&(o.d<(small(o)?70:2600)||on&&!small(o)))
    route.classList.toggle('attached',!!(s.climb||tailHint))
    if(s.climb){
     const o=actors.get(s.climb.id)
@@ -821,17 +857,17 @@ const giants=(()=>{
     route.hidden=false;route.textContent=tailHint?'Climb tail · E':'Travel to tail · 6'
    }
   }
-  if(!ship||!near.some(o=>o.hp&&o.d<reach))airgun=false
-  if(ship&&!panel&&near.some(o=>o.hp&&o.d<reach)){
+  if(!ship||!near.some(quarry))airgun=false
+  if(ship&&!panel&&near.some(quarry)){
    layer.hidden=cannon.hidden=$('findGiant').hidden=false
    cannon.textContent=t-fireAt<1.2?'Charging':'Fire · F'
    $('rifleScope').hidden=true
    $('findGiant').textContent='Aim · 5'
-   const o=near.find(o=>o.id===chosen&&o.hp)||near.find(o=>o.hp)
+   const o=near.find(o=>o.id===chosen&&o.hp)||near.find(quarry)
    status.textContent=o.name+'  '+(o.d/1000).toFixed(2)+' km  '+'◆'.repeat(o.hp)+'◇'.repeat(hp-o.hp)+'\nTwin cannons · Target the crown'
   }else if(on){
    const touch=typeof mobileDisplay!=='undefined'&&mobileDisplay
-   const hunting=near.some(o=>o.hp&&o.d<reach)
+   const hunting=near.some(quarry)
    layer.hidden=!touch&&!hunting
    $('findGiant').hidden=!!touch&&!hunting
    $('rifleScope').hidden=false;$('findGiant').textContent='Locate'
@@ -973,5 +1009,5 @@ const giants=(()=>{
   ctx.restore()
  }
  function hide(){huntView(false);layer.hidden=alert.hidden=cannon.hidden=palm.hidden=route.hidden=plate.hidden=true;tailHint=null;camera=null;releaseAim()}
- return {frame,draw,attach,hide,equip,power(step){return scope&&!!globalThis.marksman?.change(step)},tremor,fire,key,zoom,magnification,releaseAim,locate,summon,approachTail,ride,interact,slash,canFly,blast,stun(){stunned=liveWorld.now()+5;releaseAim()}}
+ return {frame,draw,attach,hide,equip,lodge,lodger:id=>actors.get(id),power(step){return scope&&!!globalThis.marksman?.change(step)},tremor,fire,key,zoom,magnification,releaseAim,locate,summon,approachTail,ride,interact,slash,canFly,blast,stun(){stunned=liveWorld.now()+5;releaseAim()}}
 })()

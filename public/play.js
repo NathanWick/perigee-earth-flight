@@ -342,7 +342,7 @@ const playMenu=(()=>{
  $('fairClouds').onclick=()=>{skyRules.clouds(!skyRules.fair);rules()}
  $('weatherSwitch').onclick=$('noWeather').onclick=()=>{skyRules.set(s,'calm',!skyRules.calm);rules();weather()}
  function art(el,i,wide=false){
-  const cols=wide?3:12,rows=wide?4:12
+  const cols=wide?3:12,rows=wide?5:12
   el.style.backgroundPosition=(i%cols)*100/(cols-1)+'% '+Math.floor(i/cols)*100/(rows-1)+'%'
  }
  function card(label,i,wide,choose){
@@ -431,9 +431,9 @@ const playMenu=(()=>{
   })
   b.value=i;$('skies').append(b)
  })
- for(const [i,name] of ['Cairn','Vesper','Beacon'].entries()){
+ for(const [i,name] of ['Cairn','Vesper','Beacon','Bellwether'].entries()){
   const b=card(name,i+9,true,()=>{menu(false);giants.summon(i)})
-  b.append(lineElement('small',['Stone giant','Thunder beast','Steel giant'][i]))
+  b.append(lineElement('small',['Stone giant','Thunder beast','Steel giant','Gentle walking bell'][i]))
   $('giantGrid').append(b)
  }
  art($('browseAnimals').firstElementChild,1)

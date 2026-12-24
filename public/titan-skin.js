@@ -61,6 +61,21 @@ globalThis.titanShader=`
      float beat=pow(.5+.5*sin(hide.w*.0125-t*1.02),5.);
      float vein=(1.-smoothstep(width*.3,width,line))*smoothstep(180.,520.,hide.w);
      glow+=vec3(.10,.68,.88)*vein*(.10+.9*beat)*(.34+.8*night);
+    }else if(family==3){
+     // Hammered copper gone green, over oak. Measured on the skin itself, so
+     // a small one carries the same marks as a tall one.
+     float skin=max(.001,max(length(dFdx(p)),length(dFdy(p)))),k=skin/m;dx*=k;dy*=k;m=skin;
+     float metal=smoothstep(.02,.12,col.g-col.r),a=SHOW(46.),b=SHOW(13.),c=SHOW(3.2);
+     if(a>0.){float v=titanNoise(p/vec3(46.,46.,150.));tone+=.26*(v-.5)*a;}
+     // Rain draws pale runs down the metal and leaves brown where it is worn.
+     float run=titanNoise(p/vec3(15.,15.,170.)),worn=titanNoise(p/vec3(60.,60.,44.)+4.);
+     col=mix(col,vec3(.50,.70,.62)*(.35+.9*dot(col,vec3(.4))),metal*.5*smoothstep(.58,.8,run));
+     col=mix(col,vec3(.42,.23,.12)*(.5+dot(col,vec3(.5))),metal*.72*smoothstep(.60,.76,worn));
+     if(b>0.){vec2 v=titanScale(p/13.);height+=1.1*(1.-smoothstep(.1,.6,v.x))*b*metal;tone+=.10*(v.y-.5)*b*metal;
+      float grain=titanNoise(p/vec3(5.,5.,60.));tone+=.34*(grain-.5)*b*(1.-metal);}
+     if(c>0.){float v=titanNoise(p/3.2);tone+=.10*(v-.5)*c;height+=.18*v*c;}
+     float edge=1.-abs(dot(n,normalize(rel)));
+     col+=surfaceHorizon.rgb*edge*edge*edge*.10*(.4+metal);
     }else{
      // Plating by storeys. The flat sides let windows use a wall's own axes.
      vec3 wall=abs(cross(dFdx(p),dFdy(p)));wall/=max(1.e-9,length(wall));
