@@ -9,7 +9,7 @@ globalThis.townland=(()=>{
  // The first site lies between the city and the village. The second is only
  // used by worlds with something already built on the first.
  const lots=[{x:-2560,y:-2690,z:81},{x:-3400,y:-2600,z:66}]
- const [structure,rail,furniture,foliage,trim,skyline,near]=[0,1,2,3,4,5,6],dome=12,cone=13
+ const [structure,rail,furniture,foliage,trim,skyline,near]=[0,1,2,3,4,5,6],dome=12,cone=13,pane=14,glow=15
  const cover={lawn:0,paving:1,earth:2,sand:3,rock:4,ice:5}
  const both=[-1,1],white=0xf7f4ea,ink=0x2b2a33,glass=0x9fd4e8,asphalt=0x4d5058,walk=0xcfc8ba
  const towns=[
@@ -26,14 +26,10 @@ globalThis.townland=(()=>{
  let mesh,lot=null,site=-1,places=[],built=[]
  const at=(u,v)=>[lot.x+v,lot.y+u]
 
- function build(m,index){
-  mesh=m;lot=lots[index]||null;site=-1;places=[];built=[]
-  if(!m.townOpen)lot=null
-  townland.settle?.(lot)
-  if(!lot)return
-  site=m.groundsDistrict(lot.x,lot.y,lot.z,half,half,90,0x7ba653)
-  if(site<0)throw Error('No room for the towns')
-  m.townOpen(site,lot.x,lot.y,lot.z)
+ // Everything a town is built from, for any pad opened with townOpen. A new
+ // town brings its plan and its colours, and never a second set of walls.
+ function kit(m,lot,site,built=[]){
+  const at=(u,v)=>[lot.x+v,lot.y+u]
   function patch(kind,u,v,w,d,{level=0,margin=0,color=0,round=0}={}){
    if(!m.townPatch(cover[kind],u,v,w,d,level,margin,color,round))throw Error('Invalid town patch '+[kind,u,v])
   }
@@ -56,6 +52,7 @@ globalThis.townland=(()=>{
     dome:(x,y,z,h,r,color)=>member(p(x,y,z),p(x,y,z+h),r,0,[0,0,0],color,dome),
     cone:(x,y,z,h,r,top,color)=>member(p(x,y,z),p(x,y,z+h),r,top,[1,0,0],color,cone),
     ball:(x,y,z,w,l,h,color)=>member(p(x,y,z-h/2),p(x,y,z+h/2),w/2,l/2,d(1,0),color,foliage),
+    globe:(x,y,z,k,color)=>member(p(x,y,z-k/2),p(x,y,z+k/2),k/2,k/2,d(1,0),color,glow),
     // Raised letters across the front, readable from the street.
     text(word,x,y,z,h,color,style=trim){
      const w=h*.42,gap=h*.24,total=word.length*(w+gap)-gap
@@ -89,9 +86,9 @@ globalThis.townland=(()=>{
    }
    if(windows){window_(f,0,d/2,z+sill+tall/2,1.8,tall,edge,pane,0);for(const s of both)window_(f,s*w/2,0,z+sill+tall/2,Math.min(2,d-2),tall,edge,pane,1)}
   }
-  function window_(f,x,y,z,w,h,edge,pane,across){
+  function window_(f,x,y,z,w,h,edge,tint,across){
    const b=(a,l,k,c,style)=>across?f.box(x,y+a,z+k,.3,l,c[1],c[0],style):f.box(x+a,y,z+k,l,.3,c[1],c[0],style)
-   b(0,w,0,[pane,h],near)
+   b(0,w,0,[tint,h],pane)
    for(const s of both){
     if(across){f.box(x,y+s*w/2,z,.36,.12,h+.12,edge,near);f.box(x,y,z+s*h/2,.4,w+.24,.12,edge,near)}
     else{f.box(x+s*w/2,y,z,.12,.36,h+.12,edge,near);f.box(x,y,z+s*h/2,w+.24,.4,.12,edge,near)}
@@ -146,7 +143,7 @@ globalThis.townland=(()=>{
    for(const z of [.28,.62])member(p(0,z),p(1,z),.05,.03,[-dir[1],dir[0],0],color,near)
   }
   const hedge=(u,v,a,b,h=1,color=0x4f8f3a)=>{const f=frame(u,v,1);f.box(0,0,h/2,b,a,h,color,rail);for(let i=0;i<Math.max(a,b)/1.4;i++){const t=(i+.5)*1.4-Math.max(a,b)/2;f.ball(b>a?t:0,b>a?0:t,h,1.5,1.4,.6,color)}}
-  function lamp(u,v,{pole=ink,light=0xffe9a0,h=3.6,arm=0}={}){const f=frame(u,v,1);f.pole(0,0,-.1,h,.08,pole,rail);f.pole(0,0,0,.35,.17,pole,rail);if(arm)f.beam([0,0,h],[arm,0,h+.15],.06,pole,rail);f.ball(arm,0,h+.15,.56,.56,.56,light)}
+  function lamp(u,v,{pole=ink,light=0xffe9a0,h=3.6,arm=0}={}){const f=frame(u,v,1);f.pole(0,0,-.1,h,.08,pole,rail);f.pole(0,0,0,.35,.17,pole,rail);if(arm)f.beam([0,0,h],[arm,0,h+.15],.06,pole,rail);f.globe(arm,0,h+.15,.56,light)}
   function bench(u,v,turn,color){const {box}=frame(u,v,turn);box(0,0,.46,1.7,.46,.08,color,rail);box(0,.22,.8,1.7,.07,.42,color,rail);for(const s of both)box(s*.7,.02,.22,.09,.42,.44,ink,rail)}
   function mailbox(u,v,turn,color){const f=frame(u,v,turn);f.box(0,0,.5,.09,.09,1,0x8a6a48,rail);f.box(0,0,1.12,.26,.46,.26,color,rail);f.box(.16,-.05,1.22,.03,.05,.22,0xe0402f,furniture)}
   function hydrant(u,v,color=0xd8392c){const f=frame(u,v,1);f.pole(0,0,0,.6,.15,color,rail);f.dome(0,0,.58,.2,.17,color);f.beam([-.26,0,.4],[.26,0,.4],.075,color,rail)}
@@ -159,19 +156,31 @@ globalThis.townland=(()=>{
    f.text(word,0,-.12,z,size,letters,rail);if(back)f.text(word,0,-.12,z,size,letters,rail)
   }
   // A road with a kerb walk on both sides and a dashed middle.
-  function road(u,v,w,d,{color=asphalt,side=walk,line=0xf2d65c,step=5}={}){
+  function road(u,v,w,d,{color=asphalt,side=walk,line=0xf2d65c,step=5,clear=0}={}){
    const along=w>d
    if(side)patch('paving',u,v,w+(along?0:1.9),d+(along?1.9:0),{color:side})
    roads.push(()=>{
     patch('paving',u,v,w,d,{color})
     if(line)for(let i=-Math.floor((Math.max(w,d)-2)/step);i<=(Math.max(w,d)-2)/step;i++){
      const a=u+(along?i*step:0),b=v+(along?0:i*step)
-     if(Math.hypot(a,b)<54)continue
+     if(Math.hypot(a,b)<clear)continue
      const f=frame(a,b,1);f.box(0,0,.012,along?.16:2,along?2:.16,.03,line,furniture)
     }
    })
   }
   const roads=[]
+  return {at,patch,ground,member,group,frame,tree,walls,window_,gable,front,flat,lounge,counter,picket,hedge,lamp,bench,mailbox,hydrant,rock,sign,road,roads}
+ }
+
+ function build(m,index){
+  mesh=m;lot=lots[index]||null;site=-1;places=[];built=[]
+  if(!m.townOpen)lot=null
+  townland.settle?.(lot)
+  if(!lot)return
+  site=m.groundsDistrict(lot.x,lot.y,lot.z,half,half,90,0x7ba653)
+  if(site<0)throw Error('No room for the towns')
+  m.townOpen(site,lot.x,lot.y,lot.z,half,0)
+  const {patch,ground,member,group,frame,tree,walls,window_,gable,front,flat,lounge,counter,picket,hedge,lamp,bench,mailbox,hydrant,rock,sign,road,roads}=kit(m,lot,site,built)
 
   // ------------------------------------------------------- the ground
   for(const t of towns)if(t.id!=='critterton')patch('lawn',t.u,t.v,66,66,{level:t.level,margin:22})
@@ -182,7 +191,7 @@ globalThis.townland=(()=>{
   patch('earth',mesa.u,mesa.v,78,78,{color:0xd9a866})
   m.townSnow(north.u+3,north.v+3,75,75,1,14)
   // Two avenues cross in the middle, and each town has its own street.
-  road(112,0,60,3.4);road(-112,0,60,3.4);road(0,112,3.4,60);road(0,-112,3.4,60)
+  road(112,0,60,3.4,{clear:54});road(-112,0,60,3.4,{clear:54});road(0,112,3.4,60,{clear:54});road(0,-112,3.4,60,{clear:54})
   road(96,-86,3.2,82);road(96,86,3.2,82,{color:0x59606b,side:0xdfe6ec,line:0});road(-96,-86,3.2,82,{line:0xf4efe0,side:0xb9a58c})
   road(-96,84,3.4,80,{color:0xc58d52,side:0,line:0})
   for(const lay of roads)lay()
@@ -559,5 +568,5 @@ function inRoom(k,taken){
  const i=lots.findIndex((_,i)=>!taken?.has(i))
  return i<0?lots.length:i
 }
- return {lots,towns,half,pals,choose,inRoom,crowded,build,name,populate,tick,use,get target(){return target&&{name:species[target.animal.type]}},get places(){return places},get lot(){return lot},get site(){return site},structures:()=>built}
+ return {kit,lots,towns,half,pals,choose,inRoom,crowded,build,name,populate,tick,use,get target(){return target&&{name:species[target.animal.type]}},get places(){return places},get lot(){return lot},get site(){return site},structures:()=>built}
 })()

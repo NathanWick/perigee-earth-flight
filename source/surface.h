@@ -100,6 +100,9 @@ void draw(){
   batch[Blocks].valid=batch[Village].valid=false;
   for(auto &b:timber)b.valid=false;
  }
+ // Town windows and lamps change once at dusk and once at dawn.
+ static bool lamps;
+ if(lamps!=commons::evening()){lamps=!lamps;batch[Blocks].valid=batch[Village].valid=false;}
  if(tracks::dirty){
   if(tracks::dirty&2)batch[Grass].valid=false;
   if(tracks::dirty&4)batch[Blocks].valid=batch[Village].valid=false;

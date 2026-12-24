@@ -56,6 +56,7 @@ globalThis.panelDial=(()=>{
    trip('wildpark','Wildhaven Zoo','137 habitats · Main gate',photo('park')),
    trip('city','Juniper City','2.4 km of streets, towers and shops',photo('city')),
    trip('farms','Terrace Farms','Rice terraces and herds',photo('farms')),
+   ...globalThis.tamarack?.places?.length?[trip('hollow','Tamarack Hollow','Bell founders in the autumn hills',photo('hollow'))]:[],
    lazy({name:'Saturday Corners',note:'Five little cartoon towns',art:photo('towns')},cornersRing),
    trip('bikini','Bikini Atoll','The 1946 fleet and its atomic test',photo('bikini')),
    {name:'Pinecrest Zoo',note:busy()||'Visit the alligator habitat',art:photo('zoo'),disabled:!!busy(),choose:()=>$('goZoo').click()},
