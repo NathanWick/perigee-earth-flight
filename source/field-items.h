@@ -1,5 +1,4 @@
 // Portable products use world depth and the same lighting as timber.
-namespace woodland {void stone(V o,float size,U id,float snow,float years=0,float damp=0);}
 namespace portable {
 float rows[128][10],task[5];
 int used;
@@ -13,13 +12,15 @@ void shape(int kind,bool bird,bool horns,float rock=1,U look=0,bool round=false)
    stick(pos(-.33f,0,.03f),pos(.33f,0,.03f),.031f,bark);
    stick(pos(.09f,0,.03f),pos(.22f,.093f,.05f),.018f,bark);
   }else if(kind==2&&rock>1){
-   // The rock from the hillside at its own size. Boulders of the wide scatter
-   // are round. The others have facets and a smaller stone beside them.
-   float size=rock*.182f;
-   if(round){oval(pos(0,0,.35f*size),V{1,.74f,.61f}*size,ages::weathered(mix(rgb(0x716e65),rgb(0xa2a191),rand1(look+55)),ages::Stone,look,X,Y),5);return;}
-   const float years=ages::since(0),damp=years>0?1-dryland(X,Y):0;
-   woodland::stone(pos(0,0,.19f*size),size,look,0,years,damp);
-   woodland::stone(pos(.87f*size,0,.08f*size),size*.45f,look+9,0,years,damp);
+   // The rock from the hillside at its own size, shape and colour. Those of
+   // the small scatter have a lesser stone beside them.
+   const float size=rock*.182f,years=ages::since(0),damp=years>0?1-dryland(X,Y):0;
+   const float wide=size*(round?.85f:.76f),tall=size*(round?.47f:.57f);
+   if(boulders::hand(pos(0,0,.12f*size),wide,tall,look,years,damp))
+    {if(!round)boulders::hand(pos(.87f*size,0,.05f*size),wide*.45f,tall*.45f,look+9,years,damp);return;}
+   const int level=gpu?2:1;
+   boulders::draw(pos(0,0,.12f*size),wide,tall,boulders::shapeOf(look),boulders::dress(look,0,years,damp),level);
+   if(!round)boulders::draw(pos(.87f*size,0,.05f*size),wide*.45f,tall*.45f,boulders::shapeOf(look+9),boulders::dress(look+9,0,years,damp),level-1);
   }else if(kind==2){
    oval(pos(0,0,.074f),{.126f,.15f,.091f},rgb(0x777e8e),6);
   }else if(kind==3||kind==9){
@@ -94,7 +95,9 @@ void draw(){
   int start=count;
   LocalRig tile;modelTail={p[7],p[8],0};
   space({p[0],p[1],p[2]},p[4],1,0);
+  boulders::chosen=p[6]>=2;
   shape(kind,int(p[6])&1,p[9],kind==2?ab(p[5]):1,__builtin_bit_cast(U,p[9]),p[5]<0);
+  boulders::chosen=false;
   if(p[6]>=2)interaction::add(start,count);
  }
 }

@@ -1437,6 +1437,10 @@ const alpine=(()=>{
   let grown=null
   try{grown=globalThis.treeline?.attach(gl,m,attach,mobile||earthBoot.state.level===2,blastShader)||null}
   catch(error){console.warn('Tree models',error)}
+  // Loose rocks share the trees' light, haze and sheet of surfaces.
+  let stones=null,stonesNow=null
+  try{stones=globalThis.rocks?.attach(gl,m,attach,grown,mobile||earthBoot.state.level===2)||null}
+  catch(error){console.warn('Rock models',error)}
   // The wind that every tree feels. Rain and storms bring more of it.
   function treeScene(p,x,y,w,h){
    const u=cityFrameNow||cityScene(p,x,y,w,h),storm=config[134]?.5+.25*(config[244]||1):0
@@ -1445,6 +1449,12 @@ const alpine=(()=>{
   }
   // The outline of a standing tree comes from its own model.
   function outlineTree(x,y,w,h){
+   if(stonesNow){
+    const a=overhead.active?overhead.width:w,b=overhead.active?overhead.height:h
+    const drawn=stones.outline(stonesNow,a,b,Math.min(2,Math.max(.8,b/innerHeight)))
+    gl.useProgram(program);gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,immediate)
+    if(drawn)return true
+   }
    const at=grownNow&&m.standTarget();if(!at)return false
    const [tx,ty]=new Float32Array(m.memory.buffer,at,2)
    const a=overhead.active?overhead.width:w,b=overhead.active?overhead.height:h
@@ -1457,8 +1467,13 @@ const alpine=(()=>{
    if(grown)gl.uniform1i(crownsAt,grownNow?grown.bark:9)
    if(!grownNow){gl.uniform1i(boleCount,-1);return}
    grownNow.shocks=waves
+   if(stones)stones.draw(grownNow)
    grown.draw(grownNow);gl.useProgram(program)
    gl.uniform1i(boleCount,grown.lay(grownNow));gl.uniform4fv(boleAt,grown.boles)
+  }
+  // Rocks that are carried or thrown move, so no kept picture may hold them.
+  function drawCarried(){
+   if(stonesNow&&stones.drawHeld(stonesNow)){gl.useProgram(program);gl.bindVertexArray(vao)}
   }
   const ruinDust=cityView&&globalThis.collapse?.attach(gl,attach)
   function drawDust(){
@@ -1845,6 +1860,7 @@ const alpine=(()=>{
     }
    })
    gl.uniform1f(breeze,(config[3]*2.1+x*.37+y*.64)%(2*Math.PI))
+   drawCarried()
    gl.uniform3f(walker,...parting);drawLayer(5)
    gl.uniform1i(pass,0)
    gl.bindVertexArray(dynamic.array)
@@ -2141,9 +2157,11 @@ const alpine=(()=>{
     gl.uniform1f(cityNight,cityFrameNow?.night||0)
     if(cityFrameNow)gl.uniform4fv(cityAge,metro.wear().subarray(4))
    }
-   grownNow=null
+   grownNow=stonesNow=null
+   if(stones&&!p.diveView&&!globalThis.groundId){stonesNow=treeScene(p,x,y,w,h);gl.useProgram(program);gl.bindVertexArray(vao);gl.viewport(0,0,w,h)}
    if(grown&&!p.diveView&&!globalThis.groundId&&(p.body||0)===(globalThis.groundId||0)&&!m.interiorPass?.()){
     if(grown.tend(x,y,m.standReach(),!grown.stats.squares)&&page)page.valid=false
+    if(stones?.tend(x,y,m.standReach(),!stones.stats.squares)&&page)page.valid=false
     grownNow=treeScene(p,x,y,w,h);gl.useProgram(program);gl.bindVertexArray(vao);gl.viewport(0,0,w,h)
    }
    markSoil=!!soil
@@ -2190,6 +2208,7 @@ const alpine=(()=>{
     gl.uniform1i(terrain,0);gl.drawArrays(gl.TRIANGLES,blocks,split-blocks)
    }
    paint()
+   drawCarried()
    gl.uniform1i(terrain,0)
    if(m.waveVertices()||(config[134]===6&&!funnelView?.[0]||config[134]===5&&!frontView)||config[252]){gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)}
    moving(split,count-split,split)

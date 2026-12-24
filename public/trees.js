@@ -775,7 +775,7 @@ globalThis.treeline=(()=>{
   const crisp=n=>{if(sharp)gl.texParameterf(gl.TEXTURE_2D_ARRAY,sharp.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(n,gl.getParameter(sharp.MAX_TEXTURE_MAX_ANISOTROPY_EXT)))}
   array(LEAVES,side,14,gl.RGBA8,gl.CLAMP_TO_EDGE);crisp(4)
   paintLeaves(side).forEach((data,i)=>shrink(data,side).forEach((d,k)=>gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,k,0,0,i,side>>k,side>>k,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(d.buffer,d.byteOffset,d.length))))
-  const grainSide=small?256:512,grain=array(BARK,grainSide,7,gl.RGBA8,gl.REPEAT);crisp(8)
+  const grainSide=small?256:512,grain=array(BARK,grainSide,7+(globalThis.rocks?.layers||0),gl.RGBA8,gl.REPEAT);crisp(8)
   {
    const running=gl.getParameter(gl.CURRENT_PROGRAM),press=make('out vec2 uv;void main(){vec2 at=vec2(gl_VertexID==1?2.:0.,gl_VertexID==2?2.:0.);uv=at;gl_Position=vec4(2.*at-1.,0.,1.);}','precision highp int;'+barkPaint)
    const frame=gl.createFramebuffer(),blank=gl.createVertexArray();gl.bindVertexArray(blank);gl.bindFramebuffer(gl.FRAMEBUFFER,frame);gl.viewport(0,0,grainSide,grainSide)
@@ -1176,5 +1176,5 @@ globalThis.treeline=(()=>{
    }}
   return globalThis.stand=self
  }
- return {attach,grow,kinds,paintLeaves,barkInk:barkInk('crowns')}
+ return {attach,grow,kinds,paintLeaves,lighting,barkInk:barkInk('crowns')}
 })()

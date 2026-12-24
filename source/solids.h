@@ -185,13 +185,13 @@ API(solidSlide) void slide(double x,double y,float z,float tall,float stride,flo
   // Twice, for a corner between two of them.
   for(int k=0;k<2;k++){
    trunks(x+a,y+b,w+.25f,meet);objects(x+a,y+b,z,w+.25f,meet);
-   woodland::stones(x+a,y+b,w+.25f,[&](double p,double q,float base,float h,float r){
-    // The cap of a stone can be walked on. Its flank stops a boot where it
+   woodland::stones(x+a,y+b,w+.25f,[&](const boulders::Rest &r){
+    // The top of a stone can be walked on. Its flank stops a boot where it
     // rises more than a stride.
-    if(base>=z+1.68f)return;
-    const float rise=z+stride-base;
-    if(h>2.05f)meet(post(p,q,base,h,r));
-    else if(rise<h)meet(post(p,q,base,h,mx(0,r*root(1-sq(mx(0,rise)/h))-w)));
+    if(r.z>=z+1.68f)return;
+    const float rise=z+stride-r.z;
+    if(r.tall>2.05f)meet(post(r.x,r.y,r.z,r.tall,r.wide));
+    else if(rise<r.tall*1.3f)meet(post(r.x,r.y,r.z,r.tall,mx(0,boulders::flank(r,x+a,y+b,rise)-w)));
    });
   }
   a+=u;b+=v;
@@ -261,7 +261,7 @@ API(solidRay) float ray(double x,double y,double z,float u,float v,float w,float
   hollows::lodes(a,b,w1,meet);
   roadside::posts(a,b,w1,[&](float p,float q,float foot,float h,float r,bool,int){return meet(post(p,q,foot,h,r));});
   if(c-terrainZ(a,b)<6)for(float t=start+1;t<start+go;t+=2)
-   woodland::stones(x+u*t,y+v*t,1.1f,[&](double p,double q,float foot,float h,float r){meet(post(p,q,foot,h*.8f,r*.8f));});
+   woodland::stones(x+u*t,y+v*t,1.1f,[&](const boulders::Rest &r){meet(post(r.x,r.y,r.z,r.tall*.8f,r.wide*.8f));});
   // City trees too far off to be planted.
   const metro::Sprout *far;
   const int n=metro::distant(fl((a-metro::west)/metro::pitchX),fl((b-metro::south)/metro::pitchY),far);
