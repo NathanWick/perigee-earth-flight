@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
 import {m} from './earth-fixture.mjs'
 const file=n=>read('public/'+n+'.js','utf8')
-const source=['wild','lives','habitat','joinery','metro','aiming','farmland','townland','characters','townsfolk','commons'].map(file).join('\n;')
+const source=['makings','wild','lives','habitat','joinery','metro','aiming','farmland','townland','characters','townsfolk','commons'].map(file).join('\n;')
 const load=vault=>{globalThis.worldVault=vault;return Function('$',source+';return {civic,farmland,townland,characters,species}')(()=>({}))}
 const {civic,townland,characters,species}=load()
 m.seedPark()

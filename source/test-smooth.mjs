@@ -2,7 +2,7 @@
 import {readFileSync as read} from 'node:fs'
 import assert from 'node:assert/strict'
 const js=name=>read('public/'+name+'.js','utf8')
-const game=Function(js('physics')+'\n'+js('universe')+';return {home,fly,walkingView,view,R,HOME_LON,HOME_LAT,exitShip,board,facingShip,setGeo}')()
+const game=Function(js('physics')+'\n'+js('universe')+'\n'+js('bodies')+';return {home,fly,walkingView,view,R,HOME_LON,HOME_LAT,exitShip,board,facingShip,setGeo}')()
 const {home,fly,walkingView,R}=game
 const at=q=>[(q.lon-game.HOME_LON)*R*Math.cos(game.HOME_LAT),(q.lat-game.HOME_LAT)*R]
 for(const hz of [60,90,120,144,165,240]){
