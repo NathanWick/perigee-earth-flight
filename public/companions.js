@@ -1,5 +1,6 @@
 // All positions are in the renderer's metre grid, never relative to the camera.
 const companions=(()=>{
+ const aquatic=t=>lifeProfiles[t]?.habitatType==='aquatic'
  let tails
  const colors=[['Lagoon','#19e5df'],['Rose','#ff4878'],['Gold','#ffbd32'],['Iris','#a08aff'],['Sky','#43a5ff'],['Lime','#a9ee4f']]
  const key='perigee.bonds.v1'
@@ -317,7 +318,7 @@ const companions=(()=>{
   }
  }
  function follow(p,i,x,y,q,dt,reset){
-  const fish=p.type===12||p.type===24||p.type>=27&&p.type<=58||p.type>=140||p.type===77
+  const fish=aquatic(p.type)
   const swimming=fish&&mesh.waterDepth&&(mesh.waterDepth(x,y)>0||mesh.shoreDistance(x,y)<18||mesh.waterDepth(p.x??x,p.y??y)>0)
   const keep=arrivalRange(p),seed=(Math.imul(p.id,2654435761)>>>0)/4294967296
   const side=i%2?1:-1
@@ -405,11 +406,11 @@ const companions=(()=>{
   if(!s.walk||s.body!==(globalThis.groundId||0)){notify('Explore Earth on foot to adopt');return}
   if(!id){
    do{id=1+Math.floor(Math.random()*4294967294)}while(records.some(p=>p.id===id))
-   scale=wildlife[type-27]?.[2]??[1,1.16,1.4,.75,1,1.25,.5,1.5,.98,.84,1,.16,1,1,1,1,1,1,1,1,1,.5,.9,.26,1,1,1.35][type]
+   scale=lifeProfiles[type].tame
   }
   // Ocean adults can exceed the size of an entire public aquarium.
   // The portable companion uses its catalogue size, as do spawn eggs.
-  if(type>=140&&scale>=4)scale=wildlife[type-27][2]
+  if(aquatic(type)&&scale>=4)scale=lifeProfiles[type].tame
   const pet=fromRecord([id,type,scale,species[type],records.length%colors.length,coat])
   if(Number.isFinite(x))Object.assign(pet,{x,y,a})
   records.push(pet);selected=records.length-1
@@ -434,14 +435,13 @@ const companions=(()=>{
  ]
  function saddle(r){
   const t=r.type
-  const air=[10,11,17,21,22,23,124,125,126,127,128,129,130,131,132,139].includes(t)||t>=79&&t<=86
-  const water=t===12||t===24||t>=27&&t<=58||t>=140||t===77
+  const {fly,build}=lifeProfiles[t],air=!!fly,water=aquatic(t)
   // A temporary display scale lets even a ladybird carry an astronaut.
   // Never mutate a pet's stored size or a zoo exhibit's dimensions.
-  const scale=Math.min(3.6,Math.max(r.scale,air?1.48:water?1.52:1.32,t>=61&&t<=65?2.1:0))
+  const scale=Math.min(3.6,Math.max(r.scale,air?1.48:water?1.52:1.32,['snake','cobra'].includes(wildlife[t-27]?.[1])?2.1:0))
   const back=backs[t]*.01*scale
   const lift=air?.56:water?Math.max(.36,.32*scale):Math.max(0,.56-back)
-  const width=Math.min(.405,Math.max(.18,scale*(t===13||t>=57&&t<=60?.38:air?.148:.223)))
+  const width=Math.min(.405,Math.max(.18,scale*(t===13||build==='shell'?.38:air?.148:.223)))
   const jump=Math.sqrt(2*footGravity(s)*animalMotion.profile(t).leap)
   return {animal:r,air,water,scale,back,width,eye:back+lift+.98,jump}
  }
@@ -586,7 +586,6 @@ const companions=(()=>{
  // Only this player's free animals and the current wildlife simulation
  // accept forces. A camera, a passenger or a network replica has no mass.
  const loose=[]
- const aquatic=t=>t===12||t===24||t>=27&&t<=58||t>=140||t===77
  function shift(r,dx,dy,spawned,free){
   const x=r.x+dx,y=r.y+dy,w=Math.min(.49,r.scale*.28)
   const z=(spawned?r.z:r.floor)??mesh.elevation(r.x,r.y)
@@ -654,7 +653,7 @@ const companions=(()=>{
    if(r.down&&owner!==-5)return
    if(owner===-4&&s.riding?.animal.id===r.id)return
    // Reserve the original packet index for saved pets even on dry land.
-   if(owner!==-2&&!r.journey&&r.house==null&&owner!==-5&&owner!==-3&&mesh.waterDepth&&(r.type===12||r.type===24||r.type>=27&&r.type<=58||r.type>=140||r.type===77)&&mesh.waterDepth(r.x,r.y)<.42+.75*r.scale)owner=-2
+   if(owner!==-2&&!r.journey&&r.house==null&&owner!==-5&&owner!==-3&&mesh.waterDepth&&aquatic(r.type)&&mesh.waterDepth(r.x,r.y)<.42+.75*r.scale)owner=-2
    // Keep saved pets (and their IDs) in the roster if the platform
    // was destroyed. Never display them standing on a missing deck.
    const home=r.house??(r.journey?.atGate?r.journey.house:null)

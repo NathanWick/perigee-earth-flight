@@ -68,7 +68,7 @@ const park=(()=>{
  const center=i=>[220.5+20*(i%7),-69.5+20*Math.floor(i/7)]
  const destroyed=i=>!!mesh?.habitatDestroyed?.(i)
  const vacant=i=>Number.isInteger(i)&&types[i]===-1&&!destroyed(i)
- const birds=t=>t===139||t===10||t===21||t===22||t>=126&&t<=131
+ const birds=t=>lifeProfiles[t].fly==='free'&&lifeProfiles[t].build!=='insect'
  function near(x,y){
   if(x<210.5||x>=350.5||y< -79.5||y>=80.5)return -1
   return Math.floor((x-210.5)/20)+7*Math.floor((y+79.5)/20)

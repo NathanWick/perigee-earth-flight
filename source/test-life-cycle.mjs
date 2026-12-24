@@ -31,7 +31,7 @@ const mesh={
  seasonNeeds:(id,...v)=>samples.set(v,id*12),eraseAnimal(){},
  waterDepth:x=>x>1&&x!==4?3:0,terrainLevel:x=>x>1&&x!==4?3:0
 }
-const clock=Function('s','trail','lifeProfiles','alpine','species',read('public/things.js','utf8')+read('public/wildlife-clock.js','utf8')+';return wildlifeClock')(s,trail,profiles,{hydro:()=>mesh},profiles)
+const clock=Function('s','trail','lifeProfiles','alpine','species',read('public/kinds.js','utf8')+read('public/things.js','utf8')+read('public/wildlife-clock.js','utf8')+';return wildlifeClock')(s,trail,profiles,{hydro:()=>mesh},profiles)
 clock.restore({seed:113})
 for(const {id} of animals)samples.set([.12,.16,0,-1,-1,0,id===1?.999999:.3],id*12)
 function tick(n){

@@ -474,6 +474,46 @@ for(const [i,p] of profiles.entries()){
  r.kg=kilograms[species[i]]??+(9*p.scale**3).toPrecision(2)
  p.sexes=r
 }
+// What a body can do follows from the body itself. A row is one kind of body:
+// the rigs drawn with it, its shelf in the guide and its build. A build decides
+// where a hit lands and which plan in things.js it has. Some rows add how it
+// flies: free lives on the wing, short walks and takes off when it has to.
+const bodyRows=`
+eagle starling macaw owl toucan bird|Birds|bird|free
+flamingo duck peacock|Birds|bird|short
+penguin|Birds|bird
+butterfly bee flutter dragonfly|Bugs|insect|free
+beetle ant mantis spider scorpion snail|Bugs|insect
+crocodile gator lizard gecko snake cobra|Reptiles|crawler
+seaTurtle tortoise|Reptiles|shell
+dragon|Reptiles|dragon|free
+frog axolotl|Amphibians|beast
+shark hammer whaleShark octopus ray fish spiny puff sword eel whale jelly squid crab dolphin salmon|Aquatic|swimmer
+seal|Aquatic|beast
+bear|Mammals|bear
+deer elk bison fox wolf hare horse sheep boar elephant giraffe zebra lion camel ibex tapir reindeer dog cat panda cow goat alpaca pig hedgehog badger unicorn|Mammals|beast
+`.trim().split('\n').map(r=>r.split('|'))
+// A salamander borrows the gecko's rig.
+const shelves={'Fire salamander':'Amphibians'}
+const pets={dog:['Siberian husky','Golden retriever','Border collie','Corgi'],cat:['Tabby cat','Tuxedo cat','Siamese cat']}
+// Health and bite. The largest are worth more than their drawn size says.
+const giants=['Bison','Elephant','Giraffe','Walrus','Whale shark','Humpback whale','Blue whale']
+const health={Unicorn:135,Dragon:320,'American badger':48,'Blue whale':1650,'Giant squid':310,'Goblin shark':200,Megalodon:920}
+// The first animals also have a size of their own as pets and spawn eggs, and
+// a measured top speed in metres per second.
+const tame=[1,1.16,1.4,.75,1,1.25,.5,1.5,.98,.84,1,.16,1,1,1,1,1,1,1,1,1,.5,.9,.26,1,1,1.35]
+const paces=[6.6,6.15,4.1,5.65,6.8,4.6,5.85,7.75,5.25,4.45,7.6,1.1,6,3.5,5.35,6.85,7.2,5,2.8,4.8,5.45,6,5.7,1,3,4,6.2]
+for(const [i,p] of profiles.entries()){
+ const name=species[i],rig=bodyTypes[i]??wildlife[i-27][1],rows=bodyRows.filter(([rigs])=>rigs.split(' ').includes(rig))
+ assert.equal(rows.length,1,name+' needs one body row for '+rig)
+ const [,family,build,fly]=rows[0],big=giants.includes(name),size=p.scale
+ Object.assign(p,{family:shelves[name]??family,build},fly&&{fly})
+ for(const [pet,names] of Object.entries(pets))if(names.includes(name))p.pet=pet
+ p.hp=health[name]??(build==='bear'?155:big?206:build==='bird'?30:Math.max(14,Math.round(60*size)))
+ p.bite=build==='bear'?29:big?34:Math.round(10+6*size)
+ p.tame=tame[i]??size
+ if(paces[i])p.pace=paces[i]
+}
 // One food web drives both prey selection and danger recognition.
 const prey={
  3:[6,122],4:[0,1,2,6,8,9,26,119],16:[0,1,2,9,14,15,19,119,120],18:[17,124,125],
