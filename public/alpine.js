@@ -1442,10 +1442,15 @@ const alpine=(()=>{
   let grown=null
   try{grown=globalThis.treeline?.attach(gl,m,attach,mobile||earthBoot.state.level===2,blastShader)||null}
   catch(error){console.warn('Tree models',error)}
+  // The resolution follows the load in steps, and a turn towards thicker woods
+  // can bring one. The size of a tree follows it slowly, so its detail never
+  // jumps along.
+  let rows=0
+  const steady=h=>rows=rows?rows+(h-rows)*.05:h
   // The wind that every tree feels. Rain and storms bring more of it.
   function treeScene(p,x,y,w,h){
    const u=cityFrameNow||cityScene(p,x,y,w,h),storm=config[134]?.5+.25*(config[244]||1):0
-   return {...u,shocks:0,shock,pixels:(overhead.active?overhead.height:h)/p.fov,level:earthBoot.state.level,reach:m.standReach(),
+   return {...u,shocks:0,shock,pixels:steady(overhead.active?overhead.height:h)/p.fov,level:earthBoot.state.level,reach:m.standReach(),
     wind:[.83,.56,Math.min(1.8,.32+.75*p.weather[1]+storm),p.time%3600]}
   }
   // The outline of a standing tree comes from its own model.
@@ -3234,6 +3239,7 @@ const alpine=(()=>{
       t=k
      }
      if(pose.rover&&s.third&&!s.rover.sub&&typeof buggy!=='undefined')t=buggy.sight(x,y,config[21]+p.h,off,t)
+     else if(s.third&&!pose.rover&&!s.rover&&typeof things!=='undefined')t=things.outlook([x,y,config[21]+p.h],off,t)
      if(t>.24){
       const [dx,dy,dz]=p.shoulder=mul(off,t)
       renderX=x+dx;renderY=y+dy
