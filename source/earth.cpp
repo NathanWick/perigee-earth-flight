@@ -2636,7 +2636,7 @@ void flora(){
    }
   }else{
    const auto lie=woodland::restOf(site,1);const float f=k/site.size,years=ages::since(0);
-   woodland::stone(V{x-modelTile.x,y-modelTile.y,groundAt(x,y)},lie.wide*f,lie.tall*f,id,winterCover(x,y),years,years>0?1-dryland(x,y):0,d<(gpu?22:9)?1:0,lie.dx,lie.dy);
+   woodland::stone(V{x-modelTile.x,y-modelTile.y,groundAt(x,y)},lie.wide*f,lie.tall*f,id,winterCover(x,y,terrainZ(x,y)),years,years>0?1-dryland(x,y):0,d<(gpu?22:9)?1:0,lie.dx,lie.dy);
   }
  });
  if(planet::barren()||(!params[131]&&mx(ab(X),ab(Y))+30*root(rangeScale)<560&&winterCover(X,Y)>.999f))return;

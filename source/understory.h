@@ -530,7 +530,7 @@ void floor(){
   U id=site.id;float a=site.x,b=site.y,d=root(sq(a-X)+sq(b-Y));
   float size=site.size*sm(range,range*(.57f+.15f*rand1(id+75)),d)*sm(36,19,h);
   if(size<.025f)return;
-  float snow=winterCover(a,b);
+  float snow=winterCover(a,b,terrainZ(a,b));
   space({a,b,groundAt(a,b)-size*.07f},id%100,1,d);
   if(site.rock){
    const auto lie=restOf(site,0);
