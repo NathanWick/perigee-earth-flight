@@ -13,10 +13,10 @@
 <link rel="stylesheet" href="./fieldguide.css?v=110">
 <link rel="stylesheet" href="./flood.css?v=207">
 <link rel="stylesheet" href="./sandbox.css?v=178">
-<link rel="stylesheet" href="./play.css?v=350">
+<link rel="stylesheet" href="./play.css?v=370">
 <link rel="stylesheet" href="./sanctuary.css?v=323">
 <link rel="stylesheet" href="./gallery.css?v=364"><link rel="stylesheet" href="./navigation.css?v=339"><link rel="stylesheet" href="./workbench.css?v=321">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=366">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=370">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin?v=117">
 <link rel="stylesheet" href="./worlds.css?v=237">
 <link rel="stylesheet" href="./fix-desk.css?v=280">
@@ -624,6 +624,17 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
+  <article data-release="370">
+   <h3>A Titan offers you its hand</h3>
+   <p>Stay near a Titan and it comes to look at you. Then, now and again, it goes down on one knee and lays an open hand on the ground in front of you. Walk up its fingers. It lifts you to its face, looks you in the eye and carries you along. After a while it kneels again so that you can walk off. Crouch in its palm to be set down sooner, or jump over the edge and fly.</p>
+   <p>The button that put you on the hand is gone, and so is climbing their legs and backs. To take a crown, shoot the glowing jewel.</p>
+   <h3>Longer necks</h3>
+   <p>All four have a real neck of many joints, each in its own way: seven boulders, a mane over muscle, a crane, sliding hoops. A head that bows moves out in front of the chest and never cuts into it.</p>
+   <h3>Bigger, and alive</h3>
+   <p>New Titans stand a quarter taller, about 1.5 kilometers. You see them breathe, dust rolls away from them in soft billows, and earth falls from a hand as it leaves the ground.</p>
+   <h3>Technical</h3>
+   <p>Everything about an open hand follows from one shared moment, so friends in co-op see the same hand and see who rides in it. The automatic test bows and turns every head as far as it goes and measures its distance from the chest.</p>
+  </article>
   <article data-release="367">
    <h3>Mushroom clouds feel the shock wave</h3>
    <p>When the ring from one bomb reaches the mushroom cloud of another, you see it hit: the stem bends as the ring sweeps through, the near side of the cap caves in, and the whole cloud is shoved over. The bright, punchy start of a bomb or an asteroid lasts about half as long again. Mushroom clouds then stay thick for three and a half minutes before they thin out, and up to eight of them can stand at once.</p>
@@ -2703,7 +2714,6 @@
  <button data-icon="paw" data-foot data-act="bondButton">Companions<kbd>K</kbd></button>
  <button data-icon="wing" data-foot data-key="Digit0"><span id="wingMenu">Personal flight</span><kbd>0</kbd></button>
  <button data-icon="book" data-foot data-key="KeyQ">Field guide<kbd>Q</kbd></button>
- <button data-icon="peaks" data-foot data-key="Digit6">Climb its leg<kbd>6</kbd></button>
  <button data-icon="flame" data-foot data-act="lightHand">Torch<kbd>T</kbd></button>
  <button data-icon="plane" data-fly data-key="Course">Course lock<kbd>Q</kbd></button>
  <button data-icon="home" data-fly data-act="goHome">Fly home<kbd>Y</kbd></button>
@@ -2784,7 +2794,7 @@
 </div>
 <div id="giantsPage" class="menuPage gallery" hidden>
  <div class="galleryBar"><button data-page="">‹ Back</button><span>EARTH · 4 GIANTS</span></div>
- <p class="galleryHelp">Summon a giant. Press 7 for a ride in its hand or 6 to climb its leg. Press E to get off.</p>
+ <p class="galleryHelp">Summon a giant and stay near. It comes to look at you, then lays its hand on the ground. Walk up its fingers for a ride.</p>
  <div id="giantGrid" class="photoCards"></div>
 </div>
 <div id="pilotPage" class="menuPage" hidden>
@@ -2940,7 +2950,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <details><summary data-icon="pack">Tools &amp; companions</summary><p>Choose an item with 1–6, 9 or 0 and click to use it. Press Z to craft, equip armor or rest near a campfire. Face a trunk to chop. Hold L and click an animal to adopt it. Choose Ride in Companions or aim at a nearby animal and press Shift+R to ride. Use V to change views and E to dismount. Use R to call pets and K to manage your herd. Press F near a ranger for a quest.</p>
 <p>Press 4 to cycle the torch through Light, Ignite, Place and Sling. Find spawn eggs in Animals. Press 9 to select the laser and tap again to switch modes. Aim up to carve steps or down to dig a shaft. Aim at visible cave rock or fly above the surface for long shots. After Clear, Dig and Raise, keep cycling for the terrain brushes, Dev and underground Cavern. Hold click or RT to shape terrain. Use [ and ], D-pad down and up, or the − and + buttons to set a 3, 6 or 10 m radius. Press G to build, Q to change tools and Z to undo in build mode.</p></details>
 <details><summary data-icon="ship">Flying &amp; swimming</summary><p>Double tap Space for personal flight. Space rises, C dives and 0 lands. In a ship, press Q above 30 m to hold course and left-drag to look around. Press Q again to release. Tap the right arrow for landing speed. Use 8 to descend from orbit and 0 to hover. F4 follows the sunset.</p><p>At Pearl Lagoon, walk into the water. Hold C to dive and Space to surface.</p></details>
-<details><summary data-icon="peaks">Giants</summary><p>F2 summons a giant. Try 7 for a ride, or 6 to climb its leg. Jump up to three times to climb. Strike the head with a sword and press E for the crown. In flight, 5 finds a giant and F fires the cannons.</p></details>
+<details><summary data-icon="peaks">Giants</summary><p>F2 summons a giant. Stay near and it comes to look at you, then lays its hand on the ground. Walk up its fingers and it lifts you. Crouch in its palm to be set down, or jump over the edge and fly. Aim the rifle at its jewel to bring it down. In flight, 5 finds a giant and F fires the cannons.</p></details>
 </div></dialog>
 <dialog id="skyPanel">
 <form id="skySettings">
@@ -2984,10 +2994,10 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./catalog.js?v=288"></script>
 <script src="./menu-art.js?v=271"></script>
 <script src="./junctions.js?v=87"></script>
-<script src="./hud-room.js?v=336"></script>
+<script src="./hud-room.js?v=370"></script>
 <script src="./chart.js?v=363"></script>
 <script src="./auto-graphics.js?v=231"></script>
-<script src="./boot.js?v=366"></script>
+<script src="./boot.js?v=370"></script>
 <script src="./astronomy.min.js"></script>
 <script src="./sky-time.js?v=336"></script>
 <script src="./climate.js?v=309"></script>
@@ -2997,7 +3007,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./ocean.js?v=171"></script>
 <script src="./content-registry.js?v=171"></script>
 <script src="./highways.js?v=171"></script>
-<script src="./universe.js?v=351"></script>
+<script src="./universe.js?v=370"></script>
 <script src="./regolith.js?v=295"></script><script src="./scene.js?v=366"></script>
 <script src="./wild.js?v=171"></script>
 <script src="./ground-detail.js?v=344"></script><script src="./mountainside.js?v=366"></script>
@@ -3019,7 +3029,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./collapse.js?v=356"></script>
 <script src="./enhanced.js?v=360"></script><script src="./sward.js?v=344"></script>
 <script src="./boot-dust.js?v=271"></script><script src="./footprints.js?v=335"></script>
- <script src="./upscale.js?v=332"></script><script src="./alpine.js?v=366"></script>
+ <script src="./upscale.js?v=332"></script><script src="./alpine.js?v=370"></script>
 <script src="./ecology.js?v=282"></script>
 <script src="./signals.js?v=334"></script><script src="./moment.js?v=362"></script>
 <script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=341"></script><script src="./field-audio.js?v=338"></script><script src="./blast-audio.js?v=348"></script><script src="./weather-audio.js?v=338"></script><script src="./wild-voices.js?v=335"></script><script src="./wild-calls.js?v=335"></script><script src="./audio/score.js?v=342"></script><script src="./music.js?v=342"></script>
@@ -3032,7 +3042,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./world-bestiary.js?v=351"></script>
 <script src="./tracking.js?v=244"></script>
 <script src="./lunar.js?v=271"></script>
-<script src="./expedition.js?v=363"></script>
+<script src="./expedition.js?v=370"></script>
 <script src="./forge.js?v=363"></script>
 <script src="./ship.js?v=78"></script>
 <script src="./ship-interior.js?v=286"></script><script src="./cabin.js?v=363"></script><script src="./ship-trips.js?v=286"></script>
@@ -3041,10 +3051,10 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./herd.js?v=334"></script>
 <script src="./sanctuary.js?v=334"></script>
 <script src="./habitat.js?v=157"></script>
-<script src="./kinds.js?v=351"></script><script src="./makings.js?v=354"></script><script src="./things.js?v=356"></script><script src="./aiming.js?v=333"></script>
-<script src="./mounts.js?v=333"></script>
+<script src="./kinds.js?v=351"></script><script src="./makings.js?v=354"></script><script src="./things.js?v=370"></script><script src="./aiming.js?v=333"></script>
+<script src="./mounts.js?v=370"></script>
 <script src="./companions.js?v=363"></script>
-<script src="./session.js?v=319"></script><script src="./coop.js?v=319"></script>
+<script src="./session.js?v=370"></script><script src="./coop.js?v=319"></script>
 <script src="./crew-water.js?v=142"></script>
 <script src="./rafts.js?v=334"></script>
 <script src="./joinery.js?v=344"></script>
@@ -3059,9 +3069,9 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
  <script src="./commons.js?v=334"></script>
 <script src="./village-doors.js?v=351"></script>
 <script src="./camp.js?v=365"></script>
-<script src="./controller.js?v=363"></script>
+<script src="./controller.js?v=370"></script>
 <script src="./admin.js?v=179"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=336"></script><script src="./traffic.js?v=351"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=333"></script><script src="./routines.js?v=351"></script><script src="./characters.js?v=350"></script><script src="./townsfolk.js?v=350"></script><script src="./tamarack.js?v=351"></script><script src="./marksman.js?v=277"></script><script src="./jobs.js?v=354"></script><script src="./holidays.js?v=354"></script><script src="./trail.js?v=363"></script><script src="./titan-moves.js?v=351"></script><script src="./giants.js?v=366"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=307"></script><script src="./phone-screen.js?v=319"></script><script src="./spawn.js?v=364"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=333"></script><script src="./workbench.js?v=321"></script><script src="./play.js?v=363"></script><script src="./flood.js?v=363"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=336"></script>
+<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=336"></script><script src="./traffic.js?v=351"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=333"></script><script src="./routines.js?v=351"></script><script src="./characters.js?v=350"></script><script src="./townsfolk.js?v=350"></script><script src="./tamarack.js?v=370"></script><script src="./marksman.js?v=277"></script><script src="./jobs.js?v=354"></script><script src="./holidays.js?v=354"></script><script src="./trail.js?v=370"></script><script src="./titan-moves.js?v=370"></script><script src="./giants.js?v=370"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=307"></script><script src="./phone-screen.js?v=319"></script><script src="./spawn.js?v=364"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=333"></script><script src="./workbench.js?v=321"></script><script src="./play.js?v=363"></script><script src="./flood.js?v=363"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=336"></script>
 <script src="./rest-shapes.js?v=364"></script><script src="./field-items.js?v=344"></script>
 <script src="./submarine.js?v=363"></script>
 <script src="./bodies.js?v=334"></script><script src="./pieces.js?v=334"></script><script src="./crumple.js?v=351"></script><script src="./buggy.js?v=351"></script><script src="./parkour.js?v=326"></script><script src="./journeys.js?v=351"></script>
@@ -3071,7 +3081,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./event-atlas.js?v=331"></script>
 <script src="./wild-rules.js?v=336"></script>
 <script src="./wildlife-clock.js?v=335"></script>
-<script src="./quick-find.js?v=344"></script>
+<script src="./quick-find.js?v=370"></script>
 <script src="./dials.js?v=336"></script>
 <script src="./trip-guide.js?v=286"></script>
 <script src="./field-check.js?v=297"></script>

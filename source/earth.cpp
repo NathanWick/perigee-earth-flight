@@ -3247,10 +3247,7 @@ bool crewRig(int i,float x,float y,float z,const float *q,const float *kit,float
  if(armor&2)equipment::kit[equipment::Torso]=copper;
  if(armor&4)equipment::kit[equipment::Boots]=copper;
  float under=z-footing(x,y,z+.4f);
- if(mode==summits::Swimming||mode==summits::Climbing){
-  pilot[mode==summits::Swimming?36:38]=1;
-  pilot[37]=mode==summits::Swimming?T*2.4f+s.phase*.6f:held[1]*2.85f;
- }else if(mode==summits::Saddled){pilot[6]=0;pilot[19]=held[1];pilot[29]=raised;}
+ if(mode==summits::Swimming){pilot[36]=1;pilot[37]=T*2.4f+s.phase*.6f;}else if(mode==summits::Saddled){pilot[6]=0;pilot[19]=held[1];pilot[29]=raised;}
  else if(mode==summits::Seated){pilot[5]=pilot[6]=0;pilot[17]=held[1];pilot[20]=held[2];pilot[12]=held[3];pilot[21]=held[4];}
  else if(under>.22f){pilot[7]=sat(under/.34f);pilot[35]=.2f;}
  else{

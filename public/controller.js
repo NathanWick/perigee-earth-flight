@@ -1215,7 +1215,6 @@ const pad=(()=>{
      if(gate?.hidden===false&&gate.dataset?.civic==='1'){gate.click();return motion}
      if(companions.quickRide?.())return motion
      if(facingShip(s)){surfaceMode();walkReset();ready=false;return}
-     if(typeof giants!=='undefined'&&giants.interact('KeyE'))return
      if(typeof trail!=='undefined'&&trail.key('KeyF'))return
      for(const id of ['keepHint','zooGate']){
       const b=$(id)

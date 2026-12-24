@@ -38,18 +38,20 @@ Hand handOf(const Stance &s,const Reach &r,int side,float size){
  return h;
 }
 // The right arm of a Titan that offers its palm: the elbow comes up behind the
-// hand, and the hand lies level under its rider, however the body leans.
+// hand, and the hand lies level under its rider, however the body leans, or as
+// steep as the ground it rests on.
 bool openArm(int id,Reach &r,Hand &h){
  const float *q=palms[id],amount=q[3];if(amount<=0)return false;
  const V x=axisX,y=axisY,z=axisZ,o=origin;axisX=plainX;axisY=plainY;axisZ=plainZ;origin=ground;
  h.open=amount;h.size=mix(h.size,1.46f,amount);
- aim(h,mix(norm(h.f),norm(axisX),amount),mix(norm(h.n),norm(axisZ),amount),-1);
- V wrist=pos(q[0],q[1],q[2])-axisX*(50*h.size)-axisZ*(35*h.size);
+ const V palm=pos(q[0],q[1],q[2]),ahead=norm(axisX+axisZ*q[4]),level=norm(axisZ-axisX*q[4]-axisY*q[5]);
+ aim(h,mix(norm(h.f),ahead,amount),mix(norm(h.n),level,amount),-1);
+ V wrist=palm-ahead*(50*h.size*k)-level*(35*h.size*k);
  r.b=mix(r.b,mix(r.a,wrist,.54f)-axisX*70-axisY*87-axisZ*83,amount);
  h.at=mix(r.c,wrist,amount);
  // The heavy forearm stays below the palm that its rider walks on.
  r.c=mix(r.c,wrist-axisX*34-axisZ*(ab(builds[int(bodies[id][5])&3].arm.end)*.85f),amount);
- h.curl=mix(h.curl,.17f,amount);h.thumb=mix(h.thumb,.1f,amount);
+ h.curl=mix(h.curl,.05f,amount);h.thumb=mix(h.thumb,.1f,amount);
  axisX=x;axisY=y;axisZ=z;origin=o;
  return true;
 }

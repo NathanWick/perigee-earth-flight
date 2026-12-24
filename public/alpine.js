@@ -701,7 +701,7 @@ const alpine=(()=>{
    out float receiveSun;
    out vec3 pelage;
    uniform vec4 titan[12];
-   uniform vec4 titanBone[48];
+   uniform vec4 titanBone[52];
    uniform float titanMist[12];
    uniform float titanSize[12];
    uniform vec4 titanTurn[12];
@@ -761,7 +761,7 @@ const alpine=(()=>{
      vec3 q=vec3(mat2(cos(a),-sin(a),sin(a),cos(a))*d.xy,d.z);
      titanHide.w=d.z;
      if(who<4){
-      vec4 at=titanBone[who*12+joint];
+      vec4 at=titanBone[who*13+joint];
       q-=at.xyz;
       // The waist turns everything above it, and the neck the head.
       float way=joint==0||joint>6?titanTwist[who][joint==11?1:0]:0.;
@@ -1391,7 +1391,9 @@ const alpine=(()=>{
     if(terrain==0&&pass==0&&receiveSun<=.036&&receiveSun>.003){
      vec3 w=axes*point;
      vec3 cell=vec3(w.xy+fieldPhase-immersion.y*vec2(5.,2.),w.z+camera.z);
-     float curl=.6*titanNoise(cell/83.)+.28*titanNoise(cell/31.)+.12*titanNoise(cell/12.);
+     // Close by the billows are finer, or a small puff is a smooth ball.
+     float close=1.-smoothstep(250.,1100.,length(point)),mid=titanNoise(cell/31.),fine=titanNoise(cell/12.);
+     float curl=mix(.6*titanNoise(cell/83.)+.28*mid+.12*fine,.34*mid+.4*fine+.26*titanNoise(cell/4.7),close);
      float body=clamp((receiveSun*255.-1.)/8.,0.,1.);
      opacity=clamp(body*(2.-body)*smoothstep(.30,.86,curl+.42*body),0.,.93);
      if(opacity<.012)discard;
@@ -1608,7 +1610,7 @@ const alpine=(()=>{
   const handoff=loc('handoff'),horizon=loc('surfaceHorizon')
   let pitsMoved=false
   const skyline=new Float32Array(m.memory.buffer,m.surfaceHorizon(),4)
-  const giantLoc=loc('titan[0]'),titan=new Float32Array(48),boneLoc=loc('titanBone[0]'),bones=new Float32Array(m.memory.buffer,m.boneData(),192),mistLoc=loc('titanMist[0]'),mists=new Float32Array(12),sizeLoc=loc('titanSize[0]'),sizes=new Float32Array(12),twistLoc=loc('titanTwist[0]'),twists=new Float32Array(8),gaits=new Float32Array(m.memory.buffer,m.gaitData(),48),turnLoc=loc('titanTurn[0]'),turns=new Float32Array(48),lies=new Float32Array(m.memory.buffer,m.giantLies(),72),shadeLoc=loc('titanShade[0]'),shadesLoc=loc('titanShades'),shades=new Float32Array(32),footing=new Float32Array(m.memory.buffer,m.footData(),48),actors=new Float32Array(m.memory.buffer,m.giantBuffer(),192)
+  const giantLoc=loc('titan[0]'),titan=new Float32Array(48),boneLoc=loc('titanBone[0]'),bones=new Float32Array(m.memory.buffer,m.boneData(),208),mistLoc=loc('titanMist[0]'),mists=new Float32Array(12),sizeLoc=loc('titanSize[0]'),sizes=new Float32Array(12),twistLoc=loc('titanTwist[0]'),twists=new Float32Array(8),gaits=new Float32Array(m.memory.buffer,m.gaitData(),48),turnLoc=loc('titanTurn[0]'),turns=new Float32Array(48),lies=new Float32Array(m.memory.buffer,m.giantLies(),72),shadeLoc=loc('titanShade[0]'),shadesLoc=loc('titanShades'),shades=new Float32Array(32),footing=new Float32Array(m.memory.buffer,m.footData(),48),actors=new Float32Array(m.memory.buffer,m.giantBuffer(),192)
   const chartScaleLoc=loc('chartEast'),terrain=loc('terrain'),focal=loc('focal'),camera=loc('camera'),axes=loc('axes'),rain=loc('wet'),airLayer=loc('airLayer'),offworld=loc('offworld'),lunarChart=loc('lunarChart'),pitGrid=loc('pitGrid[0]'),pits=globalThis.groundId===1&&typeof regolith!=='undefined'?regolith.maps(gl,[1,4,16,64,256],5,mobile?512:1024):null,clarity=loc('clarity')
   const truckFrame=loc('truckFrame'),truckOffset=loc('truckOffset')
   const slope=loc('sunSlope'),ambient=loc('ambient'),lightVectors=loc('emitters[0]'),hearth=loc('hearth[0]'),nFire=loc('fireCount'),lights=new Float32Array(64)
@@ -3108,10 +3110,9 @@ const alpine=(()=>{
    const reach=landing?Math.max(2.4,-s.jv*.38):Math.max(.58,sink*.19)
    const brace=air&&s.jv<0?smooth(reach,0,s.jump)*smooth(0,2,sink):
     boots&&age>=0?smooth(.15,.025,age)*Math.min(1,force*2.4):0
-   const climb=s.climb&&!s.climb.air&&!s.climb.hand
    avatar.set([load,brace,air?Math.max(-1,Math.min(1,s.jv/5)):0,
-    +!!s.swim,s.swim?s.time*2.4+s.stride*1.42:climb?(s.climb.j||0)*2.85:0,
-    +!!climb,landing?smooth(0,.62,s.glideAge||0):0],33)
+    +!!s.swim,s.swim?s.time*2.4+s.stride*1.42:0,
+    0,landing?smooth(0,.62,s.glideAge||0):0],33)
    if(air&&!s.wings)avatar[59]=smooth(5.8,11,sink)*smooth(.3,1.2,s.jump)
   }
  }

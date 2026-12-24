@@ -412,7 +412,7 @@ globalThis.things=(()=>{
  // One place, for as long as something still holds it up.
  define('solid',{seats:o=>Math.abs(alpine.hydro().elevation(o.x,o.y)-o.z-o.h)<.6?[{name:'On top',at:[o.x,o.y,o.z+o.h]}]:[]})
  // A walking mountain, in the build of a person but made of stone.
- define('titan',{solid:true,gust:()=>{if(typeof giants!=='undefined')giants.blast?.()},near:(x,y,r)=>typeof giants==='undefined'?[]:giants.solids?.(x,y,r)||[],hosts:()=>typeof giants==='undefined'?[]:giants.hosts?.()||[],seats:o=>giants.seats(o),
+ define('titan',{solid:true,gust:()=>{if(typeof giants!=='undefined')giants.blast?.()},near:(x,y,r)=>typeof giants==='undefined'?[]:giants.solids?.(x,y,r)||[],
   parts:o=>bodies.titan.map((p,i)=>({name:p.name,condition:o.condition[i],on:o.condition[i]>0})),
   read:o=>({name:o.name,at:[o.x,o.y,o.z],kg:75*(656*o.k)**3*materials.stone.density/materials.flesh.density,material:'stone',alive:o.hp>0,condition:o.hp/4})})
  // A limb that came off one of the above. It is stone like any boulder now.

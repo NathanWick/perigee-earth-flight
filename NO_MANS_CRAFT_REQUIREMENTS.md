@@ -67,7 +67,7 @@ The evidence order is current explicit player intent for the desired experience,
 
 **START-02.** Critical startup includes the surface engine, hull, surface imagery, weather data, terrain preparation and initial view. Deferred maps and decorative detail may finish after controls become available. Progress must accommodate a slow connection, cached responses, background tabs and fallback rendering. A failed download, invalid engine or genuine stall must yield a readable reason and Retry. The historical “Earth could not start” at “Loading the surface engine” after 22 seconds during unrelated startup work is a regression. Recovery must leave worlds intact.
 
-**START-03.** Scene states include on foot, airborne after jumping, skidding, surface swimming, diving, personal flight, raft passenger, giant rider or climber, parked ship, piloted flight, orbital coast, free fall, automatic approach, ascent, return, interplanetary transit and interstellar transit. Context controls what the same button does. A visible transition or message must explain a blocked transition. Active travel must prevent incompatible simultaneous destinations. An exit, landing, undo or tool switch must leave a coherent state.
+**START-03.** Scene states include on foot, airborne after jumping, skidding, surface swimming, diving, personal flight, raft passenger, giant rider, parked ship, piloted flight, orbital coast, free fall, automatic approach, ascent, return, interplanetary transit and interstellar transit. Context controls what the same button does. A visible transition or message must explain a blocked transition. Active travel must prevent incompatible simultaneous destinations. An exit, landing, undo or tool switch must leave a coherent state.
 
 **START-04.** The menu exposes resume, context actions, Travel, saved worlds, co-op, companions, backpack, field guide, sky and time, weather, ship settings, water controls, game settings, experiments, diagnostics, controls and change history. Flight actions change with vessel state. The player can back out of a submenu without activating the tool under it. Text inputs own their keystrokes. Pause, focus loss, menu entry and controller disconnection must release continuous actions. In shared play a local panel cannot freeze everyone else's time.
 
@@ -287,7 +287,7 @@ The fine-scale response travels at roughly 10 m/s. Intercity travel is accelerat
 | Slot | Tool | Main and contextual actions |
 |---|---|---|
 | 1 | Axe | Chop trees, stumps and bushes, trim crowns, saw timber, lift, bind, place, adjust and copy wood. Use full-power Chop only. |
-| 2 | Sword | Close attack, hunt or strike giant locks. A hardwood sword improves solo damage. |
+| 2 | Sword | Close attack, hunt. A hardwood sword improves solo damage. |
 | 3 | Water tin | Hold 12 L. Fill near accessible water and pour when full. Distinguish fresh and marine sources for jobs. |
 | 4 | Torch | Hand light, including use with other tools. Toggle, stow or relight as appropriate. |
 | 5 | Longshot | Aim, locate, scope, fire, reload and interact with giant weak points, wildlife and applicable experiments. |
@@ -467,7 +467,7 @@ The fine-scale response travels at roughly 10 m/s. Intercity travel is accelerat
 
 **GIANT-02.** Longshot uses a scope of about 6×, a reticle, reload timing about 1.85 s and clear hit or miss feedback. For giant crown combat, keep a firing distance of roughly 600–5,900 m. Armor and a glowing weak point must be visually distinct. Four successful jewel hits shatter the crown and fell the giant. Twin airborne ship cannons can target the same crown at about 1.2 s intervals. Telegraphed boulders use a wind-up near 1.6 s, travel visibly and can harm the explorer or vessel. A dead giant must not initiate a new attack.
 
-**GIANT-03.** On foot, approach a tail when grounded or request an open hand when available. Ride the moving palm and climb the tail, back and head with visible support. Allow up to three directed jumps from the moving body in the applicable state. Keep the player attached as the giant moves and allow deliberate release. At the head break three seals with the sword and explicitly grab the crown. The trophy records the giant and progresses only once. A defeated giant releases its rider. A held climb must block incompatible travel until release. The melee claim path and ranged crown destruction are distinct outcomes.
+**GIANT-03 · Changed by Nathan on 2026-12-24.** A giant that has come to look at somebody on foot may kneel and lay its open hand on the ground. The player walks up its fingers, the hand rises, carries the player along and later lies down again so that they can walk off. No button or key puts a player on a giant, and legs and backs are not climbable. Crouching in the palm asks to be set down. Jumping over the edge is a fall or the start of a flight. Keep the player attached as the hand moves. A defeated giant releases its rider. The crown goes to whoever shoots the crown jewel.
 
 ## 13. Cooperative play
 
@@ -535,7 +535,7 @@ The fine-scale response travels at roughly 10 m/s. Intercity travel is accelerat
 | X | Use the equipped tool. |
 | C | Crouch on foot. Descend in the ship, in personal flight and under water. Ctrl + C then does what C does for the tool in hand, such as copying wood. |
 | Click or hold | Use the current tool, choose a target or place a preview. Holding the axe repeats complete swings on the same eligible target. |
-| E | Exit, board or recall ship, release a giant ride or claim the freed crown when offered |
+| E | Exit, board or recall ship,  |
 | U, N, O, J | Travel, planets, co-op, travel to crew |
 | V, H, M, P, Escape | Camera, HUD, audio, pause/resume. Escape closes or cancels the current context, and with nothing open it opens Settings. |
 | Q | Wildlife guide on foot, course lock in flight |
@@ -665,7 +665,7 @@ These requirements take precedence over older release descriptions. **Implemente
 | NEXT-06 | Legacy | Older references describe a general G workshop, a down-button Raise/Lower/Smooth/Level palette, up for on-foot Travel, left/right for pets/co-op and triangle recall. Keep compatible edits. Use the shovel, modern builder and two-shoulder wheel as current presentation. |
 | NEXT-07 | Legacy | Historical optical or solar-mirror experiments and castle scenarios involving Dawnwatch, Thornspire and Ashenhold have dormant project references. A default playable mirror, siege or campaign is unconfirmed. |
 | NEXT-08 | Uncertain | No fixed native platform, commercial economy, central cloud-save account, age rating, platform-wide FPS minimum, exact terrain parity outside sampled sites or service lifetime was specified. |
-| NEXT-09 | Partial | A role may have two shortcut descriptions in older help, particularly giant 6/7 versus tool slots, F for fullscreen versus interaction, and weather B versus timber binding. Current active context and on-screen buttons take priority. Distinct hints are required. |
+| NEXT-09 | Partial | A role may have two shortcut descriptions in older help, particularly F for fullscreen versus interaction, and weather B versus timber binding. Current active context and on-screen buttons take priority. Distinct hints are required. |
 
 ## 18. Acceptance scenarios and evidence
 
@@ -695,7 +695,7 @@ These requirements take precedence over older release descriptions. **Implemente
 | AC-20 | Follow a tributary, impound a river, breach the bank | Water and terrain agree through bends. A pool rises, downstream responds, overtopping or breach releases water. | River, downstream and impoundment checks. |
 | AC-21 | Adopt, name, call, house, retrieve and release an animal | Identity, collar, pet safety, crowd motion and zoo placement remain coherent. | Selected companion and sanctuary scenarios. |
 | AC-22 | Observe, hunt, sample and survey | Only valid targets count. Reporting awards once. Nearby matching crew can progress. | Ranger and crew objective scenarios. |
-| AC-23 | Summon and climb a giant or fight it at range | Moving support, three seals and a claim, or four jewel hits. Incoming attacks and cooldowns are readable. | Selected giant and room replay scenarios. |
+| AC-23 | Summon a giant, walk onto its lowered hand, or fight it at range | Moving support, four jewel hits. Incoming attacks and cooldowns are readable. | Selected giant and room replay scenarios. |
 | AC-24 | Two players edit, disconnect and rejoin | Ordered shared state, no double spending or reward on replay, scoped undo and safe return to solo. | Local service replay checks. Full live internet latency and concurrent edits unverified. |
 | AC-25 | Shovel near the ship on a small screen | Both the Dig hint and Board ship are readable and clickable, including the pad legend. | Five browser sizes and a boarding click exercised. |
 | AC-26 | Switch renderer or use a low-power device | Controllable terrain, valid save and stable target identity at reduced detail. | Software browser and automated checks. Device matrix and sustained hardware GPU play remain unverified. |

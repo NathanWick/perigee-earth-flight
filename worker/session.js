@@ -208,7 +208,7 @@ export async function sync(req,db,now=Date.now(),preview=false){
    if(a[0]===12&&(!Number.isInteger(a[1])||a[1]<0||a[1]>4095||![-1,0,1].includes(a[2])))return response({},400)
    if(a[0]===13&&(!Number.isInteger(a[1])||a[1]<0))return response({},400)
    // A Titan's errand: which one, what it does, where and against whom.
-   if(a[0]===14&&(!Number.isInteger(a[1])||a[1]<0||a[1]>110000000||![0,1,2,3,4,5,6,7].includes(a[2])||
+   if(a[0]===14&&(!Number.isInteger(a[1])||a[1]<0||a[1]>110000000||![0,1,2,3,4,5,6,7,8,9].includes(a[2])||
      Math.max(Math.abs(a[3]),Math.abs(a[4]))>30000000||Math.abs(a[5])>20000||
      !Number.isInteger(a[6])||a[6]<0||a[6]>110000000))return response({},400)
    if(a[0]===9&&(!Number.isInteger(a[1])||a[1]<0||a[1]>6||!Number.isInteger(a[2])||!Number.isInteger(a[3])||

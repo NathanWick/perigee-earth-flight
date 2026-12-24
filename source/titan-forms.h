@@ -3,9 +3,12 @@
 // pines and waterfalls, Vesper small eyes in a huge hide, Beacon lit storeys, Bellwether rivets, seedlings and a small bell.
 struct Stance {
  float *q;int id;float t,wind,bob,lean,hit;bool alive;
- V neck,head;
+ V head;
+ // The neck, from between the shoulders to the back of the skull.
+ V nape[4];
  int part=0; // a single limb that has come off, or 0 for the whole
  void join();
+ V along(float t)const{const float u=1-t;return nape[0]*(u*u*u)+nape[1]*(3*u*u*t)+nape[2]*(3*u*t*t)+nape[3]*(t*t*t);}
 };
 Bone thighOf(int side){return side>0?THIGH_L:THIGH_R;}
 Bone upperOf(int side){return side>0?UPPER_L:UPPER_R;}
@@ -37,36 +40,55 @@ struct Build {
  V hip;float thigh,shin,ankleX,ankleZ;Girth leg;
  V shoulder,elbow,wrist;float armLean,elbowBob,wristBob;Girth arm;
  float seatZ,chestX,chestZ,waist,chest,skull;
- // The middle of the head, and how far above it the crown sits.
- float headX,headZ,poll;
- // The way up the back, from the hips to the crown: metres forward and up.
- float back[8][2];
+ // The neck: where it leaves the shoulders, how far it leans forward at rest
+ // and how long it is. Then how far the crown sits above the middle of the head.
+ float neckX,neckZ,rise,reach,poll;
 };
 constexpr Build builds[4]={
  {{-22,114,456},208,176,-8,92,{118,108,84,90,84},
   {-40,262,752},{-8,336,520},{60,330,300},.8f,.7f,.3f,{116,92,72,104,78},430,-52,800,140,200,82,
-  62,900,117,{{-150,446},{-190,520},{-214,600},{-226,684},{-218,764},{-190,862},{-104,956},{0,1000}}},
+  -20,868,.30f,232,117},
  {{-30,112,452},206,176,-8,92,{122,108,72,80,66},
   {16,206,778},{54,294,560},{112,300,352},.8f,.8f,.7f,{112,98,64,78,52},440,-60,770,140,185,84,
-  79,862,155,{{-160,446},{-206,520},{-226,604},{-240,690},{-238,772},{-190,880},{-70,952},{10,966}}},
+  44,842,.80f,236,155},
  {{-18,104,452},206,176,0,78,{78,74,62,70,76},
   {-26,252,722},{-30,296,512},{58,304,296},.7f,.8f,.6f,{66,60,48,70,72},420,-34,730,125,195,90,
-  79,864,153,{{-150,440},{-158,500},{-166,570},{-186,640},{-204,710},{-190,800},{-70,890},{-10,974}}},
+  -22,800,.30f,228,153},
  {{-20,108,462},210,184,0,78,{84,80,58,74,84},
   {-20,250,752},{-22,292,530},{52,286,306},.8f,.8f,.6f,{66,60,44,62,66},430,-24,770,140,196,92,
-  79,853,164,{{-140,446},{-150,510},{-168,580},{-182,660},{-182,740},{-150,824},{-44,892},{0,968}}}};
+  0,846,.24f,224,166}};
 const Build &buildOf(const Stance &s){return builds[int(s.q[5])&3];}
 // A ruined arm has come off: it is an object of its own by then.
 API(titanBuild) const float* titanBuild(int kind){return &builds[kind&3].hip.x;}
 bool lost(int id,int part){return (part==2||part==3)&&ruined[id]>>part&1;}
 template<class F> void arms(const Stance &s,F &arm){
  for(int a=-1;a<=1;a+=2)if(!lost(s.id,a>0?2:3))arm(a);
-  // Cairn's shoulder tops are part of its back. The others lose the seat too.
-  else if(int(s.q[5])&3)seats[s.id][a>0?1:2][2]=0;
+}
+// The middle of the head on the upright body. A head that looks down is carried
+// forward first, as far as the neck is long, so its chin clears the chest. One
+// that looks up leans back a little.
+V headOf(const Build &o,float lean,float bob,const float *g,float pitch){
+ const float a=mx(-1.2f,mn(1.6f,pitch)),lay=o.rise+(a>0?.68f:.30f)*a,len=o.reach*(1+.17f*sm(0,1,a)),turn=.6f*g[7];
+ return {o.neckX+lean+len*sin1(lay)*cos1(turn),len*sin1(lay)*sin1(turn),o.neckZ+bob+len*cos1(lay)};
 }
 void Stance::join(){
- auto &o=builds[int(q[5])&3];Torso bent(id);
- neck=pos(lean,0,775+bob);head=pos(lean+o.headX,0,o.headZ+bob);
+ const Build &o=builds[int(q[5])&3];Torso bent(id);
+ const V at=headOf(o,lean,bob,gaits[id],acts[id][10]);head=pos(at.x,at.y,at.z);
+ // It leaves the shoulders upward and meets the skull from behind and below.
+ nape[0]=pos(o.neckX+lean,0,o.neckZ+bob-34);
+ const V d=head-nape[0];const float len=root(dot(d,d))/k;
+ nape[1]=nape[0]+(axisZ+axisX*(.5f*o.rise))*(.36f*len);
+ Nod tilt(id);
+ nape[3]=head-axisX*30-axisZ*22;nape[2]=nape[3]-(axisZ*.80f+axisX*.45f)*(.32f*len);
+}
+// Where the head and the ruby above it are, around the actor at size one. In:
+// kind, bob, lean, pitch of the head, then the gait. giants.js aims with it.
+float poseIn[16],poseOut[6];
+API(titanPose) float* titanPose(){return poseIn;}
+API(titanHead) float* titanHead(){
+ const Build &o=builds[int(poseIn[0])&3];const float *g=poseIn+4,a=poseIn[3];
+ const V at=headOf(o,poseIn[2],poseIn[1],g,a),v=carry(g,at),up=turned(g,{sin1(a)*cos1(g[7]),sin1(a)*sin1(g[7]),cos1(a)}),e=v+up*(o.poll+62);
+ poseOut[0]=v.x;poseOut[1]=v.y;poseOut[2]=v.z;poseOut[3]=e.x;poseOut[4]=e.y;poseOut[5]=e.z;return poseOut;
 }
 // Hip, knee and ankle in metres around the actor. The knee is where a thigh
 // and a shin of fixed length meet, so a leg is straight under the weight and
@@ -93,35 +115,6 @@ Reach armOf(const Stance &s,int a){
  return reachOf(s,a,{o.shoulder.x+s.lean*o.armLean,y*o.shoulder.y,o.shoulder.z+s.bob},
   {o.elbow.x+s.lean*.5f,y*o.elbow.y,o.elbow.z+s.bob*o.elbowBob},{o.wrist.x+s.lean*.3f,y*o.wrist.y,o.wrist.z+s.bob*o.wristBob});
 }
-// The climb: 25 places from the left heel up the back of the leg to the crown,
-// each [x, y, z, width], then the direction across it for each. In: kind,
-// left foot x, y and height, bob, lean, then the gait.
-float route[18],way[175];
-API(routeInput) float* routeInput(){return route;}
-// How far a climber keeps from the bare limb.
-float ledge(int kind){return kind==0?44:kind==1?46:13;}
-API(titanRoute) float* titanRoute(){
- const Build &o=builds[int(route[0])&3];const float *g=route+6,bob=route[4],lean=route[5];
- const Reach r=legAt(o,1,route[1],route[2],route[3],bob,g);
- auto put=[&](int j,V p,float w){float *q=way+4*j;q[0]=p.x;q[1]=p.y;q[2]=p.z;q[3]=w;};
- // Rock and hair stand further out than plate does.
- const int kind=int(route[0])&3;const float clear=ledge(kind);
- // Out of the skin of a limb, then clear of it straight back. The clearance
- // doesn't turn with the limb, or a fast knee would fling the climber about.
- auto behind=[&](V a,V b,float t,float r){V d=norm(b-a),n=norm(V{-1,0,0}+d*(d.x*.7f));return mix(a,b,t)+n*r-axisX*clear;};
- put(0,{route[1]-138,route[2],route[3]+3},26);
- put(1,{route[1]-clear-104,route[2],route[3]+58},26);
- for(int j=2;j<9;j++){float t=(j-1.5f)/7;put(j,behind(r.c,r.b,t,1.10f*(t<.5f?mix(o.leg.end,o.leg.lower,t*2):mix(o.leg.lower,o.leg.joint,t*2-1))),28);}
- for(int j=9;j<16;j++){float t=(j-8.5f)/8;put(j,behind(r.b,r.a,t,1.08f*(t<.5f?mix(o.leg.joint,o.leg.upper,t*2):mix(o.leg.upper,o.leg.root,t*2-1))+(j>12?6*(j-12):0)),32);}
- for(int j=16;j<25;j++){
-  const float *b=o.back[j<17?0:j-17],up=sm(350,860,b[1]);
-  V p={b[0]+lean*up-clear-6*sm(24,17,j),j==16?r.a.y*.55f-g[0]*.55f:0,b[1]+bob*mix(.3f,1,up)-(j==16?26:0)};
-  if(j==24)p={o.headX-104+lean,0,o.headZ+o.poll-35+bob};
-  put(j,carry(g,p),j<18?46:58-26*sm(20,24,j));
- }
- for(int j=0;j<25;j++){float *c=way+100+3*j;const V v=j>=16?turned(g,{-g[2],1,-g[1]}):V{0,1,0};c[0]=v.x;c[1]=v.y;c[2]=v.z;}
- return way;
-}
 #include "titan-hand.h"
 void legs(const Stance &s,const Coat &c,bool clawed,V nail){
  for(int i=-1;i<=1;i+=2){
@@ -147,6 +140,12 @@ void eyes(V at,float wide,float high,float out,V glow,float lid,float keen){
   jewel(e+axisX*7+axisY*(a*-3),{7,wide*.44f,1+high*.62f*lid},mix(glow,V{255,255,255},.72f),7);
  }
 }
+// Lengths of the neck with a gap or a fold between them. `part` draws one from
+// point to point, with its place along the neck and its number.
+template<class F> void vertebrae(const Stance &s,int n,float from,float to,F part){
+ for(int i=0;i<n;i++){const float a=mix(from,to,float(i)/n),b=mix(from,to,(i+1.f)/n);part(s.along(a),s.along(b),(a+b)*.5f,i);}
+}
+void bindNape(const Stance &s,int from){const V a=s.along(.45f),b=s.along(.55f);bind(s.id,from,NAPE,a,pitchOf(b,a));}
 float blink(const Stance &s){return sm(.996f,.976f,cos1(s.t*.91f+s.id*1.74f));}
 
 // A mountain that stood up. Its shoulders are peaks above the snow line, and
@@ -183,7 +182,7 @@ void cairn(Stance &s){
   float f=rand1(j*7+a+40),y=a*(118+j*31.f+f*16),x=-112+(j%3)*52+lean*.9f;
   float base=832-sq(j-1)*4.2f+bob,ht=(j<2?84:j<5?168:92)*(.62f+.62f*f)*(a>0?1.12f:.6f);
   Coat p=high;p.salt=j+a*9;p.rough=30;p.dense=.1f;
-  V top=pos(x-16+22*f,y+a*(13+20*f),base+ht);if(j==5)seat(s.id,a>0?1:2,top);
+  V top=pos(x-16+22*f,y+a*(13+20*f),base+ht);
   crag(pos(x,y,base-64),top,60+20*f-j*3,p);
  }
  // Slabs hang from the chest like the front of a glacier.
@@ -196,9 +195,19 @@ void cairn(Stance &s){
  Region face(s.id,1);
  from=count;
  V head=s.head;rock.grows=high.grows=BARE;
- Ring neck[]={{pos(-28+lean,0,800+bob),128,104},{head-axisX*52-axisZ*30,96,88},{head-axisX*10-axisZ*8,74,70}};
- skin(neck,3,axisY,20,8,rock);
- {Nod tilt(s.id,s.t);
+ // Seven boulders on one another, and dark rock turning between them.
+ Coat pith=rock;pith.main=rock.main*.62f;pith.salt=31;
+ {Ring q[6];for(int i=0;i<6;i++){const float t=i/5.f;q[i]={s.along(t),mix(118,66,t),mix(100,64,t)};}skin(q,6,axisY,20,16,pith);}
+ vertebrae(s,7,.10f,.97f,[&](V a,V b,float t,int i){
+  const float w=mix(134,88,t)*(i%2?.95f:1.03f),d=w*.92f;Coat c=i<2?high:rock;c.salt=33+i;c.rough=22;c.snow=.8f;
+  Ring q[]={{mix(a,b,.04f),w*.66f,d*.66f},{mix(a,b,.17f),w*.97f,d*.97f},{mix(a,b,.55f),w,d},{mix(a,b,.88f),w*.90f,d*.90f},{mix(a,b,1.02f),w*.62f,d*.62f}};
+  skin(q,5,axisY,farRig?10:20,farRig?5:12,c);
+  // A broken fin on the back of each one.
+  if(!farRig){const V r=norm(b-a),out=norm(axisX*-1-r*dot(axisX*-1,r));V m=mix(a,b,.5f);
+   Coat f=high;f.salt=43+i;f.rough=11;horn(m+out*(d*.55f*k),m+out*((d+46-26*t)*k)+r*(24*k),r*(5*k),30-9*t,.62f,9,f);}
+ });
+ bindNape(s,from);from=count;
+ {Nod tilt(s.id);
  // A small head for such a body, and eyes far back under one long lintel.
  Coat b=high;b.rough=18;b.salt=61;b.snow=.9f;
  Ring skull[]={{head-axisX*62+axisZ*6,32,32},{head-axisX*28+axisZ*18,84,78},{head+axisX*26+axisZ*18,86,72},{head+axisX*58+axisZ*2,68,48},{head+axisX*74-axisZ*4,40,28}};
@@ -254,7 +263,6 @@ void vesper(Stance &s){
   Region limb(s.id,a>0?2:3);
   Coat own=mane;own.salt=40+a*3;own.rough=18;own.dense=.46f;own.tall=78;
   Reach r=armOf(s,a);
-  seat(s.id,a>0?1:2,r.a+axisZ*100);
   Hand h=handOf(s,r,a,1.16f);const bool open=a<0&&openArm(s.id,r,h);
   limbSkin(s.id,r.a,r.b,r.c,buildOf(s).arm,axisX,upperOf(a),own);
   int from=count;own.grows=BARE;
@@ -281,7 +289,12 @@ void vesper(Stance &s){
  arms(s,arm);
  Region face(s.id,1);
  from=count;
- {Nod tilt(s.id,s.t);
+ // Muscle under long hair, thick at the shoulders like a bison's.
+ {Coat ruff=mane;ruff.dense=.86f;ruff.tall=104;ruff.salt=61;
+ Ring q[7];for(int i=0;i<7;i++){const float t=i/6.f;q[i]={s.along(t),mix(128,80,t)+7*sin1(PI*t),mix(116,74,t)+9*sin1(PI*t)};}
+ skin(q,7,axisY,24,26,ruff);}
+ bindNape(s,from);from=count;
+ {Nod tilt(s.id);
  V h=s.head+axisX*6;Coat f=hide;f.rough=10;f.salt=66;
  float gape=.06f+.03f*sin1(s.t*2)+mx(.42f*sm(1.7f,2.6f,s.wind)*(1-sm(3.6f,4.6f,s.wind)),.46f*acts[s.id][11]);
  // A broad brow that falls to a blunt muzzle.
@@ -333,7 +346,6 @@ void beacon(Stance &s){
   Region limb(id,a>0?2:3);
   Reach r=armOf(s,a);
   // The cap of the arm stands clear of the towers.
-  seat(id,a>0?1:2,r.a+axisZ*92);
   Hand h=handOf(s,r,a,1.12f);const bool open=a<0&&openArm(id,r,h);
   int from=count;
   auto strut=[&](V p,V q,float w,float d,V col,float f0,float f1){
@@ -404,8 +416,20 @@ void beacon(Stance &s){
  Region face(id,1);
  from=count;
  V head=s.head;
- beam(chest+axisZ*120,head-axisZ*20,74,60,dark,14);
- {Nod tilt(id,s.t);
+ // A crane's boom: collars around a dark core, and four rams that lift it.
+ vertebrae(s,9,0,.96f,[&](V a,V b,float t,int i){
+  beam(a,b,mix(66,48,t),mix(66,48,t),dark,14);
+  if(i%2==0)beam(mix(a,b,.05f),mix(a,b,.95f),mix(92,70,t),mix(90,68,t),i%4?steel*.86f:steel,farRig?8:16);
+  if(i%2&&!farRig){beam(mix(a,b,.36f),mix(a,b,.64f),mix(76,56,t),mix(76,56,t),trim*.8f,14);if(i==3||i==7)warn(mix(a,b,.5f)+axisY*(i==3?72:-60),i+30);}
+ });
+ for(int q=0;q<4;q++){
+  // Rod and cylinder, from the deck to the third collar and on to the skull.
+  const V o=axisY*((q&1?1:-1)*(q&2?58:78));V last;
+  for(int i=0;i<=6;i++){const float t=.02f+.92f*i/6;const V a=s.along(t),r=norm(s.along(t+.02f)-a),out=axisX*-1-r*dot(axisX*-1,r);
+   V p=a+o*(1-.24f*t)+norm(out)*((q&2?-54:62)*(1-.25f*t)*k);if(i)beam(last,p,i%2?8.5f:5.5f,i%2?8.5f:5.5f,i%2?dark*1.5f:pale,6);last=p;}
+ }
+ bindNape(s,from);from=count;
+ {Nod tilt(id);
  casing(head-axisX*6,84,88,72,.92f,steel);casing(head+axisZ*80,74,78,12,.8f,dark);
  casing(head+axisX*30-axisZ*52,66,66,22,1.08f,steel*.8f);
  // One unbroken visor. A bright iris drifts behind the glass.
@@ -461,7 +485,6 @@ void bellwether(Stance &s){
  auto arm=[&](int a){
   Region limb(id,a>0?2:3);
   Reach r=armOf(s,a);
-  seat(id,a>0?1:2,r.a+axisZ*86);
   Hand h=handOf(s,r,a,1.08f);const bool open=a<0&&openArm(id,r,h);
   int from=count;
   // Each arm swings inside a bell like a clapper.
@@ -533,8 +556,13 @@ void bellwether(Stance &s){
  Region face(id,1);
  from=count;
  V head=s.head;
- for(int j=0;j<3;j++){V p=mix(body+axisZ*838,head-axisZ*56,j/2.f);beam(p-axisZ*8,p+axisZ*8,j%2?54:64,j%2?54:64,j%2?pale:deepIron,16);}
- {Nod tilt(id,s.t);
+ // Iron hoops that slide in one another, brass at every third.
+ vertebrae(s,farRig?6:12,0,.97f,[&](V a,V b,float t,int i){
+  const float w=mix(82,56,t)*(i%2?.86f:1),u=mix(82,56,t+.05f)*(i%2?.86f:1);
+  beam(a-(b-a)*.12f,b+(b-a)*.12f,w,u,i%2?deepIron:i%3==0?brass:i%4?iron:pale,farRig?10:20);
+ });
+ bindNape(s,from);from=count;
+ {Nod tilt(id);
  // An open belfry: eight posts between two rings, light inside, and a green
  // roof. The two arches in front are the eyes, and shutters close for a blink.
  float lid=blink(s);
@@ -557,7 +585,6 @@ void bellwether(Stance &s){
 // Its crown is a weathervane that carries the jewel in a ring.
 void vane(V p,int id,bool alive){
  gem[id]=count;const V iron=rgb(0x2c2622),gold=rgb(0xe0a847);
- seat(id,0,p+axisZ*(alive?122:22));
  beam(p-axisZ*20,p+axisZ*22,7,4,iron,6);
  if(alive){
   p=p+axisZ*62;int from=count;
@@ -583,7 +610,6 @@ void crown(V p,int id,bool alive,const Stance &s){
   // Lower in front, so the light comes out.
   float ht=(i==0||i==teeth-1?26:54+52*f)*(kind==1?.8f:1);
   V foot=p+out*62-axisZ*66,tip=p+out*(kind==2?74:92-22*f)+axisZ*ht;
-  if(!i)seat(id,0,tip);
   if(kind==2){beam(foot,tip,9,4,tone,6);if(!farRig)beam(mix(foot,tip,.6f)-axisY*9,mix(foot,tip,.6f)+axisY*9,2,2,tone*1.4f,4);}
   else {c.salt=90+i;horn(foot,tip,out*(kind?26:12),kind?13+4*f:20+9*f,.8f,farRig?5:8,c);}
  }
@@ -602,29 +628,6 @@ void crown(V p,int id,bool alive,const Stance &s){
  }
  endGem[id]=count;
 }
-// Footholds up the back of the leg and the spine. Each guardian offers its
-// own: worn ledges, folds of hide, a gantry or rungs of iron.
-void path(const Stance &s){
- const int id=s.id,kind=int(s.q[5])&3,trail=count;
- const V tone=kind==0?rgb(0x8d877c):kind==1?rgb(0x3a3d3d):kind==2?rgb(0xa55e34):rgb(0xa8823f);
- for(int j=0;j<24;j++){
-  if(farRig&&j%2)continue;
-  const float *r=ridges[id][j],*l=ridges[id][j+1],*c=crosses[id][j];
-  const V a=pos(r[0],r[1],r[2]),b=pos(l[0],l[1],l[2]),B=axisX*c[0]+axisY*c[1]+axisZ*c[2];
-  const float d=root(range2((a+b)*.5f))/k;
-  const int n=farRig?1:kind<2?2:d<420?5:d<900?3:2;
-  const int from=count;
-  for(int i=0;i<n;i++){
-   float f=float(i)/n,w=mix(r[3],l[3],f)*.5f;V p=mix(a,b,f);U h=seed(j,i*7+kind);
-   // Footholds stay close to the skin, or the climber passes through each one.
-   if(kind<2)stone(p+axisX*(ledge(kind)-6)-axisZ*3+B*(w*.3f*(rand1(h)-.5f)),16,w*(.85f+.3f*rand1(h+1)),2.8f,tone*(.85f+.2f*rand1(h+2)),6);
-   else beam(p-B*w+axisX*3-axisZ*1.1f,p+B*w+axisX*3-axisZ*1.1f,1.1f,1.1f,tone,5);
-  }
-  if(kind>1&&!farRig)for(int e=-1;e<=1;e+=2)beam(a+B*(r[3]*.5f*e)+axisX*4,b+B*(l[3]*.5f*e)+axisX*4,1.7f,1.7f,tone*.7f,4);
-  bind(id,from,j<9?SHIN_L:j<16?THIGH_L:TRUNK,(a+b)*.5f);
- }
-}
-
 // The whole guardian as solid shapes: bones from point to point with a radius
 // at either end, in metres from where it stands, and the part each belongs to.
 // Works whether or not anybody draws it.
@@ -636,16 +639,16 @@ API(titanBones) float* titanBones(int id){
  space(modelTile,q[4],k,0);
  plainX=axisX;plainY=axisY;plainZ=axisZ;ground=origin;
  const V foot=origin;const float bob=q[10],lean=q[11];const int kind=int(q[5])&3;
- const Stance s={q,id,q[6],q[9],bob,lean,0,true,{},{}};
+ Stance s={q,id,q[6],q[9],bob,lean,0,true};s.join();
  const Build &o=builds[kind];
  auto add=[&](V a,V b,float r,float t,int part){
   a=a-foot;b=b-foot;
   const float row[9]={a.x,a.y,a.z,b.x,b.y,b.z,r*k,t*k,float(part)};
   memcpy(bone+1+9*n++,row,sizeof row);
  };
- {Torso bent(id);const V neck=pos(lean,0,775+bob),head=pos(lean+o.headX,0,o.headZ+bob);
+ {Torso bent(id);
  add(pos(o.chestX,0,o.seatZ+bob*.4f),pos(o.chestX+lean*.8f,0,o.chestZ+bob),o.waist,o.chest,0);
- add(neck,head,o.skull,o.skull,1);}
+ add(s.nape[0],s.along(.8f),o.skull*1.1f,o.skull*.8f,1);add(s.nape[3],s.head,o.skull,o.skull,1);}
  for(int i=-1;i<=1;i+=2){
   const int leg=i<0?4:5,arm=i>0?2:3;
   Reach r=legOf(s,i);const float *f=feet[id]+(i<0?0:2),up=q[i<0?14:15];
@@ -665,17 +668,17 @@ void takeCast(int id){
  using portrait::Restore;
  Restore a(eye),b(right),c(up),d(front),e(cameraTail),f(modelTail),g(modelTile),h(plainX),i(plainY),j(plainZ),l(ground),n(origin),o(axisX),r(axisY),s(axisZ);
  Restore t(chartEast),u(k),v(fade);Restore w(low),x(farRig);
- Restore y(firstPart[id]),z(afterPart[id]);Restore posts(seats[id]);Restore open(palms[id]);
+ Restore y(firstPart[id]),z(afterPart[id]);Restore open(palms[id]);
  float kept[BONES][4];if(id<boned)memcpy(kept,bones[id],sizeof kept);
  modelTile=modelTail=cameraTail={};chartEast=1;k=q[3];low=params[144]==2;farRig=false;fade=0;
  space(V{0,0,0},0,k,0);const float turned=q[4];q[4]=0;
- plainX=axisX;plainY=axisY;plainZ=axisZ;ground=origin;p[3]=1;
+ plainX=axisX;plainY=axisY;plainZ=axisZ;ground=origin;p[3]=1;p[4]=p[5]=0;
  // From straight above the palm. Heights then count from its plane.
  const V palm=pos(p[0],p[1],p[2]);eye=palm+V{0,0,700*k};
  right={1,0,0};up={0,1,0};front={0,0,1};
  for(short &q:imprint::height[kind])q=imprint::none;
  imprint::now=kind;imprint::unit=k;imprint::open=true;modelTail=V{0,0,700*k};
- {Stance body={q,id,q[6],q[9],q[10],q[11],0,true,{},{},3};body.join();
+ {Stance body={q,id,q[6],q[9],q[10],q[11],0,true};body.part=3;body.join();
  if(!kind)cairn(body);else if(kind==2)beacon(body);else if(kind==3)bellwether(body);else vesper(body);}
  imprint::open=false;imprint::made[kind]=imprint::grade();q[4]=turned;
  if(id<boned)memcpy(bones[id],kept,sizeof kept);

@@ -20,12 +20,11 @@ float acts[limit][16];
 API(actData) float* actData(){return acts[0];}
 // The frame of the actor itself, before a stride leans it.
 V plainX,plainY,plainZ,ground;
-float palms[limit][4],feet[limit][4],crosses[limit][25][3];
+// The open right hand: the middle of its palm around the actor, how much the
+// arm obeys, and how steeply it lies ahead and to the left.
+float palms[limit][6],feet[limit][4];
 API(footData) float* footData(){return feet[0];}
-API(crossData) float* crossData(){return crosses[0][0];}
 API(handData) float* handData(){return palms[0];}
-float ridges[limit][25][4];
-API(ridgeData) float* ridgeData(){return ridges[0][0];}
 int start[limit],stop[limit],gem[limit],endGem[limit],last;
 // Mesh ranges keep limb identification accurate through the stride.
 int firstPart[limit][6],afterPart[limit][6],struckPart;
@@ -52,21 +51,12 @@ struct Region {
   }
  }
 };
-// Where a rider sits: the front point of the crown and a top on either
-// shoulder. Metres at size one, without lean and bob, so the page can add the
-// pose of the moment and stay with a walking guardian between frames.
-float seats[limit][3][3];
-API(titanSeats) float* titanSeats(){return seats[0][0];}
-void seat(int id,int i,V p){
- float *q=bodies[id],w=1/(q[3]*q[3]);p=p-ground;
- seats[id][i][0]=dot(p,plainX)*w-q[11];seats[id][i][1]=dot(p,plainY)*w;seats[id][i][2]=dot(p,plainZ)*w-q[10];
-}
 API(scopePart) int scopePart(){return struckPart;}
 API(giantBuffer) float* bodyData(){return bodies[0];}
 API(stoneBuffer) float* shotData(){return shots[0];}
 API(crewKit) float* kitData(){return kit[0];}
 // How each friend holds their body, set with `stance` in session.js.
-enum Held {Upright,Crouched,Swimming,Saddled,Winged,Seated,Climbing};
+enum Held {Upright,Crouched,Swimming,Saddled,Winged,Seated};
 float held[11][5];
 API(crewStances) float* heldData(){return held[0];}
 float k,age,throb;
@@ -158,25 +148,21 @@ struct Sole {
     float a=TAU*j/n+rand1(j+12)*.5f,f=rand1(j+31);
     float r=96+(150+95*f)*spread;
     V p=base+axisX*(28+r*1.12f*cos1(a))+axisY*(r*sin1(a))+axisZ*(12+(26+58*f)*root(u));
-    puff(p,k*(38+(58+44*f)*spread),.62f*fadeOut,mix(soil,sand,.35f*f));
+    puff(p,k*(38+(58+44*f)*spread),.62f*fadeOut,mix(soil,sand,.3f+.5f*f));
    }
   }
  }
  ~Sole(){axisX=x;axisY=y;axisZ=z;}
 };
-float inspect[limit];
-float bowOf(int id){return -inspect[id]*.87f-acts[id][10];}
-API(inspectData) float* inspectData(){return inspect;}
-// Pitch and turn only the face. The crown socket remains on the climbing frame.
+float bowOf(int id){return -acts[id][10];}
+// Pitch and turn of the head with all that sits on it.
 struct Nod{
  V x=axisX,y=axisY,z=axisZ;
- Nod(int i,float t){
-  wasX=axisX;float w=gaits[i][7];x=x*cos1(w)+y*sin1(w);axisY=y*cos1(w)-axisX*sin1(w);
-  float a=inspect[i]*(.87f+.052f*sin1(t*3))+acts[i][10];
-  axisX=x*cos1(a)-z*sin1(a);axisZ=z*cos1(a)+x*sin1(a);
+ Nod(int i){
+  const float w=gaits[i][7],a=acts[i][10];const V f=x*cos1(w)+y*sin1(w);axisY=y*cos1(w)-x*sin1(w);
+  axisX=f*cos1(a)-z*sin1(a);axisZ=z*cos1(a)+f*sin1(a);
  }
- ~Nod(){axisX=wasX;axisY=y;axisZ=z;}
- V wasX;
+ ~Nod(){axisX=x;axisY=y;axisZ=z;}
 };
 #include "titan-steel.h"
 #include "titan-body.h"
@@ -199,16 +185,15 @@ void colossus(float *q,int id){
  const float veil=fade;
  float bob=q[10],lean=q[11];
  bool rock=q[5]==0,metal=q[5]==2,bell=q[5]==3;
- Stance stance={q,id,t,q[9],bob,lean,hit,death<0,{},{}};
+ Stance stance={q,id,t,q[9],bob,lean,hit,death<0};
  stance.join();
  V primary=metal?rgb(0x738b9c):bell?rgb(0x474d50):mix(rock?rgb(0x6d6860):rgb(0x4d5558),rgb(0xe0a171),hit*.46f);
  start[id]=count;
  memset(afterPart[id],0,sizeof afterPart[id]);
  if(id<boned)memset(bones[id],0,sizeof bones[id]);
  if(rock)cairn(stance);else if(metal)beacon(stance);else if(bell)bellwether(stance);else vesper(stance);
- {Region faceRegion(id,1);Torso bent(id);
- int from=count;V top=stance.head+axisZ*buildOf(stance).poll;if(bell)vane(top,id,death<0);else crown(top,id,death<0,stance);bind(id,from,SKULL,stance.head);}
- path(stance);
+ {Region faceRegion(id,1);Torso bent(id);Nod tilt(id);
+ int from=count;V top=stance.head+axisZ*buildOf(stance).poll;if(bell)vane(top,id,death<0);else crown(top,id,death<0,stance);bind(id,from,SKULL,stance.head,bowOf(id));}
  fade=veil;
  stop[id]=count;
  if(gpu)for(int i=start[id];i<count;i++)if((verts[i].c>>24)==255)
@@ -241,7 +226,7 @@ void fallen(float *q,int id){
  memset(afterPart[id],0,sizeof afterPart[id]);
  if(id<boned)memset(bones[id],0,sizeof bones[id]);
  const float bob=q[10],lean=q[11];
- Stance s={q,id,q[6],q[9],bob,lean,0,false,pos(lean,0,775+bob),pos(lean,0,860+bob),int(l[0])};
+ Stance s={q,id,q[6],q[9],bob,lean,0,false};s.part=int(l[0]);
  const int kind=int(q[5])&3;
  if(!kind)cairn(s);else if(kind==2)beacon(s);else if(kind==3)bellwether(s);else vesper(s);
  stop[id]=count;
@@ -311,7 +296,7 @@ void projectile(float *q){
    const float a=TAU*j/n+rand1(j+12)*.5f,f=rand1(j+31),ring=j%3?1:.45f,far=r*(.7f+(2.6f+1.5f*f)*spread*ring);
    V p=at+V{cos1(a)*far,sin1(a)*far,0};
    if(air)p.z=p.z+size*(30*f-90*u*u);else p.z=elevation(p.x+modelTile.x,p.y+modelTile.y)+size*(10+(34+125*f*(2-ring))*root(u));
-   puff(p,size*((air?30:34)+(air?62:84)*spread*(.7f+.6f*f)),(air?.62f:.74f)*out,mix(soil,sand,.35f*f));
+   puff(p,size*((air?30:34)+(air?62:84)*spread*(.7f+.6f*f)),(air?.5f:.66f)*out,mix(soil,sand,.3f+.5f*f));
   }
  }
 }
@@ -342,6 +327,16 @@ void company(float *q,int id){
    float f=rand1(j+i*9+id*31),t=u-.8f*f,a=TAU*rand1(j+i*5+77);if(t<0)continue;
    float down=mn(620*k,4.9f*t*t);
    puff(origin+V{cos1(a)*k*(210+50*f),sin1(a)*k*(210+50*f),k*(690+90*f)-down},k*(9+7*t),.42f*sm(6.2f,3.5f,u),mix(soil,{226,233,241},q[5]==0?.7f:.25f));
+  }
+ }
+ // It breathes, slowly. Up close you stand in it.
+ if(still>.9f&&d<2600*k){
+  Stance body={q,id,0,q[9],q[10],q[11],0,true};body.join();
+  float u=t/8.5f;u=8.5f*(u-fl(u));const float w=gaits[id][7],a=acts[id][10];
+  const V ahead=(axisX*cos1(w)+axisY*sin1(w))*cos1(a)-axisZ*sin1(a);
+  for(int j=0;j<9;j++){
+   const float f=rand1(j+id+611),g=rand1(j+id+641),age=u-.24f*j,far=1-sq(1-sat(age/5));if(age<0||age>5)continue;
+   puff(body.head+(ahead*(95+230*far)+axisY*((f-.5f)*(30+110*far))+axisZ*((g-.6f)*50*far-26))*k,k*(12+(44+26*f)*far),.34f*sm(0,.5f,age)*sm(5,1.5f,age),{226,233,241});
   }
  }
  // Ground mist gathers in the lee of its feet.

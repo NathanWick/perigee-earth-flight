@@ -52,6 +52,7 @@ function walkInput(){
 }
 function wings(){
  if(s.skydive)return leap()
+ if(!panel&&!paused)giants.leave() // off a Titan's hand
  if(s.rover)return notify("Exit the truck first")
  if(s.riding&&!s.riding.air)return notify('Dismount first or ride a flying animal')
  if(!s.walk||s.trip||!solid(s.body)||s.climb||s.exitHop){notify('Start personal flight on foot');return}
@@ -92,7 +93,11 @@ function leap(t=performance.now()){
  if(s.rover)return
  if(s.exitHop)return
  if(globalThis.mounts?.active&&!panel&&!paused){mounts.off(true);return}
- if(s.climb&&!panel&&!paused){giants.interact("Space");return}
+ if(s.climb&&!panel&&!paused){
+  if(t-lastJump<350){lastJump=-Infinity;wings()}
+  else{lastJump=t;giants.spring()}
+  return
+ }
  if(!s.walk||s.climb||panel||paused)return
  if(globalThis.games&&!games.allows('jump'))return
  s.ducking=false
