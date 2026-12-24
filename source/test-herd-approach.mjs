@@ -5,7 +5,8 @@ import {m} from './earth-fixture.mjs'
 const c=new Float32Array(m.memory.buffer,m.config(),256)
 c[20]=c[128]=c[131]=c[134]=1;c[144]=2
 c.set([1,-.6,-.42,.67,1,.45,-.6,-.42,.67],170)
-function approach(type,walking){
+function approach(type,walking,charisma=0){
+ m.charisma(charisma)
  m.resetWorld();m.seedVillage();m.territory(type)
  const x=c[150],y=c[151]
  const herd=new Map(),fled=new Set(),moved=new Set()
@@ -29,9 +30,11 @@ function approach(type,walking){
   }
  }
  const reacted=[...fled].filter(id=>moved.has(id)).length
- console.log({type,walking,herd:herd.size,reacted,moved:moved.size})
+ console.log({type,walking,charisma,herd:herd.size,reacted,moved:moved.size})
  assert(herd.size>=5)
- if(walking)assert(reacted>=herd.size*.5,'approach failed to scatter the herd')
+ // A friend walks through. A stranger scatters them.
+ if(walking&&charisma)assert(reacted<=herd.size*.1,'a friend scattered the herd')
+ else if(walking)assert(reacted>=herd.size*.5,'approach failed to scatter the herd')
  else{
   assert.equal(fled.size,0,'camera motion scared the herd')
   assert(moved.size>=herd.size*.25,'awake herd all stayed still during a pause')
@@ -41,4 +44,5 @@ function approach(type,walking){
 for(const type of [2,8,19]){
  approach(type,false)
  approach(type,true)
+ approach(type,true,1)
 }

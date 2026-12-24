@@ -76,6 +76,31 @@ globalThis.things=(()=>{
   }
   return null
  }
+ // How far back a lens may stand along `off`, as a share of it, so that no
+ // trunk, post or rock cuts through the picture. It comes closer while the line
+ // of sight nears an outline, not when it touches, so a turn never jumps.
+ let around_=null
+ function clearance(from,off,k,list){
+  const flat=Math.hypot(off[0],off[1]),u=off[0]/flat,v=off[1]/flat,ramp=(a,b,n)=>{const t=Math.min(1,Math.max(0,(n-a)/(b-a)));return t*t*(3-2*t)}
+  if(flat<1)return k
+  let best=k
+  for(const o of list){
+   const dx=o.x-from[0],dy=o.y-from[1],along=dx*u+dy*v,aside=Math.abs(dx*v-dy*u),r=o.r+.3
+   if(along<=0||aside>=r+.7||along-r>=flat)continue
+   const hit=Math.max(0,along-r)/flat
+   if(hit>=best)continue
+   const z=from[2]+off[2]*Math.min(1,along/flat),over=Math.max(z-o.z-o.h,o.z-z)
+   const free=Math.max(ramp(r,r+.7,aside),ramp(.1,.6,over),1-ramp(0,.6,along))
+   const near=Math.max(hit,Math.min(k,1/flat))
+   best=Math.min(best,near+(k-near)*free)
+  }
+  return best
+ }
+ function outlook(from,off,k){
+  const [x,y]=from,now=performance.now()
+  if(!around_||now-around_.now>250||Math.hypot(x-around_.x,y-around_.y)>1)around_={x,y,now,list:standing(x,y,Math.hypot(...off)+2)}
+  return clearance(from,off,k,around_.list)
+ }
  // Physics has settled a contact. Tell whoever listens, once for each blow, in
  // the words of docs/games.md. What it is worth is never decided here.
  const told=new WeakMap()
@@ -347,5 +372,5 @@ globalThis.things=(()=>{
  // cameras meet it like anything else. It is gone when the game ends.
  define('actor',{meets:(...line)=>globalThis.games?.aimed(...line),take:(o,by)=>games.shot(o.actor,o.dir,6,1.4,'blade'),near:(x,y,r)=>globalThis.games?.outlines(x,y,r)||[],read:o=>o.def&&{name:o.def.name||'Thing',kg:o.kg,material:'stone'}})
  define('item',{solid:true,near:(x,y,r)=>(globalThis.fieldItems?.solids||[]).filter(o=>Math.hypot(o.x-x,o.y-y)<r).map(o=>({...o,kind:'item'})),read:o=>globalThis.fieldItems?.facts?.(o)})
- return {materials,define,card,met,around,standing,sweep,place,hosts,seats,solid,strike,knockdown,injury,parts,mind,split,rockScale,mass,heave,swingTime,ease,drag,gear,blow,weight,age,lines,bodies,hit,through,holds,wear,worn,mend:()=>worn.clear(),reach,land,whole,harm,able,hurt,kinds:()=>[...kinds.keys()]}
+ return {materials,define,card,met,around,standing,sweep,clearance,outlook,place,hosts,seats,solid,strike,knockdown,injury,parts,mind,split,rockScale,mass,heave,swingTime,ease,drag,gear,blow,weight,age,lines,bodies,hit,through,holds,wear,worn,mend:()=>worn.clear(),reach,land,whole,harm,able,hurt,kinds:()=>[...kinds.keys()]}
 })()

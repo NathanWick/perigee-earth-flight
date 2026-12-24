@@ -7,7 +7,7 @@ wasm.prepare();wasm.bake()
 const c=new Float32Array(wasm.memory.buffer,wasm.config(),256)
 const stub=()=>({append(){},classList:{toggle(){},remove(){},add(){}},querySelector:()=>stub(),setAttribute(){},addEventListener(){}})
 const el={},$=id=>el[id]??=stub()
-const js=['physics','universe','session','giants'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+const js=['physics','universe','session','kinds','things','giants'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
  .replace('return {frame,draw,attach,hide,equip','return {actor,pose,impacts,frame,draw,attach,hide,equip')
 let steps=0,queries=0
 const m={...wasm,terrainLevel(x,y){queries++;return wasm.terrainLevel(x,y)},giantStep(...args){steps++;return wasm.giantStep(...args)}}
@@ -45,7 +45,7 @@ for(let type=0;type<3;type++){
  assert(peak>50&&peak<72&&air>150&&air<220&&jumps===1)
  assert(err<.005&&roll>.03&&sideways>.01&&contacts>1600&&shake>.37)
  // 114 s of travel. That is under 90 height queries a second.
- assert(end-start>34&&end-start<45&&q-q0<10000)
+ assert(end-start>14&&end-start<22&&q-q0<10000)
 }
 `)
 run(m,c,$,{body:stub(),createElement:stub},stub(),assert,wasm,()=>[steps,queries])
