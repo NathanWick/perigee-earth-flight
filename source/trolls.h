@@ -28,6 +28,7 @@ void ball(const Frame &g,V at,V size,V col,int n=11){
  n=cut(n);const int rows=n>9?6:n>6?4:3;
  const V c=g.at(at.x,at.y,at.z),l=g.r*(size.x*g.s),t=g.f*(size.y*g.s),u=g.u*(size.z*g.s);
  const V nl=g.r*(1/size.x),nt=g.f*(1/size.y),nu=g.u*(1/size.z);
+ if(bodyChip::open()&&n<bodyChip::sizes){bodyChip::oval(c,size,l,t,u,col,n,bodyChip::Ball);return;}
  Corner band[7]={};
  for(int i=0;i<=n;i++){
   const float a=TAU*(i%n)/n,cx=cos1(a),sx=sin1(a);
@@ -42,7 +43,9 @@ void ball(const Frame &g,V at,V size,V col,int n=11){
 }
 void tube(V a,V b,float r,float end,V col,int n){
  const V d=b-a,f=norm(d),l=figure::across(V{.31f,.87f,.2f},f,V{0,0,1}),t=cross(f,l),slope=f*((r-end)/mx(.0001f,root(dot(d,d))));
- n=cut(n);Corner p={},q={};
+ n=cut(n);
+ if(r>0&&bodyChip::open()&&n<bodyChip::sizes){bodyChip::tube(a,b,l,r,end,col,n);return;}
+ Corner p={},q={};
  for(int i=0;i<=n;i++){
   const float e=TAU*(i%n)/n;const V v=l*cos1(e)+t*sin1(e),m=norm(v+slope);const U ink=sheen(m,col);
   Corner x=bead(a+v*r,ink,m),y=bead(b+v*end,ink,m);

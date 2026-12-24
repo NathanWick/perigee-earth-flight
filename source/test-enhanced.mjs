@@ -86,7 +86,7 @@ const shell=read('source/shell.html','utf8'),order=['enhanced','sward','alpine']
 assert(order[0]>0&&order.every((v,i)=>!i||v>order[i-1]))
 for(const id of ['enhancedLook','lookCompare'])assert(shell.includes('id="'+id+'"'))
 // The speed test takes turns, then leaves everything as it found it.
-{const box=page('enhanced');page('rain-trial',box)
+{const box=page('enhanced');globalThis.chipWork=page('chip-work').chipWork;page('rain-trial',box)
  assert.equal(box.rainTrial.card,false);box.rainTrial.attach({getExtension:()=>null},false)
  assert(box.rainTrial.card);assert.equal(box.enhanced.mode,'off')}
 // Eight turns, half of them in each look, and the choice is untouched.
