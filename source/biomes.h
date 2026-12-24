@@ -45,6 +45,14 @@ float ripple(float x,float y){
  return .038f*sin1(1.25f*y+.48f*x)+.019f*sin1(2.5f*y-.4f*x);
 }
 }
+// The main channel alone, without its side streams.
+float trunk(int kind,float x,float y){
+ float t=mn(reserveWater::spring,mx(reserveWater::mouth,y));
+ float width=kind==1?19+4*sin1(t*.034f):kind==2?19+6*sin1(t*.026f):
+             kind==4?10:8+2*sin1(.08f*t);
+ float d=reserveWater::bank(x,y,reserveAxis(kind,t),width);
+ return kind==2?mn(d,reserveWater::bank(x,y,96-63*sin1(.008f*t),8)):d;
+}
 float stream(Habitat b){
  float x=b.x,y=b.y;
  switch(b.kind){
@@ -53,12 +61,7 @@ float stream(Habitat b){
  default:break;
  }
  if(!b.river())return 9999;
- float t=mn(reserveWater::spring,mx(reserveWater::mouth,y));
- float width=b.kind==1?19+4*sin1(t*.034f):b.kind==2?19+6*sin1(t*.026f):
-             b.kind==4?10:8+2*sin1(.08f*t);
- float d=reserveWater::bank(x,y,reserveAxis(b.kind,t),width);
- if(b.kind==2)d=mn(d,reserveWater::bank(x,y,96-63*sin1(.008f*t),8));
- return tributaries::bank(b.kind,x,y,d);
+ return tributaries::bank(b.kind,x,y,trunk(b.kind,x,y));
 }
 float shoreDistance(float x,float y){if(planet::id)return 9999;return mn(commons::bank(x,y),mn(stream(habitat(x,y)),district::channel(x,y)));}
 float wildGround(Habitat b,float z){
@@ -108,6 +111,95 @@ float wildGround(Habitat b,float z){
  float ripple=reserveWater::ripple(x,y);
  if(b.river())ripple*=1-reserveWater::submerged(r);
  return mix(z,17+river+s+mix(ripple,(fine-.5f)*.48f,sm(0,5,d)),reserveWater::weight(b,r));
+}
+// The reserves under the second land recipe. Water keeps its place and its
+// level, so dams, fish and gauges are the same in both. Only the land beside
+// it differs. Height follows the distance to the nearest water of any size.
+float reserveLevel(int kind,float y){
+ float grade=mn(reserveWater::spring,mx(reserveWater::lip,y));
+ if(ab(y)>610&&ab(y)<1100)grade=tributaries::grade(kind,y);
+ return 17+.009f*grade;
+}
+float reserveGround(float px,float py,float z){
+ if(planet::id||mx(ab(px),ab(py))>9000)return z;
+ Habitat b=habitat(px,py);
+ const float x=b.x,y=b.y,r=stream(b);
+ if(b.river()&&r<=-2)return reserveLevel(b.kind,y);
+ // Open the surrounding ranges into a valley around each river, also
+ // where it ends at the border of its reserve.
+ float t=9999,v=9999,near=9999;
+ constexpr int rivers[4][3]={{1,-1,0},{2,1,0},{4,0,1},{8,-1,1}};
+ for(auto &o:rivers){
+  float u=px-3600*o[1],w=py-3600*o[2],out=mx(ab(u),ab(w))-1800;
+  if(out>=460)continue;
+  float main=mx(0,trunk(o[0],u,w)),side=tributaries::away(o[0],u,w),d=mn(main,side);
+  // Every bend in a bank would run on as a groove to the top of the slope,
+  // and two slopes would meet in a crease. Round both off with distance.
+  if(d>4&&d<620){
+   float reach=.42f*mn(d,330),sum=d,a=mn(1,d/60)*26;
+   auto n=landform::wave(px*.0052f,py*.0052f),k=landform::wave(px*.0131f+3,py*.0131f+8);
+   float p=u+a*(n.x+.22f*k.x),q=w+a*(n.y+.22f*k.y);
+   sum=0;
+   // Far from the main channel the lookups for side streams are enough.
+   const bool nearMain=main<side+2*reach+80;
+   for(int c=0;c<4;c++){
+    constexpr float ring[4][2]={{.92f,.39f},{-.39f,.92f},{-.92f,-.39f},{.39f,-.92f}};
+    float e=p+reach*ring[c][0],f=q+reach*ring[c][1];
+    float v=tributaries::away(o[0],e,f);
+    sum+=nearMain?mn(mx(0,trunk(o[0],e,f)),v):v;
+   }
+   float soft=mix(d,sum/4,sm(4,60,d)*sm(620,480,d));
+   d=soft;
+  }
+  if(o[0]==b.kind){t=main;v=side;near=d;}
+  z=mix(landform::valley(z,reserveLevel(o[0],w),d,.70f),z,sm(280,460,out));
+ }
+ if(b.w<=0&&!b.river())return z;
+ // A reserve ends along a wandering line and not at a square.
+ float edge=mx(ab(x),ab(y))+210*landform::even(px*.0023f+5,py*.0023f)+60*landform::even(px*.011f,py*.011f);
+ float inside=sm(1800,1080,edge);
+ float d=b.river()?near:mx(0,r);
+ float broad=landform::even(.004f*x+17,.004f*y+19),fine=landform::even(x*.053f,y*.053f),m=landform::even(x*.018f,y*.018f);
+ float hills=sm(55,630,root(x*x+y*y)),s=0;
+ // Beds of rock stand back from a side stream more gently than from
+ // the main canyon, and leave no thin wall between two of them.
+ float wall=mn(t,.55f*v);
+ switch(b.kind){
+ case 1:{
+  float a=wall+15*(m-.5f)+24*(broad-.5f),rock=landform::massif(x*.0031f+4,y*.0031f+9,5);
+  s=sm(0,19,d)*5+sm(20,54,a)*16+sm(47,69,a)*58+sm(75,87,a)*13
+    +sm(126,215,a)*(38+110*rock)+sm(252,322,a)*42+sm(333,372,a)*28;
+  s+=8*m*sm(16,110,d);break;
+ }
+ case 2:s=.085f*d+sm(10,67,d)*(2*m+2*broad)+hills*sm(53,320,d)*65*broad;break;
+ case 3:s=8+2.5f*m+12*broad+hills*(60*broad+120*landform::massif(x*.0016f+3,y*.0016f,5));break;
+ case 4:{
+  // Ice cliffs along the gorge, then a shelf, then alpine flanks that
+  // rise at the slope of scree and end in broad summits.
+  float a=t+10*(m-.5f)*sm(30,150,root(x*x+y*y));
+  float cliff=(sm(9,21,a)*34+sm(46,90,a)*15)*sm(50,190,v);
+  float peak=105+590*landform::massif(px*.0017f+31,py*.0017f+12,6);
+  float ramp=.74f*mx(0,d-16-26*sm(50,190,v))*(.78f+.5f*broad);
+  s=sm(0,11,d)*3+cliff+landform::under(ramp,peak,120)+3*m*sm(10,79,d);break;
+ }
+ case 9:s=d*.14f+sm(9,85,d)*broad*16;break;
+ case 5:s=5+1.1f*m+4*broad+hills*(82*broad+10*m)+sm(95,0,root(sq(x)+sq(y+42)))*8;break;
+ case 6:s=6+2.6f*m+8*broad+hills*(150*landform::massif(x*.0019f,y*.0019f+6,5)+8*m);break;
+ case 7:{
+  // Dune crests bend and fork, steeper on the side away from the wind.
+  float p=.031f*x+.021f*y+4.6f*landform::wave(.0031f*x,.0031f*y+4).z+1.1f*landform::wave(.011f*x,.011f*y).z;
+  s=.115f*d+sm(7,87,d)*(20+15*sin1(p+.45f*sin1(p))*(.35f+.9f*broad)+17*broad)+sm(90,540,d)*80*broad;break;
+ }
+ case 8:{
+  float a=wall+8*(m-.5f);
+  s=sm(0,8,d)*3+sm(10,24,a)*25+sm(24,34,a)*12+sm(46,84,a)*(18+20*broad)
+   +sm(70,330,d)*170*landform::massif(x*.0024f+8,y*.0024f,5);break;
+ }
+ }
+ const float level=b.river()?reserveLevel(b.kind,y):17;
+ float ripple=reserveWater::ripple(x,y);
+ if(b.river())ripple*=1-reserveWater::submerged(r);
+ return mix(z,level+s+mix(ripple,(fine-.5f)*.48f,sm(0,5,d)),b.river()?mx(inside,sm(24,2,d)):inside);
 }
 V wildTint(Habitat b,float z,float f,float a,float slope){
  float r=stream(b);
