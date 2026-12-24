@@ -502,6 +502,7 @@ int count,nHull;
 constexpr int groveBudget=540000;
 Vert verts[2*CAP+groveBudget];
 int dynamicBase=0,vertexLimit=CAP;
+namespace notice{extern bool whole;}
 API(geometryBytes) int geometryBytes(){return sizeof verts;}
 float depth[PIX];
 U image[PIX];
@@ -609,6 +610,7 @@ void tri(V a,V b,V c,U x,U y,U z){
   else emit(a,b,c,x,y,z);
   return;
  }
+ if(notice::whole){emit(a,b,c,x,y,z);return;}
  if(guard>0){
   // Defer near clipping to WebGL. Geometry currently just behind the
   // eye can enter the view before this batch next needs to be rebuilt.
@@ -641,6 +643,7 @@ bool inCastRange(V p,float r){
  return casters::active&&sq(p.x-X)+sq(p.y-Y)<sq(75+r);
 }
 float groundAt(float,float);
+#include "notice.h"
 #include "grove.h"
 void face(V a,V b,V c,U color){if(grove::shaped){a=grove::shape(a);b=grove::shape(b);c=grove::shape(c);}if(grove::bend){a=grove::rotate(a);b=grove::rotate(b);c=grove::rotate(c);}if(shadowPass){castFace(a,b,c,modelTile);return;}tri(modelCam(a),modelCam(b),modelCam(c),color,color,color);}
 struct Grid{V p;V col;V local;float cover,edge;};
@@ -3690,7 +3693,7 @@ API(prepareFrame) int prepareFrame(int width,int height,int hardware,int hullCou
  cloudfield::origin();
  Z=(params[20]?params[21]:elevation(X,Y))+h;
  cameraTail={params[241],params[242],0};
- eye={X,Y,Z};locateSkylight();viewScale=params[6]*.5f;aspect=viewScale*W/H;fov=H/(2*viewScale);
+ notice::begin();eye={X,Y,Z};locateSkylight();viewScale=params[6]*.5f;aspect=viewScale*W/H;fov=H/(2*viewScale);
  right={params[7],params[8],params[9]};up={params[10],params[11],params[12]};front={params[13],params[14],params[15]};
  grove::daylight=params[170]?params[174]:1;
  grove::dusk=params[170]?params[179]:0;

@@ -3356,10 +3356,14 @@ const alpine=(()=>{
    if(now-floodGapAt>250){
     floodGapAt=now
     const away=!view||view.body?Infinity:Math.hypot(m.floodAway(...local(view)),view.h||0)
-    floodGap=typeof room!=='undefined'&&room||globalThis.fieldSession?0:Math.max(0,Math.min(4,(away-600)/1000))
+    floodGap=typeof room!=='undefined'&&room||globalThis.fieldSession?0:this.notice(2.6,away,600,4)
    }
    m.floodRefresh(floodGap)
   },
+  // Seconds until something that moves at `speed` metres a second, `away`
+  // metres off, has moved far enough to see through the current lens. One rule
+  // for everything that can wait: source/notice.h, docs/notice.md.
+  notice:(speed,away,near=8,most=.1)=>m?.noticeWait?m.noticeWait(speed,Math.min(1e7,away),near,most):0,
   // How often the flood is brought up to date, and how far behind it is.
   get floodPulse(){return {every:floodGap,behind:m?.floodOwed?.()||0}},
   fitSlice(step,cost,budget){

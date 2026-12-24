@@ -147,51 +147,62 @@ void draw(int begin=0,int end=nPets){
   // Slot 11 uses 2..3 for a dip to drink, 0..1 for ordinary grazing.
   encounter::drinking=encounter::feedingPrey=!fallen&&p[11]>=2;
   strideWeight=p[8];feeding=sat(p[11]-(encounter::drinking?2:0));headTurn=mx(-.25f,mn(.25f,p[12]));
-  float time=T;
-  // Close first-person views may put the pivot just behind the frustum.
-  // Keep the full animal while looking up, then clip individual faces.
-  if(ridden())riderBounds=true;
-  // Fallen bodies don't wear a collar. Slot 9 instead carries condition
-  // (0..1), encoded as -1-condition for an outlined target.
-  if(fallen){
-   encounter::fatigue=p[9]<0?sat(-1-p[9]):p[9]<=1?p[9]:0;
-   completeRig=true;T=0;flail=p[8];strideWeight=p[8]=0;foldBody=mx(.001f,p[11]);rollBody=p[12];feeding=headTurn=0;crowdLOD=sq(X-x)+sq(Y-y)>sq(35*detailScale)?2:0;}
-  if(params[254]&&count-dynamicBase<515000){
-   float lod2=(sq(X-x)+sq(Y-y))/sq(detail());
-   crowdLOD=lod2>33*33?2:lod2>17*17?1:0;
-  }
-  // Ground idle pets and hatched wildlife. Slot 8 carries their
-  // actual gait, including braking and takeoff, independent of the camera.
-  float oldLoft=loft,oldRest=resting;
-  bool wing=wildlifeView::wing(type);
-  if(wing&&!fallen&&!ridden()){
-   loft=sm(.04f,.86f,p[8])*(1.42f+.14f*sin1(phase*1.7f));
-   resting=sm(.51f,.02f,loft);
-  }
-  if(type>=27)zoo::show(type,x,y,a,phase,k,0);
-  else if(type<10||type==26)beast(type,x,y,a,k,phase,0);
-  else if(type==12&&ridden()){
-   space({x,y,ground(x,y)},a,k,0);
-   anatomy::swim(12,k,phase,root(sq(x-X)+sq(y-Y)),rgb(0x427994),rgb(0xc0e4e7));
-  }else if(type==12)dolphin(x,y,a,phase,0);
-  else if(type==24){
-   space({x,y,ground(x,y)+(ridden()?0:cruise(x,y,1,phase))},a,k,0);
-   anatomy::swim(24,k,phase,root(sq(x-X)+sq(y-Y)),rgb(0xe55243),rgb(0x7f963f));
-  }else if(type==10||type==11||(type>=21&&type<=23)){
-   float z=ground(x,y)+(ridden()?0:fallen?.18f:loft+.21f*k);
-   float beat=type==11||type==23?17:type==10?5:8;
-   migration::wings(x,y,z,a,k,(1-resting)*sin1(T*beat+phase),type,0);
-  }else migration::creature(type,x,y,a,k,phase,p[8],0);
+  // Anyone without a collar keeps a pose until a new one would show. The
+  // collar tells the page where it hangs, so its wearer is drawn every time.
+  const U self=identity(p)?identity(p):hash(0x51c0u+i);
+  const bool plain=(fallen||spawned||follower||p[10]==-3)&&!ridden()&&(!highlight||identity(p)!=highlight)&&i!=herdSlot&&p[9]>=0&&!care::reacting(self);
+  const float gone=root(sq(X-x)+sq(Y-y)+sq(Z-p[13]));
+  const float limbs=fallen?mx(.05f*k,3*ab(p[8])):mx(.3f*k,mx(4*p[8],wildlifeView::wing(type)?k*17*sm(.04f,.86f,p[8]):0));
+  notice::Skin skin(self^0x2b900000u,U(type)*8+crowdLOD+4096u*care::cursor,toCam({x,y,p[13]})+projectRay(geographic(modelTail)),a,
+   plain?notice::wait(limbs,gone):0);
+  if(skin.held)skin.place();
+  else{
+   float time=T;
+   // Close first-person views may put the pivot just behind the frustum.
+   // Keep the full animal while looking up, then clip individual faces.
+   if(ridden())riderBounds=true;
+   // Fallen bodies don't wear a collar. Slot 9 instead carries condition
+   // (0..1), encoded as -1-condition for an outlined target.
+   if(fallen){
+    encounter::fatigue=p[9]<0?sat(-1-p[9]):p[9]<=1?p[9]:0;
+    completeRig=true;T=0;flail=p[8];strideWeight=p[8]=0;foldBody=mx(.001f,p[11]);rollBody=p[12];feeding=headTurn=0;crowdLOD=sq(X-x)+sq(Y-y)>sq(35*detailScale)?2:0;}
+   if(params[254]&&count-dynamicBase<515000){
+    float lod2=(sq(X-x)+sq(Y-y))/sq(detail());
+    crowdLOD=lod2>33*33?2:lod2>17*17?1:0;
+   }
+   // Ground idle pets and hatched wildlife. Slot 8 carries their
+   // actual gait, including braking and takeoff, independent of the camera.
+   float oldLoft=loft,oldRest=resting;
+   bool wing=wildlifeView::wing(type);
+   if(wing&&!fallen&&!ridden()){
+    loft=sm(.04f,.86f,p[8])*(1.42f+.14f*sin1(phase*1.7f));
+    resting=sm(.51f,.02f,loft);
+   }
+   if(type>=27)zoo::show(type,x,y,a,phase,k,0);
+   else if(type<10||type==26)beast(type,x,y,a,k,phase,0);
+   else if(type==12&&ridden()){
+    space({x,y,ground(x,y)},a,k,0);
+    anatomy::swim(12,k,phase,root(sq(x-X)+sq(y-Y)),rgb(0x427994),rgb(0xc0e4e7));
+   }else if(type==12)dolphin(x,y,a,phase,0);
+   else if(type==24){
+    space({x,y,ground(x,y)+(ridden()?0:cruise(x,y,1,phase))},a,k,0);
+    anatomy::swim(24,k,phase,root(sq(x-X)+sq(y-Y)),rgb(0xe55243),rgb(0x7f963f));
+   }else if(type==10||type==11||(type>=21&&type<=23)){
+    float z=ground(x,y)+(ridden()?0:fallen?.18f:loft+.21f*k);
+    float beat=type==11||type==23?17:type==10?5:8;
+    migration::wings(x,y,z,a,k,(1-resting)*sin1(T*beat+phase),type,0);
+   }else migration::creature(type,x,y,a,k,phase,p[8],0);
 
-  loft=oldLoft;resting=oldRest;
-  if(!fallen&&p[9]>=16777216)dye(firstSpawn,U(p[9])&0xffffff);
-  if(count>firstSpawn)coat(firstSpawn,type,x,y,coatGround,a,k,identity(p),fallen?0:sat(-p[11]),care::pets[i]);
-  if(fallen){
-   completeRig=false;p[8]=flail;
-   settleRig(firstSpawn,x,y,k,p[13],p[14]==-2);
-   if(p[9]<0)tint(firstSpawn);
-   encounter::fatigue=0;
-   T=time;rollBody=foldBody=flail=0;
+   loft=oldLoft;resting=oldRest;
+   if(!fallen&&p[9]>=16777216)dye(firstSpawn,U(p[9])&0xffffff);
+   if(count>firstSpawn)coat(firstSpawn,type,x,y,coatGround,a,k,identity(p),fallen?0:sat(-p[11]),care::pets[i]);
+   if(fallen){
+    completeRig=false;p[8]=flail;
+    settleRig(firstSpawn,x,y,k,p[13],p[14]==-2);
+    if(p[9]<0)tint(firstSpawn);
+    encounter::fatigue=0;
+    T=time;rollBody=foldBody=flail=0;
+   }
   }
   if(spawned&&count>firstSpawn&&nItems<4096){
    itemOffsets[nItems][0]=tails[i][0];itemOffsets[nItems][1]=tails[i][1];

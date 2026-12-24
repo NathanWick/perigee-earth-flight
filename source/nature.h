@@ -448,21 +448,24 @@ void colony(int t,Site p,bool primary,bool remote=false,bool stray=false){
   auto &agent=minds::advance(memory,key,t,p,size,x,y,facing,r,young,tracked||d2<sq(38+a.radius),flight);
   agent.cycle=age;agent.young=young;agent.social=n>1;
   agent.family=young&&i&&a.form!=Form::solo?bonds::key(hash(p.id),t):0;
-  x=agent.x;y=agent.y;facing=agent.yaw;phase=agent.phase;flight=agent.loft+agent.airZ;
+  // Between two steps it keeps going the way it went.
+  const float ahead=mx(0,T-agent.stamp)*agent.speed;
+  double ax=agent.x+ahead*cos1(agent.yaw),ay=agent.y+ahead*sin1(agent.yaw);
+  x=ax;y=ay;facing=agent.yaw+mx(0,T-agent.stamp)*agent.turn;phase=agent.phase;flight=agent.loft+agent.airZ;
   int action=agent.action;motion=agent.gait;float sharedRest=agent.rest;
   if(params[127]){
    if(double *o=bonds::other(key)){
     x=o[2];y=o[3];facing=o[4];phase=o[5];flight=o[6];motion=o[7];sharedRest=o[8];
     // Continue from the last authoritative location if that pilot departs.
-    agent.x=o[2];agent.y=o[3];agent.yaw=facing;agent.phase=phase;
+    ax=agent.x=o[2];ay=agent.y=o[3];agent.yaw=facing;agent.phase=phase;
    }
    bonds::publish(key,agent.x,agent.y,facing,phase,flight,motion,sharedRest);
   }
-  const V offset={float(agent.x-x),float(agent.y-y),0};
+  const V offset={float(ax-x),float(ay-y),0};
   float d=root(sq((x-X)+offset.x)+sq((y-Y)+offset.y));
   const bool farLand=!air&&!water&&(ab(x)>=524288||ab(y)>=524288);
   const float floorZ=water||air?elevation(x,y):bonds::ground(x,y);
-  float lift=farLand?walkHeight(agent.x,agent.y)-floorZ:0;
+  float lift=farLand?walkHeight(ax,ay)-floorZ:0;
   if(!water&&!air&&agent.deep>0){
    float line=freeSurface(x,y);
    lift=line-floorZ-mn(.56f*size,waterDepth(x,y))+.022f*sin1(T*4+phase);
@@ -484,9 +487,9 @@ void colony(int t,Site p,bool primary,bool remote=false,bool stray=false){
   live++;
   // Far terrain is drawn in larger steps than it is walked on. Stand a
   // distant animal on the ground the player sees, not above or inside it.
-  if(!air&&!water&&d>110)lift+=(drawHeight(agent.x,agent.y)-floorZ-lift)*sm(110,170,d);
+  if(!air&&!water&&d>110)lift+=(drawHeight(ax,ay)-floorZ-lift)*sm(110,170,d);
   if(h<210&&(d<(bonds::wide()?152:105)||(wildlifeView::hunting()&&wildlifeView::ahead(x-X,y-Y,3*size+2))))
-   target(key,t,x,y,floorZ+lift+flight+size*.69f,size,facing,agent.x,agent.y);
+   target(key,t,x,y,floorZ+lift+flight+size*.69f,size,facing,ax,ay);
   if(wildlifeView::distant(key,t,{x,y,floorZ+lift+flight+(water?.69f*size:0)},offset,size,facing,sharedRest))continue;
   if(!visible({x,y,floorZ+lift+flight+.6f*size},size*2.35f+1))continue;
   encounter::drinking=action==minds::Drink;
@@ -509,13 +512,23 @@ void colony(int t,Site p,bool primary,bool remote=false,bool stray=false){
   V priorTail=modelTail;
   modelTail=modelTail+offset;
   if(!air&&!water)modelTail.z+=flight+lift;
-  if(t>=27)zoo::show(t,x,y,facing,phase,size,id);
-  else if(t<10||t==26)beast(t,x,y,facing,size,phase,id);
-  else if(t==12)dolphin(x,y,facing,phase,id);
-  else if(t==24)salmon(x,y,facing,phase,id);
-  else if(air)migration::wings(x,y,floorZ+flight+size*.21f,facing,size,(1-resting)*sin1(phase*(k<.35f?17:6)),t,id);
-  else migration::creature(t,x,y,facing,size,phase,motion,id);
-  if(count>skinStart)coat(skinStart,t,x,y,floorZ+flight,facing,size,key,water||air?0:sharedRest);
+  // A held animal keeps its last pose and goes on moving with its feet.
+  const float across=notice::distance(x,y,floorZ+lift+flight);
+  const V foot=toCam({x,y,air||water?floorZ+lift+flight:floorZ})+projectRay(geographic(modelTail));
+  const bool plain=!tracked&&key!=bonds::highlight&&!care::reacting(key);
+  notice::Skin skin(key,U(t)*8+crowdLOD+4096u*care::cursor,foot,facing,plain?notice::wait(minds::stir(agent,t,size),across):0,agent.stamp==T);
+  if(skin.held){
+   bonds::Capture record(id,t,x,y,size,facing);
+   if(!record.skip)skin.place();
+  }else{
+   if(t>=27)zoo::show(t,x,y,facing,phase,size,id);
+   else if(t<10||t==26)beast(t,x,y,facing,size,phase,id);
+   else if(t==12)dolphin(x,y,facing,phase,id);
+   else if(t==24)salmon(x,y,facing,phase,id);
+   else if(air)migration::wings(x,y,floorZ+flight+size*.21f,facing,size,(1-resting)*sin1(phase*(k<.35f?17:6)),t,id);
+   else migration::creature(t,x,y,facing,size,phase,motion,id);
+   if(count>skinStart)coat(skinStart,t,x,y,floorZ+flight,facing,size,key,water||air?0:sharedRest);
+  }
   modelTail=priorTail;
   encounter::feedingPrey=encounter::drinking=false;encounter::fatigue=0;
   resting=feeding=headTurn=0;strideWeight=1;loft=-1;crowdLOD=0;
