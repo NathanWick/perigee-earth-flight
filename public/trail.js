@@ -1292,6 +1292,7 @@ const trail=(()=>{
   select(i)
  }
  function select(i,chosen){
+  if(globalThis.games&&!games.allows('tools'))return
   const cutting=i===15
   if(cutting)i=0
   // Temporary tools never write a new hand number into an older save.
@@ -2324,6 +2325,7 @@ const trail=(()=>{
   return true
  }
  function press(source='pointer'){
+  if(globalThis.games&&!games.allows('use'))return false
   if((state.hand===14||state.hand===16)&&handActive())return action()
   if(globalThis.garden?.walking){garden.press(source);return true}
   if(globalThis.fieldItems?.primary?.())return true

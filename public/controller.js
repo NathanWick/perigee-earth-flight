@@ -240,6 +240,7 @@ const pad=(()=>{
   if(action==='levelFly'||action==='repair')$(action==='repair'?'repair':'level').click()
  }
  function locked(action){
+  const bar=globalThis.games?.bars(action);if(bar)return bar
   if(action==='submarine'&&s.body)return 'Earth only'
   if((action==='weatherPanel'||action==='weather')&&s.body)return 'Earth only'
   if((page==='clock'||action==='clockPanel'||action==='weatherPanel')&&globalThis.garden?.clockBlocked)return 'Solo play only'
@@ -954,6 +955,12 @@ const pad=(()=>{
    utilityTap=shapeTap=false
    if(rotating){rotating=false;fieldcraft.padRotate(0,0,0)}
    return
+  }
+  if(globalThis.games?.penned){
+   if(pressed[0])leap()
+   if(pressed[6]&&trail.rifle)giants.zoom(true,'pad')
+   if(pressed[7])trail.press('pad')
+   return {x,y,look,pitch,lift:0,boost:running,quick:false}
   }
   if(globalThis.shipCabin?.active){
    if(pressed[3]){shipCabin.toggle();ready=false;return}
