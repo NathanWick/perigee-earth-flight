@@ -94,6 +94,9 @@ template<class F> bool trunks(double x,double y,float w,F see){
   Fir t;if(firAt(i,j,t)&&tree(t,seed(i,j)))return true;
  }
  if(woodland::visit(x,y,w+.7f,[&](Fir t,U id){return tree(t,id);}))return true;
+ return false;
+}
+template<class F> bool stumps(double x,double y,float w,F see){
  if(grove::total)for(int i=fl(x-w-.6f);i<=fl(x+w+.6f);i++)for(int j=fl(y-w-.6f);j<=fl(y+w+.6f);j++){
   auto &c=grove::cell(i,j);
   if(!c.used||c.removed)continue;
@@ -102,8 +105,9 @@ template<class F> bool trunks(double x,double y,float w,F see){
  }
  return false;
 }
-// What the page lists, what the player has built, planted and left lying, ore.
+// Stumps, what the page lists, what the player has built, planted and left lying, ore.
 template<class F> bool objects(double x,double y,float z,float w,F see,bool dead=true){
+ if(stumps(x,y,w,see))return true;
  for(int i=0;i<bigs;i++)if(see(moving[big[i]]))return true;
  if(entries){
   const int i0=fl((x-w)/8),i1=fl((x+w)/8),j0=fl((y-w)/8),j1=fl((y+w)/8);
@@ -123,15 +127,16 @@ API(solidNear) float* solidNear(double x,double y,float range){
   memcpy(fixed+1+7*n++,row,sizeof row);
   return n>=96;
  };
- hollows::lodes(x,y,range,[&](const Shape &s){return add(s.x,s.y,s.z,s.dz,s.r,true,-2);})||roadside::posts(x,y,range,add);
+ hollows::lodes(x,y,range,[&](const Shape &s){return sq(x-s.x)+sq(y-s.y)<sq(range+s.r)&&add(s.x,s.y,s.z,s.dz,s.r,true,-2);})||roadside::posts(x,y,range,add);
  fixed[0]=n;return fixed;
 }
 // Would somebody this wide and tall fit at this spot? Asked before anything is
-// put down. 1 in `ask` also counts stones that a walker simply steps over.
+// put down. 1 in `ask` also counts stones that a walker simply steps over,
+// 2 leaves out builds and beds.
 API(solidHit) int hits(double x,double y,float z,float w,int ask){
  auto touch=[&](const Shape &s){Gap g;return gap(s,x,y,z,1.55f,g)&&g.d<w;};
  return trunks(x,y,w,touch)||woodland::rockContact(x,y,w,ask&1?mx(.14f,w*.9f):2.05f,0)>0||
-  objects(x,y,z,w,touch)||orchard::rail(x,y,z,w*.85f)||orchard::crop(x,y,w);
+  objects(x,y,z,w,touch)||!(ask&2)&&(orchard::rail(x,y,z,w*.85f)||orchard::crop(x,y,w));
 }
 // Is there a tree this close? For shade, shelter and a clear view.
 API(treeNear) int treeNear(double x,double y,float w){
@@ -147,7 +152,10 @@ bool refuses(double fromX,double fromY,double x,double y,float z,float w,bool de
  return trunks(x,y,w,refuse)||woodland::rockContact(x,y,w,2.05f,0)>0||
   objects(x,y,z,w,refuse,dead)||orchard::rail(x,y,z,w*.85f)||orchard::crop(x,y,w);
 }
-API(solidStep) int solidStep(double fromX,double fromY,double x,double y,float z,float w){return refuses(fromX,fromY,x,y,z,w,true);}
+API(solidStep) int solidStep(double fromX,double fromY,double x,double y,float z,float w){
+ // Somebody pressed between several of the dead steps over them.
+ return refuses(fromX,fromY,x,y,z,w,!nature::minds::amid(fromX,fromY,w));
+}
 // The player walks up to things and slides along them. A low edge is a step
 // up, and `stride` is how high a boulder they get onto.
 API(solidSlide) void slide(double x,double y,float z,float tall,float stride,float dx,float dy){

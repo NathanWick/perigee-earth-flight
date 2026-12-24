@@ -201,7 +201,7 @@ run(2,{forward:1,boost:true});run(4,{handbrake:true})
  fresh();truck();game.buggy.toggle();run(1);go(Y-30)
  const z=ground(X,Y),blocked=()=>[[0,0],[1,2],[-1,-2]].map(([x,y])=>wasm.solidHit(X+x,Y+y,z,.3,0))
  wasm.clearSolids();assert.deepEqual(blocked(),[0,0,0])
- game.things.place(wasm,X,Y);assert.deepEqual(blocked(),[1,1,1])
+ things.place(wasm,X,Y);assert.deepEqual(blocked(),[1,1,1])
  assert.equal(wasm.solidHit(X+2.6,Y,z,.3,0),0)
  assert.equal(wasm.solidStep(X-2.2,Y,X-1.4,Y,z,.3),1,'no step into it');assert.equal(wasm.solidStep(X-1,Y,X-1.2,Y,z,.3),0,'a step out')
  // The pilot walks up to the door and stops. From inside, out is open.

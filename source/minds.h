@@ -432,6 +432,9 @@ template<class F> bool bodies(double x,double y,float w,F see){
  }
  return false;
 }
+bool amid(double x,double y,float w){
+ return bodies(x,y,w,[&](const solid::Shape &b){return sq(x-b.x)+sq(y-b.y)<sq(w+b.r);});
+}
 // What the living took from each body since the page last asked, as a share of
 // the whole: a count, then pairs. The page shrinks the body by that much.
 double eaten[1+2*16];
@@ -886,7 +889,7 @@ struct Footpath{
   placed=thirst::terrestrial(t)&&(visitor||(!fresh&&(edited(o.x,o.y)||commons::which(o.x,o.y)>=0)));
  }
  void clamber(const Agent &o,float w){
-  over=nRemains&&T<o.overUntil;
+  over=nRemains&&(T<o.overUntil||amid(o.x,o.y,w));
  }
  float height(double x,double y)const{
   if(placed&&built(x,y))return footing(x,y,terrainZ(x,y)+.6f);

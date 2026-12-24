@@ -178,7 +178,7 @@ globalThis.fieldItems=(()=>{
    if(Math.abs(h-z)>.25+slope*Math.hypot(u,v)||m.torchSolid(x,y,h+.35)||m.waterDepth(x,y)>.36)return false
    if(fieldcraft.timberFloor(x,y,h,h+1.65)>h+.1)return false
   }
-  return !m.solidHit?.(b.x,b.y,m.elevation(b.x,b.y),Math.min(b.w,b.h),0)
+  return !m.treeNear?.(b.x,b.y,Math.min(b.w,b.h))
  }
  // An animal that is too big for the table lies full size on the ground
  // beside it, close to the player, and is worked on there.
@@ -358,7 +358,7 @@ globalThis.fieldItems=(()=>{
    const d=a+Math.PI*(.5+i/8),u=o.x+Math.cos(d)*reach,v=o.y+Math.sin(d)*reach
    if(Math.hypot(u-x,v-y)<r+.45)continue
    const z=m.footing(u,v,o.z+.3)
-   if(Math.abs(z-o.z)>2.25||m.ceiling(u,v,z)<z+Math.max(1.9,o.scale*1.5)||m.solidHit?.(u,v,z,r,0)||m.waterDepth(u,v)>.36)continue
+   if(Math.abs(z-o.z)>2.25||m.ceiling(u,v,z)<z+Math.max(1.9,o.scale*1.5)||m.solidHit?.(u,v,z,r,2)||m.waterDepth(u,v)>.36)continue
    if(fieldcraft.timberFloor(u,v,z,z+1.65)>z+.1||fieldcraft.counterSpot(u,v,o.z))continue
    let clear=true
    for(let j=1;j<=8;j++)if(m.torchSolid(o.x+(u-o.x)*j/8,o.y+(v-o.y)*j/8,o.z+.26)){clear=false;break}

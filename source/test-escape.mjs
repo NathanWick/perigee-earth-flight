@@ -185,7 +185,7 @@ console.log('Tap slash, follow-up jab, held sweep and cancellation passed')
  const herd=trail.readAnimals().filter(o=>(o.type===0||o.type===1)&&Math.hypot(o.x,o.y)<50)
  assert(herd.length>=5)
  const deer=herd[0]
- m.solidPost(deer.x,deer.y,m.terrainLevel(deer.x,deer.y)-1,3,.9)
+ for(let i=0;i<12;i++)m.solidPost(deer.x+.8*Math.cos(i*Math.PI/6),deer.y+.8*Math.sin(i*Math.PI/6),m.terrainLevel(deer.x,deer.y)-1,3,.47)
  trials.sound=true;trail.option('sound',true)
  trail.reportShot(0,0,c[21]+1.72,false)
  let previous=deer.a,rotation=0
