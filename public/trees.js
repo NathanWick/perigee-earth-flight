@@ -895,7 +895,7 @@ globalThis.treeline=(()=>{
   // Red is light and shade, which the eye follows more than the direction.
   const pack=globalThis.texturePack?.(gl)||null,care=[4,1,1,2]
   pack?.swap(gl.TEXTURE_2D_ARRAY,gl.getParameter(gl.TEXTURE_BINDING_2D_ARRAY),side,side,{unit:LEAVES,count:LEAF_KINDS,care})
-  const grainSide=small?256:512,grain=array(BARK,grainSide,7,gl.RGBA8,gl.REPEAT);crisp(8)
+  const grainSide=small?256:512,grain=array(BARK,grainSide,7+(globalThis.rocks?.layers||0),gl.RGBA8,gl.REPEAT);crisp(8)
   {
    const running=gl.getParameter(gl.CURRENT_PROGRAM),press=make('out vec2 uv;void main(){vec2 at=vec2(gl_VertexID==1?2.:0.,gl_VertexID==2?2.:0.);uv=at;gl_Position=vec4(2.*at-1.,0.,1.);}','precision highp int;'+barkPaint)
    const frame=gl.createFramebuffer(),blank=gl.createVertexArray();gl.bindVertexArray(blank);gl.bindFramebuffer(gl.FRAMEBUFFER,frame);gl.viewport(0,0,grainSide,grainSide)

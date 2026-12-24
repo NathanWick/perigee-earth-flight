@@ -2266,6 +2266,7 @@ bool firAt(int i,int j,Fir &p){
  return naturalFirAt(i,j,p)&&!woodland::blocked(p);
 }
 #include "woodland.h"
+#include "boulders.h"
 #include "field-items.h"
 #include "carry.h"
 #include "plumbing.h"
@@ -2296,6 +2297,7 @@ void pine(float x,float y,float ht,U id,float ground=-1e8f){
 #include "understory.h"
 #include "crown-field.h"
 #include "stand.h"
+#include "rock-field.h"
 // Query the actual ground and tree identities around the low-level
 // inflow. Never use the camera's axe target or the render visibility set.
 namespace weather {
@@ -2437,6 +2439,7 @@ void flora(){
   float k=site.size*sm(36,14,h)*sm(95,48,d/rangeScale);
   if(k<.005f)return;
   space({x,y,groundAt(x,y)-.14f*k},id%60,k,d);
+  if(site.rock&&boulders::carded()&&!shadowPass)return;
   if(!site.rock){
    V green=mix(rgb(0x235834),rgb(0x89903f),rand1(id+6));
    green=succession::foliage(green,id,x,y,site.z,succession::Shrub);
@@ -2460,12 +2463,18 @@ void flora(){
    }
   }else if(planet::barren()){
    V rock=mix(planet::tint,rgb(0x342c42),.36f+.4f*rand1(id+55));
-   oval(origin,{1,.77f,.65f},rock,6);
+   const auto lie=woodland::restOf(site,1);const float f=k/site.size;
+   const int first=count;
+   boulders::draw(V{x-modelTile.x,y-modelTile.y,groundAt(x,y)}+V{0,0,.04f*k},lie.wide*f,lie.tall*f,lie.shape,{rock,rock*1.08f,0},!gpu?0:d<14?3:d<40?2:1,lie.dx,lie.dy);
+   boulders::grain(first);
    if(id%4==0)for(int j=0;j<3;j++){
     V base=pos(.34f*j-.34f,.1f*sin1(id%23+j),.35f);
     rod(base,base+axisZ*(.33f+.38f*rand1(id+7+j))+axisX*((j-1)*.15f),k*.14f,.012f,planet::kind==2?rgb(0xfbb664):rgb(0x87d8ee),5);
    }
-  }else oval(origin,{1,.74f,.61f},ages::weathered(mix(rgb(0x716e65),rgb(0xa2a191),rand1(id+55)),ages::Stone,id,x,y),5);
+  }else{
+   const auto lie=woodland::restOf(site,1);const float f=k/site.size,years=ages::since(0);
+   woodland::stone(V{x-modelTile.x,y-modelTile.y,groundAt(x,y)},lie.wide*f,lie.tall*f,id,winterCover(x,y),years,years>0?1-dryland(x,y):0,d<(gpu?22:9)?1:0,lie.dx,lie.dy);
+  }
  });
  if(planet::barren()||(!params[131]&&mx(ab(X),ab(Y))+30*root(rangeScale)<560&&winterCover(X,Y)>.999f))return;
  if(thatch::live&&gpu)return; // the graphics card draws the field (sward.h)
@@ -3989,7 +3998,7 @@ API(visualPass) int visualPass(int id){
     weather::rain();
    }
    winter::flurry();break;
-  case 8: stand::retire(stand::moving);stand::part=stand::moving;framewood::fittings::draw();if(params[170]){grove::action();grove::fires();portable::draw();goods::draw();plumbingArt::draw();station::draw();orchard::draw();care::draw();}lamps::lenses();break;
+  case 8: stand::retire(stand::moving);stand::part=stand::moving;framewood::fittings::draw();boulders::hands=0;if(params[170]){grove::action();grove::fires();portable::draw();goods::draw();plumbingArt::draw();station::draw();orchard::draw();care::draw();}lamps::lenses();break;
   case 9: strata::flowstone::channels();tide::draw();if(params[170]&&count<vertexLimit-30000)grove::hands();break;
  }
  return count;
