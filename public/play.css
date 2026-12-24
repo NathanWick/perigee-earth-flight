@@ -607,14 +607,17 @@ body:has(#tableActions:not([hidden])) :is(#belt,#toolHint,#contextAction,#aim,#c
 #findRows button>small{margin-left:auto;color:#87f2d8;text-align:right}
 #findRows button[aria-disabled=true]>small{color:#ffcb98;max-width:35%}
 #findKeys{color:#b8dce9;text-align:center;white-space:pre-wrap;font:13px Space,sans-serif}
-#quickFind #padText{flex:none;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px}
-#quickFind #padText output{display:none}
+#quickFind #padText{flex:none;display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:5px}
+#quickFind #padText :is(output,.padTextHelp){display:none}
 #quickFind #padText button{border-radius:8px;background:#1b4055;color:white;font:16px Space,sans-serif;min-height:clamp(27px,5vh,42px)}
-#quickFind #padText button:nth-last-child(-n+5){font-size:12px}
+#padText button{transition:none!important}
+#quickFind #padText .wide{font-size:13px}
+#quickFind #searchInput.recalled{background:linear-gradient(#2f7f7a,#2f7f7a) no-repeat 0/100% 78%;border-radius:4px}
 #quickFind #padText button:nth-last-child(2){background:#277562}
+#quickFind #padText .nowhere{color:#6f93a5;background:#102c3c}
 #quickFind #padText button:is(:focus,:hover){background:#89f4d6;color:#072634}
 @media(max-height:560px){#quickFind[open]{padding:6px;gap:4px}#quickFind #padText{gap:2px}#quickFind #padText button{min-height:24px}}
-@media(max-width:490px){#quickFind[open]{padding:9px}#findTotal{display:none}#findRows button>span:first-child{width:56px}#quickFind #padText button:nth-last-child(-n+5){font-size:10px}}
+@media(max-width:490px){#quickFind[open]{padding:9px}#findTotal{display:none}#findRows button>span:first-child{width:56px}#quickFind #padText .wide{font-size:11px}}
 
 #padWheel{--clock:#ffd591;--speed:#ffd179}
 #padWheel[data-kind=speed],#padWheel [data-kind=speed]{--key:var(--speed)}

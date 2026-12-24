@@ -27,7 +27,8 @@ async def main():
             if($('quickFind').open)throw Error('Short press entered search')
             poll([2]);poll([2],560);poll()
             if(!$('padText'))throw Error('Missing on-screen keyboard')
-            tap(15);tap(0);tap(15);tap(15);tap(15);tap(0);tap(14);tap(0)
+            // From G: down to B, up to E, down to D.
+            tap(13);tap(0);tap(12);tap(12);tap(14);tap(14);tap(0);tap(13);tap(0)
             const text=$('searchInput').value
             const pictures=$('findRows').querySelectorAll('button svg').length
             tap(3);tap(13);tap(0)
