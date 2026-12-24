@@ -818,7 +818,7 @@ globalThis.worldEvents=(()=>{
   if(kind<=3){
    // Whatever explodes makes the same wind and the same heat, by its size.
    // A cone that rises out of the ground is slower than a bomb or a rock.
-   globalThis.shockwave?.add({x,y,r:kind===3?r*.45:r,burst:q.burst||0,rate:speed,age:q.time-dt})
+   q.wave=globalThis.shockwave?.add({x,y,r:kind===3?r*.45:r,burst:q.burst||0,rate:speed,age:q.time-dt})?.id
    q.steam=boil(m,q)
    if(kind===2||q.water<.3&&!q.wild&&!q.fragment)globalThis.wildfire?.blast(x,y,r,power,{...hot,name:kind===2?'Firestorm':'Fire',cause:['','meteor impact','nuclear burst','volcano'][kind],heat:kind===2?1:.5})
   }
@@ -867,7 +867,8 @@ globalThis.worldEvents=(()=>{
   // Their clouds push, draw and join each other, and fronts shove them.
   if(seconds>0&&typeof blastModel!=='undefined'){
    const wave=globalThis.shockwave
-   blastModel.mingle(groups.flatMap(parts).filter(q=>(q.kind===1||q.kind===2)&&!q.gone&&!q.fragment&&!q.wild),seconds*main.speed,wave?.active?wave.sweep:null,
+   const pace=main.speed
+   blastModel.mingle(groups.flatMap(parts).filter(q=>(q.kind===1||q.kind===2)&&!q.gone&&!q.fragment&&!q.wild),seconds*pace,wave?.active?(x,y,h,dt,own,late)=>wave.sweep(x,y,h,dt/pace,own,late/pace):null,
     (q,e,n)=>q.smoke&&globalThis.atmosphere?.nudge?.(q.smoke,e,n))
   }
   // Several impacts can reach the same listener on a single tick.
@@ -1170,7 +1171,8 @@ globalThis.worldEvents=(()=>{
   const swell=1-Math.exp(-2.8*Math.sqrt(t)),rise=1-Math.exp(-.058*t)
   q.wind??=globalThis.atmosphere?.wind?.(q.x,q.y)||[0,0]
   const height=columnHeight(q)+q.burst,wind=q.wind[0]*t+(q.sway?.x||0),north=q.wind[1]*t+(q.sway?.y||0)
-  const fade=Math.min(1,(plumeLife-t)/17),heat=Math.exp(-.147*t)
+  const [foot,foots,bend,bends]=blastModel.bow(q),torn=q.sway?.torn||[0,0,0]
+  const fade=Math.min(1,(plumeLife-t)/17)*(1-.95*torn[2])**1.4,heat=Math.exp(-.147*t)
   const radius=r*(.52*swell+rise*1.21)
   const center=pointInView(p,e+wind,n+north,z+height)
   bloom(H*1.12,'#ffefca',(softFlash?.09:.64)*Math.exp(-2.7*t))
@@ -1186,17 +1188,17 @@ globalThis.worldEvents=(()=>{
    const pt=pointInView(p,e+x0,n+y0,z+low+r*swell*(.05+.19*(j%5)/5)*(1-.5*ramp(t/27)))
    if(!pt)continue
    const [x,y,k]=pt,w=Math.min(.42*H,k*r*swell*(.31+.35*rise))
-   const alpha=.76*(1-t/27)
+   const alpha=.76*(1-t/27)*(1-.8*torn[0])
    cloud(wet?3:0,x,y,w,alpha)
    cloud(wet?1:4,x,y-w*.22,w*.94,alpha*.85)
   }
   // A narrowing updraft draws dust from below, then spreads under the cap.
   for(let j=0;j<36;j++){
    const u=(j/36+t*.037)%1,a=2.39996*j,d=(.045+.035*Math.sin(3*a))*r
-   const pt=pointInView(p,e+wind*u+d*Math.cos(a),n+north*u+d*Math.sin(a),z+height*u)
+   const i=1-u,pt=pointInView(p,e+wind*u+foot*i*i+2*bend*u*i+d*Math.cos(a),n+north*u+foots*i*i+2*bends*u*i+d*Math.sin(a),z+height*u)
    if(!pt)continue
    const [x,y,k]=pt,w=Math.min(.5*H,k*radius*(.27+.21*(2*u-1)**2+.055*Math.cos(a)))
-   const alpha=fade*Math.min(1,t*.69)*Math.min(1,14*(1-u),.4+12*u)
+   const alpha=fade*Math.min(1,t*.69)*Math.min(1,14*(1-u),.4+12*u)*(1-.97*torn[1]*4*u*i)**1.6
    cloud(wet?3:0,x,y,w,alpha*.85)
    cloud(4,x-.13*w,y-.12*w,w*.91,alpha*.38)
    cloud(1,x-.29*w,y-.19*w,w*.7,alpha*.31)

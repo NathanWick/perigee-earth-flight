@@ -156,6 +156,8 @@ globalThis.atmosphere=(()=>{
  // When the sky is full, the oldest plume thins out over a few seconds so
  // that it does not blink away. Plume ID to the moment it began to leave.
  const leaving=new Map(),leaveTime=20
+ // The wave of the burst that made a plume.
+ const natal=new Map()
  function release(c){leaving.delete(c.id);finish(c);a.clouds.splice(a.clouds.indexOf(c),1)}
  // Older worlds kept smoke for up to two hours. Hold it to today's limit.
  function shorten(){
@@ -228,6 +230,9 @@ globalThis.atmosphere=(()=>{
    r0:Math.max(30,Math.min(240000,r)),power:g,vx,vy,life,start,water:mass,mass,dust,released:0,
    yield:ocean?sat(.15+.035*speed):.87}
   Object.assign(c,position(c,start))
+  // Never saved: a wave is over long before a world is opened again.
+  const own=dry(kind)&&globalThis.shockwave?.born?.(x,y)
+  if(own){if(natal.size>47)natal.clear();natal.set(c.id,own)}
   a.clouds.push(c)
   a.totals[ocean||steam?'evaporated':'entrained']+=mass;a.totals.emitted+=dust
   dirty=true
@@ -626,10 +631,12 @@ globalThis.atmosphere=(()=>{
   lastTime=q?.time
   season(utc,start,end)
   drink(m,q,start)
-  // An explosion nearby blows smoke aside, and there it stays.
+  // An explosion nearby blows smoke aside, and there it stays: spread wider
+  // and with less left of it.
   if(globalThis.shockwave?.active)for(const c of a.clouds)if(dry(c.kind)&&!c.loft){
-   const [e,n]=globalThis.shockwave.sweep(c.x,c.y,Math.max(0,c.z-c.z0),dt)
+   const [e,n,torn=0]=globalThis.shockwave.sweep(c.x,c.y,Math.max(0,c.z-c.z0),dt,natal.get(c.id))
    if(e||n){c.x0=wrap(c.x0+e);c.y0+=n}
+   if(torn>0){const lost=.8*torn*c.dust;c.dust-=lost;a.totals.dispersed+=lost;c.r0*=1+.3*torn}
   }
   for(let t=start;t<end;){
    const next=skip&&t>=start+playOut&&t<end-recent?end-recent:Math.min(end,(Math.floor(t/mark)+1)*mark)

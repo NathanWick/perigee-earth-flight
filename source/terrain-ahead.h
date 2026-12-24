@@ -281,3 +281,12 @@ bool nextCentre(int level,RingEye &p){
  return true;
 }
 }
+namespace terrainBands {
+// A tree changed here. Rings that hold its shade stay on screen while new ones
+// are prepared between frames. Drawing them all again at once is a visible stop.
+void shaded(float x,float y,float r){
+ auto mark=[&](Border &b){if(mx(ab(x-b.x),ab(y-b.y))+r>=opening(b))b.shade=true;};
+ for(auto &b:kept)mark(b);
+ for(auto &s:terrainAhead::sets)mark(s.key);
+}
+}

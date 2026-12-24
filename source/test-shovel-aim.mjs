@@ -81,6 +81,24 @@ for(const [index,dist] of [0,.45,.225].entries()){
  assert(Math.abs(midpoint[1]-passage.face[1]-dist)<1e-6)
  assert(Math.abs(midpoint[2]+1.72-passage.face[2])<1e-6)
 }
+// A small stroke seen from high up is marked by a ring of fixed size. Close
+// by, the true outline is enough. A larger stroke never needs the mark.
+const outline=Function('m','alpine','ctx','pointInView','dpr','TAU',
+ code.slice(code.indexOf(' function rockWidth('),code.indexOf(' function drawScoop('))+'return footprint')
+for(const dpr of [1,2]){
+ const arcs=[],page=new Proxy({arc:(...a)=>arcs.push(a)},{get:(o,k)=>o[k]||(()=>{}),set:()=>true})
+ const look=(h,radius)=>{
+  arcs.length=0
+  const show=(p,x,y,z)=>{const k=600*dpr/-z;return [450*dpr+x*k,300*dpr-y*k,k]}
+  const said=outline({terrainLevel:()=>0},{local:()=>[0,0],height:()=>0},page,show,dpr,Math.PI*2)({h},{x:0,y:0,radius},'orange')
+  assert.equal(said,arcs.length>0)
+  for(const [x,y,r] of arcs)assert.deepEqual([x,y,r],[450*dpr,300*dpr,22*dpr])
+  return said
+ }
+ assert(!look(60,3),'close by only the true outline')
+ for(const h of [300,1000,9000,90000])assert(look(h,3),'3 m from '+h+' m up')
+ assert(!look(9000,800),'a large stroke is plain to see')
+}
 // On real soil the hit, chips and integer journal must agree.
 wasm.resetWorld();restore(new Map())
 game.at(0,-36)

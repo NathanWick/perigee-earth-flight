@@ -1203,15 +1203,15 @@ const trail=(()=>{
    if(beam)rows.push('Undo','X','Backspace')
    return rows
   }
-  if(state.hand===9)return ['Wings',s.wings?'Land':'Fly','RT','0','Rise / dive','A / B','Space / X']
+  if(state.hand===9)return ['Wings',s.wings?'Land':'Fly','RT','0','Rise / dive','A / B','Space / C']
   if(state.hand===10){
    const pair=['Pair','Bind all'].includes(fieldcraft.toolMode)
    return ['Bind','Select','RT','Click','Join','A','Enter','Mode','↓','G',pair?'Bind all':'Snap ends','↑','V','Undo','X','Backspace','Finish','B','Esc']
   }
   if(state.hand===14)return ['Diagnostics','Scan','Aim','Aim','Put away','RT','Shift + P']
   if(state.hand===16)return viewfinder()?
-   ['Phone','Take photo','RT','Click / X','Photos','LT','C','Zoom','← / →','[ / ]','Put away',s.wings||s.swim?'LB / RB':'B','Shift + C']:
-   ['Phone · Photos','Browse','← / →','[ / ]','Camera','LT','C','Delete','X','Backspace','Save to computer','R3','Enter']
+   ['Phone','Take photo','RT','Click / X','Photos','LT',globalThis.canSink?.()?'Right-click':'C','Zoom','← / →','[ / ]','Put away',s.wings||s.swim?'LB / RB':'B',globalThis.canSink?.()?'Esc':'Shift + C']:
+   ['Phone · Photos','Browse','← / →','[ / ]','Camera','LT',globalThis.canSink?.()?'Right-click':'C','Delete','X','Backspace','Save to computer','R3','Enter']
   if(state.hand===11)return [species[eggType]+' egg','Hatch','RT',use,'Choose egg','LT','Tab']
  }
  function refreshBelt(){
