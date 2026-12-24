@@ -68,14 +68,21 @@ const fieldcraft=(()=>{
   return used
  }
  // Any mix of goods is a price. Logs are kept by their wood, the rest by number.
- const has=k=>unlimited()?Infinity:k==='log'?logs:goods[k]||0
+ // Some are kept elsewhere, a harvest in the garden's own basket, and are
+ // counted, taken and added there.
+ makings.check()
+ const kept=k=>makings.goods[k]?.kept
+ const held=k=>k==='log'?logs:kept(k)?kept(k).count():goods[k]||0
+ const has=k=>unlimited()?Infinity:held(k)
  const affords=needs=>Object.entries(needs).every(([k,n])=>has(k)>=n)
  function gain(k,n=1){
   if(k==='log')collectLog(barks[nextWood()],n)
+  else if(kept(k))kept(k).add(n)
   else goods[k]=(goods[k]||0)+n
  }
  function lose(k,n=1){
   if(k==='log')for(;n>0&&logs;n--){bins[bins[preferred]?preferred:bins.findIndex(b=>b>0)]--;logs--}
+  else if(kept(k))kept(k).take(n)
   else goods[k]=Math.max(0,(goods[k]||0)-n)
  }
  function pay(needs){
@@ -238,7 +245,7 @@ const fieldcraft=(()=>{
   $('woodTip').textContent=goods.beam||moving?'Place or cancel the piece you’re holding before crafting another.':!supply()?'Chop a tree and collect its logs to craft.':shelf==='Tools'?'Make a tool to equip it.':shelf==='Basics'?'Select a recipe to place it. Cancel returns your wood.':'Place it as one piece. Move, copy or take it apart with the axe.'
   const pile=Object.entries(makings.goods),always=pile.filter(([,g])=>g.always)
   $('stock').textContent=unlimited()?'Dev · ∞ '+always.map(([,g])=>g.name.toLowerCase()).join(', '):
-   always.concat(pile.filter(([k,g])=>!g.always&&goods[k])).map(([k,g])=>(k==='log'?logs:goods[k])+' '+(g.found?g.name:g.name.toLowerCase())).join(' · ')
+   always.concat(pile.filter(([k,g])=>!g.always&&held(k))).map(([k,g])=>held(k)+' '+(g.found?g.name:g.name.toLowerCase())).join(' · ')
   for(const r of recipes){
    const {key,name:label}=r,b=$('make'+key)
    b.hidden=r.shelf!==shelf
@@ -6142,27 +6149,27 @@ const fieldcraft=(()=>{
  }
  // Money and stock occupy the same pack snapshot. A trade cannot be
  // replayed by the terrain journal or spend a dev-mode virtual supply.
- const merchandise=Object.entries(makings.goods).filter(([,g])=>g.worth).map(([k,g])=>[k,g.name,g.worth,g.shelf])
+ const merchandise=()=>Object.entries(makings.goods).filter(([,g])=>g.worth).map(([k,g])=>[k,g.name,g.worth,g.shelf])
  const coins=()=>Number.isSafeInteger(goods.coins)&&goods.coins>0?goods.coins:0
- const quantity=key=>key==='log'?logs:Number.isSafeInteger(goods[key])?goods[key]:0
+ const quantity=key=>Number.isSafeInteger(held(key))?held(key):0
  function trade(key,count,buy){
-  const row=merchandise.find(r=>r[0]===key)
+  const row=merchandise().find(r=>r[0]===key)
   if(!row||!Number.isSafeInteger(count)||count<=0||unlimited())return false
   const price=buy?Math.ceil(row[2]*1.5):row[2],balance=coins()+count*price*(buy?-1:1)
   const total=quantity(key)+(buy?count:-count)
-  if(!Number.isSafeInteger(balance)||!Number.isSafeInteger(total)||balance<0||total<0)return false
+  if(!Number.isSafeInteger(balance)||!Number.isSafeInteger(total)||balance<0||total<0||buy&&kept(key)?.room()===false)return false
   if(buy)gain(key,count)
   else lose(key,count)
   goods.coins=balance
   save();globalThis.worlds?.auto?.();return true
  }
  const coinArt='<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" fill="#c47324" stroke="#ffda71" stroke-width="4"/><circle cx="32" cy="30" r="21" fill="#ffc84c"/><path d="M32 13L45 30 32 47 19 30Z" fill="#b96221"/><path d="M32 13V31L19 30Z" fill="#fff7bf"/></svg>'
- const tradeArt=k=>k==='log'?craftPicture('log'):k==='torches'?torchIcon.replace('<svg','<svg fill="#ffc562"'):k==='kindling'?fireIcon.replace('<svg','<svg fill="#ff9765"'):gemBadge([k,makings.goods[k].colour])
+ const tradeArt=k=>makings.goods[k].art?.()||(k==='log'?craftPicture('log'):k==='torches'?torchIcon.replace('<svg','<svg style="fill:#ffc562"'):k==='kindling'?fireIcon.replace('<svg','<svg style="fill:#ff9765"'):gemBadge([k,makings.goods[k].colour]))
  function market(fromRanger=false,receipt=''){
   if(typeof itemDial==='undefined')return
   function amount(row,buy){
    const [k,name,value]=row,price=buy?Math.ceil(1.5*value):value,held=quantity(k)
-   const max=buy?Math.floor(coins()/price):held
+   const max=buy?kept(k)?.room()===false?0:Math.floor(coins()/price):held
    const items=[...new Set([1,5,10,...(buy?[]:[max])])].filter(n=>n>0&&n<=max).map(n=>({
     name:(buy?'Buy ':'Sell ')+n,art:tradeArt(k),note:(buy?'Pay ':'Get ')+price*n+' coins',
     choose:()=>{
@@ -6174,11 +6181,17 @@ const fieldcraft=(()=>{
    return {name,short:name,art:tradeArt(k),disabled:!items.length,note:held+' owned · '+price+' coins each',
     detail:held+' owned · '+coins()+' coins',children:items}
   }
-  const shelves=[...new Set(merchandise.map(r=>r[3]))].map(name=>[name,merchandise.filter(r=>r[3]===name)])
-  const items=[false,true].map(buy=>({name:buy?'Buy':'Sell',art:buy?packIcon.replace('<svg','<svg fill="none" stroke="#8bf7de" stroke-width="1.6"'):coinArt,disabled:unlimited(),
+  const shelves=[...new Set(merchandise().map(r=>r[3]))].map(name=>[name,merchandise().filter(r=>r[3]===name)])
+  const items=[false,true].map(buy=>({name:buy?'Buy':'Sell',art:buy?packIcon.replace('<svg','<svg style="fill:none;stroke:#8bf7de;stroke-width:1.6"'):coinArt,disabled:unlimited(),
    note:unlimited()?'Turn off free materials':buy?'Restock your pack':'Exchange supplies for coins',
-   children:shelves.map(([name,list])=>({name,art:tradeArt(list[0][0]),detail:coins()+' coins',
-    children:list.map(r=>amount(r,buy))}))}))
+   children:shelves.map(([name,list])=>{
+    const tray=r=>makings.goods[r[0]].tray,on=t=>list.filter(r=>tray(r)===t).map(r=>amount(r,buy))
+    const more=[...new Set(list.map(tray).filter(Boolean))]
+    return {name,art:tradeArt(list[0][0]),detail:coins()+' coins',children:[...on(undefined),...more.map(t=>{
+     const children=on(t)
+     return {name:t,art:children[0].art,detail:coins()+' coins',disabled:children.every(c=>c.disabled),children}
+    })]}
+   })}))
   itemDial.show({title:(fromRanger==='Juniper'?'Juniper market':'Pinecrest trading post')+' · '+coins()+' coins',items,detail:receipt||'Trade with the rangers',
    exit:()=>fromRanger?menu(false):packDial(),listName:'Backpack',list:()=>{if(fromRanger){menu(false);backpack(false)}else packDial()}})
  }

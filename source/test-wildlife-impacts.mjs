@@ -66,7 +66,7 @@ const nodes={},$=id=>nodes[id]??=mock()
 const callbacks={}
 const liveWorld={now:()=>1,on:(id,f)=>callbacks[id]=f}
 const expedition=src('expedition')
-const code=['physics','universe','wild','lives','spawn','characters','trail'].map(src).join('\n')+expedition.slice(expedition.indexOf('function family(i)'),expedition.indexOf('// These are the same homes'))
+const code=['physics','universe','wild','lives','spawn','characters','jobs','trail'].map(src).join('\n')+expedition.slice(expedition.indexOf('function family(i)'),expedition.indexOf('// These are the same homes'))
 const trials={}
 const game=Function('m','c','$','document','liveWorld','trials',src('reserves').split('function reservePoint')[0]+code+`
  let s=home(),panel='',joined=false,forge={enabled:false},audio=false,paused=false,room=''

@@ -2535,6 +2535,7 @@ const alpine=(()=>{
   m.enableWalkTrees()
   config=new Float32Array(m.memory.buffer,m.config(),256)
   companions.attach(m)
+  globalThis.holidays?.attach(m)
   if(typeof spawnLife!=='undefined')spawnLife.attach(m)
   if(typeof trail!=='undefined')trail.attach(m,config)
   if(typeof fieldcraft!=='undefined')fieldcraft.attach(m,config)
