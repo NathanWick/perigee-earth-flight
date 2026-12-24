@@ -1,4 +1,5 @@
-"""The sound bank of builds 216 to 337. Today chop, mine, dig and timber come from it.
+"""The sound bank of builds 216 to 337. Today chop, mine, dig, timber and
+the footsteps (earth, snow, sand, rock, plank, splash) come from it.
 
 It overwrites public/audio/foley.mp3 and foley.js. Run source/sound-model.py on
 the newer WAV files after it to put the rest back.

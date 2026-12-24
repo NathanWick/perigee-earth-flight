@@ -6,7 +6,7 @@ Every batch began with the same rules: only Sound generation and no code synthes
 
 To replace one sound, ask for it by its name below with a sharper description and run the script on a folder that holds only the new files. The other sounds keep the takes they have, but each run encodes them again. For a larger change, run it on the original files of every batch.
 
-Nathan preferred the older chop, mine and dig (2026-12-24). They stay in the bank with timber, are built by `source/foley.py`, and should not be replaced without asking.
+Nathan preferred the older chop, mine and dig, and called the new footsteps garbage (2026-12-24). The older chop, mine, dig, timber, earth, snow, sand, rock, plank and splash are in the bank, are built by `source/foley.py`, and should not be replaced before Nathan has heard the new take. Leave their files out of the folder when you run the script on the original files. The rejected steps were bright and gritty: most of a step on grass lay above 600 Hz, where the older one is a low, soft thud around 100 to 400 Hz.
 
 ## What made a difference
 
@@ -18,7 +18,8 @@ Nathan preferred the older chop, mine and dig (2026-12-24). They stay in the ban
 ## Names
 
 - Tools: crack (last blow through the trunk), ore, shatter, digrock (gravel), stone, joint (beam knocked into a post), pickup, swing, sling, rifle, bolt, latch
-- Steps and body: earth, snow, sand, rock, plank, splash, stroke (swimming), land
+- Steps: earth, snow, sand, rock, plank, splash (all older takes)
+- Body: stroke (swimming), land
 - Large: treefall (leaves first, a thud, then a long settling), boom, bigboom, thunder, rumble, touchdown (ship landing legs)
 - Loops of the land: rain, stream, fire, with spark and drip on top
 - Animals: call-howl, call-roar and the others in `CALLS`, one animal each
