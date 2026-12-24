@@ -26,10 +26,15 @@ API(wildRuleOf) float wildRuleOf(int t,int which){return t<0||t>=N?1:which?aggre
 bool courting(U group,int t){
  return aggression(t)>0&&all[t].sexes.males>0&&rand1(hash(group)^U(regions::day/3)*0x9e3779b9u)<.3f;
 }
-// Residents nearby, for animals a game has made very aggressive.
-double folk[48][2];int nFolk;
+// How animals take to the player. 1 is a friend to most kinds, 0 a stranger
+// they run from. Above 1 even the shy ones come round. Never saved.
+float charm=1;
+API(charisma) void charisma(float v){charm=mx(0,mn(10,v));}
+// Residents nearby, with their own charisma. The page sends them when a game
+// has made animals very aggressive, or when animals dislike somebody.
+double folk[48][3];int nFolk;
 API(clearFolk) void clearFolk(){nFolk=0;}
-API(noteFolk) void noteFolk(double x,double y){if(nFolk<48){folk[nFolk][0]=x;folk[nFolk++][1]=y;}}
+API(noteFolk) void noteFolk(double x,double y,float liked){if(nFolk<48){folk[nFolk][0]=x;folk[nFolk][1]=y;folk[nFolk++][2]=liked;}}
 
 // Appetite comes back long before an animal starts to waste away. A fed
 // hunter looks for prey again within the hour, a grazer sooner. From there

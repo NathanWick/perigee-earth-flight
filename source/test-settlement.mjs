@@ -23,6 +23,8 @@ function observe(){
  }
  return herd
 }
+// Needs alone are counted here, so nobody they like stands in the way.
+m.charisma(0)
 const herd=observe()
 assert(herd.length>=2)
 for(const key of ['thirst','hunger','ill'])assert(new Set(herd.map(o=>o[key])).size>1)

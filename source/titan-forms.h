@@ -5,6 +5,7 @@ struct Stance {
  float *q;int id;float t,wind,bob,lean,hit;bool alive;
  V neck,head;
  int part=0; // a single limb that has come off, or 0 for the whole
+ void join();
 };
 Bone thighOf(int side){return side>0?THIGH_L:THIGH_R;}
 Bone upperOf(int side){return side>0?UPPER_L:UPPER_R;}
@@ -13,10 +14,12 @@ struct Reach {V a,b,c;};
 Reach reachOf(const Stance &s,int side,V shoulder,V elbow,V wrist){
  float lift=side==1?sm(0,1.45f,s.wind)*(1-sm(1.60f,2.65f,s.wind)):0;
  float fling=side==1?sm(.99f,1.6f,s.wind)*(1-sm(1.61f,2.65f,s.wind)):0;
- float swing=sin1(s.t+side*1.3f)*9-feet[s.id][side<0?0:2]*.62f;
+ // Each arm goes with the far leg. The forearm follows the upper arm late.
+ const float *g=gaits[s.id],idle=sin1(s.t+side*1.3f)*7;
+ float swing=idle-side*g[6]*52*cos1(g[5]-.6f),late=idle-side*g[6]*96*cos1(g[5]-1.05f);
  auto at=[](V v){return pos(v.x,v.y,v.z);};
- V b=mix(at(elbow+V{swing*.6f,0,0}),pos(-118+fling*205,side*313,805),lift);
- V c=mix(at(wrist+V{swing*1.35f,0,ab(swing)*.18f}),pos(-110+fling*313,side*248,955),lift);
+ V b=mix(at(elbow+V{swing,0,ab(swing)*.06f}),pos(-118+fling*205,side*313,805),lift);
+ V c=mix(at(wrist+V{late,0,ab(late)*.20f}),pos(-110+fling*313,side*248,955),lift);
  return {at(shoulder),b,c};
 }
 // One row for each guardian: where its joints hang in a standing body, in
@@ -24,19 +27,27 @@ Reach reachOf(const Stance &s,int side,V shoulder,V elbow,V wrist){
 // shapes both read this, so a limb is hit where it is seen. A new guardian
 // needs a row here and nothing else to be solid.
 struct Build {
- V hip;float hipBob;V knee;float stride,squat,ankleX,ankleZ;Girth leg;
+ V hip;float thigh,shin,ankleX,ankleZ;Girth leg;
  V shoulder,elbow,wrist;float armLean,elbowBob,wristBob;Girth arm;
  float seatZ,chestX,chestZ,waist,chest,skull;
+ // The middle of the head, and how far above it the crown sits.
+ float headX,headZ,poll;
+ // The way up the back, from the hips to the crown: metres forward and up.
+ float back[8][2];
 };
 constexpr Build builds[4]={
- {{-36,112,410},.3f,{72,136,214},58,.48f,-8,92,{136,131,104,112,92},
-  {-52,276,728},{-6,372,498},{92,352,276},.8f,.7f,.3f,{122,96,74,108,74},380,-84,800,150,205,104},
- {{-36,116,420},.3f,{72,140,232},58,.48f,-8,92,{150,141,92,94,70},
-  {4,178,706},{58,246,560},{182,192,484},.8f,.8f,.7f,{98,82,56,62,42},390,-62,760,165,190,82},
- {{-10,104,424},.3f,{58,131,236},54,.46f,0,78,{78,74,62,70,76},
-  {-26,252,712},{-30,300,510},{66,308,300},.7f,.8f,.6f,{66,60,48,70,72},390,-34,730,125,195,90},
- {{-20,98,456},.4f,{58,112,256},54,.46f,0,78,{58,52,47,56,72},
-  {-22,244,764},{-26,276,546},{44,272,322},.8f,.8f,.6f,{60,56,44,56,60},420,-24,790,130,190,90}};
+ {{-22,114,456},208,176,-8,92,{118,108,84,90,84},
+  {-40,262,752},{-8,336,520},{60,330,300},.8f,.7f,.3f,{116,92,72,104,78},430,-52,800,140,200,82,
+  62,900,117,{{-150,446},{-190,520},{-214,600},{-226,684},{-218,764},{-190,862},{-104,956},{0,1000}}},
+ {{-30,112,452},206,176,-8,92,{122,108,72,80,66},
+  {16,206,778},{66,262,560},{120,232,344},.8f,.8f,.7f,{112,98,64,78,52},440,-60,770,140,185,84,
+  79,862,155,{{-160,446},{-206,520},{-226,604},{-240,690},{-238,772},{-190,880},{-70,952},{10,966}}},
+ {{-18,104,452},206,176,0,78,{78,74,62,70,76},
+  {-26,252,722},{-30,296,512},{58,304,296},.7f,.8f,.6f,{66,60,48,70,72},420,-34,730,125,195,90,
+  79,864,153,{{-150,440},{-158,500},{-166,570},{-186,640},{-204,710},{-190,800},{-70,890},{-10,974}}},
+ {{-20,108,462},210,184,0,78,{84,80,58,74,84},
+  {-20,250,752},{-22,292,530},{52,286,306},.8f,.8f,.6f,{66,60,44,62,66},430,-24,770,140,196,92,
+  79,853,164,{{-140,446},{-150,510},{-168,580},{-182,660},{-182,740},{-150,824},{-44,892},{0,968}}}};
 const Build &buildOf(const Stance &s){return builds[int(s.q[5])&3];}
 // A ruined arm has come off: it is an object of its own by then.
 bool lost(int id,int part){return (part==2||part==3)&&ruined[id]>>part&1;}
@@ -45,17 +56,62 @@ template<class F> void arms(const Stance &s,F &arm){
   // Cairn's shoulder tops are part of its back. The others lose the seat too.
   else if(int(s.q[5])&3)seats[s.id][a>0?1:2][2]=0;
 }
+void Stance::join(){
+ auto &o=builds[int(q[5])&3];
+ neck=pos(lean,0,775+bob);head=pos(lean+o.headX,0,o.headZ+bob);
+}
+// Hip, knee and ankle in metres around the actor. The knee is where a thigh
+// and a shin of fixed length meet, so a leg is straight under the weight and
+// folds to swing through. At full stretch both give a little.
+Reach legAt(const Build &o,int i,float fx,float fy,float foot,float bob,const float *g){
+ V hip={o.hip.x-g[4]*o.hip.y*i,o.hip.y*i+g[0],o.hip.z+bob*.3f+g[8]-g[3]*o.hip.y*i};
+ V ankle={fx+o.ankleX,fy,o.ankleZ+foot},d=ankle-hip;
+ // Ease into full stretch. A knee that locks at once snaps back when it bends.
+ float len=root(dot(d,d)),a=o.thigh,b=o.shin,sum=a+b,far=len*1.004f-sum;
+ float give=(sum+.5f*(far+root(far*far+144)))/sum;a*=give;b*=give;
+ V n=d*(1/len),out=norm(V{1,0,0}-n*n.x);
+ float t=(a*a-b*b+len*len)/(2*len);
+ return {hip,hip+n*t+out*root(mx(0,a*a-t*t)),ankle};
+}
 Reach legOf(const Stance &s,int i){
- auto &o=buildOf(s);
- const float *f=feet[s.id]+(i<0?0:2),stride=f[0]/113,foot=s.q[i<0?14:15];
- return {pos(o.hip.x,o.hip.y*i,o.hip.z+s.bob*o.hipBob),
-  pos(o.knee.x+inspect[s.id]*(o.stride+4)+stride*o.stride,o.knee.y*i,o.knee.z+foot*o.squat),
-  pos(f[0]+o.ankleX,f[1],o.ankleZ+foot)};
+ const float *f=feet[s.id]+(i<0?0:2);
+ Reach r=legAt(buildOf(s),i,f[0],f[1],s.q[i<0?14:15],s.bob,gaits[s.id]);
+ auto at=[](V v){return pos(v.x,v.y,v.z);};
+ return {at(r.a),at(r.b),at(r.c)};
 }
 Reach armOf(const Stance &s,int a){
  auto &o=buildOf(s);const float y=a;
  return reachOf(s,a,{o.shoulder.x+s.lean*o.armLean,y*o.shoulder.y,o.shoulder.z+s.bob},
-  {o.elbow.x,y*o.elbow.y,o.elbow.z+s.bob*o.elbowBob},{o.wrist.x,y*o.wrist.y,o.wrist.z+s.bob*o.wristBob});
+  {o.elbow.x+s.lean*.5f,y*o.elbow.y,o.elbow.z+s.bob*o.elbowBob},{o.wrist.x+s.lean*.3f,y*o.wrist.y,o.wrist.z+s.bob*o.wristBob});
+}
+// The climb: 25 places from the left heel up the back of the leg to the crown,
+// each [x, y, z, width], then the direction across it for each. In: kind,
+// left foot x, y and height, bob, lean, then the gait.
+float route[16],way[175];
+API(routeInput) float* routeInput(){return route;}
+// How far a climber keeps from the bare limb.
+float ledge(int kind){return kind==0?44:kind==1?46:13;}
+API(titanRoute) float* titanRoute(){
+ const Build &o=builds[int(route[0])&3];const float *g=route+6,bob=route[4],lean=route[5];
+ const Reach r=legAt(o,1,route[1],route[2],route[3],bob,g);
+ auto put=[&](int j,V p,float w){float *q=way+4*j;q[0]=p.x;q[1]=p.y;q[2]=p.z;q[3]=w;};
+ // Rock and hair stand further out than plate does.
+ const int kind=int(route[0])&3;const float clear=ledge(kind);
+ // Out of the skin of a limb, then clear of it straight back. The clearance
+ // doesn't turn with the limb, or a fast knee would fling the climber about.
+ auto behind=[&](V a,V b,float t,float r){V d=norm(b-a),n=norm(V{-1,0,0}+d*(d.x*.7f));return mix(a,b,t)+n*r-axisX*clear;};
+ put(0,{route[1]-138,route[2],route[3]+3},26);
+ put(1,{route[1]-clear-104,route[2],route[3]+58},26);
+ for(int j=2;j<9;j++){float t=(j-1.5f)/7;put(j,behind(r.c,r.b,t,1.10f*(t<.5f?mix(o.leg.end,o.leg.lower,t*2):mix(o.leg.lower,o.leg.joint,t*2-1))),28);}
+ for(int j=9;j<16;j++){float t=(j-8.5f)/8;put(j,behind(r.b,r.a,t,1.08f*(t<.5f?mix(o.leg.joint,o.leg.upper,t*2):mix(o.leg.upper,o.leg.root,t*2-1))+(j>12?6*(j-12):0)),32);}
+ for(int j=16;j<25;j++){
+  const float *b=o.back[j<17?0:j-17],up=sm(350,860,b[1]);
+  V p={b[0]+lean*up-clear-6*sm(24,17,j),j==16?r.a.y*.55f-g[0]*.55f:0,b[1]+bob*mix(.3f,1,up)-(j==16?26:0)};
+  if(j==24)p={o.headX-104+lean,0,o.headZ+o.poll-35+bob};
+  put(j,{p.x-g[2]*p.y,p.y+g[2]*p.x+g[1]*(p.z-410)+g[0],p.z-g[1]*p.y+g[8]},j<18?46:58-26*sm(20,24,j));
+ }
+ for(int j=0;j<25;j++){float *c=way+100+3*j;const bool body=j>=16;c[0]=body?-g[2]:0;c[1]=1;c[2]=body?-g[1]:0;}
+ return way;
 }
 void heldRock(const Stance &s,V wrist,const Coat &c){
  if(s.wind<=0||s.wind>=1.6f)return;
@@ -82,10 +138,12 @@ void eyes(V at,float wide,float high,float out,V glow,float lid){
 }
 float blink(const Stance &s){return sm(.996f,.976f,cos1(s.t*.91f+s.id*1.74f));}
 
-// A mountain that stood up. Its shoulders are peaks above the snow line.
+// A mountain that stood up. Its shoulders are peaks above the snow line, and
+// forests hold on wherever a ledge is wide enough.
 void cairn(Stance &s){
- Coat rock={STONE,mix(rgb(0x6d6860),rgb(0xe0a171),s.hit*.46f),rgb(0x25211f),rgb(0xe6eef7),46,0,3};
- Coat high=rock;high.snow=1;Coat scree=rock;scree.main=rock.main*.82f;
+ Coat rock={STONE,mix(rgb(0x6d6860),rgb(0xe0a171),s.hit*.46f),rgb(0x25211f),rgb(0xe6eef7),40,0,3};
+ rock.grows=PINES;rock.dense=.30f;rock.tall=24;
+ Coat high=rock;high.snow=1;high.dense=.16f;Coat scree=rock;scree.main=mix(rock.main,rgb(0x5a6148),.35f)*.9f;
  V glow={255,122,38};
  float bob=s.bob,lean=s.lean;
  auto arm=[&](int a){
@@ -93,62 +151,62 @@ void cairn(Stance &s){
   Coat own=rock;own.salt=50+a*4;own.snow=.8f;
   Reach r=armOf(s,a);
   if(a<0&&openPalm(s.id,r.a,r.b,r.c,rock.main,scree.main))return;
-  limbSkin(s.id,r.a,r.b,r.c,buildOf(s).arm,axisX,upperOf(a),own);
+  // The left forearm has grown heavier than the right one.
+  Girth g=buildOf(s).arm;if(a>0){g.lower*=1.12f;g.end*=1.1f;}
+  limbSkin(s.id,r.a,r.b,r.c,g,axisX,upperOf(a),own);
   int from=count;
-  own.salt+=3;fist(r.c+norm(r.c-r.b)*(k*42),r.c-r.b,axisX*.4f-axisY*float(a),1.28f,own,false,{});
+  own.salt+=3;own.grows=BARE;fist(r.c+norm(r.c-r.b)*(k*42),r.c-r.b,axisX*.4f-axisY*float(a),a>0?1.26f:1.14f,own,false,{});
   bind(s.id,from,Bone(upperOf(a)+1),r.b,pitchOf(r.b,r.c));
   heldRock(s,r.c,rock);
  };
- if(s.part)return arm(s.part==2?1:-1);
+ if(s.part){Torso bent(s.id);return arm(s.part==2?1:-1);}
  legs(s,scree,false,{});
+ Torso bent(s.id);
  int from=count;
- Ring body[]={{pos(-14,0,300+bob*.2f),58,56},{pos(-26,0,352+bob*.3f),134,116},{pos(-58,0,440+bob*.5f),164,152},{pos(-78+lean*.3f,0,548+bob*.7f),172,172},
-  {pos(-76+lean*.6f,0,660+bob),226,188},{pos(-88+lean*.9f,0,762+bob),252,158},{pos(-112+lean,0,848+bob),200,120},{pos(-138+lean,0,908+bob),112,78},{pos(-146+lean,0,936+bob),0,0}};
+ // Hips like a rock shelf, a waist, then a back that carries the mountain.
+ Ring body[]={{pos(-20,0,352+bob*.3f),50,50},{pos(-26,0,402+bob*.35f),146,108},{pos(-40,0,462+bob*.45f),158,126},{pos(-54+lean*.2f,0,548+bob*.6f),150,132},
+  {pos(-56+lean*.5f,0,652+bob*.85f),204,152},{pos(-52+lean*.8f,0,760+bob),246,158},{pos(-40+lean,0,846+bob),218,134},{pos(-18+lean,0,908+bob),128,92},{pos(-10+lean,0,936+bob),0,0}};
  skin(body,9,axisY,36,44,high);
- // Summits on both shoulders, the outer ones lower.
+ // A massif on the left shoulder, a broken one on the right.
  for(int a=-1;a<=1;a+=2)for(int j=0;j<7;j++){
   if(farRig&&j>3)continue;
-  float f=rand1(j*7+a+40),y=a*(112+j*35.f+f*16),x=-138+(j%3)*56+lean*.9f;
-  float base=822-sq(j-1)*3.6f+bob,ht=(j<2?92:j<5?176:104)*(.62f+.62f*f);
-  Coat p=high;p.salt=j+a*9;p.rough=30;
+  float f=rand1(j*7+a+40),y=a*(118+j*31.f+f*16),x=-112+(j%3)*52+lean*.9f;
+  float base=832-sq(j-1)*4.2f+bob,ht=(j<2?84:j<5?168:92)*(.62f+.62f*f)*(a>0?1.12f:.6f);
+  Coat p=high;p.salt=j+a*9;p.rough=30;p.dense=.1f;
   V top=pos(x-16+22*f,y+a*(13+20*f),base+ht);if(j==5)seat(s.id,a>0?1:2,top);
-  crag(pos(x,y,base-64),top,64+22*f-j*3,p);
+  crag(pos(x,y,base-64),top,60+20*f-j*3,p);
  }
- // Buttresses down the flanks and a hanging collar of slabs.
+ // Slabs hang from the chest like the front of a glacier.
  for(int a=-1;a<=1;a+=2)for(int j=0;j<4;j++){
-  float y=a*(66+j*44.f),z=668-j*30.f+bob;Coat p=scree;p.salt=30+j*a;p.rough=26;
-  crag(pos(84-j*13+lean*.6f,y,z+48),pos(88-j*17+lean*.4f,y*.8f,z-150-28*(j%2)),46,p);
+  float y=a*(54+j*44.f),z=700-j*26.f+bob;Coat p=scree;p.salt=30+j*a;p.rough=24;
+  crag(pos(92-j*15+lean*.7f,y,z+48),pos(80-j*17+lean*.5f,y*.86f,z-128-40*(j%2)),42,p);
  }
  bind(s.id,from,TRUNK,pos(lean,0,bob));
  arms(s,arm);
  Region face(s.id,1);
  from=count;
- V head=s.head;
- Ring neck[]={{pos(-70+lean,0,780+bob),130,112},{head-axisX*58-axisZ*24,118,108},{head-axisX*10-axisZ*8,96,92}};
+ V head=s.head;rock.grows=high.grows=BARE;
+ Ring neck[]={{pos(-28+lean,0,800+bob),128,104},{head-axisX*52-axisZ*30,96,88},{head-axisX*10-axisZ*8,74,70}};
  skin(neck,3,axisY,20,8,rock);
  {Nod tilt(s.id,s.t);
- // Eyes burn far back under one long lintel of stone.
- Coat b=high;b.rough=22;b.salt=61;b.snow=.9f;
- Ring skull[]={{head-axisX*76+axisZ*6,40,40},{head-axisX*34+axisZ*20,108,98},{head+axisX*34+axisZ*22,112,92},{head+axisX*76+axisZ*4,86,62},{head+axisX*98-axisZ*4,50,34}};
+ // A small head for such a body, and eyes far back under one long lintel.
+ Coat b=high;b.rough=18;b.salt=61;b.snow=.9f;
+ Ring skull[]={{head-axisX*62+axisZ*6,32,32},{head-axisX*28+axisZ*18,84,78},{head+axisX*26+axisZ*18,86,72},{head+axisX*58+axisZ*2,68,48},{head+axisX*74-axisZ*4,40,28}};
  skin(skull,5,axisY,22,14,b);
- Coat d=rock;d.rough=15;d.main=d.main*.9f;
- V brow=head+axisX*103+axisZ*30;
- Ring lintel[]={{brow-axisY*122-axisX*50-axisZ*10,12,14},{brow-axisY*82-axisX*10,27,30},{brow-axisZ*9,35,30},{brow+axisY*82-axisX*10,27,30},{brow+axisY*122-axisX*50-axisZ*10,12,14}};
+ Coat d=rock;d.rough=13;d.main=d.main*.86f;
+ V brow=head+axisX*76+axisZ*25;
+ Ring lintel[]={{brow-axisY*96-axisX*44-axisZ*10,10,12},{brow-axisY*64-axisX*9,24,26},{brow-axisZ*7,31,25},{brow+axisY*64-axisX*9,24,26},{brow+axisY*96-axisX*44-axisZ*10,12,14}};
  skin(lintel,5,axisX,12,16,d);
- eyes(head+axisX*88-axisZ*5,20,7,45,glow,blink(s));
+ eyes(head+axisX*68-axisZ*5,8,4,33,glow*.86f,blink(s));
  // A slow jaw with a beard of hanging stone.
- V jaw=head+axisX*50-axisZ*(66+5*sin1(s.t*2));
- Ring chin[]={{jaw-axisX*72+axisZ*18,74,34},{jaw,96,42},{jaw+axisX*42,76,35},{jaw+axisX*62,40,18}};
+ V jaw=head+axisX*36-axisZ*(41+3*sin1(s.t*2));
+ Ring chin[]={{jaw-axisX*58+axisZ*15,64,34},{jaw,80,42},{jaw+axisX*32,64,34},{jaw+axisX*47,33,18}};
  skin(chin,4,axisY,16,10,d);
  for(int j=0;j<(farRig?5:11);j++){
-  float y=(j-(farRig?2:5))*(farRig?33:15.5f),f=rand1(j+90);
-  Coat p=d;p.salt=j;p.rough=8;
-  V a=jaw+axisX*(43-.0052f*y*y-(j%2)*18)+axisY*y-axisZ*12;
-  horn(a,a-axisZ*(74+f*92-ab(y)*.5f)-axisX*(8+18*f),axisX*9,17+5*f,.8f,7,p);
- }
- for(int a=-1;a<=1;a+=2){
-  Coat p=high;p.rough=14;p.salt=a+7;
-  horn(head+axisY*(a*92)-axisX*8+axisZ*22,head+axisY*(a*158)-axisX*76+axisZ*118,axisY*(a*26)-axisZ*8,39,.75f,12,p);
+  float y=(j-(farRig?2:5))*(farRig?26:12.2f),f=rand1(j+90);
+  Coat p=d;p.salt=j;p.rough=7;
+  V a=jaw+axisX*(33-.0062f*y*y-(j%2)*14)+axisY*y-axisZ*9;
+  horn(a,a-axisZ*(66+f*84-ab(y)*.5f)-axisX*(8+16*f),axisX*8,13+4*f,.8f,7,p);
  }
  }
  bind(s.id,from,SKULL,s.head,inspect[s.id]*.87f);
@@ -156,11 +214,11 @@ void cairn(Stance &s){
  // Meltwater leaves the shoulders as thin falls, breaking into spray. Slow
  // apparent speed at this range is what sells the drop.
  for(int j=0;j<3;j++){
-  float y=j==0?-214:j==1?176:-96,x=j==2?96:66,top=716-j*22+bob,len=290+70*j;
+  float y=j==0?-196:j==1?168:-92,x=j==2?104:84,top=728-j*22+bob,len=290+70*j;
   V last={};float was=0;
   for(int n=0;n<=16;n++){
    float f=n/16.f,flow=.72f+.28f*noise(n*.55f-age*1.15f,j*9.f);
-   V p=pos(x+lean*.6f+22*root(f)+6*sin1(f*5+j),y+4*sin1(f*7+age*.6f),top-len*f);
+   V p=pos(x+lean*.7f+22*root(f)+6*sin1(f*5+j),y+4*sin1(f*7+age*.6f),top-len*f);
    float w=(2+6*f)*(.8f+.2f*flow);
    if(n){
     U ink=(tint(mix(rgb(0xe9f6ff),rgb(0xb9d3e2),f)*(.82f+.18f*flow),.80f)&0xffffff)|0x6000000,lo=(ink&0xffffff)|U(mx(1,6*(1-f*.9f)))<<24;
@@ -174,119 +232,76 @@ void cairn(Stance &s){
  }
 }
 
-// A storm beast. Small deep eyes, a long jaw and plates like a sierra.
+// A storm beast. A great hump of muscle under a mane the color of rain, a low
+// broad head, two horns wider than its shoulders and small, deep eyes.
 void vesper(Stance &s){
- Coat hide={SCALE,mix(rgb(0x40575a),rgb(0xe0a171),s.hit*.46f),rgb(0x0e1719),rgb(0),27,0,4};
- Coat belly=hide;belly.main=mix(rgb(0x7d7c66),hide.main,.35f);belly.dark=rgb(0x272b27);belly.rough=16;
- Coat bone={PLATE,rgb(0xb9ac8d),rgb(0x5c5140),rgb(0),0,0,0};
- V glow={86,226,255};
+ Coat hide={HIDE,mix(rgb(0x5a5f60),rgb(0xe0a171),s.hit*.46f),rgb(0x15181a),rgb(0),24,0,4};
+ Coat mane=hide;mane.grows=HAIR;mane.dense=.62f;mane.tall=86;mane.tip=rgb(0xb4b9b2);
+ Coat bone={PLATE,rgb(0x8f8672),rgb(0x35302a),rgb(0),0,0,0};
+ V glow={126,226,255};
  float bob=s.bob,lean=s.lean;
  auto arm=[&](int a){
   Region limb(s.id,a>0?2:3);
-  Coat own=hide;own.salt=40+a*3;own.rough=17;
+  Coat own=mane;own.salt=40+a*3;own.rough=18;own.dense=.46f;own.tall=78;
   Reach r=armOf(s,a);
-  seat(s.id,a>0?1:2,r.a+axisZ*92);
+  seat(s.id,a>0?1:2,r.a+axisZ*100);
   if(a<0&&openPalm(s.id,r.a,r.b,r.c,hide.main,hide.dark))return;
   limbSkin(s.id,r.a,r.b,r.c,buildOf(s).arm,axisX,upperOf(a),own);
-  int from=count;
-  fist(r.c+norm(r.c-r.b)*(k*30),r.c-r.b,axisX*.2f-axisZ*.7f-axisY*(.5f*a),.88f,own,true,bone.main);
+  int from=count;own.grows=BARE;
+  fist(r.c+norm(r.c-r.b)*(k*34),r.c-r.b,axisX*.2f-axisZ*.5f-axisY*(.8f*a),1.02f,own,true,bone.main*.6f);
   bind(s.id,from,Bone(upperOf(a)+1),r.b,pitchOf(r.b,r.c));
   heldRock(s,r.c,{STONE,slate,basalt,rgb(0),30,0,2});
  };
- if(s.part)return arm(s.part==2?1:-1);
- legs(s,hide,true,bone.main);
- int from=count;
- Ring body[]={{pos(-30,0,286+bob*.2f),58,54},{pos(-52,0,348+bob*.3f),148,126},{pos(-74,0,452+bob*.5f),186,176},{pos(-72+lean*.3f,0,566+bob*.7f),182,184},
-  {pos(-62+lean*.6f,0,668+bob),206,184},{pos(-62+lean*.8f,0,752+bob),212,166},{pos(-54+lean,0,828+bob),134,130},{pos(-12+lean,0,884+bob),97,96},{pos(48+lean,0,892+bob),80,74},{pos(98+lean,0,874+bob),56,52}};
- skin(body,10,axisY,36,44,hide);
- // Broad ventral scutes overlap down the throat and chest.
- for(int j=0;j<(farRig?5:12);j++){
-  float f=j/(farRig?4.f:11.f),z=mix(400,800,f)+bob*f;
-  float x=(f<.3f?mix(92,116,f/.3f):f<.7f?mix(116,116,f):mix(116,94,(f-.7f)/.3f))+lean*f*.8f,w=mix(118,82,ab(f-.4f)*1.4f);
-  Ring c[]={{pos(x-52,-w,z),8,20},{pos(x-14,-w*.62f,z-2),19,27},{pos(x+3,0,z-5),24,30},{pos(x-14,w*.62f,z-2),19,27},{pos(x-52,w,z),8,20}};
-  belly.salt=j;skin(c,5,axisX,10,12,belly);
+ if(s.part){Torso bent(s.id);return arm(s.part==2?1:-1);}
+ // Shaggy to the shin, bare below it.
+ for(int i=-1;i<=1;i+=2){
+  Region leg(s.id,i<0?4:5);
+  const float foot=s.q[i<0?14:15];auto [a,knee,ankle]=legOf(s,i);
+  Coat own=mane;own.salt+=i*11+20;own.dense=.34f;own.tall=62;
+  limbSkin(s.id,a,knee,ankle,buildOf(s).leg,axisY,thighOf(i),own);
+  own.grows=BARE;Sole pad(s.id,i,foot);pad.contact(false,hide.dark);
+  footSkin(s.id,pad,ankle,Bone(thighOf(i)+2),own,true,bone.main*.6f);
  }
+ Torso bent(s.id);
+ int from=count;
+ Ring body[]={{pos(-30,0,356+bob*.3f),50,50},{pos(-44,0,406+bob*.35f),142,114},{pos(-62,0,476+bob*.45f),146,134},{pos(-74+lean*.2f,0,566+bob*.6f),148,142},
+  {pos(-72+lean*.5f,0,660+bob*.85f),188,162},{pos(-56+lean*.8f,0,756+bob),226,182},{pos(-28+lean,0,842+bob),184,154},{pos(14+lean,0,884+bob),124,108},{pos(56+lean,0,880+bob),90,82},{pos(84+lean,0,868+bob),60,56}};
+ skin(body,10,axisY,36,44,mane);
  bind(s.id,from,TRUNK,pos(lean,0,bob));
  arms(s,arm);
  Region face(s.id,1);
  from=count;
  {Nod tilt(s.id,s.t);
- V h=s.head+axisX*6;Coat f=hide;f.rough=11;f.salt=66;
- float gape=.10f+.05f*sin1(s.t*2)+.55f*sm(1.7f,2.6f,s.wind)*(1-sm(3.6f,4.6f,s.wind));
- Ring skull[]={{h-axisX*84+axisZ*8,44,44},{h-axisX*32+axisZ*24,96,78},{h+axisX*36+axisZ*20,90,64},{h+axisX*96+axisZ*4,64,42},{h+axisX*154-axisZ*6,53,33},{h+axisX*190-axisZ*13,38,23},{h+axisX*203-axisZ*17,0,0}};
+ V h=s.head+axisX*6;Coat f=hide;f.rough=10;f.salt=66;
+ float gape=.06f+.03f*sin1(s.t*2)+.42f*sm(1.7f,2.6f,s.wind)*(1-sm(3.6f,4.6f,s.wind));
+ // A broad brow that falls to a blunt muzzle.
+ Ring skull[]={{h-axisX*78+axisZ*14,48,48},{h-axisX*34+axisZ*26,92,76},{h+axisX*22+axisZ*18,86,72},{h+axisX*70-axisZ*8,62,56},{h+axisX*108-axisZ*34,52,43},{h+axisX*134-axisZ*50,40,30},{h+axisX*144-axisZ*56,0,0}};
  skin(skull,7,axisY,24,24,f);
- V out=axisX*cos1(gape)-axisZ*sin1(gape),hinge=h-axisX*22-axisZ*30;
- Ring jaw[]={{hinge-out*26,52,30},{hinge+out*30,72,33},{hinge+out*108,54,22},{hinge+out*170,43,19},{hinge+out*196,18,10}};
- Coat low=belly;low.rough=9;low.main=mix(hide.main,belly.main,.45f);
+ V out=axisX*cos1(gape+.34f)-axisZ*sin1(gape+.34f),hinge=h-axisX*4-axisZ*40;
+ Ring jaw[]={{hinge-out*22,48,26},{hinge+out*34,60,30},{hinge+out*92,46,22},{hinge+out*126,34,17},{hinge+out*140,14,8}};
+ Coat low=f;low.grows=HAIR;low.dense=.8f;low.tall=74;low.tip=mane.tip;
  skin(jaw,5,axisY,18,14,low);
- // Brow ridges shade the sockets.
  for(int a=-1;a<=1;a+=2){
-  Coat r=f;r.rough=6;r.main=hide.main*.8f;
-  V e=h+axisX*78+axisY*(a*61)+axisZ*30;
-  horn(e+axisX*26-axisZ*5,e-axisX*92+axisY*(a*30)+axisZ*29,axisZ*13,17,.85f,9,r);
-  // Two pairs of swept horns. The upper ones are longer than a bridge span.
+  Coat r=f;r.rough=5;r.main=hide.main*.7f;
+  V e=h+axisX*50+axisY*(a*60)+axisZ*26;
+  horn(e+axisX*28-axisZ*14,e-axisX*62+axisY*(a*22)+axisZ*18,axisZ*10,17,.85f,9,r);
+  // Horns that leave the brow sideways, sink, then climb. Their span is
+  // wider than a stadium.
   bone.salt=a;
-  horn(h-axisX*36+axisY*(a*56)+axisZ*60,h-axisX*212+axisY*(a*196)+axisZ*152,axisY*(a*48)-axisZ*22,31,.86f,12,bone);
-  horn(h-axisX*30+axisY*(a*80)+axisZ*8,h-axisX*142+axisY*(a*154)-axisZ*4,axisY*(a*24)-axisZ*16,21,.86f,9,bone);
-  if(!farRig){
-   for(int j=0;j<11;j++){
-    float u=j/10.f,x=62+u*130,y=a*mix(66,34,u*u),l=(j%3==1?25:15)*(1-.3f*u);
-    beam(h+axisX*x+axisY*y-axisZ*(12+18*u),h+axisX*(x+4)+axisY*(y*.97f)-axisZ*(12+18*u+l),6.4f,.2f,bone.main,5);
-    V b=hinge+out*(74+u*112)+axisY*(a*mix(57,30,u*u))+axisZ*17;
-    beam(b,b+axisZ*(l*.8f)+axisX*3,5.6f,.2f,bone.main,5);
-   }
-   for(int j=0;j<5;j++){
-    V c=h-axisX*(j*22-14)+axisY*(a*(86-j*4))-axisZ*(22+j*12);
-    horn(c,c-axisX*(48+8*(j%2))+axisY*(a*30)-axisZ*15,{},12,.8f,6,r);
-   }
-  }
+  V p=h-axisX*18+axisY*(a*70)+axisZ*52;
+  Ring q[]={{p-axisY*(a*34),38,38},{p+axisY*(a*20)-axisZ*2,36,35},{p+axisY*(a*96)-axisX*16-axisZ*20,29,28},{p+axisY*(a*166)-axisX*4+axisZ*4,21,20},{p+axisY*(a*206)+axisX*26+axisZ*66,12,12},{p+axisY*(a*204)+axisX*52+axisZ*128,0,0}};
+  skin(q,6,axisX,farRig?7:14,farRig?7:20,bone);
  }
- eyes(h+axisX*84+axisZ*21,9,6,53,glow,blink(s));
+ // A forelock falls between them.
+ Coat hair=mane;hair.dense=.9f;hair.tall=70;hair.rough=8;hair.salt=71;
+ Ring tuft[]={{h-axisX*70+axisZ*50,20,20},{h-axisX*36+axisZ*78,62,30},{h+axisX*8+axisZ*74,56,26},{h+axisX*34+axisZ*58,20,12}};
+ skin(tuft,4,axisY,16,10,hair);
+ eyes(h+axisX*62+axisZ*11,6,3.4f,60,glow*.9f,blink(s));
  // Charge gathers in the throat before the lightning leaves it.
  float arc=sm(1.2f,3.2f,s.wind)*(1-sm(3.9f,4.5f,s.wind));
- if(arc>.02f)jewel(hinge+out*92+axisZ*14,{50*arc,29*arc,15*arc},{190,244,255},9);
+ if(arc>.02f)jewel(hinge+out*84+axisZ*16,{44*arc,27*arc,14*arc},{190,244,255},9);
  }
  bind(s.id,from,SKULL,s.head,inspect[s.id]*.87f);
-}
-// Two staggered rows of plates flank the climbing path from the tail to the
-// nape. Their roots carry the light that runs up the back.
-void sierra(const Stance &s){
- V glow={60,205,255},shell=mix(rgb(0x3a4c50),rgb(0xe0a171),s.hit*.4f);
- for(int j=3;j<=22;j+=farRig?2:1)for(int a=-1;a<=1;a+=2){
-  if(j>19&&a>0)continue;
-  float *r=ridges[s.id][j],*l=ridges[s.id][j-1],m=a>0?.55f:0;
-  auto c=crosses[s.id][j];V B=axisX*c[0]+axisY*c[1]+axisZ*c[2];
-  V p=mix(pos(r[0],r[1],r[2]),pos(l[0],l[1],l[2]),m),q=pos(l[0],l[1],l[2]);
-  float w=mix(r[3],l[3],m),size=w*(j<17?1.75f:mix(1.7f,1.1f,(j-17)/5.f))*(.8f+.4f*rand1(j*2+a));
-  V along=norm(p-q)*k,up=norm(cross(along,B));if(up.z<0)up=up*-1;
-  if(j>17)up=norm(up-axisX*(.9f/k));
-  up=norm(up+B*(a*.34f/root(dot(B,B))));
-  V root0=p+B*(a*w*.70f)-up*(k*w*.34f);
-  // Jagged outline, thick enough to catch light along the edge.
-  constexpr float X[]={-.42f,-.62f,-.40f,-.44f,-.14f,-.08f,.10f,.17f,.42f,.36f,.60f,.40f};
-  constexpr float Z[]={0,.30f,.40f,.72f,.80f,1.22f,1.02f,.84f,.66f,.44f,.26f,0};
-  V mid=root0+up*(k*size*.42f),n=B*(size*.085f/root(dot(B,B))*k);
-  int first=count;
-  for(int i=0;i<12;i++){
-   int e=(i+1)%12;
-   V x=root0+along*(X[i]*size*.9f)+up*(k*size*Z[i]),y=root0+along*(X[e]*size*.9f)+up*(k*size*Z[e]);
-   V g=norm(cross(y-mid,x-mid));
-   for(int f=-1;f<=1;f+=2){
-    V nn=g*float(dot(g,B)*f>0?1:-1);
-    U edge=inkAt(norm(nn+up*.5f),shell*1.25f,1),core=inkAt(nn,shell*.62f,.62f);
-    tri(modelCam(mid+n*float(f)),modelCam(x),modelCam(y),core,edge,edge);
-   }
-  }
-  bind(s.id,first,TRUNK,pos(s.lean,0,s.bob));
-  if(farRig)continue;
-  // The pulse climbs from the tail toward the head.
-  float beat=sm(.55f,1,sin1(s.t*2-j*.42f)),charge=sm(1,3,s.wind)*(1-sm(3.9f,4.6f,s.wind));
-  float lit=mx(beat*.7f,charge);
-  if(lit>.03f)for(int i=0;i<3;i++){
-   V b=root0+along*((i-1)*size*.24f)+up*(k*size*.12f),e=mid+along*((i-1)*size*.30f)+up*(k*size*(.12f+.16f*(i==1)));
-   for(int f=-1;f<=1;f+=2){int at=count;beam(b+n*(1.02f*f),e+n*(.95f*f),size*.018f*(.4f+lit),.3f,glow*lit,4);shine(at);}
-  }
- }
 }
 
 // A walking city. Setback towers for shoulders, storeys for armour.
@@ -329,7 +344,7 @@ void beacon(Stance &s){
   bind(id,from,Bone(upperOf(a)+1),r.b,pitchOf(r.b,r.c));
   heldRock(s,r.c,{STONE,slate,basalt,rgb(0),30,0,2});
  };
- if(s.part)return arm(s.part==2?1:-1);
+ if(s.part){Torso bent(s.id);return arm(s.part==2?1:-1);}
  // Legs: girdered pylons with a lift shaft down the calf.
  for(int i=-1;i<=1;i+=2){
   Region leg(id,i<0?4:5);
@@ -357,8 +372,8 @@ void beacon(Stance &s){
   }
   bind(id,from,Bone(thighOf(i)+2),ankle);
  }
- int from=count;
- V hip=pos(-34,0,424+bob*.3f),chest=pos(-34+lean*.7f,0,652+bob);
+ Torso bent(id);int from=count;
+ V hip=pos(-34,0,456+bob*.3f),chest=pos(-34+lean*.7f,0,652+bob);
  casing(hip-axisZ*22,120,150,44,1,steel);casing(hip-axisZ*76,70,64,30,1.3f,dark);
  for(int j=0;j<5;j++){float f=.16f+j*.13f;casing(mix(hip,chest,f),110-4*(j%2),112-j*3-6*(j%2),j%2?10:16,1,j%2?dark:steel);}
  casing(chest-axisZ*26,142,170,56,1.12f,steel);casing(chest+axisZ*46,160,204,30,1.04f,steel);
@@ -404,120 +419,132 @@ void beacon(Stance &s){
  }
  bind(id,from,SKULL,s.head,inspect[id]*.87f);
 }
-// A walking boiler that the village foundry never sold. Riveted iron drums,
-// round lamps for eyes and one copper bell that hangs in its chest.
+// The guardian of a bell foundry. Black iron plate over legs like bridge
+// piers, a bell of green copper on each shoulder, a belfry for a head with
+// warm light in its arches, and one great copper bell that hangs in its chest.
 void bellwether(Stance &s){
  const int id=s.id;const float bob=s.bob,lean=s.lean;
- const V iron=mix(rgb(0x666c70),rgb(0xffc27a),s.hit*.5f),deepIron=rgb(0x2a2e31),pale=iron*1.16f,copper=rgb(0xb8673a),black=rgb(0x15181a);
- const V flame=V{255,206,120}*(.92f+.08f*sin1(s.t*3.1f)*sin1(s.t*1.7f+1));
- Coat plate={PLATE,iron,iron*.55f,rgb(0),0,0,1},shade=plate,brass=plate;
- shade.main=deepIron;shade.dark=deepIron*.5f;brass.main=copper;brass.dark=copper*.5f;
- // Turned parts: a skin over rings around one upright axis, a little
- // shallower than wide when `deep` is below one.
- auto turned=[&](V at,const float (*q)[2],int n,int around,int along,const Coat &c,float deep=1){
-  Ring r[12];for(int i=0;i<n;i++)r[i]={at+axisZ*q[i][0],q[i][1],q[i][1]*deep};
+ const V iron=mix(rgb(0x474d50),rgb(0xffc27a),s.hit*.5f),deepIron=rgb(0x1f2224),pale=iron*1.3f,copper=rgb(0xb8673a),black=rgb(0x101213);
+ const V patina=mix(rgb(0x4a7a6b),rgb(0xffc27a),s.hit*.4f),brass=rgb(0xa8823f);
+ const V flame=V{255,196,104}*(.92f+.08f*sin1(s.t*3.1f)*sin1(s.t*1.7f+1));
+ Coat plate={PLATE,iron,iron*.5f,rgb(0),0,0,1},shade=plate,green=plate,bronze=plate;
+ shade.main=deepIron;shade.dark=deepIron*.5f;green.main=patina;green.dark=patina*.45f;bronze.main=copper;bronze.dark=copper*.5f;
+ // Turned parts: a skin over rings around one upright axis. `deep` below one
+ // makes them shallower than wide.
+ auto turned=[&](V at,const float (*q)[2],int n,int around,int along,const Coat &c,float deep=1,float size=1){
+  Ring r[12];for(int i=0;i<n;i++)r[i]={at+axisZ*(q[i][0]*size),q[i][1]*size,q[i][1]*deep*size};
   skin(r,n,axisY,around,along,c);
  };
- // A riveted drum along a limb: straight sides, rolled ends and two straps.
- auto drum=[&](V a,V b,float f0,float f1,float r0,float r1){
+ // A tapering pier of plate with a buttress on each face and tie bands.
+ auto pier=[&](V a,V b,float f0,float f1,float r0,float r1,int fins){
   V p=mix(a,b,f0),q=mix(a,b,f1),n=norm(q-p)*k;
-  Ring r[]={{p-n*3,r0*.72f,r0*.72f},{p,r0*.95f,r0*.95f},{p+n*7,r0,r0},{q-n*7,r1,r1},{q,r1*.95f,r1*.95f},{q+n*3,r1*.72f,r1*.72f}};
-  skin(r,6,axisY,22,10,plate);
-  for(int j=0;j<=1;j++){V o=mix(p,q,j?.86f:.14f);float w=mix(r0,r1,j?.86f:.14f)+4;beam(o-n*7,o+n*7,w,w,pale,farRig?12:20);}
+  Ring r[]={{p-n*4,r0*.6f,r0*.6f},{p,r0*.94f,r0*.94f},{p+n*8,r0,r0},{mix(p,q,.5f),mix(r0,r1,.5f)*.95f,mix(r0,r1,.5f)*.95f},{q-n*8,r1,r1},{q,r1*.94f,r1*.94f},{q+n*4,r1*.6f,r1*.6f}};
+  skin(r,7,axisY,22,12,plate);
+  for(int j=0;j<3;j++){float f=.1f+.4f*j;V o=mix(p,q,f);float w=mix(r0,r1,f)*(j==1?.95f:1)+4;beam(o-n*5,o+n*5,w,w,j==1?brass:pale,farRig?12:20);}
+  if(farRig)return;
+  V u=norm(cross(n,axisY)),v=norm(cross(n,u));
+  for(int j=0;j<fins;j++){V d=u*cos1(TAU*(j+.5f)/fins)+v*sin1(TAU*(j+.5f)/fins);beam(p+n*10+d*(k*(r0-3)),q-n*10+d*(k*(r1-1)),9,12,pale*.86f,5);}
  };
- // The bare shaft that a drum slides over, and a wheel for a joint.
  auto shaft=[&](V a,V b,float r){beam(a,b,r,r,deepIron,10);};
- auto wheel=[&](V p,float r,float w){
+ auto pin=[&](V p,float r,float w){
   beam(p-axisY*w,p+axisY*w,r,r,deepIron,farRig?10:18);
-  for(int a=-1;a<=1;a+=2){beam(p+axisY*(a*(w-9)),p+axisY*(a*(w+5)),r*1.1f,r*1.1f,pale,farRig?10:18);beam(p+axisY*(a*w),p+axisY*(a*(w+13)),r*.36f,r*.3f,copper,10);}
+  for(int a=-1;a<=1;a+=2){beam(p+axisY*(a*(w-8)),p+axisY*(a*(w+4)),r*1.08f,r*1.08f,pale,farRig?10:18);beam(p+axisY*(a*w),p+axisY*(a*(w+12)),r*.42f,r*.34f,brass,8);}
  };
+ constexpr float shell[][2]={{-74,0},{-73,92},{-66,102},{-52,96},{-22,78},{16,68},{44,54},{62,30},{70,0}};
  auto arm=[&](int a){
   Region limb(id,a>0?2:3);
   Reach r=armOf(s,a);
-  seat(id,a>0?1:2,r.a+axisZ*66);
+  seat(id,a>0?1:2,r.a+axisZ*86);
   if(a<0&&openPalm(id,r.a,r.b,r.c,iron,deepIron))return;
   int from=count;
-  // A plain round cap over the joint, with one strap across the top.
-  oval(r.a,{64,58,64},iron,farRig?10:20);beam(r.a-axisY*6,r.a+axisY*6,67,67,pale,farRig?12:24);
-  shaft(r.a,r.b,29);drum(r.a,r.b,.34f,.74f,43,40);
+  // Each arm swings inside a bell like a clapper.
+  turned(r.a+axisZ*16,shell,9,26,18,green);
+  beam(r.a-axisZ*50,r.a-axisZ*42,103,103,brass,farRig?12:26);beam(r.a+axisZ*82,r.a+axisZ*98,14,10,brass,8);
+  shaft(r.a,r.b,38);pier(r.a,r.b,.40f,.84f,52,48,4);
   bind(id,from,upperOf(a),r.a,pitchOf(r.a,r.b));from=count;
-  wheel(r.b,38,36);shaft(r.b,r.c,28);drum(r.b,r.c,.22f,.90f,46,58);
-  Coat glove=shade;glove.main=iron*.72f;glove.dark=iron*.4f;
-  fist(r.c+(r.c-r.b)*.08f,r.c-r.b,axisX+axisY*(-.4f*a),.74f,glove,false,pale);
+  pin(r.b,42,44);shaft(r.b,r.c,36);pier(r.b,r.c,.20f,.94f,52,66,6);
+  Coat glove=shade;glove.main=iron*.8f;glove.dark=iron*.4f;
+  fist(r.c+(r.c-r.b)*.09f,r.c-r.b,axisX+axisY*(-.4f*a),.9f,glove,false,pale);
   bind(id,from,Bone(upperOf(a)+1),r.b,pitchOf(r.b,r.c));
   heldRock(s,r.c,{STONE,slate,basalt,rgb(0),30,0,2});
  };
- if(s.part)return arm(s.part==2?1:-1);
+ if(s.part){Torso bent(s.id);return arm(s.part==2?1:-1);}
  for(int i=-1;i<=1;i+=2){
   Region leg(id,i<0?4:5);
   const float foot=s.q[i<0?14:15];auto [hip,knee,ankle]=legOf(s,i);
   int from=count;
-  shaft(hip,knee,31);drum(hip,knee,.08f,.66f,58,52);
+  shaft(hip,knee,44);pier(hip,knee,-.10f,.76f,84,72,6);
   bind(id,from,thighOf(i),hip,pitchOf(hip,knee));from=count;
-  wheel(knee,47,44);shaft(knee,ankle,33);drum(knee,ankle,.26f,.92f,56,72);
+  pin(knee,54,58);shaft(knee,ankle,46);pier(knee,ankle,.24f,1.0f,70,88,6);
   bind(id,from,Bone(thighOf(i)+1),knee,pitchOf(knee,ankle));from=count;
   {Sole pad(id,i,foot);pad.contact(true,deepIron);
-   // Broad round shoes, each cast like the mouth of a bell.
-   constexpr float shoe[][2]={{4,0},{6,104},{24,110},{44,98},{66,74},{90,58},{104,0}};
-   turned(pad.base+axisX*20,shoe,7,24,14,plate);
-   beam(pad.base+axisX*20+axisZ*8,pad.base+axisX*20+axisZ*22,114,114,pale,farRig?12:24);}
+   // Stepped footings, like the base of a bridge pier.
+   constexpr float toe[][2]={{4,0},{6,112},{22,116},{30,104},{44,102},{52,88},{76,84},{84,70},{100,62},{108,0}};
+   turned(pad.base+axisX*22,toe,10,24,20,plate);
+   beam(pad.base+axisX*22+axisZ*9,pad.base+axisX*22+axisZ*17,118,118,brass,farRig?12:24);}
   bind(id,from,Bone(thighOf(i)+2),ankle);
  }
+ Torso bent(id);
  int from=count;
  V body=pos(-24+lean*.8f,0,bob),hips=pos(-20+lean*.3f,0,bob*.4f);
- // Hips, then a waist of stacked rings that lets it bend.
- constexpr float seatOf[][2]={{404,0},{408,92},{426,122},{470,128},{490,108},{494,0}};
- turned(hips,seatOf,6,28,10,plate,.86f);
- beam(hips+axisZ*446-axisY*126,hips+axisZ*446+axisY*126,40,40,deepIron,14);
- for(int j=0;j<4;j++){V p=mix(hips,body,j/3.f)+axisZ*(500+j*17.f);beam(p-axisZ*7,p+axisZ*7,j%2?92:102,j%2?92:102,j%2?deepIron:pale*.8f,farRig?12:26);}
- // The boiler. Round shoulders, straight sides and a domed lid.
- constexpr float boiler[][2]={{556,0},{558,124},{576,162},{606,182},{690,198},{762,198},{800,172},{824,112},{834,0}};
- turned(body,boiler,9,40,30,plate,.76f);
+ // A girdle over the hips with a skirt of loose plates, then a stacked waist.
+ constexpr float girdle[][2]={{398,0},{402,104},{420,142},{468,148},{492,120},{498,0}};
+ turned(hips,girdle,6,28,12,plate,.84f);
+ for(int j=0;j<(farRig?8:16);j++){
+  float a=TAU*j/(farRig?8:16),sway=4*sin1(s.t*2+j);V d=axisX*(cos1(a)*122)+axisY*(sin1(a)*146),p=hips+d+axisZ*462;
+  beam(p,p+d*(.10f+.004f*sway)-axisZ*(58+10*(j%2)),15,19,j%4==0?patina*.8f:iron*.8f,6);
+ }
+ for(int j=0;j<4;j++){V p=mix(hips,body,j/3.f)+axisZ*(506+j*17.f);beam(p-axisZ*7,p+axisZ*7,j%2?104:114,j%2?104:114,j%2?deepIron:pale*.8f,farRig?12:26);}
+ // The furnace: a tall vessel, widest at the chest, stepped like masonry.
+ constexpr float vessel[][2]={{560,0},{562,128},{590,158},{640,180},{704,204},{764,204},{790,176},{818,164},{836,112},{846,0}};
+ turned(body,vessel,10,40,34,plate,.76f);
  for(int j=0;j<3;j++){
-  constexpr float at[][2]={{584,167},{676,197},{768,197}};
-  Ring r[]={{body+axisZ*(at[j][0]-7),at[j][1]*.96f,at[j][1]*.72f},{body+axisZ*(at[j][0]-6),at[j][1]+5,at[j][1]*.76f+5},{body+axisZ*(at[j][0]+6),at[j][1]+5,at[j][1]*.76f+5},{body+axisZ*(at[j][0]+7),at[j][1]*.96f,at[j][1]*.72f}};
-  Coat c=plate;c.main=pale;skin(r,4,axisY,40,6,c);
+  constexpr float at[][2]={{600,166},{690,203},{776,198}};
+  Ring r[]={{body+axisZ*(at[j][0]-7),at[j][1]*.96f,at[j][1]*.72f},{body+axisZ*(at[j][0]-6),at[j][1]+6,at[j][1]*.76f+6},{body+axisZ*(at[j][0]+6),at[j][1]+6,at[j][1]*.76f+6},{body+axisZ*(at[j][0]+7),at[j][1]*.96f,at[j][1]*.72f}};
+  Coat c=plate;c.main=j==1?brass:pale;skin(r,4,axisY,40,6,c);
  }
- // An arched window in the chest with a copper bell and a small fire.
- {V at=body+axisX*142+axisZ*672;
+ // Buttresses down the back and flanks.
+ if(!farRig)for(int j=0;j<9;j++){float a=PI*(.42f+j*.145f);V d=axisX*(cos1(a)*.76f)+axisY*sin1(a);beam(body+d*150+axisZ*580,body+d*202+axisZ*704,11,14,pale*.86f,5);beam(body+d*202+axisZ*704,body+d*176+axisZ*800,14,8,pale*.86f,5);}
+ // An arch in the chest with a copper bell and a small fire.
+ {V at=body+axisX*146+axisZ*672;
   casing(at-axisX*4,14,62,60,1,black);beam(at-axisX*18+axisZ*58,at+axisX*10+axisZ*58,62,62,black,farRig?12:24);
-  for(int a=-1;a<=1;a+=2)casing(at+axisX*8+axisY*(a*62)-axisZ*2,12,8,62,1,pale);
-  casing(at+axisX*8-axisZ*66,16,74,9,1,pale);
-  V last;for(int j=0;j<=10;j++){float u=PI*j/10;V p=at+axisX*8+axisY*(cos1(u)*62)+axisZ*(58+sin1(u)*62);if(j)beam(last,p,8,8,pale,6);last=p;}
-  float swing=sin1(s.t*2)*9;V top=at+axisX*16+axisZ*100;
+  for(int a=-1;a<=1;a+=2)casing(at+axisX*8+axisY*(a*62)-axisZ*2,12,8,62,1,brass);
+  casing(at+axisX*8-axisZ*66,16,74,9,1,brass);
+  V last;for(int j=0;j<=10;j++){float u=PI*j/10;V p=at+axisX*8+axisY*(cos1(u)*62)+axisZ*(58+sin1(u)*62);if(j)beam(last,p,8,8,brass,6);last=p;}
+  float swing=sin1(s.t*2)*6+8*gaits[id][6]*cos1(gaits[id][5]-1);V top=at+axisX*16+axisZ*100;
   constexpr float bell[][2]={{-122,30},{-118,46},{-108,44},{-86,34},{-52,28},{-30,20},{-20,0}};
-  turned(top+axisY*swing,bell,7,20,12,brass);beam(top-axisY*30-axisZ*14,top+axisY*30-axisZ*14,6,6,deepIron,6);
+  turned(top+axisY*swing,bell,7,20,12,bronze);beam(top-axisY*30-axisZ*14,top+axisY*30-axisZ*14,6,6,deepIron,6);
   oval(top+axisY*(swing*1.8f)-axisZ*126,{10,10,11},pale,8);
-  int first=count;beam(at+axisX*6-axisZ*56,at+axisX*13-axisZ*56,40,40,flame*.55f,14);shine(first);
+  int first=count;beam(at+axisX*6-axisZ*56,at+axisX*13-axisZ*56,40,40,flame*.5f,14);shine(first);
  }
- // One short stack behind the left shoulder. Seedlings have taken the other.
- {V p=body-axisX*92+axisY*84+axisZ*800;beam(p,p+axisZ*104,24,22,deepIron,12);beam(p+axisZ*92,p+axisZ*112,31,31,pale,14);beam(p+axisZ*30,p+axisZ*40,29,29,copper,14);}
- if(!farRig)for(int j=0;j<6;j++){
-  float f=rand1(j+id+811);V p=body-axisX*(30+f*84)-axisY*(56+j*17.f)+axisZ*(800-j*5.f);
-  beam(p,p+axisZ*(24+18*f),3.2f,1.8f,rgb(0x5a3b26),5);
-  stone(p+axisZ*(40+22*f),18+7*f,18+7*f,16+7*f,mix(rgb(0xc2401f),rgb(0xeaa62c),rand1(j+77)),6);
+ // Seedlings blew into the seams long ago. They are a grove now.
+ if(!farRig)for(int j=0;j<14;j++){
+  float f=rand1(j+id+811),a=PI*(.62f+.76f*f);V p=body+axisX*(cos1(a)*(96+30*rand1(j+9)))+axisY*(sin1(a)*(120+40*rand1(j+19)))+axisZ*(816-12*rand1(j+5));
+  float h=22+16*rand1(j+31);beam(p,p+axisZ*h,2.4f,1.2f,rgb(0x5a3b26),4);
+  stone(p+axisZ*(h*1.35f),h*.55f,h*.55f,h*.62f,mix(rgb(0xc2401f),rgb(0xeaa62c),rand1(j+77)),5);
  }
  bind(id,from,TRUNK,pos(lean,0,bob));
  arms(s,arm);
  Region face(id,1);
  from=count;
  V head=s.head;
- for(int j=0;j<3;j++){V p=mix(body+axisZ*826,head-axisZ*62,j/2.f);beam(p-axisZ*8,p+axisZ*8,j%2?48:56,j%2?48:56,j%2?pale:deepIron,16);}
+ for(int j=0;j<3;j++){V p=mix(body+axisZ*838,head-axisZ*56,j/2.f);beam(p-axisZ*8,p+axisZ*8,j%2?54:64,j%2?54:64,j%2?pale:deepIron,16);}
  {Nod tilt(id,s.t);
- // The head is a bell too: a rolled rim, a waist and a round crown.
- constexpr float helm[][2]={{-66,0},{-64,86},{-56,96},{-44,92},{-26,82},{10,77},{58,74},{98,62},{124,38},{136,0}};
- turned(head,helm,10,32,22,plate);
- beam(head-axisZ*60,head-axisZ*50,99,99,pale,farRig?14:28);beam(head+axisZ*62,head+axisZ*70,76,75,pale,farRig?14:28);
- // Two lamps look out of one dark slot. The lids close for a blink.
+ // An open belfry: eight posts between two rings, light inside, and a green
+ // roof. The two arches in front are the eyes, and shutters close for a blink.
  float lid=blink(s);
- casing(head+axisX*64+axisZ*20,16,58,25,1,black);
+ beam(head-axisZ*64,head-axisZ*44,86,90,iron,farRig?8:16);beam(head-axisZ*44,head-axisZ*38,95,95,brass,farRig?8:16);
+ beam(head-axisZ*40,head+axisZ*42,50,50,black,12);
+ for(int j=0;j<8;j++){float a=TAU*(j+.5f)/8;V d=axisX*(cos1(a)*76)+axisY*(sin1(a)*76);if(j!=0&&j!=7)beam(head+d-axisZ*40,head+d+axisZ*44,14,11,iron,6);}
+ beam(head+axisX*78-axisZ*40,head+axisX*78+axisZ*44,12,8,iron,6);
+ for(int j=2;j<6;j++){float a=TAU*j/8;int first=count;V p=head+axisX*(cos1(a)*56)+axisY*(sin1(a)*56);casing(p-axisZ*4,5,16,26,1,flame*.34f);shine(first);}
  for(int a=-1;a<=1;a+=2){
-  V e=head+axisX*76+axisY*(a*27)+axisZ*20;
-  beam(e-axisX*2,e+axisX*8,21,21,deepIron*.8f,farRig?10:18);
-  jewel(e+axisX*8,{7,15,1.5f+13.5f*lid},flame,12);jewel(e+axisX*13,{4,7,1+6*lid},mix(flame,V{255,255,245},.75f),10);
+  V e=head+axisX*49+axisY*(a*28)-axisZ*2;
+  jewel(e,{5,17,3+22*lid},flame*.8f,10);jewel(e+axisX*4-axisZ*5,{3,8,2+9*lid},mix(flame,V{255,250,232},.7f),8);
+  beam(e+axisX*10-axisY*20+axisZ*26,e+axisX*10+axisY*20+axisZ*26,6,6,iron,6);
  }
- casing(head+axisX*72+axisZ*49,18,62,5,1,pale);
- for(int a=-1;a<=1;a+=2){V e=head+axisY*(a*76)+axisZ*18;beam(e,e+axisY*(a*13),24,22,deepIron,14);beam(e+axisY*(a*12),e+axisY*(a*17),13,12,copper,12);}
+ constexpr float roof[][2]={{40,0},{42,98},{50,106},{58,100},{72,78},{92,62},{116,46},{136,24},{146,0}};
+ turned(head,roof,9,30,20,green);beam(head+axisZ*45,head+axisZ*53,108,108,brass,farRig?12:26);
  }
  bind(id,from,SKULL,s.head,inspect[id]*.87f);
 }
@@ -538,32 +565,58 @@ void vane(V p,int id,bool alive){
  }
  endGem[id]=count;
 }
-// A crown of forged tines that lean inward around a floating ruby.
-void crown(V p,int id,bool alive){
- gem[id]=count;V gold=rgb(0xd79b3c);
- V iron=rgb(0x2c2622);
- beam(p-axisZ*72,p-axisZ*46,70,64,iron,16);beam(p-axisZ*48,p-axisZ*41,67,68,gold,16);
- for(int i=0;i<11;i++){
-  float a=i*TAU/11;V out=axisX*cos1(a)+axisY*sin1(a);
-  float ht=i%2?58+20*rand1(i+5):88+30*rand1(i+5);
-  V foot=p+out*61-axisZ*50,knee=p+out*88+axisZ*(ht*.16f),neck=p+out*82+axisZ*(ht*.55f),tip=p+out*64+axisZ*ht;
+// What carries the ruby grew there. Stone teeth on Cairn, horn on Vesper and
+// masts on Beacon, uneven and worn, around a crystal that hangs between them.
+void crown(V p,int id,bool alive,const Stance &s){
+ gem[id]=count;const int kind=int(s.q[5])&3;
+ const V tone=kind==0?rgb(0x5d5852):kind==1?rgb(0x6d6455):rgb(0x3c4850);
+ Coat c={kind?PLATE:STONE,tone,tone*.35f,rgb(0xe6eef7),kind?0.f:7.f,kind?0.f:.8f,90};
+ const int teeth=kind==2?8:7;
+ for(int i=0;i<teeth;i++){
+  float a=(i+.5f)*TAU/teeth,f=rand1(i*3+kind*17+5);V out=axisX*cos1(a)+axisY*sin1(a);
+  // Lower in front, so the light comes out.
+  float ht=(i==0||i==teeth-1?26:54+52*f)*(kind==1?.8f:1);
+  V foot=p+out*62-axisZ*66,tip=p+out*(kind==2?74:92-22*f)+axisZ*ht;
   if(!i)seat(id,0,tip);
-  beam(foot,knee,8.5f,6.4f,iron,6);beam(knee,neck,6.4f,4.2f,mix(iron,gold,.35f),6);beam(neck,tip,4.2f,.3f,gold,5);
+  if(kind==2){beam(foot,tip,9,4,tone,6);if(!farRig)beam(mix(foot,tip,.6f)-axisY*9,mix(foot,tip,.6f)+axisY*9,2,2,tone*1.4f,4);}
+  else {c.salt=90+i;horn(foot,tip,out*(kind?26:12),kind?13+4*f:20+9*f,.8f,farRig?5:8,c);}
  }
  if(alive){
   // It hangs high enough to clear the shoulders from most sides.
-  p=p+axisZ*62;V a=p+axisZ*58,b=p-axisZ*51;
+  p=p+axisZ*62;V a=p+axisZ*60,b=p-axisZ*56;
   int from=count;
-  for(int i=0;i<8;i++){
-   float u=i*TAU/8,v=(i+1)*TAU/8;
-   V l=p+axisX*(cos1(u)*34)+axisY*(sin1(u)*34)+axisZ*8;
-   V r=p+axisX*(cos1(v)*34)+axisY*(sin1(v)*34)+axisZ*8;
-   face(l,r,b,i%2?0xff1e2ce0:0xff3448ff);face(l,r,a,i%3?0xff4a6cff:0xffb8d8ff);
-   face(l,r,mix(l,r,.5f)+axisZ*5,0xffdeffff);
+  for(int i=0;i<7;i++){
+   float u=i*TAU/7,v=(i+1)*TAU/7,r=30+5*rand1(i+3),t=30+5*rand1((i+1)%7+3);
+   V l=p+axisX*(cos1(u)*r)+axisY*(sin1(u)*r)+axisZ*14,h=p+axisX*(cos1(v)*t)+axisY*(sin1(v)*t)+axisZ*14,d=l-axisZ*30,e=h-axisZ*30;
+   U side=i%2?0xff1a28c4:0xff2b3ee6;
+   face(d,e,b,i%2?0xff141f9c:0xff1e2ec8);face(d,l,e,side);face(e,l,h,side);
+   face(l,h,a,i%3?0xff4a62f4:0xff9cb8ff);
   }
   shine(from);
  }
  endGem[id]=count;
+}
+// Footholds up the back of the leg and the spine. Each guardian offers its
+// own: worn ledges, folds of hide, a gantry or rungs of iron.
+void path(const Stance &s){
+ const int id=s.id,kind=int(s.q[5])&3,trail=count;
+ const V tone=kind==0?rgb(0x8d877c):kind==1?rgb(0x3a3d3d):kind==2?rgb(0xa55e34):rgb(0xa8823f);
+ for(int j=0;j<24;j++){
+  if(farRig&&j%2)continue;
+  const float *r=ridges[id][j],*l=ridges[id][j+1],*c=crosses[id][j];
+  const V a=pos(r[0],r[1],r[2]),b=pos(l[0],l[1],l[2]),B=axisX*c[0]+axisY*c[1]+axisZ*c[2];
+  const float d=root(range2((a+b)*.5f))/k;
+  const int n=farRig?1:kind<2?2:d<420?5:d<900?3:2;
+  const int from=count;
+  for(int i=0;i<n;i++){
+   float f=float(i)/n,w=mix(r[3],l[3],f)*.5f;V p=mix(a,b,f);U h=seed(j,i*7+kind);
+   // Footholds stay close to the skin, or the climber passes through each one.
+   if(kind<2)stone(p+axisX*(ledge(kind)-6)-axisZ*3+B*(w*.3f*(rand1(h)-.5f)),16,w*(.85f+.3f*rand1(h+1)),2.8f,tone*(.85f+.2f*rand1(h+2)),6);
+   else beam(p-B*w+axisX*3-axisZ*1.1f,p+B*w+axisX*3-axisZ*1.1f,1.1f,1.1f,tone,5);
+  }
+  if(kind>1&&!farRig)for(int e=-1;e<=1;e+=2)beam(a+B*(r[3]*.5f*e)+axisX*4,b+B*(l[3]*.5f*e)+axisX*4,1.7f,1.7f,tone*.7f,4);
+  bind(id,from,j<9?SHIN_L:j<16?THIGH_L:TRUNK,(a+b)*.5f);
+ }
 }
 
 // The whole guardian as solid shapes: bones from point to point with a radius
@@ -576,15 +629,16 @@ API(titanBones) float* titanBones(int id){
  LocalRig rig;const float size=k;k=q[3];
  space(modelTile,q[4],k,0);
  const V foot=origin;const float bob=q[10],lean=q[11];const int kind=int(q[5])&3;
- const Stance s={q,id,q[6],q[9],bob,lean,0,true,pos(lean,0,775+bob),pos(lean+(kind?79:23),0,(kind==2?864:853)+bob)};
+ const Stance s={q,id,q[6],q[9],bob,lean,0,true,{},{}};
  const Build &o=builds[kind];
  auto add=[&](V a,V b,float r,float t,int part){
   a=a-foot;b=b-foot;
   const float row[9]={a.x,a.y,a.z,b.x,b.y,b.z,r*k,t*k,float(part)};
   memcpy(bone+1+9*n++,row,sizeof row);
  };
+ {Torso bent(id);const V neck=pos(lean,0,775+bob),head=pos(lean+o.headX,0,o.headZ+bob);
  add(pos(o.chestX,0,o.seatZ+bob*.4f),pos(o.chestX+lean*.8f,0,o.chestZ+bob),o.waist,o.chest,0);
- add(s.neck,s.head,o.skull,o.skull,1);
+ add(neck,head,o.skull,o.skull,1);}
  for(int i=-1;i<=1;i+=2){
   const int leg=i<0?4:5,arm=i>0?2:3;
   Reach r=legOf(s,i);const float *f=feet[id]+(i<0?0:2),up=q[i<0?14:15];
@@ -592,13 +646,8 @@ API(titanBones) float* titanBones(int id){
   add(pos(f[0]-60,f[1],up+46),pos(f[0]+128,f[1],up+42),76,68,leg);
   // A palm held open for a rider is a place to stand.
   if(i<0&&palms[id][3]>0||lost(id,arm))continue;
-  r=armOf(s,i);
+  Torso bent(id);r=armOf(s,i);
   add(r.a,r.b,o.arm.root,o.arm.joint,arm);add(r.b,r.c+(r.c-r.b)*.3f,o.arm.lower,o.arm.end,arm);
- }
- // The tail, as far as it lies behind the legs. Its top stays the way up.
- for(int j=0;j<12;j+=2){
-  const float *u=ridges[id][j],*v=ridges[id][j+2];const float sit=kind==3?.47f:1;
-  add(pos(u[0],u[1],u[2]-u[3]*sit),pos(v[0],v[1],v[2]-v[3]*sit),u[3]*(kind==3?.45f:.95f),v[3]*(kind==3?.45f:.95f),0);
  }
  k=size;bone[0]=n;return bone;
 }

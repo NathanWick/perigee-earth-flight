@@ -1442,18 +1442,23 @@ const alpine=(()=>{
   let grown=null
   try{grown=globalThis.treeline?.attach(gl,m,attach,mobile||earthBoot.state.level===2,blastShader)||null}
   catch(error){console.warn('Tree models',error)}
+  // The resolution follows the load in steps, and a turn towards thicker woods
+  // can bring one. The size of a tree follows it slowly, so its detail never
+  // jumps along.
+  let rows=0
+  const steady=h=>rows=rows?rows+(h-rows)*.05:h
   // The wind that every tree feels. Rain and storms bring more of it.
   function treeScene(p,x,y,w,h){
    const u=cityFrameNow||cityScene(p,x,y,w,h),storm=config[134]?.5+.25*(config[244]||1):0
-   return {...u,shocks:0,shock,pixels:(overhead.active?overhead.height:h)/p.fov,level:earthBoot.state.level,reach:m.standReach(),
+   return {...u,shocks:0,shock,pixels:steady(overhead.active?overhead.height:h)/p.fov,level:earthBoot.state.level,reach:m.standReach(),
     wind:[.83,.56,Math.min(1.8,.32+.75*p.weather[1]+storm),p.time%3600]}
   }
   // The outline of a standing tree comes from its own model.
   function outlineTree(x,y,w,h){
    const at=grownNow&&m.standTarget();if(!at)return false
-   const [tx,ty]=new Float32Array(m.memory.buffer,at,2)
+   const [tx,ty,what]=new Float32Array(m.memory.buffer,at,3)
    const a=overhead.active?overhead.width:w,b=overhead.active?overhead.height:h
-   const drawn=grown.outline(grownNow,tx,ty,a,b,Math.min(2,Math.max(.8,b/innerHeight)))
+   const drawn=grown.outline(grownNow,tx,ty,a,b,Math.min(2,Math.max(.8,b/innerHeight)),what===2)
    if(drawn){gl.useProgram(program);gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,immediate)}
    return drawn
   }
@@ -2159,7 +2164,7 @@ const alpine=(()=>{
       const yaw=actors[j+4],k=actors[j+3],feet=n=>[footing[i*4+n],footing[i*4+n+1]]
       const put=(n,a,l,z,w)=>shades.set([titan[b]+k*(Math.cos(yaw)*a-Math.sin(yaw)*l),titan[b+1]+k*(Math.sin(yaw)*a+Math.cos(yaw)*l),titan[b+2]+k*z,w],shaded*16+n*4)
       const [ra,rl]=feet(0),[la,ll]=feet(2)
-      put(0,-50,0,900,k);put(1,ra,rl,60,k);put(2,la,ll,60,k);put(3,-1100,0,80,k)
+      put(0,0,0,900,k);put(1,ra,rl,60,k);put(2,la,ll,60,k)
       shaded++
      }
     }
@@ -2226,7 +2231,7 @@ const alpine=(()=>{
    }
    grownNow=null
    if(grown&&!p.diveView&&!globalThis.groundId&&(p.body||0)===(globalThis.groundId||0)&&!m.interiorPass?.()){
-    if(grown.tend(x,y,m.standReach(),!grown.stats.squares)&&page)page.valid=false
+    if(grown.tend(x,y,m.standReach(),!grown.stats.squares,p.h)&&page)page.valid=false
     grownNow=treeScene(p,x,y,w,h);gl.useProgram(program);gl.bindVertexArray(vao);gl.viewport(0,0,w,h)
    }
    markSoil=!!soil
@@ -3243,6 +3248,7 @@ const alpine=(()=>{
       t=k
      }
      if(pose.rover&&s.third&&!s.rover.sub&&typeof buggy!=='undefined')t=buggy.sight(x,y,config[21]+p.h,off,t)
+     else if(s.third&&!pose.rover&&!s.rover&&typeof things!=='undefined')t=things.outlook([x,y,config[21]+p.h],off,t)
      if(t>.24){
       const [dx,dy,dz]=p.shoulder=mul(off,t)
       renderX=x+dx;renderY=y+dy
@@ -3597,6 +3603,7 @@ const alpine=(()=>{
   ground:(x,y)=>m.elevation(x,y),sighting:()=>[config[148],config[149],config[156],config[157],config[158]],
   // Leave prints where the player and nearby friends have just stepped.
   footprints(q,dt){
+   if(m&&q.walk&&!q.body&&!globalThis.groundId)globalThis.tracks?.step(m,...local(q),dt,'0/'+(room||globalThis.worldVault?.current?.id||''),s.rain||0)
    globalThis.bootDust?.wear((globalThis.groundId||0)+'/'+(q.body||0),dt,!!q.swim||!q.body&&s.rain>.3,!!q.body,kind(q.body||0))
    if(!m||typeof footprints==='undefined'||!q.walk||q.body!==(globalThis.groundId||0)||q.jump>4)return
    const [x,y]=local(q),list=[]
