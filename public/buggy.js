@@ -1028,10 +1028,10 @@ const buggy=(()=>{
   return hit
  }
  // The bending strength of green wood and its roots grows with the cube of
- // the trunk. Returns the force to start it over at bumper height, in N, and
+ // the trunk at hip height. Returns the force to start it over there, in N, and
  // the work until it is down, in J.
  function trunkHold(r,fells=1){
-  const moment=1.9e6*(2*r)**3/fells
+  const moment=2.9e6*(2*r)**3/fells
   return {force:moment/.75,work:.7*moment}
  }
  // Meet something that does not move. Bodywork folds while it slows the

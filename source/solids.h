@@ -84,7 +84,8 @@ template<class F> bool trunks(double x,double y,float w,F see){
   const float d2=sq(x-t.x)+sq(y-t.y);
   if(d2>=sq(.065f*t.h+w)||grove::gone(t.x,t.y)||woodland::blocked(t))return false;
   const float z=terrainZ(t.x,t.y);
-  return see(post(t.x,t.y,z,t.h,woodland::bole(t,id,z)));
+  const auto g=woodland::bole(t,id,z);
+  return see(post(t.x+g.x,t.y+g.y,z,t.h,g.r));
  };
  if(ab(x)<95&&ab(y)<95){
   int id=0;

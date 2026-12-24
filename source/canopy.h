@@ -42,6 +42,15 @@ int treeKind(float x,float y,float ht,U id,float soil){
  }
  return 0;
 }
+// The centre and radius of a standing trunk at one height above its soil: the
+// cone that stand::draw and public/trees.js show, with its lean and root flare.
+struct Girdle {float x,y,r;};
+Girdle trunkAt(float tx,float ty,float ht,U id,int kind,float h){
+ const auto t=stand::trunk(kind);
+ const float f=sat((h+.08f*ht)/((t.top+.08f)*ht)),a=stand::turn(id),lean=t.lean*ht*f;
+ const float wood=ht*grove::girth(tx,ty,ht),foot=wood*t.low,collar=foot*1.48f;
+ return {cos1(a)*lean,sin1(a)*lean,mix(foot,wood*t.high,f)*(1+.3f*sq(sat(1-h/collar)))};
+}
 U treeBark(int kind){
  if(kind==10||kind==11)return 0xcac6aa;
  return kind==0?0x70432a:kind==-1?0x755137:0x693c25;

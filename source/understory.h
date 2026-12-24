@@ -591,10 +591,9 @@ void floor(){
 // The arc tool sweeps across real tree and understory sites, including
 // sites between two rendered frames. Never search the whole forest.
 namespace woodland {
-// How thick a trunk is where somebody meets it.
-float bole(Fir p,U id,float z){
- return p.h*(treeKind(p.x,p.y,p.h,id,z)?.035f:.02227f)*grove::girth(p.x,p.y,p.h);
-}
+// Where a trunk is, from its root, and how thick, at the height of whoever
+// meets it. The bark that is drawn and chopped, with its lean and root flare.
+Girdle bole(Fir p,U id,float z){return trunkAt(p.x,p.y,p.h,id,treeKind(p.x,p.y,p.h,id,z),mn(.9f,p.h*.4f));}
 float beamSites[1+768*8];
 // Rendering, harvesting and rigid bodies share the same site addresses.
 // Physics needs stable ground heights even outside the camera mesh.
@@ -613,7 +612,7 @@ float* sites(float x,float y,int festive,int range,bool physical){
   auto bio=habitat(p.x,p.y);
   if(p.h>4&&bio.kind==1&&bio.w>rand1(id+72))return;
   float z=ground(p.x,p.y),radius=mx(.11f,mn(.48f,p.h*.025f));
-  if(physical)radius=bole(p,id,z);
+  if(physical)radius=bole(p,id,z).r;
   add(0,i,j,p.x,p.y,z,p.h,radius);
  };
  for(auto &t:perches)if(t.p.h&&ab(T-t.time)<1)tree(t.p,t.id);

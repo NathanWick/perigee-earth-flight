@@ -11,11 +11,13 @@ const settle=()=>{for(let i=0;i<20;i++)frame(.05);draw()}
 const close=(a,b,e,note)=>assert(Math.abs(a-b)<e,note+' '+a+' '+b)
 function approach(f=.61){
  const p=row(),x=p[0]+f*(p[3]-p[0]),y=p[1]+f*(p[4]-p[1]),len=Math.hypot(p[3]-p[0],p[4]-p[1])
- const u=(p[4]-p[1])/len,v=-(p[3]-p[0])/len
+ let u=(p[4]-p[1])/len,v=-(p[3]-p[0])/len
+ // From the other side when a village roof is over this one.
+ if(wasm.elevation(x+1.9*u,y+1.9*v)>wasm.terrainLevel(x,y)+1){u=-u;v=-v}
  game.at(x+1.9*u,y+1.9*v);game.s.yaw=Math.atan2(-u,-v);game.s.tilt=.54;frame(.02);draw()
 }
 game.at(-10,5.8)
-for(let i=0;i<5;i++){assert(cut());frame(.25);frame(.32)}
+for(let i=game.kit.target.need;i--;){assert(cut());frame(.25);frame(.32)}
 assert(!game.kit.beamKey('KeyF'),'a falling tree is not in anybody’s hands yet')
 frame(2);draw()
 const felled=row(),span=length(felled),stump=wasm.cutHeight(-10,8)
