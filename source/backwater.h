@@ -80,13 +80,10 @@ Task<int> fill(int start,Side to,Side from=Channel){
  co_return n;
 }
 Task<Cut> measure(int size,Cut cut,int label);
-short mark[capacity];
-// The water above and below one wall. Without a wall to go by, take the last.
-// With a `label`, only the wall of that name in `mark` counts: rocks in the
-// bed have shores of their own.
-Task<Cut> split(int size,int &wall,int label=0){
+Task<Cut> partition(int size){
  for(int q=0;q<size;q++)gap[queue[q]]=-1;
  Cut cut;
+ int wall=-1;
  co_await eachCell(size,[&](int i){
   auto &s=state[i];
   s.side=Land;s.pool=0;s.feeder=s.arrival=-1;
@@ -129,8 +126,8 @@ Task<Cut> split(int size,int &wall,int label=0){
  if(float u,v;cut.high>=0&&reach::flatAxis(px(wall),py(wall),u,v)){
   struct Stretch{int start,touch;float along;bool ends;};
   Stretch part[16];int parts=0,most=0;
-  auto touches=[&](int i){
-   for(int k=0;k<4;k++){int a=neighbour(i,k);if(a>=0&&state[a].side==Inlet&&!open(a)&&(!label||mark[a]==label))return true;}
+  auto touches=[](int i){
+   for(int k=0;k<4;k++){int a=neighbour(i,k);if(a>=0&&state[a].side==Inlet&&!open(a))return true;}
    return false;
   };
   for(int q=0;q<size*64&&parts<16;q++){
@@ -198,39 +195,9 @@ Task<Cut> split(int size,int &wall,int label=0){
   Cut bypass;bypass.island=true;co_return bypass;
  }
  co_await fill(cut.low,Outlet);
- co_return co_await measure(size,cut,label);
+ co_return co_await measure(size,cut,0);
 }
-Task<int> barrier(int size,int &wall,int &count);
-// Is this the only solid ground in the river?
-Task<bool> alone(int size,int wall){
- int solid=0,n=1;
- co_await eachCell(size,[&](int i){mark[i]=0;if(state[i].side!=Land&&!open(i))solid++;});
- path[0]=wall;mark[wall]=1;
- for(int a=0;a<n;a++)for(int k=0;k<4;k++){
-  int b=neighbour(path[a],k);
-  if(b<0||mark[b]||state[b].side==Land||open(b))continue;
-  mark[b]=1;path[n++]=b;
- }
- co_return n==solid;
-}
-// A rock in the bed parts nothing, and its shores are not those of the dam.
-// Taken for the dam, it let the whole river back in. So once there is more
-// than one, find the wall that does part the river.
-Task<Cut> partition(int size){
- int wall=-1;
- auto cut=co_await split(size,wall);
- if(wall<0||co_await alone(size,wall))co_return cut;
- co_await breath();
- int other=-1,count=0,label=co_await barrier(size,other,count);
- co_await breath();
- // Several dams that `chain` could not put in order keep the single cut.
- if(label&&(count==1||cut.high<0)){
-  auto held=co_await split(size,other,label);
-  if(held.high>=0)co_return held;
-  co_await breath();
- }
- wall=-1;co_return co_await split(size,wall);
-}
+short mark[capacity];
 // Where the pool meets its wall, and how far each cell lies from there. With
 // several dams, `label` names the wall in `mark`.
 Task<Cut> measure(int size,Cut cut,int label){

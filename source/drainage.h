@@ -866,22 +866,6 @@ Sample overSolid(float x,float y,float rock,float rise,float channel){
  }
  return {channel+rise,rise};
 }
-// How far the loss of a river's supply has lowered the solver's own cell.
-float sunk(int x,int y){
- const int i=index(x,y);if(i<0)return 0;
- auto &n=cells[i];
- // A real upstream pool sets its own stage. Merely changing the bed
- // downstream must not restore the channel's original supply.
- if(n.head>n.z+.01f&&(river::state[i].pool||n.depth<=.001f))return 0;
- float blend=0,edge=0;
- const float loss=reach::at(x,y,blend,edge);
- if(loss<=0||blend<=0||land(x,y)<.12f)return 0;
- const auto a=point(x,y);
- const float drop=mn(basinDepth(x,y,edge,false),loss*4.25f);
- // Blocks are no part of the terrain: they stand in the solver's column.
- const float rise=lookup(x,y)?n.level-n.z:sculpt::offset(x,y)+a.lift;
- return mn(a.depth,mx(0,drop+rise)*blend);
-}
 // A mesh vertex may retain static bathymetry until its terrain revision
 // changes. Never retain the moving free surface or the local solver state.
 Sample baseline(float x,float y,Bed *bed=nullptr){
@@ -954,25 +938,23 @@ Sample baseline(float x,float y,Bed *bed=nullptr){
   }
  }
  if(!reach::near(x,y))return a;
- if(a.depth>=0&&index(fl(x),fl(y))>=0){
-  // The solver knows its water at the metre points, so take the loss there
-  // too. Taken between them, it left a film of water all over a dry bed.
-  const int i=fl(x),j=fl(y);
-  const float extra=x==i&&y==j?sunk(i,j):
-   mix(mix(sunk(i,j),sunk(i+1,j),x-i),mix(sunk(i,j+1),sunk(i+1,j+1),x-i),y-j);
-  const float left=a.depth-extra;
-  return {left<.0005f?0:left,a.lift-extra};
- }
  float blend=0,edge=0;
  float loss=reach::at(x,y,blend,edge);
  if(loss<=0||blend<=0||land(x,y)<.12f)return a;
+ int i=index(fl(x),fl(y));
+ if(i>=0){
+  auto &n=cells[i];
+  // A real upstream pool sets its own stage. Merely changing the bed
+  // downstream must not restore the channel's original supply.
+  if((n.head>n.z+.01f&&(river::state[i].pool||n.depth<=.001f))||lookup(fl(x),fl(y)))return a;
+ }
  // Remove water from the surface down. Higher banks emerge first.
  // Fade out the local spill detail before its solver boundary.
  float depth=basinDepth(x,y,edge,false);
  float drop=mn(depth,loss*4.25f);
- // lift is relative to *edited* terrain. Compare levels in the same
- // datum before lowering the surface, then stop at the actual bed.
  if(a.depth>=0){
+  // lift is relative to *edited* terrain. Compare levels in the same
+  // datum before lowering the surface, then stop at the actual bed.
   float extra=mn(a.depth,mx(0,drop+sculpt::offset(x,y)+a.lift)*blend);
   return {mx(0,a.depth-extra),a.lift-extra};
  }
