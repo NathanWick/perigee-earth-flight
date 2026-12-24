@@ -137,6 +137,7 @@ globalThis.motorcar=(()=>{
        pot=mix(pot,vec3(.72),smoothstep(.98,1.03,r)*(1.-smoothstep(1.12,1.18,r)));
       }
       pot=mix(pot,vec3(.98,.99,1.),inkLine(box+.015,.004,px)*step(0.,-u.y));
+      own+=vec3(1.,.95,.82)*lens*info.y*(.12+1.2*night); // lit while it drives
       col=mix(col,pot,lens);shine=mix(shine,vec3(.06,1.,1.),lens);seam*=1.-lens;
      }
      seam=max(seam,.8*inkLine(box-.002,.003,px));
@@ -168,6 +169,7 @@ globalThis.motorcar=(()=>{
       red=mix(red,vec3(.86,.12,.10),bar);
       // The reversing lamp is clear.
       if(strip>0.)red=mix(red,vec3(.74,.72,.70),inside(slot(u-vec2(W*(tall?.86:.56),tall?-.10:-.028),vec2(tall?.05:.06,.017),.01),px));
+      own+=vec3(.95,.05,.03)*lens*max(info.y*.4*night,info.z*.8); // brighter when it brakes
       col=mix(col,red,lens);shine=mix(shine,vec3(.06,1.,1.),lens);seam*=1.-lens;
      }
      seam=max(seam,.8*inkLine(box-.002,.003,px));
