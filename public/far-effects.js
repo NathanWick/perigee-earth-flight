@@ -35,9 +35,10 @@ globalThis.farEffects=(()=>{
   return out
  }
  // Fires melt together with distance, so a forest glows the same from space
- // whether it holds ten flames or a thousand.
+ // whether it holds ten flames or a thousand. The patches only ever double, so
+ // they don't regroup with every metre climbed.
  function flames(p,grain=1){
-  const night=ramp(.12,-.1,p.sun?.[2]??.5),cell=Math.max(60,5*grain),near=new Map()
+  const night=ramp(.12,-.1,p.sun?.[2]??.5),cell=60*2**Math.max(0,Math.ceil(Math.log2(grain/12))),near=new Map()
   for(const [x,y,z,r,force] of globalThis.wildfire?.spots?.()||[]){
    const key=Math.floor(x/cell)+'/'+Math.floor(y/cell),q=near.get(key)||near.set(key,[0,0,0,0,0]).get(key)
    q[0]+=x*force;q[1]+=y*force;q[2]+=z*force;q[3]+=force;q[4]+=r*r

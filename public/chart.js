@@ -1219,10 +1219,10 @@ float mountains(vec2 p,float base){
     return
    }
    $('geoLoc').textContent=name+' · '+coordinates({lat:HOME_LAT+ty/R,lon:HOME_LON+tx/lonUnit})
-   if(target.length>3)$('geoLoc').textContent+=' · Inside Quartz caves · T for torch · Space rise / X dive'
-   if(name.endsWith(' approach'))$('geoLoc').textContent+=' · Ship at 10.9 km · X to descend'
+   if(target.length>3)$('geoLoc').textContent+=' · Inside Quartz caves · T for torch · Space rise / C dive'
+   if(name.endsWith(' approach'))$('geoLoc').textContent+=' · Ship at 10.9 km · C to descend'
    if(name==='Lagoon shore')$('geoLoc').textContent+=' · G to lower ground · Cut a path to the water'
-   if(name==='Gila overlook')$('geoLoc').textContent+=' · Ship at 18 km · Hold on · X to descend'
+   if(name==='Gila overlook')$('geoLoc').textContent+=' · Ship at 18 km · Hold on · C to descend'
    if(name==='Thin roof')$('geoLoc').textContent+=' · Quartz fault · Use 7 and dig straight down'
    if(name==='Lava tubes'||name==='Quartz caves')$('geoLoc').textContent+=' · Walk north 8 m · T to light your torch'
    $('geoGo').textContent=name==='Map point'?'Fly to pin':'Travel to '+name
@@ -1421,7 +1421,7 @@ float mountains(vec2 p,float base){
     setGeo(q,lat,lon,0,alt)
     Object.assign(q,{hold:true,vel:[0,0,0],v:0,pitch:1.073,time:s.time,climate:s.climate,cover:s.cover,rain:s.rain,charge:s.charge,visited:true})
     pendingFlight=null;openPanel('');s=q;keys={};drag=null;firstPerson=false;joyX=joyY=0
-    displays();notify(name==='Map point'?'Ocean pin · Ship holding at 85 m':name+' · Holding at '+alt/1000+' km · X to descend')
+    displays();notify(name==='Map point'?'Ocean pin · Ship holding at 85 m':name+' · Holding at '+alt/1000+' km · C to descend')
     return
    }
    const q=home()

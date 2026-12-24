@@ -47,7 +47,7 @@ function walkInput(){
  const k=keys
  return {handbrake:!!(s.rover&&(k.Space||k.upWing)),forward:(k.KeyW?1:0)-(k.KeyS?1:0)-joyY,side:(k.KeyD?1:0)-(k.KeyA?1:0)+joyX,
  look:(k.ArrowRight?1:0)-(k.ArrowLeft?1:0),vertical:(k.ArrowDown?1:0)-(k.ArrowUp?1:0),
- lift:s.wings||s.swim||s.rover?.sub?Number(!!(k.Space||k.upWing))-Number(!!(k.KeyX||k.ControlLeft||k.ControlRight||k.downWing)):0,
+ lift:s.wings||s.swim||s.rover?.sub?Number(!!(k.Space||k.upWing))-Number(!!(k.KeyC||k.KeyX||k.downWing)):0,
  boost:k.ShiftLeft||k.ShiftRight||k.dash,quick:!!(k.quick&&(k.ShiftLeft||k.ShiftRight))}
 }
 function wings(){
@@ -69,7 +69,7 @@ function wings(){
   s.wings=true;s.gliding=s.landLatch=false;s.falling=false;s.skid=s.dashTime=0
   s.jv=s.jump<.5?13:Math.max(0,s.jv)
   s.east=Math.max(-12,Math.min(12,s.east));s.north=Math.max(-12,Math.min(12,s.north))
-  notify(pad.using?pad.legend('Personal flight · A up · B down · L3 boost'):mobileDisplay?'Hold Up or Down · Double tap Up to land':'Personal flight · Space up · X down · Shift boost · 0 land')
+  notify(pad.using?pad.legend('Personal flight · A up · B down · L3 boost'):mobileDisplay?'Hold Up or Down · Double tap Up to land':'Personal flight · Space up · C down · Shift boost · 0 land')
  }
  displays()
 }
@@ -674,14 +674,14 @@ function expeditionHUD(){
  }else if(s.skydive){
   $('jump').textContent=s.skydive.opened?'Glide':'Open chute';$('wingDown').hidden=true
  }else if(s.swim){
-  $('summit').textContent=(s.dive>0?s.dive.toFixed(1)+' m deep':'Surface')+'  ·  '+(pad.using?pad.legend('A rise · B dive'):mobileDisplay?'Up · Down':'Space rise · X dive')
-  $('wingDown').hidden=false;$('wingDown').textContent='Down';$('jump').textContent='Up';$('jumpTip').textContent='Rise · X dive'
+  $('summit').textContent=(s.dive>0?s.dive.toFixed(1)+' m deep':'Surface')+'  ·  '+(pad.using?pad.legend('A rise · B dive'):mobileDisplay?'Up · Down':'Space rise · C dive')
+  $('wingDown').hidden=false;$('wingDown').textContent='Down';$('jump').textContent='Up';$('jumpTip').textContent='Rise · C dive'
  }else if($('wingDown').hidden||$('wingDown').textContent!==lower||['Drift','Glide','Open chute'].includes($('jump').textContent)){
   $('dash').textContent='Sprint'
   $('wingDown').hidden=false;$('wingDown').textContent=lower
   $('jump').textContent=airborne?'Up':'Jump'
   $('flightTip').textContent=airborne?'Land':'Fly'
-  $('jumpTip').textContent=airborne?'Up · X down':'Jump'
+  $('jumpTip').textContent=airborne?'Up · C down':'Jump'
   $('wingMenu').textContent=airborne?'Land on foot':'Personal flight'
  }
  const exitLabel=canSkydive(s)?'Skydive':s.rover?(s.v>3.5?'Bail out':'Exit vehicle'):s.riding?'Dismount':foot?((s.ship.body??s.body)!==s.body||s.ship.altitude>0||surfaceDelta(s,s.ship.lat,s.ship.lon)[2]>17?'Recall ship':'Board ship'):'Exit ship'

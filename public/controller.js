@@ -1491,7 +1491,7 @@ const pad=(()=>{
   if(s.walk){
    c.superSprint=run==='super'
    c.runBoost=run===2?2:1
-   if((s.wings||canPlunge(s))&&!s.riding&&(v&&diving||keys.KeyX&&(keys.ShiftLeft||keys.ShiftRight)))c.fastDive=true
+   if((s.wings||canPlunge(s))&&!s.riding&&(v&&diving||(keys.KeyC||keys.KeyX)&&(keys.ShiftLeft||keys.ShiftRight)))c.fastDive=true
    c.flySprint=flySprint
    c.flightBoost=flightBoost
    if(keys.runToggle)c.boost=true

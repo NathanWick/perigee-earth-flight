@@ -533,7 +533,7 @@ const companions=(()=>{
   else if(s.wings){s.wings=s.gliding=false;s.falling=s.jump>.02;s.jv=Math.min(0,s.jv)}
   arm(false);openPanel('')
   const action=typeof pad!=='undefined'&&pad.using?pad.legend('Y dismount · ← camera · RT front'):'E dismount · V camera · Q front'
-  const helm=typeof pad!=='undefined'&&pad.using?pad.legend('A rise · B descend · Y dismount'):'Space rise · X descend · Shift boost · E dismount'
+  const helm=typeof pad!=='undefined'&&pad.using?pad.legend('A rise · B descend · Y dismount'):'Space rise · C descend · Shift boost · E dismount'
   notify((r.name||species[r.type])+' · '+(r.type===139?helm:action))
  }
  function frontView(){

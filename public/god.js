@@ -1038,6 +1038,9 @@ globalThis.godMode=(()=>{
   const k=2*r*innerHeight/((pose.h+(pose.orbitLift||0))*pose.fov)*Math.sin(pose.pitch)
   ring.style.height=ring.style.width=k+'px'
   ring.style.transform='translate(-50%,-50%) scaleY('+Math.sin(pose.pitch)+')'
+  // A small brush seen from high up keeps a mark of fixed size around it.
+  ring.classList.toggle('far',k<30)
+  ring.style.setProperty('--upright',1/Math.sin(pose.pitch))
   $('godPlace').textContent=(Math.abs(lat)/rad).toFixed(3)+(lat<0?'°S':'°N')+'  '+(Math.abs(lon)/rad).toFixed(3)+(lon<0?'°W':'°E')
   $('godHeight').textContent=unitLabel(pose.h+(pose.orbitLift||0))+' above '+(s.body?titleOf(s.body):'Earth')
   slider.disabled=!ready
