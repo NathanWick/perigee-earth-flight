@@ -55,11 +55,13 @@ m.rainChip(0)
 const page=read('public/rain-chip.js','utf8'),storms=read('source/storms.h','utf8')
 const rows=(text)=>[...text.matchAll(/[\[{]([\d.,f]+)[\]}]/g)].map(a=>a[1].split(',').map(parseFloat))
 assert.deepEqual(rows(page.match(/shells=\[(.*)\]\n/)[1]),rows(storms.match(/shells\[\]=\{([\s\S]*?)\n\};/)[1]))
-const trial=stored=>{
+const trial=(stored,card='Apple M2')=>{
  const box={localStorage:{getItem:()=>stored,setItem(k,v){stored=v}}}
- Function('globalThis','localStorage','document',read('public/rain-trial.js','utf8'))(box,box.localStorage,{getElementById:()=>null})
+ for(const f of ['chip-work','rain-trial'])Function('globalThis','localStorage','document','chipWork',read('public/'+f+'.js','utf8'))(box,box.localStorage,{getElementById:()=>null},box.chipWork)
+ box.chipWork.meet({RENDERER:1,getParameter:()=>card})
  return box.rainTrial
 }
+const plain=trial(null,'llvmpipe');plain.attach({getExtension:()=>null});assert.equal(plain.mode,'old','no graphics card')
 const usual=trial(null);usual.attach({getExtension:()=>null})
 assert.equal(usual.mode,'chip');assert.equal(usual.more,1)
 const kept=trial('old');kept.attach({getExtension:()=>null});assert.equal(kept.chip,false,'a choice already made stays')
