@@ -1911,7 +1911,10 @@ const alpine=(()=>{
   gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
   gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
   gl.uniform1i(loc('crowns'),9)
-  texture(0,'grass',2048,m.grass());texture(1,'rock',2048,m.rock())
+  for(const [id,key,at] of [[0,'grass',m.grass()],[1,'rock',m.rock()]]){
+   texture(id,key,2048,at)
+   globalThis.texturePack?.(gl)?.swap(gl.TEXTURE_2D,gl.getParameter(gl.TEXTURE_BINDING_2D),2048,2048,{unit:id,opaque:true})
+  }
   gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
   gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,2048,1536,0,gl.RED,gl.UNSIGNED_BYTE,habitat.waterways())
   gl.generateMipmap(gl.TEXTURE_2D)
