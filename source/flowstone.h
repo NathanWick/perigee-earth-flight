@@ -157,7 +157,7 @@ void channels(){
    }
    p[j]=gridCam(at,c[j].z);
    V base=mix(V{44,136,131},V{8,61,78},sm(.03f,2.9f,c[j].depth));
-   col[j]=mix(base*.81f,rgb(0x0b1622),mist);
+   col[j]=mix(base*.81f,rgb(caveDark),mist);
    tint[j]=(pack(col[j])&0xffffff)|tag;
   }
   tri(p[0],p[1],p[2],tint[0],tint[1],tint[2]);tri(p[0],p[2],p[3],tint[0],tint[2],tint[3]);
@@ -242,7 +242,7 @@ LakeVertex lake(int x,int y){
  V col=mix(shallow,deep,d)*(.39f+.88f*source+.15f*noise(.28f*x,.25f*y));
  col=col+V{30,80,83}*(source*source);
  V offset=gridOffset(x,y);
- col=mix(col,rgb(0x0b1622),sm(42,59,root(dot(offset,offset))));
+ col=mix(col,rgb(caveDark),sm(42,59,root(dot(offset,offset))));
  return v.vertex={gridCam(offset,g.water),U(210+4*g.stream+.5f)<<24|(pack(col)&0xffffff)};
 }
 void liquid(int x,int y){

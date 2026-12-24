@@ -706,7 +706,7 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 
 ## Build 258
 
-- B / Circle, C and the touch Crouch button call `crouch()` in `public/expedition.js`. `s.ducking` is the choice and `s.crouch` the eased drop in metres (`crouchStep` in `public/universe.js`). The eye is `1.72+(s.jump||0)-(s.crouch||0)` everywhere: use all three terms in new aiming code. `bodyHeight`, `roofLimit` and `timberBlock` shrink with it, and `forge.headroom` keeps the player low until there is room. Neither value is saved or sent to a room, so friends see a standing player. The body pose is `pilot[47]`. The torch toggle moved to X + B. Run `node source/test-crouch.mjs`.
+- B / Circle, C and the touch Crouch button call `crouch()` in `public/expedition.js`. `s.ducking` is the choice and `s.crouch` the eased drop in metres (`crouchStep` in `public/universe.js`). The eye is `1.72+(s.jump||0)-(s.crouch||0)` everywhere: use all three terms in new aiming code. `bodyHeight`, `roofLimit` and `timberBlock` shrink with it, and `forge.headroom` keeps the player low until there is room. Neither value is saved or sent to a room, so friends see a standing player. The body pose is `pilot[47]`. In `legs()` (source/camp.h) it opens the knees, turns the boots out and, at rest, lifts the heel of the back boot. `footwork` in `public/alpine.js` and `crewRig` in `source/earth.cpp` set the boots wider and one ahead of the other, so change the two together. The torch toggle moved to X + B. Run `node source/test-crouch.mjs`.
 
 ## Build 256
 

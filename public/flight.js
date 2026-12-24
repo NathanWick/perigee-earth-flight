@@ -1590,7 +1590,7 @@ function updateAudio(input,frozen=false){
  immersion.level.setTargetAtTime(washing*recordedLoop('under',washing,now,.12,submarine?.8:.94+.12*swimSpeed),now,.12)
  const hearth=onFoot&&nearGround&&now>=nextSpark?fieldcraft.fireRange:Infinity
  if(now>=nextSpark||!onFoot||!nearGround)hearthLevel=hearth<9?.3*smooth(9,1.5,hearth):0
- const blaze=onFoot&&height<200&&!submerged?globalThis.wildfire?.loudness()||0:0
+ const blaze=onFoot&&height<200&&!submerged&&!buried?globalThis.wildfire?.loudness()||0:0
  beds?.level('fire',Math.max(hearthLevel,.75*blaze),now,.4)
  if(hearth<9){
   nextSpark=now+.22+Math.random()*.74

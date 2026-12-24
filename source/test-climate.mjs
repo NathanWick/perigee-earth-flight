@@ -7,7 +7,7 @@ const nodes={},$=id=>nodes[id]??={style:{setProperty(){},removeProperty(){}},cla
 const s={walk:true,third:false,body:0,time:0,rain:0,lat:33.31*Math.PI/180,lon:-111.7462*Math.PI/180,jump:0}
 const shots=[],poses=[],skySteps=[]
 const mesh=Object.create(m,{eventPose:{value:(...args)=>{poses.push(args);m.eventPose(...args)}}})
-const alpine={hydro:()=>mesh,local:()=>[415,-250],height:()=>m.terrainLevel(415,-250)}
+const alpine={belowRock:()=>false,hydro:()=>mesh,local:()=>[415,-250],height:()=>m.terrainLevel(415,-250)}
 const root={atmosphere:{step:seconds=>skySteps.push(seconds)}}
 const {clock,weather,garden,model,events}=Function('globalThis','s','$','alpine','shots',`
  const room=false,document={createElement:()=>$(Math.random())},notify=()=>{},trailSound=()=>{}
