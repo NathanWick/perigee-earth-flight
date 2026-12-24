@@ -944,7 +944,7 @@ globalThis.worldEvents=(()=>{
   const high=ground+dz*toward+(storm?28:kind===3?Math.min(1,Math.max(0,t))*r*.4:lift)
   if(q.aim){
    // Any deliberate look input releases tracking immediately.
-   if(q.yaw!=null&&(Math.abs(Math.sin((actor.yaw-q.yaw)/2))>.003||Math.abs(actor.tilt-q.pitch)>.006))q.aim=event.follow=false
+   if(alpine.belowRock(actor)||q.yaw!=null&&(Math.abs(Math.sin((actor.yaw-q.yaw)/2))>.003||Math.abs(actor.tilt-q.pitch)>.006))q.aim=event.follow=false
    else{
     // Frame the destination slightly ahead of the fireball. Lead
     // decays at contact so the view arrives at the crater with it.
@@ -998,10 +998,13 @@ globalThis.worldEvents=(()=>{
   }
   if(t>=0&&q.harm&&!q.hit){
    const delta=storm?Math.hypot(east,north):d
+   // Rock keeps out all but a quake. A crater that reaches down here has
+   // already taken the roof away.
+   const covered=kind!==7&&alpine.belowRock(actor)
    const reach=storm?28+9*power:kind===7?1250:kind===2?3*r:r*1.8
    const exposed=kind===4?!!globalThis.wildfire?.heatAt(x,y):kind===2?q.crossed===t&&range<reach:kind===5?d<48*(2+power)&&actor.swim&&m.terrainLevel(x,y)>q.z+.12:
     delta<reach&&t>=delta/(kind===7?1500:kind===3?24:waveSpeed)
-   if(exposed){
+   if(exposed&&!covered){
     q.hit=true
     if(trail.eventHit(Math.ceil((kind===5?5:28)*power*Math.max(.15,1-delta/reach)),1,names[kind-1]))return stop()
    }
@@ -1013,7 +1016,7 @@ globalThis.worldEvents=(()=>{
  function guide(p){
   if(hidden||paused||p.mirror||(p.body||0)!==(globalThis.groundId||0)||p.h>1200||globalThis.godMode?.active)return
   const q=event&&subject(),storm=alpine.stormTarget
-  if(!q&&!storm)return
+  if(!q&&!storm||alpine.belowRock(s))return // Nothing out there is in sight from a cave.
   let x,y,z,label
   if(storm&&(!q||(q.kind===6||q.kind===8)&&q.time>=0)){
    ;[x,y,z,label]=storm
