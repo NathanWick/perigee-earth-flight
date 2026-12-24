@@ -186,7 +186,9 @@ void draw(){
   }else load[i]=staleness(i,b);
   if(i==Land&&gpu){
    if(terrainAhead::due())load[i]=mx(load[i],1);
-   else if(load[i]<1&&terrainAhead::waiting())load[i]=mn(load[i],.6f);
+   // In flight the ground ahead is made ready for the full interval.
+   // The view keeps its guard band while the last rows are finished.
+   else if(flightStream&&load[i]<(terrainAhead::waiting()?1.6f:1.f))load[i]=mn(load[i],.6f);
   }
   float cost=load[i];
   if(cost>=1)urgent=true;
@@ -272,7 +274,7 @@ void draw(){
   int start=count;
   switch(i){
    case Sky: sky();nightSky();break;
-   case Land: terrain(gpu);terrainAhead::refreshed(age[Land],distance[Land]);break;
+   case Land: terrain(gpu);terrainPace::refreshed(age[Land],distance[Land]);break;
    case Blocks:
     if(panorama)guard=130;
     timberPart::part=split?0:-1;
@@ -336,6 +338,7 @@ void draw(){
 // extra WASM heap is needed. Dynamic ranges and ray IDs are never touched.
 API(weld) int weld(int first,int length,int hullCount){
  if(first<0||length<=0||length>CAP||first>CAP+groveBudget-length)return 0;
+ if(!hullCount)if(int n=terrainAhead::welded(first,length,image))return n;
  auto *src=verts+first;
  if(hullCount){
   if(length>140000)return 0;

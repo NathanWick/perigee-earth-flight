@@ -2,7 +2,7 @@
 // A cut in the centre shouldn't re-survey a horizon kilometres away.
 // The renderer opts in. Software and single-range clients still
 // receive a complete, contiguous triangle list.
-namespace terrainAhead {bool take();void append(int*);void drop();}
+namespace terrainAhead {bool take(int);void append(int,int*);void drop();void nextFrame();}
 namespace terrainBands {
 bool enabled;
 int range[2+grovePart::extra+timberPart::extra][2]; // two borders, the other forest parts, far timber
@@ -12,14 +12,32 @@ struct Border {
  float t,altitude,wetness,season,weather,hf,vf,east,cave;int caveSpan;
  V forward,side,star;
  bool valid,extended,radial;
+ // The point its rings surround, and the horizon it was joined to.
+ RingEye eye;U horizon;
 };
 Border kept[2];
+U horizons; // counts every set of far rings, drawn or prepared
+// Rings around a point the eye has left stay correct for a few cells: the
+// finer ring that fills their centre stays at the same point, and only the
+// one inside it follows the eye. That one keeps full detail for so much longer.
+// Far below, or at speed, it may blend out over fewer cells.
+int slackCells(){const int low=mn(6,N/2-5);return (firstRing>=3||ab(params[129])>60)&&N/2-6>low?N/2-6:low;}
+float reach(int id,const RingEye &p){
+ if(id)return p.slack*16;
+ // With nothing finer inside, the centre may lie further off.
+ return firstRing==3?120:p.slack*4;
+}
+bool within(RingEye p,const Border &b,int id){
+ const float r=reach(id,b.eye);
+ return ab(p.x-b.eye.x)<=r&&ab(p.y-b.eye.y)<=r;
+}
+RingEye here(){return {double(X)+cameraTail.x,double(Y)+cameraTail.y,slackCells()};}
 void reset(){for(auto &b:kept)b.valid=false;terrainAhead::drop();}
 // How far the eye may rise or sink before haze and refinement are redrawn.
 float heightSlack(float altitude){return mx(3,.015f*altitude);}
 API(terrainBands) int *buffers(){enabled=true;reset();return range[0];}
 void hide(){reset();for(int i=0;i<2;i++)range[i][0]=count;}
-void nextFrame(){for(auto &r:range){r[0]=-1;r[1]=0;}}
+void nextFrame(){terrainAhead::nextFrame();for(auto &r:range){r[0]=-1;r[1]=0;}}
 int snap(double v,int step){return int(__builtin_floor(v/step))*step;}
 // Reuse requires the same light, weather and view, and *every* changed
 // terrain and water sample (including filters) inside the central hole.
@@ -46,37 +64,48 @@ bool current(const Border &b){
  }
  return true;
 }
-// At the join the last two cells morph completely onto the parent, so the
-// eye must also be over the same snapped hole.
-bool reusable(const Border &b){
- return b.valid&&ab(h-b.altitude)<=heightSlack(b.altitude)&&
-  b.x==snap(double(X)+cameraTail.x,b.step)&&b.y==snap(double(Y)+cameraTail.y,b.step)&&current(b);
+bool holds(const Border &b){return b.valid&&ab(h-b.altitude)<=heightSlack(b.altitude)&&current(b);}
+bool reusable(int id){
+ return holds(kept[id])&&within(here(),kept[id],id)&&(id||kept[0].horizon==kept[1].horizon);
 }
-Border border(double x,double y,int step,float altitude,bool radial){
- return {snap(x,step),snap(y,step),N,step,
+Border border(RingEye p,int step,float altitude,bool radial,U horizon){
+ return {snap(p.x,step),snap(p.y,step),N,step,
          revision,runoff::epoch,T,altitude,wet,snowSeason(),params[134],aspect,viewScale,chartEast,caveView::strength,caveView::span,
          front,right,grove::star,true,
-         bool(regions::active||runoff::reach::count||runoff::river::lake::used||runoff::river::lake::previous||runoff::flood::used||runoff::surge::active||runoff::boil::count),radial};
+         bool(regions::active||runoff::reach::count||runoff::river::lake::used||runoff::river::lake::previous||runoff::flood::used||runoff::surge::active||runoff::boil::count),radial,p,horizon};
 }
 bool split;
 int begin(bool stream){
+ for(auto &p:ringEye)p=here();
  split=stream&&enabled&&(flightStream||chartEast==1)&&!regolith::active&&!inspectEdits;
  if(!split){reset();return 11;}
  // The upper survey can begin on the 8 or 16 metre grid itself.
  // Keep this moving centre in the near range and cache only its parent.
  if(firstRing>=4)kept[0].valid=false;
- if(!reusable(kept[1])&&!terrainAhead::take()){terrainAhead::drop();return 11;}
- return reusable(kept[0])?4:6;
+ bool near=reusable(0)&&holds(kept[1]);
+ // Replace rings that hold only the part in view as soon as possible.
+ if(firstRing<4&&!(near&&kept[0].radial))near|=terrainAhead::take(0);
+ if(near){ringEye[1]=kept[0].eye;ringEye[2]=kept[1].eye;return 4;}
+ kept[0].valid=false;
+ bool far=reusable(1);
+ if(!(far&&kept[1].radial))far|=terrainAhead::take(1);
+ if(!far){terrainAhead::drop();return 11;}
+ ringEye[2]=kept[1].eye;
+ return 6;
 }
 void mark(int level){
  if(!split||(level!=4&&level!=6)||(level==4&&firstRing>=4))return;
- int id=(level-4)/2,step=1<<(level-1);
+ int id=(level-4)/2;
  range[id][0]=count;
  // Retain the complete five outer levels, including the far side of the
- // camera, while the 32 m footprint lasts. At speed, shorten preparation
- // by using the usual clipped guard band and its angular invalidation.
+ // camera, while their footprint lasts. At speed, a frame that has to draw
+ // them itself uses the usual clipped guard band. The complete set that is
+ // prepared between frames then replaces it.
  radialTerrain=id==1&&(mapLens||ab(params[129])<32)&&count<CAP-420000;
- kept[id]=border(double(X)+cameraTail.x,double(Y)+cameraTail.y,step,h,radialTerrain);
+ if(id)++horizons;
+ kept[id]=border(ringEye[1+id],id?32:8,h,radialTerrain,id?horizons:kept[1].horizon);
+ // The nearer part of the same frame joins this horizon.
+ if(id&&kept[0].valid)kept[0].horizon=horizons;
 }
 void finish(int *near){
  if(!enabled)return;
@@ -88,6 +117,6 @@ void finish(int *near){
  }
  near[1]=end-near[0];
  if(firstRing>=4)range[0][0]=end; // evict any old 8–16 m annulus
- terrainAhead::append(range[1]);
+ for(int i=0;i<2;i++)terrainAhead::append(i,range[i]);
 }
 }
