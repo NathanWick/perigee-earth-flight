@@ -2267,19 +2267,20 @@ void handGeometry(){
   stroke(g,u,edge,cuff);
   auto blade=equipment::kit[equipment::Blade];
   const V side=norm(cross(u,edge)),gold=blade?blade.trim():toolkit::brass;
+  // At rest the flat of the blade shows, with the guard square to the grip as
+  // the eye sees it. It turns to the edge for a blow.
+  auto turned=[&](float rest,float blow){const float roll=mix(rest,blow,sat(swing.wind+swing.drive+swing.follow));return edge*sin1(roll)+side*cos1(roll);};
   if(longBlade){
    if(!guestStance)land(front,.44f,.02f,g,cuff);
    const V steel=blade?mix(blade.shell(),toolkit::steel,.35f):toolkit::steel;
-   toolkit::draw(toolkit::Longsword,g,edge*sin1(1.35f)+side*cos1(1.35f),u,steel,gold);
+   toolkit::draw(toolkit::Longsword,g,turned(.15f,1.35f),u,steel,gold);
    glove(g,cuff,1,u,.0215f);
    // The left hand stays by the pommel, unless it carries the torch.
    if(!params[180]&&!(pilot[4]&&pilot[41]))glove(g-u*.170f,leftCuff,-1,u,.0195f);
    modelTail={};return;
   }
   const bool practice=!blade&&pilot[9]!=0;
-  // At rest the flat of the blade shows. It turns to the edge for a blow.
-  const float roll=mix(.62f,1.5f,sat(swing.wind+swing.drive+swing.follow));
-  const V lead=edge*sin1(roll)+side*cos1(roll);
+  const V lead=turned(.40f,1.5f);
   toolkit::draw(practice?toolkit::Practice:toolkit::Sword,g,lead,u,blade?mix(blade.shell(),toolkit::steel,.35f):practice?rgb(0xc08a4e):toolkit::steel,practice?rgb(0x8a5226):gold);
   if(blade){
    const V base=g+u*.147f;

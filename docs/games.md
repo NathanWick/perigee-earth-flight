@@ -50,6 +50,27 @@ A rule waits `on` one signal. Rules are tried from the top and the first that fi
 
 A mode may have its own `rules`, `show`, `end` and `results`. They come on top of the game's. That is how Rival camps is two games in one place: only the rows that say what counts differ.
 
+- `time:5` puts seconds on the clock, `{time}` in `say` shows how many.
+
+### Showing the way, and making it lively
+
+These are fields of a game or of one mode. All are optional.
+
+```js
+guide:[{to:['Red deer','Elk'],when:{sex:'male',points:{min:2}},say:'Buck'}],
+chain:{seconds:45,most:3},
+medals:[150,500,1000],
+nudge:{after:50,say:['The arrow points to the nearest buck']}
+```
+
+**`guide`** is the arrow. `to` names kinds, tags, named places or the exact name of wild animals that the narrator brought. The nearest one that fits `when` gets an arrow with a distance, beside the middle of the picture while it is out of view and over the thing itself once it is in view. It stays with one until another is clearly nearer. Rows are tried from the top and the first that finds something is shown. `more:true` lets the rows below be shown as well. `if` tests the game's numbers, so the way can change as the game goes on: `{to:'camp',when:{friendly:true,room:false}}` leads home once the player can carry no more. `count` shows several, `within` limits how far away they may be, `near` measures from a named place, `close` hides the arrow that near (5 m). `edge:true` is a small arrow without words, only for what is out of view: a warning. `tone:'bad'` is red. A mode's rows come before the game's.
+
+**`chain`**: points that follow each other within `seconds` count double, then three times, up to `most`. A loss or a rule with `tone:'bad'` ends it. Don't use it where the score counts something, such as wolves.
+
+**`medals`** are one to three scores for bronze, silver and gold. The card shows the next one. **`nudge`** says one of its sentences when nothing was scored or said for `after` seconds.
+
+The rest needs no field. Points rise from the place where they were won, `at` in the fact. Whatever the player hits answers with a mark at the crosshair, a flash and a short shake of the controller. Something that touches the player under a rule with `tone:'bad'` turns the edge of the picture red, with an arc on the side it came from. The last five seconds can be heard.
+
 Games hold only data, so one can be saved, sent or edited later. The test checks that.
 
 ## Actors: a game's own things
@@ -93,6 +114,7 @@ mind:[{turn:'back',step:2.5},{match:'glim',within:6.5},{go:'on',speed:'$pace'}]
 | `stay` | They still touch, twice a second |
 | `hurt`, `ended` | Lost health, or came to its end, once. `why` is `harm`, `time` or `removed` |
 | `taken`, `dropped`, `delivered` | A thing changed hands |
+| `dealt`, `refused` | A `deal` went through, or not. `value` is its name. `gave` and `got` say in words what `who` gave and got, `coins` what `who` gained. `why` is `short`, `full` or `nothing`, and `good` names what was missing or did not fit |
 | `edge` | One reached the edge of the narrator's field |
 | `landed` | A kind with `breaks:true` met the ground or a solid |
 | `fire` | The trigger, with the rifle in hand. While a game listens, the game decides what leaves the barrel |
@@ -106,6 +128,31 @@ Physics reports `touch` too: `who:'vehicle'` or `who:'part'` (a loose wheel or d
 **What a rule can do.** `{spawn:'mid',count,at,spread,speed,keep,after}`, `{harm:'what',by}`, `{remove:'who'}`, `{take:'what'}`, `{drop:'who'}`, `{deliver:'who'}`, `{push:'what',by}`, `{setup:'rack',after}`, `{change:'who',to:{team,hp,mind}}`. `at` is `who`, `what`, `here`, `home`, `player` or a named place. `keep` hands on `motion`, `team` and `credit`. `aim` is `ray`, `player` or `near` (straight at the player's end of the field). `any:'raider'` lets one of a crowd do it.
 
 **What is taken care of.** Contacts settle before rules hear of them. Something that ends, ends once, so two hits in one moment give one reward. One thing has one carrier. Fast things are followed over their whole step. Nothing vanishes with its carrier. Pieces of a split keep the motion of the whole. One rule makes at most 12 actors, a scene holds 120 (`most`), and children of children stop after 6 generations: `games.cast.stats.refused` counts what was held back. `games.trace` lists the latest events with their cause, the rules that answered and the points, so any score can be followed back to its first event.
+
+## Who gives what to whom
+
+A sale, a wage, a meal, a theft and a full tank are one thing: two meet, each gives something, each gets something, and something may be left over. `makings.deal` in `public/makings.js` is the only code for it. Everything else is a row:
+
+```js
+scene:{
+ goods:{coins:['coin','coins'],pie:['pie','pies']},
+ player:{has:{coins:6},room:{apple:6,pie:4}},
+ mine:{coins:'coins',pies:'pie'},
+ kinds:{inn:{…,has:{coins:48},room:{coins:96},makes:{coins:{every:3,count:3}},shows:['coins']}},
+ deals:{
+  sale:{who:{gives:{pie:1}},what:{gives:{coins:12}}},
+  feed:{who:{gives:{peel:2},left:{truffle:1}},what:{gets:{food:2}}},
+  theft:{part:true,what:{gives:{coins:10}}}},
+ rules:[{on:['touch','stay'],when:{who:'player',what:'inn'},do:[{deal:'sale'}]}]}
+```
+
+- Any actor and the player can own things: `has` at the start, `room` as the most that fits. `makes` fills a shelf again by itself. `shows` writes the stock beside the `mark`.
+- In a deal each side `gives`. The other side gets just that, unless `gets` says what it turns into on the way. `left` is what is left over with someone: peel, dung, ash. In a plain sale nothing appears and nothing is lost.
+- It happens whole or not at all. With `part:true` it takes what there is, so a thief leaves with less from a poor man.
+- `{deal:'sale',from:'who',with:'what',times:2}`: `from` and `with` may also be `player`.
+- `mine` copies what the player holds into the game's numbers, for `show`, `if` and `guide`.
+
+The trading post and the market use the same rule. A trader there has a purse of 1,200 coins and a shelf, both filled again every day of the world. That is in memory only. Rivers, rain and soil keep their own physics. They would join as a holder with `count`, `take`, `add` and `room`, at the edge where water becomes a good, such as a filled bucket.
 
 ## The narrator
 
@@ -125,7 +172,7 @@ narrator:{
 
 **`keep`** is how many there should always be, never an endless supply. All of them are there at the start, spread evenly around the player. Whoever is lost is replaced `after` that many seconds (10 if left out), out of the player's sight. Whoever is left far behind is let go, and somebody new turns up near the player. Each arrival reports `placed`, with `again:true` after the start.
 
-**Rows.** `kind` is an actor of the scene. `animal` is a real wild animal by its exact name: it eats, flees, fights and falls like any other, and `when` chooses who it is, with the fields of the `animal` signal. `at:[right, ahead, up]` in metres from where the player starts, or `ring:[near, far]` with `up:[low, high]`, around the start for `setup` and around the player for `keep`. `near` names another middle. `rack:5` is a triangle of five rows and `grid:[8,4]` is ranks and files, `gap` metres apart, each rank `rise` metres higher than the one before. `move:[right, ahead, up]` is the speed it starts with, in metres a second. `{kind:'player',at:[0,0]}` puts the player back where the game began, for a new round. `most` caps a counted row. A `name` can be used later as a place.
+**Rows.** `kind` is an actor of the scene. `animal` is a real wild animal by its exact name: it eats, flees, fights and falls like any other, and `when` chooses who it is, with the fields of the `animal` signal. `at:[right, ahead, up]` in metres from where the player starts, or `ring:[near, far]` with `up:[low, high]`, around the start for `setup` and around the player for `keep`. `steep:.22` with a ring looks for a place that lies at most that much higher or lower for each metre, so it can be walked to. `near` names another middle. `rack:5` is a triangle of five rows and `grid:[8,4]` is ranks and files, `gap` metres apart, each rank `rise` metres higher than the one before. `move:[right, ahead, up]` is the speed it starts with, in metres a second. `{kind:'player',at:[0,0]}` puts the player back where the game began, for a new round. `most` caps a counted row. A `name` can be used later as a place.
 
 **`field`** is how far the game reaches: `{width:46,ahead:66,behind:0}` in front of where the player starts, or `{radius:60}`. The player stops at its edge as at a rail. `face:'uphill'` first looks for an open slope within 280 m and starts the game at its foot, facing up. `games.site` shows what it chose. An actor that reaches an edge reports `edge`, with `left`, `right`, `near` or `far` as `value`.
 
