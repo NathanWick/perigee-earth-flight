@@ -1003,7 +1003,7 @@ float mountains(vec2 p,float base){
   if(typeof ResizeObserver!=='undefined'){
    const watch=new ResizeObserver(dockMap)
    const scan=()=>{
-    for(const el of document.querySelectorAll('#hud > :not(#miniMap,#walkControls,#touch,#fpsCounter,#speedometer),#walkControls > button,#touch > button,#pilot > *')){
+    for(const el of document.querySelectorAll('#hud > :not(#miniMap,#walkControls,#touch,#fpsCounter,#pilotHud),#walkControls > button,#touch > button,#pilot > *')){
      // Notices make way for the map. hud-room.js finds them a place.
      if(el.id!=='fieldStatus'&&globalThis.hudRoom?.movers.includes(el.id))continue
      if(!obstacles.has(el)){obstacles.add(el);watch.observe(el)}
