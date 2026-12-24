@@ -30,7 +30,8 @@ struct Agent{
  short type; // Its kind, for reserves and rules.
  float denUntil;bool fedUp; // Fed and watered: heads for shelter and stays there.
  double denX,denY;bool denKnown;
- float want[10];bool planned; // How much each mission matters right now.
+ float want[11];bool planned; // How much each mission matters right now.
+ float courtUntil; // Beside a female, or facing another male for her.
  U carrion; // The body it is eating from.
  float rousedUntil,puddleUntil;double foeX,foeY;int cause; // Stands up to whoever harmed one of its own.
 };
@@ -150,7 +151,7 @@ struct Sense{
  float threat=0;double tx=0,ty=0;
  float spaceX=0,spaceY=0,avgX=0,avgY=0,flowX=0,flowY=0,friends=0;
  float rally=0,alarmX=0,alarmY=0;
- const Peer *prey=nullptr,*rival=nullptr;
+ const Peer *prey=nullptr,*rival=nullptr,*mate=nullptr;
  float watching=1e6f;double wx=0,wy=0;bool hunted=false;
  float bolt=1; // How much farther than usual it runs from a walker.
 };
@@ -244,7 +245,9 @@ Sense scan(Agent &o,int t,U group,float k,bool young,bool close){
  // Only wildlife populates the spatial index.
  auto &idx=data[1-bank];
  int col=int(fl(o.x/9)),row=int(fl(o.y/9)),span=close?2:1;
- float border=81;
+ float border=81,near=324,facing=144;
+ const bool suitor=!young&&!swims(t)&&!flies(t)&&k>.75f*sizeOf(t)&&sexes::sexOf(o.id,t)==sexes::Male&&motives::courting(group,t);
+ const Peer *other=nullptr;
  watchPredators(o,t,k,s);
  if(o.action==Chase||T>=o.winded&&(hunting(t)||all[t].food==fish))pickQuarry(o,t,k,s);
  U side=social::band(t,group,o.id);
@@ -271,6 +274,12 @@ Sense scan(Agent &o,int t,U group,float k,bool young,bool close){
       side!=social::band(t,p.group,p.id)&&openLine(o.x,o.y,p.x,p.y,d)){
     s.rival=&p;border=d2;
    }
+   if(suitor&&p.t==t&&p.group==group&&p.k>.75f*sizeOf(t)){
+    const bool male=sexes::sexOf(p.id,t)==sexes::Male;
+    // Stay with the one it has begun to court or to face.
+    const float score=d2*(social::facing(o.id,p.id)?.01f:1);
+    if(male?score<facing:score<near){(male?other:s.mate)=&p;(male?facing:near)=score;}
+   }
    if(group!=p.group||p.t!=t||d>13)continue;
    float w=young&&o.family==p.id?6:young&&p.k>k*1.15f?3:1;
    s.avgX+=w*dx;s.avgY+=w*dy;s.flowX+=w*p.dx;s.flowY+=w*p.dy;s.friends+=w;
@@ -279,6 +288,8 @@ Sense scan(Agent &o,int t,U group,float k,bool young,bool close){
    }
   }
  }
+ // Two males only fight where there is a female to win.
+ if(s.mate&&other&&!s.rival&&openLine(o.x,o.y,other->x,other->y,root(sq(other->x-o.x)+sq(other->y-o.y))))s.rival=other;
  if(s.friends){
   s.avgX/=s.friends;s.avgY/=s.friends;s.flowX/=s.friends;s.flowY/=s.friends;
  }
@@ -620,6 +631,9 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
   w[motives::People]=raging||!roused&&o.chargeUntil>T?.85f:0;
   w[motives::Rest]=mx(.45f*r.rest,o.stamina<.3f||o.action==Recover?.55f:0);
   w[motives::Look]=.12f+.2f*watchful(o,t);
+  const bool courts=o.courtUntil>T;
+  w[motives::Mate]=!s.mate?0:o.action==Rival&&courts?.8f:courts?.55f:.4f;
+  if(o.action==Rival&&courts)w[motives::Defend]=0;
   o.planned=true;
   if(!call){o.denX=home.x;o.denY=home.y;o.denKnown=true;}
  }
@@ -771,8 +785,15 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
           orchard::seek(o.x,o.y,k,o.gx,o.gy,o.hunger)){
   if(o.hunger<.6f){o.ate=true;o.lastBite=T+1;stop(Eat,2.45f);}
   else goal(Roam,o.gx,o.gy,thirst::pace(o.hunger,stroll,run,o.stamina),1.2f);
- }else if(!young&&!water&&!air&&o.stamina>.35f&&social::contest(o,t,home.id,k,run,s.rival)){
+ }else if(!young&&!water&&!air&&o.stamina>.35f&&social::contest(o,t,home.id,k,run,s.rival,s.mate)){
  }else if(!young&&!water&&!air&&social::visit(o,t,k,stroll,run)){
+ }else if(s.mate&&!ready&&!hungry(o)&&!dry(o)&&o.rest<.5f&&o.stuck<.3f&&rand1(o.id+U(fl(T/24))*733)<.6f){
+  // Walk beside her, on the side it came from.
+  const Peer &p=*s.mate;
+  const float d=mx(.01f,dist(o.x-p.x,o.y-p.y)),gap=.7f+1.1f*(k+p.k);
+  o.courtUntil=T+2.6f;
+  if(d>gap+.6f)goal(Roam,p.x+(o.x-p.x)*gap/d,p.y+(o.y-p.y)*gap/d,stroll*1.25f,1.6f);
+  else{o.look=angleOf(p.y-o.y,p.x-o.x);stop(Watch,2);}
  }else if(ready){
   const Peer &p=*s.prey;
   float d=dist(p.x-o.x,p.y-o.y);
@@ -1262,17 +1283,17 @@ API(wildMotives) double* wildMotives(U key){
  switch(o.action){
   case Flee:now=o.want[m::People]>0?m::People:m::Safety;break;
   case Cover:now=o.want[m::Safety]>.5f?m::Safety:m::Shelter;break;
-  case Watch:now=o.rousedUntil>T?m::Defend:o.want[m::Safety]>=.3f?m::Safety:m::Look;break;
+  case Watch:now=o.courtUntil>T?m::Mate:o.rousedUntil>T?m::Defend:o.want[m::Safety]>=.3f?m::Safety:m::Look;break;
   case SeekWater:case Drink:now=m::Water;break;
   case Eat:case Feed:case Stalk:case Chase:now=m::Food;break;
   case Home:now=o.want[m::Rally]>0?m::Rally:m::Shelter;break;
   case Travel:now=o.want[m::Rally]>0?m::Rally:m::Look;break;
   case Charge:now=o.rousedUntil>T?m::Defend:o.want[m::People]>0?m::People:m::Defend;break;
-  case Rival:now=m::Defend;break;
+  case Rival:now=o.courtUntil>T?m::Mate:m::Defend;break;
   case Regroup:now=m::Company;break;
   case Rest:now=T<o.denUntil?m::Shelter:m::Rest;break;
   case Recover:now=m::Rest;break;
-  case Roam:now=o.foodVisit||(hungry(o)&&(m::predator(t)||o.diet))?m::Food:m::Look;break;
+  case Roam:now=o.courtUntil>T?m::Mate:o.foodVisit||(hungry(o)&&(m::predator(t)||o.diet))?m::Food:m::Look;break;
   default:now=m::Look;
  }
  if(now==m::Rest&&o.action==Recover)o.want[m::Rest]=mx(.55f,o.want[m::Rest]);

@@ -551,9 +551,7 @@ globalThis.journeys=(()=>{
    },
    crowd(x,y,r){
     const near=(a,b)=>Math.abs(a-x)<r&&Math.abs(b-y)<r,list=[]
-    if(typeof companions!=='undefined'&&companions.timberBodies)list.push(...companions.timberBodies(near))
-    if(typeof trail!=='undefined')for(const o of trail?.people?.()||[])if(near(o.x,o.y))list.push({x:o.x,y:o.y,r:.4})
-    if(typeof buggy!=='undefined')for(const o of buggy.bodies?.(near)||[])if(o.moving&&!own(o.hull))list.push(o)
+    for(const o of things.around(near)||[])if(!o.hull||o.moving&&!own(o.hull))list.push(o)
     if(typeof joined!=='undefined'&&joined)for(const peer of peers.values()){
      if(peer.a[0]!==q.body||peer.a[11]>=0)continue
      const [e,n]=crewVector(q,peer),[a,b]=alpine.local(q)

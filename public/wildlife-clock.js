@@ -2,8 +2,9 @@
 // ordinary frames is still owned by the behaviour/foraging simulation.
 // A time skip is a local resource estimate, not a replay of every step.
 globalThis.wildlifeClock=(()=>{
- const causes=['Dehydration','Starvation','Predation','Old age','Drowning']
- const records=new Map(),traces=[],history=[],losses=new Map(),resume=new Set()
+ const causes=['Dehydration','Starvation','Predation','Old age','Drowning','Hunted','Injury']
+ const records=new Map(),traces=[],history=[],losses=new Map(),resume=new Set(),births=new Map()
+ let nextBirth=-Infinity
  let seed=(Math.random()*4294967296)>>>0
  function trait(id,salt){
   let n=(id^seed^salt)>>>0
@@ -15,7 +16,43 @@ globalThis.wildlifeClock=(()=>{
   if(typeof companions!=='undefined'&&companions.eraseAnimal)companions.eraseAnimal(id)
   else m?.eraseAnimal?.(id)
  }
- function reapply(m){for(const id of losses.keys())remove(id,m)}
+ function reapply(m){
+  for(const id of losses.keys())remove(id,m)
+  for(const [id,day] of births)m?.reborn?.(id,Math.floor(day))
+ }
+ // Every place in a herd is filled again. Once the body is back in the soil,
+ // a young one is born there. Where nobody is left, a young adult moves in.
+ // Animals that were lost before this rule have no date and stay gone.
+ function lose(id,r){
+  r.back=r.day+lasting(r.type,r.scale||lifeProfiles[r.type]?.scale||1)+2+10*frac(id,5107)
+  losses.set(id,r);nextBirth=Math.min(nextBirth,r.back)
+  records.delete('w'+id)
+ }
+ // An animal the player or a vehicle killed, reported by its body.
+ function died(o,cause){
+  if(!Number.isFinite(lastDay)||losses.has(o.id)||typeof room!=='undefined'&&room||globalThis.fieldSession)return
+  lose(o.id,{type:o.type,day:lastDay,x:o.x,y:o.y,z:o.z,cause,scale:o.scale||o.k})
+  remove(o.id,typeof alpine!=='undefined'?alpine.hydro():null)
+ }
+ function renew(m,days){
+  if(days<nextBirth)return
+  nextBirth=Infinity
+  const back=new Set()
+  for(const [id,r] of losses){
+   if(!Number.isFinite(r.back))continue
+   // A body someone keeps is not replaced yet.
+   if(r.back<=days&&globalThis.fieldItems?.holds?.(id))r.back=days+1
+   if(r.back>days){nextBirth=Math.min(nextBirth,r.back);continue}
+   losses.delete(id);births.delete(id);births.set(id,r.back)
+   records.delete('w'+id);trail.reborn?.(id)
+   back.add(id)
+  }
+  if(births.size>4096)for(const id of [...births.keys()].slice(0,births.size-4096))births.delete(id)
+  if(back.size){
+   if(typeof companions!=='undefined'&&companions.restoreAnimals)companions.restoreAnimals(id=>back.has(id))
+   reapply(m)
+  }
+ }
  function carcass(m){
   const ptr=m?.wildCatch?.()
   if(!ptr)return
@@ -28,7 +65,7 @@ globalThis.wildlifeClock=(()=>{
   const {id,type,hunter,x,y,z}=o,key='w'+id
   const r=vitals(id)||{type,hungry:0,dry:0,ill:0,fed:days,drank:days,pee:days,stool:days,meals:0}
   const cause='Predation'
-  losses.set(id,{type,hunter,x,y,z,day:days,cause,hungry:vitals(id)?.hungry,dry:vitals(id)?.dry})
+  lose(id,{type,hunter,x,y,z,day:days,cause,scale:o.scale,hungry:r.hungry,dry:r.dry})
   records.set(key,Object.assign(r,{last:days,health:0,dead:true,cause}))
   remove(id,m)
  }
@@ -36,8 +73,7 @@ globalThis.wildlifeClock=(()=>{
  // Its size on any date follows from the day it died, with nothing in between.
  // `whole` is its size then, less what others have eaten since.
  function lasting(type,whole){
-  const p=lifeProfiles[type],kg=(p?.sexes?.kg||9*whole**3)*(whole/(p?.scale||whole))**3
-  return Math.max(3,Math.min(30,4*kg**.25))
+  return Math.max(3,Math.min(30,4*things.mass('animal',{type,scale:whole})**.25))
  }
  // Returns false once nothing is left of it.
  function wither(o,day){
@@ -129,6 +165,7 @@ globalThis.wildlifeClock=(()=>{
   if(!m?.needs)return
   globalThis.wildRules?.tick(m)
   recordCatch(m,days)
+  renew(m,days)
   if(!s.walk)return
   const local=trail.nearby()
   // At high frame rates no individual tick spans a whole meal.
@@ -235,7 +272,7 @@ globalThis.wildlifeClock=(()=>{
     }
     if(cause){
      r.dead=true;r.health=0;r.cause=cause
-     losses.set(id,{type:o.type,day:days,x:o.x,y:o.y,z:o.z,cause,age:r.age,vigor:r.vigor,hungry,dry})
+     lose(id,{type:o.type,scale:o.k,day:days,x:o.x,y:o.y,z:o.z,cause,age:r.age,vigor:r.vigor,hungry,dry})
      trail.collapse?.(o,cause)
      remove(id,m)
     }else if(!skip&&r.health<.72){
@@ -280,7 +317,7 @@ globalThis.wildlifeClock=(()=>{
    body.replaceChildren()
    const day=select.value===''?Infinity:history[+select.value].day
    const list=[...losses.values()].filter(r=>Math.floor(r.day)<=day)
-   $('lossTotals').textContent=causes.map(c=>c+' '+list.filter(r=>r.cause===c).length).join('  ·  ')
+   $('lossTotals').textContent=causes.map(c=>c+' '+list.filter(r=>r.cause===c).length).concat('Born '+[...births.values()].filter(d=>Math.floor(d)<=day).length).join('  ·  ')
    $('lossPanel').open=list.length>0
    const log=$('lossRows')
    log.replaceChildren()
@@ -297,18 +334,20 @@ globalThis.wildlifeClock=(()=>{
   }
   select.onchange();d.onclose=()=>menu(false);d.showModal();d.scrollTop=0
  }
- function snapshot(){return {records:[...records],traces,history,accelerated,seed,losses:[...losses],remains:typeof trail!=='undefined'?trail.saveRemains?.():[]}}
+ function snapshot(){return {records:[...records],traces,history,accelerated,seed,losses:[...losses],births:[...births],remains:typeof trail!=='undefined'?trail.saveRemains?.():[]}}
  function restore(data,day=0){
   seed=Number.isInteger(data?.seed)?data.seed>>>0:(Math.random()*4294967296)>>>0
   if(typeof alpine!=='undefined')alpine.hydro()?.populationSeed?.(seed)
-  losses.clear();resume.clear()
+  losses.clear();resume.clear();births.clear();nextBirth=-Infinity
+  if(Array.isArray(data?.births))for(const pair of data.births.slice(-4096))
+   if(Array.isArray(pair)&&pair[0]>0&&pair[0]===(pair[0]>>>0)&&Number.isFinite(pair[1]))births.set(pair[0],pair[1])
   if(Array.isArray(data?.losses))for(const pair of data.losses){
    if(!Array.isArray(pair))continue
    const [id,r]=pair
    if(id>0&&id===(id>>>0)&&Number.isInteger(r?.type)&&lifeProfiles[r.type]&&
     causes.includes(r.cause)&&[r.day,r.x,r.y,r.z].every(Number.isFinite))losses.set(id,r)
   }
-  if(losses.size)reapply(alpine.hydro())
+  if(typeof alpine!=='undefined'){alpine.hydro()?.clearReborn?.();reapply(alpine.hydro())}
   const poses=Array.isArray(data?.remains)?data.remains.slice(-128):[]
   if(typeof trail!=='undefined')trail.restoreRemains?.(poses.filter(row=>
    Array.isArray(row)&&row.length===8&&row.every(Number.isFinite)&&losses.has(row[0])&&
@@ -327,5 +366,5 @@ globalThis.wildlifeClock=(()=>{
   if(Array.isArray(data.traces))for(const r of data.traces.slice(-160))if(Array.isArray(r)&&r.length===6&&r.every(Number.isFinite)&&r[2]>0&&r[2]<=1.6&&r[4]>day)traces.push(r)
   if(Array.isArray(data.history))for(const h of data.history.slice(-14))if(Number.isInteger(h?.day)&&Array.isArray(h.rows)&&h.rows.length<=species.length&&h.rows.every(r=>Array.isArray(r)&&r.length===5&&lifeProfiles[r[0]]&&r.every(Number.isInteger)))history.push(h)
  }
- return {observe,carcass,snapshot,restore,report,table,signs,vitals,reapply,wither,devour,loss:id=>losses.get(id)}
+ return {observe,carcass,snapshot,restore,report,table,signs,vitals,reapply,died,wither,devour,loss:id=>losses.get(id)}
 })()

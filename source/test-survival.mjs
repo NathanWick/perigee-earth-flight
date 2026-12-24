@@ -9,8 +9,8 @@ const m={
 }
 const s={body:0,walk:true,time:0},trail={nearby:()=>animals,collapse:(o,cause)=>fallen.push([o.x,cause])}
 const species=['Red deer']
-const run=Function('s','trail','alpine','lifeProfiles','species',readFileSync('public/wildlife-clock.js','utf8')+';return wildlifeClock')
-const clock=run(s,trail,{hydro:()=>m},[{food:'graze'}],species)
+const run=Function('s','trail','alpine','lifeProfiles','species',readFileSync('public/things.js','utf8')+readFileSync('public/wildlife-clock.js','utf8')+';return wildlifeClock')
+const clock=run(s,trail,{hydro:()=>m},[{food:'graze',scale:1,sexes:{kg:160}}],species)
 let day=0
 function tick(n,drink=false){
  for(let i=0;i<n;i++){

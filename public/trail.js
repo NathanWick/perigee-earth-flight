@@ -333,7 +333,7 @@ const trail=(()=>{
  }
  let pendingRemains=[]
  function saveRemains(){
-  const poses=bodies.filter(b=>b.cause&&!b.ref&&!b.patient).map(b=>[b.id,b.x,b.y,b.z,b.a,b.whole??b.scale,b.side,b.roll])
+  const poses=bodies.filter(b=>(b.cause||b.fatalInjury)&&!b.ref&&!b.patient&&!b.kind).map(b=>[b.id,b.x,b.y,b.z,b.a,b.whole??b.scale,b.side,b.roll])
   return [...pendingRemains,...poses].slice(-128)
  }
  function restoreRemains(poses){
@@ -361,7 +361,7 @@ const trail=(()=>{
   checkPatients()
   m.clearRemains?.();m.clearPlaced?.()
   globalThis.fieldItems?.populate(m,bodies,x,y,push)
-  if(!online()&&typeof buggy!=='undefined')buggy.obstruct?.(m,near=>typeof companions!=='undefined'&&companions.timberBodies?.(near)||[])
+  if(!online()&&typeof buggy!=='undefined')buggy.obstruct?.(m,near=>things.around(near,['vehicle','person'])||[])
   if(globalThis.fieldItems?.priority){stopBeam();holding=null;fieldcraft.releaseAxe?.()}
   const terrainRev=bodies.length?m.worldRevision():0
   for(const b of bodies){
@@ -565,6 +565,7 @@ const trail=(()=>{
    if(b.ref&&typeof spawnLife!=='undefined')spawnLife.adopt(patient.id)
    down.set(patient.id,clock+1e9);m.revive(patient.id);m.defeat(patient.id,s.time+1e9)
   }
+  if(!patient.pet&&!patient.kind)globalThis.wildlifeClock?.died?.({...b,id:patient.id},'Injury')
   b.fatalInjury='Vehicle injuries';b.ref=null;b.patient=null;b.kick=b.motion=0;b.died=today()
   globalThis.fieldItems?.save?.()
  }
@@ -646,7 +647,7 @@ const trail=(()=>{
   return walkActor(o,item.x+r*Math.cos(a),item.y+r*Math.sin(a),t.walk,dt)
  }
  function respond(src,victim){
-  const sound=!victim
+  const sound=!victim,reach=src.reach??(src.ship?175:106),great=reach>=60
   const alarm=!!victim?.ref&&chase()
   // A hit always reaches its victim. Hearing, bystander reactions
   // and fallen-body physics are independent options.
@@ -660,7 +661,7 @@ const trail=(()=>{
     // A replayed hit outside this tile may have no local height.
     if(!direct&&!Number.isFinite(d))continue
     const group=victim?.ref&&o.ref&&(o.type===victim.type||alarm&&!o.ref.visitor&&!victim.ref.visitor&&typeof companions!=='undefined'&&companions.patient?.(o.ref.id))
-    if(sound?d>(src.ship?175:106):!direct&&!(group&&alarm)&&(!flags.fear||d>36||!sees(o,p,d)))continue
+    if(sound?d>reach*(!great&&lifeProfiles[o.type]?.response==='bold'?.5:1)||!great&&o.ref&&!o.ref.visitor:!direct&&!(group&&alarm)&&(!flags.fear||d>36||!sees(o,p,d)))continue
     const severity=direct?3:sound?1:2
     const origin=!direct&&victim&&!group?victim:src
     if(o.ref){
@@ -669,7 +670,7 @@ const trail=(()=>{
      // Solo land visitors already have a live wildlife brain. Keep
      // recoil, escape, avoidance and recovery on that same position.
      if(r.wildAgent&&!r.fright&&!chase()&&
-        (sound&&m.gunAlarm?m.gunAlarm(r.id,origin.x,origin.y,o.type,o.k):m.startle(r.id,origin.x,origin.y,severity,o.k)))continue
+        (sound&&great&&m.gunAlarm?m.gunAlarm(r.id,origin.x,origin.y,o.type,o.k):m.startle(r.id,origin.x,origin.y,severity,o.k)))continue
      const dir=Math.atan2(o.y-origin.y,o.x-origin.x)+.97*((r.temper??.5)-.5)
      const rush=group&&alarm
      const range=rush?44+12*(r.temper??.5):severity===1?16:27
@@ -677,7 +678,7 @@ const trail=(()=>{
      r.fright={severity,rush,end:s.time+(rush?7.8:sound?2.75:4.8),x:o.x+range*Math.cos(dir),y:o.y+range*Math.sin(dir),dir,kick:direct?.21:0}
      r.bypass=r.route=null;r.planAt=s.time
      if(!r.visitor||chase())scared.add(r)
-    }else if(sound&&m.gunAlarm)m.gunAlarm(o.id,origin.x,origin.y,o.type,o.k||1)
+    }else if(sound&&great&&m.gunAlarm)m.gunAlarm(o.id,origin.x,origin.y,o.type,o.k||1)
     else m.startle(o.id,origin.x,origin.y,severity,o.k||1)
    }
   }
@@ -694,7 +695,7 @@ const trail=(()=>{
    const p=victim||src,d=distance(o,p.x,p.y)
    if(struck)alertActor(o,src,4)
    else if(!flags.people&&!victim?.kind&&(sound?!flags.sound:d>14))continue
-   else if(sound?Math.hypot(d,o.z-p.z)<88:d<34&&sees(o,p,d))alertActor(o,src,sound?2:3)
+   else if(sound?great&&Math.hypot(d,o.z-p.z)<.83*reach:d<34&&sees(o,p,d))alertActor(o,src,sound?2:3)
   }
  }
  // An animal ran into a resident. They run, and a few blows put them down
@@ -710,10 +711,31 @@ const trail=(()=>{
   mauls.set(o.id,hits%3)
   if(hits>=3)down.set(o.id,clock+12)
  }
+ // A place in the herd is filled again: the newcomer has no wounds.
+ function reborn(id){down.delete(id);wounds.delete(id);m?.revive(id);m?.injury?.(id,1)}
+ // Something ran into a resident. They step aside, and a hard knock scares them.
+ function nudge(id,nx,ny,d,speed){
+  const o=actors.find(o=>o.id===id)
+  if(!o||down.get(id)>clock||online())return 0
+  const r=resident(o,o.x-nx,o.y-ny),x=r.x,y=r.y
+  if(speed>.7)alertActor(r,{x:o.x-2*nx,y:o.y-2*ny,z:o.z},2)
+  walkActor(r,r.x+nx,r.y+ny,Math.max(.4,speed),Math.min(.25,d/Math.max(.4,speed)))
+  return Math.max(0,(r.x-x)*nx+(r.y-y)*ny)
+ }
  function reportShot(x,y,z,ship){
   const src={x,y,z,ship}
   respond(src)
   if(online()&&(flags.sound||flags.people))liveWorld.post([8,x,y,z,+ship])
+ }
+ // One sense of hearing. Any loud thing says where it is and how many metres
+ // off it is heard. Everything with ears nearby answers in its own way: wild
+ // animals leave, bold ones only when it is close, pets are used to work, and
+ // people mind only what sounds like danger.
+ let heard=-9,loudest=0
+ function noise([x,y,z],reach){
+  if(!m||online()||!flags.sound||s.time>=heard&&s.time-heard<.4&&reach<=loudest)return
+  heard=s.time;loudest=reach
+  respond({x,y,z,reach})
  }
  function alertActor(o,src,rank,direct=false){
   if(o.until>clock&&o.rank>=rank)return
@@ -1751,9 +1773,7 @@ const trail=(()=>{
  function shotEnd(round,hit,at,missed){
   if(hit?.victim)shotHit(hit.victim,hit.part)
   // A strike close by scatters the animals around it, wherever the rifle is.
-  if(hit&&flags.sound&&!online()&&m.gunAlarm)for(const o of readAnimals()){
-   if(o.id!==hit.victim?.id&&!(down.get(o.id)>clock)&&Math.hypot(o.x-at[0],o.y-at[1],o.z-at[2])<18)m.gunAlarm(o.id,at[0],at[1],o.type,o.k||1)
-  }
+  if(hit&&!hit.victim)noise(at,60)
   if(!hit?.victim)missed?.(round,hit,at)
  }
  // True when the round has already struck someone as the trigger breaks.
@@ -1919,6 +1939,7 @@ const trail=(()=>{
    const who=guards.get(o.id);if(who)who.angry=0
    if(mine)notify(characters.name(o.id,o.kind)+(t.fight?.when==='near'?' defeated':' is out of breath · Resting'))
   }else{
+   if(!online())globalThis.wildlifeClock?.died?.(o,'Hunted')
    const life=flags.falls&&!online()?1e9:150
    down.set(o.id,clock-age+life);if(age<life)m.defeat(o.id,s.time+life-age)
    if(mine)notify(species[o.type]+' defeated'+stand)
@@ -2085,6 +2106,32 @@ const trail=(()=>{
   }
   return {o,fallen,title,lines}
  }
+ // Anyone and anything else in front of the player, from its card.
+ function assessThing(){
+  const [x,y]=alpine.local(s),ray=[c[13],c[14],c[15]],z=c[21]+1.72+(s.jump||0)-(s.crouch||0)
+  let best=8,who
+  for(const o of actors){
+   if(down.get(o.id)>clock)continue
+   const d=regionHit(o,x,y,z,ray,best)?.d
+   if(d<best){best=d;who=o}
+  }
+  const loose=who?null:globalThis.fieldItems?.aimed,car=who||loose||typeof buggy==='undefined'?null:buggy.nearby()
+  const show=(kind,o,key,here,state,meters=()=>[])=>fieldCheck.open(kind+'/'+key,()=>here()?{x:(at=things.card(kind,o()).at)[0],y:at[1],z:at[2]}:null,()=>{
+   const card=things.card(kind,o())
+   return card&&{kind:{person:'Person',item:'Thing',vehicle:'Vehicle'}[kind],title:card.name,state:state(card),meters:meters(card),details:things.lines(card)}
+  })
+  let at
+  if(who){
+   const now=()=>actors.find(o=>o.id===who.id)||who
+   return show('person',()=>({...now(),z:now().z+1.2}),who.id,()=>actors.some(o=>o.id===who.id),()=>now().mode==='flee'?'Running away':'Doing well',()=>{
+    const max=maxHealth(who),hp=wounds.get(who.id)?.hp??max
+    return [['health','Health',hp/max,hp+' / '+max+' HP']]
+   })
+  }
+  if(loose?.kind)return show('item',()=>loose,loose.kind+'/'+loose.x+'/'+loose.y,()=>globalThis.fieldItems.aimed===loose,()=>'Can be picked up')
+  if(car)return show('vehicle',()=>car,car.id||car.rover.kind,()=>buggy.nearby()===car,v=>v.note||'Ready to drive',v=>[['health','Condition',v.condition,'']])
+  return false
+ }
  function assess(){
   if(!enabled()||paused||panel||s.riding||fieldcraft.placing||!globalThis.fieldCheck)return false
   const body=typeof view==='function'&&scanAnimal(view(s))
@@ -2092,12 +2139,13 @@ const trail=(()=>{
    const o=body.o
    return fieldCheck.open('remains/'+o.id,()=>bodies.includes(o)||globalThis.fieldItems?.groundBodies?.().includes(o)||globalThis.wildlifeClock?.carcass?.(m)?.id===o.id?
     {x:o.x,y:o.y,z:o.z+.27*o.scale}:null,
-    ()=>({kind:'Wildlife',title:body.title,state:body.lines[0],meters:[],details:body.lines.slice(1)}))
+    ()=>({kind:'Wildlife',title:body.title,state:body.lines[0],meters:[],details:[...body.lines.slice(1),things.weight(things.mass('animal',o))]}))
   }
   const focus=typeof companions!=='undefined'&&companions.inspectAim?.(),p=focus?.animal
   if(!p){
    if(globalThis.garden?.track?.())return true
    if(fieldCheck.active)return fieldCheck.close()
+   if(assessThing())return true
    return fieldcraft.checkMaterial?.()||false
   }
   const id=focus.id
@@ -2129,7 +2177,7 @@ const trail=(()=>{
     ['health','Health',Math.min(hp/max,vital?.health??1),hurt?.length?hurt.join(', '):vital?Math.round(100*vital.health)+'% condition':hp+' / '+max+' HP'],
     ['food',hunger>.92?'Starving':hunger>.65?'Hungry':'Fullness',1-hunger,'Last meal · '+ago(f?.[3]??s.time-p.lastMeal)+resource(0)],
     ['water',thirst>.2?'Thirsty':'Hydration',1-thirst,'Last drink · '+ago(f?.[4]??s.time-p.lastDrink)+resource(1)]],
-    details:[lifeProfiles[p.type]?.eats?'Eats '+lifeProfiles[p.type].eats.join(', '):'',p.visitor&&m.wildFury?(n=>'Aggression '+Math.round(n*100)+'%')(m.wildFury(id)):'',globalThis.wildTraits?.of(p)?.note||(f?(f[5]?'Young':'Adult'):''),family,wraps.has(id)?'Bandaged':''],
+    details:[things.weight(things.mass('animal',p)),lifeProfiles[p.type]?.eats?'Eats '+lifeProfiles[p.type].eats.join(', '):'',p.visitor&&m.wildFury?(n=>'Aggression '+Math.round(n*100)+'%')(m.wildFury(id)):'',globalThis.wildTraits?.of(p)?.note||(f?(f[5]?'Young':'Adult'):''),family,wraps.has(id)?'Bandaged':''],
     remove:wraps.has(id)?()=>bandage(id,false):null}
   })
  }
@@ -2599,5 +2647,5 @@ const trail=(()=>{
  return {flush:save,attach,frame,draw,key:keyDown,get tinFull(){return !!state.full},fillTin(){
   if(state.full)return false
   state.full=true;state.source=-1;save();refresh();return true
- },toolBadge,saveRemains,restoreRemains,collapse,impact,guideJobs,preview,stand,refreshBelt,guide,autoEquip,scanAnimal,assess,mauled,noticeBody,calendar,people:()=>actors.map(({kind,x,y,name})=>({kind,x,y,name})),nearby:()=>m?readAnimals().concat(party.map(o=>o.ref?.wildAgent?{...o,id:o.ref.id,ref:null}:o)):[],eventHit:playerHit,get gait(){return mobility(state.condition)},eat(){repair(25);save();refresh()},get phone(){return state.hand===14&&handActive()},get pocket(){return state.hand===16&&handActive()},get saw(){return saw&&state.hand===0&&handActive()},get selected(){return state.hand===11?previousHand:saw&&state.hand===0?15:state.hand},get chase(){return chase()},chaseText,option,listMember,beginParty,populate,vehicleStep,wake,reportShot,captureAllowed,action,press,resizeShovel,get sizeKind(){return sizeKind()},fireBeam,stopBeam,get beamMode(){return ['Clear','Dig','Trench','Fill'][beamMode]},get firing(){return !!beam},get sweeping(){return !!beam&&s.time-beam.at>.18},get aerial(){return aerial()},refresh,kit,blast,select,cycle,claim,shoot,inFront,sightRange,get pickaxe(){return handActive()&&state.hand===5},get removing(){return handActive()&&state.hand===8},get binding(){return handActive()&&state.hand===10},get axe(){return handActive()&&state.hand===0},get tin(){return handActive()&&state.hand===2},get handTorch(){return handActive()&&state.hand===3},get igniting(){return handActive()&&state.hand===3&&ignite},get sling(){return sling},get torchTool(){return handActive()&&state.hand===7},get editView(){return inspecting()&&compare},get spadeMode(){return handActive()&&state.hand===6?spadeModes[spade]:null},get spawnEgg(){return handActive()&&state.hand===11},get rifle(){return state.hand===4&&handActive()},wield,hide(flying){tray.hidden=!(flying&&enabled()&&!panel);$('contextAction').hidden=$('gradeControls').hidden=$('gradeMode').hidden=sizing.hidden=use.hidden=talk.hidden=way.hidden=hp.hidden=true}}
+ },toolBadge,saveRemains,restoreRemains,collapse,impact,guideJobs,preview,stand,refreshBelt,guide,autoEquip,scanAnimal,assess,mauled,noticeBody,calendar,reborn,noise,nudge,people:()=>actors.map(({kind,id,x,y,z,tall,name})=>({kind,id,x,y,z,tall,name})),nearby:()=>m?readAnimals().concat(party.map(o=>o.ref?.wildAgent?{...o,id:o.ref.id,ref:null}:o)):[],eventHit:playerHit,get gait(){return mobility(state.condition)},eat(){repair(25);save();refresh()},get phone(){return state.hand===14&&handActive()},get pocket(){return state.hand===16&&handActive()},get saw(){return saw&&state.hand===0&&handActive()},get selected(){return state.hand===11?previousHand:saw&&state.hand===0?15:state.hand},get chase(){return chase()},chaseText,option,listMember,beginParty,populate,vehicleStep,wake,reportShot,captureAllowed,action,press,resizeShovel,get sizeKind(){return sizeKind()},fireBeam,stopBeam,get beamMode(){return ['Clear','Dig','Trench','Fill'][beamMode]},get firing(){return !!beam},get sweeping(){return !!beam&&s.time-beam.at>.18},get aerial(){return aerial()},refresh,kit,blast,select,cycle,claim,shoot,inFront,sightRange,get pickaxe(){return handActive()&&state.hand===5},get removing(){return handActive()&&state.hand===8},get binding(){return handActive()&&state.hand===10},get axe(){return handActive()&&state.hand===0},get tin(){return handActive()&&state.hand===2},get handTorch(){return handActive()&&state.hand===3},get igniting(){return handActive()&&state.hand===3&&ignite},get sling(){return sling},get torchTool(){return handActive()&&state.hand===7},get editView(){return inspecting()&&compare},get spadeMode(){return handActive()&&state.hand===6?spadeModes[spade]:null},get spawnEgg(){return handActive()&&state.hand===11},get rifle(){return state.hand===4&&handActive()},wield,hide(flying){tray.hidden=!(flying&&enabled()&&!panel);$('contextAction').hidden=$('gradeControls').hidden=$('gradeMode').hidden=sizing.hidden=use.hidden=talk.hidden=way.hidden=hp.hidden=true}}
 })()

@@ -2,7 +2,7 @@
 // needs from the pilot are proximity, a new location, and an explicit call.
 import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
-const code=['herd','companions'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+const code=['lives','things','herd','companions'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
 const start=Function('mesh','localStorage',`
  const handlers={},wildlife=[],species=Array(140).fill("animal"),alpine={local:p=>[p.x,p.y]},
   mix=(x,y,t)=>x+(y-x)*t,sat=x=>Math.min(1,Math.max(0,x)),s={body:0,walk:true,x:0,y:0,time:0,yaw:0,east:0,north:0,v:0}
