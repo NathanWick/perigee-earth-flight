@@ -119,6 +119,17 @@ struct Field {
  }
 };
 Field fields[4];
+Field& of(int kind){
+ auto& field=fields[kind==1?0:kind==2?1:kind==4?2:3];
+ if(!field.ready)field.generate(kind);
+ return field;
+}
+// Distance to the nearest side stream anywhere, also past the edge of the
+// survey. bank() below fades its survey out and may only be used for water.
+float away(int kind,float x,float y){
+ float a=mn(1272,mx(-1272,x)),b=mn(1272,mx(-1272,y));
+ return mx(0,of(kind).sample(kind,a,b))+root(sq(x-a)+sq(y-b));
+}
 float grade(int kind,float y){
  auto& field=fields[kind==1?0:kind==2?1:kind==4?2:3];
  if(!field.ready)field.generate(kind);

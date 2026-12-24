@@ -1494,7 +1494,7 @@ async function buildRenderer(gl,fixedResolution=false){
   if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog))
   gl.useProgram(prog)
   let loc={}
-  for(let key of ['cloudInverse','regionalPages[0]','changedCount','changed[0]','snowState','terrainTune','riverDrift','hasColour','hasCover','entryHeat','shock','airLayer','enhanced','basis','sun','sky','lens','tile','state','body','center','drive','footprint','deckSamples','deckHeight','cloudTime','chartOrigin','chartHeight','riverCentre[0]','survey','detail32','detail8','weather','world','paint','lunarChart','lunarHidden','pitGrid[0]'])loc[key]=gl.getUniformLocation(prog,key)
+  for(let key of ['cloudInverse','regionalPages[0]','changedCount','changed[0]','snowState','terrainTune','riverDrift','landRecipe','hasColour','hasCover','entryHeat','shock','airLayer','enhanced','basis','sun','sky','lens','tile','state','body','center','drive','footprint','deckSamples','deckHeight','cloudTime','chartOrigin','chartHeight','riverCentre[0]','survey','detail32','detail8','weather','world','paint','lunarChart','lunarHidden','pitGrid[0]'])loc[key]=gl.getUniformLocation(prog,key)
   ;['worldMap','basin','rockMap','noiseMap','milky','vapor'].forEach((key,i)=>gl.uniform1i(gl.getUniformLocation(prog,key),i))
   gl.uniform1i(gl.getUniformLocation(prog,'earthColour'),4)
   gl.uniform1i(gl.getUniformLocation(prog,'landSamples'),16)
@@ -1656,7 +1656,7 @@ async function buildRenderer(gl,fixedResolution=false){
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
  gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,768,1024,0,gl.RED,gl.UNSIGNED_BYTE,alpine.islands())
  for(const [unit,name] of [[13,'uplands'],[14,'valleys']]){
-  const data=await earthBoot.download(name+'.webp'+(name==='valleys'?'?v=193':'?v=234'))
+  const data=await earthBoot.download(name+(earthBoot.land?'-2':'')+'.webp'+(name==='valleys'?'?v=193':'?v=234'))
   const bmp=await createImageBitmap(new Blob([data],{type:'image/webp'}),{premultiplyAlpha:'none',colorSpaceConversion:'none'})
   const target=unit===13?gl.TEXTURE_2D_ARRAY:gl.TEXTURE_2D
   gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(target,gl.createTexture())
@@ -1745,6 +1745,7 @@ async function buildRenderer(gl,fixedResolution=false){
     gl.uniform4f(loc.snowState,state?.[0]||0,state?.[1]||0,+!!state,state?.[2]||0)
    }
    if(loc.terrainTune)gl.uniform4fv(loc.terrainTune,p.tune||[0,0,0,0])
+   if(loc.landRecipe)gl.uniform1f(loc.landRecipe,alpine.hydro?.()?.worldLand?.(-1)??0)
    if(loc.riverDrift)gl.uniform1f(loc.riverDrift,alpine.hydro?.()?.riversAge?.(-1)??0)
    if(loc.airLayer)gl.uniform1f(loc.airLayer,+(p.aerial!==false))
    if(loc.enhanced)gl.uniform1f(loc.enhanced,typeof trials!=='undefined'&&trials.classic?0:1)

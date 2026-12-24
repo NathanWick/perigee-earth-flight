@@ -23,7 +23,10 @@ async function play(name,viewport){
  }
  const shot=async n=>{if(shots)await page.screenshot({path:shots+'/phone-'+name+'-'+n+'.png'})}
  const view={x:viewport.width*.5,y:viewport.height*.45}
- await page.evaluate(()=>trail.select(-1));await wait(300)
+ assert.equal(await page.evaluate(()=>trail.hand),-1,'the game starts with empty hands')
+ // Notices leave out keys that a phone does not have.
+ assert.deepEqual(await page.evaluate(()=>['W drive · Shift boost','Axe  ·  Hold click or X to chop','Touchdown · E to dismount','Tin filled · 12 L · Use again to pour'].map(phoneScreen.words)),
+  ['','Axe','Touchdown','Tin filled · 12 L · Use again to pour'])
 
  // Only the stick, jump, hand and menu, plus a door or ship within reach.
  const shown=await page.evaluate(()=>[...document.querySelectorAll('#hud button,#fpsCounter,#speedometer,#fieldStatus,#miniMap,#belt,#toolBadge')].filter(e=>e.checkVisibility({visibilityProperty:true})).map(e=>e.id))

@@ -5,7 +5,10 @@ import {execFileSync} from 'node:child_process'
 const m=new WebAssembly.Instance(new WebAssembly.Module(readFileSync('public/earth3d.wasm'))).exports
 // "node source/bake-flight.mjs uplands" bakes one tile and leaves the
 // rest alone. Without a name, all tiles and the waterways are rebuilt.
-const only=process.argv[2]
+// "--land" bakes the pair for the second recipe of landform.h instead.
+const args=process.argv.slice(2),land=args.includes('--land')
+const only=args.find(a=>a!=='--land')
+if(land)m.worldLand(1)
 m.prepare();m.bake()
 const height=new Uint16Array(m.memory.buffer,m.approachHeights(),16384)
 const rgba=new Uint8Array(m.memory.buffer,m.approachColors(),65536)
@@ -52,10 +55,10 @@ for(const [name,size,rows,x,y] of [['uplands',512,512,32768,32768],['valleys',10
  execFileSync('python3',['-c',`from PIL import Image
 import sys
 img=Image.frombytes("RGBA",(${size},${rows}),sys.stdin.buffer.read())
-img.save("public/${name}.webp",quality=94,method=5,exact=True)`],{input:repeats?fold(pixels,size):pixels})
+img.save("public/${name}${land?'-2':''}.webp",quality=94,method=5,exact=True)`],{input:repeats?fold(pixels,size):pixels})
 }
 m.reliefReference(0)
-if(only)process.exit()
+if(only||land)process.exit()
 
  // Fractional water coverage per 8 m cell. Subsamples use exactly the
  // same signed distance as the water material in the landing renderer.
