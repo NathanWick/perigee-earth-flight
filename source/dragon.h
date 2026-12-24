@@ -304,6 +304,11 @@ void draw(){
  V center=place({-2,2,7});
  float d=root(dot(eye-center,eye-center));
  if(d>(shadowPass?75:1400)||(!shadowPass&&!visible(center,24)))return;
+ // It breathes and looks around slowly, and moves a wing or its jaw at times.
+ const float u=T-49*fl(T/49),limbs=u>4.8f&&u<18.2f?6:.9f;
+ const V foot=toCam({px,py,pz})+projectRay(geographic(modelTail));
+ notice::Skin skin(0xd2a60001u,1,foot,heading,notice::wait(limbs,mx(0,d-22)));
+ if(skin.held){skin.place();last=count;return;}
  float saved=fade,far=guard;int crowd=crowdLOD;crowdLOD=0;
  LocalRig rig;space({px,py,pz},heading,1,d);
  lod=shadowPass?1:d<48*detailScale?2:d<170*detailScale?1:0;

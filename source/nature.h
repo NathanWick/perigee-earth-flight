@@ -63,6 +63,15 @@ int groupSize(int t,U id){
   n=mn(n,hash(id+735)%span);
  return p.lo+int(n);
 }
+// Animals a game asks for, one to a place. They are found, drawn, hunted and
+// eaten like any other. They are never saved, and leave once out of sight
+// when the game lets them go.
+namespace guests {
+constexpr int most=64;
+struct Guest{Site p;int t;U key;int world;bool used,leaving;};
+Guest list[most];
+bool drawing=false; // One of these is being drawn, and it is alone.
+}
 Site choose(int t){
  int area=all[t].area;
  float x=east[area],y=north[area],u=0,v=0;
@@ -233,6 +242,45 @@ API(clockBase) void clockBase(double start){
  for(auto &a:thirst::ranges)a.at+=by;
  for(auto &f:thirst::fires)f.until+=by;
 }
+// How much of its life an animal has lived today.
+float ageOf(U id,U key,int t,bool lead,bool alone){
+ const float birth=rand1((id+5)^populationSeed),life=succession::year*all[t].lifeYears;
+ const auto *born=bonds::birthOf(key);
+ const float age=succession::phase(born?mx(0,regions::day-born->day):regions::day+birth*life,life);
+ // A leader, and one that lives alone, has already left its mother.
+ return lead?mix(alone?.3f:.42f,1,age):age;
+}
+double guestReply[4];
+// Who a guest with this number would be: its identity and its size.
+API(guestLook) double* guestLook(int t,U n){
+ if(t<0||t>=N)return nullptr;
+ const U id=hash(n),key=bonds::key(id,t);
+ guestReply[0]=key;guestReply[1]=sexes::sizeAt(key,t,ageOf(id,key,t,true,true));
+ return guestReply;
+}
+API(guestFits) int guestFits(int t,float x,float y){
+ return t>=0&&t<N&&!planet::id&&suitable(t,x,y)&&!modified(fl(x),fl(y))&&!habitatLost(t,x,y)&&ab(terrainZ(x+.6f,y)-terrainZ(x-.6f,y))<=1.15f;
+}
+API(guestPut) int guestPut(int t,U n,float x,float y){
+ if(!guestFits(t,x,y))return -1;
+ int slot=-1;
+ for(int i=0;i<guests::most;i++)if(!guests::list[i].used||(slot<0&&guests::list[i].leaving)){slot=i;if(!guests::list[i].used)break;}
+ if(slot>=0)guests::list[slot]={{x,y,n},t,bonds::key(hash(n),t),int(planet::id),true,false};
+ return slot;
+}
+// Is it alive and wild, and where is it now?
+API(guestSpot) double* guestSpot(int i,U key){
+ if(i<0||i>=guests::most||!guests::list[i].used||guests::list[i].key!=key)return nullptr;
+ const auto &g=guests::list[i];const auto &o=minds::find(key);
+ bool there=!bonds::unavailable(key)&&!(o.id==key&&o.impacts<0);
+ for(int j=0;there&&j<bonds::nPets&&bonds::identity(bonds::pets[j]);j++)there=bonds::identity(bonds::pets[j])!=key;
+ const bool known=o.id==key;
+ guestReply[0]=there;guestReply[1]=known?o.x:g.p.x;guestReply[2]=known?o.y:g.p.y;
+ return guestReply;
+}
+API(guestLeave) void guestLeave(int i,U key){if(i>=0&&i<guests::most&&guests::list[i].key==key)guests::list[i].leaving=true;}
+// Could the player see something appear here? Hills are not looked behind.
+API(guestSeen) int guestSeen(float x,float y){return sq(x-X)+sq(y-Y)<sq(35)||wildlifeView::ahead(x-X,y-Y,6);}
 API(scout) void scout(int t,float time){
  if(!territory(t))return;
  Site p=atHome(t,places[t]);
@@ -265,6 +313,7 @@ API(scout) void scout(int t,float time){
 }
 constexpr Site greenElk={-11.1f,5.7f,45121},summitDeer={18,1558,9173};
 int colonySize(int t,Site p,bool primary){
+ if(guests::drawing)return 1;
  auto a=all[t];
  if(!special(t,p.id)&&!planet::id)return groupSize(t,p.id);
  bool water=swims(t),air=flies(t);
@@ -298,7 +347,7 @@ void target(U key,int t,float x,float y,float z,float size,float facing,double u
 // Outside local perception use the same route, group offsets, age and
 // identity, without scheduling another territory's AI or claiming a target.
 void colony(int t,Site p,bool primary,bool remote=false,bool stray=false){
- if(!zoo::enabled(t)||rules::count(t)<=0)return;
+ if(!zoo::enabled(t)||(rules::count(t)<=0&&!guests::drawing))return;
  float d2=sq(X-p.x)+sq(Y-p.y);
  remote=remote||d2>sq((bonds::wide()?176:114)+all[t].radius);
  if(remote&&!stray&&!wildlifeView::searched(p.x,p.y))return;
@@ -346,12 +395,9 @@ void colony(int t,Site p,bool primary,bool remote=false,bool stray=false){
   U id=hash(p.id+4117*i);
   // Keep one adult in a social group. Smaller species mature sooner.
   // A fast calendar changes age, walking a route never does.
-  float birth=rand1((id+5)^populationSeed),life=succession::year*a.lifeYears;
+  const float birth=rand1((id+5)^populationSeed);
   const U key=bonds::key(id,t);
-  const auto *born=bonds::birthOf(key);
-  float age=succession::phase(born?mx(0,regions::day-born->day):regions::day+birth*life,life);
-  // A leader, and one that lives alone, has already left its mother.
-  if(!i)age=mix(n==1?.3f:.42f,1,age);
+  const float age=ageOf(id,key,t,!i,n==1);
   bool young=age<sexes::infancy;
   float size=sexes::sizeAt(key,t,age);
   float phase=now*(.78f+rand1(id+1)*.21f)+birth*TAU;
@@ -425,7 +471,7 @@ void colony(int t,Site p,bool primary,bool remote=false,bool stray=false){
    if(span>sq(wildlifeView::reach()))continue;
    const bool shown=wildlifeView::ahead(u-X,v-Y,3*size+2);
    if(span>sq(wildlifeView::localReach())&&!shown)continue;
-   if(known&&d2>sq(.8f*wildlifeView::localReach())&&span<sq(wildlifeView::localReach()))noteStray(t,home,primary);
+   if(known&&!guests::drawing&&d2>sq(.8f*wildlifeView::localReach())&&span<sq(wildlifeView::localReach()))noteStray(t,home,primary);
    // A herd is remote by its home, and slow frames hold back whole herds.
    // The animal itself can still be standing beside the viewer. Give any
    // animal in skin range its body. Only a truly distant one is a shape.
@@ -450,21 +496,24 @@ void colony(int t,Site p,bool primary,bool remote=false,bool stray=false){
   auto &agent=minds::advance(memory,key,t,p,size,x,y,facing,r,young,tracked||d2<sq(38+a.radius),flight);
   agent.cycle=age;agent.young=young;agent.social=n>1;
   agent.family=young&&i&&a.form!=Form::solo?bonds::key(hash(p.id),t):0;
-  x=agent.x;y=agent.y;facing=agent.yaw;phase=agent.phase;flight=agent.loft+agent.airZ;
+  // Between two steps it keeps going the way it went.
+  const float ahead=mx(0,T-agent.stamp)*agent.speed;
+  double ax=agent.x+ahead*cos1(agent.yaw),ay=agent.y+ahead*sin1(agent.yaw);
+  x=ax;y=ay;facing=agent.yaw+mx(0,T-agent.stamp)*agent.turn;phase=agent.phase;flight=agent.loft+agent.airZ;
   int action=agent.action;motion=agent.gait;float sharedRest=agent.rest;
   if(params[127]){
    if(double *o=bonds::other(key)){
     x=o[2];y=o[3];facing=o[4];phase=o[5];flight=o[6];motion=o[7];sharedRest=o[8];
     // Continue from the last authoritative location if that pilot departs.
-    agent.x=o[2];agent.y=o[3];agent.yaw=facing;agent.phase=phase;
+    ax=agent.x=o[2];ay=agent.y=o[3];agent.yaw=facing;agent.phase=phase;
    }
    bonds::publish(key,agent.x,agent.y,facing,phase,flight,motion,sharedRest);
   }
-  const V offset={float(agent.x-x),float(agent.y-y),0};
+  const V offset={float(ax-x),float(ay-y),0};
   float d=root(sq((x-X)+offset.x)+sq((y-Y)+offset.y));
   const bool farLand=!air&&!water&&(ab(x)>=524288||ab(y)>=524288);
   const float floorZ=water||air?elevation(x,y):bonds::ground(x,y);
-  float lift=farLand?walkHeight(agent.x,agent.y)-floorZ:0;
+  float lift=farLand?walkHeight(ax,ay)-floorZ:0;
   if(!water&&!air&&agent.deep>0){
    float line=freeSurface(x,y);
    lift=line-floorZ-mn(.56f*size,waterDepth(x,y))+.022f*sin1(T*4+phase);
@@ -486,9 +535,9 @@ void colony(int t,Site p,bool primary,bool remote=false,bool stray=false){
   live++;
   // Far terrain is drawn in larger steps than it is walked on. Stand a
   // distant animal on the ground the player sees, not above or inside it.
-  if(!air&&!water&&d>110)lift+=(drawHeight(agent.x,agent.y)-floorZ-lift)*sm(110,170,d);
+  if(!air&&!water&&d>110)lift+=(drawHeight(ax,ay)-floorZ-lift)*sm(110,170,d);
   if(h<210&&(d<(bonds::wide()?152:105)||(wildlifeView::hunting()&&wildlifeView::ahead(x-X,y-Y,3*size+2))))
-   target(key,t,x,y,floorZ+lift+flight+size*.69f,size,facing,agent.x,agent.y);
+   target(key,t,x,y,floorZ+lift+flight+size*.69f,size,facing,ax,ay);
   if(wildlifeView::distant(key,t,{x,y,floorZ+lift+flight+(water?.69f*size:0)},offset,size,facing,sharedRest))continue;
   if(!visible({x,y,floorZ+lift+flight+.6f*size},size*2.35f+1))continue;
   encounter::drinking=action==minds::Drink;
@@ -511,13 +560,23 @@ void colony(int t,Site p,bool primary,bool remote=false,bool stray=false){
   V priorTail=modelTail;
   modelTail=modelTail+offset;
   if(!air&&!water)modelTail.z+=flight+lift;
-  if(t>=27)zoo::show(t,x,y,facing,phase,size,id);
-  else if(t<10||t==26)beast(t,x,y,facing,size,phase,id);
-  else if(t==12)dolphin(x,y,facing,phase,id);
-  else if(t==24)salmon(x,y,facing,phase,id);
-  else if(air)migration::wings(x,y,floorZ+flight+size*.21f,facing,size,(1-resting)*sin1(phase*(k<.35f?17:6)),t,id);
-  else migration::creature(t,x,y,facing,size,phase,motion,id);
-  if(count>skinStart)coat(skinStart,t,x,y,floorZ+flight,facing,size,key,water||air?0:sharedRest);
+  // A held animal keeps its last pose and goes on moving with its feet.
+  const float across=notice::distance(x,y,floorZ+lift+flight);
+  const V foot=toCam({x,y,air||water?floorZ+lift+flight:floorZ})+projectRay(geographic(modelTail));
+  const bool plain=!tracked&&key!=bonds::highlight&&!care::reacting(key);
+  notice::Skin skin(key,U(t)*8+crowdLOD+4096u*care::cursor,foot,facing,plain?notice::wait(minds::stir(agent,t,size),across):0,agent.stamp==T);
+  if(skin.held){
+   bonds::Capture record(id,t,x,y,size,facing);
+   if(!record.skip)skin.place();
+  }else{
+   if(t>=27)zoo::show(t,x,y,facing,phase,size,id);
+   else if(t<10||t==26)beast(t,x,y,facing,size,phase,id);
+   else if(t==12)dolphin(x,y,facing,phase,id);
+   else if(t==24)salmon(x,y,facing,phase,id);
+   else if(air)migration::wings(x,y,floorZ+flight+size*.21f,facing,size,(1-resting)*sin1(phase*(k<.35f?17:6)),t,id);
+   else migration::creature(t,x,y,facing,size,phase,motion,id);
+   if(count>skinStart)coat(skinStart,t,x,y,floorZ+flight,facing,size,key,water||air?0:sharedRest);
+  }
   modelTail=priorTail;
   encounter::feedingPrey=encounter::drinking=false;encounter::fatigue=0;
   resting=feeding=headTurn=0;strideWeight=1;loft=-1;crowdLOD=0;
@@ -693,7 +752,7 @@ API(preyNear) int preyNear(int t,double x,double y){
 // search (9 cells in each direction) plus one cell for camera pullback.
 constexpr int pageRadius=10,pageWidth=2*pageRadius+1;
 static_assert(wildlifeView::surveyRadius+wildlifeView::routeMargin<pageRadius*41);
-constexpr int maxCandidates=(N+2+pageWidth*pageWidth)*48;
+constexpr int maxCandidates=(N+2+guests::most+pageWidth*pageWidth)*48;
 static_assert(maxCandidates<=bonds::eraseCapacity/2);
 U candidates[maxCandidates];
 API(wildKeys) U* wildKeys(){return candidates;}
@@ -706,6 +765,7 @@ API(wildPage) int wildPage(int a,int b){
  };
  add(1,45121);add(26,9173);
  for(int t=0;t<N;t++)if(zoo::enabled(t))add(t,places[t].id);
+ for(auto &g:guests::list)if(g.used)add(g.t,g.p.id);
  for(int i=a-pageRadius;i<=a+pageRadius;i++)for(int j=b-pageRadius;j<=b+pageRadius;j++){
   Site p;
   int t=localSpecies(i,j,a*41.f,b*41.f,1e9f,p);
@@ -785,6 +845,14 @@ void draw(){
   const float u=q.primary?q.p.x:(fl(q.p.x/41)+.5f)*41,v=q.primary?q.p.y:(fl(q.p.y/41)+.5f)*41;
   if(!wildlifeView::searched(q.p.x,q.p.y)||(!q.primary&&!wildlifeView::searched(u,v,22)))
    colony(q.t,q.p,q.primary,true,true);
+ }
+ for(auto &g:guests::list)if(g.used){
+  if(g.leaving){
+   const double *at=guestSpot(int(&g-guests::list),g.key);
+   if(!at[0]||!guestSeen(at[1],at[2])){g.used=false;continue;}
+  }
+  if(g.world!=int(planet::id))continue;
+  guests::drawing=true;colony(g.t,g.p,false);guests::drawing=false;
  }
  admission::previous=admission::used;
  memcpy(admission::known,admission::next,admission::used*sizeof(admission::SiteKey));

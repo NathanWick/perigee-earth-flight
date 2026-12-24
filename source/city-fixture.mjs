@@ -6,9 +6,11 @@ export function cityFixture(){
  const el={},$=id=>el[id]??=stub()
  $('toolTabs').children=[stub(),stub(),stub()]
  const data=new Map()
- const code=['physics','universe','alpine','forge','buggy','wild','lives','habitat','joinery','metro','collapse','market-place','commons'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+ const code=['physics','universe','alpine','aiming','forge','bodies','buggy','wild','lives','habitat','joinery','metro','collapse','market-place','commons'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
  return Function('wasm','$','document','window','canvas','localStorage','handlers',
   code.replace('let m,config,nHull','let m=wasm,config=new Float32Array(wasm.memory.buffer,wasm.config(),256),nHull')+`
+  // No loose timber stands about in this city.
+  physicalBodies.member=()=>{}
   let s=home(),panel='',paused=false,audio=false,dialog,trades=0
   const itemDial={show(a){dialog=a}},fieldcraft={market(){trades++},clear(){},travel(){},replay(){},rackAck(){},prepareImpact(){}}
   function menu(value){paused=value}

@@ -794,7 +794,7 @@ globalThis.treeline=(()=>{
 
   // ------------------------------------------------ models and their pictures
   const models=Array(64).fill(null),extents=new Float32Array(256),layers=new Float32Array(256).fill(-1)
-  const stats={trees:0,near:0,triangles:0,draws:0,squares:0,models:0,waiting:0,detail:1,gather:0}
+  const stats={trees:0,hidden:0,near:0,triangles:0,draws:0,squares:0,models:0,waiting:0,detail:1,gather:0}
   const siteSize=64,sites=()=>new Float32Array(m.memory.buffer,m.standSites(),16*4096)
   const lone=gl.createBuffer(),stream=gl.createBuffer()
   gl.bindBuffer(gl.ARRAY_BUFFER,lone);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([1,.5,0,-1].flatMap(leaves=>[0,0,0,1,0,0,0,0,1,1,1,0,0,leaves,0,0])),gl.STATIC_DRAW)
@@ -912,11 +912,20 @@ globalThis.treeline=(()=>{
    b.dirty=false;b.count=0;b.low=1e9;b.high=-1e9
    for(const q of b.squares)if(q.count){b.count+=q.count;b.low=Math.min(b.low,q.low);b.high=Math.max(b.high,q.high)}
    if(!b.count)return
-   const data=new Float32Array(b.count*16);let n=0
-   for(const q of b.squares)if(q.count){
-    data.set(q.data,n);const dx=q.west-b.west,dy=q.south-b.south
-    for(const end=n+q.data.length;n<end;n+=16){data[n]+=dx;data[n+1]+=dy}
-   }
+   // Sixteen cells, each one run of the buffer, so that those behind a ridge
+   // can stay out of the call.
+   const cells=Array.from({length:16},()=>({count:0,low:1e9,high:-1e9,west:1e9,east:-1e9,south:1e9,north:-1e9}))
+   const cellOf=(x,y)=>Math.min(3,Math.max(0,Math.floor(4*x/b.wide)))+4*Math.min(3,Math.max(0,Math.floor(4*y/b.deep)))
+   const each=visit=>{for(const q of b.squares)if(q.count){const d=q.data,dx=q.west-b.west,dy=q.south-b.south;for(let o=0;o<d.length;o+=16)visit(d,o,d[o]+dx,d[o+1]+dy)}}
+   each((d,o,x,y)=>{
+    const c=cells[cellOf(x,y)],h=d[o+3];c.count++
+    c.low=Math.min(c.low,d[o+2]);c.high=Math.max(c.high,d[o+2]+1.15*h+1)
+    c.west=Math.min(c.west,x-h);c.east=Math.max(c.east,x+h);c.south=Math.min(c.south,y-h);c.north=Math.max(c.north,y+h)
+   })
+   let first=0;for(const c of cells){c.first=c.next=first;first+=c.count;c.x=(c.west+c.east)/2;c.y=(c.south+c.north)/2;c.r=Math.hypot(c.east-c.west,c.north-c.south)/2}
+   const data=new Float32Array(b.count*16)
+   each((d,o,x,y)=>{const n=16*cells[cellOf(x,y)].next++;data.set(d.subarray(o,o+16),n);data[n]=x;data[n+1]=y})
+   b.cells=cells.filter(c=>c.count)
    b.buffer??=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b.buffer);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW)
    if(!b.array){b.array=gl.createVertexArray();gl.bindVertexArray(b.array);gl.bindBuffer(gl.ARRAY_BUFFER,corners);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);places(b.buffer,0);gl.bindVertexArray(null)}
   }
@@ -1093,7 +1102,7 @@ globalThis.treeline=(()=>{
   function draw(u){
    view=u
    const [x,y,z]=u.camera,b=u.axes,tx=1/u.focal[0],ty=1/u.focal[1],K=u.pixels
-   stats.triangles=stats.draws=stats.near=stats.trees=0
+   stats.triangles=stats.draws=stats.near=stats.trees=stats.hidden=0
    const seen=(cx,cy,cz,r)=>{const dx=cx*u.east,X=b[0]*dx+b[1]*cy+b[2]*cz,Y=b[3]*dx+b[4]*cy+b[5]*cz,Z=b[6]*dx+b[7]*cy+b[8]*cz;return Z>-r&&Math.abs(X)<Z*tx+r*Math.hypot(1,tx)&&Math.abs(Y)<Z*ty+r*Math.hypot(1,ty)}
    gl.disable(gl.CULL_FACE)
    // Models.
@@ -1101,7 +1110,7 @@ globalThis.treeline=(()=>{
    const [big,mid,low]=thresholds.map(n=>n*detail),limit=62*K/low
    const lists=gather(x,y,limit,(dx,dy,d,o)=>{
     const h=d[o+3],dz=d[o+2]-z+h*.5,s=h*K/Math.hypot(dx,dy,dz)
-    if(s<low||!seen(dx,dy,dz,h*(.52+.3*d[o+8])))return -1
+    if(s<low||!seen(dx,dy,dz,h*(.52+.3*d[o+8]))||m.hidden(x+dx,y+dy,d[o+2]+1.15*h+1,h))return -1
     stats.near++
     return s>big?1:s>mid?2:4
    })
@@ -1118,8 +1127,21 @@ globalThis.treeline=(()=>{
     const mid=(q.low+q.high)/2
     if(!seen(q.west+q.wide/2-x,q.south+q.deep/2-y,mid-z,Math.hypot(q.wide/2+12,q.deep/2+12,(q.high-q.low)/2)))continue
     gl.uniform2f(card.at('corner'),q.west-x,q.south-y)
-    gl.bindVertexArray(q.array);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,q.count)
-    stats.trees+=q.count;stats.draws++
+    // Leave out what stands behind land. Short gaps are cheaper to draw.
+    let from=0,to=0
+    const flush=()=>{
+     if(to<=from)return
+     gl.bindVertexArray(q.array);if(q.first!==from)places(q.buffer,q.first=from)
+     gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,to-from);stats.trees+=to-from;stats.draws++
+    }
+    for(const c of q.cells){
+     const cx=q.west+c.x,cy=q.south+c.y
+     if(!seen(cx-x,cy-y,(c.low+c.high)/2-z,Math.hypot(c.r,(c.high-c.low)/2)))continue
+     if(m.hidden(cx,cy,c.high,c.r)){stats.hidden+=c.count;continue}
+     if(c.first-to>160){flush();from=c.first}else if(to<=from)from=c.first
+     to=c.first+c.count
+    }
+    flush()
    }
    // Trade a little detail for speed in the thickest woods. The change is
    // slow, and every tree blends from one level into the next.
@@ -1158,7 +1180,7 @@ globalThis.treeline=(()=>{
     gl.activeTexture(gl.TEXTURE0+CARDS);gl.bindTexture(gl.TEXTURE_2D_ARRAY,album);gl.uniform1i(at('cards'),CARDS)
     gl.uniform4fv(at('layers[0]'),layers);gl.uniform4fv(at('extents[0]'),extents);gl.uniform1f(at('reach_'),reach*1.1)
     gl.uniform3f(at('toward'),v.slope[0]/n,v.slope[1]/n,1/n)
-    for(const q of blocks.values()){if(q.dirty)settle(q);if(!q.count||nearest(q,v.x,v.y)>reach)continue;gl.uniform2f(at('corner'),q.west-v.x,q.south-v.y);gl.bindVertexArray(q.array);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,q.count)}
+    for(const q of blocks.values()){if(q.dirty)settle(q);if(!q.count||nearest(q,v.x,v.y)>reach)continue;gl.uniform2f(at('corner'),q.west-v.x,q.south-v.y);gl.bindVertexArray(q.array);if(q.first)places(q.buffer,q.first=0);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,q.count)}
    }
    if(level<2){
     begin(caster);gl.uniform1i(caster.at('posed'),0);gl.uniform1i(caster.at('leaves'),LEAVES)
