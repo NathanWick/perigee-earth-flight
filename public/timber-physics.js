@@ -92,7 +92,7 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals,standing){
   }
   const pins=(shop.links?.(t)||[]).filter(e=>e.offset).map(e=>[e,e.offset])
   const radius=Math.max(...start.flatMap(p=>[0,1].map(i=>Math.hypot(...sub(g.at(p,i),center))+p[6]+(p[12]||0))))
-  active.set(key,{radius,mass:mass*560,yawRate:0,t,list,start,poses:start,hinges,controls,pins,center,inertia,age:-delay,vel:[0,0,0],omega:0,spin:0,
+  active.set(key,{radius,mass:mass*kinds.materials.wood.density,yawRate:0,t,list,start,poses:start,hinges,controls,pins,center,inertia,age:-delay,vel:[0,0,0],omega:0,spin:0,
    axes:[[1,0,0],[0,1,0],up],changed:false,quiet:0})
  }
  function nearby(x,y,r=2,force=false){
@@ -338,7 +338,7 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals,standing){
   const center=poses.reduce((sum,p,i)=>add(sum,scale(mid(p),weights[i]/mass)),zero)
   const radius=Math.max(...poses.flatMap(p=>[0,1].map(i=>Math.hypot(...sub(g.at(p,i),center))+p[6]+(p[12]||0))))
   if(radius>40)return
-  return advance({poses,t:t||{},center,radius,inertia:radius*radius,age:0,mass:mass*560,list:poses},true)
+  return advance({poses,t:t||{},center,radius,inertia:radius*radius,age:0,mass:mass*kinds.materials.wood.density,list:poses},true)
  }
  function advance(b,inspect=false){
   const gravity=9.81*localGravity(globalThis.groundId||0)/localGravity(0)

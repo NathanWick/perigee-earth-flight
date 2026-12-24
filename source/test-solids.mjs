@@ -8,7 +8,7 @@ const c=new Float32Array(m.memory.buffer,m.config(),256)
 const {physicalBodies,things,world}=Function('m',`const world={vehicle:[],titan:[],item:[]},s={},alpine={local:()=>[0,0],hydro:()=>m},
  buggy={bodies:(x,y,r)=>world.vehicle.filter(o=>Math.hypot(o.x-x,o.y-y)<r),label:()=>''},giants={solids:(x,y,r)=>world.titan.filter(o=>Math.hypot(o.x-x,o.y-y)<r+o.r)}
  globalThis.fieldItems={solids:world.item}
- ${read('public/bodies.js','utf8')+read('public/things.js','utf8').replace('globalThis.things=','const things=')};return {physicalBodies,things,world}`)(m)
+ ${read('public/bodies.js','utf8')+read('public/kinds.js','utf8')+read('public/things.js','utf8').replace('globalThis.things=','const things=')};return {physicalBodies,things,world}`)(m)
 // Open ground without a tree or rock.
 let X,Y
 for(let i=0;i<4000&&X==null;i++){const x=-1500+(i%60)*50,y=-3700+Math.floor(i/60)*50;if(!m.solidHit(x,y,m.terrainLevel(x,y),14,3)&&!m.treeNear(x,y,14))[X,Y]=[x,y]}

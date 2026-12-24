@@ -99,6 +99,8 @@ Build 214 reached +0.2 dBFS and -8.3 LUFS in the pile-up, and -10.0 LUFS for one
 
 `node source/test-routines.mjs` checks the daily life of Juniper City: the same date gives the same place, lanes, crossings and red lights are kept, and whoever is touched wakes and finds the way back. It also has a limit on the time a frame may take.
 
+`node source/test-limbs.mjs` ruins an arm of each Titan and checks that it comes off without a jump, falls, lies still, stays solid and is drawn where it lies.
+
 `node source/test-parts.mjs` checks what a hit does to one part: hearts, legs, tires, engines and Titan limbs.
 
 `node source/test-births.mjs` checks that a dead animal's place is filled again by date alone, that older losses stay gone, and that only males court and fight for a mate.

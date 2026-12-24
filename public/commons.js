@@ -5,7 +5,7 @@ globalThis.civic=(()=>{
  const cityIcon='M2 28h28M5 28V13h7v15m0-16V5h10v23m0-12h6v12M16 10h2m-2 5h2m-2 5h2'
  const zones=['Welcome gardens','Blue Lagoon','Great Plains','Sun Dunes','Forest Trail','Ice Ridge','Canopy Walk','Butterfly Grove','Marsh Trail']
  const accents=[0x247d71,0x138ca2,0xc7782e,0xe55c3e,0x358565,0x4376b4,0xa35066,0x9b62ac,0x55943a]
- const wet=t=>t===12||t===24||t>=27&&t<=58||t===77||t>=140&&t<=143
+ const wet=t=>lifeProfiles[t].habitatType==='aquatic'
  function zone(t){
   const {home,area}=lifeProfiles[t]
   if(wet(t))return 1
@@ -44,7 +44,7 @@ globalThis.civic=(()=>{
    plots[i]=plot
    if(type<0)continue
    const p=lifeProfiles[type],kit=animalPen.needs(p).map(([key])=>animalPen.preferred(p,key))
-   const swim=wet(type),fly=plot.zone===6||type===139||type===11||type===23||type>=79&&type<=86
+   const swim=wet(type),fly=plot.zone===6||p.fly==='free'
    const scale=Math.max(.65,Math.min(swim?1.55:2.1,p.scale))
    Object.assign(plot,{swim,fly,kit,scale,fittings:swim?[kit[0],'bask']:kit,animal:{breed:50021+type*7,type,scale,id:0,resident:true,publicPen:true,color:0,name:species[type]}})
    byType[type]=plot
