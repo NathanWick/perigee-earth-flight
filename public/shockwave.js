@@ -57,7 +57,7 @@ globalThis.shockwave=(()=>{
   for(const list of [waves,echoes])for(let i=list.length;i--;)if(list[i].age>reach(list[i].r)/speed+linger)list.splice(i,1)
   if(waves.length>1)meet()
   publish()
-  if(typeof giants!=='undefined')giants.blast?.()
+  globalThis.things?.gust()
   if(q.walk&&typeof alpine!=='undefined'){
    const hit=crossed(...alpine.local(q),q.jump||0)
    if(hit&&!(struck?.wind>=hit.wind))struck=hit

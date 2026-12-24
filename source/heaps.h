@@ -94,8 +94,9 @@ API(houseInfo) float *houseInfo(int i){
  return houseCard;
 }
 API(houseUnder) int houseUnder(float x,float y){return heaps::under(x,y,true);}
-API(houseNear) int houseNear(float x,float y,float r){
- for(int i=1;i<framewood::assemblyLimit;i++){
+// The first standing one with a number above `after`, so a caller can go on.
+API(houseNear) int houseNear(float x,float y,float r,int after){
+ for(int i=mx(0,after)+1;i<framewood::assemblyLimit;i++){
   auto &q=framewood::lots[i];
   if(q.kind&&x>q.west-r&&x<q.east+r&&y>q.south-r&&y<q.north+r&&!q.lost())return i;
  }

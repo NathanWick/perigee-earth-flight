@@ -93,13 +93,15 @@ void moving(){
 }
 void ruins(){
  const float seen=fade;
- for(int i=0;i<heaps::count;i++){
+ for(int k=0;k<heaps::piles;k++)for(int i=heaps::heap[k].first;i<heaps::heap[k].last;i++){
   auto &q=heaps::scraps[i];
   if(impactArea(q.center.x,q.center.y))continue;
   const float d2=dot(eye-q.center,eye-q.center);
   if(d2>sq(shadowPass?60:420)||(!shadowPass&&!visible(q.center,radius(q))))continue;
   space(q.center,0,1,root(d2));
-  const V c=(q.bark?grove::heartwood(q.bark):rgb(q.tint))*(.7f+.24f*rand1(U(i)*9871));
+  // Where a fire went over the ground, what it left is charred.
+  const float coal=regions::cover(q.center.x,q.center.y)==2?.16f:1;
+  const V c=(q.bark?grove::heartwood(q.bark):rgb(q.tint))*coal*(.7f+.24f*rand1(U(i)*9871));
   if(!q.t){rod(q.a,q.b,q.w,q.w,c,d2<1600?8:5,true);continue;}
   const V u=q.side*q.w,v=q.normal*q.t,l=q.axis*(.5f*q.length);
   auto face=[&](V n,V a,V b){const V p=q.center+n;surface(p-a-b,p+a-b,p+a+b,c);surface(p+a+b,p-a+b,p-a-b,c);};
