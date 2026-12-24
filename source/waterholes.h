@@ -235,6 +235,11 @@ float pace(float need,float stroll,float run,float stamina){
  if(need>.70f)return run*(.78f+.22f*stamina);
  return mix(stroll*1.08f,run*.65f,sm(.4f,.70f,need));
 }
+// Whether there is enough rain on this spot to drink. One place to ask, for
+// when the ground keeps its own moisture.
+bool rainwater(double x,double y){
+ return wet>.4f&&!planet::barren()&&winterCover(x,y,terrainZ(x,y))<.2f;
+}
 bool visit(Agent &o,int t,float k,float stroll,float run,const Peer *prey){
  const bool shoreFood=all[t].food==fish||all[t].food==lives::filter;
  auto edible=[&](double x,double y){
@@ -265,8 +270,7 @@ bool visit(Agent &o,int t,float k,float stroll,float run,const Peer *prey){
  }
  // Rain fills every hollow and leaf. Nobody walks far for a river in it.
  if(o.puddleUntil>T&&o.action==Drink&&o.thirst>.05f){o.desire=0;return true;}
- if(dry(o)&&o.action!=Drink&&wet>.4f&&!flies(t)&&(o.waterRange<0||o.waterRange>18)&&!planet::barren()&&
-    winterCover(o.x,o.y,terrainZ(o.x,o.y))<.2f){
+ if(dry(o)&&o.action!=Drink&&!flies(t)&&(o.waterRange<0||o.waterRange>18)&&rainwater(o.x,o.y)){
   o.puddleUntil=T+5+3*random(o);o.toward=o.look=o.yaw;o.gx=o.x;o.gy=o.y;
   o.action=Drink;o.desire=0;o.until=o.puddleUntil;return true;
  }

@@ -502,6 +502,7 @@ Snowy owl|${small}, Puffin
 Fennec fox|${insects}, Hare, Starling, Crested gecko, Leopard gecko, Bearded dragon
 American badger|${small}, Bumblebee, Honeybee, Carpenter ant, Corn snake, Garden snail
 Leatherback turtle|Moon jellyfish, Sea nettle
+Jaguar|Tapir, Boar, Red deer, Galápagos tortoise, Box turtle
 Dragon|Red deer, Elk, Bison, Wild horse, Mountain sheep, Boar, Zebra, Dromedary, Ibex, Aurora reindeer, Highland cow, Holstein cow, Mountain goat, Alpaca, Llama, Pig
 Blacktip reef shark|Spotted stingray, Clownfish, Blue tang, Butterflyfish, Lionfish, Pufferfish, Swordfish, Barracuda, Koi, Rainbow trout
 `.trim().split('\n')){

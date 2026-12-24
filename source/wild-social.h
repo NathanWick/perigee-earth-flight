@@ -168,7 +168,7 @@ bool visit(Agent &o,int t,float k,float stroll,float run){
   // roll hundreds of dice per frame just by surrounding the walker.
   float bold=rand1(o.id+341);
   sniff=attracted||(curious(t)&&params[129]<1.2f&&bold<.58f&&d<6.8f);
-  charge=!sniff&&boldSpecies(t)&&fierce>0&&bold<.6f*fury(o,t)&&T>=nextCharge&&d<4.7f*mn(1.6f,fierce)&&d>1.4f&&
+  charge=!sniff&&boldSpecies(t)&&fierce>0&&bold>1-.6f*fury(o,t)&&T>=nextCharge&&d<4.7f*mn(1.6f,fierce)&&d>1.4f&&
    rand1(o.id+U(fl(T/18))*677)<.36f*fierce;
   if(!sniff&&!charge)return false;
   o.foodVisit=attracted;
