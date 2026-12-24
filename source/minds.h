@@ -112,7 +112,8 @@ struct Index {
  // cell, and a hunter look over open ground, without a wider grid scan.
  int hunters[256],nHunters;
  void add(const Agent &o,U group,int t,float k){
-  if(n==total)return;
+  // One that flew up is out of reach of those on the ground.
+  if(n==total||o.aloft&&!flies(t))return;
   auto &cell=head[seed(fl(o.x/9),fl(o.y/9))&1023];
   row[n]={o.id,group,t,o.action,cell,o.x,o.y,o.speed*cos1(o.yaw),o.speed*sin1(o.yaw),k,o.action==Chase||o.action==Stalk?o.quarry:0};
   cell=++n;
@@ -1110,7 +1111,7 @@ void fly(Agent &o,int t,float k,float dt){
 // Put a bird on its path, wherever that is by now.
 void board(Agent &o,float height){
  const auto &c=skyway::course;
- o.aloft=c.up;o.perched=!c.up&&c.branch;o.loft=height;o.floor=elevation(o.x,o.y);o.rise=c.vz;
+ o.aloft=c.up;o.perched=!c.up&&c.branch;o.loft=c.up||c.branch?height:0;o.floor=elevation(o.x,o.y);o.rise=c.vz;
  o.speed=c.up?dist(c.vx,c.vy):0;o.spread=c.up;o.effort=c.up;o.turn=o.flare=0;
  o.action=c.up?Travel:Rest;o.desire=0;o.until=T+3*rand1(o.id+61);
 }
@@ -1139,7 +1140,7 @@ bool airborne(Agent &o,int t,float k,float dt){
   }else if(c.up&&!o.foodVisit&&!o.feeding&&o.action!=Drink&&o.action!=SeekWater&&o.shock<T){
    o.aloft=true;o.rise=1;
   }
-  if(o.aloft){o.perched=false;o.action=Travel;o.speed=mx(o.speed,1.2f);o.effort=1;o.panic=0;}
+  if(o.aloft){o.perched=false;o.deep=0;o.loft=mx(o.loft,waterDepth(o.x,o.y));o.action=Travel;o.speed=mx(o.speed,1.2f);o.effort=1;o.panic=0;}
  }
  if(o.perched&&(!c.branch||T>o.until&&(hungry(o)||dry(o))&&c.homeZ-elevation(o.x,o.y)>0&&!params[134]))o.perched=false;
  if(o.aloft){o.action=T<o.flushUntil?Flee:Travel;fly(o,t,k,dt);}

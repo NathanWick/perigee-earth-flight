@@ -1359,7 +1359,8 @@ const alpine=(()=>{
      float grains=texture(grass,uv*vec2(.32,1.28)).g-.46;
      float coat=.095*sin(12.*uv.x+2.7*cos(8.*uv.y))+.55*grains;
      if(family==1.)coat+=.069*sin(192.*uv.y+5.*sin(22.*uv.x)+grains*4.);
-     else if(family==4.)coat+=.113*sin(91.*uv.x+63.*uv.y+3.6*abs(sin(17.*uv.y)));
+     // Birds have feathers of their own, so theirs is only a hint.
+     else if(family==4.)coat+=.022*sin(91.*uv.x+63.*uv.y+3.6*abs(sin(17.*uv.y)));
      else {
       float rim=smoothstep(.31,.49,length(cell));
       coat+=.105-.19*rim+.12*cell.y;

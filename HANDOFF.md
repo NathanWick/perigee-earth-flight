@@ -6,8 +6,9 @@
 - Where a bird is follows from the clock: `source/skyways.h` turns `wingRows` in `source/ecology.mjs` (lowest and highest flight, pace, loop, seconds aloft and at rest, and soar, cloud or line) into a path. Far birds are drawn right on it. Close ones steer along it with the turns and climbs a body can make (`fly` in `source/minds.h`), and look ahead for hills.
 - Between flights they sit on the branch of their nest tree, or hop about on the ground. Someone who comes within 6 m of a branch flushes them, less if they trust people. `flushUntil` is how long they stay away.
 - `avian::pose` says what a body does (effort, bank, climb, flare). Pets, portraits and other players' birds leave it alone and beat their wings by the clock.
+- Ducks, swans and flamingos have two shapes: their `Stand` on the ground and the water, and the shared body in the air (`source/birds/waterfowl.h`). `avian::pose.open` decides which is drawn. Between flights they live like any land animal, `skyway::shore` is the shallow water or bank where each comes down, and chicks stay behind (`skyway::grown`).
 - A bird of a few pixels is `avian::mark`. Wingbeats are part of `stir`, so the shared update rule draws them often enough.
-- Test with `node source/test-birds.mjs`. Bake `source/rest-shapes.mjs` and `source/gallery.mjs --animals` after changing a body.
+- Test with `node source/test-birds.mjs` and `node source/test-waterfowl.mjs`. Bake `source/rest-shapes.mjs` and `source/gallery.mjs --animals` after changing a body.
 
 ## The camera stays in front of walls
 

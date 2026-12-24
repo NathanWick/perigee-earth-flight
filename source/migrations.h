@@ -4,12 +4,13 @@ constexpr U coats[]={0x938884,0xf6b853,0xede8db,0xc78238,0xff8591,0x587144,0xc98
 float clock;
 void creature(int t,float x,float y,float a,float scale,float phase,float speed,U signature){
  float d=root(sq(x-X)+sq(y-Y)),z=bonds::ground(x,y);
- if(d>wildlifeView::rigRange(315)||!visible({x,y,z+1.5f},6)||(!bonds::active&&z>terrainZ(x,y)+1))return;
+ if(d>wildlifeView::rigRange(315)||!visible({x,y,z+1.5f+(avian::pose.open>0?modelTail.z:0)},6)||(!bonds::active&&!avian::flying(t)&&z>terrainZ(x,y)+1))return;
  float k=scale*wildlifeView::rigSize(315,195,d)*sm(300,160,h);if(k<.01f)return;
  const auto self=sexes::seen(signature,t,scale);
  bonds::Capture record(signature,t,x,y,k,a);if(record.skip)return;
  if(!bonds::active&&d<55&&visible({x,y,z+.9f*k},.3f))seen|=1<<t;
  LocalRig tile;space({x,y,z},a,k,d);
+ if(avian::flying(t))return avian::soars(t,x,y,d,k,signature,phase);
  float brace=catchStep(encounter::identity(signature),x,y,z,k,d);
  if(t==17&&avian::stands({t,self.male(),false,d<14&&!crowdLOD,d<20*bonds::detail()&&!crowdLOD,k,d,phase,resting,0,signature}))return;
  V fur=rgb(coats[t-13]),dark=fur*.6f,black=rgb(0x271f20),bone=rgb(0xffedc1);

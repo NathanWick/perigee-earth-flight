@@ -78,6 +78,33 @@ float homeLand(float x,float y,U id){
  if(s.x!=x||s.y!=y||s.edits!=::revision+1||T<s.at||T-s.at>1)s={x,y,elevation(x,y),T,::revision+1};
  return s.z;
 }
+// Waterfowl swim, walk and feed like other animals between their flights, and
+// take to the air once they are no longer chicks.
+bool fowl(int t){return lives(t)&&!flies(t);}
+bool grown(int t,float age){return lives(t)&&(flies(t)||age>.3f);}
+// Where one of them comes down: its own place in the group, on shallow water
+// if the home has any, or else on the bank.
+struct Shore{U id;float homeX,homeY,x,y,at;U edits;} shores[1024];
+const Shore &shore(int t,const Site &p,int i,float k){
+ const U id=hash(p.id+4117u*i+t);
+ Shore &s=shores[id&1023];
+ if(s.id==id&&s.homeX==p.x&&s.homeY==p.y&&s.edits==::revision+1&&T>=s.at&&T-s.at<20)return s;
+ s={id,p.x,p.y,p.x,p.y,T-3*rand1(id),::revision+1};
+ const float turn=TAU*rand1(p.id+401),own=i*2.39996f+turn,apart=(.4f+1.1f*k)*root(float(i));
+ bool dry=false;
+ for(int j=0;j<26;j++){
+  // The whole group tries the same places, so it stays together.
+  const float a=turn+j*2.39996f,r=j?1.6f*root(float(j)):0,close=1-.03f*j;
+  const float x=p.x+r*cos1(a)+close*apart*cos1(own),y=p.y+r*sin1(a)+close*apart*sin1(own);
+  if(commons::which(x,y)>=0||modified(fl(x),fl(y)))continue;
+  // As deep as they may walk in, and for a swimmer deep enough to float.
+  const float depth=waterDepth(x,y);
+  const bool wet=depth>(t==17?.05f:.26f*k)&&depth<mx(.36f,.54f*k)&&land(x,y)>.14f;
+  if(wet||!dry&&depth<.02f&&suitable(t,x,y)){s.x=x;s.y=y;dry=true;}
+  if(wet)break;
+ }
+ return s;
+}
 Course chart(int t,const Site &p,int i,float k,float awake,float time,float x,float y){
  Course c;c.has=true;c.low=all[t].wings.low;
  // The group sits along the branch that carries the nest, leader at the tip.
@@ -89,6 +116,9 @@ Course chart(int t,const Site &p,int i,float k,float awake,float time,float x,fl
   const float a=TAU*rand1(p.id+401),r=minds::dist(b.tree.x-p.x,b.tree.y-p.y),step=mn(.34f*i,r*.8f);
   c.homeX=p.x-step*cos1(a);c.homeY=p.y-step*sin1(a);
   z=homeLand(p.x,p.y,p.id)+height+(i?-.12f-.65f*(step+.22f)/(r+.22f):.03f);
+ }else if(fowl(t)){
+  const Shore &s=shore(t,p,i,k);
+  c.homeX=s.x;c.homeY=s.y;z=homeLand(s.x,s.y,s.id)+mx(0,waterDepth(s.x,s.y));
  }else{
   if(waterDepth(x,y)>.03f||modified(fl(x),fl(y))){x=p.x;y=p.y;}
   c.homeX=x;c.homeY=y;z=homeLand(x,y,p.id+19*i+7);
