@@ -276,7 +276,8 @@ globalThis.motorcar=(()=>{
   const [half,wide,high]=new Float32Array(m.memory.buffer,m.motorSpec(style),3)
   for(let i=0;i<f.length;i+=10){
    f[i]/=half;f[i+1]/=wide;f[i+2]=f[i+2]*2/high-1
-   f[i+3]*=half;f[i+4]*=wide;f[i+5]*=high/2
+   const l=Math.hypot(f[i+3],f[i+4],f[i+5])||1
+   f[i+3]*=half/l;f[i+4]*=wide/l;f[i+5]*=high/2/l
   }
   return f
  }
