@@ -60,7 +60,7 @@ The choice stays on the device (`perigee.pilotLook`), never in a save. In a room
 ## Still separate
 
 - Co-op players are drawn from `crew` in `people.h`, from an explorer outfit, or from a worn look. They share models with everyone here, but are moved by a person.
-- The three quest givers' quests are numbered by `job` in saves.
+- The three quest givers' quests are numbered by `job` in saves. The quests themselves are in `public/jobs.js`.
 - Animals decide for themselves in `source/minds.h`. They have their own shared system.
 
 ## Trees and things

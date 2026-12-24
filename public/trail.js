@@ -6,25 +6,15 @@ const trail=(()=>{
  const roster=characters.list,anyone=characters.find('mira').traits
  const traitsOf=o=>o.traits||characters.find(o.id)?.traits||anyone
  // Whoever hands out a line of quests.
- const residents=[0,1,2].map(job=>roster.find(p=>p.traits.job===job)),rangers=residents.map(p=>p.name)
- // Goal numbers also identify the exact objective in the shared event log.
- // The first three retain the original save format and reward counters.
- const goals=[
-  {job:0,title:'Water for the camp',action:'Fill water tin',request:'The cooking pot is empty. Bring back fresh water from a river or the desert oasis. Leave the salt water in the lagoon.'},
-  {job:1,title:'A hunter’s trail',type:0,action:'Hunt red deer',request:'The camp needs venison. Follow a wild red deer and take it with your sword or Longshot. Leave the tame ones alone.'},
-  {job:2,title:'Above Pinecrest',site:0,action:'Survey the summit',request:'We need the height of the ridge north of the manor. Get your boots on the North summit and take a reading.'},
-  {job:1,title:'Along the shallows',type:17,action:'Watch a flamingo',request:'I’m keeping a count of the birds at Rosewater Delta. Get a clear look at a wild flamingo without hurting it.'},
-  {job:1,title:'Prairie watch',type:2,action:'Watch a bison',request:'The bison move across Thunder Prairie. See how close you can get to one without disturbing the herd.'},
-  {job:1,title:'At the treeline',type:1,action:'Watch an elk',request:'I’ve seen elk come down from the woods. See if you can spot one of the wild ones from the trail.'},
-  {job:2,title:'Above the bend',site:1,action:'Survey the overlook',request:'The river cuts deep into Ember Canyon. Take a reading from the sandstone overlook on the east bank.'},
-  {job:2,title:'The ice line',site:4,action:'Survey the gorge',request:'We need another reading above the ice at Frostcut Gorge. Stand at the trailhead on the rim.'},
-  {job:0,title:'Oasis water',basin:7,action:'Sample the oasis',request:'The trail crew needs a water sample from the oasis at Mirage Springs. Fill your water tin there.'}
- ]
+ const residents=jobs.givers.map((_,job)=>roster.find(p=>p.traits.job===job)),rangers=residents.map(p=>p?.name)
+ // The jobs are data, in jobs.js. Their numbers also identify the exact
+ // objective in the shared event log and in saves.
+ const {givers,pay,place:green}=jobs,goals=jobs.list,taskOf=q=>goals[q?.goal]?.task
  const where=i=>i===-1?'Underground spring':reserves[i][0]
  const surveySite=i=>i?{name:where(i),x:reserves[i][2],y:reserves[i][3],radius:12}:northSummit
- const observed=g=>g.job===1&&g.type!==0
+ const observed=g=>g.task==='watch'
  const matches=(g,area)=>!g.basin||area===g.basin
- const state={hand:-1,crowns:[],armor:0,hp:100,full:false,done:[0,0,0],quest:null}
+ const state={hand:-1,crowns:[],armor:0,hp:100,full:false,done:jobs.givers.map(()=>0),quest:null}
  try{Object.assign(state,JSON.parse((globalThis.worldVault||localStorage).getItem(store)||'{}'))}catch{}
  // Every start is with empty hands, whatever was out when the game was left.
  state.hand=-1
@@ -192,10 +182,10 @@ const trail=(()=>{
   const q=state.quest,home=residents[q.job]
   if(home){
    if(goals[q.goal]?.job!==q.job){
-    q.goal=q.job
-    if(q.job===2&&!q.ready)q.change='Ivo now needs a reading from the North summit.'
+    q.goal=goals.findIndex(g=>g.job===q.job)
+    if(!q.ready&&givers[q.job].moved)q.change=givers[q.job].moved
    }
-   if(q.id!==home.id)q.change=q.change||'Your ranger is now on Pinecrest Green.'
+   if(q.id!==home.id)q.change=q.change||'Your ranger is now on '+green+'.'
    q.id=home.id;q.x=home.x;q.y=home.y
   }
  }
@@ -211,7 +201,7 @@ const trail=(()=>{
  'M10 8h12v17H10ZM6 9h4v12H4ZM22 9h4l2 12h-6ZM12 26v4m8-4v4']
  const html=(tag,id,host,content='')=>{const el=document.createElement(tag);el.id=id;el.innerHTML=content;host.append(el);return el}
  const hud=$('hud'),tray=html('div','belt',hud),talk=html('button','interact',$('controlDock')),way=html('div','questArrow',hud,'<i>↑</i><span></span>'),use=html('button','useItem',hud),hp=html('div','vitals',hud)
- const sheet=html('dialog','ranger',document.body,'<small></small><h2></h2><p></p><div id="jobInfo"></div><div class="pay">Reward · 3 logs and full health</div><div class="jobButtons"><button id="takeJob"></button><button id="otherJob"></button><button id="walkAlong"></button><button id="tradeGoods">Trade</button><button id="later">Close</button></div>')
+ const sheet=html('dialog','ranger',document.body,'<small></small><h2></h2><p></p><div id="jobInfo"></div><div class="pay">Reward · '+pay.text+'</div><div class="jobButtons"><button id="takeJob"></button><button id="otherJob"></button><button id="walkAlong"></button><button id="tradeGoods">Trade</button><button id="later">Close</button></div>')
  const gearBox=html('div','outfit',$('trailBag'))
  $('trailBag').querySelector('h2').after(gearBox)
  const story=html('div','mission',gearBox),arm=html('div','armorSlots',gearBox)
@@ -1517,13 +1507,13 @@ const trail=(()=>{
  function aim(q,x,y){
   if(q.ready)return {...rangerAt(q.job),name:'Return to '+rangers[q.job]}
   const g=goals[q.goal]
-  if(g.job===0){
+  if(g.task==='fetch'){
    const o=water(x,y,g.basin)
    if(!o)return null
    const near=s.walk&&distance(o,x,y)<6
    return {...o,name:near?(atWater(x,y)===o.area?'Fill water tin · 3 + X':'Approach the water'):where(o.area)+' · Water'}
   }
-  if(g.job===2)return surveySite(g.site)
+  if(g.task==='survey')return surveySite(g.site)
   // Prefer a real individual from the live simulation. Keep tracking that
   // animal through turns instead of switching every time two paths cross.
   const live=(!s.walk?[]:readAnimals()).filter(o=>o.type===g.type&&distance(o,x,y)<99&&!(down.get(o.id)>clock))
@@ -1545,12 +1535,12 @@ const trail=(()=>{
   if(!m||!goals[goal])return null
   const g=goals[goal],q={job:g.job,goal},p=aim(q,...alpine.local(s))
   if(!p)return null
-  const target=g.job===0?{kind:'water',x:p.x,y:p.y,name:'Fresh water'}:
-   g.job===2?{kind:'place',x:p.x,y:p.y,radius:p.radius,name:p.name}:
+  const target=g.task==='fetch'?{kind:'water',x:p.x,y:p.y,name:'Fresh water'}:
+   g.task==='survey'?{kind:'place',x:p.x,y:p.y,radius:p.radius,name:p.name}:
    {kind:'animal',type:g.type,x:p.x,y:p.y,name:species[g.type]}
   // Say what to do. The buttons depend on the device and are in the prompts.
-  const task=g.job===0?'Fill your water tin '+(g.basin?'at '+where(g.basin):'with fresh water')+'.':
-   g.job===2?'Stand at '+(g.site?where(g.site):'the North summit')+' and take a reading.':
+  const task=g.task==='fetch'?'Fill your water tin '+(g.basin?'at '+where(g.basin):'with fresh water')+'.':
+   g.task==='survey'?'Stand at '+(g.site?where(g.site):'the North summit')+' and take a reading.':
    observed(g)?'Get within 15 m of a wild '+species[g.type].toLowerCase()+' and watch it for two seconds.':
    'Hunt a wild '+species[g.type].toLowerCase()+' with your sword or Longshot.'
   return {id:'ranger.'+goal,name:g.title,goal:task,target}
@@ -1575,11 +1565,11 @@ const trail=(()=>{
  }
  function directions(q){
   const g=goals[q.goal]
-  if(q.ready)return (q.note?q.note+'\n':'')+'Report to '+rangers[q.job]+' on Pinecrest Green.'
-  if(g.job===0)return (g.basin?where(g.basin):'Fresh water')+' · Stand at the bank, select the water tin with 3 and press X.'
-  if(g.job===2)return surveySite(g.site).name+' · Stand on the ground inside the survey area and press F.'
+  if(q.ready)return (q.note?q.note+'\n':'')+'Report to '+rangers[q.job]+' on '+green+'.'
+  if(g.task==='fetch')return (g.basin?where(g.basin):'Fresh water')+' · Stand at the bank, select the water tin with 3 and press X.'
+  if(g.task==='survey')return surveySite(g.site).name+' · Stand on the ground inside the survey area and press F.'
   if(observed(g))return 'Face a wild '+species[g.type].toLowerCase()+' within 15 m for two seconds. Keep it in sight.'
-  return 'Hunt a wild red deer with the sword (2) or Longshot (5). Use X or click.'
+  return 'Hunt a wild '+species[g.type].toLowerCase()+' with the sword (2) or Longshot (5). Use X or click.'
  }
  function complete(goal,note){
   const q=state.quest
@@ -1589,9 +1579,7 @@ const trail=(()=>{
   notify('Objective complete · Return to '+rangers[q.job])
  }
  function jobOffers(job){
-  const primary=job===2?[2,6,7][state.done[2]%3]:job
-  const alt=job===1?3+state.done[1]%3:job===0&&state.done[0]?8:null
-  return alt===null?[primary]:[primary,alt]
+  return givers[job].offers(state.done[job])
  }
  // A pin is a route, never a remote quest acceptance. Pending jobs point to
  // the moving ranger, accepted ones inherit the exact live quest objective.
@@ -1600,7 +1588,7 @@ const trail=(()=>{
   return goals.map((g,type)=>{
    const {job}=g,active=q?.goal===type,available=jobOffers(job).includes(type)
    const ready=active&&q.ready
-   const location=m?.impactArea?.(residents[job].x,residents[job].y,0)?' beyond the crater rim.':' on Pinecrest Green.'
+   const location=m?.impactArea?.(residents[job].x,residents[job].y,0)?' beyond the crater rim.':' on '+green+'.'
    const objective=active?directions(q):available?'Talk to '+rangers[job]+location:'Finish more jobs for '+rangers[job]+' to unlock this offer.'
    return {type,name:g.title,description:g.request,objective,ranger:rangers[job],animal:g.type,available,active,ready,
     destination(){
@@ -1638,9 +1626,9 @@ const trail=(()=>{
    const g=goals[goal],ready=same&&q.ready
    const guide=same?q:{job,goal},pos=aim(guide,npc.x,npc.y)
    sheet.querySelector('h2').textContent=g.title
-   sheet.querySelector('p').textContent=ready?['That’s enough for the whole camp. Thank you.','That’s exactly what I needed. Thanks for going out there.','I’ll add that reading to our trail map.'][job]:g.request
-   const supplied=job===0&&state.full&&matches(g,state.source)
-   const route=pos&&!ready&&!supplied?(g.job===0?where(pos.area):g.job===1?(pos.range?'Wildlife habitat':species[g.type]):pos.name)+' · '+formatRange(distance(pos,npc.x,npc.y)):''
+   sheet.querySelector('p').textContent=ready?givers[job].thanks:g.request
+   const supplied=g.task==='fetch'&&state.full&&matches(g,state.source)
+   const route=pos&&!ready&&!supplied?(g.task==='fetch'?where(pos.area):g.type!=null?(pos.range?'Wildlife habitat':species[g.type]):pos.name)+' · '+formatRange(distance(pos,npc.x,npc.y)):''
    info.textContent=ready?(q.note||'Ready to report'):supplied?'You already have the water.':directions(guide)+(route?'\n'+route:'')
    if(q&&!same)info.textContent+='\nReplaces “'+goals[q.goal].title+'”.'
    main.textContent=ready?'Claim reward':same?'Keep tracking':q?'Replace quest':'Accept quest'
@@ -1653,10 +1641,10 @@ const trail=(()=>{
    main.onclick=()=>{
     sheet.close();menu(false)
     if(ready){
-     if(job===0){state.full=false;state.source=0}
-     repair(100);state.done[job]++;state.quest=null;fieldcraft.reward(3)
+     if(g.task==='fetch'){state.full=false;state.source=0}
+     repair(pay.health);state.done[job]++;state.quest=null;fieldcraft.reward(pay.logs)
      const reward=globalThis.gear?.reward('quest',q.goal+'/'+state.done[job])
-     notify('Quest complete · +3 logs · Full health'+(reward?' · '+reward.name:''))
+     notify('Quest complete · '+pay.note+(reward?' · '+reward.name:''))
     }else if(!same){
      state.quest={job,goal,x:npc.x,y:npc.y,id:npc.id,ready:supplied}
      notify(supplied?'Tin ready · Talk to '+rangers[job]:g.title)
@@ -2075,7 +2063,7 @@ const trail=(()=>{
    if(!a||event.mine||event.age>4||!enabled()||state.quest?.goal!==a[1])return
    const [x,y]=alpine.local(s)
    if(Math.hypot(x-a[2],y-a[3])>100)return
-   if(goals[a[1]].job===0){state.full=true;state.source=a[1]===8?7:m.region(a[2],a[3])}
+   if(goals[a[1]].task==='fetch'){state.full=true;state.source=goals[a[1]].basin??m.region(a[2],a[3])}
    assisting=true;complete(a[1],'Completed with your crew');assisting=false
   })
  }
@@ -2343,7 +2331,7 @@ const trail=(()=>{
    if(state.full){
     if(waterLab.spill()){
      state.full=false;state.source=0
-     if(state.quest?.job===0){state.quest.ready=false;delete state.quest.note;trackReset()}
+     if(taskOf(state.quest)==='fetch'){state.quest.ready=false;delete state.quest.note;trackReset()}
      save();refresh()
     }
     return true
@@ -2352,7 +2340,7 @@ const trail=(()=>{
    if(!area)notify('Stand at an open freshwater bank or in the shallows')
    else{
     state.full=true;state.source=area
-    if(q?.job===0&&!q.ready&&matches(goals[q.goal],area))complete(q.goal,'Water from '+where(area))
+    if(taskOf(q)==='fetch'&&!q.ready&&matches(goals[q.goal],area))complete(q.goal,'Water from '+where(area))
     else{save();refresh();notify('Tin filled · 12 L · Use again to pour')}
    }
   }else if(ignite)fieldcraft.ignite()
@@ -2417,7 +2405,7 @@ const trail=(()=>{
   return k==='KeyX'&&press('key')
  }
  function surveyReady(q,x,y){
-  if(q?.job!==2||q.ready||!enabled()||s.climb||s.jump>.06||s.falling||s.skid)return false
+  if(taskOf(q)!=='survey'||q.ready||!enabled()||s.climb||s.jump>.06||s.falling||s.skid)return false
   const site=surveySite(goals[q.goal].site)
   if(distance(site,x,y)>site.radius)return false
   return Math.abs(c[21]-m.terrainLevel(x,y))<1.4
@@ -2464,12 +2452,12 @@ const trail=(()=>{
   way.hidden=false
   way.firstChild.hidden=!target
   if(!target){
-   way.lastChild.textContent=g.job===0?'No open bank · Try another river':'No fresh tracks · Searching'
+   way.lastChild.textContent=g.task==='fetch'?'No open bank · Try another river':'No fresh tracks · Searching'
    return
   }
   const d=distance(target,x,y)
   let label=target.name
-  if(foot&&!q.ready&&g.job===2&&d<=target.radius){
+  if(foot&&!q.ready&&g.task==='survey'&&d<=target.radius){
    if(surveyReady(q,x,y)){
     talk.hidden=false;talk.textContent='Take reading · '+(typeof pad!=='undefined'&&pad.using?pad.legend('Y'):'F')
     label='Survey point'

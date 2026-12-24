@@ -8,10 +8,12 @@ globalThis.makings=(()=>{
  // one      what a single one is called, when that is not the name on the left
  // worth    coins for one. Without it nobody trades it
  // shelf    where the market keeps it
+ // tray     a part of that shelf, for a shelf with much on it
  // always   the pack lists it, also when there is none
  // lies     its number among the things that wait on the ground to be walked
  //          over. Anything else goes straight into the pack
  // found    a lucky find: which kinds of digging turn it up
+ // kept     who keeps it, when that is not the pack itself (see `join`)
  const goods={
   log:{name:'Logs',worth:3,shelf:'Materials',always:true,lies:0},
   kindling:{name:'Kindling',worth:2,shelf:'Materials',always:true},
@@ -127,6 +129,17 @@ globalThis.makings=(()=>{
   [k,typeof n==='number'?n:Math.max(n.least||0,Math.floor(long/n.per))]).filter(([,n])=>n>0)
  for(const [kind,ways] of Object.entries(becomes))for(const list of Object.values(ways))
   if(typeof list==='object')for(const k in list)if(!goods[k])throw Error(kind+' turns into '+k+', which no pack can hold')
- for(const r of recipes)for(const k in {...r.needs,...typeof r.gives==='object'?r.gives:{}})if(!goods[k])throw Error(r.key+' takes '+k+', which no pack can hold')
- return {goods,finds,ground,becomes,bindings,builds,recipes,campfire,one,price,from}
+ // Something another part of the game keeps, such as a harvest, joins the pack
+ // with a row of the same shape and `kept`: how it counts, takes and adds, and
+ // whether there is room for more now. From then on it can be a price, be made
+ // and be traded like the rest, and it stays in the save it always was in.
+ function join(name,row){
+  if(goods[name])throw Error('A pack already holds '+name)
+  goods[name]=row
+ }
+ // Run once everything has joined.
+ function check(){
+  for(const r of recipes)for(const k in {...r.needs,...typeof r.gives==='object'?r.gives:{}})if(!goods[k])throw Error(r.key+' takes '+k+', which no pack can hold')
+ }
+ return {goods,finds,ground,becomes,bindings,builds,recipes,campfire,one,price,from,join,check}
 })()

@@ -24,6 +24,8 @@ struct Build{
  U bar=0;                    // A band across the end of every flight feather, if any.
  float paddle=.45f;          // How open the toes stay in flight, 1 as on the ground.
  float hold=0;               // The effort at which the wings go still, for a kind that beats and glides.
+ float trail=0;              // How far long legs reach out behind the body in flight.
+ float draft=0;              // How much lower the body lies afloat than it stands.
 };
 // Where a sheet of feathers sits, for the colour of its underside.
 enum Part{Arm,Fingers,Coverts,Tail};
@@ -56,13 +58,25 @@ struct Kind{
 #include "birds/kingfisher.h"
 #include "birds/hummingbird.h"
 #include "birds/puffin.h"
+#include "birds/waterfowl.h"
 namespace avian {
-enum Look{Eagle,Starling,Macaw,BarnOwl,SnowyOwl,Toucan,Kingfisher,Hummingbird,Puffin,Looks};
-constexpr Kind kinds[Looks]={eagle::kind,starling::kind,macaw::kind,barnOwl::kind,snowyOwl::kind,toucan::kind,kingfisher::kind,hummingbird::kind,puffin::kind};
-int lookOf(int t){return t==10?Eagle:t==21?Starling:t==22?Macaw:t>=126&&t<=131?BarnOwl+t-126:-1;}
+enum Look{Eagle,Starling,Macaw,BarnOwl,SnowyOwl,Toucan,Kingfisher,Hummingbird,Puffin,Drake,Duck,Swan,Flamingo,Looks};
+constexpr Kind kinds[Looks]={eagle::kind,starling::kind,macaw::kind,barnOwl::kind,snowyOwl::kind,toucan::kind,kingfisher::kind,hummingbird::kind,puffin::kind,flight::drake::kind,flight::duck::kind,flight::swan::kind,flight::flamingo::kind};
+int lookOf(int t){return t==10?Eagle:t==21?Starling:t==22?Macaw:t>=126&&t<=131?BarnOwl+t-126:t==124?Drake:t==125?Swan:t==17?Flamingo:-1;}
+// These have a second shape for the ground and the water, see stands() below.
+bool twoShapes(int look){return look>=Drake;}
+// The coat of this one, for a kind whose sexes differ.
+int dress(int look,U id,int t,float k){
+ if(!twoShapes(look))return look;
+ const auto self=sexes::seen(id,t,k);
+ youth=look==Swan?1-sm(.20f,.56f,self.age):0;
+ return look==Drake&&!self.male()?Duck:look;
+}
 // What the owner of the body knows about its flight. Portraits, pets and
 // birds of another player leave most of it alone.
-struct Pose{float effort=1,bank=0,rise=0,flare=0,tuck=0;bool timed=false,perched=false;};
+// `open` is how far one with two shapes has its wings out, and `above` its
+// height over the water or the ground.
+struct Pose{float effort=1,bank=0,rise=0,flare=0,tuck=0;bool timed=false,perched=false;float open=0,above=0;};
 Pose pose;
 float rate(int t){const int look=lookOf(t);return look<0?1:kinds[look].build.hz;}
 // A turn at this speed leans the body this far. Left is positive in a turn
@@ -71,6 +85,10 @@ float banked(float speed,float turn){return -mx(-1.05f,mn(1.05f,speed*turn/9.8f)
 // Where a wing is in its beat. One that nobody steps keeps its own time.
 float beatAt(int look,float phase){return look<0||pose.timed?phase:T*TAU*kinds[look].build.hz+phase;}
 // A bird that beats its wings all the time holds an effort of one.
+bool flying(int t){return pose.open>.3f&&twoShapes(lookOf(t));}
+// Afloat the body lies lower than it stands. A bird that has just left the
+// water, or is about to touch it, is still that low.
+float sunk(int look,float k,bool water){return water?kinds[look].build.draft*k*(1-sm(0,.9f*k,pose.above)):0;}
 struct Posed{Pose old=pose;Posed(Pose p){pose=p;}~Posed(){pose=old;}};
 
 // Roll the frame into a turn, about the body and not about the feet.
@@ -166,8 +184,16 @@ void draw(int look,int type,float d,float k,U id,float open,float phase){
    skin.section(p,q.wide*girth[i],q.deep*girth[i]*ribs,coat(i));
   }
   const float turn=foldBody?0:headTurn*(1-.6f*flying);
-  frame.to(mix(lean,gaze,.5f));p=p+axisX*q.neck+axisY*(turn*.25f);
-  skin.section(p,mx(q.wide*.46f,q.head*.80f),mx(q.deep*.48f,q.head*.82f),coat(8));
+  // A long neck rises from the breast and stretches forward as the bird gets up.
+  const bool lengthy=q.neck>.25f;const float up=lengthy?1.2f*(1-s):0;
+  frame.to(mix(lean,gaze,.5f)+up);
+  if(lengthy)for(int i=0;i<2;i++){
+   const float u=i?.62f:.30f;
+   const float g=mix(q.wide*.40f,q.head*.72f,root(u));
+   skin.section(p+axisX*(q.neck*u)+axisY*(turn*.25f*u),g,g*1.04f,coat(7+i));
+  }
+  p=p+axisX*q.neck+axisY*(turn*.25f);
+  skin.section(p,lengthy?q.head*.72f:mx(q.wide*.46f,q.head*.80f),lengthy?q.head*.75f:mx(q.deep*.48f,q.head*.82f),coat(lengthy?9:8));
   // An upright bird carries its head over its breast, not out in front.
   const float rears=sm(.15f,.95f,lean);
   frame.to(gaze);p=p-axisX*(.62f*q.head*rears)+axisZ*(.42f*q.head*rears);
@@ -295,13 +321,13 @@ void draw(int look,int type,float d,float k,U id,float open,float phase){
   auto step=footfall(phase,1,j,strideWeight,.21f);
   const float spread=mix(.40f,.62f,strideWeight)*q.wide;
   V stand=origin+frame.x*(.10f*q.len+(1-flying)*.30f*step.reach)+axisY*(j*spread)+frame.z*(.022f+.40f*step.lift);
-  V trail=at(-.80f*q.len,j*.30f*q.wide,(q.tucks-.62f)*q.deep),land=hip+frame.x*(q.leg*.55f)-frame.z*(q.leg*.95f);
+  V trail=at(-.80f*q.len-q.trail,j*.30f*q.wide,(q.tucks-.62f)*q.deep),land=hip+frame.x*(q.leg*.55f)-frame.z*(q.leg*.95f);
   V toe=foldBody?at(-.45f*q.len,j*.5f*q.wide,-.9f*q.deep):mix(stand,mix(trail,land,pose.flare),s);
   V knee=mix(hip,toe,.45f)-ahead*(.10f*q.len*(1-.5f*s));
   const float r=q.shank;
   const float thigh=1-mn(1,1.6f*q.tucks)*s;
   if(near)oval(mix(hip,knee,.15f)+above*(.4f*(1-thigh)*q.deep),V{.16f*q.len,.27f*q.wide,.40f*q.deep}*thigh,q.trousers&&!q.web?mix(back,belly,.5f):belly,7);
-  rod(mix(hip,knee,.5f),knee,(q.trousers?.060f:.040f)*k,r*1.1f*k,q.trousers?mix(back,belly,.5f):foot,5);
+  rod(mix(hip,knee,q.trail>0?0:.5f),knee,(q.trousers?.060f:.040f)*k,r*1.1f*k,q.trousers?mix(back,belly,.5f):foot,5);
   rod(knee,toe,r*k,r*k*.8f,foot,5);
   if(!near)continue;
   const float claw=mix(1,q.paddle,s*(1-pose.flare)),reach=q.claw*claw;
@@ -314,6 +340,13 @@ void draw(int look,int type,float d,float k,U id,float open,float phase){
    if(q.web&&i>-1&&i<2)surface(toe,end,toe+(fx*(1-.12f*(i-1)*(i-1))+axisY*(.42f*(i-1)))*reach-down*.6f,foot);
   }
  }
+}
+// One with two shapes, in the air. The frame is on the ground below it.
+void soars(int t,float x,float y,float d,float k,U id,float phase){
+ const int look=dress(lookOf(t),id,t,k);
+ origin.z-=sunk(look,k,waterDepth(x,y)>.24f*k);
+ tilt(pose.open);
+ draw(look,t,d,k,id,pose.open,phase);
 }
 }
 // The kinds that live on the ground or on the water have a shape of their own.

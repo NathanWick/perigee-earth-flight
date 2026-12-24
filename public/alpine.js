@@ -1364,7 +1364,8 @@ const alpine=(()=>{
       float strands=texture(grass,uv*vec2(1.3,8.7)+grains*.05).g+.6*texture(grass,uv.yx*vec2(17.,2.9)).g-.74;
       coat=.05*sin(9.*uv.x+2.*cos(7.*uv.y))+.22*grains+.34*strands;
      }
-     else if(family==4.)coat+=.113*sin(91.*uv.x+63.*uv.y+3.6*abs(sin(17.*uv.y)));
+     // Birds have feathers of their own, so theirs is only a hint.
+     else if(family==4.)coat+=.022*sin(91.*uv.x+63.*uv.y+3.6*abs(sin(17.*uv.y)));
      else {
       float rim=smoothstep(.31,.49,length(cell));
       coat+=.105-.19*rim+.12*cell.y;
@@ -2535,6 +2536,7 @@ const alpine=(()=>{
   m.enableWalkTrees()
   config=new Float32Array(m.memory.buffer,m.config(),256)
   companions.attach(m)
+  globalThis.holidays?.attach(m)
   if(typeof spawnLife!=='undefined')spawnLife.attach(m)
   if(typeof trail!=='undefined')trail.attach(m,config)
   if(typeof fieldcraft!=='undefined')fieldcraft.attach(m,config)

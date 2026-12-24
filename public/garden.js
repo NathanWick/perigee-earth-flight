@@ -818,7 +818,9 @@ globalThis.garden=(()=>{
   take(i){
    if(room||!model?.basket[i])return false
    model.basket[i]--;globalThis.worlds?.auto?.();return true
-  }
+  },
+  room:()=>!room&&!!model,
+  add(i,n){model.basket[i]+=n;globalThis.worlds?.auto?.();return true}
  })
  function navigate(edge,x=0,y=0,dt=0){
   return farmWheel.input(edge,x,y,dt)
