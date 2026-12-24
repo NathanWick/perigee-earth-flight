@@ -758,14 +758,14 @@ globalThis.treeline=(()=>{
   const card=make(`
    ${place}
    layout(location=0) in vec2 at;
-   uniform mat3 axes;uniform vec2 focal;uniform float pixels,scale,switchAt;uniform vec4 layers[64],extents[64];
+   uniform mat3 axes;uniform vec2 focal;uniform float pixels,scale,switchAt,grown;uniform vec4 layers[64],extents[64];
    flat out vec3 leaf_,right_,up_,front_,glow_;flat out vec2 mist_;out vec2 at_;flat out float size_,snow_,shade_,near_;flat out vec4 frame;flat out float layer_,through_,solid_;flat out vec4 jewel_;flat out vec3 bark_;flat out vec2 mixing;
    ${lighting}${shadowMaps.shader}
    void main(){
     vec3 base=stem();float h=siteA.w,d=length(base+vec3(0.,0.,h*.5));
     size_=h*pixels/d;
     float flat_=bushy()?length(base):length(base.xy),end=siteC.z*scale;
-    near_=1.-smoothstep(end*.80,end,flat_);
+    near_=grown*(1.-smoothstep(end*.80,end,flat_));
     // Out of range, still a model, or outside the view: nothing to work out.
     vec3 eye=transpose(axes)*(base+vec3(0.,0.,h*.5));float room=h*1.1;
     gl_Position=vec4(2.,2.,2.,1.);
@@ -1075,12 +1075,12 @@ globalThis.treeline=(()=>{
    if(!b.count)return
    // Sixteen cells, each one run of the buffer, so that those behind a ridge
    // can stay out of the call.
-   const cells=Array.from({length:16},()=>({count:0,low:1e9,high:-1e9,west:1e9,east:-1e9,south:1e9,north:-1e9}))
+   const cells=Array.from({length:16},()=>({count:0,born:-1e9,low:1e9,high:-1e9,west:1e9,east:-1e9,south:1e9,north:-1e9}))
    // Squares of bushes are no larger than one such cell.
    const cellOf=brushy(b)?()=>0:(x,y)=>Math.min(3,Math.max(0,Math.floor(4*x/b.wide)))+4*Math.min(3,Math.max(0,Math.floor(4*y/b.deep)))
-   const each=visit=>{for(const q of b.squares)if(q.count){const d=q.data,dx=q.west-b.west,dy=q.south-b.south;for(let o=0;o<d.length;o+=16)visit(d,o,d[o]+dx,d[o+1]+dy)}}
-   each((d,o,x,y)=>{
-    const c=cells[cellOf(x,y)],h=d[o+3];c.count++
+   const each=visit=>{for(const q of b.squares)if(q.count){const d=q.data,dx=q.west-b.west,dy=q.south-b.south;for(let o=0;o<d.length;o+=16)visit(d,o,d[o]+dx,d[o+1]+dy,q)}}
+   each((d,o,x,y,q)=>{
+    const c=cells[cellOf(x,y)],h=d[o+3];c.count++;c.born=Math.max(c.born,q.born)
     c.low=Math.min(c.low,d[o+2]);c.high=Math.max(c.high,d[o+2]+1.15*h+1)
     c.west=Math.min(c.west,x-h);c.east=Math.max(c.east,x+h);c.south=Math.min(c.south,y-h);c.north=Math.max(c.north,y+h)
    })
@@ -1092,7 +1092,7 @@ globalThis.treeline=(()=>{
    if(!b.array){b.array=gl.createVertexArray();gl.bindVertexArray(b.array);gl.bindBuffer(gl.ARRAY_BUFFER,corners);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);places(b.buffer,0);gl.bindVertexArray(null)}
   }
   // With a time to stop at, returns false when rows are left for a later frame.
-  function fill(q,stamped,until){
+  function fill(q,stamped,until,born=-1e9){
    let n=-1
    if(until&&m.standPart)while((n=m.standPart(q.layer,q.i,q.j))<0)if(performance.now()>until)return false
    if(n<0)n=m.standFill(q.layer,q.i,q.j)
@@ -1101,6 +1101,7 @@ globalThis.treeline=(()=>{
    // Most squares come back unchanged. Those cost no upload and no new shadow.
    if(old?.length===fresh.length&&old.every((v,k)=>v===fresh[k]))return true
    const data=fresh.slice()
+   if(!old)q.born=born
    q.data=data;q.count=n
    let low=1e9,high=-1e9
    for(let o=0;o<data.length;o+=16){
@@ -1118,9 +1119,11 @@ globalThis.treeline=(()=>{
   let stamp=0,cityFrom=null
   const nearest=(q,x,y)=>Math.hypot(Math.max(q.west-x,0,x-q.west-q.wide),Math.max(q.south-y,0,y-q.south-q.deep))
   // Keep every square in reach, and a border beyond it so that walking never
-  // finds an empty one. The nearest come first.
+  // finds an empty one. The squares deepest inside the reach of their layer come
+  // first: by plain distance, the wide squares far ahead would always come last.
   // In flight the trees also reach round the place the camera is about to reach.
   const pace={x:0,y:0,t:0,east:0,north:0}
+  let begun=null // a square with rows left
   function tend(x,y,far,urgent,height=0){
    const began=performance.now(),stamps=[m.standStamp(),m.standBrushStamp(4),m.standBrushStamp(5),m.standBrushStamp(6)],now=stamps.join(),scale=far
    const stampOf=q=>stamps[Math.max(0,q.layer-3)],reachOf=k=>k>3?brushReach:depth[k]*scale
@@ -1130,10 +1133,10 @@ globalThis.treeline=(()=>{
    const speed=Math.hypot(pace.east,pace.north),lead=speed>12?Math.min(.6,200/speed):0,ax=x+lead*pace.east,ay=y+lead*pace.north
    // Nobody sees a bush from high up.
    const ground=height<ceiling,brushReach=(small?.6:1)*brushDepth*Math.min(1.6,scale)
-   const moved=!home||Math.hypot(x-home[0],y-home[1])>(ground?12:24)||home[2]!==scale||home[3]!==ground
+   const moved=!home||Math.hypot(x-home[0],y-home[1])>(ground?12:speed>120?60:24)||home[2]!==scale||home[3]!==ground
    if(moved){
     home=[x,y,scale,ground];const keep=new Set
-    const want=(layer,i,j,west,south,wide,deep)=>{const key=layer+','+i+','+j;keep.add(key);if(!squares.has(key))squares.set(key,{layer,i,j,west,south,wide,deep,stamp:null,count:0})}
+    const want=(layer,i,j,west,south,wide,deep)=>{const key=layer+','+i+','+j;keep.add(key);if(!squares.has(key))squares.set(key,{layer,i,j,west,south,wide,deep,stamp:null,count:0,born:-1e9})}
     if(ground){
      const reach=brushReach+brushSide*.5
      for(let j=Math.floor((y-reach)/brushSide);j<=Math.floor((y+reach)/brushSide);j++)for(let i=Math.floor((x-reach)/brushSide);i<=Math.floor((x+reach)/brushSide);i++)
@@ -1143,7 +1146,7 @@ globalThis.treeline=(()=>{
     for(let layer=0;layer<3;layer++){
      const side=spans[layer],reach=depth[layer]*scale+side*.6
      for(let j=Math.floor((Math.min(y,ay)-reach)/side);j<=Math.floor((Math.max(y,ay)+reach)/side);j++)for(let i=Math.floor((Math.min(x,ax)-reach)/side);i<=Math.floor((Math.max(x,ax)+reach)/side);i++){
-      const q={layer,i,j,west:i*side,south:j*side,wide:side,deep:side,stamp:null,count:0}
+      const q={layer,i,j,west:i*side,south:j*side,wide:side,deep:side,stamp:null,count:0,born:-1e9}
       if(nearest(q,x,y)>reach&&(!lead||nearest(q,ax,ay)>reach))continue
       const key=layer+','+i+','+j;keep.add(key);if(!squares.has(key))squares.set(key,q)
      }
@@ -1159,17 +1162,26 @@ globalThis.treeline=(()=>{
    }
    if(now!==lastStamp||moved){
     lastStamp=now;wanted.length=0
-    for(const q of squares.values())if(q.stamp!==stampOf(q)){q.away=nearest(q,x,y);wanted.push(q)}
-    wanted.sort((a,b)=>b.away-a.away)
+    for(const q of squares.values())if(q.stamp!==stampOf(q)){
+     q.away=nearest(q,x,y);q.rank=(lead?Math.min(q.away,nearest(q,ax,ay)):q.away)/reachOf(q.layer)
+     // An empty square shows more than one that is out of date, unless that is close.
+     if(q.data&&q.away>200)q.rank++
+     wanted.push(q)
+    }
+    // Beside the player nothing may wait. Then the square that is half done.
+    for(const q of wanted)if(q.away<=70)q.rank=q.away*1e-6;else if(q===begun)q.rank=.001
+    wanted.sort((a,b)=>b.rank-a.rank)
    }
    let done=0
    while(wanted.length){
     const q=wanted[wanted.length-1]
     // What changed beside the player shows in this very frame. So does
-    // everything the first time.
-    const wait=!urgent&&q.away>(brushy(q)?q.data?14:40:70),until=began+(q.data?2:3.5)
-    if(wait&&performance.now()>until||q.stamp!==stampOf(q)&&!fill(q,stampOf(q),wait&&until))break
-    wanted.pop()
+    // everything the first time. Trees that should be in view already get more
+    // of the frame.
+    const wait=!urgent&&q.away>(brushy(q)?q.data?14:40:70),until=began+(q.data?2:3.5+Math.min(3,12*Math.max(0,.9-q.rank)))
+    if(wait&&performance.now()>until)break
+    if(q.stamp!==stampOf(q)&&!fill(q,stampOf(q),wait&&until,urgent?-1e9:began)){begun=q;break}
+    begun=null;wanted.pop()
     done++
    }
    repack(1)
@@ -1178,6 +1190,7 @@ globalThis.treeline=(()=>{
    return done
   }
   // Spare time before the next frame also prepares the species not yet seen.
+  const fadeIn=900 // milliseconds
   const batchRoom=new Float32Array(16*24000)
   const wear=(use,page)=>{gl.uniform4fv(use.at('layers[0]'),pages[page][0]);gl.uniform4fv(use.at('extents[0]'),pages[page][1])}
   let detail=1,view=null
@@ -1309,7 +1322,7 @@ globalThis.treeline=(()=>{
    gl.useProgram(card.program);lights(card,u)
    gl.activeTexture(gl.TEXTURE0+CARDS);gl.bindTexture(gl.TEXTURE_2D_ARRAY,album)
    gl.uniform1f(card.at('switchAt'),low);   // Near blocks first, so that hidden trees behind them cost nothing.
-   const row=[];for(const q of blocks.values()){if(q.dirty)settle(q);if(!q.count)continue;q.near=nearest(q,x,y);if(q.near<=(brushy(q)?u.camera[2]-q.high<brushDepth?brushDepth:-1:depth[q.layer])*u.reach)row.push(q)}
+   const now=performance.now(),row=[];for(const q of blocks.values()){if(q.dirty)settle(q);if(!q.count)continue;q.near=nearest(q,x,y);if(q.near<=(brushy(q)?u.camera[2]-q.high<brushDepth?brushDepth:-1:depth[q.layer])*u.reach)row.push(q)}
    row.sort((a,b)=>a.near-b.near);let shown=-1
    for(const q of row){
     const mid=(q.low+q.high)/2
@@ -1317,9 +1330,11 @@ globalThis.treeline=(()=>{
     if(shown!==+brushy(q)){shown=+brushy(q);wear(card,shown);gl.uniform1f(card.at('scale'),shown?Math.min(1.6,u.reach)*(small?.6:1):u.reach)}
     gl.uniform2f(card.at('corner'),q.west-x,q.south-y)
     // Leave out what stands behind land. Short gaps are cheaper to draw.
-    let from=0,to=0
+    // One that has only just been filled fades in.
+    let from=0,to=0,shade=1
     const flush=()=>{
      if(to<=from)return
+     gl.uniform1f(card.at('grown'),shade)
      gl.bindVertexArray(q.array);if(q.first!==from)places(q.buffer,q.first=from)
      gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,to-from);stats.trees+=to-from;stats.draws++
     }
@@ -1327,8 +1342,9 @@ globalThis.treeline=(()=>{
      const cx=q.west+c.x,cy=q.south+c.y
      if(!seen(cx-x,cy-y,(c.low+c.high)/2-z,Math.hypot(c.r,(c.high-c.low)/2)))continue
      if(m.hidden(cx,cy,c.high,c.r)){stats.hidden+=c.count;continue}
-     if(c.first-to>160){flush();from=c.first}else if(to<=from)from=c.first
-     to=c.first+c.count
+     const age=Math.min(1,(now-c.born)/fadeIn)
+     if(c.first-to>160||age!==shade&&to>from){flush();from=c.first}else if(to<=from)from=c.first
+     to=c.first+c.count;shade=age
     }
     flush()
    }
