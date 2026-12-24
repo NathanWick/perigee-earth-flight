@@ -24,7 +24,7 @@ globalThis.divine=(()=>{
   if(mesh||failed)return
   mesh='loading'
   try{
-   const r=await fetch('./divine-hand.bin?v=332')
+   const r=await fetch('./divine-hand.bin?v=339')
    if(!r.ok)throw Error('Hands: '+r.status)
    const bytes=await new Response((await r.blob()).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
    const head=new Uint32Array(bytes,0,2),joints=[]
