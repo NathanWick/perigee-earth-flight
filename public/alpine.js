@@ -1819,6 +1819,8 @@ const alpine=(()=>{
     else gl.drawElements(gl.TRIANGLES,obj.size,gl.UNSIGNED_INT,0)
    }
    const near=buried(p)
+   // Rock all around, with no opening in view: only the cave itself shows.
+   const walled=!!m.walled?.()
    background(dirty,()=>{
     const open=openSky(p)
     if(near)gl.clearColor(...dayLight().map((v,i)=>v*frontView[12+i]),1)
@@ -1829,7 +1831,7 @@ const alpine=(()=>{
     gl.uniform2f(cutOrigin,x-Math.floor(Math.fround(layers[2].x)),y-Math.floor(Math.fround(layers[2].y)))
     // Draw opaque structures first for early depth rejection.
     for(const i of drawOrder){
-     if((near||open)&&i===0)continue
+     if((near||open)&&i===0||walled&&(i<2||i===4))continue
      if(markSoil&&i===1)markLand(true)
      drawLayer(i)
      if(i===2)for(let k=6+extra;k<layers.length;k++)drawLayer(k)
