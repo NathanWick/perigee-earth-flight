@@ -7,16 +7,8 @@ const fieldcraft=(()=>{
  const dugSamples=new Map()
  // Names also serve as stable pack keys. Each find is tied to a
  // successful edit, so replaying that edit never rolls a second prize.
- const gems=[
-  ['Ruby','#b61235','rock river'],['Topaz','#ffbd18','crystal river'],
-  ['Emerald','#079758','rock crystal'],['Turquoise','#1ccac2','rock'],
-  ['Sapphire','#2152cf','rock river'],['Diamond','#ecfbff','rock river'],
-  ['Jacinth','#f1541d','river rock'],['Agate','#ba784d','crystal river'],
-  ['Amethyst','#a454ed','crystal rock'],['Beryl','#97e3cc','crystal rock'],
-  ['Onyx','#202036','rock crystal'],['Jasper','#a7472f','rock river']
- ]
- const sources={rock:'Mine rock',crystal:'Extract crystals',river:'Dig riverbeds'}
- const gemVeins=Object.fromEntries(Object.keys(sources).map(k=>[k,gems.filter(g=>g[2].split(' ').includes(k))]))
+ const {recipes}=makings,gems=Object.entries(makings.goods).filter(([,g])=>g.found).map(([name,g])=>[name,g.colour,g.found])
+ const gemVeins=Object.fromEntries(Object.keys(makings.finds).map(k=>[k,gems.filter(g=>g[2].includes(k))]))
  function gemRoll(key,method){
   if(!gemVeins[method])return
   let roll=2166136261
@@ -24,13 +16,13 @@ const fieldcraft=(()=>{
   roll=Math.imul(roll^(roll>>>16),0x7feb352d)
   roll=Math.imul(roll^(roll>>>15),0x846ca68b)
   roll=(roll^(roll>>>16))>>>0
-  if(roll%({rock:7,crystal:2,river:4})[method])return
+  if(roll%makings.finds[method].one)return
   const pool=gemVeins[method],name=pool[(roll>>>8)%pool.length][0]
   return name
  }
  function gemFind(key,method){
   const name=gemRoll(key,method)
-  if(name)goods[name]=(goods[name]||0)+1
+  if(name)gain(name)
   return name
  }
  // Read the reward from the same journal key used when mining. Merely
@@ -44,7 +36,10 @@ const fieldcraft=(()=>{
   const stripes=name==='Agate'?'<path d="M10 26Q31 19 41 29T70 26L63 34Q50 45 38 35T16 34Z" fill="#f9d592"/><path d="M20 39Q27 32 38 41T59 39L54 45Q44 51 35 44L24 43Z" fill="#622f24"/>':''
   return '<svg viewBox="0 0 80 64"><path d="M6 22L21 6H59L74 22L40 60Z" fill="'+color+'" stroke="#cfe9fa" stroke-width="2"/><path d="M7 22L40 60L25 22L40 6L54 22L40 60L73 22" fill="#001034" opacity=".35"/><path d="M7 22L21 6H59L38 12L25 22ZM40 6L54 22H25Z" fill="#fff" opacity=".48"/>'+stripes+'<path d="M23 10V25M16 17H30M58 30L44 48" stroke="white" stroke-width="2.6" stroke-linecap="round"/></svg>'
  }
- const minerals=['log','copper','iron','quartz'],drops=[],buried=[]
+ const drops=[],buried=[]
+ // What lies about until somebody walks over it, by the number in saved packs.
+ const lying=[]
+ for(const [k,g] of Object.entries(makings.goods))if(g.lies>=0)lying[g.lies]=k
  const scope=()=>typeof room==='undefined'?'':room||''
  const unlimited=()=>typeof trials!=='undefined'&&trials.materials&&!scope()
  const supply=()=>unlimited()?Infinity:logs
@@ -72,10 +67,28 @@ const fieldcraft=(()=>{
   }
   return used
  }
- function reserve(cost){
-  const bark=barks[nextWood()]
-  return {cost,bark,free:!!unlimited(),used:spend(cost)}
+ // Any mix of goods is a price. Logs are kept by their wood, the rest by number.
+ const has=k=>unlimited()?Infinity:k==='log'?logs:goods[k]||0
+ const affords=needs=>Object.entries(needs).every(([k,n])=>has(k)>=n)
+ function gain(k,n=1){
+  if(k==='log')collectLog(barks[nextWood()],n)
+  else goods[k]=(goods[k]||0)+n
  }
+ function lose(k,n=1){
+  if(k==='log')for(;n>0&&logs;n--){bins[bins[preferred]?preferred:bins.findIndex(b=>b>0)]--;logs--}
+  else goods[k]=Math.max(0,(goods[k]||0)-n)
+ }
+ function pay(needs){
+  const {log=0,...rest}=needs
+  if(!unlimited())for(const k in rest)lose(k,rest[k])
+  return spend(log)
+ }
+ // The wood in hand remembers what it cost, so that cancelling gives it back.
+ function reserve(needs){
+  const bark=barks[nextWood()],{log=0,...rest}=needs,free=!!unlimited()
+  return {cost:log,bark,free,used:pay(needs),...!free&&Object.keys(rest).length?{also:rest}:{}}
+ }
+ const listed=list=>list.map(([k,n])=>'+'+n+' '+(k==='log'&&n>1?'logs':makings.one(k))).join(' · ')
  let snake=false
  let m,c,logs=0,torch=false,tree=null,action=null,swing=null,near=null
  let heldAxe=null,lockKey=null,notchAim=null,impact=-100,spot=null,mine=null,debris=null,loot,nearDrop,player,clock=0,night=false,lastDisplay='',lastHint=''
@@ -201,13 +214,12 @@ const fieldcraft=(()=>{
   pictures.set(key,svg)
   return svg
  }
- const recipes=[['log','Building log',1],...supplies,['plank','Raft plank',1],['torches','2 placeable torches',1],['axe','Carved axe',3],['pick','Wooden pickaxe',3],['sword','Hardwood sword',3]]
- const areas=['Basics',...new Set(supplies.map(r=>r[3]).filter(Boolean)),'Tools']
+ const byKey=new Map(recipes.map(r=>[r.key,r])),areas=['Basics',...new Set(recipes.map(r=>r.shelf).filter(a=>a!=='Basics'&&a!=='Tools')),'Tools']
  let shelf='Basics'
- const catalog=new Map(recipes.map(([key,,,category])=>[key,category||(['axe','pick','sword','torches'].includes(key)?'Tools':'Basics')]))
+ const owns=r=>typeof r.gives==='string'&&goods[r.gives]
  const farm=new Set(),oreTaken=new Set(),craft=document.createElement('section')
  craft.id='recipes'
- craft.innerHTML='<p id="woodTip"></p><p id="stock"></p><section id="timberBins" aria-label="Wood for the next build"></section><nav id="craftAreas" aria-label="Recipe categories">'+areas.map(name=>'<button type="button" id="area'+name+'">'+name+'</button>').join('')+'</nav><div>'+recipes.map(([key,label,cost])=>'<button id="make'+key+'">'+label+'<small>'+cost+' log'+(cost===1?'':'s')+'</small></button>').join('')+'</div><p id="result"></p>'
+ craft.innerHTML='<p id="woodTip"></p><p id="stock"></p><section id="timberBins" aria-label="Wood for the next build"></section><nav id="craftAreas" aria-label="Recipe categories">'+areas.map(name=>'<button type="button" id="area'+name+'">'+name+'</button>').join('')+'</nav><div>'+recipes.map(r=>'<button id="make'+r.key+'">'+r.name+'<small>'+makings.price(r.needs)+'</small></button>').join('')+'</div><p id="result"></p>'
  if(pack.insertBefore)pack.insertBefore(craft,$('makeFire'))
  else pack.append(craft)
  $('timberBins').onclick=e=>{
@@ -224,17 +236,16 @@ const fieldcraft=(()=>{
    '<button type="button" data-wood="'+i+'" aria-pressed="'+(i===nextWood())+'"'+(!unlimited()&&!bins[i]?' disabled':'')+
    '><i style="background:'+tones[i]+'"></i>'+name+' · '+(unlimited()?'∞':bins[i])+'</button>').join(''):''
   $('woodTip').textContent=goods.beam||moving?'Place or cancel the piece you’re holding before crafting another.':!supply()?'Chop a tree and collect its logs to craft.':shelf==='Tools'?'Make a tool to equip it.':shelf==='Basics'?'Select a recipe to place it. Cancel returns your wood.':'Place it as one piece. Move, copy or take it apart with the axe.'
-  $('stock').textContent=unlimited()?'Dev · ∞ logs, kindling, stone, torches, copper, iron and quartz':logs+' logs · '+goods.kindling+' kindling · '+goods.stone+' stone · '+goods.torches+' torches · '+goods.copper+' copper · '+goods.iron+' iron · '+goods.quartz+' quartz'+['soil','sand','snow','clay'].filter(k=>goods[k]).map(k=>' · '+goods[k]+' '+k).join('')
-  const collection=gems.filter(([name])=>goods[name])
-  if(collection.length)$('stock').textContent+=' · '+collection.map(([name])=>goods[name]+' '+name).join(' · ')
-  for(const [key,label,cost] of recipes){
-   const b=$('make'+key)
-   b.hidden=catalog.get(key)!==shelf
+  const pile=Object.entries(makings.goods),always=pile.filter(([,g])=>g.always)
+  $('stock').textContent=unlimited()?'Dev · ∞ '+always.map(([,g])=>g.name.toLowerCase()).join(', '):
+   always.concat(pile.filter(([k,g])=>!g.always&&goods[k])).map(([k,g])=>(k==='log'?logs:goods[k])+' '+(g.found?g.name:g.name.toLowerCase())).join(' · ')
+  for(const r of recipes){
+   const {key,name:label}=r,b=$('make'+key)
+   b.hidden=r.shelf!==shelf
    if(b.hidden)continue
-   const tool=shelf==='Tools'
-   const done=tool&&key!=='torches'&&goods[key]
-   b.disabled=!!done||!tool&&!!(goods.beam||moving)||supply()<cost
-   const price=cost+' log'+(cost===1?'':'s')
+   const done=owns(r)
+   b.disabled=!!done||!r.gives&&!!(goods.beam||moving)||!affords(r.needs)
+   const price=makings.price(r.needs)
    const status=done?'Equipped':unlimited()?price+' · ∞':price
    if(b.dataset.price!==status){
     b.dataset.price=status
@@ -243,12 +254,13 @@ const fieldcraft=(()=>{
   }
   $('woodTotal').textContent=countLabel()
  }
- for(const [key,label,cost] of recipes)$('make'+key).onclick=()=>{
-  if(supply()<cost||key!=='torches'&&goods[key])return
+ for(const r of recipes)$('make'+r.key).onclick=()=>{
+  const {key,name:label,needs,gives}=r
+  if(!affords(needs)||owns(r))return
   const kind=supplies.findIndex(r=>r[0]===key)+1
   if(kind||key==='log'){
    if(goods.beam||moving)return
-   goods.beam={kind,len:3,r:kind===7?.36:kind?.24:.18,world:scope(),...reserve(cost)}
+   goods.beam={kind,len:3,r:kind===7?.36:kind?.24:.18,world:scope(),...reserve(needs)}
    globalThis.instruments?.assemble(goods.beam)
    fine=preview=null;vertical=snake=false;save();close()
    if(typeof trail!=='undefined')trail.select(0)
@@ -257,16 +269,16 @@ const fieldcraft=(()=>{
   }
   if(key==='plank'){
    if(goods.beam||moving)return
-   goods.beam={len:3,r:.36,board:true,world:scope(),...reserve(1)}
+   goods.beam={len:3,r:.36,board:true,world:scope(),...reserve(needs)}
    vertical=false;preview=null;snake=false;save();close()
    if(typeof trail!=='undefined')trail.select(0)
    notify('Plank ready · Aim at water or another plank · '+(pad.using?pad.legend('RT'):'Click'))
    return
   }
-  spend(cost)
-  if(key==='torches')goods.torches+=2
-  else goods[key]=true
-  $('result').textContent=label+' crafted · '+({torches:'Torch · Press 4 for Place · Aim at a wall or floor',axe:'Cuts trees faster',pick:'Use slot 6 at ore',sword:'Stronger strikes'})[key]
+  pay(needs)
+  if(typeof gives==='string')goods[gives]=true
+  else for(const k in gives)gain(k,gives[k])
+  $('result').textContent=label+' crafted · '+r.says
   save();stock()
  }
  function useCraft(i,mode='Dig'){
@@ -319,7 +331,7 @@ const fieldcraft=(()=>{
   }
   if(previewCamera)torchSample={actor:s,launch,time:s.time}
   if(bolt)return
-  if(!unlimited()&&!goods.torches)return report('Craft torches with one log · Z')
+  if(!unlimited()&&!goods.torches)return report('Craft torches with '+makings.price(byKey.get('torches').needs)+' · Z')
   const view=forge.shovelRay?.()
   if(view){x=view.ox;y=view.oy}
   const eye=view?.oz??((s.feet??c[21])+1.72+(s.jump||0)-(s.crouch||0))
@@ -498,8 +510,19 @@ const fieldcraft=(()=>{
  function stumpLog(x,y,op){
   // Clear the remaining wood. Drop each section on its own side.
   const k=point(x,y)
-  scatter(x,y,m.elevation(x,y),0,op===53?1:-1,scope()?undefined:cuts.get(k)?.[2])
+  leave('stump','cut',0,(i,lies)=>scatter(x,y,m.elevation(x,y),lies,(op===53?1:-1)*(1+.4*i),scope()?undefined:cuts.get(k)?.[2]))
   if(!scope()&&op===53&&cuts.delete(k))saveCuts()
+ }
+ // What a thing turns into. Logs and ore wait on the ground, where `lay` puts
+ // each one. The rest goes into the pack.
+ function leave(kind,done,long,lay){
+  const list=makings.from(kind,done,long),kept=[]
+  for(const [k,n] of list){
+   const {lies}=makings.goods[k]
+   if(lay&&lies>=0)for(let i=0;i<n;i++)lay(i,lies)
+   else{gain(k,n);kept.push([k,n])}
+  }
+  return kept
  }
  function scatter(x,y,z,kind,side=0,bark){
   const a=x+(side?.749*side:kind?0:-.37),b=y+(side?.042:kind?0:.08),size=kind?.16:.2,len=kind?.1:.35
@@ -510,21 +533,24 @@ const fieldcraft=(()=>{
   save()
  }
  let brush=null,siteHint=null,cutHint=null
+ // Bushes and rocks in the ground about a place.
+ function sitesNear(x,y){
+  const sites=new Float32Array(m.memory.buffer,m.brushNear(x,y),513),list=[]
+  for(let k=0;k<sites[0];k++){
+   const n=k*8+1,rock=!!sites[n+7],ore=Math.max(0,sites[n+7]-1)
+   const a=sites[n+3],b=sites[n+4],size=sites[n+6],z=sites[n+5]+size*(rock?.2:.36)
+   if(size<.05)continue
+   const i=sites[n],j=sites[n+1],layer=sites[n+2]
+   list.push({i,j,layer,rock,ore,size,brush:true,x:a,y:b,key:'site'+[i,j,layer],point:[a,b,z],d:Math.hypot(a-x,b-y,z-c[21]),f:1,hits:0,need:1,
+    ball:[a,b,z,size*(rock?.85:.71)],foot:sites[n+5]})
+  }
+  return list
+ }
  function groundTarget(p,x,y){
   brush=siteHint=null
   const pick=typeof trail!=='undefined'&&trail.pickaxe
   if(!m.brushNear||!p.basis||!eligible()||panel||paused||!pick&&(carrying()||tree?.wood||binding()||lighting()))return
-  const sites=new Float32Array(m.memory.buffer,m.brushNear(x,y),513)
-  const list=[]
-  for(let k=0;k<sites[0];k++){
-   const n=k*8+1,rock=!!sites[n+7],ore=Math.max(0,sites[n+7]-1)
-   const a=sites[n+3],b=sites[n+4],size=sites[n+6],z=sites[n+5]+size*(rock?.2:.36)
-   const d=Math.hypot(a-x,b-y,z-c[21])
-   if(d>(pick&&rock?4.5:axeReach)||size<.05)continue
-   const i=sites[n],j=sites[n+1],layer=sites[n+2]
-   list.push({i,j,layer,rock,ore,size,brush:true,x:a,y:b,key:'site'+[i,j,layer],point:[a,b,z],d,f:1,hits:0,need:1,
-    ball:[a,b,z,size*(rock?.85:.71)],foot:sites[n+5]})
-  }
+  const list=sitesNear(x,y).filter(o=>o.d<=(pick&&o.rock?4.5:axeReach))
   brush=aiming.pick('site',aiming.line(c[21],m),list)
   siteHint=brush
   if(brush&&(brush.rock!==!!pick||!pick&&!axeOut()))brush=null
@@ -533,16 +559,26 @@ const fieldcraft=(()=>{
    tree=brush
   }
  }
- function collectBrush(plant,op){
-  const ore=!plant&&op&&m.rockOre?.(op[1],op[2],op[3][1])||0
-  const item=plant?'kindling':ore?minerals[ore]:'stone'
-  const key=op&&[scope(),'site',op[1],op[2],op[4]===237?'street':op[3][1]].join('/')
-  if(key&&dugSamples.has(key))return
-  const gem=!plant&&key?gemFind(key,'rock'):null
-  if(key)dugSamples.set(key,[op[0],item,gem])
-  goods[item]++
+ // The reward for one edit that took a thing out of the world. Undoing the edit
+ // takes it back, and the same place never pays twice.
+ function collect(op,list,method){
+  const key=[scope(),'site',op[1],op[2],op[4]===237?'street':op[3][1]].join('/')
+  if(!list.length||dugSamples.has(key))return ''
+  const gem=method&&gemFind(key,method),each=list.flatMap(([k,n])=>Array(n).fill(k))
+  for(const [k,n] of list)gain(k,n)
+  // One entry a piece. The first and the find keep their old places.
+  dugSamples.set(key,[op[0],each[0],gem||null,...each.slice(1)])
   save()
-  notify(plant?'Bush cleared · +1 kindling':(ore?terrainNames[ore]+' mined · +1 '+item:'Rock mined · +1 stone')+(gem?' · +1 '+gem:''))
+  return ' · '+listed(gem?[...list,[gem,1]]:list)
+ }
+ function collectSite(op){
+  const plant=op[3][2],ore=!plant&&m.rockOre?.(op[1],op[2],op[3][1])||0
+  const got=collect(op,ore?[[makings.ground[terrainNames[ore]],1]]:makings.from(plant?'bush':'rock','broken'),plant?undefined:'rock')
+  if(got)notify((plant?'Bush cleared':ore?terrainNames[ore]+' mined':'Rock mined')+got)
+ }
+ // Something a street lost for good.
+ function collectThing(op,kind,done){
+  notify(kinds.list[kind].name+(done==='broken'?' cleared':' cleared away')+collect(op,makings.from(kind,done)))
  }
  const lodeLeft=t=>{
   let n=0
@@ -564,7 +600,7 @@ const fieldcraft=(()=>{
    })
   }
   if(!ore&&!wood)return false
-  const name=ore?minerals[ore.kind]:'Tree',u=ore?ore.a+.5:wood.x,v=ore?ore.b+.5:wood.y
+  const name=ore?makings.ground[terrainNames[ore.kind]]:'Tree',u=ore?ore.a+.5:wood.x,v=ore?ore.b+.5:wood.y
   if(!name||!Number.isFinite(u+v))return false
   return fieldCheck.open('site/'+u+'/'+v,()=>ore?lodeLeft(ore)?{x:u,y:v,z:ore.z}:null:
    {x:u,y:v,z:m.terrainLevel(u,v)+1.25},initial=>{
@@ -615,8 +651,8 @@ const fieldcraft=(()=>{
   if(n)notify('The rock broke into '+n+' pieces')
   return n
  }
+ const sameSite=hit=>brush?.key===hit.key||void notify('Aim at the same '+(hit.rock?'rock':'bush'))
  function clearSite(hit){
-  if(brush?.key!==hit.key)return notify('Aim at the same '+(hit.rock?'rock':'bush'))
   if(!forge.campEdit(hit.i,hit.j,[8,hit.layer,hit.rock?0:1],234))return
   globalThis.instruments?.hit(hit.point,hit.ore||(hit.rock?4:5))
   if(hit.rock&&!hit.ore&&!room&&globalThis.fieldItems)breakRock({x:hit.x,y:hit.y,z:hit.point[2],scale:things.rockScale(hit.size),id:(m.rockLook(hit.i,hit.j,hit.layer)>>>0)+hit.layer*2**32})
@@ -678,25 +714,102 @@ const fieldcraft=(()=>{
  }
  function awardSample(op,id,z,method){
   if(!(id>=1&&id<=9))return ''
-  const item=id===5?'soil':terrainNames[id].toLowerCase()
+  const item=makings.ground[terrainNames[id]]
+  if(!item)return ''
   const k=[scope(),op[1],op[2],Math.round(z*10)].join('/')
   // A refilled cut, replay or late join cannot pay for the same layer twice.
   if(dugSamples.has(k))return ''
   const gem=gemFind(k,method)
-  dugSamples.set(k,[op[0],item,gem]);goods[item]++;save()
-  return '+1 '+item+(gem?' · +1 '+gem:'')
+  dugSamples.set(k,[op[0],item,gem]);gain(item);save()
+  return listed(gem?[[item,1],[gem,1]]:[[item,1]])
  }
  function undoSample(id){
-  for(const [k,[op,item,gem]] of dugSamples)if(op===id){
-   for(const name of [item,gem])if(name)goods[name]=Math.max(0,(goods[name]||0)-1)
+  for(const [k,[op,...got]] of dugSamples)if(op===id){
+   for(const name of got)if(name)lose(name)
    dugSamples.delete(k);save();break
   }
  }
- // Bare walls take the pickaxe once nothing nearer was chosen.
- function hitBuilding(look=false){
-  if(!globalThis.collapse)return false
+ // What stands right under the crosshair, of any kind, once a tool finds
+ // nothing that it was made for.
+ function inWay(tool,skip,before=Infinity){
   const {u,v,w,ox,oy,oz}=forge.shovelRay()
-  return look?collapse.aim([ox,oy,oz],[u,v,w],4.5):collapse.pick([ox,oy,oz],[u,v,w])
+  return things.reach([ox,oy,oz],[u,v,w],Math.min(kinds.tools[tool].reach,before),skip)
+ }
+ function strikeAny(tool,skip,before){
+  const o=inWay(tool,skip,before)
+  if(!o)return false
+  if(audio)trailSound(tool==='pick'&&o.kind==='city'&&!o.thing?'rock':kinds.materials[o.material].noise||'stone',tool==='pick'?.94:1)
+  globalThis.instruments?.hit(o.point,o.material==='wood'||o.material==='leaf'?10:4)
+  things.land(o,things.hit(tool))
+  return true
+ }
+ // Standing wood, bushes and rocks in the ground, and what was built of wood,
+ // as things that any blow can land on. Felled and loose wood is left to the
+ // axe and the hands. Shared worlds know only the strokes of the axe.
+ const more=(name,{more})=>notify(name+' · '+more+(more===1?' more hit':' more hits'))
+ const nearest=list=>list.reduce((a,b)=>!a||b.d<a.d?b:a,undefined)
+ const lineTo=(o,from,dir,len)=>{
+  const {d,miss}=aiming.meet(aiming.sight(from,dir),o)
+  return miss>0||d>len?undefined:d
+ }
+ const meets={
+  tree(from,dir,len){
+   if(!m?.woodNear||scope()||len>12)return
+   const x=from[0]+dir[0]*len/2,y=from[1]+dir[1]*len/2
+   return nearest(woodNear(x,y,m.terrainLevel(x,y)).map(o=>{
+    const d=lineTo({...o,foot:undefined},from,dir,len),{tree}=o
+    return d!==undefined&&{d,tree,foot:o.foot,name:tree.stump?'Stump':'Tree',material:'wood'}
+   }).filter(Boolean))
+  },
+  brush(from,dir,len){
+   if(!m?.brushNear||len>12)return
+   return nearest(sitesNear(from[0]+dir[0]*len/2,from[1]+dir[1]*len/2).map(site=>{
+    const d=lineTo({ball:site.ball},from,dir,len),k=kinds.list[site.rock?'rock':'bush']
+    return d!==undefined&&{d,site,name:site.ore?terrainNames[site.ore]+' rock':k.name,material:k.material}
+   }).filter(Boolean))
+  },
+  timber(from,dir,len){
+   if(!shop||!geo||scope()||len>12)return
+   let best
+   for(const t of beams.values()){
+    if(t.stage!==3||!t.placed||t.loose||lifted(t)||!t.pose)continue
+    const q=shop.pose(t)
+    if(Math.min(q[0],q[3])>from[0]+len+1||Math.max(q[0],q[3])<from[0]-len-1||Math.min(q[1],q[4])>from[1]+len+1||Math.max(q[1],q[4])<from[1]-len-1)continue
+    const d=timberRayHit(geo,q,from,dir)?.depth
+    if(d<=(best?.d??len))best={d,wood:t,thick:200*Math.min(q[6],q[12]||q[6]),name:t.board?'Raft':q[12]?'Plank':t.stock?'Beam':'Log',material:'wood'}
+   }
+   return best
+  }
+ }
+ // The engine measures a trunk in strokes of a plain axe, five centimetres each.
+ const trunkShare=(by,strokes)=>things.through(by,'wood')/things.holds('wood',5*strokes)
+ const take={
+  tree({tree:t,point,foot,dir,name},by,quiet){
+   if(t.stump){
+    const now=things.wear('stump'+t.key,by,'wood',kinds.list.stump.thick)
+    if(now.broke)cutStump(t);else if(!quiet)more(name,now)
+    return
+   }
+   const part=trunkShare(by,m.cutResistance(t.x,t.y,t.h))
+   const height=Math.max(.2,Math.min(3.9,point[2]-foot)),angle=Math.atan2(dir[1],dir[0])
+   // An edge leaves its mark on the trunk, which is kept. A round only wears it.
+   const mark=by.edge==='round'?0:Math.max(0,recordCut(t,height,angle,part)),depth=tally(t.key,part,mark)
+   if(depth>=.9999)return fell(t,height,angle)
+   if(!quiet)more(name,{more:Math.ceil((1-depth)/part-1e-4)})
+  },
+  brush({site,name},by,quiet){
+   const k=kinds.list[site.rock?'rock':'bush'],now=things.wear(site.key,by,k.material,k.thick)
+   if(now.broke)clearSite(site);else if(!quiet)more(name,now)
+  },
+  timber({wood,thick,name},by,quiet){
+   const now=things.wear('wood'+wood.key,by,'wood',thick)
+   if(!now.broke){if(!quiet)more(name,now);return}
+   // The same edit as the Arc beam's, so it undoes like one.
+   if(!forge.campEdit(...wood.ids,[0],235))return
+   beamCache=remoteCache=null
+   if(audio)trailSound('crack')
+   notify(name+' broken · Undo with the laser')
+  }
  }
  function fracture(x,y,target){
   if(target?.terrain){
@@ -710,14 +823,14 @@ const fieldcraft=(()=>{
    }
    return
   }
-  if(target?.brush)return clearSite(target)
+  if(target?.brush)return sameSite(target)&&clearSite(target)
   if(target?.loose){
    const o=target.loose
    if(globalThis.fieldItems?.rockAimed!==o)return notify('Aim at the same rock')
    debris={a:o.x-.5,b:o.y-.5,z:o.z+.1*o.scale,kind:2,time:s.time}
    globalThis.instruments?.hit([o.x,o.y,o.z+.1*o.scale],4)
    if(audio)trailSound('shatter',1.2)
-   if(!breakRock(o)){goods.stone++;save();notify('Rock broken up · +1 stone')}
+   if(!breakRock(o)){const got=leave('rock','broken');save();notify('Rock broken up'+(got.length?' · '+listed(got):''))}
    return
   }
   const now=target&&vein(x,y)
@@ -746,7 +859,11 @@ const fieldcraft=(()=>{
   // Drop it clear of the rock on the near side, below the socket it left.
   const dx=x-a-.5,dy=y-b-.5,d=Math.hypot(dx,dy)||1,reach=Math.min(d,.8*now.bulk+.25)
   const slide=Math.max(-.6,Math.min(.6,((at[1]-b-.5)*dx-(at[0]-a-.5)*dy)/d))
-  scatter(a+.5+(dx*reach-dy*slide)/d,b+.5+(dy*reach+dx*slide)/d,z,kind)
+  {
+   const ore=makings.ground[terrainNames[kind]],{lies}=makings.goods[ore]
+   if(lies>=0)scatter(a+.5+(dx*reach-dy*slide)/d,b+.5+(dy*reach+dx*slide)/d,z,lies)
+   else{gain(ore);save()}
+  }
   globalThis.lessons?.mark('mine')
   notify(terrainNames[kind]+' knocked loose · '+(left?left+' of '+now.total+' left':'Deposit mined out'+(gem?' · +1 '+gem:'')))
  }
@@ -1457,14 +1574,17 @@ const fieldcraft=(()=>{
   const t=typeof x==="object"?x:fallen.get(point(x,y))
   if(!t)return
   if(stage<=3){
-   goods.kindling=(goods.kindling||0)+1
-   notify('+1 kindling · '+(stage===3?'Stem cleared · Aim to cut':(3-stage)+' branch groups left'))
+   const got=leave('tree','limbed')
+   notify((got.length?listed(got)+' · ':'')+(stage===3?'Stem cleared · Aim to cut':(3-stage)+' branch groups left'))
   }else if(stage===5){
    goods.beam={len:t.cm/100,r:t.r,bark:t.bark,board:!!t.board,world:scope()}
    fine=null;vertical=false;notify('Carrying '+(t.cm/100).toFixed(2)+' m timber · Aim to place')
   }else{
-   const [a,b,z,u,v]=t.placed?t.pose:trunkPose(t),n=t.placed?Math.floor((t.cm+(goods.offcuts||0))/300):Math.max(2,Math.floor(t.h/3))
-   if(t.placed)goods.offcuts=(t.cm+(goods.offcuts||0))%300
+   const [a,b,z,u,v]=t.placed?t.pose:trunkPose(t),full=t.placed&&t.cm+(goods.offcuts||0)
+   const places=[]
+   leave(t.placed?'timber':'tree','split',t.placed?full/100:t.h,()=>places.push(0))
+   const n=places.length
+   if(t.placed)goods.offcuts=full%(100*(makings.becomes.timber.split.log?.per||3))
    const at=f=>{const x=a+(u-a)*f,y=b+(v-b)*f;return [x,y,m.terrainLevel(x,y)+t.r]}
    for(let j=0;j<n;j++)drops.push({pose:[...at((j+.04)/n),...at((j+.96)/n),t.r,0,0],world:scope(),bark:t.bark,bounce:s.time})
    notify(n?'Split into '+n+' logs · Walk close to collect':'Offcuts saved · '+measure(goods.offcuts)+' of 3 m for one log')
@@ -3906,10 +4026,10 @@ const fieldcraft=(()=>{
   if(use)items.push({name:use.label,art:()=>craftPicture('gate'),note:pet?.activity||'Main entrance',choose:()=>{done();useFurniture(gate,use)}})
   for(const [key,verb] of needs){
    const has=pen.features.has(key),plan=pen.installed.get(key)||(pet&&animalPen.preferred(lifeProfiles[pet.type],key))||key
-   const [,name,cost]=recipes.find(row=>row[0]===plan)
+   const {name,needs:price}=byKey.get(plan)
    items.push({name:(has?'✓ ':'')+name,art:()=>craftPicture(plan),
-    note:(verb?verb+' · ':'')+(has?'Ready':(supply()<cost?'Need ':'Make · ')+cost+' logs'),
-    disabled:has||supply()<cost,choose:()=>{done();$('make'+plan).click()}})
+    note:(verb?verb+' · ':'')+(has?'Ready':(affords(price)?'Make · ':'Need ')+makings.price(price)),
+    disabled:has||!affords(price),choose:()=>{done();$('make'+plan).click()}})
   }
   menu(true);$('menu').close()
   const happy=pet?.settled&&score===needs.length&&!pen.gate.open
@@ -4025,8 +4145,7 @@ const fieldcraft=(()=>{
  }
  function gatherLoose(hit){
   if(!hit||hit.ore||hit!==siteHint||!forge.campEdit(hit.i,hit.j,[8,hit.layer,hit.rock?0:1],234))return false
-  const k=hit.rock?'stone':'kindling'
-  goods[k]=Math.max(0,goods[k]-1)
+  for(const [good,n] of makings.from(hit.rock?'rock':'bush','broken'))lose(good,n)
   siteHint=brush=tree=null;save()
   return true
  }
@@ -5391,13 +5510,16 @@ const fieldcraft=(()=>{
   if(focus)return 'Strip branches · '+focus.stage+'/3 · '+(pad.using?'Hold RT':'Hold click or X')+(pad.using?' · Y  Pick up':' · F  Pick up')
   if(action?.mode===2&&!action.n&&!tree?.stump)return s.time-action.start<fallTime(action.h)?'Timber!':'Aim at the fallen tree'
  }
+ // How many logs a trunk falls apart into.
+ const logsIn=h=>makings.from('tree','felled',h).find(([k])=>k==='log')?.[1]||0
  function split(t){
+  leave('tree','felled',t.h,()=>{})
   m.splitPose(t.x,t.y,t.h,t.angle,t.n)
   const bark=m.logBark(t.x,t.y,t.h,t.lo,t.hi)
   for(let j=0;j<t.n;j++)drops.push({pose:Array.from(loot.subarray(9*j,9*j+9)),world:scope(),tree:t,bark})
   save()
  }
- function collect(on,x,y){
+ function gather(on,x,y){
   let n=0,change=false,world=scope(),best=9
   nearDrop=''
   for(let j=drops.length-1;j>=0;j--){
@@ -5414,14 +5536,14 @@ const fieldcraft=(()=>{
    if(on&&dist<=1.2&&t>=1)d.pull??=s.time
    const progress=d.pull==null?t-1:(s.time-d.pull)/.43
    if(progress>=1){
-    if(kind)goods[minerals[kind]]++
+    if(kind)gain(lying[kind])
     else collectLog(d.bark)
     drops.splice(j,1);change=true
     if(audio)trailSound('pickup',1+.04*(j%5))
-    notify('+1 '+minerals[kind]+' · '+(kind?goods[minerals[kind]]:logs)+' in pack')
+    notify('+1 '+lying[kind]+' · '+(kind?goods[lying[kind]]:logs)+' in pack')
     continue
    }
-   if(dist<best){best=dist;nearDrop=minerals[kind]+' · '+dist.toFixed(1)+' m · Walk within 1.2 m'}
+   if(dist<best){best=dist;nearDrop=lying[kind]+' · '+dist.toFixed(1)+' m · Walk within 1.2 m'}
    if(n<128){loot.set(d.pose,n*9);loot[9*n+7]=progress;if(!kind&&d.bark>0&&d.bark<=0xffffff)loot[9*n+8]=-d.bark;n++}
   }
   m.lootSize(n)
@@ -5434,6 +5556,8 @@ const fieldcraft=(()=>{
   catch{notify('Backpack changes could not be saved')}
  }
  const fallTime=h=>m?.fallSeconds?.(h)??1.46
+ // The leaves of a falling crown are heard this long before the trunk lands.
+ const crownLead=.9
  let falling
  const motions=new Map(),sharedHits=new Set()
  // A new trunk can shake while the previous one is still toppling.
@@ -5453,7 +5577,7 @@ const fieldcraft=(()=>{
   m.setCut(x,y,contact)
   const depth=m.notch(x,y,dir,a[12]?-.055:1/need),total=tally(k,a[12]?0:1/need,depth),hits=total*need
   // An old room replays its blows. Let its half cut trees stand until the next one.
-  const cut=depth>=.9999||total>=.9999&&event.age<30,n=cut?Math.max(3,Math.floor(h/3)):0
+  const cut=depth>=.9999||total>=.9999&&event.age<30,n=cut?logsIn(h):0
   const long=cut&&a[13]===1
   if(cut&&!(long?fellWhole({key:k,x,y,h,lo,hi,angle:best},contact,event.id,s.time-event.age):forge.campEdit(x,y,contact*100,50,event.id)))return
   if(cut)sharedHits.add(k)
@@ -5658,8 +5782,8 @@ const fieldcraft=(()=>{
   return a[0]
  }
  // The trunks and stumps about the player, with their outlines.
- function woodNear(x,y){
-  const v=new Float32Array(m.memory.buffer,m.woodNear(x,y,c[21],+festive),769),list=[]
+ function woodNear(x,y,floor=c[21]){
+  const v=new Float32Array(m.memory.buffer,m.woodNear(x,y,floor,+festive),769),list=[]
   for(let k=0;k<v[0];k++){
    const [stump,a,b,z,h,lo,hi,ax,ay,ar,bx,by,br,top,need,hits]=v.subarray(1+16*k,17+16*k)
    const d=Math.hypot(a-Math.fround(x),b-Math.fround(y)),key=point(a,b)
@@ -5715,6 +5839,8 @@ const fieldcraft=(()=>{
   const [a,b,h]=tree.point
   c.set([a-x,b-y,h-c[21]-p.h,1],115)
  }
+ // The axe has its own ways with wood that was built: it saws, joins and lifts.
+ const ownWood=['timber']
  function chop(){
   if(sitting){standUp();return true}
   if(!m||!eligible()||panel||paused)return false
@@ -5734,9 +5860,10 @@ const fieldcraft=(()=>{
    return true
   }
   if(tree?.wood?.loose)return beamKey('KeyF')
-  if(!tree&&globalThis.collapse){
-   const {u,v,w,ox,oy,oz}=forge.shovelRay()
-   if(collapse.chop([ox,oy,oz],[u,v,w])){swing={start:s.time,struck:true,bite:1};return true}
+  if(!tree&&inWay('axe',ownWood)){
+   swing={start:s.time,struck:false,any:true}
+   if(audio)trailSound('swing')
+   return true
   }
   if(!tree){
    // An empty swing animates, but cannot acquire a hit after wind-up.
@@ -5754,12 +5881,45 @@ const fieldcraft=(()=>{
   if(audio)trailSound('swing')
   return true
  }
+ // One log from a stump, or its second and last.
+ function cutStump(t){
+  const done=!!t.hits||t.need===1
+  if(!forge.campEdit(t.x,t.y,1,done?53:57))return
+  if(audio)trailSound(done?'crack':'chop')
+  if(done){tree=null;releaseAxe()}
+  notify(done?(t.need===1?'Low stump cleared · One log':'Stump cleared · Second log'):'First log cut · One swing left')
+ }
+ // Prefer a clear strip away from the pilot and nearby walls.
+ function clearWay(t,dir,floor){
+  let best=dir,reach=-1
+  for(const delta of [0,.46,-.46,.91,-.91,1.31,-1.31]){
+   const a=dir+delta
+   let r=.65
+   for(;r<t.h;r+=.65){
+    const u=t.x+r*Math.cos(a),v=t.y+r*Math.sin(a)
+    if(m.elevation(u,v)>floor+1.05||m.covered(u,v,floor+.83))break
+   }
+   if(r>reach){reach=r;best=a}
+  }
+  return best
+ }
+ // A trunk that is cut through goes over, whatever cut it.
+ function fell(t,contact,dir,angle=clearWay(t,dir,m.terrainLevel(t.x,t.y))){
+  releaseAxe()
+  const long=whole()||Math.round(t.h*100)===2046
+  if(!(long?fellWhole({...t,angle},contact,undefined,s.time):forge.campEdit(t.x,t.y,contact*100,50)))return
+  continueFall()
+  action={...t,start:s.time,mode:2,angle,n:long?0:logsIn(t.h)}
+  if(!long)split(action)
+  tree=null
+ }
  let missed=false
  const miss=text=>{missed=true;releaseAxe();return notify(text)}
  function strike(x,y){
   missed=false
   // Commit to the chosen trunk through the backswing. Do not steal
   // the hit if the next frame sees a different trunk or a new yaw.
+  if(swing.any){missed=!strikeAny('axe',ownWood);return}
   const target=swing.tree
   // The same trunk or stump, if it is still there and still meant.
   const standing=t=>{
@@ -5770,7 +5930,7 @@ const fieldcraft=(()=>{
    return miss('Swing missed · Move within '+axeReach+' m')
   }
   if(target.saw)return sawStroke(target)
-  if(target.brush){releaseAxe();return clearSite(target)}
+  if(target.brush){releaseAxe();return sameSite(target)&&clearSite(target)}
   if(target.wood){
    if(stillFocused(target.wood)&&target.stage===focus.stage){
     if(target.stage===3){
@@ -5787,13 +5947,7 @@ const fieldcraft=(()=>{
   }
   if(target.stump){
    const now=standing(target)
-   if(now){
-    const done=!!now.tree.hits||now.tree.need===1
-    if(!forge.campEdit(target.x,target.y,1,done?53:57))return
-    if(audio)trailSound(done?'crack':'chop')
-    if(done){tree=null;releaseAxe()}
-    notify(done?(target.need===1?'Low stump cleared · One log':'Stump cleared · Second log'):'First log cut · One swing left')
-   }
+   if(now)cutStump(now.tree)
    return
   }
   const now=standing(target)
@@ -5814,42 +5968,27 @@ const fieldcraft=(()=>{
     contact=notchAim.height;dir=notchAim.dir
    }else notchAim={key:target.key,height:contact,dir}
   }
-  let depth=online?0:recordCut(tree,contact,dir,1/tree.need)
+  const part=trunkShare(things.hit('axe'),tree.need)
+  let depth=online?0:recordCut(tree,contact,dir,part)
   if(depth<0){releaseAxe();return notify('No room for new marks')}
-  if(!online)depth=tally(tree.key,1/tree.need,depth)
+  if(!online)depth=tally(tree.key,part,depth)
   const fall=depth>=.9999
   globalThis.instruments?.hit([tree.x,tree.y,c[21]+contact],10,tree.bark)
   if(!online){tree.depth=depth;tree.hits=Math.round(depth*tree.need)}
   if(audio&&!online)trailSound(fall?'crack':'chop',1-.02*tree.hits)
   if(fall||online){
-   // Prefer a clear strip away from the pilot and nearby walls.
-   let best=dir,reach=-1
-   for(const delta of [0,.46,-.46,.91,-.91,1.31,-1.31]){
-    const a=dir+delta
-    let r=.65
-    for(;r<tree.h;r+=.65){
-     const u=tree.x+r*Math.cos(a),v=tree.y+r*Math.sin(a)
-     if(m.elevation(u,v)>c[21]+1.05||m.covered(u,v,c[21]+.83))break
-    }
-    if(r>reach){reach=r;best=a}
-   }
+   const best=clearWay(tree,dir,c[21])
    if(online){
     liveWorld.post([1,tree.x,tree.y,tree.h,tree.lo,tree.hi,dir,best,x,y,c[21],contact,...(whole()||Math.round(tree.h*100)===2046?[0,1]:[])])
     return
    }
-   releaseAxe()
-   const long=whole()||Math.round(tree.h*100)===2046
-   if(!(long?fellWhole({...tree,angle:best},contact,undefined,s.time):forge.campEdit(tree.x,tree.y,contact*100,50)))return
-   continueFall()
-   action={...tree,start:s.time,mode:2,angle:best,n:long?0:Math.max(3,Math.floor(tree.h/3))}
-   if(!long)split(action)
-   tree=null
+   fell(tree,contact,dir,best)
   }else{
    continueFall()
    action={...tree,start:s.time,mode:1,angle:dir,n:0}
   }
  }
- const fuel=()=>goods.kindling>0?2:3
+ const fuel=()=>makings.campfire.find(affords)
  function locate(x,y){
   const list=[]
   near=null
@@ -5894,7 +6033,7 @@ const fieldcraft=(()=>{
    into.set([f.x,f.y,f.post?f.z:m.elevation(f.x,f.y),(f.post?2.4:1)+.055*Math.sin(9*t)+.07*Math.sin(15.1*t)],at)
   }
   spot=null
-  if(!eligible()||near||supply()<fuel())return
+  if(!eligible()||near||!fuel())return
   const u=Math.floor(x+Math.sin(s.yaw)*2.95)+.5,v=Math.floor(y+Math.cos(s.yaw)*2.95)+.5
   const z=m.elevation(u,v)
   if(Math.abs(z-c[21])>1||m.covered(u,v,z+1.1))return
@@ -5913,10 +6052,10 @@ const fieldcraft=(()=>{
    if(forge.campEdit(near.x,near.y,0,52))notify('Campfire put out')
    near=null;return
   }
-  if(supply()<fuel())return notify('Campfire needs 3 logs or 2 logs + kindling')
+  if(!fuel())return notify('Campfire needs '+[...makings.campfire].reverse().map(makings.price).join(' or '))
   if(!spot)return notify('Choose flat, open ground away from trees')
   if(!forge.campEdit(spot[0],spot[1],spot[2],51))return
-  spend(fuel());if(!unlimited()&&goods.kindling>0)goods.kindling--;save();sound(520,.38,.095);notify('Campfire lit · Step closer and open your pack to rest')
+  pay(fuel());save();sound(520,.38,.095);notify('Campfire lit · Step closer and open your pack to rest')
  }
  // Choosing the torch as a tool lights it, and the next tool puts it away.
  // Lit with its own button, it stays in the left hand beside any tool.
@@ -5947,12 +6086,11 @@ const fieldcraft=(()=>{
   }
   const titles={Basics:'Timber',Town:'Village',Building:'Walls & roofs',Seats:'Seating',Garden:'Outdoors'}
   const items=areas.map(area=>{
-   const children=recipes.filter(([key])=>catalog.get(key)===area).map(([key,name,cost])=>{
-    const owned=area==='Tools'&&key!=='torches'&&goods[key]
-    const busy=area!=='Tools'&&(goods.beam||moving)
-    const price=cost+' log'+(cost===1?'':'s')
-    return {name,key,art:()=>craftPicture(key),disabled:owned||busy||supply()<cost,
-     note:owned?'Equipped':busy?'Finish placing first':supply()<cost?'Need '+price:'Craft · '+price,
+   const children=recipes.filter(r=>r.shelf===area).map(r=>{
+    const {key,name,needs}=r,owned=owns(r),busy=!r.gives&&(goods.beam||moving)
+    const price=makings.price(needs),short=!affords(needs)
+    return {name,key,art:()=>craftPicture(key),disabled:owned||busy||short,
+     note:owned?'Equipped':busy?'Finish placing first':short?'Need '+price:'Craft · '+price,
      choose:()=>{
       shelf=area;stock();$('make'+key).click()
       if(pack.open){close();notify(labelForTool(key,name))}
@@ -5986,7 +6124,7 @@ const fieldcraft=(()=>{
    disabled:!!(goods.beam||moving||supply()<r.cost),note:r.length+' m · '+r.cost+' logs',
    choose:()=>{
     if(goods.beam||moving||supply()<r.cost)return
-    goods.beam={len:r.length,r:r.radius,kind:0,board:r.shape==='plank',world:scope(),...reserve(r.cost)}
+    goods.beam={len:r.length,r:r.radius,kind:0,board:r.shape==='plank',world:scope(),...reserve({log:r.cost})}
     fine=preview=null;vertical=snake=false;save();close();trail.select(0);notify(r.name+' ready · Aim and place')
    }
   }))})
@@ -6003,10 +6141,7 @@ const fieldcraft=(()=>{
  }
  // Money and stock occupy the same pack snapshot. A trade cannot be
  // replayed by the terrain journal or spend a dev-mode virtual supply.
- const merchandise=[
-  ['log','Logs',3],['stone','Stone',2],['clay','Clay',3],['soil','Soil',1],['sand','Sand',1],['snow','Snow',1],
-  ['kindling','Kindling',2],['torches','Torches',4],['copper','Copper',8],['iron','Iron',12],['quartz','Quartz',16],
-  ...gems.map(([key],i)=>[key,key,[48,26,45,19,44,75,30,17,31,36,24,18][i]])]
+ const merchandise=Object.entries(makings.goods).filter(([,g])=>g.worth).map(([k,g])=>[k,g.name,g.worth,g.shelf])
  const coins=()=>Number.isSafeInteger(goods.coins)&&goods.coins>0?goods.coins:0
  const quantity=key=>key==='log'?logs:Number.isSafeInteger(goods[key])?goods[key]:0
  function trade(key,count,buy){
@@ -6015,21 +6150,13 @@ const fieldcraft=(()=>{
   const price=buy?Math.ceil(row[2]*1.5):row[2],balance=coins()+count*price*(buy?-1:1)
   const total=quantity(key)+(buy?count:-count)
   if(!Number.isSafeInteger(balance)||!Number.isSafeInteger(total)||balance<0||total<0)return false
-  if(key==='log'){
-   if(buy)collectLog(barks[nextWood()],count)
-   else{
-    let left=count
-    while(left){
-     const i=nextWood(),n=Math.min(left,bins[i])
-     bins[i]-=n;logs-=n;left-=n
-    }
-   }
-  }else goods[key]=total
+  if(buy)gain(key,count)
+  else lose(key,count)
   goods.coins=balance
   save();globalThis.worlds?.auto?.();return true
  }
  const coinArt='<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" fill="#c47324" stroke="#ffda71" stroke-width="4"/><circle cx="32" cy="30" r="21" fill="#ffc84c"/><path d="M32 13L45 30 32 47 19 30Z" fill="#b96221"/><path d="M32 13V31L19 30Z" fill="#fff7bf"/></svg>'
- const tradeArt=k=>gems.find(g=>g[0]===k)?gemBadge(gems.find(g=>g[0]===k)):k==='log'?craftPicture('log'):k==='torches'?torchIcon.replace('<svg','<svg fill="#ffc562"'):k==='kindling'?fireIcon.replace('<svg','<svg fill="#ff9765"'):gemBadge([k,({stone:'#818699',soil:'#76502e',snow:'#fffafa',sand:'#ffe3a2',clay:'#df7647',copper:'#ec9951',iron:'#b5c9db',quartz:'#66f8f0'})[k]])
+ const tradeArt=k=>k==='log'?craftPicture('log'):k==='torches'?torchIcon.replace('<svg','<svg fill="#ffc562"'):k==='kindling'?fireIcon.replace('<svg','<svg fill="#ff9765"'):gemBadge([k,makings.goods[k].colour])
  function market(fromRanger=false,receipt=''){
   if(typeof itemDial==='undefined')return
   function amount(row,buy){
@@ -6046,11 +6173,11 @@ const fieldcraft=(()=>{
    return {name,short:name,art:tradeArt(k),disabled:!items.length,note:held+' owned · '+price+' coins each',
     detail:held+' owned · '+coins()+' coins',children:items}
   }
-  const areas=[['Materials',0,8],['Metals & ore',8,11],['Gems',11,17],['Rare gems',17,23]]
+  const shelves=[...new Set(merchandise.map(r=>r[3]))].map(name=>[name,merchandise.filter(r=>r[3]===name)])
   const items=[false,true].map(buy=>({name:buy?'Buy':'Sell',art:buy?packIcon.replace('<svg','<svg fill="none" stroke="#8bf7de" stroke-width="1.6"'):coinArt,disabled:unlimited(),
    note:unlimited()?'Turn off free materials':buy?'Restock your pack':'Exchange supplies for coins',
-   children:areas.map(([name,a,b])=>({name,art:tradeArt(merchandise[a][0]),detail:coins()+' coins',
-    children:merchandise.slice(a,b).map(r=>amount(r,buy))}))}))
+   children:shelves.map(([name,list])=>({name,art:tradeArt(list[0][0]),detail:coins()+' coins',
+    children:list.map(r=>amount(r,buy))}))}))
   itemDial.show({title:(fromRanger==='Juniper'?'Juniper market':'Pinecrest trading post')+' · '+coins()+' coins',items,detail:receipt||'Trade with the rangers',
    exit:()=>fromRanger?menu(false):packDial(),listName:'Backpack',list:()=>{if(fromRanger){menu(false);backpack(false)}else packDial()}})
  }
@@ -6062,7 +6189,7 @@ const fieldcraft=(()=>{
   const progress=gems.filter(([name])=>goods[name]).length+' / '+gems.length+' collected'
   items.push({name:'Gems',art:gemBadge(gems[4]),note:progress,detail:progress,
    children:gems.map(g=>{
-    const [name,,ways]=g,note=ways.split(' ').map(k=>sources[k]).join(' · ')
+    const [name,,ways]=g,note=ways.map(k=>makings.finds[k].says).join(' · ')
     return {name:name+' ×'+(goods[name]||0),art:gemBadge(g),note,choose:()=>{close();notify(name+' · '+note)}}
    })})
   for(const [id,label,icon] of [['packTorch','torchText','flame'],['makeFire','makeText','sun'],['waitFire',null,'clock'],['holdSnake',null,'paw']]){
@@ -6092,9 +6219,9 @@ const fieldcraft=(()=>{
   if(typeof trail!=='undefined')trail.refresh()
   stock()
   $('woodTotal').textContent=countLabel()
-  $('makeText').textContent=near?'Put out campfire':unlimited()?'Campfire · Free':goods.kindling?'Campfire · 2 logs + kindling':'Build campfire · 3 logs'
-  $('makeFire').disabled=!near&&(!spot||supply()<fuel())
-  $('siteText').textContent=near?'The fire stays here until you put it out.':supply()<fuel()?'Gather '+(fuel()-logs)+' more to build a campfire.':!spot?'Face level ground outdoors, away from trees.':'Place it three meters ahead on the ground.'
+  $('makeText').textContent=near?'Put out campfire':unlimited()?'Campfire · Free':'Build campfire · '+makings.price(fuel()||makings.campfire.at(-1))
+  $('makeFire').disabled=!near&&(!spot||!fuel())
+  $('siteText').textContent=near?'The fire stays here until you put it out.':!fuel()?'Gather '+makings.price(makings.campfire.at(-1))+' to build a campfire.':!spot?'Face level ground outdoors, away from trees.':'Place it three meters ahead on the ground.'
   $('holdSnake').textContent=snake?'Put snake away':'Hold snake'
   $('torchText').textContent=torch?'Stow torch':'Light torch'
   $('waitFire').hidden=!near||joined||skyRules.dayLock
@@ -6313,7 +6440,7 @@ const fieldcraft=(()=>{
    if(audio)trailSound('rock',.82)
    // One held stroke brings down one building or street thing.
    if(felled)return false
-   const struck=collapse.strike(hit.wall,.6,true)
+   const struck=collapse.strike(hit.wall,things.hit('arcBeam'),true)
    felled=collapse.finished(hit.wall)
    return struck
   }
@@ -6659,7 +6786,7 @@ const fieldcraft=(()=>{
     const x=W/2,y=H/2,heat=age>=0&&age<.16?1-age/.16:0
     const dx=.31*x*Math.min(1,1.92*H/(p.fov*W)),dy=.33*y
     ctx.save();ctx.globalCompositeOperation='lighter';ctx.lineCap='round'
-    if(!p.shoulder){
+    if(!p.shoulder||p.ownEye){
      ctx.beginPath();ctx.moveTo(x+dx,y+dy);ctx.lineTo(x,y)
      for(const [col,r] of [['#ff250733',15],['#ff5324aa',5],['#fff3ca',1.7]]){ctx.strokeStyle=col;ctx.lineWidth=r*scale;ctx.stroke()}
     }
@@ -6858,8 +6985,8 @@ const fieldcraft=(()=>{
   if(key==='pack'&&!item){beamKey('KeyF');return}
   if(key==='crafting'){backpack();return}
   if(key==='build'){
-   if(goods.beam||moving||!supply())return
-   goods.beam={world:scope(),kind:0,len:3,r:.18,...reserve(1)}
+   if(goods.beam||moving||!affords(byKey.get('log').needs))return
+   goods.beam={world:scope(),kind:0,len:3,r:.18,...reserve(byKey.get('log').needs)}
    vertical=snake=false;marked=fine=preview=null;drawer='';save()
    return
   }
@@ -6867,8 +6994,9 @@ const fieldcraft=(()=>{
    if(letGo())return
    postLock=null
    if(moving)beamKey('Backspace')
-   else if(Number.isInteger(item.cost)&&item.cost>0&&item.cost<=(supplies[item.kind-1]?.[2]||4)){
+   else if(Number.isInteger(item.cost)&&(item.cost>0||item.also)&&item.cost<=(supplies[item.kind-1]?.[2]||4)){
     if(!item.free)for(let i=0;i<item.cost;i++)collectLog(barks[item.used?.[i]])
+    for(const k in item.also)gain(k,item.also[k])
     delete goods.beam;save()
    }
    else if(typeof trail!=='undefined'){trail.select(1);notify('Wood saved · Select the axe to resume')}
@@ -7546,18 +7674,19 @@ const fieldcraft=(()=>{
   const age=action?s.time-action.start:0
   if(action?.mode===2){
    const split=fallTime(action.h)
-   if(age>=split&&!action.sound){if(audio)trailSound('timber');if(typeof trail!=='undefined')trail?.noise?.([action.x,action.y,c[21]],55);action.sound=true}
+   if(age>=split-crownLead&&!action.leaves){if(audio)trailSound('treefall');action.leaves=true}
+   if(age>=split&&!action.sound){if(typeof trail!=='undefined')trail?.noise?.([action.x,action.y,c[21]],55);action.sound=true}
   }
   // The chips fly as the point lands.
   if(mine&&(!on||s.time-mine.start>=.164)){
-   const deposit=mine.target&&!mine.target.terrain,wall=on&&!deposit&&hitBuilding()
+   const deposit=mine.target&&!mine.target.terrain,wall=on&&!deposit&&strikeAny('pick',[],mine.target&&mine.target.d+.3)
    if(on&&!wall)fracture(x,y,mine.target)
    m.toolBite?.(wall||mine.target?things.blow(Infinity):0)
    mine=null
   }
   if(debris&&s.time-debris.time>.65)debris=null
   m.rockStrike(debris?.a+.5||0,debris?.b+.5||0,debris?.z||0,debris?s.time-debris.time:-1,(debris?.kind||1)-1)
-  if(drops.length)collect(on,x,y)
+  if(drops.length)gather(on,x,y)
   else{nearDrop='';m.lootSize(0)}
   if(action&&age>(action.mode===2?fallTime(action.h)+1.94:.62)){
    action=null
@@ -7575,8 +7704,8 @@ const fieldcraft=(()=>{
   c[255]=0
   for(const [key,move] of motions){
    const a=move.values,t=(move.local?s.time:liveWorld.now())-move.start
-   if(move.local&&!move.local.sound&&t>=fallTime(a[2])){
-    if(audio)trailSound('timber')
+   if(move.local&&!move.local.sound&&t>=fallTime(a[2])-crownLead){
+    if(audio)trailSound('treefall')
     move.local.sound=true
    }
    if(t>(a[5]===2?fallTime(a[2])+1.94:.62)){motions.delete(key);continue}
@@ -7616,8 +7745,8 @@ const fieldcraft=(()=>{
   gems.forEach((g,i)=>pack.push({name:g[0],section:'Backpack · Gems',tags:'minerals gem ore',art:()=>gemBadge(g),reason,choose:()=>backpack(false,{gem:i})}))
   if(globalThis.plumbing)pack.push({name:'Water line',section:'Crafting · Outdoors',tags:'hose pipe intake pump spigot',reason,art:()=>craftPicture('well'),choose:()=>backpack(true,'intake')})
   for(const r of globalThis.worldContent?.list('recipe')||[])pack.push({name:r.name,section:'Crafting · Timber kits',tags:'timber wood '+r.shape,reason,art:()=>craftPicture(r.shape==='plank'?'sawn':'log'),choose:()=>backpack(true,r.id)})
-  return pack.concat(recipes.map(([key,name,cost])=>({name,section:'Crafting · '+catalog.get(key),tags:key+' make build',
-   note:unlimited()?'Free':cost+' log'+(cost===1?'':'s'),art:()=>craftPicture(key),
+  return pack.concat(recipes.map(({key,name,needs,shelf})=>({name,section:'Crafting · '+shelf,tags:key+' make build',
+   note:unlimited()?'Free':makings.price(needs),art:()=>craftPicture(key),
    reason,choose:()=>backpack(true,key)})))
  }
  // Check the live timbers too. A beam may have rolled or been carried
@@ -7639,13 +7768,13 @@ const fieldcraft=(()=>{
  }
  // A short reach toward something picked by hand.
  const reachTo=point=>{if(!gesture&&!carrying())gesture={start:s.time,actor:{stage:3},grip:{at:()=>point},end:.2}}
- return {prepareImpact:()=>dynamics?.flush(true),reachTo,destroyArea,wellPose,windWell,timberNear,searchRecipes,guideGem,guideGems:()=>gems.map(g=>({name:g[0],sources:g[2].split(' '),art:gemBadge(g),owned:goods[g[0]]||0})),checkMaterial,signPlaces:()=>shop?.signPlaces()||[],inspect,harvestTarget,counterNear,counterRay,counterNear,counterAnchor,counterSpot,counterTop,sameCounter,gatherLoose,surveyPen,rackAck,get siteHint(){return siteHint},get hoverSite(){
+ return {prepareImpact:()=>dynamics?.flush(true),meets,take,reachTo,destroyArea,wellPose,windWell,timberNear,searchRecipes,guideGem,guideGems:()=>gems.map(g=>({name:g[0],sources:g[2],art:gemBadge(g),owned:goods[g[0]]||0})),checkMaterial,signPlaces:()=>shop?.signPlaces()||[],inspect,harvestTarget,counterNear,counterRay,counterNear,counterAnchor,counterSpot,counterTop,sameCounter,gatherLoose,surveyPen,rackAck,get siteHint(){return siteHint},get hoverSite(){
   if(!eligible()||focus||carrying()||paused||panel||typeof earthBoot!=='undefined'&&earthBoot.state.highlight===false)return
   if(tree&&!tree.wood&&tree.d<=axeReach&&tree.aim.sure&&(!siteHint||tree.aim.cost<siteHint.aim.cost))return tree
   return siteHint
- },prepareWood,collectBrush,inspectText,awardSample,undoSample,get rockHint(){
+ },prepareWood,collectSite,collectThing,inspectText,awardSample,undoSample,get rockHint(){
    const name=inspectText(4.5).split(' · ')[0];let struck
-   if((!name||name==='Built surface'||name==='Timber')&&(struck=hitBuilding(true)))return collapse.title(struck)+' · '+(goods.pick||unlimited()?(pad.using?pad.legend('RT'):'Click or X')+(struck.thing?.state>=0?' to clear':' to break'):'Craft pickaxe in backpack')
+   if((!name||name==='Built surface'||name==='Timber')&&(struck=inWay('pick')))return struck.name+' · '+(goods.pick||unlimited()?(pad.using?pad.legend('RT'):'Click or X')+(struck.thing?.state>=0?' to clear':' to break'):'Craft pickaxe in backpack')
    if(!name)return 'Pickaxe · Aim at rock, soil or a seam'
    if(name==='Timber'||name==='Built surface')return name
    return name+' · '+(goods.pick||unlimited()?(pad.using?pad.legend('RT'):'Click or X')+(['Grass','Sand','Soil','Snow','Clay'].includes(name)?' to dig':' to mine'):'Craft pickaxe in backpack')

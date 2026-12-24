@@ -82,7 +82,7 @@ Grid vertex(int x,int y,Grid parent){
  }
  v={x,y,frame,parent};return parent;
 }
-void draw(Grid a,Grid b,Grid c,Grid e,int span,int pitch=1){
+void draw(Grid a,Grid b,Grid c,Grid e,int span,int pitch,int rim){
  int x=int(a.local.x)+int(terrainOrigin.x),y=int(a.local.y)+int(terrainOrigin.y);
  static Grid row[2][65];
  const int n=span/pitch;
@@ -91,6 +91,8 @@ void draw(Grid a,Grid b,Grid c,Grid e,int span,int pitch=1){
   auto &side=i>=j?b:c;
   Grid p;
   p.local=a.local+(e.local-a.local)*f+(side.local-a.local)*g;
+  p.steep=a.steep+(e.steep-a.steep)*f+(side.steep-a.steep)*g;
+  p.local.z+=cragLand::between(x+i*pitch,y+j*pitch,span,a.crest+(e.crest-a.crest)*f+(side.crest-a.crest)*g,rim);
   p.p=terrainCam(p.local);
   p.cover=a.cover+(e.cover-a.cover)*f+(side.cover-a.cover)*g;
   p.edge=a.edge+(e.edge-a.edge)*f+(side.edge-a.edge)*g;
@@ -222,7 +224,7 @@ float riverWeight(int x,int y){
  if(strength<=0||r>=1880)return 0;
  return sm(1880,1140,root(sq(x-X)+sq(y-Y)))*sm(4100,3100,h)*strength;
 }
-void river(Grid a,Grid b,Grid c,Grid e,int span){
+void river(Grid a,Grid b,Grid c,Grid e,int span,int rim){
  // The broad survey can flag a whole 64 m tile around a bend. A
  // tile with no changed samples was emitting 512 coplanar triangles.
  // Keep both original diagonals and the full 4 m grid everywhere
@@ -244,7 +246,11 @@ void river(Grid a,Grid b,Grid c,Grid e,int span){
    wet[j]|=1u<<i;any=1;
   }
  }
- if(!any){groundFace(a,b,e);groundFace(a,e,c);return;}
+ if(!any){
+  if(cragLand::active()&&cragLand::any(a,b,c,e))cragLand::draw(a,b,c,e,span,rim);
+  else{groundFace(a,b,e);groundFace(a,e,c);}
+  return;
+ }
  Grid row[2][17];
  for(int j=0;j<=n;j++)for(int i=0;i<=n;i++){
   float f=mn(i,j)/n,g=ab(i-j)/n;
@@ -260,6 +266,8 @@ void river(Grid a,Grid b,Grid c,Grid e,int span){
    p.local.z=mix(p.local.z,q.z-q.d2/12742000,k);
    p.col=mix(p.col,mix(q.color,haze,fog(root(q.d2))),k);
   }
+  p.steep=a.steep+(e.steep-a.steep)*f+(side.steep-a.steep)*g;
+  p.local.z+=cragLand::between(x0+4*i,y0+4*j,span,a.crest+(e.crest-a.crest)*f+(side.crest-a.crest)*g,rim);
   p.p=terrainCam(p.local);
   auto &curr=row[j&1],&prev=row[1-(j&1)];
   curr[i]=p;

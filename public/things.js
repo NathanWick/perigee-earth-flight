@@ -15,6 +15,9 @@
 //  mind(o)   what it wants, strongest first, and nothing for most kinds
 //  hosts()   ones to climb on, for a kind that is too big or too few for near:
 //            {x,y,z,h,r,reach,name}, a column and how far away one can start
+//  meets(from,dir,reach)  the nearest of its own that a straight line hits:
+//            {d,name,material,point}, with whatever its owner needs to know it by
+//  take(hit,blow,quiet)  a blow lands on what `meets` found
 //  seats(o,rider)  its places to sit, {name,at:[x,y,z],yaw}, where they are
 //            right now, or none once it is gone. The rider is only passed when seated
 // A body that can be hurt has a plan in `bodies`: its parts, how tough each is,
@@ -24,8 +27,8 @@
 // stays in the engine and answers through here.
 globalThis.things=(()=>{
  // What things are made of and which sorts there are: kinds.js.
- const {materials,list}=globalThis.kinds
- const kinds=new Map(),calls=['read','near','solid','parts','mind','hosts','seats'],unit=n=>Math.max(0,Math.min(1,n))
+ const {materials,list,tools}=globalThis.kinds
+ const kinds=new Map(),calls=['read','near','solid','parts','mind','hosts','seats','meets','take'],unit=n=>Math.max(0,Math.min(1,n))
  // read(o) gives name, kg, material, and where known at [x,y,z], years or
  // born (a world day), condition 0 to 1, id and a note.
  function define(kind,entry){
@@ -43,12 +46,14 @@ globalThis.things=(()=>{
  // Once a frame, tell the engine what stands or moves about the player. It adds
  // the trees, rocks, ore and builds, and stops whoever walks into any of them:
  // the player, animals and people all ask it the same question.
+ let hanging=[]
  function place(m,x,y){
   if(!m.clearSolids)return
-  m.clearSolids()
+  m.clearSolids();hanging=[]
   for(const k of kinds.values())if(k.solid)for(const o of k.near(x,y,170)){
+   if(o.overhead)hanging.push(o)
    const h=o.hull
-   if(h){const low=h.bottom(0,0)-.3;m.solidBox(h.x,h.y,low,h.top(0,0)-low,h.sin,h.cos,h.length,h.width)}
+   if(h){const low=h.bottom(0,0)-(o.overhead?0:.3);m.solidBox(h.x,h.y,low,h.top(0,0)-low,h.sin,h.cos,h.length,h.width)}
    else if(o.bone)m.solidBone(...o.bone)
    else m.solidPost(o.x,o.y,o.z,o.h,o.r)
   }
@@ -59,6 +64,16 @@ globalThis.things=(()=>{
  function standing(x,y,r,by){
   const m=alpine.hydro(),kit=typeof fieldcraft==='undefined'?null:fieldcraft
   return (kit?.columns?.(x,y,r)||[]).concat(kinds.get('item').near(x,y,r),typeof buggy==='undefined'?[]:buggy.posts?.(m,x,y,r,by)||[]).filter(o=>Math.hypot(o.x-x,o.y-y)<=r+o.r)
+ }
+ // The lowest underside over the head of somebody whose feet are at z. Only
+ // outlines marked `overhead` have one a person fits under. As of this frame.
+ function roof(x,y,z){
+  let top=Infinity
+  for(const o of hanging){
+   const [f,l]=o.hull.local(x,y),low=o.hull.bottom(f,l)
+   if(Math.abs(f)<o.hull.length&&Math.abs(l)<o.hull.width&&low>z+1)top=Math.min(top,low)
+  }
+  return top
  }
  // The first outline that a ball of radius r meets between two places.
  function sweep(a,b,r,skip){
@@ -96,7 +111,15 @@ globalThis.things=(()=>{
  function outlook(from,off,k){
   const [x,y]=from,now=performance.now()
   if(!around_||now-around_.now>250||Math.hypot(x-around_.x,y-around_.y)>1)around_={x,y,now,list:standing(x,y,Math.hypot(...off)+2)}
-  return clearance(from,off,k,around_.list)
+  k=clearance(from,off,k,around_.list)
+  // The lens stays on this side of a hull: below it with whoever is below.
+  if(hanging.length){
+   const length=Math.hypot(...off),inside=d=>hanging.some(o=>physicalBodies.point(o,...from.map((n,i)=>n+off[i]*d/length),.22)?.gap<0)
+   let d=0
+   while(d<k*length&&!inside(Math.min(k*length,d+.12)))d+=.12
+   k=Math.min(k,Math.max(.25,d)/length)
+  }
+  return k
  }
  // Physics has settled a contact. Tell whoever listens, once for each blow, in
  // the words of docs/games.md. What it is worth is never decided here.
@@ -233,29 +256,55 @@ globalThis.things=(()=>{
  //  counts how much of a blow there the whole feels
  //  move, work, sense  what of each the whole loses with it, bit by bit
  //  lame   how much more movement goes once it is ruined
+ //  material  flesh when it is not named
  //  ends   the whole stops with it: a body dies, an engine no longer drives
  const limb=(name,does,tough=.36)=>({name,tough,counts:.53,...does})
  const trunk={name:'Body',counts:1},skull={name:'Head',tough:.8,counts:2.7,move:.18,sense:1}
  const arm={work:.5},leg={move:.29,lame:.25},heart={name:'Heart',ends:true}
  const creature=(a,b,c,d,fore)=>[trunk,skull,limb(a,fore),limb(b,fore),limb(c,leg),limb(d,leg),heart]
  // For a vehicle, move is its grip on the road. One rifle round bursts a tire.
- const tire={tough:.5,counts:0,move:.14}
+ const tire={material:'rubber',tough:.5,counts:0,move:.14}
  const bodies={
   person:creature('Left arm','Right arm','Left leg','Right leg',arm),
   beast:creature('Left front','Right front','Left hind','Right hind',{...arm,move:.15,lame:.25}),
   bird:creature('Left wing','Right wing','Left hind','Right hind',arm),
-  vehicle:[trunk,{name:'Engine',tough:1.6,counts:0,ends:true},...['front left','front right','rear left','rear right'].map(n=>({...tire,name:'Tire, '+n}))],
+  vehicle:[{...trunk,material:'steel'},{name:'Engine',material:'steel',tough:.64,counts:0,ends:true},...['front left','front right','rear left','rear right'].map(n=>({...tire,name:'Tire, '+n}))],
   // Legs carry it, the left arm throws, and only the crown ends it.
   titan:[{name:'Stone armor',counts:0},{name:'Head',tough:7.7,counts:0,sense:1},
    {name:'Left arm',tough:7.7,counts:0,work:.5},{name:'Right arm',tough:7.7,counts:0,work:.5},
-   {name:'Right leg',tough:7.7,counts:0,move:.3,lame:.12},{name:'Left leg',tough:7.7,counts:0,move:.3,lame:.12}]
+   {name:'Right leg',tough:7.7,counts:0,move:.3,lame:.12},{name:'Left leg',tough:7.7,counts:0,move:.3,lame:.12}].map(p=>({...p,material:'giant'}))
  }
+ // The one rule for damage. A blow has an edge and a force in points, and the
+ // material says how much of that gets through (kinds.js). Whatever is struck
+ // holds for its thickness, a body for its health.
+ const hit=(tool,scale=1)=>({tool,edge:tools[tool].edge,force:tools[tool].force*scale})
+ const through=(by,material)=>by.force*(materials[material].gives?.[by.edge]??1)
+ const holds=(material,thick)=>materials[material].tough*thick
+ // How worn a thing is that keeps no record of its own, by any key. Gone on
+ // reload, so it is in no save.
+ const worn=new Map()
+ function wear(key,by,material,thick){
+  const part=through(by,material)/holds(material,thick),share=(worn.get(key)||0)+part,broke=share>1-1e-6
+  if(broke)worn.delete(key);else worn.set(key,share)
+  return {broke,share:Math.min(1,share),more:broke?0:Math.ceil((1-share)/part-1e-6)}
+ }
+ // The first thing on a straight line, of any kind.
+ function reach(from,dir,length,skip=[]){
+  let best
+  for(const [kind,k] of kinds)if(k.meets&&!skip.includes(kind)){
+   const o=k.meets(from,dir,best?.d??length)
+   if(o&&o.d<=(best?.d??length))best=Object.assign(o,{kind,dir,point:o.point||from.map((n,i)=>n+dir[i]*o.d)})
+  }
+  return best
+ }
+ const land=(o,by,quiet)=>kinds.get(o.kind).take(o,by,quiet)
  const whole=plan=>bodies[plan].filter(p=>p.tough||!p.ends).map(()=>1)
  // A blow lands on one part. Changes `condition` and returns what the whole
  // feels, whether this ruined the part, and whether that ends the whole.
- function harm(plan,condition,part,points,max){
+ function harm(plan,condition,part,by,max){
   const p=bodies[plan][part]
   if(!p)throw new Error('No part '+part+' in '+plan)
+  const points=through(by,p.material||'flesh')
   const before=condition[part]??1
   if(p.tough)condition[part]=Math.max(0,before-points/(max*p.tough))
   const broke=p.tough?before>0&&!condition[part]:!!p.ends
@@ -275,21 +324,29 @@ globalThis.things=(()=>{
  }
  const hurt=(plan,condition)=>condition?bodies[plan].filter((p,i)=>(condition[i]??1)<.995).map(p=>p.name):[]
 
- define('animal',{near:(x,y,r)=>typeof companions==='undefined'?[]:companions.timberBodies?.(x,y,r)||[],
+ const living=(person,...line)=>typeof trail==='undefined'?undefined:trail.meets?.(person,...line)
+ const struck=(o,by)=>trail.take(o,by)
+ define('animal',{meets:(...line)=>living(false,...line),take:struck,near:(x,y,r)=>typeof companions==='undefined'?[]:companions.timberBodies?.(x,y,r)||[],
   mind:o=>globalThis.wildMotives?.of(o.ref?o.ref.id:o.id)?.missions.map(q=>({name:q.text,weight:q.weight,now:q.now}))||[],
   read(o){
   const t=globalThis.wildTraits?.of(o),dead=o.died!=null||!!o.cause||!!o.fatalInjury
   return {name:t?.label||species[o.type],kg:mass('animal',o),material:'flesh',years:t?.age,alive:!dead,
    condition:dead&&o.whole>0?(o.scale/o.whole)**3:1}
  }})
- define('person',{near:(x,y,r)=>(typeof trail==='undefined'?[]:trail.people?.()||[]).filter(o=>!o.down&&Math.hypot(o.x-x,o.y-y)<r).map(o=>(
+ define('person',{meets:(...line)=>living(true,...line),take:struck,near:(x,y,r)=>(typeof trail==='undefined'?[]:trail.people?.()||[]).filter(o=>!o.down&&Math.hypot(o.x-x,o.y-y)<r).map(o=>(
    {x:o.x,y:o.y,z:o.z??0,h:1.8*(o.tall||1),r:.4,mass:mass('person',o),id:o.id,name:characters.name(o.id,o.kind),push:(nx,ny,d,speed)=>trail.nudge?.(o.id,nx,ny,d,speed)||0})),
   mind:o=>o.mode?[{name:o.mode,weight:1,now:true}]:[],
   read(o){
   const who=characters.find(o.id)
   return {name:characters.name(o.id,o.kind),kg:mass('person',o),material:'flesh',note:who?.traits?.job?'Has work for you':''}
  }})
- define('tree',{seats:o=>alpine.hydro().treeNear?.(o.x,o.y,.6)?[{name:'Treetop',at:[o.x,o.y,o.z+o.h*.97]}]:[],read(o){
+ // Trees, stumps, bushes, rocks and timber that was built answer from camp.js,
+ // the city's buildings and street things from collapse.js.
+ const camp=kind=>({meets:(...line)=>typeof fieldcraft==='undefined'?undefined:fieldcraft.meets?.[kind](...line),take:(...a)=>fieldcraft.take[kind](...a)})
+ define('timber',camp('timber'))
+ define('brush',camp('brush'))
+ define('city',{meets:(...line)=>globalThis.collapse?.aim(...line),take:(...a)=>collapse.strike(...a)})
+ define('tree',{...camp('tree'),seats:o=>alpine.hydro().treeNear?.(o.x,o.y,.6)?[{name:'Treetop',at:[o.x,o.y,o.z+o.h*.97]}]:[],read(o){
   // A trunk tapers, and its crown weighs about half as much again.
   const r=o.r||.2,h=o.h||6,cut=(o.hits||0)/Math.max(1,o.need||1)
   const k=o.stump?list.stump:list.tree
@@ -308,7 +365,7 @@ globalThis.things=(()=>{
  }
  // A wheel is a thing. While it is bolted on, it is part of the car's weight.
  const partMass=name=>globalThis.pieces?.shapes[/^wheel/.test(name)?'wheel':name]?.mass||0
- define('vehicle',{solid:true,near:(x,y,r)=>typeof buggy==='undefined'?[]:buggy.bodies?.(x,y,r).map(o=>Object.assign(o,{kind:'vehicle',name:o.car?routines.label(o.car):buggy.label(o.rig)}))||[],
+ define('vehicle',{solid:true,meets:(...line)=>typeof buggy==='undefined'?undefined:buggy.aimed?.(...line),take:(o,by)=>buggy.pierce(o,by,true),near:(x,y,r)=>typeof buggy==='undefined'?[]:buggy.bodies?.(x,y,r).map(o=>Object.assign(o,{kind:'vehicle',name:o.car?routines.label(o.car):buggy.label(o.rig)}))||[],
   mind:q=>q.routine==null?[]:routines.wants(q),
   seats:o=>typeof buggy==='undefined'?[]:buggy.seats(o),
   parts:q=>typeof crumple==='undefined'||!q.rover?[]:Object.keys(crumple.parts).filter(name=>partMass(name)).map(name=>({name,kg:partMass(name),on:!crumple.has(q.rover,name)})),
@@ -321,6 +378,15 @@ globalThis.things=(()=>{
   return {id:q.id,name:buggy.label(q)||'Vehicle',at:[x,y,b.z+1],kg:spec.mass-parts('vehicle',q).reduce((n,p)=>n+(p.on?0:p.kg),0),material:'steel',condition:wreck?.dead?0:1-Math.max(lost,(flat+burst/2)/4),
    note:wreck?.dead?'Wrecked':burst?burst+' flat tire'+(burst>1?'s':''):flat?flat+(flat>1?' wheels':' wheel')+' missing':b.drowned?'Flooded':''}
  }})
+ // The player's own ship where it is parked. People walk below it and meet its
+ // legs. It is boarded with its own button, so it is nothing to climb on.
+ define('ship',{solid:true,hosts:()=>[],near(x,y,r){
+  const q=typeof s==='undefined'?null:s,p=q?.ship,m=typeof alpine==='undefined'?null:alpine.hydro?.()
+  if(!p||!q.walk||p.altitude>0||(p.body??q.body??0)!==(globalThis.groundId||0)||!m?.parkedHeight)return []
+  const [u,v]=alpine.local({...p,body:globalThis.groundId||0})
+  if(Math.hypot(u-x,v-y)>r+8)return []
+  return shipOutlines(u,v,m.parkedHeight(u,v,p.yaw),p.yaw,(a,b)=>m.terrainLevel(a,b)).filter(o=>Math.hypot(o.x-x,o.y-y)<r+o.r)
+ },read:()=>({name:'Ship',material:'steel'})})
  // One place, for as long as something still holds it up.
  define('solid',{seats:o=>Math.abs(alpine.hydro().elevation(o.x,o.y)-o.z-o.h)<.6?[{name:'On top',at:[o.x,o.y,o.z+o.h]}]:[]})
  // A walking mountain, in the build of a person but made of stone.
@@ -333,7 +399,7 @@ globalThis.things=(()=>{
   read:()=>({name:'City dragon',kg:38000,material:'flesh',alive:true})})
  // What a running game has put here (game-cast.js). Cars, loose parts and
  // cameras meet it like anything else. It is gone when the game ends.
- define('actor',{near:(x,y,r)=>globalThis.games?.outlines(x,y,r)||[],read:o=>o.def&&{name:o.def.name||'Thing',kg:o.kg,material:'stone'}})
+ define('actor',{meets:(...line)=>globalThis.games?.aimed(...line),take:(o,by)=>games.shot(o.actor,o.dir,6,1.4,'blade'),near:(x,y,r)=>globalThis.games?.outlines(x,y,r)||[],read:o=>o.def&&{name:o.def.name||'Thing',kg:o.kg,material:games.madeOf(o.def)}})
  define('item',{solid:true,near:(x,y,r)=>(globalThis.fieldItems?.solids||[]).filter(o=>Math.hypot(o.x-x,o.y-y)<r).map(o=>({...o,kind:'item'})),read:o=>globalThis.fieldItems?.facts?.(o)})
- return {materials,define,card,met,around,standing,sweep,clearance,outlook,place,hosts,seats,solid,strike,knockdown,injury,parts,mind,split,rockScale,mass,heave,swingTime,ease,drag,gear,blow,weight,age,lines,bodies,whole,harm,able,hurt,kinds:()=>[...kinds.keys()]}
+ return {materials,define,card,met,around,roof,standing,sweep,clearance,outlook,place,hosts,seats,solid,strike,knockdown,injury,parts,mind,split,rockScale,mass,heave,swingTime,ease,drag,gear,blow,weight,age,lines,bodies,hit,through,holds,wear,worn,mend:()=>worn.clear(),reach,land,whole,harm,able,hurt,kinds:()=>[...kinds.keys()]}
 })()

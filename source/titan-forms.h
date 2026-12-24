@@ -19,7 +19,7 @@ Reach reachOf(const Stance &s,int side,V shoulder,V elbow,V wrist){
  float swing=idle-side*g[6]*52*cos1(g[5]-.6f),late=idle-side*g[6]*96*cos1(g[5]-1.05f);
  auto at=[](V v){return pos(v.x,v.y,v.z);};
  V b=mix(at(elbow+V{swing,0,ab(swing)*.06f}),pos(-118+fling*205,side*313,805),lift);
- V c=mix(at(wrist+V{late,0,ab(late)*.20f}),pos(-110+fling*313,side*248,955),lift);
+ V c=mix(at(wrist+V{late,0,ab(late)*.20f}),pos(-110+fling*205,side*248,955+fling*55),lift);
  return {at(shoulder),b,c};
 }
 // One row for each guardian: where its joints hang in a standing body, in
@@ -40,7 +40,7 @@ constexpr Build builds[4]={
   {-40,262,752},{-8,336,520},{60,330,300},.8f,.7f,.3f,{116,92,72,104,78},430,-52,800,140,200,82,
   62,900,117,{{-150,446},{-190,520},{-214,600},{-226,684},{-218,764},{-190,862},{-104,956},{0,1000}}},
  {{-30,112,452},206,176,-8,92,{122,108,72,80,66},
-  {16,206,778},{66,262,560},{120,232,344},.8f,.8f,.7f,{112,98,64,78,52},440,-60,770,140,185,84,
+  {16,206,778},{54,294,560},{112,300,352},.8f,.8f,.7f,{112,98,64,78,52},440,-60,770,140,185,84,
   79,862,155,{{-160,446},{-206,520},{-226,604},{-240,690},{-238,772},{-190,880},{-70,952},{10,966}}},
  {{-18,104,452},206,176,0,78,{78,74,62,70,76},
   {-26,252,722},{-30,296,512},{58,304,296},.7f,.8f,.6f,{66,60,48,70,72},420,-34,730,125,195,90,
@@ -113,9 +113,11 @@ API(titanRoute) float* titanRoute(){
  for(int j=0;j<25;j++){float *c=way+100+3*j;const bool body=j>=16;c[0]=body?-g[2]:0;c[1]=1;c[2]=body?-g[1]:0;}
  return way;
 }
-void heldRock(const Stance &s,V wrist,const Coat &c){
+#include "titan-hand.h"
+void heldRock(const Stance &s,const Hand &h,const Coat &c){
  if(s.wind<=0||s.wind>=1.6f)return;
- V p=wrist+axisZ*74;Coat r=c;r.rough=34;r.salt=77;
+ // It leaves the hand where giants.js starts its flight.
+ V p=mix(holdOf(h),pos(203,248,1017),sm(1.35f,1.6f,s.wind));Coat r=c;r.grows=BARE;r.rough=34;r.salt=77;
  Ring q[]={{p-axisZ*62,0,0},{p-axisZ*40,48,44},{p,66,60},{p+axisZ*38,46,50},{p+axisZ*60,0,0}};
  skin(q,5,axisY,14,10,r);
 }
@@ -150,14 +152,14 @@ void cairn(Stance &s){
   Region limb(s.id,a>0?2:3);
   Coat own=rock;own.salt=50+a*4;own.snow=.8f;
   Reach r=armOf(s,a);
-  if(a<0&&openPalm(s.id,r.a,r.b,r.c,rock.main,scree.main))return;
+  Hand h=handOf(s,r,a,a>0?1.3f:1.2f);const bool open=a<0&&openArm(s.id,r,h);
   // The left forearm has grown heavier than the right one.
   Girth g=buildOf(s).arm;if(a>0){g.lower*=1.12f;g.end*=1.1f;}
   limbSkin(s.id,r.a,r.b,r.c,g,axisX,upperOf(a),own);
   int from=count;
-  own.salt+=3;own.grows=BARE;fist(r.c+norm(r.c-r.b)*(k*42),r.c-r.b,axisX*.4f-axisY*float(a),a>0?1.26f:1.14f,own,false,{});
+  own.salt=53;own.grows=BARE;{HandLook look={CLIFF,own,rock.dark,rock.dark};drawHand(h,look);if(open)landing(h,look,palmOf(s.id));}
+  heldRock(s,h,rock);
   bind(s.id,from,Bone(upperOf(a)+1),r.b,pitchOf(r.b,r.c));
-  heldRock(s,r.c,rock);
  };
  if(s.part){Torso bent(s.id);return arm(s.part==2?1:-1);}
  legs(s,scree,false,{});
@@ -245,12 +247,13 @@ void vesper(Stance &s){
   Coat own=mane;own.salt=40+a*3;own.rough=18;own.dense=.46f;own.tall=78;
   Reach r=armOf(s,a);
   seat(s.id,a>0?1:2,r.a+axisZ*100);
-  if(a<0&&openPalm(s.id,r.a,r.b,r.c,hide.main,hide.dark))return;
+  Hand h=handOf(s,r,a,1.16f);const bool open=a<0&&openArm(s.id,r,h);
   limbSkin(s.id,r.a,r.b,r.c,buildOf(s).arm,axisX,upperOf(a),own);
   int from=count;own.grows=BARE;
-  fist(r.c+norm(r.c-r.b)*(k*34),r.c-r.b,axisX*.2f-axisZ*.5f-axisY*(.8f*a),1.02f,own,true,bone.main*.6f);
+  // Bare black leather, so the hands stand out against the fur of the legs.
+  own.salt=43;own.rough=14;own.main=mix(rgb(0x463d38),rgb(0xe0a171),s.hit*.46f);own.dark=rgb(0x0b0a0a);h.curl*=.78f;{HandLook look={PAW,own,hide.dark,rgb(0xb5a684)};drawHand(h,look);if(open)landing(h,look,palmOf(s.id));}
+  heldRock(s,h,{STONE,slate,basalt,rgb(0),30,0,2});
   bind(s.id,from,Bone(upperOf(a)+1),r.b,pitchOf(r.b,r.c));
-  heldRock(s,r.c,{STONE,slate,basalt,rgb(0),30,0,2});
  };
  if(s.part){Torso bent(s.id);return arm(s.part==2?1:-1);}
  // Shaggy to the shin, bare below it.
@@ -324,7 +327,7 @@ void beacon(Stance &s){
   Reach r=armOf(s,a);
   // The cap of the arm stands clear of the towers.
   seat(id,a>0?1:2,r.a+axisZ*92);
-  if(a<0&&openPalm(id,r.a,r.b,r.c,steel,trim))return;
+  Hand h=handOf(s,r,a,1.12f);const bool open=a<0&&openArm(id,r,h);
   int from=count;
   auto strut=[&](V p,V q,float w,float d,V col,float f0,float f1){
    V f=norm(q-p),x=axisX,y=axisY,z=axisZ;V m=mix(p,q,(f0+f1)*.5f);float len=root(dot(q-p,q-p))*(f1-f0)*.5f/k;
@@ -336,13 +339,9 @@ void beacon(Stance &s){
   drum(r.b-axisY*58,r.b+axisY*58,48);
   strut(r.b,r.c,46,50,dark,0,1);strut(r.b,r.c,64,70,steel,.16f,.50f);strut(r.b,r.c,69,76,steel,.54f,.90f);
   if(!farRig)warn(mix(r.b,r.c,.5f)+axisY*(a*70),a+9);
-  V x=norm(r.c-r.b)*k,palm=r.c+x*26;strut(r.c-x*8,r.c+x*58,50,44,dark,0,1);
-  for(int j=-1;j<=1;j++){
-   V p=palm+x*30+axisX*(j*30),q=p+x*52-axisY*(a*5),e=q+x*28-axisY*(a*38);
-   beam(p,q,15,14,steel,8);beam(q,e,14,10,pale,8);
-  }
+  {Coat plate={PLATE,steel,steel*.5f,rgb(0),0,0,1};HandLook look={TOWER,plate,dark,trim*.9f};drawHand(h,look);if(open)landing(h,look,palmOf(id));}
+  heldRock(s,h,{STONE,slate,basalt,rgb(0),30,0,2});
   bind(id,from,Bone(upperOf(a)+1),r.b,pitchOf(r.b,r.c));
-  heldRock(s,r.c,{STONE,slate,basalt,rgb(0),30,0,2});
  };
  if(s.part){Torso bent(s.id);return arm(s.part==2?1:-1);}
  // Legs: girdered pylons with a lift shaft down the calf.
@@ -455,7 +454,7 @@ void bellwether(Stance &s){
   Region limb(id,a>0?2:3);
   Reach r=armOf(s,a);
   seat(id,a>0?1:2,r.a+axisZ*86);
-  if(a<0&&openPalm(id,r.a,r.b,r.c,iron,deepIron))return;
+  Hand h=handOf(s,r,a,1.08f);const bool open=a<0&&openArm(id,r,h);
   int from=count;
   // Each arm swings inside a bell like a clapper.
   turned(r.a+axisZ*16,shell,9,26,18,green);
@@ -463,10 +462,9 @@ void bellwether(Stance &s){
   shaft(r.a,r.b,38);pier(r.a,r.b,.40f,.84f,52,48,4);
   bind(id,from,upperOf(a),r.a,pitchOf(r.a,r.b));from=count;
   pin(r.b,42,44);shaft(r.b,r.c,36);pier(r.b,r.c,.20f,.94f,52,66,6);
-  Coat glove=shade;glove.main=iron*.8f;glove.dark=iron*.4f;
-  fist(r.c+(r.c-r.b)*.09f,r.c-r.b,axisX+axisY*(-.4f*a),.9f,glove,false,pale);
+  {Coat glove=shade;glove.main=iron*.86f;glove.dark=iron*.42f;glove.cap=patina;HandLook look={FOUNDRY,glove,deepIron,brass};drawHand(h,look);if(open)landing(h,look,palmOf(id));}
+  heldRock(s,h,{STONE,slate,basalt,rgb(0),30,0,2});
   bind(id,from,Bone(upperOf(a)+1),r.b,pitchOf(r.b,r.c));
-  heldRock(s,r.c,{STONE,slate,basalt,rgb(0),30,0,2});
  };
  if(s.part){Torso bent(s.id);return arm(s.part==2?1:-1);}
  for(int i=-1;i<=1;i+=2){

@@ -252,6 +252,7 @@ One paired run on the same Cloud machine gave the CPU times below, in millisecon
 | `node source/test-tributaries.mjs` | Open a river into a roofed cut. Compare wave positions at 5, 10, 30 and 60 Hz and check the dry surface and equilibrium. Verify terrain buffer retention, border crossings, distant edits and world resets. A sealed excavation keeps the exterior asleep until an opening becomes visible. |
 | `node source/bench-tributaries.mjs` | Repeat 10 m cuts in flight over three rivers, a smaller beam cut and an underground excavation. Includes the dry-run preview, simulation, geometry and welding. Compare strokes, p95 and intervening frames. Excludes browser UI, GPU execution and persistence. |
 | `node source/bench-dams.mjs` | Compare CPU frame time on the same machine with the same WebGL input, camera and water clock. Includes editing, simulation, mesh preparation and vertex welding. Compare mean, p95 and the mean of stroke frames. GPU and browser work are excluded. |
+| `node source/test-many-dams.mjs` | Several wide dams on real rivers. The upper pool fills first, the bed below stays dry until every pool is full, breaches give the river back, a dam across a dry bed brings no water, and a pool never fills the next valley. |
 | `node source/test-dam-cache.mjs` | Warm and freshly rebuilt bed and wave vertices agree after closing a dam, restacking, shifting the camera, opening a breach, recovery and loading a fresh world. |
 | `node source/test-water-mesh.mjs` | Inspect triangles in a natural lake and after opening a chamber into it, more than 16,777,216 metres east of home. Every wet cell in the test strip has two triangles covering exactly one square metre as the camera moves. |
 | `node source/test-aerial-dam.mjs` | A high dam backs water up, the lowest bank wets before the downstream bed, and the middle of the crest stays dry. Extending the bank blocks that route. The wall stays visible at different camera distances. |
@@ -269,7 +270,7 @@ The game models water locally in metre cells and carries changes farther downstr
 
 | Command | What should stay true |
 | --- | --- |
-| `node source/test-glide.mjs` | After a hitch the view moves at most about twice its speed and no time is lost. The ship moves evenly at six display cadences. A jump counts shortly before landing and shortly after an edge, and never twice in the air. |
+| `node source/test-glide.mjs` | After a hitch the view moves at most about twice its speed and no time is lost. The ship moves evenly at six display cadences. A jump counts shortly before landing and shortly after an edge, and never twice in the air. The third-person arm closes in and eases out without a jump. |
 | `node source/test-felling.mjs` | Actual axe strikes remove trunk collision only at the final hit. The cut matches the preview. The stump remains round and selectable during a full orbit, and replay preserves the log length. |
 | `node source/test-stumps.mjs` | Stationary stump geometry survives local and background falls, nearby construction, reload and chipping in both mesh submission modes. Removal clears it. |
 | `node source/test-timber.mjs` | A felled tree can be trimmed, split, lifted, bound, milled and reloaded. Cancelled cuts leave the intended piece intact. |

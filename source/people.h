@@ -23,12 +23,18 @@ struct Frame {
  V p,r,f,u;float s;
  V at(float x,float y,float z)const{return p+(r*x+f*y+u*z)*s;}
 };
-// Any grid of points, lit smoothly from the grid itself. The point furthest
-// inside tells the normal which way is out.
+using bodyChip::Key;using bodyChip::Swing;using bodyChip::passing;
+// Any grid of points in a frame, lit smoothly from the grid itself. The point
+// furthest inside tells the normal which way is out. The graphics card keeps
+// the points under a key, which must hold everything they depend on. All that
+// may change from frame to frame is one swing along one axis, handed to
+// point() last: points follow it, and its size, in proportion.
 constexpr int MaxU=26,MaxV=20;
-template<class F> void sheet(int nu,int nv,V inside,F point,bool closed=true){
+template<class F> void sheet(const Frame &h,Key key,int nu,int nv,V within,F point,bool closed=true,Swing swing={0,-1}){
+ if(bodyChip::sheet(key,h.p,h.r*h.s,h.f*h.s,h.u*h.s,nu,nv,within,point,swing))return;
  static V p[MaxV][MaxU],c[MaxV][MaxU];
- for(int j=0;j<=nv;j++)for(int i=0;i<=nu;i++)p[j][i]=point(i,j,c[j][i]);
+ const V inside=h.at(within.x,within.y,within.z);
+ for(int j=0;j<=nv;j++)for(int i=0;i<=nu;i++){const V q=point(i,j,c[j][i],swing.far);p[j][i]=h.at(q.x,q.y,q.z);}
  V d=p[0][nu]-p[0][0],e=p[nv/2][nu]-p[nv/2][0];
  const bool wrap=dot(d,d)+dot(e,e)<1e-8f;
  Corner prev[MaxU]={};
@@ -116,19 +122,21 @@ void lid(const Frame &h,V c,float r,float a,float b,V col,int n){
   }
  }
 }
+// Which sheet of a person, for its key.
+enum Piece {Face,Scalp,Tower,Falling,Beard,Crown,Rim,Peak,Cowl,Shirt,Coat,Collar,Belt};
 void visage(U skinColor,U hairColor,U irisColor,const Frame &h,V gaze,float blink,float smile,int detail){
  const V flesh=rgb(skinColor),shade=mix(rgb(hairColor),rgb(0x1a1216),.42f);
  const V blush=mix(flesh,rgb(0xd8483a),.30f),lips=mix(flesh,rgb(0xb0303c),.42f);
  constexpr float turn[]={0,.12f,.28f,.46f,.67f,.92f,1.24f,1.6f,2.05f,2.6f,PI};
  constexpr float rough[]={0,.42f,.92f,1.6f,2.4f,PI};
  const int half=detail>1?10:5,rows=detail>1?15:7;
- sheet(half*2,rows,h.at(0,-.01f,0),[&](int i,int j,V &c){
+ sheet(h,Key().with(Face).with(skinColor).with(detail),half*2,rows,{0,-.01f,0},[&](int i,int j,V &c,float){
   int k=i-half;float t=(detail>1?turn:rough)[k<0?-k:k]*(k<0?-1:1);
   const Slice &q=skull[detail>1?j:j==7?15:2*j];
   V p=skin(cos1(t),sin1(t),q.z);
   float warm=cos1(t)>.2f?bump(ab(p.x)-.060f,.024f)*bump(p.z+.036f,.024f):0;
   c=mix(flesh,blush,warm)*(1-.17f*sm(-.118f,-.150f,q.z));
-  return h.at(p.x,p.y,p.z);
+  return p;
  });
  for(int k=-1;k<=1;k+=2){
   // Ears sit behind the jaw with a folded rim.
@@ -216,7 +224,8 @@ void hair(const Look &l,const Frame &h,float sway,int detail){
  float volume=l.cut==Cropped?.005f:l.cut==Curls?.030f:l.cut==Swept?.021f:.015f;
  if(cap)volume=mn(volume,.010f);
  const int nu=detail>1?24:12,nv=detail>1?9:5;
- sheet(nu,nv,h.at(0,-.015f,.02f),[&](int i,int j,V &col){
+ const Key key=Key().with(l).with(detail);
+ sheet(h,key.with(Scalp),nu,nv,{0,-.015f,.02f},[&](int i,int j,V &col,float){
   float t=TAU*(i%nu)/nu,c=cos1(t),s=sin1(t),v=float(j)/nv;
   float side=low?.012f:-.012f,back=l.cut==Cropped||l.cut==Short||l.cut==Swept?-.088f:-.108f;
   float line=c>0?mix(side,.094f-.012f*sq(s),sm(.30f,.72f,c)):mix(side,back,sm(-.02f,-.55f,c));
@@ -228,7 +237,7 @@ void hair(const Look &l,const Frame &h,float sway,int detail){
   if(l.cut==Curls)lift*=.86f;
   p=p+n*(lift+(v<.01f?-.002f:.0025f));
   col=mix(base,light,.16f+.13f*comb)*(.84f+.16f*sm(0,.35f,v));
-  return h.at(p.x,p.y,p.z);
+  return p;
  });
  const int sides=detail>1?9:5;
  auto lock=[&](V a,V b,V c,float r){
@@ -253,12 +262,12 @@ void hair(const Look &l,const Frame &h,float sway,int detail){
   const V low={ring*sin1(a),-.018f+ring*1.12f*cos1(a),.098f};
   lock(low,low+V{0,0,.050f},low+V{.012f*sin1(a),.012f*cos1(a),.128f},.040f);
  }
- if(l.cut==Beehive&&!cap)sheet(detail>1?20:10,detail>1?10:6,h.at(0,-.03f,.30f),[&](int i,int j,V &col){
+ if(l.cut==Beehive&&!cap)sheet(h,key.with(Tower),detail>1?20:10,detail>1?10:6,{0,-.03f,.30f},[&](int i,int j,V &col,float){
   const int nu=detail>1?20:10,nv=detail>1?10:6;
   const float t=TAU*(i%nu)/nu,v=float(j)/nv,comb=sin1(t*7+v*5);
   const float w=(.126f+.018f*sin1(v*PI)-.030f*v)*root(mx(0,1-sq(sq(sq(v)))))+.0035f*comb*(1-v);
   col=mix(base,light,.2f+.16f*comb)*(.88f+.12f*v);
-  return h.at(w*sin1(t),-.026f+w*cos1(t),.070f+.460f*v);
+  return V{w*sin1(t),-.026f+w*cos1(t),.070f+.460f*v};
  });
  if(l.cut==Curls&&detail>0){
   V x=axisX,y=axisY,z=axisZ;axisX=h.r;axisY=h.f;axisZ=h.u;
@@ -276,15 +285,15 @@ void hair(const Look &l,const Frame &h,float sway,int detail){
   lock({.006f*k,.070f,.150f},{.074f*k,.128f,.122f},{.110f*k,.058f,.012f},.021f);
   lock({.004f*k,.040f,.158f},{.100f*k,.090f,.140f},{.121f*k,.012f,.022f},.023f);
  }
- if(l.cut==Bob)sheet(detail>1?16:8,5,h.at(0,-.02f,-.05f),[&](int i,int j,V &col){
+ if(l.cut==Bob)sheet(h,key.with(Falling),detail>1?16:8,5,{0,-.02f,-.05f},[&](int i,int j,V &col,float sway){
   float n=detail>1?16.f:8.f,t=1.02f+(TAU-2.04f)*i/n,v=j/5.f,c=cos1(t),s=sin1(t);
   float comb=sin1(t*11+v);
   float flare=.012f+.022f*sin1(v*PI*.8f)+.003f*comb;
   float z=mix(.075f,-.158f+.018f*c,v);
   Slice q=slice(mx(-.03f,z));
   col=mix(base,light,.20f+.17f*comb)*(1-.16f*v);
-  return h.at((q.w+flare)*s+sway*.01f*v,(q.f+q.b)*.5f+((q.f-q.b)*.5f+flare)*c,z);
- });
+  return V{(q.w+flare)*s+sway*.01f*v,(q.f+q.b)*.5f+((q.f-q.b)*.5f+flare)*c,z};
+ },false,{sway,0});
  if(l.cut==Bun){
   V x=axisX,y=axisY,z=axisZ;axisX=h.r;axisY=h.f;axisZ=h.u;
   float up=cap?-.085f:.108f,back=cap?-.150f:-.128f;
@@ -310,7 +319,7 @@ void hair(const Look &l,const Frame &h,float sway,int detail){
   }
   axisX=x;axisY=y;axisZ=z;
  }
- if(l.beard&&l.beard<3)sheet(detail>1?16:8,5,h.at(0,-.01f,-.06f),[&](int i,int j,V &col){
+ if(l.beard&&l.beard<3)sheet(h,key.with(Beard),detail>1?16:8,5,{0,-.01f,-.06f},[&](int i,int j,V &col,float){
   float n=detail>1?16.f:8.f,a=2.f*i/n-1,t=a*1.62f,v=j/5.f,c=cos1(t),s=sin1(t);
   float edge=mix(-.102f,.004f,sm(.18f,1,ab(a)))+.012f*bump(ab(a)-.30f,.12f);
   float z=mix(edge,-.152f,v);
@@ -319,7 +328,7 @@ void hair(const Look &l,const Frame &h,float sway,int detail){
   p=p+o*(thick+(v<.01f||ab(a)>.99f?-.003f:.002f));
   if(l.beard==2)p.z-=.030f*sm(.4f,1,v)*sm(.75f,.1f,ab(a));
   col=mix(base,light,.22f+.15f*comb)*(.92f-.10f*v);
-  return h.at(p.x,p.y,p.z);
+  return p;
  });
  if(l.beard>1)for(int k=-1;k<=1;k+=2){
   float z[]={-.0560f,-.0590f,-.0655f,-.0760f,-.084f},w[]={.006f,.0105f,.0098f,.0068f,.0012f};V p[5];
@@ -329,23 +338,23 @@ void hair(const Look &l,const Frame &h,float sway,int detail){
 }
 void hat(const Look &l,const Frame &h,int detail){
  const V a=rgb(l.coat),b=rgb(l.lining),t=rgb(l.trim),ink=rgb(0x2a2630);
- const int n=detail>1?20:10;
+ const int n=detail>1?20:10;const Key key=Key().with(l).with(detail);
  // Each row: height, half width, half depth, forward offset.
  struct Row{float z,w,d,y;V c;};
  auto crown=[&](const Row *q,int m,float curl){
-  sheet(n,m-1,h.at(0,-.015f,.04f),[&](int i,int j,V &c){
+  sheet(h,key.with(Crown),n,m-1,{0,-.015f,.04f},[&](int i,int j,V &c,float){
    float g=TAU*(i%n)/n;const Row &r=q[j];c=r.c;
-   return h.at(r.w*sin1(g),r.y+r.d*cos1(g),r.z+curl*(j<2||j>m?1:0)*sq(sin1(g))*r.w);
+   return V{r.w*sin1(g),r.y+r.d*cos1(g),r.z+curl*(j<2||j>m?1:0)*sq(sin1(g))*r.w};
   });
  };
  if(l.hat==Brim){
   V felt=b;
   Row top[]={{.062f,.123f,.140f,-.014f,t},{.088f,.121f,.138f,-.014f,t},{.088f,.118f,.135f,-.014f,felt},{.145f,.108f,.124f,-.014f,felt},{.178f,.092f,.108f,-.012f,felt},{.186f,.060f,.074f,-.010f,felt*.95f},{.172f,.012f,.030f,-.010f,felt*.9f}};
   crown(top,7,0);
-  for(int side=0;side<2;side++)sheet(n,2,h.at(0,-.014f,side?.30f:-.2f),[&](int i,int j,V &c){
+  for(int side=0;side<2;side++)sheet(h,key.with(Rim).with(side),n,2,{0,-.014f,side?.30f:-.2f},[&](int i,int j,V &c,float){
    float g=TAU*(i%n)/n,s=sin1(g),k=cos1(g),w=.112f+.056f*j;
    c=side?felt*.70f:felt*(j==2?.90f:1.f);
-   return h.at(w*s,-.014f+(w+.018f)*k,.066f-(side?.005f:0)+.020f*sq(s)*j-.007f*j*k);
+   return V{w*s,-.014f+(w+.018f)*k,.066f-(side?.005f:0)+.020f*sq(s)*j-.007f*j*k};
   },false);
  }else if(l.hat==Knit){
   Row q[]={{.050f,.122f,.136f,-.014f,t},{.058f,.131f,.145f,-.014f,t},{.090f,.131f,.145f,-.014f,t},{.098f,.123f,.136f,-.014f,t},{.098f,.121f,.134f,-.014f,b},{.132f,.114f,.126f,-.018f,b},{.162f,.083f,.092f,-.022f,b},{.181f,.040f,.045f,-.024f,b},{.186f,.002f,.002f,-.024f,b}};
@@ -356,18 +365,18 @@ void hat(const Look &l,const Frame &h,int detail){
  }else if(l.hat==Cap){
   Row q[]={{.056f,.121f,.137f,-.014f,t},{.066f,.122f,.138f,-.014f,t},{.066f,.121f,.137f,-.014f,b},{.110f,.114f,.129f,-.015f,b},{.145f,.090f,.102f,-.018f,b},{.166f,.048f,.054f,-.020f,b},{.171f,.002f,.002f,-.020f,b}};
   crown(q,7,0);
-  sheet(8,2,h.at(0,.15f,.2f),[&](int i,int j,V &c){
+  sheet(h,key.with(Peak),8,2,{0,.15f,.2f},[&](int i,int j,V &c,float){
    const float g=(i/4.f-1)*.98f,o=.5f*j;c=(j==2?t:b)*.94f;
-   return h.at(.119f*sin1(g)*(1-.10f*o),-.014f+.134f*cos1(g)+.098f*o*root(mx(0,cos1(g))),.060f-.016f*o);
+   return V{.119f*sin1(g)*(1-.10f*o),-.014f+.134f*cos1(g)+.098f*o*root(mx(0,cos1(g))),.060f-.016f*o};
   },false);
  }else if(l.hat==Hood){
   // A deep hood drawn around the face, with a trimmed edge.
   const int nu=detail>1?22:12,nv=detail>1?9:5;
-  sheet(nu,nv,h.at(0,-.02f,0),[&](int i,int j,V &c){
+  sheet(h,key.with(Cowl),nu,nv,{0,-.02f,0},[&](int i,int j,V &c,float){
    const float g=TAU*(i%nu)/nu,v=float(j)/nv,back=PI*(.30f+.70f*v);
    const float q=sin1(back),y=.148f*cos1(back);
    c=v<.12f?t:a*(.95f+.05f*v);
-   return h.at(.158f*q*sin1(g),y-.020f,-.008f+.180f*q*cos1(g));
+   return V{.158f*q*sin1(g),y-.020f,-.008f+.180f*q*cos1(g)};
   },false);
   V last={};
   for(int i=0;i<=(detail>1?20:10);i++){
@@ -443,13 +452,13 @@ Trunk trunk(float build,float z){
 void clothes(const Look &l,const Frame &b,V chin,float hem,float open,float pace,int detail){
  const V coat=rgb(l.coat),lining=rgb(l.lining),shirt=rgb(l.shirt),trim=rgb(l.trim),leather=rgb(l.boots);
  const int nu=detail>1?22:detail?12:8;
- auto ring=[&](float t,float z,float pad){Trunk q=trunk(l.build,z);return b.at((q.w+pad)*sin1(t),q.o+(q.d+pad)*cos1(t),z);};
- if(detail)sheet(detail>1?18:10,10,b.at(0,0,.2f),[&](int i,int j,V &c){
-  int n=detail>1?18:10;float z=slight[j].z;c=z<.03f?rgb(l.trousers):shirt*(1-.12f*sm(.46f,.55f,z));return ring(TAU*(i%n)/n,z,0);
+ const Key key=Key().with(l).with(shape).with(bold).with(detail);
+ if(detail)sheet(b,key.with(Shirt),detail>1?18:10,10,{0,0,.2f},[&](int i,int j,V &c,float){
+  int n=detail>1?18:10;float z=slight[j].z;c=z<.03f?rgb(l.trousers):shirt*(1-.12f*sm(.46f,.55f,z));const float t=TAU*(i%n)/n;const Trunk q=trunk(l.build,z);return V{q.w*sin1(t),q.o+q.d*cos1(t),z};
  });
  constexpr float at[]={0,.034f,.036f,.18f,.33f,.45f,.55f,.655f,.76f,.86f,.94f,1};
  const int nv=detail>1?11:detail?6:4;
- sheet(nu,nv,b.at(0,0,.22f),[&](int i,int j,V &c){
+ sheet(b,key.with(Coat).with(hem).with(open),nu,nv,{0,0,.22f},[&](int i,int j,V &c,float pace){
   float v=detail>1?at[j]:float(j)/nv,z=mix(hem,.528f,v),gap=detail?open*mix(1.f,1.45f,sm(.55f,1,v))*(1+.25f*sm(.3f,0,v)):0;
   // Two close columns on each side carry the facing, with a clean seam.
   const bool faced=detail>1&&open>.03f;const int e=i<nu-i?i:nu-i;
@@ -465,26 +474,26 @@ void clothes(const Look &l,const Frame &b,V chin,float hem,float open,float pace
   if(detail>1&&j<2)c=trim;
   // A long hem hangs clear of the knees and follows the stride.
   const float skirt=sm(-.18f,-.42f,hem)*loose;
-  return b.at((q.w+pad+.055f*skirt)*s,q.o+(q.d+pad+(.125f+.13f*ab(pace))*skirt)*k+swing,z+.010f*loose*k);
- },false);
+  return V{(q.w+pad+.055f*skirt)*s,q.o+(q.d+pad+(.125f+.13f*ab(pace))*skirt)*k+swing,z+.010f*loose*k};
+ },false,{pace,1});
  if(!detail)return;
  // Fold-down collar and the neck that rises through it.
  const int nc=detail>1?16:9;
- sheet(nc,3,b.at(0,-.01f,.52f),[&](int i,int j,V &c){
+ sheet(b,key.with(Collar).with(open),nc,3,{0,-.01f,.52f},[&](int i,int j,V &c,float){
   float gap=mx(.16f,open*1.35f),t=gap+(TAU-2*gap)*i/nc,s=sin1(t),k=cos1(t);
   float w[]={.082f,.092f,.114f,.128f},z[]={.522f,.572f,.566f,.520f};
   float m=1+.13f*l.build;
   c=j<2?lining*.85f:lining;
-  return b.at(w[j]*m*s,-.012f+w[j]*m*.86f*k,z[j]-.018f*k);
+  return V{w[j]*m*s,-.012f+w[j]*m*.86f*k,z[j]-.018f*k};
  },false);
  V neck=b.at(0,-.010f,.505f);
  V col=rgb(l.skin)*.93f;
  figure::Band throat[]={{0,.060f+.012f*l.build,.058f+.010f*l.build,0,col},{root(dot(chin-neck,chin-neck))*.5f,.052f+.012f*l.build,.052f+.010f*l.build,0,col*.95f},{root(dot(chin-neck,chin-neck)),.054f+.010f*l.build,.056f+.010f*l.build,0,col*.84f}};
  figure::loft(neck,norm(chin-neck),b.r,throat,3,detail>1?12:7);
  // Belt with a buckle.
- sheet(nu,3,b.at(0,0,.03f),[&](int i,int j,V &c){
+ sheet(b,key.with(Belt),nu,3,{0,0,.03f},[&](int i,int j,V &c,float){
   float t=TAU*(i%nu)/nu;Trunk q=trunk(l.build,.03f);float pad=j==0||j==3?.004f:.013f;c=leather;
-  return b.at((q.w+pad)*sin1(t),q.o+(q.d+pad)*cos1(t),j<2?.012f:.050f);
+  return V{(q.w+pad)*sin1(t),q.o+(q.d+pad)*cos1(t),j<2?.012f:.050f};
  });
  if(detail>1){
   Trunk q=trunk(l.build,.03f);
@@ -512,10 +521,10 @@ void arm(const Look &l,V a,V b,V c,V side,int k,V palm,float curl,V grip,float r
  figure::Band q[]={{-.030f,.034f*w,.034f*w,0,coat},{-.012f,.049f*w,.049f*w,0,coat},{.10f*len,.052f*w,.051f*w,0,coat},{.36f*len,.051f*w,.049f*w,0,coat},{.74f*len,.045f*w,.043f*w,0,coat},
   {.74f*len,.051f*w,.049f*w,0,trim},{.90f*len,.049f*w,.047f*w,0,trim},{.90f*len,.032f*w,.028f*w,0,hide},{len+.010f,.029f*w,.024f*w,0,hide}};
  figure::loft(b,axis,out,q,9,n);
- const figure::Glove g={hide,mix(hide,rgb(gloved?l.trim:0xd8483a),gloved?.35f:.16f),gloved?trim:hide*.96f,mix(.94f,1.10f,l.build)*(1+.26f*bold),detail>1&&dot(c-(eye-modelTile),c-(eye-modelTile))<sq(3.2f)};
+ const figure::Glove g={hide,mix(hide,rgb(gloved?l.trim:0xd8483a),gloved?.35f:.16f),gloved?trim:hide*.96f,mix(.94f,1.10f,l.build)*(1+.26f*bold),detail>1&&dot(c-(eye-modelTile),c-(eye-modelTile))<sq(3.2f),!gloved};
  if(!detail){V x=axisX,y=axisY,z=axisZ;axisX={1,0,0};axisY={0,1,0};axisZ={0,0,1};oval(c+axis*.055f,{.046f,.046f,.052f},hide,5);axisX=x;axisY=y;axisZ=z;return;}
  if(dot(grip,grip)>.01f)figure::grip(c,grip,b,radius,k,g);
- else figure::open(c+axis*(.052f*g.size),axis,palm,curl,k,g);
+ else figure::open(c+axis*(.052f*g.size),axis,palm,curl,k,g,b);
 }
 void leg(const Look &l,V a,V b,V c,V toe,V r,int detail){
  const V cloth=rgb(l.trousers),hide=rgb(l.boots),trim=rgb(l.trim);

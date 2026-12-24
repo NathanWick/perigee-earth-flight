@@ -30,22 +30,23 @@ assert.equal(m.edit(9000,9000,1,237),0)
 forge.resetExperiment()
 assert(find(first[0]).state<0,'replay kept something broken')
 // Pickaxe and axe, from the pavement.
+const strike=(tool,from,dir)=>{const o=collapse.aim(from,dir,kinds.tools[tool].reach);return !!o&&collapse.strike(o,things.hit(tool))}
 const lone=k=>first.find(t=>t.what===k&&m.metroLotAt(t.cx,t.cy-t.hy-1.7)<0&&!first.some(q=>q!==t&&Math.hypot(q.cx-t.cx,q.cy-t.cy)<3.4))
-for(const [k,blows,tool] of [[1,3,'pick'],[2,2,'chop'],[4,1,'chop'],[5,2,'pick'],[6,3,'pick'],[7,4,'pick'],[8,3,'pick']]){
+for(const [k,blows,tool] of [[1,3,'pick'],[2,2,'axe'],[4,1,'pick'],[5,2,'pick'],[6,3,'pick'],[7,4,'pick'],[8,3,'pick']]){
  const t=k===7?first.find(t=>t.what===7&&city.mesh.metroLotAt(t.cx,t.cy)<0):lone(k)
  const [x,y]=[t.x,t.y],foot=new Float32Array(m.memory.buffer,m.metroFoot(x,y),2),fx=foot[0],fy=foot[1]
  at(fx,fy-t.hy-1.6,0,ground)
  const from=[fx,fy-t.hy-1.6,ground+Math.min(1.2,(t.high-ground)*.6)],n=edits().length
- for(let i=0;i<blows;i++){assert.equal(edits().length,n,names[k]+' too soon');s.time+=.5;assert(collapse[tool](from,[0,1,0]),names[k]+' missed')}
+ for(let i=0;i<blows;i++){assert.equal(edits().length,n,names[k]+' too soon');s.time+=.5;assert(strike(tool,from,[0,1,0]),names[k]+' missed')}
  assert.equal(edits().length,n+1,names[k]+' stands')
  const op=edits().at(-1).op;assert.deepEqual(op.slice(1,3),[x,y]);assert(op[3]>=0&&op[3]<4);assert(JSON.stringify(op).length<70)
- assert(!collapse[tool](from,[0,-1,0])||k===7)
+ assert(!strike(tool,from,[0,-1,0])||k===7)
 }
 // Nothing falls into a building.
 for(const t of first.filter(t=>t.what===1).slice(0,400)){
  const q={...t},n=edits().length
  if(n>40)break
- assert(collapse.strike({thing:q,point:[t.cx,t.cy,ground+1],dir:[.3,.9]},9,true))
+ assert(collapse.strike({thing:q,point:[t.cx,t.cy,ground+1],dir:[.3,.9]},things.hit('pick',9),true))
  const r=find(t);assert(m.metroLotAt(r.cx+r.hx-.1,r.cy+r.hy-.1)<0&&m.metroLotAt(r.cx-r.hx+.1,r.cy-r.hy+.1)<0,'a lamp in a wall')
 }
 // A replay gives the same street.

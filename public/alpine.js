@@ -706,6 +706,7 @@ const alpine=(()=>{
    uniform float titanSize[12];
    uniform vec4 titanTurn[12];
    out vec4 titanHide;
+   out vec2 flank;
    uniform vec2 rimStep;
    uniform int terrain;
    ${blastShader}
@@ -720,7 +721,9 @@ const alpine=(()=>{
      gl_Position=vec4(2.*uv-1.,.1*mistDepth-1.,1.);
      return;
     }
-    paint=color.rgb;receiveSun=color.a;pelage=vec3(0.);titanHide=vec4(0.);
+    paint=color.rgb;receiveSun=color.a;pelage=vec3(0.);titanHide=vec4(0.);flank=vec2(0.);
+    // Codes 209..239 stand for 255 and carry the broad slope (crag-land.h).
+    if(terrain==1&&pass<2&&color.a>.818&&color.a<.939){flank=vec2((color.a*255.-209.)/20.,1.);receiveSun=1.;}
     if(pass==0&&color.a>.312&&color.a<.815){
      ivec4 v=ivec4(color*255.+.5);
      int bits=(v.a-80)*64+(v.r&3)+4*(v.g&3)+16*(v.b&3);
@@ -733,6 +736,8 @@ const alpine=(()=>{
      ivec4 v=ivec4(color*255.+.5);
      pelage=vec3(0.,0.,-50.-float((v.r&3)+4*(v.g&3)));receiveSun=1.;
     }
+    // Code 64 is stone that the engine draws itself, such as the bed of an ore.
+    if(color.a>.2530&&color.a<.2565){pelage=vec3(0.,0.,-68.);receiveSun=1.;}
     // Code 79 is a cut log. Each corner says where it lies on the bark.
     if(color.a>.3085&&color.a<.312){
      ivec4 v=ivec4(color*255.+.5);
@@ -865,6 +870,7 @@ const alpine=(()=>{
    uniform vec3 trackOrigin;
    in vec3 pelage;
    in vec4 titanHide;
+   in vec2 flank;
    uniform vec4 titanShade[8];
    uniform int titanShades;
    uniform vec3 camera;
@@ -927,6 +933,7 @@ const alpine=(()=>{
    uniform vec3 offworld; // another planet, one without air, and its local tone
    ${typeof footprints==='undefined'?'':footprints.shader}
    ${typeof regolith==='undefined'?'':regolith.ground}
+   ${typeof mountainside==='undefined'?'':mountainside.shader}
    out vec4 outColor;
    uniform vec4 rimInk;
    uniform int pass;
@@ -943,6 +950,30 @@ const alpine=(()=>{
     col=barkInk(uv,dx,dy,id,max(col-glow,vec3(0.)),rough,up);
     vec2 k=clamp(vec2(dot(n,key),dot(rough,key))*.78+.2+vec2(n.z,rough.z)*.18,0.,1.);
     return col*(vec3(.50,.60,.73)+k.y*(1.-shade)*vec3(.71,.57,.38))/(vec3(.50,.60,.73)+k.x*vec3(.71,.57,.38))+glow;
+   }
+   ${globalThis.rocks?.ink||'vec4 stoneInk(vec3 p,float lod,float id,inout vec3 n,float rough){return vec4(.54);} float stoneCloud(vec3 p){return .5;}'}
+   // The stone of public/rocks.js on anything else. The colour stays, the
+   // surface breaks it up and catches the light.
+   vec3 stoneCoat(vec3 col,vec3 rel,vec3 n,float id,float size,float amount){
+    // An even part of the 1024 m that the camera's own place wraps at.
+    vec3 p=vec3(fieldPhase+vec2(rel.x/chartEast,rel.y),camera.z+rel.z)/size,rough=n;
+    vec4 t=stoneInk(p,log2(max(length(dFdx(rel)),length(dFdy(rel)))*float(textureSize(crowns,0).x)/size)-.6,id,rough,1.7*amount);
+    vec3 key=normalize(vec3(sunSlope,1.));
+    vec2 k=clamp(vec2(dot(n,key),dot(rough,key))*.78+.2+vec2(n.z,rough.z)*.18,0.,1.);
+    float patch_=texture(grass,(p.xy+p.z)*size/32.).g*1.3-.1;
+    vec3 c=(.42+1.08*t.r)*mix(vec3(.86,.87,.90),vec3(1.12,1.09,1.03),t.a)*mix(vec3(.90,.92,.96),vec3(1.09,1.04,.96),patch_);
+    c*=(vec3(.50,.60,.73)+k.y*vec3(.71,.57,.38))/(vec3(.50,.60,.73)+k.x*vec3(.71,.57,.38));
+    return col*mix(vec3(1.),c,amount);
+   }
+   // Bare faces, too steep for soil. Farther off the mountainside takes over.
+   vec3 rockFace(vec3 col,vec3 rel,float dist){
+    vec3 n=normalize(cross(dFdx(rel),dFdy(rel)));if(n.z<0.)n=-n;
+    float steep=length(n.xy)/max(.05,n.z);
+    if(dist>260.||steep<.42)return col;
+    // Turf and snow lie on it where they can hold on.
+    float loose=smoothstep(.02,.10,col.g-max(col.r,col.b))+smoothstep(.66,.84,min(col.r,min(col.g,col.b)));
+    float bare=smoothstep(.45,1.05,steep-.35*min(1.,loose))*(1.-smoothstep(60.,260.,dist));
+    return bare>.01?stoneCoat(col,rel,n,3.+${globalThis.rocks?.first??7}.,3.2,bare):col;
    }
    vec3 soilGrain(vec2 offset,float dist){
      vec2 patchUV=(fieldPhase+offset)/1024.;
@@ -962,7 +993,10 @@ const alpine=(()=>{
     if(rimInk.a>0.){outColor=rimInk;return;}
     vec3 col=paint;
     vec3 streetGlow=vec3(0.);
-    if(pelage.z<-49.){
+    if(pelage.z<-66.&&pelage.z>-70.){
+     vec3 rel=axes*point,n=normalize(cross(dFdx(rel),dFdy(rel)));if(dot(n,rel)>0.)n=-n;
+     if(boleCount>=0)col=stoneCoat(col,rel,n,${globalThis.rocks?.first??7}.,1.6,1.-smoothstep(25.,60.,length(rel)));
+    }else if(pelage.z<-49.){
      if(boleCount>=0){
       vec3 rel=axes*point,n=normalize(cross(dFdx(rel),dFdy(rel)));if(dot(n,rel)>0.)n=-n;
       if(pelage.z<-70.){
@@ -1037,11 +1071,22 @@ const alpine=(()=>{
      RockChart sites=rockChart(world.xy);
      vec4 sw=sites.weight;
      float rockLod=log2(max(1.,max(length(dFdx(delta.xy)),length(dFdy(delta.xy)))/4.));
+     // Steep faces carry their own rock (mountainside.js). Spend nothing there
+     // on the wide textures it would cover.
+     vec3 stepX=dFdx(delta),stepY=dFdy(delta),face=cross(stepX,stepY);
+     face*=(face.z<0.?-1.:1.)/max(1.e-12,length(face));
+     float grade=length(face.xy)/max(face.z,.05);
+     // Triangles turn at every edge. The broad slope of the place does not.
+     if(flank.y>.01)grade=mix(grade,flank.x/flank.y,flank.y*smoothstep(20.,32.,dist));
+     float craggy=${typeof mountainside==='undefined'?'0.':'smoothstep(.55,.85,grade)*(1.-smoothstep(3500.,6500.,dist))'};
      vec3 stone=vec3(0.);
+     if(craggy<1.){
      if(sw.w>0.)stone+=sw.w*textureLod(rock,(world.xy+2.)/8192.,rockLod).rgb;
      if(sw.w<1.)stone+=sw.x*textureLod(rock,(sites.a.xy+2.)/8192.,rockLod).rgb
        +sw.y*textureLod(rock,(sites.b.xy+2.)/8192.,rockLod).rgb
        +sw.z*textureLod(rock,(sites.c.xy+2.)/8192.,rockLod).rgb;
+     }
+     stone=mix(stone,vec3(.434),craggy);
      float zone=max(abs(world.x),abs(world.y));
      float wild=max(smoothstep(1840.,2290.,abs(world.x-7200.)),smoothstep(1830.,2210.,abs(world.y)));
      float zoneMix=max(1.-smoothstep(1220.,1800.,zone),min(wild,smoothstep(5400.,5950.,zone)));
@@ -1068,13 +1113,15 @@ const alpine=(()=>{
      vec2 chartRay=vec2(delta.x/chartEast,delta.y);
      vec2 pdx=dFdx(chartRay),pdy=dFdy(chartRay);
      float width=max(length(pdx),length(pdy));
+     vec4 shape=vec4(vec2(128./255.),128./255.,128./255.);
+     float formed=0.;
      if(dist>50.&&fog<.999){
       vec3 key=normalize(vec3(sunSlope,1.));
-      float slopes=terrainLight(world.xy,width,dist,key,.38+.36*zoneMix);
+      float slopes=craggy<1.?mix(terrainLight(world.xy,width,dist,key,.38+.36*zoneMix),1.,craggy):1.;
       if(climate>0.){
        // A small mip bias preserves distant relief at grazing angles.
        float lod=log2(max(1.,width/(16.+7.*smoothstep(800.,3000.,dist))));
-       vec4 shape=vec4(0.);
+       shape=vec4(0.);formed=climate;
        if(sw.w>0.)shape+=sw.w*textureLod(forms,(world.xy+2.)/8192.,lod);
        if(sw.w<1.)shape+=sw.x*groundSlope(textureLod(forms,(sites.a.xy+2.)/8192.,lod),sites.a.z)
           +sw.y*groundSlope(textureLod(forms,(sites.b.xy+2.)/8192.,lod),sites.b.z)
@@ -1087,6 +1134,11 @@ const alpine=(()=>{
       float relief=mix(1.-fog,sqrt(max(0.,1.-fog)),ridge);
       col*=mix(1.,clamp(slopes,.48,1.52),relief*smoothstep(50.,460.,dist));
      }
+     ${typeof mountainside==='undefined'?'':`// The slopes across a valley. The mesh gives the face, the survey its folds.
+     col=mountainside(col,delta,vec3(fieldPhase+chartRay,world.z),face,grade,stepX,stepY,dist,shape,formed,grain,fog,haze,vec3(sunSlope,1.),1.);`}
+     // Close to a bare face its cracks and grain go on top of the mountain's
+     // own colour, and leave with distance, so walking up to it shows no edge.
+     if(boleCount>=0)col=rockFace(col,delta,dist);
      if(urban>0.&&dist>260.){
       vec3 info=textureLod(district,vec3(city,0.),log2(max(1.,width/128.))).rgb;
       float w=urban*smoothstep(260.,1300.,dist);
@@ -1450,6 +1502,10 @@ const alpine=(()=>{
   // jumps along.
   let rows=0
   const steady=h=>rows=rows?rows+(h-rows)*.05:h
+  // Loose rocks share the trees' light, haze and sheet of surfaces.
+  let stones=null,stonesNow=null
+  try{stones=globalThis.rocks?.attach(gl,m,attach,grown,mobile||earthBoot.state.level===2)||null}
+  catch(error){console.warn('Rock models',error)}
   // The wind that every tree feels. Rain and storms bring more of it.
   function treeScene(p,x,y,w,h){
    const u=cityFrameNow||cityScene(p,x,y,w,h),storm=config[134]?.5+.25*(config[244]||1):0
@@ -1458,6 +1514,12 @@ const alpine=(()=>{
   }
   // The outline of a standing tree comes from its own model.
   function outlineTree(x,y,w,h){
+   if(stonesNow){
+    const a=overhead.active?overhead.width:w,b=overhead.active?overhead.height:h
+    const drawn=stones.outline(stonesNow,a,b,Math.min(2,Math.max(.8,b/innerHeight)))
+    gl.useProgram(program);gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,immediate)
+    if(drawn)return true
+   }
    const at=grownNow&&m.standTarget();if(!at)return false
    const [tx,ty,what]=new Float32Array(m.memory.buffer,at,3)
    const a=overhead.active?overhead.width:w,b=overhead.active?overhead.height:h
@@ -1470,8 +1532,13 @@ const alpine=(()=>{
    if(grown)gl.uniform1i(crownsAt,grownNow?grown.bark:9)
    if(!grownNow){gl.uniform1i(boleCount,-1);return}
    grownNow.shocks=waves
+   if(stones)stones.draw(grownNow)
    grown.draw(grownNow);gl.useProgram(program)
    gl.uniform1i(boleCount,grown.lay(grownNow));gl.uniform4fv(boleAt,grown.boles)
+  }
+  // Rocks that are carried or thrown move, so no kept picture may hold them.
+  function drawCarried(){
+   if(stonesNow&&stones.drawHeld(stonesNow)){gl.useProgram(program);gl.bindVertexArray(vao)}
   }
   const ruinDust=cityView&&globalThis.collapse?.attach(gl,attach)
   function drawDust(){
@@ -1885,6 +1952,7 @@ const alpine=(()=>{
     }
    })
    gl.uniform1f(breeze,(config[3]*2.1+x*.37+y*.64)%(2*Math.PI))
+   drawCarried()
    gl.uniform3f(walker,...parting);drawLayer(5)
    drawMeadow(p,x,y,w,h,shocked)
    gl.uniform1i(pass,0)
@@ -1930,6 +1998,7 @@ const alpine=(()=>{
   gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
   gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
   gl.uniform1i(loc('crowns'),9)
+  if(typeof mountainside!=='undefined')mountainside.attach(gl,loc)
   for(const [id,key,at] of [[0,'grass',m.grass()],[1,'rock',m.rock()]]){
    texture(id,key,2048,at)
    globalThis.texturePack?.(gl)?.swap(gl.TEXTURE_2D,gl.getParameter(gl.TEXTURE_BINDING_2D),2048,2048,{unit:id,opaque:true})
@@ -1994,17 +2063,21 @@ const alpine=(()=>{
   catch(error){console.warn('Tornado volume',error)}
   gl.useProgram(program)
   // The enhanced look (enhanced.js) is built the first time someone turns it on.
-  let polish=null,meadow=null,tried=false
+  let polish=null,tried=false
   function enrich(){
-   if(!globalThis.enhanced?.look){if(meadow)m.swardLive(0);m.openAir?.(0);return false}
+   if(!globalThis.enhanced?.look){m.openAir?.(0);return false}
    if(!tried){
     tried=true
     try{polish=enhanced.pass(gl,m)}catch(error){console.warn('Enhanced look',error)}
-    try{meadow=globalThis.sward?.attach(gl,m,attach,blastShader)||null}catch(error){console.warn('Dense grass',error)}
     gl.useProgram(program);gl.bindVertexArray(vao)
    }
    return true
   }
+  // Fields and prairies belong to every look (sward.js).
+  let meadow=null
+  try{meadow=globalThis.sward?.attach(gl,m,attach,blastShader)||null}catch(error){console.warn('Dense grass',error)}
+  if(!meadow)m.swardLive?.(0)
+  gl.useProgram(program);gl.bindVertexArray(vao)
   // A fault here must never cost the player the graphics card.
   const guarded=(work,drop)=>(...a)=>{
    try{work(...a)}catch(error){
@@ -2014,8 +2087,8 @@ const alpine=(()=>{
   }
   const drawMeadow=guarded((p,x,y,w,h,shocks)=>{
    if(!meadow)return
-   if(!enrich()||p.diveView||p.godSurvey||p.mapPose||globalThis.groundId||overhead.active||enhanced.compare){m.swardLive(0);return}
-   meadow.draw(treeScene(p,x,y,w,h),{x,y,h:p.h,walker:parting,shocks,shock,level:earthBoot.state.level})
+   if(p.diveView||p.mapPose||globalThis.groundId||overhead.active)return
+   meadow.draw(treeScene(p,x,y,w,h),{x,y,h:p.h,tall:h,time:p.time,walker:parting,feet:p.walk&&!p.jump&&!p.mirror&&parting[2]>-3?{yaw:p.yaw}:null,shocks,shock,level:earthBoot.state.level})
    gl.useProgram(program);gl.bindVertexArray(vao)
   },()=>{meadow=null;m.swardLive(0)})
   const finishLook=guarded((p,w,h)=>{
@@ -2090,8 +2163,9 @@ const alpine=(()=>{
     w,h,target:overhead.active?page.live.fb:stage,level:earthBoot.state.level})})
    gl.useProgram(program);gl.bindVertexArray(vao)
   }
-  // Survey the ground ahead of the camera after a light frame, so the next
-  // terrain refresh finds its samples ready. A busy frame gets no extra work.
+  // Prepare the ground ahead of the camera between frames, so that the next
+  // terrain refresh finds it ready. This is the one place that spends a
+  // frame's spare time on work for later ones.
   const travel={x:0,y:0,h:0,t:0,east:0,north:0,rise:0,pace:0}
   function surveyAhead(x,y,h,began){
    const now=performance.now(),dt=(now-travel.t)/1000
@@ -2104,16 +2178,24 @@ const alpine=(()=>{
    // A slower computer needs this most. Judge a busy frame by its own pace.
    const cost=now-began,busy=cost>Math.max(7,1.4*travel.pace)
    travel.pace+=(Math.min(cost,40)-travel.pace)*.1
-   if(busy)return
-   // Moving water surveys its own samples from the same allowance. It is
-   // 2 ms at 60 frames a second and an eighth of a longer frame, so that a
-   // slow computer also finishes before the camera arrives.
-   const spare=Math.min(10,Math.max(2,125*dt))-waterTime,ahead=[travel.east,travel.north,travel.rise]
-   const near=until=>{while(performance.now()<until)if(!(m.warmTerrain(48,...ahead)>0))return true}
+   // It is 2 ms at 60 frames a second and an eighth of a longer frame, so that
+   // a slow computer also finishes before the camera arrives. Moving water
+   // surveys its own samples from the same allowance. A busy frame has none.
+   const spare=busy?0:Math.min(10,Math.max(2,125*dt))-waterTime,ahead=[travel.east,travel.north,travel.rise]
+   // The engine knows when it needs the work. If that is not enough, a fast
+   // flight takes up to a third of the frame, or an eighth when the frame is
+   // full. Rows that are late cost far more than that, all in one frame.
+   const room=Math.min(12,350*dt,Math.max(125*dt,750*dt-cost))
+   let calls=0
+   const near=(until,rate,limit)=>{
+    for(let t=performance.now();t<until||48*calls<rate()&&t<limit;t=performance.now()){calls++;if(!(m.warmTerrain(48,...ahead)>0))return true}
+   }
    // Keep a share for the far rings. The near ground can always use more.
-   const done=near(now+.55*spare)
-   while(performance.now()<now+spare&&m.warmBands?.(...ahead));
-   if(!done)near(now+spare)
+   const done=near(now+.55*spare,()=>m.warmRate?.()*1.25*dt,now+.6*room)
+   let rate=0,rows=0
+   const from=performance.now(),until=Math.max(now+room,from+.4*room)
+   for(let t=from;t<now+spare||rows<1.25*rate*dt&&t<until;t=performance.now()){rows++;if(!(rate=m.warmBands?.(...ahead)))break}
+   if(!done)near(now+spare,()=>0,0)
   }
   return (w,h,p,x,y,layer,soil)=>{
    const began=performance.now()
@@ -2232,9 +2314,11 @@ const alpine=(()=>{
     gl.uniform1f(cityNight,cityFrameNow?.night||0)
     if(cityFrameNow)gl.uniform4fv(cityAge,metro.wear().subarray(4))
    }
-   grownNow=null
+   grownNow=stonesNow=null
+   if(stones&&!p.diveView&&!globalThis.groundId){stonesNow=treeScene(p,x,y,w,h);gl.useProgram(program);gl.bindVertexArray(vao);gl.viewport(0,0,w,h)}
    if(grown&&!p.diveView&&!globalThis.groundId&&(p.body||0)===(globalThis.groundId||0)&&!m.interiorPass?.()){
     if(grown.tend(x,y,m.standReach(),!grown.stats.squares,p.h)&&page)page.valid=false
+    if(stones?.tend(x,y,m.standReach(),!stones.stats.squares)&&page)page.valid=false
     grownNow=treeScene(p,x,y,w,h);gl.useProgram(program);gl.bindVertexArray(vao);gl.viewport(0,0,w,h)
    }
    markSoil=!!soil
@@ -2285,6 +2369,7 @@ const alpine=(()=>{
     gl.uniform1i(terrain,0);gl.drawArrays(gl.TRIANGLES,blocks,split-blocks)
    }
    paint()
+   drawCarried()
    gl.uniform1i(terrain,0)
    drawBodies();gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,immediate)
    if(m.waveVertices()||(config[134]===6&&!funnelView?.[0]||config[134]===5&&!frontView)||config[252]){gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)}
@@ -2430,6 +2515,7 @@ const alpine=(()=>{
   forge.attach(m)
   m.liveFlow?.(1)
   m.paintedEggs?.(+!!globalThis.paintedEggs)
+  m.cragLand?.(+(globalThis.playerSettings?.get('cragLines')!=='off'))
   if(typeof liveWorld!=='undefined')liveWorld.attach(m)
   if(typeof giants!=='undefined')giants.attach(m,config)
   if(typeof fortress!=='undefined')fortress.attach(m)
@@ -2624,7 +2710,7 @@ const alpine=(()=>{
   const across=dx*rx+dy*ry,along=dx*fx+dy*fy
   const phase=s.stride||0,stride=smooth(.1,.9,speed),raise=smooth(.1,2.2,speed),sprint=third?smooth(6,11,speed):0
   // A floating stride lifts both boots off the ground and opens the legs.
-  const slow=Math.max(0,1-footTempo(s)),lope=footLope(s,speed,phase),reach=1+.5*slow
+  const lope=footLope(s,speed,phase),span=bootReach(s,speed,third)
   const pivot=third&&facing!=null&&s.orbitReturn?Math.min(1,Math.abs(s.walkOrbit)*2):0
   const stones=(p.body||0)!==(globalThis.groundId||0)?[]:steppingStones(x,y)
   function floor(e,n){
@@ -2638,7 +2724,7 @@ const alpine=(()=>{
   const lean=run*(.048*Math.cos(phase)+.017*Math.sin(.57*phase))
   const pose=[1,along*lean,-across*lean,0]
   // Metres of ground under the boots for each radian of the stride.
-  const pace=speed/Math.max(.1,footCadence({...s,v:speed})),span=(.34+.13*sprint)*reach
+  const pace=speed/Math.max(.1,footCadence({...s,v:speed}))
   let support=Infinity,sag=0
   const soles=[]
   for(const k of [-1,1]){
@@ -2776,7 +2862,41 @@ const alpine=(()=>{
   const hold=(s.scramble||s.lower)&&!hop?grips(p,third):null
   const boots=hold?hold.boots:grounded?footwork(p,third,speed,facing):null
   const turn=hold?hold.turn:facing==null?0:facing-p.yaw
-  return {hop,speed,fly,cruise,pitch:p.pitch,off,sitting:p.sitting,useReach:p.useReach,useHand:p.useHand,boots,hold,turn,crouch:(p.crouch||0)/crouchDrop}
+  const rise=chase&&third?steady(p,hold?null:boots,speed):0
+  return {rise,hop,speed,fly,cruise,pitch:p.pitch,off,sitting:p.sitting,useReach:p.useReach,useHand:p.useHand,boots,hold,turn,crouch:(p.crouch||0)/crouchDrop}
+ }
+ // Hold the lens and the hips to the even line over a flight of steps.
+ // Changing from one pair of steps to the next moves that line a little, so
+ // the difference is measured on the spot and fades out.
+ let lensGap,hipGap,arm,lift,onSteps=null,onFloor=0,steadied=-9,lensRise=0,hipDrop=0,stance=0,steadyAt=[0,0]
+ function steady(p,pose,speed){
+  lensGap??=gapFader(9);hipGap??=gapFader(16)
+  const now=performance.now()/1000,dt=now-steadied,[x,y]=local(p),floor=height(p),eye=floor+p.h
+  const stand=1.72-(p.crouch||0),raw=pose?.[3]||0
+  const line=(t,floor)=>{
+   if(!t)return [eye,eye+raw]
+   const l=stairLine(t,x,y,speed,floor)
+   return [l.eye+stand,l.hips+stand]
+  }
+  const fresh=!(dt>=0&&dt<.3)||Math.hypot(x-steadyAt[0],y-steadyAt[1])>4
+  if(fresh){lensGap.clear();hipGap.clear();onSteps=p.tread}
+  const to=line(p.tread,floor)
+  if(p.tread!==onSteps){
+   const from=line(onSteps,onFloor)
+   lensGap.shift(from[0]-to[0]);hipGap.shift(from[1]-to[1])
+   onSteps=p.tread
+  }
+  onFloor=floor
+  if(fresh||dt>.0005){
+   lensRise=to[0]+lensGap.step(Math.max(0,Math.min(.3,dt||0)))-eye
+   hipDrop=to[1]+hipGap.step(Math.max(0,Math.min(.3,dt||0)))-eye
+   // A boot that finds a higher spot lifts the hips over a few frames.
+   stance=fresh?hipDrop-lensRise:mix(stance,hipDrop-lensRise,1-Math.exp(-dt*22))
+   steadied=now;steadyAt=[x,y]
+  }
+  // A leg can bend as far as it likes but never stretch.
+  if(pose)pose[3]=Math.min(stance+lensRise,raw+.05)
+  return lensRise
  }
  // Planted hands and boots, turned from the direction of the climb into the
  // axes the rig uses. They stay put in the world as the lens moves past.
@@ -2795,6 +2915,21 @@ const alpine=(()=>{
   if(!dust?.grains.length||p.mirror||p.mapPose||p.h>60||(p.body||0)!==(globalThis.groundId||0))return
   const [x,y]=local(p)
   dust.draw(p,ctx,{x,y,z:height(p)+p.h,gravity:localGravity(p.body),kind:kind(p.body),light:smooth(-.05,.12,p.sun[2]),project:pointInView})
+ }
+ // The lens keeps this far from walls. The near plane is 5 cm ahead, and
+ // its corners are about twice that away on a wide screen.
+ const lensRoom=.13
+ let lensHeld=null
+ // Move a camera that stands `off` from the player's eye out of a wall. A dig
+ // changes the rock before it is drawn again, so for that one picture the last
+ // answer still counts.
+ function clearLens(p,x,y,off){
+  if(!m.lensRoom||p.body!==(globalThis.groundId||0))return off
+  const a=x+off[0],b=y+off[1],c=config[21]+p.h+off[2],now=performance.now()
+  const known=m.lensRoom(a,b,c,lensRoom),move=[...new Float32Array(m.memory.buffer,m.lensShift(),3)]
+  if(known||move.some(Boolean))lensHeld=move.some(Boolean)?{move,a,b,c,now}:null
+  else if(lensHeld&&(now-lensHeld.now>250||Math.hypot(a-lensHeld.a,b-lensHeld.b,c-lensHeld.c)>.5))lensHeld=null
+  return lensHeld?add(off,lensHeld.move):off
  }
  function suitPose(pose,off){
   posture(pose,off)
@@ -3069,8 +3204,11 @@ const alpine=(()=>{
   if(renderer&&slowSurface(now,!document.hidden&&!!p.walk&&!p.mirror&&typeof started!=='undefined'&&started&&!paused&&!panel,earthBoot.state.surface==='auto'||!!globalThis.enhanced?.on)){
    // The enhanced look goes first. Only a card that is slow without it is given up.
    if(globalThis.enhanced?.on){
-    globalThis.rainTrial?.cancel();enhanced.set('off');sampleAt=0
+    globalThis.rainTrial?.cancel();enhanced.drop(now);sampleAt=0
     notify('Enhanced look turned off · This computer is too slow for it')
+   }else if(globalThis.sward?.stats?.blades&&sward.mode!=='simple'){
+    sward.set('simple');sampleAt=0
+    notify('Simple grass chosen · This computer is too slow for full fields')
    }else{
    fallback()
    if(!mobile){screen.hidden=false;screen.style.opacity=alpha}
@@ -3103,7 +3241,9 @@ const alpine=(()=>{
   config[144]=earthBoot.state.level
   // High keeps every setting exactly as chosen.
   const graphics=earthBoot.state.graphics
-  graphics?.frame(now,level!==1&&p.walk&&!document.hidden&&typeof started!=='undefined'&&started&&!paused&&!globalThis.rainTrial?.testing,paced,paced<=.735)
+  const changed=globalThis.enhanced?.frame(now,p.walk&&!p.mirror&&!document.hidden&&typeof started!=='undefined'&&started&&!paused&&!globalThis.rainTrial?.testing,paced===1&&!graphics?.tier,!!renderer&&!mobile&&level!==2)
+  if(changed)notify(changed==='on'?'Enhanced look on · Your computer can handle it · Settings, Graphics':'Enhanced look off · Your computer runs smoother without it')
+  graphics?.frame(now,!globalThis.enhanced?.judging&&level!==1&&p.walk&&!document.hidden&&typeof started!=='undefined'&&started&&!paused&&!globalThis.rainTrial?.testing,paced,paced<=.735)
   const reach=(name,normal)=>{
    const value=earthBoot.state[name]||normal
    return graphics&&level!==1?graphics.scale(name,value):value
@@ -3233,28 +3373,61 @@ const alpine=(()=>{
   if(m.playerPose){
    const pose=pilotPose(p)
    if(pose){
-    const off=p.workLean||pose.off
+    const off=p.workLean||pose.off,rise=p.workLean?0:pose.rise||0
     let t=0
     if(off){
      const samples=pose.rover&&!s.third?1:Math.max(24,Math.ceil(Math.hypot(...off)*5))
-     for(let j=1;j<=samples;j++){
-      const k=j/samples,a=x+k*off[0],b=y+k*off[1],z=config[21]+p.h+k*off[2]
+     // Room between the lens and the ground at one point of the arm. None
+     // where something is in the way.
+     const room=(k,raise)=>{
+      const a=x+k*off[0],b=y+k*off[1],z=config[21]+p.h+rise+k*(off[2]+raise)
       // The outdoor water mesh uses the waterline as terrain height.
       // Sweep the chase camera against its submerged bed instead.
-      if(s.rover?.sub){
-       if(z<m.oceanFloor(a,b)+.18||m.oceanStructure?.(a,b,z,.16))break
-       t=k;continue
-      }
+      if(s.rover?.sub)return z<m.oceanFloor(a,b)+.18||m.oceanStructure?.(a,b,z,.16)?0:9
       const depth=(p.swim||s.rover?.wet)&&!underground(p,a,b)&&!m.modified(Math.floor(a),Math.floor(b))?m.waterDepth(a,b):0
-      if(depth>0){
-       if(z<m.terrainLevel(a,b)-depth+.18)break
-      }else if(m.solidAt(Math.floor(a),Math.floor(b),Math.floor(z))||m.footing(a,b,z)>z-.18||m.ceiling(a,b,z-.17)<z+.18)break
-      t=k
+      if(depth>0)return z<m.terrainLevel(a,b)-depth+.18?0:9
+      if(m.solidAt(Math.floor(a),Math.floor(b),Math.floor(z))||m.ceiling(a,b,z-.17)<z+.18)return 0
+      const over=z-m.footing(a,b,z)
+      return over<.18?0:over
+     }
+     const sweep=raise=>{
+      let t=1,free=0
+      for(let j=1;j<=samples&&free<t;j++){
+       const k=j/samples,gap=room(k,raise)
+       if(!gap){
+        let far=k
+        for(let i=0;i<3;i++){const mid=(free+far)/2;if(room(mid,raise))free=mid;else far=mid}
+        return Math.min(t,free)
+       }
+       // Shorten the arm bit by bit as the ground comes up to it, so that the
+       // edge of a step does not cut the picture when it reaches the lens.
+       if(gap<.3)t=Math.min(t,mix(k,1,smooth(.18,.3,gap)))
+       free=k
+      }
+      return t
+     }
+     const now=performance.now()/1000,mode=pose.rover?'drive':pose.hop?'hop':s.riding?'ride':'foot',eased=s.third&&!p.workLean
+     arm??=cameraArm();lift??=cameraArm(3,8)
+     t=sweep(0)
+     // Going down a stair or a bank, look over the ground behind the walker
+     // rather than close in on the helmet.
+     if(eased&&mode==='foot'){
+      let best=t,want=0
+      for(const raise of [.45,.9]){
+       if(best>.9)break
+       const far=sweep(raise)
+       if(far>best+.08){best=far;want=raise}
+      }
+      const raise=lift(want,now,mode)
+      if(raise>.005){off[2]+=raise;t=sweep(0)}
      }
      if(pose.rover&&s.third&&!s.rover.sub&&typeof buggy!=='undefined')t=buggy.sight(x,y,config[21]+p.h,off,t)
      else if(s.third&&!pose.rover&&!s.rover&&typeof things!=='undefined')t=things.outlook([x,y,config[21]+p.h],off,t)
+     if(eased)t=arm(t,now,mode)
      if(t>.24){
-      const [dx,dy,dz]=p.shoulder=mul(off,t)
+      // Close behind the helmet, go down with the bent knees as well.
+      const crouched=rise?Math.min(0,stance)*(1-t):0
+      const [dx,dy,dz]=p.shoulder=clearLens(p,x,y,add(mul(off,t),[0,0,rise+crouched]))
       renderX=x+dx;renderY=y+dy
       config[0]=renderX;config[1]=renderY;config[2]+=dz
       config[241]=renderX-config[0];config[242]=renderY-config[1]
@@ -3265,7 +3438,21 @@ const alpine=(()=>{
     suitPose(pose,p.workLean?null:p.shoulder)
    }
   }
-  if(p.observer&&m.playerPose){
+  // Through the player's own eye. The body can stand closer to a wall than a
+  // lens may, so only the picture steps back, never the player.
+  if(p.walk&&!p.shoulder&&!p.mirror&&!p.mapPose&&!p.godSurvey&&!p.zooCam&&!p.trip){
+   const [dx,dy,dz]=clearLens(p,x,y,[0,0,0])
+   if(dx||dy||dz){
+    p.shoulder=[dx,dy,dz];p.ownEye=true
+    renderX=x+dx;renderY=y+dy
+    config[0]=renderX;config[1]=renderY;config[2]+=dz
+    config[241]=renderX-config[0];config[242]=renderY-config[1]
+    config[17]-=dx;config[18]-=dy
+   }
+  }
+  // God mode can open right at the player's eye. Nobody sees their own head
+  // from the inside, so the suit waits until the camera has left it.
+  if(p.observer&&m.playerPose&&Math.hypot(x-p.observer.x,y-p.observer.y,config[21]+p.h-p.observer.z)>2.6){
    const a=p.observer
    // Reuse the equipped third-person rig, leaving config[128] (walking)
    // off so a map camera cannot start interactions or alert animals.
@@ -3287,7 +3474,7 @@ const alpine=(()=>{
   }
   let bits
   // Clear the lookout sightline without changing the equipped tool.
-  if(p.walk&&!p.shoulder&&!p.mirror&&(globalThis.worldEvents?.trackingMeteor||globalThis.worldEvents?.watchingBlast)){
+  if(p.walk&&(!p.shoulder||p.ownEye)&&!p.mirror&&(globalThis.worldEvents?.trackingMeteor||globalThis.worldEvents?.watchingBlast)){
    config[180]=config[182]=config[248]=0
   }
   sceneLights(p)
@@ -3358,8 +3545,20 @@ const alpine=(()=>{
   // A vehicle has already met everything solid with its own outline. A horse
   // steps over what a person climbs.
   if(!q.rover&&(dx||dy)){
-   m.solidSlide(x,y,(q.feet??height(q))+(q.jump||0),1.8-(q.crouch||0),q.riding?2.05:.62,dx,dy)
+   m.solidSlide(x,y,(q.feet??height(q))+(q.jump||0),Math.max(1.8,q.riding?(q.riding.eye||0)+.2:0)-(q.crouch||0),q.riding?2.05:.62,dx,dy)
    dx=config[120];dy=config[121]
+   // Uphill the ground lifts the head toward whatever hangs there. Stop in
+   // front of it, or go along it.
+   if((dx||dy)&&globalThis.things){
+    const z=height(q),tall=1.8-(q.crouch||0)
+    const free=(a,b)=>{
+     const roof=things.roof(x+a,y+b,z+(q.jump||0))
+     if(roof===Infinity)return true
+     const rise=height(q,a,b)-z
+     return rise<=0||z+rise+(q.jump||0)+tall<=roof
+    }
+    if(!free(dx,dy))[dx,dy]=free(dx,0)?[dx,0]:free(0,dy)?[0,dy]:[0,0]
+   }
   }
   return typeof fortress==='undefined'?[dx,dy]:fortress.block(q,x,y,dx,dy)
  }

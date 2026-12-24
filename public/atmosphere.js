@@ -10,8 +10,8 @@ globalThis.atmosphere=(()=>{
  const span=x=>x-turn*Math.round(x/turn),local=q=>[(q.lon-west)*east,(q.lat-home)*R]
  const kinds=['ocean','front','tornado','smoke','ash','fallout']
  const total=()=>({evaporated:0,entrained:0,rain:0,snow:0,melt:0,river:0,soil:0,sea:0,dissipated:0,emitted:0,dispersed:0,washed:0,ended:0})
- const fresh=()=>({v:1,time:0,serial:0,clouds:[],deposits:[],settled:0,caps:[],totals:total(),ocean:-1,coast:-1,front:-1,forecast:0})
- // Three layers that rain and floods lay over nature (layers.js).
+ const fresh=()=>({v:1,time:0,serial:0,clouds:[],settled:0,totals:total(),ocean:-1,coast:-1,front:-1,forecast:0})
+ // Five layers that weather and floods lay over nature (layers.js).
  // Damp: how wet the ground was left. Its soil and warmth set `lasts`.
  const dries=8,showerLimit=256
  layers.define('damp',{limit:showerLimit,weigh:(o,t)=>o.wet*Math.exp(-Math.max(0,t-o.at)/o.lasts),
@@ -47,6 +47,61 @@ globalThis.atmosphere=(()=>{
   o.ends=Math.max(at+4*pace,o.clouds?cloudAt(o,o.clouds)+1:0)
   return o
  }
+ // Snow: one patch per place, `amount` m³ of water where it lay at `at`. It
+ // melts by the warmth of each day at its height, and the air takes a little
+ // even in the deepest cold, so every patch has an end.
+ const hourly=3600,daily=86400,meltRate=.003,airTakes=.00002,snowLimit=256,forever=3650*daily
+ // World second 0 as a UTC date. It moves when someone sets the calendar.
+ let origin=null,melts=new WeakMap()
+ const born=()=>origin??clock()-a.time*1000
+ const bed=o=>Math.PI*o.r*o.r/3
+ function unmelted(o,t){
+  if(t<=o.at)return o.amount
+  const from=(born()+o.at*1000)/86400000,to=(born()+t*1000)/86400000,first=Math.floor(from),last=Math.floor(to)
+  let c=melts.get(o)
+  if(!c)melts.set(o,c={rate:[],sum:[0]})
+  const rate=k=>c.rate[k]??=airTakes+meltRate*Math.max(0,thermal(o.x,o.y,o.z,(first+k+.5)*86400000))
+  // sum[k] is what went before the end of day k-1.
+  while(c.sum.length<=last-first){
+   const k=c.sum.length-1,all=c.sum[k]+rate(k)*(k?1:first+1-from)
+   if(all*bed(o)>=o.amount)return 0
+   c.sum.push(all)
+  }
+  const k=last-first
+  return Math.max(0,o.amount-bed(o)*(c.sum[k]+rate(k)*(k?to-last:to-from)))
+ }
+ function gone(o){
+  let low=0,high=daily
+  while(high<forever&&unmelted(o,o.at+high)>0){low=high;high*=2}
+  high=Math.min(high,forever)
+  while(high-low>60){const half=(low+high)/2;if(unmelted(o,o.at+half)>0)low=half;else high=half}
+  return o.at+high
+ }
+ const snowy=o=>{o.ends=o.at+forever;o.ends=gone(o);return o}
+ const deep=(o,amount=o.amount)=>amount*21/(Math.PI*o.r*o.r)
+ // What is drawn goes down in steps too small to notice, because each one
+ // redraws the ground.
+ function lying(o,t){
+  const amount=unmelted(o,Math.max(o.at,Math.floor(t/21600)*21600))
+  if(deep(o,amount)<.001)return 0
+  return o.amount*2**(-Math.floor(-4*Math.log2(amount/o.amount)+1e-9)/4)
+ }
+ layers.define('snow',{limit:snowLimit,weigh:unmelted,state:(o,t)=>[o.x,o.y,o.r,deep(o,lying(o,t))]})
+ // Ash: a film that thins out over a week, in steps that all patches share.
+ const ashLasts=7*daily,ashLimit=256
+ layers.define('ash',{limit:ashLimit,weigh:(o,t)=>o.opacity*(o.ends-t),
+  state:(o,t)=>[o.x,o.y,o.r,o.opacity*(1-(Math.max(0,Math.floor(t/daily)*daily-o.at)/ashLasts)**2)]})
+ // The save keeps snow and ash in the two lists it always had. Older builds
+ // take 64 of each, so the rest goes with the other layers.
+ const kept=64
+ function snowRows(){
+  const hour=Math.floor(a.time/hourly)*hourly
+  return book.list('snow').map(o=>{
+   const at=Math.max(o.at,hour),amount=unmelted(o,at),row={...o,at,amount}
+   if(o.buried)row.buried=Object.fromEntries(Object.entries(o.buried).map(([k,v])=>[k,Math.min(v,amount)]))
+   return row
+  }).filter(o=>o.amount>0)
+ }
  const shared=()=>typeof room!=='undefined'&&room
  const clock=()=>typeof skyTime!=='undefined'?skyTime.utc:Date.UTC(2020,0,1)
  const here=()=>typeof alpine!=='undefined'?alpine.hydro?.():null
@@ -67,9 +122,12 @@ globalThis.atmosphere=(()=>{
  function load(){
   if(loaded)return
   loaded=true
-  try{const old=JSON.parse(store()?.getItem(key));if(valid(old)){a={deposits:[],settled:0,...old};savedAt=a.time
+  try{const old=JSON.parse(store()?.getItem(key));if(valid(old)){a={settled:0,...old};savedAt=a.time
    book=layers.book(a.layers);if(!a.layers)older(a)
-   delete a.layers;delete a.flows;shorten()
+   for(const {x,y,z,r,at,amount,ends,buried} of a.caps)book.add('snow',{x,y,z,r,at,amount,ends:ends>at?ends:at+forever,...buried&&{buried}})
+   for(const {x,y,r,at,opacity} of a.deposits||[])if(opacity>0)book.add('ash',{x,y,r,at,opacity,ends:at+ashLasts})
+   for(const k of ['layers','flows','caps','deposits'])delete a[k]
+   shorten()
   }}catch{}
  }
  // Worlds from before the layers kept wet ground, soaked-up floods and river
@@ -111,7 +169,9 @@ globalThis.atmosphere=(()=>{
  function save(){
   if(!dirty||shared()||globalThis.fieldSession)return
   // An older build, should one open this world again, looks for `flows`.
-  try{store()?.setItem(key,JSON.stringify({...a,flows:[],layers:book}));dirty=false;savedAt=a.time}catch{}
+  const snow=snowRows(),ash=book.list('ash')
+  try{store()?.setItem(key,JSON.stringify({...a,flows:[],caps:snow.slice(0,kept),deposits:ash.slice(0,kept),
+   layers:{...book.toJSON(),snow:snow.slice(kept),ash:ash.slice(kept)}}));dirty=false;savedAt=a.time}catch{}
  }
  // Integrated zonal and meridional flow of the cloud atlas. Keeping the
  // displacement bounded preserves sub-metre precision in the shader even
@@ -309,29 +369,39 @@ globalThis.atmosphere=(()=>{
   const left=c.wet*Math.exp(-Math.max(0,at-c.at)/c.lasts)
   c.wet=1-(1-left)*(1-sat(wet));c.at=Math.max(at,c.at);c.ends=c.at+dries*c.lasts
  }
+ // Start a patch of snow anew from what is left of it at that date.
+ function relay(b,t,more=0){
+  const amount=unmelted(b,t)
+  if(b.buried)for(const k of Object.keys(b.buried))b.buried[k]=Math.min(b.buried[k],amount)
+  b.amount=amount+more;b.at=Math.max(b.at,t)
+  b.r=Math.min(2000,Math.max(b.r,Math.sqrt(12*b.amount)))
+  melts.delete(b);snowy(b)
+ }
+ // Rain washes ash off the ground.
+ function rinse(x,y,r,wet,t){
+  for(const o of book.list('ash')){
+   const d=Math.hypot(span(o.x-x),o.y-y)
+   if(o.at>t||d>=r)continue
+   o.opacity*=1-.7*sat(wet)*smooth(r,.5*r,d)
+   if(o.opacity<.02)o.ends=Math.min(o.ends,t)
+  }
+ }
  function fall(m,c,n,t,utc){
   const {x,y}=position(c,t),mass=Math.min(c.water,c.mass*c.yield*[.25,.5,.25][n])
   c.water-=mass
   if(m.soilAt(x,y)<.12){a.totals.rain+=mass;a.totals.sea+=mass;return}
   const z=m.terrainLevel(x,y)
   if(thermal(x,y,z,utc)<=0){
-   // Compact snow into a finite cap. Integral of the squared radial
-   // taper is pi*r²/3. Fresh snow occupies seven times the water volume.
-   let b=a.caps.find(b=>Math.hypot(span(b.x-x),b.y-y)<b.r)
-   if(!b&&a.caps.length<64){
-    b={x,y,z,r:Math.max(24,Math.sqrt(175*mass)),amount:0,at:t}
-    a.caps.push(b)
-   }
-   if(b){
-    a.totals.snow+=mass;b.amount+=mass
-    b.r=Math.min(2000,Math.max(b.r,Math.sqrt(12*b.amount)))
-    return
-   }
-   // At spatial capacity subgrid flakes sublime. Do not turn a freezing
-   // catchment into a liquid inlet or silently drop an older cap.
-   a.totals.dissipated+=mass
+   // Integral of the squared radial taper is pi*r²/3. Fresh snow occupies
+   // seven times the water volume. What falls on old snow makes one patch.
+   let b=book.list('snow').find(b=>Math.hypot(span(b.x-x),b.y-y)<b.r)
+   if(b){melt(m,b,t);relay(b,t,mass);a.totals.snow+=mass}
+   else if(book.add('snow',snowy({x,y,z,r:Math.min(2000,Math.max(24,Math.sqrt(175*mass))),amount:mass,at:t})))a.totals.snow+=mass
+   // With no room left, flakes too fine to draw go back into the air.
+   else a.totals.dissipated+=mass
    return
   }
+  rinse(x,y,position(c,t).r,c.yield*(.5+.12*c.power)*[.4,.7,.4][n],t)
   a.totals.rain+=mass;runoff(m,x,y,mass,t)
   if(c.kind!=='ocean'||c.source==='soil')soak(m,x,y,position(c,t).r,c.yield*(.5+.12*c.power)*[.4,.7,.4][n],t)
  }
@@ -341,40 +411,47 @@ globalThis.atmosphere=(()=>{
   if(!m.impactSnowLayer||shared()||globalThis.groundId)return
   load()
   m.impactSnowLayer(0,0,-1)
-  for(const b of a.caps){
-   if(Math.hypot(x-b.x,y-b.y)>1.35*r+b.r)continue
+  for(const b of book.list('snow')){
+   const lies=lying(b,a.time)
+   if(!lies||Math.hypot(x-b.x,y-b.y)>1.35*r+b.r)continue
    if(live){
     b.buried??={}
-    b.buried[token]=b.amount
+    b.buried[token]=lies
     dirty=true
    }
    const prior=b.buried?.[token]
-   if(Number.isFinite(prior)&&prior>0)m.impactSnowLayer(b.x,b.y,Math.min(prior,b.amount)*21/Math.PI)
+   if(Number.isFinite(prior)&&prior>0)m.impactSnowLayer(b.x,b.y,Math.min(prior,lies)*21/Math.PI)
   }
   if(live&&dirty)save()
  }
- function thaw(m,end,utc){
-  if(!a.caps.length)return
-  a.caps=a.caps.filter(b=>{
-   const days=(end-b.at)/86400
-   if(days<1/24)return true
-   // Degree-day melt, sampled no more than once per week for long jumps.
-   // For multi-year jumps integrate one solar year and scale its energy.
-   const count=Math.min(53,Math.max(1,Math.ceil(days/7)))
-   let heat=0
-   for(let i=0;i<count;i++){
-    const at=utc-86400000*Math.min(days,365.2425)*(i+.5)/count
-    heat+=Math.max(0,thermal(b.x,b.y,b.z,at))
-   }
-   const melt=Math.min(b.amount,heat*days/count*.003*Math.PI*b.r*b.r/3)
-   b.at=end
-   if(melt>0){
-    b.amount-=melt;a.totals.melt+=melt
-    if(b.buried)for(const token of Object.keys(b.buried))b.buried[token]=Math.min(b.buried[token],b.amount)
-    runoff(m,b.x,b.y,melt,end)
-   }
-   return b.amount>0
-  })
+ // Meltwater runs off by the full hour, so it does not matter who is looking.
+ // A river only shows what came in lately, so weeks at once make no wave.
+ const drained=new WeakMap()
+ function melt(m,o,t){
+  const from=drained.get(o)??o.at
+  if(t<=from)return
+  const water=unmelted(o,from)-unmelted(o,t)
+  drained.set(o,t)
+  if(!(water>0))return
+  a.totals.melt+=water
+  if(t-from<=2*hourly)runoff(m,o.x,o.y,water,t)
+  else{a.totals.river+=.67*water;a.totals.soil+=.33*water}
+ }
+ function thaw(m,end){
+  for(const o of book.list('snow'))melt(m,o,o.ends<=end?end:Math.floor(end/hourly)*hourly)
+ }
+ // Someone set the calendar: the snow stays, and melts by the new season.
+ function season(utc,start,end){
+  const now=utc-end*1000
+  if(origin!=null&&Math.abs(now-origin)<21600000)return
+  const all=book.list('snow')
+  if(origin!=null)for(const o of all)if(start>o.at){
+   const amount=unmelted(o,start)
+   if(o.buried)for(const k of Object.keys(o.buried))o.buried[k]=Math.min(o.buried[k],amount)
+   o.amount=amount;o.at=start
+  }
+  origin=now;melts=new WeakMap()
+  for(const o of all)if(o.amount>0)snowy(o);else o.ends=o.at
  }
  function publish(m){
   if(!m?.publishWeather)return
@@ -385,9 +462,10 @@ globalThis.atmosphere=(()=>{
    m.publishShowers(list.length)
   }
   published=m
-  const snow=new Float32Array(m.memory.buffer,m.snowPort(),256)
-  a.caps.forEach((c,i)=>snow.set([c.x,c.y,c.r,c.amount*21/(Math.PI*c.r*c.r)],4*i))
-  m.publishWeather(a.caps.length)
+  const snow=book.at('snow',a.time).filter(c=>c[3]>0)
+  const pack=new Float32Array(m.memory.buffer,m.snowPort(),4*snowLimit)
+  snow.forEach((c,i)=>pack.set(c,4*i))
+  m.publishWeather(snow.length)
   if(m.publishWaves){
    const list=book.at('wave',a.time),rows=new Float32Array(m.memory.buffer,m.wavePort(),5*waveLimit)
    list.forEach((c,i)=>rows.set(c,5*i))
@@ -399,9 +477,9 @@ globalThis.atmosphere=(()=>{
   const falling=a.clouds.some(c=>c.kind==='ash'&&!c.loft)
   if(m.ashPort&&!(falling&&real<ashNext)){
    if(falling)ashNext=real+480000
-   const film=new Float32Array(m.memory.buffer,m.ashPort(),256)
-   a.deposits.forEach((c,i)=>film.set([c.x,c.y,c.r,c.opacity],4*i))
-   m.publishAsh(a.deposits.length)
+   const list=book.at('ash',a.time),film=new Float32Array(m.memory.buffer,m.ashPort(),4*ashLimit)
+   list.forEach((c,i)=>film.set(c,4*i))
+   m.publishAsh(list.length)
   }
  }
  function rain(x,y){
@@ -416,9 +494,9 @@ globalThis.atmosphere=(()=>{
  }
  function snow(x,y){
   let depth=0
-  for(const b of a.caps){
-   const d=(span(x-b.x)**2+(y-b.y)**2)/(b.r*b.r)
-   if(d<1)depth+=b.amount*21*(1-d)**2/(Math.PI*b.r*b.r)
+  for(const [u,v,r,thick] of book.at('snow',a.time)){
+   const d=(span(x-u)**2+(y-v)**2)/(r*r)
+   if(d<1)depth+=thick*(1-d)**2
   }
   return depth
  }
@@ -519,7 +597,7 @@ globalThis.atmosphere=(()=>{
   Object.assign(c,position(c,at))
  }
  // Sample the plume along its trajectory at fixed world times, even
- // across a calendar jump. Retain only the latest 64 ground patches.
+ // across a calendar jump.
  function settle(c,end){
   if(c.kind!=='ash'||c.loft)return
   c.fallen??=0
@@ -529,9 +607,7 @@ globalThis.atmosphere=(()=>{
    const {x,y,r}=position(c,at)
    const kg=c.dust/(14-c.fallen++)
    c.dust-=kg;a.settled+=kg
-   if(end-at>=604800)continue
-   if(a.deposits.length===64)a.deposits.shift()
-   a.deposits.push({x,y,r:Math.min(2000,r),at,opacity:sat(kg/52)})
+   if(kg>0&&end-at<ashLasts)book.add('ash',{x,y,r:Math.min(2000,r),at,opacity:sat(kg/52),ends:at+ashLasts})
   }
  }
  // The world clock is walked in quarter hours that begin at fixed dates, so a
@@ -543,6 +619,7 @@ globalThis.atmosphere=(()=>{
   load()
   const start=a.time,end=start+dt,utc=clock(),skip=dt>playOut+recent
   lastTime=q?.time
+  season(utc,start,end)
   drink(m,q,start)
   // An explosion nearby blows smoke aside, and there it stays.
   if(globalThis.shockwave?.active)for(const c of a.clouds)if(dry(c.kind)&&!c.loft){
@@ -592,10 +669,7 @@ globalThis.atmosphere=(()=>{
    // book the residue immediately and release its slot.
    if(c.age>=c.life||!c.water&&c.dust<.09*c.power||end-leaving.get(c.id)>=leaveTime)release(c)
   }
-  a.deposits=a.deposits.filter(c=>end-c.at<604800)
-  // Snow melts by the full hour, so it does not matter who is looking.
-  const hour=Math.floor(end/3600)*3600
-  if(hour>start)thaw(m,hour,utc-(end-hour)*1000)
+  thaw(m,end)
   book.prune(end)
  }
 
@@ -908,5 +982,5 @@ globalThis.atmosphere=(()=>{
   },
   // Sea clouds are the everyday sky. Only these come from an event.
   get drifting(){return a.clouds.filter(c=>c.kind!=='ocean'&&c.kind!=='front').length},get runoffSites(){return running()},get aimed(){return aimed},impactSnow,emit,burn,cancel,entrain,sweep,step,wind,rain,snow,layer,offset,geographic,airborne,lens,cloudTime,time:now,save,valid,
-  state(){load();return {...a,layers:JSON.parse(JSON.stringify(book)),visible}}}
+  state(){load();return {...a,caps:snowRows(),deposits:book.list('ash').map(o=>({...o})),layers:JSON.parse(JSON.stringify(book)),visible}}}
 })()

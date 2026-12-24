@@ -155,6 +155,26 @@ const playMenu=(()=>{
    auto.onclick=()=>{graphics.toggle();display()}
    display()
   }
+  const lines=$('cragLines')
+  if(lines&&globalThis.playerSettings){
+   // Rocky outlines on mountains away from the player (source/crag-land.h).
+   let on=playerSettings.get('cragLines')!=='off'
+   const show=()=>{
+    alpine.hydro()?.cragLand?.(+on)
+    lines.setAttribute('aria-pressed',String(on))
+    lines.textContent='Sharper mountains · '+(on?'On':'Off')
+    lines.disabled=!rainTrial.card
+    lines.title=rainTrial.card?'':'Needs the 3D graphics of this computer'
+   }
+   lines.onclick=()=>{on=!on;playerSettings.set('cragLines',on?'on':'off');show()}
+   globalThis.enhanced?.listen(show);show()
+  }
+  const lawn=$('grassSetting')
+  if(lawn&&globalThis.sward){
+   const names={full:'Full',light:'Light',simple:'Simple'},display=()=>lawn.textContent='Grass · '+names[sward.mode]
+   lawn.onclick=()=>sward.set(sward.modes[(sward.modes.indexOf(sward.mode)+1)%3])
+   sward.listen(display);display()
+  }
   const look=$('enhancedLook')
   if(look&&globalThis.enhanced){
    const display=()=>{

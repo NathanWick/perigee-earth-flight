@@ -1,17 +1,18 @@
-// Buildings in Juniper City that come down. Hits add up per building and are
-// forgotten on reload. A fall is one ordinary edit, [id, x, y, 0, 236], so it
+// Buildings in Juniper City that come down. What a blow does is the one rule in
+// things.js, and how worn a building is, is forgotten on reload. A fall is one ordinary edit, [id, x, y, 0, 236], so it
 // replays, undoes and exports like any other. source/metro.h makes the heap.
 //
 // Solo worlds only. Nathan chose that: nobody flattens a shared city.
 globalThis.collapse=(()=>{
  const code=236,limit=8
- let hits=new Map(),puffs=[],last=0,rammed=-9,told=-9
+ let puffs=[],last=0,rammed=-9,told=-9
  const city=()=>globalThis.civic?.city
  const allowed=()=>typeof forge!=='undefined'&&!forge.shared&&(s.body||0)===(globalThis.groundId||0)
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
  const random=(a,b)=>a+(b-a)*Math.random()
- // Pickaxe blows it takes. A house goes in five, the tallest tower in 26.
- const strength=b=>Math.round(clamp(4+b.levels*.55,5,26))
+ // Centimetres of stone that hold it up. A house goes in five blows of the
+ // pickaxe, the tallest tower in 26.
+ const wall='stone',thick=b=>5*Math.round(clamp(4+b.levels*.55,5,26))
  // What stands on the streets is a kind like any other, see kinds.js. Its
  // height decides how long it takes to go over.
  const kindOf=t=>kinds.street[t.what],falls=t=>kindOf(t).breaks==='over'
@@ -49,7 +50,8 @@ globalThis.collapse=(()=>{
  // Follow a ray to the first wall, floor or roof of a standing building.
  function aim(from,dir,reach){
   const thing=touch(from,dir,reach),wall=front(from,dir,thing?thing.d:reach)
-  return wall||thing
+  const hit=wall||thing
+  return hit&&Object.assign(hit,{name:title(hit),material:hit.thing?kindOf(hit.thing).material:'stone'})
  }
  function front(from,dir,reach){
   const c=city(),m=c?.mesh
@@ -67,19 +69,18 @@ globalThis.collapse=(()=>{
    if(k!==start&&z<roof||m.ceiling(x,y,z)<z)return {lot:k,point:[x,y,z],d}
   }
  }
- const share=lot=>clamp((hits.get(lot)||0)/strength(city().describe(lot)),0,1)
- function strike(hit,amount,quiet=false){
+ const share=lot=>things.worn.get('lot'+lot)||0
+ function strike(hit,by,quiet=false){
   const c=city()
-  if(hit?.thing)return bump(hit,amount,quiet)
+  if(hit?.thing)return bump(hit,by,quiet)
   if(!hit||!allowed()||c.mesh.metroLost(hit.lot))return false
-  const b=c.describe(hit.lot),full=strength(b),before=hits.get(hit.lot)||0,now=before+amount
-  hits.set(hit.lot,now)
-  blow(hit.point,Math.min(1.6,.5+amount*.12))
-  if(now>=full-1e-6)return bring(hit.lot)
-  const step=n=>Math.floor(n/full*4)
+  const before=share(hit.lot),{broke,share:now}=things.wear('lot'+hit.lot,by,wall,thick(c.describe(hit.lot)))
+  blow(hit.point,Math.min(1.6,.5+things.through(by,wall)*.003))
+  if(broke)return bring(hit.lot)
+  const step=n=>Math.floor(n*4)
   if(!quiet||step(now)>step(before)||s.time-told>2){
    told=s.time
-   notify(c.title(c.where(hit.lot,...hit.point))+' · '+Math.max(1,Math.round((1-now/full)*100))+'% left standing')
+   notify(c.title(c.where(hit.lot,...hit.point))+' · '+Math.max(1,Math.round((1-now)*100))+'% left standing')
   }
   return true
  }
@@ -91,28 +92,30 @@ globalThis.collapse=(()=>{
   const order=[0,1,2,3].filter(k=>!kindOf(t).sideways||(k&1?t.hy<t.hx:t.hx<t.hy)).sort((a,b)=>ways[b][0]*dir[0]+ways[b][1]*dir[1]-ways[a][0]*dir[0]-ways[a][1]*dir[1])
   return order.find(k=>free(ways[k]))??order[0]
  }
- function bump(hit,amount,quiet){
-  const t=hit.thing,key=place(t),{name,blows:full,clears}=kindOf(t),now=(hits.get(key)||0)+amount
+ // What the player has of it once it is gone is the game's business (makings.js).
+ const spoils=(t,id,done)=>fieldcraft.collectThing([id,t.x,t.y,4,237],kindOf(t).id,done)
+ function bump(hit,by,quiet){
+  const t=hit.thing,key=place(t),{name,material,thick,clears}=kindOf(t)
   if(!allowed())return false
   blow(hit.point,.35)
+  // What is left on the ground holds one good blow.
+  const whole=t.state<0,{broke,more}=things.wear(key,by,material,whole?thick:Math.min(thick,40/kinds.materials[material].tough))
+  if(!broke){if(!quiet)notify(name+' · '+more+(more===1?' more hit':' more hits'));return true}
   // A bush by a house gives what any other bush gives.
   if(clears){
    const id=forge.smash(t.x,t.y,4)
    if(!id)return false
    dust(t,.5)
-   if(!quiet&&typeof fieldcraft!=='undefined')fieldcraft.collectBrush?.(true,[id,t.x,t.y,4,237])
+   if(!quiet)spoils(t,id,'broken')
    return true
   }
-  // What is left on the ground goes at the next blow.
   if(t.state>=0){
-   if(!forge.smash(t.x,t.y,4))return false
-   hits.delete(key);dust(t,.7)
-   if(!quiet)notify(name+' cleared away')
+   const id=forge.smash(t.x,t.y,4)
+   if(!id)return false
+   dust(t,.7)
+   if(!quiet)spoils(t,id,'cleared')
    return true
   }
-  hits.set(key,now)
-  if(now<full-1e-6){if(!quiet)notify(name+' · '+Math.ceil(full-now)+(Math.ceil(full-now)===1?' more hit':' more hits'));return true}
-  hits.delete(key)
   return topple(t,hit.dir)
  }
  function topple(t,dir,quiet=false){
@@ -151,24 +154,8 @@ globalThis.collapse=(()=>{
  }
  function bring(lot){
   const c=city(),b=c.describe(lot)
-  hits.delete(lot)
+  things.worn.delete('lot'+lot)
   return forge.raze(Math.floor(b.x),Math.floor(b.y),c.title(c.where(lot,b.x,b.y,c.grade+.2)))
- }
- function pick(from,dir){
-  const hit=aim(from,dir,4.5)
-  if(!hit)return false
-  if(typeof trailSound==='function')trailSound(hit.thing?kinds.materials[kindOf(hit.thing).material].noise:'rock',.94)
-  globalThis.instruments?.hit(hit.point,4)
-  strike(hit,1)
-  return true
- }
- // The axe takes street things only. Trees come first in camp.js.
- function chop(from,dir){
-  const hit=touch(from,dir,3.2)
-  if(!hit||front(from,dir,hit.d))return false
-  if(typeof trailSound==='function')trailSound('chop',1)
-  strike(hit,1)
-  return true
  }
  // A suit dive onto a roof, by its speed.
  function slam(x,y,z,speed){
@@ -181,7 +168,7 @@ globalThis.collapse=(()=>{
    return false
   }
   if(typeof trailSound==='function')trailSound('shatter',.7)
-  strike({lot,point:[x,y,z]},speed>=320?34:speed>=220?18:10)
+  strike({lot,point:[x,y,z]},things.hit('dive',speed>=320?34:speed>=220?18:10))
   return true
  }
  // A vehicle has to mean it. Parking bumps and street corners do nothing.
@@ -190,13 +177,13 @@ globalThis.collapse=(()=>{
   const m=city()?.mesh
   if(!m)return
   const hit=m.metroThings&&nearby(x+u*.4,y+v*.4,.4).find(t=>t.state<0)
-  if(hit){rammed=s.time;strike({thing:hit,point:[x,y,z],dir:[u,v]},(speed-3)/3*clamp(mass/2000,.4,2));return}
+  if(hit){rammed=s.time;strike({thing:hit,point:[x,y,z],dir:[u,v]},things.hit('vehicle',(speed-3)/3*clamp(mass/2000,.4,2)));return}
   if(speed<13)return
   for(const d of [.3,.8,1.4]){
    const lot=m.metroLotAt(x+u*d,y+v*d)
    if(lot<0)continue
    rammed=s.time
-   strike({lot,point:[x,y,z]},(speed-9)/5*clamp(mass/2000,.4,2))
+   strike({lot,point:[x,y,z]},things.hit('vehicle',(speed-9)/5*clamp(mass/2000,.4,2)))
    return
   }
  }
@@ -283,7 +270,7 @@ globalThis.collapse=(()=>{
   const force=clamp(1.2-q.far/(20+q.height*1.4),0,1)*clamp(q.height/40,.25,1)
   if(force>.05&&!globalThis.worldEvents?.soft)globalThis.instruments?.quake?.(force)
  }
- function clear(){hits.clear();puffs=[];const c=city();if(c?.mesh){for(const q of c.falls)c.mesh.metroFall?.(q.lot,-1);c.falls.length=0;for(const q of c.tips)c.mesh.metroHold?.(q.x,q.y,0);c.tips.length=0}}
+ function clear(){things.mend();puffs=[];const c=city();if(c?.mesh){for(const q of c.falls)c.mesh.metroFall?.(q.lot,-1);c.falls.length=0;for(const q of c.tips)c.mesh.metroHold?.(q.x,q.y,0);c.tips.length=0}}
  // ---------------------------------------------------------------- the dust
  function attach(gl,compile){
   const program=gl.createProgram()
@@ -355,5 +342,5 @@ globalThis.collapse=(()=>{
  }
  // Whether the last hit finished what it struck.
  const finished=hit=>hit.thing?hit.thing.state>=0||!nearby(hit.thing.cx,hit.thing.cy,.1).some(t=>t.x===hit.thing.x&&t.y===hit.thing.y&&t.state<0):!!city().mesh.metroLost(hit.lot)
- return {code,aim,title,finished,strike,pick,chop,plow,posts,nearby,slam,ram,notice,frame,clear,attach,share,strength,get puffs(){return puffs}}
+ return {code,aim,title,finished,strike,plow,posts,nearby,slam,ram,notice,frame,clear,attach,share,get puffs(){return puffs}}
 })()

@@ -15,8 +15,8 @@
 <link rel="stylesheet" href="./sandbox.css?v=178">
 <link rel="stylesheet" href="./play.css?v=336">
 <link rel="stylesheet" href="./sanctuary.css?v=323">
-<link rel="stylesheet" href="./gallery.css?v=323"><link rel="stylesheet" href="./navigation.css?v=334"><link rel="stylesheet" href="./workbench.css?v=321">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=337">
+<link rel="stylesheet" href="./gallery.css?v=323"><link rel="stylesheet" href="./navigation.css?v=339"><link rel="stylesheet" href="./workbench.css?v=321">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=346">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin?v=117">
 <link rel="stylesheet" href="./worlds.css?v=237">
 <link rel="stylesheet" href="./fix-desk.css?v=280">
@@ -624,6 +624,132 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
+  <article data-release="346">
+   <h3>Floods that remember when, not where every drop was</h3>
+   <p>Ground that a flood soaked now knows the time it will be dry, like the rain, snow and ash before it. The game no longer has to dry it bit by bit.</p>
+   <p>The game can also open a new, much smaller kind of flood save. It doesn't write them yet. That comes in a later build, so that a page from before this update can never open a world it doesn't understand.</p>
+   <h3>Technical notes</h3>
+   <p>Each 8 metre patch of a flood keeps one dry date and a list of its wet metres, in place of a moisture number for every square metre. Saved worlds and world files keep the format they had.</p>
+  </article>
+  <article data-release="345">
+   <h3>Cave entrances far away are whole again</h3>
+   <p>Far from the village you could see straight through a long gap beside a cave entrance, and from above its edge stood up in tall thin sheets. The rock now meets the mountain all the way round, from the side and from the air.</p>
+   <h3>Mountains keep their look up close</h3>
+   <p>Within a few steps of a cliff, a circle of pale cracked stone replaced the mountain, most noticeable while digging. Now the mountain keeps its own color and the cracks and grain appear on it gradually as you walk up.</p>
+   <h3>Technical</h3>
+   <p>A cave rim now follows the same blended ground samples as the terrain where coordinates only hold every other meter. Collision, digs and saves are unchanged.</p>
+  </article>
+  <article data-release="344">
+   <h3>Rivers with many dams</h3>
+   <p>You can dam a river in several places at once. The upper lake fills first, then its overflow fills the next one, and the bed below stays dry until the last lake is full. Before, the river counted only one of the dams, and big dams further along held no water at all.</p>
+   <p>Break one dam and only its own lake empties. A lake runs out over its lowest bank instead of filling the next valley, and a dam across a bed that has already dried out no longer brings the water back.</p>
+   <p>From high up, a new dam shows its rock right away. The old river no longer stays painted in blue on top.</p>
+   <h3>Crowds cost far less</h3>
+   <p>The graphics chip now also builds people's clothes, faces, hair and hats, and the masks and scarves of the trolls. A crowd close by takes much less of the processor, which leaves it free for what everyone is doing.</p>
+   <p>Everything looks as before. Computers without a graphics chip draw people the way they did.</p>
+   <h3>Broken street things are worth something</h3>
+   <p>Clear away a street lamp, a traffic light or a hydrant that you knocked over and you get iron. A bench gives a log, a market stall two and a planter a stone. Undo puts the thing back and takes the material with it.</p>
+   <p>Trees, bushes, rocks and digging give what they always did, and every recipe costs the same.</p>
+   <h3>Technical</h3>
+   <p>The new makings.js is one list of the game's goods, what things turn into, and every recipe. Any mix of goods can be a price now, so a recipe may ask for logs and iron together. These were removed: seven formulas for logs, kindling and stone spread over the tools, the separate price list of the trading post, the gem tables, and the recipe list inside the timber geometry. Saves are unchanged.</p>
+   <h3>Quicker, fuller fields</h3>
+   <p>Grass is drawn in a new way. The whole field now goes to the graphics card in six steps instead of several hundred, with the same blades. On a Mac it costs less than half the extra time it did.</p>
+   <p>On Macs and phones the game had been thinning the grass to a fifth by mistake. Fields there now keep all of it.</p>
+   <h3>Walk under your ship</h3>
+   <p>An invisible wall used to stop you a few steps away from the parked ship. It is gone. You can now walk between the landing legs, under the belly and out the other side, on every world. Cars and trucks fit under it too.</p>
+   <p>The legs, the hull and the wings are solid. A jump under the ship ends at the belly, and on a steep hill the low side may leave no room to pass. The camera stays under the ship with you.</p>
+   <p>Board from below and you first walk out in front of the wing, then climb in as before.</p>
+   <h3>No more seeing through cave walls</h3>
+   <p>The camera now stays inside. Pressed up against the wall of a cave, a tunnel you dug, a block wall or a house, you see the wall and no longer the sky or the dark behind it. This holds in first and third person.</p>
+   <h3>Technical</h3>
+   <p>You could stand closer to a wall than the camera can see, so the picture was cut open there. The view now steps back a few centimetres when a wall is that near. Where you stand and what you reach have not changed.</p>
+   <h3>Titans with real hands</h3>
+   <p>All four Titans have new hands, with a broad palm, knuckles, a thumb and fingers that bend at every joint. Cairn's are cracked rock, Vesper's are black leather with claws, Beacon's are steel with rams and lit fingertips, and Bellwether's are plated iron with brass joints.</p>
+   <p>The hands hang and sway with each step, open flat to hold up a boulder, and whip over to throw it. When you ride in one, it opens under your feet, and you can walk among its lines, seams and bolts.</p>
+   <p>Lamps, fires and other glowing things no longer look like cracked stone.</p>
+  </article>
+  <article data-release="343">
+   <h3>Games no longer freeze when you swing</h3>
+   <p>Hitting a wolf in Wolf raid with an axe, a pickaxe or sometimes the sword froze the whole picture. The same happened with the rocks and other solid things of any game. The blow lands now, like everywhere else.</p>
+   <h3>Technical</h3>
+   <p>The things a game brings now say what they are made of, flesh for animals and stone for the rest, which every tool has asked since build 339. A mistake in a single frame is still reported, but no longer stops the frames after it.</p>
+  </article>
+  <article data-release="342">
+   <h3>A clock that comes and goes</h3>
+   <p>The ticking under the music is now something you notice, not something you live with. It comes for a short while, fades away and stays gone longer than it stayed. Each time it returns with another rhythm, and sometimes it slowly runs down. Mornings have a small watch, evenings a wall clock, and caves, deep water and the quiet after a blast have a heavy tower clock.</p>
+   <h3>Deep sounds when something big happens</h3>
+   <p>The voices and footsteps of the Titans now speak for other big moments too. A far growl when a bomb or an asteroid is on its way. A heavy blow when its sound reaches you. Slow footsteps and a low call when a tornado, an earthquake or a Titan arrives. A great bell when you came through it. The moment before a blast stays silent.</p>
+   <p>They are rare on purpose, and follow the Music volume in Settings.</p>
+   <h3>Technical</h3>
+   <p>One small reader compares two looks at the world and tells the difference as a single signal, so any game or place can add a dramatic moment with one line. Each answer has several versions, never the same twice in a row. The six new sounds are computed, like the rest of the music, and stay well below the loudness limit of the game.</p>
+  </article>
+  <article data-release="341">
+   <h3>Better footsteps</h3>
+   <p>The older, softer footsteps are back on grass, soil, sand, snow, rock, wood and in shallow water.</p>
+   <p>You now hear each step at the moment the boot touches the ground. At a walk it came an eighth of a second late, and at a slow walk half a step late.</p>
+   <h3>Technical</h3>
+   <p>The sound was timed to the body passing over the boot instead of the boot landing. Both now come from the same measure of the stride, at every pace and gravity.</p>
+   <h3>Sharper mountains</h3>
+   <p>Mountains farther away have a rocky outline now. Ridges break into teeth, towers and notches against the sky, where they used to be one smooth line. As you come closer they settle onto the real land, step by step.</p>
+   <p>Only the picture changed. The ground you walk, drive and build on is exactly where it was, in every world. You can turn it off under Settings, Graphics, Sharper mountains.</p>
+   <p>Snow at the foot of a steep wall no longer ends in a row of triangles.</p>
+  </article>
+  <article data-release="340">
+   <h3>Real rocks</h3>
+   <p>Every loose rock is new. There are cracked blocks, rounded stones, layered slabs and leaning shards, in twelve shapes, with stains, lichen and snow on top. Small stones that broke off lie around them.</p>
+   <p>The rock you see is the rock you meet. You stand on its real surface, walk around its real side, and a car hits it where it looks solid. A rock keeps its shape and colour when you pick it up, carry it and throw it.</p>
+   <p>Ore deposits sit in the same stone, bare steep ground shows cracks up close, and the rocks on the Moon have the new shapes too. Old stone is rounder and more weathered, worked out from the date.</p>
+  </article>
+  <article data-release="339">
+   <h3>Smoother fast flight</h3>
+   <p>The game now gets the ground ready before you reach it. It works out where you will be, and builds the hills, rivers and trees there in small steps between pictures. Before, much of that happened in one go as you arrived, and the picture stopped for a moment.</p>
+   <p>It matters most when you fly fast and low. In our test flights the longest pauses became a third to a half shorter. The land looks the same as before.</p>
+   <h3>Grass, fields and prairies</h3>
+   <p>The open land is covered now. Savannas stand in tall gold grass, meadows are thick and green, and prairies roll away with seed heads and wild flowers. The grass moves in the wind as one field, and it reaches into the distance and turns into the color of the land there, so nothing pops up in front of you.</p>
+   <p>No field is even. Grass is thick and tall near water and in good soil, and short, pale or bare on slopes, under trees and on poor ground. You see it stand almost half a kilometre away.</p>
+   <p>Walk or drive through it and it bends, then lies flat behind you for a while. Fire leaves bare, black ground that greens again. The hoe and floods clear it as before. Tall grass never stops you.</p>
+   <p>Each field follows the season and the date: fresh in spring, dry in late summer, thin and pale in winter, under the snow when it lies deep.</p>
+   <p>In Settings, under Graphics, Grass offers Full, Light and Simple. Simple is the grass from before. If your graphics chip is busy, it draws fewer blades by itself.</p>
+   <h3>Mountains across the river have detail</h3>
+   <p>Mountainsides at middle distance used to look smooth and bare. They now show cliffs with layers of rock, loose stones below them, brush, gullies, and snow that stays on the ledges and slides off steep faces. Desert hills get shrubs and rocky ribs.</p>
+   <p>The detail follows you from a nearby cliff to the far ranges without popping in, and stays in place as you move. It works by day and night, in every season and in the air. The land itself has not moved, so your builds stand where they stood.</p>
+   <h3>Real human hands</h3>
+   <p>Your hands now look like normal human hands, with skin, knuckles, nails and five clear fingers. You see them in every outfit and in everything you do: flying, walking, climbing, swimming and holding tools. Only hand armor still covers them. Choose your skin under Character.</p>
+   <p>In flight, your hands point ahead in line with your arms, with the fingers relaxed. Before, the wrists bent inward.</p>
+   <h3>God mode uses your own hands</h3>
+   <p>God mode shows the same hands, with your skin and your sleeves. When you open it in first person, your hands rise from exactly where they were, and they return there when you leave. A faint light still circles them.</p>
+   <p>If you open God mode while you fly, your own helmet or hat no longer blocks the view.</p>
+     <h3>Every tool works on everything</h3>
+   <p>An axe, a pickaxe, a sword and a rifle round now all follow one rule: how hard the blow is, against what the thing is made of and how thick it is. So you can knock down a street lamp with an axe, hack at a wall with a sword, hit back at a wolf with a pickaxe, or shoot a bin over. A trunk or a wall that stops a bullet is worn down by it.</p>
+   <p>The tool made for the job is still the fastest, takes as many blows as before, and is still picked for you when you aim at a tree or a rock. The wrong one takes longer. The Arc beam's undo brings back anything you break by mistake.</p>
+   <p>In shared worlds buildings and trees keep to the old tools for now, and houses in the village and the cartoon towns still can't be broken.</p>
+     <h3>Snow and ash run by the calendar</h3>
+   <p>Every snowfall and every fall of volcanic ash now has its own date and its own end. Snow melts by the warmth of each day at its height, and you find the same snow whether you watched the weeks pass or skipped them. In places that never thaw, the dry air slowly takes it.</p>
+   <p>Ash used to vanish all at once after a week. Now it thins out day by day, and rain washes it away sooner.</p>
+   <p>The world remembers four times as many patches of each. Before, new snow stopped lying once 64 places had some, and the ash of a sixth eruption wiped out the first.</p>
+   <h3>Technical</h3>
+   <p>The preparation used to stop above 115 km/h, just when it was needed most. Now the middle and far ground are built round a point ahead of you at every speed, and stay in use for much longer. Work over rivers is planned by the time it really takes. New trees and small plants close by are also made a few at a time.</p>
+   <p>A field is one thing with a few facts for each patch of ground: height, thickness, dryness, seed heads, flowers and color. Your graphics chip makes every blade from its number alone. No blade is stored or looked at one by one, and only the few patches you uncover while walking are worked out.</p>
+   <p>The new surface is worked out for each pixel from one small volume of rock relief, made when the game starts. Steep faces skip two older textures that it covers. Computers without 3D graphics keep the plain slopes.</p>
+   <p>A patch of snow or ash is a row with a date, like rain and rivers. One formula says how much is left at any moment. Melting snow used to redraw the ground every hour of game time, wherever on Earth it lay. Now the ground is redrawn only when the change is large enough to see: 64 times instead of 506 in a test thaw.</p>
+   <p>The hourly melting and the two separate lists were removed. Saved worlds keep their snow and ash, and their format is the same.</p>
+  </article>
+  <article data-release="338">
+   <h3>New sounds</h3>
+   <p>Almost everything you hear has a new recording: footsteps, water, rain, rivers, fire, thunder, explosions, the rifle, breaking rock and building. The axe, the pickaxe and digging in soil keep their old sound, because it was better.</p>
+   <p>A falling tree now takes its time. The leaves rush down, the trunk lands, and the leaves keep settling for a few seconds.</p>
+   <p>Wind, fast air, storms, engines, jets, tyres and rain on roofs, metal and leaves are recordings too. Songbirds sing by day and crickets chirp at night. Wolves, lions, elephants, frogs and most other animals call with recorded voices.</p>
+   <h3>Third person without the jitters</h3>
+   <p>Walking or sprinting on stairs in third person is smooth now. Your body and the camera follow one even line over the steps, while the boots still land on each one. Going down, the camera no longer snaps close and back.</p>
+   <p>The camera also eases past roofs and walls, no longer pops up at the first step of a sprint, and stays calm when a car lands after a bump.</p>
+   <h3>The enhanced look comes on by itself</h3>
+   <p>Softer shadows, sunlight in the haze, real clouds and thick grass are now the normal look on computers that can handle them. The game tries the look once play is smooth. If the picture stops being smooth, it goes back to the simpler look. Phones keep the simpler look.</p>
+   <p>To decide yourself, open Settings, Graphics, Enhanced look. Your choice stays.</p>
+   <h3>Technical</h3>
+   <p>The new sounds are made with ChatGPT’s Sound generation, then trimmed, softened and set to the loudness of the ones they replace. An engine is one steady recording whose pitch follows its speed. All of it decodes at 32 kHz to save memory, and the old synthesized sounds still play until the file has loaded.</p>
+   <p>The camera's distance used to change by up to 3.8 metres from one frame to the next on a steep flight. Now the change builds up over several frames. The body used to drop half a metre in about four frames on every step and then stand still. Only the picture changed: walking, collisions and aim work as before.</p>
+   <p>The game measures how long each frame takes, first without the look and then with it. When play slows down, the look comes off for a moment, and it stays off only if that helped. A flood or a crowd that slows the game either way does not count against it.</p>
+  </article>
   <article data-release="337">
    <h3>The graphics chip takes over more work</h3>
    <p>If your computer has a graphics chip, it now places the rain and snow, works out the waves near you and builds the bodies of animals, villagers, trolls and flames. All of it looks and plays the same, and the processor has more time left for everything else. In our tests a crowd of 40 trolls up close took the processor about 3 thousandths of a second a frame instead of 27. Without a graphics chip the game works as before. You can switch each one under Rain, Water and Bodies in Dev lab, and your choice stays.</p>
@@ -2521,7 +2647,15 @@
  <div class="rangeSetting">
   <button id="enhancedLook" data-setting-group="Graphics" data-icon="peaks" aria-pressed="false" aria-describedby="enhancedTip">Enhanced look · Off</button>
   <button id="lookCompare" data-setting-group="Graphics" data-icon="gauge">Compare speed of both looks<kbd>21 s</kbd></button>
-  <small id="enhancedTip">Richer light, haze, glow, real clouds and dense grass. It asks more of the graphics chip, so it starts off.</small>
+  <small id="enhancedTip">Richer light, haze, glow, real clouds and surface light. It asks more of the graphics chip, so it starts off.</small>
+ </div>
+ <div class="rangeSetting">
+  <button id="grassSetting" data-setting-group="Graphics" data-icon="leaf" aria-describedby="grassTip">Grass · Full</button>
+  <small id="grassTip">Full fields, half as many blades, or the simple grass from before. A busy graphics chip gets fewer blades by itself.</small>
+ </div>
+ <div class="rangeSetting">
+  <button id="cragLines" data-setting-group="Graphics" data-icon="peaks" aria-pressed="true" aria-describedby="cragTip">Sharper mountains · On</button>
+  <small id="cragTip">Mountains farther away get a rocky outline. Only the picture changes: the ground you walk and build on stays as it is.</small>
  </div>
  <div class="rangeSetting">
   <button id="autoGraphics" data-setting-group="Graphics" data-icon="peaks" aria-pressed="true" aria-describedby="autoGraphicsTip">Automatic graphics · On</button>
@@ -2664,50 +2798,51 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./hud-room.js?v=336"></script>
 <script src="./chart.js?v=336"></script>
 <script src="./auto-graphics.js?v=231"></script>
-<script src="./boot.js?v=337"></script>
+<script src="./boot.js?v=346"></script>
 <script src="./astronomy.min.js"></script>
 <script src="./sky-time.js?v=336"></script>
 <script src="./climate.js?v=309"></script>
-<script src="./layers.js?v=331"></script>
-<script src="./atmosphere.js?v=331"></script>
-<script src="./physics.js?v=333"></script>
+<script src="./layers.js?v=339"></script>
+<script src="./atmosphere.js?v=339"></script>
+<script src="./physics.js?v=338"></script>
 <script src="./ocean.js?v=171"></script>
 <script src="./content-registry.js?v=171"></script>
 <script src="./highways.js?v=171"></script>
-<script src="./universe.js?v=333"></script>
+<script src="./universe.js?v=344"></script>
 <script src="./regolith.js?v=295"></script><script src="./scene.js?v=334"></script>
 <script src="./wild.js?v=171"></script>
-<script src="./ground-detail.js?v=225"></script>
+<script src="./ground-detail.js?v=344"></script><script src="./mountainside.js?v=344"></script>
 <script src="./shadow-maps.js?v=320"></script>
 <script src="./titan-skin.js?v=336"></script>
 <script src="./twister.js?v=250"></script>
 <script src="./haboob.js?v=252"></script>
-<script src="./rain-chip.js?v=327"></script><script src="./chip-work.js?v=337"></script><script src="./rain-trial.js?v=337"></script><script src="./water-chip.js?v=337"></script><script src="./body-chip.js?v=337"></script>
+<script src="./rain-chip.js?v=327"></script><script src="./chip-work.js?v=337"></script><script src="./rain-trial.js?v=337"></script><script src="./water-chip.js?v=337"></script><script src="./body-chip.js?v=344"></script>
 <script src="./blast.js?v=314"></script>
 <script src="./puffs.js?v=319"></script>
 <script src="./far-effects.js?v=314"></script>
 <script src="./motorcar.js?v=320"></script>
 <script src="./metro.js?v=333"></script>
 <script src="./texture-pack.js?v=334"></script>
-<script src="./trees.js?v=336"></script>
-<script src="./collapse.js?v=334"></script>
-<script src="./enhanced.js?v=334"></script><script src="./sward.js?v=334"></script>
+<script src="./rocks.js?v=340"></script>
+<script src="./trees.js?v=340"></script>
+<script src="./collapse.js?v=344"></script>
+<script src="./enhanced.js?v=338"></script><script src="./sward.js?v=344"></script>
 <script src="./boot-dust.js?v=271"></script><script src="./footprints.js?v=335"></script>
- <script src="./upscale.js?v=332"></script><script src="./alpine.js?v=337"></script>
+ <script src="./upscale.js?v=332"></script><script src="./alpine.js?v=345"></script>
 <script src="./ecology.js?v=282"></script>
-<script src="./signals.js?v=334"></script><script src="./moment.js?v=332"></script>
-<script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=232"></script><script src="./field-audio.js?v=216"></script><script src="./blast-audio.js?v=272"></script><script src="./weather-audio.js?v=326"></script><script src="./wild-voices.js?v=335"></script><script src="./wild-calls.js?v=335"></script><script src="./audio/score.js?v=332"></script><script src="./music.js?v=332"></script>
+<script src="./signals.js?v=334"></script><script src="./moment.js?v=342"></script>
+<script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=341"></script><script src="./field-audio.js?v=338"></script><script src="./blast-audio.js?v=272"></script><script src="./weather-audio.js?v=338"></script><script src="./wild-voices.js?v=335"></script><script src="./wild-calls.js?v=335"></script><script src="./audio/score.js?v=342"></script><script src="./music.js?v=342"></script>
 <script src="./instruments.js?v=334"></script>
-<script src="./flight.js?v=336"></script>
+<script src="./flight.js?v=343"></script>
 <script src="./scene-veil.js?v=285"></script>
-<script src="./divine.js?v=301"></script>
+<script src="./divine.js?v=339"></script>
 <script src="./lives.js?v=336"></script>
 <script src="./wild-traits.js?v=312"></script><script src="./tracks.js?v=335"></script>
 <script src="./world-bestiary.js?v=334"></script>
 <script src="./tracking.js?v=244"></script>
 <script src="./lunar.js?v=271"></script>
 <script src="./expedition.js?v=336"></script>
-<script src="./forge.js?v=330"></script>
+<script src="./forge.js?v=344"></script>
 <script src="./ship.js?v=78"></script>
 <script src="./ship-interior.js?v=286"></script><script src="./cabin.js?v=286"></script><script src="./ship-trips.js?v=286"></script>
 <script src="./reserves.js?v=326"></script>
@@ -2715,13 +2850,13 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./herd.js?v=334"></script>
 <script src="./sanctuary.js?v=334"></script>
 <script src="./habitat.js?v=157"></script>
-<script src="./kinds.js?v=334"></script><script src="./things.js?v=336"></script><script src="./aiming.js?v=333"></script>
+<script src="./kinds.js?v=339"></script><script src="./makings.js?v=344"></script><script src="./things.js?v=344"></script><script src="./aiming.js?v=333"></script>
 <script src="./mounts.js?v=333"></script>
 <script src="./companions.js?v=334"></script>
 <script src="./session.js?v=319"></script><script src="./coop.js?v=319"></script>
 <script src="./crew-water.js?v=142"></script>
 <script src="./rafts.js?v=334"></script>
-<script src="./joinery.js?v=298"></script>
+<script src="./joinery.js?v=344"></script>
 <script src="./timber-physics.js?v=334"></script>
 <script src="./aim-dock.js?v=207"></script>
 <script src="./builder.js?v=267"></script>
@@ -2731,20 +2866,20 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./crossroads.js?v=333"></script>
  <script src="./commons.js?v=334"></script>
 <script src="./village-doors.js?v=333"></script>
-<script src="./camp.js?v=334"></script>
+<script src="./camp.js?v=344"></script>
 <script src="./controller.js?v=333"></script>
 <script src="./admin.js?v=179"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=336"></script><script src="./traffic.js?v=316"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=333"></script><script src="./routines.js?v=330"></script><script src="./characters.js?v=336"></script><script src="./townsfolk.js?v=296"></script><script src="./tamarack.js?v=323"></script><script src="./marksman.js?v=277"></script><script src="./trail.js?v=336"></script><script src="./giants.js?v=336"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=307"></script><script src="./phone-screen.js?v=319"></script><script src="./spawn.js?v=336"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=333"></script><script src="./workbench.js?v=321"></script><script src="./play.js?v=334"></script><script src="./flood.js?v=318"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=336"></script>
-<script src="./rest-shapes.js?v=297"></script><script src="./field-items.js?v=334"></script>
+<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=336"></script><script src="./traffic.js?v=316"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=333"></script><script src="./routines.js?v=339"></script><script src="./characters.js?v=336"></script><script src="./townsfolk.js?v=296"></script><script src="./tamarack.js?v=323"></script><script src="./marksman.js?v=277"></script><script src="./trail.js?v=339"></script><script src="./giants.js?v=342"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=307"></script><script src="./phone-screen.js?v=319"></script><script src="./spawn.js?v=336"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=333"></script><script src="./workbench.js?v=321"></script><script src="./play.js?v=344"></script><script src="./flood.js?v=318"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=336"></script>
+<script src="./rest-shapes.js?v=297"></script><script src="./field-items.js?v=344"></script>
 <script src="./submarine.js?v=319"></script>
-<script src="./bodies.js?v=334"></script><script src="./pieces.js?v=334"></script><script src="./crumple.js?v=317"></script><script src="./buggy.js?v=336"></script><script src="./parkour.js?v=326"></script><script src="./journeys.js?v=326"></script>
+<script src="./bodies.js?v=334"></script><script src="./pieces.js?v=334"></script><script src="./crumple.js?v=339"></script><script src="./buggy.js?v=344"></script><script src="./parkour.js?v=326"></script><script src="./journeys.js?v=326"></script>
 <script src="./sandbox.js?v=179"></script>
 <script src="./survey.js?v=279"></script>
 <script src="./event-watch.js?v=327"></script>
 <script src="./event-atlas.js?v=331"></script>
 <script src="./wild-rules.js?v=336"></script>
 <script src="./wildlife-clock.js?v=335"></script>
-<script src="./quick-find.js?v=334"></script>
+<script src="./quick-find.js?v=344"></script>
 <script src="./dials.js?v=336"></script>
 <script src="./trip-guide.js?v=286"></script>
 <script src="./field-check.js?v=297"></script>
@@ -2757,7 +2892,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./god.js?v=336"></script>
 <script src="./quest-film.js?v=326"></script>
 <script src="./lessons.js?v=319"></script>
-<script src="./game-check.js?v=336"></script><script src="./game-list.js?v=336"></script><script src="./game-cast.js?v=333"></script><script src="./games.js?v=336"></script>
+<script src="./game-check.js?v=336"></script><script src="./game-list.js?v=336"></script><script src="./game-cast.js?v=333"></script><script src="./games.js?v=343"></script>
 <script src="./marine-life.js?v=171"></script>
 <script src="./field-guide.js?v=257"></script>
 <script src="./kits.js?v=171"></script>

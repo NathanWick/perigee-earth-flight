@@ -5,8 +5,8 @@ Nathan's rule: a rock, an animal, a person, a tree, a vehicle and a Titan are th
 | Call | What it answers | Who has it now |
 | --- | --- | --- |
 | `read(o)` | Facts: name, place, age or birth, weight, material, condition | animal, person, tree, rock, vehicle, titan, item |
-| `near(x, y, r)` | Outlines that can be touched: one upright column, a `hull` for a vehicle or a `bone` for one limb, with `mass` and `push` | animal, person, vehicle, titan, limb, item |
-| `solid` | Its outlines stand in the way of all who walk | vehicle, titan, item |
+| `near(x, y, r)` | Outlines that can be touched: one upright column, a `hull` for a vehicle or a `bone` for one limb, with `mass` and `push` | animal, person, vehicle, titan, limb, ship, item |
+| `solid` | Its outlines stand in the way of all who walk | vehicle, titan, limb, ship, item |
 | `parts(o)` | The objects it is made of | vehicle, titan |
 | `mind(o)` | What it wants, with weights | animal, person |
 | `hosts()` | Ones to climb on that have no outline in `near`: a column, plus `reach`, how far away one can start | titan, dragon |
@@ -53,6 +53,7 @@ Do not write a collision rule for a kind. List its shapes, and every mover meets
 - A shape is a post, a leaning post (`bone`, may be thicker at one end) or a box (`hull`). A mouse has one, a tree has its trunk, a Titan has about twenty, one for every limb.
 - `source/solids.h` asks for whoever walks: the player (`solidSlide`), animals and people (`solidStep`), and anything about to be put down (`solidHit`). Trees, stumps, rocks, ore, builds and the dead are listed there by the part of the engine that owns them.
 - `public/bodies.js` asks for whatever the page moves: vehicles, logs, loose wheels, the camera (`touch` for a vehicle, `point` for a ball). It measures the same distances. `node source/test-solids.mjs` compares the two.
+- An outline with `overhead` hangs over people who can stand below it. `things.roof(x, y, z)` is its underside: jumps, standing up, personal flight and walking uphill stop there, and the walking camera stays on the same side. The parked ship is the first (`shipOutlines` in universe.js): boxes for the hull and wings, bones for the legs. Worlds without the chart meet the same outlines through `shipBlock`. Check with `node source/test-ship-under.mjs`.
 - `things.place` hands the engine every outline of the kinds marked `solid`, once a frame. Animals and people are not marked: walkers step round each other by themselves.
 - `solidRay` in the same file asks for a straight line: how far it gets before something that stays put stops it. Rounds, looks (`sees` in trail.js) and the sight use it. The page adds the ground and whoever can be hurt. Check with `node source/test-solid-lines.mjs`.
 - Leaves are soft. They never stop anybody. `softAt` says how deep a walker stands in any bush, wild, in a bed or by a city house, and walking slows by it.
@@ -72,6 +73,31 @@ A solid stops you, a flow carries you. A tornado, a haboob, a blast, a river and
 - Storms blow about two and a half times slower than real ones, so their air counts six times as dense (`bite`).
 - `node source/test-flows.mjs` checks weight, edges, rivers, swimming and frame rate.
 
+## Damage: one rule
+
+A blow has an edge and a force. The material it lands on lets some of it through, and a thing holds for its thickness. No tool has a list of targets, and no kind counts blows.
+
+- `things.hit(tool, scale)` makes a blow from a row in `kinds.tools`: `edge` (cut, point, slash, round, blunt, heat) and `force` in points. A hundred points is the health of a person.
+- `kinds.materials` holds `tough`, the points one centimetre takes, and `gives`, the share that gets through for each edge. An edge that is not named gets through whole. An axe does half as much to steel as to wood.
+- `thick` in a row of `kinds.list` is how many centimetres have to give way. A tree counts five for each stroke of `cutResistance`, a city building five for each blow of the pickaxe, a built log its real diameter.
+- `things.reach(from, dir, length, skip)` finds the first thing on a line, of any kind, and `things.land(hit, blow)` strikes it. A kind joins in with two calls: `meets(from, dir, length)` returns the nearest of its own as `{d, name, material}`, and `take(hit, blow, quiet)` does what follows.
+- A hand tool first does what it is made for, chosen by `aiming.js`: the axe cuts and joins wood, the pickaxe digs. When there is nothing of that sort, whatever is right under the crosshair takes the blow. A round lands on whatever stopped it.
+- `things.wear(key, blow, material, thick)` remembers how worn a thing is that has no record of its own. It is gone after a reload and in no save. Trees keep their marks and creatures their health, as before.
+- Not yet: the houses of the village and the cartoon towns can't be broken, because a broken one would have to be saved.
+- Check with `node source/test-damage.mjs` and `node source/test-any-tool.mjs`.
+
+## What things turn into
+
+`public/makings.js` is the game's list of goods, yields and recipes. The code that fells a tree or breaks a rock only says what happened, and this list says what the player has afterwards.
+
+- `goods`: everything a pack can hold, its price, and which kinds of digging turn it up as a lucky find. The names are in saved packs. Only goods with a `lies` number can wait on the ground, since each of those has its own drawing in the engine. Others go straight into the pack.
+- `ground`: what one dig of each material gives.
+- `becomes`: what a kind of `kinds.js` turns into, by what was done to it: `tree:{felled:{log:{per:3,least:3}}}` is one log for every 3 m and never fewer than 3. A thing of the street that is `cleared` away pays by its own row. Without a row it gives nothing.
+- `recipes`, `builds`, `campfire`: what can be made, and what it `needs`. Any mix of goods is a price, and cancelling gives all of it back. The place of a row in `builds` is saved in every world, so only add at the end.
+- `bindings`: two loose things tied together on a table.
+
+In `camp.js`, `gain` and `lose` are the only ways goods come and go, `affords` and `pay` handle a price, and `collect` pays for an edit once and lets undo take it back. `source/test-makings.mjs` holds today's numbers still.
+
 ## Parts that matter
 
 `things.bodies` holds one plan for each build of body: person, beast, bird, vehicle, titan. A plan is a list of parts. Each part says how tough it is, how much of a blow the whole feels, and what the whole loses without it.
@@ -84,7 +110,7 @@ A solid stops you, a flow carries you. A tornado, a haboob, a blast, a river and
 | `lame` | Extra loss of movement once the part is ruined |
 | `ends` | Without it the whole stops: a body dies, a vehicle no longer drives |
 
-- `things.harm(plan, condition, part, points, max)` is the only place where a part takes damage. It returns `{name, lost, broke, ends}`.
+- `things.harm(plan, condition, part, blow, max)` is the only place where a part takes damage. The part's `material`, flesh if it names none, says how much of the blow gets through. It returns `{name, lost, broke, ends}`.
 - `things.able(plan, condition)` gives what is left of moving, working and sensing, 0 to 1. Slower walking, weaker bites, wider misses and less grip all read it.
 - The owner keeps `condition`, a list with one number for each part. `things.whole(plan)` starts one.
 - Which part a line meets first is the owner's job, because it knows the pose: `trail.regionHit`, `buggy.aimed`, `m.scopePart`.

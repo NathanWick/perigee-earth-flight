@@ -21,7 +21,7 @@ assert.equal(sites().length,before.length)
 restore(after)
 assert.equal(sites().length,before.length-2)
 assert.equal(game.kit.goods.kindling,2)
-const {shop,beams}=Function(readFileSync('public/joinery.js','utf8')+`
+const {shop,beams}=Function(readFileSync('public/makings.js','utf8')+readFileSync('public/joinery.js','utf8')+`
  const beams=new Map(),shop=timberWorkshop(createJoinery(),{beams,fallen:new Map(),timberId:a=>a.join(':')})
  return {beams,shop}
 `)()

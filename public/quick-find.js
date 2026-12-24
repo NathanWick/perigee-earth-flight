@@ -9,7 +9,7 @@ globalThis.quickFind=(()=>{
   sound:'volume audio mute',musicVolume:'soundtrack song quiet sound off',god:'map disasters asteroid meteor',hour:'fast forward time calendar',garden:'hoe plant farm crops seeds soil wetness',
   options:'preferences',fps:'performance frames',craft:'build workbench crafting',down:'spaceship',sprint:'run speed',
   refreshGame:'reload restart tab update new version latest build',
-  enhancedLook:'graphics quality pretty beautiful realistic lighting clouds grass shaders',lookCompare:'graphics fps speed benchmark performance enhanced',
+  cragLines:'graphics mountain peak ridge cliff crag rock outline jagged rugged',grassSetting:'graphics grass meadow prairie field lawn flowers blades density',enhancedLook:'graphics quality pretty beautiful realistic lighting clouds grass shaders',lookCompare:'graphics fps speed benchmark performance enhanced',
   autoGraphics:'slow fps lag performance quality weak computer',upscaleMode:'fps performance sharp blurry resolution fsr dlss pixels graphics',renderDistance:'graphics view distance',detailHeight:'graphics zoom altitude far god view flying zoo textures',petZoc:'companions zone',pilotPage:'character skins skin tone color hands',animalsPage:'wildlife spawn eggs',
   fieldPage:'experiments playground',waterPage:'water physics',gearPage:'tools',weatherPage:'sky climate'
  }

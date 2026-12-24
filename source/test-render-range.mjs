@@ -22,7 +22,7 @@ function trip(scale){
   if(layers[8]>=0){trees+=layers[9];count++}
   if(layers[2]>=0)land=Math.max(land,layers[3])
   if(layers[10]>=0)grass=Math.max(grass,layers[11])
-  assert(m.triangles()>0&&m.triangles()<333333)
+  assert(m.triangles()>0&&m.triangles()<366666)
   m.renderRange(scale);assert.equal(m.worldRevision(),revision)
  }
  assert(count>2)

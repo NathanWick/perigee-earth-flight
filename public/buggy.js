@@ -1041,20 +1041,20 @@ const buggy=(()=>{
     const f=i<2?1.75:-1.75,l=(i%2?1:-1)*1.2,w=block3(p,v,[f-.5*big,l-.2,.1],[f+.5*big,l+.2,1.05*big])
     if(w!==undefined&&w<(d??Infinity)+.25){d=w;part=2+i}
    }
-   if(d!==undefined&&d<(best?.d??reach))best={d,part,rig:q,at:p.map((n,i)=>n+v[i]*d),ray:v}
+   if(d!==undefined&&d<(best?.d??reach))best={d,part,rig:q,name:label(q)||'Vehicle',material:'steel',at:p.map((n,i)=>n+v[i]*d),ray:v}
   }
   return globalThis.routines?.aimed(from,ray,best?.d??reach)||best
  }
  const told=(name,hit,part,condition)=>name+' · '+hit.name+(hit.broke?part>1?' · Burst':' · Will not run':part===1?' · '+Math.round(100*condition[1])+'%':'')
  // A round arrives. It dents what it hits, and some parts matter to the rest.
- function pierce({rig:q,part,at,ray},points,mine){
+ function pierce({rig:q,part,at,ray},by,mine){
   if(!q.rover){
-   const hit=routines.pierce({rig:q,part},points)
+   const hit=routines.pierce({rig:q,part},by)
    if(typeof trailSound==='function')trailSound(part>1?'stone':'shatter',part>1?1.4:.8,Math.hypot(...alpine.local(s).map((n,i)=>n-[q.x,q.y][i])))
    if(mine)notify(told(routines.label(q),hit,part,q.condition))
    return hit
   }
-  const b=q.rover,dead=b.wreck?.dead,hit=crumple.pierce(b,part,points),[x,y]=alpine.local(q)
+  const b=q.rover,dead=b.wreck?.dead,hit=crumple.pierce(b,part,by),[x,y]=alpine.local(q)
   if(part<2)crumple.dent(b,at,ray,.05,.3,.5)
   b.asleep=false;b.still=0;if(q!==s)q.coasting=true
   if(typeof trailSound==='function')trailSound(part>1?'stone':'shatter',part>1?1.4:.8,Math.hypot(...alpine.local(s).map((n,i)=>n-[x,y][i])))
@@ -1331,10 +1331,6 @@ const buggy=(()=>{
    return big.some(o=>contacts.point(o,u,v,w,.27)?.gap<0)||posts.some(p=>Math.hypot(u-(p[0]+p[3])/2,v-(p[1]+p[4])/2)<p[6]+.3)
   }
   while(d>2&&inside(d))d-=.2
-  // Close in at once, then ease back out when the way is clear.
-  const dt=now-(lens.seen??-9)
-  if(dt<.5&&d>lens.d)d=lens.d+(d-lens.d)*(1-Math.exp(-dt*5))
-  lens.d=d;lens.seen=now
   return Math.min(k,d/length)
  }
  // What a driver, or anything that steers for one, can ask of this vehicle.
@@ -1611,9 +1607,8 @@ const buggy=(()=>{
    b.heading=yaw===b.yawRate*dt?driven:before+yaw
   }
   let a=0,c=0,line=z
-  const [ex,ny,d]=surfaceDelta(q,q.ship.lat,q.ship.lon)
   for(const [u,r] of [[dx,dy],[dx,0],[0,dy]]){
-   if(!u&&!r||d<6&&u*ex+r*ny>0)continue
+   if(!u&&!r)continue
    const nx=x+u,nyy=y+r,floor=m.terrainLevel(nx,nyy)
    // A ledge has no wall on the downhill side. Block solid uphill
    // steps and low ceilings, including on the approach to a jump.
@@ -1765,8 +1760,6 @@ const buggy=(()=>{
    b.heading=yaw===b.yawRate*dt?driven:heading+yaw
   }
   if(q.jump<2.4)[dx,dy]=alpine.deflect(q,dx,dy)
-  const [ex,ny,d]=surfaceDelta(q,q.ship.lat,q.ship.lon)
-  if(d<6&&dx*ex+dy*ny>0){dx=dy=0}
   const ahead=contacts?contacts.bed(m,x+dx,y+dy,m.terrainLevel(x+dx,y+dy)):m.terrainLevel(x+dx,y+dy)
   // The belly slides over a block that the wheels have already passed.
   const belly=Math.max(ahead,b.z,contacts?contacts.bed(m,x+dx,y+dy,m.footing(x+dx,y+dy,b.z+1.05)):m.footing(x+dx,y+dy,b.z+1.05))

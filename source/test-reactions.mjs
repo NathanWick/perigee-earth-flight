@@ -22,7 +22,7 @@ function frame(x,y,dt=.3){
  c[20]=1;c[21]=m.terrainLevel(x,y);c[128]=1
  trail.frame(p,x,y)
  m.render(480,272,1,0)
- assert(m.triangles()<333333)
+ assert(m.triangles()<366666)
 }
 s.yaw=0;frame(0,0)
 let person=trail.actors().find(o=>o.kind>=4)

@@ -15,7 +15,7 @@ import numpy as np
 SR = 24000
 rng = np.random.default_rng(327)
 OUT = Path(__file__).resolve().parent.parent / 'public' / 'audio'
-VERSION = 332
+VERSION = 341
 
 
 def n(seconds): return int(seconds * SR)
@@ -159,6 +159,81 @@ def escapement(modes, thud):
     return np.stack([x, x]) * np.minimum(1, t / .0006)
 
 
+def glide(size, start, end, seconds):
+    """Phase of a tone that slides from one frequency to another."""
+    t = np.arange(size) / SR
+    return 2 * np.pi * np.cumsum(start * (end / start) ** np.clip(t / seconds, 0, 1)) / SR
+
+
+def throat(size, tones, opening):
+    """Rough low tones through a throat that opens and shuts: `opening` is
+    how high it lets them through, in Hz, over time."""
+    x = np.zeros(size)
+    for start, end, level in tones:
+        p = glide(size, start, end, size / SR)
+        for k in range(1, 26):
+            x += level / k ** .8 / (1 + (k * start / opening) ** 3) * np.sin(k * p + 6.28 * rng.random())
+    return x
+
+
+# The deep sounds follow the voices of the Titans in giants.js: the beast
+# that lows, stone that grinds, the great bell, and one of their footsteps.
+# Their upper partials are stronger here, so that a small speaker has them.
+
+def beast(seconds):
+    size = n(seconds)
+    t = np.arange(size) / SR
+    opening = np.interp(t, [0, 1.7, 3, seconds], [170, 760, 520, 140])
+    out = np.zeros((2, size))
+    for side in (.3, .7):
+        d = rng.normal(0, .008)
+        x = throat(size, [(63 * (1 + d), 34, 1), (64.6 * (1 - d), 34.7, .9), (95, 50, .5)], opening)
+        x *= 1 + .22 * wander(size, 9)
+        air = band(rng.standard_normal(size), 90, 420)
+        out += np.sqrt([[1 - side], [side]]) * (x / x.std() + .35 * air / air.std())
+    return out * swell(seconds, .8, 4)
+
+
+def stone(seconds):
+    size = n(seconds)
+    t = np.arange(size) / SR
+    x = throat(size, [(55, 46, 1), (56.7, 47.4, 1), (27.5, 23, .5)], np.interp(t, [0, 3, seconds], [260, 620, 160]))
+    # It sticks and slips, slower and slower.
+    slip = np.abs(np.sin(glide(size, 7, 2.5, seconds) / 2)) ** 3
+    out = np.zeros((2, size))
+    for c in range(2):
+        grit = band(rng.standard_normal(size), 130, 900) * (.15 + slip)
+        out[c] = x / x.std() * (.6 + .4 * slip) + .55 * grit / grit.std()
+    return out * swell(seconds, 1.3, 3.6)
+
+
+def bell(seconds):
+    t = np.arange(n(seconds)) / SR
+    out = np.zeros((2, len(t)))
+    for f, level, tau in ((49, .8, 4), (98, 1, 3.2), (117.6, .55, 2.4), (147, .4, 1.9), (196, .5, 1.5), (261, .25, 1), (392, .2, .7), (530, .1, .4)):
+        for c in range(2):
+            out[c] += level * np.sin(2 * np.pi * f * (1 + (c - .5) * .0016) * t + rng.random()) * np.exp(-t / tau)
+    out += .5 * band(rng.standard_normal(len(t)), 100, 900) * np.exp(-t / .03)
+    return out * np.minimum(1, t / .006)
+
+
+def tread(seconds):
+    """The ground gives, then the far hillsides answer."""
+    size = n(seconds)
+    t = np.arange(size) / SR
+    hit = np.sin(glide(size, 58, 27, 1.2)) * np.exp(-t / .5) + .8 * np.sin(glide(size, 130, 52, .5)) * np.exp(-t / .28)
+    out = np.zeros((2, size))
+    for c in range(2):
+        earth = band(rng.standard_normal(size), 60, 480)
+        dry = hit + (.5 * earth / earth.std()) * (np.exp(-t / .12) + .3 * np.exp(-t / .8))
+        out[c] = dry
+        for late, level in ((.83, .3), (1.9, .16)):
+            echo = band(dry, 0, 320)
+            at = n(late + .05 * c)
+            out[c, at:] += level * echo[:size - at]
+    return out * np.minimum(1, t / .008)
+
+
 def hall(x, seconds=2.6, wet=.3, bright=3200):
     """A large, dark room. Late echoes are duller than early ones."""
     size = n(seconds)
@@ -189,6 +264,13 @@ notes = {
     'stroke': [(40, hall(stroke(40), wet=.14), 1.1)],
     'tick': [(60, hall(escapement([(2350, .5, .011), (3620, .25, .007), (890, .5, .017)], .35), 1.2, .16), .8)],
     'tock': [(60, hall(escapement([(1720, .5, .013), (2790, .2, .008), (640, .6, .02)], .5), 1.2, .16), .8)],
+    # A pocket watch, and the pendulum of a tower clock.
+    'watch': [(60, hall(escapement([(3900, .3, .005), (5200, .15, .003), (1900, .2, .006)], .05), 1.2, .12), .5)],
+    'clunk': [(60, hall(escapement([(310, .8, .05), (520, .4, .035), (860, .2, .02)], 1), 2.2, .3), 1.4)],
+    'beast': [(35, hall(beast(7), 3.4, .3, 1500), 8.6)],
+    'stone': [(33, hall(stone(6.6), 3.4, .3, 1500), 8.2)],
+    'bell': [(43, hall(bell(8), 3.4, .25), 8.6)],
+    'tread': [(33, hall(tread(4.4), 3.4, .3, 1200), 5.6)],
 }
 
 bank, at, takes = [np.zeros((2, n(.1)))], .1, {}

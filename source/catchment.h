@@ -527,6 +527,28 @@ float at(float x,float y,float &blend,float &edge){
  edge=w.water;
  return loss(w.reach,w.t,&blend);
 }
+// How far the loss of supply has lowered the river here.
+float drained(float x,float y){
+ if(!near(x,y)||land(x,y)<.12f)return 0;
+ float blend=0,edge=0,part=at(x,y,blend,edge);
+ return part<=0||blend<=0?0:mn(basinDepth(x,y,edge,false),part*4.25f)*blend;
+}
+// Seconds until dams further up let the water through again.
+float returns(float x,float y){
+ if(!near(x,y))return 0;
+ auto &a=address(fl(x),fl(y));if(a.id<0)return 0;
+ float wait=0;
+ for(int j=head[bucket(a.id)]-1;j>=0;j=links[j].next){
+  auto &l=links[j];if(l.id!=a.id||l.share<.5f)continue;
+  float station=a.id>=reserve?a.t:along(int(a.id),a.t)*l.span;
+  float d=l.from+station;
+  if(station<l.entry||d<40)continue; // a dam here is not above itself
+  auto &s=sources[l.owner];if(!s.events||!s.matched)continue;
+  if(s.history[s.events-1].target>.5f)return never;
+  wait=mx(wait,float(s.arrival(s.events-1,d)-now));
+ }
+ return wait;
+}
 U wetStamp(float x,float y,bool &watch){
  if(!near(x,y))return 0;
  auto &a=address(fl(x),fl(y));
