@@ -263,8 +263,18 @@ void gather(int x,int y,bool patch=false){
  }
  t.lava=c.lava;t.skin=c.skin;t.line=c.line;t.water=c.water;t.light=c.light;
  int n=c.n-!patch;
+ // Past 8,000 km neighbouring columns share a survey sample. On a cliff
+ // that stood the apron up in tall thin sheets, two or three metres apart.
+ // Whole ground takes the height drawn there. Its columns stay as they are.
+ float level=c.top().lo;
+ if(patch&&!c.breach&&ab(float(x+ox))>=8388608){
+  level=drawHeight(double(x+ox)+.5,double(y+oy)+.5);
+  if(c.n>1)level=mx(level,c.air[c.n-2].hi+.3f);
+  t.skin=level;
+ }
  for(int j=n-1;j>=0;j--){
   auto a=c.air[j];bool skyward=a.hi==sky;
+  if(skyward)a.lo=level;
   if(!skyward){
    // A sealed, unmodified pocket below the gallery floor cannot
    // contribute visible faces from above that floor.
@@ -275,7 +285,7 @@ void gather(int x,int y,bool patch=false){
    if(!deep&&!find(x+ox,y+oy)&&c.line< -1e6f&&!hollows::tube(x+ox+.5f,y+oy+.5f))continue;
   }
   int hi=skyward?infinity:int(fl(a.hi+.5f));
-  if(j+1<c.n)hi=mn(hi,fl(c.air[j+1].lo+.5f)-1);
+  if(j+1<c.n)hi=mn(hi,fl((j+2==c.n?level:c.air[j+1].lo)+.5f)-1);
   // An air run thinner than a metre may itself have been moved down
   // to keep its ceiling. Never weld the next exposed ledge through it.
   if(t.first)hi=mn(hi,runs[t.first].lo-1);
@@ -379,7 +389,7 @@ void smooth(){
   auto &v=nodes[i];
   v.skin/=v.degree;
   v.p=v.p*(1.f/v.degree);
-  if(v.pin)v.p={float(v.x),float(v.y),groundAt(v.x+ox,v.y+oy)};
+  if(v.pin)v.p={float(v.x),float(v.y),drawHeight(double(v.x)+ox,double(v.y)+oy)};
   else if(v.supports==4)v.p={float(v.x),float(v.y),v.bed*.25f};
  }
  for(int step=0;step<2;step++){
@@ -524,8 +534,9 @@ U halfTint(U a,U b){return (a&b)+(((a^b)&0xfefefefe)>>1);}
 V roundedEdge(V pa,V pb,V u,V v,const Node &a,const Node &b,V shift){
  V d=pb-pa,p=(pa+pb)*.5f;
  if(a.pin&&b.pin){
-  float x=.5f*(a.x+b.x)+ox,y=.5f*(a.y+b.y)+oy;
-  p.z=groundAt(x,y)-retained.eye.z;
+  // Halfway along an edge needs a double. Far from the start a float steps
+  // by two metres and reads the ground beside it, which opens the join.
+  p.z=drawHeight(.5*(a.x+b.x)+ox,.5*(a.y+b.y)+oy)-retained.eye.z;
  }else if(a.supports!=4||b.supports!=4){
 
   V bend=v*dot(v,d)-u*dot(u,d);
