@@ -122,19 +122,44 @@ globalThis.collapse=(()=>{
   const id=city()?.mesh?.houseAt?.(x+dir[0]*.04,y+dir[1]*.04,z+dir[2]*.04)
   return !!id&&batter({house:id,point:[x,y,z]},by,true)&&!!house(id)?.lost
  }
+ // What a fire finds here: houses and the things of the street, by what they
+ // are made of. A spark on a large house takes its time.
+ function fuel(x,y,half){
+  const c=city(),m=c?.mesh,list=[]
+  if(!m||!allowed())return list
+  if(m.houseNear&&m.houseRoom()>0)for(let i=0;i=m.houseNear(x,y,half,i);){
+   const b=house(i)
+   list.push({key:'house'+i,house:i,name:b.kind.name,material:b.kind.material,home:true,time:28+3*Math.min(8,b.height),
+    x:clamp(x,b.x-b.w/2,b.x+b.w/2),y:clamp(y,b.y-b.d/2,b.y+b.d/2),z:b.z,h:b.height})
+  }
+  if(m.metroThings&&m.metroRoom()>0&&c.inside(x,y,half))for(const t of nearby(x,y,half)){
+   const k=kindOf(t)
+   if(t.state<0&&Math.abs(t.cx-x)<=half&&Math.abs(t.cy-y)<=half)
+    list.push({key:place(t),thing:t,name:k.name,material:k.material,time:kinds.materials[k.material].soft?6:14,x:t.cx,y:t.cy,z:t.low,h:t.high-t.low})
+  }
+  return list
+ }
+ // It has burnt. The world keeps the entry it keeps for any other end, and the
+ // black ground under it says what the end was.
+ function burn(o){
+  if(o.house){const b=house(o.house);return !!b&&!b.lost&&allowed()&&drop(b,'has burnt down')}
+  things.worn.delete(o.key)
+  return forge.smash(o.thing.x,o.thing.y,4)
+ }
  // The edit keeps a square metre that only this house stands on.
- function drop(b){
+ function drop(b,how){
   const m=city().mesh,spot=()=>{
    for(let r=0;r<=.5;r+=.1)for(let k=0;k<8;k++){
     const x=Math.floor(b.x+b.w*r*Math.cos(k*Math.PI/4)),y=Math.floor(b.y+b.d*r*Math.sin(k*Math.PI/4))
     if(m.houseUnder(x+.5,y+.5)===b.house)return [x,y]
    }
   },at=spot()
-  if(!at||!forge.raze(...at,b.kind.name))return false
+  const id=at&&forge.raze(...at,b.kind.name,how)
+  if(!id)return false
   const [x,y]=alpine.local(s)
   b.far=Math.hypot(b.x-x,b.y-y)
   cloud(b);sound(b,b.kind.crash,.7);sound(b,'rumble',.9);shake_(b)
-  return true
+  return id
  }
  // Which way it goes: along the blow, unless a wall is in the way.
  const ways=[[1,0],[0,1],[-1,0],[0,-1]]
@@ -400,5 +425,5 @@ globalThis.collapse=(()=>{
  }
  // Whether the last hit finished what it struck.
  const finished=hit=>hit.house?!!house(hit.house)?.lost:hit.thing?hit.thing.state>=0||!nearby(hit.thing.cx,hit.thing.cy,.1).some(t=>t.x===hit.thing.x&&t.y===hit.thing.y&&t.state<0):!!city().mesh.metroLost(hit.lot)
- return {code,aim,title,house,jolt,finished,strike,plow,posts,nearby,allowed,slam,ram,notice,frame,clear,attach,share,get puffs(){return puffs}}
+ return {code,aim,title,house,jolt,finished,strike,fuel,burn,plow,posts,nearby,allowed,slam,ram,notice,frame,clear,attach,share,get puffs(){return puffs}}
 })()
