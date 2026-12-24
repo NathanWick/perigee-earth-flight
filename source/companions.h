@@ -180,6 +180,7 @@ void draw(int begin=0,int end=nPets){
     loft=sm(.04f,.86f,p[8])*(1.42f+.14f*sin1(phase*1.7f));
     resting=sm(.51f,.02f,loft);
    }
+   if(!fallen&&!wing&&beasts::has(type))resting=sat(-p[11]);
    if(type>=27)zoo::show(type,x,y,a,phase,k,0);
    else if(type<10||type==26)beast(type,x,y,a,k,phase,0);
    else if(type==12&&ridden()){
