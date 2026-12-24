@@ -4393,6 +4393,13 @@ const fieldcraft=(()=>{
   if(s.wings||s.riding||s.swim||s.climb||s.falling||s.jv>0){sitting=null;return false}
   return true
  }
+ // The seated body as it is drawn: its place, eye height and heading.
+ function seatPose(){
+  if(!sitting)return
+  const p={lat:s.lat,lon:s.lon,h:1.72,yaw:s.yaw,feet:s.feet}
+  seatView(p)
+  return p.sitting&&{...p.sitting,lat:p.lat,lon:p.lon,h:p.h,yaw:p.yaw+p.sitting.angle}
+ }
  function seatView(p){
   const a=sitting
   if(!a)return
@@ -7106,6 +7113,8 @@ const fieldcraft=(()=>{
   if(preview?.drivable)Object.assign(shortcuts,fine?{'drive-free':'LT + ↑','drive-in':'LT + ↓'}:{'drive-free':'↑','drive-in':'↓'})
   const button=(key,label,icon,active)=>{
    const glyph=gamepad&&shortcuts[key]
+   // A phone has no keys to name.
+   if(globalThis.phoneScreen?.on)label=label.replace(/^(Shift )?(Enter|Click|[A-Z/↑]) · /,'')
    return buildButton(key,(glyph?'<kbd>'+pad.legend(glyph)+'</kbd>':'')+label,gamepad?null:icon,active)
   }
   const row=(html,cls='')=>'<div class="'+cls+'">'+html+'</div>'
@@ -7662,5 +7671,5 @@ const fieldcraft=(()=>{
   },
   get placementItem(){return haul||carrying()},get bindPending(){return !!binder?.pending},
   handVelocity,letGo,get canBuildUp(){return !!tower&&!carrying()},buildUp,stopBuildUp(){tower=null},get canThrowTimber(){return !!throwableBeam()},throwTimber,wheelPower,
-  dated(day){buildDay=day},modifiers,sawKey,sizeEraser,get eraseRadius(){return forge.sizeOf('clear')},get eraseArea(){return clearing()&&target?.area||null},get sawActive(){return sawActive()},get seated(){return !!sitting},seatStep,buildView,selectionView,switchCamera,buildPointer,padRotate,adjust,drawBuild,get placing(){return !!(haul||carrying())&&axeOut()&&eligible()&&!paused&&!panel},get joining(){return axeOut()&&!!(haul||carrying()||marked||focus?.stage===3)},get adjusting(){return !!fine&&!!carrying()&&axeOut()},flush(){dynamics?.flush(true);if(!scope()){rafts?.save();save();saveCuts()}},raftStep,holdAxe,releaseAxe,axeButton,collectPiece,beamKey,timberBlock,timberFloor,timberCeiling,rewardWood,restoreCuts,stumpLog,goods,market,useCraft,get snake(){return snake},stow(){snake=false},get lit(){return torch},toolTorch,get timberMoving(){return !!dynamics?.moving},swish(){sound(326,.19,.06)},reward(n){collectLog(barks[0],n);save()},attach,frame,clear,replay,editSite,travel,key,chop,hide:()=>hud(false),get unlimited(){return !!unlimited()},get building(){return building()},get logs(){return logs},get target(){return tree}}
+  dated(day){buildDay=day},modifiers,sawKey,sizeEraser,get eraseRadius(){return forge.sizeOf('clear')},get eraseArea(){return clearing()&&target?.area||null},get sawActive(){return sawActive()},get seated(){return !!sitting},get seatPose(){return seatPose()},seatStep,buildView,selectionView,switchCamera,buildPointer,padRotate,adjust,drawBuild,get placing(){return !!(haul||carrying())&&axeOut()&&eligible()&&!paused&&!panel},get joining(){return axeOut()&&!!(haul||carrying()||marked||focus?.stage===3)},get adjusting(){return !!fine&&!!carrying()&&axeOut()},flush(){dynamics?.flush(true);if(!scope()){rafts?.save();save();saveCuts()}},raftStep,holdAxe,releaseAxe,axeButton,collectPiece,beamKey,timberBlock,timberFloor,timberCeiling,rewardWood,restoreCuts,stumpLog,goods,market,useCraft,get snake(){return snake},stow(){snake=false},get lit(){return torch},toolTorch,get timberMoving(){return !!dynamics?.moving},swish(){sound(326,.19,.06)},reward(n){collectLog(barks[0],n);save()},attach,frame,clear,replay,editSite,travel,key,chop,hide:()=>hud(false),get unlimited(){return !!unlimited()},get building(){return building()},get logs(){return logs},get target(){return tree}}
 })()

@@ -95,7 +95,7 @@ const buggy=(()=>{
  // A loaded bed follows a particular chassis through boarding, parking
  // and restore. A newly parked truck must not take another truck's cargo.
  function carrier(){
-  const candidates=fleet().filter(q=>q.rover.kind==='buggy')
+  const candidates=fleet().filter(q=>q.rover.kind==='buggy'&&!q.guest)
   if(s.rover?.kind==='buggy')candidates.unshift(s)
   return candidates.find(q=>q.rover.cargoAnchor)||candidates.reduce((best,q)=>{
    const d=surfaceDelta(s,q.lat,q.lon)[2]
@@ -134,6 +134,7 @@ const buggy=(()=>{
  function board(q=nearby()){
   const cars=fleet(),i=cars.indexOf(q)
   if(i<0)return false
+  claim(q)
   cars.splice(i,1)
   const b=q.rover
   b.bedOpen=false
@@ -177,8 +178,9 @@ const buggy=(()=>{
  function coast(dt){
   globalThis.pieces?.tick(dt)
   if(fallen.size)dropPosts(alpine.hydro(),dt)
+  follow()
   for(const q of fleet()){
-   if(!q.coasting)continue
+   if(!q.coasting||q.guest)continue
    q.time=s.time;q.ship=s.ship||q.ship
    drive(q,dt,{})
    if(q.rover.toppled?q.rover.rested:q.rover.contacts&&q.v<.13&&Math.abs(q.rover.vz)<.3){
@@ -191,12 +193,95 @@ const buggy=(()=>{
  function blast(){
   for(const q of s.rover&&!fleet().includes(s)?[s,...fleet()]:fleet()){
    const spec=specs[q.rover.kind]
-   if(!spec||q.rover.sub)continue
+   if(!spec||q.rover.sub||q.guest)continue // Its own player moves it.
    const [x,y]=alpine.local(q),w=globalThis.shockwave.crossed(x,y,q.jump||0)
    if(!w)continue
    shove(q,w.nx,w.ny,Math.min(13*spec.mass,1.3*w.wind*w.wind*w.time),x,y,q.rover.z+1.1,.5)
    q.v=Math.hypot(q.east,q.north) // A driven one at rest would hold its brakes.
   }
+ }
+ // In a room each vehicle has one owner, whose game moves it and shows it to
+ // everyone. Whoever boards or knocks one becomes the owner. The room puts
+ // two claims in order, and the first of them stands.
+ const shareLimit=8,claims=new Map(),contested=1.5
+ const mine=()=>fleet().filter(q=>!q.guest)
+ const inRoom=()=>typeof room!=='undefined'&&!!room&&!globalThis.fieldSession
+ const tag=q=>q.rover.id||=1+Math.floor(Math.random()*4294967295)
+ function claim(q){
+  if(!q.guest)return
+  delete q.guest
+  if(q.rover.wheels&&!q.rover.loads){
+   const m=alpine.hydro()
+   if(!q.rover.ski&&!q.rover.toppled&&!q.rover.grapple)initSprings(q,q.rover,m)
+  }
+  if(!inRoom())return
+  claims.set(tag(q),{by:pilotId,at:liveWorld.now(),waiting:true})
+  liveWorld.post([11,q.rover.id])
+ }
+ if(typeof liveWorld!=='undefined')liveWorld.on(11,(a,event)=>{
+  if(!a){claims.clear();return}
+  const id=a[1],old=claims.get(id)
+  if(old&&!old.waiting&&old.by!==event.author&&event.time-old.at<contested)return
+  claims.set(id,{by:event.author,at:event.time})
+  if(event.mine||event.age>10)return
+  // Someone else has it now. Their game moves it from here on.
+  if(s.rover&&s.rover.id===id){leave();notify(callsign(event.author)+' got there first')}
+  const cars=fleet(),i=cars.findIndex(q=>q.rover.id===id&&!q.guest)
+  if(i>=0)cars[i].guest=event.author
+ })
+ // The vehicles this player leaves standing, as friends will see them.
+ function standing(){
+  if(!inRoom()||!s.walk||(s.body||0)!==(globalThis.groundId||0))return []
+  return mine().filter(q=>!q.rover.sub).map(q=>({q,d:surfaceDelta(s,q.lat,q.lon)[2]})).sort((a,b)=>a.d-b.d).slice(0,shareLimit).map(({q})=>{
+   const row=new Float32Array(27),b=q.rover
+   pose(row,q);row.set([0,0,0,-1],1)
+   const [x,y]=alpine.local(q),list=Array.from(row,v=>Math.round(v*1000)/1000)
+   list[1]=Math.round(x*1000)/1000;list[2]=Math.round(y*1000)/1000;list[3]=Math.round(b.z*1000)/1000
+   list[9]%=6.28
+   return [tag(q),+!!b.toppled|(b.grapple?2:0)|(b.bedOpen?4:0),list]
+  })
+ }
+ // Friends' standing vehicles join the fleet, so they can be walked around,
+ // boarded and bumped like any other. Snapshots only move them.
+ function follow(){
+  const cars=fleet()
+  if(!inRoom()){
+   if(cars===temporary)for(let i=cars.length-1;i>=0;i--)if(cars[i].guest)cars.splice(i,1)
+   return
+  }
+  const seen=new Set(),now=performance.now(),own=new Set(cars.filter(q=>!q.guest).map(q=>q.rover.id))
+  if(s.rover?.id)own.add(s.rover.id)
+  if((s.body||0)===(globalThis.groundId||0))for(const [peer,p] of peers){
+   if(p.a[0]!==(s.body||0)||!p.a[23])continue
+   const t=Math.min(1,(now-p.at)/300)
+   for(const [id,flags,to] of p.a[23]){
+    const held=claims.get(id)
+    if(own.has(id)||seen.has(id)||held&&held.by!==peer&&liveWorld.now()-held.at<20)continue
+    seen.add(id)
+    let q=cars.find(q=>q.guest&&q.rover.id===id)
+    if(!q){
+     const kind=['buggy','roadster','tractor','front','ski','leveler'][to[22]]||'buggy',leveler=kind==='leveler'
+     q={guest:peer,walk:true,body:s.body||0,lat:0,lon:0,h:0,tilt:0,yaw:0,feet:to[3],east:0,north:0,jump:0,v:0,ship:s.ship||{lat:0,lon:0},coasting:false,
+      rover:{id,kind,roadster:kind==='roadster',ski:kind==='ski',front:kind==='front',leveler,tractor:leveler||kind==='tractor'||kind==='front',
+       h:new Float64Array(4).fill(to[3]),wheels:new Float32Array(4),armLift:1,plow:false,jetX:0,jetY:0,armed:true,
+       vz:0,yawRate:0,spinRoll:0,spinPitch:0,pitchRate:0,rollRate:0,contacts:4,lastFloor:to[3],load:0}}
+     cars.push(q)
+    }
+    q.guest=peer
+    const b=q.rover,from=(p.from[23]||[]).find(c=>c[0]===id)?.[2]||to
+    const near=Math.hypot(from[1]-to[1],from[2]-to[2])<40,at=i=>near?from[i]+(to[i]-from[i])*t:to[i]
+    const turn=i=>near?from[i]+steerAngle(to[i]-from[i])*t:to[i]
+    q.lat=HOME_LAT+at(2)/R;q.lon=HOME_LON+at(1)/(R*Math.cos(HOME_LAT))
+    b.z=q.feet=at(3);b.heading=q.yaw=turn(5);b.pitch=at(6);b.roll=at(7);b.steer=at(8);b.spin=turn(9)
+    for(let i=0;i<4;i++)b.wheels[i]=to[10+i]
+    b.toppled=!!(flags&1);b.grapple=!!(flags&2);b.bedOpen=!!(flags&4)
+    if(!b.grapple&&!b.ski)b.arms=Float64Array.from(to.slice(18,22))
+    if(b.tractor)b.armLift=to[23]
+    if(b.roadster){b.jetX=to[23];b.jetY=to[24]}
+    b.rollAngle=turn(25);b.pitchAngle=turn(26)
+   }
+  }
+  for(let i=cars.length-1;i>=0;i--)if(cars[i].guest&&!seen.has(cars[i].rover.id))cars.splice(i,1)
  }
  function displayFleet(m,x,y){
   if(!m.parkedRigs)return
@@ -271,7 +356,7 @@ const buggy=(()=>{
   }
   const waiting=nearby()
   if(waiting&&(!kind||waiting.rover.kind===kind))return board(waiting)
-  if(fleet().length>=64)return notify('Pack a parked vehicle first')
+  if(fleet()===parked?parked.length>=64:mine().length>=shareLimit)return notify('Pack a parked vehicle first')
   const ski=kind==='ski',front=kind==='front',leveler=kind==='leveler',tractor=front||leveler||kind==='tractor'
   if(!m||!q.walk||(q.body||0)!==(globalThis.groundId||0)||q.riding||q.trip||q.wings||q.swim&&!ski||q.jump>.2||q.climb||q.exitHop||
      fieldcraft.joining||fieldcraft.seated||fieldcraft.placing||globalThis.godMode?.active)
@@ -548,6 +633,7 @@ const buggy=(()=>{
  function shove(q,nx,ny,j,x,y,z,grip=.6){
   const b=q.rover,spec=specs[b.kind]
   if(!spec||j/spec.mass<.02)return
+  claim(q)
   const [u,v]=alpine.local(q),rx=x-u,ry=y-v,dv=j/spec.mass
   q.east+=nx*dv;q.north+=ny*dv
   if(q!==s||b.toppled)q.v=Math.hypot(q.east,q.north)
@@ -1576,7 +1662,7 @@ const buggy=(()=>{
   q.feet=line;q.jump=contact?0:Math.max(0,b.z-support);q.jv=0
   b.pitch=damp(b.pitch,contact?grade+.08*plane:limit(b.vz/Math.max(9,q.v),-.55,.48),6,dt)
   b.roll=damp(b.roll,-.22*b.yawRate*plane,5,dt)
-  b.spin+=q.v*dt
+  b.spin=(b.spin+q.v*dt)%(2*Math.PI)
   q.yaw+=(input.look||0)*dt*2.6
   if(!input.look)q.yaw+=steerAngle(b.heading-q.yaw)*(1-Math.exp(-dt*6))
   q.tilt=limit(q.tilt+(input.vertical||0)*dt*1.4,-.45,1.12)
@@ -1747,5 +1833,5 @@ const buggy=(()=>{
   pilot[25]=b.roadster||b.toppled?b.rollAngle:0
   pilot[26]=b.roadster?b.pitchAngle:0
  }
- return {aimed,pierce,movers,limits,trunkHold,specs,bodies,seats,sight,obstruct,block,posts,hull:hullOf,toggle,drive,nearby,board,coast,blast,displayFleet,snapshot,validate,restore,label,pose,setGrapple,plow,guide,levelCard,levelPad,levelKey,matchGround,nudgeHeight}
+ return {standing,aimed,pierce,movers,limits,trunkHold,specs,bodies,seats,sight,obstruct,block,posts,hull:hullOf,toggle,drive,nearby,board,coast,blast,displayFleet,snapshot,validate,restore,label,pose,setGrapple,plow,guide,levelCard,levelPad,levelKey,matchGround,nudgeHeight}
 })()

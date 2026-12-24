@@ -46,7 +46,7 @@ globalThis.softPuffs=(()=>{
    vec4 ink(){vec4 c=texture(art,at)*kind.z;return vec4(c.rgb,c.a*(1.-.15*kind.w));}`
   let set
   const make=()=>set??={
-   range:program(full,`uniform sampler2D depth;uniform vec2 ratio;out vec4 colour;
+   range:program(full,`uniform highp sampler2D depth;uniform vec2 ratio;out vec4 colour;
     void main(){
      vec2 cell=floor(gl_FragCoord.xy);float a=1.,b=0.;
      for(int i=0;i<16;i++){
@@ -55,7 +55,7 @@ globalThis.softPuffs=(()=>{
      }
      colour=vec4(pack(a),pack(b));
     }`,['depth','ratio']),
-   puff:program(sprite(false),ink+`uniform sampler2D range;
+   puff:program(sprite(false),ink+`uniform highp sampler2D range;
     layout(location=0) out vec4 front;layout(location=1) out vec4 back;
     void main(){
      vec4 r=texelFetch(range,ivec2(gl_FragCoord.xy),0);
@@ -63,7 +63,7 @@ globalThis.softPuffs=(()=>{
      if(open.y<=0.)discard;
      vec4 c=ink();front=c*open.x;back=c*open.y;
     }`,['lens','art','range']),
-   lay:program(full,`uniform sampler2D depth,range;uniform highp sampler2DArray pair;uniform vec2 ratio;out vec4 colour;
+   lay:program(full,`uniform highp sampler2D depth,range;uniform highp sampler2DArray pair;uniform vec2 ratio;out vec4 colour;
     void main(){
      ivec2 most=textureSize(range,0)-1;
      float l=place(texelFetch(depth,ivec2(gl_FragCoord.xy),0).r),sum=0.;

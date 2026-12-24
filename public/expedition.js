@@ -84,7 +84,7 @@ function crouch(){
  return true
 }
 let jumpActor,lastJump=-Infinity
-function leap(){
+function leap(t=performance.now()){
  if(s.skydive){
   if(deployChute(s))notify('Parachute opening')
   return
@@ -95,7 +95,6 @@ function leap(){
  if(s.climb&&!panel&&!paused){giants.interact("Space");return}
  if(!s.walk||s.climb||panel||paused)return
  s.ducking=false
- const t=performance.now()
  if(solid(s.body)&&jumpActor===s&&t-lastJump<350){lastJump=-Infinity;wings();return}
  jumpActor=s;lastJump=t
  if(s.riding?.animal?.type===139&&!s.wings&&!s.swim)return wings()
@@ -737,7 +736,7 @@ if($('diveSwitches')){
  $('diveLight').onclick=()=>submarine.flood()
  $('diveLamps').onclick=()=>submarine.lamps()
 }
-$('jump').onpointerdown=e=>{if(!s.rover?.sub)leap();keys.upWing=true;e.currentTarget.setPointerCapture(e.pointerId)}
+$('jump').onpointerdown=e=>{if(!s.rover?.sub)leap(e.timeStamp);keys.upWing=true;e.currentTarget.setPointerCapture(e.pointerId)}
 $('jump').onlostpointercapture=()=>keys.upWing=false
 $('wingDown').onpointerdown=e=>{if(!s.wings&&!s.swim&&!s.riding&&!s.rover)crouch();keys.downWing=true;e.currentTarget.setPointerCapture(e.pointerId)}
 $('wingDown').onlostpointercapture=()=>keys.downWing=false
@@ -749,7 +748,12 @@ $('stick').onpointermove=e=>{
  if(!s.walk&&!s.trip)flightKey('KeyW')
  let box=e.currentTarget.getBoundingClientRect(),x=e.clientX-box.x-box.width/2,y=e.clientY-box.y-box.height/2
  let d=Math.max(32,Math.hypot(x,y));joyX=x/d;joyY=y/d
+ // Without a sprint button, pushing well past the ring runs.
+ if(globalThis.phoneScreen?.on&&s.walk){
+  keys.dash=d>(keys.dash?58:68)
+  e.currentTarget.classList.toggle('fast',keys.dash)
+ }
  e.currentTarget.firstElementChild.style.transform='translate('+joyX*25+'px,'+joyY*25+'px)'
 }
-$('stick').onlostpointercapture=e=>{joyX=joyY=0;e.currentTarget.firstElementChild.style.transform=''}
+$('stick').onlostpointercapture=e=>{joyX=joyY=0;if(globalThis.phoneScreen?.on)keys.dash=false;e.currentTarget.classList.remove('fast');e.currentTarget.firstElementChild.style.transform=''}
 Object.assign(handlers,{KeyE:surfaceMode,KeyN:()=>togglePanel('atlas'),KeyO:()=>togglePanel('party'),KeyQ:()=>togglePanel('guideBook')})

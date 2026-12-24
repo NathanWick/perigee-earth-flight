@@ -330,7 +330,7 @@ globalThis.lessons=(()=>{
  stop.onclick=quit
  // Say once, on a device that has never seen them, that lessons exist.
  function greet(){
-  if(saved.met||active)return
+  if(saved.met||active||globalThis.phoneScreen?.on)return
   if(!started||paused||panel||!s.walk||(s.body||0)!==(globalThis.groundId||0)||document.hidden||document.body.classList.contains('questFilm'))return setTimeout(greet,3000)
   saved.met=true;keep()
   say('hint','New here?','Learn to walk, fly and build a house: {LB + RB|Tab|Menu › On foot} › Lessons',16000)
