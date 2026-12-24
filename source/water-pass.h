@@ -36,9 +36,11 @@ int visit(int level,int cell){
  const float step=.5f*(1<<level);
  const auto p=ringCentre(level);
  const int ox=evenCell(p.x,step)+i,oy=evenCell(p.y,step)+j;
+ // Go two cells further in than the drawn edge. The finer ring reads these
+ // samples too, and a change it met first would go unseen here.
  if(level>firstRing){
   const auto q=ringCentre(level-1);
-  if(mx(ab(ox-evenCell(q.x,step/2)/2),ab(oy-evenCell(q.y,step/2)/2))<N/2-2)return 0;
+  if(mx(ab(ox-evenCell(q.x,step/2)/2),ab(oy-evenCell(q.y,step/2)/2))<N/2-4)return 0;
  }
  int work=1;
  auto &v=sampleAt(level,ox,oy);

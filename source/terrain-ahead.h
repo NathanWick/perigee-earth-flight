@@ -197,9 +197,8 @@ struct Course {
   float a=mx(1,h+rise*t);
   return ab(rise)<.2f?a:a+(rise>0?.8f:-.8f)*terrainBands::heightSlack(a);
  }
- bool meets(const Border &b,float t,int id)const{
-  return terrainBands::within(after(t),b,id)&&ab(mx(1,h+rise*t)-b.altitude)<=terrainBands::heightSlack(b.altitude);
- }
+ bool level(const Border &b,float t)const{return ab(mx(1,h+rise*t)-b.altitude)<=terrainBands::heightSlack(b.altitude);}
+ bool meets(const Border &b,float t,int id)const{return terrainBands::within(after(t),b,id)&&level(b,t);}
 };
 // Speeds in metres a second. Returns zero when nothing is left to prepare,
 // otherwise how many calls a second the work needs to be there in time.
@@ -216,7 +215,6 @@ API(warmBands) int drawAhead(float east,float north,float rise){
  // The horizon has to be there before the near rings that will join it.
  const bool held=holds(kept[1]);
  const float tb=held&&kept[1].radial?go.until(kept[1],kept1-mn(2.5f*near,.6f*kept1)):0;
- if(b.any()&&!go.meets(b.key,mn(tb,9),1))drop(1);
  auto work=[&](int id,float t)->int{
   slice(id);
   // Both sets share the time. The later one needs what is left of both.
@@ -233,16 +231,21 @@ API(warmBands) int drawAhead(float east,float north,float rise){
   }
   return work(1,t);
  };
- if(firstRing>=4||caveView::strength>0){drop(0);return horizon(tb);}
+ if(firstRing>=4||caveView::strength>0){
+  drop(0);
+  if(b.any()&&!go.meets(b.key,mn(refresh(tb),9),1))drop(1);
+  return horizon(tb);
+ }
  const float ta=kept[0].radial&&holds(kept[0])&&kept[0].horizon==kept[1].horizon?refresh(go.until(kept[0],kept0)):0;
- if(a.any()&&(!go.meets(a.key,mn(ta,9),0)||!joined()))drop(0);
+ if(b.any()&&!go.meets(b.key,mn(refresh(tb),9),1)&&!go.meets(b.key,mn(ta,9),1))drop(1);
+ if(a.any()&&(!go.meets(a.key,mn(ta,9),0)||!(a.key.horizon==kept[1].horizon?held:b.ready&&a.key.horizon==b.key.horizon)))drop(0);
  if(b.busy&&tb<ta)return horizon(tb);
  if(!a.any()&&ta<=5){
   const auto p=go.lead(ta,near);
   const float z=go.altitude(ta);
-  if(held&&(kept[1].radial||!b.ready)&&within(p,kept[1],1))start(0,p,z,kept[1].eye,kept[1].horizon);
+  if(held&&(kept[1].radial||!b.ready)&&within(p,kept[1],1)&&(go.level(kept[1],ta)||!b.ready))start(0,p,z,kept[1].eye,kept[1].horizon);
   else if(b.ready&&within(p,b.key,1))start(0,p,z,b.key.eye,b.key.horizon);
-  else if(!b.ready)return horizon(mn(ta,tb));
+  else{if(b.ready)drop(1);return horizon(mn(ta,tb));}
  }
  if(a.busy)return work(0,ta);
  return horizon(tb);

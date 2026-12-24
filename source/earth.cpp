@@ -1615,6 +1615,22 @@ float after(float t,float speed){
 }
 }
 #include "terrain-ahead.h"
+// How far a refresh of the ground lets the camera travel in flight.
+float landReach(){return 1.55f*(flightStream?mn(76,mx(1,h*.112f)):1);}
+// The finest ring that is worth drawing.
+int finestRing(){
+ int level=0;
+ const float resolution=detailScale*regions::lens(X,Y);
+ while(level<5&&h>=resolution*float(170<<level))level++;
+ // From high up a fast camera leaves the smallest rings behind before they are
+ // renewed. They would be surveyed in full each time and hardly be seen.
+ static int passed;
+ if(!flightStream)return passed=0,level;
+ const float travel=mn(landReach(),.85f*ab(params[129]));
+ auto left=[&](float far){int l=0;while(l<2&&.375f*N*(1<<l)<far)l++;return l;};
+ passed=mn(mx(passed,left(.8f*travel)),left(travel));
+ return mx(level,passed);
+}
 void terrain(bool streaming=false){
  ++bankMesh::frame;
  landing::anchor();
@@ -1627,9 +1643,7 @@ void terrain(bool streaming=false){
  const float morph=ringMorph();
  // Retire subpixel rings as the camera climbs. Morph the last fine
  // vertices onto their parent before letting the parent fill the centre.
- firstRing=0;
- float resolution=detailScale*regions::lens(X,Y);
- while(firstRing<5&&h>=resolution*float(170<<firstRing))firstRing++;
+ firstRing=finestRing();
  caveView::begin();
  // A whole-metre local origin also keeps the hole comparisons exact
  // at fractional camera positions near the village.

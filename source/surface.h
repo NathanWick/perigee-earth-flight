@@ -122,7 +122,7 @@ void draw(){
  float stride=flightStream?mn(76,mx(1,h*.112f)):1;
  // A radial canopy needs no refresh when pitching up or down. Anchor
  // the batch to the eye and rebuild on travel, lighting or edits.
- const float distance[Size]={32*stride,1.55f*stride,insideRock?3.f:split?1.9f:mn(12,1.68f*stride),
+ const float distance[Size]={32*stride,landReach(),insideRock?3.f:split?1.9f:mn(12,1.68f*stride),
                              mn(12,2.25f*stride),mn(72,8.f+.105f*mx(0,h)),1.12f};
  const float angle[Size]={.15f,.129f,insideRock?.23f:split?.12f:.095f,.14f,.11f,.112f};
  // Above the last fine water ring there is no time-driven pigment.
@@ -144,10 +144,7 @@ void draw(){
   if(!dome&&i!=Trees)cost=mx(cost,(T-b.time)/(far?timberPart::life:age[i]));
   if(flightStream&&i==Land&&b.valid){
    // A change in ring count must update the fine centre at once.
-   int level=0;
-   float resolution=detailScale*regions::lens(X,Y);
-   while(level<5&&h>=resolution*float(170<<level))level++;
-   if(level!=firstRing)cost=2;
+   if(finestRing()!=firstRing)cost=2;
   }
   if(!b.valid||T<b.time||params[144]!=b.quality||seasonKey(i)!=b.season||
       (i!=Sky&&b.stamp!=revision&&(i==Land||i==Grass||!bedCache::onlyTilled(b.stamp)))||(i==Trees&&action)||
@@ -188,7 +185,7 @@ void draw(){
    if(terrainAhead::due())load[i]=mx(load[i],1);
    // In flight the ground ahead is made ready for the full interval.
    // The view keeps its guard band while the last rows are finished.
-   else if(flightStream&&load[i]<(terrainAhead::waiting()?1.6f:1.f))load[i]=mn(load[i],.6f);
+   else if(flightStream&&load[i]<(terrainAhead::waiting()?firstRing>=2?3.f:2.f:1.f))load[i]=mn(load[i],.6f);
   }
   float cost=load[i];
   if(cost>=1)urgent=true;

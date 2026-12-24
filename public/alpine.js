@@ -1996,8 +1996,9 @@ const alpine=(()=>{
     w,h,target:overhead.active?page.live.fb:null,level:earthBoot.state.level})})
    gl.useProgram(program);gl.bindVertexArray(vao)
   }
-  // Survey the ground ahead of the camera after a light frame, so the next
-  // terrain refresh finds its samples ready. A busy frame gets no extra work.
+  // Prepare the ground ahead of the camera between frames, so that the next
+  // terrain refresh finds it ready. This is the one place that spends a
+  // frame's spare time on work for later ones.
   const travel={x:0,y:0,h:0,t:0,east:0,north:0,rise:0,pace:0}
   function surveyAhead(x,y,h,began){
    const now=performance.now(),dt=(now-travel.t)/1000
@@ -2010,16 +2011,23 @@ const alpine=(()=>{
    // A slower computer needs this most. Judge a busy frame by its own pace.
    const cost=now-began,busy=cost>Math.max(7,1.4*travel.pace)
    travel.pace+=(Math.min(cost,40)-travel.pace)*.1
-   if(busy)return
-   // Moving water surveys its own samples from the same allowance. It is
-   // 2 ms at 60 frames a second and an eighth of a longer frame, so that a
-   // slow computer also finishes before the camera arrives.
-   const spare=Math.min(10,Math.max(2,125*dt))-waterTime,ahead=[travel.east,travel.north,travel.rise]
-   const near=until=>{while(performance.now()<until)if(!(m.warmTerrain(48,...ahead)>0))return true}
+   // It is 2 ms at 60 frames a second and an eighth of a longer frame, so that
+   // a slow computer also finishes before the camera arrives. Moving water
+   // surveys its own samples from the same allowance. A busy frame has none.
+   const spare=busy?0:Math.min(10,Math.max(2,125*dt))-waterTime,ahead=[travel.east,travel.north,travel.rise]
+   // The engine knows when it needs the work. If that is not enough, a fast
+   // flight takes up to a third of the frame, as long as the frame has it.
+   // Rows that are late cost far more than that, all in one frame.
+   const room=Math.min(12,350*dt,750*dt-cost)
+   let calls=0
+   const near=(until,rate,limit)=>{
+    for(let t=performance.now();t<until||48*calls<rate()&&t<limit;t=performance.now()){calls++;if(!(m.warmTerrain(48,...ahead)>0))return true}
+   }
    // Keep a share for the far rings. The near ground can always use more.
-   const done=near(now+.55*spare)
-   while(performance.now()<now+spare&&m.warmBands?.(...ahead));
-   if(!done)near(now+spare)
+   const done=near(now+.55*spare,()=>m.warmRate?.()*1.25*dt,now+.6*room)
+   let rate=0,rows=0
+   for(let t=performance.now();t<now+spare||rows<1.25*rate*dt&&t<now+room;t=performance.now()){rows++;if(!(rate=m.warmBands?.(...ahead)))break}
+   if(!done)near(now+spare,()=>0,0)
   }
   return (w,h,p,x,y,layer,soil)=>{
    const began=performance.now()
