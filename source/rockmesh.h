@@ -423,12 +423,29 @@ bool gathered(int x,int y){
  return ab(x)<rim&&ab(y)<rim||approach&&ab(x-portalX)<radius&&ab(y-portalY)<radius;
 }
 // Cells that the coarser rock further off leaves to this one. They overlap by
-// three metres, and the seam lies where neither shows an edge. A bore out there
-// may fill only a part of a coarse cell. The rest of the cell is still needed.
-bool holds(int x,int y){
+// three metres, and the seam lies where neither shows an edge. A dug passage is
+// followed here to its very end, so that the face the laser meets is the face
+// on the screen. The coarser rock keeps out of it at its own height, but not out
+// of a natural passage that it only breaks into.
+bool holds(int x,int y,float z){
  const int rim=(deep?54:radius)-3;
- return ab(x)<rim&&ab(y)<rim||approach&&ab(x-portalX)<radius-3&&ab(y-portalY)<radius-3||
-  !localCell(x,y)&&tile(x,y).first&&tile(x+1,y).first&&tile(x,y+1).first&&tile(x+1,y+1).first;
+ if(ab(x)<rim&&ab(y)<rim||approach&&ab(x-portalX)<radius-3&&ab(y-portalY)<radius-3)return true;
+ if(!active||ab(x)>extent+2||ab(y)>extent+2)return false;
+ bool dug=false,open=false;
+ for(int k=0;k<4;k++){
+  const int i=x+(k&1),j=y+(k>>1);
+  const auto &t=tile(i,j);
+  if(!t.first){open=true;continue;}
+  if(!dug&&find(ox+i,oy+j))for(int a=t.first;a;a=runs[a].next)dug|=runs[a].lo<z+2&&runs[a].hi>z-2;
+ }
+ if(!dug||!open)return dug;
+ for(int k=0;k<4;k++){
+  const int i=x+(k&1),j=y+(k>>1);
+  if(tile(i,j).first)continue;
+  const auto &c=load(ox+i,oy+j);
+  for(int n=0;n<c.n;n++)if((c.air[n].hi!=sky||c.breach)&&c.air[n].lo<z+2&&c.air[n].hi>z-2)return false;
+ }
+ return true;
 }
 void connect(int x,int y){
  auto &t=tile(x,y);

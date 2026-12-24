@@ -155,12 +155,17 @@ void ore(float x,float y,float z,U id,float dx=0,float dy=0,float full=39,float 
  int n=ores(id),left=0;
  for(int k=0;k<n;k++)left+=!(gone>>k&1);
  float bulk=lodeScale(id);
- float *part=parts+total*maxOres*4;
- for(int k=0;k<maxOres*4;k++)part[k]=0;
- lodeSize[total]=bulk;
- tips[total]=left;seats[total]=n;
- list[total++]={a,b,kind,z};
  float d=root(sq(x-X)+sq(y-Y));
+ // Tools look through the list. Further off an ore is only a picture.
+ static float unlisted[maxOres*4];
+ const bool within=d<60;
+ float *part=within?parts+total*maxOres*4:unlisted;
+ for(int k=0;k<maxOres*4;k++)part[k]=0;
+ if(within){
+  lodeSize[total]=bulk;
+  tips[total]=left;seats[total]=n;
+  list[total++]={a,b,kind,z};
+ }
  bool shown=visible({a+.5f,b+.5f,z},1.65f*bulk);
  if(!shown&&d>12)return;
  LocalRig rig;

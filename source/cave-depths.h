@@ -336,7 +336,8 @@ void tick(){
  // On arrival there is nothing to show meanwhile.
  work(inside&&!m.valid?1<<30:gpu?2500:6000);
 }
-// Everything the fine rock leaves out. `taken` says which cells it holds.
+// Everything the fine rock leaves out. `taken` says which cells it holds
+// at a height.
 template<class F> void draw(F taken,bool bored){
  const auto &m=now();
  if(!m.valid)return;
@@ -347,7 +348,8 @@ template<class F> void draw(F taken,bool bored){
   V d={base.x+v.p.x,base.y+v.p.y,v.p.z};
   eyes[a]=gridCam(d,d.z);
   const int x=v.i*cell-ox,y=v.j*cell-oy;
-  seam[a]=taken(x,y)||taken(x-cell,y)||taken(x,y-cell)||taken(x-cell,y-cell);
+  const float z=v.p.z;
+  seam[a]=taken(x,y,z)||taken(x-cell,y,z)||taken(x,y-cell,z)||taken(x-cell,y-cell,z);
   tint[a]=(pack(mix(unpack(v.ink),rgb(caveDark),dark(root(dot(eyes[a],eyes[a])))))&0xffffff)|(v.ink&0xff000000);
  }
  const auto put=flowstone::shell;
@@ -355,7 +357,7 @@ template<class F> void draw(F taken,bool bored){
  const U day=(pack(haze)&0xffffff)|0x40000000;
  for(int j=0;j<m.faces&&count<vertexLimit-60000;j++){
   const auto &f=m.face[j];
-  if(taken(f.x+m.x-ox,f.y+m.y-oy))continue;
+  if(taken(f.x+m.x-ox,f.y+m.y-oy,.5f*(m.node[f.a].p.z+m.node[f.c].p.z)))continue;
   // Rock is seen from the air alone. Turned well away, it hides behind
   // itself until long after the next refresh. A bore that leads out of the
   // fine rock may look at the back of it, which then closes the view.
@@ -376,7 +378,7 @@ template<class F> void draw(F taken,bool bored){
  }
  for(int j=0;j<m.ponds&&count<vertexLimit-60000;j++){
   const auto &q=m.pond[j];
-  if(taken(q.x+m.x-ox,q.y+m.y-oy))continue;
+  if(taken(q.x+m.x-ox,q.y+m.y-oy,q.z[0]))continue;
   V p[4];U c[4];
   for(int k=0;k<4;k++){
    V o=base+V{float(q.x+(k==1||k==2)*cell),float(q.y+(k>1)*cell),0};
