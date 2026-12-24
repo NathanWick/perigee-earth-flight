@@ -15,7 +15,7 @@ import numpy as np
 SR = 24000
 rng = np.random.default_rng(327)
 OUT = Path(__file__).resolve().parent.parent / 'public' / 'audio'
-VERSION = 334
+VERSION = 332
 
 
 def n(seconds): return int(seconds * SR)
