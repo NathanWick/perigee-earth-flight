@@ -11,6 +11,7 @@ const characters=(()=>{
   walk:1.12,run:3.35,
   roam:2.9,      // how far from home a stroll goes
   brave:null,    // 0 to 1, or null for a value of their own
+  charisma:1,    // how animals take to them: 1 at ease, 0 keeps them away
   chatty:.6,     // 0 never waves, 1 greets from farther off and more often
   nerve:1,       // runs from a blow below this share of health
   weather:true,  // takes breaks in cold and heat

@@ -165,7 +165,7 @@ const spawnLife=(()=>{
    if(Math.hypot(r.x-x,r.y-y)>range)continue
    if(r.down||mounted.has(id))continue
    const wing=r.type===10||r.type===11||r.type>=21&&r.type<=23||r.type>=79&&r.type<=86||r.type>=126&&r.type<=131
-   if(!survey&&wing&&!r.fright&&s.walk&&s.jump<1.5&&s.v>1&&age>1&&Math.hypot(r.x-x,r.y-y)<4.6&&Math.abs((s.feet??r.z)-r.z)<2.7){
+   if(!survey&&wing&&!r.fright&&s.walk&&s.jump<1.5&&s.v>1&&age>1&&Math.hypot(r.x-x,r.y-y)<4.6*(1-.75*(globalThis.wildRules?.trust(r.type)??0))&&Math.abs((s.feet??r.z)-r.z)<2.7){
     const dir=Math.atan2(r.y-y,r.x-x)
     for(const other of animals.values()){
      if(!other.fright&&other.type===r.type&&Math.hypot(r.x-other.x,r.y-other.y)<8)

@@ -223,7 +223,7 @@ API(clockBase) void clockBase(double start){
  bonds::clockStart=start;bonds::shift(by);social::shift(by);last+=by;
  float Agent::*moments[]={&Agent::stamp,&Agent::next,&Agent::until,&Agent::safe,&Agent::winded,&Agent::avoid,&Agent::detourUntil,
   &Agent::panic,&Agent::shock,&Agent::avoidUntil,&Agent::chargeUntil,&Agent::search,&Agent::shoreCheck,&Agent::retryAfter,
-  &Agent::progressAt,&Agent::attendUntil,&Agent::lived,&Agent::scentAt,&Agent::drinkAt,&Agent::eatAt,&Agent::glanceAt,&Agent::overUntil,&Agent::denUntil,&Agent::rousedUntil,&Agent::puddleUntil};
+  &Agent::progressAt,&Agent::attendUntil,&Agent::lived,&Agent::scentAt,&Agent::drinkAt,&Agent::eatAt,&Agent::glanceAt,&Agent::overUntil,&Agent::denUntil,&Agent::rousedUntil,&Agent::wrongedUntil,&Agent::puddleUntil};
  for(auto &o:cache)if(o.id){
   for(auto field:moments)o.*field+=by;
   // Zero means never.

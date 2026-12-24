@@ -61,7 +61,7 @@ const gameList=(()=>{
   ]
  }
  return [
-  {id:'hunt',name:'Timed hunt',note:'Find a big buck before time runs out',icon:'hunt',equip:4,
+  {id:'hunt',name:'Timed hunt',note:'Find a big buck before time runs out',icon:'hunt',equip:4,charisma:0,
    intro:'Big bucks score by antler points and weight. Females and young cost points',
    vars:{score:0,bucks:0,mistakes:0,best:0,minutes:5,trophy:0,found:0},
    modes:[
@@ -79,7 +79,7 @@ const gameList=(()=>{
     ...hunted
    ]},
   // One place with one set of rules. Only the goal differs.
-  {id:'camps',name:'Rival camps',note:'Hunt, or feed your camp before the rival does',icon:'camp',equip:4,solo:true,scene:meadow,
+  {id:'camps',name:'Rival camps',note:'Hunt, or feed your camp before the rival does',icon:'camp',equip:4,charisma:0,solo:true,scene:meadow,
    wild:{'Red deer':{count:8}},
    intro:'A rival drone collects the food that animals leave. You can carry 3',
    vars:{score:0,bucks:0,mistakes:0,best:0,trophy:0,found:0,rival:0,stored:0,need:6,minutes:10},minutes:'$minutes',

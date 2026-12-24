@@ -33,6 +33,7 @@ struct Agent{
  float want[11];bool planned; // How much each mission matters right now.
  float courtUntil; // Beside a female, or facing another male for her.
  U carrion; // The body it is eating from.
+ float wrongedUntil; // Saw a person do harm, or heard a shot. Trusts nobody until then.
  float rousedUntil,puddleUntil;double foeX,foeY;int cause; // Stands up to whoever harmed one of its own.
 };
 bool smellsFood[sizeof(lives::all)/sizeof(*lives::all)];
@@ -146,6 +147,7 @@ bool openLine(double x,double y,double u,double v,float d){
  return true;
 }
 float fury(const Agent &o,int t); // How ready it is to fight, 0 to 1.
+float ease(const Agent &o,int t,float charisma=motives::charm); // How far it trusts a person, 0 to 1.
 #include "wild-social.h"
 struct Sense{
  float threat=0;double tx=0,ty=0;
@@ -208,6 +210,16 @@ float fury(const Agent &o,int t){
  return sat(own+need*all[t].fierce+(o.rousedUntil>T?.35f:0));
 }
 API(wildFury) float wildFury(U key){auto &o=find(key);return key&&o.id==key&&o.type>=0&&o.type<N?fury(o,o.type):0;}
+// How much at ease it is with a person, 0 to 1: that person's charisma times
+// how far its kind trusts people, a little different for each. At 1 a person is
+// just another animal. A meat eater in real need of a meal is nobody's friend,
+// nor is one that saw a person do harm, or one that a game sets on people.
+float ease(const Agent &o,int t,float charisma){
+ if(T<o.wrongedUntil||motives::aggression(t)>1.5f)return 0;
+ if(all[t].fierce>=.35f&&all[t].food!=graze&&all[t].food!=browse&&felt(o)>.6f)return 0;
+ return sat(charisma*all[t].trust*(.85f+.3f*rand1(o.id+2741)));
+}
+API(wildEase) float wildEase(U key){auto &o=find(key);return key&&o.id==key&&o.type>=0&&o.type<N?ease(o,o.type):0;}
 float playful(const Agent &o,int t){return sat(leaning(o,all[t].play,1201)*(o.young?2.2f:1));}
 float watchful(const Agent &o,int t){return leaning(o,all[t].watch,1409);}
 float nature[4];
@@ -368,8 +380,12 @@ API(rouse) int rouse(U key,double x,double y,int killed){
   const auto &p=idx.row[i];
   if(p.t!=t||bonds::unavailable(p.id))continue;
   auto &o=find(p.id);
-  if(o.id!=p.id||T-o.stamp>1||o.young)continue;
+  if(o.id!=p.id||T-o.stamp>1)continue;
   const bool self=p.id==key,parent=family==p.id;
+  // Fight or not, whoever was struck or stood by keeps clear of people for
+  // some minutes.
+  if(self||(p.group==victim->group||parent)&&dist(p.x-x,p.y-y)<28)o.wrongedUntil=T+150+120*rand1(o.id+79);
+  if(o.young)continue;
   if(self?killed||!social::boldSpecies(t)||p.k<.75f||motives::aggression(t)<=0:p.group!=victim->group&&!parent)continue;
   // It has to see what happened, and who did it.
   const float toFoe=dist(p.x-x,p.y-y);
@@ -397,7 +413,7 @@ API(gunAlarm) int gunAlarm(U key,double x,double y,int type,float k){
  float r=18+factor*(20+28*timid);
  o.gx=o.x+r*o.dx;o.gy=o.y+r*o.dy;
  o.until=o.panic=T+3+factor*(3+4*timid);
- o.avoidUntil=o.panic+factor*(28+52*timid);o.safe=o.avoidUntil;
+ o.avoidUntil=o.panic+factor*(28+52*timid);o.safe=o.wrongedUntil=o.avoidUntil;
  return 1;
 }
 // Family groups regroup earlier than loose herds. Fast-moving pods,
@@ -562,32 +578,42 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
  bool waiting=o.until>T;
  // Sense a real approaching player, independent of third-person camera motion.
  if(air&&encounter::walking&&o.loft<2.4f&&
-    dist(encounter::px-o.x,encounter::py-o.y)<4.3f&&
+    dist(encounter::px-o.x,encounter::py-o.y)<4.3f*(1-.75f*ease(o,t))&&
     ab(encounter::pz-terrainZ(o.x,o.y))<2.7f){
   s.tx=encounter::px;s.ty=encounter::py;s.threat=1;
  }
  // A closing footstep can interrupt a graze or a pause. Use the real
  // walker, individual temperament and approach speed. A slow approach
  // or a matching food offer still lets the player get close.
- if(!air&&!water&&close&&encounter::footstep&&!smellsFood[t]&&
+ // Whoever it is at ease with is one more animal: it only makes room.
+ const float liked=ease(o,t);
+ if(!air&&!water&&close&&encounter::footstep&&!smellsFood[t]&&liked<.8f&&
     o.action!=Charge&&o.action!=Chase&&o.action!=Flee){
   float dx=o.x-encounter::px,dy=o.y-encounter::py;
   float closing=dx*encounter::dx+dy*encounter::dy;
   // A place that sees people every day minds them less.
-  const float wary=special(t,home.id)?1:all[t].wary;
+  const float wary=mx(1,special(t,home.id)?1:all[t].wary*(1-liked));
   if(closing>0&&dx*dx+dy*dy<900*sq(wary)){
    float d=dist(dx,dy),speed=closing/(mx(.1f,d)*encounter::elapsed);
    float urgency=sm(.7f,3.6f,speed);
    auto response=all[t].response;
    // A walk is noticed at a few metres, a sprint across the meadow.
-   float caution=(response==Response::shy?8.5f:response==Response::curious?5.2f:2.6f)*(1+.9f*sm(3.8f,7,speed))*wary;
-   float radius=mn(1.5f,.52f+.48f*k)+urgency*caution*(1.15f-.38f*bold);
-   float danger=sm(radius,.35f,d)*(.36f+.48f*urgency);
+   float caution=(response==Response::shy?8.5f:response==Response::curious?5.2f:2.6f)*(1+.9f*sm(3.8f,7,speed))*wary*(1-liked);
+   float radius=mn(1.5f,.52f+.48f*k)*(1-.8f*liked)+urgency*caution*(1.15f-.38f*bold);
+   float danger=sm(mx(.4f,radius),.35f,d)*(.36f+.48f*urgency);
    if(danger>s.threat&&ab(terrainZ(o.x,o.y)-encounter::pz)<1.5f+.25f*d&&
       openLine(o.x,o.y,encounter::px,encounter::py,d)){
     s.tx=encounter::px;s.ty=encounter::py;s.threat=danger;s.hunted=false;s.bolt=wary;
    }
   }
+ }
+ // Someone animals dislike is given room, standing still or not.
+ if(!air&&!water&&close&&o.action!=Charge&&o.action!=Chase)for(int i=0;i<motives::nFolk;i++){
+  const auto *f=motives::folk[i];
+  const float d=dist(o.x-f[0],o.y-f[1]);
+  if(d>14)continue;
+  const float danger=.7f*(1-2*ease(o,t,f[2]))*sm(14,3,d);
+  if(f[2]<.5f&&danger>s.threat&&openLine(o.x,o.y,f[0],f[1],d)){s.tx=f[0];s.ty=f[1];s.threat=danger;s.hunted=false;}
  }
  const float fierce=motives::aggression(t);
  // Far beyond their nature, animals hunt people instead of fearing them.
@@ -1059,7 +1085,7 @@ Agent &advance(Agent &o,U key,int t,Site home,float k,float x,float y,float yaw,
   }
   bool think=T>=o.next;
   if(wing&&encounter::walking&&o.loft<1&&o.action!=Flee&&
-     dist(o.x-encounter::px,o.y-encounter::py)<3.2f)think=true;
+     dist(o.x-encounter::px,o.y-encounter::py)<3.2f*(1-.75f*ease(o,t)))think=true;
   if(think&&(o.chargeUntil<=T||o.deep>0||(!water&&waterDepth(o.x,o.y)>thirst::limitDepth(t,k))||thirst::hazard(o.x,o.y)>-9))chooseGoal(o,t,home,k,x,y,r,young,close);
   float dx=o.gx-o.x,dy=o.gy-o.y,d=dist(dx,dy);
   bool walk=o.desire>0&&d>.09f;
