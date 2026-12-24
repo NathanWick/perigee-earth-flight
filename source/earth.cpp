@@ -3074,7 +3074,7 @@ void dolphin(float x,float y,float a,float t,U id){
 namespace orchard { void indexBeds(); bool seek(double,double,float,double&,double&,float&,bool=false); }
 namespace solid {
 struct Shape{double x,y;float z,dx,dy,dz,r,q,len,wid,sn,cs;};
-int refuses(double,double,double,double,float,float,bool);
+int refuses(double,double,double,double,float,float,bool,bool plants=true);
 extern "C" int hits(double,double,float,float,int);
 }
 namespace flow {

@@ -129,25 +129,26 @@ API(solidNear) float* solidNear(double x,double y,float range){
 }
 // Would somebody this wide and tall fit at this spot? Asked before anything is
 // put down. 1 in `ask` also counts stones that a walker simply steps over,
-// 2 leaves out builds and beds.
+// 2 leaves out builds and beds. Answers what is there, numbered as in `refuses`.
 API(solidHit) int hits(double x,double y,float z,float w,int ask){
  auto touch=[&](const Shape &s){Gap g;return gap(s,x,y,z,1.55f,g)&&g.d<w;};
- return trunks(x,y,w,touch)||woodland::rockContact(x,y,w,ask&1?mx(.14f,w*.9f):2.05f,0)>0||
-  objects(x,y,z,w,touch)||!(ask&2)&&(orchard::rail(x,y,z,w*.85f)||orchard::crop(x,y,w));
+ return trunks(x,y,w,touch)?1:woodland::rockContact(x,y,w,ask&1?mx(.14f,w*.9f):2.05f,0)>0?2:
+  objects(x,y,z,w,touch)?3:!(ask&2)&&(orchard::rail(x,y,z,w*.85f)||orchard::crop(x,y,w))?4:0;
 }
 // Is there a tree this close? For shade, shelter and a clear view.
 API(treeNear) int treeNear(double x,double y,float w){
  return trunks(x,y,w+.6f,[&](const Shape &s){return sq(x-s.x)+sq(y-s.y)<sq(w+s.r);});
 }
-// An animal or a person takes a step.
-int refuses(double fromX,double fromY,double x,double y,float z,float w,bool dead){
+// An animal or a person takes a step. 1 for a tree, 2 a rock, 3 a thing,
+// 4 a bed or a rail. Whoever runs for its life goes straight through a bed.
+int refuses(double fromX,double fromY,double x,double y,float z,float w,bool dead,bool plants){
  auto refuse=[&](const Shape &s){
   Gap g,was;
   if(!gap(s,x,y,z,1.55f,g)||g.d>=w)return false;
   return !gap(s,fromX,fromY,z,1.55f,was)||was.d>=w||g.d<was.d-1e-4f;
  };
  return trunks(x,y,w,refuse)?1:woodland::rockContact(x,y,w,2.05f,0)>0?2:
-  objects(x,y,z,w,refuse,dead)?3:orchard::rail(x,y,z,w*.85f)||orchard::crop(x,y,w)?4:0;
+  objects(x,y,z,w,refuse,dead)?3:orchard::rail(x,y,z,w*.85f,fromX,fromY)||plants&&orchard::crop(x,y,w,fromX,fromY)?4:0;
 }
 API(solidStep) int solidStep(double fromX,double fromY,double x,double y,float z,float w){
  // Somebody pressed between several of the dead steps over them.
