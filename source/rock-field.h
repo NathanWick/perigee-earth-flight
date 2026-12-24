@@ -15,7 +15,7 @@ API(boulderSites) Site* boulderSites_(){return sites;}
 // Boulders of the wide scatter, smaller rocks, and the chips around both.
 // Chips are only for the eye: none is higher than the sole of a boot.
 enum Layer {Large,Small,Chips};
-constexpr int squares[]={144,48,24};
+constexpr int squares[]={144,96,48};
 API(boulderSquare) int boulderSquare_(int layer){return squares[layer];}
 Site describe(const Rest &r,U id,float snow,float years,float damp,float reach){
  const Paint paint=dress(id,snow,years,damp);
@@ -47,8 +47,8 @@ API(boulderFill) int boulderFill_(int layer,int i,int j){
    const float snow=winterCover(p.x,p.y),damp=years>0?1-dryland(p.x,p.y):0;
    if(layer!=Chips){
     // A stone of one metre is worth 400 m. Each has a distance of its own.
-    put(r,id,snow,damp,(kind?150+300*r.wide:90+190*r.wide)*(.82f+.36f*rand1(id+75)),false);
-    if(!kind){const Rest q=woodland::restOf(p,0,true);put(q,id+9,snow,damp,(90+190*q.wide)*(.82f+.36f*rand1(id+76)),true);}
+    put(r,id,snow,damp,(kind?150+300*r.wide:75+165*r.wide)*(.82f+.36f*rand1(id+75)),false);
+    if(!kind){const Rest q=woodland::restOf(p,0,true);put(q,id+9,snow,damp,(75+165*q.wide)*(.82f+.36f*rand1(id+76)),true);}
     continue;
    }
    // Broken off and lying about, more of them below the rock than above.

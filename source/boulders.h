@@ -104,7 +104,7 @@ struct Rule {
   const V p=d*r;const float keen=1-.7f*worn;
   // Pieces have come off the edges, each with a flat scar.
   const float chip=lattice(p*3.1f,id+3),bite=lattice(p*6.7f,id+5);
-  r*=1+.030f*lattice(p*1.6f,id)-keen*(.095f*sm(.16f,.34f,chip)+.034f*sm(.12f,.34f,bite))+.010f*lattice(p*13.f,id+7);
+  r*=1+.025f*lattice(p*1.6f,id)-keen*(.115f*sm(.18f,.30f,chip)+.040f*sm(.16f,.30f,bite))+.006f*lattice(p*13.f,id+7);
   // One old crack runs through, and layers stand out by turns.
   float gap=ab(dot(p,seam)-seamAt+.05f*lattice(p*3,id+9));
   if(family!=Round)r*=1-.10f*keen*sm(.075f,.01f,gap);
@@ -153,7 +153,8 @@ void carve(int shape,float worn){
  }
  for(int i=0;i<points;i++){
   auto &p=m.p[i];const V q=at[i];
-  float shade=(1-1.5f*mx(0,hollow[i]/mx(1,near[i])))*mix(.45f,1,sm(-.08f,.42f,q.z))*mix(.66f,1,sm(-.5f,.35f,n[i].z));
+  const float bend=hollow[i]/mx(1,near[i]);
+  float shade=(.86f-2.6f*mx(0,bend)+1.1f*mx(0,-bend))*mix(.40f,1,sm(-.08f,.42f,q.z))*mix(.66f,1,sm(-.5f,.35f,n[i].z));
   p.x=thousandth(q.x);p.y=thousandth(q.y);p.z=thousandth(q.z);
   p.nx=tenth(n[i].x);p.ny=tenth(n[i].y);p.nz=tenth(n[i].z);p.shade=tenth(sat(shade));p.level=0;p.spare=0;
  }

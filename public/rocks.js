@@ -25,45 +25,57 @@ globalThis.rocks=(()=>{
    float broad=cloud(p,4,1),rough=cloud(p,14,5),grit=noise(p,ivec2(170),9),fine=noise(p,ivec2(90),10);
    if(kind==0){
     // Granite: crystals of three minerals, worn into shallow bowls.
-    vec3 grain=cells(p,ivec2(74),11),large=cells(p+.4,ivec2(33),14);
+    vec3 grain=cells(p,ivec2(44),11),large=cells(p+.4,ivec2(21),14);
     float dark=smoothstep(.76,.80,grain.y),light=smoothstep(.70,.78,large.y)*smoothstep(.02,.15,large.x);
-    float h=.30+.36*broad+.22*rough+.07*grain.y*smoothstep(0.,.2,grain.x)+.05*light+.04*grit-.42*crack(p,ivec2(3),17,.035);
-    return vec2(h,clamp(.5+.36*light-.46*dark+.12*(grit-.5),0.,1.));
+    vec3 slab=cells(p+.05*(vec2(cloud(p,6,24),cloud(p,6,28))-.5),ivec2(4),20);
+    float h=.26+.30*broad+.18*rough+.24*slab.y*smoothstep(0.,.06,slab.x)+.04*grain.y*smoothstep(0.,.2,grain.x)+.03*light+.01*grit-.50*crack(p,ivec2(3),17,.030);
+    return vec2(h,clamp(.5+.22*light-.30*dark+.5*(broad-.5),0.,1.));
    }
    if(kind==1){
     // Old and rounded: pitted by rain.
     vec3 pit=cells(p+.03*rough,ivec2(21),50),small_=cells(p,ivec2(47),54);
     float hole=smoothstep(.34,.08,pit.z)*step(.45,pit.y)+.5*smoothstep(.36,.12,small_.z)*step(.55,small_.y);
-    return vec2(.36+.36*broad+.26*rough+.06*fine-.26*hole,clamp(.5+.5*(broad-.5)+.25*(grit-.5)-.2*hole,0.,1.));
+    return vec2(vec4(.36+.46*broad+.26*rough+.01*fine-.34*hole-.40*crack(p,ivec2(2),57,.03)).x,clamp(.5+.5*(broad-.5)+.06*(grit-.5)-.2*hole,0.,1.));
    }
    if(kind==2){
     // Laid down in beds. Hard ones stand out and break off in steps.
     float y=p.y*13.+.9*(cloud(p,2,60)-.5);int bed=int(floor(y));float f=fract(y),n=hash(wrap(ivec2(bed,3),ivec2(13,9)),61);
     float chip=noise(vec2(p.x,.1+float(wrap(ivec2(bed),ivec2(13)).x)/13.),ivec2(19,13),62);
     float edge=smoothstep(0.,.12+.2*chip,f)*smoothstep(1.,.90,f),lamina=noise(p,ivec2(9,120),63);
-    return vec2(.22+.26*edge*(.5+.5*n)+.28*rough+.12*lamina+.05*grit,clamp(.2+.6*n+.25*(lamina-.5),0.,1.));
+    return vec2(.22+.26*edge*(.5+.5*n)+.28*rough+.08*lamina+.01*grit-.40*crack(p.yx,ivec2(3),66,.03),clamp(.2+.6*n+.25*(lamina-.5),0.,1.));
    }
    // Broken lately: flat scars that meet in edges.
    vec2 q=p+.03*(vec2(cloud(p,9,70),cloud(p,9,74))-.5);vec3 scar=cells(q,ivec2(5),78),chip=cells(q+.2,ivec2(13),82);
    vec2 lean=vec2(hash(ivec2(int(scar.y*999.),1),90),hash(ivec2(int(scar.y*999.),2),90))-.5;
-   return vec2(.36+.30*scar.y+.35*dot(fract(q*5.)-.5,lean)*smoothstep(0.,.3,scar.x)+.12*chip.y*smoothstep(0.,.12,chip.x)+.18*rough+.05*grit,clamp(.35+.4*chip.y+.2*(fine-.5),0.,1.));
+   return vec2(.30+.36*scar.y+.46*dot(fract(q*5.)-.5,lean)*smoothstep(0.,.3,scar.x)+.12*chip.y*smoothstep(0.,.12,chip.x)+.14*rough+.01*grit-.26*(1.-smoothstep(0.,.035,scar.x)),clamp(.35+.4*chip.y+.2*(fine-.5),0.,1.));
   }
   void main(){
    if(kind>=0){vec2 h=stone(uv);float fine=clamp(h.x,0.,1.)*255.;pixel=vec4(floor(fine)/255.,fract(fine),h.y,1.);return;}
    ivec2 at=ivec2(gl_FragCoord.xy),size=textureSize(draft,0);
    #define high(o) dot(texelFetch(draft,wrap(at+o,size),0).rg,vec2(1.,1./255.))
-   vec2 slope=vec2(high(ivec2(-1,0))-high(ivec2(1,0)),high(ivec2(0,-1))-high(ivec2(0,1)))*7.*float(size.x)/512.;
+   vec2 slope=vec2(high(ivec2(-1,0))-high(ivec2(1,0)),high(ivec2(0,-1))-high(ivec2(0,1)))*9.*float(size.x)/512.;
    pixel=vec4(high(ivec2(0)),.502+.498*clamp(slope,-1.,1.),texelFetch(draft,at,0).b);
   }`
  // How stone looks at a point, seen from the three sides it could face. Also
  // worn by bare rock faces and ore beds in alpine.js. `n` leaves with the grain.
  const ink=sheet=>`
    vec4 stoneInk(vec3 p,vec3 dx,vec3 dy,float id,inout vec3 n,float rough){
-    vec3 w=abs(n);w=max(w-.28,0.);w/=w.x+w.y+w.z+1e-5;
+    // Two sides only mix where they meet, so most points need one look.
+    vec3 w=abs(n);w=max(w-.78*max(w.x,max(w.y,w.z)),0.);w/=w.x+w.y+w.z;
     vec4 t=vec4(0.);vec3 lean=vec3(0.);
     if(w.x>.01){vec4 s=textureGrad(${sheet},vec3(p.yz,id),dx.yz,dy.yz);t+=w.x*s;lean.yz+=w.x*(s.gb-.502);}
     if(w.y>.01){vec4 s=textureGrad(${sheet},vec3(p.xz+.37,id),dx.xz,dy.xz);t+=w.y*s;lean.xz+=w.y*(s.gb-.502);}
     if(w.z>.01){vec4 s=textureGrad(${sheet},vec3(p.xy+.71,id),dx.xy,dy.xy);t+=w.z*s;lean.xy+=w.z*(s.gb-.502);}
+    n=normalize(n+rough*(lean-n*dot(lean,n)));
+    return t;
+   }
+   // The same with one even blur, for ground that fills the screen.
+   vec4 stoneInk(vec3 p,float lod,float id,inout vec3 n,float rough){
+    vec3 w=abs(n);w=max(w-.78*max(w.x,max(w.y,w.z)),0.);w/=w.x+w.y+w.z;
+    vec4 t=vec4(0.);vec3 lean=vec3(0.);
+    if(w.x>.01){vec4 s=textureLod(${sheet},vec3(p.yz,id),lod);t+=w.x*s;lean.yz+=w.x*(s.gb-.502);}
+    if(w.y>.01){vec4 s=textureLod(${sheet},vec3(p.xz+.37,id),lod);t+=w.y*s;lean.xz+=w.y*(s.gb-.502);}
+    if(w.z>.01){vec4 s=textureLod(${sheet},vec3(p.xy+.71,id),lod);t+=w.z*s;lean.xy+=w.z*(s.gb-.502);}
     n=normalize(n+rough*(lean-n*dot(lean,n)));
     return t;
    }
@@ -146,22 +158,25 @@ globalThis.rocks=(()=>{
     vec3 n=normalize(normal_),smooth_=n;vec3 col=mix(base_,top_,smoothstep(.2,.9,n.z));
     float open=shade_,close=smoothstep(5.,16.,size_);
     if(close>0.){
-     vec3 own=normalize(own_),before=own;vec4 t=stoneInk(at_,dFdx(at_),dFdy(at_),${FIRST}.+kind_,own,1.5*close);
+     vec3 own=normalize(own_),before=own;vec4 t=stoneInk(at_,.75*dFdx(at_),.75*dFdy(at_),${FIRST}.+kind_,own,2.2*close);
      // The grain leans the normal the same way on the turned stone.
      vec3 a=dFdx(at_),b=dFdy(at_),u=dFdx(ray),v=dFdy(ray);vec3 bend=own-before;
      float aa=dot(a,a),bb=dot(b,b),ab=dot(a,b),det=aa*bb-ab*ab;
      if(det>1e-20){float p=dot(bend,a),q=dot(bend,b);n=normalize(n+(u*(p*bb-q*ab)+v*(q*aa-p*ab))/det/1.5);}
      float patch_=stoneCloud(at_*2.3+9.*seed_),fleck=stoneCloud(at_*11.);
-     vec3 c=col*(.50+.92*t.r);
+     // Hollows and cracks go dark, worn edges stay light.
+     float worn=smoothstep(.12,.50,t.r);vec3 c=col*(.34+.62*worn+.42*t.r);
      // Each stone has a second mineral, and stains where water ran.
-     c*=kind_<.5?mix(vec3(.62,.62,.66),vec3(1.26,1.22,1.16),t.a):kind_>1.5&&kind_<2.5?mix(vec3(.88,.89,.92),vec3(1.10,1.06,.99),t.a):mix(vec3(.86,.87,.90),vec3(1.12,1.09,1.02),t.a);
-     c*=mix(vec3(.90,.92,.97),vec3(1.08,1.03,.95),patch_);
+     c*=kind_<.5?mix(vec3(.72,.73,.78),vec3(1.20,1.15,1.06),t.a):kind_>1.5&&kind_<2.5?mix(vec3(.88,.89,.92),vec3(1.10,1.06,.99),t.a):mix(vec3(.86,.87,.90),vec3(1.12,1.09,1.02),t.a);
+     c*=mix(vec3(.86,.87,.90),vec3(1.12,1.04,.92),smoothstep(.2,.8,patch_));
      // Lichen: pale rosettes on the sunny side, moss low in the shade.
      float ring=smoothstep(.60,.72,.62*patch_+.38*fleck+.10*n.z)*smoothstep(-.1,.5,n.z);
-     c=mix(c,vec3(.60,.62,.50)*(.62+.6*t.r),.62*ring);
+     c=mix(c,vec3(.50,.53,.36)*(.45+.75*t.r),.45*ring);
      c=mix(c,vec3(.62,.44,.20)*(.6+.6*t.r),.45*smoothstep(.70,.80,stoneCloud(at_*5.+3.)*.7+.3*fleck)*smoothstep(0.,.6,n.z));
-     col=mix(col*.96,c,close);open*=mix(1.,.55+.75*t.r,close*.8);
+     col=mix(col*.90,c,close);open*=mix(1.,.40+.60*worn+.25*t.r,close);
     }
+    // Stone has hard sides: the lit ones brighter, the others deeper.
+    col*=mix(1.,mix(.64,1.03,smoothstep(-.15,.75,dot(n,sun))),.35+.65*step(.01,sunStrength));
     float cover=snow_*smoothstep(.42,.80,smooth_.z+.25*(n.z-smooth_.z));
     col=mix(col,vec3(.90,.93,.97),cover);
     float shade=sunStrength>0.?.84*sunStrength*sunShade(ray+smooth_*.05+sun*.04,-smooth_.xy/max(.25,abs(smooth_.z))):0.;
@@ -216,10 +231,13 @@ globalThis.rocks=(()=>{
   const nearest=(q,x,y)=>Math.hypot(Math.max(q.west-x,0,x-q.west-q.wide),Math.max(q.south-y,0,y-q.south-q.wide))
   const drop=q=>{if(q.array)gl.deleteVertexArray(q.array);if(q.buffer)gl.deleteBuffer(q.buffer)}
   function fill(q){
-   const n=m.boulderFill(q.layer,q.i,q.j),fresh=new Float32Array(m.memory.buffer,m.boulderSites(),16*n),old=q.data
+   const n=m.boulderFill(q.layer,q.i,q.j),raw=new Float32Array(m.memory.buffer,m.boulderSites(),16*n),old=q.data,fresh=new Float32Array(16*n)
+   // Those seen from farthest come first, so a far square is drawn only so far.
+   const order=Array.from({length:n},(_,k)=>k).sort((a,b)=>raw[b*16+13]-raw[a*16+13]||a-b)
+   order.forEach((k,i)=>fresh.set(raw.subarray(k*16,k*16+16),i*16))
    q.stamp=lastStamp
    if(old?.length===fresh.length&&old.every((v,k)=>v===fresh[k]))return false
-   const data=fresh.slice();q.low=1e9;q.high=-1e9
+   const data=fresh;q.low=1e9;q.high=-1e9
    for(let k=0;k<data.length;k+=16){q.low=Math.min(q.low,data[k+2]);q.high=Math.max(q.high,data[k+2]+data[k+4])}
    drop(q);q.array=q.buffer=null;q.data=data;q.count=n;stamp++
    if(n){q.buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,q.buffer);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW)}
@@ -285,6 +303,9 @@ globalThis.rocks=(()=>{
     if(!q.count)continue
     q.near=nearest(q,x,y);if(q.near>depth[q.layer]*(q.layer<2?u.reach:1))continue
     if(!seen(q.west+q.wide/2-x,q.south+q.wide/2-y,(q.low+q.high)/2-z,Math.hypot(q.wide*.71+2,(q.high-q.low)/2+2)))continue
+    // How many of them can still be seen from here.
+    let lo=0,hi=q.count;while(lo<hi){const k=lo+hi>>1;if(q.data[k*16+13]*u.reach>q.near)lo=k+1;else hi=k}
+    if(!(q.shown=lo))continue
     row.push(q)
    }
    row.sort((a,b)=>a.near-b.near)
@@ -318,8 +339,8 @@ globalThis.rocks=(()=>{
    for(const q of row){
     gl.uniform2f(at('corner'),q.west-x,q.south-y)
     if(!q.array){q.array=gl.createVertexArray();gl.bindVertexArray(q.array);points(0);places(q.buffer,0)}
-    gl.bindVertexArray(q.array);gl.drawElementsInstanced(gl.TRIANGLES,60,gl.UNSIGNED_SHORT,0,q.count);stats.draws++
-    stats.rocks+=q.count
+    gl.bindVertexArray(q.array);gl.drawElementsInstanced(gl.TRIANGLES,60,gl.UNSIGNED_SHORT,0,q.shown);stats.draws++
+    stats.rocks+=q.shown
    }
    const goal=stats.triangles>(small?90000:360000)?Math.min(2.5,detail*Math.sqrt(stats.triangles/(small?90000:360000))):1
    detail+=(goal-detail)*.06;gl.bindVertexArray(null)
