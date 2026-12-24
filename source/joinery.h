@@ -150,6 +150,17 @@ API(solidMembers) float* solidMembers(float x,float y,float z,float range){
     take(commons::parts[commons::piece[l]],-1-commons::piece[l]);
   }
  }
+ // The concrete rail along a bridge.
+ highways::bridges(x,y,range,[&](V a,V b,V side,int){
+  for(int sign=-1;sign<=1&&n<384;sign+=2){
+   V p=a+side*(10.55f*sign),q=b+side*(10.55f*sign);
+   const float mid=(highways::rail-.78f)*.5f;
+   p.z=highways::level(p.x,p.y)+mid;q.z=highways::level(q.x,q.y)+mid;
+   if(p.z<z-3||p.z>z+7)continue;
+   const float row[13]={p.x,p.y,p.z,q.x,q.y,q.z,.19f,0,4,side.x,side.y,0,(highways::rail+.78f)*.5f};
+   memcpy(fixtures+1+13*n,row,sizeof row);seen[n++]=0x7fffffff;
+  }
+ });
  fixtures[0]=n;return fixtures;
 }
 API(unfastenStock) int unfastenStock(int id){

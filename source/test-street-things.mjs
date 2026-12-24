@@ -55,12 +55,17 @@ assert.equal(all().filter(t=>t.state>=0).length,kept);assert(kept>20)
 const bench=lone(2);at(bench.cx,bench.cy-1.5,0,ground)
 const sum=edits().length;collapse.slam(bench.cx,bench.cy-1.5,ground,240)
 assert(edits().length>sum&&edits().length<=sum+14&&!(find(bench)?.state<0),'the bench survived a dive')
-// Vehicles: slow bumps do nothing, a truck at speed takes a lamp along.
-const lamp=first.filter(t=>t.what===1).at(-30),f=new Float32Array(m.memory.buffer,m.metroFoot(lamp.x,lamp.y),2),[lx,ly]=f
+// Vehicles: a lamp is a post the body meets, and it goes over with the usual
+// edit. Benches go down in front of a truck at speed. Slow bumps do nothing.
+const lamp=first.filter(t=>t.what===1).at(-30),footOf=t=>[...new Float32Array(m.memory.buffer,m.metroFoot(t.x,t.y),2)],[lx,ly]=footOf(lamp)
 at(lx,ly-4,0,ground)
-assert.equal(collapse.plow(s,lx,ly-3,0,1,2.8,1.36,0,1,2,3100),0)
-assert.equal(collapse.plow({},lx,ly-3,0,1,2.8,1.36,0,1,20,3100),0,'a passenger car of someone else')
-assert(collapse.plow(s,lx,ly-3,0,1,2.8,1.36,0,1,20,3100)>0);assert.equal(find(lamp).state>=0,true)
+const stem=q=>collapse.posts(q,lx,ly-3,5).find(o=>Math.hypot(o.x-lx,o.y-ly)<.1)
+assert(stem(s).r<.2&&stem(s).h>5&&stem(s).give.force>5e4);assert.equal(stem({}).give,null,'a passenger car of someone else')
+assert(stem(s).give.fall(0,1));assert.equal(find(lamp).state>=0,true);assert(!stem(s),'and is out of the way')
+const seat=first.filter(t=>t.what===2).at(-30),[bx,by]=footOf(seat)
+at(bx,by-4,0,ground)
+assert.equal(collapse.plow(s,bx,by-3,0,1,2.8,1.36,0,1,2,3100),0)
+assert(collapse.plow(s,bx,by-3,0,1,2.8,1.36,0,1,20,3100)>0);assert.equal(find(seat).state>=0,true)
 // A broken lamp's light goes out, at the place where the shader looks for it.
 {
  const {columns,rows,pitch:[px,py],west,south}=city,out=new Uint16Array(m.memory.buffer,m.metroLampsOut(),columns*rows),dark=new Set()
