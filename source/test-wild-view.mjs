@@ -25,13 +25,19 @@ function frame(h,{x=0,y=0,pitch=Math.PI/2,time=60,map=true,n=0,software=false}={
  function bodies(first,last){
   const points=new Float32Array(m.memory.buffer,m.geometry()+first*16,(last-first)*4)
   const positions=[]
+  positions.winged=new Map()
   // Match repeated ridge and belly vertices, skipping clipped triangles
   // at the frustum edge and unrelated wildlife (e.g. current ripples).
   for(let p=0;p+144<=points.length;p+=12){
    if(points[p+8]!==points[p+20]||points[p+8]!==points[p+32]||
       points[p+9]!==points[p+21]||points[p+9]!==points[p+33]||
       points[p+56]!==points[p+68]||points[p+57]!==points[p+69]||
-      points[p]!==points[p+48]||points[p+1]!==points[p+49])continue
+      points[p]!==points[p+48]||points[p+1]!==points[p+49]){
+    // Far birds keep their wings: gather those triangles by place.
+    const a=points[p+8]+x,b=y+si*points[p+9]+co*points[p+10]
+    positions.winged.set([Math.round(a/2),Math.round(b/2)].join(),[a,b])
+    continue
+   }
    const u=points[p+8],v=(points[p+9]+points[p+57])*.5,z=(points[p+10]+points[p+58])*.5
    const size=Math.hypot(points[p+9]-points[p+57],points[p+10]-points[p+58])
    positions.push([u+x,y+si*v+co*z,c[21]+h+co*v-si*z,size])
@@ -40,7 +46,7 @@ function frame(h,{x=0,y=0,pitch=Math.PI/2,time=60,map=true,n=0,software=false}={
   return positions
  }
  const data=new DataView(m.memory.buffer,m.trailTargets(),m.trailCount()*20)
- const targets=Array.from({length:m.trailCount()},(_,i)=>[data.getFloat32(i*20+8,true),data.getFloat32(i*20+12,true),data.getUint32(i*20,true)])
+ const targets=Array.from({length:m.trailCount()},(_,i)=>[data.getFloat32(i*20+8,true),data.getFloat32(i*20+12,true),data.getUint32(i*20,true),data.getInt32(i*20+4,true)])
  const wild=bodies(mid,end)
  if(software){
   const pixels=new Uint32Array(m.memory.buffer,m.framebuffer(),960*540)
@@ -58,14 +64,17 @@ function frame(h,{x=0,y=0,pitch=Math.PI/2,time=60,map=true,n=0,software=false}={
 }
 const near=([x,y],list)=>list.some(([u,v])=>Math.hypot(u-x,v-y)<.01)
 const sample=frame(115)
-const local=sample.targets.filter(([x,y])=>Math.hypot(x,y)<44)
+// Flying kinds have a body of their own, test-birds.mjs looks at those.
+const flyer=t=>t===10||t===21||t===22||t>=126&&t<=131
+const local=sample.targets.filter(([x,y,,t])=>Math.hypot(x,y)<44&&!flyer(t))
 assert(local.length>10)
 for(const map of [true,false]){
  for(const h of [90,99,101,115,133,185,209.9,210.1,245,310,232,189,114,93]){
   const {wild,total}=frame(h,{map})
   assert(local.every(q=>near(q,wild)),'lost a local animal at '+h)
   assert(total<60000,'distant agents should use small meshes')
-  if(h===245)assert(wild.filter(([x,y])=>Math.hypot(x,y)>160).length>24)
+  const far=([x,y])=>Math.hypot(x,y)>160
+  if(h===245)assert(wild.filter(far).length+[...wild.winged.values()].filter(far).length>24)
  }
 }
 const first=local[0]

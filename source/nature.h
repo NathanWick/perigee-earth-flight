@@ -173,7 +173,7 @@ void salmon(float x,float y,float a,float phase,U id){
 }
 // Local sunlight controls the length of each
 // excursion. Each family keeps a shared pace and individual feeding pauses.
-struct Routine{V center;float travel,rest,eat,heading;int action;bool asleep=false;};
+struct Routine{V center;float travel,rest,eat,heading;int action;bool asleep=false;float awake=1;};
 Routine route(int t,Site p,float time){
  auto a=all[t];
  float daylight=params[170]?params[173]:sin1(time*TAU/240+.45f),shift=.15f*(rand1(p.id)-.5f);
@@ -214,8 +214,10 @@ Routine route(int t,Site p,float time){
   center=mix(center,V{places[15].x+7*cos1(path),places[15].y+6*sin1(path),0},drive*.83f);
  }
  int act=rest>.65f?0:eat>.23f?2:cycle>.7f&&!migrant?3:1;
- return {center,drive,rest,eat,path+PI*.5f,act,awake<.18f};
+ return {center,drive,rest,eat,path+PI*.5f,act,awake<.18f,awake};
 }
+namespace minds{float wrap(float);float dist(float,float);}
+#include "skyways.h"
 #include "minds.h"
 void minds::clearHabits(){
  social::meal={};nGuests=0;
@@ -232,7 +234,7 @@ API(clockBase) void clockBase(double start){
  bonds::clockStart=start;bonds::shift(by);social::shift(by);last+=by;
  float Agent::*moments[]={&Agent::stamp,&Agent::next,&Agent::until,&Agent::safe,&Agent::winded,&Agent::avoid,&Agent::detourUntil,
   &Agent::panic,&Agent::shock,&Agent::avoidUntil,&Agent::chargeUntil,&Agent::search,&Agent::shoreCheck,&Agent::retryAfter,
-  &Agent::progressAt,&Agent::attendUntil,&Agent::lived,&Agent::scentAt,&Agent::drinkAt,&Agent::eatAt,&Agent::glanceAt,&Agent::overUntil,&Agent::denUntil,&Agent::rousedUntil,&Agent::wrongedUntil,&Agent::puddleUntil};
+  &Agent::progressAt,&Agent::attendUntil,&Agent::lived,&Agent::scentAt,&Agent::drinkAt,&Agent::eatAt,&Agent::glanceAt,&Agent::overUntil,&Agent::denUntil,&Agent::rousedUntil,&Agent::wrongedUntil,&Agent::puddleUntil,&Agent::flushUntil};
  for(auto &o:cache)if(o.id){
   for(auto field:moments)o.*field+=by;
   // Zero means never.
@@ -306,6 +308,11 @@ API(scout) void scout(int t,float time){
   float phase=nearby?lead.phase:rand1(key)*TAU;
   lift=freeSurface(x,y)-elevation(x,y)+diveLevel(x,y,sizeOf(t),phase)-.42f*sizeOf(t);
  }else if(flies(t)){
+  if(!nearby&&skyway::lives(t)){
+   const auto c=skyway::chart(t,atHome(t,places[t]),0,sizeOf(t),r.awake,time,x,y);
+   x=c.x;y=c.y;params[159]=x;params[160]=y;
+   params[161]=skyway::height(c);return;
+  }
   lift=nearby?lead.loft+lead.airZ:r.rest>=.6f?0:
    mix(shelters::perch(t,p.id)+.18f,sizeOf(t)>.36f?3.25f:1.12f,1-r.rest)+(t==10?6.95f*(1-r.rest):0);
  }
@@ -414,6 +421,17 @@ void colony(int t,Site p,bool primary,bool remote=false,bool stray=false){
   float x=r.center.x+radius*cos1(spreadAngle),y=r.center.y+radius*sin1(spreadAngle);
   float motion=1-r.rest;
   float facing=r.heading+.21f*sin1(phase*.8f);
+  // A bird of the air has a path of its own. Everything below starts from it.
+  const bool winged=skyway::lives(t);
+  skyway::course={};
+  struct Grounded{~Grounded(){avian::pose={};skyway::course={};}} grounded;
+  if(winged){
+   const auto c=skyway::course=skyway::chart(t,p,i,size,r.awake,now,x,y);
+   x=c.x;y=c.y;motion=c.up;
+   const auto ahead=c.up&&remote?skyway::chart(t,p,i,size,r.awake,now+.5f,p.x,p.y):c;
+   if(c.up)facing=angleOf(c.vy,c.vx);
+   avian::pose=skyway::pose(t,c,key,c.up&&remote?avian::banked(minds::dist(c.vx,c.vy),skyway::turning(c,ahead,.5f)):0);
+  }
   auto &memory=minds::find(key);
   bool arrival=memory.id!=key||T<memory.stamp||T-memory.stamp>3;
   // Test the last real position once per new footprint, even for a
@@ -431,7 +449,7 @@ void colony(int t,Site p,bool primary,bool remote=false,bool stray=false){
   if(claimed||bonds::unavailable(key))continue;
   // Moving targets only need validation at a decision boundary. A blocked
   // goal must never remove an otherwise valid animal from the scene.
-  if((arrival||T>=memory.next)&&(bank||water||shoreDistance(x,y)<0||modified(fl(x),fl(y)))){
+  if(!winged&&(arrival||T>=memory.next)&&(bank||water||shoreDistance(x,y)<0||modified(fl(x),fl(y)))){
    float u=x-p.x,v=y-p.y;
    for(int j=0;j<9;j++){
     if(suitable(t,x,y)&&!modified(fl(x),fl(y)))break;
@@ -441,18 +459,18 @@ void colony(int t,Site p,bool primary,bool remote=false,bool stray=false){
   // A remembered animal keeps its own place, even if the route's current
   // point is built over. Only a newcomer has to start on the route.
   const bool known=minds::away::remembers(memory,key);
-  if(arrival&&!known&&(modified(fl(x),fl(y))||(!air&&!suitable(t,x,y))||habitatLost(t,x,y)))continue;
-  if(i&&r.rest>.75f)facing=spreadAngle;
+  if(arrival&&!known&&(winged?habitatLost(t,p.x,p.y):modified(fl(x),fl(y))||(!air&&!suitable(t,x,y))||habitatLost(t,x,y)))continue;
+  if(i&&r.rest>.75f&&!winged)facing=spreadAngle;
   float perch=shelters::perch(t,p.id);
   float flight=air?mix(perch+.18f+.05f*sin1(phase),k>.36f?3.25f:1.12f,motion):0;
-  if(t==10)flight+=6.95f*motion;
+  if(winged)flight=skyway::height(skyway::course);
   if(remote){
    // An active animal owns its pose, including fractional metres. Ease
    // it back to its offscreen route over the existing memory lifetime.
    double u=x,v=y;
    const float route=flight;
-   if(r.rest>=.6f)flight=0;
-   float rest=r.rest;
+   if(r.rest>=.6f&&!winged)flight=0;
+   float rest=winged?!skyway::course.up:r.rest;
    if(known&&!minds::away::routed(t)){
     minds::away::live(memory,t,size,r,x,y);
     u=memory.x;v=memory.y;facing=memory.yaw;phase=memory.phase;rest=memory.rest;
@@ -484,15 +502,16 @@ void colony(int t,Site p,bool primary,bool remote=false,bool stray=false){
    }
    // A shape in the sights is as real a target as a finished animal.
    if(wildlifeView::hunting()&&h<210&&shown)target(key,t,x,y,z+(water?0:.69f*size),size,facing,u,v);
-   wildlifeView::distant(key,t,{x,y,z},{float(u-x),float(v-y),0},size,facing,rest,true);
+   wildlifeView::distant(key,t,{x,y,z},{float(u-x),float(v-y),0},size,facing,rest,true,avian::beatAt(avian::lookOf(t),T*TAU*avian::rate(t)+TAU*rand1(key+8)));
    continue;
   }
   near:
   if(!tracked&&count>vertexLimit-50000)break;
-  if(minds::away::returning(memory,key)&&!minds::away::resume(memory,t,size,r,x,y,facing,flight)){
+  if(!winged&&minds::away::returning(memory,key)&&!minds::away::resume(memory,t,size,r,x,y,facing,flight)){
    if(modified(fl(x),fl(y))||(!air&&!suitable(t,x,y))||habitatLost(t,x,y))continue;
    memory.stamp=T-4; // Start over on the route.
   }
+  if(winged&&T-memory.stamp>3){if(known)minds::rejoin(memory,t,facing,flight);else memory.stamp=T-4;}
   auto &agent=minds::advance(memory,key,t,p,size,x,y,facing,r,young,tracked||d2<sq(38+a.radius),flight);
   agent.cycle=age;agent.young=young;agent.social=n>1;
   agent.family=young&&i&&a.form!=Form::solo?bonds::key(hash(p.id),t):0;
@@ -500,6 +519,8 @@ void colony(int t,Site p,bool primary,bool remote=false,bool stray=false){
   const float ahead=mx(0,T-agent.stamp)*agent.speed;
   double ax=agent.x+ahead*cos1(agent.yaw),ay=agent.y+ahead*sin1(agent.yaw);
   x=ax;y=ay;facing=agent.yaw+mx(0,T-agent.stamp)*agent.turn;phase=agent.phase;flight=agent.loft+agent.airZ;
+  // Above uneven ground it is the bird that flies level, not its height.
+  if(winged&&agent.aloft)flight=mx(0,flight+agent.floor+mx(0,T-agent.stamp)*agent.rise-elevation(x,y));
   int action=agent.action;motion=agent.gait;float sharedRest=agent.rest;
   if(params[127]){
    if(double *o=bonds::other(key)){
@@ -511,6 +532,7 @@ void colony(int t,Site p,bool primary,bool remote=false,bool stray=false){
   }
   const V offset={float(ax-x),float(ay-y),0};
   float d=root(sq((x-X)+offset.x)+sq((y-Y)+offset.y));
+  if(winged)avian::pose={agent.effort,avian::banked(agent.speed,agent.turn)*agent.spread,agent.rise,agent.flare,agent.aloft?sm(7,14,-agent.rise):0,true,agent.perched};
   const bool farLand=!air&&!water&&(ab(x)>=524288||ab(y)>=524288);
   const float floorZ=water||air?elevation(x,y):bonds::ground(x,y);
   float lift=farLand?walkHeight(ax,ay)-floorZ:0;
@@ -536,18 +558,18 @@ void colony(int t,Site p,bool primary,bool remote=false,bool stray=false){
   // Far terrain is drawn in larger steps than it is walked on. Stand a
   // distant animal on the ground the player sees, not above or inside it.
   if(!air&&!water&&d>110)lift+=(drawHeight(ax,ay)-floorZ-lift)*sm(110,170,d);
-  if(h<210&&(d<(bonds::wide()?152:105)||(wildlifeView::hunting()&&wildlifeView::ahead(x-X,y-Y,3*size+2))))
+  if((winged?mn(h,ab(floorZ+flight-Z)):h)<210&&(d<(bonds::wide()?152:105)||(wildlifeView::hunting()&&wildlifeView::ahead(x-X,y-Y,3*size+2))))
    target(key,t,x,y,floorZ+lift+flight+size*.69f,size,facing,ax,ay);
-  if(wildlifeView::distant(key,t,{x,y,floorZ+lift+flight+(water?.69f*size:0)},offset,size,facing,sharedRest))continue;
+  if(wildlifeView::distant(key,t,{x,y,floorZ+lift+flight+(water?.69f*size:0)},offset,size,facing,winged?1-agent.spread:sharedRest,false,phase))continue;
   if(!visible({x,y,floorZ+lift+flight+.6f*size},size*2.35f+1))continue;
   encounter::drinking=action==minds::Drink;
   encounter::feedingPrey=action==minds::Feed||encounter::drinking;
   encounter::fatigue=agent.condition;
-  resting=air?sm(.52f,.025f,flight):sharedRest;feeding=agent.eat;strideWeight=motion;headTurn=agent.gaze;
+  resting=winged?params[127]?sm(.6f,.05f,motion):1-agent.spread:air?sm(.52f,.025f,flight):sharedRest;feeding=agent.eat;strideWeight=motion;headTurn=agent.gaze;
   loft=air?flight:-1;
   // Use separate entry and exit distances so a camera strafe of a
   // few millimetres cannot repeatedly flip an animal between rigs.
-  float lod=d/bonds::detail();
+  float lod=(winged?notice::distance(x,y,floorZ+flight):d)/bonds::detail();
   if(lod>34)agent.tier=2;
   else if(lod<16)agent.tier=0;
   else if(lod<32&&lod>18)agent.tier=1;
@@ -577,7 +599,7 @@ void colony(int t,Site p,bool primary,bool remote=false,bool stray=false){
    else if(t<10||t==26)beast(t,x,y,facing,size,phase,id);
    else if(t==12)dolphin(x,y,facing,phase,id);
    else if(t==24)salmon(x,y,facing,phase,id);
-   else if(air)migration::wings(x,y,floorZ+flight+size*.21f,facing,size,(1-resting)*sin1(phase*(k<.35f?17:6)),t,id);
+   else if(air)migration::wings(x,y,floorZ+flight+size*.21f,facing,size,(1-resting)*sin1(phase*(k<.35f?17:6)),t,id,phase);
    else migration::creature(t,x,y,facing,size,phase,motion,id);
    if(count>skinStart||bodyChip::used>parts.first)coat(skinStart,t,x,y,floorZ+flight,facing,size,key,water||air?0:sharedRest);
   }

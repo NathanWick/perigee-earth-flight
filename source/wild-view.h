@@ -70,7 +70,7 @@ float skinRange(){
 // in normal terrain depth testing. Bring it up inside the distant rig
 // before retiring the skin, using a stable interval per individual.
 // Return true when this animal no longer needs articulated triangles.
-bool distant(U id,int t,V foot,V tail,float k,float yaw,float rest,bool ambient=false){
+bool distant(U id,int t,V foot,V tail,float k,float yaw,float rest,bool ambient=false,float phase=0){
  V delta=geographic((foot-eye)+(tail-cameraTail));
  float d2=sq(delta.x)+sq(delta.y),dist=root(d2+sq(delta.z));
  float stagger=rand1(id^0x22d61u);
@@ -81,9 +81,11 @@ bool distant(U id,int t,V foot,V tail,float k,float yaw,float rest,bool ambient=
  if(blend<=0)return false;
  float limit=reach()*(.88f+.12f*rand1(id+76));
  float top=ceiling()*(.87f+.13f*rand1(id+58));
- float strength=sm(limit,.69f*limit,root(d2))*sm(top,.66f*top,h);
+ const bool air=wing(t);
+ // A high bird is close to a high camera, however far down the ground is.
+ float strength=sm(limit,.69f*limit,root(d2))*sm(top,.66f*top,air?mn(h,ab(delta.z)):h);
  if(strength<=.002f||count>vertexLimit-60)return true;
- bool wet=water(t),air=wing(t);
+ bool wet=water(t);
  float back=wet?0:air?.21f:t==0||t==1||t==7||t==26?.96f:t==14?1.34f:t==6?.32f:t>=27?.39f:.68f;
  float length=t==6?.38f:t==13?.87f:t>=27?.53f:.65f;
  // A few pixels at survey scale, without displacing the footprint or
@@ -94,6 +96,15 @@ bool distant(U id,int t,V foot,V tail,float k,float yaw,float rest,bool ambient=
  if(scale<.008f)return blend>=1;
  V mid=delta+V{0,0,k*back*(1-.38f*rest)};
  if(!visibleCam(projectRay(mid),2*scale)||hiding::sphere(foot+tail,2*scale+k))return true;
+ // Wings are what anyone sees of a far bird, so it keeps them, and beats.
+ if(const int look=avian::lookOf(t);look>=0&&!surveyView){
+  const int detail=crowdLOD;const V priorTail=modelTail;
+  LocalRig tile;modelTail=tail;crowdLOD=2;
+  space(foot,yaw,scale,dist);avian::tilt(1-rest);
+  if(scale<.008f*dist)avian::mark(look,1-rest,phase);else avian::draw(look,t,dist,scale,id,1-rest,phase);
+  crowdLOD=detail;modelTail=priorTail;
+  return blend>=1;
+ }
  float co=cos1(yaw),si=sin1(yaw);
  V forward={co,si,0},side={-si,co,0},up={0,0,1};
  V a=projectRay(mid-forward*(length*scale)),b=projectRay(mid+forward*(length*.82f*scale));

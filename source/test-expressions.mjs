@@ -22,7 +22,13 @@ function pose(type,t,id=7){
 function displacement(a,b,label){
  assert.equal(a.length,b.length,label+' popped geometry')
  let peak=0
- for(let i=0;i<a.length;i+=4)for(let j=i;j<i+3;j++)peak=Math.max(peak,Math.abs(a[j]-b[j]))
+ // A feather is drawn from its other side, with its corners in another order,
+ // when it turns past the eye. Compare each corner with the nearest one.
+ for(let i=0;i<a.length;i+=12)for(let j=i;j<i+12;j+=4){
+  let least=Infinity
+  for(let k=i;k<i+12;k+=4)least=Math.min(least,Math.max(Math.abs(a[j]-b[k]),Math.abs(a[j+1]-b[k+1]),Math.abs(a[j+2]-b[k+2])))
+  peak=Math.max(peak,least)
+ }
  assert(Number.isFinite(peak),label+' invalid pose')
  return peak
 }
