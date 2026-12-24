@@ -773,8 +773,8 @@ const alpine=(()=>{
      titanHide.xyz=q;
      // Below half size the skin shrinks with the body.
      if(titanSize[who]<.5)titanHide/=titanSize[who];
-     // Hidden by mist while it arrives and at the edge of its range.
-     pelage=vec3(max(titanMist[who],smoothstep(8300.,11800.,length(frame.xy))),0.,6.+family);
+     // Hidden by mist while it arrives and at the edge of sight.
+     pelage=vec3(titanMist[who],0.,6.+family);
      receiveSun=1.;
     }
     point=pos;
@@ -2284,7 +2284,7 @@ const alpine=(()=>{
      titan[b]=(actors[j]-x)*east;titan[b+1]=actors[j+1]-y;titan[b+2]=actors[j+2]-config[123]
      titan[b+3]=((actors[j+4]%(2*Math.PI)+2*Math.PI)%(2*Math.PI))+16*actors[j+5]
      if(i<4){twists[2*i]=gaits[12*i+11];twists[2*i+1]=gaits[12*i+11]+gaits[12*i+7]}
-    mists[i]=1-smooth(0,1,actors[j+12]);sizes[i]=actors[j+3]
+     mists[i]=Math.max(1-smooth(0,1,actors[j+12]),giants.haze(p.h,Math.hypot(titan[b],titan[b+1])));sizes[i]=actors[j+3]
      if(lies[6*i])turns.set(lies.subarray(6*i+1,6*i+5),b);else turns.set([0,0,0,1],b)
      // The two nearest giants throw a shadow over the whole valley.
      if(shaded<2&&!lies[6*i]&&actors[j+8]<0&&config[174]>.12&&config[173]>.03&&Math.hypot(titan[b],titan[b+1])<9000){
@@ -2590,7 +2590,7 @@ const alpine=(()=>{
   return n?new Uint8Array(m.memory.buffer,m.geometry()+16*m.titanFirst(),16*n):null
  }
  function flightGiants(p,w,h){
-  if(!m||p.body||p.mirror||p.h>=10500||p.h<=1280||typeof giants==='undefined')return
+  if(!m||p.body||p.mirror||p.h>=giants.ceiling||p.h<=1280||typeof giants==='undefined')return
   if(p.h<3600)return latestTitan
   const [x,y]=local(p)
   config.set([x,y,p.h,engineClock(p.time),p.weather[1],p.weather[0],p.fov,...p.basis.flat(),0])

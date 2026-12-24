@@ -614,7 +614,9 @@ bool insideGuard(V a,V b,V c){
      mn(a.y,mn(b.y,c.y))>v||mx(a.y,mx(b.y,c.y))< -v)return false;
   return true;
 }
+#include "titan-floor.h"
 void tri(V a,V b,V c,U x,U y,U z){
+ if(imprint::open){if(imprint::taking)imprint::sample(a,b,c);return;}
  if(completeRig||cachedGrove){
   if(portrait::active)portrait::sample(a,b,c,x,y,z);
   else emit(a,b,c,x,y,z);
