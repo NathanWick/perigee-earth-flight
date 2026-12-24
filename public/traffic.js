@@ -4,8 +4,8 @@ function trafficSweep(b,x,y,z,dx,dy,dt,visit,dodge,bump,impact){
  const dz=b.z-z,speed=Math.hypot(dx,dy)/dt,vz=dz/dt
  if(speed<.08&&vz>-.8)return 1
  const sin=Math.sin(b.heading),cos=Math.cos(b.heading)
- const length=b.roadster?2.34:2.79,width=b.roadster?1.04:1.22,height=b.roadster?1.34:1.97
- const carMass=(typeof buggy!=='undefined'&&buggy.specs?.[b.kind]?.mass)||(b.roadster?1770:3100)
+ const spec=typeof buggy==='undefined'?null:buggy.specs?.[b.kind],[length,width,height]=spec?.car?[spec.length,spec.width,spec.high]:b.roadster?[2.34,1.04,1.34]:[2.79,1.22,1.97]
+ const carMass=spec?.mass||(b.roadster?1770:3100)
  const range=Math.min(78,6+speed*1.22),extent=range+Math.hypot(dx,dy)
  const vx=dx/dt,vy=dy/dt,ux=speed?vx/speed:sin,uy=speed?vy/speed:cos
  const ahead=length*Math.abs(ux*sin+uy*cos)+width*Math.abs(ux*cos-uy*sin)

@@ -400,5 +400,5 @@ globalThis.collapse=(()=>{
  }
  // Whether the last hit finished what it struck.
  const finished=hit=>hit.house?!!house(hit.house)?.lost:hit.thing?hit.thing.state>=0||!nearby(hit.thing.cx,hit.thing.cy,.1).some(t=>t.x===hit.thing.x&&t.y===hit.thing.y&&t.state<0):!!city().mesh.metroLost(hit.lot)
- return {code,aim,title,house,jolt,finished,strike,plow,posts,nearby,slam,ram,notice,frame,clear,attach,share,get puffs(){return puffs}}
+ return {code,aim,title,house,jolt,finished,strike,plow,posts,nearby,allowed,slam,ram,notice,frame,clear,attach,share,get puffs(){return puffs}}
 })()

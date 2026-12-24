@@ -458,13 +458,13 @@ globalThis.routines=(()=>{
  }
  // ---------------------------------------------------------------- the cars
  const paint=[0xe8eaec,0x1d2024,0x8b9399,0xa3272d,0x244a7c,0x5c6a72,0xc9ccce,0x35503f,0xd2b48c,0xe0a020],mix=[0,0,0,1,1,2,3,3,4,5,5,5,6,7]
- const shape=[],mass=[1500,1300,1550,1600,1050,2000,2200,2300]
+ const shape=[]
  const auto=i=>{
   let c=cards.get(i)
   if(!c){
    const n=i-people,style=mix[Math.floor(dice(n,0,20)*mix.length)]
    const f=new Float32Array(mesh.memory.buffer,mesh.motorSpec(style),3),[half,wide,high]=f
-   c={routine:i,style,half,wide,high,mass:mass[style],colour:paint[Math.floor(dice(n,0,21)*paint.length)],trim:0x10000|Math.floor(dice(n,0,22)*65535),bent:0,condition:null,x:0,y:0,z:0,yaw:0,v:0,vx:0,vy:0,spin:0,drift:0,rate:1,plate:'J'+(100+n)}
+   c={routine:i,style,half,wide,high,mass:motorcar.bodies[style].mass,colour:paint[Math.floor(dice(n,0,21)*paint.length)],trim:0x10000|Math.floor(dice(n,0,22)*65535),bent:0,condition:null,x:0,y:0,z:0,yaw:0,v:0,vx:0,vy:0,spin:0,drift:0,rate:1,plate:'J'+(100+n)}
    cards.set(i,c)
   }
   return c

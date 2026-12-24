@@ -151,7 +151,7 @@ struct Body {
  }
  V cabinNormal(float x,float s)const{
   const float e=.006f,lo=mx(0,s-.01f),hi=mn(3,s+.01f);
-  V n=norm(cross(cabin(x,hi)-cabin(x,lo),cabin(x+e,s)-cabin(x-e,s)));
+  V n=norm(cross(cabin(x+e,s)-cabin(x-e,s),cabin(x,hi)-cabin(x,lo)));
   if(s<.001f)n=norm({n.x,0,n.z});
   return n;
  }

@@ -507,7 +507,10 @@ globalThis.journeys=(()=>{
  cars.front={...cars.tractor,shape:hull(2.55,1.45).concat(blade(3.14,3.2))}
  cars.leveler={...cars.tractor,radius:2.75,shape:hull(2.55,1.45).concat(blade(3.1,2.7))}
  function bodyOf(q){
-  if(q.rover)return cars[q.rover.kind]
+  if(q.rover){
+   const kind=q.rover.kind,spec=buggy.specs[kind]
+   return cars[kind]||=spec?.car&&{...cars.roadster,length:spec.length+.05,tall:spec.high+.2,cruise:17,step:.3,shape:hull(spec.length+.05,spec.width+.05)}
+  }
   if(q.riding){
    const {scale,width,eye,water}=q.riding
    return {radius:clamp(.45+width,.5,.9),length:clamp(.55*scale,.5,1.6),tall:eye+.25,step:.6,slope:.8,water:water?'only':'swim',cruise:9,arrive:1.6}

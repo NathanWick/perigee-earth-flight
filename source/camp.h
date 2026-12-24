@@ -1394,6 +1394,9 @@ void legs(V o,Motion &m){
 
  rod(o-u*.236f,o-u*.20f,.156f,.156f,gold,9);
 }
+}
+namespace motor {void show(V floor,V f,V r,V u,int style,float squash,V shove,V paint,float distance);}
+namespace grove {
 #include "buggy.h"
 // The same seeds are shown in the player's palm and in planted soil.
 // The ridged sunflower hull, flattened tomato seed and round radish

@@ -1319,10 +1319,11 @@ void rebuild(){
  for(auto &n:stamps)++n;
 }
 // Edit 237: the thing on this square metre lies toward 0 east, 1 north,
-// 2 west or 3 south, or is cleared away with 4.
+// 2 west or 3 south, or is cleared away with 4. 5 is a car that was driven off.
 bool smash(int x,int y,int state){
  const int c=cellAt(x+.5f,y+.5f);
- if(!ready||c<0||U(state)>cleared)return false;
+ if(!ready||c<0||U(state)>cleared+1)return false;
+ state=mn(state,cleared);
  auto &b=brokenAt(x,y);
  if(b.used&&(b.state==state||b.state==cleared))return false;
  if(!b.used){if(brokenCount>=brokenLimit)return false;++brokenCount;}
@@ -1496,6 +1497,22 @@ API(metroThings) View* metroThingsApi(int i,int j){
  }
  answer={n,reinterpret_cast<Item*>(listed)};
  return &answer;
+}
+// How the parked car on this square metre looks and stands: middle, height of
+// the road, heading, paint, trim and style. Nothing where none is whole.
+struct Parked {float x,y,z,heading;U tint,trim;int style;} parkedCar;
+API(metroCar) Parked* metroCarApi(int x,int y){
+ const int c=cellAt(x+.5f,y+.5f);if(!ready||c<0)return nullptr;
+ auto &q=scene(c%columns,c/columns);
+ for(int k=0;k<q.things;k++){
+  auto &t=q.list[k];
+  if(t.what!=kinds::Car||t.state!=intact||!t.count||fl(t.x)!=x||fl(t.y)!=y)continue;
+  for(int i=0;i<t.count;i++){
+   auto &p=q.items[t.first+i];if(p.shape!=Auto)continue;
+   parkedCar={p.x,p.y,p.z-p.hz,p.data[0],p.tint,p.trim,p.pattern&15};return &parkedCar;
+  }
+ }
+ return nullptr;
 }
 // Which street lamps are out, for the pools of light in the ground shader.
 // Bits run along each kerb of a block: south, north, west, east.
