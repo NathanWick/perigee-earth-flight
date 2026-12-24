@@ -1,6 +1,6 @@
 # No Man’s Craft
 
-## Build 327 · rain, soil and rivers as dated layers
+## Build 331 · rain, soil and rivers as dated layers
 
 - `public/layers.js` keeps what people and storms lay over nature. A row is `{x,y,r,at,ends,...}` in seconds on the atmosphere's clock. Its kind has one pure `state(o,t)`, and `causes(o,from,to)` lists what it brings about with exact dates. A new effect that fades should be a new kind here, not a list with its own timer. It must load right before atmosphere.js, also in tests.
 - The kinds so far are in `atmosphere.js`: `damp` (wet ground, read by ground.h), `wave` (water going down a river, `source/swell.h`) and `spring` (a flood the ground drank, which releases rain clouds).
@@ -8,6 +8,16 @@
 - `flood::leave` collects what a flood gives a river, and `floodLeaving` hands it over once.
 - `older(v)` turns `showers`, `soils` and `flows` of older saves into rows. New files carry an empty `flows` so that an older build can still open them.
 - Test: `source/test-dated-weather.mjs`.
+
+
+## Rain on the graphics card (a trial)
+
+- Start, Dev lab, Rain switches between the processor's rain (the default), the same rain on the graphics card, and four times the drops. Compare rain runs all three in turn on one spot for 25 seconds and shows FPS, processor time, graphics time where the browser gives it, and which chip sets the pace. The choice stays on the computer (`perigee.rainTrial`). The comparison rains only in the picture.
+- `describeRain` in `source/storms.h` hands over about 40 numbers and two pictures of heights (`RoofMap`): 0.25 m pixels within 11 m, 1 m pixels within 98 m. A pixel keeps its place in the world, so a walk paints only the new strip. Edits are caught within about half a second.
+- `public/rain-chip.js` works out every drop and splash in the vertex shader. It repeats `falling`, `landing` and `impact`, with the same hash, so a drop lands where the processor would put it. Change both together. Underwater, on the plain renderer and for the village's flurries the processor's version is used.
+- `node source/bench-rain.mjs` times both. In the cloud the heaviest rain fell from about 1.9 ms to 0.05 ms of processor time a frame, 0.2 ms at 40 m/s. Not measured on a real graphics card yet.
+- Use this pattern for effects that are only drawn. Whatever the game has to ask about needs a coarse copy on the processor, because reading a picture back from the card stalls.
+- Test: `source/test-rain-chip.mjs`.
 
 ## Car bodies · smooth shapes from numbers
 
