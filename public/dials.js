@@ -352,7 +352,7 @@ globalThis.panelDial=(()=>{
     }},
    {name:'Today, right now',icon:'clock',note:'The real date and time',choose:()=>{skyTime.set(Date.now(),1,true);notify('Sky · '+now())}},
    {name:'Always day',icon:'sun',note:'A high sun at any hour',readState:()=>skyRules.dayLock,cycleValue:()=>$('alwaysDay').click()},
-   {name:'Constellations',short:'Star lines',icon:'star',note:'Lines and names',readState:()=>skyTime.figures,cycleValue(){skyTime.figures=!skyTime.figures}},
+   {name:'Constellations',short:'Star lines',icon:'star',note:'Lines and names',readState:()=>skyTime.figures,cycleValue(){skyTime.showFigures(!skyTime.figures)}},
    {name:'Exact date',icon:'keys',note:'Type any date from 1900 to 2300',choose:()=>skyPanel()}
   ]
   itemDial.show({title:'Sky & time',get detail(){return now()},items,toggle:'F7',exit(){}})

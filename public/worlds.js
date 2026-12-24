@@ -91,7 +91,7 @@ globalThis.worlds=(()=>{
    const {utc,speed,figures}=r.sky
    // A room owns its clock. A returning player brings only themselves.
    if(!visiting)skyTime.set(utc,speed,false,true)
-   skyTime.figures=!!figures
+   skyTime.figures=(globalThis.playerSettings?.get('figures')??String(!!figures))==='true'
    sightings.clear();scanMask=0;extraSightings.clear()
    for(const id of r.seen)if(Number.isInteger(id)&&id>=0&&id<1000000)sight(id)
    if(!visiting)waterLab.restore(r.flood)

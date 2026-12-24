@@ -108,9 +108,11 @@ globalThis.godMode=(()=>{
   }
   ctx.restore()
  }
- let clouds=true
+ let clouds=globalThis.playerSettings?.get('godClouds')!=='false'
+ $('godClouds').setAttribute('aria-pressed',String(clouds))
  $('godClouds').onclick=()=>{
   clouds=!clouds
+  globalThis.playerSettings?.set('godClouds',clouds)
   $('godClouds').setAttribute('aria-pressed',String(clouds))
  }
  let showSight=true

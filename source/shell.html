@@ -13,10 +13,10 @@
 <link rel="stylesheet" href="./fieldguide.css?v=110">
 <link rel="stylesheet" href="./flood.css?v=207">
 <link rel="stylesheet" href="./sandbox.css?v=178">
-<link rel="stylesheet" href="./play.css?v=334">
+<link rel="stylesheet" href="./play.css?v=336">
 <link rel="stylesheet" href="./sanctuary.css?v=323">
 <link rel="stylesheet" href="./gallery.css?v=323"><link rel="stylesheet" href="./navigation.css?v=334"><link rel="stylesheet" href="./workbench.css?v=321">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=335">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=337">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin?v=117">
 <link rel="stylesheet" href="./worlds.css?v=237">
 <link rel="stylesheet" href="./fix-desk.css?v=280">
@@ -624,6 +624,51 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
+  <article data-release="338">
+   <h3>New sounds</h3>
+   <p>Almost everything you hear has a new recording: footsteps, water, rain, rivers, fire, thunder, explosions, the rifle, breaking rock and building. The axe, the pickaxe and digging in soil keep their old sound, because it was better.</p>
+   <p>A falling tree now takes its time. The leaves rush down, the trunk lands, and the leaves keep settling for a few seconds.</p>
+   <p>Wind, fast air, storms, engines, jets, tyres and rain on roofs, metal and leaves are recordings too. Songbirds sing by day and crickets chirp at night. Wolves, lions, elephants, frogs and most other animals call with recorded voices.</p>
+   <h3>Third person without the jitters</h3>
+   <p>Walking or sprinting on stairs in third person is smooth now. Your body and the camera follow one even line over the steps, while the boots still land on each one. Going down, the camera no longer snaps close and back.</p>
+   <p>The camera also eases past roofs and walls, no longer pops up at the first step of a sprint, and stays calm when a car lands after a bump.</p>
+   <h3>The enhanced look comes on by itself</h3>
+   <p>Softer shadows, sunlight in the haze, real clouds and thick grass are now the normal look on computers that can handle them. The game tries the look once play is smooth. If the picture stops being smooth, it goes back to the simpler look. Phones keep the simpler look.</p>
+   <p>To decide yourself, open Settings, Graphics, Enhanced look. Your choice stays.</p>
+   <h3>Technical</h3>
+   <p>The new sounds are made with ChatGPT’s Sound generation, then trimmed, softened and set to the loudness of the ones they replace. An engine is one steady recording whose pitch follows its speed. All of it decodes at 32 kHz to save memory, and the old synthesized sounds still play until the file has loaded.</p>
+   <p>The camera's distance used to change by up to 3.8 metres from one frame to the next on a steep flight. Now the change builds up over several frames. The body used to drop half a metre in about four frames on every step and then stand still. Only the picture changed: walking, collisions and aim work as before.</p>
+   <p>The game measures how long each frame takes, first without the look and then with it. When play slows down, the look comes off for a moment, and it stays off only if that helped. A flood or a crowd that slows the game either way does not count against it.</p>
+  </article>
+  <article data-release="337">
+   <h3>The graphics chip takes over more work</h3>
+   <p>If your computer has a graphics chip, it now places the rain and snow, works out the waves near you and builds the bodies of animals, villagers, trolls and flames. All of it looks and plays the same, and the processor has more time left for everything else. In our tests a crowd of 40 trolls up close took the processor about 3 thousandths of a second a frame instead of 27. Without a graphics chip the game works as before. You can switch each one under Rain, Water and Bodies in Dev lab, and your choice stays.</p>
+  </article>
+  <article data-release="336">
+   <h3>Your settings stay the way you left them</h3>
+   <p>Everything you switch in the menus is now remembered the moment you change it. Until now about half of the settings were only kept with the next save of the world, so a quick refresh lost them, and another world or the shared world started without them.</p>
+   <p>Render distance, tree detail, picture quality, Christmas, clouds, the frame graph, sound, star lines, rivers on the map, vehicle gravity and timber supports are now the same in every world on this computer, and stay through every new build.</p>
+   <p>Always day, weather, ship setup, headlights and the Dev lab switches can still differ from world to world. A new world starts with your last choice.</p>
+   <h3>No more popping when you look around in the woods</h3>
+   <p>When you turned around between trees in third person, the view swung straight through the trunks behind you, so they vanished and jumped back in. The view now glides closer to you before it reaches a trunk, a post or a rock, and eases back out after it.</p>
+   <p>In autumn, a branch now loses its leaves gradually instead of at a stroke, and trees keep their detail when the game changes its resolution.</p>
+   <h3>Titans that feel like mountains</h3>
+   <p>All four Titans are rebuilt, and the tails are gone. Cairn is a walking cliff with moss, waterfalls and pine trees. Vesper is a horned beast in long hanging hair. Beacon is a ruined tower on legs. Bellwether is a heavy iron giant with a belfry for a head and copper bells on its shoulders.</p>
+   <p>They walk with real weight now. Each step covers half a kilometre. The body leans over the standing leg before the other foot lifts, and the chest and arms follow late. Rocks fall from the sole. Come close and the head slowly turns to look at you.</p>
+   <p>To climb one, go up the heel. Press 6 to travel there, then hold W: calf, thigh, back, crown. You start with the leg beside you and the country below.</p>
+   <h3>Bushes that look like bushes</h3>
+   <p>Every bush, fern and hedge has been drawn anew, by the graphics card, the way the trees are. There are seven kinds: ferns, hazel, berry bushes, boxwood, sagebrush, juniper and flowering shrubs. They have real stems and leaves, and you see them much further away.</p>
+   <p>Each grows where it belongs. Sagebrush covers the dry land, juniper the heights, ferns the shade of the forest. They follow the date: flowers in spring, berries in late summer, colour in autumn, bare twigs and snow in winter.</p>
+   <p>You walk through them as before, and the leaves give way around you. They still slow you down a little, and you can still cut and burn them. The gardens of Pinecrest and the hedges and planters in Juniper City have them too.</p>
+   <h3>Animals like you</h3>
+   <p>Most animals are now at ease with you. Deer, horses, zebra, boar and bison go on grazing while you walk among them, and now and then one comes over to say hello. Bison and boar no longer charge you for coming close.</p>
+   <p>A few kinds are still very afraid of people and keep away, such as hares, foxes, ibex and snow leopards. A lion, wolf or bear that is really hungry may still come for you. If you hurt an animal, it and its group stop trusting you for a few minutes, and some of them may defend it. A gunshot scares them too.</p>
+   <h3>A hunt is still a hunt</h3>
+   <p>In Timed hunt and Rival camps animals treat you as a stranger, so they notice you and run.</p>
+   <h3>Technical</h3>
+   <p>One table holds the measurements of every Titan. Its picture, its solid shapes and its climbing route all come from it.</p>
+   <p>Every person has a charisma, 1 for everybody. Each kind of animal has a trust in people. The two together say how much at ease an animal is, from 0 to 1. A game can set your charisma while it runs, and a resident can have their own. Nothing about it is saved.</p>
+  </article>
   <article data-release="335">
    <h3>Hear animals and follow them</h3>
    <p>Every animal that has a voice now uses it, from the place where it really is. A wolf howls, a deer bleats, an elk bugles, and you can turn your head and walk toward the sound to find it. Far calls are soft and echo, near ones are clear. Wolves and lions answer each other. A frightened animal gives an alarm call, and one that is stalking stays silent.</p>
@@ -2359,7 +2404,7 @@
  <button data-icon="paw" data-foot data-act="bondButton">Companions<kbd>K</kbd></button>
  <button data-icon="wing" data-foot data-key="Digit0"><span id="wingMenu">Personal flight</span><kbd>0</kbd></button>
  <button data-icon="book" data-foot data-key="KeyQ">Field guide<kbd>Q</kbd></button>
- <button data-icon="peaks" data-foot data-key="Digit6">Reach tail<kbd>6</kbd></button>
+ <button data-icon="peaks" data-foot data-key="Digit6">Climb its leg<kbd>6</kbd></button>
  <button data-icon="flame" data-foot data-act="lightHand">Torch<kbd>T</kbd></button>
  <button data-icon="plane" data-fly data-key="Course">Course lock<kbd>Q</kbd></button>
  <button data-icon="home" data-fly data-act="goHome">Fly home<kbd>Y</kbd></button>
@@ -2409,7 +2454,7 @@
  <div class="optionGrid">
  <button data-icon="layers" id="costToggle">Visual costs<kbd>F10</kbd></button><button data-icon="graph" id="perfToggle">Frame graph<kbd>F3</kbd></button>
  <button data-icon="drop" id="eventsButton" data-page="eventPage">Running events<kbd>Shift F3</kbd></button><button data-icon="gauge" id="adminButton">Performance<kbd>F8</kbd></button>
- <button data-icon="drop" id="rainMode">Rain: Graphics chip</button><button data-icon="gauge" id="rainCompare">Compare rain<kbd>25 s</kbd></button><button data-icon="drop" id="waterMode">Water: Processor</button>
+ <button data-icon="drop" id="rainMode">Rain: Graphics chip</button><button data-icon="gauge" id="rainCompare">Compare rain<kbd>25 s</kbd></button><button data-icon="drop" id="waterMode">Water: Processor</button><button data-icon="animals" id="bodyMode">Bodies: Processor</button>
  </div>
 </div>
 <div id="eventPage" class="menuPage gallery" hidden>
@@ -2439,8 +2484,8 @@
 
 </div>
 <div id="giantsPage" class="menuPage gallery" hidden>
- <div class="galleryBar"><button data-page="">‹ Back</button><span>EARTH · 3 GIANTS</span></div>
- <p class="galleryHelp">Summon a giant. Press 7 for a ride in its hand or 6 to climb its tail. Press E to get off.</p>
+ <div class="galleryBar"><button data-page="">‹ Back</button><span>EARTH · 4 GIANTS</span></div>
+ <p class="galleryHelp">Summon a giant. Press 7 for a ride in its hand or 6 to climb its leg. Press E to get off.</p>
  <div id="giantGrid" class="photoCards"></div>
 </div>
 <div id="pilotPage" class="menuPage" hidden>
@@ -2463,7 +2508,7 @@
   <button id="refreshGame" data-icon="settings" aria-describedby="refreshStatus">Refresh game</button>
   <small id="refreshStatus" role="status"></small>
  </div>
- <label class="pickerSetting">Show timber balance and supports <input type="checkbox" id="loadGuide"></label>
+ <label class="pickerSetting">Show timber balance and supports <input type="checkbox" id="loadGuide" data-keep="loadGuide"></label>
  <label class="pickerSetting">God mode layout <select id="powerLayout"><option>Wheel</option><option>Grid</option><option>Hotbar</option><option>Deck</option><option>Quick list</option><option>Star Trek</option></select></label>
  <label class="pickerSetting">Show hands in God mode <input type="checkbox" checked id="divineHands"></label>
  <div class="optionGrid">
@@ -2482,7 +2527,7 @@
  </div>
  <div class="rangeSetting">
   <button id="vehicleGravity" data-icon="planet" aria-describedby="vehicleGravityTip">Vehicle gravity · Earth</button>
-  <small id="vehicleGravityTip">Drive as if on Mars or the Moon. Back to Earth when you reopen the game.</small>
+  <small id="vehicleGravityTip">Drive as if on Mars or the Moon, until you change it back.</small>
  </div>
  <div class="rangeSetting">
   <label data-icon="paw" for="petZoc">Pet ZOC · Follow distance <output id="petZocRead" for="petZoc">40 m</output></label>
@@ -2588,7 +2633,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <details><summary data-icon="pack">Tools &amp; companions</summary><p>Choose an item with 1–6, 9 or 0 and click to use it. Press Z to craft, equip armor or rest near a campfire. Face a trunk to chop. Hold L and click an animal to adopt it. Choose Ride in Companions or aim at a nearby animal and press Shift+R to ride. Use V to change views and E to dismount. Use R to call pets and K to manage your herd. Press F near a ranger for a quest.</p>
 <p>Press 4 to cycle the torch through Light, Ignite, Place and Sling. Find spawn eggs in Animals. Press 9 to select the laser and tap again to switch modes. Aim up to carve steps or down to dig a shaft. Aim at visible cave rock or fly above the surface for long shots. After Clear, Dig and Raise, keep cycling for the terrain brushes, Dev and underground Cavern. Hold click or RT to shape terrain. Use [ and ], D-pad down and up, or the − and + buttons to set a 3, 6 or 10 m radius. Press G to build, Q to change tools and Z to undo in build mode.</p></details>
 <details><summary data-icon="ship">Flying &amp; swimming</summary><p>Double tap Space for personal flight. Space rises, X dives and 0 lands. In a ship, press Q above 30 m to hold course and left-drag to look around. Press Q again to release. Tap the right arrow for landing speed. Use 8 to descend from orbit and 0 to hover. F4 follows the sunset.</p><p>At Pearl Lagoon, walk into the water. Hold X or Ctrl to dive and Space to surface.</p></details>
-<details><summary data-icon="peaks">Giants</summary><p>F2 summons a giant. Try 7 for a ride, or 6 to climb its tail. Jump up to three times to climb. Strike the head with a sword and press E for the crown. In flight, 5 finds a giant and F fires the cannons.</p></details>
+<details><summary data-icon="peaks">Giants</summary><p>F2 summons a giant. Try 7 for a ride, or 6 to climb its leg. Jump up to three times to climb. Strike the head with a sword and press E for the crown. In flight, 5 finds a giant and F fires the cannons.</p></details>
 </div></dialog>
 <dialog id="skyPanel">
 <form id="skySettings">
@@ -2632,16 +2677,16 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./catalog.js?v=288"></script>
 <script src="./menu-art.js?v=271"></script>
 <script src="./junctions.js?v=87"></script>
-<script src="./hud-room.js?v=327"></script>
-<script src="./chart.js?v=315"></script>
+<script src="./hud-room.js?v=336"></script>
+<script src="./chart.js?v=336"></script>
 <script src="./auto-graphics.js?v=231"></script>
-<script src="./boot.js?v=335"></script>
+<script src="./boot.js?v=337"></script>
 <script src="./astronomy.min.js"></script>
-<script src="./sky-time.js?v=171"></script>
+<script src="./sky-time.js?v=336"></script>
 <script src="./climate.js?v=309"></script>
 <script src="./layers.js?v=331"></script>
 <script src="./atmosphere.js?v=331"></script>
-<script src="./physics.js?v=333"></script>
+<script src="./physics.js?v=338"></script>
 <script src="./ocean.js?v=171"></script>
 <script src="./content-registry.js?v=171"></script>
 <script src="./highways.js?v=171"></script>
@@ -2650,43 +2695,43 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./wild.js?v=171"></script>
 <script src="./ground-detail.js?v=225"></script>
 <script src="./shadow-maps.js?v=320"></script>
-<script src="./titan-skin.js?v=323"></script>
+<script src="./titan-skin.js?v=336"></script>
 <script src="./twister.js?v=250"></script>
 <script src="./haboob.js?v=252"></script>
-<script src="./rain-chip.js?v=327"></script><script src="./rain-trial.js?v=334"></script><script src="./water-chip.js?v=333"></script>
+<script src="./rain-chip.js?v=327"></script><script src="./chip-work.js?v=337"></script><script src="./rain-trial.js?v=337"></script><script src="./water-chip.js?v=337"></script><script src="./body-chip.js?v=337"></script>
 <script src="./blast.js?v=314"></script>
 <script src="./puffs.js?v=319"></script>
 <script src="./far-effects.js?v=314"></script>
 <script src="./motorcar.js?v=320"></script>
 <script src="./metro.js?v=333"></script>
 <script src="./texture-pack.js?v=334"></script>
-<script src="./trees.js?v=334"></script>
+<script src="./trees.js?v=336"></script>
 <script src="./collapse.js?v=334"></script>
-<script src="./enhanced.js?v=334"></script><script src="./sward.js?v=334"></script>
+<script src="./enhanced.js?v=338"></script><script src="./sward.js?v=334"></script>
 <script src="./boot-dust.js?v=271"></script><script src="./footprints.js?v=335"></script>
- <script src="./upscale.js?v=332"></script><script src="./alpine.js?v=335"></script>
+ <script src="./upscale.js?v=332"></script><script src="./alpine.js?v=338"></script>
 <script src="./ecology.js?v=282"></script>
 <script src="./signals.js?v=334"></script><script src="./moment.js?v=332"></script>
-<script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=232"></script><script src="./field-audio.js?v=216"></script><script src="./blast-audio.js?v=272"></script><script src="./weather-audio.js?v=326"></script><script src="./wild-voices.js?v=335"></script><script src="./wild-calls.js?v=335"></script><script src="./audio/score.js?v=332"></script><script src="./music.js?v=332"></script>
+<script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=338"></script><script src="./field-audio.js?v=338"></script><script src="./blast-audio.js?v=272"></script><script src="./weather-audio.js?v=338"></script><script src="./wild-voices.js?v=335"></script><script src="./wild-calls.js?v=335"></script><script src="./audio/score.js?v=332"></script><script src="./music.js?v=332"></script>
 <script src="./instruments.js?v=334"></script>
-<script src="./flight.js?v=335"></script>
+<script src="./flight.js?v=338"></script>
 <script src="./scene-veil.js?v=285"></script>
 <script src="./divine.js?v=301"></script>
-<script src="./lives.js?v=335"></script>
+<script src="./lives.js?v=336"></script>
 <script src="./wild-traits.js?v=312"></script><script src="./tracks.js?v=335"></script>
 <script src="./world-bestiary.js?v=334"></script>
 <script src="./tracking.js?v=244"></script>
 <script src="./lunar.js?v=271"></script>
-<script src="./expedition.js?v=334"></script>
+<script src="./expedition.js?v=336"></script>
 <script src="./forge.js?v=330"></script>
 <script src="./ship.js?v=78"></script>
 <script src="./ship-interior.js?v=286"></script><script src="./cabin.js?v=286"></script><script src="./ship-trips.js?v=286"></script>
 <script src="./reserves.js?v=326"></script>
-<script src="./trials.js?v=312"></script>
+<script src="./trials.js?v=336"></script>
 <script src="./herd.js?v=334"></script>
 <script src="./sanctuary.js?v=334"></script>
 <script src="./habitat.js?v=157"></script>
-<script src="./kinds.js?v=334"></script><script src="./things.js?v=334"></script><script src="./aiming.js?v=333"></script>
+<script src="./kinds.js?v=334"></script><script src="./things.js?v=336"></script><script src="./aiming.js?v=333"></script>
 <script src="./mounts.js?v=333"></script>
 <script src="./companions.js?v=334"></script>
 <script src="./session.js?v=319"></script><script src="./coop.js?v=319"></script>
@@ -2702,21 +2747,21 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./crossroads.js?v=333"></script>
  <script src="./commons.js?v=334"></script>
 <script src="./village-doors.js?v=333"></script>
-<script src="./camp.js?v=334"></script>
+<script src="./camp.js?v=338"></script>
 <script src="./controller.js?v=333"></script>
 <script src="./admin.js?v=179"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=271"></script><script src="./traffic.js?v=316"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=333"></script><script src="./routines.js?v=330"></script><script src="./characters.js?v=320"></script><script src="./townsfolk.js?v=296"></script><script src="./tamarack.js?v=323"></script><script src="./marksman.js?v=277"></script><script src="./trail.js?v=335"></script><script src="./giants.js?v=334"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=307"></script><script src="./phone-screen.js?v=319"></script><script src="./spawn.js?v=334"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=333"></script><script src="./workbench.js?v=321"></script><script src="./play.js?v=334"></script><script src="./flood.js?v=318"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=315"></script>
+<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=336"></script><script src="./traffic.js?v=316"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=333"></script><script src="./routines.js?v=330"></script><script src="./characters.js?v=336"></script><script src="./townsfolk.js?v=296"></script><script src="./tamarack.js?v=323"></script><script src="./marksman.js?v=277"></script><script src="./trail.js?v=336"></script><script src="./giants.js?v=336"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=307"></script><script src="./phone-screen.js?v=319"></script><script src="./spawn.js?v=336"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=333"></script><script src="./workbench.js?v=321"></script><script src="./play.js?v=334"></script><script src="./flood.js?v=318"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=336"></script>
 <script src="./rest-shapes.js?v=297"></script><script src="./field-items.js?v=334"></script>
 <script src="./submarine.js?v=319"></script>
-<script src="./bodies.js?v=334"></script><script src="./pieces.js?v=334"></script><script src="./crumple.js?v=317"></script><script src="./buggy.js?v=333"></script><script src="./parkour.js?v=326"></script><script src="./journeys.js?v=326"></script>
+<script src="./bodies.js?v=334"></script><script src="./pieces.js?v=334"></script><script src="./crumple.js?v=317"></script><script src="./buggy.js?v=338"></script><script src="./parkour.js?v=326"></script><script src="./journeys.js?v=326"></script>
 <script src="./sandbox.js?v=179"></script>
 <script src="./survey.js?v=279"></script>
 <script src="./event-watch.js?v=327"></script>
 <script src="./event-atlas.js?v=331"></script>
-<script src="./wild-rules.js?v=312"></script>
+<script src="./wild-rules.js?v=336"></script>
 <script src="./wildlife-clock.js?v=335"></script>
 <script src="./quick-find.js?v=334"></script>
-<script src="./dials.js?v=323"></script>
+<script src="./dials.js?v=336"></script>
 <script src="./trip-guide.js?v=286"></script>
 <script src="./field-check.js?v=297"></script>
 <script src="./action-dial.js?v=220"></script>
@@ -2725,10 +2770,10 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./shockwave.js?v=330"></script>
 <script src="./wildfire.js?v=333"></script>
 <script src="./world-events.js?v=314"></script>
-<script src="./god.js?v=330"></script>
+<script src="./god.js?v=336"></script>
 <script src="./quest-film.js?v=326"></script>
 <script src="./lessons.js?v=319"></script>
-<script src="./game-check.js?v=333"></script><script src="./game-list.js?v=333"></script><script src="./game-cast.js?v=333"></script><script src="./games.js?v=333"></script>
+<script src="./game-check.js?v=336"></script><script src="./game-list.js?v=336"></script><script src="./game-cast.js?v=333"></script><script src="./games.js?v=336"></script>
 <script src="./marine-life.js?v=171"></script>
 <script src="./field-guide.js?v=257"></script>
 <script src="./kits.js?v=171"></script>
@@ -2745,6 +2790,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./play-time.js?v=282"></script>
 <script src="./fix-desk.js?v=332"></script>
 </template>
-<script src="./account.js?v=282"></script>
-<script src="./world-vault.js?v=323" onerror="document.getElementById('phase').textContent='World loader unavailable';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script><output id="waterAdvance" role="status" hidden></output>
+<script src="./settings.js?v=336"></script>
+<script src="./account.js?v=336"></script>
+<script src="./world-vault.js?v=336" onerror="document.getElementById('phase').textContent='World loader unavailable';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script><output id="waterAdvance" role="status" hidden></output>
 </body></html>

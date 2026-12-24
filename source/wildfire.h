@@ -64,6 +64,10 @@ U glow(V c){return (pack(c)&0xffffff)|0x40000000;}
 void tongue(V p,float len,float w,float seed,V lean,int detail){
  float beat=T*(5.2f+2.3f*rand1(U(seed*97)+5))+seed*6.3f;
  float reach=len*(.74f+.2f*sin1(beat)+.13f*sin1(beat*1.9f+seed));
+ if(bodyChip::open()){
+  auto turn=[](float a){return a-TAU*fl(a/TAU);};
+  bodyChip::flame(p,lean,reach,len,w,turn(seed),turn(beat*.8f),turn(beat*.7f+seed),turn(beat*1.7f),.93f+.12f*rand1(U(seed*53)+3),detail);return;
+ }
  const int rows=detail>1?7:detail?4:3,sides=detail>1?5:3;
  V last[5]={};U before=0;
  for(int r=0;r<rows;r++){
@@ -103,6 +107,7 @@ void draw(){
  float gust=root(dot(lean,lean));
  if(gust>.55f)lean=lean*(.55f/gust);
  fade=0;
+ bodyChip::Open parts(true,false);
  for(int i=0;i<n;i++){
   float *f=flames+3+6*i;
   if(count>vertexLimit-14000)return;

@@ -24,10 +24,14 @@ const buggy=(()=>{
  }
  // The pull on vehicles and loose parts, against that of the world they are in.
  const worlds=[['Earth',1],['Mars',.378],['Moon',.165]],puller=typeof document!=='undefined'&&document.getElementById?.('vehicleGravity')
- if(puller&&typeof physicalBodies!=='undefined')puller.onclick=()=>{
-  const contacts=physicalBodies
-  const i=(worlds.findIndex(([,k])=>Math.abs(k-contacts.pull)<.01)+1)%worlds.length
-  contacts.pull=worlds[i][1];puller.textContent='Vehicle gravity · '+worlds[i][0]
+ if(puller&&typeof physicalBodies!=='undefined'){
+  const contacts=physicalBodies,setPull=i=>{contacts.pull=worlds[i][1];puller.textContent='Vehicle gravity · '+worlds[i][0]}
+  const kept=worlds.findIndex(([name])=>name===globalThis.playerSettings?.get('vehicleGravity'))
+  if(kept>0)setPull(kept)
+  puller.onclick=()=>{
+   const i=(worlds.findIndex(([,k])=>Math.abs(k-contacts.pull)<.01)+1)%worlds.length
+   setPull(i);globalThis.playerSettings?.set('vehicleGravity',worlds[i][0])
+  }
  }
  if(switcher){switcher.onclick=()=>setGrapple(!grapple);display()}
  function setGrapple(on){
@@ -1327,10 +1331,6 @@ const buggy=(()=>{
    return big.some(o=>contacts.point(o,u,v,w,.27)?.gap<0)||posts.some(p=>Math.hypot(u-(p[0]+p[3])/2,v-(p[1]+p[4])/2)<p[6]+.3)
   }
   while(d>2&&inside(d))d-=.2
-  // Close in at once, then ease back out when the way is clear.
-  const dt=now-(lens.seen??-9)
-  if(dt<.5&&d>lens.d)d=lens.d+(d-lens.d)*(1-Math.exp(-dt*5))
-  lens.d=d;lens.seen=now
   return Math.min(k,d/length)
  }
  // What a driver, or anything that steers for one, can ask of this vehicle.

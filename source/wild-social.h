@@ -156,7 +156,10 @@ bool visit(Agent &o,int t,float k,float stroll,float run){
  const float fierce=motives::aggression(t);
  bool sniff=o.action==Sniff,charge=o.action==Charge;
  bool attracted=smellsFood[t]&&o.hunger>.34f;
- if(!sniff&&!charge&&!attracted&&!curious(t)&&!boldSpecies(t))return false;
+ const float liked=ease(o,t);
+ // Its own meal and drink come first.
+ const bool friendly=liked>.5f&&k>.25f&&!o.feeding&&felt(o)<.4f&&!dry(o);
+ if(!sniff&&!charge&&!attracted&&!curious(t)&&!boldSpecies(t)&&!friendly)return false;
  // The orbit camera can be metres behind the pilot. Interact with the
  // astronaut's boots, never the moving lens, a spectator or a ride.
  float px=X-grove::pilot[1],py=Y-grove::pilot[2];
@@ -169,9 +172,11 @@ bool visit(Agent &o,int t,float k,float stroll,float run){
   // Stable individual dispositions and time windows. A crowd can't
   // roll hundreds of dice per frame just by surrounding the walker.
   float bold=rand1(o.id+341);
-  sniff=attracted||(curious(t)&&params[129]<1.2f&&bold<.58f&&d<6.8f);
+  sniff=attracted||params[129]<1.2f&&d<6.8f&&(curious(t)&&bold<.58f||
+   // One that likes the walker comes over now and then to say hello.
+   friendly&&rand1(o.id+U(fl(T/30))*677)<.15f*liked);
   charge=!sniff&&boldSpecies(t)&&fierce>0&&bold>1-.6f*fury(o,t)&&T>=nextCharge&&d<4.7f*mn(1.6f,fierce)&&d>1.4f&&
-   rand1(o.id+U(fl(T/18))*677)<.36f*fierce;
+   rand1(o.id+U(fl(T/18))*677)<.36f*fierce*(1-liked);
   if(!sniff&&!charge)return false;
   o.foodVisit=attracted;
   o.action=sniff?Sniff:Charge;o.until=T+(sniff?6.8f:2.55f);

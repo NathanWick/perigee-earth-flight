@@ -152,6 +152,7 @@ const games=globalThis.games=(()=>{
   run=gameRun(game,mode,cast?{act:cast.act,count:cast.count,now:()=>cast.clock}:{});home=world();warned=run.left>90?60:10
   ears=run.signals.map(name=>signals.on(name,fact=>{heard(name,cast?cast.outside(fact):fact);cast?.settle()}))
   for(const [kind,change] of Object.entries(game.wild||{}))globalThis.wildRules?.set(kind,change)
+  if(game.charisma!=null)globalThis.wildRules?.charisma(game.charisma)
   cast?.begin(run)
   if(game.equip!=null&&trail.selected!==game.equip){if(hold)hold.tool=trail.selected;hold&&(hold.busy=true);trail.select(game.equip);hold&&(hold.busy=false)}
   tell(game.intro,'',9000);said.first=true;chime(660,880)
@@ -356,7 +357,7 @@ const games=globalThis.games=(()=>{
  }
  function stop(){
   deafen();clearInterval(timer);timer=0;
-  if(run?.game.wild)globalThis.wildRules?.reset()
+  if(run&&(run.game.wild||run.game.charisma!=null))globalThis.wildRules?.reset()
   fallen=[];if(hold)letGo();cast?.leave()
   run=said=cast=null;shut=0;shown='';card.hidden=true
  }
