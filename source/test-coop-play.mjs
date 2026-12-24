@@ -86,7 +86,7 @@ try{
  await both(()=>{keys={};if(s.rover)buggy.toggle('ski')})
  await a.evaluate(()=>go(5000,8000));await b.evaluate(()=>go(5030,8000));await a.waitForTimeout(800)
  await a.evaluate(()=>liveWorld.post([4,70000901,4550,8800,1.04,-1,0]))
- const titan=()=>{const o=giants.hosts().find(h=>h.id===70000901)?.actor||giants.lodger(70000901);return o&&{t:o.poseTime,x:o.x,y:o.y,yaw:o.yaw,bend:o.posture.bend,errand:o.errand?.kind,start:o.errand?.at,who:o.errand?.who,moves:o.moves.map(q=>[q.kind,q.t,...q.to])}}
+ const titan=()=>{const o=giants.hosts().find(h=>h.id===70000901)?.actor||giants.lodger(70000901);return o?.posture&&{t:o.poseTime,x:o.x,y:o.y,yaw:o.yaw,bend:o.posture.bend,errand:o.errand?.kind,start:o.errand?.at,who:o.errand?.who,moves:o.moves.map(q=>[q.kind,q.t,...q.to])}}
  const same=async(what)=>{const [p,q]=await both(titan);assert.deepEqual([p.errand,p.start,p.who,p.moves],[q.errand,q.start,q.who,q.moves],what);return [p,q]}
  for(const p of [a,b])await p.waitForFunction(`(${titan})()?.bend>1`,null,{timeout:120000,polling:200})
  const [bowA,bowB]=await same('both see the same visit')
