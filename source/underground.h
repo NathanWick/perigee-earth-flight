@@ -180,20 +180,25 @@ void ore(float x,float y,float z,U id,float dx=0,float dy=0){
  V matrix=mix(rgb(0x343544),rgb(0x645a67),rand1(id+604));
  const V bed{.77f,side,.5f};
  if(shown){
-  boulder(pos(0,0,.14f),bed,matrix,id,9);
+  const bool fine=gpu&&boulders::live;
+  if(fine)boulders::part(pos(0,0,-.05f),{bed.x*1.02f,bed.y*1.04f,.60f},matrix*1.25f,id,d<14?2:1);
+  else boulder(pos(0,0,.14f),bed,matrix,id,9);
   // Low shoulders grow from the same stone and bury its foot. They stay
   // bare, so colour on the bed always means an ore that is still there.
   int slabs=4+hash(id+720)%3;
   for(int j=0;j<slabs;j++){
    float turn=TAU*j/slabs+rand1(id+41+j)*.38f,r=.2f+.1f*rand1(id+47+j);
    V socket=pos(.66f*cos1(turn),side*.92f*sin1(turn),.02f+.06f*rand1(id+58+j));
-   boulder(socket,{r,.89f*r,r},matrix*(.69f+.39f*rand1(id+79+j)),id+81*j,5);
+   if(fine)boulders::part(socket-axisZ*(.3f*r),{r*1.1f,r,r*1.25f},matrix*(.95f+.45f*rand1(id+79+j)),id+81*j,d<14?1:0);
+   else boulder(socket,{r,.89f*r,r},matrix*(.69f+.39f*rand1(id+79+j)),id+81*j,5);
   }
   // Loose chips along the edge, gone before they are a few pixels across.
   float detail=sm(27,10,d);
   if(detail>.001f)for(int j=0;j<5;j++){
    float a=j*2.4f+.48f*rand1(id+630+j),w=(.05f+.06f*rand1(id+j+687))*detail;
-   oval(pos(.93f*cos1(a),1.16f*side*sin1(a),.05f),{1.15f*w,w,.92f*w},mix(matrix,tone,.1f),4);
+   const V chip=pos(.93f*cos1(a),1.16f*side*sin1(a),.05f),paint=mix(matrix,tone,.1f);
+   if(fine)boulders::part(chip,{1.3f*w,1.1f*w,1.3f*w},paint*1.2f,id+99*j,0);
+   else oval(chip,{1.15f*w,w,.92f*w},paint,4);
   }
  }
  // One ore on the crown and the rest around the flanks at two heights,
