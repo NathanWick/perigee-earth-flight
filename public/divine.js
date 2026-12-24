@@ -82,7 +82,7 @@ globalThis.divine=(()=>{
   vec3 plain=paint*mix(fall[1],fall[2],l)+fall[0];
   // Then the finer light of these hands: soft on skin, with a faint sheen.
   if(dot(N,V)<0.)N=normalize(N-V*dot(N,V)*1.02);
-  vec3 base=pow(paint,vec3(2.2,2.45,2.5)),H=normalize(sun+V);
+  vec3 base=pow(paint,vec3(2.2)),H=normalize(sun+V);
   float raw=dot(N,sun),facing=max(dot(N,V),0.),ao=shade*shade,skin=kind==0?1.:0.;
   vec3 key=mix(vec3(max(raw,0.)),max(vec3(0),(vec3(raw)+vec3(.42,.22,.16))/vec3(1.42,1.22,1.16)),skin);
   vec3 fill=mix(ground,sky,clamp(N.y*.55+N.z*.35+.35,0.,1.));
@@ -93,10 +93,15 @@ globalThis.divine=(()=>{
   // The light within: along the outline, in the nails, and a warm swell that
   // runs down to the fingers with every cast.
   float pulse=exp(-pow((rest.y-power.y)*.14,2.)),edge=pow(1.-facing,2.6);
-  light+=glow*skin*(edge*(.14+.30*power.x)+nail*(.05+.10*power.x)+pulse*power.z*.16+.05*power.w);
+  // Deep skin takes less of it, so it stays brown instead of turning orange.
+  vec3 warm=glow*mix(1.,clamp(dot(base,vec3(.3,.6,.1))*2.2,.25,1.),skin);
+  light+=warm*skin*(edge*(.14+.30*power.x)+nail*(.05+.10*power.x)+pulse*power.z*.16+.05*power.w);
   light+=glow*(kind==4?.10+.35*power.x+.5*pulse*power.z:0.);
   light+=base*glow*max(dot(N,normalize(vec3(-.15*side,-.35,-.75))),0.)*(power.x*.4+power.w*1.4);
-  light=light*(2.51*light+.03)/(light*(2.43*light+.59)+.14);
+  // Bring it into range by brightness, not per colour, which would push skin
+  // towards orange. Only highlights lose colour.
+  float L=max(dot(light,vec3(.2126,.7152,.0722)),1e-4),T=L*(2.51*L+.03)/(L*(2.43*L+.59)+.14);
+  light=mix(light*T/L,vec3(T),.10*skin+smoothstep(.55,1.,T)*.45);
   color=vec4(mix(plain,pow(clamp(light,0.,1.),vec3(1./2.2)),grown),1);
  }`
  const emberSource=`#version 300 es
@@ -330,7 +335,7 @@ globalThis.divine=(()=>{
   }
   const n=Math.hypot(...sun)||1;sun=sun.map(v=>v/n)
   const blast=globalThis.worldEvents?.watchingBlast?1.5:0,bright=daylight*(1-.45*storm),low=clamp(1-Math.abs((p.sun?.[2]??1)-.05)*4)
-  const tint=[mix(.2,1.75,bright)+blast,mix(.25,1.6-.45*low,bright)+blast,mix(.42,1.42-.75*low,bright)+blast*.8]
+  const tint=[mix(.2,1.62,bright)+blast,mix(.25,1.6-.45*low,bright)+blast,mix(.42,1.55-.8*low,bright)+blast*.8]
 
   gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
   gl.enable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.enable(gl.CULL_FACE)
