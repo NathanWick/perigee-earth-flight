@@ -35,7 +35,7 @@ want.forEach((list,n)=>{
  names.forEach((name,k)=>assert.equal(after[k]-before[k],+(k===kind),name))
  assert(!near(site[3],site[4]).some(q=>q[0]===site[0]&&q[1]===site[1]&&q[2]===site[2]),'only that rock is gone')
  // The same edit again, as a replay or a late join sends it, pays nothing.
- g.kit.collectBrush(0,['again',site[0],site[1],[8,site[2],0],234])
+ g.kit.collectSite(['again',site[0],site[1],[8,site[2],0],234])
  assert.deepEqual(goods(),after)
 })
 console.log('Lone ores on',ores.length,'of',rocks.size,'loose rocks; one mineral each, paid once')
