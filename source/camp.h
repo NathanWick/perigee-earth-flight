@@ -735,6 +735,7 @@ API(woodNear) float* woodNear(float x,float y,float feet){
  woodList[0]=n;
  return woodList;
 }
+int woodTool=0; // A plane or an adze in place of the axe.
 // How far a stroke has gone. The arm winds up, gathers speed all the way into
 // the hit, then either carries on through or bites and holds.
 struct Swing {
@@ -801,10 +802,20 @@ void swingPose(const Swing& s,bool axe,V o,V front,V right,V up,float bob,V &g,V
     bit=mix(bit,up,.65f*drive);
    }
   }
+  if(axe&&(params[182]?!woodTool:params[248]==7)){
+   // At rest the haft leans across the broad head, so that the two meet
+   // squarely in the view and not only in space.
+   const float still=1-sat(wind+drive+follow);
+   axis=norm(mix(axis,norm(up*.86f+front*.42f-right*.27f),still));
+   bit=mix(bit,front*.48f-up*.45f-right*.78f,still);
+   // In the chop hand, haft and head fall in one upright plane ahead.
+   axis=norm(axis-right*(dot(axis,right)*drive));bit=bit-right*(dot(bit,right)*drive);
+   const V aside=right*(.075f*still-.135f*wind);g=g+aside;cuff=cuff+aside*.4f;
+  }
   edge=norm(bit-axis*dot(axis,bit));
 
 }
-// Every stroke of the axe and the pickaxe: the right hand alone, one sweep from above the right
+// The axe at a standing tree: the right hand alone, one sweep from above the right
 // shoulder through the mark to below the left hip. Same clock and same mark as
 // swingPose.
 void chopPose(const Swing& s,V o,V front,V right,V up,float bob,V &g,V &axis,V &edge,V &cuff){
@@ -815,7 +826,7 @@ void chopPose(const Swing& s,V o,V front,V right,V up,float bob,V &g,V &axis,V &
  struct Hold {V g,u,d,c;};
  Hold rest;swingPose(Swing{},true,o,front,right,up,bob,rest.g,rest.u,rest.d,rest.c);
  const Hold wind={at(.62f,-.16f,.54f),way(.30f,.90f,-.18f),way(-.62f,.10f,.78f),at(1.06f,-1.0f,.36f)};
- const Hold hit={at(.46f,-.44f,.66f),way(-.40f,.62f,.67f),way(-.62f,-.66f,.42f),at(.84f,-1.20f,.42f)};
+ const Hold hit={at(.46f,-.44f,.66f),way(-.52f,.54f,.66f),way(-.62f,-.66f,.42f),at(.84f,-1.20f,.42f)};
  const Hold past={at(-.36f,-.92f,.60f),way(-.80f,.02f,.58f),way(-.40f,-.80f,-.30f),at(.30f,-1.52f,.40f)};
  const float total=mx(1,s.wind+s.drive),w=s.wind/total,k=s.drive/total,f=sat(s.follow),r=mx(0,1-w-k);
  auto blend=[&](V a,V b,V c,V d){return a*r+b*w+mix(c,d,f)*k;};
@@ -825,7 +836,48 @@ void chopPose(const Swing& s,V o,V front,V right,V up,float bob,V &g,V &axis,V &
  const V press=edge*(.024f*s.stick);
  g=g+press;cuff=cuff+press;
 }
+// The longsword: both hands on the grip, and two cuts in turn. One falls from
+// above the right shoulder to the left, the next (`low`) comes in flat.
+// A row is the grip, the way of the blade, the way of its edge, then the right
+// and the left elbow. Elbows and grips are in the view: across, up and depth.
+// The arms never touch: source/test-tools.mjs measures them through each cut.
+const float longHolds[7][15]={
+ {.3f,-.47f,.56f, -.05f,.9f,.42f, -.1f,-.42f,.9f, .86f,-1.26f,.36f, -.5f,-1.5f,.36f},   // At rest.
+ {.54f,-.14f,.5f, .36f,.88f,-.26f, -.3f,.1f,1.f, 1.f,-1.f,.34f, -.4f,-1.4f,.36f},   // Wound up, falling cut
+ {.72f,-.5f,.5f, .8f,.58f,-.26f, -.3f,-.05f,1.f, 1.f,-1.24f,.34f, -.4f,-1.44f,.37f},   // and level cut.
+ {.3f,-.4f,.64f, -.29f,.44f,.86f, -.5f,-.74f,.29f, .9f,-.9f,.46f, -.69f,-1.43f,.36f},   // At the mark.
+ {.29f,-.44f,.64f, -.37f,.25f,.89f, -.87f,-.26f,.3f, 1.f,-.8f,.53f, -.75f,-1.39f,.36f},
+ {-.22f,-.74f,.62f, -.59f,-.1f,.93f, -.31f,-.77f,-.44f, .84f,-1.03f,.44f, -.88f,-1.4f,.35f},   // Past it.
+ {-.19f,-.48f,.62f, -.68f,.27f,.73f, -.32f,-.02f,-.57f, .88f,-.95f,.44f, -1.01f,-1.46f,.3f}};
+void longPose(const Swing& s,float low,V o,V front,V right,V up,float bob,V &g,V &axis,V &edge,V &cuff,V &left){
+ // A narrow screen moves the grip in, not the shoulders.
+ auto at=[&](const float *q,float across){
+  return o+front*q[2]+right*(q[0]*q[2]*across)+up*(q[1]*q[2]*(viewScale>0?viewScale:.6175f));
+ };
+ auto way=[&](const float *q){return norm(right*q[0]+up*q[1]+front*q[2]);};
+ const float narrow=mn(.96f,aspect>0?aspect:.96f),total=mx(1,s.wind+s.drive),w=s.wind/total,k=s.drive/total,f=sat(s.follow),r=mx(0,1-w-k);
+ // How much of each row is in the pose.
+ const float part[7]={r,w*(1-low),w*low,k*(1-f)*(1-low),k*(1-f)*low,k*f*(1-low),k*f*low};
+ g=axis=edge=cuff=left={};
+ for(int i=0;i<7;i++){
+  const float *q=longHolds[i];const V lift=up*(i?0:bob*.55f);
+  g=g+(at(q,narrow)+lift)*part[i];axis=axis+way(q+3)*part[i];edge=edge+way(q+6)*part[i];cuff=cuff+at(q+9,.96f)*part[i];left=left+at(q+12,.96f)*part[i];
+ }
+ axis=norm(axis);edge=norm(edge-axis*dot(edge,axis));
+}
+// Wood on the ground (`down`) takes a straight chop from above instead, also
+// with the right hand alone.
+void axePose(const Swing& s,float down,V o,V front,V right,V up,float bob,V &g,V &axis,V &edge,V &cuff){
+ chopPose(s,o,front,right,up,bob,g,axis,edge,cuff);
+ if(down<=0)return;
+ V a,b,c,d;swingPose(s,true,o,front,right,up,bob,a,b,c,d);
+ g=mix(g,a,down);cuff=mix(cuff,d,down);axis=norm(mix(axis,b,down));
+ edge=mix(edge,c,down);edge=norm(edge-axis*dot(edge,axis));
+}
 extern float pilot[80];
+// Whether the sword in hand is the long one.
+int longBlade=0;
+API(longBlade) void setLongBlade(int on){longBlade=on;}
 // A carried load settles just after each footfall, on the boots' own clock.
 float carryBob(){return .008f*sin1(T*1.7f)+.016f*sat(params[129]*.28f)*sin1(2*pilot[5]-.7f);}
 // 0 at a walk, 1 at a full run.
@@ -877,21 +929,29 @@ API(playerPose) float* playerPose(){return pilot;}
 extern bool guestStance;
 // What the last blow met: 0 is air, 1 is something that stops the edge.
 float toolBite=0;
-int woodTool=0; // A plane or an adze in place of the axe.
 API(toolBite) void setToolBite(float v){toolBite=sat(v);}
 // The player's own stroke. The game's clock for it ends or starts again before
 // the arm is back, so the rest of the old stroke runs on and fades into the
 // next wind-up. A skipped or repeated frame shows the plain pose.
 struct Stroke {
  float at=-1,last=0,tail=9,met=0,aim[3]={};int tool=-1;bool aimed=false;Swing now;
+ // Which of its two cuts the longsword makes. Changes over during the wind-up.
+ float low=0;
+ // Whether the axe chops down at wood on the ground. Settled as a blow starts.
+ bool fell=false;float down=0;
  static float mark(){return params[182]?.218f/.502f:params[248]==15?.43f:.164f/.49f;}
  static float phase(){return params[182]?params[181]:params[249];}
  Swing read(){
   const float hit=mark(),t=phase();
   const bool active=t>0&&t<1;
   if(guestStance)return active?strokeAt(t,hit,0,1):Swing{};
-  const int id=params[182]?100:int(params[248]);
-  const float dt=T-at,span=params[182]?.502f:id==2&&params[250]>=3?.69f:.49f;
+  if(params[182]&&active&&T!=at){
+   if(last<=0||last>=1||t<last-.001f)fell=params[118]==1;
+   const float step=sat(T-at)/.14f;down+=mx(-step,mn(step,fell-down));
+  }
+  const int id=params[182]?100:params[248]==2&&longBlade?102:int(params[248]);
+  if(id==102&&active&&T!=at){const float goal=params[250]==1,step=sat(T-at)/.17f;low+=mx(-step,mn(step,goal-low));}
+  const float dt=T-at,span=params[182]?.502f:id==102||(id==2&&params[250]>=3)?.69f:.49f;
   if(dt==0&&t==last&&id==tool)return now;
   const bool fresh=id!=tool||dt<=0||dt>.2f;
   if(fresh){tail=9;aimed=false;}
@@ -901,9 +961,8 @@ struct Stroke {
   }
   // A hoe always meets soil. The others report what they hit: a trunk stops
   // the edge, a hare hardly does.
-  // The axe and the pickaxe catch, break the chip out and sweep on. Stone
-  // gives way less than wood.
-  const float bite=id==15?1:id==7?.88f*toolBite:id==100&&!woodTool?.65f*toolBite:id==100||id==2?toolBite:0;
+  // At a standing tree the axe catches, breaks the chip out and sweeps on.
+  const float bite=id==15?1:id==100&&!woodTool?mix(.65f,1,down)*toolBite:id==100||id==7||id==2||id==102?toolBite:0;
   now=active?strokeAt(t,hit,bite,strokeEnd):Swing{};
   if(tail<strokeEnd){
    Swing o=strokeAt(tail,hit,met,strokeEnd);
@@ -934,7 +993,7 @@ struct Motion {
   float plant=load*load,weight=pilot[23]*(1-load),sway=cos1(pilot[5])*walk;
   float bounce=.012f*sin1(T*2.45f)*(1-walk)+(.03f+.02f*run)*pace*pace;
   twist=.15f*pace*weight-.21f*jump-.65f*wind+.49f*drive+.18f*follow-.31f*plant;
-  if(params[248]==2){
+  if(params[248]==2&&!longBlade){
    if(params[250]==1)twist-=.32f*follow;
    if(params[250]>=2)twist+=.51f*follow-.26f*wind*(params[250]-2);
   }
@@ -1725,8 +1784,10 @@ void handGeometry(){
  // The hand translates. The tool rotates as a rigid body in a near-sagittal
  // plane, crossing the sight line on the same frame as the gameplay hit.
  const Swing swing=strokes.read();
+ V leftCuff={}; // Where the elbow of a second hand on the handle is.
  auto stroke=[&](V& g,V& axis,V& edge,V& cuff){
-  if(params[182]?!woodTool:params[248]==7)chopPose(swing,body,front,right,up,bob,g,axis,edge,cuff);
+  if(params[182]&&!woodTool)axePose(swing,guestStance?0:strokes.down,body,front,right,up,bob,g,axis,edge,cuff);
+  else if(params[248]==2&&longBlade)longPose(swing,guestStance?0:strokes.low,body,front,right,up,bob,g,axis,edge,cuff,leftCuff);
   else swingPose(swing,params[248]!=2,body,front,right,up,bob,g,axis,edge,cuff);
   if(pilot[4]){
    // Chamber the axe behind the right shoulder and turn the shoulders
@@ -1747,16 +1808,19 @@ void handGeometry(){
   const float t=Stroke::phase(),depth=dot(ray,front);
   if(t>0&&t<1&&(t<Stroke::mark()||!strokes.aimed)&&depth>.12f){
    Swing mark;mark.drive=mark.away=1;
-   V hand,shaft,bit,arm;
-   if(woodTool&&params[182])swingPose(mark,true,{},front,right,up,bob,hand,shaft,bit,arm);
-   else chopPose(mark,{},front,right,up,bob,hand,shaft,bit,arm);
+   V hand,shaft,bit,arm,other;
+   if(params[182]?woodTool:params[248]==7)swingPose(mark,true,{},front,right,up,bob,hand,shaft,bit,arm);
+   else if(params[248]==2)longPose(mark,params[250]==1,{},front,right,up,bob,hand,shaft,bit,arm,other);
+   else axePose(mark,strokes.fell,{},front,right,up,bob,hand,shaft,bit,arm);
    const V edge=hand+shaft*high+bit*out,off=ray*mn(1.f,dot(edge,front)/depth)-edge;
    strokes.aim[0]=dot(off,right);strokes.aim[1]=dot(off,up);strokes.aim[2]=dot(off,front);
+   // Lifting the pickaxe all the way would bring the sleeve up to the eye.
+   if(!params[182]&&params[248]==7){strokes.aim[1]*=.3f;strokes.aim[2]=0;}
    strokes.aimed=true;
   }
   if(strokes.aimed){
    const V shift=(right*strokes.aim[0]+up*strokes.aim[1]+front*strokes.aim[2])*(swing.drive*(1-swing.drop));
-   g=g+shift;cuff=cuff+shift;
+   g=g+shift;cuff=cuff+shift;leftCuff=leftCuff+shift;
   }
  };
  if(pocket::held()){
@@ -2193,8 +2257,8 @@ void handGeometry(){
  }else if(params[248]>=7&&params[248]<=9){
   V g,u,bit,cuff;stroke(g,u,bit,cuff);
   if(params[248]==7){
+   if(!guestStance)land(front,.471f,.30f,g,cuff);
    V reach=forward*(instrument[4]*.22f*sm(0,.34f,params[249])*sm(.9f,.34f,params[249]));
-   land(front,.471f,.30f,g,cuff);
    g=g+reach;cuff=cuff+reach*.7f;
   }
   const int tool=params[248]==7?toolkit::Pickaxe:params[248]==8?toolkit::Fork:toolkit::Staff;
@@ -2206,6 +2270,15 @@ void handGeometry(){
   stroke(g,u,edge,cuff);
   auto blade=equipment::kit[equipment::Blade];
   const V side=norm(cross(u,edge)),gold=blade?blade.trim():toolkit::brass;
+  if(longBlade){
+   if(!guestStance)land(front,.44f,.02f,g,cuff);
+   const V steel=blade?mix(blade.shell(),toolkit::steel,.35f):toolkit::steel;
+   toolkit::draw(toolkit::Longsword,g,edge*sin1(1.35f)+side*cos1(1.35f),u,steel,gold);
+   glove(g,cuff,1,u,.0215f);
+   // The left hand stays by the pommel, unless it carries the torch.
+   if(!params[180]&&!(pilot[4]&&pilot[41]))glove(g-u*.170f,leftCuff,-1,u,.0195f);
+   modelTail={};return;
+  }
   const bool practice=!blade&&pilot[9]!=0;
   // At rest the flat of the blade shows. It turns to the edge for a blow.
   const float roll=mix(.62f,1.5f,sat(swing.wind+swing.drive+swing.follow));

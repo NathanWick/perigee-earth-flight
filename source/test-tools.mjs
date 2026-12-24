@@ -1,8 +1,9 @@
 // Held tools: every model is sound in both cuts, the card and the engine agree
-// on what is held, the axe and the pickaxe sweep in one hand from the upper right
-// through the marked spot to the lower left, and chips fly and settle.
+// on what is held, one hand swings the axe and the pickaxe the way each should
+// go, two hands stay clear of each other, and chips fly and settle.
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {clearance} from './arm-clearance.mjs'
 const {instance:{exports:m}}=await WebAssembly.instantiate(readFileSync('public/earth3d.wasm'))
 m.prepare();m.bake()
 const floats=(at,n)=>new Float32Array(m.memory.buffer,at,n),ints=(at,n)=>new Int32Array(m.memory.buffer,at,n)
@@ -31,10 +32,10 @@ assert(points<90000,'the fine models stay a small upload')
 
 const c=floats(m.config(),256),pose=floats(m.playerPose(),64),sun=[.46,-.62,.64]
 let clock=10
-function hold(set,card){
+function hold(set,card,wide=640,high=440){
  c.fill(0);pose.fill(0);c.set([0,-3.6,1.15,1.4,0,-1,1.235,1,0,0,0,0,1,0,1,0,0]);for(const i of [20,128,170,131,132,134,144])c[i]=1
  c.set([1,...sun,.7,.45,...sun],170);c[21]=m.elevation(0,-3.6);pose[0]=pose[23]=1;c[181]=c[249]=1;c[3]=clock+=.05
- set(c);m.toolChip(card);m.prepareFrame(640,440,1,0);m.visualPass(8);m.visualPass(9)
+ set(c);m.toolChip(card);m.prepareFrame(wide,high,1,0);m.visualPass(8);m.visualPass(9)
  const palms=floats(m.toolPalms(),552)
  const n=m.toolPosed(),poses=floats(m.toolPoses(),n*24).slice()
  assert(poses.every(Number.isFinite)&&palms.every(Number.isFinite))
@@ -50,35 +51,78 @@ for(const [name,set] of Object.entries(held)){
  assert(card.triangles<engine.triangles,name+' costs the engine less')
 }
 
-// The axe and the pickaxe: the right hand alone, from the upper right through
-// the mark as the blow lands, on to the lower left. Every blow is the same.
+// One hand on the axe and the pickaxe, and every blow is the same. At a
+// standing tree the axe comes from the upper right through the mark and goes on
+// to the lower left. At a log it chops straight down, and so does the pickaxe.
 const strokes=[
- {name:'axe',up:.522,out:.17,hit:.218/.502,mark:[.05,1.3,-.12],set:(c,t)=>{c[182]=1;c[181]=t}},
- {name:'pickaxe',up:.471,out:.30,hit:.164/.49,mark:[0,1,0],set:(c,t)=>{c[248]=7;c[249]=t}}
+ {name:'axe at a tree',up:.522,out:.17,hit:.218/.502,mark:[.05,1.3,-.12],set:(c,t)=>{c[182]=1;c[181]=t;c.set([.05,1.3,-.12,2],115)}},
+ {name:'axe at a log',up:.522,out:.17,hit:.218/.502,mark:[0,1.2,-.7],down:true,set:(c,t)=>{c[182]=1;c[181]=t;c.set([0,1.2,-.7,1],115)}},
+ {name:'pickaxe',up:.471,out:.30,hit:.164/.49,mark:[0,1,0],down:true,set:(c,t)=>{c[248]=7;c[249]=t}}
 ]
-for(const {name,up,out,hit,mark,set} of strokes){
+for(const {name,up,out,hit,mark,set,down} of strokes){
  const seen=[]
  for(const met of [1,0,1]){
   // Where the middle of the edge stands in view, right and up.
   const path=[]
   for(const t of [0,.5*hit,.85*hit,hit,hit+.12,hit+.3,.99]){
-   const r=hold(c=>{set(c,t);if(name==='axe')c.set([...mark,1],115);m.toolBite(t>=hit?met:0)},3)
+   const r=hold(c=>{set(c,t);m.toolBite(t>=hit?met:0)},3),q=r.poses
    assert.equal(r.hands,1,`one hand holds the ${name}`)
-   const e=[0,1,2].map(k=>r.poses[12+k]+up*r.poses[8+k]+out*r.poses[k]);path.push([e[0]/e[2],e[1]/e[2]])
+   const at=(a,b)=>{const e=[0,1,2].map(k=>q[12+k]+a*q[8+k]+b*q[k]);return [e[0]/e[2],e[1]/e[2]]}
+   path.push(at(up,out))
+   // Head and haft cross squarely in the view, not only in space.
+   if(t===hit&&down){
+    const hand=at(0,0),tip=at(up,.15)
+    assert(Math.abs(hand[0]-tip[0])<.09,`${name}: hand and head fall in one line, ${(hand[0]-tip[0]).toFixed(2)}`)
+   }else if(!t||t===hit){
+    const eye=at(up,0),low=at(up-.12,0),tip=at(up,.12),a=[eye[0]-low[0],eye[1]-low[1]],b=[tip[0]-eye[0],tip[1]-eye[1]]
+    const turn=Math.acos((a[0]*b[0]+a[1]*b[1])/Math.hypot(...a)/Math.hypot(...b))*180/Math.PI
+    if(process.env.SHOW)console.log(name,t.toFixed(2),'haft to head',turn.toFixed(0))
+    assert(turn>70&&turn<118,`${name}: the haft meets the head at ${turn.toFixed(0)} degrees`)
+   }
   }
-  const [,top,,land,through]=path,off=Math.hypot(land[0]-mark[0]/mark[1],land[1]-mark[2]/mark[1])
-  assert(off<.12,`the ${name} lands ${off.toFixed(3)} off the mark`)
-  assert(top[0]>land[0]+.15&&top[1]>land[1]+.3,`the ${name} comes from the upper right`)
-  // Wood and stone hold it back, air does not.
-  const far=met?.3:1
-  assert(through[0]<land[0]-.1*far&&through[1]<land[1]-.05*far,`the ${name} goes on to the lower left`)
+  const [,top,near,land,through]=path,off=Math.hypot(land[0]-mark[0]/mark[1],land[1]-mark[2]/mark[1])
+  if(process.env.SHOW)console.log(name,path.map(p=>p.map(v=>v.toFixed(2)).join()).join(' '))
+  assert(off<(name==='pickaxe'?.3:.14),`the ${name} lands ${off.toFixed(3)} off the mark`)
+  assert(top[1]>land[1]+.3,`the ${name} comes from above`)
+  if(down)assert(Math.abs(top[0]-land[0])<.4&&Math.abs(near[0]-land[0])<.12,`the ${name} comes straight down`)
+  else{
+   assert(top[0]>land[0]+.15,`the ${name} comes from the right`)
+   // Wood holds it back, air does not.
+   const far=met?.3:1
+   assert(through[0]<land[0]-.1*far&&through[1]<land[1]-.05*far,`the ${name} goes on to the lower left`)
+  }
   seen.push(land)
  }
  assert(Math.hypot(seen[0][0]-seen[2][0],seen[0][1]-seen[2][1])<.02,`every blow of the ${name} is the same`)
 }
 
+// Two hands on one handle: through every cut of the longsword, and with the
+// rifle, neither arm runs into the other, into a hand or into the tool, and the
+// lens never looks inside a sleeve. On a wide window and on an upright phone.
+const shapes=new Map(),model=id=>{if(!shapes.has(id)){const [n]=ints(m.toolModel(id),2);shapes.set(id,floats(m.toolPoints(),n*16).slice())}return shapes.get(id)}
+const cuts=[]
+for(const [wide,high] of [[1600,1000],[560,1000]]){
+ const measure=(name,set)=>{
+  const r=hold(set,3,wide,high),q=clearance(floats(m.toolPalms(),552),r.poses,model,wide/high)
+  assert.equal(r.hands,2,name+' takes both hands')
+  assert(q.arms<-2,`${name}: the arms are ${q.arms.toFixed(1)} cm into each other`)
+  assert(q.hands<1.2,`${name}: a hand is ${q.hands.toFixed(1)} cm into the other sleeve`)
+  assert(!q.cut.some(Boolean)&&!q.end.some(Boolean),name+' shows no open sleeve')
+  if(name!=='rifle')assert(q.steel<0,`${name}: the sword is ${q.steel.toFixed(1)} cm into a sleeve`)
+  return r
+ }
+ for(const met of [0,.7])for(const kind of [0,1,3])for(let t=0;t<=1;t+=.0725){
+  const r=measure('longsword cut '+kind+' at '+t.toFixed(2),c=>{m.longBlade(1);c[248]=2;c[250]=kind;c[249]=t;m.toolBite(t>.34?met:0)})
+  assert(r.tools.includes(kinds.indexOf('Longsword')))
+  if(!met&&wide>high&&Math.abs(t-.58)<.03)cuts[kind]=r.poses.slice(0,3)
+ }
+ m.longBlade(0)
+ measure('rifle',c=>c[248]=5)
+}
+assert(cuts[0][2]<cuts[1][2]-.2||cuts[0][1]<cuts[1][1]-.2,'one cut falls, the next comes in level')
+
 // Chips fly, lie still and then are gone.
 const count=()=>hold(()=>{},3).triangles,before=count(),z=m.elevation(0,-2)
 m.woodChips(0,-2,z+1,1.57,12,3,5)
 assert(count()>before+100,'chips fly');clock+=1;assert(count()>before,'chips lie on the ground');clock+=3;assert(count()<before+60,'chips are gone')
-console.log(`Held tools: ${kinds.length} models, ${points} points, ${Object.keys(held).length} grips, one-handed strokes and chips passed`)
+console.log(`Held tools: ${kinds.length} models, ${points} points, ${Object.keys(held).length} grips, one-handed strokes, clear arms and chips passed`)

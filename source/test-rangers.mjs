@@ -59,7 +59,7 @@ assert.equal(JSON.parse(localStorage.getItem('perigee.rangers.1')).hand,0)
 trail.key('Digit1')
 assert(!trail.saw&&trail.axe)
 trail.select(0)
-for(const i of [15,5,1,2,3,4,8,9,16,14,-1,0]){trail.cycle(1);assert.equal(trail.selected,i)}
+for(const i of [15,5,1,17,2,3,4,8,9,16,14,-1,0]){trail.cycle(1);assert.equal(trail.selected,i)}
 // 8 empties the hands, and so does a second click on the belt. Using empty
 // hands with nothing to chop or mine leaves them empty.
 trail.key('Digit1');assert.equal(trail.selected,0)
