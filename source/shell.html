@@ -33,6 +33,7 @@
 <link rel="stylesheet" href="./button-labels.css?v=267">
 <link rel="stylesheet" href="./phone-screen.css?v=319">
 <link rel="stylesheet" href="./clear-hands.css?v=369">
+<link rel="stylesheet" href="./pilot-hud.css?v=1">
 </head>
 <body class="parked walking">
 <script src="./voyage.js?v=282"></script>
@@ -69,13 +70,18 @@
 <button id="timePace" title="Resume normal calendar speed" hidden></button>
 <div id="course"><canvas id="compass"></canvas></div>
 <svg id="aim" viewBox="0 0 108 58" stroke="white" fill="none" stroke-width="1.5"><path d="M10 29h19l5 5m64-5H79l-5 5M44 19a14 14 0 0 1 20 0M44 39a14 14 0 0 0 20 0"/><circle cx="54" cy="29" r="2" fill="white" stroke="none"/></svg>
+<div id="pilotHud" role="group" aria-label="Flight display">
+<div class="side"><button id="location" title="Open travel"><span id="planetName">Earth</span><small id="zone">On foot</small></button>
+<div id="terrainStats" hidden><span id="summit"></span></div></div>
+<div class="dial" id="hudHeight"><small>Alt</small><b>0</b><i>m</i></div>
+<div class="dial" id="hudSpeed"><small>Spd</small><b>0</b><i>mph</i></div>
+<div class="side"><span id="hudPace"></span>
+<button id="worldStamp" title="Local time · Open time controls"></button></div>
+</div>
 <div id="fieldStatus">
-<button id="location" title="Open travel"><i></i><span id="planetName">Earth</span><small id="zone">On foot</small></button>
-<div id="terrainStats" hidden><svg viewBox="0 0 26 21"><path d="M1 18L10 4l9 14ZM14 10l4-6 7 14h-6M6 11l4 1 2-3"/></svg><span id="summit"></span></div>
 <output id="severe" hidden></output>
 <span id="lakeGauge" hidden></span>
 <span id="worldActivity" aria-label="Active world events" hidden></span>
-<button id="worldStamp" title="Local time · Open time controls"></button>
 </div>
 <section id="miniMap" aria-label="Earth minimap" hidden>
  <button id="miniOpen" title="Open Earth map · Scroll to zoom · Shift-click for world or nearby · Right-click or hold a spot to fly" aria-label="Open Earth map"><canvas id="miniView" width="360" height="216"></canvas></button>
