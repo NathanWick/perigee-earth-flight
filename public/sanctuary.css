@@ -4,6 +4,7 @@
  --art-city:url(./juniper.webp);
  --art-farms:url(./farms.webp);
  --art-towns:url(./towns.webp);
+ --art-hollow:url(./hollow.webp);
  --art-bikini:url(./bikini.webp);
 }
 #zooFeature{position:relative;isolation:isolate;border-radius:15px;margin-bottom:12px;background:#0a2b35 var(--art-zoo) center 55%/cover}

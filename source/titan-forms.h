@@ -1,6 +1,6 @@
-// Cairn, Vesper and Beacon. Each is a different answer to the same question:
+// Cairn, Vesper, Beacon and Bellwether. Each is a different answer to the same question:
 // what tells the eye that this is a kilometre tall? Cairn carries snowfields,
-// pines and waterfalls, Vesper small eyes in a huge hide, Beacon lit storeys.
+// pines and waterfalls, Vesper small eyes in a huge hide, Beacon lit storeys, Bellwether rivets, seedlings and a small bell.
 struct Stance {
  float *q;int id;float t,wind,bob,lean,hit;bool alive;
  V neck,head;
@@ -360,6 +360,139 @@ void beacon(Stance &s){
  }
  }
  bind(id,from,SKULL,s.head,inspect[id]*.87f);
+}
+// A walking boiler that the village foundry never sold. Riveted iron drums,
+// round lamps for eyes and one copper bell that hangs in its chest.
+void bellwether(Stance &s){
+ const int id=s.id;const float bob=s.bob,lean=s.lean;
+ const V iron=mix(rgb(0x666c70),rgb(0xffc27a),s.hit*.5f),deepIron=rgb(0x2a2e31),pale=iron*1.16f,copper=rgb(0xb8673a),black=rgb(0x15181a);
+ const V flame=V{255,206,120}*(.92f+.08f*sin1(s.t*3.1f)*sin1(s.t*1.7f+1));
+ Coat plate={PLATE,iron,iron*.55f,rgb(0),0,0,1},shade=plate,brass=plate;
+ shade.main=deepIron;shade.dark=deepIron*.5f;brass.main=copper;brass.dark=copper*.5f;
+ // Turned parts: a skin over rings around one upright axis, a little
+ // shallower than wide when `deep` is below one.
+ auto turned=[&](V at,const float (*q)[2],int n,int around,int along,const Coat &c,float deep=1){
+  Ring r[12];for(int i=0;i<n;i++)r[i]={at+axisZ*q[i][0],q[i][1],q[i][1]*deep};
+  skin(r,n,axisY,around,along,c);
+ };
+ // A riveted drum along a limb: straight sides, rolled ends and two straps.
+ auto drum=[&](V a,V b,float f0,float f1,float r0,float r1){
+  V p=mix(a,b,f0),q=mix(a,b,f1),n=norm(q-p)*k;
+  Ring r[]={{p-n*3,r0*.72f,r0*.72f},{p,r0*.95f,r0*.95f},{p+n*7,r0,r0},{q-n*7,r1,r1},{q,r1*.95f,r1*.95f},{q+n*3,r1*.72f,r1*.72f}};
+  skin(r,6,axisY,22,10,plate);
+  for(int j=0;j<=1;j++){V o=mix(p,q,j?.86f:.14f);float w=mix(r0,r1,j?.86f:.14f)+4;beam(o-n*7,o+n*7,w,w,pale,farRig?12:20);}
+ };
+ // The bare shaft that a drum slides over, and a wheel for a joint.
+ auto shaft=[&](V a,V b,float r){beam(a,b,r,r,deepIron,10);};
+ auto wheel=[&](V p,float r,float w){
+  beam(p-axisY*w,p+axisY*w,r,r,deepIron,farRig?10:18);
+  for(int a=-1;a<=1;a+=2){beam(p+axisY*(a*(w-9)),p+axisY*(a*(w+5)),r*1.1f,r*1.1f,pale,farRig?10:18);beam(p+axisY*(a*w),p+axisY*(a*(w+13)),r*.36f,r*.3f,copper,10);}
+ };
+ for(int i=-1;i<=1;i+=2){
+  Region leg(id,i<0?4:5);
+  float *f=feet[id]+(i<0?0:2),stride=f[0]/113,foot=s.q[i<0?14:15];
+  V hip=pos(-20,i*98,456+bob*.4f),knee=pos(58+inspect[id]*60+stride*54,i*112,256+foot*.46f),ankle=pos(f[0],f[1],78+foot);
+  int from=count;
+  shaft(hip,knee,31);drum(hip,knee,.08f,.66f,58,52);
+  bind(id,from,thighOf(i),hip,pitchOf(hip,knee));from=count;
+  wheel(knee,47,44);shaft(knee,ankle,33);drum(knee,ankle,.26f,.92f,56,72);
+  bind(id,from,Bone(thighOf(i)+1),knee,pitchOf(knee,ankle));from=count;
+  {Sole pad(id,i,foot);pad.contact(true,deepIron);
+   // Broad round shoes, each cast like the mouth of a bell.
+   constexpr float shoe[][2]={{4,0},{6,104},{24,110},{44,98},{66,74},{90,58},{104,0}};
+   turned(pad.base+axisX*20,shoe,7,24,14,plate);
+   beam(pad.base+axisX*20+axisZ*8,pad.base+axisX*20+axisZ*22,114,114,pale,farRig?12:24);}
+  bind(id,from,Bone(thighOf(i)+2),ankle);
+ }
+ int from=count;
+ V body=pos(-24+lean*.8f,0,bob),hips=pos(-20+lean*.3f,0,bob*.4f);
+ // Hips, then a waist of stacked rings that lets it bend.
+ constexpr float seatOf[][2]={{404,0},{408,92},{426,122},{470,128},{490,108},{494,0}};
+ turned(hips,seatOf,6,28,10,plate,.86f);
+ beam(hips+axisZ*446-axisY*126,hips+axisZ*446+axisY*126,40,40,deepIron,14);
+ for(int j=0;j<4;j++){V p=mix(hips,body,j/3.f)+axisZ*(500+j*17.f);beam(p-axisZ*7,p+axisZ*7,j%2?92:102,j%2?92:102,j%2?deepIron:pale*.8f,farRig?12:26);}
+ // The boiler. Round shoulders, straight sides and a domed lid.
+ constexpr float boiler[][2]={{556,0},{558,124},{576,162},{606,182},{690,198},{762,198},{800,172},{824,112},{834,0}};
+ turned(body,boiler,9,40,30,plate,.76f);
+ for(int j=0;j<3;j++){
+  constexpr float at[][2]={{584,167},{676,197},{768,197}};
+  Ring r[]={{body+axisZ*(at[j][0]-7),at[j][1]*.96f,at[j][1]*.72f},{body+axisZ*(at[j][0]-6),at[j][1]+5,at[j][1]*.76f+5},{body+axisZ*(at[j][0]+6),at[j][1]+5,at[j][1]*.76f+5},{body+axisZ*(at[j][0]+7),at[j][1]*.96f,at[j][1]*.72f}};
+  Coat c=plate;c.main=pale;skin(r,4,axisY,40,6,c);
+ }
+ // An arched window in the chest with a copper bell and a small fire.
+ {V at=body+axisX*142+axisZ*672;
+  casing(at-axisX*4,14,62,60,1,black);beam(at-axisX*18+axisZ*58,at+axisX*10+axisZ*58,62,62,black,farRig?12:24);
+  for(int a=-1;a<=1;a+=2)casing(at+axisX*8+axisY*(a*62)-axisZ*2,12,8,62,1,pale);
+  casing(at+axisX*8-axisZ*66,16,74,9,1,pale);
+  V last;for(int j=0;j<=10;j++){float u=PI*j/10;V p=at+axisX*8+axisY*(cos1(u)*62)+axisZ*(58+sin1(u)*62);if(j)beam(last,p,8,8,pale,6);last=p;}
+  float swing=sin1(s.t*2)*9;V top=at+axisX*16+axisZ*100;
+  constexpr float bell[][2]={{-122,30},{-118,46},{-108,44},{-86,34},{-52,28},{-30,20},{-20,0}};
+  turned(top+axisY*swing,bell,7,20,12,brass);beam(top-axisY*30-axisZ*14,top+axisY*30-axisZ*14,6,6,deepIron,6);
+  oval(top+axisY*(swing*1.8f)-axisZ*126,{10,10,11},pale,8);
+  int first=count;beam(at+axisX*6-axisZ*56,at+axisX*13-axisZ*56,40,40,flame*.55f,14);shine(first);
+ }
+ // One short stack behind the left shoulder. Seedlings have taken the other.
+ {V p=body-axisX*92+axisY*84+axisZ*800;beam(p,p+axisZ*104,24,22,deepIron,12);beam(p+axisZ*92,p+axisZ*112,31,31,pale,14);beam(p+axisZ*30,p+axisZ*40,29,29,copper,14);}
+ if(!farRig)for(int j=0;j<6;j++){
+  float f=rand1(j+id+811);V p=body-axisX*(30+f*84)-axisY*(56+j*17.f)+axisZ*(800-j*5.f);
+  beam(p,p+axisZ*(24+18*f),3.2f,1.8f,rgb(0x5a3b26),5);
+  stone(p+axisZ*(40+22*f),18+7*f,18+7*f,16+7*f,mix(rgb(0xc2401f),rgb(0xeaa62c),rand1(j+77)),6);
+ }
+ bind(id,from,TRUNK,pos(lean,0,bob));
+ for(int a=-1;a<=1;a+=2){
+  Region limb(id,a>0?2:3);
+  Reach r=reachOf(s,a,{-22+lean*.8f,a*244.f,764+bob},{-26,a*276.f,546+bob*.8f},{44,a*272.f,322+bob*.6f});
+  seat(id,a>0?1:2,r.a+axisZ*66);
+  if(a<0&&openPalm(id,r.a,r.b,r.c,iron,deepIron))continue;
+  from=count;
+  // A plain round cap over the joint, with one strap across the top.
+  oval(r.a,{64,58,64},iron,farRig?10:20);beam(r.a-axisY*6,r.a+axisY*6,67,67,pale,farRig?12:24);
+  shaft(r.a,r.b,29);drum(r.a,r.b,.34f,.74f,43,40);
+  bind(id,from,upperOf(a),r.a,pitchOf(r.a,r.b));from=count;
+  wheel(r.b,38,36);shaft(r.b,r.c,28);drum(r.b,r.c,.22f,.90f,46,58);
+  Coat glove=shade;glove.main=iron*.72f;glove.dark=iron*.4f;
+  fist(r.c+(r.c-r.b)*.08f,r.c-r.b,axisX+axisY*(-.4f*a),.74f,glove,false,pale);
+  bind(id,from,Bone(upperOf(a)+1),r.b,pitchOf(r.b,r.c));
+  heldRock(s,r.c,{STONE,slate,basalt,rgb(0),30,0,2});
+ }
+ Region face(id,1);
+ from=count;
+ V head=s.head;
+ for(int j=0;j<3;j++){V p=mix(body+axisZ*826,head-axisZ*62,j/2.f);beam(p-axisZ*8,p+axisZ*8,j%2?48:56,j%2?48:56,j%2?pale:deepIron,16);}
+ {Nod tilt(id,s.t);
+ // The head is a bell too: a rolled rim, a waist and a round crown.
+ constexpr float helm[][2]={{-66,0},{-64,86},{-56,96},{-44,92},{-26,82},{10,77},{58,74},{98,62},{124,38},{136,0}};
+ turned(head,helm,10,32,22,plate);
+ beam(head-axisZ*60,head-axisZ*50,99,99,pale,farRig?14:28);beam(head+axisZ*62,head+axisZ*70,76,75,pale,farRig?14:28);
+ // Two lamps look out of one dark slot. The lids close for a blink.
+ float lid=blink(s);
+ casing(head+axisX*64+axisZ*20,16,58,25,1,black);
+ for(int a=-1;a<=1;a+=2){
+  V e=head+axisX*76+axisY*(a*27)+axisZ*20;
+  beam(e-axisX*2,e+axisX*8,21,21,deepIron*.8f,farRig?10:18);
+  jewel(e+axisX*8,{7,15,1.5f+13.5f*lid},flame,12);jewel(e+axisX*13,{4,7,1+6*lid},mix(flame,V{255,255,245},.75f),10);
+ }
+ casing(head+axisX*72+axisZ*49,18,62,5,1,pale);
+ for(int a=-1;a<=1;a+=2){V e=head+axisY*(a*76)+axisZ*18;beam(e,e+axisY*(a*13),24,22,deepIron,14);beam(e+axisY*(a*12),e+axisY*(a*17),13,12,copper,12);}
+ }
+ bind(id,from,SKULL,s.head,inspect[id]*.87f);
+}
+// Its crown is a weathervane that carries the jewel in a ring.
+void vane(V p,int id,bool alive){
+ gem[id]=count;const V iron=rgb(0x2c2622),gold=rgb(0xe0a847);
+ seat(id,0,p+axisZ*(alive?122:22));
+ beam(p-axisZ*20,p+axisZ*22,7,4,iron,6);
+ if(alive){
+  p=p+axisZ*62;int from=count;
+  for(int i=0;i<6;i++){
+   float u=i*TAU/6,v=(i+1)*TAU/6;
+   V l=p+axisX*(cos1(u)*36)+axisY*(sin1(u)*36),r=p+axisX*(cos1(v)*36)+axisY*(sin1(v)*36);
+   face(l,r,p-axisZ*44,i%2?0xff1f7fe8:0xff3fa4ff);face(l,r,p+axisZ*44,i%2?0xff6cc4ff:0xffb4e4ff);
+  }
+  shine(from);
+  for(int i=0;i<14;i++){float u=i*TAU/14,v=(i+1)*TAU/14;beam(p+axisY*(cos1(u)*58)+axisZ*(sin1(u)*58),p+axisY*(cos1(v)*58)+axisZ*(sin1(v)*58),4,4,gold,5);}
+ }
+ endGem[id]=count;
 }
 // A crown of forged tines that lean inward around a floating ruby.
 void crown(V p,int id,bool alive){

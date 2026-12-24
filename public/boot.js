@@ -65,7 +65,7 @@ const earthBoot=(()=>{
  }
  // Which land a world stands on (source/landform.h). A world keeps the one
  // it started with. A room says it in its key, like its rivers.
- const landOf=room=>!globalThis.groundId&&(room?['b','c'].includes(room[12]):globalThis.worldVault?.getItem?.('perigee.land')==='1')
+ const landOf=room=>!globalThis.groundId&&(room?'bcef'.includes(room[12]):globalThis.worldVault?.getItem?.('perigee.land')==='1')
  const land=landOf(((globalThis.voyage?.page||globalThis).location?.hash||'').match(/crew=([a-f0-9]{32})/i)?.[1]?.toLowerCase())
  async function download(path,update){
   const controller=new AbortController()
@@ -145,7 +145,7 @@ const earthBoot=(()=>{
    finally{file.done=true;atlasProgress()}
   }
   const chart=globalThis.groundId||typeof earthChart==='undefined'?null:earthChart.load(layer,atlasProgress).catch(e=>{console.warn('Regional geography unavailable',e);return null})
-  const files=['earth3d.wasm?v=320','hull.bin?v=117','sward.webp','weather-field.bin']
+  const files=['earth3d.wasm?v=323','hull.bin?v=117','sward.webp','weather-field.bin']
   const load=files.map((name,i)=>download(name,(b,size)=>{
    got[i]=Math.min(1,b/(size||[600000,2045568,740000,425984][i]))
    show(2+got.reduce((a,b)=>a+b,0)*7.5,'Downloading Earth',name.split('?')[0]+' · '+Math.ceil(b/1024)+' KiB')
