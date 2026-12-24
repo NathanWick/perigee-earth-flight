@@ -13,7 +13,7 @@ const lib=['physics','universe','wild','lives','kinds','things','herd','session'
 const reserveData=read('public/reserves.js','utf8').split('function reservePoint')[0]
 Function('m','c','$','document','localStorage','assert','read',reserveData+lib+`
 let s=home(),panel='',joined=false,forge={enabled:false},audio=false,paused=false,sun=.8,said=[]
-const fieldcraft={lit:false,swish(){},reward(){}},pad={using:false}
+const crewMotion={pose:()=>({}),packet(){}},fieldcraft={lit:false,swish(){},reward(){}},pad={using:false}
 function notify(t){said.push(t)}
 function menu(){}
 const alpine={local:p=>[(p.lon-HOME_LON)*R*Math.cos(HOME_LAT),(p.lat-HOME_LAT)*R]}

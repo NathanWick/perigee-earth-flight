@@ -408,6 +408,7 @@ API(waterDepth) float waterDepth(float x,float y);
 #include "orifice.h"
 namespace ground{float drink(double,double);float damp(double,double);} // ground.h
 namespace hollows{void boulder(V,V,V,U,int);} // underground.h
+#include "slices.h"
 #include "drainage.h"
 #include "impact-snow.h"
 API(waterDepth) float waterDepth(float x,float y){
@@ -2639,7 +2640,7 @@ void flora(){
    }
   }else{
    const auto lie=woodland::restOf(site,1);const float f=k/site.size,years=ages::since(0);
-   woodland::stone(V{x-modelTile.x,y-modelTile.y,groundAt(x,y)},lie.wide*f,lie.tall*f,id,winterCover(x,y),years,years>0?1-dryland(x,y):0,d<(gpu?22:9)?1:0,lie.dx,lie.dy);
+   woodland::stone(V{x-modelTile.x,y-modelTile.y,groundAt(x,y)},lie.wide*f,lie.tall*f,id,winterCover(x,y,terrainZ(x,y)),years,years>0?1-dryland(x,y):0,d<(gpu?22:9)?1:0,lie.dx,lie.dy);
   }
  });
  if(planet::barren()||(!params[131]&&mx(ab(X),ab(Y))+30*root(rangeScale)<560&&winterCover(X,Y)>.999f))return;
@@ -3073,7 +3074,7 @@ void dolphin(float x,float y,float a,float t,U id){
 namespace orchard { void indexBeds(); bool seek(double,double,float,double&,double&,float&,bool=false); }
 namespace solid {
 struct Shape{double x,y;float z,dx,dy,dz,r,q,len,wid,sn,cs;};
-int refuses(double,double,double,double,float,float,bool);
+int refuses(double,double,double,double,float,float,bool,bool plants=true);
 extern "C" int hits(double,double,float,float,int);
 }
 namespace flow {
@@ -3214,6 +3215,13 @@ void spaceship(float x,float y,float z,float a,bool chase=false,bool guest=false
 }
 extern float incr[PIX];
 #include "giants.h"
+// What the player's hands hold beyond the drawing options, for their friends.
+API(heldState) float* heldState(){
+ static float now[5];
+ now[0]=grove::woodTool;now[1]=grove::toolBite;
+ now[2]=grove::strokes.down;now[3]=grove::strokes.low;now[4]=grove::longBlade;
+ return now;
+}
 // Crew members wear the same suit, hands and tools as the local pilot. Lend
 // them the rig for one pass, then put every borrowed value back.
 struct CrewStep {float x,y,at,phase,strike,was;};
@@ -3233,7 +3241,7 @@ bool crewRig(int i,float x,float y,float z,const float *q,const float *kit,float
  portrait::Restore a(pilot);portrait::Restore b(params);portrait::Restore c(lamps::source);portrait::Restore d(portable::task[0]);
  portrait::Restore e(equipment::kit);portrait::Restore g(grove::sawing);portrait::Restore t(grove::instrument);
  portrait::Restore w(grove::woodTool);portrait::Restore long_(grove::longBlade);portrait::Restore clock(T);
- portrait::Restore hose(carry::nozzle.mode);portrait::Restore box(carry::cargo.mode);
+ portrait::Restore hose(carry::nozzle.mode);portrait::Restore box(carry::cargo);
  carry::nozzle.mode=carry::cargo.mode=0;
  memset(pilot,0,sizeof pilot);memset(equipment::kit,0,sizeof equipment::kit);
  constexpr int borrowed[]={115,116,117,118,180,181,182,248,249,250,254};
@@ -3254,10 +3262,7 @@ bool crewRig(int i,float x,float y,float z,const float *q,const float *kit,float
  if(armor&2)equipment::kit[equipment::Torso]=copper;
  if(armor&4)equipment::kit[equipment::Boots]=copper;
  float under=z-footing(x,y,z+.4f);
- if(mode==summits::Swimming||mode==summits::Climbing){
-  pilot[mode==summits::Swimming?36:38]=1;
-  pilot[37]=mode==summits::Swimming?T*2.4f+s.phase*.6f:held[1]*2.85f;
- }else if(mode==summits::Saddled){pilot[6]=0;pilot[19]=held[1];pilot[29]=raised;}
+ if(mode==summits::Swimming){pilot[36]=1;pilot[37]=T*2.4f+s.phase*.6f;}else if(mode==summits::Saddled){pilot[6]=0;pilot[19]=held[1];pilot[29]=raised;}
  else if(mode==summits::Seated){pilot[5]=pilot[6]=0;pilot[17]=held[1];pilot[20]=held[2];pilot[12]=held[3];pilot[21]=held[4];}
  else if(under>.22f){pilot[7]=sat(under/.34f);pilot[35]=.2f;}
  else{
@@ -3283,11 +3288,35 @@ bool crewRig(int i,float x,float y,float z,const float *q,const float *kit,float
  // Rides in the fraction of the tool number, below a borrowed look.
  const float fine=kit[0]*16384;grove::longBlade=tool==2&&fine-fl(fine)>.12f&&fine-fl(fine)<.4f;
  params[180]=mode==summits::Saddled||mode==summits::Seated?0:kit[4];
+ float tilt=kit[3];
+ // With the friend's own body at hand none of the above has to be guessed.
+ if(const float *b=summits::friendBody[i];b[4]>0){
+  const float outfit=pilot[40],lands=pilot[33];
+  memcpy(pilot,b,sizeof pilot);
+  pilot[1]=eye.x-x;pilot[2]=eye.y-y;pilot[3]=eye.z-z-b[1];pilot[40]=outfit;
+  pilot[33]=mx(b[33],lands);
+  // The canopy keeps its own bearing. Everyone else turns with the body.
+  const float face=turn+b[11];
+  pilot[11]=face-TAU*fl(face/TAU+.5f);
+  const float *held=b+summits::BodyTool,*blade=b+summits::BodySaw;
+  constexpr int options[]={180,181,182,248,249,250};
+  for(int j=0;j<6;j++)params[options[j]]=held[j];
+  memcpy(grove::instrument,held+6,5*sizeof(float));
+  grove::woodTool=held[11];
+  grove::guestDown=b[summits::BodyMore];grove::guestLow=b[summits::BodyMore+1];grove::longBlade=b[summits::BodyMore+2]>0;
+  memcpy(grove::sawing,blade,sizeof grove::sawing);
+  tilt=b[2];
+  // What both arms hold, ahead of and beside the friend.
+  if(const float *grip=b+summits::BodyGrip;grip[3]>0){
+   const float fx=sin1(q[3]),fy=cos1(q[3]);
+   carry::cargo={x+fx*grip[0]+fy*grip[1],y+fy*grip[0]-fx*grip[1],z+grip[2],grip[3],grip[4],grip[5],grip[6]};
+  }
+ }
  T+=i*1.7f;
  figure::plain=sq(x-X)+sq(y-Y)>sq(params[144]==2?6:11);
- grove::guestStance=true;grove::guestPitch=mx(-1.1f,mn(1.1f,kit[3]));
+ grove::guestStance=true;grove::guestPitch=mx(-1.1f,mn(1.1f,tilt));
  grove::handGeometry();
- grove::guestStance=figure::plain=false;
+ grove::guestStance=figure::plain=false;grove::guestDown=grove::guestLow=0;
  return true;
 }
 #include "dragon.h"
@@ -4385,6 +4414,7 @@ API(drawRiver) int drawRiver(int n,int radius,int topCm,int bottomCm){
  r.west-=pad;r.south-=pad;r.east+=pad;r.north+=pad;
  rivers[drawn::count++]=r;drawn::used=r.end;++drawn::epoch;
  ++revision;bedCache::last=bedCache::baseline=revision;stored=false;
+ runoff::interrupt();
  for(int i=0;i<runoff::tiles;i++){
   auto &t=runoff::tile[i];
   if(!r.contains(8*t.x,8*t.y,8))continue;

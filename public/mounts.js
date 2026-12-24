@@ -2,7 +2,7 @@
 // mounted and where its places are, and everything here follows from that:
 // climbing on, moving along with it, looking around, changing place and
 // getting off. Nothing is stored. A mount uses the same slot as holding on to
-// a Titan, s.climb, so every system that waits for free hands waits here too.
+// a Titan's hand, s.climb, so every system that waits for free hands waits here too.
 globalThis.mounts=(()=>{
  const turn=a=>Math.atan2(Math.sin(a),Math.cos(a))
  const onEarth=q=>(q.body||0)===(globalThis.groundId||0)
@@ -20,7 +20,7 @@ globalThis.mounts=(()=>{
   if(!free()||typeof things==='undefined')return null
   const [x,y]=alpine.local(s),list=[]
   things.hosts(any).forEach((o,i)=>{
-   if(Math.hypot(o.x-x,o.y-y)<=o.reach+o.r)list.push({o,key:o.kind+(o.titan??o.id??i),x:o.x,y:o.y,z:o.z,h:o.h,r:o.r,open:true})
+   if(Math.hypot(o.x-x,o.y-y)<=o.reach+o.r)list.push({o,key:o.kind+(o.id??i),x:o.x,y:o.y,z:o.z,h:o.h,r:o.r,open:true})
   })
   return (list.length?aiming.pick('mount',aiming.line(),list)?.o:null)||(any?things.solid():null)
  }
@@ -29,7 +29,7 @@ globalThis.mounts=(()=>{
   if(!o||!free())return false
   const m={kind:o.kind,o,name:o.name,seat:0,from:null},list=seats(m)
   if(!list.length)return false
-  s.climb={id:o.titan,mount:m,hand:true,eye:1.72,yaw:0}
+  s.climb={mount:m,hand:true,eye:1.72,yaw:0}
   Object.assign(s,{wings:false,gliding:false,falling:false,scoped:false,ducking:false,crouch:0,skid:0,jump:0,jv:0,east:0,north:0,v:0,dive:0})
   s.feet=at0[2]
   move(m,list[0]);m.face=list[0].yaw

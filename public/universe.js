@@ -487,13 +487,13 @@ function canPlunge(q){
 // ducking is the player's choice. crouch is the drop in metres right now.
 const crouchDrop=.62
 function canCrouch(q){
- return !!q.walk&&solid(q.body)&&onFoot(q)&&!q.jump&&!(q.jv>0)&&!q.rideExit&&
+ return !!q.walk&&solid(q.body)&&onFoot(q.climb&&!q.climb.mount?{...q,climb:null}:q)&&!q.jump&&!(q.jv>0)&&!q.rideExit&&
   !(typeof fieldcraft!=='undefined'&&fieldcraft.seated)
 }
 function crouchStep(q,dt,c){
  if(!q.ducking&&!q.crouch)return
  // Running, flying, swimming, riding and sitting all stand up first.
- if(q.ducking&&(c.boost&&(c.forward||c.side)||q.wings||q.swim||q.riding||q.rover||q.climb||
+ if(q.ducking&&(c.boost&&(c.forward||c.side)||q.wings||q.swim||q.riding||q.rover||q.climb?.mount||
     typeof fieldcraft!=='undefined'&&fieldcraft.seated))q.ducking=false
  const old=q.crouch||0,goal=q.ducking?crouchDrop:0
  let next=mix(old,goal,1-Math.exp(-dt*13))

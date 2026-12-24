@@ -766,6 +766,8 @@ Swing strokeAt(float t,float hit,float bite,float end){
  s.away=s.drive;
  return s;
 }
+// A low stump or log can lie under the view. The blow still lands in sight.
+V inSight(V ray,V front,V up){return ray+up*mx(0,-.34f*dot(ray,front)-dot(ray,up));}
 void swingPose(const Swing& s,bool axe,V o,V front,V right,V up,float bob,V &g,V &axis,V &edge,V &cuff){
  auto at=[&](float a,float b,float depth){
   return o+front*depth+right*(a*depth*mn(.96f,aspect>0?aspect:.96f))+up*(b*depth*(viewScale>0?viewScale:.6175f));
@@ -803,14 +805,14 @@ void swingPose(const Swing& s,bool axe,V o,V front,V right,V up,float bob,V &g,V
    }
   }
   if(axe&&(params[182]?!woodTool:params[248]==7)){
-   // At rest the haft leans across the broad head, so that the two meet
-   // squarely in the view and not only in space.
-   const float still=1-sat(wind+drive+follow);
-   axis=norm(mix(axis,norm(up*.86f+front*.42f-right*.27f),still));
-   bit=mix(bit,front*.48f-up*.45f-right*.78f,still);
-   // In the chop hand, haft and head fall in one upright plane ahead.
-   axis=norm(axis-right*(dot(axis,right)*drive));bit=bit-right*(dot(bit,right)*drive);
-   const V aside=right*(.075f*still-.135f*wind);g=g+aside;cuff=cuff+aside*.4f;
+   // At rest the head turns a little on its haft to meet it squarely in the view.
+   bit=bit-right*(.45f*(1-sat(wind+drive+follow)));
+   // The blow slants down from the right shoulder, with the head in the plane
+   // of the slanting haft: seen from the eye, both are one line.
+   V ray={params[115],params[116],params[117]};
+   ray=params[182]&&params[118]&&dot(ray,front)>.12f?inSight(ray,front,up):front;
+   // After a miss the haft points straight ahead, so a fixed slant steadies it.
+   const V flat=norm(cross(ray,axis)+(right*.96f+up*.28f)*.4f);bit=bit-flat*(dot(bit,flat)*drive);
   }
   edge=norm(bit-axis*dot(axis,bit));
 
@@ -927,6 +929,8 @@ API(playerPose) float* playerPose(){return pilot;}
 // +33 contact compression, approach, vertical speed, swimming, stroke
 // phase, climb, flight release weight. The same shoulder drives the arm and tool.
 extern bool guestStance;
+// Which way the stroke of the friend being drawn goes, like `down` and `low`.
+float guestDown=0,guestLow=0;
 // What the last blow met: 0 is air, 1 is something that stops the edge.
 float toolBite=0;
 API(toolBite) void setToolBite(float v){toolBite=sat(v);}
@@ -981,14 +985,14 @@ struct Motion {
  float pace=sin1(pilot[5])*walk;
  float wind=0,drive=0,follow=0,twist=0;
  V chest={},pelvis={};
- bool swimming=pilot[36],climbing=pilot[38],freeHands=false;
+ bool swimming=pilot[36],freeHands=false;
  Motion(){
   if(!pilot[4]||pilot[17]||pilot[19]||pilot[16])return;
   bool axe=params[182],tool=axe||params[248]==2||params[248]==7||params[248]==8||params[248]==9;
   if(tool){Swing s=strokes.read();wind=s.wind;drive=s.drive;follow=s.follow;}
-  freeHands=!pilot[22]&&(pilot[42]>.01f||(pilot[41]&&!params[248]&&!params[180]&&!axe&&!pilot[10])||release>0||climbing||swimming||pilot[48]>0||load>.46f||brace>.65f)&&!(wind+drive+follow)&&!params[118];
+  freeHands=!pilot[22]&&(pilot[42]>.01f||(pilot[41]&&!params[248]&&!params[180]&&!axe&&!pilot[10])||release>0||swimming||pilot[48]>0||load>.46f||brace>.65f)&&!(wind+drive+follow)&&!params[118];
   // Blend into a tuck on ascent and extend the leading foot on approach.
-  if(!swimming&&!climbing&&!release&&!pilot[10]&&!pilot[13]&&pilot[0]==1)
+  if(!swimming&&!release&&!pilot[10]&&!pilot[13]&&pilot[0]==1)
    jump=pilot[7]*(1-.85f*brace);
   float plant=load*load,weight=pilot[23]*(1-load),sway=cos1(pilot[5])*walk;
   float bounce=.012f*sin1(T*2.45f)*(1-walk)+(.03f+.02f*run)*pace*pace;
@@ -1266,16 +1270,10 @@ void legs(V o,Motion &m){
    // Stand tall when still. Flex into the stride before the first step.
    float reach=mix(.406f,.424f,mx(m.walk,mx(m.load,m.brace)));
    b=mix(a,c,.5f)+forward*root(mx(.0016f,sq(reach)-.25f*dot(leg,leg)));
-  }else if(pilot[4]&&(m.swimming||m.climbing)){
-   float stroke=k*sin1(m.stroke);
-   if(m.swimming){
-    float kick=sm(.2f,3,pilot[6]);
-    b=a-u*(.32f-.22f*kick)+f*(.12f-.44f*kick)+r*(.06f*k)+u*(.109f*stroke);
-    c=b-u*(.33f-.18f*kick)-f*(.14f+.2f*kick)+u*(.14f*k*sin1(m.stroke-.76f));
-   }else{
-    b=a-u*(.24f+.13f*stroke)+f*.21f+r*(k*.145f);
-    c=a-u*(.58f+.19f*stroke)+f*.23f+r*(k*.1f);
-   }
+  }else if(pilot[4]&&m.swimming){
+   float stroke=k*sin1(m.stroke),kick=sm(.2f,3,pilot[6]);
+   b=a-u*(.32f-.22f*kick)+f*(.12f-.44f*kick)+r*(.06f*k)+u*(.109f*stroke);
+   c=b-u*(.33f-.18f*kick)-f*(.14f+.2f*kick)+u*(.14f*k*sin1(m.stroke-.76f));
   }else if(pilot[4]&&pilot[7]&&!tuck&&!seat){
    float lead=.5f+.5f*k,ascent=sm(-.67f,.64f,m.rise);
    V ankle=a-u*(.795f-.11f*lead-.1f*ascent)
@@ -1334,11 +1332,9 @@ void legs(V o,Motion &m){
   }else if(m.freeHands){
    V shoulder=o+shoulderAxis*(k*(style==11?.238f:.286f))-u*.294f;
    V hand,elbow;
-   if(m.swimming||m.climbing){
+   if(m.swimming){
     float a=k*sin1(m.stroke),drive=k*cos1(m.stroke);
-    if(m.swimming){
-     hand=shoulder+f*(.12f+.45f*a)+r*(k*(.29f-.22f*drive))+u*(.24f*drive-.11f);
-    }else hand=shoulder+f*(.32f-.105f*drive)+u*(.13f+.39f*a);
+    hand=shoulder+f*(.12f+.45f*a)+r*(k*(.29f-.22f*drive))+u*(.24f*drive-.11f);
    }else{
     // One glove braces against the ground, the other counterbalances.
     V low=shoulder+r*(.12f*k)+f*.11f-u*.54f;
@@ -1388,7 +1384,7 @@ void legs(V o,Motion &m){
     continue;
    }
    equipment::wrist(elbow,hand,k,r,f,u);
-   sleeve(shoulder,elbow,hand,k,m.swimming?.12f:m.climbing?.8f:.4f);
+   sleeve(shoulder,elbow,hand,k,m.swimming?.12f:.4f);
   }else if(fly>0){
    if(flightGrip(k))continue;
    V shoulder=o+r*(k*(style==11?.238f:.282f))-u*.308f;
@@ -1786,8 +1782,8 @@ void handGeometry(){
  const Swing swing=strokes.read();
  V leftCuff={}; // Where the elbow of a second hand on the handle is.
  auto stroke=[&](V& g,V& axis,V& edge,V& cuff){
-  if(params[182]&&!woodTool)axePose(swing,guestStance?0:strokes.down,body,front,right,up,bob,g,axis,edge,cuff);
-  else if(params[248]==2&&longBlade)longPose(swing,guestStance?0:strokes.low,body,front,right,up,bob,g,axis,edge,cuff,leftCuff);
+  if(params[182]&&!woodTool)axePose(swing,guestStance?guestDown:strokes.down,body,front,right,up,bob,g,axis,edge,cuff);
+  else if(params[248]==2&&longBlade)longPose(swing,guestStance?guestLow:strokes.low,body,front,right,up,bob,g,axis,edge,cuff,leftCuff);
   else swingPose(swing,params[248]!=2,body,front,right,up,bob,g,axis,edge,cuff);
   if(pilot[4]){
    // Chamber the axe behind the right shoulder and turn the shoulders
@@ -1807,8 +1803,7 @@ void handGeometry(){
  auto land=[&](V ray,float high,float out,V &g,V &cuff){
   const float t=Stroke::phase(),depth=dot(ray,front);
   if(t>0&&t<1&&(t<Stroke::mark()||!strokes.aimed)&&depth>.12f){
-   // A low stump or log can lie under the view. The blow still lands in sight.
-   ray=ray+up*mx(0,-.34f*depth-dot(ray,up));
+   ray=inSight(ray,front,up);
    Swing mark;mark.drive=mark.away=1;
    V hand,shaft,bit,arm,other;
    if(params[182]?woodTool:params[248]==7)swingPose(mark,true,{},front,right,up,bob,hand,shaft,bit,arm);
@@ -2070,16 +2065,14 @@ void handGeometry(){
     glove(hand,elbow,k,{},0,.17f+.05f*pulse,nullptr,aim);
     continue;
    }
-   if(pilot[36]>0||pilot[38]>0){
+   if(pilot[36]>0){
     // The same strokes the body makes, seen from the eye: one arm reaches
-    // ahead while the other pulls past the hip, or hand over hand upward.
-    const bool swim=pilot[36]>0;
+    // ahead while the other pulls past the hip.
     const float a=k*sin1(pilot[37]),drive=k*cos1(pilot[37]),out=sm(-.5f,1,a),pull=mx(0,-drive);
-    V g=swim?at(k*(.56f-.30f*out+.16f*pull),-1.12f+.66f*out+.08f*drive,.43f+.15f*out):at(k*.44f,-.62f+.46f*a,.52f-.05f*drive);
-    V elbow=g-front*.18f-up*.23f+right*(k*(swim?.07f:.03f));
-    V aim[]={swim?norm(front*.94f+up*.14f-right*(k*.16f*out)):norm(up*.9f+front*.36f),
-     swim?norm(up*-.9f-right*(k*.34f*pull)+front*.1f):norm(front*.92f-up*.3f)};
-    glove(g,elbow,k,{},0,swim?.10f:.35f+.45f*sm(.2f,-.4f,drive),nullptr,aim);
+    V g=at(k*(.56f-.30f*out+.16f*pull),-1.12f+.66f*out+.08f*drive,.43f+.15f*out);
+    V elbow=g-front*.18f-up*.23f+right*(k*.07f);
+    V aim[]={norm(front*.94f+up*.14f-right*(k*.16f*out)),norm(up*-.9f-right*(k*.34f*pull)+front*.1f)};
+    glove(g,elbow,k,{},0,.10f,nullptr,aim);
     continue;
    }
    // Arms hang beside the body with the thumbs up and swing from the
