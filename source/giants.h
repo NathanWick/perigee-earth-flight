@@ -6,9 +6,18 @@ float bodies[limit][16],shots[28][16],kit[11][5];
 float soles[limit][2][4];
 API(soleData) float* soleData(){return soles[0][0];}
 // The body in mid stride: hips shifted sideways, chest roll and turn, hip roll
-// and turn, stride phase, pace, where the head looks, lift. giants.js, gaitOf.
-float gaits[limit][10];
+// and turn, stride phase, pace, where the head looks, lift. Then what a Titan
+// does with its body on purpose: how far it bends from the hips, how far the
+// hips move ahead, and how far the waist turns. giants.js, gaitOf.
+float gaits[limit][12];
 API(gaitData) float* gaitData(){return gaits[0];}
+// What the arms and the head are doing. The left wrist as x, y, z in metres at
+// size one around the actor and how much the arm obeys, then the right one.
+// Then how tight each fist is, how far the head bows, how wide the mouth
+// opens, how flat each hand lies on the ground, and how hard it looks at
+// somebody. giants.js, `act`.
+float acts[limit][16];
+API(actData) float* actData(){return acts[0];}
 // The frame of the actor itself, before a stride leans it.
 V plainX,plainY,plainZ,ground;
 float palms[limit][4],feet[limit][4],crosses[limit][25][3];
@@ -156,13 +165,14 @@ struct Sole {
  ~Sole(){axisX=x;axisY=y;axisZ=z;}
 };
 float inspect[limit];
+float bowOf(int id){return -inspect[id]*.87f-acts[id][10];}
 API(inspectData) float* inspectData(){return inspect;}
 // Pitch and turn only the face. The crown socket remains on the climbing frame.
 struct Nod{
  V x=axisX,y=axisY,z=axisZ;
  Nod(int i,float t){
   wasX=axisX;float w=gaits[i][7];x=x*cos1(w)+y*sin1(w);axisY=y*cos1(w)-axisX*sin1(w);
-  float a=inspect[i]*(.87f+.052f*sin1(t*3));
+  float a=inspect[i]*(.87f+.052f*sin1(t*3))+acts[i][10];
   axisX=x*cos1(a)-z*sin1(a);axisZ=z*cos1(a)+x*sin1(a);
  }
  ~Nod(){axisX=wasX;axisY=y;axisZ=z;}
@@ -264,34 +274,41 @@ void projectile(float *q){
   }
   shine(first);return;
  }
- if(t<0)return;
- float dist=root(sq(X-p.x)+sq(Y-p.y));
- k=1;low=dist>1200;
- space(p,a,1,dist);
- if(t<=1){
-  stone(p,9,8.3f,8.6f,slate,8);
-  for(int i=0;i<8;i++){
-   V u=pos(5*cos1(i*2.4f),5*sin1(i*2.4f),sin1(a+i*2)*4);
-   stone(u,4,4,5,basalt*(1.3f+.2f*sin1(i)),5);
-   spire(u,u+axisZ*6,1.42f,rgb(0xff7739));
+ // A blow to the ground, from the fist or the foot of a Titan. Before it
+ // lands a ring marks the place. Then earth flies, and a wall of dust rolls
+ // out that takes many seconds to settle.
+ const float since=q[9],size=q[11];
+ space(landing,a,size,root(sq(X-landing.x)+sq(Y-landing.y)));
+ low=root(range2(landing-modelTile))>1500;
+ if(since<0){
+  if(sq(X-landing.x)+sq(Y-landing.y)>sq(700))return;
+  const float near=sm(-4,0,since);
+  V prev;
+  for(int i=0;i<=56;i++){
+   V v=landing+V{r*cos1(TAU*i/56),r*sin1(TAU*i/56),0};
+   v.z=elevation(v.x,v.y)+.25f;v=v-modelTile;
+   if(i&&i%4){int b=count;rod(prev,v,.16f+.2f*near,.16f+.2f*near,rgb(0xff6128),4);shine(b);}
+   prev=v;
   }
-  // Mark the fixed impact area in the actual ground plane.
-  if(!q[11]&&sq(X-landing.x)+sq(Y-landing.y)<22500){
-   V prev;
-   for(int i=0;i<=44;i++){
-    V v=landing+V{r*cos1(TAU*i/44),r*sin1(TAU*i/44),0};
-    v.z=elevation(v.x,v.y)+.19f;
-    if(i){int b=count;rod(prev,v,.13f,.13f,rgb(0xff6128),4);shine(b);}
-    prev=v;
-   }
-  }
- }else{
-  float elapsed=q[9],f=sm(1.9f,.4f,elapsed);
-  for(int j=0;j<42;j++){
-   float u=2.4f*j,b=rand1(j+45),r=(7+25*b)*elapsed;
-   V v=landing+V{r*cos1(u),r*sin1(u),mx(0,elapsed*(9+b*24)-17*sq(elapsed))};
-   float w=(.4f+b*1.6f)*f;
-   if(f>.001f)stone(v,w,w,w*1.35f,j%3?basalt:sand);
+  return;
+ }
+ const V at=landing-modelTile;const bool air=q[10]<0;
+ for(int j=0;j<(low?18:54)&&since<7;j++){
+  // Clods as big as houses, on true ballistic paths.
+  const float u=2.4f*j,b=rand1(j+45),g=rand1(j+145),v=(16+44*b)*root(size),up=(26+46*g)*root(size)*(air?.35f:1),e=r*.45f;
+  V p=at+V{cos1(u)*(e+v*since),sin1(u)*(e+v*since),up*since-4.905f*since*since};
+  const float floor=elevation(p.x+modelTile.x,p.y+modelTile.y);
+  if(p.z<floor-3)continue;
+  const float w=size*(1.8f+8.5f*b*b)*(air?1.5f:1);
+  stone(p,w/k,w*.86f/k,w*1.15f/k,j%3?mix(soil,basalt,.5f):soil*.8f,6);
+ }
+ if(since<13){
+  const float u=since/13,spread=1-sq(1-u),out=sm(1,.4f,u)*sm(0,.03f,u);
+  for(int j=0,n=low?10:26;j<n;j++){
+   const float a=TAU*j/n+rand1(j+12)*.5f,f=rand1(j+31),ring=j%3?1:.45f,far=r*(.7f+(2.6f+1.5f*f)*spread*ring);
+   V p=at+V{cos1(a)*far,sin1(a)*far,0};
+   if(air)p.z=p.z+size*(30*f-90*u*u);else p.z=elevation(p.x+modelTile.x,p.y+modelTile.y)+size*(10+(34+125*f*(2-ring))*root(u));
+   puff(p,size*((air?30:34)+(air?62:84)*spread*(.7f+.6f*f)),(air?.62f:.74f)*out,mix(soil,sand,.35f*f));
   }
  }
 }

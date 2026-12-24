@@ -82,11 +82,25 @@ try{
  assert.deepEqual(await a.evaluate(()=>[netState,s.rover.kind,Math.abs(s.rover.spin)<6.3]),['','ski',true])
  assert.deepEqual(refused,[],'the room refused nothing')
 
+ // A Titan walks over to one of them, bows, then strikes. The other sees it all.
+ await both(()=>{keys={};if(s.rover)buggy.toggle('ski')})
+ await a.evaluate(()=>go(5000,8000));await b.evaluate(()=>go(5030,8000));await a.waitForTimeout(800)
+ await a.evaluate(()=>liveWorld.post([4,70000901,4550,8800,1.04,-1,0]))
+ const titan=()=>{const o=giants.hosts().find(h=>h.id===70000901)?.actor||giants.lodger(70000901);return o?.posture&&{t:o.poseTime,x:o.x,y:o.y,yaw:o.yaw,bend:o.posture.bend,errand:o.errand?.kind,start:o.errand?.at,who:o.errand?.who,moves:o.moves.map(q=>[q.kind,q.t,...q.to])}}
+ const same=async(what)=>{const [p,q]=await both(titan);assert.deepEqual([p.errand,p.start,p.who,p.moves],[q.errand,q.start,q.who,q.moves],what);return [p,q]}
+ for(const p of [a,b])await p.waitForFunction(`(${titan})()?.bend>1`,null,{timeout:120000,polling:200})
+ const [bowA,bowB]=await same('both see the same visit')
+ assert(Math.hypot(bowA.x-bowB.x,bowA.y-bowB.y)<.01&&Math.abs(bowA.yaw-bowB.yaw)<1e-4,'it stands in the same place')
+ await shot('titan-looks')
+ await a.evaluate(()=>{const [x,y]=alpine.local(s);liveWorld.post([14,70000901,2,x,y,alpine.hydro().terrainLevel(x,y),0])})
+ await until(b,`(${titan})()?.moves.length===1`);await same('and the same blow');await b.waitForTimeout(6200);await shot('titan-strikes')
+ assert.deepEqual(refused,[],'the room takes what a Titan does')
+
  // Even so, one bad action costs that action and no more.
  await a.evaluate(()=>{keys={};liveWorld.post([12,-9,0]);liveWorld.post([12,1,1])})
  await a.waitForTimeout(400);await until(a,'joined&&!liveWorld.queued()')
  // The other player hears of it at their next check-in.
  await until(b,'new Float32Array(alpine.hydro().memory.buffer,alpine.hydro().doorAt(1),8)[5]===1')
  assert.deepEqual(errors,[])
- console.log('Two players: parked vehicles, one driver at a time, stances, mounts, doors, crops, submarine, jet ski and recovery passed')
+ console.log('Two players: parked vehicles, one driver at a time, stances, mounts, doors, crops, submarine, jet ski, a Titan and recovery passed')
 }finally{await browser.close()}
