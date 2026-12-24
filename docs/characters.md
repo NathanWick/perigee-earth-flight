@@ -38,7 +38,7 @@ characters.add({
 1. Add a trait to `ordinary` with a value that suits anybody. If most people should have the ability, it is on by default.
 2. Write the rule beside the others in `trail.js`, as a function that takes the person and reads `traitsOf(o)`. `live()` lists the rules in order. The first one that acts has the turn.
 3. Never compare a name, id, `kind` or position. If the rule needs something new about a person, that is another trait.
-4. Move people through `m.petStep`, so walls, trees, timber and steps work everywhere.
+4. Move people through `m.solidStep`, so walls, trees, timber and steps work everywhere.
 5. Test two people from different places in `source/test-characters.mjs`, one of them added by the test.
 
 ## Add a look

@@ -62,7 +62,7 @@ console.log('Flood response',swimmers.size,escaped)
 assert(escaped,'animals must reach a dry bank in a stationary flood')
 let horse
 // A small herd may all be in the water at first. Let one come ashore.
-for(let i=0;i<200&&!horse;i++)horse=[...horses().values()].find(p=>!m.waterDepth(p.x,p.y))
+for(let i=0;i<200&&!horse;i++)horse=[...horses().values()].find(p=>m.waterDepth(p.x,p.y)<.05)
 assert(horse)
 m.hotGround(horse.x+2,horse.y,18)
 let fled=0

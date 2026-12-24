@@ -76,7 +76,7 @@ log(-32);place(14,-33.4);moves=go(1.8,F);assert.equal(moves.length,1);assert(spo
 let stone
 for(let x=-300;x<300&&!stone;x+=14)for(let y=-300;y<300&&!stone;y+=14){
  const v=new Float32Array(m.memory.buffer,m.contactSites(x,y,0),8*768+1)
- for(let i=1;i<=8*v[0];i+=8)if(v[i]===3&&v[i+6]>.5&&!m.petTrunk(v[i+3],v[i+4],3)){stone=[...v.slice(i,i+8)];break}
+ for(let i=1;i<=8*v[0];i+=8)if(v[i]===3&&v[i+6]>.5&&!m.treeNear(v[i+3],v[i+4],3)){stone=[...v.slice(i,i+8)];break}
 }
 place(stone[3],stone[4]-stone[7]-.6);let top=-9
 go(1.3,F,()=>{top=Math.max(top,(s.feet??game.alpine.height(s))-stone[5])})

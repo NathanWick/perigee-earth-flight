@@ -591,6 +591,9 @@ void floor(){
 // The arc tool sweeps across real tree and understory sites, including
 // sites between two rendered frames. Never search the whole forest.
 namespace woodland {
+// Where a trunk is, from its root, and how thick, at the height of whoever
+// meets it. The bark that is drawn and chopped, with its lean and root flare.
+Girdle bole(Fir p,U id,float z){return trunkAt(p.x,p.y,p.h,id,treeKind(p.x,p.y,p.h,id,z),mn(.9f,p.h*.4f));}
 float beamSites[1+768*8];
 // Rendering, harvesting and rigid bodies share the same site addresses.
 // Physics needs stable ground heights even outside the camera mesh.
@@ -609,10 +612,7 @@ float* sites(float x,float y,int festive,int range,bool physical){
   auto bio=habitat(p.x,p.y);
   if(p.h>4&&bio.kind==1&&bio.w>rand1(id+72))return;
   float z=ground(p.x,p.y),radius=mx(.11f,mn(.48f,p.h*.025f));
-  if(physical){
-   bool broad=treeKind(p.x,p.y,p.h,id,z)!=0;
-   radius=p.h*(broad?.035f:.02227f)*girth(p.x,p.y,p.h);
-  }
+  if(physical)radius=bole(p,id,z).r;
   add(0,i,j,p.x,p.y,z,p.h,radius);
  };
  for(auto &t:perches)if(t.p.h&&ab(T-t.time)<1)tree(t.p,t.id);
@@ -652,35 +652,34 @@ API(beamNear) float* beamNear(float x,float y,int festive){return sites(x,y,fest
 API(contactSites) float* contactSites(float x,float y,int festive){return sites(x,y,festive,10,true);}
 API(contactStamp) U contactStamp(){return grove::treeStamp+brushStamp+revision;}
 
-// Test the same boulders for foot placement and shoves. Reject most plots
-// by their cheap horizontal footprint before resolving a terrain patch.
-// One footprint for avoidance, hooves and spawning. A small rock is
-// still occupied for spawns even when a moving animal can step over it.
-float rockContact(double x,double y,float w,float threshold,float floor){
- bool foot=threshold<0;
- float highest=floor;
+// Every boulder near a point, as a round cap on the ground. The search first
+// rejects most plots by their cheap horizontal footprint.
+template<class F> void stones(double x,double y,float w,F see){
  for(int layer=0;layer<2;layer++){
   int step=layer?9:3;
   for(int j=fl((y-2.6f)/step);j<=fl((y+2.6f)/step);j++)
   for(int i=fl((x-2.6f)/step);i<=fl((x+2.6f)/step);i++){
    U id=layer?seed(i,j):hash(seed(i,j)^0x735389u);
    float a=(i+rand1(id+1-layer))*step,b=(j+rand1(id+2-layer))*step;
-   float d=sq(x-a)+sq(y-b);
-   if(d>sq(w+1.36f))continue;
+   if(sq(x-a)+sq(y-b)>sq(w+1.36f))continue;
    Patch p;
    if(!patchAt(i,j,layer,p,3,x,y,false)||!p.rock)continue;
-   float height=p.size*(layer?.47f:.57f),radius=w+p.size*(layer?.85f:.76f);
-   if(d>=sq(radius))continue;
-   if(!foot){if(height>threshold)return 1;continue;}
-   float z=terrainZ(a,b);
-   if(z<=floor+.55f&&height<=2.05f)
-    highest=mx(highest,z+height*root(1-d/sq(radius)));
+   see(double(a),double(b),terrainZ(a,b),p.size*(layer?.47f:.57f),p.size*(layer?.85f:.76f));
   }
  }
- return highest;
 }
-API(petRock) int petRock(double x,double y,float w){return rockContact(x,y,w,mx(.14f,w*.9f),0)>0;}
-API(tallRock) int tallRock(double x,double y,float w){return rockContact(x,y,w,2.05f,0)>0;}
+// Below zero, `threshold` asks how high a boot stands on them. Otherwise 1 says
+// that one taller than that is in the way.
+float rockContact(double x,double y,float w,float threshold,float floor){
+ bool found=false;float highest=floor;
+ stones(x,y,w,[&](double a,double b,float z,float height,float radius){
+  const float d=sq(x-a)+sq(y-b);radius+=w;
+  if(d>=sq(radius))return;
+  if(threshold>=0)found=found||height>threshold;
+  else if(z<=floor+.55f&&height<=2.05f)highest=mx(highest,z+height*root(1-d/sq(radius)));
+ });
+ return threshold<0?highest:found;
+}
 API(rockTread) float rockTread(double x,double y,float z){
  return rockContact(x,y,.085f,-1,z);
 }

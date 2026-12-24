@@ -4,9 +4,9 @@ import {readFileSync} from 'node:fs'
 const read=n=>readFileSync('public/'+n+'.js','utf8')
 const nudged=[]
 const env={
- companions:{timberBodies:near=>near(1,0)?[{x:1,y:0,z:0,h:1,r:.4,mass:9,push:()=>.1}]:[]},
+ companions:{timberBodies:(x,y,r)=>Math.hypot(1-x,y)<r?[{x:1,y:0,z:0,h:1,r:.4,mass:9,push:()=>.1}]:[]},
  trail:{people:()=>[{id:'a',kind:3,x:2,y:0,z:5},{id:'b',kind:3,x:90,y:0,z:5}],nudge:(...a)=>(nudged.push(a),a[3])},
- buggy:{bodies:near=>near(4,0)?[{x:4,y:0,z:0,h:3,r:3,mass:3100,hull:{}}]:[],specs:{buggy:{mass:3100}},label:()=>'Truck'},
+ buggy:{bodies:(x,y,r)=>Math.hypot(4-x,y)<r?[{x:4,y:0,z:0,h:3,r:3,mass:3100,hull:{}}]:[],specs:{buggy:{mass:3100}},label:()=>'Truck'},
  characters:{find:()=>null,name:()=>'Resident'},alpine:{local:()=>[4,0]},s:{}
 }
 const make=Function('globalThis',...Object.keys(env),['wild','lives','bodies','pieces','crumple','things'].map(read).join('\n')+';const things=globalThis.things;return {things,species,lifeProfiles,crumple}')
@@ -14,11 +14,11 @@ const {things,species,lifeProfiles,crumple}=make({},...Object.values(env))
 const id=n=>species.indexOf(n),kg=n=>things.mass('animal',{type:id(n),scale:lifeProfiles[id(n)].scale})
 
 // One nearby list for a mouse, a person and a truck.
-const near=(x,y)=>Math.hypot(x,y)<10,list=things.around(near)
+const list=things.around(0,0,10)
 assert.deepEqual(list.map(o=>o.kind),['animal','person','vehicle'])
 for(const o of list)assert([o.x,o.y,o.z,o.h,o.r,o.mass].every(Number.isFinite)&&o.mass>0,o.kind)
 assert.equal(list[1].push(1,0,.2,1),.2);assert.equal(nudged[0][0],'a','a push moves a person, without a mind to ask')
-assert.deepEqual(things.around(near,['vehicle','person']).map(o=>o.kind),['animal'])
+assert.deepEqual(things.around(0,0,10,['vehicle','person']).map(o=>o.kind),['animal'])
 
 // A blow is shared by weight. Hard ones knock down, light ones push.
 {

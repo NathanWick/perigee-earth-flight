@@ -19,7 +19,7 @@ for(const third of [false,true]){
   assert(Math.abs(Math.abs(v[near-2])-a)<.001)
  }
 }
-assert(!m.tallRock(x,y,.25),'small rocks must allow NPC travel')
+assert(!m.solidHit(x,y,m.terrainLevel(x,y),.25,0),'small rocks must allow NPC travel')
 assert(m.rockTread(x,y,z)>=z+h-.01,'hoof support at the crest')
 m.harvestBrush(i,j,kind-2)
 assert.equal(m.rockTread(x,y,z),z)

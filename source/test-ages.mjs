@@ -51,7 +51,7 @@ for(const [k,o] of old){
  const reach=r=>r.size*(k.endsWith(',1')?.85:.76)
  const r=fresh.get(k);if(reach(r)-reach(o)<.12||r.size*.47<.3)continue
  const at=[r.x+(reach(r)+reach(o))/2,r.y]
- m.natureDate(0);const before=m.petRock(...at,.005);m.natureDate(day(281));const after=m.petRock(...at,.005)
+ m.natureDate(0);const before=m.solidHit(...at,m.terrainLevel(...at),.005,1);m.natureDate(day(281));const after=m.solidHit(...at,m.terrainLevel(...at),.005,1)
  assert(before);tested+=!after
 }
 assert(tested>0)

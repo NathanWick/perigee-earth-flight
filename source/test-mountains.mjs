@@ -31,6 +31,6 @@ for(const slot of [0,1,2,5,10]){
  board(q);takeoff(q);fly(q,35,{})
  assert(!q.landed&&q.h>1000000)
 }
-m.slide(-11,12.3,0,.04)
+m.solidSlide(-11,12.3,m.terrainLevel(-11,12.3),1.8,.62,0,.04)
 assert(params[121]<.04)
 console.log('Mountain routes, geometry, collision and orbit passed')
