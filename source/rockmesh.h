@@ -145,7 +145,7 @@ namespace stonework {
 constexpr int maxPoints=81920,maxFaces=90112;
 constexpr int infinity=10000000;
 struct Run {int lo,hi,next;float floor,roof,grade;};
-struct Tile {int first;bool patch,lava;float skin,line,water,light;};
+struct Tile {int first;bool patch,whole,lava;float skin,line,water,light;};
 struct Node {
  V p,adj,normal;
  int next;
@@ -259,7 +259,7 @@ void gather(int x,int y,bool patch=false){
  patch|=aperture;
  if(patch){
   cuts[256+x+512*(256+y)]=255;
-  t.patch=true;
+  t.patch=true;t.whole=!aperture;
  }
  t.lava=c.lava;t.skin=c.skin;t.line=c.line;t.water=c.water;t.light=c.light;
  int n=c.n-!patch;
@@ -316,8 +316,15 @@ void face(int a,int b,int c,int d,bool flip,float bottom,float top){
  if(!a||!b||!c||!d||nf==maxFaces)return;
  faces[nf++]=flip?Face{a,d,c,b,bottom,top}:Face{a,b,c,d,bottom,top};
 }
+// A corner of the apron that lies on the hillside as drawn: its outer edge, and
+// any corner with unbroken ground on all four sides. Left on the columns, the
+// apron climbs a cliff as a row of tall teeth. Only the ring that touches the
+// opening bends away from the hill.
 bool rim(int i,int j){
- return !tile(i,j).patch||!tile(i-1,j).patch||!tile(i,j-1).patch||!tile(i-1,j-1).patch;
+ const Tile *q[4]={&tile(i,j),&tile(i-1,j),&tile(i,j-1),&tile(i-1,j-1)};
+ bool whole=true;
+ for(auto t:q){if(!t->patch)return true;whole&=t->whole;}
+ return whole;
 }
 void cap(int x,int y,int k,float z,const Tile &t,bool roof,bool apron,float grade=0){
  V hit={x+.5f,y+.5f,z};
@@ -337,6 +344,7 @@ void strip(int x,int y,int dx,int dy,int lo,int hi,const Tile &t,float bottom,fl
  // Two steps of a steep apron share one point of ground at the rim. Every
  // level between them belongs there too, or the join is left open.
  const bool a=apron&&rim(i,j),b=apron&&rim(i+u,j+v);
+ if(a&&b)return; // no height left between two points of the hillside
  for(int z=lo;z<hi;){
   // Away from the eye compress long uninterrupted runs of rock.
   int end=z+1;
@@ -421,6 +429,10 @@ void shade(){
   auto &v=nodes[i];
   V n=norm(v.normal),p=v.p;
   float x=p.x+ox,y=p.y+oy,z=p.z;
+  if(v.pin){
+   auto at=[&](int i,int j){return drawHeight(double(v.x+i)+ox,double(v.y+j)+oy);};
+   n=norm({at(-1,0)-at(1,0),at(0,-1)-at(0,1),2});
+  }
   float strata=noise(.29f*x+.11f*y,.39f*z-.22f*y);
   float seam=noise(x*.88f-z*.21f,y*.81f+z*.69f);
   float band=sin1(2.32f*z+.24f*x+.35f*y+strata*3+.51f*seam);
@@ -481,12 +493,16 @@ void shade(){
   float edge=v.pin?1:sm(2.35f,.05f,depth)*sm(-.45f,.66f,n.z)*sm(.2f,3.6f,v.supports);
   if(edge>0){
    V soil=colorAt(ox+p.x,oy+p.y,z,0).lit();
-   float slope=sm(.015f,.45f,1-n.z);
+   float slope=v.pin?0:sm(.015f,.45f,1-n.z);
    lit=mix(lit,soil*(1+slope*(.22f*dot(n,sun)-.08f)),edge);
   }
   // 216..240 is a rock material tag and a daylight value. Sun
   // shadows stay on exposed rock and never project trees through a roof.
-  float soilWeight=mx(edge,sm(.63f,1,exposure));
+  // The upper half of the soil range is a hillside steep enough for bare rock,
+  // which the ground shader carries on (alpine.js). A hole in level ground
+  // has steep sides too, but nothing around it that they should match.
+  float soilWeight=.5f*mx(edge,sm(.63f,1,exposure));
+  if(v.pin)soilWeight+=.5f*sm(.42f,.85f,root(n.x*n.x+n.y*n.y)/n.z);
   U alpha=soilWeight>0?240+U(12*soilWeight+.5f):216+U(24*exposure+.5f);
   // At a distance retain some wall relief in the reflected blue light.
   float mist=(deep?sm(1369,2704,d2):sm(1849,3481,d2))*(1-exposure);
