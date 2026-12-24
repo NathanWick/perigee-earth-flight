@@ -193,6 +193,42 @@ V mitt(V center,V along,const Glove &g){
  return center-along*(.056f*g.size);
 }
 bool simple(){return plain||crowdLOD;}
+// A handle lies slanted across the palm, so that it can point well forward of
+// the knuckles before the wrist has to bend. The slant follows the forearm.
+// Only an outstretched arm, which has no elbow to give, opens the fist further.
+float slant(V arm,V handle){
+ const float lean=dot(norm(arm),norm(handle));
+ return mx(-.09f,mn(.44f,lean)+mx(0,lean-.75f)*.6f);
+}
+// Where the elbow has to be for a wrist to hold this handle without strain. A
+// forearm nearly in line with the handle would fold the hand sideways, so it
+// swings out: down, and to its own side. `Reach` is the length of a forearm.
+V elbowFor(V center,V handle,V elbow,int k,V right,V up,V front,float reach){
+ handle=norm(handle);V arm=norm(center-elbow);
+ const float lean=dot(arm,handle),most=.74f,least=-.36f;
+ V off=arm-handle*lean;
+ // Straight along the handle there is no side to swing to, so give it one.
+ V side=up*.25f-right*(.62f*k)+front*.45f;side=side-handle*dot(side,handle);
+ off=norm(off+side*(.25f+.75f*sat((lean-.6f)*2.5f)));
+ const float to=mx(least,mn(most,lean));
+ return center-(handle*to+off*root(1-to*to))*reach;
+}
+// The same for a whole arm: the elbow can only turn about the line from the
+// shoulder to the hand. It turns no further than the wrist needs.
+V elbowRound(V shoulder,V center,V handle,V elbow){
+ const V axis=norm(center-shoulder),mid=shoulder+axis*dot(elbow-shoulder,axis),a=elbow-mid,b=cross(axis,a);
+ handle=norm(handle);
+ V best=elbow;float least=1e9f;
+ for(int i=0;i<13;i++){
+  // 0, 1, -1, 2, -2 ... steps of 15 degrees.
+  const float turn=(i&1?1:-1)*((i+1)>>1)*.26f;
+  const V e=mid+a*cos1(turn)+b*sin1(turn);
+  const float lean=dot(norm(center-e),handle),bend=mx(0,mx(lean-.74f,-.36f-lean));
+  const float cost=bend*6+ab(turn)*.12f;
+  if(cost<least){least=cost;best=e;}
+ }
+ return best;
+}
 // Fingers close around a handle of the given radius. The thumb lies on the
 // side of the tool head. Returns the wrist, where the sleeve must end.
 V grip(V center,V handle,V elbow,float radius,int k,const Glove &g){
@@ -200,8 +236,10 @@ V grip(V center,V handle,V elbow,float radius,int k,const Glove &g){
  V along=across(center-elbow,handle,front);
  V out=cross(handle,along)*float(k),back=out*-1;
  if(simple())return mitt(center,along,g);
- V root=center+back*(radius+.020f*s)-along*(.058f*s);
- Hand hand(root,along,out,elbow,k,s);
+ const float tilt=slant(center-elbow,handle);
+ const V way=along*::root(1-tilt*tilt)+handle*tilt;
+ V root=center+back*(radius+.020f*s)-way*(.058f*s);
+ Hand hand(root,way,out,elbow,k,s);
  // Angles run around the handle from the back of the hand over the fingers.
  auto around=[&](float a){return back*cos1(a)+along*sin1(a);};
  const float core=mx(radius,.011f*s);
