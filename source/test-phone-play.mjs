@@ -29,7 +29,7 @@ async function play(name,viewport){
   ['','Axe','Touchdown','Tin filled · 12 L · Use again to pour'])
 
  // Only the stick, jump, hand and menu, plus a door or ship within reach.
- const shown=await page.evaluate(()=>[...document.querySelectorAll('#hud button,#fpsCounter,#speedometer,#fieldStatus,#miniMap,#belt,#toolBadge')].filter(e=>e.checkVisibility({visibilityProperty:true})).map(e=>e.id))
+ const shown=await page.evaluate(()=>[...document.querySelectorAll('#hud button,#fpsCounter,#pilotHud,#fieldStatus,#miniMap,#belt,#toolBadge')].filter(e=>e.checkVisibility({visibilityProperty:true})).map(e=>e.id))
  assert.deepEqual(shown.filter(id=>!['exit','interact'].includes(id)).sort(),['handTool','jump','pause','stick'],name+': '+shown)
  await shot('empty')
 
@@ -94,9 +94,9 @@ async function play(name,viewport){
  assert.equal((await state()).hand,0);assert(await swings()>1,'holding the button chops')
  // The full screen is one switch away, and comes back.
  await page.evaluate(()=>document.getElementById('clearView').click());await wait(400)
- assert(await page.locator('#fieldStatus').isVisible()&&await page.locator('#belt').isVisible())
+ assert(await page.locator('#pilotHud').isVisible()&&await page.locator('#belt').isVisible())
  await page.evaluate(()=>document.getElementById('clearView').click());await wait(400)
- assert(!await page.locator('#fieldStatus').isVisible())
+ assert(!await page.locator('#pilotHud').isVisible())
  assert.deepEqual(faults,[]);await context.close()
  console.log(name+': looking, walking, running, tools, empty hands and chopping by touch')
 }

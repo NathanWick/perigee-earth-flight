@@ -1,5 +1,13 @@
 # No Man’s Craft
 
+## Animals on the maps
+
+- `public/animal-map.js` answers who lives around the player and draws them on the minimap (300 m), the chart panel and the Earth Map of `god.js` (500 m). `read()` joins three sources: `trail.nearby()` beside the player, `wildHome` and `wildGround` for herds farther off (nobody is woken), and the pens of the zoos, farms and towns through their `populate`. A new kind of pen only needs to answer `populate`.
+- `member(id,i,type)` repeats `bonds::key` of the engine, so an animal beside the player isn't counted again with its herd. Change both together.
+- The engine follows the camera, so while a map is open the last look beside the player counts.
+- One kind close together on the map shares a picture with its number. The full map names only the closest group of each kind. Pictures move aside on a line where there is no room. Bugs are left out because they live everywhere by the hundred.
+- A quarter of the herds is asked again every half second. Run `node source/test-animal-map.mjs`.
+
 ## Held tools and the player's own hands
 
 - `source/toolkit.h` holds the shape of every held tool, one function per tool. Its space: the origin is the grip, x points along the edge, y across, z up the shaft, in metres. `loft` and its helpers sweep rings; every point carries a material (`Matter`) and a place on its part, which gives the grain its direction. Add a tool at the end of `Tool`, in `build`, and call `toolkit::draw(id, grip, edge, shaft)` from `handGeometry` in `camp.h`.
@@ -387,6 +395,8 @@ its own starts with the last choice. The shared world never takes a player's sky
 - `public/event-atlas.js` gathers all running events into one list and draws every view of them: the list and card on the map (`tick`, `fill`), the marks and arrows on both maps (`marks`) and the card on the diagnostics tool (`near`, `#eventNear` in `phone.js`). A new kind of event belongs in `event-watch.js` first and then in the atlas. Never write a second description elsewhere.
 - Cost is measured and never estimated. Scripts charge their own time with `eventAtlas.charge(kind, ms)`. The engine times its water by Pause switch in `source/water-cost.h`, using the page's clock lent through the function table (`--export-table` in `source/forge.sh`). Impact 100 is one whole frame of 16.7 ms. Graphics card time is not included, and the score's tooltip says so.
 - Time left is always an estimate and says "about". `source/water-news.h` gives each moving body of water its place, direction, volume and flow; the time left comes from how fast its flow falls. Nothing about events is stored in saves: start time comes from what the save already holds, or from when this session first saw it.
+- The level of detail on a card is read back, never worked out from the distance. `alpine.grain(x,y)` (`source/grain.h`) says how finely the last frame drew the ground and water of a place and how often it looks at that water. Whoever draws an event itself calls `eventAtlas.drew(id,{pixels,steps,flames,puffs},part)` each frame. An event with a refresh rate offers `pulse.at(metres)` for the line about other distances. `source/test-event-detail.mjs` checks it.
+- A blast, funnel or dust wall wholly past one edge of the view is skipped (`past` in `bounds` in `blast.js`, `twister.js` and `haboob.js`). With one corner behind the eye it used to cost its full share of pixels unseen.
 - Next event is N, or RB on a controller, and only while the map is in map mode. In edit mode those keys keep their old use.
 - Run `node source/test-event-atlas.mjs`, `node source/test-event-watch.mjs` and `node source/test-flood-soil.mjs`.
 
@@ -435,6 +445,7 @@ its own starts with the last choice. The shared world never takes a player's sky
 - A game with a `scene` brings its own actors, moved by `public/game-cast.js`: contacts, health, spawning, carrying and credit, all as data. `buggy.coast` drives them, `pieces.draw` draws them, `trail.js` lets the rifle hit them. They ask `things.sweep` for solids, so they need no collision code of their own.
 - The narrator of a game (`createNarrator` in game-cast.js) lays out its pieces and keeps enough of them near. Wild animals it asks for are `guests` in `source/nature.h`: one animal to a site, chosen by number with `guestLook`, placed with `guestPut`, and let go with `guestLeave` once out of sight.
 - A game can hold the player to a field and to some controls (`narrator.field` and `controls`). `games.rein` filters the input at the top of `advance`, `games.swing` every turn in `turnWalker`, `games.pen` the place after `run`. `leap`, `trail.select`, `trail.press`, the wheel's `locked` and the keydown handler ask `games` too. A new way to move, turn or leave asks there as well. Without a game all of them let everything through.
+- `games.marks` draws everything a game shows over the picture: the arrow (`guide`, found by `cast.leads` five times a second), names, points, hits and blows. It is all canvas, so it needs no line in hud-room.js, and it keeps clear of the card (`under`). Every game gets it from its facts. Never draw something for one game.
 - Games save nothing. Run `node source/test-games.mjs` and `node source/test-game-cast.mjs`.
 
 ## Going somewhere by itself
@@ -605,7 +616,7 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 ## Always-on frame rate
 
 - `public/fps-counter.js` is the small number above the map. It counts drawn scenes in `reportFrame` and in God mode, and changes one text node at most twice a second. Keep readings, graphs and causes out of it: those belong to F3 and the diagnostics tool. It sits in the 16 px margin, is firm in `public/hud-room.js`, and `dockMap` in `public/chart.js` skips it so the map stays put. Run `node source/test-fps-counter.mjs`.
-- `public/speedometer.js` sits right of it: the speed in mph and how many times real life it is. `compare` names the real thing for each way of moving; a new vehicle or way to move adds a line there. `displays` in `public/flight.js` calls it, and it writes at most about three times a second. Run `node source/test-speedometer.mjs`.
+- `public/speedometer.js` writes the flight display (`#pilotHud` in `source/shell.html`, styles in `public/pilot-hud.css`), the green strip under the tool belt. `speed` gives mph and how many times real life it is: `compare` names the real thing for each way of moving, so a new vehicle or way to move adds a line there. `height` picks altitude, land elevation or depth. `displays` in `public/flight.js` calls it, at most about seven times a second, and only changed words touch the page. Place, mode and clock are still written by `public/expedition.js` and `public/flight.js`. `--lift` is how far the belt, and what stands on it, moves up for the strip: anything new at the bottom centre needs it. `#fieldStatus` under the map holds only storms and events, and is gone when there are none. The digits are DSEG7 (`public/dseg-license.txt`), which has no letters or commas. Run `node source/test-speedometer.mjs`.
 
 ## God mode: no cuts, dropped disasters and living hands
 
@@ -1009,6 +1020,9 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 
 - From about 190 m up, the ground is coloured by overhead pages: 32 by 32 blocks of 1 to 16 m texels baked by `detailRows` in `source/overhead.h` from the close materials, real tree crowns and rooftops. `public/ground-detail.js` keeps them in one wrapped texture array, fills them inside a per-frame time budget and repaints only blocks touched by an edit or moving water. The mesh still supplies height and water. Before this, the ground above 1.2 km switched to generic dark forest sampled at 8 to 32 m vertices.
 - Full detail height in Settings (`perigee.detailHeight`, 500 to 4500 m, 2000 by default, 1000 on phones) sets `detailTop`, where building and tree models stop. It belongs to the computer, not the world file. The software renderer keeps its earlier building range, because its triangle budget is smaller. See `source/test-ground-detail.mjs`.
+- The shader reads all five layers at every height, the sharpest first, so far detail stays when the height changes. Only two or three are painted: `choose` gives the one near a screen pixel, a middle one and always the widest (16 m, out to 8 km). It used to draw just the two being painted, so rivers and forest between 2 and 8 km vanished at about 1,500 m up although they were still in the texture.
+- A layer that is only kept is never repainted. Its blocks are cleared when an edit makes them wrong, or when they were painted in another light or season (`turn`).
+- Below 190 m the close materials take over near the eye, and the pages stay beyond 700 to 1,700 m (`detailShare`). Below 12 m they are off, so walking costs nothing. Their blocks stay in the texture for the next climb.
 
 ## Build 224
 

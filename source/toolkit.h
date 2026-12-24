@@ -204,8 +204,8 @@ void sword(bool wood){
  auto fuller=[&](V q){const float k=wood?0:sm(.17f,.21f,q.z)*sm(.66f,.56f,q.z),u=q.x/.0125f;return V{q.x,q.y*(1-.72f*k*sm(1.f,.45f,ab(u))),q.z};};
  const float t=wood?1.5f:1;
  part(plain,{{.150f,.0400f,.0092f*t,0,0,-1,.1f},{.300f,.0385f,.0086f*t,0,0,-1,.15f},{.480f,.0362f,.0080f*t,0,0,-1,.2f},{.640f,.0335f,.0073f*t,0,0,-1,.2f},{.745f,.0292f,.0064f*t,0,0,-1,.3f},{.805f,.0190f,.0050f*t,0,0,-1,.5f},{.840f,.0080f,.0030f*t,0,0,-1,.8f},{.855f,.0006f,.0006f,0,0,-1,1}},32,metal,steel,fuller);
- // A guard that lifts at both ends.
- auto lift=[](V q){return V{q.x,q.z,.147f+q.y+1.55f*q.z*q.z};};
+ // A guard that lifts at both ends, in the plane of the blade.
+ auto lift=[](V q){return V{q.z,q.x,.147f+q.y+1.55f*q.z*q.z};};
  smooth(plain,{{-.146f,.0010f,.0010f},{-.142f,.0110f,.0110f,0,0,0,.4f},{-.128f,.0125f,.0125f,0,0,0,.3f},{-.108f,.0092f,.0088f},{-.050f,.0130f,.0112f,0,0,.4f},{0,.0235f,.0165f,0,0,.5f},{.050f,.0130f,.0112f,0,0,.4f},{.108f,.0092f,.0088f},{.128f,.0125f,.0125f,0,0,0,.3f},{.142f,.0110f,.0110f,0,0,0,.4f},{.146f,.0010f,.0010f}},3,24,trim,brass,lift);
  smooth(plain,{{-.125f,.0195f,.0165f},{-.06f,.0222f,.0190f},{0,.0232f,.0200f},{.07f,.0215f,.0185f},{.134f,.0195f,.0165f}},4,24,Leather,rgb(0x3a2430));
  const float spots[]={-.122f,.131f};for(float z:spots)part(plain,{{z-.005f,.0195f,.0165f},{z-.003f,.0225f,.0195f,0,0,0,.5f},{z+.003f,.0225f,.0195f,0,0,0,.5f},{z+.005f,.0195f,.0165f}},24,trim,brass);
@@ -221,8 +221,9 @@ void longsword(){
  const int metal=Steel+dye,trim=Brass+2*dye;
  auto fuller=[&](V q){const float k=sm(.17f,.22f,q.z)*sm(.80f,.66f,q.z),u=q.x/.0115f;return V{q.x,q.y*(1-.74f*k*sm(1.f,.45f,ab(u))),q.z};};
  part(plain,{{.150f,.0330f,.0096f,0,0,-1,.1f},{.340f,.0315f,.0088f,0,0,-1,.15f},{.560f,.0292f,.0080f,0,0,-1,.2f},{.780f,.0262f,.0072f,0,0,-1,.2f},{.960f,.0226f,.0062f,0,0,-1,.3f},{1.060f,.0160f,.0050f,0,0,-1,.5f},{1.115f,.0076f,.0030f,0,0,-1,.8f},{1.140f,.0006f,.0006f,0,0,-1,1}},32,metal,steel,fuller);
- // The cross reaches wide and swells into a bead at each end.
- auto lay=[](V q){return V{q.x,q.z,.147f+q.y};};
+ // The cross reaches wide in the plane of the blade and swells into a bead at
+ // each end.
+ auto lay=[](V q){return V{q.z,q.x,.147f+q.y};};
  smooth(plain,{{-.176f,.0008f,.0008f},{-.173f,.0100f,.0100f,0,0,0,.4f},{-.160f,.0132f,.0132f,0,0,0,.3f},{-.146f,.0088f,.0086f},{-.070f,.0088f,.0092f,0,0,.4f},{0,.0215f,.0150f,0,0,.5f},{.070f,.0088f,.0092f,0,0,.4f},{.146f,.0088f,.0086f},{.160f,.0132f,.0132f,0,0,0,.3f},{.173f,.0100f,.0100f,0,0,0,.4f},{.176f,.0008f,.0008f}},3,24,trim,brass,lay);
  smooth(plain,{{-.232f,.0165f,.0142f},{-.150f,.0190f,.0162f},{-.070f,.0208f,.0180f},{.040f,.0218f,.0188f},{.134f,.0192f,.0164f}},4,24,Leather,rgb(0x27303f));
  const float rings[]={-.229f,-.060f,.131f};for(float z:rings)part(plain,{{z-.006f,.0190f,.0160f},{z-.004f,.0232f,.0202f,0,0,0,.5f},{z+.004f,.0232f,.0202f,0,0,0,.5f},{z+.006f,.0190f,.0160f}},24,trim,brass);
