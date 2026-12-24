@@ -65,7 +65,6 @@ function listReserves(){
 }
 $('travelButton').onclick=handlers.KeyU=()=>togglePanel('reserves')
 $('wildGuide').onclick=()=>openPanel('guideBook')
-$('wildReturn').onclick=()=>openPanel('reserves')
 
 // Sample candidates from the loaded planet. These are searches, never a
 // fallback list of Atlas stops. Check the player's actual edited terrain.

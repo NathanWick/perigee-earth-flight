@@ -234,12 +234,13 @@ API(clockBase) void clockBase(double start){
  bonds::clockStart=start;bonds::shift(by);social::shift(by);last+=by;
  float Agent::*moments[]={&Agent::stamp,&Agent::next,&Agent::until,&Agent::safe,&Agent::winded,&Agent::avoid,&Agent::detourUntil,
   &Agent::panic,&Agent::shock,&Agent::avoidUntil,&Agent::chargeUntil,&Agent::search,&Agent::shoreCheck,&Agent::retryAfter,
-  &Agent::progressAt,&Agent::attendUntil,&Agent::lived,&Agent::scentAt,&Agent::drinkAt,&Agent::eatAt,&Agent::glanceAt,&Agent::overUntil,&Agent::denUntil,&Agent::rousedUntil,&Agent::wrongedUntil,&Agent::puddleUntil,&Agent::flushUntil};
+  &Agent::progressAt,&Agent::attendUntil,&Agent::lived,&Agent::scentAt,&Agent::drinkAt,&Agent::eatAt,&Agent::glanceAt,&Agent::overUntil,&Agent::denUntil,&Agent::rousedUntil,&Agent::wrongedUntil,&Agent::puddleUntil,&Agent::flushUntil,&Agent::courtUntil,&Agent::stoodSince,&Agent::heldSince,&Agent::outUntil,&Agent::outCheck,&Agent::boltUntil};
  for(auto &o:cache)if(o.id){
   for(auto field:moments)o.*field+=by;
   // Zero means never.
   if(o.lastBite)o.lastBite+=by;
   if(o.lastSip)o.lastSip+=by;
+  if(o.alarmedAt)o.alarmedAt+=by;
  }
  for(auto &a:thirst::ranges)a.at+=by;
  for(auto &f:thirst::fires)f.until+=by;
@@ -514,7 +515,7 @@ void colony(int t,Site p,bool primary,bool remote=false,bool stray=false){
    memory.stamp=T-4; // Start over on the route.
   }
   if(winged&&T-memory.stamp>3){if(known)minds::rejoin(memory,t,facing,flight);else memory.stamp=T-4;}
-  auto &agent=minds::advance(memory,key,t,p,size,x,y,facing,r,young,tracked||d2<sq(38+a.radius),flight);
+  auto &agent=minds::advance(memory,key,t,p,size,x,y,facing,r,young,tracked||d2<sq(38+a.radius)||known&&sq(memory.x-X)+sq(memory.y-Y)<sq(38),flight);
   agent.cycle=age;agent.young=young;agent.social=n>1;
   agent.family=young&&i&&a.form!=Form::solo?bonds::key(hash(p.id),t):0;
   // Between two steps it keeps going the way it went.

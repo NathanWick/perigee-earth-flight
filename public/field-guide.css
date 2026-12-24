@@ -24,10 +24,10 @@
 .fg-nav{gap:6px;overflow:auto;touch-action:pan-x;scrollbar-width:none}
 #fieldGuide .fg-nav button{white-space:nowrap;flex:1;padding:9px 11px;font:14px Space,sans-serif;background:#06202a46;border:1px solid var(--fg-line);color:#c2dadb}
 #fieldGuide .fg-nav button:hover{border-color:var(--fg-accent)}
-#fieldGuide .fg-nav [aria-pressed=true],#fieldGuide .fg-pin{background:var(--fg-accent);color:#152f2e}
+#fieldGuide .fg-nav [aria-pressed=true],#fieldGuide .fg-kinds [aria-pressed=true],#fieldGuide .fg-main{background:var(--fg-accent);color:#152f2e}
 .fg-body,.fg-browser,.fg-focus,.fg-grid{display:grid;min-height:0;min-width:0}
 .fg-body{grid-template-columns:minmax(0,1.4fr) minmax(320px,1fr);gap:16px}
-.fg-browser{grid-template-columns:minmax(0,1fr);overflow:hidden;grid-template-rows:auto 1fr;gap:10px}
+.fg-browser{grid-template-columns:minmax(0,1fr);overflow:hidden;grid-template-rows:auto auto 1fr;gap:10px}
 .fg-search{min-width:0;background:#081e29a6;border:1px solid var(--fg-line);border-radius:12px;padding:0 13px}
 .fg-search:focus-within{border-color:var(--fg-accent)}
 .fg-search input{width:100%;user-select:text;-webkit-user-select:text;flex:1;min-width:0;background:none;border:none;outline:none;color:white;font:14px Inter,sans-serif;height:40px}
@@ -68,10 +68,16 @@
 .fg-stats strong{display:block;color:#ffedb7;font:16px/1.4 Space,sans-serif}
 .fg-info p{font:14px/1.5 Inter,sans-serif;color:#cce1de;margin:8px 0;overflow-wrap:anywhere}
 .fg-info p strong{font-family:Space,sans-serif;color:#f3faee;margin-right:.25em}
-#fieldGuide .fg-pin{min-height:43px;padding:7px 12px;margin:12px;font:16px Space,sans-serif;border:none}
-#fieldGuide .fg-pin.fg-marked{background:#ffe19a}
-#fieldGuide .fg-pin:disabled{opacity:.52}
-#fieldGuide .fg-pin:hover{filter:brightness(1.12)}
+.fg-kinds{display:flex;gap:5px;overflow:auto;scrollbar-width:none;touch-action:pan-x}
+#fieldGuide .fg-kinds button{white-space:nowrap;flex:none;padding:5px 10px;font:13px Space,sans-serif;background:none;border:1px solid var(--fg-line);color:#c2dadb}
+.fg-do{display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:12px}
+#fieldGuide .fg-act{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;min-height:38px;padding:5px 11px;font:14px/1.15 Space,sans-serif;text-align:left;background:#194049;color:#eef9f3;border:1px solid var(--fg-line);border-radius:12px}
+#fieldGuide .fg-main{grid-column:1/-1;min-height:43px;font-size:16px;border:none;color:#152f2e;background:var(--fg-accent)}
+#fieldGuide .fg-act kbd{flex:none;font:11px Mono,monospace;padding:2px 6px;border-radius:6px;background:#0002;border:1px solid currentColor;opacity:.75;color:inherit;box-shadow:none}
+#fieldGuide .fg-act.fg-marked{background:#ffe19a;color:#152f2e}
+#fieldGuide .fg-act:disabled{opacity:.52}
+#fieldGuide .fg-act:hover{filter:brightness(1.12)}
+#fieldGuide .fg-why{grid-column:1/-1;text-align:center}
 .fg-help{text-align:center;white-space:pre-wrap}
 #fieldCompass{position:absolute;top:max(15px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(490px,47vw);color:#fffcf4;pointer-events:none;font:12px Mono,monospace;filter:drop-shadow(0 1px 2px #001620)}
 #hud:has(#fieldCompass:not([hidden])) #course{visibility:hidden}
@@ -118,7 +124,9 @@
  .fg-notes>.fg-land{height:130px}
  .fg-info p{font-size:13px}
  .fg-stats strong{font-size:14px}
- #fieldGuide .fg-pin{margin:6px;font-size:14px}
+ .fg-do{padding:6px;gap:5px;grid-template-columns:1fr}
+ #fieldGuide .fg-act{font-size:13px;padding:5px 9px}
+ #fieldGuide .fg-act kbd{display:none}
  #fieldCompass{top:122px}
 }
 @media(max-height:520px){
@@ -127,7 +135,9 @@
  .fg-emblem,.fg-title small,.fg-help{display:none}
  .fg-info{padding:8px}
  .fg-notes>.fg-land{height:80px}
- #fieldGuide .fg-pin{margin:5px;min-height:32px;font-size:14px}
+ .fg-do{padding:5px;gap:4px;grid-template-columns:repeat(4,auto)}
+ #fieldGuide .fg-act{min-height:30px;font-size:12px;padding:3px 7px}
+ #fieldGuide .fg-act kbd{display:none}
  #fieldGuide .fg-nav button,.fg-search input{height:30px;padding-block:4px}
 }
 #hud:has(#fieldCompass:not([hidden])) #timePace:not([hidden]){left:auto;right:var(--edge);top:64px;transform:none}

@@ -120,5 +120,46 @@ globalThis.wildMotives=(()=>{
   return {missions,action,yaw,speed,heading:moving?'Heading '+way(Math.cos(yaw),Math.sin(yaw))+' · '+speed.toFixed(1)+' m/s':'Standing, facing '+way(Math.cos(yaw),Math.sin(yaw)),
    target:first&&first.x!==undefined&&Math.hypot(first.x-x,first.y-y)>1.5?{x:first.x,y:first.y,color:first.color,label:label||'Heading here'}:null}
  }
- return {of,meal}
+ // Why one animal is where it is, in words, for the diagnostics tool and for
+ // notes from the game. The row is written by wildPlight in minds.h.
+ const doing=['resting','looking around','eating','going home','running away','sheltering','watching','stalking','chasing','joining its group','investigating','catching its breath','travelling','sniffing','charging','facing a rival','feeding','going to water','drinking','swimming to shore']
+ const walls=['','a building or changed ground','the edge of the water','deep water','steep ground','something solid','a tree','a rock','an object','a bed or a rail']
+ const secs=t=>t<10?t.toFixed(1)+' s':t<90?Math.round(t)+' s':t<5400?Math.round(t/60)+' min':'over an hour'
+ function plight(id){
+  const m=typeof alpine!=='undefined'?alpine.hydro?.():null,ptr=m?.wildPlight?.(id)
+  if(!ptr)return null
+  const v=[...new Float64Array(m.memory.buffer,ptr,42)]
+  const [action,speed,desire,dx,dy,age,,,panic,,,stood,alarm,clock,,limp,,x,y,,roused]=v,ground=v[24],open=v[27],held=v[40],out=v[41]
+  const far=Math.hypot(dx,dy),wants=desire>.02&&far>.1
+  const ways=new Map();v.slice(28,40).forEach((no,i)=>{if(no)ways.set(no,(ways.get(no)||0)+1)})
+  const blocks=[...ways].sort((a,b)=>b[1]-a[1]).map(([no,n])=>walls[no]+' ('+n+' of 12)').join(', ')
+  const stale=age>1
+  const verdict=stale?'Not being updated for '+secs(age):ground&&wants&&!open&&!out?'Stuck: no step is open':out?'Was held, now walking out':
+   wants&&held>3?'Stuck: wants to go but gets nowhere':speed>.1?'Moving':wants?'About to move':panic>0?'Frightened':'Standing on purpose, '+doing[action]
+  const task=of(id)?.missions.find(q=>q.now)?.text
+  const lines=[verdict,
+   'Wants: '+(task||'nothing right now'),
+   'Doing: '+doing[action]+(wants?', going '+far.toFixed(1)+' m '+way(dx,dy)+' at '+desire.toFixed(1)+' m/s':', not going anywhere')+(limp>.05?', hurt leg '+Math.round(100*limp)+'%':'')+(roused>0?', angry for '+secs(roused):''),
+   'Speed: '+speed.toFixed(1)+' m/s · on this spot for '+secs(Math.max(0,stood))+(wants?' · trying for '+secs(Math.max(0,held)):''),
+   ...ground?['Next step: '+(open===12?'nothing in the way':(open?open+' of 12 ways open':'no way open')+'. Blocked by '+blocks)+(v[25]?'. Stands in '+walls[v[25]]:'')]:[],
+   'Last hit or scare: '+(alarm<0?'none':secs(alarm)+' ago'),
+   'Updated '+age.toFixed(2)+' s ago · animal clock '+clock.toFixed(1)+' s',
+   'No. '+id+' at '+x.toFixed(1)+', '+y.toFixed(1)]
+  return {id,verdict,lines,row:v.map(n=>+n.toFixed(2))}
+ }
+ // The animal the player means: the one pointed at, or the nearest, with those
+ // in view first. Tiny ones only count when pointed at.
+ function meant(p,count=1){
+  if(typeof trail==='undefined'||!p?.basis||p.body||typeof alpine==='undefined'||p.h>60)return []
+  const hit=trail.scanAnimal?.(p),aimed=hit&&!hit.fallen?hit.o.ref?.id??hit.o.id:null
+  const [x,y]=alpine.local(p),[e,n]=p.basis[2],flat=Math.hypot(e,n)||1
+  return (trail.nearby?.()||[]).map(o=>{
+   const dx=o.x-x,dy=o.y-y,d=Math.hypot(dx,dy)
+   return {o,d,aimed:o.id===aimed,rank:o.id===aimed?-1:d*(1.7-.7*(dx*e+dy*n)/(flat*Math.max(.1,d)))}
+  }).filter(q=>q.aimed||q.d<40&&(q.o.k??1)>.2).sort((a,b)=>a.rank-b.rank).slice(0,count).map(({o,d,aimed})=>{
+   const why=plight(o.id)
+   return {id:o.id,name:species[o.type]||'Animal',d,aimed,lines:why?.lines||['Moved outside the animal simulation','No. '+o.id+' at '+o.x.toFixed(1)+', '+o.y.toFixed(1)],verdict:why?.verdict||'',row:why?.row}
+  })
+ }
+ return {of,meal,plight,meant}
 })()

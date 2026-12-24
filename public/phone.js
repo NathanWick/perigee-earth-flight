@@ -3,7 +3,7 @@
 globalThis.fieldPhone=(()=>{
  const phone=document.createElement('aside'),pane=$('pacing')
  phone.id='fieldPhone';phone.hidden=true
- phone.innerHTML='<header>DIAGNOSTICS <span>● LIVE</span></header><canvas class="sample" width="320" height="126"></canvas><h3></h3><section></section><div id="eventNear" class="eventCard" hidden></div><div id="flowLoad"><strong></strong><i></i><div></div></div><footer></footer><button type="button">Expand analysis</button>'
+ phone.innerHTML='<header>DIAGNOSTICS <span>● LIVE</span></header><canvas class="sample" width="320" height="126"></canvas><div id="animalWhy" hidden><b></b><strong></strong><div></div></div><h3></h3><section></section><div id="eventNear" class="eventCard" hidden></div><div id="flowLoad"><strong></strong><i></i><div></div></div><footer></footer><button type="button">Expand analysis</button>'
  $('hud').append(phone)
  const title=phone.querySelector('h3'),body=phone.querySelector('section'),stats=phone.querySelector('footer')
  const expand=phone.querySelector('button'),sample=phone.querySelector('canvas.sample')
@@ -99,6 +99,15 @@ globalThis.fieldPhone=(()=>{
   // The card already has the cost of its own water.
   $('flowLoad').classList.toggle('told',!!event&&event.kind.startsWith('water'))
   if(event)eventAtlas.fill(box,event)
+  // What the animal in question is up to, and what keeps it where it is.
+  const why=$('animalWhy'),one=inside||p.mirror?null:globalThis.wildMotives?.meant?.(p)[0]
+  why.hidden=!one
+  phone.classList.toggle('animal',!!one)
+  if(one){
+   const [head,lead,rest]=why.children,[first,...more]=one.lines
+   const set=(e,t)=>{if(e.textContent!==t)e.textContent=t}
+   set(head,one.name+' · '+one.d.toFixed(1)+' m · '+(one.aimed?'pointed at':'nearest'));set(lead,first);set(rest,more.join('\n'))
+  }
   const info=inside?{title:'Inside ship',lines:[
    'Aim through a window to scan outside',
    num(s.h)+' m altitude · '+num(s.v)+' m/s'

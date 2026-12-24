@@ -23,7 +23,6 @@ globalThis.buttonLabels=(()=>{
   ['#fixSpeak','X'],
   // On the ground B puts the hoe away. In the air it descends.
   ['#seedDone',()=>!s.wings&&!globalThis.garden?.choosing?'B':'','Done'],
-  ['#fieldGuide .fg-pin','A'],
   ['#miniOpen',wideMap],
   ...['godToggle','godSitesToggle','godFly','godRide','godClouds','godHome','godBack','godParent','godLayout','godRepeat','dialCore','godSmall','godBig','godUndo','godApply','godFlow','atlasNext',
    'eventUndo','eventWatch','eventGround','eventOrder','eventRate','eventSpeed','eventHarm','eventCount','eventMap','eventNow','eventEnd'].map(id=>['#'+id,god(id)]),
