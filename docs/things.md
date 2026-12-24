@@ -85,6 +85,18 @@ A blow has an edge and a force. The material it lands on lets some of it through
 - Not yet: the houses of the village and the cartoon towns can't be broken, because a broken one would have to be saved.
 - Check with `node source/test-damage.mjs` and `node source/test-any-tool.mjs`.
 
+## What things turn into
+
+`public/makings.js` is the game's list of goods, yields and recipes. The code that fells a tree or breaks a rock only says what happened, and this list says what the player has afterwards.
+
+- `goods`: everything a pack can hold, its price, and which kinds of digging turn it up as a lucky find. The names are in saved packs. Only goods with a `lies` number can wait on the ground, since each of those has its own drawing in the engine. Others go straight into the pack.
+- `ground`: what one dig of each material gives.
+- `becomes`: what a kind of `kinds.js` turns into, by what was done to it: `tree:{felled:{log:{per:3,least:3}}}` is one log for every 3 m and never fewer than 3. A thing of the street that is `cleared` away pays by its own row. Without a row it gives nothing.
+- `recipes`, `builds`, `campfire`: what can be made, and what it `needs`. Any mix of goods is a price, and cancelling gives all of it back. The place of a row in `builds` is saved in every world, so only add at the end.
+- `bindings`: two loose things tied together on a table.
+
+In `camp.js`, `gain` and `lose` are the only ways goods come and go, `affords` and `pay` handle a price, and `collect` pays for an edit once and lets undo take it back. `source/test-makings.mjs` holds today's numbers still.
+
 ## Parts that matter
 
 `things.bodies` holds one plan for each build of body: person, beast, bird, vehicle, titan. A plan is a list of parts. Each part says how tough it is, how much of a blow the whole feels, and what the whole loses without it.

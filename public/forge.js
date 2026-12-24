@@ -234,7 +234,7 @@ const forge=(()=>{
     fieldcraft.rewardWood(op[1],op[2],op[3])
    if(op[4]===234&&op[3][0]===8&&pending.some(a=>a[0]===op[0])&&
       !log.some(a=>a[4]===234&&a[3][0]===8&&a[1]===op[1]&&a[2]===op[2]&&a[3][1]===op[3][1]))
-    fieldcraft.collectBrush(op[3][2],op)
+    fieldcraft.collectSite(op)
    if(op[4]===232&&op[3]<=0&&pending.some(a=>a[0]===op[0])&&!log.some(a=>a[4]===232&&a[1]===op[1]&&a[2]===op[2]))
     fieldcraft.collectPiece(op[1],op[2],op[3])
    log.push(op)
@@ -1050,7 +1050,7 @@ const forge=(()=>{
   const wake=typeof fieldcraft!=='undefined'&&fieldcraft.prepareWood?.(a,b,z,material)
   submit([id,a,b,material===234||material===235?z:Math.round(z),material])
   if(wake)wake()
-  if(!shared&&material===234&&z[0]===8)fieldcraft.collectBrush(z[2],[id,a,b,z,material])
+  if(!shared&&material===234&&z[0]===8)fieldcraft.collectSite([id,a,b,z,material])
   if(material>=61&&material<=62)globalThis.lessons?.mark(material===61?'fell':'trim',Math.round(z))
   if(!shared&&(material===53||material===57))fieldcraft.stumpLog(a+.5,b+.5,material)
   return true
