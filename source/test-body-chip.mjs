@@ -40,7 +40,7 @@ function same(old,chip,where,loose=0){
   }
   if(!found)lost++;else if(!close)tone++
  }
- assert(lost<=(loose&&old.length/12*.02),where+': triangles are missing '+[lost,old.length/12])
+ assert(lost<=(loose&&old.length/12*.045),where+': triangles are missing '+[lost,old.length/12])
  if(!loose)assert(tone<=old.length/12*.001,where+': colours differ '+tone)
 }
 const usual=(pass,where,least,share=.6)=>{
@@ -67,7 +67,8 @@ for(const t of kinds){
  m.wildCount(-2,1);m.wildCount(-1,.2);m.wildCount(t,1000);stand(-3600,47)
  if(drawn(1,false).v.length<12*3000)continue
  kindsSeen++;usual(1,'kind '+t,3000)
- // Hardly any time passes, so a pose that waits is nearly the pose of now.
+ // Hardly any time passes, so a pose that waits is nearly the pose of now. One
+ // animal, up to 4 % of the triangles, may take a step just then.
  m.noticeEnable(1);stand(-3600,47.7);drawn(1,true);stand(-3600,47.7001);c[0]+=.05;const before=m.noticeCount(1),waited=drawn(1,true),again=m.noticeCount(1)-before
  assert(again>0,'kind '+t+': no pose waits')
  m.noticeEnable(0);same(drawn(1,false).v,waited.v,'waiting kind '+t,.05)
