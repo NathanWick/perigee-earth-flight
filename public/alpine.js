@@ -2888,6 +2888,13 @@ const alpine=(()=>{
   // A slow rise stays upright. A fast climb stretches out like a dive.
   const fly=third&&!s.riding&&s.wings&&!s.swim?Math.max(cruise,smooth(9,23,Math.max(speed,-s.jv,s.jv-25))*smooth(.45,3,s.jump)*(1-release)):0
   let off=third?mul(add(add(mul(f,-boom-fly*.52),r,.64+fly*.11),u,.36-fly*.12),chase?1:blend):null
+  // On the hand of a Titan the ground is a landscape of its own. From farther
+  // back you see which part of it you are on. The lens stays above it.
+  const palm=off&&chase&&!p.crewBody&&s.climb&&!s.climb.mount&&typeof giants!=='undefined'?giants.palm:null
+  if(palm){
+   off=add(mul(f,-2.4*boom),u,.55*boom)
+   const [x,y]=local(p);off[2]=Math.max(off[2],palm(x+off[0],y+off[1])+1.3-(s.feet??0)-1.7)
+  }
   if(s.rover?.sub){
    if(off){
     off=add(mul(f,-boom-3.8),u,.78)

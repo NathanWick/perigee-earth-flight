@@ -1255,7 +1255,12 @@ const giants=(()=>{
    stroll(o,r,dt*speed*v,dt*speed*w,beside)
    // Knees take the edge off a joint. Going up they never sink into it.
    const skin=under(o,r.a,r.b)
-   if(skin>-900)r.floor=r.floor==null?skin:Math.max(skin-.25/o.k,mix(r.floor,skin,1-Math.exp(-dt*(skin>r.floor?26:11))))
+   if(skin>-900){
+    // A stride spans a joint: the way ahead and behind counts as well.
+    let sum=2*skin,n=2;for(const [u,q] of [[2,0],[-2,0],[0,2],[0,-2]]){const c=under(o,r.a+u*pace(o),r.b+q*pace(o));if(c>-900&&Math.abs(c-skin)<4){sum+=c;n++}}
+    const way=Math.max(skin-.1/o.k,Math.min(skin+.3/o.k,sum/n))
+    r.floor=r.floor==null?way:Math.max(skin-.45/o.k,mix(r.floor,way,1-Math.exp(-dt*(way>r.floor?15:9))))
+   }
    // Off the fingertips and onto the grass.
    if(down&&(skin<-900||level(r.a,r.b,skin)>.02)){
     const at=spot(r.a,r.b,r.floor);place(at[0],at[1]);s.feet=m.terrainLevel(at[0],at[1]);dismount(false);free0={id:o.id,x:at[0],y:at[1],t,over:null};return false
@@ -1662,5 +1667,10 @@ const giants=(()=>{
   const down=Math.max(.05,s.tilt+.12),far=(kind==='stomp'?250:Math.max(300,Math.min(560,700-560*down)))*o.k
   const x=o.x+far*Math.cos(a),y=o.y+far*Math.sin(a);return [x,y,m.terrainLevel(x,y)]
  }
- return {frame,draw,attach,hide,equip,airs,hosts,seats,reins,ceiling,haze,lodge,lodger:id=>actors.get(id),power(step){return scope&&!!globalThis.marksman?.change(step)},tremor,fire,key,zoom,magnification,releaseAim,locate,summon,ride,spring,leave(){dismount()},interact,canFly,blast,stun(){stunned=liveWorld.now()+5;releaseAim();for(const o of actors.values())if(o.prey===pilotId)o.prey=null},solids}
+ // How high the hand under the player is somewhere else.
+ const palm=(x,y)=>{
+  const r=held(),o=r&&actors.get(r.id),h=o&&handPose(o,liveWorld.now());if(!h)return -Infinity
+  const z=s.feet??0,[a,b,c]=onHand(o,h,x,y,z),skin=under(o,a,b);return skin<-900?-Infinity:z-(c-skin)*o.k
+ }
+ return {frame,draw,attach,hide,equip,airs,palm,hosts,seats,reins,ceiling,haze,lodge,lodger:id=>actors.get(id),power(step){return scope&&!!globalThis.marksman?.change(step)},tremor,fire,key,zoom,magnification,releaseAim,locate,summon,ride,spring,leave(){dismount()},interact,canFly,blast,stun(){stunned=liveWorld.now()+5;releaseAim();for(const o of actors.values())if(o.prey===pilotId)o.prey=null},solids}
 })()

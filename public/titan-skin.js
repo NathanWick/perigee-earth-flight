@@ -42,6 +42,8 @@ globalThis.titanShader=`
     float t=immersion.y,night=1.-smoothstep(.28,.85,ambient.r),height=0.,tone=0.;
     vec3 glow=vec3(0.);
     #define SHOW(size) (1.-smoothstep(size*.22,size*.55,m))
+    // How much of the ground a player walks on shows here.
+    float yard=SHOW(9.)*(1.-smoothstep(260.,420.,away)),pace=SHOW(2.2);
     if(family==0){
      float a=SHOW(52.),b=SHOW(19.),c=SHOW(6.5),d=SHOW(1.6);
      float warp=titanNoise(p/96.);
@@ -52,7 +54,7 @@ globalThis.titanShader=`
      // Grass and moss hold on where the rock faces up, thickest low down.
      float up=smoothstep(.30,.72,n.z),damp=titanNoise(p/37.+11.);
      float moss=smoothstep(.36,.62,damp*.62+up*.42)*(1.-smoothstep(560.,900.,hide.w))*(1.-smoothstep(.55,.8,dot(col,vec3(.4))));
-     col=mix(col,vec3(.235,.27,.125)*(.35+1.5*dot(col,vec3(.4))),moss*.72);
+     col=mix(col,vec3(.235,.27,.125)*(.35+1.5*dot(col,vec3(.4))),moss*(.72-.56*yard));
      col*=mix(vec3(1.),vec3(1.09,1.,.88),.6*titanNoise(p/143.+3.));
      // Dark runs of water below the ledges.
      tone-=.20*smoothstep(.55,.8,titanNoise(vec3(p.xy/13.,p.z/170.)))*(1.-up)*SHOW(13.);
@@ -156,22 +158,25 @@ globalThis.titanShader=`
     // The ground a player walks on needs marks of a size with the player, or
     // nobody can tell how it lies: slabs, folds and tread between one step and
     // the length of a house.
-    float yard=SHOW(9.)*(1.-smoothstep(260.,420.,away)),pace=SHOW(2.2);
     if(yard>0.&&family!=2){
      if(family==0){
-      vec2 s=titanCrack(p/vec3(11.,11.,8.)+.35*titanNoise(p/5.)),q=pace>0.?titanCrack(p/2.6+.3*titanNoise(p/1.3)):vec2(1.,.5);
-      float gap=1.-smoothstep(.03,.10+.4*m/11.,s.x),split=(1.-smoothstep(.03,.11+.4*m/2.6,q.x))*step(.42,s.y);
-      height-=yard*.55*gap+pace*.14*split;
-      tone+=yard*(.30*(s.y-.5)-.42*gap)+pace*(.12*(q.y-.5)-.26*split);
+      // Broken slabs. Some stay whole, others fall apart into small ones.
+      float bend=titanNoise(p/17.+5.);
+      vec2 s=titanCrack(p/vec3(13.,8.5,8.)+1.1*bend+.30*titanNoise(p/3.1)),q=pace>0.?titanCrack(p/2.9+.5*titanNoise(p/1.7)):vec2(1.,.5);
+      float open=.03+.10*titanNoise(p/9.+8.),gap=1.-smoothstep(.4*open,open+.4*m/11.,s.x),split=(1.-smoothstep(.02,.07+.4*m/2.9,q.x))*step(.62,s.y);
+      height-=yard*.42*gap+pace*.12*split;
+      tone+=yard*(.34*(s.y-.5)-.30*gap)+pace*(.10*(q.y-.5)-.20*split);
+      // Moss keeps to the damp joints.
+      col=mix(col,vec3(.19,.24,.10)*(.4+1.2*dot(col,vec3(.4))),.6*yard*gap*smoothstep(.35,.6,bend));
       // Lichen on the older slabs, in rings a few steps across.
       float ring=smoothstep(.60,.70,titanNoise(p/1.7+20.*s.y))*step(.5,fract(s.y*7.3))*pace;
       col=mix(col,mix(vec3(.55,.50,.26),vec3(.42,.47,.40),step(.75,s.y))*(.4+.9*dot(col,vec3(.4))),.5*ring);
      }else if(family==1){
       vec2 s=titanCrack(p/vec3(6.4,6.4,4.6)+.25*titanNoise(p/3.)),q=pace>0.?titanCrack(p/1.5):vec2(1.,.5);
-      float fold=1.-smoothstep(.02,.16+.4*m/6.4,s.x),line=1.-smoothstep(.02,.15+.4*m/1.5,q.x);
+      float fold=1.-smoothstep(.01,.11+.4*m/6.4,s.x),line=1.-smoothstep(.02,.15+.4*m/1.5,q.x);
       height-=yard*.42*fold+pace*.09*line;
       // Worn pale on top of every cell, dark in the folds.
-      tone+=yard*(.34*smoothstep(.08,.5,s.x)-.40*fold+.12*(s.y-.5))+pace*(.10*smoothstep(.05,.4,q.x)-.22*line);
+      tone+=yard*(.26*smoothstep(.08,.5,s.x)-.30*fold+.12*(s.y-.5))+pace*(.10*smoothstep(.05,.4,q.x)-.22*line);
      }else{
       // Tread: short raised bars that turn from one square to the next.
       float hue=max(col.r,max(col.g,col.b))-min(col.r,min(col.g,col.b)),metal=1.-smoothstep(.06,.16,hue);
