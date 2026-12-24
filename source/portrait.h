@@ -40,6 +40,7 @@ API(gearPortrait) U* portraitImage(float style,int hand,float time,float angle){
  Restore q(T),r(aspect),s(viewScale),t(chartEast),u(fade),v(detail);
  Restore w(completeRig);Restore x(grove::equipment::kit);
  // A negative hand is a plain picture without armor.
+ const bool plain=hand<0;
  if(hand<0){hand=0;memset(grove::equipment::kit,0,sizeof grove::equipment::kit);}
  memset(rgba,0,sizeof rgba);memset(pilot,0,sizeof pilot);memset(params,0,sizeof params);
  portable::task[0]=0;eye=cameraTail=modelTail={};right={1,0,0};up={0,0,1};front={0,1,0};
@@ -56,6 +57,12 @@ API(gearPortrait) U* portraitImage(float style,int hand,float time,float angle){
  scale=hand==5?175:hand==2?222:247;
  completeRig=active=true;
  grove::handGeometry();
+ // Tall hair and hats step back until they fit under the top edge.
+ auto cropped=[]{for(int i=0;i<portrait::w;i++)if(rgba[i])return true;return false;};
+ for(int i=0;plain&&i<4&&cropped();i++){
+  scale*=.9f;memset(rgba,0,sizeof rgba);
+  grove::handGeometry();
+ }
  active=false;
  return rgba;
 }

@@ -711,12 +711,14 @@ float forest(float x,float y){
 float snowSeason(){return params[131]+(climate::enabled&&!planet::id?2+climate::lagged:0);}
 float winterCover(float x,float y,float z=0){
  if(planet::id)return 0;
+ const float kept=townland::snow(x,y);
+ if(kept>=1)return 1;
  float open=farmland::thaw(x,y);
  float holiday=params[131]?0:sm(970,560,mx(ab(x),ab(y)));
  float storm=sm(0,.035f,runoff::precipitation::snowDepth(x,y));
- if(!climate::enabled)return mx(storm,holiday)*open;
+ if(!climate::enabled)return mx(kept,mx(storm,holiday)*open);
  auto sky=climate::site(x,y,z);
- return mx(storm,mx(sky.snow,holiday*sm(12,5,sky.temperature)))*open;
+ return mx(kept,mx(storm,mx(sky.snow,holiday*sm(12,5,sky.temperature)))*open);
 }
 // The same patch edge drives exposed material and footfall sounds.
 float snowPatch(float cover,float a,float b,float up){
@@ -2257,7 +2259,7 @@ void forestScene(int allowance=groveBudget){
 }
 // Shared by the grass scatter and wildlife, including player clearings.
 bool grassGround(float x,float y){
-  if((commons::which(x,y)>=0&&!farmland::meadow(x,y))||raceway::lane(x,y)||(highways::lane(x,y)&&!ages::reclaimed(x,y))||regions::cover(x,y)==1||sculpt::offset(x,y)<-.03f)return false;
+  if((commons::which(x,y)>=0&&!farmland::meadow(x,y)&&!townland::meadow(x,y))||raceway::lane(x,y)||(highways::lane(x,y)&&!ages::reclaimed(x,y))||regions::cover(x,y)==1||sculpt::offset(x,y)<-.03f)return false;
   if(tracks::hit(x,y)||modified(fl(x),fl(y))||sculpt::worked(fl(x),fl(y))||district::channel(x,y)<.25f)return false;
   if(strata::cut(x,y)||hollows::near(x,y)&&rockCover(x,y)<=0)return false;
   return true;
@@ -2375,7 +2377,7 @@ void flora(){
   if(rand1(id+90)>.56f+.58f*growth)continue;
   // Fields on warm ground stay green when wild grass has died back.
   float shoots=succession::shoots(x,y,z,succession::Grass);
-  if(shoots<.8f&&farmland::meadow(x,y))shoots=.8f;
+  if(shoots<.8f&&(farmland::meadow(x,y)||townland::meadow(x,y)))shoots=.8f;
   w*=succession::plant(id,x,y,0)*shoots;
   if(w<.001f)continue;
   float len=w*(.09f+.36f*rand1(id+3))*(.57f+.72f*growth);

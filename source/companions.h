@@ -184,6 +184,7 @@ void draw(int begin=0,int end=nPets){
   }else migration::creature(type,x,y,a,k,phase,p[8],0);
 
   loft=oldLoft;resting=oldRest;
+  if(!fallen&&p[9]>=16777216)dye(firstSpawn,U(p[9])&0xffffff);
   if(count>firstSpawn)coat(firstSpawn,type,x,y,coatGround,a,k,identity(p),fallen?0:sat(-p[11]),care::pets[i]);
   if(fallen){
    completeRig=false;p[8]=flail;

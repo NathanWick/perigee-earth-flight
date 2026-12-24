@@ -2494,6 +2494,11 @@ const trail=(()=>{
    name=crop.name+(crop.count?' · '+crop.count+' picked':'')
    actions=[[gamepad?pad.legend('Y'):mobileDisplay?'Tap':'F','Pick']]
   }
+  const critter=!actions.length&&enabled()&&!hidden&&!panel&&!paused&&talk.hidden&&!fieldcraft.placing&&!fieldcraft.binding&&globalThis.townland?.target
+  if(critter){
+   name=critter.name
+   actions=[[gamepad?pad.legend('Y'):mobileDisplay?'Tap':'F','Take home']]
+  }
   const rideable=enabled()&&!hidden&&!paused&&!panel&&typeof buggy!=='undefined'&&buggy.nearby?.()
   if(rideable&&!loose?.canTake){
    name=buggy.label(rideable)
@@ -2510,13 +2515,14 @@ const trail=(()=>{
    if(name){const title=document.createElement('strong');title.textContent=name;prompt.append(title)}
    for(const [key,label] of actions){
     const ride=label==='Ride',select=label==='Adopt'||label==='Collect'
-    const row=document.createElement(ride||select||label==='Get in'||label==='Pick'||label==='Check'||label===loose?.label||(loose?.canTake||lift)&&label==='Pick up'?'button':'span'),cap=document.createElement('kbd')
+    const row=document.createElement(ride||select||label==='Get in'||label==='Pick'||label==='Take home'||label==='Check'||label===loose?.label||(loose?.canTake||lift)&&label==='Pick up'?'button':'span'),cap=document.createElement('kbd')
     cap.textContent=key
     row.append(cap,' '+label)
     if(label===loose?.label)row.onclick=()=>loose.use()
     if(loose?.canTake&&label==='Pick up')row.onclick=()=>loose.take()
     else if(lift&&label==='Pick up')row.onclick=()=>fieldcraft.padMove()
     if(label==='Pick')row.onclick=()=>farmland.use('tap')
+    if(label==='Take home')row.onclick=()=>townland.use()
     if(label==='Get in')row.onclick=()=>buggy.board()
     if(label==='Check')row.onclick=assess
     if(ride){row.className='rideAction';row.onclick=()=>companions.quickRide()}
