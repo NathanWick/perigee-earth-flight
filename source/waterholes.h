@@ -20,7 +20,7 @@ API(wadeLimit) float limitDepth(int t,float k){
 }
 bool accessible(double x,double y,float k){
  return !modified(__builtin_floor(x),__builtin_floor(y))&&land(x,y)>.13f&&
-  !trunk(x,y,mn(.53f,k*.3f));
+  !solid::hits(x,y,terrainZ(x,y),mn(.53f,k*.3f),0);
 }
 // Evaluate danger at the resource, before the visitor walks into
 // ambush range. Read the same completed spatial index as herd alarms.
@@ -226,7 +226,7 @@ void settle(Agent &o,int t,float k){
   if(meal>mx(14,all[t].radius*1.6f))continue;
   // Prefer cover beside a trunk or rock over open ground. Clearance
   // above still checks that the animal fits at the chosen spot.
-  const float cover=trunk(x,y,2+k)||woodland::petRock(x,y,1+k)?4:0;
+  const float cover=solid::hits(x,y,terrainZ(x,y),1.5f+k,1)?4:0;
   float score=.28f*d+.42f*meal+.30f*r-cover;
   if(score<best){o.bedX=x;o.bedY=y;o.settled=true;best=score;}
  }

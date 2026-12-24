@@ -10,7 +10,7 @@ function wheelFoot(m,x,y,h){
  const line=m.terrainLevel(x,y)
  return Math.abs(line-h)<.02?line-Math.min(.54,d):h
 }
-function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals){
+function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals,standing){
  const {add,sub,scale,dot,cross,unit,mid,span,bounds}=g
  const up=[0,0,1],zero=[0,0,0],active=new Map()
  const step=1/60
@@ -215,7 +215,7 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals){
   const [x,y,z]=b.center,r=b.radius+2.65
   const old=b.region,revision=survey(m)
   if(old&&old.revision===revision&&Math.hypot(x-old.x,y-old.y,z-old.z)<.9)return old.items
-  const items=columns(x,y,r,m).filter(o=>Math.hypot(o.x-x,o.y-y)<b.radius+o.r+1.28)
+  const items=(standing?standing(x,y,r):columns(x,y,r,m)).filter(o=>Math.hypot(o.x-x,o.y-y)<b.radius+o.r+1.28)
   // Include the original joinery at the village and zoo, even before a
   // player picks those pieces up and turns them into editable timber.
   const stock=[]
@@ -592,7 +592,7 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals){
    x0=Math.min(x0,x-r);x1=Math.max(x1,x+r)
    y0=Math.min(y0,y-r);y1=Math.max(y1,y+r)
   }
-  animals=getAnimals?.((x,y)=>x>=x0&&x<=x1&&y>=y0&&y<=y1)||[]
+  animals=getAnimals?.((x0+x1)/2,(y0+y1)/2,Math.hypot(x1-x0,y1-y0)/2)||[]
   held=hold
   while(lag>=step){
    lag-=step
@@ -656,7 +656,7 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals){
    if(Math.min(q[0],q[3])<cx+r&&Math.max(q[0],q[3])>cx-r&&Math.min(q[1],q[4])<cy+r&&Math.max(q[1],q[4])>cy-r)rails.push(q)
   }
   const around=animals
-  animals=(getAnimals?.((u,v)=>Math.hypot(u-cx,v-cy)<range+4)||[]).filter(o=>!o.hull)
+  animals=(getAnimals?.(cx,cy,range+4)||[]).filter(o=>!o.hull)
   const same=v=>v,rate=b.yawRate
   b.yawRate=0
   const solids=scenery(b,m)

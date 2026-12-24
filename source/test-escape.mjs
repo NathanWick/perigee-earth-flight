@@ -185,7 +185,7 @@ console.log('Tap slash, follow-up jab, held sweep and cancellation passed')
  const herd=trail.readAnimals().filter(o=>(o.type===0||o.type===1)&&Math.hypot(o.x,o.y)<50)
  assert(herd.length>=5)
  const deer=herd[0]
- m.placedItem(deer.x,deer.y,m.terrainLevel(deer.x,deer.y)-1,.9,3)
+ m.solidPost(deer.x,deer.y,m.terrainLevel(deer.x,deer.y)-1,3,.9)
  trials.sound=true;trail.option('sound',true)
  trail.reportShot(0,0,c[21]+1.72,false)
  let previous=deer.a,rotation=0
@@ -200,7 +200,7 @@ console.log('Tap slash, follow-up jab, held sweep and cancellation passed')
  assert(rotation<.2,'Trapped deer spun '+rotation+' radians')
  const moved=o=>{const p=trail.readAnimals(o.id)[0];return p&&Math.hypot(p.x-o.x,p.y-o.y)>4}
  assert(herd.filter(moved).length>=herd.length*.6,'No progress away from shot')
- m.clearPlaced()
+ m.clearSolids()
  for(let j=0;j<60;j++)frame(0,0)
  assert(moved(deer),'Escape did not resume when the obstacle was removed')
  console.log('Gunshot, blocked deer, herd escape and recovery passed')

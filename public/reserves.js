@@ -106,7 +106,7 @@ function earthScout(m,random=Math.random,highland=false){
  function safe(x,y,coast=false){
   if(!valid(x,y))return false
   const z=m.terrainLevel(x,y)
-  if(!Number.isFinite(z)||m.petTrunk(x,y,.85))return false
+  if(!Number.isFinite(z)||m.solidHit(x,y,z,.85,0))return false
   for(const [a,b] of [[x,y],[x-2,y],[x+2,y],[x,y-2],[x,y+2]]){
    if(m.soilAt(a,b)<(coast?.046:.93)||m.waterDepth(a,b)>.001||m.modified(Math.floor(a),Math.floor(b))||
     m.shaftAt(a,b)||Math.abs(m.elevation(a,b)-z)>.86||m.ceiling(a,b,z)<z+2.2)return false
@@ -265,7 +265,7 @@ function earthScout(m,random=Math.random,highland=false){
   for(let step=-7;step<=16;step++){
    const a=step>0?m.tubePath(x,y+step,0):x,b=y+step
    const h=m.footing(a,b,z+.92)
-   if(Math.abs(h-z)>.88||m.ceiling(a,b,h)<h+2.1||m.caveWater(a,b,h)>h+.08||m.petTrunk(a,b,.52))return
+   if(Math.abs(h-z)>.88||m.ceiling(a,b,h)<h+2.1||m.caveWater(a,b,h)>h+.08||m.solidHit(a,b,h,.52,0))return
    z=h
   }
   return [x,y-8,0,.025,hall]
@@ -321,7 +321,7 @@ function earthScout(m,random=Math.random,highland=false){
    let horizon=-Infinity,water=0,drop=0,near=-Infinity,far=0,blocked=false
    for(const d of [3,7,14,28,60,130,300,650,1400,3000,5700]){
     const a=x+d*u,b=y+d*v
-    if(!valid(a,b)||d<=14&&(m.modified(Math.floor(a),Math.floor(b))||m.petTrunk(a,b,d*.17))){
+    if(!valid(a,b)||d<=14&&(m.modified(Math.floor(a),Math.floor(b))||m.treeNear(a,b,d*.17))){
      blocked=true;break
     }
     const z=m.terrainLevel(a,b)

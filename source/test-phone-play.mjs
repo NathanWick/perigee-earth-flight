@@ -79,9 +79,9 @@ async function play(name,viewport){
   const at={lat:s.lat,lon:s.lon,yaw:s.yaw}
   for(let r=20;r<160;r+=5)for(let k=0;k<24;k++){
    const a=x+r*Math.cos(k*.262),b=y+r*Math.sin(k*.262)
-   for(let u=-2;u<=2;u+=.5)for(let v=-2;v<=2;v+=.5)if(m.petTrunk?.(a+u,b+v,.05)&&!m.covered(a+u,b+v,m.terrainLevel(a+u,b+v)+1)){
+   for(let u=-2;u<=2;u+=.5)for(let v=-2;v<=2;v+=.5)if(m.treeNear?.(a+u,b+v,.05)&&!m.covered(a+u,b+v,m.terrainLevel(a+u,b+v)+1)){
     const q=[a+u,b+v-1.9]
-    if(m.petTrunk(...q,.4)||m.waterDepth(...q)>0)continue
+    if(m.treeNear(...q,.4)||m.waterDepth(...q)>0)continue
     s.lat=HOME_LAT+q[1]/R;s.lon=HOME_LON+q[0]/(R*Math.cos(HOME_LAT));s.yaw=0;s.tilt=-.0;forge.settle(s)
     for(const t of [0,.12,.25]){s.tilt=t;for(let i=0;i<4;i++)await frame();if(trail.reach?.hand===0)return trail.reach}
    }

@@ -597,9 +597,9 @@ globalThis.routines=(()=>{
  }
  const outline=c=>physicalBodies.hull({x:c.x,y:c.y,yaw:c.yaw,z:c.z,low:.2,high:c.high,length:c.half,width:c.wide})
  // The outline other things meet, in the form buggy.bodies gives.
- function bodies(test){
+ function bodies(x,y,r=Infinity){
   if(!physicalBodies||!usable())return []
-  return nearCars.filter(c=>!test||test(c.x,c.y)).map(c=>{
+  return nearCars.filter(c=>!(Math.hypot(c.x-x,c.y-y)>=r)).map(c=>{
    const hull=outline(c),sin=Math.sin(c.yaw),cos=Math.cos(c.yaw)
    const velocity=c.loose?[c.vx,c.vy]:[sin*c.v,cos*c.v]
    return {hull,x:c.x,y:c.y,z:c.z,h:c.high,r:hull.reach,mass:c.mass,moving:c.v>.05,velocity,car:c,
@@ -659,11 +659,11 @@ globalThis.routines=(()=>{
   }
  }
  // Who a car near the player gives way to.
- function company(close){
+ function company(close,x,y){
   const list=[],beside=(x,y)=>close.some(c=>Math.abs(c.x-x)+Math.abs(c.y-y)<45)
   if(s.walk&&!s.rover&&!s.climb){const [x,y]=alpine.local(s);list.push({x,y,r:.4})}
   if(typeof trail!=='undefined')for(const o of trail.people())if(!o.down&&beside(o.x,o.y))list.push({x:o.x,y:o.y,r:.35})
-  if(typeof buggy!=='undefined')for(const o of buggy.bodies(beside))if(!o.car)list.push({x:o.x,y:o.y,r:o.hull.length*.8,w:1.2})
+  if(typeof buggy!=='undefined')for(const o of buggy.bodies(x,y,2500))if(!o.car&&beside(o.x,o.y))list.push({x:o.x,y:o.y,r:o.hull.length*.8,w:1.2})
   return list
  }
  function step(m,c,x,y,lon,shared){

@@ -121,19 +121,20 @@ const pieces=(()=>{
   if(!list.length)return
   lag=Math.min(.1,lag+dt)
   if(lag<step)return
-  const m=alpine.hydro(),kit=typeof fieldcraft==='undefined'?null:fieldcraft
+  const m=alpine.hydro()
   if(!m)return
   const revision=m.worldRevision?.(),awake=list.filter(q=>!q.asleep||q.revision!==revision)
   const cars=typeof buggy==='undefined'?[]:buggy.movers?.()||[]
   // A sleeping piece only wakes for a vehicle on the move beside it.
   for(const q of list)if(q.asleep&&cars.some(c=>c.speed>.4&&Math.hypot(c.hull.x-q.p[0],c.hull.y-q.p[1])<c.hull.reach+1)){q.asleep=false;q.still=0;awake.push(q)}
   const near=q=>{
-   if(!kit?.columns)return []
-   if(!q.site||Math.hypot(q.site.x-q.p[0],q.site.y-q.p[1])>1.5)q.site={x:q.p[0],y:q.p[1],items:kit.columns(q.p[0],q.p[1],3).filter(o=>o.h>.3).concat(globalThis.buggy?.posts?.(m,q.p[0],q.p[1],3)||[])}
+   if(!q.site||Math.hypot(q.site.x-q.p[0],q.site.y-q.p[1])>1.5)q.site={x:q.p[0],y:q.p[1],items:things.standing(q.p[0],q.p[1],3).filter(o=>o.h>.3)}
    return q.site.items
   }
   const live=[...new Set(awake)]
-  const others=live.length&&globalThis.things?things.around((x,y)=>live.some(q=>Math.abs(x-q.p[0])<4&&Math.abs(y-q.p[1])<4),['vehicle']):[]
+  // One search for all of them, about the middle and out to the farthest.
+  const mid=[0,1].map(i=>live.reduce((n,q)=>n+q.p[i],0)/(live.length||1)),far=Math.max(0,...live.map(q=>Math.hypot(q.p[0]-mid[0],q.p[1]-mid[1])))
+  const others=live.length&&typeof things!=='undefined'?things.around(...mid,far+4,['vehicle','item']):[]
   while(lag>=step){
    lag-=step
    for(const q of live)if(!q.asleep||q.revision!==revision){q.asleep=false;advance(q,step,m,near,cars,others)}

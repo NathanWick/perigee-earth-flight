@@ -85,7 +85,7 @@ globalThis.mounts=(()=>{
    const [x,y]=alpine.local(s),base=o.z??z
    for(const a of [1.57,-1.57,3.14,0,.8,-.8,2.4,-2.4]){
     const d=o.r+.7,u=o.x+d*Math.sin(s.yaw+a),v=o.y+d*Math.cos(s.yaw+a),floor=mesh.footing(u,v,base+1.1)
-    if(Math.abs(floor-base)>1.2||mesh.ceiling(u,v,floor)<floor+1.9||mesh.petTrunk?.(u,v,.42)||mesh.petRock?.(u,v,.4)||mesh.torchSolid?.(u,v,floor+.9))continue
+    if(Math.abs(floor-base)>1.2||mesh.ceiling(u,v,floor)<floor+1.9||mesh.solidHit?.(u,v,floor,.42,1)||mesh.torchSolid?.(u,v,floor+.9))continue
     if(Math.hypot(u-x,v-y)>7)continue
     place(u,v)
     if(Math.abs(alpine.height(s)-floor)>.05)s.feet=floor

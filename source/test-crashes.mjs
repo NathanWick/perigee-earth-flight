@@ -135,7 +135,7 @@ for(const kind of ['buggy','tractor']){
 {
  const row=new Float32Array(16),down=[]
  const post=(fast,v)=>{
-  const memory={buffer:row.buffer},kit={columns:()=>[],ramTree:()=>assert.fail('a post is no tree'),map:{memory,roadPosts:()=>{row[0]=kit.gone?0:1;row.set([.3,12,0,4,fast?.92:.13,+fast,7],1);return 0},leanPost:(id,dir,lean)=>{kit.gone=true;down.push([id,dir,lean])}}}
+  const memory={buffer:row.buffer},kit={columns:()=>[],ramTree:()=>assert.fail('a post is no tree'),map:{memory,solidNear:()=>{row[0]=kit.gone?0:1;row.set([.3,12,0,4,fast?.92:.13,+fast,7],1);return 0},leanPost:(id,dir,lean)=>{kit.gone=true;down.push([id,dir,lean])}}}
   let slowest=9;const f=run('buggy',{v,kit,until:s=>{slowest=Math.min(slowest,s.north);return false}})
   return {...f,gone:!!kit.gone,slowest}
  }
@@ -205,10 +205,10 @@ for(const kind of ['buggy','tractor']){
  assert(p&&read('source/earth.cpp','utf8').includes('V center={q[1],q[2],q[3]};'),'parts stay where they lie')
  // The race track's posts, from the engine itself.
  engine.racewayEnabled(1)
- for(let x=-480;x<-140;x+=2)for(let y=-270;y<270;y+=2)if(engine.raceLane(x,y))assert(!engine.oreBlock(x,y,engine.elevation(x,y)+.6,1.4),'no ore on the race track '+x+' '+y)
- let v=new Float32Array(memory.buffer,engine.roadPosts(-157,0,5),8);assert(v[0]===1&&!v[6]);const id=v[7]
- engine.leanPost(id,0,1);assert.equal(new Float32Array(memory.buffer,engine.roadPosts(-157,0,5),1)[0],0,'one that is down is out of the way')
- engine.leanPost(id,0,0);v=new Float32Array(memory.buffer,engine.roadPosts(-157,-111,3),8);assert(v[0]===1&&v[6]===1,'the gate stands fast');engine.racewayEnabled(0)
+ for(let x=-480;x<-140;x+=2)for(let y=-270;y<270;y+=2)if(engine.raceLane(x,y))assert(!engine.solidHit(x,y,engine.elevation(x,y)+.6,1.4,0),'no ore on the race track '+x+' '+y)
+ let v=new Float32Array(memory.buffer,engine.solidNear(-157,0,5),8);assert(v[0]===1&&!v[6]);const id=v[7]
+ engine.leanPost(id,0,1);assert.equal(new Float32Array(memory.buffer,engine.solidNear(-157,0,5),1)[0],0,'one that is down is out of the way')
+ engine.leanPost(id,0,0);v=new Float32Array(memory.buffer,engine.solidNear(-157,-111,3),8);assert(v[0]===1&&v[6]===1,'the gate stands fast');engine.racewayEnabled(0)
  f.crumple.draw(engine,0,null);assert.equal(new Float32Array(memory.buffer,dentCage(),1)[0],0)
 }
 // Loose parts meet people, and a heavy animal is as hard as a wall.

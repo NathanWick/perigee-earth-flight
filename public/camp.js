@@ -1183,7 +1183,7 @@ const fieldcraft=(()=>{
  }
  const dynamics=shop&&typeof timberPhysics==='function'?timberPhysics(geo,shop,beams,()=>m,saveMotion,list=>{
   if(rafts?.afloat(list))forge.campEdit(...list[0].ids,[13,list.length],234)
- },near=>things.around(near)||[]):null
+ },(x,y,r)=>things.around(x,y,r),(x,y,r)=>things.standing(x,y,r).filter(o=>o.kind!=='item')):null
  // What a vehicle can run into. A joined, fitted or loaded piece belongs to
  // a build and holds. A single log lying free gives way.
  function hullTimber(x,y,range,z){

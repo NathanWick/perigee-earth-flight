@@ -178,7 +178,7 @@ globalThis.fieldItems=(()=>{
    if(Math.abs(h-z)>.25+slope*Math.hypot(u,v)||m.torchSolid(x,y,h+.35)||m.waterDepth(x,y)>.36)return false
    if(fieldcraft.timberFloor(x,y,h,h+1.65)>h+.1)return false
   }
-  return !m.petTrunk?.(b.x,b.y,Math.min(b.w,b.h))
+  return !m.solidHit?.(b.x,b.y,m.elevation(b.x,b.y),Math.min(b.w,b.h),0)
  }
  // An animal that is too big for the table lies full size on the ground
  // beside it, close to the player, and is worked on there.
@@ -358,7 +358,7 @@ globalThis.fieldItems=(()=>{
    const d=a+Math.PI*(.5+i/8),u=o.x+Math.cos(d)*reach,v=o.y+Math.sin(d)*reach
    if(Math.hypot(u-x,v-y)<r+.45)continue
    const z=m.footing(u,v,o.z+.3)
-   if(Math.abs(z-o.z)>2.25||m.ceiling(u,v,z)<z+Math.max(1.9,o.scale*1.5)||m.petTrunk?.(u,v,r)||m.waterDepth(u,v)>.36)continue
+   if(Math.abs(z-o.z)>2.25||m.ceiling(u,v,z)<z+Math.max(1.9,o.scale*1.5)||m.solidHit?.(u,v,z,r,0)||m.waterDepth(u,v)>.36)continue
    if(fieldcraft.timberFloor(u,v,z,z+1.65)>z+.1||fieldcraft.counterSpot(u,v,o.z))continue
    let clear=true
    for(let j=1;j<=8;j++)if(m.torchSolid(o.x+(u-o.x)*j/8,o.y+(v-o.y)*j/8,o.z+.26)){clear=false;break}
@@ -630,9 +630,8 @@ globalThis.fieldItems=(()=>{
    if(o!==held&&!o.anchor&&!o.cargo){
     const r=o.kind?[.25,.28,.11,.17,.11,.24,.18,.21,.16,.16,.08,.24,.19,.24,.24][o.kind]*(rock(o)?o.scale:1):.45*o.scale
     const h=height(o)
-    if(Math.abs(x-p.x)<10&&Math.abs(y-p.y)<10)solids.push({x:p.x,y:p.y,z:p.z,r,h})
     if(!o.kind&&!o.patient&&o.id)m.noteRemains?.(o.id,o.type,p.x,p.y,p.z,o.scale)
-    else m.placedItem?.(p.x,p.y,p.z,r,h)
+    else solids.push({x:p.x,y:p.y,z:p.z,r,h,id:o.id})
    }
    if(o.patient?.kind){
     people.push({kind:o.patient.kind,id:o.patient.id,x:p.x,y:p.y,z:p.z,a:yaw})
