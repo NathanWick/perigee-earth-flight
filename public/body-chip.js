@@ -2,10 +2,12 @@
 // is; it hands over a short list of tubes, ovals and swelling limbs, and the
 // graphics card builds their triangles, lights them and lays the coat on. The
 // tongues of a fire go the same way. Clothes, faces and hair are grids of
-// points that stay on the card, so only the frame that wears them is sent. The sums repeat
-// corner and wear in source/body-chip.h: change both together.
+// points that stay on the card, so only the frame that wears them is sent.
+// People and hands are kept there whole, and only their bones are sent. The
+// sums repeat corner and wear in source/body-chip.h: change both together.
 globalThis.bodyChip=(()=>{
  const SKIN=20,RING=21,SPOT=22,SKINS=512,WIDE=64,TALL=256,SPOTS=512,SPOTROWS=192
+ const ROUND=7,POINT=56,POINTS=240000,FACES=420000  // see source/kept.h
  const work=chipWork.choice({key:'perigee.bodyChip',name:'Bodies',button:'bodyMode',note:'Who builds the bodies of herds and crowds'})
  // Goes into the vertex shader of the surface, so bodies keep the same light,
  // fur, fog, shadows and lamps in both versions.
@@ -16,7 +18,9 @@ globalThis.bodyChip=(()=>{
   layout(location=11) in vec4 partZ;
   layout(location=12) in vec4 partBase;
   layout(location=13) in vec4 partLit;
+  layout(location=14) in float partPose;     // the row where the bones of a kept body start
   uniform ivec2 partShape;                   // 1 oval, 2 tube, 3 cone, 4 ball, 5 rings, 6 flame, and its sides
+                                             // 7 kept body, and whether its bends keep their length
   uniform vec4 partSun;                      // where the sun stands, east ratio
   uniform vec3 partShade[4];                 // what a colour keeps, gains and has at least, and the haze
   uniform highp sampler2D partSkins,partRings,partSpots;
@@ -29,6 +33,37 @@ globalThis.bodyChip=(()=>{
    vec4 p=sheetSpot(first,i,j,sides,0);float lift=sheetSpot(first,i,j,sides,1).w;
    int axis=int(q[2].w+.5);p[axis]+=p.w*q[1].w+lift*abs(q[1].w);
    return q[1].xyz*p.x+q[2].xyz*p.y+q[3].xyz*p.z;
+  }
+  // A kept body. Its point comes as place, direction, slide and colour, then
+  // three bones, three weights, what it slides by, and how deep a fold it is in.
+  vec4 poseSpot(int k){k+=6*int(partPose+.5);return texelFetch(partRings,ivec2(k%384,k/384),0);}
+  mat3 poseTurn(int bone){return mat3(poseSpot(2+4*bone).xyz,poseSpot(3+4*bone).xyz,poseSpot(4+4*bone).xyz);}
+  // Mixing two bones shortens a bend, so stretch it back about the joint.
+  vec3 posePair(int a,int b,float t,float size,out vec3 normal){
+   mat3 A=poseTurn(a),B=poseTurn(b);
+   vec3 joint=vec3(poseSpot(2+4*b).w,poseSpot(3+4*b).w,poseSpot(4+4*b).w),d=partAt.xyz-joint;
+   vec3 v=mix(A*d,B*d,t);normal=normalize(mix(A*partX.xyz,B*partX.xyz,t));
+   if(t>0.&&t<1.)v*=size*sqrt(dot(d,d)/max(1e-12,dot(v,v)));
+   v+=B*joint;
+   return poseSpot(5+4*b).xyz+vec3(v.x*partSun.w,v.yz);
+  }
+  void keptCorner(out vec3 at,out vec4 ink){
+   vec4 mood=poseSpot(0);ivec3 bone=ivec3(partBase.xyz+.5);
+   vec3 weight=vec3(partBase.w,partLit.xy)/255.,n;
+   if(partShape.y>0){
+    at=posePair(bone.x,bone.y,weight.x,mood.w,n);
+    if(weight.z>0.){vec3 other,o=posePair(1,bone.z,weight.y,mood.w,other);at=mix(at,o,weight.z);n=mix(n,other,weight.z);}
+   }else{
+    vec3 rest=partAt.xyz+(partLit.z>1.5?partY.xyz*mood.y:partLit.z>.5?partY.xyz*mood.x:vec3(0.));
+    at=n=vec3(0.);
+    for(int k=0;k<3;k++)if(weight[k]>0.){
+     mat3 turn=poseTurn(bone[k]);vec3 v=turn*rest;
+     at+=(poseSpot(5+4*bone[k]).xyz+vec3(v.x*partSun.w,v.yz))*weight[k];n+=turn*partX.xyz*weight[k];
+    }
+   }
+   n=normalize(n);at*=axes;
+   float l=clamp(dot(n,partSun.xyz)*.78+.2+n.z*.18,0.,1.)*(1.-.28*partLit.w/255.);
+   ink=vec4(bodyInk(mix(partZ.xyz*(partShade[0]+partShade[1]*l)+partShade[2],partShade[3],mood.z)),255.)/255.;
   }
   // One corner of a part: where it is in front of the eye and its colour, as
   // the engine packs it.
@@ -127,7 +162,7 @@ globalThis.bodyChip=(()=>{
  // The end repeats how the shader reads the fur out of a colour.
  const main=`if(partShape.x>0){
      vec3 spot;vec4 ink;
-     bodyCorner(spot,ink);
+     if(partShape.x==7)keptCorner(spot,ink);else bodyCorner(spot,ink);
      point=spot;paint=ink.rgb;receiveSun=ink.a<.3?ink.a:1.;pelage=vec3(0.);titanHide=vec4(0.);
      if(ink.a>.3&&ink.a<.815){
       ivec4 v=ivec4(ink*255.+.5);
@@ -147,15 +182,51 @@ globalThis.bodyChip=(()=>{
    for(const k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.NEAREST)
    return image
   }
+  // Kept bodies: points and faces stay in these, poses says who is where.
+  const keptArray=gl.createVertexArray(),points=gl.createBuffer(),faces=gl.createBuffer(),poses=gl.createBuffer()
   let skins,rings,spots
   work.can(chipWork.proven(gl,()=>{skins=table(at.partSkins,SKIN,7,SKINS);rings=table(at.partRings,RING,6*WIDE,TALL)
-   spots=table(at.partSpots,SPOT,2*SPOTS,SPOTROWS);m.bodyChipForget()}))
+   spots=table(at.partSpots,SPOT,2*SPOTS,SPOTROWS);m.bodyChipForget();m.bodyChipModelsSent(0)
+   gl.bindVertexArray(keptArray)
+   gl.bindBuffer(gl.ARRAY_BUFFER,points);gl.bufferData(gl.ARRAY_BUFFER,POINT*POINTS,gl.STATIC_DRAW)
+   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,faces);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,6*FACES,gl.STATIC_DRAW)
+   gl.bindVertexArray(null)}))
   const array=gl.createVertexArray(),parts=gl.createBuffer(),bandArray=gl.createVertexArray(),bands=gl.createBuffer()
   const numbers=(from,n)=>new Float32Array(m.memory.buffer,from,n)
+  // Kept bodies the card has not seen yet, then everyone who wears one. Those
+  // in the same body go in one draw.
+  function drawKept(){
+   const worn=m.bodyChipWornCount(),known=m.bodyChipModelsSent(-1),models=m.bodyChipModelCount()
+   if(!worn)return
+   gl.bindVertexArray(keptArray)
+   if(known<models){
+    const list=new Int32Array(m.memory.buffer,m.bodyChipModels(),4*models),last=4*(models-1)
+    const point=list[4*known],face=list[4*known+2]
+    gl.bindBuffer(gl.ARRAY_BUFFER,points)
+    gl.bufferSubData(gl.ARRAY_BUFFER,POINT*point,new Uint8Array(m.memory.buffer,m.bodyChipPoints()+POINT*point,POINT*(list[last]+list[last+1]-point)))
+    gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER,6*face,new Uint8Array(m.memory.buffer,m.bodyChipFaces()+6*face,6*(list[last+2]+list[last+3]-face)))
+    m.bodyChipModelsSent(models)
+   }
+   const all=new Int32Array(m.memory.buffer,m.bodyChipWorn(),5*worn),groups=new Map()
+   for(let i=0;i<all.length;i+=5){const g=groups.get(all[i+1]);g?g.rows.push(all[i]):groups.set(all[i+1],{rows:[all[i]],corners:all[i+2],round:all[i+3],point:all[i+4]})}
+   gl.bindBuffer(gl.ARRAY_BUFFER,poses)
+   gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([...groups.values()].flatMap(g=>g.rows)),gl.STREAM_DRAW)
+   for(let i=8;i<15;i++)gl.enableVertexAttribArray(i)
+   gl.vertexAttribDivisor(14,1)
+   let from=0
+   for(const [first,{rows,corners,round,point}] of groups){
+    gl.bindBuffer(gl.ARRAY_BUFFER,poses);gl.vertexAttribPointer(14,1,gl.FLOAT,false,4,4*from);from+=rows.length
+    gl.bindBuffer(gl.ARRAY_BUFFER,points)
+    for(let i=0;i<4;i++)gl.vertexAttribPointer(8+i,3,gl.FLOAT,false,POINT,POINT*point+12*i)
+    for(let i=0;i<2;i++)gl.vertexAttribPointer(12+i,4,gl.UNSIGNED_BYTE,false,POINT,POINT*point+48+4*i)
+    gl.uniform2i(at.partShape,ROUND,round)
+    gl.drawElementsInstanced(gl.TRIANGLES,corners,gl.UNSIGNED_SHORT,2*first,rows.length)
+   }
+  }
   // With the program of the surface in use and its uniforms set. Goes before
   // everything that lets the light through.
   function draw(){
-   const shapes=m.bodyChipSort();if(!shapes)return
+   const shapes=m.bodyChipSort();if(!shapes&&!m.bodyChipWornCount())return
    const rows=new Int32Array(m.memory.buffer,m.bodyChipDraws(),5*shapes)
    const coats=m.bodyChipSkinCount(),lines=Math.ceil(m.bodyChipRingCount()/WIDE),light=numbers(m.bodyChipLight(),16)
    let total=0,joints=0
@@ -191,6 +262,7 @@ globalThis.bodyChip=(()=>{
     gl.uniform2i(at.partShape,kind+1,sides)
     gl.drawArraysInstanced(gl.TRIANGLES,0,corners,count)
    }
+   drawKept()
    gl.uniform2i(at.partShape,0,0)
   }
   return {draw:()=>work.draw(gl,draw)}

@@ -1752,6 +1752,7 @@ void soft(const Corner &a,const Corner &b,const Corner &c){
  }
  tri(a.cam,b.cam,c.cam,a.ink,b.ink,c.ink);
 }
+#include "kept.h"
 #include "body-chip.h"
 void rod(V a,V b,float r,float end,V col,int n=5,bool structural=false){
  if(crowdLOD){if(crowdLOD>1&&r<.021f)return;n=3;}

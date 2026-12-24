@@ -233,7 +233,7 @@ int aim(float ax,float ay,float tolerance,bool petsAlso){
  }
  // People can stand in the way.
  for(int i=0;i<bodyChip::used;i++)if(bodyChip::parts[i].skin<0)bodyChip::expandNear(i,i+1,cx,cy,wide);
- bodyChip::expandBands(0,bodyChip::bandsUsed,cx,cy,wide);
+ bodyChip::expandBands(0,bodyChip::bandsUsed,cx,cy,wide);bodyChip::expandWorn(0,kept::worn,cx,cy,wide);
  for(int j=0;j<size;j++){
   const Item &p=j<nItems?items[j]:local[j-nItems];
   if(j<nItems&&lent[j].stop>lent[j].start||inCone(p,cx,cy,wide))nearby[n++]=j;

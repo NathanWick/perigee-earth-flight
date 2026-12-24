@@ -27,13 +27,9 @@ struct Wear {
  int gear=None,parts=All;
  int gloved=0,costume=0;     // costume: one of the ten outfits, or none
 };
-// Lengths are metres. Colours are finished apart from the light.
-struct Point {V at,n,slide;V col;unsigned char bone[3],weight[3],slider,spare;};
+using kept::Point;using kept::Model;using kept::Most;using kept::Points;using kept::Faces;
+using kept::points;using kept::faces;using kept::pointsUsed;using kept::facesUsed;
 enum Slider {Still,Blink,Smile};
-struct Model {unsigned long long key;int first,points,face,faces;};
-constexpr int Points=150000,Faces=260000,Models=512,Most=12000;
-Point points[Points];unsigned short faces[Faces][3];Model models[Models];
-int pointsUsed,facesUsed,modelsUsed;
 // ---- Making a model ----
 Point *P;unsigned short (*F)[3];int np,nf;   // the model being made
 V shift={};                                  // from head space to the resting body
@@ -378,7 +374,7 @@ void lined(int from,int first,float waist,U lining){
   join(v[0],v[2],v[1]);
  }
 }
-bool make(const Wear &w,int level,Model &m){
+bool make(const Wear &w,int level,Model &m,unsigned long long key){
  P=points+pointsUsed;F=faces+facesUsed;np=nf=0;shift=headRest(w);
  const int before=np;
  if(w.parts&Suit)cloth(w,level,suitPoints,suitFaces0,suitFaces1,suitFaces2,suitCount);
@@ -409,21 +405,15 @@ bool make(const Wear &w,int level,Model &m){
  if(w.parts&Face)visage(w,level);
  if(level)gear(w,level);
  if(w.costume)costume(w,level);
- if(np==before)return false;
- m.first=pointsUsed;m.points=np;m.face=facesUsed;m.faces=nf;
- pointsUsed+=np;facesUsed+=nf;modelsUsed++;
+ if(np==before){kept::drop();return false;}
+ kept::keep(m,key,np,nf);
  return true;
 }
-void forget(){for(auto &m:models)m.key=0;pointsUsed=facesUsed=modelsUsed=0;}
 // The kept model of a look.
 const Model *model(const Wear &w,int level){
  const unsigned long long key=people::Key().with(w).with(level).v|1;
- int i=int(key%Models);
- while(models[i].key&&models[i].key!=key)i=(i+1)%Models;
- if(models[i].key)return models+i;
- if(pointsUsed+Most>Points||facesUsed+2*Most>Faces||modelsUsed>Models*3/4){forget();i=int(key%Models);}
- if(!make(w,level,models[i]))return nullptr;
- models[i].key=key;return models+i;
+ Model *m=kept::find(key,true);
+ return m->key||make(w,level,*m,key)?m:nullptr;
 }
 // ---- Posing ----
 // A bone carries a resting point p to x*p.x+y*p.y+z*p.z+at.
@@ -491,6 +481,10 @@ void bones(const Wear &w,const Joints &j,const Pose &p,Bone4 *b){
 }
 // Draw a model with its bones. The only place where a person becomes triangles.
 void draw(const Model &m,const Bone4 *b,float blink,float smile,float dust=0){
+ if(bodyChip::open()&&dust<=0){
+  bodyChip::Limb limbs[Bones];for(int i=0;i<Bones;i++)limbs[i]={b[i].x,b[i].y,b[i].z,b[i].at,{}};
+  if(bodyChip::wearModel(m,limbs,Bones,Pelvis,blink,smile,1,false))return;
+ }
  static Corner posed[Most];
  const float slide[]={0,blink,smile};
  const Point *q=points+m.first;
