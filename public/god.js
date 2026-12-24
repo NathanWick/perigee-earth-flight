@@ -294,7 +294,7 @@ globalThis.godMode=(()=>{
    case 'godFlow':return terrain&&tool===5?'X':''
    case 'eventUndo':return disaster&&!events?.locked?'Y':''
    case 'eventWatch':return disaster?'A':''
-   case 'eventAdd':return disaster&&!events?.locked?'X':''
+   case 'eventNow':return disaster&&!events?.locked?'X':''
    case 'eventGround':return disaster&&!events?.locked?'RB':''
    case 'eventMap':return disaster&&events?.locked?'X':''
    case 'eventOrder':return disaster&&events?.locked?'← →':''
@@ -337,7 +337,7 @@ globalThis.godMode=(()=>{
   if(tool===5)help=usingPad?'A point · X carve · Y undo · ↑↓ width':'Drag for points · Enter carve · Z undo'
   if(tool===2)help=usingPad?'→ Reference · ↑↓ Size · A Level · Y Undo':'L Reference · [ ] Size · Enter level · Z Undo'
   if(tool===6)help=events?.locked?'WASD or click to move the pin · Enter go · X from above · Esc back':
-   'WASD aim · Enter '+(events?.planning?'add':'cast')+' · X add to plan · R from the ground · ↑↓ power · ←→ '+(events?.index===1?'drops':'speed')+' · H safety · Z undo'
+   'WASD aim · Enter add to plan · X '+(events?.planning?'start':'strike')+' now · R from the ground · ↑↓ power · ←→ '+(events?.index===1?'drops':'speed')+' · H safety · Z undo'
   if(tool===7)help=usingPad?'LB + R dial · A use':'WASD pan · Arrows choose · Enter use'
   if(usingPad&&tool<6&&!wheel)help+=' · Hold LB + R dial'
   if(wheel)help=usingPad?'R Aim · A select · B back':'Arrows · Enter · Esc'
@@ -347,7 +347,7 @@ globalThis.godMode=(()=>{
   if(usingPad&&editing&&!wheel){
    const zoom=' · LT / RT Zoom'
    help=tool===6?events?.locked?'L Move the pin · A '+(events.planning?'Go there and start':'Go there')+' · B Back'+zoom:
-     'L Aim · A '+(events?.planning?'Add':'Cast')+' · Y Undo · ↑↓ Power · LB Disasters · B Put away'+zoom:
+     'L Aim · A Add to plan · X '+(events?.planning?'Start':'Strike')+' now · Y Undo · ↑↓ Power · LB Disasters · B Put away'+zoom:
     'A '+(tool===5?'Point · X Carve':'Use')+(tool<6?' · Y Undo · ↑↓ Size · RB Next tool':'')+' · LB Powers · B '+(tool===7&&globalThis.garden?.choosing?'Back':'Put away')+zoom
   }
   if(usingPad&&editing&&typeof pad!=='undefined')help=pad.legend(help)
@@ -573,7 +573,7 @@ globalThis.godMode=(()=>{
    else notify(text)
    return
   }
-  if(!map)globalThis.sceneVeil?.take()
+  globalThis.sceneVeil?.take(inAir?420:220)
   areaStamp=null
   globalThis.eventAtlas?.open({go:visit,center:overlook})
   readOnly=!!restricted
@@ -584,17 +584,20 @@ globalThis.godMode=(()=>{
   keys={};drag=null;footTap=flightTap=null;releaseSteering()
   updateAudio(null,true);prepareFlight()
   tilt=heading=0
-  originView=view(s);pose=originView;lat=originView.lat;lon=originView.lon
+  boom=s.walk&&!drawnView?.pinFlight&&drawnView?.shoulder||null
+  originView=playEye();pose=originView;lat=originView.lat;lon=originView.lon
   footing={z:alpine.hydro().terrainLevel(...alpine.local(s)),feet:s.feet,jump:s.jump}
   h=Math.max(1,originView.h);goal=clamp(85,high,Math.max(map?1280:85,h*1.6))
+  const under=view(s)
   // The map keeps its flyover. God mode should be ready almost at once.
   perch=0
-  transition={type:'rise',time:0,length:map||site?1.9:.85,start:h,own:ownHands()}
+  transition={type:'rise',time:0,length:map||site?1.9:1.25,start:h,own:!map&&ownHands(),to:[under.lat,under.lon]}
   // High enough up, the view is already a god's. Stay exactly there.
   if(inAir)stay()
   experiment=site?.survey&&globalThis.fieldSession?site:null
   if(experiment){
    const trial=experiment.survey
+   transition.to=null
    lat=HOME_LAT+trial.y/R;lon=HOME_LON+trial.x/(R*Math.cos(HOME_LAT));goal=trial.h
   }
   root.hidden=false;root.classList.remove('leaving');document.body.classList.add('god-view')
@@ -616,6 +619,22 @@ globalThis.godMode=(()=>{
  // From this height God mode opens around the player instead of rising.
  const above=100
  const aloft=()=>{const p=view(s);return p.h>=above&&p.h<4750&&(s.walk?!!s.wings||s.jump>=above:!s.landed)}
+ // Exactly the camera that play uses: behind the player's shoulder, inside the
+ // ship or at the eye. Both ways start and end here, so nothing jumps.
+ let boom=null
+ function playEye(){
+  const held=pose
+  pose=null
+  const p={...flightView()}
+  pose=held
+  p.anchor=alpine.height(p)
+  if(boom&&s.third){
+   p.lat+=boom[1]/R;p.lon=wrap(p.lon+boom[0]/(R*Math.cos(HOME_LAT)));p.h+=boom[2]
+  }
+  return p
+ }
+ // Starts and stops gently, with no visible first or last step.
+ const gentle=(a,b,v)=>{const t=clamp(0,1,(v-a)/(b-a));return t*t*t*(10+t*(6*t-15))}
  // Whether the player's own hands are in the picture, ready to change.
  const ownHands=()=>!!s.walk&&!s.riding&&!s.rover&&!(typeof walkingThird==='function'?walkingThird():s.third)
  // Aim the survey at the ground ahead so that its eye lands on the player's.
@@ -668,10 +687,10 @@ globalThis.godMode=(()=>{
   incoming=null;letGo()
   dragging=null;confirm='';held.clear()
   rebase()
-  const target=view(s),distance=R*Math.hypot(lat-target.lat,wrap(lon-target.lon)*Math.cos(target.lat))
+  const target=exit?playEye():view(s),distance=R*Math.hypot(lat-target.lat,wrap(lon-target.lon)*Math.cos(target.lat))
   // A tilted survey orbits its target. Start from where its eye really is.
   const eye=pose.orbit&&Number.isFinite(pose.anchor)&&h<4750?Math.max(1,pose.anchor+pose.h-alpine.hydro().terrainLevel(...alpine.local({lat:pose.lat,lon:pose.lon}))):h
-  transition={type:'home',time:0,length:exit?(h<3000&&distance<3000?1.25:2.65):1.65,start:eye,peak:clamp(eye,high,Math.max(eye,distance*.65)),
+  transition={type:'home',time:0,length:exit?(h<3000&&distance<3000?1.5:2.65):1.65,start:eye,peak:clamp(eye,high,Math.max(eye,distance*.65)),
    fromLat:pose.lat,fromLon:pose.lon,fromYaw:pose.yaw,fromPitch:pose.pitch,exit,own:exit&&editing&&ownHands()}
   // Back to someone in the air close by, there is no need to look straight down.
   if(exit&&aloft()&&distance<target.h*4)transition={...transition,direct:true,length:1.1,from:pose}
@@ -725,6 +744,7 @@ globalThis.godMode=(()=>{
    if(planned())events.commit()
    arriveEarth(q,'Arrived · '+(q.body?titleOf(q.body):'Earth'))
    events?.adopt?.()
+   boom=null
    footing={z:m.terrainLevel(u,v),feet:q.feet,jump:q.jump}
    travel(true);transition.length=1.05;transition.direct=true
    if(!look)readout('Arriving here',1400)
@@ -734,11 +754,13 @@ globalThis.godMode=(()=>{
  }
  // The last picture stays up and dissolves, so the player's view never cuts in.
  function finish(drawn=false){
-  if(pose)globalThis.sceneVeil?.take(340,drawn===true)
+  if(pose)globalThis.sceneVeil?.take(420,drawn===true)
   $('godTarget').hidden=true;seen=[]
   if(experiment){$('basinMeter').hidden=true;experiment=null}
   nextBrush=brushShoulder=false
   resetHold();closeSites();$('godPins').hidden=true
+  // The next visit starts without hands. The plain map never shows any.
+  globalThis.divine?.hide()
   root.hidden=true;root.classList.remove('leaving');document.body.classList.remove('god-view')
   globalThis.eventAtlas?.close()
   incoming=null;impacts.clear();smoke.clear()
@@ -772,12 +794,7 @@ globalThis.godMode=(()=>{
    if(!events)return
    if(events.picking)return events.browse()
    if(events.locked){land();return events.pick(center(),readout,descend)}
-   if(events.planning)return line()
-   if(events.cast([x,y],readout)){
-    globalThis.divine?.cast(events.options()[events.index])
-    readout(events.options()[events.index]+(usingPad?' · Y to undo':' · Z to undo'),1400)
-   }
-   return
+   return line()
   }
   if(tool===5){globalThis.divine?.cast('River');return addPoint([x,y])}
   if(tool===2&&forge.mapGrade.picking){
@@ -815,13 +832,26 @@ globalThis.godMode=(()=>{
   const wet=m.waterDepth(x,y)
   readout(brushes[tool][0]+' · '+unitLabel(r)+' radius'+(wet>.02?' · '+unitLabel(wet)+' deep':''))
  }
- // Put the disaster in hand on the map to wait for the others.
+ // Put the disaster in hand on the map, where it waits for the others.
  function line(){
   const events=globalThis.worldEvents
   if(!pose||transition||!editing||placesOpen||dial()||tool!==6||events?.locked)return
   if(!events.add(center(),readout))return
   globalThis.divine?.cast(events.options()[events.index])
-  readout(events.planning===1?'Added · Add more, or '+(usingPad&&typeof pad!=='undefined'?pad.legend('RB'):usingPad?'RB':'R')+' to pick your spot':'Added number '+events.planning,events.planning===1?3200:1200)
+  added()
+ }
+ function added(){
+  const events=globalThis.worldEvents,key=(a,b)=>usingPad?typeof pad!=='undefined'?pad.legend(a):a:b
+  readout(events.planning===1?'Added · '+key('X','X')+' starts it now, '+key('RB','R')+' picks your spot':'Added number '+events.planning,events.planning===1?3200:1200)
+ }
+ // Do not wait: start the plan from up here, or without one the disaster in hand.
+ function unleash(){
+  const events=globalThis.worldEvents
+  if(!pose||transition||!editing||placesOpen||dial()||tool!==6||events?.locked)return
+  const name=events.options()[events.index],count=events.planning
+  if(count?!events.launch():!events.cast(center(),readout))return
+  globalThis.divine?.cast(name)
+  readout((count>1?'All '+count+' are on their way':count?'On its way':name)+(usingPad?' · Y to undo':' · Z to undo'),1400)
  }
  // The map slides to a suggested spot. Any push of the stick takes over.
  let glide=null,aimed=null
@@ -902,11 +932,7 @@ globalThis.godMode=(()=>{
   letGo()
   if(!at||transition||tool!==6)return
   if(picking)events.select(i)
-  const planned=events.planning,name=events.options()[i],done=planned?events.add(at,readout):events.cast(at,readout)
-  if(done){
-   globalThis.divine?.cast(name)
-   readout(planned?'Added number '+events.planning:name+(usingPad?' · Y to undo':' · Z to undo'),1400)
-  }
+  if(events.add(at,readout)){globalThis.divine?.cast(events.options()[i]);added()}
   // The icons stay out for the next one, with a way to take this one back.
   if(picking){framed=frameKey();events.browse();$('dropUndo').hidden=!undoable()}
  }
@@ -943,7 +969,7 @@ globalThis.godMode=(()=>{
   if(aimed){glide={lat,lon,to:[aimed.lat,aimed.lon],time:0};scale(aimed.goal);aimed=null}
   return true
  }
- $('eventAdd').onclick=line
+ $('eventNow').onclick=unleash
  $('eventGround').onclick=lookout
  $('eventUndo').onclick=()=>undo()
  function undo(){
@@ -1068,18 +1094,23 @@ globalThis.godMode=(()=>{
   let pitch=Math.PI/2,yaw=0,eyes=0,home=false
   const logMix=(a,b,t)=>Math.exp(mix(Math.log(a),Math.log(b),t))
   if(transition){
-   const a=transition,t=Math.min(1,(a.time+=dt)/a.length)
+   // One slow frame must not skip a piece of the flight.
+   const a=transition,t=Math.min(1,(a.time+=Math.min(dt,.05))/a.length)
    if(a.type==='stay')yaw=heading
    else if(a.type==='rise'){
-    eyes=1-smooth(0,.66,t);yaw=wrap(originView.yaw)*(1-smooth(.22,1,t))
+    eyes=1-gentle(0,.8,t);yaw=wrap(originView.yaw)*(1-gentle(.1,1,t))
+    if(a.to){
+     const k=gentle(0,1,t)
+     lat=mix(originView.lat,a.to[0],k);lon=wrap(originView.lon+wrap(a.to[1]-originView.lon)*k)
+    }
     pitch=mix(Math.PI/2,originView.pitch,eyes)
-    h=logMix(a.start,goal,smooth(0,1,t))
+    h=logMix(a.start,goal,gentle(0,1,t))
    }else{
     const pan=smooth(.08,.54,t),lift=smooth(0,.32,t)
     lat=mix(a.fromLat,originView.lat,pan);lon=wrap(a.fromLon+wrap(originView.lon-a.fromLon)*pan)
     const down=smooth(a.peak>a.start?.45:0,1,t)
     h=logMix(logMix(a.start,a.peak,lift),goal,down)
-    eyes=a.exit?smooth(.47,1,t):0
+    eyes=a.exit?gentle(.3,1,t):0
     pitch=mix(mix(a.fromPitch,Math.PI/2,lift),originView.pitch,eyes)
     yaw=mix(a.fromYaw,0,lift)+wrap(originView.yaw)*eyes
     if(a.direct){
@@ -1133,10 +1164,13 @@ globalThis.godMode=(()=>{
   if(transition?.type==='stay'){
    pose.orbitLift||=0
    pose.anchor=alpine.hydro().terrainLevel(...alpine.local({lat,lon}))+pose.orbitLift
-   pose=between(originView,pose,smooth(0,1,transition.time/transition.length))
-  }else if(transition?.from)pose=between(transition.from,originView,smooth(0,1,transition.time/transition.length))
+   pose=between(originView,pose,gentle(0,1,transition.time/transition.length))
+  }else if(transition?.from)pose=between(transition.from,originView,gentle(0,1,transition.time/transition.length))
   if(perch&&(perch<1||[lat,lon,h,tilt,heading].some((v,i)=>v!==perched[i])))perch=Math.max(0,perch-dt*.8)
   pose.godSurvey=true
+  // Whoever stands around the player stays in the picture on the way.
+  pose.company=!!transition
+  if(s.walk&&originView.ship&&h<1200)pose.ship=originView.ship
   if(clouds&&pose.surveyWeather&&!(typeof trials!=='undefined'&&trials.noClouds)){
    pose.noClouds=false
    pose.weather=pose.surveyWeather
@@ -1147,16 +1181,16 @@ globalThis.godMode=(()=>{
   }
   pose.blendScale=alpine.hydro().regionDetail?.(...alpine.local(pose))||1
   pose.fov=mix(pose.fov,originView.fov,eyes)
-  if(eyes&&Number.isFinite(originView.feet)&&!transition?.from)pose.anchor=mix(alpine.height(pose),originView.feet,eyes)
+  if(eyes&&!transition?.from)pose.anchor=mix(alpine.height(pose),originView.anchor,eyes)
   // A planetary view must not wake every stored river tile on Earth.
   alpine.flowStep(waterSeconds,h<8200*pose.blendScale?pose:s)
   if(pose.orbit&&transition?.type!=='stay'&&!transition?.from)pose.anchor=alpine.hydro().terrainLevel(...alpine.local({lat,lon}))+pose.orbitLift
   // Pass the real eye in chart metres to both the depth-tested suit
   // and the sight fan. Survey camera pan and tilt never move the player.
-  if(s.walk&&h<155&&eyes<.72&&!s.rover){
+  if(s.walk&&h<155&&(boom||eyes<.72)&&!s.rover){
    const [x,y]=alpine.local(s),[u,v]=alpine.local(pose)
    if(Math.hypot(x-u,y-v)<h*7+120){
-    const z=(s.feet??alpine.hydro().terrainLevel(x,y))+originView.h
+    const z=(s.feet??alpine.hydro().terrainLevel(x,y))+view(s).h
     pose.observer={x,y,z,yaw:sightYaw(),pitch:originView.pitch,cone:showSight}
    }
   }
@@ -1266,7 +1300,7 @@ globalThis.godMode=(()=>{
   }
   if(editing&&!transition&&tool===7&&globalThis.garden?.pad(edge,turn,look,dt))return
   if(editing&&tool===6&&!transition){
-   if(edge[2]&&!globalThis.worldEvents?.locked)return line()
+   if(edge[2]&&!globalThis.worldEvents?.locked)return unleash()
    if(edge[3])return undo()
    if(edge[1]&&globalThis.worldEvents?.locked)return unpin()
    if(globalThis.worldEvents?.pad(edge,apply))return
@@ -1398,7 +1432,7 @@ globalThis.godMode=(()=>{
   }
   if(editing&&!menuOpen&&tool===6&&!placesOpen&&!transition){
    const button={ArrowLeft:14,ArrowRight:15,ArrowUp:12,ArrowDown:13,KeyX:2,KeyH:10}[k]
-   if(k==='KeyX'&&!globalThis.worldEvents?.locked){e.preventDefault();if(!e.repeat)line();return}
+   if(k==='KeyX'&&!globalThis.worldEvents?.locked){e.preventDefault();if(!e.repeat)unleash();return}
    if(k==='KeyC'){e.preventDefault();if(!e.repeat)undo();return}
    if(button&&globalThis.worldEvents?.pad({[button]:true},apply)){e.preventDefault();return}
   }
@@ -1837,7 +1871,7 @@ globalThis.godMode=(()=>{
   const hands=globalThis.divine
   if(!hands)return
   const a=transition,t=a?Math.min(1,a.time/a.length):1
-  const form=!a?.own?1:a.exit?1-smooth(.12,.92,t):smooth(.04,.96,t)
+  const form=!a?.own||!editing?1:a.exit?1-smooth(.12,.92,t):smooth(.04,.96,t)
   const away=!editing||placesOpen||tool===6&&!!globalThis.worldEvents?.locked||!!a?.exit&&!a.own
   hands.draw(p,tool===6?globalThis.worldEvents?.options()[globalThis.worldEvents.index]:brushes[tool][0],tilt,{form,away,rest:!!dial()&&!a,flying:!!s.wings})
  }

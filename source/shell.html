@@ -20,7 +20,7 @@
 <link rel="preload" as="fetch" crossorigin href="./hull.bin?v=117">
 <link rel="stylesheet" href="./worlds.css?v=237">
 <link rel="stylesheet" href="./fix-desk.css?v=280">
-<link rel="stylesheet" href="./god.css?v=288">
+<link rel="stylesheet" href="./god.css?v=301">
 <link rel="stylesheet" href="./field-guide.css?v=171">
 <link rel="stylesheet" href="./gear.css?v=171">
 <link rel="stylesheet" href="./kits.css?v=283">
@@ -552,7 +552,7 @@
    </div>
    <div id="eventPlan" role="group" aria-label="Your plan" hidden></div>
    <div class="eventWays">
-    <button id="eventAdd" hidden title="Place this one and keep going (X)">Add to a plan</button>
+    <button id="eventNow" hidden title="Do not wait (X)">Strike now</button>
     <button id="eventGround" hidden title="Choose where to stand and watch from the ground (R)">Watch from the ground</button>
     <button id="eventOrder" hidden>One by one</button><button id="eventRate" hidden>Normal speed</button>
     <button id="eventMap" hidden>Watch from above</button>
@@ -623,6 +623,13 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
+  <article data-release="301">
+   <h3>God mode without a single cut</h3>
+   <p>The camera now lifts off from exactly where you are, also from behind your shoulder or from the ship, and lands there again. People and your parked ship stay in the picture on the way.</p>
+   <p>Opening the map shows only the map. The hands come out when you switch to God mode.</p>
+   <h3>Planning comes first</h3>
+   <p>Cross (A) or Enter now adds a disaster to your plan, and so does dropping its icon on the map. Square (X) or the X key strikes right away, or starts the whole plan from above. R1 (RB) still picks your spot on the ground. L2 and R2 zoom.</p>
+  </article>
   <article data-release="300">
    <h3>The whole city grows old</h3>
    <p>Juniper City's buildings and roads now age with the calendar too. The painted lines flake off within about twenty years, the asphalt cracks, and grass comes up through it. Soot and moss settle on the walls and roofs, and ivy climbs from the street. After a century and a half the avenues are meadows between green towers.</p>
@@ -2335,14 +2342,14 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./trees.js?v=294"></script>
 <script src="./collapse.js?v=271"></script>
 <script src="./boot-dust.js?v=271"></script><script src="./footprints.js?v=271"></script>
- <script src="./alpine.js?v=300"></script>
+ <script src="./alpine.js?v=301"></script>
 <script src="./ecology.js?v=282"></script>
 <script src="./signals.js?v=297"></script>
 <script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=232"></script><script src="./field-audio.js?v=216"></script><script src="./blast-audio.js?v=272"></script><script src="./weather-audio.js?v=272"></script>
 <script src="./instruments.js?v=278"></script>
-<script src="./flight.js?v=286"></script>
+<script src="./flight.js?v=301"></script>
 <script src="./scene-veil.js?v=285"></script>
-<script src="./divine.js?v=285"></script>
+<script src="./divine.js?v=301"></script>
 <script src="./lives.js?v=297"></script>
 <script src="./wild-traits.js?v=297"></script>
 <script src="./world-bestiary.js?v=191"></script>
@@ -2393,10 +2400,10 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./play-controls.js?v=176"></script>
 <script src="./shockwave.js?v=283"></script>
 <script src="./wildfire.js?v=288"></script>
-<script src="./world-events.js?v=285"></script>
-<script src="./god.js?v=297"></script>
+<script src="./world-events.js?v=301"></script>
+<script src="./god.js?v=301"></script>
 <script src="./quest-film.js?v=238"></script>
-<script src="./lessons.js?v=297"></script>
+<script src="./lessons.js?v=301"></script>
 <script src="./game-list.js?v=297"></script><script src="./games.js?v=297"></script>
 <script src="./marine-life.js?v=171"></script>
 <script src="./field-guide.js?v=257"></script>
@@ -2410,7 +2417,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./phone-water.js?v=185"></script>
 <script src="./phone.js?v=279"></script><script src="./pocket.js?v=248"></script>
 <script src="./game-update.js?v=282"></script>
-<script src="./button-labels.js?v=283"></script>
+<script src="./button-labels.js?v=301"></script>
 <script src="./play-time.js?v=282"></script>
 <script src="./fix-desk.js?v=285"></script>
 </template>

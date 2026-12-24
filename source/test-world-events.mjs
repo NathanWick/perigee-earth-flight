@@ -468,6 +468,10 @@ const ground=()=>{assert(api.commit());next=[8000,-6000];api.arrival()}
  // A storm and an impact share the sky. A second storm takes the first one's place.
  api.select(0);assert(api.cast([3000,0],assert.fail));advance(1);assert(s.eventStorm&&api.active)
  api.select(7);assert(api.cast([600,0],assert.fail));advance(1);assert.equal(s.eventStorm.kind,5)
+ // A plan started from above joins the storm that is already there.
+ api.select(0);assert(api.add([3000,4000],assert.fail)&&api.add([6000,4000],assert.fail))
+ assert(api.launch()&&api.quick&&!api.planning);advance(1);assert.equal(s.eventStorm.kind,5,'the storm goes on')
+ assert(!api.launch(),'nothing to start without a plan')
  api.stop();assert(!s.eventStorm)
  for(let i=0;i<8;i++){api.select(0);assert(api.add([i*3000,4000],assert.fail))}
  let full='';assert(!api.add([0,9000],t=>full=t));assert.match(full,/full/)

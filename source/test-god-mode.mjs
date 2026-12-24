@@ -27,6 +27,7 @@ const forge=Function('s','alpine','$','fieldcraft','document','window',`
  const earthStudio={surveyCamera:(lat,lon,h,yaw,pitch)=>({lat,lon,h,yaw,pitch,basis:[[1,0],[0,1]]})}
  function view(s){return {...s,h:1.72+s.jump,fov:1.235}}
  function home(){return {walk:true,jump:0}}
+ const drawnView=null,flightView=()=>view(s)
  function setGeo(q,lat,lon,yaw){Object.assign(q,{lat,lon,yaw})}
  function chartMove(q,e,n){q.lon+=e/R;q.lat+=n/R}
  function displace(p,e,n){chartMove(p,e,n)}
@@ -58,7 +59,7 @@ const forge=Function('s','alpine','$','fieldcraft','document','window',`
  return forge
 `)(player,alpine,$,{clear(){},travel(){}},{body:stub(),createElement:stub},stub())
 forge.attach(m);m.liveFlow(1)
-const run=n=>{for(let j=0;j<n;j++)godMode.frame(.1)}
+const run=n=>{for(let j=0;j<2*n;j++)godMode.frame(.05)}
 assert(godMode.map());run(29)
 assert.equal(godMode.camera.h,1280,'map uses the survey camera after a shorter rise')
 const checkSight=alpha=>{
@@ -208,7 +209,7 @@ for(const hz of [60,120,240]){
  $('godZoom').value=0;$('godZoom').oninput();run(30)
 }
 function hold(n){
- for(let i=0;i<n;i++){godMode.pad([],{7:true},0,0,.1);run(1)}
+ for(let i=0;i<2*n;i++){godMode.pad([],{7:true},0,0,.05);godMode.frame(.05)}
  godMode.pad([],[],0,0,.1);run(1)
 }
 hold(5);hold(5);assert(godMode.active,'release cancels entry')

@@ -482,7 +482,7 @@ body:has(#itemDial[open]) #godBar,#godView:has(#godSites:not([hidden])) :is(#god
 body.god-view #eventLive:not([hidden]){display:flex;align-items:center;gap:8px;z-index:89;top:82px;max-width:92vw;white-space:normal}
 #eventPlan{color:#a4f6df;font-size:12px;line-height:1.45;white-space:normal}
 #eventTiles button:disabled{opacity:.32;cursor:default}
-#godView #eventAdd{border-color:#67cbdc;color:#bcf6ff}
+#godView #eventNow{border-color:#67cbdc;color:#bcf6ff}
 
 /* Sight: a short answer under the cursor, clear of the brush centre. */
 #godView #godTarget{position:absolute;left:50%;top:calc(50% + 22px);transform:translateX(-50%);z-index:1;pointer-events:none;
@@ -496,7 +496,9 @@ body.god-view #eventLive:not([hidden]){display:flex;align-items:center;gap:8px;z
 /* What to do next with a disaster: add it, or go and watch. */
 .eventWays{display:grid;grid-template-columns:1fr 1fr;gap:7px;width:100%}
 #godView .eventWays button{width:100%;min-height:40px;margin:0;line-height:1.2;text-align:center}
-#godView .eventWays :is(#eventGround,#eventAdd){grid-column:1/-1}
+#godView .eventWays #eventGround{grid-column:1/-1}
+#godView .eventWays:has(#eventNow:not([hidden])) #eventGround{grid-column:auto;margin:0}
+#godView .eventWays #eventNow{padding:4px 9px;font-size:12px}
 #godView #eventGround{background:#154c49;color:#b1ffea;border-color:#72dcc8}
 #eventPlan{display:flex;flex-wrap:wrap;gap:5px}
 #godView #eventPlan button{min-height:28px;padding:3px 9px;font-size:12px;background:#4a3420;border-color:#ffcf8a66;color:#ffe3bd}
@@ -540,7 +542,8 @@ body.god-view #eventLive:not([hidden]){display:flex;align-items:center;gap:8px;z
 @keyframes godIn{from{opacity:0}}
 #godView>.godGlass{animation:godIn .38s ease-out}
 #godView.leaving>.godGlass{opacity:0;pointer-events:none;transition:opacity .3s}
-#hud{animation:godIn .4s ease-out}
+#hud{animation:godIn .4s ease-out;transition:opacity .3s}
+body.god-view #hud{opacity:0;transition:opacity .22s,visibility 0s .22s}
 body.god-view #hud{animation:none}
 
 /* A disaster in the player's hand on its way to the map. */
