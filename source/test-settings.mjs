@@ -68,7 +68,7 @@ localStorage.setItem('nmc.setting.'+lab,'{');v=await open();assert(v.getItem(lab
 const kept={
  powerLayout:'god perigee.godLayout',divineHands:'divine perigee.hands',eggSetting:'play perigee.paintedEggs',targetTint:'play nmc.targetTint',
  controlGuide:'flood nmc.controlGuide',clearView:'phone-screen perigee.clearView',questFilms:'quest-film nmc.questFilms',truckGrapple:'buggy perigee.truckGrapple',
- petZoc:'play perigee.petZoc',autoGraphics:'auto-graphics perigee.autoGraphics',upscaleMode:'upscale perigee.upscale',renderDistance:'settings perigee.renderDistance',
+ petZoc:'play perigee.petZoc',autoGraphics:'auto-graphics perigee.autoGraphics',upscaleMode:'upscale perigee.upscale',enhancedLook:'enhanced perigee.enhanced',renderDistance:'settings perigee.renderDistance',
  detailDistance:'settings perigee.detailDistance',treeDetailDistance:'settings perigee.treeDetailDistance',detailHeight:'play perigee.detailHeight',
  beamFlux:'settings perigee.shipLights',beamAngle:'settings perigee.shipLights',beamTilt:'settings perigee.shipLights',sprintSpeed:'controller perigee.superSprint',
  airSprint:'controller perigee.flySprint',rifleAim:'marksman nmc.rifleAim',musicVolume:'music nmc.music',steady:'settings perigee.steady',
