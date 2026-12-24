@@ -783,7 +783,7 @@ const giants=(()=>{
   trail.reportShot?.(x,y,z,ship)
   // A guardian takes the shot when the sight rests on it and nobody
   // stands in between. Anything else is up to the round in flight.
-  if(!ship&&typeof trail.shoot==='function'&&(!hit||trail.inFront?.())){
+  if(!ship&&typeof trail.shoot==='function'&&(!hit||trail.inFront?.(o.d-15))){
    const surface=!hit&&globalThis.instruments&&typeof fieldcraft!=='undefined'?fieldcraft.inspect?.(90):null
    const close=!hit&&o?.hp&&o.d<=reach&&aim(o,x,y,z).diff<=.26
    trail.shoot((round,end)=>{

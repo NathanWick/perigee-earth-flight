@@ -32,6 +32,8 @@ Do not write a collision rule for a kind. List its shapes, and every mover meets
 - `source/solids.h` asks for whoever walks: the player (`solidSlide`), animals and people (`solidStep`), and anything about to be put down (`solidHit`). Trees, stumps, rocks, ore, builds and the dead are listed there by the part of the engine that owns them.
 - `public/bodies.js` asks for whatever the page moves: vehicles, logs, loose wheels, the camera (`touch` for a vehicle, `point` for a ball). It measures the same distances. `node source/test-solids.mjs` compares the two.
 - `things.place` hands the engine every outline of the kinds marked `solid`, once a frame. Animals and people are not marked: walkers step round each other by themselves.
+- `solidRay` in the same file asks for a straight line: how far it gets before something that stays put stops it. Rounds, looks (`sees` in trail.js) and the sight use it. The page adds the ground and whoever can be hurt. Check with `node source/test-solid-lines.mjs`.
+- Leaves are soft. They never stop anybody. `softAt` says how deep a walker stands in any bush, wild, in a bed or by a city house, and walking slows by it.
 - One rule for all: a step is refused only when it goes deeper. Whoever is inside something can walk out.
 - Give an outline its `mass`. Without one it cannot be moved. Give it a `velocity` when it moves by itself, as a Titan's foot does.
 - The limbs of the Titans come from one joint table in `source/titan-forms.h`, read by the drawing and by `titanBones`. A new guardian is one more row.
