@@ -2154,9 +2154,10 @@ const alpine=(()=>{
    const east=chartScale(p)
    for(const q of list)q.at=[(q.x-x)*east,q.y-y,q.z-config[123]]
    const {dust,haze,air}=blastEarth(list[0])
+   const echoes=globalThis.shockwave?.echoes.length?shockwave.rings(m).map(w=>({...w,at:[(w.x-x)*east,w.y-y,w.z-config[123]]})):[]
    const drawn=blast.draw(list,{axes:config.subarray(7,16),lens:[p.fov*w/(2*h),p.fov/2],sun:config.subarray(171,174),ambient:dayLight(),
     w,h,target:overhead.active?page.live.fb:stage,level:earthBoot.state.level,soft:worldEvents.soft,above:!!p.godSurvey,clock:p.time,
-    dust,haze,air})
+    dust,haze,air,east,echoes})
    if(!drawn&&blast.failed)m.blastVolume(0)
    gl.useProgram(program);gl.bindVertexArray(vao)
   }
