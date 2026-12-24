@@ -538,6 +538,8 @@ const buggy=(()=>{
   return contacts.hull({x:x+f*u+r*v,y:y+f*v-r*u,yaw:b.heading,z,low:-tall,high:tall,
    length:spec.length*cp+h*sp*ca+spec.width*sp*sa,width:spec.width*ca+h*sa})
  }
+ // Cars that drive themselves about the city are bodies like any other.
+ const strangers=(x,y,r)=>globalThis.routines?.bodies((u,v)=>Math.hypot(u-x,v-y)<r)||[]
  const others=q=>{
   const list=fleet().filter(o=>o!==q)
   if(s.rover&&s!==q&&!s.rover.sub)list.unshift(s)
@@ -920,16 +922,23 @@ const buggy=(()=>{
    }
    if(d!==undefined&&d<(best?.d??reach))best={d,part,rig:q,at:p.map((n,i)=>n+v[i]*d),ray:v}
   }
-  return best
+  return globalThis.routines?.aimed(from,ray,best?.d??reach)||best
  }
+ const told=(name,hit,part,condition)=>name+' · '+hit.name+(hit.broke?part>1?' · Burst':' · Will not run':part===1?' · '+Math.round(100*condition[1])+'%':'')
  // A round arrives. It dents what it hits, and some parts matter to the rest.
  function pierce({rig:q,part,at,ray},points,mine){
+  if(!q.rover){
+   const hit=routines.pierce({rig:q,part},points)
+   if(typeof trailSound==='function')trailSound(part>1?'stone':'shatter',part>1?1.4:.8,Math.hypot(...alpine.local(s).map((n,i)=>n-[q.x,q.y][i])))
+   if(mine)notify(told(routines.label(q),hit,part,q.condition))
+   return hit
+  }
   const b=q.rover,dead=b.wreck?.dead,hit=crumple.pierce(b,part,points),[x,y]=alpine.local(q)
   if(part<2)crumple.dent(b,at,ray,.05,.3,.5)
   b.asleep=false;b.still=0;if(q!==s)q.coasting=true
   if(typeof trailSound==='function')trailSound(part>1?'stone':'shatter',part>1?1.4:.8,Math.hypot(...alpine.local(s).map((n,i)=>n-[x,y][i])))
   if(hit.ends)globalThis.atmosphere?.emit?.('smoke',x,y,b.z+1.2,30,.25)
-  if(mine)notify((label(q)||'Vehicle')+' · '+hit.name+(hit.broke?part>1?' · Burst':' · Will not run':part===1?' · '+Math.round(100*b.wreck.condition[1])+'%':''))
+  if(mine)notify(told(label(q)||'Vehicle',hit,part,b.wreck.condition))
   wrecked(q,b,dead)
   return hit
  }
@@ -1127,6 +1136,10 @@ const buggy=(()=>{
    const other=hullOf(o),c=other&&contacts.pair(hull,other)
    if(c&&c.gap<=travel)hits.push({...c,rig:o})
   }
+  for(const o of strangers(x,y,7+travel)){
+   const c=contacts.pair(hull,o.hull)
+   if(c&&c.gap<=travel)hits.push({...c,body:o})
+  }
   for(let pass=0;pass<3;pass++)for(const hit of hits){
    const {nx,ny,gap}=hit,rx=hit.x-x,ry=hit.y-y,arm=ry*nx-rx*ny
    const into=-(dx*nx+dy*ny+turn*arm)-Math.max(0,gap)
@@ -1134,6 +1147,7 @@ const buggy=(()=>{
    const own=1+arm*arm/spec.k[2]
    let speed=-(q.east*nx+q.north*ny+(b.toppled?0:b.yawRate)*arm),free=0
    if(hit.rig)speed+=hit.rig.east*nx+hit.rig.north*ny
+   if(hit.body)speed+=hit.body.velocity[0]*nx+hit.body.velocity[1]*ny
    if(!pass&&speed>.05){
     let j=0
     if(hit.rig){
@@ -1142,6 +1156,9 @@ const buggy=(()=>{
      // Both bodies fold. Each takes half of the closing speed.
      bruise(q,b,spec,nx,ny,hit,speed*.55);bruise(o,o.rover,k,-nx,-ny,hit,speed*.55)
      shove(o,-nx,-ny,j,hit.x,hit.y,hit.z)
+    }else if(hit.body){
+     j=contacts.impulse(speed,own/spec.mass,1.5/hit.body.mass,.06)
+     bruise(q,b,spec,nx,ny,hit,speed*.55);hit.body.strike(-nx,-ny,j,hit.x,hit.y)
     }else{
      const pushed=hit.timber&&timber.strikeTimber?.(hit.timber,-nx,-ny,into,speed,spec.mass/own,hit.x,hit.y)
      if(pushed){free=pushed.moved;j=pushed.impulse}
@@ -1202,7 +1219,7 @@ const buggy=(()=>{
   return Math.min(k,d/length)
  }
  // Vehicles near loose pieces, driven or parked.
- const movers=()=>contacts?others(null).filter(q=>!q.rover.sub).map(q=>({hull:hullOf(q,q.rover,0),velocity:[q.east,q.north],speed:q.v})).filter(c=>c.hull):[]
+ const movers=()=>contacts?others(null).filter(q=>!q.rover.sub).map(q=>({hull:hullOf(q,q.rover,0),velocity:[q.east,q.north],speed:q.v})).filter(c=>c.hull).concat((globalThis.routines?.bodies()||[]).map(o=>({hull:o.hull,velocity:o.velocity,speed:Math.hypot(...o.velocity)}))):[]
  // What a driver, or anything that steers for one, can ask of this vehicle.
  function limits(q){
   const spec=specs[q.rover?.kind]
@@ -1224,7 +1241,7 @@ const buggy=(()=>{
     velocity:[q.east,q.north],
     strike:(nx,ny,j,x,y,z)=>shove(q,nx,ny,j,x,y,z,.45)})
   }
-  return list
+  return list.concat(globalThis.routines?.bodies(near)||[])
  }
  // A parked vehicle is an obstacle to every animal, wild or tame. Anything
  // already standing there is eased out before the space closes.
@@ -1258,13 +1275,15 @@ const buggy=(()=>{
  // Someone on foot or in the saddle walks round a vehicle. As with timber,
  // only the step into it is refused.
  function block(q,x,y,dx,dy){
-  if(!contacts||!fleet().length)return [dx,dy]
-  const z=(q.feet??0)+(q.jump||0),r=.3
+  if(!contacts)return [dx,dy]
+  const z=(q.feet??0)+(q.jump||0),r=.3,hulls=strangers(x,y,5).map(o=>o.hull)
   for(const o of fleet()){
    if(o.rover.sub)continue
    const [u,v]=alpine.local(o)
-   if(Math.hypot(u-x,v-y)>5)continue
-   const h=hullOf(o),[f,l]=h.local(x,y)
+   if(Math.hypot(u-x,v-y)<=5)hulls.push(hullOf(o))
+  }
+  for(const h of hulls){
+   const [f,l]=h.local(x,y)
    if(q.feet!=null&&(z>h.top(0,0)+.6||z+1.8<h.bottom(0,0)))continue
    const df=dx*h.sin+dy*h.cos,dl=dx*h.cos-dy*h.sin
    const a=Math.abs(f+df)-h.length-r,c=Math.abs(l+dl)-h.width-r

@@ -165,7 +165,8 @@ globalThis.shadowMaps=(gl,m,small)=>{
    const turn=v.live?Math.hypot(s.slope[0]-v.slope[0],s.slope[1]-v.slope[1])/(1+s.slope[0]**2+s.slope[1]**2):1
    const wide=views[2].span*s.zoom
    let due=shift>v.drift*(i===2?s.zoom:1)||turn>(i===2?.004:.0015)||i===2&&v.wide!==wide
-   due||=v.city!==s.city?.stamp
+   // Moving cars only show in the sharp map around the player.
+   due||=v.city!==s.city?.stamp||!i&&!!s.city?.moving
    if(v.trees!==s.trees?.stamp&&(i<2||frame-lastFar>12))due=true
    if(i<2)due||=!!(changed&63)
    // Distant scenery arrives in several batches. Fold them together.

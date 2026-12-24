@@ -3047,6 +3047,7 @@ const alpine=(()=>{
   globalThis.fieldStation?.light?.(config)
   companions.prepare(p,config,companionsNearby)
   if(typeof buggy!=='undefined')buggy.displayFleet?.(m,x,y)
+  globalThis.routines?.frame(m,p,x,y)
   if(typeof trail!=='undefined')trail.frame(p,x,y)
   globalThis.marketGoods?.frame(p)
   globalThis.plumbing?.draw?.(p)

@@ -354,7 +354,7 @@ globalThis.metro=(()=>{
   uniform highp sampler2D grass;
   ${shadowMaps.shader}
 uniform sampler2D letters;
-  uniform vec4 active_[8];uniform int activeCount;
+  uniform vec4 active_[8];uniform int activeCount;uniform vec2 lights_; // which lamp is lit east-west and north-south
   uniform vec4 hearth[4];uniform int fireCount;
   out vec4 pixel;
   ${motorcar.fragment}
@@ -644,7 +644,7 @@ uniform sampler2D letters;
    }else if(what==22u){col=base*(1.+.55*tex(wall*2.6));if(look==1u)col=mix(col,vec3(.93,.90,.83),step(.5,fract((abs(n.y)>.5||abs(n.z)>.5?p.x:p.y)/.7)));}
    else if(what==23u)col=stone(wall,base,px);
    else if(what==24u){
-    if(look==1u){float q=p.z/(2.*extent.z);vec2 c=vec2(s-len*.5,fract(q*3.)*.28-.14);float i=floor(q*3.);if(length(c)<.085){vec3 k=i>1.5?vec3(.9,.12,.08):i>.5?vec3(.95,.65,.1):vec3(.1,.8,.4);float on=step(abs(i-(abs(n.x)>.5?0.:2.)),.1);lit=false;light_=k*(.16+1.05*on);}else col=vec3(.09,.1,.11);}
+    if(look==1u){float q=p.z/(2.*extent.z);vec2 c=vec2(s-len*.5,fract(q*3.)*.28-.14);float i=floor(q*3.);if(length(c)<.085){vec3 k=i>1.5?vec3(.9,.12,.08):i>.5?vec3(.95,.65,.1):vec3(.1,.8,.4);float on=step(abs(i-(abs(n.x)>.5?lights_.x:lights_.y)),.1);lit=false;light_=k*(.16+1.05*on);}else col=vec3(.09,.1,.11);}
     else{lit=false;light_=base*(.5*ambient+.7*night);}
    }else if(what==27u){
     vec3 a=abs(n);vec2 q=a.z>.6?world.xy:a.x>a.y?world.yz:world.xz;
@@ -771,7 +771,7 @@ uniform sampler2D letters;
   compile(gl.VERTEX_SHADER,vertex(),program);compile(gl.FRAGMENT_SHADER,fragment(),program)
   gl.linkProgram(program)
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
-  const at={};for(const k of ['fall','hinge','swing','axes','focal','camera','player','eastRatio','shut','sun','ambient','haze','air','handoff','night','grade','clockTurn','old','grass','letters','active_[0]','activeCount','hearth[0]','fireCount','sunMaps','lampMaps','sunFrame[0]','sunTilt[0]','sunStrength','motorSpecs[0]'])at[k]=gl.getUniformLocation(program,k)
+  const at={};for(const k of ['fall','hinge','swing','axes','focal','camera','player','eastRatio','shut','sun','ambient','haze','air','handoff','night','grade','clockTurn','old','grass','letters','active_[0]','activeCount','lights_','hearth[0]','fireCount','sunMaps','lampMaps','sunFrame[0]','sunTilt[0]','sunStrength','motorSpecs[0]'])at[k]=gl.getUniformLocation(program,k)
   const {data,ranges}=solids(),mesh=gl.createBuffer()
   gl.bindBuffer(gl.ARRAY_BUFFER,mesh);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW)
   function batch(){
@@ -789,7 +789,7 @@ uniform sampler2D letters;
    gl.vertexAttribPointer(4,4,gl.UNSIGNED_BYTE,true,n,o+24);gl.vertexAttribPointer(5,4,gl.UNSIGNED_BYTE,true,n,o+28)
    gl.vertexAttribIPointer(6,4,gl.UNSIGNED_BYTE,n,o+32);gl.vertexAttribPointer(7,4,gl.FLOAT,false,n,o+36)
   }
-  const far=batch(),street=batch(),rooms=batch(),cab=batch(),drop=batch(),rubble=batch(),cars=batch()
+  const far=batch(),street=batch(),rooms=batch(),cab=batch(),drop=batch(),rubble=batch(),cars=batch(),traffic=batch()
   // Heaps by address, kept until a crater changes one.
   let heaps=new Map(),craters=-1,ruins=[]
   function heap(lot){
@@ -855,6 +855,34 @@ uniform sampler2D letters;
    gl.bindBuffer(gl.ARRAY_BUFFER,cars.buffer);gl.bufferData(gl.ARRAY_BUFFER,out,gl.DYNAMIC_DRAW)
    cars.groups=groups;stats.cars=total
   }
+  // Cars on the move are written again every frame. Their places come from
+  // routines.js; heading 0 faces north and turns against the clock.
+  let lane=new Int32Array(64*stride),laneReal=new Float32Array(lane.buffer),moving=false,beat_=0
+  function drive(px,py){
+   const list=globalThis.routines?.driving||[];traffic.groups=[];moving=false
+   if(!list.length)return
+   garage()
+   if(lane.length<list.length*stride){lane=new Int32Array(list.length*2*stride);laneReal=new Float32Array(lane.buffer)}
+   const near=mobile?9:20,middle=mobile?30:62,sets=new Map()
+   for(const c of list){
+    const d=Math.hypot(c.x-px,c.y-py),key=c.style*3+(d<near?0:d<middle?1:2)
+    moving||=d<45&&c.v>.02
+    if(!sets.has(key))sets.set(key,[]);sets.get(key).push(c)
+   }
+   let n=0
+   for(const [key,set] of sets){
+    const start=n
+    for(const c of set){
+     const o=n++*stride,h=-c.yaw,long=Math.abs(Math.cos(h))>.7
+     laneReal[o]=c.x;laneReal[o+1]=c.y;laneReal[o+2]=c.z+c.high/2;laneReal[o+3]=long?c.wide:c.half;laneReal[o+4]=long?c.half:c.wide;laneReal[o+5]=c.high/2
+     lane[o+6]=c.colour;lane[o+7]=c.trim;lane[o+8]=9|11<<8|(c.style|c.bent<<4)<<16
+     laneReal[o+9]=h;laneReal[o+10]=+c.runs;laneReal[o+11]=+c.brakes;laneReal[o+12]=0
+    }
+    // Drawn one by one in view, because they are spread along the streets.
+    for(const [i,c] of set.entries())traffic.groups.push({bounds:[c.x,c.y,c.z+.8,3.2],ranges:[[18+key,start+i,1]]})
+   }
+   gl.bindBuffer(gl.ARRAY_BUFFER,traffic.buffer);gl.bufferData(gl.ARRAY_BUFFER,lane,gl.DYNAMIC_DRAW,0,n*stride)
+  }
   const scratch={words:new Int32Array(0)}
   // Bucket instances by solid. Hidden boxes only exist for contact.
   function fill(b,lists,groupsOf=null){
@@ -911,7 +939,7 @@ uniform sampler2D letters;
   function cast(level,v,east){
    gl.useProgram(caster)
    gl.uniform3f(from.origin,v.x,v.y,v.z);gl.uniform2f(from.slope,...v.slope);gl.uniform2f(from.zoom,2/v.wide,1/v.tall);gl.uniform1f(from.eastRatio,east)
-   for(const q of level<2?[street,cars,far,rubble]:[far]){
+   for(const q of level<2?[street,cars,traffic,far,rubble]:[far]){
     if(!q.groups.length)continue
     gl.bindVertexArray(q.array);gl.bindBuffer(gl.ARRAY_BUFFER,q.buffer)
     for(const g of q.groups){
@@ -1004,6 +1032,7 @@ uniform sampler2D letters;
     for(const id of roomLists.keys())if(!seen.has(id))roomLists.delete(id)
     stats.rooms=fill(rooms,lists);dirty=true
    }
+   drive(px,py)
    return dirty
   }
   const block=gl.createTexture();let painted=''
@@ -1054,12 +1083,13 @@ uniform sampler2D letters;
    gl.uniform4fv(at.air,u.air);gl.uniform2fv(at.handoff,u.handoff)
    gl.uniform4fv(at.old,wear().subarray(0,4));gl.uniform1f(at.night,u.night);gl.uniform1f(at.grade,grade);gl.uniform1f(at.clockTurn,u.clock)
    gl.uniform4f(at.fall,0,0,0,grade)
+   gl.uniform2f(at.lights_,globalThis.routines?.lamp(true)??0,globalThis.routines?.lamp(false)??2)
    gl.uniform1i(at.activeCount,active.length/4);if(active.length)gl.uniform4fv(at['active_[0]'],active)
    gl.uniform1i(at.fireCount,u.fires);if(u.fires)gl.uniform4fv(at['hearth[0]'],u.lights,0,16)
    stats.draws=0
    if(ride)liftCab();else cab.groups=[]
    const [ax,ay,az]=u.camera,b=u.axes,tx=1/u.focal[0],ty=1/u.focal[1]
-   for(const q of [cab,rooms,street,cars,rubble,far]){
+   for(const q of [cab,rooms,street,cars,traffic,rubble,far]){
     if(!q.groups.length)continue
     gl.bindVertexArray(q.array);gl.bindBuffer(gl.ARRAY_BUFFER,q.buffer)
     for(const g of q.groups){
@@ -1106,7 +1136,7 @@ uniform sampler2D letters;
    }
    gl.uniform1f(at.swing,0)
   }
-  return {prepare,draw,map,cast,near:(x,y)=>!!m&&inside(x,y,14000),get stamp(){return stamp}}
+  return {prepare,draw,map,cast,near:(x,y)=>!!m&&inside(x,y,14000),get stamp(){return stamp},get moving(){return moving&&!mobile&&!(++beat_&1)}}
  }
  function describe(lot){
   const o=m.metroLots()/4+lot*m.metroLotSize()/4,f=reals(),i=words()[o+11],turn=i&1,levels=i>>>16&255
@@ -1145,6 +1175,6 @@ uniform sampler2D letters;
   known=now
   return fresh.map(describe)
  }
- return {describe,losses,wear,tend,things,get tips(){return tips},get live(){return performance.now()-drawn<400},get falls(){return falls},open,place,occupied,name,trading,stalls,action,use,step,travel,inside,where,title,attach,ground,span,pitch,columns,rows,shopNames,
+ return {describe,losses,wear,tend,things,get tips(){return tips},get live(){return performance.now()-drawn<400},get falls(){return falls},open,place,occupied,name,trading,stalls,action,use,step,travel,inside,where,title,attach,shopAt:(lot,side)=>{const k=m?.metroShop?.(lot,side)??-1;return k<0?'':shopNames[k]},ground,span,pitch,columns,rows,shopNames,
   get centre(){return centre},get grade(){return grade},get west(){return west},get south(){return south},get square(){return square},get riding(){return ride},get stats(){return stats},get mesh(){return m}}
 })()

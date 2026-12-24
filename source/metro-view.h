@@ -55,6 +55,10 @@ V walled(U tint){
 }
 void draw(){
  if(!ready||gpu||shadowPass||!inside(X,Y,1500)||h>900)return;
+ for(int k=0;k<mn(48,traffic[0])&&count<CAP-60000;k++){
+  const float *q=traffic+1+7*k;const V c{q[0],q[1],q[2]};const float d=root(dot(eye-c,eye-c));
+  if(visible(c,3)){space(c,0,1,d);motor::show(c,q[4],int(q[5]),q[3],rgb(U(q[6])),d);}
+ }
  const float saved=fade;
  const int i=int(fl((X-west)/pitchX)),j=int(fl((Y-south)/pitchY));
  const float feet=eye.z-1.6f;

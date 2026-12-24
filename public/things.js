@@ -164,8 +164,10 @@ globalThis.things=(()=>{
  // A wheel is a thing. While it is bolted on, it is part of the car's weight.
  const partMass=name=>globalThis.pieces?.shapes[/^wheel/.test(name)?'wheel':name]?.mass||0
  define('vehicle',{near:near=>typeof buggy==='undefined'?[]:buggy.bodies?.(near).map(o=>Object.assign(o,{kind:'vehicle'}))||[],
-  parts:q=>typeof crumple==='undefined'?[]:Object.keys(crumple.parts).filter(name=>partMass(name)).map(name=>({name,kg:partMass(name),on:!crumple.has(q.rover,name)})),
+  mind:q=>q.routine==null?[]:routines.wants(q),
+  parts:q=>typeof crumple==='undefined'||!q.rover?[]:Object.keys(crumple.parts).filter(name=>partMass(name)).map(name=>({name,kg:partMass(name),on:!crumple.has(q.rover,name)})),
   read(q){
+  if(!q.rover&&q.routine!=null)return {id:'city/'+q.routine,name:routines.label(q),at:[q.x,q.y,q.z+1],kg:q.mass,material:'steel',condition:q.condition?Math.min(...q.condition):1,note:routines.purpose(q)}
   const b=q.rover,spec=b&&buggy.specs[b.kind];if(!spec)return null
   const wreck=b.wreck,lost=wreck?Math.max(...wreck.crush):0,flat=typeof crumple==='undefined'?0:4-crumple.wheels(b)
   const burst=wreck?[0,1,2,3].filter(i=>crumple.flat(b,i)).length:0

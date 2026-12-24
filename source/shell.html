@@ -16,7 +16,7 @@
 <link rel="stylesheet" href="./play.css?v=297">
 <link rel="stylesheet" href="./sanctuary.css?v=296">
 <link rel="stylesheet" href="./gallery.css?v=297"><link rel="stylesheet" href="./navigation.css?v=283"><link rel="stylesheet" href="./workbench.css?v=307">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=317">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=321">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin?v=117">
 <link rel="stylesheet" href="./worlds.css?v=237">
 <link rel="stylesheet" href="./fix-desk.css?v=280">
@@ -623,6 +623,14 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
+  <article data-release="321">
+   <h3>Juniper City is alive</h3>
+   <p>3,600 people and 300 self-driving cars now live in Juniper City. People walk to work, go out for lunch, meet in the evening and go home. Cars take passengers around, keep to their lane and stop at red, and the traffic lights change. Streets are full at noon and quiet at night.</p>
+   <p>Talk to anyone to hear where they are going and when they should be there. Step in front of a car and it brakes. Hit one and it slides, dents, then finds its lane again if it still runs. A shot makes people run and cars hurry off, and after a while everyone picks up their day where they left it, a little late.</p>
+   <p>You will find this in your own worlds, not yet in shared ones.</p>
+   <h3>Technical</h3>
+   <p>Where somebody is follows from the date alone, in the new routines.js: a day is a few trips, and each has a beginning and an estimated end. Only a trip that ended is worked out again, so skipping a month lands everyone in the right place. Someone who is touched wakes, weighs a short list of wishes, and is forgotten again once back on schedule. Shots, crashes, fear, hearing and walking are the ones everything else already uses. Vehicles, loose parts and the player on foot now meet any outline from one list. The separate lookups of people in trail.js were replaced by one.</p>
+  </article>
   <article data-release="317">
    <h3>Every part matters</h3>
    <p>Shoot a tire and it bursts: the car pulls to that side and loses grip. Put three rounds in the engine and the car will not drive again. An animal with a ruined leg limps, front legs too, and one round through the heart ends it.</p>
@@ -2424,7 +2432,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./hud-room.js?v=307"></script>
 <script src="./chart.js?v=315"></script>
 <script src="./auto-graphics.js?v=231"></script>
-<script src="./boot.js?v=317"></script>
+<script src="./boot.js?v=321"></script>
 <script src="./astronomy.min.js"></script>
 <script src="./sky-time.js?v=171"></script>
 <script src="./climate.js?v=309"></script>
@@ -2437,19 +2445,19 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./regolith.js?v=295"></script><script src="./scene.js?v=315"></script>
 <script src="./wild.js?v=171"></script>
 <script src="./ground-detail.js?v=225"></script>
-<script src="./shadow-maps.js?v=294"></script>
+<script src="./shadow-maps.js?v=321"></script>
 <script src="./titan-skin.js?v=244"></script>
 <script src="./twister.js?v=250"></script>
 <script src="./haboob.js?v=252"></script>
 <script src="./blast.js?v=314"></script>
 <script src="./puffs.js?v=268"></script>
 <script src="./far-effects.js?v=314"></script>
-<script src="./motorcar.js?v=313"></script>
-<script src="./metro.js?v=313"></script>
+<script src="./motorcar.js?v=321"></script>
+<script src="./metro.js?v=321"></script>
 <script src="./trees.js?v=304"></script>
 <script src="./collapse.js?v=302"></script>
 <script src="./boot-dust.js?v=271"></script><script src="./footprints.js?v=271"></script>
- <script src="./alpine.js?v=304"></script>
+ <script src="./alpine.js?v=321"></script>
 <script src="./ecology.js?v=282"></script>
 <script src="./signals.js?v=312"></script>
 <script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=232"></script><script src="./field-audio.js?v=216"></script><script src="./blast-audio.js?v=272"></script><script src="./weather-audio.js?v=311"></script>
@@ -2471,7 +2479,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./herd.js?v=312"></script>
 <script src="./sanctuary.js?v=271"></script>
 <script src="./habitat.js?v=157"></script>
-<script src="./things.js?v=317"></script>
+<script src="./things.js?v=321"></script>
 <script src="./companions.js?v=316"></script>
 <script src="./session.js?v=290"></script><script src="./coop.js?v=315"></script>
 <script src="./crew-water.js?v=142"></script>
@@ -2489,10 +2497,10 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./camp.js?v=312"></script>
 <script src="./controller.js?v=297"></script>
 <script src="./admin.js?v=179"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=271"></script><script src="./traffic.js?v=316"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=271"></script><script src="./characters.js?v=290"></script><script src="./townsfolk.js?v=296"></script><script src="./marksman.js?v=277"></script><script src="./trail.js?v=317"></script><script src="./giants.js?v=317"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=307"></script><script src="./spawn.js?v=297"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=279"></script><script src="./workbench.js?v=286"></script><script src="./play.js?v=290"></script><script src="./flood.js?v=281"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=315"></script>
+<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=271"></script><script src="./traffic.js?v=316"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=271"></script><script src="./routines.js?v=321"></script><script src="./characters.js?v=321"></script><script src="./townsfolk.js?v=296"></script><script src="./marksman.js?v=277"></script><script src="./trail.js?v=321"></script><script src="./giants.js?v=317"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=307"></script><script src="./spawn.js?v=297"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=279"></script><script src="./workbench.js?v=286"></script><script src="./play.js?v=290"></script><script src="./flood.js?v=281"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=315"></script>
 <script src="./rest-shapes.js?v=297"></script><script src="./field-items.js?v=312"></script>
 <script src="./submarine.js?v=291"></script>
-<script src="./bodies.js?v=291"></script><script src="./pieces.js?v=316"></script><script src="./crumple.js?v=317"></script><script src="./buggy.js?v=317"></script><script src="./parkour.js?v=283"></script><script src="./journeys.js?v=312"></script>
+<script src="./bodies.js?v=291"></script><script src="./pieces.js?v=316"></script><script src="./crumple.js?v=317"></script><script src="./buggy.js?v=321"></script><script src="./parkour.js?v=283"></script><script src="./journeys.js?v=312"></script>
 <script src="./sandbox.js?v=179"></script>
 <script src="./survey.js?v=279"></script>
 <script src="./event-watch.js?v=293"></script>
@@ -2506,7 +2514,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./action-dial.js?v=220"></script>
 <script src="./garden.js?v=309"></script>
 <script src="./play-controls.js?v=176"></script>
-<script src="./shockwave.js?v=317"></script>
+<script src="./shockwave.js?v=321"></script>
 <script src="./wildfire.js?v=314"></script>
 <script src="./world-events.js?v=314"></script>
 <script src="./god.js?v=308"></script>
