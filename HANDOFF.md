@@ -370,7 +370,7 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 - In the air above 100 m, `enter` calls `stay`: the survey's target goes where the middle of the view meets the ground, so its eye lands on the player's. `perch` holds back the ridge margin of `surveyView` until the view moves, and `between` glides both ways.
 - Both ways start and end at `playEye()`, the camera that play itself uses, moved back by the third-person `shoulder` of `drawnView`. `company` on the pose keeps nearby people drawn during the flight. Measure any change by comparing the last frame of play with the first of God mode: the `hands` part of `source/test-god-drag-play.mjs` does.
 - `divine.hide()` runs on leaving, so the plain map never starts with hands left over.
-- `showHands` passes `form` to `divine.draw`: 0 is the player's own hands, 1 the god's. It only runs in between when the player's hands were in view (`own`). `omen` holds the signs the hands make after about seven idle seconds, and none with reduced motion. The nails are part of the mesh (`talon` in `source/divine-hand.mjs`).
+- `showHands` passes `form` to `divine.draw`: 0 is the player's own hands, 1 the god's. It only runs in between when the player's hands were in view (`own`). `omen` holds the signs the hands make after about seven idle seconds, and none with reduced motion. God mode shows the player's own hands: `heldHands` in `camp.h` gives the 17 bones, the lens and the colours of the last first-person view, and `between` in `divine.js` turns every joint from there to the god's pose. Keep the light at `form` 0 equal to `sheen` and `light` in `earth.cpp`, or the change shows. The suit is not drawn while the camera is within 2.6 m of the player's eye.
 - Drag and drop: `load` in `god.js` starts from any icon in `#eventTiles`, `#eventIcon` or `#eventWatch`, adds to the plan at `penPoint`, and leaves the picker open. A finger aims 58 px above itself. Panels fade while dragging, and dropping on the icon's own place cancels.
 - Run `node source/test-divine.mjs`, `node source/test-god-mode.mjs`, and with a local server `node source/test-god-drag-play.mjs`.
 
@@ -610,7 +610,7 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 - Run `node source/test-quest-film.mjs`. In the browser, accept a job from each ranger, then use Show me on a wreck.
 - The phone is `public/pocket.js`, `public/pocket.css` and `source/pocket.h`, hand 16 on the belt. The diagnostics tool is still `public/phone.js` (`fieldPhone`, hand 14, Shift + P). `pocketPose()` takes the shutter press, the raise and a hand-free flag, and returns the four corners of the glass after sway and flight lean. The screen is a DOM canvas mapped onto those corners, or docked at the side when the glass is out of view (third person). `shoot()` draws one frame without the hand or labels (`pocketPhone.shooting`), then the normal frame before anything is shown. Photos are JPEGs in the browser database `Perigee.photos`, at most 200, outside world saves and accounts. The save keeps the tool held before the phone.
 - Skin tone is `pilotSkin` (0 to 6), kept in `perigee.pilotSkin` on the device, like the chosen character. It is not part of a save. It travels as sixteenths added to the style number in `pilot[40]` and in the shared kit, so older pages still read the style. `skinTone()` in `source/outfits.h` turns it into a color. Zero means light skin for the plain suit and co-op people, or an outfit's own tone.
-- `gloves()` in `camp.h` returns bare hands for the plain suit, unless hand armor is worn, and gloves for the ten outfits. Run `node source/test-figures.mjs`.
+- `gloves()` in `camp.h` returns bare human hands in the chosen skin for the plain suit and every outfit. Only hand armor covers them. Run `node source/test-figures.mjs`.
 
 ## Build 237
 
@@ -663,7 +663,7 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 
 ## Build 233
 
-- `source/figure.h` holds the shared body parts: `loft` and `limb` for muscle, `digit`, `grip` and `open` for hands, `boot` for feet. Wrap a character in a `Supple` scope to smooth-shade its `rod` and `oval` parts. Machines and buildings stay faceted. `rounder()` adds sides only when a part is large on screen, and never for crowds or low detail (`params[144]==2`).
+- `source/figure.h` holds the shared body parts: `loft` and `limb` for muscle, `grip`, `open` and `cradle` for hands, `boot` for feet. Wrap a character in a `Supple` scope to smooth-shade its `rod` and `oval` parts. Machines and buildings stay faceted. `rounder()` adds sides only when a part is large on screen, and never for crowds or low detail (`params[144]==2`).
 - Every tool swing is one `Swing` from `strokeAt` in `camp.h`: wind-up, a drive that keeps gathering speed until the hit, then either a bite (stop, hold, pull out) or a follow-through. `strokes` plays the tail on its own clock after the game's swing ends, and fades it into the next wind-up when a held button strikes again. `camp.js` says how deep a blow bit with `toolBite` (1 stuck, .35 felled the tree, 0 missed). Move the hit time in both places or chips and blade come apart. `node source/test-figures.mjs` checks it.
 - First-person hands and tools are the foreground: `grove::inFront` in `camp.h` marks their first vertex, and everything after it in the frame is theirs. `moving` in `alpine.js` draws them in the nearest tenth of the depth range, and `raster` in `earth.cpp` adds `nearer` to their depth, so a trunk, leaf or wall never cuts them. A saw in its cut, a carried load and a held knot stay in the world's depth. Draw nothing after `grove::hands()` that belongs to the world. `node source/test-figures.mjs` checks both.
 - `glove()` in `camp.h` closes the fingers around each tool's handle. `Heft` adds first-person sway, landing dip and draw-in, and fades out during strikes so contact timing is unchanged.
@@ -673,7 +673,7 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 ## Build 232
 
 - Wildhaven's pools vanished from the path, a garden or the air just outside a pen. `commons::bank` returns 9999 outside the pen that holds the viewer, so `tide::draw` skipped the whole nearby water patch while the ground pass had already left it out. `commons::poolWithin` now looks for pool pens in range. See the shark pen sweep in `source/test-commons.mjs`.
-- The God mode hands are one skinned 3D mesh in their own WebGL layer (`#divineArms`, `public/divine.js`), drawn under the God mode panels and above the world. `node source/divine-hand.mjs` sculpts the hand from a distance field, fits the wraps and guard around it, and writes `public/divine-hand.bin` (about 400 KB, fetched on the first God mode entry). Edit the sculptor, never the binary.
+- All hands come from one sculpture, `source/human-hand.mjs`. It writes `source/hand-mesh.h` in two sizes, which `figure::Hand` bends for every pose: `grip`, `open` and `cradle` only choose where the joints go, and bones never stretch. After a change run `node source/human-hand.mjs`, then `node source/divine-hand.mjs`, which writes the finer copy for God mode (`public/divine-hand.bin`, about 130 KB, with the same cuff and sleeve), and rebuild the engine. God mode draws it in its own WebGL layer (`#divineArms`, `public/divine.js`), under its panels and above the world.
 - `gesture()` holds each power's pose and color. `begin` and `end` bracket the God mode frame and hide the layer when nothing drew it. Phones and lower quality levels shade fewer pixels. Run `node source/test-divine.mjs`.
 - A fast dive can start from a jump or a fall. `canPlunge` in `universe.js` decides when. `plunge` marks such a dive: `run` lends it the flight solver, ignores a jump button still held from takeoff, and resumes the fall on release. L3 needs 180 ms there and 500 ms in flight.
 - Mining clips: `mine` for a rock face, `ore` for a vein strike, `shatter` when a rock or vein breaks. `burst` in `forge.js` picks the dig clip from the material under the tool. The old tones on these actions are gone.
@@ -709,7 +709,6 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 
 ## Build 226
 
-- The God mode hands (`public/divine.js`) are a 2D drawing, separate from the first-person gloves in `source/camp.h`. Each finger is one tapered limb behind a single hand-and-forearm shape. Poses ease between powers, and reduced motion still snaps.
 - With a power in hand, LT alone zooms out in `padInput`. The right stick under LT steers the zoom both ways, because RT uses the power. The height limits are unchanged.
 
 ## Build 225

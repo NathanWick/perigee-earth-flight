@@ -2,6 +2,7 @@
 // local player's pose, so check that the pose always comes back.
 import {readFileSync as read} from 'node:fs'
 import assert from 'node:assert/strict'
+import {gunzipSync} from 'node:zlib'
 const m=new WebAssembly.Instance(new WebAssembly.Module(read('public/earth3d.wasm'))).exports
 m.prepare();m.bake()
 const view=(at,n)=>new Float32Array(m.memory.buffer,at,n)
@@ -47,7 +48,7 @@ const tools={empty:()=>{},axe:()=>c[182]=1,sword:()=>c[248]=2,bucket:()=>c[248]=
 const seen=new Map()
 for(const [name,hold] of Object.entries(tools)){
  stage();pose[0]=pose[23]=c[181]=c[249]=1;hold();const still=draw(9)
- assert(still.length/4>900&&still.length/4<14000,name+' vertex budget '+still.length/4)
+ assert(still.length/4>900&&still.length/4<24000,name+' vertex budget '+still.length/4)
  let key=still.length
  for(const v of new Uint32Array(still.buffer))key=Math.imul(key,31)+v|0
  assert(!seen.has(key),name+' looks the same as '+seen.get(key));seen.set(key,name)
@@ -135,8 +136,29 @@ const pale=v=>{const u=new Uint32Array(v.buffer);let n=0
 const held=style=>{stage();pose[0]=pose[23]=1;pose[40]=style;c[181]=c[249]=1;return draw(9)}
 assert(pale(held(0))>1500,'the plain suit has light hands by default')
 assert(pale(held(6/16))<60,'a deep skin tone reaches the hands')
-assert(pale(held(3))<pale(held(0))/4,'an outfit keeps its gloves')
-assert.deepEqual(held(3+5/16),held(3),'skin leaves gloves alone')
+// Outfits show the same human hands, and only hand armor covers them.
+assert(pale(held(3+1/16))>1500,'an outfit leaves the hands bare')
+const gear=new Uint32Array(m.memory.buffer,m.wearables(),21)
+const armoured=style=>{gear.set([0xff27456b,0xffe8a33d,1],9);const v=held(style);gear.fill(0);return v}
+assert(pale(armoured(3+1/16))<pale(held(3+1/16))/4,'hand armor brings gloves')
+assert.deepEqual(armoured(3+5/16),armoured(3+1/16),'skin leaves gloves alone')
+// God mode takes over these very hands: every bone is a pure turn in front of
+// the eye, and neighbouring bones agree on the joint they share.
+{
+ stage();pose[0]=pose[23]=pose[41]=1;c[181]=c[249]=1;draw(9)
+ const bin=gunzipSync(read('public/divine-hand.bin')),o=view(m.heldHands(),48+2*273)
+ const place=(b,p)=>[0,1,2].map(r=>b[r]*p[0]+b[4+r]*p[1]+b[8+r]*p[2]+b[12+r])
+ assert(o[0]>.2&&o[1]>=o[0]&&o[2]===1,'the lens and the flight pose are kept')
+ for(const at of [48,321]){
+  assert.equal(o[at],1);const bone=i=>o.subarray(at+1+i*16,at+17+i*16)
+  for(let i=0;i<17;i++){
+   const b=bone(i);assert(Math.abs(Math.hypot(b[0],b[1],b[2])-1)<.02&&b[14]<-10,'bone '+i+' only turns')
+   if(i<2)continue
+   const joint=[0,4,8].map(k=>bin.readFloatLE(8+(i-2)*36+k)),p=place(b,joint),q=place(bone((i-2)%3?i-1:1),joint)
+   assert(Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])<.05,'joint '+i+' holds together')
+  }
+ }
+}
 const face=code=>{stage();friend(5);kit[1]=code;return pale(draw(2))}
 assert(face(0)>face(6/16)+300,'friends show their own skin')
 assert(8*10+7+6/16<100,'the shared kit stays inside the server limit')

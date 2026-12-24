@@ -962,13 +962,10 @@ void dropZone(V diver){
   }
  }
 }
-// The colours of a suit's hands. Work gloves on the original suit, armoured
-// fingers on the explorers, and the finish of any gauntlet that is worn.
-// Outfits and hand armor bring gloves. The plain suit leaves the hands bare.
+// The player's hands are bare human hands in the chosen skin, whatever suit
+// or outfit is worn. Only hand armor covers them, with gloves in its finish.
 figure::Glove gloves(int style,bool fine){
- auto kit=livery(style);
  if(auto h=equipment::kit[equipment::Hands])return {h.dark(),h.shell(),h.trim(),1.12f,fine};
- if(style&&style!=11)return {mix(rgb(kit.sole),rgb(kit.cloth),.32f),rgb(kit.shell)*.8f,rgb(kit.trim),1.05f,fine};
  V skin=rgb(skinTone(style,pilot[40]));
  return {skin,mix(skin,rgb(0xd8483a),.16f),mix(skin,rgb(0xffe3da),.28f),1.04f,fine,true};
 }
@@ -1097,7 +1094,7 @@ void legs(V o,Motion &m){
  auto sleeve=[&](V shoulder,V elbow,V hand,int k,float curl){
   suitArm(style,shoulder,elbow,hand,k,r);
   V along=norm(hand-elbow),in=figure::across(r*(-.86f*k)-f*.5f,along,u);
-  figure::open(hand+along*.052f,norm(along+in*.12f),in,curl,k,gloves(style,false));
+  figure::open(hand+along*.052f,norm(along+in*.12f),in,curl,k,gloves(style,false),elbow);
  };
  const bool planted=pilot[23]&&!dive&&!saddle&&seat<=0;
  for(int k=-1;k<=1;k+=2){
@@ -1288,7 +1285,7 @@ void legs(V o,Motion &m){
     V line=norm(hand-elbow),along=norm(mix(line,f*.95f-r*(.18f*k)-u*.1f,p[3]));
     V in=norm(mix(figure::across(r*(-.86f*k)-f*.5f,line,u),u*-1.f,p[3]));
     suitArm(style,shoulder,elbow,hand,k,r);
-    figure::open(hand+along*.052f,along,in,mix(.5f,.26f,p[3]),k,gloves(style,false));
+    figure::open(hand+along*.052f,along,in,mix(.5f,.26f,p[3]),k,gloves(style,false),elbow);
     continue;
    }
    equipment::wrist(elbow,hand,k,r,f,u);
@@ -1558,6 +1555,32 @@ bool guestStance=false;float guestPitch=0;
 constexpr int Nothing=1<<30;
 int inFront=Nothing;
 API(foreground) int foreground(){return mn(inFront,count);}
+// The player's own hands as last seen in first person, for God mode to take
+// over: half the height and width of the view at one metre, a flag for suit
+// flight, how light falls on them, eight colours, then for the left and the
+// right hand a flag and a matrix for each of the 17 bones.
+struct OwnHands {
+ float data[48+2*273];
+ void start(){data[48]=data[48+273]=0;data[0]=viewScale;data[1]=aspect;data[2]=pilot[41];}
+ void keep(int k){
+  float *o=data+48+(k>0?273:0);o[0]=1;
+  figure::Hand::last.write(o+1,[](V v,bool place){
+   if(place)return modelCam(v)*100;
+   return projectRay(geographic(v));
+  });
+ }
+} ownHands;
+API(heldHands) float *heldHands(){
+ people::disguise(0);
+ const int style=styleIndex(int(pilot[40]));const auto kit=livery(style);const auto g=gloves(style,true);
+ float *o=ownHands.data+3;
+ auto put=[&](V v){*o++=v.x/255;*o++=v.y/255;*o++=v.z/255;};
+ const V none=light({0,0,0},0);
+ put(none);put(light({255,255,255},0)-none);put(light({255,255,255},1)-light({0,0,0},1));
+ put(g.hide);put(g.pad);put(g.trim);put(g.bare?mix(g.hide,rgb(0xffe2d2),.20f):mix(g.hide,g.pad,.35f));
+ put(rgb(kit.cloth));put(rgb(style?kit.shell:0x87a9b1));put(rgb(kit.sole));put(rgb(kit.trim));
+ return ownHands.data;
+}
 void handGeometry(){
  Supple rig;
  if(!guestStance)people::disguise(0);
@@ -1572,6 +1595,7 @@ void handGeometry(){
  space(eye,0,1,0);
  Motion motion;
  if(pilot[0]&&!portable::task[0]&&(pilot[4]||pilot[19]||front.z<-.42f))legs(body,motion);
+ if(!pilot[4]&&!guestStance)ownHands.start();
  // Hands and tools at the eye are closer than anything they can bump into.
  // A saw in its cut, a carried load and a held knot stay part of the world.
  if(!pilot[4]&&!guestStance&&pilot[0]<2&&sawing[9]<=0&&portable::task[0]<=0&&!carry::active())inFront=count;
@@ -1628,7 +1652,7 @@ void handGeometry(){
    V root;
    if(slab)root=figure::cradle(hand,slab[0],slab[1],pocket::Half,pocket::Thick,pocket::state[0],k,work);
    else if(dot(handle,handle)>.01f)root=figure::grip(hand,handle,wrist,radius,k,work);
-   else{V along=norm(hand-wrist),in=figure::across(right*(-.8f*k)-V{0,0,.6f},along,up);root=figure::open(hand,along,in,curl,k,work);}
+   else{V along=norm(hand-wrist),in=figure::across(right*(-.8f*k)-V{0,0,.6f},along,up);root=figure::open(hand,along,in,curl,k,work,wrist);}
    equipment::wrist(wrist,root,k,right,front,up);
    suitArm(style,shoulder,wrist,root,k,right);
    return;
@@ -1641,7 +1665,7 @@ void handGeometry(){
    V in=norm(up*(-.86f)-right*(.42f*k)+front*.2f);
    if(radius<0){along=norm(front*.62f-right*(.62f*k)+up*.16f);in=norm(up+front*.18f);}
    if(aim){along=aim[0];in=aim[1];}
-   root=figure::open(hand,along,in,curl,k,leather);
+   root=figure::open(hand,along,in,curl,k,leather,wrist);
   }
   // The first-person sleeve is the same forearm, seen from behind its elbow.
   equipment::wrist(wrist,root,k,right,front,up);
@@ -1651,13 +1675,12 @@ void handGeometry(){
   // Run the sleeve past the elbow and out of view, but never behind the eye.
   float cut=len-.80f,ahead=dot(axis,front);
   if(ahead>.02f)cut=mn(len-.40f,mx(cut,(.20f-dot(wrist-body,front))/ahead));
-  float wrist0=leather.bare?.042f:.049f;V hem=leather.bare?gold:leather.trim;
-  figure::Band q[]={{cut-.055f,0,0,0,cloth},{cut-.045f,.040f,.038f,0,cloth},{cut-.028f,.056f,.053f,0,cloth},{cut-.028f,.059f,.056f,0,ink},
-   {cut-.012f,.064f,.061f,0,ink},{cut-.012f,.062f,.059f,0,shell},{cut+.03f,.076f,.072f,0,shell},{len-.36f,.070f,.066f,0,shell},
-   {len-.17f,.065f,.060f,0,shell},{len-.092f,.057f,.051f,0,shell},{len-.092f,.061f,.055f,0,gold},{len-.074f,.060f,.054f,0,gold},
-   {len-.074f,.054f,.048f,0,ink},{len-.040f,.050f,.044f,0,ink},{len-.040f,.054f,.048f,0,hem},
-   {len-.030f,.054f,.048f,0,hem},{len-.030f,wrist0,wrist0*.86f,0,leather.hide},{len+.012f,.040f,.032f,0,leather.hide}};
-  figure::loft(wrist,axis,across,q,18,14);
+  figure::Band q[17]={{cut-.055f,0,0,0,cloth},{cut-.045f,.040f,.038f,0,cloth},{cut-.028f,.056f,.053f,0,cloth},{cut-.0278f,.059f,.056f,0,ink},
+   {cut-.012f,.064f,.061f,0,ink},{cut-.0118f,.062f,.059f,0,shell},{cut+.03f,.076f,.072f,0,shell}};
+  const V suit[]={cloth,shell,ink,gold};int rows=7;
+  for(auto &c:figure::sleeve)q[rows++]={len+c.at,c.w,c.d,0,suit[c.suit]};
+  figure::loft(wrist,axis,across,q,rows,14);
+  ownHands.keep(k);
  };
  // Hold the actual moving object, with a bounded two-link reach when
  // passing a product between a deep shelf and a cart or the truck bed.
@@ -1772,30 +1795,17 @@ void handGeometry(){
    float roll=hand.roll;
    V wrist=palm-along*.052f-out*.014f-right*.008f;
    const figure::Glove worn=gloves(style,true);
-   V hide=worn.hide,suede=worn.pad,seam=worn.bare?rgb(kit.sole):rgb(0x693924);
+   V seam=worn.bare?rgb(kit.sole):rgb(0x693924);
    V sleeve=at(.63f,-1.29f-lift,.42f);
    if(pilot[4])glove(wrist,sleeve,1);
    else rod(sleeve,wrist,.057f,.036f,rgb(style?kit.cloth:0x294458),10);
    V cuff=norm(wrist-sleeve);
    rod(wrist-cuff*.038f,wrist,.043f,.039f,seam,12);
    rod(wrist-cuff*.032f,wrist-cuff*.025f,.044f,.044f,brass,12);
+   // The hand cups the seeds and flattens as they leave it.
    V ax=axisX,ay=axisY,az=axisZ;
    axisX=right;axisY=along;axisZ=out;
-   oval(palm,{.054f,.064f,.024f},hide,10);
-   oval(palm+out*.009f,{.049f,.054f,.017f},suede,10);
-   for(int i=0;i<4;i++){
-    float l=i==0?.048f:i==2?.069f:.062f,w=i==0?.010f:.012f;
-    V a=palm+right*((i-1.5f)*.023f)+along*(i?.039f:.03f);
-    V mid=a+along*(l*.61f)+out*.009f+right*((i-1.5f)*.002f);
-    V tip=mid+along*(l*(.32f+.09f*roll))+out*((.017f+.004f*(3-i))*(1-roll));
-    rod(a,mid,w*1.18f,w,hide,9);oval(mid,{w,w,w},hide,8);
-    rod(mid,tip,w,w*.83f,suede,9);oval(tip,{w*.83f,w*.84f,w*.83f},suede,8);
-   }
-   V root=palm+right*.031f-along*.022f,knuckle=root+right*.032f+along*.014f+out*.021f;
-   V thumb=knuckle+along*.034f+out*.018f-right*.006f;
-   oval(root,{.024f,.032f,.022f},hide,9);
-   rod(root,knuckle,.021f,.014f,hide,9);oval(knuckle,{.015f,.015f,.015f},hide,8);
-   rod(knuckle,thumb,.014f,.012f,suede,9);oval(thumb,{.012f,.014f,.012f},suede,9);
+   figure::open(palm,along,out,mix(.42f,.08f,roll),1,worn,sleeve);
    int crop=int(params[250]);
    float k=crop==10||crop==11?.016f:crop==5||crop==18||crop==19?.014f:crop>=20?.009f:.012f;
    for(int j=0;j<5;j++){
@@ -1963,9 +1973,11 @@ void handGeometry(){
    if(k<0?params[180]!=0:params[248]==14||pilot[22]>0)continue;
    if(pilot[41]){
     float pulse=sin1(T*2.7f+.52f*k),dive=sm(0,-1,pilot[35]);
-    V hand=at(k*(.61f+.085f*dive+.014f*pulse),-.57f+.043f*pulse-.08f*dive,.47f);
-    V wrist=at(k*.87f,-1.37f,.31f);
-    glove(hand,wrist,k,{},0,.22f+.05f*pulse);
+    // The hands lie flat on the air and point ahead, in line with the arms.
+    V hand=at(k*(.60f+.085f*dive+.014f*pulse),-.62f+.043f*pulse-.08f*dive,.50f);
+    V elbow=hand-front*.19f-up*.17f+right*(k*.02f);
+    V aim[]={norm(front*.88f+up*(.40f+.05f*pulse)+right*(.10f*k)),norm(up*-.92f+front*.38f-right*(.10f*k))};
+    glove(hand,elbow,k,{},0,.17f+.05f*pulse,nullptr,aim);
     continue;
    }
    if(pilot[36]>0||pilot[38]>0){

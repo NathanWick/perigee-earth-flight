@@ -3189,7 +3189,9 @@ const alpine=(()=>{
     suitPose(pose,p.workLean?null:p.shoulder)
    }
   }
-  if(p.observer&&m.playerPose){
+  // God mode can open right at the player's eye. Nobody sees their own head
+  // from the inside, so the suit waits until the camera has left it.
+  if(p.observer&&m.playerPose&&Math.hypot(x-p.observer.x,y-p.observer.y,config[21]+p.h-p.observer.z)>2.6){
    const a=p.observer
    // Reuse the equipped third-person rig, leaving config[128] (walking)
    // off so a map camera cannot start interactions or alert animals.
