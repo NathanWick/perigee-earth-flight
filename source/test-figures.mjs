@@ -159,6 +159,12 @@ assert.deepEqual(armoured(3+5/16),armoured(3+1/16),'skin leaves gloves alone')
   }
  }
 }
+// The outfit and skin stay on after the page clears the pose for its map camera.
+{
+ const look=(style,clear)=>{held(style);if(clear)pose.fill(0);return [...view(m.heldHands(),48).slice(12,36)]}
+ assert.deepEqual(look(7+5/16,true),look(7+5/16),'a cleared pose keeps the hands as they were')
+ assert.notDeepEqual(look(7+5/16,true),look(0),'and they are not the plain suit')
+}
 const face=code=>{stage();friend(5);kit[1]=code;return pale(draw(2))}
 assert(face(0)>face(6/16)+300,'friends show their own skin')
 assert(8*10+7+6/16<100,'the shared kit stays inside the server limit')

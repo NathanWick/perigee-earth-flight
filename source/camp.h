@@ -1560,7 +1560,7 @@ API(foreground) int foreground(){return mn(inFront,count);}
 // flight, how light falls on them, eight colours, then for the left and the
 // right hand a flag and a matrix for each of the 17 bones.
 struct OwnHands {
- float data[48+2*273];
+ float data[48+2*273],look; // `look` is the outfit and skin last drawn, as in pilot[40]
  void start(){data[48]=data[48+273]=0;data[0]=viewScale;data[1]=aspect;data[2]=pilot[41];}
  void keep(int k){
   float *o=data+48+(k>0?273:0);o[0]=1;
@@ -1572,6 +1572,8 @@ struct OwnHands {
 } ownHands;
 API(heldHands) float *heldHands(){
  people::disguise(0);
+ // The page clears the pose while its camera is away from the player.
+ const float sent=pilot[40];pilot[40]=ownHands.look;
  const int style=styleIndex(int(pilot[40]));const auto kit=livery(style);const auto g=gloves(style,true);
  float *o=ownHands.data+3;
  auto put=[&](V v){*o++=v.x/255;*o++=v.y/255;*o++=v.z/255;};
@@ -1579,11 +1581,12 @@ API(heldHands) float *heldHands(){
  put(none);put(light({255,255,255},0)-none);put(light({255,255,255},1)-light({0,0,0},1));
  put(g.hide);put(g.pad);put(g.trim);put(g.bare?mix(g.hide,rgb(0xffe2d2),.20f):mix(g.hide,g.pad,.35f));
  put(rgb(kit.cloth));put(rgb(style?kit.shell:0x87a9b1));put(rgb(kit.sole));put(rgb(kit.trim));
+ pilot[40]=sent;
  return ownHands.data;
 }
 void handGeometry(){
  Supple rig;
- if(!guestStance)people::disguise(0);
+ if(!guestStance){people::disguise(0);if(pilot[0])ownHands.look=pilot[40];}
  instrument[5]=0;pocket::clear();
  // Survey is an independent lens. Never mark the camera as a walking
  // player, which would wake wildlife and change local collision queries.
@@ -1696,7 +1699,12 @@ void handGeometry(){
    V resting=shoulder+forward*.29f-V{0,0,.438f};
    V grip=mix(resting,hold,h.weight);
    V wrist=grip-front*.268f+right*(k*.137f)-up*.157f;
-   glove(grip,wrist,k,{},0,.12f);
+   // Palms press on the sides of a wide load. One that is held from below
+   // or by one hand lies in the fingers.
+   const V hug[]={norm(front*.80f+up*.34f-right*(.22f*k)),norm(right*(h.mode==1?-.35f*k:-1.f*k)+up*(h.mode==1?.9f:.28f))};
+   // A cart has a bar to close the fingers around.
+   if(h.mode==3)glove(grip,wrist,k,right*(-1.f*k),.017f);
+   else glove(grip,wrist,k,{},0,.16f,nullptr,hug);
   }
   modelTail={};return;
  }
@@ -1852,13 +1860,19 @@ void handGeometry(){
     else if(staff){axisZ=along;axisX=side;axisY=cross(axisZ,axisX);origin=hand-along*.22f;}
     else{
      axisX=right;axisY=forward;axisZ=z;
-     origin=hand+up*.063f+front*.086f;
+     // Loads rest on open palms, the wide ones between the two hands.
+     const bool wide=kind==3||kind==9||kind==5;
+     origin=hand+up*.030f+front*(wide?.052f:.012f)-right*(wide?.0715f:0.f);
     }
     portable::shape(kind,int(t[3])&1,int(t[3])&2);
     if(tool||staff){glove(hand,rw,1,along,.026f);glove(hand-along*.116f+right*(-.027f),lw,-1,along,.026f);}
     else{
-     glove(hand,rw,1);
-     if(kind==3||kind==9||kind==5)glove(hand-right*.143f+up*.038f,lw,-1);
+     auto carried=[&](V at,V wrist,int k){
+      const V tray[]={norm(front*.86f-right*(.34f*k)+up*.10f),norm(up-front*.10f-right*(.16f*k))};
+      glove(at,wrist,k,{},0,.34f,nullptr,tray);
+     };
+     carried(hand,rw,1);
+     if(kind==3||kind==9||kind==5)carried(hand-right*.143f,lw,-1);
     }
    }else{
     // Choosing at the table, or resting while the load waits over its spot.
