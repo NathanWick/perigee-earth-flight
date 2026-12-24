@@ -167,6 +167,11 @@ const playMenu=(()=>{
    $('lookCompare').onclick=()=>{openPanel('');rainTrial.start('look')}
    enhanced.listen(display);display()
   }
+  if(globalThis.upscale&&$('upscaleMode')){
+   $('upscaleMode').onclick=()=>upscale.set(upscale.modes.findIndex(v=>v.id===upscale.mode)+1)
+   $('upscaleCompare').onclick=()=>{openPanel('');rainTrial.start('upscale')}
+   upscale.label()
+  }
   distanceSetting('renderDistance','distanceRead','range',200,
    pct=>pct+'% · '+(pct*.0224).toFixed(1)+' km trees')
   distanceSetting('detailDistance','detailRead','detailRange',100,pct=>pct+'%')

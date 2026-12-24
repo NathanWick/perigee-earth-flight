@@ -6,7 +6,7 @@
 // the few cells that a walk uncovers. The rules for where grass grows stay in
 // the engine, and digging, snow, seasons and fields count as they always did.
 globalThis.sward=(()=>{
- const SIDE=128,BLOCK=8,TILE=4,REACH=56,UNIT=19,ROOM=1/(SIDE/BLOCK)
+ const SIDE=128,BLOCK=8,TILE=4,REACH=56,UNIT=31,ROOM=1/(SIDE/BLOCK)
  const wrap=(v,n)=>((v%n)+n)%n
  // Blades for each square metre at a distance, on full settings.
  const thick=d=>d<9?92:92*Math.pow(9/d,1.55)
