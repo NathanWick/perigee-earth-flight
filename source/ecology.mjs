@@ -536,6 +536,7 @@ for(const [i,p] of profiles.entries()){
 // home, pace in m/s, half the width of its rounds in metres, seconds in the air
 // and on the ground, and the style. soar: circles on still wings in rising air.
 // cloud: a swirling flock. line: together, each behind and beside another.
+// Waterfowl swim and walk between their flights, see grown and shore there.
 // Every other animal with wings stays close to the ground, as in minds.h.
 const wingStyles='ground soar cloud line'.split(' ')
 const wingRows=`
@@ -549,8 +550,12 @@ Kingfisher|2 7 9 30 16 22 line
 Hummingbird|1.2 5 4.5 10 16 10 line
 Puffin|10 45 14 80 60 45 line
 Dragon|60 220 14 75 170 60 soar
+Flamingo|22 60 13 85 60 110 line
+Mallard duck|14 45 15 70 45 75 line
+Mute swan|10 32 14 95 50 100 line
 `.trim().split('\n').map(line=>line.split('|'))
-for(const [name] of wingRows)assert(profiles[species.indexOf(name)]?.fly==='free',name)
+const waterfowl=['Flamingo','Mallard duck','Mute swan']
+for(const [name] of wingRows)assert(profiles[species.indexOf(name)]?.fly==='free'||waterfowl.includes(name),name)
 for(const [i,p] of profiles.entries()){
  const words=wingRows.find(([name])=>name===species[i])?.[1].split(' ')
  if(!words)continue

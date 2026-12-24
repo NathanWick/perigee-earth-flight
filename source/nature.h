@@ -307,12 +307,14 @@ API(scout) void scout(int t,float time){
  if(swims(t)){
   float phase=nearby?lead.phase:rand1(key)*TAU;
   lift=freeSurface(x,y)-elevation(x,y)+diveLevel(x,y,sizeOf(t),phase)-.42f*sizeOf(t);
- }else if(flies(t)){
-  if(!nearby&&skyway::lives(t)){
+ }else if(skyway::lives(t)&&(!nearby||!flies(t))){
+  if(nearby)lift=lead.loft+lead.airZ;
+  else{
    const auto c=skyway::chart(t,atHome(t,places[t]),0,sizeOf(t),r.awake,time,x,y);
    x=c.x;y=c.y;params[159]=x;params[160]=y;
    params[161]=skyway::height(c);return;
   }
+ }else if(flies(t)){
   lift=nearby?lead.loft+lead.airZ:r.rest>=.6f?0:
    mix(shelters::perch(t,p.id)+.18f,sizeOf(t)>.36f?3.25f:1.12f,1-r.rest)+(t==10?6.95f*(1-r.rest):0);
  }
@@ -422,7 +424,7 @@ void colony(int t,Site p,bool primary,bool remote=false,bool stray=false){
   float motion=1-r.rest;
   float facing=r.heading+.21f*sin1(phase*.8f);
   // A bird of the air has a path of its own. Everything below starts from it.
-  const bool winged=skyway::lives(t);
+  const bool winged=skyway::grown(t,age),fowl=winged&&!air;
   skyway::course={};
   struct Grounded{~Grounded(){avian::pose={};skyway::course={};}} grounded;
   if(winged){
@@ -471,7 +473,7 @@ void colony(int t,Site p,bool primary,bool remote=false,bool stray=false){
    const float route=flight;
    if(r.rest>=.6f&&!winged)flight=0;
    float rest=winged?!skyway::course.up:r.rest;
-   if(known&&!minds::away::routed(t)){
+   if(known&&!winged&&!minds::away::routed(t)){
     minds::away::live(memory,t,size,r,x,y);
     u=memory.x;v=memory.y;facing=memory.yaw;phase=memory.phase;rest=memory.rest;
     flight=0;
@@ -520,7 +522,7 @@ void colony(int t,Site p,bool primary,bool remote=false,bool stray=false){
   double ax=agent.x+ahead*cos1(agent.yaw),ay=agent.y+ahead*sin1(agent.yaw);
   x=ax;y=ay;facing=agent.yaw+mx(0,T-agent.stamp)*agent.turn;phase=agent.phase;flight=agent.loft+agent.airZ;
   // Above uneven ground it is the bird that flies level, not its height.
-  if(winged&&agent.aloft)flight=mx(0,flight+agent.floor+mx(0,T-agent.stamp)*agent.rise-elevation(x,y));
+  if(winged&&agent.aloft)flight=mx(0,flight+agent.floor+mx(0,T-agent.stamp)*agent.rise-(fowl?bonds::ground(x,y):elevation(x,y)));
   int action=agent.action;motion=agent.gait;float sharedRest=agent.rest;
   if(params[127]){
    if(double *o=bonds::other(key)){
@@ -533,10 +535,14 @@ void colony(int t,Site p,bool primary,bool remote=false,bool stray=false){
   const V offset={float(ax-x),float(ay-y),0};
   float d=root(sq((x-X)+offset.x)+sq((y-Y)+offset.y));
   if(winged)avian::pose={agent.effort,avian::banked(agent.speed,agent.turn)*agent.spread,agent.rise,agent.flare,agent.aloft?sm(7,14,-agent.rise):0,true,agent.perched};
+  // In a shared room only the height tells whether the wings are out.
+  const float depth=fowl?mx(0,waterDepth(x,y)):0,above=mx(0,flight-depth);
+  const bool sky=fowl&&above>.02f;
+  if(fowl){avian::pose.above=above;avian::pose.open=params[127]?sm(.03f,.4f,above):agent.spread;if(avian::flying(t))flight=mx(flight,depth);}
   const bool farLand=!air&&!water&&(ab(x)>=524288||ab(y)>=524288);
   const float floorZ=water||air?elevation(x,y):bonds::ground(x,y);
   float lift=farLand?walkHeight(ax,ay)-floorZ:0;
-  if(!water&&!air&&agent.deep>0){
+  if(!water&&!air&&!sky&&agent.deep>0){
    float line=freeSurface(x,y);
    lift=line-floorZ-mn(.56f*size,waterDepth(x,y))+.022f*sin1(T*4+phase);
   }
@@ -557,7 +563,7 @@ void colony(int t,Site p,bool primary,bool remote=false,bool stray=false){
   live++;
   // Far terrain is drawn in larger steps than it is walked on. Stand a
   // distant animal on the ground the player sees, not above or inside it.
-  if(!air&&!water&&d>110)lift+=(drawHeight(ax,ay)-floorZ-lift)*sm(110,170,d);
+  if(!air&&!water&&!sky&&d>110)lift+=(drawHeight(ax,ay)-floorZ-lift)*sm(110,170,d);
   if((winged?mn(h,ab(floorZ+flight-Z)):h)<210&&(d<(bonds::wide()?152:105)||(wildlifeView::hunting()&&wildlifeView::ahead(x-X,y-Y,3*size+2))))
    target(key,t,x,y,floorZ+lift+flight+size*.69f,size,facing,ax,ay);
   if(wildlifeView::distant(key,t,{x,y,floorZ+lift+flight+(water?.69f*size:0)},offset,size,facing,winged?1-agent.spread:sharedRest,false,phase))continue;
@@ -565,7 +571,7 @@ void colony(int t,Site p,bool primary,bool remote=false,bool stray=false){
   encounter::drinking=action==minds::Drink;
   encounter::feedingPrey=action==minds::Feed||encounter::drinking;
   encounter::fatigue=agent.condition;
-  resting=winged?params[127]?sm(.6f,.05f,motion):1-agent.spread:air?sm(.52f,.025f,flight):sharedRest;feeding=agent.eat;strideWeight=motion;headTurn=agent.gaze;
+  resting=winged&&!fowl?params[127]?sm(.6f,.05f,motion):1-agent.spread:air?sm(.52f,.025f,flight):sharedRest;feeding=agent.eat;strideWeight=motion;headTurn=agent.gaze;
   loft=air?flight:-1;
   // Use separate entry and exit distances so a camera strafe of a
   // few millimetres cannot repeatedly flip an animal between rigs.
@@ -602,7 +608,7 @@ void colony(int t,Site p,bool primary,bool remote=false,bool stray=false){
    else if(t==24)salmon(x,y,facing,phase,id);
    else if(air)migration::wings(x,y,floorZ+flight+size*.21f,facing,size,(1-resting)*sin1(phase*(k<.35f?17:6)),t,id,phase);
    else migration::creature(t,x,y,facing,size,phase,motion,id);
-   if(count>skinStart||bodyChip::used>parts.first)coat(skinStart,t,x,y,floorZ+flight,facing,size,key,water||air?0:sharedRest);
+   if(count>skinStart||bodyChip::used>parts.first)coat(skinStart,t,x,y,air||water?floorZ+flight:floorZ,facing,size,key,water||air?0:sharedRest);
   }
   modelTail=priorTail;
   encounter::feedingPrey=encounter::drinking=false;encounter::fatigue=0;
