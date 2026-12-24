@@ -195,7 +195,7 @@ globalThis.pocketPhone=(()=>{
    const age=now-flash
    if(age<.32){pen.fillStyle='rgba(255,255,255,'+(.95*(1-age/.32))+')';pen.fillRect(x,y,w,h)}
   }else{
-   if(!ids.length){text('No photos yet',150,250,20);text('Press '+(using()?pad.legend('LT'):'C')+' for the camera',150,278,14,'#9fb6c0')}
+   if(!ids.length){text('No photos yet',150,250,20);text('Press '+(using()?pad.legend('LT'):globalThis.canSink?.()?'Right-click':'C')+' for the camera',150,278,14,'#9fb6c0')}
    else if(photo){
     fit(photo.image,x,y,w,h)
     text(photo.subject||photo.place,150,484,19)

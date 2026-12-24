@@ -2161,6 +2161,25 @@ const fieldcraft=(()=>{
   sound(720,.16,.067);moving=preview=tree=focus=null;drawer=''
  }
  let buildCamera=null
+ // The mouse turns the player with wood in hand as it does with any tool, so
+ // there is no edge of the screen to stop at. A right click frees the pointer
+ // for the buttons and takes it back. Projects are chosen with those buttons and keep it free.
+ const mouseLook=()=>document.pointerLockElement===canvas
+ let lookedWith=null
+ // A menu takes the mouse for a moment. Take it back when the menu closes.
+ document.addEventListener?.('pointerlockchange',()=>{if(!mouseLook()&&(paused||panel))lookedWith=null})
+ function followMouse(b){
+  if(!b||paused||panel||pack.open){lookedWith=null;return}
+  if(b.project){if(mouseLook())document.exitPointerLock?.();return}
+  if(mouseLook()){
+   lookedWith=b;buildCursor=null
+   if(b.grip)b.grip.follow=true
+  }else if(lookedWith!==b&&!pad.using&&globalThis.matchMedia?.('(hover:hover) and (pointer:fine)').matches){
+   // Ask once for each piece. A pointer that was freed stays free.
+   lookedWith=b
+   try{canvas.requestPointerLock?.()?.catch(()=>{})}catch{}
+  }
+ }
  function buildPointer(u,v){
   if(postLock)return
   if(u!=null&&!lockPin.hidden&&Math.hypot((.5+u*innerHeight/innerWidth-parseFloat(lockPin.style.left)/innerWidth)*innerWidth,(.5-v-parseFloat(lockPin.style.top)/innerHeight)*innerHeight)<26)return
@@ -3467,12 +3486,13 @@ const fieldcraft=(()=>{
  function dragPlacement(x,y,b,aim){
   const grip=b.grip,eye=[x,y,c[21]+1.72+(s.jump||0)-(s.crouch||0)]
   const ray=aim||(!pad.using&&buildCursor?.item===b?carryRay(x,y,b):null)
-  let [X,Y,Z]=timberPull(grip,eye,s.yaw,s.tilt||0,!!b.lock,pad.using,eye[2]-c[21],ray)
+  let [X,Y,Z]=timberPull(grip,eye,s.yaw,s.tilt||0,!!b.lock,pad.using||!!grip.follow,eye[2]-c[21],ray)
   if(snapMode==='Off'){grip.clear=null;grip.dx=grip.dy=0}
   X+=grip.dx||0;Y+=grip.dy||0
   const angles={...grip.angles}
-  if(pad.using&&!b.lock&&!b.nudge){
+  if((pad.using||grip.follow&&!b.copy)&&!b.lock&&!b.nudge){
    // The grip follows the view while preserving the rigid local rotation.
+   // With a mouse a copy stays parallel to its original.
    const t=s.yaw-grip.yaw
    const turn=Math.atan2(Math.sin(t),Math.cos(t))*360/tau
    angles.yaw+=turn
@@ -5251,8 +5271,8 @@ const fieldcraft=(()=>{
    binder.targets.length=0
    if(binding()&&document.pointerLockElement===canvas)document.exitPointerLock?.()
   }
+  followMouse(b)
   if(b){
-   if(document.pointerLockElement===canvas)document.exitPointerLock?.()
    const recipe=!fine&&!vertical&&!b.board&&!b.room&&!b.project&&snapMode==='Auto'&&
     (b.kind>2||b.copy&&b.source?.item&&!b.single&&!b.walls)
    if(!recipe)craftGrip=null
@@ -6569,6 +6589,7 @@ const fieldcraft=(()=>{
    open=true
   }
   tools.stroke('#ff987d',2);ctx.restore()
+  forge.finder(at(u,v,z),area.radius,'#ff987d')
   // Say how many will go before the first press.
   const n=area.list.length,label=n?n+(n===1?' object':' objects')+(area.total>n?' of '+area.total:''):'Nothing in range'
   globalThis.instruments?.target(area.at,n?label:'')
@@ -7293,7 +7314,7 @@ const fieldcraft=(()=>{
    if(shop.canCopy(focus)){
     if(gamepad&&canCopyOne())buttons+=button('copyOne','Copy one','copy')
     buttons+=gamepad?button('copyAll','Copy group · '+shop.copyCost(focus),'copy'):
-     button('KeyC','C · '+(onePiece?'Copy one':'Copy group')+' · '+shop.copyCost(focus,onePiece),'copy')
+     button('KeyC',(globalThis.canSink?.()?'Ctrl + C · ':'C · ')+(onePiece?'Copy one':'Copy group')+' · '+shop.copyCost(focus,onePiece),'copy')
    }
    return row('<small>'+text+'</small>'+buttons,'cutScope')
   }
@@ -7345,17 +7366,17 @@ const fieldcraft=(()=>{
    const form=formOf(item)
    const simple=!moving&&!(item.kind>1),full=!vertical&&(!item.board||fine?.sawn)
    title=moving?.copy?(moving.single?'Copy one · ':'Copy · ')+moving.cost+(moving.cost===1?' log':' logs')+' / '+countLabel():moving?(moving.nudge?'Nudge · ':'Move · ')+preview.poses.length+(preview.poses.length===1?' pc':' pcs'):simple?form+' · '+Number(item.len.toFixed(2))+' m':supplies[item.kind-1]?.[1]||'Timber'
-   hint=outOfView?'Out of view':fine?(preview.snap&&fine.mode==='Stack'?'Parallel · Pinned':gamepad?'↑ ↓ Reach':'Pinned · drag to look'):preview.slide!=null?(preview.mode==='Stack'?'Parallel':preview.mode)+' · Slide ↔':preview.doorFit?'Fits the doorway':preview.snap?'Snapped · '+(preview.mode||'Raft'):preview.guides?.some(g=>g.label==='Door')?'Door gap · 1.53 m':preview.guides?.length?'Aligned · Adjust to nudge':snapMode==='Off'?'Free · snap off':gamepad?'Right stick · Aim':'Drag to aim'
+   hint=outOfView?'Out of view':fine?(preview.snap&&fine.mode==='Stack'?'Parallel · Pinned':gamepad?'↑ ↓ Reach':mouseLook()?'Pinned · Mouse to look':'Pinned · drag to look'):preview.slide!=null?(preview.mode==='Stack'?'Parallel':preview.mode)+' · Slide ↔':preview.doorFit?'Fits the doorway':preview.snap?'Snapped · '+(preview.mode||'Raft'):preview.guides?.some(g=>g.label==='Door')?'Door gap · 1.53 m':preview.guides?.length?'Aligned · Adjust to nudge':snapMode==='Off'?'Free · snap off':gamepad?'Right stick · Aim':(mouseLook()?'Look to aim':'Drag to aim')
    if(preview.support?.group&&preview.slide===0)hint=preview.mode==='Side'?'Outside edge · Flush':'Top edge · Flush'
    if(item.lock&&!fine)hint=preview.mode==='Both ends'?'Both ends fit · Height locked':'Height locked · Slide to aim'
    if(preview.post&&preview.mode)hint=preview.mode+' · '+(fine?'Nudge':'Slide to adjust')
-   if(item.grip&&!fine&&!item.lock&&!preview.snap&&!outOfView&&snapMode==='Auto')hint=gamepad?pad.legend('Turn · LT + stick to tilt'):'Drag to move'
+   if(item.grip&&!fine&&!item.lock&&!preview.snap&&!outOfView&&snapMode==='Auto')hint=gamepad?pad.legend('Turn · LT + stick to tilt'):mouseLook()?'Look to move':'Drag to move'
    if(preview.snap&&item.grip&&!fine&&snapMode==='Auto')hint=preview.mode+' · Pull away to free'
    if(preview.bay&&!preview.posts)hint='Aim between posts'
    if(preview.face)hint=preview.mode+' · '+(gamepad?pad.legend('RT'):'Click')+' to place'
    if(preview.posts)hint=preview.short?'One end · '+(preview.fit-item.len).toFixed(2)+' m short':preview.over?'Trim '+((item.len-preview.fit)/2).toFixed(2)+' m per end':'Between posts · '+preview.fit.toFixed(2)+' m'
    if(gamepad&&s.wings&&!fine&&!preview.snap&&!outOfView)hint=pad.legend('Hold A / B · Fly ↑ ↓')
-   if(item.nudge&&!fine&&!item.lock&&!outOfView)hint=gamepad?'Right stick · Slide':'Drag to slide'
+   if(item.nudge&&!fine&&!item.lock&&!outOfView)hint=gamepad?'Right stick · Slide':mouseLook()?'Look to slide':'Drag to slide'
    if(preview.boardFit&&!preview.miter)hint=preview.mode+' · Slide to adjust'
    if(preview.miter)hint='Miter · '+(preview.miter.angle?preview.miter.angle+'°':'Straight')
    if(item.nudge&&gamepad&&!fine&&!outOfView)hint+=pad.legend(' · Hold Y for '+(selectionView()?'1st':'3rd')+' person')
@@ -7482,7 +7503,7 @@ const fieldcraft=(()=>{
     if(!marked&&focus.placed&&!focus.built&&!focus.loose&&!focus.board&&!focus.group)actions+=button('pack','Pack','log')
     if(!marked&&shop.canCopy(focus)){
      if(!(gamepad&&scoped)&&canStack())actions+=button('ArrowUp','↑ Stack','copy')
-     if(!scoped)actions+=button('KeyC',(gamepad?'':'C · ')+'Copy · '+shop.copyCost(focus,false),'copy')
+     if(!scoped)actions+=button('KeyC',(gamepad?'':globalThis.canSink?.()?'Ctrl + C · ':'C · ')+'Copy · '+shop.copyCost(focus,false),'copy')
     }
     actions+=button('KeyB',marked?'Join here':'Bind','join')
    }
@@ -7837,5 +7858,8 @@ const fieldcraft=(()=>{
   },
   get placementItem(){return haul||carrying()},get bindPending(){return !!binder?.pending},
   handVelocity,letGo,get canBuildUp(){return !!tower&&!carrying()},buildUp,stopBuildUp(){tower=null},get canThrowTimber(){return !!throwableBeam()},throwTimber,wheelPower,
-  dated(day){buildDay=day},modifiers,sawKey,sizeEraser,get eraseRadius(){return forge.sizeOf('clear')},get eraseArea(){return clearing()&&target?.area||null},get sawActive(){return sawActive()},get seated(){return !!sitting},get seatPose(){return seatPose()},seatStep,buildView,selectionView,switchCamera,buildPointer,padRotate,adjust,drawBuild,get placing(){return !!(haul||carrying())&&axeOut()&&eligible()&&!paused&&!panel},get joining(){return axeOut()&&!!(haul||carrying()||marked||focus?.stage===3)},get adjusting(){return !!fine&&!!carrying()&&axeOut()},flush(){dynamics?.flush(true);if(!scope()){rafts?.save();save();saveCuts()}},raftStep,holdAxe,releaseAxe,axeButton,collectPiece,beamKey,timberBlock,timberFloor,timberCeiling,rewardWood,restoreCuts,stumpLog,goods,market,useCraft,get snake(){return snake},stow(){snake=false},get lit(){return torch},toolTorch,get timberMoving(){return !!dynamics?.moving},swish(){sound(326,.19,.06)},reward(n){collectLog(barks[0],n);save()},attach,frame,clear,replay,editSite,travel,key,chop,hide:()=>hud(false),get unlimited(){return !!unlimited()},get building(){return building()},get logs(){return logs},get target(){return tree}}
+  dated(day){buildDay=day},modifiers,sawKey,sizeEraser,get eraseRadius(){return forge.sizeOf('clear')},get eraseArea(){return clearing()&&target?.area||null},get sawActive(){return sawActive()},get seated(){return !!sitting},get seatPose(){return seatPose()},seatStep,buildView,selectionView,switchCamera,buildPointer,padRotate,adjust,drawBuild,get choosing(){return !!moving?.project},
+  // Whether a right click switches between looking and the wood buttons.
+  get pointing(){return axeOut()&&eligible()&&!paused&&!panel&&!controls.hidden&&!moving?.project&&!globalThis.fieldItems?.holding},
+  get placing(){return !!(haul||carrying())&&axeOut()&&eligible()&&!paused&&!panel},get joining(){return axeOut()&&!!(haul||carrying()||marked||focus?.stage===3)},get adjusting(){return !!fine&&!!carrying()&&axeOut()},flush(){dynamics?.flush(true);if(!scope()){rafts?.save();save();saveCuts()}},raftStep,holdAxe,releaseAxe,axeButton,collectPiece,beamKey,timberBlock,timberFloor,timberCeiling,rewardWood,restoreCuts,stumpLog,goods,market,useCraft,get snake(){return snake},stow(){snake=false},get lit(){return torch},toolTorch,get timberMoving(){return !!dynamics?.moving},swish(){sound(326,.19,.06)},reward(n){collectLog(barks[0],n);save()},attach,frame,clear,replay,editSite,travel,key,chop,hide:()=>hud(false),get unlimited(){return !!unlimited()},get building(){return building()},get logs(){return logs},get target(){return tree}}
 })()

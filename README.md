@@ -98,7 +98,7 @@ node source/profile.mjs recall --verify
 
 ### Free flight and expeditions
 
-Hold Shift with Space for a vertical burn, X to descend or WASD to fly. In space W follows pitch even with level assist. Steer with a drag or arrows. Release powered flight to coast and fall under gravity. The transit booster brakes away its extra drive speed on release. Press 0 to hold position. Controller RB or the touch Boost control works with movement. R still offers a parking orbit. Helios is a fictional geostationary mirror at longitude 12.1° E. Menu → Options shows range and bearing.
+Hold Shift with Space for a vertical burn, C to descend or WASD to fly. In space W follows pitch even with level assist. Steer with a drag or arrows. Release powered flight to coast and fall under gravity. The transit booster brakes away its extra drive speed on release. Press 0 to hold position. Controller RB or the touch Boost control works with movement. R still offers a parking orbit. Helios is a fictional geostationary mirror at longitude 12.1° E. Menu → Options shows range and bearing.
 
 On Earth press 1–5 or use the tray. X or click uses the selected item. Z opens the backpack and armor slots. Talk with F near a ranger. The gold arrow follows the current objective, then points back to the giver. A quest, armor and flask are local to the player. Wildlife and sentinels respawn. Quest combat excludes players and companions.
 

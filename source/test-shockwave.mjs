@@ -56,13 +56,27 @@ assert(!wave.active,'every wave ends')
  // Smoke goes with the wind: aside for good up in the sky, and for some
  // seconds near the ground, where new smoke takes its place.
  wave.clear();const w=wave.add({x:0,y:0,r}),age=t=>{w.age=t;return wave.carried(1200,0,20)}
- assert.deepEqual(age(1200/343-.1),[0,0],'not before the front')
+ assert.deepEqual(age(1200/343-.1),[0,0,0],'not before the front')
  const early=age(1200/343+1)[0],most=age(1200/343+2)[0],late=age(1200/343+40)[0]
  assert(most>5&&early>5&&late<most*.05,'blown out and replaced: '+[early,most,late])
  let far=0;for(let t=0;t<40;t+=.05){w.age=t;const [e,n]=wave.sweep(-1200,0,600,.05);assert(e<=0&&n===0);far-=e}
  let same=0;for(let t=0;t<40;t+=.01){w.age=t;same-=wave.sweep(-1200,0,600,.01)[0]}
  assert(far>20&&far<600&&Math.abs(far-same)<.05*far,'the same at any frame rate: '+far)
- wave.clear();assert.deepEqual(wave.carried(500,0),[0,0])
+ wave.clear();assert.deepEqual(wave.carried(500,0),[0,0,0])
+ // Whatever smoke the wind crosses is moved and thinned, more the closer the
+ // burst is, by the same amount at any frame rate and at any event speed.
+ const gone=(x,dt,rate=1,own=0,late=0)=>{
+  wave.clear();const w=wave.add({x:0,y:0,r:1100,burst:400,rate});let way=0,left=1
+  for(let t=0;t<60/rate;t+=dt){w.age=(t+dt)*rate;const [e,n,torn]=wave.sweep(x,0,600,dt,own===true?w.id:own,late);assert(n===0&&torn>=0&&torn<1);way+=e;left*=1-torn}
+  return [way,1-left]
+ }
+ const close=gone(2000,1/60),wide=gone(6000,1/60),near=(a,b,part=.03)=>a.every((v,i)=>Math.abs(v-b[i])<=part*Math.abs(b[i]))
+ assert(close[0]>200&&close[0]<900&&close[1]>.5&&close[1]<.98,'close by: '+close)
+ assert(wide[0]>5&&wide[0]<.5*close[0]&&wide[1]<.5*close[1],'far away: '+wide)
+ assert(near(gone(2000,1/7),close)&&near(gone(2000,1/60,4),close),'the same at any pace')
+ assert.deepEqual(gone(2000,1/60,1,true),[0,0],'its own cloud does not feel it')
+ wave.clear();const fresh=wave.add({x:0,y:0,r:650});assert(wave.born(30,0)===fresh.id&&!wave.born(3000,0));fresh.age=4;assert(!wave.born(30,0))
+ paused=true;assert.deepEqual(wave.sweep(500,0,0,.1),[0,0,0],'a held strike holds the smoke');paused=false;wave.clear()
 }
 {
  // Two blasts are heard as more than two booms: where their fronts meet a

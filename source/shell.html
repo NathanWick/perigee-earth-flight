@@ -8,7 +8,7 @@
 <link rel="icon" href="./favicon.svg?v=100">
 <link rel="preload" as="image" href="./no-mans-craft.webp">
 <link rel="stylesheet" href="./app.css?v=285">
-<link rel="stylesheet" href="./camp.css?v=246">
+<link rel="stylesheet" href="./camp.css?v=363">
 <link rel="stylesheet" href="./catalog.css?v=288">
 <link rel="stylesheet" href="./fieldguide.css?v=110">
 <link rel="stylesheet" href="./flood.css?v=207">
@@ -20,7 +20,7 @@
 <link rel="preload" as="fetch" crossorigin href="./hull.bin?v=117">
 <link rel="stylesheet" href="./worlds.css?v=237">
 <link rel="stylesheet" href="./fix-desk.css?v=280">
-<link rel="stylesheet" href="./god.css?v=308">
+<link rel="stylesheet" href="./god.css?v=363">
 <link rel="stylesheet" href="./field-guide.css?v=171">
 <link rel="stylesheet" href="./gear.css?v=171">
 <link rel="stylesheet" href="./kits.css?v=283">
@@ -65,7 +65,7 @@
 <button id="shipPanel" aria-label="Ship settings" title="Ship settings (I)"><svg viewBox="0 0 24 24"><path d="M12 2 3 5v6c0 5 3 8 9 11 6-3 9-6 9-11V5zM8 13l4-6 4 6-4-1z"/></svg></button>
 <button id="sound" title="Toggle audio (M)" aria-label="Turn audio on"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z"/><path id="wave" d="m16 10 5 5m0-5-5 5"/></svg></button>
 <button id="full" title="Fullscreen (F)" aria-label="Toggle fullscreen"><svg viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M9 20H4v-5m11 5h5v-5"/></svg></button>
-<button id="pause" title="Menu (Esc or P)" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg>Menu</button></nav></header>
+<button id="pause" title="Menu (P)" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg>Menu</button></nav></header>
 <button id="timePace" title="Resume normal calendar speed" hidden></button>
 <div id="course"><canvas id="compass"></canvas></div>
 <svg id="aim" viewBox="0 0 108 58" stroke="white" fill="none" stroke-width="1.5"><path d="M10 29h19l5 5m64-5H79l-5 5M44 19a14 14 0 0 1 20 0M44 39a14 14 0 0 0 20 0"/><circle cx="54" cy="29" r="2" fill="white" stroke="none"/></svg>
@@ -103,7 +103,7 @@
 
 <button id="travelButton" title="Earth fast travel (U)"><svg viewBox="0 0 24 24"><path d="m2 5 6-2 8 3 6-2v15l-6 2-8-3-6 2ZM8 3v15m8-12v15"/></svg>Fast travel <kbd>U</kbd></button>
 <div id="walkControls"><button id="stick" aria-label="Move"><i></i></button><button id="dash">Sprint</button><button id="wingDown" hidden>Down</button><button id="jump">Jump</button></div>
-<div class="hints" id="flightHints"><div><kbd>WASD</kbd>Fly</div><div>Right-drag to steer</div><div>Left-drag to look</div><div><kbd>Q</kbd>Course</div><div><kbd>Space</kbd>Up</div><div><kbd>X</kbd>Down</div><div><kbd>Shift</kbd>Boost</div><div><kbd>V</kbd>View</div></div>
+<div class="hints" id="flightHints"><div><kbd>WASD</kbd>Fly</div><div>Right-drag to steer</div><div>Left-drag to look</div><div><kbd>Q</kbd>Course</div><div><kbd>Space</kbd>Up</div><div><kbd>C</kbd>Down</div><div><kbd>Shift</kbd>Boost</div><div><kbd>V</kbd>View</div></div>
 <section id="landingSpeed" hidden aria-label="Landing speed">
  <div><b id="rateTitle">Landing speed</b><button id="rateClose" aria-label="Close landing speed">×</button></div>
  <div id="rateChoices" role="group" aria-label="Speed limit">
@@ -335,7 +335,7 @@
  <small>DIFFICULTY</small>
  <div id="levels"><button value="0">Explorer</button><button value="1">Pilot</button><button value="2">Expert</button></div>
  <p id="difficultyNote"></p>
- <button id="level" data-icon="plane" role="switch"><span>Level flight<em data-pad-text="The right stick steers. RT climbs and LT descends.">Right-drag to steer. Space climbs and X descends.</em></span><i></i></button>
+ <button id="level" data-icon="plane" role="switch"><span>Level flight<em data-pad-text="The right stick steers. RT climbs and LT descends.">Right-drag to steer. Space climbs and C descends.</em></span><i></i></button>
  <button id="heavy" data-icon="shield" role="switch"><span>Heavy armor<em>Absorbs 81% of damage until depleted.</em></span><i></i></button>
  <button id="invulnerable" data-icon="star" role="switch"><span>Invincible<em>Crash through structures without taking damage.</em></span><i></i></button>
  <button id="deckHome" data-icon="home">Land at Pinecrest &amp; repair</button>
@@ -624,6 +624,30 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
+  <article data-release="363">
+   <h3>See where you dig from high up</h3>
+   <p>From high in the air the circle for digging and filling shrank to a speck. When it gets too small to see, a ring that stays the same size on screen now marks the spot, however high you fly. It works for Dig, Fill, Trench, Level and Clear, and for the brushes in God mode. The circle inside it still shows the true size.</p>
+   <h3>Far forest fires hold still</h3>
+   <p>A forest fire seen from far away no longer jumps around. Its smoke, glow and flames stay where the trees burn, grow and fade gradually, and move on only as the fire spreads. The same goes for fires seen from high up.</p>
+   <h3>Technical</h3>
+   <p>When many trees burn, some stand for their neighbours. Which ones now depends on their place, not on their order in a list that changed all the time.</p>
+   <h3>The forest keeps up with fast flight</h3>
+   <p>In fast flight the woods far ahead stayed empty and then popped in all at once. The forest is now ready before you get there, and trees that still arrive late fade in.</p>
+   <h3>Esc opens Settings, C goes down</h3>
+   <p>With a mouse and keyboard, one press of Esc opens Settings, also while the game holds your mouse or fills the screen. Press Esc again to play on. If a panel, a wheel or a tool screen is open, Esc closes that first. P still opens the main menu.</p>
+   <p>C goes down in the ship, in personal flight and under water, and Shift + C slams down. Ctrl no longer does. X still works, and on foot C still crouches.</p>
+   <p>While you fly, copy wood with Ctrl + C. Right-click aims the rifle or switches the phone to your photos.</p>
+   <h3>Technical</h3>
+   <p>Browsers keep the Esc that frees the mouse or leaves full screen to themselves, so the game now notices that press by what it does.</p>
+   <h3>One explosion blows another's smoke away</h3>
+   <p>Set off a bomb near a cloud that is already standing. When its wind arrives, it bends the old stem, pulls the cap apart and thins the smoke, more so the closer it is. The same wind also shoves and thins forest fire smoke, drifting ash and dust, and the spray at Bikini Atoll. Two bombs at the same moment still join into one cloud, because fresh clouds are strong enough to hold together.</p>
+   <h3>Technical</h3>
+   <p>Every kind of smoke asks the same shock wave how far the air moved and how much of the smoke it tore away, so any new explosion takes part by itself. The result is the same at any frame rate. Saves are unchanged.</p>
+   <h3>Turn freely with wood in your hands</h3>
+   <p>With a mouse, you now turn as usual while you carry a log, a plank or a copied wall. You can look and walk any way, and the wood comes with you. Click places it. Right-click to use the buttons on screen, and right-click again to look around. The same works with the axe in your hands.</p>
+   <h3>Technical</h3>
+   <p>Picking up wood used to release the mouse, so the view stopped at the edge of the screen. A lifted piece now turns with you at a steady distance, as it does with a controller. A copy still stays parallel to its original.</p>
+  </article>
   <article data-release="362">
    <h3>Caves are a shelter</h3>
    <p>Tornadoes, dust walls, fires and strikes stay outside while you are in a cave: no wind, no damage and no label on the rock. Earthquakes still shake.</p>
@@ -2864,17 +2888,17 @@ Press Y to lift wood or X + Y to nudge it in place. Press LT + L3 to toggle run 
 
 In the ship, RT rises and LT descends. Push forward and click R3 to lock course and look around. Click R3 again to release. X lands. D-pad up goes to orbit, down flies home, right adjusts landing speed. Use A to fire at giants while airborne.</p></details>
 <details><summary data-icon="keys">Keyboard &amp; mouse</summary>
-<section><div>Pick up / place / table actions<kbd>Enter</kbd></div><div>Sandbox release<kbd>Shift + Enter</kbd></div><div>Quick actions<kbd>Tab</kbd></div><div>Browse / select / back<span><kbd>← →</kbd><kbd>Enter</kbd><kbd>Esc</kbd></span></div><div>Travel<kbd>U</kbd></div><div>Jump / double jump to fly<kbd>Space</kbd></div><div>Crouch / stand<kbd>C</kbd></div><div>Use / inventory<span><kbd>X</kbd><kbd>Z</kbd></span></div><div>Laser modes<kbd>9</kbd></div></section>
-<section><div>Planets / Co-op<span><kbd>N</kbd><kbd>O</kbd></span></div><div>Exit / board / recall ship <kbd>E</kbd></div><div>Quick travel to crew<kbd>J</kbd></div><div>Climb to orbit<kbd>R</kbd></div><div>Wildlife guide<kbd>Q</kbd></div><div>Renderer<span id="renderer"></span></div><div>Fly / strafe <span><kbd>W</kbd><kbd>S</kbd><kbd>A</kbd><kbd>D</kbd></span></div><div>Ascend / descend <span><kbd>Space</kbd><kbd>X</kbd></span></div><div>Steer <span>Right-drag or arrows</span></div><div>Level camera<kbd>Middle click</kbd></div><div>Land at home<kbd>Y</kbd></div><div>Ship settings<kbd>I</kbd></div>
+<section><div>Pick up / place / table actions<kbd>Enter</kbd></div><div>Sandbox release<kbd>Shift + Enter</kbd></div><div>Quick actions<kbd>Tab</kbd></div><div>Browse / select / back<span><kbd>← →</kbd><kbd>Enter</kbd><kbd>Esc</kbd></span></div><div>Travel<kbd>U</kbd></div><div>Jump / double jump to fly<kbd>Space</kbd></div><div>Crouch / stand<kbd>C</kbd></div><div>Copy wood while flying<kbd>Ctrl + C</kbd></div><div>Use / inventory<span><kbd>X</kbd><kbd>Z</kbd></span></div><div>Laser modes<kbd>9</kbd></div></section>
+<section><div>Planets / Co-op<span><kbd>N</kbd><kbd>O</kbd></span></div><div>Exit / board / recall ship <kbd>E</kbd></div><div>Quick travel to crew<kbd>J</kbd></div><div>Climb to orbit<kbd>R</kbd></div><div>Wildlife guide<kbd>Q</kbd></div><div>Renderer<span id="renderer"></span></div><div>Fly / strafe <span><kbd>W</kbd><kbd>S</kbd><kbd>A</kbd><kbd>D</kbd></span></div><div>Ascend / descend <span><kbd>Space</kbd><kbd>C</kbd></span></div><div>Steer <span>Right-drag or arrows</span></div><div>Level camera<kbd>Middle click</kbd></div><div>Land at home<kbd>Y</kbd></div><div>Ship settings<kbd>I</kbd></div>
 <div>Bind<kbd>Shift+B</kbd></div><div>Point to point in Bind<kbd>G</kbd></div><div>Snap ends / exact<kbd>V</kbd></div><div>Confirm bind<kbd>Enter</kbd></div>
 <div>Run / boost<kbd>Shift</kbd></div><div>Sprint / extra boost<kbd>Shift ×2, hold</kbd></div>
 <div>Sky &amp; time<kbd>F7</kbd></div><div>Sky fast-forward<kbd>F9</kbd></div><div>Nudge wood<kbd>Shift + F</kbd></div><div>Torch modes<kbd>4</kbd></div><div>Zoom<kbd>+ −</kbd></div><div>Chase / space zoom<kbd>Wheel</kbd></div><div>Reset zoom<kbd>\</kbd></div><div>Land / abort / take off<kbd>L</kbd></div><div>Fast-forward landing<kbd>T</kbd></div><div>Coast above 100 km<kbd>K</kbd></div><div>Hide instruments<kbd>H</kbd></div>
 <div>Weather · Rain, haboob, tornado, hail <kbd>B</kbd></div><div>Switch camera<kbd>V</kbd></div><div>Ride animal<kbd>E · Shift+R</kbd></div><div>Dismount<kbd>E</kbd></div>
-<div>Movement &amp; performance<kbd>F8</kbd></div><div>Menu · pause / resume<kbd>P</kbd></div></section>
+<div>Movement &amp; performance<kbd>F8</kbd></div><div>Menu · pause / resume<kbd>P</kbd></div><div>Settings<kbd>Esc</kbd></div></section>
 </details>
 <details><summary data-icon="pack">Tools &amp; companions</summary><p>Choose an item with 1–6, 9 or 0 and click to use it. Press Z to craft, equip armor or rest near a campfire. Face a trunk to chop. Hold L and click an animal to adopt it. Choose Ride in Companions or aim at a nearby animal and press Shift+R to ride. Use V to change views and E to dismount. Use R to call pets and K to manage your herd. Press F near a ranger for a quest.</p>
 <p>Press 4 to cycle the torch through Light, Ignite, Place and Sling. Find spawn eggs in Animals. Press 9 to select the laser and tap again to switch modes. Aim up to carve steps or down to dig a shaft. Aim at visible cave rock or fly above the surface for long shots. After Clear, Dig and Raise, keep cycling for the terrain brushes, Dev and underground Cavern. Hold click or RT to shape terrain. Use [ and ], D-pad down and up, or the − and + buttons to set a 3, 6 or 10 m radius. Press G to build, Q to change tools and Z to undo in build mode.</p></details>
-<details><summary data-icon="ship">Flying &amp; swimming</summary><p>Double tap Space for personal flight. Space rises, X dives and 0 lands. In a ship, press Q above 30 m to hold course and left-drag to look around. Press Q again to release. Tap the right arrow for landing speed. Use 8 to descend from orbit and 0 to hover. F4 follows the sunset.</p><p>At Pearl Lagoon, walk into the water. Hold X or Ctrl to dive and Space to surface.</p></details>
+<details><summary data-icon="ship">Flying &amp; swimming</summary><p>Double tap Space for personal flight. Space rises, C dives and 0 lands. In a ship, press Q above 30 m to hold course and left-drag to look around. Press Q again to release. Tap the right arrow for landing speed. Use 8 to descend from orbit and 0 to hover. F4 follows the sunset.</p><p>At Pearl Lagoon, walk into the water. Hold C to dive and Space to surface.</p></details>
 <details><summary data-icon="peaks">Giants</summary><p>F2 summons a giant. Try 7 for a ride, or 6 to climb its leg. Jump up to three times to climb. Strike the head with a sword and press E for the crown. In flight, 5 finds a giant and F fires the cannons.</p></details>
 </div></dialog>
 <dialog id="skyPanel">
@@ -2920,14 +2944,14 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./menu-art.js?v=271"></script>
 <script src="./junctions.js?v=87"></script>
 <script src="./hud-room.js?v=336"></script>
-<script src="./chart.js?v=336"></script>
+<script src="./chart.js?v=363"></script>
 <script src="./auto-graphics.js?v=231"></script>
 <script src="./boot.js?v=362"></script>
 <script src="./astronomy.min.js"></script>
 <script src="./sky-time.js?v=336"></script>
 <script src="./climate.js?v=309"></script>
 <script src="./layers.js?v=339"></script>
-<script src="./atmosphere.js?v=348"></script>
+<script src="./atmosphere.js?v=363"></script>
 <script src="./physics.js?v=338"></script>
 <script src="./ocean.js?v=171"></script>
 <script src="./content-registry.js?v=171"></script>
@@ -2941,15 +2965,15 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./twister.js?v=360"></script>
 <script src="./haboob.js?v=252"></script>
 <script src="./rain-chip.js?v=327"></script><script src="./chip-work.js?v=337"></script><script src="./rain-trial.js?v=337"></script><script src="./water-chip.js?v=337"></script><script src="./body-chip.js?v=357"></script>
-<script src="./blast.js?v=348"></script>
+<script src="./blast.js?v=363"></script>
 <script src="./puffs.js?v=319"></script>
-<script src="./far-effects.js?v=314"></script>
+<script src="./far-effects.js?v=363"></script>
 <script src="./motorcar.js?v=351"></script>
 <script src="./metro.js?v=351"></script>
 <script src="./texture-pack.js?v=334"></script>
 <script src="./rocks.js?v=340"></script>
-<script src="./tools.js?v=360"></script>
-<script src="./trees.js?v=358"></script>
+<script src="./tools.js?v=364"></script>
+<script src="./trees.js?v=363"></script>
 <script src="./plants.js?v=347"></script>
 <script src="./collapse.js?v=356"></script>
 <script src="./enhanced.js?v=360"></script><script src="./sward.js?v=344"></script>
@@ -2959,7 +2983,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./signals.js?v=334"></script><script src="./moment.js?v=362"></script>
 <script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=341"></script><script src="./field-audio.js?v=338"></script><script src="./blast-audio.js?v=348"></script><script src="./weather-audio.js?v=338"></script><script src="./wild-voices.js?v=335"></script><script src="./wild-calls.js?v=335"></script><script src="./audio/score.js?v=342"></script><script src="./music.js?v=342"></script>
 <script src="./instruments.js?v=334"></script>
-<script src="./flight.js?v=362"></script>
+<script src="./flight.js?v=363"></script>
 <script src="./scene-veil.js?v=285"></script>
 <script src="./divine.js?v=339"></script>
 <script src="./lives.js?v=355"></script>
@@ -2967,10 +2991,10 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./world-bestiary.js?v=351"></script>
 <script src="./tracking.js?v=244"></script>
 <script src="./lunar.js?v=271"></script>
-<script src="./expedition.js?v=351"></script>
-<script src="./forge.js?v=356"></script>
+<script src="./expedition.js?v=363"></script>
+<script src="./forge.js?v=363"></script>
 <script src="./ship.js?v=78"></script>
-<script src="./ship-interior.js?v=286"></script><script src="./cabin.js?v=286"></script><script src="./ship-trips.js?v=286"></script>
+<script src="./ship-interior.js?v=286"></script><script src="./cabin.js?v=363"></script><script src="./ship-trips.js?v=286"></script>
 <script src="./reserves.js?v=326"></script>
 <script src="./trials.js?v=336"></script>
 <script src="./herd.js?v=334"></script>
@@ -2978,7 +3002,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./habitat.js?v=157"></script>
 <script src="./kinds.js?v=351"></script><script src="./makings.js?v=354"></script><script src="./things.js?v=356"></script><script src="./aiming.js?v=333"></script>
 <script src="./mounts.js?v=333"></script>
-<script src="./companions.js?v=334"></script>
+<script src="./companions.js?v=363"></script>
 <script src="./session.js?v=319"></script><script src="./coop.js?v=319"></script>
 <script src="./crew-water.js?v=142"></script>
 <script src="./rafts.js?v=334"></script>
@@ -2990,15 +3014,15 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./crops.js?v=354"></script>
 <script src="./farmland.js?v=354"></script>
 <script src="./townland.js?v=351"></script>
-<script src="./crossroads.js?v=348"></script>
+<script src="./crossroads.js?v=363"></script>
  <script src="./commons.js?v=334"></script>
 <script src="./village-doors.js?v=351"></script>
-<script src="./camp.js?v=356"></script>
-<script src="./controller.js?v=351"></script>
+<script src="./camp.js?v=363"></script>
+<script src="./controller.js?v=363"></script>
 <script src="./admin.js?v=179"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=336"></script><script src="./traffic.js?v=351"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=333"></script><script src="./routines.js?v=351"></script><script src="./characters.js?v=350"></script><script src="./townsfolk.js?v=350"></script><script src="./tamarack.js?v=351"></script><script src="./marksman.js?v=277"></script><script src="./jobs.js?v=354"></script><script src="./holidays.js?v=354"></script><script src="./trail.js?v=359"></script><script src="./titan-moves.js?v=351"></script><script src="./giants.js?v=351"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=307"></script><script src="./phone-screen.js?v=319"></script><script src="./spawn.js?v=353"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=333"></script><script src="./workbench.js?v=321"></script><script src="./play.js?v=362"></script><script src="./flood.js?v=318"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=336"></script>
+<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=336"></script><script src="./traffic.js?v=351"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=333"></script><script src="./routines.js?v=351"></script><script src="./characters.js?v=350"></script><script src="./townsfolk.js?v=350"></script><script src="./tamarack.js?v=351"></script><script src="./marksman.js?v=277"></script><script src="./jobs.js?v=354"></script><script src="./holidays.js?v=354"></script><script src="./trail.js?v=363"></script><script src="./titan-moves.js?v=351"></script><script src="./giants.js?v=351"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=307"></script><script src="./phone-screen.js?v=319"></script><script src="./spawn.js?v=353"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=333"></script><script src="./workbench.js?v=321"></script><script src="./play.js?v=363"></script><script src="./flood.js?v=363"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=336"></script>
 <script src="./rest-shapes.js?v=353"></script><script src="./field-items.js?v=344"></script>
-<script src="./submarine.js?v=319"></script>
+<script src="./submarine.js?v=363"></script>
 <script src="./bodies.js?v=334"></script><script src="./pieces.js?v=334"></script><script src="./crumple.js?v=351"></script><script src="./buggy.js?v=351"></script><script src="./parkour.js?v=326"></script><script src="./journeys.js?v=351"></script>
 <script src="./sandbox.js?v=179"></script>
 <script src="./survey.js?v=279"></script>
@@ -3013,10 +3037,10 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./action-dial.js?v=220"></script>
 <script src="./garden.js?v=354"></script>
 <script src="./play-controls.js?v=176"></script>
-<script src="./shockwave.js?v=356"></script>
-<script src="./wildfire.js?v=356"></script>
-<script src="./world-events.js?v=362"></script>
-<script src="./god.js?v=336"></script>
+<script src="./shockwave.js?v=363"></script>
+<script src="./wildfire.js?v=363"></script>
+<script src="./world-events.js?v=363"></script>
+<script src="./god.js?v=363"></script>
 <script src="./quest-film.js?v=326"></script>
 <script src="./lessons.js?v=319"></script>
 <script src="./game-check.js?v=336"></script><script src="./game-list.js?v=336"></script><script src="./game-cast.js?v=333"></script><script src="./games.js?v=343"></script>
@@ -3030,7 +3054,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./plumbing-art.js?v=171"></script>
 <script src="./water-gauge.js?v=176"></script>
 <script src="./phone-water.js?v=185"></script>
-<script src="./phone.js?v=279"></script><script src="./pocket.js?v=248"></script>
+<script src="./phone.js?v=279"></script><script src="./pocket.js?v=363"></script>
 <script src="./game-update.js?v=282"></script>
 <script src="./button-labels.js?v=301"></script>
 <script src="./play-time.js?v=282"></script>

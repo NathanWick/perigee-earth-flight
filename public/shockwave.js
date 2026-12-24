@@ -65,9 +65,9 @@ globalThis.shockwave=(()=>{
   if(typeof alpine!=='undefined')listen(q)
  }
  // A new wave from a place in the air, `late` seconds after it began.
- function echo(kind,x,y,burst,r,late,rate,loud){
+ function echo(kind,x,y,burst,r,late,rate,loud,of=0){
   if(r<8||loud<.08)return
-  const w={x,y,r,burst,rate,age:late,before:0,kind,loud}
+  const w={x,y,r,burst,rate,age:late,before:0,kind,loud,of}
   if(echoes.length>=mostEchoes){
    const least=echoes.reduce((a,b)=>b.loud<a.loud?b:a)
    if(least.loud>=loud)return
@@ -95,7 +95,7 @@ globalThis.shockwave=(()=>{
     const late=speed*from.age-d
     if(late<0||speed*from.before>=d||at.age<=late/speed||at.age>glows(at.r))continue
     const force=Math.min(1,peak(from.r,d)/50)
-    echo('rebound',at.x,at.y,at.burst,.45*Math.min(from.r,at.r)*force,late/speed,rate,.6*force)
+    echo('rebound',at.x,at.y,at.burst,.45*Math.min(from.r,at.r)*force,late/speed,rate,.6*force,at.id)
    }
   }
  }
@@ -162,30 +162,47 @@ globalThis.shockwave=(()=>{
   }
   return false
  }
+ // Smoke has no weight of its own. The push that rocks a tree is over in a
+ // moment, but the air it set moving drifts on, longer after a larger blast.
+ const drifts=(r,d)=>push(r,d)*(1+Math.min(6,r/180))
+ // How much smoke one front tears away where it blows this hard, 0 to 1.
+ const shreds=wind=>1-Math.exp(-((wind/45)**1.3))
+ // The wave of a burst that went off here just now, or 0. Its own cloud was
+ // made by it and does not feel it.
+ function born(x,y){
+  for(let i=waves.length;i--;){const w=waves[i];if(w.age<=.5*w.rate&&Math.hypot(x-w.x,y-w.y)<w.r)return w.id}
+  return 0
+ }
  // How far air at a place has been carried by the waves that crossed it, in
- // metres. The wind drags whatever floats along. New smoke, dust and steam
- // then take its place, so after some seconds a standing plume is itself again.
+ // metres, and how much of the smoke in it is gone, 0 to 1. The wind drags
+ // whatever floats along. New smoke, dust and steam then take its place, so
+ // after some seconds a standing plume is itself again.
  function carried(x,y,h=0){
-  let e=0,n=0
+  let e=0,n=0,left=1
   for(const w of everything()){
    const d=range(w,x,y,h),t=w.age-d/speed
    if(!(t>0)||t>linger)continue
-   const last=push(w.r,d),far=.5*peak(w.r,d)*last*(1-Math.exp(-2*t/last))*Math.exp(-t/9)/Math.max(1,d)
-   e+=(x-w.x)*far;n+=(y-w.y)*far
+   const wind=peak(w.r,d),last=push(w.r,d),now=(1-Math.exp(-2*t/last))*Math.exp(-t/9),far=.5*wind*last*now/Math.max(1,d)
+   e+=(x-w.x)*far;n+=(y-w.y)*far;left*=1-shreds(wind)*now
   }
-  return [e,n]
+  return [e,n,1-left]
  }
- // Metres that a cloud moves with those waves in the next dt seconds, for
- // smoke that keeps its place in the sky.
- function sweep(x,y,h,dt){
-  let e=0,n=0
+ // The same for smoke that keeps its place in the sky: metres that it moved in
+ // the last dt seconds, and the part of it that was torn away in them. `own`
+ // is the wave of the burst that made this smoke. `late` looks that many
+ // seconds back, for steps finer than a frame.
+ function sweep(x,y,h,dt,own=0,late=0){
+  let e=0,n=0,left=1
+  if(globalThis.eventWatch?.held?.('strikes'))return [0,0,0]
   for(const w of everything()){
-   const d=range(w,x,y,h),t=w.age-d/speed,last=push(w.r,d)
-   if(!(t>0)||t>6*last)continue
-   const far=.6*peak(w.r,d)*Math.exp(-t/last)*dt/Math.max(1,d)
-   e+=(x-w.x)*far;n+=(y-w.y)*far
+   if(own&&(w.id===own||w.of===own))continue
+   const d=range(w,x,y,h),t=w.age-d/speed-late*w.rate,last=drifts(w.r,d)
+   if(!(t>0)||t-dt*w.rate>8*last)continue
+   // The tearing is done while the wind is hard, the drifting takes longer.
+   const wind=peak(w.r,d),from=Math.max(0,t-dt*w.rate),part=s=>Math.exp(-from/s)-Math.exp(-t/s),share=part(last),far=.6*wind*last*share/Math.max(1,d)
+   e+=(x-w.x)*far;n+=(y-w.y)*far;left*=(1-shreds(wind))**part(2*push(w.r,d))
   }
-  return [e,n]
+  return [e,n,1-left]
  }
  // The strongest waves around a camera that still bend something in sight.
  function bends(x,y,most=4){
@@ -197,5 +214,5 @@ globalThis.shockwave=(()=>{
   }
   return out.sort((a,b)=>b[0]-a[0]).slice(0,most).map(e=>e[1])
  }
- return {add,step,clear,crossed,carried,sweep,take,near,due,rings,bends,peak,push,reach,speed,linger,get active(){return waves.length>0},get waves(){return waves},get echoes(){return echoes}}
+ return {add,step,clear,crossed,carried,sweep,born,take,near,due,rings,bends,peak,push,reach,speed,linger,get active(){return waves.length>0},get waves(){return waves},get echoes(){return echoes}}
 })()

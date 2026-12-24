@@ -1667,6 +1667,22 @@ const forge=(()=>{
  // Horizontal stamps use the same snapped centre and edge as sculpt.h.
  // On rock, face the ring along the strike normal, including ceilings.
  function rockWidth(t){return taggedSize(t.value)||2}
+ // From high up the true outline shrinks to a dot. Mark the spot with a
+ // broken ring of fixed size, so it never passes for the size of the cut.
+ // The middle stays open, and it says whether it was needed.
+ function finder(q,r,color){
+  if(!q||r*q[2]>=15*dpr)return false
+  ctx.save();ctx.lineCap='round'
+  for(const [ink,width] of [['#082335d9',6.5],[color,3.2]]){
+   ctx.strokeStyle=ink;ctx.lineWidth=width*dpr
+   for(let i=0;i<4;i++){
+    const a=(i+.5)*TAU/4
+    ctx.beginPath();ctx.arc(q[0],q[1],22*dpr,a-.6,a+.6);ctx.stroke()
+   }
+  }
+  ctx.restore()
+  return true
+ }
  function footprint(p,t,color){
   const [x,y]=alpine.local(p),z=alpine.height(p)+p.h
   const rock=t.op===33||t.op===34||t.op===35
@@ -1708,6 +1724,8 @@ const forge=(()=>{
   ctx.strokeStyle='#082335b3';ctx.lineWidth=4.5*dpr;ctx.stroke()
   ctx.strokeStyle=color;ctx.lineWidth=2.4*dpr;ctx.stroke()
   ctx.restore()
+  const [a,b,h]=frame?frame.center:[t.x+offset,t.y+offset,t.height?t.height(t.x,t.y):m.terrainLevel(t.x,t.y)]
+  return finder(pointInView(p,a-x,b-y,h-z),r,color)
  }
  function drawScoop(p,t){
   footprint(p,t,t.op===43||t.cut?'#ffdc74':'#ffb566')
@@ -1727,7 +1745,7 @@ const forge=(()=>{
   const dig=mode==='Dig',level=mode==='Level',phase=s.time*1.8%1
   const col=t.picking?'#8bf9ff':t.error?'#ff927d':level?'#ffe391':dig?'#ffbe88':'#89f8dc'
   if(dig&&!t.error&&m.digVolume)drawScoop(p,t)
-  if(t.wide&&!dig)footprint(p,t,col)
+  const found=t.wide&&!dig&&footprint(p,t,col)
   if(!dig&&!t.wide&&!t.error&&t.op!==39)brushPulse(p,t,mode,phase,col)
   ctx.save();ctx.translate(W/2,H/2);ctx.scale(dpr,dpr)
   ctx.shadowBlur=4;ctx.shadowColor='#061622';ctx.lineWidth=2;ctx.strokeStyle=ctx.fillStyle=col
@@ -1745,7 +1763,7 @@ const forge=(()=>{
   ctx.lineWidth=3.4;ctx.strokeStyle=col;ctx.stroke()
   ctx.globalAlpha=1;ctx.font='bold 12px Inter';ctx.textAlign='center'
   const label=mode==='Cavern'?t.error||'Carve ahead · 70 m across':t.error?t.error:level?'Level · '+((t.cm??t.value)/100).toFixed(2)+' m':t.roof?'Dig ceiling':t.op===34?t.steps?'Dig step':'Dig passage':mode+' · '+(t.wide?'1.2 m':fieldcraft.goods.spade?'50 cm':'35 cm')
-  ctx.fillText(label,0,31);ctx.restore()
+  ctx.fillText(label,0,found?41:31);ctx.restore()
  }
  function draw(p){
   if(s.body!==(globalThis.groundId||0)||s.trip){flash=null;dust=[];return}
@@ -1782,5 +1800,5 @@ const forge=(()=>{
    }
   }
  }
- return {get shared(){return !!shared},raze,smash,headroom,get activityRevision(){return activityRevision},get cursor(){return cursor},resetExperiment,history,redate,grade,mapGrade,godEdit,godRiver,shovelRay,rockProbe,sightReach,trench,beamTrace,beamGround,rockWidth,beamStroke,mineTarget,mineGuide,mineFace,strokeId,eraseMany,levelSite,levelStroke,till,soilTiles,aerial,airPoint,sizes,sizeOf,resize,strokeSize,sizeSteps,soar,workShovel,scoop:(fill,crafted)=>workShovel(fill?'Fill':'Dig',crafted),campEdit,attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,refuse,receive,draw,move,settle,offset,cavity,active:activeTerrain,queued:()=>more||pending.length,brushSpot}
+ return {get shared(){return !!shared},raze,smash,headroom,get activityRevision(){return activityRevision},get cursor(){return cursor},resetExperiment,history,redate,grade,mapGrade,godEdit,godRiver,shovelRay,rockProbe,sightReach,trench,beamTrace,beamGround,finder,rockWidth,beamStroke,mineTarget,mineGuide,mineFace,strokeId,eraseMany,levelSite,levelStroke,till,soilTiles,aerial,airPoint,sizes,sizeOf,resize,strokeSize,sizeSteps,soar,workShovel,scoop:(fill,crafted)=>workShovel(fill?'Fill':'Dig',crafted),campEdit,attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,refuse,receive,draw,move,settle,offset,cavity,active:activeTerrain,queued:()=>more||pending.length,brushSpot}
 })()
