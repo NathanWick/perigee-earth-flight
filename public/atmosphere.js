@@ -835,7 +835,7 @@ globalThis.atmosphere=(()=>{
    if(wet&&(p.noClouds||p.fairClouds||p.weather[0]<-.95&&!god||typeof skyRules!=='undefined'&&skyRules.calm))continue
    const {x,y,z,r,age}=position(c,t),life=age/c.life
    const delayed=c.loft?0:c.kind==='fallout'?(god?0:34):wet?0:3
-   const behind=wet?0:globalThis.worldEvents?.shrouds?.(c.x0,c.y0)||0
+   const behind=wet?0:globalThis.worldEvents?.shrouds?.(c.x0,c.y0,c.kind==='fallout'||c.source==='meteor')||0
    const density=c.liftedKg?Math.sqrt(c.dust/(c.dust+c.liftedKg)):1
    const opacity=smooth(delayed,delayed+(c.loft?1.6:god&&!wet?3:wet?18:22),age)*(wet||c.loft?smooth(1,wet?.62:.32,life):smooth(1.12,.15,life))*(god?.85:1)*
     (wet?.42*Math.sqrt(sat(c.water/c.mass)):Math.min(.78,c.dust/((c.loft?4:12)*c.power))*density)*smooth(1.55,.5,life)*(1-.92*behind)*

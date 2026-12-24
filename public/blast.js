@@ -12,7 +12,14 @@
 globalThis.blastModel=(()=>{
  const sat=v=>Math.min(1,Math.max(0,v)),ramp=(a,b,v)=>{const t=sat((v-a)/(b-a));return t*t*(3-2*t)}
  const kilotons=[0,15,100,1000,10000,50000]
- const life=q=>q.sea?560:q.kind===2?95:60
+ // A cloud stands thick for three and a half minutes, then thins to nothing.
+ const thick=210,gone=300
+ // A cloud that has to make room for newer ones thins out from `leave` on.
+ const clears=6,life=q=>q.sea?560:Math.min(gone,(q.leave??gone)+clears)
+ // The bright start lasts half as long again as the measurements say: light
+ // and heat run on a slower clock until the fireball has had its time, and
+ // stay that much late.
+ const late=(t,span)=>t<1.5*span?t/1.5:t-.5*span
  // Everything the picture needs about one blast at its present age. Rise
  // speeds, fireball sizes and pulse times follow Glasstone and Dolan, "The
  // Effects of Nuclear Weapons", scaled by the crater the game digs.
@@ -22,25 +29,26 @@ globalThis.blastModel=(()=>{
   const size=nuclear?r:r*1.5,pace=Math.sqrt(size/1100)
   // The second, long pulse of light peaks later for a larger yield.
   const peak=nuclear?Math.min(1.6,.0417*kilotons[q.power]**.44):.16+.1*pace
+  const glow=late(t,4*peak+2*pace)
   const climb=(nuclear?155:120)*(size/1100)**.7
   const rise=climb*85*(1-Math.exp(-t/85))*(1-Math.exp(-(t+.02)/(2.2*pace+.5)))
   const ball=size*(nuclear?.78:.72)*(1-Math.exp(-1.9*(t/(1.1*pace+.12))**.5))
   // Clouds that met have moved each other (mingle).
   const lift=q.sway?.z||0
-  const burst=q.burst||0,cap=ball+.25*(rise+.5*lift),turn=ramp(1.5*pace,9*pace+2,t)
+  const burst=q.burst||0,cap=ball+.25*(rise+.5*lift),turn=ramp(1.5*pace,9*pace+2,glow)
   const cool=nuclear?15*pace+3:9*pace+.9
-  const heat=Math.exp(-t/cool),pulse=nuclear?Math.exp(-t/.022)*1.2+.5*Math.exp(-t/peak)+2*(t/peak)**2/(1+(t/peak)**3.1):1.7*Math.exp(-t/(.35+pace))
-  const end=life(q),fade=1-ramp(end*.62,end,t)
+  const heat=Math.exp(-glow/cool),pulse=nuclear?Math.exp(-glow/.022)*1.2+.5*Math.exp(-glow/peak)+2*(glow/peak)**2/(1+(glow/peak)**3.1):1.7*Math.exp(-glow/(.35+pace))
+  const fade=(1-ramp(thick,gone,t))*(1-ramp(0,clears,t-(q.leave??gone)))
   const speed=1.75*Math.sqrt(r*9.81)
   // Seconds until the front of an air burst reaches the ground.
   const reach=burst/343
-  return {nuclear,t,r,size,pace,peak,burst,rise:burst+rise+lift,ball,
+  return {nuclear,t,glow,r,size,pace,peak,burst,rise:burst+rise+lift,ball,
    // How far the dust under it has been drawn up toward the cloud.
    dustTop:burst?(burst+rise)*ramp(reach+.2,reach+5*pace+2,t):1e9,
    cap,turn,heat,pulse,fade,
    skirt:size*(.75+2.1*(1-Math.exp(-t/(13*pace+4))))*(1-Math.exp(-t/(.9*pace+.1)))*(burst?ramp(.7*reach,reach+1.5,t):1),
    // Thrown up at first, then the dust settles and thins.
-   skirtHeight:size*(.05+.17*(1-Math.exp(-t/(4*pace+.5))))*(1-.5*ramp(9*pace+4,48*pace+16,t)),
+   skirtHeight:size*(.05+.17*(1-Math.exp(-t/(4*pace+.5))))*(1-.5*ramp(9*pace+4,48*pace+16,t))*(1-.6*ramp(70,180,t)),
    // Rock thrown from an impact flies as one spreading, falling curtain.
    curtain:nuclear?0:ramp(0,.12,t)*(1-ramp(1.45*speed/9.81,2.1*speed/9.81,t)),
    throwOut:speed*.68*t,throwUp:Math.max(0,speed*.8*t-4.905*t*t)+.18*r*(1-Math.exp(-t*3)),
@@ -186,21 +194,27 @@ globalThis.blastModel=(()=>{
  // and moves the cap least. `sway.low` and `sway.mid` are metres at the foot
  // and halfway up, beside x and y at the cap. `sway.torn` is how much smoke is
  // gone at those three heights and `sway.way` where the wind blew. A cloud
- // that still boils stands up to it and closes its wounds, an old one stays in
- // rags.
+ // that still boils closes its wounds, an old one stays in rags.
  const still=()=>({x:0,y:0,z:0,vx:0,vy:0,vz:0,low:[0,0],mid:[0,0],torn:[0,0,0],way:[0,0]})
- const firm=.12
+ const firm=.12,shove=.9
+ // How much a cloud gives way to a wave, by how old it was when the other one
+ // went off. Two that go off together are one updraft and hold together
+ // against each other's wind, or they would never join.
+ const yields=(q,b,w)=>firm+(1-firm)*ramp(3*b.pace,20*b.pace,q.time-w.age)
  function buffet(q,b,time,dt,late,push){
   const sway=q.sway??=still(),top=b.sea?b.crownAt:b.rise
   if(!sway.low)Object.assign(sway,{...still(),...sway})
-  const calm=b.sea?1:ramp(10*b.pace,26*b.pace+6,b.t),yields=firm+(1-firm)*calm
+  const calm=b.sea?1:ramp(10*b.pace,26*b.pace+6,b.t),heed=b.sea?null:w=>yields(q,b,w)
   // Fresh smoke pours into the holes for as long as it boils.
   if(calm<1)sway.torn=sway.torn.map(v=>v*Math.exp(-dt*(1-calm)/(6*b.pace)))
   const at=(e,n,h,i)=>{
-   let [u,v,torn=0]=push(q.x+e,q.y+n,h,dt,q.wave,late)
-   // Its own updraft holds a young stem and cap together against the wind.
-   if(i){u*=yields;v*=yields}
-   if(torn>0)sway.torn[i]=1-(1-sway.torn[i])*(1-torn)**yields
+   let [u,v,torn=0]=push(q.x+e,q.y+n,h,dt,q.wave,late,heed)
+   if(torn>0){
+    const was=sway.torn[i],now=sway.torn[i]=1-(1-was)*(1-torn),far=Math.hypot(u,v)
+    // The front itself hits smoke like a wall. What it tears it also throws,
+    // within seconds, long before the wind behind it has blown out.
+    if(!b.sea&&far>0){const hit=shove*b.cap*(now-was)/far;u+=u*hit;v+=v*hit}
+   }
    sway.way[0]+=u;sway.way[1]+=v
    return [u,v]
   }
@@ -221,10 +235,50 @@ globalThis.blastModel=(()=>{
   if(!s?.low)return [0,0,0,0]
   return [...s.low,...[0,1].map(i=>2*(s.mid[i]-.25*s.low[i]-.25*[s.x,s.y][i]))]
  }
+ // The front of another blast as it passes through a cloud. Seen from the foot
+ // of the cloud: where it went off, how far it has come, how deep it shoves the
+ // smoke and over what length that builds up. Along the ground a front stands
+ // upright, so it blows aside far more than up. The side that is hit first caves
+ // in at the moment the ring arrives, the middle deepest, where a jet of air
+ // follows, and the far side bulges last. `shoved` moves one point of smoke;
+ // the march shader does the same backwards.
+ // The rim of the ring is seen a little ahead of the part of it that is in
+ // the cloud, hence 1.08.
+ const blows=2,keeps=.45
+ function struck(q,b,list){
+  if(b.sea||!list?.length)return []
+  const [u,v]=[(q.sway?.x||0),(q.sway?.y||0)],out=[]
+  for(const w of list){
+   if(w.id===q.wave||w.of===q.wave&&q.wave)continue
+   const x=w.x-q.x,y=w.y-q.y,z=w.burst||0,front=1.08*shockwave.speed*w.age,near=Math.hypot(x-u,y-v,.7*b.rise-z)
+   if(front<near-3*b.cap-b.rise)continue
+   const deep=1.25*b.cap*Math.sqrt(shockwave.shreds(shockwave.peak(w.r,near)))*yields(q,b,w)
+   if(deep>.02*b.cap)out.push({x,y,z,front,deep,long:.5*b.cap})
+  }
+  return out.sort((a,b)=>b.deep-a.deep).slice(0,blows)
+ }
+ const dent=(h,gone)=>{
+  if(gone<=0)return 0
+  const x=gone/h.long
+  return h.deep*(keeps*(1-Math.exp(-2*x))*Math.exp(-gone/7000)+(1-keeps)*x*Math.exp(1-x))
+ }
+ function shoved(list,b,x,y,z){
+  let e=0,n=0,u=0
+  for(const h of list){
+   const dx=x-h.x,dy=y-h.y,dz=z-h.z,d=Math.max(1,Math.hypot(dx,dy,dz)),far=dent(h,h.front-d)*jet(h,b,x,y)/Math.max(Math.hypot(dx,dy,.35*dz),.2*d)
+   e+=dx*far;n+=dy*far;u+=.35*dz*far
+  }
+  return [x+e,y+n,z+u]
+ }
+ // Deepest on the line from the burst through the middle of the cloud.
+ function jet(h,b,x,y){
+  const l=Math.max(1,Math.hypot(h.x,h.y)),off=(x*h.y-y*h.x)/l/b.cap
+  return .65+.55*Math.exp(-3*off*off)
+ }
  // Which way the wind drew it out and by how much, for the cap.
  function drawn(q){
   const s=q.sway,far=s?.way?Math.hypot(...s.way):0
-  return far>1?[s.way[0]/far,s.way[1]/far,.4*s.torn[2]]:[0,0,0]
+  return far>1?[s.way[0]/far,s.way[1]/far,.55*Math.sqrt(s.torn[2])]:[0,0,0]
  }
  function mingle(list,dt,push,moved){
   const live=list.filter(q=>!q.sea&&q.time>=0&&q.time<life(q))
@@ -265,7 +319,7 @@ globalThis.blastModel=(()=>{
    }
   }
  }
- return {shape,life,ramp,sat,survey,flow,lie,height,cells,mingle,buffet,bow,drawn,nearby}
+ return {shape,life,thick,ramp,sat,survey,flow,lie,height,cells,mingle,buffet,bow,drawn,struck,shoved,blows,keeps,nearby}
 })()
 // `bare` is for the globe, which has no depth to share. It draws the cloud
 // alone and works out from the curve of the ground what hides it.
@@ -316,7 +370,26 @@ globalThis.blastPass=(gl,small,bare=false)=>{
   // which way it blew and how far it has drawn out the cap.
   uniform vec4 bow;uniform vec3 torn,gale;
   vec2 axis(float k){float j=min(k,1.),i=1.-j;return lean*k*k+bow.xy*i*i+bow.zw*2.*i*j;}
-  vec2 drawnOut(vec2 q,vec3 g){return q-g.xy*dot(q,g.xy)*g.z;}
+  // Drawn out before the wind, flattened on the side it came from.
+  vec2 drawnOut(vec2 q,vec3 g){float a=dot(q,g.xy);return q-g.xy*a*(a>0.?g.z:-1.4*g.z);}
+  // Fronts of other blasts inside it (blastModel.struck): where they went off
+  // and how far they have come, then how deep and over what length they shove.
+  uniform int blows;
+  uniform vec4 blow[${blastModel.blows}];uniform vec2 heft[${blastModel.blows}];
+  // Where the smoke at p was before they came. ridge: how hard it is pressed
+  // together there by a front that is just passing.
+  vec3 unshoved(vec3 p,out float ridge){
+   vec3 from=p;ridge=0.;
+   for(int i=0;i<blows;i++){
+    vec3 v=p-blow[i].xyz;float d=max(length(v),1.),s=blow[i].w-d;
+    if(s<=0.)continue;
+    float x=s/heft[i].y,off=(p.x*blow[i].y-p.y*blow[i].x)/max(length(blow[i].xy),1.)/body.y;
+    float far=heft[i].x*(.65+.55*exp(-3.*off*off))*(${blastModel.keeps}*(1.-exp(-2.*x))*exp(-s/7000.)+(1.-${blastModel.keeps})*x*exp(1.-x));
+    v.z*=.35;from-=v/max(length(v),.2*d)*far;
+    ridge+=min(1.,heft[i].x/heft[i].y)*exp(-3.*x);
+   }
+   return from;
+  }
   // Clouds close to this one: middle and radius of the cap, then how far it has
   // rolled into a ring, its age and the light it throws.
   uniform int mates;
@@ -351,7 +424,8 @@ globalThis.blastPass=(gl,small,bare=false)=>{
    int slot=0;
    vec3 sum=vec3(0.);
    for(float i=0.;i<steps&&t<range.y&&left>.012;i++){
-    vec3 p=eye+ray*t;
+    vec3 p=eye+ray*t;float ridge=0.;
+    if(blows>0)p=unshoved(p,ridge);
     float k=clamp(p.z/max(H,1.),0.,1.3);
     vec2 q=p.xy-axis(k),qc=drawnOut(q,gale);
     float rho=length(q),rc=length(qc);
@@ -376,7 +450,7 @@ globalThis.blastPass=(gl,small,bare=false)=>{
     vec4 g=below(p);
     float h=p.z-g.x,deep=foot.y*g.z*(1.+.6*g.w);
     // A stem that narrows in the middle and opens at both ends.
-    float waist=S*(.17+.11*fire.z)+.30*S*exp(-max(h,-.2*S)/(.22*S))+.36*tube*smoothstep(.45,1.02,k);
+    float waist=S*(.17+.2*fire.z)+.30*S*exp(-max(h,-.2*S)/(.22*S))+.36*tube*smoothstep(.45,1.02,k);
     // Torn smoke spreads out before it thins.
     float loose=k<.5?mix(torn.x,torn.y,2.*k):mix(torn.y,torn.z,min(2.*k-1.,1.));
     waist*=1.+1.3*loose*(1.-smoothstep(.75,1.05,k));
@@ -395,6 +469,8 @@ globalThis.blastPass=(gl,small,bare=false)=>{
      near=min(near,veil);
     }
     float grain=max(.035*R,.028*S)+min(.006*t,.06*R);
+    // Shoved smoke has steeper sides than the plain shape.
+    if(blows>0)near*=near>0.?.35:1.;
     // Leap to the torn surface, then keep an even pace so that its folds show
     // no trace of where each ray happened to start.
     float rim=.34*max(tube*step(cap,min(stem,skirt)+.1*tube),.6*deep);
@@ -405,6 +481,7 @@ globalThis.blastPass=(gl,small,bare=false)=>{
     if(last)stride=max(border-t,.05);
     float at=t+stride*jitter;
     p=eye+ray*at;
+    if(blows>0)p=unshoved(p,ridge);
     if(near<rim+grain){
      k=clamp(p.z/max(H,1.),0.,1.3);q=p.xy-axis(k);rho=length(q);h=p.z-g.x;
      qc=drawnOut(q,gale);rc=length(qc);
@@ -425,7 +502,7 @@ globalThis.blastPass=(gl,small,bare=false)=>{
      vec3 a=isCap>.5?u*.5:low?s:v;
      // Smoke that the wind has torn hangs in streaks along it.
      float rip=low?torn.x:isCap>.5?torn.z:loose;
-     a.xy-=gale.xy*dot(a.xy,gale.xy)*.6*rip;
+     a.xy-=gale.xy*dot(a.xy,gale.xy)*.3*rip;
      float warp=soft(a*.7+.37);
      float big=billow(a+.10*warp),fine=billow(a*2.7+.3*big),tiny=1.;
      #ifndef LITE
@@ -459,6 +536,7 @@ globalThis.blastPass=(gl,small,bare=false)=>{
      sigma*=rooted*fire.w;
      if(isCap>.5)sigma*=share;
      sigma*=1.-(isCap>.5?.72:.8)*rip;
+     sigma*=1.+1.5*ridge;
      // Leave a little sight to whoever stands inside.
      sigma*=.10+.90*smoothstep(3.,90.,at);
      if(sigma*stride>.0004){
@@ -480,7 +558,7 @@ globalThis.blastPass=(gl,small,bare=false)=>{
       vec3 tint=isCap>.5?mix(smoke,soil,.45*curtain.w/max(curtain.w,S)*step(.5,curtain.w)):mix(soil,vec3(.86,.90,.93),max(air.y,g.w*smoothstep(1.2*foot.y,.2*foot.y,h-deep))*.85);
       if(rays>.02)tint=mix(tint,dust*.52,min(1.,rays*1.5));
       vec3 dark=tint*mix(vec3(.62,.62,.66),vec3(.24,.225,.25),day),bright=min(tint*vec3(1.22,1.18,1.10),vec3(1.));
-      vec3 col=mix(dark,bright,lit)*ambient;
+      vec3 col=mix(dark,bright,min(1.,lit+.3*ridge))*ambient*(1.+.12*ridge);
       // Light of the fireball on everything around it.
       vec3 toFire=vec3(lean,H)-p;
       float gap=length(toFire)/R;
@@ -1043,8 +1121,10 @@ globalThis.blastPass=(gl,small,bare=false)=>{
    b.land=blastModel.lie(b.q,b)
    b.low=-.3*b.size+(b.land?.lowest||0)
    b.bow=blastModel.bow(b.q);b.gale=blastModel.drawn(b.q)
+   b.blows=blastModel.struck(b.q,b,globalThis.shockwave?.waves)
+   const bulge=b.blows.reduce((n,h)=>n+1.2*h.deep,0)
    const aside=Math.max(Math.hypot(...lean),Math.hypot(b.bow[0],b.bow[1]),Math.hypot(b.bow[2],b.bow[3]))
-   const wide=Math.max(b.cap*1.12/(1-b.gale[2])+aside,(b.land?.far||b.skirt)*1.12,b.curtain?b.r+b.throwOut*1.25:0)
+   const wide=Math.max(b.cap*1.12/(1-b.gale[2])+aside+bulge,(b.land?.far||b.skirt)*1.12,b.curtain?b.r+b.throwOut*1.25:0)
    // From God mode the cloud lets a little of the ground through, and thins
    // to a haze around a camera it has swallowed.
    let clear=view.show??1
@@ -1092,6 +1172,10 @@ globalThis.blastPass=(gl,small,bare=false)=>{
     gl.uniform3f(at.flow,2.6*Math.log1p(b.t/(3.2*b.pace+1.2)),.42*Math.log1p(b.t/3)+.006*b.t,seed-Math.floor(seed))
     gl.uniform2f(at.air,view.air,b.q.wet?1:0);gl.uniform1f(at.dustTop,b.dustTop)
     gl.uniform4fv(at.bow,b.bow);gl.uniform3fv(at.torn,b.q.sway?.torn||[0,0,0]);gl.uniform3fv(at.gale,b.gale)
+    gl.uniform1i(at.blows,b.blows.length)
+    if(b.blows.length){
+     gl.uniform4fv(at['blow[0]'],b.blows.flatMap(h=>[h.x*(view.east||1),h.y,h.z,h.front]));gl.uniform2fv(at['heft[0]'],b.blows.flatMap(h=>[h.deep,h.long]))
+    }
     // Only its neighbours need the longer way through the shader.
     const near=(b.q.mates||[]).filter(q=>q.time>=0&&!q.gone).map(q=>({q,...shape(q)})).filter(o=>o.fade>0)
     gl.uniform1i(at.mates,near.length)

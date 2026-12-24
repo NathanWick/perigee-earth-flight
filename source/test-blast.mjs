@@ -28,6 +28,13 @@ for(const kind of [1,2])for(let power=1;power<=5;power++){
  assert(light(.001)>light(.08)&&light(peak)>light(.08)&&light(peak)>light(4*peak))
  assert(Math.abs(at(2,3,60).rise-6700)<900,'a megaton cloud climbs about 6.7 km in its first minute')
 }
+for(const kind of [1,2]){
+ // The bright start lasts half as long again, then everything runs on as
+ // before. The smoke stays thick for more than three minutes.
+ const pace=at(kind,3,1).pace,b=at(kind,3,3*pace)
+ assert(Math.abs(b.glow-2*pace)<1e-6&&at(kind,3,60).glow<60&&at(kind,3,60).glow>45,'light held longer: '+b.glow)
+ assert(at(kind,3,200).fade===1&&at(kind,3,250).fade<.9&&blastModel.life({kind})===300)
+}
 console.log('Fireball, double pulse, climb and fade passed')
 {
  // Dust lies on the land. Over a mountain none of it hangs at the height of
@@ -78,8 +85,9 @@ console.log('Fireball, double pulse, climb and fade passed')
  const far=run([cloud(0),cloud(40000)],30);assert(!far[0].mates.length&&Math.hypot(far[0].sway?.x||0,far[0].sway?.z||0)<1e-9)
  const mixed=run([cloud(0),{kind:1,power:5,r:220,x:1800,y:300,z:40,time:0}],40);assert(mixed[1].sway.x<mixed[0].sway.x*-1,'the small one gives way more')
  const many=run(Array.from({length:12},(_,i)=>cloud(700*i,{y:300*(i%4),time:-i*.7})),50,.25);assert(many.every(q=>q.mates.length<=3&&Object.values(q.sway).flat().every(Number.isFinite)))
- const blown=time=>run([cloud(0,{time})],10,1/30,(x,y,h,dt)=>[5*dt,0])[0].sway
- assert(Math.abs(blown(40).x-50)<1,'a front shoves a single cloud');assert(blown(0).x>2&&blown(0).x<15&&Math.abs(blown(0).low[0]-50)<1,'one that still boils stands up to it: '+blown(0).x)
+ // The other blast went off when this cloud was `time` seconds old.
+ const blown=time=>{const q=cloud(0,{time});return run([q],10,1/30,(x,y,h,dt,own,late,heed)=>[5*dt*heed({age:q.time-time}),0])[0].sway}
+ assert(Math.abs(blown(40).x-50)<1,'a front shoves a single cloud');assert(blown(0).x>2&&blown(0).x<15,'one that still boils stands up to it: '+blown(0).x)
  // Another blast beside an older cloud: the wind cuts the stem and drives the
  // dust, moves the cap least, and leaves less smoke the closer it is.
  const gust=(x,age=30,dt=1/30)=>{
@@ -97,6 +105,21 @@ console.log('Fireball, double pulse, climb and fade passed')
  const rough=gust(-3000,30,1/6).sway;assert(Math.abs(rough.low[0]-s.low[0])<.03*s.low[0]&&Math.abs(rough.torn[0]-s.torn[0])<.03,'the same at any frame rate')
  const half=blastModel.cells&&hit.land.rim.length/2;assert(hit.land.rim[0]>hit.land.rim[half]+200,'its dust runs before the wind: '+[hit.land.rim[0],hit.land.rim[half]])
  assert.deepEqual(blastModel.bow(cloud(0)),[0,0,0,0]);assert.deepEqual(blastModel.drawn(cloud(0)),[0,0,0])
+ {
+  // The ring itself bashes a cloud in, when it gets there and on that side
+  // first. The far side moves last, and nothing moves ahead of the ring.
+  const q=cloud(0,{time:60,wave:7}),b=blastModel.shape(q),far=3500,w={x:-far,y:0,r:1100,burst:b.rise,id:8,age:0}
+  const blow=(age,x,y=0)=>{const p=[x,y,b.rise],o=blastModel.shoved(blastModel.struck({...q,time:60+age},b,[{...w,age}]),b,...p);return o[0]-x}
+  const side=.8*b.cap,meets=x=>(far+x)/shockwave.speed/1.08
+  assert(!blow(meets(-side)-.2,-side)&&!blow(meets(side)-.2,side),'still until the ring is there')
+  assert(blow(meets(-side)+1.5,-side)>.3*b.cap&&!blow(meets(-side)+1.5,side),'the near side caves in first')
+  assert(blow(meets(side)+1.5,side)>.15*b.cap,'then the far side bulges')
+  assert(blow(meets(0)+1.5,0)>blow(meets(0)+1.5,0,.9*b.cap),'deepest in the middle')
+  assert(blow(meets(0)+20,0)<blow(meets(0)+1.5,0),'and it springs part of the way back')
+  assert(!blastModel.struck(q,b,[{...w,age:9,id:7}]).length&&!blastModel.struck(q,b,[{...w,age:9,of:7}]).length,'its own ring leaves it alone')
+  const heavy=blastModel.struck(q,b,Array.from({length:9},(_,i)=>({...w,age:9,id:20+i,x:-far-300*i})));assert(heavy.length===blastModel.blows&&heavy[0].deep>heavy[1].deep,'only the hardest count')
+  assert.deepEqual(blastModel.struck(q,b,undefined),[])
+ }
  // Their dust stops where it meets and piles up there.
  const flat={terrainLevel:()=>0,waterDepth:()=>0},pair=[cloud(0),cloud(3000)],one=cloud(0)
  for(const q of [...pair,one])blastModel.survey(q,flat);run(pair,30);one.time=30
