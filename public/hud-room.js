@@ -70,11 +70,11 @@ globalThis.hudRoom=(()=>{
  const firm=['#drawer','#seedKit','#tableActions','#waterAdvance','#godHeading','#godBar','#godScale','#godSites','#eventAtlas','#fpsCounter','#speedometer'].join()
  // Tools, maps and buttons that are always in the same place.
  const usual=['#pause','#hud header button','#miniMap','#belt','#controlDock','#controlDock > *','#toolRack > *','#walkControls > *','#touch > *',
-  '#useItem','#pilot > *','#bondButton','#travelButton','#condition','#hud > .meter','#course','#optics > *','#cannon'].join()
+  '#useItem','#handTool','#pilot > *','#bondButton','#travelButton','#condition','#hud > .meter','#course','#optics > *','#cannon'].join()
  // Most urgent first.
  const movers=['liveControls','landingSpeed','fieldPhone','fieldStatus','incoming','hunt','eventLive','godMessage','station','lapHud','fieldCompass','questArrow',
   'gameCard','marketTask','tripCard','levelCard','toolBadge','lessonCard','fieldCard','hoseAction','diveSwitches','tailAction','palmAction','vitals','basinMeter','titanName','timePace',
-  'updateNotice','whaleCall','lensValue','eventStrip','pacing']
+  'updateNotice','whaleCall','lensValue','eventStrip','pacing','note']
  const asked=new Set(['liveControls','landingSpeed','fieldPhone'])
  if(typeof document==='undefined'||!document.body?.getBoundingClientRect||typeof MutationObserver==='undefined')return {arrange(){},free:(w,h,x,y)=>[x,y],movers}
  const shifts=new Map(),touched=new Set(),find=id=>document.getElementById(id)
@@ -115,7 +115,8 @@ globalThis.hudRoom=(()=>{
   for(const id of movers){
    const e=find(id)
    // The diagnostics tool carries the frame rate inside its own case.
-   if(!e||e.hidden||id==='pacing'&&e.closest('#fieldPhone'))continue
+   // The small notice only floats on the simple phone screen.
+   if(!e||e.hidden||id==='pacing'&&e.closest('#fieldPhone')||id==='note'&&e.parentElement.id!=='hud')continue
    const last=shifts.get(e),rect=box(e,last)
    if(rect)list.push({e,rect,last,asked:asked.has(id),reach:id==='fieldStatus'?160:Infinity})
   }

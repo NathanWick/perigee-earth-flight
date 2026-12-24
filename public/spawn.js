@@ -64,13 +64,19 @@ const spawnLife=(()=>{
   if(aquatic(t))return reject('Face deep water · Try U → Pearl Lagoon')
   return reject('No open space ahead · Face a wider clearing')
  }
+ // Animals a friend is riding, or was a moment ago.
+ const ridden=new Set()
  liveWorld.on(5,(a,event)=>{
   if(!a){pending=null;animals.clear();return}
   const [,type,x,y,z,heading,id]=a
   if(type===-1){animals.delete(id);return}
-  if(event.age>lifetime||animals.has(id)||globalThis.worldContent?.speciesEnabled?.(type)===false)return
+  // A rider got off: the animal goes on from where it was left.
+  const returned=animals.has(id)&&!event.mine||ridden.has(id)
+  if(event.mine&&animals.has(id))return
+  if(returned)animals.delete(id)
+  if(event.age>lifetime||globalThis.worldContent?.speciesEnabled?.(type)===false)return
   if(animals.size>=limit)animals.delete(animals.keys().next().value)
-  const r={id,type,scale:globalThis.wildTraits?.size(id,type)??scale(type),name:species[type],visitor:true,resident:true,color:0,born:event.time,x,y,z,a:heading,
+  const r={id,type,scale:globalThis.wildTraits?.size(id,type)??scale(type),name:species[type],visitor:true,resident:true,color:0,born:event.time,returned,x,y,z,a:heading,
    cx:x,cy:y,cz:z,start:heading,motion:0,phase:0}
   planWalk(r,event.time+3)
   animals.set(id,r)
@@ -143,6 +149,8 @@ const spawnLife=(()=>{
  }
  function populate(x,y,push,range=86,survey=false){
   if(pending&&!survey)hatchStep()
+  const mounted=new Set()
+  if(typeof peers!=='undefined'&&room)for(const {a} of peers.values())if(a[24]?.[0]===3&&a[24][5]){mounted.add(a[24][5]);ridden.add(a[24][5])}
   if(!animals.size)return
   const now=liveWorld.now()
   for(const [id,r] of animals){
@@ -155,7 +163,7 @@ const spawnLife=(()=>{
     continue
    }
    if(Math.hypot(r.x-x,r.y-y)>range)continue
-   if(r.down)continue
+   if(r.down||mounted.has(id))continue
    const wing=r.type===10||r.type===11||r.type>=21&&r.type<=23||r.type>=79&&r.type<=86||r.type>=126&&r.type<=131
    if(!survey&&wing&&!r.fright&&s.walk&&s.jump<1.5&&s.v>1&&age>1&&Math.hypot(r.x-x,r.y-y)<4.6&&Math.abs((s.feet??r.z)-r.z)<2.7){
     const dir=Math.atan2(r.y-y,r.x-x)
@@ -241,6 +249,7 @@ const spawnLife=(()=>{
   animals.set(r.id,{...r,resident:true,returned:true,born:liveWorld.now(),
    cx:r.x,cy:r.y,cz:r.z,start:r.a,walkAt:liveWorld.now()+3,range:Math.min(2.3,.75+r.scale),
    motion:0,phase:r.phase||0,fright:null})
+  if(room)liveWorld.post([5,r.type,r.x,r.y,r.z,Math.atan2(Math.sin(r.a),Math.cos(r.a)),r.id])
  }
  // Only a live edit can strike temporary animals. A later egg or
  // deliberate placement may safely use the same patch of ground.

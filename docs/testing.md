@@ -24,6 +24,8 @@ In a disposable world, place a Roost ladder on flat ground. Approach from the lo
 
 `node source/test-hud-room.mjs` checks the layout rule on thousands of made-up screens. `node source/test-overlap-play.mjs http://127.0.0.1:3000 /tmp` runs the game at five screen sizes, opens each notice alone and in crowds during walking, tools, gardening, driving, flight, travel panels, the quick wheel and God mode, and fails if any two cover each other or leave the screen. It takes about two minutes. Add a screen name to run one size. Set `PLACES=laser,god` to run some places, or `WAITING=1` to list what had no room. Add new notices to `notices` there and to `movers` in `public/hud-room.js`.
 
+`node source/test-phone-play.mjs http://127.0.0.1:3000 [screenshot directory]` plays with real touches on an upright and a sideways phone: looking, walking, running, the tool tray, empty hands and chopping. It needs Playwright and a running game.
+
 ## Inside the ship
 
 `node source/test-ship-interior.mjs` looks through every window, walks into all the furniture with the camera behind, carries speed through the cabin and back to the helm, and checks the slow drift far up. In the game, climb past 200 km, let go, press Shift + I and walk to the front glass. The Earth should slide past. Press V for each view, then E: the speed should not change until you thrust. Repeat on the ground, at night, on the Moon and at phone size.
@@ -135,6 +137,8 @@ Use a fresh browser profile for each run. The Python scripts require Playwright 
 - `python3 source/test-pad-surfaces.py http://127.0.0.1:3000/` exercises the controller menus with simulated input, including Cinema, the guide, settings and equipment.
 - `node source/test-people.mjs` checks village trolls, the human residents and crew faces: vertex budget by distance, a full room, low detail, the wave, and that nobody in a room shares a face. In the game, walk up to Mira, Rowan and Ivo and look for a wave or a raised staff on arrival. Switch Settings > Village and look again.
 - `node source/test-crew.mjs` checks the built co-op worker. Run `npm run build` first.
+- `node source/test-crew-recovery.mjs` checks that a refused co-op request gives up only the part at fault.
+- `node source/test-coop-play.mjs http://127.0.0.1:3000 /tmp` plays two friends in one private room of a running local game. Never point it at the live site.
 - `node source/test-fixes.mjs` checks who can send a fix request, its delivery and retry, and answers, against the built worker.
 - `node source/test-homepage.mjs` checks the guide at `/homepage` against a fresh `npm run build`. If you change a control, change it in `source/homepage.html` too. Choose each device on the page and look at it at phone width.
 - `node source/test-players.mjs` checks the `/world` address, names, passwords, online saves and idle room writes against the built worker.

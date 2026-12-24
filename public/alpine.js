@@ -9,13 +9,15 @@ const alpine=(()=>{
  // Scale just the world, never the HUD, simulation or picking. Use
  // multiple sustained misses to step down, a longer stable run to step up.
  // A healthy display locked to 60 Hz must not be treated as overloaded.
- function resolution(){
+ function resolution(handheld=false){
   let last=0,n=0,late=0,fast=0,rung=0,clean=0,mode=-1
   // A display locked to its refresh rate hides how much headroom is left.
   // Raising the scale is therefore a trial. If the machine misses again
   // soon after, wait far longer before the next one. Otherwise the picture
   // resizes every few seconds forever on hardware between two rungs.
-  const PATIENCE=6,PATIENCE_MAX=384
+  // A phone warms up and slows down as it is played, so it waits longer
+  // before each trial and keeps its settled size after a pause.
+  const PATIENCE=handheld?48:6,PATIENCE_MAX=384
   let patience=PATIENCE,trial=0
   function lower(ratios){
    if(trial)patience=Math.min(PATIENCE_MAX,patience*8)
@@ -29,7 +31,7 @@ const alpine=(()=>{
    const ratios=quality===2?performanceRatios:balanced
    const profile=quality+3*Number(hardware),dt=Math.max(1,t-last-hydraulicCPU)
    // last is zero after a menu or a flight. Resume at the settled scale.
-   if(mode!==profile||last&&dt>1500){mode=profile;rung=trial=0;patience=PATIENCE;last=0}
+   if(mode!==profile||last&&dt>1500&&!handheld){mode=profile;rung=trial=0;patience=PATIENCE;last=0}
    if(!playing||!last||dt>1500||dt<=0||quality===1){
     last=playing?t:0;n=late=fast=clean=0
     return playing&&quality!==1?ratios[rung]:1
@@ -53,7 +55,7 @@ const alpine=(()=>{
    return ratios[rung]
   }
  }
- const adjust=resolution()
+ const adjust=resolution(typeof earthBoot!=='undefined'&&!!earthBoot.state.mobile)
  // Some browsers emulate WebGL in software. Observe actual presentation
  // intervals. One shader compile, paused tab or time jump cannot trigger this.
  function slowSurface(now,visible,automatic){
@@ -628,7 +630,7 @@ const alpine=(()=>{
  let warmBlasts=null,blastReady=null,parting=[0,0,1e5]
  function setupGPU(canvas){
   const mobile=earthBoot.state.mobile
-  const gl=canvas.getContext('webgl2',{stencil:true,alpha:!mobile,premultipliedAlpha:true,antialias:!mobile&&earthBoot.state.level===1,
+  const gl=canvas.getContext('webgl2',{stencil:true,alpha:!mobile,premultipliedAlpha:true,antialias:mobile?earthBoot.state.level!==2:earthBoot.state.level===1,
    preserveDrawingBuffer:mobile,powerPreference:mobile?'default':'high-performance'})
   if(!gl)return null
   // Avoid seconds-long frames on software WebGL. Explicit GPU mode

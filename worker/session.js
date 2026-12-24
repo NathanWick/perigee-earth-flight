@@ -54,10 +54,26 @@ export async function sync(req,db,now=Date.now(),preview=false){
     ![0,1,2].includes(motion[3])||motion[4]<0||motion[4]>1))return response({},400)
  const snapshot=kit?[...state,pets,herd,kit,poses]:herd.length?[...state,pets,herd]:pets.length?[...state,pets]:state
  const rover=msg.rover
- if(rover!==undefined&&(!kit||state[5]!==2||!Array.isArray(rover)||rover.length!==27||rover[0]!==2||rover[4]!==1||
-    rover.some((v,i)=>!Number.isFinite(v)||Math.abs(v)>(i===5?1e7:i===14?1000:100))))return response({},400)
- if(kit&&(motion||rover))snapshot.push(motion??null)
- if(rover)snapshot.push(rover)
+ // 2 is a road or water vehicle, 5 the submarine. The propeller and wheel
+ // angle (9) of an older page grows with the distance travelled.
+ const vehicle=(v,place)=>Array.isArray(v)&&v.length===27&&v.every((n,i)=>Number.isFinite(n)&&
+  Math.abs(n)<=(place&&(i===1||i===2)?3e7:place&&i===3?2e4:i===5||i===9?1e7:i===14?1000:100))
+ if(rover!==undefined&&(!kit||state[5]!==2||!vehicle(rover)||![2,5].includes(rover[0])||rover[4]!==1))return response({},400)
+ // Vehicles this pilot left standing: an id, their state and the pose.
+ const cars=msg.cars??[]
+ if(!Array.isArray(cars)||cars.length>8||cars.some(c=>!Array.isArray(c)||c.length!==3||
+    !Number.isInteger(c[0])||c[0]<1||c[0]>4294967295||!Number.isInteger(c[1])||c[1]<0||c[1]>15||
+    !vehicle(c[2],true)||c[2][0]!==2||c[2][4]!==-1))return response({},400)
+ // How the body is held: crouching, swimming, in the saddle (with the animal
+ // and its size), flying, seated or climbing.
+ const stance=msg.stance
+ if(stance!==undefined&&(!Array.isArray(stance)||stance.length!==6||!Number.isInteger(stance[0])||stance[0]<1||stance[0]>6||
+    !Number.isInteger(stance[5])||stance[5]<0||stance[5]>4294967295||
+    stance[0]===3&&(!Number.isInteger(stance[3])||stance[3]<0||stance[3]>143)||
+    stance.some((n,i)=>!Number.isFinite(n)||i<5&&Math.abs(n)>143)))return response({},400)
+ const more=kit?[motion,rover,cars.length?cars:undefined,stance]:[]
+ while(more.length&&more.at(-1)===undefined)more.pop()
+ snapshot.push(...more.map(v=>v??null))
  const seen=Number(msg.seen)&0x7ffffff
  const actions=[
   sql('INSERT INTO pilots(room,pilot,stamp,state) VALUES(?,?,?,?) ON CONFLICT(room,pilot) DO UPDATE SET stamp=excluded.stamp,state=excluded.state',room,pilot,now,JSON.stringify(snapshot)),
@@ -125,7 +141,7 @@ export async function sync(req,db,now=Date.now(),preview=false){
    z.length===2&&z[0]===7&&(z[1]===0||z[1]===1)&&Math.max(Math.abs(x),Math.abs(y))<=10000000||
      z.length===3&&z[0]===1&&x>=0&&x<=65535&&y>=0&&y<=65535&&Math.abs(z[1])<=2400000000&&Math.abs(z[2])<=1600000000||
     z.length===3&&z[0]===6&&[x,y,z[1],z[2]].every(n=>Math.abs(n)<=2400000000)||
-   z.length===2&&z[0]===5&&z[1]>=-1500&&z[1]<=4000&&Math.max(Math.abs(x),Math.abs(y))<=16000000)
+   z.length===2&&z[0]===5&&z[1]>=-1500&&z[1]<=4000&&Math.abs(x)<=30000000&&Math.abs(y)<=16000000)
     const join=m===234&&Number.isSafeInteger(x)&&Number.isSafeInteger(y)&&Math.abs(x)<=2400000000&&Math.abs(y)<=2400000000&&
      Array.isArray(z)&&(z[0]===28&&z.length<=33&&z.slice(1).every(n=>n>=32&&n<=0x10ffff&&(n<0xd800||n>0xdfff))||
      z[0]===26&&z.length===2&&[0,1].includes(z[1])||
@@ -159,7 +175,7 @@ export async function sync(req,db,now=Date.now(),preview=false){
      z[0]===11&&z.length===3&&z[1]>=8&&z[2]>0&&z[1]+z[2]<=192||
      z[0]===9&&z.length===5&&z[1]>=2&&[1,3].includes(z[2])&&z[1]*(z[2]+1)<=192||z[0]===32&&z.length===4&&z[3]>=0&&z[3]<62832||z[0]===8&&z.length===3&&[0,1].includes(z[1])&&[0,1].includes(z[2])&&Math.max(Math.abs(x),Math.abs(y))<=10000000||[9,1,2,7,11,1,7][z[0]]===z.length||z[0]===20&&z.length===8&&z[7]===1||z[0]===7&&z.length===8&&z[7]>0&&z[7]<=192||z.at(-1)===1000&&(z[0]===3&&z.length===8||z[0]===4&&z.length===12)||[1,5].includes(z[0])&&z.length===4||z[0]===2&&(z.length===5||[3,6].includes(z.length)&&[1,2].includes(z[2])&&z[1]>0&&z[1]<=2046))&&z.every(n=>Number.isSafeInteger(n)&&Math.abs(n)<=30000000000)
     if(edit.length!==5||!remove&&!join&&!plow&&(![x,y,z].every(Number.isSafeInteger)||(timber?(Math.abs(x)>(m===61||m===233?1230000000000:2400000000)||Math.abs(y)>(m===233?615000000000:2400000000)||
-      (m===232?(z< -1||z>2046):m===61?(z<0||x-Math.floor(x/512)*512<18):m===62?(z<1||z>5):Math.abs(z)>15000000000000)):torch?(Math.abs(x)>2400000000||Math.abs(y)>2400000000||Math.abs(z)>42000000000000):Math.abs(x)>(m===39?30000000:16000000)||Math.abs(y)>(m===39?15000000:16000000)||(!laser&&tunnel?(z< -637100000||z>900000):laser?false:brush?(z< -200000||z>400000):(z< -1500||z>4000||!scoop&&!cut&&![0,1,2,3,4,5,8,9,10,11,12,13,14,40,41,42,50,51,52,53,54,55,56,57,58,59].includes(m))))))return response({},400)
+      (m===232?(z< -1||z>2046):m===61?(z<0||x-Math.floor(x/512)*512<18):m===62?(z<1||z>5):Math.abs(z)>15000000000000)):torch?(Math.abs(x)>2400000000||Math.abs(y)>2400000000||Math.abs(z)>42000000000000):Math.abs(x)>30000000||Math.abs(y)>(m===39?15000000:16000000)||(!laser&&tunnel?(z< -637100000||z>900000):laser?false:brush?(z< -200000||z>400000):(z< -1500||z>4000||!scoop&&!cut&&![0,1,2,3,4,5,8,9,10,11,12,13,14,40,41,42,50,51,52,53,54,55,56,57,58,59].includes(m))))))return response({},400)
     const cost=m===8?69:m>=40&&m<=42?8:1
     actions.push(sql("INSERT OR IGNORE INTO terrain(room,author,token,op,cost,stamp) VALUES(?,?,?,?,?,?)",room,author,id,JSON.stringify(edit),cost,now))
    }
@@ -178,13 +194,17 @@ export async function sync(req,db,now=Date.now(),preview=false){
   for(const record of events){
    if(!Array.isArray(record)||record.length!==2||!key.test(record[0]))return response({},400)
    const [id,a]=record
-   if(!Array.isArray(a)||!Number.isInteger(a[0])||(a.length!==[7,11,6,4,7,7,4,2,5,6,15][a[0]]&&!(a[0]===0&&a.length===8&&Number.isInteger(a[7])&&a[7]>=0&&a[7]<=5)&&!(a[0]===2&&(a.length===14||a.length===16&&Math.abs(a[14])<=Math.PI&&Number.isInteger(a[15])&&a[15]>=0&&a[15]<=8)&&a[6]===0&&(a[7]===0||a[7]===3||a[7]===2&&a[1]===0)&&a.slice(8,14).every(v=>Math.abs(v)<=3))&&!(a[0]===2&&a.length===8&&Number.isInteger(a[6])&&a[6]>=0&&a[6]<=6&&a[7]===1)&&!(a[0]===1&&(a.length===12||a.length===13&&a[12]===1||a.length===14&&a[13]===1&&[0,1].includes(a[12]))&&a[11]>=.18&&a[11]<=3.6))||a.some(v=>!Number.isFinite(v)||Math.abs(v)>4294967295))return response({},400)
+   if(!Array.isArray(a)||!Number.isInteger(a[0])||(a.length!==[7,11,6,4,7,7,4,2,5,6,15,2,3,2][a[0]]&&!(a[0]===0&&a.length===8&&Number.isInteger(a[7])&&a[7]>=0&&a[7]<=5)&&!(a[0]===2&&(a.length===14||a.length===16&&Math.abs(a[14])<=Math.PI&&Number.isInteger(a[15])&&a[15]>=0&&a[15]<=8)&&a[6]===0&&(a[7]===0||a[7]===3||a[7]===2&&a[1]===0)&&a.slice(8,14).every(v=>Math.abs(v)<=3))&&!(a[0]===2&&a.length===8&&Number.isInteger(a[6])&&a[6]>=0&&a[6]<=6&&a[7]===1)&&!(a[0]===1&&(a.length===12||a.length===13&&a[12]===1||a.length===14&&a[13]===1&&[0,1].includes(a[12]))&&a[11]>=.18&&a[11]<=3.6))||a.some(v=>!Number.isFinite(v)||Math.abs(v)>4294967295))return response({},400)
    if(a[0]===0&&(!Number.isInteger(a[1])||Math.abs(a[1])>110000000||![0,1,2,3,4,5,6].includes(a[2])||Math.max(Math.abs(a[3]),Math.abs(a[4]))>30000000||Math.abs(a[5])>20000||Math.abs(a[6])>1))return response({},400)
    if(a[0]===4&&(!Number.isSafeInteger(a[1])||a[1]<70000000||a[1]>=100000000||Math.max(Math.abs(a[2]),Math.abs(a[3]))>30000000||a[4]<.8||a[4]>1.3||Math.abs(a[5])>1000||![0,1,2].includes(a[6])))return response({},400)
    if(a[0]===10&&(![0,3,4,5,6].includes(a[1])||!Number.isInteger(a[2])||a[2]<(a[1]?0:1)||
       !Number.isInteger(a[3])||a[3]<0||a[3]>143||Math.max(Math.abs(a[4]),Math.abs(a[5]))>30000000||
       Math.abs(a[6])>20000||a[7]<=0||a[7]>12||Math.abs(a[8])>10000||Math.hypot(a[9],a[10])>23||
       a[11]<0||a[11]>11||![0,1].includes(a[12])))return response({},400)
+   // Taking a standing vehicle, turning a village door and picking a crop.
+   if(a[0]===11&&(!Number.isInteger(a[1])||a[1]<1))return response({},400)
+   if(a[0]===12&&(!Number.isInteger(a[1])||a[1]<0||a[1]>4095||![-1,0,1].includes(a[2])))return response({},400)
+   if(a[0]===13&&(!Number.isInteger(a[1])||a[1]<0))return response({},400)
    if(a[0]===9&&(!Number.isInteger(a[1])||a[1]<0||a[1]>6||!Number.isInteger(a[2])||!Number.isInteger(a[3])||
      Math.abs(a[2])>30000000||Math.abs(a[3])>11000000||Math.abs(a[4])>7000000||!Number.isInteger(a[5])||
      ([1,2].includes(a[1])?a[5]<1||a[5]>3000:a[5]!==0)))return response({},400)
@@ -192,7 +212,7 @@ export async function sync(req,db,now=Date.now(),preview=false){
    if(a[0]===7&&(!Number.isSafeInteger(a[1])||a[1]<0||a[1]>110000000))return response({},400)
    if(a[0]===6&&(!Number.isInteger(a[1])||a[1]<0||a[1]>5||Math.max(Math.abs(a[2]),Math.abs(a[3]))>30000000))return response({},400)
    if(a[0]===5&&(!Number.isInteger(a[1])||a[1]<-1||a[1]>143||Math.max(Math.abs(a[2]),Math.abs(a[3]))>30000000||Math.abs(a[4])>20000||Math.abs(a[5])>7||!Number.isInteger(a[6])||a[6]<1))return response({},400)
-   if(a[0]===1&&(a[3]<1||a[3]>64||a[4]<0||a[4]>65535||a[5]<0||a[5]>65535||Math.max(Math.abs(a[1]),Math.abs(a[2]))>16000000||Math.hypot(a[1]-a[8],a[2]-a[9])>3.6))return response({},400)
+   if(a[0]===1&&(a[3]<1||a[3]>64||a[4]<0||a[4]>65535||a[5]<0||a[5]>65535||Math.abs(a[1])>30000000||Math.abs(a[2])>16000000||Math.hypot(a[1]-a[8],a[2]-a[9])>3.6))return response({},400)
    if(a[0]===2&&(![0,3,4,5,6].includes(a[1])||!Number.isInteger(a[2])||a[2]<0||a[3]<0||a[3]>143))return response({},400)
    if(a[0]===3&&![0,1,2,3,4,5,6,7,8].includes(a[1]))return response({},400)
    actions.push(sql('INSERT OR IGNORE INTO terrain(room,author,token,op,cost,stamp) VALUES(?,?,?,?,0,?)',stream,pilot,id,JSON.stringify(a),now))
