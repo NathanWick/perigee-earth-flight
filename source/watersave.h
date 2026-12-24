@@ -97,8 +97,11 @@ API(saveWater) int write(int k){
   if(!state&&!flood::on&&!passage::finite&&!retained())return 0;
   rows[len++]={state,flood::on?1:0,remainder,remainder,remainder,float(flood::escaped),float(flood::quiet),float(passage::quiet)};
  }else if(k==1){
-  for(int j=0;j<movingCount&&len<capacity;j++){
+  // The water between two dams follows from its stage. It goes last, so that
+  // it is what a full file leaves out.
+  for(int pass=0;pass<2;pass++)for(int j=0;j<movingCount&&len<capacity;j++){
    int i=moving[j];auto &n=cells[i];auto &r=river::state[i];
+   if((r.basin&&shelf::waits(r.basin))!=bool(pass))continue;
    rows[len++]={river::px(i),river::py(i),n.level,n.front,r.delay,r.refill,n.bed,n.head};
   }
  }else if(k==2){
@@ -188,6 +191,7 @@ API(loadWater) int read(int k,int len){
   // after loading, keeping the existing pours and any dry lake rows.
   flood::restoreLakes();
   if(flags&2){reach::rebuild();reach::active=reach::count>0;reach::version++;}
+  shelf::wait();
   regional::schedule();schedule();passage::schedule();stored=false;++epoch;++layout;++resets;
   sheets::settle();
   return 1;
@@ -236,9 +240,13 @@ API(loadWater) int read(int k,int len){
     }
     continue;
    }
-   int i=index(x,y);if(i<0||river::meter[i>>6].station!=i)continue;
-   auto &p=shelf::pool[i>>6];if(p.station!=i)continue;
-   p.level=mx(p.datum,mn(r.a,p.sill+100));p.clock=mx(0,mn(r.b,1e6f));
+   // Which of the cells along a wall is its gauge depends on how the river
+   // was searched. Any of them names the pool.
+   int i=index(x,y);if(i<0)continue;
+   const int own=river::state[i].basin?river::state[i].basin-1:i>>6;
+   if(river::meter[own].station<0||(river::meter[own].station>>6)!=own)continue;
+   auto &p=shelf::pool[own];if(p.station!=river::meter[own].station)continue;
+   p.level=mx(p.datum-60,mn(r.a,p.sill+100));p.clock=mx(0,mn(r.b,1e6f));
   }else if(k==3){
    if(ab(float(x))>7500000||ab(float(y))>4000000)return 0;
    shelf::retain(x,y,r.a);

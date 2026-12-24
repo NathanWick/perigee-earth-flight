@@ -427,7 +427,7 @@ void schedule(){
   auto &n=cells[i];
   float target=mx(n.bed,n.head);
   auto &r=river::state[i];
-  if(!live||(r.refill<=0&&ab(n.level-target)<.0005f)){
+  if(!live||(r.refill<=0&&ab(n.level-target)<.0005f&&!(r.basin&&river::lake::waits(r.basin)))){
    n.level=target;n.front=r.delay=r.refill=0;continue;
   }
   if(n.head<=n.bed&&n.level<=n.bed+.001f){n.level=n.bed;n.front=0;continue;}
@@ -641,15 +641,21 @@ int runFlow(float seconds,bool localOnly){
   cost::Timer timer(Channels);
   bool changed=river::lake::previous>0||river::lake::filling();
   river::lake::tick(dt);
+  if(river::lake::again){river::lake::again=false;if(river::lake::supply())reach::sync();}
   for(int j=0;j<movingCount;j++){
    int i=moving[j];auto &n=cells[i];
    float goal=mx(n.head,n.bed);
    n.next=n.level;
    auto &r=river::state[i];
+   if(r.basin&&river::lake::waits(r.basin)){
+    const float to=river::lake::caught(i);
+    n.next=n.level+mx(-1.5f*dt,mn(1.8f*dt,to-n.level));
+    continue;
+   }
    if(r.pool){
     auto &p=river::lake::pool[r.pool-1];
     float stage=p.level>=r.threshold?p.level:n.bed;
-    if(r.side==river::Inlet)stage=p.hold>0?mn(mx(n.z,stage),p.still):mx(n.z,stage);
+    if(r.side==river::Inlet)stage=mx(n.z,stage);
     // Fill newly connected coves from the sill instead of teleporting
     // their entire water column in a single frame.
     n.next=n.level+mx(-.65f*dt,mn(1.8f*dt,mx(n.bed,stage)-n.level));
@@ -690,7 +696,8 @@ int runFlow(float seconds,bool localOnly){
   int out=0;
   for(int j=0;j<movingCount;j++){
    int i=moving[j];auto &n=cells[i];
-   bool done=river::state[i].refill<=0&&ab(n.next-mx(n.head,n.bed))<.00025f;
+   const auto &r=river::state[i];
+   bool done=r.refill<=0&&!(r.basin&&river::lake::waits(r.basin))&&ab(n.next-mx(n.head,n.bed))<.00025f;
    if(done){n.next=mx(n.head,n.bed);n.front=0;}
    // Water that no dam above will let through can stand still for good.
    else if(n.level!=n.next||!river::parked(i))moving[out++]=i;
@@ -792,6 +799,7 @@ V solvedCurrent(int x,int y){
  if(regions::active&&regions::near(x,y)&&regional::surface(x,y)>n.level)
   return regional::current(x,y);
  if(n.level<=n.bed+.001f)return {};
+ if(int k=river::state[i].basin;k&&river::lake::waits(k)&&n.level<river::lake::pool[k-1].level+.01f)return {};
  // The surface of a draining reach slopes back toward the dry gap.
  // Its moving water still has downstream momentum. Advect the live part
  // of the column along its own course, leaving trapped water at rest.
@@ -870,6 +878,7 @@ Sample overSolid(float x,float y,float rock,float rise,float channel){
 float sunk(int x,int y){
  const int i=index(x,y);if(i<0)return 0;
  auto &n=cells[i];
+ if(river::state[i].basin&&river::lake::waits(river::state[i].basin))return 0;
  // A real upstream pool sets its own stage. Merely changing the bed
  // downstream must not restore the channel's original supply.
  if(n.head>n.z+.01f&&(river::state[i].pool||n.depth<=.001f))return 0;
