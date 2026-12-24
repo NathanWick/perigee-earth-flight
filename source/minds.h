@@ -31,6 +31,7 @@ struct Agent{
  float denUntil;bool fedUp; // Fed and watered: heads for shelter and stays there.
  double denX,denY;bool denKnown;
  float want[10];bool planned; // How much each mission matters right now.
+ U carrion; // The body it is eating from.
 };
 bool smellsFood[sizeof(lives::all)/sizeof(*lives::all)];
 // Reserves last about a day. Seconds here are clock seconds at normal
@@ -356,16 +357,34 @@ bool body(double x,double y,float z,float width){
  }
  return false;
 }
+// What the living took from each body since the page last asked, as a share of
+// the whole: a count, then pairs. The page shrinks the body by that much.
+double eaten[1+2*16];
+API(remainsEaten) double* remainsEaten(){return eaten;}
+void devour(U id,float share){
+ int n=int(eaten[0]),i=0;
+ while(i<n&&eaten[1+2*i]!=id)i++;
+ if(i==16)return;
+ if(i==n){eaten[0]=n+1;eaten[1+2*i]=id;eaten[2+2*i]=0;}
+ eaten[2+2*i]+=share;
+}
+// Anything that eats a kind alive eats it dead, and so do the scavengers.
+bool eatsBody(const Agent &o,int t,const Remains &b){
+ if(b.type<0||b.type==t||params[127]||o.hunger<(o.carrion==b.id?.12f:.5f))return false;
+ return all[t].food==scavenge||hunting(t)&&food(t,b.type);
+}
+constexpr float mouthful=.09f; // Hunger settled in a second at a body.
 bool payAttention(Agent &o,int t,float k,float pace){
  if(!nRemains||o.safe>T||o.avoidUntil>T||o.action==Flee||o.thirst>.9f||o.action==Feed||
     o.action==Chase||o.action==Charge||o.action==SwimOut)return false;
  const Remains *best=nullptr;float score=0;
  for(int i=0;i<nRemains;i++){
   auto &b=remains[i];
-  if(b.type==-2||o.id==b.id||o.visited==b.id)continue;
+  const bool meal=eatsBody(o,t,b);
+  if(b.type==-2||o.id==b.id||o.visited==b.id&&!meal)continue;
   float dx=b.x-o.x,dy=b.y-o.y;
   bool kin=o.family==b.id||b.parent==o.id||(o.family&&o.family==b.parent);
-  float radius=kin?17:b.type==t?11:5;
+  float radius=meal?34:kin?17:b.type==t?11:5;
   if(ab(dx)>radius||ab(dy)>radius)continue;
   float d=dist(dx,dy),interest=radius-d;
   if(interest<=score||ab(terrainZ(o.x,o.y)+o.loft-b.z)>radius*.6f||
@@ -377,10 +396,14 @@ bool payAttention(Agent &o,int t,float k,float pace){
  float dx=b.x-o.x,dy=b.y-o.y,d=dist(dx,dy),gap=.42f+.46f*(k+b.k);
  bool kin=o.family==b.id||b.parent==o.id||(o.family&&o.family==b.parent);
  o.look=angleOf(dy,dx);
- if(all[t].food==scavenge&&b.type!=t&&o.hunger>.5f){
+ if(eatsBody(o,t,b)){
   o.diet=8;o.foodX=b.x;o.foodY=b.y;o.foodRange=d;
-  if(d<=gap+.29f){o.action=Eat;o.desire=0;o.until=T+5;o.visited=b.id;}
-  else{o.action=Roam;o.gx=b.x;o.gy=b.y;o.desire=pace;o.until=T+2;}
+  if(d<=gap+.29f){o.action=Eat;o.gx=o.x;o.gy=o.y;o.desire=0;o.until=T+1.5f;o.visited=o.carrion=b.id;}
+  else{
+   // It cannot get there. Leave this one be for now.
+   if(o.stuck>.3f){o.visited=b.id;o.avoidUntil=T+6;return false;}
+   o.action=Roam;o.gx=b.x;o.gy=b.y;o.desire=pace*(d>8?1.6f:1);o.until=T+2;
+  }
   return true;
  }
  if(d<=gap+.29f||b.type!=t){
@@ -1042,13 +1065,16 @@ Agent &advance(Agent &o,U key,int t,Site home,float k,float x,float y,float yaw,
   bool eating=o.action==Eat&&(!wing||o.loft<.025f)&&
    (water?o.waterRange==0:!wing||o.diet&&dist(o.x-o.foodX,o.y-o.foodY)<k+1);
   if(wing&&o.loft>.025f)nose=rest=0;
+  if(o.action!=Eat)o.carrion=0;
+  if(o.carrion)for(int i=0;i<nRemains;i++)if(remains[i].id==o.carrion)
+   devour(o.carrion,mouthful*step*k*k*k/(1.5f*remains[i].k*remains[i].k*remains[i].k));
   if(bite||o.action==Feed||eating)o.lastBite=T+1;
   if(sip&&o.eat>.76f)o.lastSip=T+1;
   // Batch the slow drain. Added per frame it would round away.
   o.debt+=step;
   const float spent=o.debt>=1?o.debt:0;
   if(spent)o.debt=0;
-  o.hunger=sat(o.hunger+(bite?-.29f*step:o.action==Feed?-mn(.09f*step,social::meal.left):eating?-(o.feeding?.13f:.023f)*step:0));
+  o.hunger=sat(o.hunger+(bite?-.29f*step:o.action==Feed?-mn(.09f*step,social::meal.left):eating?-(o.carrion?mouthful:o.feeding?.13f:.023f)*step:0));
   if(spent&&!(bite||eating||o.action==Feed)){
    const float next=motives::hungrier(o.hunger,o.id,t,spent,o.ate);
    // Its mother's milk carries a young hunter from one kill to the next.

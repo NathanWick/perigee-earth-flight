@@ -324,7 +324,7 @@ const trail=(()=>{
  }
  let pendingRemains=[]
  function saveRemains(){
-  const poses=bodies.filter(b=>b.cause&&!b.ref&&!b.patient).map(b=>[b.id,b.x,b.y,b.z,b.a,b.scale,b.side,b.roll])
+  const poses=bodies.filter(b=>b.cause&&!b.ref&&!b.patient).map(b=>[b.id,b.x,b.y,b.z,b.a,b.whole??b.scale,b.side,b.roll])
   return [...pendingRemains,...poses].slice(-128)
  }
  function restoreRemains(poses){
@@ -340,6 +340,7 @@ const trail=(()=>{
     if(!death||down.has(id))continue
     const b=collapse({id,type:death.type,x:u,y:v,z:z+.69*k,a,k},death.cause)
     if(b)Object.assign(b,{side,roll,spin:0})
+    if(b&&!keeps(b))bodies.pop()
    }
    pendingRemains=[]
   }
@@ -431,6 +432,8 @@ const trail=(()=>{
   if(best)o.visitedBody=best.id
   return best
  }
+ const today=()=>online()?undefined:globalThis.garden?.days
+ const keeps=b=>globalThis.wildlifeClock?.wither?.(b,today())??true
  function fall(o,src){
   const a=o.a??o.facing??0,k=o.k||1,dir=Math.atan2(o.y-src.y,o.x-src.x)
   const base=m.footing(o.x,o.y,o.z+.25)
@@ -445,7 +448,7 @@ const trail=(()=>{
   const skinId=o.ref?o.ref.id||0:o.id
   const needs=!o.ref&&!o.kind&&m.needs?.(skinId)
   const fatigue=needs?new Float32Array(m.memory.buffer,needs,3)[2]:0
-  bodies.push({...o,skinId,breed:o.ref&&!skinId?globalThis.wildTraits?.breed(o.ref):undefined,fatigue,cutKey:o.ref?.id||o.ref?.cutKey||o.id,fellAt:s.time,scale:k,base,phase:o.ref?.phase||0,color:0,resident:true,motion:0,age:0,kick:.8,revision:m.worldRevision(),stamp:s.time,
+  bodies.push({...o,skinId,breed:o.ref&&!skinId?globalThis.wildTraits?.breed(o.ref):undefined,fatigue,cutKey:o.ref?.id||o.ref?.cutKey||o.id,fellAt:s.time,scale:k,base,phase:o.ref?.phase||0,color:0,died:o.ref?today():globalThis.wildlifeClock?.loss?.(o.id)?.day??today(),resident:true,motion:0,age:0,kick:.8,revision:m.worldRevision(),stamp:s.time,
    z:Math.max(base,o.z-.69*k),vx:v*Math.cos(dir),vy:v*Math.sin(dir),vz:.46,roll:0,spin:1.52,side:Math.sin(dir-a)>0?-1:1,a})
   return bodies.at(-1)
  }
@@ -553,7 +556,7 @@ const trail=(()=>{
    if(b.ref&&typeof spawnLife!=='undefined')spawnLife.adopt(patient.id)
    down.set(patient.id,clock+1e9);m.revive(patient.id);m.defeat(patient.id,s.time+1e9)
   }
-  b.fatalInjury='Vehicle injuries';b.ref=null;b.patient=null;b.kick=b.motion=0
+  b.fatalInjury='Vehicle injuries';b.ref=null;b.patient=null;b.kick=b.motion=0;b.died=today()
   globalThis.fieldItems?.save?.()
  }
  // A loss from unmet needs has no impact impulse or recovery timer.
@@ -564,10 +567,28 @@ const trail=(()=>{
   down.set(o.id,Infinity)
   return b
  }
- function calendar(day){
+ function calendar(day,elapsed=0){
   if(online())return
   for(const b of [...bodies,...(globalThis.fieldItems?.patients?.()||[])])
    if(b.patient?.critical&&b.patient.until<=day)expire(b)
+  const clock=globalThis.wildlifeClock
+  if(!clock?.wither)return
+  const loose=globalThis.fieldItems?.groundBodies?.()||[]
+  const ptr=m?.remainsEaten?.()
+  if(ptr){
+   const bites=new Float64Array(m.memory.buffer,ptr,33)
+   for(let i=0;i<bites[0];i++){
+    const b=[...bodies,...loose].find(b=>b.id===bites[1+2*i]&&!b.kind&&!b.patient)
+    if(b)clock.devour(b,bites[2+2*i])
+   }
+   bites[0]=0
+  }
+  // The animal stays gone. Only what was left of it goes back to the soil.
+  for(let i=bodies.length-1;i>=0;i--){
+   const b=bodies[i]
+   if(!b.kind&&!b.patient&&!clock.wither(b,day))bodies.splice(i,1)
+  }
+  globalThis.fieldItems?.wither?.(day,elapsed)
  }
  function checkPatients(){
   for(let i=bodies.length-1;i>=0;i--){
