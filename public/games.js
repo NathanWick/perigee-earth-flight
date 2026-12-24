@@ -246,7 +246,7 @@ const games=globalThis.games=(()=>{
      }
      const rows=Math.ceil((far-5)/cell),top=land(x+sn*far,y+cs*far)[0]-z,slope=top/far
      const score=5*Math.min(slope,.3)-5*Math.max(0,slope-.45)-6*blocked/cells-2*lean/rows-4*hidden/rows-d/500
-     if(!best||score>best.score)best={score,x,y,yaw,pitch:Math.atan2(top*.6-1,far*.6),slope,blocked:blocked/cells,hidden,d}
+     if(!best||score>best.score)best={score,x,y,yaw,pitch:.1+Math.atan2(top*.6-1,far*.6),slope,blocked:blocked/cells,hidden,d}
     }
    }
    if(best&&best.score>.55-d/1000)break

@@ -345,7 +345,6 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  }
  function think(a,dt){
   a.aim=undefined
-  if(field)outlook(a)
   const full=a.held.length>=(a.def.holds||0)
   for(const row of a.mind){
    if(row.match){hearsay(a,row);continue}
@@ -418,6 +417,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  function move(a,dt){
   a.old=[...a.p]
   if(a.def.fixed||a.asleep)return
+  if(field)outlook(a)
   if(a.mind)think(a,dt)
   if(afoot(a))return stride(a,dt)
   if(a.def.weight)a.v[2]-=world.gravity()*a.def.weight*dt

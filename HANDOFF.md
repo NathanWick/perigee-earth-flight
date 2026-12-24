@@ -148,6 +148,7 @@
 - `trail.js` reports each animal hit once, from `hurt`, `crash` and a shot at an injured animal. `lessons.mark` passes its reports on as signals too.
 - A game with a `scene` brings its own actors, moved by `public/game-cast.js`: contacts, health, spawning, carrying and credit, all as data. `buggy.coast` drives them, `pieces.draw` draws them, `trail.js` lets the rifle hit them. They ask `things.sweep` for solids, so they need no collision code of their own.
 - The narrator of a game (`createNarrator` in game-cast.js) lays out its pieces and keeps enough of them near. Wild animals it asks for are `guests` in `source/nature.h`: one animal to a site, chosen by number with `guestLook`, placed with `guestPut`, and let go with `guestLeave` once out of sight.
+- A game can hold the player to a field and to some controls (`narrator.field` and `controls`). `games.rein` filters the input at the top of `advance`, `games.swing` every turn in `turnWalker`, `games.pen` the place after `run`. `leap`, `trail.select`, `trail.press`, the wheel's `locked` and the keydown handler ask `games` too. A new way to move, turn or leave asks there as well. Without a game all of them let everything through.
 - Games save nothing. Run `node source/test-games.mjs` and `node source/test-game-cast.mjs`.
 
 ## Going somewhere by itself

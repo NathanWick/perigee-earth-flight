@@ -98,7 +98,7 @@ const gameList=(()=>{
   tally:{glims:'glim'},
   rules:[
    {on:'fire',wait:.3,sound:1040,do:[{spawn:'bolt',at:'here',aim:'ray',speed:90,keep:['credit']}]},
-   {on:'beat',every:{seconds:1.5},do:[{spawn:'sting',any:'glim',aim:'player',speed:13}]},
+   {on:'beat',every:{seconds:1.5},do:[{spawn:'sting',any:'glim',aim:'player',speed:11}]},
    {on:'beat',every:{seconds:25},sound:520,do:[{setup:'scout'}]},
    {on:'touch',when:{who:'bolt',what:['glim','scout']},do:[{harm:'what',by:'damage'},{remove:'who'}]},
    {on:'touch',when:{who:['bolt','sting'],what:'boulder'},do:[{harm:'what',by:1},{remove:'who'}]},
@@ -165,7 +165,7 @@ const gameList=(()=>{
    end:[{if:{shields:{max:0}}}],
    results:[{if:{shields:{max:0}},title:'Shields gone',text:'Score {score}, wave {wave}'},{title:'You held out',tone:'good',text:'Score {score}, wave {wave}'}]},
   {id:'march',name:'Glim march',note:'Rows of aliens come down a hill at you',icon:'march',equip:4,solo:true,scene:slope,
-   intro:'Step left and right, aim up the hill and fire. Hide behind the boulders. Don’t let them reach you',
+   intro:'Step left and right, aim up and fire. Don’t let them reach you',
    narrator:{
     field:{width:46,ahead:66,behind:0,face:'uphill'},
     controls:{side:true,run:true,tilt:[-30,50],use:true},
@@ -176,7 +176,7 @@ const gameList=(()=>{
       {kind:'boulder',grid:[4,1],gap:10,at:[0,9]},
       {kind:'flag',grid:[2,1],gap:46,at:[0,2]},{kind:'flag',grid:[2,1],gap:46,at:[0,34]},{kind:'flag',grid:[2,1],gap:46,at:[0,66]}],
      scout:[{kind:'scout',at:[-23,65,15],move:[9,0,0]}]}},
-   vars:{score:0,wave:1,last:3,glims:0,shields:4,pace:2,fresh:2,haste:.06},
+   vars:{score:0,wave:1,last:3,glims:0,shields:5,pace:2,fresh:2,haste:.06},
    modes:[{id:'three',name:'3 rounds',note:'Each round is faster',set:{last:3}},{id:'endless',name:'No end',note:'See how many rounds you last',set:{last:999}}],
    show:[['Score','{score}'],['Shields','{shields}'],['Round','{wave}'],['Left','{glims}']],
    rules:[
