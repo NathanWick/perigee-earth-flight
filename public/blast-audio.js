@@ -4,7 +4,7 @@
 // rock is still falling, and shared by every blast after that.
 globalThis.blastAudio=(()=>{
  const takes={},playing=[]
- let work=null,lastRoar=-1e9,deaf=0,deafAt=-1e9,seed=1
+ let work=null,lastRoar=-1e9,crowd=0,crowdAt=-1e9,deaf=0,deafAt=-1e9,seed=1
  const random=()=>(seed=(seed*16807)%2147483647)/2147483647
  const noise=()=>2*random()-1
  // Level the loudest sample, and round the top so small speakers still
@@ -163,18 +163,22 @@ globalThis.blastAudio=(()=>{
  }
  // kind is the word trailSound uses. Range is in metres. The caller owns
  // the air filter and the stereo side.
- function play(ac,kind,{power,range,small,level},bus){
+ // echo, 0 to 1: a front born where others met. Shorter and duller than a blast.
+ function play(ac,kind,{power,range,small,level,echo=0},bus){
   const now=ac.currentTime,nuclear=kind==='nuclear',wet=kind==='seaImpact',near=1/(1+range/900)
   // A larger blast is a longer, lower one.
   const rate=(nuclear?1.1:1.34)*(small?1.3:1)*.93**power*(.97+.06*Math.random())
-  const again=now-lastRoar<1.6
+  const again=now-lastRoar<1.6||echo>0
+  // Many booms in a row stay many, but the sum of them must not grow.
+  crowd*=Math.exp(-Math.max(0,now-crowdAt)/3);crowdAt=now
+  level*=(echo||1)/Math.sqrt(1+.6*crowd);crowd+=echo||1
   start(ac,'crack',{rate:Math.min(1.5,rate*1.05),level:level*(1.1+1.5*near)*(wet?.6:1),bus})
   start(ac,'roar',{rate,level:level*(1.35-.45*near)*(again?.35:1)*(small?.6:1),bus})
   if(!again){
    if(wet)start(ac,'spray',{rate:1.1-.05*power,level:level*(.2+.5*near),late:.5,bus})
    else if(range<2600)start(ac,'debris',{rate:.95+.1*Math.random(),level:level*1.1*near*near*(nuclear?.7:1),late:.9+range/900,bus})
   }
-  lastRoar=now
+  if(!echo)lastRoar=now
   // Ears recover over several seconds from a front this strong.
   const shut=(nuclear?1:.8)*(small?.3:1)*Math.min(1,(.4+.12*power)/(1+(range/(nuclear?1500:420))**2))
   if(shut>deafness(now)){deaf=shut;deafAt=now}

@@ -64,6 +64,38 @@ assert(!wave.active,'every wave ends')
  assert(far>20&&far<600&&Math.abs(far-same)<.05*far,'the same at any frame rate: '+far)
  wave.clear();assert.deepEqual(wave.carried(500,0),[0,0])
 }
+{
+ // Two blasts are heard as more than two booms: where their fronts meet a
+ // third one is born, and each hot cloud throws the other's front back.
+ const heard=(blasts,at,dt=1/60,h=0,seconds=40)=>{
+  const booms=[],jolts=[];g.worldEvents={jolt:v=>jolts.push(v)}
+  let t=0;globalThis.trailSound=(kind,pitch,range,b)=>booms.push([+t.toFixed(2),b.echo,range,kind])
+  wave.clear();const q={x:at[0],y:at[1],walk:true,jump:h},todo=blasts.slice()
+  for(;t<seconds;t+=dt){while(todo.length&&todo[0].at<=t+1e-9)wave.add(todo.shift());wave.step(q,dt)}
+  delete g.worldEvents;delete globalThis.trailSound
+  assert(booms.every(([,echo,range])=>echo>0&&echo<=1&&Number.isFinite(range))&&jolts.length===booms.length&&jolts.every(v=>v>=0&&v<=.7))
+  return booms
+ }
+ const a={x:0,y:0,r:650,burst:290,at:0},b={x:3000,y:0,r:650,burst:290,at:0},c={x:1400,y:2600,r:350,burst:150,at:1.5}
+ assert.equal(heard([a],[900,-2500]).length,0,'one blast on the ground is one boom')
+ const two=heard([a,b],[900,-2500]);assert.equal(two.length,3,'a meeting and two rebounds: '+JSON.stringify(two))
+ assert(two[0][0]>Math.hypot(900,2500,290)/343,'after the blast itself')
+ const slow=heard([a,b],[900,-2500],1/9)
+ assert(slow.length===3&&slow.every((v,i)=>Math.abs(v[0]-two[i][0])<.25),'the same at any frame rate')
+ assert(heard([a,b,c],[900,-2500]).length>3,'three make more')
+ assert(heard([a,{...b,r:2750,at:3}],[900,-2500]).length>=2,'unequal ones and later ones too')
+ // The older front has passed before the second goes off. It only meets a
+ // cloud when there is one.
+ const late=heard([{...a,r:1100},{...b,at:10}],[900,-2500]);assert(late.length===1,'one rebound from the first cloud: '+JSON.stringify(late))
+ assert.equal(heard([a,{...b,x:90000}],[900,-2500],1/20,0,200).length,0,'too far apart to matter')
+ assert.equal(heard([{...a,r:30},{...b,r:30}],[900,-2500]).length,0,'and too weak')
+ assert(heard([a],[900,-1500],1/60,700).length===1,'high up the ground returns the boom')
+ // Many at once stay within bounds, and echoes make none of their own.
+ wave.clear();for(let i=0;i<8;i++)wave.add({x:900*i,y:(i%3)*700,r:1100,burst:400})
+ for(let i=0;i<900;i++){wave.step(actor,1/30);assert(wave.echoes.length<=12&&new Float32Array(m.memory.buffer,m.shockData(),1)[0]<=8)}
+ assert(wave.echoes.length);const rings=wave.rings(m);assert(rings.length===2&&rings.every(w=>w.ring.every(Number.isFinite)&&w.front>0))
+ wave.clear();assert.equal(wave.echoes.length,0)
+}
 // The shader keeps the same numbers as the script.
 const shader=read('public/alpine.js','utf8'),body=shader.slice(shader.indexOf('vec2 blastLean'),shader.indexOf('vec2 blastLean')+1400)
 for(const part of ['343.','min(110.,250./(k*sqrt(sqrt(k))))-2.','min(3.5,.35+.0011*w.w+.00012*d)'])assert(body.includes(part),'the shader kept '+part)

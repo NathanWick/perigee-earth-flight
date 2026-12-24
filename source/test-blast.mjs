@@ -63,6 +63,32 @@ console.log('Fireball, double pulse, climb and fade passed')
  console.log('Dust that follows the land, runs downhill, settles and steams over water passed')
 }
 
+{
+ // Clouds near each other are one flow, whatever made them.
+ const cloud=(x,extra)=>({kind:2,power:3,r:1100,x,y:0,z:0,burst:400,time:0,...extra})
+ const run=(list,seconds,dt=1/30,push)=>{for(let t=0;t<seconds-1e-6;t+=dt){for(const q of list)q.time+=dt;blastModel.mingle(list,dt,push)}return list}
+ const top=q=>blastModel.shape(q).rise,alone=top({...cloud(0),time:60})
+ const [a,b]=run([cloud(0),cloud(3000)],60)
+ assert(a.sway.x>200&&Math.abs(a.sway.x+b.sway.x)<1,'they draw together: '+a.sway.x)
+ assert(3000+b.sway.x-a.sway.x>-1,'without passing each other')
+ assert(top(a)>alone*1.03&&top(a)<alone*1.4,'and climb higher as one: '+top(a)/alone)
+ const [c,d]=run([cloud(0),cloud(3000)],60,1/8);assert(Math.abs(c.sway.x-a.sway.x)<.05*a.sway.x&&Math.abs(c.sway.z-a.sway.z)<.05*a.sway.z,'the same at any frame rate')
+ const near=run([cloud(0),cloud(900)],1.2);assert(near[0].sway.x<-5,'young fireballs push each other apart: '+near[0].sway.x)
+ const old=cloud(0,{time:20}),young=cloud(1500,{time:-1});run([old,young],25);assert(old.sway.x>0&&young.sway.z>old.sway.z,'the later one is drawn up through the older')
+ const far=run([cloud(0),cloud(40000)],30);assert(!far[0].mates.length&&Math.hypot(far[0].sway?.x||0,far[0].sway?.z||0)<1e-9)
+ const mixed=run([cloud(0),{kind:1,power:5,r:220,x:1800,y:300,z:40,time:0}],40);assert(mixed[1].sway.x<mixed[0].sway.x*-1,'the small one gives way more')
+ const many=run(Array.from({length:12},(_,i)=>cloud(700*i,{y:300*(i%4),time:-i*.7})),50,.25);assert(many.every(q=>q.mates.length<=3&&Object.values(q.sway).every(Number.isFinite)))
+ const [blown]=run([cloud(0)],10,1/30,(x,y,h,dt)=>[5*dt,0]);assert(Math.abs(blown.sway.x-50)<1,'a front shoves a single cloud')
+ // Their dust stops where it meets and piles up there.
+ const flat={terrainLevel:()=>0,waterDepth:()=>0},pair=[cloud(0),cloud(3000)],one=cloud(0)
+ for(const q of [...pair,one])blastModel.survey(q,flat);run(pair,30);one.time=30
+ const lie=q=>blastModel.lie(q,blastModel.shape(q)),l=lie(pair[0]),free=lie(one),n=blastModel.cells
+ assert(l.rim[0]<1.13*1500&&free.rim[0]>2000&&Math.abs(l.rim[24]-free.rim[24])<1)
+ const depth=x=>l.data[4*(Math.round((n-1)/2)*n+Math.round((x/l.half*.5+.5)*(n-1)))+2]
+ assert(depth(1500)>1.8&&Math.abs(depth(-1500)-1)<.05,'a wall of dust between them: '+depth(1500))
+ console.log('Clouds that push, draw together, join and pile up their dust passed')
+}
+
 // The engine leaves out its flat water sheet and ring once the picture is
 // drawn as a volume, and hands over the air and soil of the place.
 {
