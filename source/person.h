@@ -309,6 +309,10 @@ void visage(const Wear &w,int level){
    const V d=norm(v[k]-Middle);v[k]=v[k]+raise(v[k],d,q.slot);}
   skull[skulls++]={v[0],v[1],v[2]};skull[skulls++]={over(v[0]),over(v[2]),over(v[1])};
  }
+ if(l.hat&&l.hat!=people::Hood){ // The skin under a hat gives way to it.
+  float top=0;for(int i=from;i<np;i++)top=mx(top,P[i].at.z);
+  for(int i=from;i<np;i++){V &q=P[i].at;const float k=1-.09f*sm(.40f*top,.52f*top,q.z);q.x*=k;q.y=Middle.y+(q.y-Middle.y)*k;}
+ }
  for(int i=from;i<np;i++)P[i].at=P[i].at+shift;
  // Eyes turn on their own bones. Rings: angle from the gaze, and a colour.
  const V iris=rgb(l.iris),white=rgb(0xf3f0ec),ink=rgb(0x120d10);
@@ -533,6 +537,7 @@ Wear dress(const Look &l,const Shape &shape,float open,float hem,int gear,int fa
  }
  w.face=face;return w;
 }
-// Cartoon heads stay large. Everyone else keeps a natural one.
-float headSize(float big){return big<1.1f?1+.5f*(big-1):1.05f+1.25f*(big-1.1f);}
+// A little larger than life, so a face still reads across a square. Cartoon
+// heads stay larger than that.
+float headSize(float big){return mx(1.12f+.5f*(big-1),1.05f+1.25f*(big-1.1f));}
 }

@@ -84,7 +84,7 @@ float crowding=1;
 void resident(int i,int kind,const Outfit *own,float x,float y,float z,float heading,float grow,float d,bool fallen,float stride,V viewer){
  const int gear=own?own->gear:kind-3;
  const bool guard=gear==Spear;const Look &l=own?own->look:folk[kind-3];
- const float legs=own?own->legs:1,big=own?person::headSize(own->head):1,tall=own?own->height:1;
+ const float legs=own?own->legs:1,big=own?person::headSize(own->head):person::headSize(1),tall=own?own->height:1;
  const int detail=d<people::closeUp()*1.15f?2:d<48*detailScale*crowding?1:0;
  NearSide visible;
  figure::plain=d>11;
@@ -131,7 +131,7 @@ void resident(int i,int kind,const Outfit *own,float x,float y,float z,float hea
   P.hip[k]=top;P.toe[k]=norm(toe);P.kneeAhead[k]=norm(ahead-r*(.10f*j));
   P.knee[k]=person::bend(top,boot,upper,lower,P.kneeAhead[k]);P.ankle[k]=boot;
  }
- float smile=own?own->smile*(.7f+.3f*sm(9,4,d)*still)+.3f*signal:guard?-.25f:.45f+.55f*mx(signal,sm(9,4,d)*still);
+ float smile=own?mn(1.1f,(own->smile+.25f)*(.8f+.2f*sm(9,4,d)*still)+.3f*signal):guard?-.25f:.45f+.55f*mx(signal,sm(9,4,d)*still);
  // A head sits on its neck. A large one grows up from there.
  const V rest=person::headRest(w),nape=person::visages[w.face].skull;
  const float size=big*grow;

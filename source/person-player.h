@@ -95,11 +95,11 @@ void Doll::finish(int level){
  for(const Idle &q:idle)if(q.on)figure::open(q.at,q.along,q.in,q.curl,q.side,gloves(q.style,false),q.elbow);
  const people::Guise *g=style==11?people::guise:nullptr;
  const V nape=visages[w.face].skull,collar=p.body.at(0,rest.y+nape.y-j.hips.y,rest.z+nape.z-j.hips.z);
- people::Frame h;h.s=s*(g?headSize(g->head):1);
+ people::Frame h;h.s=s*headSize(g?g->head:1);
  h.f=whole?norm(gaze):ahead;h.r=norm(cross(h.f,axis));h.u=cross(h.r,h.f);
  if(g){h.r=h.r*g->wide;h.u=h.u*g->tall;}
  h.p=collar-(h.f*nape.y+h.u*nape.z)*h.s;p.head=h;p.gaze=h.f;
- p.blink=sm(.988f,.998f,cos1(T*1.21f+people::chosen*1.7f+style));p.smile=g?g->smile:.55f;
+ p.blink=sm(.988f,.998f,cos1(T*1.21f+people::chosen*1.7f+style));p.smile=g?mn(1,g->smile+.25f):.8f;
  Bone4 bone[Bones];bones(w,j,p,bone);
  const int from=count;
  draw(*m,bone,p.blink,p.smile,guestStance||pilot[0]==4?0:dustCoat);
