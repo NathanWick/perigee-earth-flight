@@ -94,6 +94,7 @@ function leap(t=performance.now()){
  if(globalThis.mounts?.active&&!panel&&!paused){mounts.off(true);return}
  if(s.climb&&!panel&&!paused){giants.interact("Space");return}
  if(!s.walk||s.climb||panel||paused)return
+ if(globalThis.games&&!games.allows('jump'))return
  s.ducking=false
  if(solid(s.body)&&jumpActor===s&&t-lastJump<350){lastJump=-Infinity;wings();return}
  jumpActor=s;lastJump=t

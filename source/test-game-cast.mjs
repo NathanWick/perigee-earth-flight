@@ -175,4 +175,33 @@ const country=(o={})=>{
  t.go(3);assert.equal(t.of('ball').length,15);t.cast.act([{setup:'rack'}],{});t.go(.1)
  assert.equal(t.of('ball').length,15,'laid again, not doubled');assert.equal(t.run.vars.score,15);assert.equal(t.of('cue').length,1)
 }
+// Marching in ranks. No row knows a path: it follows from keeping on, turning
+// back at the edge and doing what the neighbour did.
+{
+ const g=named('march'),t=stage(g,mode(g,'three'),{world:{floor:(x,y)=>.2*y+Math.sin(x/9)}}),glims=()=>t.cast.actors.filter(a=>a.tags.includes('glim')&&!a.gone),at=()=>glims().map(a=>t.cast.frame.of(a.p))
+ t.player.p=[0,0,2];assert.equal(glims().length,40);const first=at(),turns=[];let last=1
+ for(let i=0;i<240;i++){
+  t.go(.1);const way=Math.sign(glims()[0].v[0]);if(way&&way!==last){turns.push(at());last=way}
+  assert(at().every(([r])=>Math.abs(r)<23.2),'nobody leaves the field')
+ }
+ assert(turns.length>=2,'they come back from both edges')
+ const now=at(),fell=first.map((q,i)=>q[1]-now[i][1]);assert(Math.min(...fell)>=4.9&&Math.max(...fell)<=7.6,'each came nearer by whole steps');assert(new Set(fell.map(n=>Math.round(n/2.5))).size<=2)
+ // Ranks hold, although each only minds its neighbours.
+ for(let r=0;r<5;r++){const row=now.slice(r*8,r*8+8);for(let i=1;i<8;i++)assert(Math.abs(row[i][0]-row[i-1][0]-3.6)<1.2,'ranks hold')}
+ for(const a of glims())assert(Math.abs(a.p[2]-(.2*a.p[1]+Math.sin(a.p[0]/9))-1.7-a.lift)<1,'they follow the hill')
+ // The outer files fall: the rest go farther before they turn.
+ const t2=stage(g,mode(g,'three')),list=()=>t2.cast.actors.filter(a=>a.tags.includes('glim')&&!a.gone);t2.player.p=[0,-50,1]
+ for(const a of list())if(t2.cast.frame.of(a.p)[0]>0)t2.cast.act([{harm:'what',by:1}],{actors:{what:a},by:'player'})
+ t2.cast.settle();assert.equal(list().length,20);assert.equal(t2.run.vars.score,360);assert(t2.run.vars.pace>3,'fewer are faster')
+ let most=0;for(let i=0;i<120;i++){t2.go(.1);most=Math.max(most,...list().map(a=>t2.cast.frame.of(a.p)[0]))}
+ assert(most>21&&t2.count('edge')>0)
+ // Two bands out of each other's reach go their own ways.
+ const two=stage({...g,narrator:{...g.narrator,setup:{start:[{kind:'bell',at:[15,60],move:[1,0,0]},{kind:'bell',at:[-15,60],move:[1,0,0]}]}}},mode(g,'three'));two.player.p=[0,-50,1];two.go(5.3)
+ const [p,q]=two.of('bell').map(a=>Math.sign(a.v[0]));assert.equal(p,-1);assert.equal(q,1)
+ // All down: the next round is laid out again, faster, and only once.
+ for(const a of list()){t2.cast.act([{harm:'what',by:1}],{actors:{what:a},by:'player'});t2.cast.settle()}
+ assert.equal(t2.run.vars.wave,2);assert.equal(t2.run.vars.pace,2.5);t2.go(4);assert.equal(list().length,40);assert.equal(t2.of('flag').length,6);assert.equal(t2.of('boulder').length,4)
+ // One of them at the near end is the end.
+ const a=list()[0],[dx,dy]=t2.cast.frame.way(0,.5);a.p=[dx,dy,1.7];a.mind=null;t2.go(.1);assert.equal(t2.run.over?.title,'The hill is theirs')
+}
 console.log('Contacts, carrying, spawning, credit and three games on the same parts passed')

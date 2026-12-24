@@ -421,6 +421,7 @@ function canOrbitWalker(q){
   !(typeof fieldcraft!=='undefined'&&(fieldcraft.placing||fieldcraft.seated))
 }
 function turnWalker(q,angle,idle=canOrbitWalker(q)&&!q.orbitReturn&&q.v<.12){
+ if(globalThis.games)angle=games.swing(q,angle)
  q.yaw+=angle
  if(idle&&angle){
   const a=(q.walkOrbit||0)+angle
