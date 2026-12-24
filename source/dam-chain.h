@@ -9,13 +9,14 @@ struct Joint {
  bool gone;
  float raise; // the level of a taller dam below, which will drown this one
  float x,y;   // where the water above meets the wall
+ int wall;    // a cell of it
  Gauge gauge;
 };
 constexpr int maxStretches=250;
 Joint joint[maxJoints];
 int joints;
 // In `mark`, positive: a stretch of open water. Negative: wall of joint -n-1.
-Task<int> survey(int size){
+Task<int> dams(int size){
  struct Stretch{int start;bool ends;};
  static Stretch stretch[maxStretches+1];
  int total=0;joints=0;
@@ -67,7 +68,7 @@ Task<int> survey(int size){
   int id=0;
   while(id<joints&&(joint[id].from!=from||joint[id].to!=to))id++;
   if(id==maxJoints){failed=true;return;}
-  if(id==joints)joint[joints++]={stretch[from].start,stretch[to].start,from,to,-1,0,false,dry,float(near[high].x/near[high].touch),float(near[high].y/near[high].touch),{}};
+  if(id==joints)joint[joints++]={stretch[from].start,stretch[to].start,from,to,-1,0,false,dry,float(near[high].x/near[high].touch),float(near[high].y/near[high].touch),wall,{}};
   joint[id].touch+=most;
   for(int a=0;a<n;a++)mark[path[a]]=short(-id-1);
  });
@@ -88,7 +89,17 @@ Task<int> survey(int size){
    if(k!=j&&!joint[k].gone&&joint[k].to==joint[j].from&&(joint[j].up<0||joint[k].touch>joint[joint[j].up].touch))joint[j].up=k;
  }
  co_await eachCell(size,[&](int i){if(state[i].side!=Land)state[i].side=Channel;});
- co_return failed||left<2?0:left;
+ co_return failed?0:left;
+}
+Task<int> survey(int size){
+ int n=co_await dams(size);
+ co_return n<2?0:n;
+}
+// The label of a wall that parts the river and one of its cells, or 0.
+Task<int> barrier(int size,int &wall,int &count){
+ count=co_await dams(size);
+ if(count)for(int j=0;j<joints;j++)if(!joint[j].gone){wall=joint[j].wall;co_return -j-1;}
+ co_return 0;
 }
 // Returns false if the dams have no clear order. Then the caller goes on with
 // its single cut, as for one dam.
