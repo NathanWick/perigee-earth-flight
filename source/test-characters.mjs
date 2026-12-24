@@ -98,11 +98,10 @@ const plainSuit=shot('')
 const ids=['mira','rowan','ivo','sentinel.1','ann','baldhood','beehivenone'],seen=ids.map(shot)
 assert.equal(new Set([plainSuit,...seen]).size,ids.length+1,'each look is its own picture')
 assert.equal(shot(''),plainSuit,'taking it off leaves nothing behind')
-// The village shows people until somebody picks the trolls, and remembers it.
-assert.equal(localStorage.getItem('nmc.villageTrolls')??null,null);assert.match($('villageFolk').textContent,/People/)
-$('villageFolk').onclick();assert.notEqual(shot('mira'),seen[0],'trolls instead of people');assert.equal(localStorage.getItem('nmc.villageTrolls'),'1')
-$('villageFolk').onclick();assert.equal(shot('mira'),seen[0],'and back');assert.equal(localStorage.getItem('nmc.villageTrolls'),'0')
-$('villageFolk').onclick()
+// The village shows trolls until somebody picks the people, and remembers it.
+assert.equal(localStorage.getItem('nmc.villageTrolls')??null,null);assert.match($('villageFolk').textContent,/Trolls/)
+$('villageFolk').onclick();assert.notEqual(shot('mira'),seen[0],'people instead of trolls');assert.equal(localStorage.getItem('nmc.villageTrolls'),'0')
+$('villageFolk').onclick();assert.equal(shot('mira'),seen[0],'and back');assert.equal(localStorage.getItem('nmc.villageTrolls'),'1')
 // Others in a room see it, from the fraction of a number old pages ignore.
 assert.equal(new Set(characters.list.map(p=>characters.sign(p.who))).size,characters.list.length)
 globalThis.pilotStyle=11;globalThis.pilotLook='ann'
