@@ -13,9 +13,12 @@ float viewRange(const framewood::Timber &q){
 }
 // Plants and what stands indoors keep their colour. The rest weathers.
 float damp;
+// Lamps are lit at dusk, and most windows with them. Some people go to bed.
+bool evening(){return grove::daylight<.34f;}
+bool lit(const framewood::Timber &q){return evening()&&!shadowPass&&(q.style==Glow||(q.style==Glass&&rand1(U(q.center.x*7)*31+U(q.center.y*7)*17+U(q.center.z*3))<.78f));}
 V aged(const framewood::Timber &q,int i){
  V c=rgb(q.tint);
- if(!ages::shown()||q.style==Foliage||q.style==Furniture||q.style==Inside||q.style==Hidden)return c;
+ if(!ages::shown()||q.style>=Glass||q.style==Foliage||q.style==Furniture||q.style==Inside||q.style==Hidden)return c;
  return ages::worn(c,ages::Painted,ages::since(0),damp,rand1(i*9871+1331));
 }
 void drawMember(const framewood::Timber &q){
@@ -27,6 +30,8 @@ void drawMember(const framewood::Timber &q){
   float d=root(d2);
   space(q.center,0,1,d);
   V col=aged(q,int(&q-parts));
+  const bool lamp=lit(q);const int first=count;
+  if(lamp)col=mix(col,rgb(0xffc561),.72f);
   if(q.style==Dome||q.style==Cone){
    const int sides=d<60?24:d<260?16:10,rings=q.style==Cone?1:d<60?7:d<260?5:3;
    V last[25];
@@ -42,7 +47,7 @@ void drawMember(const framewood::Timber &q){
     for(int i=0;i<=sides;i++)last[i]=row[i];
    }
    if(q.style==Cone&&q.t>.02f){V top={q.a.x,q.a.y,q.b.z};for(int i=0;i<sides;i++)surface(top,last[i],last[i+1],col);}
-  }else if(q.style==3){
+  }else if(q.style==Foliage||q.style==Glow){
    oval(q.center,{q.w,q.t,q.length*.5f},col,d<40?7:5);
   }else if(!q.t){
    // Close the circular dials and the ends of the rail posts.
@@ -72,6 +77,8 @@ void drawMember(const framewood::Timber &q){
     faceAt(u*s,v,l*s);faceAt(v*s,l,u*s);faceAt(l*s,u,v*s);
    }
   }
+  // Alpha 64 is the renderer's emissive channel.
+  if(lamp)for(int i=first;i<count;i++)verts[i].c=(verts[i].c&0xffffff)|0x40000000;
 }
 void moving(){
  if(!ready||!nMovable||distance2(X,Y,1)>225)return;
@@ -104,7 +111,7 @@ void draw(){
    }
    while(k<buildings&&i>=blocks[k].end)k++;
    auto &q=parts[i];
-   bool shell=q.style==Skyline||q.style>=Dome||q.style==Proxy||q.style==Wall||q.style==Structure||(q.style==Rail&&memberRange(q)>353);
+   bool shell=q.style==Skyline||q.style==Dome||q.style==Cone||q.style==Proxy||q.style==Wall||q.style==Structure||(q.style==Rail&&memberRange(q)>353);
    if(q.style==Moving||shell!=(pass==0))continue;
    if(k<buildings&&i>=blocks[k].begin){
     // Re-evaluate on entry even when the first batch was culled.

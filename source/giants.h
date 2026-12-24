@@ -200,7 +200,7 @@ void colossus(float *q,int id){
  bool rock=q[5]==0,metal=q[5]==2,bell=q[5]==3;
  Stance stance={q,id,t,q[9],bob,lean,hit,death<0,pos(lean,0,775+bob),pos(lean+(rock?23:79),0,(metal?864:853)+bob)};
  V primary=metal?rgb(0x738b9c):mix(rock?rgb(0x6d6860):rgb(0x40575a),rgb(0xe0a171),hit*.46f),dark=metal?rgb(0x1c2a35):rock?rgb(0x25211f):rgb(0x0e1719);
- if(bell){primary=mix(rgb(0x4f9484),rgb(0xffc27a),hit*.46f);dark=rgb(0x3a2618);}
+ if(bell){primary=mix(rgb(0x5a6064),rgb(0xffc27a),hit*.46f);dark=rgb(0x25292c);}
  V glow=metal||bell?rgb(0xffb441):rock?V{255,111+73*pulse,30}:V{69,208+45*pulse,246};
  start[id]=count;
  memset(afterPart[id],0,sizeof afterPart[id]);
@@ -213,7 +213,10 @@ void colossus(float *q,int id){
  {
   Coat hide={rock?STONE:metal||bell?PLATE:SCALE,primary*(rock?.9f:.96f),dark,rgb(0xe6eef7),rock?30.f:metal||bell?0.f:17.f,rock?.75f:0.f,8};
   Ring r[17];int n=0;
-  for(int j=0;j<=18;j+=farRig?3:j<16?2:1){float *s=ridges[id][j],w=s[3];r[n++]={pos(s[0],s[1],s[2]-w*1.02f),w*1.13f,w*.98f};}
+  for(int j=0;j<=18;j+=farRig?3:j<16?2:1){float *s=ridges[id][j],w=s[3];
+   // Bellwether trails a flat iron ramp, not a heavy tail.
+   if(bell)r[n++]={pos(s[0],s[1],s[2]-w*.47f),w*.98f,w*.43f};else
+   r[n++]={pos(s[0],s[1],s[2]-w*1.02f),w*1.13f,w*.98f};}
   for(int from=0;from+1<n;from+=5){
    // Overlap by one ring on each side so the curve stays continuous.
    int a=mx(0,from),m=mn(n-a,6);hide.salt=8+from;if(m>1)skin(r+a,m,axisY,20,m*7,hide);
@@ -238,7 +241,7 @@ void colossus(float *q,int id){
    surface(l,m,u,col*.85f);surface(u,m,z,col*.85f);
    if(refine>.001f){
     V p=mix(l,u,.47f);
-    if(metal||bell)beam(l,m,4,4,rgb(0xe17b3e),4);
+    if(metal||bell)beam(l,m,4,4,bell?rgb(0xa3a9ac):rgb(0xe17b3e),4);
     else beam(p,p+(A*(w*side*.35f)+axisZ*(w*.58f)-axisX*(.33f*w))*refine,w*.27f*refine,.4f,rock?slate:deep,6);
     int first=count;
     beam(l,m,.29f,.32f,glow,4);shine(first);

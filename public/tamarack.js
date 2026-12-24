@@ -34,6 +34,7 @@ globalThis.tamarack=(()=>{
   patch('lawn',-12,0,36,112,{margin:14});patch('lawn',80,0,38,112,{level:3.2,margin:12})
   patch('lawn',-94,0,24,112,{level:-.4,margin:14})
   m.townPond(-62,-58,12,36)
+  patch('paving',4.8,7,1.8,40,{color:0xb0a48e});patch('paving',-4.8,-8,1.8,26,{color:0xb0a48e})
   road(0,0,3,104,{color:0x6a625a,side:0xb0a48e,line:0});road(27,6,25,2.4,{color:lane,side:0,line:0});road(49,0,2.6,88,{color:lane,side:0,line:0})
   road(-24,-78,23,2.2,{color:lane,side:0,line:0});road(-92,-40,2.2,48,{color:lane,side:0,line:0});road(-84,-78,9,2.2,{color:lane,side:0,line:0})
   for(const lay of roads)lay()
@@ -79,9 +80,9 @@ globalThis.tamarack=(()=>{
    bell(f,2.6,2,.95,1.7,0xd08648);pole(2.6,2,.2,.12,1.9,0x3a332c,furniture);bell(f,6.4,-2.4,.25,1.15,patina);bell(f,8.6,-2.8,.25,.85,copper)
   })
   // The clockmaker, with a dial that fills the gable.
-  keep(16,-20,8,7)
+  keep(10.4,-27,6,5)
   group(()=>{
-   const f=frame(16,-20,1),w=9.4,d=9,h=4.2
+   const f=frame(10.4,-27,1),w=9.4,d=9,h=4.2
    walls(f,{w,d,h,wall:0x3f5f63,edge:cream,sill:.7,tall:2});front(f,{w,d,z:h+.18,rise:5.4,roof:0x5a3a34,wall:0x3f5f63,over:.6});swing(f,0,d,copper)
    f.beam([0,-d/2-.12,h+2],[0,-d/2-.4,h+2],1.55,cream,skyline);f.beam([0,-d/2-.1,h+2],[0,-d/2-.34,h+2],1.75,copper,skyline)
    for(let i=0;i<12;i++){const q=i/12*TAU;f.box(1.25*Math.sin(q),-d/2-.43,h+2+1.25*Math.cos(q),.13,.06,.24,dark,skyline)}
@@ -89,9 +90,9 @@ globalThis.tamarack=(()=>{
    f.box(0,-d/2-.22,3.62,7.4,.2,.8,dark,rail);f.text('CLOCKS',0,-d/2-.36,3.34,.56,0xf2c667,rail);counter(f,w,d,.2,oak,[copper,cream,patina])
   })
   // The cider house: a barn cut from tamarack logs, with its press outside.
-  keep(17,26,9,11)
+  keep(61,7,9,11)
   group(()=>{
-   const f=frame(17,26,1),{box,pole,beam}=f,w=15,d=10,h=3.8
+   const f=frame(61,7,1),{box,pole,beam}=f,w=15,d=10,h=3.8
    walls(f,{w,d,h,wall:0x7d5534,edge:dark,wide:2.4,sill:.9,tall:1.7,pane:warm});gable(f,{w,d,z:h+.18,rise:4.6,roof:0x54604a,wall:0x7d5534,over:1})
    for(let i=0;i<7;i++)for(const s of both)beam([-w/2-.3,s*(d/2+.02),.45+i*.54],[w/2+.3,s*(d/2+.02),.45+i*.54],.16,i%2?0x855c39:0x70492b,s<0&&i<5?furniture:near)
    box(0,-d/2-.34,4.15,8.6,.2,.95,dark,rail);f.text('CIDER HOUSE',0,-d/2-.48,3.82,.66,0xe8a62c,rail);counter(f,w,d,.2,oak,[0xc2401f,0xe8a62c,0x8a9a3c]);chimney(f,-5,1.6,4.4,5.6,1.2)
@@ -110,18 +111,85 @@ globalThis.tamarack=(()=>{
    f.box(0,d/2-.24,1.9,5.6,.08,1.5,0x2f4a3c,furniture)
   })
   // The inn on the shady side, two floors under one long roof.
-  keep(-17,-24,8,11)
+  keep(-11,-24,6,9)
   group(()=>{
-   const f=frame(-17,-24,3),{box}=f,w=16,d=9.6
+   const f=frame(-11,-24,3),{box}=f,w=16,d=9.6
    walls(f,{w,d,h:3.2,wall:cream,edge:oak,wide:1.7,floor:0x80573a,pane:warm});box(0,0,3.45,w+.7,d+.9,.24,oak)
    for(const s of both){box(0,s*(d/2+.2),4.95,w+.4,.2,2.8,cream);box(s*(w/2+.1),0,4.95,.2,d+.5,2.8,cream)}
    for(let i=0;i<5;i++){window_(f,(i-2)*3.1,-d/2-.24,4.9,1.2,1.4,oak,warm,0);if(i<4)for(const q of both)f.beam([(i-1.5)*3.1-q*.42,-d/2-.34,3.6],[(i-1.5)*3.1+q*.42,-d/2-.34,6.3],.07,oak,near)}
    gable(f,{w:w+.4,d:d+.6,z:6.35,rise:3.6,roof:0x6a3c30,wall:cream,over:.8});chimney(f,5.4,1.4,6.8,5,1.2);chimney(f,-5.4,1.4,6.8,5,1.2);swing(f,0,d,0x8a2f26)
    f.beam([3.4,-d/2,3],[3.4,-d/2-1.7,3],.07,iron,near);box(3.4,-d/2-1.05,2.35,.1,1.1,.9,dark,rail);bell(f,3.4,-d/2-1.05,2.1,.42,0xe0a847)
-   f.text('THE QUIET BELL',0,-d/2-.4,3.55,.5,oak,rail);lounge(f,w,d,.2,0x8a2f26);counter(f,w,d,.2,oak,[0xc2401f,cream,patina])
+   box(0,-d/2-.4,3.8,7,.1,.86,dark,rail);f.text('THE QUIET BELL',0,-d/2-.5,3.55,.5,0xf2c667,rail);lounge(f,w,d,.2,0x8a2f26);counter(f,w,d,.2,oak,[0xc2401f,cream,patina])
   })
-  cottage(-15.5,-2,3,{wall:0xd9b36a,roof:0x5a4a42,door:0x2f5f63});cottage(-15.5,82,3,{wall:0x8fa39a,roof:0x6a3c30,door:0xc2401f});cottage(15.5,82,1,{wall:0xe6d6b8,roof:slate,door:patina})
+  cottage(-15.5,82,3,{wall:0x8fa39a,roof:0x6a3c30,door:0xc2401f});cottage(15.5,82,1,{wall:0xe6d6b8,roof:slate,door:patina})
   for(const [v,wall,roof,door] of [[-74,0xb8c2b0,0x5a3a34,0xb0472e],[-46,0xe2c79a,slate,0x3f5f63],[-20,0x9fb0b8,0x6a4a34,0xd9862c],[34,0xd8a583,0x4a4a48,0x3c6b52],[62,0xefe3cb,0x7a4030,0x35506b]])cottage(61,v,1,{wall,roof,door,porch:v%4===0})
+
+  // ------------------------------------------------------- the shops
+  // Main Street stands wall to wall. One builder, so a shop is its colours,
+  // its storeys, its roof and what it sells. The ground floor is a room.
+  function shop(v,w,side,{floors=2,wall,edge=cream,roof='flat',tiles=slate,word,letters=cream,board=dark,awning,goods=[copper,cream,patina],door=0,brow}){
+   const d=10,low=3.5,storey=3.1,u=side*(5.6+d/2),top=low+.18+(floors-1)*storey
+   keep(u,v,d/2+1,w/2+.4)
+   group(()=>{
+    const f=frame(u,v,side>0?1:3),{box}=f,face=-d/2
+    walls(f,{w,d,h:low,wall,edge,door,wide:1.5,sill:.55,tall:1.9,pane:0xbfe0e4,floor:0x9a6a42})
+    if(floors>1){
+     box(0,0,(low+.18+top)/2,w,d,top-low-.18,wall)
+     const n=Math.max(2,Math.round(w/3))
+     for(let k=1;k<floors;k++)for(let i=0;i<n;i++)for(const s of both){
+      const x=(i+.5)*w/n-w/2,z=low+.18+(k-.5)*storey
+      window_(f,x,s*d/2,z,1.05,1.7,edge,0x9fc4cf,0);if(s<0)box(x,face-.14,z+1.05,1.5,.26,.2,edge,near)
+     }
+    }
+    // The signboard over the window, and an awning that shades the walk.
+    box(0,face-.14,low-.12,w-.3,.24,.78,board);f.text(word,0,face-.3,low-.36,.52,letters)
+    if(awning)for(let i=0,n=Math.round(w/.62);i<n;i++){const a=(w-.5)/n,x=(i+.5)*a-(w-.5)/2;f.pitch(x,face-1.45,2.42,face-.1,3.0,a+.01,.05,awning[i%2],rail);box(x,face-1.45,2.31,a+.01,.05,.24,awning[i%2],rail)}
+    if(roof==='flat'){
+     flat(f,{w,d,z:top,color:0x5b5750,edge:wall,lip:.6})
+     box(0,face-.24,top+.62,w+.3,.62,.3,edge,skyline);box(0,face-.12,top+.32,w+.1,.34,.3,edge,skyline)
+     for(let i=0,n=Math.round(w/1.1);i<n;i++)box((i+.5)*w/n-w/2,face-.36,top+.38,.16,.34,.34,edge,near)
+     if(brow)box(0,face-.1,top+1.15,w*.42,.3,.9,edge,skyline)
+    }else if(roof==='steep'){
+     // A mansard: steep slate on every side, a flat lid and round-headed dormers.
+     const r=2.7,i=1.15
+     box(0,0,top+.1,w+.7,d+.7,.3,edge,skyline)
+     for(const s of both){f.pitch(0,s*(d/2+.1),top+.2,s*(d/2-i),top+r,w+.1,.22,tiles);f.side(0,s*(w/2+.1),top+.2,s*(w/2-i),top+r,d+.1,.22,tiles)}
+     box(0,0,top+r/2,w-1.7,d-1.7,r-.1,tiles,skyline);box(0,0,top+r+.06,w-2*i+.3,d-2*i+.3,.26,edge,skyline)
+     const n=Math.max(2,Math.round(w/4))
+     for(let k=0;k<n;k++){const x=(k+.5)*w/n-w/2;box(x,face+.55,top+1.3,1.5,1.3,1.7,tiles,skyline);window_(f,x,face-.1,top+1.25,.95,1.25,edge,0x9fc4cf,0);f.beam([x,face-.2,top+2.05],[x,face+1.1,top+2.05],.78,tiles,skyline)}
+     chimney(f,w/2-1.3,2,top+r,2.2)
+    }else{
+     front(f,{w,d,z:top,rise:3.7,roof:tiles,wall,over:.5});window_(f,0,face-.02,top+1.25,1.6,1.3,edge,0x9fc4cf,0)
+     for(let k=0;k<Math.floor(top/.62)-6;k++)box(0,face-.115,low+.5+k*.62,w,.05,.07,edge===cream?0x4d7f8a:edge,near)
+    }
+    counter(f,w,d,.2,oak,goods)
+   })
+   return {u,v,d,top}
+  }
+  const candy=[0xc2401f,0xe8a62c,cream,0x8a9a3c]
+  shop(-15.4,13,1,{floors:3,wall:0x74382f,edge:0xc9a58c,roof:'steep',word:'HARDWARE',awning:[0x8a2f38,0xe9dcc6],goods:[iron,copper,0x8a5a34]})
+  shop(-3.1,11,1,{wall:0xd9772e,edge:0xf1dfb8,word:'MAPLE LUNCH',board:0xf0e4c8,letters:0xb8321f,awning:[0x55704a,0xe9e2c4],goods:candy,brow:true})
+  shop(26.6,8.6,1,{floors:3,wall:0xc9a878,edge:0x8a6a4a,word:'POST',goods:[cream,0xb0472e]})
+  shop(35.6,9,1,{wall:0x3f7f8c,edge:cream,roof:'front',tiles:0x3d4650,word:'BOOKS',awning:[0xa58a3a,0xa58a3a],goods:[0x8a2f26,0x35506b,0xe8a62c,0x3c6b52]})
+  shop(-9,13,-1,{floors:3,wall:0x9c4a34,edge:0xe2d3b4,roof:'steep',tiles:0x44505a,word:'TOWN HALL',board:0x35506b,goods:[cream,oak]})
+  shop(2.2,8.8,-1,{wall:0xe0b04e,edge:cream,word:'BAKERY',awning:[0xd8583a,0xf4e8cc],goods:[0xd9a35a,0xc98a4a,cream]})
+  shop(11.9,10,-1,{wall:0x5f7d56,edge:0xe9dcc0,word:'GROCER',awning:[0x3c6b52,0xe9e2c4],goods:candy,brow:true})
+  // The picture house, with a lit marquee and its name down a fin.
+  {const {u,v,d,top}=shop(16,12,1,{wall:0x7d8450,edge:0xe6d9a8,word:'TICKETS',board:0x5a2420,letters:0xf2c667,goods:candy})
+   group(()=>{
+    const f=frame(u,v,1),{box}=f,face=-d/2
+    box(0,face-1.15,4.3,10,2.1,1.15,0x5a2420);box(0,face-2.24,4.3,9.4,.1,.85,0xfff0c4,14);f.text('THE LAST TRAIN',0,face-2.32,4.04,.52,0x8a1f1a,rail)
+    for(const z of [3.74,4.88])for(let i=0;i<13;i++)f.globe((i-6)*.8,face-2.26,z,.17,0xffe3a0)
+    box(0,face-.75,top+.9,1.25,1.2,6.6,0xb8321f,skyline);box(0,face-.75,top+4.4,1.55,1.4,.3,0xf2c667,skyline)
+    ;[...'LANTERN'].forEach((c,i)=>f.text(c,0,face-1.42,top+3.3-i*.86,.66,0xffe9b0,skyline))
+   })}
+  // The barber, one low room with a turning pole.
+  shop(43.4,6,1,{floors:1,wall:0xb8452f,edge:cream,word:'BARBER',goods:[cream,0x9fc4cf],brow:true})
+  {const f=frame(5.1,40.9,1);f.pole(0,0,1.05,1.5,.13,cream,rail);for(let i=0;i<5;i++)f.pole(0,0,1.15+i*.28,.12,.14,i%2?0x35506b:0xc2301f,rail);for(const z of [.95,2.5])f.pole(0,0,z,.14,.18,iron,rail)}
+  // Telephone poles down the shady kerb, with wires that sag between them.
+  {const pole=v=>[-3.6,v],line=[-97,-67,-37,-7,23,53,83],hang=[]
+   for(const v of line){const [u]=pole(v),f=frame(u,v,1);f.pole(0,0,-.2,9,.13,0x4a3526);for(const z of [7.7,8.4])f.beam([0,-1,z],[0,1,z],.07,0x4a3526,structure);hang.push(f)}
+   for(let i=0;i+1<line.length;i++)for(const y of [-.85,.85])for(let k=0;k<4;k++){const sag=t=>8.5-4*.9*t*(1-t),a=k/4,b=a+.25;hang[i].beam([30*a,y,sag(a)],[30*b,y,sag(b)],.018,iron,near)}}
 
   // ------------------------------------------------------- the mill
   keep(-39,-46,9,9)
@@ -158,7 +226,7 @@ globalThis.tamarack=(()=>{
   // Round prints as wide as a cart, pressed into the wood's edge.
   for(let i=0;i<7;i++){const u=-80-(i%2)*7,v=16+i*12;patch('earth',u,v,2.9,2.9,{level:-.95,margin:1.6,color:0x6b5a38,round:1});keep(u,v,5,5)}
   sign(6.6,-96,2,'TAMARACK HOLLOW',{size:.62,board:dark,letters:0xf2c667,post:oak});sign(6.6,96,0,'TAMARACK HOLLOW',{size:.62,board:dark,letters:0xf2c667,post:oak})
-  for(let i=0;i<13;i++)lamp((i%2?1:-1)*5.3,-90+i*15,{pole:iron,light:warm,h:3.4})
+  for(let i=0;i<13;i++)lamp((i%2?1:-1)*3.55,-90+i*15,{pole:iron,light:warm,h:3.4})
   for(const v of [-60,-6,50,76])lamp(52.4,v,{pole:iron,light:warm,h:3.2})
 
   // ------------------------------------------------------- the woods
@@ -209,13 +277,13 @@ globalThis.tamarack=(()=>{
  const base={eyes:1.15,head:1.08,smile:.6}
  const folk=[
   ['orla','Orla Venn','Master founder',9.2,-46,{...base,skin:0xb87a52,cut:'bun',hair:0x9a9a98,streak:0xd8d4cc,coat:0x5a3a2a,trousers:0x35383d,trim:0xe0a847,shoulders:1.2,build:.7},{chatty:.8,brave:.9},['A bell is only a hole with good manners.','The big one on the green never rang. Something in the hills answered it all the same.','You can feel Bellwether before you hear it. Watch the cider in your cup.']],
-  ['tobin','Tobin Ash','Clockmaker',9,-16,{...base,cut:'swept',hair:0x4a2c1e,hat:'goggles',coat:0x3f5f63,trousers:0x4b4652,beard:1},{roam:3},['It passes the school at the same time every day. I set the clocks by it now.','Wind it gently. That goes for most things.']],
-  ['maren','Maren Pike','Cider house',9,26,{...base,skin:0x7a4a32,cut:'curls',hair:0x231a18,coat:0xb0472e,trousers:0x4a5a3c,hem:.35},{chatty:.9},['Seven kinds of apple, and I will not say which.','The pressings go up to the wood. Somebody large likes the smell.']],
+  ['tobin','Tobin Ash','Clockmaker',4.5,-24,{...base,cut:'swept',hair:0x4a2c1e,hat:'goggles',coat:0x3f5f63,trousers:0x4b4652,beard:1},{roam:3},['It passes the school at the same time every day. I set the clocks by it now.','Wind it gently. That goes for most things.']],
+  ['maren','Maren Pike','Cider house',53.2,9,{...base,skin:0x7a4a32,cut:'curls',hair:0x231a18,coat:0xb0472e,trousers:0x4a5a3c,hem:.35},{chatty:.9},['Seven kinds of apple, and I will not say which.','The pressings go up to the wood. Somebody large likes the smell.']],
   ['wick','Edda Wick','Lamplighter since the flood',-7.4,20,{...base,cut:'bun',hair:0xe4e0da,hat:'cap',coat:0xe8a62c,trousers:0x35506b,smile:.9},{walk:1.3,roam:8,brave:1},['I light the lamps on this side. Bellwether does the hills.','Forty years, thirteen lamps, one box of matches a week.','It gives rides in its hand. Stand close and ask, and hold your hat.']],
   ['agnes','Agnes Lowe','Teacher',9.4,50,{...base,skin:0xe8bd96,cut:'bob',hair:0x6b4a38,coat:0x6a3c5a,trousers:0x3b3f55,hem:.42},{chatty:.7},['Today we measured a footprint. The whole class fits inside it.','Copper goes green so the metal underneath can rest.']],
   ['hollis','Hollis Reed','Miller',-32,-38,{...base,skin:0xd99c74,cut:'bald',beard:3,hair:0xd8d4cc,coat:0xcfc4ae,trousers:0x6b5a48,belly:.8,build:.9},{walk:.85,roam:4},['Low water, slow flour. High water, stand back.','Trout under the bridge. I did not tell you that.']],
-  ['ines','Ines Calloway','The Quiet Bell',-9.4,-20,{...base,skin:0xc98f66,cut:'braids',hair:0x2a2026,coat:0x2f5f63,trousers:0x4a2f26},{chatty:1},['Rooms are upstairs. The hum in the walls is normal.','People came to see the leaves. They stay for the other thing.']],
-  ['fitch','Fitch','Woodcutter',46,14,{...base,cut:'cropped',hair:0x3b2a20,beard:2,coat:0x8a2f26,trousers:0x35383d,hat:'knit',shoulders:1.25,build:.9},{brave:.8,fight:{when:'struck',damage:13}},['I take one, I plant two. It counts, you know. It really does.','Bellwether carries the long logs down. Never asked for a coin.']]
+  ['ines','Ines Calloway','The Quiet Bell',-4.6,-20,{...base,skin:0xc98f66,cut:'braids',hair:0x2a2026,coat:0x2f5f63,trousers:0x4a2f26},{chatty:1},['Rooms are upstairs. The hum in the walls is normal.','People came to see the leaves. They stay for the other thing.']],
+  ['fitch','Fitch','Woodcutter',46,24,{...base,cut:'cropped',hair:0x3b2a20,beard:2,coat:0x8a2f26,trousers:0x35383d,hat:'knit',shoulders:1.25,build:.9},{brave:.8,fight:{when:'struck',damage:13}},['I take one, I plant two. It counts, you know. It really does.','Bellwether carries the long logs down. Never asked for a coin.']]
  ]
  const known=new Set()
  // Homes stay fixed for good: a co-op world knows people by where they live.

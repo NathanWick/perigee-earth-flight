@@ -62,20 +62,29 @@ globalThis.titanShader=`
      float vein=(1.-smoothstep(width*.3,width,line))*smoothstep(180.,520.,hide.w);
      glow+=vec3(.10,.68,.88)*vein*(.10+.9*beat)*(.34+.8*night);
     }else if(family==3){
-     // Hammered copper gone green, over oak. Measured on the skin itself, so
-     // a small one carries the same marks as a tall one.
+     // Riveted boiler plate with rust at the seams. Measured on the skin
+     // itself, so a small one carries the same marks as a tall one.
      float skin=max(.001,max(length(dFdx(p)),length(dFdy(p)))),k=skin/m;dx*=k;dy*=k;m=skin;
-     float metal=smoothstep(.02,.12,col.g-col.r),a=SHOW(46.),b=SHOW(13.),c=SHOW(3.2);
-     if(a>0.){float v=titanNoise(p/vec3(46.,46.,150.));tone+=.26*(v-.5)*a;}
-     // Rain draws pale runs down the metal and leaves brown where it is worn.
-     float run=titanNoise(p/vec3(15.,15.,170.)),worn=titanNoise(p/vec3(60.,60.,44.)+4.);
-     col=mix(col,vec3(.50,.70,.62)*(.35+.9*dot(col,vec3(.4))),metal*.5*smoothstep(.58,.8,run));
-     col=mix(col,vec3(.42,.23,.12)*(.5+dot(col,vec3(.5))),metal*.72*smoothstep(.60,.76,worn));
-     if(b>0.){vec2 v=titanScale(p/13.);height+=1.1*(1.-smoothstep(.1,.6,v.x))*b*metal;tone+=.10*(v.y-.5)*b*metal;
-      float grain=titanNoise(p/vec3(5.,5.,60.));tone+=.34*(grain-.5)*b*(1.-metal);}
-     if(c>0.){float v=titanNoise(p/3.2);tone+=.10*(v-.5)*c;height+=.18*v*c;}
-     float edge=1.-abs(dot(n,normalize(rel)));
-     col+=surfaceHorizon.rgb*edge*edge*edge*.10*(.4+metal);
+     float hue=max(col.r,max(col.g,col.b))-min(col.r,min(col.g,col.b)),metal=1.-smoothstep(.06,.16,hue);
+     float a=SHOW(46.),b=SHOW(15.),c=SHOW(3.2);
+     float reach=max(20.,length(p.xy)),turn=atan(p.y,p.x)*reach;
+     float course=floor(p.z/68.),low=p.z-course*68.,sheet=reach*1.5708,seam=mod(turn+mod(course,2.)*sheet*.5+40.*sheet,sheet);
+     float upright=1.-smoothstep(.55,.8,abs(normalize(cross(dFdx(p),dFdy(p))).z));
+     float edge=min(min(low,68.-low),mix(99.,min(seam,sheet-seam),step(40.,reach)))*1.;
+     // Each sheet left the rollers a slightly different gray.
+     if(a>0.){tone+=(.13*(titanHash(vec3(course,floor((turn+mod(course,2.)*sheet*.5)/sheet),reach>90.?3.:7.))-.5)+.18*(titanNoise(p/vec3(46.,46.,120.))-.5))*a*metal;}
+     if(b>0.){
+      float line=1.-smoothstep(.8,.8+max(1.2,m),edge);tone-=.42*line*b*metal*upright;
+      vec2 at=vec2(mod(turn,17.)-8.5,low-7.);float dome=1.-smoothstep(1.6,3.4,length(at));
+      height+=1.5*dome*b*metal*upright;tone+=.16*dome*b*metal*upright;
+      // Rust starts under the rivets and runs down with the rain.
+      float run=titanNoise(vec3(turn/9.,course*3.,p.z/90.)),worn=titanNoise(p/vec3(60.,60.,44.)+4.);
+      float rust=smoothstep(.62,.84,run)*smoothstep(0.,44.,low)*.42+smoothstep(.66,.82,worn)*.5;
+      col=mix(col,vec3(.36,.19,.10)*(.45+1.1*dot(col,vec3(.4))),metal*rust*b);
+     }
+     if(c>0.){float v=titanNoise(p/3.2);tone+=.08*(v-.5)*c;height+=.14*v*c;}
+     float rim=1.-abs(dot(n,normalize(rel)));
+     col+=surfaceHorizon.rgb*rim*rim*rim*.12*(.4+metal);
     }else{
      // Plating by storeys. The flat sides let windows use a wall's own axes.
      vec3 wall=abs(cross(dFdx(p),dFdy(p)));wall/=max(1.e-9,length(wall));

@@ -9,7 +9,7 @@ globalThis.townland=(()=>{
  // The first site lies between the city and the village. The second is only
  // used by worlds with something already built on the first.
  const lots=[{x:-2560,y:-2690,z:81},{x:-3400,y:-2600,z:66}]
- const [structure,rail,furniture,foliage,trim,skyline,near]=[0,1,2,3,4,5,6],dome=12,cone=13
+ const [structure,rail,furniture,foliage,trim,skyline,near]=[0,1,2,3,4,5,6],dome=12,cone=13,pane=14,glow=15
  const cover={lawn:0,paving:1,earth:2,sand:3,rock:4,ice:5}
  const both=[-1,1],white=0xf7f4ea,ink=0x2b2a33,glass=0x9fd4e8,asphalt=0x4d5058,walk=0xcfc8ba
  const towns=[
@@ -52,6 +52,7 @@ globalThis.townland=(()=>{
     dome:(x,y,z,h,r,color)=>member(p(x,y,z),p(x,y,z+h),r,0,[0,0,0],color,dome),
     cone:(x,y,z,h,r,top,color)=>member(p(x,y,z),p(x,y,z+h),r,top,[1,0,0],color,cone),
     ball:(x,y,z,w,l,h,color)=>member(p(x,y,z-h/2),p(x,y,z+h/2),w/2,l/2,d(1,0),color,foliage),
+    globe:(x,y,z,k,color)=>member(p(x,y,z-k/2),p(x,y,z+k/2),k/2,k/2,d(1,0),color,glow),
     // Raised letters across the front, readable from the street.
     text(word,x,y,z,h,color,style=trim){
      const w=h*.42,gap=h*.24,total=word.length*(w+gap)-gap
@@ -85,9 +86,9 @@ globalThis.townland=(()=>{
    }
    if(windows){window_(f,0,d/2,z+sill+tall/2,1.8,tall,edge,pane,0);for(const s of both)window_(f,s*w/2,0,z+sill+tall/2,Math.min(2,d-2),tall,edge,pane,1)}
   }
-  function window_(f,x,y,z,w,h,edge,pane,across){
+  function window_(f,x,y,z,w,h,edge,tint,across){
    const b=(a,l,k,c,style)=>across?f.box(x,y+a,z+k,.3,l,c[1],c[0],style):f.box(x+a,y,z+k,l,.3,c[1],c[0],style)
-   b(0,w,0,[pane,h],near)
+   b(0,w,0,[tint,h],pane)
    for(const s of both){
     if(across){f.box(x,y+s*w/2,z,.36,.12,h+.12,edge,near);f.box(x,y,z+s*h/2,.4,w+.24,.12,edge,near)}
     else{f.box(x+s*w/2,y,z,.12,.36,h+.12,edge,near);f.box(x,y,z+s*h/2,w+.24,.4,.12,edge,near)}
@@ -142,7 +143,7 @@ globalThis.townland=(()=>{
    for(const z of [.28,.62])member(p(0,z),p(1,z),.05,.03,[-dir[1],dir[0],0],color,near)
   }
   const hedge=(u,v,a,b,h=1,color=0x4f8f3a)=>{const f=frame(u,v,1);f.box(0,0,h/2,b,a,h,color,rail);for(let i=0;i<Math.max(a,b)/1.4;i++){const t=(i+.5)*1.4-Math.max(a,b)/2;f.ball(b>a?t:0,b>a?0:t,h,1.5,1.4,.6,color)}}
-  function lamp(u,v,{pole=ink,light=0xffe9a0,h=3.6,arm=0}={}){const f=frame(u,v,1);f.pole(0,0,-.1,h,.08,pole,rail);f.pole(0,0,0,.35,.17,pole,rail);if(arm)f.beam([0,0,h],[arm,0,h+.15],.06,pole,rail);f.ball(arm,0,h+.15,.56,.56,.56,light)}
+  function lamp(u,v,{pole=ink,light=0xffe9a0,h=3.6,arm=0}={}){const f=frame(u,v,1);f.pole(0,0,-.1,h,.08,pole,rail);f.pole(0,0,0,.35,.17,pole,rail);if(arm)f.beam([0,0,h],[arm,0,h+.15],.06,pole,rail);f.globe(arm,0,h+.15,.56,light)}
   function bench(u,v,turn,color){const {box}=frame(u,v,turn);box(0,0,.46,1.7,.46,.08,color,rail);box(0,.22,.8,1.7,.07,.42,color,rail);for(const s of both)box(s*.7,.02,.22,.09,.42,.44,ink,rail)}
   function mailbox(u,v,turn,color){const f=frame(u,v,turn);f.box(0,0,.5,.09,.09,1,0x8a6a48,rail);f.box(0,0,1.12,.26,.46,.26,color,rail);f.box(.16,-.05,1.22,.03,.05,.22,0xe0402f,furniture)}
   function hydrant(u,v,color=0xd8392c){const f=frame(u,v,1);f.pole(0,0,0,.6,.15,color,rail);f.dome(0,0,.58,.2,.17,color);f.beam([-.26,0,.4],[.26,0,.4],.075,color,rail)}

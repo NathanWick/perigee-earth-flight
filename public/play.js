@@ -433,7 +433,7 @@ const playMenu=(()=>{
  })
  for(const [i,name] of ['Cairn','Vesper','Beacon','Bellwether'].entries()){
   const b=card(name,i+9,true,()=>{menu(false);giants.summon(i)})
-  b.append(lineElement('small',['Stone giant','Thunder beast','Steel giant','Gentle walking bell'][i]))
+  b.append(lineElement('small',['Stone giant','Thunder beast','Steel giant','Gentle iron robot'][i]))
   $('giantGrid').append(b)
  }
  art($('browseAnimals').firstElementChild,1)
