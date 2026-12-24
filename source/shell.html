@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="./play.css?v=371">
 <link rel="stylesheet" href="./sanctuary.css?v=323">
 <link rel="stylesheet" href="./gallery.css?v=371"><link rel="stylesheet" href="./navigation.css?v=371"><link rel="stylesheet" href="./workbench.css?v=321">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=366">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=368">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin?v=117">
 <link rel="stylesheet" href="./worlds.css?v=237">
 <link rel="stylesheet" href="./fix-desk.css?v=280">
@@ -611,6 +611,15 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
+  <article data-release="368">
+   <h3>Building no longer freezes the game</h3>
+   <p>Placing a block, piling up a dam, blasting, leveling, a Titan’s steps, falling snow and ash used to make the game work out all the ground to the horizon again. Now only the ground around each change is worked out, so those pauses are much shorter.</p>
+   <h3>Caves that have been dug open</h3>
+   <p>When a wide laser hole takes the roof off a cave, the walls and floor are sharp rock now, where they used to turn into tall smeared stripes. Tall spikes no longer stand on the rim.</p>
+   <p>Digging toward a lagoon no longer opens a hole in the wall that shows the sky, and stalagmites stay after digging.</p>
+   <h3>Technical</h3>
+   <p>Only the picture changed. Saves, rooms, the ground and the water are the same.</p>
+  </article>
   <article data-release="367">
    <h3>Mushroom clouds feel the shock wave</h3>
    <p>When the ring from one bomb reaches the mushroom cloud of another, you see it hit: the stem bends as the ring sweeps through, the near side of the cap caves in, and the whole cloud is shoved over. The bright, punchy start of a bomb or an asteroid lasts about half as long again. Mushroom clouds then stay thick for three and a half minutes before they thin out, and up to eight of them can stand at once.</p>
@@ -2963,7 +2972,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./hud-room.js?v=336"></script>
 <script src="./chart.js?v=363"></script>
 <script src="./auto-graphics.js?v=231"></script>
-<script src="./boot.js?v=366"></script>
+<script src="./boot.js?v=368"></script>
 <script src="./astronomy.min.js"></script>
 <script src="./sky-time.js?v=336"></script>
 <script src="./climate.js?v=309"></script>
@@ -2995,7 +3004,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./collapse.js?v=356"></script>
 <script src="./enhanced.js?v=360"></script><script src="./sward.js?v=344"></script>
 <script src="./boot-dust.js?v=271"></script><script src="./footprints.js?v=335"></script>
- <script src="./upscale.js?v=332"></script><script src="./alpine.js?v=366"></script>
+ <script src="./upscale.js?v=332"></script><script src="./alpine.js?v=368"></script>
 <script src="./ecology.js?v=282"></script>
 <script src="./signals.js?v=334"></script><script src="./moment.js?v=362"></script>
 <script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=341"></script><script src="./field-audio.js?v=338"></script><script src="./blast-audio.js?v=348"></script><script src="./weather-audio.js?v=338"></script><script src="./wild-voices.js?v=335"></script><script src="./wild-calls.js?v=335"></script><script src="./audio/score.js?v=342"></script><script src="./music.js?v=342"></script>

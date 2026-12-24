@@ -4,6 +4,8 @@ import {gunzipSync} from 'node:zlib'
 import {readFileSync as read} from 'node:fs'
 import {execFileSync} from 'node:child_process'
 export const m=new WebAssembly.Instance(new WebAssembly.Module(read('public/earth3d.wasm'))).exports
+// The land recipe of new worlds has to be chosen before the chart opens.
+if(globalThis.naturalLand)m.worldLand(1)
 const mono=(name,mode='L')=>execFileSync('python3',['-c','from PIL import Image;import sys;sys.stdout.buffer.write(Image.open("public/"+sys.argv[1]).convert(sys.argv[2]).tobytes())',name,mode],{maxBuffer:12e6})
 const coast=Buffer.concat(['earth-land.png','basin-land.png'].map(name=>mono(name)))
 const islands=mono('islands.png')
