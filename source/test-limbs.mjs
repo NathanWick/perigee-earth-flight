@@ -50,7 +50,8 @@ for(const kind of [0,1,2,3]){
  const shoulder=()=>pieces.solids(0,0,9000)[0].bone.slice(0,3)
  assert(far(drawn(),shoulder())<.5,'drawn away from its outline')
  let fast=0
- for(let i=0;i<90*60&&!q.asleep;i++){pieces.tick(1/60);fast=Math.max(fast,Math.hypot(...q.v))}
+ // On a mountainside it may roll for a minute and a half before it settles.
+ for(let i=0;i<150*60&&!q.asleep;i++){pieces.tick(1/60);fast=Math.max(fast,Math.hypot(...q.v))}
  assert(fast>12&&q.asleep,'it falls and comes to rest')
  assert(waves.length>0,'the landing pushes the air')
  frame(T+20.06);assert(far(drawn(),shoulder())<.5,'drawn away from where it lies')

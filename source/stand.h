@@ -8,7 +8,7 @@ namespace stand {
 bool live;
 API(standOn) void on(int value){
  if(live==!!value)return;
- live=value;++grove::treeStamp;stored=false;
+ live=value;++grove::treeStamp;stored=false;metro::modelled=live;
 }
 // Position from the corner of the square, in chart metres. `reach` is how far
 // the tree is worth drawing at the normal render distance. `pick` chooses among
@@ -19,8 +19,9 @@ Site sites[most];int filled;
 API(standSites) Site* siteData(){return sites;}
 // Dense undergrowth, the canopy of taller trees, the original wide lattice
 // with every planted tree, and the city's far blocks.
-enum Layer {Dense,Canopy,Lattice,City};
-constexpr int squares[]={160,320,640};
+// Then bushes and ferns, those along the city's streets, and the garden beds.
+enum Layer {Dense,Canopy,Lattice,City,Brush,Shrubbery,Beds};
+constexpr int squares[]={160,320,640,0,36};
 API(standSquare) int square(int layer){return squares[layer];}
 bool dead(U id,float x,float y){return regions::cover(x,y)==2||succession::snag(id,x,y);}
 V bark(int kind,float ht,U id,bool dead,bool burnt){
@@ -58,11 +59,126 @@ void put(Fir t,U id,float z,int kind,float reach,double west,double south){
  s.x=float(t.x-west);s.y=float(t.y-south);
  sites[filled++]=s;
 }
+// Bushes and ferns are kinds of their own, after the 16 trees. Their sites are
+// the ones that a walker wades through and a blade clears (woodland::patchAt),
+// so only the look is decided here: by climate, height and the patch they grow in.
+enum Shrub {Fern=16,Hazel,Berry,Box,Sage,Juniper,Blossom};
+int shrubKind(U id,float x,float y,float z,bool large){
+ const Habitat b=habitat(x,y);
+ const float one=rand1(id+2203),patch=noise(x*.031f+57,y*.031f-13)+.24f*(rand1(id+2204)-.5f);
+ const float dry=mx(dryland(x,y),b.kind==1?b.w:b.kind==3||b.kind==5?.62f*b.w:0);
+ if(one<sm(.25f,.6f,dry))return rand1(id+2205)<.88f?Sage:Juniper;
+ const float high=mx(sm(230,370,z),b.kind==4?.6f*b.w:0);
+ if(rand1(id+2206)<.72f*high)return patch<.62f?Juniper:Berry;
+ // Shade and damp soil belong to the ferns.
+ if(!large&&(id%3==0||patch<.40f))return Fern;
+ return patch<.47f?Hazel:patch<.60f?Berry:patch<.70f?Box:rand1(id+2207)<.55f?Blossom:Hazel;
+}
+// Share of the year that has passed, counted from midwinter on either side of
+// the equator.
+float turnOfYear(float y){return ages::phase(regions::day+(33.31f+y*.000008993216f<0?183.f:0.f)+11,ages::year);}
+// The colour of flowers or berries, or 0 outside their weeks.
+float jewels(int kind,U id,float y){
+ constexpr U petals[]={0xf2c53c,0xe58fb4,0xf4eef0,0xb48ae0,0xf0a24a,0xdb5a70},fruits[]={0xc62a30,0x3a4a8c,0xc62a30,0x28233c};
+ const float t=turnOfYear(y)+.05f*(rand1(id+2211)-.5f);
+ if(kind==Blossom)return t>.24f&&t<.62f?float(petals[(id>>5)%6]):0;
+ if(kind==Berry)return t>.47f&&t<.86f?float(fruits[(id>>5)&3]):0;
+ return 0;
+}
+void bush(float x,float y,float z,float h,float width,U id,int kind,float reach,double west,double south,bool burnt=false,float bloom=-1){
+ if(filled>=most)return;
+ Site &s=sites[filled++];
+ s={};
+ s.x=float(x-west);s.y=float(y-south);s.z=z;s.h=h;s.turn=TAU*rand1(id+41);s.width=width;s.reach=reach;s.kind=kind;
+ constexpr U tones[][2]={{0x6f9f3d,0x3f7a3f},{0x5b8a35,0x86a544},{0x3f7440,0x6a8f3e},{0x2f6236,0x456f36},{0x8f9d82,0x7d8a5e},{0x3d6a50,0x5a7a52},{0x4c8040,0x7da04a}};
+ V leaf=mix(rgb(tones[kind-Fern][0]),rgb(tones[kind-Fern][1]),rand1(id+38));
+ const bool firm=kind==Box||kind==Juniper||kind==Sage;
+ // Evergreens keep their colour, the others turn with the season.
+ s.leaf=succession::foliage(leaf,id,x,y,z,firm||kind==Fern?succession::Tree:succession::Shrub,0);
+ if(kind==Fern&&climate::enabled){
+  // Bracken: the fronds go brown and stay where they are.
+  const auto sky=succession::response(x,y,z);
+  const float cold=mx(sm(11.4f,9.9f,sky.hours+rand1(id+848)-.5f),sm(9,2,sky.temperature));
+  s.leaf=mix(s.leaf,mix(rgb(0x9a6b38),rgb(0xb8874a),rand1(id+764)),.92f*cold);
+ }
+ s.snow=winterCover(x,y,z);
+ s.leafy=burnt?-2:firm||kind==Fern?1:succession::leafing(kind==Berry?4:6,id,x,y,z);
+ if(s.leafy>0&&s.leafy<1)s.leafy*=1-.86f*s.snow;
+ constexpr U barks[]={0x6a5a3c,0x7a6248,0x6b4a3a,0x6d5a44,0x857866,0x7a5a45,0x73604c};
+ s.bark=float(pack(burnt?rgb(0x2b2320):rgb(barks[kind-Fern])*(.85f+.3f*rand1(id+7)))&0xffffff);
+ // Bushes have no trunk. Its slot carries the colour of what they bear.
+ s.girth=s.leafy>.5f?bloom>=0?bloom:jewels(kind,id,y):0;
+ if(s.girth>0)s.girth=float(pack(rgb(U(s.girth)))&0xffffff);
+ s.pick=.66f*rand1(id+583);
+}
+void brush(int i,int j){
+ constexpr int side=squares[Brush];
+ const double west=double(i)*side,south=double(j)*side;
+ const float cx=float(west)+side*.5f,cy=float(south)+side*.5f;
+ for(int layer=0;layer<2;layer++){
+  const int step=layer?9:3,n=side/step;
+  // A site can stand anywhere in its cell, and every cell belongs to one square.
+  for(int v=0;v<n;v++)for(int u=0;u<n;u++){
+   woodland::Patch p;
+   if(!woodland::patchAt(i*n+u,j*n+v,layer,p,side*2,cx,cy,false)||p.rock||p.size<.05f)continue;
+   const int kind=shrubKind(p.id,p.x,p.y,p.z,layer);
+   const bool fern=kind==Fern,low=kind==Juniper;
+   const float h=p.size*(fern?.82f:low?.72f:1.05f)*variation::depth(p.id);
+   bush(p.x,p.y,p.z-.03f*h,h,variation::spread(p.id)*(low?1.35f:fern?1.15f:1),p.id,kind,(layer?150:95)+90*rand1(p.id+2209),west,south);
+  }
+ }
+}
+// Garden plants of Pinecrest and the zoo houses. Fire leaves their bare stems.
+constexpr float beds[]={-80,-90,440,180}; // west, south, width, depth
+API(standBeds) const float* bedArea(){return beds;}
+void bedding(){
+ if(planet::id||!framewood::townEnd)return;
+ for(int n=0;n<garden::manor;n++){
+  const auto t=garden::bed(n);
+  if(garden::gone(n)||impactArea(t.p.x,t.p.y,.75f))continue;
+  const bool front=n%garden::perSide<20;const U id=hash(U(n)*7919u+17);
+  bush(t.p.x,t.p.y,t.p.z-.86f*t.r,1.72f*t.r,.98f,id,front?Blossom:t.k%2?Box:Hazel,240,beds[0],beds[1],garden::burnt(t),front?float(n%2?0xffae44:0xe76858):0);
+ }
+ if(sanctuary::open())for(int h=0;h<sanctuary::houses;h++){
+  if(framewood::habitatDestroyed(h))continue;
+  for(int q=0;q<8;q++){
+   garden::Plant t;
+   // The fourth on each side is the crown of a small tree.
+   if(q%4==3||!sanctuary::planting(h,q,t)||garden::gone(t.n)||impactArea(t.p.x,t.p.y,.75f))continue;
+   const U id=hash(U(t.n)*7919u+17);
+   bush(t.p.x,t.p.y,t.p.z,1.15f*t.r,1.2f,id,id%3?Hazel:Fern,90,beds[0],beds[1],garden::burnt(t),0);
+  }
+ }
+}
+// The bushes along the houses of one block, and what grows in its planters.
+void shrubbery(int i,int j){
+ if(U(i)>=U(metro::columns)||U(j)>=U(metro::rows)||!metro::ready)return;
+ auto &q=metro::scene(i,j);
+ const double west=double(i)*metro::pitchX+metro::west,south=double(j)*metro::pitchY+metro::south;
+ for(int k=0;k<q.things;k++){
+  auto &t=q.list[k];
+  if(!metro::leafy(q,t))continue;
+  auto &p=q.items[t.first+t.count-1];
+  const U id=hash(seed(fl(p.x*4),fl(p.y*4))^0x51e6u);
+  const bool tub=t.what==metro::Planter;const float r=mn(p.hx,p.hy),l=tub?mx(p.hx,p.hy)-r:0;
+  for(int n=0;n<(tub?3:1);n++){
+   const float a=tub?l*(n-1):0;
+   bush(p.x+(p.hx>p.hy?a:0),p.y+(p.hx>p.hy?0:a),mx(p.z-p.hz,metro::ground)-.02f,p.z+p.hz-mx(p.z-p.hz,metro::ground),(tub?.86f*r:(p.hx+p.hy)*.5f)/(.62f*2*p.hz),id+n*977,tub?Blossom:Box,260,west,south);
+  }
+ }
+}
+// Changes whenever a bush may have been cleared, burnt, covered, or grown.
+API(standBrushStamp) U brushVersion(int layer){
+ U k=hash(U(int(40*snowSeason())*131+int(50*climate::declination)*17)^overhead::stockKey()^U(planet::id<<8));
+ if(layer==Shrubbery)return hash(k^metro::brokenVersion*131u^U(metro::era())<<20^U(damage::count));
+ return hash(k^(layer==Beds?garden::stamp*77u^grove::woodStamp^U(framewood::townEnd!=0)<<30:woodland::brushStamp*77u^grove::woodOverlay^U(tracks::entries+tracks::pointer+tracks::serial*131)<<9)^U(turnOfYear(0)*40)<<24);
+}
 // Everything standing in one square. The answer depends on the world and the
 // date alone, never on the camera, so a square is asked for once.
 API(standFill) int fill(int layer,int i,int j){
  filled=0;
  if(planet::barren())return 0;
+ if(layer>=Brush){if(layer==Brush)brush(i,j);else if(layer==Beds)bedding();else shrubbery(i,j);return filled;}
  if(layer==City){
   const metro::Sprout *list;const int n=metro::distant(i,j,list);
   for(int k=0;k<n;k++){
@@ -135,9 +251,11 @@ void retire(int which){
  for(int k=0;k<crownCount;k++)if(int(crowns[k].part)!=which)crowns[n++]=crowns[k];
  crownCount=n;
 }
-// The standing tree under the crosshair, or null.
+// The standing tree or the bush under the crosshair, or null.
 API(standTarget) float* target(){
- static float at[2];
+ static float at[3];
+ at[2]=interaction::kind;
+ if(interaction::kind==2){at[0]=interaction::x;at[1]=interaction::y;return at;}
  if(interaction::kind!=1||grove::cutLayers(interaction::x,interaction::y))return nullptr;
  at[0]=interaction::x;at[1]=interaction::y;return at;
 }

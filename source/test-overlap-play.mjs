@@ -36,7 +36,7 @@ function helpers(){
    document.getElementById('fieldMeters').innerHTML='<div class="fieldRow"><svg viewBox="0 0 24 24"></svg><span>Food</span><strong>60%</strong><div class="fieldTrack"><i></i></div></div>'.repeat(4)},
   race(){show('lapHud');document.getElementById('lapTime').textContent='01:12.40';document.getElementById('lapScore').textContent='Gate 4 / 12 · Best 01:09.10'},
   hose(){const e=document.getElementById('hoseAction');if(e){e.hidden=false;e.textContent='Pick up hose · F'}},
-  titanHand(){show('palmAction');show('tailAction','Travel to tail · 6')},
+  titanHand(){show('palmAction');show('climbAction','Travel to heel · 6')},
   damage(){show('vitals')},
   landing(){show('landingSpeed')},
   disaster(){html('eventLive','<output id="eventReadout">Tornado · EF4 · 2 min 10 s</output><button id="eventStop">Stop</button>')},

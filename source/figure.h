@@ -21,6 +21,7 @@ void loft(V a,V axis,V side,const Band *r,int n,int sides=10){
  else if(plain&&sides>6)sides=6;
  if(sides>16)sides=16;
  V depth=cross(axis,side);
+ const bool handed=bodyChip::openRings(sides,n);
  Corner prev[17]={};
  for(int j=0;j<n;j++){
   int lo=j,hi=j;
@@ -30,6 +31,7 @@ void loft(V a,V axis,V side,const Band *r,int n,int sides=10){
   float dw=(r[hi].w-r[lo].w)/span,dd=(r[hi].d-r[lo].d)/span,o=(r[hi].o-r[lo].o)/span;
   V center=a+axis*r[j].at+depth*r[j].o;
   float w=mx(.0001f,r[j].w),d=mx(.0001f,r[j].d);
+  if(handed){bodyChip::ring(center,axis,side,depth,w,d,dw,dd,o,r[j].col,r[j].col,sides,j&&r[j].at-r[j-1].at>.00005f);continue;}
   Corner last={},old={};
   for(int i=0;i<=sides;i++){
    float c=cos1(TAU*(i%sides)/sides),s=sin1(TAU*(i%sides)/sides);
