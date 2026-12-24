@@ -23,15 +23,8 @@
 // nothing is stored twice and saves do not change. A crowd of animals or trees
 // stays in the engine and answers through here.
 globalThis.things=(()=>{
- // kg per cubic metre, whether it burns, and what it is called.
- const materials={
-  flesh:{density:1000,name:'Flesh and bone'},
-  wood:{density:560,burns:true,name:'Wood'},
-  stone:{density:2600,name:'Stone'},
-  steel:{density:7800,name:'Steel'},
-  cloth:{density:300,burns:true,name:'Cloth and leather'},
-  food:{density:900,name:'Food'}
- }
+ // What things are made of and which sorts there are: kinds.js.
+ const {materials,list}=globalThis.kinds
  const kinds=new Map(),calls=['read','near','solid','parts','mind','hosts','seats'],unit=n=>Math.max(0,Math.min(1,n))
  // read(o) gives name, kg, material, and where known at [x,y,z], years or
  // born (a world day), condition 0 to 1, id and a note.
@@ -274,12 +267,13 @@ globalThis.things=(()=>{
  define('tree',{seats:o=>alpine.hydro().treeNear?.(o.x,o.y,.6)?[{name:'Treetop',at:[o.x,o.y,o.z+o.h*.97]}]:[],read(o){
   // A trunk tapers, and its crown weighs about half as much again.
   const r=o.r||.2,h=o.h||6,cut=(o.hits||0)/Math.max(1,o.need||1)
-  return {name:o.stump?'Stump':'Tree',kg:materials.wood.density*Math.PI*r*r*h*(o.stump?1:.75),material:'wood',years:o.years,condition:1-cut,
+  const k=o.stump?list.stump:list.tree
+  return {name:k.name,kg:materials[k.material].density*Math.PI*r*r*h*(o.stump?1:.75),material:k.material,years:o.years,condition:1-cut,
    note:h.toFixed(1)+' m tall'}
  }})
  // How big the ground's rocks are once they lie loose. 1 is a stone for the hand.
  const rockScale=size=>size<.74?1:size*5.5
- define('rock',{read:o=>({name:o.name||'Rock',kg:1.7*(o.scale??rockScale(o.size))**3,material:'stone'})})
+ define('rock',{read:o=>({name:o.name||list.rock.name,kg:1.7*(o.scale??rockScale(o.size))**3,material:list.rock.material})})
  // A blow breaks a rock into three smaller ones and some chips. Each is a rock
  // again, until the parts are stones for the hand. Nothing gains weight.
  const shares=[.4,.3,.2]

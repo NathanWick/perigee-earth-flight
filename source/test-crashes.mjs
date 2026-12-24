@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
 import {m as engine} from './earth-fixture.mjs'
-const code=['things','bodies','pieces','crumple','aiming','buggy'].map(n=>read('public/'+n+'.js','utf8')).join('')
+const code=['kinds','things','bodies','pieces','crumple','aiming','buggy'].map(n=>read('public/'+n+'.js','utf8')).join('')
 const spawn=Function('ground','kind','kit',code+`
  const fieldcraft=kit,s={body:0,lat:0,lon:0,h:0,feet:0,walk:true,x:0,y:0,yaw:0,tilt:0,ship:{},jump:0,time:0},
  m={modified:()=>0,elevation:ground,terrainLevel:ground,waterDepth:kit.depth||(()=>0),ceiling:()=>99999,footing:ground,...kit.map},
