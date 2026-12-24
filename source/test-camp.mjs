@@ -55,12 +55,12 @@ game.at(-10,5.8)
 assert(game.kit.target&&game.kit.target.h===14)
 wasm.slide(-10,7,0,.85);const blocked=c[121];assert(blocked<.8)
 let lastDepth=0
-for(let i=1;i<=6;i++){
+for(let i=1;i<=3;i++){
  assert(cut());frame(.24);draw()
- if(i<6){
+ if(i<3){
   assert.equal(game.kit.logs,0)
   assert.equal(c[188],1)
-  assert.equal(game.kit.target.hits,i===1?1:i-1)
+  assert.equal(game.kit.target.hits,i,'a blow at another height must count too')
   // Let the shake end. Read the inside V of the wound from the actual
   // stationary mesh in world coordinates. Each hit must remove more wood.
   const p=frame(.66);draw()
@@ -76,6 +76,7 @@ for(let i=1;i<=6;i++){
   if(i===2)assert.equal(wasm.cutLayers(-10,8),2,'Moved cut erased earlier strike')
   else assert(depth>lastDepth+.012,'Trunk did not recede')
   lastDepth=depth
+  if(i===1)game.s.tilt+=.12
  }
  frame(.31)
 }
@@ -146,7 +147,7 @@ game.forge.world('');game.at(-10,5.8);assert(game.kit.target?.stump)
 console.log('World isolation and persistent inventory passed')
 
 // Seasonal pines by the manor share the same input and persistence.
-game.at(6.18,7.5);assert.equal(game.kit.target.need,4)
+game.at(6.18,7.5);assert.equal(game.kit.target.need,2);assert(!game.kit.target.stump)
 assert(!cut());assert.match(game.notice,/Step closer/)
 game.at(6.18,9.5);game.s.yaw=Math.PI;frame(.1)
 assert(!cut());assert.match(game.notice,/Turn/)
@@ -155,7 +156,7 @@ for(let j=0;j<370;j++)frame(1/60)
 assert.equal(game.kit.logs,1);gather()
 assert.equal(game.kit.logs,4)
 reload();game.at(6.18,9.5);assert.equal(game.kit.logs,4)
-assert.notEqual(game.kit.target?.need,4)
+assert(game.kit.target?.stump??true)
 console.log('Seasonal fir, reach, wrong direction, hold X, log count and reload passed')
 game.at(-10,5.8)
 assert(game.kit.target?.stump)
@@ -445,12 +446,13 @@ wasm.setCut(117,120,.24)
 assert(wasm.notch(117,120,Math.PI,-.055)<.06)
 assert(wasm.notch(117,120,0,.2)>.39)
 console.log('Independent strikes and shallow engraving passed')
+const meet=(x,y,eye,tilt,t)=>new Float32Array(wasm.memory.buffer,wasm.trunkAim(x,y,eye,0,tilt,t.x,t.y,t.h,t.lo,t.hi,0,0),1)[0]
 game.at(-28,36.8);game.s.yaw=0;game.s.jump=0;frame()
 const pine=game.kit.target
 assert(pine&&!pine.stump)
 let low=0
 for(let tilt=.1;tilt<1.5;tilt+=.005){
- const h=wasm.axeContact(-28,36.8,c[21]+1.72,0,tilt,pine.x,pine.y,pine.h)
+ const h=meet(-28,36.8,c[21]+1.72,tilt,pine)
  if(h>.22&&h<.44){low=tilt;break}
 }
 assert(low>0)
@@ -469,7 +471,7 @@ data.clear();wasm.resetWorld();wasm.clearGrove();c.fill(0)
  game.s.third=true
  game.at(-10.64,5.8);frame(.04)
  assert.equal(game.kit.target.x,-10)
- assert(wasm.axeContact(-10.64,5.8,1.72,0,.38,-10,8,14)<0)
+ assert(meet(-10.64,5.8,1.72,.38,{x:-10,y:8,h:14,lo:0,hi:0})<0)
  assert(cut());frame(.24)
  assert.equal(game.last()[0],1)
  assert.equal(game.last()[1],-10)

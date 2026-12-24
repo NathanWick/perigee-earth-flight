@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import {game,cut,key,frame,draw,stems,restore,wasm,c,data} from './timber-fixture.mjs'
-game.at(-10,5.8)
-for(let i=0;i<5;i++){assert(cut());frame(.25);frame(.32)}
+// Fell it aslant, so that later views along +y cross the timber.
+game.at(-8.63,6.28);game.s.yaw=Math.atan2(-1.37,1.72);game.s.tilt=.31;frame()
+for(let i=game.kit.target.need;i--;){assert(cut());frame(.25);frame(.32)}
 assert.equal(c[188],2);assert.equal(c[190],0)
 frame(2);draw()
 assert.equal(JSON.parse(data.get('perigee.pack.v1')??'{}').drops?.length??0,0)
@@ -103,7 +104,7 @@ const upright=stem(2)
 assert(upright[5]>upright[2])
 aim(upright,.5);assert(stem(2)[14]>.3&&stem(2)[14]<.7)
 const postCut=swing()
-assert.equal(size(stem(2)),postCut);assert.equal(size(stem(3))+postCut,second)
+assert.equal(size(stem(2)),postCut);assert(Math.abs(size(stem(3))+postCut-second)<=1,'an odd post halves to half a centimetre')
 console.log('Cut lengths, stack, reload, upper crosscut and upright cut passed',start,second,postCut)
 // Short crosscuts are available immediately and give a single item.
 // Test both pickup paths and durable removal on the very same saved cut.

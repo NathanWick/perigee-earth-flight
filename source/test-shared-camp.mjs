@@ -29,7 +29,8 @@ function create(pilot){
  `)(wasm,c,$,{...stub(),body:stub(),createElement:stub},stub(),stub(),storage,{},pilot)
 }
 const a=create('alice'),b=create('bob')
-for(let i=0;i<5;i++){
+const need=3
+for(let i=0;i<need;i++){
  const t=10+i*.9,pilot=i%2?b:a
  a.show(t);b.show(t)
  assert(pilot.kit.chop())
@@ -37,16 +38,16 @@ for(let i=0;i<5;i++){
  const [[token,payload]]=pilot.liveWorld.packet().events
  const event={eventCursor:i+1,events:[[token,pilot===a?'alice':'bob',(t+.24)*1000,payload]]}
  for(const g of [a,b]){g.liveWorld.receive(event);g.show(t+.42)}
- if(i<4){assert.equal(a.kit.target.hits,i+1);assert.equal(b.kit.target.hits,i+1)}
+ if(i<need-1){assert.equal(a.kit.target.hits,i+1);assert.equal(b.kit.target.hits,i+1)}
 }
 assert.equal(a.c[188],2)
 assert.equal(b.c[255],1)
 assert.deepEqual([...a.c.slice(183,192)],[...b.falls.slice(0,9)])
 assert.deepEqual(a.forge.payload().edits,b.forge.payload().edits)
-for(const g of [a,b])g.show(15.8)
+for(const g of [a,b])g.show(14)
 assert(b.falls[4]>1.46&&b.falls[4]<3.4)
 for(const g of [a,b])g.show(18)
 assert.equal(a.drops().length,4);assert.equal(a.kit.logs,0);assert.equal(b.kit.logs,0)
 assert.equal(b.c[255],0)
-console.log('Two clients shared five alternating axe hits, one fall, identical angle, split timing and one log award')
+console.log('Two clients shared alternating axe hits, one fall, identical angle, split timing and one log award')
 
