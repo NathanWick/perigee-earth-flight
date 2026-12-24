@@ -6,6 +6,15 @@
 
 These skins are still built on the processor; `source/test-body-chip.mjs` allows for that in its herd check. Corner counts must stay the same from one picture to the next, or a kept pose blinks.
 
+## Animals never freeze
+
+- `Footpath::refusal` in `source/minds.h` says what forbids a step (built ground, shore, deep water, slope, a tree, a rock, a thing, a rail). `legal` is the same question.
+- An animal that stands where no step is allowed, or that has wanted to go somewhere for longer than `patience` without leaving its spot, calls `findWay`: the nearest ground that fits, all around, on a line that no wall crosses. It then walks there and may cross whatever holds it (`Passage`). This is the safety net for every cause, so add new obstacles as a `Refusal` and leave the net alone. Only a closed pen holds an animal.
+- Whoever is struck leaps away first, for `boltUntil`, also a kind that then fights back. Within reach it circles instead of standing. A bird that is hit in the air breaks away.
+- Animals notice what is near themselves (`close`), not what is near the home of their herd.
+- `m.wildPlight(id)` returns why one animal is where it is. `wildMotives.plight(id)` puts it in words, and `wildMotives.meant(p, n)` picks the animal pointed at or the nearest. The Diagnostics tool shows it, and every note sent from the game carries it as `animals` in its details.
+- Test with `node source/test-still-herds.mjs` and `node source/test-motives.mjs`.
+
 ## Birds
 
 - Every flyer shares one body, `source/avian.h`. A kind is one file in `source/birds/`: a row of measurements (`Build`) and small functions for its colours, face and extras. Flamingo, mallard, swan, penguin and peacock draw themselves from a `Stand` in the same folder, and `hen.h` belongs to the farm. A new measurement goes into `Build` with a default, never a branch on a kind.

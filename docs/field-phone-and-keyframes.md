@@ -19,6 +19,8 @@ In flight or on the Earth Map, use Page Down / Page Up or hold RB (R1) and tap l
 
 Select the phone after wings on the belt or press Shift + P. Aim at water, terrain or a cloud. Put the phone away with the shortcut, the primary action on foot or a tool change. F3 remains available independently.
 
+Within 40 m of an animal the top box says why it stands where it does: what it wants, what it is doing, how long it has been on its spot, what blocks its next step, its last hit or scare, when it was last updated and its clock. It is about the animal in the middle of the view, or else the nearest one.
+
 - Purple marks the surveyed finite footprint. The inset includes the area beyond the view. Cyan follows connected wet samples for up to 240 m upstream or towards deeper sea. A route can end at a dry sill. An unresolved supply is labelled as such. Cave and externally supplied samples have less information.
 - Finite basin readings report US gallons and boundary transfers in gallons per minute. Local estimates around rivers and seas use a 5 m radius. The overlay samples at most five times a second. A large cold survey can hitch. See [water validation](../WATER_QA.md) for conservation, release and reload tests.
 - Physical atmospheric packets report liquid equivalent, origin, age, movement and visible sprites. The procedural cloud deck reports a field estimate. It has no individual reservoir. The estimate uses the spherical deck and wind field, so thin wisps and exact pixel hits can differ.

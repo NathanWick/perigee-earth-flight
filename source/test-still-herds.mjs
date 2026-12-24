@@ -81,7 +81,53 @@ for(const [name,ring] of [['beside a body',[.5]],['in a heap',[.4,.7,.9,.8]],['r
 assert(kinds.size>=8,'too few kinds: '+[...kinds])
 console.log('Animals of '+kinds.size+' kinds get away when struck among the dead')
 fallen=[]
-// 2. A crew mate whose game stands still hands the animals back.
+// 2. Nothing holds an animal for good. One that a flood, a push or a new
+// wall leaves where no step is allowed walks out, struck or not, and the
+// diagnostics tool can say why it stood there.
+const plight=id=>{const q=m.wildPlight(id);return q?[...new Float64Array(m.memory.buffer,q,42)]:null}
+// Its place in the engine starts with its number and holds x and y next.
+function hand(id){
+ const [u,v]=new Float64Array(m.memory.buffer,m.wildSpot(id),2),all=new Float64Array(m.memory.buffer),ids=new Uint32Array(m.memory.buffer)
+ for(let i=all.indexOf(u);i>0;i=all.indexOf(u,i+1))if(all[i+1]===v&&ids[2*i-2]===id)return (x,y)=>new Float64Array(m.memory.buffer,8*i,2).set([x,y])
+ assert.fail('animal not found')
+}
+let held=0,freed=0
+for(const struck of [true,false])for(const [x,y] of [[-3600,-900],[-3600,900]]){
+ s.time+=60;play(x,y,40)
+ const land=near(x,y,70).filter(o=>plight(o.id)?.[24]&&plight(o.id)[5]<.2).slice(0,3)
+ for(const o of land){
+  let spot;const lift=hand(o.id)
+  for(let i=0;i<9000&&!spot;i++){
+   const a=i*2.39996,r=.9*Math.sqrt(i),u=o.x+r*Math.cos(a),v=o.y+r*Math.sin(a)
+   lift(u,v);const q=plight(o.id);if(q[25]===2&&!q[27])spot=[u,v]
+  }
+  if(!spot)continue
+  held++
+  if(struck)trail.hurt(trail.readAnimals(o.id)[0]||o,true,0)
+  let far=0
+  for(let i=0;i<(struck?120:1500)&&far<1;i++){frame(spot[0]+3,spot[1]);const q=trail.readAnimals(o.id)[0];far=q?Math.max(far,Math.hypot(q.x-spot[0],q.y-spot[1])):9} // Small ones die of the blow.
+  assert(far>=1,(struck?'struck ':'')+'animal '+o.type+' is held at the water: '+far)
+  freed+=far<9
+ }
+}
+assert(freed>=5,'too few held animals: '+freed)
+console.log(freed+' animals left the water’s edge where no step was allowed')
+// Whoever fights back leaps away from the blow first. It never just stares.
+const bold=new Set()
+for(const [x,y] of [[-3600,-3600],[2870,-800],[3600,-3600],[3600,3400],[2500,-900]]){
+ s.time+=60;play(x,y,30)
+ for(const o of near(x,y,80).filter(o=>plight(o.id)?.[24]&&(o.k||1)>.75&&plight(o.id)[5]<.2)){
+  if(bold.has(o.type))continue
+  frame(o.x+1.8,o.y);const at=trail.readAnimals(o.id)[0];if(!at)continue
+  trail.hurt(at,true,0);let far=0
+  for(let i=0;i<75;i++){frame(o.x+1.8,o.y);const v=trail.readAnimals(o.id)[0];if(!v){far=9;break}far=Math.max(far,Math.hypot(v.x-at.x,v.y-at.y))}
+  assert(far>1,'animal '+o.type+' took a blow standing still: '+far);bold.add(o.type)
+ }
+}
+assert(bold.size>=5,'too few kinds struck: '+[...bold])
+console.log(bold.size+' large kinds move at once when struck')
+s.time+=60;play(-3600,-3600,30)
+// 3. A crew mate whose game stands still hands the animals back.
 joined=true
 const o=near(-3600,-3600,90).find(o=>o.type===2),row=[o.id,o.x,o.y,o.a,.5,0,0,1]
 const mate=now=>peers.set('a',{at:now,ticked:peers.get('a')?.ticked??now,from:{},a:{7:50,20:[row]}})
@@ -96,7 +142,7 @@ assert(liveWorld.packet().poses.length>0)
 performance.tick(1600);assert.equal(liveWorld.packet().poses.length,0,'a paused game must not lead')
 joined=false;peers.clear()
 console.log('A paused crew mate no longer freezes the animals')
-// 3. Residents take walks, and get away from a blow.
+// 4. Residents take walks, and get away from a blow.
 play(14,20,2)
 const posts=trail.actors().filter(o=>o.kind>=4).map(o=>({id:o.id,x:o.x,y:o.y}))
 let far=0
@@ -110,7 +156,7 @@ for(const p of from){
 }
 console.log('Residents stroll, and the victim and witnesses retreat')
 `)(m,c,$,{createElement:stub,body:stub()},{setItem:(k,v)=>data.set(k,v),getItem:k=>data.get(k)},assert,{now:()=>wall,tick(ms){wall+=ms}})
-// 4. Night by the clock with a fixed noon sky: day animals are up, and
+// 5. Night by the clock with a fixed noon sky: day animals are up, and
 // night animals still keep their real hours.
 m.solarSeason(-.4,-.4)
 const roaming=(t,real,shown)=>{
