@@ -7,15 +7,21 @@ constexpr int base=65536,capacity=32768,stride=224,rows=112,links=245760;
 // Generated buildings collapse as a unit, including the proxy, roof and
 // interior. Bound actual member footprints as each plan is emitted. Handles
 // are independent of stock IDs, which must remain stable for old journals.
+struct Timber;
 struct Assembly {
  float west,south,east,north;
  U checked;
  bool collapsed;
+ int kind;       // a building in public/kinds.js, 0 when no blow brings it down
+ bool razed;     // edit 236 named it, see heaps.h
+ float low,high;
+ const Timber *first,*last;
  void include(V c,float x,float y){
   west=mn(west,c.x-x);south=mn(south,c.y-y);
   east=mx(east,c.x+x);north=mx(north,c.y+y);
  }
  bool lost(){
+  if(razed)return true;
   if(!damage::count)return false;
   if(checked!=impactRevision){
    checked=impactRevision;
@@ -27,11 +33,12 @@ struct Assembly {
 constexpr int firstCivic=128,assemblyLimit=512;
 Assembly lots[assemblyLimit];
 int nextLot=1,activeLot;
-int beginLot(int &next,int end){
+int beginLot(int &next,int end,int kind=0){
  if(next>=end)return 0;
- lots[next]={1e9f,1e9f,-1e9f,-1e9f,0,false};
+ lots[next]={1e9f,1e9f,-1e9f,-1e9f,0,false,kind,false,1e9f,-1e9f,nullptr,nullptr};
  return next++;
 }
+void closeLots(int from,int to){for(int i=from;i<to;i++)lots[i].kind=0,lots[i].razed=false;}
 struct Timber {
  V a,b,axis,side,normal,center;
  float length,w,t;
@@ -44,12 +51,16 @@ struct Timber {
  bool away; // its host is gone, or a player has built here (fittings.h)
  void attach(int id,float dx,float dy){
   lot=id;
-  if(id)lots[id].include(center,dx,dy);
+  if(!id)return;
+  auto &q=lots[id];const float e=extent({0,0,1});
+  q.include(center,dx,dy);q.low=mn(q.low,center.z-e);q.high=mx(q.high,center.z+e);
+  if(!q.first)q.first=this;
+  q.last=this+1;
  }
  bool lost()const{
   if(removed||away)return true;
-  if(!damage::count)return false;
   if(lot)return lots[lot].lost();
+  if(!damage::count)return false;
   // Standalone sections (road paint, lamps, etc.) stay local.
   if(checked!=impactRevision){
    checked=impactRevision;
@@ -100,7 +111,7 @@ bool complete;
 // Local preview only. The actual part stays in the world until Place.
 int held=-1;
 API(previewStock) void previewStock(int id){held=id>=base&&id<base+total?id-base:-1;}
-void reset(){held=-1;nextLot=1;activeLot=0;complete=false;total=townEnd=parkEnd=entries=0;fittings::clear();memset(head,0,sizeof head);}
+void reset(){held=-1;closeLots(1,firstCivic);nextLot=1;activeLot=0;complete=false;total=townEnd=parkEnd=entries=0;fittings::clear();memset(head,0,sizeof head);}
 int slot(int x,int y){return U(x)<stride&&U(y)<rows?x+y*stride:-1;}
 int nearby(float x,float y){
  int k=slot(fl(x*.5f)+32,fl(y*.5f)+56);

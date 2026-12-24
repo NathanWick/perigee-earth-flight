@@ -52,7 +52,7 @@ namespace weather {void resetFoliage();}
 namespace nature::minds{void clearHabits();}
 API(resetWorld) void resetWorld(){
  nature::minds::clearHabits();
- weather::resetFoliage();damage::reset();metro::rebuild();
+ weather::resetFoliage();damage::reset();metro::rebuild();heaps::clear();
  drawn::clear();framewood::reset();runoff::reset();tracks::reset();sanctuary::last=0;joinery::reset();
  ++revision;strata::clear();sculpt::clear();memset(slots,0,sizeof slots);used=0;stored=false;
  memset(cuts,0,sizeof cuts);
@@ -61,7 +61,7 @@ API(solidAt) int solidAt(int x,int y,int z){
  if(int wood=framewood::solid(x+.5f,y+.5f,z,1))return wood;
  auto c=lookup(x,y);return c?c->get(z):strata::solid(x,y,z+.5f)?7:0;
 }
-API(frameAt) int frameAt(float x,float y){return framewood::nearby(x,y)||commons::local(x,y)||metro::inside(x,y)||fleet::aboard(x,y)||station::yard::nearby(x,y);}
+API(frameAt) int frameAt(float x,float y){return framewood::nearby(x,y)||commons::local(x,y)||heaps::near(x,y)||metro::inside(x,y)||fleet::aboard(x,y)||station::yard::nearby(x,y);}
 API(modified) int modified(int x,int y){return lookup(x,y)!=nullptr||framewood::solid(x+.5f,y+.5f,-50,110);}
 float terrainTop(float x,float y){
  auto c=lookup(fl(x),fl(y));if(!c)return terrainZ(x,y)+runoff::floorShift(x,y);
@@ -174,7 +174,7 @@ API(levelRegion) int levelRegion(int x,int y,int radius,int cm){
 API(edit) int edit(int x,int y,int z,int mat){
  ++revision;
  if(mat==237){stored=false;return metro::smash(x,y,z);}
- if(mat==236){bedCache::brush(x,y,1,true);stored=false;return metro::raze(x+.5f,y+.5f);}
+ if(mat==236){bedCache::brush(x,y,1,true);stored=false;return metro::raze(x+.5f,y+.5f)||heaps::raze(x+.5f,y+.5f);}
  if(mat>=20&&mat<=31)bedCache::brush(x,y,sculpt::brushRadius(z,mat)+3,true);
  else if((mat>=32&&mat<=35)||mat==38)bedCache::brush(x,y,mat==32||mat==38?6:z>=1000000?8:4);
  else if(mat==37||mat==39)bedCache::brush(x,y,mat==39?41:13);

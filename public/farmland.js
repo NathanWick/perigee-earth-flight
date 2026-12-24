@@ -265,7 +265,7 @@ globalThis.farmland=(()=>{
   function member(a,b,w,t,side,color,style){
    if(!m.groundsMember(site,...a,...b,w,t,...side,color,style))throw Error('Invalid farm section '+[a,b])
   }
-  const group=()=>{const id=m.groundsGroup?.();built.push(id);return id},end=()=>m.groundsEndGroup?.()
+  const group=kind=>{const id=m.groundsGroup?.(globalThis.kinds?.list[kind]?.building||0);built.push(id);return id},end=()=>m.groundsEndGroup?.()
   // A frame puts x along the front, y into the building, on one level.
   // An unturned building has its back to the east.
   function frame(u,v,turn=0,base=ground(u,v)){
@@ -309,7 +309,7 @@ globalThis.farmland=(()=>{
    }
   }
   function house(u,v,turn,w=10.6,d=7.2,salt=1){
-   group();const f=frame(u,v,turn),{box,pole,beam,plank}=f,floor=.46,top=2.95
+   group('cabin');const f=frame(u,v,turn),{box,pole,beam,plank}=f,floor=.46,top=2.95
    for(let i=0;i<=4;i++)for(const y of [-d/2-1.35,-d/2,d/2])box((i/4-.5)*w,y,.1,.52,.52,.36,stone)
    box(0,0,floor-.09,w,d,.18,0xa9814f);box(0,-d/2-.75,floor-.13,w,1.5,.14,pale)
    box(0,-d/2-1.9,.13,2.2,.9,.26,stone);box(-w/2+1.5,-d/2-1.8,.1,1.3,.6,.2,0x6e7a58)
@@ -359,7 +359,7 @@ globalThis.farmland=(()=>{
   }
   // Grain is kept off the damp ground. The wide discs stop mice climbing.
   function granary(u,v,turn,salt){
-   group();const f=frame(u,v,turn),{box,pole,beam}=f
+   group('cabin');const f=frame(u,v,turn),{box,pole,beam}=f
    for(const a of signs)for(const b of signs){
     box(a*1.3,b*1.1,.05,.6,.6,.24,stone);pole(a*1.3,b*1.1,0,1.75,.15,log)
     pole(a*1.3,b*1.1,1.56,.1,.42,0x8a8776)
@@ -375,7 +375,7 @@ globalThis.farmland=(()=>{
    roof(f,3.3,3.1,4.15,2.05,.62,salt);end()
   }
   function barn(u,v,turn){
-   group();const f=frame(u,v,turn),{box,pole,beam,plank,pitch}=f,w=15,d=8.6,h=3.7
+   group('cabin');const f=frame(u,v,turn),{box,pole,beam,plank,pitch}=f,w=15,d=8.6,h=3.7
    for(let i=0;i<=4;i++)for(const y of [-d/2,0,d/2]){
     const x=(i/4-.5)*w
     if(y||i===0||i===4||i===2)pole(x,y,-.1,y?h:h+2.6,.18,log)
@@ -404,7 +404,7 @@ globalThis.farmland=(()=>{
    box(1.3,-6.6,1.05,1.7,.95,.42,straw,furniture);end()
   }
   function mill(u,v,turn){
-   group();const f=frame(u,v,turn),{box,pole,beam}=f,w=5.6,d=5,h=3.1
+   group('cabin');const f=frame(u,v,turn),{box,pole,beam}=f,w=5.6,d=5,h=3.1
    for(const s of signs)for(let i=0;i<8;i++){box(0,s*d/2,.25+i*.38,w,.11,.35,i%2?oak:0x684a2d);if(s>0||i>5)box(s*w/2,0,.25+i*.38,.11,d,.35,i%2?0x684a2d:oak);else for(const q of signs)box(s*w/2,q*1.65,.25+i*.38,.11,1.7,.35,i%2?0x684a2d:oak)}
    for(const a of signs)for(const b of signs)pole(a*w/2,b*d/2,-.4,h+.6,.17,log)
    box(0,0,.05,w,d,.12,pale);pole(.6,0,.1,.42,.75,0x8f8d80);pole(.6,0,.53,.24,.62,0xa3a091);pole(.6,0,.7,2.3,.08,log,furniture)
@@ -424,7 +424,7 @@ globalThis.farmland=(()=>{
    end()
   }
   function tower(u,v,salt){
-   group();const f=frame(u,v,0),{box,beam}=f,top=6.4
+   group('cabin');const f=frame(u,v,0),{box,beam}=f,top=6.4
    for(const a of signs)for(const b of signs)beam([a*1.75,b*1.75,-.3],[a*1.15,b*1.15,top+2.5],.17,log)
    for(const s of signs)for(const z of [1.2,3.6]){const q=1.72-z*.09;beam([-q,s*q,z],[q-.1,s*(q-.12),z+2.1],.075,oak);beam([s*q,q,z],[s*(q-.12),-q+.1,z+2.1],.075,oak)}
    box(0,0,top,3.3,3.3,.16,pale)

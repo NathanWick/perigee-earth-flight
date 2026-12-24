@@ -801,7 +801,8 @@ const fieldcraft=(()=>{
    const k=kinds.list[site.rock?'rock':'bush'],now=things.wear(site.key,by,k.material,k.thick)
    if(now.broke)clearSite(site);else if(!quiet)more(name,now)
   },
-  timber({wood,thick,name},by,quiet){
+  timber({wood,thick,name,point,dir},by,quiet){
+   if(wood.stock&&globalThis.collapse?.jolt?.(point,dir,by)){things.worn.delete('wood'+wood.key);return}
    const now=things.wear('wood'+wood.key,by,'wood',thick)
    if(!now.broke){if(!quiet)more(name,now);return}
    // The same edit as the Arc beam's, so it undoes like one.

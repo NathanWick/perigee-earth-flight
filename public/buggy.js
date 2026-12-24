@@ -1289,7 +1289,7 @@ const buggy=(()=>{
       // Nothing else of what just went over is in the way.
       if(hit.over)for(const h of hits)if(h!==hit&&!h.rig&&!h.timber&&Math.hypot(h.x-hit.x,h.y-hit.y)<.7)h.gap=99
      }
-     if(!hit.timber&&!hit.column)globalThis.collapse?.ram(q,hit.x,hit.y,hit.z,-nx,-ny,speed,spec.mass)
+     if(!hit.column&&(!hit.timber||hit.timber.stock))globalThis.collapse?.ram(q,hit.x,hit.y,hit.z,-nx,-ny,speed,spec.mass)
     }
     shove(q,nx,ny,j,hit.x,hit.y,hit.z,hit.rig?.6:.45)
     if(speed>1)globalThis.things?.met(b,['vehicle',b.kind],hit.rig?{kind:'vehicle',type:hit.rig.rover.kind,id:hit.rig.id}:hit.body||hit.timber&&{kind:'timber'}||hit.column&&{kind:hit.column.kind||'tree',id:hit.column.id},

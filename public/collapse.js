@@ -1,8 +1,10 @@
-// Buildings in Juniper City that come down. What a blow does is the one rule in
+// Buildings that come down: the towers of Juniper City, and everything that is
+// put together from single members, in the village, the towns and on the farms
+// (a "house" here, see source/heaps.h). What a blow does is the one rule in
 // things.js, and how worn a building is, is forgotten on reload. A fall is one ordinary edit, [id, x, y, 0, 236], so it
-// replays, undoes and exports like any other. source/metro.h makes the heap.
+// replays, undoes and exports like any other. The engine makes the heap.
 //
-// Solo worlds only. Nathan chose that: nobody flattens a shared city.
+// Solo worlds only. Nathan chose that: nobody flattens a shared town.
 globalThis.collapse=(()=>{
  const code=236,limit=8
  let puffs=[],last=0,rammed=-9,told=-9
@@ -46,12 +48,32 @@ globalThis.collapse=(()=>{
   const best=list.length?aiming.pick('street',aiming.sight(from,dir),list):null
   return best?{thing:best.thing,d:best.aim.d,point:from.map((p,i)=>p+dir[i]*best.aim.d),dir}:undefined
  }
- const title=hit=>!hit.thing?'Building':hit.thing.state<0?kindOf(hit.thing).name:'Broken '+kindOf(hit.thing).name.toLowerCase()
+ // A building of single members, by its number. The number is good until the
+ // towns are laid out again, so nothing keeps it.
+ function house(id){
+  const m=city()?.mesh,p=id&&m?.houseInfo?.(id)
+  if(!p)return
+  const [w,s,e,n,low,high,kind,lost]=new Float32Array(m.memory.buffer,p,8)
+  return {house:id,x:(w+e)/2,y:(s+n)/2,w:e-w,d:n-s,z:Math.max(low,m.terrainLevel((w+e)/2,(s+n)/2)),height:high-low,kind:kinds.buildings[kind],lost:!!lost}
+ }
+ // A shed goes in a few blows, a tower like the lighthouse in some twenty.
+ const thickOf=b=>5*Math.round(clamp(3+b.height*.55+b.w*b.d*.02,5,24))
+ const title=hit=>hit.house?house(hit.house)?.kind.name||'Building':!hit.thing?'Building':hit.thing.state<0?kindOf(hit.thing).name:'Broken '+kindOf(hit.thing).name.toLowerCase()
  // Follow a ray to the first wall, floor or roof of a standing building.
  function aim(from,dir,reach){
   const thing=touch(from,dir,reach),wall=front(from,dir,thing?thing.d:reach)
-  const hit=wall||thing
-  return hit&&Object.assign(hit,{name:title(hit),material:hit.thing?kindOf(hit.thing).material:'stone'})
+  const hit=wall||thing||side(from,dir,reach)
+  return hit&&Object.assign(hit,{name:title(hit),material:hit.thing?kindOf(hit.thing).material:hit.house?house(hit.house).kind.material:'stone'})
+ }
+ // A wall, floor or roof of a house. Where its boards can be cut one by one
+ // (the village), the board in front is met first.
+ function side(from,dir,reach){
+  const m=city()?.mesh
+  if(!m?.houseNear||!allowed()||!m.houseNear(from[0]+dir[0]*reach/2,from[1]+dir[1]*reach/2,reach/2+.2))return
+  for(let d=.1;d<=reach;d+=d<6?.1:.2){
+   const x=from[0]+dir[0]*d,y=from[1]+dir[1]*d,z=from[2]+dir[2]*d,id=m.houseAt(x,y,z)
+   if(id){const at=d+(m.stockCell(Math.floor(x),Math.floor(y),Math.floor(z))?.12:0);return at<=reach?{house:id,point:[x,y,z],d:at}:undefined}
+  }
  }
  function front(from,dir,reach){
   const c=city(),m=c?.mesh
@@ -73,6 +95,7 @@ globalThis.collapse=(()=>{
  function strike(hit,by,quiet=false){
   const c=city()
   if(hit?.thing)return bump(hit,by,quiet)
+  if(hit?.house)return batter(hit,by,quiet)
   if(!hit||!allowed()||c.mesh.metroLost(hit.lot))return false
   const before=share(hit.lot),{broke,share:now}=things.wear('lot'+hit.lot,by,wall,thick(c.describe(hit.lot)))
   blow(hit.point,Math.min(1.6,.5+things.through(by,wall)*.003))
@@ -82,6 +105,35 @@ globalThis.collapse=(()=>{
    told=s.time
    notify(c.title(c.where(hit.lot,...hit.point))+' · '+Math.max(1,Math.round((1-now)*100))+'% left standing')
   }
+  return true
+ }
+ function batter(hit,by,quiet){
+  const b=house(hit.house)
+  if(!b||b.lost||!allowed())return false
+  const key='house'+b.house,before=things.worn.get(key)||0,{broke,share:now}=things.wear(key,by,b.kind.material,thickOf(b))
+  blow(hit.point,Math.min(1.6,.5+things.through(by,b.kind.material)*.003),b.z)
+  if(broke)return drop(b)
+  const step=n=>Math.floor(n*4)
+  if(!quiet||step(now)>step(before)||s.time-told>2){told=s.time;notify(b.kind.name+' · '+Math.max(1,Math.round((1-now)*100))+'% left standing')}
+  return true
+ }
+ // A blow on one of its boards shakes the whole house.
+ function jolt([x,y,z],dir,by){
+  const id=city()?.mesh?.houseAt?.(x+dir[0]*.04,y+dir[1]*.04,z+dir[2]*.04)
+  return !!id&&batter({house:id,point:[x,y,z]},by,true)&&!!house(id)?.lost
+ }
+ // The edit keeps a square metre that only this house stands on.
+ function drop(b){
+  const m=city().mesh,spot=()=>{
+   for(let r=0;r<=.5;r+=.1)for(let k=0;k<8;k++){
+    const x=Math.floor(b.x+b.w*r*Math.cos(k*Math.PI/4)),y=Math.floor(b.y+b.d*r*Math.sin(k*Math.PI/4))
+    if(m.houseUnder(x+.5,y+.5)===b.house)return [x,y]
+   }
+  },at=spot()
+  if(!at||!forge.raze(...at,b.kind.name))return false
+  const [x,y]=alpine.local(s)
+  b.far=Math.hypot(b.x-x,b.y-y)
+  cloud(b);sound(b,b.kind.crash,.7);sound(b,'rumble',.9);shake_(b)
   return true
  }
  // Which way it goes: along the blow, unless a wall is in the way.
@@ -159,7 +211,8 @@ globalThis.collapse=(()=>{
  }
  // A suit dive onto a roof, by its speed.
  function slam(x,y,z,speed){
-  const m=city()?.mesh,lot=m&&allowed()?m.metroLotAt(x,y):-1
+  const m=city()?.mesh,lot=m&&allowed()?m.metroLotAt(x,y):-1,home=m?.houseAt&&allowed()&&(m.houseAt(x,y,z-.06)||m.houseAt(x,y,z-.3))
+  if(home){strike({house:home,point:[x,y,z]},things.hit('dive',speed>=320?34:speed>=220?18:10));return true}
   if(lot<0){
    if(!m?.metroThings||!allowed()||!city().inside(x,y,12)||z>city().grade+2)return false
    const r=speed>=320?11:speed>=220?8:5
@@ -176,7 +229,12 @@ globalThis.collapse=(()=>{
   if(q!==s||speed<6||!allowed()||s.time-rammed<.6)return
   const m=city()?.mesh
   if(!m)return
-  const hit=m.metroThings&&nearby(x+u*.4,y+v*.4,.4).find(t=>t.state<0)
+  if(speed>=9&&m.houseAt)for(const d of [.1,.4,.9]){
+   const id=m.houseAt(x+u*d,y+v*d,z)||m.houseAt(x+u*d,y+v*d,z+.6)
+   if(!id)continue
+   rammed=s.time;strike({house:id,point:[x,y,z]},things.hit('vehicle',(speed-6)/4*clamp(mass/2000,.4,2)));return
+  }
+  const hit=m.metroThings&&city().inside(x,y,8)&&nearby(x+u*.4,y+v*.4,.4).find(t=>t.state<0)
   if(hit){rammed=s.time;strike({thing:hit,point:[x,y,z],dir:[u,v]},things.hit('vehicle',(speed-3)/3*clamp(mass/2000,.4,2)));return}
   if(speed<13)return
   for(const d of [.3,.8,1.4]){
@@ -208,11 +266,11 @@ globalThis.collapse=(()=>{
  function sound(b,kind,pitch){
   if(typeof trailSound==='function')trailSound(kind,pitch,b.far,{power:clamp(b.height/25,1,4),small:true,pan:0})
  }
- function puff(at,x,y,z,vx,vy,rise,size,grow,life,tone=0){
-  puffs.push({at,x,y,z,vx,vy,rise,size,grow,life,tone,seed:Math.random()*97})
+ function puff(at,x,y,z,vx,vy,rise,size,grow,life,tone=0,foot=city().grade){
+  puffs.push({at,x,y,z,vx,vy,rise,size,grow,life,tone,foot,seed:Math.random()*97})
  }
- function blow([x,y,z],k){
-  for(let i=0;i<3;i++)puff(s.time+i*.03,x+random(-.2,.2),y+random(-.2,.2),z,random(-.5,.5),random(-.5,.5),random(-.1,.5),.18*k,.75*k,random(.9,1.7),.1)
+ function blow([x,y,z],k,foot){
+  for(let i=0;i<3;i++)puff(s.time+i*.03,x+random(-.2,.2),y+random(-.2,.2),z,random(-.5,.5),random(-.5,.5),random(-.1,.5),.18*k,.75*k,random(.9,1.7),.1,foot)
  }
  // Dust leaves the foot of the walls, then rolls out along the streets when
  // the floors land. A taller building pushes it farther.
@@ -229,11 +287,11 @@ globalThis.collapse=(()=>{
   for(let i=0;i<n;i++){
    const [u,v,nx,ny]=edge(),late=i>n*.35,speed=late?far*random(.35,1):far*random(.1,.35),turn=random(-.5,.5)
    puff(b.start??s.time+(late?t*random(.62,1.02):t*random(.05,.8)),b.x+u,b.y+v,b.z+size*random(.2,.6),
-    (nx-ny*turn)*speed,(ny+nx*turn)*speed,late?random(.2,1.1):random(.5,1.6),size*random(.6,1),size*random(1.2,2.4)+far*.1,random(9,19),random(-.08,.08))
+    (nx-ny*turn)*speed,(ny+nx*turn)*speed,late?random(.2,1.1):random(.5,1.6),size*random(.6,1),size*random(1.2,2.4)+far*.1,random(9,19),random(-.08,.08),b.z)
   }
   // A column hangs over the heap itself.
   for(let i=0;i<n*.4;i++)puff(s.time+t*random(.5,1.15),b.x+random(-.4,.4)*b.w,b.y+random(-.4,.4)*b.d,b.z+random(1,3)+heapHeight(b)*.5,
-   random(-1,1),random(-1,1),random(.8,2.4)*Math.sqrt(b.height)*.3,size*random(.8,1.3),size*random(1.4,2.6),random(12,22),random(-.08,.08))
+   random(-1,1),random(-1,1),random(.8,2.4)*Math.sqrt(b.height)*.3,size*random(.8,1.3),size*random(1.4,2.6),random(12,22),random(-.08,.08),b.z)
   if(puffs.length>320)puffs=puffs.slice(-320)
  }
  const heapHeight=b=>Math.min(7.5,.6+b.height*.085)
@@ -275,19 +333,19 @@ globalThis.collapse=(()=>{
  function attach(gl,compile){
   const program=gl.createProgram()
   compile(gl.VERTEX_SHADER,`
-   layout(location=0) in vec4 place;layout(location=1) in vec4 look; // radius; alpha, seed, tone, age
+   layout(location=0) in vec4 place;layout(location=1) in vec4 look;layout(location=2) in float foot; // radius; alpha, seed, tone, age; the ground it lies on
    uniform mat3 axes;uniform vec2 focal;uniform vec3 camera;uniform float eastRatio;
-   out vec2 q;out vec3 world;flat out vec4 info;out float dist;
+   out vec2 q;out vec3 world;flat out vec4 info;flat out float grade;out float dist;
    void main(){
-    q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;info=look;
+    grade=foot;q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;info=look;
     vec3 d=place.xyz-camera;d.x*=eastRatio;
     vec3 v=transpose(axes)*d;v.xy+=q*place.w;
     world=camera+axes*v;dist=length(v);
     gl_Position=vec4(v.xy*focal,.1-v.z,v.z);
    }`,program)
   compile(gl.FRAGMENT_SHADER,`
-   in vec2 q;in vec3 world;flat in vec4 info;in float dist;
-   uniform mat3 axes;uniform vec3 sun,ambient,haze;uniform vec4 air;uniform float grade,night;
+   in vec2 q;in vec3 world;flat in vec4 info;flat in float grade;in float dist;
+   uniform mat3 axes;uniform vec3 sun,ambient,haze;uniform vec4 air;uniform float night;
    out vec4 pixel;
    float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
    float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
@@ -305,10 +363,10 @@ globalThis.collapse=(()=>{
    }`,program)
   gl.linkProgram(program)
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
-  const at={};for(const k of ['axes','focal','camera','eastRatio','sun','ambient','haze','air','grade','night'])at[k]=gl.getUniformLocation(program,k)
-  const array=gl.createVertexArray(),buffer=gl.createBuffer(),data=new Float32Array(320*8)
+  const at={};for(const k of ['axes','focal','camera','eastRatio','sun','ambient','haze','air','night'])at[k]=gl.getUniformLocation(program,k)
+  const array=gl.createVertexArray(),buffer=gl.createBuffer(),data=new Float32Array(320*9)
   gl.bindVertexArray(array);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,data.byteLength,gl.DYNAMIC_DRAW)
-  for(const k of [0,1]){gl.enableVertexAttribArray(k);gl.vertexAttribPointer(k,4,gl.FLOAT,false,32,k*16);gl.vertexAttribDivisor(k,1)}
+  for(const k of [0,1,2]){gl.enableVertexAttribArray(k);gl.vertexAttribPointer(k,k<2?4:1,gl.FLOAT,false,36,k*16);gl.vertexAttribDivisor(k,1)}
   gl.bindVertexArray(null)
   // Returns whether anything was drawn, so the caller can restore its state.
   return u=>{
@@ -324,16 +382,16 @@ globalThis.collapse=(()=>{
     if(depth<-r)continue
     // Thin out whatever the eye is inside of. It would only fill the screen.
     const a=.86*Math.min(1,age*3)*Math.pow(1-k,1.1)*clamp((d/r-.45)/.8,0,1)
-    if(a>.006)list.push([depth,x,y,z,r,a,p.seed,p.tone,age])
+    if(a>.006)list.push([depth,x,y,z,r,a,p.seed,p.tone,age,p.foot])
    }
    if(!list.length)return false
    list.sort((p,q)=>q[0]-p[0])
-   list.forEach((p,i)=>data.set(p.slice(1),i*8))
+   list.forEach((p,i)=>data.set(p.slice(1),i*9))
    gl.useProgram(program);gl.bindVertexArray(array);gl.bindBuffer(gl.ARRAY_BUFFER,buffer)
-   gl.bufferSubData(gl.ARRAY_BUFFER,0,data,0,list.length*8)
+   gl.bufferSubData(gl.ARRAY_BUFFER,0,data,0,list.length*9)
    gl.uniformMatrix3fv(at.axes,false,u.axes);gl.uniform2fv(at.focal,u.focal);gl.uniform3fv(at.camera,u.camera);gl.uniform1f(at.eastRatio,u.east)
    gl.uniform3fv(at.sun,u.sun);gl.uniform3fv(at.ambient,u.ambient);gl.uniform3fv(at.haze,u.haze);gl.uniform4fv(at.air,u.air)
-   gl.uniform1f(at.grade,city().grade);gl.uniform1f(at.night,u.night)
+   gl.uniform1f(at.night,u.night)
    gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false)
    gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,list.length)
    gl.depthMask(true);gl.disable(gl.BLEND)
@@ -341,6 +399,6 @@ globalThis.collapse=(()=>{
   }
  }
  // Whether the last hit finished what it struck.
- const finished=hit=>hit.thing?hit.thing.state>=0||!nearby(hit.thing.cx,hit.thing.cy,.1).some(t=>t.x===hit.thing.x&&t.y===hit.thing.y&&t.state<0):!!city().mesh.metroLost(hit.lot)
- return {code,aim,title,finished,strike,plow,posts,nearby,slam,ram,notice,frame,clear,attach,share,get puffs(){return puffs}}
+ const finished=hit=>hit.house?!!house(hit.house)?.lost:hit.thing?hit.thing.state>=0||!nearby(hit.thing.cx,hit.thing.cy,.1).some(t=>t.x===hit.thing.x&&t.y===hit.thing.y&&t.state<0):!!city().mesh.metroLost(hit.lot)
+ return {code,aim,title,house,jolt,finished,strike,plow,posts,nearby,slam,ram,notice,frame,clear,attach,share,get puffs(){return puffs}}
 })()

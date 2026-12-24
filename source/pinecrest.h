@@ -64,7 +64,7 @@ void bench(V a,float len){
 // attached to an inn. Do not reorder the stock IDs for these groups.
 struct Foundation {
  int previous;
- Foundation():previous(activeLot){if(!previous)activeLot=beginLot(nextLot,firstCivic);}
+ Foundation(int kind=kinds::Cabin):previous(activeLot){if(!previous)activeLot=beginLot(nextLot,firstCivic,kind);}
  ~Foundation(){activeLot=previous;}
 };
 void cabin(float x,float y,float w,float depth,U tint,int levels){
@@ -214,7 +214,7 @@ API(habitatDestroyed) bool habitatDestroyed(int i){
  return complete&&U(i)<sanctuary::houses&&habitatLots[i]&&lots[habitatLots[i]].lost();
 }
 void habitatDeck(int i){
- Foundation lot;
+ Foundation lot(0);
  habitatLots[i]=activeLot;
  float x=sanctuary::cx(i)+.5f,y=sanctuary::cy(i)+.5f;
  const V p={x,y,0};
@@ -311,5 +311,5 @@ API(seedPark) void seedPark(){
  seedVillage();
  for(int i=0;i<sanctuary::houses;i++)framewood::habitatDeck(i);
  framewood::parkEnd=framewood::total;framewood::fittings::furnish();
- framewood::complete=true;++revision;stored=false;
+ framewood::complete=true;++revision;stored=false;heaps::settle();
 }

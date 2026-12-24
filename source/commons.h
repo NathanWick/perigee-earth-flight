@@ -3,6 +3,7 @@
 #include "farmland.h"
 #include "townland.h"
 extern U revision;
+#include "heaps.h"
 namespace commons {
 constexpr int cells=12,grid=96,capacity=98304,maxLinks=393216,maxSites=9;
 constexpr int cityGround=999;
@@ -40,8 +41,9 @@ int head[maxSites][grid][grid],next[maxLinks],piece[maxLinks],links,size;
 framewood::Timber parts[capacity];
 int nextLot,activeLot;
 bool dragonPlaced; // cleared with the grounds, set by dragon::install
-API(groundsGroup) int startGroup(){
- activeLot=framewood::beginLot(nextLot,framewood::assemblyLimit);
+// A building in public/kinds.js can be knocked down. Anything else only goes in a crater.
+API(groundsGroup) int startGroup(int kind){
+ activeLot=framewood::beginLot(nextLot,framewood::assemblyLimit,kind);
  return activeLot;
 }
 API(groundsEndGroup) void endGroup(){activeLot=0;}
@@ -167,7 +169,7 @@ V landscape(float x,float y,V base){
 }
 API(groundsStart) B* start(float x,float y,float z,float u,float v,float w){
  size=links=buildings=nMovable=0;ready=false;
- nSites=nRoads=0;farmland::clear();townland::clear();nextLot=framewood::firstCivic;activeLot=0;dragonPlaced=false;
+ nSites=nRoads=0;farmland::clear();townland::clear();framewood::closeLots(framewood::firstCivic,framewood::assemblyLimit);nextLot=framewood::firstCivic;activeLot=0;dragonPlaced=false;
  groundsDistrict(x,y,z,174,174,62,0);groundsDistrict(u,v,w,174,174,62,0);
  memset(head,0,sizeof head);
  return zones;
@@ -220,7 +222,7 @@ API(groundsFinish) void finish(){
    b.distance=mx(b.distance,memberRange(q));
   }
  }
- ready=true;++revision;
+ ready=true;++revision;heaps::settle();
 }
 int local(float x,float y){
  int k=which(x,y);
@@ -229,7 +231,7 @@ int local(float x,float y){
  return link;
 }
 float floor(float x,float y,float below,float ground){
- ground=fleet::floor(x,y,below,metro::floor(x,y,below,ground));
+ ground=heaps::floor(x,y,below,fleet::floor(x,y,below,metro::floor(x,y,below,ground)));
  for(int i=local(x,y);i;i=next[i]){
   float a,b;
   if(parts[piece[i]].interval(x,y,a,b)&&b<=below+.0001f)ground=mx(ground,b);
@@ -237,7 +239,7 @@ float floor(float x,float y,float below,float ground){
  return ground;
 }
 float ceiling(float x,float y,float feet,float sky){
- sky=fleet::ceiling(x,y,feet,metro::ceiling(x,y,feet,sky));
+ sky=heaps::ceiling(x,y,feet,fleet::ceiling(x,y,feet,metro::ceiling(x,y,feet,sky)));
  for(int i=local(x,y);i;i=next[i]){
   float a,b;
   if(parts[piece[i]].interval(x,y,a,b)&&b>feet+.001f)sky=mn(sky,a);
@@ -247,4 +249,13 @@ float ceiling(float x,float y,float feet,float sky){
 bool solid(float x,float y,float z){
  return ceiling(x,y,z,1e8f)<z+.0001f;
 }
+}
+// The building whose own wall, floor or roof fills this point.
+API(houseAt) int houseAt(float x,float y,float z){
+ auto fills=[&](const framewood::Timber &q){
+  float a,b;return q.lot&&framewood::lots[q.lot].kind&&q.interval(x,y,a,b)&&a<=z&&b>=z;
+ };
+ for(int i=framewood::nearby(x,y);i;i=framewood::next[i])if(fills(framewood::parts[framewood::member[i]]))return framewood::parts[framewood::member[i]].lot;
+ for(int i=commons::local(x,y);i;i=commons::next[i])if(fills(commons::parts[commons::piece[i]]))return commons::parts[commons::piece[i]].lot;
+ return 0;
 }

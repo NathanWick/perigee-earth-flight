@@ -98,7 +98,7 @@ globalThis.tamarack=(()=>{
    box(0,-d/2-.34,4.15,8.6,.2,.95,dark,rail);f.text('CIDER HOUSE',0,-d/2-.48,3.82,.66,0xe8a62c,rail);counter(f,w,d,.2,oak,[0xc2401f,0xe8a62c,0x8a9a3c]);chimney(f,-5,1.6,4.4,5.6,1.2)
    for(let i=0;i<4;i++){const x=9+i%2*1.15,y=-3+(i>>1)*1.2;pole(x,y,0,1.05,.46,0x8a5a34,rail);for(const z of [.2,.78])pole(x,y,z,.07,.49,iron,rail)}
    pole(-9.6,-3,0,.5,1.2,stone,rail);for(const s of both)beam([-9.6+s*.95,-3,.4],[-9.6+s*.95,-3,2.9],.13,oak,rail);beam([-10.8,-3,2.85],[-8.4,-3,2.85],.17,oak,rail);pole(-9.6,-3,1,1.8,.11,iron,rail);pole(-9.6,-3,.5,.62,.72,0x8a5a34,rail)
-  })
+  },'cabin')
   // The schoolhouse. Its small bell was the first one cast here.
   keep(16.5,56,8,9)
   group(()=>{
@@ -211,7 +211,7 @@ globalThis.tamarack=(()=>{
     for(let i=0;i<=8;i++){const y=(i/8-.5)*(l-.4);box(s*w/2,y,1.9,.24,.24,3.7,oak);if(i<8)beam([s*w/2,y,1.35],[s*w/2,y+l/8,3.05],.09,oak,near)}
     box(s*(w/2-.4),0,-.75,.5,l-1,1.3,stone)}
    for(const s of both){f.side(0,s*(w/2+.7),3.35,0,5.5,l+1.6,.2,0x54604a);for(const e of both)for(let i=0;i<4;i++)box(0,e*(l/2),3.8+i*.42,w*(1-(i+.7)/4.4),.16,.44,0x9a3f2e)}
-  })
+  },'cabin')
   picket(-13.5,-50,-13.5,-62,oak,1.1,.9)
   for(let i=0;i<5;i++)rock(-47.4-random(i)*1.5,-30+i*4.4-20*(i>2),.7+random(i+9)*.5,stone)
 
@@ -221,7 +221,7 @@ globalThis.tamarack=(()=>{
    const f=frame(-35,46,1)
    f.cone(0,0,-.7,1.2,3.9,3.3,patina);f.cone(0,0,.5,2.6,3.3,2.35,patina);f.dome(0,0,3.1,1.4,2.35,patina);for(const [z,r] of [[.42,3.42],[2.5,2.55]])f.pole(0,0,z,.2,r,copper);f.pole(0,0,4.4,.6,.4,copper)
    f.beam([-1.2,-3.1,.5],[-.7,-2.62,1.7],.07,iron,rail);f.beam([-.7,-2.62,1.7],[-1,-2.38,2.6],.06,iron,rail)
-  })
+  },'none')
   for(let i=0;i<8;i++){const q=i/8*TAU+.39;if(i!==6)bench(-35+8.6*Math.sin(q),46+13*Math.cos(q),Math.abs(Math.sin(q))>.6?(Math.sin(q)>0?1:3):(Math.cos(q)>0?2:0),oak)}
   // Round prints as wide as a cart, pressed into the wood's edge.
   for(let i=0;i<7;i++){const u=-80-(i%2)*7,v=16+i*12;patch('earth',u,v,2.9,2.9,{level:-.95,margin:1.6,color:0x6b5a38,round:1});keep(u,v,5,5)}

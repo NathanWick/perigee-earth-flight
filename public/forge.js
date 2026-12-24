@@ -944,9 +944,10 @@ const forge=(()=>{
   if(typeof fieldcraft!=='undefined')fieldcraft.wakeGround?.(x,y,wake)
   burst([op[0],x-.5,y-.5,z-.55,32],impact,voice)
  }
- // One edit for a whole building, at its middle. Shared cities stay up.
+ // One edit for a whole building, at its middle. Shared towns stay up.
  function raze(x,y,name){
-  if(!m||shared||m.metroLotAt(x+.5,y+.5)<0)return false
+  if(!m||shared||m.metroLotAt(x+.5,y+.5)<0&&!m.houseUnder?.(x+.5,y+.5))return false
+  if(m.houseRoom?.()<1&&m.metroLotAt(x+.5,y+.5)<0){notify('This world can’t keep any more fallen houses');return false}
   submit([uuid(),x,y,0,236])
   notify(name+' is down · Undo with the laser'+(memoryOK?'':' · Storage full, session only'))
   return true

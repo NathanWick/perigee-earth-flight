@@ -37,7 +37,8 @@ globalThis.townland=(()=>{
   function member(a,b,w,t,side,color,style){
    if(!m.groundsMember(site,...a,...b,w,t,...side,color,style))throw Error('Invalid town section '+[a,b,w,t,style])
   }
-  function group(work){built.push(m.groundsGroup?.());work();m.groundsEndGroup?.()}
+  // Whatever is put up as one group also comes down as one, see collapse.js.
+  function group(work,kind='house'){built.push(m.groundsGroup?.(globalThis.kinds?.list[kind]?.building||0));work();m.groundsEndGroup?.()}
   // x runs along the front, y into the building. Turn 1 faces south, 3 north.
   function frame(u,v,turn=0,base=ground(u,v)){
    const [x0,y0]=at(u,v),c=[0,1,0,-1][turn],s=[-1,0,1,0][turn]
