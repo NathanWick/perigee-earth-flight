@@ -446,6 +446,7 @@ its own starts with the last choice. The shared world never takes a player's sky
 - The narrator of a game (`createNarrator` in game-cast.js) lays out its pieces and keeps enough of them near. Wild animals it asks for are `guests` in `source/nature.h`: one animal to a site, chosen by number with `guestLook`, placed with `guestPut`, and let go with `guestLeave` once out of sight.
 - A game can hold the player to a field and to some controls (`narrator.field` and `controls`). `games.rein` filters the input at the top of `advance`, `games.swing` every turn in `turnWalker`, `games.pen` the place after `run`. `leap`, `trail.select`, `trail.press`, the wheel's `locked` and the keydown handler ask `games` too. A new way to move, turn or leave asks there as well. Without a game all of them let everything through.
 - `games.marks` draws everything a game shows over the picture: the arrow (`guide`, found by `cast.leads` five times a second), names, points, hits and blows. It is all canvas, so it needs no line in hud-room.js, and it keeps clear of the card (`under`). Every game gets it from its facts. Never draw something for one game.
+- A game can ask for a place that the land already has: a layout row `{find:'water',name,within,reach}` names the nearest pond (`around.sites` in games.js, `ponds.near`). Rows beside it need `otherwise`, because rooms and other planets have no ponds. The Timed hunt uses it.
 - Games save nothing. Run `node source/test-games.mjs` and `node source/test-game-cast.mjs`.
 
 ## Going somewhere by itself
