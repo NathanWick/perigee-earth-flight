@@ -16,6 +16,12 @@ The WebGL surface shader in `public/alpine.js` and the software pass in `source/
 
 `public/shadow-maps.js` draws the WebGL shadows. The engine collects silhouettes once (`casters` in `source/sun.h`, `collectCasters` in `source/earth.cpp`) in seven parts: plants, four hands of buildings, moving objects and tree stands. One hand is refreshed per frame, so walking through a town never rebuilds it all at once. Three sun maps cover 64 m, 232 m and 880 m around the player, the last one wider with altitude and drawn from the retained scenery. A map redraws only after the sun, the player or its scenery moved enough to show. The nearest eight lamps have cube shadows in one atlas, two redrawn per frame at most, including cave rock. Phones and the fastest graphics setting use half-width maps and four lamp shadows. Software rendering keeps the single 85 m sun map and has no lamp shadows.
 
+## Upscaling
+
+`public/upscale.js` holds an optional last step for the surface renderer. The scene is drawn into `stage`, a smaller target with smoothed edges, then two passes (FidelityFX Super Resolution 1.0) rebuild and sharpen it at the canvas size. `stage` is null when the setting is off, and everything draws to the canvas as before. A pass in `alpine.js` that returns to the visible picture must bind `overhead.active?page.live.fb:stage`, never null. Effects over the whole picture belong right before `conclude()`. The canvas keeps its size while the scene's own size adapts, so a change of resolution never clears the picture. Views from above use the overhead page, which is already finer than the canvas and skips the upscale.
+
+`rainTrial.start('upscale')` compares the choices on the spot, with the graphics chip's time where the browser gives it.
+
 ## Regression checklist
 
 Run `node source/test-detail.mjs`, `node source/test-render-range.mjs`, `node source/test-lights.mjs` and `node source/test-shadow-casters.mjs` against the paired WebAssembly build. Repeat `test-ground-motion.mjs`, `test-woodland.mjs`, `test-stumps.mjs`, `test-anatomy.mjs`, `test-planetsurface.mjs` and `test-cockpit.mjs` after changing the models or camera.

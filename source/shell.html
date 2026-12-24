@@ -13,10 +13,10 @@
 <link rel="stylesheet" href="./fieldguide.css?v=110">
 <link rel="stylesheet" href="./flood.css?v=207">
 <link rel="stylesheet" href="./sandbox.css?v=178">
-<link rel="stylesheet" href="./play.css?v=321">
+<link rel="stylesheet" href="./play.css?v=327">
 <link rel="stylesheet" href="./sanctuary.css?v=323">
 <link rel="stylesheet" href="./gallery.css?v=323"><link rel="stylesheet" href="./navigation.css?v=283"><link rel="stylesheet" href="./workbench.css?v=321">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=326">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=327">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin?v=117">
 <link rel="stylesheet" href="./worlds.css?v=237">
 <link rel="stylesheet" href="./fix-desk.css?v=280">
@@ -52,7 +52,7 @@
  <section id="seedKit" aria-label="Plant seeds" hidden>
   <div class="farmRow"><span id="seedGuide"></span><button id="seedDone" aria-label="Put away hoe" title="Put away hoe">×</button></div>
  </section>
-<aside id="eventStrip" aria-label="Running events" hidden></aside>
+<aside id="eventStrip" aria-label="Running events" hidden></aside><aside id="rainResult" aria-label="Rain comparison" role="status" hidden></aside>
 <section id="liveControls" aria-label="Pinned controls" hidden>
  <div class="liveTitle"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="clockFace"><circle cx="12" cy="12" r="10"/><path d="M12 5v7l5 3"/></g><path class="cloudFace" d="M6 19a5 5 0 0 1 0-10 7 7 0 0 1 13 1 4.6 4.6 0 0 1-1 9Z"/></svg><strong id="liveTitle"></strong><button data-live="close" aria-label="Unpin">×</button></div>
  <div class="liveStepper"><button data-live="prev" aria-label="Previous">‹</button><div><b id="liveValue" aria-live="polite"></b><i id="liveTrack" aria-hidden="true"></i></div><button data-live="next" aria-label="Next">›</button></div>
@@ -624,6 +624,15 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
+  <article data-release="330">
+   <h3>Smart upscaling</h3>
+   <p>The world can be drawn with half the pixels and rebuilt into a sharp picture with smooth edges. Choose Off, Faster or Sharper in Settings, Smart upscaling. Compare upscaling runs all three where you stand and shows the frame rate of each. It is off until you turn it on.</p>
+  </article>
+  <article data-release="327">
+   <h3>Try rain on the graphics chip</h3>
+   <p>Rain, snow and hail can now be worked out by the graphics chip instead of the processor. It looks the same and leaves the processor more time for animals, water and building. You can also try four times as many drops.</p>
+   <p>The old way is still the one you start with. In Dev lab, choose Rain to switch, or Compare rain to run all three in the same spot and see the numbers.</p>
+  </article>
   <article data-release="326">
    <h3>Everything solid is solid the same way</h3>
    <p>You can now bump into a Titan. Every foot, leg, arm and hand of all four stops you, your car and anything that flies off it. Drive into a foot and the car dents, just like it does against a wall.</p>
@@ -2288,6 +2297,7 @@
  <div class="optionGrid">
  <button data-icon="layers" id="costToggle">Visual costs<kbd>F10</kbd></button><button data-icon="graph" id="perfToggle">Frame graph<kbd>F3</kbd></button>
  <button data-icon="drop" id="eventsButton" data-page="eventPage">Running events<kbd>Shift F3</kbd></button><button data-icon="gauge" id="adminButton">Performance<kbd>F8</kbd></button>
+ <button data-icon="drop" id="rainMode">Rain: Processor</button><button data-icon="gauge" id="rainCompare">Compare rain<kbd>25 s</kbd></button>
  </div>
 </div>
 <div id="eventPage" class="menuPage gallery" hidden>
@@ -2373,6 +2383,7 @@
  </div>
  <div class="rangeSetting">
   <button id="upscaleMode" data-icon="peaks" aria-pressed="false" aria-describedby="upscaleTip">Smart upscaling · Off</button>
+  <button id="upscaleCompare" data-icon="gauge" aria-describedby="upscaleTip">Compare upscaling<kbd>25 s</kbd></button>
   <small id="upscaleTip">The browser stretches the picture.</small>
  </div>
  <div class="rangeSetting">
@@ -2499,10 +2510,10 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./catalog.js?v=288"></script>
 <script src="./menu-art.js?v=271"></script>
 <script src="./junctions.js?v=87"></script>
-<script src="./hud-room.js?v=319"></script>
+<script src="./hud-room.js?v=327"></script>
 <script src="./chart.js?v=315"></script>
 <script src="./auto-graphics.js?v=231"></script>
-<script src="./boot.js?v=326"></script>
+<script src="./boot.js?v=327"></script>
 <script src="./astronomy.min.js"></script>
 <script src="./sky-time.js?v=171"></script>
 <script src="./climate.js?v=309"></script>
@@ -2519,6 +2530,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./titan-skin.js?v=323"></script>
 <script src="./twister.js?v=250"></script>
 <script src="./haboob.js?v=252"></script>
+<script src="./rain-chip.js?v=327"></script><script src="./rain-trial.js?v=330"></script>
 <script src="./blast.js?v=314"></script>
 <script src="./puffs.js?v=319"></script>
 <script src="./far-effects.js?v=314"></script>
@@ -2568,17 +2580,17 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./camp.js?v=326"></script>
 <script src="./controller.js?v=321"></script>
 <script src="./admin.js?v=179"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=271"></script><script src="./traffic.js?v=316"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=326"></script><script src="./routines.js?v=326"></script><script src="./characters.js?v=320"></script><script src="./townsfolk.js?v=296"></script><script src="./tamarack.js?v=323"></script><script src="./marksman.js?v=277"></script><script src="./trail.js?v=326"></script><script src="./giants.js?v=326"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=307"></script><script src="./phone-screen.js?v=319"></script><script src="./spawn.js?v=326"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=279"></script><script src="./workbench.js?v=321"></script><script src="./play.js?v=323"></script><script src="./flood.js?v=318"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=315"></script>
+<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=330"></script><script src="./traffic.js?v=316"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=326"></script><script src="./routines.js?v=326"></script><script src="./characters.js?v=320"></script><script src="./townsfolk.js?v=296"></script><script src="./tamarack.js?v=323"></script><script src="./marksman.js?v=277"></script><script src="./trail.js?v=326"></script><script src="./giants.js?v=326"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=307"></script><script src="./phone-screen.js?v=319"></script><script src="./spawn.js?v=326"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=279"></script><script src="./workbench.js?v=321"></script><script src="./play.js?v=323"></script><script src="./flood.js?v=318"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=315"></script>
 <script src="./rest-shapes.js?v=297"></script><script src="./field-items.js?v=326"></script>
 <script src="./submarine.js?v=319"></script>
 <script src="./bodies.js?v=326"></script><script src="./pieces.js?v=326"></script><script src="./crumple.js?v=317"></script><script src="./buggy.js?v=326"></script><script src="./parkour.js?v=326"></script><script src="./journeys.js?v=326"></script>
 <script src="./sandbox.js?v=179"></script>
 <script src="./survey.js?v=279"></script>
-<script src="./event-watch.js?v=293"></script>
+<script src="./event-watch.js?v=327"></script>
 <script src="./event-atlas.js?v=293"></script>
 <script src="./wild-rules.js?v=312"></script>
 <script src="./wildlife-clock.js?v=312"></script>
-<script src="./quick-find.js?v=321"></script>
+<script src="./quick-find.js?v=330"></script>
 <script src="./dials.js?v=323"></script>
 <script src="./trip-guide.js?v=286"></script>
 <script src="./field-check.js?v=297"></script>

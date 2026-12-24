@@ -167,7 +167,7 @@ globalThis.eventWatch=(()=>{
   world=place
   const gap=last===undefined?0:t-last
   last=t
-  globalThis.eventAtlas?.tick(t)
+  globalThis.eventAtlas?.tick(t);globalThis.rainTrial?.sample(t,cpu)
   if(gap>0&&gap<1000){
    recent.ms+=cpu;recent.frames++;recent.worst=Math.max(recent.worst,cpu)
    if(t-recent.start>=1000){work=recent.ms/recent.frames;worst=recent.worst;recent={...sum(),start:t}}

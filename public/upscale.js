@@ -167,7 +167,8 @@ globalThis.upscale=(()=>{
     return scene.fb
    }catch(error){
     // Too little memory or an old driver. The usual picture still works.
-    failed=true;release();gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+    // Nothing is rebuilt then, so the scene goes back to its full size.
+    failed=true;ready=false;label();release();gl.bindFramebuffer(gl.FRAMEBUFFER,null)
     console.warn('Upscaling',error);return null
    }
   }
@@ -194,6 +195,7 @@ globalThis.upscale=(()=>{
   const b=globalThis.document?.getElementById('upscaleMode');if(!b)return
   b.textContent='Smart upscaling · '+modes[mode].name
   b.setAttribute('aria-pressed',String(mode>0))
+  const test=document.getElementById('upscaleCompare');if(test)test.disabled=!ready
   document.getElementById('upscaleTip').textContent=modes[mode].note+(ready?'':' Needs the 3D graphics of this computer.')
  }
  function set(i){

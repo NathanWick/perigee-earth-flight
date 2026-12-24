@@ -157,6 +157,7 @@ const playMenu=(()=>{
   }
   if(globalThis.upscale&&$('upscaleMode')){
    $('upscaleMode').onclick=()=>upscale.set(upscale.modes.findIndex(v=>v.id===upscale.mode)+1)
+   $('upscaleCompare').onclick=()=>{openPanel('');rainTrial.start('upscale')}
    upscale.label()
   }
   distanceSetting('renderDistance','distanceRead','range',200,
