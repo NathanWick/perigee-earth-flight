@@ -2,13 +2,18 @@
 // runs. They live in memory only, so a game cannot alter a saved world.
 //  wildRules.set('Lion',{count:3,aggression:4,hunger:5})
 //  wildRules.rally('Lion',{x:0,y:-60})   gives the kind a place to gather
+//  wildRules.charisma(0)                 animals treat the player as a stranger
 //  wildRules.reset()                     back to nature
 // kind is a species number, a species name, or '*' for every kind.
 // 1 is normal for each. count 0 means none. aggression 0 is harmless, and
 // above 1.5 the kind goes for people. hunger 0 is never hungry.
+// Charisma belongs to a person, not to a kind. Everybody has 1: most animals
+// are at ease with them. At 0 they keep away or run. Above 1 the shy kinds
+// come round too. The player's is set here, a resident's is a trait in
+// characters.js. It holds in shared rooms as well.
 globalThis.wildRules=(()=>{
  const fresh=()=>({count:1,aggression:1,hunger:1}),limits={count:1000,aggression:10,hunger:20}
- let rows=new Map(),places=new Map(),engine=null,folkAt=-Infinity
+ let rows=new Map(),places=new Map(),engine=null,folkAt=-Infinity,charm=1
  const live=()=>typeof alpine!=='undefined'?alpine.hydro?.():null
  function index(kind){
   if(kind==='*'||kind===-1)return -1
@@ -21,6 +26,7 @@ globalThis.wildRules=(()=>{
  function apply(m){
   if(!m?.wildRule)return
   engine=m
+  m.charisma?.(charm)
   m.wildRule(-2,1,1);m.wildCount?.(-2,1)
   for(let t=-1;t<species.length;t++){const p=places.get(t);m.wildRally(t,p?.x||0,p?.y||0,+(!!p&&!shared()))}
   if(shared())return
@@ -48,18 +54,28 @@ globalThis.wildRules=(()=>{
   }else places.delete(t)
   apply(live())
  }
- function reset(){rows=new Map();places=new Map();apply(live())}
+ function charisma(v){
+  if(v!==undefined){
+   if(!Number.isFinite(v))throw new Error('Charisma needs a number')
+   charm=Math.max(0,Math.min(10,v));live()?.charisma?.(charm)
+  }
+  return charm
+ }
+ // 0 to 1, for animals the page moves by itself.
+ const trust=type=>Math.min(1,charm*(lifeProfiles[type]?.trust??1))
+ function reset(){rows=new Map();places=new Map();charm=1;apply(live())}
  let inRoom=false
  function tick(m){
-  if(m!==engine||inRoom!==shared()){inRoom=shared();if(rows.size||places.size||engine)apply(m);engine=m}
+  if(m!==engine||inRoom!==shared()){inRoom=shared();if(rows.size||places.size||charm!==1||engine)apply(m);engine=m}
   if(s.time<folkAt)folkAt=-Infinity
   const hit=m.wildBlow?.()
   if(hit){const [x,y,a]=new Float64Array(m.memory.buffer,hit,3);if(typeof trail!=='undefined')trail.mauled?.(x,y,a)}
   if(s.time-folkAt<.2||!m.clearFolk)return
   folkAt=s.time;m.clearFolk()
-  if([...rows.values()].some(r=>r.aggression>1.5)&&typeof trail!=='undefined')for(const p of trail.people?.()||[])m.noteFolk(p.x,p.y)
+  const enraged=[...rows.values()].some(r=>r.aggression>1.5),disliked=typeof characters!=='undefined'&&characters.list.some(p=>p.traits.charisma<.5)
+  if((enraged||disliked)&&typeof trail!=='undefined')for(const p of trail.people?.()||[])if(enraged||p.charisma<.5)m.noteFolk(p.x,p.y,p.charisma??1)
  }
- return {set,get,rally,reset,tick}
+ return {set,get,rally,charisma,trust,reset,tick}
 })()
 // What one animal is after: every mission it has now, most urgent first, with
 // its place, and the way it is heading. The engine decides by these weights.
@@ -94,7 +110,7 @@ globalThis.wildMotives=(()=>{
    if(i===3)text=(action===0&&i===now?'Rest in shelter':'Go to shelter')+spot
    if(i===4)text=['Drive off a rival','Fight back','Defend the group','Defend its young'][known?kind:0]+(kind>0?spot:'');if(i===5)text='Stay with the group';if(i===6)text='Gather'+spot
    if(i===7)text='Attack people';if(i===8)text=action===11?'Catch its breath':'Rest'
-   if(i===9)text='Look around'
+   if(i===9)text=action===13?'Say hello':'Look around'
    if(i===10)text=action===15&&i===now?'Fight a rival for a mate':'Court a female'
    missions.push({kind:names[i].toLowerCase(),text,weight:Math.min(1,Math.max(0,weight)),strength:strength(weight),now:i===now,x:known?u:undefined,y:known?v:undefined,color:colors[i],prey,food:food||(track?track+' tracks':'')})
   }

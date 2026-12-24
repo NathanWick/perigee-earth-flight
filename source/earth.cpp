@@ -2347,6 +2347,7 @@ void flora(){
  woodland::patchRings(9,int(95*rangeScale/9)+1,[&](int i,int j){
   woodland::Patch site;
   if(!woodland::patchAt(i,j,1,site,95*rangeScale,X,Y,true))return;
+  if(!site.rock&&stand::live&&gpu)return; // public/trees.js has it
   interaction::Record selected{2,site.x,site.y};
   U id=site.id;float x=site.x,y=site.y,d=root(sq(x-X)+sq(y-Y));
   float k=site.size*sm(36,14,h)*sm(95,48,d/rangeScale);

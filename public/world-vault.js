@@ -229,6 +229,8 @@ function openWorldVault(env){
   counted.set(key,{value,n});return n
  }
  let db,current,change,entries,queue,active=true
+ // The player's own settings (settings.js) outlive the world they were made in.
+ const choices=env.choices||env.playerSettings?.forWorld()
  const read=(type,key)=>{try{return env[type].getItem(key)}catch{return null}}
  function select(id){
   let linked=false
@@ -318,6 +320,7 @@ function openWorldVault(env){
    if(current.runtime?.player){current.runtime={...current.runtime,player:{...current.runtime.player}};delete current.runtime.player.feet}
   }
   entries={...current.entries}
+  choices?.fill(entries,env.place||current.id)
   try{select(current.id)}catch{}
  }
  // Open a newer copy of this world from another device. Progress here that
@@ -389,6 +392,7 @@ function openWorldVault(env){
   getItem(k){if(k==='pg10:solo')flushJournal();return keys.has(k)?entries[k]??null:read('localStorage',k)},
   setItem(k,v){
    if(!keys.has(k)){env.localStorage.setItem(k,v);return}
+   choices?.wrote(k,v,env.place||current?.id)
    if(k==='pg10:solo')flushJournal()
    if(!active||entries[k]===String(v))return
    entries[k]=String(v);change?.()
@@ -422,7 +426,9 @@ function fieldStorage(env){
  }
  const localStorage={getItem:k=>data.get(k)??null,removeItem:k=>data.delete(k),setItem:(k,v)=>data.set(k,String(v)),
   key:i=>Array.from(data.keys())[i],get length(){return data.size}}
- return {localStorage,crypto:env.crypto,carry}
+ // A test world sets its own rules, but the picture is still this player's.
+ const choices=env.playerSettings?.forWorld(['perigee.winter','pg.fps',...env.playerSettings.rules])
+ return {localStorage,crypto:env.crypto,carry,choices}
 }
 if(typeof document!=='undefined'){
  globalThis.fieldSession=new URLSearchParams(location.search).get('sandbox')||''

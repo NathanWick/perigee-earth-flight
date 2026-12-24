@@ -1,5 +1,30 @@
 # No Man’s Craft
 
+## Settings are remembered by default
+
+`public/settings.js` loads first and keeps the player's menu choices on this
+computer under `nmc.setting.*`, written at once. A new switch uses
+`playerSettings.get(name)` and `.set(name,value)`, or `data-keep="name"` on a
+checkbox, slider or list in shell.html. Older switches keep their own
+`localStorage` keys, which work the same way. `source/test-settings.mjs` fails
+for a menu switch that is not listed there with the place that keeps it.
+
+The world vault still writes the older settings into the world, so world files
+and online saves are unchanged. When a world opens, `fill` puts the player's
+copy over it. `device` settings are the same everywhere. `rules` (Dev lab, sky,
+ship setup, lights, pet nudging) may differ between worlds, and a world without
+its own starts with the last choice. The shared world never takes a player's sky.
+
+## Titans · weight, no tails, a climb by the heel
+
+- `Build` in `source/titan-forms.h` is one row of measurements per Titan: legs, arms, chest, head and the line of its back. Legs, solid shapes and the climbing route all read that row. A new Titan is a new row plus its drawing function. Bellwether is its own design (belfry head, copper shoulder bells, bell in the chest). Keep it that way.
+- A step is 539 m and takes about 5.3 s, at the same speed over the ground as before. `gaitOf` in `public/giants.js` fills ten numbers a frame: weight shift, chest and hip roll and turn, step, gaze and lift. `Torso` in `source/titan-body.h` applies them while drawing, and `twist` in giants.js repeats the same sum for the page. Change both together.
+- `watch()` turns the head slowly toward a player close by.
+- The way up is `titanRoute` (25 points: heel, calf, thigh, back, crown). The page reads it through `m.routeInput()`, so what you climb is what is drawn. `ledge(kind)` is how far a climber keeps from the bare limb. A climb starts looking sideways, with the leg on one hand and the country on the other.
+- Each Titan's arm is its own step (`auto arm`), drawn on the shoulder or, once broken off, where it lies. A fallen arm keeps the gait it broke off in (`gait` in `shed`), or it would jump.
+- `Growth` puts pines or hanging hair on a skin. It is left out on the plain renderer and far away.
+- Speed close up, in the cloud: `KIND=0 node source/bench-giants.mjs`. Rerun `source/test-solids.mjs` when a limb changes.
+
 ## The enhanced look (a choice, off by default)
 
 - Settings, Graphics, Enhanced look. `public/enhanced.js` holds the choice (`perigee.enhanced` on this computer: absent, `look`, `gpu` or `on`) and the lighting pass. Other work for strong graphics cards follows `enhanced.gpu`. With the choice off, nothing is built or drawn and the engine's frames stay byte for byte the same.
@@ -191,6 +216,7 @@
 - `wildMotives.of(id)` returns the missions in order of urgency, with place, heading, speed and target. The field card, the phone and God mode's label read it.
 - What a body can do (fly, swim, health, bite, where a hit lands) is `bodyRows` in `source/ecology.mjs`. Things and materials are `public/kinds.js`. See docs/things.md. Never read an ability from a name or a range of numbers.
 - Aggression: `fierceRows` in `source/ecology.mjs` gives each kind a base, `fury` in `source/minds.h` adds the individual, the game's rule, hunger and defending. `m.wildFury(id)` reads it.
+- Charisma: how animals take to a person. The player's is `wildRules.charisma(v)`, a game's is its `charisma` field, a resident's is a trait in `characters.js`. It is 1 for everybody and never saved. `ease` in `source/minds.h` multiplies it by the kind's trust (`trustRows` in `source/ecology.mjs`, 1 unless the kind is very afraid of people). At ease, an animal ignores a walker, doesn't charge and sometimes comes over. A meat eater that is really hungry, a game's aggression above 1.5, a harmed companion and a shot all bring it to 0 (`wrongedUntil`). `m.wildEase(id)` reads it. Run `node source/test-charisma.mjs`.
 - When a player strikes an animal, `hurt` in `public/trail.js` calls `m.rouse(id, x, y, killed)`. Some of its group turn on the player by `heart`, and `m.wildRoused(id)` says why. The attacks themselves run in `danger`.
 - Food: `menuRows` in `source/ecology.mjs` lists what each kind finds, and the prey lists what it catches. `forageAt` in `source/waterholes.h` never offers anything else, and `wildMotives.meal` names it. A new plant eater needs a menu row. Run `node source/test-kin-and-food.mjs`.
 - Bodies: `wildlifeClock.wither(o, day)` works out what is left of a body from the date it died, 3 days for the smallest and 30 for the largest, and `trail.calendar` removes it. `whole` is its size at death less what was eaten, and it is what the save keeps. The dead animal stays gone. In `source/minds.h`, `eatsBody` lets hunters and scavengers eat any noted body of a kind they eat, and `remainsEaten` tells the page how much. Bodies on a table, in a vehicle or in the hands wait. Shared worlds are unchanged. Run `node source/test-remains.mjs`.
@@ -427,11 +453,24 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 - The engine still draws stumps, axe cuts and the trunks of cut, falling and carried trees. It hands over their branches as poses (`standCrowns`). `trunk` in stand.h and `trunk` in `kinds` are the same numbers: change them together.
 - Fallen leaves leave twigs. Every leaf card has its own moment in autumn, and turns into a spray of bare twigs in place (`twiggy`), so a crown keeps its size all year. Dead and burnt trees drop the cards. Far pictures exist in four states (`state`: in leaf, half shed, bare, dead), and a model settles on the state of its picture (`settle`, `worn`) well before the picture takes over. Pictures are taken when a tree first needs one, and reused when the season turns (`show`, `clear`).
 - A picture stores the model's own brightness, leaf values up from .52 and wood values down from .48, so blending never turns one into the other. Twigs are finer than its pixels: the edge in the card shader keeps a bare crown as full as the model, and depends on size and on the angle from above. After a change compare oak, birch and beech from the side and from above at 75, 100 and 150 pixels.
+- Nothing about a tree may depend on which way the player looks. `outlook` in things.js keeps the chase lens out of trunks, posts and rocks, and `clearance` is the plain sum behind it: it must stay smooth in every direction, or a turn jumps (source/test-things.mjs). `steady` in alpine.js lets the size of trees follow the adaptive resolution slowly. In trees.js `full_` lets the sprays of a limb go bare one by one, tuft by tuft, and `clear_` fades a trunk that the lens stands in.
 - `trunkAt` in canopy.h gives the centre and bark radius of a trunk at any height, from the same numbers. The axe aims through `trunkAim` in camp.h, which uses it: a new trunk shape needs no other change. `tally` in camp.js adds up the blows on a tree, wherever they land, and `cutResistance` says how many it takes. Run `node source/test-chopping.mjs`.
 - `barkPaint` paints the bark of all kinds once at the start, on the graphics card. Trunks, axe cuts, falling and lying trees, stumps and logs all wear it through `barkInk`. For wood that the engine draws, `lay` hands alpine.js the axis of the nearest trunks (alpha code 78), so the bark stays put from the first cut to the ground. `stand::wrap` writes the place on the bark into the low colour bits of a cut log (alpha code 79). `bonds::recolor` keeps those bits.
 - Squares refill nearest first, at most about 2 ms a frame, and four of them share one draw call (`blockOf`). The closest sun map takes real models and the wider ones pictures turned to the sun. `stand.stats` in the console shows trees, triangles, calls and squares still waiting.
 - Trees bend in a blast through the shared `blastShader`. The forest layer in `alpine.js` and the crowns in `metro.js` are skipped while `stand` exists.
 - Run `node source/test-stand.mjs` and `node source/test-shockwave.mjs`.
+
+## Bushes on the graphics card
+
+- With WebGL2, `public/trees.js` also draws every bush, fern and hedge, with the machinery of the trees. Seven kinds follow the trees in `kinds`, from `BUSH` on: fern, hazel, berry bush, boxwood, sagebrush, juniper, flowering shrub. Their order is `stand::Shrub` in source/stand.h.
+- Places are the engine's own. `standFill` layer 4 gives a 36 m square of wild bushes (`woodland::patchAt`, both lattices), layer 5 the hedges and planters of one city block (`metro::leafy`), layer 6 the garden beds and zoo planting. What you walk through, cut or burn is therefore what you see. Nothing is saved anew. Rocks still come from `floor()` and `flora()`.
+- The look follows from the date: `succession::leafing` and `foliage`, `winterCover`, and `jewels` for the weeks with flowers or berries. The girth slot of a site carries their colour, 0 for none.
+- `shrubKind` picks the kind from dryness, height, shade and a slow noise, so kinds grow in patches. Sizes come from the patch, so a new kind changes no save and no contact.
+- `standBrushStamp(layer)` changes when a bush of that layer may look different. A new way to remove or change bushes must reach it, or old bushes stay on the screen. `stockKey()` already holds `revision`: don't mix `revision` in a second time, the two cancel.
+- The shaders know 16 kinds at a time. `wear(program,page)` hands over the trees (0) or the bushes (1) before a call with pictures.
+- Bushes reach 245 m and are left out above 230 m (`brushDepth`, `ceiling`). Leaves part around a walker (`bushy()` in `place`). The outline of a bush under the hand is drawn by `outline(...,bush)`.
+- Without WebGL2 the older bushes of the engine remain (`stand::live`), so keep both.
+- Run `node source/test-brush.mjs`.
 
 ## Skipping what the land hides
 
@@ -566,8 +605,8 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 
 ## Build 244
 
-- Summit guardians (giants in code, Titans to players): `source/titan-body.h` lofts skins over rings and remembers their relief, `source/titan-forms.h` holds Cairn, Vesper and Beacon, and `public/titan-skin.js` adds rock, scales, windows, air and the valley shadow in the shader. `bind()` puts a joint number in the low bits of red and green, so surface detail swings with its limb. Vertex alpha 1 to 9 is soft dust or cloud. The crown jewel and the climbing spine must stay where `giants.js` expects them.
-- A guardian takes about 4.5 s per step (`rate`). It leaps once in five traverses. Light, ground and sound each arrive at their own speed (`GROUND`, `AIR`). Run `node source/test-giants.mjs`, `source/test-stride.mjs` and `source/bench-giants.mjs`. The menu pictures of giants in `public/forecasts.webp` are photographs from the game, which `source/gallery.mjs` leaves alone.
+- Summit guardians (giants in code, Titans to players): `source/titan-body.h` lofts skins over rings and remembers their relief, `source/titan-forms.h` holds Cairn, Vesper, Beacon and Bellwether, and `public/titan-skin.js` adds rock, scales, windows, air and the valley shadow in the shader. `bind()` puts a joint number in the low bits of red and green, so surface detail swings with its limb. Vertex alpha 1 to 9 is soft dust or cloud. The crown jewel and the climbing spine must stay where `giants.js` expects them.
+- A guardian takes about 5.3 s per step (`strideOf`). It leaps once in five traverses. Light, ground and sound each arrive at their own speed (`GROUND`, `AIR`). Run `node source/test-giants.mjs`, `source/test-stride.mjs` and `source/bench-giants.mjs`. The menu pictures of giants in `public/forecasts.webp` are photographs from the game, which `source/gallery.mjs` leaves alone.
 - `public/twister.js` draws the tornado as a volume from `weather::Twister` (`source/storms.h`). `girth` and `axis` in its shader mirror the mesh in `cyclone()`; change both together. Sample its noise with `textureLod`, because Windows drivers reject gradients inside the loop. It uses texture units 12 and 14, which the city shares with other texture types. Run `node source/test-twister.mjs`.
 - `shelters::draw` shapes dens, burrows, nests and hives in metres around the eye (`Placed`). Planet coordinates rounded their corners to a 2 m grid far from the village. Run `node source/test-shelter-shape.mjs`.
 - The engine clock `T` is single precision. After hours of play or a fast flight the game clock grew so large that one frame no longer registered, and every animal stood still, even when struck. `engineClock` in `public/alpine.js` now hands the engine a clock that starts again every 15,360 s (64 territory rounds, the same for a whole crew), and `clockBase` in `source/nature.h` moves every remembered moment with it. A new absolute time in `minds::Agent` belongs in that list. Pass game time to the engine as a double and subtract `bonds::clockStart`, as `defeat` does. `s.time` and the save format are unchanged.
