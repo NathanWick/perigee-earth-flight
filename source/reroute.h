@@ -19,7 +19,7 @@ template<class T,int n> void copy(T *now,T (&room)[2][n],int count){
 }
 // The single numbers that belong to a room. The rest are arrays.
 struct Singles{
- int tiles,halo,num,used,previous,seedCount,priorTiles,priorStrokes;
+ int tiles,halo,num,used,previous,seedCount,priorTiles,priorStrokes,places;
  float recession,remaining;bool pools;WaterBounds grid,bounds;
 };
 // constinit: a global that needs a constructor is built again on every call
@@ -30,6 +30,7 @@ template<class F> void eachSingle(F f){
  f(tiles,other.tiles);f(river::halo,other.halo);f(gridArea,other.grid);
  f(lake::num,other.num);f(lake::used,other.used);f(lake::previous,other.previous);
  f(lake::seedCount,other.seedCount);f(lake::priorTiles,other.priorTiles);f(lake::priorStrokes,other.priorStrokes);
+ f(lake::places,other.places);
  f(lake::recession,other.recession);f(lake::remaining,other.remaining);
  f(lake::pools,other.pools);f(lake::bounds,other.bounds);
 }
@@ -39,7 +40,7 @@ void swapRooms(){
  turnTo(river::state,river::stateRoom);turnTo(river::gap,river::gapRoom);turnTo(river::meter,river::meterRoom);
  turnTo(lake::pool,lake::poolRoom);turnTo(lake::active,lake::activeRoom);
  turnTo(lake::shelves,lake::shelfRoom);turnTo(lake::buckets,lake::bucketRoom);
- turnTo(lake::tail,lake::tailRoom);turnTo(lake::links,lake::linkRoom);turnTo(lake::seeds,lake::seedRoom);
+ turnTo(lake::tail,lake::tailRoom);turnTo(lake::links,lake::linkRoom);turnTo(lake::seeds,lake::seedRoom);turnTo(lake::place,lake::placeRoom);
  eachSingle([](auto &now,auto &then){auto a=now;now=then;then=a;});
 }
 void copyRoom(){
@@ -51,7 +52,7 @@ void copyRoom(){
  for(int a=0;a<lake::num;a++)spare[lake::active[a]]=lake::pool[lake::active[a]];
  copy(lake::shelves,lake::shelfRoom,lake::used);copy(lake::buckets,lake::bucketRoom,lake::slots);
  copy(lake::tail,lake::tailRoom,lake::previous);copy(lake::links,lake::linkRoom,lake::slots);
- copy(lake::seeds,lake::seedRoom,lake::seedCount);
+ copy(lake::seeds,lake::seedRoom,lake::seedCount);copy(lake::place,lake::placeRoom,lake::places);
  eachSingle([](auto &now,auto &then){then=now;});
 }
 Task<> route(){

@@ -348,8 +348,9 @@ globalThis.wildfire=(()=>{
   const [x,y]=alpine.local(actor),from=[[x,y,actor.h||0]]
   if(camera)from.push(camera)
   const away=Math.min(...fires.flatMap(f=>from.map(([a,b,h])=>Math.hypot(Math.max(0,Math.hypot(f.x-a,f.y-b)-f.span),h))))
-  return alpine.notice?.(2.6,away,600,4)||0
+  return rest(away)
  }
+ const rest=away=>alpine.notice?.(2.6,away,600,4)||0
  function step(q,seconds,jump=false){
   if(!fires.length||held)return
   if(!engine()||!solo()||q.trip||(q.body||0)!==(globalThis.groundId||0))return douse()
@@ -455,8 +456,9 @@ globalThis.wildfire=(()=>{
   seen.sort((a,b)=>a[0]-b[0])
   choose(seen)
   const out=new Float32Array(m.memory.buffer,m.flameBuffer(),3+6*flameLimit)
-  let n=0
-  const add=(a,b,c,h,force,climb)=>{if(n<flameLimit&&force>.02)out.set([a,b,c,h,force,climb],3+6*n++)}
+  // `shown` counts the flames in view that are at least a pixel tall.
+  let n=0,shown=0,pixel=Infinity
+  const add=(a,b,c,h,force,climb)=>{if(n<flameLimit&&force>.02){out.set([a,b,c,h,force,climb],3+6*n++);if(Math.abs(h)*force>=pixel)shown++}}
   const [wx,wy]=wind(fires[0].x,fires[0].y),speed=Math.hypot(wx,wy)||1
   const lean=Math.min(.5,speed*.03)/speed
   lit=[]
@@ -464,7 +466,8 @@ globalThis.wildfire=(()=>{
    const force=c.force*c.flame
    if(!force)continue
    if(lit.length<2&&d<100)lit.push({c,force,d})
-   const climb=c.ember?1:.12+.88*ramp(.8,5.5,ageAt(f,c,clock))
+   const climb=c.ember?1:.12+.88*ramp(.8,5.5,ageAt(f,c,clock)),at=pointInView(p,c.x-x,c.y-y,c.z-z)
+   pixel=at&&at[0]>=0&&at[0]<=W&&at[1]>=0&&at[1]<=H?1/at[2]:Infinity
    // Far off, two flames stand for the whole cell. They hand over gradually.
    const rest=ramp(near+150,near,d)
    let k=0
@@ -482,7 +485,9 @@ globalThis.wildfire=(()=>{
   }
   out[0]=n;out[1]=wx*lean;out[2]=wy*lean
   if(!p.walk&&!p.godSurvey)return
-  return haze(p,seen,x,y,z,wx,wy)
+  const puffs=haze(p,seen,x,y,z,wx,wy)
+  globalThis.eventAtlas?.drew('wildfire',{flames:shown,puffs:puffs?.length||0})
+  return puffs
  }
  function haze(p,seen,x,y,z,wx,wy){
   art??=sprites()
@@ -559,12 +564,12 @@ globalThis.wildfire=(()=>{
   }
  // One line for each fire, for the event cards.
  function report(){
-  return fires.map(f=>({id:f.id,name:f.name,cast:f.cast,cause:f.cause,burning:f.live.length,rained:f.rained,x:f.x,y:f.y,r:f.span,
+  return fires.map(f=>({id:f.id,name:f.name,cast:f.cast,cause:f.cause,burning:f.live.length,rained:f.rained,x:f.x,y:f.y,r:f.span,size:f.size,
    age:(clock-f.began)/f.speed,left:Math.max(0,lasts(f)),wind:wind(f.x,f.y)}))
  }
  const count=()=>fires.reduce((n,f)=>n+f.live.length,0)
  ;(globalThis.eventSources??=[]).push({id:'wildfire',name:'Fire',active:()=>count()>0,
   detail:()=>count()+' burning',timing,hold(on){held=!!on}})
  return {ignite,blast,douse,report,step,layer,spots,lights,loudness,heatAt,get active(){return fires.length>0},get fires(){return fires},
-  get burning(){return count()},get timing(){return timing()},get held(){return held},get pulse(){return {every:Math.max(tick,gap),behind:fires.length?clock-looked:0}}}
+  get burning(){return count()},get timing(){return timing()},get held(){return held},get pulse(){return {every:Math.max(tick,gap),behind:fires.length?clock-looked:0,at:away=>Math.max(tick,rest(away))}}}
 })()

@@ -14,7 +14,7 @@ const createNarrator=(plan,cast)=>{
  const amount=row=>Math.max(0,Math.min(row.most??40,40,Math.round(value(row.count??1))||0))
  // Both sorts of thing answer the same three questions.
  const actor=a=>({here:()=>!a.gone,at:()=>a.p,leave(){if(!a.gone)cast.dismiss(a)}})
- const beast=h=>({here:()=>!!world.animals.look(h)?.alive,at:()=>world.animals.look(h)?.p||frame.o,leave:()=>world.animals.leave(h)})
+ const beast=(h,name)=>({name,traits:h.traits,id:h.id,here:()=>!!world.animals.look(h)?.alive,at:()=>world.animals.look(h)?.p||frame.o,leave:()=>world.animals.leave(h)})
  const middle=(row,usual)=>row.near==='player'?you.p:cast.places.get(row.near)||usual
  // A triangle of balls, or ranks and files, as steps right and ahead.
  function pattern(row){
@@ -35,7 +35,7 @@ const createNarrator=(plan,cast)=>{
    const h=world.animals.put(row.animal,q=>all(row.when,q),x,y,roll)
    if(!h)continue
    announce(null,{what:['animal',row.animal],other:row.animal,...h.traits,at:[x,y,centre[2]],again})
-   return beast(h)
+   return beast(h,row.animal)
   }
   return null
  }
@@ -116,6 +116,8 @@ const createNarrator=(plan,cast)=>{
  const brings=(name,wanted)=>(plan.setup?.[name]||[]).reduce((n,q)=>n+(q.kind&&wanted(q.kind)?pattern(q).length||amount(q):0),0)
  return {self,begin,mind,lay,brings,
   leave(){for(const o of [...laid.values(),...aims.map(a=>a.list)].flat())o.leave()},
+  // The animals it brought that are still there, for whoever shows the way.
+  get wild(){return aims.flatMap(a=>a.list).concat(...laid.values()).filter(o=>o.traits&&o.here())},
   get kept(){return aims.map(a=>({of:a.row.animal||a.row.kind,want:amount(a.row),here:a.list.filter(o=>o.here()).length,waiting:a.due.length,at:a.list.map(o=>o.at())}))}}
 }
 // Everything a game starts with. A mode adds its own rows to the game's.
@@ -162,13 +164,13 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   const a={id:++ids,kind,def,tags:[kind,...def.tags||[]],team:o.team??def.team??'',by:o.by??def.by??'',hp:def.hp??Infinity,life:1,
    p:[...o.p],v:[...o.v||[0,0,0]],axes:[[0,1,0],[1,0,0],[0,0,1]],w:def.spin?some().map(n=>n*between(def.spin)):[0,0,0],
    r:def.r??.5,kg:def.kg??1,age:0,ends:between(def.life)||Infinity,depth:o.depth||0,from:o.from??null,held:[],holder:null,gone:false,lift:o.lift||0,
-   home:o.home||[...o.p],mind:def.mind||null,seed:Math.floor(roll()*1e6)}
+   home:o.home||[...o.p],mind:def.mind||null,purse:makings.holder({...def.has},def.room),seed:Math.floor(roll()*1e6)}
   actors.push(a);made++;peak=Math.max(peak,actors.length)
   return a
  }
  // The player takes part like everyone else, but moves by the real world.
  const you={id:0,kind:'player',def:{name:'You',...scene.player},tags:['player',...scene.player?.tags||[]],team:scene.player?.team??'home',by:'player',hp:scene.player?.hp??Infinity,life:1,
-  p:[0,0,0],v:[0,0,0],w:[0,0,0],axes:[[0,1,0],[1,0,0],[0,0,1]],r:scene.player?.r??.9,kg:75,age:0,ends:Infinity,depth:0,held:[],holder:null,gone:false,guest:true}
+  p:[0,0,0],v:[0,0,0],w:[0,0,0],axes:[[0,1,0],[1,0,0],[0,0,1]],r:scene.player?.r??.9,kg:75,age:0,ends:Infinity,depth:0,held:[],holder:null,gone:false,guest:true,purse:makings.holder({...scene.player?.has},scene.player?.room)}
  function follow(){const q=world.player();if(q){you.p=q.p;you.v=q.v;you.yaw=q.yaw}}
 
  // ---- Facts -------------------------------------------------------------
@@ -233,13 +235,17 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  // so a trunk, a rock or a house is tried past.
  function ring(o,centre){
   const def=kinds[o.spawn||o.kind]||{}
-  let p
-  for(let i=0;i<12;i++){
+  let p,best,flat=Infinity
+  for(let i=0;i<(o.steep?40:12);i++){
    const a=Math.PI*2*roll(),d=between(o.ring),x=centre[0]+d*Math.cos(a),y=centre[1]+d*Math.sin(a),z=world.floor(x,y,centre[2]+50)
    p=[x,y,z+between(o.up)]
-   if(o.up||!world.fits||world.fits(x,y,z,def.r??.5))break
+   if(!o.up&&world.fits&&!world.fits(x,y,z,def.r??.5))continue
+   // `steep` asks for a way there that can be walked: so much up or down a metre.
+   const lean=o.steep?Math.abs(z-world.floor(centre[0],centre[1],centre[2]+.5))/(d||1):0
+   if(!best||lean<flat){best=p;flat=lean}
+   if(lean<=(o.steep||0))break
   }
-  return p
+  return best||p
  }
  // One rule for everything that appears: fragments, dropped goods, shots,
  // waves and returns. `keep` lists what the new ones take from `who`.
@@ -289,6 +295,26 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   },
   push(o,f,value){const a=f.actors?.[o.push],n=f.n||[0,0,1];if(a&&!a.guest){const k=value(o.by??1)/a.kg;a.v=a.v.map((q,i)=>q+n[i]*k)}},
   change(o,f){const a=f.actors?.[o.change];if(a)for(const [k,v] of Object.entries(o.to))if(['team','hp','mind'].includes(k))a[k]=v}
+ }
+ // Two hand things over, by the one rule for that in makings.js. What each
+ // has is a list of amounts. Both the deal and its refusal are facts.
+ const named=(k,n)=>{const word=scene.goods?.[k];return word?word[n===1?0:1]||word[0]:k}
+ const listed=list=>Object.entries(list||{}).map(([k,n])=>n+' '+named(k,n)).join(' and ')
+ doing.deal=(o,f,value)=>{
+  const role=k=>k==='player'?you:f.actors?.[k],a=role(o.from||'who'),b=role(o.with||'what')
+  if(!a||!b||a===b)return
+  const q=makings.deal(scene.deals[o.deal],a.purse,b.purse,value(o.times??1),value)
+  if(!q.ok)return tell('refused',fact(a,b,{value:o.deal,why:q.why,good:named(q.good,2)}))
+  tell('dealt',fact(a,b,{value:o.deal,gave:listed(q.gives.who),got:listed(q.gets.who),coins:(q.gets.who.coins||0)-(q.gives.who.coins||0)}))
+ }
+ // Shelves and purses that fill up again by themselves, as long as there is room.
+ function restock(a){
+  for(const [k,m] of Object.entries(a.def.makes||{})){
+   const due=(a.due||={})[k]??=clock+m.every
+   if(clock<due)continue
+   a.due[k]=clock+m.every
+   const n=Math.min(m.count||1,a.purse.room(k));if(n>0)a.purse.add(k,n)
+  }
  }
  // Carries out the `do` list of one rule.
  function act(list,f,value=n=>n){
@@ -534,6 +560,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
    a.age+=STEP
    if(a.holder){a.old=a.p;a.p=[a.holder.p[0],a.holder.p[1],a.holder.p[2]+(a.holder.guest?.4:-.55)-.28*a.holder.held.indexOf(a)];continue}
    if(a.age>a.ends){end(a,a.by,'time');continue}
+   if(a.def.makes)restock(a)
    move(a,STEP);turnBody(a,STEP)
   }
   contacts();settle()
@@ -580,11 +607,29 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   }
   return best
  }
+ // Where the player should go, or what they should watch. Rows are tried from
+ // the top. The first that finds something is shown, and `more` lets the rows
+ // below it be shown as well. What was shown keeps its place until another is
+ // clearly nearer, so the arrow never flips between two.
+ function leads(rows,all,before=[]){
+  const out=[]
+  for(const row of rows){
+   const wanted=[row.to].flat(),from=row.near?places.get(row.near)||you.p:you.p,found=[]
+   for(const a of actors)if(!a.gone&&!a.holder&&a.tags.some(t=>wanted.includes(t))&&(!row.when||all(row.when,fact(you,a))))found.push({key:a.id,at:()=>a.gone?null:a.p,up:(a.def.markUp??a.r)+.4,named:a.def.mark||''})
+   for(const o of narrator.wild)if(wanted.includes(o.name)&&all(row.when,o.traits))found.push({key:'w'+o.id,up:1.9,at(){const p=o.here()&&o.at();return p?[p[0],p[1],world.floor(p[0],p[1],1e4)]:null}})
+   for(const name of wanted)if(places.has(name)&&!kinds[name])found.push({key:name,up:1,at:()=>places.get(name)})
+   const near=found.map(t=>{const p=t.at(),old=before.find(q=>q.key===t.key&&q.row===row);return {...t,row,turn:old?.turn,d:Math.hypot(p[0]-from[0],p[1]-from[1])*(old?.75:1)}})
+    .filter(t=>t.d<=(row.within??Infinity)).sort((a,b)=>a.d-b.d).slice(0,row.count??1)
+   out.push(...near)
+   if(near.length&&!row.more)break
+  }
+  return out
+ }
  // A fact from the real world, so its rules can use the same actions.
  const outside=f=>{if(f.actors)return f;const g={...f};Object.defineProperty(g,'actors',{value:{who:f.by==='player'?you:undefined,what:f.what&&actors.find(a=>a.id===f.whatId&&f.what[0]===a.kind)}});return g}
  // Things that are on their way count too, so a wave is never called twice.
  const kin=(kind,tag)=>kind===tag||!!kinds[kind]?.tags?.includes(tag)
  const count=tag=>actors.reduce((n,a)=>n+(!a.gone&&a.tags.includes(tag)),0)+later.reduce((n,q)=>n+(!q.plan?narrator.brings(q.name,k=>kin(k,tag)):kin(q.plan.o.spawn,tag)?q.plan.n:0),0)
- return {begin,field,frame,leave:()=>narrator.leave(),narrator,advance,step,act,ray,reach,shot,outside,count,settle,make,you,get actors(){return actors},get clock(){return clock},
+ return {begin,field,frame,leave:()=>narrator.leave(),narrator,advance,step,act,ray,reach,shot,outside,leads,count,named,owns:k=>you.purse.count(k),settle,make,you,get actors(){return actors},get clock(){return clock},
   get stats(){return {actors:actors.length,peak,made,pairs,waiting:later.length,events:events.length,refused:{...refused}}}}
 }

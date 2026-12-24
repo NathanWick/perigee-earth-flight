@@ -3,7 +3,7 @@
 #handTool,body:not(.clear-view) #trayCrouch,#timberMore{display:none}
 body.clear-view{--safe-b:max(14px,env(safe-area-inset-bottom));--safe-l:max(16px,env(safe-area-inset-left));--safe-r:max(14px,env(safe-area-inset-right));--safe-t:max(12px,env(safe-area-inset-top))}
 /* Readouts, maps and hints. The menu has them. */
-body.clear-view #hud :is(#fpsCounter,#speedometer,#fieldStatus,#miniMap,#toolBadge,#toolHint,#controlCard,#footHints,#flightHints,#padHints,#course,#optics,#travelButton,#bondButton,#route,#pacing,#chop,#contextAction,#dash){display:none!important}
+body.clear-view #hud :is(#fpsCounter,#pilotHud,#fieldStatus,#miniMap,#toolBadge,#toolHint,#controlCard,#footHints,#flightHints,#padHints,#course,#optics,#travelButton,#bondButton,#route,#pacing,#chop,#contextAction,#dash){display:none!important}
 body.clear-view #hud #condition:not(.alert){display:none!important}
 body.clear-view.walking #hud .meter{display:none!important}
 body.clear-view #shade{background:none}

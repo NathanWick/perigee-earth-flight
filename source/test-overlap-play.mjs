@@ -20,7 +20,7 @@ function helpers(){
   game(){games.start('hunt');signals.report('animal',{outcome:'killed',by:'player',pet:false,sex:'male',stage:'adult',points:13,mass:210,label:'Red deer stag, 6 by 7'})},
   update(){show('updateNotice').classList.add('shown')},
   fps(){show('pacing')},
-  speed(){document.querySelector('#speedometer span').textContent='145,000 mph · 8.5× the Space Station'},
+  speed(){for(const [id,text] of [['hudPace','under 0.1× real highway driving'],['zone','Ground leveler · Blade down · 4 tires'],['summit','Pinecrest Green · Gilbert · Clocktower']])document.getElementById(id).textContent=text},
   events(){html('eventStrip','<p>Running events<span>3.1 ms · worst 9</span></p><p><b>Kaibab flood</b><span>12 min</span></p><p><b>Tornado</b><span>held</span></p>')},
   pace(){show('timePace','1 day/sec · Resume 1×')},
   quest(){const e=show('questArrow');e.querySelector('i').hidden=false;e.lastElementChild.textContent='Tortoise survey · 412 m'},
@@ -36,7 +36,6 @@ function helpers(){
    document.getElementById('fieldMeters').innerHTML='<div class="fieldRow"><svg viewBox="0 0 24 24"></svg><span>Food</span><strong>60%</strong><div class="fieldTrack"><i></i></div></div>'.repeat(4)},
   race(){show('lapHud');document.getElementById('lapTime').textContent='01:12.40';document.getElementById('lapScore').textContent='Gate 4 / 12 · Best 01:09.10'},
   hose(){const e=document.getElementById('hoseAction');if(e){e.hidden=false;e.textContent='Pick up hose · F'}},
-  titanHand(){show('palmAction');show('climbAction','Travel to heel · 6')},
   damage(){show('vitals')},
   landing(){show('landingSpeed')},
   disaster(){html('eventLive','<output id="eventReadout">Tornado · EF4 · 2 min 10 s</output><button id="eventStop">Stop</button>')},
@@ -88,9 +87,9 @@ const places={
  god:'godMode.enter()',terrain:"godMode.enter();document.querySelector('#godTabs button').click()",
  wheel:'',sandbox:"fieldStation.visit('race')",
 }
-const alone=['lesson','update','fps','events','pace','quest','waypoint','market','titan','strike','whale','zoom','storm','clock','animal','race','hose','titanHand','damage']
+const alone=['lesson','update','fps','events','pace','quest','waypoint','market','titan','strike','whale','zoom','storm','clock','animal','race','hose','damage']
 const outside=[...alone.map(n=>[n]),['lesson','fps','storm'],['lesson','clock','fps'],['speed','quest','update','storm'],['waypoint','quest','update','titan'],['animal','fps','lesson','events'],
- ['market','lesson','fps','events'],['pace','waypoint','race'],['strike','titan','titanHand','damage'],['lesson','animal','clock','events','quest','update','storm']]
+ ['market','lesson','fps','events'],['pace','waypoint','race'],['strike','titan','damage'],['lesson','animal','clock','events','quest','update','storm']]
 const god=[['lesson'],['disaster'],['basin'],['message'],['update'],['lesson','disaster','basin','message','update']]
 const browser=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']})
 let failed=0,checked=0
@@ -144,7 +143,7 @@ async function run(name,options){
     for(const n of group)notices[n]()
     dispatchEvent(new Event('resize'));globalThis.hudRoom?.arrange()
     const r=overlaps()
-    window.undo=()=>{document.querySelector('#speedometer span').textContent='';lessons.stop?.();playControls.close();for(const [e,h] of before)if(e.hidden!==h&&!e.closest('dialog'))e.hidden=h}
+    window.undo=()=>{lessons.stop?.();playControls.close();for(const [e,h] of before)if(e.hidden!==h&&!e.closest('dialog'))e.hidden=h}
     return r
    },group)
    checked++

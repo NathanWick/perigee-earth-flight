@@ -76,7 +76,7 @@ void shore(Point a,Point b,Point c,Point d){
 }
 Point strip[2][D];
 U lastFlow[3][D][D],frame;
-float drawn;
+float drawn,shown;bool metres; // When the patch was last drawn, how far it went, and whether it starts at 1 m.
 runoff::Bed columns[3][D][D];
 int total;
 API(waveVertices) int waveVertices(){return total;}
@@ -200,7 +200,7 @@ void draw(){
   }
  }
  bool clipBanks=fine||basin;
-  if(!clipBanks&&land(X,Y)>.105f&&wetEdge(X,Y)>outer*1.5f&&!sculpt::nearby(X,Y)&&!commons::poolWithin(X,Y,outer))return;
+  if(!clipBanks&&land(X,Y)>.105f&&wetEdge(X,Y)>outer*1.5f&&!sculpt::nearby(X,Y)&&!commons::poolWithin(X,Y,outer)&&!ponds::within(X,Y,outer))return;
  // No established seagrass inside fresh excavations.
  if(h<18&&!(basin&&regions::cover(X,Y)))garden();
  int start=count;
@@ -219,7 +219,7 @@ void draw(){
  // frames, close to the .096 s cadence of the land beneath it. After a jump in time, or with
  // the clock held, every column in view is current in a single frame.
  bool paced=T>drawn&&T-drawn<.1f;
- drawn=T;++frame;
+ drawn=T;shown=reach;metres=fine;++frame;
  const int borders[]={0,inner,fine?middle:outer,outer};
  if(chip::on&&gpu&&fleet::age<=0){chip::describe(borders,fine,clipBanks,reach,clip,fade,t,view,paced);return;}
  for(int ring=0;ring<(fine?3:2);ring++){
