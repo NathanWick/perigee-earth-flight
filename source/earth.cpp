@@ -2025,8 +2025,10 @@ namespace batches{extern bool live;extern int dynamicStart;void pickScene();}
 // stream. RGB retains 6 bits per component. No new draw or texture atlas.
 namespace encounter{extern float fatigue;}
 #include "animal-care.h"
+namespace beasts{bool has(int);}
 void coat(int start,int type,float x,float y,float z,float yaw,float size,U id,float sleep=0,U contactId=0){
  if(size<=.025f)return;
+ if(beasts::has(type))sleep=0; // It folds its own legs under.
  bool texture=gpu&&sq(x-X)+sq(y-Y)<=sq(31);
  // Use the encounter ID on both sides of adoption. Alter lateral build
  // and coat tone very slightly without changing reach, height or stride.
@@ -2760,6 +2762,8 @@ Paw footfall(float phase,int fore,int side,float weight,float run){
 }
 #include "anatomy.h"
 #include "pelagic.h"
+#include "fauna.h"
+#include "fauna-roster.h"
 void beast(int type,float x,float y,float heading,float k,float phase,U id){
  float z=bonds::ground(x,y),d=root(sq(x-X)+sq(y-Y));
  if(d>wildlifeView::rigRange(154)||(!bonds::active&&z>terrainZ(x,y)+1.5f)||!visible({x,y,z+k*.85f},k*1.6f))return;
@@ -2777,13 +2781,14 @@ void beast(int type,float x,float y,float heading,float k,float phase,U id){
   fur=mix(planet::kind==2?rgb(0x328899):rgb(0x644fa4),hare?rgb(0xafffbe):rgb(0x62decb),.22f+.42f*rand1(id));
   cream=rgb(0xecffb5);dark=fur*.54f;
  }
- bool trained=!foldBody&&!bonds::ridden()&&(type==0||type==1)&&gaitModel::active&&d<42;
+ bool trained=!beasts::has(type)&&!foldBody&&!bonds::ridden()&&(type==0||type==1)&&gaitModel::active&&d<42;
  gaitModel::Motion *walk=nullptr;
  if(trained){
   U key=encounter::identity(id);
   walk=&gaitModel::step(key,x,y,k,heading);heading=walk->yaw;
  }
  LocalRig tile;space({x,y,z},heading,k,d);
+ if(!alien&&beasts::draw({type,x,y,z,heading,k,phase,d,id,self}))return;
  float lod=d/bonds::detail();
  if(lod>42||(params[144]==2&&lod>25)){
   float back=deer?.98f:horse?.96f:fox||wolf?.59f:hare?.32f:.69f;
@@ -3032,8 +3037,10 @@ void dolphin(float x,float y,float a,float t,U id){
  V p={x,y,(bonds::active?bonds::ground(x,y):freeSurface(x,y))+cruise(x,y,1,t)};
  if(k<.01f||!visible(p,2))return;
  bonds::Capture record(id,12,x,y,k,a);if(record.skip)return;
- LocalRig tile;space(p,a,k,d);p=origin;
+ LocalRig tile;space(p,a,k,d);
  if(!bonds::active&&d<50)seen|=4096;
+ if(beasts::draw({12,x,y,p.z,a,k,t,d,id,sexes::seen(id,12,k)}))return;
+ p=origin;
  anatomy::swim(12,k,t,d,rgb(0x427994),rgb(0xc0e4e7));
 }
 #include "avian.h"

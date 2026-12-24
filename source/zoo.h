@@ -31,7 +31,7 @@ void show(int t,float x,float y,float a,float phase,float k,U seed,float dive=1e
  if(dive<1e6f)k*=wildlifeView::rigSize(198,160,d);
  else if(!bonds::active&&!bonds::wide())k*=wildlifeView::rigSize(88,51,d);
  space({x,y,z},a,k,d);
- float catchWeight=swimming||(fly&&z>ground+.07f)?0:catchStep(encounter::identity(seed),x,y,z,k,d);
+ float catchWeight=beasts::has(t)||swimming||(fly&&z>ground+.07f)?0:catchStep(encounter::identity(seed),x,y,z,k,d);
  if(mounted&&f==dragon){
   // The chase camera orbits independently of the saddle. Roll the body
   // about the seat, keeping the rider planted even at full bank.
@@ -62,6 +62,7 @@ void show(int t,float x,float y,float a,float phase,float k,U seed,float dive=1e
   }
  };
  auto tag=[&](float l,float h,float r){bonds::band(pos(l-.1f,0,h),pos(l+.1f,0,h),r*k,k,.5f);};
+ if(beasts::draw({t,x,y,z,a,k,phase,d,seed,self,swimming,mounted}))return;
  if(avian::flying(t))return avian::soars(t,x,y,d,k,seed,phase);
  if(const int look=avian::lookOf(t);look>=0&&!avian::twoShapes(look)){
   const float open=foldBody?0:loft>=0?sm(.05f,.55f,loft)*(1-sm(.31f,.92f,resting)):params[145]==3&&(f==owl||t==131)?0:1;
@@ -72,6 +73,7 @@ void show(int t,float x,float y,float a,float phase,float k,U seed,float dive=1e
  }
  if(lod>34&&k<.8f){ball(0,0,.22f,.52f,.24f,.24f,c);return;}
  if(!(mounted&&afloat)&&(!fly||loft>=0&&loft<.12f)&&!swimming&&d<18)contact(x,y,.45f*k,.32f*k,d,z,rgb(0x3c4833),true);
+#ifndef FAUNA_LOOK // The quick build of fauna-build.sh leaves the older rigs out.
 #include "frogs.h"
  const bool close=!crowdLOD&&lod<14;
 #include "ridge-fauna.h"
@@ -80,5 +82,6 @@ void show(int t,float x,float y,float a,float phase,float k,U seed,float dive=1e
 #include "mammals.h"
 #include "birds.h"
 #include "reptiles.h"
+#endif
 }
 }

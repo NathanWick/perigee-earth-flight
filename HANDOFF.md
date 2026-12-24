@@ -1,5 +1,11 @@
 # No Man’s Craft
 
+## Animals · one shared body
+
+`docs/fauna.md` is the guide. `source/fauna.h` holds the shared body (skin, legs, gaits, eyes, ears, collar), each animal is one file in `source/fauna/`, and `source/fauna-roster.mjs` writes the list of finished ones to `source/fauna-roster.h`. Run `node source/fauna-roster.mjs` (without `--dev`) before `source/forge.sh`. An animal without a file keeps its old drawing. `source/fauna-build.sh` and `source/fauna-sheet.mjs` build one animal quickly and draw a sheet of it from all sides and in every gait.
+
+These skins are still built on the processor; `source/test-body-chip.mjs` allows for that in its herd check. Corner counts must stay the same from one picture to the next, or a kept pose blinks.
+
 ## Birds
 
 - Every flyer shares one body, `source/avian.h`. A kind is one file in `source/birds/`: a row of measurements (`Build`) and small functions for its colours, face and extras. Flamingo, mallard, swan, penguin and peacock draw themselves from a `Stand` in the same folder, and `hen.h` belongs to the farm. A new measurement goes into `Build` with a default, never a branch on a kind.

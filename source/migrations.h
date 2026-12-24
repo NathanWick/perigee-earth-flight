@@ -11,6 +11,7 @@ void creature(int t,float x,float y,float a,float scale,float phase,float speed,
  if(!bonds::active&&d<55&&visible({x,y,z+.9f*k},.3f))seen|=1<<t;
  LocalRig tile;space({x,y,z},a,k,d);
  if(avian::flying(t))return avian::soars(t,x,y,d,k,signature,phase);
+ if(beasts::draw({t,x,y,z,a,k,phase,d,signature,self}))return;
  float brace=catchStep(encounter::identity(signature),x,y,z,k,d);
  if(t==17&&avian::stands({t,self.male(),false,d<14&&!crowdLOD,d<20*bonds::detail()&&!crowdLOD,k,d,phase,resting,0,signature}))return;
  V fur=rgb(coats[t-13]),dark=fur*.6f,black=rgb(0x271f20),bone=rgb(0xffedc1);
