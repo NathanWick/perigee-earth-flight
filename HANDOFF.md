@@ -1042,7 +1042,8 @@ parked row. Damage lasts for the session and is not in the save format.
 
 How deep a body folds comes from real tests: NHTSA's Cybertruck into a flat wall
 and a side pole, FHWA's pickups into a pole (`stiff` in crumple.js, checked in
-source/test-crashes.mjs). In those tests every wheel stayed on, so `torn` only
+source/test-crashes.mjs). Their reports mention no lost
+wheels. The wheel limits are estimates: `torn` only
 takes one when something narrow meets it squarely above about 64 km/h, or above
 about 110 km/h. `felt()` in buggy.js takes the extra weight back out of a fall
 before damage is judged, so hubs hold up to a drop of about nine metres.

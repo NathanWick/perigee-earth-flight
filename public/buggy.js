@@ -1654,7 +1654,10 @@ const buggy=(()=>{
    else if(b.plow)cultivate(q,b,m,x,y)
   }
   if(typeof trail!=='undefined'&&trail.vehicleStep){
+   b.met=null
    const retained=trail.vehicleStep(b,x,y,startZ,q.east*dt,q.north*dt,dt)
+   if(b.met)bruise(q,b,spec,-b.met.nx,-b.met.ny,b.met,b.met.speed)
+   b.met=null
    if(retained<1){
     q.east*=retained;q.north*=retained
     q.v=Math.hypot(q.east,q.north,rig?b.vz:0)

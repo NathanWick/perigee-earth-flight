@@ -463,16 +463,30 @@ const trail=(()=>{
  }
  // The roster, spawn system and natural wildlife all publish in the same
  // coordinates. Only the driver emits an impact for a shared animal.
+ function wildAt(i){
+  const j=i*20
+  return {id:wild.getUint32(j,true),index:i,type:wild.getInt32(j+4,true),x:wild.getFloat32(j+8,true)+wildOffset[2*i],y:wild.getFloat32(j+12,true)+wildOffset[2*i+1],z:wild.getFloat32(j+16,true),k:dims[2*i],a:dims[2*i+1]}
+ }
+ // Something loose hit a person or an animal hard enough to throw them. `o` is
+ // an outline from things.around. In a shared world they only step aside.
+ function knock(o,vx,vy,vz,critical){
+  if(!m||online())return false
+  let t
+  if(o.kind==='person')t=actors.find(p=>p.id===o.id)
+  else if(o.ref)t=party.find(p=>p.ref===o.ref&&!p.ref.journey&&!p.ref.yard)
+  else if(o.index<m.trailCount()){t=wildAt(o.index);if(t.id!==o.id)t=null}
+  if(!t||t.ref?.down||down.get(t.id)>clock)return false
+  crash(t,vx,vy,vz,critical)
+  return true
+ }
  function vehicleStep(b,x,y,z,dx,dy,dt){
   if(!m||dt<=0)return 1
   const visit=(test,extent)=>{
    for(const o of actors)if(!(down.get(o.id)>clock))test(o)
    for(const o of party)if(!o.ref.down&&!o.ref.journey&&!o.ref.yard)test(o)
    for(let i=0,n=m.trailCount();i<n;i++){
-    const j=i*20,u=wild.getFloat32(j+8,true)+wildOffset[2*i],v=wild.getFloat32(j+12,true)+wildOffset[2*i+1]
-    if(Math.abs(u-x)>extent||Math.abs(v-y)>extent)continue
-    const id=wild.getUint32(j,true)
-    if(!(down.get(id)>clock))test({id,index:i,type:wild.getInt32(j+4,true),x:u,y:v,z:wild.getFloat32(j+16,true),k:dims[2*i],a:dims[2*i+1]})
+    const o=wildAt(i)
+    if(!(Math.abs(o.x-x)>extent||Math.abs(o.y-y)>extent||down.get(o.id)>clock))test(o)
    }
   }
   function dodge(o,nx,ny){
@@ -2647,5 +2661,5 @@ const trail=(()=>{
  return {flush:save,attach,frame,draw,key:keyDown,get tinFull(){return !!state.full},fillTin(){
   if(state.full)return false
   state.full=true;state.source=-1;save();refresh();return true
- },toolBadge,saveRemains,restoreRemains,collapse,impact,guideJobs,preview,stand,refreshBelt,guide,autoEquip,scanAnimal,assess,mauled,noticeBody,calendar,reborn,noise,nudge,people:()=>actors.map(({kind,id,x,y,z,tall,name})=>({kind,id,x,y,z,tall,name})),nearby:()=>m?readAnimals().concat(party.map(o=>o.ref?.wildAgent?{...o,id:o.ref.id,ref:null}:o)):[],eventHit:playerHit,get gait(){return mobility(state.condition)},eat(){repair(25);save();refresh()},get phone(){return state.hand===14&&handActive()},get pocket(){return state.hand===16&&handActive()},get saw(){return saw&&state.hand===0&&handActive()},get selected(){return state.hand===11?previousHand:saw&&state.hand===0?15:state.hand},get chase(){return chase()},chaseText,option,listMember,beginParty,populate,vehicleStep,wake,reportShot,captureAllowed,action,press,resizeShovel,get sizeKind(){return sizeKind()},fireBeam,stopBeam,get beamMode(){return ['Clear','Dig','Trench','Fill'][beamMode]},get firing(){return !!beam},get sweeping(){return !!beam&&s.time-beam.at>.18},get aerial(){return aerial()},refresh,kit,blast,select,cycle,claim,shoot,inFront,sightRange,get pickaxe(){return handActive()&&state.hand===5},get removing(){return handActive()&&state.hand===8},get binding(){return handActive()&&state.hand===10},get axe(){return handActive()&&state.hand===0},get tin(){return handActive()&&state.hand===2},get handTorch(){return handActive()&&state.hand===3},get igniting(){return handActive()&&state.hand===3&&ignite},get sling(){return sling},get torchTool(){return handActive()&&state.hand===7},get editView(){return inspecting()&&compare},get spadeMode(){return handActive()&&state.hand===6?spadeModes[spade]:null},get spawnEgg(){return handActive()&&state.hand===11},get rifle(){return state.hand===4&&handActive()},wield,hide(flying){tray.hidden=!(flying&&enabled()&&!panel);$('contextAction').hidden=$('gradeControls').hidden=$('gradeMode').hidden=sizing.hidden=use.hidden=talk.hidden=way.hidden=hp.hidden=true}}
+ },toolBadge,saveRemains,restoreRemains,collapse,impact,guideJobs,preview,stand,refreshBelt,guide,autoEquip,scanAnimal,assess,mauled,noticeBody,calendar,reborn,noise,nudge,knock,people:()=>actors.map(({kind,id,x,y,z,tall,name})=>({kind,id,x,y,z,tall,name,down:down.get(id)>clock})),nearby:()=>m?readAnimals().concat(party.map(o=>o.ref?.wildAgent?{...o,id:o.ref.id,ref:null}:o)):[],eventHit:playerHit,get gait(){return mobility(state.condition)},eat(){repair(25);save();refresh()},get phone(){return state.hand===14&&handActive()},get pocket(){return state.hand===16&&handActive()},get saw(){return saw&&state.hand===0&&handActive()},get selected(){return state.hand===11?previousHand:saw&&state.hand===0?15:state.hand},get chase(){return chase()},chaseText,option,listMember,beginParty,populate,vehicleStep,wake,reportShot,captureAllowed,action,press,resizeShovel,get sizeKind(){return sizeKind()},fireBeam,stopBeam,get beamMode(){return ['Clear','Dig','Trench','Fill'][beamMode]},get firing(){return !!beam},get sweeping(){return !!beam&&s.time-beam.at>.18},get aerial(){return aerial()},refresh,kit,blast,select,cycle,claim,shoot,inFront,sightRange,get pickaxe(){return handActive()&&state.hand===5},get removing(){return handActive()&&state.hand===8},get binding(){return handActive()&&state.hand===10},get axe(){return handActive()&&state.hand===0},get tin(){return handActive()&&state.hand===2},get handTorch(){return handActive()&&state.hand===3},get igniting(){return handActive()&&state.hand===3&&ignite},get sling(){return sling},get torchTool(){return handActive()&&state.hand===7},get editView(){return inspecting()&&compare},get spadeMode(){return handActive()&&state.hand===6?spadeModes[spade]:null},get spawnEgg(){return handActive()&&state.hand===11},get rifle(){return state.hand===4&&handActive()},wield,hide(flying){tray.hidden=!(flying&&enabled()&&!panel);$('contextAction').hidden=$('gradeControls').hidden=$('gradeMode').hidden=sizing.hidden=use.hidden=talk.hidden=way.hidden=hp.hidden=true}}
 })()

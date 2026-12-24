@@ -54,7 +54,7 @@ const pieces=(()=>{
   return piece
  }
  const split=(parent,parts)=>parts.map(p=>launch(parent,p)).filter(Boolean)
- function advance(q,dt,m,near,cars){
+ function advance(q,dt,m,near,cars,others){
   q.age+=dt;q.clear-=dt
   const {water,bed,immerse}=physicalBodies,g=physicalBodies.gravity(),[x,y,z]=q.p,ground=(a,b,c)=>bed(m,a,b,m.footing(a,b,c+.3))
   const e=(ground(x+.3,y,z)-ground(x-.3,y,z))/.6,n=(ground(x,y+.3,z)-ground(x,y-.3,z))/.6
@@ -81,6 +81,15 @@ const pieces=(()=>{
     const side=Math.sign(b*q.v[0]-a*q.v[1])||(Math.random()<.5?1:-1)
     q.v[0]+=a/d*into*1.06+side*b/d*into*.45;q.v[1]+=b/d*into*1.06-side*a/d*into*.45
    }
+  }
+  // People and animals share the blow by weight. A hard one knocks them down.
+  for(const o of others){
+   const a=q.p[0]-o.x,b=q.p[1]-o.y,d=Math.hypot(a,b)||1,r=o.r+reach
+   if(o.gone||d>=r||q.p[2]>o.z+o.h+reach||q.p[2]<o.z-reach)continue
+   const nx=a/d,ny=b/d,into=-(q.v[0]*nx+q.v[1]*ny)
+   if(into<.3)continue
+   const lost=things.strike(o,-nx,-ny,into,q.mass,r-d)
+   q.v[0]+=nx*lost*1.06;q.v[1]+=ny*lost*1.06
   }
   // A vehicle kicks a light piece aside. A new piece first clears its parent.
   if(q.clear<0)for(const c of cars){
@@ -123,9 +132,11 @@ const pieces=(()=>{
    if(!q.site||Math.hypot(q.site.x-q.p[0],q.site.y-q.p[1])>1.5)q.site={x:q.p[0],y:q.p[1],items:kit.columns(q.p[0],q.p[1],3).filter(o=>o.h>.3).concat(globalThis.buggy?.posts?.(m,q.p[0],q.p[1],3)||[])}
    return q.site.items
   }
+  const live=[...new Set(awake)]
+  const others=live.length&&globalThis.things?things.around((x,y)=>live.some(q=>Math.abs(x-q.p[0])<4&&Math.abs(y-q.p[1])<4),['vehicle']):[]
   while(lag>=step){
    lag-=step
-   for(const q of new Set(awake))if(!q.asleep||q.revision!==revision){q.asleep=false;advance(q,step,m,near,cars)}
+   for(const q of live)if(!q.asleep||q.revision!==revision){q.asleep=false;advance(q,step,m,near,cars,others)}
   }
   for(let i=list.length;i--;)if(list[i].gone||!list[i].p.every(Number.isFinite))list.splice(i,1)
  }
