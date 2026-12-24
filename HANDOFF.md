@@ -1,5 +1,14 @@
 # No Man’s Craft
 
+## Build 327 · rain, soil and rivers as dated layers
+
+- `public/layers.js` keeps what people and storms lay over nature. A row is `{x,y,r,at,ends,...}` in seconds on the atmosphere's clock. Its kind has one pure `state(o,t)`, and `causes(o,from,to)` lists what it brings about with exact dates. A new effect that fades should be a new kind here, not a list with its own timer. It must load right before atmosphere.js, also in tests.
+- The kinds so far are in `atmosphere.js`: `damp` (wet ground, read by ground.h), `wave` (water going down a river, `source/swell.h`) and `spring` (a flood the ground drank, which releases rain clouds).
+- `step` walks the clock in 900 s marks at fixed dates, so watched and skipped time agree. Skips over 60 days play the first 2 and the last 58. Never use the end of a step as the date of an event. The weather around the player (fronts, funnels, standing rain) is only known now, so it still counts only at the end of a skip.
+- `flood::leave` collects what a flood gives a river, and `floodLeaving` hands it over once.
+- `older(v)` turns `showers`, `soils` and `flows` of older saves into rows. New files carry an empty `flows` so that an older build can still open them.
+- Test: `source/test-dated-weather.mjs`.
+
 ## Car bodies · smooth shapes from numbers
 
 - `source/motorcar.h` makes every parked car from one row of numbers (`Spec`: length, wheels, screens, doors, and two side curves). The body is one rounded surface with its normals worked out from the formula, so corners never look flat. A new kind of car is a new row in `specs` plus its name in `styles` in `public/motorcar.js`.

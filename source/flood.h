@@ -26,7 +26,7 @@ int ox,oy,count,quiet;
 // The ledger and inspection map can outlive every surface patch.
 // Use used for spatial queries and on for the persistent release record.
 bool on,awake,limited;
-double escaped,absorbed,soilClock;
+double escaped,absorbed,soilClock,leaving[3];
 bool drying,checkFilms;
 API(floodAbsorbed) double floodAbsorbed(){return absorbed;}
 U lastEdit;
@@ -252,7 +252,7 @@ API(floodVolume) float remaining(){
 API(floodOut) float outflow(){return escaped;}
 // What reached a river or the sea since it was last asked, in m³, and the
 // middle of where it went in.
-double leaving[3],handed[3];
+double handed[3];
 void leave(double d,int x,int y){escaped+=d;leaving[0]+=d;leaving[1]+=d*x;leaving[2]+=d*y;}
 API(floodLeaving) double *takeLeaving(){
  const double n=leaving[0];

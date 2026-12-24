@@ -2,7 +2,7 @@ import {readFileSync as read} from 'node:fs'
 import assert from 'node:assert/strict'
 import {m} from './earth-fixture.mjs'
 const box={localStorage:{getItem(){},setItem(){}}}
-const air=Function('globalThis','alpine',read('public/atmosphere.js','utf8')+';return globalThis.atmosphere')(box,{hydro:()=>m})
+const air=Function('globalThis','alpine',read('public/layers.js','utf8')+'\n'+read('public/atmosphere.js','utf8')+';return globalThis.atmosphere')(box,{hydro:()=>m})
 const q={body:0,eventStorm:{u:-1100000,v:0,power:5}}
 const load=new Float32Array(m.memory.buffer,m.stormLoad(0,0,0,0,0,0,0),5)
 const run=(seconds=2,rate=20)=>{for(let i=0;i<rate*seconds;i++)air.sweep(q,m,1/rate)}
