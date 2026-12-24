@@ -9,6 +9,15 @@
 - Driven vehicles: `coach::Skin` in `coachwork.h` rounds its panels between stations when the eye is within 18 m (`coach::near`). Creases stay sharp. Fittings that lie on the skin take their place from `Skin::on(...)`.
 - Tests: `source/test-motorcar.mjs`, `source/test-vehicle-models.mjs`, `source/test-street-things.mjs`.
 
+## Build 323 · Tamarack Hollow and Bellwether
+
+- `public/tamarack.js` builds the village from `townland.kit`, the same walls, doors, lamps and trees as Saturday Corners. A shop on Main Street is one `shop(...)` line: colours, storeys, roof (`flat`, `steep` or `front`) and goods. All names and designs are our own; keep it that way, the site is public.
+- `source/townland.h` can hold three pads (`Pad pad[3]`). `townOpen` starts one and the calls after it shape that one.
+- The first site is x 6150, y 5550. A world with builds there gets the second (6600, 3900), or no town. The choice is saved as `perigee.hollowLot`. Rooms carry it in digit 12 of the key together with the land recipe (`civic.invite`), and the public world uses `hollowOpened` in `worker/session.js`, which must match the release time.
+- Bellwether is Titan kind 3 (`bellwether` in `source/titan-forms.h`, family 3 in `public/titan-skin.js`). It never retaliates. The one in the village is the same actor at scale .03 on a fixed ring (`giants.lodge`). Anything sized in metres must use `o.k` or `small(o)`.
+- Member styles `Glass` and `Glow` (`source/commons.h`) light up when `commons::evening()` turns true, which rebuilds the village batch once at dusk and once at dawn.
+- Run `node source/test-tamarack.mjs`, `source/test-townland.mjs` and `source/test-giants.mjs`.
+
 ## Build 296 · Saturday Corners, the five towns
 
 - `source/townland.h` shapes one 348 m pad (ground patches, ponds, lasting snow). `public/townland.js` builds the towns on it, and `public/townsfolk.js` lists who lives there through `characters.add`. Trees come from `groundsTree`, so they chop, burn and spread fire like all others.
@@ -427,6 +436,7 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 
 - `public/lessons.js` holds eleven hands-on lessons. Each step has text, a `done` check and an optional tip. Controls are written `{controller|keyboard|touch}`. The card only watches: game code reports actions with one optional call, `globalThis.lessons?.mark('place',…)`, and everything else is read from live state (`fieldcraft.building` is new for this).
 - `public/button-labels.js` writes the controller key beside each action while `pad.using` is true. A new button with a key of its own needs one line in `rules`, in Xbox names. `pad.legend` turns them into the connected controller's. God mode's keys come from `godMode.button(id)`, which must change together with `padInput`. The key is a `data-button` attribute drawn by `button-labels.css`, so labels, search and screen readers never see it. Keyboard help gets its controller wording from `data-pad-text`. `#pressTag` follows the focused control in dialogs and the drawer.
+- `padText` in `public/workbench.js` is the controller's keyboard for every text field: `rows` is the layout, `wide` the wide keys. Pass `live` (`next`, `step`, `choose`) for a search that follows each letter, and `fresh` when the text in the field should act as selected. The quick search keeps its last text in `nmc.lastSearch`, in this browser only, outside every world save. Run `source/test-search-keyboard.mjs`, and `source/test-search-keyboard-play.mjs` against a running game.
 - `public/hud-room.js` keeps notices and panels apart. CSS sets each one's usual place. If it is taken, the less urgent one moves by the `translate` property, or gets `data-crowded` and waits. Order in `movers` is urgency. A new notice needs a line there, not a CSS rule about its neighbours. Don't animate `translate` on these elements. Canvas drawings can ask `hudRoom.free(w,h,x,y)` for a clear spot.
 - Lessons open from the quick wheel and Menu › On foot, never by themselves. A device that has never seen them gets one short notice. Progress is `perigee.lessons` in this browser only, outside every world save.
 - When a control or a building step changes, change its lesson too. `source/test-lessons.mjs` plays every lesson against a stand-in game.

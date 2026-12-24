@@ -127,8 +127,8 @@ for(let i=0;i<12;i++){
 }
 // The bottom row holds photographs of the giants from the running game. The
 // software renderer has none of their surface detail, so keep those pictures.
-pictures.splice(9,3,{input:await sharp('public/forecasts.webp').extract({left:0,top:3*G,width:3*F,height:G}).toBuffer(),left:0,top:3*G})
-await sharp({create:{width:F*3,height:G*4,channels:4,background:'#122133'}}).composite(pictures).webp({quality:94}).toFile('public/forecasts.webp')
+pictures.splice(9,3,{input:await sharp('public/forecasts.webp').extract({left:0,top:3*G,width:3*F,height:2*G}).toBuffer(),left:0,top:3*G})
+await sharp({create:{width:F*3,height:G*5,channels:4,background:'#122133'}}).composite(pictures).webp({quality:94}).toFile('public/forecasts.webp')
 console.log('Gallery baked for '+count+' animals and nine forecasts')
 c.fill(0)
 c.set([0,0,1.72,2,0,0,1.25,...basis(.42),0])

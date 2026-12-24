@@ -1,6 +1,6 @@
 :root{
  --art-animals:url(./animals.webp?v=297);
- --art-weather:url(./forecasts.webp?v=120);
+ --art-weather:url(./forecasts.webp?v=323);
  --art-tremor:url(./tremor.webp);
 }
 /* Photos are all sampled at their native aspect ratio from two atlases. */
@@ -28,7 +28,7 @@
 .portrait:after,.panorama:after{content:'';position:absolute;inset:0;background-position:inherit;background-repeat:no-repeat;transition:transform .2s}
 .portrait:after{background-image:var(--art-animals);background-size:1200% 1200%;filter:drop-shadow(0 5px 4px #00131c48)}
 .panorama{aspect-ratio:16/9;background-color:#153348}
-.panorama:after{background-image:var(--art-weather);background-size:300% 400%}
+.panorama:after{background-image:var(--art-weather);background-size:300% 500%}
 #galleryLinks .portrait{aspect-ratio:16/9}
 #galleryLinks .portrait:after{inset:-9% 0}
 #menu button:is(:hover,:focus-visible) :is(.portrait,.panorama):after{transform:scale(1.055)}

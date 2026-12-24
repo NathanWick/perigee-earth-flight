@@ -4,7 +4,7 @@
 #include "townland.h"
 extern U revision;
 namespace commons {
-constexpr int cells=12,grid=96,capacity=98304,maxLinks=393216,maxSites=7;
+constexpr int cells=12,grid=96,capacity=98304,maxLinks=393216,maxSites=9;
 constexpr int cityGround=999;
 struct Site {float x,y,z,w,d,margin;U color;};
 Site sites[maxSites];
@@ -53,9 +53,10 @@ API(groundsDestroyed) bool gone(int id){
 constexpr int batch=32;
 // Near walls and their opaque skyline stand-ins exchange as one block.
 // The lift floor and landing gates move vertically within fixed XY bins.
-enum Style { Structure, Rail, Furniture, Foliage, Trim, Skyline, Wall, Proxy, Moving, Inside, Detail, Hidden, Dome, Cone };
+enum Style { Structure, Rail, Furniture, Foliage, Trim, Skyline, Wall, Proxy, Moving, Inside, Detail, Hidden, Dome, Cone, Glass, Glow };
+// Glass is a pane and Glow a lamp globe. Both light up after dark.
 // Hidden members carry the contact and roof plan of an animated resident.
-constexpr float ranges[]={780,900,96,370,340,2200,180,2200,42,40,39,0,2200,2200};
+constexpr float ranges[]={780,900,96,370,340,2200,180,2200,42,40,39,0,2200,2200,780,780};
 // Keep the main fence runs, posts and facade bands across a whole
 // district. Their tiny plaques and decorative joints retire sooner.
 float memberRange(const framewood::Timber &q){
@@ -121,7 +122,8 @@ float grade(float x,float y,float z){
   if(d>=s.margin)continue;
   float a=sm(s.margin,0,d);
   if(a>weight){
-   weight=a;level=i==farmland::site?farmland::level(x,y):i==townland::site?townland::level(x,y):s.z;
+   weight=a;level=i==farmland::site?farmland::level(x,y):s.z;
+   if(auto *town=townland::at(i))level=town->level(x,y);
    if(!i)level-=.48f*sm(1.5f,0,bank(x,y));
    if(d<=0)return level;
   }
@@ -147,7 +149,7 @@ V landscape(float x,float y,V base){
   return mix(rgb(q.color),base,sm(q.r-.4f,q.r+1.1f,d));
  }
  if(k==farmland::site)return farmland::soil(x,y,base);
- if(k==townland::site)return townland::soil(x,y,base);
+ if(auto *town=townland::at(k))return town->soil(x,y,base);
  if(k>=2)return rgb(sites[k].color)*(.9f+.18f*noise(x*.42f,y*.42f));
  float d=distance2(x,y,k);
  x-=sites[k].x;y-=sites[k].y;
@@ -187,7 +189,7 @@ API(groundsMember) int add(int site,float x,float y,float z,float u,float v,floa
  }
  float dx=q.extent({1,0,0})+.001f,dy=q.extent({0,1,0})+.001f;
  q.attach(activeLot,dx,dy);
- if(style!=Foliage&&style!=Trim&&style!=Proxy&&style!=Detail){
+ if(style!=Foliage&&style!=Glow&&style!=Trim&&style!=Proxy&&style!=Detail){
   float px=c.x-sites[site].x,py=c.y-sites[site].y;
   for(int l=cell(px-dx);l<=cell(px+dx);l++)for(int m=cell(py-dy);m<=cell(py+dy);m++){
    if(U(l)>=grid||U(m)>=grid||links+1>=maxLinks)return 0;
