@@ -4,11 +4,11 @@
 // unknown is refused by name. The browser and the server run this same file.
 // docs/games.md explains the fields.
 globalThis.gameCheck=(()=>{
- const looks=['rock','crate','bolt','drone','camp','bell','walker','lantern'],icons=['hunt','dash','camp','storm','march']
+ const looks=['rock','crate','bolt','drone','camp','bell','walker','lantern'],icons=['hunt','dash','camp','storm','march','market']
  // Contacts with things a game did not place itself, by what games.js calls them.
  const world=['narrator','player','round','shot','blade','vehicle','part','solid','tree','stump','rock','ore','post','item','person','animal','titan','dragon','timber']
- const facts='who what name other by again team otherTeam friendly damage worth otherWorth kg at speed push seconds lost left free room carrying why outcome cause pet distance id type species sex stage mass antlers points horn trophy label metres kind driver value'.split(' ')
- const signals='touch stay edge hurt ended taken dropped delivered landed placed ready fire beat animal travel vehicle fell trim mine shape undo place fit square door roof open till plant adopt photo god'.split(' ')
+ const facts='who what name other by again team otherTeam friendly damage worth otherWorth kg at speed push seconds lost left free room carrying why outcome cause pet distance id type species sex stage mass antlers points horn trophy label metres kind driver value coins gave got good'.split(' ')
+ const signals='touch stay edge hurt ended taken dropped delivered landed placed ready dealt refused fire beat animal travel vehicle fell trim mine shape undo place fit square door roof open till plant adopt photo god'.split(' ')
  // Fish and whales need water, which actors don't know yet.
  const swims=t=>t===12||t===24||t>=27&&t<=58||t===77||t>=140
  const flies=t=>t===10||t===11||t>=21&&t<=23||t>=79&&t<=86||t>=126&&t<=131
@@ -22,7 +22,7 @@ globalThis.gameCheck=(()=>{
   try{size=JSON.stringify(game).length}catch{return ['game: must be plain data']}
   if(size>40000)return ['game: larger than 40,000 characters']
   const scene=plain(game.scene)?game.scene:{},kinds=plain(scene.kinds)?scene.kinds:{},modes=Array.isArray(game.modes)?game.modes:[]
-  const vars=new Set([game.vars,...modes.map(m=>m?.set),scene.tally].flatMap(o=>plain(o)?Object.keys(o):[]))
+  const vars=new Set([game.vars,...modes.map(m=>m?.set),scene.tally,scene.mine].flatMap(o=>plain(o)?Object.keys(o):[]))
   const tags=new Set(['player',...Array.isArray(scene.player?.tags)?scene.player.tags:[],...Object.entries(kinds).flatMap(([k,d])=>[k,...Array.isArray(d?.tags)?d.tags:[]])])
   // Every layout and target the narrator has, from the game and its modes.
   const plans=[game,...modes].map(o=>o?.narrator).filter(plain),setups=new Set(['start',...plans.flatMap(p=>plain(p.setup)?Object.keys(p.setup):[])])
@@ -88,11 +88,18 @@ globalThis.gameCheck=(()=>{
   const mind=list((v,at)=>{wish(v,at);if(plain(v)&&['seek','flee','go','match','turn'].filter(k=>has(v,k)).length!==1)bad(at,'needs one of seek, flee, go, match or turn')
    if(plain(v)&&has(v,'turn')&&!plans.some(p=>plain(p.field)))bad(at,'turning back needs a field in the narrator')},8)
 
+  // ---- What belongs to whom, and how it changes hands.
+  const deals=plain(scene.deals)?scene.deals:{},goods=new Set([scene.player,...Object.values(kinds)].flatMap(d=>plain(d)?[d.has,d.room,d.makes]:[]).concat(scene.goods).concat(Object.values(deals).flatMap(d=>['who','what'].flatMap(q=>plain(d?.[q])?Object.values(d[q]):[]))).flatMap(o=>plain(o)?Object.keys(o):[]))
+  const stock=(each=num(0,many))=>map(each,12),pile=map(num(0,many,true),12),hands={has:stock(),room:stock()}
+  const party=shape({gives:pile,gets:pile,left:pile}),bargain=shape({part:flag,who:party,what:party})
+  const good=(v,at)=>{if(!goods.has(v))bad(at,'nobody has "'+v+'"')}
+
   // ---- What a rule may do. One verb each.
   const verbs={
    setup:{setup:(v,at)=>{if(!setups.has(v))bad(at,'no setup "'+v+'"')},after:num(0,600,true)},
    spawn:{spawn:kind,count:num(0,12,true),at:place,ring,steep:num(.02,2),up,spread:num(0,60),speed:span(0,300),flat:flag,aim:one(['ray','player','near']),after:num(0,600,true),keep:list(one(['motion','team','credit']),3),team,by:team,any:tag},
    harm:{harm:side,by:amount},remove:{remove:side},take:{take:side,for:side},drop:{drop:side},deliver:{deliver:side},push:{push:side,by:num(-many,many,true)},
+   deal:{deal:(v,at)=>{if(!has(deals,v))bad(at,'no deal "'+v+'"')},from:one(['who','what','player']),with:one(['who','what','player']),times:num(1,100,true)},
    change:{change:side,to:shape({team,hp:num(1,many),mind})}}
   const deed=(v,at)=>{
    const verb=plain(v)&&Object.keys(verbs).filter(k=>has(v,k))
@@ -143,12 +150,12 @@ globalThis.gameCheck=(()=>{
   const mode=shape({...extras,narrator,id:name,name:text(30),note:text(90),set:map(num(-many,many),24),rules,show,end,results},['id','name','note'])
   const def=shape({name:text(30),tags:list(name,8),look:beast,size:num(.05,12),r:num(.05,20),kg:num(.01,many),hp:num(.1,many),damage:num(0,many),worth:num(-many,many),
    speed:num(0,60),turn:num(0,60),bounce:num(0,1),spin:span(0,20),life:span(.05,3600),weight:num(-2,5),hover:num(0,60),rests:num(0,2),faces:one(['near']),fixed:flag,solid:flag,ghost:flag,breaks:flag,bound:flag,carried:flag,
-   holds:num(0,20),team,by:team,passes:list(tag,12),paint:num(0,0xffffff),mark:text(30),markFrom:num(0,1000),markUp:num(0,30),markColor:(v,at)=>{if(!/^#[0-9a-f]{6}$/i.test(v))bad(at,'must look like #83f6c4')},mind},['name','look'])
+   holds:num(0,20),...hands,makes:stock(shape({every:num(.5,600),count:num(1,many)},['every'])),shows:list(good,3,1),team,by:team,passes:list(tag,12),paint:num(0,0xffffff),mark:text(30),markFrom:num(0,1000),markUp:num(0,30),markColor:(v,at)=>{if(!/^#[0-9a-f]{6}$/i.test(v))bad(at,'must look like #83f6c4')},mind},['name','look'])
   shape({
    id:name,name:text(30),note:text(90),icon:one(icons),intro:text(140,true),solo:flag,equip:num(0,12),charisma:num(0,10),minutes:num(.2,60,true),...extras,
    narrator,vars:map(num(-many,many),40),modes:list(mode,8,1),show,rules,end,results,
    wild:map(shape({count:num(0,60),aggression:num(0,10),hunger:num(0,20)}),8,(k,at)=>{if(k!=='*'&&find(species,k)<0)bad(at,'no animal "'+k+'"')}),
-   scene:shape({player:shape({holds:num(0,20),tags:list(name,8),hp:num(1,many),r:num(.2,3),team}),kinds:map(def,30),
+   scene:shape({goods:map(list(text(24),2,1),12),deals:map(bargain,20),mine:map(good,12),player:shape({holds:num(0,20),...hands,tags:list(name,8),hp:num(1,many),r:num(.2,3),team}),kinds:map(def,30),
     place:list((v,at)=>{
      shape({kind,name,at:list(num(-400,400),3,2),ring,up,count:num(1,40),speed:span(0,60),team,by:team,home:place},['kind'])(v,at)
      if(plain(v)&&has(v,'at')===has(v,'ring'))bad(at,'needs either at or ring')

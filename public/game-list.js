@@ -116,6 +116,40 @@ const gameList=(()=>{
  // Gates to run through, each somewhere new.
  const gate={name:'Gate',tags:['gate'],look:'camp',rests:0,fixed:true,solid:false,worth:100,paint:0xffc93c}
  const course={kinds:{gate:{...gate,r:3.4},wide:{...gate,size:2,r:7}},rules:[]}
+ // A small ring of trade. Every deal is a row that says who gives what. What is
+ // left of one is worth something to the next: peel feeds the pig.
+ const stall={look:'camp',r:3.4,rests:0,fixed:true,solid:false,markUp:4.2,markFrom:5}
+ const near=what=>({on:['touch','stay'],when:{who:'player',what}})
+ const fair={
+  blade:1,
+  goods:{coins:['coin','coins'],apple:['apple','apples'],pie:['pie','pies'],peel:['peel','peel'],truffle:['truffle','truffles'],food:['food']},
+  player:{has:{coins:6},room:{apple:6,pie:4,peel:8,truffle:3}},
+  mine:{coins:'coins',apples:'apple',pies:'pie',peel:'peel',truffles:'truffle'},
+  kinds:{
+   orchard:{name:'Orchard',...stall,paint:0xd9483b,mark:'Orchard',markColor:'#ffb0a4',shows:['apple'],has:{apple:8},room:{apple:8},makes:{apple:{every:5}}},
+   bakery:{name:'Bakery',...stall,paint:0xf0a53a,mark:'Bakery',markColor:'#ffd58e'},
+   inn:{name:'Inn',...stall,paint:0x4b7de0,mark:'Inn',markColor:'#a9c8ff',shows:['coins'],has:{coins:48},room:{coins:96},makes:{coins:{every:3,count:3}}},
+   pig:{name:'Pig',look:'Pig',solid:false,r:2.4,speed:1,mark:'Hungry pig',markFrom:5,markUp:1.4,markColor:'#ffc4dc'},
+   thief:{name:'Thief',look:'Raccoon',hp:1,speed:6.5,size:1.3,mark:'Thief',markFrom:4,markUp:.9,markColor:'#ff9c8a',mind:[{seek:'player',stop:.2}]}
+  },
+  deals:{
+   buy:{who:{gives:{coins:1}},what:{gives:{apple:1}}},
+   gift:{what:{gives:{apple:1}}},
+   bake:{who:{gives:{apple:2},left:{pie:1,peel:1}},what:{gets:{}}},
+   sale:{who:{gives:{pie:1}},what:{gives:{coins:12}}},
+   fine:{who:{gives:{truffle:1}},what:{gives:{coins:25}}},
+   feed:{who:{gives:{peel:2},left:{truffle:1}},what:{gets:{food:2}}},
+   theft:{part:true,what:{gives:{coins:10}}},
+   back:{part:true,who:{gives:{coins:100}}}
+  },
+  rules:[
+   {...near('orchard'),if:{coins:{min:1}},do:[{deal:'buy'}]},{...near('orchard'),if:{coins:0},do:[{deal:'gift'}]},
+   {...near('bakery'),do:[{deal:'bake'}]},{...near('pig'),do:[{deal:'feed'}]},{...near('inn'),do:[{deal:'sale'},{deal:'fine'}]},
+   {on:'touch',when:{who:'thief',what:'player'},do:[{deal:'theft'},{change:'who',to:{mind:[{flee:'player'}]}}]},
+   {on:'touch',when:{who:['round','blade'],what:'thief'},do:[{harm:'what',by:'damage'}]},
+   {on:'ended',when:{who:'thief',by:'player'},do:[{deal:'back',with:'player'}]}
+  ]
+ }
  return [
   {id:'hunt',name:'Timed hunt',note:'Find a big buck before time runs out',icon:'hunt',equip:4,charisma:0,
    intro:'Follow the arrow to the nearest buck. Females and young cost points',
@@ -220,6 +254,27 @@ const gameList=(()=>{
     {if:{camp:{max:0}},title:'The camp is gone',text:'You stopped {score} of {pack} wolves'},
     {if:{score:{min:'$pack'}},title:'The camp is safe',tone:'good',text:'All {pack} wolves stopped, with {camp}% of the camp left'},
     {title:'You held out',tone:'good',text:'{score} wolves stopped, {camp}% of the camp left'}]},
+  {id:'fair',name:'Market day',note:'Buy, bake, sell, and mind the thief',icon:'market',equip:4,solo:true,scene:fair,
+   intro:'Buy apples, bake pies and sell them at the inn. Walk up to a stall to trade. The arrow shows what comes next',
+   narrator:{setup:{start:[{kind:'orchard',ring:[18,30],steep:.2},{kind:'bakery',ring:[25,42],steep:.2},{kind:'inn',ring:[30,50],steep:.2},{kind:'pig',ring:[20,45],steep:.2}]},
+    keep:[{kind:'thief',count:'$thieves',ring:[40,60],after:20}]},
+   vars:{score:0,coins:6,apples:0,pies:0,peel:0,truffles:0,thieves:1,minutes:5},minutes:'$minutes',
+   guide:[{to:'thief',edge:true,tone:'bad',within:40,more:true},{to:'inn',if:{truffles:{min:1}},say:'Sell a truffle'},{to:'inn',if:{pies:{min:3}},say:'Sell pies'},{to:'bakery',if:{apples:{min:4}},say:'Bake pies'},
+    {to:'bakery',if:{apples:{min:2},pies:{min:1}},say:'Bake pies'},{to:'inn',if:{pies:{min:1}},say:'Sell pies'},{to:'pig',if:{peel:{min:2}},say:'Feed the pig'},{to:'orchard',say:'Buy apples'}],
+   modes:[{id:'five',name:'5 minutes',note:'One thief',set:{minutes:5},medals:[60,150,300]},{id:'busy',name:'Three thieves',note:'5 minutes, and they are quick',set:{minutes:5,thieves:3},medals:[50,120,240]}],
+   show:[['Earned','{score}'],['Coins','{coins}'],['Apples','{apples}'],['Pies','{pies}'],['Peel','{peel}']],
+   rules:[
+    {on:'dealt',when:{value:['sale','fine']},add:{score:'coins'},say:'Sold {gave} · {gain}',tone:'good'},
+    {on:'dealt',when:{value:['buy','gift']},say:'You got {got}',sound:620},
+    {on:'dealt',when:{value:'bake'},say:'{gave} became {got}',sound:760},
+    {on:'dealt',when:{value:'feed'},say:'The pig ate your peel and dug up {got}',tone:'good'},
+    {on:'dealt',when:{value:'theft'},say:'The thief took {got}. Shoot to get it back',tone:'bad'},
+    {on:'dealt',when:{value:'back'},say:'You got {gave} back',tone:'good'},
+    {on:'refused',when:{value:['buy','gift','bake'],why:'full'},wait:4,say:'You can’t carry more {good}'},
+    {on:'refused',when:{value:'bake',why:'short'},if:{pies:0},wait:4,say:'Bring 2 apples for a pie'},
+    {on:'refused',when:{value:'buy',why:'short'},wait:4,say:'No apples left. More are ripening'}
+   ],
+   results:[{if:{score:{min:1}},title:'The market closes',tone:'good',text:'You earned {score} coins and have {coins} left'},{title:'The market closes',text:'Nothing sold. Bring pies to the inn'}]},
   // One gate at a time, and the clock only stretches for those who hurry.
   {id:'gates',name:'Gate run',note:'Follow the arrow from gate to gate',icon:'dash',solo:true,scene:course,
    intro:'Follow the arrow. Every gate gives you more time, and gates in a row score more',

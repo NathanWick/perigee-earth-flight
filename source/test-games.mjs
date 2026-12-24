@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
 const file=n=>read('public/'+n+'.js','utf8')
+Function(file('makings'))()
 const load=(names,give,env={})=>Function(...Object.keys(env),names.map(file).join('\n').replaceAll('globalThis.','G.')+'\nreturn {'+give+'}')(...Object.values(env))
 const species=['Red deer','Elk','Bison','Red fox']
 const quiet=console.warn
@@ -36,7 +37,7 @@ for(const g of gameList)for(const mode of g.modes){
  const run=gameRun(g,mode)
  assert(run.left>0&&g.results.at(-1).if===undefined,'a game ends and always has a result')
  // Text only names things that exist.
- const known=new Set([...Object.keys(g.vars),'left','gain','time','label','mass','points','species']),both=k=>[...g[k]||[],...mode[k]||[],...g.scene?.[k]||[]]
+ const known=new Set([...Object.keys(g.vars),'left','gain','time','gave','got','good','label','mass','points','species']),both=k=>[...g[k]||[],...mode[k]||[],...g.scene?.[k]||[]]
  assert(both('show').length)
  for(const t of [...both('show').map(r=>r[1]),...both('rules').map(r=>r.say||''),...both('results').map(r=>r.text)])for(const [,k] of t.matchAll(/\{(\w+)\}/g))assert(known.has(k),g.id+' names '+k)
 }
@@ -110,7 +111,7 @@ const kill=(o={})=>({outcome:'killed',by:'player',pet:false,sex:'male',stage:'ad
  assert(!signals.live('animal')&&!signals.live('travel')&&!games.active&&!env.timers,'nothing runs without a game')
  const before=JSON.stringify(world.s)
  games.open()
- assert.deepEqual(env.dial.items.map(i=>i.name),['Timed hunt','Rival camps','Rock storm','Glim march','Wolf raid','Gate run','Distance dash'])
+ assert.deepEqual(env.dial.items.map(i=>i.name),['Timed hunt','Rival camps','Rock storm','Glim march','Wolf raid','Market day','Gate run','Distance dash'])
  env.dial.items[0].children[0].choose()
  assert.equal(games.active.id,'hunt');assert.deepEqual(picked,[4],'the hunt hands over the rifle');assert(!nodes.gameCard.hidden)
  signals.report('animal',kill({points:10,mass:100}))

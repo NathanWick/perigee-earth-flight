@@ -7,8 +7,8 @@
 // Plays one game. It knows nothing about the screen or the world, so the
 // same rules can be tested, or run for somebody else, on their own.
 // `act` carries out what a rule does to actors, `count` says how many are left.
-const gameRun=(game,mode,{act,count,now}={})=>{
- const scene=game.scene||{},vars={...game.vars,...mode?.set},tally=Object.entries(scene.tally||{})
+const gameRun=(game,mode,{act,count,owns,now}={})=>{
+ const scene=game.scene||{},vars={...game.vars,...mode?.set},tally=Object.entries(scene.tally||{}),mine=Object.entries(scene.mine||{})
  // What things do to each other, then what it is worth. Each sheet answers
  // on its own, so the goal can change while the world stays the same.
  const sheets=[scene.rules,game.rules,mode?.rules].filter(Boolean).map(rules=>rules.map(rule=>({rule,carry:0,ready:0})))
@@ -45,7 +45,7 @@ const gameRun=(game,mode,{act,count,now}={})=>{
   over={title:row.title,text:fill(row.text||''),tone:row.tone||'',medal:metals[earned()-1]||''}
  }
  function settle(){if(!over&&(left<=0||[...game.end||[],...mode?.end||[]].some(e=>all(e.if,vars))))finish()}
- const recount=()=>{if(count)for(const [k,tag] of tally)vars[k]=count(tag)}
+ const recount=()=>{if(count)for(const [k,tag] of tally)vars[k]=count(tag);if(owns)for(const [k,good] of mine)vars[k]=owns(good)}
  // Rules are tried in order. The first that fits answers, unless it lets
  // the ones below it look too. A meeting has two sides. Either may fit.
  function hear(name,fact){
@@ -130,6 +130,7 @@ const games=globalThis.games=(()=>{
   camp:'<path fill="#4fd1a5" d="M6 38 24 10 42 38Z"/><path fill="#10293d" d="M24 22 31 38H17Z"/><path d="M24 10V3" stroke="#fff5db" stroke-width="3"/><path fill="#e2683f" d="M24 3H36L32 6 36 9H24Z"/>',
   storm:'<path fill="#a59a8c" d="M17 12 30 9 38 18 35 30 22 34 11 25Z"/><path fill="#7a6d62" d="M22 34 35 30 38 18 28 24Z"/><path fill="#c9bfb2" d="M6 36 12 33 16 38 11 43 5 41ZM36 36 42 34 45 40 39 44Z"/>',
   march:'<path fill="#e05fb0" d="M8 18A8 8 0 0 1 24 18V22H21V19H18V23H14V19H11V22H8Z"/><path fill="#45c9b0" d="M26 18A8 8 0 0 1 42 18V22H39V19H36V23H32V19H29V22H26Z"/><path fill="#8ec86a" d="M3 44Q22 26 45 34V44Z"/><path fill="#8edcff" d="M20 44V38H23V34H26V38H29V44Z"/>',
+  market:'<path fill="#ff7a5c" d="M6 8H42L45 19H3Z"/><path fill="#fff5db" d="M13.500 19 15 8H24V19ZM33 8 34.500 19H24V8Z"/><path fill="#b87549" d="M7 21H41V42H7Z"/><circle cx="18" cy="31" r="5" fill="#ffc84c"/><circle cx="30" cy="31" r="5" fill="#ffc84c"/>',
   leave:'<path fill="#ff9c8a" d="M10 10H38V38H10Z"/>',
   again:'<path fill="none" stroke="#83f6c4" stroke-width="5" stroke-linecap="round" d="M37 15A16 16 0 1 0 40 27"/><path fill="#83f6c4" d="M42 5V19H28Z"/>'
  }
@@ -178,7 +179,7 @@ const games=globalThis.games=(()=>{
   settleIn(plan)
   const scene=(game.scene||game.narrator||mode.narrator)&&cased(game.scene||{});fallen=[]
   if(scene)cast=createCast(scene,around,heard,Math.random()*4294967296,plan)
-  run=gameRun(game,mode,cast?{act:cast.act,count:cast.count,now:()=>cast.clock}:{});home=world();warned=run.left>90?60:10
+  run=gameRun(game,mode,cast?{act:cast.act,count:cast.count,owns:cast.owns,now:()=>cast.clock}:{});home=world();warned=run.left>90?60:10
   ears=run.signals.map(name=>signals.on(name,fact=>{heard(name,cast?cast.outside(fact):fact);cast?.settle()}))
   for(const [kind,change] of Object.entries(game.wild||{}))globalThis.wildRules?.set(kind,change)
   if(game.charisma!=null)globalThis.wildRules?.charisma(game.charisma)
@@ -520,7 +521,8 @@ const games=globalThis.games=(()=>{
    const at=spot(a.p,a.def.markUp??.8)
    if(!at)continue
    const color=a.def.markColor||'#ffe39a'
-   pill(a.def.mark+' · '+Math.round(d)+' m',at[0],at[1]-15*dpr,color)
+   const stock=a.def.shows?.map(k=>a.purse.count(k)+' '+cast.named(k,a.purse.count(k))).join(', ')
+   pill(a.def.mark+(stock?' · '+stock:'')+' · '+Math.round(d)+' m',at[0],at[1]-15*dpr,color)
    ctx.beginPath();ctx.moveTo(at[0]-4*dpr,at[1]-5*dpr);ctx.lineTo(at[0]+4*dpr,at[1]-5*dpr);ctx.lineTo(at[0],at[1]);ctx.fill()
   }
  }
@@ -535,9 +537,12 @@ const games=globalThis.games=(()=>{
    if(!q||d<(t.row.close??5))continue
    const color=t.row.tone?tones[t.row.tone]:tones[''],text=(t.row.say?t.row.say+' · ':'')+Math.round(d)+' m',at=spot(q,t.up)
    if(at){
-    if(t.named||t.row.edge)continue
-    const hop=Math.abs(Math.sin(now/330))*5*dpr,top=under(at[0],Math.max(at[1],64*dpr),54*dpr)
-    pill(text,at[0],top-36*dpr-hop,color);pointer(at[0],top-13*dpr-hop,Math.PI,9*dpr,color);continue
+    if(t.row.edge)continue
+    const hop=Math.abs(Math.sin(now/330))*5*dpr,top=under(at[0],Math.max(at[1]-(t.named?24*dpr:0),64*dpr),54*dpr)
+    // Something with a name over it already only needs what to do there.
+    if(!t.named)pill(text,at[0],top-36*dpr-hop,color)
+    else if(t.row.say&&t.row.say!==t.named)pill(t.row.say,at[0],top-36*dpr-hop,color)
+    pointer(at[0],top-13*dpr-hop,Math.PI,9*dpr,color);continue
    }
    // It swings to a new heading instead of jumping.
    const want=turnTo(q);t.turn??=want;t.turn+=Math.atan2(Math.sin(want-t.turn),Math.cos(want-t.turn))*.25
@@ -556,7 +561,7 @@ const games=globalThis.games=(()=>{
   for(const f of floats){
    const k=(now-f.born)/f.ms,at=f.at?.length>2&&spot(f.at,1.2)||[W/2,f.big?H*(f.low?.31:.25):H*.42],size=(f.big?26:17+5*Math.min(3,(f.times||1)-1))*dpr*(1+.5*Math.max(0,1-k*8))
    ctx.globalAlpha=Math.min(1,3*(1-k));ctx.font='800 '+size+'px system-ui'
-   const text=f.text+(f.times>1?'  ×'+f.times:''),v=under(at[0],at[1]-(f.big?0:46*dpr*k),size)
+   const text=f.text+(f.times>1?'  ×'+f.times:''),v=under(at[0],at[1]-(f.big?0:46*dpr*k),f.big?size+30*dpr:size)
    ctx.lineWidth=4*dpr;ctx.lineJoin='round';ctx.strokeStyle='rgba(8,22,34,.75)';ctx.strokeText(text,at[0],v);ctx.fillStyle=tones[f.tone||''];ctx.fillText(text,at[0],v)
   }
   ctx.globalAlpha=1

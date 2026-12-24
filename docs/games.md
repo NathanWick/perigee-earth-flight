@@ -114,6 +114,7 @@ mind:[{turn:'back',step:2.5},{match:'glim',within:6.5},{go:'on',speed:'$pace'}]
 | `stay` | They still touch, twice a second |
 | `hurt`, `ended` | Lost health, or came to its end, once. `why` is `harm`, `time` or `removed` |
 | `taken`, `dropped`, `delivered` | A thing changed hands |
+| `dealt`, `refused` | A `deal` went through, or not. `value` is its name. `gave` and `got` say in words what `who` gave and got, `coins` what `who` gained. `why` is `short`, `full` or `nothing`, and `good` names what was missing or did not fit |
 | `edge` | One reached the edge of the narrator's field |
 | `landed` | A kind with `breaks:true` met the ground or a solid |
 | `fire` | The trigger, with the rifle in hand. While a game listens, the game decides what leaves the barrel |
@@ -127,6 +128,31 @@ Physics reports `touch` too: `who:'vehicle'` or `who:'part'` (a loose wheel or d
 **What a rule can do.** `{spawn:'mid',count,at,spread,speed,keep,after}`, `{harm:'what',by}`, `{remove:'who'}`, `{take:'what'}`, `{drop:'who'}`, `{deliver:'who'}`, `{push:'what',by}`, `{setup:'rack',after}`, `{change:'who',to:{team,hp,mind}}`. `at` is `who`, `what`, `here`, `home`, `player` or a named place. `keep` hands on `motion`, `team` and `credit`. `aim` is `ray`, `player` or `near` (straight at the player's end of the field). `any:'raider'` lets one of a crowd do it.
 
 **What is taken care of.** Contacts settle before rules hear of them. Something that ends, ends once, so two hits in one moment give one reward. One thing has one carrier. Fast things are followed over their whole step. Nothing vanishes with its carrier. Pieces of a split keep the motion of the whole. One rule makes at most 12 actors, a scene holds 120 (`most`), and children of children stop after 6 generations: `games.cast.stats.refused` counts what was held back. `games.trace` lists the latest events with their cause, the rules that answered and the points, so any score can be followed back to its first event.
+
+## Who gives what to whom
+
+A sale, a wage, a meal, a theft and a full tank are one thing: two meet, each gives something, each gets something, and something may be left over. `makings.deal` in `public/makings.js` is the only code for it. Everything else is a row:
+
+```js
+scene:{
+ goods:{coins:['coin','coins'],pie:['pie','pies']},
+ player:{has:{coins:6},room:{apple:6,pie:4}},
+ mine:{coins:'coins',pies:'pie'},
+ kinds:{inn:{…,has:{coins:48},room:{coins:96},makes:{coins:{every:3,count:3}},shows:['coins']}},
+ deals:{
+  sale:{who:{gives:{pie:1}},what:{gives:{coins:12}}},
+  feed:{who:{gives:{peel:2},left:{truffle:1}},what:{gets:{food:2}}},
+  theft:{part:true,what:{gives:{coins:10}}}},
+ rules:[{on:['touch','stay'],when:{who:'player',what:'inn'},do:[{deal:'sale'}]}]}
+```
+
+- Any actor and the player can own things: `has` at the start, `room` as the most that fits. `makes` fills a shelf again by itself. `shows` writes the stock beside the `mark`.
+- In a deal each side `gives`. The other side gets just that, unless `gets` says what it turns into on the way. `left` is what is left over with someone: peel, dung, ash. In a plain sale nothing appears and nothing is lost.
+- It happens whole or not at all. With `part:true` it takes what there is, so a thief leaves with less from a poor man.
+- `{deal:'sale',from:'who',with:'what',times:2}`: `from` and `with` may also be `player`.
+- `mine` copies what the player holds into the game's numbers, for `show`, `if` and `guide`.
+
+The trading post and the market use the same rule. A trader there has a purse of 1,200 coins and a shelf, both filled again every day of the world. That is in memory only. Rivers, rain and soil keep their own physics. They would join as a holder with `count`, `take`, `add` and `room`, at the edge where water becomes a good, such as a filled bucket.
 
 ## The narrator
 

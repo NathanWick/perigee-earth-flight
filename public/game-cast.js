@@ -164,13 +164,13 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   const a={id:++ids,kind,def,tags:[kind,...def.tags||[]],team:o.team??def.team??'',by:o.by??def.by??'',hp:def.hp??Infinity,life:1,
    p:[...o.p],v:[...o.v||[0,0,0]],axes:[[0,1,0],[1,0,0],[0,0,1]],w:def.spin?some().map(n=>n*between(def.spin)):[0,0,0],
    r:def.r??.5,kg:def.kg??1,age:0,ends:between(def.life)||Infinity,depth:o.depth||0,from:o.from??null,held:[],holder:null,gone:false,lift:o.lift||0,
-   home:o.home||[...o.p],mind:def.mind||null,seed:Math.floor(roll()*1e6)}
+   home:o.home||[...o.p],mind:def.mind||null,purse:makings.holder({...def.has},def.room),seed:Math.floor(roll()*1e6)}
   actors.push(a);made++;peak=Math.max(peak,actors.length)
   return a
  }
  // The player takes part like everyone else, but moves by the real world.
  const you={id:0,kind:'player',def:{name:'You',...scene.player},tags:['player',...scene.player?.tags||[]],team:scene.player?.team??'home',by:'player',hp:scene.player?.hp??Infinity,life:1,
-  p:[0,0,0],v:[0,0,0],w:[0,0,0],axes:[[0,1,0],[1,0,0],[0,0,1]],r:scene.player?.r??.9,kg:75,age:0,ends:Infinity,depth:0,held:[],holder:null,gone:false,guest:true}
+  p:[0,0,0],v:[0,0,0],w:[0,0,0],axes:[[0,1,0],[1,0,0],[0,0,1]],r:scene.player?.r??.9,kg:75,age:0,ends:Infinity,depth:0,held:[],holder:null,gone:false,guest:true,purse:makings.holder({...scene.player?.has},scene.player?.room)}
  function follow(){const q=world.player();if(q){you.p=q.p;you.v=q.v;you.yaw=q.yaw}}
 
  // ---- Facts -------------------------------------------------------------
@@ -295,6 +295,26 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   },
   push(o,f,value){const a=f.actors?.[o.push],n=f.n||[0,0,1];if(a&&!a.guest){const k=value(o.by??1)/a.kg;a.v=a.v.map((q,i)=>q+n[i]*k)}},
   change(o,f){const a=f.actors?.[o.change];if(a)for(const [k,v] of Object.entries(o.to))if(['team','hp','mind'].includes(k))a[k]=v}
+ }
+ // Two hand things over, by the one rule for that in makings.js. What each
+ // has is a list of amounts. Both the deal and its refusal are facts.
+ const named=(k,n)=>{const word=scene.goods?.[k];return word?word[n===1?0:1]||word[0]:k}
+ const listed=list=>Object.entries(list||{}).map(([k,n])=>n+' '+named(k,n)).join(' and ')
+ doing.deal=(o,f,value)=>{
+  const role=k=>k==='player'?you:f.actors?.[k],a=role(o.from||'who'),b=role(o.with||'what')
+  if(!a||!b||a===b)return
+  const q=makings.deal(scene.deals[o.deal],a.purse,b.purse,value(o.times??1),value)
+  if(!q.ok)return tell('refused',fact(a,b,{value:o.deal,why:q.why,good:named(q.good,2)}))
+  tell('dealt',fact(a,b,{value:o.deal,gave:listed(q.gives.who),got:listed(q.gets.who),coins:(q.gets.who.coins||0)-(q.gives.who.coins||0)}))
+ }
+ // Shelves and purses that fill up again by themselves, as long as there is room.
+ function restock(a){
+  for(const [k,m] of Object.entries(a.def.makes||{})){
+   const due=(a.due||={})[k]??=clock+m.every
+   if(clock<due)continue
+   a.due[k]=clock+m.every
+   const n=Math.min(m.count||1,a.purse.room(k));if(n>0)a.purse.add(k,n)
+  }
  }
  // Carries out the `do` list of one rule.
  function act(list,f,value=n=>n){
@@ -540,6 +560,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
    a.age+=STEP
    if(a.holder){a.old=a.p;a.p=[a.holder.p[0],a.holder.p[1],a.holder.p[2]+(a.holder.guest?.4:-.55)-.28*a.holder.held.indexOf(a)];continue}
    if(a.age>a.ends){end(a,a.by,'time');continue}
+   if(a.def.makes)restock(a)
    move(a,STEP);turnBody(a,STEP)
   }
   contacts();settle()
@@ -594,7 +615,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   const out=[]
   for(const row of rows){
    const wanted=[row.to].flat(),from=row.near?places.get(row.near)||you.p:you.p,found=[]
-   for(const a of actors)if(!a.gone&&!a.holder&&a.tags.some(t=>wanted.includes(t))&&(!row.when||all(row.when,fact(you,a))))found.push({key:a.id,at:()=>a.gone?null:a.p,up:(a.def.markUp??a.r)+.4,named:!!a.def.mark})
+   for(const a of actors)if(!a.gone&&!a.holder&&a.tags.some(t=>wanted.includes(t))&&(!row.when||all(row.when,fact(you,a))))found.push({key:a.id,at:()=>a.gone?null:a.p,up:(a.def.markUp??a.r)+.4,named:a.def.mark||''})
    for(const o of narrator.wild)if(wanted.includes(o.name)&&all(row.when,o.traits))found.push({key:'w'+o.id,up:1.9,at(){const p=o.here()&&o.at();return p?[p[0],p[1],world.floor(p[0],p[1],1e4)]:null}})
    for(const name of wanted)if(places.has(name)&&!kinds[name])found.push({key:name,up:1,at:()=>places.get(name)})
    const near=found.map(t=>{const p=t.at(),old=before.find(q=>q.key===t.key&&q.row===row);return {...t,row,turn:old?.turn,d:Math.hypot(p[0]-from[0],p[1]-from[1])*(old?.75:1)}})
@@ -609,6 +630,6 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  // Things that are on their way count too, so a wave is never called twice.
  const kin=(kind,tag)=>kind===tag||!!kinds[kind]?.tags?.includes(tag)
  const count=tag=>actors.reduce((n,a)=>n+(!a.gone&&a.tags.includes(tag)),0)+later.reduce((n,q)=>n+(!q.plan?narrator.brings(q.name,k=>kin(k,tag)):kin(q.plan.o.spawn,tag)?q.plan.n:0),0)
- return {begin,field,frame,leave:()=>narrator.leave(),narrator,advance,step,act,ray,reach,shot,outside,leads,count,settle,make,you,get actors(){return actors},get clock(){return clock},
+ return {begin,field,frame,leave:()=>narrator.leave(),narrator,advance,step,act,ray,reach,shot,outside,leads,count,named,owns:k=>you.purse.count(k),settle,make,you,get actors(){return actors},get clock(){return clock},
   get stats(){return {actors:actors.length,peak,made,pairs,waiting:later.length,events:events.length,refused:{...refused}}}}
 }
