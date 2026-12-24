@@ -52,6 +52,18 @@ assert(wave.waves.length===8&&wave.waves.some(w=>w.r===900))
 for(let i=0;i<40000&&wave.active;i++)wave.step(actor,.05)
 assert(!wave.active,'every wave ends')
 
+{
+ // Smoke goes with the wind: aside for good up in the sky, and for some
+ // seconds near the ground, where new smoke takes its place.
+ wave.clear();const w=wave.add({x:0,y:0,r}),age=t=>{w.age=t;return wave.carried(1200,0,20)}
+ assert.deepEqual(age(1200/343-.1),[0,0],'not before the front')
+ const early=age(1200/343+1)[0],most=age(1200/343+2)[0],late=age(1200/343+40)[0]
+ assert(most>5&&early>5&&late<most*.05,'blown out and replaced: '+[early,most,late])
+ let far=0;for(let t=0;t<40;t+=.05){w.age=t;const [e,n]=wave.sweep(-1200,0,600,.05);assert(e<=0&&n===0);far-=e}
+ let same=0;for(let t=0;t<40;t+=.01){w.age=t;same-=wave.sweep(-1200,0,600,.01)[0]}
+ assert(far>20&&far<600&&Math.abs(far-same)<.05*far,'the same at any frame rate: '+far)
+ wave.clear();assert.deepEqual(wave.carried(500,0),[0,0])
+}
 // The shader keeps the same numbers as the script.
 const shader=read('public/alpine.js','utf8'),body=shader.slice(shader.indexOf('vec2 blastLean'),shader.indexOf('vec2 blastLean')+1400)
 for(const part of ['343.','min(110.,250./(k*sqrt(sqrt(k))))-2.','min(3.5,.35+.0011*w.w+.00012*d)'])assert(body.includes(part),'the shader kept '+part)
