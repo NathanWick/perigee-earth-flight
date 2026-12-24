@@ -23,9 +23,9 @@
 
 ## Build 292
 
-- The trailer is at the top of `/homepage` and nowhere in the game, so opening the game loads none of it. Until someone presses Watch the page has only its poster, `public/home/trailer.webp` (`preload="none"`).
-- Static files may be 25 MB at most and are served whole, while Safari needs byte ranges to play a film. So the film ships as parts, `public/home/trailer-*.part`, listed with their sizes in `worker/film-parts.js`. `/home/trailer.mp4` isn't a file: `worker/film.js` joins the parts and answers ranges.
-- To change the film, make an H.264 and AAC MP4 with `-movflags +faststart` and run `node source/split-film.mjs film.mp4`, replace the poster, and raise `?v=` on both in `source/homepage.html`. The film is cached for a year by that address. Run `node source/test-film.mjs`.
+- The trailers are at the top of `/homepage` and nowhere in the game, so opening the game loads none of them. Until someone presses Watch the page has only their posters, such as `public/home/events.webp` (`preload="none"`).
+- Static files may be 25 MB at most and are served whole, while Safari needs byte ranges to play a film. So each film ships as parts, `public/home/<name>-*.part`, listed with their sizes in `worker/film-parts.js`. `/home/<name>.mp4` isn't a file: `worker/film.js` joins the parts and answers ranges. The names are `events` (first on the page) and `trailer`.
+- To change the film, make an H.264 and AAC MP4 with `-movflags +faststart` and run `node source/split-film.mjs <name> film.mp4`, replace the poster, and raise `?v=` on both in `source/homepage.html`. The film is cached for a year by that address. Run `node source/test-film.mjs`.
 
 ## Build 283
 
@@ -167,6 +167,10 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 - Run `node source/test-ship-interior.mjs` and `node source/test-ship-cabin.mjs`.
 
 ## Weather and surroundings
+
+- Rain, snow, hail and the village's flurries share `shells` in `source/storms.h`: three round volumes about the eye, 11, 32 and 98 m in radius, each larger and thinner than the last. `falling` places the drops, `landing` the splashes beyond the nearest ones. Never go back to one wrapped box: its walls show as a square. A new kind of weather uses the same shells.
+- Slow computers (`params[144]==2`) and the plain renderer get 45% of the two outer shells (`plenty`). Drops carry code 64 and their own daylight, or they turn black against the night sky.
+- `far` in `weather-audio.js` is the rain farther out, on the outdoor bus, a different part of it in each ear.
 
 - `public/weather-audio.js` decides what a place does to the weather. `room` sends level lines out from the ear: how many reach the sky sets loudness and brightness of the whole outdoor bus. A roof alone never dulls it. `alpine.indoors` is still used by the picture, but only as a fallback for sound.
 - Underground the lines follow the cave floor, so a storm fades from the mouth inwards and is silent past a few bends.
