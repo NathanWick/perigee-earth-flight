@@ -22,17 +22,7 @@ API(standSites) Site* siteData(){return sites;}
 enum Layer {Dense,Canopy,Lattice,City};
 constexpr int squares[]={160,320,640};
 API(standSquare) int square(int layer){return squares[layer];}
-// A tree's own turn, kept through every change of detail and every cut.
-float turn(U id){return rand1(id+10)*TAU;}
 bool dead(U id,float x,float y){return regions::cover(x,y)==2||succession::snag(id,x,y);}
-// Shape numbers shared with public/trees.js. A trunk is one straight cone.
-struct Trunk {float lean,top,low,high;};
-Trunk trunk(int kind){
- if(!kind||kind==8||kind==15)return {0,1,.0223f,.0012f};
- if(kind==1)return {0,.52f,.031f,.021f};
- if(kind==2||kind==7||kind==9)return {.16f,.93f,.024f,.014f};
- return {.024f,kind==10?.76f:.68f,.030f,.012f};
-}
 V bark(int kind,float ht,U id,bool dead,bool burnt){
  constexpr U tones[]={0x6d4a35,0x5d8a55,0x8a6e4c,0x7a5a41,0x66503d,0x84684b,0x6e5b4b,0x8d7354,0x7d4f38,0x94795a,0xc9c7ad,0xe4e0d2,0x8b7560,0x64523c,0x8f8a7f,0x63503f};
  if(burnt)return rgb(0x2b2320)*(.85f+.3f*rand1(id+7));

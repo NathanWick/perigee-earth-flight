@@ -395,6 +395,11 @@ function dropTime(height){return Math.sqrt(2*Math.max(0,height)/thrownGravity(-1
 function footTempo(q){
  return q.riding||!q.body||!solid(q.body)?1:Math.max(.36,Math.min(1.2,Math.sqrt(localGravity(q.body)/localGravity(0))))
 }
+// A slow walk takes shorter steps: 0.7 m at a creep, 1.4 m at walking pace.
+// Boots, sound and prints all follow this one count.
+function footCadence(q){
+ return Math.min(14,q.v*2.23*(q.riding?1:2-smooth(.5,3.1,q.v)))*footTempo(q)
+}
 // Each stride floats where gravity is low. Highest midway between two boots.
 function footLope(q,speed=q.v,phase=q.stride||0){
  const slow=1-footTempo(q)
@@ -566,7 +571,7 @@ function run(q,dt,c){
     q.east=dx/dt;q.north=dy/dt;q.v=Math.hypot(q.east,q.north)
    }
   }
-  q.stride+=Math.min(14,q.v*2.23)*footTempo(q)*dt
+  q.stride+=footCadence(q)*dt
   if(terrain){
    if(sculpted&&forge.move(q,dx,dy)){
     if(q.falling){

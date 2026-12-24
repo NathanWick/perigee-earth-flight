@@ -737,41 +737,34 @@ void swingPose(const Swing& s,bool axe,V o,V front,V right,V up,float bob,V &g,V
 }
 extern float pilot[64];
 // A carried load settles just after each footfall, on the boots' own clock.
-// The contact ray below uses this too, so the edge still meets the mark.
 float carryBob(){return .008f*sin1(T*1.7f)+.016f*sat(params[129]*.28f)*sin1(2*pilot[5]-.7f);}
 // 0 at a walk, 1 at a full run.
 float sprint(){return sm(6.6f,11,params[129])*(1-pilot[47]);}
-// Sweep the full bit in world space. Perspective reach assist scales depth
-// about the eye, so the projected cutting edge follows the visible swing.
-API(axeRadius) float axeRadius(float tx,float ty,float height,float h){
- return mix(.02227f*height*girth(tx,ty,height),.013f,sat((h+.45f)/(height+.45f)));
-}
-API(axeContact) float axeContact(float x,float y,float z,float yaw,float pitch,float tx,float ty,float height){
- float dx=tx-x,dy=ty-y,d=root(dx*dx+dy*dy),floor=terrainZ(tx,ty);
- if(d>3.26f)return -1;
- V f={sin1(yaw)*cos1(pitch),cos1(yaw)*cos1(pitch),-sin1(pitch)};
- V r={cos1(yaw),-sin1(yaw),0},u=cross(r,f);
- float hit=.218f/.502f,bob=carryBob();
- for(int i=0;i<=36;i++){
-  V hand,axis,edge,cuff;
-  // Even steps along the arc, a little past the mark for a low trunk.
-  float t=hit-.105f+i*.005f;Swing s;
-  s.drive=sm(hit*.49f,hit,t);s.wind=1-s.drive;s.follow=s.drop=sm(hit,hit+.17f,t);
-  swingPose(s,true,{},f,r,u,bob,hand,axis,edge,cuff);
-  for(int j=-4;j<=4;j++){
-   V p=hand+axis*(.522f+j*.02375f)+edge*.17f;
-   float reach=mx(.02f,root(p.x*p.x+p.y*p.y));
-   float radius=.02227f*height*girth(tx,ty,height);
-   if(reach<.86f*mn(1.f,d))continue;
-   p=p*mn(3.35f,mx(.08f,(d-radius*.74f)/reach));
-   float h=z+p.z-floor;
-   if(h<.18f||h>(height<4?1.f:mn(3.6f,height-.3f)))continue;
-   radius=axeRadius(tx,ty,height,h)+.025f;
-   if(sq(dx-p.x)+sq(dy-p.y)>sq(radius))continue;
-   params[124]=angleOf(dy-p.y,dx-p.x);params[119]=radius-.025f;return h;
-  }
+// Where the crosshair meets a trunk: height, bark radius, bearing, then the
+// centre of the trunk there. `side` and `lift` move the ray to the camera of the
+// third person view. Aim is forgiving: a little beside the bark still counts,
+// and the ground just in front of the roots counts as the foot of the tree.
+constexpr float axeReach=3.6f,axeSlack=.2f,footSlack=.6f;
+float aim[5];
+API(trunkAim) float* trunkAim(float x,float y,float eye,float yaw,float pitch,float tx,float ty,float ht,int lo,int hi,float side,float lift){
+ aim[0]=-1;
+ const float dx=tx-x,dy=ty-y,sy=sin1(yaw),cy=cos1(yaw);
+ if(dx*dx+dy*dy>sq(axeReach)||ab(pitch)>1.49f)return aim;
+ const U id=U(lo)+(U(hi)<<16);
+ const float floor=terrainZ(tx,ty),slope=sin1(pitch)/cos1(pitch),top=ht<4?1.f:mn(3.6f,ht-.3f);
+ const int kind=treeKind(tx,ty,ht,id,floor);
+ Girdle b{};float h=1,ray=1;
+ for(int i=0;i<4;i++){
+  b=trunkAt(tx,ty,ht,id,kind,h);
+  const float front=(dx+b.x)*sy+(dy+b.y)*cy;
+  if(front<=0)return aim;
+  ray=eye+lift/cos1(pitch)-mx(0,front-b.r)*slope-floor;
+  h=mn(top,mx(.2f,ray));
  }
- return -1;
+ if(ab((dx+b.x)*cy-(dy+b.y)*sy-side)>b.r+axeSlack)return aim;
+ if(ray>top+.4f||(ray<0&&-ray>footSlack*slope))return aim;
+ aim[0]=h;aim[1]=b.r;aim[2]=angleOf(dy+b.y,dx+b.x);aim[3]=b.x;aim[4]=b.y;
+ return aim;
 }
 // Body flags, camera offset, third person, stride, speed, jump, tools,
 // then the flight blend and the two travel angles in radians.
