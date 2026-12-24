@@ -87,7 +87,7 @@ globalThis.account=(()=>{
  }
  async function openShared(solo){
   const entries={}
-  // Before build 335 the shared world kept a list of its own.
+  // Before build 336 the shared world kept a list of its own.
   const chosen=read(oldDeviceStore)
   for(const k of playerSettings.device){
    const v=solo.getItem(k)??chosen?.[k]
