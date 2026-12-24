@@ -6,7 +6,7 @@
 namespace townland {
 // Several pads can be open at once, each with its own size and place.
 enum Cover {Lawn,Paving,Earth,Sand,Rock,Ice,Covers};
-constexpr int side=348,capacity=160,most=12,pads=9;
+constexpr int side=348,capacity=160,most=12,pads=3;
 constexpr float mid=side*.5f;
 struct Patch {float u,v,w,d,level,margin;U color;B cover,round;};
 Patch patches[capacity];

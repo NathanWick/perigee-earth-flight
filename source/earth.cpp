@@ -365,8 +365,7 @@ float surveyTerrain(float x,float y){
  auto &v=beds[id][0];
  // A new world has had no edit yet, and some changes keep no record of
  // where they happened. Those answers hold until the revision moves on.
- // A public ground can be laid in a running world (wayside.h).
- U key=(bedCache::last==revision?bedCache::baseline:revision)*16+8*ponds::coarse+4*metro::ready+2*commons::ready+watershed::enabled^(U(commons::nSites)<<26);
+ U key=(bedCache::last==revision?bedCache::baseline:revision)*16+8*ponds::coarse+4*metro::ready+2*commons::ready+watershed::enabled;
  if(v.key!=key||v.x!=x||v.y!=y){
   auto &alt=beds[id][1];
   if(alt.key==key&&alt.x==x&&alt.y==y)return alt.z;
@@ -2456,7 +2455,6 @@ bool firAt(int i,int j,Fir &p){
 #include "portrait.h"
 #include "timber-town.h"
 #include "walk-stands.h"
-#include "wayside.h"
 void pine(float x,float y,float ht,U id,float ground=-1e8f){
  interaction::Record selected{1,x,y};
  if(grove::gone(x,y)){
