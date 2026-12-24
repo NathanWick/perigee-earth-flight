@@ -151,12 +151,13 @@ void palmistry(const Hand &h,const HandLook &o,int kind){
    const bool has=on(u,v,p);
    if(has&&had){
     V s=norm(cross(z,p-last))*k;const float g=w*(1-.8f*ab(2*q-1)),t=w*(1-.8f*ab(2*(q-1.f/steps)-1));
-    surface(last-s*t,p+s*g,p-s*g,col);surface(last-s*t,last+s*t,p+s*g,col);
+    surface(last-s*t,p-s*g,p+s*g,col);surface(last-s*t,p+s*g,last+s*t,col);
    }
    last=p;had=has;
   }
  };
- const V ink=rock?mix(o.coat.dark,flat,.5f):o.trim;const float w=rock?1.5f:1.1f;
+ // Snow lies in the open hand of a stone Titan, so its lines are only a shade darker than that.
+ const V ink=o.make==CLIFF?mix(o.coat.main,o.coat.cap,.5f):rock?mix(o.coat.dark,flat,.5f):o.trim;const float w=o.make==CLIFF?.9f:rock?1.5f:1.1f;
  line(58,66,26,-2,52,-76,w,ink,26);line(34,80,20,8,-12,-74,w,ink,26);line(40,80,-6,12,-76,18,w,ink,26);
  // Two folds under each joint of every finger, and the thumb's.
  for(int j=0;j<5;j++){
@@ -171,7 +172,7 @@ void palmistry(const Hand &h,const HandLook &o,int kind){
  if(rock)for(int i=0;i<120;i++){
   const float a=-70+300*rand1(i*5+1),b=-90+180*rand1(i*5+2),turnBy=rand1(i*5+3)*1.4f-.7f+(i%3?0:1.5f),len=5+11*rand1(i*5+4),bend=len*(rand1(i*5+5)-.5f);
   const float c=cos1(turnBy),s=sin1(turnBy);
-  line(a-s*len,b-c*len,a+c*bend,b-s*bend,a+s*len,b+c*len,.16f+.3f*rand1(i*7+9),mix(o.coat.dark,flat,.3f),7);
+  line(a-s*len,b-c*len,a+c*bend,b-s*bend,a+s*len,b+c*len,.16f+.3f*rand1(i*7+9),o.make==CLIFF?ink:mix(o.coat.dark,flat,.3f),7);
  }else for(int i=-4;i<=5;i++)for(int j=-5;j<=5;j++){
   V p;if(on(i*15.5f,j*15.5f,p))oval(p,{.42f,.42f,.2f},o.trim*.8f,5);
  }
