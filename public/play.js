@@ -155,6 +155,23 @@ const playMenu=(()=>{
    auto.onclick=()=>{graphics.toggle();display()}
    display()
   }
+  const look=$('enhancedLook')
+  if(look&&globalThis.enhanced){
+   const display=()=>{
+    look.setAttribute('aria-pressed',String(enhanced.chosen!=='off'))
+    look.textContent='Enhanced look · '+(enhanced.chosen!=='off'?'On':'Off')
+    look.disabled=$('lookCompare').disabled=!rainTrial.card
+    look.title=rainTrial.card?'':'Needs the 3D graphics of this computer'
+   }
+   look.onclick=()=>enhanced.set(enhanced.chosen==='off'?'on':'off')
+   $('lookCompare').onclick=()=>{openPanel('');rainTrial.start('look')}
+   enhanced.listen(display);display()
+  }
+  if(globalThis.upscale&&$('upscaleMode')){
+   $('upscaleMode').onclick=()=>upscale.set(upscale.modes.findIndex(v=>v.id===upscale.mode)+1)
+   $('upscaleCompare').onclick=()=>{openPanel('');rainTrial.start('upscale')}
+   upscale.label()
+  }
   distanceSetting('renderDistance','distanceRead','range',200,
    pct=>pct+'% · '+(pct*.0224).toFixed(1)+' km trees')
   distanceSetting('detailDistance','detailRead','detailRange',100,pct=>pct+'%')

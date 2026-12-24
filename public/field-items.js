@@ -2,11 +2,11 @@
 // position. A preparation commits once, only while its inputs still exist.
 globalThis.fieldItems=(()=>{
  const key='perigee.loose.v1',items=[],solids=[]
- const names=['','Stick','Stone','Field meal','Feathers','Hide','Horns','Head','Trophy staff','Egg dish','Egg','Stone hatchet','Feather fan','Horn fork','Hide mallet']
+ const sorts=kinds.loose,names=['',...sorts.slice(1).map(k=>k.name)]
  // [head, stick] is one recipe in the same system as other lashings.
  const lashings=[[7,8],[2,11],[4,12],[6,13],[5,14]]
  const bird=o=>family(o.type)==='Birds'
- const horns=o=>/deer|elk|moose|bison|buffalo|goat|ibex|sheep|antelope|gazelle|kudu|oryx|rhino|yak|caribou/i.test(species[o.type])&&!o.dehorned&&(globalThis.wildTraits?.of(o)?.horn??1)>0
+ const horns=o=>['antler','rack','ram','ibex','cow','goat'].includes(lifeProfiles[o.type]?.sexes.horn)&&!o.dehorned&&(globalThis.wildTraits?.of(o)?.horn??1)>0
  const name=o=>o.patient?(o.patient.kind?characters.name(o.patient.id,o.patient.kind):species[o.type])+' · Injured':!o.kind?species[o.type]:[7,8,10].includes(o.kind)?species[o.type]+' '+names[o.kind].toLowerCase():rock(o)?'Rock':names[o.kind]
  const TAU=2*Math.PI
  // Measured bounds of the resting rig at scale 1, in metres. The centre is
@@ -15,13 +15,13 @@ globalThis.fieldItems=(()=>{
   const [x0,x1,y0,y1,h,belly]=(globalThis.restShapes?.[o.type]||[-90,90,-65,45,80,0]).map((v,i)=>i<5?v/100:v)
   return {w:(x1-x0)/2,h:(y1-y0)/2,cx:(x0+x1)/2,cy:(y0+y1)/2,tall:h,belly}
  }
- const height=o=>[o.anchor?.5*shape(o).tall*o.scale:.34*o.scale,.04,.09,.1,.05,.1,.08,.15,.79,.1,.1,.08,.06,.08,.09][o.kind]*(rock(o)?o.scale:1)
+ const height=o=>o.kind?sorts[o.kind].high*(rock(o)?o.scale:1):o.anchor?.5*shape(o).tall*o.scale:.34*o.scale
  const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)
  // A stone fits a palm. A rock keeps the size it had on the hillside and
  // takes both arms. Its scale is relative to the small stone.
  const rock=o=>o.kind===2&&o.scale>1
  const {rockScale}=things
- let loaded=false,held,spot,focus,site,task,fallen,title='',label='',rows,looks,progress
+ let loaded=false,aim=null,held,spot,focus,site,task,fallen,title='',label='',rows,looks,progress
  // Stay in the live first-person view. This strip owns the primary action
  // while open, including the laser trigger and the controller's use button.
  const bar=globalThis.document?.getElementById?.('tableActions')
@@ -440,7 +440,7 @@ globalThis.fieldItems=(()=>{
    return Math.abs(u)<.6*b.w&&Math.abs(v)<.6*b.h // Buried in the body.
   })
  }
- let ghost
+ let ghost,pull=things.drag()
  function support(o,m){
   if(o.anchor){
    const p=fieldcraft.counterAnchor(o.anchor)
@@ -497,41 +497,33 @@ globalThis.fieldItems=(()=>{
  }
  function target(m,x,y,eye,dir){
   let best=Infinity,found
+  aim=null
   const board=items.length?fieldcraft.counterRay(x,y,eye,dir):null
   const top=board?Math.hypot(board.x-x,board.y-y,board.z-eye):Infinity
-  // Large animals on the ground are aimed at by their outline.
-  function outline(o){
-   const b=frameOf(o)
-   if(Math.max(b.w,b.h)<.6)return
-   const [u,v]=local(b,x,y),[p,q]=local({...b,x:0,y:0},dir[0],dir[1])
-   let near=0,far=3.65
-   for(const [at,d,lo,hi] of [[u,p,-b.w,b.w],[v,q,-b.h,b.h],[eye-o.z,dir[2],0,shape(o).tall*o.scale]]){
-    if(Math.abs(d)<1e-6){if(at<lo||at>hi)return;continue}
-    const s=(lo-at)/d,e=(hi-at)/d
-    near=Math.max(near,Math.min(s,e));far=Math.min(far,Math.max(s,e))
-   }
-   return near<=far?near:undefined
-  }
-  function test(o,body){
+  const list=[]
+  function add(o,body){
    if(o.cargo)return
    if(body&&((o.kind||o.ref&&!o.ref.visitor)&&!o.patient||o.age<.25||o.patient&&Math.hypot(o.vx,o.vy,o.vz)>2))return
-   const hit=!o.anchor&&animal(o)?outline(o):undefined
-   if(hit!==undefined){
-    if(hit>top||hit*.047>=best)return
-    for(let r=.18;r<hit-.3;r+=.16)if(m.torchSolid(x+r*dir[0],y+r*dir[1],eye+r*dir[2]))return
-    best=hit*.047;found=o;return
+   const d=Math.hypot(o.x-x,o.y-y,o.z-eye),row={o,key:o,limit:3.65}
+   if(!o.anchor&&animal(o)){
+    // Large animals on the ground are aimed at by their outline.
+    const b=frameOf(o)
+    if(Math.max(b.w,b.h)>=.6){
+     if(d>4+Math.max(b.w,b.h))return
+     const sin=Math.cos(b.a),cos=Math.sin(b.a),high=o.z+shape(o).tall*o.scale
+     list.push({...row,limit:Math.min(3.65,top),foot:o.z,hull:{x:b.x,y:b.y,sin,cos,length:b.w,width:b.h,reach:Math.hypot(b.w,b.h),
+      local:(u,v)=>[(u-b.x)*sin+(v-b.y)*cos,(u-b.x)*cos-(v-b.y)*sin],bottom:()=>o.z,top:()=>high}})
+     return
+    }
    }
-   const a=o.x-x,b=o.y-y,h=o.z-eye+(body ? .34*o.scale : height(o))
-   const d=a*dir[0]+b*dir[1]+h*dir[2]
-   if(d<.08||d>3.65)return
-   const error=Math.hypot(a-dir[0]*d,b-dir[1]*d,h-dir[2]*d)
-   const radius=!o.kind?Math.max(.36,Math.min(1.15,.56*o.scale)):o.kind===8?.54:rock(o)?.15*o.scale:.24
-   if(error>radius+.05*d||error+d*.047>=best)return
-   for(let r=.18;r<d-radius;r+=.16)if(m.torchSolid(x+r*dir[0],y+r*dir[1],eye+r*dir[2]))return
-   best=error+d*.047;found=o
+   if(d>5)return
+   const r=!o.kind?Math.max(.36,Math.min(1.15,.56*o.scale)):o.kind===8?.54:rock(o)?.15*o.scale:.18
+   list.push({...row,ball:[o.x,o.y,o.z+(body?.34*o.scale:height(o)),r],foot:o.anchor?null:o.z})
   }
-  for(const o of items)test(o,false)
-  for(const o of fallen)test(o,true)
+  for(const o of items)add(o,false)
+  for(const o of fallen)add(o,true)
+  const hit=list.length?aiming.pick('item',aiming.line(s.feet??m.elevation(x,y),m),list):null
+  if(hit){found=hit.o;aim=hit.aim}
   // The board under the cursor is a useful target too. Prefer an exact
   // item hit, otherwise take the nearest item on this same assembly.
   if(!found&&items.some(o=>o.anchor)){
@@ -598,11 +590,14 @@ globalThis.fieldItems=(()=>{
     label=spot?.floor?'Set beside table':spot?.anchor&&!spot.fit?crowded({...held,anchor:spot.anchor}):spot?.anchor?held.patient?'Set on table · Treat':'Set on table':spot?'Set down':'Aim at a clear spot'
    }else{
     focus=target(m,x,y,eye,dir)
+    // A stone or bush still in the ground may be meant more than a loose thing.
+    const near=fieldcraft.siteHint,planted=near&&!near.ore&&(near.rock||near.size<.74)&&!fieldcraft.canMove
+    if(focus&&planted&&near.aim?.cost<aim?.cost)focus=null
     if(focus){
      title=name(focus)
      label=focus.patient?bench(focus)?'Treat · Apply wrap':'Rescue · Pick up':bench(focus)?'Table actions':[3,9].includes(focus.kind)?'Use meal':'Pick up'
-    }else if(fieldcraft.siteHint&&!fieldcraft.siteHint.ore&&(fieldcraft.siteHint.rock||fieldcraft.siteHint.size<.74)&&!fieldcraft.canMove){
-     site=fieldcraft.siteHint
+    }else if(planted){
+     site=near
      const large=site.rock&&rockScale(site.size)>1
      title=large?'Rock':site.rock?'Stone':'Bush';label=large?'Lift rock':site.rock?'Lift stone':'Gather stick'
     }
@@ -653,29 +648,52 @@ globalThis.fieldItems=(()=>{
  }
  // Carry an animal at its real size, below the line of sight. One that is
  // too big for that is dragged alongside. Near a table or clear ground it
- // eases into the exact pose it will be set down in.
+ // eases into the exact pose it will be set down in. Its weight decides how
+ // fast it comes up and how late it follows a turn.
  function carry(o,x,y,eye,dir){
   let to
+  const kg=dimensions(o).weight,yaw=s.yaw+pull(s.yaw,s.time,kg)
   const [w,h]=footprint(o),large=animal(o)&&Math.max(w,h)>.95
   const low=spot&&!spot.anchor&&(large||!(spot.z<eye-1.3&&dir[2]>-.4&&Math.hypot(spot.x-x,spot.y-y)>1.3))
   if(spot?.fit)to={...spot.fit,a:spot.fit.face,k:o.scale,c:1,b:1}
   else if(spot?.floor)to={...spot.floor,k:o.scale,c:0,b:1}
   else if(low)to={...spot,a:spot.a??-s.yaw,k:o.scale,c:0,b:0}
   else if(large){
-   const c=Math.sin(s.yaw),d=Math.cos(s.yaw),r=h+.8,m=alpine.hydro()
-   const p=rooted(o,x+.3*c+r*d,y+.3*d-r*c,Math.PI/2-s.yaw)
+   const c=Math.sin(yaw),d=Math.cos(yaw),r=h+.8,m=alpine.hydro()
+   const p=rooted(o,x+.3*c+r*d,y+.3*d-r*c,Math.PI/2-yaw)
    to={...p,z:ground(m,p.x,p.y,(s.feet??0)+.6),k:o.scale,c:0,b:0}
-  }else if(rock(o)){
+  }else{
    // Hugged below the line of sight, and never lower than the ground.
-   const r=.35+Math.max(w,h),top=.17*o.scale
-   to={x:x+Math.sin(s.yaw)*r,y:y+Math.cos(s.yaw)*r,z:Math.max(eye-.6-top,eye-1.6),a:-s.yaw,k:o.scale,c:1,b:1}
-  }else to={x:x+dir[0]*1.22,y:y+dir[1]*1.22,z:eye+dir[2]*1.22-shape(o).tall*o.scale-.2,a:-s.yaw,k:o.scale,c:1,b:1}
+   const r=.3+(rock(o)?Math.max(w,h):h),top=(rock(o)?.17:shape(o).tall)*o.scale
+   to={x:x+Math.sin(yaw)*r,y:y+Math.cos(yaw)*r,z:Math.max(eye-.6-top,eye-1.6),a:-yaw,k:o.scale,c:1,b:1}
+  }
   // Ease relative to the player, so walking does not leave it behind.
-  if(ghost?.o!==o)ghost={o,time:s.time,p:{...(ghost?.from||to)}}
+  if(ghost?.o!==o)ghost={o,time:s.time,start:s.time,p:{...(ghost?.from||to)}}
   else Object.assign(ghost.p,{x:ghost.p.x+x-ghost.x,y:ghost.p.y+y-ghost.y,z:ghost.p.z+eye-ghost.eye})
-  ghost.p=blend(ghost.p,to,1-Math.exp(-15*Math.max(0,s.time-ghost.time)))
+  const heave=things.heave(kg),pace=Math.min(15,1.5*heave)*(.15+.85*ease((s.time-ghost.start)*heave/3))
+  ghost.p=blend(ghost.p,to,1-Math.exp(-pace*Math.max(0,s.time-ghost.time)))
   Object.assign(ghost,{x,y,eye,time:s.time})
   return ghost.p
+ }
+ // Where both hands lie on what is carried in the arms, for camp.h: on
+ // either side of it, where the player sees them. They reach for it on the way up and are the
+ // last to let go. While it is only held over a spot out of reach, they rest.
+ let laid
+ function grip(){
+  if(!alpine.hydro()?.productCount)return
+  const o=held||laid?.o,loose=held?0:laid?ease((s.time-laid.time)/.24):1
+  if(!o||loose>=1||o.kind&&!rock(o)||o.patient||!s.walk){laid=null;return}
+  const p=held?ghost?.o===o&&ghost.p:displayed(o)
+  if(!p)return
+  const [x,y]=alpine.local(s),[w,h]=footprint(o),dx=p.x-x,dy=p.y-y,d=Math.hypot(dx,dy)||1
+  const large=animal(o)&&Math.max(w,h)>.95
+  // An animal that is dragged gives one hand something to hold.
+  // A big one is held by its near edge, as far round as the arms go.
+  const near=large?.8*h:Math.min(.9*h,Math.max(.28*h,d-.6)),half=large?0:Math.min(.46,w*Math.sqrt(1-(near/h)**2))
+  const at=[p.x-dx/d*near,p.y-dy/d*near,p.z+.85*o.scale*(rock(o)?.17:shape(o).tall)],eye=(s.feet??0)+1.72+(s.jump||0)-(s.crouch||0)
+  const age=held?s.time-ghost.start:9,close=ease((1.25-Math.hypot(at[0]-x,at[1]-y,at[2]-eye+.4))/.3)
+  const hold=(1-loose)*ease(age/.16)*Math.max(close,ease((.6-age)/.3))
+  return hold>0?[...at,large?1:2,2*half,0,hold]:undefined
  }
  // The workpiece gives under each stroke of the hands in camp.h.
  function react(t){
@@ -728,19 +746,18 @@ globalThis.fieldItems=(()=>{
  function lift(o){
   close();hover=null
   ghost={from:displayed(o)}
-  glides.delete(o);held=o;focus=site=null;label=''
+  glides.delete(o);held=o;pull=things.drag();focus=site=null;label=''
   notify(name(o)+' · Aim at a table or the ground · '+(typeof pad!=='undefined'&&pad.using?pad.legend('B'):'Backspace')+' lets go')
  }
  function dimensions(o){
   const [a,b]=footprint(o)
   // Large objects keep their real extents in the basket. Weight sets
   // the impulse needed to launch a stone, a feather or a full carcass.
-  const weight=[o.kind?0:things.mass(o.patient?.kind?'person':'animal',o),.32,o.kind===2?things.mass('rock',o):0,.42,.03,.85,.9,2,2.3,.28,.09,1.8,.4,.8,1.2][o.kind]
+  const weight=!o.kind?things.mass(o.patient?.kind?'person':'animal',o):o.kind===2?things.mass('rock',o):sorts[o.kind].kg
   return {width:2*a,depth:2*b,height:height(o),weight}
  }
  // Its card, for whoever asks (things.js).
- const made=['flesh','wood','stone','food','cloth','cloth','stone','flesh','wood','food','food','stone','cloth','stone','wood']
- const facts=o=>o.kind?{name:name(o),kg:dimensions(o).weight,material:made[o.kind],id:o.id||null}:null
+ const facts=o=>o.kind?{name:name(o),kg:dimensions(o).weight,material:sorts[o.kind].material,id:o.id||null}:null
  function releaseCargo(record){
   if(!held||held.patient||!items.includes(held))return false
   glides.delete(held)
@@ -790,6 +807,9 @@ globalThis.fieldItems=(()=>{
    }else{delete held.anchor;place(held,spot);held.yaw=spot.a??-s.yaw}
    const where=held.anchor?'On table · Aim at it for actions':spot.anchor?'Beside table · Aim at it for actions':'Set down'
    glide(held,held.kind&&!rock(held)||ghost?.o!==held?handPose():ghost.p,held.kind&&!rock(held)?.26:.2,.05,true)
+   laid={o:held,time:s.time}
+   // A small thing goes down with the hand still on it.
+   if(held.kind&&!rock(held))fieldcraft.reachTo?.(()=>{const p=displayed(laid?.o||o);return [p.x,p.y,p.z+.05]})
    held=ghost=null;label='';save()
    notify(where)
    return true
@@ -927,7 +947,7 @@ globalThis.fieldItems=(()=>{
   if(items.length<before)save()
  }
  const groundBodies=()=>room?[]:items.filter(o=>!o.kind&&o.id&&!o.patient&&!o.anchor&&!o.cargo&&o!==held)
- return {solids,split,get rockAimed(){return rockAimed()},dimensions,wither,facts,get aimed(){return held?null:focus},releaseCargo,liftCargo,letGo,groundBodies,holds:id=>items.some(o=>!o.kind&&o.id===id&&!o.patient?.kind),
+ return {get grip(){return grip()},get heldWeight(){return held?dimensions(held).weight:0},solids,split,get rockAimed(){return rockAimed()},get aimCost(){return aim?.cost??Infinity},dimensions,wither,facts,get aimed(){return held?null:focus},releaseCargo,liftCargo,letGo,groundBodies,holds:id=>items.some(o=>!o.kind&&o.id===id&&!o.patient?.kind),
   nudgeBody:o=>nudges.set(o,s.time),patients:()=>items.filter(o=>o.patient),save,populate,camera,use,grab,take,get canTake(){return !!bench(focus)},primary,controls,people,choose,get options(){return picker?.options},get busy(){return !!(picker||task)},
   lean(delta){
    if(!(progress?.[0]>0))return

@@ -64,6 +64,56 @@ const footprints=(()=>{
     float crumbs=.0085*rough*smoothstep(.2,.5,grain.y+.45*grain.x)*smoothstep(0.,.02,d)*(1.-smoothstep(.03,.07+.25*max(0.,q.y),d));
     return floorAt+bars+drag+heap+crumbs;
    }
+   float blob(vec2 p,vec2 r){return (length(p/r)-1.)*min(r.x,r.y);}
+   float stick(vec2 p,vec2 a,vec2 b,float r){
+    vec2 u=p-a,v=b-a;return length(u-v*clamp(dot(u,v)/dot(v,v),0.,1.))-r;
+   }
+   // Outline of an animal's foot, one long and toes forward. The numbers
+   // are the order of the names in tracks.js.
+   float paw(vec2 p,int kind){
+    vec2 m=vec2(abs(p.x),p.y);
+    if(kind==0||kind==10){ // two toes: pointed in deer, broad in camels
+     float wide=kind==0?.17*(1.-.55*smoothstep(-.1,.55,p.y)):.25;
+     return blob(m-vec2(kind==0?.2-.06*p.y:.23,0.),vec2(wide,.5));
+    }
+    if(kind==1)return max(blob(p,vec2(.44,.5)),.17-length(vec2(p.x,(p.y+.52)*.55)));
+    if(kind==5)return length(p)-.48;
+    if(kind==2||kind==3){ // dogs show claws, cats keep them in
+     float d=blob(p-vec2(0.,-.21),kind==2?vec2(.21,.16):vec2(.27,.18));
+     d=min(d,min(blob(m-vec2(.11,.25),vec2(.085,.14)),blob(m-vec2(.29,.05),vec2(.085,.13))));
+     return kind==2?min(d,min(length(m-vec2(.11,.47))-.022,length(m-vec2(.33,.25))-.02)):d;
+    }
+    if(kind==4){
+     float d=min(blob(p-vec2(0.,-.02),vec2(.38,.17)),blob(p-vec2(.02,-.3),vec2(.24,.17)));
+     d=min(d,min(length(p-vec2(0.,.26))-.075,min(length(m-vec2(.17,.23))-.072,length(m-vec2(.33,.15))-.066)));
+     return min(d,min(length(p-vec2(0.,.45))-.025,length(m-vec2(.19,.41))-.025));
+    }
+    if(kind==6||kind==7){ // three toes forward; webbed ones are joined
+     float d=min(stick(p,vec2(0.,-.1),vec2(0.,.48),.04),stick(m,vec2(0.,-.1),vec2(.33,.33),.04));
+     if(kind==6)return min(d,stick(p,vec2(0.,-.1),vec2(.02,-.45),.032));
+     return min(d,max(dot(m-vec2(0.,-.14),vec2(.79,-.61)),p.y-.3-.1*cos(p.x*19.)));
+    }
+    if(kind==8){
+     float d=blob(p-vec2(0.,-.18),vec2(.2,.2));
+     d=min(d,min(stick(p,vec2(0.,-.1),vec2(0.,.46),.05),stick(m,vec2(.05,-.1),vec2(.21,.38),.048)));
+     return min(d,stick(m,vec2(.1,-.2),vec2(.39,.06),.045));
+    }
+    // A hare lands its long hind feet ahead of its front ones.
+    return min(blob(m-vec2(.17,.2),vec2(.08,.28)),min(blob(p-vec2(.03,-.2),vec2(.06,.09)),blob(p-vec2(-.03,-.42),vec2(.06,.09))));
+   }
+   float trodden(vec2 q,vec3 grain,vec4 odds,float loose,float blur,vec4 make){
+    int kind=int(mod(make.x,16.));
+    float size=make.y,small=clamp(.12+size/.2,0.,1.),rough=.35+.65*loose;
+    // Small, quick animals put a left and a right foot in one mark.
+    if(make.x>=32.){float k=q.y>0.?1.:-1.;q-=vec2(k*(.16*make.z+.06*size),k*make.z*.5);}
+    vec2 bent=q+grain.xy*.014*rough*small;
+    float d=paw(bent/size,kind)*size+(.02*grain.x+.008*grain.y)*rough*small;
+    float soft=(.004+.011*loose)*small+blur;
+    float bed=smoothstep(soft*.8,-soft,d);
+    float roll=clamp(1.+(odds.x-.5)*1.6*q.y/size+(odds.y-.5)*1.2*q.x/size,.55,1.35);
+    float bank=smoothstep(-.004,.01*small,d)*(1.-smoothstep(.012*small,(.04+.03*loose)*small+blur,d));
+    return small*(-.05*bed*roll+bed*rough*.011*grain.x+.008*bank*clamp(.75+2.*grain.x+(odds.z-.5),0.,2.));
+   }
    vec3 bootPrints(vec3 col,vec2 ground,vec3 ray,float dist){
     float blur=dist*bootMarks.y/sqrt(max(.03,abs(ray.z)/max(.01,dist)));
     float shown=(1.-smoothstep(bootMarks.w*.7,bootMarks.w,dist))*min(1.,.16/(.06+blur));
@@ -73,18 +123,22 @@ const footprints=(()=>{
     vec4 h=vec4(0.);
     vec3 g0=vec3(0.),g1=g0,g2=g0,g3=g0;
     bool found=false;
-    for(int i=0;i<8;i++){
+    // Boots first, then animals: bootMarks.x says which there are.
+    int last=bootMarks.x>1.5?12:8;
+    for(int i=mod(bootMarks.x,2.)>.5?0:8;i<last;i++){
      vec2 id=base+vec2(i&1,(i>>1)&1);
      ivec2 texel=ivec2(mod(id,${n}.));
-     vec4 mark=texelFetch(boots,texel+ivec2(0,i<4?0:${n}),0);
+     vec4 mark=texelFetch(boots,texel+ivec2(0,(i>>2)*${n}),0);
      if(mark.a==0.)continue;
      vec2 d=(at-id-mark.xy)*${cell.toFixed(1)};
      if(dot(d,d)>.06)continue;
      float turn=mark.z*6.2831853*255./256.,c=cos(turn),s=sin(turn),side=i<4?-1.:1.;
+     bool beast=i>7;vec4 make=vec4(0.);
+     if(beast){make=floor(texelFetch(boots,texel+ivec2(0,${3*n}),0)*255.+.5)*vec4(1.,.0025,.0025,1.);side=make.x>=16.&&make.x<32.||make.x>=48.?1.:-1.;}
      float code=floor(mark.a*255.+.5),loose=mod(code,8.)/7.,deep=floor(code/8.)/31.;
      mat2 frame=mat2(c*side,s,-s*side,c);
      float aside=abs(dot(d,vec2(c,-s)));
-     if(aside>.15)continue;
+     if(!beast&&aside>.15)continue;
      bool first=!found;
      if(first){
       found=true;
@@ -93,10 +147,14 @@ const footprints=(()=>{
      }
      vec2 seed=floor(mark.xy*255.+.5)+vec2(mark.z*91.,side*17.);
      vec4 odds=vec4(bootHash(seed),bootHash(seed+37.),bootHash(seed+71.),bootHash(seed+113.));
-     vec4 one=vec4(pressed(frame*d,g0,odds,loose,blur),pressed(frame*(d+vec2(e,0.)),g1,odds,loose,blur),
-      pressed(frame*(d+vec2(0.,e)),g2,odds,loose,blur),pressed(frame*(d+sunward*reachSun),g3,odds,loose,blur))*deep;
+     vec4 one;
+     vec2 q0=frame*d,q1=frame*(d+vec2(e,0.)),q2=frame*(d+vec2(0.,e)),q3=frame*(d+sunward*reachSun);
+     if(beast)one=vec4(trodden(q0,g0,odds,loose,blur,make),trodden(q1,g1,odds,loose,blur,make),
+      trodden(q2,g2,odds,loose,blur,make),trodden(q3,g3,odds,loose,blur,make))*deep;
+     else one=vec4(pressed(q0,g0,odds,loose,blur),pressed(q1,g1,odds,loose,blur),
+      pressed(q2,g2,odds,loose,blur),pressed(q3,g3,odds,loose,blur))*deep;
      // A later boot flattens the bank of an earlier one, never adds to it.
-     one*=(1.-smoothstep(.2,.243,length(d)))*(1.-smoothstep(.115,.15,aside));
+     one*=(1.-smoothstep(.2,.243,length(d)))*(beast?1.:1.-smoothstep(.115,.15,aside));
      h=first?one:mix(max(h,one),min(h,one),smoothstep(vec4(-.001),vec4(-.01),min(h,one)));
     }
     if(!found||h==vec4(0.))return col;
@@ -118,7 +176,9 @@ const footprints=(()=>{
  // Every step falls a little out of line. A fixed series, so a walk repeats.
  let steps=0
  const stray=k=>{const v=Math.sin(++steps*12.9898+k*78.233)*43758.5453;return 2*(v-Math.floor(v))-1}
- const data=new Uint8Array(n*n*8),owner=new Array(n*n*2).fill(null)
+ // Below the two halves for boots lie the animals' prints, one texel for
+ // the place and one for the foot. tracks.js fills those.
+ const data=new Uint8Array(n*n*16),owner=new Array(n*n*2).fill(null)
  let marks=[],dirty=new Set(),place=null,centre=null,clock=0,cursor=0,last=null,crew=new Map()
  const near=(p,x,y)=>Math.max(Math.abs(p.x-x),Math.abs(p.y-y))<span/2-1
  function encode(p){
@@ -235,18 +295,23 @@ const footprints=(()=>{
  function attach(gl,loc,unit){
   const texture=gl.createTexture(),at=loc('bootMarks')
   gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,texture)
-  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,n,2*n,0,gl.RGBA,gl.UNSIGNED_BYTE,data)
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,n,4*n,0,gl.RGBA,gl.UNSIGNED_BYTE,data)
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST)
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST)
   gl.uniform1i(loc('boots'),unit)
   dirty.clear()
   // Every shown print is drawn from the same uniforms, so none costs more.
   return (p,pixels,sun)=>{
-   const show=marks.length&&p.walk&&!p.mirror&&!p.tune&&p.h<60&&(p.body||0)===(globalThis.groundId||0)
-   gl.uniform4f(at,show?1:0,p.fov/pixels,Math.max(0,Math.min(1,(sun+.03)/.13)),reach)
+   const wild=globalThis.tracks,show=(marks.length?1:0)+(wild?.visible?2:0)
+   const open=p.walk&&!p.mirror&&!p.tune&&p.h<60&&(p.body||0)===(globalThis.groundId||0)
+   gl.uniform4f(at,open?show:0,p.fov/pixels,Math.max(0,Math.min(1,(sun+.03)/.13)),reach)
+   if(wild?.fresh()){
+    gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,texture)
+    gl.texSubImage2D(gl.TEXTURE_2D,0,0,2*n,n,2*n,gl.RGBA,gl.UNSIGNED_BYTE,data.subarray(n*n*8))
+   }
    if(!dirty.size)return
    gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,texture)
-   if(dirty.size>48)gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,n,2*n,gl.RGBA,gl.UNSIGNED_BYTE,data)
+   if(dirty.size>48)gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,n,2*n,gl.RGBA,gl.UNSIGNED_BYTE,data.subarray(0,n*n*8))
    else for(const k of dirty)gl.texSubImage2D(gl.TEXTURE_2D,0,k%n,Math.floor(k/n),1,1,gl.RGBA,gl.UNSIGNED_BYTE,data.subarray(k*4,k*4+4))
    dirty.clear()
   }

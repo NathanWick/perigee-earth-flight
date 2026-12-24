@@ -77,6 +77,45 @@ void piece(V origin,const float *q){
   g.pipe(g.at(0,0,-.3f*k),g.at(0,0,3.8f*k),.05f*k,metal,7);
   g.box(0,.62f*k,3.3f*k,.02f*k,.56f*k,.36f*k,paint);
   g.box(0,0,3.85f*k,.09f*k,.09f*k,.09f*k,{rgb(U(q[11])),0,0,true});
+ }else if(kind>=13&&kind<=15){
+  // Three small aliens of our own. The style is the moment of their gait.
+  const float t=TAU*style/64,s=size;
+  const Finish skin={rgb(U(q[11])),.45f},deep={rgb(U(q[11]))*.45f,.3f},eye={rgb(0xfff3c4),0,0,true},pupil={rgb(0x10202c),.8f};
+  const coach::Frame up={g.k.o,u,f,r}; // its length runs upwards
+  auto look=[&](float x,float y,float z,float n){
+   coach::orb(g.k,g.at(x,y,z),{n,n,n},eye,9);coach::orb(g.k,g.at(x+n*.62f,y,z),{n*.55f,n*.55f,n*.55f},pupil,7);
+  };
+  if(kind==13){
+   // A bell that swims through the air on six ribbons.
+   const float squeeze=1+.07f*sin1(t*2);
+   coach::orb(up,g.at(0,0,-.05f),{.82f/squeeze,.8f*squeeze,.8f*squeeze},skin,14,0,1);
+   coach::hoop(g.at(0,0,-.05f),f*(1/s),r*(1/s),.8f*squeeze*s,.09f*s,deep,16,5);
+   for(int i=0;i<6;i++){
+    const float a=TAU*(i+.5f)/6,x=.52f*cos1(a),y=.52f*sin1(a),w=.2f*sin1(t*2+i*1.9f);
+    const V knee=g.at(x*1.1f+w*.5f,y*1.1f,-.48f);
+    coach::tube(g.at(x,y,-.06f),knee,.085f*s,.07f*s,deep,6);coach::tube(knee,g.at(x*.8f-w,y*.8f+w*.5f,-.95f),.07f*s,.02f*s,skin,6);
+   }
+   look(.62f,-.27f,.24f,.19f);look(.62f,.27f,.24f,.19f);
+  }else if(kind==14){
+   // A flat walker with six quick legs and eyes on stalks.
+   coach::orb(g.k,g.at(0,0,.08f),{.62f,.86f,.42f},skin,14);
+   coach::orb(g.k,g.at(-.06f,0,.24f),{.5f,.62f,.36f},deep,11);
+   for(int e=-1;e<=1;e+=2){
+    for(int i=0;i<3;i++){
+     const float w=sin1(t*3+(i+(e>0))*PI),x=.38f-.38f*i,lift=mx(0,w)*.24f;
+     const V hip=g.at(x*.8f,.62f*e,.02f),knee=g.at(x*1.2f+.1f*w,1.08f*e,.3f+lift);
+     coach::tube(hip,knee,.085f*s,.07f*s,deep,6);coach::tube(knee,g.at(x*1.5f+.18f*w,1.3f*e,-.72f+lift),.07f*s,.025f*s,skin,6);
+    }
+    coach::tube(g.at(.3f,.25f*e,.35f),g.at(.44f,.32f*e,.82f),.05f*s,.045f*s,skin,6);look(.46f,.32f*e,.9f,.17f);
+   }
+  }else{
+   // A lantern: one wide eye in a shell, with a ring that turns round it.
+   coach::orb(g.k,g.at(0,0,0),{.66f,.7f,.74f},skin,14);look(.42f,0,.06f,.36f);
+   const float c=cos1(t),n=sin1(t);
+   coach::hoop(g.at(0,0,0),r*(1/s),norm(f*(.45f*c)+u)*1.f,1.02f*s,.07f*s,deep,20,5);
+   for(int i=0;i<4;i++){const float a=t+TAU*i/4;coach::orb(g.k,g.at(.45f*c*sin1(a),1.02f*cos1(a),.92f*sin1(a)),{.13f,.13f,.13f},eye,7);}
+   coach::tube(g.at(0,0,.68f),g.at(-.12f+.05f*n,0,1.02f),.05f*s,.03f*s,deep,6);
+  }
  }else{
   coach::sheet(g.at(-.22f,-.13f,0),g.at(.2f,-.16f,.03f),g.at(.13f,.15f,-.02f),g.at(-.12f,.12f,.03f),u,paint);
  }

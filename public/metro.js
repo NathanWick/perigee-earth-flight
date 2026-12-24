@@ -765,7 +765,7 @@ uniform sampler2D letters;
   signs.forEach((t,i)=>{pen.font=(i<64?'700 ':'600 ')+'23px "Space Grotesk",Inter,sans-serif';pen.fillText(t,(i%4+.5)*256,(Math.floor(i/4)+.53)*32,244)})
   return c
  }
- let stats={near:0,rooms:0,draws:0}
+ let stats={near:0,rooms:0,draws:0,hidden:0}
  function attach(gl,compile,mobile){
   const program=gl.createProgram()
   compile(gl.VERTEX_SHADER,vertex(),program);compile(gl.FRAGMENT_SHADER,fragment(),program)
@@ -976,7 +976,7 @@ uniform sampler2D letters;
     c.x0=Math.min(c.x0,x-f[o+3]);c.x1=Math.max(c.x1,x+f[o+3]);c.y0=Math.min(c.y0,y-f[o+4]);c.y1=Math.max(c.y1,y+f[o+4]);c.top=Math.max(c.top,f[o+2]+f[o+5])
    }
    const groups=[]
-   for(const c of chunks.values()){const g=c.list;g.bounds=[(c.x0+c.x1)/2,(c.y0+c.y1)/2,(grade+c.top)/2,Math.hypot(c.x1-c.x0,c.y1-c.y0,c.top-grade)/2];groups.push(g)}
+   for(const c of chunks.values()){const g=c.list;g.bounds=[(c.x0+c.x1)/2,(c.y0+c.y1)/2,(grade+c.top)/2,Math.hypot(c.x1-c.x0,c.y1-c.y0,c.top-grade)/2,c.top+4];groups.push(g)}
    fill(far,groups.flat(),groups)
    if(!ruins.length)heaps.clear()
   }
@@ -1086,7 +1086,7 @@ uniform sampler2D letters;
    gl.uniform2f(at.lights_,globalThis.routines?.lamp(true)??0,globalThis.routines?.lamp(false)??2)
    gl.uniform1i(at.activeCount,active.length/4);if(active.length)gl.uniform4fv(at['active_[0]'],active)
    gl.uniform1i(at.fireCount,u.fires);if(u.fires)gl.uniform4fv(at['hearth[0]'],u.lights,0,16)
-   stats.draws=0
+   stats.draws=stats.hidden=0
    if(ride)liftCab();else cab.groups=[]
    const [ax,ay,az]=u.camera,b=u.axes,tx=1/u.focal[0],ty=1/u.focal[1]
    for(const q of [cab,rooms,street,cars,traffic,rubble,far]){
@@ -1097,6 +1097,8 @@ uniform sampler2D letters;
       const [cx,cy,cz,r]=g.bounds,dx=(cx-ax)*u.east,dy=cy-ay,dz=cz-az
       const X=b[0]*dx+b[1]*dy+b[2]*dz,Y=b[3]*dx+b[4]*dy+b[5]*dz,Z=b[6]*dx+b[7]*dy+b[8]*dz
       if(Z<-r||Math.abs(X)>Z*tx+r*Math.hypot(1,tx)||Math.abs(Y)>Z*ty+r*Math.hypot(1,ty))continue
+      // Whole blocks behind a ridge, or outside the cave around the player.
+      if(m.hidden(cx,cy,g.bounds[4]??cz+r,r)){stats.hidden++;continue}
      }
      for(const [shape,start,n] of g.ranges){
       point(start)

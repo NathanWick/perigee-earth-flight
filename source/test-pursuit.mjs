@@ -28,7 +28,7 @@ for(const weakDeer of [false,true]){
   const data=new Float64Array(m.memory.buffer,m.wildCatch(),8)
   assert.deepEqual([...data.slice(0,3)],[deer,0,16])
   const clock=Function('s','trail','alpine',
-   ['wild','lives','things','wildlife-clock'].map(n=>readFileSync('public/'+n+'.js','utf8')).join('\n')+';return wildlifeClock')(
+   ['wild','lives','kinds','things','wildlife-clock'].map(n=>readFileSync('public/'+n+'.js','utf8')).join('\n')+';return wildlifeClock')(
     {walk:true,time},{nearby:()=>[]},{hydro:()=>m})
   clock.observe(1,1/86400)
   assert.equal(clock.carcass(m).cause,'Predation · Lion')

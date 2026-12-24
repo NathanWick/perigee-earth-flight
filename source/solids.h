@@ -219,7 +219,7 @@ API(softAt) float softAt(double x,double y,float z){
   auto &q=metro::scene(c%metro::columns,c/metro::columns);
   for(int k=0;k<q.things;k++){
    auto &t=q.list[k];
-   if(t.what!=metro::Hedge||t.state>=0||!t.count||ab(t.x-x)>1||ab(t.y-y)>1)continue;
+   if(!kinds::street[t.what].soft||t.state>=0||!t.count||ab(t.x-x)>1||ab(t.y-y)>1)continue;
    const auto &p=q.items[t.first];
    leaves(p.x,p.y,mx(p.hx,p.hy)+.1f,p.z+p.hz);
   }
