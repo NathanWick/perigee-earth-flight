@@ -2762,11 +2762,13 @@ const alpine=(()=>{
   const pace=speed/Math.max(.1,footCadence({...s,v:speed}))
   let support=Infinity,sag=0
   const soles=[]
+  // A crouch sets the boots wider, and one ahead of the other at rest.
+  const duck=(p.crouch||0)/crouchDrop,still=duck*smooth(1.6,.1,speed),width=(third?.125:.169)+.05*duck+.03*still
   for(const k of [-1,1]){
    // Unweight each boot in turn while pivoting into the first stride.
    const step=pivot?Math.max(0,k*Math.sign(s.walkOrbit)*Math.sin(s.orbitReturn*2*Math.PI))*pivot:0
    const boot=bootStep(phase+(k>0?0:Math.PI),span,pace),swing=boot.fore*span*stride,lift=Math.max(step*.72,boot.lift*raise)
-   const side=k*(third?.125:.169)+swing*across,fore=(third?-.01:-.027)+swing*along
+   const side=k*width+swing*across,fore=(third?-.01:-.027)+swing*along-k*.09*still
    const e=rx*side+fx*fore,n=ry*side+fy*fore
    // Plant heel and toe on their own tread. Lift the swinging leg early
    // enough to clear a narrow step at speed, without snapping up the hips.
