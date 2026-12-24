@@ -249,7 +249,7 @@ API(standStamp) U version(){
  return hash(k^U(int(params[131]))^U(planet::id<<8));
 }
 // Branches and leaves of a tree whose trunk the engine has drawn itself.
-struct Crown {Site site;V pivot;float sine;V dir;float cosine;V shift;float trim;float fallen,slope,part,x,y,pad[3];};
+struct Crown {Site site;V pivot;float sine;V dir;float cosine;V shift;float trim;float fallen,tip,part,x,y,foot,pad[2];};
 constexpr int crownLimit=512;
 Crown crowns[crownLimit];int crownCount,part;
 constexpr int moving=99;
@@ -316,11 +316,12 @@ void draw(float x,float y,float ht,U id,int kind,float d,float z,bool stump){
  c.sine=grove::bend?grove::sine:0;c.cosine=grove::bend?grove::cosine:1;
  c.dir=grove::bend?grove::dir:V{1,0,0};
  c.shift=grove::bend?grove::restShift:V{};
- // The ground under the crown of a tree that lies down.
- c.slope=0;
+ // The ground under both ends of a tree that lies down or is carried, which can
+ // be far from where it grew.
+ c.tip=c.foot=0;
  if(c.fallen==2){
-  const V tip=c.pivot+c.shift+c.dir*(ht*.7f*c.sine);
-  c.slope=(groundAt(x+tip.x,y+tip.y)-z);
+  const V foot=c.pivot+c.shift,tip=foot+c.dir*(ht*.7f);
+  c.foot=groundAt(x+foot.x,y+foot.y)-z;c.tip=groundAt(x+tip.x,y+tip.y)-z;
  }
 }
 // Stumps, cut trees and winter lights around the player. Everything else that
