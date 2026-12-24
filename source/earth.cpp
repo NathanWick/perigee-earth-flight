@@ -351,12 +351,13 @@ bool dirty(float x,float y,U prior,U now){
  });
 }
 }
+#include "ponds.h"
 // Repeated cuts, gradient taps, preview and water survey the same
 // original rock. Cache only that immutable datum, never the soil delta,
 // air intervals, channel state or visual height. Compare the actual
 // fractional coordinates so neither side of a bank borrows the other.
 float surveyTerrain(float x,float y){
- auto survey=[&](){if(planet::id)return planet::ground(x,y);float rock=countryRock(x,y);if(highways::size)rock=highways::grade(x,y,rock);if(atoll::near(x,y))return atoll::height(x,y);return commons::grade(x,y,hollows::surface(x,y,raceway::height(x,y,rock),hollows::site(x,y)));};
+ auto survey=[&](){if(planet::id)return planet::ground(x,y);float rock=countryRock(x,y);if(highways::size)rock=highways::grade(x,y,rock);if(atoll::near(x,y))return atoll::height(x,y);return ponds::grade(x,y,commons::grade(x,y,hollows::surface(x,y,raceway::height(x,y,rock),hollows::site(x,y))));};
  if(watershed::regional||!district::ready)return survey();
  struct Bed {float x,y,z;U key;};
  static Bed beds[32768][2];
@@ -364,7 +365,7 @@ float surveyTerrain(float x,float y){
  auto &v=beds[id][0];
  // A new world has had no edit yet, and some changes keep no record of
  // where they happened. Those answers hold until the revision moves on.
- U key=(bedCache::last==revision?bedCache::baseline:revision)*8+4*metro::ready+2*commons::ready+watershed::enabled;
+ U key=(bedCache::last==revision?bedCache::baseline:revision)*16+8*ponds::coarse+4*metro::ready+2*commons::ready+watershed::enabled;
  if(v.key!=key||v.x!=x||v.y!=y){
   auto &alt=beds[id][1];
   if(alt.key==key&&alt.x==x&&alt.y==y)return alt.z;
@@ -1072,6 +1073,7 @@ template<bool atlas=false> WaterPaint groundPaint(float x,float y,float z,float 
   color=mix(color,desert,city);
   if(city>.5f)id=n.z<.89f?geology::Stone:geology::Sand;
  }
+ network.water=mn(network.water,ponds::bank(x,y));
  if(thatch::live&&!atlas&&local>=0&&!planet::id)color=thatch::floor(color,x,y,canopyZ,b0,wet,climate,field*(1-city),n.z,mn(network.water,b0.w>.5f?stream(b0):9999));
  if(network.water<110){
   float bank=sm(110,5,network.water)*(.52f+.38f*b)*(1-snow*.7f);
@@ -1372,6 +1374,7 @@ bool hold(int level,int pass){return live&&!surveying&&pass&&pass>=band[bandOf(l
 Sample& fetch(int level,int i,int j,float step,bool paint){
  if(regolith::active)return regolith::fetch(level,i,j,step,paint);
  watershed::Regional scope(step>=128);
+ ponds::Coarse wide(step>=16);
  Sample &v=sampleAt(level,i,j);
  float x=i*step,y=j*step;
  U bedRev=bedCache::at(x,y);
@@ -2396,7 +2399,7 @@ API(riversAge) float riversAge(int on){
 bool placeFir(int i,int j,Fir &tree){
  U id=seed(i,j);
  float x=(i+.07f+rand1(id+1)*.86f)*19,y=(j+.07f+rand1(id+2)*.86f)*19;
- if(commons::which(x,y)>=0||raceway::lane(x,y)||highways::lane(x,y)||keeps::treeless(x,y))return false;
+ if(commons::which(x,y)>=0||raceway::lane(x,y)||highways::lane(x,y)||keeps::treeless(x,y)||ponds::bank(x,y)<1.4f)return false;
  if((ab(x)<45&&ab(y)<57)||(ab(x)<9&&y>0&&y<165))return false;
  if(coastReady&&!planet::id&&atoll::near(x,y)){
   // Coconut palms from the storm ridge inland, clear of the firing post.
@@ -2592,7 +2595,7 @@ void forestScene(int allowance=groveBudget){
 // Shared by the grass scatter and wildlife, including player clearings.
 bool grassGround(float x,float y){
   if((commons::which(x,y)>=0&&!farmland::meadow(x,y)&&!townland::meadow(x,y))||raceway::lane(x,y)||(highways::lane(x,y)&&!ages::reclaimed(x,y))||regions::cover(x,y)==1||sculpt::offset(x,y)<-.03f)return false;
-  if(history::bare(x,y)||modified(fl(x),fl(y))||sculpt::worked(fl(x),fl(y))||district::channel(x,y)<.25f)return false;
+  if(history::bare(x,y)||modified(fl(x),fl(y))||sculpt::worked(fl(x),fl(y))||district::channel(x,y)<.25f||ponds::bank(x,y)<.25f)return false;
   if(strata::cut(x,y)||hollows::near(x,y)&&rockCover(x,y)<=0)return false;
   return true;
 }

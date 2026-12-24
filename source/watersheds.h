@@ -97,6 +97,7 @@ float collect(int i,int j,int depth=12){
 struct Arc {
  Id id,next;
  float x[parts+1],y[parts+1],s[parts+1],z[parts+1],z0,z1,r0,r1,minX,minY,maxX,maxY;
+ float firstX[parts+1],firstY[parts+1]; // Its course on the world's first day.
  bool outlet;
  float pool,centre;
  // A shallow bend impounds the centre of a reach. Recover the full
@@ -235,6 +236,7 @@ Arc& build(int i,int j){
   for(int k=1;k<=parts;k++)
    e.z[k]=k>=stop?e.z1:mx(e.z1,mn(e.z[k-1],bareRock(e.x[k],e.y[k],false,district::survey(e.x[k],e.y[k]))-.8f));
  }
+ for(int k=0;k<=parts;k++){e.firstX[k]=e.x[k];e.firstY[k]=e.y[k];}
  if(today)wander(e,h,today);
  return e;
 }
@@ -279,6 +281,22 @@ void overlay(float x,float y,district::Layer &w){
   }
   w.water=mn(w.water,edge);
  }
+}
+// How far the nearest stream was on the world's first day, up to about a
+// hundred metres. What is placed by this stays put while the streams move.
+float firstDay(float x,float y){
+ float best=9999;
+ if(!eligible(x,y))return best;
+ auto &b=nearby(fl(x/step),fl(y/step));
+ for(int k=0;k<b.count;k++){
+  auto &e=arc(b.edges[k]);
+  for(int a=1;a<=parts&&e.s[a]>e.s[a-1];a++){
+   const float dx=e.firstX[a]-e.firstX[a-1],dy=e.firstY[a]-e.firstY[a-1],px=x-e.firstX[a-1],py=y-e.firstY[a-1];
+   const float t=sat((dx*px+dy*py)/mx(.01f,dx*dx+dy*dy));
+   best=mn(best,root(sq(px-t*dx)+sq(py-t*dy))-e.width((a-1+t)/parts));
+  }
+ }
+ return best;
 }
 // Shape the land around every stream in reach together. Each one asks for a
 // height, and the nearest counts for the most, so the ridge between two

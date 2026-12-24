@@ -56,7 +56,7 @@ const forge=(()=>{
  const wandering=()=>!shared&&globalThis.worldVault?.getItem('perigee.rivers')==='1'
  function seed(){
   if(globalThis.groundId){
-   m.racewayEnabled?.(0);m.worldStreams?.(0);m.riversAge?.(0);scoopPlan=null;return
+   m.racewayEnabled?.(0);m.worldStreams?.(0);m.riversAge?.(0);globalThis.ponds?.lay(m,{shared,log});scoopPlan=null;return
   }
   m.racewayEnabled?.(+raceOn())
   scoopPlan=null
@@ -64,6 +64,8 @@ const forge=(()=>{
   // Select the same terrain on every client before replaying any edits.
   m.worldStreams?.(shared?+('8abc6def'.includes(shared[12])):+(globalThis.worldVault?.current?.streams===1))
   m.riversAge?.(+wandering())
+  // After the towns, roads and rivers, which the ponds keep clear of.
+  globalThis.ponds?.lay(m,{shared,log})
   const historic=(x,y)=>x===-2200000000&&y>=0&&y<65536
   if(shared||log.some(([,x,y,z,op])=>historic(x,y)||op===234&&Array.isArray(z)&&historic(z[1],z[2])))m.archiveStock?.()
   m.seedVillage();m.seedPark?.()
@@ -191,7 +193,7 @@ const forge=(()=>{
   }
   s.feet=undefined
   const version=shared?+('8abc6def'.includes(shared[12])):+(globalThis.worldVault?.current?.streams===1)
-  if(globalThis.civic?.sync(shared)||m.worldStreams&&m.worldStreams(-1)!==version||m.racewayEnabled&&m.racewayEnabled(-1)!==+raceOn()||!wandering()&&m.riversAge?.(-1))restart()
+  if(globalThis.civic?.sync(shared)||m.worldStreams&&m.worldStreams(-1)!==version||m.racewayEnabled&&m.racewayEnabled(-1)!==+raceOn()||!wandering()&&m.riversAge?.(-1)||globalThis.ponds?.lay(m,{shared,log}))restart()
   if(shared&&!rendered.length)m.archiveStock?.()
   m.liveFlow?.(0)
   update()
