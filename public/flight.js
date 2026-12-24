@@ -2053,7 +2053,7 @@ window.onkeydown=e=>{
     (e.code==='Backspace'&&!globalThis.fieldItems?.busy&&(globalThis.fieldItems?.letGo?.()||globalThis.cargo?.letGo?.()))||
     (e.code==='KeyG'&&globalThis.cargo?.grab?.()))){e.preventDefault();return}
  }
- if(['petName','wildSearch','speciesSearch','spawnSearch','worldName'].includes(e.target.id)&&e.code!=='Escape')return
+ if(['petName','wildSearch','worldName'].includes(e.target.id)&&e.code!=='Escape')return
  if(started&&!paused&&!panel&&s.walk&&e.shiftKey&&e.code==='Digit1'&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
   e.preventDefault();if(!e.repeat)trail.select(15)
   return

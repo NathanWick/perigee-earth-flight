@@ -1,4 +1,4 @@
-// Pets, zoo homes, wildlife, co-op, ship setup, sky, equipment, running events
+// Pets, zoo homes, co-op, ship setup, sky, equipment, running events
 // and earthquakes by controller in a running game. Uses a local server only.
 // Each part stands alone, so several can run at once: pets, zoo, ship, events, crew.
 // node source/test-panel-dials-play.mjs [http://127.0.0.1:3000] [screenshot directory] [part]
@@ -42,13 +42,11 @@ const show=async(code,title,name)=>{
 }
 await tap(0);await frames(10)
 
-// --- Wildlife and pets
+// --- Pets
 let v
 if(wants('pets')){
-v=await show("openPanel('guideBook')",'Wildlife','wildlife')
-await choose('Birds');await choose(/ – /);const bird=(await read()).name;await shot('birds')
-await tap(0);await choose('Adopt');v=await read()
-assert.equal(v.title,'Companions  /  '+bird,'a new pet opens on its own ring');await shot('pet')
+await run("companions.adopt(3);openPanel('bonds')");await frames(2);await choose(await run('companions.pets[0].name'));v=await read()
+assert.match(v.title,/^Companions  \/  /,'a pet opens on its own ring');await shot('pet')
 assert(['Ride','Collar','Name','Release','Move to zoo'].every(n=>v.names.some(x=>x.startsWith(n))),v.names.join())
 await choose('Collar');await choose('Lime');assert.equal(await run('companions.pets[0].color'),5);v=await read();assert.match(v.note,/Worn/);await tap(1)
 await choose('Release');v=await read();assert.equal(v.name,'Back','releasing a pet asks first');await tap(0);v=await read();assert.equal(v.name,'Release')
@@ -65,7 +63,7 @@ v=await show("openPanel('bonds')",'Companions','many-pets');assert(v.names.some(
 const last=await run('companions.pets.at(-1).name');await run("while(itemDial.active)dialBack.click()");await run('panelDial.pet(companions.pets.length-1)')
 assert.equal((await read()).title,'Companions  /  '+last)
 await choose('Release');await choose(/^Release /);assert(!(await read()).open);assert.equal(await run('companions.pets.length'),9)
-console.log('Wildlife and pets passed')
+console.log('Pets passed')
 }
 
 // --- Zoo homes
@@ -86,9 +84,9 @@ await show("openPanel('hangar')",'Ship setup','ship')
 await choose('Difficulty');await choose('Expert');assert.equal(await run('flightDeck.settings.mode'),2);await choose('Explorer');await tap(1)
 const heavy=await run('flightDeck.settings.heavy');await choose('Heavy armor');assert.equal(await run('flightDeck.settings.heavy'),!heavy);await choose('Heavy armor');await tap(1)
 await show('handlers.F7()','Sky & time','sky')
-await choose('Skip ahead');await shot('skip');const t=await run('skyTime.utc');await choose('+1 day')
+await shot('skip');const t=await run('skyTime.utc');await choose('+1 day')
 assert(Math.abs(await run('skyTime.utc')-t-864e5)<6e4);assert((await read()).open,'skipping keeps the dial up')
-await choose('+10 years');assert.match((await read()).name,/^Back/);await choose('Skip 10 years');assert(await run('skyTime.utc')-t>3e11)
+await choose('Skip further');await choose('+10 years');assert.match((await read()).name,/^Back/);await choose('Skip 10 years');assert(await run('skyTime.utc')-t>3e11)
 await run('handlers.F7()');await choose('Clock speed');await shot('speeds');await choose('10 min a second');assert.equal(await run('skyTime.speed'),600);await choose('Real time');assert.equal(await run('skyTime.speed'),1);await tap(1)
 await choose('Constellations');assert.equal(await run('skyTime.figures'),false);await choose('Constellations')
 await choose('Exact date');v=await read();assert(!v.open&&await run("document.getElementById('skyPanel').open"));await run('cancelSky.click()')

@@ -14,9 +14,9 @@ const god=code=>`godMode.enter();${code}`
 const tile=(tab,list,i)=>god(`document.querySelector('${tab}').click();document.querySelector('${list}').children[${i}].click()`)
 const places={
  menu:'menu(true)',
- ...Object.fromEntries(['optionsPage','worldFiles','accountPage','changesPage','controlsPage','gearPage','worldTools','weatherPage','animalsPage','waterPage','labPage','eventPage'].map(id=>[id,page(id)])),
- dialWorld:"menu(true);playMenu.page('worldTools')",dialAnimals:"menu(true);playMenu.page('animalsPage')",
- ...Object.fromEntries(['reserves','atlas','bonds','party','hangar','guideBook'].map(id=>[id,`openPanel('${id}')`])),
+ ...Object.fromEntries(['optionsPage','worldFiles','accountPage','changesPage','controlsPage','gearPage','worldTools','weatherPage','waterPage','labPage','eventPage'].map(id=>[id,page(id)])),
+ dialWorld:"menu(true);playMenu.page('worldTools')",
+ ...Object.fromEntries(['reserves','atlas','bonds','party','hangar'].map(id=>[id,`openPanel('${id}')`])),
  zoo:'park.directory()',craft:"fieldcraft.reward(1,20);fieldcraft.key('KeyZ')",pack:"document.getElementById('packOpen').click()",
  sky:"document.getElementById('skyButton').click()",inspector:"document.getElementById('adminButton').click()",studio:"document.getElementById('studioLaunch').click()",
  fieldGuide:'fieldGuide.open()',equipment:'gear.open()',lessons:'lessons.open()',landing:'s.walk=false;s.landed=false;s.h=900;s.v=60;landingSpeed.open()',
@@ -47,6 +47,8 @@ p.on('pageerror',e=>errors.push(now+': '+e.message))
 await p.addInitScript(id=>{
  localStorage.setItem('perigee.surface','gpu')
  localStorage.setItem('perigee.lessons','{"met":true,"done":[]}')
+ // Empty hands clear the screen, and with it the labels this reads.
+ localStorage.setItem('nmc.setting.clearHands','0')
  window.confirm=()=>false
  // Draw only when asked: a software renderer spends the whole run on frames.
  window.frames_=1e9;let held
