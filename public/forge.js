@@ -956,9 +956,10 @@ const forge=(()=>{
  function smash(x,y,state){
   if(!m||shared)return false
   if(m.metroRoom()<1){notify('This world can’t keep any more broken street things');return false}
-  submit([uuid(),x,y,state,237])
+  const id=uuid()
+  submit([id,x,y,state,237])
   if(!memoryOK)notify('Storage full, session only')
-  return true
+  return id
  }
  // A held dive can stamp one ordinary wide Dig operation at touchdown.
  // Reject water, floors and protected cells before snapping to a soil vertex.
