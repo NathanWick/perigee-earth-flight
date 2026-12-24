@@ -1,4 +1,5 @@
 // A rock breaks into smaller rocks, and everything with ears hears a loud thing.
+import {aimingCode} from './aiming-fixture.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
 import {game as g,wasm as fm,frame as step,data} from './timber-fixture.mjs'
@@ -10,7 +11,7 @@ const source=n=>read('public/'+n+'.js','utf8')
  const boot=room=>Function('s','fieldcraft','$','localStorage','trail','alpine','notify','room',`
  const species=['Red deer'],panel='',earthBoot={state:{}};let paused=false
  const menu=v=>paused=v,view=p=>p
- `+source('field-items')+';return globalThis.fieldItems')(g.s,g.kit,g.$,storage,{},{local:()=>[0,-36],hydro:()=>fm},t=>notice=t,room)
+ `+aimingCode+source('field-items')+';return globalThis.fieldItems')(g.s,g.kit,g.$,storage,{},{local:()=>[0,-36],hydro:()=>fm},t=>notice=t,room)
  const items=boot(''),rows=()=>JSON.parse(data.get('perigee.loose.v1')||'{"items":[]}').items
  const kg=list=>list.reduce((n,o)=>n+globalThis.things.mass('rock',o),0)
  const layer=2*2**32,big={x:0,y:-33,z:0,scale:4.1,id:77+layer}

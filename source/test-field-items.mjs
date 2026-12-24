@@ -1,3 +1,4 @@
+import {aimingCode} from './aiming-fixture.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
 import {game as g,wasm as m,frame,data,restore} from './timber-fixture.mjs'
@@ -16,7 +17,7 @@ function boot(names=['Red deer','Mallard duck']){
  let paused=false
  const family=t=>t===1?'Birds':'Mammals',menu=v=>paused=v
  const view=p=>p
- `+source('field-items')+';return globalThis.fieldItems')
+ `+aimingCode+source('field-items')+';return globalThis.fieldItems')
  props=build(g.s,g.kit,g.$,storage,{eat(){eaten++},wake(...args){savedPatient=args}},{local:()=>[0,-36],hydro:()=>m},text=>notice=text,names)
 }
 boot()

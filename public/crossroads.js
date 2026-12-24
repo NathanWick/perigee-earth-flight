@@ -118,9 +118,10 @@ globalThis.crossroads=(()=>{
   const at=place()
   // The same button jumps. Leave the first minutes of the show alone.
   if(!at||phase==='burst'&&clock<watch)return null
-  const dx=at.x-x,dy=at.y-y,range=Math.hypot(dx,dy)
-  if(range>reach||(dx*Math.sin(s.yaw)+dy*Math.cos(s.yaw))/Math.max(.45,range)<.42)return null
-  return {label:phase==='calm'?'Set off the bomb':phase==='count'?'Stop the countdown':'Bring the fleet back',post:true,range}
+  const range=Math.hypot(at.x-x,at.y-y)
+  const box=range>reach?null:aiming.pick('post',aiming.line(s.feet??at.z,mesh),[{key:'crossroads',x:at.x,y:at.y,z:at.z,h:1.5,r:.3,range,facing:.42,open:true}])
+  if(!box)return null
+  return {aim:box.aim,label:phase==='calm'?'Set off the bomb':phase==='count'?'Stop the countdown':'Bring the fleet back',post:true,range}
  }
  function press(){
   if(!place()||phase==='count'&&clock<1)return

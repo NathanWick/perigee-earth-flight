@@ -275,7 +275,7 @@ const fieldcraft=(()=>{
   const [x,y]=alpine.local(s),u=Math.sin(s.yaw),v=Math.cos(s.yaw)
   if(i===5){
    if(!goods.pick&&!unlimited())return notify('Craft a wooden pickaxe in your backpack · Z')
-   if(!mine){mine={start:s.time,target:looseRock()||(brush?.rock?brush:vein(x,y,u,v)||forge.mineTarget())}}
+   if(!mine){mine={start:s.time,target:looseRock()||minable(x,y)||forge.mineTarget()}}
    return
   }
   if(i===7)return mountTorch(x,y,u,v,mode==='Sling')
@@ -464,41 +464,36 @@ const fieldcraft=(()=>{
   if(audio)trailSound('sling')
  }
 
- // Every deposit holds several separate ores. Choose the one nearest the
- // line of sight, from the shoulder camera when that is the view in use.
- // Ores facing away only win once nothing nearer the eye is left.
- function oreAim(n,t,x,y){
-  const left=m.oreCrystals(n),total=m.oreTotal(n)
+ // Every deposit holds several separate ores. Those facing away only win
+ // once nothing nearer the eye is left.
+ function oreAim(n,t){
+  const left=m.oreCrystals(n),total=m.oreTotal(n),q=aiming.line(c[21],m),list=[]
   const part=new Float32Array(m.memory.buffer,m.oreParts()+n*144,36)
-  const view=axeView?.actor===s?axeView.view:null,tilt=s.tilt||0
-  const [i,j,k]=view?.shoulder||[0,0,0]
-  const [u,v,w]=view?.basis?.[2]||[Math.sin(s.yaw)*Math.cos(tilt),Math.cos(s.yaw)*Math.cos(tilt),-Math.sin(tilt)]
-  const ox=t.a+.5-x-i,oy=t.b+.5-y-j,oz=t.z-c[21]-1.72-(s.jump||0)+(s.crouch||0)-k
-  let best=Infinity
-  for(let q=0;q<total;q++){
-   const [a,b,h,r]=part.subarray(q*4,q*4+4)
-   if(!r||m.oreTaken(t.a,t.b,q+1))continue
-   const dx=ox+a,dy=oy+b,dz=oz+h,d=Math.hypot(dx,dy,dz)||.01
-   const miss=Math.acos(Math.max(-1,Math.min(1,(dx*u+dy*v+dz*w)/d)))
-   const away=Math.max(0,(a*dx+b*dy+h*dz)/(d*(Math.hypot(a,b,h)||1)))
-   const score=miss+away*.6
-   if(score<best){best=score;Object.assign(t,{part:q+1,size:r,point:[t.a+.5+a,t.b+.5+b,t.z+h]})}
+  for(let k=0;k<total;k++){
+   const [a,b,h,r]=part.subarray(k*4,k*4+4)
+   if(!r||m.oreTaken(t.a,t.b,k+1))continue
+   const at=[t.a+.5+a,t.b+.5+b,t.z+h],[dx,dy,dz]=[at[0]-q.x,at[1]-q.y,at[2]-q.z]
+   const away=Math.max(0,(a*dx+b*dy+h*dz)/((Math.hypot(dx,dy,dz)||1)*(Math.hypot(a,b,h)||1)))
+   list.push({key:t.key+'/'+k,part:k+1,size:r,point:at,ball:[...at,r],facing:-1,extra:away,open:true})
   }
-  if(best<Infinity)return Object.assign(t,{left,total})
+  const best=aiming.pick('ore part',q,list)
+  return best?Object.assign(t,{left,total,part:best.part,size:best.size,point:best.point}):undefined
  }
- function vein(x,y,u,v){
-  const view=new DataView(m.memory.buffer,m.oreList(),4096)
-  let best=Infinity,target
+ function vein(x,y){
+  const view=new DataView(m.memory.buffer,m.oreList(),4096),list=[]
   for(let n=0;n<m.oreCount();n++){
    const off=n*16,a=view.getInt32(off,true),b=view.getInt32(off+4,true),kind=view.getInt32(off+8,true)+1,z=view.getFloat32(off+12,true)
-   const dx=a+.5-x,dy=b+.5-y,d=Math.hypot(dx,dy,z-c[21]),key=point(a,b)
-   const facing=(dx*u+dy*v)/Math.max(.01,Math.hypot(dx,dy))
-   const bulk=m.oreScale?.(n)||1,reach=d-.72*Math.max(0,bulk-1)
-   if(reach<=4.5&&facing>.68&&reach+(1-facing)*3<best&&!oreTaken.has(key)){
-    target={a,b,kind,z,key,bulk,n};best=reach+(1-facing)*3
-   }
+   const d=Math.hypot(a+.5-x,b+.5-y,z-c[21]),key=point(a,b)
+   const bulk=m.oreScale?.(n)||1,range=d-.72*Math.max(0,bulk-1)
+   if(range<=4.5&&!oreTaken.has(key))list.push({a,b,kind,z,key,bulk,n,ball:[a+.5,b+.5,z+.3*bulk,.5*bulk],foot:z,range,facing:.68,open:true})
   }
-  return target&&oreAim(target.n,target,x,y)
+  const target=list.length&&aiming.pick('ore',aiming.line(c[21],m),list)
+  return target?oreAim(target.n,target):undefined
+ }
+ // What the pickaxe strikes: a rock in the ground or a deposit.
+ function minable(x,y){
+  const rock=brush?.rock?brush:null,ore=vein(x,y)
+  return rock&&!(ore&&ore.aim.cost<rock.aim.cost)?rock:ore
  }
  function stumpLog(x,y,op){
   // Clear the remaining wood. Drop each section on its own side.
@@ -520,31 +515,21 @@ const fieldcraft=(()=>{
   const pick=typeof trail!=='undefined'&&trail.pickaxe
   if(!m.brushNear||!p.basis||!eligible()||panel||paused||!pick&&(carrying()||tree?.wood||binding()||lighting()))return
   const sites=new Float32Array(m.memory.buffer,m.brushNear(x,y),513)
-  const [u,v,w]=p.basis[2],off=p.shoulder||[0,0,0]
-  const eye=c[21]+p.h
-  let best=Infinity
+  const list=[]
   for(let k=0;k<sites[0];k++){
    const n=k*8+1,rock=!!sites[n+7],ore=Math.max(0,sites[n+7]-1)
    const a=sites[n+3],b=sites[n+4],size=sites[n+6],z=sites[n+5]+size*(rock?.2:.36)
    const d=Math.hypot(a-x,b-y,z-c[21])
-   if(d>(pick&&rock?4.5:3.2)||size<.05)continue
-   const dx=a-x-off[0],dy=b-y-off[1],dz=z-eye-off[2],t=dx*u+dy*v+dz*w
-   if(t<.05)continue
-   const error=Math.hypot(dx-u*t,dy-v*t,dz-w*t)
-   const radius=Math.max(.14,size*(rock?.85:.71))
-   const score=t+error/radius*.55
-   if(error>radius||score>=best)continue
-   let blocked=false
-   for(let r=.18;r<t-radius;r+=.15)if(m.torchSolid(x+off[0]+r*u,y+off[1]+r*v,eye+off[2]+r*w)){blocked=true;break}
-   if(blocked)continue
+   if(d>(pick&&rock?4.5:axeReach)||size<.05)continue
    const i=sites[n],j=sites[n+1],layer=sites[n+2]
-   brush={i,j,layer,rock,ore,size,brush:true,x:a,y:b,key:'site'+[i,j,layer],point:[a,b,z],d,f:1,hits:0,need:1}
-   best=score
+   list.push({i,j,layer,rock,ore,size,brush:true,x:a,y:b,key:'site'+[i,j,layer],point:[a,b,z],d,f:1,hits:0,need:1,
+    ball:[a,b,z,size*(rock?.85:.71)],foot:sites[n+5]})
   }
+  brush=aiming.pick('site',aiming.line(c[21],m),list)
   siteHint=brush
   if(brush&&(brush.rock!==!!pick||!pick&&!axeOut()))brush=null
   if(brush&&!pick){
-   if(tree?.d<brush.d&&tree.f>.55&&(tree.stump||axeImpact(x,y,tree)>0))return
+   if(tree&&within(tree)&&tree.aim.cost<=brush.aim.cost)return
    tree=brush
   }
  }
@@ -568,7 +553,7 @@ const fieldcraft=(()=>{
  // hint is independent of the optional outline and the equipped tool.
  function checkMaterial(){
   if(!m||!eligible())return false
-  const [x,y]=alpine.local(s),ore=vein(x,y,Math.sin(s.yaw),Math.cos(s.yaw))
+  const [x,y]=alpine.local(s),ore=vein(x,y)
   const wood=tree&&!tree.wood&&tree.d<4&&!tree.brush?tree:null
   const rock=!ore&&siteHint?.rock?siteHint:null
   if(rock){
@@ -599,12 +584,11 @@ const fieldcraft=(()=>{
   if(focus?.stage>=3||tree?.wood){
    const hit=tree?.wood?tree:cutHint
    if(!hit||hit.wood!==focus||focus.item||focus.loose||focus.board||
-      siteHint&&siteHint.d<hit.d)return
+      siteHint&&siteHint.aim.cost<hit.aim.cost)return
    if(commit)tree=hit
    return {hand:0,name:'Timber',verb:hit.stage===3?'Slice':'Chop'}
   }
-  if(tree&&!tree.brush&&tree.f>=.55&&tree.d<=axeReach&&(!siteHint||tree.d<siteHint.d)&&
-     (tree.stump||axeImpact(x,y,tree)>0))return {hand:0,name:tree.stump?'Stump':'Tree',verb:'Chop'}
+  if(tree&&!tree.brush&&tree.aim.sure&&tree.d<=axeReach&&(!siteHint||tree.aim.cost<siteHint.aim.cost))return {hand:0,name:tree.stump?'Stump':'Tree',verb:'Chop'}
   if(siteHint){
    const {rock}=siteHint
    if(commit){
@@ -616,14 +600,14 @@ const fieldcraft=(()=>{
   if(looseRock())return {hand:5,name:'Rock',verb:'Break'}
   // Terrain picking is only necessary on a deliberate press.
   if(!commit)return
-  const ore=vein(x,y,Math.sin(s.yaw),Math.cos(s.yaw))
+  const ore=vein(x,y)
   const contact=ore||!material?null:inspect(4.5)
   if(ore||contact&&(contact.id===9||contact.id>=1&&contact.id<=4))return {hand:5}
  }
  // A rock that already lies loose, nearer than any that still sits in the ground.
  function looseRock(){
   const o=globalThis.fieldItems?.rockAimed
-  return o&&!siteHint?{loose:o}:null
+  return o&&!(siteHint&&siteHint.aim.cost<=globalThis.fieldItems.aimCost)?{loose:o}:null
  }
  // The same blow breaks a rock from the ground, a loose one and its pieces.
  function breakRock(o){
@@ -667,8 +651,9 @@ const fieldcraft=(()=>{
  function inspectText(limit=30,probe){
   if(!eligible()||!m||panel||paused)return ''
   const [x,y]=alpine.local(s)
-  const close=vein(x,y,Math.sin(s.yaw),Math.cos(s.yaw))
-  if(brush?.rock)return brush.ore?terrainNames[brush.ore]+' · Single ore':'Stone · Loose rock'
+  const close=vein(x,y)
+  const near=minable(x,y)
+  if(near?.rock)return near.ore?terrainNames[near.ore]+' · Single ore':'Stone · Loose rock'
   if(close)return terrainNames[close.kind]+' · Deposit · '+close.left+' of '+close.total+' left'
   // Name what the pickaxe will strike, along the same sight line.
   const t=!probe&&limit<=4.5&&typeof trail!=='undefined'&&trail?.pickaxe&&forge.mineTarget?forge.mineTarget():inspect(limit)
@@ -735,7 +720,7 @@ const fieldcraft=(()=>{
    if(!breakRock(o)){goods.stone++;save();notify('Rock broken up · +1 stone')}
    return
   }
-  const now=target&&vein(x,y,Math.sin(s.yaw),Math.cos(s.yaw))
+  const now=target&&vein(x,y)
   if(!target)return notify('Move closer · The pickaxe reaches 4.5 m')
   if(!now||now.key!==target.key)return notify('Face exposed crystals within 4.5 m')
   // Keep the ore chosen as the swing began, unless a friend took it first.
@@ -1657,7 +1642,8 @@ const fieldcraft=(()=>{
   const dist=k+t*q
   if(dist<.1||dist>reach+.55)return
   const gap=Math.hypot(a+t*dx-u*dist,b+t*dy-v*dist,h+t*dz-w*dist)
-  if(gap>(p[12]?Math.hypot(p[6],p[12]):p[6])+assist)return
+  const over=gap-(p[12]?Math.hypot(p[6],p[12]):p[6])
+  if(over>(assist??aiming.slack(dist)))return
   const enter=Math.max(0,dist-Math.sqrt(Math.max(0,p[6]*p[6]-gap*gap)/Math.max(.0001,1-q*q/l2)))
   const eye=c[21]+1.72+(s.jump||0)-(s.crouch||0)
   const precise=geo&&timberRayHit(geo,p[8]===3?p.slice(0,9):p,[x,y,eye],[u,v,w])
@@ -1665,7 +1651,8 @@ const fieldcraft=(()=>{
   const f=precise?.f??clamp((q*enter-r)/l2)
   const X=p[0]+dx*f,Y=p[1]+dy*f,d=Math.hypot(x-X,y-Y)
   if(d>reach)return
-  return {X,Y,d,f,slide:t,point:precise?.point,aim:precise?.point||[x+dist*u,y+dist*v],score:precise?.depth??enter+.3+Math.max(0,gap-p[6])*22}
+  return {X,Y,d,f,slide:t,point:precise?.point,aim:precise?.point||[x+dist*u,y+dist*v],score:precise?.depth??enter+.3+Math.max(0,gap-p[6])*22,
+   cost:precise?aiming.cost(precise.depth):aiming.cost(enter,Math.max(.01,over))}
  }
  const foot=(a,b)=>m.footing?.(a,b,(s.feet??c[21])+2.05)??m.elevation(a,b)
  function supports(skip){
@@ -4048,25 +4035,19 @@ const fieldcraft=(()=>{
   }
   return range
  }
- // Score one door for the frame. Look toward the leaf or toward the bay
+ // List a door for the frame. Look toward the leaf or toward the bay
  // it closes, so an open door can be shut from the middle of its doorway.
- function considerDoor(t,x,y,best){
+ function considerDoor(t,x,y,list){
   const p=t.pose
-  if(Math.abs(p[0]-x)>6||Math.abs(p[1]-y)>6)return best
+  if(Math.abs(p[0]-x)>6||Math.abs(p[1]-y)>6)return
   const use=shop.mechanism(t)
-  if(!use||use.actor!==t||!swings(use))return best
+  if(!use||use.actor!==t||!swings(use))return
   const range=doorRange(use)
-  if(range>doorReach)return best
-  const leaf=leafOf(use).map(u=>geo.mid(u.pose)),n=leaf.length
-  const places=[[leaf.reduce((sum,q)=>sum+q[0],0)/n,leaf.reduce((sum,q)=>sum+q[1],0)/n]]
-  if(use.hinge)places.push(geo.mid([...geo.mid(t.item.list[0].pose),...geo.mid(t.item.list[1]?.pose||t.item.list[0].pose)]))
-  const facing=Math.max(...places.map(([a,b])=>{
-   const d=Math.hypot(a-x,b-y)
-   return d<.45?.6:((a-x)*Math.sin(s.yaw)+(b-y)*Math.cos(s.yaw))/d
-  }))
-  const score=range+1.5*(1-facing)
-  if(facing<.42||best&&best.score<=score)return best
-  return {t,score}
+  if(range>doorReach)return
+  const mid=ids=>ids.reduce((sum,q)=>sum.map((n,i)=>n+q[i]/ids.length),[0,0,0])
+  const places=[mid(leafOf(use).map(u=>geo.mid(u.pose)))]
+  if(use.hinge)places.push(mid([t.item.list[0],t.item.list[1]||t.item.list[0]].map(u=>geo.mid(u.pose))))
+  for(const [a,b,z] of places)list.push({t,key:t.key,x:a,y:b,z:z-1,h:2,r:.42,range,facing:.42,open:true})
  }
  // The aimed object keeps priority when it has its own action in reach.
  function currentUse(){
@@ -4080,7 +4061,7 @@ const fieldcraft=(()=>{
   }
   // The village's own doors answer in the same way.
   if(!swings(use)&&!binding()&&!marked&&!carrying()&&!sitting&&!s.wings&&!s.swim&&!(s.jump>.1)){
-   const [x,y]=alpine.local(s),own=globalThis.villageDoors?.use(x,y)||globalThis.crossroads?.use(x,y)
+   const [x,y]=alpine.local(s),own=[globalThis.villageDoors?.use(x,y),globalThis.crossroads?.use(x,y)].filter(Boolean).sort((a,b)=>a.aim.cost-b.aim.cost)[0]
    if(own){
     const [a,b]=use?nearestOn(focus.pose,x,y):[]
     if((!use||/^(Measure|Hide size)$/.test(use.label)||Math.hypot(a-x,b-y)>own.range+.5)&&!shop.rackState(focus))return {use:own,near:true}
@@ -5067,7 +5048,10 @@ const fieldcraft=(()=>{
   cutHint=focus=preview=nearDoor=null
   if(repeatLayer)layerTarget()
   if(!stems)return
-  let n=0,best=1e6
+  // Wood competes with the trunk or stump already under the crosshair.
+  const passing=!(on&&!sitting&&axeOut()&&!haul)
+  let n=0,best=!passing&&tree&&!tree.wood&&within(tree)?tree.aim.cost:Infinity
+  const q=aiming.line(c[21],m),held=aiming.recall('wood')
   if(moving?.copy)followSource(moving)
   if(moving&&(moving.source.stage!==3||moving.source.group!==moving.group||moving.source.pose!==(moving.original||moving.pose))){
    moving=fine=null;notify('Timber changed · Pick it up again')
@@ -5163,15 +5147,15 @@ const fieldcraft=(()=>{
    const reach=t.built||t.placed?buildReach():3.2
    if(Math.min(p[0],p[3])>x+reach||Math.max(p[0],p[3])<x-reach||
       Math.min(p[1],p[4])>y+reach||Math.max(p[1],p[4])<y-reach)return
-   const hit=sight(p,x,y,reach,.23)
-   if(!hit||hit.score>=best||!hit.point&&tree?.stump&&tree.f>.91&&hit.d>tree.d&&(s.tilt||0)<.69)return
-   selected=n;best=hit.score;focus=t
+   const hit=sight(p,x,y,reach)
+   if(!hit||hit.cost>=best)return
+   selected=n;best=hit.cost;focus=t
    const half=!t.loose&&!t.board&&t.cm>=20&&Math.abs(hit.f-.5)*t.cm<=Math.min(Math.max(7,t.cm*.009),12,t.cm*.055)
    const cm=t.board||t.loose||t.cm<2?0:half?Math.round(t.cm/2):Math.min(t.cm-1,Math.max(1,Math.round(hit.f*t.cm)))
    // Round the guide and the blade together to the journal centimetre.
    const fraction=half?.5:cm/t.cm
    const point=cm&&geo?(hit.point?hit.point.map((v,j)=>v+(p[j+3]-p[j])*(fraction-hit.f)):geo.at(p,fraction)):null
-   tree={wood:t,single:!!t.group&&onePiece,key:'log'+t.key,x:hit.X,y:hit.Y,d:hit.d,f:1,stage:3,hits:cm,need:t.cm,cm,point,half}
+   tree={wood:t,single:!!t.group&&onePiece,key:'log'+t.key,x:hit.X,y:hit.Y,d:hit.d,f:1,aim:{cost:hit.cost,sure:true},stage:3,hits:cm,need:t.cm,cm,point,half}
   }
   // Spend finite render slots on local builds, independent of creation
   // order. Order large sites by distance bands, preserving insertion
@@ -5188,10 +5172,10 @@ const fieldcraft=(()=>{
    }
    nearby=bands.flat()
   }
-  const reaching=on&&geo&&!b&&!marked&&!binding()&&!sitting&&!s.wings&&!s.swim&&!(s.jump>.1)
+  const doors=[],reaching=on&&geo&&!b&&!marked&&!binding()&&!sitting&&!s.wings&&!s.swim&&!(s.jump>.1)
   for(const t of nearby){
    if(t.stage!==3)continue
-   if(reaching&&(t.hinge||t.control?.label==='gate'))nearDoor=considerDoor(t,x,y,nearDoor)
+   if(reaching&&(t.hinge||t.control?.label==='gate'))considerDoor(t,x,y,doors)
    let p=t.motion?furniturePose(t):settlingPose(t)
    if(t.control&&t.item?.key==='wheel'&&Math.abs(x-p[0])<woodRange&&Math.abs(y-p[1])<woodRange)p=wheelPose(t,p)
    if(t.group)t.row=-1
@@ -5289,36 +5273,25 @@ const fieldcraft=(()=>{
    const row=n
    draw(p)
    if(!(use||passive)||b)continue
-   // Test points along the fallen tree, not the upright stump's cell.
-   // A stripped log can be lifted from either end.
-   const pitch=s.tilt||0,eye=c[21]+1.72+(s.jump||0)-(s.crouch||0)
-   const u=Math.sin(s.yaw)*Math.cos(pitch),v=Math.cos(s.yaw)*Math.cos(pitch)
-   const aimed=(a,j,z,r)=>((a-x)*u+(j-y)*v-(z-eye)*Math.sin(pitch))/Math.max(.01,r)
-   // The bare butt lies beside its own stump. Take what the crosshair is nearer to.
-   let stump=.85,past=Infinity
-   const root=tree?.stump&&Math.hypot(tree.x-t.rootX,tree.y-t.rootY)<1?[t.rootX,t.rootY]:tree?.stump&&[tree.x,tree.y]
-   if(root){
-    const z=m.terrainLevel(...root)+m.cutHeight(...root)*.5
-    past=Math.hypot(root[0]-x,root[1]-y)
-    stump=Math.max(stump,aimed(...root,z,Math.hypot(past,z-eye)))
-   }
-   for(let i=0;i<=24;i++){
-    const butt=i<8,a=p[0]+(p[3]-p[0])*i/24,j=p[1]+(p[4]-p[1])*i/24
-    const axis=p[2]+(p[5]-p[2])*i/24
-    const d=Math.hypot(a-x,j-y)
-    // Aim at the bare trunk or anywhere in the leafy volume, including the branches resting
-    // below a tall trunk. Shrink the selection with each pruning pass.
-    const reach=butt?t.r:t.h*.12*(1-t.stage*.31)
-    const z=Math.max(axis-reach,Math.min(axis+reach,eye-d*Math.tan(pitch)))
-    const r=Math.hypot(d,z-eye)
-    if(d>axeReach||r>axeReach+.75)continue
-    const dot=aimed(a,j,z,r)
-    // Behind the stump, only a clear look past it means the log.
-    if(butt&&(dot<stump||root&&(stump>.97&&d>past||Math.hypot(a-root[0],j-root[1])<t.r+.25)))continue
-    const score=r*(1-dot)+.026*d
-    if(dot<.60||focus?.stage===3||score>=best||!butt&&tree?.stump&&tree.f>.91&&pitch<.69&&d>tree.d)continue
-    best=score;focus=t;crown=row
-    tree={wood:t,key:'log'+t.key,x:a,y:j,d,f:1,stage:t.stage,hits:t.stage,need:3}
+   // The bare butt first, then the leafy volume with the branches resting
+   // below a tall trunk. It shrinks with each pruning pass. Only the part in
+   // reach counts, never the upright stump's cell.
+   if(Math.min(p[0],p[3])>x+axeReach||Math.max(p[0],p[3])<x-axeReach||
+      Math.min(p[1],p[4])>y+axeReach||Math.max(p[1],p[4])<y-axeReach)continue
+   for(const [from,to,size] of [[0,8,t.r],[8,24,Math.max(t.r,t.h*.12*(1-t.stage*.31))]]){
+    let first,last,at,f=-2
+    for(let i=from;i<=to;i++){
+     const v=[0,1,2].map(k=>p[k]+(p[k+3]-p[k])*i/24),dx=v[0]-x,dy=v[1]-y,d=Math.hypot(dx,dy)
+     if(d>axeReach||Math.abs(v[2]-c[21])>axeReach+.75)continue
+     first??=v;last=v
+     const facing=(dx*q.sy+dy*q.cy)/Math.max(.3,d)
+     if(facing>f){f=facing;at=v}
+    }
+    if(!first)continue
+    const key='log'+t.key,aim=aiming.judge(q,{bone:[...first,...last,size,size],at,range:Math.hypot(at[0]-x,at[1]-y),foot:m.terrainLevel(at[0],at[1]),facing:from?.6:null},held===key)
+    if(!aim||aim.cost>=best)continue
+    best=aim.cost;focus=t;crown=row
+    tree={wood:t,key,x:at[0],y:at[1],d:aim.range,f:1,aim,stage:t.stage,hits:t.stage,need:3}
    }
   }
   if((use||picking||passive)&&!b&&m.stockNearby&&n<stemLimit){
@@ -5329,6 +5302,8 @@ const fieldcraft=(()=>{
    }
    if(use&&focus?.stock){selected=n;const guide=focus.pose.slice();guide[8]=8;draw(guide)}
   }
+  if(tree?.wood)aiming.remember('wood',tree.key)
+  nearDoor=doors.length?aiming.pick('door',q,doors):null
   if(freshEnds&&(s.time-freshEnds.start>=1.55||freshEnds.parts.some(t=>t.stage!==3)||!use||b||marked))freshEnds=null
   m.targetWood?.(typeof earthBoot!=='undefined'&&earthBoot.state?.highlight===false?-1:selected>=0?selected:focus?.stage<3?crown:-1)
   if(passive){
@@ -5654,17 +5629,32 @@ const fieldcraft=(()=>{
   soundEnvelope(gain.gain,t,length,volume,.003)
   osc.connect(gain);gain.connect(fxBus);osc.start();osc.stop(t+length)
  }
- // The camera is clipped against scenery after the tool pass. Reuse its
- // actual lateral and vertical displacement, never its backwards distance.
- let axeView
  // Metres from the player to the middle of a trunk, as in trunkAim in camp.h.
  const axeReach=3.6
+ // Is this trunk or stump the one to strike? With the axe in hand, squarely
+ // facing it is enough, whatever the height of the crosshair.
+ const within=t=>t.d<=axeReach&&(t.aim.sure||t.f>=.94)
  // Fills t.contact, t.dir, t.r and t.at with the place the crosshair meets.
- function axeImpact(x,y,t){
-  const eye=c[21]+1.72+(s.jump||0)-(s.crouch||0),off=s.third&&!s.scoped?axeView?.side||0:0
-  const a=new Float32Array(m.memory.buffer,m.trunkAim(x,y,eye,s.yaw,s.tilt||0,t.x,t.y,t.h,t.lo,t.hi,off,off?axeView.lift:0),5)
+ function axeImpact(t){
+  const q=aiming.line(c[21],m),eye=c[21]+1.72+(s.jump||0)-(s.crouch||0)
+  const a=new Float32Array(m.memory.buffer,m.trunkAim(q.px,q.py,eye,s.yaw,s.tilt||0,t.x,t.y,t.h,t.lo,t.hi,(q.z-eye)/Math.max(.05,Math.cos(s.tilt||0))),5)
   if(a[0]>0)Object.assign(t,{contact:a[0],r:a[1],dir:a[2],at:[a[3],a[4]]})
   return a[0]
+ }
+ // The trunks and stumps about the player, with their outlines.
+ function woodNear(x,y){
+  const v=new Float32Array(m.memory.buffer,m.woodNear(x,y,c[21],+festive),769),list=[]
+  for(let k=0;k<v[0];k++){
+   const [stump,a,b,z,h,lo,hi,ax,ay,ar,bx,by,br,top,need,hits]=v.subarray(1+16*k,17+16*k)
+   const d=Math.hypot(a-Math.fround(x),b-Math.fround(y)),key=point(a,b)
+   if(stump){
+    // Until it is drawn once, only its square metre is known.
+    if(d<=axeReach)list.push({x:a,y:b,z,h,r:ar||.6,key,foot:z,range:d,facing:d>.9?.63:-1,open:true,
+     tree:{x:a,y:b,key,stump:true,radius:ar,h:1,need,hits,d}})
+   }else list.push({bone:[a+ax,b+ay,z+.1,a+bx,b+by,z+top,ar,br],key,foot:z,range:d,facing:-1,extra:+(d>axeReach),open:true,
+    tree:{key,x:a,y:b,h,lo,hi,d}})
+  }
+  return list
  }
  // Every blow brings a tree closer to falling, wherever on the trunk it lands.
  // The engraving strokes of old rooms only deepen their own mark.
@@ -5674,34 +5664,28 @@ const fieldcraft=(()=>{
   return total
  }
  function scan(x,y,p){
-  const last=axeView?.actor===s?axeView.view:null
-  const arm=last?.shoulder
-  axeView={actor:s,view:p,side:arm?arm.reduce((a,b,i)=>a+b*last.basis[0][i],0):last?0:.64,
-   lift:arm?arm.reduce((a,b,i)=>a+b*last.basis[1][i],0):last?0:.36}
+  aiming.see(p)
   tree=null
   if(!eligible()||sitting)return
   // The cut creates a stump immediately. Falling timber is a separate body.
-  const trunk=m.findTree(x,y,s.yaw,c[21],+festive)
-  if((action?.mode===2||!trunk||c[167]<.55||c[168]>axeReach)&&m.findStump(x,y,s.yaw,c[21])){
-   tree={x:c[162],y:c[163],key:point(c[162],c[163]),stump:true,radius:c[166],h:1,need:c[165],hits:c[164],f:c[167],d:c[168]}
-   return
-  }
-  if(!trunk)return
-  const key=point(c[162],c[163])
-  const need=m.cutResistance(c[162],c[163],c[164])-(goods.axe&&!scope()?1:0)
-  const depth=scars.get(key)||0
-  tree={key,x:c[162],y:c[163],h:c[164],lo:c[165],hi:c[166],f:c[167],d:c[168],need,depth,hits:Math.round(depth*need)}
+  const found=aiming.pick('tree',aiming.line(c[21],m),woodNear(x,y))
+  if(!found)return
+  tree={...found.tree,aim:found.aim,f:found.aim.f}
+  if(tree.stump)return
+  const need=m.cutResistance(tree.x,tree.y,tree.h)-(goods.axe&&!scope()?1:0)
+  const depth=scars.get(tree.key)||0
+  Object.assign(tree,{need,depth,hits:Math.round(depth*need)})
  }
  function markAxe(p,x,y){
   c[118]=0
-  if(!tree||!axeOut()||tree.d>axeReach||tree.f<.55||carrying()||tree.fresh)return
+  if(!tree||!axeOut()||tree.d>axeReach||carrying()||tree.fresh)return
   if(!tree.wood&&!tree.brush){
    let h,dir,r
    if(tree.stump){
     h=tree.hits||tree.need===1?.055:m.cutHeight(tree.x,tree.y)*.51
     dir=Math.atan2(tree.y-y,tree.x-x);r=tree.radius||.2
    }else{
-    h=axeImpact(x,y,tree)
+    h=within(tree)?axeImpact(tree):-1
     if(h<=0){tree.miss=true;return}
     dir=tree.dir;r=tree.r
    }
@@ -5748,7 +5732,7 @@ const fieldcraft=(()=>{
    if(!action)notify('Axe · Aim at a tree within '+axeReach+' m · F to lift timber')
    return false
   }
-  if(tree.f<.55){notify('Turn '+turnHint()+' toward the trunk');return false}
+  if(!within(tree)&&tree.d<=axeReach){notify('Turn '+turnHint()+' toward the trunk');return false}
   if(tree.d>axeReach){notify('Step closer to the trunk');return false}
   swing={key:tree.key,start:s.time,struck:false,tree:{...tree,saw:null}}
   if(audio)trailSound('swing')
@@ -5761,6 +5745,11 @@ const fieldcraft=(()=>{
   // Commit to the chosen trunk through the backswing. Do not steal
   // the hit if the next frame sees a different trunk or a new yaw.
   const target=swing.tree
+  // The same trunk or stump, if it is still there and still meant.
+  const standing=t=>{
+   const o=woodNear(x,y).find(o=>o.key===t.key&&!!o.tree.stump===!!t.stump)
+   return o&&(o.aim=aiming.judge(aiming.line(c[21],m),o,true))?o:null
+  }
   if(Math.hypot(target.x-x,target.y-y)>axeReach+.25||!eligible()){
    return miss('Swing missed · Move within '+axeReach+' m')
   }
@@ -5781,8 +5770,9 @@ const fieldcraft=(()=>{
    return
   }
   if(target.stump){
-   if(m.findStump(x,y,s.yaw,c[21])&&point(c[162],c[163])===target.key){
-    const done=!!c[164]||c[165]===1
+   const now=standing(target)
+   if(now){
+    const done=!!now.tree.hits||now.tree.need===1
     if(!forge.campEdit(target.x,target.y,1,done?53:57))return
     if(audio)trailSound(done?'crack':'chop')
     if(done){tree=null;releaseAxe()}
@@ -5790,11 +5780,10 @@ const fieldcraft=(()=>{
    }
    return
   }
-  if(!m.findTree(x,y,Math.atan2(target.x-x,target.y-y),c[21],+festive)||point(c[162],c[163])!==target.key){
-   return miss('Trunk blocked or already cut')
-  }
+  const now=standing(target)
+  if(!now)return miss('Trunk blocked or already cut')
   const {contact:was,dir:from}=target
-  let contact=axeImpact(x,y,target)
+  let contact=now.aim.sure||now.aim.f>=.94?axeImpact(target):-1
   if(contact<=0)return miss('Swing missed · Face the trunk and adjust height')
   tree=target;impact=s.time
   const online=scope()
@@ -6772,7 +6761,7 @@ const fieldcraft=(()=>{
    const [x,y]=alpine.local(s)
    if(trail.torchTool)mountTorch(x,y,Math.sin(s.yaw),Math.cos(s.yaw),trail.sling,p)
    if(trail.pickaxe||axeOut()){
-    const t=trail.pickaxe&&(brush?.rock?brush:vein(x,y,Math.sin(s.yaw),Math.cos(s.yaw))||forge.mineTarget())
+    const t=trail.pickaxe&&(minable(x,y)||forge.mineTarget())
     if(preview?.poses){
      instruments.assembly(p,carrying(),preview)
      if($('loadGuide')?.checked&&dynamics?.balance&&!preview?.driven)instruments.supports(p,preview,()=>dynamics.balance(preview.poses,moving?.source))
@@ -7365,10 +7354,10 @@ const fieldcraft=(()=>{
    $('lightHand').setAttribute('aria-pressed',String(torch))
    lastDisplay=text+clock+torch
   }
-  const ready=tree&&!tree.miss&&tree.f>=.55&&tree.d<=axeReach
+  const ready=tree&&!tree.miss&&within(tree)
   const hitText=clock&&s.time-impact<.32&&s.time>=impact
   let hint=(axeOut()?woodHint():null)??(action?.mode===2&&!ready?(s.time-action.start<fallTime(action.h)?'Timber!':s.time-action.start<fallTime(action.h)+.8?'Splitting '+action.n+' logs':'Walk up to each log'):tree?
-   (tree.miss?'Aim at the trunk':tree.stump?'Chop stump':tree.f<.55?'Turn '+turnHint()+' to trunk':tree.d>axeReach?'Step closer · '+axeReach+' m reach':hitText?'Hit!':pad.using?'Hold RT · Chop':'Hold click or X · Chop')+'  ·  '+tree.d.toFixed(1)+' m  ·  '+(tree.stump?tree.hits+'/'+tree.need:'Cut '+Math.round(tree.depth*100)+'%'):nearDrop||'')
+   (tree.d>axeReach?'Step closer · '+axeReach+' m reach':!within(tree)?'Turn '+turnHint()+' to trunk':tree.miss?'Aim at the trunk':tree.stump?'Chop stump':hitText?'Hit!':pad.using?'Hold RT · Chop':'Hold click or X · Chop')+'  ·  '+tree.d.toFixed(1)+' m  ·  '+(tree.stump?tree.hits+'/'+tree.need:'Cut '+Math.round(tree.depth*100)+'%'):nearDrop||'')
   if(tree&&!tree.wood&&!tree.brush&&!axeOut()&&!pad.using)hint=lighting()?'Click · Ignite':'Click · Chop tree'
   if(pad.using&&pad.legend){
    if(lighting()&&tree)hint='RT  Ignite'
@@ -7506,7 +7495,7 @@ const fieldcraft=(()=>{
   locate(x,y);scan(x,y,p);woodFrame(x,y,on);groundTarget(p,x,y);markAxe(p,x,y)
   if(m.targetOre){
    const ore=on&&!paused&&!panel&&!brush&&!focus&&typeof trail!=='undefined'&&trail.pickaxe&&
-    (typeof earthBoot==='undefined'||earthBoot.state.highlight!==false)&&vein(x,y,Math.sin(s.yaw),Math.cos(s.yaw))
+    (typeof earthBoot==='undefined'||earthBoot.state.highlight!==false)&&vein(x,y)
    m.targetOre(+!!ore,ore?.a||0,ore?.b||0,ore?.part||0)
   }
   if(!on||panel||paused||!axeOut()||s.swim||s.wings&&!sawActive())releaseAxe()
@@ -7533,7 +7522,7 @@ const fieldcraft=(()=>{
    }
   }
   if(!swing&&heldAxe){
-   if(lockKey!=null&&tree?.key!==lockKey||tree&&(tree.f<.55||tree.d>axeReach||tree.stage===3)||carrying())releaseAxe()
+   if(lockKey!=null&&tree?.key!==lockKey||tree&&(!within(tree)||tree.stage===3)||carrying())releaseAxe()
    else if(chop())lockKey=swing?.key??null
    else releaseAxe()
   }
@@ -7635,7 +7624,7 @@ const fieldcraft=(()=>{
  const reachTo=point=>{if(!gesture&&!carrying())gesture={start:s.time,actor:{stage:3},grip:{at:()=>point},end:.2}}
  return {prepareImpact:()=>dynamics?.flush(true),reachTo,destroyArea,wellPose,windWell,timberNear,searchRecipes,guideGem,guideGems:()=>gems.map(g=>({name:g[0],sources:g[2].split(' '),art:gemBadge(g),owned:goods[g[0]]||0})),checkMaterial,signPlaces:()=>shop?.signPlaces()||[],inspect,harvestTarget,counterNear,counterRay,counterNear,counterAnchor,counterSpot,counterTop,sameCounter,gatherLoose,surveyPen,rackAck,get siteHint(){return siteHint},get hoverSite(){
   if(!eligible()||focus||carrying()||paused||panel||typeof earthBoot!=='undefined'&&earthBoot.state.highlight===false)return
-  if(tree&&!tree.wood&&tree.d<=axeReach&&tree.f>=.55&&(!siteHint||tree.d<siteHint.d))return tree
+  if(tree&&!tree.wood&&tree.d<=axeReach&&tree.aim.sure&&(!siteHint||tree.aim.cost<siteHint.aim.cost))return tree
   return siteHint
  },prepareWood,collectBrush,inspectText,awardSample,undoSample,get rockHint(){
    const name=inspectText(4.5).split(' · ')[0];let struck

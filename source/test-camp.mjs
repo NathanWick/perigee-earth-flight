@@ -1,4 +1,5 @@
 // Replay the actual game systems against isolated local storage.
+import {stumpNear} from './aiming-fixture.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
 const wasm=new WebAssembly.Instance(new WebAssembly.Module(read('public/earth3d.wasm'))).exports
@@ -6,7 +7,7 @@ wasm.prepare();wasm.bake()
 const c=new Float32Array(wasm.memory.buffer,wasm.config(),256)
 const data=new Map(),storage={setItem:(k,v)=>data.set(k,v),getItem:k=>data.get(k)}
 const stub=()=>({children:[],style:{},dataset:{},classList:{add(){},remove(){}},append(b){this.children.push(b)},firstChild:{},setAttribute(){},addEventListener(){},showModal(){this.open=true},close(){this.open=false}})
-const code=['physics','universe','alpine','forge','camp'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+const code=['physics','universe','alpine','aiming','forge','camp'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
 const run=(online=false)=>{
  const el={},$=id=>el[id]??=stub()
  const stream=online?`const room='a'.repeat(32),liveWorld={on(id,fn){if(id===1)this.handler=fn},post(row){this.last=row;this.handler(row,{age:0,id:crypto.randomUUID().replaceAll('-',''),mine:true})}}`:''
@@ -97,7 +98,7 @@ assert.match(game.notice,/First log/)
 frame(.31);frame(.01)
 assert(cut());frame(.22);draw()
 assert.equal(JSON.parse(data.get('perigee.pack.v1')).drops.length,6)
-assert(!wasm.findStump(-10,5.8,0,c[21]))
+assert(!stumpNear(wasm,-10,5.8,c[21]))
 console.log('Both stump hits landed before the original trunk log bounce ended')
 data.clear();for(const [k,v] of beforeStump)data.set(k,v)
 reload();game.at(-10,5.8)
@@ -446,7 +447,7 @@ wasm.setCut(117,120,.24)
 assert(wasm.notch(117,120,Math.PI,-.055)<.06)
 assert(wasm.notch(117,120,0,.2)>.39)
 console.log('Independent strikes and shallow engraving passed')
-const meet=(x,y,eye,tilt,t)=>new Float32Array(wasm.memory.buffer,wasm.trunkAim(x,y,eye,0,tilt,t.x,t.y,t.h,t.lo,t.hi,0,0),1)[0]
+const meet=(x,y,eye,tilt,t)=>new Float32Array(wasm.memory.buffer,wasm.trunkAim(x,y,eye,0,tilt,t.x,t.y,t.h,t.lo,t.hi,0),1)[0]
 game.at(-28,36.8);game.s.yaw=0;game.s.jump=0;frame()
 const pine=game.kit.target
 assert(pine&&!pine.stump)
@@ -471,7 +472,7 @@ data.clear();wasm.resetWorld();wasm.clearGrove();c.fill(0)
  game.s.third=true
  game.at(-10.64,5.8);frame(.04)
  assert.equal(game.kit.target.x,-10)
- assert(meet(-10.64,5.8,1.72,.38,{x:-10,y:8,h:14,lo:0,hi:0})<0)
+ assert(!aiming.judge(aiming.ray(-10.64,5.8,1.72,0,.38),{x:-10,y:8,z:0,h:3.6,r:.3}))
  assert(cut());frame(.24)
  assert.equal(game.last()[0],1)
  assert.equal(game.last()[1],-10)

@@ -41,24 +41,20 @@ API(treeSpan) int treeSpan(float x,float y,float yaw){
  }
  return woodland::visit(x,y,10,[&](Fir p,U){return obstruct(p);});
 }
-API(findTree) int findTree(float x,float y,float angle,float feet,int festive){
- float best=1e6f;
+// Every standing tree within five metres that is not behind a wall.
+template<class Visit> void treesAbout(float x,float y,float feet,int festive,Visit visit){
  auto check=[&](Fir p,U id){
-  float u=p.x-x,v=p.y-y,d2=u*u+v*v;
-  if(d2>5.f*5.f||gone(p.x,p.y)||woodland::blocked(p))return;
+  float u=p.x-x,v=p.y-y;
+  if(u*u+v*v>5.f*5.f||gone(p.x,p.y)||woodland::blocked(p))return;
   float z=terrainZ(p.x,p.y);
   if(ab(feet-z)>2.4f)return;
   auto biome=habitat(p.x,p.y);
   if(p.h>4&&biome.kind==1&&biome.w>rand1(id+72))return;
-  float d=root(d2),f=(u*sin1(angle)+v*cos1(angle))/mx(.01f,d);
-  float score=d+(1-f)*7+(d>3.2f&&f<.94f?1.6f:0);
-  if(score>=best)return;
   for(int i=1;i<6;i++){
    float a=x+u*(i/6.f),b=y+v*(i/6.f);
    if(modified(fl(a),fl(b))&&elevation(a,b)>feet+.8f)return;
   }
-  best=score;params[162]=p.x;params[163]=p.y;params[164]=p.h;params[165]=id&65535;
-  params[166]=id>>16;params[167]=f;params[168]=d;
+  visit(p,id,z);
  };
  for(auto &t:perches)if(t.p.h&&ab(T-t.time)<1)check(t.p,t.id);
  if(festive){check({-6.18f,11.8f,7.42f},12);check({6.18f,11.8f,7.42f},24);}
@@ -68,6 +64,18 @@ API(findTree) int findTree(float x,float y,float angle,float feet,int festive){
   Fir t;if(firAt(i,j,t))check(t,seed(i,j));
  }
  woodland::visit(x,y,5,[&](Fir p,U id){check(p,id);return false;});
+}
+// The tree nearest to a place in some direction. The crosshair does not ask
+// here, see woodNear.
+API(findTree) int findTree(float x,float y,float angle,float feet,int festive){
+ float best=1e6f;
+ treesAbout(x,y,feet,festive,[&](Fir p,U id,float){
+  float u=p.x-x,v=p.y-y,d=root(u*u+v*v),f=(u*sin1(angle)+v*cos1(angle))/mx(.01f,d);
+  float score=d+(1-f)*7+(d>3.2f&&f<.94f?1.6f:0);
+  if(score>=best)return;
+  best=score;params[162]=p.x;params[163]=p.y;params[164]=p.h;params[165]=id&65535;
+  params[166]=id>>16;params[167]=f;params[168]=d;
+ });
  return best<1e5f;
 }
 void timber(V a,V b,float r,U bark=0x673822,float roll=0,int sides=16,bool rings=true){
@@ -653,18 +661,36 @@ API(grassland) int grassland(int a,int b){
  return (k==0||k==3||k==5||k==6)&&z<200&&!modified(a,b)&&shoreDistance(x,y)>1
   &&ab(elevation(x,y)-z)<.18f&&ab(terrainZ(x+1,y)-z)<.32f&&ab(terrainZ(x,y+1)-z)<.32f;
 }
-API(findStump) int findStump(float x,float y,float yaw,float feet){
- if(!total)return 0;
- float best=3.21f;
- for(int a=fl(x)-4;a<=fl(x)+4;a++)for(int b=fl(y)-4;b<=fl(y)+4;b++){
-  auto &p=cell(a,b);if(!p.used||p.removed)continue;
-  float tx=p.radius?p.cx:a+.5f,ty=p.radius?p.cy:b+.5f;
-  float u=tx-x,v=ty-y,d=root(u*u+v*v);
-  float f=(u*sin1(yaw)+v*cos1(yaw))/mx(.01f,d);
-  if(d>best||(d>.9f&&f<.63f)||ab(terrainZ(a+.5f,b+.5f)-feet)>1.85f)continue;
-  params[165]=p.height>0&&p.height<=.5f?1:2;params[164]=p.chipped;params[162]=tx;params[163]=ty;params[166]=p.radius;params[167]=1;params[168]=d;best=d;
+// Every trunk and stump about the player, for the page to choose from
+// (public/aiming.js). Rows of 16: stump, x, y, ground, then for a tree its
+// height, two halves of its id, and the middle and radius of the trunk near the
+// ground and at the highest place an axe reaches, with that height. A stump has
+// its height, radius, and the blows it needs and has had.
+constexpr int woodRows=48;
+float woodList[1+woodRows*16];
+API(woodNear) float* woodNear(float x,float y,float feet,int festive){
+ int n=0;
+ treesAbout(x,y,feet,festive,[&](Fir p,U id,float z){
+  if(n>=woodRows)return;
+  float* v=woodList+1+16*n++;
+  const int kind=treeKind(p.x,p.y,p.h,id,z);
+  const float top=p.h<4?1.f:mn(3.6f,p.h-.3f);
+  const auto a=trunkAt(p.x,p.y,p.h,id,kind,.1f),b=trunkAt(p.x,p.y,p.h,id,kind,top);
+  v[0]=0;v[1]=p.x;v[2]=p.y;v[3]=z;v[4]=p.h;v[5]=id&65535;v[6]=id>>16;
+  v[7]=a.x;v[8]=a.y;v[9]=a.r;v[10]=b.x;v[11]=b.y;v[12]=b.r;v[13]=top;v[14]=v[15]=0;
+ });
+ if(total)for(int a=fl(x)-4;a<=fl(x)+4;a++)for(int b=fl(y)-4;b<=fl(y)+4;b++){
+  auto &p=cell(a,b);
+  if(!p.used||p.removed||n>=woodRows)continue;
+  const float z=terrainZ(a+.5f,b+.5f);
+  if(ab(z-feet)>1.85f)continue;
+  float* v=woodList+1+16*n++;
+  for(int i=0;i<16;i++)v[i]=0;
+  v[0]=1;v[1]=p.radius?p.cx:a+.5f;v[2]=p.radius?p.cy:b+.5f;v[3]=z;v[4]=p.height>0?p.height:1;
+  v[9]=p.radius;v[14]=p.height>0&&p.height<=.5f?1:2;v[15]=p.chipped;
  }
- return best<3.21f;
+ woodList[0]=n;
+ return woodList;
 }
 // How far a stroke has gone. The arm winds up, gathers speed all the way into
 // the hit, then either carries on through or bites and holds.
@@ -741,28 +767,24 @@ float carryBob(){return .008f*sin1(T*1.7f)+.016f*sat(params[129]*.28f)*sin1(2*pi
 // 0 at a walk, 1 at a full run.
 float sprint(){return sm(6.6f,11,params[129])*(1-pilot[47]);}
 // Where the crosshair meets a trunk: height, bark radius, bearing, then the
-// centre of the trunk there. `side` and `lift` move the ray to the camera of the
-// third person view. Aim is forgiving: a little beside the bark still counts,
-// and the ground just in front of the roots counts as the foot of the tree.
-constexpr float axeReach=3.6f,axeSlack=.2f,footSlack=.6f;
+// centre of the trunk there. `lift` raises the ray to the camera of the third
+// person view. Whether the trunk is meant at all is up to public/aiming.js.
+constexpr float axeReach=3.6f;
 float aim[5];
-API(trunkAim) float* trunkAim(float x,float y,float eye,float yaw,float pitch,float tx,float ty,float ht,int lo,int hi,float side,float lift){
+API(trunkAim) float* trunkAim(float x,float y,float eye,float yaw,float pitch,float tx,float ty,float ht,int lo,int hi,float lift){
  aim[0]=-1;
  const float dx=tx-x,dy=ty-y,sy=sin1(yaw),cy=cos1(yaw);
  if(dx*dx+dy*dy>sq(axeReach)||ab(pitch)>1.49f)return aim;
  const U id=U(lo)+(U(hi)<<16);
  const float floor=terrainZ(tx,ty),slope=sin1(pitch)/cos1(pitch),top=ht<4?1.f:mn(3.6f,ht-.3f);
  const int kind=treeKind(tx,ty,ht,id,floor);
- Girdle b{};float h=1,ray=1;
+ Girdle b{};float h=1;
  for(int i=0;i<4;i++){
   b=trunkAt(tx,ty,ht,id,kind,h);
   const float front=(dx+b.x)*sy+(dy+b.y)*cy;
   if(front<=0)return aim;
-  ray=eye+lift/cos1(pitch)-mx(0,front-b.r)*slope-floor;
-  h=mn(top,mx(.2f,ray));
+  h=mn(top,mx(.2f,eye+lift/cos1(pitch)-mx(0,front-b.r)*slope-floor));
  }
- if(ab((dx+b.x)*cy-(dy+b.y)*sy-side)>b.r+axeSlack)return aim;
- if(ray>top+.4f||(ray<0&&-ray>footSlack*slope))return aim;
  aim[0]=h;aim[1]=b.r;aim[2]=angleOf(dy+b.y,dx+b.x);aim[3]=b.x;aim[4]=b.y;
  return aim;
 }
