@@ -235,10 +235,10 @@ float pace(float need,float stroll,float run,float stamina){
  if(need>.70f)return run*(.78f+.22f*stamina);
  return mix(stroll*1.08f,run*.65f,sm(.4f,.70f,need));
 }
-// Whether there is enough rain on this spot to drink. One place to ask, for
-// when the ground keeps its own moisture.
+// Whether there is enough rain on this spot to drink. Hollows stay full for a
+// while after a proper downpour, as long as the ground is soaked.
 bool rainwater(double x,double y){
- return wet>.4f&&!planet::barren()&&winterCover(x,y,terrainZ(x,y))<.2f;
+ return (wet>.4f||ground::rained(x,y)>.7f&&ground::plot(x,y).kind.drink<2)&&!planet::barren()&&winterCover(x,y,terrainZ(x,y))<.2f;
 }
 bool visit(Agent &o,int t,float k,float stroll,float run,const Peer *prey){
  const bool shoreFood=all[t].food==fish||all[t].food==lives::filter;
