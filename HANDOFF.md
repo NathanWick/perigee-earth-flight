@@ -291,6 +291,9 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 - The look follows from the date. `succession::leafing` and `foliage` give leaves and colour, `winterCover` the snow, `treeScale` the age. Never play days forward to find a look.
 - No pop between levels: before a level changes, the leaves that the next one lacks shrink to nothing and the rest grow (`SPREAD`, `SHARE`, `morph` in the shader). Only the last model dissolves into its picture. If you change one of these numbers, check a slow approach from 400 m.
 - The engine still draws stumps, axe cuts and the trunks of cut, falling and carried trees. It hands over their branches as poses (`standCrowns`). `trunk` in stand.h and `trunk` in `kinds` are the same numbers: change them together.
+- Fallen leaves leave twigs. Every leaf card has its own moment in autumn, and turns into a spray of bare twigs in place (`twiggy`), so a crown keeps its size all year. Dead and burnt trees drop the cards. Far pictures exist in four states (`state`: in leaf, half shed, bare, dead), and a model settles on the state of its picture (`settle`, `worn`) well before the picture takes over. Pictures are taken when a tree first needs one, and reused when the season turns (`show`, `clear`).
+- A picture stores the model's own brightness, leaf values up from .52 and wood values down from .48, so blending never turns one into the other. Twigs are finer than its pixels: the edge in the card shader keeps a bare crown as full as the model, and depends on size and on the angle from above. After a change compare oak, birch and beech from the side and from above at 75, 100 and 150 pixels.
+- `barkPaint` paints the bark of all kinds once at the start, on the graphics card. Trunks, axe cuts, falling and lying trees, stumps and logs all wear it through `barkInk`. For wood that the engine draws, `lay` hands alpine.js the axis of the nearest trunks (alpha code 78), so the bark stays put from the first cut to the ground. `stand::wrap` writes the place on the bark into the low colour bits of a cut log (alpha code 79). `bonds::recolor` keeps those bits.
 - Squares refill nearest first, at most about 2 ms a frame, and four of them share one draw call (`blockOf`). The closest sun map takes real models and the wider ones pictures turned to the sun. `stand.stats` in the console shows trees, triangles, calls and squares still waiting.
 - Trees bend in a blast through the shared `blastShader`. The forest layer in `alpine.js` and the crowns in `metro.js` are skipped while `stand` exists.
 - Run `node source/test-stand.mjs` and `node source/test-shockwave.mjs`.
@@ -982,6 +985,21 @@ a few hundredths of a second. `fells` in a spec multiplies the reach of a
 machine such as the tractor. A new vehicle, a motorcycle for example, needs
 only its own spec.
 
+Nathan wants vehicles to feel heavier than life in the air (2026-12-24). `heft`
+in buggy.js (2.2) is how many times faster than a stone they drop. On the ground
+the same extra weight presses them to the road along its normal, so a crest or
+ramp needs speed, while grip and climbing stay as they were. Water and the
+Roadster's jets take it off again. Loose parts fall at the ordinary rate.
+
+Things that go over share one form: a round column with `give`, the force that
+starts it over, the work until it is down and `fall(u,v,speed)`. Trees get theirs
+from `trunkHold`. `posts()` in buggy.js collects the rest: `roadPosts` in
+source/race-markers.h (track flags, the gate, bridge piers) and `collapse.posts`
+(the city's lamps, traffic lights, bins and hydrants). One without `give` is
+concrete: it stops or wrecks the vehicle and throws it back a little. Track
+flags stay down for the session only. City ones use the city's own edit, in solo
+worlds. The rail along a bridge is a fixed member in `solidMembers`.
+
 public/crumple.js holds the dents: a coarse cage around the body whose points
 get pushed in. source/crumple.h moves every panel with the cage and leaves out
 parts that broke off. `dentCage` has slot 0 for the driven vehicle and one per
@@ -990,7 +1008,9 @@ parked row. Damage lasts for the session and is not in the save format.
 public/pieces.js is the general way to turn one thing into several: `split` and
 `launch` give a parent's motion to free bodies, and `born` turns a piece into
 another actor once it lies still. source/pieces.h draws them. Add a shape to
-both files. source/test-crashes.mjs holds the real-world limits.
+both files. Rows hold places in the chart, never measured from the player: the
+camera moves after they are written. Parts leave with the speed from before the
+first touch and glance off trunks and posts. source/test-crashes.mjs holds the real-world limits.
 
 ### Vehicles in water
 

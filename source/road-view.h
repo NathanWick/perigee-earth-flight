@@ -93,8 +93,8 @@ void draw(){
     if(bridge){
      for(int sign=-1;sign<=1;sign+=2){
       float u=10.55f*sign;
-      quad(point(k,u,-.78f),point(last,u,-.78f),point(last,u,.54f),point(k,u,.54f),0xa7a49e);
-      strip(u-.19f,u+.19f,.54f,0xc6c3bd);
+      quad(point(k,u,-.78f),point(last,u,-.78f),point(last,u,rail),point(k,u,rail),0xa7a49e);
+      strip(u-.19f,u+.19f,rail,0xc6c3bd);
      }
      quad(point(k,-10.6f,-.78f),point(last,-10.6f,-.78f),point(last,10.6f,-.78f),point(k,10.6f,-.78f),0x79766d);
      if(int(k/12)%4==0)for(int sign=-1;sign<=1;sign+=2){

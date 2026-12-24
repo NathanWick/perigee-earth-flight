@@ -7,7 +7,7 @@ import {m as engine} from './earth-fixture.mjs'
 const code=['bodies','pieces','crumple','buggy'].map(n=>read('public/'+n+'.js','utf8')).join('')
 const spawn=Function('ground','kind','kit',code+`
  const fieldcraft=kit,s={body:0,lat:0,lon:0,h:0,feet:0,walk:true,x:0,y:0,yaw:0,tilt:0,ship:{},jump:0,time:0},
- m={modified:()=>0,elevation:ground,terrainLevel:ground,waterDepth:kit.depth||(()=>0),ceiling:()=>99999,footing:ground},
+ m={modified:()=>0,elevation:ground,terrainLevel:ground,waterDepth:kit.depth||(()=>0),ceiling:()=>99999,footing:ground,...kit.map},
  alpine={local:q=>[q.x,q.y],height:q=>ground(q.x,q.y),hydro:()=>m,deflect:(q,x,y)=>[x,y]},
  chartMove=(q,x,y)=>{q.x+=x;q.y+=y},smooth=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)},
  surfaceDelta=()=>[0,0,999],notify=t=>{s.notice=t}
@@ -37,10 +37,11 @@ const fast=s=>s.v>27.78
  }
  const l=run('buggy').buggy.limits(run('buggy').s);assert(l.turnRadius(20)>l.turnRadius(3)&&l.brake<11)
 }
-// Off a cliff: free fall takes sqrt(2h/g), and the nose drops on the way.
+// Off a cliff. Vehicles drop 2.2 times faster than free fall, sqrt(2h/2.2g),
+// because Nathan wants them heavy. The nose drops on the way.
 {
  const cliff=(x,y)=>y<30?12:0,f=run('buggy',{ground:cliff,v:15})
- assert(f.air>1.3&&f.air<1.9,'12 m takes about 1.6 s, not '+f.air)
+ assert(f.air>.8&&f.air<1.25,'12 m takes about 1.1 s, not '+f.air)
  assert(run('buggy',{ground:cliff,v:30}).dead,'a fast drop of 12 m wrecks a truck')
  const step=run('buggy',{ground:(x,y)=>y<30?1:0,v:12});assert(!step.b.wreck?.lost,'a metre does not')
  // Games hear of a wreck once.
@@ -50,7 +51,14 @@ const fast=s=>s.v>27.78
  // The same fall on the Moon.
  const moon=spawn(cliff,'buggy',{});moon.physicalBodies.pull=.165;moon.s.v=moon.s.north=15
  let air=0;for(let i=0;i<1500;i++){moon.tick();if(!moon.s.rover.contacts)air++}
- assert(air/120>3.4,'gravity can be changed '+air/120);assert(!moon.b?.wreck?.lost)
+ assert(air/120>2.2,'gravity can be changed '+air/120);assert(!moon.b?.wreck?.lost)
+}
+// Getting air takes a real jump and real speed.
+{
+ const hump=(x,y)=>y>30&&y<42?.8*Math.sin(Math.PI*(y-30)/12)**2:0,hill=(x,y)=>y>30&&y<90?4*Math.sin(Math.PI*(y-30)/60)**2:0
+ const ramp=(x,y)=>y>30&&y<42?(y-30)*.2:0,air=(ground,v)=>run('buggy',{ground,v,input:{forward:.4}}).air
+ assert.equal(air(hump,13),0,'a hump at 47 km/h keeps the wheels down');assert.equal(air(hill,30),0,'and so does a hill at 108')
+ assert(air(ramp,25)>.4&&air(ramp,25)<.8&&air(ramp,35)>air(ramp,18),'a ramp at speed still jumps')
 }
 // Tripped by a kerb while sliding sideways. The body rolls along the ground.
 for(const v of [10,17,25,35]){
@@ -83,6 +91,30 @@ const crash=(kind,r,v,input={},y=12)=>{
 for(const kind of ['buggy','tractor']){
  const tree={type:0,x:.4,y:12,z:0,h:9,r:.1},f=run(kind,{v:12,input:{forward:1},kit:{columns:()=>[tree],ramTree:()=>{}}})
  assert(f.s.y<12&&!f.dead,'a sapling that stays up wrecks nothing')
+}
+// Loose parts go on the way the vehicle was going, each a little differently.
+{
+ let back=0,all=0;const places=new Set
+ for(const [x,r,v] of [[.2,.45,16],[.2,.45,24],[1,.45,24],[-.9,.4,30],[.4,.6,30],[0,.5,20]]){
+  const tree={type:0,x,y:12,z:0,h:9,r},f=run('buggy',{v,kit:{columns:()=>[tree],ramTree:()=>{}}})
+  for(const p of f.pieces.list){all++;if(p.p[1]<9)back++;places.add(Math.round(p.p[0]*4))
+   if(p.shape==='wheel')assert(p.p[1]>11,'a tyre never bounces back the way it came: '+p.p[1])}
+ }
+ assert(all>20&&back/all<.15,'few parts fall behind the crash: '+back+' of '+all);assert(places.size>12,'and no two lie alike')
+}
+// Posts give way when hit hard enough. Concrete throws the vehicle back.
+{
+ const row=new Float32Array(16),down=[]
+ const post=(fast,v)=>{
+  const memory={buffer:row.buffer},kit={columns:()=>[],ramTree:()=>assert.fail('a post is no tree'),map:{memory,roadPosts:()=>{row[0]=kit.gone?0:1;row.set([.3,12,0,4,fast?.92:.13,+fast,7],1);return 0},leanPost:(id,dir,lean)=>{kit.gone=true;down.push([id,dir,lean])}}}
+  let slowest=9;const f=run('buggy',{v,kit,until:s=>{slowest=Math.min(slowest,s.north);return false}})
+  return {...f,gone:!!kit.gone,slowest}
+ }
+ const flag=post(false,12);assert(flag.gone&&flag.s.y>16&&!flag.dead,'a flag post goes over')
+ assert.equal(down.at(-1)[0],7);assert(down.at(-1)[2]>1.5&&Math.abs(down.at(-1)[1]-Math.PI/2)<.4,'and falls the way it was pushed, to the ground')
+ const nudge=post(false,1.2);assert(!nudge.gone&&nudge.s.y<9.5,'a nudge leaves it standing')
+ const slow=post(true,6);assert(!slow.gone&&slow.slowest<-.2&&!slow.dead,'concrete bounces a slow truck back '+slow.slowest)
+ const hard=post(true,26);assert(hard.dead&&hard.s.y<12&&hard.slowest<-1,'and wrecks a fast one')
 }
 // One thing becomes many, and a piece can become something else.
 {
@@ -136,7 +168,16 @@ for(const kind of ['buggy','tractor']){
  const h=read('source/crumple.h','utf8'),[a,b,c]=f.crumple.size
  assert(h.includes(`A=${a},B=${b},C=${c}`))
  f.crumple.draw(engine,0,f.b);f.pieces.draw(engine,0,0)
- assert.equal(new Float32Array(memory.buffer,dentCage(),1)[0],1);assert(new Float32Array(memory.buffer,pieceRows(),1)[0]>=5)
+ assert.equal(new Float32Array(memory.buffer,dentCage(),1)[0],1);
+ // Places are in the chart. Measured from the player they swung round with the
+ // camera, which moves after they are written.
+ const rows=new Float32Array(memory.buffer,pieceRows(),21),first=[...rows];assert(rows[0]>=5)
+ f.pieces.draw(engine,3,-2);const p=f.pieces.list.find(p=>Math.abs(p.p[0]-rows[2])<1e-3&&Math.abs(p.p[1]-rows[3])<1e-3)
+ assert(p&&read('source/earth.cpp','utf8').includes('V center={q[1],q[2],q[3]};'),'parts stay where they lie')
+ // The race track's posts, from the engine itself.
+ engine.racewayEnabled(1);let v=new Float32Array(memory.buffer,engine.roadPosts(-157,0,5),8);assert(v[0]===1&&!v[6]);const id=v[7]
+ engine.leanPost(id,0,1);assert.equal(new Float32Array(memory.buffer,engine.roadPosts(-157,0,5),1)[0],0,'one that is down is out of the way')
+ engine.leanPost(id,0,0);v=new Float32Array(memory.buffer,engine.roadPosts(-157,-111,3),8);assert(v[0]===1&&v[6]===1,'the gate stands fast');engine.racewayEnabled(0)
  f.crumple.draw(engine,0,null);assert.equal(new Float32Array(memory.buffer,dentCage(),1)[0],0)
 }
 console.log('Real speeds, drops, trips, trunks, dents, loose parts and water passed')

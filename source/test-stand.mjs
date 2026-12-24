@@ -55,6 +55,22 @@ m.fell(Math.floor(felled.x),Math.floor(felled.y))
 assert.equal(count,1)
 assert.notEqual(m.standStamp(),before)
 assert.equal(around(felled.x,felled.y,1).filter(d=>Math.hypot(d.x-felled.x,d.y-felled.y)<.02).length,0,'a felled tree is still drawn')
+// A cut log says on each corner where it lies on the bark of its own kind.
+{
+ const look=(x,y,ahead)=>{c.set([x,y-ahead,1.72,c[3]+1/30,0,0,1.235,1,0,0,0,0,1,0,1,0,0]);c[21]=m.walkHeight(x,y-ahead);c[22]=1.72;m.render(960,600,2,0);return new Uint32Array(m.memory.buffer,m.geometry(),12*m.triangles())}
+ c[128]=c[131]=c[20]=1;c.set([1,-.6,-.42,.67,1,.45,-.6,-.42,.67],170);m.enableWalkTrees()
+ const x=300,y=300,z=m.elevation(x,y)+.4,row=new Float32Array(m.memory.buffer,m.stemData(),16)
+ for(const [bark,kind] of [[0x70432a,0],[0x693c25,1],[0xcac6aa,2],[0x755137,3]]){
+  row.fill(0);row.set([x-1,y,z,x+1,y,z,.25,bark,3]);m.stemSize(1,1)
+  const v=look(x,y,3),seen=new Set();let n=0
+  for(let i=3;i<v.length;i+=4)if(v[i]>>>24===79){
+   const r=v[i]&7,g=v[i]>>8&7,b=v[i]>>16&15,bits=r|g<<3|b<<6;n++
+   assert((bits&15)<=8);assert.equal(bits>>4&3,kind,'a log wears the bark of another tree');seen.add(bits>>6)
+  }
+  assert(n>=30,'a log has no bark');assert.deepEqual([...seen].sort((a,b)=>a-b),[0,6],'bark is stretched along a log of two metres')
+ }
+ m.stemSize(0,1)
+}
 // Without a card that can hold the models, nothing attaches and the engine
 // goes on drawing its own trees.
 m.standOn(0)

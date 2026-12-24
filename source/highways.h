@@ -1,5 +1,6 @@
 // A fixed geographic graph. Only routes near the addressed 8 km cell
 // participate in grading, planting or deck support.
+float surveyTerrain(float x,float y);
 namespace highways {
 constexpr int capacity=12000,limit=100000;
 struct Link{V a,d;float inverse,length,start;int number;};
@@ -135,5 +136,28 @@ float grade(float x,float y,float rock){
  float fill=sm(0,12,bank)*(1-sm(12,28,lift));
  float verge=mn(300,31+.86f*ab(lift));
  return mix(rock,at,sm(verge,13,a.distance)*(lift>0?fill:1));
+}
+// The concrete beside and below a bridge, for whatever drives into it. Same
+// layout as the drawing: stretches of 12 m, and a pair of piers every fourth.
+constexpr float rail=.95f;
+template<class F> void bridges(float x,float y,float range,F stretch){
+ if(!size||planet::id)return;
+ const int i=int(fl(x))>>13,j=int(fl(y))>>13;
+ for(int key=heads[seed(i,j)&65535];key;key=refs[key-1].next){
+  auto &b=refs[key-1];if(b.i!=i||b.j!=j)continue;
+  auto &r=road[b.k];
+  const V dir=r.d*(1/r.length),side={dir.y,-dir.x,0},p=V{x,y,0}-r.a;
+  const float along=dot(p,dir);
+  if(ab(dot(p,side))>11+range||along<-range||along>r.length+range)continue;
+  for(float k=mx(0,fl((along-range)/12)*12);k<mn(r.length,along+range);k+=12){
+   const float last=mn(k+12,r.length);const V mid=r.a+dir*((k+last)*.5f);
+   if(level(mid.x,mid.y)-surveyTerrain(mid.x,mid.y)>1.6f)stretch(r.a+dir*k,r.a+dir*last,side,int(k/12));
+  }
+ }
+}
+template<class F> void piers(float x,float y,float range,F pier){
+ bridges(x,y,range,[&](V a,V,V side,int n){
+  if(n%4==0)for(int sign=-1;sign<=1;sign+=2){V q=a+side*(6*sign);q.z=level(q.x,q.y)-.4f;pier(q,surveyTerrain(q.x,q.y)-7);}
+ });
 }
 }

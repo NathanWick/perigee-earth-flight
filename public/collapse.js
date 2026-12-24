@@ -17,6 +17,22 @@ globalThis.collapse=(()=>{
  // where they are.
  const wares=[,['Street lamp',3,'spark'],['Bench',2,'timber'],['Market stall',3,'crack'],['Bin',1,'land'],['Hydrant',2,'land'],['Traffic light',3,'spark'],['Car',4,'shatter'],['Planter',3,'stone']]
  const tippy=new Set([1,2,4,5,6])
+ // What a vehicle meets in a slim one: its radius in metres, the force that
+ // shears it off in N, and the work until it is down in J. The city's lamps
+ // stand on bolts that break, so that a car comes out of it dented, not dead.
+ const stems={1:[.09,2e5,22e3],4:[.28,12e3,1500],5:[.15,9e4,8e3],6:[.1,2.4e5,3e4]}
+ function posts(q,x,y,range){
+  const c=city(),list=[]
+  if(!c?.mesh?.metroThings||!c.inside(x,y,range))return list
+  for(const t of nearby(x,y,range)){
+   const stem=stems[t.what]
+   if(!stem||t.state>=0)continue
+   const [u,v]=foot(t),[r,force,work]=stem
+   if(Math.hypot(u-x,v-y)>range)continue
+   list.push({x:u,y:v,z:t.low-.3,h:t.high-t.low+.3,r,post:true,give:q===s&&allowed()?{force,work,fall:(a,b)=>topple(t,[a,b])}:null})
+  }
+  return list
+ }
  const place=t=>'t'+t.x+','+t.y
  const cell=(x,y)=>{const c=city();return [Math.floor((x-c.west)/c.pitch[0]),Math.floor((y-c.south)/c.pitch[1])]}
  function nearby(x,y,r){
@@ -122,13 +138,14 @@ globalThis.collapse=(()=>{
   const n=t.what===7?9:5
   for(let i=0;i<n;i++)puff(s.time+random(0,.12),t.cx+random(-t.hx,t.hx),t.cy+random(-t.hy,t.hy),t.low+random(.1,.5),random(-1,1),random(-1,1),random(.1,.7),.25*k,.9*k,random(1.2,2.6),.05)
  }
- // Anything light in the path of a vehicle goes down before the body meets
- // it. Cars and planters stop the truck first; see ram.
+ // Benches and stalls in the path of a vehicle go down before the body meets
+ // them. Lamps and the like are posts the bodywork folds round; see posts.
+ // Cars and planters stop the truck first; see ram.
  function plow(q,x,y,sin,cos,long,wide,u,v,speed,mass){
   if(q!==s||speed<5||!allowed()||!city()?.mesh?.metroThings||!city().inside(x,y,8))return 0
   let lost=0
   for(const t of nearby(x,y,long+1)){
-   if(t.state>=0||t.what>6||t.low>city().grade+1)continue
+   if(t.state>=0||t.what!==2&&t.what!==3||t.low>city().grade+1)continue
    const [a,b]=foot(t),dx=a-x,dy=b-y,ahead=dx*sin+dy*cos,side=dx*cos-dy*sin
    if(Math.abs(side)>wide+.3||Math.abs(ahead)>long+.35||dx*u+dy*v<0)continue
    if(topple(t,[u,v]))lost+=60/mass,globalThis.instruments?.hit([a,b,t.low+.6],7)
@@ -341,5 +358,5 @@ globalThis.collapse=(()=>{
  }
  // Whether the last hit finished what it struck.
  const finished=hit=>hit.thing?hit.thing.state>=0||!nearby(hit.thing.cx,hit.thing.cy,.1).some(t=>t.x===hit.thing.x&&t.y===hit.thing.y&&t.state<0):!!city().mesh.metroLost(hit.lot)
- return {code,aim,title,finished,strike,pick,chop,plow,nearby,slam,ram,notice,frame,clear,attach,share,strength,get puffs(){return puffs}}
+ return {code,aim,title,finished,strike,pick,chop,plow,posts,nearby,slam,ram,notice,frame,clear,attach,share,strength,get puffs(){return puffs}}
 })()
