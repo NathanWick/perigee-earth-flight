@@ -65,6 +65,9 @@ globalThis.harvest=(()=>{
  const sources=[],more=type=>cropList[type][7]||{}
  const count=type=>sources.reduce((n,s)=>n+(s.count(type)||0),0)
  const take=type=>sources.some(s=>s.count(type)>0&&s.take(type))
+ // Bought or made, it goes to the first store that has room for its kind.
+ const room=type=>sources.find(s=>s.add&&(s.room?.(type)??true))
+ const add=(type,n)=>!!room(type)?.add(type,n)
  const byField=field=>cropList.findIndex((c,i)=>more(i).field===field)
  const art=type=>more(type).picture?'<svg viewBox="0 0 48 48">'+more(type).picture+'</svg>':globalThis.garden?.packetArt?.(type)
  function use(type){
@@ -79,5 +82,9 @@ globalThis.harvest=(()=>{
    return n>0?[{name:name+' ×'+n,art:art(type),note:verb+' '+name.toLowerCase()+' · Restores health',choose:()=>use(type)}]:[]
   })
  }
- return {join:s=>{sources.push(s)},count,take,use,foods,art,more,byField}
+ // A harvest is goods like any other: it can be sold, and a recipe can ask for
+ // it. What took longer to grow is worth more.
+ cropList.forEach(([name,days],type)=>globalThis.makings?.join(name,{name,one:name.toLowerCase(),worth:1+Math.round(days/25),shelf:'Harvest',tray:cropGroups.find(g=>g[1].includes(type))?.[0],art:()=>art(type),
+  kept:{count:()=>count(type),room:()=>!!room(type),add:n=>add(type,n),take(n){while(n-->0&&take(type));}}}))
+ return {join:s=>{sources.push(s)},count,take,add,use,foods,art,more,byField}
 })()
