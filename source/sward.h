@@ -94,6 +94,7 @@ Field at(float x,float y,float z,float bank,float up){
  w*=1-.92f*dryland(x,y);
  const float v=vigour(x,y,up,bank,wet,weight);
  if(w<.004f)return f;
+ if(commons::floored(x,y,z))return f;
  // Mown and grazed ground stays short.
  const bool kept=farmland::meadow(x,y)||townland::meadow(x,y);
  float mown=kept||commons::which(x,y)>=0?.55f:0;

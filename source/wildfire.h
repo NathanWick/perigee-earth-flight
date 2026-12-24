@@ -39,12 +39,7 @@ API(fireFuel) float* fuelAt(float x,float y,float half){
   if(n<treeLimit){float *p=fuel+4+3*n;p[0]=t.x;p[1]=t.y;p[2]=t.h;}
   n++;fuel[1]+=t.h;
  };
- if(x*x+y*y<sq(95+half))for(auto t:trees)if(!woodland::blocked(t))add(t);
- if(!params[131]&&x*x+y*y<sq(20+half)){add({-6.18f,11.8f,7.42f});add({6.18f,11.8f,7.42f});} // the pair at the manor door
- for(int j=fl((y-half)/19);j<=fl((y+half)/19);j++)for(int i=fl((x-half)/19);i<=fl((x+half)/19);i++){
-  Fir t;if(firAt(i,j,t))add(t);
- }
- woodland::visit(x,y,half*1.42f,[&](Fir t,U){add(t);return n>=treeLimit;});
+ woodland::every(x,y,half*1.42f,[&](Fir t,U){add(t);return n>=treeLimit;});
  // Garden beds burn like the bushes they are.
  if(x*x+y*y<sq(95+half))woodland::gardenNear(x,y,half*1.42f,[&](const garden::Plant &t){
   if(t.n>=garden::manor||ab(t.p.x-x)>half||ab(t.p.y-y)>half)return;

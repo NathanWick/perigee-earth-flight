@@ -22,7 +22,7 @@ float sin1(float v){
  float a=v*(1.27323954f-.405284735f*ab(v));return a*(.775f+.225f*ab(a));
 }
 float cos1(float v){return sin1(v+PI*.5f);}
-U hash(U n){n^=n>>16;n*=0x7feb352d;n^=n>>15;n*=0x846ca68b;return n^(n>>16);}
+constexpr U hash(U n){n^=n>>16;n*=0x7feb352d;n^=n>>15;n*=0x846ca68b;return n^(n>>16);}
 U seed(int i,int j){return hash(U(i)*0x63641363u+U(j)*0x9e3779b1u);}
 float rand1(U n){return (hash(n)>>8)*(1.f/16777216);}
 float noise(float x,float y){
@@ -201,9 +201,9 @@ float reliefBias=0,widthBias=0,frostBias=0,valleyBias=0;
 #include "ocean.h"
 #include "district.h"
 #include "impact-area.h"
+#include "kinds.h"
 #include "framework.h"
 #include "motorcar.h"
-#include "kinds.h"
 #include "metro.h"
 #include "fleet.h"
 #include "commons.h"
@@ -1871,6 +1871,7 @@ void soft(const Corner &a,const Corner &b,const Corner &c){
  }
  tri(a.cam,b.cam,c.cam,a.ink,b.ink,c.ink);
 }
+#include "kept.h"
 #include "body-chip.h"
 void rod(V a,V b,float r,float end,V col,int n=5,bool structural=false){
  if(crowdLOD){if(crowdLOD>1&&r<.021f)return;n=3;}
@@ -2305,14 +2306,46 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false
   }
  }
 }
-constexpr Fir originalTrees[]={{-11,13,17},{-10,8,14},{-19,10,11},{-18,21,13},{18,22,14},{21,16,17},{-28,39,15},{-15,54,14},{-12,59,9},{22,60,19},{-6,56,6},{8,73,8},{-26,-11,11},{15,-24,16},{-24,-25,15},{11,10,12},{-27,18,14},{26,35,13}};
-Fir trees[sizeof(originalTrees)/sizeof(Fir)];
+// Trees that were planted one by one. Whoever needs them asks `planted` below,
+// or `woodland::every` for all the trees around a place, so a tree added here
+// is drawn, solid, cut, burnt and landed on without another line. A row is
+// the grown tree, its identity (its look), and whether it is brought in for
+// the winter lights only. Those are always the same size.
+struct Planted {Fir tree;U id;bool winter;};
+constexpr Planted plantings[]={
+ {{-11,13,17},hash(0)},
+ {{-10,8,14},hash(991)},
+ {{-19,10,11},hash(1982)},
+ {{-18,21,13},hash(2973)},
+ {{18,22,14},hash(3964)},
+ {{21,16,17},hash(4955)},
+ {{-28,39,15},hash(5946)},
+ {{-15,54,14},hash(6937)},
+ {{-12,59,9},hash(7928)},
+ {{22,60,19},hash(8919)},
+ {{-6,56,6},hash(9910)},
+ {{8,73,8},hash(10901)},
+ {{-26,-11,11},hash(11892)},
+ {{15,-24,16},hash(12883)},
+ {{-24,-25,15},hash(13874)},
+ {{11,10,12},hash(14865)},
+ {{-27,18,14},hash(15856)},
+ {{26,35,13},hash(16847)},
+ {{-6.18f,11.8f,7.42f},12,true},{{6.18f,11.8f,7.42f},24,true},
+};
+constexpr int plantingCount=sizeof(plantings)/sizeof(Planted);
+Fir grown[plantingCount];
 void ageGrove(){
- int i=0;
- for(auto tree:originalTrees){
-  tree.h*=succession::treeScale(hash(i*991),tree.x,tree.y);
-  trees[i++]=tree;
+ for(int i=0;i<plantingCount;i++){
+  auto &p=plantings[i];grown[i]=p.tree;
+  if(!p.winter)grown[i].h*=succession::treeScale(p.id,p.tree.x,p.tree.y);
  }
+}
+// Calls visit(tree, id, row) and stops when it returns true.
+template<class Visit> bool planted(Visit visit){
+ for(int i=0;i<plantingCount;i++)
+  if(!(plantings[i].winter&&params[131])&&visit(grown[i],plantings[i].id,i))return true;
+ return false;
 }
 API(solarSeason) void solarSeason(float decl,float delayed){
  if(climate::enabled&&decl==climate::declination&&delayed==climate::lagged)return;
@@ -2320,7 +2353,7 @@ API(solarSeason) void solarSeason(float decl,float delayed){
  ++grove::treeStamp;stored=false;
 }
 API(natureDate) void natureDate(int day){
- if(regions::day==day&&trees[0].h)return;
+ if(regions::day==day&&grown[0].h)return;
  regions::day=day;
  ages::flow();
  ageGrove();
@@ -2430,19 +2463,12 @@ API(stormLoad) Load* stormLoad(float x,float y,float grade,float dt,float smoke,
   float a=i*2.4f,d=r*root(i/13.f);
   wet+=sm(.01f,.32f,waterDepth(x+d*cos1(a),y+d*sin1(a)));
  }
- auto sample=[&](Fir tree){
+ woodland::every(x,y,r,[&](Fir tree,U){
   float d2=sq(tree.x-x)+sq(tree.y-y);
-  if(d2<r*r&&tree.h>1&&!grove::gone(tree.x,tree.y)&&!woodland::blocked(tree))
+  if(d2<r*r&&tree.h>1&&!grove::gone(tree.x,tree.y))
    leaves+=sm(r*r,0,d2)*(bare(tree.x,tree.y)?.15f:1.f);
- };
- for(auto tree:trees)sample(tree);
- // Includes the denser woodland layer and planted park/zoo trees.
- if(leaves<1.4f)woodland::visit(x,y,r,[&](Fir tree,U){
-  sample(tree);return leaves>=1.4f;
+  return leaves>=1.4f;
  });
- for(int i=fl((x-r)/19);i<=fl((x+r)/19);i++)for(int j=fl((y-r)/19);j<=fl((y+r)/19);j++){
-  Fir tree;if(naturalFirAt(i,j,tree))sample(tree);
- }
  auto uptake=[&](float &share,float at){
   share=mix(share,sat(at),dt/(dt+(at>share?.42f:2.35f)));
  };
@@ -2462,8 +2488,7 @@ void forestScene(int allowance=groveBudget){
  if(!shadowPass&&interaction::recording)interaction::scene[interaction::page(1)].begin();
  if(stand::live&&gpu&&!shadowPass){stand::near();return;}
  if(!regions::cleared(X,Y,1205))woodland::draw(allowance);
- if(!params[131]&&grovePart::part<1){pine(-6.18f,11.8f,7.42f,12);pine(6.18f,11.8f,7.42f,24);}
- for(int i=0;i<int(sizeof(trees)/sizeof(Fir));i++)if(grovePart::owns(4*i,0))pine(trees[i].x,trees[i].y,trees[i].h,hash(i*991));
+ planted([](Fir p,U id,int row){if(grovePart::owns(4*row,0))pine(p.x,p.y,p.h,id);return false;});
  float reach=treeReach()+15;
  if(regions::cleared(X,Y,reach+16))return;
  int cx=fl(X/19),cy=fl(Y/19);
@@ -2529,8 +2554,8 @@ namespace thatch {int clumps(float x,float y,float (*out)[4],int room);}
 // nearby tree and shrub sites in the hoe overlay. No second scatter pass.
 namespace woodland {
  float tufts[512][4];int tuftCount;
- API(rootSites) float* rootSites(float x,float y,int festive){
-  auto data=sites(x,y,festive,8,false);
+ API(rootSites) float* rootSites(float x,float y){
+  auto data=sites(x,y,8,false);
   int n=int(data[0]);
   if(thatch::live)tuftCount=thatch::clumps(x,y,tufts,512);
   for(int i=0;i<tuftCount&&n<768;i++){
@@ -3307,35 +3332,25 @@ void explorers(){
    }
    if(kit[4]){V p=pos(.33f,.3f,1.44f);rod(pos(0,.31f,.78f),p,.029f,.043f,boot);grove::flame(p,.15f,.45f);}
   }
+  // Beyond the full rig a friend is still the same person, on a simple gait.
+  auto &doll=grove::person::doll;doll.start(style?style:11);
+  doll.whole=true;doll.eyes=pos(0,0,1.72f);doll.hips=pos(-.08f,0,.90f);doll.across=axisY*-1;doll.up=axisZ;doll.gaze=axisX;doll.pace=swing;doll.sit=0;
   for(int j=-1;j<=1;j+=2){
-   V foot=pos(swing*.29f*j,j*.115f,.106f);
-   if(d<38)foot.z=legSupport(foot.x,foot.y,z,.19f)+.106f+.13f*mx(0,cos1(T*12)*j)*sm(0,5,q[4]);
-   V knee=mix(foot,pos(0,j*.115f,.88f),.49f)+axisX*(.087f+.11f*brace);
-   rod(knee,foot,.088f,.070f,boot);rod(pos(0,j*.108f,.90f),knee,.105f,.082f,blue);
-   oval(foot,{.17f,.102f,.10f},boot);
-   V hand=pos(-swing*.29f*j,j*.305f,.803f);
+   const int k=j>0; // +1 is their left
+   V foot=pos(swing*.29f*j,j*.115f,.111f);
+   if(d<38)foot.z=legSupport(foot.x,foot.y,z,.19f)+.111f+.13f*mx(0,cos1(T*12)*j)*sm(0,5,q[4]);
+   doll.leg[k]=true;doll.hip[k]=pos(-.08f,j*.108f,.90f);doll.ankle[k]=foot;doll.toe[k]=axisX;doll.level_[k]=axisY*-1;
+   doll.knee[k]=mix(foot,doll.hip[k],.5f)+axisX*(.087f+.11f*brace);
+   V hand=pos(-swing*.29f*j+.04f,j*.30f,.90f);
    if(j<0&&tool)hand=pos(.14f,-.31f,1.05f);
    hand=hand+axisY*(j*.16f*brace)+axisZ*(.13f*brace);
-   V arm=pos(0,j*.235f,1.32f),joint=mix(arm,hand,.52f)-axisX*(.115f+.06f*swing*j);
-   rod(arm,joint,.088f,.068f,suit);rod(joint,hand,.070f,.055f,suit);
-   oval(hand,{.058f,.056f,.076f},boot);
+   doll.arm[k]=true;doll.shoulder[k]=pos(0,j*.235f,1.40f);doll.wrist[k]=hand;
+   doll.elbow[k]=mix(doll.shoulder[k],hand,.52f)-axisX*(.115f+.06f*swing*j);
+   oval(hand+norm(hand-doll.elbow[k])*.05f,{.040f,.038f,.050f},rgb(grove::skinTone(style?style:11,kit[1])&0xffffff));
   }
-  if(style&&d<16&&count<CAP-62000){
-   grove::outfit::body(style,pos(0,0,1.69f),pos(0,0,.87f),axisY*-1,axisZ,axisX,swing);continue;
-  }
-  // Beyond the full rig a friend is still a person: coat, pack, face and hair.
-  rod(pos(0,0,.86f),pos(0,0,1.16f),.168f,.160f,(armor&2)?blue:suit,8);
-  oval(pos(.004f,0,1.23f),{.142f,.215f,.225f},(armor&2)?blue:suit,9);
-  oval(pos(-.18f,0,1.18f),{.095f,.140f,.200f},boot,7);
-  auto face=person;
-  if(style){
-   auto &skin=grove::outfit::looks[style];
-   face.hair=skin.hair;face.hat=grove::people::Bare;face.beard=0;
-   if(d<65)grove::gear(style,pos(0,0,1.66f),axisX,axisY*-1,axisZ,pos(-.23f,0,1.66f),swing);
-  }
-  face.skin=grove::skinTone(style,kit[1]);
-  if(armor&1)oval(pos(0,0,1.64f),{.215f,.210f,.225f},rgb(0xc49458),9);
-  else grove::people::head(face,{pos(0,0,1.655f),axisY*-1,axisX,axisZ,1.13f},axisX,0,.5f,0,0);
+  doll.finish(d<45?1:0);
+  if(armor&1)oval(pos(0,0,1.70f),{.165f,.150f,.185f},rgb(0xc49458),9);
+  if(armor&2)rod(pos(0,0,1.08f),pos(0,0,1.44f),.185f,.215f,rgb(0xbd722c),8);
  }
 }
 #include "weather-field.h"
@@ -3511,14 +3526,11 @@ API(shadowVersion) U shadowVersion(){return shadowSequence;}
 // Everything but the ship and moving timber, for both shadow paths.
 void castPlants(){
  woodland::draw();
- for(int i=0;i<int(sizeof(trees)/sizeof(Fir));i++){
-  Fir p=trees[i];if(sq(p.x-X)+sq(p.y-Y)<12100)pine(p.x,p.y,p.h,hash(i*991));
- }
+ planted([](Fir p,U id,int){if(sq(p.x-X)+sq(p.y-Y)<12100)pine(p.x,p.y,p.h,id);return false;});
  int cx=fl(X/19),cy=fl(Y/19);
  for(int j=cy-6;j<=cy+6;j++)for(int i=cx-6;i<=cx+6;i++){
   Fir p;if(firAt(i,j,p))pine(p.x,p.y,p.h,seed(i,j));
  }
- if(!params[131]){pine(-6.18f,11.8f,7.42f,12);pine(6.18f,11.8f,7.42f,24);}
 }
 void castBuildings(){
  if(!params[131])winter::square();

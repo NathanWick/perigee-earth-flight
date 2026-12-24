@@ -67,10 +67,10 @@
  }
  registry.seedCatalog=list=>{
   const cold=new Set([0,3,4,6,7,8,9,10,18,20,21]),warm=new Set([1,5,11,12,13,14,15,16,17])
-  registry.register({id:'crops',name:'Garden seeds',layer:'core',version:1,records:list.map(([name,days,color,height],type)=>({
-   id:'crop.'+type,name,days,color,height,type,kind:'crop',icon:['🌱','🍅','🌻','🥕','🥬','🌽','🌱','🧅','🧄','🌱','🥔','🍠','🌶','🍆','🥒','🎃','🍈','🌱','🫛','🫘','🍓','🫐','🌼','🌺'][type],
-   temperature:cold.has(type)?[0,15,35]:warm.has(type)?[8,25,43]:[2,21,40],water:[2,7,8,22,23].includes(type)?.34:[4,14,16,20,21].includes(type)?.65:.5,
-   sun:cold.has(type)?.43:.62,biomes:cold.has(type)?['Woodland','Grassland']:['Wetland','Grassland','Dryland'],
+  registry.register({id:'crops',name:'Garden seeds',layer:'core',version:1,records:list.map(([name,days,color,height,,,,more],type)=>({
+   id:'crop.'+type,name,days,color,height,type,kind:'crop',icon:more?.icon||['🌱','🍅','🌻','🥕','🥬','🌽','🌱','🧅','🧄','🌱','🥔','🍠','🌶','🍆','🥒','🎃','🍈','🌱','🫛','🫘','🍓','🫐','🌼','🌺'][type],
+   temperature:more?.climate?more.climate[0]:cold.has(type)?[0,15,35]:warm.has(type)?[8,25,43]:[2,21,40],water:more?.climate?more.climate[1]:[2,7,8,22,23].includes(type)?.34:[4,14,16,20,21].includes(type)?.65:.5,
+   sun:more?.climate?more.climate[2]:cold.has(type)?.43:.62,biomes:cold.has(type)?['Woodland','Grassland']:['Wetland','Grassland','Dryland'],
    description:'About '+days+' growing days in favorable soil.',consumes:['Water','Sunlight'],produces:[name]
   }))})
   for(const r of registry.list('crop'))list[r.type][0]=r.name

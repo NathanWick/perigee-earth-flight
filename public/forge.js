@@ -945,19 +945,23 @@ const forge=(()=>{
   if(typeof fieldcraft!=='undefined')fieldcraft.wakeGround?.(x,y,wake)
   burst([op[0],x-.5,y-.5,z-.55,32],impact,voice)
  }
- // One edit for a whole building, at its middle. Shared cities stay up.
+ // One edit for a whole building, at its middle. Shared towns stay up.
  function raze(x,y,name){
-  if(!m||shared||m.metroLotAt(x+.5,y+.5)<0)return false
+  if(!m||shared||m.metroLotAt(x+.5,y+.5)<0&&!m.houseUnder?.(x+.5,y+.5))return false
+  if(m.houseRoom?.()<1&&m.metroLotAt(x+.5,y+.5)<0){notify('This world can’t keep any more fallen houses');return false}
   submit([uuid(),x,y,0,236])
   notify(name+' is down · Undo with the laser'+(memoryOK?'':' · Storage full, session only'))
   return true
  }
  // One edit for one thing on a city street: which way it lies, or 4 to clear
- // it away. source/metro.h keeps the list.
- function smash(x,y,state){
+ // it away. A car that somebody drove off is cleared away too, and its id says
+ // so: undo leaves it alone, because the car is somewhere else now, and an
+ // older page reads the edit like any other. source/metro.h keeps the list.
+ const drivenOff='ca50ffca'
+ function smash(x,y,state,driven=false){
   if(!m||shared)return false
   if(m.metroRoom()<1){notify('This world can’t keep any more broken street things');return false}
-  const id=uuid()
+  const id=driven?drivenOff+uuid().slice(8):uuid()
   submit([id,x,y,state,237])
   if(!memoryOK)notify('Storage full, session only')
   return id
@@ -1118,7 +1122,7 @@ const forge=(()=>{
  }
  function undo(impactOnly=false){
   const beam=impactOnly==='beam',removing=impactOnly==='remove'||beam
-  const op=rendered.findLast(e=>(removing?e[4]===235||e[4]===236||e[4]===237||beam&&beamEdits.has(e[0]):e[4]<50||e[4]>=64&&e[4]<232)&&(!shared||owned.has(e[0])))
+  const op=rendered.findLast(e=>(removing?e[4]===235||e[4]===236||e[4]===237&&!e[0].startsWith(drivenOff)||beam&&beamEdits.has(e[0]):e[4]<50||e[4]>=64&&e[4]<232)&&(!shared||owned.has(e[0])))
   if(!op&&removing)return notify('Nothing removed yet')
   if(!op||impactOnly===true&&!(op[4]>=40&&op[4]<=42))return notify('No recent impacts to undo')
   // The leveler shares one identity per pass in the same way.

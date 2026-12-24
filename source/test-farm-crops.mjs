@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
 import {m} from './earth-fixture.mjs'
-const source=['makings','wild','lives','habitat','joinery','metro','aiming','farmland','commons'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+const source=['makings','wild','lives','habitat','joinery','metro','aiming','crops','farmland','commons'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
 const events={};globalThis.addEventListener=(k,f)=>events[k]=f
 const store={},said=[],eaten=[]
 const s={walk:true,time:0,yaw:0,tilt:.62,jump:0,crouch:0,x:0,y:0}
@@ -53,8 +53,8 @@ store[key]='{"basket":7';farmland.load();tick(2);assert.equal(farmland.gaps,0,'a
 store[key]=JSON.stringify(saved);farmland.load();tick(2)
 
 // Eating uses the harvest up.
-const food=farmland.foods().find(f=>/^Rice/.test(f.name));food.choose()
-assert.equal(eaten.length,1);assert.equal(farmland.basket.rice,0);assert(!farmland.foods().some(f=>/^Rice/.test(f.name)))
+const food=harvest.foods().find(f=>/^Rice/.test(f.name));food.choose()
+assert.equal(eaten.length,1);assert.equal(farmland.basket.rice,0);assert(!harvest.foods().some(f=>/^Rice/.test(f.name)))
 
 // Half an hour later everything stands again, with no water or care.
 skyTime.utc+=15*60000;tick(2);assert.equal(m.farmGaps(),gaps)

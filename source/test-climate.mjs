@@ -13,7 +13,7 @@ const {clock,weather,garden,model,events}=Function('globalThis','s','$','alpine'
  const room=false,document={createElement:()=>$(Math.random())},notify=()=>{},trailSound=()=>{}
  let firstPerson=true
  const forge={godEdit(x,y,r,op){shots.push(op);return alpine.hydro().edit(x,y,r,op)}}
- ${['sky-time','climate','action-dial','garden','world-events'].map(source).join('\n')}
+ ${['sky-time','climate','action-dial','crops','garden','world-events'].map(source).join('\n')}
  const garden=globalThis.garden
  return {clock:skyTime,weather:globalThis.worldClimate,garden,model:gardenModel,events:globalThis.worldEvents}
 `)(root,s,$,alpine,shots)

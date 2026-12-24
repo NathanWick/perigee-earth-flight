@@ -41,7 +41,8 @@ API(footprintAt) int hit(float x,float y){
  }
  return 0;
 }
-API(giantStep) int stamp(float x,float y,float yaw,float k){
+// A soft step leaves its print and spares what stands there.
+API(giantStep) int stamp(float x,float y,float yaw,float k,int soft){
  k=mx(.6f,mn(1.25f,k));
  Print p={x,y,cos1(yaw)/k,sin1(yaw)/k};
  int i=fl(x/256),j=fl(y/256);
@@ -58,6 +59,7 @@ API(giantStep) int stamp(float x,float y,float yaw,float k){
  if(d2<sq(2540)){stored=false;dirty|=1;}
  if(d2<sq(362))dirty|=2;
  int changed=0;
+ if(soft)return 0;
  for(int u=i-1;u<=i+1;u++)for(int v=j-1;v<=j+1;v++){
   for(int t=buildings[bucket(u,v)];t;t=next[t-1]){
    auto &b=columns[t-1];

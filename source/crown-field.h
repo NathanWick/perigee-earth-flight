@@ -41,10 +41,10 @@ Coverage tile(int i,int j){
   if(contains(p))add(p,id,terrainZ(p.x,p.y));
   return false;
  });
- if(ab(x)<48&&ab(y)<90)for(int k=0;k<int(sizeof trees/sizeof(Fir));k++){
-  auto p=trees[k];
-  if(contains(p)&&!woodland::blocked(p))add(p,hash(k*991),terrainZ(p.x,p.y));
- }
+ planted([&](Fir p,U id,int){
+  if(contains(p)&&!woodland::blocked(p))add(p,id,terrainZ(p.x,p.y));
+  return false;
+ });
  return t.sum;
 }
 Coverage blend(Coverage a,Coverage b,float f){

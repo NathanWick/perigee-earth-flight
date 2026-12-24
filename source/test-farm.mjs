@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {m} from './earth-fixture.mjs'
 const source=name=>readFileSync('public/'+name+'.js','utf8')
-const {gardenModel,checkGarden}=Function(source('garden').split('globalThis.garden=')[0]+';return {gardenModel,checkGarden}')()
+const {gardenModel,checkGarden}=Function(source('crops')+source('garden').split('globalThis.garden=')[0]+';return {gardenModel,checkGarden}')()
 const brush=source('forge')
 const tractor=Function('m',source('buggy')+brush.slice(brush.indexOf('function till('),brush.indexOf('// Explicit site preparation'))+`
  const s={body:0,walk:true,x:700,y:0,yaw:0,tilt:0,ship:{},jump:0},
@@ -62,7 +62,7 @@ assert(farm.plant(700,7,0),'tilled ground must accept seeds')
 const legacy={days:0,plots:[],basket:[4,5,6]}
 checkGarden(legacy)
 const more=gardenModel(m,legacy)
-assert.equal(more.basket.length,24)
+assert.equal(more.basket.length,30)
 assert.deepEqual(more.basket.slice(0,3),legacy.basket)
 for(let i=0;i<24;i++)assert(more.plant(700+i*.25,7,i))
 const all=more.snapshot();checkGarden(all)
@@ -109,7 +109,7 @@ assert(m.rootWetness(-3573,0,m.terrainLevel(-3573,0))<.1)
  assert(row(15).share<tight.share,'pumpkins need more room at the same spacing')
  assert(row(0,.22,1,1).share<row(0,.22,1,7).share,'tomatoes draw more than onions')
  assert(row(15,1.15,4).share<1,'wide roots extend beyond the old fixed spacing')
- for(let type=0;type<24;type++){
+ for(let type=0;type<30;type++){
   const pair=row(type,.12,4)
   assert(pair.radius>0&&pair.share>0&&pair.share<1,pair.g.crops[type][0])
  }
@@ -213,6 +213,7 @@ console.log('Tractor, repeat grade, replay, watering and growth passed', {grade,
   const alpine={hydro:()=>m,local:()=>[-3581,-2],height:()=>m.terrainLevel(-3581,0)}
   const pointInView=(p,x,y,z)=>[560+100*x,140-100*z,100]
   ${source('action-dial')}
+  ${source('crops')}
   ${source('garden')}
   return globalThis.garden
  `)
@@ -273,7 +274,7 @@ console.log('Tractor, repeat grade, replay, watering and growth passed', {grade,
  assert.equal($('seedTomato')['aria-pressed'],'true')
  assert.equal($('farmPlant').textContent,'Tomato')
  hoe.hands(hands);assert.equal(hands[250],1,'tomato seeds match the packet')
- assert.equal(hoe.seeds().length,24)
+ assert.equal(hoe.seeds().length,30)
  s.wings=true
  hoe.update(0)
  assert(hoe.walking,'flight keeps the hoe equipped')

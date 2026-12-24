@@ -17,18 +17,19 @@ void glint(const Timber &q){
  streak(-w*.1f,.011f);streak(w*.06f,.005f);
 }
 void slab(V c,V u,V v,V w,V col){
+ // A leaf hung on the other end comes in mirrored. Its faces still look out.
+ if(dot(cross(u,v),w)<0)w=w*-1;
  auto side=[&](V p,V q,V r,V tone){
   if(!shadowPass&&dot(eye-c-p,p)<0)return;
   surface(c+p-q-r,c+p+q-r,c+p+q+r,tone);surface(c+p-q-r,c+p+q+r,c+p-q+r,tone);
  };
  side(u,v,w,col*.8f);side(u*-1,w,v,col*.8f);side(v,w,u,col);side(v*-1,u,w,col);side(w,u,v,col*1.05f);side(w*-1,v,u,col*.7f);
 }
-// `turn` is a quarter circle at 1. Positive swings the leaf north.
-void leaf(const Door &d,int k,float turn,float dist){
- float s=k?1:-1,a=turn*TAU*.25f;
- V along=east*(-s*cos1(a))+north*sin1(a),face=cross(up,along)*-s;
- V hinge=d.at+east*(s*d.half)+up*.01f;
- const float W=d.half-.006f,H=d.tall-.03f;
+// One leaf of any door, this far open.
+void leaf(const doors::Door &d,int k,float turn,float dist){
+ V hinge,along;doors::place(d,k,turn,hinge,along);
+ V face=cross(up,along)*-float(d.side(k));hinge.z+=.01f;
+ const float W=d.width()-.006f,H=d.tall-.03f;
  V col=rgb(d.paint);
  auto part=[&](float x,float y,float z,float w,float t,float h,V tone){
   slab(hinge+along*x+face*y+up*z,along*(w*.5f),face*(t*.5f),up*(h*.5f),tone);
@@ -48,26 +49,30 @@ void leaf(const Door &d,int k,float turn,float dist){
  for(int j=0;j<2;j++)part(.12f,0,j?H-.3f:.3f,.26f,.062f,.05f,rgb(iron));
 }
 void draw(){
- if(!doorCount||h>400||ab(X)>560||ab(Y)>560)return;
+ if(h>400)return;
+ const bool home=doorCount&&ab(X)<=560&&ab(Y)<=560;
  // A small flame in each lantern. The tag keeps it bright after dark.
- if(!shadowPass)for(int i=0;i<lanternCount;i++){
+ if(home&&!shadowPass)for(int i=0;i<lanternCount;i++){
   V p=lanterns[i].p;float d=root(dot(eye-p,eye-p));
   if(d>46||!visible(p,.3f)||parts[groups[lanterns[i].group].first].lost())continue;
   space({0,0,0},0,1,d);int from=count;
   slab(p,east*.05f,north*.05f,up*.1f,rgb(0xffd98a)*1.5f);
   for(int j=from;j<count;j++)verts[j].c=(verts[j].c&0xffffff)|0x40000000;
  }
- for(int i=0;i<doorCount;i++){
-  auto &d=doors[i];if(parts[d.leaf[0]].lost())continue;
+ // The small panels of the software picture are worth it nearby only.
+ const float far=shadowPass?64:gpu?480:150;
+ for(int i=home?0:doors::village;i<doors::village+doors::grounds;i++){
+  auto &d=doors::list[i];
+  if(ab(d.at.x-X)>far||ab(d.at.y-Y)>far||!d.there())continue;
   V c=d.at+up*(d.tall*.5f);float dist=root(dot(eye-c,eye-c));
-  if(!shadowPass&&(dist>480||!visible(c,2.4f)))continue;
+  if(!shadowPass&&(dist>far||!visible(c,2.4f+d.half)))continue;
   space({0,0,0},0,1,dist);
-  for(int k=0;k<2;k++)leaf(d,k,d.swing,dist);
+  for(int k=0;k<d.leaves;k++)leaf(d,k,d.swing,dist);
  }
 }
 // Same shadow stamp as loose timber: only the moving casters are redrawn.
 API(swingDoor) void swingDoor(int i,float turn){
- if(U(i)>=U(doorCount)||doors[i].swing==turn)return;
- doors[i].swing=turn;++grove::woodStamp;stored=false;
+ auto *d=doors::find(i);if(!d||d->swing==turn)return;
+ d->swing=turn;++grove::woodStamp;stored=false;
 }
 }

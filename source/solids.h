@@ -82,20 +82,10 @@ API(solidBox) void addBox(double x,double y,float z,float h,float sn,float cs,fl
 template<class F> bool standing(double x,double y,float w,F see){
  auto tree=[&](Fir t,U id){
   const float d2=sq(x-t.x)+sq(y-t.y);
-  if(d2>=sq(.065f*t.h+w)||grove::gone(t.x,t.y)||woodland::blocked(t))return false;
+  if(d2>=sq(.065f*t.h+w)||grove::gone(t.x,t.y))return false;
   return see(t,id,terrainZ(t.x,t.y));
  };
- if(ab(x)<95&&ab(y)<95){
-  int id=0;
-  for(auto t:trees)if(tree(t,hash(id++*991)))return true;
-  if(!params[131]&&(tree({-6.18f,11.8f,7.42f},12)||tree({6.18f,11.8f,7.42f},24)))return true;
- }
- const float far=w+1.3f;
- for(int i=fl((x-far)/19);i<=fl((x+far)/19);i++)for(int j=fl((y-far)/19);j<=fl((y+far)/19);j++){
-  Fir t;if(firAt(i,j,t)&&tree(t,seed(i,j)))return true;
- }
- if(woodland::visit(x,y,w+.7f,[&](Fir t,U id){return tree(t,id);}))return true;
- return false;
+ return woodland::every(x,y,w+1.3f,tree);
 }
 template<class F> bool trunks(double x,double y,float w,F see){
  return standing(x,y,w,[&](Fir t,U id,float z){

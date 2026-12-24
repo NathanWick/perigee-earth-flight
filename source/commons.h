@@ -3,6 +3,7 @@
 #include "farmland.h"
 #include "townland.h"
 extern U revision;
+#include "heaps.h"
 namespace commons {
 constexpr int cells=12,grid=96,capacity=98304,maxLinks=393216,maxSites=9;
 constexpr int cityGround=999;
@@ -40,8 +41,9 @@ int head[maxSites][grid][grid],next[maxLinks],piece[maxLinks],links,size;
 framewood::Timber parts[capacity];
 int nextLot,activeLot;
 bool dragonPlaced; // cleared with the grounds, set by dragon::install
-API(groundsGroup) int startGroup(){
- activeLot=framewood::beginLot(nextLot,framewood::assemblyLimit);
+// A building in public/kinds.js can be knocked down. Anything else only goes in a crater.
+API(groundsGroup) int startGroup(int kind){
+ activeLot=framewood::beginLot(nextLot,framewood::assemblyLimit,kind);
  return activeLot;
 }
 API(groundsEndGroup) void endGroup(){activeLot=0;}
@@ -53,10 +55,11 @@ API(groundsDestroyed) bool gone(int id){
 constexpr int batch=32;
 // Near walls and their opaque skyline stand-ins exchange as one block.
 // The lift floor and landing gates move vertically within fixed XY bins.
-enum Style { Structure, Rail, Furniture, Foliage, Trim, Skyline, Wall, Proxy, Moving, Inside, Detail, Hidden, Dome, Cone, Glass, Glow };
+enum Style { Structure, Rail, Furniture, Foliage, Trim, Skyline, Wall, Proxy, Moving, Inside, Detail, Hidden, Dome, Cone, Glass, Glow, Leaf };
 // Glass is a pane and Glow a lamp globe. Both light up after dark.
+// A Leaf belongs to a door and is drawn with the others (fittings-view.h).
 // Hidden members carry the contact and roof plan of an animated resident.
-constexpr float ranges[]={780,900,96,370,340,2200,180,2200,42,40,39,0,2200,2200,780,780};
+constexpr float ranges[]={780,900,96,370,340,2200,180,2200,42,40,39,0,2200,2200,780,780,0};
 // Keep the main fence runs, posts and facade bands across a whole
 // district. Their tiny plaques and decorative joints retire sooner.
 float memberRange(const framewood::Timber &q){
@@ -167,18 +170,21 @@ V landscape(float x,float y,V base){
 }
 API(groundsStart) B* start(float x,float y,float z,float u,float v,float w){
  size=links=buildings=nMovable=0;ready=false;
- nSites=nRoads=0;farmland::clear();townland::clear();nextLot=framewood::firstCivic;activeLot=0;dragonPlaced=false;
+ nSites=nRoads=0;farmland::clear();townland::clear();framewood::closeLots(framewood::firstCivic,framewood::assemblyLimit);nextLot=framewood::firstCivic;activeLot=0;
+ for(int i=0;i<framewood::doors::grounds;i++)framewood::doors::list[framewood::doors::village+i]={};
+ framewood::doors::grounds=0;dragonPlaced=false;
  groundsDistrict(x,y,z,174,174,62,0);groundsDistrict(u,v,w,174,174,62,0);
  memset(head,0,sizeof head);
  return zones;
 }
 int cell(float v){return int(fl(v*.25f))+grid/2;}
-API(groundsMember) int add(int site,float x,float y,float z,float u,float v,float h,float w,float t,float i,float j,float k,U color,int style){
- V a={x,y,z},b={u,v,h},f=b-a,c=(a+b)*.5f;
+// `reach` lists a member in every cell within so many metres of its middle,
+// so that it may turn there without touching the index.
+int put(int site,V a,V b,float w,float t,V side,U color,int style,float reach=0){
+ V f=b-a,c=(a+b)*.5f;
  float len=root(dot(f,f));
  if(size>=capacity||len<.001f||U(site)>=nSites||U(style)>=sizeof(ranges)/sizeof(float))return 0;
  f=f*(1/len);
- V side={i,j,k};
  if(!t)side=ab(f.z)>.9999f?V{1,0,0}:norm(cross({0,0,1},f));
  V n=norm(cross(f,side));
  auto &q=parts[size];
@@ -189,6 +195,7 @@ API(groundsMember) int add(int site,float x,float y,float z,float u,float v,floa
  }
  float dx=q.extent({1,0,0})+.001f,dy=q.extent({0,1,0})+.001f;
  q.attach(activeLot,dx,dy);
+ dx=mx(dx,reach);dy=mx(dy,reach);
  if(style!=Foliage&&style!=Glow&&style!=Trim&&style!=Proxy&&style!=Detail){
   float px=c.x-sites[site].x,py=c.y-sites[site].y;
   for(int l=cell(px-dx);l<=cell(px+dx);l++)for(int m=cell(py-dy);m<=cell(py+dy);m++){
@@ -198,6 +205,27 @@ API(groundsMember) int add(int site,float x,float y,float z,float u,float v,floa
   }
  }
  return ++size;
+}
+API(groundsMember) int add(int site,float x,float y,float z,float u,float v,float h,float w,float t,float i,float j,float k,U color,int style){
+ return put(site,{x,y,z},{u,v,h},w,t,{i,j,k},color,style);
+}
+// A door in a building's wall, from the middle of its threshold. (u,v) runs
+// level along the wall, with the way in on its left. It begins open to the
+// inside, as `state` 1, unless something stands there. See doors.h.
+API(groundsDoor) int door(int site,float x,float y,float z,float u,float v,float half,float tall,int leaves,int hand,int slides,int state,U color){
+ namespace doors=framewood::doors;
+ if(doors::village+doors::grounds>=doors::limit||leaves<1||leaves>2||half<=0)return 0;
+ auto &d=doors::list[doors::village+doors::grounds];
+ d={{},{x,y,z},norm({u,v,0}),half,tall,color,leaves,hand<0?-1:1,slides!=0,0,0};
+ for(int k=0;k<leaves;k++){
+  V from,run;doors::place(d,k,0,from,run);from.z+=tall*.5f+.01f;
+  const int id=put(site,from,from+run*d.contact(),tall*.5f-.02f,.05f,{0,0,1},color,Leaf,1.6f*d.width());
+  if(!id){d={};return 0;}
+  d.leaf[k]=parts+id-1;
+ }
+ ++doors::grounds;
+ doors::pose(d,state);d.swing=float(state);
+ return doors::village+doors::grounds;
 }
 // Only vertical travel is permitted, so these edits leave the spatial
 // index and the static village buffers valid. Handles are one-based.
@@ -209,6 +237,7 @@ API(groundsPose) void pose(int id,float z,int show,U color){
  q.center.z=z;q.a.z=z-q.length*.5f;q.b.z=z+q.length*.5f;
  q.tint=color;
 }
+void hang();
 API(groundsFinish) void finish(){
  for(int i=0;i<size;i+=batch){
   auto &b=bounds[i/batch];
@@ -220,7 +249,7 @@ API(groundsFinish) void finish(){
    b.distance=mx(b.distance,memberRange(q));
   }
  }
- ready=true;++revision;
+ ready=true;++revision;heaps::settle();hang();
 }
 int local(float x,float y){
  int k=which(x,y);
@@ -229,7 +258,7 @@ int local(float x,float y){
  return link;
 }
 float floor(float x,float y,float below,float ground){
- ground=fleet::floor(x,y,below,metro::floor(x,y,below,ground));
+ ground=heaps::floor(x,y,below,fleet::floor(x,y,below,metro::floor(x,y,below,ground)));
  for(int i=local(x,y);i;i=next[i]){
   float a,b;
   if(parts[piece[i]].interval(x,y,a,b)&&b<=below+.0001f)ground=mx(ground,b);
@@ -237,14 +266,59 @@ float floor(float x,float y,float below,float ground){
  return ground;
 }
 float ceiling(float x,float y,float feet,float sky){
- sky=fleet::ceiling(x,y,feet,metro::ceiling(x,y,feet,sky));
+ sky=heaps::ceiling(x,y,feet,fleet::ceiling(x,y,feet,metro::ceiling(x,y,feet,sky)));
  for(int i=local(x,y);i;i=next[i]){
   float a,b;
   if(parts[piece[i]].interval(x,y,a,b)&&b>feet+.001f)sky=mn(sky,a);
  }
  return sky;
 }
+// A floor lies on the ground here, so nothing grows.
+bool floored(float x,float y,float z){
+ for(int i=local(x,y);i;i=next[i]){
+  float a,b;auto &q=parts[piece[i]];
+  if(q.t&&q.style!=Leaf&&q.interval(x,y,a,b)&&a<z+.12f&&b>z+.04f)return true;
+ }
+ return false;
+}
 bool solid(float x,float y,float z){
  return ceiling(x,y,z,1e8f)<z+.0001f;
 }
+// Whether the leaves could stand open to this side without cutting through
+// a counter, a shelf or a porch post.
+bool roomFor(const framewood::doors::Door &d,int state){
+ if(d.slides||!state)return true;
+ for(int k=0;k<d.leaves;k++){
+  V from,run;framewood::doors::place(d,k,float(state),from,run);
+  for(int i=1;i<=3;i++){
+   const V p=from+run*(.32f*i*d.width());float a,b;
+   for(int l=local(p.x,p.y);l;l=next[l]){
+    auto &q=parts[piece[l]];
+    if(q.style!=Leaf&&q.interval(p.x,p.y,a,b)&&b>from.z+.16f&&a<from.z+d.tall-.1f)return false;
+   }
+  }
+ }
+ return true;
+}
+API(doorFits) int doorFits(int i,int state){auto *d=framewood::doors::find(i);return d&&(i<framewood::doors::village||roomFor(*d,state));}
+// Once the furniture is in, a door that would stand in it hangs on its
+// other end, or opens outwards.
+void hang(){
+ namespace doors=framewood::doors;
+ for(int i=0;i<doors::grounds;i++){
+  auto &d=doors::list[doors::village+i];
+  if(!d.state||roomFor(d,d.state))continue;
+  if(d.leaves==1){d.hand=-d.hand;if(roomFor(d,d.state)){doors::pose(d,d.state);continue;}d.hand=-d.hand;}
+  if(roomFor(d,-d.state)){doors::pose(d,-d.state);d.swing=float(d.state);}
+ }
+}
+}
+// The building whose own wall, floor or roof fills this point.
+API(houseAt) int houseAt(float x,float y,float z){
+ auto fills=[&](const framewood::Timber &q){
+  float a,b;return q.lot&&framewood::lots[q.lot].kind&&q.interval(x,y,a,b)&&a<=z&&b>=z;
+ };
+ for(int i=framewood::nearby(x,y);i;i=framewood::next[i])if(fills(framewood::parts[framewood::member[i]]))return framewood::parts[framewood::member[i]].lot;
+ for(int i=commons::local(x,y);i;i=commons::next[i])if(fills(commons::parts[commons::piece[i]]))return commons::parts[commons::piece[i]].lot;
+ return 0;
 }

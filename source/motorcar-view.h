@@ -57,18 +57,14 @@ int prepare(int style,int k){
  }
  return count_;
 }
-// centre: of the box around the car. size: its half height, less for a wreck.
-void show(V centre,float hz,int pattern,float heading,V paint,float distance){
- const int style=pattern&15,way=pattern>>4;if(style>=styles)return;
+// floor: the ground under the middle of the car, with its own three axes.
+void show(V floor,V f,V r,V u,int style,float squash,V shove,V paint,float distance){
+ if(U(style)>=styles)return;
  const Spec &c=specs[style];const int grade=distance<16?0:1,total=prepare(style,grade);
+ const bool way=shove.x||shove.y;
  const Leaf *leaf=leaves_[style]+(grade?leafCap[0]:0);
- LocalRig rig;space(centre,0,1,distance);
- const float a=cos1(heading),b=sin1(heading),squash=2*hz/c.high;
- const V f{-b,a,0},r{a,b,0},floor=pos(0,0,-hz);
  const coach::Finish skin[]={{paint,.62f},{rgb(0x111c26),.95f},{rgb(0x0f1114)},{rgb(0x17191c)},{rgb(0x5d6268),.5f,.4f},{rgb(0xc8d2da),.8f},{rgb(0x8c1016),.6f}};
- const V hit=way?V{way==1?1.f:way==3?-1.f:0,way==2?1.f:way==4?-1.f:0,0}:V{};
- const V shove{dot(hit,f),dot(hit,r),0};
- coach::begin(pos(0,0,0),false);
+ coach::begin(floor+u*(c.high*.5f),false);
  for(int i=0;i<total&&count<CAP-9;i++){
   const Leaf &l=leaf[i];V p[3],n[3];
   for(int j=0;j<3;j++){
@@ -78,9 +74,18 @@ void show(V centre,float hz,int pattern,float heading,V paint,float distance){
     v=v+shove*(.62f*deep+.05f*fold*deep);
     v.z-=sat((v.z-c.high*.45f)/(c.high*.5f))*c.high*.5f*(.22f+.24f*deep);
    }
-   v.z*=squash;p[j]=floor+f*v.x+r*v.y+V{0,0,v.z};n[j]=f*l.n[j].x+r*l.n[j].y+V{0,0,l.n[j].z};
+   v.z*=squash;p[j]=floor+f*v.x+r*v.y+u*v.z;n[j]=f*l.n[j].x+r*l.n[j].y+u*l.n[j].z;
   }
   coach::facet(p[0],p[1],p[2],n[0],n[1],n[2],skin[l.kind]);
  }
+}
+// centre: of the box around a car in the street. hz: its half height, less for
+// a wreck. pattern: the style, and from 16 up the side of the world it was hit on.
+void show(V centre,float hz,int pattern,float heading,V paint,float distance){
+ const int style=pattern&15,way=pattern>>4;if(style>=styles)return;
+ LocalRig rig;space(centre,0,1,distance);
+ const float a=cos1(heading),b=sin1(heading);
+ const V f{-b,a,0},r{a,b,0},hit=way?V{way==1?1.f:way==3?-1.f:0,way==2?1.f:way==4?-1.f:0,0}:V{};
+ show(pos(0,0,-hz),f,r,{0,0,1},style,2*hz/specs[style].high,{dot(hit,f),dot(hit,r),0},paint,distance);
 }
 }

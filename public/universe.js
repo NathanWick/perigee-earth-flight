@@ -279,7 +279,7 @@ function startSkydive(q){
   // Use live scenery contacts once at exit, including standing trunks.
   // Never clear a player's trees or buildings for a landing marker.
   const world=alpine.hydro(),[x,y]=alpine.local(target)
-  const contacts=new Float32Array(world.memory.buffer,world.contactSites(x,y,0))
+  const contacts=new Float32Array(world.memory.buffer,world.contactSites(x,y))
   let obstacles=world.modified(Math.floor(x),Math.floor(y))?120:0
   for(let j=1;j<=contacts[0]*8;j+=8){
    const range=Math.hypot(contacts[j+3]-x,contacts[j+4]-y)

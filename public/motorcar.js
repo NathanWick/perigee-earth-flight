@@ -4,10 +4,24 @@
 // the seats behind the glass, and the street mirrored in the paint.
 globalThis.motorcar=(()=>{
  const styles=['sedan','hatchback','coupe','wagon','city car','SUV','pickup','van']
+ // The same outlines and weights where the engine is not asked, such as for a
+ // vehicle that somebody drives. source/test-street-cars.mjs compares them.
+ const bodies=[[2.35,.92,1.44,1.42,-1.38,.335,.21,1500],[2.12,.9,1.47,1.29,-1.26,.325,.2,1300],[2.28,.93,1.31,1.38,-1.32,.345,.17,1550],
+  [2.34,.925,1.5,1.41,-1.36,.345,.23,1600],[1.84,.83,1.52,1.17,-1.15,.295,.19,1050],[2.38,.96,1.74,1.42,-1.4,.375,.29,2000],
+  [2.5,.96,1.8,1.6,-1.42,.385,.34,2200],[2.48,.97,1.96,1.62,-1.48,.345,.24,2300]].map(([half,wide,high,front,rear,tyre,sill,mass])=>({half,wide,high,front,rear,tyre,sill,mass}))
  const cells=26 // numbers of a style that the shader reads
+ const turning=`
+  // Pitch and roll of a car that somebody drives, packed in twelve bits each.
+  vec2 motorTilt(float w){return w==0.?vec2(0.):(vec2(mod(w,4096.),floor(w/4096.))-2048.)*(3.14159265/2047.);}
+  vec3 motorLean(vec3 p,vec2 t){
+   float c=cos(t.y),s=sin(t.y);p=vec3(p.x,c*p.y-s*p.z,s*p.y+c*p.z);
+   c=cos(t.x);s=sin(t.x);return vec3(c*p.x-s*p.z,p.y,s*p.x+c*p.z);
+  }
+  vec3 motorTurn(vec3 p,float heading){float c=cos(heading),s=sin(heading);return vec3(-s*p.x+c*p.y,c*p.x+s*p.y,p.z);}
+ `
  const vertex=`
   layout(location=8) in vec4 dress;
-  out vec4 trimmed;flat out float turned,dented;
+  out vec4 trimmed;flat out float turned,dented;flat out vec2 tilted;
   // The body is metres long already. Wrecks fold away from the side they were hit on.
   vec3 motorPlace(vec3 p,vec3 half_,uint pattern,float heading){
    float k=0.;
@@ -29,15 +43,19 @@ globalThis.motorcar=(()=>{
    dented=k;
    return p;
   }
-  vec3 motorTurn(vec3 p,float heading){float c=cos(heading),s=sin(heading);return vec3(-s*p.x+c*p.y,c*p.x+s*p.y,p.z);}
+  ${turning}
  `
  const fragment=`
-  in vec4 trimmed;flat in float turned,dented;
+  in vec4 trimmed;flat in float turned,dented;flat in vec2 tilted;
   uniform vec4 motorSpecs[${styles.length*7}];
   float mh(float n){return fract(sin(n*12.9898)*43758.5453);}
   float inkLine(float d,float w,float px){return (1.-smoothstep(w-.5*px,w+.5*px+.0005,abs(d)))*min(1.,2.*w/max(px,.0001));}
   float inside(float d,float px){return 1.-smoothstep(-.5*px,.5*px+.0005,d);}
   float slot(vec2 p,vec2 b,float r){vec2 q=abs(p)-b+r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}
+  vec3 motorUpright(vec3 p,vec2 t){
+   float c=cos(t.x),s=sin(t.x);p=vec3(c*p.x+s*p.z,p.y,c*p.z-s*p.x);
+   c=cos(t.y);s=sin(t.y);return vec3(p.x,c*p.y+s*p.z,c*p.z-s*p.y);
+  }
   // What stands around a street: sky, a skyline and the road.
   vec3 streetView(vec3 r,vec3 sky,float seed){
    float around=atan(r.y,r.x),roof=.13+.10*sin(around*3.+seed)+.07*sin(around*7.+seed*2.);
@@ -283,5 +301,6 @@ globalThis.motorcar=(()=>{
   }
   return f
  }
- return {styles,vertex,fragment,specs,solid}
+ const pack=(pitch,roll)=>{const n=[pitch,roll].map(a=>Math.max(0,Math.min(4095,Math.round(a*2047/Math.PI)+2048)));return n[0]===2048&&n[1]===2048?0:n[0]+4096*n[1]}
+ return {styles,bodies,pack,turning,vertex,fragment,specs,solid}
 })()

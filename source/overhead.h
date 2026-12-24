@@ -54,7 +54,7 @@ Roof &block(int bi,int bj,int step){
    if(mx(ab(a.center.x-x),ab(a.center.y-y))>a.radius+width*.5f){i+=commons::batch-1;continue;}
   }
   auto &q=commons::parts[i];
-  if(q.style==commons::Moving||q.style==commons::Inside||q.style==commons::Proxy||q.lost())continue;
+  if(q.style==commons::Moving||q.style==commons::Leaf||q.style==commons::Inside||q.style==commons::Proxy||q.lost())continue;
   stamp(q,commons::aged(q,i),west,south,cell,q.style==commons::Foliage);
  }
  if(town)for(int i=0;i<framewood::total;i++){

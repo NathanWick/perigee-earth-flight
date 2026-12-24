@@ -310,14 +310,15 @@ globalThis.metro=(()=>{
   out vec3 ray,local,face;
   ${motorcar.vertex}
   void main(){
-   vec3 p=pos,s=size;trimmed=dress;turned=dented=0.;
+   vec3 p=pos,s=size;trimmed=dress;turned=dented=0.;tilted=vec2(0.);
    if(kind.x==7u||kind.x==8u){float t=p.z*.5+.5;p.xy*=mix(1.,kind.z==9u?.02:.76,t);}
    vec3 at=center+p*s,around=normalize(normal/s),here=p*s;
    if(kind.x==9u){ // a car: x runs forward, whichever way it stands
     turned=data.x;
     vec3 box=vec3(abs(cos(turned))>.7?s.yx:s.xy,s.z);
     here=p*box; // lamps and doors keep their places on a bent panel
-    at=center+motorTurn(motorPlace(here,box,kind.z,turned),turned);around=motorTurn(normalize(normal/box),turned);
+    tilted=motorTilt(data.w); // a dent moves along with a car that is driven
+    at=center+motorTurn(motorLean(motorPlace(here,box,kind.z,(kind.w&16u)!=0u?0.:turned),tilted),turned);around=motorTurn(motorLean(normalize(normal/box),tilted),turned);
    }
    if(kind.y==27u){ // rubble lies as it fell, each piece at its own angle
     vec3 h=fract(sin(vec3(dot(center.xy,vec2(12.98,78.23)),dot(center.yx,vec2(39.35,11.13)),dot(center.xy,vec2(73.16,52.24))))*43758.55)-.5;
@@ -432,6 +433,7 @@ uniform sampler2D letters;
    if(car){
     vec2 q=vec2(cos(turned),sin(turned));
     vec3 D=vec3(-q.y*dir.x+q.x*dir.y,q.x*dir.x+q.y*dir.y,dir.z),N=vec3(-q.y*n.x+q.x*n.y,q.x*n.x+q.y*n.y,n.z);
+    D=motorUpright(D,tilted);N=motorUpright(N,tilted);
     if(back)N=-N;
     float tall=motorSpecs[int(look&15u)*7].z*.5;
     // A wreck is read as the car it was. Its glass is gone and its paint is dull.
@@ -859,7 +861,7 @@ uniform sampler2D letters;
   // routines.js; heading 0 faces north and turns against the clock.
   let lane=new Int32Array(64*stride),laneReal=new Float32Array(lane.buffer),moving=false,beat_=0
   function drive(px,py){
-   const list=globalThis.routines?.driving||[];traffic.groups=[];moving=false
+   const list=[...globalThis.routines?.driving||[],...typeof buggy==='undefined'?[]:buggy.cars?.()||[]];traffic.groups=[];moving=false
    if(!list.length)return
    garage()
    if(lane.length<list.length*stride){lane=new Int32Array(list.length*2*stride);laneReal=new Float32Array(lane.buffer)}
@@ -875,8 +877,8 @@ uniform sampler2D letters;
     for(const c of set){
      const o=n++*stride,h=-c.yaw,long=Math.abs(Math.cos(h))>.7
      laneReal[o]=c.x;laneReal[o+1]=c.y;laneReal[o+2]=c.z+c.high/2;laneReal[o+3]=long?c.wide:c.half;laneReal[o+4]=long?c.half:c.wide;laneReal[o+5]=c.high/2
-     lane[o+6]=c.colour;lane[o+7]=c.trim;lane[o+8]=9|11<<8|(c.style|c.bent<<4)<<16
-     laneReal[o+9]=h;laneReal[o+10]=+c.runs;laneReal[o+11]=+c.brakes;laneReal[o+12]=0
+     lane[o+6]=c.colour;lane[o+7]=c.trim;lane[o+8]=9|11<<8|(c.style|c.bent<<4)<<16|(c.own?16<<24:0)
+     laneReal[o+9]=h;laneReal[o+10]=+c.runs;laneReal[o+11]=+c.brakes;laneReal[o+12]=c.own?motorcar.pack(c.pitch,c.roll):0
     }
     // Drawn one by one in view, because they are spread along the streets.
     for(const [i,c] of set.entries())traffic.groups.push({bounds:[c.x,c.y,c.z+.8,3.2],ranges:[[18+key,start+i,1]]})
@@ -922,12 +924,13 @@ uniform sampler2D letters;
   const caster=gl.createProgram()
   compile(gl.VERTEX_SHADER,`
    layout(location=0) in vec3 pos;layout(location=2) in vec3 center;layout(location=3) in vec3 size;layout(location=6) in uvec4 kind;layout(location=7) in vec4 data;
+   ${motorcar.turning}
    uniform vec3 origin;uniform vec2 slope,zoom;uniform float eastRatio;
    void main(){
     vec3 p=pos;
     if(kind.x==7u||kind.x==8u)p.xy*=mix(1.,kind.z==9u?.02:.76,p.z*.5+.5);
     p*=size;
-    if(kind.x==9u){float c=cos(data.x),s=sin(data.x);vec2 q=p.xy/size.xy*(abs(c)>.7?size.yx:size.xy);p.xy=vec2(-s*q.x+c*q.y,c*q.x+s*q.y);}
+    if(kind.x==9u)p=motorTurn(motorLean(vec3(p.xy/size.xy*(abs(cos(data.x))>.7?size.yx:size.xy),p.z),motorTilt(data.w)),data.x);
     vec3 d=center+p-origin;d.x*=eastRatio;
     gl_Position=vec4((d.xy-slope*d.z)*zoom.x,clamp(d.z*zoom.y,-1.,1.),1.);
    }`,caster)
@@ -1061,13 +1064,17 @@ uniform sampler2D letters;
    fill(cab,[cabin])
   }
   function prepare(x,y,z,s){
-   if(!m||!inside(x,y,9000))return false
+   if(!m)return false
    player=stance(s,x,y,z)
+   // Away from the city only the cars that were driven out of it are left.
+   if(!inside(x,y,9000)){drive(player[0],player[1]);return false}
    const changed=survey(x,y,z)
    return changed||!!ride||falls.length>0||tips.length>0
   }
   function draw(u){
-   if(!m||!inside(u.camera[0],u.camera[1],14000))return
+   if(!m)return
+   const town=inside(u.camera[0],u.camera[1],14000)
+   if(!town&&!traffic.groups.length)return
    gl.useProgram(program)
    if(!letters){
     letters=gl.createTexture();gl.activeTexture(gl.TEXTURE14);gl.bindTexture(gl.TEXTURE_2D,letters)
@@ -1089,7 +1096,7 @@ uniform sampler2D letters;
    stats.draws=stats.hidden=0
    if(ride)liftCab();else cab.groups=[]
    const [ax,ay,az]=u.camera,b=u.axes,tx=1/u.focal[0],ty=1/u.focal[1]
-   for(const q of [cab,rooms,street,cars,traffic,rubble,far]){
+   for(const q of town?[cab,rooms,street,cars,traffic,rubble,far]:[traffic]){
     if(!q.groups.length)continue
     gl.bindVertexArray(q.array);gl.bindBuffer(gl.ARRAY_BUFFER,q.buffer)
     for(const g of q.groups){
@@ -1106,8 +1113,8 @@ uniform sampler2D letters;
      }
     }
    }
-   if(falls.length)drawFalls()
-   if(tips.length)drawTips()
+   if(town&&falls.length)drawFalls()
+   if(town&&tips.length)drawTips()
    drawn=performance.now()
   }
   // Buildings on their way down. The heap already lies inside the walls.
@@ -1138,7 +1145,7 @@ uniform sampler2D letters;
    }
    gl.uniform1f(at.swing,0)
   }
-  return {prepare,draw,map,cast,near:(x,y)=>!!m&&inside(x,y,14000),get stamp(){return stamp},get moving(){return moving&&!mobile&&!(++beat_&1)}}
+  return {prepare,draw,map,cast,near:(x,y)=>!!m&&(inside(x,y,14000)||traffic.groups.length>0),get stamp(){return stamp},get moving(){return moving&&!mobile&&!(++beat_&1)}}
  }
  function describe(lot){
   const o=m.metroLots()/4+lot*m.metroLotSize()/4,f=reals(),i=words()[o+11],turn=i&1,levels=i>>>16&255

@@ -83,7 +83,7 @@ A blow has an edge and a force. The material it lands on lets some of it through
 - `things.reach(from, dir, length, skip)` finds the first thing on a line, of any kind, and `things.land(hit, blow)` strikes it. A kind joins in with two calls: `meets(from, dir, length)` returns the nearest of its own as `{d, name, material}`, and `take(hit, blow, quiet)` does what follows.
 - A hand tool first does what it is made for, chosen by `aiming.js`: the axe cuts and joins wood, the pickaxe digs. When there is nothing of that sort, whatever is right under the crosshair takes the blow. A round lands on whatever stopped it.
 - `things.wear(key, blow, material, thick)` remembers how worn a thing is that has no record of its own. It is gone after a reload and in no save. Trees keep their marks and creatures their health, as before.
-- Not yet: the houses of the village and the cartoon towns can't be broken, because a broken one would have to be saved.
+- A house of the village, a town or a farm is one thing in `source/heaps.h`: blows add up, and at the end `forge.raze` turns it into a pile (edit 236, saved, undone with the laser). `m.houseUnder(x, y)` says which one stands there. A world keeps up to `m.houseRoom()` more.
 - Check with `node source/test-damage.mjs` and `node source/test-any-tool.mjs`.
 
 ## What things turn into
@@ -97,6 +97,16 @@ A blow has an edge and a force. The material it lands on lets some of it through
 - `bindings`: two loose things tied together on a table.
 
 In `camp.js`, `gain` and `lose` are the only ways goods come and go, `affords` and `pay` handle a price, and `collect` pays for an edit once and lets undo take it back. `source/test-makings.mjs` holds today's numbers still.
+
+## Things that are placed
+
+A thing somebody put somewhere is a row in one list, and whoever needs it asks the list. Never type a place into a second file.
+
+- **Trees.** `plantings` in `source/earth.cpp` holds the ones planted one by one, `farmland`, towns and the zoo hand theirs to `groundsTree`, streets come from `source/metro.h`, and the wild ones follow from their address. `woodland::every(x, y, reach, test)` goes through all of them. The axe, fire, landing, collisions, storms and nests ask it, so a new kind of forest needs one line there and one in the drawing (`collect` in `source/stand.h`).
+- **Doors.** `source/doors.h` holds every door that opens, in any building and any direction. In a town, `f.door(...)` in townland.js hangs one; inside a building of `commons.h` it is `groundsDoor`. It is then drawn, solid, heard and opened by the hand, and people can knock it open. `commons` leaves a door out when its way is blocked, so `node source/test-doors.mjs` counts them.
+- **Crops.** `cropList` in `public/crops.js` has one row for each crop: roots, looks, words, and which field of a farm it grows in. Only add at the end, because the number is saved. The first 24 are in the old part of a garden's save and later ones in its `more` part, so older pages still read it. `harvest.join({count, take})` makes any store of food part of the Harvest dial.
+- **Cars at the curb.** `m.metroCar(x, y)` gives the place, kind and color of a parked one. Getting in clears its place in the street and makes it an ordinary vehicle. The cleared place is a normal edit 237 whose id starts with `ca50ffca`, so undo leaves it alone.
+- Test: `test-crops.mjs`, `test-doors.mjs`, `test-street-cars.mjs`, `test-houses.mjs`, `test-stand.mjs`.
 
 ## Parts that matter
 

@@ -91,7 +91,24 @@ void moving(){
  }
  fade=saved;
 }
+void ruins(){
+ const float seen=fade;
+ for(int i=0;i<heaps::count;i++){
+  auto &q=heaps::scraps[i];
+  if(impactArea(q.center.x,q.center.y))continue;
+  const float d2=dot(eye-q.center,eye-q.center);
+  if(d2>sq(shadowPass?60:420)||(!shadowPass&&!visible(q.center,radius(q))))continue;
+  space(q.center,0,1,root(d2));
+  const V c=(q.bark?grove::heartwood(q.bark):rgb(q.tint))*(.7f+.24f*rand1(U(i)*9871));
+  if(!q.t){rod(q.a,q.b,q.w,q.w,c,d2<1600?8:5,true);continue;}
+  const V u=q.side*q.w,v=q.normal*q.t,l=q.axis*(.5f*q.length);
+  auto face=[&](V n,V a,V b){const V p=q.center+n;surface(p-a-b,p+a-b,p+a+b,c);surface(p+a+b,p-a+b,p-a-b,c);};
+  for(int s=-1;s<=1;s+=2){face(u*s,v,l*s);face(v*s,l,u*s);face(l*s,u,v*s);}
+ }
+ fade=seen;
+}
 void draw(){
+ if(heaps::count)ruins();
  const float top=gpu?detailTop:2000;
  if(!ready||h>1.1f*top)return;
  bool inRange=false;
@@ -114,7 +131,7 @@ void draw(){
    while(k<buildings&&i>=blocks[k].end)k++;
    auto &q=parts[i];
    bool shell=q.style==Skyline||q.style==Dome||q.style==Cone||q.style==Proxy||q.style==Wall||q.style==Structure||(q.style==Rail&&memberRange(q)>353);
-   if(q.style==Moving||shell!=(pass==0))continue;
+   if(q.style==Moving||q.style==Leaf||shell!=(pass==0))continue;
    if(k<buildings&&i>=blocks[k].begin){
     // Re-evaluate on entry even when the first batch was culled.
     V delta=blocks[k].center-eye;
