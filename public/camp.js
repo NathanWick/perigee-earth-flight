@@ -7291,7 +7291,7 @@ const fieldcraft=(()=>{
    if(shop.canCopy(focus)){
     if(gamepad&&canCopyOne())buttons+=button('copyOne','Copy one','copy')
     buttons+=gamepad?button('copyAll','Copy group · '+shop.copyCost(focus),'copy'):
-     button('KeyC','C · '+(onePiece?'Copy one':'Copy group')+' · '+shop.copyCost(focus,onePiece),'copy')
+     button('KeyC',(globalThis.canSink?.()?'Ctrl + C · ':'C · ')+(onePiece?'Copy one':'Copy group')+' · '+shop.copyCost(focus,onePiece),'copy')
    }
    return row('<small>'+text+'</small>'+buttons,'cutScope')
   }
@@ -7480,7 +7480,7 @@ const fieldcraft=(()=>{
     if(!marked&&focus.placed&&!focus.built&&!focus.loose&&!focus.board&&!focus.group)actions+=button('pack','Pack','log')
     if(!marked&&shop.canCopy(focus)){
      if(!(gamepad&&scoped)&&canStack())actions+=button('ArrowUp','↑ Stack','copy')
-     if(!scoped)actions+=button('KeyC',(gamepad?'':'C · ')+'Copy · '+shop.copyCost(focus,false),'copy')
+     if(!scoped)actions+=button('KeyC',(gamepad?'':globalThis.canSink?.()?'Ctrl + C · ':'C · ')+'Copy · '+shop.copyCost(focus,false),'copy')
     }
     actions+=button('KeyB',marked?'Join here':'Bind','join')
    }
