@@ -51,6 +51,7 @@ const fresh=()=>{
 const quiet={danger:0,hush:0,after:0,light:'day',place:'open'},out=node()
 const run=(ac,seconds,f)=>{started=[];feel={...quiet,...f};for(const end=now+seconds;now<end;now+=.08)music.step(ac,out);return started}
 const voice=n=>Object.entries(scoreBank.takes).find(([,v])=>v.some(t=>t[1]===n.from))[0]
+const clock=n=>/^t[io]ck$/.test(voice(n)),ticks=list=>list.filter(clock).sort((a,b)=>a.at-b.at)
 const count=(list,name)=>list.filter(n=>voice(n)===name).length
 
 // Turned off, it asks for nothing and plays nothing.
@@ -61,11 +62,16 @@ store={};ac=fresh();assert.equal(music.volume,60)
 run(ac,1);await new Promise(r=>setTimeout(r,5));assert.equal(fetched,1);assert(music.ready)
 
 // Each mood sounds only calm voices, and stays sparse enough for any computer.
-const calmVoices=['strings','cello','pipe','drone','glass']
+const calmVoices=['strings','cello','pipe','drone','glass','tick','tock']
 for(const [name,f] of Object.entries({dawn:{light:'dawn'},day:{},dusk:{light:'dusk'},night:{light:'night'},storm:{place:'storm'},deep:{place:'deep'},water:{place:'water'},space:{place:'space'}})){
  const list=run(ac,60,f)
  assert.equal(music.mood,name);assert(list.every(n=>calmVoices.includes(voice(n))),name)
  for(let t=now-60;t<now;t+=1)assert(list.filter(n=>n.at<=t&&n.at+n.length/n.rate>t).length<=22,name+' voices')
+}
+// A clock runs under every mood, tick then tock, and evenly.
+for(const [f,every] of [[{light:'dawn'},1],[{place:'space'},2]]){
+ run(ac,20,f);const t=ticks(run(ac,20,f))
+ assert(t.length>=20/every-2,'the clock runs');for(let i=1;i<t.length;i++){assert(Math.abs(t[i].at-t[i-1].at-every)<.03);assert.notEqual(voice(t[i]),voice(t[i-1]))}
 }
 // It rests as well: over ten minutes of day, more silence than music.
 const day=run(ac,600,{});let sounding=0
@@ -80,13 +86,16 @@ assert([...day].every(n=>n.rate>.74&&n.rate<1.35))
 
 // Something hunts: bows, then a pulse, then a chase. A glimpse is only bows.
 let list=run(ac,20,{danger:.25});assert(count(list,'tremolo')>0);assert.equal(count(list,'heart'),0)
-list=run(ac,20,{danger:.55});const slow=count(list,'heart');assert(slow>10);assert.equal(count(list,'drum'),0)
+list=run(ac,20,{danger:.55});const slow=count(list,'heart');assert(slow>10);assert(ticks(list).length>25,'time runs faster in danger');assert.equal(count(list,'drum'),0)
 list=run(ac,20,{danger:1});assert(count(list,'heart')>slow&&count(list,'stroke')>10&&count(list,'drum')>3)
 run(ac,14,{});list=run(ac,20,{});assert.equal(count(list,'heart')+count(list,'stroke'),0);assert(count(list,'strings')>0,'the calm comes back')
 
 // The held breath: not one new note, and the line is closed. Then it returns.
 run(ac,10,{danger:.8});assert.equal(run(ac,20,{hush:1,danger:.8}).length,0)
-list=run(ac,15,{after:1});assert.equal(music.mood,'after');assert(list.length>0&&list.length<12)
+list=run(ac,15,{after:1});assert.equal(music.mood,'after');assert(list.length>0&&list.filter(n=>!clock(n)).length<12)
+
+// The clock stops for a blast too, and starts again slowly.
+assert(ticks(list).length>3&&ticks(list).length<9)
 
 // A frozen game must not pile notes up for later.
 now+=300;started=[];feel={...quiet,danger:1};music.step(ac,out);assert(started.length<12)

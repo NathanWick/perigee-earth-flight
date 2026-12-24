@@ -148,6 +148,17 @@ def stroke(midi):
     return x * np.exp(-t / .13)
 
 
+def escapement(modes, thud):
+    """One beat of an old wall clock: a pallet lands on a brass tooth, and
+    the wooden case answers."""
+    t = np.arange(n(.22)) / SR
+    x = .5 * band(rng.standard_normal(len(t)), 1200, 6000) * np.exp(-t / .0016)
+    for f, level, tau in modes:
+        x += level * np.sin(2 * np.pi * f * t + rng.random()) * np.exp(-t / tau)
+    x += thud * np.sin(2 * np.pi * 205 * t) * np.exp(-t / .022)
+    return np.stack([x, x]) * np.minimum(1, t / .0006)
+
+
 def hall(x, seconds=2.6, wet=.3, bright=3200):
     """A large, dark room. Late echoes are duller than early ones."""
     size = n(seconds)
@@ -176,6 +187,8 @@ notes = {
     'heart': [(36, hall(skin(92, 62, .9, .15, .3), wet=.12), 1.1)],
     'drum': [(36, hall(skin(110, 52, 2, .42, .9), wet=.25), 2.8)],
     'stroke': [(40, hall(stroke(40), wet=.14), 1.1)],
+    'tick': [(60, hall(escapement([(2350, .5, .011), (3620, .25, .007), (890, .5, .017)], .35), 1.2, .16), .8)],
+    'tock': [(60, hall(escapement([(1720, .5, .013), (2790, .2, .008), (640, .6, .02)], .5), 1.2, .16), .8)],
 }
 
 bank, at, takes = [np.zeros((2, n(.1)))], .1, {}
