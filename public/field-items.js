@@ -387,6 +387,8 @@ globalThis.fieldItems=(()=>{
       r.down=true
      }
     }
+    if(!Number.isFinite(o.died))delete o.died
+    if(!(o.whole>0&&o.whole<=12))delete o.whole
     items.push(o)
     if(o.cargo)globalThis.cargo?.attach?.(o)
     if(o.id&&!o.kind&&!o.patient?.pet)m.defeat(o.id,s.time+1e9)
@@ -402,6 +404,8 @@ globalThis.fieldItems=(()=>{
    if(Number.isSafeInteger(p.skinId))o.skinId=p.skinId
    if(p.breed)o.breed=p.breed
    if(p.fatigue>0)o.fatigue=p.fatigue
+   if(Number.isFinite(p.died))o.died=p.died
+   if(p.whole>0)o.whole=p.whole
   }
   place(o,p);items.push(o)
   return o
@@ -893,7 +897,19 @@ globalThis.fieldItems=(()=>{
   if(!options.length)add('Pick up','Move this piece','M6 18l10-10 10 10M16 8v21',()=>lift(o))
   show(o,options)
  }
- return {solids,dimensions,releaseCargo,liftCargo,letGo,groundBodies:()=>room?[]:items.filter(o=>!o.kind&&o.id&&!o.patient&&!o.anchor&&!o.cargo&&o!==held),
+ // A body left on the ground goes back to the soil. One on a table, aboard a
+ // vehicle or in the player's arms waits.
+ function wither(day,elapsed){
+  if(room)return
+  const before=items.length
+  for(const o of items.filter(o=>!o.kind&&!o.patient)){
+   if(o.anchor||o.cargo||o===held||bench(o)){if(o.died!=null)o.died+=elapsed}
+   else if(!wildlifeClock.wither(o,day))remove(o)
+  }
+  if(items.length<before)save()
+ }
+ const groundBodies=()=>room?[]:items.filter(o=>!o.kind&&o.id&&!o.patient&&!o.anchor&&!o.cargo&&o!==held)
+ return {solids,dimensions,wither,releaseCargo,liftCargo,letGo,groundBodies,
   nudgeBody:o=>nudges.set(o,s.time),patients:()=>items.filter(o=>o.patient),save,populate,camera,use,grab,take,get canTake(){return !!bench(focus)},primary,controls,people,choose,get options(){return picker?.options},get busy(){return !!(picker||task)},
   lean(delta){
    if(!(progress?.[0]>0))return

@@ -808,7 +808,7 @@ const buggy=(()=>{
     if(d<.3){nx=-mx;ny=-my;d=Math.hypot(nx,ny)}
     nx/=d;ny/=d
     const into=-(mx*nx+my*ny)
-    if(into>1e-7)hits.push({gap:k*into-.002,nx,ny,x:u,y:v,z:b.z+1})
+    if(into>1e-7)hits.push({gap:k*into-.002,nx,ny,x:u,y:v,z:b.z+1,wall:true})
    }
   }
  }
@@ -883,7 +883,7 @@ const buggy=(()=>{
  function bruise(q,b,spec,nx,ny,hit,speed){
   if(typeof crumple==='undefined'||b.toppled||speed<crumple.firm)return
   const push=inBody(b,nx,ny),face=crumple.faceOf(...push),dead=b.wreck?.dead
-  crumple.fold(b,face,touch(q,b,hit,face),[...push,0],.9*(speed-crumple.firm)/(spec.stiff||21),.95)
+  crumple.fold(b,face,touch(q,b,hit,face),[...push,0],.9*(speed-crumple.firm)/crumple.stiff(spec),.95)
   b.before=[q.east,q.north,b.vz]
   shed(q,b,crumple.torn(b,face,face<2?touch(q,b,hit,face)[1]:touch(q,b,hit,face)[0]*-1,speed),push,speed)
   clang(q,b,speed,hit.x,hit.y,hit.z);wrecked(q,b,dead)
@@ -912,7 +912,7 @@ const buggy=(()=>{
   const give=tree?{...trunkHold(o.r,spec.fells),fall:(u,v,n)=>tree(o,u,v,true,n)}:o?.give
   if(speed>.8)clang(q,b,speed,hit.x,hit.y,hit.z,tree)
   if(give){
-   const k=(spec.stiff||21)*.72,{force,work}=give,need=force/mass
+   const k=crumple.stiff(spec,true,face),{force,work}=give,need=force/mass
    const bite=Math.max(0,(need/k-crumple.firm)/k),fold=Math.max(0,bite-depth)
    const spent=2*(work/mass+k*(crumple.firm*fold+k*(bite*bite-Math.min(bite,depth)**2)/2))
    let down=bite<=.8&&speed*speed>spent
@@ -941,7 +941,7 @@ const buggy=(()=>{
   }
   if(b.toppled&&speed>crumple.firm){
    // A tumbling body strikes with whichever side comes first, roof included.
-   const v=toppledAxes(b).map(a=>a[0]*nx+a[1]*ny),bend=.9*(speed-crumple.firm)/(spec.stiff||21)
+   const v=toppledAxes(b).map(a=>a[0]*nx+a[1]*ny),bend=.9*(speed-crumple.firm)/crumple.stiff(spec)
    const at=[v[0],v[1]].map((n,i)=>-limit(n*2,-1,1)*(i?spec.width:spec.length)).concat(.95-limit(v[2]*2,-1,1)*.75)
    const roof=Math.abs(v[2])>Math.max(Math.abs(v[0]),Math.abs(v[1])),side=crumple.faceOf(v[0],v[1])
    if(roof)crumple.dent(b,at,v,Math.min(.6,bend),.8,1.2)
@@ -951,13 +951,22 @@ const buggy=(()=>{
    wrecked(q,b,dead)
   }
   if(b.toppled||speed<=crumple.firm)return stop()
-  const slow=Math.min(speed,crumple.resist(spec,depth,!!o||hit.timber)*dt)
-  const travel=Math.min(into,(speed-slow)*dt),wide=o||hit.timber?.42+.5*(o?.r||.2):1.5
+  const slow=Math.min(speed,crumple.resist(spec,depth,!!o||hit.timber,face)*Math.min(dt,into/speed))
+  const travel=into,wide=o||hit.timber?.42+.5*(o?.r||.2):1.5
   const free=crumple.fold(b,face,point,[...push,0],travel,wide)
   if(!b.crash||(q.time??0)-b.crash.at>.25)b.crash={at:0,speed,motion:b.before}
   b.crash.at=q.time??0
   shed(q,b,crumple.torn(b,face,side,b.crash.speed),push,b.crash.speed);wrecked(q,b,dead)
   return free<travel-1e-4?{...stop(),free}:{j:slow*mass,free}
+ }
+ // The nose has folded back to the front wheels, and they are against the wall.
+ // What speed is left goes into the metal behind them at once.
+ function crush(q,b,speed){
+  if(typeof crumple==='undefined'||!b.crash||(q.time??0)-b.crash.at>.1||speed<crumple.firm)return
+  const spec=specs[b.kind],along=q.east*Math.sin(b.heading)+q.north*Math.cos(b.heading),face=along<0?1:0,push=[face?1:-1,0],dead=b.wreck?.dead
+  if(Math.abs(along)<.7*speed)return
+  crumple.fold(b,face,[(face?-1:1)*spec.length,0,.9],[...push,0],(speed-crumple.firm)/crumple.stiff(spec),1.5)
+  shed(q,b,crumple.torn(b,face,0,b.crash.speed),push,b.crash.speed);wrecked(q,b,dead)
  }
  // A vehicle in water. It wades, then floats while the cabin stays dry, fills
  // up and goes down. Returns how much of it is under.
@@ -981,15 +990,20 @@ const buggy=(()=>{
   contacts.immerse(v,dt,under,(spec.float||1)*(1-b.flood)+.16,.22)
   return under
  }
+ // Speeds of a fall count as they would without the extra weight: a drop from
+ // five metres does what one from five metres does. Stock trucks have come down
+ // from six and driven home, so hubs break far above that.
+ const felt=n=>n/Math.sqrt(heft),hub=13.5
  // A drop the springs cannot take. First the belly, then the wheels.
  function landing(q,b,speed,airborne){
-  const spec=specs[b.kind],limitAt=spec.land*(airborne?1:1.7)*heft**.6,[x,y]=alpine.local(q)
+  const spec=specs[b.kind],limitAt=spec.land*(airborne?1:1.7),[x,y]=alpine.local(q)
   if(airborne)clang(q,b,speed*.8,x,y,b.z+.2)
+  speed=felt(speed)
   if(speed<limitAt||typeof crumple==='undefined')return
-  const order=[0,1,2,3].sort((i,j)=>b.loads[j]-b.loads[i]),n=Math.min(4,Math.ceil((speed/limitAt-1)*7)),dead=b.wreck?.dead
+  const order=[0,1,2,3].sort((i,j)=>b.loads[j]-b.loads[i]),strong=hub+Math.max(0,limitAt-7),n=limit(Math.ceil((speed-strong)/1.5),0,4),dead=b.wreck?.dead
   const names=order.slice(0,n).map(i=>'wheel'+i).filter(k=>crumple.lose(b,k))
   crumple.dent(b,[1.6*Math.sign(-b.pitch),0,0],[0,0,1],Math.min(.3,(speed-limitAt)*.03),1.6,1.2)
-  if(crumple.wheels(b)<3)crumple.of(b).dead=true
+  if(crumple.wheels(b)<3||speed>strong)crumple.of(b).dead=true
   // The blow also takes speed: hubs and belly dig in.
   const keep=Math.max(.35,1-.09*(speed-limitAt)-.12*names.length)
   shed(q,b,names,[0,0],speed)
@@ -1005,13 +1019,13 @@ const buggy=(()=>{
    const p=spec.points[i],push=axes.map(a=>contacts.dot(a,normal)),[x,y]=alpine.local(q)
    crumple.dent(b,[p[0],p[1],p[2]+centre],push,Math.min(.28,(into-2)/34),.75,1.2)
    clang(q,b,into*1.2,x,y,b.z+.3)
-   const names=[]
-   if(i<4&&into>6)names.push('wheel'+i)
-   if(i>=4&&into>4.6)names.push(p[1]<0?'left':'right')
-   if(i>=4&&into>6.4&&p[0]>1)names.push('hood')
+   const names=[],hard=felt(into)
+   if(i<4&&hard>hub)names.push('wheel'+i)
+   if(i>=4&&hard>9)names.push(p[1]<0?'left':'right')
+   if(i>=4&&hard>9&&p[0]>1)names.push('hood')
    b.before=[q.east,q.north,b.vz]
    shed(q,b,names.filter(n=>crumple.lose(b,n)),push,into*1.5)
-   if(b.wreck&&(crumple.wheels(b)<3||into>8.5))b.wreck.dead=true
+   if(b.wreck&&(crumple.wheels(b)<3||hard>12.5))b.wreck.dead=true
   }
   wrecked(q,b,dead)
  }
@@ -1053,7 +1067,14 @@ const buggy=(()=>{
    const c=contacts.column(h,o,travel+.05)
    if(c&&c.gap<=travel)hits.push({...c,column:o})
   }
+  // A wall is felt at many points of one bumper. Take the nearest first, and
+  // of those the most central, so that it folds once and evenly.
+  const first=hits.length
   probe(q,b,hull,near,dx,dy,turn,hits)
+  if(hits.length>first+1){
+   const off=h=>Math.abs((h.y-y)*h.nx-(h.x-x)*h.ny)
+   hits.push(...hits.splice(first).sort((a,b)=>Math.round((a.gap-b.gap)*50)||off(a)-off(b)))
+  }
   for(const o of rivals){
    if(o.rover.sub)continue
    const [u,v]=alpine.local(o)
@@ -1092,6 +1113,7 @@ const buggy=(()=>{
     dx+=nx*dv*dt;dy+=ny*dv*dt
     if(!b.toppled)turn+=arm*dv/spec.k[2]*dt
     hit.gap=Math.max(0,gap)+free
+    if(hit.wall&&free>0)for(const h of hits)if(h!==hit&&h.wall&&h.nx*nx+h.ny*ny>.9)h.gap=Math.max(0,h.gap)+free
    }
    const left=-(dx*nx+dy*ny+turn*arm)-Math.max(0,hit.gap)
    if(left<=0)continue
@@ -1609,6 +1631,7 @@ const buggy=(()=>{
    if(!survey(q,b,m,rig,dt)){
     chartMove(q,-dx,-dy)
     b.heading-=b.yawRate*dt
+    crush(q,b,Math.hypot(q.east,q.north))
     q.east=q.north=b.yawRate=0
     survey(q,b,m,rig,dt)
    }
