@@ -1120,6 +1120,9 @@ void legs(V o,Motion &m){
   person::doll.idle[k<0]={true,hand+along*.052f,norm(along+in*.12f),in,elbow,curl,k,style};
  };
  const bool planted=pilot[23]&&!dive&&!saddle&&seat<=0;
+ // Crouched, the knees open over turned-out boots. Standing still, the left
+ // boot is ahead and the right one rests on its ball.
+ const float duck=planted?pilot[47]:0,still=duck*(1-sm(.1f,1.6f,pilot[6]));
  for(int k=-1;k<=1;k+=2){
   V a=hip+r*(k*.125f);
   float roll=0;
@@ -1128,7 +1131,7 @@ void legs(V o,Motion &m){
    const float *step=pilot+(k<0?27:30);
    float ahead=mx(-1,mn(1,(step[1]+.01f)/.34f))*m.walk;
    a=a+f*(.036f*ahead)-u*(.014f*m.walk*mx(0,k*cos1(pilot[5])));
-   roll=bootRoll(step[1],m.walk*(1-m.load));
+   roll=bootRoll(step[1],m.walk*(1-m.load))-(k>0?.5f*still:0);
   }else if(pilot[4]&&m.jump>0&&!pilot[23])roll=-.42f*m.jump*(1-m.brace);
   float phase=sin1(pilot[5])*stride*k,upstep=mx(0,k*cos1(pilot[5]))*stride;
   V b=a-u*.37f+f*(.125f+.155f*phase+.13f*upstep+.09f*pilot[7]);
@@ -1190,7 +1193,8 @@ void legs(V o,Motion &m){
    if(roll<0)c=c+u*(-sin1(roll)*.15f)+f*((1-cos1(roll))*.15f);
    else if(roll>0)c=c+u*(sin1(roll)*.07f);
    if(pilot[4])c=c+(r*(k*.098f)-f*(k*.244f))*m.load;
-   V leg=c-a,axis=norm(leg),pole=f+r*(.49f*k*m.load),forward=norm(pole-axis*dot(pole,axis));
+   V leg=c-a,axis=norm(leg),pole=f+r*(.49f*k*m.load)+u*(1.2f*duck*mx(0,dot(axis,f))),forward=norm(pole-axis*dot(pole,axis));
+   if(duck)forward=norm(forward+r*(k*.12f*duck));
    // Stand tall when still. Flex into the stride before the first step.
    float reach=mix(.406f,.424f,mx(m.walk,mx(m.load,m.brace)));
    b=mix(a,c,.5f)+forward*root(mx(.0016f,sq(reach)-.25f*dot(leg,leg)));
@@ -1236,6 +1240,10 @@ void legs(V o,Motion &m){
   V toe=norm(f*(1-.61f*fly)-u*(.86f*fly));
   if(roll)toe=toe*cos1(roll)+norm(cross(r,toe))*sin1(roll);
   V level=r;
+  if(duck){
+   const float out=k*(.2f*duck+.1f*still),ahead=dot(toe,f);
+   toe=toe+f*(ahead*(cos1(out)-1))+r*(ahead*sin1(out));level=r*cos1(out)-f*sin1(out);
+  }
   if(planted){
    // The sole lies on the ground, and the ankle stands square above it.
    const float *lie=pilot+(k<0?64:66);

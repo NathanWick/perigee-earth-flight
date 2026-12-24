@@ -3248,7 +3248,8 @@ bool crewRig(int i,float x,float y,float z,const float *q,const float *kit,float
   float stride=sm(.17f,4,speed),fx=sin1(q[3]),fy=cos1(q[3]);
   for(int k=-1;k<=1;k+=2){
    float *p=pilot+(k<0?27:30),swing=k*sin1(s.phase)*stride,lift=mx(0,k*cos1(s.phase)*stride);
-   p[0]=k*.125f;p[1]=-.01f+.34f*swing;
+   const float duck=mode==summits::Crouched?held[1]:0,still=duck*(1-sm(.1f,1.6f,speed));
+   p[0]=k*(.125f+.05f*duck+.03f*still);p[1]=-.01f+.34f*swing-k*.09f*still;
    float u=x+fy*p[0]+fx*p[1],v=y-fx*p[0]+fy*p[1];
    p[2]=supportAt(u-modelTile.x,v-modelTile.y,z,.24f)-z-1.609f-raised+.18f*lift;
   }
