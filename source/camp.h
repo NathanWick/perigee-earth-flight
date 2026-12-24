@@ -816,7 +816,7 @@ void chopPose(const Swing& s,V o,V front,V right,V up,float bob,V &g,V &axis,V &
  Hold rest;swingPose(Swing{},true,o,front,right,up,bob,rest.g,rest.u,rest.d,rest.c);
  const Hold wind={at(.62f,-.16f,.54f),way(.30f,.90f,-.18f),way(-.62f,.10f,.78f),at(1.06f,-1.0f,.36f)};
  const Hold hit={at(.46f,-.44f,.66f),way(-.40f,.62f,.67f),way(-.62f,-.66f,.42f),at(.84f,-1.20f,.42f)};
- const Hold past={at(-.36f,-.92f,.60f),way(-.84f,-.18f,.50f),way(-.34f,-.80f,-.44f),at(.30f,-1.52f,.40f)};
+ const Hold past={at(-.36f,-.92f,.60f),way(-.80f,.02f,.58f),way(-.40f,-.80f,-.30f),at(.30f,-1.52f,.40f)};
  const float total=mx(1,s.wind+s.drive),w=s.wind/total,k=s.drive/total,f=sat(s.follow),r=mx(0,1-w-k);
  auto blend=[&](V a,V b,V c,V d){return a*r+b*w+mix(c,d,f)*k;};
  g=blend(rest.g,wind.g,hit.g,past.g);cuff=blend(rest.c,wind.c,hit.c,past.c);
@@ -877,6 +877,7 @@ API(playerPose) float* playerPose(){return pilot;}
 extern bool guestStance;
 // What the last blow met: 0 is air, 1 is something that stops the edge.
 float toolBite=0;
+int woodTool=0; // A plane or an adze in place of the axe.
 API(toolBite) void setToolBite(float v){toolBite=sat(v);}
 // The player's own stroke. The game's clock for it ends or starts again before
 // the arm is back, so the rest of the old stroke runs on and fades into the
@@ -900,8 +901,9 @@ struct Stroke {
   }
   // A hoe always meets soil. The others report what they hit: a trunk stops
   // the edge, a hare hardly does.
-  // The axe and the pickaxe catch, break the chip out and sweep on.
-  const float bite=id==15?1:id==7||(id==100&&!params[180])?.4f*toolBite:id==100||id==2?toolBite:0;
+  // The axe and the pickaxe catch, break the chip out and sweep on. Stone
+  // gives way less than wood.
+  const float bite=id==15?1:id==7?.88f*toolBite:id==100&&!woodTool?.65f*toolBite:id==100||id==2?toolBite:0;
   now=active?strokeAt(t,hit,bite,strokeEnd):Swing{};
   if(tail<strokeEnd){
    Swing o=strokeAt(tail,hit,met,strokeEnd);
@@ -1461,7 +1463,6 @@ API(hoeLift) void hoeLift(float tool,float hand){
 float instrument[12];
 API(toolPose) float* toolPose(){return instrument;}
 #include "pocket.h"
-int woodTool=0;
 API(woodTool) void setWoodTool(int tool){woodTool=tool;}
 // Player-eye relative contact, stroke tangent, outward normal,
 // engagement, cycle, pass number and feed. Shared by both renderers.

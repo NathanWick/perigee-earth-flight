@@ -69,7 +69,9 @@ for(const {name,up,out,hit,mark,set} of strokes){
   const [,top,,land,through]=path,off=Math.hypot(land[0]-mark[0]/mark[1],land[1]-mark[2]/mark[1])
   assert(off<.12,`the ${name} lands ${off.toFixed(3)} off the mark`)
   assert(top[0]>land[0]+.15&&top[1]>land[1]+.3,`the ${name} comes from the upper right`)
-  assert(through[0]<land[0]-.1&&through[1]<land[1]-.05,`the ${name} goes on to the lower left`)
+  // Wood and stone hold it back, air does not.
+  const far=met?.3:1
+  assert(through[0]<land[0]-.1*far&&through[1]<land[1]-.05*far,`the ${name} goes on to the lower left`)
   seen.push(land)
  }
  assert(Math.hypot(seen[0][0]-seen[2][0],seen[0][1]-seen[2][1])<.02,`every blow of the ${name} is the same`)
