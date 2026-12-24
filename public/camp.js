@@ -6599,7 +6599,13 @@ const fieldcraft=(()=>{
  // A mounted torch is a lamp. Only the explicit ignite mode starts
  // combustion. Keep the object intact until the final, undoable edit.
  function ignite(){
-  if(!lighting()||!torch||!tinder)return notify('Aim the lit torch at a tree, bush or wood within 4 m')
+  if(!lighting()||!torch||!tinder)return notify('Aim the lit torch at something that burns within 4 m')
+  // What the camp doesn't own burns in the fire that everything shares.
+  if(tinder.thing){
+   const [x,y]=tinder.thing.point
+   if(!globalThis.wildfire?.ignite(x,y,{power:1,reach:140,spot:0,size:8}))return notify(room?'Fire stays off in shared worlds':'Too wet to burn')
+   sound(126,.22,.06);notify(tinder.label+' ignited · Water puts it out');return
+  }
   const {ids,data,label,q}=tinder,key=data+'@'+ids
   if(burning.has(key))return notify('Already burning')
   if(burning.size>=4)return notify('Wait for a fire to burn out')
@@ -6757,7 +6763,12 @@ const fieldcraft=(()=>{
    target=null
   }
   if(fire){
-   tinder=target&&[0,2,7].includes(target.data[0])&&target.label!=='Rock'?target:null
+   const row=target&&(kinds.list[target.label.toLowerCase()]||target.data[0]===0&&kinds.list.stick)
+   tinder=row&&kinds.materials[row.material].burns?target:null
+   // A beam that is part of a house stands for the house.
+   const other=things.light(from,ray,!target?limit:reach+(target.wood?.stock?.3:0),['timber','brush','tree'])
+   if(other)tinder={thing:other,label:other.name}
+   if(tinder?.thing){globalThis.instruments?.target(other.point,other.name);return}
    if(tinder)drawBuildGuide(p,geo,c[21],null,null,null,({trace})=>trace(tinder.q,'#ffac47',false,true))
    return
   }

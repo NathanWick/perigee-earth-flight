@@ -15,8 +15,8 @@
 <link rel="stylesheet" href="./sandbox.css?v=178">
 <link rel="stylesheet" href="./play.css?v=350">
 <link rel="stylesheet" href="./sanctuary.css?v=323">
-<link rel="stylesheet" href="./gallery.css?v=356"><link rel="stylesheet" href="./navigation.css?v=339"><link rel="stylesheet" href="./workbench.css?v=321">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=356">
+<link rel="stylesheet" href="./gallery.css?v=359"><link rel="stylesheet" href="./navigation.css?v=339"><link rel="stylesheet" href="./workbench.css?v=321">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=359">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin?v=117">
 <link rel="stylesheet" href="./worlds.css?v=237">
 <link rel="stylesheet" href="./fix-desk.css?v=280">
@@ -624,11 +624,23 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
-  <article data-release="356">
+  <article data-release="359">
    <h3>Fourteen more animals made anew</h3>
    <p>Mountain sheep, ibex, mountain goats, boars, dromedaries, llamas, alpacas, highland cows, holstein cows, pigs, jaguars, golden retrievers, border collies and corgis have new bodies, coats, faces and ways of moving.</p>
    <p>Rams carry thick curled horns and ibex long ridged ones. No two holstein cows wear the same patches, and llamas come in four coats. Camels and llamas swing both legs of one side together, the collie creeps low when it walks slowly, and the boar digs in the ground with its snout.</p>
    <p>With the first 22 that makes 36. The others follow.</p>
+  </article>
+  <article data-release="357">
+   <h3>Herds cost less</h3>
+   <p>The graphics chip now also builds the skins of the new deer, zebras, giraffes, elephants, big cats and all the other animals made anew. A full meadow takes less than half the processor time it did, which leaves more for what the animals are doing.</p>
+   <p>Every animal looks as before. Computers without a graphics chip draw them the way they did.</p>
+  </article>
+  <article data-release="356">
+   <h3>Fire burns what is made of wood</h3>
+   <p>Wooden houses in the village and the towns, benches, market stalls and the bushes by city houses can catch fire now. Hold a torch to them, or let a forest fire reach them. Stone, brick and steel don't care, and rain or your own log walls still stop a fire.</p>
+   <p>One fire takes three houses at most. A burnt house leaves a charred pile, your world remembers it, and Undo with the laser puts it back.</p>
+   <h3>Technical</h3>
+   <p>Fire, craters and blast wind used to know trees, gardens and Titans by name. Now each kind of thing says what it is made of and answers for itself, so whatever is added next burns and breaks without new code. No new kind of save entry was needed.</p>
   </article>
   <article data-release="355">
    <h3>Ducks, swans and flamingos fly</h3>
@@ -2888,7 +2900,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./hud-room.js?v=336"></script>
 <script src="./chart.js?v=336"></script>
 <script src="./auto-graphics.js?v=231"></script>
-<script src="./boot.js?v=356"></script>
+<script src="./boot.js?v=359"></script>
 <script src="./astronomy.min.js"></script>
 <script src="./sky-time.js?v=336"></script>
 <script src="./climate.js?v=309"></script>
@@ -2906,7 +2918,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./titan-skin.js?v=336"></script>
 <script src="./twister.js?v=250"></script>
 <script src="./haboob.js?v=252"></script>
-<script src="./rain-chip.js?v=327"></script><script src="./chip-work.js?v=337"></script><script src="./rain-trial.js?v=337"></script><script src="./water-chip.js?v=337"></script><script src="./body-chip.js?v=350"></script>
+<script src="./rain-chip.js?v=327"></script><script src="./chip-work.js?v=337"></script><script src="./rain-trial.js?v=337"></script><script src="./water-chip.js?v=337"></script><script src="./body-chip.js?v=357"></script>
 <script src="./blast.js?v=348"></script>
 <script src="./puffs.js?v=319"></script>
 <script src="./far-effects.js?v=314"></script>
@@ -2916,7 +2928,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./rocks.js?v=340"></script>
 <script src="./trees.js?v=340"></script>
 <script src="./plants.js?v=347"></script>
-<script src="./collapse.js?v=351"></script>
+<script src="./collapse.js?v=356"></script>
 <script src="./enhanced.js?v=338"></script><script src="./sward.js?v=344"></script>
 <script src="./boot-dust.js?v=271"></script><script src="./footprints.js?v=335"></script>
  <script src="./upscale.js?v=332"></script><script src="./alpine.js?v=355"></script>
@@ -2933,7 +2945,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./tracking.js?v=244"></script>
 <script src="./lunar.js?v=271"></script>
 <script src="./expedition.js?v=351"></script>
-<script src="./forge.js?v=351"></script>
+<script src="./forge.js?v=356"></script>
 <script src="./ship.js?v=78"></script>
 <script src="./ship-interior.js?v=286"></script><script src="./cabin.js?v=286"></script><script src="./ship-trips.js?v=286"></script>
 <script src="./reserves.js?v=326"></script>
@@ -2941,7 +2953,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./herd.js?v=334"></script>
 <script src="./sanctuary.js?v=334"></script>
 <script src="./habitat.js?v=157"></script>
-<script src="./kinds.js?v=351"></script><script src="./makings.js?v=354"></script><script src="./things.js?v=344"></script><script src="./aiming.js?v=333"></script>
+<script src="./kinds.js?v=351"></script><script src="./makings.js?v=354"></script><script src="./things.js?v=356"></script><script src="./aiming.js?v=333"></script>
 <script src="./mounts.js?v=333"></script>
 <script src="./companions.js?v=334"></script>
 <script src="./session.js?v=319"></script><script src="./coop.js?v=319"></script>
@@ -2958,11 +2970,11 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./crossroads.js?v=348"></script>
  <script src="./commons.js?v=334"></script>
 <script src="./village-doors.js?v=351"></script>
-<script src="./camp.js?v=354"></script>
+<script src="./camp.js?v=356"></script>
 <script src="./controller.js?v=351"></script>
 <script src="./admin.js?v=179"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=336"></script><script src="./traffic.js?v=351"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=333"></script><script src="./routines.js?v=351"></script><script src="./characters.js?v=350"></script><script src="./townsfolk.js?v=350"></script><script src="./tamarack.js?v=351"></script><script src="./marksman.js?v=277"></script><script src="./jobs.js?v=354"></script><script src="./holidays.js?v=354"></script><script src="./trail.js?v=354"></script><script src="./titan-moves.js?v=351"></script><script src="./giants.js?v=351"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=307"></script><script src="./phone-screen.js?v=319"></script><script src="./spawn.js?v=356"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=333"></script><script src="./workbench.js?v=321"></script><script src="./play.js?v=344"></script><script src="./flood.js?v=318"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=336"></script>
-<script src="./rest-shapes.js?v=356"></script><script src="./field-items.js?v=344"></script>
+<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=336"></script><script src="./traffic.js?v=351"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=333"></script><script src="./routines.js?v=351"></script><script src="./characters.js?v=350"></script><script src="./townsfolk.js?v=350"></script><script src="./tamarack.js?v=351"></script><script src="./marksman.js?v=277"></script><script src="./jobs.js?v=354"></script><script src="./holidays.js?v=354"></script><script src="./trail.js?v=354"></script><script src="./titan-moves.js?v=351"></script><script src="./giants.js?v=351"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=307"></script><script src="./phone-screen.js?v=319"></script><script src="./spawn.js?v=359"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=333"></script><script src="./workbench.js?v=321"></script><script src="./play.js?v=344"></script><script src="./flood.js?v=318"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=336"></script>
+<script src="./rest-shapes.js?v=359"></script><script src="./field-items.js?v=344"></script>
 <script src="./submarine.js?v=319"></script>
 <script src="./bodies.js?v=334"></script><script src="./pieces.js?v=334"></script><script src="./crumple.js?v=351"></script><script src="./buggy.js?v=351"></script><script src="./parkour.js?v=326"></script><script src="./journeys.js?v=351"></script>
 <script src="./sandbox.js?v=179"></script>
@@ -2978,8 +2990,8 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./action-dial.js?v=220"></script>
 <script src="./garden.js?v=354"></script>
 <script src="./play-controls.js?v=176"></script>
-<script src="./shockwave.js?v=348"></script>
-<script src="./wildfire.js?v=333"></script>
+<script src="./shockwave.js?v=356"></script>
+<script src="./wildfire.js?v=356"></script>
 <script src="./world-events.js?v=348"></script>
 <script src="./god.js?v=336"></script>
 <script src="./quest-film.js?v=326"></script>

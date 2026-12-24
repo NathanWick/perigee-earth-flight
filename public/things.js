@@ -28,7 +28,7 @@
 globalThis.things=(()=>{
  // What things are made of and which sorts there are: kinds.js.
  const {materials,list,tools}=globalThis.kinds
- const kinds=new Map(),calls=['read','near','solid','parts','mind','hosts','seats','meets','take'],unit=n=>Math.max(0,Math.min(1,n))
+ const kinds=new Map(),calls=['read','near','solid','parts','mind','hosts','seats','meets','take','fuel','burn','impact','gust'],unit=n=>Math.max(0,Math.min(1,n))
  // read(o) gives name, kg, material, and where known at [x,y,z], years or
  // born (a world day), condition 0 to 1, id and a note.
  function define(kind,entry){
@@ -297,6 +297,27 @@ globalThis.things=(()=>{
   }
   return best
  }
+ // What stands within `half` metres and can burn, whatever it is, apart from
+ // the trees, grass and beds that the engine counts itself. Each has a key, a
+ // place, a height, what it is made of and how many seconds it burns.
+ function fuel(x,y,half){
+  const list=[]
+  for(const [kind,k] of kinds)if(k.fuel)for(const o of k.fuel(x,y,half))if(materials[o.material].burns){o.kind=kind;list.push(o)}
+  return list
+ }
+ // It has burnt. Its owner takes it away and returns the edit that says so.
+ const burn=o=>kinds.get(o.kind).burn(o)
+ // The first thing on a line, if a flame held to it would take.
+ function light(from,dir,length,skip){
+  const o=reach(from,dir,length,skip)
+  return o&&kinds.get(o.kind).burn&&materials[o.material]?.burns?o:undefined
+ }
+ // A crater has opened here. `live` is false while a world is loading, when
+ // only what was built has to follow.
+ function impact(x,y,r,token,live){for(const k of kinds.values())k.impact?.(x,y,r,token,live)}
+ // The front of an explosion moves on. Kinds that the wind alone can't hurt
+ // look for themselves whether it has reached them.
+ function gust(){for(const k of kinds.values())k.gust?.()}
  const land=(o,by,quiet)=>kinds.get(o.kind).take(o,by,quiet)
  const whole=plan=>bodies[plan].filter(p=>p.tough||!p.ends).map(()=>1)
  // A blow lands on one part. Changes `condition` and returns what the whole
@@ -326,7 +347,7 @@ globalThis.things=(()=>{
 
  const living=(person,...line)=>typeof trail==='undefined'?undefined:trail.meets?.(person,...line)
  const struck=(o,by)=>trail.take(o,by)
- define('animal',{meets:(...line)=>living(false,...line),take:struck,near:(x,y,r)=>typeof companions==='undefined'?[]:companions.timberBodies?.(x,y,r)||[],
+ define('animal',{meets:(...line)=>living(false,...line),take:struck,impact:(x,y,r,token,live)=>{if(live&&typeof trail!=='undefined')trail.impact?.(x,y,r)},near:(x,y,r)=>typeof companions==='undefined'?[]:companions.timberBodies?.(x,y,r)||[],
   mind:o=>globalThis.wildMotives?.of(o.ref?o.ref.id:o.id)?.missions.map(q=>({name:q.text,weight:q.weight,now:q.now}))||[],
   read(o){
   const t=globalThis.wildTraits?.of(o),dead=o.died!=null||!!o.cause||!!o.fatalInjury
@@ -343,9 +364,10 @@ globalThis.things=(()=>{
  // Trees, stumps, bushes, rocks and timber that was built answer from camp.js,
  // the city's buildings and street things from collapse.js.
  const camp=kind=>({meets:(...line)=>typeof fieldcraft==='undefined'?undefined:fieldcraft.meets?.[kind](...line),take:(...a)=>fieldcraft.take[kind](...a)})
- define('timber',camp('timber'))
+ define('timber',{...camp('timber'),impact:(...a)=>{if(typeof fieldcraft!=='undefined')fieldcraft.destroyArea?.(...a)}})
+ define('crop',{impact:(x,y,r,token,live)=>{if(live)globalThis.garden?.impact?.(x,y,r,token)}})
  define('brush',camp('brush'))
- define('city',{meets:(...line)=>globalThis.collapse?.aim(...line),take:(...a)=>collapse.strike(...a)})
+ define('city',{meets:(...line)=>globalThis.collapse?.aim(...line),take:(...a)=>collapse.strike(...a),fuel:(x,y,half)=>globalThis.collapse?.fuel(x,y,half)||[],burn:o=>collapse.burn(o)})
  define('tree',{...camp('tree'),seats:o=>alpine.hydro().treeNear?.(o.x,o.y,.6)?[{name:'Treetop',at:[o.x,o.y,o.z+o.h*.97]}]:[],read(o){
   // A trunk tapers, and its crown weighs about half as much again.
   const r=o.r||.2,h=o.h||6,cut=(o.hits||0)/Math.max(1,o.need||1)
@@ -390,7 +412,7 @@ globalThis.things=(()=>{
  // One place, for as long as something still holds it up.
  define('solid',{seats:o=>Math.abs(alpine.hydro().elevation(o.x,o.y)-o.z-o.h)<.6?[{name:'On top',at:[o.x,o.y,o.z+o.h]}]:[]})
  // A walking mountain, in the build of a person but made of stone.
- define('titan',{solid:true,near:(x,y,r)=>typeof giants==='undefined'?[]:giants.solids?.(x,y,r)||[],hosts:()=>typeof giants==='undefined'?[]:giants.hosts?.()||[],seats:o=>giants.seats(o),
+ define('titan',{solid:true,gust:()=>{if(typeof giants!=='undefined')giants.blast?.()},near:(x,y,r)=>typeof giants==='undefined'?[]:giants.solids?.(x,y,r)||[],hosts:()=>typeof giants==='undefined'?[]:giants.hosts?.()||[],seats:o=>giants.seats(o),
   parts:o=>bodies.titan.map((p,i)=>({name:p.name,condition:o.condition[i],on:o.condition[i]>0})),
   read:o=>({name:o.name,at:[o.x,o.y,o.z],kg:75*(656*o.k)**3*materials.stone.density/materials.flesh.density,material:'stone',alive:o.hp>0,condition:o.hp/4})})
  // A limb that came off one of the above. It is stone like any boulder now.
@@ -401,5 +423,5 @@ globalThis.things=(()=>{
  // cameras meet it like anything else. It is gone when the game ends.
  define('actor',{meets:(...line)=>globalThis.games?.aimed(...line),take:(o,by)=>games.shot(o.actor,o.dir,6,1.4,'blade'),near:(x,y,r)=>globalThis.games?.outlines(x,y,r)||[],read:o=>o.def&&{name:o.def.name||'Thing',kg:o.kg,material:games.madeOf(o.def)}})
  define('item',{solid:true,near:(x,y,r)=>(globalThis.fieldItems?.solids||[]).filter(o=>Math.hypot(o.x-x,o.y-y)<r).map(o=>({...o,kind:'item'})),read:o=>globalThis.fieldItems?.facts?.(o)})
- return {materials,define,card,met,around,roof,standing,sweep,clearance,outlook,place,hosts,seats,solid,strike,knockdown,injury,parts,mind,split,rockScale,mass,heave,swingTime,ease,drag,gear,blow,weight,age,lines,bodies,hit,through,holds,wear,worn,mend:()=>worn.clear(),reach,land,whole,harm,able,hurt,kinds:()=>[...kinds.keys()]}
+ return {materials,define,card,met,around,roof,standing,sweep,clearance,outlook,place,hosts,seats,solid,strike,knockdown,injury,parts,mind,split,rockScale,mass,heave,swingTime,ease,drag,gear,blow,weight,age,lines,bodies,hit,through,holds,wear,worn,mend:()=>worn.clear(),fuel,burn,light,impact,gust,reach,land,whole,harm,able,hurt,kinds:()=>[...kinds.keys()]}
 })()

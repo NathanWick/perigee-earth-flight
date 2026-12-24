@@ -87,10 +87,7 @@ const forge=(()=>{
    r=Math.sqrt(25-dz*dz)
   }
   if(!shared)globalThis.atmosphere?.impactSnow?.(m,token,x,y,r,live)
-  if(typeof fieldcraft!=='undefined')fieldcraft.destroyArea?.(x,y,r,token,live)
-  if(!live)return
-  if(typeof trail!=='undefined')trail.impact?.(x,y,r)
-  globalThis.garden?.impact?.(x,y,r,token)
+  globalThis.things?.impact(x,y,r,token,live)
  }
  function applyEdit(op,receipt=false,live=false){
   if(!shared&&made.has(op[0]))laid=made.get(op[0])
@@ -946,12 +943,13 @@ const forge=(()=>{
   burst([op[0],x-.5,y-.5,z-.55,32],impact,voice)
  }
  // One edit for a whole building, at its middle. Shared towns stay up.
- function raze(x,y,name){
+ function raze(x,y,name,how='is down'){
   if(!m||shared||m.metroLotAt(x+.5,y+.5)<0&&!m.houseUnder?.(x+.5,y+.5))return false
   if(m.houseRoom?.()<1&&m.metroLotAt(x+.5,y+.5)<0){notify('This world can’t keep any more fallen houses');return false}
-  submit([uuid(),x,y,0,236])
-  notify(name+' is down · Undo with the laser'+(memoryOK?'':' · Storage full, session only'))
-  return true
+  const id=uuid()
+  submit([id,x,y,0,236])
+  notify(name+' '+how+' · Undo with the laser'+(memoryOK?'':' · Storage full, session only'))
+  return id
  }
  // One edit for one thing on a city street: which way it lies, or 4 to clear
  // it away. A car that somebody drove off is cleared away too, and its id says

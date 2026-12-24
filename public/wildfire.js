@@ -11,6 +11,8 @@
 globalThis.wildfire=(()=>{
  const glows=1.35,tick=.25,cellLimit=340,batchEvery=7,stride=1024,half=512
  const markLimit=44,flameLimit=260
+ // One fire takes a few houses and some street things, never a whole town.
+ const homesEach=3,thingsEach=40
  const reaches=[0,70,130,210,320,450]
  const sat=v=>Math.min(1,Math.max(0,v))
  const ramp=(a,b,v)=>{const t=sat((v-a)/(b-a));return t*t*(3-2*t)}
@@ -35,8 +37,9 @@ globalThis.wildfire=(()=>{
   const soaked=.35*(engine()?.rainSoil?.(x,y)||0)**2
   return ramp(.12,.7,Math.max(here,soaked,globalThis.atmosphere?.rain?.(x,y)||0))
  }
- // Ask the engine once per cell what stands there. Homes, beds and other
- // builds act as a firebreak, so a fire never runs through a cabin.
+ // Ask once per cell what stands there: the engine for trees, grass and beds,
+ // things.js for whatever else is made of something that burns. What a player
+ // built out of single logs is a firebreak.
  function survey(f,i,j){
   const key=(i+half)*stride+j+half
   let c=f.cells.get(key)
@@ -45,20 +48,39 @@ globalThis.wildfire=(()=>{
   const v=new Float32Array(m.memory.buffer,m.fireFuel(x,y,f.size/2),23)
   const n=Math.min(6,v[0]),trees=[]
   for(let k=0;k<n;k++)trees.push([v[4+3*k],v[5+3*k],v[6+3*k],m.elevation(v[4+3*k],v[5+3*k])])
-  c={i,j,x,y,z:v[3],trees,wood:sat(v[1]/(26*(f.size/8)**1.2)),grass:v[2],heat:0,due:Infinity,near:[],
+  c={i,j,x,y,z:v[3],trees,things:[],wood:sat(v[1]/(26*(f.size/8)**1.2)),grass:v[2],heat:0,due:Infinity,near:[],
    age:-1,life:0,wet:m.waterDepth(x,y)>.04}
-  if((c.wood||c.grass)&&typeof fieldcraft!=='undefined'&&fieldcraft.timberNear?.(x,y,f.size/2+2))c.wood=c.grass=0
+  if(typeof fieldcraft!=='undefined'&&fieldcraft.timberNear?.(x,y,f.size/2+2))c.wood=c.grass=0
+  else if(!c.wet)c.things=globalThis.things?.fuel?.(x,y,f.size/2)||[]
   // Lush meadow barely carries a flame. Dry savanna runs with it.
   // Moist wood is slow to catch, so a fire creeps through lush woods and
   // runs through the same trees in a drought. Rain puts it out.
   c.need=.75+.6*chance(f,c,1);c.spin=6.28*chance(f,c,2)
-  c.fuel=c.wet?0:Math.max(c.wood?(.55+.45*c.wood)*moist(v[22]):0,c.grass*(.16+.6*v[22]))
+  c.dry=v[22];c.held=c.things.length>0;feed(c)
   f.cells.set(key,c)
   return c
+ }
+ // How well a place burns, by the best fuel on it.
+ function feed(c){
+  const built=c.things.length?.75+.25*Math.min(1,c.things.reduce((n,o)=>n+o.h,0)/6):0
+  c.fuel=c.wet?0:Math.max(Math.max(c.wood?.55+.45*c.wood:0,built)*moist(c.dry),c.grass*(.16+.6*c.dry))
+ }
+ // What stands here and what this fire may still take of it.
+ function claim(f,c){
+  if(!c.things.length)return
+  c.things=c.things.filter(o=>{
+   if(f.taken.has(o.key))return true
+   if(o.home?f.homes>=homesEach:f.taken.size-f.homes>=thingsEach)return false
+   f.taken.set(o.key,false);if(o.home)f.homes++
+   return true
+  })
+  feed(c)
  }
  const called=c=>c.fuel<.3
  function kindle(f,c,hot=false,at=clock){
   if(c.age>=0||c.wet&&!hot)return false
+  claim(f,c)
+  if(!hot&&c.fuel<.02&&c.held){f.front.delete(c);return false}
   c.age=c.from=0;c.lit=c.since=at;f.front.delete(c)
   if(hot&&called(c)){
    // Nothing here feeds it, so the call does. It stands on whatever is on
@@ -68,6 +90,7 @@ globalThis.wildfire=(()=>{
    c.z=Math.max(c.z+Math.max(0,m.waterDepth(c.x,c.y)),m.footing?.(c.x,c.y,c.z+500)??-Infinity)
    c.beds=[c.z,c.z,c.z]
   }else c.life=(c.trees.length?15+6*c.wood:c.grass>.05?7:4.5)*Math.sqrt(f.size/8)*(.85+.3*chance(f,c,3))
+  for(const o of c.things)c.life=Math.max(c.life,o.time)
   f.live.push(c);alight++
   f.span=Math.max(f.span,Math.hypot(c.x-f.x,c.y-f.y)+f.size/2)
   spread(f,c)
@@ -96,7 +119,7 @@ globalThis.wildfire=(()=>{
   }
   const f={id:++serial,x,y,power,called:!!options.called,body:globalThis.groundId||0,reach:options.reach||reaches[power],size:options.size||8,speed:options.speed||1,
    cast:options.cast||0,name:options.name||'Fire',cause:options.cause||'',seed:options.seed??serial,date:globalThis.atmosphere?.time?.({}),wet:0,rate:1,front:new Set(),slots:[],cells:new Map(),live:[],embers:[],pending:[],edits:[],
-   span:0,burnt:0,since:0,wait:batchEvery,lit:0,smoked:0,alarm:0,began:clock,limit:options.limit||1400}
+   span:0,burnt:0,since:0,wait:batchEvery,lit:0,taken:new Map(),homes:0,smoked:0,alarm:0,began:clock,limit:options.limit||1400}
   // Where little can burn, a called fire makes up for it with a wider start.
   const poor=options.called&&called(survey(f,0,0))
   const spot=options.spot??Math.max(0,poor?6+5*power:(power-1)*4)
@@ -203,7 +226,15 @@ globalThis.wildfire=(()=>{
  }
  // Heat already given can light a place after the last flame is gone.
  const waiting=f=>{for(const n of f.front)if(n.due<Infinity)return true;return false}
- function blacken(f,c){c.spent=true;f.burnt++;if(c.fuel>.02)f.pending.push(c)}
+ function blacken(f,c){
+  c.spent=true;f.burnt++
+  if(c.fuel>.02)f.pending.push(c)
+  for(const o of c.things)if(!f.taken.get(o.key)){
+   f.taken.set(o.key,true)
+   const id=things.burn(o)
+   if(typeof id==='string'&&f.cast)globalThis.godMode?.record?.(id,f.cast)
+  }
+ }
  function advance(f,passed){
   f.since+=passed
   // It takes a called fire a while to give in to the rain.
@@ -401,6 +432,7 @@ globalThis.wildfire=(()=>{
    const climb=.12+.88*ramp(.8,5.5,c.age)
    // A large cell stands for several stems. Trees burn at their own size.
    for(const [a,b,h,ground] of c.trees)add(a,b,ground,h,force,climb)
+   for(const o of c.things)add(o.x,o.y,o.z,o.h,force,climb)
    if(d>700&&c.trees.length)continue
    const low=c.trees.length?.9:c.grass>.05?.75+.6*c.grass:.8
    const spots=d<150?3:1,wide=f.size*.3
