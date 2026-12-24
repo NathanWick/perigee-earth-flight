@@ -227,7 +227,7 @@ header,.hints,#location,#course{filter:none;text-shadow:0 1px 4px #142331}
 @media(max-height:540px){#condition{top:79px}#deckStatus{display:none}body:not(.walking) .left{top:156px}}
 #travelButton{position:absolute;left:var(--pad);top:calc(clamp(22px,4.25vh,50px) + 121px);background:#09233fcc;backdrop-filter:blur(12px);padding:9px 14px;gap:9px;font:14px Space;border-color:#9ae8fa99}
 #travelButton svg{color:var(--cyan);width:18px;height:18px}
-#travelButton:hover,#wildGuide:hover,#wildReturn:hover{background:#15475c}
+#travelButton:hover,#wildGuide:hover{background:#15475c}
 body:not(.walking) #travelButton{top:calc(clamp(22px,4.25vh,50px) + 226px)}
 #drawer:has(#reserves:not([hidden])){width:min(726px,93vw);max-height:calc(100dvh - 116px)}
 #reserves p{line-height:1.5;color:#c6ddec}
@@ -240,7 +240,7 @@ body:not(.walking) #travelButton{top:calc(clamp(22px,4.25vh,50px) + 226px)}
 #trails button span{font:18px Space;text-shadow:0 1px 4px #020b16}
 #trails button em{display:block;color:#e3f0fd;font:13px Inter;line-height:1.35;margin-top:2px}
 #trails button small{position:absolute;top:9px;left:9px;border-radius:6px;background:#031521d9;padding:4px 7px;color:#cbf8ff;font:12px Mono;letter-spacing:0}
-#wildGuide,#wildReturn{background:#122f46;width:100%;font:15px Space;gap:9px;padding:11px;margin-top:15px}
+#wildGuide{background:#122f46;width:100%;font:15px Space;gap:9px;padding:11px;margin-top:15px}
 @media(max-width:850px),(pointer:coarse){#travelButton{top:190px}#travelButton kbd{display:none}}
 @media(max-width:660px){#trails{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}#drawer:has(#reserves:not([hidden])){padding:14px;top:64px;max-height:calc(100dvh - 81px)}#trails button{padding:9px}#trails button span{font-size:16px}#trails button em{font-size:12px}}
 @media(max-height:530px){#travelButton{top:129px}body:not(.walking) #travelButton{top:195px}}
@@ -297,8 +297,6 @@ body:not(.walking) #travelButton{top:calc(clamp(22px,4.25vh,50px) + 226px)}
 @media(max-width:800px){#padHints{font-size:12px;bottom:8px;max-width:92%;white-space:normal}}
 .padOnly,.gamepad .keyOnly{display:none!important}
 .gamepad .padOnly{display:block!important}
-#drawer:has(#guideBook:not([hidden])){width:min(434px,93vw)}
-#speciesSearch{width:100%;font:16px Inter;background:#081929;color:white;border:1px solid #7492a480;border-radius:10px;padding:11px;user-select:text;touch-action:manipulation}
 #families,#petActions{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 16px}
 #families button,#petActions button,.track button{font-size:14px;padding:8px 12px}
 #families button[aria-pressed=true],#callPets{background:#a8eeff;color:#082235}
