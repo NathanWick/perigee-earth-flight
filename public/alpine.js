@@ -1990,7 +1990,7 @@ const alpine=(()=>{
   let rainChip=null
   try{rainChip=m.rainChip&&globalThis.rainTrial&&globalThis.rainChipPass?.(gl,m)||null}
   catch(error){console.warn('Rain on the graphics card',error)}
-  if(rainChip)rainTrial.attach(gl)
+  globalThis.rainTrial?.attach(gl,!!rainChip)
   gl.useProgram(program)
   function drawRain(p,w,h){
    if(!rainChip?.draw({axes:config.subarray(7,16),focal:[2*h/(p.fov*w),2/p.fov],more:rainTrial.more}))return
@@ -2085,7 +2085,8 @@ const alpine=(()=>{
    // shrink the framebuffer to compensate for a hydraulic mesh rebuild.
    const meter=!air&&ground&&m.flowTiles?.()&&(m.riverFronts?.()||m.lakeSize?.())
    const mark=meter?performance.now():0
-   if(rainChip){rainTrial.begin();m.rainChip(+(rainTrial.chip&&!p.diveView&&eyeDepth(p)<=0))}
+   globalThis.rainTrial?.begin()
+   if(rainChip){m.rainChip(+(rainTrial.chip&&!p.diveView&&eyeDepth(p)<=0))}
    if(typeof costScope!=='undefined'&&costScope.on)costScope.render(m,w,h,hardware,nHull,config)
    else m.render(w,h,hardware,nHull)
    if(meter)hydraulicCPU+=Math.max(0,performance.now()-mark-4)
@@ -2173,7 +2174,7 @@ const alpine=(()=>{
    if(cityView){
     if(cityView.prepare(x,y,config[123],p)&&page)page.valid=false
     cityFrameNow=cityView.near(x,y)?cityScene(p,x,y,w,h):null
-    cityView.map()
+    cityView.map();gl.useProgram(program)
     gl.uniform4f(cityFrame,x-metro.west,y-metro.south,metro.grade,cityFrameNow?1:0)
     gl.uniform1f(cityNight,cityFrameNow?.night||0)
     if(cityFrameNow)gl.uniform4fv(cityAge,metro.wear().subarray(4))
@@ -2201,7 +2202,8 @@ const alpine=(()=>{
     drawBlasts(p,x,y,overhead.active?overhead.width:w,overhead.active?overhead.height:h)
     if(overhead.active)finishPage(w,h)
     finishLook(p,w,h)
-    if(rainChip){m.rainChip(0);rainTrial.end()}
+    if(rainChip)m.rainChip(0)
+    globalThis.rainTrial?.end()
     surveyAhead(x,y,p.h,began)
     return !gl.isContextLost()&&gl.drawingBufferWidth===w&&gl.drawingBufferHeight===h
    }
@@ -2240,7 +2242,8 @@ const alpine=(()=>{
    drawStorm(p,w,h)
    drawBlasts(p,x,y,w,h)
    finishLook(p,w,h)
-   if(rainChip){m.rainChip(0);rainTrial.end()}
+   if(rainChip)m.rainChip(0)
+    globalThis.rainTrial?.end()
    return !gl.isContextLost()&&gl.drawingBufferWidth===w&&gl.drawingBufferHeight===h
   }
  }
@@ -2977,11 +2980,17 @@ const alpine=(()=>{
   intersection(p,x,y)
   const shift=p.ship?[origin[0]-x,origin[1]-y]:[0,0]
   const now=performance.now()
-  if(renderer&&slowSurface(now,!document.hidden&&!!p.walk&&!p.mirror&&typeof started!=='undefined'&&started&&!paused&&!panel,earthBoot.state.surface==='auto')){
+  if(renderer&&slowSurface(now,!document.hidden&&!!p.walk&&!p.mirror&&typeof started!=='undefined'&&started&&!paused&&!panel,earthBoot.state.surface==='auto'||!!globalThis.enhanced?.on)){
+   // The enhanced look goes first. Only a card that is slow without it is given up.
+   if(globalThis.enhanced?.on){
+    globalThis.rainTrial?.cancel();enhanced.set('off');sampleAt=0
+    notify('Enhanced look turned off · This computer is too slow for it')
+   }else{
    fallback()
    if(!mobile){screen.hidden=false;screen.style.opacity=alpha}
    earthBoot.state.switched=true
    notify('Slow graphics detected · Switched Earth to software 3D · F8 settings')
+   }
   }
   const level=earthBoot.state.level
   document.body.classList.toggle('lite',mobile||!renderer||level===2||(p.walk&&level===0))
@@ -2991,7 +3000,7 @@ const alpine=(()=>{
   const budget=p.cabin&&level!==2?(renderer?(mobile?1500000:4600000):(mobile?560000:1450000)):
    mobile?(renderer?[700000,1000000,430000]:[380000,560000,220000])[level]:
    renderer?[2160000,3600000,720000][level]:[912000,1450000,490000][level]
-  const adapt=adjust(now,level,!!renderer,p.walk&&!document.hidden&&typeof started!=='undefined'&&started&&!paused)
+  const adapt=adjust(now,level,!!renderer,p.walk&&!document.hidden&&typeof started!=='undefined'&&started&&!paused&&!globalThis.rainTrial?.busy)
   hydraulicCPU=0
   const scale=Math.min(1,Math.sqrt(budget/(W*H)),renderer?1:1540/W,renderer?1:990/H)*adapt
   const w=Math.max(1,Math.round(W*scale)),h=Math.max(1,Math.round(H*scale))
@@ -3005,7 +3014,7 @@ const alpine=(()=>{
   config[144]=earthBoot.state.level
   // High keeps every setting exactly as chosen.
   const graphics=earthBoot.state.graphics
-  graphics?.frame(now,level!==1&&p.walk&&!document.hidden&&typeof started!=='undefined'&&started&&!paused,adapt,adapt<=.735)
+  graphics?.frame(now,level!==1&&p.walk&&!document.hidden&&typeof started!=='undefined'&&started&&!paused&&!globalThis.rainTrial?.busy,adapt,adapt<=.735)
   const reach=(name,normal)=>{
    const value=earthBoot.state[name]||normal
    return graphics&&level!==1?graphics.scale(name,value):value

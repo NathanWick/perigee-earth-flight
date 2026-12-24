@@ -1,5 +1,17 @@
 # No Man’s Craft
 
+## The enhanced look (a choice, off by default)
+
+- Settings, Graphics, Enhanced look. `public/enhanced.js` holds the choice (`perigee.enhanced` on this computer: absent, `look`, `gpu` or `on`) and the lighting pass. Other work for strong graphics cards follows `enhanced.gpu`. With the choice off, nothing is built or drawn and the engine's frames stay byte for byte the same.
+- The pass is the last thing drawn (`finishLook` in alpine.js). It copies the finished picture and its depth, then works at half size or less, at most 520,000 pixels, so a sharp screen costs little more: contact shadows and light bounced off neighbors, a short shadow search toward the sun, clouds, glow, sun beams, and one final step for haze and color. Hands and tools (depth above .9) get only the color. `u.target` lets it draw into a framebuffer instead of the canvas.
+- The clouds are ray marched between 1,800 and 4,600 m from the same weather map as before (`weatherField`), so they hang where they always did and shade the land. `openAir(1)` tells the engine to leave its painted clouds out of the sky.
+- `public/sward.js` grows the dense grass on the card. `source/sward.h` fills one cell for each metre of ground with height, density, blade color and soil color by the rules of `flora()`. `swardLive(1)` drops the engine's own blades and keeps its flowers. The card adds wind, footsteps, blasts, shadows and light through the blades.
+- A fault in either part switches only that part off (`guarded`). If the game would give up the graphics card for being too slow, it turns the enhanced look off first.
+- Compare speed of both looks uses the test in rain-trial.js: eight turns of 2.6 seconds, with the resolution held still. `enhanced.force` wears a look for the test and leaves the choice alone.
+- Texture units 19 to 30. `enhanced.compare=true` shows the current look on the left half.
+- Phones: a canvas without alpha and with smoothed edges copies only into RGB8, so the pass tries both formats.
+- Tests: `node source/test-enhanced.mjs`.
+
 ## Rain on the graphics card (a trial)
 
 - Start, Dev lab, Rain switches between the processor's rain (the default), the same rain on the graphics card, and four times the drops. Compare rain runs all three in turn on one spot for 25 seconds and shows FPS, processor time, graphics time where the browser gives it, and which chip sets the pace. The choice stays on the computer (`perigee.rainTrial`). The comparison rains only in the picture.

@@ -7,7 +7,7 @@
 // With the choice off nothing here is built, uploaded or drawn.
 globalThis.enhanced=(()=>{
  const KEY='perigee.enhanced',modes=['off','look','gpu','on']
- let mode='off',compare=false;const heard=new Set()
+ let mode='off',compare=false,forced=null;const heard=new Set()
  try{const v=localStorage.getItem(KEY);if(modes.includes(v))mode=v}catch{}
  const tell=()=>{for(const f of heard)f(mode)}
  function set(next){
@@ -124,7 +124,8 @@ globalThis.enhanced=(()=>{
   const heaven=make(`${field}
    uniform mat3 axes;uniform vec2 lens;uniform vec3 sun,day,ambient;uniform float flash;
    out vec4 pixel;
-   float weave(vec2 q){return fract(52.9829189*fract(dot(floor(q),vec2(.06711056,.00583715))));}
+   // Sixteen steps in every four by four square, so that square averages evenly.
+   float weave(vec2 q){ivec2 i=ivec2(q)&3;int a=(i.x^i.y)&1,b=((i.x^i.y)>>1)&1;return (float(a*8+(i.y&1)*4+b*2+(i.y>>1))+.5)/16.;}
    float have=0.;
    // u is how high in the layer, from the flat base to the tops.
    float thick(vec3 p,float u,bool fine){
@@ -173,6 +174,12 @@ globalThis.enhanced=(()=>{
     float alpha=(1.-clear)*dim*smoothstep(-.02,.035,ray.z);
     pixel=vec4(sqrt(clamp(sum/max(1.-clear,.001)*.5,0.,1.)),alpha);
    }`)
+  const soften=make(`uniform sampler2D sky;out vec4 pixel;
+   void main(){
+    ivec2 at=ivec2(gl_FragCoord.xy),most=textureSize(sky,0)-1;vec4 sum=vec4(0.);
+    for(int j=-2;j<2;j++)for(int i=-2;i<2;i++){vec4 q=texelFetch(sky,clamp(at+ivec2(i,j),ivec2(0),most),0);sum+=vec4(q.rgb*q.a,q.a);}
+    pixel=vec4(sum.rgb/max(sum.a,.001),sum.a/16.);
+   }`)
   const bright=make(`${space}
    layout(location=0) out vec4 pixel;
    void main(){
@@ -193,7 +200,8 @@ globalThis.enhanced=(()=>{
    uniform sampler2D light,glow,beams,mark,sky;uniform float heaven;
    uniform vec3 sun,day;uniform vec4 power;uniform vec2 split;uniform float crisp,level,wet,flat_,clock;
    out vec4 pixel;
-   float film(float x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);} // shoulder and toe
+   // A soft shoulder and toe. Night stays as light as it was.
+   float film(float x){return mix(clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.),x*1.06,exp(-x*30.));}
    void main(){
     vec4 src=textureLod(photo,uv,0.);
     if(uv.x<split.x){pixel=src;if(split.y>0.&&abs(uv.x-split.x)*float(textureSize(photo,0).x)<1.5)pixel=vec4(1.);return;}
@@ -205,12 +213,7 @@ globalThis.enhanced=(()=>{
     c=c*c*(c*.305306+.682171)+c*.012523; // to light
     vec3 ray=normalize(vec3((uv*2.-1.)*lens,1.));
     float fade=power.x*flat_;
-    if(open_&&heaven>0.){
-     // Four soft taps average the grain of the march away.
-     vec2 e=1./vec2(textureSize(sky,0));vec4 q=vec4(0.);
-     for(int i=0;i<4;i++){vec4 k=textureLod(sky,uv+e*vec2((i&1)==1?1.:-1.,i>1?1.:-1.),0.);q+=vec4(k.rgb*k.rgb*k.a,k.a)*.25;}
-     c=mix(c,q.rgb/max(q.a,.001)*2.*src.a,q.a*heaven);
-    }
+    if(open_&&heaven>0.){vec4 q=textureLod(sky,uv,0.);c=mix(c,q.rgb*q.rgb*2.*src.a,q.a*heaven);}
     if(!open_&&!hand&&fade>0.){
      // Pick the low picture's own surface at the edges of things.
      vec2 size=vec2(textureSize(light,0)),q=uv*size-.5,f=fract(q);ivec2 base=ivec2(floor(q));vec4 l=vec4(0.);vec2 reach=vec2(0.);float sum=0.;
@@ -271,7 +274,7 @@ globalThis.enhanced=(()=>{
   const search=gather()
   const texture=()=>gl.createTexture(),fb=()=>gl.createFramebuffer()
   const t={},f={}
-  let W=0,H=0,w=0,h=0
+  let W=0,H=0,w=0,h=0,inner=gl.RGBA8
   const hold=(unit,tex)=>{gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,tex)}
   function sheet(name,format,a,b,levels,filter){
    if(t[name])gl.deleteTexture(t[name])
@@ -288,10 +291,10 @@ globalThis.enhanced=(()=>{
   function resize(a,b){
    if(a===W&&b===H)return
    W=a;H=b;const k=Math.min(.5,Math.sqrt(MOST/(a*b)));w=Math.max(8,Math.round(a*k));h=Math.max(8,Math.round(b*k))
-   sheet('photo',gl.RGBA8,W,H,1,gl.LINEAR);sheet('depth',gl.DEPTH24_STENCIL8,W,H,1,gl.NEAREST)
+   sheet('photo',inner,W,H,1,gl.LINEAR);sheet('depth',gl.DEPTH24_STENCIL8,W,H,1,gl.NEAREST)
    for(const n of ['raw','rawMark','light','mark'])sheet(n,gl.RGBA8,w,h,1,gl.LINEAR)
-   sheet('glow',gl.RGBA8,w,h,Math.min(7,1+Math.floor(Math.log2(Math.max(w,h)))),gl.LINEAR);sheet('beams',gl.RGBA8,w,h,1,gl.LINEAR);sheet('sky',gl.RGBA8,w,h,1,gl.LINEAR)
-   frame('scene',['photo'],'depth');frame('raw',['raw','rawMark']);frame('light',['light','mark']);frame('glow',['glow']);frame('beams',['beams']);frame('sky',['sky'])
+   sheet('glow',gl.RGBA8,w,h,Math.min(7,1+Math.floor(Math.log2(Math.max(w,h)))),gl.LINEAR);sheet('beams',gl.RGBA8,w,h,1,gl.LINEAR);for(const n of ['rough','sky'])sheet(n,gl.RGBA8,w,h,1,gl.LINEAR)
+   frame('scene',['photo'],'depth');frame('raw',['raw','rawMark']);frame('light',['light','mark']);frame('glow',['glow']);frame('beams',['beams']);frame('rough',['rough']);frame('sky',['sky'])
    gl.bindFramebuffer(gl.FRAMEBUFFER,null)
   }
   // Take the finished picture and its depth. The visible buffer is only read.
@@ -302,8 +305,14 @@ globalThis.enhanced=(()=>{
    gl.blitFramebuffer(0,0,a,b,0,0,a,b,gl.DEPTH_BUFFER_BIT,gl.NEAREST)
   }
   while(gl.getError()&&!gl.isContextLost());
-  copy(gl.drawingBufferWidth,gl.drawingBufferHeight)
-  const fine=!gl.getError()&&gl.checkFramebufferStatus(gl.DRAW_FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE
+  // Smoothed edges copy only into the very same format, and a phone's canvas
+  // has no alpha.
+  let fine=false
+  for(const kind of [gl.RGBA8,gl.RGB8]){
+   inner=kind;W=H=0;copy(gl.drawingBufferWidth,gl.drawingBufferHeight)
+   fine=!gl.getError()&&gl.checkFramebufferStatus(gl.DRAW_FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE
+   if(fine)break
+  }
   gl.bindFramebuffer(gl.FRAMEBUFFER,null)
   if(!fine)throw Error('The scene cannot be copied')
   const step=(q,target,a,b)=>{gl.useProgram(q.p);gl.bindFramebuffer(gl.FRAMEBUFFER,target);gl.viewport(0,0,a,b)}
@@ -325,8 +334,9 @@ globalThis.enhanced=(()=>{
     step(smoothing,f.light,w,h);lens(smoothing);run()
    }
    if(maps&&u.clouds){
-    step(heaven,f.sky,w,h);lens(heaven);weather(heaven);gl.uniformMatrix3fv(heaven.at('axes'),false,x)
+    step(heaven,f.rough,w,h);lens(heaven);weather(heaven);gl.uniformMatrix3fv(heaven.at('axes'),false,x)
     gl.uniform3fv(heaven.at('sun'),s);gl.uniform3f(heaven.at('day'),day[0]*1.05,day[1]*1.1,day[2]*1.25);gl.uniform3fv(heaven.at('ambient'),u.ambient.map(v=>v*v));gl.uniform1f(heaven.at('flash'),u.flash||0);run()
+    hold(UNITS.sky,t.rough);step(soften,f.sky,w,h);run()
    }
    hold(UNITS.sky,t.sky)
    step(bright,f.glow,w,h);run()
@@ -344,7 +354,10 @@ globalThis.enhanced=(()=>{
   }
   return {draw}
  }
- return {pass,set,cycle(){return set(modes[(modes.indexOf(mode)+1)%4])},listen(f){heard.add(f)},get mode(){return mode},
-  get on(){return mode!=='off'},get look(){return mode==='on'||mode==='look'},get gpu(){return mode==='on'||mode==='gpu'},
+ // The speed test wears a look for a moment. The saved choice stays as it is.
+ const worn=()=>forced??mode
+ return {pass,set,tell,force(v){forced=modes.includes(v)?v:null},cycle(){return set(modes[(modes.indexOf(mode)+1)%4])},listen(f){heard.add(f)},
+  get chosen(){return mode},get mode(){return worn()},get on(){return worn()!=='off'},
+  get look(){return worn()==='on'||worn()==='look'},get gpu(){return worn()==='on'||worn()==='gpu'},
   get compare(){return compare},set compare(v){compare=!!v}}
 })()
