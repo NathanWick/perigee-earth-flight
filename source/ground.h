@@ -5,10 +5,20 @@
 // a place with no showers costs nothing.
 namespace ground {
 struct Shower {float x,y,r,wet,age;}; // Age in seconds on the world clock.
-constexpr int most=48;
+constexpr int most=256;
 Shower port[most];int showers;
 API(showerPort) Shower* showerPort(){return port;}
-API(publishShowers) void publishShowers(int n){showers=n<0||n>most?0:n;}
+// The showers over the square kilometre asked about last. Questions come in
+// clusters, and a wet season has hundreds of rows.
+int around[most],close,cellX=1<<30,cellY;
+API(publishShowers) void publishShowers(int n){showers=n<0||n>most?0:n;cellX=1<<30;}
+void gather(int i,int j){
+ cellX=i;cellY=j;close=0;
+ for(int k=0;k<showers;k++){
+  auto &s=port[k];
+  if(ab(s.x-(i+.5f)*1024)<s.r+513&&ab(s.y-(j+.5f)*1024)<s.r+513)around[close++]=k;
+ }
+}
 // Sand swallows water and dries at once. Clay takes long over both.
 struct Kind {float drink,hold;};
 Kind kinds(int material){
@@ -44,9 +54,11 @@ API(soilLasts) float soilLasts(double x,double y){return lasting(plot(x,y));}
 float remain(float t){t=1+t/16;t*=t;t*=t;t*=t;t*=t;return 1/t;}
 API(rainSoil) float rained(double x,double y){
  if(!showers||planet::id||params[127])return 0;
+ const int cx=int(fl(x/1024)),cy=int(fl(y/1024));
+ if(cx!=cellX||cy!=cellY)gather(cx,cy);
  float dry=1;const Plot *p=nullptr;
- for(int i=0;i<showers;i++){
-  const auto &s=port[i];
+ for(int i=0;i<close;i++){
+  const auto &s=port[around[i]];
   const float d=root(sq(float(x-s.x))+sq(float(y-s.y)));
   if(!(d<s.r))continue;
   if(!p)p=&plot(x,y);

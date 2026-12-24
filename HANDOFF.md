@@ -9,6 +9,26 @@
 - `Growth` puts pines or hanging hair on a skin. It is left out on the plain renderer and far away.
 - Speed close up, in the cloud: `KIND=0 node source/bench-giants.mjs`. Rerun `source/test-solids.mjs` when a limb changes.
 
+## Build 331 · rain, soil and rivers as dated layers
+
+- `public/layers.js` keeps what people and storms lay over nature. A row is `{x,y,r,at,ends,...}` in seconds on the atmosphere's clock. Its kind has one pure `state(o,t)`, and `causes(o,from,to)` lists what it brings about with exact dates. A new effect that fades should be a new kind here, not a list with its own timer. It must load right before atmosphere.js, also in tests.
+- The kinds so far are in `atmosphere.js`: `damp` (wet ground, read by ground.h), `wave` (water going down a river, `source/swell.h`) and `spring` (a flood the ground drank, which releases rain clouds).
+- `step` walks the clock in 900 s marks at fixed dates, so watched and skipped time agree. Skips over 60 days play the first 2 and the last 58. Never use the end of a step as the date of an event. The weather around the player (fronts, funnels, standing rain) is only known now, so it still counts only at the end of a skip.
+- `flood::leave` collects what a flood gives a river, and `floodLeaving` hands it over once.
+- `older(v)` turns `showers`, `soils` and `flows` of older saves into rows. New files carry an empty `flows` so that an older build can still open them.
+- Test: `source/test-dated-weather.mjs`.
+
+
+## Fire by date
+
+- In `public/wildfire.js` every cell has a date on which the fire arrives (`due`, then `lit`). `spread` adds what a burning cell gives its eight neighbours, `arrival` solves for the date from the exact sum of that heat (`given`), and `reach(f,until)` lights cells in the order of their dates. No tick, no carried time: a skip calls `reach(f,Infinity)`.
+- When rain changes, `weather` settles the heat so far and works out only the cells that are not burning yet. The wind is read for the date a cell caught. In a skip the rain stays as it was at the start, because the clouds of that time are not known to the fire.
+- Never use `Math.random` or the frame's time in there. `chance(f,c,k)` belongs to the place and the fire's `seed`. Cells inside a scorch circle are surveyed before the edit, or the fire would find less fuel for having been watched.
+- Not saved: a fire that is burning when the page closes is still gone after a reload.
+
+
+
+
 ## Rain on the graphics card (a trial)
 
 - Start, Dev lab, Rain switches between the processor's rain (the default), the same rain on the graphics card, and four times the drops. Compare rain runs all three in turn on one spot for 25 seconds and shows FPS, processor time, graphics time where the browser gives it, and which chip sets the pace. The choice stays on the computer (`perigee.rainTrial`). The comparison rains only in the picture.
