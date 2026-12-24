@@ -3338,7 +3338,7 @@ void explorers(){
     V p=pos(.2f,-.25f,1.39f);rod(p-aim*.27f,p+aim*1.23f,.062f,.033f,boot,7);
     rod(p+axisZ*.11f,p+axisZ*.11f+aim*.4f,.055f,.062f,suit,6);
    }else if(tool<3){
-    V p=hand+axisZ*(.72f-.51f*swingTool)+axisX*(.2f+.62f*swingTool);
+    V p=hand+axisZ*(.72f-.51f*swingTool)+axisX*(.2f+.62f*swingTool)+axisY*(tool==1?.44f*swingTool-.12f:0);
     rod(hand,p,.032f,.025f,tool==1?rgb(0x7d5136):suit,6);
     if(tool==1)rod(p,p+axisX*.22f,.056f,.12f,blue);
    }
