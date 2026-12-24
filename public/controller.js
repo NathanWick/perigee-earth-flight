@@ -208,7 +208,7 @@ const pad=(()=>{
   if(action==='god')return godMode.enter()
   if(action==='craft')return fieldcraft.key('KeyZ')
   if(action==='character')return playMenu.characters()
-  if(action==='ride')return companions.ride()
+  if(action==='ride')return !s.riding&&!companions.inspectAim?.()?.ride&&globalThis.mounts?.press(true)||companions.ride()
   if(action==='runSprint')return nextRun()
   if(action==='flySprint')return nextFlight()
   if(action==='clockRate'){
@@ -248,7 +248,7 @@ const pad=(()=>{
   if(s.rover&&['god','ride','craft','hover'].includes(action))return 'Exit the vehicle first'
   if(action==='takeMe')return globalThis.journeys?.refusal()||''
   if(action==='flyMe')return globalThis.shipTrips?.refusal()||''
-  if(action==='ride'&&!s.riding&&((s.body||0)!==(globalThis.groundId||0)||s.climb))return 'Explore on foot first'
+  if(action==='ride'&&!s.riding&&!globalThis.mounts?.active&&((s.body||0)!==(globalThis.groundId||0)||s.climb))return 'Explore on foot first'
   if(action==='ride'&&!s.riding&&typeof fieldcraft!=='undefined'&&fieldcraft.joining)return 'Finish building first'
   if((action==='water'||action==='zoo')&&s.body!==(globalThis.groundId||0))return 'Earth only'
   if(action==='animals'&&(!s.walk||(s.body||0)!==(globalThis.groundId||0)))return 'Walk on the ground first'
@@ -395,7 +395,7 @@ const pad=(()=>{
   }
   $('wheelSound').textContent='Sound'
   $('wheelView').textContent=globalThis.shipCabin?.active?shipCabin.third?'First person':'Third person':s.walk?(typeof walkingThird==='function'?walkingThird():s.third)?'First person':'Third person':firstPerson?'Chase camera':'Pilot view'
-  $('wheelRide').textContent=s.riding?'Dismount':'Ride animal'
+  $('wheelRide').textContent=s.riding||globalThis.mounts?.active?'Dismount':'Mount'
   searchHint()
   showRing(wheel)
  }
@@ -1018,6 +1018,12 @@ const pad=(()=>{
    if(air)hit[1]=false
    if(pocketPhone.button(hit))return {x,y,look,pitch,lift:air?+btn[0]-btn[1]:0,boost:running,quick:false}
   }
+  if(globalThis.mounts?.active){
+   if(pressed[3]||pressed[0]){mounts.off(!pressed[3]);walkReset();ready=false;return}
+   if(pressed[7])mounts.next()
+   if(pressed[14])handlers.KeyV()
+   return {x,y,look,pitch,lift:0,boost:false,quick:false}
+  }
   if(onFoot&&typeof fieldcraft!=='undefined'){
    const target=placing?fieldcraft.placementItem||fieldcraft:globalThis.fieldItems?.heldItem||
     (fieldcraft.binding&&fieldcraft.bindPending?'bind':null)
@@ -1190,6 +1196,7 @@ const pad=(()=>{
       const b=$(id)
       if(b?.hidden===false&&b.onclick){b.click();return}
      }
+     if(globalThis.mounts?.press())return
      notify('Aim at something to pick it up');return
     }else if(kit.removing&&pressed[2]){
      forge.undo(trail.beamMode&&trail.beamMode!=='Clear'?'beam':'remove');return
@@ -1481,7 +1488,7 @@ const pad=(()=>{
   const boardNow=s.walk&&facingShip(s)&&!(typeof fieldcraft!=='undefined'&&fieldcraft.canMove)
   const prompt=legend(!s.walk&&!s.landed?'LB + Y':s.walk&&!s.riding&&!s.rover&&!boardNow?'LB + RB ↓':'Y')
   if(exit&&exit.textContent!==prompt)exit.textContent=prompt
-  const desc=globalThis.journeys?.active()?'→  Stop    L  Take over    Y  '+(s.rover?'Exit':s.riding?'Dismount':'Use'):s.rover?.sub?'RT Drive   A Rise   B Dive   Y Exit':s.rover?.ski?(s.rover.beached?'RT Push   LT Back   Y Exit':'RT Drive   A Carve   Y Exit'):s.rover?.leveler?'RT  Drive    LT  Brake    X  '+(s.rover.plow?'Raise blade':'Lower blade')+'    ↑ ↓  Height    Y  Exit':s.rover?.tractor?'RT  Drive    LT  Brake    ↓  '+(s.rover.plow?'Raise plow':'Lower plow')+'    Y  Exit':s.rover?.roadster?'L  Drive    R  Jets    A  Drift    Y  Exit':s.rover?'RT  Drive    LT  Brake    A  Drift    ←  Camera    →  Take me to    Y  Exit':s.riding?s.riding.air?'A Rise   B Descend   RT Front   Y Dismount':'Y  Dismount    ←  Camera    →  Take me to    RT  Front':boardNow?'Y  Board ship':
+  const desc=globalThis.journeys?.active()?'→  Stop    L  Take over    Y  '+(s.rover?'Exit':s.riding?'Dismount':'Use'):s.rover?.sub?'RT Drive   A Rise   B Dive   Y Exit':s.rover?.ski?(s.rover.beached?'RT Push   LT Back   Y Exit':'RT Drive   A Carve   Y Exit'):s.rover?.leveler?'RT  Drive    LT  Brake    X  '+(s.rover.plow?'Raise blade':'Lower blade')+'    ↑ ↓  Height    Y  Exit':s.rover?.tractor?'RT  Drive    LT  Brake    ↓  '+(s.rover.plow?'Raise plow':'Lower plow')+'    Y  Exit':s.rover?.roadster?'L  Drive    R  Jets    A  Drift    Y  Exit':s.rover?'RT  Drive    LT  Brake    A  Drift    ←  Camera    →  Take me to    Y  Exit':s.riding?s.riding.air?'A Rise   B Descend   RT Front   Y Dismount':'Y  Dismount    ←  Camera    →  Take me to    RT  Front':globalThis.mounts?.active?'Y  Get off    A  Jump off    ←  Camera    RT  Next spot':boardNow?'Y  Board ship':
    s.walk&&typeof fieldcraft!=='undefined'&&fieldcraft.canMove?'Y  Move':''
   if(desc!==lastHint){$('padHints').textContent=legend(desc);lastHint=desc}
   $('padHints').hidden=!desc||paused||!!panel||!$('padWheel').hidden||boardNow

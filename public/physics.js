@@ -795,6 +795,7 @@ function advance(s,dt,input){
  }
  if(s.trip?.suit){travel(s,dt);return}
  if(s.walk){
+  if(s.climb?.mount&&mounts.ride(dt,input))return
   if(s.climb&&typeof giants!=='undefined'&&giants.ride(dt,input))return
   if(s.rover&&!s.body)return buggy.drive(s,dt,input)
   run(s,dt,input);return
@@ -907,7 +908,7 @@ function advance(s,dt,input){
 function view(s){
  // Footing, stair smoothing and jumps set eye height. Looking and
  // zooming stay independent of terrain grade, gait and movement speed.
- const h=s.rover?s.rover.z-s.feet+1.89:s.walk?(s.riding&&!s.swim?s.riding.eye:1.72)+s.jump-(s.crouch||0):s.h+6,high=smooth(8000,500000,h)
+ const h=s.rover?s.rover.z-s.feet+1.89:s.walk?(s.riding&&!s.swim?s.riding.eye:s.climb?.eye??1.72)+s.jump-(s.crouch||0):s.h+6,high=smooth(8000,500000,h)
  // A fixed lens, with the boom pitched down to frame the planet at cruise.
  // The camera never follows the mathematically projected screen-space limb.
  // A banked chassis tilts the driver's horizon. Keep a gentler roll

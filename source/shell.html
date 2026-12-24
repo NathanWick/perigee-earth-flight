@@ -16,7 +16,7 @@
 <link rel="stylesheet" href="./play.css?v=297">
 <link rel="stylesheet" href="./sanctuary.css?v=296">
 <link rel="stylesheet" href="./gallery.css?v=297"><link rel="stylesheet" href="./navigation.css?v=283"><link rel="stylesheet" href="./workbench.css?v=307">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=311">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=315">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin?v=117">
 <link rel="stylesheet" href="./worlds.css?v=237">
 <link rel="stylesheet" href="./fix-desk.css?v=280">
@@ -157,7 +157,7 @@
  <div data-action="cavern" data-kind="warp"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.45"><path fill="#8197b5" d="M1 41 10 17 22 9 36 15 47 41Z"/><path fill="#142e43" d="M7 41 14 20 24 17 34 22 42 41Z"/><path fill="#8edcff" d="M16 40 14 26 21 34 26 21 29 33 35 30 31 40Z"/></g></svg><span>Great cave</span></div>
  <div data-action="lava" data-kind="warp"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.45"><path fill="#8197b5" d="M1 41 10 17 22 9 36 15 47 41Z"/><path fill="#ff7046" d="M10 17 22 9 36 15 31 22 26 17 29 29 22 35 35 42 17 42 12 34 20 27 17 20 13 25Z"/></g></svg><span>Lava tube</span></div>
  <div data-action="animals" data-kind="crew"><svg class="art" aria-hidden="true" viewBox="0 0 48 48" overflow="hidden"><image href="./choices.svg" width="384" height="96" x="-336" y="-48"/></svg><span>Animals</span></div>
- <div data-walk data-action="ride" data-kind="crew"><svg class="art" aria-hidden="true" viewBox="0 0 48 48" overflow="hidden"><image href="./choices.svg" width="384" height="96" x="0" y="0"/></svg><span id="wheelRide">Ride animal</span></div>
+ <div data-walk data-action="ride" data-kind="crew"><svg class="art" aria-hidden="true" viewBox="0 0 48 48" overflow="hidden"><image href="./choices.svg" width="384" height="96" x="0" y="0"/></svg><span id="wheelRide">Mount</span></div>
  <div data-action="left" data-kind="crew"><svg class="art" aria-hidden="true" viewBox="0 0 48 48" overflow="hidden"><image href="./choices.svg" width="384" height="96" x="-96" y="0"/></svg><span>Pets</span></div>
  <div data-action="guide" data-kind="crew"><svg viewBox="0 0 24 24"><path d="M2 4q6-2 10 1 4-3 10-1v15q-6-2-10 1-4-3-10-1ZM12 5v15"/></svg><span>Field guide</span></div>
  <div data-walk data-action="wildpark" data-kind="crew"><svg viewBox="0 0 24 24"><path d="M6 14q6-10 12 0c7 8 0 10-6 7-6 3-13 1-6-7ZM4 7a1.8 2.4 0 1 0 .1 0M9 2a1.8 2.4 0 1 0 .1 0M15 2a1.8 2.4 0 1 0 .1 0M20 7a1.8 2.4 0 1 0 .1 0"/></svg><span>Wildhaven Zoo</span></div>
@@ -623,6 +623,16 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
+  <article data-release="315">
+   <h3>Climb on almost anything</h3>
+   <p>Look at the city dragon or a Titan and press △ / Y or E to climb on. Sit on the dragon's head and it looks where you look. Ride a Titan's crown, more than a kilometer up, while it walks across the mountains.</p>
+   <p>For everything else, aim at it and choose <b>Mount</b> on the quick wheel: the roof of a parked truck, somebody's shoulders, a treetop, a statue or the roof of a building.</p>
+   <p>Press RT or Q to move to the next spot, D-pad left or V to change the camera, A or Space to jump off, and △ / Y or E to get off.</p>
+   <h3>New cameras for driving</h3>
+   <p>The camera button now goes round the chase view, the driver's seat, the roof, the hood and the back. They work while the vehicle drives itself too.</p>
+   <h3>Technical</h3>
+   <p>Places to sit are one more answer in things.js, so a new kind of thing can be mounted without code of its own. The new mounts.js does the climbing on, moving along and getting off for all of them.</p>
+  </article>
   <article data-release="312">
    <h3>Everything is one kind of thing</h3>
    <p>A rock, a hare, a person, a tree and a truck now answer the same questions. Look at one and press Shift I to see its weight and what it is made of. A deer weighs the same to a car, in your hands and on its card. A log no longer rolls through people: they step aside, and a hard knock scares them.</p>
@@ -2395,12 +2405,12 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./hud-room.js?v=307"></script>
 <script src="./chart.js?v=307"></script>
 <script src="./auto-graphics.js?v=231"></script>
-<script src="./boot.js?v=312"></script>
+<script src="./boot.js?v=315"></script>
 <script src="./astronomy.min.js"></script>
 <script src="./sky-time.js?v=171"></script>
 <script src="./climate.js?v=309"></script>
 <script src="./atmosphere.js?v=309"></script>
-<script src="./physics.js?v=286"></script>
+<script src="./physics.js?v=315"></script>
 <script src="./ocean.js?v=171"></script>
 <script src="./content-registry.js?v=171"></script>
 <script src="./highways.js?v=171"></script>
@@ -2419,12 +2429,12 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./trees.js?v=304"></script>
 <script src="./collapse.js?v=302"></script>
 <script src="./boot-dust.js?v=271"></script><script src="./footprints.js?v=271"></script>
- <script src="./alpine.js?v=304"></script>
+ <script src="./alpine.js?v=315"></script>
 <script src="./ecology.js?v=282"></script>
 <script src="./signals.js?v=312"></script>
 <script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=232"></script><script src="./field-audio.js?v=216"></script><script src="./blast-audio.js?v=272"></script><script src="./weather-audio.js?v=311"></script>
 <script src="./instruments.js?v=312"></script>
-<script src="./flight.js?v=311"></script>
+<script src="./flight.js?v=315"></script>
 <script src="./scene-veil.js?v=285"></script>
 <script src="./divine.js?v=301"></script>
 <script src="./lives.js?v=303"></script>
@@ -2432,7 +2442,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./world-bestiary.js?v=303"></script>
 <script src="./tracking.js?v=244"></script>
 <script src="./lunar.js?v=271"></script>
-<script src="./expedition.js?v=291"></script>
+<script src="./expedition.js?v=315"></script>
 <script src="./forge.js?v=298"></script>
 <script src="./ship.js?v=78"></script>
 <script src="./ship-interior.js?v=286"></script><script src="./cabin.js?v=286"></script><script src="./ship-trips.js?v=286"></script>
@@ -2441,7 +2451,8 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./herd.js?v=312"></script>
 <script src="./sanctuary.js?v=271"></script>
 <script src="./habitat.js?v=157"></script>
-<script src="./things.js?v=312"></script>
+<script src="./things.js?v=315"></script>
+<script src="./mounts.js?v=315"></script>
 <script src="./companions.js?v=312"></script>
 <script src="./session.js?v=290"></script><script src="./coop.js?v=282"></script>
 <script src="./crew-water.js?v=142"></script>
@@ -2454,15 +2465,15 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./farmland.js?v=297"></script>
 <script src="./townland.js?v=296"></script>
 <script src="./crossroads.js?v=283"></script>
- <script src="./commons.js?v=297"></script>
+ <script src="./commons.js?v=315"></script>
 <script src="./village-doors.js?v=266"></script>
 <script src="./camp.js?v=312"></script>
-<script src="./controller.js?v=297"></script>
+<script src="./controller.js?v=315"></script>
 <script src="./admin.js?v=179"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=271"></script><script src="./traffic.js?v=312"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=271"></script><script src="./characters.js?v=290"></script><script src="./townsfolk.js?v=296"></script><script src="./marksman.js?v=277"></script><script src="./trail.js?v=312"></script><script src="./giants.js?v=277"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=307"></script><script src="./spawn.js?v=297"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=279"></script><script src="./workbench.js?v=286"></script><script src="./play.js?v=290"></script><script src="./flood.js?v=281"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=298"></script>
+<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=271"></script><script src="./traffic.js?v=312"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=271"></script><script src="./characters.js?v=290"></script><script src="./townsfolk.js?v=296"></script><script src="./marksman.js?v=277"></script><script src="./trail.js?v=315"></script><script src="./giants.js?v=315"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=307"></script><script src="./spawn.js?v=297"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=279"></script><script src="./workbench.js?v=286"></script><script src="./play.js?v=290"></script><script src="./flood.js?v=315"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=298"></script>
 <script src="./rest-shapes.js?v=297"></script><script src="./field-items.js?v=312"></script>
 <script src="./submarine.js?v=291"></script>
-<script src="./bodies.js?v=291"></script><script src="./pieces.js?v=302"></script><script src="./crumple.js?v=306"></script><script src="./buggy.js?v=312"></script><script src="./parkour.js?v=283"></script><script src="./journeys.js?v=312"></script>
+<script src="./bodies.js?v=291"></script><script src="./pieces.js?v=302"></script><script src="./crumple.js?v=306"></script><script src="./buggy.js?v=315"></script><script src="./parkour.js?v=283"></script><script src="./journeys.js?v=312"></script>
 <script src="./sandbox.js?v=179"></script>
 <script src="./survey.js?v=279"></script>
 <script src="./event-watch.js?v=293"></script>

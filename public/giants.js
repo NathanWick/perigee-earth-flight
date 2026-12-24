@@ -769,7 +769,7 @@ const giants=(()=>{
    })
    palm.hidden=!!s.climb||!near.some(o=>o.hp&&(o.d<2600||on))
    route.classList.toggle('attached',!!(s.climb||tailHint))
-   if(s.climb){
+   if(s.climb&&!s.climb.mount){
     const o=actors.get(s.climb.id)
     if(o){
      route.hidden=false
@@ -932,6 +932,26 @@ const giants=(()=>{
   if(t-fireAt<.18){ctx.fillStyle='rgba(255,204,116,'+(.4*smooth(.18,0,t-fireAt))+')';ctx.fillRect(-W,-H,2*W,2*H)}
   ctx.restore()
  }
+ // A guardian for things.js: one column to aim at and places along the same
+ // ridge that a climber walks.
+ const hosts=()=>s.walk?near.filter(o=>o.hp&&o.d<2600&&(o.born<0||liveWorld.now()-o.born>settle)).map(o=>(
+  {titan:o.id,name:o.name,x:o.x,y:o.y,z:o.z,h:1180*o.k,r:210*o.k,reach:2600})):[]
+ function seats(q){
+  const o=actors.get(q.titan)
+  if(!o?.hp)return []
+  pose(o,liveWorld.now())
+  const row=near.indexOf(o),face=Math.PI/2-o.yaw,cs=Math.cos(o.yaw),sn=Math.sin(o.yaw),list=[]
+  if(row>=0&&m.titanSeats){
+   const d=new Float32Array(m.memory.buffer,m.titanSeats()+36*row,9)
+   ;['Crown','Left shoulder','Right shoulder'].forEach((name,i)=>{
+    if(!d[3*i+2])return
+    const a=d[3*i]+o.row[11],b=d[3*i+1]
+    list.push({name,yaw:face,at:[o.x+o.k*(cs*a-sn*b),o.y+o.k*(sn*a+cs*b),o.z+o.k*(d[3*i+2]+o.row[10])]})
+   })
+  }
+  const [x,y,z]=tread(o,6)
+  return [...list,{name:'Tail',yaw:face,at:[x,y,z+.19]}]
+ }
  function hide(){huntView(false);layer.hidden=alert.hidden=cannon.hidden=palm.hidden=route.hidden=plate.hidden=true;tailHint=null;camera=null;releaseAim()}
- return {frame,draw,attach,hide,equip,power(step){return scope&&!!globalThis.marksman?.change(step)},tremor,fire,key,zoom,magnification,releaseAim,locate,summon,approachTail,ride,interact,slash,canFly,stun(){stunned=liveWorld.now()+5;releaseAim()}}
+ return {frame,draw,attach,hide,equip,power(step){return scope&&!!globalThis.marksman?.change(step)},tremor,fire,key,zoom,magnification,releaseAim,locate,summon,approachTail,ride,interact,slash,canFly,stun(){stunned=liveWorld.now()+5;releaseAim()},hosts,seats}
 })()

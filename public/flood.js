@@ -53,13 +53,14 @@ const waterLab=(()=>{
    ['Place','RT','Click','Let go','B','Backspace','Tilt','LT + R',', / .',...(padKeys?['Snap','LT + ← →','']:[]),'Adjust','R3','R','Turn','X','[ / ]','Join','A','Enter',
     s.wings&&!s.gliding?'Land':'Fly','A ×2','Space ×2',...(s.wings||s.swim?['Up / down','Hold A / B','Space / X']:[])]:
    s.riding?['Dismount','Y','E','Camera','←','V',...(s.v>.35?[]:[s.riding.front?'Back view':'Front view','RT','Q'])]:
+   globalThis.mounts?.active?['Get off','Y','E','Jump off','A','Space','Next spot','RT','Q','Camera','←','V']:
    globalThis.shipCabin?.active?['Walk','L','WASD','Look','R','Drag','Pilot','Y','E','Camera','←','V','Scan','X','Shift + P',...(s.landed?[]:['Hover','A','0','Coast','B','K'])]:
    !s.walk?['Thrust','RT','W','Boost','RB','Shift','Wheel','LB + RB','Tab']:
    ['Wheel','LB + RB','Tab',s.wings?'Land':'Fly','A ×2','Space ×2',
     s.swim?'Rise / dive':s.wings?'Up / down':'Sprint',s.swim||s.wings?'A / B':'L3',s.swim||s.wings?'Space / X':'Shift',
     ...(globalThis.fieldItems?.holding?['Let go','B','Backspace']:[]),
     ...(s.wings||s.swim?[]:[...(globalThis.fieldItems?.holding?[]:[s.ducking?'Stand':'Crouch','B','C']),'Torch','X + B','T'])]
-  const tool=s.walk&&!s.skydive&&!placing&&!s.rover&&!s.riding&&typeof trail!=='undefined'&&trail.guide?.()
+  const tool=s.walk&&!s.skydive&&!placing&&!s.rover&&!s.riding&&!globalThis.mounts?.active&&typeof trail!=='undefined'&&trail.guide?.()
   if((s.wings||s.falling)&&!placing&&!s.riding&&!s.swim&&s.walk)hints.push('Fast dive','Hold L3','Shift + X')
   const title=tool?tool[0]:hauling?'Carrying a tree':placing?'Building':''
   if(tool){
