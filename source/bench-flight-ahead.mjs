@@ -21,11 +21,11 @@ for(const run of runs.length?runs:['60,153','320,260','900,700','320,66','120,40
   for(const l of [near.subarray(2,4),far.subarray(0,2),far.subarray(2,4)])if(l[0]>=0&&l[1])m.weld(l[0],l[1],0)
   const a=performance.now()
   if(far[2]>=0)rebuilt++;if(far[0]>=0)mid++
-  m.surveyAhead?m.surveyAhead(0,v,0,1/60,a-t):old(a,v)
+  prepare(a,v)
   const b=performance.now();return [a-t,b-a]
  }
  // The pacing of `surveyAhead` in alpine.js.
- const old=(now,v)=>{
+ const prepare=(now,v)=>{
   let calls=0,rate=0,done=false;const cap=5.8,spare=2
   for(let t=now;t<now+.55*spare||(48*calls<1.25*m.warmRate()/60&&t<now+.6*cap);t=performance.now()){calls++;if(!(m.warmTerrain(48,0,v,0)>0)){done=true;break}}
   calls=0
