@@ -78,10 +78,12 @@ globalThis.sward=(()=>{
   const common=`
    precision highp int;precision highp usampler2D;precision highp usampler2DArray;
    uniform usampler2DArray field;uniform usampler2D treads;
-   uniform ivec2 tile;       // number of the tile on the map, wrapped
-   uniform vec2 corner;      // its south-west corner, in metres from the eye
+   in ivec3 bunch;           // tile, counted from the middle one, and its first plant here
+   uniform ivec2 middle;     // number of the middle tile on the map, wrapped
+   uniform vec2 origin;      // its south-west corner, in metres from the eye
+   ivec2 tile;vec2 corner;
    uniform float size,eastRatio,cameraZ,density,close,most,now,pixel;uniform int level;
-   uniform vec2 grain;       // corner in the repeating pattern of the wind
+   vec2 grain;               // corner in the repeating pattern of the wind
    uniform mat3 axes;uniform vec2 focal;uniform vec4 wind,fade;uniform vec3 walker;
    uniform vec3 sun;
    ${blastShader}
@@ -90,6 +92,11 @@ globalThis.sward=(()=>{
    vec2 pair(uint h){return vec2(h&65535u,h>>16)/65536.;}
    vec3 rgb(uint c){return vec3(c&255u,(c>>8)&255u,(c>>16)&255u)/255.;}
    vec4 four(uint c){return vec4(c&255u,(c>>8)&255u,(c>>16)&255u,c>>24)/255.;}
+   void place(){
+    tile=(middle+bunch.xy)&65535;corner=origin+vec2(bunch.xy)*size*${TILE}.;
+    // The pattern of the wind repeats every 1024 m, too far to notice.
+    grain=vec2((tile*int(size)*${TILE})&1023);
+   }
    uvec4 cellAt(ivec2 k){return texelFetch(field,ivec3(k&${SIDE-1},level),0);}
    float thick(float d){return d<9.?92.:d<56.?92.*pow(9./d,1.55):5.4*pow(56./d,1.65);}
    // The land between the middles of four patches.
@@ -132,7 +139,7 @@ globalThis.sward=(()=>{
    }`
   const build=(vertex,fragment)=>{
    const p=gl.createProgram()
-   attachShader(gl.VERTEX_SHADER,common+vertex,p);attachShader(gl.FRAGMENT_SHADER,light+fragment,p);gl.linkProgram(p)
+   attachShader(gl.VERTEX_SHADER,common+vertex,p);attachShader(gl.FRAGMENT_SHADER,light+fragment,p);gl.bindAttribLocation(p,0,'bunch');gl.linkProgram(p)
    if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p))
    const names={};return {p,at:k=>k in names?names[k]:names[k]=gl.getUniformLocation(p,k)}
   }
@@ -141,8 +148,10 @@ globalThis.sward=(()=>{
    out vec3 tint_,soil_,ray_;out float up_,shade_,side_;flat out vec2 face_;flat out float tone_,tall_;
    void main(){
     gl_Position=vec4(2.,2.,2.,1.);
+    place();
     // Blades stand in tufts: a tuft has a place, and its blades lean out of it.
-    uint id=uint(gl_InstanceID),seed=mixBits(uint(tile.x)*73856093u^uint(tile.y)*19349663u^uint(0x51f3+level));
+    int corners=2*segments+1,corner_=gl_VertexID%corners;
+    uint id=uint(bunch.z+gl_VertexID/corners),seed=mixBits(uint(tile.x)*73856093u^uint(tile.y)*19349663u^uint(0x51f3+level));
     uint a=mixBits(seed+id*2654435761u),b=mixBits(a+0x9e3779b9u),c=mixBits(b+0x7f4a7c15u),e=mixBits(c+0x3c6ef372u);
     vec2 r=pair(a),q=pair(b),s=pair(c),o=pair(e),heart=pair(mixBits(seed^(mixBits(id)%68u)*40503u));
     vec2 at=fract(q.x<.62?heart+(r-.5)*.115:r)*${TILE}.;
@@ -167,7 +176,7 @@ globalThis.sward=(()=>{
     float turn=6.2831853*fract(s.x*7.),lean=mix(.18+.55*fract(s.y*9.),.16,head);
     vec2 way=q.x<.62?normalize(r-.5+vec2(1e-4)):vec2(cos(turn),sin(turn));
     way=normalize(way+.7*vec2(cos(turn),sin(turn)));
-    float t=float(gl_VertexID>>1)/float(segments);
+    float t=float(corner_>>1)/float(segments);
     // Tall grass gives more to the wind than a short lawn.
     vec2 bend=way*lean+breeze(at,vec2(q.y,s.y))*(.55+1.1*min(1.,facts.r));
     if(flat_.x>.01)bend=mix(bend,normalize(flat_.yz+way*.55)*1.62,min(.94,flat_.x));
@@ -183,12 +192,12 @@ globalThis.sward=(()=>{
     float shape=head>.5&&segments>2?(t<.6?.42:t<.9?1.75:.1):1.-.86*t*t;
     float wide=(.0042+.0024*min(1.,facts.r))*(1.+.9*q.y)*(1.+.115*max(0.,d-4.))*shape*min(1.,grown*1.6);
     // Never thinner than the picture can show, or the distance would look mown.
-    wide=max(wide,.62*d*pixel*min(1.,grown*1.6)*(shape>.2?1.:.4));
+    wide=max(wide,.62*d*pixel*min(1.,grown*1.6)*(shape>.2?1.:.4))*(segments==1?1.14:1.);
     vec2 across=vec2(-way.y,way.x);
     // Turn thin edges a little to the eye.
     vec2 eye=normalize(foot.xy+vec2(1e-4)),edge=vec2(-eye.y,eye.x);
     across=normalize(across+edge*sign(dot(across,edge)+1e-4)*.55);
-    side_=(gl_VertexID&1)==1?1.:-1.;
+    side_=corner_==2*segments?0.:(corner_&1)==1?1.:-1.;
     vec3 ray=foot+p+vec3(across*wide*side_,0.);
     ray_=ray;up_=t;face_=way;tone_=s.y;tall_=min(1.,tall);
     soil_=rgb(v.a);tint_=rgb(v.b);
@@ -227,7 +236,8 @@ globalThis.sward=(()=>{
    out vec3 tint_,ray_;out float shade_;
    void main(){
     gl_Position=vec4(2.,2.,2.,1.);
-    uint id=uint(gl_InstanceID),seed=mixBits(uint(tile.x)*83492791u^uint(tile.y)*19349663u^0x9d17u);
+    place();
+    uint id=uint(bunch.z+gl_VertexID/${CORNERS}),seed=mixBits(uint(tile.x)*83492791u^uint(tile.y)*19349663u^0x9d17u);
     uint a=mixBits(seed+id*2654435761u),b=mixBits(a+0x9e3779b9u),c=mixBits(b+0x7f4a7c15u);
     // Kinds keep company: a drift of a few steps is mostly one of them.
     vec2 r=pair(a),q=pair(b),s=pair(c),heart=pair(mixBits(seed^(id%7u)*40503u));
@@ -254,7 +264,7 @@ globalThis.sward=(()=>{
     vec2 eye=normalize(foot.xy+vec2(1e-4)),edge=vec2(-eye.y,eye.x);
     // The face of a flower looks up and a little to one side.
     vec3 face=normalize(vec3(vec2(cos(turn),sin(turn))*.45-eye*.35,.8)),along=normalize(vec3(face.z,0.,-face.x)),over=cross(face,along);
-    int i=gl_VertexID;
+    int i=gl_VertexID%${CORNERS};
     if(i<6){
      int j=i<3?i:i-2;float t=j>1?1.:0.; // two triangles from four corners
      p=top*t+vec3(edge*((j&1)==1?.0035:-.0035)*(1.+.08*d),0.);tint_=rgb(v.b)*(.55+.35*t);
@@ -291,12 +301,42 @@ globalThis.sward=(()=>{
   plain(gl.TEXTURE_2D_ARRAY,field,FIELD);gl.texStorage3D(gl.TEXTURE_2D_ARRAY,1,gl.RGBA32UI,SIDE,SIDE,LEVELS.length)
   plain(gl.TEXTURE_2D,pressed,TREAD);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RG16UI,PRESS,PRESS)
   for(let j=0;j<PRESS;j++)tread.dirty.add(j)
-  const empty=gl.createVertexArray()
+  // The whole field is a handful of draws. Each lists bunches of plants, and a
+  // bunch is only a tile and a number, so a prairie of 200,000 blades is a list
+  // of 50 kB and never a draw for each patch. A bunch may run past the last
+  // blade of its tile: the rank of those blades hides them.
+  const BUNCH=32,POSY=16
+  const roll=gl.createBuffer()
+  const sheet=list=>{
+   const array=gl.createVertexArray();gl.bindVertexArray(array)
+   gl.bindBuffer(gl.ARRAY_BUFFER,roll);gl.enableVertexAttribArray(0);gl.vertexAttribDivisor(0,1)
+   if(list){gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(list),gl.STATIC_DRAW)}
+   return array
+  }
+  // Blades of 1, 2 or 4 pieces, each ending in a point.
+  const sheets=Object.fromEntries([1,2,4].map(parts=>{
+   const list=[]
+   for(let b=0;b<BUNCH;b++)for(let i=0;i<parts;i++){const c=b*(2*parts+1)+2*i;list.push(c,c+1,c+2);if(i<parts-1)list.push(c+2,c+1,c+3)}
+   return [parts,sheet(list)]
+  })),posies=sheet()
+  gl.bindVertexArray(null)
+  // What to draw this frame: a level, the pieces of a blade (0 for flowers) and its bunches.
+  const lots=[[0,4],[0,2],[0,1],[1,1],[2,1],[0,0]].map(([level,parts])=>({level,parts,n:0,at:0,list:new Int16Array(4096)}))
+  let packed=new Int16Array(16384)
+  function gather(lot,i,j,amount,each){
+   for(let k=0;k<amount;k+=each){
+    if(lot.n+4>lot.list.length){const more=new Int16Array(lot.list.length*2);more.set(lot.list);lot.list=more}
+    lot.list[lot.n++]=i;lot.list[lot.n++]=j;lot.list[lot.n++]=k;lot.n++
+   }
+  }
   const maps=LEVELS.map(()=>({keys:new Int32Array(2*blocks*blocks).fill(0x7fffffff),state:new Uint8Array(blocks*blocks), // 0 empty, 1 current, 2 old
    ground:new Float32Array(tiles*tiles),cover:new Uint8Array(tiles*tiles),bloom:new Uint8Array(tiles*tiles),turn:0}))
   const page=new Uint32Array(4*BLOCK*BLOCK),heights=new Float32Array(page.buffer),blank=new Uint32Array(page.length)
   const timer=gl.getExtension('EXT_disjoint_timer_query_webgl2')
-  const stats={blades:0,flowers:0,tiles:0,cells:0,ms:0,share:timer?.6:1,gpu:0,waiting:0}
+  // Cards that draw in tiles (Macs, phones) time the whole picture, never one
+  // part of it.
+  const tiled=/apple|adreno|mali|powervr/i.test(gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL||gl.RENDERER)||'')
+  const stats={blades:0,flowers:0,tiles:0,cells:0,ms:0,share:timer&&!tiled?.6:1,gpu:0,waiting:0}
   let revision=-1,fresh=true
   // Read patches from the engine, nearest first, for a small part of a frame.
   function survey(x,y,urgent){
@@ -340,18 +380,30 @@ globalThis.sward=(()=>{
   }
   // Where the browser can time the card, the field pays for itself: past its
   // allowance it thins out a little at a time, and fills in again when it can.
+  // On a card in tiles the clock says nothing about the grass and is left alone:
+  // there only the steps of the automatic graphics thin the field. Any other
+  // clock has to prove itself: the first time it is over, half the blades must
+  // cost clearly less.
   const ALLOW=2.4e6
-  let open=null,waiting=[],frame=0
+  let open=null,waiting=[],frame=0,read=0,trial=null,trust=tiled?-1:0
   function clockIn(){
-   if(!timer||globalThis.rainTrial?.busy||waiting.length>3||++frame%8)return
+   if(!timer||trust<0||globalThis.rainTrial?.busy||waiting.length>3||++frame%8)return
    open=gl.createQuery();gl.beginQuery(timer.TIME_ELAPSED_EXT,open)
   }
   function clockOut(){
    if(open){gl.endQuery(timer.TIME_ELAPSED_EXT);waiting.push(open);open=null}
    if(waiting.length&&gl.getQueryParameter(waiting[0],gl.QUERY_RESULT_AVAILABLE)){
     const q=waiting.shift(),bad=gl.getParameter(timer.GPU_DISJOINT_EXT),ns=gl.getQueryParameter(q,gl.QUERY_RESULT);gl.deleteQuery(q)
-    if(!bad){stats.gpu+=(ns-stats.gpu)*(stats.gpu?.2:1);if(stats.gpu>ALLOW)stats.share=Math.max(.2,stats.share*.96);else if(stats.gpu<.7*ALLOW)stats.share=Math.min(1,stats.share+.01)}
+    if(!bad){stats.gpu+=(ns-stats.gpu)*(stats.gpu?.2:1);govern()}
    }
+  }
+  function govern(){
+   if(++read<12)return
+   if(!trust){
+    if(!trial){if(stats.gpu>ALLOW){trial={share:stats.share,gpu:stats.gpu};stats.share*=.5;stats.gpu=read=0;return}}
+    else{trust=stats.gpu<.8*trial.gpu?1:-1;if(trust<0)stats.share=1;trial=null;return}
+   }
+   if(stats.gpu>ALLOW)stats.share=Math.max(.2,stats.share*.96);else if(stats.gpu<.7*ALLOW)stats.share=Math.min(1,stats.share+.01)
   }
   function common_(q,u,o,rich){
    const {at}=q
@@ -381,16 +433,11 @@ globalThis.sward=(()=>{
    for(const r of tread.dirty)gl.texSubImage2D(gl.TEXTURE_2D,0,0,r,PRESS,1,gl.RG_INTEGER,gl.UNSIGNED_SHORT,tread.until,r*PRESS*2)
    tread.dirty.clear()
    const {axes,focal}=u,rich=richness(o.level)*stats.share,z=u.camera[2],reach=o.level===2?130:REACH
-   gl.bindVertexArray(empty);gl.disable(gl.CULL_FACE);clockIn()
-   common_(blades,u,o,rich)
-   let {at}=blades,segments=0;const blooming=[]
-   gl.uniform2f(at('far'),reach*.35,reach*.95)
+   for(const lot of lots)lot.n=0
+   const closeness=l=>1-Math.max(0,Math.min(1,l>1?(h-90)/110:l?(h-50)/60:(h-20)/30))
    for(let l=0;l<LEVELS.length;l++){
-    const q=maps[l],{size,from,open:begin,shut,end,most}=LEVELS[l],span=TILE*size,half=span*.72+.6,last=l?Math.min(end,reach):end
-    const close=1-Math.max(0,Math.min(1,l>1?(h-90)/110:l?(h-50)/60:(h-20)/30))
-    if(close<=0||from>=last)continue
-    gl.uniform1i(at('level'),l);gl.uniform1f(at('size'),size);gl.uniform1f(at('most'),most);gl.uniform1f(at('close'),close)
-    gl.uniform4f(at('fade'),from,begin,l?Math.min(shut,last*.75):shut,last)
+    const q=maps[l],{size,from,end,most}=LEVELS[l],span=TILE*size,half=span*.72+.6,last=l?Math.min(end,reach):end
+    if(closeness(l)<=0||from>=last)continue
     const ti=Math.floor(x/span),tj=Math.floor(y/span),wide=Math.ceil(last/span)
     for(let j=tj-wide;j<=tj+wide;j++)for(let i=ti-wide;i<=ti+wide;i++){
      const bi=i>>1,bj=j>>1,k=wrap(bi,blocks)+wrap(bj,blocks)*blocks
@@ -404,26 +451,46 @@ globalThis.sward=(()=>{
      if(deep<-room||Math.abs(a*axes[0]+b*axes[1]+c*axes[2])*focal[0]>Math.max(0,deep)+room*(1+focal[0])||Math.abs(a*axes[3]+b*axes[4]+c*axes[5])*focal[1]>Math.max(0,deep)+room*(1+focal[1]))continue
      // Behind a hill (source/hiding.h).
      if(l&&m.hidden?.(i*span+span/2,j*span+span/2,q.ground[t]+3,half)){stats.hidden++;continue}
-     const amount=Math.ceil(span*span*Math.min(most,thick(Math.max(near,from))*rich)*Math.min(1,q.cover[t]/204)),parts=l?1:near<8?4:near<20?2:1
+     // As many blades as the nearest edge of the patch can show.
+     const edge=Math.hypot(Math.max(0,Math.abs(a)-span*.5),Math.max(0,Math.abs(b)-span*.5))
+     const amount=Math.ceil(span*span*Math.min(most,thick(Math.max(edge,from))*rich)*Math.min(1,q.cover[t]/204))
      if(amount<1)continue
-     if(parts!==segments)gl.uniform1i(at('segments'),segments=parts)
-     gl.uniform2i(at('tile'),wrap(i,65536),wrap(j,65536));gl.uniform2f(at('corner'),e,n)
-     // The pattern of the wind repeats every 1024 m, too far to notice.
-     gl.uniform2f(at('grain'),wrap(i*span,1024),wrap(j*span,1024))
-     gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,2*parts+2,amount)
+     gather(lots[l?l+2:near<8?0:near<20?1:2],i-ti,j-tj,amount,BUNCH)
      stats.blades+=amount;stats.tiles++
-     if(!l&&q.bloom[t]>12&&near<44)blooming.push([i,j,e,n,near])
+     if(!l&&h<20&&q.bloom[t]>12&&near<44){
+      const amount=Math.ceil(TILE*TILE*5*Math.min(1,1.25-near/40)*Math.min(1,.3+rich))
+      if(amount>0){gather(lots[5],i-ti,j-tj,amount,POSY);stats.flowers+=amount}
+     }
     }
    }
-   if(blooming.length&&h<20){
-    common_(flowers,u,o,rich);at=flowers.at
-    gl.uniform1i(at('level'),0);gl.uniform1f(at('size'),1);gl.uniform1f(at('close'),1-Math.max(0,h-8)/12)
-    for(const [i,j,e,n,near] of blooming){
-     const amount=Math.ceil(TILE*TILE*5*Math.min(1,1.25-near/40)*Math.min(1,.3+rich))
-     if(amount<1)continue
-     gl.uniform2i(at('tile'),wrap(i,65536),wrap(j,65536));gl.uniform2f(at('corner'),e,n);gl.uniform2f(at('grain'),wrap(i*TILE,1024),wrap(j*TILE,1024))
-     gl.drawArraysInstanced(gl.TRIANGLES,0,CORNERS,amount);stats.flowers+=amount
+   let whole=0
+   for(const lot of lots){lot.at=whole;whole+=lot.n}
+   if(!whole)return
+   if(packed.length<whole)packed=new Int16Array(whole*2)
+   for(const lot of lots)packed.set(lot.list.subarray(0,lot.n),lot.at)
+   gl.bindBuffer(gl.ARRAY_BUFFER,roll);gl.bufferData(gl.ARRAY_BUFFER,packed.subarray(0,whole),gl.STREAM_DRAW)
+   gl.disable(gl.CULL_FACE);clockIn()
+   let q=null
+   stats.draws=0
+   for(const {level:l,parts,n,at:first} of lots){
+    if(!n)continue
+    const {size,from,open:begin,shut,end,most}=LEVELS[l],span=TILE*size,last=l?Math.min(end,reach):end,ti=Math.floor(x/span),tj=Math.floor(y/span)
+    if(q!==(parts?blades:flowers))common_(q=parts?blades:flowers,u,o,rich)
+    const {at}=q
+    gl.uniform1i(at('level'),l);gl.uniform1f(at('size'),size)
+    gl.uniform2i(at('middle'),wrap(ti,65536),wrap(tj,65536));gl.uniform2f(at('origin'),ti*span-x,tj*span-y)
+    gl.bindVertexArray(parts?sheets[parts]:posies)
+    // Where a lot starts in the list belongs to the pointer.
+    gl.vertexAttribIPointer(0,3,gl.SHORT,8,first*2)
+    if(parts){
+     gl.uniform2f(at('far'),reach*.35,reach*.95);gl.uniform1i(at('segments'),parts);gl.uniform1f(at('most'),most);gl.uniform1f(at('close'),closeness(l))
+     gl.uniform4f(at('fade'),from,begin,l?Math.min(shut,last*.75):shut,last)
+     gl.drawElementsInstanced(gl.TRIANGLES,BUNCH*(6*parts-3),gl.UNSIGNED_SHORT,0,n/4)
+    }else{
+     gl.uniform1f(at('close'),1-Math.max(0,h-8)/12)
+     gl.drawArraysInstanced(gl.TRIANGLES,0,CORNERS*POSY,n/4)
     }
+    stats.draws++
    }
    clockOut()
    stats.ms+=(performance.now()-began-stats.ms)*.1
