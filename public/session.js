@@ -76,7 +76,7 @@ const liveWorld=(()=>{
    pose[4]=1 // observers always see the exterior
    pack.rover=Array.from(pose)
   }
-  const cars=buggy.standing(),held=stance()
+  const cars=typeof buggy==='undefined'?[]:buggy.standing(),held=stance()
   if(cars.length)pack.cars=cars
   if(held)pack.stance=held
   // Preserve the complete set of pet packets first on unusually big saves.
@@ -114,7 +114,7 @@ const liveWorld=(()=>{
    if(pose?.length===27)cars.set(pose,offset)
   }
   if(stances){
-   const now=peer.a[24],old=peer.from[24],t=sat((performance.now()-peer.at)/300)
+   const now=peer.a[24],old=peer.from?.[24],t=sat((performance.now()-peer.at)/300)
    for(let i=0;i<5;i++)stances[5*k+i]=!now?0:i&&old?.[0]===now[0]?mix(old[i],now[i],t):now[i]
   }
   if(kit)kit.set(peer.a[19]?.slice(0,5)||[0,0,0,0,0],5*k)

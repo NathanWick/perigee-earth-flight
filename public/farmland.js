@@ -147,7 +147,7 @@ globalThis.farmland=(()=>{
    const t=target,[label]=kindsOf[t.kind]
    if(t.key<feedKey&&!mesh.farmGrown(t.key,0))return false
    open(t.key)
-   if(shared())liveWorld.post([13,t.key])
+   if(shared()&&typeof liveWorld!=='undefined')liveWorld.post([13,t.key])
    basket[t.kind]=(basket[t.kind]||0)+1
    if(typeof fieldcraft!=='undefined')fieldcraft.reachTo?.([t.x,t.y,t.z])
    if(typeof trailSound==='function'&&audio)trailSound('pickup',.9+.2*Math.random())
