@@ -1,0 +1,132 @@
+// What things turn into and what can be made of that. This is the game's own
+// data: the engine knows how a tree falls and how a rock breaks (kinds.js,
+// things.js), and asks here what the player has afterwards. A new material, a
+// new yield or a new recipe is one more row. See docs/things.md.
+globalThis.makings=(()=>{
+ // Everything a pack can hold. The names on the left are in saved packs, so
+ // they stay as they are.
+ // one      what a single one is called, when that is not the name on the left
+ // worth    coins for one. Without it nobody trades it
+ // shelf    where the market keeps it
+ // always   the pack lists it, also when there is none
+ // lies     its number among the things that wait on the ground to be walked
+ //          over. Anything else goes straight into the pack
+ // found    a lucky find: which kinds of digging turn it up
+ const goods={
+  log:{name:'Logs',worth:3,shelf:'Materials',always:true,lies:0},
+  kindling:{name:'Kindling',worth:2,shelf:'Materials',always:true},
+  stone:{name:'Stone',worth:2,shelf:'Materials',colour:'#818699',always:true},
+  torches:{name:'Torches',one:'torch',worth:4,shelf:'Materials',always:true},
+  copper:{name:'Copper',worth:8,shelf:'Metals & ore',colour:'#ec9951',always:true,lies:1},
+  iron:{name:'Iron',worth:12,shelf:'Metals & ore',colour:'#b5c9db',always:true,lies:2},
+  quartz:{name:'Quartz',worth:16,shelf:'Metals & ore',colour:'#66f8f0',always:true,lies:3},
+  soil:{name:'Soil',worth:1,shelf:'Materials',colour:'#76502e'},
+  sand:{name:'Sand',worth:1,shelf:'Materials',colour:'#ffe3a2'},
+  snow:{name:'Snow',worth:1,shelf:'Materials',colour:'#fffafa'},
+  clay:{name:'Clay',worth:3,shelf:'Materials',colour:'#df7647'},
+  Ruby:{name:'Ruby',worth:48,shelf:'Gems',colour:'#b61235',found:['rock','river']},
+  Topaz:{name:'Topaz',worth:26,shelf:'Gems',colour:'#ffbd18',found:['crystal','river']},
+  Emerald:{name:'Emerald',worth:45,shelf:'Gems',colour:'#079758',found:['rock','crystal']},
+  Turquoise:{name:'Turquoise',worth:19,shelf:'Gems',colour:'#1ccac2',found:['rock']},
+  Sapphire:{name:'Sapphire',worth:44,shelf:'Gems',colour:'#2152cf',found:['rock','river']},
+  Diamond:{name:'Diamond',worth:75,shelf:'Gems',colour:'#ecfbff',found:['rock','river']},
+  Jacinth:{name:'Jacinth',worth:30,shelf:'Rare gems',colour:'#f1541d',found:['river','rock']},
+  Agate:{name:'Agate',worth:17,shelf:'Rare gems',colour:'#ba784d',found:['crystal','river']},
+  Amethyst:{name:'Amethyst',worth:31,shelf:'Rare gems',colour:'#a454ed',found:['crystal','rock']},
+  Beryl:{name:'Beryl',worth:36,shelf:'Rare gems',colour:'#97e3cc',found:['crystal','rock']},
+  Onyx:{name:'Onyx',worth:24,shelf:'Rare gems',colour:'#202036',found:['rock','crystal']},
+  Jasper:{name:'Jasper',worth:18,shelf:'Rare gems',colour:'#a7472f',found:['rock','river']}
+ }
+ // Lucky finds: one dig in so many turns one up. The order of the rows above
+ // decides which, so a find never changes for a place already known.
+ const finds={
+  rock:{says:'Mine rock',one:7},
+  crystal:{says:'Extract crystals',one:2},
+  river:{says:'Dig riverbeds',one:4}
+ }
+ // What one dig of the ground gives, by the names in `ground` in kinds.js.
+ // Ore gives the same, in a rock of its own or in a deposit.
+ const ground={Copper:'copper',Iron:'iron',Quartz:'quartz',Stone:'stone',Grass:'soil',Soil:'soil',Sand:'sand',Snow:'snow',Clay:'clay'}
+ // What a thing of kinds.js turns into, by what was done to it. An amount is a
+ // number, or {per,least}: one for every so many metres of its length.
+ const becomes={
+  tree:{
+   // Cut through, it drops its logs where it falls.
+   felled:{log:{per:3,least:3}},
+   // Felled whole, each group of branches first, then the trunk.
+   limbed:{kindling:1},
+   split:{log:{per:3,least:2}}
+  },
+  stump:{cut:{log:1}},
+  timber:{split:{log:{per:3}}},
+  bush:{broken:{kindling:1}},
+  rock:{broken:{stone:1}},
+  // Street things are knocked over first, and give this once cleared away.
+  bench:{cleared:{log:1}},
+  stall:{cleared:{log:2}},
+  lampPost:{cleared:{iron:1}},
+  trafficLight:{cleared:{iron:1}},
+  hydrant:{cleared:{iron:1}},
+  planter:{cleared:{stone:1}},
+  // Loose things, worked at a table or on the ground.
+  egg:{cooked:'eggDish'},
+  animal:{plucked:'feathers',laid:'egg',skinned:'hide',dehorned:'horns',prepared:'meal',mounted:'head'}
+ }
+ // Two loose things bound together on a table. The second is the handle.
+ const bindings=[
+  ['head','stick','trophyStaff'],['pebble','stick','hatchet'],['feathers','stick','fan'],
+  ['horns','stick','fork'],['hide','stick','mallet']
+ ]
+ // Whole pieces of timber: key, name, logs, shelf. The number of a row is in
+ // the journal of every world, so only add at the end.
+ const builds=[
+  ['sawn','Sawn plank',1],['pillar','Pillar',1],['fence','Fence',3],['door','Door',3],['gate','Gate',4],['tracks','Tracks',4],['rack','Log rack',4],
+  ['innBench','Inn bench',2,'Town'],['cabinBench','Cabin bench',3,'Town'],['gallerySeat','Zoo bench',2,'Town'],
+  ['hallTable','Banquet table',4,'Town'],['stall','Market stall',14,'Town'],['well','Village well',8,'Town'],
+  ['belfry','Bell tower',18,'Town'],['chalet','Log chalet',28,'Town'],['shelter','Zoo shelter',12,'Town'],['pavilion','Pavilion',16,'Town'],
+  ['porchRail','Porch railing',2,'Building'],['steps','Porch steps',3,'Building'],['stair','Gallery stairs',6,'Building'],
+  ['deck','Deck panel',4,'Building'],['gable','Roof truss',3,'Building'],['roofKit','Gable roof',9,'Building'],
+  ['footbridge','Zoo bridge',9,'Building'],['wallKit','Log wall',7,'Building'],['windowKit','Window wall',6,'Building'],['entry','Door frame',4,'Building'],
+  ['stool','Milking stool',1,'Seats'],['windsor','Spindle chair',2,'Seats'],['armchair','Armchair',2,'Seats'],['rocker','Rocking chair',3,'Seats'],
+  ['lounger','Sun lounger',3,'Seats'],['sofa','Lodge sofa',4,'Seats'],['cornerSeat','Corner sofa',6,'Seats'],
+  ['swingSeat','Porch swing',6,'Seats'],['throne','High throne',4,'Seats'],['pew','Long pew',3,'Seats'],
+  ['trestle','Trestle table',3,'Home'],['sideTable','Side table',1,'Home'],['lowTable','Coffee table',2,'Home'],
+  ['writing','Writing desk',3,'Home'],['bookcase','Bookcase',3,'Home'],['cupboard','Cupboard',4,'Home'],['dresser','Dresser',3,'Home'],
+  ['bed','Sleigh bed',4,'Home'],['bunk','Bunk beds',6,'Home'],['chest','Hope chest',2,'Home'],
+  ['picnic','Picnic table',5,'Garden'],['cart','Handcart',4,'Garden'],['planter','Planter box',2,'Garden'],['arch','Rose arch',4,'Garden'],
+  ['pergola','Pergola',8,'Garden'],['birdhouse','Birdhouse',1,'Garden'],['kennel','Doghouse',3,'Garden'],
+  ['signpost','Trail sign',1,'Garden'],['potting','Garden table',3,'Garden'],['wheel','Water wheel',5,'Garden'],
+  ['paddock','Animal pen',12,'Zoo'],['manger','Feeding rack',2,'Zoo'],['trough','Water trough',2,'Zoo'],
+  ['shade','Shade den',5,'Zoo'],['perches','Climbing tree',3,'Zoo'],['forage','Forage patch',2,'Zoo'],
+  ['meadowPen','Pasture · 12 m',18,'Zoo'],['aviary','Aviary · 8 m',16,'Zoo'],['burrowPen','Small run · 6 m',8,'Zoo'],
+  ['hayCradle','Hay cradle',3,'Zoo'],['browse','Leaf tower',3,'Zoo'],['nectar','Nectar stand',2,'Zoo'],
+  ['fishTray','Fish bar',2,'Zoo'],['nestBox','Nesting loft',4,'Zoo'],['tunnel','Burrow tunnel',3,'Zoo'],
+  ['bask','Basking deck',3,'Zoo'],['scratcher','Scratching frame',3,'Zoo'],['roost','Roost ladder',3,'Zoo'],
+  ['craftTable','Crafting table · 1.6 m',3,'Tables'],['workTable','Workshop table · 3 m',6,'Tables'],
+  ['fieldTable','Field station · 5 m',10,'Tables']
+ ]
+ // needs    what it takes out of the pack
+ // gives    what it puts in. A tool is had once and never used up
+ // Without `gives` it is a piece of timber to place by hand.
+ const recipes=[
+  {key:'log',name:'Building log',needs:{log:1},shelf:'Basics'},
+  ...builds.map(([key,name,log,shelf='Basics'])=>({key,name,needs:{log},shelf})),
+  {key:'plank',name:'Raft plank',needs:{log:1},shelf:'Basics'},
+  {key:'torches',name:'2 placeable torches',needs:{log:1},shelf:'Tools',gives:{torches:2},says:'Torch · Press 4 for Place · Aim at a wall or floor'},
+  {key:'axe',name:'Carved axe',needs:{log:3},shelf:'Tools',gives:'axe',says:'Cuts trees faster'},
+  {key:'pick',name:'Wooden pickaxe',needs:{log:3},shelf:'Tools',gives:'pick',says:'Use slot 6 at ore'},
+  {key:'sword',name:'Hardwood sword',needs:{log:3},shelf:'Tools',gives:'sword',says:'Stronger strikes'}
+ ]
+ // Built in the world rather than carried. The first way that can be paid is used.
+ const campfire=[{log:2,kindling:1},{log:3}]
+ const one=k=>goods[k].one||k
+ // "3 logs + 1 iron"
+ const price=needs=>Object.entries(needs).map(([k,n])=>n+' '+(k==='log'&&n!==1?'logs':one(k))).join(' + ')
+ // What a kind turns into: a list of [good, how many]. `long` is in metres.
+ const from=(kind,done,long=0)=>Object.entries(becomes[kind]?.[done]||{}).map(([k,n])=>
+  [k,typeof n==='number'?n:Math.max(n.least||0,Math.floor(long/n.per))]).filter(([,n])=>n>0)
+ for(const [kind,ways] of Object.entries(becomes))for(const list of Object.values(ways))
+  if(typeof list==='object')for(const k in list)if(!goods[k])throw Error(kind+' turns into '+k+', which no pack can hold')
+ for(const r of recipes)for(const k in {...r.needs,...typeof r.gives==='object'?r.gives:{}})if(!goods[k])throw Error(r.key+' takes '+k+', which no pack can hold')
+ return {goods,finds,ground,becomes,bindings,builds,recipes,campfire,one,price,from}
+})()

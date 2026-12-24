@@ -69,7 +69,7 @@ console.log('Dragon drawn, animated, watching, solid, passable and removable')
 // It stands in the city's own square, and goes with the city when a solo
 // world gives it the second site. Everyone in a room sees the first.
 assert(Math.hypot(place.x-metro.square[0],place.y-metro.square[1])<12&&place.z===metro.grade)
-const code=['wild','lives','habitat','joinery','metro','commons'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+const code=['makings','wild','lives','habitat','joinery','metro','commons'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
 function install(log){
  const data=new Map(),worldVault={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)}
  const q=Function('$','worldVault',code+';return civic')(()=>({}),worldVault);globalThis.worldVault=worldVault;q.install(m,log);return q

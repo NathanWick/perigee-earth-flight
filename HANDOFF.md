@@ -1,5 +1,12 @@
 # No Man’s Craft
 
+## The camera stays in front of walls
+
+- A body may stand closer to a wall than a lens may: the near plane is 5 cm ahead, its corners about 8 cm. `lensRoom` in `source/lens.h` returns the smallest move (`lensShift`) that leaves 13 cm to the drawn rock (`stonework::clearance` in `rock-pick.h`, also from up to half a metre behind it) and to everything built that `built()` knows: blocks, houses, the city, bridges. A new kind of solid wall belongs in `built()`.
+- `clearLens` in `public/alpine.js` applies it to the first-person eye and to the end of the third-person boom. Only the picture moves, up to about 20 cm. Never use it to decide where the player stands. After a dig the last answer holds until the rock is drawn again.
+- In first person the move is in `p.shoulder` and `p.ownEye` is true, so guides and tools line up with the picture. Ask `!p.shoulder||p.ownEye` for "is this the player's own eye".
+- Run `node source/test-cave-lens.mjs`.
+
 ## Settings are remembered by default
 
 `public/settings.js` loads first and keeps the player's menu choices on this
@@ -15,12 +22,31 @@ copy over it. `device` settings are the same everywhere. `rules` (Dev lab, sky,
 ship setup, lights, pet nudging) may differ between worlds, and a world without
 its own starts with the last choice. The shared world never takes a player's sky.
 
+## Rivers · many dams at once
+
+- One connected group of river tiles can hold several dams. `survey` in `source/dam-chain.h` finds the walls that part the water and which stretch lies above and below each one. `chain` solves them in the order of the current. One dam alone still takes the old path in `solve` (`source/drainage.h`).
+- A pool rises only while water reaches it. `supply` in `source/reservoir.h` gives each pool its `hold`: how long until the dams above it spill, on its own grid (`Gauge::up`) or further up the river (`reach::returns`). Until then it stands still, and the bed below stays dry.
+- A taller dam below can drown the one above. `raise` gives the upper pool the final level, `brim` is where it first spills, and `down` lets it follow the lower pool from there.
+- `escape` in `source/reservoir.h` looks for the way out of a pool beyond the metre grid. Without it a pool filled the next valley to its brim, 30 m deep.
+- `N` in `source/drainage.h` is 8,192 tiles, four dams of 140 m on a river 300 m wide. Strokes count exactly the tiles they need, and tiles more than 48 m from the river are left out of wide strokes. The water save keeps its old size limit (`capacity` in `source/watersave.h`) and format. Changing that limit needs Nathan's yes.
+- `source/test-many-dams.mjs` builds dams while others fill, breaches them, and dams a bed that already dried out.
+- Overhead pages: a stroke marks the pages it touches as wrong, not just old. A wrong page is painted first, and cleared after 120 ms so the mesh shows. Before this, a page with the old river stayed blue on top of a new dam. `detailShape` in `source/overhead.h` tells wrong pages from pages that only drift with light or season.
+
+## The parked ship is solid where it looks solid
+
+- `shipOutlines` in `public/universe.js` lists nine boxes (hull, wings, fins) and three legs with their links. The old 4.6 m pillar around the ship is gone, and so are its two copies in buggy.js. If the hull or the landing gear changes, change `shipBoxes` and `shipLegs` with it.
+- On the ground world the `ship` kind in things.js hands them to everybody. Other worlds have no chart of solid things: there `shipBlock` and `headLimit` ask the same outlines.
+- `wingTransfer` starts from below with a walk to the front of the wing (`exitHop.walk`), so nobody rises through it.
+- Friends' ships in co-op are still only drawn, not solid. Test with `node source/test-ship-under.mjs`.
+
 ## Titans · weight, no tails, a climb by the heel
 
 - `Build` in `source/titan-forms.h` is one row of measurements per Titan: legs, arms, chest, head and the line of its back. Legs, solid shapes and the climbing route all read that row. A new Titan is a new row plus its drawing function. Bellwether is its own design (belfry head, copper shoulder bells, bell in the chest). Keep it that way.
 - A step is 539 m and takes about 5.3 s, at the same speed over the ground as before. `gaitOf` in `public/giants.js` fills ten numbers a frame: weight shift, chest and hip roll and turn, step, gaze and lift. `Torso` in `source/titan-body.h` applies them while drawing, and `twist` in giants.js repeats the same sum for the page. Change both together.
 - `watch()` turns the head slowly toward a player close by.
 - The way up is `titanRoute` (25 points: heel, calf, thigh, back, crown). The page reads it through `m.routeInput()`, so what you climb is what is drawn. `ledge(kind)` is how far a climber keeps from the bare limb. A climb starts looking sideways, with the leg on one hand and the country on the other.
+- `source/titan-hand.h` is one hand for all four: a palm, four fingers and a thumb of three bones each. `handOf` sets the pose (hanging, holding a rock, throwing), `openArm` turns the right one into the level palm you ride in, `drawHand` dresses the bones by `Make` (CLIFF, PAW, TOWER, FOUNDRY). `landing` is the floor of the open palm: it is exactly the plane that `handPose` in giants.js walks, so nothing else of the hand or arm may rise above it.
+- A thrown rock leaves the hand at (203, 248, 1017). giants.js starts its flight there, on every computer. Move both or neither.
 - Each Titan's arm is its own step (`auto arm`), drawn on the shoulder or, once broken off, where it lies. A fallen arm keeps the gait it broke off in (`gait` in `shed`), or it would jump.
 - `Growth` puts pines or hanging hair on a skin. It is left out on the plain renderer and far away.
 - Speed close up, in the cloud: `KIND=0 node source/bench-giants.mjs`. Rerun `source/test-solids.mjs` when a limb changes.
@@ -31,7 +57,7 @@ its own starts with the last choice. The shared world never takes a player's sky
 - The mesh and the contact are one thing. `boulders::over` and `flank` read a height grid made from the same mesh, and `woodland::restOf` says where a rock lies. Walkers, wheels, animals, aiming and the drawer all use that `Rest`. Never place a rock's picture by another formula.
 - `source/rock-field.h` lists the rocks of a map square: large, small, and chips (for the eye only, below the height of a sole). `public/rocks.js` keeps those squares on the card until `boulderStamp` changes, and draws near rocks from five nested levels. Finer points slide onto the edges of the coarser level before it takes over, so nothing pops.
 - Rocks that are carried, thrown or set down come from `boulders::hand` each frame, in their pose. `drawCarried` in alpine.js draws them before layer 5.
-- The four stone sheets lie behind the seven barks in the array of trees.js (layers 7 to 10). `rocks.ink` has the shader functions. `stoneCoat` in alpine.js puts the same stone on anything the engine draws itself: tag its corners with `boulders::grain(start)`, vertex alpha code 64. `rockFace` does it for bare steep ground and fades out between 60 and 260 m.
+- The four stone sheets lie behind the seven barks in the array of trees.js (layers 7 to 10). `rocks.ink` has the shader functions. `stoneCoat` in alpine.js puts the same stone on anything the engine draws itself: tag its corners with `boulders::grain(start)`, vertex alpha code 65 (64 is what glows, 66 to 77 are Titans). `rockFace` does it for bare steep ground and fades out between 60 and 260 m.
 - Without a graphics card, on other planets and in lamp shadows `boulders::draw` draws the coarse levels itself.
 - A rock is left out once it would be smaller than a dot on the screen in use (`span` in rocks.js).
 - Test with `node source/test-boulders.mjs`.
@@ -45,6 +71,18 @@ its own starts with the last choice. The shared world never takes a player's sky
 - `craggy` in alpine.js skips the wide rock texture and the coarse light on steep faces, which pays for most of the new work.
 - The ground program now reads 15 textures of the 16 that WebGL 2 promises. Before adding another, share one. Texture unit 31 is taken.
 - Run `node source/test-mountainside.mjs`.
+- The vertex colour of land carries its broad slope in alpha codes 209 to 239, which otherwise mean the same as 255 (`tint` in earth.cpp, `flank` in alpine.js, for pass 0 and 1). Rock and snow follow that slope, so they don't end at the edge of a triangle. Near rings measure it over 16 m (`ringLean`), far rings over 64 m.
+
+## Rocky outlines on far mountains
+
+- `source/crag-land.h` raises ribs and teeth on steep crests against the sky, where a ring has one corner every 16 to 128 m. It cuts those cells into finer triangles. Drawn only: `elevation`, contacts, hiding (`r.lattice`), builds and saves never see it, so don't use the drawn corners as the ground.
+- `survey` says how much a place is a crest (bare, steep, away from water, roads and towns), `outline` keeps only what stands near the skyline, `lift` adds folded noise in four sizes. Each size grows in at 10 to 16 times its own length and leaves before the rings are too coarse for it. Nothing rises within 320 m, so a ridge settles onto the real land as the player comes near.
+- Cells beside a coarser ring follow its corners (`rim`), and river banks use the same rule (`between`). `ringCrags` allows a fixed number of finer cells in each ring, the strongest crests first, fewer when the rings are small.
+- The far rings are kept while the player moves on, so rings 16 m and 32 m meet with crags seen from the same place (`horizon`). In fast flight crags stand half as high, because a renewed ring sees them from much farther on.
+- Give `Grid` and other structs with global arrays no default member values. The linker then runs every constructor in each call from the page: a lookup took 200 µs instead of 0.2, and prepared rings were wiped.
+- Off on other planets, through a scope, where something was built (`settle`), and without a graphics card.
+- Settings, Graphics, Sharper mountains (`cragLines`, on by default) calls the engine's `cragLand(0 or 1)`; -1 only reads it.
+- Run `node source/test-crag-land.mjs`.
 
 ## The enhanced look (on where the computer stays smooth)
 
@@ -63,7 +101,8 @@ its own starts with the last choice. The shared world never takes a player's sky
 - A field is one thing with a few facts for each patch of ground: height, thickness, dryness, seed heads, flowers and color. `thatch::at` in `source/sward.h` works them out from the place and the date, and `thatch::floor` colors the ground under and beyond the grass by the same rule. Never look at, list or store single blades.
 - `vigour` says how well grass does at a spot: water runs off slopes and gathers near banks, trees take the light, and soil comes in patches. `hold` turns that into thick, thin and bare ground, `suited` into color. The blades and the ground paint both use them, so the patches agree out to the horizon.
 - `public/sward.js` draws the blades on the graphics card for every look, not only the enhanced one. It keeps three rings of patches: 1 m patches to 54 m, 4 m to 235 m and 8 m to 490 m. Far blades stand for tufts and are never thinner than a pixel. Thin ground asks for fewer blades, which pays for the distance. A blade comes from its number alone. Blades shrink away before the edge and the ground takes over their color, so nothing pops.
-- Work per frame is capped: new patches get .9 ms of processor time, and a timer on the card thins the blades when they take more than 2.4 ms. Tiles that `hidden` reports are skipped. `sward.stats` shows the counts.
+- The whole field is about six draws. Each lists bunches of 32 blades (a tile and a number, 8 bytes), and distant blades are single triangles. On a Mac's card a draw for each patch and two triangles for each blade cost twice as much, while the arithmetic in the shader hardly counts: save corners and draws, not sums.
+- Work per frame is capped: new patches get .9 ms of processor time, and a timer on the card thins the blades when they take more than 2.4 ms. Apple and phone cards draw in tiles and time the whole picture, so there the timer is ignored. On any other card the timer must first notice when half the blades are gone. Tiles that `hidden` reports are skipped. `sward.stats` shows the counts.
 - `sward.tread.press(x,y,r,yaw,seconds)` lays the field flat. People, animals and vehicles call it through `things.around`. It is a look only and is never saved. Grass has no contact.
 - Fire, hoeing, floods, snow, roads and farms clear or change grass through the same checks as before. `swardStamp()` says when the patches must be read again.
 - Settings, Graphics, Grass: Full, Light, Simple (`perigee.grass`). Simple, the software renderer and the Moon use the engine's own tufts (`flora()`). A computer that falls behind goes to Simple before it gives up the graphics card.
@@ -139,11 +178,13 @@ its own starts with the last choice. The shared world never takes a player's sky
 - Start, Dev lab, Bodies switches between bodies built by the engine and the same bodies built by the graphics card. Saved on the computer as `perigee.bodyChip`.
 - `source/body-chip.h`: while a `bodyChip::Open` is in scope, `rod`, `oval`, the trolls' `ball` and `tube`, `figure::loft` and `people::strand` write one part or ring instead of triangles. Everything else that draws a body still makes triangles, so both can be mixed in one animal. A new body part made from those calls needs nothing extra.
 - The animal's coat, build, reaction and sleep are one `Skin` that `coat()` fills in. `wear` repeats what `coat()` does to a corner, and `public/body-chip.js` repeats `corner` and `wear` in the shader. Change all together.
+- Clothes, faces, hair, hats, masks and scarves are grids of points: `people::sheet(frame,key,columns,rows,inside,point,closed,swing)`. `point` returns a place in the frame, never in the world. The card keeps the points under `key`, so the key must hold everything they depend on (look, shape, detail, hem). A stale key shows as somebody in the wrong clothes. Only the frame, and one swing along one axis of it, change from frame to frame. `people::passing` as the key sends the points every frame, for cloth that waves by itself. The shader repeats `corner(const Sheet&,...)`.
+- There is room for 81,920 kept points. When it is nearly full everything is worked out again at the start of a frame. `bodyChipForget` is for a new card.
 - The tongues of a fire (`tongue` in `wildfire.h`) are parts too, of the kind `Flame`. Embers stay triangles.
 - Handed over: wild animals beyond 12.5 m, and all residents. Kept as triangles: whoever is picked out, speaks, has fallen, or wears a cut or a bandage, plus companions, co-op explorers, the dragon and Titans. Code that reads `verts` of a body must either stay outside the scope or borrow them with `expandNear`, as `bonds::aim` and `care::probe` do.
 - Bodies made of parts are posed in every frame. Keeping a pose (`notice::Skin`) is for the triangle version only.
-- Texture units 20 and 21, vertex attributes 8 to 13. Bodies are drawn before the moving triangles, because those hold water and smoke.
-- `node source/bench-body-chip.mjs` times both in turn. In the cloud: big meadow 5.2 to 2.7 ms, 40 people close by 20 to 9 ms, 40 trolls close by 24 to 3 ms, 120 burning trees 2.1 to 0.5 ms. Not measured on a real graphics card yet.
+- Texture units 20 to 22, shared with the enhanced look, and vertex attributes 8 to 13. Never leave a whole-number picture on these units: the surface program reads them, and every draw fails. Bodies are drawn before the moving triangles, because those hold water and smoke.
+- `node source/bench-body-chip.mjs` times both in turn. In the cloud: big meadow 5.2 to 2.7 ms, 40 people close by 23 to 7 ms (most of what is left is their hands), 40 trolls close by 25 to 5 ms, 120 burning trees 2.1 to 0.5 ms. On an M4 Mac with clothes and heads still on the processor, whole frames of 40 people close by fell from 12.5 to 9.8 ms.
 - Test: `source/test-body-chip.mjs` builds the parts out again and compares every triangle.
 
 ## Water on the graphics card

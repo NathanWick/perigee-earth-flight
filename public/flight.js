@@ -993,9 +993,11 @@ function loop(timestamp){
  padTimer=pad.using?setTimeout(watchPad,22):0
  const submittedEarly=submitted
  submitted=false
- if(timestamp>lastTime)tick(timestamp)
- else if(submittedEarly&&!paused)reportFrame(null,0)
- requestAnimationFrame(loop)
+ // A mistake in one frame is reported, and must not stop all the next ones.
+ try{
+  if(timestamp>lastTime)tick(timestamp)
+  else if(submittedEarly&&!paused)reportFrame(null,0)
+ }finally{requestAnimationFrame(loop)}
 }
 // Read the monotonic clock after drawing. RAF timestamps can predate a
 // long task in this very frame. Coalesce an early input draw and the

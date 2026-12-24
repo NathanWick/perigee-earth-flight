@@ -46,12 +46,14 @@ globalThis.things=(()=>{
  // Once a frame, tell the engine what stands or moves about the player. It adds
  // the trees, rocks, ore and builds, and stops whoever walks into any of them:
  // the player, animals and people all ask it the same question.
+ let hanging=[]
  function place(m,x,y){
   if(!m.clearSolids)return
-  m.clearSolids()
+  m.clearSolids();hanging=[]
   for(const k of kinds.values())if(k.solid)for(const o of k.near(x,y,170)){
+   if(o.overhead)hanging.push(o)
    const h=o.hull
-   if(h){const low=h.bottom(0,0)-.3;m.solidBox(h.x,h.y,low,h.top(0,0)-low,h.sin,h.cos,h.length,h.width)}
+   if(h){const low=h.bottom(0,0)-(o.overhead?0:.3);m.solidBox(h.x,h.y,low,h.top(0,0)-low,h.sin,h.cos,h.length,h.width)}
    else if(o.bone)m.solidBone(...o.bone)
    else m.solidPost(o.x,o.y,o.z,o.h,o.r)
   }
@@ -62,6 +64,16 @@ globalThis.things=(()=>{
  function standing(x,y,r,by){
   const m=alpine.hydro(),kit=typeof fieldcraft==='undefined'?null:fieldcraft
   return (kit?.columns?.(x,y,r)||[]).concat(kinds.get('item').near(x,y,r),typeof buggy==='undefined'?[]:buggy.posts?.(m,x,y,r,by)||[]).filter(o=>Math.hypot(o.x-x,o.y-y)<=r+o.r)
+ }
+ // The lowest underside over the head of somebody whose feet are at z. Only
+ // outlines marked `overhead` have one a person fits under. As of this frame.
+ function roof(x,y,z){
+  let top=Infinity
+  for(const o of hanging){
+   const [f,l]=o.hull.local(x,y),low=o.hull.bottom(f,l)
+   if(Math.abs(f)<o.hull.length&&Math.abs(l)<o.hull.width&&low>z+1)top=Math.min(top,low)
+  }
+  return top
  }
  // The first outline that a ball of radius r meets between two places.
  function sweep(a,b,r,skip){
@@ -99,7 +111,15 @@ globalThis.things=(()=>{
  function outlook(from,off,k){
   const [x,y]=from,now=performance.now()
   if(!around_||now-around_.now>250||Math.hypot(x-around_.x,y-around_.y)>1)around_={x,y,now,list:standing(x,y,Math.hypot(...off)+2)}
-  return clearance(from,off,k,around_.list)
+  k=clearance(from,off,k,around_.list)
+  // The lens stays on this side of a hull: below it with whoever is below.
+  if(hanging.length){
+   const length=Math.hypot(...off),inside=d=>hanging.some(o=>physicalBodies.point(o,...from.map((n,i)=>n+off[i]*d/length),.22)?.gap<0)
+   let d=0
+   while(d<k*length&&!inside(Math.min(k*length,d+.12)))d+=.12
+   k=Math.min(k,Math.max(.25,d)/length)
+  }
+  return k
  }
  // Physics has settled a contact. Tell whoever listens, once for each blow, in
  // the words of docs/games.md. What it is worth is never decided here.
@@ -358,6 +378,15 @@ globalThis.things=(()=>{
   return {id:q.id,name:buggy.label(q)||'Vehicle',at:[x,y,b.z+1],kg:spec.mass-parts('vehicle',q).reduce((n,p)=>n+(p.on?0:p.kg),0),material:'steel',condition:wreck?.dead?0:1-Math.max(lost,(flat+burst/2)/4),
    note:wreck?.dead?'Wrecked':burst?burst+' flat tire'+(burst>1?'s':''):flat?flat+(flat>1?' wheels':' wheel')+' missing':b.drowned?'Flooded':''}
  }})
+ // The player's own ship where it is parked. People walk below it and meet its
+ // legs. It is boarded with its own button, so it is nothing to climb on.
+ define('ship',{solid:true,hosts:()=>[],near(x,y,r){
+  const q=typeof s==='undefined'?null:s,p=q?.ship,m=typeof alpine==='undefined'?null:alpine.hydro?.()
+  if(!p||!q.walk||p.altitude>0||(p.body??q.body??0)!==(globalThis.groundId||0)||!m?.parkedHeight)return []
+  const [u,v]=alpine.local({...p,body:globalThis.groundId||0})
+  if(Math.hypot(u-x,v-y)>r+8)return []
+  return shipOutlines(u,v,m.parkedHeight(u,v,p.yaw),p.yaw,(a,b)=>m.terrainLevel(a,b)).filter(o=>Math.hypot(o.x-x,o.y-y)<r+o.r)
+ },read:()=>({name:'Ship',material:'steel'})})
  // One place, for as long as something still holds it up.
  define('solid',{seats:o=>Math.abs(alpine.hydro().elevation(o.x,o.y)-o.z-o.h)<.6?[{name:'On top',at:[o.x,o.y,o.z+o.h]}]:[]})
  // A walking mountain, in the build of a person but made of stone.
@@ -370,7 +399,7 @@ globalThis.things=(()=>{
   read:()=>({name:'City dragon',kg:38000,material:'flesh',alive:true})})
  // What a running game has put here (game-cast.js). Cars, loose parts and
  // cameras meet it like anything else. It is gone when the game ends.
- define('actor',{meets:(...line)=>globalThis.games?.aimed(...line),take:(o,by)=>games.shot(o.actor,o.dir,6,1.4,'blade'),near:(x,y,r)=>globalThis.games?.outlines(x,y,r)||[],read:o=>o.def&&{name:o.def.name||'Thing',kg:o.kg,material:'stone'}})
+ define('actor',{meets:(...line)=>globalThis.games?.aimed(...line),take:(o,by)=>games.shot(o.actor,o.dir,6,1.4,'blade'),near:(x,y,r)=>globalThis.games?.outlines(x,y,r)||[],read:o=>o.def&&{name:o.def.name||'Thing',kg:o.kg,material:games.madeOf(o.def)}})
  define('item',{solid:true,near:(x,y,r)=>(globalThis.fieldItems?.solids||[]).filter(o=>Math.hypot(o.x-x,o.y-y)<r).map(o=>({...o,kind:'item'})),read:o=>globalThis.fieldItems?.facts?.(o)})
- return {materials,define,card,met,around,standing,sweep,clearance,outlook,place,hosts,seats,solid,strike,knockdown,injury,parts,mind,split,rockScale,mass,heave,swingTime,ease,drag,gear,blow,weight,age,lines,bodies,hit,through,holds,wear,worn,mend:()=>worn.clear(),reach,land,whole,harm,able,hurt,kinds:()=>[...kinds.keys()]}
+ return {materials,define,card,met,around,roof,standing,sweep,clearance,outlook,place,hosts,seats,solid,strike,knockdown,injury,parts,mind,split,rockScale,mass,heave,swingTime,ease,drag,gear,blow,weight,age,lines,bodies,hit,through,holds,wear,worn,mend:()=>worn.clear(),reach,land,whole,harm,able,hurt,kinds:()=>[...kinds.keys()]}
 })()

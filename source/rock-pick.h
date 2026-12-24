@@ -12,6 +12,82 @@ void indexFaces(){
   nextFace[j]=head;head=j+1;
  }
 }
+// Room for the camera, asked by lens.h. The skin may bulge up to a third of a
+// metre past the columns that stop the body. Works out the smallest move that
+// leaves `room` metres between the lens and every drawn face near it, also from
+// a little way behind one. In a gap too narrow for that it settles in the
+// middle. False when nothing is drawn here for this revision, which says
+// nothing about where the rock is.
+V closest(V p,V a,V b,V c){
+ V u=b-a,v=c-a,w=p-a;
+ float d1=dot(u,w),d2=dot(v,w);if(d1<=0&&d2<=0)return a;
+ w=p-b;float d3=dot(u,w),d4=dot(v,w);if(d3>=0&&d4<=d3)return b;
+ float vc=d1*d4-d3*d2;if(vc<=0&&d1>=0&&d3<=0)return a+u*(d1/(d1-d3));
+ w=p-c;float d5=dot(u,w),d6=dot(v,w);if(d6>=0&&d5<=d6)return c;
+ float vb=d5*d2-d1*d6;if(vb<=0&&d2>=0&&d6<=0)return a+v*(d2/(d2-d6));
+ float va=d3*d6-d5*d4;if(va<=0&&d4>=d3&&d5>=d6)return b+(c-b)*((d4-d3)/((d4-d3)+(d5-d6)));
+ float k=1/(va+vb+vc);return a+u*(vb*k)+v*(vc*k);
+}
+bool clearance(double x,double y,double z,float room,V &move){
+ const auto &r=retained;
+ if(!r.valid||r.rev!=revision)return false;
+ const V origin={float(x-r.eye.x)-r.tail.x,float(y-r.eye.y)-r.tail.y,float(z-r.eye.z)};
+ constexpr float behind=.5f;
+ const float span=room+behind;
+ struct Side {V a,b,c,n;};
+ static Side sides[1024];
+ int many=0;
+ auto side=[&](V a,V b,V c){
+  V n=cross(b-a,c-a);
+  float size=root(dot(n,n));
+  if(size<1.e-7f||many==1024)return;
+  a=a-origin;b=b-origin;c=c-origin;
+  if(mn(a.x,mn(b.x,c.x))>span||mx(a.x,mx(b.x,c.x))< -span||
+     mn(a.y,mn(b.y,c.y))>span||mx(a.y,mx(b.y,c.y))< -span||
+     mn(a.z,mn(b.z,c.z))>span||mx(a.z,mx(b.z,c.z))< -span)return;
+  sides[many++]={a,b,c,n*(1/size)};
+ };
+ const int cx=fl(float(x-r.x)),cy=fl(float(y-r.y));
+ for(int j=cy-2;j<=cy+2;j++)for(int i=cx-2;i<=cx+2;i++)
+ for(int link=heads[index(i,j)];link;link=nextFace[link-1]){
+  const auto &f=faces[link-1];
+  const auto &p=nodes[f.a],&q=nodes[f.b],&s=nodes[f.c],&t=nodes[f.d];
+  if((p.x<s.x?p.x:s.x)!=i||(p.y<s.y?p.y:s.y)!=j)continue;
+  V centre=(p.adj+q.adj+s.adj+t.adj)*.25f,rel=centre-origin;
+  if(dot(rel,rel)>9)continue;
+  auto edge=[&](const Node &a,const Node &b){
+   return roundedEdge(a.adj,b.adj,a.normal,b.normal,a,b,(r.eye-eye)+(r.tail-cameraTail));
+  };
+  V e=edge(p,q),g=edge(q,s),h=edge(s,t),l=edge(t,p);
+  centre=(e+g+h+l)*.25f;
+  side(l,p.adj,centre);side(p.adj,e,centre);side(e,q.adj,centre);side(q.adj,g,centre);
+  side(g,s.adj,centre);side(s.adj,h,centre);side(h,t.adj,centre);side(t.adj,l,centre);
+ }
+ move={};
+ for(int step=0;step<12&&many;step++){
+  // The nearest face, and how far the lens is on its open side. Where two
+  // faces share the nearest edge, the one seen more squarely knows the side.
+  float best=1e9f,squarely=0,lensGap=0;V away={};
+  for(int k=0;k<many;k++){
+   const auto &t=sides[k];
+   V p=closest(move,t.a,t.b,t.c),d=move-p;
+   float gap=root(dot(d,d)),turn=dot(d,t.n);
+   if(gap>best+.0005f)continue;
+   float facing=gap>.0001f?ab(turn)/gap:1;
+   if(gap<best-.0005f||facing>squarely){
+    squarely=facing;
+    // Straight off the edge it is on, or back out through the face.
+    away=gap>.0001f?d*((turn<0?-1:1)/gap):t.n;
+    best=mn(best,gap);
+    lensGap=turn<0?-gap:gap;
+   }
+  }
+  float lack=room-lensGap;
+  if(best>span||lack<.0005f)break;
+  move=move+away*(lack*(step<4?1.f:.5f));
+ }
+ return true;
+}
 double surfaceHit[13];
 API(digFace) double* digFace(double x,double y,double z,float u,float v,float w,float reach){
  const auto &r=retained;

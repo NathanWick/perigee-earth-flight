@@ -61,8 +61,11 @@ function gaps(parts,x,y,h,reach){
 }
 let clock=0
 const a=setup(plain),b=setup(ahead),verbose=process.argv.includes('-v')
-for(const [x,y0,h,v,climb] of [[3600,-300,320,66,0],[-900,700,120,40,0],[3600,-140,700,20,40],[-900,700,150,250,0],[3600,-300,900,700,0]]){
+// Rocky outlines (crag-land.h) stand a little differently for each eye, by a few
+// milliradians here and there. The ground below them must not.
+for(const rocks of [0,1])for(const [x,y0,h,v,climb] of [[3600,-300,320,66,0],[-900,700,120,40,0],[3600,-140,700,20,40],[-900,700,150,250,0],[3600,-300,900,700,0]]){
  let whole=0,middle=0,own=0
+ plain.cragLand(rocks);ahead.cragLand(rocks)
  for(let i=0;i<120;i++){
   const y=y0+i*v/60,z=h+i*climb/60
   clock+=1/60
@@ -77,7 +80,7 @@ for(const [x,y0,h,v,climb] of [[3600,-300,320,66,0],[-900,700,120,40,0],[3600,-1
   if(far){if(behind)whole++;else own++}
   const {worst,joins}=gaps(b.held.filter(part=>part?.index.length),x,y,z,3000)
   // The other engine only sees this one view, so it draws every ring itself.
-  a.m.renderRange(2);a.frame(x+4e4,y,z,clock);a.frame(x,y,z,clock)
+  a.m.renderRange(2);a.frame(x+4e4,y,z,clock);a.frame(x,y,z,clock,rocks*Math.hypot(v,climb))
   // Its own rings hold only the part in view.
   const seen=e=>new Map([...corners(e.held.slice(1))].filter(([k])=>{const [u,n]=k.split(',').map(Number);return n>y+100&&Math.abs(u-x)<.8*(n-y)}))
   const p=seen(a),q=seen(b)
@@ -100,7 +103,7 @@ for(const [x,y0,h,v,climb] of [[3600,-300,320,66,0],[-900,700,120,40,0],[3600,-1
   assert(joins>40,'the rings meet')
   assert(worst<.0007,'a gap of '+worst+' between two rings')
   assert(shared>.75*Math.min(p.size,q.size),'the same ground')
-  assert(fixed>300&&high<.01*fixed&&tone<.06*fixed,`${high} heights and ${tone} colours of ${fixed}`)
+  assert(fixed>300&&high<(rocks?.08:.01)*fixed&&tone<(rocks?.1:.06)*fixed,`${high} heights and ${tone} colours of ${fixed}`)
  }
  assert(whole>=1&&middle>=2,`${whole} far and ${middle} middle sets were ready`)
  assert(own<=1,`${own} frames still drew the horizon themselves at ${v} m/s`)
