@@ -17,6 +17,11 @@ struct Build{
  float hover;                // Lean of a body that hangs from its wings.
  bool trousers,web;          // Feathered legs, webbed toes.
  float claw,shank;           // Length of the toes, thickness of the leg.
+ float soar=.13f;            // How far the wings rise into a V in a glide.
+ float tucks=0;              // How far the feet sink into the belly in flight.
+ float glow=0;               // Light through the wing seen from below, for pale birds.
+ float sway=0;               // How far the end of a long tail trails behind the beat.
+ U bar=0;                    // A band across the end of every flight feather, if any.
 };
 // Where a sheet of feathers sits, for the colour of its underside.
 enum Part{Arm,Fingers,Coverts,Tail};
@@ -55,7 +60,7 @@ constexpr Kind kinds[Looks]={eagle::kind,starling::kind,macaw::kind,barnOwl::kin
 int lookOf(int t){return t==10?Eagle:t==21?Starling:t==22?Macaw:t>=126&&t<=131?BarnOwl+t-126:-1;}
 // What the owner of the body knows about its flight. Portraits, pets and
 // birds of another player leave most of it alone.
-struct Pose{float effort=1,bank=0,rise=0,flare=0,tuck=0;bool timed=false;};
+struct Pose{float effort=1,bank=0,rise=0,flare=0,tuck=0;bool timed=false,perched=false;};
 Pose pose;
 float rate(int t){const int look=lookOf(t);return look<0?1:kinds[look].build.hz;}
 // A turn at this speed leans the body this far. Left is positive in a turn
@@ -74,19 +79,23 @@ void tilt(float open){
  origin=origin+(top-axisZ)*.4f;
 }
 // A thin sheet with a colour on each side. Daylight glows through from above.
+float glow;
 void sheet(V a,V b,V c,V over,V top,V below){
  V n=norm(cross(b-a,c-a));
  if(dot(n,over)<0){V q=b;b=c;c=q;n=n*-1.f;}
  if(shadowPass||completeRig||dot(n,(eye-modelTile)-a)>=0){surface(a,b,c,top);return;}
- face(a,c,b,tint(below,sat(.34f+.30f*mx(0,dot(n,sun))+.12f*mx(0,-dot(n,sun)))));
+ face(a,c,b,tint(below,sat(.34f+glow+.30f*mx(0,dot(n,sun))+.12f*mx(0,-dot(n,sun)))));
 }
 // A vane with a rounded tip. `half` lies across it, in the plane of the wing.
-void plume(V a,V b,V half,V over,V top,V below,bool fine){
- V m=mix(a,b,.70f),r=a-half*.45f,l=a+half*.45f,p=m-half,q=m+half;
+// `band` colours the outer part, and `bend` lifts the far end.
+void plume(V a,V b,V half,V over,V top,V below,bool fine,U band=0,V bend={}){
+ V m=mix(a,b,.70f)+bend*.45f,r=a-half*.45f,l=a+half*.45f,p=m-half,q=m+half;
  if(!fine){sheet(r,q,b,over,top,below);sheet(r,b,p,over,top,below);return;}
- V e=mix(a,b,.93f),u=e-half*.62f,v=e+half*.62f;
+ b=b+bend;
+ const V mark=band?rgb(band):top,shade=band?mix(mark,below,.4f):below;
+ V e=mix(m,b,.77f),u=e-half*.62f,v=e+half*.62f;
  sheet(r,l,q,over,top,below);sheet(r,q,p,over,top,below);
- sheet(p,q,v,over,top,below);sheet(p,v,u,over,top,below);sheet(u,v,b,over,top,below);
+ sheet(p,q,v,over,mark,shade);sheet(p,v,u,over,mark,shade);sheet(u,v,b,over,top,below);
 }
 // Turn the frame up by an angle about the bird's own left side.
 struct Lean{
@@ -100,7 +109,7 @@ struct Lean{
 void draw(int look,int type,float d,float k,U id,float open,float phase){
  const Kind &kind=kinds[look];const Build &q=kind.build;
  const bool near=crowdLOD<1,fine=near&&d<20*bonds::detail();
- Supple smooth;
+ Supple smooth;glow=q.glow;
  anatomy::Expression mood(id,type);
  const float s=open*open*(3-2*open),flying=foldBody?0:s;
  const float power=pose.effort*flying,swing=sin1(phase),lift=mx(0,cos1(phase))*power;
@@ -172,23 +181,27 @@ void draw(int look,int type,float d,float k,U id,float open,float phase){
  frame.to(lean);
  // Tail. It spreads to brake, to turn and to hang on a slow glide.
  {
-  const int n=crowdLOD>1?2:near?7:4;
+  const int n=crowdLOD>1?3:near?7:5;
   const float wide=q.fan*mix(.22f,.55f+.45f*pose.flare+.30f*(1-power),flying);
-  const float dip=(1-flying)*.04f-.45f*pose.flare;
   V root=at(-.86f*q.len,0,.16f*q.deep);
+  // On the ground a long tail is carried clear of it. On a branch it hangs.
+  const float drop=mx(0,dot(root-origin,frame.z)-.04f)/(q.tail+.14f*q.len);
+  const float carried=pose.perched||foldBody?0:mx(0,sin1(lean)-drop)/cos1(lean);
+  const float dip=(1-flying)*mx(.04f,carried)-.45f*pose.flare;
+  const V bend=above*(q.sway*q.tail*power*sin1(phase-2.1f));
   for(int i=0;i<n;i++){
    const float u=n>1?2.f*i/(n-1)-1:0,a=u*wide;
    const float len=(q.tail+.14f*q.len)*(1+q.step*(q.strap>0?ab(u):u*u));
    V dir=ahead*(-cos1(a))+side*sin1(a)+above*(dip-.04f*ab(u));
    const V c=kind.tail(i);
    V a0=root+side*(u*.35f*q.wide);
-   plume(a0,a0+dir*len,(side*cos1(a)+ahead*sin1(a))*((q.strap>0?q.strap:.62f*q.wide/n+len*wide*.55f/n)+.012f),above,c,kind.below(Tail,c),fine);
+   plume(a0,a0+dir*len,(side*cos1(a)+ahead*sin1(a))*((q.strap>0?q.strap:.62f*q.wide/n+len*wide*.55f/n)+.012f),above,c,kind.below(Tail,c),fine,0,bend);
   }
  }
  // Wings.
  const int inner=crowdLOD>1?2:near?fine?7:5:3,outer=crowdLOD>1?2:near?fine?9:6:4;
  const float fold=mn(1,.62f*lift+.75f*pose.tuck),sweepBeat=q.beat*power;
- const float raise=.10f+.13f*(1-power)+.05f*q.slot+.25f*pose.flare;
+ const float raise=.10f+q.soar*(1-power)+.05f*q.slot+.25f*pose.flare;
  for(int j=-1;j<=1;j+=2){
   const float stroke=raise+sweepBeat*swing,late=raise*1.15f+sweepBeat*1.12f*sin1(phase-.62f)-.35f*lift;
   auto reach=[&](float sweep,float rise){return ahead*sin1(sweep)+side*(j*cos1(sweep)*cos1(rise))+above*(cos1(sweep)*sin1(rise));};
@@ -218,9 +231,9 @@ void draw(int look,int type,float d,float k,U id,float open,float phase){
    V lead=mix(joint,wrist,u),a1=lead+aft*(q.chord*.28f),b1=lead+aft*(q.chord*(1.02f-.10f*u))+side*(j*.03f*q.span*u);
    V a0=flank(mix(.05f,.40f,u)*a,mix(.62f,.34f,u)*z,gap,j),b0=flank(mix(-.62f,-.88f,u)*a,mix(.52f,.20f,u)*z,gap*1.4f,j);
    V from=mix(a0,a1,s),to=mix(b0,b1,s);
-   V half=norm(cross(O,to-from))*mix(.16f*z,.66f*arm/inner,s);
+   V half=norm(cross(O,to-from))*mix(.16f*z,.84f*arm/inner,s);
    V c=kind.feather(i,u,false);
-   plume(from,to,half,O,c,kind.below(Arm,c),fine);
+   plume(from,to,half,O,c,kind.below(Arm,c),fine,q.bar);
   }
   // Fingers of the hand fan from the wrist to the leading edge.
   for(int i=0;i<outer;i++){
@@ -236,7 +249,7 @@ void draw(int look,int type,float d,float k,U id,float open,float phase){
    const float broad=mix(.58f,.36f,q.slot*u)*mix(1.15f,.85f,u)*q.chord*(near?fine?.27f:.38f:.60f)*(crowdLOD>1?1.5f:1);
    V half=norm(cross(P,to-from))*mix(.13f*z,broad,s);
    V c=kind.feather(i,u,true);
-   plume(from,to,half,P,c,kind.below(Fingers,c),fine);
+   plume(from,to,half,P,c,kind.below(Fingers,c),fine,q.bar);
   }
   if(open<.08f)continue;
   // Coverts: a cambered cloth from the leading edge over the quill roots.
@@ -265,7 +278,7 @@ void draw(int look,int type,float d,float k,U id,float open,float phase){
   auto step=footfall(phase,1,j,strideWeight,.21f);
   const float spread=mix(.40f,.62f,strideWeight)*q.wide;
   V stand=origin+frame.x*(.10f*q.len+(1-flying)*.30f*step.reach)+axisY*(j*spread)+frame.z*(.022f+.40f*step.lift);
-  V trail=at(-.80f*q.len,j*.30f*q.wide,-.62f*q.deep),land=hip+frame.x*(q.leg*.55f)-frame.z*(q.leg*.95f);
+  V trail=at(-.80f*q.len,j*.30f*q.wide,(q.tucks-.62f)*q.deep),land=hip+frame.x*(q.leg*.55f)-frame.z*(q.leg*.95f);
   V toe=foldBody?at(-.45f*q.len,j*.5f*q.wide,-.9f*q.deep):mix(stand,mix(trail,land,pose.flare),s);
   V knee=mix(hip,toe,.45f)-ahead*(.10f*q.len*(1-.5f*s));
   const float r=q.shank;

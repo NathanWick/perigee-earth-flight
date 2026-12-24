@@ -511,7 +511,7 @@ void colony(int t,Site p,bool primary,bool remote=false,bool stray=false){
    if(modified(fl(x),fl(y))||(!air&&!suitable(t,x,y))||habitatLost(t,x,y))continue;
    memory.stamp=T-4; // Start over on the route.
   }
-  if(winged&&T-memory.stamp>3)memory.stamp=T-4; // Its path knows where it is by now.
+  if(winged&&T-memory.stamp>3){if(known)minds::rejoin(memory,t,facing,flight);else memory.stamp=T-4;}
   auto &agent=minds::advance(memory,key,t,p,size,x,y,facing,r,young,tracked||d2<sq(38+a.radius),flight);
   agent.cycle=age;agent.young=young;agent.social=n>1;
   agent.family=young&&i&&a.form!=Form::solo?bonds::key(hash(p.id),t):0;
@@ -532,7 +532,7 @@ void colony(int t,Site p,bool primary,bool remote=false,bool stray=false){
   }
   const V offset={float(ax-x),float(ay-y),0};
   float d=root(sq((x-X)+offset.x)+sq((y-Y)+offset.y));
-  if(winged)avian::pose={agent.effort,avian::banked(agent.speed,agent.turn)*agent.spread,agent.rise,agent.flare,agent.aloft?sm(7,14,-agent.rise):0,true};
+  if(winged)avian::pose={agent.effort,avian::banked(agent.speed,agent.turn)*agent.spread,agent.rise,agent.flare,agent.aloft?sm(7,14,-agent.rise):0,true,agent.perched};
   const bool farLand=!air&&!water&&(ab(x)>=524288||ab(y)>=524288);
   const float floorZ=water||air?elevation(x,y):bonds::ground(x,y);
   float lift=farLand?walkHeight(ax,ay)-floorZ:0;

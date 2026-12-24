@@ -11,7 +11,7 @@ constexpr Build build={
  2.3f, // wingbeats in a second
  0x4d3222,0x452d1f,0xf8f1e4,0x5f412b,0x2e211b, // back, belly, cap, covert, quill
  0x7a6250,0xf8f1e4,0xf9b926,0xf3b531,0xffd65a, // under, rear, beak, foot, iris
- .74f,false,0,-.10f,0,true,false,.13f,.031f}; // flat, spike, strap, step, hover, trousers, web, claw, shank
+ .74f,false,0,-.10f,0,true,false,.13f,.031f,0}; // flat, spike, strap, step, hover, trousers, web, claw, shank, soar
 const V back=rgb(build.back),belly=rgb(build.belly),cap=rgb(build.cap),covert=rgb(build.covert),
  quill=rgb(build.quill),under=rgb(build.under),rear=rgb(build.rear),beak=rgb(build.beak);
 // The white of the tail runs up over the rump, so it reads from far away.

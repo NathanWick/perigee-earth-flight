@@ -11,7 +11,7 @@ constexpr Build build={
  8.5f, // wingbeats in a second
  0x24473f,0x20202c,0x30345a,0x25303a,0x21252d, // back, belly, cap, covert, quill
  0x6a605c,0x23252e,0xf6c83e,0x9c5a4a,0x5a3d2a, // under, rear, beak, foot, iris
- .80f,true,0,.02f,0,false,false,.095f,.018f}; // flat, spike, strap, step, hover, trousers, web, claw, shank
+ .80f,true,0,.02f,0,false,false,.095f,.018f,.13f,.25f}; // flat, spike, strap, step, hover, trousers, web, claw, shank, soar, tucks
 const V back=rgb(build.back),belly=rgb(build.belly),cap=rgb(build.cap),covert=rgb(build.covert),
  quill=rgb(build.quill),under=rgb(build.under),rear=rgb(build.rear),beak=rgb(build.beak);
 const V violet=rgb(0x3f2d58),edge=rgb(0x5d4d40),buff=rgb(0xe2cb9a),pearl=rgb(0xe9e4da);

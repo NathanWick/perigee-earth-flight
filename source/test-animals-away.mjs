@@ -107,7 +107,8 @@ for(const t of [10,20,12]){
  const [x,y]=site(t)
  frame(x,y,10)
  const left=herd(t);if(!left.size)continue
- for(const id of left.keys())m.seasonNeeds(id,.45,.1,0)
+ // A bird high overhead has no needs of its own until it comes near.
+ for(const id of [...left.keys()])if(m.animalAssessment(id))m.seasonNeeds(id,.45,.1,0);else left.delete(id)
  time+=6;frame(x,y,.05)
  const back=herd(t)
  for(const [id,a] of back)if(left.has(id))assert(a.hunger>.2&&a.hunger<.51,'needs were reset '+t+' '+a.hunger)

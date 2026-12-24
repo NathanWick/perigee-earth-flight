@@ -1104,12 +1104,31 @@ void fly(Agent &o,int t,float k,float dt){
  }
  if(o.phase>4096)o.phase-=TAU*600;
 }
+// Put a bird on its path, wherever that is by now.
+void board(Agent &o,float height){
+ const auto &c=skyway::course;
+ o.aloft=c.up;o.perched=!c.up&&c.branch;o.loft=height;o.floor=elevation(o.x,o.y);o.rise=c.vz;
+ o.speed=c.up?dist(c.vx,c.vy):0;o.spread=c.up;o.effort=c.up;o.turn=o.flare=0;
+ o.action=c.up?Travel:Rest;o.desire=0;o.until=T+3*rand1(o.id+61);
+}
+// One that was out of sight for a while is further along, and hungrier.
+void rejoin(Agent &o,int t,float yaw,float height){
+ const auto &c=skyway::course;
+ away::unseenNeeds(o,t,T-o.stamp);
+ o.x=o.gx=c.x;o.y=o.gy=c.y;o.yaw=o.look=yaw;o.flushUntil=0;o.next=T;o.debt=0;
+ board(o,height);o.stamp=T;
+}
 // Birds between two flights keep to their branch or walk about. Returns true
 // while the sky, or the perch, decides for them.
 bool airborne(Agent &o,int t,float k,float dt){
  const auto &c=skyway::course;
  if(!c.has)return false;
  if(!o.aloft){
+  // On a branch it lets people come closer than on the ground.
+  if(o.perched&&encounter::walking&&T>=o.flushUntil){
+   const float dx=encounter::px-o.x,dy=encounter::py-o.y,dz=elevation(o.x,o.y)+o.loft-encounter::pz;
+   if(sq(dx)+sq(dy)+sq(dz)<sq(6*(1-.85f*ease(o,t)))){o.action=Flee;o.gx=o.x-dx;o.gy=o.y-dy;}
+  }
   if(o.action==Flee&&T>=o.flushUntil){
    // Up and away from whatever it was, and then back to its rounds.
    const float a=angleOf(o.gy-o.y,o.gx-o.x);
@@ -1120,7 +1139,7 @@ bool airborne(Agent &o,int t,float k,float dt){
   if(o.aloft){o.perched=false;o.action=Travel;o.speed=mx(o.speed,1.2f);o.effort=1;o.panic=0;}
  }
  if(o.perched&&(!c.branch||T>o.until&&(hungry(o)||dry(o))&&c.homeZ-elevation(o.x,o.y)>0&&!params[134]))o.perched=false;
- if(o.aloft)fly(o,t,k,dt);
+ if(o.aloft){o.action=T<o.flushUntil?Flee:Travel;fly(o,t,k,dt);}
  else if(!o.perched)return false;
  else{
   o.x=c.homeX;o.y=c.homeY;o.loft=mx(0,c.homeZ-elevation(o.x,o.y));
@@ -1193,10 +1212,7 @@ Agent &advance(Agent &o,U key,int t,Site home,float k,float x,float y,float yaw,
    if(r.rest<.6f&&height>.6f){
     o.loft=height;o.speed=k>.35f?3.3f:1.05f;
    }
-   if(const auto &c=skyway::course;c.has){
-    o.aloft=c.up;o.perched=!c.up&&c.branch;o.loft=height;o.floor=elevation(x,y);o.rise=c.vz;
-    o.speed=c.up?dist(c.vx,c.vy):0;o.spread=c.up;o.effort=c.up;o.action=c.up?Travel:Rest;o.until=T+3*rand1(key+61);
-   }
+   if(skyway::course.has)board(o,height);
   }
   // Allow time for the full local neighbourhood to enter the index.
  }else if(dt>.00001f&&airborne(o,t,k,dt)){

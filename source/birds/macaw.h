@@ -5,13 +5,13 @@ constexpr Build build={
  .38f,.150f,.162f, // len, wide, deep
  .065f,.158f, // neck, head
  1.14f,.33f,.55f,.22f, // span, chord, point, slot
- 1.14f,.17f, // tail, fan
+ .92f,.19f, // tail, fan
  .98f,.08f,.60f, // sits, leg, beat
  .200f,.106f,2.4f, // bill, high, droop
  4.2f, // wingbeats in a second
  0xd81f1b,0xe32a20,0xe32a20,0xd81f1b,0x1c63d2, // back, belly, cap, covert, quill
  0xcf482c,0xdc2520,0xf3e7d0,0x4a4648,0xf6e27a, // under, rear, beak, foot, iris
- .66f,false,.055f,-.56f,0,false,false,.10f,.020f}; // flat, spike, strap, step, hover, trousers, web, claw, shank
+ .66f,false,.055f,-.56f,0,false,false,.10f,.020f,.13f,.1f,0,.16f}; // flat, spike, strap, step, hover, trousers, web, claw, shank, soar, tucks, glow, sway
 const V back=rgb(build.back),belly=rgb(build.belly),cap=rgb(build.cap),covert=rgb(build.covert),
  quill=rgb(build.quill),under=rgb(build.under),rear=rgb(build.rear),beak=rgb(build.beak),
  sky=rgb(0x4fa9ea),yellow=rgb(0xf8c62a),green=rgb(0x2f8f4c),skin=rgb(0xfff3ea);
@@ -37,7 +37,7 @@ V below(Part part,V top){
 }
 // Long red feathers in the middle, short blue ones at the sides.
 V tail(int i){
- const int last=crowdLOD?3:6;
+ const int last=crowdLOD>1?2:crowdLOD?4:6;
  if(crowdLOD>1)return rear;
  return i==0||i==last?sky:!crowdLOD&&(i==1||i==5)?rgb(0x2a78e0):i&1?rear:rear*.88f;
 }
@@ -66,15 +66,6 @@ void face(const Head &h){
 // A closed wing shows its bands too: scarlet shoulder, yellow, then blue.
 void extra(const Body &b){
  const float shut=1-b.s/.3f,a=b.q.len,w=b.q.wide,z=b.q.deep;
- // Far away the rig keeps only an even number of tail feathers. One more in
- // the middle closes the fork.
- if(crowdLOD){
-  const float end=-1.02f*a-b.q.tail,h=.18f*z,t=b.q.strap*1.2f;
-  V p=b.at(-.8f*a,0,h),q=b.at(.6f*end,t,h),r=b.at(.6f*end,-t,h),e=b.at(end,0,h);
-  surface(p,q,r,rear);surface(r,q,e,rear);
-  p=p-axisZ*.02f;e=e-axisZ*.02f;
-  surface(p,r,q,rgb(0xc8452b));surface(r,e,q,rgb(0xc8452b));
- }
  if(shut<=0)return;
  for(int j=-1;j<=1;j+=2){
   // The outside of the folded wing at this place, each row a hair above the last.
