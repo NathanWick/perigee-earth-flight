@@ -58,6 +58,7 @@ globalThis.kinds=(()=>{
  // ages     when it is not the row of its material
  // lasts    years never bring it down
  // stock    it has goods on show, which go first
+ // building its number among what is built of single members, see source/heaps.h
  // loose    its number among things to pick up, with kg and height in metres
  const list={
   tree:{name:'Tree',material:'wood',tool:'axe'},
@@ -73,6 +74,8 @@ globalThis.kinds=(()=>{
   trafficLight:{name:'Traffic light',material:'steel',tool:'pick',street:6,thick:1.2,breaks:'over',crash:'spark',post:[.1,2.4e5,3e4]},
   car:{name:'Car',material:'steel',tool:'pick',street:7,thick:1.6,breaks:'crush',crash:'shatter',ages:'Coachwork'},
   planter:{name:'Planter',material:'stone',tool:'pick',street:8,thick:15,breaks:'crumble',crash:'stone',lasts:true},
+  cabin:{name:'Wooden building',material:'wood',tool:'axe',building:1,crash:'timber'},
+  house:{name:'Building',material:'stone',tool:'pick',building:2,crash:'crack'},
   stick:{name:'Stick',material:'wood',loose:1,kg:.32,high:.04},
   pebble:{name:'Stone',material:'stone',loose:2,high:.09},
   meal:{name:'Field meal',material:'food',loose:3,kg:.42,high:.1},
@@ -88,11 +91,11 @@ globalThis.kinds=(()=>{
   fork:{name:'Horn fork',material:'stone',loose:13,kg:.8,high:.08},
   mallet:{name:'Hide mallet',material:'wood',loose:14,kg:1.2,high:.09}
  }
- const street=[],loose=[]
+ const street=[],loose=[],buildings=[]
  for(const [id,k] of Object.entries(list)){
   k.id=id
   if(!materials[k.material])throw Error(id+' is made of nothing known')
-  for(const [n,by] of [[k.street,street],[k.loose,loose]])if(n){if(by[n])throw Error(id+' has the number of '+by[n].id);by[n]=k}
+  for(const [n,by] of [[k.street,street],[k.loose,loose],[k.building,buildings]])if(n){if(by[n])throw Error(id+' has the number of '+by[n].id);by[n]=k}
  }
- return {materials,tools,ground,list,street,loose}
+ return {materials,tools,ground,list,street,loose,buildings}
 })()

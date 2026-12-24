@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {game as first,frame,restore,wasm as m,data} from './timber-fixture.mjs'
 let game=first
 const floats=(p,n)=>Array.from(new Float32Array(m.memory.buffer,p,n))
-const door=i=>{const q=floats(m.villageDoor(i),8);return {x:q[0],y:q[1],z:q[2],half:q[3],state:q[5],swing:q[6],there:!!q[7]}}
+const door=i=>{const q=floats(m.doorAt(i),8);return {x:q[0],y:q[1],z:q[2],half:q[3],state:q[5],swing:q[6],there:!!q[7]}}
 const group=i=>{const q=floats(m.fittingGroup(i),9);return {lo:q.slice(0,3),hi:q.slice(3,6),first:q[6],last:q[7],away:!!q[8]}}
 const groups=()=>Array.from({length:m.fittingGroups()},(_,i)=>group(i))
 const doors=m.villageDoors(),base=m.stockBase()

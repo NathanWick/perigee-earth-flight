@@ -52,7 +52,8 @@ const crumple=(()=>{
  const has=(b,name)=>!!(b.wreck&&b.wreck.lost>>parts[name]&1)
  function lose(b,name){
   const q=of(b)
-  if(q.lost>>parts[name]&1)return false
+  // The body of a street car is one piece.
+  if(q.lost>>parts[name]&1||typeof buggy!=='undefined'&&buggy.specs[b.kind]?.car)return false
   q.lost|=1<<parts[name];q.stamp++
   const part=partOf(name)
   if(part)q.condition[part]=0

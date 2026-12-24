@@ -1,5 +1,5 @@
 // Titan hands. One skeleton serves all four: a palm, four fingers and a thumb
-// of three bones each. It hangs, grips, throws and opens for a rider. How each
+// of three bones each. It hangs, makes a fist, lies on the ground and opens for a rider. How each
 // bone looks depends on what its owner is made of.
 enum Make {CLIFF,PAW,TOWER,FOUNDRY};
 struct HandLook {
@@ -25,18 +25,15 @@ Hand handOf(const Stance &s,const Reach &r,int side,float size){
  const float *g=gaits[s.id];
  // The hand trails its arm and droops a little from the wrist.
  V f=arm*k-axisZ*.25f+axisX*(.10f+.10f*g[6]*sin1(g[5]-1.5f)*side);
- float lift=side==1?sm(0,1.2f,s.wind)*(1-sm(1.9f,2.65f,s.wind)):0;
- float fling=side==1?sm(1.0f,1.62f,s.wind):0;
- if(lift>0){
-  // A rock lies on the flat hand above the shoulder, then the wrist whips over.
-  float a=2.3f*fling;V F=axisZ*sin1(a)-axisX*cos1(a),N=axisX*sin1(a)+axisZ*cos1(a);
-  f=mix(norm(f),norm(F),lift)+axisZ*.02f;in=mix(norm(in),norm(N),lift);
- }
+ // A hand set down on the ground lies flat, fingers ahead.
+ const float *to=acts[s.id];const float will=to[side>0?3:7],flat=to[side>0?12:13]*will;
+ if(will>0){f=mix(norm(f),norm(arm),.8f*will);
+  if(flat>0){f=mix(norm(f),norm(plainX+plainY*(side*.22f)-plainZ*.05f),flat);in=mix(norm(in),norm(plainZ*-1),flat);}}
  aim(h,f,in,side);
- // Fingers never quite rest. A rock spreads them, letting go flings them out.
+ // Fingers never quite rest, until it makes a fist.
  float idle=.05f*sin1(s.t*.9f+side)+.10f*g[6]*sin1(g[5]+side);
- h.curl=mix(.62f+idle,mix(.44f,.12f,fling),lift);
- h.thumb=mix(.5f+idle*.6f,.25f,lift);
+ h.curl=mix(.62f+idle,to[side>0?8:9],will);
+ h.thumb=mix(.5f+idle*.6f,.2f+.75f*to[side>0?8:9],will);
  if(!s.alive)h.curl=.42f;
  return h;
 }
@@ -249,5 +246,3 @@ void drawHand(const Hand &h,const HandLook &o){
  for(int j=0;j<4;j++)hardDigit(fingerOf(h,j),o,false);
  hardDigit(thumbOf(h),o,true);
 }
-// Where a rock lies on a lifted hand.
-V holdOf(const Hand &h){return h(62,0,0)+norm(h.n)*(k*(30*h.size+50));}

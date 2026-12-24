@@ -89,6 +89,8 @@ Build 214 reached +0.2 dBFS and -8.3 LUFS in the pile-up, and -10.0 LUFS for one
 
 `node source/test-kin-and-food.mjs` checks that some of a group defend one that was struck, that every kind eats only its own food, that tempers differ, and that rain is drinking water.
 
+`node source/test-birds.mjs` checks that each kind of bird reaches the heights of its kind, comes home, never jumps, and is in the same place for everybody. In the game, look up over Pinecrest Green for eagles, then walk up to a perched bird until it leaves.
+
 `node source/test-remains.mjs` checks that every kind of body is gone within 3 to 30 days whatever the steps in between, and that only hungry animals that eat that kind feed on it.
 
 `node source/test-things.mjs` checks the one base object: weights, the shared list of nearby things, parts and minds.

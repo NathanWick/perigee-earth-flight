@@ -50,7 +50,7 @@ function openWorldVault(env){
   const list=(key,pick)=>{try{return pick(JSON.parse(site.entries?.[key]||'null'))?.length>0}catch{return true}}
   return list('pg10:solo',a=>a)||list('perigee.loose.v1',a=>a?.items)||list('perigee.pack.v1',a=>a?.drops)||
    list('perigee.bonds.v1',a=>a?.homes)||list('perigee.plumbing.v1',a=>a?.sites)||
-   site.runtime?.garden?.plots?.length>0||site.runtime?.vehicles?.length>0
+   site.runtime?.garden?.plots?.length>0||site.runtime?.garden?.more?.plots?.length>0||site.runtime?.vehicles?.length>0
  }
  const survey=n=>n===1||n===2?n:0
  const cratered=row=>{

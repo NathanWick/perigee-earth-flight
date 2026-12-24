@@ -42,25 +42,39 @@ m.seedVillage()
 c[144]=2;c[170]=c[174]=1;c[177]=.6;c[178]=.8
 // A stranger comes near. Friends may stand beside a bird, see test-charisma.mjs.
 m.charisma(0)
-for(const t of [21,10,7]){
+// Birds come and go by the clock, so look for a time when one is at home.
+const visit=(t,start)=>{
  m.territory(t);c[173]=.35
  const x=c[150],y=c[151]-4
  let landed=false,startled=false,noticed=false,flight=[]
  if(t===21)assert(c[154]<=9)
  for(let i=0;i<(t===7?20:124);i++){
-  c.set([x,y,1.72,100*t+.15*i,0,0,1.235,1,0,0,0,0,1,0,1,0,0])
+  c.set([x,y,1.72,start+.15*i,0,0,1.235,1,0,0,0,0,1,0,1,0,0])
   c[20]=c[128]=1;c[21]=m.elevation(x,y);c[134]=1;c[147]=t+1
-  const u=c[148],v=c[149]
+  const u=c[148],v=c[149],w=c[156]
   if(t===7&&i===2)m.noteRemains(999,7,u+1.65,v,m.elevation(u,v),1)
-  if(t!==7&&i>60&&i<90)m.contactPilot(u+2+.01*i,v,m.elevation(u,v),1)
+  // An eagle sits high, so someone has to climb up to it.
+  if(t!==7&&i>60&&i<90)m.contactPilot(u+2+.01*i,v,Math.max(m.elevation(u,v),w-4),1)
   m.prepareFrame(384,216,3,0);m.visualPass(1)
   const height=c[156]-m.elevation(c[148],c[149])
   if(t===7){if(i>2&&c[157]===10)noticed=true;continue}
-  if(i>1&&height>1.5)assert(Math.hypot(c[148]-u,c[149]-v)>.001,'bird froze aloft')
-  if(height<1&&i<62)landed=true
+  // At home it stands on the ground or sits on a branch. In the air it moves.
+  const moved=Math.hypot(c[148]-u,c[149]-v,c[156]-w)
+  if(i>1&&c[157]===12)assert(moved>.001,'bird froze aloft')
+  if(i>1&&i<62&&moved<.001&&c[157]===0)landed=true
   if(c[157]===4&&i>61&&height>2)startled=true
   if(i>=72&&i<=84&&c[157]===4)flight.push([c[148],c[149]])
  }
+ return {landed,startled,noticed,flight}
+}
+for(const t of [21,10,7]){
+ let seen
+ for(let k=0;k<(t===7?1:24);k++){
+  seen=visit(t,100*t+37*k)
+  if(process.env.SHOW)console.log(c[157],c[156]-m.elevation(c[148],c[149]),t,k,seen.landed,seen.startled,seen.flight.length)
+  if(seen.landed&&seen.startled&&seen.flight.length>8)break
+ }
+ const {landed,startled,noticed,flight}=seen
  if(t===7)assert(noticed,'horse did not investigate')
  else {
   assert(landed&&startled,'bird did not land and flush '+t)

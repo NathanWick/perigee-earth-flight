@@ -602,7 +602,7 @@ Girdle bole(Fir p,U id,float z){return trunkAt(p.x,p.y,p.h,id,treeKind(p.x,p.y,p
 float beamSites[1+768*8];
 // Rendering, harvesting and rigid bodies share the same site addresses.
 // Physics needs stable ground heights even outside the camera mesh.
-float* sites(float x,float y,int festive,int range,bool physical){
+float* sites(float x,float y,int range,bool physical){
  using namespace grove;
  auto ground=[&](float u,float v){return physical?terrainZ(u,v):groundAt(u,v);};
  int n=0;
@@ -613,21 +613,15 @@ float* sites(float x,float y,int festive,int range,bool physical){
  };
  auto tree=[&](Fir p,U id){
   int i=fl(p.x),j=fl(p.y);
-  if(sq(p.x-x)+sq(p.y-y)>range*range||gone(p.x,p.y)||woodland::blocked(p))return;
+  if(sq(p.x-x)+sq(p.y-y)>range*range||gone(p.x,p.y))return;
   auto bio=habitat(p.x,p.y);
   if(p.h>4&&bio.kind==1&&bio.w>rand1(id+72))return;
   float z=ground(p.x,p.y),radius=mx(.11f,mn(.48f,p.h*.025f));
   if(physical)radius=bole(p,id,z).r;
   add(0,i,j,p.x,p.y,z,p.h,radius);
  };
- for(auto &t:perches)if(t.p.h&&ab(T-t.time)<1)tree(t.p,t.id);
- if(festive){tree({-6.18f,11.8f,7.42f},12);tree({6.18f,11.8f,7.42f},24);}
- int id=0;for(auto p:trees)tree(p,hash(id++*991));
- for(int i=fl((x-range)/19);i<=fl((x+range)/19);i++)
- for(int j=fl((y-range)/19);j<=fl((y+range)/19);j++){
-  Fir t;if(firAt(i,j,t))tree(t,seed(i,j));
- }
- visit(x,y,range,[&](Fir p,U k){tree(p,k);return false;});
+ for(auto &t:perches)if(t.p.h&&ab(T-t.time)<1&&!blocked(t.p))tree(t.p,t.id);
+ every(x,y,range,[&](Fir p,U k){tree(p,k);return false;});
  if(total)for(int j=fl(y)-range;j<=fl(y)+range;j++)for(int i=fl(x)-range;i<=fl(x)+range;i++){
   auto &s=cell(i,j);if(!s.used||s.removed)continue;
   float a=s.radius?s.cx:i+.5f,b=s.radius?s.cy:j+.5f;
@@ -654,8 +648,8 @@ float* sites(float x,float y,int festive,int range,bool physical){
  beamSites[0]=n;
  return beamSites;
 }
-API(beamNear) float* beamNear(float x,float y,int festive){return sites(x,y,festive,29,false);}
-API(contactSites) float* contactSites(float x,float y,int festive){return sites(x,y,festive,10,true);}
+API(beamNear) float* beamNear(float x,float y){return sites(x,y,29,false);}
+API(contactSites) float* contactSites(float x,float y){return sites(x,y,10,true);}
 API(contactStamp) U contactStamp(){return grove::treeStamp+brushStamp+revision;}
 
 // Every boulder near a point and how it lies. The search first rejects most

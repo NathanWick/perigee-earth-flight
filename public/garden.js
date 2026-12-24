@@ -1,37 +1,10 @@
 // Monotonic world time. A year need not allocate 31 million simulation
 // ticks. Plants integrate across calendar days and remember their water.
-// Append only. These indices also identify the native seed and plant models.
 // Keep the save limit and the native publication buffer in step.
 const bedLimit=4096
-// Name, days, color, depth (m), lateral radius (m), water draw, tolerated load.
-// Use the mature footprint for planning so a sowing preview stays valid as
-// the bed grows. The last three values are game balance, not agronomic data.
-const cropList=[
- ['Radish',     30,'f9486f',.39,.24, .50,.38],
- ['Tomato',     60,'ef5037',.73,.62,1.35,.22],
- ['Sunflower',  75,'ffcb34',.96,.50,1.05,.30],
- ['Carrot',     70,'ff8530',.51,.23, .48,.40],
- ['Lettuce',    38,'a5de5a',.24,.30, .80,.26],
- ['Corn',       90,'ffc332',.89,.50,1.10,.40],
- ['Beet',       55,'99314b',.43,.28, .65,.32],
- ['Onion',      90,'e5ab60',.28,.22, .45,.42],
- ['Garlic',    110,'fff2ca',.37,.22, .45,.40],
- ['Turnip',     48,'c882ca',.44,.30, .70,.30],
- ['Potato',     80,'c8955e',.57,.42, .90,.27],
- ['Yam',       100,'be6956',.73,.55,1.00,.25],
- ['Pepper',     70,'f33628',.60,.42, .90,.26],
- ['Eggplant',   85,'8547af',.74,.54,1.10,.22],
- ['Cucumber',   50,'62bb58',.46,.63,1.30,.20],
- ['Pumpkin',   105,'fd8b23',.87,.85,1.50,.16],
- ['Melon',      82,'62aa55',.68,.76,1.40,.18],
- ['Squash',     55,'ffd74d',.62,.70,1.30,.20],
- ['Pea',        58,'95ce45',.51,.29, .60,.42],
- ['Bean',       52,'519d3c',.58,.34, .70,.38],
- ['Strawberry', 65,'ff374d',.28,.33, .80,.32],
- ['Blueberry', 120,'7194ff',.40,.64,1.20,.24],
- ['Daisy',      50,'fffbeb',.35,.27, .45,.46],
- ['Poppy',      62,'f64f38',.45,.30, .50,.44]
-]
+// A garden record holds these many crops the way every build reads them. Crops
+// added later go in an extra part, `more`, which an older page leaves alone.
+const recordedCrops=24
 const cropRoots=cropList.map(([,,,,radius,draw,tolerance])=>({radius,draw,tolerance}))
 const rootCell=2*Math.max(...cropRoots.map(r=>r.radius))
 globalThis.worldContent?.seedCatalog?.(cropList)
@@ -41,7 +14,8 @@ function gardenModel(m,initial,utc){
  const crops=cropList
  const status=['Healthy','Thirsty','Beetles','Blight','Sunburn','Dead','Cold stress','Low light']
  const stages=['Seed','Sprout','Young','Growing','Flowering','Harvest','Stubble']
- const plots=initial?.plots?.map(p=>({...p}))||[],basket=crops.map((_,i)=>initial?.basket?.[i]??0)
+ const plots=[...initial?.plots||[],...initial?.more?.plots||[]].map(p=>({...p})),
+  basket=crops.map((_,i)=>(i<recordedCrops?initial?.basket?.[i]:initial?.more?.basket?.[i-recordedCrops])??0)
  let days=initial?.days??0
  function publish(){
   climate?.publish(m,epoch+days*day)
@@ -202,21 +176,29 @@ function gardenModel(m,initial,utc){
   }
   if(startAge!==Math.floor(days)||startDay!==Math.floor((epoch+days*day)/day))publish()
  }
- function snapshot(){return {days,plots:plots.map(p=>({...p})),basket:basket.slice()}}
+ function snapshot(){
+  const old=[],late=[],record={days,plots:old,basket:basket.slice(0,recordedCrops)},rest=basket.slice(recordedCrops)
+  for(const p of plots)(p.type<recordedCrops?old:late).push({...p})
+  if(late.length||rest.some(n=>n))record.more={plots:late,basket:rest}
+  return record
+ }
  return {advance,rebase,conditionsAt,efficiency,sunlight,find,rootSpace,rootLayout,competition,plant,harvest,snapshot,crops,plots,basket,stages,status,stage,date,get days(){return days}}
 }
 function checkGarden(data){
  if(data==null)return
  const within=(n,a,b)=>Number.isFinite(n)&&n>=a&&n<=b
- if(!within(data.days,0,102632)||!Array.isArray(data.basket)||![3,cropList.length].includes(data.basket.length)||
-  data.basket.some(n=>!Number.isSafeInteger(n)||n<0)||!Array.isArray(data.plots)||data.plots.length>bedLimit||
-  data.plots.some(p=>!p||![p.type,p.issue].every(Number.isInteger)||!within(p.x,-30000000,30000000)||
-   !within(p.y,-16000000,16000000)||!within(p.z,-30000,30000)||!within(p.type,0,data.basket.length-1)||!within(p.issue,0,7)||
-   !within(p.born,0,data.days)||!within(p.ripe,-1,data.days)||typeof p.picked!=='boolean'||(p.grazed!=null&&typeof p.grazed!=='boolean')||
-   ![p.damage,p.wet,p.g].every(n=>within(n,0,1))))throw Error('Invalid garden record')
+ const counts=a=>Array.isArray(a)&&a.every(n=>Number.isSafeInteger(n)&&n>=0)
+ const beds=(a,from,to)=>Array.isArray(a)&&a.every(p=>p&&[p.type,p.issue].every(Number.isInteger)&&within(p.x,-30000000,30000000)&&
+  within(p.y,-16000000,16000000)&&within(p.z,-30000,30000)&&within(p.type,from,to-1)&&within(p.issue,0,7)&&
+  within(p.born,0,data.days)&&within(p.ripe,-1,data.days)&&typeof p.picked==='boolean'&&(p.grazed==null||typeof p.grazed==='boolean')&&
+  [p.damage,p.wet,p.g].every(n=>within(n,0,1)))
+ const {more}=data
+ if(!within(data.days,0,102632)||!counts(data.basket)||![3,recordedCrops].includes(data.basket.length)||!beds(data.plots,0,data.basket.length)||
+  more!=null&&(!counts(more.basket)||more.basket.length>cropList.length-recordedCrops||!beds(more.plots,recordedCrops,recordedCrops+more.basket.length))||
+  data.plots.length+(more?.plots.length||0)>bedLimit)throw Error('Invalid garden record')
 }
 globalThis.garden=(()=>{
- const packets=cropList.map(([name,days,color],i)=>{
+ const packets=cropList.map(([name,days,color,,,,,more],i)=>{
   if(i<3)return $('seed'+name)
   const b=document.createElement('button')
   b.id='seed'+name
@@ -236,19 +218,12 @@ globalThis.garden=(()=>{
    ...Array(2).fill('<g transform="translate(24 24)">'+Array.from({length:8},(_,i)=>'<ellipse cy="-12" rx="7" ry="11" transform="rotate('+45*i+')"/>').join('')+'<circle r="9" fill="'+(i===22?'#efa91e':'#502532')+'"/></g>')
   ][i-3]
   b.title=name+' · '+days+' days'
-  b.innerHTML='<svg viewBox="0 0 48 48"><g fill="#'+color+'">'+(i<22?'<path fill="#8bda5c" d="M24 18Q8 16 9 4Q20 4 23 12Q28 0 40 4Q37 17 24 18"/>':'')+shape+'</g><ellipse cx="17" cy="22" rx="4" ry="2.4" fill="#ffffff66"/></svg><span>'+name+'</span>'
+  b.innerHTML=more?.picture?'<svg viewBox="0 0 48 48">'+more.picture+'</svg><span>'+name+'</span>':'<svg viewBox="0 0 48 48"><g fill="#'+color+'">'+(i<22?'<path fill="#8bda5c" d="M24 18Q8 16 9 4Q20 4 23 12Q28 0 40 4Q37 17 24 18"/>':'')+shape+'</g><ellipse cx="17" cy="22" rx="4" ry="2.4" fill="#ffffff66"/></svg><span>'+name+'</span>'
   $('seedPacks').append(b)
   return b
  })
  const farmWheel=createActionDial($('farmDial'),$('farmPlant'))
- const groups=[
-  ['Roots',[3,0,6,7,8,9,10,11]],
-  ['Veggies',[1,4,5,12,13]],
-  ['Vines',[15,14,16,17]],
-  ['Berries',[20,21]],
-  ['Pods',[18,19]],
-  ['Flowers',[2,22,23]]
- ]
+ const groups=cropGroups
  const categories=groups.map(([name,indices],i)=>{
   const b=document.createElement('button')
   b.id='seeds'+name
@@ -399,7 +374,12 @@ globalThis.garden=(()=>{
    m.shownLight?.(skyRules.dayLock&&Number.isFinite(p.sun?.[2])?p.sun[2]:2)
   }
   globalThis.wildlifeClock?.signs(m)
-  collectBites();published.length=0;bufferMesh=m
+  collectBites();published.length=0
+  // A crop without a garden model of its own is drawn as its field's plant.
+  if(bufferMesh!==m)cropList.forEach(([,,color,,,,,more],i)=>{
+   if(i>=recordedCrops)m.cropForm?.(i,globalThis.farmland?.kindOf(more.field)??0,more.clump||1,parseInt(color,16))
+  })
+  bufferMesh=m
   const a=new Float32Array(m.memory.buffer,m.cropData(),1+8*bedLimit)
   a[0]=0
   if(room||(p.body||0)!==(globalThis.groundId||0)||p.h>180||!model)return
@@ -581,7 +561,7 @@ globalThis.garden=(()=>{
   const {x,y}=point,old=walking.roots,revision=m.contactStamp()
   if(old&&old.revision===revision&&s.time-old.time<.36&&Math.hypot(x-old.x,y-old.y)<.6)return old.list
   // Copy the short-lived shared site buffer before another tool reuses it.
-  const a=new Float32Array(m.memory.buffer,m.rootSites(x,y,+(typeof festive!=='undefined'&&festive)),1+768*8)
+  const a=new Float32Array(m.memory.buffer,m.rootSites(x,y),1+768*8)
   const plants=[],grass=[],seen=new Set(),level=m.terrainLevel(x,y)
   for(let j=0;j<a[0];j++){
    const k=1+8*j,type=a[k],u=a[k+3],v=a[k+4],h=a[k+6],d=Math.hypot(x-u,y-v)
@@ -812,7 +792,7 @@ globalThis.garden=(()=>{
    if(!repeating)say('Soil prepared · Choose Seeds')
   }else{
    const bed=g.plant(x,y,selected)
-   if(!bed)return !repeating&&say(g.plots.length>=bedLimit&&!g.plots.some(p=>p.picked||p.issue===5)?'4096 crops growing · Harvest to plant more':'Aim at exposed soil')
+   if(!bed)return !repeating&&say(g.plots.length>=bedLimit&&!g.plots.some(p=>p.picked||p.issue===5)?bedLimit+' crops growing · Harvest to plant more':'Aim at exposed soil')
    globalThis.lessons?.mark('plant')
    if(walking)walking.sow={bed,start:s.time}
    if(!repeating)say(g.crops[selected][0]+' planted')
@@ -833,15 +813,13 @@ globalThis.garden=(()=>{
   tilling=true;verb='Prepare';arrange()}
  $('farmSeeds').onclick=()=>arrange(0)
  $('farmPlant').onclick=()=>{if(!back())work()}
- function food(){
-  if(!model||room)return
-  const i=model.basket.findIndex(n=>n>0)
-  if(i<0)return
-  return {name:'Harvest',art:packets[i].querySelector('svg').outerHTML,note:'Eat '+cropList[i][0]+' · '+model.basket[i]+' left',choose:()=>{
-   if(room||!model?.basket[i])return
-   model.basket[i]--;trail.eat();notify('Ate '+cropList[i][0]);globalThis.worlds?.auto?.()
-  }}
- }
+ globalThis.harvest?.join({
+  count:i=>!room&&model?.basket[i]||0,
+  take(i){
+   if(room||!model?.basket[i])return false
+   model.basket[i]--;globalThis.worlds?.auto?.();return true
+  }
+ })
  function navigate(edge,x=0,y=0,dt=0){
   return farmWheel.input(edge,x,y,dt)
  }
@@ -872,5 +850,5 @@ globalThis.garden=(()=>{
    alpine.hydro().seedAim(sow.bed.x-x,sow.bed.y-y,sow.bed.z)
   }
  }
- return {impact,undoImpact,get siteRevision(){return siteRevision},beds:()=>room?[]:model?.plots||[],seeds,seedMenu,get sowing(){return !!walking&&!tilling},get seedName(){return cropList[selected][0]},get packet(){return {name:cropList[selected][0],art:packetArt(selected)}},food,press,release,back,track,hands,key:dialKey,get days(){return tick().days+seconds/86400},clock,adjust,elapse,get clockBlocked(){return !!room},clockSteps:Object.keys(speeds),get stamp(){return stamp()},get speed(){return paceLabel()},get calendar(){return stamp()+' · '+paceLabel()},activeRate:key=>speeds[key]===rate,onFoot,leave,update,groundKey,groundPad,soilLayer,get walking(){return !!walking},get choosing(){return page>=0},setup,pass,inspect,work,draw,pad:navigate,snapshot,restore,validate:checkGarden}
+ return {impact,undoImpact,get siteRevision(){return siteRevision},beds:()=>room?[]:model?.plots||[],seeds,seedMenu,get sowing(){return !!walking&&!tilling},get seedName(){return cropList[selected][0]},get packet(){return {name:cropList[selected][0],art:packetArt(selected)}},packetArt,press,release,back,track,hands,key:dialKey,get days(){return tick().days+seconds/86400},clock,adjust,elapse,get clockBlocked(){return !!room},clockSteps:Object.keys(speeds),get stamp(){return stamp()},get speed(){return paceLabel()},get calendar(){return stamp()+' · '+paceLabel()},activeRate:key=>speeds[key]===rate,onFoot,leave,update,groundKey,groundPad,soilLayer,get walking(){return !!walking},get choosing(){return page>=0},setup,pass,inspect,work,draw,pad:navigate,snapshot,restore,validate:checkGarden}
 })()

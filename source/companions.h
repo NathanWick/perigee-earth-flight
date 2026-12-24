@@ -193,7 +193,7 @@ void draw(int begin=0,int end=nPets){
    }else if(type==10||type==11||(type>=21&&type<=23)){
     float z=ground(x,y)+(ridden()?0:fallen?.18f:loft+.21f*k);
     float beat=type==11||type==23?17:type==10?5:8;
-    migration::wings(x,y,z,a,k,(1-resting)*sin1(T*beat+phase),type,0);
+    migration::wings(x,y,z,a,k,(1-resting)*sin1(T*beat+phase),type,0,phase);
    }else migration::creature(type,x,y,a,k,phase,p[8],0);
 
    loft=oldLoft;resting=oldRest;

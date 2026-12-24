@@ -66,8 +66,8 @@ try{
  const [m,n]=await both(horse);assert(m&&n&&Math.hypot(m[0]-n[0],m[1]-n[1])<2.5,'it stays where the rider got off')
 
  // A village door and a crop.
- const door=()=>{const m=alpine.hydro();return new Float32Array(m.memory.buffer,m.villageDoor(0),8)[5]}
- await a.evaluate(()=>{const m=alpine.hydro(),d=new Float32Array(m.memory.buffer,m.villageDoor(0),8);go(d[0]+.2,d[1]-1.7)});await b.evaluate(()=>go(0,-55));await a.waitForTimeout(400)
+ const door=()=>{const m=alpine.hydro();return new Float32Array(m.memory.buffer,m.doorAt(0),8)[5]}
+ await a.evaluate(()=>{const m=alpine.hydro(),d=new Float32Array(m.memory.buffer,m.doorAt(0),8);go(d[0]+.2,d[1]-1.7)});await b.evaluate(()=>go(0,-55));await a.waitForTimeout(400)
  assert.equal(await b.evaluate(door),0);assert((await a.evaluate(()=>villageDoors.press(0))).open)
  await b.waitForTimeout(1200);assert.equal(await b.evaluate(door),1,'the door opened for both')
  await both(()=>go(20,116,0,.6));await a.waitForTimeout(700)
@@ -82,11 +82,25 @@ try{
  assert.deepEqual(await a.evaluate(()=>[netState,s.rover.kind,Math.abs(s.rover.spin)<6.3]),['','ski',true])
  assert.deepEqual(refused,[],'the room refused nothing')
 
+ // A Titan walks over to one of them, bows, then strikes. The other sees it all.
+ await both(()=>{keys={};if(s.rover)buggy.toggle('ski')})
+ await a.evaluate(()=>go(5000,8000));await b.evaluate(()=>go(5030,8000));await a.waitForTimeout(800)
+ await a.evaluate(()=>liveWorld.post([4,70000901,4550,8800,1.04,-1,0]))
+ const titan=()=>{const o=giants.hosts().find(h=>h.id===70000901)?.actor||giants.lodger(70000901);return o?.posture&&{t:o.poseTime,x:o.x,y:o.y,yaw:o.yaw,bend:o.posture.bend,errand:o.errand?.kind,start:o.errand?.at,who:o.errand?.who,moves:o.moves.map(q=>[q.kind,q.t,...q.to])}}
+ const same=async(what)=>{const [p,q]=await both(titan);assert.deepEqual([p.errand,p.start,p.who,p.moves],[q.errand,q.start,q.who,q.moves],what);return [p,q]}
+ for(const p of [a,b])await p.waitForFunction(`(${titan})()?.bend>1`,null,{timeout:120000,polling:200})
+ const [bowA,bowB]=await same('both see the same visit')
+ assert(Math.hypot(bowA.x-bowB.x,bowA.y-bowB.y)<.01&&Math.abs(bowA.yaw-bowB.yaw)<1e-4,'it stands in the same place')
+ await shot('titan-looks')
+ await a.evaluate(()=>{const [x,y]=alpine.local(s);liveWorld.post([14,70000901,2,x,y,alpine.hydro().terrainLevel(x,y),0])})
+ await until(b,`(${titan})()?.moves.length===1`);await same('and the same blow');await b.waitForTimeout(6200);await shot('titan-strikes')
+ assert.deepEqual(refused,[],'the room takes what a Titan does')
+
  // Even so, one bad action costs that action and no more.
  await a.evaluate(()=>{keys={};liveWorld.post([12,-9,0]);liveWorld.post([12,1,1])})
  await a.waitForTimeout(400);await until(a,'joined&&!liveWorld.queued()')
  // The other player hears of it at their next check-in.
- await until(b,'new Float32Array(alpine.hydro().memory.buffer,alpine.hydro().villageDoor(1),8)[5]===1')
+ await until(b,'new Float32Array(alpine.hydro().memory.buffer,alpine.hydro().doorAt(1),8)[5]===1')
  assert.deepEqual(errors,[])
- console.log('Two players: parked vehicles, one driver at a time, stances, mounts, doors, crops, submarine, jet ski and recovery passed')
+ console.log('Two players: parked vehicles, one driver at a time, stances, mounts, doors, crops, submarine, jet ski, a Titan and recovery passed')
 }finally{await browser.close()}

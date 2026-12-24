@@ -233,8 +233,7 @@ int collect(int layer,int i,int j,int rows){
   if(standing(p,id,z))put(p,id,z,treeKind(p.x,p.y,p.h,id,z),2240,west,south);
  };
  woodland::grounds::each(single);
- for(int k=0;k<int(sizeof(trees)/sizeof(Fir));k++)single(trees[k],hash(k*991));
- if(!params[131]){single({-6.18f,11.8f,7.42f},12);single({6.18f,11.8f,7.42f},24);}
+ planted([&](Fir p,U id,int){single(p,id);return false;});
  return filled;
 }
 API(standFill) int fill(int layer,int i,int j){pending.layer=-1;return collect(layer,i,j,1<<20);}
@@ -346,8 +345,7 @@ void near(){
  woodland::grounds::each([&](Fir p,U id){
   if(grovePart::owns(fl(p.x/woodland::spacing),fl(p.y/woodland::spacing))&&sq(p.x-X)+sq(p.y-Y)<reach*reach)one(p,id,terrainZ(p.x,p.y));
  });
- for(int k=0;k<int(sizeof(trees)/sizeof(Fir));k++)if(grovePart::owns(4*k,0))one(trees[k],hash(k*991),terrainZ(trees[k].x,trees[k].y));
- if(!params[131]&&grovePart::part<1){one({-6.18f,11.8f,7.42f},12,terrainZ(-6.18f,11.8f));one({6.18f,11.8f,7.42f},24,terrainZ(6.18f,11.8f));}
+ planted([&](Fir p,U id,int row){if(grovePart::owns(4*row,0))one(p,id,terrainZ(p.x,p.y));return false;});
 }
 // Lamps throw shadows from collected faces. A plain stem is enough there. The
 // sun's maps are drawn from the real models instead.

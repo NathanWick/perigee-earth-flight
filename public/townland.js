@@ -37,7 +37,8 @@ globalThis.townland=(()=>{
   function member(a,b,w,t,side,color,style){
    if(!m.groundsMember(site,...a,...b,w,t,...side,color,style))throw Error('Invalid town section '+[a,b,w,t,style])
   }
-  function group(work){built.push(m.groundsGroup?.());work();m.groundsEndGroup?.()}
+  // Whatever is put up as one group also comes down as one, see collapse.js.
+  function group(work,kind='house'){built.push(m.groundsGroup?.(globalThis.kinds?.list[kind]?.building||0));work();m.groundsEndGroup?.()}
   // x runs along the front, y into the building. Turn 1 faces south, 3 north.
   function frame(u,v,turn=0,base=ground(u,v)){
    const [x0,y0]=at(u,v),c=[0,1,0,-1][turn],s=[-1,0,1,0][turn]
@@ -52,6 +53,11 @@ globalThis.townland=(()=>{
     dome:(x,y,z,h,r,color)=>member(p(x,y,z),p(x,y,z+h),r,0,[0,0,0],color,dome),
     cone:(x,y,z,h,r,top,color)=>member(p(x,y,z),p(x,y,z+h),r,top,[1,0,0],color,cone),
     ball:(x,y,z,w,l,h,color)=>member(p(x,y,z-h/2),p(x,y,z+h/2),w/2,l/2,d(1,0),color,foliage),
+    // A door in the front wall, from the middle of its threshold. Wide ones
+    // have two leaves. It opens inwards unless something stands there.
+    door:(x,y,z,wide,tall,color,{open=1,slides=0,hand=-1,leaves=wide>1.5&&!slides?2:1}={})=>{
+     if(m.groundsDoor&&!m.groundsDoor(site,...p(x,y,z),...d(1,0).slice(0,2),wide/2-.01,tall,leaves,hand,slides,open,color))throw Error('Invalid door '+[x,y,z])
+    },
     globe:(x,y,z,k,color)=>member(p(x,y,z-k/2),p(x,y,z+k/2),k/2,k/2,d(1,0),color,glow),
     // Raised letters across the front, readable from the street.
     text(word,x,y,z,h,color,style=trim){
@@ -68,7 +74,7 @@ globalThis.townland=(()=>{
 
   // ------------------------------------------------------- shared pieces
   // Four walls with a doorway and windows. The front door stands open.
-  function walls(f,{w,d,h=3,z=.18,wall,edge=white,door=0,wide=1.4,windows=true,pane=glass,sill=1,tall=1.25,base=0x9b958a,floor=0xb98a5a}){
+  function walls(f,{w,d,h=3,z=.18,wall,edge=white,door=0,wide=1.4,windows=true,leaf=edge,pane=glass,sill=1,tall=1.25,base=0x9b958a,floor=0xb98a5a}){
    const {box}=f,t=.2
    box(0,0,z/2-.1,w+.3,d+.3,z+.2,base);box(0,0,z+.01,w-.3,d-.3,.03,floor,furniture)
    const a=door-wide/2+w/2,b=w/2-door-wide/2
@@ -77,9 +83,10 @@ globalThis.townland=(()=>{
    box(door,-d/2,z+h/2+1.15,wide,t,h-2.3,wall)
    box(0,d/2,z+h/2,w,t,h,wall)
    for(const s of both){box(s*w/2,0,z+h/2,t,d,h,wall);for(const q of both)box(s*w/2,q*d/2,z+h/2,.32,.32,h,edge,near)}
-   // The door frame, and the leaf swung back against the wall.
+   // The door frame, and the door. It stands open until somebody shuts it.
    for(const s of both)box(door+s*(wide/2+.07),-d/2-.06,z+1.17,.14,.2,2.34,edge,near)
    box(door,-d/2-.06,z+2.38,wide+.36,.2,.16,edge,near)
+   f.door(door,-d/2,z,wide,2.28,leaf)
    if(windows)for(const [side,span] of [[-1,a],[1,b]])if(span>1.6){
     const x=side<0?-w/2+span/2:w/2-span/2,q=Math.min(2,span-.8)
     pane&&window_(f,x,-d/2,z+sill+tall/2,q,tall,edge,pane,0)
@@ -119,8 +126,9 @@ globalThis.townland=(()=>{
    for(const s of both){f.box(0,s*(d/2+.05),z+lip/2,w+.4,.26,lip+.1,edge,skyline);f.box(s*(w/2+.05),0,z+lip/2,.26,d+.4,lip+.1,edge,skyline)}
    if(cap)f.box(0,0,z+lip/2+.16,w-.2,d-.2,.3,cap,skyline)
   }
-  function lounge(f,w,d,z,cloth,wood=0x9a6a42){
-   const {box,pole}=f,b=furniture
+  // side -1 mirrors the room, for a front door on the left.
+  function lounge(f,w,d,z,cloth,wood=0x9a6a42,side=1){
+   const b=furniture,box=(x,...a)=>f.box(side*x,...a),pole=(x,...a)=>f.pole(side*x,...a)
    box(-w/4,d/2-.75,z+.26,2.1,.85,.4,cloth,b);box(-w/4,d/2-.38,z+.6,2.1,.22,.62,cloth,b)
    for(const s of both)box(-w/4+s*1.05,d/2-.75,z+.36,.2,.85,.6,cloth,b)
    box(-w/4,-.2,z+.02,2.6,1.9,.03,0xf0d9a8,b)
@@ -210,13 +218,13 @@ globalThis.townland=(()=>{
     [-27,-52,3,0xb9c9f2,0x9a5b4a,0xf2766b],[-27,-26,3,0xfff0b8,0x4f9a86,0xd4588a]]
    for(const [a,b,turn,wall,roof,door] of homes)group(()=>{
     const f=frame(U+a,V+b,turn),{box}=f,w=11,d=8.4
-    walls(f,{w,d,wall,door:-1.2,h:3.1});gable(f,{w,d,z:3.28,rise:2.5,roof,wall})
+    walls(f,{w,d,wall,door:-1.2,leaf:door,h:3.1});gable(f,{w,d,z:3.28,rise:2.5,roof,wall})
     // An attic dormer, a chimney and a one-car garage.
     box(2.6,-d/2+1.6,4.6,2.4,2.2,1.7,wall);f.pitch(2.6,-d/2-.1,5.3,1,6.1,3,.2,roof);window_(f,2.6,-d/2+.5,4.65,1.3,.95,white,glass,0)
     box(-3.6,1.6,5.4,1,.9,2.6,0xa9604a,skyline);box(-3.6,1.6,6.75,1.24,1.14,.22,white,skyline)
     box(w/2+2.3,.9,1.5,4.4,6.6,3,wall);box(w/2+2.4,.9,3.12,5,7.2,.26,roof,skyline);box(w/2+2.3,-2.46,1.2,3.4,.12,2.3,white,near);for(const z of [.65,1.2,1.75])box(w/2+2.3,-2.54,z,3.3,.05,.07,0xc9c4b8,furniture)
-    // Door swung inwards, a step, a mat and a porch roof.
-    box(-1.95,-d/2+.75,1.3,.09,1.3,2.2,door,near);box(-1.2,-d/2-.7,.08,2.2,1.1,.2,walk);box(-1.2,-d/2-.75,.2,1.1,.6,.04,door,furniture)
+    // A step, a mat and a porch roof.
+    box(-1.2,-d/2-.7,.08,2.2,1.1,.2,walk);box(-1.2,-d/2-.75,.2,1.1,.6,.04,door,furniture)
     f.pitch(-1.2,-d/2-1.6,2.75,-d/2,3.1,2.8,.14,roof);for(const s of both)f.pole(-1.2+s*1.2,-d/2-1.4,0,2.75,.08,white,near)
     lounge(f,w,d,.2,door)
    })
@@ -286,7 +294,7 @@ globalThis.townland=(()=>{
     walls(f,{w,d,wall,door:i%2?2.4:-2.4,h:2.9});gable(f,{w,d,z:3.08,rise:3.1,roof,wall,cap:snow})
     box(i%2?-2.7:2.7,1.4,5.6,.95,.95,2.8,0x8a5444,skyline);box(i%2?-2.7:2.7,1.4,7.06,1.15,1.15,.24,snow,skyline)
     const x=i%2?2.4:-2.4;box(x,-d/2-.7,.08,2,1.1,.2,0x9b958a);f.pitch(x,-d/2-1.4,2.6,-d/2,3,2.4,.14,roof,near);f.pitch(x,-d/2-1.45,2.76,-d/2,3.16,2.5,.2,snow,near)
-    lounge(f,w,d,.2,[0xb4593f,0x5f83ad,0x6f8f5a][i%3])
+    lounge(f,w,d,.2,[0xb4593f,0x5f83ad,0x6f8f5a][i%3],undefined,i%2?1:-1)
     // A snowman or a woodpile in the yard.
     if(i%2){const s=-x*1.3;f.ball(s,-d/2-3,.5,1.2,1.2,1.1,snow);f.ball(s,-d/2-3,1.32,.9,.9,.85,snow);f.ball(s,-d/2-3,1.95,.62,.62,.6,snow);f.cone(s,-d/2-3.3,1.93,.04,.05,.04,0xe8762c);f.pole(s,-d/2-3,2.2,.32,.2,ink,rail);f.pole(s,-d/2-3,2.2,.05,.34,ink,rail);f.beam([s-.95,-d/2-3,1.75],[s+.95,-d/2-3,1.6],.035,0x5a4636,furniture);f.beam([s,-d/2-3.33,1.94],[s,-d/2-3.62,1.9],.04,0xe8762c,furniture)}
     else for(let r=0;r<3;r++)for(let q=0;q<6-r;q++)f.beam([w/2+.35,-1.6+q*.34+r*.17,.2+r*.29],[w/2+1.35,-1.6+q*.34+r*.17,.2+r*.29],.16,q%2?0x9a6b42:0x83552f,furniture)
@@ -322,15 +330,19 @@ globalThis.townland=(()=>{
    const homes=[[21,-54,0xf5f1e6,0x2f4f6f],[21,-34,0xb7c9d6,0x8a2f34],[21,-14,0xf0dca4,0x2f5a48],[21,6,0xd9b3a0,0x3b3f55]]
    homes.forEach(([a,b,wall,door],i)=>group(()=>{
     const f=frame(U+a,V+b,1),{box}=f,w=10.4,d=8.6
-    walls(f,{w,d,wall,h:5.9,tall:1.35,base:0x8c7f74})
+    walls(f,{w,d,wall,leaf:door,h:5.9,tall:1.35,base:0x8c7f74})
     // Clapboards, an upper row of shuttered windows and a widow's walk.
-    for(let k=1;k<9;k++)box(0,-d/2-.1,.2+k*.66,w,.05,.05,0xffffff&(wall-0x101010),furniture)
+    for(let k=1;k<9;k++){
+     const z=.2+k*.66,c=0xffffff&(wall-0x101010),gap=z<2.6?.92:0 // not across the door
+     if(gap)for(const s of both)box(s*(w/4+gap/2),-d/2-.1,z,w/2-gap,.05,.05,c,furniture)
+     else box(0,-d/2-.1,z,w,.05,.05,c,furniture)
+    }
     for(const x of [-3.2,0,3.2]){window_(f,x,-d/2,4.6,1.15,1.35,white,glass,0);for(const s of both)box(x+s*.86,-d/2-.16,4.6,.42,.1,1.45,door,near)}
     for(const x of [-3.2,3.2])for(const s of both)box(x+s*1.28,-d/2-.16,1.8,.4,.1,1.35,door,near)
     box(0,.4,3.12,w-.4,d-1.2,.14,0xb98a5a)
     gable(f,{w,d,z:6.08,rise:i%2?2.6:3.3,roof:shingle[i%3],wall,over:.45})
     for(const s of both)box(s*(w/2-1.1),.2,8.6,1,1,3,0x99503f,skyline)
-    box(0,-d/2-.75,.1,2.6,1.5,.3,0x8c7f74);for(const s of both)f.pole(s*1.1,-d/2-1.2,.2,2.5,.12,white,near);box(0,-d/2-.8,2.85,3,1.6,.24,white,near);box(-.62,-d/2+.66,1.3,.09,1.2,2.2,door,near)
+    box(0,-d/2-.75,.1,2.6,1.5,.3,0x8c7f74);for(const s of both)f.pole(s*1.1,-d/2-1.2,.2,2.5,.12,white,near);box(0,-d/2-.8,2.85,3,1.6,.24,white,near)
     lounge(f,w,d,.2,door)
    }))
    // White chapel with a tall steeple.
@@ -442,7 +454,7 @@ globalThis.townland=(()=>{
    })
    // Shops shaped like what they sell, one in each quarter.
    const ring=(k,r=30)=>[r*Math.sin(k),r*Math.cos(k)]
-   function shell(f,w,d,wall,door,h=3.2){walls(f,{w,d,h,wall,edge:white,wide:1.8,sill:.8,tall:1.4,pane:0xbdeaf7,floor:0xfbe6b8});f.box(-1.05,-d/2+.8,1.3,.1,1.4,2.2,door,near)}
+   function shell(f,w,d,wall,door,h=3.2){walls(f,{w,d,h,wall,leaf:door,edge:white,wide:1.8,sill:.8,tall:1.4,pane:0xbdeaf7,floor:0xfbe6b8});f.box(-1.05,-d/2+.8,1.3,.1,1.4,2.2,door,near)}
    // Adoption house: a giant kennel with ears and a paw over the door.
    group(()=>{
     const f=frame(27,-25,1),w=12,d=9.4;shell(f,w,d,0xffe9b0,pink);front(f,{w,d,z:3.38,rise:3.4,roof:0xf0524f,wall:0xffe9b0,over:.8})

@@ -20,6 +20,8 @@ void show(int t,float x,float y,float a,float phase,float k,U seed,float dive=1e
  float wave=sin1(phase*3),sway=sin1(phase*5);
  bool mounted=bonds::ridden(),swimming=afloat&&!mounted&&waterDepth(x,y)>0;
  if(dive<1e6f){swimming=true;z=dive;}
+ // Ducks, swans and penguins sit on the water wherever it is too deep to stand.
+ else if((f==duck||f==penguin)&&!mounted&&!bonds::active&&waterDepth(x,y)>.24f*k){swimming=true;z=freeSurface(x,y);}
  else if(swimming)z=(bonds::active?ground:freeSurface(x,y))+cruise(x,y,k,phase);
  if(fly&&!mounted)z+=loft>=0?loft:1.44f+.29f*wave;
  if(f==frog&&!mounted)z+=.43f*mx(0,wave)*strideWeight;
@@ -38,7 +40,7 @@ void show(int t,float x,float y,float a,float phase,float k,U seed,float dive=1e
   axisY=side*cos1(bank)+up*sin1(bank);
   axisZ=up*cos1(bank)-side*sin1(bank);
   origin=origin+(up-axisZ)*.88f;
- }else if(!foldBody&&!mounted&&(swimming||fly)){
+ }else if(!foldBody&&!mounted&&(swimming||fly)&&f!=duck&&f!=penguin&&avian::lookOf(t)<0){
   // Bank around the spine. Keep the contact point and seat stationary.
   float roll=swimming?.062f*sin1(phase*2.1f+.8f):.092f*sin1(phase*2.4f)*strideWeight;
   V side=axisY;
@@ -61,6 +63,13 @@ void show(int t,float x,float y,float a,float phase,float k,U seed,float dive=1e
  };
  auto tag=[&](float l,float h,float r){bonds::band(pos(l-.1f,0,h),pos(l+.1f,0,h),r*k,k,.5f);};
  if(beasts::draw({t,x,y,z,a,k,phase,d,seed,self,swimming,mounted}))return;
+ if(const int look=avian::lookOf(t);look>=0){
+  const float open=foldBody?0:loft>=0?sm(.05f,.55f,loft)*(1-sm(.31f,.92f,resting)):params[145]==3&&(f==owl||t==131)?0:1;
+  if(open<.1f&&d<18)contact(x,y,.45f*k,.32f*k,d,z,rgb(0x3c4833),true);
+  avian::tilt(open);
+  avian::draw(look,t,d,k,seed,open,avian::beatAt(look,phase));
+  return;
+ }
  if(lod>34&&k<.8f){ball(0,0,.22f,.52f,.24f,.24f,c);return;}
  if(!(mounted&&afloat)&&(!fly||loft>=0&&loft<.12f)&&!swimming&&d<18)contact(x,y,.45f*k,.32f*k,d,z,rgb(0x3c4833),true);
 #ifndef FAUNA_LOOK // The quick build of fauna-build.sh leaves the older rigs out.

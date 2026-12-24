@@ -221,6 +221,12 @@ void buggy(V eyePoint,const float *pilot=grove::pilot){
   origin=pivot-u*.94f;
  }
  axisX=f;axisY=r;axisZ=u;
+ // A passenger car, in the shape and paint it has in the street. The page
+ // draws it itself when there is a graphics card (metro.js).
+ if(pilot[22]>=6){
+  if(!gpu&&!shadowPass)motor::show(origin,f,r,u,int(pilot[22])-6,1,{},rgb(U(pilot[23])),root(dot(eyePoint-origin,eyePoint-origin)));
+  return;
+ }
  garage::Rig rig={{origin,f,r,u},f0,r0,up,pilot,{pilot[15]?rgb(0xff3a22):rgb(0xb3211c),.3f,0,pilot[15]!=0}};
  coach::begin(origin+u*.9f,!pilot[4]);
  const int kind=int(pilot[22]);

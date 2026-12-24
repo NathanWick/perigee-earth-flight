@@ -1,8 +1,8 @@
-// The doors of Pinecrest's houses, and what their fittings leave room for.
-// The engine (source/fittings.h) owns every piece, its contact and its
-// picture. This file opens doors, and asks fittings to step aside where a
-// player has already built. Nothing here is saved: doors are shut when a
-// world opens, and room for a build follows from the build itself.
+// Every door a building came with, in Pinecrest, the towns and on the farms,
+// and what the village's fittings leave room for. The engine (source/doors.h,
+// fittings.h) owns every piece, its contact and its picture. This file opens
+// doors, and asks fittings to step aside where a player has already built. Nothing here is saved: doors are as
+// their builders left them when a world opens, and room for a build follows from the build itself.
 globalThis.villageDoors=(()=>{
  const reach=2.1,hold=.1
  const moving=new Map(),guests=new Map()
@@ -10,27 +10,31 @@ globalThis.villageDoors=(()=>{
  let mesh,boxes=[],stamp,geo
  const engine=()=>{
   const m=typeof alpine==='undefined'?null:alpine.hydro?.()
-  if(!m?.villageDoors||s.body||!m.villageDoors())return
+  if(!m?.doorsNear||s.body)return
   return m
  }
  const row=(m,at,n)=>at?Array.from(new Float32Array(m.memory.buffer,at,n)):null
  function door(m,i){
-  const q=row(m,m.villageDoor(i),8)
-  return q&&q[7]?{i,x:q[0],y:q[1],z:q[2],half:q[3],tall:q[4],state:q[5],swing:q[6]}:null
+  const q=row(m,m.doorAt(i),12)
+  if(!q||!q[7])return null
+  const [x,y,z,half,tall,state,swing,,ax,ay,leaves,hang]=q
+  // Metres along the wall and into the building.
+  const local=(u,v)=>[(u-x)*ax+(v-y)*ay,(v-y)*ax-(u-x)*ay]
+  return {i,x,y,z,half,tall,state,swing,ax,ay,leaves,slides:hang>2,hand:hang>2?hang-4:hang,local}
  }
+ const near=(m,x,y,r)=>{const at=m.doorsNear(x,y,r);return Array.from(new Int32Array(m.memory.buffer,at+4,new Int32Array(m.memory.buffer,at,1)[0]))}
  const feet=()=>(s.feet??mesh?.elevation(...alpine.local(s))??0)+(s.jump||0)
  // The door in front of a walker, by the same rule as a player's own doors:
  // near enough to reach, and in view. An open one answers from its doorway.
  function use(x,y){
-  if(far(x,y))return null
   const m=engine();if(!m)return null
   mesh=m
   const list=[],z=feet()
-  for(let i=m.villageDoors()-1;i>=0;i--){
+  for(const i of near(m,x,y,4)){
    const d=door(m,i)
-   if(!d||Math.abs(d.x-x)>4||Math.abs(d.y-y)>4||Math.abs(d.z-z)>1.2)continue
-   const range=Math.hypot(Math.max(d.x-d.half,Math.min(d.x+d.half,x))-x,d.y-y)
-   if(range<=reach)list.push({d,key:i,hull:aiming.box(d.x,d.y,d.half,.08,d.z,d.z+d.tall),range,facing:.42,open:true})
+   if(!d||Math.abs(d.z-z)>1.2)continue
+   const [u,v]=d.local(x,y),range=Math.hypot(Math.max(0,Math.abs(u)-d.half),v)
+   if(range<=reach)list.push({d,key:i,hull:aiming.box(d.x,d.y,Math.abs(d.ax)*d.half+Math.abs(d.ay)*.08,Math.abs(d.ay)*d.half+Math.abs(d.ax)*.08,d.z,d.z+d.tall),range,facing:.42,open:true})
   }
   const found=list.length?aiming.pick('village door',aiming.line(z-(s.jump||0),m),list):null
   return found&&{label:found.d.state?'Close door':'Open door',village:found.d.i,range:found.range,aim:found.aim}
@@ -39,7 +43,7 @@ globalThis.villageDoors=(()=>{
   const d=door(mesh,i);if(!d||d.state===state)return false
   mesh.turnDoor(i,state)
   // One leaf of planks, 5 cm thick.
-  const kg=560*d.half*d.tall*.05
+  const kg=560*(d.leaves>1?1:2)*d.half*d.tall*.05
   moving.set(i,{from:d.swing,to:state,start:s.time,time:things.swingTime(kg),slow:Math.min(1,kg/60)})
   return true
  }
@@ -48,22 +52,23 @@ globalThis.villageDoors=(()=>{
   const m=engine();if(!m)return
   mesh=m
   const d=door(m,i);if(!d||moving.has(i))return
-  const [x,y]=alpine.local(s)
-  if(d.state&&Math.abs(x-d.x)<d.half+.1&&Math.abs(y-d.y)<.34)return 'blocked'
+  const [x,y]=alpine.local(s),[u,v]=d.local(x,y)
+  if(d.state&&Math.abs(u)<d.half+.1&&Math.abs(v)<.34)return 'blocked'
   guests.delete(i)
-  // Away from whoever opens it.
-  const state=d.state?0:y<d.y?1:-1
+  // Away from whoever opens it, unless something stands there.
+  const away=d.slides||v<0?1:-1,state=d.state?0:m.doorFits(i,away)||!m.doorFits(i,-away)?away:-away
   if(!turn(i,state))return
   if(typeof liveWorld!=='undefined')liveWorld.post([12,i,state])
-  const side=y<d.y?-1:1,k=x<d.x?-1:1
+  const side=v<0?-1:1,k=d.leaves>1?u<0?-1:1:d.hand
   return {open:!d.state,at:()=>pull(door(mesh,i)||d,k,side)}
  }
  // Where the hand holds: the bar on this side of one leaf.
  function pull(d,k,side){
-  const a=d.swing*Math.PI/2,r=d.half-.12
-  const across=side*(.115+.03)
-  // Turning a leaf north moves its south face toward the middle.
-  return [d.x+k*(d.half-r*Math.cos(a))+k*across*Math.sin(a),d.y+r*Math.sin(a)+across*Math.cos(a),d.z+1.07]
+  const wide=d.leaves>1?d.half:2*d.half,a=d.slides?0:d.swing*Math.PI/2,r=wide-.12
+  const across=side*(.115+.03),along=d.slides?Math.abs(d.swing)*.94*wide:0
+  // Turning a leaf inwards moves its outer face toward the middle.
+  const u=k*(d.half+along-r*Math.cos(a))+k*across*Math.sin(a),v=r*Math.sin(a)+across*Math.cos(a)
+  return [d.x+u*d.ax-v*d.ay,d.y+u*d.ay+v*d.ax,d.z+1.07]
  }
  function tick(){
   const m=engine();if(!m){moving.clear();guests.clear();return}
@@ -91,13 +96,14 @@ globalThis.villageDoors=(()=>{
   for(const p of peers.values()){
    const a=p.a;if(!a||a[0]||a[5]!==2)continue
    const [x,y]=alpine.local({lat:a[1],lon:a[2]})
-   if(Math.abs(x)<60&&Math.abs(y)<70)list.push([x,y])
+   list.push([x,y])
   }
-  for(let i=m.villageDoors()-1;i>=0;i--){
-   const d=door(m,i);if(!d)continue
-   const at=list.find(([x,y])=>Math.abs(x-d.x)<d.half+.15&&Math.abs(y-d.y)<1.1)
+  for(const i of new Set([...guests.keys(),...list.flatMap(([x,y])=>near(m,x,y,3.5))])){
+   const d=door(m,i);if(!d){guests.delete(i);continue}
+   const inside=q=>{const [u,v]=d.local(...q);return Math.abs(u)<d.half+.15&&Math.abs(v)<1.1}
+   const at=list.find(inside)
    if(at){
-    if(!d.state&&!moving.has(i))turn(i,at[1]<d.y?1:-1),guests.set(i,s.time)
+    if(!d.state&&!moving.has(i))turn(i,d.slides||d.local(...at)[1]<0?1:-1),guests.set(i,s.time)
     else if(guests.has(i))guests.set(i,s.time)
    }else if(guests.has(i)&&(s.time-guests.get(i)>2.5||s.time<guests.get(i))){
     const [x,y]=alpine.local(s)
@@ -109,7 +115,7 @@ globalThis.villageDoors=(()=>{
  // Anything a player built keeps its place. A door, window or piece of
  // furniture whose parts would run through it is left out.
  function room(m){
-  if(typeof forge==='undefined'||typeof fieldcraft==='undefined'||!fieldcraft.standingTimber)return
+  if(!m.villageDoors()||typeof forge==='undefined'||typeof fieldcraft==='undefined'||!fieldcraft.standingTimber)return
   const next=forge.activityRevision+'/'+m.fittingGroups()+'/'+m.stockCount()
   if(next===stamp)return
   stamp=next

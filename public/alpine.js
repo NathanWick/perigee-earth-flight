@@ -705,6 +705,7 @@ const alpine=(()=>{
    uniform float titanMist[12];
    uniform float titanSize[12];
    uniform vec4 titanTurn[12];
+   uniform vec2 titanTwist[4];
    out vec4 titanHide;
    out vec2 flank;
    uniform vec2 rimStep;
@@ -762,6 +763,9 @@ const alpine=(()=>{
      if(who<4){
       vec4 at=titanBone[who*12+joint];
       q-=at.xyz;
+      // The waist turns everything above it, and the neck the head.
+      float way=joint==0||joint>6?titanTwist[who][joint==11?1:0]:0.;
+      q.xy=mat2(cos(way),-sin(way),sin(way),cos(way))*q.xy;
       float c=cos(at.w),n=sin(at.w);
       q.xz=vec2(c*q.x+n*q.z,c*q.z-n*q.x);
       q.z+=float(joint)*317.;
@@ -1593,7 +1597,7 @@ const alpine=(()=>{
   const handoff=loc('handoff'),horizon=loc('surfaceHorizon')
   let pitsMoved=false
   const skyline=new Float32Array(m.memory.buffer,m.surfaceHorizon(),4)
-  const giantLoc=loc('titan[0]'),titan=new Float32Array(48),boneLoc=loc('titanBone[0]'),bones=new Float32Array(m.memory.buffer,m.boneData(),192),mistLoc=loc('titanMist[0]'),mists=new Float32Array(12),sizeLoc=loc('titanSize[0]'),sizes=new Float32Array(12),turnLoc=loc('titanTurn[0]'),turns=new Float32Array(48),lies=new Float32Array(m.memory.buffer,m.giantLies(),72),shadeLoc=loc('titanShade[0]'),shadesLoc=loc('titanShades'),shades=new Float32Array(32),footing=new Float32Array(m.memory.buffer,m.footData(),48),actors=new Float32Array(m.memory.buffer,m.giantBuffer(),192)
+  const giantLoc=loc('titan[0]'),titan=new Float32Array(48),boneLoc=loc('titanBone[0]'),bones=new Float32Array(m.memory.buffer,m.boneData(),192),mistLoc=loc('titanMist[0]'),mists=new Float32Array(12),sizeLoc=loc('titanSize[0]'),sizes=new Float32Array(12),twistLoc=loc('titanTwist[0]'),twists=new Float32Array(8),gaits=new Float32Array(m.memory.buffer,m.gaitData(),48),turnLoc=loc('titanTurn[0]'),turns=new Float32Array(48),lies=new Float32Array(m.memory.buffer,m.giantLies(),72),shadeLoc=loc('titanShade[0]'),shadesLoc=loc('titanShades'),shades=new Float32Array(32),footing=new Float32Array(m.memory.buffer,m.footData(),48),actors=new Float32Array(m.memory.buffer,m.giantBuffer(),192)
   const chartScaleLoc=loc('chartEast'),terrain=loc('terrain'),focal=loc('focal'),camera=loc('camera'),axes=loc('axes'),rain=loc('wet'),airLayer=loc('airLayer'),offworld=loc('offworld'),lunarChart=loc('lunarChart'),pitGrid=loc('pitGrid[0]'),pits=globalThis.groundId===1&&typeof regolith!=='undefined'?regolith.maps(gl,[1,4,16,64,256],5,mobile?512:1024):null,clarity=loc('clarity')
   const truckFrame=loc('truckFrame'),truckOffset=loc('truckOffset')
   const slope=loc('sunSlope'),ambient=loc('ambient'),lightVectors=loc('emitters[0]'),hearth=loc('hearth[0]'),nFire=loc('fireCount'),lights=new Float32Array(64)
@@ -2265,7 +2269,8 @@ const alpine=(()=>{
      const j=i*16,b=i*4
      titan[b]=(actors[j]-x)*east;titan[b+1]=actors[j+1]-y;titan[b+2]=actors[j+2]-config[123]
      titan[b+3]=((actors[j+4]%(2*Math.PI)+2*Math.PI)%(2*Math.PI))+16*actors[j+5]
-     mists[i]=1-smooth(0,1,actors[j+12]);sizes[i]=actors[j+3]
+     if(i<4){twists[2*i]=gaits[12*i+11];twists[2*i+1]=gaits[12*i+11]+gaits[12*i+7]}
+    mists[i]=1-smooth(0,1,actors[j+12]);sizes[i]=actors[j+3]
      if(lies[6*i])turns.set(lies.subarray(6*i+1,6*i+5),b);else turns.set([0,0,0,1],b)
      // The two nearest giants throw a shadow over the whole valley.
      if(shaded<2&&!lies[6*i]&&actors[j+8]<0&&config[174]>.12&&config[173]>.03&&Math.hypot(titan[b],titan[b+1])<9000){
@@ -2276,7 +2281,7 @@ const alpine=(()=>{
       shaded++
      }
     }
-    gl.uniform4fv(giantLoc,titan);gl.uniform4fv(boneLoc,bones);gl.uniform1fv(mistLoc,mists);gl.uniform1fv(sizeLoc,sizes);gl.uniform4fv(turnLoc,turns)
+    gl.uniform4fv(giantLoc,titan);gl.uniform4fv(boneLoc,bones);gl.uniform1fv(mistLoc,mists);gl.uniform1fv(sizeLoc,sizes);gl.uniform4fv(turnLoc,turns);gl.uniform2fv(twistLoc,twists)
     if(shaded)gl.uniform4fv(shadeLoc,shades)
    }
    gl.uniform1i(shadesLoc,shaded)
@@ -2591,7 +2596,7 @@ const alpine=(()=>{
  function stoneContacts(x,y){
   const stamp=m.contactStamp()
   if(steps&&steps.stamp===stamp&&Math.hypot(steps.x-x,steps.y-y)<4)return steps.items
-  const items=[],v=new Float32Array(m.memory.buffer,m.contactSites(x,y,0))
+  const items=[],v=new Float32Array(m.memory.buffer,m.contactSites(x,y))
   for(let i=1;i<=8*v[0];i+=8)if(v[i]>0)
    items.push({stump:v[i]===1,rock:v[i]===2||v[i]===3,x:v[i+3],y:v[i+4],z:v[i+5],h:v[i+6],r:v[i+7]})
   // Only stones a person can get on top of. Taller ones stay walls.

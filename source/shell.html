@@ -632,6 +632,37 @@
    <h3>Technical</h3>
    <p>One shared body in the engine draws the skin, legs, gaits, eyes and ears; each animal is a short description on top of it. A close animal has about twice the corners it had, and one in a herd about one and a half times. The fur pattern no longer forms rings on round flanks.</p>
   </article>
+  <article data-release="352">
+   <h3>Birds that really fly</h3>
+   <p>Eagles leave their nest and circle on still wings, up to 280 metres above you. Macaws, toucans and puffins travel in small groups, starlings turn as one cloud, and kingfishers and hummingbirds stay low. Birds land on branches, rest there and fly off when you come close. Ducks and swans float.</p>
+   <h3>Every kind of bird drawn anew</h3>
+   <p>All fifteen kinds have a new body, feathers, face and way of moving, from the barn owl's heart-shaped face to the puffin's striped bill. The peacock raises his fan now and then, flamingos sleep on one leg, penguins waddle, and the hens on the farm peck and scratch.</p>
+   <h3>Technical</h3>
+   <p>A bird's path follows from the clock, so everybody in a shared world sees the same sky, near or far. Saves are unchanged.</p>
+  </article>
+  <article data-release="351">
+   <h3>Drive any parked car in the city</h3>
+   <p>Walk up to a car at the curb and get in, like your buggy. It drives, dents and floats like every other vehicle, and it stays where you leave it. Your world remembers it.</p>
+   <h3>Houses you can break</h3>
+   <p>Houses in Pinecrest, the cartoon towns, Tamarack Hollow and the farms now take blows, crashes and blasts, and come down as a pile you can clear away. Undo puts them back.</p>
+   <h3>Doors everywhere</h3>
+   <p>Fifty-six house and barn doors outside Pinecrest open and close now, and people can knock into them. Nine doorways that a sofa, a TV or a board was blocking are clear.</p>
+   <h3>One harvest, 30 crops</h3>
+   <p>The garden and the farms share one list of crops. Rice, tea, wheat, millet, cabbage and lavender can be planted from the seed dial, and everything you pick lies in one Harvest dial in the backpack.</p>
+   <h3>Also fixed</h3>
+   <p>Cars had no windows on computers without a graphics card. Grass grew through the floors of town houses. Large panes of glass were solid in the wrong places.</p>
+   <h3>Titans look you in the eye</h3>
+   <p>Come within about two kilometers of a Titan and it notices you. It walks over, goes down on both hands and lowers its head until it looks straight at you. Its eyes follow you while you walk about. Then it gets up and goes its way.</p>
+   <h3>Titans use their fists</h3>
+   <p>They no longer throw anything. Shoot one and it comes for you: a hammer fist, both fists together, a hand sweeping over the ground or a stomp. A ring marks where the blow will land, so run. A ship that flies too close gets swatted. Lightning is left only as the answer to a shot from far away. Bellwether still never strikes you.</p>
+   <h3>Titans fight each other</h3>
+   <p>When two Titans are in the same country they square up, roar and fight it out: hooks, shoves, blows with both fists, a wrestle, and one of them goes down on its hands and knees. The ground shakes and the sound reaches you seconds later. It lasts about a minute and a half, and both walk away. Summon two to see it.</p>
+   <h3>People in the starting village</h3>
+   <p>Mira, Rowan, Ivo and the sentinels now greet you as the new people. The masked trolls are still there: open Settings &rsaquo; Village to bring them back. If you had already picked one or the other, your choice stays.</p>
+   <h3>Technical</h3>
+   <p>Placed things are lists now: trees in one table that drawing, tools, fire, landing and collisions all ask, doors in doors.h for every building, crops in crops.js. The trees by the manor used to be typed out in nine places. Old worlds load as before. New entries for driven cars, broken houses and the six new crops are added beside the old ones.</p>
+   <p>Every move works on any target, a player, a ship or another Titan. One small shared message starts a visit, a blow or a whole fight, and every player's game works out the same movements from it. Saves are unchanged.</p>
+  </article>
   <article data-release="350">
    <h3>New people</h3>
    <p>You and everyone you meet have been sculpted again. Bodies have real proportions, clothes hang and fold, and faces have eyes that look at you, lids that blink and mouths that smile. There are twelve faces, for the young and the old, and the same person looks the same on every visit.</p>
@@ -1954,7 +1985,7 @@
    <h3>Plant by picture and set the pace</h3>
    <p>While carrying timber, click the ground marker between two posts or use R3 to lock. Raise or lower with ↑ ↓ and confirm to join.</p>
    <p>After looking around in third person, move forward to turn and walk where you’re looking.</p>
-   <p>Use the hoe on foot or in flight. Till one patch, or pick from 24 crops in Seeds and plant directly.</p>
+   <p>Use the hoe on foot or in flight. Till one patch, or pick from 30 crops in Seeds and plant directly.</p>
    <p>Your seed stays in the center of the garden dial. Violet shows moisture. Coral marks roots that share water.</p>
    <p>Open Time on the quick wheel with L1 + R1 or Tab to skip ahead or set the calendar speed. Choose Normal to reset it.</p>
    <p>Find terrain tools, destinations, sandbox experiments and characters on picture dials. Hold L1 and point the right stick for brush settings.</p>
@@ -2666,7 +2697,7 @@
  <button id="controlGuide" data-icon="settings" aria-pressed="true">Control guide · On</button>
  <button id="clearView" data-icon="eye" aria-pressed="true" hidden>Simple phone screen · On</button>
  <button id="questFilms" data-icon="eye" aria-pressed="true">Quest cinematics · On</button>
- <button id="villageFolk" data-icon="crew">Village · Trolls</button>
+ <button id="villageFolk" data-icon="crew">Village · People</button>
  </div>
  <div class="rangeSetting">
   <button id="truckGrapple" data-icon="spring" aria-pressed="false" aria-describedby="truckRide">Grapple suspension · Off</button>
@@ -2845,7 +2876,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./ocean.js?v=171"></script>
 <script src="./content-registry.js?v=171"></script>
 <script src="./highways.js?v=171"></script>
-<script src="./universe.js?v=344"></script>
+<script src="./universe.js?v=351"></script>
 <script src="./regolith.js?v=295"></script><script src="./scene.js?v=334"></script>
 <script src="./wild.js?v=171"></script>
 <script src="./ground-detail.js?v=344"></script><script src="./mountainside.js?v=344"></script>
@@ -2857,13 +2888,13 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./blast.js?v=348"></script>
 <script src="./puffs.js?v=319"></script>
 <script src="./far-effects.js?v=314"></script>
-<script src="./motorcar.js?v=320"></script>
-<script src="./metro.js?v=333"></script>
+<script src="./motorcar.js?v=351"></script>
+<script src="./metro.js?v=351"></script>
 <script src="./texture-pack.js?v=334"></script>
 <script src="./rocks.js?v=340"></script>
 <script src="./trees.js?v=340"></script>
 <script src="./plants.js?v=347"></script>
-<script src="./collapse.js?v=344"></script>
+<script src="./collapse.js?v=351"></script>
 <script src="./enhanced.js?v=338"></script><script src="./sward.js?v=344"></script>
 <script src="./boot-dust.js?v=271"></script><script src="./footprints.js?v=335"></script>
  <script src="./upscale.js?v=332"></script><script src="./alpine.js?v=353"></script>
@@ -2874,13 +2905,13 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./flight.js?v=348"></script>
 <script src="./scene-veil.js?v=285"></script>
 <script src="./divine.js?v=339"></script>
-<script src="./lives.js?v=336"></script>
+<script src="./lives.js?v=352"></script>
 <script src="./wild-traits.js?v=312"></script><script src="./tracks.js?v=335"></script>
-<script src="./world-bestiary.js?v=334"></script>
+<script src="./world-bestiary.js?v=351"></script>
 <script src="./tracking.js?v=244"></script>
 <script src="./lunar.js?v=271"></script>
-<script src="./expedition.js?v=336"></script>
-<script src="./forge.js?v=344"></script>
+<script src="./expedition.js?v=351"></script>
+<script src="./forge.js?v=351"></script>
 <script src="./ship.js?v=78"></script>
 <script src="./ship-interior.js?v=286"></script><script src="./cabin.js?v=286"></script><script src="./ship-trips.js?v=286"></script>
 <script src="./reserves.js?v=326"></script>
@@ -2888,29 +2919,30 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./herd.js?v=334"></script>
 <script src="./sanctuary.js?v=334"></script>
 <script src="./habitat.js?v=157"></script>
-<script src="./kinds.js?v=339"></script><script src="./makings.js?v=344"></script><script src="./things.js?v=344"></script><script src="./aiming.js?v=333"></script>
+<script src="./kinds.js?v=351"></script><script src="./makings.js?v=344"></script><script src="./things.js?v=344"></script><script src="./aiming.js?v=333"></script>
 <script src="./mounts.js?v=333"></script>
 <script src="./companions.js?v=334"></script>
 <script src="./session.js?v=319"></script><script src="./coop.js?v=319"></script>
 <script src="./crew-water.js?v=142"></script>
 <script src="./rafts.js?v=334"></script>
 <script src="./joinery.js?v=344"></script>
-<script src="./timber-physics.js?v=334"></script>
+<script src="./timber-physics.js?v=351"></script>
 <script src="./aim-dock.js?v=207"></script>
 <script src="./builder.js?v=267"></script>
 <script src="./market-place.js?v=174"></script>
-<script src="./farmland.js?v=333"></script>
-<script src="./townland.js?v=333"></script>
+<script src="./crops.js?v=351"></script>
+<script src="./farmland.js?v=351"></script>
+<script src="./townland.js?v=351"></script>
 <script src="./crossroads.js?v=348"></script>
  <script src="./commons.js?v=334"></script>
-<script src="./village-doors.js?v=333"></script>
-<script src="./camp.js?v=344"></script>
-<script src="./controller.js?v=333"></script>
+<script src="./village-doors.js?v=351"></script>
+<script src="./camp.js?v=351"></script>
+<script src="./controller.js?v=351"></script>
 <script src="./admin.js?v=179"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=336"></script><script src="./traffic.js?v=316"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=333"></script><script src="./routines.js?v=350"></script><script src="./characters.js?v=350"></script><script src="./townsfolk.js?v=350"></script><script src="./tamarack.js?v=350"></script><script src="./marksman.js?v=277"></script><script src="./trail.js?v=339"></script><script src="./giants.js?v=342"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=307"></script><script src="./phone-screen.js?v=319"></script><script src="./spawn.js?v=353"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=333"></script><script src="./workbench.js?v=321"></script><script src="./play.js?v=344"></script><script src="./flood.js?v=318"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=336"></script>
+<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=336"></script><script src="./traffic.js?v=351"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=333"></script><script src="./routines.js?v=351"></script><script src="./characters.js?v=350"></script><script src="./townsfolk.js?v=350"></script><script src="./tamarack.js?v=351"></script><script src="./marksman.js?v=277"></script><script src="./trail.js?v=351"></script><script src="./titan-moves.js?v=351"></script><script src="./giants.js?v=351"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=307"></script><script src="./phone-screen.js?v=319"></script><script src="./spawn.js?v=353"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=333"></script><script src="./workbench.js?v=321"></script><script src="./play.js?v=344"></script><script src="./flood.js?v=318"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=336"></script>
 <script src="./rest-shapes.js?v=353"></script><script src="./field-items.js?v=344"></script>
 <script src="./submarine.js?v=319"></script>
-<script src="./bodies.js?v=334"></script><script src="./pieces.js?v=334"></script><script src="./crumple.js?v=339"></script><script src="./buggy.js?v=344"></script><script src="./parkour.js?v=326"></script><script src="./journeys.js?v=326"></script>
+<script src="./bodies.js?v=334"></script><script src="./pieces.js?v=334"></script><script src="./crumple.js?v=351"></script><script src="./buggy.js?v=351"></script><script src="./parkour.js?v=326"></script><script src="./journeys.js?v=351"></script>
 <script src="./sandbox.js?v=179"></script>
 <script src="./survey.js?v=279"></script>
 <script src="./event-watch.js?v=327"></script>
@@ -2922,7 +2954,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./trip-guide.js?v=286"></script>
 <script src="./field-check.js?v=297"></script>
 <script src="./action-dial.js?v=220"></script>
-<script src="./garden.js?v=333"></script>
+<script src="./garden.js?v=351"></script>
 <script src="./play-controls.js?v=176"></script>
 <script src="./shockwave.js?v=348"></script>
 <script src="./wildfire.js?v=333"></script>
@@ -2949,5 +2981,5 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 </template>
 <script src="./settings.js?v=336"></script>
 <script src="./account.js?v=336"></script>
-<script src="./world-vault.js?v=336" onerror="document.getElementById('phase').textContent='World loader unavailable';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script><output id="waterAdvance" role="status" hidden></output>
+<script src="./world-vault.js?v=351" onerror="document.getElementById('phase').textContent='World loader unavailable';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script><output id="waterAdvance" role="status" hidden></output>
 </body></html>

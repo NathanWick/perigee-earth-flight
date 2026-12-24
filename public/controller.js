@@ -386,7 +386,7 @@ const pad=(()=>{
   if($('levelerLabel'))$('levelerLabel').textContent=s.rover?.leveler?'Pack leveler':'Ground leveler'
   $('tractorLabel').textContent=s.rover?.tractor&&!s.rover.front&&!s.rover.leveler?'Pack tractor':'Tractor'
   $('roadsterLabel').textContent=s.rover?.roadster?'Pack car':'Roadster'
-  $('buggyLabel').textContent=s.rover&&!s.rover.roadster&&!s.rover.tractor&&!s.rover.ski?'Pack truck':'Cybertruck'
+  $('buggyLabel').textContent=s.rover?.kind==='buggy'?'Pack truck':'Cybertruck'
   $('wheelShip').textContent=s.rover?'Exit vehicle':s.riding?'Dismount':s.walk?(surfaceDelta(s,s.ship.lat,s.ship.lon)[2]>17?'Recall ship':'Board ship'):
    s.landed?'Exit ship':s.homing||s.launch||s.auto?'Manual':'Land'
   if($('wheelCabin')){
