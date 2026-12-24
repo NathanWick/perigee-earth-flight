@@ -1805,6 +1805,8 @@ const trail=(()=>{
   }
   const rig=typeof buggy==='undefined'?null:buggy.aimed?.([x,y,z],ray,best)
   if(rig){best=rig.d;victim=rig;part=rig.part}
+  const prop=globalThis.games?.aimed([x,y,z],ray,best)
+  if(prop){best=prop.d;victim=Object.assign(prop,{way:ray,speed:round?Math.hypot(round.vx,round.vy,round.vz):700});part=0}
   const cover=victim?best-.55:len
   for(let t=gone?.22:.5;t<cover;t+=.44){
    const d=gone+t
@@ -1846,6 +1848,7 @@ const trail=(()=>{
   return best<reach?{range:best,name}:{range:0,name:''}
  }
  function shotHit(victim,part){
+  if(victim.actor){hitUntil=clock+.18;games.shot(victim.actor,victim.way,victim.speed);return true}
   if(victim.rig){const c=victim.rig;noise(c.rover?[...alpine.local(c),c.rover.z]:[c.x,c.y,c.z],60);buggy.pierce(victim,68,true);hitUntil=clock+.18;return true}
   if(victim.patient){animalReport(victim,'killed','rifle',true);expire(victim);return true}
   if(!online()&&flags.tag&&!victim.kind){
@@ -1919,7 +1922,7 @@ const trail=(()=>{
   globalThis.signals?.report('animal',()=>{
    const id=o.ref?.visitor||o.ref?.wildAgent?o.ref.id:o.skinId??o.id,scale=o.k||o.scale||1,[x,y]=alpine.local(s)
    return {...animalTraits({id,type:o.type,scale}),id,type:o.type,species:species[o.type],outcome,cause,by:by?'player':'other',
-    pet:!!o.ref&&!o.ref.visitor,distance:Math.round(Math.hypot(o.x-x,o.y-y))}
+    at:[o.x,o.y,o.z||0],pet:!!o.ref&&!o.ref.visitor,distance:Math.round(Math.hypot(o.x-x,o.y-y))}
   })
  }
  function hurt(o,mine,age,rifle=false,part=0,cut,heavy=false){
@@ -2267,7 +2270,14 @@ const trail=(()=>{
    return true
   }
   if(state.hand===0)return false
-  if(state.hand===4){giants.fire();return true}
+  if(state.hand===4){
+   // A game that listens for the trigger decides what leaves the barrel.
+   if(globalThis.signals?.live('fire')){
+    const [x,y]=alpine.local(s)
+    signals.report('fire',()=>({by:'player',at:[x,y,c[21]+1.72+(s.jump||0)-(s.crouch||0)],ray:[c[13],c[14],c[15]]}))
+   }else giants.fire()
+   return true
+  }
   if(state.hand===1){
    if(!trigger&&clock-swing>(windup?.span||.49)+.32*clumsy())swordSwing(lightStyle(),s)
   }else if(state.hand===2){

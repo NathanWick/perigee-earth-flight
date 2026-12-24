@@ -1,12 +1,13 @@
-# Adding a game
+# Making games
 
-The world runs by itself. A game sits on top of it, listens to what happens and keeps count. Three files keep the two apart:
+The world runs by itself. A game sits on top of it. It may put its own things into the world, says what happens when they meet, and keeps count. A game is a list of data. Making one needs no code unless it needs something that no game has needed before. Then add the smallest general ability to the shared files, never one for a single game.
 
 | File | Job | May it change the world? |
 |---|---|---|
 | `public/signals.js` | The world reports plain facts: an animal was killed, 5 m were walked. It never knows who listens. | It only reports |
-| `public/games.js` | `gameRun` plays the rules of one game. `games` connects it to the clock, the card and the Games dial. | No |
-| `public/game-list.js` | Every game, as data. | No |
+| `public/game-cast.js` | `createCast` moves a game's own actors and reports what happens to them. Knows nothing about scores. | Only its own actors, which leave with the game |
+| `public/games.js` | `gameRun` plays the rules of one game. `games` connects it to the clock, the card, the screen and the Games dial. | No |
+| `public/game-list.js` | Every game, as data. | `wild` sets how many animals there are while it runs |
 
 With no game running, nobody listens, facts are not even worked out and no timer runs. Never put points, timers or goals in physics, animal, vehicle or terrain code. If a game needs to know something new, add a signal.
 
@@ -42,13 +43,65 @@ A rule waits `on` one signal. Rules are tried from the top and the first that fi
 - `say` is shown on the card. `{name}` is a field or a number of the game, `{gain}` is the change in score and `{left}` the time left.
 - `'$name'` reads one of the game's numbers wherever a number is expected.
 
+- `wait:.24` lets a rule answer only so often, in seconds. `sound:440` plays a short note.
+- `do` is a list of things to do to actors. See below.
+- `on` may be a list of signals.
+
+A mode may have its own `rules`, `show`, `end` and `results`. They come on top of the game's. That is how Rival camps is two games in one place: only the rows that say what counts differ.
+
 Games hold only data, so one can be saved, sent or edited later. The test checks that.
+
+## Actors: a game's own things
+
+A game with a `scene` brings actors. Give it `solo:true`, because friends in a shared world can't see them. An actor that a rule makes can do everything that one placed at the start can.
+
+```js
+scene:{
+ player:{holds:3,tags:['collector']},
+ kinds:{
+  big:{name:'Boulder',tags:['rock'],look:'rock',r:3,kg:800,hp:2,bounce:1},
+  mid:{name:'Rock',tags:['rock'],look:'rock',r:1.9,kg:400,hp:1,bounce:1},
+  bolt:{name:'Bolt',look:'bolt',r:.35,kg:2,life:1.4,damage:1,passes:['player','bolt']}},
+ place:[{kind:'big',count:4,ring:[30,50],up:[8,22],speed:5}],
+ bounds:{radius:58,low:2.4,high:26,edge:'turn'},
+ tally:{rocks:'rock'},
+ rules:[
+  {on:'fire',wait:.24,do:[{spawn:'bolt',at:'here',aim:'ray',speed:120,keep:['credit']}]},
+  {on:'touch',when:{who:'bolt',what:'rock'},do:[{harm:'what',by:'damage'},{remove:'who'}]},
+  {on:'ended',when:{who:'big'},do:[{spawn:'mid',count:2,at:'who',spread:1.9,speed:3,keep:['motion']}]}]}
+```
+
+**Kinds.** `r` is the radius it touches with, `size` the size it is drawn at. `look` is `rock`, `crate`, `bolt`, `drone` or `camp` (shapes in `source/pieces.h`). `tags` are groups that rules can name. `hp`, `damage`, `worth`, `kg`, `bounce`, `spin` and `life` (seconds) are what they say. `weight:1` falls, 0 drifts. `hover` floats that high above the ground. `fixed` never moves. `solid:false` notices others without blocking them. `carried:true` can be picked up and `holds` says how many it can carry. `team` is its side. `passes` lists tags it never meets. `mark` shows a name and distance over it.
+
+**Minds.** `mind` is a list of wishes. The first that has a goal wins: `{seek:'food'}`, `{flee:'player'}`, `{go:'home',if:'full'}` (or `carrying`, `room`). `within` limits how far it sees, `speed` how fast it goes, and `pull` only bends its path a little.
+
+**Placing.** `at:[right, ahead, up]` in metres from where the player starts, or `ring:[near, far]` with `up:[low, high]`. A `name` can be used later as a place.
+
+**What actors report.**
+
+| Signal | When |
+|---|---|
+| `touch` | Two begin to touch. Also carries `speed`, `push` (momentum passed on, kg m/s), `at` and `n` |
+| `stay` | They still touch, twice a second |
+| `hurt`, `ended` | Lost health, or came to its end, once. `why` is `harm`, `time` or `removed` |
+| `taken`, `dropped`, `delivered` | A thing changed hands |
+| `landed` | A kind with `breaks:true` met the ground or a solid |
+| `fire` | The trigger, with the rifle in hand. While a game listens, the game decides what leaves the barrel |
+| `beat` | Time itself: `{on:'beat',every:{seconds:20}}` |
+
+Physics reports `touch` too: `who:'vehicle'` or `who:'part'` (a loose wheel or door) against anything solid, with the same `speed`, `push` and `kg`. So `{on:'touch',when:{who:'vehicle',what:'drone',speed:{min:4}}}` works as written. `things.met` is the one place that tells it.
+
+`who` did it, `what` it was done to. Both match a kind or a tag. A touch fits whichever way round the rule names the two. Also there: `friendly` (same team), `team`, `otherTeam`, `by` (who gets the credit), `damage`, `worth`, `free` (`what` can be picked up), `room` (`who` can carry more), `carrying`. A round from the real rifle is `who:'round'`, with `scene.round` as its damage.
+
+**What a rule can do.** `{spawn:'mid',count,at,spread,speed,keep,after}`, `{harm:'what',by}`, `{remove:'who'}`, `{take:'what'}`, `{drop:'who'}`, `{deliver:'who'}`, `{push:'what',by}`, `{change:'who',to:{team,hp,mind}}`. `at` is `who`, `what`, `here`, `home`, `player` or a named place. `keep` hands on `motion`, `team` and `credit`. `aim` is `ray` or `player`. `any:'raider'` lets one of a crowd do it.
+
+**What is taken care of.** Contacts settle before rules hear of them. Something that ends, ends once, so two hits in one moment give one reward. One thing has one carrier. Fast things are followed over their whole step. Nothing vanishes with its carrier. Pieces of a split keep the motion of the whole. One rule makes at most 12 actors, a scene holds 120 (`most`), and children of children stop after 6 generations: `games.cast.stats.refused` counts what was held back. `games.trace` lists the latest events with their cause, the rules that answered and the points, so any score can be followed back to its first event.
 
 ## Signals
 
 | Signal | Fields |
 |---|---|
-| `animal` | `outcome` (`killed`, `hurt`, `injured`, `knocked`), `cause` (`rifle`, `blade`, `vehicle`), `by` (`player`, `other`), `pet`, `distance` in metres, `id`, `type`, `species`, and who it was: `sex`, `stage`, `mass` in kg, `antlers`, `points` (both antlers together), `horn` (0 to 1), `trophy` (0 to 100 against its own kind), `label` |
+| `animal` | `at`, `outcome` (`killed`, `hurt`, `injured`, `knocked`), `cause` (`rifle`, `blade`, `vehicle`), `by` (`player`, `other`), `pet`, `distance` in metres, `id`, `type`, `species`, and who it was: `sex`, `stage`, `mass` in kg, `antlers`, `points` (both antlers together), `horn` (0 to 1), `trophy` (0 to 100 against its own kind), `label` |
 | `travel` | `metres` since the last reading, `by` (`foot`, `animal`, `vehicle`, `wings`, `ship`) |
 | `mood` | Told by a game, not the world: how the moment feels. `from` (any name), `danger`, `hush` and `after` from 0 to 1, `place`, and `seconds` it lasts (3). The music follows it. See `public/moment.js` |
 | `vehicle` | `outcome` (`wrecked` once, when a crash ends it; `flooded` when water stops its motor), `kind` (`buggy`, `roadster`, `tractor`…), `driver` (`player`, `other`) |
@@ -74,4 +127,4 @@ They keep their own code and saves. The castle battle board is turn-based on its
 
 ## Check
 
-`node source/test-games.mjs` checks that every game is data, ends and only names things that exist, then plays the rules, the card and the real rifle. In the game, open the quick wheel › Games, start one, pause, leave it and start it again with a controller.
+`node source/test-game-cast.mjs` plays the actors without a world. `node source/test-games.mjs` checks that every game is data, ends and only names things that exist, then plays the rules, the card and the real rifle. In the game, open the quick wheel › Games, start one, pause, leave it and start it again with a controller.
