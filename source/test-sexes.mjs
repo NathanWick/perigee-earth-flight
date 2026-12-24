@@ -5,7 +5,7 @@ import {readFileSync as read} from 'node:fs'
 const m=new WebAssembly.Instance(new WebAssembly.Module(read('public/earth3d.wasm'))).exports
 m.prepare();m.bake()
 
-const names=['physics','universe','wild','lives','things','wild-traits'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+const names=['physics','universe','wild','lives','kinds','things','wild-traits'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
 const {species,profiles,wildTraits}=Function('alpine',names+';return {species,profiles:lifeProfiles,wildTraits:globalThis.wildTraits}')({hydro:()=>m})
 const type=n=>{const i=species.indexOf(n);assert(i>=0,n);return i}
 const id=(i,salt=0)=>(Math.imul(i+1,2654435761)^salt)>>>0
@@ -97,3 +97,18 @@ m.wildCount(-2,1);assert(around(0,-3600).filter(t=>t===lion).length>5,'the pride
  assert(seen.size>10&&fed>.7*seen.size,'prey near '+fed+' of '+seen.size)
  console.log('Hoofed animals in view per place',usual.join(' '),'· with the count turned up',crowded.join(' '),'· packs near prey',fed+'/'+seen.size)
 }
+// A game asks for one animal at one place: a grown stag, alone, and real.
+{
+ const t=type('Red deer'),px=9000,py=14000,here=()=>{around(px,py);const v=new DataView(m.memory.buffer,m.trailTargets(),m.trailCount()*20);return Array.from({length:m.trailCount()},(_,i)=>v.getUint32(i*20,true))}
+ const usual=new Set(here()),look=n=>{const [id,scale]=new Float64Array(m.memory.buffer,m.guestLook(t,n),2);return {n,id,...wildTraits.of({id,type:t,scale})}}
+ const crowd=Array.from({length:400},(_,i)=>look(i*7919+3)),stag=crowd.find(o=>o.sex==='male'&&o.antlers[0]+o.antlers[1]>=10)
+ assert(crowd.every(o=>o.stage!=='young')&&stag,'someone to choose from')
+ let spot;for(let a=0;a<40&&!spot;a++){const x=px+45*Math.cos(a),y=py+45*Math.sin(a);if(m.guestFits(t,x,y))spot=[x,y]}
+ const slot=m.guestPut(t,stag.n,...spot);assert(slot>=0)
+ const seen=here();assert.equal(seen.filter(id=>id===stag.id).length,1,'it is there');assert(seen.filter(id=>!usual.has(id)).length<=2,'and brought no herd')
+ const at=()=>{const p=m.guestSpot(slot,stag.id);return p?Array.from(new Float64Array(m.memory.buffer,p,3)):null}
+ assert(at()[0]===1&&Math.hypot(at()[1]-px,at()[2]-py)<80)
+ m.eraseAnimal(stag.id);assert.equal(at()[0],0,'a lost one is known to be lost');assert(!here().includes(stag.id));m.clearErased()
+ m.guestLeave(slot,stag.id);here();around(px+4000,py);assert.equal(at(),null,'it leaves once out of sight');assert(!here().includes(stag.id))
+}
+console.log('One chosen animal comes, is real and leaves')

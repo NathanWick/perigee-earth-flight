@@ -3,7 +3,6 @@
 globalThis.instruments=(()=>{
  const names=['Dig','Fill','Level','Inspect','Cavern','Clear','Trench','Fill']
  const colors=['#ff9b55','#6affaf','#68c9ff','#dbffff','#ff635c','#d19bff','#ffdf53','#7cffc8']
- const materials=['Air','Copper','Iron','Quartz','Stone','Grass','Soil','Sand','Snow','Clay','Timber','Built']
  let last,pose,mode=-1,recoil=-1,dial=-1,reach=0,info,warning,controller,lastBuzz=-1
  const fragments=[]
  const vibration={snap:[38,.09,.36],rock:[115,.78,.28],wood:[85,.4,.44],laser:[65,.12,.34],pump:[170,.28,.08],stride:[380,.62,.12]}
@@ -13,6 +12,13 @@ globalThis.instruments=(()=>{
   lastBuzz=performance.now()
   const [duration,strongMagnitude,weakMagnitude]=vibration[kind]||vibration.laser
   try{a.playEffect('dual-rumble',{duration,strongMagnitude,weakMagnitude})?.catch(()=>{})}catch{}
+ }
+ // A blow by hand: heavier and longer the more weight stood behind it.
+ function thump(force){
+  const a=controller?.vibrationActuator
+  if(!a?.playEffect||force<.05)return
+  lastBuzz=performance.now()
+  try{a.playEffect('dual-rumble',{duration:50+90*force,strongMagnitude:.75*force,weakMagnitude:.2+.25*force})?.catch(()=>{})}catch{}
  }
  // The controller follows an explosion: one full strike, then a long shake
  // that dies away. The ground wave ahead of it is the heavy motor alone.
@@ -134,7 +140,7 @@ globalThis.instruments=(()=>{
   const id=m.surfaceMaterial(...at)||m.surfaceMaterial(at[0],at[1],at[2]-.1)
   const rock=t.op===33||t.op===34||t.op===35
   const diameter=rock?forge.rockWidth(t):t.op===43||t.cut?t.radius:t.radius*2
-  info={label:materials[id],at,ink,diameter}
+  info={label:kinds.ground[id],at,ink,diameter}
   if(t.picking||!t.op)return
   const {spans,quads}=plan(m,t)
   if(!spans.length){warning='No change at this surface';return}
@@ -321,7 +327,7 @@ globalThis.instruments=(()=>{
   for(let i=0;i<4;i++){
    const z=t.z-i*.5,y=a[1]+(i*16-30)*dpr
    path([show([t.i,t.j,z]),[x-4*dpr,y]],'#99e7e58c',1)
-   label([x,y],(i*.5).toFixed(1)+' m · '+materials[m.surfaceMaterial(t.i,t.j,z-.08)],'#bffbff')
+   label([x,y],(i*.5).toFixed(1)+' m · '+kinds.ground[m.surfaceMaterial(t.i,t.j,z-.08)],'#bffbff')
   }
   label([x,a[1]+39*dpr],'Surface Δ '+dz.toFixed(2)+' m','#ffd584')
   const y=a[1]+(s.time%1-.5)*68*dpr
@@ -465,6 +471,6 @@ globalThis.instruments=(()=>{
   }
   ctx.restore()
  }
- return {mapPreview,assemble,assembly,supports,inspect,torch,gardenAim,plumbing,shot(){shot=s.time;buzz('rock')},plan,equip,hit,buzz,quake,project,path,dot,label,preview,detail,draw,connect:g=>controller=g,
+ return {mapPreview,assemble,assembly,supports,inspect,torch,gardenAim,plumbing,shot(){shot=s.time;buzz('rock')},plan,equip,hit,buzz,thump,quake,project,path,dot,label,preview,detail,draw,connect:g=>controller=g,
   begin(){info=warning=null},reject:t=>warning=t,target:(at,label)=>info={at,label}}
 })()

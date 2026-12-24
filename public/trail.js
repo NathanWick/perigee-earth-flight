@@ -34,15 +34,13 @@ const trail=(()=>{
  state.deaths=Number.isSafeInteger(state.deaths)&&state.deaths>=0?state.deaths:0
  if(state.condition?.length!==6||!Array.isArray(state.condition)||!state.condition.every(v=>v>=0&&v<=1))state.condition=whole()
  const traits=species.map((name,t)=>{
-  const profile=typeof lifeProfiles==='undefined'?null:lifeProfiles[t]
-  const bird=/bird|eagle|flamingo|parrot|macaw|starling|duck|swan|owl|puffin|toucan|peacock|fisher|penguin/i.test(name)
-  const bear=/bear/i.test(name),heavy=/bison|elephant|rhino|hippo|whale|giraffe|walrus/i.test(name)
-  const size=profile?.scale||1
+  const profile=lifeProfiles[t]
+  const {build,scale:size}=profile,bear=build==='bear'
   const definition=globalThis.worldContent?.profile?.('animal',t)
-  const max=definition?.hp??(bear?155:heavy?206:bird?30:Math.max(14,Math.round(60*size)))
-  const bold=bear||profile?.response==='bold'&&size>=.75
-  const hunt=bold&&(bear||profile?.food==='hunt')
-  return {bird,bear,low:/snake|alligator|crocodile|lizard|gecko|iguana|salamander/i.test(name),max,bold,hunt,scale:size,damage:definition?.damage??(bear?29:heavy?34:Math.round(10+6*size))}
+  const max=definition?.hp??profile.hp
+  const bold=bear||profile.response==='bold'&&size>=.75
+  const hunt=bold&&(bear||profile.food==='hunt')
+  return {bird:build==='bird',bear,low:build==='crawler',max,bold,hunt,scale:size,damage:definition?.damage??profile.bite}
  })
  const maxHealth=o=>o.kind?traitsOf(o).health:traits[o.type]?.max||60
  // Which plan in things.bodies a character or an animal has.
@@ -1292,6 +1290,7 @@ const trail=(()=>{
   select(i)
  }
  function select(i,chosen){
+  if(globalThis.games&&!games.allows('tools'))return
   const cutting=i===15
   if(cutting)i=0
   // Temporary tools never write a new hand number into an older save.
@@ -1699,6 +1698,8 @@ const trail=(()=>{
  function swordSwing(style,source,preload=0){
   windup={yaw:source.yaw,tilt:source.tilt,style,span:style===2?.69:.49,owner:s}
   swing=clock-preload*windup.span;struck=false
+  // Through the air, until it meets something.
+  m.toolBite?.(0)
   fieldcraft.swish()
  }
  function lightStyle(){return windup?.style===0&&clock-swing<1.27?1:0}
@@ -1910,6 +1911,7 @@ const trail=(()=>{
    if(online())liveWorld.post([2,0,b.id,b.type,b.x,b.y,0,2,...cut])
    else strikeBody(b,cut)
    hitUntil=clock+.18
+   m.toolBite?.(things.blow(things.mass(b.kind?'person':'animal',b),.7))
    if(audio)trailSound('stone',1.18)
    return
   }
@@ -1922,6 +1924,7 @@ const trail=(()=>{
    if(foxInReach(victim.ref||victim.id)!=null){hitUntil=clock+.18;companions.foxCall()}
    return
   }
+  m.toolBite?.(things.blow(things.mass(victim.kind?'person':'animal',victim),.7))
   const angle=slashAngle()
   const key=victim.kind?personKey(victim):victim.ref?.id||victim.ref?.cutKey||victim.id
   const cut=bladeProbe(key,+!!victim.kind,angle)?.cut||[...bladePoint(victim,x,y),angle,0]
@@ -2320,6 +2323,7 @@ const trail=(()=>{
   return true
  }
  function press(source='pointer'){
+  if(globalThis.games&&!games.allows('use'))return false
   if((state.hand===14||state.hand===16)&&handActive())return action()
   if(globalThis.garden?.walking){garden.press(source);return true}
   if(globalThis.fieldItems?.primary?.())return true

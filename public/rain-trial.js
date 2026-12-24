@@ -1,20 +1,21 @@
-// A trial: the same rain, snow and hail placed by the processor or by the
-// graphics card (rain-chip.js). Both versions stay in the game. The choice
-// belongs to this computer, and a short test runs them in turn on one spot.
+// The same rain, snow and hail placed by the graphics card (rain-chip.js, the
+// usual way) or by the processor. Both stay in the game. The choice belongs
+// to this computer, and a short test runs them in turn on one spot.
 // The same test compares other choices the game keeps side by side.
 globalThis.rainTrial=(()=>{
  const el=id=>document.getElementById(id),KEY='perigee.rainTrial'
  const modes=[
-  {id:'old',name:'Processor',note:'The way it has always worked'},
+  {id:'old',name:'Processor',note:'The way it used to work'},
   {id:'chip',name:'Graphics chip',note:'The same rain'},
   {id:'more',name:'Graphics chip, 4× drops',note:'Four times as many, finer drops',more:4}
  ]
- let mode=0,ready=false,test=null,last,box,hideAt=0
- try{mode=Math.max(0,modes.findIndex(v=>v.id===localStorage.getItem(KEY)))}catch{}
+ let mode=1,card=false,ready=false,test=null,last,box,hideAt=0
+ try{const kept=modes.findIndex(v=>v.id===localStorage.getItem(KEY));if(kept>=0)mode=kept}catch{}
  // What can be compared: its name, its choices, how to show one of them for a
  // moment (null ends that) and where the switch is.
  const subjects={
   rain:{name:'Rain',modes,where:'Start, Dev lab, Rain'},
+  look:{name:'Look',modes:[{id:'off',name:'Current look'},{id:'on',name:'Enhanced look'}],order:[0,1,1,0,0,1,1,0],show:id=>globalThis.enhanced?.force(id),where:'Settings, under Graphics'},
   upscale:{name:'Upscaling',get modes(){return upscale.modes},show:id=>upscale.preview(id),where:'Start, Settings, Smart upscaling'}
  }
  const now=()=>test?.kind==='rain'?test.steps[test.at]:mode
@@ -33,7 +34,7 @@ globalThis.rainTrial=(()=>{
  // Time the graphics card needs for one whole scene. The answer arrives some
  // frames later and is never waited for. Not every browser gives it.
  let gl,ext,open=null,waiting=[]
- function attach(context){gl=context;ext=gl.getExtension('EXT_disjoint_timer_query_webgl2');ready=true;waiting=[];open=null;label()}
+ function attach(context,rain=true){gl=context;ext=gl.getExtension('EXT_disjoint_timer_query_webgl2');card=true;ready=rain;waiting=[];open=null;label();globalThis.enhanced?.tell()}
  function begin(){
   if(!test||test.clock<SETTLE||!ext||open||waiting.length>8||typeof costScope!=='undefined'&&costScope.on)return
   open=gl.createQuery();gl.beginQuery(ext.TIME_ELAPSED_EXT,open)
@@ -53,9 +54,9 @@ globalThis.rainTrial=(()=>{
  const SETTLE=600,PHASE=2600,ORDER=[0,1,2,2,1,0,0,1,2]
  function start(kind='rain'){
   const subject=subjects[kind]
-  if(!ready||test||!subject)return
+  if(!(kind==='rain'?ready:card)||test||!subject)return
   if(!s.walk||s.h>60)return say([['Stand on the ground first, then compare again.','']],8000)
-  test={kind,subject,steps:ORDER,at:0,clock:0,data:subject.modes.map(()=>({ms:0,frames:0,time:0,worst:0,card:0,cards:0}))}
+  test={kind,subject,steps:subject.order||ORDER,at:0,clock:0,data:subject.modes.map(()=>({ms:0,frames:0,time:0,worst:0,card:0,cards:0}))}
   last=undefined;show();draw()
  }
  function cancel(){if(test){test.subject.show?.(null);test=null;box.hidden=true}}
@@ -94,11 +95,11 @@ globalThis.rainTrial=(()=>{
   if(card!=null&&card>=.8*frame)return 'The graphics chip sets the pace here.'
   return card==null?'The processor has time left here. This browser hides the graphics chip’s time.':'Neither chip fills the frame. The browser or screen sets the pace.'
  }
- function report({data,subject}){
+ function report({data,subject,kind}){
   if(data.some(a=>!a.frames))return say([['The test was interrupted. Try it again.','']],8000)
   const ms=v=>v.toFixed(1)+' ms',rows=[[subject.name+' test','FPS','Processor','Graphics','Worst']]
   data.forEach((a,i)=>rows.push([subject.modes[i].name,String(Math.round(1000*a.frames/a.time)),ms(a.ms/a.frames),a.cards?ms(a.card/a.cards):'hidden',ms(a.worst)]))
-  rows.push([limit(data[0]),''],['Switch in '+subject.where,''])
+  rows.push([limit(data[kind==='look'?1:0]),''],['Switch in '+subject.where,''])
   say(rows,60000)
  }
  if(el('rainMode')){
@@ -108,5 +109,5 @@ globalThis.rainTrial=(()=>{
  label()
  return {attach,begin,end,sample,start,cancel,set,limit,modes,
   get chip(){return ready&&now()>0},get more(){return modes[now()].more||1},
-  get testing(){return test?test.kind:''},get mode(){return modes[mode].id}}
+  get testing(){return test?test.kind:''},get card(){return card},get mode(){return modes[mode].id}}
 })()

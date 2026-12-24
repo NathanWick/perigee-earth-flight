@@ -14,28 +14,15 @@ globalThis.mounts=(()=>{
   const [x,y]=alpine.local(s)
   return [x,y,alpine.height(s)+1.72+(s.jump||0)-(s.crouch||0)]
  }
- // How far along the view an upright column is met. A small thing gets a
- // little more room, as an animal does.
- function aimed([x,y,z],o){
-  const a=Math.cos(s.tilt||0),u=Math.sin(s.yaw),v=Math.cos(s.yaw),dx=o.x-x,dy=o.y-y,d=Math.hypot(dx,dy)
-  if(d>o.reach+o.r)return Infinity
-  const along=dx*u+dy*v,off=Math.abs(dx*v-dy*u),r=o.r+.02*d
-  if(d>r&&(along<=0||off>r)||a<.05)return Infinity
-  const near=Math.max(0,along-Math.sqrt(Math.max(0,r*r-off*off))),slope=-Math.tan(s.tilt||0)
-  const low=z+slope*near-o.z,high=z+slope*(along+r)-o.z
-  return Math.max(low,high)<-.4||Math.min(low,high)>o.h+.4?Infinity:near
- }
  // The nearest thing under the crosshair. `any` includes what already has
  // another use for the same button, such as a person or a parked truck.
  function target(any=false){
   if(!free()||typeof things==='undefined')return null
-  const at=eye()
-  let best=null,range=Infinity
-  for(const o of things.hosts(any)){
-   const d=aimed(at,o)
-   if(d<range){best=o;range=d}
-  }
-  return best||(any?things.solid():null)
+  const [x,y]=alpine.local(s),list=[]
+  things.hosts(any).forEach((o,i)=>{
+   if(Math.hypot(o.x-x,o.y-y)<=o.reach+o.r)list.push({o,key:o.kind+(o.titan??o.id??i),x:o.x,y:o.y,z:o.z,h:o.h,r:o.r,open:true})
+  })
+  return (list.length?aiming.pick('mount',aiming.line(),list)?.o:null)||(any?things.solid():null)
  }
  const seats=m=>things.seats(m.kind,m.o,m.held?s:null)
  function on(o){

@@ -22,7 +22,7 @@ const animalMotion=(()=>{
  function profile(t){
   if(traits[t])return traits[t]
   const life=typeof lifeProfiles!=='undefined'?lifeProfiles[t]:null
-  const dog=t>=100&&t<=103,cat=t>=104&&t<=106,pet=cat||dog
+  const dog=life?.pet==='dog',cat=life?.pet==='cat',pet=cat||dog
   const {radius=9,scale=1,response='shy',form='solo',food='forage',hi=1}=life||{}
   const space=pet?(cat?1.25:1.48):Math.min(5,1.85+.52*scale+(response==='shy'?.85:.21))
   const range=Math.min(8,.5+radius*.32)
@@ -36,7 +36,7 @@ const animalMotion=(()=>{
   const leap=({0:1.62,1:1.52,3:1.24,6:1.41,7:1.46,8:1.54,13:.91,15:1.35,20:1.68,26:1.51,
    74:1.39,75:1.48,76:1.55,93:1.6,95:1.42,107:1.66,118:1.64,137:1.05,138:1.84})[t]??
    (cat?1.42:dog?1.1+scale*.16:Math.max(.92,1.19-.13*scale))
-  return traits[t]={dog,cat,snack,space,range,activity,social,leap,form,
+  return traits[t]={dog,cat,air:life?.fly==='free',aquatic:life?.habitatType==='aquatic',pace:life?.pace,snack,space,range,activity,social,leap,form,
    inspect:pet?(dog?.77:.29):food==='graze'||food==='nectar'?.8:food==='hunt'?.14:.49}
  }
  // The follow trigger is independent of how close a resting pet likes to
@@ -143,8 +143,7 @@ const animalMotion=(()=>{
   p.temper=sample(p);p.curiosity=sample(p)
   p.traits=profile(p.type)
   p.dog=p.traits.dog;p.cat=p.traits.cat;p.faceFriend=null
-  p.air=p.type===139||p.type===10||p.type===11||p.type>=21&&p.type<=23||p.type>=79&&p.type<=86||p.type>=126&&p.type<=131
-  p.aquatic=p.type===12||p.type===24||p.type>=27&&p.type<=58||p.type>=140||p.type===77
+  p.air=p.traits.air;p.aquatic=p.traits.aquatic
   p.bypass=null;p.route=null;p.planAt=now;p.yawRate=p.weave=0;p.attention='rest'
   p.stopRange=keep
   p.comfort=keep+(p.group?2.2+extra:1.1+.92*p.temper+extra)
@@ -292,9 +291,8 @@ const animalMotion=(()=>{
   }
  }
  // Game pacing in metres per second. Retain individual variation within a species.
- const bursts=[6.6,6.15,4.1,5.65,6.8,4.6,5.85,7.75,5.25,4.45,7.6,1.1,6,3.5,5.35,6.85,7.2,5,2.8,4.8,5.45,6,5.7,1,3,4,6.2]
  function escapePace(p){
-  return (bursts[p.type]??(p.air?5.1:p.aquatic?3.1:Math.min(5.25,1.2+p.scale*3.25)))*(.93+.14*p.temper)
+  return (p.traits.pace??(p.air?5.1:p.aquatic?3.1:Math.min(5.25,1.2+p.scale*3.25)))*(.93+.14*p.temper)
  }
  // Aim for the open side of a predicted crossing. Do not change
  // the actual destination or steer away from someone behind us.
@@ -466,11 +464,10 @@ const herd=(()=>{
   if(v&&Number.isInteger(v.kind)&&species[v.kind])kind=v.kind
  }catch{}
  const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
- const baseSize=[1,1.16,1.4,.75,1,1.25,.5,1.5,.98,.84,1,.16,1,1,1,1,1,1,1,1,1,.5,.9,.26,1,1,1.35]
  function animal(i,choice){
   const type=choice<0?mixTypes[i%mixTypes.length]:choice
   const seed=(i*.754877666+.39)%1,angle=wrap(i*2.399963+.73)
-  const scale=Math.min(1.33,wildlife[type-27]?.[2]??baseSize[type])*(.83+.175*seed)
+  const scale=Math.min(1.33,lifeProfiles[type].tame)*(.83+.175*seed)
   return {id:0,index:i,type,scale,color:i%6,phase:seed*17,motion:0,seed,angle,group:true,stuck:0}
  }
  function save(){

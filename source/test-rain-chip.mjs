@@ -1,6 +1,6 @@
 // The rain trial: the graphics card places the drops from two pictures of the
-// roofs and a few numbers. The processor's version stays the default and is
-// untouched, and both know the same ground.
+// roofs and a few numbers. The processor's version stays in the game untouched,
+// and both know the same ground.
 import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
 import {m} from './earth-fixture.mjs'
@@ -61,7 +61,8 @@ const trial=stored=>{
  return box.rainTrial
 }
 const usual=trial(null);usual.attach({getExtension:()=>null})
-assert.equal(usual.mode,'old');assert.equal(usual.chip,false)
+assert.equal(usual.mode,'chip');assert.equal(usual.more,1)
+const kept=trial('old');kept.attach({getExtension:()=>null});assert.equal(kept.chip,false,'a choice already made stays')
 usual.set(2);assert(usual.chip&&usual.more===4)
 const without=trial('chip');assert.equal(without.chip,false,'nothing changes until the card is ready')
 // What the test says holds the frame rate back.
@@ -69,4 +70,4 @@ const side=(fps,cpu,card)=>usual.limit({time:1000/fps*100,frames:100,ms:cpu*100,
 assert.match(side(60,6,7),/Neither/);assert.match(side(30,30,9),/processor sets/);assert.match(side(30,8,32),/graphics chip sets/);assert.match(side(30,8,0),/hides/)
 const shell=read('source/shell.html','utf8'),order=['haboob','rain-chip','rain-trial','alpine'].map(n=>shell.indexOf('./'+n+'.js'))
 assert(order[0]>0&&order.every((v,i)=>!i||v>order[i-1]))
-console.log('Rain on the graphics card: same roofs, usual version by default')
+console.log('Rain on the graphics card: same roofs, and the old version one press away')

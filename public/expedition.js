@@ -94,6 +94,7 @@ function leap(t=performance.now()){
  if(globalThis.mounts?.active&&!panel&&!paused){mounts.off(true);return}
  if(s.climb&&!panel&&!paused){giants.interact("Space");return}
  if(!s.walk||s.climb||panel||paused)return
+ if(globalThis.games&&!games.allows('jump'))return
  s.ducking=false
  if(solid(s.body)&&jumpActor===s&&t-lastJump<350){lastJump=-Infinity;wings();return}
  jumpActor=s;lastJump=t
@@ -452,14 +453,7 @@ function listAtlas(){
 }
 let category='All'
 const groups=['All','Mammals','Birds','Reptiles','Bugs','Aquatic','Amphibians']
-function family(i){
- if(i===139||i===18||i>=57&&i<=73)return 'Reptiles'
- if(i>=74&&i<=78)return 'Amphibians'
- if(i===11||i===23||i>=79&&i<=99)return 'Bugs'
- if([10,17,21,22].includes(i)||i>=123&&i<=132)return 'Birds'
- if(i===12||i===24||i>=27&&i<=56||i>=140||i===133||i===134)return 'Aquatic'
- return 'Mammals'
-}
+function family(i){return lifeProfiles[i].family}
 // These are the same homes, encounter sizes and routines used by the simulation.
 const journal=(()=>{
  const homes={den:'Den',burrow:'Burrow',nest:'Nest',roost:'Roost',hive:'Hive',mound:'Mound',

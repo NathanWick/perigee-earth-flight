@@ -434,45 +434,39 @@ globalThis.cargo=(()=>{
   if(settled||loose.size&&t-saveAt>2)portable()?.save()
   if(dirty&&t-saveAt>2){save();saveAt=t}
  }
- function aim(name){
+ // Bins and goods within reach. Turning toward one is enough when the
+ // crosshair rests on none of them.
+ function bin(name){
   const p=feet(),e=point(name)
-  if(!e||!open(name))return Infinity
+  if(!e||!open(name))return
   const d=distance(p,e)
-  if(d>(name==='truck'?3.2:2.35))return Infinity
-  const face=(e.x-p.x)*Math.sin(p.yaw)+(e.y-p.y)*Math.cos(p.yaw)
-  return face<-.4?Infinity:d-.35*face
+  if(d>(name==='truck'?3.2:2.35))return
+  return {name,key:name,x:e.x,y:e.y,z:e.z-.3,h:.6,r:.35,range:d,facing:-.2,open:true}
  }
+ const sight=()=>aiming.line(feet().z,mesh())
  function nearestBin(full=false){
-  let best=Infinity,found
-  for(const name of receivers){
-   if(full&&!occupants(name).length)continue
-   const d=aim(name)
-   if(d<best){best=d;found=name}
-  }
-  return found
+  const list=receivers.filter(name=>!full||occupants(name).length).map(bin).filter(Boolean)
+  return list.length?aiming.pick('bin',sight(),list)?.name:undefined
  }
  function nearby(){
-  const p=feet()
-  // Do not pick a product through the back of the neighbouring shelf.
-  function clear(e){
-   const m=mesh(),x=e.x-p.x,y=e.y-p.y,z=e.z-p.z-1.62
-   const n=Math.ceil(Math.hypot(x,y,z)/.16)
-   for(let i=1;i<n-2;i++)if(m?.torchSolid(p.x+x*i/n,p.y+y*i/n,p.z+1.62+z*i/n))return false
-   return true
-  }
-  let best=Infinity,found
+  const p=feet(),choose=()=>list.length?aiming.pick('goods',sight(),list)?.item:undefined
+  let list=[]
+  // Never a product through the back of the neighbouring shelf.
+  const add=(item,e,d,at=e)=>list.push({item,key:item,ball:[at.x,at.y,at.z+.1,.16],range:d,facing:-1})
   for(const o of stock.values()){
    if(o.place!=='ground')continue
    const d=distance(p,o)
-   if(d<=2.45&&d<best&&clear(o)){best=d;found=o.item}
+   if(d<=2.45)add(o.item,o,d)
   }
-  if(found!=null)return found
-  if(distance(shop().shop,p)>180)return
+  // What lies loose comes before what stands on the shelves.
+  const loose=choose()
+  if(loose!=null||distance(shop().shop,p)>180)return loose
+  list=[]
   for(const i of items('shelf')){
    const e=shop().shelves[i],d=distance(p,e)
-   if(d<best&&d<=2.15&&clear(e.display||e)){best=d;found=i}
+   if(d<=2.15)add(i,e,d,e.display||e)
   }
-  return found
+  return choose()
  }
  function deposit(){
   load()
@@ -495,7 +489,7 @@ globalThis.cargo=(()=>{
    const bin=nearestBin(true)
    if(bin)return pull(bin)
   }
-  if(aim('box')<Infinity)return carryBox()
+  if(bin('box'))return carryBox()
   if(cart.pushed||distance(cart,feet())<=2.6)return toggleCart()
   return false
  }

@@ -9,7 +9,7 @@ let utc=noon,speed=1
 globalThis.metro=city;globalThis.skyTime={get utc(){return utc},get speed(){return speed}}
 globalThis.characters={ordinary:{health:100},outfit:()=>1};globalThis.motorcar={styles:['sedan','hatchback','coupe','wagon','city car','SUV','pickup','van']}
 globalThis.eval(read('public/bodies.js','utf8')+';globalThis.physicalBodies=physicalBodies')
-globalThis.eval(read('public/things.js','utf8'));globalThis.eval(read('public/routines.js','utf8'))
+globalThis.eval(read('public/kinds.js','utf8')+read('public/things.js','utf8'));globalThis.eval(read('public/routines.js','utf8'))
 const r=globalThis.routines,mid=[city.west+city.span[0]/2,city.south+city.span[1]/2],[px,py]=city.pitch
 const look=(x=mid[0],y=mid[1])=>r.step(m,city,x,y,0,false),settle=()=>{for(let k=0;k<400&&(!k||!r.ready);k++)look()}
 settle();assert(r.ready,'the first look at the city never ends')
