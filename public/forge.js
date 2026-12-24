@@ -296,7 +296,7 @@ const forge=(()=>{
   const current=camera&&camera.yaw===s.yaw&&camera.pitch===pitch
   const [u,v,w]=current?camera.direction:[Math.sin(s.yaw)*Math.cos(pitch),Math.cos(s.yaw)*Math.cos(pitch),-Math.sin(pitch)]
   const eye=(s.feet??m.elevation(x,y))+(current?camera.height:1.72+(s.jump||0)-(s.crouch||0))
-  const off=(camera?.third??s.third)&&camera?.offset
+  const off=camera?.offset
   const along=off?off[0]*u+off[1]*v+off[2]*w:0
   const ox=off?x+off[0]-along*u:x,oy=off?y+off[1]-along*v:y,oz=off?eye+off[2]-along*w:eye
   return {u,v,w,ox,oy,oz,drawn:current&&camera.revision===m.worldRevision()}

@@ -6755,7 +6755,7 @@ const fieldcraft=(()=>{
     const x=W/2,y=H/2,heat=age>=0&&age<.16?1-age/.16:0
     const dx=.31*x*Math.min(1,1.92*H/(p.fov*W)),dy=.33*y
     ctx.save();ctx.globalCompositeOperation='lighter';ctx.lineCap='round'
-    if(!p.shoulder){
+    if(!p.shoulder||p.ownEye){
      ctx.beginPath();ctx.moveTo(x+dx,y+dy);ctx.lineTo(x,y)
      for(const [col,r] of [['#ff250733',15],['#ff5324aa',5],['#fff3ca',1.7]]){ctx.strokeStyle=col;ctx.lineWidth=r*scale;ctx.stroke()}
     }
