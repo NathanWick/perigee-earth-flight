@@ -700,7 +700,9 @@ globalThis.treeline=(()=>{
     float w=weave(gl_FragCoord.xy);
     if(w<smoothstep(switchAt,switchAt*1.28,size_)||w>=near_)discard;
     vec4 t=size_<64.?pick(layer_,w):view(layer_);
-    if(t.a<solid_)discard;
+    // Twigs are finer than a pixel of the picture. The edge that keeps their
+    // crown as full as the model depends on the size, and on the side they show.
+    if(t.a<(solid_>.5?mix(mix(.70,.60,smoothstep(36.,112.,size_)),mix(.36,.16,smoothstep(36.,112.,size_)),smoothstep(.15,.8,front_.z))+.24*(fract(w*5.7+.3)-.5):solid_))discard;
     // Undo the neutral backdrop of the photograph.
     vec3 q=clamp((t.rgb-vec3(.75,.5,.5)*(1.-t.a))/max(t.a,.05),0.,1.);
     bool wood=q.r<.5;float bright=max(0.,wood?.96-q.r*2.:q.r*2.-1.04);
