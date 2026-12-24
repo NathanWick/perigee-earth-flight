@@ -138,7 +138,7 @@ globalThis.gameCheck=(()=>{
    speed:num(0,60),turn:num(0,60),bounce:num(0,1),spin:span(0,20),life:span(.05,3600),weight:num(-2,5),hover:num(0,60),rests:num(0,2),faces:one(['near']),fixed:flag,solid:flag,ghost:flag,breaks:flag,bound:flag,carried:flag,
    holds:num(0,20),team,by:team,passes:list(tag,12),paint:num(0,0xffffff),mark:text(30),markFrom:num(0,1000),markUp:num(0,30),markColor:(v,at)=>{if(!/^#[0-9a-f]{6}$/i.test(v))bad(at,'must look like #83f6c4')},mind},['name','look'])
   shape({
-   id:name,name:text(30),note:text(90),icon:one(icons),intro:text(140,true),solo:flag,equip:num(0,12),minutes:num(.2,60,true),
+   id:name,name:text(30),note:text(90),icon:one(icons),intro:text(140,true),solo:flag,equip:num(0,12),charisma:num(0,10),minutes:num(.2,60,true),
    narrator,vars:map(num(-many,many),40),modes:list(mode,8,1),show,rules,end,results,
    wild:map(shape({count:num(0,60),aggression:num(0,10),hunger:num(0,20)}),8,(k,at)=>{if(k!=='*'&&find(species,k)<0)bad(at,'no animal "'+k+'"')}),
    scene:shape({player:shape({holds:num(0,20),tags:list(name,8),hp:num(1,many),r:num(.2,3),team}),kinds:map(def,30),
