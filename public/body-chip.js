@@ -6,7 +6,7 @@
 // People and hands are kept there whole, and only their bones are sent. The
 // sums repeat corner and wear in source/body-chip.h: change both together.
 globalThis.bodyChip=(()=>{
- const SKIN=20,RING=21,SPOT=22,SKINS=512,WIDE=64,TALL=256,SPOTS=512,SPOTROWS=192
+ const SKIN=20,RING=21,SPOT=22,SKINS=512,WIDE=64,TALL=256,SPOTS=512,SPOTROWS=416
  const ROUND=7,POINT=56,POINTS=240000,FACES=420000  // see source/kept.h
  const work=chipWork.choice({key:'perigee.bodyChip',name:'Bodies',button:'bodyMode',note:'Who builds the bodies of herds and crowds'})
  // Goes into the vertex shader of the surface, so bodies keep the same light,
@@ -65,19 +65,56 @@ globalThis.bodyChip=(()=>{
    float l=clamp(dot(n,partSun.xyz)*.78+.2+n.z*.18,0.,1.)*(1.-.28*partLit.w/255.);
    ink=vec4(bodyInk(mix(partZ.xyz*(partShade[0]+partShade[1]*l)+partShade[2],partShade[3],mood.z)),255.)/255.;
   }
+  // The coat, build and pose of one animal, on a corner in front of the eye.
+  void bodyWear(inout vec3 at,inout vec3 c,inout float code,int row){
+    vec4 q[8];for(int i=0;i<7;i++)q[i]=texelFetch(partSkins,ivec2(i,row),0);
+    vec3 delta=at-q[0].xyz;float size=q[3].w;
+    float up=dot(delta,q[3].xyz)/size,ahead=dot(delta,q[1].xyz)/size,side=dot(delta,q[2].xyz);
+    if(q[1].w>0.){
+     at+=q[2].xyz*(q[0].w*side);
+     c=bodyInk(c*vec3(q[1].w+q[2].w,q[1].w,q[1].w-q[2].w));
+    }
+    if(q[4].w>0.)at+=(q[4].xyz+q[5].xyz*bodyRamp(.23,.93,ahead))*bodyRamp(.06,.58,up);
+    if(q[5].w>.001)c=bodyInk(mix(c,vec3(.92,.89,.75)*dot(c,vec3(.3,.58,.12)),.74*q[5].w));
+    if(q[6].x>0.)at-=q[3].xyz*(min(max(0.,up)*.52,.26+.16*bodyRamp(.12,.7,ahead))*size*q[6].x);
+    if(q[6].z>0.){
+     side/=size;
+     int u=int(clamp(32.+ahead*15.+side*3.,0.,63.)),v=int(clamp((q[6].y==1.?16.:7.)+up*10.+side*6.,0.,31.));
+     int bits=u+64*v+2048*int(q[6].y+.5);
+     ivec3 low=ivec3(bits&3,(bits>>2)&3,(bits>>4)&3);
+     c=vec3((ivec3(c)&ivec3(252))|low);code=float(80+(bits>>6));
+    }
+  }
+  vec3 bodyUnfold(float v){
+   float a=floor(v/4096.);vec2 e=vec2(a,v-a*4096.)/4095.*2.-1.;float z=1.-abs(e.x)-abs(e.y);
+   if(z<0.)e=(1.-abs(e.yx))*vec2(e.x<0.?-1.:1.,e.y<0.?-1.:1.);
+   return normalize(vec3(e,z));
+  }
   // One corner of a part: where it is in front of the eye and its colour, as
   // the engine packs it.
   void bodyCorner(out vec3 at,out vec4 ink){
    int n=partShape.y,id=gl_VertexID,round_,along;
    vec3 n_,from,c;
    if(partShape.x==5){
-    int k=id%6,far=k==2||k==4||k==5?1:0,code=int(partAt.x+.5),line=code>>16,row=(code&65535)+(line>0?0:far);
+    int k=id%6,far=k==2||k==4||k==5?1:0,line=int(partAt.y+.5),row=int(partAt.x+.5)+(line>0?0:far);
     round_=id/6+(k==1||k==2||k==4?1:0);
     ivec2 cell=ivec2(6*(row%64),row/64);
     vec4 q[6];for(int i=0;i<6;i++)q[i]=texelFetch(partRings,cell+ivec2(i,0),0);
     vec3 col;
     if(line>0){
      int i=round_,j=line-1+far,rows=int(q[5].y+.5);bool wrap=q[4].w>.5;
+     if(q[2].w<-1.5){
+      // A finished piece of skin: its points know their direction.
+      int first=int(q[0].w+.5);
+      vec3 p=sheetSpot(first,i,j,n,0).xyz;vec4 dye=sheetSpot(first,i,j,n,1);
+      p=q[1].xyz*p.x+q[2].xyz*p.y+q[3].xyz*p.z;
+      n_=bodyUnfold(dye.w);n_=q[1].xyz*n_.x+q[2].xyz*n_.y+q[3].xyz*n_.z;
+      at=(q[0].xyz+vec3(p.x*partSun.w,p.yz))*axes;
+      col=dye.xyz*(partShade[0]+partShade[1]*clamp(dot(n_,partSun.xyz)*.78+.2+n_.z*.18,0.,1.))+partShade[2];
+      c=bodyInk(mix(col,partShade[3],q[5].x));float code=255.;
+      if(q[5].w>.5)bodyWear(at,c,code,int(q[5].w-.5));
+      ink=vec4(c,code)/255.;return;
+     }
      vec3 p=sheetPlace(q,i,j);
      vec3 x=sheetPlace(q,i<n?i+1:wrap?1:n,j)-sheetPlace(q,i>0?i-1:wrap?n-1:0,j),y=sheetPlace(q,i,min(j+1,rows))-sheetPlace(q,i,max(j-1,0));
      vec3 outward=p-(q[1].xyz*q[4].x+q[2].xyz*q[4].y+q[3].xyz*q[4].z);
@@ -138,24 +175,7 @@ globalThis.bodyChip=(()=>{
    c=bodyInk(partBase.xyz+partLit.xyz*clamp(dot(n_,partSun.xyz)*.78+.2+n_.z*.18,0.,1.));
    float code=255.;
    if(partX.w>-.5){
-    int row=int(partX.w+.5);
-    vec4 q[8];for(int i=0;i<7;i++)q[i]=texelFetch(partSkins,ivec2(i,row),0);
-    vec3 delta=at-q[0].xyz;float size=q[3].w;
-    float up=dot(delta,q[3].xyz)/size,ahead=dot(delta,q[1].xyz)/size,side=dot(delta,q[2].xyz);
-    if(q[1].w>0.){
-     at+=q[2].xyz*(q[0].w*side);
-     c=bodyInk(c*vec3(q[1].w+q[2].w,q[1].w,q[1].w-q[2].w));
-    }
-    if(q[4].w>0.)at+=(q[4].xyz+q[5].xyz*bodyRamp(.23,.93,ahead))*bodyRamp(.06,.58,up);
-    if(q[5].w>.001)c=bodyInk(mix(c,vec3(.92,.89,.75)*dot(c,vec3(.3,.58,.12)),.74*q[5].w));
-    if(q[6].x>0.)at-=q[3].xyz*(min(max(0.,up)*.52,.26+.16*bodyRamp(.12,.7,ahead))*size*q[6].x);
-    if(q[6].z>0.){
-     side/=size;
-     int u=int(clamp(32.+ahead*15.+side*3.,0.,63.)),v=int(clamp((q[6].y==1.?16.:7.)+up*10.+side*6.,0.,31.));
-     int bits=u+64*v+2048*int(q[6].y+.5);
-     ivec3 low=ivec3(bits&3,(bits>>2)&3,(bits>>4)&3);
-     c=vec3((ivec3(c)&ivec3(252))|low);code=float(80+(bits>>6));
-    }
+    bodyWear(at,c,code,int(partX.w+.5));
    }
    ink=vec4(c,code)/255.;
   }`
@@ -238,8 +258,8 @@ globalThis.bodyChip=(()=>{
    if(lines)gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,6*WIDE,lines,gl.RGBA,gl.FLOAT,numbers(m.bodyChipRings(),24*WIDE*lines))
    // Points of clothes and heads the card has not seen yet.
    gl.activeTexture(gl.TEXTURE0+SPOT);gl.bindTexture(gl.TEXTURE_2D,spots)
-   const due=[...new Int32Array(m.memory.buffer,m.bodyChipDue(),4)]
-   for(let i=0;i<4;i+=2)if(due[i+1])gl.texSubImage2D(gl.TEXTURE_2D,0,0,due[i],2*SPOTS,due[i+1],gl.RGBA,gl.FLOAT,numbers(m.bodyChipSpots()+32*SPOTS*due[i],8*SPOTS*due[i+1]))
+   const due=[...new Int32Array(m.memory.buffer,m.bodyChipDue(),6)]
+   for(let i=0;i<6;i+=2)if(due[i+1])gl.texSubImage2D(gl.TEXTURE_2D,0,0,due[i],2*SPOTS,due[i+1],gl.RGBA,gl.FLOAT,numbers(m.bodyChipSpots()+32*SPOTS*due[i],8*SPOTS*due[i+1]))
    if(joints){
     gl.bindBuffer(gl.ARRAY_BUFFER,bands)
     gl.bufferData(gl.ARRAY_BUFFER,new Int32Array(m.memory.buffer,m.bodyChipBands(),2*joints),gl.STREAM_DRAW)
@@ -251,7 +271,7 @@ globalThis.bodyChip=(()=>{
     const [kind,sides,corners,first,count]=rows.subarray(5*k,5*k+5)
     if(kind===4){
      gl.bindVertexArray(bandArray);gl.bindBuffer(gl.ARRAY_BUFFER,bands)
-     gl.enableVertexAttribArray(8);gl.vertexAttribDivisor(8,1);gl.vertexAttribPointer(8,1,gl.INT,false,8,8*first)
+     gl.enableVertexAttribArray(8);gl.vertexAttribDivisor(8,1);gl.vertexAttribPointer(8,2,gl.UNSIGNED_SHORT,false,8,8*first)
     }else{
      gl.bindVertexArray(array);gl.bindBuffer(gl.ARRAY_BUFFER,parts)
      for(let i=0;i<6;i++){

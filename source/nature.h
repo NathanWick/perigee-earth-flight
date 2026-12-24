@@ -585,21 +585,22 @@ void colony(int t,Site p,bool primary,bool remote=false,bool stray=false){
   int skinStart=count;
   // An animal within reach of a blade, one that wears a cut or a bandage and
   // the one that is picked out keep their triangles here.
-  bodyChip::Open parts(d>12.5f&&size>.025f&&key!=bonds::highlight&&!care::marked(key),true);
+  bodyChip::Open parts(d>6+2*size&&size>.025f&&key!=bonds::highlight&&!care::marked(key),true);
   // Ground animals are rigged at their actual footing. Translate their
   // whole skin by the tracked lift, including the selectable triangles.
   V priorTail=modelTail;
   modelTail=modelTail+offset;
   if(!air&&!water)modelTail.z+=flight+lift;
-  // Parts for the graphics card are cheap to pose, so those never wait.
+  // Simple bodies made of parts are cheap to pose for the graphics card, so
+  // those never wait. Those of fauna.h do.
   // A held animal keeps its last pose and goes on moving with its feet.
   const float across=notice::distance(x,y,floorZ+lift+flight);
   const V foot=toCam({x,y,air||water?floorZ+lift+flight:floorZ})+projectRay(geographic(modelTail));
   const bool plain=!tracked&&key!=bonds::highlight&&!care::reacting(key);
-  notice::Skin skin(key,U(t)*8+crowdLOD+4096u*care::cursor,foot,facing,plain&&bodyChip::wearing<-1?notice::wait(minds::stir(agent,t,size),across):0,agent.stamp==T);
+  notice::Skin skin(key,(U(t)*8+crowdLOD+4096u*care::cursor)^U(bodyChip::wearing<-1)<<11,foot,facing,plain&&(bodyChip::wearing<-1||beasts::has(t))?notice::wait(minds::stir(agent,t,size),across):0,agent.stamp==T);
   if(skin.held){
    bonds::Capture record(id,t,x,y,size,facing);
-   if(!record.skip)skin.place();
+   if(!record.skip){skin.place();if(bodyChip::wearing>=0)coat(count,t,x,y,floorZ+flight,facing,size,key,water||air?0:sharedRest);}
   }else{
    if(t>=27)zoo::show(t,x,y,facing,phase,size,id);
    else if(t<10||t==26)beast(t,x,y,facing,size,phase,id);
