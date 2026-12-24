@@ -17,6 +17,8 @@ void glint(const Timber &q){
  streak(-w*.1f,.011f);streak(w*.06f,.005f);
 }
 void slab(V c,V u,V v,V w,V col){
+ // A leaf hung on the other end comes in mirrored. Its faces still look out.
+ if(dot(cross(u,v),w)<0)w=w*-1;
  auto side=[&](V p,V q,V r,V tone){
   if(!shadowPass&&dot(eye-c-p,p)<0)return;
   surface(c+p-q-r,c+p+q-r,c+p+q+r,tone);surface(c+p-q-r,c+p+q+r,c+p-q+r,tone);

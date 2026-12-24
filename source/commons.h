@@ -273,6 +273,14 @@ float ceiling(float x,float y,float feet,float sky){
  }
  return sky;
 }
+// A floor lies on the ground here, so nothing grows.
+bool floored(float x,float y,float z){
+ for(int i=local(x,y);i;i=next[i]){
+  float a,b;auto &q=parts[piece[i]];
+  if(q.t&&q.style!=Leaf&&q.interval(x,y,a,b)&&a<z+.12f&&b>z+.04f)return true;
+ }
+ return false;
+}
 bool solid(float x,float y,float z){
  return ceiling(x,y,z,1e8f)<z+.0001f;
 }
