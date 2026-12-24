@@ -63,7 +63,8 @@ float stream(Habitat b){
  if(!b.river())return 9999;
  return tributaries::bank(b.kind,x,y,trunk(b.kind,x,y));
 }
-float shoreDistance(float x,float y){if(planet::id)return 9999;return mn(commons::bank(x,y),mn(stream(habitat(x,y)),district::channel(x,y)));}
+namespace ponds{float bank(float,float);} // ponds.h
+float shoreDistance(float x,float y){if(planet::id)return 9999;return mn(mn(ponds::bank(x,y),commons::bank(x,y)),mn(stream(habitat(x,y)),district::channel(x,y)));}
 float wildGround(Habitat b,float z){
  if(!b.w)return z;
  float x=b.x,y=b.y,r=stream(b),d=mx(0,r);

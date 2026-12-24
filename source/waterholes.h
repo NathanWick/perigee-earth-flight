@@ -213,17 +213,19 @@ void settle(Agent &o,int t,float k){
  // A distant source is worth a trip, not a move.
  if(o.waterRange>60)return;
  // A resting site just inland, biased toward the last meal. Large
- // animals need more clearance and burrows stay farther from the bank.
+ // animals need more clearance.
  float angle=angleOf(o.y-o.waterY,o.x-o.waterX);
  float best=1e6f;
  for(int i=0;i<12;i++){
-  float a=angle+i*2.39996f,r=3+2*k+(all[t].home==burrow?4:0)+i*.6f;
+  // Those that live by the water stay beside it. The rest keep away from a
+  // place where hunters look first.
+  float a=angle+i*2.39996f,r=wader(t)||all[t].home==lives::lodge?3+2*k+i*.6f:22+3*k+1.6f*i;
   double x=o.waterX+r*cos1(a),y=o.waterY+r*sin1(a);
   float d=dist(x-o.x,y-o.y);
   if(excluded(&o,t,x,y)||!accessible(x,y,k)||waterDepth(x,y)>.01f||hazard(x,y)>-9||
-     !suitable(t,x,y)||ab(terrainZ(x,y)-terrainZ(o.x,o.y))>1.5f||!openLine(o.x,o.y,x,y,d))continue;
+     !suitable(t,x,y)||ab(terrainZ(x,y)-terrainZ(o.x,o.y))>1.5f+.15f*d||!openLine(o.x,o.y,x,y,d))continue;
   const float meal=dist(x-o.foodX,y-o.foodY);
-  if(meal>mx(14,all[t].radius*1.6f))continue;
+  if(meal>mx(40,all[t].radius*1.6f))continue;
   // Prefer cover beside a trunk or rock over open ground. Clearance
   // above still checks that the animal fits at the chosen spot.
   const float cover=solid::hits(x,y,terrainZ(x,y),1.5f+k,1)?4:0;
@@ -239,6 +241,45 @@ float pace(float need,float stroll,float run,float stamina){
 // while after a proper downpour, as long as the ground is soaked.
 bool rainwater(double x,double y){
  return (wet>.4f||ground::rained(x,y)>.7f&&ground::plot(x,y).kind.drink<2)&&!planet::barren()&&winterCover(x,y,terrainZ(x,y))<.2f;
+}
+// Is another kind at this water? The small make way for the big, and nobody
+// waits for something half its size.
+bool taken(const Agent &o,int t,float k,double x,double y){
+ double u=x,v=y;float reach=9;
+ if(auto p=ponds::at(x,y)){u=p->x;v=p->y;reach=1.25f*p->r+4;}
+ auto &idx=data[1-bank];
+ for(int i=int(fl((u-reach)/9));i<=int(fl((u+reach)/9));i++)for(int j=int(fl((v-reach)/9));j<=int(fl((v+reach)/9));j++)
+  for(int n=idx.head[seed(i,j)&1023];n;){
+   const auto &p=idx.row[n-1];n=p.next;
+   if(p.t!=t&&p.id!=o.id&&(p.action==Drink||p.action==SeekWater)&&p.k>.5f*k&&!flies(p.t)&&!swims(p.t)&&
+      sq(float(p.x-u))+sq(float(p.y-v))<sq(reach))return true;
+  }
+ return false;
+}
+// A hunter with nothing in sight lies down some way from the water it knows,
+// beside a trunk or a rock if there is one, and waits for a while.
+bool lurk(Agent &o,int t,float k,float stroll){
+ if(T<o.lurkUntil){
+  const float d=dist(o.lurkX-o.x,o.lurkY-o.y);
+  if(o.stuck>.3f||waterDepth(o.waterX,o.waterY)<.04f){o.lurkUntil=0;return false;}
+  if(d>.7f){o.action=Roam;o.gx=o.lurkX;o.gy=o.lurkY;o.desire=stroll*(d>12?1.7f:.9f);}
+  else{o.action=Cover;o.gx=o.x;o.gy=o.y;o.desire=0;o.look=angleOf(o.waterY-o.y,o.waterX-o.x);}
+  o.until=T+1.5f;return true;
+ }
+ if(T<o.lurkAgain||o.waterRange<0||o.waterRange>trek||waterDepth(o.waterX,o.waterY)<.04f)return false;
+ o.lurkAgain=T+170+160*random(o);
+ float best=1e6f;
+ const float from=angleOf(o.y-o.waterY,o.x-o.waterX);
+ for(int i=0;i<12;i++){
+  const float a=from+(i&1?-1:1)*.26f*((i+1)/2),r=13+5*random(o)+k;
+  const double x=o.waterX+r*cos1(a),y=o.waterY+r*sin1(a);
+  if(!accessible(x,y,k)||waterDepth(x,y)>.01f||hazard(x,y)>-9||!suitable(t,x,y)||!openLine(x,y,o.waterX,o.waterY,r))continue;
+  const float score=.5f*dist(x-o.x,y-o.y)-(solid::hits(x,y,terrainZ(x,y),1.6f+k,1)?9:0)+4*random(o);
+  if(score<best){best=score;o.lurkX=x;o.lurkY=y;}
+ }
+ if(best>=1e6f)return false;
+ o.lurkUntil=T+55+45*random(o)+dist(o.lurkX-o.x,o.lurkY-o.y)/(1.5f*stroll);
+ return lurk(o,t,k,stroll);
 }
 bool visit(Agent &o,int t,float k,float stroll,float run,const Peer *prey){
  const bool shoreFood=all[t].food==fish||all[t].food==lives::filter;
@@ -282,7 +323,16 @@ bool visit(Agent &o,int t,float k,float stroll,float run,const Peer *prey){
   float enough=o.sips>0?-1:o.hunger>.50f&&o.foodRange>=0?.19f:.08f;
   if(T<o.until&&o.thirst>enough&&o.stuck<.34f&&waterDepth(x,y)>.035f&&
      waterDepth(o.gx,o.gy)<limitDepth(t,k)&&hazard(o.gx,o.gy)<-9){
+   // It stops a little way off, looks and listens, and lets another kind
+   // finish first. Real thirst does not wait.
+   if(o.action==SeekWater&&terrestrial(t)&&o.thirst<.7f&&d>4+k&&d<13+2*k){
+    if(!o.checked){o.checked=true;o.holdUntil=T+1.2f+2.6f*random(o);}
+    if(T<o.holdUntil||T<o.holdUntil+40&&taken(o,t,k,x,y)){
+     o.desire=0;o.progressAt=T;o.until=mx(o.until,T+9);return true;
+    }
+   }
    if(d<.28f){
+    if(o.action!=Drink)o.until=mx(o.until,T+13);
     o.look=o.toward;o.desire=0;o.action=Drink;
     if(waterDepth(o.x+cos1(o.look)*reachTo,o.y+sin1(o.look)*reachTo)>.025f)return true;
     o.desire=.36f;o.action=SeekWater;
@@ -290,6 +340,12 @@ bool visit(Agent &o,int t,float k,float stroll,float run,const Peer *prey){
    if(d>=.09f&&o.action==SeekWater){
     o.desire=pace(thirstOf(o),stroll,run,o.stamina);return true;
    }
+  }
+  if(o.action==Drink&&!dry(o)&&!flies(t)){
+   // Done. The edge of the water is no place to linger.
+   const float a=o.toward+PI+1.5f*(random(o)-.5f),leg=15+11*random(o);
+   o.gx=o.x+leg*cos1(a);o.gy=o.y+leg*sin1(a);o.desire=mx(1.6f*stroll,.4f*run);
+   o.action=Roam;o.until=T+leg/o.desire;o.search=o.until;return true;
   }
   o.action=Roam;o.until=T;o.desire=0;o.search=T;
  }
@@ -358,7 +414,8 @@ bool visit(Agent &o,int t,float k,float stroll,float run,const Peer *prey){
  float waterNeed=parched-.0056f*mn(40,o.waterRange)/stroll;
  float foodNeed=starved-.0038f*mn(40,o.foodRange)/stroll;
  if(p&&parched>.20f&&(parched>.40f||o.foodRange<0||starved<=.50f||waterNeed+.08f>=foodNeed)){
-  if(!o.drank)o.sips=4;
+  if(!o.drank||o.thirst<=.4f)o.sips=3+1.8f*random(o);
+  o.checked=false;
   o.gx=o.x+p[0];o.gy=o.y+p[1];o.toward=p[2];o.desire=pace(parched,stroll,run,o.stamina);
   o.action=SeekWater;o.until=T+9+1.6f*o.waterRange/stroll;return true;
  }

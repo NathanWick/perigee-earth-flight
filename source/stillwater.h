@@ -5,7 +5,7 @@ float standingDepth(int x,int y){
  auto b=habitat(x,y);
  // Salinity does not establish a hydraulic connection. An enclosed
  // lagoon and a bathing pool both spend their surveyed depth once.
- float edge=commons::bank(x,y);
+ float edge=mn(ponds::bank(x,y),commons::bank(x,y));
  if(b.w){
   float r=stream(b);
   if(r<0&&reach::streamId(b)>=0)return 0;

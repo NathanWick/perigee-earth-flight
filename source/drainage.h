@@ -524,6 +524,12 @@ void flood::breach(const regions::Stroke &s){
   if(farmland::site>=0)search(farmland::X0-farmland::width,farmland::Y0,farmland::X0+farmland::width,farmland::Y0+farmland::length);
   for(int k=0;k<townland::opened;k++){auto &t=townland::pad[k];for(int i=0;i<t.nPonds;i++){auto &p=t.ponds[i];search(t.X0+p.v-p.d-2,t.Y0+p.u-p.w-2,t.X0+p.v+p.d+2,t.Y0+p.u+p.w+2);}}
  }
+ // The ponds of the open country under the cut.
+ if(ponds::on){
+  const float far=mn(20000,s.r+ponds::margin);
+  for(int j=int(fl((s.y-far)/ponds::step));j<=int(fl((s.y+far)/ponds::step));j++)for(int i=int(fl((s.x-far)/ponds::step));i<=int(fl((s.x+far)/ponds::step));i++)
+   if(auto p=ponds::square(i,j)){const float r=1.3f*p->r;search(p->x-r,p->y-r,p->x+r,p->y+r);}
+ }
  search(3500,-3700,3700,-3500); // Mirage Springs
  search(7000,-20,7400,290);     // Pearl Lagoon
 }
