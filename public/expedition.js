@@ -748,7 +748,12 @@ $('stick').onpointermove=e=>{
  if(!s.walk&&!s.trip)flightKey('KeyW')
  let box=e.currentTarget.getBoundingClientRect(),x=e.clientX-box.x-box.width/2,y=e.clientY-box.y-box.height/2
  let d=Math.max(32,Math.hypot(x,y));joyX=x/d;joyY=y/d
+ // Without a sprint button, pushing well past the ring runs.
+ if(globalThis.phoneScreen?.on&&s.walk){
+  keys.dash=d>(keys.dash?58:68)
+  e.currentTarget.classList.toggle('fast',keys.dash)
+ }
  e.currentTarget.firstElementChild.style.transform='translate('+joyX*25+'px,'+joyY*25+'px)'
 }
-$('stick').onlostpointercapture=e=>{joyX=joyY=0;e.currentTarget.firstElementChild.style.transform=''}
+$('stick').onlostpointercapture=e=>{joyX=joyY=0;if(globalThis.phoneScreen?.on)keys.dash=false;e.currentTarget.classList.remove('fast');e.currentTarget.firstElementChild.style.transform=''}
 Object.assign(handlers,{KeyE:surfaceMode,KeyN:()=>togglePanel('atlas'),KeyO:()=>togglePanel('party'),KeyQ:()=>togglePanel('guideBook')})

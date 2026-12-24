@@ -2135,6 +2135,17 @@ window.addEventListener('mouseup',e=>{
 canvas.onpointerdown=e=>{
  if(panel){openPanel('');return}
  if(paused||s.trip||s.homing)return
+ // A second finger must not fight the first one over the view.
+ if(drag?.id!=null&&drag.id!==e.pointerId&&e.pointerType==='touch')return
+ // A finger on the view looks around. Only a tap that stays put uses the
+ // hand, so turning never swings, throws or takes out a tool.
+ if(s.walk&&e.pointerType==='touch'&&!fieldcraft.placing&&!fieldcraft.binding){
+  if(companions.pointer(e))return
+  e.preventDefault()
+  drag={cx:e.clientX,cy:e.clientY,x:e.clientX,y:e.clientY,id:e.pointerId,look:true,at:performance.now()}
+  try{canvas.setPointerCapture(e.pointerId)}catch{}
+  return
+ }
  if(s.walk&&e.button===0&&globalThis.cargo?.carrying){
   e.preventDefault();if(cargo.canThrow)cargo.throw();return
  }
@@ -2157,11 +2168,6 @@ canvas.onpointerdown=e=>{
  }
  if(companions.pointer(e))return
  if(s.walk&&trail.rifle&&e.button===2){giants.zoom(true,'mouse');return}
- if(s.walk&&(trail.rifle||trail.spawnEgg)&&e.pointerType==='touch'){
-  drag={cx:e.clientX,cy:e.clientY,x:e.clientX,y:e.clientY,steer:true}
-  try{canvas.setPointerCapture(e.pointerId)}catch{}
-  return
- }
  if(s.walk&&!s.rover&&!s.riding&&!s.exitHop&&e.button===0&&((typeof trail!=='undefined'&&trail.press())||fieldcraft.holdAxe('p'+e.pointerId)))e.preventDefault()
  if(globalThis.shipCabin?.active&&e.button===1){shipCabin.center();return}
  if(!s.walk&&e.button===1){e.preventDefault();recenter();return}
@@ -2173,7 +2179,22 @@ canvas.onpointerdown=e=>{
  try{canvas.setPointerCapture(e.pointerId)}catch{}
  drag={cx:e.clientX,cy:e.clientY,x:e.clientX,y:e.clientY,steer:e.button===2||(e.pointerType!=='mouse'&&!s.course)}
 }
+function tapView(){
+ if(globalThis.cargo?.carrying){if(cargo.canThrow)cargo.throw();return}
+ if(globalThis.garden?.walking){garden.press('pointer',true);garden.release('pointer',true);return}
+ if(globalThis.fieldStation?.press?.()||globalThis.fieldItems?.primary?.())return
+ // The rifle and eggs keep to their button. Empty hands stay empty.
+ if(s.rover||s.riding||s.exitHop||trail.rifle||trail.spawnEgg||trail.hand<0)return
+ trail.press();trail.stopBeam('pointer',true);fieldcraft.releaseAxe('pointer')
+}
 canvas.onpointerup=e=>{
+ if(drag?.id!=null&&drag.id!==e.pointerId)return
+ if(drag?.look){
+  const still=!drag.moved&&performance.now()-drag.at<300
+  drag=null
+  if(still&&s.walk&&!paused&&!panel)tapView()
+  return
+ }
  if(globalThis.shipCabin?.active){drag=null;return}
  if(drag?.garden){
   if(drag.id!==e.pointerId)return
@@ -2212,9 +2233,10 @@ canvas.onpointermove=e=>{
   else if(drag.building&&Math.hypot(e.clientX-drag.cx,e.clientY-drag.cy)>3)fieldcraft.buildPointer(null)
  }
  if(!drag||paused||panel)return
+ if(drag.id!=null&&drag.id!==e.pointerId)return
  const x=e.clientX-drag.x,y=e.clientY-drag.y
  drag.x=e.clientX;drag.y=e.clientY
- if(Math.hypot(e.clientX-drag.cx,e.clientY-drag.cy)>3){
+ if(Math.hypot(e.clientX-drag.cx,e.clientY-drag.cy)>(drag.look?8:3)){
   drag.moved=true
   if(drag.garden)garden.release('pointer')
  }
@@ -2228,7 +2250,7 @@ canvas.onpointermove=e=>{
  else panShip(s,x*.005,y*.004)
 }
 canvas.onpointerleave=()=>{if(s.walk&&fieldcraft.binding)fieldcraft.bindPointer(null)}
-canvas.onlostpointercapture=()=>{if(drag?.garden)garden.release('pointer');drag=null}
+canvas.onlostpointercapture=e=>{if(drag?.id!=null&&drag.id!==e.pointerId)return;if(drag?.garden)garden.release('pointer');drag=null}
 for(const [id,code] of [['boost','ShiftLeft'],['ascend','Space'],['descend','KeyX']]){
  $(id).onpointerdown=e=>{
   if(s.walk||s.trip)return

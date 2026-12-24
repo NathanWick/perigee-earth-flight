@@ -70,7 +70,7 @@ globalThis.hudRoom=(()=>{
  const firm=['#drawer','#seedKit','#tableActions','#waterAdvance','#godHeading','#godBar','#godScale','#godSites','#eventAtlas','#fpsCounter','#speedometer'].join()
  // Tools, maps and buttons that are always in the same place.
  const usual=['#pause','#hud header button','#miniMap','#belt','#controlDock','#controlDock > *','#toolRack > *','#walkControls > *','#touch > *',
-  '#useItem','#pilot > *','#bondButton','#travelButton','#condition','#hud > .meter','#course','#optics > *','#cannon'].join()
+  '#useItem','#handTool','#pilot > *','#bondButton','#travelButton','#condition','#hud > .meter','#course','#optics > *','#cannon'].join()
  // Most urgent first.
  const movers=['liveControls','landingSpeed','fieldPhone','fieldStatus','incoming','hunt','eventLive','godMessage','station','lapHud','fieldCompass','questArrow',
   'gameCard','marketTask','tripCard','levelCard','toolBadge','lessonCard','fieldCard','hoseAction','diveSwitches','tailAction','palmAction','vitals','basinMeter','titanName','timePace',
