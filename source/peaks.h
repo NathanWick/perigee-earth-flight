@@ -34,6 +34,11 @@ float mountains(float px,float py,float base){
    float axis=sin1(float(i)*2.4+sin1(d.x*.00074+d.y*.00031)*.18);
    float ridge=ab(spur*(1.-axis*axis)+axis*v*(3.*u*u-v*v));
    float fold=ab(sin1(d.x*.0014-d.y*.0018+sin1(d.y*.0022)));
+   if(landform::on){
+    // Rounded crests that wander, in place of straight creases.
+    float bend=sin1(d.x*.0014-d.y*.0018+1.9*sin1(d.y*.0009+.7*sin1(d.x*.0011)));
+    fold=root(bend*bend+.07);ridge=root(ridge*ridge+.03);
+   }
    float fade=1.-r/625000000.;
    float slope=1.+fade*(.47*(1.-ridge)+.13*fold);
    float x=mx(0.,1.-(dist-350.)*slope/24652.45);

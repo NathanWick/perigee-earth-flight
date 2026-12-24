@@ -133,12 +133,20 @@ function meet(id){
  matchFlight(q,peer.a[21])
  s=q;keys={};drag=null;joyX=joyY=0;firstPerson=q.walk;openPanel('');displays();notify('Joined '+callsign(id))
 }
+// Load the page again for a world that stands on other land.
+async function reopen(hash){
+ try{await globalThis.worlds?.keep()}catch(e){notify(e.message);return}
+ const {history,location:{pathname}}=globalThis.voyage?.page||globalThis
+ history.replaceState(null,'',pathname+hash);(globalThis.voyage?.page||globalThis).location.reload()
+}
 function startRoom(key,join,live=previewCrewHost&&!join){
  if(globalThis.groundId){
   if(!join)return notify('Return to Earth to start a crew')
   s=home();return worlds.changeBody()
  }
  if(globalThis.fieldSession)return notify('Leave the sandbox before joining a crew')
+ // The mountains are built once, while the game loads.
+ if(earthBoot.landOf(key)!==earthBoot.land)return reopen('#'+(live?'live':'')+'crew='+key)
  liveCrew=live;inviteOrigin=''
  // The shared world never opens a solo save, so there is none to set aside.
  const initialWater=key===sharedRoom?null:globalThis.worlds?.pauseSolo()
@@ -156,6 +164,7 @@ function leaveRoom(){
  const body=JSON.stringify({room,pilot:pilotId,leave:true})
  fetch(crewEndpoint(),{method:'POST',headers:{'content-type':'application/json'},body,keepalive:true}).catch(()=>{})
  if(room===sharedRoom){room='';sequence++;(globalThis.voyage?.page||globalThis).location.assign('/');return}
+ if(earthBoot.landOf()!==earthBoot.land){room='';sequence++;reopen('');return}
  roomSky.reset();forge.world('');room='';peers.clear();sequence++;journalMask=0;crewSightings.clear();joined=false
  ;(globalThis.voyage?.page||globalThis).history.replaceState(null,'',location.pathname);crewUI();globalThis.worlds?.resumeSolo()
 }
@@ -304,7 +313,9 @@ $('host').onclick=()=>{
  // new terrain recipe without changing room length or invite syntax.
  const streams=globalThis.worldVault?.current?.streams===1
  const race=alpine.hydro()?.racewayEnabled?.(-1)
- const recipe=key.slice(0,12)+(race?(streams?'a':'9'):(streams?'8':'4'))+key.slice(13)
+ // b and c also carry the newer mountains of source/landform.h.
+ const land=streams&&earthBoot.land
+ const recipe=key.slice(0,12)+(land?(race?'c':'b'):race?(streams?'a':'9'):(streams?'8':'4'))+key.slice(13)
  // A room copies this world's builds, so it keeps the same farms and city.
  startRoom(civic.invite(recipe),false)
 }

@@ -211,3 +211,19 @@ console.log('Thunderstorm water, meteor smoke and blast dispersion passed')
  pass(6*360);assert(kept()<60&&!sky3.state().clouds.some(c=>c.source==='soil'),'then it is over')
  console.log('Flood water sinks, rises, rains and is gone')
 }
+
+// Smoke is light while it is hot. Then it cools, sinks and spreads, and an
+// explosion nearby blows it aside without adding or losing any.
+{
+ const sky4={utc:Date.UTC(2025,6,1),speed:1},files4=new Map(),host={localStorage:{getItem:k=>files4.get(k),setItem:(k,v)=>files4.set(k,v)}}
+ let air=load(host,sky4,{calm:true})
+ const pass=(n,dt=1)=>{for(let i=0;i<n;i++){sky4.utc+=dt*1000;air.step(dt,{lat:33.31*Math.PI/180,lon:-111.7462*Math.PI/180},m)}}
+ air.emit('smoke',2000,0,300,400,5);pass(1)
+ const c=()=>air.state().clouds.find(c=>c.kind==='smoke'),born=c().z
+ pass(300);const high=c().z,wide=c().r
+ pass(1300);assert(high>born+500&&c().z<high-300&&c().r>wide,'it climbs, then sinks and widens')
+ const [x,y,dust]=[c().x0,c().y0,c().dust]
+ host.shockwave={active:true,sweep:(x,y,h,dt)=>[30*dt,-10*dt]};pass(2);host.shockwave.active=false;pass(3)
+ assert(Math.abs(c().x0-x-60)<1e-3&&Math.abs(c().y0-y+20)<1e-3&&c().dust===dust&&air.valid(air.state()),'blown aside, all of it')
+ console.log('Smoke that sinks and is blown aside passed')
+}

@@ -72,17 +72,17 @@ globalThis.wildMotives=(()=>{
   const p=lifeProfiles[type],own=p?.meals||[]
   return kind===4?'crops':kind===8?'carrion':kind===7?'nectar':kind===6?(own.length===1?own[0]:p?.food==='hunt'?'fish':'water plants'):own[kind-1]||({graze:'grass',browse:'leaves',forage:'seeds'})[p?.food]||'food'
  }
- const names=['Safety','Water','Food','Shelter','Rival','Herd','Gathering','People','Rest','Look around']
- const colors=['#ff9d8a','#74d9ff','#ffd275','#b7a5ff','#ff9d8a','#9ff0c0','#ffb25c','#ff7f6e','#b7a5ff','#c8dfe8']
+ const names=['Safety','Water','Food','Shelter','Rival','Herd','Gathering','People','Rest','Look around','Mate']
+ const colors=['#ff9d8a','#74d9ff','#ffd275','#b7a5ff','#ff9d8a','#9ff0c0','#ffb25c','#ff7f6e','#b7a5ff','#c8dfe8','#ff9fd0']
  function of(id){
   const m=typeof alpine!=='undefined'?alpine.hydro?.():null,ptr=m?.wildMotives?.(id)
   if(!ptr)return null
-  const f=new Float64Array(m.memory.buffer,ptr,56).slice(),[now,action,yaw,speed,gx,gy]=f
+  const f=new Float64Array(m.memory.buffer,ptr,61).slice(),[now,action,yaw,speed,gx,gy]=f
   const at=m.wildSpot?.(id),[x,y,type]=at?new Float64Array(m.memory.buffer,at,3):[NaN,NaN,-1]
   const where=(u,v)=>{const d=Math.hypot(u-x,v-y);return d<1.5?'here':Math.round(d)+' m '+way(u-x,v-y)}
   // A tie keeps its place in the list, except for the one it acts on.
   const missions=[]
-  for(let i=0;i<10;i++){
+  for(let i=0;i<11;i++){
    const [,weight,u,v,kind]=f.slice(6+5*i,11+5*i)
    if(weight<.1&&i!==now)continue
    const known=kind>=0,track=kind>=2000?species[kind-2000]:'',prey=kind>=1000&&!track?species[kind-1000]:'',food=i===2&&known&&kind<1000?meal(type,kind):'',spot=known?' · '+where(u,v):''
@@ -95,6 +95,7 @@ globalThis.wildMotives=(()=>{
    if(i===4)text=['Drive off a rival','Fight back','Defend the group','Defend its young'][known?kind:0]+(kind>0?spot:'');if(i===5)text='Stay with the group';if(i===6)text='Gather'+spot
    if(i===7)text='Attack people';if(i===8)text=action===11?'Catch its breath':'Rest'
    if(i===9)text='Look around'
+   if(i===10)text=action===15&&i===now?'Fight a rival for a mate':'Court a female'
    missions.push({kind:names[i].toLowerCase(),text,weight:Math.min(1,Math.max(0,weight)),strength:strength(weight),now:i===now,x:known?u:undefined,y:known?v:undefined,color:colors[i],prey,food:food||(track?track+' tracks':'')})
   }
   missions.sort((a,b)=>b.weight-a.weight||b.now-a.now)

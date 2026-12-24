@@ -9,7 +9,7 @@ const c=new Float32Array(m.memory.buffer,m.config(),256)
 const data=new Map()
 const stub=()=>({children:[],setAttribute(){},after(){},append(b){this.children.push(b);els[b.id]=b},querySelector(){return stub()},showModal(){},close(){},style:{},firstChild:{style:{}},lastChild:{}})
 const els={},$=id=>els[id]??=stub()
-const lib=['physics','universe','wild','lives','herd','session','characters','trail'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+const lib=['physics','universe','wild','lives','things','herd','session','characters','trail'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
  .replace('return {flush:save,attach','return {flush:save,actors:()=>actors,hurt,readAnimals,attach')
 const reserveData=read('public/reserves.js','utf8').split('function reservePoint')[0]
 const engineClock=read('public/alpine.js','utf8').match(/ let clockStart=0\n function engineClock[\s\S]*?\n }\n/)[0]

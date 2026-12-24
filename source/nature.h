@@ -345,10 +345,11 @@ void colony(int t,Site p,bool primary,bool remote=false,bool stray=false){
   // Keep one adult in a social group. Smaller species mature sooner.
   // A fast calendar changes age, walking a route never does.
   float birth=rand1((id+5)^populationSeed),life=succession::year*a.lifeYears;
-  float age=succession::phase(regions::day+birth*life,life);
+  const U key=bonds::key(id,t);
+  const auto *born=bonds::birthOf(key);
+  float age=succession::phase(born?mx(0,regions::day-born->day):regions::day+birth*life,life);
   // A leader, and one that lives alone, has already left its mother.
   if(!i)age=mix(n==1?.3f:.42f,1,age);
-  const U key=bonds::key(id,t);
   bool young=age<sexes::infancy;
   float size=sexes::sizeAt(key,t,age);
   float phase=now*(.78f+rand1(id+1)*.21f)+birth*TAU;

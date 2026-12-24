@@ -277,7 +277,7 @@ const fieldcraft=(()=>{
   const [x,y]=alpine.local(s),u=Math.sin(s.yaw),v=Math.cos(s.yaw)
   if(i===5){
    if(!goods.pick&&!unlimited())return notify('Craft a wooden pickaxe in your backpack · Z')
-   if(!mine){mine={start:s.time,target:brush?.rock?brush:vein(x,y,u,v)||forge.mineTarget()}}
+   if(!mine){mine={start:s.time,target:looseRock()||(brush?.rock?brush:vein(x,y,u,v)||forge.mineTarget())}}
    return
   }
   if(i===7)return mountTorch(x,y,u,v,mode==='Sling')
@@ -572,6 +572,14 @@ const fieldcraft=(()=>{
   if(!m||!eligible())return false
   const [x,y]=alpine.local(s),ore=vein(x,y,Math.sin(s.yaw),Math.cos(s.yaw))
   const wood=tree&&!tree.wood&&tree.d<4&&!tree.brush?tree:null
+  const rock=!ore&&siteHint?.rock?siteHint:null
+  if(rock){
+   const size=rock.size
+   return fieldCheck.open('rock/'+rock.key,()=>siteHint?.key===rock.key?{x:rock.x,y:rock.y,z:rock.point[2]}:null,()=>{
+    const c=things.card('rock',{size,name:rock.ore?terrainNames[rock.ore]+' rock':'Rock',x:rock.x,y:rock.y,z:rock.point[2]})
+    return {kind:'Resource',title:c.name,state:size>.74||rock.ore?'Use a pickaxe':'Pick it up or use a pickaxe',meters:[],details:things.lines(c)}
+   })
+  }
   if(!ore&&!wood)return false
   const name=ore?minerals[ore.kind]:'Tree',u=ore?ore.a+.5:wood.x,v=ore?ore.b+.5:wood.y
   if(!name||!Number.isFinite(u+v))return false
@@ -581,8 +589,8 @@ const fieldcraft=(()=>{
     if(initial){picture=document.createElement('span');picture.textContent=ore?'⛏':'🌲'}
     const life=ore?lodeLeft(ore)/ore.total:1-(wood.hits||0)/Math.max(1,wood.need||1)
     return {kind:'Resource',title:name[0].toUpperCase()+name.slice(1),state:ore?'Use a pickaxe':'Use an axe',picture,
-     meters:[['wood','Remaining',life,'','neutral']],details:ore?[lodeLeft(ore)+' of '+ore.total+' ores left']:wood.stump||!m.treeAge?[]:
-      [(m.treeAge(wood.hi*65536+wood.lo,u,v)).toFixed(1)+' years old',wood.h.toFixed(1)+' m tall']}
+     meters:[['wood','Remaining',life,'','neutral']],details:ore?[lodeLeft(ore)+' of '+ore.total+' ores left']:
+      things.lines(things.card('tree',{...wood,years:wood.stump||!m.treeAge?null:m.treeAge(wood.hi*65536+wood.lo,u,v)}))}
    })
  }
  function harvestTarget(commit=false,material=true){
@@ -607,16 +615,29 @@ const fieldcraft=(()=>{
    }
    return {hand:rock?5:0,name:siteHint.ore?terrainNames[siteHint.ore]:rock?'Rock':'Bush',verb:rock?'Mine':'Clear'}
   }
+  if(looseRock())return {hand:5,name:'Rock',verb:'Break'}
   // Terrain picking is only necessary on a deliberate press.
   if(!commit)return
   const ore=vein(x,y,Math.sin(s.yaw),Math.cos(s.yaw))
   const contact=ore||!material?null:inspect(4.5)
   if(ore||contact&&(contact.id===9||contact.id>=1&&contact.id<=4))return {hand:5}
  }
+ // A rock that already lies loose, nearer than any that still sits in the ground.
+ function looseRock(){
+  const o=globalThis.fieldItems?.rockAimed
+  return o&&!siteHint?{loose:o}:null
+ }
+ // The same blow breaks a rock from the ground, a loose one and its pieces.
+ function breakRock(o){
+  const n=globalThis.fieldItems.split(o)
+  if(n)notify('The rock broke into '+n+' pieces')
+  return n
+ }
  function clearSite(hit){
   if(brush?.key!==hit.key)return notify('Aim at the same '+(hit.rock?'rock':'bush'))
   if(!forge.campEdit(hit.i,hit.j,[8,hit.layer,hit.rock?0:1],234))return
   globalThis.instruments?.hit(hit.point,hit.ore||(hit.rock?4:5))
+  if(hit.rock&&!hit.ore&&!room&&globalThis.fieldItems)breakRock({x:hit.x,y:hit.y,z:hit.point[2],scale:things.rockScale(hit.size),id:(m.rockLook(hit.i,hit.j,hit.layer)>>>0)+hit.layer*2**32})
   if(hit.rock)debris={a:hit.x-.5,b:hit.y-.5,z:hit.point[2],kind:hit.ore||2,time:s.time}
   if(audio&&hit.ore)trailSound('ore',[1,1,.84,1.22][hit.ore])
   if(audio)trailSound(hit.rock?'shatter':'chop',hit.rock?1.08:1.3)
@@ -707,6 +728,15 @@ const fieldcraft=(()=>{
    return
   }
   if(target?.brush)return clearSite(target)
+  if(target?.loose){
+   const o=target.loose
+   if(globalThis.fieldItems?.rockAimed!==o)return notify('Aim at the same rock')
+   debris={a:o.x-.5,b:o.y-.5,z:o.z+.1*o.scale,kind:2,time:s.time}
+   globalThis.instruments?.hit([o.x,o.y,o.z+.1*o.scale],4)
+   if(audio)trailSound('shatter',1.2)
+   if(!breakRock(o)){goods.stone++;save();notify('Rock broken up · +1 stone')}
+   return
+  }
   const now=target&&vein(x,y,Math.sin(s.yaw),Math.cos(s.yaw))
   if(!target)return notify('Move closer · The pickaxe reaches 4.5 m')
   if(!now||now.key!==target.key)return notify('Face exposed crystals within 4.5 m')
@@ -1153,8 +1183,7 @@ const fieldcraft=(()=>{
  }
  const dynamics=shop&&typeof timberPhysics==='function'?timberPhysics(geo,shop,beams,()=>m,saveMotion,list=>{
   if(rafts?.afloat(list))forge.campEdit(...list[0].ids,[13,list.length],234)
- },near=>[...(typeof companions!=='undefined'&&companions.timberBodies?.(near)||[]),
-  ...(typeof buggy!=='undefined'&&buggy.bodies?.(near)||[])]):null
+ },near=>things.around(near)||[]):null
  // What a vehicle can run into. A joined, fitted or loaded piece belongs to
  // a build and holds. A single log lying free gives way.
  function hullTimber(x,y,range,z){
@@ -7503,7 +7532,7 @@ const fieldcraft=(()=>{
   const age=action?s.time-action.start:0
   if(action?.mode===2){
    const split=fallTime(action.h)
-   if(age>=split&&!action.sound){if(audio)trailSound('timber');action.sound=true}
+   if(age>=split&&!action.sound){if(audio)trailSound('timber');if(typeof trail!=='undefined')trail?.noise?.([action.x,action.y,c[21]],55);action.sound=true}
   }
   // The chips fly as the point lands.
   if(mine&&(!on||s.time-mine.start>=.164)){

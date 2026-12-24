@@ -51,7 +51,7 @@ const forge=(()=>{
   vault.setItem(key,ok?'1':'0')
   return ok
  })()
- const raceOn=()=>shared?['9','a'].includes(shared[12]):circuit||!!globalThis.fieldSession
+ const raceOn=()=>shared?['9','a','c'].includes(shared[12]):circuit||!!globalThis.fieldSession
  // Worlds made since build 293 let their rivers move over the years.
  const wandering=()=>!shared&&globalThis.worldVault?.getItem('perigee.rivers')==='1'
  function seed(){
@@ -62,7 +62,7 @@ const forge=(()=>{
   scoopPlan=null
   // Room keys created by legacy worlds have the UUID v4 marker.
   // Select the same terrain on every client before replaying any edits.
-  m.worldStreams?.(shared?+(['8','a'].includes(shared[12])):+(globalThis.worldVault?.current?.streams===1))
+  m.worldStreams?.(shared?+(['8','a','b','c'].includes(shared[12])):+(globalThis.worldVault?.current?.streams===1))
   m.riversAge?.(+wandering())
   const historic=(x,y)=>x===-2200000000&&y>=0&&y<65536
   if(shared||log.some(([,x,y,z,op])=>historic(x,y)||op===234&&Array.isArray(z)&&historic(z[1],z[2])))m.archiveStock?.()
@@ -189,7 +189,7 @@ const forge=(()=>{
    save('mine'+id,[...owned]);save('queue'+id,pending)
   }
   s.feet=undefined
-  const version=shared?+(['8','a'].includes(shared[12])):+(globalThis.worldVault?.current?.streams===1)
+  const version=shared?+(['8','a','b','c'].includes(shared[12])):+(globalThis.worldVault?.current?.streams===1)
   if(globalThis.civic?.sync(shared)||m.worldStreams&&m.worldStreams(-1)!==version||m.racewayEnabled&&m.racewayEnabled(-1)!==+raceOn()||!wandering()&&m.riversAge?.(-1))restart()
   if(shared&&!rendered.length)m.archiveStock?.()
   m.liveFlow?.(0)
