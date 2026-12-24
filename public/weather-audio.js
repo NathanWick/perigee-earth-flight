@@ -91,6 +91,8 @@ globalThis.weatherAudio=(()=>{
   roof:[4.3,260,160,470,.6,.010,.006,.42,2.2],
   metal:[3.7,280,260,720,.55,.007,.004,.55,2.4],
   leaves:[4.9,170,300,620,.18,.006,.005,.62,3],
+  // Rain on the land all round, out to where the drops are drawn.
+  far:[6.1,950,130,360,.22,.016,.013,.3,1.5],
   hail:[3.9,95,420,1250,.42,.006,.0022,.95,2.6]
  }
  function patter(ac,name){
@@ -124,7 +126,13 @@ globalThis.weatherAudio=(()=>{
      made=true
      const src=ac.createBufferSource(),gain=ac.createGain()
      src.buffer=patter(ac,name);src.loop=true;gain.gain.value=0
-     src.connect(gain);gain.connect(tone);src.start();voices[name]=gain.gain
+     if(name==='far'){
+      // Each ear hears another part of it, so it lies wide, not in the head.
+      const wide=ac.createChannelMerger(2),other=ac.createBufferSource()
+      other.buffer=src.buffer;other.loop=true
+      src.connect(wide,0,0);other.connect(wide,0,1);wide.connect(gain);other.start(0,2.7)
+     }else src.connect(gain)
+     gain.connect(tone);src.start();voices[name]=gain.gain
     }
     voices[name].setTargetAtTime(value,now,.16)
    },
