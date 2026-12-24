@@ -60,7 +60,15 @@ const roomSky=(()=>{
  return {change,packet,receive,reset,now:()=>offset==null?Date.now():performance.now()+offset}
 })()
 function snapshot(){
- return [s.body,s.lat,s.lon,s.h,s.yaw-(s.walk&&s.third?s.walkOrbit||0:0),s.walk?2:s.landed?1:0,s.v,s.time,s.climate,s.launch?2:s.auto?1:0,s.fast?1:0,s.trip?.to??-1,s.trip?.time||0,s.pitch,(s.rover?s.rover.z-s.feet:s.jump||0)+forge.offset(s),s.ship?.lat??s.lat,s.ship?.lon??s.lon]
+ // A friend sees the sitter on the seat, not where they walked up to it.
+ const seat=s.walk&&typeof fieldcraft!=='undefined'?fieldcraft.seatPose:null
+ if(seat){
+  const z=(s.feet||0)+seat.h-1.72-alpine.hydro().elevation(...alpine.local(seat))
+  return [s.body,seat.lat,seat.lon,s.h,seat.yaw,2,0,s.time,s.climate,0,s.fast?1:0,-1,0,s.pitch,z,s.ship?.lat??s.lat,s.ship?.lon??s.lon]
+ }
+ // The head may turn while the body, or the animal under it, keeps its way.
+ const orbit=!s.walk?0:s.riding?s.third||s.riding.gaze?s.riding.orbit:0:s.third?s.walkOrbit||0:0
+ return [s.body,s.lat,s.lon,s.h,s.yaw-orbit,s.walk?2:s.landed?1:0,s.v,s.time,s.climate,s.launch?2:s.auto?1:0,s.fast?1:0,s.trip?.to??-1,s.trip?.time||0,s.pitch,(s.rover?s.rover.z-s.feet:s.jump||0)+forge.offset(s),s.ship?.lat??s.lat,s.ship?.lon??s.lon]
 }
 // A ship can fall while facing up. Replicate velocity in the local
 // tangent frame so quick travel preserves drift at the offset position.
@@ -151,28 +159,53 @@ function leaveRoom(){
  roomSky.reset();forge.world('');room='';peers.clear();sequence++;journalMask=0;crewSightings.clear();joined=false
  ;(globalThis.voyage?.page||globalThis).history.replaceState(null,'',location.pathname);crewUI();globalThis.worlds?.resumeSolo()
 }
+// The service turns away a request that holds anything it cannot read, and the
+// same request would be turned away for ever. Find the part at fault: first
+// send no poses, then one queued action at a time, and drop the one refused.
+const crewTrouble={level:0,until:0,retry:false}
+function crewRefused(msg){
+ const {edits,events}=msg
+ crewTrouble.retry=true
+ // With nothing left to take out, wait as for any lost connection.
+ if(crewTrouble.level&&!edits.length&&!events.length)crewTrouble.retry=false
+ if(!crewTrouble.level||!edits.length&&!events.length){crewTrouble.level=1;crewTrouble.until=performance.now()+5000}
+ else if(edits.length+events.length>1)crewTrouble.level=2
+ else if(edits.length)forge.refuse(edits[0][0])
+ else liveWorld.refuse(events[0][0])
+}
+function crewPacket(bits){
+ const {level}=crewTrouble,few=level>1?1:undefined
+ const list=forge.payload(few),live=liveWorld.packet(level>1&&list.edits.length?0:few)
+ const msg={room,pilot:pilotId,state:snapshot(),environment:roomSky.packet(),wild:[...extraSightings],seen:bits,...list}
+ if(level)return {...msg,eventCursor:live.eventCursor,events:live.events}
+ Object.assign(msg,{motion:flightMotion(s),pets:companions.packet().slice(0,256),herd:herd.packet(),...live})
+ if(JSON.stringify(msg).length>65000)msg.poses=[]
+ if(typeof crewWater!=='undefined')msg.flow=crewWater.packet(msg)
+ return msg
+}
 async function syncCrew(seq){
  if(seq!==sequence||!room)return
  const bits=scanMask&~previousBits
  try{
   const start=performance.now()
-  const msg={room,pilot:pilotId,state:snapshot(),motion:flightMotion(s),environment:roomSky.packet(),pets:companions.packet().slice(0,256),herd:herd.packet(),wild:[...extraSightings],seen:bits,...forge.payload(),...liveWorld.packet()}
-  if(JSON.stringify(msg).length>65000)msg.poses=[]
-  if(typeof crewWater!=='undefined')msg.flow=crewWater.packet(msg)
+  const msg=crewPacket(bits)
   const res=await fetch(crewEndpoint(),{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(msg),signal:AbortSignal.timeout(5500)})
+  if(seq!==sequence)return
+  if(res.status===400||res.status===413)crewRefused(msg)
   if(!res.ok)throw Error('Room unavailable')
   const data=await res.json()
   if(seq!==sequence)return
   inviteOrigin=liveCrew?gameSite:location.origin
   if(!inviteOrigin||!Array.isArray(data.peers))throw Error('No shared room')
   forge.receive(data);roomSky.receive(data,start);liveWorld.receive(data)
+  if(crewTrouble.level&&performance.now()>crewTrouble.until&&!forge.queued()&&!liveWorld.queued())crewTrouble.level=0
   if(typeof crewWater!=='undefined')crewWater.receive(data)
   const now=performance.now(),ids=new Set()
   for(const item of data.peers){
    const a=item.state,id=item.id,old=peers.get(id)
    if(!validBody(a[0])||Math.abs(a[1])>Math.PI/2||Math.abs(a[2])>Math.PI||a[3]<0||a[3]>1e9||a[6]>1e10||a[6]<0||a[7]<0||a[7]>1e9)continue
    ids.add(id)
-   if(!old||old.stamp!==data.now-item.age)peers.set(id,{a,from:old?.a||a,at:now,ticked:old&&old.a[7]===a[7]?old.ticked:now,stamp:data.now-item.age,group:old?.group,strides:old?.strides})
+   if(!old||old.stamp!==data.now-item.age)peers.set(id,{a,from:old?.a||a,at:now,ticked:old&&old.a[7]===a[7]?old.ticked:now,stamp:data.now-item.age,group:old?.group,strides:old?.strides,mountGait:old?.mountGait})
   }
   for(const id of peers.keys())if(!ids.has(id))peers.delete(id)
   globalThis.account?.meet([...ids])
@@ -193,6 +226,7 @@ async function syncCrew(seq){
   }
  }catch{
   if(seq!==sequence)return
+  if(crewTrouble.retry){crewTrouble.retry=false;setTimeout(()=>syncCrew(seq),200);return}
   netState=liveCrew?'Can’t reach the shared game. Retrying…':'Connection lost. Reconnecting…'
   joined=false
  }

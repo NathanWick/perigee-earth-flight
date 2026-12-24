@@ -212,6 +212,16 @@ void bubbles(){
   oval(c+up*(radius*.7f),{.008f,.008f,.008f},white,4);
  }
 }
+// A friend's submersible, seen from the surface or the shore.
+void guest(const float *q){
+ portrait::Restore held(grove::pilot);
+ memcpy(grove::pilot,q,27*sizeof(float));
+ const bool was=lit;lit=q[10];
+ V face={sin1(q[5]),cos1(q[5]),0};
+ axisY=norm(face+V{0,0,q[6]});axisX=norm(V{face.y,-face.x,q[7]});axisZ=norm(cross(axisX,axisY));
+ pod();
+ lit=was;
+}
 void draw(){
  const float *p=grove::pilot;
  vessel=p[0]==5;lit=vessel&&p[10];flood=vessel&&p[11];
@@ -224,7 +234,7 @@ void draw(){
  lamp=projectRay(center+face*1.3f-V{0,0,.22f});
  background();
  int start=count;
- ocean::mesh();abyss::draw();marine::draw();
+ ocean::mesh();abyss::draw();marine::draw();explorers();
  illuminate(start);
  if(vessel){
   LocalRig tile;space(eye,0,1,0);origin=origin+cameraTail+center;

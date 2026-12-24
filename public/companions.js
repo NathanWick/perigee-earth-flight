@@ -480,7 +480,7 @@ const companions=(()=>{
   const near=mesh.animalDepth()<12
   if(i<-1){
    const r=labels[-2-i]
-   if(!r||r.down||r.house!=null||r.journey||r.gateExit||r.yard||!near)return
+   if(!r||r.down||r.mount||r.house!=null||r.journey||r.gateExit||r.yard||!near)return
    return {name:r.name||species[r.type],id:r.id,slot:-2-i,ride:true,animal:r}
   }
   const v=new DataView(mesh.memory.buffer,mesh.itemBuffer()+i*32,32)
@@ -571,7 +571,7 @@ const companions=(()=>{
  }
  function packet(){
   if(!s.walk||s.body!==(globalThis.groundId||0))return []
-  return records.filter(p=>Number.isFinite(p.x)).map(p=>[...basic(p).slice(0,5),p.x,p.y,p.a,p.motion,...(p.house!=null?[p.house]:[])])
+  return records.filter(p=>Number.isFinite(p.x)&&p!==s.riding?.animal).map(p=>[...basic(p).slice(0,5),p.x,p.y,p.a,p.motion,...(p.house!=null?[p.house]:[])])
  }
  let windAt
  // Only this player's free animals and the current wildlife simulation
@@ -808,6 +808,22 @@ const companions=(()=>{
    if(s.walk&&r.yard)follow(r,walking++,x,y,s,dt,reset)
    push(r,s.walk?-1:-2)
   })
+  // The animal under a friend moves with its rider, in the air as well.
+  for(const [peer,,t] of nearby){
+   const held=peer.a[24],j=labels.length*16
+   if(held?.[0]!==3||j>=slots.length)continue
+   const [,,eye,type,scale,id]=held,{a,from}=peer
+   const [e,n]=crewVector(p,peer,t),u=x+e,v=y+n
+   const yaw=from[4]+Math.atan2(Math.sin(a[4]-from[4]),Math.cos(a[4]-from[4]))*t
+   const gait=peer.mountGait??(peer.mountGait={time:p.time,phase:0})
+   gait.phase+=Math.min(.3,Math.max(0,p.time-gait.time))*(.24+Math.min(1,a[6]/4)*3.7);gait.time=p.time
+   const z=mesh.elevation(u,v)+mix(from[3]+from[14],a[3]+a[14],t)+eye-.98-backs[type]*.01*scale
+   if(petKeys)petKeys[j/16]=id
+   if(breeds)breeds[j/16]=globalThis.wildTraits?.breed({id,type})??0
+   slots.set([id&65535,id>>>16,type,u,v,Math.PI/2-yaw,scale,gait.phase,Math.min(1,a[6]/4),0,-6,0,0,z,-1,0],j)
+   if(tails){tails[j/8]=u-slots[j+3];tails[j/8+1]=v-slots[j+4]}
+   labels.push({id,type,scale,x:u,y:v,z,mount:true})
+  }
   for(const [peer,index,t] of nearby){
    const prior=peer.priorPets??(peer.priorPets=new Map((peer.from[17]||[]).map(r=>[r[0],r])))
    for(const data of peer.a[17]||[]){
@@ -865,7 +881,7 @@ const companions=(()=>{
   }
   for(let i=0;i<labels.length;i++){
    const j=i*16,r=labels[i]
-   if(s.riding?.animal===r)continue
+   if(s.riding?.animal===r||r.mount)continue
    if(r.group||r.resident)break
    if(i>8&&Math.hypot(r.x-x,r.y-y)>5)continue
    if(!slots[j+15]||Math.hypot(r.x-x,r.y-y)>36)continue

@@ -248,3 +248,34 @@ console.log('Shared whole-tree strike, settled stem, trimming and building repli
  assert.deepEqual(heard.events,sent.events)
  console.log('Wildlife and guardian hit locations survive crew replay')
 }
+// Everything a friend can do reaches the others, and what the room cannot
+// read is refused whole, so the client knows to take it out and carry on.
+{
+ const shared={room:'be'.repeat(16)},kit=[1,0,0,0,0,100]
+ const raw=(id,opts)=>worker.fetch(new Request('https://test.local/api/crew',{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({...shared,pilot:id,author:id,after:0,seen:0,eventCursor:0,events:[],kit,poses:[],state:[0,.1,0,0,0,2,0,0,0,0,0,-1,0,0,0,0,0],...opts})}),env)
+ const ok=async(id,opts)=>{const r=await raw(id,opts);assert.equal(r.status,200,JSON.stringify(opts));return r.json()}
+ const seenBy=async()=>(await ok(bob)).peers.find(p=>p.id===alice).state
+ const pose=(kind,seat,x=0,y=0,z=0)=>Object.assign(Array(27).fill(0),{0:kind,1:x,2:y,3:z,4:seat})
+ // A submarine, and a jet ski whose turbine count was never reset.
+ const sub=pose(5,1);sub[10]=1
+ await ok(alice,{rover:sub});assert.deepEqual((await seenBy())[22],sub)
+ const ski=pose(2,1);ski[9]=48123.5;ski[22]=4
+ await ok(alice,{rover:ski});assert.deepEqual((await seenBy())[22],ski)
+ const car=(id,flags=0,x=-40)=>[id,flags,pose(2,-1,x,-60,3)]
+ await ok(alice,{cars:[car(7),car(4294967295,5,23635042)],stance:[3,.31,2.7,7,1.4,424242]})
+ const at=await seenBy()
+ assert.equal(at[21],null);assert.equal(at[22],null)
+ assert.deepEqual(at[23],[car(7),car(4294967295,5,23635042)]);assert.deepEqual(at[24],[3,.31,2.7,7,1.4,424242])
+ await ok(alice);assert.equal((await seenBy()).length,21)
+ for(const bad of [{cars:Array(9).fill(car(1))},{cars:[car(0)]},{cars:[car(1,16)]},{cars:[[1,0,pose(5,-1)]]},{cars:[[1,0,pose(2,1)]]},
+  {stance:[7,0,0,0,0,0]},{stance:[1,0,0,0,0]},{stance:[3,0,0,144,1,0]},{stance:[1,0,0,0,0,-1]},{rover:pose(3,1)}])assert.equal((await raw(alice,bad)).status,400,JSON.stringify(bad))
+ const deeds=[[11,4294967295],[12,3,-1],[13,2147483653],[5,7,23635042,-10,0,.5,424242]]
+ await ok(alice,{events:deeds.map((d,i)=>[('e'+i).repeat(16),d])})
+ assert.deepEqual((await ok(bob)).events.map(e=>e[3]),deeds)
+ for(const [i,d] of [[11,0],[11,1.5],[12,-1,0],[12,2,2],[13,-1],[14,1]].entries())assert.equal((await raw(alice,{events:[[('f'+i).repeat(16),d]]})).status,400,JSON.stringify(d))
+ // The deep dive sites lie beyond 16,000 km on the chart.
+ const far=[['7a'.repeat(16),23635042,-2439594,-3,40]]
+ assert.deepEqual((await ok(alice,{edits:far})).edits,far)
+ console.log('Submarines, long rides, standing vehicles, stances, doors, crops and distant digging reach friends')
+}

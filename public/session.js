@@ -1,7 +1,7 @@
 // One timestamped event stream for interactions, separate from durable
 // construction. The server orders simultaneous strikes before simulation.
 const liveWorld=(()=>{
- let pending=[],cursor=0,busy=false,inflight=[],m,poses,remote,kit,cars,crewFaces
+ let pending=[],cursor=0,busy=false,inflight=[],m,poses,remote,kit,cars,crewFaces,stances
  // A name keeps its face from visit to visit. When two people in the room
  // would match, the later arrival takes the next free one.
  function faceOf(peer,name){
@@ -53,10 +53,12 @@ const liveWorld=(()=>{
   remote=new Float64Array(m.memory.buffer,m.sharedPoses(),256*9)
   kit=new Float32Array(m.memory.buffer,m.crewKit(),55)
   if(m.crewFaces)crewFaces=new Float32Array(m.memory.buffer,m.crewFaces(),11)
+  if(m.crewStances)stances=new Float32Array(m.memory.buffer,m.crewStances(),55)
   if(m.crewCars)cars=new Float32Array(m.memory.buffer,m.crewCars(),11*27)
  }
- function packet(){
-  inflight=pending.slice(0,12)
+ function refuse(id){pending=pending.filter(([key])=>key!==id);inflight=[]}
+ function packet(most=12){
+  inflight=pending.slice(0,most)
   const near=[]
   if(m&&s.body===0&&s.walk&&leading()){
    const [x,y]=alpine.local(s),n=m.poseCount()
@@ -74,8 +76,28 @@ const liveWorld=(()=>{
    pose[4]=1 // observers always see the exterior
    pack.rover=Array.from(pose)
   }
+  const cars=buggy.standing(),held=stance()
+  if(cars.length)pack.cars=cars
+  if(held)pack.stance=held
   // Preserve the complete set of pet packets first on unusually big saves.
   return pack
+ }
+ // How a friend's body is held. The engine has the same six (source/earth.cpp).
+ const round=v=>Math.round(v*1000)/1000
+ function stance(q=s){
+  if(!q.walk||q.rover||q.trip||(q.body||0)!==(globalThis.groundId||0))return
+  const rig=q.riding
+  if(rig)return [...[3,rig.width||0,rig.eye||0,rig.animal.type,rig.scale].map(round),rig.animal.group?0:(rig.animal.id||0)>>>0]
+  if(q.swim)return [2,0,0,0,0,0]
+  if(q.climb&&!q.climb.air&&!q.climb.hand)return [6,(q.climb.j||0)%100,0,0,0,0].map(round)
+  if(q.wings){
+   const speed=q.v||0,fly=q.gliding?0:smooth(9,23,Math.max(speed,-q.jv,q.jv-25))*smooth(.45,3,q.jump)
+   const turn=speed>.1?Math.atan2(q.east,q.north)-q.yaw:0
+   return [4,fly,fly*Math.atan2(Math.sin(turn),Math.cos(turn)),fly*Math.atan2(Math.max(.001,speed),(q.gliding?Math.max(0,q.jv):q.jv)+speed*.23),0,0].map(round)
+  }
+  const seat=typeof fieldcraft!=='undefined'&&fieldcraft.seatPose
+  if(seat)return [5,seat.fold,seat.drop,seat.lean,seat.glance,0].map(round)
+  if(q.crouch>.02)return [1,round(q.crouch/crouchDrop),0,0,0,0]
  }
  function receive(data){
   if(!data.events)return
@@ -90,6 +112,10 @@ const liveWorld=(()=>{
    const pose=peer.a[22],offset=27*k
    cars[offset]=0
    if(pose?.length===27)cars.set(pose,offset)
+  }
+  if(stances){
+   const now=peer.a[24],old=peer.from[24],t=sat((performance.now()-peer.at)/300)
+   for(let i=0;i<5;i++)stances[5*k+i]=!now?0:i&&old?.[0]===now[0]?mix(old[i],now[i],t):now[i]
   }
   if(kit)kit.set(peer.a[19]?.slice(0,5)||[0,0,0,0,0],5*k)
   if(typeof characters!=='undefined')characters.wear(k+1,characters.signed(Math.round((peer.a[19]?.[0]||0)%1*16384)))
@@ -125,5 +151,5 @@ const liveWorld=(()=>{
   }
   m.sharedCount(count)
  }
- return {get cursor(){return cursor},post,now,reset,receive,attach,packet,animals,guest,on:(id,f)=>handlers.set(id,f),queued:()=>busy||pending.length>0}
+ return {get cursor(){return cursor},post,now,reset,receive,attach,packet,refuse,stance,animals,guest,on:(id,f)=>handlers.set(id,f),queued:()=>busy||pending.length>0}
 })()

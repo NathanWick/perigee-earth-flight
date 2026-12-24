@@ -206,7 +206,15 @@ const forge=(()=>{
   // were no user edits to trigger the ordinary journal reconciliation.
   m.resetWorld();rendered=[];fieldcraft.clear();seed();world('')
  }
- function payload(){return {after:cursor,author,edits:pending.slice(0,24)}}
+ function payload(most=24){return {after:cursor,author,edits:pending.slice(0,most)}}
+ // The room cannot store this edit. Take it back here too, or this world
+ // would differ from everyone else's and the queue behind it would never go.
+ function refuse(id){
+  if(!pending.some(e=>e[0]===id))return
+  pending=pending.filter(e=>e[0]!==id&&e[1]!==id)
+  save('queue'+shared,pending);update()
+  notify('The shared world can’t keep that change')
+ }
  function receive(data){
   if(!data.edits)return
   more=data.edits.length===512
@@ -1770,5 +1778,5 @@ const forge=(()=>{
    }
   }
  }
- return {get shared(){return !!shared},raze,smash,headroom,get activityRevision(){return activityRevision},get cursor(){return cursor},resetExperiment,history,redate,grade,mapGrade,godEdit,godRiver,shovelRay,rockProbe,sightReach,trench,beamTrace,beamGround,rockWidth,beamStroke,mineTarget,mineGuide,mineFace,strokeId,eraseMany,levelSite,levelStroke,till,soilTiles,aerial,airPoint,sizes,sizeOf,resize,strokeSize,sizeSteps,soar,workShovel,scoop:(fill,crafted)=>workShovel(fill?'Fill':'Dig',crafted),campEdit,attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,receive,draw,move,settle,offset,cavity,active:activeTerrain,queued:()=>more||pending.length,brushSpot}
+ return {get shared(){return !!shared},raze,smash,headroom,get activityRevision(){return activityRevision},get cursor(){return cursor},resetExperiment,history,redate,grade,mapGrade,godEdit,godRiver,shovelRay,rockProbe,sightReach,trench,beamTrace,beamGround,rockWidth,beamStroke,mineTarget,mineGuide,mineFace,strokeId,eraseMany,levelSite,levelStroke,till,soilTiles,aerial,airPoint,sizes,sizeOf,resize,strokeSize,sizeSteps,soar,workShovel,scoop:(fill,crafted)=>workShovel(fill?'Fill':'Dig',crafted),campEdit,attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,refuse,receive,draw,move,settle,offset,cavity,active:activeTerrain,queued:()=>more||pending.length,brushSpot}
 })()

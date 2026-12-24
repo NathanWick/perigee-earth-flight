@@ -1,0 +1,91 @@
+// Two players in one private room, each in their own browser profile, against
+// a running local game with the co-op tables in place (HANDOFF, Run locally):
+// node source/test-coop-play.mjs [http://127.0.0.1:3000] [screenshot directory]
+import {createRequire} from 'node:module'
+import assert from 'node:assert/strict'
+const {chromium}=createRequire(import.meta.url)('playwright')
+const base=(process.argv[2]||'http://127.0.0.1:3000').replace(/\/$/,''),shots=process.argv[3]
+assert(!/nomanscraft/.test(base),'never play a test on the live site')
+const browser=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--mute-audio',
+ '--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows']})
+const errors=[],refused=[]
+const enter=async name=>{
+ const page=await (await browser.newContext({viewport:{width:640,height:400}})).newPage()
+ page.on('pageerror',e=>errors.push(name+': '+e))
+ page.on('response',r=>{if(r.url().includes('/api/crew')&&r.status()===400)refused.push(name)})
+ await page.goto(base+'/',{waitUntil:'domcontentloaded',timeout:90000})
+ await page.waitForFunction("typeof started!=='undefined'&&started",null,{timeout:120000})
+ await page.evaluate(()=>{
+  openPanel('');paused=false;hidden=true;fieldcraft.travel('')
+  window.go=(x,y,yaw=0,tilt=.1)=>{
+   setGeo(s,HOME_LAT+y/R,HOME_LON+x/(R*Math.cos(HOME_LAT)),0,0)
+   Object.assign(s,{feet:alpine.hydro().terrainLevel(x,y),jump:0,yaw,tilt,third:false,falling:false})
+  }
+  window.friend=()=>[...peers.values()][0]?.a
+  window.rigs=()=>{const m=alpine.hydro(),d=new Float32Array(m.memory.buffer,m.parkedRigs(),325);return Array.from({length:d[0]},(_,i)=>[d[2+27*i],d[3+27*i]])}
+ })
+ return page
+}
+const [a,b]=await Promise.all(['a','b'].map(enter)),both=f=>Promise.all([a.evaluate(f),b.evaluate(f)])
+const until=(p,f,arg)=>p.waitForFunction(f,arg,{timeout:15000,polling:100})
+const shot=async name=>{if(shots)await b.screenshot({path:shots+'/'+name+'.png'})}
+const beside=async(name,back=3)=>{
+ await b.evaluate(k=>{const [x,y]=alpine.local({lat:friend()[1],lon:friend()[2]});go(x-k,y,Math.PI/2)},back)
+ if(shots){await b.waitForTimeout(700);await shot(name)}
+}
+try{
+ const key=await a.evaluate(()=>{startRoom(civic.invite(keygen()),false);return room})
+ await until(a,'joined')
+ await b.evaluate(k=>startRoom(k,true),key);await until(b,'joined&&peers.size===1');await until(a,'peers.size===1')
+ await a.evaluate(()=>{go(-40,-60);s.climate=1;roomSky.change('sky')});await b.evaluate(()=>go(-48,-60,Math.PI/2))
+
+ // A parked vehicle stands in both worlds, and either player can take it.
+ await a.evaluate(()=>{buggy.toggle('buggy');buggy.toggle()})
+ await until(b,'rigs().length===1')
+ await shot('parked')
+ await b.evaluate(()=>go(-43,-60,Math.PI/2));await b.waitForTimeout(300)
+ assert(await b.evaluate(()=>buggy.toggle()),'a friend boards it')
+ await until(a,'rigs().length===0&&friend()[22]')
+ assert.equal(await b.evaluate(()=>rigs().length),0,'no copy stays behind')
+ await b.evaluate(()=>{keys.KeyW=1});await b.waitForTimeout(1200);await b.evaluate(()=>{keys={};buggy.toggle()})
+ await until(b,'!buggy.standing().some(c=>c[2][14]>.05)');await a.waitForTimeout(900)
+ const [p,q]=(await both(()=>rigs())).map(r=>r[0]);assert(p&&q&&Math.hypot(p[0]-q[0],p[1]-q[1])<.1,'it stands where it was left')
+ // Both climb in at once: the room decides, and nobody drives a copy.
+ await both(()=>{const [x,y]=rigs()[0];go(x-3,y,Math.PI/2)});await a.waitForTimeout(300)
+ await both(()=>{buggy.toggle()});await a.waitForTimeout(2000)
+ assert.equal((await both(()=>+!!s.rover)).reduce((n,v)=>n+v),1,'one driver')
+ await both(()=>{if(s.rover)buggy.toggle('buggy')});await until(a,'!rigs().length');await until(b,'!rigs().length')
+
+ // How a friend holds their body.
+ await a.evaluate(()=>{go(-40,-66);crouch()});await until(b,'friend()[24]?.[0]===1&&friend()[24][1]===1');await beside('crouch')
+ await a.evaluate(()=>{crouch();companions.ride({id:424242,type:7,name:'Horse',scale:1.4,color:0,visitor:true})})
+ await until(b,'friend()[24]?.[0]===3');await beside('ride',5)
+ const horse=()=>{const m=alpine.hydro(),d=new Float32Array(m.memory.buffer,m.petBuffer(),640);for(let i=0;i<40;i++)if(d[16*i]+65536*d[16*i+1]===424242)return [d[16*i+3],d[16*i+4]]}
+ assert((await both(horse)).every(Boolean),'both see the horse')
+ await a.evaluate(()=>companions.dismount());await until(b,'!friend()[24]');await a.waitForTimeout(600)
+ const [m,n]=await both(horse);assert(m&&n&&Math.hypot(m[0]-n[0],m[1]-n[1])<2.5,'it stays where the rider got off')
+
+ // A village door and a crop.
+ const door=()=>{const m=alpine.hydro();return new Float32Array(m.memory.buffer,m.villageDoor(0),8)[5]}
+ await a.evaluate(()=>{const m=alpine.hydro(),d=new Float32Array(m.memory.buffer,m.villageDoor(0),8);go(d[0]+.2,d[1]-1.7)});await b.evaluate(()=>go(0,-55));await a.waitForTimeout(400)
+ assert.equal(await b.evaluate(door),0);assert((await a.evaluate(()=>villageDoors.press(0))).open)
+ await b.waitForTimeout(1200);assert.equal(await b.evaluate(door),1,'the door opened for both')
+ await both(()=>go(20,116,0,.6));await a.waitForTimeout(700)
+ assert(await a.evaluate(()=>farmland.use()),'a crop within reach');await until(b,'farmland.gaps===1')
+
+ // The two rides that used to end the connection.
+ const site=await a.evaluate(()=>{const p=Object.values(ocean.sites)[0];return [p.x,p.y]})
+ await a.evaluate(([x,y])=>go(x,y),site);await b.evaluate(([x,y])=>go(x-7,y-3,1.2),site);await a.waitForTimeout(1200)
+ await both(()=>{submarine.diveTo()});await until(b,'friend()[22]?.[0]===5');await b.waitForTimeout(600);await shot('submarine')
+ await both(()=>{submarine.leave()});await a.waitForTimeout(700)
+ await a.evaluate(()=>{buggy.toggle('ski');s.rover.spin=400;keys.KeyW=1});await a.waitForTimeout(2500)
+ assert.deepEqual(await a.evaluate(()=>[netState,s.rover.kind,Math.abs(s.rover.spin)<6.3]),['','ski',true])
+ assert.deepEqual(refused,[],'the room refused nothing')
+
+ // Even so, one bad action costs that action and no more.
+ await a.evaluate(()=>{keys={};liveWorld.post([12,-9,0]);liveWorld.post([12,1,1])})
+ await a.waitForTimeout(400);await until(a,'joined&&!liveWorld.queued()')
+ assert.equal(await b.evaluate(()=>{const m=alpine.hydro();return new Float32Array(m.memory.buffer,m.villageDoor(1),8)[5]}),1,'the next action still arrives')
+ assert.deepEqual(errors,[])
+ console.log('Two players: parked vehicles, one driver at a time, stances, mounts, doors, crops, submarine, jet ski and recovery passed')
+}finally{await browser.close()}

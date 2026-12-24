@@ -120,6 +120,12 @@ globalThis.farmland=(()=>{
     if(k<feedKey&&!mesh.farmGrown(k,v)||v>=1)g.delete(k)
    }
   }
+  // A crop a friend picks is gone here too, for as long.
+  if(typeof liveWorld!=='undefined')liveWorld.on(13,(a,event)=>{
+   if(!a||event.mine||!mesh||event.age*1000>=period)return
+   open(a[1],clock()-event.age*1000)
+   if(a[1]<feedKey)mesh.farmGrown?.(a[1],0)
+  })
   const feedLeft=id=>{const at=list().get(feedKey+id);return at==null?1:size(at,clock())}
   function aim(p){
    if(!s.walk||s.rover||s.riding||s.wings||s.swim&&s.dive>-.2||s.climb||s.trip||s.body||panel||paused||(s.jump||0)>.5)return null
@@ -141,6 +147,7 @@ globalThis.farmland=(()=>{
    const t=target,[label]=kindsOf[t.kind]
    if(t.key<feedKey&&!mesh.farmGrown(t.key,0))return false
    open(t.key)
+   if(shared())liveWorld.post([13,t.key])
    basket[t.kind]=(basket[t.kind]||0)+1
    if(typeof fieldcraft!=='undefined')fieldcraft.reachTo?.([t.x,t.y,t.z])
    if(typeof trailSound==='function'&&audio)trailSound('pickup',.9+.2*Math.random())

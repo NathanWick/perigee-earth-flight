@@ -23,6 +23,10 @@ API(scopePart) int scopePart(){return struckPart;}
 API(giantBuffer) float* bodyData(){return bodies[0];}
 API(stoneBuffer) float* shotData(){return shots[0];}
 API(crewKit) float* kitData(){return kit[0];}
+// How each friend holds their body, set with `stance` in session.js.
+enum Held {Upright,Crouched,Swimming,Saddled,Winged,Seated,Climbing};
+float held[11][5];
+API(crewStances) float* heldData(){return held[0];}
 float k,age,throb;
 V soil=rgb(0x8c7a64);
 bool low,farRig;
