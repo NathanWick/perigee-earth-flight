@@ -1456,9 +1456,9 @@ const alpine=(()=>{
   // The outline of a standing tree comes from its own model.
   function outlineTree(x,y,w,h){
    const at=grownNow&&m.standTarget();if(!at)return false
-   const [tx,ty]=new Float32Array(m.memory.buffer,at,2)
+   const [tx,ty,what]=new Float32Array(m.memory.buffer,at,3)
    const a=overhead.active?overhead.width:w,b=overhead.active?overhead.height:h
-   const drawn=grown.outline(grownNow,tx,ty,a,b,Math.min(2,Math.max(.8,b/innerHeight)))
+   const drawn=grown.outline(grownNow,tx,ty,a,b,Math.min(2,Math.max(.8,b/innerHeight)),what===2)
    if(drawn){gl.useProgram(program);gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,immediate)}
    return drawn
   }
@@ -2222,7 +2222,7 @@ const alpine=(()=>{
    }
    grownNow=null
    if(grown&&!p.diveView&&!globalThis.groundId&&(p.body||0)===(globalThis.groundId||0)&&!m.interiorPass?.()){
-    if(grown.tend(x,y,m.standReach(),!grown.stats.squares)&&page)page.valid=false
+    if(grown.tend(x,y,m.standReach(),!grown.stats.squares,p.h)&&page)page.valid=false
     grownNow=treeScene(p,x,y,w,h);gl.useProgram(program);gl.bindVertexArray(vao);gl.viewport(0,0,w,h)
    }
    markSoil=!!soil
