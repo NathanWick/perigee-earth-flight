@@ -6,20 +6,34 @@
 #include "fauna/grey-wolf.h"
 #include "fauna/brown-bear.h"
 #include "fauna/wild-horse.h"
+#include "fauna/mountain-sheep.h"
+#include "fauna/boar.h"
 #include "fauna/elephant.h"
 #include "fauna/giraffe.h"
 #include "fauna/zebra.h"
 #include "fauna/lion.h"
+#include "fauna/dromedary.h"
+#include "fauna/ibex.h"
 #include "fauna/aurora-reindeer.h"
 #include "fauna/great-white-shark.h"
 #include "fauna/siberian-husky.h"
+#include "fauna/golden-retriever.h"
+#include "fauna/border-collie.h"
+#include "fauna/corgi.h"
 #include "fauna/tabby-cat.h"
 #include "fauna/snow-leopard.h"
 #include "fauna/bengal-tiger.h"
+#include "fauna/jaguar.h"
 #include "fauna/cheetah.h"
 #include "fauna/giant-panda.h"
 #include "fauna/polar-bear.h"
 #include "fauna/black-bear.h"
+#include "fauna/highland-cow.h"
+#include "fauna/holstein-cow.h"
+#include "fauna/mountain-goat.h"
+#include "fauna/alpaca.h"
+#include "fauna/llama.h"
+#include "fauna/pig.h"
 #include "fauna/unicorn.h"
 namespace beasts {
 bool draw(const Call &a){
@@ -31,20 +45,34 @@ bool draw(const Call &a){
   case 4:draw4(a);return true;
   case 5:draw5(a);return true;
   case 7:draw7(a);return true;
+  case 8:draw8(a);return true;
+  case 9:draw9(a);return true;
   case 13:draw13(a);return true;
   case 14:draw14(a);return true;
   case 15:draw15(a);return true;
   case 16:draw16(a);return true;
+  case 19:draw19(a);return true;
+  case 20:draw20(a);return true;
   case 26:draw26(a);return true;
   case 27:draw27(a);return true;
   case 100:draw100(a);return true;
+  case 101:draw101(a);return true;
+  case 102:draw102(a);return true;
+  case 103:draw103(a);return true;
   case 104:draw104(a);return true;
   case 107:draw107(a);return true;
   case 108:draw108(a);return true;
+  case 109:draw109(a);return true;
   case 110:draw110(a);return true;
   case 112:draw112(a);return true;
   case 114:draw114(a);return true;
   case 115:draw115(a);return true;
+  case 116:draw116(a);return true;
+  case 117:draw117(a);return true;
+  case 118:draw118(a);return true;
+  case 119:draw119(a);return true;
+  case 120:draw120(a);return true;
+  case 121:draw121(a);return true;
   case 138:draw138(a);return true;
  }
  return false;
@@ -59,20 +87,34 @@ bool has(int t){
   case 4:
   case 5:
   case 7:
+  case 8:
+  case 9:
   case 13:
   case 14:
   case 15:
   case 16:
+  case 19:
+  case 20:
   case 26:
   case 27:
   case 100:
+  case 101:
+  case 102:
+  case 103:
   case 104:
   case 107:
   case 108:
+  case 109:
   case 110:
   case 112:
   case 114:
   case 115:
+  case 116:
+  case 117:
+  case 118:
+  case 119:
+  case 120:
+  case 121:
   case 138:
   return true;
  }

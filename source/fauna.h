@@ -640,7 +640,7 @@ ONE_COPY void eye(const Beast &b,float x,float y,float z,float r,V iris,V lid,fl
  const float open=foldBody>0?.10f:mn(b.idle.blink,1-.85f*sm(.75f,1,b.rest)*sm(.2f,.6f,sin1(T*.21f+TAU*b.idle.seed)));
  for(int j=-1;j<=1;j+=2){
   V c=pos(x,j*y,z);
-  if(!b.near){oval(c,{r*1.1f,r*1.1f,r*1.1f},anatomy::ink,5);continue;}
+  if(!b.near){oval(c,{r*.85f,r*.85f,r*.85f},anatomy::ink,5);continue;}
   V X=axisX,Y=axisY,Zz=axisZ;
   // The eye's own axes: out through the pupil, along the lid, and up.
   V out=norm(X)*ahead+norm(Y)*(j*root(1-ahead*ahead));out=norm(out);
@@ -689,7 +689,7 @@ ONE_COPY void eye(const Beast &b,float x,float y,float z,float r,V iris,V lid,fl
 // are one skin, and both lids are fur with a black edge. slant lifts the outer
 // corner. The upper lid really closes.
 ONE_COPY void almond(const Beast &b,V at,float r,V iris,V lid,float ahead,float pupil,float slant=.20f){
- if(!b.near){for(int j=-1;j<=1;j+=2)oval(pos(at.x,j*at.y,at.z),{r*1.05f,r*1.05f,r*.9f},anatomy::ink,5);return;}
+ if(!b.near){for(int j=-1;j<=1;j+=2)oval(pos(at.x,j*at.y,at.z),{r*.82f,r*.82f,r*.75f},anatomy::ink,5);return;}
  const float open=foldBody>0?.08f:mn(b.idle.blink,1-.85f*sm(.75f,1,b.rest)*sm(.2f,.6f,sin1(T*.21f+TAU*b.idle.seed)));
  const float k=b.k;const V ink=rgb(0x100d0e);
  for(int j=-1;j<=1;j+=2){
