@@ -524,6 +524,7 @@ void floor(){
  patchRings(3,int(range/3)+1,[&](int x,int y){
   Patch site;
   if(!patchAt(x,y,0,site,range,X,Y,true))return;
+  if(!site.rock&&stand::live&&gpu)return; // public/trees.js has it
   interaction::Record selected{2,site.x,site.y};
   U id=site.id;float a=site.x,b=site.y,d=root(sq(a-X)+sq(b-Y));
   float size=site.size*sm(range,range*(.57f+.15f*rand1(id+75)),d)*sm(36,19,h);

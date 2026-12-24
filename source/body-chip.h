@@ -1,0 +1,243 @@
+// Limbs and torsos handed to the graphics card as parts. A rounded part is a
+// few numbers: a tube between two joints, or an oval on three axes. The card
+// turns each into its triangles, projects and lights them, and lays the coat
+// on, so a herd costs its thinking and not its corners. public/body-chip.js
+// repeats corner() and Skin::wear() below: change both together.
+namespace bodyChip {
+constexpr int most=16384,skinsMost=512,sizes=20,kinds=6*sizes,ringsMost=16384;
+enum Kind {Oval,Tube,Cone,Ball,Rings,Flame};
+// Places are metres from the eye along the chart. Its colour is base+k*lit,
+// where k is the light that falls on the corner.
+struct Part {
+ V at;float code;       // kind and sides
+ V x;float skin;        // the coat it wears, or -1
+ V y;float a;           // oval: its half sizes. Tube: a side, a radius at each end
+ V z;float b;
+ V base;float c;
+ V lit;float spare;
+};
+// The coat, build and pose of one animal, in camera space.
+struct Skin {
+ V anchor;float width;
+ V dir;float tone;
+ V side;float warmth;
+ V up;float size;
+ V chest;float reacts;
+ V head;float tired;
+ float tuck,category,patterned,spare;
+};
+// A limb that swells and tapers is a row of rings. A band closes the gap
+// between a ring and the next one.
+struct Ring {
+ V at;float w;
+ V side;float d;
+ V depth;float widens;
+ V col;float deepens;
+ V light;float drifts;  // The colour turns into this one twice around.
+ float fade;V axis;     // Along the bone. Not always square to the ring.
+};
+struct Band {int ring,sides;};
+Part parts[most],sorted[most];Skin skins[skinsMost];
+Ring rings[ringsMost];Band bands[ringsMost],sortedBands[ringsMost];
+int used,skinsUsed,ringsUsed,bandsUsed,corners;
+bool on;              // The card is there and the player wants it.
+int firstPart,firstBand; // Of whoever is being drawn.
+int wearing=-2;       // -2 closed, -1 bare, otherwise the skin of the parts.
+int flameSides(int n){return n>1?5:3;}
+int flameRows(int n){return n>1?7:n?4:3;}
+bool round(int kind){return kind==Oval||kind==Ball;}
+int rowsOf(int kind,int n){return kind==Ball?n>9?6:n>6?4:3:n>=7?5:3;}
+int cornersOf(int kind,int n){
+ if(kind==Flame)return flameSides(n)*(6*flameRows(n)-9);
+ return round(kind)?6*n*(rowsOf(kind,n)-1):kind==Cone?3*n:6*n;}
+API(bodyChip) void bodyChipOn(int yes){on=yes;}
+API(bodyChipParts) Part* bodyPartList(){return sorted;}
+API(bodyChipBands) Band* bodyBands(){return sortedBands;}
+API(bodyChipRings) Ring* bodyRings(){return rings;}
+API(bodyChipRingCount) int bodyRingCount(){return ringsUsed;}
+API(bodyChipSkins) Skin* bodySkinList(){return skins;}
+API(bodyChipSkinCount) int bodySkinCount(){return skinsUsed;}
+API(bodyChipCorners) int bodyCornerCount(){return corners;}
+void begin(){used=skinsUsed=ringsUsed=bandsUsed=corners=0;wearing=-2;}
+// Parts drawn while this is open go to the card.
+struct Open {
+ int first=used,old=wearing;
+ Open(bool wanted,bool coated){
+  if(!wanted||!on||!gpu||shadowPass||used>most-900||ringsUsed>ringsMost-900||coated&&skinsUsed>=skinsMost){wearing=-2;return;}
+  firstPart=used;firstBand=bandsUsed;
+  if(!coated){wearing=-1;return;}
+  skins[wearing=skinsUsed++]={};
+ }
+ ~Open(){wearing=old;}
+};
+bool open(){
+ return wearing>-2&&used<most&&!shadowPass&&!grove::bend&&!completeRig&&!cachedGrove&&!riderBounds&&guard<=0;
+}
+// Swelling limbs only come from people, and people wear no coat.
+bool openRings(int sides,int n){return wearing==-1&&sides<sizes&&ringsUsed+n<=ringsMost&&open();}
+V fromEye(V v){return geographic((v-(eye-modelTile))+(modelTail-cameraTail));}
+void colours(Part &p,V col){
+ const V dark=::light(col,0),full=::light(col,1);
+ p.base=mix(dark,haze,fade);p.lit=(full-dark)*(1-fade);
+}
+bool seen(V center,float r){return visibleCam(projectRay(center),r);}
+void add(const Part &p,int kind,int n){
+ corners+=cornersOf(kind,n);
+ Part &q=parts[used++];q=p;q.code=kind*sizes+n;q.skin=wearing;
+}
+void tube(V a,V b,V side,float r,float end,V col,int n){
+ Part p={};p.at=fromEye(a);p.x=geographic(b-a);
+ if(!seen(p.at+p.x*.5f,root(dot(p.x,p.x))*.6f+1.3f*mx(r,end)))return;
+ p.x=b-a;p.y=side;p.a=r;p.b=end;colours(p,col);add(p,end>0?Tube:Cone,n);
+}
+void oval(V a,V size,V l,V t,V u,V col,int n,Kind kind=Oval){
+ Part p={};p.at=fromEye(a);
+ if(!seen(p.at,1.2f*root(mx(dot(l,l),mx(dot(t,t),dot(u,u))))))return;
+ p.x=l;p.y=t;p.z=u;p.a=size.x;p.b=size.y;p.c=size.z;colours(p,col);add(p,kind,n);
+}
+// A licking tongue: where it is rooted, which way it leans, and how far its
+// bends have travelled. n is how finely it is cut.
+void flame(V at,V lean,float reach,float len,float w,float turn,float sway,float roll,float swell,float tone,int n){
+ Part p={};p.at=fromEye(at);
+ if(!seen(p.at+V{0,0,.5f*reach}+lean*(.5f*len),len+w))return;
+ p.x={lean.x,lean.y,reach};p.y={len,w,turn};p.z={sway,roll,swell};p.base={tone,0,0};add(p,Flame,n);
+}
+// The next ring of a limb. It joins the one before unless a seam or a start
+// says otherwise.
+void ring(V at,V axis,V side,V depth,float w,float d,float widens,float deepens,float drifts,V col,V light,int sides,bool joined){
+ if(joined){bands[bandsUsed++]={ringsUsed-1,sides};corners+=6*sides;}
+ rings[ringsUsed++]={fromEye(at),w,side,d,depth,widens,col,deepens,light,drifts,fade,axis};
+}
+U inked(const Part &p,V n){
+ return pack(p.base+p.lit*sat(dot(n,sun)*.78f+.2f+n.z*.18f));
+}
+// Row r and side j of a tongue of fire.
+Vert tip(const Part &p,int r,int j){
+ const int n=int(p.code)%sizes,rows=flameRows(n);
+ const float u=r/float(rows-1),bend=.11f*p.y.x*root(u);
+ const float wide=p.y.y*(r==rows-1?0:(.55f+1.5f*u)*(1-u)*(1.12f+.1f*sin1(p.z.z-6*u))),a=TAU*j/flameSides(n)+p.y.z+1.6f*u;
+ const V col=u<.34f?mix(rgb(0xffd45e),rgb(0xffa02c),u*2.95f):
+       u<.7f?mix(rgb(0xffa02c),rgb(0xf4601a),(u-.34f)*2.78f):mix(rgb(0xf4601a),rgb(0xb82a10),(u-.7f)*3.33f);
+ const V rise=V{p.x.x,p.x.y,0}*(u*u*p.y.x)+V{bend*sin1(p.z.x-5.2f*u)+cos1(a)*wide,bend*cos1(p.z.y-4.6f*u)+sin1(a)*wide,p.x.z*u};
+ return {projectRay(p.at+geographic(rise)),(pack(col*p.base.x)&0xffffff)|0x40000000};
+}
+// Corner i round and j along, in camera space.
+Vert corner(const Part &p,int i,int j){
+ const int kind=int(p.code)/sizes,n=int(p.code)%sizes;
+ const float c=cos1(TAU*i/n),s=sin1(TAU*i/n);
+ if(round(kind)){
+  const float b=PI*j/rowsOf(kind,n)-PI*.5f,w=cos1(b),h=sin1(b);
+  const V out=p.x*(c*w/sq(p.a))+p.y*(s*w/sq(p.b))+p.z*(h/sq(p.c));
+  return {projectRay(p.at+geographic(p.x*(c*w)+p.y*(s*w)+p.z*h)),inked(p,norm(out))};
+ }
+ const V f=norm(p.x),l=p.y,t=cross(f,l),v=l*c+t*s;
+ const V slope=f*((p.a-p.b)/mx(.0001f,root(dot(p.x,p.x))));
+ return {projectRay(p.at+geographic((j?p.x:V{})+v*(j?p.b:p.a))),inked(p,norm(v+slope))};
+}
+Vert corner(const Ring &q,int i,int sides){
+ const float c=cos1(TAU*i/sides),s=sin1(TAU*i/sides);
+ const V n=norm(q.side*(c*q.d)+q.depth*(s*q.w)-q.axis*(q.widens*c*c*q.d+(q.deepens*s+q.drifts)*s*q.w));
+ const V col=mix(q.col,q.light,.5f+.5f*cos1(2*TAU*i/sides)),dark=light(col,0),full=light(col,1);
+ Part p={};p.base=mix(dark,haze,q.fade);p.lit=(full-dark)*(1-q.fade);
+ return {projectRay(q.at+geographic(q.side*(q.w*c)+q.depth*(q.d*s))),inked(p,n)};
+}
+// The coat of coat(), for one corner.
+Vert wear(const Skin &q,Vert p){
+ const V delta=p.p-q.anchor;const float scale=1/q.size,up=dot(delta,q.up)*scale,along=dot(delta,q.dir)*scale;
+ if(q.tone>0){
+  p.p=p.p+q.side*(q.width*dot(delta,q.side));
+  V c=unpack(p.c);
+  p.c=pack({c.x*(q.tone+q.warmth),c.y*q.tone,c.z*(q.tone-q.warmth)});
+ }
+ if(q.reacts>0)p.p=p.p+(q.chest+q.head*sm(.23f,.93f,along))*sm(.06f,.58f,up);
+ if(q.tired>.001f){V c=unpack(p.c);p.c=pack(mix(c,V{.92f,.89f,.75f}*dot(c,V{.3f,.58f,.12f}),.74f*q.tired));}
+ if(q.tuck>0)p.p=p.p-q.up*(mn(mx(0,up)*.52f,.26f+.16f*sm(.12f,.7f,along))*q.size*q.tuck);
+ if(q.patterned>0){
+  const float s=dot(delta,q.side)*scale;
+  const U u=U(mx(0,mn(63,32+along*15+s*3))),v=U(mx(0,mn(31,(q.category==1?16:7)+up*10+s*6)));
+  const U bits=u+64*v+2048*U(q.category);
+  p.c=(p.c&0xfcfcfc)|((bits&3)<<0)|((bits&12)<<6)|((bits&48)<<12)|((80+(bits>>6))<<24);
+ }
+ return p;
+}
+// The triangles of a part as the card draws them, for whoever has to touch
+// them: a shot, a hand, a test.
+void expand(const Part &p){
+ const int kind=int(p.code)/sizes,n=int(p.code)%sizes;
+ if(kind==Flame){
+  const int sides=flameSides(n),last=flameRows(n)-1;
+  for(int r=1;r<=last;r++)for(int j=0;j<sides;j++){
+   const Vert a=tip(p,r-1,j),b=tip(p,r,j),c=tip(p,r-1,(j+1)%sides),d=tip(p,r,(j+1)%sides);
+   emit(a.p,b.p,c.p,a.c,b.c,c.c);if(r<last)emit(c.p,b.p,d.p,c.c,b.c,d.c);
+  }
+  return;
+ }
+ const int rows=round(kind)?rowsOf(kind,n):1;
+ auto at=[&](int i,int j){Vert v=corner(p,i,j);return p.skin>=0?wear(skins[int(p.skin)],v):v;};
+ auto put=[](Vert a,Vert b,Vert c){emit(a.p,b.p,c.p,a.c,b.c,c.c);};
+ for(int i=1;i<=n;i++)for(int j=1;j<=rows;j++){
+  if(!round(kind))put(at(i-1,0),at(i,0),at(i-1,1));
+  else if(j>1)put(at(i-1,j-1),at(i,j-1),at(i,j));
+  if(kind==Tube)put(at(i-1,1),at(i,0),at(i,1));
+  else if(round(kind)&&j<rows)put(at(i-1,j-1),at(i,j),at(i-1,j));
+ }
+}
+void expand(const Band &b){
+ for(int i=1;i<=b.sides;i++){
+  const Vert p=corner(rings[b.ring],i-1,b.sides),q=corner(rings[b.ring],i,b.sides),
+             r=corner(rings[b.ring+1],i-1,b.sides),s=corner(rings[b.ring+1],i,b.sides);
+  emit(p.p,q.p,s.p,p.c,q.c,s.c);emit(p.p,s.p,r.p,p.c,s.c,r.c);
+ }
+}
+API(bodyChipExpand) int bodyExpandAll(){for(int i=0;i<used;i++)expand(parts[i]);for(int i=0;i<bandsUsed;i++)expand(bands[i]);return count;}
+// Does any corner of the part come near a ray from the eye?
+bool nearRay(const Part &p,float u,float v,float r){
+ const bool round=bodyChip::round(int(p.code)/sizes);
+ const V c=projectRay(round?p.at:p.at+geographic(p.x*.5f));
+ float reach=round?root(mx(dot(p.x,p.x),mx(dot(p.y,p.y),dot(p.z,p.z)))):.5f*root(dot(p.x,p.x))+mx(p.a,p.b);
+ reach=1.2f*reach+(p.skin>=0?.35f*skins[int(p.skin)].size:0)+r*mx(0,c.z);
+ return c.z>-reach&&ab(c.x-u*c.z)<reach*(1+ab(u))&&ab(c.y-v*c.z)<reach*(1+ab(v));
+}
+bool nearRay(const Band &b,float u,float v,float r){
+ const Ring &p=rings[b.ring],&q=rings[b.ring+1];
+ const V c=projectRay(mix(p.at,q.at,.5f)),d=q.at-p.at;
+ const float reach=.6f*root(dot(d,d))+mx(mx(p.w,p.d),mx(q.w,q.d))+r*mx(0,c.z);
+ return c.z>-reach&&ab(c.x-u*c.z)<reach*(1+ab(u))&&ab(c.y-v*c.z)<reach*(1+ab(v));
+}
+// Borrow the triangles near a ray. Forget them by putting count back.
+void expandNear(int from,int to,float u,float v,float r){
+ for(int i=from;i<to;i++)if(nearRay(parts[i],u,v,r))expand(parts[i]);
+}
+void expandBands(int from,int to,float u,float v,float r){
+ for(int i=from;i<to;i++)if(nearRay(bands[i],u,v,r))expand(bands[i]);
+}
+// Put parts of one shape next to each other. Each row: kind, sides, corners,
+// first part, number of parts.
+int rows[5*kinds];
+float lighting[16];    // The sun these parts were coloured for, the east ratio, then what
+                       // a colour keeps in shade, gains in light and has at least, and the haze.
+API(bodyChipLight) float* bodyLight(){return lighting;}
+API(bodyChipDraws) int* bodyDraws(){return rows;}
+API(bodyChipSort) int bodySort(){
+ lighting[0]=sun.x;lighting[1]=sun.y;lighting[2]=sun.z;lighting[3]=chartEast;
+ const V least=light({},0),shade=light({1,1,1},0)-least,gain=light({1,1,1},1)-light({1,1,1},0);
+ const V *tell[]={&shade,&gain,&least,&haze};
+ for(int i=0;i<4;i++){lighting[4+3*i]=tell[i]->x;lighting[5+3*i]=tell[i]->y;lighting[6+3*i]=tell[i]->z;}
+ int size[kinds]={},from[kinds],n=0,total=0;
+ for(int i=0;i<used;i++)size[int(parts[i].code)]++;
+ for(int k=0;k<kinds;k++){
+  from[k]=total;if(!size[k])continue;
+  int *r=rows+5*n++;r[0]=k/sizes;r[1]=k%sizes;r[2]=cornersOf(r[0],r[1]);r[3]=total;r[4]=size[k];
+  total+=size[k];
+ }
+ int slots[sizes]={};
+ for(int i=0;i<bandsUsed;i++)slots[bands[i].sides]++;
+ for(int k=0,at=0;k<sizes;k++){
+  const int amount=slots[k];slots[k]=at;if(!amount)continue;
+  int *r=rows+5*n++;r[0]=Rings;r[1]=k;r[2]=6*k;r[3]=at;r[4]=amount;at+=amount;
+ }
+ for(int i=0;i<bandsUsed;i++)sortedBands[slots[bands[i].sides]++]=bands[i];
+ for(int i=0;i<used;i++)sorted[from[int(parts[i].code)]++]=parts[i];
+ return n;
+}
+}

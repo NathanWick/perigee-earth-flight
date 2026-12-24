@@ -2,6 +2,7 @@
 // a brush address in the ground under Pinecrest, where nothing grows wild.
 // Cutting one is therefore the same saved entry as clearing a wild bush.
 namespace woodland {bool brushGone(int i,int j);}
+namespace stand {extern bool live;}
 namespace garden {
 struct Plant {V p;float r;int k,n;};
 constexpr int perSide=30,manor=2*perSide,width=28;
@@ -61,7 +62,7 @@ void draw(){
  space({0,0,0},0,1,0);
  for(int n=0;n<garden::manor;n++){
   auto t=garden::bed(n);
-  if(garden::gone(n)||impactArea(t.p.x,t.p.y,.75f))continue;
+  if(garden::gone(n)||impactArea(t.p.x,t.p.y,.75f)||stand::live&&gpu)continue;
   if(garden::burnt(t)){stems(t.p,t.r,t.k);continue;}
   shrub(t.p,t.r,t.k);
   if(n%garden::perSide<20)oval(t.p+V{0,0,.57f},{.2f,.19f,.18f},rgb(n%garden::perSide%4%2?0xffae44:0xe76858),5);

@@ -232,7 +232,7 @@ API(clockBase) void clockBase(double start){
  bonds::clockStart=start;bonds::shift(by);social::shift(by);last+=by;
  float Agent::*moments[]={&Agent::stamp,&Agent::next,&Agent::until,&Agent::safe,&Agent::winded,&Agent::avoid,&Agent::detourUntil,
   &Agent::panic,&Agent::shock,&Agent::avoidUntil,&Agent::chargeUntil,&Agent::search,&Agent::shoreCheck,&Agent::retryAfter,
-  &Agent::progressAt,&Agent::attendUntil,&Agent::lived,&Agent::scentAt,&Agent::drinkAt,&Agent::eatAt,&Agent::glanceAt,&Agent::overUntil,&Agent::denUntil,&Agent::rousedUntil,&Agent::puddleUntil};
+  &Agent::progressAt,&Agent::attendUntil,&Agent::lived,&Agent::scentAt,&Agent::drinkAt,&Agent::eatAt,&Agent::glanceAt,&Agent::overUntil,&Agent::denUntil,&Agent::rousedUntil,&Agent::wrongedUntil,&Agent::puddleUntil};
  for(auto &o:cache)if(o.id){
   for(auto field:moments)o.*field+=by;
   // Zero means never.
@@ -553,18 +553,22 @@ void colony(int t,Site p,bool primary,bool remote=false,bool stray=false){
   else if(lod<32&&lod>18)agent.tier=1;
   else if(lod<18&&agent.tier==2)agent.tier=1;
   else if(lod>=32&&!agent.tier)agent.tier=1;
-  crowdLOD=count-dynamicBase>540000?2:agent.tier;
+  crowdLOD=count-dynamicBase+bodyChip::corners>540000?2:agent.tier;
   int skinStart=count;
+  // An animal within reach of a blade, one that wears a cut or a bandage and
+  // the one that is picked out keep their triangles here.
+  bodyChip::Open parts(d>12.5f&&size>.025f&&key!=bonds::highlight&&!care::marked(key),true);
   // Ground animals are rigged at their actual footing. Translate their
   // whole skin by the tracked lift, including the selectable triangles.
   V priorTail=modelTail;
   modelTail=modelTail+offset;
   if(!air&&!water)modelTail.z+=flight+lift;
+  // Parts for the graphics card are cheap to pose, so those never wait.
   // A held animal keeps its last pose and goes on moving with its feet.
   const float across=notice::distance(x,y,floorZ+lift+flight);
   const V foot=toCam({x,y,air||water?floorZ+lift+flight:floorZ})+projectRay(geographic(modelTail));
   const bool plain=!tracked&&key!=bonds::highlight&&!care::reacting(key);
-  notice::Skin skin(key,U(t)*8+crowdLOD+4096u*care::cursor,foot,facing,plain?notice::wait(minds::stir(agent,t,size),across):0,agent.stamp==T);
+  notice::Skin skin(key,U(t)*8+crowdLOD+4096u*care::cursor,foot,facing,plain&&bodyChip::wearing<-1?notice::wait(minds::stir(agent,t,size),across):0,agent.stamp==T);
   if(skin.held){
    bonds::Capture record(id,t,x,y,size,facing);
    if(!record.skip)skin.place();
@@ -575,7 +579,7 @@ void colony(int t,Site p,bool primary,bool remote=false,bool stray=false){
    else if(t==24)salmon(x,y,facing,phase,id);
    else if(air)migration::wings(x,y,floorZ+flight+size*.21f,facing,size,(1-resting)*sin1(phase*(k<.35f?17:6)),t,id);
    else migration::creature(t,x,y,facing,size,phase,motion,id);
-   if(count>skinStart)coat(skinStart,t,x,y,floorZ+flight,facing,size,key,water||air?0:sharedRest);
+   if(count>skinStart||bodyChip::used>parts.first)coat(skinStart,t,x,y,floorZ+flight,facing,size,key,water||air?0:sharedRest);
   }
   modelTail=priorTail;
   encounter::feedingPrey=encounter::drinking=false;encounter::fatigue=0;
@@ -801,7 +805,7 @@ namespace admission {
  }
 }
 void draw(){
- const int before=count;
+ const int before=count+bodyChip::corners;
  init();now=params[127]?params[127]:T;migration::clock=now;
  Stray away[48];const int nAway=nStrays;
  memcpy(away,strays,nAway*sizeof(Stray));nStrays=0;
@@ -860,7 +864,7 @@ void draw(){
   admission::recovering=false;
   admission::peak=0;
  }
- wildlifeView::settle(count-before,bonds::nWild);
+ wildlifeView::settle(count+bodyChip::corners-before,bonds::nWild);
  minds::social::remains();
  minds::summary();
 }

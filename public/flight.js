@@ -2,7 +2,7 @@
 const mobileDisplay=earthBoot.state.mobile
 const $=s=>document.getElementById(s),canvas=$('space'),ctx=canvas.getContext('2d',{alpha:!mobileDisplay})
 if(mobileDisplay){$('gpu').hidden=true;document.body.classList.add('lite')}
-let s=home(),keys={},drag=null,hidden=false,paused=false,firstPerson=true,started=false,audio=globalThis.worldVault?.current?.runtime?.sound!==false,ac,engine,amp,wind,sw,sh,W,H,dpr,lastTime=0,scene=null,frame=null,ready=false,rendering=false,renderMS=0,renderStart=0,toastTimer=0
+let s=home(),keys={},drag=null,hidden=false,paused=false,firstPerson=true,started=false,audio=(globalThis.playerSettings?.get('sound')??String(globalThis.worldVault?.current?.runtime?.sound))!=='false',ac,engine,amp,wind,sw,sh,W,H,dpr,lastTime=0,scene=null,frame=null,ready=false,rendering=false,renderMS=0,renderStart=0,toastTimer=0
 let gpuRender=null,ship,parked,worker,buffer,buffer2d,displayed,movement=0
 // On a phone, viewport chrome and rotation can send a burst of redundant
 // resizes. A canvas dimension assignment discards its pixels even at the
@@ -1411,6 +1411,7 @@ function wakeAudio(){
 }
 function setAudio(){
  audio=!audio
+ globalThis.playerSettings?.set('sound',audio)
  soundIcon()
  if(audio)startAudio()
  else updateAudio()
