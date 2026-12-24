@@ -6164,7 +6164,7 @@ const fieldcraft=(()=>{
   save();globalThis.worlds?.auto?.();return true
  }
  const coinArt='<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" fill="#c47324" stroke="#ffda71" stroke-width="4"/><circle cx="32" cy="30" r="21" fill="#ffc84c"/><path d="M32 13L45 30 32 47 19 30Z" fill="#b96221"/><path d="M32 13V31L19 30Z" fill="#fff7bf"/></svg>'
- const tradeArt=k=>makings.goods[k].art?.()||(k==='log'?craftPicture('log'):k==='torches'?torchIcon.replace('<svg','<svg fill="#ffc562"'):k==='kindling'?fireIcon.replace('<svg','<svg fill="#ff9765"'):gemBadge([k,makings.goods[k].colour]))
+ const tradeArt=k=>makings.goods[k].art?.()||(k==='log'?craftPicture('log'):k==='torches'?torchIcon.replace('<svg','<svg style="fill:#ffc562"'):k==='kindling'?fireIcon.replace('<svg','<svg style="fill:#ff9765"'):gemBadge([k,makings.goods[k].colour]))
  function market(fromRanger=false,receipt=''){
   if(typeof itemDial==='undefined')return
   function amount(row,buy){
@@ -6182,7 +6182,7 @@ const fieldcraft=(()=>{
     detail:held+' owned · '+coins()+' coins',children:items}
   }
   const shelves=[...new Set(merchandise().map(r=>r[3]))].map(name=>[name,merchandise().filter(r=>r[3]===name)])
-  const items=[false,true].map(buy=>({name:buy?'Buy':'Sell',art:buy?packIcon.replace('<svg','<svg fill="none" stroke="#8bf7de" stroke-width="1.6"'):coinArt,disabled:unlimited(),
+  const items=[false,true].map(buy=>({name:buy?'Buy':'Sell',art:buy?packIcon.replace('<svg','<svg style="fill:none;stroke:#8bf7de;stroke-width:1.6"'):coinArt,disabled:unlimited(),
    note:unlimited()?'Turn off free materials':buy?'Restock your pack':'Exchange supplies for coins',
    children:shelves.map(([name,list])=>{
     const tray=r=>makings.goods[r[0]].tray,on=t=>list.filter(r=>tray(r)===t).map(r=>amount(r,buy))
