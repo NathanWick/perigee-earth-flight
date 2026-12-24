@@ -781,6 +781,7 @@ API(trunkAim) float* trunkAim(float x,float y,float eye,float yaw,float pitch,fl
 #include "equipment.h"
 U skinTone(int style,float code);
 #include "people.h"
+#include "person.h"
 #include "outfits.h"
 float pilot[80]; // +41 personal flight, +42 ledge transfer, +43..45 hand hold from the eye, +46 has a hold, +47 crouch, +48..62 climbing and falling, +63 slower in low gravity, +64..67 ground under the boots, +68 pace of what the hands hold
  // +16 canopy opening, +17 seat, +18 signed step over the rim, +19 saddle half-width
@@ -956,23 +957,13 @@ figure::Glove gloves(int style,bool fine){
  return {skin,mix(skin,rgb(0xd8483a),.16f),mix(skin,rgb(0xffe3da),.28f),1.04f,fine,true};
 }
 #include "handSnake.h"
-// Quilted sleeve with one soft elbow, a forearm guard and a stitched cuff.
-void suitArm(int style,V shoulder,V elbow,V wrist,int k,V r){
- auto kit=livery(style);
- V suit=rgb(kit.cloth),panel=rgb(kit.shell),dark=rgb(kit.sole),gold=rgb(kit.trim);
- V side=r*float(k),upper=style==8||style==3?panel:suit;
- float w=style==11?.80f:style?.86f:1.f;
- if(style==8&&k<0)upper=rgb(skinTone(8,pilot[40]));
- figure::limb(shoulder,elbow,side,style==11?.074f:style?.086f:.112f,.079f*w,1.03f,.004f,upper,style==8&&k<0?upper:suit,10);
- if(style&&style!=11)rod(mix(shoulder,elbow,.52f),mix(shoulder,elbow,.62f),.089f,.086f,dark,10);
- V d=wrist-elbow;float len=root(dot(d,d));if(len<.01f)return;V axis=d*(1/len);
- V out=figure::across(side,axis,up);
- figure::Band q[]={{-.052f,.055f,.055f,0,suit},{-.02f,.082f,.082f,0,suit},{.05f*len,.086f,.084f,0,suit},
-  {.17f*len,.089f,.086f,0,suit},{.17f*len,.096f,.092f,0,dark},{.22f*len,.098f,.094f,0,dark},{.22f*len,.093f,.09f,0,panel},
-  {.42f*len,.094f,.088f,0,panel},{.72f*len,.073f,.069f,0,panel},{.72f*len,.077f,.073f,0,gold},{.80f*len,.074f,.070f,0,gold},
-  {.80f*len,.066f,.062f,0,dark},{.93f*len,.056f,.050f,0,dark},{len+.012f,.045f,.040f,0,dark}};
- for(auto &b:q){b.w*=w;b.d*=w;}
- figure::loft(elbow,axis,out,q,14,10);
+extern bool guestStance;
+#include "person-player.h"
+// The rig gives its arms and legs to the person who wears them.
+void suitArm(V shoulder,V elbow,V wrist,int k,V r){
+ auto &d=person::doll;const int i=k<0;if(!d.open)return;(void)r;
+ if(flightFrom>=0){const Lean lean;shoulder=lean.rig(shoulder);elbow=lean.rig(elbow);wrist=lean.rig(wrist);}
+ d.arm[i]=true;d.idle[i].on=false;d.shoulder[i]=shoulder;d.elbow[i]=elbow;d.wrist[i]=wrist;
 }
 // One boot per leg. The heel lands first, the sole rolls flat, and the toe
 // pushes off. Pitch comes from where the boot is, so it follows stairs,
@@ -981,35 +972,9 @@ float bootRoll(float fore,float weight){
  float s=mx(-1,mn(1,(fore+.01f)/.34f));
  return weight*(.36f*sm(.42f,1,s)-.66f*sm(-.22f,-1,s));
 }
-// Dust that has settled on the player's own boots, 0 to 1, and its colour.
-float dustCoat=0;V dustTone={176,173,166};
-API(bootDust) void bootDust(float amount,float r,float g,float b){dustCoat=sat(amount);dustTone={r,g,b};}
-extern bool guestStance;
-void suitLeg(int style,V a,V b,V c,V toe,V r,int k){
- const float coat=guestStance||pilot[0]==4?0:dustCoat;
- auto kit=livery(style);
- V suit=rgb(kit.cloth),panel=rgb(kit.shell),dark=rgb(kit.sole),gold=rgb(kit.trim);
- float w=style?.88f:1.f;
- V thigh=style==8||style==11?panel:suit,calf=style?dark:suit;
- figure::limb(a,b,toe,.123f*w,.092f*w,1.05f,-.006f,thigh,thigh,10);
- V d=c-b;float len=root(dot(d,d));if(len<.01f)return;V axis=d*(1/len);
- V out=figure::across(r,axis,toe);
- // Positive depth points away from the toe on either leg.
- float back=dot(cross(axis,out),toe)>0?-1.f:1.f;
- figure::Band q[]={{-.05f,.056f*w,.056f*w,0,calf},{-.018f,.086f*w,.086f*w,0,calf},{.06f*len,.091f*w,.090f*w,0,calf},
-  {.16f*len,.093f*w,.096f*w,.007f*back,calf},{.16f*len,.099f*w,.102f*w,.007f*back,panel},{.32f*len,.099f*w,.108f*w,.014f*back,panel},
-  {.60f*len,.083f*w,.087f*w,.006f*back,panel},{.60f*len,.088f*w,.091f*w,.006f*back,gold},{.66f*len,.086f*w,.088f*w,.004f*back,gold},
-  {.66f*len,.080f*w,.082f*w,.004f*back,mix(dark,dustTone,.34f*coat)},{.88f*len,.074f*w,.076f*w,0,mix(dark,dustTone,.6f*coat)},{len+.02f,.066f*w,.068f*w,0,mix(dark,dustTone,.72f*coat)}};
- figure::loft(b,axis,out,q,12,10);
- V high=norm(cross(r,toe));if(dot(high,axis)>0)high=high*-1;
- // It lies thickest on the sole and the toe and thins out up the shin.
- V cap=style?panel:mix(suit,panel,.35f);
- figure::boot(c,toe,high,r,style?.94f:1.04f,mix(dark,dustTone,.74f*coat),mix(mix(dark,rgb(0x05090f),.5f),dustTone,.92f*coat),mix(cap,dustTone,.86f*coat));
- // Knee guard sits on the front of the joint and turns with the shin.
- V face=figure::across(toe,axis,high),guard=b+axis*.012f+face*(.071f*w);
- plate(guard,r*(.062f*w),axis*(-.078f*w),face*.030f,panel);
- plate(guard+face*.030f,r*(.034f*w),axis*(-.010f),face*.005f,gold);
- if(k<0&&style){V p=mix(a,b,.46f)+r*(k*.092f);plate(p,toe*.060f,axis*(-.094f),r*(k*.036f),dark);}
+void suitLeg(V a,V b,V c,V toe,V r,int k){
+ auto &d=person::doll;const int i=k<0;if(!d.open)return;
+ d.leg[i]=true;d.hip[i]=a;d.knee[i]=b;d.ankle[i]=c;d.toe[i]=toe;d.level_[i]=r;
 }
 // At speed the gloves stretch ahead, except one holding a tool or torch.
 bool flightGrip(int side){
@@ -1078,9 +1043,9 @@ void legs(V o,Motion &m){
  }
  // A loose hand hangs with its palm to the thigh and keeps the wrist line.
  auto sleeve=[&](V shoulder,V elbow,V hand,int k,float curl){
-  suitArm(style,shoulder,elbow,hand,k,r);
+  suitArm(shoulder,elbow,hand,k,r);
   V along=norm(hand-elbow),in=figure::across(r*(-.86f*k)-f*.5f,along,u);
-  figure::open(hand+along*.052f,norm(along+in*.12f),in,curl,k,gloves(style,false),elbow);
+  person::doll.idle[k<0]={true,hand+along*.052f,norm(along+in*.12f),in,elbow,curl,k,style};
  };
  const bool planted=pilot[23]&&!dive&&!saddle&&seat<=0;
  for(int k=-1;k<=1;k+=2){
@@ -1209,7 +1174,7 @@ void legs(V o,Motion &m){
    }
   }
   equipment::boots(b,c,toe,level,u);
-  suitLeg(style,a,b,c,toe,level,k);
+  suitLeg(a,b,c,toe,level,k);
   if(dive){
    float ripple=load*(.078f*sin1(17*T+k)+.042f*sin1(33*T+2*k));
    V a=o+shoulderAxis*(k*.274f)-u*.293f;
@@ -1270,7 +1235,7 @@ void legs(V o,Motion &m){
     // The palm lies flat on the edge with the fingers over it.
     V line=norm(hand-elbow),along=norm(mix(line,f*.95f-r*(.18f*k)-u*.1f,p[3]));
     V in=norm(mix(figure::across(r*(-.86f*k)-f*.5f,line,u),u*-1.f,p[3]));
-    suitArm(style,shoulder,elbow,hand,k,r);
+    suitArm(shoulder,elbow,hand,k,r);
     figure::open(hand+along*.052f,along,in,mix(.5f,.26f,p[3]),k,gloves(style,false),elbow);
     continue;
    }
@@ -1343,31 +1308,12 @@ void legs(V o,Motion &m){
   }
  }
  if(pilot[4])equipment::body(o,hip,shoulderAxis,u,pilot[21]?f*cos1(pilot[21])+r*sin1(pilot[21]):f,!style);
- if(style&&pilot[4]){
-  V gaze=pilot[21]?f*cos1(pilot[21])+r*sin1(pilot[21]):f;
-  outfit::body(style,o,hip,shoulderAxis,u,gaze,m.pace);
-  return;
- }
- // Closed hips and a tapered jacket cover the open tops of the thighs.
- oval(hip,{.156f,.247f,.143f},suit,11);
- if(!pilot[4]){
-  V waist=hip+u*.085f-f*.032f;
-  oval(waist+u*.075f-f*.005f,{.184f,.253f,.194f},suit,12);
-  rod(waist-u*.045f,waist+u*.045f,.212f,.209f,dark,14);
-  V buckle=waist+f*.206f;
-  rod(buckle-r*.056f,buckle+r*.056f,.044f,.044f,panel,8);
-  rod(buckle-r*.03f,buckle+r*.03f,.047f,.047f,gold,8);
-  return;
- }
  {
-  V spine=o-hip;float len=root(dot(spine,spine));spine=spine*(1/len);
-  float z=len/.82f;V fold=mix(suit,dark,.45f);
-  figure::Band q[]={{-.115f*z,.10f,.085f,0,suit},{-.07f*z,.178f,.150f,0,suit},{0,.206f,.170f,0,suit},{.045f*z,.204f,.170f,0,suit},
-   {.045f*z,.216f,.182f,0,dark},{.105f*z,.212f,.178f,0,dark},{.105f*z,.196f,.164f,0,fold},{.19f*z,.190f,.158f,0,fold},{.205f*z,.200f,.168f,0,suit},
-   {.33f*z,.222f,.192f,-.006f,suit},{.45f*z,.243f,.196f,-.006f,suit},{.53f*z,.238f,.168f,0,suit},{.585f*z,.17f,.135f,0,panel},{.63f*z,.125f,.115f,0,panel}};
-  V facing=norm(cross(spine,shoulderAxis));
-  figure::loft(hip,spine,figure::across(shoulderAxis,spine,facing),q,14,14);
+  auto &d=person::doll;
+  d.whole=pilot[4]>0;d.eyes=o;d.hips=hip;d.across=shoulderAxis;d.up=u;d.pace=m.pace;
+  d.sit=saddle?1-stepOff:seat;d.gaze=pilot[21]?f*cos1(pilot[21])+r*sin1(pilot[21]):f;
  }
+ if(style||!pilot[4])return;
  V back=o-(f*cos1(m.twist)-r*sin1(m.twist))*(.228f-.085f*fly);
  rod(back-u*.695f,back-u*.275f,.174f,.177f,dark,7);
  for(int i=0;i<3;i++)rod(back-u*(.411f+.062f*i),back-u*(.433f+.062f*i),.18f,.18f,i?panel:gold,7);
@@ -1508,31 +1454,24 @@ struct Heft {
 } heft;
 // Tools are posed on an upright suit. In flight, carry the finished arm
 // and tool through the same turn and lean as the body.
-int flightFrom=-1;
-V flightBody;
 void leanGear(){
  if(flightFrom<0)return;
- const V r0=norm(V{right.x,right.y,0}),f0={-r0.y,r0.x,0};
- const float turn=pilot[11],lean=pilot[12],fly=pilot[10];
- const V travel=f0*cos1(turn)+r0*sin1(turn),r=r0*cos1(turn)-f0*sin1(turn);
- const V f=travel*cos1(lean)-V{0,0,sin1(lean)},u=travel*sin1(lean)+V{0,0,cos1(lean)};
- const V origin=flightBody+u*(.77f*fly)-V{0,0,.755f*fly};
- auto place=[&](V v){v=v-flightBody;return origin+r*dot(v,r0)+f*dot(v,f0)+u*v.z;};
+ const Lean lean;
  int out=flightFrom;
  for(int i=flightFrom;i+2<count;i+=3){
-  bool ahead=true;
+  const bool still=i>=leanSkip[0]&&i<leanSkip[1];bool ahead=true;
   for(int j=0;j<3;j++){
    V p=verts[i+j].p;
-   p=projectRay(place(right*p.x+up*p.y+front*p.z));
+   if(!still)p=projectRay(lean.place(right*p.x+up*p.y+front*p.z));
    ahead&=p.z>.055f;
    verts[out+j]={p,verts[i+j].c};
   }
   if(ahead)out+=3;
  }
- count=out;flightFrom=-1;
- if(pocket::live)for(V &p:pocket::glass)p=projectRay(place(right*p.x+up*p.y+front*p.z));
+ count=out;flightFrom=-1;leanSkip[0]=leanSkip[1]=0;
+ if(pocket::live)for(V &p:pocket::glass)p=projectRay(lean.place(right*p.x+up*p.y+front*p.z));
  if(lamps::source[15]){
-  V p=place(lamps::point(12));
+  V p=lean.place(lamps::point(12));
   lamps::source[12]=p.x;lamps::source[13]=p.y;lamps::source[14]=p.z;
  }
 }
@@ -1582,12 +1521,14 @@ void handGeometry(){
  // player, which would wake wildlife and change local collision queries.
  if(!params[128]&&pilot[0]!=4)return;
  LocalRig tile;modelTail=cameraTail;
+ person::doll.start(styleIndex(int(pilot[40])));person::Finish whenDone;
  V body=eye-modelTile-V{pilot[1],pilot[2],pilot[3]};
  if(pilot[0]==2){buggy(body);modelTail={};return;}
  if(pilot[0]==3)dropZone(body);
  space(eye,0,1,0);
  Motion motion;
  if(pilot[0]&&!portable::task[0]&&(pilot[4]||pilot[19]||front.z<-.42f))legs(body,motion);
+ if(!pilot[4])person::doll.finish(); // Your own legs lie behind the hands.
  if(!pilot[4]&&!guestStance)ownHands.start();
  // Hands and tools at the eye are closer than anything they can bump into.
  // A saw in its cut, a carried load and a held knot stay part of the world.
@@ -1647,7 +1588,7 @@ void handGeometry(){
    else if(dot(handle,handle)>.01f)root=figure::grip(hand,handle,wrist,radius,k,work);
    else{V along=norm(hand-wrist),in=figure::across(right*(-.8f*k)-V{0,0,.6f},along,up);root=figure::open(hand,along,in,curl,k,work,wrist);}
    equipment::wrist(wrist,root,k,right,front,up);
-   suitArm(style,shoulder,wrist,root,k,right);
+   suitArm(shoulder,wrist,root,k,right);
    return;
   }
   V root;

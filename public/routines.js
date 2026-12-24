@@ -374,10 +374,13 @@ globalThis.routines=(()=>{
   if(looks.length)return
   const skins=[0xf0bd98,0x8a5638,0xc68a5e,0xf6d2b4,0x5c3826,0xe0a878],hair=[0x2a2026,0x4b2f26,0x8a5a34,0xd9a441,0xaaa59b,0x7a3d1e],coat=[0x3b4350,0x7a8794,0x8c3f3a,0x3f6b50,0xc9b08a,0x24435f,0xe6dfd0,0x5b4a6b,0xb4793f,0x2f3438,0x6f8f9c,0xa3506a]
   const legs_=[0x2b2a33,0x34507e,0x4b4652,0x6b5a48,0x3b3f55],cuts=['short','bun','cropped','bob','swept','ponytail','curls','braids','bald','short','bob','swept'],hats=['none','none','none','cap','none','brim','none','none','knit','none','none','none']
+  // Two people with the same coat never share a face.
+  const her=['clear','soft','bright','soft','bright','clear'],him=['lean','calm','hearty','boyish','strong','square','weathered']
   for(let k=0;k<24;k++){
    const r=n=>dice(k,3,n),dark=k%3===1
    const height=.92+.16*r(2)
-   looks.push([characters.outfit({skin:skins[k%6],hair:hair[(k*5+1)%6],streak:hair[(k*5+1)%6],coat:coat[k%12],lining:0xe6dfd0,shirt:[0xf6f0e6,0xc8d6e0,0xe8d9c0][k%3],trousers:legs_[(k*3)%5],boots:dark?0x2a2026:0x4a2f26,trim:coat[(k+5)%12],
+   const woman=['bun','bob','ponytail','braids'].includes(cuts[k%12])||cuts[k%12]==='curls'&&k<12
+   looks.push([characters.outfit({face:woman?her[(k+(k/12|0))%6]:him[(k+(k/12|0)*3)%7],body:woman?'woman':'man',skin:skins[k%6],hair:hair[(k*5+1)%6],streak:hair[(k*5+1)%6],coat:coat[k%12],lining:0xe6dfd0,shirt:[0xf6f0e6,0xc8d6e0,0xe8d9c0][k%3],trousers:legs_[(k*3)%5],boots:dark?0x2a2026:0x4a2f26,trim:coat[(k+5)%12],
     cut:cuts[k%12],hat:hats[(k*7)%12],beard:cuts[k%12]==='cropped'||cuts[k%12]==='bald'?1:0,build:.25+.5*r(1),height,shoulders:.9+.2*r(3),belly:r(4)<.25?.5:0,hem:k%4===0?.36:.13,open:.2+.4*r(5),smile:.2+.5*r(6)}),height])
   }
  }

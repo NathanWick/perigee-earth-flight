@@ -49,6 +49,8 @@ const usual=(pass,where,least)=>{
  // Every part is in one of the lists the card draws from.
  const n=m.bodyChipSort(),rows=[...new Int32Array(m.memory.buffer,m.bodyChipDraws(),5*n)]
  let corners=0;for(let i=0;i<rows.length;i+=5)corners+=rows[i+2]*rows[i+4]
+ const worn=new Int32Array(m.memory.buffer,m.bodyChipWorn(),5*m.bodyChipWornCount())
+ for(let i=0;i<worn.length;i+=5)corners+=worn[i+2]
  assert.equal(corners,chip.handed,where+': the lists do not add up')
 }
 // A meadow full of grazers.
@@ -76,24 +78,38 @@ for(const troll of [0,1]){
  const [a,b]=[hit(false),hit(true)]
  assert(a&&b&&Math.abs(a[7]-b[7])<.002,'the blade meets another body '+[a?.[7],b?.[7]])
 }
-// Every haircut, hat and beard, in coats long and short, all in mid-stride.
-// Their grids stay on the card, so a second look at them must not send them again.
-stand(-3.6,1.5);m.villageTrolls(0);c[247]=36
-const looks=view(m.castLooks(),36*32),wears=new Int32Array(m.memory.buffer,m.castWears(),64),phases=view(m.trailPhases(),64)
-for(let i=0;i<36;i++){
- const x=(i%9-4)*.9,y=-3.6+2.6+1.6*Math.floor(i/9)
- looks.set([0xb98263,0x2a1c1a+i*0x30201,0x4b2f26,0x8a5a2c,0xb32f35+i*0x211,0x2c3248,0x3a4260,0x2c3350,0x2e2230,0xffb937,
-  i%12,i<12?0:i%8,i%4,i%3/2,.8+i%5*.1,1+i%4*.2,1+i%2*.15,1-i%3*.1,1+i%3*.3,.8+i%4*.2,.8+i%3*.1,i%3/2,.08+i%5*.14,i%4*.14,1+i%4,.4,0],32*i)
- scene.set([3+i%4,x,y,m.elevation(x,y),-Math.PI/2+(i%5-2)*.4,i%4/3,0,0],8*i);wears[i]=i+1;phases[i]=i*.7
-}
-usual(2,'wardrobe',60000)
+// Masks and scarves are grids of points that stay on the card. A second look at
+// them must not send them again.
 const due=()=>[...new Int32Array(m.memory.buffer,m.bodyChipDue(),4)]
-assert(due()[1]>0,'the card gets the points of clothes and heads')
-stand(-3.6,1.7);drawn(2,true);assert.equal(due()[1],0,'points are sent twice')
+drawn(2,true);assert(due()[1]>0,'the card gets the points of masks and scarves')
+drawn(2,true);assert.equal(due()[1],0,'points are sent twice')
 m.bodyChipForget();assert(due()[1]>0,'a new card starts without points')
-// So many new looks that the room for their points runs out and is used again.
-for(let k=0;k<14;k++){for(let i=0;i<36;i++)looks[32*i]+=257;drawn(2,true)}
-usual(2,'new looks',60000)
+// Every haircut, hat and beard, in coats long and short, all in mid-stride.
+// Bodies and hands stay on the card whole, so a second look at them must not
+// make them again.
+const looks=view(m.castLooks(),36*32),wears=new Int32Array(m.memory.buffer,m.castWears(),64),phases=view(m.trailPhases(),64)
+const look=(i,j)=>looks.set([0xb98263,0x2a1c1a+i*0x30201,0x4b2f26,0x8a5a2c,0xb32f35+i*0x211,0x2c3248,0x3a4260,0x2c3350,0x2e2230,0xffb937,
+  i%12,i<12?0:i%8,i%4,i%3/2,.8+i%5*.1,1+i%4*.2,1+i%2*.15,1-i%3*.1,1+i%3*.3,.8+i%4*.2,.8+i%3*.1,i%3/2,.08+i%5*.14,i%4*.14,1+i%4,.4,0],32*j)
+for(const half of [0,1]){
+ stand(-3.6,1.5+half);m.villageTrolls(0);c[247]=18
+ for(let j=0;j<18;j++){
+  const i=18*half+j,x=(j%9-4)*.9,y=-3.6+2.6+1.6*Math.floor(j/9)
+  look(i,j);scene.set([3+i%4,x,y,m.elevation(x,y),-Math.PI/2+(i%5-2)*.4,i%4/3,0,0],8*j);wears[j]=j+1;phases[j]=i*.7
+ }
+ usual(2,'wardrobe '+half,60000)
+}
+const known=()=>m.bodyChipModelsSent(-1),made=m.bodyChipModelCount()
+assert(made>40,'bodies are kept');assert.equal(known(),0,'the card has seen nothing yet')
+m.bodyChipModelsSent(made);stand(-3.6,2.7);drawn(2,true)
+assert.equal(m.bodyChipModelCount(),made,'bodies are made twice');assert.equal(known(),made)
+// So many new looks that the room for them runs out. The rest are drawn by the
+// processor until the room is used again.
+let least=1
+for(let k=0;k<30;k++){for(let j=0;j<18;j++)looks[32*j]+=257;const d=drawn(2,true);least=Math.min(least,d.handed/(d.handed+d.own))}
+assert(least<.5,'the room never ran out')
+{drawn(2,false);const old=drawn(2,false),chip=drawn(2,true);same(old.v,chip.v,'a full wardrobe')}
+for(let k=0;k<300;k++)drawn(2,true)
+assert(m.bodyChipModelCount()<60,'the room is not used again');usual(2,'new looks',60000)
 wears.fill(0)
 // A burning wood, the near trees finely cut and the far ones coarse.
 stand(-3600,46);c[247]=0

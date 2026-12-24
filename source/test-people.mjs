@@ -31,7 +31,7 @@ const looks=new Set()
 for(const trolls of [1,0])for(const kind of [3,4,5,6]){
  m.villageTrolls(trolls)
  const cost=[2.5,16,80].map(d=>{stage();resident(kind,d);const r=draw();if(d<3)looks.add(r.key);return r.count})
- assert(cost[0]>6000&&cost[0]<(trolls?52000:32000),'resident '+kind+' close '+cost[0])
+ assert(cost[0]>6000&&cost[0]<(trolls?52000:36000),'resident '+kind+' close '+cost[0])
  assert(cost[1]<cost[0]*.6&&cost[2]<cost[1]*(trolls?.7:.6)&&cost[2]>600,'resident '+kind+' detail '+cost)
 }
 assert.equal(looks.size,8)

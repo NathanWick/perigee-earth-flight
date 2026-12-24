@@ -55,7 +55,7 @@ Part parts[most],sorted[most];Skin skins[skinsMost];
 Row joints[ringsMost];Band bands[bandsMost],sortedBands[bandsMost];
 int used,skinsUsed,ringsUsed,bandsUsed,corners;
 bool on;              // The card is there and the player wants it.
-int firstPart,firstBand; // Of whoever is being drawn.
+int firstPart,firstBand,firstWorn; // Of whoever is being drawn.
 int wearing=-2;       // -2 closed, -1 bare, otherwise the skin of the parts.
 int flameSides(int n){return n>1?5:3;}
 int flameRows(int n){return n>1?7:n?4:3;}
@@ -72,27 +72,41 @@ API(bodyChipRingCount) int bodyRingCount(){return ringsUsed;}
 API(bodyChipSkins) Skin* bodySkinList(){return skins;}
 API(bodyChipSkinCount) int bodySkinCount(){return skinsUsed;}
 API(bodyChipCorners) int bodyCornerCount(){return corners;}
+// A kept body in one pose (kept.h): the row where its bones start, its corners
+// in the list of faces, whether bends keep their length, as in a hand, and
+// its first point.
+struct Worn {int row,first,corners,round,point;};
+constexpr int wornMost=512,wornRows=12;
+Worn wornList[wornMost];struct Ball {V at;float reach;int model;} wornBalls[wornMost];
+API(bodyChipWorn) Worn* bodyWorn(){return wornList;}
+API(bodyChipWornCount) int bodyWornCount(){return kept::worn;}
+// Rest to pose: x*p.x+y*p.y+z*p.z+at. joint is where the bone begins, at rest.
+struct Limb {V x,y,z,at,joint;};
+// The numbers of one pose, 12 rows of the shared list.
+struct Pose {float blink,smile,fade,size;V empty;float pad;struct {V x;float a;V y;float b;V z;float c;V at;float d;} bone[17];};
+static_assert(sizeof(Pose)<=wornRows*sizeof(Row));
+Pose &poseAt(int row){return *reinterpret_cast<Pose*>(joints+row);}
 // A point of a sheet. It moves by slide for every unit the sheet swings, and
 // by lift whichever way that is.
 struct Spot {V at;float slide;V col;float lift;};
 constexpr int wide=512,keptMost=160*wide,spotsMost=192*wide,shapesMost=2048;
 Spot spots[spotsMost];
-int kept,sent,fresh=keptMost;     // Spots that stay, those the card has, and those of this frame.
+int stored,sent,fresh=keptMost;     // Spots that stay, those the card has, and those of this frame.
 struct Shape {unsigned long long key;int first;float reach,wrap;};
 Shape shapes[shapesMost];int shapesUsed;
-void forget(){kept=sent=shapesUsed=0;for(auto &q:shapes)q.key=0;}
+void forget(){stored=sent=shapesUsed=0;for(auto &q:shapes)q.key=0;}
 API(bodyChipSpots) Spot* bodySpots(){return spots;}
 // Rows of spots the card still needs: first and number, kept and then fresh.
 int due[4];
 API(bodyChipDue) int* bodySpotsDue(){
- due[0]=sent/wide;due[1]=sent<kept?(kept-1)/wide-due[0]+1:0;due[2]=keptMost/wide;due[3]=(fresh-keptMost+wide-1)/wide;
- sent=kept;return due;
+ due[0]=sent/wide;due[1]=sent<stored?(stored-1)/wide-due[0]+1:0;due[2]=keptMost/wide;due[3]=(fresh-keptMost+wide-1)/wide;
+ sent=stored;return due;
 }
 // The card starts empty.
 API(bodyChipForget) void bodySpotsForget(){sent=0;}
 void begin(){
- used=skinsUsed=ringsUsed=bandsUsed=corners=0;wearing=-2;fresh=keptMost;
- if(kept>keptMost*7/8||shapesUsed>shapesMost*3/4)forget();
+ used=skinsUsed=ringsUsed=bandsUsed=corners=0;wearing=-2;fresh=keptMost;::kept::begin();
+ if(stored>keptMost*7/8||shapesUsed>shapesMost*3/4)forget();
 }
 // Everything a sheet's points depend on, besides its frame and its swing.
 struct Key {
@@ -112,7 +126,7 @@ struct Open {
  int first=used,old=wearing;
  Open(bool wanted,bool coated){
   if(!wanted||!on||!gpu||shadowPass||used>most-900||ringsUsed>ringsMost-900||bandsUsed>bandsMost-1800||coated&&skinsUsed>=skinsMost){wearing=-2;return;}
-  firstPart=used;firstBand=bandsUsed;
+  firstPart=used;firstBand=bandsUsed;firstWorn=kept::worn;
   if(!coated){wearing=-1;return;}
   skins[wearing=skinsUsed++]={};
  }
@@ -157,6 +171,19 @@ void ring(V at,V axis,V side,V depth,float w,float d,float widens,float deepens,
  joints[ringsUsed++].ring={fromEye(at),w,side,d,depth,widens,col,deepens,light,drifts,fade,axis};
 }
 float along(V v,int axis){return axis>1?v.z:axis?v.y:v.x;}
+// Hand over a kept body, or say no. hub is the bone its middle hangs on.
+bool wearModel(const kept::Model &m,const Limb *b,int bones,int hub,float blink,float smile,float size,bool round){
+ if(wearing!=-1||!m.key||ringsUsed+wornRows>ringsMost||kept::worn>=wornMost||!open())return false;
+ const Limb &h=b[hub];const V c=m.middle;
+ const V at=fromEye(h.at)+geographic(h.x*c.x+h.y*c.y+h.z*c.z);
+ const float reach=1.4f*m.reach*root(mx(dot(h.x,h.x),mx(dot(h.y,h.y),dot(h.z,h.z))));
+ if(!seen(at,reach))return true;
+ Pose &p=poseAt(ringsUsed);p.blink=blink;p.smile=smile;p.fade=fade;p.size=size;
+ for(int i=0;i<bones;i++){const V j=b[i].joint;p.bone[i]={b[i].x,j.x,b[i].y,j.y,b[i].z,j.z,fromEye(b[i].at),0};}
+ wornBalls[kept::worn]={at,reach,int(&m-kept::models)};
+ wornList[kept::worn++]={ringsUsed,3*m.face,3*m.faces,round,m.first};
+ ringsUsed+=wornRows;corners+=3*m.faces;return true;
+}
 // Hand over a sheet that people::sheet() was asked for, or say no.
 template<class F> bool sheet(Key key,V p,V x,V y,V z,int nu,int nv,V inside,F point,Swing swing){
  if(!openRings(nu,nv))return false;
@@ -167,7 +194,7 @@ template<class F> bool sheet(Key key,V p,V x,V y,V z,int nu,int nv,V inside,F po
   shape=shapes+i;
  }
  if(!shape->key){
-  int &next=key.v?kept:fresh;
+  int &next=key.v?stored:fresh;
   if(next+many>(key.v?keptMost:spotsMost)||shapesUsed>shapesMost-2)return false;
   *shape={key.v,next,0,0};shapesUsed+=key.v>0;next+=many;
   Spot *q=spots+shape->first;
@@ -245,6 +272,36 @@ Vert corner(const Band &b,int i,int end){
  const Row &q=joints[(b.ring&65535)+(b.ring>>16?0:end)];
  return b.ring>>16?corner(q.sheet,i,(b.ring>>16)-1+end):corner(q.ring,i,b.sides);
 }
+// A point of a kept body as the card has it.
+Vert corner(const Worn &w,const kept::Point &q){
+ const Pose &p=poseAt(w.row);
+ auto turn=[&](int k,V v){const auto &b=p.bone[k];return b.x*v.x+b.y*v.y+b.z*v.z;};
+ V rest=q.at;if(q.slider)rest=rest+q.slide*(q.slider>1?p.smile:p.blink);
+ V at,n;
+ if(w.round){
+  // Mixing two bones shortens a bend, so stretch it back about the joint.
+  auto pair=[&](int a,int b,float t,V &normal){
+   const V j={p.bone[b].a,p.bone[b].b,p.bone[b].c},d=rest-j;V v=mix(turn(a,d),turn(b,d),t);normal=norm(mix(turn(a,q.n),turn(b,q.n),t));
+   if(t>0&&t<1)v=v*(p.size*root(dot(d,d)/mx(1e-12f,dot(v,v))));
+   return p.bone[b].at+geographic(turn(b,j)+v);
+  };
+  at=pair(q.bone[0],q.bone[1],q.weight[0]/255.f,n);
+  if(q.weight[2]){V m;const V o=pair(1,q.bone[2],q.weight[1]/255.f,m);const float t=q.weight[2]/255.f;at=mix(at,o,t);n=mix(n,m,t);}
+ }else{
+  at=n={};
+  for(int k=0;k<3;k++)if(q.weight[k]){const float t=q.weight[k]/255.f;at=at+(p.bone[q.bone[k]].at+geographic(turn(q.bone[k],rest)))*t;n=n+turn(q.bone[k],q.n)*t;}
+ }
+ n=norm(n);
+ const float l=sat(dot(n,sun)*.78f+.2f+n.z*.18f)*(1-.28f*q.spare/255.f);
+ return {projectRay(at),pack(mix(light(q.col,l),haze,p.fade))};
+}
+void expand(int worn){
+ const Worn &w=wornList[worn];const kept::Model &m=kept::models[wornBalls[worn].model];
+ static Vert posed[kept::Most];
+ for(int i=0;i<m.points;i++)posed[i]=corner(w,kept::points[m.first+i]);
+ const unsigned short (*f)[3]=kept::faces+m.face;
+ for(int i=0;i<m.faces;i++){const Vert &a=posed[f[i][0]],&b=posed[f[i][1]],&c=posed[f[i][2]];emit(a.p,b.p,c.p,a.c,b.c,c.c);}
+}
 // The coat of coat(), for one corner.
 Vert wear(const Skin &q,Vert p){
  const V delta=p.p-q.anchor;const float scale=1/q.size,up=dot(delta,q.up)*scale,along=dot(delta,q.dir)*scale;
@@ -292,7 +349,7 @@ void expand(const Band &b){
   emit(p.p,q.p,s.p,p.c,q.c,s.c);emit(p.p,s.p,r.p,p.c,s.c,r.c);
  }
 }
-API(bodyChipExpand) int bodyExpandAll(){for(int i=0;i<used;i++)expand(parts[i]);for(int i=0;i<bandsUsed;i++)expand(bands[i]);return count;}
+API(bodyChipExpand) int bodyExpandAll(){for(int i=0;i<used;i++)expand(parts[i]);for(int i=0;i<bandsUsed;i++)expand(bands[i]);for(int i=0;i<kept::worn;i++)expand(i);return count;}
 // Does any corner of the part come near a ray from the eye?
 bool nearRay(const Part &p,float u,float v,float r){
  const bool round=bodyChip::round(int(p.code)/sizes);
@@ -319,6 +376,12 @@ void expandNear(int from,int to,float u,float v,float r){
 }
 void expandBands(int from,int to,float u,float v,float r){
  for(int i=from;i<to;i++)if(nearRay(bands[i],u,v,r))expand(bands[i]);
+}
+void expandWorn(int from,int to,float u,float v,float r){
+ for(int i=from;i<to;i++){
+  const V c=projectRay(wornBalls[i].at);const float reach=wornBalls[i].reach+r*mx(0,c.z);
+  if(c.z>-reach&&ab(c.x-u*c.z)<reach*(1+ab(u))&&ab(c.y-v*c.z)<reach*(1+ab(v)))expand(i);
+ }
 }
 // Put parts of one shape next to each other. Each row: kind, sides, corners,
 // first part, number of parts.
