@@ -18,7 +18,7 @@ globalThis.worldEvents=(()=>{
  let salvo=1,layout=null
  // A cast from the survey lands almost at once. The long approach is for
  // a lookout on the ground, where the sky is the show.
- const castTime=2.6,castLimit=12
+ const castTime=2.6,castLimit=12,cloudLimit=8
  let casts=0
  // Seconds the aircraft is heard and seen before it lets go.
  const inbound=9,leaving=48
@@ -377,7 +377,7 @@ globalThis.worldEvents=(()=>{
  // first minute, so it keeps circling within sight of the place it hit.
  const stormLife=q=>haboobPath.remaining(q.power,q.startDistance??700)
  const funnelWay=(q,t)=>(4+q.power)*(Math.min(t,60)+.2*Math.max(0,t-60))
- const lasts=q=>q.kind===1&&!q.fragment&&!q.wild&&solid()?blastModel.life(q):q.kind===8?stormLife(q):[0,28,plumeLife,18,0,28,600,22][q.kind]
+ const lasts=q=>q.kind===1&&!q.fragment&&!q.wild&&solid()?blastModel.life(q):q.kind===8?stormLife(q):q.kind===2&&q.leave!=null?blastModel.life(q):[0,28,plumeLife,18,0,28,600,22][q.kind]
  const finished=q=>q.gone||(q.kind===4?q.time>1&&!q.fire?.live.length:q.time>lasts(q))
  const over=q=>parts(q).every(finished)
  // The first shot owns the shared clock. Hand it on when that shot is
@@ -397,13 +397,16 @@ globalThis.worldEvents=(()=>{
   if(event?.actor?.eventStorm)delete event.actor.eventStorm
  }
  // The oldest makes room, first those that have already landed. A cloud
- // stands for a minute and a half.
+ // stands for minutes, so the oldest begins to clear before its place is
+ // needed.
  function makeRoom(q){
   remove(over)
   for(let all;event&&(all=[event,...event.sites||[]],all.length>=castLimit||bodies(all)+bodies([q])>alpine.hydro().showerCapacity());){
    const old=all.find(p=>p.time>8)||all.find(landed)||all[0]
    remove(p=>p===old)
   }
+  const clouds=sites().filter(p=>p.kind===2&&p.leave==null)
+  for(const p of clouds.slice(0,Math.max(0,clouds.length+2-cloudLimit)))for(const c of parts(p))c.leave=Math.max(0,c.time)
  }
  // Strike from above without leaving the survey. Everything can overlap,
  // except that a new storm or wave takes over from the last one.
@@ -868,7 +871,7 @@ globalThis.worldEvents=(()=>{
   if(seconds>0&&typeof blastModel!=='undefined'){
    const wave=globalThis.shockwave
    const pace=main.speed
-   blastModel.mingle(groups.flatMap(parts).filter(q=>(q.kind===1||q.kind===2)&&!q.gone&&!q.fragment&&!q.wild),seconds*pace,wave?.active?(x,y,h,dt,own,late)=>wave.sweep(x,y,h,dt/pace,own,late/pace):null,
+   blastModel.mingle(groups.flatMap(parts).filter(q=>(q.kind===1||q.kind===2)&&!q.gone&&!q.fragment&&!q.wild),seconds*pace,wave?.active?(x,y,h,dt,own,late,heed)=>wave.sweep(x,y,h,dt/pace,own,late/pace,heed):null,
     (q,e,n)=>q.smoke&&globalThis.atmosphere?.nudge?.(q.smoke,e,n))
   }
   // Several impacts can reach the same listener on a single tick.
@@ -1161,7 +1164,7 @@ globalThis.worldEvents=(()=>{
  // cools into an ashy cap, still climbing as the ground flash fades.
  // Keep the bright initial pulse brief. The subsequent lift, wind and
  // overturn of the cap are separate, much slower motions in world space.
- const plumeLife=95
+ const plumeLife=globalThis.blastModel?.life({kind:2})??300
  function columnHeight(q){
   const t=q.time
   return q.r*(.42*(1-Math.exp(-1.1*t))+4.15*(1-Math.exp(-.055*t)))+(q.sway?.z||0)
@@ -1172,11 +1175,14 @@ globalThis.worldEvents=(()=>{
   q.wind??=globalThis.atmosphere?.wind?.(q.x,q.y)||[0,0]
   const height=columnHeight(q)+q.burst,wind=q.wind[0]*t+(q.sway?.x||0),north=q.wind[1]*t+(q.sway?.y||0)
   const [foot,foots,bend,bends]=blastModel.bow(q),torn=q.sway?.torn||[0,0,0]
-  const fade=Math.min(1,(plumeLife-t)/17)*(1-.95*torn[2])**1.4,heat=Math.exp(-.147*t)
+  const shape=blastModel.shape(q),light=shape.glow,fade=shape.fade*(1-.95*torn[2])**1.4,heat=Math.exp(-.147*light)
   const radius=r*(.52*swell+rise*1.21)
   const center=pointInView(p,e+wind,n+north,z+height)
-  bloom(H*1.12,'#ffefca',(softFlash?.09:.64)*Math.exp(-2.7*t))
+  bloom(H*1.12,'#ffefca',(softFlash?.09:.64)*Math.exp(-2.7*light))
   if(radius<.1)return
+  // Fronts of other blasts shove each puff aside as they pass through.
+  const blows=blastModel.struck(q,shape,globalThis.shockwave?.waves)
+  const place=(x,y,h)=>{const [a,b,c]=blows.length?blastModel.shoved(blows,shape,x,y,h):[x,y,h];return pointInView(p,e+a,n+b,z+c)}
   const angle=Math.atan2(n,e)
   ctx.globalCompositeOperation='source-over'
   const land=(blastModel.survey(q,alpine.hydro()),blastModel.flow(q))
@@ -1195,7 +1201,7 @@ globalThis.worldEvents=(()=>{
   // A narrowing updraft draws dust from below, then spreads under the cap.
   for(let j=0;j<36;j++){
    const u=(j/36+t*.037)%1,a=2.39996*j,d=(.045+.035*Math.sin(3*a))*r
-   const i=1-u,pt=pointInView(p,e+wind*u+foot*i*i+2*bend*u*i+d*Math.cos(a),n+north*u+foots*i*i+2*bends*u*i+d*Math.sin(a),z+height*u)
+   const i=1-u,pt=place(wind*u+foot*i*i+2*bend*u*i+d*Math.cos(a),north*u+foots*i*i+2*bends*u*i+d*Math.sin(a),height*u)
    if(!pt)continue
    const [x,y,k]=pt,w=Math.min(.5*H,k*radius*(.27+.21*(2*u-1)**2+.055*Math.cos(a)))
    const alpha=fade*Math.min(1,t*.69)*Math.min(1,14*(1-u),.4+12*u)*(1-.97*torn[1]*4*u*i)**1.6
@@ -1209,28 +1215,28 @@ globalThis.worldEvents=(()=>{
    const a=j*2.39996,f=j*.75487766%1,phase=.24*t+j*3.73
    const roll=Math.cos(phase),lift=Math.sin(phase)
    const d=radius*(.16+(.65+rise*.28)*f+.15*roll),high=height+radius*(.25*lift+.27-.46*f)
-   const pt=pointInView(p,e+d*Math.cos(a)+wind,n+north+d*Math.sin(a),z+high)
+   const pt=place(d*Math.cos(a)+wind,north+d*Math.sin(a),high)
    if(!pt)continue
    const [x,y,k]=pt,w=Math.min(.85*H,k*radius*(.84-.27*f+.1*roll))
    const lit=.52-.21*Math.cos(a-angle)+.21*lift
    cloud(0,x,y,w,fade)
    cloud(wet?3:4,x-.04*w,y-.16*w,w*.97,fade*lit)
    cloud(1,x-.09*w,y-.31*w,w*.73,fade*lit*.86)
-   if(t<24){
+   if(light<24){
     cloud(2,x,y+.08*w,w*.99,heat*(1.8+.6*lift))
     cloud(1,x,y,w*.72,heat*heat*1.24)
    }
   }
   // The dome starts almost featureless. Its irregular bright patches
   // break into the cooler cloud as the underside becomes visible.
-  if(center&&t<24){
+  if(center&&light<24){
    const [x,y,k]=center,w=Math.min(H,k*radius)
    ctx.globalCompositeOperation='lighter'
-   if(t<8){
+   if(light<8){
     const core=ctx.createRadialGradient(x,y,0,x,y,w*1.17)
     core.addColorStop(0,'#fffddc');core.addColorStop(.69,'#ffde91')
     core.addColorStop(.93,'#ff6521aa');core.addColorStop(1,'#ff310000')
-    ctx.globalAlpha=Math.exp(-t*.44);ctx.fillStyle=core
+    ctx.globalAlpha=Math.exp(-light*.44);ctx.fillStyle=core
     ctx.fillRect(x-w*1.2,y-w*1.2,w*2.4,w*2.4)
    }
    bloom(w*2.35,'#ff7836',heat*.82,x,y)
@@ -1271,7 +1277,8 @@ globalThis.worldEvents=(()=>{
  function exposure(p){
   const main=event?.sites?[event,...event.sites].find(q=>luminous(q)&&!q.gone&&q.time>=0):event
   if(!main||!luminous(main)||main.time<0||!p.walk||p.mirror||!p.basis||globalThis.godMode?.active)return
-  const t=main.time/main.speed
+  // As much longer as the fireball itself (blast.js).
+  const t=main.time/main.speed/1.5
   if(t<1.6){
    if(!main.light){
     const [x,y]=alpine.local(p),z=alpine.height(p)+p.h
@@ -1400,7 +1407,7 @@ globalThis.worldEvents=(()=>{
    out.push(q)
   }
   // Fresh ones matter most when a salvo is larger than the pass allows.
-  out.sort((a,b)=>Math.abs(a.time)-Math.abs(b.time)||b.r-a.r);out.length=Math.min(out.length,5)
+  out.sort((a,b)=>Math.abs(a.time)-Math.abs(b.time)||b.r-a.r);out.length=Math.min(out.length,cloudLimit)
   for(const q of out){
    // An air burst meets the ground in a circle smaller than its front.
    const R=Math.sqrt(Math.max(0,(q.front||0)**2-(q.burst||0)**2))
@@ -1441,12 +1448,13 @@ globalThis.worldEvents=(()=>{
  }
  // How much of the sky over a place a blast volume still fills. The slow
  // smoke banks of the atmosphere wait behind it and take over as it fades.
- function shrouds(x,y){
-  let most=0
+ // `own` is smoke a blast left: once its cloud has thinned out that is only
+ // a haze, not a second cloud.
+ function shrouds(x,y,own=false){
+  let most=own&&solid()?.7:0
   if(event&&solid())for(const site of event.sites?[event,...event.sites]:[event])for(const q of [site,...site.children||[]]){
    if(q.kind!==1&&q.kind!==2||q.fragment||q.wild||q.gone||q.time<0||Math.hypot(x-q.x,y-q.y)>4*q.r)continue
-   const life=blastModel.life(q)
-   most=Math.max(most,1-blastModel.ramp(.6*life,.95*life,q.time))
+   most=Math.max(most,blastModel.shape(q).fade)
   }
   return most
  }
@@ -1512,7 +1520,7 @@ globalThis.worldEvents=(()=>{
  }
  function vapor(p,q,trail=false){
   const nuclear=q.kind===2
-  if(nuclear?q.time<0||q.time>=plumeLife:q.kind!==1||q.time>=(q.water>=.3?7:11))return
+  if(nuclear?q.time<0||q.time>=lasts(q):q.kind!==1||q.time>=(q.water>=.3?7:11))return
   const t=q.time
   const [x,y]=alpine.local(p),[a,b,c]=q.direction
   const e=q.x-x,n=q.y-y,z=q.z-alpine.height(p)-p.h
@@ -1604,9 +1612,9 @@ globalThis.worldEvents=(()=>{
   }
   // Fade the entire layer too. Overlapping puffs otherwise stay
   // opaque in the centre until the very last second.
-  if(nuclear&&t>plumeLife-17){
+  if(nuclear&&t>blastModel.thick){
    ctx.globalCompositeOperation='destination-in'
-   ctx.globalAlpha=Math.min(1,(plumeLife-t)/17)
+   ctx.globalAlpha=blastModel.shape(q).fade
    ctx.fillStyle='#fff'
    ctx.fillRect(0,0,W,H)
   }
