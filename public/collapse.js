@@ -41,20 +41,14 @@ globalThis.collapse=(()=>{
    if(Math.abs(t.cx-x)<r+t.hx&&Math.abs(t.cy-y)<r+t.hy)list.push(t)
   return list
  }
- // The first bench, lamp or car on a ray. Thin poles get a little margin.
+ // The bench, lamp, car or bush that is meant.
  function touch(from,dir,reach){
   const c=city()
   if(!c?.mesh?.metroThings||!allowed()||!c.inside(from[0],from[1],reach)||from[2]-c.grade>reach+7)return
-  let best
-  for(const t of nearby(from[0]+dir[0]*reach/2,from[1]+dir[1]*reach/2,reach/2+1)){
-   let a=0,b=reach
-   for(const [p,v,m,h] of [[from[0],dir[0],t.cx,t.hx+.07],[from[1],dir[1],t.cy,t.hy+.07],[from[2],dir[2],(t.low+t.high)/2,(t.high-t.low)/2+.05]]){
-    if(Math.abs(v)<1e-9){if(Math.abs(p-m)>h)b=-1;continue}
-    const k=(m-h-p)/v,l=(m+h-p)/v;a=Math.max(a,Math.min(k,l));b=Math.min(b,Math.max(k,l))
-   }
-   if(a<=b&&(!best||a<best.d))best={thing:t,d:a,point:from.map((p,i)=>p+dir[i]*a),dir}
-  }
-  return best
+  const list=nearby(from[0]+dir[0]*reach/2,from[1]+dir[1]*reach/2,reach/2+1).map(t=>({
+   thing:t,key:place(t),hull:aiming.box(t.cx,t.cy,t.hx,t.hy,t.low,t.high),foot:c.grade,limit:reach,open:true}))
+  const best=list.length?aiming.pick('street',aiming.sight(from,dir),list):null
+  return best?{thing:best.thing,d:best.aim.d,point:from.map((p,i)=>p+dir[i]*best.aim.d),dir}:undefined
  }
  const title=hit=>!hit.thing?'Building':hit.thing.state<0?wares[hit.thing.what][0]:'Broken '+wares[hit.thing.what][0].toLowerCase()
  // Follow a ray to the first wall, floor or roof of a standing building.

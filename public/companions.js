@@ -479,9 +479,13 @@ const companions=(()=>{
  function inspectAim(){
   if(!mesh?.animalAt||!s.walk||(s.body||0)!==(globalThis.groundId||0)||s.riding||s.trip||s.climb||s.exitHop)return
   // One depth-tested ray for the prompt, colour wash and mount button.
-  const tolerance=9/Math.max(1,innerHeight)
+  // Its outline is the one on the screen, so the room beside it is too: about
+  // a degree and a half, and more for the animal that was meant a moment ago.
+  const held=aiming.recall('animal')!==undefined
+  const tolerance=24*(held?aiming.grip:1)/900
   const i=mesh.rideAt?mesh.rideAt(tolerance):mesh.animalAt(.5,.5,tolerance)
   if(i===-1)return
+  aiming.remember('animal',i)
   const near=mesh.animalDepth()<12
   if(i<-1){
    const r=labels[-2-i]

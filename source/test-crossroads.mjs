@@ -64,7 +64,7 @@ const s={walk:true,time:0,yaw:0,tilt:0,x:0,y:0,body:0}
 let mesh=m
 Object.assign(globalThis,{s,alpine:{local:q=>[q.x,q.y],hydro:()=>mesh,blastVolumes:true,warmBlasts(){}},notify:t=>said.push(t),
  trailSound:(...a)=>sounds.push(a),trail:{eventHit:n=>{hurt.push(n);return false}}})
-Function(js('crossroads'))()
+Function(js('aiming')+js('crossroads'))()
 const {crossroads}=globalThis,place=crossroads.places[0]
 assert.equal(place.id,'bikini');assert(!wet(place.x,place.y))
 const run=t=>{for(let i=0;i<t*20;i++)crossroads.step(s,.05)}

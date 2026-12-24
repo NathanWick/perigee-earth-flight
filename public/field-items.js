@@ -21,7 +21,7 @@ globalThis.fieldItems=(()=>{
  // takes both arms. Its scale is relative to the small stone.
  const rock=o=>o.kind===2&&o.scale>1
  const {rockScale}=things
- let loaded=false,held,spot,focus,site,task,fallen,title='',label='',rows,looks,progress
+ let loaded=false,aim=null,held,spot,focus,site,task,fallen,title='',label='',rows,looks,progress
  // Stay in the live first-person view. This strip owns the primary action
  // while open, including the laser trigger and the controller's use button.
  const bar=globalThis.document?.getElementById?.('tableActions')
@@ -497,41 +497,33 @@ globalThis.fieldItems=(()=>{
  }
  function target(m,x,y,eye,dir){
   let best=Infinity,found
+  aim=null
   const board=items.length?fieldcraft.counterRay(x,y,eye,dir):null
   const top=board?Math.hypot(board.x-x,board.y-y,board.z-eye):Infinity
-  // Large animals on the ground are aimed at by their outline.
-  function outline(o){
-   const b=frameOf(o)
-   if(Math.max(b.w,b.h)<.6)return
-   const [u,v]=local(b,x,y),[p,q]=local({...b,x:0,y:0},dir[0],dir[1])
-   let near=0,far=3.65
-   for(const [at,d,lo,hi] of [[u,p,-b.w,b.w],[v,q,-b.h,b.h],[eye-o.z,dir[2],0,shape(o).tall*o.scale]]){
-    if(Math.abs(d)<1e-6){if(at<lo||at>hi)return;continue}
-    const s=(lo-at)/d,e=(hi-at)/d
-    near=Math.max(near,Math.min(s,e));far=Math.min(far,Math.max(s,e))
-   }
-   return near<=far?near:undefined
-  }
-  function test(o,body){
+  const list=[]
+  function add(o,body){
    if(o.cargo)return
    if(body&&((o.kind||o.ref&&!o.ref.visitor)&&!o.patient||o.age<.25||o.patient&&Math.hypot(o.vx,o.vy,o.vz)>2))return
-   const hit=!o.anchor&&animal(o)?outline(o):undefined
-   if(hit!==undefined){
-    if(hit>top||hit*.047>=best)return
-    for(let r=.18;r<hit-.3;r+=.16)if(m.torchSolid(x+r*dir[0],y+r*dir[1],eye+r*dir[2]))return
-    best=hit*.047;found=o;return
+   const d=Math.hypot(o.x-x,o.y-y,o.z-eye),row={o,key:o,limit:3.65}
+   if(!o.anchor&&animal(o)){
+    // Large animals on the ground are aimed at by their outline.
+    const b=frameOf(o)
+    if(Math.max(b.w,b.h)>=.6){
+     if(d>4+Math.max(b.w,b.h))return
+     const sin=Math.cos(b.a),cos=Math.sin(b.a),high=o.z+shape(o).tall*o.scale
+     list.push({...row,limit:Math.min(3.65,top),foot:o.z,hull:{x:b.x,y:b.y,sin,cos,length:b.w,width:b.h,reach:Math.hypot(b.w,b.h),
+      local:(u,v)=>[(u-b.x)*sin+(v-b.y)*cos,(u-b.x)*cos-(v-b.y)*sin],bottom:()=>o.z,top:()=>high}})
+     return
+    }
    }
-   const a=o.x-x,b=o.y-y,h=o.z-eye+(body ? .34*o.scale : height(o))
-   const d=a*dir[0]+b*dir[1]+h*dir[2]
-   if(d<.08||d>3.65)return
-   const error=Math.hypot(a-dir[0]*d,b-dir[1]*d,h-dir[2]*d)
-   const radius=!o.kind?Math.max(.36,Math.min(1.15,.56*o.scale)):o.kind===8?.54:rock(o)?.15*o.scale:.24
-   if(error>radius+.05*d||error+d*.047>=best)return
-   for(let r=.18;r<d-radius;r+=.16)if(m.torchSolid(x+r*dir[0],y+r*dir[1],eye+r*dir[2]))return
-   best=error+d*.047;found=o
+   if(d>5)return
+   const r=!o.kind?Math.max(.36,Math.min(1.15,.56*o.scale)):o.kind===8?.54:rock(o)?.15*o.scale:.18
+   list.push({...row,ball:[o.x,o.y,o.z+(body?.34*o.scale:height(o)),r],foot:o.anchor?null:o.z})
   }
-  for(const o of items)test(o,false)
-  for(const o of fallen)test(o,true)
+  for(const o of items)add(o,false)
+  for(const o of fallen)add(o,true)
+  const hit=list.length?aiming.pick('item',aiming.line(s.feet??m.elevation(x,y),m),list):null
+  if(hit){found=hit.o;aim=hit.aim}
   // The board under the cursor is a useful target too. Prefer an exact
   // item hit, otherwise take the nearest item on this same assembly.
   if(!found&&items.some(o=>o.anchor)){
@@ -598,11 +590,14 @@ globalThis.fieldItems=(()=>{
     label=spot?.floor?'Set beside table':spot?.anchor&&!spot.fit?crowded({...held,anchor:spot.anchor}):spot?.anchor?held.patient?'Set on table · Treat':'Set on table':spot?'Set down':'Aim at a clear spot'
    }else{
     focus=target(m,x,y,eye,dir)
+    // A stone or bush still in the ground may be meant more than a loose thing.
+    const near=fieldcraft.siteHint,planted=near&&!near.ore&&(near.rock||near.size<.74)&&!fieldcraft.canMove
+    if(focus&&planted&&near.aim?.cost<aim?.cost)focus=null
     if(focus){
      title=name(focus)
      label=focus.patient?bench(focus)?'Treat · Apply wrap':'Rescue · Pick up':bench(focus)?'Table actions':[3,9].includes(focus.kind)?'Use meal':'Pick up'
-    }else if(fieldcraft.siteHint&&!fieldcraft.siteHint.ore&&(fieldcraft.siteHint.rock||fieldcraft.siteHint.size<.74)&&!fieldcraft.canMove){
-     site=fieldcraft.siteHint
+    }else if(planted){
+     site=near
      const large=site.rock&&rockScale(site.size)>1
      title=large?'Rock':site.rock?'Stone':'Bush';label=large?'Lift rock':site.rock?'Lift stone':'Gather stick'
     }
@@ -927,7 +922,7 @@ globalThis.fieldItems=(()=>{
   if(items.length<before)save()
  }
  const groundBodies=()=>room?[]:items.filter(o=>!o.kind&&o.id&&!o.patient&&!o.anchor&&!o.cargo&&o!==held)
- return {solids,split,get rockAimed(){return rockAimed()},dimensions,wither,facts,get aimed(){return held?null:focus},releaseCargo,liftCargo,letGo,groundBodies,holds:id=>items.some(o=>!o.kind&&o.id===id&&!o.patient?.kind),
+ return {solids,split,get rockAimed(){return rockAimed()},get aimCost(){return aim?.cost??Infinity},dimensions,wither,facts,get aimed(){return held?null:focus},releaseCargo,liftCargo,letGo,groundBodies,holds:id=>items.some(o=>!o.kind&&o.id===id&&!o.patient?.kind),
   nudgeBody:o=>nudges.set(o,s.time),patients:()=>items.filter(o=>o.patient),save,populate,camera,use,grab,take,get canTake(){return !!bench(focus)},primary,controls,people,choose,get options(){return picker?.options},get busy(){return !!(picker||task)},
   lean(delta){
    if(!(progress?.[0]>0))return

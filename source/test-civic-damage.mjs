@@ -1,5 +1,6 @@
 // Isolated generated sites, including the same resident and elevator
 // callbacks and native WebGL batches as a player in a loaded world.
+import {aimingCode} from './aiming-fixture.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
 import {m,cityFixture} from './city-fixture.mjs'
@@ -27,7 +28,7 @@ function strike(x,y,r=5){
 }
 const source=name=>read('public/'+name+'.js','utf8')
 const alpine={local:q=>[q.x,q.y],hydro:()=>m}
-Function('alpine','s',source('market')+'\n'+source('cargo'))(alpine,s)
+Function('alpine','s',aimingCode+source('market')+'\n'+source('cargo'))(alpine,s)
 const shoppingTrip=Function(source('trip').split('globalThis.marketTrip=')[0]+'\nreturn shoppingTrip')()
 const {home,shop,shelves}=marketPlace
 const run=shoppingTrip(marketPlace,marketGoods.items,cargo,null,()=>{})
