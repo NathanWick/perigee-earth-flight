@@ -204,8 +204,8 @@ void limbSkin(int id,V a,V b,V c,Girth g,V side,Bone first,const Coat &coat){
  skin(up,7,side,24,20,coat);bind(id,from,first,a,pitchOf(a,b));
  from=count;
  Coat low=coat;low.salt+=5;
- Ring down[]={{mix(b,c,-.30f),0,0},{mix(b,c,-.18f),g.joint*.7f,g.joint*.7f},{mix(b,c,-.02f),g.joint*1.02f,g.joint*1.08f},{mix(b,c,.33f),g.lower,g.lower*1.13f},{mix(b,c,.8f),g.end,g.end*1.05f},{mix(b,c,1.1f),g.end*.9f,g.end*.9f}};
- skin(down,6,side,24,20,low);bind(id,from,Bone(first+1),b,pitchOf(b,c));
+ Ring down[]={{mix(b,c,-.30f),0,0},{mix(b,c,-.18f),g.joint*.7f,g.joint*.7f},{mix(b,c,-.02f),g.joint*1.02f,g.joint*1.08f},{mix(b,c,.33f),g.lower,g.lower*1.13f},{mix(b,c,.8f),g.end,g.end*1.05f},{mix(b,c,1.09f),g.end*.92f,g.end*.92f},{mix(b,c,1.17f),g.end*.5f,g.end*.5f},{mix(b,c,1.19f),0,0}};
+ skin(down,8,side,24,20,low);bind(id,from,Bone(first+1),b,pitchOf(b,c));
 }
 void footSkin(int id,const Sole &s,V ankle,Bone bone,const Coat &c,bool clawed,V nail){
  int from=count;
@@ -222,27 +222,6 @@ void footSkin(int id,const Sole &s,V ankle,Bone bone,const Coat &c,bool clawed,V
   if(clawed){Coat n=t;n.kind=PLATE;n.main=nail;n.dark=nail*.55f;n.snow=0;horn(b+axisZ*5,b+axisX*54-axisZ*17,axisZ*11,17,.9f,8,n);}
  }
  bind(id,from,bone,ankle);
-}
-// Coarse stone fingers curled toward the palm. Closes as the arm lifts.
-void fist(V c,V reach,V in,float s,const Coat &coat,bool clawed,V nail){
- // Stone hands are blunt.
- const float fat=coat.kind==STONE?1.34f:1,bite=coat.kind==STONE?.75f:.36f;
- V x=norm(reach)*k,z=norm(in-x*(dot(in,x)/(k*k)))*k,y=cross(x,z)*(1/k);
- Ring back[]={{c-x*(46*s),42*s,34*s},{c-x*(8*s),66*s,46*s},{c+x*(40*s),71*s,42*s},{c+x*(66*s),50*s,26*s}};
- skin(back,4,y,16,9,coat);
- for(int j=0;j<4;j++){
-  float w=(j-1.5f)*34*s,len=(j==0||j==3?.84f:1)*s;
-  V a=c+x*(54*s)+y*w,b=a+x*(58*len)+z*(17*s),e=b+x*(20*len)+z*(56*len);
-  Coat f=coat;f.salt+=j;f.rough*=bite;
-  const float r=s*fat;
-  Ring q[]={{a-x*(20*s),16*r,17*r},{a,20*r,21*r},{b,18*r,19*r},{mix(b,e,.6f)+x*(5*s),16*r,17*r},{e,10*r,10*r}};
-  skin(q,5,y,10,8,f);
-  if(clawed){f.kind=PLATE;f.main=nail;f.dark=nail*.5f;f.snow=0;horn(mix(b,e,.85f),e+z*(40*s)-x*(9*s),x*(8*s),12*s,.8f,7,f);}
- }
- V a=c+y*(56*s)+z*(14*s),b=a+x*(39*s)+y*(26*s)+z*(26*s),e=b+x*(38*s)-y*(12*s)+z*(28*s);
- Coat f=coat;f.rough*=bite;const float r=s*fat;
- Ring q[]={{a-x*(22*s),16*r,18*r},{a,24*r,25*r},{b,20*r,21*r},{e,10*r,10*r}};
- skin(q,4,z,10,7,f);
 }
 void drawPuffs(){
  int order[260];

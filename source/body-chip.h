@@ -4,7 +4,7 @@
 // on, so a herd costs its thinking and not its corners. public/body-chip.js
 // repeats corner() and Skin::wear() below: change both together.
 namespace bodyChip {
-constexpr int most=16384,skinsMost=512,sizes=20,kinds=6*sizes,ringsMost=16384;
+constexpr int most=16384,skinsMost=512,sizes=27,kinds=6*sizes,ringsMost=16384,bandsMost=32768;
 enum Kind {Oval,Tube,Cone,Ball,Rings,Flame};
 // Places are metres from the eye along the chart. Its colour is base+k*lit,
 // where k is the light that falls on the corner.
@@ -36,9 +36,23 @@ struct Ring {
  V light;float drifts;  // The colour turns into this one twice around.
  float fade;V axis;     // Along the bone. Not always square to the ring.
 };
+// Clothes, faces and hair are grids of points. The points are kept in the
+// frame of the body or head that wears them, so they are worked out once for
+// each look, and a person costs one of these a frame.
+struct Sheet {
+ V at;float first;      // its first spot
+ V x;float sway;        // how far it swings now, and along which axis
+ V y;float axis;
+ V z;float sides;
+ V inside;float wrap;   // The first and last columns are the same.
+ float fade,rows,reach,spare;
+};
+// Rings and sheets share a list. In a band, ring also says which row of a
+// sheet it is, from 1, above the lowest 16 bits.
+union Row {Ring ring;Sheet sheet;};
 struct Band {int ring,sides;};
 Part parts[most],sorted[most];Skin skins[skinsMost];
-Ring rings[ringsMost];Band bands[ringsMost],sortedBands[ringsMost];
+Row joints[ringsMost];Band bands[bandsMost],sortedBands[bandsMost];
 int used,skinsUsed,ringsUsed,bandsUsed,corners;
 bool on;              // The card is there and the player wants it.
 int firstPart,firstBand; // Of whoever is being drawn.
@@ -53,17 +67,51 @@ int cornersOf(int kind,int n){
 API(bodyChip) void bodyChipOn(int yes){on=yes;}
 API(bodyChipParts) Part* bodyPartList(){return sorted;}
 API(bodyChipBands) Band* bodyBands(){return sortedBands;}
-API(bodyChipRings) Ring* bodyRings(){return rings;}
+API(bodyChipRings) Row* bodyRings(){return joints;}
 API(bodyChipRingCount) int bodyRingCount(){return ringsUsed;}
 API(bodyChipSkins) Skin* bodySkinList(){return skins;}
 API(bodyChipSkinCount) int bodySkinCount(){return skinsUsed;}
 API(bodyChipCorners) int bodyCornerCount(){return corners;}
-void begin(){used=skinsUsed=ringsUsed=bandsUsed=corners=0;wearing=-2;}
+// A point of a sheet. It moves by slide for every unit the sheet swings, and
+// by lift whichever way that is.
+struct Spot {V at;float slide;V col;float lift;};
+constexpr int wide=512,keptMost=160*wide,spotsMost=192*wide,shapesMost=2048;
+Spot spots[spotsMost];
+int kept,sent,fresh=keptMost;     // Spots that stay, those the card has, and those of this frame.
+struct Shape {unsigned long long key;int first;float reach,wrap;};
+Shape shapes[shapesMost];int shapesUsed;
+void forget(){kept=sent=shapesUsed=0;for(auto &q:shapes)q.key=0;}
+API(bodyChipSpots) Spot* bodySpots(){return spots;}
+// Rows of spots the card still needs: first and number, kept and then fresh.
+int due[4];
+API(bodyChipDue) int* bodySpotsDue(){
+ due[0]=sent/wide;due[1]=sent<kept?(kept-1)/wide-due[0]+1:0;due[2]=keptMost/wide;due[3]=(fresh-keptMost+wide-1)/wide;
+ sent=kept;return due;
+}
+// The card starts empty.
+API(bodyChipForget) void bodySpotsForget(){sent=0;}
+void begin(){
+ used=skinsUsed=ringsUsed=bandsUsed=corners=0;wearing=-2;fresh=keptMost;
+ if(kept>keptMost*7/8||shapesUsed>shapesMost*3/4)forget();
+}
+// Everything a sheet's points depend on, besides its frame and its swing.
+struct Key {
+ unsigned long long v=0x9e3779b97f4a7c15ull;
+ template<class T> Key with(const T &t)const{
+  static_assert(sizeof(T)%4==0);
+  Key k=*this;U w[sizeof(T)/4];__builtin_memcpy(w,&t,sizeof t);
+  for(U q:w){k.v=(k.v^q)*0xff51afd7ed558ccdull;k.v^=k.v>>32;}
+  return k;
+ }
+};
+// The points change too often to be worth keeping.
+constexpr Key passing={0};
+struct Swing {float far=0;int axis=0;};
 // Parts drawn while this is open go to the card.
 struct Open {
  int first=used,old=wearing;
  Open(bool wanted,bool coated){
-  if(!wanted||!on||!gpu||shadowPass||used>most-900||ringsUsed>ringsMost-900||coated&&skinsUsed>=skinsMost){wearing=-2;return;}
+  if(!wanted||!on||!gpu||shadowPass||used>most-900||ringsUsed>ringsMost-900||bandsUsed>bandsMost-1800||coated&&skinsUsed>=skinsMost){wearing=-2;return;}
   firstPart=used;firstBand=bandsUsed;
   if(!coated){wearing=-1;return;}
   skins[wearing=skinsUsed++]={};
@@ -74,7 +122,7 @@ bool open(){
  return wearing>-2&&used<most&&!shadowPass&&!grove::bend&&!completeRig&&!cachedGrove&&!riderBounds&&guard<=0;
 }
 // Swelling limbs only come from people, and people wear no coat.
-bool openRings(int sides,int n){return wearing==-1&&sides<sizes&&ringsUsed+n<=ringsMost&&open();}
+bool openRings(int sides,int n){return wearing==-1&&sides<sizes&&ringsUsed+n<=ringsMost&&bandsUsed+n<=bandsMost&&open();}
 V fromEye(V v){return geographic((v-(eye-modelTile))+(modelTail-cameraTail));}
 void colours(Part &p,V col){
  const V dark=::light(col,0),full=::light(col,1);
@@ -106,7 +154,41 @@ void flame(V at,V lean,float reach,float len,float w,float turn,float sway,float
 // says otherwise.
 void ring(V at,V axis,V side,V depth,float w,float d,float widens,float deepens,float drifts,V col,V light,int sides,bool joined){
  if(joined){bands[bandsUsed++]={ringsUsed-1,sides};corners+=6*sides;}
- rings[ringsUsed++]={fromEye(at),w,side,d,depth,widens,col,deepens,light,drifts,fade,axis};
+ joints[ringsUsed++].ring={fromEye(at),w,side,d,depth,widens,col,deepens,light,drifts,fade,axis};
+}
+float along(V v,int axis){return axis>1?v.z:axis?v.y:v.x;}
+// Hand over a sheet that people::sheet() was asked for, or say no.
+template<class F> bool sheet(Key key,V p,V x,V y,V z,int nu,int nv,V inside,F point,Swing swing){
+ if(!openRings(nu,nv))return false;
+ const int many=(nu+1)*(nv+1);
+ Shape made={},*shape=&made;
+ if(key.v){
+  int i=int(key.v%shapesMost);while(shapes[i].key&&shapes[i].key!=key.v)i=(i+1)%shapesMost;
+  shape=shapes+i;
+ }
+ if(!shape->key){
+  int &next=key.v?kept:fresh;
+  if(next+many>(key.v?keptMost:spotsMost)||shapesUsed>shapesMost-2)return false;
+  *shape={key.v,next,0,0};shapesUsed+=key.v>0;next+=many;
+  Spot *q=spots+shape->first;
+  for(int j=0;j<=nv;j++)for(int i=0;i<=nu;i++,q++){
+   V col,other;q->at=point(i,j,col,0.f);q->col=col;q->slide=q->lift=0;
+   if(swing.axis>=0&&key.v){
+    const float a=along(point(i,j,other,1.f)-q->at,swing.axis),b=along(point(i,j,other,-1.f)-q->at,swing.axis);
+    q->slide=.5f*(a-b);q->lift=.5f*(a+b);
+   }
+   const V d=q->at-inside;shape->reach=mx(shape->reach,root(dot(d,d))+ab(q->slide)+ab(q->lift));
+  }
+  q=spots+shape->first;const V d=q[nu].at-q[0].at,e=q[nv/2*(nu+1)+nu].at-q[nv/2*(nu+1)].at;
+  shape->wrap=dot(d,d)+dot(e,e)<1e-8f;
+ }
+ const V at=fromEye(p);
+ const float reach=1.1f*shape->reach*root(mx(dot(x,x),mx(dot(y,y),dot(z,z))));
+ if(!seen(at+geographic(x*inside.x+y*inside.y+z*inside.z),reach))return true;
+ for(int j=1;j<=nv;j++)bands[bandsUsed++]={ringsUsed|j<<16,nu};
+ corners+=6*nu*nv;
+ joints[ringsUsed++].sheet={at,float(shape->first),x,swing.far,y,float(swing.axis),z,float(nu),inside,shape->wrap,fade,float(nv),reach,0};
+ return true;
 }
 U inked(const Part &p,V n){
  return pack(p.base+p.lit*sat(dot(n,sun)*.78f+.2f+n.z*.18f));
@@ -140,6 +222,28 @@ Vert corner(const Ring &q,int i,int sides){
  const V col=mix(q.col,q.light,.5f+.5f*cos1(2*TAU*i/sides)),dark=light(col,0),full=light(col,1);
  Part p={};p.base=mix(dark,haze,q.fade);p.lit=(full-dark)*(1-q.fade);
  return {projectRay(q.at+geographic(q.side*(q.w*c)+q.depth*(q.d*s))),inked(p,n)};
+}
+// Column i and row j of a sheet, lit from its neighbours like people::sheet().
+Vert corner(const Sheet &q,int i,int j){
+ const int nu=int(q.sides),nv=int(q.rows);
+ auto rest=[&](V v){return q.x*v.x+q.y*v.y+q.z*v.z;};
+ auto spot=[&](int i,int j)->const Spot&{return spots[int(q.first)+j*(nu+1)+i];};
+ auto place=[&](int i,int j){
+  const Spot &s=spot(i,j);const float far=s.slide*q.sway+s.lift*ab(q.sway);
+  return rest(s.at)+(q.axis>1?q.z:q.axis>0?q.y:q.x)*far;
+ };
+ const V p=place(i,j),x=place(i<nu?i+1:q.wrap?1:nu,j)-place(i?i-1:q.wrap?nu-1:0,j),y=place(i,j<nv?j+1:j)-place(i,j?j-1:j);
+ V n=cross(x,y),out=p-rest(q.inside);
+ if(dot(n,n)<1e-14f)n=out;
+ if(dot(n,out)<0)n=n*-1;
+ const V col=spot(i,j).col,dark=light(col,0),full=light(col,1);
+ Part k={};k.base=mix(dark,haze,q.fade);k.lit=(full-dark)*(1-q.fade);
+ return {projectRay(q.at+geographic(p)),inked(k,norm(n))};
+}
+// One end of a band, whatever it belongs to.
+Vert corner(const Band &b,int i,int end){
+ const Row &q=joints[(b.ring&65535)+(b.ring>>16?0:end)];
+ return b.ring>>16?corner(q.sheet,i,(b.ring>>16)-1+end):corner(q.ring,i,b.sides);
 }
 // The coat of coat(), for one corner.
 Vert wear(const Skin &q,Vert p){
@@ -184,8 +288,7 @@ void expand(const Part &p){
 }
 void expand(const Band &b){
  for(int i=1;i<=b.sides;i++){
-  const Vert p=corner(rings[b.ring],i-1,b.sides),q=corner(rings[b.ring],i,b.sides),
-             r=corner(rings[b.ring+1],i-1,b.sides),s=corner(rings[b.ring+1],i,b.sides);
+  const Vert p=corner(b,i-1,0),q=corner(b,i,0),r=corner(b,i-1,1),s=corner(b,i,1);
   emit(p.p,q.p,s.p,p.c,q.c,s.c);emit(p.p,s.p,r.p,p.c,s.c,r.c);
  }
 }
@@ -199,9 +302,15 @@ bool nearRay(const Part &p,float u,float v,float r){
  return c.z>-reach&&ab(c.x-u*c.z)<reach*(1+ab(u))&&ab(c.y-v*c.z)<reach*(1+ab(v));
 }
 bool nearRay(const Band &b,float u,float v,float r){
- const Ring &p=rings[b.ring],&q=rings[b.ring+1];
- const V c=projectRay(mix(p.at,q.at,.5f)),d=q.at-p.at;
- const float reach=.6f*root(dot(d,d))+mx(mx(p.w,p.d),mx(q.w,q.d))+r*mx(0,c.z);
+ V c;float reach;
+ if(b.ring>>16){
+  const Sheet &p=joints[b.ring&65535].sheet;
+  c=projectRay(p.at+geographic(p.x*p.inside.x+p.y*p.inside.y+p.z*p.inside.z));reach=p.reach;
+ }else{
+  const Ring &p=joints[b.ring].ring,&q=joints[b.ring+1].ring;const V d=q.at-p.at;
+  c=projectRay(mix(p.at,q.at,.5f));reach=.6f*root(dot(d,d))+mx(mx(p.w,p.d),mx(q.w,q.d));
+ }
+ reach+=r*mx(0,c.z);
  return c.z>-reach&&ab(c.x-u*c.z)<reach*(1+ab(u))&&ab(c.y-v*c.z)<reach*(1+ab(v));
 }
 // Borrow the triangles near a ray. Forget them by putting count back.

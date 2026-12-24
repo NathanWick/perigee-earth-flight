@@ -1,15 +1,16 @@
 // Limbs and torsos drawn as parts. The engine still decides where every joint
 // is; it hands over a short list of tubes, ovals and swelling limbs, and the
 // graphics card builds their triangles, lights them and lays the coat on. The
-// tongues of a fire go the same way. The sums repeat
+// tongues of a fire go the same way. Clothes, faces and hair are grids of
+// points that stay on the card, so only the frame that wears them is sent. The sums repeat
 // corner and wear in source/body-chip.h: change both together.
 globalThis.bodyChip=(()=>{
- const SKIN=20,RING=21,SKINS=512,WIDE=64,TALL=256
+ const SKIN=20,RING=21,SPOT=22,SKINS=512,WIDE=64,TALL=256,SPOTS=512,SPOTROWS=192
  const work=chipWork.choice({key:'perigee.bodyChip',name:'Bodies',button:'bodyMode',note:'Who builds the bodies of herds and crowds'})
  // Goes into the vertex shader of the surface, so bodies keep the same light,
  // fur, fog, shadows and lamps in both versions.
  const shader=`
-  layout(location=8) in vec4 partAt;         // or the number of a ring
+  layout(location=8) in vec4 partAt;         // or which ring, or sheet and row
   layout(location=9) in vec4 partX;
   layout(location=10) in vec4 partY;
   layout(location=11) in vec4 partZ;
@@ -18,27 +19,48 @@ globalThis.bodyChip=(()=>{
   uniform ivec2 partShape;                   // 1 oval, 2 tube, 3 cone, 4 ball, 5 rings, 6 flame, and its sides
   uniform vec4 partSun;                      // where the sun stands, east ratio
   uniform vec3 partShade[4];                 // what a colour keeps, gains and has at least, and the haze
-  uniform highp sampler2D partSkins,partRings;
+  uniform highp sampler2D partSkins,partRings,partSpots;
   float bodyRamp(float a,float b,float x){float t=clamp((x-a)/(b-a),0.,1.);return t*t*(3.-2.*t);}
   vec3 bodyInk(vec3 c){return floor(clamp(c,0.,255.));}
+  // A sheet: its frame in q[1] to q[3], and how far it swings along one axis.
+  vec4 sheetSpot(int first,int i,int j,int sides,int part){int k=first+j*(sides+1)+i;return texelFetch(partSpots,ivec2(2*(k%512)+part,k/512),0);}
+  vec3 sheetPlace(vec4 q[6],int i,int j){
+   int first=int(q[0].w+.5),sides=int(q[3].w+.5);
+   vec4 p=sheetSpot(first,i,j,sides,0);float lift=sheetSpot(first,i,j,sides,1).w;
+   int axis=int(q[2].w+.5);p[axis]+=p.w*q[1].w+lift*abs(q[1].w);
+   return q[1].xyz*p.x+q[2].xyz*p.y+q[3].xyz*p.z;
+  }
   // One corner of a part: where it is in front of the eye and its colour, as
   // the engine packs it.
   void bodyCorner(out vec3 at,out vec4 ink){
    int n=partShape.y,id=gl_VertexID,round_,along;
    vec3 n_,from,c;
    if(partShape.x==5){
-    int k=id%6,row=int(partAt.x+.5)+(k==2||k==4||k==5?1:0);
+    int k=id%6,far=k==2||k==4||k==5?1:0,code=int(partAt.x+.5),line=code>>16,row=(code&65535)+(line>0?0:far);
     round_=id/6+(k==1||k==2||k==4?1:0);
     ivec2 cell=ivec2(6*(row%64),row/64);
     vec4 q[6];for(int i=0;i<6;i++)q[i]=texelFetch(partRings,cell+ivec2(i,0),0);
+    vec3 col;
+    if(line>0){
+     int i=round_,j=line-1+far,rows=int(q[5].y+.5);bool wrap=q[4].w>.5;
+     vec3 p=sheetPlace(q,i,j);
+     vec3 x=sheetPlace(q,i<n?i+1:wrap?1:n,j)-sheetPlace(q,i>0?i-1:wrap?n-1:0,j),y=sheetPlace(q,i,min(j+1,rows))-sheetPlace(q,i,max(j-1,0));
+     vec3 outward=p-(q[1].xyz*q[4].x+q[2].xyz*q[4].y+q[3].xyz*q[4].z);
+     n_=cross(x,y);
+     if(dot(n_,n_)<1e-14)n_=outward;
+     n_=normalize(dot(n_,outward)<0.?-n_:n_);
+     at=q[0].xyz+vec3(p.x*partSun.w,p.yz);
+     col=sheetSpot(int(q[0].w+.5),i,j,n,1).xyz;
+    }else{
     float turn=6.283185307*float(round_%n)/float(n),x=cos(turn),y=sin(turn);
     float w=q[0].w,d=q[1].w;
     at=q[0].xyz+q[1].xyz*(w*x)+q[2].xyz*(d*y);
     n_=normalize(q[1].xyz*(x*d)+q[2].xyz*(y*w)-q[5].yzw*(q[2].w*x*x*d+(q[3].w*y+q[4].w)*y*w));
     // The offset from the eye is stretched already, what is added is not.
     at.x+=(partSun.w-1.)*(at.x-q[0].x);
+    col=mix(q[3].xyz,q[4].xyz,.5+.5*cos(2.*turn));
+    }
     at=at*axes;
-    vec3 col=mix(q[3].xyz,q[4].xyz,.5+.5*cos(2.*turn));
     col=col*(partShade[0]+partShade[1]*clamp(dot(n_,partSun.xyz)*.78+.2+n_.z*.18,0.,1.))+partShade[2];
     ink=vec4(bodyInk(mix(col,partShade[3],q[5].x)),255.)/255.;
     return;
@@ -116,7 +138,7 @@ globalThis.bodyChip=(()=>{
      return;
     }`
  function attach(gl,m,loc){
-  const at=Object.fromEntries(['partShape','partSun','partSkins','partRings'].map(k=>[k,loc(k)]))
+  const at=Object.fromEntries(['partShape','partSun','partSkins','partRings','partSpots'].map(k=>[k,loc(k)]))
   const shade=loc('partShade[0]')
   const table=(name,unit,width,height)=>{
    const image=gl.createTexture()
@@ -125,8 +147,9 @@ globalThis.bodyChip=(()=>{
    for(const k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.NEAREST)
    return image
   }
-  let skins,rings
-  work.can(chipWork.proven(gl,()=>{skins=table(at.partSkins,SKIN,7,SKINS);rings=table(at.partRings,RING,6*WIDE,TALL)}))
+  let skins,rings,spots
+  work.can(chipWork.proven(gl,()=>{skins=table(at.partSkins,SKIN,7,SKINS);rings=table(at.partRings,RING,6*WIDE,TALL)
+   spots=table(at.partSpots,SPOT,2*SPOTS,SPOTROWS);m.bodyChipForget()}))
   const array=gl.createVertexArray(),parts=gl.createBuffer(),bandArray=gl.createVertexArray(),bands=gl.createBuffer()
   const numbers=(from,n)=>new Float32Array(m.memory.buffer,from,n)
   // With the program of the surface in use and its uniforms set. Goes before
@@ -142,6 +165,10 @@ globalThis.bodyChip=(()=>{
    if(coats)gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,7,coats,gl.RGBA,gl.FLOAT,numbers(m.bodyChipSkins(),28*coats))
    gl.activeTexture(gl.TEXTURE0+RING);gl.bindTexture(gl.TEXTURE_2D,rings)
    if(lines)gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,6*WIDE,lines,gl.RGBA,gl.FLOAT,numbers(m.bodyChipRings(),24*WIDE*lines))
+   // Points of clothes and heads the card has not seen yet.
+   gl.activeTexture(gl.TEXTURE0+SPOT);gl.bindTexture(gl.TEXTURE_2D,spots)
+   const due=[...new Int32Array(m.memory.buffer,m.bodyChipDue(),4)]
+   for(let i=0;i<4;i+=2)if(due[i+1])gl.texSubImage2D(gl.TEXTURE_2D,0,0,due[i],2*SPOTS,due[i+1],gl.RGBA,gl.FLOAT,numbers(m.bodyChipSpots()+32*SPOTS*due[i],8*SPOTS*due[i+1]))
    if(joints){
     gl.bindBuffer(gl.ARRAY_BUFFER,bands)
     gl.bufferData(gl.ARRAY_BUFFER,new Int32Array(m.memory.buffer,m.bodyChipBands(),2*joints),gl.STREAM_DRAW)

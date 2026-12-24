@@ -73,7 +73,7 @@ const kept={
  beamFlux:'settings perigee.shipLights',beamAngle:'settings perigee.shipLights',beamTilt:'settings perigee.shipLights',sprintSpeed:'controller perigee.superSprint',
  airSprint:'controller perigee.flySprint',rifleAim:'marksman nmc.rifleAim',musicVolume:'music nmc.music',steady:'settings perigee.steady',
  christmas:'settings perigee.winter',alwaysDay:'settings perigee.sky.v1',noWeather:'settings perigee.sky.v1',weatherSwitch:'settings perigee.sky.v1',naturalMeteors:'world-events perigee.meteors',
- eventPin:'event-watch perigee.eventWatch',fairClouds:'settings perigee.fairClouds'
+ cragLines:'play cragLines',eventPin:'event-watch perigee.eventWatch',fairClouds:'settings perigee.fairClouds'
 }
 const html=read('source/shell.html'),page=id=>{const a=html.indexOf('id="'+id+'"');assert(a>0,id);const b=html.indexOf('class="menuPage"',a+80);return html.slice(a,b)}
 let seen=0

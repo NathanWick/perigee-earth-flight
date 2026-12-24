@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
 import {game,frame,wasm,data,restore,draw,c} from './timber-fixture.mjs'
-const {geo,fit}=Function(['joinery','builder'].map(f=>read('public/'+f+'.js','utf8')).join('\n')+
+const {geo,fit}=Function(['makings','joinery','builder'].map(f=>read('public/'+f+'.js','utf8')).join('\n')+
  ';return {geo:createJoinery(),fit:timberCutFit}')()
 const tool={axe:true,saw:true,select(i){this.saw=i===15}}
 function aim(x=0,z=.065,y=-34){

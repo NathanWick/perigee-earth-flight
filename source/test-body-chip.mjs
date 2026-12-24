@@ -76,6 +76,25 @@ for(const troll of [0,1]){
  const [a,b]=[hit(false),hit(true)]
  assert(a&&b&&Math.abs(a[7]-b[7])<.002,'the blade meets another body '+[a?.[7],b?.[7]])
 }
+// Every haircut, hat and beard, in coats long and short, all in mid-stride.
+// Their grids stay on the card, so a second look at them must not send them again.
+stand(-3.6,1.5);m.villageTrolls(0);c[247]=36
+const looks=view(m.castLooks(),36*32),wears=new Int32Array(m.memory.buffer,m.castWears(),64),phases=view(m.trailPhases(),64)
+for(let i=0;i<36;i++){
+ const x=(i%9-4)*.9,y=-3.6+2.6+1.6*Math.floor(i/9)
+ looks.set([0xb98263,0x2a1c1a+i*0x30201,0x4b2f26,0x8a5a2c,0xb32f35+i*0x211,0x2c3248,0x3a4260,0x2c3350,0x2e2230,0xffb937,
+  i%12,i<12?0:i%8,i%4,i%3/2,.8+i%5*.1,1+i%4*.2,1+i%2*.15,1-i%3*.1,1+i%3*.3,.8+i%4*.2,.8+i%3*.1,i%3/2,.08+i%5*.14,i%4*.14,1+i%4,.4,0],32*i)
+ scene.set([3+i%4,x,y,m.elevation(x,y),-Math.PI/2+(i%5-2)*.4,i%4/3,0,0],8*i);wears[i]=i+1;phases[i]=i*.7
+}
+usual(2,'wardrobe',60000)
+const due=()=>[...new Int32Array(m.memory.buffer,m.bodyChipDue(),4)]
+assert(due()[1]>0,'the card gets the points of clothes and heads')
+stand(-3.6,1.7);drawn(2,true);assert.equal(due()[1],0,'points are sent twice')
+m.bodyChipForget();assert(due()[1]>0,'a new card starts without points')
+// So many new looks that the room for their points runs out and is used again.
+for(let k=0;k<14;k++){for(let i=0;i<36;i++)looks[32*i]+=257;drawn(2,true)}
+usual(2,'new looks',60000)
+wears.fill(0)
 // A burning wood, the near trees finely cut and the far ones coarse.
 stand(-3600,46);c[247]=0
 const fire=view(m.flameBuffer(),3+6*80)

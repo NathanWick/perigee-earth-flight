@@ -26,20 +26,34 @@ const groundDetail=(()=>{
     return sum;
    }`
  let source,layers=null,pending=0,epoch=null,revision=-1,sun=null,refreshAt=0,built=0,lastTime=0,last=[]
- const make=n=>({keys:new Int32Array(n*n*2).fill(0x7fffffff),state:new Uint8Array(n*n),water:new Int32Array(n*n)})
+ const make=n=>({keys:new Int32Array(n*n*2).fill(0x7fffffff),state:new Uint8Array(n*n),water:new Int32Array(n*n),shape:new Int32Array(n*n),since:new Float64Array(n*n)})
  const wrap=(v,n)=>((v%n)+n)%n
- // 0 empty, 1 current, 2 usable but out of date
- function stale(accept){
+ // 0 empty, 1 current, 2 out of date and not yet compared with the world,
+ // 3 shows something that is gone, 4 was 3 and is now clear, 5 only drifting.
+ // A wrong picture goes first. It may stay this long, so that a small stroke
+ // never flashes the mesh beneath it. After that the mesh, which is always
+ // right, shows through until the new picture is ready.
+ const patience=120,rank=[0,0,1e7,-1e7,-1e7,1e7]
+ function wrong(page,k,now){
+  if(page.state[k]===3||page.state[k]===4)return
+  page.state[k]=3;page.since[k]=now
+ }
+ function stale(){
   if(!layers)return
   for(let l=0;l<sizes.length;l++){
-   const {keys,state}=layers.pages[l],w=side*sizes[l]
-   for(let k=0;k<state.length;k++)if(state[k]===1&&(!accept||accept(keys[2*k]*w,keys[2*k+1]*w,w)))state[k]=2
+   const {state}=layers.pages[l]
+   for(let k=0;k<state.length;k++)if(state[k]===1||state[k]===5)state[k]=2
   }
  }
  function touched(before,x,y,r){
   if(before!==revision)return
   revision=source?.worldRevision()??-1
-  stale((a,b,w)=>x+r+4>a&&x-r-4<a+w&&y+r+4>b&&y-r-4<b+w)
+  if(!layers)return
+  const now=performance.now(),near=(v,a,w)=>Math.max(a-v,0,v-a-w)
+  for(let l=0;l<sizes.length;l++){
+   const page=layers.pages[l],{keys,state}=page,w=side*sizes[l]
+   for(let k=0;k<state.length;k++)if(state[k]&&Math.hypot(near(x,keys[2*k]*w,w),near(y,keys[2*k+1]*w,w))<r+4)wrong(page,k,now)
+  }
  }
  function reset(){if(layers)for(const p of layers.pages)p.state.fill(0),p.keys.fill(0x7fffffff)}
  // One fine layer near a screen pixel, a middle one, and a wide safety net.
@@ -86,7 +100,7 @@ const groundDetail=(()=>{
    const [bu,bv,bw]=p.basis,half=p.fov*.5,aspect=wide/pixels
    const queue=[]
    chosen.forEach((l,order)=>{
-    const step=sizes[l],w=side*step,{keys,state,water}=layers.pages[l]
+    const step=sizes[l],w=side*step,page=layers.pages[l],{keys,state,water,shape}=page
     const ci=Math.round(x/w),cj=Math.round(y/w)
     pages.set([wrap(x,n*w)/(n*w),wrap(y,n*w)/(n*w),1/(n*w),l],order*4)
     bounds.set([ci*w-x,cj*w-y,(n/2)*w-step,step],order*4)
@@ -96,7 +110,8 @@ const groundDetail=(()=>{
       if(state[k]){put(l,k,blank);dirty=true}
       keys[2*k]=bi;keys[2*k+1]=bj;state[k]=0
      }
-     if(state[k]===1&&(k+built+Math.floor(now/16))%64)continue
+     const rest=(k+built+Math.floor(now/16))%64
+     if(state[k]===1&&rest)continue
      const a=((bi+.5)*w-x)*east,b=(bj+.5)*w-y,r=w*.75
      const deep=a*bw[0]+b*bw[1]-p.h*bw[2]
      const seen=deep>-r&&Math.abs(a*bu[0]+b*bu[1]-p.h*bu[2])<Math.max(0,deep)*half*aspect+r*2&&
@@ -105,13 +120,19 @@ const groundDetail=(()=>{
      if(state[k]===1){
       // Moving water crosses blocks that no edit has touched.
       const flow=m.detailWater(bi,bj,step)
-      if(flow!==water[k])state[k]=2
-      else continue
+      if(flow===water[k])continue
+      state[k]=2
+     }
+     // A waiting picture can go wrong too, as water comes or goes.
+     if(state[k]===5&&!rest)state[k]=2
+     if(state[k]===2&&performance.now()-now<2){
+      if(m.detailShape(bi,bj,step)===shape[k])state[k]=5
+      else wrong(page,k,now)
      }
      const reach=Math.hypot(a,b)
      // Unresolved far texels belong to the wider layer.
      if(order+1<chosen.length&&metres*Math.max(1,deep/p.h)>step*4.4)continue
-     queue.push([(state[k]?1e7:0)+(order+1<chosen.length?1e6:0)+reach,l,bi,bj,k])
+     queue.push([rank[state[k]]+(order+1<chosen.length?1e6:0)+reach,l,bi,bj,k])
     }
    })
    pending=queue.length
@@ -124,7 +145,7 @@ const groundDetail=(()=>{
     const cells=m.detailCells()
     for(const [,l,bi,bj,k] of queue){
      const job=layers.job,same=job&&job.l===l&&job.bi===bi&&job.bj===bj&&job.rev===rev
-     const task=same?job:{l,bi,bj,rev,row:0,water:m.detailWater(bi,bj,sizes[l])}
+     const task=same?job:{l,bi,bj,rev,row:0,water:m.detailWater(bi,bj,sizes[l]),shape:m.detailShape(bi,bj,sizes[l])}
      while(task.row<side){
       // A cold row of 64 surveys alone can take a millisecond.
       m.detailRows(bi,bj,sizes[l],task.row,task.row+1)
@@ -134,9 +155,14 @@ const groundDetail=(()=>{
      if(task.row<side){layers.job=task;break}
      layers.job=null
      put(l,k,new Uint8Array(m.memory.buffer,cells,side*side*4))
-     layers.pages[l].state[k]=1;layers.pages[l].water[k]=task.water
+     const page=layers.pages[l]
+     page.state[k]=1;page.water[k]=task.water;page.shape[k]=task.shape
      dirty=true;built++;pending--
      if(performance.now()-now>budget)break
+    }
+    for(const [,l,,,k] of queue){
+     const page=layers.pages[l]
+     if(page.state[k]===3&&now-page.since[k]>patience){put(l,k,blank);page.state[k]=4;dirty=true}
     }
    }
    lastTime=now;last=[x,y,p.h]

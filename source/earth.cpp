@@ -492,7 +492,7 @@ API(diveLevel) float diveLevel(float x,float y,float k,float phase){
 #include "village.h"
 #include "sanctuary.h"
 #include "pinecrest.h"
-constexpr int CAP=1000000,PIX=1600*1000;
+constexpr int CAP=1100000,PIX=1600*1000;
 struct Vert{V p;U c;};
 struct Hull{short x,y,z;signed char nx,ny,nz;B gear,nozzle,unused,r,g,b,a;};
 Hull craft[140000];
@@ -656,7 +656,10 @@ float groundAt(float,float);
 #include "notice.h"
 #include "grove.h"
 void face(V a,V b,V c,U color){if(grove::shaped){a=grove::shape(a);b=grove::shape(b);c=grove::shape(c);}if(grove::bend){a=grove::rotate(a);b=grove::rotate(b);c=grove::rotate(c);}if(shadowPass){castFace(a,b,c,modelTile);return;}tri(modelCam(a),modelCam(b),modelCam(c),color,color,color);}
-struct Grid{V p;V col;V local;float cover,edge;};
+// crest: see crag-land.h. steep: one more than the slope, zero if unknown.
+// No default values here. A global with a constructor makes the linker run
+// every constructor again in each call from the page.
+struct Grid{V p;V col;V local;float cover,edge,steep,crest;};
 int N=36,firstRing=0;
 // Visibility controls the outer footprint. Detail controls the distance
 // at which the renderer can simplify a mesh within that footprint.
@@ -1267,6 +1270,8 @@ float wetEdgeOf(const WaterPaint &g,runoff::Sample f){
  if(f.depth>=0)return f.depth>.001f?-.5f:.5f;
  return mn((g.soil-.046f)*2200,mn(g.bank,g.weight?g.river:99999.f));
 }
+void groundFace(const Grid &a,const Grid &b,const Grid &c);
+#include "crag-land.h"
 void groundFace(const Grid &a,const Grid &b,const Grid &c){
  // Apertures are cut by the same metre mask as voxel buildings.
  // Keep the exterior continuous until the corresponding walls are resident.
@@ -1287,7 +1292,10 @@ void groundFace(const Grid &a,const Grid &b,const Grid &c){
   if(inspectEdits&&!regolith::active&&ab(p.local.x)<192&&ab(p.local.y)<192)
    ink=soilInk(ink,terrainOrigin.x+p.local.x,terrainOrigin.y+p.local.y);
   U rgb=pack(ink*shade);
-  return p.cover>=1?rgb:(rgb&0xffffffu)|(U(240.5f+15*p.cover)<<24);
+  // Codes 209..239 mean the same as 255 and carry the broad slope, for the
+  // detail that mountainside.js paints on it. The triangles alone would show their edges.
+  if(p.cover>=1)return p.steep>=1&&cragLand::active()?(rgb&0xffffffu)|(U(209.5f+20*mn(1.5f,p.steep-1))<<24):rgb;
+  return (rgb&0xffffffu)|(U(240.5f+15*p.cover)<<24);
  };
  // Cull the parent once so clipping cannot drop a single shore fragment.
  if(!radialTerrain&&guard>0&&!insideGuard(a.p,b.p,c.p))return;
@@ -1302,7 +1310,7 @@ void groundFace(const Grid &a,const Grid &b,const Grid &c){
  auto split=[&](Grid u,Grid v,Grid w){
   auto edge=[&](Grid q){
    float t=mn(.99f,mx(.01f,u.edge/(u.edge-q.edge)));
-   return Grid{mix(u.p,q.p,t),u.col,mix(u.local,q.local,t),u.cover,0};
+   return Grid{mix(u.p,q.p,t),u.col,mix(u.local,q.local,t),u.cover,0,u.steep,0};
   };
   Grid e=edge(v),f=edge(w);
   face(u,e,f);
@@ -1319,7 +1327,7 @@ void groundFace(const Grid &a,const Grid &b,const Grid &c){
 // Paint three fixed cases once and blend them: bare ground, the regional
 // canopy estimate and the measured crowns of the surrounding plots.
 struct Tone{V base,diffuse;};
-struct Sample {int x,y;U rev,flow;float z,until,canopy,season,depth,cover;Surface material;float bed;WaterPaint ground;runoff::Sample water;U excluded;runoff::Bed column;bool regional;float local,declination;U trees,edit;int prints,reclaimed;Tone tone[3];B tones;int pass;bool field;};
+struct Sample {int x,y;U rev,flow;float z,until,canopy,season,depth,cover;Surface material;float bed;WaterPaint ground;runoff::Sample water;U excluded;runoff::Bed column;bool regional;float local,declination;U trees,edit;int prints,reclaimed;Tone tone[3];B tones;int pass;bool field;float steep,gx,gy,crest;};
 #include "ground.h"
 #include "regolith.h"
 float planet::ground(float x,float y){
@@ -1369,7 +1377,7 @@ Sample& fetch(int level,int i,int j,float step,bool paint){
    v.column={cut?terrainZ(x,y):v.bed,-1};
   }
  }
- if(fresh)v.excluded=0;
+ if(fresh){v.excluded=0;v.crest=-1;}
  U flow=0;
  const bool held=!fresh&&waterPass::hold(level,v.pass);
  if(held)flow=v.flow;
@@ -1391,6 +1399,9 @@ Sample& fetch(int level,int i,int j,float step,bool paint){
   v.depth=level<5?(f.depth>=0?f.depth:waterDepth(x,y)):0;
  }
  if(paint){
+  if(level>=cragLand::first&&v.crest<0&&cragLand::active()){
+   auto lie=cragLand::survey(x,y,v.bed);v.steep=1+lie.steep;v.gx=lie.gx;v.gy=lie.gy;v.crest=level>=cragLand::crags&&level<=cragLand::most?lie.crest:0;
+  }
   // Retire the near layer both horizontally and directly below the eye.
   // The dense plots fade earlier than the randomly selected skyline.
   float radius=root(sq(x-X)+sq(y-Y));
@@ -1445,15 +1456,17 @@ Sample& fetch(int level,int i,int j,float step,bool paint){
 // distant longitudes. Keep half-metre *indices* exact. Interpolate only
 // an unrepresentable coordinate, between the same two survey samples on
 // every ring. Preserve every original sample and the fine axis of detail.
-struct TerrainNode {float z,depth,cover;V color;float edge;};
+struct TerrainNode {float z,depth,cover;V color;float edge,steep,crest;};
 TerrainNode blendNode(TerrainNode a,TerrainNode b,float t){
- return {mix(a.z,b.z,t),mix(a.depth,b.depth,t),mix(a.cover,b.cover,t),mix(a.color,b.color,t),mix(a.edge,b.edge,t)};
+ return {mix(a.z,b.z,t),mix(a.depth,b.depth,t),mix(a.cover,b.cover,t),mix(a.color,b.color,t),mix(a.edge,b.edge,t),mix(a.steep,b.steep,t),mix(a.crest,b.crest,t)};
 }
 TerrainNode terrainNode(int level,int i,int j,float step,bool paint,bool walking=false){
  auto get=[&](int a,int b){
   const auto &s=fetch(level,a,b,step,paint);
   float z=walking?s.bed+mn(0,s.water.lift):s.z;
-  return TerrainNode{z,s.depth,s.cover,paint?s.material.lit():haze,paint&&!regolith::active?wetEdgeOf(s.ground,s.water):1};
+  return TerrainNode{z,s.depth,s.cover,paint?s.material.lit():haze,paint&&!regolith::active?wetEdgeOf(s.ground,s.water):1,
+   paint&&s.crest>=0?s.steep:0,
+   paint&&s.crest>0&&!walking&&cragLand::active()&&!cragLand::isSettled(a*step,b*step)?mx(0,1.8f*s.crest*cragLand::outline(*cragLand::from,double(a)*step,double(b)*step,z,s.gx,s.gy)-.8f):0};
  };
  auto spacing=[](int k){
   unsigned n=k<0?-k:k;
@@ -1503,6 +1516,7 @@ struct Ring{RingPlace at;V (*lattice)[73];bool (*plain)[73];int from,to,room,lef
 void ringNodes(const Ring &r){
  const auto &[level,ox,oy,step,cx,cy,px,py,hole,morph,collapse,grid,ex,ey]=r.at;
  const float apron=swift()?guard*(1+mx(aspect,viewScale)):0;
+ const cragLand::View own=cragLand::here();
  for(int j=r.from-N;j<r.to-N;j++)for(int i=r.left-N;i<mn(r.right,2*N+1)-N;i++){
   float east=cx+i*step,north=cy+j*step;
   if(ab(east-px)<hole&&ab(north-py)<hole)continue;
@@ -1522,6 +1536,7 @@ void ringNodes(const Ring &r){
    float side=ab(right.x*dx*chartEast+right.y*dy);
    paint=side<aspect*along+step*18+apron+ab(right.z)*(ab(Z)+1800);
   }
+  cragLand::from=level==cragLand::joint&&mx(ab(i),ab(j))==N?&cragLand::horizon:&own;
   auto node=terrainNode(level,ix,iy,step,paint);
   if(factor>0&&((i|j)&1)){
    // Horizontal, vertical, or the SW -> NE diagonal used by groundFace.
@@ -1543,7 +1558,7 @@ void ringNodes(const Ring &r){
   V a={east,north,z-d*d/12742000};
   auto &p=grid[j+N][i+N];
   r.lattice[j+N][i+N]=a;
-  p.p=terrainCam(a);p.local=a;p.cover=node.cover;p.edge=node.edge;
+  p.p=terrainCam(a);p.local=a;p.cover=node.cover;p.edge=node.edge;p.steep=node.steep;p.crest=node.crest;
   if(radialTerrain||(p.p.z>-step*6-apron&&ab(p.p.x)<aspect*p.p.z+step*10+apron&&ab(p.p.y)<p.p.z*viewScale+step*10+apron)){
    // At high latitudes the grid can end before 9 km. Midday software
    // frames skip the local lighting pass, so seal the outer nodes too.
@@ -1551,6 +1566,7 @@ void ringNodes(const Ring &r){
    p.col=mix(paint||regolith::active?color:colorAt(x,y,z,sm(100,490,d)).lit(),haze,veil);
   }else p.col=haze;
  }
+ cragLand::from=&cragLand::horizon;
 }
 void ringShade(const Ring &r){
  const auto &[level,ox,oy,step,cx,cy,px,py,hole,morph,collapse,grid,ex,ey]=r.at;
@@ -1575,10 +1591,80 @@ void ringShade(const Ring &r){
   p.col=p.col*(1+seams*opacity*sm(.003f,.08f,slope)*(.34f*side-.02f));
  }
 }
+// The slope over 16 m at the corners of the nearer rings, where a cell is
+// smaller than that. Rock and snow follow it instead of every triangle. The
+// last of these rings passes on to the wider slope that far rings carry.
+void ringLean(const Ring &r){
+ const auto &at=r.at;
+ if(at.level<1||at.level>cragLand::first||!cragLand::active())return;
+ const int k=8/int(at.step),edge=N-k;
+ const float step=at.step;
+ auto slope=[](float w,float e,float s,float n){return 1+root(sq((e-w)/chartEast)+sq(n-s))/16;};
+ auto inside=[&](int i,int j){return ab(at.cx+i*step-at.px)<at.hole&&ab(at.cy+j*step-at.py)<at.hole;};
+ auto tall=[&](int i,int j){return inside(i,j)?terrainNode(at.level,at.ox+i,at.oy+j,step,false).z:r.lattice[j+N][i+N].z;};
+ auto lean=[&](int i,int j)->float&{return at.grid[j+N][i+N].steep;};
+ for(int j=-edge;j<=edge;j++)for(int i=-edge;i<=edge;i++)if(!inside(i,j)){
+  float v=slope(tall(i-k,j),tall(i+k,j),tall(i,j-k),tall(i,j+k));
+  if(at.level==cragLand::first)v=mix(v,lean(i,j),sm(4.4f*N,7*N,step*mx(ab(i),ab(j))));
+  lean(i,j)=v;
+ }
+ if(at.level==cragLand::first)return;
+ // The outermost corners agree with the next ring, the few before them lead
+ // over to it.
+ const int far=8/int(2*step);
+ auto parent=[&](int i,int j){
+  auto z=[&](int a,int b){return terrainNode(at.level+1,(at.ox+i)/2+a,(at.oy+j)/2+b,2*step,false).z;};
+  return slope(z(-far,0),z(far,0),z(0,-far),z(0,far));
+ };
+ for(int side=0;side<4;side++){
+  const int o=side&1?N:-N,in=side&1?-1:1;
+  auto on=[&](int t,int d)->float&{return side&2?lean(t,o+in*d):lean(o+in*d,t);};
+  for(int t=-N;t<=N;t+=2)on(t,0)=side&2?parent(t,o):parent(o,t);
+  for(int t=1-N;t<N;t+=2)on(t,0)=.5f*(on(t-1,0)+on(t+1,0));
+ }
+ for(int side=0;side<4;side++){
+  const int o=side&1?N:-N,in=side&1?-1:1;
+  auto on=[&](int t,int d)->float&{return side&2?lean(t,o+in*d):lean(o+in*d,t);};
+  for(int t=-edge;t<=edge;t++)for(int d=1;d<k;d++)on(t,d)=mix(on(t,0),on(t,k),float(d)/k);
+ }
+ for(int q=0;q<4;q++)for(int b=1;b<k;b++)for(int a=1;a<k;a++){
+  const int x=q&1?N-a:a-N,y=q&2?N-b:b-N;
+  lean(x,y)=.5f*(lean(q&1?N:-N,y)+lean(x,q&2?N:-N));
+ }
+}
+// A bounded number of finer cells in each ring, the strongest crags first.
+// The rest sink evenly, except beside a neighbouring ring, which must agree.
+void ringCrags(const Ring &r){
+ const auto &[level,ox,oy,step,cx,cy,px,py,hole,morph,collapse,grid,ex,ey]=r.at;
+ if(level<cragLand::crags||level>cragLand::most||!cragLand::active())return;
+ // Fewer on a slow computer, whose rings have fewer cells, and from high up,
+ // where rivers need the room and few ridges stand against the sky.
+ constexpr int bins=32;const int budget=260*N*N/1296*(1-.55f*sm(220,510,h));
+ int found[bins+1]={};
+ // Cells from either side of the ring.
+ auto margin=[at=r.at](int i,int j){
+  const float x=ab(at.cx+(i-N)*at.step-at.px),y=ab(at.cy+(j-N)*at.step-at.py);
+  return mn((mx(x,y)-at.hole)/at.step,float(N-mx(ab(i-N),ab(j-N))));
+ };
+ for(int j=0;j<2*N;j++)for(int i=0;i<2*N;i++){
+  if(ab(cx+(i-N+.5f)*step-px)<hole&&ab(cy+(j-N+.5f)*step-py)<hole)continue;
+  float top=mx(mx(grid[j][i].crest,grid[j][i+1].crest),mx(grid[j+1][i].crest,grid[j+1][i+1].crest));
+  if(top>0)found[int(mn(float(bins),1+top*(bins-1)))]++;
+ }
+ int k=bins,sum=0;
+ while(k>0&&(sum+=found[k])<=budget)k--;
+ if(!k)return;
+ const float cut=float(k)/bins;
+ for(int j=0;j<=2*N;j++)for(int i=0;i<=2*N;i++){
+  float m=margin(i,j);if(m<0)continue;
+  auto &p=grid[j][i];if(p.crest>0)p.crest=mx(0,p.crest-cut*sm(0,4,m))/(1-cut*sm(0,4,m)*.999f);
+ }
+}
 // Returns the column to go on from.
 int ringFaces(const Ring &r){
  const auto &[level,ox,oy,step,cx,cy,px,py,hole,morph,collapse,grid,ex,ey]=r.at;
  const float apron=swift()?guard*(1+mx(aspect,viewScale)):0;
+ const bool craggy=level>=cragLand::crags&&level<=cragLand::most&&cragLand::active();
  for(int j=r.from;j<mn(r.to,2*N);j++)for(int i=r.left;i<mn(r.right,2*N);i++){
   float x=cx+(i-N+.5f)*step,y=cy+(j-N+.5f)*step;
   r.plain[j][i]=false;
@@ -1586,14 +1672,21 @@ int ringFaces(const Ring &r){
   if(count>=r.pause)return i;
   Grid &a=grid[j][i],&b=grid[j][i+1],&c=grid[j+1][i],&e=grid[j+1][i+1];
   if(!radialTerrain&&params[145]!=1&&(a.p.z<-5*step-apron||ab(a.p.x)>a.p.z*aspect+step*9+apron||ab(a.p.y)>a.p.z*viewScale+step*9+apron))continue;
+  const int rim=level==10?0:(i==0)|(i==2*N-1)<<1|(j==0)<<2|(j==2*N-1)<<3;
   if(regolith::active){groundFace(a,b,e);groundFace(a,e,c);}
   else if(bankMesh::refine(int(a.local.x)+int(terrainOrigin.x),int(a.local.y)+int(terrainOrigin.y),int(step)))
-   bankMesh::draw(a,b,c,e,int(step));
+   bankMesh::draw(a,b,c,e,int(step),1,rim);
   else if(caveView::overlaps(int(a.local.x)+int(terrainOrigin.x),int(a.local.y)+int(terrainOrigin.y),int(step))&&step>1&&step>=caveView::span)
-   bankMesh::draw(a,b,c,e,int(step),caveView::span);
+   bankMesh::draw(a,b,c,e,int(step),caveView::span,rim);
   else if(bankMesh::riverCell(x+terrainOrigin.x,y+terrainOrigin.y,step)&&count<r.room)
-   bankMesh::river(a,b,c,e,int(step));
-  else{groundFace(a,b,e);groundFace(a,e,c);r.plain[j][i]=true;}
+   bankMesh::river(a,b,c,e,int(step),rim);
+  else{
+   // Crags only rise above the plain cell, so what it hides stays hidden.
+   r.plain[j][i]=true;
+   if(craggy&&count<r.room&&cragLand::any(a,b,c,e))
+    cragLand::draw(a,b,c,e,int(step),rim);
+   else{groundFace(a,b,e);groundFace(a,e,c);}
+  }
  }
  return r.right;
 }
@@ -1674,11 +1767,12 @@ void terrain(bool streaming=false){
  int stop=terrainBands::begin(streaming);
  if(stop==11)terrainOrigin={fl(X),fl(Y),0};
  terrainEye=(eye-terrainOrigin)+cameraTail;
+ if(stop>cragLand::joint+1)cragLand::horizon=cragLand::here();
  for(int level=firstRing;level<stop;level++){
   if(streaming)terrainBands::mark(level);
   Ring r={ringPlace(level,morph,grid),lattice[level],plain[level],0,2*N+1,CAP-270000};
   corner[level]={r.at.cx-N*r.at.step,r.at.cy-N*r.at.step,r.at.step};
-  ringNodes(r);++drawnGround[level];
+  ringNodes(r);ringLean(r);ringCrags(r);++drawnGround[level];
   if(level>=6&&(!planet::id||(planet::airless()&&!(gpu&&planet::pitted()))))ringShade(r);
   ringFaces(r);
  }
@@ -3774,6 +3868,7 @@ API(lampCasters) int lampCasters(double x,double y,double z){
 
 #include "underground.h"
 #include "solids.h"
+#include "lens.h"
 #include "flows.h"
 #include "guide.h"
 #include "water-gauge.h"
