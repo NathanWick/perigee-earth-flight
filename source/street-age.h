@@ -5,11 +5,11 @@ namespace metro {
 constexpr int halfYear=6;
 int era(){return ages::shown()/halfYear;}
 float outdoors(){return era()*halfYear*ages::month/ages::year;}
-ages::Kind stuff(int what){return what==Bench||what==Stall?ages::Timber:what==Car?ages::Coachwork:what==Planter?ages::Stone:ages::Iron;}
+ages::Kind stuff(int what){return what==Bench||what==Stall||what==Hedge?ages::Timber:what==Car?ages::Coachwork:what==Planter?ages::Stone:ages::Iron;}
 U named(int x,int y){return hash(U(x)*73856093u^U(y)*19349663u);}
 float spent(int what,int x,int y){return outdoors()/ages::life(stuff(what),named(x,y));}
 Fate fate(int what,int x,int y){
- if(!era()||what==Planter)return Standing; // stone outlasts the calendar
+ if(!era()||what==Planter||what==Hedge)return Standing; // stone outlasts the calendar, and a hedge grows back
  const float s=spent(what,x,y);
  return s>=1?Gone:s>ages::table[stuff(what)].whole?Fallen:Standing;
 }

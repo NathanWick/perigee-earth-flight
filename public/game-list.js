@@ -131,7 +131,7 @@ const gameList=(()=>{
   {id:'raid',name:'Wolf raid',note:'Keep the wolves off your camp',icon:'camp',equip:4,solo:true,scene:raid,
    intro:'Wolves come from every side. Each one is worth a point. Don’t let them tear down the camp',
    vars:{score:0,camp:100,sent:3,pack:12,wave:3,wolves:0,minutes:6},minutes:'$minutes',
-   modes:[{id:'dozen',name:'12 wolves',note:'Three at a time',set:{pack:12,wave:3}},{id:'pack',name:'30 wolves',note:'Six at a time',set:{pack:33,wave:6,minutes:8}}],
+   modes:[{id:'dozen',name:'12 wolves',note:'Three at a time',set:{pack:12,wave:3}},{id:'pack',name:'33 wolves',note:'Six at a time',set:{pack:33,wave:6,minutes:8}}],
    show:[['Wolves down','{score} of {pack}'],['Camp','{camp}%']],
    rules:[
     {on:'ended',when:{who:'wolf',by:'player'},add:{score:'worth'},say:'Wolf down · {score} of {pack}',tone:'good'},
