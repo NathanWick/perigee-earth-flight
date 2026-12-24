@@ -263,5 +263,5 @@ const spawnLife=(()=>{
  function remove(id){
   if(animals.delete(id)&&room)liveWorld.post([5,-1,0,0,0,0,id])
  }
- return {attach:m=>mesh=m,place,hatch:t=>place(t,true),drawEgg,adopt:remove,remove,populate,returnMount,impact}
+ return {attach:m=>mesh=m,place,scale,hatch:t=>place(t,true),drawEgg,adopt:remove,remove,populate,returnMount,impact}
 })()

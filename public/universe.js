@@ -477,7 +477,34 @@ function crouchStep(q,dt,c){
  if(next<old&&(q.body||0)===(globalThis.groundId||0)&&typeof forge!=='undefined'&&forge.headroom?.(q,next)===false)next=old
  q.crouch=next
 }
+// Forgiving jumps. A press shortly before landing waits for the ground, and
+// one just after walking off an edge still counts. Human timing, so the
+// windows are the same in every gravity.
+const jumpEarly=.15,jumpLate=.12,footings=new WeakMap()
+function footing(q){
+ let a=footings.get(q)
+ if(!a){a={ground:-10,wish:-10,power:0};footings.set(q,a)}
+ return a
+}
+const airborne=q=>q.jump>0||q.falling||q.jv>0
+function askJump(q,power){
+ const a=footing(q)
+ // jv is only positive here after a jump or a push, never after a step off.
+ const late=q.time-a.ground<=jumpLate&&q.time>=a.ground
+ if(airborne(q)&&!late){a.wish=q.time;a.power=power;return false}
+ q.jv=power;q.falling=false;q.skid=0
+ a.wish=a.ground=-10
+ return true
+}
+function footingStep(q){
+ const a=footing(q)
+ if(q.wings||q.swim||q.climb||q.scramble){a.wish=a.ground=-10;return}
+ if(airborne(q)){if(q.jv>0)a.ground=-10;return}
+ a.ground=q.time
+ if(q.time-a.wish<=jumpEarly&&q.time>=a.wish)askJump(q,a.power)
+}
 function run(q,dt,c){
+ footingStep(q)
  if(q.ship?.altitude>0){
   const h=q.ship.altitude
   q.ship.altitude=Math.max(0,h-dt*Math.min(28,1.5+Math.sqrt(h*6)))
@@ -733,7 +760,7 @@ function home(slot=0){
 const chaseTweens=new WeakMap()
 function chaseDistance(q,foot=false){
  const to=foot?q.walkDistance||3.75:q.zoomDistance||28
- const a=chaseTweens.get(q)
+ const a=chaseTweens.get(q.actor||q)
  if(!a||a.foot!==foot)return to
  return mix(a.from,to,smooth(0,.19,q.time-a.time))
 }

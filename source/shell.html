@@ -5,37 +5,37 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#030712">
 <title>No Man’s Craft</title>
-<link rel="icon" href="./favicon.svg?v=100">
+<link rel="icon" href="./favicon.svg?v=0">
 <link rel="preload" as="image" href="./no-mans-craft.webp">
-<link rel="stylesheet" href="./app.css?v=285">
-<link rel="stylesheet" href="./camp.css?v=246">
-<link rel="stylesheet" href="./catalog.css?v=288">
-<link rel="stylesheet" href="./fieldguide.css?v=110">
-<link rel="stylesheet" href="./flood.css?v=207">
-<link rel="stylesheet" href="./sandbox.css?v=178">
-<link rel="stylesheet" href="./play.css?v=327">
-<link rel="stylesheet" href="./sanctuary.css?v=323">
-<link rel="stylesheet" href="./gallery.css?v=323"><link rel="stylesheet" href="./navigation.css?v=283"><link rel="stylesheet" href="./workbench.css?v=321">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=333">
-<link rel="preload" as="fetch" crossorigin href="./hull.bin?v=117">
-<link rel="stylesheet" href="./worlds.css?v=237">
-<link rel="stylesheet" href="./fix-desk.css?v=280">
-<link rel="stylesheet" href="./god.css?v=308">
-<link rel="stylesheet" href="./field-guide.css?v=171">
-<link rel="stylesheet" href="./gear.css?v=171">
-<link rel="stylesheet" href="./kits.css?v=283">
-<link rel="stylesheet" href="./water-gauge.css?v=171">
-<link rel="stylesheet" href="./cinema.css?v=223">
-<link rel="stylesheet" href="./phone.css?v=279"><link rel="stylesheet" href="./pocket.css?v=238">
-<link rel="stylesheet" href="./quest-film.css?v=238">
-<link rel="stylesheet" href="./lessons.css?v=248">
-<link rel="stylesheet" href="./games.css?v=328">
-<link rel="stylesheet" href="./instruments.css?v=195">
-<link rel="stylesheet" href="./button-labels.css?v=267">
-<link rel="stylesheet" href="./phone-screen.css?v=319">
+<link rel="stylesheet" href="./app.css?v=0">
+<link rel="stylesheet" href="./camp.css?v=0">
+<link rel="stylesheet" href="./catalog.css?v=0">
+<link rel="stylesheet" href="./fieldguide.css?v=0">
+<link rel="stylesheet" href="./flood.css?v=0">
+<link rel="stylesheet" href="./sandbox.css?v=0">
+<link rel="stylesheet" href="./play.css?v=0">
+<link rel="stylesheet" href="./sanctuary.css?v=0">
+<link rel="stylesheet" href="./gallery.css?v=0"><link rel="stylesheet" href="./navigation.css?v=0"><link rel="stylesheet" href="./workbench.css?v=0">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=0">
+<link rel="preload" as="fetch" crossorigin href="./hull.bin?v=0">
+<link rel="stylesheet" href="./worlds.css?v=0">
+<link rel="stylesheet" href="./fix-desk.css?v=0">
+<link rel="stylesheet" href="./god.css?v=0">
+<link rel="stylesheet" href="./field-guide.css?v=0">
+<link rel="stylesheet" href="./gear.css?v=0">
+<link rel="stylesheet" href="./kits.css?v=0">
+<link rel="stylesheet" href="./water-gauge.css?v=0">
+<link rel="stylesheet" href="./cinema.css?v=0">
+<link rel="stylesheet" href="./phone.css?v=0"><link rel="stylesheet" href="./pocket.css?v=0">
+<link rel="stylesheet" href="./quest-film.css?v=0">
+<link rel="stylesheet" href="./lessons.css?v=0">
+<link rel="stylesheet" href="./games.css?v=0">
+<link rel="stylesheet" href="./instruments.css?v=0">
+<link rel="stylesheet" href="./button-labels.css?v=0">
+<link rel="stylesheet" href="./phone-screen.css?v=0">
 </head>
 <body class="parked walking">
-<script src="./voyage.js?v=282"></script>
+<script src="./voyage.js?v=0"></script>
 <div id="geoFilm" hidden role="dialog" aria-modal="true" aria-label="Earth fast travel">
  <div class="travelTag"><span>NO MAN’S CRAFT &nbsp; / &nbsp; EARTH</span><strong id="geoPhase"></strong><small id="geoTo"></small></div>
  <div class="travelBar"><i id="geoProgress"></i></div>
@@ -647,6 +647,26 @@
    <p>In a test without a graphics card, the animals' share of a frame fell by about a quarter on the savanna and more than a third in the woods.</p>
    <p>There is one shared answer to "is this behind the ground?", worked out from the land that is really drawn. Ground with tunnels, digs, cave mouths or river banks never hides anything. Above 1,500 m and on other planets nothing is skipped this way.</p>
    <p>The new aiming.js takes the outlines that things.js already uses and compares every choice on one scale. About fourteen separate aim checks, each with its own numbers, were removed for it. Saves are unchanged.</p>
+  </article>
+  <article data-release="332">
+   <h3>Music that follows the moment</h3>
+   <p>The game now has music, and it listens to what is happening. Dawn is slow and warm. Night, caves, the sea, storms and space each have their own mood. When something hunts you, the calm slips away, a heartbeat starts, and it runs faster the closer you are to being caught.</p>
+   <p>A clock ticks softly under all of it. It takes its time at dawn, slows down at night and in space, and hurries when you are in danger.</p>
+   <p>When a bomb or an asteroid is on its way, the music tightens and then stops. Nothing plays until the blast has reached you and rolled away.</p>
+   <p>It is quiet by design and often leaves you alone. Settings has a Music volume next to Sound. Slide it all the way left to turn it off.</p>
+   <h3>Smoother when the frame rate dips</h3>
+   <p>When the game stutters for a moment, the world no longer leaps to catch up. It glides back over the next few frames. The ship also moves evenly on screens faster than 120 Hz.</p>
+   <p>Short button taps on a controller now always count, even when frames are slow, and the game reacts to them sooner.</p>
+   <p>Jumps are more forgiving. Press jump just before you land and you jump as soon as you touch the ground. Press it just after you walk off an edge and it still works.</p>
+   <h3>Wolf raid</h3>
+   <p>A new game on the quick wheel under Games. A camp goes up in front of you and wolves come for it from every side, 12 or 33 of them. Shoot them, use the sword or drive into them before they tear it down. Solo play only.</p>
+   <h3>Games from a description</h3>
+   <p>Games can now use any land animal or bird. They walk round trees and houses, keep their feet on the ground and fall when they are beaten, and they leave with the game. A game can also arrive as a list of data while you play, without a new build. Every list is checked field by field first, on the server and again in the browser, and nothing in it can run as code.</p>
+   <h3>Smart upscaling</h3>
+   <p>The world can be drawn with half the pixels and rebuilt into a sharp picture with smooth edges. Choose Off, Faster or Sharper in Settings, Smart upscaling. Compare upscaling runs all three where you stand and shows the frame rate of each. It is off until you turn it on.</p>
+   <h3>Technical</h3>
+   <p>There is no recording of a song. Sixteen sounds of strings, cello, breath, drum and clock are put together as you play, so it never repeats. One small reader sums up any moment as danger, silence, light and place, and any game or creature can add to it with one line.</p>
+   <p>Physics already ran 120 times a second with the walking view drawn between steps. After a 90 ms stutter the view used to move at 5.4 times its speed for one frame. Now it peaks at about 2 times and no time is lost. The world is never more than 0.12 seconds behind. A jump counts up to 0.15 seconds early and 0.12 seconds late.</p>
   </article>
   <article data-release="331">
    <h3>Rain, soil and rivers run by the calendar</h3>
@@ -2438,6 +2458,11 @@
   <small id="autoGraphicsTip">If this computer falls behind, trees and distant places are drawn a little nearer until play is smooth. The distances below are the most it will draw.</small>
  </div>
  <div class="rangeSetting">
+  <button id="upscaleMode" data-icon="peaks" aria-pressed="false" aria-describedby="upscaleTip">Smart upscaling · Off</button>
+  <button id="upscaleCompare" data-icon="gauge" aria-describedby="upscaleTip">Compare upscaling<kbd>25 s</kbd></button>
+  <small id="upscaleTip">The browser stretches the picture.</small>
+ </div>
+ <div class="rangeSetting">
   <label data-icon="peaks" for="renderDistance">Render distance <output id="distanceRead" for="renderDistance"></output></label>
   <input id="renderDistance" data-setting-group="Graphics" type="range" min="70" max="260" step="10" value="200" aria-describedby="distanceTip">
   <small id="distanceTip">See farther. Longer views can slow the game.</small>
@@ -2475,7 +2500,12 @@
   <small id="rifleAimTip">How fast the view turns with the rifle out and through its sight.</small>
  </div>
  <button id="airSprint" aria-pressed="false" title="Cycle personal flight speed through 2×, 3×, 4×, 8×, 16× and Off">Flight sprint · Off</button>
- <button data-icon="sound" data-act="sound" id="menuSound">Sound</button>
+ <button data-icon="sound" data-act="sound" id="menuSound" data-setting-group="Sound">Sound</button>
+ <div class="rangeSetting" style="grid-column:1/-1">
+  <label data-icon="sound" for="musicVolume">Music volume <output id="musicRead" for="musicVolume"></output></label>
+  <input id="musicVolume" type="range" min="0" max="100" step="5" value="60" aria-describedby="musicTip">
+  <small id="musicTip">Music follows the moment and often leaves you alone. Slide left to turn it off.</small>
+ </div>
  <button data-icon="full" data-act="full">Fullscreen<kbd>F</kbd></button>
  <button data-icon="minus" data-act="zoomOut">Zoom out<kbd>−</kbd></button>
  <button data-icon="plus" data-act="zoomIn">Zoom in<kbd>+</kbd></button>
@@ -2557,121 +2587,121 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
  </footer>
 </dialog>
 <template id="gameFiles">
-<script src="./cinema.js?v=193"></script>
-<script src="./catalog.js?v=288"></script>
-<script src="./menu-art.js?v=271"></script>
-<script src="./junctions.js?v=87"></script>
-<script src="./hud-room.js?v=327"></script>
-<script src="./chart.js?v=315"></script>
-<script src="./auto-graphics.js?v=231"></script>
-<script src="./boot.js?v=333"></script>
+<script src="./cinema.js?v=0"></script>
+<script src="./catalog.js?v=0"></script>
+<script src="./menu-art.js?v=0"></script>
+<script src="./junctions.js?v=0"></script>
+<script src="./hud-room.js?v=0"></script>
+<script src="./chart.js?v=0"></script>
+<script src="./auto-graphics.js?v=0"></script>
+<script src="./boot.js?v=0"></script>
 <script src="./astronomy.min.js"></script>
-<script src="./sky-time.js?v=171"></script>
-<script src="./climate.js?v=309"></script>
-<script src="./layers.js?v=331"></script>
-<script src="./atmosphere.js?v=331"></script>
-<script src="./physics.js?v=333"></script>
-<script src="./ocean.js?v=171"></script>
-<script src="./content-registry.js?v=171"></script>
-<script src="./highways.js?v=171"></script>
-<script src="./universe.js?v=333"></script>
-<script src="./regolith.js?v=295"></script><script src="./scene.js?v=315"></script>
-<script src="./wild.js?v=171"></script>
-<script src="./ground-detail.js?v=225"></script>
-<script src="./shadow-maps.js?v=320"></script>
-<script src="./titan-skin.js?v=323"></script>
-<script src="./twister.js?v=250"></script>
-<script src="./haboob.js?v=252"></script>
-<script src="./rain-chip.js?v=327"></script><script src="./rain-trial.js?v=333"></script><script src="./water-chip.js?v=333"></script>
-<script src="./blast.js?v=314"></script>
-<script src="./puffs.js?v=319"></script>
-<script src="./far-effects.js?v=314"></script>
-<script src="./motorcar.js?v=320"></script>
-<script src="./metro.js?v=333"></script>
-<script src="./trees.js?v=333"></script>
-<script src="./collapse.js?v=333"></script>
-<script src="./boot-dust.js?v=271"></script><script src="./footprints.js?v=324"></script>
- <script src="./alpine.js?v=333"></script>
-<script src="./ecology.js?v=282"></script>
-<script src="./signals.js?v=328"></script>
-<script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=232"></script><script src="./field-audio.js?v=216"></script><script src="./blast-audio.js?v=272"></script><script src="./weather-audio.js?v=326"></script>
-<script src="./instruments.js?v=333"></script>
-<script src="./flight.js?v=328"></script>
-<script src="./scene-veil.js?v=285"></script>
-<script src="./divine.js?v=301"></script>
-<script src="./lives.js?v=303"></script>
-<script src="./wild-traits.js?v=312"></script>
-<script src="./world-bestiary.js?v=303"></script>
-<script src="./tracking.js?v=244"></script>
-<script src="./lunar.js?v=271"></script>
-<script src="./expedition.js?v=319"></script>
-<script src="./forge.js?v=330"></script>
-<script src="./ship.js?v=78"></script>
-<script src="./ship-interior.js?v=286"></script><script src="./cabin.js?v=286"></script><script src="./ship-trips.js?v=286"></script>
-<script src="./reserves.js?v=326"></script>
-<script src="./trials.js?v=312"></script>
-<script src="./herd.js?v=326"></script>
-<script src="./sanctuary.js?v=326"></script>
-<script src="./habitat.js?v=157"></script>
-<script src="./things.js?v=333"></script><script src="./aiming.js?v=333"></script>
-<script src="./mounts.js?v=333"></script>
-<script src="./companions.js?v=333"></script>
-<script src="./session.js?v=319"></script><script src="./coop.js?v=319"></script>
-<script src="./crew-water.js?v=142"></script>
-<script src="./rafts.js?v=330"></script>
-<script src="./joinery.js?v=298"></script>
-<script src="./timber-physics.js?v=330"></script>
-<script src="./aim-dock.js?v=207"></script>
-<script src="./builder.js?v=267"></script>
-<script src="./market-place.js?v=174"></script>
-<script src="./farmland.js?v=333"></script>
-<script src="./townland.js?v=333"></script>
-<script src="./crossroads.js?v=333"></script>
- <script src="./commons.js?v=323"></script>
-<script src="./village-doors.js?v=333"></script>
-<script src="./camp.js?v=333"></script>
-<script src="./controller.js?v=321"></script>
-<script src="./admin.js?v=179"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=271"></script><script src="./traffic.js?v=316"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=333"></script><script src="./routines.js?v=330"></script><script src="./characters.js?v=320"></script><script src="./townsfolk.js?v=296"></script><script src="./tamarack.js?v=323"></script><script src="./marksman.js?v=277"></script><script src="./trail.js?v=333"></script><script src="./giants.js?v=329"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=307"></script><script src="./phone-screen.js?v=319"></script><script src="./spawn.js?v=326"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=333"></script><script src="./workbench.js?v=321"></script><script src="./play.js?v=323"></script><script src="./flood.js?v=318"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=315"></script>
-<script src="./rest-shapes.js?v=297"></script><script src="./field-items.js?v=333"></script>
-<script src="./submarine.js?v=319"></script>
-<script src="./bodies.js?v=330"></script><script src="./pieces.js?v=330"></script><script src="./crumple.js?v=317"></script><script src="./buggy.js?v=333"></script><script src="./parkour.js?v=326"></script><script src="./journeys.js?v=326"></script>
-<script src="./sandbox.js?v=179"></script>
-<script src="./survey.js?v=279"></script>
-<script src="./event-watch.js?v=327"></script>
-<script src="./event-atlas.js?v=331"></script>
-<script src="./wild-rules.js?v=312"></script>
-<script src="./wildlife-clock.js?v=312"></script>
-<script src="./quick-find.js?v=321"></script>
-<script src="./dials.js?v=323"></script>
-<script src="./trip-guide.js?v=286"></script>
-<script src="./field-check.js?v=297"></script>
-<script src="./action-dial.js?v=220"></script>
-<script src="./garden.js?v=333"></script>
-<script src="./play-controls.js?v=176"></script>
-<script src="./shockwave.js?v=330"></script>
-<script src="./wildfire.js?v=333"></script>
-<script src="./world-events.js?v=314"></script>
-<script src="./god.js?v=330"></script>
-<script src="./quest-film.js?v=326"></script>
-<script src="./lessons.js?v=319"></script>
-<script src="./game-list.js?v=328"></script><script src="./game-cast.js?v=328"></script><script src="./games.js?v=328"></script>
-<script src="./marine-life.js?v=171"></script>
-<script src="./field-guide.js?v=257"></script>
-<script src="./kits.js?v=171"></script>
-<script src="./cargo.js?v=333"></script>
-<script src="./market.js?v=174"></script>
-<script src="./trip.js?v=238"></script>
-<script src="./plumbing.js?v=258"></script>
-<script src="./plumbing-art.js?v=171"></script>
-<script src="./water-gauge.js?v=176"></script>
-<script src="./phone-water.js?v=185"></script>
-<script src="./phone.js?v=279"></script><script src="./pocket.js?v=248"></script>
-<script src="./game-update.js?v=282"></script>
-<script src="./button-labels.js?v=301"></script>
-<script src="./play-time.js?v=282"></script>
-<script src="./fix-desk.js?v=330"></script>
+<script src="./sky-time.js?v=0"></script>
+<script src="./climate.js?v=0"></script>
+<script src="./layers.js?v=0"></script>
+<script src="./atmosphere.js?v=0"></script>
+<script src="./physics.js?v=0"></script>
+<script src="./ocean.js?v=0"></script>
+<script src="./content-registry.js?v=0"></script>
+<script src="./highways.js?v=0"></script>
+<script src="./universe.js?v=0"></script>
+<script src="./regolith.js?v=0"></script><script src="./scene.js?v=0"></script>
+<script src="./wild.js?v=0"></script>
+<script src="./ground-detail.js?v=0"></script>
+<script src="./shadow-maps.js?v=0"></script>
+<script src="./titan-skin.js?v=0"></script>
+<script src="./twister.js?v=0"></script>
+<script src="./haboob.js?v=0"></script>
+<script src="./rain-chip.js?v=0"></script><script src="./rain-trial.js?v=0"></script><script src="./water-chip.js?v=0"></script>
+<script src="./blast.js?v=0"></script>
+<script src="./puffs.js?v=0"></script>
+<script src="./far-effects.js?v=0"></script>
+<script src="./motorcar.js?v=0"></script>
+<script src="./metro.js?v=0"></script>
+<script src="./trees.js?v=0"></script>
+<script src="./collapse.js?v=0"></script>
+<script src="./boot-dust.js?v=0"></script><script src="./footprints.js?v=0"></script>
+ <script src="./upscale.js?v=0"></script><script src="./alpine.js?v=0"></script>
+<script src="./ecology.js?v=0"></script>
+<script src="./signals.js?v=0"></script><script src="./moment.js?v=0"></script>
+<script src="./audio/clips.js?v=0"></script><script src="./audio/foley.js?v=0"></script><script src="./field-audio.js?v=0"></script><script src="./blast-audio.js?v=0"></script><script src="./weather-audio.js?v=0"></script><script src="./audio/score.js?v=0"></script><script src="./music.js?v=0"></script>
+<script src="./instruments.js?v=0"></script>
+<script src="./flight.js?v=0"></script>
+<script src="./scene-veil.js?v=0"></script>
+<script src="./divine.js?v=0"></script>
+<script src="./lives.js?v=0"></script>
+<script src="./wild-traits.js?v=0"></script>
+<script src="./world-bestiary.js?v=0"></script>
+<script src="./tracking.js?v=0"></script>
+<script src="./lunar.js?v=0"></script>
+<script src="./expedition.js?v=0"></script>
+<script src="./forge.js?v=0"></script>
+<script src="./ship.js?v=0"></script>
+<script src="./ship-interior.js?v=0"></script><script src="./cabin.js?v=0"></script><script src="./ship-trips.js?v=0"></script>
+<script src="./reserves.js?v=0"></script>
+<script src="./trials.js?v=0"></script>
+<script src="./herd.js?v=0"></script>
+<script src="./sanctuary.js?v=0"></script>
+<script src="./habitat.js?v=0"></script>
+<script src="./things.js?v=0"></script><script src="./aiming.js?v=0"></script>
+<script src="./mounts.js?v=0"></script>
+<script src="./companions.js?v=0"></script>
+<script src="./session.js?v=0"></script><script src="./coop.js?v=0"></script>
+<script src="./crew-water.js?v=0"></script>
+<script src="./rafts.js?v=0"></script>
+<script src="./joinery.js?v=0"></script>
+<script src="./timber-physics.js?v=0"></script>
+<script src="./aim-dock.js?v=0"></script>
+<script src="./builder.js?v=0"></script>
+<script src="./market-place.js?v=0"></script>
+<script src="./farmland.js?v=0"></script>
+<script src="./townland.js?v=0"></script>
+<script src="./crossroads.js?v=0"></script>
+ <script src="./commons.js?v=0"></script>
+<script src="./village-doors.js?v=0"></script>
+<script src="./camp.js?v=0"></script>
+<script src="./controller.js?v=0"></script>
+<script src="./admin.js?v=0"></script><script src="./sky-map.js"></script>
+<script src="./sunset.js?v=0"></script><script src="./sky-display.js?v=0"></script><script src="./traffic.js?v=0"></script><script src="./gear-packs.js?v=0"></script><script src="./gear.js?v=0"></script><script src="./routines.js?v=0"></script><script src="./characters.js?v=0"></script><script src="./townsfolk.js?v=0"></script><script src="./tamarack.js?v=0"></script><script src="./marksman.js?v=0"></script><script src="./trail.js?v=0"></script><script src="./giants.js?v=0"></script><script src="./pacing.js?v=0"></script><script src="./fps-counter.js?v=0"></script><script src="./speedometer.js?v=0"></script><script src="./phone-screen.js?v=0"></script><script src="./spawn.js?v=0"></script><script src="./profiler.js?v=0"></script><script src="./inertia.js?v=0"></script><script src="./workbench.js?v=0"></script><script src="./play.js?v=0"></script><script src="./flood.js?v=0"></script><script src="./earth-studio.js?v=0"></script><script src="./worlds.js?v=0"></script>
+<script src="./rest-shapes.js?v=0"></script><script src="./field-items.js?v=0"></script>
+<script src="./submarine.js?v=0"></script>
+<script src="./bodies.js?v=0"></script><script src="./pieces.js?v=0"></script><script src="./crumple.js?v=0"></script><script src="./buggy.js?v=0"></script><script src="./parkour.js?v=0"></script><script src="./journeys.js?v=0"></script>
+<script src="./sandbox.js?v=0"></script>
+<script src="./survey.js?v=0"></script>
+<script src="./event-watch.js?v=0"></script>
+<script src="./event-atlas.js?v=0"></script>
+<script src="./wild-rules.js?v=0"></script>
+<script src="./wildlife-clock.js?v=0"></script>
+<script src="./quick-find.js?v=0"></script>
+<script src="./dials.js?v=0"></script>
+<script src="./trip-guide.js?v=0"></script>
+<script src="./field-check.js?v=0"></script>
+<script src="./action-dial.js?v=0"></script>
+<script src="./garden.js?v=0"></script>
+<script src="./play-controls.js?v=0"></script>
+<script src="./shockwave.js?v=0"></script>
+<script src="./wildfire.js?v=0"></script>
+<script src="./world-events.js?v=0"></script>
+<script src="./god.js?v=0"></script>
+<script src="./quest-film.js?v=0"></script>
+<script src="./lessons.js?v=0"></script>
+<script src="./game-check.js?v=0"></script><script src="./game-list.js?v=0"></script><script src="./game-cast.js?v=0"></script><script src="./games.js?v=0"></script>
+<script src="./marine-life.js?v=0"></script>
+<script src="./field-guide.js?v=0"></script>
+<script src="./kits.js?v=0"></script>
+<script src="./cargo.js?v=0"></script>
+<script src="./market.js?v=0"></script>
+<script src="./trip.js?v=0"></script>
+<script src="./plumbing.js?v=0"></script>
+<script src="./plumbing-art.js?v=0"></script>
+<script src="./water-gauge.js?v=0"></script>
+<script src="./phone-water.js?v=0"></script>
+<script src="./phone.js?v=0"></script><script src="./pocket.js?v=0"></script>
+<script src="./game-update.js?v=0"></script>
+<script src="./button-labels.js?v=0"></script>
+<script src="./play-time.js?v=0"></script>
+<script src="./fix-desk.js?v=0"></script>
 </template>
-<script src="./account.js?v=282"></script>
-<script src="./world-vault.js?v=323" onerror="document.getElementById('phase').textContent='World loader unavailable';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script><output id="waterAdvance" role="status" hidden></output>
+<script src="./account.js?v=0"></script>
+<script src="./world-vault.js?v=0" onerror="document.getElementById('phase').textContent='World loader unavailable';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script><output id="waterAdvance" role="status" hidden></output>
 </body></html>
