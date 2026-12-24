@@ -834,7 +834,7 @@ const pad=(()=>{
   }
   // The on-screen keyboard owns its buttons over every menu, even
   // when that menu has a dedicated controller layout.
-  if(typeof padText!=='undefined'&&padText.move(now,pressed,btn,x,y))return
+  if(typeof padText!=='undefined'&&padText.move(now,pressed,btn,x,y,pitch))return
   if(globalThis.cinema?.active)return cinema.pad(pressed)
   if(globalThis.fieldGuide?.active)return fieldGuide.pad(game)
   if(globalThis.gear?.active)return globalThis.gear.pad(game,legend)

@@ -87,8 +87,8 @@ body.gamepad :is(dialog,#drawer) :focus-visible,body.gamepad :is(dialog,#drawer)
  body #hud #pacing{transform:scale(.65);transform-origin:top right}
  body.gamepad.walking #hud #padHints:not([hidden]){display:none!important}
 }
-dialog:not(#quickFind) #padText,#drawer #padText{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));position:sticky;bottom:0;z-index:50;gap:4px;background:#061727;padding:10px;border-radius:14px;box-shadow:0 0 12px #081829}
-#fieldGuide #padText{position:absolute;left:50%;width:min(520px,96%);transform:translateX(-50%);bottom:10px;max-height:95%;overflow:auto}
+dialog:not(#quickFind) #padText,#drawer #padText{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));position:sticky;bottom:0;z-index:50;gap:4px;background:#061727;padding:10px;border-radius:14px;box-shadow:0 0 12px #081829}
+#fieldGuide #padText{position:absolute;left:0;right:0;margin:0 auto;width:min(520px,96%);bottom:10px;max-height:95%;overflow:auto}
 #padText output,#padText button:last-child{grid-column:1/-1}
 #padText output{overflow:hidden;background:#204154;color:#fff;min-height:25px;padding:7px 10px;border-radius:8px;font:15px Mono}
 body.gamepad #padText button{justify-content:center;font:12px Space;min-width:0;padding:6px 0;min-height:32px;margin:0;border-radius:6px;color:white;background:#173951}

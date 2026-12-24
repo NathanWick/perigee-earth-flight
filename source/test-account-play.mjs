@@ -73,9 +73,9 @@ await g.evaluate(()=>{
  window.seek=q=>{for(let i=0;i<200&&!document.activeElement.matches(q);i++)tap(5);if(!document.activeElement.matches(q))throw Error('Cannot reach '+q)}
  window.type=text=>{
   for(const ch of text){
-   const i=[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'].indexOf(ch)
-   const at=()=>[...document.querySelectorAll('#padText button')].indexOf(document.activeElement)
-   while(at()!==i){tap(at()<i?15:14)}
+   const at=()=>document.activeElement.getBoundingClientRect(),to=[...document.querySelectorAll('#padText button')].find(b=>b.textContent===ch).getBoundingClientRect()
+   for(let i=0;i<9&&Math.abs(at().top-to.top)>2;i++)tap(13)
+   for(let i=0;i<9&&Math.abs(at().left-to.left)>2;i++)tap(15)
    tap(0)
   }
   tap(3)

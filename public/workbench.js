@@ -344,60 +344,112 @@ if(typeof ResizeObserver!=='undefined'){
 // Controller entry for names and searches. Keep the field in its real
 // dialog so its own validation, filtering and save actions still run.
 const padText=(()=>{
- let input,box,i=0,held='',again=0
- const keys=[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789','Space','⌫','Clear','Done']
+ let input,box,keys,i=0,column=0,held='',again=0,erasing=0,browsing=0,browseAt=0,live=null,fresh=false
+ // Laid out like the keyboard on a desk, so every letter is where the player
+ // already looks for it. Ten columns wide; a wide key counts for all it covers.
+ const wide={Space:3,Clear:5,Done:5}
+ const layout=[],rows=[[...'1234567890'],[...'QWERTYUIOP'],[...'ASDFGHJKL','⌫'],[...'ZXCVBNM','Space'],['Clear','Done']]
+ rows.forEach((names,row)=>{let left=0;for(const name of names){const span=wide[name]||1;layout.push({name,row,left,span});left+=span}})
+ const home=layout.findIndex(k=>k.name==='G'),middle=k=>k.left+(k.span-1>>1)
  function close(accept){
-  const el=input,value=box.firstChild.textContent
-  box.remove();box=input=null
-  if(accept){
+  const el=input,value=box.firstChild.textContent,synced=live
+  box.remove();box=input=live=null
+  if(accept&&!synced){
    el.value=value
    el.dispatchEvent(new Event('input',{bubbles:true}))
    el.dispatchEvent(new Event('change',{bubbles:true}))
   }
   el.focus()
  }
- function syncQuery(){
-  if(input.id!=='searchInput')return
+ // A live search follows each letter, and greys out the ones that lead nowhere.
+ function sync(){
+  if(!live)return
   input.value=box.firstChild.textContent
   input.dispatchEvent(new Event('input',{bubbles:true}))
+  mark()
  }
+ function mark(){
+  const next=!fresh&&live?.next?.()
+  layout.forEach((k,j)=>{
+   const letter=k.name==='Space'?' ':k.name.toLowerCase()
+   keys[j].classList.toggle('nowhere',!!next&&letter.length===1&&k.name!=='⌫'&&!next.has(letter))
+  })
+ }
+ function write(value){
+  box.firstChild.textContent=value.slice(0,input.maxLength>0?input.maxLength:64)
+  fresh=false;sync()
+ }
+ // Remembered text acts as if selected: a letter starts over, erase clears it,
+ // and a space keeps it to add another word.
+ const erase=()=>write(fresh?'':box.firstChild.textContent.slice(0,-1))
+ const space=()=>write(box.firstChild.textContent+' ')
+ function focus(j){i=j;keys[i].focus()}
  function pick(j){
-  i=j
-  if(j===39)return close(true)
-  const text=box.firstChild
-  const val=text.textContent
-  text.textContent=j===37?val.slice(0,-1):j===38?'':(val+(j===36?' ':keys[j])).slice(0,input.maxLength>0?input.maxLength:64)
-  syncQuery()
+  const {name}=layout[j]
+  i=j;column=middle(layout[j])
+  if(name==='Done')close(true)
+  else if(name==='⌫')erase()
+  else if(name==='Space')space()
+  else if(name==='Clear')write('')
+  else write((fresh?'':box.firstChild.textContent)+name)
  }
- function open(el){
-  input=el;i=0;held=''
+ // Each row wraps onto itself. Up and down keep the column, also across a
+ // wide key, so going back returns to the same letter.
+ function turn(dx,dy){
+  const at=layout[i]
+  if(dy){
+   const row=(at.row+dy+rows.length)%rows.length
+   return focus(layout.findIndex(k=>k.row===row&&column>=k.left&&column<k.left+k.span))
+  }
+  const left=dx>0?(at.left+at.span)%10:(at.left+9)%10
+  focus(layout.findIndex(k=>k.row===at.row&&left>=k.left&&left<k.left+k.span))
+  column=middle(layout[i])
+ }
+ // `options.live` lets a search follow along: next() names the characters that
+ // still match, step(d) browses the results and choose() takes one.
+ function open(el,options={}){
+  input=el;held='';erasing=browsing=0;live=options.live||null;fresh=!!options.fresh&&!!el.value
   box=document.createElement('div');box.id='padText'
   const title=document.createElement('output')
   title.textContent=el.value
   box.append(title)
-  keys.forEach((letter,j)=>{
+  keys=layout.map((k,j)=>{
    const key=document.createElement('button')
-   key.type='button';key.textContent=letter;key.onclick=()=>pick(j)
+   key.type='button';key.textContent=k.name==='Done'&&live?'Results':k.name;key.onclick=()=>pick(j)
+   if(k.name==='⌫')key.setAttribute('aria-label','Erase')
+   if(k.span>1){key.className='wide';key.style.gridColumn='span '+k.span}
    box.append(key)
+   return key
   })
-  const cancel=document.createElement('button');cancel.type='button'
-  cancel.textContent=pad.legend('B Cancel   ·   X Erase   ·   Y Done');cancel.onclick=()=>close(false);box.append(cancel)
+  const cancel=document.createElement('button');cancel.type='button';cancel.className='padTextHelp'
+  cancel.textContent=pad.legend('B Cancel   ·   X Erase   ·   RB Space   ·   Y Done');cancel.onclick=()=>close(false);box.append(cancel)
   el.closest('dialog, #drawer').append(box)
-  box.children[1].focus()
+  column=middle(layout[home]);mark();focus(home)
  }
- function move(now,pressed,btn,x,y){
+ function move(now,pressed,btn,x,y,pitch=0){
   if(!box)return false
   if(!input.getClientRects().length||pressed[1]||pressed[9]){close(false);return true}
   if(pressed[0]){pick(i);return true}
-  if(pressed[2]){box.firstChild.textContent=box.firstChild.textContent.slice(0,-1);syncQuery();return true}
   if(pressed[3]){close(true);return true}
-  const delta=btn[12]||y<-.55?-8:btn[13]||y>.55?8:btn[14]||x<-.55?-1:btn[15]||x>.55?1:0
-  if(delta&&(held!==delta||now>=again)){
-   again=now+(held===delta?140:370)
-   i=delta===8?(i-i%8+8)%40:(i+delta+40)%40
-   box.children[i+1].focus()
+  if(pressed[5]){space();return true}
+  if(live?.choose&&pressed[7]){live.choose();return true}
+  // Only a press made here erases, never the hold that opened the keyboard.
+  if(pressed[2]){erase();erasing=now+400;return true}
+  if(!btn[2])erasing=0
+  else if(erasing&&now>=erasing){erase();erasing=now+90}
+  const browse=live?.step&&Math.abs(pitch)>.55?Math.sign(pitch):0
+  if(browse&&(browsing!==browse||now>=browseAt)){live.step(browse);browseAt=now+(browsing===browse?125:360)}
+  browsing=browse
+  // A stick held off-axis goes the way it mostly points.
+  const across=Math.abs(x)>Math.abs(y)
+  const dy=btn[12]?-1:btn[13]?1:!across&&Math.abs(y)>.55?Math.sign(y):0
+  const dx=dy?0:btn[14]?-1:btn[15]?1:across&&Math.abs(x)>.55?Math.sign(x):0
+  const way=dx||dy?dx+','+dy:''
+  if(way&&(held!==way||now>=again)){
+   again=now+(held===way?105:290)
+   turn(dx,dy)
   }
-  held=delta;return true
+  held=way;return true
  }
  return {move,open,dismiss(){if(box)close(false)}}
 })()
