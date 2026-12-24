@@ -27,7 +27,9 @@ globalThis.wildfire=(()=>{
    const [u,v]=typeof alpine!=='undefined'&&alpine.local&&Number.isFinite(actor.lat)?alpine.local(actor):[x,y]
    if(actor.climate||Math.hypot(u-x,v-y)<2500)here=actor.rain
   }
-  return ramp(.12,.7,Math.max(here,globalThis.atmosphere?.rain?.(x,y)||0))
+  // Grass dries sooner than the ground under it, so only soaked ground counts.
+  const soaked=.35*(engine()?.rainSoil?.(x,y)||0)**2
+  return ramp(.12,.7,Math.max(here,soaked,globalThis.atmosphere?.rain?.(x,y)||0))
  }
  // Ask the engine once per cell what stands there. Homes, beds and other
  // builds act as a firebreak, so a fire never runs through a cabin.
