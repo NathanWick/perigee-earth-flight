@@ -57,3 +57,11 @@ Within 8 m a steep face showed pale cracked stone, and beyond a sharp curved edg
 The mouth of a cave in a steep hill had a row of tall brown spikes beside it. The rock shell takes two metres of hillside along around every opening, and only its outermost corners were pinned to the drawn ground. The rest climbed the hill in one-metre steps, painted as bare soil.
 
 In `source/rockmesh.h` every corner with unbroken ground on all four sides now lies on the drawn hill (`rim`), so only the ring that touches the opening bends away. Where that hill is steep enough for bare rock, the top half of the shell's soil range (vertex alpha 246 to 252) tells the ground shader to draw the hill's own rock there. Holes in level ground look as before. Run `node source/test-cave-entrance.mjs`.
+
+## FIRE-02 · Far forest fires jumped from place to place
+
+**Fixed · Player report, December 24, 2026**
+
+Only about 130 of up to 340 burning cells get smoke and glow. `haze()` took every second or third one from a list sorted by distance, so one flame more or less, or one step by the player, handed the smoke to other cells: up to 90% of the glow changed place in a single frame. The solid flames were cut off the same way, at 260. A far fire is also only looked at every few seconds, and new flames appeared at full strength.
+
+In `public/wildfire.js` every cell now has its own fixed `turn`, spread evenly over the ground, which decides whether it stands for its neighbours. `show()` lets brightness and smoke follow the fire smoothly, `choose()` hands solid flames over gradually, and smoke colors blend. Never pick what to draw by its position in a sorted list. Run `node source/test-far-fires.mjs`.

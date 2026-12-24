@@ -152,7 +152,8 @@ globalThis.wildfire=(()=>{
   return f
  }
  const around=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]
- const strength=c=>c.age<0?0:ramp(0,2.2,c.age)*(1-.72*ramp(.6,1,c.age/c.life))
+ const force=(age,life)=>age<0?0:ramp(0,2.2,age)*(1-.72*ramp(.6,1,age/life))
+ const strength=c=>force(c.age,c.life)
  // How much heat a flame has given off by a certain age: the sum of
  // `strength` over its life, in one step, and the glow that stays a while.
  const sum=(a,b,v)=>{const t=sat((v-a)/(b-a));return (b-a)*(t*t*t-t*t*t*t/2)+Math.max(0,v-b)}
@@ -253,7 +254,7 @@ globalThis.wildfire=(()=>{
    }else still.push(c)
   }
   f.live=still
-  while(f.embers.length&&(clock-f.embers[0].ember>9||f.embers.length>90))f.embers.shift()
+  while(f.embers.length&&(clock-f.embers[0].ember>9||f.embers.length>cellLimit))f.embers.shift()
   const done=f.live.every(c=>c.age>=c.life*.45)
   if(f.pending.length&&f.since>=(done?1.5:f.wait))commit(f,done)
   if(clock>=f.alarm){f.alarm=clock+3;warn(f)}
@@ -384,6 +385,40 @@ globalThis.wildfire=(()=>{
  // puffs add glow and smoke. Each keeps its own distance (puffs.js), so hills
  // and trees hide the ones behind them.
  let art,lit=[]
+ // What is drawn follows the fire smoothly. Far fires are only looked at
+ // every few seconds, so a flame grows and fades here in its own time, and
+ // which of many flames are drawn depends on their place, never on the order
+ // of the list. Each cell keeps its turn, spread evenly over the ground.
+ const calm=1.2,columns=130,flameRoom=flameLimit-40,near=250
+ const turn=c=>{const v=c.i*.7548776662+c.j*.569840291;return v-Math.floor(v)}
+ let shownAt=-1,share=1
+ function show(){
+  if(shownAt===clock)return
+  const passed=clock-shownAt,settle=shownAt<0||passed<0||passed>1
+  const ease=(v,to,time)=>settle?to:v+Math.max(-passed/time,Math.min(passed/time,to-v))
+  shownAt=clock
+  let n=0
+  const cell=(c,glow,fume)=>{c.force=ease(c.force||0,glow,calm);c.fume=ease(c.fume||0,fume,calm);n++}
+  for(const f of fires){
+   for(const c of f.live){const v=force(ageAt(f,c,clock),c.life);cell(c,v,.3*Math.min(1,v*2)+.7*v)}
+   for(const c of f.embers)cell(c,0,Math.max(0,.4*(1-(clock-c.ember)/9)))
+  }
+  share=ease(share,Math.min(1,columns/Math.max(1,n)),6)
+ }
+ // Which cells get solid flames: the closest ones, then by their turn.
+ function choose(seen){
+  const order=seen.filter(([,c])=>c.force>0||c.flame>0)
+  const rank=([d,c])=>d<near?d/near-2:turn(c)-.2*(c.flame||0)
+  order.sort((a,b)=>rank(a)-rank(b))
+  const passed=chosenAt<0?9:clock-chosenAt,step=passed<0||passed>1?1:passed/calm
+  chosenAt=clock
+  let used=0
+  for(const [d,c] of order){
+   used+=d<near?c.trees.length+c.things.length+3:Math.min(3,c.trees.length+c.things.length+1)
+   c.flame=Math.max(0,Math.min(1,(c.flame||0)+(used<=flameRoom?step:-step)))
+  }
+ }
+ let chosenAt=-1
  function sprites(){
   let seed=41
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
@@ -414,31 +449,35 @@ globalThis.wildfire=(()=>{
   if(!m?.flameBuffer||p.mirror&&!p.godSurvey||!p.basis||(p.body||0)!==(globalThis.groundId||0)||p.h>9000){camera=null;clear();return}
   const [x,y]=alpine.local(p),z=(p.anchor??alpine.height(p))+p.h
   camera=[x,y,p.h]
+  show()
   const seen=[]
-  for(const f of fires){
-   for(const c of f.live)seen.push([Math.hypot(c.x-x,c.y-y,c.z-z),c,f,strength(c)])
-   for(const c of f.embers)seen.push([Math.hypot(c.x-x,c.y-y,c.z-z),c,f,0])
-  }
+  for(const f of fires)for(const list of [f.live,f.embers])for(const c of list)seen.push([Math.hypot(c.x-x,c.y-y,c.z-z),c,f])
   seen.sort((a,b)=>a[0]-b[0])
+  choose(seen)
   const out=new Float32Array(m.memory.buffer,m.flameBuffer(),3+6*flameLimit)
   let n=0
-  const add=(...v)=>{if(n<flameLimit)out.set(v,3+6*n++)}
+  const add=(a,b,c,h,force,climb)=>{if(n<flameLimit&&force>.02)out.set([a,b,c,h,force,climb],3+6*n++)}
   const [wx,wy]=wind(fires[0].x,fires[0].y),speed=Math.hypot(wx,wy)||1
   const lean=Math.min(.5,speed*.03)/speed
   lit=[]
-  for(const [d,c,f,force] of seen){
+  for(const [d,c,f] of seen){
+   const force=c.force*c.flame
    if(!force)continue
    if(lit.length<2&&d<100)lit.push({c,force,d})
-   const climb=.12+.88*ramp(.8,5.5,c.age)
+   const climb=c.ember?1:.12+.88*ramp(.8,5.5,ageAt(f,c,clock))
+   // Far off, two flames stand for the whole cell. They hand over gradually.
+   const rest=ramp(near+150,near,d)
+   let k=0
    // A large cell stands for several stems. Trees burn at their own size.
-   for(const [a,b,h,ground] of c.trees)add(a,b,ground,h,force,climb)
-   for(const o of c.things)add(o.x,o.y,o.z,o.h,force,climb)
-   if(d>700&&c.trees.length)continue
+   for(const [a,b,h,ground] of c.trees)add(a,b,ground,h,force*(k++<2?1:rest),climb)
+   for(const o of c.things)add(o.x,o.y,o.z,o.h,force*(k++<2?1:rest),climb)
+   const floor=c.trees.length?ramp(850,650,d):1
+   if(!floor)continue
    const low=c.trees.length?.9:c.grass>.05?.75+.6*c.grass:.8
-   const spots=d<150?3:1,wide=f.size*.3
+   const beside=ramp(180,130,d),spots=beside?3:1,wide=f.size*.3
    for(let k=0;k<spots;k++){
     const u=c.x+Math.cos(c.spin+k*2.1)*wide,v=c.y+Math.sin(c.spin+k*2.1)*wide
-    add(u,v,(c.beds??=[])[k]??=m.elevation(u,v),-low*(spots>1?1.2:2.1)*Math.sqrt(f.size/8),force,1)
+    add(u,v,(c.beds??=[])[k]??=m.elevation(u,v),-low*(2.1-.9*beside)*Math.sqrt(f.size/8),force*floor*(k?beside:1),1)
    }
   }
   out[0]=n;out[1]=wx*lean;out[2]=wy*lean
@@ -448,7 +487,7 @@ globalThis.wildfire=(()=>{
  function haze(p,seen,x,y,z,wx,wy){
   art??=sprites()
   const puffs=[]
-  const skip=Math.max(1,Math.ceil(seen.length/130)),night=ramp(.12,-.1,p.sun?.[2]??.5)
+  const night=ramp(.12,-.1,p.sun?.[2]??.5)
   const time=clock,windy=globalThis.shockwave?.active
   const put=(e,n,u,r,alpha,kind)=>{
    // An explosion nearby blows the smoke away.
@@ -463,19 +502,25 @@ globalThis.wildfire=(()=>{
    if(alpha<.01)return
    puffs.push([depth,at[0]/W,at[1]/H,size/W,size/H,alpha,art[kind],kind==='glow'])
   }
-  for(let k=0;k<seen.length;k+=skip){
-   const [d,c,f,force]=seen[k],tall=c.trees[0]?.[2]||2.4,wide=Math.sqrt(f.size/8*Math.min(3,skip))
-   const amount=force?.3+.7*force:.4*(1-(clock-c.ember)/9)
-   if(amount<=0)continue
+  for(const [d,c,f] of seen){
+   // When many burn, those whose turn it is stand for their neighbours.
+   const part=share<1?ramp(1.12*share,.88*share,turn(c)):1,{force}=c,amount=c.fume*part
+   if(amount<=.01)continue
+   const tall=c.trees[0]?.[2]||2.4,wide=Math.sqrt(f.size/8*Math.min(3,1/share))
    // From far off, neighbouring columns merge into one tall, broad plume.
    const far=1+2.6*ramp(90,750,d)
-   if(force)put(c.x,c.y,c.z+tall*.5,(tall*.85+2)*wide*(.5+.5*far),(.26+.5*night)*force,'glow')
-   const puffs=d<500?5:6,rise=(c.trees.length?46:15)*(.5+.5*amount)*far
-   for(let j=0;j<puffs;j++){
-    const u=(time*.11+c.spin+j/puffs)%1,up=tall*.75*Math.min(1,force*2)+rise*u,drift=up*.05
+   put(c.x,c.y,c.z+tall*.5,(tall*.85+2)*wide*(.5+.5*far),(.26+.5*night)*force*part,'glow')
+   const count=5,rise=(c.trees.length?46:15)*(.5+.5*c.fume)*far
+   for(let j=0;j<count;j++){
+    const u=(time*.11+c.spin+j/count)%1,up=tall*.75*Math.min(1,force*2)+rise*u,drift=up*.05
     const roll=2.4*Math.sin(c.spin*3+u*7+j)
-    put(c.x+wx*drift+roll,c.y+wy*drift+roll*.6,c.z+up,(2.4+10*u)*wide*(c.trees.length?1:.6)*Math.sqrt(far)*(.6+.4*far),
-     amount*(c.trees.length?.46+.05*far:.26)*Math.min(1,u*7)*(1-u)**1.2,u<.16&&force>.4?'warm':u<.5?'dark':'pale')
+    const x=c.x+wx*drift+roll,y=c.y+wy*drift+roll*.6,z=c.z+up,r=(2.4+10*u)*wide*(c.trees.length?1:.6)*Math.sqrt(far)*(.6+.4*far)
+    const alpha=amount*(c.trees.length?.46+.05*far:.26)*(1+.2*ramp(350,650,d))*Math.min(1,u*7)*(1-u)**1.2
+    // One colour turns into the next. A sudden change reads as a jump.
+    const warm=ramp(.24,.1,u)*ramp(.25,.5,force),pale=ramp(.4,.6,u)
+    put(x,y,z,r,alpha*warm,'warm')
+    put(x,y,z,r,alpha*(1-warm)*(1-pale),'dark')
+    put(x,y,z,r,alpha*pale,'pale')
    }
   }
   return puffs.length?puffs:undefined
@@ -496,18 +541,19 @@ globalThis.wildfire=(()=>{
   return {gone:clock-Math.min(...fires.map(f=>f.began)),left:Math.max(0,...fires.map(lasts)),least:true}
  }
  // Burning ground from far above: neighbours within 60 m share one light.
+ // All of them count: a list of only the strongest would keep changing.
  const none=[]
  let far=none,farAt=-1
  function spots(){
   if(!fires.length)return none
   if(farAt===clock)return far
-  farAt=clock
+  farAt=clock;show()
   const cells=new Map()
   for(const f of fires)for(const c of f.live){
-   const key=Math.floor(c.x/60)+'/'+Math.floor(c.y/60),v=strength(c),q=cells.get(key)||cells.set(key,[0,0,0,0,0]).get(key)
+   const key=Math.floor(c.x/60)*65536+Math.floor(c.y/60),v=c.force,q=cells.get(key)||cells.set(key,[0,0,0,0,0]).get(key)
    if(v>0)q[0]+=c.x*v,q[1]+=c.y*v,q[2]+=c.z*v,q[3]+=v,q[4]++
   }
-  far=[...cells.values()].filter(q=>q[3]>0).sort((a,b)=>b[3]-a[3]).slice(0,48)
+  far=[...cells.values()].filter(q=>q[3]>0).sort((a,b)=>b[3]-a[3]).slice(0,240)
    .map(([x,y,z,v,n])=>[x/v,y/v,z/v+4,18+9*Math.sqrt(n),Math.min(1,.35+v*.12)])
   return far
   }
