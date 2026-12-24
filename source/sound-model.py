@@ -23,7 +23,8 @@ SPEC = dict(chop=(.34, -26), crack=(.45, -25), timber=(2.6, -22), snow=(.4, -35)
             bigboom=(7, -18), thunder=(7, -19), rumble=(4, -22), stream=(9, -20), rain=(9, -20), fire=(9, -20))
 CALLS = dict(howl=6, roar=4, bugle=4, bark=.7, bleat=1.2, yelp=1.4, growl=2.4, grunt=.9, whinny=2.5, bellow=2.5, trumpet=2.4, hoot=3, shriek=1.7,
              whistle=2, quack=.6, honk=.8, croak=1.2, chirr=1.2, meow=1.2, squawk=1, song=1.8, woof=.6)
-SPEC.update({'call-' + k: (v, -26) for k, v in CALLS.items()})
+# As loud as the made voices in wild-voices.js, which they replace.
+SPEC.update({'call-' + k: (v, -18 if k in ('growl', 'grunt') else -14.5) for k, v in CALLS.items()})
 SPEC.update({'loop-' + k: (6, -20) for k in ('breeze', 'gale', 'rush', 'roof', 'metal', 'leaves', 'hail', 'engine', 'tractor', 'electric', 'jet',
                                              'cabin', 'under', 'tyres')})
 SPEC['treefall'] = (6.2, -23)

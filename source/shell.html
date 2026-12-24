@@ -16,7 +16,7 @@
 <link rel="stylesheet" href="./play.css?v=334">
 <link rel="stylesheet" href="./sanctuary.css?v=323">
 <link rel="stylesheet" href="./gallery.css?v=323"><link rel="stylesheet" href="./navigation.css?v=334"><link rel="stylesheet" href="./workbench.css?v=321">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=334">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=335">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin?v=117">
 <link rel="stylesheet" href="./worlds.css?v=237">
 <link rel="stylesheet" href="./fix-desk.css?v=280">
@@ -631,6 +631,18 @@
    <p>Wind, fast air, storms, engines, jets, tyres and rain on roofs, metal and leaves are recordings too. Songbirds sing by day and crickets chirp at night.</p>
    <h3>Technical</h3>
    <p>The new sounds are made with ChatGPT’s Sound generation, then trimmed, softened and set to the loudness of the ones they replace. An engine is one steady recording whose pitch follows its speed. All of it decodes at 32 kHz to save memory, and the old synthesized sounds still play until the file has loaded.</p>
+  </article>
+  <article data-release="335">
+   <h3>Hear animals and follow them</h3>
+   <p>Every animal that has a voice now uses it, from the place where it really is. A wolf howls, a deer bleats, an elk bugles, and you can turn your head and walk toward the sound to find it. Far calls are soft and echo, near ones are clear. Wolves and lions answer each other. A frightened animal gives an alarm call, and one that is stalking stays silent.</p>
+   <p>Calls are occasional, but where there are animals it no longer stays quiet for long. Wolves and owls are heard mostly at night, others by day or at dawn.</p>
+   <h3>Tracks and droppings</h3>
+   <p>Animals leave prints that fit their feet: split hooves, paws with claws, webbed feet, the long hind feet of a hare. They show in snow, sand, clay, soil and faintly in grass. Droppings lie along the way, pellets from deer and flat pats from cattle.</p>
+   <p>Point at a print and choose Check, with Shift + I or R3. You see whose it is, how long ago it passed, how many went together and which way they went. Prints fade over hours, and rain washes them away.</p>
+   <h3>Fixed</h3>
+   <p>The game could close by itself when a new animal took the place of one that had died, for example after you skipped a few weeks. It no longer does.</p>
+   <h3>Technical</h3>
+   <p>One table gives each of the 144 kinds its voice, foot and droppings. 75 of them call, with 25 kinds of voice made in the browser. The way a family came home is worked out from who they are and the date, so a trail is there before you arrive, costs nothing until you are near and is never saved. The ground shader draws each print from two texels in the texture that already held boot prints. Computers without a working graphics chip hear the calls and see the droppings, but not the prints.</p>
   </article>
   <article data-release="334">
    <h3>Try the enhanced look</h3>
@@ -2631,7 +2643,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./hud-room.js?v=327"></script>
 <script src="./chart.js?v=315"></script>
 <script src="./auto-graphics.js?v=231"></script>
-<script src="./boot.js?v=334"></script>
+<script src="./boot.js?v=335"></script>
 <script src="./astronomy.min.js"></script>
 <script src="./sky-time.js?v=171"></script>
 <script src="./climate.js?v=309"></script>
@@ -2659,17 +2671,17 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./trees.js?v=334"></script>
 <script src="./collapse.js?v=334"></script>
 <script src="./enhanced.js?v=334"></script><script src="./sward.js?v=334"></script>
-<script src="./boot-dust.js?v=271"></script><script src="./footprints.js?v=324"></script>
- <script src="./upscale.js?v=332"></script><script src="./alpine.js?v=334"></script>
+<script src="./boot-dust.js?v=271"></script><script src="./footprints.js?v=335"></script>
+ <script src="./upscale.js?v=332"></script><script src="./alpine.js?v=335"></script>
 <script src="./ecology.js?v=282"></script>
 <script src="./signals.js?v=334"></script><script src="./moment.js?v=332"></script>
-<script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=337"></script><script src="./field-audio.js?v=337"></script><script src="./blast-audio.js?v=272"></script><script src="./weather-audio.js?v=337"></script><script src="./audio/score.js?v=332"></script><script src="./music.js?v=332"></script>
+<script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=337"></script><script src="./field-audio.js?v=337"></script><script src="./blast-audio.js?v=272"></script><script src="./weather-audio.js?v=337"></script><script src="./wild-voices.js?v=335"></script><script src="./wild-calls.js?v=335"></script><script src="./audio/score.js?v=332"></script><script src="./music.js?v=332"></script>
 <script src="./instruments.js?v=334"></script>
 <script src="./flight.js?v=337"></script>
 <script src="./scene-veil.js?v=285"></script>
 <script src="./divine.js?v=301"></script>
-<script src="./lives.js?v=334"></script>
-<script src="./wild-traits.js?v=312"></script>
+<script src="./lives.js?v=335"></script>
+<script src="./wild-traits.js?v=312"></script><script src="./tracks.js?v=335"></script>
 <script src="./world-bestiary.js?v=334"></script>
 <script src="./tracking.js?v=244"></script>
 <script src="./lunar.js?v=271"></script>
@@ -2701,7 +2713,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./camp.js?v=337"></script>
 <script src="./controller.js?v=333"></script>
 <script src="./admin.js?v=179"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=271"></script><script src="./traffic.js?v=316"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=333"></script><script src="./routines.js?v=330"></script><script src="./characters.js?v=320"></script><script src="./townsfolk.js?v=296"></script><script src="./tamarack.js?v=323"></script><script src="./marksman.js?v=277"></script><script src="./trail.js?v=334"></script><script src="./giants.js?v=334"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=307"></script><script src="./phone-screen.js?v=319"></script><script src="./spawn.js?v=334"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=333"></script><script src="./workbench.js?v=321"></script><script src="./play.js?v=334"></script><script src="./flood.js?v=318"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=315"></script>
+<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=271"></script><script src="./traffic.js?v=316"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=333"></script><script src="./routines.js?v=330"></script><script src="./characters.js?v=320"></script><script src="./townsfolk.js?v=296"></script><script src="./tamarack.js?v=323"></script><script src="./marksman.js?v=277"></script><script src="./trail.js?v=335"></script><script src="./giants.js?v=334"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=307"></script><script src="./phone-screen.js?v=319"></script><script src="./spawn.js?v=334"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=333"></script><script src="./workbench.js?v=321"></script><script src="./play.js?v=334"></script><script src="./flood.js?v=318"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=315"></script>
 <script src="./rest-shapes.js?v=297"></script><script src="./field-items.js?v=334"></script>
 <script src="./submarine.js?v=319"></script>
 <script src="./bodies.js?v=334"></script><script src="./pieces.js?v=334"></script><script src="./crumple.js?v=317"></script><script src="./buggy.js?v=333"></script><script src="./parkour.js?v=326"></script><script src="./journeys.js?v=326"></script>
@@ -2710,7 +2722,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./event-watch.js?v=327"></script>
 <script src="./event-atlas.js?v=331"></script>
 <script src="./wild-rules.js?v=312"></script>
-<script src="./wildlife-clock.js?v=312"></script>
+<script src="./wildlife-clock.js?v=335"></script>
 <script src="./quick-find.js?v=334"></script>
 <script src="./dials.js?v=323"></script>
 <script src="./trip-guide.js?v=286"></script>
