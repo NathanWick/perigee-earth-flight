@@ -34,7 +34,7 @@ void segment(int i,int j,int lower,V base,V tip){
  V z=norm(modelCam(tip)-modelCam(base)),x=norm(cross(projectRay(axisY),z));
  legs[pending]={modelCam(base),x,cross(z,x),z,count,count};
 }
-struct Target{U key;bool person;float size;Frame frame[9];};
+struct Target{U key;bool person;float size;Frame frame[9];int parts[2],bands[2];};
 Target targets[128];int targetCount;
 int rigEnd(int start){return start==skinStart?skinEnd:count;}
 template<class Rotate> void settle(int start,V pivot,V lift,Rotate rotate){
@@ -53,7 +53,11 @@ API(bladeProbe) float* probe(U key,int human){
   if(t.key!=key||t.person!=bool(human))continue;
   auto &body=t.frame[0];int tri=-1,part=0;
   float best=1.e8f;
-  for(int i=body.start;i+2<body.end;i+=3){
+  // Triangles the graphics card draws are borrowed along the view.
+  struct Restore{int before=count;~Restore(){count=before;}} lent;
+  bodyChip::expandNear(t.parts[0],t.parts[1],0,0,0);bodyChip::expandBands(t.bands[0],t.bands[1],0,0,0);
+  for(int i=body.start;i+2<count;i+=3){
+   if(i+2>=body.end&&i<lent.before){i=lent.before-3;continue;}
    V a=verts[i].p,b=verts[i+1].p,c=verts[i+2].p;
    float u=b.x*c.y-b.y*c.x,v=c.x*a.y-c.y*a.x,w=a.x*b.y-a.y*b.x;
    if(((u<0||v<0||w<0)&&(u>0||v>0||w>0))||ab(u+v+w)<1.e-10f)continue;
@@ -152,9 +156,12 @@ void marks(int start,U key,bool person,V origin,V axis,V side,V up,float size){
   f.end=0;
  }
  if(!key||origin.z>22||origin.z<-3)return;
- if(count>start&&origin.z<=12&&targetCount<128){
+ const bool handed=bodyChip::wearing>-2;
+ if((count>start||handed)&&origin.z<=12&&targetCount<128){
   auto &t=targets[targetCount++];
   t.key=key;t.person=person;t.size=size;
+  t.parts[0]=t.parts[1]=bodyChip::used;t.bands[0]=t.bands[1]=bodyChip::bandsUsed;
+  if(handed){t.parts[0]=bodyChip::firstPart;t.bands[0]=bodyChip::firstBand;}
   for(int i=0;i<9;i++)t.frame[i]=frames[i];
  }
  if(!cursor)return;
@@ -203,6 +210,12 @@ bool bandage(U key){
   if(wrapped[j]==key)return true;
   if(wrapped[j]<key)low=j+1;else high=j-1;
  }
+ return false;
+}
+// Does this animal wear something that has to be fitted to its triangles?
+bool marked(U key){
+ if(bandage(key))return true;
+ for(int j=key&&cursor?heads[bucket(key)]:0;j;j=cuts[j-1].next)if(cuts[j-1].id==key)return true;
  return false;
 }
 // Clip a band from the posed torso so it fits different builds.

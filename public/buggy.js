@@ -1331,10 +1331,6 @@ const buggy=(()=>{
    return big.some(o=>contacts.point(o,u,v,w,.27)?.gap<0)||posts.some(p=>Math.hypot(u-(p[0]+p[3])/2,v-(p[1]+p[4])/2)<p[6]+.3)
   }
   while(d>2&&inside(d))d-=.2
-  // Close in at once, then ease back out when the way is clear.
-  const dt=now-(lens.seen??-9)
-  if(dt<.5&&d>lens.d)d=lens.d+(d-lens.d)*(1-Math.exp(-dt*5))
-  lens.d=d;lens.seen=now
   return Math.min(k,d/length)
  }
  // What a driver, or anything that steers for one, can ask of this vehicle.

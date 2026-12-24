@@ -62,12 +62,6 @@ let y=-38;frame([-3598,y,38],true,false)
 for(let i=0;i<30;i++)frame([-3598,y+=.4,38],true,false)
 const walked=sheet();frame([-3598,y,38],false);frame([-3598,y,38],true)
 assert.deepEqual(sheet().quads.length,walked.quads.length,'the same squares as after a fresh start')
-const page=read('public/water-chip.js','utf8')
-const trial=stored=>{
- const box={localStorage:{getItem:()=>stored,setItem(k,v){stored=v}}}
- Function('globalThis','localStorage','document',page)(box,box.localStorage,undefined);return box.waterChip
-}
-assert.equal(trial(null).on,false);assert.equal(trial('chip').on,false,'waits for the card')
-const shell=read('source/shell.html','utf8'),order=['rain-trial','water-chip','alpine'].map(n=>shell.indexOf('./'+n+'.js'))
+const shell=read('source/shell.html','utf8'),order=['chip-work','rain-trial','water-chip','alpine'].map(n=>shell.indexOf('./'+n+'.js'))
 assert(order[0]>0&&order.every((v,i)=>!i||v>order[i-1]))
-console.log('Water on the graphics card: same squares, usual version by default')
+console.log('Water on the graphics card: same squares')

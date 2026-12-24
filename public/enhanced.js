@@ -1,20 +1,72 @@
 'use strict'
-// The enhanced look and the enhanced graphics work, both off by default. One
-// saved choice turns them on: perigee.enhanced is "on", "look" or "gpu".
+// The enhanced look and the enhanced graphics work. The player's choice is
+// perigee.enhanced: "off", "on", "look" or "gpu". Without one, the look comes on
+// by itself where the computer keeps play smooth with it, see frame() below.
 //   enhanced.look  soft contact shadows, bounced light, sunlight in the haze,
 //                  glow, richer colour, dense grass (sward.js), surface detail
 //   enhanced.gpu   work moved from the processor to the graphics card
-// With the choice off nothing here is built, uploaded or drawn.
+// With the look off nothing here is built, uploaded or drawn.
 globalThis.enhanced=(()=>{
  const KEY='perigee.enhanced',modes=['off','look','gpu','on']
- let mode='off',compare=false,forced=null;const heard=new Set()
+ // mode is the player's choice, null while the computer decides (auto).
+ let mode=null,auto=false,compare=false,forced=null;const heard=new Set()
  try{const v=localStorage.getItem(KEY);if(modes.includes(v))mode=v}catch{}
- const tell=()=>{for(const f of heard)f(mode)}
+ const tell=()=>{for(const f of heard)f(worn())}
  function set(next){
   mode=modes.includes(next)?next:'off'
-  try{mode==='off'?localStorage.removeItem(KEY):localStorage.setItem(KEY,mode)}catch{}
+  try{localStorage.setItem(KEY,mode)}catch{}
   tell();return mode
  }
+ // Can this computer keep up? Smooth play earns the look a try. When play stops
+ // being smooth the look comes off, and only if that helped was it to blame. A
+ // computer that failed its first try is left alone for a month. One where the
+ // look has worked starts with it, and gets three chances in one visit, because
+ // a flood or a crowd can be the cause too.
+ const AUTO='perigee.enhancedAuto',AGAIN=30*864e5,WINDOW=90,SETTLE=4000
+ let proven=false,refused=false,last=0,hold=0,n=0,sum=0,late=0,good=0,bad=0,before=0,strikes=0
+ try{const v=localStorage.getItem(AUTO);proven=v==='yes';refused=Date.now()-Number(v?.match(/^no (\d+)$/)?.[1]||0)<AGAIN}catch{}
+ const note=v=>{try{localStorage.setItem(AUTO,v)}catch{}}
+ const clear=()=>{n=sum=late=0}
+ function wear(on,now,rest=SETTLE){auto=on;good=bad=0;clear();hold=now+rest;tell()}
+ function blame(now){
+  before=0
+  if(proven&&++strikes<3){hold=now+strikes*120000;return}
+  refused=true;proven=false;note('no '+Date.now());return 'off'
+ }
+ // Called for every frame. sharp: the full resolution is drawn. able: there is a
+ // graphics chip, and neither a phone nor Performance quality rules the look out.
+ // Answers 'on' or 'off' when the player should hear about a change.
+ function frame(now,playing,sharp,able){
+  if(mode!==null)return
+  if(!able){if(auto)wear(false,now);before=last=0;return}
+  if(proven&&!strikes&&!auto&&!before&&now>=hold)wear(true,now)
+  const dt=now-last
+  if(!playing||!last||dt<=0||dt>1500){last=playing?now:0;clear();return}
+  last=now
+  if(now<hold)return
+  sum+=dt;late+=dt>21
+  if(++n<WINDOW)return
+  const mean=sum/n,slow=late>=.4*n,smooth=late<=.1*n&&mean<18.5
+  clear()
+  if(before){
+   if(!slow||mean<.92*before)return blame(now)
+   // Just as slow without it. Something else sets the pace.
+   before=0;wear(true,now,60000);return
+  }
+  if(auto){
+   // The first time it must also hold the full resolution. Later a dip is
+   // left to alpine.js, which raises it again by itself.
+   if(!slow&&(sharp||proven)){bad=0;if(!proven&&++good>=4){proven=true;note('yes')}return}
+   bad+=slow?4:1
+   if(bad>7){wear(false,now,1500);before=mean}
+   return
+  }
+  if(refused)return
+  good=smooth&&sharp?good+1:0
+  if(good>1){wear(true,now);return proven?undefined:'on'}
+ }
+ // Frames so slow that the graphics chip itself is in doubt.
+ function drop(now){if(mode!==null)set('off');else{wear(false,now);blame(now)}}
  // Reads one small picture a quarter the size of the screen or less, so the
  // cost stays about the same on a large or very sharp screen.
  const MOST=520000,UNITS={photo:20,depth:21,light:22,glow:23,beams:24,mark:25,sky:26,vapor:27,front:28,region:29,noise:30}
@@ -355,9 +407,9 @@ globalThis.enhanced=(()=>{
   return {draw}
  }
  // The speed test wears a look for a moment. The saved choice stays as it is.
- const worn=()=>forced??mode
- return {pass,set,tell,force(v){forced=modes.includes(v)?v:null},cycle(){return set(modes[(modes.indexOf(mode)+1)%4])},listen(f){heard.add(f)},
-  get chosen(){return mode},get mode(){return worn()},get on(){return worn()!=='off'},
+ const picked=()=>mode??(auto?'look':'off'),worn=()=>forced??picked()
+ return {pass,set,tell,frame,drop,force(v){forced=modes.includes(v)?v:null},cycle(){return set(modes[(modes.indexOf(picked())+1)%4])},listen(f){heard.add(f)},
+  get chosen(){return picked()},get automatic(){return mode===null},get judging(){return before>0},get mode(){return worn()},get on(){return worn()!=='off'},
   get look(){return worn()==='on'||worn()==='look'},get gpu(){return worn()==='on'||worn()==='gpu'},
   get compare(){return compare},set compare(v){compare=!!v}}
 })()
