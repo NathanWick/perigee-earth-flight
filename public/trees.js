@@ -775,8 +775,9 @@ globalThis.treeline=(()=>{
   const crisp=n=>{if(sharp)gl.texParameterf(gl.TEXTURE_2D_ARRAY,sharp.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(n,gl.getParameter(sharp.MAX_TEXTURE_MAX_ANISOTROPY_EXT)))}
   array(LEAVES,side,14,gl.RGBA8,gl.CLAMP_TO_EDGE);crisp(4)
   paintLeaves(side).forEach((data,i)=>shrink(data,side).forEach((d,k)=>gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,k,0,0,i,side>>k,side>>k,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(d.buffer,d.byteOffset,d.length))))
-  const pack=globalThis.texturePack?.(gl)||null
-  pack?.swap(gl.TEXTURE_2D_ARRAY,gl.getParameter(gl.TEXTURE_BINDING_2D_ARRAY),side,side,{unit:LEAVES,count:14})
+  // Red is light and shade, which the eye follows more than the direction.
+  const pack=globalThis.texturePack?.(gl)||null,care=[4,1,1,2]
+  pack?.swap(gl.TEXTURE_2D_ARRAY,gl.getParameter(gl.TEXTURE_BINDING_2D_ARRAY),side,side,{unit:LEAVES,count:14,care})
   const grainSide=small?256:512,grain=array(BARK,grainSide,7,gl.RGBA8,gl.REPEAT);crisp(8)
   {
    const running=gl.getParameter(gl.CURRENT_PROGRAM),press=make('out vec2 uv;void main(){vec2 at=vec2(gl_VertexID==1?2.:0.,gl_VertexID==2?2.:0.);uv=at;gl_Position=vec4(2.*at-1.,0.,1.);}','precision highp int;'+barkPaint)
@@ -839,7 +840,7 @@ globalThis.treeline=(()=>{
     const count=packed?room+(small?16:32):room
     moving={count,done:0,next:sheet(pack.shelf(wide,tall,count,levels))}
    }
-   for(;some>0&&moving.done<used;some--,moving.done++)pack.layer(album,moving.done,moving.next,moving.done,wide,tall,levels)
+   for(;some>0&&moving.done<used;some--,moving.done++)pack.layer(album,moving.done,moving.next,moving.done,wide,tall,levels,{care})
    if(moving.done<used)return
    gl.deleteTexture(album);album=moving.next;room=moving.count;packed=true;moving=null
   }
@@ -894,8 +895,8 @@ globalThis.treeline=(()=>{
     gl.blitFramebuffer(0,0,wide>>k-1,tall>>k-1,0,0,wide>>k,tall>>k,gl.COLOR_BUFFER_BIT,gl.LINEAR)
    }
    gl.bindFramebuffer(gl.FRAMEBUFFER,null)
-   if(packed)pack.layer(proof,0,album,layer,wide,tall,levels)
-   if(moving&&layer<moving.done)pack.layer(page,at,moving.next,layer,wide,tall,levels)
+   if(packed)pack.layer(proof,0,album,layer,wide,tall,levels,{care})
+   if(moving&&layer<moving.done)pack.layer(page,at,moving.next,layer,wide,tall,levels,{care})
    return layer
   }
   function build(id){

@@ -36,6 +36,8 @@ globalThis.texturePack=(()=>{
  precision highp float;precision highp int;precision highp sampler2DArray;
  uniform highp ${array?'sampler2DArray':'sampler2D'} source;
  uniform ivec4 from;uniform ivec2 size;uniform bool opaque;
+ // How much an error in each channel shows.
+ uniform vec4 care;
  out uvec4 block;
  vec4 x[16];uint pick[16];uvec4 bits;int cursor;
  void put(uint v,int n){
@@ -45,14 +47,14 @@ globalThis.texturePack=(()=>{
  }
  float sq(vec4 v){return dot(v,v);}
  // The line through the colours of a block, by its widest direction.
- void line(vec4 use,out vec4 a,out vec4 b){
+ void line(vec4 use,vec4 on,out vec4 a,out vec4 b){
   vec4 mean=vec4(0.);for(int i=0;i<16;i++)mean+=x[i];mean/=16.;
   mat4 c=mat4(0.);for(int i=0;i<16;i++){vec4 d=(x[i]-mean)*use;c+=outerProduct(d,d);}
   vec4 axis=c[0];float most=c[0][0];for(int i=1;i<4;i++)if(c[i][i]>most){most=c[i][i];axis=c[i];}
   for(int i=0;i<5;i++){float m=max(max(abs(axis.x),abs(axis.y)),max(abs(axis.z),abs(axis.w)));if(m<1e-4)break;axis=c*(axis/m);}
   float l=length(axis);axis=l<1e-4?vec4(0.):axis/l;
-  float lo=1e9,hi=-1e9;for(int i=0;i<16;i++){float t=dot(x[i]-mean,axis);lo=min(lo,t);hi=max(hi,t);}
-  a=clamp(mean+axis*lo,0.,255.);b=clamp(mean+axis*hi,0.,255.);
+  float lo=1e9,hi=-1e9;for(int i=0;i<16;i++){float t=dot((x[i]-mean)*use,axis);lo=min(lo,t);hi=max(hi,t);}
+  axis*=on/max(use,vec4(1e-3));a=clamp(mean+axis*lo,0.,255.);b=clamp(mean+axis*hi,0.,255.);
  }
  // Move both ends to where the chosen steps leave the least error.
  void settle(float w[16],inout vec4 a,inout vec4 b){
@@ -74,15 +76,15 @@ globalThis.texturePack=(()=>{
   if(opaque)for(int i=0;i<16;i++)x[i].a=255.;
   bool same=true;for(int i=1;i<16;i++)same=same&&x[i]==x[0];
   int n=opaque?4:3;float top=opaque?15.:7.,best=1e18;
-  vec4 a,b;line(vec4(1.),a,b);
+  vec4 a,b;line(care,vec4(1.),a,b);vec4 heed=care*care;
   uvec4 A,B;vec4 GA,GB;uint keep[16];float w[16];
   for(int pass=0;pass<(same?1:3);pass++){
    vec4 ga,gb;uvec4 ca=code(a,ga),cb=code(b,gb);if(opaque)ga.a=gb.a=255.;
-   vec4 d=gb-ga;float l=max(dot(d,d),1e-6),e=0.;
+   vec4 d=gb-ga;float l=max(dot(d*heed,d),1e-6),e=0.;
    for(int i=0;i<16;i++){
-    uint k=uint(clamp(floor(dot(x[i]-ga,d)/l*top+.5),0.,top));
+    uint k=uint(clamp(floor(dot((x[i]-ga)*heed,d)/l*top+.5),0.,top));
     uint u=opaque?k<<2|k>>2:k<<3|k;u+=u>32u?1u:0u;
-    pick[i]=k;w[i]=float(u)/64.;e+=sq(ga+d*w[i]-x[i]);
+    pick[i]=k;w[i]=float(u)/64.;e+=sq((ga+d*w[i]-x[i])*care);
    }
    if(e<best){best=e;A=ca;B=cb;GA=ga;GB=gb;keep=pick;}
    settle(w,a,b);
@@ -120,13 +122,13 @@ globalThis.texturePack=(()=>{
   for(int i=0;i<16;i++)x[i]=floor(texelFetch(source,${array?'ivec3(min(at+ivec2(i&3,i>>2),size-1),from.z)':'min(at+ivec2(i&3,i>>2),size-1)'},from.w)*255.+.5);
   if(opaque)for(int i=0;i<16;i++)x[i].a=255.;
   bool same=true;for(int i=1;i<16;i++)same=same&&x[i]==x[0];
-  float best=1e18;vec4 a,b;line(vec4(1.),a,b);
+  float best=1e18;vec4 a,b;line(care,vec4(1.),a,b);vec4 heed=care*care;
   vec4 A,B;uint pa,pb;uint keep[16];float w[16];
   for(int pass=0;pass<(same?1:3);pass++){
-   uint la,lb;vec4 ga=snap(a,la),gb=snap(b,lb),d=gb-ga;float l=max(dot(d,d),1e-6),e=0.;
+   uint la,lb;vec4 ga=snap(a,la),gb=snap(b,lb),d=gb-ga;float l=max(dot(d*heed,d),1e-6),e=0.;
    for(int i=0;i<16;i++){
-    uint k=uint(clamp(floor(dot(x[i]-ga,d)/l*15.+.5),0.,15.));
-    pick[i]=k;w[i]=w4[k]/64.;e+=sq(floor(ga+d*w[i]+.5)-x[i]);
+    uint k=uint(clamp(floor(dot((x[i]-ga)*heed,d)/l*15.+.5),0.,15.));
+    pick[i]=k;w[i]=w4[k]/64.;e+=sq((floor(ga+d*w[i]+.5)-x[i])*care);
    }
    if(e<best){best=e;A=ga;B=gb;pa=la;pb=lb;keep=pick;}
    settle(w,a,b);
@@ -136,13 +138,14 @@ globalThis.texturePack=(()=>{
   if(best>40.&&!same)for(int r=0;r<4;r++){
    for(int i=0;i<16;i++){x[i]=plain[i];if(r>0){float t=x[i].a;x[i].a=x[i][r-1];x[i][r-1]=t;}}
    if(opaque&&r==0)continue;
+   vec4 mind=care;if(r>0){mind.a=care[r-1];mind[r-1]=care.a;}
    float lo=255.,hi=0.;for(int i=0;i<16;i++){lo=min(lo,x[i].a);hi=max(hi,x[i].a);}
-   vec4 c,d;line(vec4(1.,1.,1.,0.),c,d);
+   vec4 c,d;line(vec4(mind.rgb,0.),vec4(1.,1.,1.,0.),c,d);vec3 weigh=mind.rgb*mind.rgb;
    float span=max(hi-lo,1e-6),fixed_=0.;uint side[16];
-   for(int i=0;i<16;i++){uint k=uint(clamp(floor((x[i].a-lo)/span*3.+.5),0.,3.));side[i]=k;float v=floor(mix(lo,hi,w2[k]/64.)+.5)-x[i].a;fixed_+=v*v;}
+   for(int i=0;i<16;i++){uint k=uint(clamp(floor((x[i].a-lo)/span*3.+.5),0.,3.));side[i]=k;float v=floor(mix(lo,hi,w2[k]/64.)+.5)-x[i].a;fixed_+=v*v*mind.a*mind.a;}
    for(int pass=0;pass<2;pass++){
-    vec3 ga=seven(c.rgb),gb=seven(d.rgb),l=gb-ga;float e=fixed_,n=max(dot(l,l),1e-6);
-    for(int i=0;i<16;i++){uint k=uint(clamp(floor(dot(x[i].rgb-ga,l)/n*3.+.5),0.,3.));pick[i]=k;w[i]=w2[k]/64.;vec3 v=floor(ga+l*w[i]+.5)-x[i].rgb;e+=dot(v,v);}
+    vec3 ga=seven(c.rgb),gb=seven(d.rgb),l=gb-ga;float e=fixed_,n=max(dot(l*weigh,l),1e-6);
+    for(int i=0;i<16;i++){uint k=uint(clamp(floor(dot((x[i].rgb-ga)*weigh,l)/n*3.+.5),0.,3.));pick[i]=k;w[i]=w2[k]/64.;vec3 v=floor(ga+l*w[i]+.5)-x[i].rgb;e+=dot(v*weigh,v);}
     if(e<best){best=e;turn=r;A=vec4(ga,lo);B=vec4(gb,hi);other=pick;lone=side;}
     settle(w,c,d);
    }
@@ -196,7 +199,7 @@ globalThis.texturePack=(()=>{
   function link(){
    for(const q of Object.values(programs)){
     if(!gl.getProgramParameter(q.p,gl.LINK_STATUS))throw Error(gl.getAttachedShaders(q.p).map(s=>gl.getShaderInfoLog(s)).join(' ')||gl.getProgramInfoLog(q.p))
-    for(const key of ['from','size','opaque','source'])q[key]=gl.getUniformLocation(q.p,key)
+    for(const key of ['from','size','opaque','source','care'])q[key]=gl.getUniformLocation(q.p,key)
    }
   }
   const page=gl.createTexture(),frame=gl.createFramebuffer(),blank=gl.createVertexArray(),bridge=gl.createBuffer()
@@ -221,10 +224,10 @@ globalThis.texturePack=(()=>{
    gl.bindBuffer(gl.PIXEL_PACK_BUFFER,bridge);gl.bufferData(gl.PIXEL_PACK_BUFFER,COLS*ROWS*16,gl.STREAM_COPY)
   })
   // One strip of blocks: draw them as numbers, then hand them to the texture.
-  function strip(from,to,target,level,[a,b],w,h,x,y,cols,rows,opaque){
+  function strip(from,to,target,level,[a,b],w,h,x,y,cols,rows,opaque,care=[1,1,1,1]){
    const use=programs[target===A]
    gl.useProgram(use.p);gl.uniform1i(use.source,gl.getParameter(gl.ACTIVE_TEXTURE)-gl.TEXTURE0)
-   gl.uniform4i(use.from,x,y,a,level);gl.uniform2i(use.size,w,h);gl.uniform1i(use.opaque,+opaque)
+   gl.uniform4i(use.from,x,y,a,level);gl.uniform2i(use.size,w,h);gl.uniform1i(use.opaque,+opaque);gl.uniform4f(use.care,...care)
    gl.bindTexture(target,from);gl.bindFramebuffer(gl.FRAMEBUFFER,frame);gl.viewport(0,0,cols,rows)
    gl.drawArrays(gl.TRIANGLES,0,3)
    gl.bindBuffer(gl.PIXEL_PACK_BUFFER,bridge);gl.readPixels(0,0,cols,rows,gl.RGBA_INTEGER,gl.UNSIGNED_INT,0);gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null)
@@ -247,8 +250,8 @@ globalThis.texturePack=(()=>{
    return t
   }
   // Pack all levels of one layer into another texture of the same shape.
-  function layer(from,a,to,b,w,h,levels,opaque=false){
-   aside(()=>{for(const [level,lw,lh,x,y,cols,rows] of strips(w,h,levels))strip(from,to,A,level,[a,b],lw,lh,x,y,cols,rows,opaque)})
+  function layer(from,a,to,b,w,h,levels,{opaque=false,care}={}){
+   aside(()=>{for(const [level,lw,lh,x,y,cols,rows] of strips(w,h,levels))strip(from,to,A,level,[a,b],lw,lh,x,y,cols,rows,opaque,care)})
   }
   const keys=[gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER,gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T],sharp=gl.getExtension('EXT_texture_filter_anisotropic')
   // A packed twin of a texture with the same settings, still empty.
@@ -264,9 +267,9 @@ globalThis.texturePack=(()=>{
    })
   }
   function* work(job){
-   const {target,texture,w,h,count,levels,opaque}=job,to=twin(job)
+   const {target,texture,w,h,count,levels,opaque,care}=job,to=twin(job)
    for(let i=0;i<count;i++)for(const [level,lw,lh,x,y,cols,rows] of strips(w,h,levels)){
-    aside(()=>strip(texture,to,target,level,[i,i],lw,lh,x,y,cols,rows,opaque))
+    aside(()=>strip(texture,to,target,level,[i,i],lw,lh,x,y,cols,rows,opaque,care))
     yield cols*rows
    }
    if(gl.isContextLost())return
@@ -294,10 +297,10 @@ globalThis.texturePack=(()=>{
   // Swap a plain RGBA8 texture for a packed one when the card gets to it.
   // unit is where it stays bound, or -1. done hears the texture that replaces
   // it. The plain one must stay unchanged until then.
-  function swap(target,texture,w,h,{unit=-1,count=1,levels=Math.floor(Math.log2(Math.max(w,h)))+1,opaque=false,done}={}){
+  function swap(target,texture,w,h,{unit=-1,count=1,levels=Math.floor(Math.log2(Math.max(w,h)))+1,opaque=false,care,done}={}){
    // BC7 holds whole blocks of four by four at the largest size.
    if(failed||!kind.astc&&(w%4||h%4))return false
-   jobs.push({target,texture,w,h,unit,count,levels,opaque,done});stats.waiting++
+   jobs.push({target,texture,w,h,unit,count,levels,opaque,care,done});stats.waiting++
    if(stats.ready&&!timer)timer=setTimeout(turn,PAUSE)
    return true
   }

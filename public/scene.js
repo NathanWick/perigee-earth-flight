@@ -1576,7 +1576,8 @@ async function buildRenderer(gl,fixedResolution=false){
    let blob=new Blob([await earthBoot.download((mobile?'compact/':'')+name+'.webp')],{type:'image/webp'}),bmp=await createImageBitmap(blob,unseen&&i===0?{resizeWidth:4096,resizeHeight:2048,resizeQuality:'high'}:{})
    let limit=Math.min(max,i===0?4096:i===1&&(innerWidth<850||earthBoot.state.level===2||earthBoot.state.level!==1&&earthBoot.state.graphics?.tier===2)?4096:8192)
    if(bmp.width>limit){
-    let small=await createImageBitmap(bmp,{resizeWidth:limit,resizeHeight:Math.round(bmp.height*limit/bmp.width),resizeQuality:'high'})
+    // Whole blocks of four, so that it can be packed (texture-pack.js).
+    let small=await createImageBitmap(bmp,{resizeWidth:limit,resizeHeight:4*Math.round(bmp.height*limit/bmp.width/4),resizeQuality:'high'})
     bmp.close();bmp=small
    }
    if(gl.isContextLost()){bmp.close();throw Error('Lost flight graphics while preparing maps')}
