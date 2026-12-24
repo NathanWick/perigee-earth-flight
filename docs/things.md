@@ -86,6 +86,17 @@ A blow has an edge and a force. The material it lands on lets some of it through
 - A house of the village, a town or a farm is one thing in `source/heaps.h`: blows add up, and at the end `forge.raze` turns it into a pile (edit 236, saved, undone with the laser). `m.houseUnder(x, y)` says which one stands there. A world keeps up to `m.houseRoom()` more.
 - Check with `node source/test-damage.mjs` and `node source/test-any-tool.mjs`.
 
+## Fire, craters and blast wind
+
+What a material does in a fire is `burns` in `kinds.materials`. No fire, bomb or crater knows a kind by name.
+
+- `public/wildfire.js` is the only fire that spreads. For each patch of ground it asks the engine for trees, grass and beds, and `things.fuel(x, y, half)` for everything else. A kind joins in with `fuel(x, y, half)`, a list of `{key, name, material, x, y, z, h, time}` with `time` in seconds, and `burn(o)`, which takes the thing away and returns the id of the edit. `home: true` marks a house.
+- One fire takes at most three houses and forty other things (`homesEach`, `thingsEach`), so a spark never eats a town. What a player built out of single logs stops it, as before.
+- A burnt house is the same entry in the world as a broken one (edit 236) and a burnt bush or bench the same as a cleared one (237). That it burnt shows because the fire also scorched the ground there (48): a pile on scorched ground is drawn charred.
+- The torch asks `things.light(from, dir, length)`, the first thing on a line if it burns, and lights the fire above there.
+- A crater calls `things.impact(x, y, r, token, live)` and the front of an explosion `things.gust()`. A kind that has to follow gives an `impact` or a `gust`. `live` is false while a world loads.
+- Check with `node source/test-burning.mjs`.
+
 ## What things turn into
 
 `public/makings.js` is the game's list of goods, yields and recipes. The code that fells a tree or breaks a rock only says what happened, and this list says what the player has afterwards.
