@@ -1459,9 +1459,9 @@ const alpine=(()=>{
   // The outline of a standing tree comes from its own model.
   function outlineTree(x,y,w,h){
    const at=grownNow&&m.standTarget();if(!at)return false
-   const [tx,ty]=new Float32Array(m.memory.buffer,at,2)
+   const [tx,ty,what]=new Float32Array(m.memory.buffer,at,3)
    const a=overhead.active?overhead.width:w,b=overhead.active?overhead.height:h
-   const drawn=grown.outline(grownNow,tx,ty,a,b,Math.min(2,Math.max(.8,b/innerHeight)))
+   const drawn=grown.outline(grownNow,tx,ty,a,b,Math.min(2,Math.max(.8,b/innerHeight)),what===2)
    if(drawn){gl.useProgram(program);gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,immediate)}
    return drawn
   }
@@ -2167,7 +2167,7 @@ const alpine=(()=>{
       const yaw=actors[j+4],k=actors[j+3],feet=n=>[footing[i*4+n],footing[i*4+n+1]]
       const put=(n,a,l,z,w)=>shades.set([titan[b]+k*(Math.cos(yaw)*a-Math.sin(yaw)*l),titan[b+1]+k*(Math.sin(yaw)*a+Math.cos(yaw)*l),titan[b+2]+k*z,w],shaded*16+n*4)
       const [ra,rl]=feet(0),[la,ll]=feet(2)
-      put(0,-50,0,900,k);put(1,ra,rl,60,k);put(2,la,ll,60,k);put(3,-1100,0,80,k)
+      put(0,0,0,900,k);put(1,ra,rl,60,k);put(2,la,ll,60,k)
       shaded++
      }
     }
@@ -2234,7 +2234,7 @@ const alpine=(()=>{
    }
    grownNow=null
    if(grown&&!p.diveView&&!globalThis.groundId&&(p.body||0)===(globalThis.groundId||0)&&!m.interiorPass?.()){
-    if(grown.tend(x,y,m.standReach(),!grown.stats.squares)&&page)page.valid=false
+    if(grown.tend(x,y,m.standReach(),!grown.stats.squares,p.h)&&page)page.valid=false
     grownNow=treeScene(p,x,y,w,h);gl.useProgram(program);gl.bindVertexArray(vao);gl.viewport(0,0,w,h)
    }
    markSoil=!!soil

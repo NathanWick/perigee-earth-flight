@@ -1427,9 +1427,27 @@ API(metroPlan) View* metroPlanApi(int lot,int level){
  if(U(lot)<U(total)&&(lots[lot].lost()?level==Ruin:level>=0&&level<=lots[lot].levels)){auto &p=plan(lot,level);answer={p.count,p.items};}
  return &answer;
 }
+// While a graphics card draws real bushes (stand.h), the page leaves out the
+// ovals that stand for them. They stay in the list, which is what a walker meets.
+bool modelled=false;
+bool leafy(const Street &q,const Thing &t){
+ return (t.what==Bush||t.what==Planter)&&t.state<0&&t.count&&q.items[t.first+t.count-1].material==Leaves;
+}
+Item trimmed[1100];
 API(metroStreet) View* metroStreetApi(int i,int j){
  answer={0,nullptr};
- if(U(i)<U(columns)&&U(j)<U(rows)){auto &q=scene(i,j);answer={q.count,q.items};}
+ if(U(i)>=U(columns)||U(j)>=U(rows))return &answer;
+ auto &q=scene(i,j);answer={q.count,q.items};
+ if(!modelled)return &answer;
+ int n=0,from=0;
+ for(int k=0;k<=q.things;k++){
+  const bool last=k==q.things;
+  if(!last&&!leafy(q,q.list[k]))continue;
+  const int end=last?q.count:q.list[k].first+q.list[k].count-1;
+  for(;from<end;from++)trimmed[n++]=q.items[from];
+  from=end+1;
+ }
+ answer={n,trimmed};
  return &answer;
 }
 // The trees of one block, as shapes for the distance.
