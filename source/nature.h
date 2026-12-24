@@ -169,7 +169,8 @@ void salmon(float x,float y,float a,float phase,U id){
  bonds::Capture fish(id,24,x,y,1,a);if(fish.skip)return;
  float d=root(sq(x-X)+sq(y-Y));if(d<45)seen|=1<<24;
  LocalRig tile;space(p,a,1,d);
- anatomy::swim(24,1,phase,d,rgb(0xe55243),rgb(0x7f963f));
+ if(!beasts::draw({24,x,y,p.z,a,1,phase,d,id,sexes::seen(id,24,1),true}))
+  anatomy::swim(24,1,phase,d,rgb(0xe55243),rgb(0x7f963f));
 }
 // Local sunlight controls the length of each
 // excursion. Each family keeps a shared pace and individual feeding pauses.
