@@ -51,12 +51,10 @@ function portrait(v,w,h,i){
    if(d<0||e<0||d+e>1)continue
    const id=j*W+n,depth=(1-d-e)/v[a*4+2]+d/v[B*4+2]+e/v[C*4+2]
    if(z[id]>=depth)continue
-   z[id]=depth;let color=u[a*4+3]
-   if(w>=220){
-    let q=u[B*4+3],r=u[C*4+3]
-    const blend=k=>Math.round((color>>>k&255)*(1-d-e)+(q>>>k&255)*d+(r>>>k&255)*e)
-    color=blend(0)|(blend(8)<<8)|(blend(16)<<16)
-   }
+   z[id]=depth
+   const p=u[a*4+3],q=u[B*4+3],r=u[C*4+3]
+   const blend=k=>Math.round((p>>>k&255)*(1-d-e)+(q>>>k&255)*d+(r>>>k&255)*e)
+   const color=blend(0)|(blend(8)<<8)|(blend(16)<<16)
    pixels.writeUInt32LE((color|0xff000000)>>>0,id*4)
   }
  }

@@ -2044,9 +2044,9 @@ namespace beasts{bool has(int);}
 void coat(int start,int type,float x,float y,float z,float yaw,float size,U id,float sleep=0,U contactId=0){
  if(size<=.025f)return;
  if(beasts::has(type))sleep=0; // It folds its own legs under.
- // Sharks, rays, whales, eels, squid, jellies, frogs, insects and spiders have
- // neither fur nor scales, so nothing is printed on them.
- const bool bare=type==12||type>=27&&type<=34||type==40||type>=46&&type<=56||type>=74&&type<=99||type>=140&&type<=143;
+ // Butterflies, sharks, rays, catfish, whales, eels, squid, jellies, frogs, insects and
+ // spiders have neither fur, feathers nor scales, so nothing is printed on them.
+ const bool bare=type==11||type==12||type==23||type>=27&&type<=34||type==40||type>=45&&type<=56||type>=74&&type<=99||type>=140&&type<=143;
  bool texture=gpu&&!bare&&sq(x-X)+sq(y-Y)<=sq(31);
  // Use the encounter ID on both sides of adoption. Alter lateral build
  // and coat tone very slightly without changing reach, height or stride.

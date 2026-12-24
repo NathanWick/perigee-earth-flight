@@ -40,8 +40,9 @@ function same(old,chip,where,loose=0){
   }
   if(!found)lost++;else if(!close)tone++
  }
- assert(lost<=(loose&&old.length/12*.045),where+': triangles are missing '+[lost,old.length/12])
- if(!loose)assert(tone<=old.length/12*.001,where+': colours differ '+tone)
+ assert(lost<=(loose&&old.length/12*.02),where+': triangles are missing '+[lost,old.length/12])
+ // A corner right on the edge of a stripe may round to either side of it.
+ if(!loose)assert(tone<=old.length/12*.005,where+': colours differ '+tone)
 }
 const usual=(pass,where,least,share=.6)=>{
  drawn(pass,false);const old=drawn(pass,false),chip=drawn(pass,true)
@@ -62,19 +63,20 @@ for(let i=0;i<60;i++){stand(-3600,45+i/30);m.prepareFrame(1280,720,2,0);m.visual
 usual(1,'herd',2000,1)
 // Every kind with a body of its own (source/fauna), a meadow full of each. A
 // pose that waits and is drawn again from another place must be the same body.
-const kinds=[...new Set([...readFileSync('source/fauna-roster.h','utf8').matchAll(/case (\d+):/g)].map(q=>+q[1]))];let kindsSeen=0
+const kinds=[...new Set([...readFileSync('source/fauna-roster.h','utf8').matchAll(/case (\d+):/g)].map(q=>+q[1]))];let kindsSeen=0,clock=47
+// The clock only runs forward: animals that think their last step is still to
+// come would all take it at once.
 for(const t of kinds){
- m.wildCount(-2,1);m.wildCount(-1,.2);m.wildCount(t,1000);stand(-3600,47)
+ m.wildCount(-2,1);m.wildCount(-1,.2);m.wildCount(t,1000);stand(-3600,clock+=1)
  if(drawn(1,false).v.length<12*3000)continue
  kindsSeen++;usual(1,'kind '+t,3000)
- // Hardly any time passes, so a pose that waits is nearly the pose of now. One
- // animal, up to 4 % of the triangles, may take a step just then.
- m.noticeEnable(1);stand(-3600,47.7);drawn(1,true);stand(-3600,47.7001);c[0]+=.05;const before=m.noticeCount(1),waited=drawn(1,true),again=m.noticeCount(1)-before
+ // Hardly any time passes, so a pose that waits is nearly the pose of now.
+ m.noticeEnable(1);stand(-3600,clock+.7);drawn(1,true);stand(-3600,clock+.7001);c[0]+=.05;const before=m.noticeCount(1),waited=drawn(1,true),again=m.noticeCount(1)-before
  assert(again>0,'kind '+t+': no pose waits')
  m.noticeEnable(0);same(drawn(1,false).v,waited.v,'waiting kind '+t,.05)
 }
 assert(kindsSeen>15,'too few kinds were seen '+kindsSeen)
-m.wildCount(-2,1);stand(-3600,47)
+m.wildCount(-2,1);stand(-3600,clock+1)
 // Pick out animals all over the view. Both versions must find the same ones.
 function picks(chip){
  m.bodyChip(+chip);m.prepareFrame(1280,720,2,0);for(let i=0;i<10;i++)m.visualPass(i);m.finishFrame()
