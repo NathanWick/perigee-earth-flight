@@ -46,6 +46,10 @@ In a disposable world, hold the phone while walking, turning quickly, flying and
 
 `node source/test-game-update.mjs` runs the notice, the two-press warnings and the order of saving and reloading against a stand-in page. In a disposable profile, answer `/api/version` with a higher build. The notice should appear once during play, not over a menu or again for the next build. Press Start, go up to Refresh to update and press A. The player should come back to the same spot. Repeat as a guest in `/world`, signed in, and in God mode. A signed-in player should still have one world in Saved worlds after several refreshes.
 
+## Esc and C
+
+`node source/test-esc-play.mjs http://127.0.0.1:3000 [folder]` presses Esc on foot, with the mouse captured, in full screen, in menus and in the ship, and holds C with several tools in the air. A test browser hands Esc to the page, so also try a real Chrome window: click to capture the mouse, press Esc once, and Settings should open. Repeat in full screen, and switch to another window, which should not count as Esc.
+
 ## Voice notes
 
 `node source/test-voice-notes.mjs` checks pauses, dropped sessions, the change of session in a long note, a silent or unplugged controller and cancelling. `node source/test-voice-notes-play.mjs http://127.0.0.1:3000 [folder]` speaks a long note on the wheel with a stand-in speech service. In real Chrome, speak for over a minute without stopping. Every sentence should appear within about a second and none should go missing. Repeat with a DualSense on a USB cable: the sign should say Through your controller.
@@ -54,7 +58,7 @@ In a disposable world, hold the phone while walking, turning quickly, flying and
 
 Run `node source/test-suit-space.mjs` and `node source/test-slam.mjs`. In a disposable world, take off with a tool in hand and climb past 320 m, 6 km and 8 km in first person, then in third. The arms and tool should stay solid through each change of view. Repeat with the torch lit, in fast level flight, and on a suit trip to the Moon. Fast dive from orbit and time the fall. It should land within 20 seconds in the same view.
 
-Then hold L3, or Shift + X, during a jump and during a long fall. Each should slam straight down without switching to flight. Letting go partway should continue the fall, and a quick L3 tap should only toggle the run.
+Then hold L3, or Shift + C, during a jump and during a long fall. Each should slam straight down without switching to flight. Letting go partway should continue the fall, and a quick L3 tap should only toggle the run.
 ## Clock Square dragon
 
 `node source/test-button-labels.mjs` checks that every controller label stands on a button the game still has, names a real key and goes away with the controller. `node source/test-button-labels-play.mjs [address] [part/parts]` opens every menu, tool and God mode screen in a running game and compares pressing each labelled key with clicking the control. Set `PLACES=god,menu` for a few screens. Set `PAD` on it, or on `test-overlap-play.mjs`, to play with a named controller.

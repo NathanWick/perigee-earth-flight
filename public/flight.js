@@ -894,7 +894,7 @@ function navInput(){
  const move=walkInput()
  if(s.walk)return move
  return {level:flightDeck.settings.level,forward:keys.both?1:move.forward,side:move.side,turn:move.look,pitch:move.vertical,
-  lift:Number(!!keys.Space)-Number(!!(keys.KeyX||keys.ControlLeft||keys.ControlRight)),boost:move.boost,quick:move.quick}
+  lift:Number(!!keys.Space)-Number(!!(keys.KeyC||keys.KeyX)),boost:move.boost,quick:move.quick}
 }
 // The camera stores a relative pose. It never supplies a heading to the
 // flight integrator, including on the frame that releases free look.
@@ -1815,6 +1815,21 @@ window.addEventListener('keydown',e=>{
  e.preventDefault();e.stopImmediatePropagation()
  if(!e.repeat)toggleMenu()
 },true)
+// Esc opens Settings, and closes it again without a stop at the main menu.
+// The Back button on that page still leads to the main menu.
+function openSettings(){
+ menu(true,false,true)
+ if(!$('menu').open)return
+ playMenu.page('optionsPage');playMenu.direct=true
+}
+function closeMenuPage(){
+ if(playMenu.direct&&playMenu.current==='optionsPage'||!playMenu.back())menu(false)
+}
+// Whether C goes down here. On the ground it crouches.
+function canSink(shift=false){
+ if(s.trip||s.homing)return false
+ return !s.walk||!!(s.wings||s.swim||s.rover?.sub)||shift&&canPlunge(s)
+}
 function manual(){
  if(s.auto||s.launch||s.coast)s.freeLook=false
  s.duskCruise=s.scenic=null;s.fallFast=false
@@ -1947,13 +1962,13 @@ const landingSpeed=(()=>{
 })()
 async function full(){
  const page=(globalThis.voyage?.page||globalThis).document
- try{if(page.fullscreenElement)await page.exitFullscreen();else await page.documentElement.requestFullscreen()}catch{notify('Fullscreen unavailable')}
+ try{if(page.fullscreenElement){full.leaving=true;await page.exitFullscreen()}else await page.documentElement.requestFullscreen()}catch{notify('Fullscreen unavailable')}
 }
-$('menuBack').onclick=()=>{if(!playMenu.back())menu(false)}
+$('menuBack').onclick=closeMenuPage
 $('resumeGame').onclick=()=>menu(false)
 $('guide').onclick=()=>menu(true,true)
 $('pause').onclick=()=>menu(true)
-$('menu').oncancel=e=>{e.preventDefault();if(!playMenu.back())menu(false)}
+$('menu').oncancel=e=>{e.preventDefault();closeMenuPage()}
 soundIcon();$('sound').onclick=setAudio;$('auto').onclick=guidance;$('full').onclick=full
 $('restart').onclick=()=>{s=home();if(globalThis.groundId&&!room)return worlds.changeBody();$('padWeather').textContent='Dynamic';flightDeck.repair();firstPerson=true;selectedBody=1;openPanel('');$('weather').title='Weather · Dynamic (B)';$('weather').setAttribute('aria-pressed','false');menu(false);notify('Back on Earth')}
 function coast(){
@@ -2017,7 +2032,7 @@ const handlers={LandingSpeed:()=>landingSpeed.open(),Digit8:()=>{
  }
  if(!s.free||s.h<20000)return notify('Release thrust above 20 km for accelerated free fall')
  s.fallFast=!s.fallFast;notify(s.fallFast?'Accelerated free fall · 8 for real time':'Real time')
-},Course:toggleCourse,Digit0:toggleHover,KeyR:orbitAssist,KeyB:changeWeather,KeyL:guidance,KeyT:fastForward,KeyK:coast,KeyG:guidance,KeyF:full,KeyM:setAudio,KeyC:()=>crouch()||menu(true,true),KeyH:()=>{hidden=!hidden;document.body.classList.toggle('hide',hidden)},KeyV:()=>{if(globalThis.mounts?.camera())return;if(s.walk){if(!fieldcraft.switchCamera?.())s.third=!s.third;notify(walkingThird()?'Third person':'First person');return}firstPerson=!firstPerson;s.freeLook=false;s.orbitYaw=s.orbitPitch=0;notify(firstPerson?'Pilot view':'Chase camera')}}
+},Course:toggleCourse,Digit0:toggleHover,KeyR:orbitAssist,KeyB:changeWeather,KeyL:guidance,KeyT:fastForward,KeyK:coast,KeyG:guidance,KeyF:full,KeyM:setAudio,KeyC:()=>crouch(),KeyH:()=>{hidden=!hidden;document.body.classList.toggle('hide',hidden)},KeyV:()=>{if(globalThis.mounts?.camera())return;if(s.walk){if(!fieldcraft.switchCamera?.())s.third=!s.third;notify(walkingThird()?'Third person':'First person');return}firstPerson=!firstPerson;s.freeLook=false;s.orbitYaw=s.orbitPitch=0;notify(firstPerson?'Pilot view':'Chase camera')}}
 window.onkeydown=e=>{
  if(globalThis.fieldGuide?.active)return fieldGuide.key(e)
  if(globalThis.gear?.active)return gear.key(e)
@@ -2058,7 +2073,7 @@ window.onkeydown=e=>{
  if(!paused&&!panel&&!e.ctrlKey&&e.shiftKey&&k==='KeyP'&&globalThis.fieldPhone){
   e.preventDefault();if(!e.repeat)fieldPhone.toggle();return
  }
- if(!paused&&!panel&&s.walk&&(s.body||0)===(globalThis.groundId||0)&&!e.ctrlKey&&e.shiftKey&&k==='KeyC'&&globalThis.pocketPhone){
+ if(!paused&&!panel&&s.walk&&(s.body||0)===(globalThis.groundId||0)&&!e.ctrlKey&&e.shiftKey&&k==='KeyC'&&globalThis.pocketPhone&&!canSink(true)){
   e.preventDefault();trail.select(16);return
  }
  if(!paused&&!panel&&s.walk&&e.shiftKey&&k==='KeyJ'){e.preventDefault();globalThis.garden?.onFoot();return}
@@ -2077,7 +2092,14 @@ window.onkeydown=e=>{
  if(k==='KeyQ'&&!paused&&!panel&&!s.walk&&!s.landed){e.preventDefault();toggleCourse();return}
  if(k==='Escape'&&companions.armed){companions.arm(false);keys.KeyL=false;return}
  if(s.homing&&!s.trip&&k==='Escape'&&!panel&&!paused){flightDeck.cancel(s);displays();return}
- if(e.ctrlKey&&!(k==='ControlLeft'||k==='ControlRight'))return
+ // C goes down in the air and in water. Ctrl + C is then the tool's own C,
+ // such as copying wood.
+ if(k==='KeyC'&&!paused&&!panel&&canSink(e.shiftKey)){
+  if(!e.ctrlKey){e.preventDefault();keys.KeyC=true;keys.KeyCStart=e.timeStamp;flightKey(k);return}
+  if(s.walk&&!s.rover&&(trail.key(k)||fieldcraft.key(k)))e.preventDefault()
+  return
+ }
+ if(e.ctrlKey)return
  if(!paused&&!panel&&s.walk&&(s.wings||s.swim||e.shiftKey&&canPlunge(s))&&k==='KeyX'&&!(typeof trail!=='undefined'&&trail.removing)){keys.KeyX=true;e.preventDefault();return}
  if(!paused&&!panel&&s.skydive&&['Space','KeyE','Digit0'].includes(k)){e.preventDefault();leap();return}
  if(!paused&&!panel&&s.rover?.tractor&&k==='KeyF'){e.preventDefault();if(!e.repeat)buggy.plow();return}
@@ -2100,14 +2122,16 @@ window.onkeydown=e=>{
  if(!paused&&!panel&&typeof trail!=='undefined'&&trail.key(k)){e.preventDefault();return}
  if(!paused&&!panel&&fieldcraft.key(k)){e.preventDefault();return}
  if(!paused&&!panel&&!e.shiftKey&&k==='KeyE'&&globalThis.mounts?.key(k)){e.preventDefault();return}
- if(k==='Escape'&&document.pointerLockElement===canvas){document.exitPointerLock();return}
  if(!paused&&panel&&k==='Escape'){openPanel('');return}
  if(panel&&(k==='Enter'||k==='Space')&&$('drawer').contains(document.activeElement))return
- if(k==='Escape'&&!paused){menu(true);return}
+ if(k==='Escape'&&!paused){e.preventDefault();openSettings();return}
+ if(k==='Escape'&&$('menu').open&&!e.defaultPrevented&&!document.activeElement?.closest?.('dialog:not(#menu),#padText,#worldPrompt')){
+  e.preventDefault();closeMenuPage();return
+ }
  if(paused)return
  if(panel&&['KeyE','KeyL','KeyR','KeyT','KeyW','KeyA','KeyS','KeyD','Space','KeyX'].includes(k))openPanel('')
  if(handlers[k]){handlers[k]();e.preventDefault();return}
- if(['KeyW','KeyS','KeyA','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','ShiftLeft','ShiftRight','Space','KeyX','ControlLeft','ControlRight'].includes(k)){
+ if(['KeyW','KeyS','KeyA','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','ShiftLeft','ShiftRight','Space','KeyX'].includes(k)){
   if(s.trip||panel||s.homing)return
   e.preventDefault();shiftPress(k,e.timeStamp);keys[k]=true;keys[k+"Start"]=e.timeStamp
   if(s.walk){if(k==='Space')leap();return}
@@ -2121,7 +2145,7 @@ window.onkeyup=e=>{
   // A complete tap between display frames still earns a simulation step.
   footTap={actor:s,keys,ctrl:walkInput(),duration:Math.max(DT,Math.min(.12,(e.timeStamp-start)*.001))}
  }
- if(keys[k]&&start>=lastTime&&!s.walk&&!paused&&!panel&&!flightTap&&/^(Key[WASDX]|Space|Arrow.*|Control.*)$/.test(k)){
+ if(keys[k]&&start>=lastTime&&!s.walk&&!paused&&!panel&&!flightTap&&/^(Key[WASDXC]|Space|Arrow.*)$/.test(k)){
   flightTap={keys,ctrl:navInput(),duration:Math.max(.025,Math.min(.18,(e.timeStamp-start)*.001))}
  }
  keys[k]=false
@@ -2323,8 +2347,38 @@ for(const [id,code] of [['boost','ShiftLeft'],['ascend','Space'],['descend','Key
  }
  $(id).onlostpointercapture=()=>keys[code]=false
 }
+// The browser keeps the Esc that frees the mouse or leaves full screen to
+// itself. Tell that press from the game letting go, and act on it as on any
+// other Esc, so one press is enough.
+let letGo=false,lastEscape=-Infinity
+if(document.exitPointerLock){
+ const release=document.exitPointerLock
+ document.exitPointerLock=function(){
+  if(document.pointerLockElement)letGo=true
+  return release.call(document)
+ }
+}
+window.addEventListener('keydown',e=>{if(e.code==='Escape'&&e.isTrusted)lastEscape=performance.now()},true)
+function swallowedEscape(){
+ // Some browsers send the key as well. Losing the window is not a press.
+ clearTimeout(swallowedEscape.timer)
+ swallowedEscape.timer=setTimeout(()=>{
+  if(!started||paused||performance.now()-lastEscape<400||!document.hasFocus()||document.activeElement?.tagName==='IFRAME')return
+  canvas.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',code:'Escape',bubbles:true,cancelable:true}))
+ },70)
+}
+{
+ const page=(globalThis.voyage?.page||window).document||document
+ page.addEventListener?.('fullscreenchange',()=>{
+  if(page.fullscreenElement)return
+  if(full.leaving)full.leaving=false
+  else if(!mobileDisplay)swallowedEscape()
+ })
+}
 document.addEventListener('pointerlockchange',()=>{
  const locked=document.pointerLockElement===canvas
+ if(locked)letGo=false
+ else if(!document.pointerLockElement&&!letGo)swallowedEscape()
  if(!locked)releaseSteering()
  else if(!s.walk&&!steering)document.exitPointerLock()
  drag=null;document.body.classList.toggle('locked',locked)
