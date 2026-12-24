@@ -44,7 +44,7 @@ its own starts with the last choice. The shared world never takes a player's sky
 - The clouds are ray marched between 1,800 and 4,600 m from the same weather map as before (`weatherField`), so they hang where they always did and shade the land. `openAir(1)` tells the engine to leave its painted clouds out of the sky.
 - A fault in either part switches only that part off (`guarded`). If the game would give up the graphics card for being too slow, it turns the enhanced look off first.
 - Compare speed of both looks uses the test in rain-trial.js: eight turns of 2.6 seconds, with the resolution held still. `enhanced.force` wears a look for the test and leaves the choice alone.
-- Texture units 20 to 30, bound again each time (20 is shared with the trodden grass). `enhanced.compare=true` shows the current look on the left half.
+- Texture units 20 to 30, bound again each time (30 is shared with the trodden grass). `enhanced.compare=true` shows the current look on the left half.
 - Phones: a canvas without alpha and with smoothed edges copies only into RGB8, so the pass tries both formats.
 - Tests: `node source/test-enhanced.mjs`.
 
@@ -57,7 +57,7 @@ its own starts with the last choice. The shared world never takes a player's sky
 - `sward.tread.press(x,y,r,yaw,seconds)` lays the field flat. People, animals and vehicles call it through `things.around`. It is a look only and is never saved. Grass has no contact.
 - Fire, hoeing, floods, snow, roads and farms clear or change grass through the same checks as before. `swardStamp()` says when the patches must be read again.
 - Settings, Graphics, Grass: Full, Light, Simple (`perigee.grass`). Simple, the software renderer and the Moon use the engine's own tufts (`flora()`). A computer that falls behind goes to Simple before it gives up the graphics card.
-- Texture units 31 (patches) and 20 (trodden ground, bound again every frame).
+- Texture units 31 (patches) and 30 (trodden ground, bound again every frame). Whole numbers must never lie on a unit that the surface program reads (19 to 21): every draw of the ground then fails.
 - Tests: `node source/test-sward.mjs`.
 
 ## Third person camera and body

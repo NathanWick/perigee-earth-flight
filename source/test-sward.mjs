@@ -88,6 +88,11 @@ tread.press(10.2,-7.4,.3,0,45);tread.clear(1+16,-1);assert.equal(tread.flat(10.2
 tread.press(3,3,.3,0,45);tread.tick(9000);assert.equal(tread.flat(3,3),0,'years later nothing is left')
 // Fewer blades with distance, without a step.
 for(let d=1;d<489;d++){const a=sward.thick(d),b=sward.thick(d+1);assert(b<=a+1e-9&&b>a*.8)}
+// Its pictures hold whole numbers. On a unit that the surface program reads,
+// every draw of the ground would fail.
+{const units=name=>[...read('public/'+name+'.js','utf8').matchAll(/\b(?:FIELD|TREAD|SKIN|RING|UNIT|BARK|CARDS)=(\d+)/g)].map(v=>+v[1]),mine=units('sward')
+ assert.equal(mine.length,2)
+ for(const name of ['water-chip','body-chip','trees'])for(const u of units(name))assert(!mine.includes(u),name+' also uses texture unit '+u)}
 const shell=read('source/shell.html','utf8'),order=['sward','alpine'].map(n=>shell.indexOf('./'+n+'.js'))
 assert(order[0]>0&&order[1]>order[0]&&shell.includes('id="grassSetting"'))
 console.log('Fields: one thing with a few facts, by place, date, fire and feet')

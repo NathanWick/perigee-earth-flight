@@ -11,7 +11,9 @@ globalThis.sward=(()=>{
  // the far edge.
  // Grass starts between the first pair of distances and ends in the second.
  const LEVELS=[{size:1,from:-2,open:-1,shut:36,end:54,most:92},{size:4,from:34,open:50,shut:165,end:235,most:12},{size:8,from:150,open:190,shut:370,end:490,most:1}]
- const FIELD=31,TREAD=20,REACH=LEVELS[2].end
+ // Both hold whole numbers, so no other program may read a flat or layered
+ // picture from these units.
+ const FIELD=31,TREAD=30,REACH=LEVELS[2].end
  const wrap=(v,n)=>((v%n)+n)%n
  // Blades for each square metre at a distance, on full settings.
  const thick=d=>d<9?92:d<56?92*(9/d)**1.55:5.4*(56/d)**1.65
