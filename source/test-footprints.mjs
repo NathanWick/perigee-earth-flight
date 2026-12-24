@@ -21,14 +21,30 @@ const go=(q,x,y,seconds,dt=1/60,world='a',rain=0)=>{
  marks.forEach((p,i)=>{
   if(i)assert(p.side===-marks[i-1].side&&p.x>marks[i-1].x,'feet alternate along the way')
   // Facing east, the right boot is to the south.
-  assert(Math.abs(p.y+p.side*.125)<1e-9);assert.equal(p.deep,1)
+  // No step is a copy of another, and none strays far from the boot.
+  assert(Math.abs(p.y+p.side*.125)<.03);assert(p.deep>.85&&p.deep<=1);assert(Math.sin(p.yaw-q.yaw)*p.side>0,'toes point out')
  })
  assert.equal(texels(),marks.length)
+ assert.equal(new Set(marks.map(p=>p.yaw)).size,marks.length)
  // The same walk at 8 frames a second leaves the same trail.
  const fine=marks.map(p=>p.x);f.reset();assert.equal(texels(),0)
  go(suit(),-20,0,4,1/8)
  assert(Math.abs(f.count-fine.length)<=1);f.marks.forEach((p,i)=>fine[i]&&assert(Math.abs(p.x-fine[i])<.12))
 }
+// However slow the walk, no step is missed.
+for(const v of [.05,.2,.29,.5,1]){
+ f.reset();const q={...suit(),v};go(q,-20,0,8/v)
+ const heard=Math.floor(q.stride/Math.PI);assert(Math.abs(f.count-heard)<=1,v+' m/s: '+f.count+' of '+heard)
+ f.marks.forEach((p,i)=>i&&assert.equal(p.side,-f.marks[i-1].side))
+}
+// Coming to rest sets both boots down, once, and removes no print.
+let pairs=0
+for(let x=-20;x>-21;x-=.05){
+ f.reset();const q=suit(),[a,b]=go(q,x,0,.5),kept=[...f.marks];q.v=0;go(q,a,b,1)
+ assert(kept.every(p=>f.marks.includes(p)));assert.equal(texels(),f.count);pairs+=f.count-kept.length===2
+ assert(f.marks.some(p=>p.side>0&&Math.abs(p.x-a)<.75)&&f.marks.some(p=>p.side<0&&Math.abs(p.x-a)<.75),'both boots stand')
+}
+assert(pairs>5)
 // Grass keeps no prints, and sand takes a shallower one than snow.
 f.reset();go(suit(),-3,0,2);assert(f.marks.length&&f.marks.every(p=>Math.abs(p.x)>=1));assert(f.marks.at(-1).deep<f.marks[0].deep)
 // Nothing in the air, in water, while driving or on a floor above the ground.
@@ -49,7 +65,7 @@ f.reset();{
 }
 // Digging, floods and a thaw take them away. So does time, sooner in snowfall.
 for(const change of [()=>rise=-.5,()=>wet=()=>.2,()=>kind=()=>5]){
- const was=kind;f.reset();const [x]=go(suit(),-20,0,3,1/60,'b');assert(f.count);change()
+ const was=kind;f.reset();const [x]=go(suit(),-20,0,3,1/60,'b');f.step(field,{...suit(),v:0},x,0,0,.02,'b');assert(f.count);change()
  for(let i=0;i<40;i++)f.step(field,{...suit(),v:0},x,0,rise,.02,'b')
  assert.equal(f.count,0);rise=0;wet=()=>0;kind=was
 }
@@ -59,7 +75,7 @@ const lasting=rain=>{f.reset();const [x]=go(suit(),-20,0,1,1/60,'b');let t=0;whi
 f.reset();go({...suit(),v:6},-9000,0,1500,1/30,'b');assert(f.count<=2400);assert(texels()<200)
 // Friends leave a trail too, from the place and heading a room sends.
 f.reset();{const q={...suit(),v:0};for(let i=0;i<200;i++)f.step(field,q,-20,0,0,.02,'b',0,[{id:'x',x:-30+i*.06,y:4,yaw:Math.PI/2,v:3,lift:0,foot:true}])
- assert(f.count>10&&f.count<17);assert(f.marks.every(p=>Math.abs(p.y-4)<.13))}
+ assert(f.count>6&&f.count<11);assert(f.marks.every(p=>Math.abs(p.y-4)<.16))}
 // The real engine: snow at Pinecrest Green, sand in the dunes, rock-dust far out.
 m.resetWorld();m.seedVillage()
 for(const [x,y,want] of [[611,278,8],[3501,-3220,7]]){
