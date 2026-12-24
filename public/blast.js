@@ -1073,14 +1073,17 @@ globalThis.blastPass=(gl,small,bare=false)=>{
  const dot=(a,i,v)=>a[i]*v[0]+a[i+1]*v[1]+a[i+2]*v[2]
  // Part of the view a blast can cover, in the -1..1 range.
  function bounds(v,axes,lens,wide,top,low=-.3*wide){
-  let a=1,b=1,c=-1,d=-1,behind=0
+  let a=1,b=1,c=-1,d=-1,behind=0,past=15
   for(let i=0;i<8;i++){
-   const q=[v[0]+(i&1?wide:-wide),v[1]+(i&2?wide:-wide),v[2]+(i&4?top:low)],depth=dot(axes,6,q)
+   const q=[v[0]+(i&1?wide:-wide),v[1]+(i&2?wide:-wide),v[2]+(i&4?top:low)],depth=dot(axes,6,q),u=dot(axes,0,q),t=dot(axes,3,q)
+   past&=(u<-lens[0]*depth?1:0)|(u>lens[0]*depth?2:0)|(t<-lens[1]*depth?4:0)|(t>lens[1]*depth?8:0)
    if(depth<1){behind++;continue}
-   const sx=dot(axes,0,q)/(depth*lens[0]),sy=dot(axes,3,q)/(depth*lens[1])
+   const sx=u/(depth*lens[0]),sy=t/(depth*lens[1])
    a=Math.min(a,sx);c=Math.max(c,sx);b=Math.min(b,sy);d=Math.max(d,sy)
   }
-  if(behind===8)return null
+  // With a corner behind the eye the rest may still lie wholly past one edge
+  // of the view. Then it is out of sight and costs nothing.
+  if(behind===8||past)return null
   if(behind)return [-1,-1,1,1]
   a=Math.max(-1,a);b=Math.max(-1,b);c=Math.min(1,c);d=Math.min(1,d)
   return c>a&&d>b?[a,b,c,d]:null
@@ -1196,6 +1199,7 @@ globalThis.blastPass=(gl,small,bare=false)=>{
     plot(b.land);gl.uniform1i(at.ground,GROUND);gl.uniform2f(at.plot,b.land?.half||0,b.land?.highest||0)
    }
    gl.drawArrays(gl.TRIANGLES,0,3)
+   globalThis.eventAtlas?.drew(b.q.event||'strikes',{pixels:Math.round(cover*scale*scale),steps:lite?b.sea?46:34:72},b.q)
    gl.bindFramebuffer(gl.FRAMEBUFFER,target);gl.viewport(0,0,w,h)
    gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);clip(w,h,4)
    at=use(set.lay);place(at)

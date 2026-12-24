@@ -113,14 +113,14 @@ Task<bool> chain(int size){
   }
  }
  for(int j=0;j<joints;j++)if(!joint[j].gone&&!placed[j])co_return false;
- co_await eachCell(size,[&](int i){auto &s=state[i];s.pool=0;s.feeder=s.arrival=-1;s.turn=0;s.role=s.side;});
+ co_await eachCell(size,[&](int i){auto &s=state[i];s.pool=s.basin=0;s.feeder=s.arrival=-1;s.turn=0;s.role=s.side;});
  auto below=[&](int j,int k){for(;k>=0;k=joint[k].up)if(k==j)return true;return false;};
  // Forget what the solution of one dam wrote, before it is solved again.
  auto undo=[&](int j)->Task<>{
   co_await eachCell(size,[&](int i){
    auto &s=state[i];
    if(s.turn!=j+1)return;
-   s.turn=0;s.pool=0;s.feeder=s.arrival=-1;cells[i].head=dry;
+   s.turn=0;s.pool=s.basin=0;s.feeder=s.arrival=-1;cells[i].head=dry;
    if(s.side!=Land)s.side=s.role=Channel;
   });
  };
@@ -139,7 +139,7 @@ Task<bool> chain(int size){
   int count=co_await fill(start,Held,state[start].side);
   for(int a=0;a<count;a++){
    int i=path[a];auto &s=state[i];
-   s.side=s.role=to;s.turn=j+1;s.pool=0;s.feeder=s.arrival=-1;cells[i].head=dry;
+   s.side=s.role=to;s.turn=j+1;s.pool=s.basin=0;s.feeder=s.arrival=-1;cells[i].head=dry;
   }
  };
  int tries=0;

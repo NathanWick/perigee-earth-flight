@@ -99,6 +99,18 @@ Every tunnel ended ahead in a hard-edged black patch, and rock, stalactites, ore
 
 Limit: daylight at a mouth more than 168 m away is a plain patch in the color of the sky. Run `node source/test-cave-depths.mjs`.
 
+## CAVE-04 · A dug cave stream stood in blocks and stopped at the cut
+
+**Fixed · Player report, December 24, 2026**
+
+Where a stream on a ledge was dug through, the water stood in the gap as square pillars, covered the floor of the cut as a slab and ended there with straight sides. The banks of the stream had teeth of one to two metres.
+
+- Pillars: a cell of water kept its old height when the floor under it was dug away, then sank slowly. It now falls with the floor.
+- The slab: every dug metre downhill of the brook got the same thin sheet, and natural floor none. The water now follows the ground out of the cut and soaks away.
+- Teeth: water was drawn in whole metres, and far from the start the rock is sampled every other metre. The surface is now cut along the waterline.
+
+Run `node source/test-cave-stream.mjs`.
+
 ## FIRE-02 · Far forest fires jumped from place to place
 
 **Fixed · Player report, December 24, 2026**

@@ -137,9 +137,56 @@ globalThis.makings=(()=>{
   if(goods[name])throw Error('A pack already holds '+name)
   goods[name]=row
  }
+ // One rule for every exchange between two that meet: a sale, a wage, a gift,
+ // a meal, a theft, a full tank. A row says what each side gives. The other
+ // side gets that, unless `gets` says what it turns into on the way. `left` is
+ // what stays behind with someone afterwards, such as peel or dung.
+ //  sale   {who:{gives:{coins:5}},what:{gives:{bread:1},left:{crumbs:1}}}
+ //  meal   {who:{gives:{hay:1}},what:{gets:{strength:3},left:{dung:1}}}
+ //  theft  {part:true,what:{gives:{coins:10}}}
+ // It happens whole or not at all. `part` takes what there is instead.
+ // A holder answers count(k), take(k,n), add(k,n) and room(k), the most that
+ // still fits. Nobody here knows whether it is a pack, a market or a wolf.
+ function deal(row,who,what,times=1,value=n=>n){
+  const at={who,what},gives={},gets={},sum=list=>{
+   const out={}
+   for(const [k,v] of Object.entries(list||{})){const n=Math.round(value(v)*times);if(!Number.isSafeInteger(n)||n<0)return null;if(n)out[k]=n}
+   return out
+  }
+  for(const side of ['who','what']){
+   const list=sum(row[side]?.gives)
+   if(!list)return {ok:false,why:'amount'}
+   for(const k in list){
+    const has=at[side].count(k)
+    if(has>=list[k])continue
+    if(!row.part)return {ok:false,why:'short',side,good:k}
+    if(has>0)list[k]=has;else delete list[k]
+   }
+   gives[side]=list
+  }
+  if(row.part&&!Object.keys(gives.who).length&&!Object.keys(gives.what).length)return {ok:false,why:'nothing'}
+  for(const [side,other] of [['who','what'],['what','who']]){
+   const list=row[side]?.gets?sum(row[side].gets):{...gives[other]},rest=sum(row[side]?.left)
+   if(!list||!rest)return {ok:false,why:'amount'}
+   for(const k in rest)list[k]=(list[k]||0)+rest[k]
+   for(const k in list){
+    const room=at[side].room(k)+(gives[side][k]||0)
+    if(list[k]<=room)continue
+    // A thief with full pockets leaves the rest where it was.
+    if(row.part&&room>0&&gives[other][k]===list[k]){gives[other][k]=list[k]=room;continue}
+    return {ok:false,why:'full',side,good:k}
+   }
+   gets[side]=list
+  }
+  for(const side in gives)for(const k in gives[side])at[side].take(k,gives[side][k])
+  for(const side in gets)for(const k in gets[side])at[side].add(k,gets[side][k])
+  return {ok:true,gives,gets}
+ }
+ // The plainest holder: a list of amounts, and how much of each fits.
+ const holder=(has={},most={})=>({has,most,count:k=>has[k]||0,take(k,n){has[k]-=n},add(k,n){has[k]=(has[k]||0)+n},room:k=>(most[k]??Infinity)-(has[k]||0)})
  // Run once everything has joined.
  function check(){
   for(const r of recipes)for(const k in {...r.needs,...typeof r.gives==='object'?r.gives:{}})if(!goods[k])throw Error(r.key+' takes '+k+', which no pack can hold')
  }
- return {goods,finds,ground,becomes,bindings,builds,recipes,campfire,one,price,from,join,check}
+ return {goods,finds,ground,becomes,bindings,builds,recipes,campfire,one,price,from,deal,holder,join,check}
 })()

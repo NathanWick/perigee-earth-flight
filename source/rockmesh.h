@@ -707,6 +707,13 @@ void draw(bool reuse=false){
    if(localCell(x,y)&&tile(x,y).patch)cuts[256+x+ox-cutX+512*(256+y+oy-cutY)]=255;
   }
  }
+ // In a frame that also renews the land outside, or right after a dig, the
+ // ground can fill the whole buffer, and the end of the cave used to be left
+ // out. No forest is drawn from under rock, so the rock may use its part. Keep
+ // the same room for what follows.
+ const int limit=vertexLimit,start=count;
+ depths::cramped=false;
+ if(gpu&&underground())vertexLimit=CAP+groveBudget;
  V shift=(retained.eye-eye)+(retained.tail-cameraTail);
  for(int i=1;i<=nn;i++)nodes[i].p=projectRay(nodes[i].adj+shift);
  for(int j=0;j<nf;j++){
@@ -732,12 +739,8 @@ void draw(bool reuse=false){
  depths::draw(holds,bored);
  if(!deep&&hollows::near(X,Y)){
   ++flowstone::stamp;
-  // Right after a dig the ground and the rock can fill the whole buffer, and
-  // the stones of the cave used to be left out. No forest is drawn from under
-  // rock, so they may use its part. Keep the same room for what follows.
-  const int limit=vertexLimit;
-  if(gpu&&underground())vertexLimit=CAP+90000;
-  for(int a=0;a<nq&&count<vertexLimit-30000;a++){
+  for(int a=0;a<nq;a++){
+   if(count>=vertexLimit-30000){depths::cramped=true;break;}
    if(!localCell(queue[a].x,queue[a].y))continue;
    int x=ox+queue[a].x,y=oy+queue[a].y;
    const auto &c=load(x,y);
@@ -745,7 +748,7 @@ void draw(bool reuse=false){
     auto *a=runoff::passage::at(x,y,c.line);
     // Once a chamber is wet the live mesh owns the exposed bank as
     // well. A cached apron at the original level would float over cuts.
-    if(!cut(x,y)&&(!a||a->external)&&c.water>0)flowstone::liquid(x,y);
+    if(!cut(x,y)&&(!a||a->external||runoff::passage::untouched(*a)||c.water<=0)&&c.water>-2)flowstone::liquid(x,y);
    }
    U id=seed(x,y);
    if(c.water> -4&&c.water<.4f&&(id>>24)<59)flowstone::cobbles(x,y,c,id);
@@ -756,8 +759,10 @@ void draw(bool reuse=false){
    flowstone::deposits(x,y,c,id,hollows::floor(s.y,s,0),[](int i,int j)->const Column&{return load(i,j);},
     [&](V p,float height,float width,U code,float light,bool lava){flowstone::spire(centre+p,height,width,code,light,lava);},true);
   }
-  vertexLimit=mx(limit,mn(vertexLimit,count+30000));
  }
+ // Drawing it again only helps where others had taken the room.
+ if(start<CAP/4)depths::cramped=false;
+ vertexLimit=mx(limit,mn(vertexLimit,count+30000));
 }
 }
 void cell(int x,int y){

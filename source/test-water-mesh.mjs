@@ -27,6 +27,9 @@ function overhead(east,north,z,pass){
   const area2=Math.abs((data[k+4]-data[k])*(data[k+9]-data[k+1])-
                        (data[k+5]-data[k+1])*(data[k+8]-data[k]))
   if(pass==='flood'&&area2<1e-7)continue // A genuine vertical drop.
+  // Shores are cut or drawn in along the waterline. Open water stays in
+  // whole metres, and every wet cell is counted below.
+  if(pass!=='waves'&&Math.abs(area2-1)>.0001)continue
   assert(Math.abs(area2-1)<.0001,'A water triangle must cover half a square metre, got '+area2/2)
   const a=east+Math.min(data[k],data[k+4],data[k+8])
   const b=north+Math.min(data[k+1],data[k+5],data[k+9])
@@ -100,7 +103,7 @@ m.clearFlood();m.resetWorld()
  const corners=new Map()
  for(let k=first*4;k<last*4;k+=4){
   const tag=rgba[k+3]>>>24
-  if(tag<210||tag>214||Math.abs(data[k])>2||Math.abs(data[k+1])!==1)continue
+  if(tag<210||tag>214||Math.abs(data[k])>2||Math.abs(data[k+1])<1||Math.abs(data[k+1])>1.5)continue // Drawn in under the wall.
   const key=data[k]+','+data[k+1]
   if(corners.has(key))assert.equal(corners.get(key),data[k+2],'step at '+key)
   corners.set(key,data[k+2])

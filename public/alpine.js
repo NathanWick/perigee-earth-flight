@@ -933,7 +933,7 @@ const alpine=(()=>{
    uniform vec3 depthLens;uniform vec4 lensBox;
    ${titanShader}
    ${typeof metro==='undefined'?'':metro.ground}
-   ${typeof groundDetail==='undefined'?'uniform vec2 detailMix;vec4 detailGround(vec2 ray,float width){return vec4(0.);}':groundDetail.shader}
+   ${typeof groundDetail==='undefined'?'uniform vec2 detailMix;float detailShare(float dist){return 0.;}vec4 detailGround(vec2 ray,float width){return vec4(0.);}':groundDetail.shader}
    uniform vec3 offworld; // another planet, one without air, and its local tone
    ${typeof footprints==='undefined'?'':footprints.shader}
    ${typeof regolith==='undefined'?'':regolith.ground}
@@ -1056,12 +1056,13 @@ const alpine=(()=>{
      float veil=airLayer*.000041*(1.-.75*clarity)*length(delta.xy)*smoothstep(240.,1900.,length(delta.xy))*(1.-smoothstep(180.,3100.,camera.z));
      fog=airLayer<0.?0.:1.-(1.-fog)/(1.+veil);
      vec3 haze=mix(vec3(.7569,.851,.918),vec3(.475,.545,.608),wet);
-     if(detailMix.x>0.){
+     float paged=detailShare(dist);
+     if(paged>0.){
       vec2 ray=vec2(delta.x/chartEast,delta.y);
       vec4 close=detailGround(ray,max(length(dFdx(ray)),length(dFdy(ray))));
       // On bare dust the survey's edge would show as a square from high up.
       if(offworld.y>0.)close*=1.-smoothstep(260.,950.,dist);
-      if(close.a>.002)col=mix(col,mix(close.rgb/close.a,haze,fog),close.a*detailMix.x);
+      if(close.a>.002)col=mix(col,mix(close.rgb/close.a,haze,fog),close.a*paged);
      }
      // Everything below is painted from surveys of the Earth: its cliffs,
      // valleys, rivers and streets. No other planet may wear them.
@@ -2217,9 +2218,10 @@ const alpine=(()=>{
   function drawStorm(p,w,h){
    const storm=[[twister,funnelView],[haboob,frontView]].filter(([,view])=>view?.[0])
    if(!storm.length)return
-   cost(s.eventStorm?'strikes':'storm',()=>{for(const [pass,view] of storm)pass.draw(view,{axes:config.subarray(7,16),lens:[p.fov*w/(2*h),p.fov/2],sun:config.subarray(171,174),
+   const id=s.eventStorm?'strikes':'storm'
+   cost(id,()=>{for(const [pass,view] of storm){const seen=pass.draw(view,{axes:config.subarray(7,16),lens:[p.fov*w/(2*h),p.fov/2],sun:config.subarray(171,174),
     ambient:dayLight(),
-    w,h,target:overhead.active?page.live.fb:stage,level:earthBoot.state.level})})
+    w,h,target:overhead.active?page.live.fb:stage,level:earthBoot.state.level});if(seen)globalThis.eventAtlas?.drew(id,seen)}})
    gl.useProgram(program);gl.bindVertexArray(vao)
   }
   // Prepare the ground ahead of the camera between frames, so that the next
@@ -3272,7 +3274,9 @@ const alpine=(()=>{
   const z=m.streetSign(a+5,b+5)
   if(z>-1e7&&best<24**2)p.street=[a+5-x,b+5-y,z+2.68-p.h-height(p),street,avenue]
  }
+ let groundShare=0 // How much of the picture is ground instead of globe.
  function present(p,alpha){
+  groundShare=alpha
   latestTitan=null
   p.depthLens=alpha?globalThis.fieldPhone?.lens?.(p)||0:0
   if(!alpha){
@@ -3586,7 +3590,8 @@ const alpine=(()=>{
   p.diveView=!!p.submarine||!!(p.walk&&!p.mirror&&(s.rover?.sub||p.swim&&config[21]+config[2]<-.04&&m.oceanDepth?.(renderX,renderY)>0))
   const shot=!p.diveView&&cost('strikes',()=>globalThis.worldEvents?.atmosphere(p)),burning=cost('wildfire',()=>globalThis.wildfire?.layer(p))
   const banks=!p.diveView&&cost('clouds',()=>globalThis.atmosphere?.layer?.(p,w,h,true))
-  const layer=p.diveView?[]:mistOrder(shot?.sheets||[],[shot?.puffs,burning,banks],!!renderer)
+  const airs=!p.diveView&&typeof giants!=='undefined'&&cost('titans',()=>giants.airs?.(p,w,h,!renderer))
+  const layer=p.diveView?[]:mistOrder(shot?.sheets||[],[shot?.puffs,burning,banks,airs],!!renderer)
   const soil=!p.diveView&&globalThis.garden?.soilLayer?.(p,w,h)
   m.diveView?.(+p.diveView)
   if(typeof metro!=='undefined')metro.tend(p,renderX,renderY)
@@ -3830,16 +3835,27 @@ const alpine=(()=>{
    if(now-floodGapAt>250){
     floodGapAt=now
     const away=!view||view.body?Infinity:Math.hypot(m.floodAway(...local(view)),view.h||0)
-    floodGap=typeof room!=='undefined'&&room||globalThis.fieldSession?0:this.notice(2.6,away,600,4)
+    floodGap=this.floodRest(away)
    }
    m.floodRefresh(floodGap)
+  },
+  // Seconds between two looks at a flood that far away.
+  floodRest(away){return typeof room!=='undefined'&&room||globalThis.fieldSession?0:this.notice(2.6,away,600,4)},
+  // How finely the ground and the water of a place are drawn: metres between
+  // two corners, and seconds between two looks at the water. Zero metres where
+  // the ground is not drawn. Nothing when the engine cannot say.
+  grain(x,y){
+   if(!m?.groundGrain)return null
+   if(!groundShare)return {ground:0,water:0,wait:0}
+   const [ground,water,wait]=new Float32Array(m.memory.buffer,m.groundGrain(x,y),3)
+   return {ground,water,wait}
   },
   // Seconds until something that moves at `speed` metres a second, `away`
   // metres off, has moved far enough to see through the current lens. One rule
   // for everything that can wait: source/notice.h, docs/notice.md.
   notice:(speed,away,near=8,most=.1)=>m?.noticeWait?m.noticeWait(speed,Math.min(1e7,away),near,most):0,
   // How often the flood is brought up to date, and how far behind it is.
-  get floodPulse(){return {every:floodGap,behind:m?.floodOwed?.()||0}},
+  get floodPulse(){return {every:floodGap,behind:m?.floodOwed?.()||0,at:away=>this.floodRest(away)}},
   fitSlice(step,cost,budget){
    stepSlice=Math.max(1/30,Math.min(.25,step*Math.max(.25,Math.min(2,.5*budget/Math.max(.05,cost)))))
   },

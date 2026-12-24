@@ -52,6 +52,7 @@ int stage,at,laps;
 int walls; // edges of the fine rock closed because nothing was known beyond
 bool touched;     // rock was changed since the last start
 bool fits,clean;  // the shape on the screen, or the one in work, knows every change
+bool cramped; // the frame had no room for all of it. The next one draws it again.
 bool stale; // a new shape is ready that the retained picture must take up
 Map& now(){return maps[shown];}
 Map& next(){return maps[shown^1];}
@@ -261,9 +262,10 @@ void grow(Map &m,const Run &r){
  }
  if(r.water>0&&r.line>r.lo&&r.line<r.hi&&m.ponds<maxPonds&&!cut(r.x,r.y)){
   auto *a=runoff::passage::at(r.x,r.y,r.line);
-  if(a&&!a->external)return;
+  if(a&&!a->external&&!runoff::passage::untouched(*a))return;
   auto &p=m.pond[m.ponds++];p.x=r.i*cell-m.x;p.y=r.j*cell-m.y;
-  for(int k=0;k<4;k++)p.tint[k]=flowstone::lakeTone(r.i*cell+(k==1||k==2)*cell,r.j*cell+(k>1)*cell,p.z[k],p.stream[k]);
+  float shore;
+  for(int k=0;k<4;k++)p.tint[k]=flowstone::lakeTone(r.i*cell+(k==1||k==2)*cell,r.j*cell+(k>1)*cell,p.z[k],p.stream[k],shore);
  }
 }
 // One share of the work, in units of roughly a microsecond.
@@ -355,7 +357,8 @@ template<class F> void draw(F taken,bool bored){
  const auto put=flowstone::shell;
  const bool sound=fits&&!bored;
  const U day=(pack(haze)&0xffffff)|0x40000000;
- for(int j=0;j<m.faces&&count<vertexLimit-60000;j++){
+ for(int j=0;j<m.faces;j++){
+  if(count>=vertexLimit-60000){cramped=true;break;}
   const auto &f=m.face[j];
   if(taken(f.x+m.x-ox,f.y+m.y-oy,.5f*(m.node[f.a].p.z+m.node[f.c].p.z)))continue;
   // Rock is seen from the air alone. Turned well away, it hides behind
@@ -376,7 +379,8 @@ template<class F> void draw(F taken,bool bored){
    put(eyes[a],eyes[b],q,tint[a],tint[b],tint[b]);put(q,p,eyes[a],tint[b],tint[a],tint[a]);
   }
  }
- for(int j=0;j<m.ponds&&count<vertexLimit-60000;j++){
+ for(int j=0;j<m.ponds;j++){
+  if(count>=vertexLimit-60000){cramped=true;break;}
   const auto &q=m.pond[j];
   if(taken(q.x+m.x-ox,q.y+m.y-oy,q.z[0]))continue;
   V p[4];U c[4];
@@ -387,7 +391,8 @@ template<class F> void draw(F taken,bool bored){
   }
   put(p[0],p[1],p[2],c[0],c[1],c[2]);put(p[2],p[3],p[0],c[2],c[3],c[0]);
  }
- for(int j=0;j<m.spikes&&count<vertexLimit-60000;j++){
+ for(int j=0;j<m.spikes;j++){
+  if(count>=vertexLimit-60000){cramped=true;break;}
   const auto &q=m.spike[j];
   // Nearer than this flowstone::spire draws it, and beyond about two pixels
   // nothing is left of it.

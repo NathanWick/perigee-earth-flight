@@ -141,8 +141,29 @@ for(const [wide,high] of [[1600,1000],[560,1000]]){
 }
 assert(cuts[0][2]<cuts[1][2]-.2||cuts[0][1]<cuts[1][1]-.2,'one cut falls, the next comes in level')
 
+// A sword is one piece: the blade, grip and pommel share a line, and the guard
+// lies in the plane of the blade. At rest it stands square to the grip on screen.
+for(const name of ['Sword','Practice','Longsword']){
+ const q=model(kinds.indexOf(name)),span=(from,to)=>{
+  const low=[9,9,9],high=[-9,-9,-9];
+  for(let i=0;i<q.length;i+=16)if(q[i+2]>=from&&q[i+2]<=to)for(let k=0;k<3;k++){low[k]=Math.min(low[k],q[i+k]);high[k]=Math.max(high[k],q[i+k])}
+  return {wide:[0,1,2].map(k=>high[k]-low[k]),mid:[0,1,2].map(k=>(high[k]+low[k])/2)}
+ }
+ const blade=span(.25,2),guard=span(.12,.20),grip=span(-.12,.10),pommel=span(-.4,-.14)
+ assert(blade.wide[0]>2*blade.wide[1],name+' has a flat blade')
+ assert(guard.wide[0]>3*guard.wide[1],name+': the guard lies in the plane of the blade')
+ for(const part of [blade,guard,grip,pommel])assert(Math.hypot(part.mid[0],part.mid[1])<.002,name+': every part sits on one line')
+}
+for(const long of [0,1]){
+ const pose=hold(c=>{m.longBlade(long);c[248]=2},3,1600,1000).poses,o=[...Array(pose.length/24).keys()].map(i=>i*24).find(o=>pose[o+3]===kinds.indexOf(long?'Longsword':'Sword'))
+ const seen=(x,z)=>{const v=[0,1,2].map(k=>pose[o+12+k]+pose[o+k]*x+pose[o+8+k]*z);return [v[0]/v[2],v[1]/v[2]]}
+ const way=(a,b)=>Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI,off=Math.abs((way(seen(0,-.12),seen(0,.14))-way(seen(-.1,.147),seen(.1,.147))+720)%180-90)
+ assert(off<15,`${long?'the longsword':'the sword'}: the guard looks ${off.toFixed(0)} degrees askew at rest`)
+}
+m.longBlade(0)
+
 // Chips fly, lie still and then are gone. The view looks down to where they land.
 const count=()=>hold(c=>c.set([0,.8,.6,0,.6,-.8],10),3).triangles,before=count(),z=m.elevation(0,-1.6)
 m.woodChips(0,-1.6,z+1,1.57,12,3,5)
 clock+=.5;assert(count()>before+100,'chips fly');clock+=.9;assert(count()>before+100,'chips lie on the ground');clock+=3;assert(count()<before+60,'chips are gone')
-console.log(`Held tools: ${kinds.length} models, ${points} points, ${Object.keys(held).length} grips, one-handed strokes, clear arms and chips, and wrists that bend like real ones passed`)
+console.log(`Held tools: ${kinds.length} models, ${points} points, ${Object.keys(held).length} grips, one-handed strokes, clear arms and chips, wrists that bend like real ones and straight swords passed`)
