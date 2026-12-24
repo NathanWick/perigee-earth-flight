@@ -558,6 +558,12 @@ globalThis.treeline=(()=>{
   bool bushy(){return siteC.w>15.5;}
   int state(float leaves){return leaves<0.?3:leaves<.25?2:leaves<.75?1:0;}
   float worn(float leaves){return leaves<0.?leaves:leaves<.25?0.:leaves<.75?.5:1.;}
+  // A tree that something pressed down lies with its top the way it is turned.
+  // Its slope shares a slot with the snow (lay in source/stand.h).
+  bool lies(){return siteD.x>=4.;}
+  float snowed(){return lies()?floor((siteD.x-4.)*.5)/15.:siteD.x;}
+  float slant(){float v=siteD.x-4.;return ((v-2.*floor(v*.5))/1.9-.5)*1.2;}
+  vec3 laid(vec3 v,vec2 d,float e){float l=inversesqrt(1.+e*e),a=dot(v.xy,d);return vec3(v.xy+d*(a*(e*l-1.)+v.z*l),v.z*e*l-a*l);}
   float gust(vec2 at){return .62+.38*sin(wind.w*1.3+at.x*.021+at.y*.017+siteB.w)*sin(wind.w*.47+at.y*.031);}
   // The whole trunk leans with the wind, more towards the top.
   // A blast throws it over, each tree a little stiffer or softer.
@@ -611,7 +617,13 @@ globalThis.treeline=(()=>{
    float c=cos(siteB.w),s=sin(siteB.w);mat2 turn=mat2(c,s,-s,c);
    p=vec3(turn*q,up)*h;n=normalize(vec3(turn*facing.xy,facing.z));
    float flex=float(trait.x)/255.,phase=float(trait.y)*.0246+siteB.w;
-   if(!posed||fallen.x<.5){
+   if(!posed&&lies()){
+    // Branches are crushed against the slope, and the trunk rests on it.
+    vec2 d=vec2(c,s);float e=slant(),thick=stemShape.z*siteC.y*h;
+    p=laid(p,d,e);n=laid(n,d,e);
+    float soil=dot(p.xy,d)*e,over=p.z-soil;
+    p.z=soil+(trunk?over+.7*thick:over*(over>0.?.3:.06)+.4*thick);
+   }else if(!posed||fallen.x<.5){
     p+=lean(up);
     float t=wind.w,power=.25+wind.z;
     p+=h*flex*flex*.0075*power*vec3(sin(t*1.9+phase+up*5.),cos(t*1.6+phase*1.3),.7*sin(t*2.3+phase*.7));
@@ -695,7 +707,7 @@ globalThis.treeline=(()=>{
    out float cast_;out vec3 ray,normal_,leaf_;out vec2 uv_;out float shade_,size_,snow_,tone_,open_;flat out uint mat_;flat out vec3 bark_,twig_,fruit_;flat out float full_,clear_;
    void main(){
     vec3 p,n;pose(p,n);vec3 base=stem();fruit_=bushy()&&siteC.y>0.?tint(siteC.y):vec3(-1.);
-    p.x*=eastRatio;ray=base+p;normal_=n;uv_=uv/2048.;open_=facing.w;mat_=dress();snow_=siteD.x;
+    p.x*=eastRatio;ray=base+p;normal_=n;uv_=uv/2048.;open_=facing.w;mat_=dress();snow_=snowed();
     size_=siteA.w*pixels/length(base+vec3(0.,0.,siteA.w*.5));
     tone_=float(trait.y)/255.;leaf_=siteB.rgb/255.;bark_=tint(siteD.z);glow_=fires(ray);
     if(siteD.y>=0.){vec3 fine=twigs(bark_,leaf_,siteD.y);twig_=fine;if(leafMat()){if(bare(float(mat_&31u)))leaf_=fine;}else bark_=mix(bark_,fine,smoothstep(.45,.75,float(trait.x)/255.));}mist_=mist(ray);
@@ -772,7 +784,7 @@ globalThis.treeline=(()=>{
     if(near_<=0.||size_>switchAt*1.3||eye.z<-room||abs(eye.x)*focal.x>eye.z+room*(1.+focal.x)||abs(eye.y)*focal.y>eye.z+room*(1.+focal.y))return;
     float young=siteD.w>=2.?1.:0.;
     int model=(int(siteC.w)&15)*4+(young>.5?3:int(fract(siteD.w)*3.));
-    vec4 e=extents[model];
+    vec4 e=extents[model],ext=e;
     // Seen from which side, and how steeply?
     vec3 to=-(base+vec3(0.,0.,h*e.z))/max(.001,length(base+vec3(0.,0.,h*e.z)));
     float az=(atan(to.y,to.x)-siteB.w)/6.2831853*8.,climb=clamp(asin(clamp(to.z,0.,1.))/.6981317,0.,1.95);
@@ -784,8 +796,16 @@ globalThis.treeline=(()=>{
     at_=at;
     vec3 p=vec3(0.,0.,h*e.z)+right*at.x*e.x*siteC.x*h+up*at.y*high*h;
     p+=lean(clamp(p.z/h,0.,1.));p.x*=eastRatio;
+    if(lies()){
+     // The side view of the tree, turned about the trunk to face the eye.
+     vec2 d=vec2(cos(siteB.w),sin(siteB.w));float e=slant();vec3 along=laid(vec3(0.,0.,1.),d,e),low=laid(vec3(d,0.),d,e),side=vec3(-d.y,d.x,0.);
+     to=-normalize(base+along*h*ext.z);right=normalize(cross(along,to)+side*1e-4);up=along;to=cross(right,up);
+     az=atan(dot(to,side),dot(to,low))/6.2831853*8.;a=floor(az);frame=vec4(mod(a,8.),mod(a+1.,8.),0.,0.);mixing=vec2(smoothstep(.15,.85,az-a),0.);
+     float wide=ext.x*siteC.x*h,flat2=mix(1.,.3,abs(right.z));
+     p=along*(h*ext.z+at.y*ext.y*h)+right*at.x*wide*flat2;p.z+=.03*h+abs(right.z)*wide*.26;p.x*=eastRatio;
+    }
     vec3 ray=base+p,heart=base+vec3(0.,0.,h*.5);glow_=fires(heart);mist_=mist(heart);right_=right;up_=up;front_=to;
-    leaf_=siteB.rgb/255.;bark_=tint(siteD.z);snow_=siteD.x;
+    leaf_=siteB.rgb/255.;bark_=tint(siteD.z);snow_=snowed();
     int wear=state(siteD.y);layer_=layers[model][wear];if(layer_<0.)return;
     through_=wear==2?.3:.75;if(wear==2)leaf_=twigs(bark_,leaf_,siteD.y);
     else leaf_=mix(leaf_,vec3(dot(leaf_,vec3(.3,.55,.15))),.14)*vec3(1.033,1.013,.958);
@@ -885,7 +905,7 @@ globalThis.treeline=(()=>{
     tier=min(2.,floor(asin(clamp(toward.z,0.,1.))/.6981317+.5));
     vec3 right=normalize(vec3(-toward.y,toward.x,0.)+vec3(1e-5,0.,0.)),up=cross(toward,right);
     vec3 p=vec3(0.,0.,h*e.z)+right*at.x*e.x*siteC.x*h+up*at.y*h*(e.y*length(toward.xy)+e.x*siteC.x*toward.z);p.x*=eastRatio;
-    put(base+p);if(layer<0.||length(base.xy)>reach_)gl_Position=vec4(2.,2.,2.,1.);
+    put(base+p);if(layer<0.||lies()||length(base.xy)>reach_)gl_Position=vec4(2.,2.,2.,1.);
    }`,`
    in vec2 at_;flat in float way,tier,layer;uniform highp sampler2DArray cards;
    void main(){if(texture(cards,vec3((vec2(way,tier)+at_*.5+.5)/vec2(8.,3.),layer)).a<.3)discard;}`)
@@ -1312,7 +1332,7 @@ globalThis.treeline=(()=>{
    const [big,mid,low]=thresholds.map(n=>n*detail),limit=62*K/low
    const lists=gather(x,y,limit,(dx,dy,d,o)=>{
     const h=d[o+3],dz=d[o+2]-z+h*.5,s=h*K/Math.hypot(dx,dy,dz)
-    if(s<low||!seen(dx,dy,dz,h*(.52+.3*d[o+8]))||m.hidden(x+dx,y+dy,d[o+2]+1.15*h+1,h))return -1
+    if(s<low||!seen(dx,dy,dz,h*(d[o+12]<4?.52+.3*d[o+8]:1.2))||m.hidden(x+dx,y+dy,d[o+2]+1.15*h+1,h))return -1
     stats.near++
     return s>big?1:s>mid?2:4
    },.045)

@@ -941,7 +941,7 @@ const giants=(()=>{
   const z=m.terrainLevel(u,v),d=Math.hypot(u-x,v-y)
   slams.push({t,x:u,y:v,z,a:o.yaw,r,k:o.k})
   if(slams.length>18)slams.shift()
-  if(foot&&!small(o))m.giantStep(u,v,o.yaw,o.k,1)
+  if(!small(o)){if(foot)m.giantStep(u,v,o.yaw,o.k,1);else m.pressDown?.(u,v,r)} // what stood there lies flat
   if(!power)return
   shake(t,d,power*smooth(5200,120,d));footfall({kind:o.kind,x:u,y:v},x,y,d,1.25*power)
   globalThis.shockwave?.add({x:u,y:v,r:20*power*o.k})

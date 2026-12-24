@@ -35,7 +35,7 @@ API(fireFuel) float* fuelAt(float x,float y,float half){
  int n=0;
  auto add=[&](Fir t){
   if(ab(t.x-x)>half||ab(t.y-y)>half||t.h<1||grove::gone(t.x,t.y)||
-     regions::cover(t.x,t.y)==2||weather::bare(t.x,t.y)||waterDepth(t.x,t.y)>.04f)return;
+     history::charred(t.x,t.y)||weather::bare(t.x,t.y)||waterDepth(t.x,t.y)>.04f)return;
   if(n<treeLimit){float *p=fuel+4+3*n;p[0]=t.x;p[1]=t.y;p[2]=t.h;}
   n++;fuel[1]+=t.h;
  };

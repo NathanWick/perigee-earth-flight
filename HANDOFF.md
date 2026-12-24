@@ -80,6 +80,15 @@ its own starts with the last choice. The shared world never takes a player's sky
 - `wingTransfer` starts from below with a walk to the front of the wing (`exitHop.walk`), so nobody rises through it.
 - Friends' ships in co-op are still only drawn, not solid. Test with `node source/test-ship-under.mjs`.
 
+## What an event leaves behind
+
+- `source/history.h` answers what an event on the ground did to whatever grew there, at any date. An event is one record: a shape on the map, a kind and the day. Strokes live in `regions.h` (48 burnt, 47 cleared, dated by `fireDate`), prints in `tracks.h` (`giantStep` for a Titan's foot, `pressDown(x, y, r)` for anything round that comes down with such weight, up to 250 m). Nothing is written to the trees under it, so 47,000 cost the same as one.
+- `history::table` holds one row per kind: how long trees stay as snags, how long they lie, and how long the soil rests before grass, shrubs and trees sprout. A new kind of event is a new row. Everything that grows reads it through `succession.h`; `history::tree` gives the whole story of one tree (gone, lying, since when, which way, how large it was). `last`, `bare` and `swept` serve ground cover and loose stones.
+- A stroke of kind 47 without a date is an old clearing, and nothing grows back there. `regions::heals` tells the two apart.
+- A tree that lies is an ordinary site of `stand.h`: its top points along `turn`, and the slope shares the snow slot (`lay` there, `lies` in `public/trees.js`). Without a graphics card `pressedPine` in earth.cpp lays down the engine's own model within 220 m. You can walk over crushed trees and cannot chop them.
+- Prints last for the session, 4,096 of them. They are not saved or sent: every player's Titans take the same steps. Shared worlds stay on day 0, so crushed trees stay there until the prints run out.
+- Buildings, timber and farms do not read the record. Run `node source/test-trodden.mjs`.
+
 ## Titans · weight, necks and a hand to walk onto
 
 - `Build` in `source/titan-forms.h` is one row of measurements per Titan: legs, arms, chest, head and neck. Legs, solid shapes and the neck all read that row. A new Titan is a new row plus its drawing function. Bellwether is its own design (belfry head, copper shoulder bells, bell in the chest). Keep it that way.

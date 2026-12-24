@@ -1,0 +1,113 @@
+// What an event on the ground did to whatever grew there, at any date. An
+// event is one record: a shape on the map, its kind and the day (a stroke in
+// regions.h, a print in tracks.h). Nothing is written to the trees under it, so
+// ten thousand cost the same as one. Each works out its own fate from the
+// records over its place and the date. A new kind of event is a new row here.
+namespace history {
+enum Kind {Burnt,Trodden,Cleared,kinds};
+enum Layer {Grass,Shrub,Tree};
+struct Span {float least,extra;float at(float r)const{return least+extra*r;}};
+// All in days. Trees that died standing stay for `snags`. Felled ones lie for
+// `lies`. `bare` is how long the soil rests before each layer sprouts again.
+struct Row {float snags;Span lies,bare[3];};
+constexpr Row table[kinds]={
+ {365,{0,0},{{6,12},{45,90},{.6f*365.2425f,2.4f*365.2425f}}}, // Burnt: a tree needs a time of its own to come back
+ {0,{11,30},{{5,16},{14,32},{18,58}}},                        // Trodden: by a Titan's foot or fist
+ {0,{0,0},{{4,14},{14,32},{18,58}}}                           // Cleared: nothing is left to lie there
+};
+struct Event {int day;U order;Kind kind;float x,y;bool foot;float c,s;};
+constexpr int most=8;
+// The events over a point in the order they happened, the latest `most`.
+int events(float x,float y,Event *out){
+ int n=0;
+ auto put=[&](Event e){
+  if(n==most){if(e.order<out[0].order)return;for(int i=1;i<n;i++)out[i-1]=out[i];n--;}
+  int i=n++;
+  while(i&&out[i-1].order>e.order){out[i]=out[i-1];i--;}
+  out[i]=e;
+ };
+ if(regions::healing&&regions::near(x,y)){
+  auto hits=regions::at(x,y);
+  for(int k=0;k<hits.n;k++){
+   const int i=hits[k];auto &s=regions::list[i];
+   if(regions::heals(i)&&s.distance2(x,y)<sq(s.r))put({regions::healDay[i],regions::healOrder[i],s.kind==48?Burnt:Cleared,float(s.x),float(s.y),false,1,0});
+  }
+ }
+ tracks::over(x,y,[&](const tracks::Print &p){put({p.day,p.order,Trodden,p.x,p.y,p.r<=0,p.c,p.s});return false;});
+ return n;
+}
+bool quiet(){return !regions::healing&&!tracks::occupied;}
+// Luck of a place, so that whoever asks about a plant needs no number of it.
+U spot(float x,float y){return hash(seed(fl(x*4),fl(y*4))^0x7a11edu);}
+// The latest event and the days since, for ground cover.
+struct Last {Kind kind;float days;U id;};
+bool last(float x,float y,Last &l){
+ Event list[most];
+ const int n=quiet()?0:events(x,y,list);
+ if(!n)return false;
+ l={list[n-1].kind,mx(0,regions::day-list[n-1].day),spot(x,y)};
+ return true;
+}
+// Days that this layer has been growing since, below zero while it is bare.
+bool regrowth(float x,float y,Layer layer,U id,float &days){
+ Last l;if(!last(x,y,l))return false;
+ days=l.days-table[l.kind].bare[layer].at(rand1(id+92));
+ return true;
+}
+// The story of the tree at one place.
+struct Fate {
+ bool any=false;
+ bool gone=false;      // no tree stands here now
+ float laid=-1,lies=0; // days since it was pressed down, and how long it lies
+ float from=0;         // the day its growth began, if any
+ bool dead=false;      // it burnt and still stands
+ bool charred=false;   // it was dead already when it came down
+ bool aged=false;float before=0; // when the tree that lies there had begun, if not with the world
+ float dx=1,dy=0;      // where its top fell
+};
+Fate work(float x,float y,U id_){
+ Fate f;Event list[most];
+ const int n=events(x,y,list);
+ if(!n)return f;
+ const U id=spot(x,y);
+ float shown=-1e9f,snag=-1e9f;int fell=0;bool down=false;
+ for(int i=0;i<n;i++){
+  auto &e=list[i];auto &row=table[e.kind];
+  const bool stood=!f.any||e.day>=shown||e.day<snag;
+  if(stood||e.kind!=Trodden)down=false;
+  if(stood&&row.lies.least>0){
+   down=true;fell=e.day;f.charred=e.day<snag;f.aged=f.any;f.before=f.from;
+   f.lies=row.lies.at(rand1(id+3));
+   // Pressed outward from the middle of the foot, never quite in a row.
+   float u=x-e.x,v=y-e.y;
+   if(e.foot){const float a=(u*e.c+v*e.s)*.35f,b=v*e.c-u*e.s;u=a*e.c-b*e.s;v=a*e.s+b*e.c;}
+   const float l=mx(.01f,root(u*u+v*v)),turn=1.7f*(rand1(id+4)-.5f),p=cos1(turn),q=sin1(turn);
+   f.dx=(u*p-v*q)/l;f.dy=(u*q+v*p)/l;
+  }
+  // After a burn each seed takes a time of its own.
+  f.any=true;f.from=e.day+row.bare[Tree].at(rand1(e.kind==Burnt&&id_?id_+602:id+5));
+  // Only a tree that stood there can stay as deadwood.
+  const bool dies=stood&&row.snags>0;
+  snag=dies?e.day+row.snags:-1e9f;shown=dies?snag:f.from;
+ }
+ const int day=regions::day;
+ f.dead=day<snag;f.gone=day<shown&&!f.dead;
+ if(down&&day<fell+f.lies)f.laid=mx(0,day-fell);
+ return f;
+}
+// Drawing asks several times in a row about the same tree.
+Fate tree(float x,float y,U id=0){
+ if(quiet())return {};
+ static Fate kept;static float u,v;static U k,stamp;static int day=-1;
+ const U now=regions::happened+regions::size*7919u+tracks::serial*104729u;
+ if(u!=x||v!=y||k!=id||stamp!=now||day!=regions::day){kept=work(x,y,id);u=x;v=y;k=id;stamp=now;day=regions::day;}
+ return kept;
+}
+// Ground that something pressed or cleared a few days ago, blade by blade.
+bool bare(float x,float y){
+ Last l;return last(x,y,l)&&l.kind!=Burnt&&l.days<table[l.kind].bare[Grass].at(rand1(l.id+92));
+}
+// Loose stones pressed in or taken away stay out of sight for a season.
+bool swept(float x,float y){Last l;return last(x,y,l)&&l.kind!=Burnt&&l.days<tracks::fresh;}
+bool charred(float x,float y){return tree(x,y).dead;}
+}

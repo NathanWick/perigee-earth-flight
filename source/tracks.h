@@ -3,15 +3,21 @@ extern float X,Y;
 // a landing only visits nearby construction, never all world objects.
 // A tree, shrub, or grass query instead tests a small footprint hash.
 // Titans flatten trees, so a print is a change of the grove at that place.
+// Nothing is written to what stood there: a print is one small dated record,
+// and history.h works out from it what is left of anything at any date.
 namespace grove {extern U treeStamp;void touch(float x,float y,float r);}
 namespace tracks {
-constexpr int slots=768,buckets=4096;
+constexpr int slots=4096,buckets=4096;
 int buildings[buckets],next[MAXCOL],head[buckets],links[slots*9],ids[slots*9];
 int occupied,serial,entries,pointer,dirty;
+int healed=-1; // the date the marks were last drawn for
 struct Print{
  float x,y,c,s;
- // Negative inside the pad, heel or one of three toes.
+ int day;U order;
+ float r; // a round mark, such as a fist's, or 0 for a foot
+ // Below one inside the pad, heel or one of three toes.
  float edge(float dx,float dy)const{
+  if(r>0)return (dx*dx+dy*dy)/sq(r);
   float a=dx*c+dy*s,b=ab(dy*c-dx*s);
   if(b>108||a>202||a< -149)return 4;
   float pad=sq((a-39)/105)+sq(b/97);
@@ -27,7 +33,7 @@ void registerColumn(int k,int x,int y){
 }
 void reset(){
  memset(buildings,0,sizeof buildings);memset(head,0,sizeof head);
- occupied=entries=pointer=0;++serial;dirty=6;++grove::treeStamp;
+ occupied=entries=pointer=0;healed=-1;++regions::happened;++serial;dirty=6;++grove::treeStamp;
 }
 void index(int id){
  auto &p=prints[id];
@@ -36,25 +42,37 @@ void index(int id){
   auto &h=head[bucket(u,v)];ids[entries]=id;links[entries]=h;h=++entries;
  }
 }
-API(footprintAt) int hit(float x,float y){
- if(!occupied)return 0;
- for(int i=head[bucket(fl(x/256),fl(y/256))];i;i=links[i-1]){
-  auto &p=prints[ids[i-1]];if(p.edge(x-p.x,y-p.y)<1)return 1;
+// Every print over a point, however old. Stops when `see` returns true.
+template<class F> bool over(float x,float y,F see){
+ if(occupied)for(int i=head[bucket(fl(x/256),fl(y/256))];i;i=links[i-1]){
+  auto &p=prints[ids[i-1]];if(p.edge(x-p.x,y-p.y)<1&&see(p))return true;
  }
- return 0;
+ return false;
 }
-// A soft step leaves its print and spares what stands there.
-API(giantStep) int stamp(float x,float y,float yaw,float k,int soft){
- k=mx(.6f,mn(1.25f,k));
- Print p={x,y,cos1(yaw)/k,sin1(yaw)/k};
+// Pressed soil shows for a season. After that nothing tells the place apart.
+constexpr int fresh=90;
+API(footprintAt) int hit(float x,float y){
+ return over(x,y,[](const Print &p){return regions::day-p.day<fresh;});
+}
+// A new date changes the marks that are still healing, and those alone.
+void heal(){
+ if(healed==regions::day)return;
+ const int from=healed<regions::day?healed:regions::day;healed=regions::day;
+ int last=regions::lastHeal;
+ for(int i=0;i<occupied;i++)last=mx(last,prints[i].day);
+ if(from<=last+fresh+45){++serial;dirty|=6;}
+}
+int place(Print p,float reach,int soft){
+ const float x=p.x,y=p.y;
  int i=fl(x/256),j=fl(y/256);
+ p.day=regions::day;p.order=++regions::happened;
  for(int t=head[bucket(i,j)];t;t=links[t-1]){
   auto &q=prints[ids[t-1]];
-  if(sq(x-q.x)+sq(y-q.y)<4&&sq(q.c-p.c)+sq(q.s-p.s)<.001f)return 0;
+  if(q.day==p.day&&q.r==p.r&&sq(x-q.x)+sq(y-q.y)<4&&sq(q.c-p.c)+sq(q.s-p.s)<.001f)return 0;
  }
  // The oldest print of all makes room, and what it pressed down stands again.
  if(occupied==slots)grove::touch(prints[pointer].x,prints[pointer].y,260);
- grove::touch(x,y,206*k);
+ grove::touch(x,y,reach);
  prints[pointer]=p;
  if(occupied==slots){
   entries=0;memset(head,0,sizeof head);for(int a=0;a<slots;a++)index(a);
@@ -79,6 +97,15 @@ API(giantStep) int stamp(float x,float y,float yaw,float k,int soft){
  if(changed){dirty|=4;stored=false;++revision;bedCache::brush((west+east)/2,(south+north)/2,mx(east-west,north-south)/2+5);}
  return changed;
 }
+// A soft step leaves its print and spares the blocks that stand there.
+API(giantStep) int stamp(float x,float y,float yaw,float k,int soft){
+ k=mx(.6f,mn(1.25f,k));
+ return place({x,y,cos1(yaw)/k,sin1(yaw)/k,0,0,0},206*k,soft);
+}
+// Anything else that comes down with such a weight: a fist, a fallen body.
+API(pressDown) void press(float x,float y,float r){
+ if(r>=1)place({x,y,1,0,0,0,mn(250,r)},mn(250,r),1);
+}
 // Camera-local ground mask. Regenerate only on a new print or cell crossing.
 // R8 with a raised edge, heel, toe pads and transverse compression lines.
 B mask[512*512];int ox,oy,uploaded=-1;
@@ -93,6 +120,8 @@ API(updateTracks) int raster(float x,float y){
  int count=0;
  for(int id=0;id<occupied;id++){
   auto &p=prints[id];
+  const float left=1-sm(12,fresh,regions::day-p.day);
+  if(left<=0)continue;
   int x0=fl((p.x-ox)/8),y0=fl((p.y-oy)/8);
   if(x0< -32||x0>543||y0< -32||y0>543)continue;
   ++count;
@@ -100,7 +129,7 @@ API(updateTracks) int raster(float x,float y){
    float dx=ox+j*8+4-p.x,dy=oy+i*8+4-p.y,d=p.edge(dx,dy);
    if(d>=1.32f)continue;
    float stripe=sin1((dx*p.c+dy*p.s)*.21f);
-   B &q=mask[i*512+j];q=mx(q,d>=1?54:196+28*sm(.54f,.92f,d)+23*stripe);
+   B &q=mask[i*512+j];q=mx(q,left*(d>=1?54:196+28*sm(.54f,.92f,d)+23*stripe));
   }
  }
  return count?1:-1;

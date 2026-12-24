@@ -27,6 +27,7 @@ int slots[262144],used;
 bool stored;
 namespace runoff {void regionalChange(int,int,int);namespace passage{void altered(int,int,int);}float floorShift(float,float);void reset();constexpr int anyReach=1<<30;void changed(int,int,int,int reach=anyReach);void touch(int,int);}
 #include "tracks.h"
+#include "history.h"
 
 API(worldRevision) U worldRevision(){return revision;}
 B cuts[512*512];
