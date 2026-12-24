@@ -532,11 +532,12 @@ The fine-scale response travels at roughly 10 m/s. Intercity travel is accelerat
 | Drag, right-drag or directional keys as applicable | Aim, steer or look around. Middle click can level the view. |
 | Wheel, +, −, backslash | Third-person distance and reset. First-person optical adjustment requires explicit zoom keys or buttons. |
 | Space, double Space | Jump, rise, enter or leave personal flight. In the ship, ascend. |
-| X, Ctrl | Use equipped tool with X. Descend in the ship or dive when the movement context owns the button. |
+| X | Use the equipped tool. |
+| C | Crouch on foot. Descend in the ship, in personal flight and under water. Ctrl + C then does what C does for the tool in hand, such as copying wood. |
 | Click or hold | Use the current tool, choose a target or place a preview. Holding the axe repeats complete swings on the same eligible target. |
 | E | Exit, board or recall ship, release a giant ride or claim the freed crown when offered |
 | U, N, O, J | Travel, planets, co-op, travel to crew |
-| V, H, M, P, Escape | Camera, HUD, audio, pause/resume, close or cancel the current context |
+| V, H, M, P, Escape | Camera, HUD, audio, pause/resume. Escape closes or cancels the current context, and with nothing open it opens Settings. |
 | Q | Wildlife guide on foot, course lock in flight |
 | R | Call companions, pin/release a carried piece, or assist to orbit in the ship |
 | L, L + click | Ship guidance including landing, abort or takeoff. On foot, leash an animal or collect an egg. |

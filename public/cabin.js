@@ -83,7 +83,7 @@ globalThis.shipCabin=(()=>{
   else if(k==='KeyV')switchView()
   else if(k==='Digit0')hover()
   else if(k==='KeyK')coast()
-  else if(/^(Key[WASDX]|Arrow.*|Shift.*|Space|Control.*)$/.test(k))keys[k]=true
+  else if(/^(Key[WASDXC]|Arrow.*|Shift.*|Space)$/.test(k))keys[k]=true
   else if(['KeyL','KeyG','KeyY','KeyR','KeyQ','Digit8','Home','KeyT'].includes(k))notify('E · Return to helm first')
   else return false
   return true

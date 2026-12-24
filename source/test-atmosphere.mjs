@@ -224,5 +224,9 @@ console.log('Thunderstorm water, meteor smoke and blast dispersion passed')
  const [x,y,dust]=[c().x0,c().y0,c().dust]
  host.shockwave={active:true,sweep:(x,y,h,dt)=>[30*dt,-10*dt]};pass(2);host.shockwave.active=false;pass(3)
  assert(Math.abs(c().x0-x-60)<1e-3&&Math.abs(c().y0-y+20)<1e-3&&c().dust===dust&&air.valid(air.state()),'blown aside, all of it')
+ // A hard wind also tears it. What is gone is booked as dispersed.
+ const r0=c().r0,spent=air.state().totals.dispersed
+ host.shockwave={active:true,sweep:()=>[0,0,.2]};pass(3);host.shockwave.active=false
+ assert(c().dust<.65*dust&&c().r0>r0&&Math.abs(air.state().totals.dispersed-spent-(dust-c().dust))<1e-6&&air.valid(air.state()),'thinned and spread: '+c().dust/dust)
  console.log('Smoke that sinks and is blown aside passed')
 }

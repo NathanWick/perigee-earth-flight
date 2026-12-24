@@ -40,9 +40,9 @@ globalThis.crossroads=(()=>{
  }
  function fire(){
   // Most of its force stays in the water.
-  globalThis.shockwave?.add({x:site.bx,y:site.by,r:140})
+  const wave=globalThis.shockwave?.add({x:site.bx,y:site.by,r:140})?.id
   phase='burst';clock=0;heard=false;struck=-1;force=lastRise=washes=0
-  burst={sea:true,kind:2,x:site.bx,y:site.by,z:mesh.terrainLevel(site.bx,site.by),r:300,time:0,burst:0,front:0,wet:true,water:55,
+  burst={sea:true,kind:2,wave,x:site.bx,y:site.by,z:mesh.terrainLevel(site.bx,site.by),r:300,time:0,burst:0,front:0,wet:true,water:55,
    direction:[0,0,1],range:0,quiet:false,ring:new Float32Array(fronts),wind:globalThis.atmosphere?.wind?.(site.bx,site.by)||[0,0]}
  }
  function step(p,dt){
@@ -71,6 +71,8 @@ globalThis.crossroads=(()=>{
    return show()
   }
   burst.time=clock;burst.front=sound*clock
+  // Bombs and rocks that go off nearby blow its cloud about.
+  if(globalThis.shockwave?.active)globalThis.blastModel?.buffet(burst,blastModel.shape(burst),clock,dt,0,shockwave.sweep)
   // The sea carries the shock to the beach well before the air does.
   if(before<d/1500&&clock>=d/1500&&d<12000)globalThis.groundTremor?.(Math.min(.8,900/(d+400)),Math.min(4,d/sound-d/1500))
   if(!heard&&burst.front>=d){

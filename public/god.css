@@ -18,6 +18,7 @@ body.god-view #hud,body.god-view #shade,body.god-view #station,body.god-view #ge
 #godScale button{font-size:13px;padding:5px 10px;min-height:30px}
 #godRing{pointer-events:none;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);border:2px solid var(--ink);box-shadow:0 0 0 1.5px #05243799,0 0 18px #07121c44,inset 0 0 0 1.5px #16334160;border-radius:50%;background:color-mix(in srgb,var(--ink) 12%,transparent);box-sizing:border-box}
 #godRing:after{content:'';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);border-radius:50%;border:1.5px solid #071c2bcc;background:var(--ink);width:6px;height:6px}
+#godRing.far:before{content:'';position:absolute;top:50%;left:50%;width:44px;height:44px;box-sizing:border-box;transform:translate(-50%,-50%) scaleY(var(--upright,1));border-radius:50%;border:3px dashed var(--ink);filter:drop-shadow(0 0 1px #05243b) drop-shadow(0 0 1.5px #05243b)}
 #godView #godBar,#godMessage{left:50%;transform:translateX(-50%);bottom:max(18px,env(safe-area-inset-bottom));flex-direction:column}
 #godTools,#godActions{display:flex;align-items:center;gap:6px;width:100%}
 #godView #godTools button{flex:1;flex-direction:column;min-width:78px;font-size:13px;padding:7px;gap:4px}
