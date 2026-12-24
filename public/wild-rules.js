@@ -135,7 +135,7 @@ globalThis.wildMotives=(()=>{
   const blocks=[...ways].sort((a,b)=>b[1]-a[1]).map(([no,n])=>walls[no]+' ('+n+' of 12)').join(', ')
   const stale=age>1
   const verdict=stale?'Not being updated for '+secs(age):ground&&wants&&!open&&!out?'Stuck: no step is open':out?'Was held, now walking out':
-   wants&&held>3?'Stuck: wants to go but gets nowhere':speed>.1?'Moving':wants?'About to move':panic>0?'Frightened':'Standing on purpose, '+doing[action]
+   wants&&held>3?'Stuck: wants to go but gets nowhere':speed>.1?'Moving':wants?'About to move':panic>0?'Frightened':ground&&!open?'Shut in: no step is open, '+doing[action]:'Standing on purpose, '+doing[action]
   const task=of(id)?.missions.find(q=>q.now)?.text
   const lines=[verdict,
    'Wants: '+(task||'nothing right now'),

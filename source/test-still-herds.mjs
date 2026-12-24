@@ -68,7 +68,7 @@ for(const [name,ring] of [['beside a body',[.5]],['in a heap',[.4,.7,.9,.8]],['r
   fallen=ring.map((d,i)=>{const a=i*Math.PI*2/ring.length+.4,x=o.x+d*k*Math.cos(a),y=o.y+d*k*Math.sin(a);return [900+i,2,x,y,m.terrainLevel(x,y),k]})
   play(-3600,-3600,2);trail.hurt(trail.readAnimals(o.id)[0],true,0);play(-3600,-3600,75)
   const v=trail.readAnimals(o.id)[0],far=v?Math.hypot(v.x-o.x,v.y-o.y):9 // Small ones die of the blow.
-  assert.equal(m.solidHit(...fallen[0].slice(2,5),.01,0),1)
+  assert.equal(m.solidHit(...fallen[0].slice(2,5),.01,0),3)
   assert(far>1,'animal '+o.type+' is held '+name+': '+far)
  }
 }
@@ -126,6 +126,29 @@ for(const [x,y] of [[-3600,-3600],[2870,-800],[3600,-3600],[3600,3400],[2500,-90
 }
 assert(bold.size>=5,'too few kinds struck: '+[...bold])
 console.log(bold.size+' large kinds move at once when struck')
+// A plant that comes up under an animal, a thick bed all around it, or a log
+// that lands on it must not hold it (Nathan's zebras at Sungrass Plains).
+{
+ const hit=new Set()
+ const beds=new Float32Array(m.memory.buffer,m.cropData(),1+8*400),logs=new Float32Array(m.memory.buffer,m.stemData(),16)
+ for(const what of ['one plant','a thick bed','a log']){
+  s.time+=60;play(-3600,-3600,30)
+  const herd=near(-3600,-3600,60).filter(o=>o.type===2&&(o.k||1)>.75&&!hit.has(o.id)),o=herd[0];assert(o,'a bison for '+what);hit.add(o.id)
+  if(what==='a log'){const z=m.terrainLevel(o.x,o.y);logs.set([o.x-3,o.y,z+.2,o.x+3,o.y,z+.2,.3,0x675832,4,0,0,0,0,0,0,0]);m.stemSize(1,1)}
+  else{
+   let n=0;for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++)if(what!=='one plant'||!i&&!j){const x=o.x+.8*i,y=o.y+.8*j;beds.set([x,y,m.terrainLevel(x,y),.8,.6,0,0,0],1+8*n++)}
+   beds[0]=n
+  }
+  frame(o.x+1.8,o.y)
+  const row=plight(o.id);assert(row[25]===9,what+' is named: '+row[25])
+  if(what==='one plant')assert(row[27]===12,'every way is open from a plant: '+row[27])
+  const from=trail.readAnimals(o.id)[0];trail.hurt(from,true,0);let far=0
+  for(let i=0;i<90;i++){frame(from.x+1.8,from.y);const v=trail.readAnimals(o.id)[0];if(!v){far=9;break}far=Math.max(far,Math.hypot(v.x-from.x,v.y-from.y))}
+  assert(far>2,what+' held a struck animal: '+far)
+  beds[0]=0;m.stemSize(0,1);play(-3600,-3600,3)
+ }
+ console.log('No plant, bed or log holds an animal')
+}
 s.time+=60;play(-3600,-3600,30)
 // 3. A crew mate whose game stands still hands the animals back.
 joined=true
