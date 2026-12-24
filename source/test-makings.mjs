@@ -2,6 +2,7 @@
 // one list. The first half holds today's numbers still, so that a change to one
 // is on purpose. The second half changes the list and nothing else.
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
 import {game,data} from './timber-fixture.mjs'
 globalThis.room=null
 const {goods,becomes,recipes,builds,campfire,price,from,ground,bindings}=makings,kit=game.kit,pack=kit.goods
@@ -43,4 +44,22 @@ button('sword').onclick();assert.equal(pack.sword,true);assert.equal(pack.iron,0
 button('log').onclick();assert(!pack.beam,'no stone, no log')
 pack.stone=5;button('log').onclick();assert(pack.beam);assert.equal(pack.stone,3);assert.equal(logs(),before-3)
 kit.padBuild('cancel');assert(!pack.beam);assert.equal(pack.stone,5);assert.equal(logs(),before-2)
+
+// A harvest is goods too, kept in the garden's basket and the farms' own. It
+// is sold and bought, and a recipe can ask for it, without the pack's save
+// ever holding any of it.
+Function('garden','globalThis',readFileSync('public/crops.js','utf8'))(undefined,globalThis)
+const bed={3:4},field={3:3,26:5},shops=[[bed,i=>i<24],[field,i=>i===3||i===26]]
+for(const [store,room] of shops)harvest.join({count:i=>store[i]||0,take:i=>store[i]>0&&!!store[i]--,room,add(i,n){store[i]=(store[i]||0)+n;return true}})
+assert.throws(()=>makings.join('Carrot',{}),/already/)
+assert.equal(goods.Carrot.kept.count(),7)
+pack.coins=100
+assert(trade('Carrot',6,false));assert.equal(bed[3]+field[3],1);assert.equal(pack.coins,100+6*goods.Carrot.worth)
+assert(!trade('Carrot',2,false));assert(trade('Carrot',2,true));assert.equal(goods.Carrot.kept.count(),3)
+const coins=pack.coins;assert(!trade('Rice',1,true),'nowhere to keep it');assert.equal(pack.coins,coins)
+row('log').needs={log:1,Wheat:2};pack.stone=0
+button('log').onclick();assert(pack.beam);assert.equal(field[26],3)
+kit.padBuild('cancel');assert(!pack.beam);assert.equal(field[26],5)
+assert(!('Carrot' in JSON.parse(data.get('perigee.pack.v1')).goods))
+row('log').needs={log:1,Moonstone:1};assert.throws(()=>makings.check(),/Moonstone/)
 console.log('Goods, yields and recipes come from one list')

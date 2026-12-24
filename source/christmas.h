@@ -114,31 +114,26 @@ void roof(int x,int y,int half,int base,int high){
   for(int j=0;j<3;j++)bulb({x+a+.166f+j*.333f,y-.09f,z+.29f},.145f,(a+half)*3+j);
  }
 }
+// What hangs where is the game's business: public/holidays.js fills this list.
+struct Prop {float kind,x,y,v[4];};
+constexpr int propLimit=128;
+Prop props[propLimit];int propCount;
+API(festiveRoom) int festiveRoom(){return propLimit;}
+API(festiveProps) Prop* festiveProps(int n){propCount=mx(0,mn(propLimit,n));++revision;return props;}
 void square(){
- if(params[131]||ab(X)>188||ab(Y)>188||h>155)return;
- roof(0,28,10,12,7);
- festoon(0,25,6,5,.86f);
- wreath(.5f,24.61f,9.33f,1.68f);
- for(int s=-1;s<=1;s+=2){
-  int y=s<0?26:28;
-  roof(14*s,y,7,10,5);
-  festoon(14*s,y,5,6,.75f);
-  for(int j=0;j<3;j++){
-   int x=s*(33+3*(j%2)),b=10+j*18;
-   roof(x,b-3,6,5,4);
-   festoon(x,b-2,4,4,.46f);
-   wreath(x+.5f,b-.32f,6.05f,.91f);
+ if(params[131]||h>155)return;
+ for(int i=0;i<propCount;i++){
+  const Prop &p=props[i];const float *v=p.v;const int x=fl(p.x),y=fl(p.y);
+  if(ab(X-p.x)>188||ab(Y-p.y)>188)continue;
+  switch(int(p.kind)){
+   case 0:roof(x,y,int(v[0]),int(v[1]),int(v[2]));break;
+   case 1:festoon(x,y,int(v[0]),int(v[1]),v[2]);break;
+   case 2:wreath(p.x,p.y,v[0],v[1]);break;
+   case 3:cane(p.x,p.y,int(v[0]));break;
+   case 4:parcel(p.x,p.y,v[0],v[1],U(v[2]),U(v[3]));break;
+   case 5:snowman(p.x,p.y,v[0],v[1]);break;
   }
-  for(int j=0;j<3;j++)cane(s*2.94f,11.65f+j*5.1f,s);
-  for(int j=0;j<3;j++){
-   parcel(s*(5.42f+.92f*j),9.55f+(j==1?-.45f:.2f),j==1?1.04f:.76f,j*.35f,j==0?0x168571:j==1?0xcd1034:0x243c86,0xffcc55);
-   parcel(s*(2.7f-.67f*j),14.25f+.25f*j,.68f+.14f*(j%2),-.16f*j,j==0?0x902148:j==1?0x087457:0xd92d27,0xffe183);
-  }
-  for(int j=0;j<2;j++)snowman(12*s,-14-j*18,1.57f+.42f*s,1);
  }
- snowman(-2.12f,8.52f,-1.06f,1);
- snowman(2.46f,18.27f,-1.93f,.88f);
- for(int x=-18;x<=18;x+=12)festoon(x,-20,4,3,.62f);
 }
 // A wrapped volume in world space. Snow stays fixed to the landscape as
 // the camera turns. Roof columns shield interiors and flakes use depth.

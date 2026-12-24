@@ -181,6 +181,12 @@ globalThis.farmland=(()=>{
     const {field}=harvest.more(type)
     if(!(basket[field]>0))return false
     basket[field]--;dirty=true;save();return true
+   },
+   room:type=>!!harvest.more(type).field,
+   add(type,n){
+    if(!loaded&&mesh)load()
+    const {field}=harvest.more(type)
+    basket[field]=(basket[field]||0)+n;dirty=true;save();return true
    }
   })
   return {reset,load,save,tick,use,feedLeft,valid,
