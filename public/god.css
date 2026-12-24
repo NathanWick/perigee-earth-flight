@@ -496,7 +496,9 @@ body.god-view #eventLive:not([hidden]){display:flex;align-items:center;gap:8px;z
 /* What to do next with a disaster: add it, or go and watch. */
 .eventWays{display:grid;grid-template-columns:1fr 1fr;gap:7px;width:100%}
 #godView .eventWays button{width:100%;min-height:40px;margin:0;line-height:1.2;text-align:center}
-#godView .eventWays :is(#eventGround,#eventNow){grid-column:1/-1}
+#godView .eventWays #eventGround{grid-column:1/-1}
+#godView .eventWays:has(#eventNow:not([hidden])) #eventGround{grid-column:auto;margin:0}
+#godView .eventWays #eventNow{padding:4px 9px;font-size:12px}
 #godView #eventGround{background:#154c49;color:#b1ffea;border-color:#72dcc8}
 #eventPlan{display:flex;flex-wrap:wrap;gap:5px}
 #godView #eventPlan button{min-height:28px;padding:3px 9px;font-size:12px;background:#4a3420;border-color:#ffcf8a66;color:#ffe3bd}
