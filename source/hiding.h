@@ -45,8 +45,8 @@ void survey(bool rebuilt){
   bore(maskX-256+8*i,maskY-256+j);bore(maskX-249+8*i,maskY-256+j);seat.holes=true;
  }
  // A natural passage runs below ground that the mask leaves whole.
- auto m=caveView::nearest(X,Y);
- if(m.any&&mx(ab(float(X-m.x)),ab(float(Y-m.y)))<700)
+ auto m=hollows::site(X,Y);
+ if(ab(m.x)<700&&m.y>-700&&m.y<hollows::length+700)
   for(int j=-24;j<=24;j++)for(int i=-24;i<=24;i++){
    const int x=cutX+16*i,y=cutY+16*j;
    if(hollows::zone(hollows::site(x+8,y+8))){bore(x,y);seat.holes=true;}

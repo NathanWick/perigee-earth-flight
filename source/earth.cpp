@@ -4049,7 +4049,9 @@ API(prepareFrame) int prepareFrame(int width,int height,int hardware,int hullCou
   lastHeld=framewood::held;lastPose=-1e9f;stored=false;
   batches::batch[batches::Blocks].valid=false;
  }
- if(grove::relight){++strata::stonework::lamps;grove::relight=false;batches::batch[batches::Blocks].valid=false;changedLight=true;}
+ if(grove::relight){++strata::bakedLamps;grove::relight=false;batches::batch[batches::Blocks].valid=false;changedLight=true;}
+ strata::depths::tick();
+ if(strata::depths::stale){strata::depths::stale=false;strata::stonework::restitch=true;batches::batch[batches::Blocks].valid=false;changedLight=true;}
  if(strata::stonework::unsettled()){strata::stonework::retained.valid=false;batches::batch[batches::Blocks].valid=false;changedLight=true;}
  static U waterEpoch;
  // The separate metre wave pass follows every change. Coalesce updates
