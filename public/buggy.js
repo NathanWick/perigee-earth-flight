@@ -1041,20 +1041,20 @@ const buggy=(()=>{
     const f=i<2?1.75:-1.75,l=(i%2?1:-1)*1.2,w=block3(p,v,[f-.5*big,l-.2,.1],[f+.5*big,l+.2,1.05*big])
     if(w!==undefined&&w<(d??Infinity)+.25){d=w;part=2+i}
    }
-   if(d!==undefined&&d<(best?.d??reach))best={d,part,rig:q,at:p.map((n,i)=>n+v[i]*d),ray:v}
+   if(d!==undefined&&d<(best?.d??reach))best={d,part,rig:q,name:label(q)||'Vehicle',material:'steel',at:p.map((n,i)=>n+v[i]*d),ray:v}
   }
   return globalThis.routines?.aimed(from,ray,best?.d??reach)||best
  }
  const told=(name,hit,part,condition)=>name+' · '+hit.name+(hit.broke?part>1?' · Burst':' · Will not run':part===1?' · '+Math.round(100*condition[1])+'%':'')
  // A round arrives. It dents what it hits, and some parts matter to the rest.
- function pierce({rig:q,part,at,ray},points,mine){
+ function pierce({rig:q,part,at,ray},by,mine){
   if(!q.rover){
-   const hit=routines.pierce({rig:q,part},points)
+   const hit=routines.pierce({rig:q,part},by)
    if(typeof trailSound==='function')trailSound(part>1?'stone':'shatter',part>1?1.4:.8,Math.hypot(...alpine.local(s).map((n,i)=>n-[q.x,q.y][i])))
    if(mine)notify(told(routines.label(q),hit,part,q.condition))
    return hit
   }
-  const b=q.rover,dead=b.wreck?.dead,hit=crumple.pierce(b,part,points),[x,y]=alpine.local(q)
+  const b=q.rover,dead=b.wreck?.dead,hit=crumple.pierce(b,part,by),[x,y]=alpine.local(q)
   if(part<2)crumple.dent(b,at,ray,.05,.3,.5)
   b.asleep=false;b.still=0;if(q!==s)q.coasting=true
   if(typeof trailSound==='function')trailSound(part>1?'stone':'shatter',part>1?1.4:.8,Math.hypot(...alpine.local(s).map((n,i)=>n-[x,y][i])))

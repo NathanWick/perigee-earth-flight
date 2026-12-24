@@ -46,10 +46,11 @@ for(const t of [a,b,c]){
  assert.equal(m.softAt(t.cx,t.cy,ground+1),0,'nor does a bush under your feet')
  assert.equal(m.solidStep(t.cx,t.cy-1,t.cx,t.cy,ground,.3),0,'and none is a wall')
 }
+const strike=(from,dir)=>{const o=collapse.aim(from,dir,3.2);return !!o&&collapse.strike(o,things.hit('axe'))}
 const edits=()=>forge.history().filter(e=>e.op[4]===237)
 at(a.cx,a.cy-1.6,0,ground)
 const from=[a.cx,a.cy-1.6,ground+1.7],dy=1.6,dz=-1.3,len=Math.hypot(dy,dz),dir=[0,dy/len,dz/len]
-assert(collapse.chop(from,dir),'the axe missed a bush');assert(!find(a),'one blow clears it')
+assert(strike(from,dir),'the axe missed a bush');assert(!find(a),'one blow clears it')
 assert.deepEqual(edits().at(-1).op.slice(1),[a.x,a.y,4,237],'with the entry street things always had')
 assert.equal(m.softAt(a.cx,a.cy,ground)<.9,true)
 forge.resetExperiment();assert(!find(a),'and it stays cleared')

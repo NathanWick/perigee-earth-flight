@@ -9,16 +9,16 @@ const {civic,collapse,at}=cityFixture(),{city}=civic,{materials,list,street,loos
 const seen=new Map()
 for(let j=0;j<city.rows;j++)for(let i=0;i<city.columns;i++)for(const t of city.things(i,j))seen.has(t.what)||seen.set(t.what,t)
 assert.deepEqual([...seen.keys()].sort(),street.map((k,n)=>n).filter(Boolean))
-for(const k of street.slice(1)){assert(k.blows>0&&['axe','pick'].includes(k.tool)&&materials[k.material].noise,k.id);assert(!k.post||k.breaks==='over',k.id+' is a post that cannot fall')}
+for(const k of street.slice(1)){assert(k.thick>0&&['axe','pick'].includes(k.tool)&&materials[k.material].noise,k.id);assert(!k.post||k.breaks==='over',k.id+' is a post that cannot fall')}
 for(const k of loose.slice(1))assert(k.high>0&&(k.kg>0||k.id==='pebble'),k.id)
 assert.equal(loose.length,15)
-// A row alone changes a thing: a bench of stone that takes five blows.
+// A row alone changes a thing: a bench of stone that takes five blows of a pickaxe.
 {
  const k=list.bench,old={...k},t=seen.get(k.street),hit=()=>({thing:{...t},point:[t.cx,t.cy,t.low+.4],dir:[0,1]}),now=()=>city.things(Math.floor((t.x+.5-city.west)/city.pitch[0]),Math.floor((t.y+.5-city.south)/city.pitch[1])).find(q=>q.x===t.x&&q.y===t.y)
  at(t.cx,t.cy-2,0,city.grade)
- Object.assign(k,{name:'Stone seat',blows:5})
+ Object.assign(k,{name:'Stone seat',material:'stone',thick:25})
  assert.equal(collapse.title(hit()),'Stone seat')
- for(let i=0;i<5;i++){assert(now().state<0,'gave way early');collapse.strike(hit(),1,true)}
+ for(let i=0;i<5;i++){assert(now().state<0,'gave way early');collapse.strike(hit(),things.hit('pick'),true)}
  assert(now().state>=0);Object.assign(k,old)
 }
 // Animals. The same body can do the same things, whatever it is called.

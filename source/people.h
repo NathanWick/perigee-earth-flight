@@ -521,10 +521,10 @@ void arm(const Look &l,V a,V b,V c,V side,int k,V palm,float curl,V grip,float r
  figure::Band q[]={{-.030f,.034f*w,.034f*w,0,coat},{-.012f,.049f*w,.049f*w,0,coat},{.10f*len,.052f*w,.051f*w,0,coat},{.36f*len,.051f*w,.049f*w,0,coat},{.74f*len,.045f*w,.043f*w,0,coat},
   {.74f*len,.051f*w,.049f*w,0,trim},{.90f*len,.049f*w,.047f*w,0,trim},{.90f*len,.032f*w,.028f*w,0,hide},{len+.010f,.029f*w,.024f*w,0,hide}};
  figure::loft(b,axis,out,q,9,n);
- const figure::Glove g={hide,mix(hide,rgb(gloved?l.trim:0xd8483a),gloved?.35f:.16f),gloved?trim:hide*.96f,mix(.94f,1.10f,l.build)*(1+.26f*bold),detail>1&&dot(c-(eye-modelTile),c-(eye-modelTile))<sq(3.2f)};
+ const figure::Glove g={hide,mix(hide,rgb(gloved?l.trim:0xd8483a),gloved?.35f:.16f),gloved?trim:hide*.96f,mix(.94f,1.10f,l.build)*(1+.26f*bold),detail>1&&dot(c-(eye-modelTile),c-(eye-modelTile))<sq(3.2f),!gloved};
  if(!detail){V x=axisX,y=axisY,z=axisZ;axisX={1,0,0};axisY={0,1,0};axisZ={0,0,1};oval(c+axis*.055f,{.046f,.046f,.052f},hide,5);axisX=x;axisY=y;axisZ=z;return;}
  if(dot(grip,grip)>.01f)figure::grip(c,grip,b,radius,k,g);
- else figure::open(c+axis*(.052f*g.size),axis,palm,curl,k,g);
+ else figure::open(c+axis*(.052f*g.size),axis,palm,curl,k,g,b);
 }
 void leg(const Look &l,V a,V b,V c,V toe,V r,int detail){
  const V cloth=rgb(l.trousers),hide=rgb(l.boots),trim=rgb(l.trim);
