@@ -151,7 +151,7 @@ function gardenModel(m,initial,utc){
  }
  function advance(delta){
   if(!(delta>0))return
-  const until=Math.min(102632,days+delta)
+  const until=Math.min(102632,days+delta),began=days
   // Terrain is unchanged during a time jump. Sample it once per bed,
   // then recompute root competition on days when a neighbour dies.
   const conditions=plots.map(p=>{
@@ -159,7 +159,9 @@ function gardenModel(m,initial,utc){
    const z=m.terrainLevel(p.x,p.y),depth=m.waterDepth(p.x,p.y)
    if(Math.abs(z-depth-p.z)>.65){p.issue=5;p.cause='Ground disturbance';return}
    const rain=globalThis.atmosphere?.rain?.(p.x,p.y)??0
-   return {depth,water:Math.max(m.rootWetness(p.x,p.y,p.z),rain),tilled:m.tilled?.(Math.floor(p.x),Math.floor(p.y)),traits:profile(p.type)}
+   // A river stays. The rain in the ground runs out while the days go by.
+   const wet=m.rootWetness(p.x,p.y,p.z),near=m.waterReach?.(p.x,p.y,p.z)??wet
+   return {depth,near,rain,soaked:wet>near?wet:0,lasts:(m.soilLasts?.(p.x,p.y)??86400)/86400,tilled:m.tilled?.(Math.floor(p.x),Math.floor(p.y)),traits:profile(p.type)}
   })
   const startDay=Math.floor((epoch+days*day)/day),startAge=Math.floor(days)
   while(days<until){
@@ -171,7 +173,10 @@ function gardenModel(m,initial,utc){
    if(!(step>0)){days=Math.min(until,d+1e-9);continue}
    for(const [i,p] of plots.entries()){
     if(p.picked||p.issue===5)continue
-    const {depth,water,tilled,traits}=conditions[i],target=water*beds.get(p).share
+    const {depth,near,rain,soaked,lasts,tilled,traits}=conditions[i],since=d-began
+    const showers=rain*Math.min(1,Math.max(0,1/48-since)/step)
+    const ground=soaked&&soaked*Math.exp(-since/lasts)*-Math.expm1(-step/lasts)*lasts/step
+    const target=Math.max(near,showers,ground)*beds.get(p).share
     const length=crops[p.type][1]
     const k=target>p.wet?(tilled?.34:.55):2.6
     const avg=target+(p.wet-target)*(-Math.expm1(-step/k))*k/step

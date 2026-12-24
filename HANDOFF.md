@@ -23,9 +23,9 @@
 
 ## Build 292
 
-- The trailer is at the top of `/homepage` and nowhere in the game, so opening the game loads none of it. Until someone presses Watch the page has only its poster, `public/home/trailer.webp` (`preload="none"`).
-- Static files may be 25 MB at most and are served whole, while Safari needs byte ranges to play a film. So the film ships as parts, `public/home/trailer-*.part`, listed with their sizes in `worker/film-parts.js`. `/home/trailer.mp4` isn't a file: `worker/film.js` joins the parts and answers ranges.
-- To change the film, make an H.264 and AAC MP4 with `-movflags +faststart` and run `node source/split-film.mjs film.mp4`, replace the poster, and raise `?v=` on both in `source/homepage.html`. The film is cached for a year by that address. Run `node source/test-film.mjs`.
+- The trailers are at the top of `/homepage` and nowhere in the game, so opening the game loads none of them. Until someone presses Watch the page has only their posters, such as `public/home/events.webp` (`preload="none"`).
+- Static files may be 25 MB at most and are served whole, while Safari needs byte ranges to play a film. So each film ships as parts, `public/home/<name>-*.part`, listed with their sizes in `worker/film-parts.js`. `/home/<name>.mp4` isn't a file: `worker/film.js` joins the parts and answers ranges. The names are `events` (first on the page) and `trailer`.
+- To change the film, make an H.264 and AAC MP4 with `-movflags +faststart` and run `node source/split-film.mjs <name> film.mp4`, replace the poster, and raise `?v=` on both in `source/homepage.html`. The film is cached for a year by that address. Run `node source/test-film.mjs`.
 
 ## Build 283
 
@@ -96,6 +96,10 @@
 - When a player strikes an animal, `hurt` in `public/trail.js` calls `m.rouse(id, x, y, killed)`. Some of its group turn on the player by `heart`, and `m.wildRoused(id)` says why. The attacks themselves run in `danger`.
 - Food: `menuRows` in `source/ecology.mjs` lists what each kind finds, and the prey lists what it catches. `forageAt` in `source/waterholes.h` never offers anything else, and `wildMotives.meal` names it. A new plant eater needs a menu row. Run `node source/test-kin-and-food.mjs`.
 - Bodies: `wildlifeClock.wither(o, day)` works out what is left of a body from the date it died, 3 days for the smallest and 30 for the largest, and `trail.calendar` removes it. `whole` is its size at death less what was eaten, and it is what the save keeps. The dead animal stays gone. In `source/minds.h`, `eatsBody` lets hunters and scavengers eat any noted body of a kind they eat, and `remainsEaten` tells the page how much. Bodies on a table, in a vehicle or in the hands wait. Shared worlds are unchanged. Run `node source/test-remains.mjs`.
+- Soil moisture: `source/ground.h` answers how much water the ground holds above what is usual there. `atmosphere.js` keeps up to 48 wet places (`a.showers`, one row each, saved with the weather) and the engine works out what is left from the age, the kind of ground and the warmth: about half a day in sand, a day and a half in a meadow, longer when cold. `rootWetness` joins it with the water within reach (`waterReach`) and flood damp. Read `rootWetness` for plants and `rainSoil` for the rain alone. Floods sink in by `ground::drink`: three times faster in sand, slower in clay, frozen or soaked ground. Fires, crops and thirsty animals read it. Shared worlds have none. Run `node source/test-soil-moisture.mjs`.
+- Things: `public/things.js` is the one base object for everything in the world, with facts, outline, parts and an optional mind. Read `docs/things.md` before adding a kind of object, a weight or a collision.
+- Births: `wildlifeClock.lose` in `public/wildlife-clock.js` is the one way an animal dies in a solo world, for hunger, hunters, hunting and crashes alike (`died` for the last two). It sets `back`, the day its place is filled. `renew` then passes the birthday to the engine (`reborn` in `source/bonds.h`), and `nature.h` counts the age from it. Losses without `back` come from older saves and stay gone. Animals deleted with the eraser are in the build journal and never return. Courting is `Mate` in `source/motives.h`. Test: `source/test-births.mjs`.
+- Breaking and hearing: `things.split` gives the parts of a broken rock and `fieldItems.split` lays them down as loose items. `trail.noise([x, y, z], metres)` is the one way a sound reaches animals and people. A new loud thing calls it once. Below 60 metres only wild animals mind. Test: `source/test-rocks-and-hearing.mjs`.
 - In rain, thirsty walkers drink where they stand (`puddleUntil`).
 - A new absolute time on `Agent` must also shift in `clockBase` (`source/nature.h`). Run `node source/test-motives.mjs` and `node source/test-wild-social.mjs`.
 
@@ -163,6 +167,10 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 - Run `node source/test-ship-interior.mjs` and `node source/test-ship-cabin.mjs`.
 
 ## Weather and surroundings
+
+- Rain, snow, hail and the village's flurries share `shells` in `source/storms.h`: three round volumes about the eye, 11, 32 and 98 m in radius, each larger and thinner than the last. `falling` places the drops, `landing` the splashes beyond the nearest ones. Never go back to one wrapped box: its walls show as a square. A new kind of weather uses the same shells.
+- Slow computers (`params[144]==2`) and the plain renderer get 45% of the two outer shells (`plenty`). Drops carry code 64 and their own daylight, or they turn black against the night sky.
+- `far` in `weather-audio.js` is the rain farther out, on the outdoor bus, a different part of it in each ear.
 
 - `public/weather-audio.js` decides what a place does to the weather. `room` sends level lines out from the ear: how many reach the sky sets loudness and brightness of the whole outdoor bus. A roof alone never dulls it. `alpine.indoors` is still used by the picture, but only as a fallback for sound.
 - Underground the lines follow the cave floor, so a storm fades from the mouth inwards and is silent past a few bends.
@@ -261,6 +269,8 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 ## Always-on frame rate
 
 - `public/fps-counter.js` is the small number above the map. It counts drawn scenes in `reportFrame` and in God mode, and changes one text node at most twice a second. Keep readings, graphs and causes out of it: those belong to F3 and the diagnostics tool. It sits in the 16 px margin, is firm in `public/hud-room.js`, and `dockMap` in `public/chart.js` skips it so the map stays put. Run `node source/test-fps-counter.mjs`.
+- `public/speedometer.js` sits right of it: the speed in mph and how many times real life it is. `compare` names the real thing for each way of moving; a new vehicle or way to move adds a line there. `displays` in `public/flight.js` calls it, and it writes at most about three times a second. Run `node source/test-speedometer.mjs`.
+
 ## God mode: no cuts, dropped disasters and living hands
 
 - Nothing may cut. `sceneVeil.take()` (`public/scene-veil.js`) keeps the last picture on top and dissolves it. Call it just before anything that changes the view at once: `enter`, `finish` and `visit` in `god.js` do. WebGL canvases are empty once shown, so it copies them in the task that drew them. `sceneLayers()` in `flight.js` lists what makes up the picture, and the fix desk's picture uses it too.
@@ -275,7 +285,8 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 ## God mode: triggers zoom, plans and the pin
 
 - L2 and R2 zoom in God mode exactly as on the map, never act. A uses the power, which for a disaster means adding it to the plan. X (`unleash`) strikes at once, or starts the plan from above. `button(id)` in `god.js` names the key for each on-screen button: keep it beside `padInput` and change both together.
-- `world-events.js` holds one `plan` (up to eight, 48 bodies, one storm and one tsunami). A adds the disaster in hand (`add`), Y takes the last one out, and menus never lose it. `forget()` clears it when the world changes. Nothing starts until `commit`, which `descend` in `god.js` calls on the way down, so any way of going down starts the plan.
+- `world-events.js` holds one `plan` (up to eight, 48 falling bodies). Storms and tsunamis take over from the last one of their kind, so `schedule` leaves 60 s or 20 s between two of them, and `impact` retires the old one. A adds the disaster in hand (`add`), Y takes the last one out, and menus never lose it. `forget()` clears it when the world changes. Nothing starts until `commit`, which `descend` in `god.js` calls on the way down, so any way of going down starts the plan.
+- No place refuses a disaster. A called fire (`called` in `wildfire.ignite`) burns on sand, roofs, water and the Moon for a while without fuel, lights the trees beside it, and holds out for about 40 s before rain starts to beat it. It leaves scorch only where something could burn. A tsunami on land (`swell` in `source/surge.h`) wells up from the ground, rolls out and leaves no water. A shower aimed at a town or a road falls there (`bold`) and spares only the player's own timber. When the sky is full, a quick cast replaces the oldest (`makeRoom`).
 - `schedule` sets the landing times: 7 s to look around, then one every 6 s in the order placed, or all in the same second. A single disaster keeps its long approach. From above (X at the pin) the same plan runs as quick casts with one undo each.
 - Holding RB turns the D-pad into time (← →), Fly here (↑) and Clouds (↓) everywhere in God mode and on the map, so a tap of RB acts on release.
 - RB opens the pin (`locked`). `suggest` puts it on dry land outside every danger with a clear view, and `slide` moves the map there. With no plan and something already happening, RB goes to watch that. `adopt` moves a running event to the new player object.

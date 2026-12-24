@@ -1,6 +1,6 @@
-// The trailer on /homepage. A static file here may be 25 MB at most and is
+// The trailers on /homepage. A static file here may be 25 MB at most and is
 // always sent whole, but Safari only plays a film it can ask for in pieces.
-// So the film is stored in parts, and joined and cut to the asked range here.
+// So each film is stored in parts, and joined and cut to the asked range here.
 const bytes=header=>/^bytes=(\d*)-(\d*)$/.exec(header||'')
 export async function film(request,parts,open){
  const size=parts.reduce((sum,part)=>sum+part.size,0)

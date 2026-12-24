@@ -30,7 +30,9 @@ globalThis.atmosphere=(()=>{
  function load(){
   if(loaded)return
   loaded=true
-  try{const old=JSON.parse(store()?.getItem(key));if(valid(old)){a={deposits:[],settled:0,...old};savedAt=a.time;shorten()}}catch{}
+  try{const old=JSON.parse(store()?.getItem(key));if(valid(old)){a={deposits:[],settled:0,...old};savedAt=a.time;shorten()
+   a.showers=(Array.isArray(a.showers)?a.showers:[]).filter(c=>c&&[c.x,c.y,c.r,c.wet,c.at,c.lasts].every(Number.isFinite)&&Math.abs(c.x)<3e7&&Math.abs(c.y)<16e6&&c.r>0&&c.wet>0&&c.wet<=1&&c.lasts>0).slice(0,48)
+  }}catch{}
  }
  // Seconds on the world clock, so a faster clock clears the sky sooner.
  // The aftermath of an event stays for 10 to 30 minutes: ten for a small
@@ -238,6 +240,21 @@ globalThis.atmosphere=(()=>{
   }
   a.totals.soil+=amount
  }
+ // What rain leaves in the ground. Each wet place keeps one row: how wet it
+ // was at a moment. The engine works out what is left by soil and warmth.
+ const showerLimit=48
+ function soak(m,x,y,r,wet,at){
+  if(!m.publishShowers||!(wet>.002))return
+  const list=a.showers??=[]
+  const left=c=>c.wet*Math.exp(-Math.max(0,at-c.at)/(c.lasts||129600))
+  let c=list.find(c=>Math.hypot(span(c.x-x),c.y-y)<.3*c.r&&r<2*c.r&&c.r<2*r)
+  if(c)c.wet=left(c)
+  else{
+   if(list.length>=showerLimit)list.splice(list.reduce((b,c,i)=>left(c)<left(list[b])?i:b,0),1)
+   list.push(c={x,y,r,wet:0,at,lasts:m.soilLasts(x,y)})
+  }
+  c.wet=1-(1-c.wet)*(1-sat(wet));c.at=Math.max(at,c.at)
+ }
  function fall(m,c,n,t,utc){
   const {x,y}=position(c,t),mass=Math.min(c.water,c.mass*c.yield*[.25,.5,.25][n])
   c.water-=mass
@@ -262,6 +279,7 @@ globalThis.atmosphere=(()=>{
    return
   }
   a.totals.rain+=mass;runoff(m,x,y,mass,t)
+  if(c.kind!=='ocean'||c.source==='soil')soak(m,x,y,position(c,t).r,c.yield*(.5+.12*c.power)*[.4,.7,.4][n],t)
  }
  // Snapshot just the old snow at an impact, keyed by its journal ID.
  // Amount is liquid equivalent. A layer disappears with its parent cap.
@@ -306,6 +324,12 @@ globalThis.atmosphere=(()=>{
  }
  function publish(m){
   if(!m?.publishWeather)return
+  if(m.publishShowers){
+   const list=a.showers=(a.showers||[]).filter(c=>a.time-c.at<8*c.lasts)
+   const rows=new Float32Array(m.memory.buffer,m.showerPort(),5*showerLimit)
+   list.forEach((c,i)=>rows.set([c.x,c.y,c.r,c.wet,Math.max(0,a.time-c.at)],5*i))
+   m.publishShowers(list.length)
+  }
   published=m
   const snow=new Float32Array(m.memory.buffer,m.snowPort(),256)
   a.caps.forEach((c,i)=>snow.set([c.x,c.y,c.r,c.amount*21/(Math.PI*c.r*c.r)],4*i))
@@ -447,6 +471,12 @@ globalThis.atmosphere=(()=>{
   a.flows=a.flows.filter(c=>end-c.start<transit)
   sources(m,q,start,end)
   soil(m,q,start,end,utc)
+  // The rain the player stands in. A jump of the clock says nothing about
+  // the weather in between.
+  if(q&&q.rain>.1&&!q.body&&!q.trip&&!q.eventStorm&&Number.isFinite(q.lon)&&Number.isFinite(q.lat)){
+   const [x,y]=local(q)
+   if(thermal(x,y,m.terrainLevel(x,y),utc)>0)soak(m,x,y,2500,-.95*q.rain*Math.expm1(-Math.min(900,dt)/600),end)
+  }
   for(const c of a.clouds){
    settle(c,end)
    Object.assign(c,position(c,end))

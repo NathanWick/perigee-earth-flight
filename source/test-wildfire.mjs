@@ -42,6 +42,19 @@ console.log('Bare ground dies out, forest spreads and stops',{burnt:f.burnt,seco
 assert.equal(world().fire.ignite(...sea,{power:5}),null)
 assert.equal(world({rain:1}).fire.ignite(...forest,{power:5}),null)
 assert.equal(world({ground:4}).fire.ignite(...forest),null)
+// Called by hand, it starts anywhere: on sand, on water, in the rain and on
+// worlds without air.
+for(const [site,options] of [[bare,{}],[sea,{}],[bare,{ground:4}]]){
+ w=world(options);f=w.fire.ignite(...site,{power:3,cast:1,called:true})
+ assert(f?.live.length>10,'a called fire starts anywhere');actor.body=options.ground||0;r=run(w);actor.body=0
+ assert(r.t>20&&r.t<60&&(site===bare||!w.edits.length),'burns a while, and water keeps no scar: '+r.t)
+}
+// Rain lets a called forest fire take hold first, then wins.
+w=world({rain:1});f=w.fire.ignite(...forest,{power:3,cast:1,called:true});r=run(w)
+assert(f.burnt>60&&r.t>40&&r.t<240,'spreads in the rain, then goes out: '+f.burnt+' in '+r.t)
+// Eight at most. The next one replaces the smallest.
+w=world();for(let i=0;i<10;i++)assert(w.fire.ignite(bare[0]+200*i,bare[1],{power:1,cast:i+1,called:true}))
+assert.equal(w.fire.fires.length,8)
 // Rain that arrives later puts it out early.
 w=world();f=w.fire.ignite(...forest,{power:3})
 for(let i=0;i<60;i++)w.fire.step(actor,.25)

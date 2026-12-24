@@ -15,12 +15,12 @@
 <link rel="stylesheet" href="./sandbox.css?v=178">
 <link rel="stylesheet" href="./play.css?v=297">
 <link rel="stylesheet" href="./sanctuary.css?v=296">
-<link rel="stylesheet" href="./gallery.css?v=297"><link rel="stylesheet" href="./navigation.css?v=283"><link rel="stylesheet" href="./workbench.css?v=271">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=306">
+<link rel="stylesheet" href="./gallery.css?v=297"><link rel="stylesheet" href="./navigation.css?v=283"><link rel="stylesheet" href="./workbench.css?v=307">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=311">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin?v=117">
 <link rel="stylesheet" href="./worlds.css?v=237">
 <link rel="stylesheet" href="./fix-desk.css?v=280">
-<link rel="stylesheet" href="./god.css?v=301">
+<link rel="stylesheet" href="./god.css?v=308">
 <link rel="stylesheet" href="./field-guide.css?v=171">
 <link rel="stylesheet" href="./gear.css?v=171">
 <link rel="stylesheet" href="./kits.css?v=283">
@@ -623,6 +623,48 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
+  <article data-release="312">
+   <h3>Everything is one kind of thing</h3>
+   <p>A rock, a hare, a person, a tree and a truck now answer the same questions. Look at one and press Shift I to see its weight and what it is made of. A deer weighs the same to a car, in your hands and on its card. A log no longer rolls through people: they step aside, and a hard knock scares them.</p>
+   <h3>Life goes on</h3>
+   <p>When an animal dies, its place in the herd is filled again. A few weeks later, once the body is back in the soil, a young one is born there and grows up. Where nobody is left, a young adult moves in.</p>
+   <h3>Males fight for a mate</h3>
+   <p>Every group has its days of courting. A grown male walks beside a female, and when another male comes close, the two face each other until one gives way. The animal's card says so.</p>
+   <h3>Rocks break into smaller rocks</h3>
+   <p>Swing the pickaxe at a big rock and it breaks into three smaller ones. Carry them off, or break them again until only hand stones are left. You still get stone for it.</p>
+   <h3>Animals hear what you do</h3>
+   <p>An axe, a pickaxe, a falling tree, a crash and an explosion are heard, each as far as it is loud. Wild animals run. Lions and bison only mind when it is close, and your pets are used to work. Turn it off under Dev lab, Hearing.</p>
+   <h3>Technical</h3>
+   <p>The new things.js holds one base object. A kind fills in only what it needs: facts, a simple outer shape, the parts it is made of, and a mind if it has one. These were removed: the separate weight formulas in seven files, three ways of gathering nearby animals and vehicles, and the rifle's own two versions of hearing.</p>
+   <p>Every death in a solo world now goes through one list, with the date its place is filled. The newborn's age is counted from that date, so skipping a year gives the same animal as watching it. Before, a hunted animal came back unhurt after loading the game. Saves gain a list of births, and animals lost before this build stay gone. Breaking a rock is one rule too, and each part is a rock again. Shared worlds keep their animals and rocks as they were.</p>
+  </article>
+  <article data-release="311">
+   <h3>Rain and snow all the way down the street</h3>
+   <p>Rain, snow and hail now fall as far as you can make them out, about 100 meters, with splashes on the road ahead. The square of weather that followed you around is gone.</p>
+   <h3>Hear the rain around you</h3>
+   <p>Behind the drops at your feet there is now the wide, soft sound of rain falling farther out.</p>
+  </article>
+  <article data-release="310">
+   <h3>A new trailer about big events</h3>
+   <p>The homepage opens with a new three-minute trailer: a giant asteroid, a trip from the Moon to a river farm, meteors, a waterspout, a dam break and the desert bomb. The first trailer is right below it. The dinosaurs were made for the film and are not in the game.</p>
+  </article>
+  <article data-release="309">
+   <h3>Rain soaks into the ground</h3>
+   <p>The ground now stays wet after rain and dries out over the next days, quickly in hot sand and slowly in cold clay. Your crops live off it, thirsty animals drink from the puddles, and soaked grass is hard to set on fire.</p>
+   <h3>Sand drinks a flood faster</h3>
+   <p>Floods sink into dry sand faster than into a meadow, and slowly into clay, frozen ground or ground that is already full of rain.</p>
+   <h3>Technical</h3>
+   <p>Rain, flood damp and drying used to be separate and did not know about each other. There is now one soil moisture for each place, in ground.h. Plants, crops, fire, thirsty animals and floods all read it. It is worked out from the list of recent showers when something asks, so nothing runs in the background and a skipped week gives the same answer as a watched one. Saved worlds gain one short list of showers.</p>
+  </article>
+  <article data-release="308">
+   <h3>Every disaster, anywhere</h3>
+   <p>Fire now starts wherever you put it: in the rain, on water, on sand, on a city roof, even on the Moon. If trees are near, it takes them too. Rain still wins in the end, but it takes a while.</p>
+   <p>A tsunami no longer needs the sea. On land the wave rises out of the ground, rolls outwards and drains away. A meteor shower can fall on a town, though stray meteors spare what you built. You can also plan several storms or tsunamis, and they come one after another.</p>
+  </article>
+  <article data-release="307">
+   <h3>Your speed, next to real life</h3>
+   <p>While you move, the top left corner shows how fast you are going and how many times real life that is. Running is compared with real running, a car with highway driving, the ship with a helicopter, an airliner or the Space Station.</p>
+  </article>
   <article data-release="306">
    <h3>Wheels stay on until a real crash</h3>
    <p>The Cybertruck, the Roadster and the tractor were crashed into walls and poles and dropped off ledges, and the Cybertruck's damage was set against real crash tests. A hard landing no longer throws the wheels off. A wheel comes off when a pole or a tree hits right in front of it at highway speed, or in a crash far worse than any test.</p>
@@ -2350,14 +2392,14 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./catalog.js?v=288"></script>
 <script src="./menu-art.js?v=271"></script>
 <script src="./junctions.js?v=87"></script>
-<script src="./hud-room.js?v=297"></script>
-<script src="./chart.js?v=298"></script>
+<script src="./hud-room.js?v=307"></script>
+<script src="./chart.js?v=307"></script>
 <script src="./auto-graphics.js?v=231"></script>
-<script src="./boot.js?v=306"></script>
+<script src="./boot.js?v=312"></script>
 <script src="./astronomy.min.js"></script>
 <script src="./sky-time.js?v=171"></script>
-<script src="./climate.js?v=175"></script>
-<script src="./atmosphere.js?v=293"></script>
+<script src="./climate.js?v=309"></script>
+<script src="./atmosphere.js?v=309"></script>
 <script src="./physics.js?v=286"></script>
 <script src="./ocean.js?v=171"></script>
 <script src="./content-registry.js?v=171"></script>
@@ -2379,14 +2421,14 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./boot-dust.js?v=271"></script><script src="./footprints.js?v=271"></script>
  <script src="./alpine.js?v=304"></script>
 <script src="./ecology.js?v=282"></script>
-<script src="./signals.js?v=297"></script>
-<script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=232"></script><script src="./field-audio.js?v=216"></script><script src="./blast-audio.js?v=272"></script><script src="./weather-audio.js?v=272"></script>
-<script src="./instruments.js?v=278"></script>
-<script src="./flight.js?v=301"></script>
+<script src="./signals.js?v=312"></script>
+<script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=232"></script><script src="./field-audio.js?v=216"></script><script src="./blast-audio.js?v=272"></script><script src="./weather-audio.js?v=311"></script>
+<script src="./instruments.js?v=312"></script>
+<script src="./flight.js?v=311"></script>
 <script src="./scene-veil.js?v=285"></script>
 <script src="./divine.js?v=301"></script>
 <script src="./lives.js?v=303"></script>
-<script src="./wild-traits.js?v=297"></script>
+<script src="./wild-traits.js?v=312"></script>
 <script src="./world-bestiary.js?v=303"></script>
 <script src="./tracking.js?v=244"></script>
 <script src="./lunar.js?v=271"></script>
@@ -2395,11 +2437,12 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./ship.js?v=78"></script>
 <script src="./ship-interior.js?v=286"></script><script src="./cabin.js?v=286"></script><script src="./ship-trips.js?v=286"></script>
 <script src="./reserves.js?v=267"></script>
-<script src="./trials.js?v=207"></script>
-<script src="./herd.js?v=272"></script>
+<script src="./trials.js?v=312"></script>
+<script src="./herd.js?v=312"></script>
 <script src="./sanctuary.js?v=271"></script>
 <script src="./habitat.js?v=157"></script>
-<script src="./companions.js?v=297"></script>
+<script src="./things.js?v=312"></script>
+<script src="./companions.js?v=312"></script>
 <script src="./session.js?v=290"></script><script src="./coop.js?v=282"></script>
 <script src="./crew-water.js?v=142"></script>
 <script src="./rafts.js?v=198"></script>
@@ -2413,30 +2456,30 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./crossroads.js?v=283"></script>
  <script src="./commons.js?v=297"></script>
 <script src="./village-doors.js?v=266"></script>
-<script src="./camp.js?v=298"></script>
+<script src="./camp.js?v=312"></script>
 <script src="./controller.js?v=297"></script>
 <script src="./admin.js?v=179"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=271"></script><script src="./traffic.js?v=144"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=271"></script><script src="./characters.js?v=290"></script><script src="./townsfolk.js?v=296"></script><script src="./marksman.js?v=277"></script><script src="./trail.js?v=305"></script><script src="./giants.js?v=277"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./spawn.js?v=297"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=279"></script><script src="./workbench.js?v=286"></script><script src="./play.js?v=290"></script><script src="./flood.js?v=281"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=298"></script>
-<script src="./rest-shapes.js?v=297"></script><script src="./field-items.js?v=305"></script>
+<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=271"></script><script src="./traffic.js?v=312"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=271"></script><script src="./characters.js?v=290"></script><script src="./townsfolk.js?v=296"></script><script src="./marksman.js?v=277"></script><script src="./trail.js?v=312"></script><script src="./giants.js?v=277"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=307"></script><script src="./spawn.js?v=297"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=279"></script><script src="./workbench.js?v=286"></script><script src="./play.js?v=290"></script><script src="./flood.js?v=281"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=298"></script>
+<script src="./rest-shapes.js?v=297"></script><script src="./field-items.js?v=312"></script>
 <script src="./submarine.js?v=291"></script>
-<script src="./bodies.js?v=291"></script><script src="./pieces.js?v=302"></script><script src="./crumple.js?v=306"></script><script src="./buggy.js?v=306"></script><script src="./parkour.js?v=283"></script><script src="./journeys.js?v=283"></script>
+<script src="./bodies.js?v=291"></script><script src="./pieces.js?v=302"></script><script src="./crumple.js?v=306"></script><script src="./buggy.js?v=312"></script><script src="./parkour.js?v=283"></script><script src="./journeys.js?v=312"></script>
 <script src="./sandbox.js?v=179"></script>
 <script src="./survey.js?v=279"></script>
 <script src="./event-watch.js?v=293"></script>
 <script src="./event-atlas.js?v=293"></script>
-<script src="./wild-rules.js?v=303"></script>
-<script src="./wildlife-clock.js?v=305"></script>
+<script src="./wild-rules.js?v=312"></script>
+<script src="./wildlife-clock.js?v=312"></script>
 <script src="./quick-find.js?v=286"></script>
 <script src="./dials.js?v=296"></script>
 <script src="./trip-guide.js?v=286"></script>
 <script src="./field-check.js?v=297"></script>
 <script src="./action-dial.js?v=220"></script>
-<script src="./garden.js?v=298"></script>
+<script src="./garden.js?v=309"></script>
 <script src="./play-controls.js?v=176"></script>
-<script src="./shockwave.js?v=283"></script>
-<script src="./wildfire.js?v=288"></script>
-<script src="./world-events.js?v=301"></script>
-<script src="./god.js?v=301"></script>
+<script src="./shockwave.js?v=312"></script>
+<script src="./wildfire.js?v=309"></script>
+<script src="./world-events.js?v=308"></script>
+<script src="./god.js?v=308"></script>
 <script src="./quest-film.js?v=238"></script>
 <script src="./lessons.js?v=301"></script>
 <script src="./game-list.js?v=297"></script><script src="./games.js?v=297"></script>

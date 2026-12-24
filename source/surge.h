@@ -6,6 +6,10 @@ constexpr int half=48,side=half*2+1,n=side*side;
 struct Cell {float level,depth,eta,u,v,change;};
 Cell grid[n];
 float cx,cy,spacing,age,scale,remaining;
+// A wave called on dry land brings its own water. It wells up during the
+// first moments (swell, in metres a second) and is gone when the wave rests.
+float swell;
+constexpr float welling=1.5f,mound=11;
 bool active;
 U stamp,last;
 void stop(){active=false;++layout;++epoch;}
@@ -27,6 +31,10 @@ void tick(float dt){
  while(remaining>=step){
   remaining-=step;age+=step;
   float k=step/spacing,energy=0;
+  if(swell>0&&age<welling)for(int j=0;j<n;j++){
+   float d=root(sq(j%side-half)+sq(j/side-half));
+   if(d<mound)grid[j].eta+=swell*step*sm(mound,mound*.3f,d);
+  }
   auto exchange=[&](Cell &a,Cell &b,float &flux){
    const float sill=mx(a.level-a.depth,b.level-b.depth);
    float l=a.level+a.eta,r=b.level+b.eta;

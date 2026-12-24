@@ -147,21 +147,17 @@ void flurry(){
  float weight=sm(970,560,mx(ab(X),ab(Y)))*sm(105,55,h);
  if(climate::enabled)weight*=planet::id?0:sm(12,5,climate::at(Y,Z,.65f).temperature);
  if(weight<.01f)return;
- auto wrap=[](float a){return a-24*fl((a+12)/24);};
- for(int i=0;i<2300;i++){
-  U id=hash(i+91);
-  float clock=T*(.78f+.56f*rand1(id+13));
-  float x=X+wrap(24*rand1(id+1)+.43f*sin1(clock+float(i))+.18f*T-X);
-  float y=Y+wrap(24*rand1(id+2)+.23f*cos1(clock+float(i))-Y);
-  float z=Z+wrap(24*rand1(id+3)-clock-Z);
-  V v=toCam({x,y,z});
-  if(v.z<.32f||ab(v.x)>v.z*aspect||ab(v.y)>v.z*viewScale)continue;
-  float d=dot(v,v);
-  if(d>142||z<elevation(x,y))continue;
-  float r=(.008f+.013f*rand1(id+9))*weight*sm(142,66,d)*sm(.32f,2.4f,v.z);
-  V a={r,0,0},b={0,r*1.16f,0};
-  U color=0xfffcfafa;
-  tri(v+a,v+b,v-a,color,color,color);tri(v-a,v-b,v+a,color,color,color);
+ for(const weather::Shell &s:weather::shells){
+  const bool close=!s.from;
+  const U ice=weather::distant(rgb(0xfafafc),s);
+  weather::falling(s,close?2300:3400,91+int(s.side)*13,1,[](int i,U id){
+   float clock=T*(.78f+.56f*rand1(id+13));
+   return V{.43f*sin1(clock+float(i))+.18f*T,.23f*cos1(clock+float(i)),clock};
+  },[&](int i,U id,V d,V v,float keep){
+   if(d.z<elevation(X+d.x,Y+d.y)-Z)return;
+   float r=(.008f+.013f*rand1(id+9))*weight*sm(.32f,2.4f,v.z);
+   weather::flake(v,close?r*keep:r*(.5f+.5f*s.size),ice);
+  });
  }
 }
 }
