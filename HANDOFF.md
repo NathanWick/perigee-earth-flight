@@ -1012,6 +1012,13 @@ get pushed in. source/crumple.h moves every panel with the cage and leaves out
 parts that broke off. `dentCage` has slot 0 for the driven vehicle and one per
 parked row. Damage lasts for the session and is not in the save format.
 
+How deep a body folds comes from real tests: NHTSA's Cybertruck into a flat wall
+and a side pole, FHWA's pickups into a pole (`stiff` in crumple.js, checked in
+source/test-crashes.mjs). In those tests every wheel stayed on, so `torn` only
+takes one when something narrow meets it squarely above about 64 km/h, or above
+about 110 km/h. `felt()` in buggy.js takes the extra weight back out of a fall
+before damage is judged, so hubs hold up to a drop of about nine metres.
+
 public/pieces.js is the general way to turn one thing into several: `split` and
 `launch` give a parent's motion to free bodies, and `born` turns a piece into
 another actor once it lies still. source/pieces.h draws them. Add a shape to

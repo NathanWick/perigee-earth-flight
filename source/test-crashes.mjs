@@ -92,6 +92,35 @@ for(const kind of ['buggy','tractor']){
  const tree={type:0,x:.4,y:12,z:0,h:9,r:.1},f=run(kind,{v:12,input:{forward:1},kit:{columns:()=>[tree],ramTree:()=>{}}})
  assert(f.s.y<12&&!f.dead,'a sapling that stays up wrecks nothing')
 }
+// The same crashes as in real tests, starting right in front of the obstacle.
+// Folding in metres. NHTSA drove a Cybertruck into a flat wall at 35 mph (.445)
+// and sideways onto a pole at 20 mph (.188). FHWA drove a Ford F-150 (.79) and a
+// Chevrolet C2500 (.80) into a pole at 45 and 48 km/h. All of them kept their
+// wheels, and so does a truck that lands from five metres.
+{
+ const names=[0,1,2,3].map(i=>'wheel'+i),hit=(kind,v,o={})=>{
+  const post={type:0,x:o.aside?1.92:o.x||0,y:o.aside?0:5.2,z:0,h:9,r:.45},wall=o.what==='wall'
+  const f=run(kind,{v,aside:o.aside,ground:wall?(x,y)=>y>5.2?4:0:o.ground,kit:{columns:()=>wall||o.ground?[]:[post],ramTree:()=>{}},input:o.input})
+  return {...f,fold:f.b.wreck?.crush[o.aside?3:0]||0,wheels:names.filter(f.lost).length}
+ }
+ for(const [what,v,o,real,off] of [['flat wall at 56 km/h',15.6,{what:'wall'},.445,.05],['pole at 45 km/h',12.5,{},.79,.06],['pole at 48 km/h',13.3,{},.8,.06],['side pole at 32 km/h',8.9,{aside:true},.188,.05]]){
+  const f=hit('buggy',v,o);assert(Math.abs(f.fold-real)<off,what+' folds '+f.fold+' m, really '+real);assert.equal(f.wheels,0,what+' keeps the wheels')
+ }
+ for(const kind of ['buggy','roadster','tractor']){
+  for(const [v,o] of [[4,{what:'wall'}],[8,{what:'wall'}],[22,{what:'wall'}],[6,{}],[9,{}],[18,{}],[25,{}],[12,{x:1.15}],[14,{aside:true}]])assert.equal(hit(kind,v,o).wheels,0,kind+' keeps its wheels at '+v+' '+JSON.stringify(o))
+  for(const h of [1,3,5])assert.equal(hit(kind,15,{ground:(x,y)=>y<6?h:0}).wheels,0,kind+' keeps its wheels in a drop of '+h+' m')
+  // Along the race track, over its jump and its islands.
+  engine.racewayEnabled(1);const land=(x,y)=>engine.elevation(x,y)
+  for(const [x,y,back] of [[-170,-135,0],[-366,150,1],[-350,120,1],[-360,-140,0]])for(const v of [15,25,32]){
+   const f=spawn((a,b)=>land(x+(back?-a:a),y+(back?-b:b)),kind,{});f.s.v=f.s.north=v
+   for(let i=0;i<500;i++)f.tick({forward:f.s.v<v?.6:0})
+   assert.equal(names.filter(n=>f.crumple.has(f.s.rover,n)).length,0,kind+' keeps its wheels on the track at '+v+' from '+x)
+  }
+  engine.racewayEnabled(0)
+ }
+ assert.equal(hit('buggy',18,{x:1.15}).wheels,1,'a pole right in front of a wheel takes it off at 64 km/h')
+ assert(hit('buggy',34).dead&&hit('buggy',34).wheels,'far beyond any test, wheels go too')
+}
 // Loose parts go on the way the vehicle was going, each a little differently.
 {
  let back=0,all=0;const places=new Set
@@ -175,7 +204,9 @@ for(const kind of ['buggy','tractor']){
  f.pieces.draw(engine,3,-2);const p=f.pieces.list.find(p=>Math.abs(p.p[0]-rows[2])<1e-3&&Math.abs(p.p[1]-rows[3])<1e-3)
  assert(p&&read('source/earth.cpp','utf8').includes('V center={q[1],q[2],q[3]};'),'parts stay where they lie')
  // The race track's posts, from the engine itself.
- engine.racewayEnabled(1);let v=new Float32Array(memory.buffer,engine.roadPosts(-157,0,5),8);assert(v[0]===1&&!v[6]);const id=v[7]
+ engine.racewayEnabled(1)
+ for(let x=-480;x<-140;x+=2)for(let y=-270;y<270;y+=2)if(engine.raceLane(x,y))assert(!engine.oreBlock(x,y,engine.elevation(x,y)+.6,1.4),'no ore on the race track '+x+' '+y)
+ let v=new Float32Array(memory.buffer,engine.roadPosts(-157,0,5),8);assert(v[0]===1&&!v[6]);const id=v[7]
  engine.leanPost(id,0,1);assert.equal(new Float32Array(memory.buffer,engine.roadPosts(-157,0,5),1)[0],0,'one that is down is out of the way')
  engine.leanPost(id,0,0);v=new Float32Array(memory.buffer,engine.roadPosts(-157,-111,3),8);assert(v[0]===1&&v[6]===1,'the gate stands fast');engine.racewayEnabled(0)
  f.crumple.draw(engine,0,null);assert.equal(new Float32Array(memory.buffer,dentCage(),1)[0],0)
