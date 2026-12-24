@@ -1,5 +1,5 @@
-// In runoff. Only the persistent snow water equivalent and active river
-// hydrographs are published. The clouds and their clock live in atmosphere.js.
+// In runoff. Only the persistent snow water equivalent and the ash film are
+// published. Water in rivers is in swell.h. The clouds and their clock live in atmosphere.js.
 // A sparsely populated four-kilometre index keeps normal land samples cheap.
 namespace precipitation {
 struct Patch {float x,y,r,depth;};
@@ -41,8 +41,7 @@ template<int N> struct Field {
  }
 };
 Field<64> snow,ash;
-Field<16> rivers;
-U stamp,snowVersion;
+U snowVersion;
 API(ashPort) Patch* ashPort(){return ash.port;}
 API(ashCover) float ashCover(float x,float y){return ash.at(x,y);}
 API(publishAsh) void publishAsh(int count){
@@ -50,9 +49,8 @@ API(publishAsh) void publishAsh(int count){
 }
 API(snowVersion) U snowRevision(){return snowVersion;}
 API(snowPort) Patch* snowPort(){return snow.port;}
-API(riverRainPort) Patch* riverRainPort(){return rivers.port;}
 API(snowDepth) float snowDepth(float x,float y){return snow.at(x,y);}
-API(publishWeather) void publish(int caps,int flows){
+API(publishWeather) void publish(int caps){
  if(snow.publish(caps)){
   stored=false;++revision;++snowVersion;
   for(int i=0;i<damage::used;i++){
@@ -66,7 +64,6 @@ API(publishWeather) void publish(int caps,int flows){
    b.mass=mn(b.mass,mass);
   }
  }
- if(rivers.publish(flows))stamp=++epoch;
 }
 // Follow the same descending survey saddles used to generate tributaries.
 // For uncharted local streams, walk the relief down toward the nearest wet

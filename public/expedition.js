@@ -98,7 +98,7 @@ function leap(t=performance.now()){
  if(solid(s.body)&&jumpActor===s&&t-lastJump<350){lastJump=-Infinity;wings();return}
  jumpActor=s;lastJump=t
  if(s.riding?.animal?.type===139&&!s.wings&&!s.swim)return wings()
- if(!s.swim&&!s.wings&&!s.jump&&!s.falling)s.jv=s.riding?.jump??jumpSpeed
+ if(!s.swim&&!s.wings)askJump(s,s.riding?.jump??jumpSpeed)
 }
 const shipHover=handlers.Digit0
 handlers.Digit0=()=>s.walk?wings():shipHover()

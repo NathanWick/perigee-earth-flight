@@ -1,5 +1,25 @@
 # No Man’s Craft
 
+## Build 331 · rain, soil and rivers as dated layers
+
+- `public/layers.js` keeps what people and storms lay over nature. A row is `{x,y,r,at,ends,...}` in seconds on the atmosphere's clock. Its kind has one pure `state(o,t)`, and `causes(o,from,to)` lists what it brings about with exact dates. A new effect that fades should be a new kind here, not a list with its own timer. It must load right before atmosphere.js, also in tests.
+- The kinds so far are in `atmosphere.js`: `damp` (wet ground, read by ground.h), `wave` (water going down a river, `source/swell.h`) and `spring` (a flood the ground drank, which releases rain clouds).
+- `step` walks the clock in 900 s marks at fixed dates, so watched and skipped time agree. Skips over 60 days play the first 2 and the last 58. Never use the end of a step as the date of an event. The weather around the player (fronts, funnels, standing rain) is only known now, so it still counts only at the end of a skip.
+- `flood::leave` collects what a flood gives a river, and `floodLeaving` hands it over once.
+- `older(v)` turns `showers`, `soils` and `flows` of older saves into rows. New files carry an empty `flows` so that an older build can still open them.
+- Test: `source/test-dated-weather.mjs`.
+
+
+## Fire by date
+
+- In `public/wildfire.js` every cell has a date on which the fire arrives (`due`, then `lit`). `spread` adds what a burning cell gives its eight neighbours, `arrival` solves for the date from the exact sum of that heat (`given`), and `reach(f,until)` lights cells in the order of their dates. No tick, no carried time: a skip calls `reach(f,Infinity)`.
+- When rain changes, `weather` settles the heat so far and works out only the cells that are not burning yet. The wind is read for the date a cell caught. In a skip the rain stays as it was at the start, because the clouds of that time are not known to the fire.
+- Never use `Math.random` or the frame's time in there. `chance(f,c,k)` belongs to the place and the fire's `seed`. Cells inside a scorch circle are surveyed before the edit, or the fire would find less fuel for having been watched.
+- Not saved: a fire that is burning when the page closes is still gone after a reload.
+
+
+
+
 ## Rain on the graphics card (a trial)
 
 - Start, Dev lab, Rain switches between the processor's rain (the default), the same rain on the graphics card, and four times the drops. Compare rain runs all three in turn on one spot for 25 seconds and shows FPS, processor time, graphics time where the browser gives it, and which chip sets the pace. The choice stays on the computer (`perigee.rainTrial`). The comparison rains only in the picture.
@@ -196,6 +216,18 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 - Speed: inside, `cabinHold` keeps the velocity, but eases a fast ship down to `scenicPace` (physics.js) so the ground passes slowly. `s.regain` gives the helm its old speed back. Back at the helm `s.steady` keeps it until thrust, hover or landing. It used to brake to a stop. `adrift` means the ship was at rest when the walk began.
 - `highDrift` in `public/physics.js`: from 60 km up, fully from 150 km, holding station settles on the scenic pace instead of zero.
 - Run `node source/test-ship-interior.mjs` and `node source/test-ship-cabin.mjs`.
+
+## Music that follows the moment
+
+- `public/moment.js` sums up the present in five values: `danger`, `hush`, `after`, `light`, `place`. Each entry of `senses` reads one part of the world. A new hazard gets a line there. It names no creature: `trail.threat` covers every animal that hunts, guards or was provoked.
+- A game, town or creature adds its own with `signals.report('mood',{from,danger,seconds})`. It ends by itself after `seconds`.
+- `public/music.js` plays. `moods` is data: chords, pace, voices, and how long it plays and rests. All calm chords share one scale (G major, like the village bells) so any mood can follow any other. Danger is a second layer over it: bows from .08, a pulse from .3, a chase from .55.
+- A clock ticks under every mood while it plays (`tick` in `moods`: seconds, pitch, level). Fear shortens the gap, and from .3 it is tied to the heartbeat. It rests and falls silent with the music.
+- `hush` closes the music from about 5 s before a bomb or meteor lands until 9 s after its sound arrives. No note starts in between.
+- Notes come from `public/audio/score.mp3`, made by `python3 source/score-bank.py`. It is fetched only once sound is on and the volume is above 0. A note is one buffer and one gain, with its room already in it, so keep filters and effects out of `note`.
+- Nathan did not want a piano or a small repeated tune. Keep voices bowed, blown or struck, and let `song` wander.
+- The volume is a setting of this browser (`nmc.music`), never part of a save.
+- Run `node source/test-music.mjs` and `node source/bench-loudness.mjs music`.
 
 ## Weather and surroundings
 
@@ -545,6 +577,8 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 
 - `GET /api/version` returns the live build and its newest changelog title, read from the newest `data-release` entry in the shell (`worker/release.js`). Every release needs its own entry at the top of What’s new; `source/test-game-update.mjs` fails when a file is stamped newer than that entry. No database. `public/game-update.js` asks every five minutes while the page is visible, shows `#updateNotice` during play at most once an hour, and keeps `#updateButton` in the main menu until the refresh. It never reloads by itself. Call `gameUpdate.refresh()` for any other refresh.
 - `worlds.settle()` saves on this device, stops later writes, then `account.finish()` waits for the online copy. An upload cut off by a reload could still land, and the next start would then treat this device's save as an older rival and keep a spare. Solo waits at most 8 s for the network. Guests in `/world`, invited rooms and temporary worlds get a warning and a second press. Run `node source/test-game-update.mjs`.
+- `public/fix-desk.js` is the owner's fix request screen: Tell Claude on the quick wheel, a row in the main menu and F7. The controls stay hidden until the computer is linked under Dev lab. `picture()` composites the canvases in the frame it draws, and `describe()` adds the spot, view, build and recent script errors. Speech uses the browser's own recognition. Picking Tell Claude on the quick wheel calls `talk()`, which keeps the wheel up, shows the words in `#fixVoice` and never sends by itself: only the player sends or cancels it. `hear()` drives the microphone sign from the browser's own `audiostart`, `speechstart` and `end` events, restarts every session the browser ends, and waits up to 3 seconds for the last words before a note is sent. While `fixDesk.talking` is set, controller.js gives it every button and flight.js mutes the game. A blocked microphone, a failed send or anything that closes the wheel keeps the words as `draft`, and the next `talk()` or `open()` carries on from them. Run `node source/test-voice-notes.mjs`.
+- An answer to a request can bring a game as data. `public/game-check.js` is the only judge of what a game may hold and runs on the server (`worker/fixes.js`) and again in the browser (`games.bring`). Add a field to a game and it must be added there too, or `source/test-made-games.mjs` fails on the shipped games. Games live in `made_games`, one for each request, and are fetched only when the mark in `list` changes. How to write one: docs/games.md, "A game from a note".
 - `public/fix-desk.js` is the owner's fix request screen: Tell Claude on the quick wheel, a row in the main menu and F7. The controls stay hidden until the computer is linked under Dev lab. `picture()` composites the canvases in the frame it draws, and `describe()` adds the spot, view, build and recent script errors. Speech uses the browser's own recognition. Picking Tell Claude on the quick wheel calls `talk()`, which keeps the wheel up, shows the words in `#fixVoice` and never sends by itself: only the player sends or cancels it. `hear()` drives the microphone sign from the browser's own `audiostart`, `speechstart` and `end` events, and waits up to 3 seconds for the last words before a note is sent, with the wheel already closed. In Chrome it opens the microphone itself and runs a chain of short sessions on it, changing in a pause: one session past about 35 seconds stalls for seconds and drops sentences. Older browsers and Safari get one session at a time. `openMic()` prefers a plugged-in PlayStation controller's microphone while a controller is in use, and goes back to the computer's if that one is silent. Keep per-word work out of `heard`: words arrive up to 25 times a second, so `redraw` draws once a frame. While `fixDesk.talking` is set, controller.js gives it every button and flight.js mutes the game. A blocked microphone, a failed send or anything that closes the wheel keeps the words as `draft`, and the next `talk()` or `open()` carries on from them. Run `node source/test-voice-notes.mjs` and, against a running game, `node source/test-voice-notes-play.mjs`.
 - `worker/fixes.js` serves `/api/fix`. It stores requests in the `fix_` tables (`drizzle/0004_fix_requests.sql`, created on first use), then posts each note to the scheduled task address in `CLAUDE_FIRE_URL`. A failed delivery is retried from the game's own polling, at most once a minute. The secrets `CLAUDE_FIRE_TOKEN` and `FIX_PASSWORD` live in Cloudflare. Without both, or with a password under 12 characters, the endpoint answers 503.
 - Each request has its own key, an HMAC of its id. The link in a delivered note reads that request, and `{"action":"answer","id","key","state","text"}` replies to it. States are `working`, `question`, `live` and `closed`. Never put a link in a commit, pull request or issue. Run `node source/test-fixes.mjs`.

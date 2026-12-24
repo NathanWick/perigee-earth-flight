@@ -16,6 +16,12 @@ ${existsSync(root+'/public/audio/foley.js')?js('audio/foley'):''}
 ${js('field-audio')}
 ${existsSync(root+'/public/blast-audio.js')?js('blast-audio'):''}
 ${existsSync(root+'/public/weather-audio.js')?js('weather-audio'):''}
+${existsSync(root+'/public/music.js')?js('audio/score')+'\n'+js('music'):''}
+// Music has scenes of its own. Everywhere else it stays off.
+globalThis.music?.setVolume(0)
+const still={danger:0,hush:0,after:0,light:'day',place:'open'}
+let feel=still
+globalThis.moment={read:()=>feel}
 // Scenes describe a place instead of building one.
 if(globalThis.weatherAudio){weatherAudio.room=(...a)=>a[0].place||{open:1,covered:false,roof:Infinity,leaves:0}}
 globalThis.scene=async(play,seconds)=>{
@@ -36,7 +42,7 @@ globalThis.scene=async(play,seconds)=>{
  `)}+${JSON.stringify(engine)}+${JSON.stringify(`
  return {start:startAudio,trailSound,updateAudio,local,alpine,fieldcraft,get s(){return s},
   ship(h){s=initial();setGeo(s,0,0,0,h);s.v=0;s.vel=[0,0,0];return s}}`)})(AudioContext)
- game.start();await loaded;await globalThis.blastAudio?.warm(offline);fieldAudio.load=load
+ feel=still;game.start();await loaded;for(let i=0;i<200&&globalThis.music?.volume&&!music.ready;i++)await new Promise(r=>setTimeout(r,25));await globalThis.blastAudio?.warm(offline);fieldAudio.load=load
  for(let i=1;i<seconds*12.5;i++){
   const t=i*.08
   offline.suspend(t).then(()=>{play(game,t,(at,f)=>{if(t>=at&&t-.08<at)f()});game.updateAudio(game.input);OfflineAudioContext.prototype.resume.call(offline)})
@@ -58,7 +64,16 @@ globalThis.measure=ch=>{
 const one=(kind,...a)=>[2.6,(g,t,at)=>at(.4,()=>g.trailSound(kind,...a))]
 const boom=(kind,range,power,small)=>[12,(g,t,at)=>at(.4,()=>g.trailSound(kind,1,range,{power,pan:.2,small}))]
 const steady=(set,seconds=6)=>[seconds,(g,t)=>{set(g.s,g.local,g,t)}]
+// How a moment feels over time: [from second, what changes].
+const mood=(seconds,...steps)=>[seconds,(g,t)=>{feel=Object.assign({},still,...steps.filter(([at])=>t>=at).map(([,f])=>f))},60]
 globalThis.scenes={
+ 'music dawn':mood(50,[0,{light:'dawn'}]),'music day':mood(40),'music dusk':mood(40,[0,{light:'dusk'}]),'music night':mood(40,[0,{light:'night'}]),
+ 'music storm':mood(40,[0,{place:'storm'}]),'music cave':mood(40,[0,{place:'deep'}]),'music water':mood(40,[0,{place:'water'}]),'music space':mood(40,[0,{place:'space'}]),
+ 'music wolves':mood(62,[0,{light:'dusk'}],[14,{danger:.25}],[22,{danger:.62}],[31,{danger:1}],[44,{danger:0}]),
+ 'music blast':[70,(g,t,at)=>{
+  const land=24;feel={...still,danger:t>8&&t<land?.25+.5*Math.min(1,(t-8)/12):0,hush:t>land-5&&t<land+14?1:0,after:t>=land?1:0}
+  at(land+2.9,()=>g.trailSound('nuclear',1,1000,{power:3,pan:.2}))},60],
+ 'music loudest':[30,(g,t,at)=>{feel={...still,danger:1};Object.assign(g.s,{rain:1,charge:1});for(let i=0;i<5;i++)at(18+i*.08,()=>{for(const k of ['rifle','timber','crack','touchdown'])g.trailSound(k,1,2)})},100],
  ...Object.fromEntries('chop crack timber rifle bolt latch joint swing sling pickup stone mine ore shatter dig digrock land touchdown splash stroke snow sand earth plank rock drip spark rumble'.split(' ').map(k=>[k,one(k)])),
  'chop 9 m away':one('chop',1,9),'meteor near':boom('meteor',40,4),'meteor 4 km':boom('meteor',4000,4),
  'nuclear near':boom('nuclear',30,10),'nuclear 3 km':boom('nuclear',3000,10),'nuclear 1 km':boom('nuclear',1000,3),'nuclear 15 km':boom('nuclear',15000,5),'bomber passing':[24,(g,t,at)=>{const y=-900+68*t,d=Math.hypot(y,300);globalThis.worldEvents={aircraft:()=>({range:d,away:68*y/d,behind:y/d,pan:.3,left:30,count:1})}}],'bomber 3 km away':[8,()=>{globalThis.worldEvents={aircraft:()=>({range:3000,away:-60,behind:-.9,pan:.3,left:30,count:1})}}],'sea impact':boom('seaImpact',300,6),eruption:boom('eruption',500,8),
@@ -99,7 +114,8 @@ console.log('scene'.padEnd(20),'peak dBFS','  loudest LUFS','  average')
 for(const n of names){
  await fresh()
  const r=await tab.evaluate(async([n,keep])=>{
-  const [seconds,play]=scenes[n],ch=await scene(play,seconds),m=measure(ch)
+  const [seconds,play,music=0]=scenes[n];globalThis.music?.setVolume(music)
+  const ch=await scene(play,seconds),m=measure(ch)
   if(keep){const a=new Int16Array(ch[0].length*2);for(let i=0;i<ch[0].length;i++)for(let c=0;c<2;c++)a[i*2+c]=Math.max(-1,Math.min(1,ch[c][i]))*32767
    let s='';const b=new Uint8Array(a.buffer);for(let i=0;i<b.length;i+=32768)s+=String.fromCharCode(...b.subarray(i,i+32768));m.pcm=btoa(s)}
   return m

@@ -114,27 +114,31 @@ globalThis.weatherAudio=(()=>{
   for(let i=0;i<size;i++)a[i]*=gain
   return buffer
  }
+ const recorded=(ac,name)=>globalThis.fieldAudio?.loop?.(ac,name==='far'?'rain':'loop-'+name)||null
  function beds(ac,bus){
   const voices={},tone=ac.createBiquadFilter()
   tone.type='lowpass';tone.frequency.value=6000;tone.connect(bus)
   let made=false
   return {
    level(name,value,now){
-    if(!voices[name]){
+    // The recording takes over once it has arrived.
+    const old=voices[name],tape=old&&!old.tape&&!made&&value>=.002?recorded(ac,name):null
+    if(!old||tape){
      // Written when first needed, at most one in a frame.
      if(value<.002||made)return
      made=true
-     const src=ac.createBufferSource(),gain=ac.createGain()
-     src.buffer=patter(ac,name);src.loop=true;gain.gain.value=0
+     if(old){old.level.setTargetAtTime(0,now,.3);for(const v of old.sources)v.stop(now+2)}
+     const src=ac.createBufferSource(),gain=ac.createGain(),sources=[src],real=tape||recorded(ac,name)
+     src.buffer=real||patter(ac,name);src.loop=true;gain.gain.value=0
      if(name==='far'){
       // Each ear hears another part of it, so it lies wide, not in the head.
       const wide=ac.createChannelMerger(2),other=ac.createBufferSource()
       other.buffer=src.buffer;other.loop=true
-      src.connect(wide,0,0);other.connect(wide,0,1);wide.connect(gain);other.start(0,2.7)
+      src.connect(wide,0,0);other.connect(wide,0,1);wide.connect(gain);other.start(0,2.7);sources.push(other)
      }else src.connect(gain)
-     gain.connect(tone);src.start();voices[name]=gain.gain
+     gain.connect(tone);src.start();voices[name]={level:gain.gain,sources,tape:!!real}
     }
-    voices[name].setTargetAtTime(value,now,.16)
+    voices[name].level.setTargetAtTime(value,now,.16)
    },
    hz(value,now){made=false;tone.frequency.setTargetAtTime(value,now,.12)}
   }

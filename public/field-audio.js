@@ -21,22 +21,31 @@ globalThis.fieldAudio=(()=>{
    wake=[]
   }catch{ /* Synthesis keeps playing. */ }
  }
+ // A steady recording as a buffer of its own, at its place in the mix.
+ function loop(ac,name){
+  const take=bank&&foleyBank.takes[name]?.[0]
+  if(!take)return null
+  const rate=bank.sampleRate,size=Math.round(take[1]*rate),from=Math.round((origin+take[0])*rate)
+  const copy=ac.createBuffer(1,size,rate),a=copy.getChannelData(0)
+  a.set(bank.getChannelData(0).subarray(from,from+size))
+  for(let i=0;i<size;i++)a[i]*=take[2]
+  return copy
+ }
  // Steady recordings loop at zero gain until the mixer raises them.
  function beds(ac,buses){
-  const levels={},out={ready:false,level(name,value,now,time){
+  const levels={},rates={},out={ready:false,level(name,value,now,time){
    if(!levels[name])return false
    levels[name].setTargetAtTime(value,now,time)
    return true
-  }}
+  },rate(name,value,now,time){rates[name]?.setTargetAtTime(value,now,time)}}
   const ready=()=>{
    for(const [name,bus] of Object.entries(buses)){
-    const [start,length,gain]=foleyBank.takes[name][0],rate=bank.sampleRate
-    const size=Math.round(length*rate),copy=ac.createBuffer(1,size,rate),from=Math.round((origin+start)*rate)
-    copy.getChannelData(0).set(bank.getChannelData(0).subarray(from,from+size))
-    const src=ac.createBufferSource(),trim=ac.createGain(),level=ac.createGain()
-    src.buffer=copy;src.loop=true;trim.gain.value=gain;level.gain.value=0
-    src.connect(trim);trim.connect(level);level.connect(bus);src.start()
-    levels[name]=level.gain
+    const copy=loop(ac,name)
+    if(!copy)continue
+    const src=ac.createBufferSource(),level=ac.createGain()
+    src.buffer=copy;src.loop=true;level.gain.value=0
+    src.connect(level);level.connect(bus);src.start()
+    levels[name]=level.gain;rates[name]=src.playbackRate
    }
    out.ready=true
   }
@@ -164,5 +173,5 @@ globalThis.fieldAudio=(()=>{
   }
   return {step}
  }
- return {load,play,scene,beds}
+ return {load,play,scene,beds,loop}
 })()

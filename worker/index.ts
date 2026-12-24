@@ -11,6 +11,10 @@ import { plays } from './plays.js'
 import playTable from '../drizzle/0005_play_time.sql?raw'
 import { fixes } from './fixes.js'
 import fixTables from '../drizzle/0004_fix_requests.sql?raw'
+import gameTable from '../drizzle/0006_made_games.sql?raw'
+import { species } from './species.js'
+import wild from '../public/wild.js?raw'
+const animals=species(wild)
 export default {
  async fetch(request: Request, env: any) {
   const path = new URL(request.url).pathname
@@ -31,7 +35,7 @@ export default {
   if(path==='/api/player')return players(request,env.DB,playerTables)
   if(path==='/api/play')return plays(request,env.DB,[playerTables,playTable])
   if(path==='/api/version')return Response.json(release(shell),{headers:{'cache-control':'no-store'}})
-  if(path==='/api/fix')return fixes(request,env,fixTables)
+  if(path==='/api/fix')return fixes(request,env,fixTables+'\n--> statement-breakpoint\n'+gameTable,Date.now(),animals)
   // The shell loads its files relative to the page, so keep one level.
   if(path==='/world/')return Response.redirect(new URL('/world',request.url).href,308)
   if(path==='/homepage/')return Response.redirect(new URL('/homepage',request.url).href,308)
