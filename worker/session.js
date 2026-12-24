@@ -73,7 +73,23 @@ export async function sync(req,db,now=Date.now(),preview=false){
     !Number.isInteger(stance[5])||stance[5]<0||stance[5]>4294967295||
     stance[0]===3&&(!Number.isInteger(stance[3])||stance[3]<0||stance[3]>143)||
     stance.some((n,i)=>!Number.isFinite(n)||i<5&&Math.abs(n)>143)))return response({},400)
- const more=kit?[motion,rover,cars.length?cars:undefined,stance]:[]
+ // The way since the last few requests, for an even walk on other screens: the
+ // pilot's own clock, then rows of age, place in mm, height, lift, heading,
+ // speed, kind, and pairs of slot and value for the body (public/crew-motion.js).
+ const path=msg.path
+ let size=0
+ if(path!==undefined&&(!Array.isArray(path)||path.length<2||path.length>21||!Number.isFinite(path[0])||path[0]<0||path[0]>1e13||
+    path.slice(1).some(r=>!Array.isArray(r)||r.length<8||(size+=r.length)>2600||r.some(v=>!Number.isFinite(v)||Math.abs(v)>1e11)||
+     r[0]<0||r[0]>4000||![0,1,2,3].includes(r[7])||r.length>8&&(r.length%2===0||r[8]!==1||
+      r.some((v,i)=>i>8&&(i%2?!Number.isInteger(v)||v<0||v>119:Math.abs(v)>1e7))))))return response({},400)
+ // Wood in the hands: which pieces of the world it is, then the pieces as they
+ // lie in the arms, measured from the feet.
+ const load=msg.load
+ if(load!==undefined&&(!Array.isArray(load)||load.length!==2||!Array.isArray(load[0])||load[0].length>12||
+    load[0].some(id=>!Array.isArray(id)||id.length!==2||id.some(n=>!Number.isSafeInteger(n)||Math.abs(n)>2400000000))||
+    !Array.isArray(load[1])||!load[1].length||load[1].length>12||
+    load[1].some(r=>!Array.isArray(r)||r.length!==16||r.some((v,i)=>!Number.isFinite(v)||Math.abs(v)>(i<6?60:1e8)))))return response({},400)
+ const more=kit?[motion,rover,cars.length?cars:undefined,stance,path,load]:[]
  while(more.length&&more.at(-1)===undefined)more.pop()
  snapshot.push(...more.map(v=>v??null))
  const seen=Number(msg.seen)&0x7ffffff

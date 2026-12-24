@@ -59,6 +59,12 @@ API(crewKit) float* kitData(){return kit[0];}
 enum Held {Upright,Crouched,Swimming,Saddled,Winged,Seated};
 float held[11][5];
 API(crewStances) float* heldData(){return held[0];}
+// A friend's whole body as their own game draws it (public/crew-motion.js): the
+// slots of playerPose(), then the held tool and the saw. Slots 1 to 4 are the
+// eye above the feet, the tilt of the head, nothing, and whether there is one.
+constexpr int BodySlots=120,BodyTool=80,BodySaw=92,BodyMore=105,BodyGrip=108;
+float friendBody[11][BodySlots];
+API(crewBodies) float* friendData(){return friendBody[0];}
 float k,age,throb;
 V soil=rgb(0x8c7a64);
 bool low,farRig;

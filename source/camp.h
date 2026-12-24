@@ -927,6 +927,8 @@ API(playerPose) float* playerPose(){return pilot;}
 // +33 contact compression, approach, vertical speed, swimming, stroke
 // phase, climb, flight release weight. The same shoulder drives the arm and tool.
 extern bool guestStance;
+// Which way the stroke of the friend being drawn goes, like `down` and `low`.
+float guestDown=0,guestLow=0;
 // What the last blow met: 0 is air, 1 is something that stops the edge.
 float toolBite=0;
 API(toolBite) void setToolBite(float v){toolBite=sat(v);}
@@ -1778,8 +1780,8 @@ void handGeometry(){
  const Swing swing=strokes.read();
  V leftCuff={}; // Where the elbow of a second hand on the handle is.
  auto stroke=[&](V& g,V& axis,V& edge,V& cuff){
-  if(params[182]&&!woodTool)axePose(swing,guestStance?0:strokes.down,body,front,right,up,bob,g,axis,edge,cuff);
-  else if(params[248]==2&&longBlade)longPose(swing,guestStance?0:strokes.low,body,front,right,up,bob,g,axis,edge,cuff,leftCuff);
+  if(params[182]&&!woodTool)axePose(swing,guestStance?guestDown:strokes.down,body,front,right,up,bob,g,axis,edge,cuff);
+  else if(params[248]==2&&longBlade)longPose(swing,guestStance?guestLow:strokes.low,body,front,right,up,bob,g,axis,edge,cuff,leftCuff);
   else swingPose(swing,params[248]!=2,body,front,right,up,bob,g,axis,edge,cuff);
   if(pilot[4]){
    // Chamber the axe behind the right shoulder and turn the shoulders

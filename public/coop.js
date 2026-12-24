@@ -59,16 +59,22 @@ const roomSky=(()=>{
  }
  return {change,packet,receive,reset,now:()=>offset==null?Date.now():performance.now()+offset}
 })()
+// How the ship this pilot walked away from stands, for the ship friends see.
+// 99 is no ship on this ground.
+function parkedShip(){
+ const {ship}=s
+ return ship&&!(ship.altitude>0)&&(ship.body??s.body)===s.body?Math.atan2(Math.sin(ship.yaw),Math.cos(ship.yaw))||0:99
+}
 function snapshot(){
  // A friend sees the sitter on the seat, not where they walked up to it.
  const seat=s.walk&&typeof fieldcraft!=='undefined'?fieldcraft.seatPose:null
  if(seat){
   const z=(s.feet||0)+seat.h-1.72-alpine.hydro().elevation(...alpine.local(seat))
-  return [s.body,seat.lat,seat.lon,s.h,seat.yaw,2,0,s.time,s.climate,0,s.fast?1:0,-1,0,s.pitch,z,s.ship?.lat??s.lat,s.ship?.lon??s.lon]
+  return [s.body,seat.lat,seat.lon,s.h,seat.yaw,2,0,s.time,s.climate,0,s.fast?1:0,-1,0,parkedShip(),z,s.ship?.lat??s.lat,s.ship?.lon??s.lon]
  }
  // The head may turn while the body, or the animal under it, keeps its way.
  const orbit=!s.walk?0:s.riding?s.third||s.riding.gaze?s.riding.orbit:0:s.third?s.walkOrbit||0:0
- return [s.body,s.lat,s.lon,s.h,s.yaw-orbit,s.walk?2:s.landed?1:0,s.v,s.time,s.climate,s.launch?2:s.auto?1:0,s.fast?1:0,s.trip?.to??-1,s.trip?.time||0,s.pitch,(s.rover?s.rover.z-s.feet:s.jump||0)+forge.offset(s),s.ship?.lat??s.lat,s.ship?.lon??s.lon]
+ return [s.body,s.lat,s.lon,s.h,s.yaw-orbit,s.walk?2:s.landed?1:0,s.v,s.time,s.climate,s.launch?2:s.auto?1:0,s.fast?1:0,s.trip?.to??-1,s.trip?.time||0,s.walk?parkedShip():s.pitch,(s.rover?s.rover.z-s.feet:s.jump||0)+forge.offset(s),s.ship?.lat??s.lat,s.ship?.lon??s.lon]
 }
 // A ship can fall while facing up. Replicate velocity in the local
 // tangent frame so quick travel preserves drift at the offset position.
@@ -187,6 +193,10 @@ function crewPacket(bits){
  const list=forge.payload(few),live=liveWorld.packet(level>1&&list.edits.length?0:few)
  const msg={room,pilot:pilotId,state:snapshot(),environment:roomSky.packet(),wild:[...extraSightings],seen:bits,...list}
  if(level)return {...msg,eventCursor:live.eventCursor,events:live.events}
+ const path=crewMotion.packet(msg.state)
+ if(path)msg.path=path
+ const load=fieldcraft.inHands?.(msg.state[4])
+ if(load)msg.load=load
  Object.assign(msg,{motion:flightMotion(s),pets:companions.packet().slice(0,256),herd:herd.packet(),...live})
  if(JSON.stringify(msg).length>65000)msg.poses=[]
  if(typeof crewWater!=='undefined')msg.flow=crewWater.packet(msg)
@@ -214,7 +224,7 @@ async function syncCrew(seq){
    const a=item.state,id=item.id,old=peers.get(id)
    if(!validBody(a[0])||Math.abs(a[1])>Math.PI/2||Math.abs(a[2])>Math.PI||a[3]<0||a[3]>1e9||a[6]>1e10||a[6]<0||a[7]<0||a[7]>1e9)continue
    ids.add(id)
-   if(!old||old.stamp!==data.now-item.age)peers.set(id,{a,from:old?.a||a,at:now,ticked:old&&old.a[7]===a[7]?old.ticked:now,stamp:data.now-item.age,group:old?.group,strides:old?.strides,mountGait:old?.mountGait})
+   if(!old||old.stamp!==data.now-item.age)peers.set(id,{a,from:crewSettle(old,now)||a,at:now,span:old?Math.max(200,Math.min(900,mix(old.span||300,(now-old.at)*1.08,.3))):300,ticked:old&&old.a[7]===a[7]?old.ticked:now,stamp:data.now-item.age,motion:crewMotion.feed(old?.motion||crewMotion.track(),a,item.age),group:old?.group,strides:old?.strides,mountGait:old?.mountGait})
   }
   for(const id of peers.keys())if(!ids.has(id))peers.delete(id)
   globalThis.account?.meet([...ids])
@@ -242,12 +252,29 @@ async function syncCrew(seq){
  crewUI()
  setTimeout(()=>syncCrew(seq),joined?(forge.queued()||liveWorld.queued()?55:document.hidden?2400:peers.size?230:850):2400)
 }
-function crewBlend(p,{a,from,at}){
- return from[0]===a[0]&&from[5]===a[5]?sat(((p.crewTime??performance.now())-at)/300):1
+function crewBlend(p,{a,from,at,span}){
+ return from[0]===a[0]&&from[5]===a[5]?sat(((p.crewTime??performance.now())-at)/(span||300)):1
 }
-function crewVector(p,peer,t=crewBlend(p,peer)){
- const {a,from}=peer
- const lat=mix(from[1],a[1],t),lon=from[2]+Math.atan2(Math.sin(a[2]-from[2]),Math.cos(a[2]-from[2]))*t
+// Animals move from where they are in the picture now to where the news has
+// them, over the usual time between two pieces of news. A fixed time made
+// them stop and start.
+function crewSettle(old,now){
+ if(!old)return
+ const t=crewBlend({crewTime:now},old),a=[...old.a]
+ if(t<1)for(const [k,turns] of [[17,[7]],[20,[3,4]]]){
+  const rows=a[k],before=new Map((old.from[k]||[]).map(r=>[r[0],r]))
+  if(!Array.isArray(rows))continue
+  a[k]=rows.map(row=>{
+   const from=before.get(row[0])
+   if(!from)return row
+   return row.map((v,i)=>k===17&&(i<5||i>8)||!i||typeof v!=='number'||typeof from[i]!=='number'?v:
+    turns.includes(i)?from[i]+Math.atan2(Math.sin(v-from[i]),Math.cos(v-from[i]))*t:mix(from[i],v,t))
+  })
+ }
+ return a
+}
+function crewVector(p,peer){
+ const {lat,lon}=crewMotion.pose(peer,p.crewTime)
  if(p.body===0){
   const x=(lon-p.lon)*R*Math.cos(HOME_LAT),y=(lat-p.lat)*R,d=Math.hypot(x,y)
   if(d<1600)return [x,y,d]
@@ -257,14 +284,14 @@ function crewVector(p,peer,t=crewBlend(p,peer)){
 function drawPeers(p){
  if(!joined||s.trip)return
  for(const [id,peer] of peers){
-  const {a,from,at}=peer
+  const {a}=peer
   if(a[0]!==p.body||a[11]>=0)continue
-  const t=crewBlend(p,peer)
-  let [e,n,d]=crewVector(p,peer,t)
+  const way=crewMotion.pose(peer,p.crewTime)
+  let [e,n,d]=crewVector(p,peer)
   if(d>600000)continue
-  const foot=a[5]===2
+  const foot=way.mode===2
   if(foot&&d<.35)continue
-  const z=mix(from[3],a[3],t)-p.h+(foot?mix(from[14],a[14],t):a[5]===1?1.8:2)+alpine.height(p,e,n)-alpine.height(p)
+  const z=way.h-p.h+(foot?way.lift:way.mode===1?1.8:2)+alpine.height(p,e,n)-alpine.height(p)
   d=Math.hypot(d,z)
   let pt=pointInView(p,e,n,z),name=callsign(id)+(foot&&a[19]?' · '+a[19][5]+' HP':'')+' · '+(d>1000?(d/1000).toFixed(1)+' km':Math.round(d)+' m')
   if(!pt||pt[0]<0||pt[0]>W||pt[1]<0||pt[1]>H){

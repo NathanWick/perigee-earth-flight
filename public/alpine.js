@@ -2860,14 +2860,15 @@ const alpine=(()=>{
   if(start!==clockStart&&m.clockBase){clockStart=start;m.clockBase(start)}
   return time-clockStart
  }
+ // The body friends see is always the whole one, also in first person.
  function pilotPose(p){
   avatar??=new Float32Array(m.memory.buffer,m.playerPose(),poseSize)
   avatar.fill(0)
   if(!p.walk||p.mirror)return
   const hop=s.exitHop
   const blend=hop?1:s.exitTime!=null?1-smooth(0,.37,s.time-s.exitTime):0
-  const chase=p.buildThird??s.third
-  const third=(chase||blend>.01)&&!s.scoped
+  const chase=p.crewBody||(p.buildThird??s.third)
+  const third=(chase||blend>.01)&&(p.crewBody||!s.scoped)
   const [r,u,f]=p.basis
   const speed=Math.hypot(s.east,s.north)
   const boom=chase?chaseDistance(s,true):3.75
@@ -2894,7 +2895,7 @@ const alpine=(()=>{
    return {off,rover:true}
   }
   if(s.rover){
-   const lens=globalThis.mounts?.lens(p,config[21]+p.h)
+   const lens=!p.crewBody&&globalThis.mounts?.lens(p,config[21]+p.h)
    if(lens)return {off:lens,rover:true,lens:true}
    if(off){
     off=add(mul(f,-(boom+5.2+Math.min(1.6,s.v*.022))),u,.6)
@@ -2931,7 +2932,7 @@ const alpine=(()=>{
   const hold=(s.scramble||s.lower)&&!hop?grips(p,third):null
   const boots=hold?hold.boots:grounded?footwork(p,third,speed,facing):null
   const turn=hold?hold.turn:facing==null?0:facing-p.yaw
-  const rise=chase&&third?steady(p,hold?null:boots,speed):0
+  const rise=chase&&third&&!p.crewBody?steady(p,hold?null:boots,speed):0
   return {rise,hop,speed,fly,cruise,pitch:p.pitch,off,sitting:p.sitting,useReach:p.useReach,useHand:p.useHand,boots,hold,turn,crouch:(p.crouch||0)/crouchDrop}
  }
  // Hold the lens and the hips to the even line over a flight of steps.
@@ -2999,6 +3000,23 @@ const alpine=(()=>{
   if(known||move.some(Boolean))lensHeld=move.some(Boolean)?{move,a,b,c,now}:null
   else if(lensHeld&&(now-lensHeld.now>250||Math.hypot(a-lensHeld.a,b-lensHeld.b,c-lensHeld.c)>.5))lensHeld=null
   return lensHeld?add(off,lensHeld.move):off
+ }
+ // Work the player's body out once more as a friend would see it, now that the
+ // tool of this picture is known, and put everything back.
+ let crewSeen=null
+ function crewBody(p){
+  if(!crewMotion.due())return null
+  const kept=avatar.slice(),options=config.slice(180,183),held=config.slice(248,251)
+  const view={...p,crewBody:true},pose=pilotPose(view)
+  let body=null
+  if(pose&&!pose.rover){
+   suitPose(pose,pose.off||[0,0,0])
+   const orbit=s.riding?s.third||s.riding.gaze?s.riding.orbit:0:s.third?s.walkOrbit||0:0
+   const eye=p.sitting?1.72:p.h-(p.jump??s.jump??0)
+   body=crewMotion.own(avatar,config,m,eye,(avatar[11]||0)+p.yaw-(s.yaw-orbit),s.yaw-orbit,config[21])
+  }
+  avatar.set(kept);config.set(options,180);config.set(held,248)
+  return body
  }
  function suitPose(pose,off){
   posture(pose,off)
@@ -3345,15 +3363,28 @@ const alpine=(()=>{
   p.crewTime=now
   const companionsNearby=[]
   if(joined)for(const [id,peer] of peers){
-   const {a,from,at}=peer
+   const {a}=peer
    const t=crewBlend(p,peer)
    if(a[0]!==0||a[11]>=0||count>=11)continue
-   const [e,n,d]=crewVector(p,peer,t)
+   const way=crewMotion.pose(peer,now),[e,n,d]=crewVector(p,peer)
    if(d>1600)continue
    if(typeof liveWorld!=='undefined')liveWorld.guest(peer,count,callsign(id))
-   if(a[5]===2)companionsNearby.push([peer,count,t])
-   const yaw=from[4]+Math.atan2(Math.sin(a[4]-from[4]),Math.cos(a[4]-from[4]))*t
-   config.set([e,n,mix(from[3]+from[14],a[3]+a[14],t),yaw,a[6],+(a[5]===2)],26+count++*6)
+   if(way.mode===2)companionsNearby.push([peer,count,t])
+   config.set([e,n,way.h+way.lift,way.yaw,way.v,+(way.mode===2)],26+count++*6)
+  }
+  // The ships friends have left parked, in the rows that no friend needs.
+  // Many arrive on the same pad, so two never stand in each other.
+  if(joined&&!p.mapPose){
+   const seen=s.ship&&(s.walk||s.landed)?[surfaceDelta(s,s.ship.lat,s.ship.lon)]:[]
+   for(const {a} of peers.values()){
+    if(count>=11)break
+    if(a[0]!==0||a[11]>=0||a[5]!==2||Math.abs(a[13])>7)continue
+    const at=surfaceDelta(s,a[15],a[16])
+    if(at[2]>1600||seen.some(b=>Math.hypot(at[0]-b[0],at[1]-b[1])<14))continue
+    seen.push(at)
+    const [u,v]=alpine.local({lat:a[15],lon:a[16]})
+    config.set([u-x,v-y,0,a[13],0,0],26+count++*6)
+   }
   }
   indoors=!!m.covered(x,y,config[21]+p.h)
   // Record the origin and direction once. Turning or walking cannot drag
@@ -3504,6 +3535,7 @@ const alpine=(()=>{
     }
     if(p.workLean&&p.shoulder)globalThis.fieldItems?.lean?.(p.shoulder)
     suitPose(pose,p.workLean?null:p.shoulder)
+    if(p.walk&&!p.mapPose&&!p.godSurvey&&!p.zooCam&&!p.trip&&!p.observer)crewSeen={body:crewBody(p),ground:config[21]-m.elevation(x,y)}
    }
   }
   // Through the player's own eye. The body can stand closer to a wall than a
@@ -3894,10 +3926,11 @@ const alpine=(()=>{
     const {a}=peer
     if(a[0]!==q.body||a[11]>=0)continue
     const [e,n,d]=crewVector(q,peer)
-    if(d<footprints.reach)list.push({id,x:x+e,y:y+n,yaw:a[4],v:a[6],lift:a[14],foot:a[5]===2&&a[22]?.[0]!==2})
+    if(d<footprints.reach){const way=crewMotion.pose(peer);list.push({id,x:x+e,y:y+n,yaw:way.yaw,v:way.v,lift:way.lift,foot:way.mode===2&&!way.car&&a[22]?.[0]!==2})}
    }
    footprints.step(m,q,x,y,height(q),dt,(globalThis.groundId||0)+'/'+(room||globalThis.worldVault?.current?.id||''),s.rain||0,list)
   },
+  takeBody(){const seen=crewSeen;crewSeen=null;return seen},
   walkTread,exitBlocked,get indoors(){return indoors},get severe(){return severe},height,ride,local,water,line,inGallery:q=>!!(m?.tubeZone&&m.tubeZone(...local(q)))||underground(q,...local(q)),
   swimSpace,swimClear(q,dx,dy){
    const [x,y]=local(q),a=x+dx,b=y+dy

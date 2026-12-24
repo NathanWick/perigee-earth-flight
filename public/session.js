@@ -1,7 +1,7 @@
 // One timestamped event stream for interactions, separate from durable
 // construction. The server orders simultaneous strikes before simulation.
 const liveWorld=(()=>{
- let pending=[],cursor=0,busy=false,inflight=[],m,poses,remote,kit,cars,crewFaces,stances
+ let pending=[],cursor=0,busy=false,inflight=[],m,poses,remote,kit,cars,crewFaces,stances,bodies
  // A name keeps its face from visit to visit. When two people in the room
  // would match, the later arrival takes the next free one.
  function faceOf(peer,name){
@@ -54,6 +54,7 @@ const liveWorld=(()=>{
   kit=new Float32Array(m.memory.buffer,m.crewKit(),55)
   if(m.crewFaces)crewFaces=new Float32Array(m.memory.buffer,m.crewFaces(),11)
   if(m.crewStances)stances=new Float32Array(m.memory.buffer,m.crewStances(),55)
+  if(m.crewBodies)bodies=new Float32Array(m.memory.buffer,m.crewBodies(),11*120)
   if(m.crewCars)cars=new Float32Array(m.memory.buffer,m.crewCars(),11*27)
  }
  function refuse(id){pending=pending.filter(([key])=>key!==id);inflight=[]}
@@ -64,7 +65,7 @@ const liveWorld=(()=>{
    const [x,y]=alpine.local(s),n=m.poseCount()
    for(let i=0;i<n*9;i+=9){
     const d=(poses[i+2]-x)**2+(poses[i+3]-y)**2
-    if(d<92*92)near.push([d,i])
+    if(d<150*150)near.push([d,i])
    }
   }
   near.sort((a,b)=>a[0]-b[0])
@@ -114,14 +115,15 @@ const liveWorld=(()=>{
  function guest(peer,k,name=''){
   if(crewFaces)crewFaces[k]=faceOf(peer,name)
   if(cars){
-   const pose=peer.a[22],offset=27*k
+   const way=crewMotion.pose(peer),pose=peer.motion?.rows.length?way.car:peer.a[22],offset=27*k
    cars[offset]=0
    if(pose?.length===27)cars.set(pose,offset)
   }
   if(stances){
-   const now=peer.a[24],old=peer.from?.[24],t=sat((performance.now()-peer.at)/300)
+   const now=peer.a[24],old=peer.from?.[24],t=sat((performance.now()-peer.at)/(peer.span||300))
    for(let i=0;i<5;i++)stances[5*k+i]=!now?0:i&&old?.[0]===now[0]?mix(old[i],now[i],t):now[i]
   }
+  if(bodies){const way=crewMotion.pose(peer).body;if(way)bodies.set(way,120*k);else bodies[120*k+4]=0}
   if(kit)kit.set(peer.a[19]?.slice(0,5)||[0,0,0,0,0],5*k)
   if(typeof characters!=='undefined')characters.wear(k+1,characters.signed(Math.round((peer.a[19]?.[0]||0)%1*16384)))
  }
@@ -138,7 +140,7 @@ const liveWorld=(()=>{
     if(id>=pilotId&&!settling||count===256)break
     const peer=peers.get(id),list=peer.a[20]
     if(!list?.length||at-peer.ticked>2*quiet)continue
-    const t=sat((at-peer.at)/320)
+    const t=sat((at-peer.at)/(peer.span||320))
     const prior=new Map((peer.from[20]||[]).map(o=>[o[0],o]))
     for(const row of list){
      const n=row[0]
