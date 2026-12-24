@@ -213,15 +213,18 @@ globalThis.twisterPass=(gl,small)=>{
  // Screen rectangle of the storm, in the -1..1 range, or null when it is
  // out of view. A corner behind the eye means it can fill the screen.
  function bounds(v,axes,lens,wide,top){
-  let a=1,b=1,c=-1,d=-1,behind=0
+  let a=1,b=1,c=-1,d=-1,behind=0,past=15
   for(let i=0;i<8;i++){
    const x=v[1]+(i&1?wide:-wide),y=v[2]+(i&2?wide:-wide),z=v[3]+(i&4?top:-6)
-   const at=k=>axes[k]*x+axes[k+1]*y+axes[k+2]*z,depth=at(6)
+   const at=k=>axes[k]*x+axes[k+1]*y+axes[k+2]*z,depth=at(6),right=at(0),above=at(3)
+   past&=(right<-lens[0]*depth?1:0)|(right>lens[0]*depth?2:0)|(above<-lens[1]*depth?4:0)|(above>lens[1]*depth?8:0)
    if(depth<1){behind++;continue}
-   const sx=at(0)/(depth*lens[0]),sy=at(3)/(depth*lens[1])
+   const sx=right/(depth*lens[0]),sy=above/(depth*lens[1])
    a=Math.min(a,sx);c=Math.max(c,sx);b=Math.min(b,sy);d=Math.max(d,sy)
   }
-  if(behind===8)return null
+  // With a corner behind the eye the rest may still lie wholly past one edge
+  // of the view. Then it is out of sight and costs nothing.
+  if(behind===8||past)return null
   if(behind)return [-1,-1,1,1]
   a=Math.max(-1,a);b=Math.max(-1,b);c=Math.min(1,c);d=Math.min(1,d)
   return c>a&&d>b?[a,b,c,d]:null
@@ -280,7 +283,8 @@ globalThis.twisterPass=(gl,small)=>{
    gl.drawArrays(gl.TRIANGLES,0,3)
   }
   gl.disable(gl.SCISSOR_TEST);gl.disable(gl.BLEND);gl.depthMask(true)
-  return true
+  // What this frame took, for the event cards.
+  return {pixels:Math.round(cover*scale*scale),steps:low?32:48}
  }
  return {draw}
 }

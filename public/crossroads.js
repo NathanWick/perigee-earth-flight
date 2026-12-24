@@ -110,7 +110,7 @@ globalThis.crossroads=(()=>{
  function blasts(){
   if(phase!=='burst'||!burst||!home())return []
   const R=burst.front
-  burst.quiet=R>12000
+  burst.quiet=R>12000;burst.event='crossroads'
   if(!burst.quiet)for(let i=0;i<fronts;i++){
    const a=(i/fronts-.5)*2*Math.PI
    burst.ring[i]=mesh.terrainLevel(burst.x+R*Math.cos(a),burst.y+R*Math.sin(a))-burst.z

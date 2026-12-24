@@ -801,6 +801,16 @@ globalThis.atmosphere=(()=>{
   list[i]=[age+i%5*.4,z]
   return z
  }
+ // The everyday sky is no event. A card without a cloud belongs to a storm
+ // that the globe shows.
+ function report(cards){
+  const atlas=globalThis.eventAtlas
+  if(!atlas?.drew)return
+  let puffs=0,storm=0
+  for(const {c} of cards)if(!c)storm++;else if(c.source==='soil'||c.kind!=='ocean'&&c.kind!=='front')puffs++
+  if(puffs)atlas.drew('clouds',{puffs})
+  if(storm)atlas.drew(s.eventStorm?'strikes':'storm',{puffs:storm})
+ }
  // The sheets suit the globe. On the ground, `loose` hands over the puffs
  // themselves, each with its own distance, for hills to hide (puffs.js).
  function layer(p,w,h,loose){
@@ -876,6 +886,7 @@ globalThis.atmosphere=(()=>{
   }
   thin(cards,W,H)
   visible=cards.length
+  report(cards)
   if(!cards.length)return
   if(loose)return cards.map(c=>[c.d,c.left/W,c.top/H,c.width/W,c.height/H,c.shade,tile(c.kind,night)])
   // From above, smoke and storms stay on top of the weather around them.
