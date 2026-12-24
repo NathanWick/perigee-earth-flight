@@ -221,7 +221,7 @@ API(clockBase) void clockBase(double start){
  bonds::clockStart=start;bonds::shift(by);social::shift(by);last+=by;
  float Agent::*moments[]={&Agent::stamp,&Agent::next,&Agent::until,&Agent::safe,&Agent::winded,&Agent::avoid,&Agent::detourUntil,
   &Agent::panic,&Agent::shock,&Agent::avoidUntil,&Agent::chargeUntil,&Agent::search,&Agent::shoreCheck,&Agent::retryAfter,
-  &Agent::progressAt,&Agent::attendUntil,&Agent::lived,&Agent::scentAt,&Agent::drinkAt,&Agent::eatAt,&Agent::glanceAt,&Agent::overUntil,&Agent::denUntil};
+  &Agent::progressAt,&Agent::attendUntil,&Agent::lived,&Agent::scentAt,&Agent::drinkAt,&Agent::eatAt,&Agent::glanceAt,&Agent::overUntil,&Agent::denUntil,&Agent::rousedUntil,&Agent::puddleUntil};
  for(auto &o:cache)if(o.id){
   for(auto field:moments)o.*field+=by;
   // Zero means never.
@@ -667,12 +667,12 @@ int localSpecies(int i,int j,float cx,float cy,float limit,Site &site){
   return t;
 }
 // Pure lookup of the nearest home of something this hunter eats.
-bool minds::preyGround(int t,double x,double y,float range,double &u,double &v){
- float best=sq(range);bool found=false;
+int minds::preyGround(int t,double x,double y,float range,double &u,double &v){
+ float best=sq(range);int found=-1;
  auto offer=[&](int q,const Site &p){
   const float d=sq(float(p.x-x))+sq(float(p.y-y));
   if(d>=best||!food(t,q)||swims(q)!=swims(t)||flies(q))return;
-  best=d;u=p.x;v=p.y;found=true;
+  best=d;u=p.x;v=p.y;found=q;
  };
  const int a=int(fl(x/41)),b=int(fl(y/41)),span=int(range/41)+1;
  for(int i=a-span;i<=a+span;i++)for(int j=b-span;j<=b+span;j++){
@@ -683,7 +683,7 @@ bool minds::preyGround(int t,double x,double y,float range,double &u,double &v){
  return found;
 }
 API(preyNear) int preyNear(int t,double x,double y){
- double u,v;return t>=0&&t<N&&minds::preyGround(t,x,y,minds::trackRange,u,v);
+ double u,v;return t>=0&&t<N&&minds::preyGround(t,x,y,minds::trackRange,u,v)>=0;
 }
 // On unusually large journals request only keys the active cells can
 // generate. Include both global sites, all named reserves, and the ranger

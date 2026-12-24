@@ -25,12 +25,13 @@ struct Agent{
  // An animal starts out full. Its reserves run down only after its first
  // visit to the source its family knows. The first trips are staggered.
  float debt,drinkAt,eatAt,sips,glanceAt;int romp;
-  double scentX,scentY;float scentAt;bool scented; // Ground of the nearest prey.
+  double scentX,scentY;float scentAt;bool scented;int scentOf; // Ground of the nearest prey.
  float overUntil; // Hemmed in by the dead: may step over them until then.
  short type; // Its kind, for reserves and rules.
  float denUntil;bool fedUp; // Fed and watered: heads for shelter and stays there.
  double denX,denY;bool denKnown;
  float want[10];bool planned; // How much each mission matters right now.
+ float rousedUntil,puddleUntil;double foeX,foeY;int cause; // Stands up to whoever harmed one of its own.
 };
 bool smellsFood[sizeof(lives::all)/sizeof(*lives::all)];
 // Reserves last about a day. Seconds here are clock seconds at normal
@@ -142,6 +143,7 @@ bool openLine(double x,double y,double u,double v,float d){
  }
  return true;
 }
+float fury(const Agent &o,int t); // How ready it is to fight, 0 to 1.
 #include "wild-social.h"
 struct Sense{
  float threat=0;double tx=0,ty=0;
@@ -193,6 +195,17 @@ void watchPredators(Agent &o,int t,float k,Sense &s){
 }
 // Each individual leans its own way from its kind's temperament.
 float leaning(const Agent &o,float kind,U salt){return sat(kind*(.45f+1.1f*rand1(o.id+salt)));}
+// How ready it is to fight right now. The kind has a base, each individual its
+// own place around it, a game's rule scales both, and hunger or a harmed
+// companion raises it for a while.
+float fury(const Agent &o,int t){
+ const float rule=motives::aggression(t);
+ if(rule<=0)return 0;
+ const float own=all[t].fierce*(.6f+.8f*rand1(o.id+1607))*rule;
+ const float need=hunting(t)?.3f*sm(.45f,.9f,felt(o)):0;
+ return sat(own+need*all[t].fierce+(o.rousedUntil>T?.35f:0));
+}
+API(wildFury) float wildFury(U key){auto &o=find(key);return key&&o.id==key&&o.type>=0&&o.type<N?fury(o,o.type):0;}
 float playful(const Agent &o,int t){return sat(leaning(o,all[t].play,1201)*(o.young?2.2f:1));}
 float watchful(const Agent &o,int t){return leaning(o,all[t].watch,1409);}
 float nature[4];
@@ -295,13 +308,19 @@ API(injury) void injury(U key,float mobility){
 // A stale target expires even when a player takes off or opens a map.
 API(pursue) void pursue(U key,double x,double y,float reach){
  auto &o=find(key);if(o.id!=key||T-o.stamp>1||o.shock>T)return;
- o.panic=0;o.chargeUntil=T+.39f;o.want[motives::People]=.85f;o.gx=x;o.gy=y;o.action=Charge;
- o.desire=dist(o.x-x,o.y-y)>reach?5.65f:0;
+ const bool roused=o.rousedUntil>T;
+ o.panic=0;o.chargeUntil=T+.39f;o.want[roused?motives::Defend:motives::People]=roused?.92f:.85f;if(roused){o.foeX=x;o.foeY=y;}o.gx=x;o.gy=y;o.action=Charge;
+ const float gap=dist(o.x-x,o.y-y);
+ o.desire=gap>reach?5.65f:0;
+ // Too close to bite. It makes room, so a group does not stand in one spot.
+ if(gap<.5f*reach&&gap>.01f){o.gx=o.x+(o.x-x)/gap;o.gy=o.y+(o.y-y)/gap;o.desire=1.3f;}
  o.next=T;o.until=o.chargeUntil;
 }
 API(startle) int startle(U key,double x,double y,int severity,float k){
  Agent &o=find(key);
  if(o.id!=key||T-o.stamp>1)return 0;
+ // Whoever stands up for the group is past being scared by a noise.
+ if(severity!=3&&o.rousedUntil>T)return 1;
  float a=angleOf(o.y-y,o.x-x)+.88f*(rand1(key+89)-.5f);
  float r=severity==1?15:26;
  o.dx=cos1(a);o.dy=sin1(a);o.gx=o.x+r*o.dx;o.gy=o.y+r*o.dy;
@@ -311,6 +330,52 @@ API(startle) int startle(U key,double x,double y,int severity,float k){
  o.desire=mn(6.8f,mx(1.5f,k*5.7f));
  if(severity==3){o.shock=T+.21f;o.chargeUntil=0;}
  return 1;
+}
+// How willing one animal is to stand up to a person who harmed another of its
+// group, 0 to 1. The kind sets the tone, a bond with the victim raises it, and
+// each individual has its own courage. The small and the lame leave.
+float heart(const Agent &o,int t,float k,bool parent,bool calf){
+ const float bond=.12f*all[t].team+(parent?.55f:calf?.12f:0);
+ return mn(.9f,(.75f*fury(o,t)+bond*mn(2,motives::aggression(t)))*sm(.2f,.7f,k)*sat(1.3f-1.6f*o.limp));
+}
+enum Cause { Unmoved, Itself, Kin, Offspring };
+// A person at x, y struck or killed this animal. Some of its group turn on
+// them and the rest get away. Returns how many of the others did.
+API(rouse) int rouse(U key,double x,double y,int killed){
+ auto &idx=data[1-bank];
+ const Peer *victim=nullptr;
+ for(int i=0;i<idx.n&&!victim;i++)if(idx.row[i].id==key)victim=&idx.row[i];
+ if(!victim)return 0;
+ const int t=victim->t;
+ if(swims(t)||flies(t))return 0;
+ const Agent &hurt=find(key);
+ const U family=hurt.id==key?hurt.family:0;
+ const bool calf=hurt.id==key&&hurt.young;
+ int count=0;
+ for(int i=0;i<idx.n;i++){
+  const auto &p=idx.row[i];
+  if(p.t!=t||bonds::unavailable(p.id))continue;
+  auto &o=find(p.id);
+  if(o.id!=p.id||T-o.stamp>1||o.young)continue;
+  const bool self=p.id==key,parent=family==p.id;
+  if(self?killed||!social::boldSpecies(t)||p.k<.75f||motives::aggression(t)<=0:p.group!=victim->group&&!parent)continue;
+  // It has to see what happened, and who did it.
+  const float toFoe=dist(p.x-x,p.y-y);
+  if(!self&&(toFoe>28||dist(p.x-victim->x,p.y-victim->y)>24||!openLine(p.x,p.y,x,y,toFoe)))continue;
+  // One choice a minute, so a flurry of blows does not turn everyone.
+  if(!self&&o.rousedUntil<=T&&rand1(hash(p.id^0x6b1du)^hash(key+U(fl(T/60))))>=heart(o,t,p.k,parent,calf))continue;
+  const int before=o.rousedUntil>T?o.cause:0;
+  o.rousedUntil=T+13+12*rand1(o.id+79);o.foeX=x;o.foeY=y;
+  o.cause=self?Itself:parent?Offspring:before>Kin?before:Kin;
+  o.next=T;o.quarry=0;o.denUntil=0;o.attendUntil=0;
+  if(!self){o.panic=0;o.action=Watch;o.until=T;o.desire=0;count++;}
+ }
+ return count;
+}
+// Why it is up in arms: 0 not, 1 it was struck, 2 for its group, 3 its young.
+API(wildRoused) int wildRoused(U key){
+ auto &o=find(key);
+ return key&&o.id==key&&o.rousedUntil>T&&o.limp<.7f?o.cause:0;
 }
 API(dietMatch) int dietMatch(int a,int b){return a>=0&&b>=0&&a<N&&b<N&&food(a,b);}
 API(gunAlarm) int gunAlarm(U key,double x,double y,int type,float k){
@@ -399,11 +464,11 @@ bool payAttention(Agent &o,int t,float k,float pace){
  // Wild prey lives far apart. A hungry hunter with nothing in sight walks to
 // the nearest ground that something it eats calls home, and looks there.
 constexpr float trackRange=260;
-bool preyGround(int t,double x,double y,float range,double &u,double &v);
+int preyGround(int t,double x,double y,float range,double &u,double &v); // Which kind lives there, or -1.
 bool follow(Agent &o,int t){
  if(T>=o.scentAt){
   o.scentAt=T+24+12*rand1(o.id+U(fl(T)));
-  o.scented=preyGround(t,o.x,o.y,trackRange,o.scentX,o.scentY);
+  o.scentOf=preyGround(t,o.x,o.y,trackRange,o.scentX,o.scentY);o.scented=o.scentOf>=0;
  }
  return o.scented;
 }
@@ -426,6 +491,7 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
  }
  float hazard=thirst::hazard(o.x,o.y);
  if(hazard>-9&&o.panic<=T&&!swims(t)){
+  o.rousedUntil=0;
   startle(o.id,o.x-4*cos1(hazard),o.y-4*sin1(hazard),2,k);
  }
  if(!swims(t)){thirst::review(o,t);thirst::recall(o,t,home,k);}
@@ -490,7 +556,8 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
  const float fierce=motives::aggression(t);
  // Far beyond their nature, animals hunt people instead of fearing them.
  double hx,hy;const bool raging=fierce>1.5f&&!water&&!air&&!young&&close&&!params[127]&&social::person(o,18*fierce,hx,hy);
- if(raging&&!s.hunted)s.threat=0;
+ const bool roused=o.rousedUntil>T&&o.limp<.7f&&!params[127];
+ if((raging||roused)&&!s.hunted)s.threat=0;
  bool alarm=s.threat>.055f;
  // A hunter tries its luck when it has rested, and goes for the kill
  // only when it needs the meal. Give the stalk room beyond the range.
@@ -524,10 +591,10 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
   w[motives::Water]=!water?(dry(o)?mx(.6f,thirstOf(o)):.8f*o.thirst):0;
   w[motives::Food]=motives::aggression(t)<=0&&hunter?0:hungry(o)?mx(.58f,hungerOf(o))+(ready?.12f:0):ready?.45f:.7f*felt(o);
   w[motives::Shelter]=bad&&!water?.8f:T<o.denUntil?.56f:toHome>leash?.5f:0;
-  w[motives::Defend]=o.action==Rival||o.action==Charge&&!raging?.75f:s.rival?.25f:0;
+  w[motives::Defend]=roused?.92f:o.action==Rival||o.action==Charge&&!raging?.75f:s.rival?.25f:0;
   w[motives::Company]=s.friends?mn(.6f,.2f*dist(s.avgX,s.avgY)/regroupRange(all[t].form,young,k)*(young?2:1)):0;
   w[motives::Rally]=call?toHome>12?.7f:.3f:0;
-  w[motives::People]=raging||o.chargeUntil>T?.85f:0;
+  w[motives::People]=raging||!roused&&o.chargeUntil>T?.85f:0;
   w[motives::Rest]=mx(.45f*r.rest,o.stamina<.3f||o.action==Recover?.55f:0);
   w[motives::Look]=.12f+.2f*watchful(o,t);
   o.planned=true;
@@ -576,6 +643,9 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
    const float side=(int(fl(T*1.9f+rand1(o.id)))&1)?1:-1,a=angleOf(o.gy-o.y,o.gx-o.x)+side*.62f;
    o.gx=o.x+range*cos1(a);o.gy=o.y+range*sin1(a);
   }
+ }else if(roused){
+  // Between charges it holds its ground and faces them.
+  o.look=angleOf(o.foeY-o.y,o.foeX-o.x);stop(Watch,.6f);
  }else if(raging){
   // Run them down. A bump is a blow, and it backs off before the next.
   if(o.action!=Charge||!waiting||dist(hx-o.gx,hy-o.gy)>.8f)goal(Charge,hx,hy,mx(5.5f,pursuit(o,t,k)*(.7f+.3f*o.stamina)),1.2f);
@@ -672,7 +742,7 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
   }
  }else if(!ready&&(toHome>leash||o.action==Home&&toHome>leash*.61f)){
   goal(Home,home.x+.34f*(x-home.x),home.y+.34f*(y-home.y),stroll*1.78f,1.5f);
- }else if(close&&!water&&!air&&o.hunger>.50f&&(all[t].food==graze||all[t].food==browse||all[t].food==forage)&&
+ }else if(close&&!water&&!air&&o.hunger>.50f&&(all[t].food==graze||all[t].food==browse||all[t].food==forage)&&thirst::cropEater(t)&&
           orchard::seek(o.x,o.y,k,o.gx,o.gy,o.hunger)){
   if(o.hunger<.6f){o.ate=true;o.lastBite=T+1;stop(Eat,2.45f);}
   else goal(Roam,o.gx,o.gy,thirst::pace(o.hunger,stroll,run,o.stamina),1.2f);
@@ -704,7 +774,7 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
  }else if(tracking&&T>=o.winded&&dist(o.scentX-o.x,o.scentY-o.y)>14&&o.stuck<.3f){
   if(!waiting||range<1.5f||o.action!=Roam){
    const float a=angleOf(o.scentY-o.y,o.scentX-o.x)+.5f*(random(o)-.5f),leg=mn(18,dist(o.scentX-o.x,o.scentY-o.y));
-   goal(Roam,o.x+leg*cos1(a),o.y+leg*sin1(a),stroll*1.5f,9);
+   goal(Roam,o.x+leg*cos1(a),o.y+leg*sin1(a),stroll*(1.25f+.75f*fury(o,t)),9);
   }
  }else if(o.action==Watch&&waiting){
  }else if(s.friends&&dist(s.avgX,s.avgY)>regroupRange(all[t].form,young,k)){
@@ -1164,12 +1234,12 @@ API(wildMotives) double* wildMotives(U key){
  switch(o.action){
   case Flee:now=o.want[m::People]>0?m::People:m::Safety;break;
   case Cover:now=o.want[m::Safety]>.5f?m::Safety:m::Shelter;break;
-  case Watch:now=o.want[m::Safety]>=.3f?m::Safety:m::Look;break;
+  case Watch:now=o.rousedUntil>T?m::Defend:o.want[m::Safety]>=.3f?m::Safety:m::Look;break;
   case SeekWater:case Drink:now=m::Water;break;
   case Eat:case Feed:case Stalk:case Chase:now=m::Food;break;
   case Home:now=o.want[m::Rally]>0?m::Rally:m::Shelter;break;
   case Travel:now=o.want[m::Rally]>0?m::Rally:m::Look;break;
-  case Charge:now=o.want[m::People]>0?m::People:m::Defend;break;
+  case Charge:now=o.rousedUntil>T?m::Defend:o.want[m::People]>0?m::People:m::Defend;break;
   case Rival:now=m::Defend;break;
   case Regroup:now=m::Company;break;
   case Rest:now=T<o.denUntil?m::Shelter:m::Rest;break;
@@ -1182,24 +1252,26 @@ API(wildMotives) double* wildMotives(U key){
  for(int i=0;i<m::Kinds;i++){
   double *q=agenda+6+5*i;q[0]=i;q[1]=o.want[i];q[2]=q[3]=0;q[4]=-1;
   auto at=[&](double x,double y,double kind){q[2]=x;q[3]=y;q[4]=kind;};
-  if(i==m::Water&&o.waterRange>=0)at(o.waterX,o.waterY,0);
+  if(i==m::Water&&o.puddleUntil>T)at(o.x,o.y,1);
+  else if(i==m::Water&&o.waterRange>=0)at(o.waterX,o.waterY,0);
   if(i==m::Food){
    auto &prey=find(o.quarry);
    if(o.action==Feed)at(social::meal.x,social::meal.y,1000+social::meal.type);
    else if(o.quarry&&prey.id==o.quarry)at(prey.x,prey.y,1000+prey.type);
    else if(o.diet&&o.foodRange>=0)at(o.foodX,o.foodY,o.diet==5?1000+o.preyType:o.diet);
-   else if(o.scented)at(o.scentX,o.scentY,9); // Prey lives there, unseen so far.
+   else if(o.scented)at(o.scentX,o.scentY,2000+o.scentOf); // Prey lives there, unseen so far.
   }
   if(i==m::Shelter&&(o.settled||o.denKnown))at(o.settled?o.bedX:o.denX,o.settled?o.bedY:o.denY,0);
   if(i==m::Rally)if(auto *r=m::rallied(t))at(r->x,r->y,0);
+  if(i==m::Defend&&o.rousedUntil>T)at(o.foeX,o.foeY,o.cause);
   if(i==now&&q[4]<0&&o.desire>0)at(o.gx,o.gy,0);
  }
  return agenda;
 }
-double spot[2];
+double spot[3];
 API(wildSpot) double* wildSpot(U key){
  auto &o=find(key);if(!key||o.id!=key)return nullptr;
- spot[0]=o.x;spot[1]=o.y;return spot;
+ spot[0]=o.x;spot[1]=o.y;spot[2]=o.type;return spot;
 }
 void summary(){
  // Counts describe the simulated neighbourhood, including off-camera agents.
