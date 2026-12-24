@@ -22,6 +22,10 @@ In a disposable world, place a Roost ladder on flat ground. Approach from the lo
 
 `node source/test-craters.mjs` checks the shape of the Moon's ground across tile seams and near the poles, that an older Moon keeps its ground, and digging in a crater. In the game, look straight down from 200 km to 2 m and watch one crater the whole way. Repeat with `perigee.surface` set to `cpu`.
 
+## Digging from high up
+
+`node source/test-shovel-aim.mjs` checks that a 3 m stroke seen from 300 m to 90 km up gets a ring of fixed size, and that a large or nearby one does not. In a disposable world, fly to 300 m, 1 km and 9 km with the laser on Dig, look down, and find the ring at once over snow, forest and water. Repeat with Fill, Level and Clear, and in God mode with the smallest brush.
+
 ## Notices and panels
 
 `node source/test-hud-room.mjs` checks the layout rule on thousands of made-up screens. `node source/test-overlap-play.mjs http://127.0.0.1:3000 /tmp` runs the game at five screen sizes, opens each notice alone and in crowds during walking, tools, gardening, driving, flight, travel panels, the quick wheel and God mode, and fails if any two cover each other or leave the screen. It takes about two minutes. Add a screen name to run one size. Set `PLACES=laser,god` to run some places, or `WAITING=1` to list what had no room. Add new notices to `notices` there and to `movers` in `public/hud-room.js`.

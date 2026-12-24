@@ -6567,6 +6567,7 @@ const fieldcraft=(()=>{
    open=true
   }
   tools.stroke('#ff987d',2);ctx.restore()
+  forge.finder(at(u,v,z),area.radius,'#ff987d')
   // Say how many will go before the first press.
   const n=area.list.length,label=n?n+(n===1?' object':' objects')+(area.total>n?' of '+area.total:''):'Nothing in range'
   globalThis.instruments?.target(area.at,n?label:'')
