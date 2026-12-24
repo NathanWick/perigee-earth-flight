@@ -209,6 +209,7 @@ function walkFloor(q){
 function onFoot(q){
  return !q.rover&&!q.riding&&!q.wings&&!q.swim&&!q.falling&&!q.climb&&!q.trip&&!q.exitHop&&!q.skydive&&!q.scramble
 }
+const follows=gap=>gap>=0&&gap<.02
 function walkStep(s,input){
  let a=footFrames.get(s)
  if(!a){a={};footFrames.set(s,a)}
@@ -221,6 +222,12 @@ function walkStep(s,input){
  // A vehicle rides on its springs, so its height moves with the ticks too.
  const heave=rover&&s.rover===rover?rover.z-chassis:0
  a.heave=Math.abs(heave)<1?heave:0
+ // The chase camera leans with the ground a car stands on. Let it follow in
+ // about a tenth of a second, or it nods whenever a wheel meets a bump.
+ if(rover&&s.rover===rover&&a.leaning===rover){
+  const k=1-Math.exp(-DT*11)
+  a.slope0=a.slope;a.slope=[mix(a.slope[0],rover.pitch,k),mix(a.slope[1],rover.roll,k)]
+ }else{a.leaning=s.rover;a.slope0=a.slope=s.rover?[s.rover.pitch,s.rover.roll]:null}
  // Absorb footfalls in the vertical camera offset only. Never feed it
  // back into aiming, collision, targeting, hand position or physics.
  const contact=!s.rover&&!s.riding&&!s.third&&!s.swim&&!s.wings&&!s.falling&&!s.climb&&!s.scoped&&s.jump<=0
@@ -244,11 +251,15 @@ function walkStep(s,input){
   const [x,y]=alpine.local(s)
   if(Math.abs(landing.z-floor)<.025&&Math.hypot(landing.x-x,landing.y-y)<s.v*DT+.04)s.jump=0
  }
+ // Uneven ground drops away by a hair between two ticks. That is still
+ // contact. Called a jump, it took the boots off their steps, and the next
+ // step up reached the lens all at once.
+ if(active&&follows(up)&&follows(s.jump)&&s.jv<=0&&s.jv>-.5)s.jump=s.jv=0
  const follow=active&&Number.isFinite(rise)&&Math.abs(rise+s.jump-up)<=1.46
  // A climb starts from wherever the lens still trails the last step.
  const keep=continuous&&(follow||!!s.scramble)
  const old=keep?a.lag:0
- const step=follow&&s.jump===0&&up===0?rise:0
+ const step=follow&&s.jump===0&&follows(up)?rise-up:0
  // Exact critically damped response at the simulation rate. Keep velocity
  // through successive risers so the camera climbs in one continuous sweep.
  const rate=24+18*smooth(4,12,s.v),decay=Math.exp(-rate*DT)
@@ -291,6 +302,9 @@ function walkingView(s){
  q.yaw=s.yaw-a.du*(1-f);q.tilt=s.tilt-a.dv*(1-f)
  q.jump=mix(a.height,s.jump,f);q.crouch=mix(a.crouch,s.crouch||0,f)
  q.time=s.time-(1-f)*DT
+ if(s.rover&&s.third&&a.slope&&a.slope.every(Number.isFinite)){
+  q.rover=Object.create(s.rover,{pitch:{value:mix(a.slope0[0],a.slope[0],f)},roll:{value:mix(a.slope0[1],a.slope[1],f)}})
+ }else delete q.rover
  const p=view(q)
  // The interpolated chart position can straddle the cell boundary even
  // when neither endpoint had an explicit floor.
@@ -363,6 +377,47 @@ const glide=framePace()
 const between={
  note(row,keys,a,b){for(const k of keys){const d=b[k]-a[k];row[k]=Number.isFinite(d)?d:0}return row},
  at(q,row,keys,f){for(const k of keys)if(row[k])q[k]-=row[k]*(1-f);return q}
+}
+// Third person follows one even line over a flight of steps. The solver
+// changes floor a whole step at a time, which suits the feet, not the lens.
+// eye runs midway between the steps. hips never stand higher than the lower
+// foot can reach. Both are floor heights in world metres.
+function stairLine({plant,back,next,dx,dy},x,y,speed,floor){
+ const along=t=>(x-t.x)*dx+(y-t.y)*dy,here=plant?plant.z:floor
+ const before=plant?back?back.z:here:floor,after=next?next.z:here
+ const start=plant?(before+here)/2:here,low=Math.min(before,here)
+ const t=Math.max(0,Math.min(1.2,next?1+along(next)/Math.max(.05,plant?along(plant)-along(next):next.runIn||.42):along(plant)/.34))
+ // Standing still, both feet come to rest on this step.
+ const rest=smooth(1,.04,speed),k=next?t:Math.min(1,t)
+ return {eye:mix(mix(start,(here+after)/2,k),here,rest),hips:mix(mix(low,Math.min(here,after),k),here,rest)}
+}
+// Runs out a sudden difference over a short time instead of showing it. The
+// value itself is never late: only the jump that shift() was told of fades.
+function gapFader(rate){
+ let gap=0,speed=0
+ return {
+  shift(d){gap+=d},clear(){gap=speed=0},
+  step(dt){
+   const fade=Math.exp(-rate*dt),pull=speed+rate*gap
+   gap=(gap+pull*dt)*fade;speed=(speed-rate*pull*dt)*fade
+   return gap
+  }
+ }
+}
+// The arm that holds the third-person camera, as a share of its full length.
+// It closes in quickly, eases back out, and starts afresh after a cut.
+function cameraArm(down=14,up=5){
+ let held=1,speed=0,at=-9,kind
+ return (free,now,mode)=>{
+  const dt=now-at
+  if(mode!==kind||dt>.3||dt<0){held=free;speed=0}
+  else{
+   const rate=free<held?down:up,gap=held-free,pull=speed+rate*gap,fade=Math.exp(-rate*dt)
+   held=free+(gap+pull*dt)*fade;speed=(speed-rate*pull*dt)*fade
+  }
+  at=now;kind=mode
+  return held
+ }
 }
 const hullKeys=['lat','lon','h','yaw','pitch','bank','thrust','lookTilt'],turnKeys=['pitch','bank','yaw']
 const hullFrames=new WeakMap()
