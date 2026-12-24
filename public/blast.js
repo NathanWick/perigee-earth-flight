@@ -717,15 +717,24 @@ globalThis.blastPass=(gl,small,bare=false)=>{
   }`],
   lay:['out vec2 uv;'+full,common+volume+`
   in vec2 uv;uniform sampler2DArray layers;uniform highp sampler2D depth;uniform vec2 texel,used;uniform vec2 globe;out vec4 pixel;
+  // The start of each ray is shifted in a pattern that repeats every three
+  // pixels of the small picture. In or close to a cloud that picture is spread
+  // over the whole view and the pattern would show as a weave, so there the
+  // average of nine evens it out.
+  float within;
   vec4 total(float i){
-   vec2 at=uv*used,o=texel*vec2(.5,.25);
-   return .5*(texture(layers,vec3(min(at+o,used-.5*texel),i))+texture(layers,vec3(min(at-o,used-.5*texel),i)));
+   vec2 at=uv*used,o=texel*vec2(.5,.25);vec4 nine=vec4(0.);
+   if(within>0.)for(int y=-1;y<2;y++)for(int x=-1;x<2;x++)nine+=texture(layers,vec3(clamp(at+vec2(x,y)*texel,.5*texel,used-.5*texel),i))/9.;
+   if(within>=1.)return nine;
+   vec4 two=.5*(texture(layers,vec3(min(at+o,used-.5*texel),i))+texture(layers,vec3(min(at-o,used-.5*texel),i)));
+   return mix(two,nine,within);
   }
   void main(){
    vec3 look=vec3((uv*2.-1.)*lens,1.);
    float away=length(look),near=texelFetch(depth,ivec2(gl_FragCoord.xy),0).r;
    vec2 range=span(-base,axes*look/away);
    if(range.y<=range.x)discard;
+   within=1.-smoothstep(1.,1.25,length(base.xy)/foot.w);
    // The scene stores .05 over its distance. The sky stores nothing.
    float reach=range.y-range.x,t=near>0.?.05/near*away-range.x:1e9;
    if(globe.x>0.){

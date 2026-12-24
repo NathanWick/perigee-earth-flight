@@ -3071,7 +3071,7 @@ void dolphin(float x,float y,float a,float t,U id){
 namespace orchard { void indexBeds(); bool seek(double,double,float,double&,double&,float&,bool=false); }
 namespace solid {
 struct Shape{double x,y;float z,dx,dy,dz,r,q,len,wid,sn,cs;};
-bool refuses(double,double,double,double,float,float,bool);
+int refuses(double,double,double,double,float,float,bool);
 extern "C" int hits(double,double,float,float,int);
 }
 namespace flow {
@@ -3230,7 +3230,7 @@ bool crewRig(int i,float x,float y,float z,const float *q,const float *kit,float
  }
  portrait::Restore a(pilot);portrait::Restore b(params);portrait::Restore c(lamps::source);portrait::Restore d(portable::task[0]);
  portrait::Restore e(equipment::kit);portrait::Restore g(grove::sawing);portrait::Restore t(grove::instrument);
- portrait::Restore w(grove::woodTool);portrait::Restore clock(T);
+ portrait::Restore w(grove::woodTool);portrait::Restore long_(grove::longBlade);portrait::Restore clock(T);
  portrait::Restore hose(carry::nozzle.mode);portrait::Restore box(carry::cargo.mode);
  carry::nozzle.mode=carry::cargo.mode=0;
  memset(pilot,0,sizeof pilot);memset(equipment::kit,0,sizeof equipment::kit);
@@ -3278,6 +3278,8 @@ bool crewRig(int i,float x,float y,float z,const float *q,const float *kit,float
  if(mode==summits::Saddled||mode==summits::Seated);
  else if(tool==1){params[182]=1;params[181]=strike;}
  else if(tool==2||tool==3||tool==5||(tool>=7&&tool<=9)){params[248]=tool;params[249]=tool==5?0:strike;}
+ // Rides in the fraction of the tool number, below a borrowed look.
+ const float fine=kit[0]*16384;grove::longBlade=tool==2&&fine-fl(fine)>.12f&&fine-fl(fine)<.4f;
  params[180]=mode==summits::Saddled||mode==summits::Seated?0:kit[4];
  T+=i*1.7f;
  figure::plain=sq(x-X)+sq(y-Y)>sq(params[144]==2?6:11);

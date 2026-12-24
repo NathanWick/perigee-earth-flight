@@ -107,6 +107,8 @@ async function run(name,options){
  await p.addInitScript(()=>{
   localStorage.setItem('perigee.surface','gpu')
   localStorage.setItem('perigee.lessons','{"met":true,"done":[]}')
+  // Empty hands clear the screen, which would hide what this looks for.
+  localStorage.setItem('nmc.setting.clearHands','0')
   window.frames_=1e9;let held
   const raf=window.requestAnimationFrame.bind(window)
   window.requestAnimationFrame=f=>f.name==='loop'?raf(t=>{if(frames_>0){frames_--;f(t)}else held=f}):raf(f)

@@ -34,6 +34,7 @@ globalThis.kinds=(()=>{
   fist:{edge:'blunt',force:32},
   sword:{edge:'slash',force:32,reach:3},
   forgedSword:{edge:'slash',force:48,reach:3},
+  longsword:{edge:'slash',force:56,reach:3.7},
   rifle:{edge:'round',force:68},
   shipGun:{edge:'round',force:126},
   arcBeam:{edge:'heat',force:24},
