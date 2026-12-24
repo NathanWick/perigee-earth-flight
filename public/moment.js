@@ -40,6 +40,8 @@ globalThis.moment=(()=>{
   // Any animal that hunts, guards or was provoked.
   beasts:w=>({danger:w.threat}),
   strikes:w=>w.strikes.map(([q,d])=>strike(q,d)),
+  // Fronts that met each other arrive after the blasts themselves.
+  echoes:w=>w.echo?{hush:1}:null,
   funnel:w=>w.funnel==null?null:{danger:.2+.65*ramp(900,80,w.funnel),place:'storm'},
   // Metres until the wall of dust arrives. Negative once it has.
   dust:w=>w.dust==null?null:{danger:w.dust>0?.15+.4*ramp(700,30,w.dust):.3*ramp(-500,-60,w.dust),place:'storm'},
@@ -118,6 +120,7 @@ globalThis.moment=(()=>{
   const [x,y]=alpine.local(s),off=q=>Math.hypot(q.x-x,q.y-y)
   w.threat=typeof trail==='undefined'?0:trail?.threat||0
   w.strikes=(globalThis.worldEvents?.sites||[]).map(q=>[q,off(q)])
+  w.echo=!!globalThis.shockwave?.due?.(x,y,s.walk?s.jump||0:s.h||0)
   const funnel=alpine.funnel,dust=alpine.dustWall
   if(funnel)w.funnel=Math.hypot(funnel[0]-x,funnel[1]-y)
   if(dust)w.dust=dust[0]
