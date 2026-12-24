@@ -20,7 +20,7 @@ V funnelWind(float x,float y,float h){
 struct Shock{float x,y,burst,r,age;};
 struct {float count;Shock wave[8];} shocks;
 API(shockData) float* shockData(){return &shocks.count;}
-bool blowing(){return params[134]==6||shocks.count>0;}
+bool blowing(){return params[134]==5||params[134]==6||shocks.count>0;}
 constexpr float soundSpeed=343;
 float shockPeak(float r,float d){float k=mx(.5f,d/r);return mx(0,mn(110,250/(k*root(root(k))))-2);}
 float shockPush(float r,float d){return mn(3.5f,.35f+.0011f*r+.00012f*d);}
@@ -39,9 +39,15 @@ V shockWind(float x,float y,float h){
  }
  return sum;
 }
-V gust(float x,float y,float h){
- V air=funnelWind(x,y,h);
- return shocks.count>0?air+shockWind(x,y,h):air;
+// The front of a haboob. The gust runs a little ahead of the dust and blows
+// over in seconds. A steady wind follows until the storm lifts.
+V frontWind(float x,float y,float h){
+ if(params[134]!=5||h>400)return {};
+ const float sn=sin1(params[138]),cs=cos1(params[138]);
+ const float ahead=params[135]-(x-params[136])*sn-(y-params[137])*cs;
+ if(ahead>45||ahead<-650)return {};
+ const float blow=(7+15*force())*sm(45,0,ahead)*(.3f+.7f*sm(-24,-2,ahead))*sm(-650,-130,ahead)*sm(400,150,h);
+ return V{-sn,-cs,0}*(blow*(1+.18f*sin1(1.7f*now()+x*.05f)*sin1(.63f*now()+y*.04f)));
 }
 // How far a tree or stem leans at a place, in radians, and which way. It is
 // thrown over with the front, springs back past upright and settles. After a
@@ -71,10 +77,6 @@ bool swaying(){
   if(t>0&&t<14&&shockPeak(w.r,d)>3)return true;
  }
  return false;
-}
-V flow;
-API(windAt) V* windAt(float x,float y,float height){
- flow=gust(x,y,height);return &flow;
 }
 // Loss of foliage is local to this storm session. Whole-tree falls
 // go through the ordinary persistent timber journal.
