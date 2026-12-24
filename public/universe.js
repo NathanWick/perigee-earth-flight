@@ -432,14 +432,23 @@ function footLope(q,speed=q.v,phase=q.stride||0){
 // 1. A boot carries the body midway, at half a turn, and moves back exactly as
 // fast as the ground does while it is down, so it never slides. `length` is
 // how far it reaches from the hip and `pace` the metres covered in a radian.
+const stance=(length,pace)=>Math.max(.5,Math.min(1.5,length/Math.max(.001,pace)))
 function bootStep(phase,length,pace){
  const turn=2*Math.PI,a=phase-Math.PI-turn*Math.floor((phase-Math.PI)/turn+.5)
  // At a crawl one boot takes over as the other lifts, and steps are short.
- const down=Math.max(.5,Math.min(1.5,length/Math.max(.001,pace))),size=Math.min(1,down*pace/length)
+ const down=stance(length,pace),size=Math.min(1,down*pace/length)
  if(Math.abs(a)<=down)return {fore:-a/down*size,lift:0,down:true}
  const u=((a<0?a+turn:a)-down)/(turn-2*down)
  // It trails on for a moment as it leaves the ground.
  return {fore:(2*u*u*(3-2*u)-1-1.4*u*(1-u)*(1-2*u))*size,lift:Math.sin(Math.PI*u),down:false}
+}
+// How far a boot reaches from the hip.
+function bootReach(q,speed=q.v,third=q.third){return (.34+.13*(third?smooth(6,11,speed):0))*(1+.5*Math.max(0,1-footTempo(q)))}
+// Counts the boots put down so far. Each one lands a little before the body
+// passes over it, and that is the moment a step is heard.
+function bootsDown(q){
+ const lead=q.riding||q.v<.01?0:stance(bootReach(q),q.v/Math.max(.1,footCadence(q)))
+ return Math.floor(((q.stride||0)+lead)/Math.PI)
 }
 // Yaw remains the sightline for tools. The body holds its heading during
 // a stationary orbit, including when the camera passes the front of the suit.

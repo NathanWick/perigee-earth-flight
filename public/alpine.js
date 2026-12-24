@@ -2700,7 +2700,7 @@ const alpine=(()=>{
   const across=dx*rx+dy*ry,along=dx*fx+dy*fy
   const phase=s.stride||0,stride=smooth(.1,.9,speed),raise=smooth(.1,2.2,speed),sprint=third?smooth(6,11,speed):0
   // A floating stride lifts both boots off the ground and opens the legs.
-  const slow=Math.max(0,1-footTempo(s)),lope=footLope(s,speed,phase),reach=1+.5*slow
+  const lope=footLope(s,speed,phase),span=bootReach(s,speed,third)
   const pivot=third&&facing!=null&&s.orbitReturn?Math.min(1,Math.abs(s.walkOrbit)*2):0
   const stones=(p.body||0)!==(globalThis.groundId||0)?[]:steppingStones(x,y)
   function floor(e,n){
@@ -2714,7 +2714,7 @@ const alpine=(()=>{
   const lean=run*(.048*Math.cos(phase)+.017*Math.sin(.57*phase))
   const pose=[1,along*lean,-across*lean,0]
   // Metres of ground under the boots for each radian of the stride.
-  const pace=speed/Math.max(.1,footCadence({...s,v:speed})),span=(.34+.13*sprint)*reach
+  const pace=speed/Math.max(.1,footCadence({...s,v:speed}))
   let support=Infinity,sag=0
   const soles=[]
   for(const k of [-1,1]){
