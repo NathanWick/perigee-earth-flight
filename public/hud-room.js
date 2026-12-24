@@ -74,7 +74,7 @@ globalThis.hudRoom=(()=>{
  // Most urgent first.
  const movers=['liveControls','landingSpeed','fieldPhone','fieldStatus','incoming','hunt','eventLive','godMessage','station','lapHud','fieldCompass','questArrow',
   'gameCard','marketTask','tripCard','levelCard','toolBadge','lessonCard','fieldCard','hoseAction','diveSwitches','tailAction','palmAction','vitals','basinMeter','titanName','timePace',
-  'updateNotice','whaleCall','lensValue','eventStrip','pacing','note']
+  'updateNotice','whaleCall','lensValue','eventStrip','rainResult','pacing','note']
  const asked=new Set(['liveControls','landingSpeed','fieldPhone'])
  if(typeof document==='undefined'||!document.body?.getBoundingClientRect||typeof MutationObserver==='undefined')return {arrange(){},free:(w,h,x,y)=>[x,y],movers}
  const shifts=new Map(),touched=new Set(),find=id=>document.getElementById(id)
