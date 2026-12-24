@@ -36,6 +36,9 @@ globalThis.eventWatch=(()=>{
   return {gone:at-e.start}
  }
  const timed=e=>span(e.timing?.()||since(e.id))
+ // How finely the nearest event of this kind is worked on and drawn.
+ const fine=e=>{const d=globalThis.eventAtlas?.gauge?.(e.id)?.detail;return d?[d.work&&'Calculated: '+lower(d.work),d.drawn&&'Drawn: '+lower(d.drawn)].filter(Boolean):[]}
+ const lower=v=>v[0].toLowerCase()+v.slice(1)
  const described=e=>[e.detail?.(),timed(e)].filter(Boolean).join(' · ')
  // Water kinds come from alpine.waterEvents. The bits match runoff::Pause.
  let water=[],waterAt=-1e9,waterMask=0
@@ -187,7 +190,7 @@ globalThis.eventWatch=(()=>{
   title.textContent=name;text.textContent=note
   if(state)line.dataset.state=state
   line.append(title,text)
-  if(more){const small=document.createElement('small');small.textContent=more;line.append(small)}
+  for(const words of [more].flat())if(words){const small=document.createElement('small');small.textContent=words;line.append(small)}
   return line
  }
  function draw(now){
@@ -203,10 +206,10 @@ globalThis.eventWatch=(()=>{
    work.toFixed(1)+' ms · worst '+Math.round(worst)))
   for(const e of listed()){
    const off=held.has(e.id),r=results.get(e.id)
-   // The bar with the Cancel button already shows an event the player set off.
-   if(!test&&!off&&!r&&(e.id==='strikes'||e.id==='quake'&&motionFx.called)&&barred())continue
+   // The bar with the Cancel button already shows the time of an event the player set off.
+   const told=!test&&!off&&!r&&(e.id==='strikes'||e.id==='quake'&&motionFx.called)&&barred()
    rows.push(row(e.id==='strikes'&&strikes()?.activity||e.name,test?(step[0]===e?off?'Paused to compare':'Measuring':off?'Paused':''):
-    off?'Paused':r?(r.ms?r.ms.toFixed(1)+' ms':'No cost'):'',off?'held':'',test||off?'':e.id==='strikes'?timed(e):described(e)))
+    off?'Paused':r?(r.ms?r.ms.toFixed(1)+' ms':'No cost'):'',off?'held':'',test||off?'':[told?'':e.id==='strikes'?timed(e):described(e),...fine(e)]))
   }
   if(rows.length===1)rows.push(row('Nothing large is running',''))
   if(!test&&now<summaryUntil&&summary)rows.push(row(summary,'','note'))
@@ -230,8 +233,12 @@ globalThis.eventWatch=(()=>{
   b.type='button';b.dataset.event=e.id
   b.setAttribute('role','switch');b.setAttribute('aria-checked',String(!off))
   name.textContent=e.name
-  note.textContent=(off?'Paused':'Running')+(off?'':' · '+described(e))+(off||r||!hit?'':' · Impact '+hit.score+' · '+hit.ms.toFixed(1)+' ms a frame')+(r?' · '+cost(r):'')+(state?.pulse?' · Refreshed: '+state.pulse.toLowerCase():'')
+  note.textContent=(off?'Paused':'Running')+(off?'':' · '+described(e))+(off||r||!hit?'':' · Impact '+hit.score+' · '+hit.ms.toFixed(1)+' ms a frame')+(r?' · '+cost(r):'')+(state?.detail?'':state?.pulse?' · Refreshed: '+state.pulse.toLowerCase():'')
   b.append(name,note)
+  if(state?.detail)for(const words of [...fine(e),state.detail.farther]){
+   if(!words)continue
+   const line=document.createElement('small');line.className='fineLine';line.textContent=words;b.append(line)
+  }
   if(state?.fade!=null){
    const left=document.createElement('small');left.className='fadeLine'
    left.append(eventAtlas.bar(state.fade),Math.round(100*state.fade)+'% left')

@@ -250,16 +250,19 @@ globalThis.haboobPass=(gl,small)=>{
   const [,bx,by,bz,fx,fy,height]=v,lift=110*v[17]**2,ahead=-(bx*fx+by*fy),across=-(bx*fy-by*fx)
   if(ahead>-64&&ahead<612&&Math.abs(across)<1702&&-bz<height*1.42+2+lift)
    return Object.assign([-1,-1,1,1],{inside:ahead<20})
-  let a=1,b=1,c=-1,d=-1,behind=0
+  let a=1,b=1,c=-1,d=-1,behind=0,past=15
   for(let i=0;i<8;i++){
    const u=i&1?1700:-1700,s=i&2?610:-62
    const x=bx+u*fy+s*fx,y=by-u*fx+s*fy,z=bz+(i&4?height*1.42+lift:-220)
-   const at=k=>axes[k]*x+axes[k+1]*y+axes[k+2]*z,depth=at(6)
+   const at=k=>axes[k]*x+axes[k+1]*y+axes[k+2]*z,depth=at(6),right=at(0),above=at(3)
+   past&=(right<-lens[0]*depth?1:0)|(right>lens[0]*depth?2:0)|(above<-lens[1]*depth?4:0)|(above>lens[1]*depth?8:0)
    if(depth<1){behind++;continue}
-   const sx=at(0)/(depth*lens[0]),sy=at(3)/(depth*lens[1])
+   const sx=right/(depth*lens[0]),sy=above/(depth*lens[1])
    a=Math.min(a,sx);c=Math.max(c,sx);b=Math.min(b,sy);d=Math.max(d,sy)
   }
-  if(behind===8)return null
+  // With a corner behind the eye the rest may still lie wholly past one edge
+  // of the view. Then it is out of sight and costs nothing.
+  if(behind===8||past)return null
   if(behind)return [-1,-1,1,1]
   a=Math.max(-1,a);b=Math.max(-1,b);c=Math.min(1,c);d=Math.min(1,d)
   return c>a&&d>b?[a,b,c,d]:null
@@ -320,7 +323,8 @@ globalThis.haboobPass=(gl,small)=>{
   gl.drawArrays(gl.TRIANGLES,0,3)
   gl.activeTexture(gl.TEXTURE0+DEPTH);gl.bindTexture(gl.TEXTURE_2D,null)
   gl.disable(gl.SCISSOR_TEST);gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.depthMask(true)
-  return true
+  // What this frame took, for the event cards.
+  return {pixels:Math.round(cover*scale*scale),steps:low?22:48}
  }
  return {draw}
 }
