@@ -975,10 +975,10 @@ const trail=(()=>{
   if(marked===id&&distance({x,y},...alpine.local(s))<=6){marked=null;return true}
   notify('Mark with Longshot, then L + click within 6 m');return false
  }
- // Who lives in the village: people, or the masked trolls for who picked them.
+ // Who lives in the village: the masked trolls, or people for who picked them.
  const folkKey='nmc.villageTrolls'
- let trolls=false
- try{trolls=localStorage.getItem(folkKey)==='1'}catch{}
+ let trolls=true
+ try{trolls=localStorage.getItem(folkKey)!=='0'}catch{}
  function showFolk(){
   m?.villageTrolls?.(+trolls);characters.redress()
   const b=$('villageFolk')

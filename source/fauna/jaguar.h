@@ -74,9 +74,9 @@ void draw109(const Call &a){
   const float last=greyWolfSkin.n-1.f,full=cub?1.10f:1.34f,off=b.far?.012f:.0065f;
   // Rows from the spine down to the belly, each set between the last.
   const float place[]={0,.092f,.178f,.262f,.336f,.420f},size[]={.030f,.047f,.054f,.048f,.027f,.026f};
-  for(int j=-1;j<=1;j+=2)for(int row=0;row<(b.far?4:near?6:5);row++){
+  for(int j=-1;j<=1;j+=2)for(int row=0;row<(crowdLOD>1?3:b.far?4:near?6:5);row++){
    if(row==0&&j>0)continue;
-   const float gap=(row==0?.088f:row<4?.120f:.088f)*(cub?.88f:1);
+   const float gap=(row==0?.088f:row<4?.120f:.088f)*(cub?.88f:1)*(crowdLOD>1?1.7f:1);
    for(int e=0;e<int(full/gap);e++){
     const U h=hash(who+U(e*37+row*101+(j+1)*577));const float r1=rand1(h),r2=rand1(h+3),r3=rand1(h+7);
     const float u=(.055f+gap*(e+.5f*(row&1)+.34f*(r1-.5f)))/full;
@@ -84,7 +84,7 @@ void draw109(const Call &a){
     // Under thigh and shoulder the leg carries its own.
     if(row>3&&(u<.30f||u>.54f&&u<.70f))continue;
     const bool neck=u>.75f;
-    const float q=place[row]+.024f*(r3-.5f),big=size[row]*(.86f+.28f*r2)*(cub?.84f:1);
+    const float q=place[row]+.024f*(r3-.5f),big=size[row]*(.86f+.28f*r2)*(cub?.84f:1)*(crowdLOD>1?1.25f:1);
     if(row>0&&row<4&&!neck&&near)jaguarRosette(u*last,.25f-j*q,big,.92f,ink,mix(ink,rust,.25f),mix(gold,rust,.42f),h,close?r2<.4f?7:8:6,close?1+int(2.2f*r3):0,off);
     else snowleopardMark(u*last,.25f-j*q,row==0?big*1.45f:big*(neck&&row<4?.50f:row<4?.82f:1),row==0?.48f:.85f,!near&&!b.far&&row&&row<4&&!neck?.45f:0,mix(ink,rust,near?0:.2f),mix(ink,back,.28f),6*r1+j,near?5:4,off);
    }

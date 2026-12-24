@@ -145,7 +145,7 @@ Sleeve sleeve;
 void open(int sides){
  // A herd of hundreds has to fit in one picture.
  if(crowdLOD)sides=int(mn(sides,crowdLOD>1?4:6));
- sleeve.n=0;sleeve.sides=int(mn(sidesMost-1,mx(4,sides)));}
+ sleeve.n=0;sleeve.sides=int(mn(sidesMost-1,mx(crowdLOD>1?3:4,sides)));}
 ONE_COPY void ring(V c,V side,V top,float w,float up,float down,Spot rest,float flat=0){
  if(sleeve.n>=ringsMost)return;
  sleeve.share[sleeve.n]=0;
@@ -311,7 +311,7 @@ ONE_COPY Beast begin(int t,const Plan &plan,const sexes::Traits &self,float x,fl
  const float hip=mx(plan.hind.z,plan.fore.z);
  Beast b{t,plan,self,moving(who,x,y,k,phase,hip,plan.way),anatomy::Expression(id,t),k,d/bonds::detail(),z};
  b.detail();
- b.legSides=b.close?9:b.near?6:b.far?4:5;
+ b.legSides=b.close?9:b.near?6:crowdLOD>1?3:b.far?4:5;
  b.rest=resting;b.ride=bonds::ridden()?.45f:1;
  b.brace=catchStep(who,x,y,z,k,d);
  if(d<92)contact(x,y,(plan.fore.x-plan.hind.x)*.85f*k,mx(plan.hind.y,plan.fore.y)*2.4f*k,d,z,rgb(0x444527),true);
@@ -455,7 +455,7 @@ struct Head {
 ONE_COPY void shell(const Beast &b,const Station *s,int n,Dye paint,int rings=12,int sides=14,float flat=0){
  float at[24],X[24],Z[24],W[24],Up[24],Dn[24];
  for(int i=0;i<n;i++){at[i]=i?at[i-1]+root(sq(s[i].x-s[i-1].x)+sq(s[i].z-s[i-1].z)):0;X[i]=s[i].x;Z[i]=s[i].z;W[i]=s[i].w;Up[i]=s[i].up;Dn[i]=s[i].down;}
- if(!b.close){rings=b.near?rings*2/3:b.far?4:rings/2;sides=b.near?sides*2/3:b.far?5:sides/2;}
+ if(!b.close){rings=b.near?rings*2/3:b.far?crowdLOD>1?3:4:rings/2;sides=b.near?sides*2/3:b.far?5:sides/2;}
  rings=int(mx(3,rings));open(int(mx(5,sides)));
  for(int i=0;i<=rings;i++){
   const float t=at[n-1]*i/rings,z=curve(Z,at,n,t),x=curve(X,at,n,t);
@@ -467,7 +467,7 @@ ONE_COPY void shell(const Beast &b,const Station *s,int n,Dye paint,int rings=12
 // the half width at each point, in rig units. paint sees u along it, and side
 // and top around it. x is the length so far.
 ONE_COPY void hose(const V *p,const float *r,int n,Dye paint,int sides=8,float deep=1,V up=V{0,0,0}){
- if(crowdLOD)sides=4;
+ if(crowdLOD)sides=crowdLOD>1?3:4;
  V ref=dot(up,up)>0?up:axisZ;
  open(sides);const float k=root(dot(axisZ,axisZ));float far=0,full=1e-6f;
  for(int i=1;i<n;i++)full+=root(dot(p[i]-p[i-1],p[i]-p[i-1]));
@@ -594,16 +594,23 @@ ONE_COPY void legs(const Beast &b,Dye flank,LegDye paint,Boot boot){
    }
   };
   auto coat=[&](const Spot &s){V c=paint(s,i,j);return s.u<.24f?mix(flank(onTrunk(b,s)),c,sm(.06f,.24f,s.u)):c;};
-  part(0,each*2+1);stitch(coat,true,false,false,true);
-  care::segment(i,j,1,hock,sole);
-  part(each*2-1,total);stitch(coat,false,true,true,false);
+  if(crowdLOD>1){
+   // One skin of three pieces. Its top is inside the flank and needs no end.
+   part(0,total);stitch(coat,false);care::segment(i,j,1,hock,sole);
+  }else{
+   part(0,each*2+1);stitch(coat,true,false,false,true);
+   care::segment(i,j,1,hock,sole);
+   part(each*2-1,total);stitch(coat,false,true,true,false);
+  }
   {
    // Hooves point along the leg in the air and lie flat on the ground.
    V o=origin,x=axisX,z=axisZ;const float a=-.75f*f.fold*(b.rest>0?0:1);
    origin=sole-axisZ*stand;
    if(!foldBody&&a){axisX=x*cos1(a)+z*sin1(a);axisZ=z*cos1(a)-x*sin1(a);origin=sole-axisZ*stand;}
    if(foldBody>0){V d=norm(sole-hock)*k;axisZ=d*-1.f;axisX=norm(cross(axisY,axisZ))*k;if(dot(axisX,x)<0)axisX=axisX*-1.f;origin=sole-axisZ*stand;}
-   boot(i,j,l);
+   // In a crowd a soft foot is one small block in the colour of the leg.
+   if(crowdLOD>1&&q.way==Way::Paw)rod(pos(-r4,0,r4*.8f),pos(1.9f*r4,0,r4*.6f),k*r4*1.05f,k*r4*.9f,sleeve.n?paint(sleeve.at[sleeve.n-1][0],i,j):V{},4);
+   else boot(i,j,l);
    origin=o;axisX=x;axisZ=z;
   }
   care::finishLeg();
@@ -612,7 +619,7 @@ ONE_COPY void legs(const Beast &b,Dye flank,LegDye paint,Boot boot){
 // A hoof under the foot. Cloven ones have two toes, a horse has one.
 ONE_COPY void hoof(const Beast &b,const Leg &l,bool cloven,V horn,V band,float size=1){
  const float r=l.r[4]*size*1.2f,h=r*1.7f;
- if(!b.near){rod(pos(0,0,h),pos(r*.2f,0,0),b.k*r*.9f,b.k*r*1.15f,horn,5);return;}
+ if(!b.near){rod(pos(0,0,h),pos(r*.2f,0,0),b.k*r*.9f,b.k*r*1.15f,horn,crowdLOD>1?3:5);return;}
  for(int j=cloven?-1:0;j<=1;j+=2){
   const float y=j*r*.50f,w=cloven?r*.50f:r;
   open(b.close?8:6);
@@ -626,6 +633,7 @@ ONE_COPY void hoof(const Beast &b,const Leg &l,bool cloven,V horn,V band,float s
 // A soft paw with four toes, and claws where the animal shows them.
 ONE_COPY void paw(const Beast &b,const Leg &l,V fur,V claw,float size=1,float claws=0){
  const float r=l.r[4]*size*1.25f;
+ if(crowdLOD>1){rod(pos(-1.f*r,0,.6f*r),pos(1.4f*r,0,.5f*r),b.k*r*.8f,b.k*r*.7f,fur*.92f,4);return;}
  const Station s[]={{-.95f*r,.62f*r,.55f*r,.50f*r,.60f*r},{-.2f*r,.80f*r,.92f*r,.72f*r,.78f*r},{.75f*r,.62f*r,1.08f*r,.58f*r,.60f*r},{1.35f*r,.46f*r,.86f*r,.38f*r,.44f*r}};
  shell(b,s,4,[&](const Spot &q){return fur*mix(.80f,1,sm(-.8f,.1f,q.top));},b.close?6:4,b.close?10:8);
  if(!b.near)return;
@@ -673,6 +681,7 @@ ONE_COPY void eye(const Beast &b,float x,float y,float z,float r,V iris,V lid,fl
  const float open=foldBody>0?.10f:mn(b.idle.blink,1-.85f*sm(.75f,1,b.rest)*sm(.2f,.6f,sin1(T*.21f+TAU*b.idle.seed)));
  for(int j=-1;j<=1;j+=2){
   V c=pos(x,j*y,z);
+  if(crowdLOD>1)continue;
   if(!b.near){oval(c,{r*.85f,r*.85f,r*.85f},anatomy::ink,5);continue;}
   V X=axisX,Y=axisY,Zz=axisZ;
   // The eye's own axes: out through the pupil, along the lid, and up.
@@ -722,6 +731,7 @@ ONE_COPY void eye(const Beast &b,float x,float y,float z,float r,V iris,V lid,fl
 // are one skin, and both lids are fur with a black edge. slant lifts the outer
 // corner. The upper lid really closes.
 ONE_COPY void almond(const Beast &b,V at,float r,V iris,V lid,float ahead,float pupil,float slant=.20f){
+ if(crowdLOD>1)return;
  if(!b.near){for(int j=-1;j<=1;j+=2)oval(pos(at.x,j*at.y,at.z),{r*.82f,r*.82f,r*.75f},anatomy::ink,5);return;}
  const float open=foldBody>0?.08f:mn(b.idle.blink,1-.85f*sm(.75f,1,b.rest)*sm(.2f,.6f,sin1(T*.21f+TAU*b.idle.seed)));
  const float k=b.k;const V ink=rgb(0x100d0e);

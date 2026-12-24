@@ -184,8 +184,7 @@ void draw(int begin=0,int end=nPets){
    if(type>=27)zoo::show(type,x,y,a,phase,k,0);
    else if(type<10||type==26)beast(type,x,y,a,k,phase,0);
    else if(type==12&&ridden()){
-    space({x,y,ground(x,y)},a,k,0);
-    anatomy::swim(12,k,phase,root(sq(x-X)+sq(y-Y)),rgb(0x427994),rgb(0xc0e4e7));
+    beasts::draw({12,x,y,ground(x,y),a,k,phase,root(sq(x-X)+sq(y-Y)),0,sexes::seen(0,12,k),false,true});
    }else if(type==12)dolphin(x,y,a,phase,0);
    else if(type==24){
     space({x,y,ground(x,y)+(ridden()?0:cruise(x,y,1,phase))},a,k,0);

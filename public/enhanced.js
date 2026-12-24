@@ -72,9 +72,9 @@ globalThis.enhanced=(()=>{
  const MOST=520000,UNITS={photo:20,depth:21,light:22,glow:23,beams:24,mark:25,sky:26,vapor:27,front:28,region:29,noise:30}
  const full='out vec2 uv;void main(){uv=vec2(gl_VertexID==1?2.:0.,gl_VertexID==2?2.:0.);gl_Position=vec4(uv*2.-1.,0.,1.);}'
  function pass(gl,m){
-  const make=text=>{
+  const make=(text,z='0.')=>{
    const p=gl.createProgram()
-   for(const [type,src] of [[gl.VERTEX_SHADER,full],[gl.FRAGMENT_SHADER,'precision highp sampler2D;precision highp sampler3D;in vec2 uv;\n'+text]]){
+   for(const [type,src] of [[gl.VERTEX_SHADER,full.replace('0.,1.);}',z+',1.);}')],[gl.FRAGMENT_SHADER,'precision highp sampler2D;precision highp sampler3D;in vec2 uv;\n'+text]]){
     const s=gl.createShader(type);gl.shaderSource(s,'#version 300 es\nprecision highp float;precision highp int;\n'+src);gl.compileShader(s)
     if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s))
     gl.attachShader(p,s);gl.deleteShader(s)
@@ -209,7 +209,7 @@ globalThis.enhanced=(()=>{
      if(i>=steps||clear<.03)break;
      float t=lo+stride*(i+w),z=h+t*(ray.z+.5*t*(1.-ray.z*ray.z)/R),u=(z-1800.)/2800.;
      if(u<0.||u>1.)continue;
-     have=clamp(.17+.95*(mix(c0,c1,min(1.,(t-lo)/9000.))-.22),0.,1.);
+     have=clamp(.17+.95*(mix(c0,c1,min(1.,(t-lo)/9000.))-.22)+.16*air.y,0.,1.);
      if(have<.04)continue;
      vec3 p=vec3(mod(home.xy,98400.)+ray.xy*t,z);
      float d=thick(p,u,true);
@@ -220,7 +220,10 @@ globalThis.enhanced=(()=>{
      float lit=exp(-over*.0030)*.74+exp(-over*.00055)*.26,powder=1.-.55*exp(-d*3.5);
      float a=1.-exp(-d*stride*.0052);
      vec3 col=day*lit*powder*phase*1.12+ambient*mix(vec3(.20,.26,.36),vec3(.50,.61,.78),u)*(1.-.45*air.y);
-     col+=flash*vec3(.5,.6,.8);
+     // Rain clouds are heavy and dark, so what stands before them shows.
+     col=mix(col,vec3(dot(col,vec3(.3,.5,.2)))*vec3(.80,1.,1.22),.7*air.y)*(1.-.56*air.y);
+     // By night they hold a little of the sky's own light.
+     col+=(1.-day.r)*vec3(.010,.014,.036)*(.5+.5*u)+flash*vec3(.5,.6,.8);
      sum+=clear*a*col;clear*=1.-a;
     }
     float alpha=(1.-clear)*dim*smoothstep(-.02,.035,ray.z);
@@ -232,6 +235,14 @@ globalThis.enhanced=(()=>{
     for(int j=-2;j<2;j++)for(int i=-2;i<2;i++){vec4 q=texelFetch(sky,clamp(at+ivec2(i,j),ivec2(0),most),0);sum+=vec4(q.rgb*q.a,q.a);}
     pixel=vec4(sum.rgb/max(sum.a,.001),sum.a/16.);
    }`)
+  // Hang the clouds behind everything that is drawn after them. Smoke, dust and
+  // funnels leave no depth, so later nothing could tell them from open sky.
+  const hang=make(`uniform sampler2D sky;uniform float whole;out vec4 pixel;
+   void main(){
+    vec4 q=textureLod(sky,uv,0.);vec3 c=min(q.rgb*q.rgb*2.,vec3(1.));
+    c=mix(c*12.92,1.055*pow(max(c,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031308,c));
+    pixel=vec4(c*whole,q.a);
+   }`,'3.4e-6-1.')
   const bright=make(`${space}
    layout(location=0) out vec4 pixel;
    void main(){
@@ -249,11 +260,12 @@ globalThis.enhanced=(()=>{
     pixel=vec4(sum/all);
    }`)
   const compose=make(`${space}
-   uniform sampler2D light,glow,beams,mark,sky;uniform float heaven;
+   uniform sampler2D light,glow,beams,mark;
    uniform vec3 sun,day;uniform vec4 power;uniform vec2 split;uniform float crisp,level,wet,flat_,clock;
    out vec4 pixel;
    // A soft shoulder and toe. Night stays as light as it was.
-   float film(float x){return mix(clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.),x*1.06,exp(-x*30.));}
+   // It keeps the middle where it was: a brighter middle looks washed out.
+   float film(float x){float y=.80*x;return mix(mix(clamp(y*(2.51*y+.03)/(y*(2.43*y+.59)+.14),0.,1.),min(x,1.),.45),x*1.06,max(exp(-x*30.),1.-day.r));}
    void main(){
     vec4 src=textureLod(photo,uv,0.);
     if(uv.x<split.x){pixel=src;if(split.y>0.&&abs(uv.x-split.x)*float(textureSize(photo,0).x)<1.5)pixel=vec4(1.);return;}
@@ -265,7 +277,6 @@ globalThis.enhanced=(()=>{
     c=c*c*(c*.305306+.682171)+c*.012523; // to light
     vec3 ray=normalize(vec3((uv*2.-1.)*lens,1.));
     float fade=power.x*flat_;
-    if(open_&&heaven>0.){vec4 q=textureLod(sky,uv,0.);c=mix(c,q.rgb*q.rgb*2.*src.a,q.a*heaven);}
     if(!open_&&!hand&&fade>0.){
      // Pick the low picture's own surface at the edges of things.
      vec2 size=vec2(textureSize(light,0)),q=uv*size-.5,f=fract(q);ivec2 base=ivec2(floor(q));vec4 l=vec4(0.);vec2 reach=vec2(0.);float sum=0.;
@@ -284,7 +295,7 @@ globalThis.enhanced=(()=>{
     float shine=textureLod(beams,uv,0.).r;
     // Sun in the air: a broad warm veil, stronger toward the sun.
     float mie=.045+.50*pow(toward,5.)+1.1*pow(toward,40.);
-    float veil=(1.-exp(-far*(open_?.00013:.00026)*(1.+1.5*wet)))*(1.-.65*wet);
+    float veil=(1.-exp(-far*.00013*(1.+1.5*wet)))*(1.-.65*wet);
     c+=day*mie*veil*mix(.35,1.,shine)*power.y*flat_*.46;
     c+=day*pow(toward,9.)*shine*.11*power.y*(1.-wet);
     // Glow around what is bright.
@@ -294,13 +305,15 @@ globalThis.enhanced=(()=>{
     c+=g*g*.9*power.z+g*.05*power.z;
     // Leaves in sunlight are deeper and less yellow than plain paint.
     float grey=dot(c,vec3(.2126,.7152,.0722)),green=clamp((c.g-max(c.r*.95,c.b))/max(c.g,.001),0.,1.),w=power.w;
-    vec3 graded=mix(c,mix(vec3(grey),c,.93)*vec3(.90,.90,.95),smoothstep(0.,.3,green));
+    vec3 graded=mix(c,mix(vec3(grey),c,1.02)*vec3(.92,.92,.93),smoothstep(0.,.3,green));
     // Bend the brightness, and only a little of each colour by itself, so a
     // blue sky stays blue.
     float lum=dot(graded,vec3(.2126,.7152,.0722)),tone=film(lum*.98);
     vec3 each=vec3(film(graded.r*.98),film(graded.g*.98),film(graded.b*.98));
     graded=mix(graded*(tone/max(lum,1e-4)),each,.35);
-    graded*=mix(vec3(.90,.97,1.13),vec3(1.04,1.,.93),smoothstep(.01,.36,tone));
+    graded*=mix(vec3(.93,.98,1.09),vec3(1.03,1.,.95),smoothstep(.01,.36,tone));
+    // The veil and the glow take colour away. Give it back.
+    graded=max(vec3(0.),mix(vec3(dot(graded,vec3(.2126,.7152,.0722))),graded,1.16));
     c=mix(c,graded,w);
     vec2 v=uv-.5;c*=1.-.26*w*dot(v,v)*1.6;
     c=mix(c*12.92,1.055*pow(max(c,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031308,c));
@@ -369,42 +382,53 @@ globalThis.enhanced=(()=>{
   if(!fine)throw Error('The scene cannot be copied')
   const step=(q,target,a,b)=>{gl.useProgram(q.p);gl.bindFramebuffer(gl.FRAMEBUFFER,target);gl.viewport(0,0,a,b)}
   const run=()=>gl.drawArrays(gl.TRIANGLES,0,3)
+  // What the clouds and the light share.
+  function outside(u){
+   const s=u.sun
+   // Low sun is orange, high sun is nearly white.
+   const low=Math.max(0,Math.min(1,(s[2]+.12)/.17)),warm=Math.max(0,1-Math.max(0,s[2])/.55),day=[low*(1-.02*warm),low*(.88-.30*warm),low*(.70-.45*warm)]
+   if(maps){hold(UNITS.vapor,maps.vapor);hold(UNITS.front,maps.front);hold(UNITS.region,maps.region);gl.activeTexture(gl.TEXTURE0+UNITS.noise);gl.bindTexture(gl.TEXTURE_3D,maps.noise)}
+   return {day,lens:q=>gl.uniform2fv(q.at('lens'),u.lens),
+    weather:q=>{gl.uniform4f(q.at('home'),...u.home,u.height);gl.uniform3f(q.at('air'),maps&&u.clouds?u.cover:-1,u.wet,u.clock%4096)}}
+  }
+  // The clouds. Call it once the solid world stands, before rain, smoke, dust,
+  // funnels and blasts. Only the open sky takes them.
+  function clouds(a,b,u){
+   if(!maps||!u.clouds)return
+   resize(a,b)
+   const {day,lens,weather}=outside(u)
+   gl.bindVertexArray(null);gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.depthMask(false)
+   step(heaven,f.rough,w,h);lens(heaven);weather(heaven);gl.uniformMatrix3fv(heaven.at('axes'),false,u.axes)
+   gl.uniform3fv(heaven.at('sun'),u.sun);gl.uniform3f(heaven.at('day'),day[0]*1.05,day[1]*1.1,day[2]*1.25);gl.uniform3fv(heaven.at('ambient'),u.ambient.map(v=>v*v));gl.uniform1f(heaven.at('flash'),u.flash||0);run()
+   hold(UNITS.sky,t.rough);step(soften,f.sky,w,h);run()
+   hold(UNITS.sky,t.sky);step(hang,u.target||null,a,b);gl.uniform1f(hang.at('whole'),u.whole)
+   gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);run()
+   gl.disable(gl.BLEND);gl.depthMask(true)
+  }
   // u: lens, axes, sun, ambient, strength of the sun, weather, how near to space
   function draw(a,b,u){
    copy(a,b,u.target||null)
    gl.bindVertexArray(null);gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.depthMask(false)
    hold(UNITS.photo,t.photo);hold(UNITS.depth,t.depth)
-   const x=u.axes,s=u.sun,view=[0,3,6].map(k=>x[k]*s[0]+x[k+1]*s[1]+x[k+2]*s[2])
-   const lens=q=>gl.uniform2fv(q.at('lens'),u.lens)
-   // Low sun is orange, high sun is nearly white.
-   const low=Math.max(0,Math.min(1,(s[2]+.12)/.17)),warm=Math.max(0,1-Math.max(0,s[2])/.55),day=[low*(1-.02*warm),low*(.88-.30*warm),low*(.70-.45*warm)]
-   if(maps){hold(UNITS.vapor,maps.vapor);hold(UNITS.front,maps.front);hold(UNITS.region,maps.region);gl.activeTexture(gl.TEXTURE0+UNITS.noise);gl.bindTexture(gl.TEXTURE_3D,maps.noise)}
-   const weather=q=>{gl.uniform4f(q.at('home'),...u.home,u.height);gl.uniform3f(q.at('air'),maps&&u.clouds?u.cover:-1,u.wet,u.clock%4096)}
+   const x=u.axes,s=u.sun,view=[0,3,6].map(k=>x[k]*s[0]+x[k+1]*s[1]+x[k+2]*s[2]),{lens,day,weather}=outside(u)
    if(u.solid>0){
     step(search,f.raw,w,h);lens(search);weather(search);gl.uniformMatrix3fv(search.at('axes'),false,x);gl.uniform3fv(search.at('key'),s);gl.uniform3fv(search.at('sun'),view);gl.uniform2f(search.at('size'),w,h);gl.uniform1f(search.at('contact'),u.strength);run()
     hold(UNITS.light,t.raw);hold(UNITS.mark,t.rawMark)
     step(smoothing,f.light,w,h);lens(smoothing);run()
    }
-   if(maps&&u.clouds){
-    step(heaven,f.rough,w,h);lens(heaven);weather(heaven);gl.uniformMatrix3fv(heaven.at('axes'),false,x)
-    gl.uniform3fv(heaven.at('sun'),s);gl.uniform3f(heaven.at('day'),day[0]*1.05,day[1]*1.1,day[2]*1.25);gl.uniform3fv(heaven.at('ambient'),u.ambient.map(v=>v*v));gl.uniform1f(heaven.at('flash'),u.flash||0);run()
-    hold(UNITS.sky,t.rough);step(soften,f.sky,w,h);run()
-   }
-   hold(UNITS.sky,t.sky)
    step(bright,f.glow,w,h);run()
    hold(UNITS.glow,t.glow);gl.generateMipmap(gl.TEXTURE_2D);hold(UNITS.light,t.light);hold(UNITS.mark,t.mark)
    const from=view[2]>.05?[view[0]/(view[2]*u.lens[0])*.5+.5,view[1]/(view[2]*u.lens[1])*.5+.5]:[9,9]
    step(beams,f.beams,w,h);gl.uniform2f(beams.at('from'),...from);run();hold(UNITS.beams,t.beams)
    step(compose,u.target||null,a,b);lens(compose)
    gl.uniform3f(compose.at('sun'),...view);gl.uniform3f(compose.at('day'),...day)
-   gl.uniform1f(compose.at('heaven'),maps&&u.clouds?1:0)
    gl.uniform4f(compose.at('power'),1,u.near,1,1);gl.uniform1f(compose.at('flat_'),u.solid);gl.uniform1f(compose.at('wet'),u.wet)
    gl.uniform1f(compose.at('crisp'),u.target?0:1);gl.uniform1f(compose.at('level'),a/w);gl.uniform1f(compose.at('clock'),u.clock*60%64)
    gl.uniform2f(compose.at('split'),compare?.5:-1,1)
    run()
    gl.enable(gl.DEPTH_TEST);gl.depthMask(true)
   }
-  return {draw}
+  return {draw,clouds}
  }
  // The speed test wears a look for a moment. The saved choice stays as it is.
  const picked=()=>mode??(auto?'look':'off'),worn=()=>forced??picked()

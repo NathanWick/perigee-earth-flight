@@ -81,7 +81,7 @@ void draw134(const Call &a){
  }
  const Plan plan{body,T0,N,
   {-.70f,.15f,.40f,.2f,.15f,.08f,0,{.12f,.1f,.09f,.08f,.08f}},{.36f,.30f,.50f,.2f,.2f,.1f,0,{.15f,.12f,.1f,.09f,.08f}},
-  Way::Lumber,0,mix(mix(.17f,.12f,rest),-.02f,swim),.29f,1.42f,.10f,.05f*swim};
+  Way::Lumber,0,mix(mix(.17f,.12f,rest),-.02f,swim),.29f,.95f,.10f,.05f*swim};
  Beast b=begin(134,plan,a.self,a.x,a.y,a.z,a.k,a.phase,a.d,a.id);
  const float k=b.k,floor=swim>.5f||foldBody>0?-1e6f:origin.z;
  Move &m=b.move;
