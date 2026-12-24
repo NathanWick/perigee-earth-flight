@@ -6,9 +6,9 @@
 globalThis.gameCheck=(()=>{
  const looks=['rock','crate','bolt','drone','camp'],icons=['hunt','dash','camp','storm']
  // Contacts with things a game did not place itself, by what games.js calls them.
- const world=['player','round','shot','blade','vehicle','part','solid','tree','stump','rock','ore','post','item','person','animal','titan','dragon','timber']
- const facts='who what name other by team otherTeam friendly damage worth otherWorth kg at speed push seconds lost left free room carrying why outcome cause pet distance id type species sex stage mass antlers points horn trophy label metres kind driver value'.split(' ')
- const signals='touch stay hurt ended taken dropped delivered landed fire beat animal travel vehicle fell trim mine shape undo place fit square door roof open till plant adopt photo god'.split(' ')
+ const world=['narrator','player','round','shot','blade','vehicle','part','solid','tree','stump','rock','ore','post','item','person','animal','titan','dragon','timber']
+ const facts='who what name other by again team otherTeam friendly damage worth otherWorth kg at speed push seconds lost left free room carrying why outcome cause pet distance id type species sex stage mass antlers points horn trophy label metres kind driver value'.split(' ')
+ const signals='touch stay hurt ended taken dropped delivered landed placed ready fire beat animal travel vehicle fell trim mine shape undo place fit square door roof open till plant adopt photo god'.split(' ')
  // Fish and whales need water, which actors don't know yet.
  const swims=t=>t===12||t===24||t>=27&&t<=58||t===77||t>=140
  const flies=t=>t===10||t===11||t>=21&&t<=23||t>=79&&t<=86||t>=126&&t<=131
@@ -24,7 +24,10 @@ globalThis.gameCheck=(()=>{
   const scene=plain(game.scene)?game.scene:{},kinds=plain(scene.kinds)?scene.kinds:{},modes=Array.isArray(game.modes)?game.modes:[]
   const vars=new Set([game.vars,...modes.map(m=>m?.set),scene.tally].flatMap(o=>plain(o)?Object.keys(o):[]))
   const tags=new Set(['player',...Array.isArray(scene.player?.tags)?scene.player.tags:[],...Object.entries(kinds).flatMap(([k,d])=>[k,...Array.isArray(d?.tags)?d.tags:[]])])
-  const spots=new Set(['who','what','here','home','player',...Array.isArray(scene.place)?scene.place.map(p=>p?.name):[]])
+  // Every layout and target the narrator has, from the game and its modes.
+  const plans=[game,...modes].map(o=>o?.narrator).filter(plain),setups=new Set(['start',...plans.flatMap(p=>plain(p.setup)?Object.keys(p.setup):[])])
+  const rows=[...Array.isArray(scene.place)?scene.place:[],...plans.flatMap(p=>plain(p.setup)?Object.values(p.setup).flat():[])]
+  const spots=new Set(['who','what','here','home','player',...rows.map(p=>p?.name)])
 
   // ---- Values. Each takes the value and where it stands.
   const text=(max,tokens)=>(v,at)=>{
@@ -86,6 +89,7 @@ globalThis.gameCheck=(()=>{
 
   // ---- What a rule may do. One verb each.
   const verbs={
+   setup:{setup:(v,at)=>{if(!setups.has(v))bad(at,'no setup "'+v+'"')},after:num(0,600,true)},
    spawn:{spawn:kind,count:num(0,12,true),at:place,ring,up,spread:num(0,60),speed:span(0,300),flat:flag,aim:one(['ray','player']),after:num(0,600,true),keep:list(one(['motion','team','credit']),3),team,by:team,any:tag},
    harm:{harm:side,by:amount},remove:{remove:side},take:{take:side,for:side},drop:{drop:side},deliver:{deliver:side},push:{push:side,by:num(-many,many,true)},
    change:{change:side,to:shape({team,hp:num(1,many),mind})}}
@@ -104,13 +108,30 @@ globalThis.gameCheck=(()=>{
   },40)
   const row=(v,at)=>{if(!Array.isArray(v)||v.length!==2)return bad(at,'must be [label, text]');text(24)(v[0],at+'[0]');text(60,true)(v[1],at+'[1]')}
   const show=list(row,5,1),end=list(shape({if:iff},['if']),8),results=list(shape({if:iff,title:text(40),text:text(160,true),tone:one(['good','bad',''])},['title','text']),10,1)
-  const mode=shape({id:name,name:text(30),note:text(90),set:map(num(-many,many),24),rules,show,end,results},['id','name','note'])
+  // ---- The narrator: layouts, and how many there should always be.
+  const creature=(v,at)=>{if(find(species,v)<0)bad(at,'no animal "'+v+'"')}
+  const fields={kind,animal:creature,when,name,at:list(num(-400,400),3,2),near:place,ring,up,count:num(0,40,true),most:num(1,40),rack:num(1,8),grid:list(num(1,20),2,2),gap:num(.02,60),speed:span(0,60),team,by:team,home:place}
+  const lone=(v,at)=>{
+   if(!plain(v))return
+   if(has(v,'kind')===has(v,'animal'))bad(at,'needs either kind or animal')
+   if(has(v,'when')&&!has(v,'animal'))bad(at,'when only chooses among animals')
+   if(has(v,'animal')&&!has(v,'ring'))bad(at,'an animal needs a ring')
+   if(has(v,'rack')&&has(v,'grid')||plain(v)&&Array.isArray(v.grid)&&v.grid[0]*v.grid[1]>40)bad(at,'a pattern has at most 40 pieces')
+  }
+  const layout=list((v,at)=>{shape(fields)(v,at);lone(v,at);if(plain(v)&&has(v,'at')===has(v,'ring'))bad(at,'needs either at or ring')},40)
+  const target=(v,at)=>{
+   const {at:spot,name:_,rack,grid,gap,...rest}=fields
+   shape({...rest,after:num(3,600,true),hidden:flag},['count'])(v,at);lone(v,at)
+   if(plain(v)&&!has(v,'ring')&&!has(v,'near'))bad(at,'needs ring or near')
+  }
+  const narrator=shape({setup:map(layout,8),keep:list(target,8)})
+  const mode=shape({narrator,id:name,name:text(30),note:text(90),set:map(num(-many,many),24),rules,show,end,results},['id','name','note'])
   const def=shape({name:text(30),tags:list(name,8),look:beast,size:num(.05,12),r:num(.05,20),kg:num(.01,many),hp:num(.1,many),damage:num(0,many),worth:num(-many,many),
    speed:num(0,60),turn:num(0,60),bounce:num(0,1),spin:span(0,20),life:span(.05,3600),weight:num(-2,5),hover:num(0,60),rests:num(0,2),fixed:flag,solid:flag,ghost:flag,breaks:flag,bound:flag,carried:flag,
    holds:num(0,20),team,by:team,passes:list(tag,12),paint:num(0,0xffffff),mark:text(30),markFrom:num(0,1000),markUp:num(0,30),markColor:(v,at)=>{if(!/^#[0-9a-f]{6}$/i.test(v))bad(at,'must look like #83f6c4')},mind},['name','look'])
   shape({
    id:name,name:text(30),note:text(90),icon:one(icons),intro:text(140,true),solo:flag,equip:num(0,12),minutes:num(.2,60,true),
-   vars:map(num(-many,many),40),modes:list(mode,8,1),show,rules,end,results,
+   narrator,vars:map(num(-many,many),40),modes:list(mode,8,1),show,rules,end,results,
    wild:map(shape({count:num(0,60),aggression:num(0,10),hunger:num(0,20)}),8,(k,at)=>{if(k!=='*'&&find(species,k)<0)bad(at,'no animal "'+k+'"')}),
    scene:shape({player:shape({holds:num(0,20),tags:list(name,8),hp:num(1,many),r:num(.2,3),team}),kinds:map(def,30),
     place:list((v,at)=>{

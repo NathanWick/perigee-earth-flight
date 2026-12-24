@@ -88,7 +88,7 @@ const gameRun=(game,mode,{act,count,now}={})=>{
   if(over)return
   elapsed+=seconds;left=Math.max(0,left-seconds);recount();settle()
  }
- return {game,mode,vars,hear,pass,clock,trace,get left(){return left},get elapsed(){return elapsed},get over(){return over},get lines(){return fields(mode?.show||game.show||[])},
+ return {game,mode,vars,hear,pass,value,all,clock,trace,get left(){return left},get elapsed(){return elapsed},get over(){return over},get lines(){return fields(mode?.show||game.show||[])},
   signals:[...new Set(sheets.flat().flatMap(r=>r.rule.on))]}
 }
 
@@ -143,12 +143,12 @@ const games=globalThis.games=(()=>{
   const why=blocked(game)
   if(why){notify(why);return false}
   stop()
-  const scene=game.scene&&cased(game.scene);fallen=[]
-  if(scene)cast=createCast(scene,around,heard,Math.random()*4294967296)
+  const scene=(game.scene||game.narrator||mode.narrator)&&cased(game.scene||{});fallen=[]
+  if(scene)cast=createCast(scene,around,heard,Math.random()*4294967296,narration(game,mode))
   run=gameRun(game,mode,cast?{act:cast.act,count:cast.count,now:()=>cast.clock}:{});home=world();warned=run.left>90?60:10
   ears=run.signals.map(name=>signals.on(name,fact=>{heard(name,cast?cast.outside(fact):fact);cast?.settle()}))
   for(const [kind,change] of Object.entries(game.wild||{}))globalThis.wildRules?.set(kind,change)
-  cast?.begin()
+  cast?.begin(run)
   if(game.equip!=null&&trail.selected!==game.equip)trail.select(game.equip)
   tell(game.intro,'',9000);said.first=true;chime(660,880)
   then=performance.now();if(!timer)timer=setInterval(step,200)
@@ -177,6 +177,25 @@ const games=globalThis.games=(()=>{
   fits(x,y,z,r){
    const m=alpine.hydro(),w=Math.min(1.2,r)+.2
    return !(m.solidHit?.(x,y,z,w,1)||m.waterDepth?.(x,y)>.6||Math.abs(z-m.elevation(x,y))>.7||m.ceiling?.(x,y,z)-z<2)
+  },
+  // What the narrator asks of the wild: a real animal that fits the wish.
+  // Friends would not see it, so in a shared world nature provides alone.
+  seen:(x,y)=>!!alpine.hydro().guestSeen?.(x,y),
+  animals:{
+   able:()=>!(typeof room!=='undefined'&&room)&&!!alpine.hydro()?.guestPut,
+   put(name,fits,x,y,roll){
+    const m=alpine.hydro(),type=species.findIndex(n=>n.toLowerCase()===name.toLowerCase())
+    if(type<0||!m.guestFits(type,x,y))return null
+    for(let i=0;i<400;i++){
+     const n=roll()*4294967296>>>0,[id,scale]=new Float64Array(m.memory.buffer,m.guestLook(type,n),2),traits={...animalTraits({id,type,scale}),species:species[type],type,id}
+     if(!fits(traits))continue
+     const slot=m.guestPut(type,n,x,y)
+     return slot<0?null:{slot,id,traits}
+    }
+    return null
+   },
+   look(h){const m=alpine.hydro(),at=m.guestSpot(h.slot,h.id);if(!at)return null;const [alive,x,y]=new Float64Array(m.memory.buffer,at,3);return {alive:!!alive,p:[x,y,0]}},
+   leave(h){alpine.hydro()?.guestLeave?.(h.slot,h.id)}
   },
   player(){const [x,y]=alpine.local(s);return {p:[x,y,alpine.height(s)+(s.jump||0)+.95],v:[s.east||0,s.north||0,0],yaw:s.yaw}}
  }
@@ -241,7 +260,7 @@ const games=globalThis.games=(()=>{
  function stop(){
   deafen();clearInterval(timer);timer=0;
   if(run?.game.wild)globalThis.wildRules?.reset()
-  fallen=[]
+  fallen=[];cast?.leave()
   run=said=cast=null;shut=0;shown='';card.hidden=true
  }
  const resting=()=>!started||paused||document.hidden

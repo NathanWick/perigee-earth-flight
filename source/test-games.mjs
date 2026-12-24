@@ -86,7 +86,7 @@ const kill=(o={})=>({outcome:'killed',by:'player',pet:false,sex:'male',stage:'ad
   toggleAttribute(k,v){this.attrs[k]=v} close(){}}
  const nodes={},notes=[],env={G:{},now:0,dial:null,timers:0}
  const $=id=>nodes[id]??=new Node(),picked=[]
- const world={G:env.G,species,s:{walk:true,body:0},alpine:{local:()=>[env.x||0,0]},R:1,room:null,paused:false,panel:'',started:true,mobileDisplay:false,
+ const world={G:env.G,species,s:{walk:true,body:0},alpine:{local:()=>[env.x||0,0],height:()=>0,hydro:()=>({})},R:1,room:null,paused:false,panel:'',started:true,mobileDisplay:false,
   pad:{using:true,legend:t=>t},trail:{selected:-1,select(i){picked.push(i)}},itemDial:{show:o=>env.dial=o},menu(){},notify:t=>notes.push(t),sound(){},
   performance:{now:()=>env.now},setInterval:()=>{env.timers++;return 1},clearInterval(){env.timers=0},getComputedStyle:()=>({visibility:'visible'}),
   document:{hidden:false,createElement:()=>new Node(),getElementById:$,body:{classList:{contains:()=>false}}}}

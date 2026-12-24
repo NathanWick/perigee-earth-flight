@@ -1,3 +1,123 @@
+// The narrator of a game: an invisible actor with a mind but no body. It lays
+// out the pieces before play begins, keeps enough of them within reach while
+// the game runs, and can lay them out again. What it does is data:
+//  setup  {start:[rows],rack:[rows]}   layouts. `start` runs by itself
+//  keep   [{animal or kind,count,…}]   how many there should always be
+// It has no idea what anything is worth.
+const createNarrator=(plan,cast)=>{
+ const LOOK=.5,{you,world,roll,between,refuse,tell,fact}=cast
+ const self={id:-2,kind:'narrator',tags:['narrator'],def:{name:'Narrator',solid:false},team:'',by:'narrator',p:[0,0,0],v:[0,0,0],held:[],holder:null,gone:false,guest:true}
+ const laid=new Map(),ready=new Map(),aims=(plan.keep||[]).map(row=>({row,list:[],due:[]}))
+ let value=n=>n,all=()=>true,look=0,ahead=[0,1],from=[0,0,0]
+ const amount=row=>Math.max(0,Math.min(row.most??40,40,Math.round(value(row.count??1))||0))
+ // Both sorts of thing answer the same three questions.
+ const actor=a=>({here:()=>!a.gone,at:()=>a.p,leave(){if(!a.gone)cast.dismiss(a)}})
+ const beast=h=>({here:()=>!!world.animals.look(h)?.alive,at:()=>world.animals.look(h)?.p||from,leave:()=>world.animals.leave(h)})
+ const middle=(row,usual)=>row.near==='player'?you.p:cast.places.get(row.near)||usual
+ // A triangle of balls, or ranks and files, as steps right and ahead.
+ function pattern(row){
+  const gap=row.gap??1,out=[]
+  if(row.rack)for(let r=0;r<row.rack;r++)for(let i=0;i<=r;i++)out.push([(i-r/2)*gap,r*gap*.866])
+  else if(row.grid)for(let r=0;r<row.grid[1];r++)for(let i=0;i<row.grid[0];i++)out.push([(i-(row.grid[0]-1)/2)*gap,r*gap])
+  return out
+ }
+ function announce(what,more){tell('placed',fact(self,what,{by:'narrator',...more}))}
+ // Somewhere in the ring where this animal can live. Each try looks a little
+ // farther out, so a lake or a town does not leave the game empty.
+ function animal(row,centre,turn,again){
+  if(!world.animals?.able())return null
+  for(let i=0;i<14;i++){
+   const a=i<4&&turn!==undefined?turn+(roll()-.5)*.6:Math.PI*2*roll(),d=between(row.ring||[60,180])*(1+i*.06)
+   const x=centre[0]+d*Math.cos(a),y=centre[1]+d*Math.sin(a)
+   if(again&&row.hidden!==false&&world.seen?.(x,y))continue
+   const h=world.animals.put(row.animal,q=>all(row.when,q),x,y,roll)
+   if(!h)continue
+   announce(null,{what:['animal',row.animal],other:row.animal,...h.traits,at:[x,y,centre[2]],again})
+   return beast(h)
+  }
+  return null
+ }
+ function piece(row,p,home){
+  if(cast.full())return refuse('crowded'),null
+  const way=[2*roll()-1,2*roll()-1,(2*roll()-1)*.3],l=Math.hypot(...way)||1,speed=between(row.speed)
+  return cast.make(row.kind,{p,v:way.map(q=>q/l*speed),team:row.team,by:row.by,home:cast.places.get(row.home)||home||p})
+ }
+ function row(q){
+  const out=[]
+  if(q.animal){
+   const n=amount(q),turn=roll()*Math.PI*2,centre=middle(q,from)
+   for(let i=0;i<n;i++){const o=animal(q,centre,turn+2*Math.PI*i/n,false);o?out.push(o):world.animals?.able()&&refuse('no ground')}
+   return out
+  }
+  const centre=middle(q,from),steps=pattern(q),n=steps.length||amount(q),[r,a,u=0]=q.at||[0,0,0]
+  for(let i=0;i<Math.min(n,40);i++){
+   const [dx,dy]=steps[i]||[0,0],x=centre[0]+ahead[0]*(a+dy)+ahead[1]*(r+dx),y=centre[1]+ahead[1]*(a+dy)-ahead[0]*(r+dx)
+   const p=q.ring?cast.ring(q,centre):[x,y,world.floor(x,y,centre[2]+50)+u+(cast.kinds[q.kind].hover||0)]
+   if(q.name&&!i)cast.places.set(q.name,p)
+   const o=piece(q,p)
+   if(o)out.push(actor(o))
+  }
+  return out
+ }
+ // The same layout laid out again takes its old pieces away first.
+ function lay(name){
+  if(!plan.setup?.[name])return refuse('no setup '+name)
+  if(cast.clock()<(ready.get(name)??-1))return refuse('setup too soon')
+  ready.set(name,cast.clock()+1)
+  for(const o of laid.get(name)||[])o.leave()
+  laid.set(name,plan.setup[name].flatMap(row))
+  tell('ready',fact(self,null,{by:'narrator',value:name}))
+ }
+ function fill(aim,turn,again){
+  const {row}=aim,centre=middle(row,you.p)
+  if(row.animal){const o=animal(row,centre,turn,again);if(o)aim.list.push(o);return !!o}
+  let p
+  if(row.ring){
+   for(let i=0;i<8;i++){p=cast.ring(row,centre);if(!again||!row.hidden||!world.seen?.(p[0],p[1]))break;p=null}
+   if(!p)return false
+  }else p=[centre[0],centre[1],world.floor(...centre)+between(row.up)+(cast.kinds[row.kind].hover||0)]
+  const o=piece(row,p);if(!o)return false
+  aim.list.push(actor(o));announce(o,{again});return true
+ }
+ // Opportunity: whoever is lost is replaced after a while. Whoever was left
+ // far behind is let go, and somebody new turns up nearer by.
+ function mind(){
+  const now=cast.clock()
+  if(now<look)return
+  look=now+LOOK
+  for(const aim of aims){
+   const {row}=aim,centre=middle(row,you.p),far=row.ring?1.7*row.ring[1]+20:Infinity
+   if(row.animal&&!world.animals?.able())continue
+   aim.list=aim.list.filter(o=>{
+    if(!o.here()){aim.due.push(now+value(row.after??10));o.leave();return false}
+    const p=o.at()
+    if(Math.hypot(p[0]-centre[0],p[1]-centre[1])<far||world.seen?.(p[0],p[1]))return true
+    o.leave();return false
+   })
+   const want=amount(row)
+   aim.due=aim.due.filter(t=>t>now).slice(0,want)
+   for(let i=want-aim.list.length-aim.due.length,n=0;i>0&&n<2;i--,n++)if(!fill(aim,undefined,true))break
+  }
+ }
+ function begin(read={}){
+  value=read.value||value;all=read.all||all
+  from=[...you.p];self.p=[...you.p];ahead=[Math.sin(you.yaw||0),Math.cos(you.yaw||0)]
+  if(plan.setup?.start)lay('start')
+  const turn=roll()*Math.PI*2
+  aims.forEach((aim,k)=>{const n=amount(aim.row);for(let i=0;i<n;i++)fill(aim,turn+k*.7+2*Math.PI*i/n,false)})
+ }
+ const brings=(name,wanted)=>(plan.setup?.[name]||[]).reduce((n,q)=>n+(q.kind&&wanted(q.kind)?pattern(q).length||amount(q):0),0)
+ return {self,begin,mind,lay,brings,
+  leave(){for(const o of [...laid.values(),...aims.map(a=>a.list)].flat())o.leave()},
+  get kept(){return aims.map(a=>({of:a.row.animal||a.row.kind,want:amount(a.row),here:a.list.filter(o=>o.here()).length,waiting:a.due.length,at:a.list.map(o=>o.at())}))}}
+}
+// Everything a game starts with. A mode adds its own rows to the game's.
+// Rows under scene.place are the older way to write setup.start.
+const narration=(game,mode)=>{
+ const a=game.narrator||{},b=mode?.narrator||{}
+ return {setup:{...a.setup,...b.setup,start:[...game.scene?.place||[],...a.setup?.start||[],...b.setup?.start||[]]},keep:[...a.keep||[],...b.keep||[]]}
+}
+
 // What a game puts into the world: balls of matter with a kind, a side and a
 // purpose. A kind is data (game-list.js). An actor made by a rule, such as a
 // fragment or dropped food, can do everything that one placed at the start
@@ -13,7 +133,7 @@
 //  walk(from,x,y,r) the floor an animal steps onto there, or null (optional)
 //  fits(x,y,z,r)    whether something may be put down there (optional)
 // Metres, kilograms and seconds, in the chart: east, north, up.
-const createCast=(scene,world,emit,seed=1)=>{
+const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=>{
  const STEP=1/60,most=scene.most||120,burst=12,deepest=6,perTick=40
  const kinds=scene.kinds||{},actors=[],places=new Map(),events=[],later=[],refused={}
  let touching=new Map(),clock=0,lag=0,ids=0,made=0,peak=0,pairs=0,state=seed>>>0||1,cause=0,serial=0
@@ -146,6 +266,7 @@ const createCast=(scene,world,emit,seed=1)=>{
   }
  }
  const doing={
+  setup(o,f,value){const name=o.setup;o.after?later.push({time:clock+value(o.after),name}):narrator.lay(name)},
   spawn:(o,f,value)=>spawn(o,f,value),
   harm:(o,f,value)=>harm(f.actors?.[o.harm],typeof o.by==='string'&&o.by[0]!=='$'?f[o.by]:value(o.by??1),f.by),
   remove:(o,f)=>{const a=f.actors?.[o.remove];if(a&&!a.guest)a.gone||end(a,f.by,'removed')},
@@ -359,7 +480,8 @@ const createCast=(scene,world,emit,seed=1)=>{
   clock+=STEP;budget=perTick;pairs=0
   you.old=[...you.p];follow()
   if(Math.hypot(...you.p.map((q,i)=>q-you.old[i]))>10)you.old=[...you.p]
-  for(let i=later.length;i--;)if(later[i].time<=clock){const [q]=later.splice(i,1);put(q.plan)}
+  for(let i=later.length;i--;)if(later[i].time<=clock){const [q]=later.splice(i,1);q.plan?put(q.plan):narrator.lay(q.name)}
+  narrator.mind()
   for(const a of actors){
    if(a.gone)continue
    a.age+=STEP
@@ -374,21 +496,11 @@ const createCast=(scene,world,emit,seed=1)=>{
   lag=Math.min(.25,lag+dt)
   while(lag>=STEP){lag-=STEP;step()}
  }
- // Places are given from where the player starts: metres to the right, ahead
- // and up. `ring` scatters them around instead.
- function begin(){
-  follow();you.old=[...you.p];centre=[...you.p]
-  const f=[Math.sin(you.yaw||0),Math.cos(you.yaw||0)]
-  for(const q of scene.place||[]){
-   const [r,a,u=0]=q.at||[0,0,0],x=centre[0]+f[0]*a+f[1]*r,y=centre[1]+f[1]*a-f[0]*r
-   const p=q.ring?null:[x,y,world.floor(x,y,centre[2]+50)+u+(kinds[q.kind].hover||0)]
-   if(q.name&&p)places.set(q.name,p)
-   for(let i=0;i<(q.count||1);i++){
-    const at=p||ring(q,centre),way=some(),speed=between(q.speed)
-    make(q.kind,{p:at,v:[way[0]*speed,way[1]*speed,way[2]*speed*.3],team:q.team,by:q.by,home:q.home&&places.get(q.home)||at})
-   }
-  }
- }
+ // The narrator is one more actor. It has no body, so nothing meets it.
+ const narrator=createNarrator(plan,{you,world,roll,between,refuse,tell,fact,places,kinds,make,ring,clock:()=>clock,full:()=>actors.length>=most,
+  // Put away, not beaten: nothing is told and nothing is scored.
+  dismiss(a){release(a);if(a.holder){a.holder.held.splice(a.holder.held.indexOf(a),1);a.holder=null}a.gone=true}})
+ function begin(read){follow();you.old=[...you.p];centre=[...you.p];narrator.begin(read)}
  // The first actor a straight line meets, for aimed shots.
  function ray(from,way,len){
   let best=null,d=len
@@ -423,7 +535,9 @@ const createCast=(scene,world,emit,seed=1)=>{
  }
  // A fact from the real world, so its rules can use the same actions.
  const outside=f=>{if(f.actors)return f;const g={...f};Object.defineProperty(g,'actors',{value:{who:f.by==='player'?you:undefined,what:f.what&&actors.find(a=>a.id===f.whatId&&f.what[0]===a.kind)}});return g}
- const count=tag=>actors.reduce((n,a)=>n+(!a.gone&&a.tags.includes(tag)),0)+later.reduce((n,q)=>n+([q.plan.o.spawn,...kinds[q.plan.o.spawn]?.tags||[]].includes(tag)?q.plan.n:0),0)
- return {begin,advance,step,act,ray,reach,shot,outside,count,settle,make,you,get actors(){return actors},get clock(){return clock},
+ // Things that are on their way count too, so a wave is never called twice.
+ const kin=(kind,tag)=>kind===tag||!!kinds[kind]?.tags?.includes(tag)
+ const count=tag=>actors.reduce((n,a)=>n+(!a.gone&&a.tags.includes(tag)),0)+later.reduce((n,q)=>n+(!q.plan?narrator.brings(q.name,k=>kin(k,tag)):kin(q.plan.o.spawn,tag)?q.plan.n:0),0)
+ return {begin,leave:()=>narrator.leave(),narrator,advance,step,act,ray,reach,shot,outside,count,settle,make,you,get actors(){return actors},get clock(){return clock},
   get stats(){return {actors:actors.length,peak,made,pairs,waiting:later.length,events:events.length,refused:{...refused}}}}
 }

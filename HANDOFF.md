@@ -147,6 +147,7 @@
 - Read [docs/games.md](docs/games.md) before adding a game, a score, a timer or a goal. The world reports facts through `public/signals.js`. A game is data in `public/game-list.js`, played by `public/games.js`. Keep rules out of physics and animal code.
 - `trail.js` reports each animal hit once, from `hurt`, `crash` and a shot at an injured animal. `lessons.mark` passes its reports on as signals too.
 - A game with a `scene` brings its own actors, moved by `public/game-cast.js`: contacts, health, spawning, carrying and credit, all as data. `buggy.coast` drives them, `pieces.draw` draws them, `trail.js` lets the rifle hit them. They ask `things.sweep` for solids, so they need no collision code of their own.
+- The narrator of a game (`createNarrator` in game-cast.js) lays out its pieces and keeps enough of them near. Wild animals it asks for are `guests` in `source/nature.h`: one animal to a site, chosen by number with `guestLook`, placed with `guestPut`, and let go with `guestLeave` once out of sight.
 - Games save nothing. Run `node source/test-games.mjs` and `node source/test-game-cast.mjs`.
 
 ## Going somewhere by itself

@@ -62,7 +62,6 @@ scene:{
   big:{name:'Boulder',tags:['rock'],look:'rock',r:3,kg:800,hp:2,bounce:1},
   mid:{name:'Rock',tags:['rock'],look:'rock',r:1.9,kg:400,hp:1,bounce:1},
   bolt:{name:'Bolt',look:'bolt',r:.35,kg:2,life:1.4,damage:1,passes:['player','bolt']}},
- place:[{kind:'big',count:4,ring:[30,50],up:[8,22],speed:5}],
  bounds:{radius:58,low:2.4,high:26,edge:'turn'},
  tally:{rocks:'rock'},
  rules:[
@@ -75,7 +74,7 @@ scene:{
 
 **Minds.** `mind` is a list of wishes. The first that has a goal wins: `{seek:'food'}`, `{flee:'player'}`, `{go:'home',if:'full'}` (or `carrying`, `room`). `stop` is how close it comes, `within` limits how far it sees, `speed` how fast it goes, and `pull` only bends its path a little.
 
-**Placing.** `at:[right, ahead, up]` in metres from where the player starts, or `ring:[near, far]` with `up:[low, high]`. A `name` can be used later as a place.
+**Placing.** See the narrator below. `scene.place` is the older way to write its `start` rows and still works.
 
 **What actors report.**
 
@@ -87,15 +86,38 @@ scene:{
 | `taken`, `dropped`, `delivered` | A thing changed hands |
 | `landed` | A kind with `breaks:true` met the ground or a solid |
 | `fire` | The trigger, with the rifle in hand. While a game listens, the game decides what leaves the barrel |
+| `placed`, `ready` | The narrator brought something, or finished a layout |
 | `beat` | Time itself: `{on:'beat',every:{seconds:20}}` |
 
 Physics reports `touch` too: `who:'vehicle'` or `who:'part'` (a loose wheel or door) against anything solid, with the same `speed`, `push` and `kg`. So `{on:'touch',when:{who:'vehicle',what:'drone',speed:{min:4}}}` works as written. `things.met` is the one place that tells it.
 
 `who` did it, `what` it was done to. Both match a kind or a tag. A touch fits whichever way round the rule names the two. Also there: `friendly` (same team), `team`, `otherTeam`, `by` (who gets the credit), `damage`, `worth`, `free` (`what` can be picked up), `room` (`who` can carry more), `carrying`. A round from the real rifle is `who:'round'`, with `scene.round` as its damage. The sword is `who:'blade'`, with `scene.blade`.
 
-**What a rule can do.** `{spawn:'mid',count,at,spread,speed,keep,after}`, `{harm:'what',by}`, `{remove:'who'}`, `{take:'what'}`, `{drop:'who'}`, `{deliver:'who'}`, `{push:'what',by}`, `{change:'who',to:{team,hp,mind}}`. `at` is `who`, `what`, `here`, `home`, `player` or a named place. `keep` hands on `motion`, `team` and `credit`. `aim` is `ray` or `player`. `any:'raider'` lets one of a crowd do it.
+**What a rule can do.** `{spawn:'mid',count,at,spread,speed,keep,after}`, `{harm:'what',by}`, `{remove:'who'}`, `{take:'what'}`, `{drop:'who'}`, `{deliver:'who'}`, `{push:'what',by}`, `{setup:'rack',after}`, `{change:'who',to:{team,hp,mind}}`. `at` is `who`, `what`, `here`, `home`, `player` or a named place. `keep` hands on `motion`, `team` and `credit`. `aim` is `ray` or `player`. `any:'raider'` lets one of a crowd do it.
 
 **What is taken care of.** Contacts settle before rules hear of them. Something that ends, ends once, so two hits in one moment give one reward. One thing has one carrier. Fast things are followed over their whole step. Nothing vanishes with its carrier. Pieces of a split keep the motion of the whole. One rule makes at most 12 actors, a scene holds 120 (`most`), and children of children stop after 6 generations: `games.cast.stats.refused` counts what was held back. `games.trace` lists the latest events with their cause, the rules that answered and the points, so any score can be followed back to its first event.
+
+## The narrator
+
+Every game has one. It is an invisible actor (`games.cast.narrator`) with a mind and no body: nothing meets it, and it never scores. It lays out the pieces before play begins, keeps the opportunity up while the game runs, and lays pieces out again when a rule asks. A game without a scene can have one too.
+
+```js
+narrator:{
+ setup:{
+  start:[{kind:'camp',name:'camp',at:[0,9]},{kind:'wolf',count:3,ring:[50,65]}],
+  rack:[{kind:'ball',rack:5,gap:.057,at:[0,2]}]},
+ keep:[
+  {animal:'Red deer',when:{sex:'male',points:{min:2}},count:6,ring:[50,180],after:15},
+  {kind:'drone',near:'post',home:'post',count:1,after:30}]}
+```
+
+**`setup`** holds layouts by name. `start` runs by itself. A rule runs any of them with `{setup:'rack',after:2}`. A layout that is laid again takes away what is left of the last time first, without an `ended`. `count:'$next'` reads the game's numbers at that moment, so one layout serves every round. Each reports `ready` with its name as `value`.
+
+**`keep`** is how many there should always be, never an endless supply. All of them are there at the start, spread evenly around the player. Whoever is lost is replaced `after` that many seconds (10 if left out), out of the player's sight. Whoever is left far behind is let go, and somebody new turns up near the player. Each arrival reports `placed`, with `again:true` after the start.
+
+**Rows.** `kind` is an actor of the scene. `animal` is a real wild animal by its exact name: it eats, flees, fights and falls like any other, and `when` chooses who it is, with the fields of the `animal` signal. `at:[right, ahead, up]` in metres from where the player starts, or `ring:[near, far]` with `up:[low, high]`, around the start for `setup` and around the player for `keep`. `near` names another middle. `rack:5` is a triangle of five rows and `grid:[8,4]` is ranks and files, `gap` metres apart. `most` caps a counted row. A `name` can be used later as a place.
+
+A mode may have a `narrator` of its own. Its rows are added to those of the game. In a shared world wild animals are not placed, because friends would not see them.
 
 ## A game from a note
 

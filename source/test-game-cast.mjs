@@ -3,13 +3,13 @@
 import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
 const file=n=>read('public/'+n+'.js','utf8')
-const {createCast,gameRun,gameList}=Function(file('game-cast')+file('game-list')+file('games').split('// The referee')[0]+'return {createCast,gameRun,gameList}')()
+const {createCast,narration,gameRun,gameList}=Function(file('game-cast')+file('game-list')+file('games').split('// The referee')[0]+'return {createCast,narration,gameRun,gameList}')()
 // A flat world and one game on it.
 function stage(game,mode,o={}){
- const player={p:[0,0,1],v:[0,0,0],yaw:0},heard=[],world={floor:()=>0,gravity:()=>9.81,player:()=>player,sweep:o.sweep}
- let run;const cast=createCast(game.scene,world,(name,f)=>{heard.push([name,f]);run.hear(name,f)},o.seed??7)
+ const player={p:[0,0,1],v:[0,0,0],yaw:0},heard=[],world={floor:()=>0,gravity:()=>9.81,player:()=>player,sweep:o.sweep,...o.world}
+ let run;const cast=createCast(game.scene||{},world,(name,f)=>{heard.push([name,f]);run.hear(name,f)},o.seed??7,narration(game,mode))
  run=gameRun(game,mode,{act:cast.act,count:cast.count,now:()=>cast.clock})
- if(!o.empty)cast.begin()
+ if(!o.empty)cast.begin(run)
  const go=seconds=>{for(let i=0;i<Math.round(seconds*60);i++){cast.step();run.hear('beat',{seconds:1/60})}}
  const outside=(name,f)=>{run.hear(name,cast.outside(f));cast.settle()}
  return {cast,run,player,heard,go,outside,of:kind=>cast.actors.filter(a=>a.kind===kind&&!a.gone),count:name=>heard.filter(h=>h[0]===name).length}
@@ -130,5 +130,49 @@ const game=(scene,rules=[],vars={score:0})=>({vars,rules,scene:{kinds:{},...scen
 {
  const t=stage(game({kinds:{ball:{r:.5,bounce:1}}}),null,{empty:true,sweep:(a,b,r)=>a[0]<10-r&&b[0]>=10-r?{t:(10-r-a[0])/(b[0]-a[0]),nx:-1,ny:0}:null})
  const o=t.cast.make('ball',{p:[0,0,5],v:[60,0,0]});t.go(.4);assert(o.p[0]<10&&o.v[0]===-60)
+}
+// The narrator. A made-up countryside answers for the wild animals.
+const country=(o={})=>{
+ const list=[];let n=0
+ return {list,seen:o.seen||(()=>false),animals:{able:()=>!o.shared,
+  put(name,fits,x,y,roll){
+   if(o.lake?.(x,y))return null
+   for(let i=0;i<200;i++){const q={sex:roll()<.4?'male':'female',points:Math.floor(roll()*16),stage:'adult',mass:150,label:name};if(q.sex==='female')q.points=0
+    if(fits(q)){const h={id:++n,name,p:[x,y,0],alive:true,traits:q};list.push(h);return h}}
+   return null},
+  look:h=>h.left?null:h,leave(h){h.left=true}}}
+}
+{
+ const g=named('hunt'),w=country(),t=stage(g,mode(g,'five'),{world:w}),bucks=()=>w.list.filter(h=>h.alive&&!h.left&&h.traits.sex==='male')
+ assert.equal(bucks().length,10,'ten bucks to begin with');assert(bucks().every(h=>h.traits.points>=2&&Math.hypot(...h.p)<=200&&Math.hypot(...h.p)>=50))
+ const corners=new Set(bucks().map(h=>Math.floor((Math.atan2(h.p[1],h.p[0])+Math.PI)/(Math.PI/2))));assert(corners.size>=3,'on every side')
+ // One is taken. After a while another arrives, once, and the card says so.
+ bucks()[0].alive=false;t.go(5);assert.equal(bucks().length,9);t.go(20);assert.equal(bucks().length,10);t.go(60);assert.equal(bucks().length,10,'never more than asked for')
+ assert.equal(t.heard.filter(([n,f])=>n==='placed'&&f.again).length,1)
+ // All of them at once: they come back a few at a time.
+ for(const h of bucks())h.alive=false;t.go(30);assert.equal(bucks().length,10)
+ // Walk far away: the old ones are let go and new ones are near.
+ t.player.p=[3000,0,1];t.go(8);assert.equal(bucks().length,10);assert(bucks().every(h=>Math.hypot(h.p[0]-3000,h.p[1])<=200));assert.equal(w.list.filter(h=>!h.left&&h.alive).length,13)
+ t.cast.leave();assert(w.list.every(h=>h.left||!h.alive),'all leave with the game')
+ const big=country();stage(g,mode(g,'trophy'),{world:big});assert.equal(big.list.filter(h=>h.name==='Elk'&&h.traits.points>=10).length>=2,true)
+}
+// Nobody appears in sight, a lake is walked round, and friends keep nature.
+{
+ const g=named('hunt');let watch=false;const w=country({seen:()=>watch,lake:x=>x>0}),t=stage(g,mode(g,'five'),{world:w})
+ assert(w.list.filter(h=>h.traits.sex==='male').length>=9&&w.list.every(h=>h.p[0]<=0))
+ watch=true;const n=w.list.length;w.list[0].alive=false;t.go(60);assert.equal(w.list.length,n,'not while the player looks');watch=false;t.go(1);assert.equal(w.list.length,n+1)
+ const shared=country({shared:true});stage(g,mode(g,'five'),{world:shared});assert.equal(shared.list.length,0)
+}
+// Pool: a cue ball and a rack of fifteen, touching but not overlapping. The
+// rack is laid again when the table is clear, and nothing scores for it.
+{
+ const g={vars:{score:0,balls:0},scene:{kinds:{cue:{r:.028,kg:.17,fixed:true},ball:{r:.028,kg:.16,fixed:true}},tally:{balls:'ball'}},
+  narrator:{setup:{start:[{kind:'cue',at:[0,1]}],rack:[{kind:'ball',rack:5,gap:.057,at:[0,2]}]}},
+  rules:[{on:'ready',when:{value:'start'},do:[{setup:'rack'}]},{on:'ended',when:{who:'ball'},add:{score:1},more:true},{on:'ended',when:{who:'ball'},if:{balls:0},do:[{setup:'rack',after:2}]}],results:[{title:'',text:''}]}
+ const t=stage(g);t.go(.1);const balls=t.of('ball');assert.equal(balls.length,15)
+ const gaps=balls.flatMap((a,i)=>balls.slice(i+1).map(b=>Math.hypot(a.p[0]-b.p[0],a.p[1]-b.p[1])));assert(Math.min(...gaps)>.056&&gaps.filter(d=>d<.058).length===30)
+ for(const b of balls)t.cast.act([{remove:'what'}],{actors:{what:b}});t.cast.settle();assert.equal(t.run.vars.score,15)
+ t.go(3);assert.equal(t.of('ball').length,15);t.cast.act([{setup:'rack'}],{});t.go(.1)
+ assert.equal(t.of('ball').length,15,'laid again, not doubled');assert.equal(t.run.vars.score,15);assert.equal(t.of('cue').length,1)
 }
 console.log('Contacts, carrying, spawning, credit and three games on the same parts passed')
