@@ -36,9 +36,9 @@ globalThis.blastModel=(()=>{
    // How far the dust under it has been drawn up toward the cloud.
    dustTop:burst?(burst+rise)*ramp(reach+.2,reach+5*pace+2,t):1e9,
    cap,turn,heat,pulse,fade,
-   floor:Math.max(0,.1*size*(1-turn)),
    skirt:size*(.75+2.1*(1-Math.exp(-t/(13*pace+4))))*(1-Math.exp(-t/(.9*pace+.1)))*(burst?ramp(.7*reach,reach+1.5,t):1),
-   skirtHeight:size*(.05+.17*(1-Math.exp(-t/(4*pace+.5)))),
+   // Thrown up at first, then the dust settles and thins.
+   skirtHeight:size*(.05+.17*(1-Math.exp(-t/(4*pace+.5))))*(1-.5*ramp(9*pace+4,48*pace+16,t)),
    // Rock thrown from an impact flies as one spreading, falling curtain.
    curtain:nuclear?0:ramp(0,.12,t)*(1-ramp(1.45*speed/9.81,2.1*speed/9.81,t)),
    throwOut:speed*.68*t,throwUp:Math.max(0,speed*.8*t-4.905*t*t)+.18*r*(1-Math.exp(-t*3)),
@@ -63,12 +63,92 @@ globalThis.blastModel=(()=>{
    mist0:Math.min(mist,1500),mistLeft:ramp(.35,.9,t)*(1-ramp(2.3,5.2,t)),
    top:Math.max(height*1.25,crownAt+crown*.8,t<5.4?Math.min(mist,1500)*.75:0,surgeHeight*1.5)}
  }
- return {shape,life,ramp,sat}
+ // The land under a blast, on a square grid, and how its dust moves over it.
+ // The blast throws the dust outward. From then on it is a cloud heavier than
+ // air: it runs down slopes, climbs them badly, drains off ridges and lies
+ // deepest in valleys. Whatever has a `land` is drawn this way, near and far.
+ const cells=64,rays=48,widest=2.85
+ const bearing=Float32Array.from({length:cells*cells},(_,i)=>((Math.atan2((i/cells|0)-(cells-1)/2,i%cells-(cells-1)/2)/(2*Math.PI)+1)%1)*rays)
+ // Survey some rows. While the bomb still falls a few each frame are enough.
+ function survey(q,m,rows=cells){
+  if(q.sea)return null
+  const land=q.land??={half:1.6*widest*(q.kind===2?q.r:q.r*1.5),row:0,z:new Float32Array(cells*cells),wet:new Uint8Array(cells*cells),fill:null,lowest:0,highest:0,
+   rim:new Float32Array(rays),speed:new Float32Array(rays),time:0,data:null}
+  const step=2*land.half/(cells-1)
+  for(;land.row<cells&&rows>0;land.row++,rows--)for(let i=0;i<cells;i++){
+   const x=q.x-land.half+i*step,y=q.y-land.half+land.row*step,k=land.row*cells+i
+   land.z[k]=m.terrainLevel(x,y)-q.z;land.wet[k]=m.waterDepth(x,y)>.05?1:0
+  }
+  if(land.row===cells&&!land.fill){
+   // How far a place lies below the land around it: more in a valley, less
+   // than nothing on a ridge.
+   const wide=5,blur=(from,to,along,across)=>{
+    for(let j=0;j<cells;j++)for(let i=0;i<cells;i++){
+     let sum=0
+     for(let k=-wide;k<=wide;k++)sum+=from[Math.max(0,Math.min(cells-1,i+k))*along+j*across]
+     to[i*along+j*across]=sum/(2*wide+1)
+    }
+    return to
+   }
+   land.fill=blur(blur(land.z,new Float32Array(cells*cells),1,cells),new Float32Array(cells*cells),cells,1).map((v,i)=>v-land.z[i])
+   land.lowest=Math.min(0,...land.z);land.highest=Math.max(0,...land.z)
+  }
+  return land.fill?land:null
+ }
+ function height(land,x,y){
+  const k=(cells-1)/(2*land.half),u=Math.max(0,Math.min(cells-1.001,(x+land.half)*k)),v=Math.max(0,Math.min(cells-1.001,(y+land.half)*k))
+  const i=u|0,j=v|0,a=u-i,b=v-j,z=land.z,n=j*cells+i
+  return (z[n]*(1-a)+z[n+1]*a)*(1-b)+(z[n+cells]*(1-a)+z[n+cells+1]*a)*b
+ }
+ // Let the dust run up to the present age of the blast. Fixed steps from the
+ // burst on, so it lies the same however often anybody looks.
+ function flow(q){
+  const land=q.land
+  if(!land?.fill)return null
+  const step=.25,now=Math.max(0,q.time)
+  if(now<land.time){land.time=0;land.rim.fill(0);land.speed.fill(0)}
+  while(land.time+step<=now){
+   const a=shape({...q,time:land.time}),b=shape({...q,time:land.time+step}),blown=Math.max(0,b.skirt-a.skirt),probe=.06*b.size+20,tall=Math.max(10,b.skirtHeight)
+   for(let i=0;i<rays;i++){
+    const at=i/rays*2*Math.PI,c=Math.cos(at),n=Math.sin(at),r=land.rim[i]
+    const drop=(height(land,c*(r-probe),n*(r-probe))-height(land,c*(r+probe),n*(r+probe)))/(2*probe)
+    // Dusty air is about an eighth heavier than clean air.
+    let v=land.speed[i]+step*1.2*Math.max(-1,Math.min(1,drop))
+    v/=1+step*(.02*Math.abs(v)/tall*4+.02)
+    // Uphill only the blast itself carries it, and not as far.
+    land.speed[i]=v=Math.max(v,-.55*blown/step)
+    land.rim[i]=Math.max(.35*b.skirt,Math.min(.94*land.half,r+blown+v*step))
+   }
+   // Neighbours pull each other along.
+   const r=land.rim.slice()
+   for(let i=0;i<rays;i++)land.rim[i]=.9*r[i]+.05*(r[(i+1)%rays]+r[(i+rays-1)%rays])
+   land.time+=step
+  }
+  return land
+ }
+ // Four numbers for each cell: height of the land, how far the dust reaches
+ // that way, how deep it lies here, and steam where there was water.
+ function lie(q,b){
+  const land=flow(q),t=b.t,rest=ramp(3*b.pace,22*b.pace+6,t),tall=Math.max(1,b.skirtHeight)
+  if(!land)return null
+  const out=land.data??=new Float32Array(4*cells*cells),begun=t<.25?b.skirt:0,late=(t-land.time)
+  const ahead=late>0?Math.max(0,b.skirt-shape({...q,time:land.time}).skirt):0
+  let far=0
+  for(let i=0;i<rays;i++)far=Math.max(far,land.rim[i])
+  for(let k=0;k<cells*cells;k++){
+   const a=bearing[k],i=a|0,f=a-i,r=begun||land.rim[i%rays]*(1-f)+land.rim[(i+1)%rays]*f+ahead+late*(land.speed[i%rays]*(1-f)+land.speed[(i+1)%rays]*f)
+   out[4*k]=land.z[k];out[4*k+1]=Math.max(1,r)
+   out[4*k+2]=1+rest*(Math.max(.3,Math.min(2.4,1+land.fill[k]/(1.6*tall)))-1);out[4*k+3]=land.wet[k]
+  }
+  land.far=Math.max(begun,far+ahead)*1.02
+  return land
+ }
+ return {shape,life,ramp,sat,survey,flow,lie,height,cells}
 })()
 // `bare` is for the globe, which has no depth to share. It draws the cloud
 // alone and works out from the curve of the ground what hides it.
 globalThis.blastPass=(gl,small,bare=false)=>{
- const NOISE=12,DEPTH=12,LAYERS=14,PHOTO=10,RING=48,MAX=4
+ const NOISE=12,DEPTH=12,LAYERS=14,PHOTO=10,GROUND=PHOTO,RING=48,MAX=4
  const {shape,ramp}=blastModel
  const full='void main(){uv=vec2(gl_VertexID==1?2.:0.,gl_VertexID==2?2.:0.);gl_Position=vec4(uv*2.-1.,0.,1.);}'
  const common=`
@@ -81,7 +161,7 @@ globalThis.blastPass=(gl,small,bare=false)=>{
   }`
  const volume=`
   uniform vec3 base;     // ground zero
-  uniform vec4 body;     // height of the cap, its radius, how far it has rolled into a ring, floor
+  uniform vec4 body;     // height of the cap, its radius, how far it has rolled into a ring, lowest ground
   uniform vec4 foot;     // dust radius, dust height, size, bound
   uniform vec2 lean;     // drift of the cap with the wind
   const vec3 SLICES=vec3(.22,.45,.7);
@@ -90,7 +170,7 @@ globalThis.blastPass=(gl,small,bare=false)=>{
    if(d<=0.)return vec2(1.,0.);
    d=sqrt(d);
    float z=abs(ray.z)<1e-6?1e-6:ray.z;
-   float u=(-.3*foot.z-eye.z)/z,v=(body.x+1.25*body.y-eye.z)/z;
+   float u=(body.w-eye.z)/z,v=(body.x+1.25*body.y-eye.z)/z;
    return vec2(max(max((-b-d)/a,min(u,v)),0.),min((-b+d)/a,max(u,v)));
   }`
  const sources={
@@ -107,6 +187,16 @@ globalThis.blastPass=(gl,small,bare=false)=>{
   uniform vec3 flow;     // roll of the ring, climb of the stem, seed
   uniform vec2 air;      // haze per metre, wet
   uniform float steps,dustTop;
+  uniform sampler2D ground; // land, reach of the dust, its depth, steam (blastModel.lie)
+  uniform vec2 plot;        // half the width of that square, its highest land
+  // Height of the land here. Well above every hill nothing needs to know.
+  vec4 below(vec3 p){
+   float hold=1.-smoothstep(.6*foot.z,1.3*foot.z,p.z-plot.y);
+   if(plot.x<=0.||hold<=0.)return vec4(0.,foot.x,1.,0.);
+   vec4 g=textureLod(ground,(p.xy/plot.x*.5+.5)*(1.-1./GRID)+.5/GRID,0.);
+   g.x*=hold;
+   return g;
+  }
   float billow(vec3 p){return textureLod(noise,p,0.).r;}
   float soft(vec3 p){return textureLod(noise,p,0.).g;}
   void main(){
@@ -134,13 +224,16 @@ globalThis.blastPass=(gl,small,bare=false)=>{
     vec2 e=vec2(rho/(ringR+.42*tube+1.),(p.z-H-.12*R)*squash/(.86*tube));
     float dome=(length(e)-1.)*min(ringR+.42*tube,.86*tube);
     float cap=min(ring,mix(ring,dome,turn));
+    // Dust and steam lie on the land, not on a level.
+    vec4 g=below(p);
+    float h=p.z-g.x,deep=foot.y*g.z*(1.+.6*g.w);
     // A stem that narrows in the middle and opens at both ends.
-    float waist=S*(.17+.11*fire.z)+.30*S*exp(-p.z/(.22*S))+.36*tube*smoothstep(.45,1.02,k);
-    float stem=max(rho-waist,max(p.z-min(H,dustTop),-p.z-.2*S));
+    float waist=S*(.17+.11*fire.z)+.30*S*exp(-max(h,-.2*S)/(.22*S))+.36*tube*smoothstep(.45,1.02,k);
+    float stem=max(rho-waist,max(p.z-min(H,dustTop),-h-.2*S));
     // Dust rolls outward along the ground with a thick, rounded edge.
-    float along=rho/max(foot.x,1.);
-    float roll=foot.y*(.38+.85*smoothstep(.3,.85,along))*sqrt(max(1.-pow(along,5.),0.));
-    float skirt=max(p.z-roll,(rho-foot.x)*.8)*.8;
+    float along=length(p.xy)/g.y;
+    float roll=deep*(.38+.85*smoothstep(.3,.85,along))*sqrt(max(1.-pow(along,5.),0.));
+    float skirt=max((h-roll)*(plot.x>0.?.72:1.),(length(p.xy)-g.y)*.8)*.8;
     float near=min(cap,min(stem,skirt));
     float veil=1e6;
     if(curtain.x>0.){
@@ -153,14 +246,14 @@ globalThis.blastPass=(gl,small,bare=false)=>{
     float grain=max(.035*R,.028*S)+min(.006*t,.06*R);
     // Leap to the torn surface, then keep an even pace so that its folds show
     // no trace of where each ray happened to start.
-    float rim=.34*max(tube*step(cap,min(stem,skirt)+.1*tube),.6*foot.y);
+    float rim=.34*max(tube*step(cap,min(stem,skirt)+.1*tube),.6*deep);
     float stride=near>rim+grain?near-rim:grain*(1.+2.2*smoothstep(0.,.5*tube,-near));
     bool last=t+stride>=border;
     if(last)stride=max(border-t,.05);
     float at=t+stride*jitter;
     p=eye+ray*at;
     if(near<rim+grain){
-     k=clamp(p.z/max(H,1.),0.,1.3);q=p.xy-lean*k*k;rho=length(q);
+     k=clamp(p.z/max(H,1.),0.,1.3);q=p.xy-lean*k*k;rho=length(q);h=p.z-g.x;
      vec2 dir=q/max(rho,.01);
      // Follow the overturning ring: up through the middle, out over the top
      // and back in underneath.
@@ -173,7 +266,7 @@ globalThis.blastPass=(gl,small,bare=false)=>{
      // A young fireball burns through the dust it stands in.
      float isCap=cap<mix(.14,.4,smoothstep(.45,.7,fire.x))*tube||cap<=min(stem,skirt)?1.:0.;
      vec3 v=vec3(q/S*.9,p.z/S*.55-flow.y)+flow.z;
-     vec3 s=vec3(dir*(rho-foot.x*.8)/S,p.z/S)*1.5+flow.z;
+     vec3 s=vec3(dir*(rho-g.y*.8)/S,h/S)*1.5+flow.z;
      bool low=isCap<.5&&skirt<stem;
      vec3 a=isCap>.5?u*.5:low?s:v;
      float warp=soft(a*.7+.37);
@@ -184,13 +277,13 @@ globalThis.blastPass=(gl,small,bare=false)=>{
      #else
      float puff=big*.64+fine*.36;
      #endif
-     float swell=isCap>.5?tube*.62*min(1.,.25+2.2*turn+.4*fire.z):low?foot.y*mix(1.9,1.,fire.x):waist*.75;
+     float swell=isCap>.5?tube*.62*min(1.,.25+2.2*turn+.4*fire.z):low?deep*mix(1.9,1.,fire.x):waist*.75;
      vec2 cc=vec2(rho-ringR,(p.z-H)*squash);
      // How deep the sample lies under the torn surface.
      float shell=isCap>.5?cap:min(cap,min(stem,skirt));
      float d=(puff-.47)*swell-shell;
-     float sigma=smoothstep(0.,.10*swell+min(.004*at,.05*R),d)*(isCap>.5?9./tube:low?2.6/foot.y*mix(1.,.45,smoothstep(.08,.5,fire.z)):5./waist);
-     float rooted=smoothstep(-.12*S,.02*S,p.z+.05*S);
+     float sigma=smoothstep(0.,.10*swell+min(.004*at,.05*R),d)*(isCap>.5?9./tube:low?2.6/deep*mix(1.,.45,smoothstep(.08,.5,fire.z)):5./waist);
+     float rooted=smoothstep(-.12*S,.02*S,h+.05*S);
      float rays=0.;
      if(veil<.05*curtain.w&&curtain.x>0.){
       // Streaks of debris along the paths of the thrown rock.
@@ -220,7 +313,7 @@ globalThis.blastPass=(gl,small,bare=false)=>{
       // high up, over the brown of burnt air.
       vec3 soil=mix(dust,vec3(.55,.47,.40),.35);
       vec3 smoke=mix(vec3(.60,.47,.39),vec3(.96,.93,.89),clamp(1.25*fire.z+.25*n.z*fire.z+air.y*.6,0.,1.));
-      vec3 tint=isCap>.5?mix(smoke,soil,.45*curtain.w/max(curtain.w,S)*step(.5,curtain.w)):mix(soil,vec3(.86,.90,.93),air.y*.85);
+      vec3 tint=isCap>.5?mix(smoke,soil,.45*curtain.w/max(curtain.w,S)*step(.5,curtain.w)):mix(soil,vec3(.86,.90,.93),max(air.y,g.w*smoothstep(1.2*foot.y,.2*foot.y,h-deep))*.85);
       if(rays>.02)tint=mix(tint,dust*.52,min(1.,rays*1.5));
       vec3 dark=tint*mix(vec3(.62,.62,.66),vec3(.24,.225,.25),day),bright=min(tint*vec3(1.22,1.18,1.10),vec3(1.));
       vec3 col=mix(dark,bright,lit)*ambient;
@@ -594,7 +687,7 @@ globalThis.blastPass=(gl,small,bare=false)=>{
    if(set[name]||name===(sea?'march':'sea'))continue
    const p=gl.createProgram(),parts=[[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]].map(([type,src])=>{
     const shader=gl.createShader(type)
-    gl.shaderSource(shader,'#version 300 es\n'+(lite?'#define LITE\n':'')+'precision highp float;precision highp int;precision highp sampler3D;precision highp sampler2DArray;\n'+src)
+    gl.shaderSource(shader,'#version 300 es\n'+(lite?'#define LITE\n':'')+'precision highp float;precision highp int;precision highp sampler3D;precision highp sampler2DArray;\n#define GRID '+blastModel.cells+'.\n'+src)
     gl.compileShader(shader);gl.attachShader(p,shader);return shader
    })
    gl.linkProgram(p)
@@ -653,6 +746,19 @@ globalThis.blastPass=(gl,small,bare=false)=>{
   for(const k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(target,k,filter)
   for(const k of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(target,k,gl.CLAMP_TO_EDGE)
  }
+ let ground=null
+ // The shape of the dust changes with every frame, the picture of it is tiny.
+ function plot(land){
+  gl.activeTexture(gl.TEXTURE0+GROUND)
+  if(ground)gl.bindTexture(gl.TEXTURE_2D,ground)
+  else{
+   ground=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,ground)
+   gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA16F,blastModel.cells,blastModel.cells);plain(gl.TEXTURE_2D,GROUND,ground,gl.LINEAR)
+  }
+  if(!land)return
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT,4)
+  gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,blastModel.cells,blastModel.cells,gl.RGBA,gl.FLOAT,land.data)
+ }
  let layers,fb,W=0,H=0,copy,photo,deep,sw=0,sh=0
  function resize(w,h){
   if(w===W&&h===H)return
@@ -708,10 +814,10 @@ globalThis.blastPass=(gl,small,bare=false)=>{
  }
  const dot=(a,i,v)=>a[i]*v[0]+a[i+1]*v[1]+a[i+2]*v[2]
  // Part of the view a blast can cover, in the -1..1 range.
- function bounds(v,axes,lens,wide,top){
+ function bounds(v,axes,lens,wide,top,low=-.3*wide){
   let a=1,b=1,c=-1,d=-1,behind=0
   for(let i=0;i<8;i++){
-   const q=[v[0]+(i&1?wide:-wide),v[1]+(i&2?wide:-wide),v[2]+(i&4?top:-.3*wide)],depth=dot(axes,6,q)
+   const q=[v[0]+(i&1?wide:-wide),v[1]+(i&2?wide:-wide),v[2]+(i&4?top:low)],depth=dot(axes,6,q)
    if(depth<1){behind++;continue}
    const sx=dot(axes,0,q)/(depth*lens[0]),sy=dot(axes,3,q)/(depth*lens[1])
    a=Math.min(a,sx);c=Math.max(c,sx);b=Math.min(b,sy);d=Math.max(d,sy)
@@ -759,7 +865,9 @@ globalThis.blastPass=(gl,small,bare=false)=>{
     const wide=Math.max(b.wide*1.7,b.crown*1.2,b.surge*1.12,b.mistLeft?b.mist0*1.15:0)+Math.hypot(...lean)
     return Object.assign(b,{lean,column:b.wide,wide,clear:view.above?.75:1,box:bounds(b.at,axes,lens,wide,b.top)})
    }
-   const wide=Math.max(b.cap*1.12+Math.hypot(...lean),b.skirt*1.12,b.curtain?b.r+b.throwOut*1.25:0)
+   b.land=blastModel.lie(b.q,b)
+   b.low=-.3*b.size+(b.land?.lowest||0)
+   const wide=Math.max(b.cap*1.12+Math.hypot(...lean),(b.land?.far||b.skirt)*1.12,b.curtain?b.r+b.throwOut*1.25:0)
    // From God mode the cloud lets a little of the ground through, and thins
    // to a haze around a camera it has swallowed.
    let clear=view.show??1
@@ -767,7 +875,7 @@ globalThis.blastPass=(gl,small,bare=false)=>{
     const swallowed=(1-ramp(.9,1.5,Math.hypot(b.at[0],b.at[1])/wide))*(1-ramp(1,1.3,-b.at[2]/(b.rise+b.cap*1.25)))
     clear*=.92*(1-.94*swallowed*ramp(1,6,b.t))
    }
-   return Object.assign(b,{lean,wide,clear,box:bounds(b.at,axes,lens,wide,b.rise+b.cap*1.25)})
+   return Object.assign(b,{lean,wide,clear,box:bounds(b.at,axes,lens,wide,b.rise+b.cap*1.25,b.low)})
   }).filter(b=>b.box&&b.clear>.01).sort((a,b)=>Math.hypot(...b.at)-Math.hypot(...a.at))
   const most=Math.min(lite?.25:.5,Math.sqrt((lite?34000:150000)/(w*h)))
   resize(Math.max(8,Math.round(w*most)),Math.max(8,Math.round(h*most)))
@@ -781,9 +889,9 @@ globalThis.blastPass=(gl,small,bare=false)=>{
    }
    const place=at=>{
     gl.uniform3fv(at.base,b.at)
-    if(b.sea){gl.uniform4f(at.body,b.top,0,0,0);gl.uniform4f(at.foot,1,1,20,b.wide)}
+    if(b.sea){gl.uniform4f(at.body,b.top,0,0,-6);gl.uniform4f(at.foot,1,1,20,b.wide)}
     else{
-     gl.uniform4f(at.body,b.rise,Math.max(1,b.cap),b.turn,b.floor)
+     gl.uniform4f(at.body,b.rise,Math.max(1,b.cap),b.turn,b.low)
      gl.uniform4f(at.foot,Math.max(1,b.skirt),b.skirtHeight,b.size,b.wide)
     }
     if(at.lean)gl.uniform2fv(at.lean,b.lean)
@@ -806,6 +914,7 @@ globalThis.blastPass=(gl,small,bare=false)=>{
     const seed=b.q.x*.0137+b.q.y*.0071
     gl.uniform3f(at.flow,2.6*Math.log1p(b.t/(3.2*b.pace+1.2)),.42*Math.log1p(b.t/3)+.006*b.t,seed-Math.floor(seed))
     gl.uniform2f(at.air,view.air,b.q.wet?1:0);gl.uniform1f(at.dustTop,b.dustTop)
+    plot(b.land);gl.uniform1i(at.ground,GROUND);gl.uniform2f(at.plot,b.land?.half||0,b.land?.highest||0)
    }
    gl.drawArrays(gl.TRIANGLES,0,3)
    gl.bindFramebuffer(gl.FRAMEBUFFER,target);gl.viewport(0,0,w,h)
@@ -818,6 +927,7 @@ globalThis.blastPass=(gl,small,bare=false)=>{
    gl.drawArrays(gl.TRIANGLES,0,3)
    bind(DEPTH,gl.TEXTURE_2D,null)
   }
+  bind(GROUND,gl.TEXTURE_2D,null)
   gl.disable(gl.SCISSOR_TEST);gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.depthMask(true)
   return true
  }

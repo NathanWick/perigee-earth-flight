@@ -74,7 +74,7 @@ void publish(int id){
 // first pass after any wider event is still complete.
 void narrow(Scope &s){
  namespace lake=runoff::river::lake;
- const bool local=!runoff::reach::count&&!lake::used&&!lake::previous&&!runoff::flood::used&&!regions::size&&!runoff::surge::active;
+ const bool local=!runoff::reach::count&&!lake::used&&!lake::previous&&!runoff::flood::used&&!regions::size&&!runoff::surge::active&&!runoff::boil::count;
  const bool partial=local&&s.local&&s.resets==runoff::resets&&s.rain==runoff::precipitation::stamp;
  const U since=s.epoch;
  s={local,runoff::epoch,runoff::resets,runoff::precipitation::stamp,-1e9f,1e9f,-1e9f,1e9f};

@@ -789,6 +789,13 @@ globalThis.worldEvents=(()=>{
   if(typeof ac!=='undefined')globalThis.blastAudio?.fade(ac)
   alpine.hydro()?.eventPose?.(0,0,0,0,0,0,0,0,0)
  }
+ // Water near the fireball turns to steam. A burst high in the air has less
+ // left for the ground. The engine lets it come back (source/boil.h).
+ function boil(m,q){
+  const {x,y,r,kind,burst=0}=q,hot=kind===1?1.5*r:kind===3?.45*r:r
+  const reach=d=>Math.sqrt(Math.max(0,(d*hot)**2-burst**2)),none=reach(3)
+  return none>20?m.boilWater?.(x,y,Math.min(.9*none,reach(1.9)),none,2+.3*hot)||0:0
+ }
  function impact(q,m){
   const {x,y,kind,r,power,speed}=q
   if(kind===1||kind===2){
@@ -814,6 +821,7 @@ globalThis.worldEvents=(()=>{
    // Whatever explodes makes the same wind and the same heat, by its size.
    // A cone that rises out of the ground is slower than a bomb or a rock.
    globalThis.shockwave?.add({x,y,r:kind===3?r*.45:r,burst:q.burst||0,rate:speed})
+   q.steam=boil(m,q)
    if(kind===2||q.water<.3&&!q.wild&&!q.fragment)globalThis.wildfire?.blast(x,y,r,power,{...hot,name:kind===2?'Firestorm':'Fire',cause:['','meteor impact','nuclear burst','volcano'][kind],heat:kind===2?1:.5})
   }
   if(kind===5&&!m.startSurge(x,y,power,speed))return false
@@ -826,7 +834,7 @@ globalThis.worldEvents=(()=>{
   if(kind===7)motionFx.epicentre(x,y,power,q)
   // Only committed impacts supply air. The handoff outlives this shot.
   if(kind===1&&!q.fragment)globalThis.atmosphere?.emit?.('smoke',x,y,q.z,r,power,'meteor')
-  if(kind===2)globalThis.atmosphere?.emit?.('fallout',x,y,q.z,r*1.25,power,null,undefined,q.water>=.3)
+  if(kind===2)globalThis.atmosphere?.emit?.('fallout',x,y,q.z,r*1.25,power,null,undefined,q.water>=.3||q.steam>4000)
   if(kind===3)globalThis.atmosphere?.emit?.('ash',x,y,q.z,r,power)
   if(kind===6)globalThis.atmosphere?.emit?.('tornado',x,y,q.z,370+90*power,power)
   return true
@@ -1159,10 +1167,13 @@ globalThis.worldEvents=(()=>{
   if(radius<.1)return
   const angle=Math.atan2(n,e)
   ctx.globalCompositeOperation='source-over'
+  const land=(blastModel.survey(q,alpine.hydro()),blastModel.flow(q))
   // A skirt stays on the terrain as the incandescent dome lifts away.
   if(t<27)for(let j=0;j<36;j++){
    const a=j*2.39996,d=r*(.57+2.1*(1-Math.exp(-t*.19)))*swell*(1+.13*Math.sin(7*a))
-   const pt=pointInView(p,e+d*Math.cos(a),n+d*Math.sin(a),z+r*swell*(.05+.19*(j%5)/5))
+   const out=land?land.rim[Math.round((a/(2*Math.PI)%1)*land.rim.length)%land.rim.length]*(.25+.75*Math.sqrt((j+.5)/36)):d
+   const x0=out*Math.cos(a),y0=out*Math.sin(a),low=land?blastModel.height(land,x0,y0):0
+   const pt=pointInView(p,e+x0,n+y0,z+low+r*swell*(.05+.19*(j%5)/5)*(1-.5*ramp(t/27)))
    if(!pt)continue
    const [x,y,k]=pt,w=Math.min(.42*H,k*r*swell*(.31+.35*rise))
    const alpha=.76*(1-t/27)
@@ -1367,9 +1378,13 @@ globalThis.worldEvents=(()=>{
   if(!event||suspended||event.wild&&!event.shower&&event.time<0&&event.range>30000)return none
   const m=alpine.hydro(),out=[]
   for(const site of event.sites?[event,...event.sites]:[event])for(const q of [site,...site.children||[]]){
-   if(q.kind!==1&&q.kind!==2||q.gone||q.fragment||q.time<0&&(q.kind===2||!(q.range<30000)))continue
+   if(q.kind!==1&&q.kind!==2||q.gone||q.fragment)continue
+   // Survey the land for the dust while the bomb is still on its way.
+   if(q.time<0&&q.time>-12*q.speed)blastModel.survey(q,m,3)
+   if(q.time<0&&(q.kind===2||!(q.range<30000)))continue
    if(q.time>=blastModel.life(q))continue
    q.wet=q.water>=.3;q.wind??=globalThis.atmosphere?.wind?.(q.x,q.y)||[0,0]
+   if(q.time>=0)blastModel.survey(q,m)
    out.push(q)
   }
   // Fresh ones matter most when a salvo is larger than the pass allows.

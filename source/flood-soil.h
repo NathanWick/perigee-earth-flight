@@ -138,3 +138,27 @@ API(ageFloodSoil) void ageSoil(double seconds){
  if(!awake&&unlevel>.045f){unlevel=0;wake();}
  if(!awake&&!count&&!checkFilms&&!drying)reclaim();
 }
+
+// Loose water on open ground boils off in the heat of an explosion and joins
+// what the ground has given back to the air (soil() in atmosphere.js). Ponds,
+// lakes and lined channels only lose water for as long as boil.h says.
+double evaporate(const boil::Site &s){
+ if(!on)return 0;
+ complete();
+ double gone=0;
+ for(int i=0;i<used;i++){
+  auto &a=patches[i];bool dirty=false;
+  if(sq(8*a.x+4-s.x)+sq(8*a.y+4-s.y)>sq(s.none+6))continue;
+  for(int k=i*64;k<i*64+64;k++){
+   auto &p=pool[k];const int x=a.x*8+(k&7),y=a.y*8+((k>>3)&7);
+   if(p.water<=0||!permeable(k,x,y))continue;
+   const float d=mn(p.water,s.deep)*sm(s.none,s.full,root(sq(x-s.x)+sq(y-s.y)));
+   if(d<=0)continue;
+   p.water-=d;gone+=d;p.age=0;dirty=true;
+   if(p.group)regroup=true;
+  }
+  if(dirty)a.stamp=epoch+1;
+ }
+ if(gone>0){absorbed+=gone;++epoch;stored=false;wake();}
+ return gone;
+}

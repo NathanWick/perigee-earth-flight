@@ -334,8 +334,10 @@ globalThis.wildfire=(()=>{
   art??=sprites()
   const puffs=[]
   const skip=Math.max(1,Math.ceil(seen.length/130)),night=ramp(.12,-.1,p.sun?.[2]??.5)
-  const time=clock+carry
+  const time=clock+carry,windy=globalThis.shockwave?.active
   const put=(e,n,u,r,alpha,kind)=>{
+   // An explosion nearby blows the smoke away.
+   if(windy&&kind!=='glow'){const [a,b]=shockwave.carried(e,n,20);e+=a;n+=b}
    const at=pointInView(p,e-x,n-y,u-z)
    if(!at)return
    const size=at[2]*r
