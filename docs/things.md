@@ -9,8 +9,8 @@ Nathan's rule: a rock, an animal, a person, a tree, a vehicle and a Titan are th
 | `solid` | Its outlines stand in the way of all who walk | vehicle, titan, limb, ship, item |
 | `parts(o)` | The objects it is made of | vehicle, titan |
 | `mind(o)` | What it wants, with weights | animal, person |
-| `hosts()` | Ones to climb on that have no outline in `near`: a column, plus `reach`, how far away one can start | titan, dragon |
-| `seats(o, rider)` | Its places to sit, `{name, at, yaw}`, where they are right now. None once it is gone. | vehicle, tree, titan, dragon, solid; anything with an outline gets one on top |
+| `hosts()` | Ones to climb on that have no outline in `near`: a column, plus `reach`, how far away one can start | dragon |
+| `seats(o, rider)` | Its places to sit, `{name, at, yaw}`, where they are right now. None once it is gone. | vehicle, tree, dragon, solid; anything with an outline gets one on top |
 
 - `things.around(x, y, r, skip)` lists everything touchable nearby, whatever it is, and `things.standing(x, y, r)` everything that keeps its place: trees, stumps, rocks, ore, posts, loose items. `things.sweep(a, b, r)` finds the first outline a ball meets between two places.
 - `things.mass(kind, o)` is the only place that knows a weight. Do not estimate one from a size elsewhere.
@@ -21,7 +21,7 @@ Nathan's rule: a rock, an animal, a person, a tree, a vehicle and a Titan are th
 - `push` needs no mind. Return how far the thing really moved.
 - `public/mounts.js` does the mounting for every kind and knows none of them. It uses the `s.climb` slot, so everything that waits for free hands already waits. A kind with `hosts` answers Y / E when nothing else does. The rest is on the quick wheel, under Mount. Nothing is saved: after a reload the player falls from where they sat.
 - `lens` in a seat is how far above it a driving camera stands (`mounts.camera`, `mounts.lens`).
-- The engine writes the seats of the city dragon (`dragonSeats`) and the Titans (`titanSeats`) as it draws them. Titan seats leave out lean and bob, and the page adds those of the moment.
+- The engine writes the seats of the city dragon (`dragonSeats`) as it draws it. A Titan is not a mount: you walk onto its hand when it lowers one (`o.palm` in giants.js).
 - Wild and tame animals are still ridden through `companions.ride`, which steers them. Check with `node source/test-mounts.mjs`.
 
 ## Pointing at things

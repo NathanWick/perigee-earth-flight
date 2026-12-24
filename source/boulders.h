@@ -15,6 +15,10 @@ struct Point {short x,y,z,level,cx,cy,cz,spare;signed char nx,ny,nz,shade,mx,my,
 constexpr float unitStep=1/8192.f;
 struct Model {Point p[points];float top;};
 Model models[shapes];
+// What public/rocks.js needs to carve the fine surface of a shape itself: the
+// cuts, then the seam, the powers and how the shape was scaled to one metre.
+struct Carving {float cuts[28*12],seam[4],scale[4],stretch[4],facts[4];U id;float spare[3];};
+Carving carvings[shapes];
 unsigned short corner[faces*3];
 int first[levels+1],known[levels];
 int parents[points][2];
@@ -62,38 +66,82 @@ float lattice(V p,U id){
  auto plane=[&](int c){return mix(mix(at(0,0,c),at(1,0,c),u),mix(at(0,1,c),at(1,1,c),u),v);};
  return mix(plane(0),plane(1),w)*2-1;
 }
-struct Cut {V n;float away;};
+// One flat break. Part of it has come off along a ragged line, as stone does:
+// beyond that line the surface lies a step deeper. public/rocks.js reads these
+// twelve numbers too, and makes the fine surface by the same rule (carving).
+// Stone breaks in flat scars that meet in sharp ridges. Every cell of a loose
+// lattice has a scar with a lean of its own, and the deepest one wins.
+float scars(V p,U id){
+ const int i=fl(p.x),j=fl(p.y),k=fl(p.z);float best=9;
+ for(int c=-1;c<=1;c++)for(int b=-1;b<=1;b++)for(int a=-1;a<=1;a++){
+  const U h=seed(i+a,j+b)^hash(U(k+c)*0x9e3779b1u+id);
+  const V q{p.x-i-a-rand1(h),p.y-j-b-rand1(h+1),p.z-k-c-rand1(h+2)};
+  best=mn(best,.6f*dot(q,q)+.55f*(q.x*(rand1(h+3)*2-1)+q.y*(rand1(h+4)*2-1)+q.z*(rand1(h+5)*2-1))+.3f*rand1(h+6));
+ }
+ return best;
+}
+struct Cut {V n;float away;V run;float at,drop,spare[3];};
 struct Rule {
- Cut cuts[22];int n=0;int sharp;V seam;float seamAt;Family family;U id;V stretch;
- void add(V v,float away){cuts[n++]={norm(v),away};}
+ static constexpr int most=28;
+ Cut cuts[most];int n=0;int sharp;V seam;float seamAt;Family family;U id;V stretch;
+ float r(int k)const{return rand1(id+k);}
+ void add(V v,float away,float drop=0){
+  const int k=100+7*n;v=norm(v);
+  const V side=norm(cross(v,ab(v.z)<.9f?V{0,0,1}:V{1,0,0})),rise=cross(v,side);const float a=TAU*r(k);
+  cuts[n++]={v,away,side*cos1(a)+rise*sin1(a),.36f*(r(k+1)-.42f),drop*(.55f+.9f*r(k+2))};
+ }
  Rule(int shape):family(Family(shape%4)),id(hash(U(shape)*7919u+31)){
-  auto r=[&](int k){return rand1(id+k);};
-  const int around=family==Round?7:family==Shard?4:5;
-  const float turn=TAU*r(1);
-  sharp=family==Round?4:7; // the edges, as a power of two
-  stretch={1.12f+.16f*r(2),.86f+.12f*r(3),1};
+  const bool round=family==Round;
+  const int around=round?7:family==Shard?4:5;
+  const float turn=TAU*r(1),step=round?0:family==Slab?.07f:.11f;
+  sharp=round?5:7; // the edges, as a power of two
+  stretch={1.10f+.22f*r(2),.80f+.14f*r(3),1};
   for(int i=0;i<around;i++){
-   float a=turn+TAU*(i+.62f*(r(10+i)-.5f))/around;
-   float rise=family==Slab?.02f+.16f*r(20+i):family==Shard?.30f+.35f*r(20+i):.10f+.30f*r(20+i);
-   add({cos1(a),sin1(a),rise},(family==Round?.92f:.80f)+.30f*r(30+i));
+   float a=turn+TAU*(i+.75f*(r(10+i)-.5f))/around;
+   float rise=family==Slab?-.05f+.25f*r(20+i):family==Shard?.18f+.40f*r(20+i):-.02f+.48f*r(20+i);
+   add({cos1(a),sin1(a),rise},(round?.92f:.76f)+.30f*r(30+i),step);
   }
-  const int bevels=family==Round?5:family==Block?4:3;
+  const int bevels=round?5:family==Block?3:2;
   for(int i=0;i<bevels;i++){
    float a=turn+1.1f+TAU*(i+.7f*r(40+i))/bevels;
-   add({cos1(a),sin1(a),.75f+.9f*r(50+i)},family==Slab?.70f+.12f*r(60+i):.76f+.2f*r(60+i));
+   add({cos1(a),sin1(a),.75f+.9f*r(50+i)},family==Slab?.66f+.10f*r(60+i):.76f+.2f*r(60+i),step);
   }
-  add({.34f*(r(70)-.5f),.34f*(r(71)-.5f),1},family==Slab?.40f:family==Shard?.98f:.70f);
+  // The top leans, more on a block than on a slab.
+  const float lean=family==Slab?.22f:round?.4f:.75f;
+  add({lean*(r(70)-.5f),lean*(r(71)-.5f),1},family==Slab?.40f:family==Shard?.98f:.70f,step*.7f);
   add({.1f,0,-1},.62f);
   for(int i=0;i<4;i++){float a=turn+.4f+i*TAU/4;add({cos1(a),sin1(a),-.55f},.95f);}
+  // Corners break off first. Wherever the stone reaches out farthest a small
+  // plane takes the tip away.
+  for(int i=0;i<(round?3:6);i++){
+   V tip;float far=0;
+   for(int k=0;k<40;k++){
+    const V d=norm(V{r(300+k+41*i)-.5f,r(400+k+41*i)-.5f,.62f*r(500+k+41*i)});float q=0;
+    for(int j=0;j<n;j++)q=mx(q,dot(cuts[j].n,d)/cuts[j].away);
+    if(1/q>far){far=1/q;tip=d;}
+   }
+   add(tip+V{.34f*(r(600+i)-.5f),.34f*(r(610+i)-.5f),.34f*(r(620+i)-.5f)},far*(.80f+.12f*r(630+i)));
+  }
   float a=TAU*r(80);seam=norm(V{cos1(a),sin1(a),.5f*(r(81)-.5f)});seamAt=.5f*(r(82)-.5f);
  }
- // How far the surface is from the middle that way.
+ // How far the surface is from the middle that way. Broad faces stay calm:
+ // steps, chips and cracks sit on them in few places.
  float radius(V d,float worn)const{
-  float sum=0,first=0;
+  const float keen=1-.7f*worn;const bool round=family==Round;
+  float first=0,second=0,sum=0,away[most];
   for(int i=0;i<n;i++)first=mx(first,dot(cuts[i].n,d)/cuts[i].away);
+  V p=d*(1/first);
+  // Broken lines run straight for a while and then turn, as scars meet.
+  const float turns=scars(p*1.5f,id+90),notch=scars(p*4.1f,id+91),ragged=.75f*(turns-.15f)+.22f*(notch-.15f);
+  first=0;
+  for(int i=0;i<n;i++){
+   const auto &c=cuts[i];
+   away[i]=c.away*(1-c.drop*keen*sm(0,.045f,dot(p,c.run)-c.at+ragged));
+   const float q=dot(c.n,d)/away[i];if(q>first){second=first;first=q;}else second=mx(second,q);
+  }
   // High powers by squaring: the smallest distance to a
   // break wins, with a rounded edge between two. Years round it further.
-  for(int i=0;i<n;i++){float q=dot(cuts[i].n,d)/(cuts[i].away*first);if(q<=.3f)continue;for(int k=0;k<sharp;k++)q*=q;sum+=q;}
+  for(int i=0;i<n;i++){float q=dot(cuts[i].n,d)/(away[i]*first);if(q<=.3f)continue;for(int k=0;k<sharp;k++)q*=q;sum+=q;}
   for(int k=0;k<sharp;k++)sum=root(sum);
   float r=1/(first*sum);
   if(worn>0){
@@ -101,16 +149,21 @@ struct Rule {
    for(int i=0;i<n;i++){float q=dot(cuts[i].n,d)/cuts[i].away;if(q<=0)continue;for(int k=0;k<2;k++)q*=q;soft+=q;}
    r=mix(r,1.18f/root(root(soft)),worn*.8f);
   }
-  const V p=d*r;const float keen=1-.7f*worn;
-  // Pieces have come off the edges, each with a flat scar.
-  const float chip=lattice(p*3.1f,id+3),bite=lattice(p*6.7f,id+5);
-  r*=1+.025f*lattice(p*1.6f,id)-keen*(.115f*sm(.18f,.30f,chip)+.040f*sm(.16f,.30f,bite))+.006f*lattice(p*13.f,id+7);
-  // One old crack runs through, and layers stand out by turns.
-  float gap=ab(dot(p,seam)-seamAt+.05f*lattice(p*3,id+9));
-  if(family!=Round)r*=1-.10f*keen*sm(.075f,.01f,gap);
+  p=d*r;
+  // Scars cover the broken sides. They are deepest where two faces meet, so
+  // the middle of a face stays calm.
+  const float edge=sm(.74f,.97f,second/first);
+  r*=1+keen*(round?.24f:family==Slab?.07f+.07f*edge:.15f+.12f*edge)*(mn(.30f,scars(p*(round?1.5f:2.1f),id+7))-.20f)-(round?.03f:.012f)*lattice(p*1.7f,id+13);
+  // One old crack runs through every other block.
+  if(!round&&id%2){
+   const float gap=ab(dot(p,seam)-seamAt+.5f*(turns-.15f)+.16f*(notch-.15f));
+   r*=1-.045f*keen*sm(.028f,.004f,gap);
+  }
   if(family==Slab){
-   float bed=(p.z+.06f*p.x+.03f*lattice(p*2.3f,id+11))*7.5f+r*.4f;bed-=fl(bed);
-   r*=1-.065f*keen*sm(.30f,.0f,mn(bed,1-bed));
+   // Beds of unlike hardness. Each stands out or back as a whole.
+   const float bed=(p.z+.10f*p.x+.02f*lattice(p*2.3f,id+11))*8.5f+40,k=fl(bed),f=bed-k;
+   const float here=rand1(id+700+int(k)),next=rand1(id+701+int(k));
+   r*=1-.115f*keen*mix(here,next,sm(.86f,1,f))*sm(.90f,.45f,d.z)-.03f*keen*sm(.10f,0,mn(f,1-f))*sm(.9f,.45f,d.z);
   }
   return r;
  }
@@ -144,6 +197,13 @@ void carve(int shape,float worn){
   n[a]=n[a]+v;n[b]=n[b]+v;n[c]=n[c]+v;
  }
  for(int i=0;i<points;i++)n[i]=norm(n[i]);
+ {
+  auto &c=carvings[shape];static_assert(sizeof(Cut)==48);
+  for(int i=0;i<Rule::most*12;i++)c.cuts[i]=i<rule.n*12?((const float*)rule.cuts)[i]:0;
+  const float list[]={rule.seam.x,rule.seam.y,rule.seam.z,rule.seamAt,1/wide,1/wide,tall,worn,rule.stretch.x,rule.stretch.y,1,0,float(rule.n),float(rule.sharp),float(rule.family),0};
+  for(int i=0;i<16;i++)c.seam[i]=list[i];
+  c.id=rule.id;
+ }
  // Hollows and the foot are darker. A point below its neighbours is hollow.
  static float hollow[points];static int near[points];
  for(int i=0;i<points;i++){hollow[i]=0;near[i]=0;}
@@ -190,6 +250,8 @@ void ready(){
  for(int i=0;i<shapes;i++)carve(i,worn);
 }
 API(boulderModels) Model* boulderModels_(){ready();return models;}
+API(boulderCarvings) Carving* boulderCarvings_(){ready();return carvings;}
+API(boulderCarvingBytes) int boulderCarvingBytes_(){return sizeof(Carving);}
 API(boulderFaces) unsigned short* boulderFaces_(){ready();return corner;}
 API(boulderSpan) int boulderSpan_(int level){ready();return first[level];}
 API(boulderShapes) int boulderShapes_(){return shapes;}
@@ -223,7 +285,7 @@ float flank(const Rest &r,double x,double y,float rise){
 
 // Natural stone, none of it blue or orange.
 V colour(U id){
- constexpr U tones[]={0x86847f,0x8b857b,0x74777a,0x968b78,0x9c9a92,0x65656a};
+ constexpr U tones[]={0x928d84,0x9b8f7c,0x84868a,0xa59379,0xaaa69b,0x77736e};
  return rgb(tones[hash(id+9)%6])*(.86f+.24f*rand1(id+19));
 }
 struct Paint {V base,top;float snow;};
@@ -272,6 +334,8 @@ void part(V at,V size,V col,U id,int level){
  draw(at,size.x,size.z,shapeOf(id),{col,col*1.12f,0},level);
  axisY=y;grain(start);
 }
+// A stone in the room that a plan gives it, half its size each way.
+void filling(V middle,V size,V col,U id,int level){part(middle-axisZ*(.3f*size.z),{size.x,size.y,1.3f*size.z},col,id,level);}
 bool carded(){return live&&gpu&&!planet::barren();}
 // Rocks that somebody carries, threw or set down. The card draws the same
 // mesh in the pose it is in, so a rock never changes when it is picked up.

@@ -1900,7 +1900,6 @@ const trail=(()=>{
    (o.kind?0:.69)+(z+hit.d*ray[2]-o.z)/k,forward,left,-ray[2]]
  }
  function strike(x,y,heavy=false){
-  if(typeof giants!=='undefined'&&giants.slash())return
   let victim,best=Infinity
   const candidates=combatants(),reach=long&&!online()?(heavy?4.55:4.05):heavy||long?3.85:3.35
   for(const o of candidates){

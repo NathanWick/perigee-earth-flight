@@ -86,15 +86,34 @@ try{
  await both(()=>{keys={};if(s.rover)buggy.toggle('ski')})
  await a.evaluate(()=>go(5000,8000));await b.evaluate(()=>go(5030,8000));await a.waitForTimeout(800)
  await a.evaluate(()=>liveWorld.post([4,70000901,4550,8800,1.04,-1,0]))
- const titan=()=>{const o=giants.hosts().find(h=>h.id===70000901)?.actor||giants.lodger(70000901);return o?.posture&&{t:o.poseTime,x:o.x,y:o.y,yaw:o.yaw,bend:o.posture.bend,errand:o.errand?.kind,start:o.errand?.at,who:o.errand?.who,moves:o.moves.map(q=>[q.kind,q.t,...q.to])}}
+ const titan=()=>{const o=giants.lodger(70000901);return o?.posture&&{t:o.poseTime,x:o.x,y:o.y,yaw:o.yaw,bend:o.posture.bend,errand:o.errand?.kind,start:o.errand?.at,who:o.errand?.who,palm:o.palm&&[o.palm.lower,o.palm.rose,...o.palm.tip],rest:o.palm?.lower+9<o.poseTime,moves:o.moves.map(q=>[q.kind,q.t,...q.to])}}
  const same=async(what)=>{const [p,q]=await both(titan);assert.deepEqual([p.errand,p.start,p.who,p.moves],[q.errand,q.start,q.who,q.moves],what);return [p,q]}
  for(const p of [a,b])await p.waitForFunction(`(${titan})()?.bend>1`,null,{timeout:120000,polling:200})
  const [bowA,bowB]=await same('both see the same visit')
  assert(Math.hypot(bowA.x-bowB.x,bowA.y-bowB.y)<.01&&Math.abs(bowA.yaw-bowB.yaw)<1e-4,'it stands in the same place')
  await shot('titan-looks')
- await a.evaluate(()=>{const [x,y]=alpine.local(s);liveWorld.post([14,70000901,2,x,y,alpine.hydro().terrainLevel(x,y),0])})
+ // It lays its hand down. One walks on and is lifted, the other sees them go up.
+ await a.evaluate(()=>{const [x,y]=alpine.local(s);liveWorld.post([14,70000901,8,x,y,9,0])})
+ for(const p of [a,b])await p.waitForFunction(`(${titan})()?.rest`,null,{timeout:120000,polling:200})
+ const [handA,handB]=await both(titan);assert.deepEqual(handA.palm,handB.palm,'both see the same hand')
+ await a.evaluate(()=>{const o=giants.lodger(70000901),[x,y]=o.palm.tip;s.rover=null;go(x+9*Math.cos(o.yaw),y+9*Math.sin(o.yaw),-Math.PI/2-o.yaw);keys={KeyW:1,ShiftLeft:1}})
+ await until(a,'s.climb?.a<150');await a.evaluate(()=>{keys={}})
+ await until(b,`(${titan})()?.palm?.[1]!=null`);await b.waitForTimeout(1500);await shot('titan-lifts')
+ await a.waitForTimeout(16000)
+ const high=await a.evaluate(()=>s.feet-alpine.hydro().terrainLevel(...alpine.local(s))),seen=await b.evaluate(()=>friend()[3])
+ assert(high>600,'lifted '+high);console.log('Hand: lifted to',Math.round(high),'friend row',seen)
+ await a.evaluate(()=>{giants.leave();s.jump=0;s.falling=false;go(5000,8000)});await a.waitForTimeout(800)
+ await a.evaluate(()=>{const o=giants.lodger(70000901),x=o.x+430*Math.cos(o.yaw),y=o.y+430*Math.sin(o.yaw);liveWorld.post([14,70000901,2,x,y,alpine.hydro().terrainLevel(x,y),0])})
  await until(b,`(${titan})()?.moves.length===1`);await same('and the same blow');await b.waitForTimeout(6200);await shot('titan-strikes')
  assert.deepEqual(refused,[],'the room takes what a Titan does')
+
+ // A friend's parked ship stands where it was left, and their body is the one
+ // their own game would draw.
+ await a.evaluate(()=>{keys={};s.rover=null;go(-40,-60);s.climate=1;const t={...s};displace(t,14,0);s.ship={lat:t.lat,lon:t.lon,yaw:.4,altitude:0,body:0}})
+ await b.evaluate(()=>{go(-48,-60,Math.PI/2);s.ship={...s.ship,lat:s.lat+60/R}})
+ const parked=()=>{const m=alpine.hydro(),c=new Float32Array(m.memory.buffer,m.config(),256),[x,y]=alpine.local(s);return Array.from({length:c[25]},(_,i)=>Array.from(c.subarray(26+6*i,32+6*i))).filter(r=>!r[5]).map(r=>[r[0]+x,r[1]+y,r[3]])}
+ await until(b,`(${parked})().some(r=>Math.hypot(r[0]+26,r[1]+60)<1&&Math.abs(r[2]-.4)<.01)`)
+ await until(b,'(()=>{const m=alpine.hydro();return new Float32Array(m.memory.buffer,m.crewBodies(),120)[4]>0})()');await shot('ship')
 
  // Even so, one bad action costs that action and no more.
  await a.evaluate(()=>{keys={};liveWorld.post([12,-9,0]);liveWorld.post([12,1,1])})

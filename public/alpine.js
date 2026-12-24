@@ -701,7 +701,7 @@ const alpine=(()=>{
    out float receiveSun;
    out vec3 pelage;
    uniform vec4 titan[12];
-   uniform vec4 titanBone[48];
+   uniform vec4 titanBone[52];
    uniform float titanMist[12];
    uniform float titanSize[12];
    uniform vec4 titanTurn[12];
@@ -761,7 +761,7 @@ const alpine=(()=>{
      vec3 q=vec3(mat2(cos(a),-sin(a),sin(a),cos(a))*d.xy,d.z);
      titanHide.w=d.z;
      if(who<4){
-      vec4 at=titanBone[who*12+joint];
+      vec4 at=titanBone[who*13+joint];
       q-=at.xyz;
       // The waist turns everything above it, and the neck the head.
       float way=joint==0||joint>6?titanTwist[who][joint==11?1:0]:0.;
@@ -961,7 +961,7 @@ const alpine=(()=>{
    vec3 stoneCoat(vec3 col,vec3 rel,vec3 n,float id,float size,float amount){
     // An even part of the 1024 m that the camera's own place wraps at.
     vec3 p=vec3(fieldPhase+vec2(rel.x/chartEast,rel.y),camera.z+rel.z)/size,rough=n;
-    vec4 t=stoneInk(p,log2(max(length(dFdx(rel)),length(dFdy(rel)))*float(textureSize(crowns,0).x)/size)-.6,id,rough,1.7*amount);
+    vec4 t=stoneInk(p,log2(max(length(dFdx(rel)),length(dFdy(rel)))*float(textureSize(crowns,0).x)/size)-.6,id,rough,1.25*amount);
     vec3 key=normalize(vec3(sunSlope,1.));
     vec2 k=clamp(vec2(dot(n,key),dot(rough,key))*.78+.2+vec2(n.z,rough.z)*.18,0.,1.);
     float patch_=texture(grass,(p.xy+p.z)*size/32.).g*1.3-.1;
@@ -1393,7 +1393,9 @@ const alpine=(()=>{
     if(terrain==0&&pass==0&&receiveSun<=.036&&receiveSun>.003){
      vec3 w=axes*point;
      vec3 cell=vec3(w.xy+fieldPhase-immersion.y*vec2(5.,2.),w.z+camera.z);
-     float curl=.6*titanNoise(cell/83.)+.28*titanNoise(cell/31.)+.12*titanNoise(cell/12.);
+     // Close by the billows are finer, or a small puff is a smooth ball.
+     float close=1.-smoothstep(250.,1100.,length(point)),mid=titanNoise(cell/31.),fine=titanNoise(cell/12.);
+     float curl=mix(.6*titanNoise(cell/83.)+.28*mid+.12*fine,.34*mid+.4*fine+.26*titanNoise(cell/4.7),close);
      float body=clamp((receiveSun*255.-1.)/8.,0.,1.);
      opacity=clamp(body*(2.-body)*smoothstep(.30,.86,curl+.42*body),0.,.93);
      if(opacity<.012)discard;
@@ -1610,7 +1612,7 @@ const alpine=(()=>{
   const handoff=loc('handoff'),horizon=loc('surfaceHorizon')
   let pitsMoved=false
   const skyline=new Float32Array(m.memory.buffer,m.surfaceHorizon(),4)
-  const giantLoc=loc('titan[0]'),titan=new Float32Array(48),boneLoc=loc('titanBone[0]'),bones=new Float32Array(m.memory.buffer,m.boneData(),192),mistLoc=loc('titanMist[0]'),mists=new Float32Array(12),sizeLoc=loc('titanSize[0]'),sizes=new Float32Array(12),twistLoc=loc('titanTwist[0]'),twists=new Float32Array(8),gaits=new Float32Array(m.memory.buffer,m.gaitData(),48),turnLoc=loc('titanTurn[0]'),turns=new Float32Array(48),lies=new Float32Array(m.memory.buffer,m.giantLies(),72),shadeLoc=loc('titanShade[0]'),shadesLoc=loc('titanShades'),shades=new Float32Array(32),footing=new Float32Array(m.memory.buffer,m.footData(),48),actors=new Float32Array(m.memory.buffer,m.giantBuffer(),192)
+  const giantLoc=loc('titan[0]'),titan=new Float32Array(48),boneLoc=loc('titanBone[0]'),bones=new Float32Array(m.memory.buffer,m.boneData(),208),mistLoc=loc('titanMist[0]'),mists=new Float32Array(12),sizeLoc=loc('titanSize[0]'),sizes=new Float32Array(12),twistLoc=loc('titanTwist[0]'),twists=new Float32Array(8),gaits=new Float32Array(m.memory.buffer,m.gaitData(),48),turnLoc=loc('titanTurn[0]'),turns=new Float32Array(48),lies=new Float32Array(m.memory.buffer,m.giantLies(),72),shadeLoc=loc('titanShade[0]'),shadesLoc=loc('titanShades'),shades=new Float32Array(32),footing=new Float32Array(m.memory.buffer,m.footData(),48),actors=new Float32Array(m.memory.buffer,m.giantBuffer(),192)
   const chartScaleLoc=loc('chartEast'),terrain=loc('terrain'),focal=loc('focal'),camera=loc('camera'),axes=loc('axes'),rain=loc('wet'),airLayer=loc('airLayer'),offworld=loc('offworld'),lunarChart=loc('lunarChart'),pitGrid=loc('pitGrid[0]'),pits=globalThis.groundId===1&&typeof regolith!=='undefined'?regolith.maps(gl,[1,4,16,64,256],5,mobile?512:1024):null,clarity=loc('clarity')
   const truckFrame=loc('truckFrame'),truckOffset=loc('truckOffset')
   const slope=loc('sunSlope'),ambient=loc('ambient'),lightVectors=loc('emitters[0]'),hearth=loc('hearth[0]'),nFire=loc('fireCount'),lights=new Float32Array(64)
@@ -2858,14 +2860,15 @@ const alpine=(()=>{
   if(start!==clockStart&&m.clockBase){clockStart=start;m.clockBase(start)}
   return time-clockStart
  }
+ // The body friends see is always the whole one, also in first person.
  function pilotPose(p){
   avatar??=new Float32Array(m.memory.buffer,m.playerPose(),poseSize)
   avatar.fill(0)
   if(!p.walk||p.mirror)return
   const hop=s.exitHop
   const blend=hop?1:s.exitTime!=null?1-smooth(0,.37,s.time-s.exitTime):0
-  const chase=p.buildThird??s.third
-  const third=(chase||blend>.01)&&!s.scoped
+  const chase=p.crewBody||(p.buildThird??s.third)
+  const third=(chase||blend>.01)&&(p.crewBody||!s.scoped)
   const [r,u,f]=p.basis
   const speed=Math.hypot(s.east,s.north)
   const boom=chase?chaseDistance(s,true):3.75
@@ -2892,7 +2895,7 @@ const alpine=(()=>{
    return {off,rover:true}
   }
   if(s.rover){
-   const lens=globalThis.mounts?.lens(p,config[21]+p.h)
+   const lens=!p.crewBody&&globalThis.mounts?.lens(p,config[21]+p.h)
    if(lens)return {off:lens,rover:true,lens:true}
    if(off){
     off=add(mul(f,-(boom+5.2+Math.min(1.6,s.v*.022))),u,.6)
@@ -2929,7 +2932,7 @@ const alpine=(()=>{
   const hold=(s.scramble||s.lower)&&!hop?grips(p,third):null
   const boots=hold?hold.boots:grounded?footwork(p,third,speed,facing):null
   const turn=hold?hold.turn:facing==null?0:facing-p.yaw
-  const rise=chase&&third?steady(p,hold?null:boots,speed):0
+  const rise=chase&&third&&!p.crewBody?steady(p,hold?null:boots,speed):0
   return {rise,hop,speed,fly,cruise,pitch:p.pitch,off,sitting:p.sitting,useReach:p.useReach,useHand:p.useHand,boots,hold,turn,crouch:(p.crouch||0)/crouchDrop}
  }
  // Hold the lens and the hips to the even line over a flight of steps.
@@ -2997,6 +3000,23 @@ const alpine=(()=>{
   if(known||move.some(Boolean))lensHeld=move.some(Boolean)?{move,a,b,c,now}:null
   else if(lensHeld&&(now-lensHeld.now>250||Math.hypot(a-lensHeld.a,b-lensHeld.b,c-lensHeld.c)>.5))lensHeld=null
   return lensHeld?add(off,lensHeld.move):off
+ }
+ // Work the player's body out once more as a friend would see it, now that the
+ // tool of this picture is known, and put everything back.
+ let crewSeen=null
+ function crewBody(p){
+  if(!crewMotion.due())return null
+  const kept=avatar.slice(),options=config.slice(180,183),held=config.slice(248,251)
+  const view={...p,crewBody:true},pose=pilotPose(view)
+  let body=null
+  if(pose&&!pose.rover){
+   suitPose(pose,pose.off||[0,0,0])
+   const orbit=s.riding?s.third||s.riding.gaze?s.riding.orbit:0:s.third?s.walkOrbit||0:0
+   const eye=p.sitting?1.72:p.h-(p.jump??s.jump??0)
+   body=crewMotion.own(avatar,config,m,eye,(avatar[11]||0)+p.yaw-(s.yaw-orbit),s.yaw-orbit,config[21])
+  }
+  avatar.set(kept);config.set(options,180);config.set(held,248)
+  return body
  }
  function suitPose(pose,off){
   posture(pose,off)
@@ -3110,10 +3130,9 @@ const alpine=(()=>{
    const reach=landing?Math.max(2.4,-s.jv*.38):Math.max(.58,sink*.19)
    const brace=air&&s.jv<0?smooth(reach,0,s.jump)*smooth(0,2,sink):
     boots&&age>=0?smooth(.15,.025,age)*Math.min(1,force*2.4):0
-   const climb=s.climb&&!s.climb.air&&!s.climb.hand
    avatar.set([load,brace,air?Math.max(-1,Math.min(1,s.jv/5)):0,
-    +!!s.swim,s.swim?s.time*2.4+s.stride*1.42:climb?(s.climb.j||0)*2.85:0,
-    +!!climb,landing?smooth(0,.62,s.glideAge||0):0],33)
+    +!!s.swim,s.swim?s.time*2.4+s.stride*1.42:0,
+    0,landing?smooth(0,.62,s.glideAge||0):0],33)
    if(air&&!s.wings)avatar[59]=smooth(5.8,11,sink)*smooth(.3,1.2,s.jump)
   }
  }
@@ -3344,15 +3363,28 @@ const alpine=(()=>{
   p.crewTime=now
   const companionsNearby=[]
   if(joined)for(const [id,peer] of peers){
-   const {a,from,at}=peer
+   const {a}=peer
    const t=crewBlend(p,peer)
    if(a[0]!==0||a[11]>=0||count>=11)continue
-   const [e,n,d]=crewVector(p,peer,t)
+   const way=crewMotion.pose(peer,now),[e,n,d]=crewVector(p,peer)
    if(d>1600)continue
    if(typeof liveWorld!=='undefined')liveWorld.guest(peer,count,callsign(id))
-   if(a[5]===2)companionsNearby.push([peer,count,t])
-   const yaw=from[4]+Math.atan2(Math.sin(a[4]-from[4]),Math.cos(a[4]-from[4]))*t
-   config.set([e,n,mix(from[3]+from[14],a[3]+a[14],t),yaw,a[6],+(a[5]===2)],26+count++*6)
+   if(way.mode===2)companionsNearby.push([peer,count,t])
+   config.set([e,n,way.h+way.lift,way.yaw,way.v,+(way.mode===2)],26+count++*6)
+  }
+  // The ships friends have left parked, in the rows that no friend needs.
+  // Many arrive on the same pad, so two never stand in each other.
+  if(joined&&!p.mapPose){
+   const seen=s.ship&&(s.walk||s.landed)?[surfaceDelta(s,s.ship.lat,s.ship.lon)]:[]
+   for(const {a} of peers.values()){
+    if(count>=11)break
+    if(a[0]!==0||a[11]>=0||a[5]!==2||Math.abs(a[13])>7)continue
+    const at=surfaceDelta(s,a[15],a[16])
+    if(at[2]>1600||seen.some(b=>Math.hypot(at[0]-b[0],at[1]-b[1])<14))continue
+    seen.push(at)
+    const [u,v]=alpine.local({lat:a[15],lon:a[16]})
+    config.set([u-x,v-y,0,a[13],0,0],26+count++*6)
+   }
   }
   indoors=!!m.covered(x,y,config[21]+p.h)
   // Record the origin and direction once. Turning or walking cannot drag
@@ -3503,6 +3535,7 @@ const alpine=(()=>{
     }
     if(p.workLean&&p.shoulder)globalThis.fieldItems?.lean?.(p.shoulder)
     suitPose(pose,p.workLean?null:p.shoulder)
+    if(p.walk&&!p.mapPose&&!p.godSurvey&&!p.zooCam&&!p.trip&&!p.observer)crewSeen={body:crewBody(p),ground:config[21]-m.elevation(x,y)}
    }
   }
   // Through the player's own eye. The body can stand closer to a wall than a
@@ -3893,10 +3926,11 @@ const alpine=(()=>{
     const {a}=peer
     if(a[0]!==q.body||a[11]>=0)continue
     const [e,n,d]=crewVector(q,peer)
-    if(d<footprints.reach)list.push({id,x:x+e,y:y+n,yaw:a[4],v:a[6],lift:a[14],foot:a[5]===2&&a[22]?.[0]!==2})
+    if(d<footprints.reach){const way=crewMotion.pose(peer);list.push({id,x:x+e,y:y+n,yaw:way.yaw,v:way.v,lift:way.lift,foot:way.mode===2&&!way.car&&a[22]?.[0]!==2})}
    }
    footprints.step(m,q,x,y,height(q),dt,(globalThis.groundId||0)+'/'+(room||globalThis.worldVault?.current?.id||''),s.rain||0,list)
   },
+  takeBody(){const seen=crewSeen;crewSeen=null;return seen},
   walkTread,exitBlocked,get indoors(){return indoors},get severe(){return severe},height,ride,local,water,line,inGallery:q=>!!(m?.tubeZone&&m.tubeZone(...local(q)))||underground(q,...local(q)),
   swimSpace,swimClear(q,dx,dy){
    const [x,y]=local(q),a=x+dx,b=y+dy

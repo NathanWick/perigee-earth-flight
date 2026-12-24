@@ -62,7 +62,9 @@ void indexBeds(){
  }
 }
 bool near(double x,double y){return marked&&beds[grove::bucket(fl(x/8),fl(y/8))];}
-bool rail(double x,double y,float z,float radius){
+// Whoever already touches a piece, because it fell or was put down against
+// them, may always move away from it.
+bool rail(double x,double y,float z,float radius,double fromX=1e12,double fromY=0){
  using namespace grove;
  if(!stemCount)return false;
  for(U mask=obstacles[bucket(fl(x/8),fl(y/8))];mask;mask&=mask-1){
@@ -74,13 +76,17 @@ bool rail(double x,double y,float z,float radius){
    auto off=fractions[j];
    float dx=x-p[0]-off[0],dy=y-p[1]-off[1];
    float a=p[3]-p[0]+off[2]-off[0],b=p[4]-p[1]+off[3]-off[1];
-   float f=sat((a*dx+b*dy)/mx(.0001f,a*a+b*b));
-   if(sq(dx-f*a)+sq(dy-f*b)<sq(w+radius))return true;
+   auto gap=[&](float u,float v){float f=sat((a*u+b*v)/mx(.0001f,a*a+b*b));return sq(u-f*a)+sq(v-f*b);};
+   const float now=gap(dx,dy);
+   if(now>=sq(w+radius))continue;
+   const float was=ab(fromX-x)<40&&ab(fromY-y)<40?gap(dx+float(fromX-x),dy+float(fromY-y)):1e9f;
+   if(was>=sq(w+radius)||now<=was)return true;
   }
  }
  return false;
 }
-// Animals and people walk between the plants of a bed.
+// Animals and people walk between the plants of a bed. A plant that grows up
+// under somebody does not hold them: from inside a bed every way is open.
 bool crop(double x,double y,float width){
  if(!near(x,y))return false;
  for(int i=0;i<limit&&i<plots[0];i++){
@@ -88,6 +94,9 @@ bool crop(double x,double y,float width){
   if(p[4]>.12f&&p[6]!=5&&sq(x-p[0])+sq(y-p[1])<sq(.20f+.38f*width))return true;
  }
  return false;
+}
+bool crop(double x,double y,float width,double fromX,double fromY){
+ return crop(x,y,width)&&!crop(fromX,fromY,width);
 }
 bool seek(double x,double y,float k,double &gx,double &gy,float &hunger,bool inspect){
  if(!near(x,y))return farmland::seek(x,y,k,gx,gy,hunger,inspect);

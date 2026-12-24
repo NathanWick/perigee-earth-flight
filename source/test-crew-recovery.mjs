@@ -6,7 +6,7 @@ const code=fs.readFileSync('public/coop.js','utf8'),from=code.indexOf('const cre
 assert(from>0&&to>from)
 let edits,events,optional
 const dropped=[],c=vm.createContext({performance:{now:()=>0},JSON,room:'r',pilotId:'p',s:{},extraSightings:[],snapshot:()=>[],flightMotion(){},
- roomSky:{packet:()=>({})},companions:{packet:()=>[]},herd:{packet:()=>[]},
+ roomSky:{packet:()=>({})},companions:{packet:()=>[]},herd:{packet:()=>[]},crewMotion:{packet:()=>optional},fieldcraft:{inHands:()=>optional},
  forge:{payload:(n=24)=>({edits:edits.slice(0,n)}),refuse(id){dropped.push(id);edits=edits.filter(e=>e[0]!==id)}},
  liveWorld:{packet:(n=12)=>({eventCursor:4,events:events.slice(0,n),poses:[],stance:optional}),refuse(id){dropped.push(id);events=events.filter(e=>e[0]!==id)}}})
 vm.runInContext(code.slice(from,to)+';this.packet=()=>crewPacket(0);this.refused=crewRefused;this.trouble=crewTrouble',c)
@@ -14,7 +14,7 @@ vm.runInContext(code.slice(from,to)+';this.packet=()=>crewPacket(0);this.refused
 const run=()=>{
  for(let n=1;n<200;n++){
   const msg=c.packet()
-  if(![...msg.edits,...msg.events].some(e=>e[1]==='bad')&&msg.stance!=='bad'){
+  if(![...msg.edits,...msg.events].some(e=>e[1]==='bad')&&![msg.stance,msg.path,msg.load].includes('bad')){
    edits=edits.filter(e=>!msg.edits.includes(e));events=events.filter(e=>!msg.events.includes(e))
    if(!edits.length&&!events.length)return n
   }else c.refused(msg)

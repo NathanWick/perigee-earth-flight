@@ -4,7 +4,7 @@
 
 // Joints as [x,y,z,pitch] in metres around the actor. The surface shader
 // anchors its rock, hide and windows here, so detail travels with a limb.
-enum Bone {TRUNK,THIGH_R,SHIN_R,FOOT_R,THIGH_L,SHIN_L,FOOT_L,UPPER_L,FORE_L,UPPER_R,FORE_R,SKULL,BONES};
+enum Bone {TRUNK,THIGH_R,SHIN_R,FOOT_R,THIGH_L,SHIN_L,FOOT_L,UPPER_L,FORE_L,UPPER_R,FORE_R,SKULL,NAPE,BONES};
 constexpr int boned=4;
 float bones[boned][BONES][4];
 API(boneData) float* boneData(){return bones[0][0];}
@@ -49,8 +49,8 @@ V carry(const float *g,V p){
  V v=turned(g,{p.x-g[2]*p.y,p.y+g[2]*p.x+g[1]*(p.z-410)+g[0],p.z-g[1]*p.y-hinge});
  return {v.x+g[10],v.y,v.z+hinge+g[8]};
 }
-// The hips and everything above them in mid stride. The same as `twist` in
-// giants.js, which places the rider, the crown and the climb.
+// The hips and everything above them in mid stride. The same as `carry` in
+// titan-moves.js.
 struct Torso {
  V x=axisX,y=axisY,z=axisZ,o=origin;
  Torso(int id){

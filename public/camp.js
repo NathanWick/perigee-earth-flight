@@ -1751,6 +1751,56 @@ const fieldcraft=(()=>{
   const across=Math.abs(v[0]*Math.cos(s.yaw)-v[1]*Math.sin(s.yaw))/(Math.hypot(...v)||1)
   return [...at,across>.6?3:2,2*p[6],0,near]
  }
+ // The wood in the player's arms, for friends: which pieces of the world it
+ // is, and how they lie ahead of the feet. A plan for a new piece stays private.
+ function inHands(yaw){
+  const b=carrying()
+  if(!haul?.shown&&!(axeOut()&&preview?.pose&&b&&(b===goods.beam||lifted(b.source)))&&!timberHold())return
+  const z=(s.feet??c[21])+(s.jump||0),[x,y]=alpine.local(s),sin=Math.sin(yaw),cos=Math.cos(yaw)
+  const poses=haul?[haul.shown]:preview.poses||[preview.pose]
+  if(poses.length>12)return
+  const own=haul?[haul.t]:!b.source||b.copy?[]:b.group&&!b.single?[...b.group]:[b.source]
+  const turn=(u,v)=>[u*sin+v*cos,u*cos-v*sin]
+  const rows=poses.map(p=>{
+   const q=Array.from({length:16},(_,i)=>p[i]??0)
+   ;[q[0],q[1]]=turn(q[0]-x,q[1]-y);[q[3],q[4]]=turn(q[3]-x,q[4]-y);[q[9],q[10]]=turn(q[9],q[10])
+   q[2]-=z;q[5]-=z;q[14]=0
+   if(q[8]===4)q[15]=-1
+   return q.map(v=>Math.round(v*1000)/1000)
+  })
+  if(rows.some(q=>q.some((v,i)=>!Number.isFinite(v)||i<6&&Math.abs(v)>60)))return
+  return [own.filter(t=>t?.ids).slice(0,12).map(t=>[t.ids[0],t.ids[1]]),rows]
+ }
+ // What friends hold is drawn in their arms, and not where they took it from.
+ let taken=new Set(),shared=false
+ const guestHolds=t=>taken.size>0&&!!t.ids&&taken.has(t.ids[0]+':'+t.ids[1])
+ function guestWood(draw){
+  const before=shared
+  taken=new Set();shared=false
+  if(typeof peers==='undefined'||!joined||(s.body||0)!==(globalThis.groundId||0))return()=>{if(before)dirty=true}
+  const list=[]
+  for(const peer of peers.values()){
+   const load=peer.a[26]
+   if(!load||peer.a[0]||peer.a[5]!==2)continue
+   shared=true
+   for(const [a,b] of load[0])taken.add(a+':'+b)
+   list.push([peer,load[1]])
+  }
+  if(before||shared)dirty=true
+  return()=>{
+   for(const [peer,rows] of list){
+    const way=crewMotion.pose(peer),[x,y]=alpine.local(way),z=m.elevation(x,y)+way.h+way.lift
+    if(Math.hypot(x-alpine.local(s)[0],y-alpine.local(s)[1])>woodRange)continue
+    const sin=Math.sin(way.yaw),cos=Math.cos(way.yaw),turn=(f,r)=>[f*sin+r*cos,f*cos-r*sin]
+    for(const row of rows){
+     const q=row.slice()
+     ;[q[0],q[1]]=turn(q[0],q[1]);[q[3],q[4]]=turn(q[3],q[4]);[q[9],q[10]]=turn(q[9],q[10])
+     q[0]+=x;q[3]+=x;q[1]+=y;q[4]+=y;q[2]+=z;q[5]+=z
+     draw(q)
+    }
+   }
+  }
+ }
  // Both arms reach the bark. The same grip carries shopping and boxes.
  function haulHands(){
   if(!hands||hands.buffer!==m.memory.buffer)return
@@ -5238,6 +5288,7 @@ const fieldcraft=(()=>{
    if(t?.group)t.row=i
   }
   if(haul)haulFrame(x,y)
+  const showGuestWood=guestWood(draw)
   const use=on&&!sitting&&axeOut()&&!haul,picking=on&&!haul&&on&&(binding()||removing()||lighting())
   let b=use&&carrying()
   // Another tool, a vehicle or a ship: the hands are gone, so it falls.
@@ -5267,6 +5318,7 @@ const fieldcraft=(()=>{
   const passive=on&&!use&&!sitting&&!haul,previousTree=tree
   let crown=-1
   if(haul){tree=null;draw(haul.shown)}
+  showGuestWood()
   if(picking){
    binder.targets.length=0
    if(binding()&&document.pointerLockElement===canvas)document.exitPointerLock?.()
@@ -5342,7 +5394,7 @@ const fieldcraft=(()=>{
    let p=t.motion?furniturePose(t):settlingPose(t)
    if(t.control&&t.item?.key==='wheel'&&Math.abs(x-p[0])<woodRange&&Math.abs(y-p[1])<woodRange)p=wheelPose(t,p)
    if(t.group)t.row=-1
-   if(lifted(t)||Math.abs(x-p[0])>=woodRange||Math.abs(y-p[1])>=woodRange)continue
+   if(lifted(t)||guestHolds(t)||Math.abs(x-p[0])>=woodRange||Math.abs(y-p[1])>=woodRange)continue
    if(t.loose){
     // Use the closest point in 3D, including the height of a cut post.
     const vx=p[3]-p[0],vy=p[4]-p[1],vz=p[5]-p[2]
@@ -5395,7 +5447,7 @@ const fieldcraft=(()=>{
    }
   }
   for(const t of fallen.values()){
-   if(t.stage>=4||lifted(t)||t===haul?.t||Math.abs(t.x-x)>woodRange||Math.abs(t.y-y)>woodRange)continue
+   if(t.stage>=4||lifted(t)||guestHolds(t)||t===haul?.t||Math.abs(t.x-x)>woodRange||Math.abs(t.y-y)>woodRange)continue
    const end=landing.get(t.key)
    if(end!=null&&s.time<end)continue
    const p=trunkPose(t)
@@ -7824,7 +7876,7 @@ const fieldcraft=(()=>{
    if(!name)return 'Pickaxe · Aim at rock, soil or a seam'
    if(name==='Timber'||name==='Built surface')return name
    return name+' · '+(goods.pick||unlimited()?(pad.using?pad.legend('RT'):'Click or X')+(['Grass','Sand','Soil','Snow','Clay'].includes(name)?' to dig':' to mine'):'Craft pickaxe in backpack')
-  },get stacking(){return !!preview?.stack},get canDrive(){return !!preview?.drivable},chooseDriven,get canStack(){return canStack()},get canCopyOne(){return canCopyOne()},get canOpenWall(){return axeOut()&&!!wallChoices(focus).length},woodStep,hullTimber,fallenTrunks,ramTree,looseTimber,driveOver,strikeTimber,unseat:hull=>dynamics?.unseat(hull),columns:(x,y,r)=>dynamics?.columns(x,y,r,m)||[],timberRay:(p,from,ray,pad)=>timberRayHit(geo,p,from,ray,pad),timberBounds:p=>geo.bounds(p),wakeGround:(x,y,r=3)=>dynamics?.nearby(x,y,r),get wallMove(){return !!moving},get postLocked(){return !!postLock},get stackable(){return !!preview?.course},get moveGroupSize(){return moveGroupSize()},get canMove(){return !!haul||!!carrying()||focus?.stage===3||haulable(focus)},get liftable(){return haul||carrying()||!haulable(focus)?'':'Felled tree'},get hauling(){return !!haul},haulHands,ignite,removeTarget,get removing(){return removing()},padMove,padBuild,cycleSnap,get canNudge(){return !carrying()&&focus?.stage===3&&!focus.loose&&!focus.board&&!sitting},get binding(){return binding()},bindingChanged,
+  },inHands,get grip(){return hands?.used?hands:null},get stacking(){return !!preview?.stack},get canDrive(){return !!preview?.drivable},chooseDriven,get canStack(){return canStack()},get canCopyOne(){return canCopyOne()},get canOpenWall(){return axeOut()&&!!wallChoices(focus).length},woodStep,hullTimber,fallenTrunks,ramTree,looseTimber,driveOver,strikeTimber,unseat:hull=>dynamics?.unseat(hull),columns:(x,y,r)=>dynamics?.columns(x,y,r,m)||[],timberRay:(p,from,ray,pad)=>timberRayHit(geo,p,from,ray,pad),timberBounds:p=>geo.bounds(p),wakeGround:(x,y,r=3)=>dynamics?.nearby(x,y,r),get wallMove(){return !!moving},get postLocked(){return !!postLock},get stackable(){return !!preview?.course},get moveGroupSize(){return moveGroupSize()},get canMove(){return !!haul||!!carrying()||focus?.stage===3||haulable(focus)},get liftable(){return haul||carrying()||!haulable(focus)?'':'Felled tree'},get hauling(){return !!haul},haulHands,ignite,removeTarget,get removing(){return removing()},padMove,padBuild,cycleSnap,get canNudge(){return !carrying()&&focus?.stage===3&&!focus.loose&&!focus.board&&!sitting},get binding(){return binding()},bindingChanged,
   get night(){return night},
   // Settled pieces that players built, for the village to make room for.
   standingTimber(west,south,east,north){

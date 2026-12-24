@@ -54,10 +54,10 @@ const body=new Float32Array(m.memory.buffer,m.giantBuffer(),16),feet=new Float32
 for(const kind of [0,1,2,3])for(const k of [1,.03]){
  body.set([X,Y,Z,k,.7,kind,0,9,-1,0,0,0,1,0,0,0]);feet.set([20,-120,-10,120])
  const v=new Float32Array(m.memory.buffer,m.titanBones(0),1+40*9),rows=Array.from({length:v[0]},(_,i)=>[...v.subarray(1+9*i,10+9*i)])
- assert(rows.length===12&&rows.flat().every(Number.isFinite),'kind '+kind)
+ assert(rows.length===13&&rows.flat().every(Number.isFinite),'kind '+kind)
  assert.deepEqual([...new Set(rows.map(r=>r[8]))].sort(),[0,1,2,3,4,5],'every part of it can be met')
  const low=Math.min(...rows.map(r=>Math.min(r[2]-r[6],r[5]-r[7])))/k,high=Math.max(...rows.map(r=>Math.max(r[2]+r[6],r[5]+r[7])))/k
- assert(low<5&&low>-80&&high>900&&high<1150,kind+' stands from '+low+' to '+high)
+ assert(low<5&&low>-80&&high>900&&high<1200,kind+' stands from '+low+' to '+high)
  world.titan.length=0;rows.forEach(r=>{const b=[X+r[0],Y+r[1],Z+r[2],X+r[3],Y+r[4],Z+r[5],r[6],r[7]];world.titan.push({x:(b[0]+b[3])/2,y:(b[1]+b[4])/2,z:0,h:0,r:1000,bone:b})})
  things.place(m,X,Y);const foot=rows.filter(r=>r[8]===4)[2]
  assert(m.solidHit(X+(foot[0]+foot[3])/2,Y+(foot[1]+foot[4])/2,Z+foot[2],.3,2),'its foot is solid')
