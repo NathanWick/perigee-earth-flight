@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
 import {game as g,wasm as m,frame,data,restore} from './timber-fixture.mjs'
 const source=n=>read('public/'+n+'.js','utf8')
-const geo=Function(source('joinery')+';return createJoinery()')()
+const geo=Function(source('makings')+source('joinery')+';return createJoinery()')()
 const table=geo.recipes.findIndex(r=>r[0]==='trestle')+1
 globalThis.lifeProfiles=Function(source('lives')+';return lifeProfiles')()
 const storage={setItem:(k,v)=>data.set(k,v),getItem:k=>data.get(k)}
@@ -18,7 +18,7 @@ function boot(names=['Red deer','Mallard duck']){
  let paused=false
  const family=t=>t===1?'Birds':'Mammals',menu=v=>paused=v
  const view=p=>p
- `+aimingCode+source('field-items')+';return globalThis.fieldItems')
+ `+aimingCode+source('makings')+source('field-items')+';return globalThis.fieldItems')
  props=build(g.s,g.kit,g.$,storage,{eat(){eaten++},wake(...args){savedPatient=args}},{local:()=>[0,-36],hydro:()=>m},text=>notice=text,names)
 }
 boot()

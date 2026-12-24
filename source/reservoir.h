@@ -6,8 +6,9 @@ constexpr int bands=164,limit=65536;
 struct Pool {
  float datum,sill,level,initial,area[bands],seconds[bands+1];
  double clock;
- int station;
+ int station,down;
  bool limited;
+ float own,hold,still,brim,drop,deep; // time to fill, time until water arrives, stage till then
  int band(float z)const{return int(mn(bands-1,mx(0,fl((z-datum)*2))));}
  void admit(float threshold,float areaM2){area[band(threshold)]+=areaM2;}
  float when(float z)const{
@@ -23,18 +24,27 @@ struct Pool {
   }
   level=initial=live?mx(datum,here):sill+.14f;
   clock=when(level);
-  return mx(0,when(sill)-clock);
+  still=live&&drop>.05f*deep?datum-drop/deep:1e9f;
+  return own=mx(0,when(brim)-clock);
  }
- void tick(float dt){
-  if(level>=sill+.14f){level=mx(sill+.14f,level-.55f*dt);return;}
-  clock+=dt;
-  int i=band(level);
-  while(i<bands-1&&seconds[i+1]<clock)i++;
-  float u=sat((clock-seconds[i])/(seconds[i+1]-seconds[i]));
-  level=mn(sill+.14f,datum+.5f*(i+u));
- }
+ void tick(float dt);
 };
 Pool pool[N];int active[N],num;
+// How far a full pool stands above its lowest pass.
+constexpr float over=.14f;
+void Pool::tick(float dt){
+ if(level>=sill+.14f){level=mx(sill+.14f,level-.55f*dt);return;}
+ // A taller dam below will drown this one. Wait for its pool to come up.
+ if(down>=0&&level>=brim){
+  level=mx(level,mn(sill+over,pool[down].level));clock=when(level);return;
+ }
+ if(hold>0){hold-=dt;return;}
+ clock+=dt;
+ int i=band(level);
+ while(i<bands-1&&seconds[i+1]<clock)i++;
+ float u=sat((clock-seconds[i])/(seconds[i+1]-seconds[i]));
+ level=mn(sill+.14f,datum+.5f*(i+u));
+}
 struct Shelf {int x,y,owner,next;float threshold;};
 Shelf shelves[limit];int used,buckets[32768];
 // On a breach the fine reach recedes over time. Keep the surrounding
@@ -76,8 +86,9 @@ int lookupShelf(int x,int y){
   if(shelves[j].x==x&&shelves[j].y==y)return j;
  return -1;
 }
-// Cache unmodified rock. Edited 8 m tiles are always handled on the
-// fine grid, never sampled across a narrow dam at this coarser spacing.
+// Cache unmodified rock and add the wide strokes, whose dry shoulders have
+// no fine tiles. Edited 8 m tiles are always handled on the fine grid,
+// never sampled across a narrow dam at this coarser spacing.
 struct Rock {int a,b;float h;bool known;};
 // Adjacent contour samples must not evict each other on each stroke.
 // A wrapped chart window holds up to a 2 km square of unedited rock.
@@ -85,7 +96,87 @@ Rock cache[512][512];
 float height(int x,int y){
  auto &r=cache[x&511][y&511];
  if(!r.known||r.a!=x||r.b!=y)r={x,y,baseTerrain(x*4+2,y*4+2),true};
- return r.h;
+ return regions::size?r.h+regions::offset(x*4+2,y*4+2):r.h;
+}
+// The fine grid knows the lowest pass near the dam. A pool can also find a
+// way out far from it, over a low bank or a ridge into the next valley. Walk
+// outward in the order the water would rise, until it meets a river, or the
+// sea, that lies below the dammed one. The level there is as high as this
+// pool can ever stand. Without this it filled that whole valley to its brim.
+struct Escape{float level;bool returns;};
+struct Front{float level;int x,y;};
+Front rim[limit+1];
+constexpr int span=1024;
+U met[span][span],search;
+// Wide strokes added since `strokes`: does one touch ground this test knows?
+template<class F>bool disturbed(int strokes,F known){
+ if(strokes>regions::size)return true;
+ for(int k=strokes;k<regions::size;k++){
+  auto &s=regions::list[k];
+  if(s.kind>=47)continue;
+  if(s.r>400)return true;
+  for(int y=(s.y-s.r)>>2;y<=(s.y+s.r)>>2;y++)for(int x=(s.x-s.r)>>2;x<=(s.x+s.r)>>2;x++)
+   if(s.distance2(x*4+2,y*4+2)<sq(s.r)&&known(x,y))return true;
+ }
+ return false;
+}
+Escape escape(int size,float crest,float datum,int station,int low){
+ // Widening a dam changes neither its lowest pass nor the edge of the grid.
+ // Keep the last answer while everything that led to it is the same.
+ static struct{U key;int station,strokes,u0,v0;float datum;Escape way;} last;
+ const int own=(station>>6)+1;
+ U key=__builtin_bit_cast(U,crest)*31+U(tiles);
+ for(int q=0;q<size;q++)for(int j=0;j<64;j++){
+  int i=queue[q]*64+j;
+  if(state[i].pool==own&&state[i].threshold<crest-.001f&&edge(i))
+   key=(key^(U(i)*2654435761u+__builtin_bit_cast(U,state[i].threshold)))*16777619u;
+ }
+ if(search&&last.key==key&&last.station==station&&last.datum==datum&&
+    !disturbed(last.strokes,[&](int x,int y){return U(x-last.u0)<U(span)&&U(y-last.v0)<U(span)&&met[x-last.u0][y-last.v0]==search;})){
+  last.strokes=regions::size;return last.way;
+ }
+ ++search;
+ const int u0=(px(station)>>2)-span/2,v0=(py(station)>>2)-span/2;
+ last={key,station,regions::size,u0,v0,datum,{-dry,false}};
+ int n=0;
+ auto push=[&](int x,int y,float via){
+  if(U(x-u0)>=U(span)||U(y-v0)>=U(span)||n==limit)return;
+  U &mark=met[x-u0][y-v0];if(mark==search)return;
+  mark=search;
+  Front f={mx(via,height(x,y)),x,y};
+  if(f.level>=crest+over)return;
+  int j=++n;
+  for(;j>1&&rim[j>>1].level>f.level;j>>=1)rim[j]=rim[j>>1];
+  rim[j]=f;
+ };
+ for(int q=0;q<size;q++)for(int j=0;j<64;j++){
+  int i=queue[q]*64+j;
+  if(state[i].pool!=own||state[i].threshold>=crest-.001f||!edge(i))continue;
+  for(int k=0;k<4;k++)if(neighbour(i,k)<0)push((px(i)+dx[k])>>2,(py(i)+dy[k])>>2,state[i].threshold);
+ }
+ const auto home=district::at(px(low),py(low)).reach;
+ for(int seen=0;n&&seen<limit;seen++){
+  Front f=rim[1],end=rim[n--];
+  int j=1;
+  while(j*2<=n){
+   int c=j*2;if(c<n&&rim[c+1].level<rim[c].level)c++;
+   if(end.level<=rim[c].level)break;
+   rim[j]=rim[c];j=c;
+  }
+  rim[j]=end;
+  float x=f.x*4+2,y=f.y*4+2;
+  if(height(f.x,f.y)<datum-.15f){
+   if(land(x,y)<.12f)return last.way={f.level,false};
+   if(running(x,y))return last.way={f.level,home>=0&&district::at(x,y).reach==home};
+  }
+  for(int k=0;k<4;k++){
+   int a=f.x+dx[k],b=f.y+dy[k],i=index(a*4+2,b*4+2);
+   if(i<0){push(a,b,f.level);continue;}
+   // Round the end of the dam and back into its own river.
+   if(state[i].side==Outlet&&state[i].downstream&&meter[i>>6].station==station)return last.way={f.level,true};
+  }
+ }
+ return last.way;
 }
 void clear(){
  if(used)memset(buckets,0,sizeof buckets);
@@ -142,34 +233,67 @@ void add(int x,int y,float via,int owner){
 // middle of a wall often changes none of those. Compare exact inputs in
 // insertion order so tie breaks, multiple pools and limits stay identical.
 struct Seed {int index,owner;float via;};
-Seed seeds[limit];
-int seedCount,priorTiles;
+Seed seeds[28*N]; // at most 28 boundary cells per 8 by 8 tile
+int seedCount,priorTiles,priorStrokes;
+// A pool waits for every pool above it to spill, on its own grid or further up
+// the river. Then the water goes on to the bed below.
+float waiting(int t,int depth=0){
+ auto &g=meter[t];
+ float wait=reach::returns(g.x,g.y);
+ if(g.up&&depth<maxJoints)wait=mx(wait,waiting(g.up-1,depth+1));
+ pool[t].hold=wait;return wait+pool[t].own;
+}
+bool supply(){
+ bool changed=false;
+ for(int a=0;a<num;a++){
+  auto &g=meter[active[a]];float wait=waiting(active[a]);
+  changed|=ab(wait-g.wait)>.05f;g.wait=wait;
+ }
+ for(int t=0;t<tiles;t++){
+  auto &g=meter[t];if(g.station<0||g.diverts)continue;
+  g.wait=meter[g.station>>6].wait;
+  for(int i=t*64;i<t*64+64;i++){
+   auto &s=state[i];
+   if(s.downstream)s.refill=g.wait+refillDelay(mx(0,s.arrival)/10);
+  }
+ }
+ return changed;
+}
 void rebuild(){
  remember();
  int prior=num;
- bool reuse=used&&tiles==priorTiles;
- priorTiles=tiles;num=0;
+ bool reuse=used&&tiles==priorTiles&&!disturbed(priorStrokes,[](int x,int y){return lookupShelf(x,y)>=0;});
+ priorTiles=tiles;priorStrokes=regions::size;num=0;
  for(int t=0;t<tiles;t++){
   auto &g=meter[t];
   if(g.station<0||(g.station>>6)!=t||g.diverts)continue;
   auto &p=pool[t];
   if(num>=prior||active[num]!=t||p.sill!=g.crest)reuse=false;
-  p={};p.datum=g.datum;p.sill=g.crest;p.station=g.station;
+  p={};p.datum=g.datum;p.sill=g.crest;p.brim=g.brim;p.station=g.station;p.down=g.down-1;
   active[num++]=t;
  }
  int n=0;
- if(num)for(int i=0;i<tiles*64;i++){
-  auto &s=state[i];if(!s.pool)continue;
+ static bool pools;
+ if(num||pools)for(int i=0;i<tiles*64;i++){
+  auto &s=state[i];
+  // The new pool starts from what is left of the river.
+  if(s.pool&&!s.pooled&&cells[i].depth>.001f&&reach::count)
+   if(float lost=reach::drained(px(i),py(i));lost>0)cells[i].level=mx(cells[i].bed,mn(cells[i].level,cells[i].z-lost));
+  s.pooled=s.pool>0;
+  if(!s.pool)continue;
   int t=s.pool-1;
   auto &p=pool[t];
+  if(s.side==Inlet&&cells[i].z-cells[i].bed>1){
+   // A dry cell says only that the water is gone, not how deep it would lie.
+   auto &n=cells[i];p.deep++;p.drop+=n.level<n.bed+.01f?6:mx(0,n.z-n.level);
+  }
   p.admit(mx(cells[i].depth>.001f?cells[i].z:cells[i].bed,s.threshold),1);
   if(!edge(i)||s.threshold>=p.sill-.001f)continue;
-  // At most 28 boundary cells per 8 by 8 tile.
-  static_assert(28*N<=limit);
   auto &seed=seeds[n];
   if(n>=seedCount||seed.index!=i||seed.owner!=t||seed.via!=s.threshold)reuse=false;
   seed={i,t,s.threshold};++n;
  }
+ pools=num>0;
  reuse=reuse&&n==seedCount&&num==prior;
  seedCount=n;
  if(reuse){
@@ -193,23 +317,15 @@ void rebuild(){
  }
  for(int a=0;a<num;a++){
   int t=active[a];auto &p=pool[t];auto &g=meter[t];
-  g.wait=p.prepare(cells[p.station].level);
+  p.prepare(cells[p.station].level);
  }
- for(int t=0;t<tiles;t++){
-  auto &g=meter[t];if(g.station<0||g.diverts)continue;
-  auto &p=pool[g.station>>6];
-  g.wait=meter[g.station>>6].wait;
-  for(int i=t*64;i<t*64+64;i++){
-   auto &s=state[i];
-   if(s.downstream)s.refill=g.wait+refillDelay(mx(0,s.arrival)/10);
-  }
- }
+ supply();
 }
 // Storage can keep filling even after the last one-metre cell settles.
 bool filling(){
  for(int j=0;j<num;j++){
   auto &p=pool[active[j]];
-  if(ab(p.level-p.sill-.14f)>.0005f)return true;
+  if(p.hold<reach::never/2&&ab(p.level-p.sill-.14f)>.0005f)return true;
  }
  return false;
 }

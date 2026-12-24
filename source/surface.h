@@ -42,7 +42,23 @@ void invalidate(){
 float seasonKey(int layer){
  return layer==Land||layer==Village||layer==Blocks?snowSeason():params[131];
 }
+// Before the ground is drawn: what stands where, the lens, and the switch.
+void crags(){
+ using namespace cragLand;
+ using namespace grove;static U pieces=~0u;static int dug;
+ if(pieces!=woodStamp||used<dug){
+  pieces=woodStamp;dug=0;memset(settled,0,sizeof settled);
+  for(int j=0;j<stemCount;j++){settle(stems[j][0],stems[j][1]);settle(stems[j][3],stems[j][4]);}
+ }
+ for(;dug<used;dug++)settle(columns[dug].x,columns[dug].y);
+ // A rifle's scope or a long camera lens. Two limits, so that it can't flutter.
+ scoped=params[6]<(scoped?.55f:.45f);
+ static bool was;
+ if(was!=active()){was=active();terrainBands::reset();batch[Land].valid=false;}
+}
+API(cragLand) int cragSwitch(int on){if(on>=0)cragLand::enabled=on;return cragLand::enabled;}
 void draw(){
+ crags();
  static bool wasPersonal;
  if(wasPersonal!=walkTrees::personal()){batch[Trees].valid=false;wasPersonal=walkTrees::personal();}
  if(!gpu&&weather::swaying())batch[Trees].valid=false;

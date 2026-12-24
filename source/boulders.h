@@ -258,10 +258,11 @@ void draw(V at,float wide,float tall,int shape,const Paint &paint,int level,floa
   surface(place(a),place(b),place(c),col);
  }
 }
-// Code 64 tells the shader that this is stone (stoneCoat in alpine.js).
+// Code 65 tells the shader that this is stone (stoneCoat in alpine.js).
+// Not 64: that is everything that glows.
 void grain(int start){
  if(!live||!gpu||shadowPass)return;
- for(int k=start;k<count;k++)verts[k].c=(verts[k].c&0xffffff)|(64u<<24);
+ for(int k=start;k<count;k++)verts[k].c=(verts[k].c&0xffffff)|(65u<<24);
 }
 // A stone that belongs to something else, such as the bed of an ore. It is
 // one metre wide in the axes of the moment.

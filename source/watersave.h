@@ -18,7 +18,9 @@ int liveReach(int id){
  return id<oldReserve?id:id<oldReserve+reach::routes?reach::reserve+id-oldReserve:id-reach::routes;
 }
 struct Row{int x,y;float a,b,c,d,e,f;};
-constexpr int capacity=N*64;
+// The size limit of a save, not of the simulation. What does not fit comes
+// back settled, as the edits alone would leave it.
+constexpr int capacity=2048*64;
 Row rows[capacity];
 API(waterPort) Row* port(){return rows;}
 // Read-only HUD snapshot. Never trigger a survey from a status label.
@@ -94,12 +96,12 @@ API(saveWater) int write(int k){
   if(!state&&!flood::on&&!passage::finite&&!retained())return 0;
   rows[len++]={state,flood::on?1:0,remainder,remainder,remainder,float(flood::escaped),float(flood::quiet),float(passage::quiet)};
  }else if(k==1){
-  for(int j=0;j<movingCount;j++){
+  for(int j=0;j<movingCount&&len<capacity;j++){
    int i=moving[j];auto &n=cells[i];auto &r=river::state[i];
    rows[len++]={river::px(i),river::py(i),n.level,n.front,r.delay,r.refill,n.bed,n.head};
   }
  }else if(k==2){
-  for(int j=0;j<shelf::num;j++){
+  for(int j=0;j<shelf::num&&len<capacity;j++){
    auto &p=shelf::pool[shelf::active[j]];
    rows[len++]={river::px(p.station),river::py(p.station),p.level,float(p.clock)};
   }

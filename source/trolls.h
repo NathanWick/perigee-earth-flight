@@ -72,6 +72,8 @@ void leaf(const Frame &g,V a,V b,float w,float d,V col,V tip){
  Band r[]={{0,w*.62f*s,d*s,0,col},{.18f*len,w*.94f*s,d*1.05f*s,0,col},{.36f*len,w*s,d*.9f*s,0,col},{.62f*len,w*.68f*s,d*.6f*s,0,mix(col,tip,.35f)},{.86f*len,w*.24f*s,d*.3f*s,0,mix(col,tip,.8f)},{len,0,0,0,tip}};
  figure::loft(p,axis,figure::across(g.u,axis,g.f),r,6,cut(11));
 }
+// Which sheet of a troll, for its key. People have the numbers below.
+enum Piece {Mask=32,Scarf};
 struct Mood {V gaze;float blink,jaw,roar,shock,wag;};
 // Carved mask over a troll's own snout, jaw and ears. The jaw is hinged and
 // the eyes behind the mask look, narrow and widen.
@@ -95,7 +97,7 @@ void head(const Look &l,const Frame &g,const Mood &m){
  }
  // The mask: one carved shell with sockets, a brow ridge and painted bands.
  const int nu=close?24:12,nv=close?11:6;
- people::sheet(nu,nv,g.at(0,.02f,.03f),[&](int i,int j,V &c){
+ people::sheet(g,people::Key().with(Mask).with(l.paint).with(l.edge).with(nu),nu,nv,{0,.02f,.03f},[&](int i,int j,V &c,float){
   float a=(2.f*i/nu-1)*1.62f,b=mix(-.44f,1.50f,float(j)/nv);
   float x=.372f*cos1(b)*sin1(a),y=.112f+.245f*cos1(b)*cos1(a),z=.024f+.356f*sin1(b),s=ab(x);
   float socket=people::bump(s-.155f,.085f)*people::bump(z-.060f,.075f),ridge=people::bump(s-.150f,.17f)*people::bump(z-.190f,.040f),mid=people::bump(x,.045f);
@@ -104,7 +106,7 @@ void head(const Look &l,const Frame &g,const Mood &m){
   c=mix(c,edge,.62f*people::bump(z-.255f-.10f*s,.016f)*sm(.05f,.10f,s));
   c=mix(c,edge,.50f*people::bump(z-.305f-.10f*s,.012f)*sm(.05f,.10f,s));
   c=mix(c,dark,.75f*socket*socket)*(1-.22f*sm(.0f,-.12f,z));
-  return g.at(x,y,z);
+  return V{x,y,z};
  },false);
  if(fine)for(int k=-1;k<=1;k+=2) // Gilded edge around the face.
   curve(g,{.0f,.092f,.386f},{.330f*k,.080f,.400f},{.470f*k,.092f,.060f},{.310f*k,.150f,-.140f},.017f,.019f,gold,rgb(0xffdf8e),7);
@@ -202,9 +204,9 @@ void staff(const Look &l,const Frame &body,V grip,V up,V ahead,float below,float
  if(fine){
   for(int i=0;i<7;i++)stick(g,{0,0,-.155f+.045f*i},{0,0,-.115f+.045f*i},.046f,.046f,i&1?bronze:honey,9);
   // A ribbon trails from below the carving.
-  people::sheet(2,5,g.at(0,.3f,top-.3f),[&](int i,int j,V &c){
+  people::sheet(g,people::passing,2,5,{0,.3f,top-.3f},[&](int i,int j,V &c,float){
    float v=j/5.f,w=.060f*(1-.35f*v)*(i-1);c=mix(ember,rgb(l.scarf),.4f)*(1-.12f*(i==1));
-   return g.at(.040f+.10f*v+.055f*v*sin1(T*2.3f+v*4)+.08f*wag*v,-.03f-.05f*v+.02f*(i==1),top-.17f-.36f*v+w);
+   return V{.040f+.10f*v+.055f*v*sin1(T*2.3f+v*4)+.08f*wag*v,-.03f-.05f*v+.02f*(i==1),top-.17f-.36f*v+w};
   },false);
  }
  Frame h=g;h.p=g.at(0,0,top+.255f);boar(l,h);
@@ -280,10 +282,10 @@ void draw(const Look &l,int i,int kind,const float *pose,float cycle,float x,flo
   const V col=n&1?ember:hem;
   auto at=[&](float side,float v){
    float o=1.02f+.46f*v+.13f*sin1(v*PI),e=a+side*(1-v)*PI/many*1.10f;
-   return b.at((.312f*w*o)*sin1(e)+sway*v,.012f+(.262f*o)*cos1(e)-.09f*step*v*.4f,.050f-.300f*v+.02f*(n&1)*v);
+   return V{(.312f*w*o)*sin1(e)+sway*v,.012f+(.262f*o)*cos1(e)-.09f*step*v*.4f,.050f-.300f*v+.02f*(n&1)*v};
   };
-  people::sheet(2,fine>1?4:2,b.at(0,0,-.1f),[&](int i,int j,V &k){float v=j/(fine>1?4.f:2.f);k=col*(i==1?1.10f:.92f)*(1-.18f*v);V p=at(i-1,v*.985f);return i==1?p+(b.r*sin1(a)+b.f*c)*(.016f*s*(1-v)):p;},false);
-  if(fine>1){V p=at(0,1);Frame g=b;g.p=p;ball(g,{},{.026f,.026f,.032f},gold,8);}
+  people::sheet(b,people::passing,2,fine>1?4:2,{0,0,-.1f},[&](int i,int j,V &k,float){float v=j/(fine>1?4.f:2.f);k=col*(i==1?1.10f:.92f)*(1-.18f*v);V p=at(i-1,v*.985f);return i==1?p+V{q,c,0}*(.016f*(1-v)):p;},false);
+  if(fine>1){V p=at(0,1);Frame g=b;g.p=b.at(p.x,p.y,p.z);ball(g,{},{.026f,.026f,.032f},gold,8);}
  }
  // Crossed straps meet under a jewelled clasp.
  if(fine)for(int j=-1;j<=1;j+=2){
@@ -304,15 +306,15 @@ void draw(const Look &l,int i,int kind,const float *pose,float cycle,float x,flo
   }
  }
  // Folded scarf with a loose tail.
- for(int n=0;n<(fine?2:1);n++)people::sheet(fine>1?20:10,fine>1?8:4,b.at(0,.02f,.57f-.07f*n),[&](int i,int j,V &c){
+ for(int n=0;n<(fine?2:1);n++)people::sheet(b,people::Key().with(Scarf).with(l.scarf).with(fine).with(n),fine>1?20:10,fine>1?8:4,{0,.02f,.57f-.07f*n},[&](int i,int j,V &c,float){
   const float many=fine>1?20.f:10.f,rows=fine>1?8.f:4.f,a=TAU*(i==int(many)?0:i)/many,q=TAU*(j==int(rows)?0:j)/rows;
   const float fold=1+.10f*sin1(a*5+n*2)+.05f*sin1(a*11),o=.205f+.045f*n+.072f*fold*cos1(q);
   c=scarf*(n?.84f:1)*(1+.10f*sin1(a*5+n*2+1));
-  return b.at(o*1.12f*sin1(a),.030f+o*cos1(a),.585f-.075f*n-.035f*cos1(a)+.062f*fold*sin1(q));
+  return V{o*1.12f*sin1(a),.030f+o*cos1(a),.585f-.075f*n-.035f*cos1(a)+.062f*fold*sin1(q)};
  });
- if(fine)people::sheet(2,6,b.at(0,0,.4f),[&](int i,int j,V &c){
+ if(fine)people::sheet(b,people::passing,2,6,{0,0,.4f},[&](int i,int j,V &c,float){
   float v=j/6.f;c=scarf*(i==1?1.05f:.88f);
-  return b.at(-.11f+(i-1)*(.070f+.030f*v)+.05f*v*sin1(t*1.9f+v*3),-.265f-.075f*v-.10f*gait*v-.02f*(i==1),.570f-.46f*v+.10f*gait*v);
+  return V{-.11f+(i-1)*(.070f+.030f*v)+.05f*v*sin1(t*1.9f+v*3),-.265f-.075f*v-.10f*gait*v-.02f*(i==1),.570f-.46f*v+.10f*gait*v};
  },false);
  // The head leads. It tips and turns further than a person's would.
  Frame g;g.s=s*.94f;g.p=b.at(0,.150f+.03f*duck+.02f*thud,.845f-.05f*duck+.006f*breath);
