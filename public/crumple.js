@@ -33,9 +33,13 @@ const crumple=(()=>{
  // The side of the body that faces a push along this local direction.
  const faceOf=(nf,nl)=>Math.abs(nf)>=Math.abs(nl)*.8?nf<0?0:1:nl<0?3:2
  const crushOf=(b,face)=>b.wreck?.crush[face]||0
+ // How much each metre of folding slows the body, per second. Measured cars set
+ // it: a Cybertruck folds .445 m against a flat wall at 35 mph and .188 m on a
+ // pole from the side at 20 mph (NHTSA), pickups .8 m on a pole at 30 mph (FHWA).
+ const stiff=(spec,narrow,face=0)=>(spec.stiff||34)*(narrow?face<2?.4:1.03:1)
  // Deceleration of the body while this face folds, in m/s² for its mass.
- const resist=(spec,depth,narrow)=>{
-  const k=(spec.stiff||21)*(narrow?.72:1)
+ const resist=(spec,depth,narrow,face)=>{
+  const k=stiff(spec,narrow,face)
   return k*(firm+k*depth)
  }
  function fold(b,face,point,dir,depth,radius){
@@ -53,23 +57,27 @@ const crumple=(()=>{
   return true
  }
  const wheels=b=>b.wreck?[0,1,2,3].filter(i=>!(b.wreck.lost>>i&1)).length:4
- // Which parts have torn loose by now. The side tells left from right.
+ // Which parts have torn loose by now, at this speed of the crash in m/s. The
+ // side tells left from right. Hubs outlast the bodywork: in crash tests the
+ // wheels stay on. One only goes when something narrow hits it squarely from
+ // about 64 km/h, or in any crash far beyond what cars are tested at.
  function torn(b,face,side,speed){
   const c=of(b).crush[face],out=[],take=n=>{if(lose(b,n))out.push(n)}
+  const square=face<2?Math.abs(side)>.75:Math.abs(Math.abs(side)-1.75)<.6,hub=speed>(square?17:30)
   if(face===0){
-   if(c>.2)take('front')
-   if(c>.42)take('hood')
-   if(c>.62&&speed>9)take(side<0?'wheel0':'wheel1')
-   if(c>.74)take('engine')
+   if(c>.3)take('front')
+   if(c>.42&&speed>16)take('hood')
+   if(c>.7&&hub)take(side<0?'wheel0':'wheel1')
+   if(c>.74&&speed>25)take('engine')
   }else if(face===1){
-   if(c>.2)take('rear')
-   if(c>.55&&speed>9)take(side<0?'wheel2':'wheel3')
+   if(c>.3)take('rear')
+   if(c>.6&&hub)take(side<0?'wheel2':'wheel3')
   }else{
-   if(c>.13)take(face===2?'left':'right')
-   if(c>.29&&speed>8)take((face===2?['wheel0','wheel2']:['wheel1','wheel3'])[side<0?1:0])
+   if(c>.2)take(face===2?'left':'right')
+   if(c>.3&&hub)take((face===2?['wheel0','wheel2']:['wheel1','wheel3'])[side<0?1:0])
   }
   const q=b.wreck
-  if(!q.dead&&(q.crush[0]>.6||has(b,'engine')||wheels(b)<3))q.dead=true
+  if(!q.dead&&(q.crush[0]>.6||q.crush[0]>.3&&speed>14||has(b,'engine')||wheels(b)<3))q.dead=true
   return out
  }
  const buffers=new WeakMap()
@@ -84,6 +92,6 @@ const crumple=(()=>{
   v.data[start]=+!!q;v.data[start+1]=q?.lost||0
   if(q)v.data.set(q.cage,start+2)
  }
- return {firm,parts,dent,fold,faceOf,crushOf,resist,torn,lose,has,wheels,draw,of,count,size}
+ return {firm,stiff,parts,dent,fold,faceOf,crushOf,resist,torn,lose,has,wheels,draw,of,count,size}
 })()
 globalThis.crumple=crumple
