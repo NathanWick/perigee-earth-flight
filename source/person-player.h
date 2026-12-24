@@ -37,11 +37,14 @@ Wear player(int style){
  }
  return w;
 }
+// A hand that hangs free. It is only drawn if no tool asks for that arm later.
+struct Idle {bool on;V at,along,in,elbow;float curl;int side,style;};
 struct Doll {
+ Idle idle[2];
  bool open=false,whole=false,arm[2],leg[2];int style;float pace,sit;
  V shoulder[2],elbow[2],wrist[2],hip[2],knee[2],ankle[2],toe[2],level_[2];
  V eyes,hips,across,up,gaze,tail;float guarded;
- void start(int s){*this=Doll{};open=true;style=s;tail=modelTail;guarded=guard;for(int k=0;k<2;k++)arm[k]=leg[k]=false;}
+ void start(int s){*this=Doll{};open=true;style=s;tail=modelTail;guarded=guard;for(int k=0;k<2;k++)arm[k]=leg[k]=idle[k].on=false;}
  void finish(int level=-1);
 } doll;
 // Draw whoever the rig has described, when the rig is done with them.
@@ -89,6 +92,7 @@ void Doll::finish(int level){
   }else{p.wrist[k]=o-axis*(.52f*s)+ahead*(.05f*s)+R*(.05f*s*q);p.elbowBack[k]=ahead*-1;}
   p.shoulder[k]=o;p.elbow[k]=bend(o,p.wrist[k],span(j.shoulder,j.elbow)*s,span(j.elbow,j.wrist)*s,p.elbowBack[k],9);
  }
+ for(const Idle &q:idle)if(q.on)figure::open(q.at,q.along,q.in,q.curl,q.side,gloves(q.style,false),q.elbow);
  const people::Guise *g=style==11?people::guise:nullptr;
  const V nape=visages[w.face].skull,collar=p.body.at(0,rest.y+nape.y-j.hips.y,rest.z+nape.z-j.hips.z);
  people::Frame h;h.s=s*(g?headSize(g->head):1);

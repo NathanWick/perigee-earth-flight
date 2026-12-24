@@ -358,7 +358,7 @@ void visage(const Wear &w,int level){
  facial(w,level);
  hat(w,level);
 }
-// A long coat that hangs open shows its inside behind the legs.
+// A coat shows its inside behind the legs, and from below.
 void lined(int from,int first,float waist,U lining){
  const int last=nf,span=np-from;static unsigned short inner[2*Half];
  for(int i=0;i<span;i++)inner[i]=0;
@@ -382,7 +382,7 @@ bool make(const Wear &w,int level,Model &m,unsigned long long key){
   if(w.parts&Clothes){
    const int coat=np,first=nf;
    cloth(w,level,jacketPoints,jacketFaces0,jacketFaces1,jacketFaces2,jacketCount,1);
-   if(level&&w.open>.05f&&w.hem>.2f)lined(coat,first,joints(w).hips.z,w.look.lining);
+   if(level>1||(level&&w.open>.05f&&w.hem>.2f))lined(coat,first,joints(w).hips.z,w.look.lining);
    cloth(w,level,shirtPoints,shirtFaces0,shirtFaces1,shirtFaces2,shirtCount,-1);
   }
   if(w.parts&Legs)cloth(w,level,trousersPoints,trousersFaces0,trousersFaces1,trousersFaces2,trousersCount,w.parts&Clothes?-1:0);

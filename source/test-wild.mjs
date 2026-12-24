@@ -21,7 +21,7 @@ for(let i=0;i<reserves.length;i++){
   c[20]=1;c[21]=m.elevation(x,y)
   bits|=m.render(768,432,1,0)
   new Uint32Array(m.memory.buffer,m.discoveries(),5).forEach((v,j)=>seen[j]|=v)
-  assert(m.triangles()>200&&m.triangles()<333333)
+  assert(m.triangles()>200&&m.triangles()<366666)
   if(time===13){
    console.log(reserves[i][0],x.toFixed(0),y.toFixed(0),'slope',slope.toFixed(2),'z',c[21].toFixed(2),m.triangles(),'triangles')
    if(photos){

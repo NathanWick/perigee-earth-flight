@@ -132,6 +132,24 @@ const kill=(o={})=>({outcome:'killed',by:'player',pet:false,sex:'male',stage:'ad
  for(const go of [()=>at.x+=900,()=>q.rover={}]){
   games.start('march','three');beat();assert(games.active);go();games.pen(q);const x=at.x;beat();assert(!games.active);assert.equal(at.x,x);assert(games.allows('jump'));q.rover=null
  }
+
+ // Axe, pick and sword ask whatever they meet for its material and name, the
+ // way things.js and camp.js do. Something of a game without one froze the
+ // whole picture.
+ const {materials}=Function('globalThis',file('kinds')+'\nreturn globalThis.kinds')({})
+ world.gameCheck=env.G.gameCheck;world.species=[...species,'Grey wolf'];world.spawnLife={scale:()=>1};at.x=0;at.y=0
+ for(const [id,mode,look,material] of [['raid','pack','Grey wolf','flesh'],['storm',undefined,'rock','stone']]){
+  assert(games.start(id,mode),id);let met=0
+  for(const a of games.cast.actors)if(a.def.look===look||a.def.beast!==undefined){
+   const hit=games.aimed([a.p[0],a.p[1]-a.r-2,a.p[2]],[0,1,0],3)
+   assert(hit?.actor,id);assert.equal(hit.material,material);assert(materials[hit.material]&&hit.name);assert.equal(games.madeOf(hit.actor.def),material);met++
+  }
+  assert(met,id+' has something to hit');games.stop()
+ }
+ // A mistake in one frame is reported, and the next frame still comes.
+ const flight=file('flight'),from=flight.indexOf('function loop(timestamp)'),frames=[]
+ const loop=Function('requestAnimationFrame','tick','let wakeTimer=0,padTimer=0,submitted=false,lastTime=0,paused=false;const pad={using:false};'+flight.slice(from,flight.indexOf('\n}',from)+2)+';return loop')(f=>frames.push(f),()=>{throw Error('broken frame')})
+ assert.throws(()=>loop(16),/broken frame/);assert.equal(frames.length,1,'the picture goes on')
 }
 console.log('Rules, clock, results, referee and clean exit passed')
 

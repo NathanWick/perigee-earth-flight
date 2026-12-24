@@ -234,7 +234,7 @@ const forge=(()=>{
     fieldcraft.rewardWood(op[1],op[2],op[3])
    if(op[4]===234&&op[3][0]===8&&pending.some(a=>a[0]===op[0])&&
       !log.some(a=>a[4]===234&&a[3][0]===8&&a[1]===op[1]&&a[2]===op[2]&&a[3][1]===op[3][1]))
-    fieldcraft.collectBrush(op[3][2],op)
+    fieldcraft.collectSite(op)
    if(op[4]===232&&op[3]<=0&&pending.some(a=>a[0]===op[0])&&!log.some(a=>a[4]===232&&a[1]===op[1]&&a[2]===op[2]))
     fieldcraft.collectPiece(op[1],op[2],op[3])
    log.push(op)
@@ -296,7 +296,7 @@ const forge=(()=>{
   const current=camera&&camera.yaw===s.yaw&&camera.pitch===pitch
   const [u,v,w]=current?camera.direction:[Math.sin(s.yaw)*Math.cos(pitch),Math.cos(s.yaw)*Math.cos(pitch),-Math.sin(pitch)]
   const eye=(s.feet??m.elevation(x,y))+(current?camera.height:1.72+(s.jump||0)-(s.crouch||0))
-  const off=(camera?.third??s.third)&&camera?.offset
+  const off=(camera?.lens||(camera?.third??s.third))&&camera?.offset
   const along=off?off[0]*u+off[1]*v+off[2]*w:0
   const ox=off?x+off[0]-along*u:x,oy=off?y+off[1]-along*v:y,oz=off?eye+off[2]-along*w:eye
   return {u,v,w,ox,oy,oz,drawn:current&&camera.revision===m.worldRevision()}
@@ -924,8 +924,9 @@ const forge=(()=>{
   if(t.regional)return regionalStroke(t,true)
   const {x,y,z,value,op:kind}=t,impact=brushFrame(t)
   const feet=s.feet??m.elevation(...alpine.local(s))
-  const voice=groundVoice(x,y,z,impact)
+  const voice=groundVoice(x,y,z,impact),before=m.worldRevision()
   if(!m.edit(x,y,value,kind))return false
+  alpine.surfaceEdit?.(before,x,y,(t.radius||10)+1)
   globalThis.instruments?.hit(impact.center,m.surfaceMaterial(x,y,z-.2)||6)
   if(s.feet==null&&!s.swim)s.feet=feet
   const op=[uuid(),x,y,value,kind]
@@ -1049,7 +1050,7 @@ const forge=(()=>{
   const wake=typeof fieldcraft!=='undefined'&&fieldcraft.prepareWood?.(a,b,z,material)
   submit([id,a,b,material===234||material===235?z:Math.round(z),material])
   if(wake)wake()
-  if(!shared&&material===234&&z[0]===8)fieldcraft.collectBrush(z[2],[id,a,b,z,material])
+  if(!shared&&material===234&&z[0]===8)fieldcraft.collectSite([id,a,b,z,material])
   if(material>=61&&material<=62)globalThis.lessons?.mark(material===61?'fell':'trim',Math.round(z))
   if(!shared&&(material===53||material===57))fieldcraft.stumpLog(a+.5,b+.5,material)
   return true
@@ -1173,7 +1174,7 @@ const forge=(()=>{
   if(!m)return true
   const [x,y]=alpine.local(q),stone=cavity(x,y),floor=q.feet??m.elevation(x,y),up=floor+(q.jump||0)
   if(stone)m.rockStep(x,y,floor,.53)
-  if((stone?m.rockTop():m.ceiling(x,y,floor))<up+bodyHeight(q,stone)+(q.crouch||0)-crouch)return false
+  if(Math.min(stone?m.rockTop():m.ceiling(x,y,floor),globalThis.things?.roof(x,y,up)??Infinity)<up+bodyHeight(q,stone)+(q.crouch||0)-crouch)return false
   for(let i=0;i<9;i++){
    const a=i*Math.PI/4,r=i<8?.26:0
    if(roofLimit(x+r*Math.sin(a),y+r*Math.cos(a),up,{crouch})<up)return false
@@ -1342,7 +1343,7 @@ const forge=(()=>{
    return
   }
   q.feet=support
-  if(terrain&&q.jv>0)top=Math.min(top,roofLimit(a,b,z,q))
+  if(terrain&&q.jv>0)top=Math.min(top,roofLimit(a,b,z,q),(globalThis.things?.roof(a,b,z)??Infinity)-bodyHeight(q,stone))
   let next=z+q.jv*dt
   if(next>=top){next=top;q.jv=Math.min(0,q.jv)}
   const limit=q.riding?175:farRange
@@ -1750,7 +1751,7 @@ const forge=(()=>{
   if(!s.walk||panel||typeof trail==='undefined'||globalThis.garden?.walking)return
   if(s.rover?.leveler)buggy.guide(p)
   const mode=trail.spadeMode
-  shovelCamera=mode||trail.removing||trail.torchTool||trail.pickaxe?{actor:s,pick:!!trail.pickaxe,time:s.time,third:p.buildThird??s.third,offset:p.shoulder,height:p.h,direction:p.basis[2],
+  shovelCamera=mode||trail.removing||trail.torchTool||trail.pickaxe?{actor:s,pick:!!trail.pickaxe,time:s.time,third:p.buildThird??s.third,offset:p.shoulder,lens:!!p.ownEye,height:p.h,direction:p.basis[2],
    yaw:s.yaw,pitch:s.tilt||0,revision:m.worldRevision()}:null
   if(globalThis.fieldStation?.tool&&!fieldcraft.placing){
    const a=airPoint()

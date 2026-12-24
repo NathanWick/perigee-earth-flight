@@ -120,7 +120,7 @@ const field=()=>Function('globalThis','s','fieldcraft','alpine','notify','localS
  const species=['Red deer','Mallard duck'],lifeProfiles=[{sexes:{horn:'antler'}},{sexes:{horn:'none'}}],room='',panel='',earthBoot={state:{}}
  let paused=false
  const family=t=>t===1?'Birds':'Mammals'
- `+aimingCode+source('field-items'))(env,s,fieldcraft,alpine,()=>{},storage)
+ `+aimingCode+source('makings')+source('field-items'))(env,s,fieldcraft,alpine,()=>{},storage)
 at(place.bay,0,.96)
 storage.setItem(loose,JSON.stringify({items:[{id:0,type:0,kind:2,scale:1,x:p.x,y:p.y+1.2,z:s.feet,yaw:0}]}))
 field()

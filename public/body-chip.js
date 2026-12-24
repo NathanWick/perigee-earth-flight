@@ -163,7 +163,7 @@ globalThis.bodyChip=(()=>{
  const main=`if(partShape.x>0){
      vec3 spot;vec4 ink;
      if(partShape.x==7)keptCorner(spot,ink);else bodyCorner(spot,ink);
-     point=spot;paint=ink.rgb;receiveSun=ink.a<.3?ink.a:1.;pelage=vec3(0.);titanHide=vec4(0.);
+     point=spot;paint=ink.rgb;receiveSun=ink.a<.3?ink.a:1.;pelage=vec3(0.);titanHide=vec4(0.);flank=vec2(0.);
      if(ink.a>.3&&ink.a<.815){
       ivec4 v=ivec4(ink*255.+.5);
       int bits=(v.a-80)*64+(v.r&3)+4*(v.g&3)+16*(v.b&3);
