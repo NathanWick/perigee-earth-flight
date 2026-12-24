@@ -22,6 +22,8 @@ struct Build{
  float glow=0;               // Light through the wing seen from below, for pale birds.
  float sway=0;               // How far the end of a long tail trails behind the beat.
  U bar=0;                    // A band across the end of every flight feather, if any.
+ float paddle=.45f;          // How open the toes stay in flight, 1 as on the ground.
+ float hold=0;               // The effort at which the wings go still, for a kind that beats and glides.
 };
 // Where a sheet of feathers sits, for the colour of its underside.
 enum Part{Arm,Fingers,Coverts,Tail};
@@ -112,10 +114,10 @@ void draw(int look,int type,float d,float k,U id,float open,float phase){
  Supple smooth;glow=q.glow;
  anatomy::Expression mood(id,type);
  const float s=open*open*(3-2*open),flying=foldBody?0:s;
- const float power=pose.effort*flying,swing=sin1(phase),lift=mx(0,cos1(phase))*power;
+ const float power=mx(0,(pose.effort-q.hold)/(1-q.hold))*flying,swing=sin1(phase),lift=mx(0,cos1(phase))*power;
  // The body leans up to climb and stands on its tail to land. A hummingbird
  // hangs from its wings.
- const float flight=mx(-.5f,mn(.32f,pose.rise*.05f))+.95f*pose.flare+q.hover;
+ const float flight=mx(-.5f,mn(.32f,pose.rise*.05f))+mn(.95f,1.35f-q.hover)*pose.flare+q.hover;
  const float peck=(1-flying)*feeding;
  const float lean=mix(foldBody?.05f:q.sits*(1-.75f*peck)-.10f*strideWeight,flight,s);
  const float bob=.012f*mood.breath*(1-flying)-.05f*q.span*swing*power;
@@ -168,7 +170,7 @@ void draw(int look,int type,float d,float k,U id,float open,float phase){
   anatomy::Skin skin(fine);
   const V fx=axisX,fz=axisZ;const int n=q.bill>.4f?7:5;
   V p=face-axisX*(q.head*.34f)-axisZ*(q.head*.12f);
-  if(!crowdLOD||q.high>.03f)for(int i=0;i<=n;i++){
+  if(!crowdLOD||q.high>.03f||q.bill>.4f)for(int i=0;i<=n;i++){
    const float u=float(i)/n,a=-q.droop*u*(.4f+.6f*u);
    axisX=fx*cos1(a)+fz*sin1(a);axisZ=fz*cos1(a)-fx*sin1(a);
    const float taper=q.spike?1-u:root(mx(0,1-u*u*u));
@@ -282,11 +284,12 @@ void draw(int look,int type,float d,float k,U id,float open,float phase){
   V toe=foldBody?at(-.45f*q.len,j*.5f*q.wide,-.9f*q.deep):mix(stand,mix(trail,land,pose.flare),s);
   V knee=mix(hip,toe,.45f)-ahead*(.10f*q.len*(1-.5f*s));
   const float r=q.shank;
-  if(near)oval(mix(hip,knee,.15f),{.16f*q.len,.27f*q.wide,.40f*q.deep},q.trousers&&!q.web?mix(back,belly,.5f):belly,7);
+  const float thigh=1-mn(1,1.6f*q.tucks)*s;
+  if(near)oval(mix(hip,knee,.15f)+above*(.4f*(1-thigh)*q.deep),V{.16f*q.len,.27f*q.wide,.40f*q.deep}*thigh,q.trousers&&!q.web?mix(back,belly,.5f):belly,7);
   rod(mix(hip,knee,.5f),knee,(q.trousers?.060f:.040f)*k,r*1.1f*k,q.trousers?mix(back,belly,.5f):foot,5);
   rod(knee,toe,r*k,r*k*.8f,foot,5);
   if(!near)continue;
-  const float claw=mix(1,.45f,s*(1-pose.flare)),reach=q.claw*claw;
+  const float claw=mix(1,q.paddle,s*(1-pose.flare)),reach=q.claw*claw;
   V fx=mix(frame.x,ahead*-.9f,s*(1-pose.flare)),down=frame.z*(.018f+.05f*s);
   for(int i=-1;i<=2;i++){
    V way=i==2?fx*-.65f:fx*(1-.12f*i*i)+axisY*(.42f*i);

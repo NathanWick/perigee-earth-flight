@@ -20,6 +20,8 @@ void show(int t,float x,float y,float a,float phase,float k,U seed,float dive=1e
  float wave=sin1(phase*3),sway=sin1(phase*5);
  bool mounted=bonds::ridden(),swimming=afloat&&!mounted&&waterDepth(x,y)>0;
  if(dive<1e6f){swimming=true;z=dive;}
+ // Ducks, swans and penguins sit on the water wherever it is too deep to stand.
+ else if((f==duck||f==penguin)&&!mounted&&!bonds::active&&waterDepth(x,y)>.24f*k){swimming=true;z=freeSurface(x,y);}
  else if(swimming)z=(bonds::active?ground:freeSurface(x,y))+cruise(x,y,k,phase);
  if(fly&&!mounted)z+=loft>=0?loft:1.44f+.29f*wave;
  if(f==frog&&!mounted)z+=.43f*mx(0,wave)*strideWeight;
@@ -38,7 +40,7 @@ void show(int t,float x,float y,float a,float phase,float k,U seed,float dive=1e
   axisY=side*cos1(bank)+up*sin1(bank);
   axisZ=up*cos1(bank)-side*sin1(bank);
   origin=origin+(up-axisZ)*.88f;
- }else if(!foldBody&&!mounted&&(swimming||fly)&&avian::lookOf(t)<0){
+ }else if(!foldBody&&!mounted&&(swimming||fly)&&f!=duck&&f!=penguin&&avian::lookOf(t)<0){
   // Bank around the spine. Keep the contact point and seat stationary.
   float roll=swimming?.062f*sin1(phase*2.1f+.8f):.092f*sin1(phase*2.4f)*strideWeight;
   V side=axisY;

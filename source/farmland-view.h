@@ -432,9 +432,9 @@ void flock(){
    double lap=__builtin_floor(t);float part=float(t-lap);U k=U((long long)lap&0xffffff);
    auto spot=[&](U n){float a=TAU*rand1(hash(id^n*977)),r=g.r*root(rand1(hash(id^n*977)+3));return V{cx+r*cos1(a),cy+r*sin1(a),0};};
    V a=spot(k),b=spot(k+1),e=b-a;float len=root(dot(e,e)),go=mn(.8f,len/4.2f),q=sat(part/mx(.05f,go));
-   float walk=q<1?1:0,s=sm(0,1,q);V p=a+e*s;
+   float walk=q<1?sat(8*mn(q,1-q)):0,s=sm(0,1,q);V p=a+e*s;
    float d=root(sq(p.x-X)+sq(p.y-Y));if(d>52||!visible({p.x,p.y,terrainZ(p.x,p.y)+.3f},.5f))continue;
-   float dip=walk?0:sm(.1f,.7f,sin1(T*5.2f+i*1.9f))*sm(-.4f,.2f,sin1(T*.9f+i));
+   float dip=q<1?0:sat(6*mn((part-go)/(1-go),(1-part)/(1-go)))*sm(.1f,.7f,sin1(T*5.2f+i*1.9f))*sm(-.4f,.2f,sin1(T*.9f+i));
    hen(p.x,p.y,angleOf(e.y,e.x),walk,dip,len*s*15,i==0?3:int(id>>9)%3,d);
   }
  }
