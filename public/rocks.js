@@ -357,10 +357,11 @@ globalThis.rocks=(()=>{
   }
   const poses=()=>new Float32Array(m.memory.buffer,m.boulderHeld(),20*m.boulderHands())
   const levelAt=(s)=>{let l=1;while(l<LEVELS-1&&s>=steps[l+1])l++;return l}
+  const heldLevel=(c,o,u)=>levelAt(c[o+3]*u.pixels/Math.max(.3,Math.hypot(c[o],c[o+1],c[o+2])))
   function drawHeld(u){
    const n=m.boulderHands();if(!n)return false
    shape();lights(u);const c=poses()
-   for(let o=0;o<n*20;o+=20)one(o,c,u,levelAt(c[o+3]*u.pixels/Math.max(.3,Math.hypot(c[o],c[o+1],c[o+2]))))
+   for(let o=0;o<n*20;o+=20)one(o,c,u,heldLevel(c,o,u))
    gl.bindVertexArray(null);return true
   }
   function outline(u,w,h,unit){
@@ -375,7 +376,7 @@ globalThis.rocks=(()=>{
    const pass=(ink,step,copies)=>{
     gl.uniform4f(body.at('rimInk'),...ink);gl.uniform2f(body.at('rimStep'),step/w,step/h)
     for(const [kind,a,o] of list){
-     if(kind==='held'){one(a,c,u,2,copies);continue}
+     if(kind==='held'){one(a,c,u,heldLevel(c,a,u),copies);continue}
      const site=a.data.slice(o,o+16);site[0]+=a.west-x;site[1]+=a.south-y
      const s=site[3]*u.pixels/Math.max(.3,Math.hypot(site[0],site[1],site[2]-u.camera[2])),l=levelAt(s)
      bench(site[8]);gl.bindBuffer(gl.ARRAY_BUFFER,stream);gl.bufferData(gl.ARRAY_BUFFER,site,gl.STREAM_DRAW);places(stream,0,copies)

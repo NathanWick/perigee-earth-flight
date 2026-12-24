@@ -22,7 +22,7 @@ void shape(int kind,bool bird,bool horns,float rock=1,U look=0,bool round=false)
    boulders::draw(pos(0,0,.12f*size),wide,tall,boulders::shapeOf(look),boulders::dress(look,0,years,damp),level);
    if(!round)boulders::draw(pos(.87f*size,0,.05f*size),wide*.45f,tall*.45f,boulders::shapeOf(look+9),boulders::dress(look+9,0,years,damp),level-1);
   }else if(kind==2){
-   oval(pos(0,0,.074f),{.126f,.15f,.091f},rgb(0x777e8e),6);
+   if(!boulders::hand(pos(0,0,.045f),.145f,.12f,8,0,0))oval(pos(0,0,.074f),{.126f,.15f,.091f},rgb(0x777e8e),6);
   }else if(kind==3||kind==9){
    V low=pos(0,0,.017f);
    rod(low,low+axisZ*.035f,.17f,.224f,strap,14);
