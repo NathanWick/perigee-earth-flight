@@ -80,7 +80,7 @@ its own starts with the last choice. The shared world never takes a player's sky
 - `craggy` in alpine.js skips the wide rock texture and the coarse light on steep faces, which pays for most of the new work.
 - The ground program now reads 15 textures of the 16 that WebGL 2 promises. Before adding another, share one. Texture unit 31 is taken.
 - Run `node source/test-mountainside.mjs`.
-- The vertex colour of land carries its broad slope in alpha codes 209 to 239, which otherwise mean the same as 255 (`tint` in earth.cpp, `flank` in alpine.js, for pass 0 and 1). Rock and snow follow that slope, so they don't end at the edge of a triangle. Near rings measure it over 16 m (`ringLean`), far rings over 64 m.
+- The vertex colour of land carries its broad slope in alpha codes 209 to 239, which otherwise mean the same as 255 (`tint` in earth.cpp, `flank` in alpine.js, for pass 0 and 1). Rock and snow follow that slope, so they don't end at the edge of a triangle. Near rings measure it over 16 m on the heights they already hold (`ringLean`), far rings over 64 m.
 
 ## Rocky outlines on far mountains
 
@@ -162,7 +162,7 @@ its own starts with the last choice. The shared world never takes a player's sky
 - `older(v)` turns `showers`, `soils` and `flows` of older saves into rows. New files carry an empty `flows` so that an older build can still open them.
 - Floods: the damp ground a flood leaves is dated too. Each 8 m patch in `source/flood.h` has `damp` (which metres), `dries` (when, on the flood's own clock `era`) and `fade`. Nothing dries it; `soilWetness` reads the date. Standing water still sinks as before, and moving water is still simulated.
 - `source/floodsave.h` writes block 6 of the save: one row for a damp patch, two more for its water, and the shape of the surface only while it moves. Every word stays a plain number under 2^24, because `decode` in world-vault.js checks world files. Rows of single metres from older saves are still read. While a save is loading, don't ask `ground::` anything: it sees half the water, and its wrong answer stays cached. `sheets::settle` does that at the end.
-- A page that doesn't know these rows drops the flood when it opens such a world, and its next autosave keeps it that way. So they come in two releases. In the first, `sheets::dated` is false: the game reads both kinds and still writes a row for each metre. Set it to true only in a release after that one is live everywhere, and delete `byMetre` and `namesByMetre` with it. `source/play-old-page.cjs` plays both pages against each other. Any later change to a saved format needs the same two steps.
+- A page that doesn't know a new kind of row drops that part when it opens such a world, and its next autosave keeps it that way. So these rows came in two releases: build 346 read both kinds and still wrote a row for each metre, a later one writes only these. Any later change to a saved format needs the same two steps. `source/play-old-page.cjs` plays an old and a new page against each other.
 - Tests: `source/test-dated-weather.mjs`, `source/test-flood-dates.mjs`.
 
 
