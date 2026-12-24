@@ -36,8 +36,9 @@ for(const g of gameList)for(const mode of g.modes){
  const run=gameRun(g,mode)
  assert(run.left>0&&g.results.at(-1).if===undefined,'a game ends and always has a result')
  // Text only names things that exist.
- const known=new Set([...Object.keys(g.vars),'left','gain','label','mass','points','species'])
- for(const t of [...g.show.map(r=>r[1]),...g.rules.map(r=>r.say||''),...g.results.map(r=>r.text)])for(const [,k] of t.matchAll(/\{(\w+)\}/g))assert(known.has(k),g.id+' names '+k)
+ const known=new Set([...Object.keys(g.vars),'left','gain','label','mass','points','species']),both=k=>[...g[k]||[],...mode[k]||[],...g.scene?.[k]||[]]
+ assert(both('show').length)
+ for(const t of [...both('show').map(r=>r[1]),...both('rules').map(r=>r.say||''),...both('results').map(r=>r.text)])for(const [,k] of t.matchAll(/\{(\w+)\}/g))assert(known.has(k),g.id+' names '+k)
 }
 
 const kill=(o={})=>({outcome:'killed',by:'player',pet:false,sex:'male',stage:'adult',points:0,horn:0,mass:0,label:'Animal',...o})
@@ -90,13 +91,13 @@ const kill=(o={})=>({outcome:'killed',by:'player',pet:false,sex:'male',stage:'ad
   performance:{now:()=>env.now},setInterval:()=>{env.timers++;return 1},clearInterval(){env.timers=0},getComputedStyle:()=>({visibility:'visible'}),
   document:{hidden:false,createElement:()=>new Node(),getElementById:$,body:{classList:{contains:()=>false}}}}
  // `s` and the other globals change during play, as in the game.
- const code=['signals','game-list','games'].map(file).join('\n').replaceAll('globalThis.','G.')
+ const code=['signals','game-list','game-cast','games'].map(file).join('\n').replaceAll('globalThis.','G.')
  const {signals,games}=Function('W','with(W){'+code.replace(/^const /gm,'var ')+'\nreturn {signals:G.signals,games:G.games}}')(new Proxy(world,{has:(t,k)=>k in t||k==='signals'||k==='$',get:(t,k)=>k==='signals'?env.G.signals:k==='$'?$:t[k]}))
  const beat=(n=1)=>{for(let i=0;i<n;i++){env.now+=1000;games.step()}}
  assert(!signals.live('animal')&&!signals.live('travel')&&!games.active&&!env.timers,'nothing runs without a game')
  const before=JSON.stringify(world.s)
  games.open()
- assert.deepEqual(env.dial.items.map(i=>i.name),['Timed hunt','Distance dash'])
+ assert.deepEqual(env.dial.items.map(i=>i.name),['Timed hunt','Rival camps','Rock storm','Distance dash'])
  env.dial.items[0].children[0].choose()
  assert.equal(games.active.id,'hunt');assert.deepEqual(picked,[4],'the hunt hands over the rifle');assert(!nodes.gameCard.hidden)
  signals.report('animal',kill({points:10,mass:100}))

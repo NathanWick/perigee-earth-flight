@@ -5,7 +5,7 @@
 // sleeps. Pieces last for the session and are never saved.
 // Metres, kilograms, seconds. Axes are chart east, chart north and up.
 const pieces=(()=>{
- const limit=(n,a,b)=>Math.max(a,Math.min(n,b)),most=48,shown=24,row=20,step=1/60
+ const limit=(n,a,b)=>Math.max(a,Math.min(n,b)),most=48,shown=96,row=20,step=1/60
  const list=[]
  let lag=0,buffer
  // Half length, half width, half height. A round shape also touches the
@@ -79,6 +79,7 @@ const pieces=(()=>{
    const c=physicalBodies.point(o,...q.p,reach)
    if(!c||c.gap>=0)continue
    const {nx,ny,gap}=c,[east,north]=o.velocity||[0,0],into=(east-q.v[0])*nx+(north-q.v[1])*ny
+   if(into>1)things.met?.(q,['part',q.shape],o,()=>({speed:into,push:into*q.mass,kg:q.mass,at:[...q.p],n:[-nx,-ny,0],by:'other'}))
    if(o.push){
     if(into<.3)continue
     const lost=things.strike(o,-nx,-ny,into,q.mass,-gap)
@@ -137,7 +138,7 @@ const pieces=(()=>{
  function draw(m,x,y){
   if(!m.pieceRows)return
   if(!buffer||buffer.buffer!==m.memory.buffer)buffer=new Float32Array(m.memory.buffer,m.pieceRows(),1+row*shown)
-  const near=list.map(q=>[(q.p[0]-x)**2+(q.p[1]-y)**2,q]).filter(a=>a[0]<260**2).sort((a,b)=>a[0]-b[0]).slice(0,shown)
+  const near=[...list,...globalThis.games?.rows||[]].map(q=>[(q.p[0]-x)**2+(q.p[1]-y)**2,q]).filter(a=>a[0]<260**2).sort((a,b)=>a[0]-b[0]).slice(0,shown)
   buffer[0]=near.length
   near.forEach(([,q],i)=>buffer.set([q.kind.id,...q.p,...q.axes[0],...q.axes[1],q.size,q.paint,q.style],1+row*i))
  }
