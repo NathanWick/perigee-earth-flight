@@ -722,7 +722,7 @@ const alpine=(()=>{
      return;
     }
     paint=color.rgb;receiveSun=color.a;pelage=vec3(0.);titanHide=vec4(0.);flank=vec2(0.);
-    // Dry land with codes 209..239 carries its broad slope (crag-land.h).
+    // Codes 209..239 stand for 255 and carry the broad slope (crag-land.h).
     if(terrain==1&&pass<2&&color.a>.818&&color.a<.939){flank=vec2((color.a*255.-209.)/20.,1.);receiveSun=1.;}
     if(pass==0&&color.a>.312&&color.a<.815){
      ivec4 v=ivec4(color*255.+.5);

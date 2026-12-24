@@ -19,7 +19,7 @@ constexpr float probe=32;
 // Off where the engine draws without a graphics card, on other planets and
 // through a strong lens, where an animal on a ridge must not be hidden.
 bool scoped;
-bool active(){return enabled&&gpu&&!scoped&&!planet::id&&!regolith::active&&!inspectEdits&&!mapLens;}
+bool active(){return enabled&&gpu&&!scoped&&!planet::id&&!regolith::active&&!mapLens;}
 // Places where something was built. The shape there stays the real one.
 B settled[2048];
 int slot(int i,int j){return seed(i,j)&16383;}

@@ -492,7 +492,7 @@ API(diveLevel) float diveLevel(float x,float y,float k,float phase){
 #include "village.h"
 #include "sanctuary.h"
 #include "pinecrest.h"
-constexpr int CAP=1000000,PIX=1600*1000;
+constexpr int CAP=1100000,PIX=1600*1000;
 struct Vert{V p;U c;};
 struct Hull{short x,y,z;signed char nx,ny,nz;B gear,nozzle,unused,r,g,b,a;};
 Hull craft[140000];
@@ -1292,8 +1292,8 @@ void groundFace(const Grid &a,const Grid &b,const Grid &c){
   if(inspectEdits&&!regolith::active&&ab(p.local.x)<192&&ab(p.local.y)<192)
    ink=soilInk(ink,terrainOrigin.x+p.local.x,terrainOrigin.y+p.local.y);
   U rgb=pack(ink*shade);
-  // Codes 209..239 are dry land with its broad slope, for the detail that
-  // mountainside.js paints on it. The triangles alone would show their edges.
+  // Codes 209..239 mean the same as 255 and carry the broad slope, for the
+  // detail that mountainside.js paints on it. The triangles alone would show their edges.
   if(p.cover>=1)return p.steep>=1&&cragLand::active()?(rgb&0xffffffu)|(U(209.5f+20*mn(1.5f,p.steep-1))<<24):rgb;
   return (rgb&0xffffffu)|(U(240.5f+15*p.cover)<<24);
  };
@@ -1639,7 +1639,7 @@ void ringCrags(const Ring &r){
  if(level<cragLand::crags||level>cragLand::most||!cragLand::active())return;
  // Fewer on a slow computer, whose rings have fewer cells, and from high up,
  // where rivers need the room and few ridges stand against the sky.
- constexpr int bins=32;const int budget=380*N*N/1296*(1-.55f*sm(220,510,h));
+ constexpr int bins=32;const int budget=260*N*N/1296*(1-.55f*sm(220,510,h));
  int found[bins+1]={};
  // Cells from either side of the ring.
  auto margin=[at=r.at](int i,int j){
