@@ -682,7 +682,7 @@ const companions=(()=>{
     r.visualZ=r.swimming?mesh.terrainLevel(r.x,r.y)-Math.min(mesh.waterDepth(r.x,r.y),.54*r.scale):z+lag*Math.exp(-dt*19)
    }
    if(!survey&&placed&&!r.publicPen&&!r.yard&&!r.journey&&!housed&&owner!==-5&&typeof blowLoose==='function'&&
-     blowLoose(r,windDt,mesh,r.visualZ,.7+.3*r.scale)){
+     blowLoose(r,windDt,mesh,r.visualZ,things.mass('animal',r))){
     const floor=mesh.elevation(r.x,r.y)
     r.visualZ=floor+r.windHeight
     if(owner===-4){r.cx=r.x;r.cy=r.y;r.cz=r.z=floor;r.range=0}
