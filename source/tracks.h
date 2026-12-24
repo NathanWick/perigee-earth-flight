@@ -2,6 +2,8 @@ extern float X,Y;
 // Footfalls are session events. Index solids as columns are created so
 // a landing only visits nearby construction, never all world objects.
 // A tree, shrub, or grass query instead tests a small footprint hash.
+// Titans flatten trees, so a print is a change of the grove at that place.
+namespace grove {extern U treeStamp;void touch(float x,float y,float r);}
 namespace tracks {
 constexpr int slots=768,buckets=4096;
 int buildings[buckets],next[MAXCOL],head[buckets],links[slots*9],ids[slots*9];
@@ -25,7 +27,7 @@ void registerColumn(int k,int x,int y){
 }
 void reset(){
  memset(buildings,0,sizeof buildings);memset(head,0,sizeof head);
- occupied=entries=pointer=0;++serial;dirty=7;
+ occupied=entries=pointer=0;++serial;dirty=6;++grove::treeStamp;
 }
 void index(int id){
  auto &p=prints[id];
@@ -50,15 +52,18 @@ API(giantStep) int stamp(float x,float y,float yaw,float k,int soft){
   auto &q=prints[ids[t-1]];
   if(sq(x-q.x)+sq(y-q.y)<4&&sq(q.c-p.c)+sq(q.s-p.s)<.001f)return 0;
  }
+ // The oldest print of all makes room, and what it pressed down stands again.
+ if(occupied==slots)grove::touch(prints[pointer].x,prints[pointer].y,260);
+ grove::touch(x,y,206*k);
  prints[pointer]=p;
  if(occupied==slots){
   entries=0;memset(head,0,sizeof head);for(int a=0;a<slots;a++)index(a);
  }else{index(pointer);occupied++;}
  pointer=(pointer+1)%slots;++serial;
  float d2=sq(x-X)+sq(y-Y);
- if(d2<sq(2540)){stored=false;dirty|=1;}
+ if(d2<sq(2540))stored=false;
  if(d2<sq(362))dirty|=2;
- int changed=0;
+ int changed=0,west=0,east=0,south=0,north=0;
  if(soft)return 0;
  for(int u=i-1;u<=i+1;u++)for(int v=j-1;v<=j+1;v++){
   for(int t=buildings[bucket(u,v)];t;t=next[t-1]){
@@ -67,10 +72,11 @@ API(giantStep) int stamp(float x,float y,float yaw,float k,int soft){
    // Flatten above-ground blocks only. Leave excavations and ground intact.
    memset(b.cell+LOW,0,b.top-b.base);
    b.top=b.base;while(b.top>b.base-LOW&&!b.get(b.top-1))--b.top;
-   ++changed;
+   if(!changed++){west=east=b.x;south=north=b.y;}
+   west=mn(west,b.x);east=mx(east,b.x);south=mn(south,b.y);north=mx(north,b.y);
   }
  }
- if(changed){dirty|=4;stored=false;++revision;}
+ if(changed){dirty|=4;stored=false;++revision;bedCache::brush((west+east)/2,(south+north)/2,mx(east-west,north-south)/2+5);}
  return changed;
 }
 // Camera-local ground mask. Regenerate only on a new print or cell crossing.
