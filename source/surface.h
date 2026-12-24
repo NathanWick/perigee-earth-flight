@@ -106,13 +106,16 @@ void draw(){
   wood=grove::woodOverlay;
   batch[Trees].valid=batch[Grass].valid=false;
  }
- if(planted!=nonWood||(tracks::dirty&1)){
+ if(planted!=nonWood){
   planted=nonWood;
-  batch[Land].valid=batch[Trees].valid=batch[Grass].valid=false;
-  const bool placed=!(tracks::dirty&1)&&grove::elsewhere(known,[](const grove::Spot &a){
-   terrainBands::shaded(a.x,a.y,a.r+38);return true;
+  // A change further off than the forest is drawn waits for the usual refresh.
+  bool close=false;
+  const bool placed=grove::elsewhere(known,[&](const grove::Spot &a){
+   terrainBands::shaded(a.x,a.y,a.r+38);
+   close|=mx(ab(a.x-X),ab(a.y-Y))<2540+a.r;return true;
   });
-  if(!placed)terrainBands::reset();
+  if(!placed)terrainBands::shaded();
+  if(!placed||close)batch[Land].valid=batch[Trees].valid=batch[Grass].valid=false;
  }
  known=grove::treeStamp;
  if(thatch::repaint){
