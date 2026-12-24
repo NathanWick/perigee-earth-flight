@@ -46,7 +46,8 @@ void piece(V origin,const float *q){
  }else if(kind==8){
   // A drifting rock, one metre from its middle to its skin.
   V x=axisX,y=axisY,z=axisZ;axisX=f;axisY=r;axisZ=u;
-  hollows::boulder(origin,{1.06f,.98f,.9f},mix(rgb(0x8d8478),rgb(0x6f5a4c),.2f*(style%5)),71+13*style,size>1.5f?9:7);
+  if(gpu&&boulders::live)boulders::part(origin,{1.02f,.96f,.95f},mix(rgb(0x8d8478),rgb(0x6f5a4c),.2f*(style%5)),71+13*style,size>1.5f?2:1);
+  else hollows::boulder(origin,{1.06f,.98f,.9f},mix(rgb(0x8d8478),rgb(0x6f5a4c),.2f*(style%5)),71+13*style,size>1.5f?9:7);
   axisX=x;axisY=y;axisZ=z;
  }else if(kind==9){
   // A crate of food with a lid, bands and a leaf green tag.

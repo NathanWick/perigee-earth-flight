@@ -727,6 +727,8 @@ const alpine=(()=>{
      ivec4 v=ivec4(color*255.+.5);
      pelage=vec3(0.,0.,-50.-float((v.r&3)+4*(v.g&3)));receiveSun=1.;
     }
+    // Code 64 is stone that the engine draws itself, such as the bed of an ore.
+    if(color.a>.2495&&color.a<.2525){pelage=vec3(0.,0.,-68.);receiveSun=1.;}
     // Code 79 is a cut log. Each corner says where it lies on the bark.
     if(color.a>.3085&&color.a<.312){
      ivec4 v=ivec4(color*255.+.5);
@@ -936,6 +938,30 @@ const alpine=(()=>{
     vec2 k=clamp(vec2(dot(n,key),dot(rough,key))*.78+.2+vec2(n.z,rough.z)*.18,0.,1.);
     return col*(vec3(.50,.60,.73)+k.y*(1.-shade)*vec3(.71,.57,.38))/(vec3(.50,.60,.73)+k.x*vec3(.71,.57,.38))+glow;
    }
+   ${globalThis.rocks?.ink||'vec4 stoneInk(vec3 p,vec3 dx,vec3 dy,float id,inout vec3 n,float rough){return vec4(.54);} float stoneCloud(vec3 p){return .5;}'}
+   // The stone of public/rocks.js on anything else. The colour stays, the
+   // surface breaks it up and catches the light.
+   vec3 stoneCoat(vec3 col,vec3 rel,vec3 n,float id,float size,float amount){
+    // An even part of the 1024 m that the camera's own place wraps at.
+    vec3 p=vec3(fieldPhase+vec2(rel.x/chartEast,rel.y),camera.z+rel.z)/size,rough=n;
+    vec4 t=stoneInk(p,dFdx(rel)/size,dFdy(rel)/size,id,rough,1.7*amount);
+    vec3 key=normalize(vec3(sunSlope,1.));
+    vec2 k=clamp(vec2(dot(n,key),dot(rough,key))*.78+.2+vec2(n.z,rough.z)*.18,0.,1.);
+    float patch_=stoneCloud(p*.9);
+    vec3 c=(.42+1.08*t.r)*mix(vec3(.86,.87,.90),vec3(1.12,1.09,1.03),t.a)*mix(vec3(.90,.92,.96),vec3(1.09,1.04,.96),patch_);
+    c*=(vec3(.50,.60,.73)+k.y*vec3(.71,.57,.38))/(vec3(.50,.60,.73)+k.x*vec3(.71,.57,.38));
+    return col*mix(vec3(1.),c,amount);
+   }
+   // Bare faces, too steep for soil. Farther off the mountainside takes over.
+   vec3 rockFace(vec3 col,vec3 rel,float dist){
+    vec3 n=normalize(cross(dFdx(rel),dFdy(rel)));if(n.z<0.)n=-n;
+    float steep=length(n.xy)/max(.05,n.z);
+    if(dist>260.||steep<.42)return col;
+    // Turf and snow lie on it where they can hold on.
+    float loose=smoothstep(.02,.10,col.g-max(col.r,col.b))+smoothstep(.66,.84,min(col.r,min(col.g,col.b)));
+    float bare=smoothstep(.45,1.05,steep-.35*min(1.,loose))*(1.-smoothstep(60.,260.,dist));
+    return bare>.01?stoneCoat(col,rel,n,3.+${globalThis.rocks?.first??7}.,3.2,bare):col;
+   }
    vec3 soilGrain(vec2 offset,float dist){
      vec2 patchUV=(fieldPhase+offset)/1024.;
      vec3 tuft=texture(grass,mat2(19.,-8.,8.,19.)*patchUV).rgb;
@@ -954,7 +980,10 @@ const alpine=(()=>{
     if(rimInk.a>0.){outColor=rimInk;return;}
     vec3 col=paint;
     vec3 streetGlow=vec3(0.);
-    if(pelage.z<-49.){
+    if(pelage.z<-66.&&pelage.z>-70.){
+     vec3 rel=axes*point,n=normalize(cross(dFdx(rel),dFdy(rel)));if(dot(n,rel)>0.)n=-n;
+     if(boleCount>=0)col=stoneCoat(col,rel,n,${globalThis.rocks?.first??7}.,1.6,1.-smoothstep(25.,60.,length(rel)));
+    }else if(pelage.z<-49.){
      if(boleCount>=0){
       vec3 rel=axes*point,n=normalize(cross(dFdx(rel),dFdy(rel)));if(dot(n,rel)>0.)n=-n;
       if(pelage.z<-70.){
@@ -1055,6 +1084,7 @@ const alpine=(()=>{
      // Wrap the camera in JS double precision, then add local rays. Rotate
      // and bend the fine fibres with the coarse layer to break up tiling.
      col*=soilGrain(delta.xy,dist);
+     if(boleCount>=0)col=rockFace(col,delta,dist);
      // Far triangles may span a whole stream. Recover its coverage
      // until the native animated water can resolve both banks.
      vec2 chartRay=vec2(delta.x/chartEast,delta.y);

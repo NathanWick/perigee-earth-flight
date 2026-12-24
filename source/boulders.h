@@ -230,6 +230,7 @@ Paint dress(U id,float snow,float years,float damp){
  V c=colour(id);
  return {ages::worn(c,ages::Stone,years,damp,.6f*rand1(id+13)),ages::worn(c*1.1f,ages::Stone,years,damp,1),snow};
 }
+bool live;
 // The engine's own drawing, for computers without a graphics card, other
 // planets, and the shadows by lamplight.
 void draw(V at,float wide,float tall,int shape,const Paint &paint,int level,float dx=0,float dy=0){
@@ -240,13 +241,35 @@ void draw(V at,float wide,float tall,int shape,const Paint &paint,int level,floa
  for(int i=first[level];i<first[level+1];i+=3){
   const auto &a=m.p[corner[i]],&b=m.p[corner[i+1]],&c=m.p[corner[i+2]];
   if(a.z<-900&&b.z<-900&&c.z<-900)continue; // in the ground
+  if(gpu&&!shadowPass){
+   // Light every corner by its own direction, so the stone looks round.
+   auto corner=[&](const Point &p){
+    V n=axisX*(p.nx/(wide*dot(axisX,axisX)))+axisY*(p.ny/(wide*dot(axisY,axisY)))+axisZ*(p.nz/(tall*dot(axisZ,axisZ)));
+    n.x-=dx*n.z;n.y-=dy*n.z;n=norm(n);
+    V col=mix(paint.base,paint.top,sm(.35f,.85f,n.z))*(.55f+.5f*p.shade/127.f);
+    return bead(place(p),sheen(n,mix(col,rgb(0xeaf5ff),paint.snow*sm(.40f,.72f,n.z))));
+   };
+   soft(corner(a),corner(b),corner(c));continue;
+  }
   float up=(a.nz+b.nz+c.nz)*(1/381.f),dark=(a.shade+b.shade+c.shade)*(1/381.f);
   V col=mix(paint.base,paint.top,sm(.35f,.85f,up))*(.55f+.5f*dark);
   col=mix(col,rgb(0xeaf5ff),paint.snow*sm(.40f,.72f,up));
   surface(place(a),place(b),place(c),col);
  }
 }
-bool live;
+// Code 64 tells the shader that this is stone (stoneCoat in alpine.js).
+void grain(int start){
+ if(!live||!gpu||shadowPass)return;
+ for(int k=start;k<count;k++)verts[k].c=(verts[k].c&0xffffff)|(64u<<24);
+}
+// A stone that belongs to something else, such as the bed of an ore. It is
+// one metre wide in the axes of the moment.
+void part(V at,V size,V col,U id,int level){
+ const int start=count;const V x=axisX,y=axisY;
+ axisY=y*(size.y/size.x);
+ draw(at,size.x,size.z,shapeOf(id),{col,col*1.12f,0},level);
+ axisY=y;grain(start);
+}
 bool carded(){return live&&gpu&&!planet::barren();}
 // Rocks that somebody carries, threw or set down. The card draws the same
 // mesh in the pose it is in, so a rock never changes when it is picked up.
