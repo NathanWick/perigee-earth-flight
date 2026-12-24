@@ -75,9 +75,9 @@ void publish(int id){
 void narrow(Scope &s){
  namespace lake=runoff::river::lake;
  const bool local=!runoff::reach::count&&!lake::used&&!lake::previous&&!runoff::flood::used&&!regions::size&&!runoff::surge::active&&!runoff::boil::count;
- const bool partial=local&&s.local&&s.resets==runoff::resets&&s.rain==runoff::precipitation::stamp;
+ const bool partial=local&&s.local&&s.resets==runoff::resets&&s.rain==runoff::swell::stamp;
  const U since=s.epoch;
- s={local,runoff::epoch,runoff::resets,runoff::precipitation::stamp,-1e9f,1e9f,-1e9f,1e9f};
+ s={local,runoff::epoch,runoff::resets,runoff::swell::stamp,-1e9f,1e9f,-1e9f,1e9f};
  if(!partial)return;
  s.left=s.bottom=1e9f;s.right=s.top=-1e9f;
  for(int i=0;i<runoff::tiles;i++){

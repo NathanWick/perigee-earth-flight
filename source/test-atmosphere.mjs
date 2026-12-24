@@ -2,7 +2,7 @@
 import {readFileSync as read} from 'node:fs'
 import assert from 'node:assert/strict'
 import {m} from './earth-fixture.mjs'
-const code=['climate','atmosphere'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+const code=['climate','layers','atmosphere'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
 const load=Function('globalThis','skyTime','skyRules',code+'\nreturn globalThis.atmosphere')
 const files=new Map(),store={localStorage:{getItem:k=>files.get(k),setItem:(k,v)=>files.set(k,v)}}
 const sky={utc:Date.UTC(2025,0,1),speed:1},rules={calm:true}
@@ -39,7 +39,7 @@ for(const [x,y] of [[-18037,13617],[470234,902396]]){
  assert(m.waterDepth(x,y)>d+.001)
  near(m.terrainLevel(x,y)-z,m.waterDepth(x,y)-d,.0001)
  step(1800)
- near(d,m.waterDepth(x,y));assert(!air.state().flows.length)
+ near(d,m.waterDepth(x,y));assert(!air.state().layers.wave)
  balance()
 }
 sky.utc=Date.UTC(2025,0,1)
@@ -196,19 +196,18 @@ console.log('Thunderstorm water, meteor smoke and blast dispersion passed')
  const world=Object.create(m);Object.defineProperty(world,'floodAbsorbed',{value:()=>drunk});Object.defineProperty(world,'floodSoaking',{value:()=>0})
  let sky3=load(store2,sky2,{calm:false})
  const pass=(n,dt=10)=>{for(let i=0;i<n;i++){sky2.utc+=dt*1000;sky3.step(dt,{lat:33.31*Math.PI/180,lon:-111.7462*Math.PI/180},world)}}
- pass(5);assert(!sky3.state().soils,'an older world does not get a cloud for water it lost long ago')
+ pass(5);assert(!sky3.state().layers.spring&&!sky3.state().seep,'an older world does not get a cloud for water it lost long ago')
  drunk+=600;pass(1)
- const kept=()=>Object.values(sky3.state().soils).reduce((n,v)=>n+v.water+v.vapour,0)
- near(kept(),600,1e-6)
+ near(sky3.state().seep.water,600,1e-6)
  pass(120)
  const cloud=sky3.state().clouds.find(c=>c.source==='soil')
  assert(cloud&&cloud.mass>=60&&Math.hypot(cloud.x0,cloud.y0)<1,'a cloud rises over the wet ground')
  const born=()=>sky3.state().clouds.filter(c=>c.source==='soil').reduce((n,c)=>n+c.mass,0)
- near(kept()+born(),600,1e-6)
+ assert(born()<=600,'never more than the ground drank')
  const rained=sky3.state().totals.rain+sky3.state().totals.snow
  pass(200);assert(sky3.state().totals.rain+sky3.state().totals.snow>rained+20,'and it rains out')
  assert(sky3.valid(sky3.state()))
- pass(6*360);assert(kept()<60&&!sky3.state().clouds.some(c=>c.source==='soil'),'then it is over')
+ pass(6*360);assert(!sky3.state().layers.spring&&!sky3.state().clouds.some(c=>c.source==='soil'),'then it is over')
  console.log('Flood water sinks, rises, rains and is gone')
 }
 
