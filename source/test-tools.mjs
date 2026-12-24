@@ -101,6 +101,21 @@ for(const {name,up,out,hit,mark,set,down} of strokes){
  assert(Math.hypot(seen[0][0]-seen[2][0],seen[0][1]-seen[2][1])<.02,`every blow of the ${name} is the same`)
 }
 
+// A wrist bends about 20 degrees toward the thumb and 35 the other way. No hold
+// asks for more, at rest or through a blow, so the forearm runs on into the hand.
+const swung={...held,Longsword:c=>{m.longBlade(1);c[248]=2},Cut:c=>{c[248]=2;c[250]=3},Tree:c=>{c[182]=1;c.set([.05,1.3,-.12,2],115)},Torch:c=>c[180]=1}
+delete swung.Staff
+for(const [name,set] of Object.entries(swung))for(const t of [1,.08,.16,.25,.34,.42,.5,.62,.75,.9]){
+ hold(c=>{set(c);c[c[182]?181:249]=t},3);m.longBlade(0)
+ const palms=floats(m.toolPalms(),552)
+ // The second hand of the torch is empty.
+ for(const o of name==='Torch'?[0]:[0,276])if(palms[o]){
+  const row=(bone,k)=>{const v=[0,1,2].map(i=>palms[o+4+16*bone+4*k+i]),l=Math.hypot(...v);return v.map(x=>x/l)},dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
+  const arm=row(0,1),side=Math.atan2(dot(arm,row(1,0)),dot(arm,row(1,1)))*180/Math.PI,over=Math.asin(dot(arm,row(1,2)))*180/Math.PI
+  assert(side>-20&&side<35&&Math.abs(over)<20,`${name} at ${t}: the wrist bends ${side.toFixed(0)} sideways and ${over.toFixed(0)} over`)
+ }
+}
+
 // Two hands on one handle: through every cut of the longsword, and with the
 // rifle, neither arm runs into the other, into a hand or into the tool, and the
 // lens never looks inside a sleeve. On a wide window and on an upright phone.
@@ -130,4 +145,4 @@ assert(cuts[0][2]<cuts[1][2]-.2||cuts[0][1]<cuts[1][1]-.2,'one cut falls, the ne
 const count=()=>hold(c=>c.set([0,.8,.6,0,.6,-.8],10),3).triangles,before=count(),z=m.elevation(0,-1.6)
 m.woodChips(0,-1.6,z+1,1.57,12,3,5)
 clock+=.5;assert(count()>before+100,'chips fly');clock+=.9;assert(count()>before+100,'chips lie on the ground');clock+=3;assert(count()<before+60,'chips are gone')
-console.log(`Held tools: ${kinds.length} models, ${points} points, ${Object.keys(held).length} grips, one-handed strokes, clear arms and chips passed`)
+console.log(`Held tools: ${kinds.length} models, ${points} points, ${Object.keys(held).length} grips, one-handed strokes, clear arms and chips, and wrists that bend like real ones passed`)

@@ -1716,6 +1716,7 @@ void handGeometry(){
    V delta=hand-shoulder,axis=norm(delta);
    V pole=right*(k*.61f)-V{0,0,1}-forward*(.32f+motion.wind);
    wrist=mix(shoulder,hand,.48f)+norm(pole-axis*dot(pole,axis))*root(mx(.003f,sq(.349f)-.25f*dot(delta,delta)));
+   if(!slab&&dot(handle,handle)>.01f)wrist=figure::elbowRound(shoulder,hand,handle,wrist);
    figure::Glove work=gloves(style,false);
    V root;
    if(slab)root=figure::cradle(hand,slab[0],slab[1],pocket::Half,pocket::Thick,pocket::state[0],k,work);
@@ -1726,6 +1727,7 @@ void handGeometry(){
    return;
   }
   V root;const int bare=count;
+  if(!slab&&dot(handle,handle)>.01f)wrist=figure::elbowFor(hand,handle,wrist,k,right,up,front,.27f);
   if(slab)root=figure::cradle(hand,slab[0],slab[1],pocket::Half,pocket::Thick,pocket::state[0],k,leather);
   else if(dot(handle,handle)>.01f)root=figure::grip(hand,handle,wrist,radius,k,leather);
   else{
@@ -2202,7 +2204,7 @@ void handGeometry(){
   V tip=at(.048f+.17f*dip,-.062f+bob*.53f+kick*.225f-.31f*dip,1.73f);
   V axis=norm(tip-g),side=norm(cross(axis,up)),top=norm(cross(side,axis));
   toolkit::draw(toolkit::Rifle,g,top,axis);
-  glove(g+axis*.47f,at(-.12f,-1.52f,.41f),-1,axis,.034f);
+  glove(g+axis*.47f,at(-.12f,-1.52f,.41f),-1,axis,.0275f);
   V slide=g+axis*(.150f-.105f*pull)+side*.024f+top*.012f;
   // The handle lies down when the bolt is shut and lifts to let it slide.
   const V arm=norm(side*mix(.82f,1.f,dip)+top*mix(-.57f,.35f,dip)),grip=slide+arm*.062f;
