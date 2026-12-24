@@ -52,7 +52,7 @@ function helpers(){
    [...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim())
  }
  // World views, aiming marks and full-screen layers are meant to be covered.
- const scenery='#gpu,#alpine,#space,#pocketGlass,#shade,#wheelShield,#load,script,style,#marketCaption,#godPan,#godPins,#divineArms,#aim,#jointPins,.postTarget,#costRects,#godRing,#godTarget,#questFilm,#dialCore,#pressTag'
+ const scenery='#gpu,#projected,#alpine,#space,#pocketGlass,#shade,#wheelShield,#load,script,style,#marketCaption,#godPan,#godPins,#divineArms,#aim,#jointPins,.postTarget,#costRects,#godRing,#godTarget,#questFilm,#dialCore,#pressTag'
  window.overlaps=()=>{
   const list=[]
   const walk=(e,alpha)=>{
