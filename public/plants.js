@@ -171,6 +171,11 @@ globalThis.plants=(()=>{
   }
   for(let j=0;j<6;j++){const a=j*TAU/6+.4*r();branch([.06*Math.cos(a),.06*Math.sin(a),-.04],unit([Math.cos(a)*.8,Math.sin(a)*.8,1]),.42,.058,.04*j)}
  }
+ // Leaves or flowers spread evenly over a ball with a dark heart.
+ function cushion(b,r,n,put,heart){
+  b.ball({at:[0,0,0],r:[.76,.76,.76],mat:M.stem,col:heart,broad:1,lat:8,lon:14,flex:.02,order:0})
+  for(let k=0;k<n;k++){const j=(k*61)%n,z=1-2*(j+.5)/n,w=Math.sqrt(1-z*z),a=j*GOLD,R=.84+.06*r();put([w*Math.cos(a)*R,w*Math.sin(a)*R,z*R],k)}
+ }
  const kinds=[
   {name:'Radish',tall:.40,make(b,r){root(b,0xe93a63,.10,.075,{form:t=>Math.pow(Math.sin(Math.PI*Math.min(1,t*.96+.02)),.8)});whorl(b,r,11,(j,t)=>({at:[0,0,.14*(j>1)],up:1.25-.35*(1-t),bend:1.05,len:.34*(.75+.35*r()),wide:.06,mat:M.lobed,shape:'petal',wave:.2}))}},
   {name:'Tomato',tall:1.05,make(b,r){fruiting(b,r,{tall:.98,limbs:11,wide:.26,leaves:4,leaf:.19,broad:.33,mat:M.lobed,fruits:9,fruit(b,at,j,az,o){b.ball({at,r:[.062,.062,.052],ribs:5,deep:.07,col:0xe8321f,lat:9,lon:15,...o});b.flower({at:plus(at,[0,0,.052]),n:5,len:.045,wide:.008,cup:.1,shape:'lance',mat:M.leaf,col:0x5d8c38,...o,order:.5})}})}},
@@ -219,7 +224,11 @@ globalThis.plants=(()=>{
     for(let k=0;k<7;k++)b.leaf({at:plus(t,[0,0,.02+.012*k]),az:k*GOLD,up:1.38,bend:.12,len:.10,wide:.0011,shape:'needle',mat:M.grain,col:0xf0d184,order:Math.min(1,j/7+.35+.08*k),flex:1,segs:2})}}},
   {name:'Millet',tall:1.2,make(b,r){for(let j=0;j<3;j++){const a=j*2.1,h=.88-.10*j,p=[.035*Math.cos(a),.035*Math.sin(a),0],t=[p[0]*2.4,p[1]*2.4,h];b.tube([p,[p[0]*1.5,p[1]*1.5,h*.5],t],[.008,.007,.005],{col:0x86a04c,order:.25*j,flex:.7});for(let k=0;k<5;k++)b.leaf({at:[p[0]*1.4,p[1]*1.4,h*(.15+.17*k)],az:a+k*2.7,up:1.1,bend:1.6,len:.46,wide:.018,shape:'strap',mat:M.strap,col:[0x6e8f3d,0x7f9f46][k%2],order:Math.min(1,.18*k+.2*j),segs:6,flex:.85});b.ball({at:plus(t,[0,0,.13]),r:[.032,.032,.145],form:s=>Math.pow(Math.sin(Math.PI*(.04+.92*s)),.45),height:s=>s*2-1,tilt:.12,az:a,col:j%2?0xb9573a:0xa03c2c,mat:M.grain,lat:9,lon:11,order:.03+.2*j,flex:.8})}}},
   {name:'Cabbage',tall:.34,make(b,r){for(let j=0;j<18;j++){const t=j/18,i=1-t;b.leaf({at:[.02*Math.cos(j*GOLD),.02*Math.sin(j*GOLD),.02],az:j*GOLD,up:.18+1.0*t,bend:-.55*i-1.15*t,len:.17+.13*i,wide:.075+.05*i,shape:'round',mat:M.crisp,col:[0x6fa568,0x82b377,0x5f9760][j%3],wave:.14,waves:11,fold:.25,birth:.3*t,order:(j%4)/4*.75,segs:6})}b.ball({at:[0,0,.155],r:[.115,.115,.105],col:0xb4d694,mat:M.petal,order:.01,birth:.3,flex:0,lat:9,lon:14})}},
-  {name:'Tea',tall:.80,make(b,r){for(let j=0;j<8;j++){const a=j*GOLD;b.tube(curve([0,0,.2],a,.24,.34,.06,3),[.010,.008,.006,.004],{col:0x6a5a3c,order:.2+.09*j,sides:4,flex:.1})}for(let j=0;j<150;j++){const t=j/150,a=j*GOLD,d=.38*Math.sqrt(t),top=j%3===0;b.leaf({at:[d*Math.cos(a),d*Math.sin(a),.70-.42*t*t+.03*r()-(top?0:.06)],az:a+1.2*(r()-.5),up:top?1.0:.45,bend:.5,len:top?.09:.14,wide:top?.021:.040,shape:'ovate',col:top?[0x9cc957,0x8bbd4d][j%2]:[0x3f7a32,0x4c8a3a,0x35692c][j%3],order:(j*7%150)/150,segs:3,flex:.15})}}},
+  {name:'Tea',tall:.80,make(b,r){
+   // Branches first, and every leaf grows from one of them.
+   const limbs=[];for(let j=0;j<12;j++){const a=j*GOLD,line=curve([0,0,.03],a,.10+.27*Math.sqrt(j/12),.62-.16*j/12,.05,4);limbs.push([a,line]);b.tube(line,[.011,.009,.007,.005,.003],{col:0x6a5a3c,order:.12+.045*j,sides:4,flex:.1})}
+   for(let j=0;j<132;j++){const [az,line]=limbs[j%12],k=Math.floor(j/12),top=k>6,p=line[top?4:1+k%4],a=az+k*GOLD
+    b.leaf({at:plus(p,[0,0,top?.03*r():0]),az:a,up:top?1.05:.35+.3*r(),bend:.6,len:top?.10:.15,wide:top?.023:.042,shape:'ovate',col:top?[0x9cc957,0x8bbd4d][j%2]:[0x3f7a32,0x4c8a3a,0x35692c][j%3],order:Math.min(1,.10+.9*(j*7%132)/132),segs:3,flex:.15})}}},
   {name:'Lavender',tall:.60,make(b,r){for(let j=0;j<26;j++){const a=j*GOLD,t=j/26;b.leaf({at:[.03*Math.cos(a),.03*Math.sin(a),.02],az:a,up:.65+.6*r(),bend:.35,len:.20+.08*r(),wide:.0065,shape:'strap',mat:M.strap,col:[0x7c9070,0x8fa081,0x6d8262][j%3],order:t,segs:3})}
    for(let j=0;j<19;j++){const a=j*GOLD,t=Math.sqrt(j/19),h=.50-.13*t*t+.05*r(),p=[.035*Math.cos(a),.035*Math.sin(a),.03],e=[.24*t*Math.cos(a),.24*t*Math.sin(a),h-.08];b.tube([p,mid(p,e,.02),e],[.0026,.0024,.002],{col:0x869c74,sides:3,order:(j*5%19)/19,flex:.8});b.ball({at:plus(e,[0,0,.045]),r:[.0125,.0125,.055],form:s=>(.55+.45*Math.abs(Math.sin(s*15)))*Math.min(1,5*(1-s)+.15,5*s+.3),height:s=>s*2-1,tilt:.22*t,az:a,col:j%2?0x8059c4:0x9a78d6,mat:M.grain,lat:10,lon:7,order:(j*5%19)/19,flex:.9})}}},
   {name:'Reeds',tall:1.2,make:marsh},
@@ -232,13 +241,17 @@ globalThis.plants=(()=>{
    grow([0,0,-.05],0,.20,.034,0)}},
   {name:'Plate coral',tall:.8,sea:1,make(b,r){for(let j=0;j<6;j++){const a=j*GOLD,d=j?.22:0,R=.46-.045*j,at=[d*Math.cos(a),d*Math.sin(a),.12+.115*j];b.tube([[d*.4*Math.cos(a),d*.4*Math.sin(a),-.05],at],[.09,.13],{col:0xb0b0b0,mat:M.polyp,flex:0,order:.1*j,sides:8});b.ball({at,r:[R,R*.86,.055],ribs:7,deep:.10,form:t=>Math.pow(Math.sin(Math.PI*t),.35),height:t=>-Math.cos(Math.PI*t)+.0,tilt:.10,az:a,col:0xe2e2e2,mat:M.polyp,flex:0,order:.09*j,broad:1,lat:8,lon:28})}}},
   {name:'Brain coral',tall:.65,sea:1,make(b,r){b.ball({at:[0,0,.16],r:[.54,.48,.47],form:t=>Math.pow(Math.sin(Math.PI*t),.8),col:0xdedede,mat:M.maze,flex:0,order:0,broad:1,lat:14,lon:28});for(let j=0;j<4;j++){const a=j*1.7;b.ball({at:[.45*Math.cos(a),.42*Math.sin(a),.03],r:[.24,.21,.2],col:0xc8c8c8,mat:M.maze,flex:0,order:.2+.15*j,lat:8,lon:14})}}},
-  {name:'Sea grass',tall:1,sea:1,make(b,r){for(let j=0;j<22;j++){const a=j*GOLD,d=.035*Math.sqrt(j);b.leaf({at:[d*Math.cos(a),d*Math.sin(a),-.03],az:a+r(),up:1.45-.02*j,bend:.35+.5*r(),len:.65+.45*r(),wide:.017,shape:'strap',mat:M.strap,col:[0x4fae6c,0x6fb858,0x3f9a62][j%3],order:j/22,segs:8,twist:1.5,flex:1.6/1.6})}}}
+  {name:'Sea grass',tall:1,sea:1,make(b,r){for(let j=0;j<22;j++){const a=j*GOLD,d=.035*Math.sqrt(j);b.leaf({at:[d*Math.cos(a),d*Math.sin(a),-.03],az:a+r(),up:1.45-.02*j,bend:.35+.5*r(),len:.65+.45*r(),wide:.017,shape:'strap',mat:M.strap,col:[0x4fae6c,0x6fb858,0x3f9a62][j%3],order:j/22,segs:8,twist:1.5,flex:1.6/1.6})}}},
+  // Round bushes and flower cushions of the buildings: a ball of radius one
+  // about the site. Their colour comes from the site too.
+  {name:'Clipped bush',tall:1,round:1,make(b,r){cushion(b,r,110,(at,j)=>b.flower({at,n:5,len:.25,wide:.075,shape:'ovate',mat:M.leaf,cup:.55,face:plus(at,[0,0,.35]),col:[0xb4b4b4,0xd8d8d8,0x949494,0xf2f2f2][j%4],order:j/110,turn:r()*6,flex:.06}),0x5c5c5c)}},
+  {name:'Flower cushion',tall:1,round:1,make(b,r){cushion(b,r,64,(at,j)=>b.flower({at,n:5,len:.21,wide:.10,shape:'round',mat:M.leaf,cup:.35,face:at,col:[0xe8e8e8,0xffffff,0xc8c8c8][j%3],eye:0xf3c33c,eyeWide:.045,order:j/64,turn:r()*6,flex:.06}),0x8a8a8a)}}
  ]
  function mid(a,b,lift){return [(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2+lift]}
  const grow=(kind,level)=>{const b=builder(level);kinds[kind].make(b,dice(kind*7919+3));return b.done()}
 
  // ---------------------------------------------------------------- drawing
- const SITE=10,ENGINE=12,NEAR=[8,26] // metres where a plant drops to the next level
+ const SITE=10,ENGINE=12,NEAR=[6,18] // metres where a plant drops to the next level
  const still='uniform int shocks;uniform vec4 shock[8];vec2 blastLean(vec3 p){return vec2(0.);}vec3 bent(vec2 a,float b,float c){return vec3(0.);}'
  const vertex=blast=>`
   precision highp int;
@@ -277,10 +290,10 @@ globalThis.plants=(()=>{
    p+=side;
    float c=cos(siteB.x),s=sin(siteB.x);mat2 turn=mat2(c,s,-s,c);
    p.xy=turn*p.xy;vec3 n=normalize(vec3(turn*facing.xy,facing.z));
-   float high=clamp(p.z/max(.05,tall*siteA.w),0.,1.2),flex=ink.a;
+   float size=abs(tall)*siteA.w,high=tall<0.?clamp(.55+.5*p.z/size,0.,1.):clamp(p.z/max(.05,size),0.,1.2),flex=ink.a;
    // Gusts cross the field as broad waves, with a quick tremble on top.
    vec2 at=grain+siteA.xy;float along=dot(at,wind.xy),gust=.5+.5*sin(along*.245-wind.w*1.9+1.7*sin(dot(at,vec2(-wind.y,wind.x))*.0982+wind.w*.31));
-   float power=high*high*tall*siteA.w;
+   float power=high*high*size;
    vec2 sway=wind.xy*wind.z*(.05+.22*gust*gust)+.018*(.4+wind.z)*vec2(sin(wind.w*4.7+siteB.z*40.+p.z*5.),cos(wind.w*3.9+siteB.z*31.));
    p.xy+=sway*power*(.35+flex);p.z-=dot(sway,sway)*power*.4;
    if(shocks>0)p+=bent(blastLean(foot),max(0.,p.z),high);
@@ -405,7 +418,7 @@ globalThis.plants=(()=>{
   const room=new ArrayBuffer(4096*SITE*4),F=new Float32Array(room),B=new Uint8Array(room),H=new Uint16Array(room)
   function read(q,layer,i,j){
    const n=Math.min(4096,m.greensFill(layer,i,j)),a=new Float32Array(m.memory.buffer,m.greensData(),n*ENGINE)
-   q.count=n;q.runs=[];if(!n)return
+   q.count=n;q.runs=[];q.keep=null;if(!n)return
    const order=Array.from({length:n},(_,k)=>k).sort((x,y)=>a[x*ENGINE+9]-a[y*ENGINE+9]||a[x*ENGINE+10]-a[y*ENGINE+10])
    q.low=1e9;q.high=-1e9;q.x0=q.y0=1e9;q.x1=q.y1=-1e9
    order.forEach((k,o)=>{
@@ -417,29 +430,35 @@ globalThis.plants=(()=>{
     q.low=Math.min(q.low,s[2]);q.high=Math.max(q.high,s[2]);q.x0=Math.min(q.x0,s[0]);q.x1=Math.max(q.x1,s[0]);q.y0=Math.min(q.y0,s[1]);q.y1=Math.max(q.y1,s[1])
    })
    for(const r of q.runs)for(let k=0;k<r.count;k++)F[(r.first+k)*SITE+6]=(k+.5)/r.count
+   q.keep=room.slice(0,n*SITE*4)
    q.buffer||=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,q.buffer);gl.bufferData(gl.ARRAY_BUFFER,new Uint8Array(room,0,n*SITE*4),layer?gl.DYNAMIC_DRAW:gl.STATIC_DRAW)
   }
   const side=m.greensSide(0),tiles=new Map(),FIELD=0,LOOSE=1,SEA=2
   // How far fields are drawn plant by plant. Beyond it the rows of the engine
   // (farmland::rowsDraw) stand for them.
   const REACH=small?46:84
-  let loose=0
+  let loose=0;const beds={i:NaN,j:NaN,stamps:new Uint32Array(256)}
   const drop=(key,q)=>{if(q.buffer)gl.deleteBuffer(q.buffer);tiles.delete(key)}
   function tend(x,y,time,eager,dive){
    const began=performance.now(),want=[],keep=new Set
-   const add=(layer,i,j,wide,west,south,stamp,away)=>{const key=layer+','+i+','+j;keep.add(key);let q=tiles.get(key);if(!q)tiles.set(key,q={layer,west,south,wide,stamp:null,count:0,runs:[]});q.away=away;if(q.stamp!==stamp)want.push([away+(q.stamp===null?0:20),q,i,j,stamp])}
+   const add=(layer,i,j,wide,west,south,stamp,away)=>{if(layer===LOOSE&&!stamp)return;const key=layer+','+i+','+j;keep.add(key);let q=tiles.get(key);if(!q)tiles.set(key,q={layer,west,south,wide,stamp:null,count:0,runs:[]});q.away=away;if(q.stamp!==stamp)want.push([away+(q.stamp===null?0:20),q,i,j,stamp])}
    const around=(layer,reach,s,stamp)=>{for(let j=Math.floor((y-reach)/s);j<=Math.floor((y+reach)/s);j++)for(let i=Math.floor((x-reach)/s);i<=Math.floor((x+reach)/s);i++){const a=Math.hypot(Math.max(0,i*s-x,x-i*s-s),Math.max(0,j*s-y,y-j*s-s));if(a<reach)add(layer,i,j,s,i*s,j*s,typeof stamp==='function'?stamp(i,j):stamp,a)}}
    if(dive){const s=m.greensSide(SEA);around(SEA,small?34:54,s,1)}
    else{
     if(m.greensField(x,y,REACH+side))around(FIELD,REACH,side,m.greensStamp)
     // The garden and the feed in the pens change by themselves.
-    if(m.greensLoose()){if(time-loose>.4||time<loose)loose=time;around(LOOSE,REACH,m.greensSide(LOOSE),loose)}
+    if(m.greensLoose()){
+     const s=m.greensSide(LOOSE),i=Math.floor(x/s)-8,j=Math.floor(y/s)-8
+     if(time-loose>.4||time<loose||i!==beds.i||j!==beds.j){loose=time;beds.i=i;beds.j=j;beds.stamps.set(new Uint32Array(m.memory.buffer,m.greensAround(i,j),256))}
+     around(LOOSE,REACH,s,(a,b)=>beds.stamps[a-i+16*(b-j)])
+    }
    }
    for(const [k,q] of tiles)if(!keep.has(k))drop(k,q)
    want.sort((a,b)=>a[0]-b[0])
    for(const [,q,i,j,stamp] of want){read(q,q.layer,i,j);q.stamp=stamp;if(!eager&&performance.now()-began>1.2)break}
    stats.waiting=want.length;return tiles.size>0
   }
+  const lists=new Map(),close=gl.createBuffer(),spot=new Float32Array(2),spotBits=new Uint32Array(spot.buffer);let packed=new Uint32Array(512*SITE)
   function draw(u,dive){
    stats.plants=stats.triangles=stats.draws=stats.tiles=0
    if(!tiles.size)return
@@ -464,21 +483,49 @@ globalThis.plants=(()=>{
    gl.uniform1i(at('diving'),dive?1:0)
    if(dive){const l=new Float32Array(m.memory.buffer,m.diveLight(),16);gl.uniform4f(at('dive'),l[0],l[1],l[2],1);gl.uniform3fv(at('beam[0]'),l.subarray(4,16))}
    const rich=(small?.6:1)*[1,.7,.5][globalThis.earthBoot?.state.graphics?.tier||0],reach=dive?(small?34:54):REACH*(u.level===2?.6:1)
-   const from=(dive?18:13)*rich,fall=dive?.6:1.25,share=d=>Math.min(1,Math.max(.05,(from/Math.max(d,.1))**fall))
+   const from=18*rich,fall=dive?.6:1.25,share=d=>Math.min(1,Math.max(.05,(from/Math.max(d,.1))**fall))
    gl.uniform2f(at('thin'),from,fall);gl.uniform1f(at('reach'),reach)
+   const cut=dive?.8:1,at0=NEAR[0]*rich*cut,at1=NEAR[1]*rich*cut
+   const morph=level=>gl.uniform3f(at('morph'),level>1?1e6:level?at1:at0,level>1?1:keeps[level+1],0)
+   const show=(kind,level,buffer,first,n)=>{
+    const g=model(kind,level);gl.bindVertexArray(g.array);places(buffer,first);gl.uniform1f(at('tall'),kinds[kind].round?-1:kinds[kind].tall)
+    gl.drawElementsInstanced(gl.TRIANGLES,g.size,gl.UNSIGNED_SHORT,0,n);stats.plants+=n;stats.triangles+=g.size/3*n;stats.draws++
+   }
+   // Close by, every plant gets the level its own distance asks for, and those
+   // outside the picture are left out. Further on a whole tile is one draw.
+   for(const g of lists.values())g.n=0
+   let total=0
    for(const q of row){
-    if(q.near>reach)continue
-    const at0=NEAR[0]*rich*(dive?.8:1),at1=NEAR[1]*rich*(dive?.8:1),level=q.near<at0?0:q.near<at1?1:2
-    gl.uniform2f(at('corner'),q.west-x,q.south-y);gl.uniform2f(at('grain'),(q.west%1024+1024)%1024,(q.south%1024+1024)%1024)
-    gl.uniform3f(at('morph'),level>1?1e6:level?at1:at0,level>1?1:keeps[level+1],0);stats.tiles++
-    for(const r of q.runs){
-     const g=model(r.kind,level),n=Math.ceil(r.count*(q.layer===LOOSE?1:share(q.near)))
-     gl.bindVertexArray(g.array);places(q.buffer,r.first);gl.uniform1f(at('tall'),kinds[r.kind].tall)
-     if(q.layer===LOOSE)gl.uniform2f(at('thin'),1e4,1)
-     gl.drawElementsInstanced(gl.TRIANGLES,g.size,gl.UNSIGNED_SHORT,0,n)
-     if(q.layer===LOOSE)gl.uniform2f(at('thin'),from,fall)
-     stats.plants+=n;stats.triangles+=g.size/3*n;stats.draws++
+    if(q.near>=at1)break
+    stats.tiles++;const f=new Float32Array(q.keep),w=new Uint32Array(q.keep),ox=q.west-x,oy=q.south-y
+    for(const run of q.runs){
+     const high=kinds[run.kind].tall
+     for(let k=run.first;k<run.first+run.count;k++){
+      const e=k*SITE,px=f[e]+ox,py=f[e+1]+oy,ex=px*u.east,pz=f[e+2]-z,d=Math.hypot(ex,py,pz)
+      if(d>reach||q.layer!==LOOSE&&share(d)<=f[e+6])continue
+      const size=high*f[e+3]+.7,mz=pz+high*f[e+3]*.5,Z=Math.max(0,b[6]*ex+b[7]*py+b[8]*mz)
+      if(b[6]*ex+b[7]*py+b[8]*mz<-size||Math.abs(b[0]*ex+b[1]*py+b[2]*mz)>Z*tx+size*Math.hypot(1,tx)||Math.abs(b[3]*ex+b[4]*py+b[5]*mz)>Z*ty+size*Math.hypot(1,ty))continue
+      const level=d<at0?0:d<at1?1:2,key=run.kind*6+level*2+(q.layer===LOOSE?1:0);let g=lists.get(key)
+      if(!g)lists.set(key,g={kind:run.kind,level,loose:q.layer===LOOSE,n:0,sites:new Uint32Array(64*SITE)})
+      if((g.n+1)*SITE>g.sites.length){const more=new Uint32Array(g.sites.length*2);more.set(g.sites);g.sites=more}
+      const o=g.n++*SITE;for(let c=2;c<SITE;c++)g.sites[o+c]=w[e+c]
+      spot[0]=px;spot[1]=py;g.sites[o]=spotBits[0];g.sites[o+1]=spotBits[1];total++
+     }
     }
+   }
+   if(total){
+    if(total*SITE>packed.length)packed=new Uint32Array(total*SITE*2)
+    let o=0;for(const g of lists.values())if(g.n){g.first=o;packed.set(g.sites.subarray(0,g.n*SITE),o*SITE);o+=g.n}
+    gl.bindBuffer(gl.ARRAY_BUFFER,close);gl.bufferData(gl.ARRAY_BUFFER,packed.subarray(0,o*SITE),gl.STREAM_DRAW)
+    gl.uniform2f(at('corner'),0,0);gl.uniform2f(at('grain'),(x%1024+1024)%1024,(y%1024+1024)%1024)
+    for(const g of lists.values())if(g.n){morph(g.level);gl.uniform2f(at('thin'),g.loose?1e4:from,g.loose?1:fall);show(g.kind,g.level,close,g.first,g.n)}
+   }
+   morph(2)
+   for(const q of row){
+    if(q.near<at1||q.near>reach)continue
+    gl.uniform2f(at('corner'),q.west-x,q.south-y);gl.uniform2f(at('grain'),(q.west%1024+1024)%1024,(q.south%1024+1024)%1024)
+    gl.uniform2f(at('thin'),q.layer===LOOSE?1e4:from,q.layer===LOOSE?1:fall);stats.tiles++
+    for(const r of q.runs)show(r.kind,2,q.buffer,r.first,Math.ceil(r.count*(q.layer===LOOSE?1:share(q.near))))
    }
    gl.bindVertexArray(null)
   }

@@ -1971,7 +1971,8 @@ void coat(int start,int type,float x,float y,float z,float yaw,float size,U id,f
 
 #include "rooms.h"
 #include "keeps.h"
-namespace greens {bool live;int current;} // public/plants.js draws the crops (greens.h)
+namespace framewood {struct Timber;}
+namespace greens {bool live;int current;bool cushion(const framewood::Timber &q);} // public/plants.js draws the crops (greens.h)
 #include "conservatory.h"
 #include "commons-view.h"
 #include "metro-view.h"

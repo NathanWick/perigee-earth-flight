@@ -120,11 +120,18 @@ void rowsDraw(){
   space(m,0,1,d);
   // Where single plants are drawn, the row under them is only its litter.
   // It rises as they thin out.
-  const bool planted=greens::live&&gpu;const float rise=planted?mix(.10f,1,sm(30,76,d)):1;
+  // From the air a plant hides less of the ground, so the row is green sooner.
+  const bool planted=greens::live&&gpu;const float up_=mx(0,h-4);
+  const float full=planted?sm(30,76,d+1.7f*up_):1,rise=planted?mix(.10f,1,sm(30,76,d+.35f*up_)):1;
   float shrink=sm(far,.84f*far,d),tall=q.height*shrink*rise,half=q.half*(merge==1?1:merge*.86f);
   V f=norm(r.b-r.a),side=norm(V{-f.y,f.x,0}),up={0,0,tall};
   float white=winterCover(m.x,m.y),tone=.9f+.2f*rand1(i*733+9);
   V low=mix(rgb(q.side)*tone,rgb(0xdfe9ec),.3f*white),high=mix(rgb(q.top)*tone,rgb(0xeef5f6),.72f*white);
+  if(planted){
+   // Tilled soil and old leaves close by, the crop's own colours far off.
+   const float bare=.82f*(1-full);const V earth=mix(rgb(0x6a5839)*tone,rgb(0xe4ecee),.6f*white);
+   low=mix(low,earth*.9f,bare);high=mix(high,earth,bare);
+  }
   V w=side*half,t=side*(half*q.crown);
   // One unbroken stretch of the row. Picked plants leave holes in it.
   auto stretch=[&](V from,V to){

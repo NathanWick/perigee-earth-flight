@@ -9,7 +9,7 @@ API(greensOn) void turnOn(int value){
  live=value;tracks::dirty|=6;
 }
 // In the order of `kinds` in public/plants.js. The first 24 are cropList.
-enum Kind {Sunflower=2,Carrot=3,Corn=5,Pumpkin=15,Daisy=22,Poppy=23,Rice=24,Wheat,Millet,Cabbage,Tea,Lavender,Reeds,Lily,Coral,SeaGrass=37};
+enum Kind {Sunflower=2,Carrot=3,Corn=5,Pumpkin=15,Daisy=22,Poppy=23,Rice=24,Wheat,Millet,Cabbage,Tea,Lavender,Reeds,Lily,Coral,SeaGrass=37,Clipped,Blossom};
 // Place from the corner of the square. `state` is the illness as a whole number
 // plus how far the plant droops. `blend` is how much of the leaves takes `tint`.
 struct Site {float x,y,z,k,turn,grown,state,tint,snow,kind,rank,blend;};
@@ -46,9 +46,9 @@ void farm(double west,double south){
   for(int n=0;n<30;n++){
    const float a=n*2.399963f,r=(.60f+.26f*rand1(n+83))*(1-.10f*sin1(3*a)),u=p.u+p.w*r*sin1(a),v=p.v+p.d*r*cos1(a);
    const double x=X0+v,y=Y0+u;
-   if(noise(u*.21f+3,v*.21f)<.42f||bank(x,y)>-.7f)continue;
+   if(noise(u*.21f+3,v*.21f)<.42f||bank(x,y)>-1.3f)continue;
    const float deep=waterDepth(x,y);
-   if(deep>.05f)put(x,y,west,south,terrainZ(x,y)+deep+.01f,.8f+.5f*rand1(n+17),TAU*rand1(n+29),1,greens::Lily,hash(n+71));
+   if(deep>.3f)put(x,y,west,south,terrainZ(x,y)+deep+.01f,.8f+.5f*rand1(n+17),TAU*rand1(n+29),1,greens::Lily,hash(n+71));
   }
  }
 }
@@ -136,12 +136,13 @@ void reef(double west,double south){
   }
  }
 }
+void cushions(double west,double south);
 API(greensFill) int fillSquare(int layer,int i,int j){
  filled=0;current=layer;
  const double west=double(i)*side(layer),south=double(j)*side(layer);
  if(layer==Sea){if(coastReady&&!planet::id)reef(west,south);return filled;}
  if(planet::id)return 0;
- if(layer==Loose){garden(west,south);feed(west,south);}
+ if(layer==Loose){garden(west,south);feed(west,south);cushions(west,south);}
  else {if(farmland::site>=0)farm(west,south);zoo(west,south);}
  return filled;
 }
@@ -151,7 +152,49 @@ API(greensField) int fields(double x,double y,float r){
  const float u=float(y-farmland::Y0),v=float(x-farmland::X0);
  return (farmland::site>=0&&u>-r&&u<farmland::length+r&&ab(v)<farmland::width+r)||(sanctuary::open()&&sq(x-280)+sq(y)<sq(220+r));
 }
-API(greensLoose) int loose(){return h<90&&(orchard::plots[0]>0||farmland::nFeed>0);}
+API(greensLoose) int loose(){return h<90&&(orchard::plots[0]>0||farmland::nFeed>0||commons::size>0);}
+// The round bushes and flower cushions of buildings, pens and town gardens.
+// Their colour comes from the plan (commons.h). Crowns wider than this stay as
+// they are, and so do the grey stones and flat moss that share the style.
+bool cushion(const framewood::Timber &q){
+ if(q.style!=commons::Foliage||mx(q.w,q.t)>=1.35f||q.length<1.1f*mx(q.w,q.t)||q.lost())return false;
+ const V c=rgb(q.tint);const float top=mx(c.x,mx(c.y,c.z));
+ return top-mn(c.x,mn(c.y,c.z))>.22f*top;
+}
+void cushions(double west,double south){
+ for(int i=0;i<commons::size;i++){
+  auto &q=commons::parts[i];
+  if(q.center.x<west||q.center.y<south||q.center.x>=west+squares[Loose]||q.center.y>=south+squares[Loose]||!cushion(q))continue;
+  const V c=rgb(q.tint);const float k=(q.w+q.t+.5f*q.length)/3;const U id=hash(U(i)*7919u);
+  if(auto s=put(q.center.x,q.center.y,west,south,q.center.z,k,TAU*rand1(id),1,c.y>mx(c.x,c.z)*1.04f?Clipped:Blossom,id)){
+   s->tint=float(pack(c)&0xffffff);s->blend=.85f;s->snow=.8f*winterCover(q.center.x,q.center.y,q.center.z);
+  }
+ }
+}
+// One number for each of the 16 by 16 loose squares from (i, j) on. It is zero
+// where nothing grows, and changes with what grows there. One pass over the
+// beds serves them all.
+API(greensAround) U* around(int i,int j){
+ static U stamps[256];
+ for(auto &v:stamps)v=0;
+ auto mark=[&](double x,double y,U v){
+  const int a=fl(x/squares[Loose])-i,b=fl(y/squares[Loose])-j;
+  if(a>=0&&b>=0&&a<16&&b<16)stamps[a+16*b]+=hash(v)|1;
+ };
+ const U season=U(int(24*snowSeason()));
+ for(int n=0;n<orchard::limit&&n<orchard::plots[0];n++){
+  auto p=orchard::plots+1+8*n;
+  if(p[4]>=0)mark(p[0],p[1],U(n)*4099u^U(int(p[4]*200))<<13^U(int(p[6]))<<9^U(int(p[5]))<<4^season<<22);
+ }
+ for(int n=0;n<farmland::nFeed;n++){
+  auto &f=farmland::feed[n];
+  const U v=U(n)*7919u^U(int(f.grown*60))<<12^U(f.kind)<<4^season<<22;
+  // A clump at the edge reaches into the next square.
+  for(int k=0;k<4;k++){const double x=f.x+(k&1?1:-1),y=f.y+(k&2?1:-1);mark(x,y,v+k);}
+ }
+ for(int n=0;n<commons::size;n++){auto &q=commons::parts[n];if(cushion(q))mark(q.center.x,q.center.y,U(n)*104729u^q.tint^season<<22);}
+ return stamps;
+}
 // Changes when plants of this square may have been picked, driven flat, dug
 // up, burnt or snowed on.
 API(greensStamp) U squareStamp(int i,int j){
