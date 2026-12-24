@@ -166,7 +166,7 @@ void cairn(Stance &s){
   Girth g=buildOf(s).arm;if(a>0){g.lower*=1.12f;g.end*=1.1f;}
   limbSkin(s.id,r.a,r.b,r.c,g,axisX,upperOf(a),own);
   int from=count;
-  own.salt=53;own.grows=BARE;{HandLook look={CLIFF,own,rock.dark,rock.dark};drawHand(h,look);if(open)landing(h,look,palmOf(s.id));}
+  own.salt=53;own.grows=BARE;{HandLook look={CLIFF,own,rock.dark,rock.dark};drawHand(h,look,open?0:-1);}
   bind(s.id,from,Bone(upperOf(a)+1),r.b,pitchOf(r.b,r.c));
  };
  if(s.part){Torso bent(s.id);return arm(s.part==2?1:-1);}
@@ -259,7 +259,7 @@ void vesper(Stance &s){
   limbSkin(s.id,r.a,r.b,r.c,buildOf(s).arm,axisX,upperOf(a),own);
   int from=count;own.grows=BARE;
   // Bare black leather, so the hands stand out against the fur of the legs.
-  own.salt=43;own.rough=14;own.main=mix(rgb(0x463d38),rgb(0xe0a171),s.hit*.46f);own.dark=rgb(0x0b0a0a);h.curl*=.78f;{HandLook look={PAW,own,hide.dark,rgb(0xb5a684)};drawHand(h,look);if(open)landing(h,look,palmOf(s.id));}
+  own.salt=43;own.rough=14;own.main=mix(rgb(0x463d38),rgb(0xe0a171),s.hit*.46f);own.dark=rgb(0x0b0a0a);h.curl*=.78f;{HandLook look={PAW,own,hide.dark,rgb(0xb5a684)};drawHand(h,look,open?1:-1);}
   bind(s.id,from,Bone(upperOf(a)+1),r.b,pitchOf(r.b,r.c));
  };
  if(s.part){Torso bent(s.id);return arm(s.part==2?1:-1);}
@@ -346,7 +346,7 @@ void beacon(Stance &s){
   drum(r.b-axisY*58,r.b+axisY*58,48);
   strut(r.b,r.c,46,50,dark,0,1);strut(r.b,r.c,64,70,steel,.16f,.50f);strut(r.b,r.c,69,76,steel,.54f,.90f);
   if(!farRig)warn(mix(r.b,r.c,.5f)+axisY*(a*70),a+9);
-  {Coat plate={PLATE,steel,steel*.5f,rgb(0),0,0,1};HandLook look={TOWER,plate,dark,trim*.9f};drawHand(h,look);if(open)landing(h,look,palmOf(id));}
+  {Coat plate={PLATE,steel,steel*.5f,rgb(0),0,0,1};HandLook look={TOWER,plate,dark,trim*.9f};drawHand(h,look,open?2:-1);}
   bind(id,from,Bone(upperOf(a)+1),r.b,pitchOf(r.b,r.c));
  };
  if(s.part){Torso bent(s.id);return arm(s.part==2?1:-1);}
@@ -470,7 +470,7 @@ void bellwether(Stance &s){
   shaft(r.a,r.b,38);pier(r.a,r.b,.40f,.84f,52,48,4);
   bind(id,from,upperOf(a),r.a,pitchOf(r.a,r.b));from=count;
   pin(r.b,42,44);shaft(r.b,r.c,36);pier(r.b,r.c,.20f,.94f,52,66,6);
-  {Coat glove=shade;glove.main=iron*.86f;glove.dark=iron*.42f;glove.cap=patina;HandLook look={FOUNDRY,glove,deepIron,brass};drawHand(h,look);if(open)landing(h,look,palmOf(id));}
+  {Coat glove=shade;glove.main=iron*.86f;glove.dark=iron*.42f;glove.cap=patina;HandLook look={FOUNDRY,glove,deepIron,brass};drawHand(h,look,open?3:-1);}
   bind(id,from,Bone(upperOf(a)+1),r.b,pitchOf(r.b,r.c));
  };
  if(s.part){Torso bent(s.id);return arm(s.part==2?1:-1);}
@@ -658,3 +658,28 @@ API(titanBones) float* titanBones(int id){
  }
  k=size;bone[0]=n;return bone;
 }
+// Takes the cast of an open right hand. See titan-floor.h.
+void takeCast(int id){
+ float *q=bodies[id],*p=palms[id];const int kind=int(q[5])&3;
+ if(imprint::known(kind))return;
+ using portrait::Restore;
+ Restore a(eye),b(right),c(up),d(front),e(cameraTail),f(modelTail),g(modelTile),h(plainX),i(plainY),j(plainZ),l(ground),n(origin),o(axisX),r(axisY),s(axisZ);
+ Restore t(chartEast),u(k),v(fade);Restore w(low),x(farRig);
+ Restore y(firstPart[id]),z(afterPart[id]);Restore posts(seats[id]);Restore open(palms[id]);
+ float kept[BONES][4];if(id<boned)memcpy(kept,bones[id],sizeof kept);
+ modelTile=modelTail=cameraTail={};chartEast=1;k=q[3];low=params[144]==2;farRig=false;fade=0;
+ space(V{0,0,0},0,k,0);const float turned=q[4];q[4]=0;
+ plainX=axisX;plainY=axisY;plainZ=axisZ;ground=origin;p[3]=1;
+ // From straight above the palm. Heights then count from its plane.
+ const V palm=pos(p[0],p[1],p[2]);eye=palm+V{0,0,700*k};
+ right={1,0,0};up={0,1,0};front={0,0,1};
+ for(short &q:imprint::height[kind])q=imprint::none;
+ imprint::now=kind;imprint::unit=k;imprint::open=true;modelTail=V{0,0,700*k};
+ {Stance body={q,id,q[6],q[9],q[10],q[11],0,true,{},{},3};body.join();
+ if(!kind)cairn(body);else if(kind==2)beacon(body);else if(kind==3)bellwether(body);else vesper(body);}
+ imprint::open=false;imprint::made[kind]=imprint::grade();q[4]=turned;
+ if(id<boned)memcpy(bones[id],kept,sizeof kept);
+}
+// How high a rider stands on that hand, a metres toward the fingers and b to
+// the Titan's left of its palm, at size one.
+API(handGround) float handGround(int id,float a,float b){takeCast(id);return imprint::at(int(bodies[id][5])&3,a,b);}

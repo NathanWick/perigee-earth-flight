@@ -20,6 +20,8 @@ constexpr float probe=32;
 // through a strong lens, where an animal on a ridge must not be hidden.
 bool scoped;
 bool active(){return enabled&&gpu&&!scoped&&!planet::id&&!regolith::active&&!mapLens;}
+// The slope that rock and snow follow belongs to every look, crags or not.
+bool painted(){return gpu&&!planet::id&&!regolith::active&&!mapLens;}
 // Places where something was built. The shape there stays the real one.
 B settled[2048];
 int slot(int i,int j){return seed(i,j)&16383;}

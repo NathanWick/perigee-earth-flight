@@ -433,7 +433,9 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
  layout(location=0) in vec3 vertex;
  layout(location=1) in vec4 tint;
  out vec3 point,metalTint;
- void main(){point=vertex;metalTint=tint.rgb;gl_Position=project(vertex);}
+ // Drifting cloud and dust are soft only in the surface view. Here they
+ // would be solid balls, so they stay out of the picture.
+ void main(){point=vertex;metalTint=tint.rgb;gl_Position=tint.a<.045?vec4(2.,2.,2.,1.):project(vertex);}
  `,
  titanFS:`
  in vec3 point,metalTint;
@@ -442,7 +444,7 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
   float distanceM=length(point);
   vec3 color=metalTint*mix(vec3(.21,.30,.47),vec3(1.),smoothstep(-.096,.122,sun.z));
   color=weatherPath(color,basis*normalize(point),distanceM);
-  frag=vec4(color,1.-smoothstep(8100.,10500.,state.x));
+  frag=vec4(color,1.-smoothstep(12000.,16000.,state.x));
  }
  `,
  skyVS:`
@@ -1842,7 +1844,7 @@ async function buildRenderer(gl,fixedResolution=false){
    gl.bindVertexArray(guardians);gl.bindBuffer(gl.ARRAY_BUFFER,guardianBuffer)
    gl.bufferData(gl.ARRAY_BUFFER,rig,gl.DYNAMIC_DRAW)
    const vertices=rig.byteLength/16
-   if(p.h>8100){
+   if(p.h>12000){
     // Resolve self-occlusion first to avoid seeing through the shell.
     gl.colorMask(false,false,false,false);gl.drawArrays(gl.TRIANGLES,0,vertices)
     gl.colorMask(true,true,true,true);gl.depthFunc(gl.EQUAL)
