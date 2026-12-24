@@ -162,7 +162,7 @@ body:has(#joinTools[data-mode=place]:not([hidden])) :is(#belt,#exit,#interact,#u
 #trailBag #woodTip{margin:6px 0;color:#e4f6ff}
 #trailBag #stock{font-size:12px}
 #joinTools[data-mode=ready] button[data-key=crafting]{color:#e5f4ff;border-color:#a7dbfa66}
-.locked #joinTools:not([data-mode=place])::after{content:"Esc for buttons";padding:5px 8px;background:#061523e8;border-radius:9px;text-align:center;font:12px Space;color:#fff}
+.locked #joinTools::after{content:"Esc for buttons";padding:5px 8px;background:#061523e8;border-radius:9px;text-align:center;font:12px Space;color:#fff}
 @media(max-width:740px){#joinTools button[data-key=crafting] svg{display:none}}
 #trailBag[data-crafting=yes] :is(#woodGuide,#outfit,#makeFire,#siteText,#waitFire,#holdSnake,#packTorch,#campTime){display:none}
 #joinTools .modes{gap:5px}

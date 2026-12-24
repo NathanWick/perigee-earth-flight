@@ -2266,7 +2266,12 @@ canvas.onpointerup=e=>{
   if(drag.id!==e.pointerId)return
   if(!drag.moved&&Math.hypot(e.clientX-drag.cx,e.clientY-drag.cy)<5&&e.button===0){
    if(drag.binding&&fieldcraft.binding)fieldcraft.bindPointer(e.clientX,e.clientY,true)
-   else if(!drag.binding&&fieldcraft.placing)fieldcraft.beamKey('KeyF')
+   else if(!drag.binding&&fieldcraft.placing){
+    // A click on the view takes the mouse back after Esc.
+    const choosing=fieldcraft.choosing
+    fieldcraft.beamKey('KeyF')
+    if(!choosing&&e.pointerType==='mouse'&&document.pointerLockElement!==canvas)try{canvas.requestPointerLock?.()?.catch(()=>{})}catch{}
+   }
   }
   drag=null;return
  }
