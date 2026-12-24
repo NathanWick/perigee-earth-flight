@@ -38,6 +38,7 @@ void draw(const Item &q,float limit){
  if(d-r>mn(limit,60+r*140)||!visible(c,r))return;
  space(c,0,1,d);
  V col=rgb(q.tint);
+ if(q.flags&Weathered)col=mix(col,rgb(U(q.data[3])),q.data[1]);
  if(q.shape==Oval){oval(c,{q.hx,q.hy,q.hz},col,d<30?7:5);return;}
  if(q.shape==Pillar){rod({q.x,q.y,q.z-q.hz},{q.x,q.y,q.z+q.hz},q.hx,q.hx,col,d<25?8:5,true);return;}
  block(q,col,q.z-q.hz,q.z+q.hz);

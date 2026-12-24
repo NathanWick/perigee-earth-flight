@@ -399,7 +399,7 @@ uniform sampler2D letters;
     bool indoor=(flags&2u)!=0u,back=dot(dir,n)>0.;
    vec3 world=ray+camera,p=local+extent;
    float px=dist*${(1/700).toFixed(6)}/max(.12,abs(dot(dir,n)));
-   vec3 col=base;float glow=0.;vec3 light_=vec3(0.);bool lit=true;
+   vec3 col=base;float glow=0.,hold=1.;vec3 light_=vec3(0.);bool lit=true;
    // Metres along the visible face, and up it.
    int side=abs(n.x)>.5?(n.x>0.?1:3):(n.y>0.?2:0);
    float len=(side&1)==1?2.*extent.y:2.*extent.x;
@@ -553,7 +553,7 @@ uniform sampler2D letters;
    else if(what==11u){
     vec3 r=reflect(dir,n);
     col=base;
-    if(look==1u&&n.z<.55&&p.z>.09&&p.z<2.*extent.z-.05&&abs(fract(s/len*2.)-.5)<.46)col=vec3(.09,.115,.14);
+    if(look==1u&&n.z<.55&&p.z>.09&&p.z<2.*extent.z-.05&&abs(fract(s/len*2.)-.5)<.46){col=vec3(.09,.115,.14);hold=.4;}
     vec3 sky=mix(haze,vec3(.4,.55,.75),clamp(r.z,0.,1.));
     col=mix(col,sky,.10+.5*pow(1.-abs(dot(dir,n)),4.));
    }else if(what==12u||what==13u){
@@ -624,6 +624,17 @@ uniform sampler2D letters;
       float a=atan(q.x,q.y),tick=abs(fract(a/6.2831853*12.+.5)-.5)/12.*6.2831853*r;if(r>2.6&&r<3.1&&tick<.09)col=vec3(.12);
       for(int k=0;k<2;k++){float b=k==0?clockTurn:clockTurn*12.;vec2 e=vec2(sin(b),cos(b));float l=dot(q,e);if(l>-.4&&l<(k==0?1.8:2.7)&&abs(q.x*e.y-q.y*e.x)<(k==0?.16:.1))col=vec3(.1);}
       glow=night*.9*step(r,3.25);}}
+   }
+   if((flags&8u)!=0u){
+    // Years outdoors: how much of the skin is gone, and what lies under it.
+    uint bare_=uint(info.w);
+    vec3 under=vec3(float(bare_>>16u&255u),float(bare_>>8u&255u),float(bare_&255u))/255.;
+    bool rusts=what==0u||what==11u||what==21u;
+    vec2 q=wall+info.z*vec2(7.3,3.9);
+    float spot=.7*tex(q*.43)+.6*tex(q*1.9),low=rusts?.16*(1.-smoothstep(0.,.9,world.z-grade)):0.,wide=rusts?.07:.34;
+    float gone=smoothstep(-wide,wide,spot+low+(info.y-.5)*1.05);
+    col=mix(col,under*(1.+(rusts?1.5:.5)*(tex(q*.27+.3)+.45*tex(q.yx*1.13))),hold*gone*mix(.8,1.,info.y));
+    glow*=1.-info.y;
    }
    if(what!=1u&&back&&code.x==0u&&what!=9u)n=-n;
    if(lit){
