@@ -535,7 +535,7 @@ const playMenu=(()=>{
   const row=$('worldActivity'),labels=[],times=new Map(),listed=!!eventWatch.shown
   if(!s.trip&&s.body===(globalThis.groundId||0)){
    // An event the player set off has its own bar with a Cancel button.
-   const event=!eventWatch.barred&&globalThis.worldEvents?.activity,source=alpine.waterSources?.(s)
+   const event=!eventWatch.barred&&!alpine.belowRock(s)&&globalThis.worldEvents?.activity,source=alpine.waterSources?.(s)
    // Keep its clock running while the box shows it.
    if(source)eventWatch.since(source.split(' · ')[0])
    // The diagnostics tool has the full card of the event next to you.
@@ -571,7 +571,7 @@ const playMenu=(()=>{
  function hud(){
   const id=stormKind(s),l=stormLevel(s,id),tag=$('severe')
   // Weather needs air. Only the Earth and worlds like it have any.
-  tag.hidden=s.body!==(globalThis.groundId||0)||!!s.body&&kind(s.body)!==11||!!s.trip||s.h>3600||id<3
+  tag.hidden=s.body!==(globalThis.groundId||0)||!!s.body&&kind(s.body)!==11||!!s.trip||s.h>3600||id<3||alpine.belowRock(s)
   if(!tag.hidden){
    stormTag(tag,forecasts[id]+'  ·  Lv '+l,stormTiming(s))
    tag.classList.toggle('extreme',l>=4)

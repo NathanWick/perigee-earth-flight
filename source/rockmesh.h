@@ -73,6 +73,7 @@ API(rockStep) float rockStep(double x,double y,float z,float climb){
 
 // Leave the contour stencil and its guard ring inside the 128² address map.
 constexpr int radius=60;
+constexpr U caveDark=0x0a0b0d; // The far end of what is drawn underground.
 struct Cell {U rev;int x,y,layer;Column c;};
 Cell window[128*128];
 int slice,ox,oy;
@@ -202,16 +203,15 @@ float exitDistance(){
  if(dot(d,d)>36||!underground())return 0;
  // Shafts admit daylight in a narrow cone. Keep the exterior warm
  // before it comes into view and keep the light itself in every frame.
- if(r.aperture<50){
-  for(int j=0;j<countP;j++){
-   auto k=breaches[j];
-   V p={k.x+.5f-(X-r.x),k.y+.5f-(Y-r.y),k.skin-Z};
-   V v=projectRay(p);
-   float w=6+root(dot(p,p))*.28f;
-   if(v.z> -w&&ab(v.x)<aspect*mx(0,v.z)+w&&ab(v.y)<viewScale*mx(0,v.z)+w)return 0;
-  }
-  return 53;
+ // The mouth of a gallery is loaded from 168 m away and shows as far.
+ for(int j=0;j<countP;j++){
+  auto k=breaches[j];
+  V p={k.x+.5f-(X-r.x),k.y+.5f-(Y-r.y),k.skin-Z};
+  V v=projectRay(p);
+  float w=6+root(dot(p,p))*.28f;
+  if(v.z> -w&&ab(v.x)<aspect*mx(0,v.z)+w&&ab(v.y)<viewScale*mx(0,v.z)+w)return 0;
  }
+ if(r.aperture<50)return 53;
  return mx(0,r.aperture-root(dot(d,d)));
 }
 
@@ -505,11 +505,12 @@ void shade(){
   if(v.pin)soilWeight+=.5f*sm(.42f,.85f,root(n.x*n.x+n.y*n.y)/n.z);
   U alpha=soilWeight>0?240+U(12*soilWeight+.5f):216+U(24*exposure+.5f);
   // At a distance retain some wall relief in the reflected blue light.
-  float mist=(deep?sm(1369,2704,d2):sm(1849,3481,d2))*(1-exposure);
-  V fog=rgb(0x0b0f19);
+  float mist=(deep?sm(500,2704,d2):sm(700,3364,d2))*(1-exposure);
+  // Past the last loaded rock it is dark. Any blue there reads as evening sky,
+  // and the closing wall as a way out.
+  V fog=rgb(caveDark);
   if(!deep&&!v.lava){
    float cool=sm(4,19,depth)*(.46f+.54f*incidence);
-   fog=fog+V{5,14,17}*(cool*(.51f+.62f*strata+.24f*band));
    lit=lit+V{4,11,14}*(cool*sm(15,43,root(d2)));
   }
   V ink=mix(lit,fog,mist);
