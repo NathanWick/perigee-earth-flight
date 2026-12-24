@@ -3,20 +3,24 @@
 // only on fuel, wind, slope, rain and water. Trees carry it. Bare sand does not.
 // A fire called by the player's own hand (options.called) starts anywhere: it
 // burns on sand, roofs and water for a while, and rain needs time to beat it.
-// Spread runs on a fixed tick and sleeps when nothing burns. Burnt ground uses
+// Every place has a date on which the fire arrives, worked out from its
+// neighbours' dates and never from how often anyone looks. So a fire that is
+// watched, met later or skipped burns the same ground. Burnt ground uses
 // the existing scorch edit, saved in a few batches because each batch makes
 // the ground and trees around it redraw.
 globalThis.wildfire=(()=>{
- const tick=.25,cellLimit=340,batchEvery=7,stride=1024,half=512
+ const glows=1.35,tick=.25,cellLimit=340,batchEvery=7,stride=1024,half=512
  const markLimit=44,flameLimit=260
  const reaches=[0,70,130,210,320,450]
  const sat=v=>Math.min(1,Math.max(0,v))
  const ramp=(a,b,v)=>{const t=sat((v-a)/(b-a));return t*t*(3-2*t)}
  const fires=[]
- let carry=0,clock=0,serial=0,held=false,alight=0,actor=null,camera=null,gap=0,catching=false
+ let clock=0,looked=0,serial=0,held=false,alight=0,actor=null,camera=null,gap=0
  const engine=()=>typeof alpine!=='undefined'?alpine.hydro():null
  const solo=()=>!(typeof room!=='undefined'&&room)&&!globalThis.fieldSession
- const wind=(x,y)=>globalThis.atmosphere?.wind?.(x,y)||[0,0]
+ const wind=(x,y,t)=>globalThis.atmosphere?.wind?.(x,y,t)||[0,0]
+ // Chance belongs to the place and the fire, so asking again changes nothing.
+ const chance=(f,c,k)=>{let h=Math.imul(Math.round(c.x)*31+k,0x9e3779b1)^Math.imul(Math.round(c.y)*17+f.seed,0x85ebca6b);h=Math.imul(h^h>>>15,0x2c1b3c6d);h^=h>>>13;return (h>>>0)/4294967296}
  const moist=dry=>.8+.4*ramp(.05,.6,dry)
  // How wet the weather keeps the fuel, 0 to 1. Drizzle slows a fire, a proper
  // downpour stops it. A chosen forecast rains everywhere. Otherwise the rain
@@ -41,30 +45,32 @@ globalThis.wildfire=(()=>{
   const v=new Float32Array(m.memory.buffer,m.fireFuel(x,y,f.size/2),23)
   const n=Math.min(6,v[0]),trees=[]
   for(let k=0;k<n;k++)trees.push([v[4+3*k],v[5+3*k],v[6+3*k],m.elevation(v[4+3*k],v[5+3*k])])
-  c={i,j,x,y,z:v[3],trees,wood:sat(v[1]/(26*(f.size/8)**1.2)),grass:v[2],heat:0,need:.75+.6*Math.random(),
-   age:-1,life:0,spin:Math.random()*6.28,wet:m.waterDepth(x,y)>.04}
+  c={i,j,x,y,z:v[3],trees,wood:sat(v[1]/(26*(f.size/8)**1.2)),grass:v[2],heat:0,due:Infinity,near:[],
+   age:-1,life:0,wet:m.waterDepth(x,y)>.04}
   if((c.wood||c.grass)&&typeof fieldcraft!=='undefined'&&fieldcraft.timberNear?.(x,y,f.size/2+2))c.wood=c.grass=0
   // Lush meadow barely carries a flame. Dry savanna runs with it.
   // Moist wood is slow to catch, so a fire creeps through lush woods and
   // runs through the same trees in a drought. Rain puts it out.
+  c.need=.75+.6*chance(f,c,1);c.spin=6.28*chance(f,c,2)
   c.fuel=c.wet?0:Math.max(c.wood?(.55+.45*c.wood)*moist(v[22]):0,c.grass*(.16+.6*v[22]))
   f.cells.set(key,c)
   return c
  }
  const called=c=>c.fuel<.3
- function kindle(f,c,hot=false){
+ function kindle(f,c,hot=false,at=clock){
   if(c.age>=0||c.wet&&!hot)return false
-  c.age=0
+  c.age=c.from=0;c.lit=c.since=at;f.front.delete(c)
   if(hot&&called(c)){
    // Nothing here feeds it, so the call does. It stands on whatever is on
    // top: the ground, the water or a roof.
    const m=engine()
-   c.hot=true;c.life=(16+5*f.power)*(.8+.4*Math.random())
+   c.hot=true;c.life=(16+5*f.power)*(.8+.4*chance(f,c,3))
    c.z=Math.max(c.z+Math.max(0,m.waterDepth(c.x,c.y)),m.footing?.(c.x,c.y,c.z+500)??-Infinity)
    c.beds=[c.z,c.z,c.z]
-  }else c.life=(c.trees.length?15+6*c.wood:c.grass>.05?7:4.5)*Math.sqrt(f.size/8)*(.85+.3*Math.random())
+  }else c.life=(c.trees.length?15+6*c.wood:c.grass>.05?7:4.5)*Math.sqrt(f.size/8)*(.85+.3*chance(f,c,3))
   f.live.push(c);alight++
   f.span=Math.max(f.span,Math.hypot(c.x-f.x,c.y-f.y)+f.size/2)
+  spread(f,c)
   return true
  }
  // options: power 1-5, reach in metres, size of a cell, speed, cast number.
@@ -89,8 +95,8 @@ globalThis.wildfire=(()=>{
    drop(least)
   }
   const f={id:++serial,x,y,power,called:!!options.called,body:globalThis.groundId||0,reach:options.reach||reaches[power],size:options.size||8,speed:options.speed||1,
-   cast:options.cast||0,name:options.name||'Fire',cause:options.cause||'',cells:new Map(),live:[],embers:[],pending:[],edits:[],
-   span:0,burnt:0,since:0,wait:batchEvery,smoked:0,alarm:0,began:clock,limit:options.limit||1400}
+   cast:options.cast||0,name:options.name||'Fire',cause:options.cause||'',seed:options.seed??serial,date:globalThis.atmosphere?.time?.({}),wet:0,rate:1,front:new Set(),slots:[],cells:new Map(),live:[],embers:[],pending:[],edits:[],
+   span:0,burnt:0,since:0,wait:batchEvery,lit:0,smoked:0,alarm:0,began:clock,limit:options.limit||1400}
   // Where little can burn, a called fire makes up for it with a wider start.
   const poor=options.called&&called(survey(f,0,0))
   const spot=options.spot??Math.max(0,poor?6+5*power:(power-1)*4)
@@ -110,11 +116,11 @@ globalThis.wildfire=(()=>{
   const size=Math.max(8,r/26),wide=.25+.65*heat,close=1-.65*wet
   const f=ignite(x,y,{...options,flash:true,power,size,spot:-1,reach:Math.max(r*2.24,r+180*heat+90),limit:900,name:options.name||'Firestorm'})
   if(!f)return null
-  f.blast=true;f.drowned=wet>.5
+  f.blast=true;f.drowned=wet>.5;weather(f,wet)
   const sparks=Math.round((70+22*power)*(.45+.55*heat)*(1-.45*wet)),tries=sparks*(heat<1?4:2)
   let lit=0
   for(let k=0;k<tries&&lit<sparks;k++){
-   const a=k*2.39996+Math.random(),d=r*(1.02+wide*close*Math.random()**1.5)+Math.random()*28*close
+   const [p,q,u]=[1,2,3].map(n=>chance(f,{x:k*7+x,y:k*3+y},n)),a=k*2.39996+p,d=r*(1.02+wide*close*q**1.5)+u*28*close
    const c=survey(f,Math.round(d*Math.cos(a)/size),Math.round(d*Math.sin(a)/size))
    if(c.fuel>(wet>.3?.5:.1)&&alight<cellLimit&&kindle(f,c))lit++
   }
@@ -124,40 +130,97 @@ globalThis.wildfire=(()=>{
  }
  const around=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]
  const strength=c=>c.age<0?0:ramp(0,2.2,c.age)*(1-.72*ramp(.6,1,c.age/c.life))
- function advance(f){
-  const dt=tick*f.speed
-  f.since+=tick
-  // Rain counts while it falls. A fire that outlives a shower picks up again.
-  // It takes a called fire a while to give in.
+ // How much heat a flame has given off by a certain age: the sum of
+ // `strength` over its life, in one step, and the glow that stays a while.
+ const sum=(a,b,v)=>{const t=sat((v-a)/(b-a));return (b-a)*(t*t*t-t*t*t*t/2)+Math.max(0,v-b)}
+ const given=(c,age)=>{const v=Math.min(age,c.life);return sum(0,2.2,v)-.72*sum(.6*c.life,c.life,v)+.28*Math.min(.4*c.life,Math.max(0,age-c.life))}
+ const ageAt=(f,c,t)=>c.from+(t-c.since)*f.speed*f.rate
+ // When a flame has reached that many times its life.
+ const outAt=(f,c,part=1)=>c.since+Math.max(0,part*c.life-c.from)/(f.speed*f.rate)
+ // A flame keeps its place among those burning at once a little past its end.
+ function slot(f,end){
+  let k=f.slots.length
+  while(k&&f.slots[k-1]>end)k--
+  f.slots.splice(k,0,end)
+ }
+ // A burning cell warms the eight around it from the day it caught.
+ function spread(f,c){
+  f.lit++
+  while(f.slots.length&&f.slots[0]<=c.lit)f.slots.shift()
+  slot(f,outAt(f,c,glows))
+  const fuel=c.hot?Math.max(.5,c.fuel):c.fuel
+  if(fuel<=.02)return
+  const [wx,wy]=wind(f.x,f.y,f.date===undefined?undefined:f.date+c.lit-f.began),pace=Math.sqrt(8/f.size)
+  for(const [i,j] of around){
+   if(Math.abs(c.i+i)>=half||Math.abs(c.j+j)>=half)continue
+   const n=survey(f,c.i+i,c.j+j)
+   if(n.age>=0||n.fuel<.02)continue
+   const d=Math.hypot(i,j)
+   // Heat rises, so fire runs uphill and downwind.
+   const push=Math.exp(.055*(wx*i+wy*j)/d+1.9*Math.max(-.6,Math.min(.6,(n.z-c.z)/(d*f.size))))
+   const edge=1-ramp(.68,1,Math.hypot(n.x-f.x,n.y-f.y)/f.reach)
+   n.near.push([c,(.35+.65*fuel)*n.fuel*push*edge*pace*.19/d]);f.front.add(n)
+   n.due=arrival(f,n)
+  }
+ }
+ const warmth=(f,n,t)=>n.near.reduce((v,[c,k])=>v+(t>c.since?k*(given(c,ageAt(f,c,t))-given(c,c.from)):0),0)*(1-f.wet)/f.rate
+ // The date on which a cell has been warmed enough to catch.
+ function arrival(f,n){
+  let a=Infinity,b=0
+  for(const [c] of n.near){a=Math.min(a,c.since);b=Math.max(b,outAt(f,c,1.4))}
+  const need=n.need-n.heat
+  if(f.wet>=.95||warmth(f,n,b)<need)return Infinity
+  for(let k=0;k<24;k++){const t=(a+b)/2;if(warmth(f,n,t)<need)a=t;else b=t}
+  return b
+ }
+ // Rain slows the fire from now on. What has burnt so far is settled first.
+ // Rain counts while it falls. A fire that outlives a shower picks up again.
+ function weather(f,wet){
+  if(Math.abs(wet-f.wet)<.04&&(wet>=.95)===(f.wet>=.95))return
+  for(const n of f.front){
+   n.heat+=warmth(f,n,clock)
+   // What has burnt out has given all it had.
+   n.near=n.near.filter(([c])=>outAt(f,c,1.4)>clock)
+  }
+  const burning=new Set(f.live);for(const n of f.front)for(const [c] of n.near)burning.add(c)
+  for(const c of burning){c.from=Math.max(0,ageAt(f,c,clock));c.since=clock}
+  f.wet=wet;f.rate=1+(f.drowned?.6:2)*wet
+  f.slots=[];for(const c of f.live)slot(f,outAt(f,c,glows))
+  for(const n of f.front)n.due=arrival(f,n)
+ }
+ // Light everything whose date has come, in the order of the dates.
+ function reach(f,until){
+  while(f.lit<f.limit){
+   let n=null
+   for(const c of f.front)if(c.due<=until&&c.due<Infinity&&(!n||c.due<n.due))n=c
+   if(!n)return
+   // Only so much burns at once. The next one waits for a flame to end.
+   const at=f.slots.length<cellLimit?n.due:Math.max(n.due,f.slots[0])
+   if(at>until)return
+   kindle(f,n,false,at)
+  }
+  f.front.clear()
+ }
+ // Heat already given can light a place after the last flame is gone.
+ const waiting=f=>{for(const n of f.front)if(n.due<Infinity)return true;return false}
+ function blacken(f,c){c.spent=true;f.burnt++;if(c.fuel>.02)f.pending.push(c)}
+ function advance(f,passed){
+  f.since+=passed
+  // It takes a called fire a while to give in to the rain.
   const wet=damp(f.x,f.y)*(f.called?ramp(40,160,(clock-f.began)*f.speed):1)
   f.rained=wet>.5
   if(f.rained)f.soaked=true
-  const [wx,wy]=wind(f.x,f.y),pace=Math.sqrt(8/f.size)
+  reach(f,clock)
+  weather(f,wet)
   const still=[]
   for(const c of f.live){
-   c.age+=dt*(1+(f.drowned?.6:2)*wet)
-   if(!c.spent&&c.age>c.life*.45){
-    c.spent=true;f.burnt++
-    if(c.fuel>.02)f.pending.push(c)
-   }
-   const force=strength(c),fuel=c.hot?Math.max(.5,c.fuel):c.fuel
-   if(wet<.95&&force>.15&&fuel>.02)for(const [i,j] of around){
-    if(Math.abs(c.i+i)>=half||Math.abs(c.j+j)>=half)continue
-    const n=survey(f,c.i+i,c.j+j)
-    if(n.age>=0||n.fuel<.02)continue
-    const d=Math.hypot(i,j)
-    // Heat rises, so fire runs uphill and downwind.
-    const push=Math.exp(.055*(wx*i+wy*j)/d+1.9*Math.max(-.6,Math.min(.6,(n.z-c.z)/(d*f.size))))
-    const edge=1-ramp(.68,1,Math.hypot(n.x-f.x,n.y-f.y)/f.reach)
-    n.heat+=dt*(1-wet)*force*(.35+.65*fuel)*n.fuel*push*edge*pace*.19/d
-    if(n.heat>=n.need&&alight<cellLimit&&f.burnt+f.live.length<f.limit)kindle(f,n)
-   }
+   c.age=Math.max(0,ageAt(f,c,clock))
+   if(!c.spent&&c.age>c.life*.45)blacken(f,c)
    // Keep a low flame until the blackened trees are ready to replace it.
-   if(c.age>=c.life&&(c.saved||c.fuel<=.02||f.rained&&c.age>c.life+6)){
+   if(c.age>=c.life&&(c.saved||c.fuel<=.02||(f.rained?c.age>c.life+6:c.age>glows*c.life))){
     alight--;c.ember=clock;f.embers.push(c)
    }else still.push(c)
   }
-  // Kindled neighbours were appended to live during the loop.
   f.live=still
   while(f.embers.length&&(clock-f.embers[0].ember>9||f.embers.length>90))f.embers.shift()
   const done=f.live.every(c=>c.age>=c.life*.45)
@@ -201,6 +264,12 @@ globalThis.wildfire=(()=>{
   // A stray cell with no room in this batch waits for a larger circle.
   f.pending=[...left]
   if(all&&f.edits.length+out.length>=3*markLimit){f.pending=[];for(const c of left)c.saved=true}
+  // A circle blackens a little more than has burnt. Note what stands there
+  // first, or the fire would find less to burn just because it was watched.
+  for(const [x,y,r] of out){
+   const n=Math.ceil(r/f.size)+1,u=Math.round((x-f.x)/f.size),v=Math.round((y-f.y)/f.size)
+   for(let j=v-n;j<=v+n;j++)for(let i=u-n;i<=u+n;i++)if(Math.abs(i)<half&&Math.abs(j)<half)survey(f,i,j)
+  }
   for(const [x,y,r,cells] of out){
    const id=forge.godEdit(Math.round(x),Math.round(y),Math.max(3,Math.round(r)),48)
    for(const c of cells)c.saved=true
@@ -231,7 +300,7 @@ globalThis.wildfire=(()=>{
   alight-=f.live.length;f.live=[];f.gone=true
   const k=fires.indexOf(f)
   if(k>=0)fires.splice(k,1)
-  if(!fires.length)alight=carry=0
+  if(!fires.length)alight=0
  }
  // Put one cast out, or everything. Its undone scorch belongs to undo.
  function douse(cast){
@@ -255,32 +324,29 @@ globalThis.wildfire=(()=>{
   for(const f of fires.slice())if(f.body!==(q.body||0))drop(f)
   if(!fires.length)return
   actor=q
+  clock+=seconds
   if(jump){
-   // Hours passed. Whatever was alight has burnt out.
+   // Hours passed. The fires play out to their own end, wherever that is.
    for(const f of fires.slice()){
-    for(const c of f.live)if(!c.spent){c.spent=true;if(c.fuel>.02)f.pending.push(c)}
-    if(f.pending.length)commit(f,true)
+    reach(f,Infinity)
+    for(const c of f.live)if(!c.spent)blacken(f,c)
+    for(let n=-1;f.pending.length&&f.pending.length!==n;){n=f.pending.length;commit(f,true)}
     drop(f)
    }
    return
   }
-  // A fast world clock may hand over minutes at once, and a far fire is only
-  // looked at every few seconds. The time is owed either way. Work it off in
-  // small steps, so that a fire ends when the clock says it should.
-  carry+=seconds
+  // A far fire is only looked at every few seconds. The dates do not mind.
   gap=refresh()
-  if(carry+1e-9>=gap)catching=true
-  for(let n=0;n<6&&catching&&carry>=tick&&fires.length;n++){
-   carry-=tick;clock+=tick
-   for(const f of fires.slice()){
-    advance(f)
-    if(!f.live.length&&!f.embers.length){
-     drop(f)
-     if(f.soaked&&!f.drowned&&typeof notify==='function')notify('Rain put the fire out')
-    }
+  const passed=clock-looked
+  if(passed+1e-9<Math.max(tick,gap))return
+  looked=clock
+  for(const f of fires.slice()){
+   advance(f,passed)
+   if(!f.live.length&&!f.embers.length&&!waiting(f)){
+    drop(f)
+    if(f.soaked&&!f.drowned&&typeof notify==='function')notify('Rain put the fire out')
    }
   }
-  if(carry<tick)catching=false
  }
 
  // Rendering. The engine draws solid flames on the listed trees. Soft
@@ -351,7 +417,7 @@ globalThis.wildfire=(()=>{
   art??=sprites()
   const puffs=[]
   const skip=Math.max(1,Math.ceil(seen.length/130)),night=ramp(.12,-.1,p.sun?.[2]??.5)
-  const time=clock+carry,windy=globalThis.shockwave?.active
+  const time=clock,windy=globalThis.shockwave?.active
   const put=(e,n,u,r,alpha,kind)=>{
    // An explosion nearby blows the smoke away.
    if(windy&&kind!=='glow'){const [a,b]=globalThis.shockwave.carried(e,n,20);e+=a;n+=b}
@@ -420,7 +486,7 @@ globalThis.wildfire=(()=>{
  }
  const count=()=>fires.reduce((n,f)=>n+f.live.length,0)
  ;(globalThis.eventSources??=[]).push({id:'wildfire',name:'Fire',active:()=>count()>0,
-  detail:()=>count()+' burning',timing,hold(on){held=!!on;carry=0}})
+  detail:()=>count()+' burning',timing,hold(on){held=!!on}})
  return {ignite,blast,douse,report,step,layer,spots,lights,loudness,heatAt,get active(){return fires.length>0},get fires(){return fires},
-  get burning(){return count()},get timing(){return timing()},get held(){return held},get pulse(){return {every:Math.max(tick,gap),behind:carry}}}
+  get burning(){return count()},get timing(){return timing()},get held(){return held},get pulse(){return {every:Math.max(tick,gap),behind:fires.length?clock-looked:0}}}
 })()
