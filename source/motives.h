@@ -2,7 +2,7 @@
 // the same reserves, the same list of missions and the same settings. The
 // decisions in minds.h weigh this list, and the card a player opens reads it.
 namespace motives {
-enum Mission { Safety, Water, Food, Shelter, Defend, Company, Rally, People, Rest, Look, Kinds };
+enum Mission { Safety, Water, Food, Shelter, Defend, Company, Rally, People, Rest, Look, Mate, Kinds };
 // A game may change how hungry and how aggressive a kind is, for a while.
 // Kept less one, so that a fresh engine is normal. Never saved.
 struct Rule{float hunger,aggression;double x,y;bool rally;};
@@ -22,6 +22,10 @@ API(wildRally) void wildRally(int t,double x,double y,int on){
  auto &r=t<0?everyone:rows[t];r.x=x;r.y=y;r.rally=on!=0;
 }
 API(wildRuleOf) float wildRuleOf(int t,int which){return t<0||t>=N?1:which?aggression(t):appetite(t);}
+// Every group has its days of courting: about three in ten, together.
+bool courting(U group,int t){
+ return aggression(t)>0&&all[t].sexes.males>0&&rand1(hash(group)^U(regions::day/3)*0x9e3779b9u)<.3f;
+}
 // Residents nearby, for animals a game has made very aggressive.
 double folk[48][2];int nFolk;
 API(clearFolk) void clearFolk(){nFolk=0;}

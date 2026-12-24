@@ -333,7 +333,7 @@ const trail=(()=>{
  }
  let pendingRemains=[]
  function saveRemains(){
-  const poses=bodies.filter(b=>b.cause&&!b.ref&&!b.patient).map(b=>[b.id,b.x,b.y,b.z,b.a,b.whole??b.scale,b.side,b.roll])
+  const poses=bodies.filter(b=>(b.cause||b.fatalInjury)&&!b.ref&&!b.patient&&!b.kind).map(b=>[b.id,b.x,b.y,b.z,b.a,b.whole??b.scale,b.side,b.roll])
   return [...pendingRemains,...poses].slice(-128)
  }
  function restoreRemains(poses){
@@ -565,6 +565,7 @@ const trail=(()=>{
    if(b.ref&&typeof spawnLife!=='undefined')spawnLife.adopt(patient.id)
    down.set(patient.id,clock+1e9);m.revive(patient.id);m.defeat(patient.id,s.time+1e9)
   }
+  if(!patient.pet&&!patient.kind)globalThis.wildlifeClock?.died?.({...b,id:patient.id},'Injury')
   b.fatalInjury='Vehicle injuries';b.ref=null;b.patient=null;b.kick=b.motion=0;b.died=today()
   globalThis.fieldItems?.save?.()
  }
@@ -710,6 +711,8 @@ const trail=(()=>{
   mauls.set(o.id,hits%3)
   if(hits>=3)down.set(o.id,clock+12)
  }
+ // A place in the herd is filled again: the newcomer has no wounds.
+ function reborn(id){down.delete(id);wounds.delete(id);m?.revive(id);m?.injury?.(id,1)}
  // Something ran into a resident. They step aside, and a hard knock scares them.
  function nudge(id,nx,ny,d,speed){
   const o=actors.find(o=>o.id===id)
@@ -1928,6 +1931,7 @@ const trail=(()=>{
    const who=guards.get(o.id);if(who)who.angry=0
    if(mine)notify(characters.name(o.id,o.kind)+(t.fight?.when==='near'?' defeated':' is out of breath · Resting'))
   }else{
+   if(!online())globalThis.wildlifeClock?.died?.(o,'Hunted')
    const life=flags.falls&&!online()?1e9:150
    down.set(o.id,clock-age+life);if(age<life)m.defeat(o.id,s.time+life-age)
    if(mine)notify(species[o.type]+' defeated'+stand)
@@ -2635,5 +2639,5 @@ const trail=(()=>{
  return {flush:save,attach,frame,draw,key:keyDown,get tinFull(){return !!state.full},fillTin(){
   if(state.full)return false
   state.full=true;state.source=-1;save();refresh();return true
- },toolBadge,saveRemains,restoreRemains,collapse,impact,guideJobs,preview,stand,refreshBelt,guide,autoEquip,scanAnimal,assess,mauled,noticeBody,calendar,nudge,people:()=>actors.map(({kind,id,x,y,z,tall,name})=>({kind,id,x,y,z,tall,name})),nearby:()=>m?readAnimals().concat(party.map(o=>o.ref?.wildAgent?{...o,id:o.ref.id,ref:null}:o)):[],eventHit:playerHit,get gait(){return mobility(state.condition)},eat(){repair(25);save();refresh()},get phone(){return state.hand===14&&handActive()},get pocket(){return state.hand===16&&handActive()},get saw(){return saw&&state.hand===0&&handActive()},get selected(){return state.hand===11?previousHand:saw&&state.hand===0?15:state.hand},get chase(){return chase()},chaseText,option,listMember,beginParty,populate,vehicleStep,wake,reportShot,captureAllowed,action,press,resizeShovel,get sizeKind(){return sizeKind()},fireBeam,stopBeam,get beamMode(){return ['Clear','Dig','Trench','Fill'][beamMode]},get firing(){return !!beam},get sweeping(){return !!beam&&s.time-beam.at>.18},get aerial(){return aerial()},refresh,kit,blast,select,cycle,claim,shoot,inFront,sightRange,get pickaxe(){return handActive()&&state.hand===5},get removing(){return handActive()&&state.hand===8},get binding(){return handActive()&&state.hand===10},get axe(){return handActive()&&state.hand===0},get tin(){return handActive()&&state.hand===2},get handTorch(){return handActive()&&state.hand===3},get igniting(){return handActive()&&state.hand===3&&ignite},get sling(){return sling},get torchTool(){return handActive()&&state.hand===7},get editView(){return inspecting()&&compare},get spadeMode(){return handActive()&&state.hand===6?spadeModes[spade]:null},get spawnEgg(){return handActive()&&state.hand===11},get rifle(){return state.hand===4&&handActive()},wield,hide(flying){tray.hidden=!(flying&&enabled()&&!panel);$('contextAction').hidden=$('gradeControls').hidden=$('gradeMode').hidden=sizing.hidden=use.hidden=talk.hidden=way.hidden=hp.hidden=true}}
+ },toolBadge,saveRemains,restoreRemains,collapse,impact,guideJobs,preview,stand,refreshBelt,guide,autoEquip,scanAnimal,assess,mauled,noticeBody,calendar,reborn,nudge,people:()=>actors.map(({kind,id,x,y,z,tall,name})=>({kind,id,x,y,z,tall,name})),nearby:()=>m?readAnimals().concat(party.map(o=>o.ref?.wildAgent?{...o,id:o.ref.id,ref:null}:o)):[],eventHit:playerHit,get gait(){return mobility(state.condition)},eat(){repair(25);save();refresh()},get phone(){return state.hand===14&&handActive()},get pocket(){return state.hand===16&&handActive()},get saw(){return saw&&state.hand===0&&handActive()},get selected(){return state.hand===11?previousHand:saw&&state.hand===0?15:state.hand},get chase(){return chase()},chaseText,option,listMember,beginParty,populate,vehicleStep,wake,reportShot,captureAllowed,action,press,resizeShovel,get sizeKind(){return sizeKind()},fireBeam,stopBeam,get beamMode(){return ['Clear','Dig','Trench','Fill'][beamMode]},get firing(){return !!beam},get sweeping(){return !!beam&&s.time-beam.at>.18},get aerial(){return aerial()},refresh,kit,blast,select,cycle,claim,shoot,inFront,sightRange,get pickaxe(){return handActive()&&state.hand===5},get removing(){return handActive()&&state.hand===8},get binding(){return handActive()&&state.hand===10},get axe(){return handActive()&&state.hand===0},get tin(){return handActive()&&state.hand===2},get handTorch(){return handActive()&&state.hand===3},get igniting(){return handActive()&&state.hand===3&&ignite},get sling(){return sling},get torchTool(){return handActive()&&state.hand===7},get editView(){return inspecting()&&compare},get spadeMode(){return handActive()&&state.hand===6?spadeModes[spade]:null},get spawnEgg(){return handActive()&&state.hand===11},get rifle(){return state.hand===4&&handActive()},wield,hide(flying){tray.hidden=!(flying&&enabled()&&!panel);$('contextAction').hidden=$('gradeControls').hidden=$('gradeMode').hidden=sizing.hidden=use.hidden=talk.hidden=way.hidden=hp.hidden=true}}
 })()

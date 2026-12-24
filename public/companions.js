@@ -203,7 +203,7 @@ const companions=(()=>{
  const removed=new Set()
  let wildCell,eggCell,paging=false
  function clearErased(){
-  mesh.clearErased();removed.clear();paging=false;wildCell=null
+  mesh.clearErased();mesh.clearReborn?.();removed.clear();paging=false;wildCell=null
   if(!globalThis.fieldSession&&(typeof room==="undefined"||!room))globalThis.wildlifeClock?.reapply?.(mesh)
  }
  function eraseAnimal(id){
@@ -211,6 +211,12 @@ const companions=(()=>{
   removed.add(id)
   if(!paging&&!mesh.eraseAnimal(id))paging=true
   wildCell=null
+ }
+ // Places that are filled again after a death.
+ function restoreAnimals(back){
+  const kept=[...removed].filter(id=>!back(id))
+  mesh.clearErased();removed.clear();paging=false
+  kept.forEach(eraseAnimal);wildCell=null
  }
  function localIds(x,y){
   if(paging){
@@ -1054,6 +1060,6 @@ const companions=(()=>{
   if(i<0)return
   records.splice(i,1);selected=Math.max(0,Math.min(selected,records.length-1));save();refresh()
  }
- return {get paged(){return paging},get pets(){return records},get selected(){return selected},get eggs(){return collected.size},get nudging(){return nudge},colors,select,losePatient,patient:id=>records.find(r=>r.id===id),shove:(r,dx,dy)=>shift(r,dx,dy,!!r.visitor),foodAtHand,frontView,keeper,inspectAim,quickRide,eraseAnimal,clearErased,timberBodies,ride,dismount,reserved,span,members,get returning(){return underway+herd.onWay},releaseAt,vacated:i=>vacated.has(i),foxCall,step,flush,squad:()=>records.filter(p=>!p.yard&&p.house==null&&!p.journey).map(({name,type,scale})=>({name,type,scale})),tenant,occupancy,place,reclaim,adopt,call,attach,prepare,draw,packet,menu,pointer,arm,bind,follow,get armed(){return armed}}
+ return {get paged(){return paging},get pets(){return records},get selected(){return selected},get eggs(){return collected.size},get nudging(){return nudge},colors,select,losePatient,patient:id=>records.find(r=>r.id===id),shove:(r,dx,dy)=>shift(r,dx,dy,!!r.visitor),foodAtHand,frontView,keeper,inspectAim,quickRide,eraseAnimal,restoreAnimals,clearErased,timberBodies,ride,dismount,reserved,span,members,get returning(){return underway+herd.onWay},releaseAt,vacated:i=>vacated.has(i),foxCall,step,flush,squad:()=>records.filter(p=>!p.yard&&p.house==null&&!p.journey).map(({name,type,scale})=>({name,type,scale})),tenant,occupancy,place,reclaim,adopt,call,attach,prepare,draw,packet,menu,pointer,arm,bind,follow,get armed(){return armed}}
 })()
 companions.bind()

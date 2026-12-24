@@ -912,7 +912,7 @@ globalThis.fieldItems=(()=>{
   if(items.length<before)save()
  }
  const groundBodies=()=>room?[]:items.filter(o=>!o.kind&&o.id&&!o.patient&&!o.anchor&&!o.cargo&&o!==held)
- return {solids,dimensions,wither,facts,get aimed(){return held?null:focus},releaseCargo,liftCargo,letGo,groundBodies,
+ return {solids,dimensions,wither,facts,get aimed(){return held?null:focus},releaseCargo,liftCargo,letGo,groundBodies,holds:id=>items.some(o=>!o.kind&&o.id===id&&!o.patient?.kind),
   nudgeBody:o=>nudges.set(o,s.time),patients:()=>items.filter(o=>o.patient),save,populate,camera,use,grab,take,get canTake(){return !!bench(focus)},primary,controls,people,choose,get options(){return picker?.options},get busy(){return !!(picker||task)},
   lean(delta){
    if(!(progress?.[0]>0))return

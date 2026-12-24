@@ -81,6 +81,10 @@ Build 214 reached +0.2 dBFS and -8.3 LUFS in the pile-up, and -10.0 LUFS for one
 
 `node source/test-remains.mjs` checks that every kind of body is gone within 3 to 30 days whatever the steps in between, and that only hungry animals that eat that kind feed on it.
 
+`node source/test-things.mjs` checks the one base object: weights, the shared list of nearby things, parts and minds.
+
+`node source/test-births.mjs` checks that a dead animal's place is filled again by date alone, that older losses stay gone, and that only males court and fight for a mate.
+
 `node source/test-soil-moisture.mjs` checks that rain soaks in, dries out by soil and warmth with the same answer after one jump or many steps, waters crops, and slows or speeds a flood's soaking.
 
 `node source/test-motives.mjs` watches a pride: some lions are hungry, they look and chase, most hunts fail and prey is faster. It also checks the settings a game can change.
