@@ -561,7 +561,7 @@ globalThis.garden=(()=>{
   const {x,y}=point,old=walking.roots,revision=m.contactStamp()
   if(old&&old.revision===revision&&s.time-old.time<.36&&Math.hypot(x-old.x,y-old.y)<.6)return old.list
   // Copy the short-lived shared site buffer before another tool reuses it.
-  const a=new Float32Array(m.memory.buffer,m.rootSites(x,y,+(typeof festive!=='undefined'&&festive)),1+768*8)
+  const a=new Float32Array(m.memory.buffer,m.rootSites(x,y),1+768*8)
   const plants=[],grass=[],seen=new Set(),level=m.terrainLevel(x,y)
   for(let j=0;j<a[0];j++){
    const k=1+8*j,type=a[k],u=a[k+3],v=a[k+4],h=a[k+6],d=Math.hypot(x-u,y-v)

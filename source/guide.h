@@ -45,8 +45,7 @@ API(guideScan) float* scan(int layer,int type,float x,float y,int start,int coun
   }
  }
  if(layer==Trees&&!start){
-  int n=0;
-  for(auto p:trees)tree(p,hash(n++*991));
+  planted([&](Fir p,U id,int){tree(p,id);return false;});
   woodland::grounds::each(tree);
  }
  if(layer==Tufts){

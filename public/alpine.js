@@ -2553,7 +2553,7 @@ const alpine=(()=>{
  function stoneContacts(x,y){
   const stamp=m.contactStamp()
   if(steps&&steps.stamp===stamp&&Math.hypot(steps.x-x,steps.y-y)<4)return steps.items
-  const items=[],v=new Float32Array(m.memory.buffer,m.contactSites(x,y,0))
+  const items=[],v=new Float32Array(m.memory.buffer,m.contactSites(x,y))
   for(let i=1;i<=8*v[0];i+=8)if(v[i]>0)
    items.push({stump:v[i]===1,rock:v[i]===2||v[i]===3,x:v[i+3],y:v[i+4],z:v[i+5],h:v[i+6],r:v[i+7]})
   // Only stones a person can get on top of. Taller ones stay walls.
