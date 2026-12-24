@@ -11,14 +11,15 @@ const face=b=>{const w=city.where(b.lot,b.x,b.y,ground+.2),out=Math.atan2(w.door
 const edits=()=>forge.history().filter(e=>e.op[4]===236)
 
 // A pickaxe swing from the pavement, at eye height.
+const pick=(from,dir)=>{const o=collapse.aim(from,dir,kinds.tools.pick.reach);return !!o&&collapse.strike(o,things.hit('pick'))}
 const house=pickOf(4,20)
 {
  const side=house.y-house.d/2,from=[house.x+1.3,side-1.5,ground+1.7]
  at(house.x+1.3,side-1.5,0,ground)
- assert(!collapse.pick(from,[0,-1,0]),'hit a building behind the player')
- assert(!collapse.pick([from[0],side-6,from[2]],[0,1,0]),'reached too far')
- let n=0;while(!m.metroLost(house.lot)&&n++<40)assert(collapse.pick(from,[0,1,0]))
- assert.equal(n,collapse.strength(house))
+ assert(!pick(from,[0,-1,0]),'hit a building behind the player')
+ assert(!pick([from[0],side-6,from[2]],[0,1,0]),'reached too far')
+ let n=0;while(!m.metroLost(house.lot)&&n++<40)assert(pick(from,[0,1,0]))
+ assert.equal(n,Math.round(Math.max(5,Math.min(26,4+house.levels*.55))),'as many blows as ever')
  assert.equal(edits().length,1,'one entry for one building')
  assert.deepEqual(edits()[0].op.slice(1),[Math.floor(house.x),Math.floor(house.y),0,236])
  assert(JSON.stringify(edits()[0].op).length<70)

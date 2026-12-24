@@ -929,6 +929,7 @@ const alpine=(()=>{
    uniform vec3 offworld; // another planet, one without air, and its local tone
    ${typeof footprints==='undefined'?'':footprints.shader}
    ${typeof regolith==='undefined'?'':regolith.ground}
+   ${typeof mountainside==='undefined'?'':mountainside.shader}
    out vec4 outColor;
    uniform vec4 rimInk;
    uniform int pass;
@@ -1066,11 +1067,19 @@ const alpine=(()=>{
      RockChart sites=rockChart(world.xy);
      vec4 sw=sites.weight;
      float rockLod=log2(max(1.,max(length(dFdx(delta.xy)),length(dFdy(delta.xy)))/4.));
+     // Steep faces carry their own rock (mountainside.js). Spend nothing there
+     // on the wide textures it would cover.
+     vec3 stepX=dFdx(delta),stepY=dFdy(delta),face=cross(stepX,stepY);
+     face*=(face.z<0.?-1.:1.)/max(1.e-12,length(face));
+     float craggy=${typeof mountainside==='undefined'?'0.':'smoothstep(.55,.85,length(face.xy)/max(face.z,.05))*(1.-smoothstep(3500.,6500.,dist))'};
      vec3 stone=vec3(0.);
+     if(craggy<1.){
      if(sw.w>0.)stone+=sw.w*textureLod(rock,(world.xy+2.)/8192.,rockLod).rgb;
      if(sw.w<1.)stone+=sw.x*textureLod(rock,(sites.a.xy+2.)/8192.,rockLod).rgb
        +sw.y*textureLod(rock,(sites.b.xy+2.)/8192.,rockLod).rgb
        +sw.z*textureLod(rock,(sites.c.xy+2.)/8192.,rockLod).rgb;
+     }
+     stone=mix(stone,vec3(.434),craggy);
      float zone=max(abs(world.x),abs(world.y));
      float wild=max(smoothstep(1840.,2290.,abs(world.x-7200.)),smoothstep(1830.,2210.,abs(world.y)));
      float zoneMix=max(1.-smoothstep(1220.,1800.,zone),min(wild,smoothstep(5400.,5950.,zone)));
@@ -1098,13 +1107,15 @@ const alpine=(()=>{
      vec2 chartRay=vec2(delta.x/chartEast,delta.y);
      vec2 pdx=dFdx(chartRay),pdy=dFdy(chartRay);
      float width=max(length(pdx),length(pdy));
+     vec4 shape=vec4(vec2(128./255.),128./255.,128./255.);
+     float formed=0.;
      if(dist>50.&&fog<.999){
       vec3 key=normalize(vec3(sunSlope,1.));
-      float slopes=terrainLight(world.xy,width,dist,key,.38+.36*zoneMix);
+      float slopes=craggy<1.?mix(terrainLight(world.xy,width,dist,key,.38+.36*zoneMix),1.,craggy):1.;
       if(climate>0.){
        // A small mip bias preserves distant relief at grazing angles.
        float lod=log2(max(1.,width/(16.+7.*smoothstep(800.,3000.,dist))));
-       vec4 shape=vec4(0.);
+       shape=vec4(0.);formed=climate;
        if(sw.w>0.)shape+=sw.w*textureLod(forms,(world.xy+2.)/8192.,lod);
        if(sw.w<1.)shape+=sw.x*groundSlope(textureLod(forms,(sites.a.xy+2.)/8192.,lod),sites.a.z)
           +sw.y*groundSlope(textureLod(forms,(sites.b.xy+2.)/8192.,lod),sites.b.z)
@@ -1117,6 +1128,8 @@ const alpine=(()=>{
       float relief=mix(1.-fog,sqrt(max(0.,1.-fog)),ridge);
       col*=mix(1.,clamp(slopes,.48,1.52),relief*smoothstep(50.,460.,dist));
      }
+     ${typeof mountainside==='undefined'?'':`// The slopes across a valley. The mesh gives the face, the survey its folds.
+     if(dist>8.)col=mountainside(col,delta,vec3(fieldPhase+chartRay,world.z),face,stepX,stepY,dist,shape,formed,grain,fog,haze,vec3(sunSlope,1.),1.);`}
      if(urban>0.&&dist>260.){
       vec3 info=textureLod(district,vec3(city,0.),log2(max(1.,width/128.))).rgb;
       float w=urban*smoothstep(260.,1300.,dist);
@@ -1976,6 +1989,7 @@ const alpine=(()=>{
   gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
   gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
   gl.uniform1i(loc('crowns'),9)
+  if(typeof mountainside!=='undefined')mountainside.attach(gl,loc)
   for(const [id,key,at] of [[0,'grass',m.grass()],[1,'rock',m.rock()]]){
    texture(id,key,2048,at)
    globalThis.texturePack?.(gl)?.swap(gl.TEXTURE_2D,gl.getParameter(gl.TEXTURE_BINDING_2D),2048,2048,{unit:id,opaque:true})
@@ -2040,17 +2054,21 @@ const alpine=(()=>{
   catch(error){console.warn('Tornado volume',error)}
   gl.useProgram(program)
   // The enhanced look (enhanced.js) is built the first time someone turns it on.
-  let polish=null,meadow=null,tried=false
+  let polish=null,tried=false
   function enrich(){
-   if(!globalThis.enhanced?.look){if(meadow)m.swardLive(0);m.openAir?.(0);return false}
+   if(!globalThis.enhanced?.look){m.openAir?.(0);return false}
    if(!tried){
     tried=true
     try{polish=enhanced.pass(gl,m)}catch(error){console.warn('Enhanced look',error)}
-    try{meadow=globalThis.sward?.attach(gl,m,attach,blastShader)||null}catch(error){console.warn('Dense grass',error)}
     gl.useProgram(program);gl.bindVertexArray(vao)
    }
    return true
   }
+  // Fields and prairies belong to every look (sward.js).
+  let meadow=null
+  try{meadow=globalThis.sward?.attach(gl,m,attach,blastShader)||null}catch(error){console.warn('Dense grass',error)}
+  if(!meadow)m.swardLive?.(0)
+  gl.useProgram(program);gl.bindVertexArray(vao)
   // A fault here must never cost the player the graphics card.
   const guarded=(work,drop)=>(...a)=>{
    try{work(...a)}catch(error){
@@ -2060,8 +2078,8 @@ const alpine=(()=>{
   }
   const drawMeadow=guarded((p,x,y,w,h,shocks)=>{
    if(!meadow)return
-   if(!enrich()||p.diveView||p.godSurvey||p.mapPose||globalThis.groundId||overhead.active||enhanced.compare){m.swardLive(0);return}
-   meadow.draw(treeScene(p,x,y,w,h),{x,y,h:p.h,walker:parting,shocks,shock,level:earthBoot.state.level})
+   if(p.diveView||p.mapPose||globalThis.groundId||overhead.active)return
+   meadow.draw(treeScene(p,x,y,w,h),{x,y,h:p.h,tall:h,time:p.time,walker:parting,feet:p.walk&&!p.jump&&!p.mirror&&parting[2]>-3?{yaw:p.yaw}:null,shocks,shock,level:earthBoot.state.level})
    gl.useProgram(program);gl.bindVertexArray(vao)
   },()=>{meadow=null;m.swardLive(0)})
   const finishLook=guarded((p,w,h)=>{
@@ -2136,8 +2154,9 @@ const alpine=(()=>{
     w,h,target:overhead.active?page.live.fb:stage,level:earthBoot.state.level})})
    gl.useProgram(program);gl.bindVertexArray(vao)
   }
-  // Survey the ground ahead of the camera after a light frame, so the next
-  // terrain refresh finds its samples ready. A busy frame gets no extra work.
+  // Prepare the ground ahead of the camera between frames, so that the next
+  // terrain refresh finds it ready. This is the one place that spends a
+  // frame's spare time on work for later ones.
   const travel={x:0,y:0,h:0,t:0,east:0,north:0,rise:0,pace:0}
   function surveyAhead(x,y,h,began){
    const now=performance.now(),dt=(now-travel.t)/1000
@@ -2150,16 +2169,24 @@ const alpine=(()=>{
    // A slower computer needs this most. Judge a busy frame by its own pace.
    const cost=now-began,busy=cost>Math.max(7,1.4*travel.pace)
    travel.pace+=(Math.min(cost,40)-travel.pace)*.1
-   if(busy)return
-   // Moving water surveys its own samples from the same allowance. It is
-   // 2 ms at 60 frames a second and an eighth of a longer frame, so that a
-   // slow computer also finishes before the camera arrives.
-   const spare=Math.min(10,Math.max(2,125*dt))-waterTime,ahead=[travel.east,travel.north,travel.rise]
-   const near=until=>{while(performance.now()<until)if(!(m.warmTerrain(48,...ahead)>0))return true}
+   // It is 2 ms at 60 frames a second and an eighth of a longer frame, so that
+   // a slow computer also finishes before the camera arrives. Moving water
+   // surveys its own samples from the same allowance. A busy frame has none.
+   const spare=busy?0:Math.min(10,Math.max(2,125*dt))-waterTime,ahead=[travel.east,travel.north,travel.rise]
+   // The engine knows when it needs the work. If that is not enough, a fast
+   // flight takes up to a third of the frame, or an eighth when the frame is
+   // full. Rows that are late cost far more than that, all in one frame.
+   const room=Math.min(12,350*dt,Math.max(125*dt,750*dt-cost))
+   let calls=0
+   const near=(until,rate,limit)=>{
+    for(let t=performance.now();t<until||48*calls<rate()&&t<limit;t=performance.now()){calls++;if(!(m.warmTerrain(48,...ahead)>0))return true}
+   }
    // Keep a share for the far rings. The near ground can always use more.
-   const done=near(now+.55*spare)
-   while(performance.now()<now+spare&&m.warmBands?.(...ahead));
-   if(!done)near(now+spare)
+   const done=near(now+.55*spare,()=>m.warmRate?.()*1.25*dt,now+.6*room)
+   let rate=0,rows=0
+   const from=performance.now(),until=Math.max(now+room,from+.4*room)
+   for(let t=from;t<now+spare||rows<1.25*rate*dt&&t<until;t=performance.now()){rows++;if(!(rate=m.warmBands?.(...ahead)))break}
+   if(!done)near(now+spare,()=>0,0)
   }
   return (w,h,p,x,y,layer,soil)=>{
    const began=performance.now()
@@ -3154,6 +3181,9 @@ const alpine=(()=>{
    if(globalThis.enhanced?.on){
     globalThis.rainTrial?.cancel();enhanced.drop(now);sampleAt=0
     notify('Enhanced look turned off · This computer is too slow for it')
+   }else if(globalThis.sward?.stats?.blades&&sward.mode!=='simple'){
+    sward.set('simple');sampleAt=0
+    notify('Simple grass chosen · This computer is too slow for full fields')
    }else{
    fallback()
    if(!mobile){screen.hidden=false;screen.style.opacity=alpha}
@@ -3383,7 +3413,9 @@ const alpine=(()=>{
     suitPose(pose,p.workLean?null:p.shoulder)
    }
   }
-  if(p.observer&&m.playerPose){
+  // God mode can open right at the player's eye. Nobody sees their own head
+  // from the inside, so the suit waits until the camera has left it.
+  if(p.observer&&m.playerPose&&Math.hypot(x-p.observer.x,y-p.observer.y,config[21]+p.h-p.observer.z)>2.6){
    const a=p.observer
    // Reuse the equipped third-person rig, leaving config[128] (walking)
    // off so a map camera cannot start interactions or alert animals.
