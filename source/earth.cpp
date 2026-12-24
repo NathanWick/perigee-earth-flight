@@ -2800,6 +2800,12 @@ struct Shape{double x,y;float z,dx,dy,dz,r,q,len,wid,sn,cs;};
 bool refuses(double,double,double,double,float,float,bool);
 extern "C" int hits(double,double,float,float,int);
 }
+namespace flow {
+struct Here{V air,water;float top,wet,thick;};
+const Here &at(double,double,float,float);
+V drift(const Here&,float,float);
+V push(const Here&,float,V,float);
+}
 #include "nature.h"
 #include "deep-life.h"
 void fauna(){
@@ -3658,6 +3664,7 @@ API(lampCasters) int lampCasters(double x,double y,double z){
 
 #include "underground.h"
 #include "solids.h"
+#include "flows.h"
 #include "guide.h"
 #include "water-gauge.h"
 #include "hydraulics.h"

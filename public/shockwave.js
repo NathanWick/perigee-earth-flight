@@ -1,7 +1,7 @@
 // The wind of an explosion as one shared force. Whatever blows up adds a wave
 // here. It runs out from the burst at the speed of sound, pushes outward for
 // a moment and then sucks a little air back. source/storms.h holds the wind
-// itself, and alpine.gust hands it to everything that feels a tornado: people,
+// itself, and alpine.flow hands it to everything that feels a tornado: people,
 // animals, vehicles, boats, timber and loose things. The surface shader bends
 // trees and grass with the same numbers. Nothing here is saved.
 globalThis.shockwave=(()=>{
@@ -46,9 +46,7 @@ globalThis.shockwave=(()=>{
   for(const w of waves){w.before=w.age;w.age+=dt*w.rate}
   for(let i=waves.length;i--;)if(waves[i].age>reach(waves[i].r)/speed+linger)waves.splice(i,1)
   publish()
-  if(typeof buggy!=='undefined')buggy.blast?.()
   if(typeof giants!=='undefined')giants.blast?.()
-  globalThis.routines?.blast()
   if(q.walk&&typeof alpine!=='undefined'){
    const hit=crossed(...alpine.local(q),q.jump||0)
    if(hit&&!(struck?.wind>=hit.wind))struck=hit

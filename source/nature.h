@@ -11,6 +11,8 @@ float now;
 constexpr float east[]={0,-3600,3600,0,0,-3600,3600,3600,-3600,7200};
 constexpr float north[]={0,0,0,-3600,3600,-3600,3600,-3600,3600,0};
 float sizeOf(int t){return all[t].scale;}
+// Kilograms, as things.mass on the page has it.
+float weightOf(int t,float k){const float r=k/all[t].scale;return all[t].sexes.kg*r*r*r;}
 U populationSeed=0;
 API(populationSeed) void setPopulationSeed(U seed){populationSeed=seed;}
 bool swims(int t){return wildlifeView::water(t);}
