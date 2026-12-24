@@ -1,6 +1,14 @@
 # Sound credits
 
-The effects in foley.mp3 are edited, layered, filtered and re-pitched from these recordings, with some synthesized layers. Rain, thunder rumble and drips are synthesized.
+The sound effects in foley.mp3 are AI-generated. They were made for this game with OpenAI's Sound generation in ChatGPT in December 2026, then trimmed, filtered and levelled. The prompts are in docs/sound-prompts.md in the game's repository.
+
+A few sounds are written in code while you play: the first crack and roar of very large blasts, the bomber, propellers, the whale, the village bells and the quiet tones of buttons and instruments.
+
+The notes of the music are described in score.js.
+
+# Earlier effects
+
+Builds 216 to 332, and films recorded with them, use effects that were edited, layered, filtered and re-pitched from these recordings.
 
 ## Creative Commons Attribution 3.0
 

@@ -663,7 +663,7 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 
 ## Build 227
 
-- Wood hits are one dry blow of about 0.2 s, `chop` for a strike or saw pass and `crack` for the blow that goes through. No tones, tails or cloth swishes on wood: earlier versions sounded like paper. See `thck` in `source/foley.py`.
+- Wood hits are one dry blow of about 0.2 s, `chop` for a strike or saw pass and `crack` for the blow that goes through. No tones, tails or cloth swishes on wood: earlier versions sounded like paper. See docs/sound-prompts.md.
 
 ## Build 226
 
@@ -714,11 +714,11 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 
 ## Build 217
 
-- Rain in `source/foley.py` is dense unpitched taps over a wash. Ringing sine drops sounded like puddles.
+- Rain is a dense, unpitched patter. Ringing sine drops sounded like puddles.
 
 ## Build 216
 
-- Effects play from one recorded bank, `public/audio/foley.mp3`, indexed by `foley.js`. Rebuild both with `source/foley.py`. Authors and licences are in `public/audio/CREDITS.md`. Use only CC0 or CC BY recordings and update that file with any change. Synthesis remains the fallback until the bank loads or if it cannot.
+- Effects play from one bank, `public/audio/foley.mp3`, indexed by `foley.js`. Since build 337 they are made with ChatGPT's Sound generation: `source/sound-model.py` trims and levels a folder of WAV files, and docs/sound-prompts.md has the prompts. Synthesis remains the fallback until the bank loads or if it cannot. `recordedLoop` in flight.js plays a steady recording (`loop-*`) at the level of the noise it replaces and returns the share of that noise to keep.
 - The master chain is leveler, limiter, trim, then a hard ceiling at -6 dBFS. Everything must connect through `soundMaster`. Run `node source/bench-loudness.mjs` after changing any level. See [sound checks](docs/testing.md#sound-and-loudness).
 
 ## Build 215

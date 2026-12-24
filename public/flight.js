@@ -1395,7 +1395,8 @@ function startAudio(){
   squall=band(165)
   immersion=band(245,fxBus);grit=band(1790,fxBus)
   src.start()
-  beds=globalThis.fieldAudio?.beds?.(ac,{stream:outsideBus,rain:outsideBus,fire:outsideBus})
+  beds=globalThis.fieldAudio?.beds?.(ac,{stream:outsideBus,rain:outsideBus,fire:outsideBus,'loop-breeze':outsideBus,'loop-gale':outsideBus,'loop-rush':outsideBus,
+   'loop-under':fxBus,'loop-cabin':fxBus,'loop-engine':fxBus,'loop-tractor':fxBus,'loop-electric':fxBus,'loop-jet':fxBus,'loop-tyres':fxBus})
   weatherBeds=globalThis.weatherAudio?.beds(ac,fxBus)
   farRain=globalThis.weatherAudio?.beds(ac,outsideBus)
   globalThis.fieldAudio?.load(ac)
@@ -1489,6 +1490,7 @@ function fieldVoices(now,volume,high){
  if(region===1||region===7)lastBird+=13
  if(region===8||region===2)lastBird-=1.6
  const base=night?3710+Math.random()*240:(region===2||region===9?815:1430)+Math.random()*965
+ if(globalThis.fieldAudio?.play(ac,night?'call-chirr':'call-song',(region===2||region===9?.72:.9)+.2*Math.random(),.12*volume,outsideBus))return
  const count=night?5:2+Math.floor(Math.random()*3)
  for(let i=0;i<count;i++){
   const voice=ac.createOscillator(),vol=ac.createGain(),t=now+i*(night?.094:.16),f=base*(.98+Math.random()*.04)
@@ -1510,6 +1512,15 @@ function hearSurroundings(buried){
  const at=weatherAudio.room(m,x,y,feet,feet+1.6-(s.crouch||0),buried)
  at.x=x;at.y=y;at.z=feet
  return at
+}
+// How loud each recorded loop is for one unit of the filtered noise or tone
+// it replaces, so both sound equally loud. The rest is what stays of that.
+const loopShare={breeze:[1,.12],gale:[1,.2],rush:[1,.2],under:[1,.15],cabin:[1,.15],engine:[1,.1],tractor:[1,.1],electric:[1,.12],jet:[1,.15],tyres:[1,.15]}
+function recordedLoop(name,value,now,time,rate=1){
+ const [share,rest]=loopShare[name]
+ if(!beds?.level('loop-'+name,share*value,now,time))return 1
+ if(value>.0005)beds.rate('loop-'+name,rate,now,time)
+ return rest
 }
 function updateAudio(input,frozen=false){
  if(!ac)return
@@ -1565,7 +1576,8 @@ function updateAudio(input,frozen=false){
  const swimSpeed=smooth(0,submarine?12:5,Math.abs(s.v))
  const wash=submarine?.046+.155*swimSpeed:s.swim?(submerged?.14:.046)+.09*swimSpeed:0
  immersion.hz.setTargetAtTime((submarine?105:205)+75*swimSpeed+20*crest,now,.17)
- immersion.level.setTargetAtTime(wash*(.8+.2*crest),now,.12)
+ const washing=wash*(.8+.2*crest)
+ immersion.level.setTargetAtTime(washing*recordedLoop('under',washing,now,.12,submarine?.8:.94+.12*swimSpeed),now,.12)
  const hearth=onFoot&&nearGround&&now>=nextSpark?fieldcraft.fireRange:Infinity
  if(now>=nextSpark||!onFoot||!nearGround)hearthLevel=hearth<9?.3*smooth(9,1.5,hearth):0
  const blaze=onFoot&&height<200&&!submerged?globalThis.wildfire?.loudness()||0:0
@@ -1609,11 +1621,14 @@ function updateAudio(input,frozen=false){
  // A funnel or a wall of dust roars from where it is, and louder as it nears.
  const storm=nearGround&&!submerged&&alpine.severe&&globalThis.weatherAudio?weatherAudio.gale(...alpine.local(s),alpine.funnel,alpine.dustWall):null
  const calm=walking?.035:.025,weather=storm?calm+.075*storm.wind:nearGround&&alpine.severe?.095:calm
- squall.level.setTargetAtTime(storm?air*.42*storm.roar*(.82+.12*Math.sin(now*.71)+.06*Math.sin(now*2.9)):0,now,.35)
+ const roaring=storm?air*.42*storm.roar*(.82+.12*Math.sin(now*.71)+.06*Math.sin(now*2.9)):0
+ squall.level.setTargetAtTime(roaring*recordedLoop('gale',roaring,now,.35,storm?.85+.25*storm.roar:1),now,.35)
  squall.hz.setTargetAtTime(150+(storm?70*storm.roar+22*Math.sin(now*.53):0),now,.4)
- brise.level.setTargetAtTime(air*weather*(.87+(walking?.105:.21)*Math.sin(now*.85)),now,.22)
+ const blowing=air*weather*(.87+(walking?.105:.21)*Math.sin(now*.85))
+ brise.level.setTargetAtTime(blowing*recordedLoop('breeze',blowing,now,.3,.9+.12*flutter+(storm?.2*storm.hiss:0)),now,.22)
  brise.hz.setTargetAtTime(345+175*flutter+210*wet+(storm?900*storm.hiss:0),now,.4)
- wind.level.setTargetAtTime(.135*rush*flutter,now,walking?.42:.23)
+ const rushing=.135*rush*flutter
+ wind.level.setTargetAtTime(rushing*recordedLoop('rush',rushing,now,walking?.42:.23,.78+.5*rush),now,walking?.42:.23)
  wind.hz.setTargetAtTime(290+645*rush*flutter,now,.16)
  const shake=walking||typeof motionFx==='undefined'?0:motionFx.air*Math.min(1,air)
  const quake=typeof motionFx==='undefined'?0:motionFx.ground
@@ -1633,7 +1648,9 @@ function updateAudio(input,frozen=false){
  listenerScene?.step(s,now,inside?0:isolation,submarine,submerged&&!buried,alpine.local)
  const suit=s.walk&&s.wings&&!car&&!s.riding
  const pack=suit?Math.min(1,.13+Math.abs(s.jv)/115+Math.abs(input?.lift||0)*.25):0
- cabin.level.setTargetAtTime(suit?.012+.035*pack:inside?0:sealed*(.057+.006*Math.sin(now*.67)),now,.36)
+ const humming=suit?0:inside?0:sealed*(.057+.006*Math.sin(now*.67))
+ cabin.level.setTargetAtTime(suit?.012+.035*pack:humming*recordedLoop('cabin',humming,now,.36,submarine?.8:1),now,.36)
+ if(suit)recordedLoop('cabin',0,now,.36)
  cabin.hz.setTargetAtTime((suit?97+128*pack:submarine?86:132)+2.4*Math.sin(now*.39),now,.9)
  const drive=inside?0:soundDrive(s,input),ramp=drive?mix(.045,.15,sealed):mix(.055,.36,sealed)
  const speed=car?Math.abs(s.v):0,watercraft=submarine||car?.ski&&!car.beached
@@ -1657,10 +1674,17 @@ function updateAudio(input,frozen=false){
   firing=fuel
  }
  engineTone.frequency.setTargetAtTime(fuel?210+820*spin:16000,now,.12)
- amp.gain.setTargetAtTime(1.65*(car?motor:(.033+.025*sealed)*drive),now,ramp)
+ // One recording per kind of motor. Its pitch climbs with the revs.
+ const petrol=recordedLoop('engine',fuel&&!car.tractor?motor:0,now,ramp,.7+.85*spin)
+ const diesel=recordedLoop('tractor',car?.tractor?motor:0,now,ramp,.85+.55*spin)
+ const electric=recordedLoop('electric',car?.roadster&&!watercraft?motor:0,now,ramp,.55+1.1*spin)
+ const tone=!fuel?car?.roadster&&!watercraft?electric:1:car.tractor?diesel:petrol
+ amp.gain.setTargetAtTime(1.65*(car?motor*tone:(.033+.025*sealed)*drive),now,ramp)
  engine.frequency.setTargetAtTime(car?revs:38+49*drive+1.4*Math.sin(now*2.37),now,Math.max(.07,ramp))
  const washLevel=watercraft?.11*spin*blades:.34*drive*(1-.88*sealed)+.21*jets+.105*roll
- exhaust.level.setTargetAtTime(washLevel*flutter,now,ramp)
+ const burning=watercraft?0:.34*drive*(1-.88*sealed)+.21*jets+(suit?.2*pack:0),rolling=.105*roll
+ const flame=recordedLoop('jet',burning*flutter,now,ramp,.8+.25*drive+.3*jets),tread=recordedLoop('tyres',rolling,now,ramp,.7+.6*spin)
+ exhaust.level.setTargetAtTime(watercraft?washLevel*flutter:(.34*drive*(1-.88*sealed)+.21*jets)*flutter*flame+rolling*flutter*tread,now,ramp)
  exhaust.hz.setTargetAtTime(car?85+184*spin+478*jets:128+(355-220*sealed)*drive,now,Math.max(.06,ramp))
  const slide=!car&&s.walk&&s.skid?smooth(.1,11,s.skid):0
  grit.level.setTargetAtTime(car?.014*roll+.115*slip:slide*(.19+.06*Math.sin(29*s.time)),now,.046)
