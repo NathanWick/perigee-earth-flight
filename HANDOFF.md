@@ -71,7 +71,7 @@ its own starts with the last choice. The shared world never takes a player's sky
 - `craggy` in alpine.js skips the wide rock texture and the coarse light on steep faces, which pays for most of the new work.
 - The ground program now reads 15 textures of the 16 that WebGL 2 promises. Before adding another, share one. Texture unit 31 is taken.
 - Run `node source/test-mountainside.mjs`.
-- The vertex colour of land carries its broad slope in alpha codes 209 to 239, which otherwise mean the same as 255 (`tint` in earth.cpp, `flank` in alpine.js, for pass 0 and 1). Rock and snow follow that slope, so they don't end at the edge of a triangle. Near rings measure it over 16 m (`ringLean`), far rings over 64 m.
+- The vertex colour of land carries its broad slope in alpha codes 209 to 239, which otherwise mean the same as 255 (`tint` in earth.cpp, `flank` in alpine.js, for pass 0 and 1). Rock and snow follow that slope, so they don't end at the edge of a triangle. Near rings measure it over 16 m on the heights they already hold (`ringLean`), far rings over 64 m.
 
 ## Rocky outlines on far mountains
 
@@ -153,7 +153,7 @@ its own starts with the last choice. The shared world never takes a player's sky
 - `older(v)` turns `showers`, `soils` and `flows` of older saves into rows. New files carry an empty `flows` so that an older build can still open them.
 - Floods: the damp ground a flood leaves is dated too. Each 8 m patch in `source/flood.h` has `damp` (which metres), `dries` (when, on the flood's own clock `era`) and `fade`. Nothing dries it; `soilWetness` reads the date. Standing water still sinks as before, and moving water is still simulated.
 - `source/floodsave.h` writes block 6 of the save: one row for a damp patch, two more for its water, and the shape of the surface only while it moves. Every word stays a plain number under 2^24, because `decode` in world-vault.js checks world files. Rows of single metres from older saves are still read. While a save is loading, don't ask `ground::` anything: it sees half the water, and its wrong answer stays cached. `sheets::settle` does that at the end.
-- A page that doesn't know these rows drops the flood when it opens such a world, and its next autosave keeps it that way. So they come in two releases. In the first, `sheets::dated` is false: the game reads both kinds and still writes a row for each metre. Set it to true only in a release after that one is live everywhere, and delete `byMetre` and `namesByMetre` with it. `source/play-old-page.cjs` plays both pages against each other. Any later change to a saved format needs the same two steps.
+- A page that doesn't know a new kind of row drops that part when it opens such a world, and its next autosave keeps it that way. So these rows came in two releases: build 346 read both kinds and still wrote a row for each metre, a later one writes only these. Any later change to a saved format needs the same two steps. `source/play-old-page.cjs` plays an old and a new page against each other.
 - Tests: `source/test-dated-weather.mjs`, `source/test-flood-dates.mjs`.
 
 
@@ -611,6 +611,17 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 - `snapStep` in `camp.js` fells up to 12 trees within 75 m of the player when the front passes 48 m/s. They go through `fellWhole`, the same saved entry as a tree a tornado brings down, solo only.
 - `wildfire.blast(x,y,r,power,{heat,cause})` lights fires around the crater. `heat` is 1 for a nuclear flash and .5 for glowing rock. `damp(x,y)` is how wet it is, 0 to 1: rain means fewer fires that go out where they stand, never a silent refusal.
 - Run `node source/test-shockwave.mjs` and `node source/test-wildfire.mjs`.
+
+## Explosions that meet
+
+- `shockwave.js` lets waves meet. Where the fronts of two blasts touch, a third wave is born (`meeting`), and a front that reaches the hot cloud of another blast is thrown back (`rebound`). Both live in `shockwave.echoes`. An echo is a wave like any other, only weaker, and makes no echoes. The engine still gets at most eight waves, blasts first. Nothing knows which event a wave came from: whatever calls `shockwave.add` takes part.
+- `listen` plays echoes, and high in the air the boom that the ground returns, with `trailSound(..., {echo})`. The direct booms are still played by their events. Fronts less than .14 s apart are one boom. `crowd` in `blast-audio.js` keeps the sum of many booms as loud as one near blast. `node source/bench-loudness.mjs nuclear` measures a pair and a salvo.
+- Echoes do not fell trees and do not hurt. `shockwave.take` and `crossed` report blasts only, so saves stay as they were.
+- `blastModel.mingle` moves clouds near each other: a growing fireball pushes, a climbing cloud draws the other in, shared heat lifts both, and `shockwave.sweep` shoves them. The result is `q.sway`, in metres. `shape` adds its height, `leaning` in `draw` its sideways part. It takes fixed small steps, so it does not depend on the frame rate.
+- `q.mates` are the up to three nearest live clouds. The `march` shader melts caps into theirs (`capOf`) and each volume draws its own side of the seam. In `flow` and `lie` the dust of two blasts stops at the line between them (`border`) and piles up there.
+- A blast added in the middle of a step passes `age` below zero, or its wind runs ahead of its sound after a slow frame.
+- The copy of the scene must have the format of the canvas (`snapshot`): phones have a smoothed canvas without alpha, and since they were smoothed the volumes had been refused there.
+- Run `node source/test-shockwave.mjs` and `node source/test-blast.mjs`.
 
 ## Dust, smoke and steam of explosions
 

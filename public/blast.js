@@ -25,14 +25,16 @@ globalThis.blastModel=(()=>{
   const climb=(nuclear?155:120)*(size/1100)**.7
   const rise=climb*85*(1-Math.exp(-t/85))*(1-Math.exp(-(t+.02)/(2.2*pace+.5)))
   const ball=size*(nuclear?.78:.72)*(1-Math.exp(-1.9*(t/(1.1*pace+.12))**.5))
-  const burst=q.burst||0,cap=ball+.25*rise,turn=ramp(1.5*pace,9*pace+2,t)
+  // Clouds that met have moved each other (mingle).
+  const lift=q.sway?.z||0
+  const burst=q.burst||0,cap=ball+.25*(rise+.5*lift),turn=ramp(1.5*pace,9*pace+2,t)
   const cool=nuclear?15*pace+3:9*pace+.9
   const heat=Math.exp(-t/cool),pulse=nuclear?Math.exp(-t/.022)*1.2+.5*Math.exp(-t/peak)+2*(t/peak)**2/(1+(t/peak)**3.1):1.7*Math.exp(-t/(.35+pace))
   const end=life(q),fade=1-ramp(end*.62,end,t)
   const speed=1.75*Math.sqrt(r*9.81)
   // Seconds until the front of an air burst reaches the ground.
   const reach=burst/343
-  return {nuclear,t,r,size,pace,peak,burst,rise:burst+rise,ball,
+  return {nuclear,t,r,size,pace,peak,burst,rise:burst+rise+lift,ball,
    // How far the dust under it has been drawn up toward the cloud.
    dustTop:burst?(burst+rise)*ramp(reach+.2,reach+5*pace+2,t):1e9,
    cap,turn,heat,pulse,fade,
@@ -100,12 +102,21 @@ globalThis.blastModel=(()=>{
   const i=u|0,j=v|0,a=u-i,b=v-j,z=land.z,n=j*cells+i
   return (z[n]*(1-a)+z[n+1]*a)*(1-b)+(z[n+cells]*(1-a)+z[n+cells+1]*a)*b
  }
+ // Where the dust of two blasts meets: the way there, how far, and how hard
+ // they press, 0 to 1.
+ function border(q,b,mate,time){
+  const x=mate.x-q.x,y=mate.y-q.y,d=Math.hypot(x,y),then=mate.time-(q.time-time)
+  if(d<1||then<=0||mate.sea)return null
+  const far=shape({...mate,time:then}).skirt,over=b.skirt+far-d
+  if(over<=0)return null
+  return {x:x/d,y:y/d,at:Math.max(.12*d,Math.min(.88*d,(d*d+b.skirt**2-far**2)/(2*d))),press:sat(over/(.6*Math.min(b.skirt,far)+1))}
+ }
  // Let the dust run up to the present age of the blast. Fixed steps from the
  // burst on, so it lies the same however often anybody looks.
  function flow(q){
   const land=q.land
   if(!land?.fill)return null
-  const step=.25,now=Math.max(0,q.time)
+  const step=.25,now=Math.max(0,q.time),mates=q.mates||[]
   if(now<land.time){land.time=0;land.rim.fill(0);land.speed.fill(0)}
   while(land.time+step<=now){
    const a=shape({...q,time:land.time}),b=shape({...q,time:land.time+step}),blown=Math.max(0,b.skirt-a.skirt),probe=.06*b.size+20,tall=Math.max(10,b.skirtHeight)
@@ -118,6 +129,15 @@ globalThis.blastModel=(()=>{
     // Uphill only the blast itself carries it, and not as far.
     land.speed[i]=v=Math.max(v,-.55*blown/step)
     land.rim[i]=Math.max(.35*b.skirt,Math.min(.94*land.half,r+blown+v*step))
+   }
+   // Dust of another blast stands in the way. Neither passes the line where
+   // they meet.
+   for(const mate of mates){
+    const wall=border(q,b,mate,land.time+step)
+    if(wall)for(let i=0;i<rays;i++){
+     const at=i/rays*2*Math.PI,ahead=Math.cos(at)*wall.x+Math.sin(at)*wall.y
+     if(ahead>.05&&land.rim[i]>1.12*wall.at/ahead){land.rim[i]=1.12*wall.at/ahead;land.speed[i]=Math.min(0,land.speed[i])}
+    }
    }
    // Neighbours pull each other along.
    const r=land.rim.slice()
@@ -140,10 +160,67 @@ globalThis.blastModel=(()=>{
    out[4*k]=land.z[k];out[4*k+1]=Math.max(1,r)
    out[4*k+2]=1+rest*(Math.max(.3,Math.min(2.4,1+land.fill[k]/(1.6*tall)))-1);out[4*k+3]=land.wet[k]
   }
+  // It piles up along that line.
+  const pitch=2*land.half/(cells-1)
+  for(const mate of q.mates||[]){
+   const wall=border(q,b,mate,t)
+   if(wall)for(let k=0;k<cells*cells;k++){
+    const off=(((k%cells)*pitch-land.half)*wall.x+((k/cells|0)*pitch-land.half)*wall.y-wall.at)/(.3*b.size)
+    if(off>-2.5&&off<2.5)out[4*k+2]*=1+1.9*wall.press*Math.exp(-off*off)
+   }
+  }
   land.far=Math.max(begun,far+ahead)*1.02
   return land
  }
- return {shape,life,ramp,sat,survey,flow,lie,height,cells}
+ // Clouds near each other are one flow. A growing fireball pushes its
+ // neighbour aside. Then each rising cloud draws in the air around it, and the
+ // other with it, until they stand in one column that climbs higher than
+ // either would alone. `sway` is how far this has moved a cloud, in metres.
+ // `push` gives the metres a shock front moves air in dt seconds. `moved`
+ // hears of every shift that did not come from a front.
+ const nearby=3
+ function mingle(list,dt,push,moved){
+  const live=list.filter(q=>!q.sea&&q.time>=0&&q.time<life(q))
+  for(const q of live){
+   const size=q.r*(q.kind===2?1:1.5)
+   q.mates=live.filter(p=>p!==q&&Math.hypot(p.x-q.x,p.y-q.y)<5*(size+p.r)).sort((a,b)=>Math.hypot(a.x-q.x,a.y-q.y)-Math.hypot(b.x-q.x,b.y-q.y)).slice(0,nearby)
+  }
+  if(!(dt>0)||live.length<2&&!push)return
+  const steps=Math.min(400,Math.ceil(dt/.1)),h=dt/steps
+  for(let n=1;n<=steps;n++){
+   const now=live.map(q=>{
+    const time=q.time-(steps-n)*h
+    if(time<=0)return null
+    const sway=q.sway??={x:0,y:0,z:0,vx:0,vy:0,vz:0},b=shape({...q,time}),c=shape({...q,time:time+.1})
+    return {q,sway,b,x:q.x+sway.x,y:q.y+sway.y,z:q.z+b.rise,climb:(c.rise-b.rise)*10,grow:(c.cap-b.cap)*10,to:[0,0,0]}
+   }).filter(Boolean)
+   for(const a of now)for(const o of now){
+    if(a===o||!a.q.mates.includes(o.q))continue
+    const x=o.x-a.x,y=o.y-a.y,z=o.z-a.z,flat=Math.hypot(x,y),d=Math.hypot(flat,z),both=a.b.cap+o.b.cap
+    if(flat>1){
+     // Out of the way of what grows, into the draught of what climbs.
+     const crowd=Math.max(0,1-d/both),apart=.6*crowd*o.grow
+     const draw=.2*o.climb*o.b.cap/Math.max(d,.8*o.b.cap)*ramp(.1*both,.45*both,flat)*ramp(.5*o.b.pace,4*o.b.pace+1,o.b.t)
+     a.to[0]+=x/flat*(draw-apart);a.to[1]+=y/flat*(draw-apart)
+    }
+    // Shared heat lifts both. The lower one is drawn up through the higher.
+    const joined=1-ramp(.35*both,.95*both,flat)
+    a.to[2]+=joined*(.22*Math.min(a.climb,o.climb)+.35*o.climb*ramp(.1*both,.7*both,z)*ramp(1,5,a.b.t))
+   }
+   const ease=1-Math.exp(-h/1.4)
+   for(const {q,sway,to,b} of now){
+    if(live.length>1){
+     sway.vx+=(to[0]-sway.vx)*ease;sway.vy+=(to[1]-sway.vy)*ease;sway.vz+=(to[2]-sway.vz)*ease
+     sway.x+=sway.vx*h;sway.y+=sway.vy*h;sway.z+=sway.vz*h
+     if(moved&&(sway.vx||sway.vy))moved(q,sway.vx*h,sway.vy*h)
+    }
+    if(!push)continue
+    const [e,m]=push(q.x+sway.x,q.y+sway.y,b.rise,h)
+    sway.x+=e;sway.y+=m
+   }
+  }
+ }
+ return {shape,life,ramp,sat,survey,flow,lie,height,cells,mingle,nearby}
 })()
 // `bare` is for the globe, which has no depth to share. It draws the cloud
 // alone and works out from the curve of the ground what hides it.
@@ -189,6 +266,16 @@ globalThis.blastPass=(gl,small,bare=false)=>{
   uniform float steps,dustTop;
   uniform sampler2D ground; // land, reach of the dust, its depth, steam (blastModel.lie)
   uniform vec2 plot;        // half the width of that square, its highest land
+  // Clouds close to this one: middle and radius of the cap, then how far it has
+  // rolled into a ring, its age and the light it throws.
+  uniform int mates;
+  uniform vec4 mate[${blastModel.nearby}];uniform vec3 mood[${blastModel.nearby}];
+  float capOf(vec2 q,float z,float R,float turn,float age){
+   float ringR=.47*R*turn,tube=R-ringR,squash=1.+.34*turn+.35*age*turn,rho=length(q);
+   float ring=length(vec2(rho-ringR,z*squash))-tube;
+   vec2 e=vec2(rho/(ringR+.42*tube+1.),(z-.12*R)*squash/(.86*tube));
+   return min(ring,mix(ring,(length(e)-1.)*min(ringR+.42*tube,.86*tube),turn));
+  }
   // Height of the land here. Well above every hill nothing needs to know.
   vec4 below(vec3 p){
    float hold=1.-smoothstep(.6*foot.z,1.3*foot.z,p.z-plot.y);
@@ -223,7 +310,17 @@ globalThis.blastPass=(gl,small,bare=false)=>{
     // The dome closes over the top of the ring.
     vec2 e=vec2(rho/(ringR+.42*tube+1.),(p.z-H-.12*R)*squash/(.86*tube));
     float dome=(length(e)-1.)*min(ringR+.42*tube,.86*tube);
-    float cap=min(ring,mix(ring,dome,turn));
+    float cap=min(ring,mix(ring,dome,turn)),share=1.,beyond=0.;
+    if(mates>0){
+     float other=1e6;
+     for(int k=0;k<mates;k++)other=min(other,capOf(p.xy-mate[k].xy,p.z-mate[k].z,mate[k].w,mood[k].x,mood[k].y));
+     // Where caps touch they are one cloud. Each volume draws its own side
+     // of it, and both fade across the seam.
+     float band=.2*tube,melt=.45*tube,f=clamp(.5+.5*(other-cap)/melt,0.,1.);
+     share=smoothstep(-band,band,other-cap);
+     beyond=(cap-other-band)*.5;
+     cap=mix(other,cap,f)-melt*f*(1.-f);
+    }
     // Dust and steam lie on the land, not on a level.
     vec4 g=below(p);
     float h=p.z-g.x,deep=foot.y*g.z*(1.+.6*g.w);
@@ -247,6 +344,8 @@ globalThis.blastPass=(gl,small,bare=false)=>{
     // Leap to the torn surface, then keep an even pace so that its folds show
     // no trace of where each ray happened to start.
     float rim=.34*max(tube*step(cap,min(stem,skirt)+.1*tube),.6*deep);
+    // Past the seam the neighbour draws. Pass over it without looking closer.
+    if(beyond>0.)near=max(near,min(rim+grain+beyond,min(min(stem,skirt),veil)));
     float stride=near>rim+grain?near-rim:grain*(1.+2.2*smoothstep(0.,.5*tube,-near));
     bool last=t+stride>=border;
     if(last)stride=max(border-t,.05);
@@ -295,6 +394,7 @@ globalThis.blastPass=(gl,small,bare=false)=>{
       sigma=max(sigma,rays*7./curtain.w);
      }
      sigma*=rooted*fire.w;
+     if(isCap>.5)sigma*=share;
      // Leave a little sight to whoever stands inside.
      sigma*=.10+.90*smoothstep(3.,90.,at);
      if(sigma*stride>.0004){
@@ -322,6 +422,11 @@ globalThis.blastPass=(gl,small,bare=false)=>{
       float gap=length(toFire)/R;
       float throwLight=fire.y*(.25+.75*clamp(dot(n,toFire/(gap*R+1.))*.5+.6+lean2,0.,1.))/(1.+gap*gap*1.3);
       col+=tint*vec3(1.,.55,.22)*throwLight;
+      // And that of the others.
+      for(int k=0;k<mates;k++){
+       vec3 there=mate[k].xyz-p;float r=length(there)/mate[k].w;
+       col+=tint*vec3(1.,.62,.3)*mood[k].z*(.2+.8*clamp(dot(n,there/(r*mate[k].w+1.))*.5+.5+lean2,0.,1.))/(1.+r*r*1.3);
+      }
       // White hot at first. Then the fire shows through cooler folds, and
       // last in the core of the ring.
       float hot=isCap>.5?smoothstep(1.05,.1,length(cc)/tube*(.75+.25*turn)):.8*smoothstep(1.6*R,.2*R,H-p.z)*smoothstep(waist,.1*waist,rho)*turn;
@@ -759,6 +864,8 @@ globalThis.blastPass=(gl,small,bare=false)=>{
   gl.pixelStorei(gl.UNPACK_ALIGNMENT,4)
   gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,blastModel.cells,blastModel.cells,gl.RGBA,gl.FLOAT,land.data)
  }
+ // A smoothed canvas can only be copied into its own format. Phones have no
+ // alpha there.
  let layers,fb,W=0,H=0,copy,photo,deep,sw=0,sh=0
  function resize(w,h){
   if(w===W&&h===H)return
@@ -778,7 +885,7 @@ globalThis.blastPass=(gl,small,bare=false)=>{
    sw=w;sh=h
    for(const t of [photo,deep])if(t)gl.deleteTexture(t)
    copy??=gl.createFramebuffer();photo=gl.createTexture();deep=gl.createTexture()
-   gl.activeTexture(gl.TEXTURE0+PHOTO);gl.bindTexture(gl.TEXTURE_2D,photo);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,w,h)
+   gl.activeTexture(gl.TEXTURE0+PHOTO);gl.bindTexture(gl.TEXTURE_2D,photo);gl.texStorage2D(gl.TEXTURE_2D,1,gl.getContextAttributes()?.alpha===false?gl.RGB8:gl.RGBA8,w,h)
    plain(gl.TEXTURE_2D,PHOTO,photo,gl.LINEAR)
    gl.activeTexture(gl.TEXTURE0+DEPTH);gl.bindTexture(gl.TEXTURE_2D,deep);gl.texStorage2D(gl.TEXTURE_2D,1,gl.DEPTH24_STENCIL8,w,h)
    plain(gl.TEXTURE_2D,DEPTH,deep,gl.NEAREST)
@@ -858,9 +965,13 @@ globalThis.blastPass=(gl,small,bare=false)=>{
    bind(LAYERS,gl.TEXTURE_3D,null);bind(PHOTO,gl.TEXTURE_2D,null);bind(DEPTH,gl.TEXTURE_2D,null)
   }
   // Farthest first. All share one allowance of pixels.
+  // A distant or thin wind keeps the cap over its stem.
+  const leaning=b=>{
+   const k=b.sea?Math.min(b.t,200):.55*b.t*blastModel.sat(b.rise/b.size),[u,v]=b.q.wind||[0,0]
+   return [u*k+(b.q.sway?.x||0),v*k+(b.q.sway?.y||0)]
+  }
   const drawn=all.filter(b=>b.q.time>=0&&b.fade>0).map(b=>{
-   // A distant or thin wind keeps the cap over its stem.
-   const k=b.sea?Math.min(b.t,200):.55*b.t*blastModel.sat(b.rise/b.size),lean=[b.q.wind[0]*k,b.q.wind[1]*k]
+   const lean=leaning(b)
    if(b.sea){
     const wide=Math.max(b.wide*1.7,b.crown*1.2,b.surge*1.12,b.mistLeft?b.mist0*1.15:0)+Math.hypot(...lean)
     return Object.assign(b,{lean,column:b.wide,wide,clear:view.above?.75:1,box:bounds(b.at,axes,lens,wide,b.top)})
@@ -914,6 +1025,13 @@ globalThis.blastPass=(gl,small,bare=false)=>{
     const seed=b.q.x*.0137+b.q.y*.0071
     gl.uniform3f(at.flow,2.6*Math.log1p(b.t/(3.2*b.pace+1.2)),.42*Math.log1p(b.t/3)+.006*b.t,seed-Math.floor(seed))
     gl.uniform2f(at.air,view.air,b.q.wet?1:0);gl.uniform1f(at.dustTop,b.dustTop)
+    // Only its neighbours need the longer way through the shader.
+    const near=(b.q.mates||[]).filter(q=>q.time>=0&&!q.gone).map(q=>({q,...shape(q)})).filter(o=>o.fade>0)
+    gl.uniform1i(at.mates,near.length)
+    if(near.length){
+     gl.uniform4fv(at['mate[0]'],near.flatMap(o=>{const [u,v]=leaning(o);return [(o.q.x-b.q.x)*(view.east||1)+u,o.q.y-b.q.y+v,o.q.z-b.q.z+o.rise,Math.max(1,o.cap)]}))
+     gl.uniform3fv(at['mood[0]'],near.flatMap(o=>[o.turn,Math.min(1,o.t/65),Math.min(2.4,(.9*o.pulse+1.5*o.heat)*(view.soft?.6:1))]))
+    }
     plot(b.land);gl.uniform1i(at.ground,GROUND);gl.uniform2f(at.plot,b.land?.half||0,b.land?.highest||0)
    }
    gl.drawArrays(gl.TRIANGLES,0,3)
@@ -935,7 +1053,7 @@ globalThis.blastPass=(gl,small,bare=false)=>{
   zero:new Float32Array(4*MAX),front:new Float32Array(4*MAX),veil:new Float32Array(2*MAX),lift:new Float32Array(MAX),ground:new Float32Array(RING*MAX),mood:new Float32Array(4)}
  // Light and front of the strongest blasts, or null once they no longer
  // change the scene.
- function lights(all,{axes,lens,soft,above,level,clock}){
+ function lights(all,{axes,lens,soft,above,level,clock,echoes=[]}){
   const out=data
   let dazzle=0,grit=0,any=false
   const picks=all.map(b=>{
@@ -976,8 +1094,19 @@ globalThis.blastPass=(gl,small,bare=false)=>{
    }
   })
   if(!any)return null
+  // Fronts born where others met show like theirs, as far as there is room.
+  let count=picks.length
+  for(const w of echoes){
+   if(count===MAX)break
+   const F=w.front,force=Math.min(1,1.25/(1+(F/(w.r*5.5))**2))*(1-ramp(9000,12000,F)),i=count
+   if(force<.05)continue
+   out.lamp.set([0,0,1,1],4*i);out.shine.set([0,0,0,1],4*i);out.glare.set([0,0,0,0],4*i);out.extent.set([0,0],2*i)
+   out.lift[i]=w.burst;out.zero.set([w.at[0],w.at[1],w.at[2]+w.burst,F],4*i)
+   out.front.set([force*(above?.6:1),Math.min(140,7+.035*F),Math.min(95,6+.026*F)*Math.sqrt(force),1],4*i);out.veil.set([0,0],2*i)
+   w.ring.forEach((z,j)=>out.ground[4*j+i]=z);count++
+  }
   out.mood.set([soft?.4*dazzle:dazzle,grit,clock%997,1])
-  return Object.assign(out,{count:picks.length})
+  return Object.assign(out,{count})
  }
  return {draw,warm,get failed(){return failed}}
 }

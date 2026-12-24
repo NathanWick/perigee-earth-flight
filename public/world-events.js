@@ -793,7 +793,8 @@ globalThis.worldEvents=(()=>{
   const reach=d=>Math.sqrt(Math.max(0,(d*hot)**2-burst**2)),none=reach(3)
   return none>20?m.boilWater?.(x,y,Math.min(.9*none,reach(1.9)),none,2+.3*hot)||0:0
  }
- function impact(q,m){
+ // Contact falls somewhere inside a step of dt seconds.
+ function impact(q,m,dt=0){
   const {x,y,kind,r,power,speed}=q
   if(kind===1||kind===2){
    const id=forge.godEdit(x,y,r,44,null,true)
@@ -817,7 +818,7 @@ globalThis.worldEvents=(()=>{
   if(kind<=3){
    // Whatever explodes makes the same wind and the same heat, by its size.
    // A cone that rises out of the ground is slower than a bomb or a rock.
-   globalThis.shockwave?.add({x,y,r:kind===3?r*.45:r,burst:q.burst||0,rate:speed})
+   globalThis.shockwave?.add({x,y,r:kind===3?r*.45:r,burst:q.burst||0,rate:speed,age:q.time-dt})
    q.steam=boil(m,q)
    if(kind===2||q.water<.3&&!q.wild&&!q.fragment)globalThis.wildfire?.blast(x,y,r,power,{...hot,name:kind===2?'Firestorm':'Fire',cause:['','meteor impact','nuclear burst','volcano'][kind],heat:kind===2?1:.5})
   }
@@ -831,8 +832,8 @@ globalThis.worldEvents=(()=>{
   }
   if(kind===7)motionFx.epicentre(x,y,power,q)
   // Only committed impacts supply air. The handoff outlives this shot.
-  if(kind===1&&!q.fragment)globalThis.atmosphere?.emit?.('smoke',x,y,q.z,r,power,'meteor')
-  if(kind===2)globalThis.atmosphere?.emit?.('fallout',x,y,q.z,r*1.25,power,null,undefined,q.water>=.3||q.steam>4000)
+  if(kind===1&&!q.fragment)q.smoke=globalThis.atmosphere?.emit?.('smoke',x,y,q.z,r,power,'meteor')
+  if(kind===2)q.smoke=globalThis.atmosphere?.emit?.('fallout',x,y,q.z,r*1.25,power,null,undefined,q.water>=.3||q.steam>4000)
   if(kind===3)globalThis.atmosphere?.emit?.('ash',x,y,q.z,r,power)
   if(kind===6)globalThis.atmosphere?.emit?.('tornado',x,y,q.z,370+90*power,power)
   return true
@@ -863,6 +864,12 @@ globalThis.worldEvents=(()=>{
     if(!event)return
    }
   }
+  // Their clouds push, draw and join each other, and fronts shove them.
+  if(seconds>0&&typeof blastModel!=='undefined'){
+   const wave=globalThis.shockwave
+   blastModel.mingle(groups.flatMap(parts).filter(q=>(q.kind===1||q.kind===2)&&!q.gone&&!q.fragment&&!q.wild),seconds*main.speed,wave?.active?wave.sweep:null,
+    (q,e,n)=>q.smoke&&globalThis.atmosphere?.nudge?.(q.smoke,e,n))
+  }
   // Several impacts can reach the same listener on a single tick.
   // Keep the nearest of overlapping arrivals, then allow later echoes.
   if(main.boom){
@@ -884,6 +891,8 @@ globalThis.worldEvents=(()=>{
    if(!panel.hidden)show()
   }
  }
+ // A front from somewhere else, such as one born where two others met.
+ function jolt(strength){if(event&&!suspended)shaken(event,strength)}
  let lead=null
  // A front reached the player. A weaker one never cuts a strong shake short.
  function shaken(main,strength){
@@ -913,7 +922,7 @@ globalThis.worldEvents=(()=>{
     if(q.fragment){q.gone=true;return}
     return stop()
    }
-   if(!impact(q,m)){
+   if(!impact(q,m,dt)){
     if(event.sites){q.gone=true;return}
     if(q.fragment){q.gone=true;return}
     stop();if(!q.wild)notify('This world has no room for another crater · Undo one first');return
@@ -1151,13 +1160,13 @@ globalThis.worldEvents=(()=>{
  const plumeLife=95
  function columnHeight(q){
   const t=q.time
-  return q.r*(.42*(1-Math.exp(-1.1*t))+4.15*(1-Math.exp(-.055*t)))
+  return q.r*(.42*(1-Math.exp(-1.1*t))+4.15*(1-Math.exp(-.055*t)))+(q.sway?.z||0)
  }
  function column(p,e,n,z,q,bloom){
   const ctx=veil,t=q.time,wet=q.water>=.3,r=q.r
   const swell=1-Math.exp(-2.8*Math.sqrt(t)),rise=1-Math.exp(-.058*t)
   q.wind??=globalThis.atmosphere?.wind?.(q.x,q.y)||[0,0]
-  const height=columnHeight(q)+q.burst,wind=q.wind[0]*t,north=q.wind[1]*t
+  const height=columnHeight(q)+q.burst,wind=q.wind[0]*t+(q.sway?.x||0),north=q.wind[1]*t+(q.sway?.y||0)
   const fade=Math.min(1,(plumeLife-t)/17),heat=Math.exp(-.147*t)
   const radius=r*(.52*swell+rise*1.21)
   const center=pointInView(p,e+wind,n+north,z+height)
@@ -1602,7 +1611,7 @@ globalThis.worldEvents=(()=>{
   const depth=H/(p.fov*k),margin=q.r*(t<0?.28:1.4)
   return {canvas,inverse:1/Math.max(.1,depth*.34,depth-margin)}
  }
- return {blasts,shrouds,aircraft,get soft(){return softFlash||!!reduced?.matches},
+ return {blasts,shrouds,aircraft,jolt,get soft(){return softFlash||!!reduced?.matches},
   // World-clock seconds since the first strike landed and until the last
   // one has cleared.
   get timing(){
