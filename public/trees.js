@@ -17,7 +17,7 @@ globalThis.treeline=(()=>{
  // Species. Shape numbers are fractions of the height. `trunk` repeats
  // stand::trunk in source/stand.h: lean, top, foot radius, tip radius.
  const Bark={plates:0,furrows:1,papery:2,rings:3,ribs:4,strands:5,smooth:6}
- const Leaf={fir:0,spruce:1,cedar:2,oak:3,maple:4,beech:5,aspen:6,willow:7,acacia:8,frond:9,fan:10,birch:11}
+ const Leaf={fir:0,spruce:1,cedar:2,oak:3,maple:4,beech:5,aspen:6,willow:7,acacia:8,frond:9,fan:10,birch:11,twigs:12,switches:13}
  const cone=[0,1,.0223,.0012],round=[.024,.68,.030,.012],palm=[.16,.93,.024,.014]
  const kinds=[
   {name:'Pine',form:'conifer',trunk:cone,bark:Bark.plates,leaf:Leaf.fir,wide:.215,from:.17,power:.92,droop:.12,whorls:28,ring:7,card:.098},
@@ -265,7 +265,7 @@ globalThis.treeline=(()=>{
   const canvas=document.createElement('canvas');canvas.width=canvas.height=size
   const pen=canvas.getContext('2d',{willReadFrequently:true}),layers=[]
   const ink=(b,h)=>`rgb(${Math.round(255*sat(b))},${Math.round(255*sat(h))},0)`
-  for(let id=0;id<12;id++){
+  for(let id=0;id<14;id++){
    const r=dice(id*71+5);pen.setTransform(1,0,0,1,0,0);pen.clearRect(0,0,size,size)
    // The stem starts at the middle of the first row.
    pen.setTransform(size,0,0,size,size/2,0);pen.lineCap='round';pen.lineJoin='round'
@@ -318,6 +318,21 @@ globalThis.treeline=(()=>{
    else if(id===Leaf.acacia){for(const [a,b] of [[[0,0],[0,.92]],[[0,.1],[-.36,.52]],[[0,.1],[.36,.52]],[[0,.34],[-.36,.80]],[[0,.34],[.36,.80]],[[0,.58],[-.2,.95]],[[0,.58],[.2,.95]]]){stem(a,b,.009);const d=Math.atan2(b[1]-a[1],b[0]-a[0]);for(let i=0;i<15;i++)for(const s of [-1,1]){const t=mix(.1,1,i/14);blade(mix(a[0],b[0],t),mix(a[1],b[1],t),d+s*1.15,.075*within(.8,1.1),.036,'oval')}}}
    else if(id===Leaf.frond){stem([0,0],[0,.985],.022);for(let i=0;i<64;i++)for(const s of [-1,1]){const t=mix(.07,.985,i/63),l=.5*Math.pow(Math.sin(Math.PI*mix(.16,.93,t)),.6);blade(0,t,Math.PI/2-s*mix(1.12,.42,t)*within(.94,1.06),l*.93,.030,'oval')}}
    else if(id===Leaf.fan){stem([0,0],[0,.2],.02);for(let i=0;i<38;i++){const a=mix(-.52,Math.PI+.52,i/37);blade(0,.24,a,Math.min(.49/Math.max(.35,Math.abs(Math.cos(a))),Math.sin(a)>0?.74:.45)*within(.92,1)*(Math.abs(Math.cos(a))>.6?.98:1),.055,'oval')}}
+   else if(id===Leaf.twigs){
+    // What is left of a spray when its leaves are down. Shoots leave a stem
+    // on alternate sides, and each has shoots of its own.
+    const shoot=(x,y,a,long,w,depth)=>{
+     let from=[x,y];const n=depth?6:3
+     for(let i=1;i<=n;i++){
+      a+=(r()-.5)*.30;const to=[Math.max(-.485,Math.min(.485,from[0]+Math.cos(a)*long/n)),Math.min(.985,from[1]+Math.sin(a)*long/n)]
+      pen.strokeStyle=ink(within(.35,.8)+.12*(1-depth/2),.3);pen.lineWidth=w*(1-.6*i/n);pen.beginPath();pen.moveTo(...from);pen.lineTo(...to);pen.stroke()
+      if(depth)for(const side of depth>1?[-1,1]:[i%2?1:-1])shoot(...to,a+side*within(.45,.95),long*within(.42,.62)*(1-.45*i/n),w*.62,depth-1)
+      from=to
+     }
+    }
+    shoot(0,0,Math.PI/2,.93,.021,2);shoot(-.02,.03,Math.PI/2+.62,.52,.014,1);shoot(.02,.03,Math.PI/2-.62,.52,.014,1)
+   }
+   else if(id===Leaf.switches){for(let i=0;i<9;i++){const x=within(-.43,.43),end=Math.max(-.47,Math.min(.47,x+.34*(r()-.5))),long=within(.5,.99);pen.strokeStyle=ink(within(.4,.85),.3);pen.lineWidth=within(.009,.019);pen.beginPath();pen.moveTo(x*.3,0);pen.bezierCurveTo(x*.9,long*.25,x+.2*(r()-.5),long*.65,end,long);pen.stroke()}}
    layers.push(pen.getImageData(0,0,size,size).data)
   }
   return layers
@@ -345,33 +360,102 @@ globalThis.treeline=(()=>{
   return levels
  }
  // Bark repeats around and up the trunk. Red is brightness, green and blue the
- // slope of the surface, alpha a second tone: moss, scars and lenticels.
- function paintBark(size){
-  const layers=[],hash=(x,y,k)=>{let n=Math.imul(x,374761393)^Math.imul(y,668265263)^Math.imul(k,2147483647);n=Math.imul(n^n>>>13,1274126177);return ((n^n>>>16)>>>0)/4294967296}
-  const noise=(x,y,w,h,k)=>{x*=w;y*=h;const i=Math.floor(x),j=Math.floor(y);let a=x-i,b=y-j;a=a*a*(3-2*a);b=b*b*(3-2*b);const at=(u,v)=>hash(((i+u)%w+w)%w,((j+v)%h+h)%h,k);return mix(mix(at(0,0),at(1,0),a),mix(at(0,1),at(1,1),a),b)}
-  for(let id=0;id<7;id++){
-   const height=new Float32Array(size*size),tone=new Float32Array(size*size)
-   for(let y=0;y<size;y++)for(let x=0;x<size;x++){
-    const u=x/size,v=y/size,bend=.07*(noise(u,v,4,3,1)-.5),fine=noise(u,v,64,48,2),grit=noise(u,v,24,20,3)
-    let h=0,t=0
-    if(id===Bark.plates){
-     // Cells taller than wide, split by dark cracks.
-     let one=9,two=9,own=0;const gx=u*7,gy=v*5;for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){const cx=Math.floor(gx)+i,cy=Math.floor(gy)+j,a=(cx%7+7)%7,b=(cy%5+5)%5,d=Math.hypot((cx+.15+.7*hash(a,b,5)-gx),(cy+.15+.7*hash(a,b,6)-gy)*.72);if(d<one){two=one;one=d;own=hash(a,b,7)}else if(d<two)two=d}
-     h=ease(.02,.26,two-one+.10*(grit-.5))*(.62+.3*own)+.16*fine;t=own
-    }else if(id===Bark.furrows){const ridge=Math.abs(2*(((u+bend+.05*(noise(u,v,9,5,8)-.5))*8)%1+1)%1-1);const broken=noise(u,v,8,12,9);h=ease(.08,.72,ridge)*(.62+.38*broken)+.17*fine+.12*grit;t=noise(u,v,5,4,10)}
-    else if(id===Bark.papery){const mark=ease(.66,.80,noise(u,v,5,30,11)*(.75+.5*noise(u,v,4,60,12)));h=.80+.10*grit+.05*fine-.45*mark;t=mark+.75*ease(.70,.86,noise(u,v,3,4,13))}
-    else if(id===Bark.rings){const s=(v*14+.35*noise(u,v,8,14,14))%1;h=.45+.45*ease(0,.7,s)*ease(1,.86,s)+.14*fine;t=grit}
-    else if(id===Bark.ribs){const s=Math.abs(2*((u*4)%1)-1);h=.35+.6*Math.sqrt(1-s*s*.9)+.05*fine;t=ease(.86,.97,1-s)*(((v*18)%1)<.35?1:0)}
-    else if(id===Bark.strands){const s=noise(u+bend*1.4,v,22,3,15),l=noise(u+bend,v,44,5,16);h=.35+.45*s+.28*l+.06*fine;t=noise(u,v,6,3,17)}
-    else{h=.78+.10*grit+.05*fine-.14*ease(.6,.8,noise(u,v,3,16,18));t=ease(.5,.8,noise(u,v,4,4,19))}
-    height[y*size+x]=h;tone[y*size+x]=t
-   }
-   const out=new Uint8Array(size*size*4),at=(x,y)=>height[(y&size-1)*size+(x&size-1)]
-   for(let y=0;y<size;y++)for(let x=0;x<size;x++){const o=4*(y*size+x),k=id===Bark.papery||id===Bark.smooth?3:5.5;out[o]=255*sat(at(x,y)*.86);out[o+1]=128+127*Math.max(-1,Math.min(1,(at(x-1,y)-at(x+1,y))*k*.5));out[o+2]=128+127*Math.max(-1,Math.min(1,(at(x,y-1)-at(x,y+1))*k*.5));out[o+3]=255*sat(tone[y*size+x])}
-   layers.push(out)
+ // slope of the surface, alpha a second tone: moss, scars and lenticels. The
+ // graphics card paints it once at the start, the same on every computer.
+ const barkPaint=`
+  uniform int kind;uniform sampler2D draft;in vec2 uv;out vec4 pixel;
+  float hash(ivec2 p,int k){uint n=uint(p.x)*374761393u^uint(p.y)*668265263u^uint(k)*2147483647u;n=(n^(n>>13u))*1274126177u;n=(n^(n>>15u))*2246822519u;return float((n^(n>>16u))>>8u)/16777216.;}
+  ivec2 wrap(ivec2 p,ivec2 size){return ((p%size)+size)%size;}
+  float noise(vec2 p,ivec2 size,int k){
+   p*=vec2(size);ivec2 i=ivec2(floor(p));vec2 f=fract(p);f=f*f*(3.-2.*f);
+   return mix(mix(hash(wrap(i,size),k),hash(wrap(i+ivec2(1,0),size),k),f.x),mix(hash(wrap(i+ivec2(0,1),size),k),hash(wrap(i+1,size),k),f.x),f.y);
   }
-  return layers
- }
+  // Distance to the seam between two cells, and the cell's own number.
+  vec3 cells(vec2 p,ivec2 size,float squash,int k){
+   p*=vec2(size);ivec2 at=ivec2(floor(p));float one=9.,two=9.;ivec2 own=at;vec2 off=vec2(0.);
+   for(int j=-2;j<=2;j++)for(int i=-1;i<=1;i++){
+    ivec2 c=at+ivec2(i,j),w=wrap(c,size);vec2 q=vec2(c)+.12+.76*vec2(hash(w,k),hash(w,k+1))-p;float d=length(q*vec2(1.,squash));
+    if(d<one){two=one;one=d;own=w;off=q;}else if(d<two)two=d;
+   }
+   return vec3(two-one,hash(own,k+2),off.y);
+  }
+  // Height and second tone.
+  vec2 bark(vec2 p){
+   float grit=noise(p,ivec2(56,44),3),fine=noise(p,ivec2(150,120),2);
+   vec2 bend=vec2(noise(p,ivec2(4,3),1),noise(p,ivec2(5,4),4))-.5,rough=vec2(noise(p,ivec2(22,30),5),noise(p,ivec2(26,34),6))-.5;
+   if(kind==0){
+    // Long ragged ridges, broken into thin flakes that lie over each other.
+    vec2 q=p+.10*bend+rough*vec2(.030,.022);
+    vec3 ridge=cells(q,ivec2(8,3),.45,20),flake=cells(q+.02*rough.yx,ivec2(15,17),.8,30),chip=cells(q+.3,ivec2(31,41),.7,40);
+    float deep=smoothstep(.0,.30+.25*noise(p,ivec2(9,7),7),ridge.x);
+    float lift=.5+.5*flake.y+.35*clamp(flake.z,-.5,.5);
+    float h=deep*(.44+.30*lift*smoothstep(0.,.16,flake.x)+.13*chip.y*smoothstep(0.,.2,chip.x))+.13*fine+.10*grit;
+    return vec2(h+.10,clamp(.28+.34*flake.y+.22*ridge.y+.3*(grit-.5)-.25*(1.-deep),0.,1.));
+   }
+   if(kind==1){
+    // Ridges that part and meet again around long hollows.
+    vec2 q=p+vec2(.13,.05)*bend+rough*vec2(.020,.030);
+    vec3 long_=cells(q,ivec2(10,2),.40,50),split=cells(q+.37,ivec2(17,7),.42,60);
+    float deep=smoothstep(.02,.52,long_.x),crack=smoothstep(0.,.17,split.x);
+    float grain=noise(q,ivec2(84,7),8);
+    float h=.10+deep*(.50+.20*crack+.10*long_.y)+.17*grain*(.4+.6*deep)+.09*fine+.07*grit;
+    return vec2(h,noise(p,ivec2(4,4),10)*.7+.3*noise(p,ivec2(19,17),9));
+   }
+   if(kind==2){
+    // White paper skin with thin breathing slits and a few old scars.
+    float slit=0.;
+    for(int s=0;s<3;s++){
+     ivec2 size=s==0?ivec2(5,19):s==1?ivec2(9,41):ivec2(17,73);vec2 g=(p+.012*vec2(0.,noise(p,ivec2(7,3),12+s)))*vec2(size);ivec2 at=ivec2(floor(g));
+     for(int i=-1;i<=1;i++){
+      ivec2 c=at+ivec2(i,0),w=wrap(c,size);float r=hash(w,70+s);if(r>(s==0?.24:.30))continue;
+      vec2 d=g-vec2(c)-vec2(hash(w,80+s),.35+.3*hash(w,90+s));float wide=.25+.6*hash(w,100+s);
+      float thick=(s==0?.17:.24)*(.5+.5*hash(w,110+s))*(.75+.5*noise(p,ivec2(90,30),13));
+      slit=max(slit,(1.-smoothstep(thick*.55,thick,abs(d.y)+thick*.9*pow(abs(d.x)/wide,3.)))*(s==0?1.:s==1?.8:.5));
+     }
+    }
+    // Scars under lost branches are dark, rough and wider than tall.
+    vec2 size=vec2(2.,3.),g=p*size;ivec2 at=ivec2(floor(g));float scar=0.;
+    for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){ivec2 c=at+ivec2(i,j),w=wrap(c,ivec2(size));if(hash(w,120)>.34)continue;vec2 d=(g-vec2(c)-.3-.4*vec2(hash(w,121),hash(w,122)))/vec2(.30,.13)+rough*1.3;d.y+=.55*abs(d.x);scar=max(scar,1.-smoothstep(.55,1.,length(d)+.5*(grit-.5)));}
+    float peel=noise(p+.02*bend,ivec2(3,46),14),paper=noise(p,ivec2(3,5),15);
+    float h=.80+.10*peel+.05*fine+.06*paper-.30*slit-.42*scar;
+    return vec2(h,clamp(max(slit*.92,scar)+.10*smoothstep(.62,.9,peel)+.10*smoothstep(.5,.9,paper),0.,1.));
+   }
+   if(kind==3){float s=fract(p.y*14.+.35*noise(p,ivec2(8,14),14)+.25*rough.y);return vec2(.40+.42*smoothstep(0.,.7,s)*smoothstep(1.,.86,s)+.12*noise(p,ivec2(80,14),16)+.12*fine,grit);}
+   if(kind==4){float s=abs(2.*fract(p.x*4.)-1.);return vec2(.35+.6*sqrt(1.-s*s*.9)+.05*fine,smoothstep(.86,.97,1.-s)*step(fract(p.y*18.),.35));}
+   if(kind==5){
+    // Soft fibres that peel in strips.
+    vec2 q=p+vec2(.12,.04)*bend+rough*vec2(.012,.02);
+    vec3 strip=cells(q,ivec2(13,3),.40,130);float split=smoothstep(0.,.40,strip.x);
+    float fibre=noise(q,ivec2(48,5),15),thread=noise(q,ivec2(110,9),16);
+    return vec2(.14+split*(.36+.12*strip.y)+.26*fibre+.18*thread+.05*fine,clamp(.4*strip.y+.5*noise(p,ivec2(6,3),17),0.,1.));
+   }
+   // Beech stays smooth, with faint wrinkles and lichen.
+   float fold=noise(p+.03*bend,ivec2(5,34),18),spot=noise(p,ivec2(9,11),19);
+   return vec2(.78+.09*grit+.06*fine-.10*smoothstep(.66,.9,fold),.75*smoothstep(.52,.85,.6*noise(p,ivec2(4,4),19)+.4*spot));
+  }
+  void main(){
+   // First the heights alone, then the slopes between them.
+   if(kind>=0){vec2 h=bark(uv);float fine=clamp(h.x,0.,1.)*255.;pixel=vec4(floor(fine)/255.,fract(fine),h.y,1.);return;}
+   ivec2 at=ivec2(gl_FragCoord.xy),size=textureSize(draft,0);
+   #define high(o) dot(texelFetch(draft,wrap(at+o,size),0).rg,vec2(1.,1./255.))
+   vec2 slope=vec2(high(ivec2(-1,0))-high(ivec2(1,0)),high(ivec2(0,-1))-high(ivec2(0,1)))*(kind==-3||kind==-7?3.:5.)*float(size.x)/512.;
+   pixel=vec4(high(ivec2(0))*.86,.502+.498*clamp(slope,-1.,1.),texelFetch(draft,at,0).b);
+  }`
+
+ // How bark looks on every trunk and log. alpine.js wears it on cut wood too.
+ const barkInk=sheet=>`
+   vec3 barkInk(vec2 uv,vec2 dx,vec2 dy,float id,vec3 bark,inout vec3 n,vec3 up){
+    vec4 t=textureGrad(${sheet},vec3(uv,id),dx,dy);
+    vec3 along=normalize(up-n*dot(up,n)),around=cross(along,n);
+    n=normalize(n+around*(t.g-.502)*1.5+along*(t.b-.502)*1.5);
+    vec3 c=bark*(.42+.86*t.r);
+    if(id<.5)c*=mix(vec3(.86,.90,.96),vec3(1.18,1.0,.84),t.a);
+    else if(id<1.5)c=mix(c,vec3(.33,.38,.22)*(.4+.8*t.r),.38*smoothstep(.55,.8,t.a));
+    else if(id<2.5)c=mix(c,vec3(.12,.105,.095),.85*clamp(t.a,0.,1.));
+    else if(id>3.5&&id<4.5)c+=.4*t.a;
+    else if(id>5.5)c=mix(c,c*vec3(.80,.90,.76),t.a*.6);
+    return c;
+   }`
 
  // Shared by the models, the distant pictures and the shadows.
  const siting=blast=>blast+`
@@ -382,6 +466,9 @@ globalThis.treeline=(()=>{
   uniform vec2 corner;uniform float eastRatio,cameraZ;
   uniform vec4 wind; // direction, strength, time
   vec3 stem(){return vec3((corner+siteA.xy)*vec2(eastRatio,1.),siteA.z-cameraZ);}
+  // Pictures exist in four states: in leaf, half shed, bare twigs, dead wood.
+  int state(float leaves){return leaves<0.?3:leaves<.25?2:leaves<.75?1:0;}
+  float worn(float leaves){return leaves<0.?leaves:leaves<.25?0.:leaves<.75?.5:1.;}
   float gust(vec2 at){return .62+.38*sin(wind.w*1.3+at.x*.021+at.y*.017+siteB.w)*sin(wind.w*.47+at.y*.031);}
   // The whole trunk leans with the wind, more towards the top.
   // A blast throws it over, each tree a little stiffer or softer.
@@ -406,10 +493,17 @@ globalThis.treeline=(()=>{
   uniform vec4 pivot,direction,shift; // sine, cosine, trim
   uniform vec2 fallen; // state, slope
   bool leafMat(){return (trait.w&128u)!=0u;}
-  // A leaf drops at its own moment of the autumn.
+  uniform float settle; // size below which a tree wears just what its picture wears
+  // A spray loses its leaves at its own moment of the autumn and stays as twigs.
+  bool twiggy(){
+   if(!leafMat()||siteD.y>=1.)return false;
+   float own=float((trait.y*167u+trait.z*59u)&255u)/255.,have=siteD.y;
+   if(settle>0.)have=mix(worn(have),have,smoothstep(settle,settle*2.4,siteA.w*morph.z/length(stem()+vec3(0.,0.,siteA.w*.5))));
+   return own>=have;
+  }
+  uint dress(){return twiggy()?128u|((trait.w&15u)==7u?13u:12u):trait.w;}
   bool dropped(){
-   float own=float((trait.y*167u+trait.z*59u+uint(siteB.w*40.))&255u)/255.;
-   if(leafMat()&&own>=siteD.y)return true;
+   if(leafMat()&&siteD.y<0.)return true;
    return posed&&shift.w>0.&&(trait.w&64u)==0u&&float(trait.z)/255.<.34*shift.w;
   }
   void pose(out vec3 p,out vec3 n){
@@ -471,6 +565,9 @@ globalThis.treeline=(()=>{
    vec3 over=max(light-.76,vec3(0.));light=min(light,vec3(.76))+.24*over/(.24+over);
    return vec4(mix(light,haze*ambient,mist.x),1.)*mist.y;
   }
+  // Young wood is darker and browner than the bark of the trunk, also on a
+  // white birch. A few last leaves lend their colour to the whole crown.
+  vec3 twigs(vec3 bark,vec3 leaf,float leaves){return mix(mix(bark*.80,vec3(.35,.275,.23),.62),leaf*.8,clamp(leaves,0.,.25));}
   vec3 tint(float code){int c=int(code+.5);return vec3(c&255,(c>>8)&255,c>>16)/255.;}
  `
  const barkCode=`
@@ -492,9 +589,10 @@ globalThis.treeline=(()=>{
    out float cast_;out vec3 ray,normal_,leaf_;out vec2 uv_;out float shade_,size_,snow_,tone_,open_;flat out uint mat_;flat out vec3 bark_;
    void main(){
     vec3 p,n;pose(p,n);vec3 base=stem();
-    p.x*=eastRatio;ray=base+p;normal_=n;uv_=uv/2048.;open_=facing.w;mat_=trait.w;snow_=siteD.x;
+    p.x*=eastRatio;ray=base+p;normal_=n;uv_=uv/2048.;open_=facing.w;mat_=dress();snow_=siteD.x;
     size_=siteA.w*pixels/length(base+vec3(0.,0.,siteA.w*.5));
-    tone_=float(trait.y)/255.;leaf_=siteB.rgb/255.;bark_=tint(siteD.z);glow_=fires(ray);mist_=mist(ray);
+    tone_=float(trait.y)/255.;leaf_=siteB.rgb/255.;bark_=tint(siteD.z);glow_=fires(ray);
+    if(siteD.y>=0.){vec3 fine=twigs(bark_,leaf_,siteD.y);if(leafMat()){if((mat_&15u)>11u)leaf_=fine;}else bark_=mix(bark_,fine,smoothstep(.45,.75,float(trait.x)/255.));}mist_=mist(ray);
     // Leaves are small. One look at the shadow for each corner is enough.
     cast_=leafMat()&&sunStrength>0.?.84*sunStrength*sunShade(ray+sun*.45,vec2(0.)):0.;
     vec3 v=transpose(axes)*ray;
@@ -505,23 +603,13 @@ globalThis.treeline=(()=>{
    // Colour, opacity and normal of leaf or bark at this pixel.
    vec4 leafInk(vec2 uv,float id,vec3 leaf,float tone){
     vec4 t=texture(leaves,vec3(uv,id));
+    if(id>11.5)return vec4(leaf*(.50+.80*t.r)*(.82+.36*tone),t.a);
     leaf=mix(leaf,vec3(dot(leaf,vec3(.3,.55,.15))),.14);
     vec3 c=leaf*(.46+.86*t.r)*(.80+.40*tone);
     c=mix(c,c*vec3(1.30,1.12,.62),(t.g-.3)*.55);
     return vec4(mix(c,vec3(.36,.29,.20)*(.5+t.r),t.b*.85),t.a);
    }
-   vec3 barkInk(vec2 uv,float id,vec3 bark,inout vec3 n,vec3 up){
-    vec4 t=texture(barks,vec3(uv,id));
-    vec3 along=normalize(up-n*dot(up,n)),around=cross(along,n);
-    n=normalize(n+around*(t.g-.502)*1.5+along*(t.b-.502)*1.5);
-    vec3 c=bark*(.42+.86*t.r);
-    if(id<.5)c*=mix(vec3(.86,.90,.96),vec3(1.18,1.0,.84),t.a);
-    else if(id<1.5)c=mix(c,vec3(.33,.38,.22)*(.4+.8*t.r),.38*smoothstep(.55,.8,t.a));
-    else if(id<2.5)c=mix(c,vec3(.12,.105,.095),.85*clamp(t.a,0.,1.));
-    else if(id>3.5&&id<4.5)c+=.4*t.a;
-    else if(id>5.5)c=mix(c,c*vec3(.80,.90,.76),t.a*.6);
-    return c;
-   }`
+   ${barkInk('barks')}`
   const mesh=make(meshVertex,`
    precision highp int;
    in float cast_;in vec3 ray,normal_,leaf_;in vec2 uv_;in float shade_,size_,snow_,tone_,open_;in vec3 glow_;in vec2 mist_;flat in uint mat_;flat in vec3 bark_;
@@ -539,8 +627,8 @@ globalThis.treeline=(()=>{
      float edge=abs(dot(normalize(cross(dFdx(ray),dFdy(ray))),normalize(ray)));
      // Leaves right in front of the eyes give way.
      if(c.a<.42||w>=smoothstep(.35,1.5,length(ray))||edge<(id<3.?.03+.09*w:.09+.17*w))discard;
-     col=c.rgb;through=.75;
-    }else col=barkInk(uv_,id,bark_,n,vec3(0.,0.,1.));
+     col=c.rgb;through=id>11.5?.3:.75;
+    }else col=barkInk(uv_,dFdx(uv_),dFdy(uv_),id,bark_,n,vec3(0.,0.,1.));
     if(rimInk.a>0.){pixel=rimInk;return;}
     float cover=snow_*(leafy?.82:.9)*smoothstep(leafy?.10:.45,leafy?.85:.85,n.z+.5*(tone_-.5)+.35*(dot(col,vec3(.4))-.12));
     col=mix(col,vec3(.90,.93,.97),cover);
@@ -551,8 +639,8 @@ globalThis.treeline=(()=>{
   const card=make(`
    ${place}
    layout(location=0) in vec2 at;
-   uniform mat3 axes;uniform vec2 focal;uniform float pixels,scale,switchAt;uniform float layers[128];uniform vec4 extents[64];
-   flat out vec3 leaf_,right_,up_,front_,glow_;flat out vec2 mist_;out vec2 at_;flat out float size_,snow_,shade_,near_;flat out vec4 frame;flat out vec2 layer_;flat out vec3 bark_,mixing;
+   uniform mat3 axes;uniform vec2 focal;uniform float pixels,scale,switchAt;uniform vec4 layers[64],extents[64];
+   flat out vec3 leaf_,right_,up_,front_,glow_;flat out vec2 mist_;out vec2 at_;flat out float size_,snow_,shade_,near_;flat out vec4 frame;flat out float layer_,through_,solid_;flat out vec3 bark_;flat out vec2 mixing;
    ${lighting}${shadowMaps.shader}
    void main(){
     vec3 base=stem();float h=siteA.w,d=length(base+vec3(0.,0.,h*.5));
@@ -571,7 +659,7 @@ globalThis.treeline=(()=>{
     float az=(atan(to.y,to.x)-siteB.w)/6.2831853*8.,climb=clamp(asin(clamp(to.z,0.,1.))/.6981317,0.,1.95);
     float a=floor(az),b=floor(climb);
     frame=vec4(mod(a,8.),mod(a+1.,8.),b,b+1.);
-    mixing=vec3(smoothstep(.15,.85,az-a),smoothstep(.25,.75,climb-b),0.);
+    mixing=vec2(smoothstep(.15,.85,az-a),smoothstep(.25,.75,climb-b));
     vec3 right=normalize(vec3(-to.y,to.x,0.)+vec3(1e-5,0.,0.)),up=cross(to,right);
     float high=e.y*length(to.xy)+e.x*siteC.x*max(0.,to.z);
     at_=at;
@@ -579,14 +667,16 @@ globalThis.treeline=(()=>{
     p+=lean(clamp(p.z/h,0.,1.));p.x*=eastRatio;
     vec3 ray=base+p,heart=base+vec3(0.,0.,h*.5);glow_=fires(heart);mist_=mist(heart);right_=right;up_=up;front_=to;
     leaf_=siteB.rgb/255.;bark_=tint(siteD.z);snow_=siteD.x;
-    layer_=vec2(layers[model*2],layers[model*2+1]);
-    mixing.z=siteD.y;
+    int wear=state(siteD.y);layer_=layers[model][wear];if(layer_<0.)return;
+    through_=wear==2?.3:.75;if(wear==2)leaf_=twigs(bark_,leaf_,siteD.y);
+    else leaf_=mix(leaf_,vec3(dot(leaf_,vec3(.3,.55,.15))),.14)*vec3(1.033,1.013,.958);
+    solid_=wear==2?.52:.36;
     shade_=sunStrength>0.?.84*sunStrength*sunShade(base+vec3(0.,0.,h*.62)+sun*h*.34,vec2(0.)):0.;
     vec3 v=transpose(axes)*ray;
     gl_Position=vec4(v.xy*focal,.1-v.z,v.z);
    }`,`
    precision highp int;
-   flat in vec3 leaf_,right_,up_,front_,glow_;flat in vec2 mist_;in vec2 at_;flat in float size_,snow_,shade_,near_;flat in vec4 frame;flat in vec2 layer_;flat in vec3 bark_,mixing;
+   flat in vec3 leaf_,right_,up_,front_,glow_;flat in vec2 mist_;in vec2 at_;flat in float size_,snow_,shade_,near_;flat in vec4 frame;flat in float layer_,through_,solid_;flat in vec3 bark_;flat in vec2 mixing;
    uniform float switchAt;uniform highp sampler2DArray cards;
    ${weaving}${lighting}
    out vec4 pixel;
@@ -609,62 +699,65 @@ globalThis.treeline=(()=>{
    void main(){
     float w=weave(gl_FragCoord.xy);
     if(w<smoothstep(switchAt,switchAt*1.28,size_)||w>=near_)discard;
-    // A tree halfway through autumn shows its branches between the leaves.
-    float leafy=mixing.z,spot=weave(floor(at_*31.)+17.);
-    bool bare=layer_.y>=0.&&leafy<.97&&spot>=leafy;
-    float layer=bare?layer_.y:layer_.x;
-    if(layer<0.)layer=layer_.x;
-    vec4 t=size_<64.?pick(layer,w):view(layer);
-    if(t.a<(bare?.16:.36))discard;
+    vec4 t=size_<64.?pick(layer_,w):view(layer_);
+    if(t.a<solid_)discard;
     // Undo the neutral backdrop of the photograph.
-    vec3 q=clamp((t.rgb-vec3(bare?.25:.75,.5,.5)*(1.-t.a))/max(t.a,.05),0.,1.);
-    bool wood=bare||q.r<.5;float bright=wood?q.r*2.:q.r*2.-1.;
+    vec3 q=clamp((t.rgb-vec3(.75,.5,.5)*(1.-t.a))/max(t.a,.05),0.,1.);
+    bool wood=q.r<.5;float bright=max(0.,wood?.96-q.r*2.:q.r*2.-1.04);
     vec2 e=q.gb*2.-1.;vec3 n=normalize(right_*e.x+up_*e.y+front_*sqrt(max(.04,1.-dot(e,e))));
-    vec3 col=wood?bark_*(.30+1.0*bright):leaf_*(.36+1.02*bright);
-    col=mix(col,vec3(.90,.93,.97),snow_*smoothstep(.0,.8,n.z*.7+.75*(bright-.42))*(wood?.6:.8));
-    pixel=finish(lit(col,n,shade_,mix(.55,1.,bright),wood?0.:.75,glow_),mist_);
+    vec3 col=(wood?bark_:leaf_)*1.5*bright;
+    col=mix(col,vec3(.90,.93,.97),snow_*smoothstep(.0,.8,n.z*.7+.75*(bright*1.5-.62))*(wood?.6:.8));
+    pixel=finish(lit(col,n,shade_,1.,wood?0.:through_,glow_),mist_);
    }`)
   // Pictures for the distance: brightness with a mark for wood or leaf, and
   // the direction the surface faces.
   const photo=make(`
    ${place}${posing}
    uniform vec3 right,up,front;uniform vec4 frame; // half width, half height, middle
-   out vec2 uv_;out vec3 normal_;out float open_,tone_;flat out uint mat_;
+   out vec2 uv_;out vec3 normal_;uniform float base_; // where the crown of a broad tree begins, or 9
+   out float open_,tone_,fine_,high_;flat out float crown_;flat out uint mat_;
    void main(){
     vec3 p,n;pose(p,n);p.z-=frame.z;
-    uv_=uv/2048.;normal_=vec3(dot(n,right),dot(n,up),dot(n,front));open_=facing.w;tone_=float(trait.y)/255.;mat_=trait.w;
-    gl_Position=vec4(dot(p,right)/frame.x,dot(p,up)/frame.y,dot(p,front)*.4,1.);
+    uv_=uv/2048.;normal_=vec3(dot(n,right),dot(n,up),dot(n,front));open_=facing.w;tone_=float(trait.y)/255.;mat_=dress();
+    // Twigs count as foliage, darker between leaves. Inside the crown even the trunk does.
+    fine_=siteD.y<0.?0.:(mat_&128u)!=0u?((mat_&15u)>11u?1.:0.):smoothstep(.45,.75,float(trait.x)/255.);crown_=siteD.y==0.?1.:0.;high_=pos.z-base_;
+    gl_Position=dropped()?vec4(2.,2.,2.,1.):vec4(dot(p,right)/frame.x,dot(p,up)/frame.y,dot(p,front)*.4,1.);
    }`,`
    precision highp int;
-   in vec2 uv_;in vec3 normal_;in float open_,tone_;flat in uint mat_;${weaving}
+   in vec2 uv_;in vec3 normal_;in float open_,tone_,fine_,high_;flat in float crown_;flat in uint mat_;${weaving}
    out vec4 pixel;
    void main(){
     bool leafy=(mat_&128u)!=0u;vec4 t=leafy?texture(leaves,vec3(uv_,float(mat_&15u))):vec4(texture(barks,vec3(uv_,float(mat_&15u))).r,0.,0.,1.);
     if(t.a<.42)discard;
-    float b=leafy?(.12+.62*t.r)*(.84+.32*tone_)*mix(.34,1.,open_)*1.15:t.r*mix(.5,1.,open_);
-    pixel=vec4((leafy?.52:0.)+.47*clamp(b,0.,1.),normalize(normal_).xy*.5+.5,1.);
+    // The same brightness as the model has here, with the shade inside the crown.
+    float b=(leafy?(.46+.86*t.r)*(.80+.40*tone_):.42+.86*t.r)*pow(mix(.42,1.,open_),.75);
+    if(fine_>.5){b=(.50+.80*t.r)*(.82+.36*tone_)*pow(mix(.42,1.,open_),.75);leafy=true;if(crown_<.5)b*=.5;}
+    else if(!leafy&&high_>0.){leafy=true;b*=crown_>.5?1.2:.55;}
+    b/=1.5;
+    // Wood counts down and foliage up, so what mixes between them is dark, never a spark.
+    b=clamp(b,0.,1.);pixel=vec4(leafy?.52+.47*b:.48-.47*b,normalize(normal_).xy*.5+.5,1.);
    }`)
   const casting=`uniform vec3 origin;uniform vec2 slope,zoom;
    void put(vec3 p){vec3 d=p;gl_Position=vec4((d.xy-slope*d.z)*zoom.x,clamp(d.z*zoom.y,-1.,1.),1.);}`
   const caster=make(`
    ${place}${posing}${casting}
    out vec2 uv_;flat out uint mat_;
-   void main(){vec3 p,n;pose(p,n);p.x*=eastRatio;uv_=uv/2048.;mat_=trait.w;put(stem()+p);if(dropped())gl_Position=vec4(2.,2.,2.,1.);}`,`
+   void main(){vec3 p,n;pose(p,n);p.x*=eastRatio;uv_=uv/2048.;mat_=dress();put(stem()+p);if(dropped())gl_Position=vec4(2.,2.,2.,1.);}`,`
    precision highp int;in vec2 uv_;flat in uint mat_;${weaving}
    void main(){if((mat_&128u)!=0u&&texture(leaves,vec3(uv_,float(mat_&15u))).a<.42)discard;}`)
   const farCaster=make(`
    ${place}${casting}
-   layout(location=0) in vec2 at;uniform float layers[128],scale,reach_;uniform vec4 extents[64];uniform vec3 toward;
+   layout(location=0) in vec2 at;uniform float scale,reach_;uniform vec4 layers[64],extents[64];uniform vec3 toward;
    out vec2 at_;flat out float way,tier,layer;
    void main(){
     vec3 base=stem();float h=siteA.w;int model=int(siteC.w)*4+(siteD.w>=2.?3:int(fract(siteD.w)*3.));vec4 e=extents[model];
     way=mod(floor((atan(toward.y,toward.x)-siteB.w)/6.2831853*8.+.5),8.);
-    layer=siteD.y<.35&&layers[model*2+1]>=0.?layers[model*2+1]:layers[model*2];at_=at;
+    layer=layers[model][state(siteD.y)];at_=at;
     // The picture stands square to the sun, seen the way the sun sees it.
     tier=min(2.,floor(asin(clamp(toward.z,0.,1.))/.6981317+.5));
     vec3 right=normalize(vec3(-toward.y,toward.x,0.)+vec3(1e-5,0.,0.)),up=cross(toward,right);
     vec3 p=vec3(0.,0.,h*e.z)+right*at.x*e.x*siteC.x*h+up*at.y*h*(e.y*length(toward.xy)+e.x*siteC.x*toward.z);p.x*=eastRatio;
-    put(base+p);if(length(base.xy)>reach_)gl_Position=vec4(2.,2.,2.,1.);
+    put(base+p);if(layer<0.||length(base.xy)>reach_)gl_Position=vec4(2.,2.,2.,1.);
    }`,`
    in vec2 at_;flat in float way,tier,layer;uniform highp sampler2DArray cards;
    void main(){if(texture(cards,vec3((vec2(way,tier)+at_*.5+.5)/vec2(8.,4.),layer)).a<.3)discard;}`)
@@ -678,18 +771,31 @@ globalThis.treeline=(()=>{
   }
   const sharp=gl.getExtension('EXT_texture_filter_anisotropic')
   const crisp=n=>{if(sharp)gl.texParameterf(gl.TEXTURE_2D_ARRAY,sharp.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(n,gl.getParameter(sharp.MAX_TEXTURE_MAX_ANISOTROPY_EXT)))}
-  array(LEAVES,side,12,gl.RGBA8,gl.CLAMP_TO_EDGE);crisp(4)
+  array(LEAVES,side,14,gl.RGBA8,gl.CLAMP_TO_EDGE);crisp(4)
   paintLeaves(side).forEach((data,i)=>shrink(data,side).forEach((d,k)=>gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,k,0,0,i,side>>k,side>>k,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(d.buffer,d.byteOffset,d.length))))
-  const grain=array(BARK,256,7,gl.RGBA8,gl.REPEAT);crisp(8)
-  paintBark(256).forEach((data,i)=>gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,0,0,i,256,256,1,gl.RGBA,gl.UNSIGNED_BYTE,data))
-  gl.generateMipmap(gl.TEXTURE_2D_ARRAY)
+  const grainSide=small?256:512,grain=array(BARK,grainSide,7,gl.RGBA8,gl.REPEAT);crisp(8)
+  {
+   const running=gl.getParameter(gl.CURRENT_PROGRAM),press=make('out vec2 uv;void main(){vec2 at=vec2(gl_VertexID==1?2.:0.,gl_VertexID==2?2.:0.);uv=at;gl_Position=vec4(2.*at-1.,0.,1.);}','precision highp int;'+barkPaint)
+   const frame=gl.createFramebuffer(),blank=gl.createVertexArray();gl.bindVertexArray(blank);gl.bindFramebuffer(gl.FRAMEBUFFER,frame);gl.viewport(0,0,grainSide,grainSide)
+   const set=[gl.DEPTH_TEST,gl.BLEND,gl.CULL_FACE,gl.STENCIL_TEST,gl.SCISSOR_TEST].filter(k=>gl.isEnabled(k));set.forEach(k=>gl.disable(k));gl.useProgram(press.program)
+   const draft=gl.createTexture();gl.activeTexture(gl.TEXTURE0+CARDS);gl.bindTexture(gl.TEXTURE_2D,draft);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,grainSide,grainSide)
+   for(const k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.NEAREST)
+   const sheet=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,sheet);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,draft,0)
+   for(let i=0;i<7;i++){
+    gl.bindTexture(gl.TEXTURE_2D,null);gl.bindFramebuffer(gl.FRAMEBUFFER,sheet);gl.uniform1i(press.at('kind'),i);gl.drawArrays(gl.TRIANGLES,0,3)
+    gl.bindTexture(gl.TEXTURE_2D,draft);gl.bindFramebuffer(gl.FRAMEBUFFER,frame);gl.framebufferTextureLayer(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,grain,0,i);gl.uniform1i(press.at('draft'),CARDS);gl.uniform1i(press.at('kind'),-1-i);gl.drawArrays(gl.TRIANGLES,0,3)
+   }
+   gl.bindTexture(gl.TEXTURE_2D,null);gl.deleteTexture(draft);gl.deleteFramebuffer(sheet)
+   set.forEach(k=>gl.enable(k));gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindVertexArray(null);gl.deleteFramebuffer(frame);gl.deleteVertexArray(blank);gl.useProgram(running);gl.deleteProgram(press.program)
+   gl.activeTexture(gl.TEXTURE0+BARK);gl.generateMipmap(gl.TEXTURE_2D_ARRAY)
+  }
 
   // ------------------------------------------------ models and their pictures
-  const models=Array(64).fill(null),extents=new Float32Array(256),layers=new Float32Array(128).fill(-1)
+  const models=Array(64).fill(null),extents=new Float32Array(256),layers=new Float32Array(256).fill(-1)
   const stats={trees:0,near:0,triangles:0,draws:0,squares:0,models:0,waiting:0,detail:1,gather:0}
   const siteSize=64,sites=()=>new Float32Array(m.memory.buffer,m.standSites(),16*4096)
   const lone=gl.createBuffer(),stream=gl.createBuffer()
-  gl.bindBuffer(gl.ARRAY_BUFFER,lone);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([0,0,0,1,0,0,0,0,1,1,1,0,0,1,0,0]),gl.STATIC_DRAW)
+  gl.bindBuffer(gl.ARRAY_BUFFER,lone);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([1,.5,0,-1].flatMap(leaves=>[0,0,0,1,0,0,0,0,1,1,1,0,0,leaves,0,0])),gl.STATIC_DRAW)
   const places=(buffer,offset,divisor=1)=>{
    gl.bindBuffer(gl.ARRAY_BUFFER,buffer)
    for(let k=0;k<4;k++){gl.enableVertexAttribArray(4+k);gl.vertexAttribPointer(4+k,4,gl.FLOAT,false,siteSize,offset*siteSize+16*k);gl.vertexAttribDivisor(4+k,divisor)}
@@ -728,20 +834,26 @@ globalThis.treeline=(()=>{
   // Mips are built level by level for one layer only, so that a new species
   // never makes the card rebuild the pictures of all others.
   let halve
-  function photograph(model,bare){
-   if(used===room)shelves(room?room*2:small?8:16)
-   const layer=used++,{size,middle,mesh:g}=model,half=[size[0],size[1]]
+  // Pictures that no tree wears any more make room when the season turns.
+  const free=[],stateOf=leaves=>leaves<0?3:leaves<.25?2:leaves<.75?1:0
+  function clear(){
+   const worn=new Set;for(const q of squares.values())if(q.data)for(let o=0;o<q.data.length;o+=16)worn.add(modelOf(q.data[o+11],q.data[o+15])*4+stateOf(q.data[o+13]))
+   for(let k=0;k<256;k++)if(layers[k]>=0&&!worn.has(k)){free.push(layers[k]);layers[k]=-1}
+  }
+  function photograph(model,state){
+   if(!free.length&&used===room){if(room)clear();if(!free.length)shelves(room?room+(small?16:32):small?16:32)}
+   const layer=free.length?free.pop():used++,{size,middle,mesh:g}=model,half=[size[0],size[1]]
    gl.bindFramebuffer(gl.FRAMEBUFFER,studio);gl.viewport(0,0,wide,tall)
-   gl.clearColor(bare?.25:.75,.5,.5,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
+   gl.clearColor(.75,.5,.5,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
    gl.useProgram(photo.program);pose(photo,model.q)
-   gl.uniform2f(photo.at('corner'),0,0);gl.uniform1f(photo.at('eastRatio'),1);gl.uniform1f(photo.at('cameraZ'),0)
-   gl.bindVertexArray(model.array);places(lone,0)
+   gl.uniform1f(photo.at('base_'),model.q.form==='broad'&&state<3?model.q.low*1.05:9);gl.uniform2f(photo.at('corner'),0,0);gl.uniform1f(photo.at('eastRatio'),1);gl.uniform1f(photo.at('cameraZ'),0)
+   gl.bindVertexArray(model.array);places(lone,state)
    for(let t=0;t<tiers;t++)for(let w=0;w<ways;w++){
     const a=w*TAU/ways,e=slopes[t],front=[Math.cos(a)*Math.cos(e),Math.sin(a)*Math.cos(e),Math.sin(e)],right=[-Math.sin(a),Math.cos(a),0],up=cross(front,right)
     gl.viewport(w*tile,t*tile,tile,tile)
     gl.uniform3f(photo.at('right'),...right);gl.uniform3f(photo.at('up'),...up);gl.uniform3f(photo.at('front'),...front)
     gl.uniform4f(photo.at('frame'),half[0],half[1]*Math.cos(e)+half[0]*Math.sin(e),middle,0)
-    const [start,n]=bare?g[0].wood:g[0].all;gl.drawElements(gl.TRIANGLES,n,gl.UNSIGNED_INT,start*4)
+    const [start,n]=state===3?g[0].wood:g[0].all;gl.drawElements(gl.TRIANGLES,n,gl.UNSIGNED_INT,start*4)
    }
    gl.bindFramebuffer(gl.READ_FRAMEBUFFER,studio);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,photoFrame)
    gl.framebufferTextureLayer(gl.DRAW_FRAMEBUFFER,gl.COLOR_ATTACHMENT0,album,0,layer)
@@ -770,15 +882,14 @@ globalThis.treeline=(()=>{
    for(let i=0;i<out.vertices;i++){const o=i*STRIDE/4;high=Math.max(high,f[o+2]);broad=Math.max(broad,Math.hypot(f[o],f[o+1]))}
    const model={q:kinds[kind],array,mesh:parts,size:[broad*1.02,(high+.012)/2],middle:(high-.006)/2,bytes:data.length+out.indices*4}
    models[id]=model;extents.set([model.size[0],model.size[1],model.middle,0],id*4)
-   layers[id*2]=photograph(model,false)
    gl.bindVertexArray(null)
    stats.models++
    return model
   }
   const spare=[]
   const modelOf=(kind,pick)=>kind*4+(pick>=2?3:Math.floor((pick%1)*3))
-  // Bare branches need a picture of their own.
-  function undress(id){if(layers[id*2+1]<0&&kinds[id>>2].form==='broad')layers[id*2+1]=photograph(models[id],true)}
+  // Each tree needs a picture of its kind in the state it is in.
+  function show(id,leaves){const k=id*4+stateOf(leaves);if(layers[k]<0)layers[k]=photograph(models[id],k&3)}
 
   // -------------------------------------------------- squares of the forest
   const spans=[0,1,2].map(k=>m.standSquare(k)),depth=[640,1550,2240]
@@ -819,7 +930,7 @@ globalThis.treeline=(()=>{
     low=Math.min(low,data[o+2]);high=Math.max(high,data[o+2]+data[o+3])
     const id=modelOf(data[o+11],data[o+15])
     if(!models[id])build(id)
-    if(data[o+13]<.97)undress(id)
+    show(id,data[o+13])
    }
    q.low=low;q.high=high
    blockOf(q).dirty=true
@@ -932,7 +1043,8 @@ globalThis.treeline=(()=>{
    const n=m.standCrownCount();if(!n)return
    const c=new Float32Array(m.memory.buffer,m.standCrowns(),n*36)
    for(let k=0;k<n;k++){
-    const o=k*36,dx=c[o+31]-x,dy=c[o+32]-y,level=levelOf(dx,dy,c,o)
+    const o=k*36;if(c[o+28]<0)continue
+    const dx=c[o+31]-x,dy=c[o+32]-y,level=levelOf(dx,dy,c,o)
     if(level<0)continue
     const id=modelOf(c[o+11],c[o+15]),model=models[id]||build(id)
     gl.useProgram(use.program)
@@ -940,11 +1052,41 @@ globalThis.treeline=(()=>{
     gl.bindVertexArray(model.array);gl.bindBuffer(gl.ARRAY_BUFFER,stream);gl.bufferData(gl.ARRAY_BUFFER,one,gl.STREAM_DRAW);places(stream,0)
     // The engine keeps the notched trunk upright, so its branches stay too.
     crownPose(use,c,o);gl.uniform1i(use.at('shocks'),0);gl.uniform4f(use.at('stemShape'),model.q.trunk[0],model.q.trunk[1],0,0)
-    if(use===mesh){gl.uniform2f(use.at('range'),.001,1e9);gl.uniform3f(use.at('morph'),0,1,1)}
+    if(use===mesh){gl.uniform2f(use.at('range'),.001,1e9);gl.uniform3f(use.at('morph'),0,1,view.pixels)}
     const g=model.mesh[level],start=g.branches[0],size=g.leaves[0]+g.leaves[1]-start
     gl.drawElements(gl.TRIANGLES,size,gl.UNSIGNED_INT,start*4);stats.triangles+=size/3;stats.draws++
    }
    gl.uniform1i(use.at('posed'),0);if(view)gl.uniform1i(use.at('shocks'),use===mesh?view.shocks||0:0)
+  }
+  // Where the nearest trunks that the engine draws have their root and axis.
+  // Three rows take a point beside the camera to the upright model, the last
+  // holds its width at the soil, its taper, and the heights it covers.
+  const boles=new Float32Array(128)
+  function lay(u){
+   const n=m.standCrownCount(),[x,y,z]=u.camera;if(!n)return 0
+   const c=new Float32Array(m.memory.buffer,m.standCrowns(),n*36),near=[]
+   for(let k=0;k<n;k++)near.push([Math.hypot(c[k*36+31]-x,c[k*36+32]-y),k*36])
+   near.sort((a,b)=>a[0]-b[0]);let count=0
+   for(const [,o] of near){
+    const h=c[o+3],{trunk:[tilt,top,r0,r1]}=kinds[c[o+11]],base=[c[o+31]-x,c[o+32]-y,c[o+2]-z],cs=Math.cos(c[o+7]),sn=Math.sin(c[o+7])
+    const pivot=c.subarray(o+16,o+19),sine=c[o+19],dir=c.subarray(o+20,o+22),cosine=c[o+23],shift=c.subarray(o+24,o+27),state=c[o+28]
+    // Until it breaks off, the foot of a leaning trunk stands still.
+    for(const pose of state>1.5?[true]:state>.5?[true,false]:[false]){
+     if(count===8)return count
+     // Turn back around the pivot, then stand on the root.
+     const row=(a,b,d)=>{
+      let move=[a,b,d],far=0
+      if(pose){const t=a*dir[0]+b*dir[1];move=[a+dir[0]*(t*(cosine-1)+d*sine),b+dir[1]*(t*(cosine-1)+d*sine),d*cosine-t*sine];far=a*pivot[0]+b*pivot[1]+d*pivot[2]-move[0]*(pivot[0]+shift[0])-move[1]*(pivot[1]+shift[1])-move[2]*(pivot[2]+shift[2])}
+      return [move[0]/u.east,move[1],move[2],far-move[0]*base[0]-move[1]*base[1]-move[2]*base[2]].map(v=>v/h)
+     }
+     const up=row(0,0,1),k=tilt/(top+.08),slant=[-k*up[0],-k*up[1],-k*up[2],-k*(up[3]+.08)]
+     const g=c[o+9],fall=(r0-r1)/(top+.08)
+     boles.set(row(cs,sn,0).map((v,i)=>v+slant[i]),count*16);boles.set(row(-sn,cs,0),count*16+4);boles.set(up,count*16+8)
+     boles.set([g*(r0-.08*fall),g*fall,pose?pivot[2]/h-.03:-.2,!pose&&state>.5?pivot[2]/h+.03:top+.1],count*16+12)
+     count++
+    }
+   }
+   return count
   }
   function draw(u){
    view=u
@@ -953,7 +1095,7 @@ globalThis.treeline=(()=>{
    const seen=(cx,cy,cz,r)=>{const dx=cx*u.east,X=b[0]*dx+b[1]*cy+b[2]*cz,Y=b[3]*dx+b[4]*cy+b[5]*cz,Z=b[6]*dx+b[7]*cy+b[8]*cz;return Z>-r&&Math.abs(X)<Z*tx+r*Math.hypot(1,tx)&&Math.abs(Y)<Z*ty+r*Math.hypot(1,ty)}
    gl.disable(gl.CULL_FACE)
    // Models.
-   gl.useProgram(mesh.program);lights(mesh,u);gl.uniform2f(mesh.at('corner'),0,0);gl.uniform1i(mesh.at('posed'),0);gl.uniform2f(mesh.at('rimStep'),0,0);gl.uniform4f(mesh.at('rimInk'),0,0,0,0)
+   gl.useProgram(mesh.program);lights(mesh,u);gl.uniform2f(mesh.at('corner'),0,0);gl.uniform1i(mesh.at('posed'),0);gl.uniform1f(mesh.at('settle'),thresholds[1]*detail);gl.uniform2f(mesh.at('rimStep'),0,0);gl.uniform4f(mesh.at('rimInk'),0,0,0,0)
    const [big,mid,low]=thresholds.map(n=>n*detail),limit=62*K/low
    const lists=gather(x,y,limit,(dx,dy,d,o)=>{
     const h=d[o+3],dz=d[o+2]-z+h*.5,s=h*K/Math.hypot(dx,dy,dz)
@@ -966,7 +1108,7 @@ globalThis.treeline=(()=>{
    // Pictures of everything else, one call for each block.
    gl.useProgram(card.program);lights(card,u)
    gl.activeTexture(gl.TEXTURE0+CARDS);gl.bindTexture(gl.TEXTURE_2D_ARRAY,album)
-   gl.uniform1f(card.at('switchAt'),low);gl.uniform1f(card.at('scale'),u.reach);gl.uniform1fv(card.at('layers[0]'),layers);gl.uniform4fv(card.at('extents[0]'),extents)
+   gl.uniform1f(card.at('switchAt'),low);gl.uniform1f(card.at('scale'),u.reach);gl.uniform4fv(card.at('layers[0]'),layers);gl.uniform4fv(card.at('extents[0]'),extents)
    // Near blocks first, so that hidden trees behind them cost nothing.
    const row=[];for(const q of blocks.values()){if(q.dirty)settle(q);if(!q.count)continue;q.near=nearest(q,x,y);if(q.near<=(depth[q.layer]||1100)*u.reach)row.push(q)}
    row.sort((a,b)=>a.near-b.near)
@@ -1012,7 +1154,7 @@ globalThis.treeline=(()=>{
    if(level){
     const at=farCaster.at,n=Math.hypot(push,1);begin(farCaster)
     gl.activeTexture(gl.TEXTURE0+CARDS);gl.bindTexture(gl.TEXTURE_2D_ARRAY,album);gl.uniform1i(at('cards'),CARDS)
-    gl.uniform1fv(at('layers[0]'),layers);gl.uniform4fv(at('extents[0]'),extents);gl.uniform1f(at('reach_'),reach*1.1)
+    gl.uniform4fv(at('layers[0]'),layers);gl.uniform4fv(at('extents[0]'),extents);gl.uniform1f(at('reach_'),reach*1.1)
     gl.uniform3f(at('toward'),v.slope[0]/n,v.slope[1]/n,1/n)
     for(const q of blocks.values()){if(q.dirty)settle(q);if(!q.count||nearest(q,v.x,v.y)>reach)continue;gl.uniform2f(at('corner'),q.west-v.x,q.south-v.y);gl.bindVertexArray(q.array);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,q.count)}
    }
@@ -1024,13 +1166,13 @@ globalThis.treeline=(()=>{
    gl.bindVertexArray(null)
   }
   m.standOn(1)
-  const self={draw,cast,outline,tend,stats,bark:BARK,models,squares,
+  const self={draw,lay,boles,cast,outline,tend,stats,bark:BARK,barkSheet:grain,models,squares,
    // Falling trees move their shadow every frame.
    get stamp(){
-    const n=m.standCrownCount();if(n){const c=new Float32Array(m.memory.buffer,m.standCrowns(),n*36);let k=n;for(let i=0;i<n;i++)if(c[i*36+28])k=k*31+c[i*36+19]*4096+c[i*36+24]*64+c[i*36+31]|0;if(k!==poseKey){poseKey=k;stamp++}}
+    const n=m.standCrownCount();if(n){const c=new Float32Array(m.memory.buffer,m.standCrowns(),n*36);let k=n;for(let i=0;i<n;i++)if(c[i*36+28]>0)k=k*31+c[i*36+19]*4096+c[i*36+24]*64+c[i*36+31]|0;if(k!==poseKey){poseKey=k;stamp++}}
     return stamp
    }}
   return globalThis.stand=self
  }
- return {attach,grow,kinds,paintLeaves,paintBark}
+ return {attach,grow,kinds,paintLeaves,barkInk:barkInk('crowns')}
 })()

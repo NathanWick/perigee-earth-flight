@@ -712,7 +712,7 @@ const alpine=(()=>{
      return;
     }
     paint=color.rgb;receiveSun=color.a;pelage=vec3(0.);titanHide=vec4(0.);
-    if(pass==0&&color.a>.309&&color.a<.815){
+    if(pass==0&&color.a>.312&&color.a<.815){
      ivec4 v=ivec4(color*255.+.5);
      int bits=(v.a-80)*64+(v.r&3)+4*(v.g&3)+16*(v.b&3);
      pelage=vec3(float(bits&63)/15.,float((bits>>6)&31)*.1,float(1+(bits>>11)));
@@ -723,6 +723,14 @@ const alpine=(()=>{
     if(color.a>.304&&color.a<.308){
      ivec4 v=ivec4(color*255.+.5);
      pelage=vec3(0.,0.,-50.-float((v.r&3)+4*(v.g&3)));receiveSun=1.;
+    }
+    // Code 79 is a cut log. Each corner says where it lies on the bark.
+    if(color.a>.3085&&color.a<.312){
+     ivec4 v=ivec4(color*255.+.5);
+     int bits=(v.r&7)|((v.g&7)<<3)|((v.b&15)<<6);
+     float along[16]=float[16](0.,.25,.5,.75,1.,1.5,2.,2.5,3.,4.,5.,6.,8.,10.,13.,17.);
+     paint=vec3((v.rgb&ivec3(248,248,240))+ivec3(4,4,8))/255.;
+     pelage=vec3(float(bits&15)/8.,along[bits>>6]/1.3,-80.-float((bits>>4)&3));receiveSun=1.;
     }
     // Codes 66..77 tag only dynamic, non-emissive giant triangles. The low
     // bits of red and green name the joint. Rock, hide and windows are laid
@@ -910,7 +918,19 @@ const alpine=(()=>{
    uniform vec4 rimInk;
    uniform int pass;
    uniform sampler2D mist;
-   uniform highp sampler2DArray crowns;
+   uniform highp sampler2DArray crowns; // distant forests, or the bark of trees.js
+   uniform vec4 boles[32];uniform int boleCount; // below zero without that bark
+   ${globalThis.treeline?.barkInk||'vec3 barkInk(vec2 uv,vec2 dx,vec2 dy,float id,vec3 bark,inout vec3 n,vec3 up){return bark;}'}
+   // The same bark as on standing trunks, and the light on its ridges.
+   vec3 barkCoat(vec3 col,vec2 uv,float id,vec3 n,vec3 up,float shade){
+    vec2 dx=dFdx(uv),dy=dFdy(uv);dx.x-=floor(dx.x+.5);dy.x-=floor(dy.x+.5);
+    vec3 rough=n,key=normalize(vec3(sunSlope,1.));
+    // The sky's own glow lies on top of the wood.
+    const vec3 glow=vec3(.016,.020,.031);
+    col=barkInk(uv,dx,dy,id,max(col-glow,vec3(0.)),rough,up);
+    vec2 k=clamp(vec2(dot(n,key),dot(rough,key))*.78+.2+vec2(n.z,rough.z)*.18,0.,1.);
+    return col*(vec3(.50,.60,.73)+k.y*(1.-shade)*vec3(.71,.57,.38))/(vec3(.50,.60,.73)+k.x*vec3(.71,.57,.38))+glow;
+   }
    vec3 soilGrain(vec2 offset,float dist){
      vec2 patchUV=(fieldPhase+offset)/1024.;
      vec3 tuft=texture(grass,mat2(19.,-8.,8.,19.)*patchUV).rgb;
@@ -930,16 +950,32 @@ const alpine=(()=>{
     vec3 col=paint;
     vec3 streetGlow=vec3(0.);
     if(pelage.z<-49.){
-     // Lay the grain around the trunk. It matches the standing models.
-     vec3 rel=axes*point,flat_=normalize(cross(dFdx(rel),dFdy(rel)));
-     vec2 side=normalize(vec2(-flat_.y,flat_.x)+vec2(1e-5,0.));float kind=-pelage.z-50.;
-     vec2 at=vec2(dot(fieldPhase+vec2(rel.x/chartEast,rel.y),side),camera.z+rel.z);
-     if(kind>9.5&&kind<11.5){
-      float mark=smoothstep(.50,.56,texture(grass,at*vec2(.09,.62)).g);
-      col=mix(col,vec3(.12,.105,.095),.8*mark);
-     }else{
-      float ridge=texture(grass,at*vec2(.52,.065)).g-.46,grit=texture(grass,at*vec2(.8,.45)).g-.46;
-      col*=.86+2.1*ridge+.9*grit;
+     if(boleCount>=0){
+      vec3 rel=axes*point,n=normalize(cross(dFdx(rel),dFdy(rel)));if(dot(n,rel)>0.)n=-n;
+      if(pelage.z<-70.){
+       // Along the log is where its second coordinate grows.
+       vec3 a=dFdx(rel),b=dFdy(rel);vec2 g=vec2(dFdx(pelage.y),dFdy(pelage.y)),h=vec2(dFdx(pelage.x),dFdy(pelage.x));
+       vec3 up=(b*h.x-a*h.y)*sign(g.y*h.x-g.x*h.y);
+       float kind=-80.-pelage.z;
+       col=barkCoat(col,pelage.xy,kind>2.5?5.:floor(kind+.5),n,length(up)>1e-9?normalize(up):vec3(0.,0.,1.),0.);
+      }else{
+       int kind=int(-pelage.z-49.5);
+       float id=kind==0||kind==15?0.:kind==1?4.:kind==2||kind==7||kind==9?3.:kind==8?5.:kind==10||kind==11?2.:kind==14?6.:1.;
+       // Find the trunk this belongs to, also while it falls or lies. Its
+       // bark is laid out from the root, exactly as on the standing model.
+       float best=.9;vec2 uv=vec2((fieldPhase.x+rel.x/chartEast+rel.y+fieldPhase.y)*1.1,(camera.z+rel.z)/1.3);vec3 up=vec3(0.,0.,1.);
+       for(int i=0;i<8;i++){
+        if(i>=boleCount)break;
+        vec4 q=vec4(rel,1.),rule=boles[i*4+3];vec3 p=vec3(dot(boles[i*4],q),dot(boles[i*4+1],q),dot(boles[i*4+2],q));
+        if(p.z<rule.z||p.z>rule.w)continue;
+        float wide=rule.x-rule.y*p.z,off=length(p.xy)/wide-1.;off=off>0.?off*.6:-off;
+        if(off<best){best=off;uv=vec2(atan(p.y,p.x)*.4774648+.75,p.z*11.+.88);up=normalize(boles[i*4+2].xyz);}
+       }
+       // The shade of its own crown stays on a trunk while it is cut.
+       vec3 key=normalize(vec3(sunSlope,1.));
+       float shade=sunStrength>0.?.84*sunStrength*sunShade(rel+n*.05+key*.04,-n.xy/max(.25,abs(n.z))):0.;
+       col=barkCoat(col,uv,id,n,up,shade);
+      }
      }
     }else if(pelage.z<-.5){
      float coverage=texture(crowns,vec3(pelage.xy,-1.-pelage.z)).r;
@@ -1411,10 +1447,13 @@ const alpine=(()=>{
    if(drawn){gl.useProgram(program);gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,immediate)}
    return drawn
   }
+  const crownsAt=loc('crowns'),boleAt=loc('boles[0]'),boleCount=loc('boleCount')
   function drawTrees(waves=0){
-   if(!grownNow)return
+   if(grown)gl.uniform1i(crownsAt,grownNow?grown.bark:9)
+   if(!grownNow){gl.uniform1i(boleCount,-1);return}
    grownNow.shocks=waves
    grown.draw(grownNow);gl.useProgram(program)
+   gl.uniform1i(boleCount,grown.lay(grownNow));gl.uniform4fv(boleAt,grown.boles)
   }
   const ruinDust=cityView&&globalThis.collapse?.attach(gl,attach)
   function drawDust(){

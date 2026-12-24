@@ -96,6 +96,7 @@ void timber(V a,V b,float r,U bark=0x673822,float roll=0,int sides=16,bool rings
   for(int k0=0;k0<5;k0++)caps[j][k0]=tint(ages::worn(rgb(grain[k0])),k);
  }
  V last=side*r;
+ const float span=root(dot(b-a,b-a));
  for(int i=1;i<=sides;i++){
   float theta=TAU*(i%sides)/sides;
   V next=(side*cos1(theta)+up*sin1(theta))*r;
@@ -104,8 +105,8 @@ void timber(V a,V b,float r,U bark=0x673822,float roll=0,int sides=16,bool rings
   V outward=(last+next)*(.5f/r);
   V tint=ages::worn(rgb(bark))*(.89f+.19f*outward.z+.11f*rand1(i*107+bark));
   if(shadowPass||dot(camera-a-last,outward)>=-guard){
-   surface(a+last,a+next,b+last,tint);
-   surface(b+last,a+next,b+next,tint);
+   int from=count;surface(a+last,a+next,b+last,tint);stand::wrap(from,bark,i,sides,span,false);
+   from=count;surface(b+last,a+next,b+next,tint);stand::wrap(from,bark,i,sides,span,true);
   }
   for(int j=0;j<2;j++){
    if(j?!capB:!capA)continue;
