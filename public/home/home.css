@@ -27,12 +27,13 @@ h1{margin:0}h1 img{width:min(230px,60vw)}
 header p{font-size:18px;line-height:1.5;max-width:31em}
 /* As large as the window allows with the whole picture in view. */
 .film{position:relative;margin:clamp(18px,2vw,26px) auto 0;width:min(100%,(100vh - 250px)*16/9);min-width:min(100%,560px);aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:#000}
+.second-film{width:min(100%,(100vh - 250px)*16/9,760px)}
 .film video{display:block;width:100%;height:100%}
-#watch{position:absolute;inset:0;width:100%;display:grid;align-content:end;justify-items:start;gap:2px;padding:clamp(16px,3vw,36px);border:0;cursor:pointer;color:#fff;text-align:left;font:700 clamp(22px,3.2vw,38px)/1.15 Space,Arial,sans-serif;background:linear-gradient(0deg,#06111bd9,#06111b00 45%)}
-#watch::before{content:"";width:clamp(56px,7vw,84px);aspect-ratio:1;border-radius:50%;margin-bottom:12px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 84 84'%3E%3Ccircle cx='42' cy='42' r='42' fill='%2383f6dc'/%3E%3Cpath d='M33 26v32l27-16z' fill='%2304231f'/%3E%3C/svg%3E") center/contain}
-#watch:hover::before{filter:brightness(1.15)}
-#watch small{font:16px/1.4 Inter,Arial,sans-serif;color:var(--ink)}
-#watch:focus-visible{outline-offset:-6px}
+.watch{position:absolute;inset:0;width:100%;display:grid;align-content:end;justify-items:start;gap:2px;padding:clamp(16px,3vw,36px);border:0;cursor:pointer;color:#fff;text-align:left;font:700 clamp(22px,3.2vw,38px)/1.15 Space,Arial,sans-serif;background:linear-gradient(0deg,#06111bd9,#06111b00 45%)}
+.watch::before{content:"";width:clamp(56px,7vw,84px);aspect-ratio:1;border-radius:50%;margin-bottom:12px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 84 84'%3E%3Ccircle cx='42' cy='42' r='42' fill='%2383f6dc'/%3E%3Cpath d='M33 26v32l27-16z' fill='%2304231f'/%3E%3C/svg%3E") center/contain}
+.watch:hover::before{filter:brightness(1.15)}
+.watch small{font:16px/1.4 Inter,Arial,sans-serif;color:var(--ink)}
+.watch:focus-visible{outline-offset:-6px}
 .go{display:flex;flex-wrap:wrap;gap:12px}.go a{min-height:48px;font-size:18px}
 .device{position:sticky;top:60px;z-index:2;background:var(--panel);border-bottom:1px solid var(--line)}
 .device .wrap{display:flex;align-items:center;gap:16px;padding-block:8px;font-size:15px;color:var(--soft)}

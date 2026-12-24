@@ -77,7 +77,7 @@ async function software(){
  ship=new Image();ship.src='ship.png'
  parked=new Image();parked.src='parked.png'
  await Promise.all([ship.decode(),parked.decode()])
- worker=new Worker((mobileDisplay?'world.js?mobile&v=306':'world.js?v=309')+(globalThis.earthBoot?.land?'&land':''))
+ worker=new Worker((mobileDisplay?'world.js?mobile&v=306':'world.js?v=315')+(globalThis.earthBoot?.land?'&land':''))
  const coast=alpine.coast().slice(),islands=alpine.islands().slice()
  // A reduced climate field is enough for software flight. Copy once,
  // never transfer the engine's memory or send a survey per frame.
@@ -1132,7 +1132,7 @@ function tick(t,early=false){
 }
 let currentSound,nextInstrument=0,noiseBuffer,shower,rumble,buffet,sub,brise,exhaust,cabin,immersion,lastStep=-1,lastBird=0
 let beds,engineTone,firing=false,pistons,lastFlash=Infinity,hearthLevel=0
-let weatherBeds,squall
+let weatherBeds,farRain,squall
 let soundMaster,soundLive,shelterFilter,suitFilter,reflection,listenerScene
 let underwaterAudio=false,outsideBus,blastBus,blastFilter,blastMaster,nextDrip=0,nextSpark=0,grit,fxBus,lastRock=0,lastImpact
 // A shared short attack keeps both noise and resonant strikes free of
@@ -1377,6 +1377,7 @@ function startAudio(){
   src.start()
   beds=globalThis.fieldAudio?.beds?.(ac,{stream:outsideBus,rain:outsideBus,fire:outsideBus})
   weatherBeds=globalThis.weatherAudio?.beds(ac,fxBus)
+  farRain=globalThis.weatherAudio?.beds(ac,outsideBus)
   globalThis.fieldAudio?.load(ac)
  }
  ac.resume();updateAudio()
@@ -1564,6 +1565,11 @@ function updateAudio(input,frozen=false){
  const near=space?1-.3*(space.covered?1:.5*space.leaves):1
  const drops=beds?.level('rain',.62*pour*near,now,.3)
  shower.level.setTargetAtTime((drops?.035:.14)*pour*near,now,.21)
+ // Behind the drops at your feet, the wide hush of all the rain farther out.
+ if(farRain){
+  farRain.level('far',kindNow==='snow'||submerged?0:.3*pour,now)
+  farRain.hz(3200,now)
+ }
  if(weatherBeds){
   const solid=kindNow==='snow'||submerged?0:wet*(kindNow==='hail'?1.5:1),roofed=space?.covered
   const hull=!s.walk&&surface?globalThis.shipCabin?.active||firstPerson?.5:.12:0

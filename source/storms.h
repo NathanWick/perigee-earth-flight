@@ -117,6 +117,114 @@ float dust(){
 // then painted in clear air. Without the volume, dust stays in the haze.
 bool frontVolume;
 API(covered) int covered(float x,float y,float eyeZ){return (modified(fl(x),fl(y))||hollows::near(x,y)||strata::active)&&elevation(x,y)>eyeZ;}
+// Everything that falls from the sky fills three round volumes about the eye,
+// each larger, thinner and coarser than the one inside it. One wrapped box
+// showed its walls ten metres away. A drop is anchored to the world and is
+// left out near the rim of its volume, where the next one has taken over.
+struct Shell{float side,tall,from,to,size;int falling,landing;};
+constexpr Shell shells[]={
+ {22,22,0,10.9f,1,4500,0},
+ {66,34,7.5f,32,2.1f,9000,2700},
+ {200,100,24,98,4.6f,11000,3600}
+};
+// Slow computers and the plain renderer get a thinner far field.
+float plenty(const Shell &s){return s.from&&(!gpu||params[144]==2)?.45f:1;}
+float within(const Shell &s,float r){return (s.from?sm(s.from,s.from*1.35f,r):1)*sm(s.to,s.to*.78f,r);}
+V fromEye(V d){return projectRay(geographic(d-cameraTail));}
+bool outOfView(V v){return v.z<.43f||ab(v.x)>v.z*aspect||ab(v.y)>v.z*viewScale;}
+// Never thinner than most of a pixel, or far drops break into sparks.
+float visible(float r,float z){return mx(r,.42f*z/fov);}
+// Places on the ground stay within one tile and count from the eye, so far
+// addresses keep their centimetres.
+float wrapped(float v,float side){return v-side*fl(v/side+.5f);}
+// One hash places a drop across the ground, to within four millimetres.
+V spot(U id,float x,float y,float side){
+ U at=hash(id+1);
+ return {wrapped(side*((at&65535)*(1.f/65536))+x,side),wrapped(side*((at>>16)*(1.f/65536))+y,side),0};
+}
+// The top of whatever stands in a metre square, remembered between frames.
+// Close enough for a streak beyond the nearest ones. Splashes ask exactly.
+float shelter(float x,float y){
+ struct Roof{int x,y;U revision;float time,z;};
+ static Roof roofs[4096];
+ int a=fl(x),b=fl(y);
+ Roof &q=roofs[seed(a,b)&4095];
+ if(q.x!=a||q.y!=b||q.revision!=revision+1||ab(T-q.time)>2)q={a,b,revision+1,T,elevation(a+.5f,b+.5f)};
+ return q.z;
+}
+template<class Drop,class Draw> void falling(const Shell &s,int amount,int salt,float share,Drop drop,Draw draw){
+ const float x=X-s.side*fl(X/s.side),y=Y-s.side*fl(Y/s.side),z=Z-s.tall*fl(Z/s.tall);
+ const float squash=s.side/s.tall;
+ // Unless the view is steep, most of what is behind the eye is out of it.
+ const bool level=ab(front.z)<.4f;
+ const int n=int(amount*plenty(s));
+ for(int i=0;i<n&&count<vertexLimit-90000;i++){
+  U id=hash(i+salt);
+  if(rand1(id+5)>share)continue;
+  V way=drop(i,id);
+  V d=spot(id,way.x-x,way.y-y,s.side);
+  if(level&&d.x*front.x+d.y*front.y<0)continue;
+  d.z=wrapped(s.tall*rand1(id+3)-way.z-z,s.tall);
+  float r=root(d.x*d.x+d.y*d.y+sq(d.z*squash)),keep=within(s,r);
+  if(keep<=0||(s.from&&rand1(id+17)>keep))continue;
+  V v=fromEye(d);
+  if(outOfView(v))continue;
+  draw(i,id,d,v,keep);
+ }
+}
+void flake(V v,float r,U color){
+ r=visible(r,v.z);
+ V a={r,0,0},b={0,r*1.13f,0};
+ tri(v+a,v+b,v-a,color,color,color);tri(v-a,v-b,v+a,color,color,color);
+}
+// Drops pass on the light of the whole sky, so they stay paler than it after
+// dark. Code 64 keeps the page from shading them a second time. Far drops
+// take on the colour of the air in front of them.
+U distant(V color,const Shell &s){
+ float day=params[170]?mix(gpu?.42f:.6f,1,grove::daylight):1;
+ color=mix(color*day,haze,s.from&&gpu?(s.size>3?.52f:.3f)*(params[170]?grove::daylight:1):0);
+ return params[170]?(pack(color)&0xffffff)|0x40000000:pack(color);
+}
+// A thin crown of spray that opens and falls back. Hail bounces instead.
+void impact(V at,float t,float size,bool hail,U glint){
+ float f=force(),bounce=4*t*(1-t);
+ V p=fromEye(at+V{0,0,.036f+(hail?(.09f+.34f*f)*bounce:0)});
+ if(p.z<.34f)return;
+ if(hail){
+  float k=visible((.012f+.027f*f)*size*sm(1,.56f,t),p.z);
+  V arm={k,0,0},tip={0,k,0};
+  tri(p-arm,p+arm,p+tip,glint,glint,glint);tri(p-arm,p+arm,p-tip,glint,glint,glint);
+  return;
+ }
+ float open=(.030f+.055f*f+.05f*t)*size,k=visible(.010f*size*sm(1,.4f,t),p.z);
+ V thin={k,0,0};
+ for(int side=-1;side<=1;side++){
+  V tip={side*open,(side?.05f:.085f)*size*bounce+k,0},root={side*open*.35f,0,0};
+  tri(p+root-thin,p+root+thin,p+tip,glint,glint,glint);
+ }
+}
+// Where drops land beyond the nearest ones: each spot is used once, then
+// the drop lands elsewhere.
+void landing(const Shell &s,bool hail,V color){
+ const float x=X-s.side*fl(X/s.side),y=Y-s.side*fl(Y/s.side),t=now(),low=Z-h;
+ const int n=int(s.landing*plenty(s)*wet);
+ const U glint=distant(color,s);
+ for(int i=0;i<n&&count<vertexLimit-90000;i++){
+  float beat=t*(3.4f+rand1(i+51))+rand1(i+977);
+  int turn=fl(beat);
+  U id=hash(hash(i+6151)+turn);
+  V d=spot(id,-x,-y,s.side);d.z=low-Z;
+  float keep=within(s,root(d.x*d.x+d.y*d.y));
+  if(keep<=0||rand1(id+3)>keep)continue;
+  // Only what may be in view needs a place on the ground.
+  V v=fromEye(d);
+  if(v.z<-.4f*s.to||(ab(front.z)<.5f&&(v.z<1||ab(v.x)>v.z*aspect*1.15f+1)))continue;
+  d.z=elevation(X+d.x,Y+d.y)-Z;
+  if(ab(d.z)>s.to||outOfView(fromEye(d)))continue;
+  impact(d,beat-turn,(s.from>20?2.6f:1.2f)*(.6f+.7f*rand1(id+4)),hail,glint);
+  params[142]++;
+ }
+}
 void rain(){
  params[141]=params[142]=0;
  if(h>480||wet<.025f)return;
@@ -126,60 +234,45 @@ void rain(){
  // allocates precipitation mass, never this camera's particle pass.
  bool flakes=!hail&&!yellow&&!planet::id&&climate::enabled&&climate::at(Y,Z,.65f).temperature<=0;
  float approach=params[16]==2?sm(165,15,params[22]):0;
- float f=force(),gust=(.65f+f*5.7f)*(.95f+.27f*sin1(1.7f*now()));
- // Wet weather stays in world space. Hail bounces above the surface
- // and rain breaks into little spray fans only at exposed impact points.
- auto wrap=[](float v){return v-22*fl((v+11)/22);};
- for(int i=0;i<4500+1800*approach;i++){
-  U id=hash(i+341);
-  if(rand1(id+5)>wet)continue;
-  float x=X+wrap(22*rand1(id+1)+now()*(1.2f+f*5.2f)+.65f*sin1(1.7f*now())-X);
-  float y=Y+wrap(22*rand1(id+2)+now()*.71f-Y);
-  float speed=flakes?.77f+.78f*rand1(id+7):12+6*rand1(id+7);
-  float z=Z+wrap(22*rand1(id+3)-now()*speed-Z);
-  if(flakes)y+=.28f*sin1(i+speed*now());
-  V p={x,y,z},v=toCam(p);
-  if(v.z<.43f||ab(v.x)>v.z*aspect||ab(v.y)>v.z*viewScale)continue;
-  // The entire streak stays above the topmost solid voxel in its column.
-  float floor=elevation(x,y);
-  if(z<=floor+.058f){
-   params[142]++;
-   if(flakes)continue;
-   float t=(floor+.058f-z)*.28f;
-   if(t<0||t>1||v.z>8||ab(floor-Z)>8)continue;
-   float bounce=4*t*(1-t);
-   V p0=toCam({x,y,floor+.036f+(hail?.09f+.34f*f:.048f)*bounce});
-   float k=(hail?.012f+.027f*f:.036f+.06f*f)*sm(1,.56f,t);
-   if(p0.z<.34f)continue;
-   V arm={k,0,0},tip={0,k*(hail?1.f:.64f),0};
-   U glint=yellow?0xff30e7ff:hail?0xfffff9e5:0xffd1bbac;
-   tri(p0-arm,p0+arm,p0+tip,glint,glint,glint);
-   if(hail)tri(p0-arm,p0+arm,p0-tip,glint,glint,glint);
-   continue;
-  }
-  if(flakes){
-   float r=(.009f+.015f*rand1(id+8))*sm(.43f,2,v.z)*sm(11,8,v.z);
-   V a={r,0,0},b={0,r*1.12f,0};
-   U color=0xfffcfafa;
-   tri(v+a,v+b,v-a,color,color,color);tri(v-a,v-b,v+a,color,color,color);
-   params[141]++;continue;
-  }
-  float r=(hail?.011f+.029f*f:.0034f+.0025f*f)*sm(.43f,2,v.z)*sm(11,8,v.z);
-  if(yellow)r*=1.85f;
-  if(!hail)r*=1+.76f*approach;
-  V a={r,0,0};
-  if(hail){
-   V b={0,r*1.14f,0},peak=v+V{r*.14f,r*.09f,-r};
-   U lit=0xfffffcf1,shade=0xffccac90;
-   tri(v-a,v+b,peak,lit,lit,lit);tri(v+b,v+a,peak,lit,lit,shade);
-   tri(v-a,v-b,peak,shade,shade,lit);tri(v-b,v+a,peak,shade,shade,lit);
-   params[141]++;continue;
-  }
-  float streak=(.099f+.095f*f+rand1(id)*.087f)*(1+approach*(1.2f+.6f*f));
-  V end=v+projectRay({-gust*streak*.083f,-streak*.047f,streak});
-  U color=yellow?(i%3?0xff19e5ff:0xff62fbff):approach>.25f?0xffffebd5:0xffe2cdb5;
-  tri(v-a,v+a,end+a,color,color,color);tri(end+a,end-a,v-a,color,color,color);
-  params[141]++;
+ float f=force(),t=now(),gust=(.65f+f*5.7f)*(.95f+.27f*sin1(1.7f*t));
+ const V tone=yellow?rgb(0xffe730):hail?rgb(0xe5f9ff):rgb(0xacbbd1);
+ for(const Shell &s:shells){
+  const bool close=!s.from;
+  const U ice=distant(rgb(0xfafafc),s),streakInk=distant(rgb(approach>.25f?0xd5ebff:0xb5cde2),s);
+  falling(s,s.falling+(close?int(1800*approach):0),close?341:341+int(s.side)*97,wet,[&](int i,U id){
+   float speed=flakes?.77f+.78f*rand1(id+7):12+6*rand1(id+7);
+   return V{t*(1.2f+f*5.2f)+.65f*sin1(1.7f*t),t*.71f+(flakes?.28f*sin1(i+speed*t):0),t*speed};
+  },[&](int i,U id,V d,V v,float keep){
+   // The entire streak stays above the topmost solid voxel in its column.
+   float floor=(close?elevation(X+d.x,Y+d.y):shelter(X+d.x,Y+d.y))-Z;
+   if(d.z<=floor+.058f){
+    if(!close)return;
+    params[142]++;
+    float t=(floor+.058f-d.z)*.28f;
+    if(!flakes&&t>=0&&t<=1&&ab(floor)<=8)impact({d.x,d.y,floor},t,.7f+.7f*rand1(id+4),hail,distant(tone,s));
+    return;
+   }
+   params[141]++;
+   float fade=sm(.43f,2,v.z)*(close?keep:1);
+   if(flakes){flake(v,(.009f+.015f*rand1(id+8))*fade*(close?1:.5f+.5f*s.size),ice);return;}
+   if(hail){
+    float r=(.011f+.029f*f)*fade;
+    if(!close){flake(v,r*(.6f+.4f*s.size),distant(tone,s));return;}
+    V a={r,0,0},b={0,r*1.14f,0},peak=v+V{r*.14f,r*.09f,-r};
+    const U lit=distant(rgb(0xf1fcff),s),shade=distant(rgb(0x90accc),s);
+    tri(v-a,v+b,peak,lit,lit,lit);tri(v+b,v+a,peak,lit,lit,shade);
+    tri(v-a,v-b,peak,shade,shade,lit);tri(v-b,v+a,peak,shade,shade,lit);
+    return;
+   }
+   float r=(.0034f+.0025f*f)*fade*(yellow?1.85f:1)*(1+.76f*approach);
+   if(!close)r=visible(r,v.z);
+   V a={r,0,0};
+   float streak=(.099f+.095f*f+rand1(id)*.087f)*(1+approach*(1.2f+.6f*f))*s.size;
+   V end=v+projectRay({-gust*streak*.083f,-streak*.047f,streak});
+   U color=yellow?distant(rgb(i%3?0xffe519:0xfffb62),s):streakInk;
+   tri(v-a,v+a,end+a,color,color,color);tri(end+a,end-a,v-a,color,color,color);
+  });
+  if(!close&&!flakes)landing(s,hail,tone);
  }
 }
 // The WebGL surface draws the funnel as a lit volume (public/twister.js).
