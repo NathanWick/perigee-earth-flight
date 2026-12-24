@@ -16,7 +16,7 @@
 <link rel="stylesheet" href="./play.css?v=336">
 <link rel="stylesheet" href="./sanctuary.css?v=323">
 <link rel="stylesheet" href="./gallery.css?v=323"><link rel="stylesheet" href="./navigation.css?v=339"><link rel="stylesheet" href="./workbench.css?v=321">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=339">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=340">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin?v=117">
 <link rel="stylesheet" href="./worlds.css?v=237">
 <link rel="stylesheet" href="./fix-desk.css?v=280">
@@ -624,6 +624,18 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
+  <article data-release="343">
+   <h3>Walk under your ship</h3>
+   <p>An invisible wall used to stop you a few steps away from the parked ship. It is gone. You can now walk between the landing legs, under the belly and out the other side, on every world. Cars and trucks fit under it too.</p>
+   <p>The legs, the hull and the wings are solid. A jump under the ship ends at the belly, and on a steep hill the low side may leave no room to pass. The camera stays under the ship with you.</p>
+   <p>Board from below and you first walk out in front of the wing, then climb in as before.</p>
+  </article>
+  <article data-release="340">
+   <h3>Real rocks</h3>
+   <p>Every loose rock is new. There are cracked blocks, rounded stones, layered slabs and leaning shards, in twelve shapes, with stains, lichen and snow on top. Small stones that broke off lie around them.</p>
+   <p>The rock you see is the rock you meet. You stand on its real surface, walk around its real side, and a car hits it where it looks solid. A rock keeps its shape and colour when you pick it up, carry it and throw it.</p>
+   <p>Ore deposits sit in the same stone, bare steep ground shows cracks up close, and the rocks on the Moon have the new shapes too. Old stone is rounder and more weathered, worked out from the date.</p>
+  </article>
   <article data-release="339">
    <h3>Smoother fast flight</h3>
    <p>The game now gets the ground ready before you reach it. It works out where you will be, and builds the hills, rivers and trees there in small steps between pictures. Before, much of that happened in one go as you arrived, and the picture stopped for a moment.</p>
@@ -2718,7 +2730,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./hud-room.js?v=336"></script>
 <script src="./chart.js?v=336"></script>
 <script src="./auto-graphics.js?v=231"></script>
-<script src="./boot.js?v=339"></script>
+<script src="./boot.js?v=340"></script>
 <script src="./astronomy.min.js"></script>
 <script src="./sky-time.js?v=336"></script>
 <script src="./climate.js?v=309"></script>
@@ -2728,7 +2740,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./ocean.js?v=171"></script>
 <script src="./content-registry.js?v=171"></script>
 <script src="./highways.js?v=171"></script>
-<script src="./universe.js?v=333"></script>
+<script src="./universe.js?v=343"></script>
 <script src="./regolith.js?v=295"></script><script src="./scene.js?v=334"></script>
 <script src="./wild.js?v=171"></script>
 <script src="./ground-detail.js?v=339"></script><script src="./mountainside.js?v=339"></script>
@@ -2743,11 +2755,12 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./motorcar.js?v=320"></script>
 <script src="./metro.js?v=333"></script>
 <script src="./texture-pack.js?v=334"></script>
-<script src="./trees.js?v=339"></script>
+<script src="./rocks.js?v=340"></script>
+<script src="./trees.js?v=340"></script>
 <script src="./collapse.js?v=339"></script>
 <script src="./enhanced.js?v=338"></script><script src="./sward.js?v=339"></script>
 <script src="./boot-dust.js?v=271"></script><script src="./footprints.js?v=335"></script>
- <script src="./upscale.js?v=332"></script><script src="./alpine.js?v=339"></script>
+ <script src="./upscale.js?v=332"></script><script src="./alpine.js?v=343"></script>
 <script src="./ecology.js?v=282"></script>
 <script src="./signals.js?v=334"></script><script src="./moment.js?v=332"></script>
 <script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=338"></script><script src="./field-audio.js?v=338"></script><script src="./blast-audio.js?v=272"></script><script src="./weather-audio.js?v=338"></script><script src="./wild-voices.js?v=335"></script><script src="./wild-calls.js?v=335"></script><script src="./audio/score.js?v=332"></script><script src="./music.js?v=332"></script>
@@ -2761,7 +2774,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./tracking.js?v=244"></script>
 <script src="./lunar.js?v=271"></script>
 <script src="./expedition.js?v=336"></script>
-<script src="./forge.js?v=330"></script>
+<script src="./forge.js?v=343"></script>
 <script src="./ship.js?v=78"></script>
 <script src="./ship-interior.js?v=286"></script><script src="./cabin.js?v=286"></script><script src="./ship-trips.js?v=286"></script>
 <script src="./reserves.js?v=326"></script>
@@ -2769,7 +2782,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./herd.js?v=334"></script>
 <script src="./sanctuary.js?v=334"></script>
 <script src="./habitat.js?v=157"></script>
-<script src="./kinds.js?v=339"></script><script src="./things.js?v=339"></script><script src="./aiming.js?v=333"></script>
+<script src="./kinds.js?v=339"></script><script src="./things.js?v=343"></script><script src="./aiming.js?v=333"></script>
 <script src="./mounts.js?v=333"></script>
 <script src="./companions.js?v=334"></script>
 <script src="./session.js?v=319"></script><script src="./coop.js?v=319"></script>
@@ -2791,7 +2804,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=336"></script><script src="./traffic.js?v=316"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=333"></script><script src="./routines.js?v=339"></script><script src="./characters.js?v=336"></script><script src="./townsfolk.js?v=296"></script><script src="./tamarack.js?v=323"></script><script src="./marksman.js?v=277"></script><script src="./trail.js?v=339"></script><script src="./giants.js?v=339"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=307"></script><script src="./phone-screen.js?v=319"></script><script src="./spawn.js?v=336"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=333"></script><script src="./workbench.js?v=321"></script><script src="./play.js?v=339"></script><script src="./flood.js?v=318"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=336"></script>
 <script src="./rest-shapes.js?v=297"></script><script src="./field-items.js?v=334"></script>
 <script src="./submarine.js?v=319"></script>
-<script src="./bodies.js?v=334"></script><script src="./pieces.js?v=334"></script><script src="./crumple.js?v=339"></script><script src="./buggy.js?v=339"></script><script src="./parkour.js?v=326"></script><script src="./journeys.js?v=326"></script>
+<script src="./bodies.js?v=334"></script><script src="./pieces.js?v=334"></script><script src="./crumple.js?v=339"></script><script src="./buggy.js?v=343"></script><script src="./parkour.js?v=326"></script><script src="./journeys.js?v=326"></script>
 <script src="./sandbox.js?v=179"></script>
 <script src="./survey.js?v=279"></script>
 <script src="./event-watch.js?v=327"></script>

@@ -15,6 +15,13 @@ copy over it. `device` settings are the same everywhere. `rules` (Dev lab, sky,
 ship setup, lights, pet nudging) may differ between worlds, and a world without
 its own starts with the last choice. The shared world never takes a player's sky.
 
+## The parked ship is solid where it looks solid
+
+- `shipOutlines` in `public/universe.js` lists nine boxes (hull, wings, fins) and three legs with their links. The old 4.6 m pillar around the ship is gone, and so are its two copies in buggy.js. If the hull or the landing gear changes, change `shipBoxes` and `shipLegs` with it.
+- On the ground world the `ship` kind in things.js hands them to everybody. Other worlds have no chart of solid things: there `shipBlock` and `headLimit` ask the same outlines.
+- `wingTransfer` starts from below with a walk to the front of the wing (`exitHop.walk`), so nobody rises through it.
+- Friends' ships in co-op are still only drawn, not solid. Test with `node source/test-ship-under.mjs`.
+
 ## Titans · weight, no tails, a climb by the heel
 
 - `Build` in `source/titan-forms.h` is one row of measurements per Titan: legs, arms, chest, head and the line of its back. Legs, solid shapes and the climbing route all read that row. A new Titan is a new row plus its drawing function. Bellwether is its own design (belfry head, copper shoulder bells, bell in the chest). Keep it that way.
@@ -25,6 +32,17 @@ its own starts with the last choice. The shared world never takes a player's sky
 - `Growth` puts pines or hanging hair on a skin. It is left out on the plain renderer and far away.
 - Speed close up, in the cloud: `KIND=0 node source/bench-giants.mjs`. Rerun `source/test-solids.mjs` when a limb changes.
 
+## Rocks on the graphics card
+
+- `source/boulders.h` makes twelve shapes by one rule: flat breaks around a middle, chips off the edges, one crack, beds in the slabs, rounded by the years since day 0. Shape and colour follow from the rock's id alone, so saves need nothing new.
+- The mesh and the contact are one thing. `boulders::over` and `flank` read a height grid made from the same mesh, and `woodland::restOf` says where a rock lies. Walkers, wheels, animals, aiming and the drawer all use that `Rest`. Never place a rock's picture by another formula.
+- `source/rock-field.h` lists the rocks of a map square: large, small, and chips (for the eye only, below the height of a sole). `public/rocks.js` keeps those squares on the card until `boulderStamp` changes, and draws near rocks from five nested levels. Finer points slide onto the edges of the coarser level before it takes over, so nothing pops.
+- Rocks that are carried, thrown or set down come from `boulders::hand` each frame, in their pose. `drawCarried` in alpine.js draws them before layer 5.
+- The four stone sheets lie behind the seven barks in the array of trees.js (layers 7 to 10). `rocks.ink` has the shader functions. `stoneCoat` in alpine.js puts the same stone on anything the engine draws itself: tag its corners with `boulders::grain(start)`, vertex alpha code 64. `rockFace` does it for bare steep ground and fades out between 60 and 260 m.
+- Without a graphics card, on other planets and in lamp shadows `boulders::draw` draws the coarse levels itself.
+- A rock is left out once it would be smaller than a dot on the screen in use (`span` in rocks.js).
+- Test with `node source/test-boulders.mjs`.
+
 ## Mountainsides across a valley
 
 - `public/mountainside.js` gives slopes cliffs with rock beds, loose stones, brush, gullies and snow on ledges, per pixel in the ground shader of alpine.js. The mesh has a corner only every 16 to 64 m there, so vertex colours alone look bare. It changes colour and light only: no height, collision, save or room is touched, and it needs the graphics card (the software renderer keeps the plain slopes).
@@ -33,8 +51,6 @@ its own starts with the last choice. The shared world never takes a player's sky
 - `craggy` in alpine.js skips the wide rock texture and the coarse light on steep faces, which pays for most of the new work.
 - The ground program now reads 15 textures of the 16 that WebGL 2 promises. Before adding another, share one. Texture unit 31 is taken.
 - Run `node source/test-mountainside.mjs`.
-
-## The enhanced look (a choice, off by default)
 
 ## The enhanced look (on where the computer stays smooth)
 
