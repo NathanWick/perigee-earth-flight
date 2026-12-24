@@ -81,6 +81,9 @@ globalThis.scenes={
  ...Object.fromEntries('chop crack timber rifle bolt latch joint swing sling pickup stone mine ore shatter dig digrock land touchdown splash stroke snow sand earth plank rock drip spark rumble'.split(' ').map(k=>[k,one(k)])),
  'chop 9 m away':one('chop',1,9),'meteor near':boom('meteor',40,4),'meteor 4 km':boom('meteor',4000,4),
  'nuclear near':boom('nuclear',30,10),'nuclear 3 km':boom('nuclear',3000,10),'nuclear 1 km':boom('nuclear',1000,3),'nuclear 15 km':boom('nuclear',15000,5),'bomber passing':[24,(g,t,at)=>{const y=-900+68*t,d=Math.hypot(y,300);globalThis.worldEvents={aircraft:()=>({range:d,away:68*y/d,behind:y/d,pan:.3,left:30,count:1})}}],'bomber 3 km away':[8,()=>{globalThis.worldEvents={aircraft:()=>({range:3000,away:-60,behind:-.9,pan:.3,left:30,count:1})}}],'sea impact':boom('seaImpact',300,6),eruption:boom('eruption',500,8),
+ // Two and five bombs, with the booms born where their fronts meet.
+ 'nuclear pair':[16,(g,t,at)=>{for(const [when,range,echo] of [[.4,1400,0],[1.5,1900,0],[2.6,1700,.95],[8,1400,.6],[9.4,1900,.6]])at(when,()=>g.trailSound('nuclear',1,range,{power:3,pan:.3,small:!!echo,echo}))}],
+ 'nuclear salvo':[16,(g,t,at)=>{for(let i=0;i<5;i++)at(.4+i*.3,()=>g.trailSound('nuclear',1,300+90*i,{power:5,pan:.2*i-.4,small:i>0}));for(let i=0;i<12;i++)at(1.2+i*.34,()=>g.trailSound('nuclear',1,400,{power:5,pan:.1,small:true,echo:.95}))}],
  meadow:steady((s,l)=>{}),'river bank':steady((s,l)=>{l.shore=3}),campfire:steady((s,l,g)=>{g.fieldcraft.fireRange=2.5}),
  rain:steady(s=>{s.rain=.8}),storm:steady((s,l,g,t)=>{s.rain=1;s.charge=1;s.time=1+t},14),
  'rain under a canopy':steady((s,l)=>{s.rain=.8;l.place={open:.61,covered:true,roof:7.5,leaves:0}}),

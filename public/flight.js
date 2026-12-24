@@ -1196,7 +1196,7 @@ function trailSound(kind,pitch=1,range=null,blast=null){
   if(globalThis.blastAudio&&kind!=='eruption'){
    // The recording gives the first seconds their grain.
    blastAudio.play(ac,kind,{...blast,range,level:.62*levelAtEar},destination)
-   globalThis.fieldAudio?.play(ac,large?'bigboom':'boom',(large?.9:1.05-.03*blast.power)*(blast.small?1.2:1),.6*levelAtEar,destination)
+   globalThis.fieldAudio?.play(ac,large?'bigboom':'boom',(large?.9:1.05-.03*blast.power)*(blast.small?1.2:1),.6*levelAtEar*(blast.echo||1),destination)
    return
   }
   if(globalThis.fieldAudio?.play(ac,large?'bigboom':'boom',(large?1:1.14-.03*blast.power)*(blast.small?1.2:1)*(.96+.08*Math.random()),levelAtEar,destination)){
