@@ -16,7 +16,7 @@
 <link rel="stylesheet" href="./play.css?v=336">
 <link rel="stylesheet" href="./sanctuary.css?v=323">
 <link rel="stylesheet" href="./gallery.css?v=323"><link rel="stylesheet" href="./navigation.css?v=339"><link rel="stylesheet" href="./workbench.css?v=321">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=345">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=346">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin?v=117">
 <link rel="stylesheet" href="./worlds.css?v=237">
 <link rel="stylesheet" href="./fix-desk.css?v=280">
@@ -624,6 +624,13 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
+  <article data-release="346">
+   <h3>Floods that remember when, not where every drop was</h3>
+   <p>Ground that a flood soaked now knows the time it will be dry, like the rain, snow and ash before it. The game no longer has to dry it bit by bit.</p>
+   <p>The game can also open a new, much smaller kind of flood save. It doesn't write them yet. That comes in a later build, so that a page from before this update can never open a world it doesn't understand.</p>
+   <h3>Technical notes</h3>
+   <p>Each 8 metre patch of a flood keeps one dry date and a list of its wet metres, in place of a moisture number for every square metre. Saved worlds and world files keep the format they had.</p>
+  </article>
   <article data-release="345">
    <h3>Cave entrances far away are whole again</h3>
    <p>Far from the village you could see straight through a long gap beside a cave entrance, and from above its edge stood up in tall thin sheets. The rock now meets the mountain all the way round, from the side and from the air.</p>
@@ -2791,7 +2798,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./hud-room.js?v=336"></script>
 <script src="./chart.js?v=336"></script>
 <script src="./auto-graphics.js?v=231"></script>
-<script src="./boot.js?v=345"></script>
+<script src="./boot.js?v=346"></script>
 <script src="./astronomy.min.js"></script>
 <script src="./sky-time.js?v=336"></script>
 <script src="./climate.js?v=309"></script>
