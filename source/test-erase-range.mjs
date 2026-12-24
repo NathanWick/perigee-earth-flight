@@ -1,5 +1,6 @@
 // Clear several objects with one press, undo them as one step and reload.
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
 import {game,wasm,data,restore} from './timber-fixture.mjs'
 let {forge,kit}=game
 const X=-90,Y=60
@@ -79,6 +80,31 @@ assert.equal(kit.eraseRadius,0,'starts on one object')
 kit.sizeEraser(-1);assert.equal(kit.eraseRadius,0)
 for(const r of forge.sizes('clear').slice(1)){kit.sizeEraser(1);assert.equal(kit.eraseRadius,r)}
 kit.sizeEraser(1);assert.equal(kit.eraseRadius,forge.sizes('clear').at(-1))
+// Wider than an arm's work, a whole forest goes as one edit that carries the
+// day, so it grows back. Undo and reload treat it like any other removal.
+const forest=()=>{
+ let n=0
+ for(let i=-8;i<=8;i++)for(let j=-8;j<=8;j++)n+=m.standFill(0,i,j)
+ return n
+}
+globalThis.garden={days:400};m.standOn(1);m.natureDate(400)
+const vault=Function(readFileSync('public/world-vault.js','utf8')+';return openWorldVault({})')()
+const wood=forest(),journal=entries()
+const press=forge.strokeId()
+assert(forge.clearLand(0,0,800,press,0)&&forge.clearLand(500,0,800,press,1))
+const cleared=game.forge.history().slice(-2).map(({op})=>op)
+assert(wood>2000&&forest()<.5*wood,wood+' trees, '+forest()+' left')
+assert.equal(entries(),journal+2,'one edit each');assert.equal(m.treeRoom(),98304)
+for(const op of cleared){assert.match(op[0],/^[a-f0-9]{32}$/);assert.equal(forge.clearedOn(op),400)}
+vault.unpack(vault.portable({name:'Cleared',entries:{'pg10:solo':JSON.stringify(cleared)}}))
+assert.equal(cleared[0][0].slice(0,28),cleared[1][0].slice(0,28))
+restore([...data]);forge=game.forge;m.natureDate(400)
+const open=forest();assert(open<.5*wood,'still open after a reload')
+m.natureDate(490);assert(forest()>.95*wood,'the forest came back')
+m.natureDate(400);forge.undo('remove')
+assert.equal(game.notice,'Plants restored');assert.equal(entries(),journal);assert.equal(forest(),wood)
+assert.equal(forge.clearedOn(['ab'.repeat(16),0,0,800,47]),-1,'an older clearing has no day')
+delete globalThis.garden;m.standOn(0);m.natureDate(0)
 // A shared world sends ordinary edits, and undo names each of them.
 forge.world('3'.repeat(32))
 const room=sites().slice(0,20),group=forge.strokeId()

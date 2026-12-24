@@ -180,16 +180,18 @@ API(regionDelta) float regionDelta(int x,int y,int radius,int kind,int cm,float 
 float cutDatum(float x,float y,float net){
  return hasRaised?offset(x,y,true):net;
 }
-API(regionCover) int cover(float x,float y){
+int cover(float x,float y){
  if(drawn::count&&drawn::sample(x,y).edge<=0)return 1;
  if(!near(x,y))return 0;
  auto hits=at(x,y);
+ bool swept=false; // cleared since, so no coal is left of a fire
  for(int k=hits.n-1;k>=0;k--){
   const int i=hits[k];
   auto &s=list[i];
   if(s.distance2(x,y)<sq(s.r)*(s.kind==44||s.kind>=47?1:.91f)){
    if(!heals(i))return 1;
-   if(s.kind==48&&day-healDay[i]<365)return 2;
+   if(s.kind==48&&!swept&&day-healDay[i]<365)return 2;
+   if(s.kind==47)swept=true;
    // A healed burn must not undo an earlier land clearing.
   }
  }

@@ -110,4 +110,14 @@ bool bare(float x,float y){
 // Loose stones pressed in or taken away stay out of sight for a season.
 bool swept(float x,float y){Last l;return last(x,y,l)&&l.kind!=Burnt&&l.days<tracks::fresh;}
 bool charred(float x,float y){return tree(x,y).dead;}
+// How much of the canopy is still missing, for land too far off to draw its
+// trees one by one: all of it at first, none once a young forest has closed.
+float open(float x,float y){
+ Last l;return last(x,y,l)&&l.kind!=Burnt?sm(2500,60,l.days):0;
+}
+// For the maps: 1 cleared for good, 2 burnt, 3 cleared and growing back.
+API(regionCover) int cover(float x,float y){
+ const int c=regions::cover(x,y);
+ return c?c:open(x,y)>.5f?3:0;
+}
 }

@@ -6602,7 +6602,29 @@ const fieldcraft=(()=>{
   const all=[...found.values()].sort((a,b)=>a.d-b.d),limit=eraseLimit()
   return {at,radius,list:all.slice(0,limit),total:all.length}
  }
+ // Wider than an arm's work, the beam takes the plants of a whole area. That
+ // is one dated edit, the same for ten trees or ten thousand, and the forest
+ // comes back with time. Everything built and every animal stays.
+ const widest=10
+ function clearWide(area,repeat){
+  const last=areaStroke?.at,[x,y]=area.at.map(Math.round)
+  if(repeat&&(s.time>=areaAt&&s.time-areaAt<.17||last&&Math.hypot(x-last[0],y-last[1])<.5*area.radius))return false
+  areaAt=s.time
+  if(m.elevation(...area.at)-area.at[2]>2){if(!repeat)notify('Aim at open ground to clear this wide');return false}
+  areaStroke??={id:forge.strokeId(),used:0}
+  areaStroke.used??=0
+  if(!forge.clearLand(x,y,area.radius,areaStroke.id,areaStroke.used)){
+   if(!repeat)notify('This world can’t keep any more cleared areas')
+   return false
+  }
+  areaStroke.used++;areaStroke.at=[x,y]
+  flashAt=s.time;beamCache=remoteCache=stockCache=null
+  sound(repeat?570:740,.14,.07)
+  notify('Plants cleared · '+(pad.using?pad.legend('X Undo'):mobileDisplay?'Undo':'Backspace')+' to bring back')
+  return true
+ }
  function removeArea(area,repeat){
+  if(area.wide)return clearWide(area,repeat)
   if(repeat&&s.time>=areaAt&&s.time-areaAt<(areaStroke?.count?.26:.46))return false
   // One press is one undo step, however far the beam is swept.
   areaStroke??={id:forge.strokeId(),used:0,count:0,gone:0}
@@ -6643,10 +6665,10 @@ const fieldcraft=(()=>{
   tools.stroke('#ff987d',2);ctx.restore()
   forge.finder(at(u,v,z),area.radius,'#ff987d')
   // Say how many will go before the first press.
-  const n=area.list.length,label=n?n+(n===1?' object':' objects')+(area.total>n?' of '+area.total:''):'Nothing in range'
-  globalThis.instruments?.target(area.at,n?label:'')
+  const n=area.list.length,label=area.wide?'Plants within '+area.radius+' m':n?n+(n===1?' object':' objects')+(area.total>n?' of '+area.total:''):'Nothing in range'
+  globalThis.instruments?.target(area.at,n||area.wide?label:'')
   ctx.save();ctx.font='600 '+15*tools.scale+'px system-ui';ctx.textAlign='center';ctx.lineJoin='round'
-  ctx.strokeStyle='#031624d9';ctx.lineWidth=4*tools.scale;ctx.fillStyle=n?'#ffd2c4':'#e6eef2'
+  ctx.strokeStyle='#031624d9';ctx.lineWidth=4*tools.scale;ctx.fillStyle=n||area.wide?'#ffd2c4':'#e6eef2'
   ctx.strokeText(label,W/2,H/2+38*tools.scale);ctx.fillText(label,W/2,H/2+38*tools.scale);ctx.restore()
  }
  let beamCache,remoteCache,lastBeam,nextZap=0
@@ -6824,10 +6846,13 @@ const fieldcraft=(()=>{
    }
    if(depth<=limit){
     const at=from.map((v,i)=>v+ray[i]*depth)
-    if(Math.hypot(at[0]-x,at[1]-y)>16)candidates.push(...scenery(at[0],at[1],true))
-    area=eraseArea(at,range,candidates)
+    if(range>widest)area={at,radius:range,list:[],total:0,wide:true}
+    else{
+     if(Math.hypot(at[0]-x,at[1]-y)>16)candidates.push(...scenery(at[0],at[1],true))
+     area=eraseArea(at,range,candidates)
+    }
    }
-   target=area?.list.length?{area,label:area.list.length+(area.list.length===1?' object':' objects')}:null
+   target=area?.wide?{area,label:'Plants'}:area?.list.length?{area,label:area.list.length+(area.list.length===1?' object':' objects')}:null
    if(firing&&trail.sweeping&&target){removeTarget(true,true);target=null}
   }
   if(firing&&hits.size){

@@ -838,6 +838,7 @@ template<bool original> U mapColor(float x,float y){
   if(land(x,y)<.45f&&terrainZ(x,y)<=0)return 0xff593214;
   if(regions::cover(x,y)==2)return 0xff363137;
   if(regions::cover(x,y))return regions::offset(x,y)<-.15f?0xff556b87:0xff599585;
+  if(history::open(x,y)>.5f)return 0xff599585;
  }
  if(land(x,y)<.45f)return 0xff593214;
  float z=ground(x,y),height=sm(8,415,z);
@@ -1040,6 +1041,7 @@ template<bool atlas=false> WaterPaint groundPaint(float x,float y,float z,float 
  // Use the same eligibility as placeFir. A high ridge with no trees
  // must not become a green slope as the forest meshes recede.
  float trees=forest(x,y)*canopy*mix(sm(376,226,z),.72f*sm(460,330,sample(x,y))*sm(.2f,.68f,soil),climate);
+ if(trees>0&&!atlas)trees*=1-history::open(x,y);
  if(trees>0){
   V foliage=local>=0&&local<1?crowns::seasonal(canopyZ,y,mix(.65f,wet,climate)):rgb(0x16563d);
   color=mix(color,foliage,trees*.86f*(1-mx(0,local)));
@@ -1062,7 +1064,7 @@ template<bool atlas=false> WaterPaint groundPaint(float x,float y,float z,float 
    b0.kind==7||(b0.kind==9&&stream(b0)<15)?geology::Sand:geology::Grass;
  }
  if(local>0&&canopy>0&&!planet::barren()&&!regions::cover(x,y))
-  color=crowns::paint(color,x,y,canopy*local);
+  color=crowns::paint(color,x,y,canopy*local*(1-history::open(x,y)));
  auto network=atlas?district::survey(x,y):district::at(x,y);
  if(city>0){
   V desert=mix(rgb(0xa87354),rgb(0xe6bf91),.34f+.34f*b+.24f*a);

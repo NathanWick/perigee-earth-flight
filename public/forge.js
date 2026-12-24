@@ -98,6 +98,10 @@ const forge=(()=>{
    if(m.edit(op[1],op[2],radius,48))m.fireDate?.(date)
    return
   }
+  if(op[4]===47){
+   if(m.edit(op[1],op[2],op[3],47)&&clearedOn(op)>=0)m.fireDate?.(clearedOn(op))
+   return
+  }
   if(op[4]===49)return layRiver(op)
   if(op[4]>=50&&op[4]<=63||op[4]>=232&&op[4]<=235){
    if(typeof fieldcraft!=='undefined'){
@@ -569,7 +573,7 @@ const forge=(()=>{
  // Bores and trenches are whole metres wide, so they also take halves.
  const halves={dig:[.5,1.5],trench:[.5,1.5,2.5]}
  function sizes(kind){
-  if(kind==='clear')return [0,...fineSteps]
+  if(kind==='clear')return [0,...shared?fineSteps:radii]
   const top=!shared?12000:kind==='trench'?5:10
   return [...halves[kind]||[],...radii].filter(r=>r<=top).sort((a,b)=>a-b)
  }
@@ -956,6 +960,16 @@ const forge=(()=>{
  // so: undo leaves it alone, because the car is somewhere else now, and an
  // older page reads the edit like any other. source/metro.h keeps the list.
  const drivenOff='ca50ffca'
+ // Land cleared of plants is one edit however much grew there. Its id carries
+ // the day, so nature can take the place back, and older pages read the edit
+ // like any other. A clearing from before that stays open for good. The first
+ // 28 characters name the press, like those of eraseMany.
+ const clearing='c1ea4ed0'
+ const clearedOn=op=>op[4]===47&&op[0].startsWith(clearing)?parseInt(op[0].slice(8,14),16):-1
+ const clearingId=(stroke=uuid(),n=0)=>clearing+Math.floor(globalThis.garden?.days||0).toString(16).padStart(6,'0')+stroke.slice(14,28)+n.toString(16).padStart(4,'0')
+ function clearLand(x,y,r,stroke,n){
+  return godEdit(x,y,r,47,null,false,clearingId(stroke,n))
+ }
  function smash(x,y,state,driven=false){
   if(!m||shared)return false
   if(m.metroRoom()<1){notify('This world can’t keep any more broken street things');return false}
@@ -1098,7 +1112,7 @@ const forge=(()=>{
   rendered.push(item);submit(item)
   return item[0]
  }
- function godEdit(x,y,r,kind,gradeCm=null,explosive=false){
+ function godEdit(x,y,r,kind,gradeCm=null,explosive=false,id=kind===47?clearingId():uuid()){
   if(!m||shared||!Number.isInteger(kind)||kind<44||kind>48)return null
   // Hand-scale stamps go through the same operation codes as the shovel.
   const surveyed=kind===46&&gradeCm!=null
@@ -1111,7 +1125,8 @@ const forge=(()=>{
   if(op===44&&typeof fieldcraft!=='undefined')fieldcraft.prepareImpact?.()
   if(Array.isArray(v)?!m.levelRegion(x,y,...v):Math.abs(v)>(fine?31000000:1500000)||!m.edit(x,y,v,op))return null
   const burned=kind===48&&Math.floor(globalThis.garden?.days||0)
-  const item=[uuid(),x,y,burned?[r,burned]:v,op]
+  const item=[id,x,y,burned?[r,burned]:v,op]
+  if(kind===47)m.fireDate?.(clearedOn(item))
   rendered.push(item);submit(item)
   if(kind===48)m.hotGround?.(x,y,r)
   if(kind<47)fieldcraft.wakeGround?.(x,y,r)
@@ -1120,11 +1135,11 @@ const forge=(()=>{
  }
  function undo(impactOnly=false){
   const beam=impactOnly==='beam',removing=impactOnly==='remove'||beam
-  const op=rendered.findLast(e=>(removing?e[4]===235||e[4]===236||e[4]===237&&!e[0].startsWith(drivenOff)||beam&&beamEdits.has(e[0]):e[4]<50||e[4]>=64&&e[4]<232)&&(!shared||owned.has(e[0])))
+  const op=rendered.findLast(e=>(removing?e[4]===235||clearedOn(e)>=0||e[4]===236||e[4]===237&&!e[0].startsWith(drivenOff)||beam&&beamEdits.has(e[0]):e[4]<50||e[4]>=64&&e[4]<232)&&(!shared||owned.has(e[0])))
   if(!op&&removing)return notify('Nothing removed yet')
   if(!op||impactOnly===true&&!(op[4]>=40&&op[4]<=42))return notify('No recent impacts to undo')
   // The leveler shares one identity per pass in the same way.
-  if(op[4]===235||op[4]===30){
+  if(op[4]===235||op[4]===30||clearedOn(op)>=0){
    const stroke=op[0].slice(0,28)
    const ops=rendered.filter(e=>e[4]===op[4]&&e[0].slice(0,28)===stroke&&(!shared||owned.has(e[0])))
    if(ops.length>1){
@@ -1134,7 +1149,7 @@ const forge=(()=>{
      const ids=new Set(ops.map(e=>e[0]))
      drop(ids);save('solo',log);update()
     }
-    return notify(op[4]===30?'Leveling undone':ops.length+' objects restored')
+    return notify(op[4]===30?'Leveling undone':op[4]===47?'Plants restored':ops.length+' objects restored')
    }
   }
   beamEdits.delete(op[0])
@@ -1144,7 +1159,7 @@ const forge=(()=>{
   if(shared)submit([uuid(),op[0]])
   else{drop(new Set([op[0]]));save('solo',log);update()}
   globalThis.lessons?.mark('undo')
-  notify(op[4]>=40&&op[4]<=42?'Impact undone':op[4]===8?'Blast undone':op[4]===236?'Building restored':op[4]===237?'Street restored':'Edit undone')
+  notify(op[4]>=40&&op[4]<=42?'Impact undone':op[4]===8?'Blast undone':op[4]===236?'Building restored':op[4]===237?'Street restored':op[4]===47?'Plants restored':'Edit undone')
  }
  function offset(q){
   if(!m||q.body!==(globalThis.groundId||0))return 0
@@ -1800,5 +1815,5 @@ const forge=(()=>{
    }
   }
  }
- return {get shared(){return !!shared},raze,smash,headroom,get activityRevision(){return activityRevision},get cursor(){return cursor},resetExperiment,history,redate,grade,mapGrade,godEdit,godRiver,shovelRay,rockProbe,sightReach,trench,beamTrace,beamGround,finder,rockWidth,beamStroke,mineTarget,mineGuide,mineFace,strokeId,eraseMany,levelSite,levelStroke,till,soilTiles,aerial,airPoint,sizes,sizeOf,resize,strokeSize,sizeSteps,soar,workShovel,scoop:(fill,crafted)=>workShovel(fill?'Fill':'Dig',crafted),campEdit,attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,refuse,receive,draw,move,settle,offset,cavity,active:activeTerrain,queued:()=>more||pending.length,brushSpot}
+ return {get shared(){return !!shared},raze,smash,headroom,get activityRevision(){return activityRevision},get cursor(){return cursor},resetExperiment,history,redate,grade,mapGrade,godEdit,godRiver,shovelRay,rockProbe,sightReach,trench,beamTrace,beamGround,finder,rockWidth,beamStroke,mineTarget,mineGuide,mineFace,strokeId,eraseMany,clearLand,clearedOn,levelSite,levelStroke,till,soilTiles,aerial,airPoint,sizes,sizeOf,resize,strokeSize,sizeSteps,soar,workShovel,scoop:(fill,crafted)=>workShovel(fill?'Fill':'Dig',crafted),campEdit,attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,refuse,receive,draw,move,settle,offset,cavity,active:activeTerrain,queued:()=>more||pending.length,brushSpot}
 })()
