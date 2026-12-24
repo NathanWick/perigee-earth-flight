@@ -1,5 +1,6 @@
 // Exercise the actual civic planners, axe controller and timber journal
 // together. A tree picked in the guide must be the same one we can cut.
+import {stumpNear} from './aiming-fixture.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
 import {game,cut,frame,restore,wasm as m,c,data} from './timber-fixture.mjs'
@@ -63,7 +64,7 @@ assert.deepEqual(plants.map(p=>[p.x,p.y,p.species]),addresses)
 assert.equal(journal().length,samples.length)
 for(const p of samples){
  assert(!m.treeNear(p.x,p.y,.14),'standing tree reappeared on load')
- assert(m.findStump(p.x,p.y-2.1,0,m.terrainLevel(p.x,p.y-2.1)),'missing saved stump')
+ assert(stumpNear(m,p.x,p.y-2.1,m.terrainLevel(p.x,p.y-2.1)),'missing saved stump')
  if(p.species!==undefined)assert(!guide(p),'guide resurrected saved stump')
 }
 console.log(plants.length+' trees share collision and axe sites, '+living+' living sites tracked by the guide. Pinecrest Zoo, Wildhaven and Juniper felling journal replay passed.')

@@ -1,5 +1,6 @@
 // Every loose rock can be picked up by the lift button, whatever its size. It
 // keeps that size in the world, in the save and after it is set down again.
+import {aimingCode} from './aiming-fixture.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
 import {game as g,wasm as m,frame,draw,data} from './timber-fixture.mjs'
@@ -9,7 +10,7 @@ let here=[0,0],notice,props
 function boot(){
  const build=Function('s','fieldcraft','$','localStorage','trail','alpine','notify','species',`
  const room='',panel='',paused=false,earthBoot={state:{}},family=()=>'Mammals',view=p=>p
- `+read('public/field-items.js','utf8')+';return globalThis.fieldItems')
+ `+aimingCode+read('public/field-items.js','utf8')+';return globalThis.fieldItems')
  props=build(g.s,g.kit,g.$,storage,{},{local:()=>here,hydro:()=>m},text=>notice=text,['Red deer'])
 }
 boot()

@@ -1,7 +1,7 @@
 // Replay axe motion in two independently allocated WASM worlds.
 import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
-const code=['physics','universe','alpine','forge','session','camp'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+const code=['physics','universe','alpine','aiming','forge','session','camp'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
 const module=new WebAssembly.Module(read('public/earth3d.wasm'))
 function create(pilot){
  const wasm=new WebAssembly.Instance(module).exports

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
 import {m} from './earth-fixture.mjs'
-const source=['wild','lives','habitat','joinery','metro','farmland','commons'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+const source=['wild','lives','habitat','joinery','metro','aiming','farmland','commons'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
 const load=vault=>{globalThis.worldVault=vault;return Function('$',source+';return {civic,farmland,species}')(()=>({}))}
 const {civic,farmland,species}=load()
 m.seedPark()

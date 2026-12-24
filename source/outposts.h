@@ -222,14 +222,22 @@ void render(){
   if(worn>0&&worn<=Wardrobe)grow*=own.height;
   LocalRig tile;const V gazeAt=eye-modelTile;modelTail={q[6],q[7],0};
   int start=count;bool fallen=q[5]<0;
-  if(fallen)rollBody=-q[5];
-  space({x,y,z},a,grow,d);
-  rollBody=0;
-  if(kind>=3)resident(i,kind,worn>0&&worn<=Wardrobe?&own:nullptr,x,y,z,a,grow,d,fallen,q[5],gazeAt);
-  if(kind>=3)care::marks(start,care::people[i],true,toCam({x,y,z}),
-    projectRay({cos1(a),sin1(a),0}),projectRay({-sin1(a),cos1(a),0}),projectRay({0,0,1}),grow);
-  if(fallen)settleRig(start,x,y,1,z);
-  if(i==speaking&&!fallen)bonds::tint(start);
+  // How fast the limbs go: at rest, in the stride, or waving.
+  const float stir=mx(fallen?.05f:.25f,mx(4.9f*mx(0,q[5]),fallen?0:2*mx(pose[i][0],mx(pose[i][1],pose[i][2]))));
+  const U key=care::people[i];const bool plain=key&&i!=speaking&&!care::reacting(key);
+  notice::Skin skin(key^0x6d1f0000u,U(kind)*512+U(worn)+4096u*care::cursor,toCam({x,y,z})+projectRay(geographic(modelTail)),a,
+   plain?notice::wait(stir,notice::distance(x,y,z+1)):0);
+  if(skin.held)skin.place();
+  else{
+   if(fallen)rollBody=-q[5];
+   space({x,y,z},a,grow,d);
+   rollBody=0;
+   if(kind>=3)resident(i,kind,worn>0&&worn<=Wardrobe?&own:nullptr,x,y,z,a,grow,d,fallen,q[5],gazeAt);
+   if(kind>=3)care::marks(start,care::people[i],true,toCam({x,y,z}),
+     projectRay({cos1(a),sin1(a),0}),projectRay({-sin1(a),cos1(a),0}),projectRay({0,0,1}),grow);
+   if(fallen)settleRig(start,x,y,1,z);
+   if(i==speaking&&!fallen)bonds::tint(start);
+  }
   modelTail={};
  }
 }
