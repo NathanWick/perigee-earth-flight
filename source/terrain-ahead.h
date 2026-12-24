@@ -17,6 +17,9 @@ struct Set {
  Border key;
  bool busy,ready,taken;
  int level,phase,row,column;
+ // How many calls a step of the work has lately taken. A river tile alone can
+ // take several.
+ float calls,steps;
  bool any()const{return busy||ready;}
 };
 Vert nearStore[90000],farStore[260000];
@@ -66,6 +69,8 @@ int left(const Set &s){
  const int wide=(2*N+columns)/columns,cells=(2*N+columns-1)/columns,nodes=(2*N+1)*wide;
  return (s.first+s.rings-s.level)*(nodes+2*N*cells)-(s.phase?nodes+s.row*cells:s.row*wide)-s.column/columns;
 }
+// Calls that are left, if the rest is like what came last.
+float ahead(const Set &s){return left(s)*mx(1,s.calls/mx(.1f,s.steps));}
 void use(int id){
  auto &s=sets[id];
  terrainBands::kept[id]=s.key;
@@ -79,7 +84,7 @@ void use(int id){
 bool take(int id){
  auto &s=sets[id];
  // Most of it is there. Finishing it costs less than a new one.
- if(s.busy&&usable(id,false)&&(id||joined())&&left(s)*columns<s.rings*2*N*N)while(s.busy)slice(id);
+ if(s.busy&&usable(id,false)&&(id||joined())&&ahead(s)*columns<s.rings*2*N*N)while(s.busy)slice(id);
  if(!usable(id)||(!id&&!joined()))return false;
  const bool both=!id&&s.key.horizon!=terrainBands::kept[1].horizon;
  if(count+s.size+(both?sets[1].size:0)>CAP-200000)return false;
@@ -136,7 +141,7 @@ void start(int id,RingEye p,float altitude,RingEye far,U horizon){
  s.origin=id?V{fl(s.at.x),fl(s.at.y),0}:horizon==terrainBands::kept[1].horizon?terrainOrigin:sets[1].origin;
  s.around[0]=s.around[1]=p;s.around[2]=far;
  s.key=terrainBands::border(p,id?32:8,altitude,true,horizon);
- s.size=s.unique=0;s.at0=-1;memset(slots[id],0,sizeof slots[id]);s.level=s.first;s.phase=s.row=s.column=0;s.busy=true;s.ready=s.taken=false;
+ s.size=s.unique=0;s.at0=-1;memset(slots[id],0,sizeof slots[id]);s.level=s.first;s.phase=s.row=s.column=0;s.calls=s.steps=1;s.busy=true;s.ready=s.taken=false;
 }
 // Draw part of a row. Every global that describes the camera is lent to the
 // prepared eye for the length of the call.
@@ -219,10 +224,13 @@ API(warmBands) int drawAhead(float east,float north,float rise){
  const bool held=holds(kept[1]);
  const float tb=held&&fresh(kept[1])?go.until(kept[1],kept1-mn(2.5f*near,.6f*kept1)):0;
  auto work=[&](int id,float t)->int{
+  auto &s=sets[id];
+  const int before=left(s);
   slice(id);
+  s.calls=.97f*s.calls+1;s.steps=.97f*s.steps+(s.busy?before-left(s):1);
   // Both sets share the time. The later one needs what is left of both.
-  float rate=left(sets[id])/mx(t,.05f);
-  if(!id&&b.busy)rate=mx(rate,float(left(a)+left(b))/mx(tb,.05f));
+  float rate=ahead(s)/mx(t,.05f);
+  if(!id&&b.busy)rate=mx(rate,(ahead(a)+ahead(b))/mx(tb,.05f));
   return mx(1,int(rate));
  };
  auto horizon=[&](float t)->int{

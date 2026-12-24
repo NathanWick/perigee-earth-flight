@@ -1497,8 +1497,7 @@ void ringNodes(const Ring &r){
  const float apron=swift()?guard*(1+mx(aspect,viewScale)):0;
  for(int j=r.from-N;j<r.to-N;j++)for(int i=r.left-N;i<mn(r.right,2*N+1)-N;i++){
   float east=cx+i*step,north=cy+j*step;
-  // Loops of the grid that touch the hole still need their direction.
-  if(ab(east-px)<hole&&ab(north-py)<hole){r.lattice[j+N][i+N]={east,north,0};continue;}
+  if(ab(east-px)<hole&&ab(north-py)<hole)continue;
   int ix=ox+i,iy=oy+j;
   float x=ix*step,y=iy*step,dx=east-terrainEye.x,dy=north-terrainEye.y;
   float dist=mx(ab(east-ex),ab(north-ey))/step;

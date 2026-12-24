@@ -2104,7 +2104,8 @@ const alpine=(()=>{
    // Keep a share for the far rings. The near ground can always use more.
    const done=near(now+.55*spare,()=>m.warmRate?.()*1.25*dt,now+.6*room)
    let rate=0,rows=0
-   for(let t=performance.now();t<now+spare||rows<1.25*rate*dt&&t<now+room;t=performance.now()){rows++;if(!(rate=m.warmBands?.(...ahead)))break}
+   const from=performance.now(),until=Math.max(now+room,from+.4*room)
+   for(let t=from;t<now+spare||rows<1.25*rate*dt&&t<until;t=performance.now()){rows++;if(!(rate=m.warmBands?.(...ahead)))break}
    if(!done)near(now+spare,()=>0,0)
   }
   return (w,h,p,x,y,layer,soil)=>{
