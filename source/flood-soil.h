@@ -78,14 +78,17 @@ API(ageFloodSoil) void ageSoil(double seconds){
  if(soilClock<((checkFilms||awake)?15:900))return;
  float elapsed=soilClock;soilClock=0;
  bool changed=false,lopsided=false;
+ float slowest=1e6f,fastest=0;
  drying=checkFilms=false;
  double sum=0,sx=0,sy=0;float deepest=0;WaterBounds pools;
  for(int i=0;i<used;i++){
   auto &a=patches[i];bool dirty=false,sunk=false,kept=false;
+  float drink=0,fade=0; // One kind of ground for each patch.
   for(int k=i*64;k<i*64+64;k++){
    auto &p=pool[k];
    if(p.soil>0){
-    p.soil=mx(0,p.soil-film*elapsed/dryTime);
+    if(!fade)fade=dryTime*ground::damp(a.x*8+4,a.y*8+4);
+    p.soil=mx(0,p.soil-film*elapsed/fade);
     dirty=true;
    }
    if(p.water>0&&permeable(k,a.x*8+(k&7),a.y*8+((k>>3)&7))){
@@ -97,12 +100,16 @@ API(ageFloodSoil) void ageSoil(double seconds){
      if(!p.deep){p.deep=true;lakeCells[lakeCount++]=k;}
      regroup=true;
     }
-    // Ground takes the same depth from every metre, so a level pool stays
-    // level and its banks fall dry first.
+    // Ground of one kind takes the same depth from every metre, so a level
+    // pool stays level and its banks fall dry first.
     const bool open=p.water>film&&drinks(a.x*8+(k&7),a.y*8+((k>>3)&7));
     kept|=p.water>film&&!open;
     if(open&&p.age>=poolTime){
-     float d=mn(p.water,soakRate*mx(0,elapsed-mx(0,poolTime-age)));
+     if(!drink){
+      drink=ground::drink(a.x*8+4,a.y*8+4);
+      slowest=mn(slowest,drink);fastest=mx(fastest,drink);
+     }
+     float d=mn(p.water,soakRate*drink*mx(0,elapsed-mx(0,poolTime-age)));
      p.water-=d;absorbed+=d;p.soil=film;sunk=dirty=true;
      // A drained member leaves its pool on the next tick.
      if(p.group&&p.water<=film){regroup=true;lopsided=true;}
@@ -115,7 +122,8 @@ API(ageFloodSoil) void ageSoil(double seconds){
     if(p.water<=film&&!p.group){
      if(p.age>=soakTime){
       absorbed+=p.water;
-      p.soil=mx(0,mn(film,p.soil+p.water)-film*mx(0,elapsed-(soakTime-age))/dryTime);
+      if(!fade)fade=dryTime*ground::damp(a.x*8+4,a.y*8+4);
+      p.soil=mx(0,mn(film,p.soil+p.water)-film*mx(0,elapsed-(soakTime-age))/fade);
       p.water=p.age=p.u=p.v=0;p.origin=0;
       dirty=true;
      }else checkFilms=true;
@@ -134,7 +142,9 @@ API(ageFloodSoil) void ageSoil(double seconds){
   ++epoch;stored=false;
   if(!seen()){++remoteTicks;fineBehind=true;}
  }
- unlevel=lopsided?unlevel+soakRate*elapsed:0;
+ // Sand beside clay drinks its side of the pool down first.
+ if(fastest>slowest*1.2f)lopsided=true;
+ unlevel=lopsided?unlevel+soakRate*mx(1,fastest)*elapsed:0;
  if(!awake&&unlevel>.045f){unlevel=0;wake();}
  if(!awake&&!count&&!checkFilms&&!drying)reclaim();
 }

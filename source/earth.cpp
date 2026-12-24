@@ -376,6 +376,7 @@ float basinDepth(float x,float y,float edge,bool sea){
 }
 API(waterDepth) float waterDepth(float x,float y);
 #include "orifice.h"
+namespace ground{float drink(double,double);float damp(double,double);} // ground.h
 #include "drainage.h"
 #include "impact-snow.h"
 API(waterDepth) float waterDepth(float x,float y){
@@ -1234,6 +1235,7 @@ void groundFace(const Grid &a,const Grid &b,const Grid &c){
 // canopy estimate and the measured crowns of the surrounding plots.
 struct Tone{V base,diffuse;};
 struct Sample {int x,y;U rev,flow;float z,until,canopy,season,depth,cover;Surface material;float bed;WaterPaint ground;runoff::Sample water;U excluded;runoff::Bed column;bool regional;float local,declination;U trees,edit;int prints,reclaimed;Tone tone[3];B tones;int pass;};
+#include "ground.h"
 #include "regolith.h"
 float planet::ground(float x,float y){
  int i=fl(x/8192),j=fl(y/8192);

@@ -117,7 +117,8 @@ globalThis.worldClimate=(()=>{
   const [x,y]=m&&alpine.local?alpine.local(q):[(q.lon-meridian())*6371000*Math.cos(origin()),(q.lat-origin())*6371000]
   const here=m&&(q.body||0)===(globalThis.groundId||0)
   const z=here?m.terrainLevel(x,y):0,depth=here?m.waterDepth(x,y):0
-  const wet=here?m.rootWetness(x,y,z):0
+  // What the place is usually like, whatever fell there today.
+  const wet=here?(m.waterReach||m.rootWetness)(x,y,z):0
   const rain=globalThis.atmosphere?.rain?.(x,y)??0
   const c=at(x,y,z,Math.max(wet,rain)),id=here?m.region?.(x,y):0
   const region=here&&!q.body&&typeof reserves!=='undefined'&&(id||Math.hypot(x,y)<1800)?reserves[id]?.[0]:null
