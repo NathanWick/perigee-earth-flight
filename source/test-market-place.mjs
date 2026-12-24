@@ -50,6 +50,9 @@ for(const boost of [false,true]){
  assert(kitchen<(boost?1.4:4)&&hall<(boost?2.4:7))
  console.log(boost?'Run':'Walk','to back shelf, kitchen and truck (s)',[shopTime,kitchen,hall].map(v=>v.toFixed(2)))
 }
+// A deposit of ore lies on this road at 3.5, -1531. This driver keeps to a
+// straight line and can't steer round it, so leave the scenery out.
+things.standing=()=>[]
 for(const dir of [1,-1]){
  const [from,to]=dir===1?[driveway,bay]:[bay,driveway]
  at(from.x,from.y,dir===1?0:Math.PI,from.z)

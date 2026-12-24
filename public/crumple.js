@@ -67,8 +67,8 @@ const crumple=(()=>{
  // More bad wheels on one side pull that way. Below 0 is to the left.
  const pull=b=>b.wreck?[0,1,2,3].reduce((n,i)=>n+(i%2?1:-1)*(b.wreck.lost>>i&1?1.6:flat(b,i)?1:0),0):0
  // Something small and fast lands on one part.
- function pierce(b,part,points){
-  const q=of(b),hit=things.harm('vehicle',q.condition,part,points,100)
+ function pierce(b,part,by){
+  const q=of(b),hit=things.harm('vehicle',q.condition,part,by,100)
   q.stamp++
   if(hit.ends)q.dead=true
   return hit

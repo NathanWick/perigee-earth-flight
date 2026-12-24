@@ -118,9 +118,13 @@ void gather(int level){
  float now[bins];for(float &v:now)v=none;
  const float ex=float(seat.x-terrainOrigin.x)+seat.tail.x,ey=float(seat.y-terrainOrigin.y)+seat.tail.y;
  auto &net=lattice[level];auto &whole=plain[level];
+ // The finer ring in the centre may lie off to one side. Its cells are no
+ // ground of this ring and hide nothing, but they still need a direction.
+ const V base=corner[level];
+ auto node=[&](int i,int j){return V{base.x+i*step,base.y+j*step,net[j][i].z};};
  int held=0;float far=0;
  for(int k=level==firstRing?6:N/2+2;k<N;k+=2){
-  const V &lo=net[N-k][N-k],&hi=net[N+k][N+k];
+  const V lo=node(N-k,N-k),hi=node(N+k,N+k);
   // The eye has to be well inside the loop.
   const float inner=mn(mn(ex-lo.x,hi.x-ex)*seat.east,mn(ey-lo.y,hi.y-ey));
   if(inner<step)continue;
@@ -133,7 +137,7 @@ void gather(int level){
    const int at=n==8*k?0:n,side=at/(2*k),t=at%(2*k);
    const int i=side==0?N-k+t:side==1?N+k:side==2?N+k-t:N-k;
    const int j=side==0?N-k:side==1?N-k+t:side==2?N+k:N+k-t;
-   const V &p=net[j][i];
+   const V p=node(i,j);
    const float dx=(p.x-ex)*seat.east,dy=p.y-ey,d=root(dx*dx+dy*dy);
    const float a=around(dx,dy),z=p.z-seat.z-slack-.15f-.0004f*d;
    if(n){

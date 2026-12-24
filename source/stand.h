@@ -174,9 +174,15 @@ API(standBrushStamp) U brushVersion(int layer){
  return hash(k^(layer==Beds?garden::stamp*77u^grove::woodStamp^U(framewood::townEnd!=0)<<30:woodland::brushStamp*77u^grove::woodOverlay^U(tracks::entries+tracks::pointer+tracks::serial*131)<<9)^U(turnOfYear(0)*40)<<24);
 }
 // Everything standing in one square. The answer depends on the world and the
-// date alone, never on the camera, so a square is asked for once.
-API(standFill) int fill(int layer,int i,int j){
- filled=0;
+// date alone, never on the camera, so a square is asked for once. A square can
+// take several milliseconds, so it may be collected a few rows per call.
+API(standStamp) U version();
+struct Pending{int layer,i,j,row;U key;} pending={-1,0,0,0,0};
+// The number of trees, or -1 while rows are left.
+int collect(int layer,int i,int j,int rows){
+ const U key=version();
+ if(pending.layer!=layer||pending.i!=i||pending.j!=j||pending.key!=key||!pending.row){pending={layer,i,j,0,key};filled=0;}
+ const int from=pending.row;pending.row=0;
  if(planet::barren())return 0;
  if(layer>=Brush){if(layer==Brush)brush(i,j);else if(layer==Beds)bedding();else shrubbery(i,j);return filled;}
  if(layer==City){
@@ -192,7 +198,8 @@ API(standFill) int fill(int layer,int i,int j){
  if(layer!=Lattice){
   const bool tall=layer==Canopy;
   const int step=tall?2:1,n=side/woodland::spacing;
-  for(int v=0;v<n;v+=step)for(int u=0;u<n;u+=step){
+  const int end=from+step*rows;
+  for(int v=from;v<mn(n,end);v+=step)for(int u=0;u<n;u+=step){
    int a=i*n+u,b=j*n+v;
    if(tall){
     U bits=hash(seed(a>>1,b>>1)^0x725acfu);
@@ -204,10 +211,12 @@ API(standFill) int fill(int layer,int i,int j){
    const float r=rand1(e->id+74);
    put(e->tree,e->id,e->ground,e->species-1,tall?(rand1(e->id+963)>.33f?620+330*r:900+650*r):380+260*r,west,south);
   }
+  if(end<n){pending.row=end;return -1;}
   return filled;
  }
  auto inside=[&](Fir p){return p.x>=west&&p.x<west+side&&p.y>=south&&p.y<south+side;};
- for(int b=fl(float(south/19))-1;b<=fl(float((south+side)/19))+1;b++)
+ const int first=fl(float(south/19))-1,last=fl(float((south+side)/19))+1,end=mn(first+from+rows,last+1);
+ for(int b=first+from;b<end;b++)
  for(int a=fl(float(west/19))-1;a<=fl(float((west+side)/19))+1;a++){
   Fir p;if(!naturalFirAt(a,b,p)||!inside(p))continue;
   auto &v=forestCell(a,b);const U id=seed(a,b),rev=bedCache::at(p.x,p.y);
@@ -217,6 +226,7 @@ API(standFill) int fill(int layer,int i,int j){
   const float tier=rand1(id^0xfe101u);
   put(p,id,v.z,v.species-1,tier<.115f?2240:710+1510*sq(tier),west,south);
  }
+ if(end<=last){pending.row=end-first;return -1;}
  auto single=[&](Fir p,U id){
   if(!inside(p))return;
   const float z=terrainZ(p.x,p.y);
@@ -227,6 +237,8 @@ API(standFill) int fill(int layer,int i,int j){
  if(!params[131]){single({-6.18f,11.8f,7.42f},12);single({6.18f,11.8f,7.42f},24);}
  return filled;
 }
+API(standFill) int fill(int layer,int i,int j){pending.layer=-1;return collect(layer,i,j,1<<20);}
+API(standPart) int fillPart(int layer,int i,int j){return collect(layer,i,j,2);}
 // Changes whenever a standing tree may have been cut, marked, moved, burnt,
 // covered or grown. A fall in progress counts by the trees it involves.
 API(standStamp) U version(){

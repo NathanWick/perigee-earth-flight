@@ -37,7 +37,9 @@ for(const [x,y] of [[18461888,-591776],[-29504,2496]]){
  // anchor, independent of the changing elevation beneath the eye.
  render(x+12,y)
  assert.equal(bands[2],-1)
- render(x+32,y)
+ render(x+90,y)
+ assert.equal(bands[2],-1,'the outer rings stay for a few cells')
+ render(x+130,y)
  assert(bands[2]>=0)
  console.log('Retained outer terrain at',x,y,'height span',Math.round(high-low),'m')
 }
