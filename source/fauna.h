@@ -129,7 +129,9 @@ void ring(V c,V side,V top,float w,float up,float down,Spot rest,float flat=0){
 }
 // Lines of a coat: soft edges a vertex can carry.
 float edge(float a,float b,float v){return sm(a,b,v);}
-template<class Paint> void stitch(Paint paint,bool capA=true,bool capB=true){
+// A skin in two parts keeps one light over the join: with ghostA or ghostB the
+// first or last ring only shapes the normals and isn't drawn.
+template<class Paint> void stitch(Paint paint,bool capA=true,bool capB=true,bool ghostA=false,bool ghostB=false){
  const int N=sleeve.n,S=sleeve.sides;if(N<2)return;
  auto centre=[&](int r){V c={};for(int i=0;i<S;i++)c=c+sleeve.p[r][i];return c*(1.f/S);};
  static Corner row[2][sidesMost];
@@ -150,7 +152,7 @@ template<class Paint> void stitch(Paint paint,bool capA=true,bool capB=true){
    V normal=norm(cross(along,round)*-1.f);
    row[now][i]=bead(sleeve.p[r][i],sheen(normal,paint(sleeve.at[r][i])),normal);
   }
-  if(r)for(int i=0;i<S;i++){
+  if(r>int(ghostA)&&r<N-int(ghostB))for(int i=0;i<S;i++){
    soft(row[!now][i],row[!now][i+1],row[now][i]);
    soft(row[!now][i+1],row[now][i+1],row[now][i]);
   }
@@ -409,12 +411,14 @@ Spot onTrunk(const Beast &b,const Spot &s){
 V flush(const Beast &b,const Leg &l,V hip,V p,float keep){
  const float e=1/dot(axisZ,axisZ);const V o=p-hip;
  const float x=l.x+dot(o,axisX)*e,z=l.z+dot(o,axisZ)*e,y=dot(p-trunk(b,l.x,l.z),axisY)*e;
- const Station *q=b.plan.body;const int n=b.plan.torso;
+ const Station *q=b.plan.body;const int n=int(mn(b.plan.all,b.plan.torso+1));
  if(x<q[0].x||x>q[n-1].x)return p;
  int i=0;while(i<n-2&&x>q[i+1].x)i++;
  const float u=(x-q[i].x)/mx(1e-4f,q[i+1].x-q[i].x),c=mix(q[i].z,q[i+1].z,u);
  const float w=mx(.004f,mix(q[i].w,q[i+1].w,u)),h=mx(.004f,z>c?mix(q[i].up,q[i+1].up,u):mix(q[i].down,q[i+1].down,u));
- const float far=root(sq(y/w)+sq((z-c)/h));
+ const float round=mx(1e-4f,root(sq(y/w)+sq((z-c)/h))),e4=sq(sq(y/w/round))+sq(sq((z-c)/h/round));
+ // The trunk is a little boxy, as ring() draws it.
+ const float far=round/mix(1,1/mx(.62f,root(root(e4))),b.plan.flat);
  if(far<=.97f)return p;
  const float to=(.97f+(far-.97f)*keep)/far;
  return p+axisY*(y*(to-1))+axisZ*((z-c)*(to-1));
@@ -456,13 +460,6 @@ template<class Coat,class Paint,class Boot> void legs(const Beast &b,Coat flank,
   V bent=bendAt(hip,hock,l.upper*k,l.middle*k,(i>0?ahead*-1.f:ahead)*(1-l.sprawl)+axisY*(j*1.1f*l.sprawl/k)+axisZ*(.8f*l.sprawl/k)+axisY*(j*(.10f+.35f*b.rest)/k)+axisZ*(b.rest*(i>0?.5f:.9f)/k));
   if(foldBody>0){V knee,end;care::fold(i,j,hip,l.z,knee,end);bent=knee;sole=end;hock=mix(knee,end,.42f)-axisX*(.05f*l.z);}
   care::segment(i,j,0,hip,hock);
-  if(b.far){
-   rod(hip,bent,k*l.r[0]*1.1f,k*l.r[1],paint(Spot{.1f,l.x,0,l.z,0,0},i,j),4);
-   rod(bent,hock,k*l.r[1],k*l.r[2],paint(Spot{.45f,l.x,0,l.z*.6f,0,0},i,j),4);
-   care::segment(i,j,1,hock,sole);
-   rod(hock,sole,k*l.r[2],k*l.r[4],paint(Spot{.85f,l.x,0,l.z*.2f,0,0},i,j),4);
-   care::finishLeg();continue;
-  }
   // One skin from hip to foot, rounded over each joint.
   const V J[4]={hip,bent,hock,sole};
   auto path=[&](float t){
@@ -493,9 +490,9 @@ template<class Coat,class Paint,class Boot> void legs(const Beast &b,Coat flank,
    }
   };
   auto coat=[&](const Spot &s){V c=paint(s,i,j);return s.u<.24f?mix(flank(onTrunk(b,s)),c,sm(.06f,.24f,s.u)):c;};
-  part(0,each*2);stitch(coat,true,false);
+  part(0,each*2+1);stitch(coat,true,false,false,true);
   care::segment(i,j,1,hock,sole);
-  part(each*2,total);stitch(coat,false,true);
+  part(each*2-1,total);stitch(coat,false,true,true,false);
   {
    // Hooves point along the leg in the air and lie flat on the ground.
    V o=origin,x=axisX,z=axisZ;const float a=-.75f*f.fold*(b.rest>0?0:1);
@@ -600,10 +597,10 @@ void eye(const Beast &b,float x,float y,float z,float r,V iris,V lid,float pupil
    if(b.close)disc(s-up*(k*r*.62f*h)-along*(k*r*.40f*(j>0?1:-1)),r*.09f,r*.09f,rgb(0xdfe9f4),rgb(0xdfe9f4),5);
   }
   // Upper lid: part of a slightly larger ball, down to where it is open.
-  const int n=b.close?8:6,rows=3;const float big=1.13f*r,to=mix(-.35f,.92f,open);
+  const int n=b.close?8:6,rows=3;const float big=1.13f*r,to=mix(-.35f,1.02f,open);
   Corner prev[rows+1],cur[rows+1];
   for(int i=0;i<=n;i++){
-   const float a=PI*(-.62f+1.24f*i/n),droop=.30f*sq(a/(PI*.62f));
+   const float a=PI*(-.62f+1.24f*i/n),droop=.22f*sq(a/(PI*.62f));
    for(int e=0;e<=rows;e++){
     const float g=mix(1.45f,mn(1.4f,to-droop),float(e)/rows);
     V d=(out*cos1(a)+along*sin1(a))*cos1(g)+up*sin1(g);
@@ -624,7 +621,7 @@ void ear(const Beast &b,V base,V tip,float w,V outer,V inner,float round=0,float
   V p=pos(base.x,j*base.y,base.z),q=pos(tip.x-(.10f+.25f*t)*back*(tip.z-base.z)-.18f*t*w,j*(tip.y+.35f*t*w),tip.z-.12f*t*w);
   V d=q-p;const float k=b.k,len=root(dot(d,d))/k;V f=norm(d);
   // Which way the hollow looks: ahead and out to its own side.
-  V face=axisX*(forward/k)+axisY*(j*root(1-forward*forward)/k);face=norm(face-f*dot(face,f));V side=cross(f,face);
+  V face=axisX*(forward/k)+axisY*(j*root(1-forward*forward)/k);face=norm(face-f*dot(face,f));V side=cross(face,f);
   if(b.far){rod(p,q,k*w*.8f,0,outer,3);continue;}
   const int n=b.close?7:4;open(b.close?10:6);
   for(int i=0;i<=n;i++){

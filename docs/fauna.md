@@ -28,6 +28,8 @@ It defines `void draw<number>(const Call &a)` in `namespace beasts`. Read `red-d
 - `loose` instead of `begin`, with `shell`, `hose` and `anatomy::vane`, is for bodies without four legs: fish, snakes, insects, crabs, jellyfish.
 - `a.swimming` says it is in the water. `a.mounted` says someone rides it.
 
+- Relatives share parts. `#include "lion.h"` in the tiger's file and call `lionPaw`. Every file starts with `#pragma once`. Helpers carry the name of their animal. `grey-wolf.h` has fur tufts and a ruff, `brown-bear.h` shaggy fur, `wild-horse.h` a mane and tail that stream, `red-deer.h` antlers and spots, `bison.h` wool and horns, `lion.h` and `tabby-cat.h` cat paws, ears and coat patterns, `fish-body.h` everything that swims.
+
 ## What makes one look right
 
 - Set the hip and shoulder joints near the middle height of the trunk, a little inside its width. The three bones of a leg add up to 5 to 12 % more than the joint's height. Then the thigh comes out of the flank.
