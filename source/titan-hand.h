@@ -38,7 +38,7 @@ Hand handOf(const Stance &s,const Reach &r,int side,float size){
  return h;
 }
 // The right arm of a Titan that offers its palm: the elbow comes up behind the
-// hand, and the palm is a level floor for its rider, however the body leans.
+// hand, and the hand lies level under its rider, however the body leans.
 bool openArm(int id,Reach &r,Hand &h){
  const float *q=palms[id],amount=q[3];if(amount<=0)return false;
  const V x=axisX,y=axisY,z=axisZ,o=origin;axisX=plainX;axisY=plainY;axisZ=plainZ;origin=ground;
@@ -47,15 +47,11 @@ bool openArm(int id,Reach &r,Hand &h){
  V wrist=pos(q[0],q[1],q[2])-axisX*(50*h.size)-axisZ*(35*h.size);
  r.b=mix(r.b,mix(r.a,wrist,.54f)-axisX*70-axisY*87-axisZ*83,amount);
  h.at=mix(r.c,wrist,amount);
- // The heavy forearm stays below the floor that its rider walks on.
+ // The heavy forearm stays below the palm that its rider walks on.
  r.c=mix(r.c,wrist-axisX*34-axisZ*(ab(builds[int(bodies[id][5])&3].arm.end)*.85f),amount);
  h.curl=mix(h.curl,.17f,amount);h.thumb=mix(h.thumb,.1f,amount);
  axisX=x;axisY=y;axisZ=z;origin=o;
  return true;
-}
-// The middle of the open palm, where the rider's feet are.
-V palmOf(int id){
- const float *q=palms[id];return ground+plainX*q[0]+plainY*q[1]+plainZ*q[2];
 }
 // The four joints of a digit from its knuckle, bent toward the palm.
 struct Bones {V p[4],d[3],side;float r[4];};
@@ -63,7 +59,7 @@ Bones fingerOf(const Hand &h,int j,float slim=1){
  const DigitRow &o=fingers[j];Bones b;
  const float lean=o.lean*(1+.5f*h.open),curl=h.curl*(1+.09f*j)+.03f*((j*5)%3);
  V d=norm(h.f+h.t*lean),n=norm(h.n);b.side=norm(cross(n,d));
- b.p[0]=h(o.f,o.t,-3);
+ b.p[0]=h(o.f,o.t,-3+7*h.open);
  const float len[]={58,39,31},turn[]={.42f,.86f,.58f};float a=0;
  for(int i=0;i<3;i++){a+=curl*turn[i];b.d[i]=d*cos1(a)+n*sin1(a);b.p[i+1]=b.p[i]+b.d[i]*(k*h.size*o.len*len[i]);}
  const float w=h.size*(j==3?.84f:1)*slim;b.r[0]=18.5f*w;b.r[1]=16.5f*w;b.r[2]=14.5f*w;b.r[3]=10.5f*w;
@@ -139,72 +135,79 @@ void hardDigit(const Bones &b,const HandLook &o,bool thumb){
   }
  }
 }
-// The flat of an open hand, exactly as high as the rider's feet.
-void landing(const Hand &h,const HandLook &o,V top){
- const bool rock=o.make==CLIFF||o.make==PAW;const V x=norm(h.f)*k,y=norm(h.t)*k,z=norm(h.n)*k;
+// The lines of an open hand and what only its rider is close enough to see:
+// wrinkles in skin and rock, seams and bolts in steel. They lie on the cast of
+// the hand (titan-floor.h), over every pad and hollow.
+void palmistry(const Hand &h,const HandLook &o,int kind){
+ const bool rock=o.make==CLIFF||o.make==PAW;const V top=h(50,0,35),x=norm(h.f)*k,y=norm(h.t)*k,z=norm(h.n)*k;
  const V flat=rock?mix(o.coat.dark,o.coat.main,.92f):o.coat.main*.92f;
- // A palm with square corners, level across the middle and rolled at the rim.
- const int n=farRig?12:32;constexpr int rows=8;
- constexpr float out[rows]={.16f,.36f,.56f,.74f,.90f,1.0f,1.05f,.90f},drop[rows]={0,0,0,0,0,4,17,42},turn[rows]={0,0,0,0,0,.45f,1.25f,2.0f};
- V last[rows+1];U edge[rows+1];const U mid=inkAt(norm(z),flat*.93f,1);
- for(int i=0;i<=n;i++){
-  const float a=TAU*(i%n)/n,u=cos1(a),v=sin1(a),r=96/root(root(sq(sq(u))+sq(sq(v))));
-  V now[rows];U tone[rows];
-  for(int j=0;j<rows;j++){
-   now[j]=top+(x*u+y*v)*(r*out[j])-z*drop[j];
-   V col=flat;const V place{u*r*out[j]*.05f+o.coat.salt,v*r*out[j]*.05f,2.5f};
-   if(rock){float q=noise3(place);col=mix(col*.78f,col*1.1f,q);if(o.coat.snow>.4f&&j<6)col=mix(col,o.coat.cap,.85f*sm(.30f,.46f,q));}
-   tone[j]=inkAt(norm(z*cos1(turn[j])+(x*u+y*v)*sin1(turn[j])),col,j<6?1:.7f);
-  }
-  if(i){
-   tri(modelCam(top),modelCam(now[0]),modelCam(last[0]),mid,tone[0],edge[0]);
-   for(int j=1;j<rows;j++){V A=modelCam(last[j-1]),B=modelCam(now[j-1]),C=modelCam(last[j]),D=modelCam(now[j]);tri(A,B,C,edge[j-1],tone[j-1],edge[j]);tri(C,B,D,edge[j],tone[j-1],tone[j]);}
-  }
-  for(int j=0;j<rows;j++){last[j]=now[j];edge[j]=tone[j];}
- }
- if(farRig)return;
- // Lines of the hand: worn into rock and hide, laid as strips into steel.
- auto line=[&](V a,V m,V b,float w,V col){
-  V last=a;const int steps=9;
-  for(int i=1;i<=steps;i++){
-   float q=float(i)/steps;V p=mix(mix(a,m,q),mix(m,b,q),q),s=norm(cross(z,p-last))*k;
-   float g=w*(1-.75f*ab(2*q-1)),e=w*(1-.75f*ab(2*(q-1.f/steps)-1));
-   surface(last-s*e,p+s*g,p-s*g,col);surface(last-s*e,last+s*e,p+s*g,col);last=p;
+ auto on=[&](float a,float b,V &p){float g=imprint::at(kind,a,-b);if(g<-900)return false;p=top+x*a+y*b+z*(g+.09f);return true;};
+ auto line=[&](float a,float b,float c,float d,float e,float f,float w,V col,int steps){
+  V last;bool had=false;
+  for(int i=0;i<=steps;i++){
+   const float q=float(i)/steps,r=1-q,u=r*r*a+2*r*q*c+q*q*e,v=r*r*b+2*r*q*d+q*q*f;V p;
+   const bool has=on(u,v,p);
+   if(has&&had){
+    V s=norm(cross(z,p-last))*k;const float g=w*(1-.8f*ab(2*q-1)),t=w*(1-.8f*ab(2*(q-1.f/steps)-1));
+    surface(last-s*t,p+s*g,p-s*g,col);surface(last-s*t,last+s*t,p+s*g,col);
+   }
+   last=p;had=has;
   }
  };
- const V up=top+z*.07f,ink=rock?mix(o.coat.dark,flat,.25f):o.trim;const float w=rock?2.6f:1.8f;
- line(up+x*58+y*66,up+x*26-y*2,up+x*52-y*76,w,ink);
- line(up+x*34+y*80,up+x*20+y*8,up-x*12-y*74,w,ink);
- line(up+x*40+y*80,up-x*6+y*12,up-x*76+y*18,w,ink);
- if(range2(top)<sq(260*k)){
-  // What only the rider is close enough to see: wrinkles, or seams and bolts.
-  if(rock)for(int i=0;i<70;i++){
-   float a=TAU*rand1(i*5+1),r=84*root(rand1(i*5+2)),turnBy=rand1(i*5+3)*1.4f-.7f+(i%3?0:1.5f),len=5+13*rand1(i*5+4);
-   V m=up+x*(r*cos1(a))+y*(r*sin1(a)),d=y*cos1(turnBy)+x*sin1(turnBy),e=x*cos1(turnBy)-y*sin1(turnBy);
-   line(m-d*len,m+e*(len*(rand1(i*5+5)-.5f)),m+d*len,.16f+.34f*rand1(i*7+9),mix(o.coat.dark,flat,.3f));
-  }else for(int i=-5;i<=5;i++){
-   const float c=i*15.5f,h=root(sq(88)-sq(c));const V seam=o.coat.main*.5f;
-   line(up+x*c-y*h,up+x*c,up+x*c+y*h,.22f,seam);line(up+y*c-x*h,up+y*c,up+y*c+x*h,.22f,seam);
-   for(int j=-5;j<=5;j++)if(sq(i)+sq(j)<28)for(int q=-1;q<=1;q+=2)oval(top+x*(c+1.6f*q)+y*(j*15.5f+1.6f),{.42f,.42f,.2f},o.trim*.8f,5);
+ const V ink=rock?mix(o.coat.dark,flat,.5f):o.trim;const float w=rock?1.5f:1.1f;
+ line(58,66,26,-2,52,-76,w,ink,26);line(34,80,20,8,-12,-74,w,ink,26);line(40,80,-6,12,-76,18,w,ink,26);
+ // Two folds under each joint of every finger, and the thumb's.
+ for(int j=0;j<5;j++){
+  const Bones b=j<4?fingerOf(h,j):thumbOf(h);
+  for(int i=j<4?0:1;i<3;i++)for(int q=-1;q<=1;q+=2){
+   const V c=b.p[i]+b.d[i]*(q*2.6f*k)-top;const float r=b.r[i]*.8f,u=dot(c,x)/(k*k),v=dot(c,y)/(k*k);
+   const V s=b.side;const float p=dot(s,x)/k*r,d=dot(s,y)/k*r;
+   line(u-p,v-d,u+(i?3:0),v,u+p,v+d,.55f*w,ink,9);
   }
  }
- if(o.make==TOWER){for(int j=0;j<12;j++){V u=x*cos1(TAU*j/12)+y*sin1(TAU*j/12);jewel(up+u*86,{2.4f,2.4f,1},V{255,196,104},5);}}
+ if(range2(top)>sq(260*k))return;
+ if(rock)for(int i=0;i<120;i++){
+  const float a=-70+300*rand1(i*5+1),b=-90+180*rand1(i*5+2),turnBy=rand1(i*5+3)*1.4f-.7f+(i%3?0:1.5f),len=5+11*rand1(i*5+4),bend=len*(rand1(i*5+5)-.5f);
+  const float c=cos1(turnBy),s=sin1(turnBy);
+  line(a-s*len,b-c*len,a+c*bend,b-s*bend,a+s*len,b+c*len,.16f+.3f*rand1(i*7+9),mix(o.coat.dark,flat,.3f),7);
+ }else for(int i=-4;i<=5;i++)for(int j=-5;j<=5;j++){
+  V p;if(on(i*15.5f,j*15.5f,p))oval(p,{.42f,.42f,.2f},o.trim*.8f,5);
+ }
 }
-void drawHand(const Hand &h,const HandLook &o){
+// An open palm is a landscape: a pad behind every finger, folds of skin between
+// them, the long ball of the thumb and a hollow in the middle.
+void mounds(const Hand &h,Coat c){
+ const float s=h.size*h.open;const V side=h.t;const int n=low?8:16,m=low?6:12;
+ for(int j=0;j<4;j++){
+  const DigitRow &r=fingers[j];const float w=j==3?.86f:1;c.salt++;
+  Ring q[]={{h(r.f-46,r.t*.84f,13),0,0},{h(r.f-34,r.t*.88f,14),13*w*s,8*s},{h(r.f-14,r.t*.97f,14),18*w*s,12*s},{h(r.f+8,r.t,11),16*w*s,10*s},{h(r.f+24,r.t*1.04f,5),0,0}};
+  skin(q,5,side,n,m,c);
+  if(j==3)continue;
+  const DigitRow &e=fingers[j+1];const float f=mn(r.f,e.f),t=(r.t+e.t)*.5f;
+  Ring web[]={{h(f-16,t,4),0,0},{h(f-4,t,5),12*s,11*s},{h(f+12,t*1.06f,2),11*s,9*s},{h(f+23,t*1.1f,-2),0,0}};
+  skin(web,4,side,n,m,c);
+ }
+ Ring ball[]={{h(-18,20,8),0,0},{h(-2,26,13),20*s,15*s},{h(24,42,10),25*s,18*s},{h(44,62,2),21*s,16*s},{h(62,78,-5),0,0}};
+ skin(ball,5,side,n,m,c);
+}
+void drawHand(const Hand &h,const HandLook &o,int kind=-1){
+ imprint::Taking taking(kind);
+ if(kind>=0&&!farRig&&imprint::known(kind)&&!imprint::open)palmistry(h,o,kind);
  const Make make=o.make;const V side=h.t;const float s=h.size;
  Coat c=o.coat;c.grows=BARE;
  if(make==CLIFF||make==PAW){
-  const float fat=make==CLIFF?1.08f:1,sink=-13*h.open,thin=1-.18f*h.open;c.rough*=1-.55f*h.open;
+  const float fat=make==CLIFF?1.08f:1,sink=-3*h.open,thin=1-.18f*h.open;c.rough*=1-.55f*h.open;
   Ring palm[]={{h(-40,0,sink),41*s,38*s*thin},{h(-6,0,sink),47*s,37*s*thin},{h(30,2,sink),60*s*fat,37*s*thin},{h(66,2,sink-1),65*s*fat,32*s*thin},{h(94,1,sink-3),61*s*fat,26*s*thin},{h(112,0,-4),44*s,15*s},{h(118,0,-4),0,0}};
   skin(palm,7,side,low?12:20,low?9:16,c);
-  // The heel of the hand and the ball of the thumb. They sink when it opens.
-  const float raise=mix(19,2,h.open);Coat pad=c;pad.salt+=2;pad.rough*=.6f;
+  // The heel of the hand and the ball of the thumb. They flatten when it opens.
+  const float raise=mix(19,12,h.open);Coat pad=c;pad.salt+=2;pad.rough*=.6f;
   Ring heel[]={{h(-10,-28,raise*.6f),14*s,12*s},{h(20,-33,raise),24*s,22*s},{h(56,-36,raise*.8f),20*s,17*s},{h(80,-36,raise*.4f),0,0}};
   skin(heel,4,side,low?6:10,8,pad);
   Ring ball[]={{h(-6,16,raise*.5f),16*s,14*s},{h(18,30,raise),30*s,26*s},{h(46,44,raise*.7f),25*s,21*s},{h(66,52,raise*.4f),0,0}};
   skin(ball,4,side,low?6:10,8,pad);
   Coat d=c;d.rough*=make==CLIFF?.42f:.30f;
-  for(int j=0;j<4;j++){Bones b=fingerOf(h,j,make==PAW?.84f:.95f);d.salt=c.salt+4+j;softDigit(b,d,make,false);if(make==PAW)claw(b,c,o.trim);}
+  for(int j=0;j<4;j++){Bones b=fingerOf(h,j,make==PAW?.84f+.12f*h.open:.95f);d.salt=c.salt+4+j;softDigit(b,d,make,false);if(make==PAW)claw(b,c,o.trim);}
+  if(h.open)mounds(h,pad);
   Bones b=thumbOf(h);d.salt=c.salt+9;softDigit(b,d,make,true);if(make==PAW)claw(b,c,o.trim);
   if(farRig)return;
   if(make==CLIFF){
@@ -229,15 +232,22 @@ void drawHand(const Hand &h,const HandLook &o){
   beam(h(-20,-50,0),h(-20,50,0),17*s,17*s,o.trim,farRig?6:12);
   for(int j=0;j<4&&!farRig;j++){const DigitRow &r=fingers[j];
    beam(h(6,r.t*.8f,-38),h(48,r.t*.95f,-39),7*s,7*s,o.trim,7);beam(h(46,r.t*.95f,-39),h(r.f,r.t,-24),3.6f*s,3.6f*s,V{184,197,198},6);}
-  if(!h.open){jewel(h(44,0,23),{15*s,15*s,15*s},V{120,240,255}*.8f,8);}
+  if(h.open){
+   // Lift plates on the open palm: one behind each finger, one on the ball of
+   // the thumb, one on the heel. The sunken deck between them is the hollow.
+   for(int j=0;j<4;j++){const DigitRow &r=fingers[j];slab(h(r.f-36,r.t*.9f,14),h(r.f-3,r.t,13),side,11.5f*s,9*s,.94f,j&1?c.main*.86f:c.main);
+    if(!farRig)beam(h(r.f-1,r.t-13,15),h(r.f-1,r.t+13,15),5*s,5*s,o.trim,8);}
+   slab(h(-2,33,13),h(46,45,11),side,19*s,14*s,.86f,c.main*.92f);slab(h(-2,-37,13),h(44,-41,13),side,15*s,12*s,.9f,c.main*.84f);
+  }else{jewel(h(44,0,23),{15*s,15*s,15*s},V{120,240,255}*.8f,8);}
  }else{
   // A gauntlet: a flared cuff, one cast palm, and plates that lap like tiles.
   const float sink=-24*h.open,thin=1-.3f*h.open;
   Ring cuff[]={{h(-44,0,sink),40*s,40*s*thin},{h(-40,0,sink),61*s,56*s*thin},{h(-20,0,sink),54*s,48*s*thin},{h(2,0,sink*.5f),45*s,40*s*thin},{h(6,0,0),30*s,28*s*thin}};
   skin(cuff,5,side,low?12:24,low?6:12,c);
-  Ring palm[]={{h(-6,0,0),30*s,24*s},{h(0,0,0),46*s,33*s},{h(34,2,0),60*s,34*s},{h(72,2,-1),65*s,30*s},{h(96,0,-3),60*s,24*s},{h(100,0,-3),40*s,14*s}};
+  Ring palm[]={{h(-20-18*h.open,0,-14*h.open),34*s,22*s},{h(0,0,0),46*s,30*s},{h(34,2,0),60*s,34*s},{h(72,2,-1),65*s,30*s},{h(96,0,-3),60*s,24*s},{h(100,0,-3),40*s,14*s}};
   Coat dark=c;dark.main=c.main*.8f;skin(palm,6,side,low?12:22,low?6:10,dark);
   Coat p=c;p.main=o.coat.cap;p.dark=p.main*.45f;
+  if(h.open){Coat pad=dark;pad.main=c.main*.93f;mounds(h,pad);Ring heel[]={{h(-8,-30,12),0,0},{h(6,-33,17),17*s,14*s},{h(38,-39,16),17*s,13*s},{h(58,-41,8),0,0}};skin(heel,4,side,low?8:16,low?6:12,pad);}
   for(int j=0;j<3&&!farRig;j++){float f=12+j*29;
    Ring q[]={{h(f-8,1,-16),(40+j*4)*s,22*s},{h(f+4,1,-18),(47+j*5)*s,25*s},{h(f+26,1,-18),(51+j*5)*s,24*s},{h(f+29,1,-14),(42+j*5)*s,16*s}};
    skin(q,4,side,low?10:18,5,j==1?p:c);}
