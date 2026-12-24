@@ -106,11 +106,21 @@ globalThis.wildlifeClock=(()=>{
  let lastDay=0,lastPoll=0,accelerated=0,dirty=true
  const sat=x=>Math.max(0,Math.min(1,x))
  const frac=(id,salt)=>((Math.imul(id,1664525)+salt)>>>0)/4294967296
+ // Shape and number of each dropping, beside the saved rows so that saves
+ // keep their form. A dropping from an older visit has the plain shape.
+ const kinds=new WeakMap(),shapes=['','pellets','balls','pat','twist','splash','tubes']
+ let trodden=-1
  function signs(m){
-  if(!dirty||!m?.animalSigns)return
-  const list=new Float32Array(m.memory.buffer,m.animalSigns(),801)
-  list[0]=traces.length
-  traces.forEach(([x,y,k,a,expires,wet],i)=>list.set([x,y,k,a,wet?expires-lastDay>.00198?2:1:0],1+i*5))
+  const other=globalThis.tracks
+  if(!dirty&&(other?.version??-1)===trodden||!m?.animalSigns)return
+  trodden=other?.version??-1
+  const rows=traces.map(r=>{
+   const [x,y,k,a,expires,wet]=r,[shape,id]=kinds.get(r)||[0,0]
+   return [x,y,k,a,wet?expires-lastDay>.00198?2:1:0,shape,wet?0:sat(1-(expires-lastDay)/3),id]
+  }).concat((other?.droppings||[]).map(q=>[q.x,q.y,Math.max(.28,Math.min(1.6,q.k)),q.a,0,q.scat,q.old,q.n])).slice(0,240)
+  const list=new Float32Array(m.memory.buffer,m.animalSigns(),1+8*240)
+  list[0]=rows.length
+  rows.forEach((r,i)=>list.set(r,1+i*8))
   dirty=false
  }
  function resources(m,o,profile,local){
@@ -285,6 +295,7 @@ globalThis.wildlifeClock=(()=>{
     if(m.waterDepth(o.x,o.y)>.05||Math.abs(o.z-m.terrainLevel(o.x,o.y))>k*1.9)return
     if(traces.length>=160)traces.shift()
     traces.push([o.x-.57*k*Math.cos(o.a),o.y-.57*k*Math.sin(o.a),k,o.a,days+(wet?.002:3),+wet])
+    if(!wet)kinds.set(traces.at(-1),[Math.max(0,shapes.indexOf(profile.scat)),id%65536])
     dirty=true
    }
    if(!r.dead&&days>=r.stool&&r.meals){trace(false);r.stool=days+2.4+frac(id,739);r.meals=0}
