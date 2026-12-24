@@ -34,7 +34,7 @@ void segment(int i,int j,int lower,V base,V tip){
  V z=norm(modelCam(tip)-modelCam(base)),x=norm(cross(projectRay(axisY),z));
  legs[pending]={modelCam(base),x,cross(z,x),z,count,count};
 }
-struct Target{U key;bool person;float size;Frame frame[9];int parts[2],bands[2];};
+struct Target{U key;bool person;float size;Frame frame[9];int parts[2],bands[2],worn[2];};
 Target targets[128];int targetCount;
 int rigEnd(int start){return start==skinStart?skinEnd:count;}
 template<class Rotate> void settle(int start,V pivot,V lift,Rotate rotate){
@@ -55,7 +55,7 @@ API(bladeProbe) float* probe(U key,int human){
   float best=1.e8f;
   // Triangles the graphics card draws are borrowed along the view.
   struct Restore{int before=count;~Restore(){count=before;}} lent;
-  bodyChip::expandNear(t.parts[0],t.parts[1],0,0,0);bodyChip::expandBands(t.bands[0],t.bands[1],0,0,0);
+  bodyChip::expandNear(t.parts[0],t.parts[1],0,0,0);bodyChip::expandBands(t.bands[0],t.bands[1],0,0,0);bodyChip::expandWorn(t.worn[0],t.worn[1],0,0,0);
   for(int i=body.start;i+2<count;i+=3){
    if(i+2>=body.end&&i<lent.before){i=lent.before-3;continue;}
    V a=verts[i].p,b=verts[i+1].p,c=verts[i+2].p;
@@ -160,8 +160,8 @@ void marks(int start,U key,bool person,V origin,V axis,V side,V up,float size){
  if((count>start||handed)&&origin.z<=12&&targetCount<128){
   auto &t=targets[targetCount++];
   t.key=key;t.person=person;t.size=size;
-  t.parts[0]=t.parts[1]=bodyChip::used;t.bands[0]=t.bands[1]=bodyChip::bandsUsed;
-  if(handed){t.parts[0]=bodyChip::firstPart;t.bands[0]=bodyChip::firstBand;}
+  t.parts[0]=t.parts[1]=bodyChip::used;t.bands[0]=t.bands[1]=bodyChip::bandsUsed;t.worn[0]=t.worn[1]=kept::worn;
+  if(handed){t.parts[0]=bodyChip::firstPart;t.bands[0]=bodyChip::firstBand;t.worn[0]=bodyChip::firstWorn;}
   for(int i=0;i<9;i++)t.frame[i]=frames[i];
  }
  if(!cursor)return;

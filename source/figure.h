@@ -123,7 +123,48 @@ struct Hand {
    }
   }
  }
+ // The colour of one point, before the light.
+ static V tone(const Glove &g,const Point &a){
+  const V pale=mix(g.hide,rgb(0xffe2d2),.20f);
+  V col=g.hide;const float under=a.under/255.f,shade=a.shade/255.f;
+  if(g.bare)col=a.nail?g.trim:mix(mix(col,pale,under),g.pad,a.blood/255.f);
+  else col=mix(col,g.pad,.35f*under);
+  // Light passes through skin, so a fold is warm before it is dark.
+  return col*mix(g.bare?V{.80f,.60f,.54f}:V{.62f,.62f,.62f},V{1,1,1},shade);
+ }
+ // A hand in these colours, kept for the graphics card. Its bones count as in
+ // write(). Points follow two bones, and a third by the last weight.
+ static const kept::Model *model(const Glove &g){
+  const float tones[]={g.hide.x,g.hide.y,g.hide.z,g.pad.x,g.pad.y,g.pad.z,g.trim.x,g.trim.y,g.trim.z};
+  const unsigned long long key=bodyChip::Key().with(0x68616e64u).with(tones).with(int(g.fine)*2+int(g.bare)).v|1;
+  kept::Model *m=kept::find(key,false);if(!m||m->key)return m;
+  const Point *p=g.fine?nearPoints:farPoints;const unsigned short *f=g.fine?nearFaces:farFaces;
+  const int n=g.fine?sizeof nearPoints/sizeof *nearPoints:sizeof farPoints/sizeof *farPoints,corners=g.fine?sizeof nearFaces/sizeof *nearFaces:sizeof farFaces/sizeof *farFaces;
+  for(int i=0;i<n;i++){
+   const Point &a=p[i];const int digit=a.joint>>2,j=a.joint&3,own=digit>4?1:2+3*digit+j;
+   kept::points[kept::pointsUsed+i]={V{float(a.p[0]),float(a.p[1]),float(a.p[2])}*1e-5f,norm(V{float(a.n[0]),float(a.n[1]),float(a.n[2])}),{},tone(g,a),
+    {(unsigned char)(digit>4?0:j?own-1:1),(unsigned char)own,(unsigned char)(a.share?2+3*a.other:0)},{a.follow,a.trail,a.share},0,(unsigned char)(255-a.shade)};
+  }
+  for(int i=0;i<corners;i++)kept::faces[kept::facesUsed+i/3][i%3]=f[i];
+  kept::keep(*m,key,n,corners/3);return m;
+ }
+ bool hand(const Glove &g)const{
+  if(!bodyChip::open())return false;
+  const kept::Model *m=model(g);if(!m)return false;
+  bodyChip::Limb b[17]={{arm.s*size,arm.f*size,arm.b*size,arm.at,{}},{palm.s*size,palm.f*size,palm.b*size,palm.at,{}}};
+  for(int i=0;i<5;i++){
+   const Digit &d=digits[i];const V side=cross(d.axis,d.up);V start=d.at;
+   for(int j=0;j<3;j++){
+    const Bone &t=bone[i][j];
+    auto to=[&](V v){return t(V{dot(v,side),dot(v,d.axis),dot(v,d.up)})*size;};
+    b[2+i*3+j]={to({1,0,0}),to({0,1,0}),to({0,0,1}),t.at-to(start),start};
+    start=start+d.axis*d.len[j];
+   }
+  }
+  return bodyChip::wearModel(*m,b,17,1,0,0,size,true);
+ }
  void draw(const Glove &g)const{
+  if(hand(g)){last=*this;return;}
   static Corner skin[sizeof nearPoints/sizeof *nearPoints];
   last=*this;
   const bool close=g.fine;
@@ -131,20 +172,14 @@ struct Hand {
   const int points=close?sizeof nearPoints/sizeof *nearPoints:sizeof farPoints/sizeof *farPoints;
   const unsigned short *f=close?nearFaces:farFaces;
   const int corners=close?sizeof nearFaces/sizeof *nearFaces:sizeof farFaces/sizeof *farFaces;
-  const V pale=mix(g.hide,rgb(0xffe2d2),.20f);
   for(int i=0;i<points;i++){
    const Point &a=p[i];
    V q=V{float(a.p[0]),float(a.p[1]),float(a.p[2])}*1e-5f,n=norm(V{float(a.n[0]),float(a.n[1]),float(a.n[2])}),at,normal;
    follow(a.joint>>2,a.joint&3,a.follow/255.f,q,n,at,normal);
    if(a.share){V b,m;follow(a.other,0,a.trail/255.f,q,n,b,m);float t=a.share/255.f;at=mix(at,b,t);normal=mix(normal,m,t);}
    normal=norm(normal);
-   V col=g.hide;const float under=a.under/255.f,shade=a.shade/255.f;
-   if(g.bare)col=a.nail?g.trim:mix(mix(col,pale,under),g.pad,a.blood/255.f);
-   else col=mix(col,g.pad,.35f*under);
-   // Light passes through skin, so a fold is warm before it is dark.
-   col=col*mix(g.bare?V{.80f,.60f,.54f}:V{.62f,.62f,.62f},V{1,1,1},shade);
    float l=sat(dot(normal,sun)*.78f+.2f+normal.z*.18f);
-   skin[i]=bead(at,tint(col,l*mix(.72f,1.f,shade)),normal);
+   skin[i]=bead(at,tint(tone(g,a),l*mix(.72f,1.f,a.shade/255.f)),normal);
   }
   for(int i=0;i<corners;i+=3)soft(skin[f[i]],skin[f[i+1]],skin[f[i+2]]);
  }
