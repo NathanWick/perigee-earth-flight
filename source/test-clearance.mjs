@@ -2,6 +2,7 @@
 // walls and the village. Drive the shipping suspension over the real engine and measure
 // how far anything solid reaches inside the hull.
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
 import {game,wasm} from './timber-fixture.mjs'
 const {s,buggy}=game,ground=(x,y)=>wasm.terrainLevel(x,y),wheeled=['truck','roadster','tractor','front']
 const upright=(x,y)=>{const v=new Float32Array(wasm.memory.buffer,wasm.contactSites(x,y,1))
@@ -90,11 +91,11 @@ const pile=(x,y,n)=>{const z=Math.floor(ground(x+.5,y+.5));for(let k=0;k<n;k++)w
 for(let i=-14;i<=14;i++)pile(X+i,Y+15,4)
 for(const kind of wheeled)for(const [yaw,speed] of [[0,0],[0,30],[.6,0],[.6,25]]){
  assert(go(X-(yaw?6:0),Y,yaw,kind,speed),game.notice)
- let worst=0
- for(let i=0;i<420;i++){tick({forward:1});worst=Math.max(worst,buried())}
+ let worst=0,most=-1e9
+ for(let i=0;i<420;i++){tick({forward:1});worst=Math.max(worst,buried());most=Math.max(most,game.local()[1])}
  assert(worst<.36,`${kind} at ${speed} m/s and ${yaw} into a wall: ${worst.toFixed(2)} m inside`)
  assert(game.local()[1]<Y+14||yaw,kind+' stays on its side of the wall')
- if(!yaw)assert(game.local()[1]>Y+11.5,kind+' reaches the wall')
+ if(!yaw)assert(most>Y+11.5&&game.local()[1]>Y+8,kind+' reaches the wall and bounces back a little')
 }
 for(let i=-6;i<=6;i++)pile(X+100+i,Y+13,1)
 go(X+100,Y,0,'truck');for(let i=0;i<480;i++)tick({forward:1})
@@ -123,4 +124,17 @@ for(const kind of wheeled)for(const [x,speed] of [[-14,0],[-14,25],[-11,12]]){
  const ms=cost.sort((a,b)=>a-b)[2]
  assert(ms<.6,'a physics step in woodland costs '+ms)
  console.log('Trees, stones, block walls, steps, village, camera and cost passed',{driveMs:ms.toFixed(3)})
+}
+// The concrete rail keeps a truck on a bridge, wrecked or not.
+{
+ const data=readFileSync('public/interstates.bin');new Uint8Array(wasm.memory.buffer,wasm.highwayData(),data.length).set(data)
+ assert(wasm.openHighways(data.length));wasm.worldStreams(1);globalThis.highways={routes:[1]}
+ const x=-886684,y=494580,deck=wasm.highwayDeck(x,y),off=(a,b)=>Math.abs(wasm.highwayDeck(a,b)-deck)>30
+ for(const [turn,speed] of [[.35,18],[1.2,9],[1.5,24]]){
+  delete s.rover;game.at(x,y);Object.assign(s,{yaw:-.0656+turn,feet:deck,jump:0,v:0,east:0,north:0,falling:false,swim:false});game.frame(0)
+  buggy.toggle('truck');assert(s.rover&&Math.abs(s.rover.z-deck)<.5,game.notice)
+  s.east=speed*Math.sin(s.yaw);s.north=speed*Math.cos(s.yaw);s.v=speed
+  for(let i=0;i<600;i++)tick(speed>20?{}:{forward:.3})
+  assert(!off(...game.local())&&s.rover.z>deck-1,`over the rail at ${speed} m/s`)
+ }
 }

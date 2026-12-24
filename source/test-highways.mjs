@@ -72,3 +72,11 @@ for(const [x,y,yaw] of [[-598397.854,80947.938,1.64087296],coast,[-488578.45,175
  buggy.toggle()
  assert(!s.rover)
 }
+// The concrete of a bridge. test-clearance.mjs drives a truck into the rail.
+{
+ const [x,y]=[-886684,494580],f32=(ptr,n)=>new Float32Array(m.memory.buffer,ptr,n),deck=m.highwayDeck(x,y)
+ const rails=f32(m.solidMembers(x,y,deck,16),1+384*13),rail=[...rails.subarray(1,14)]
+ assert(rails[0]>=2&&Math.abs(rail[2]+rail[12]-deck-.95)<.6,'a rail on both sides')
+ let piers=0;for(let d=-60;d<=60;d+=12){const v=f32(m.roadPosts(x+d*(rail[3]-rail[0])/12,y+d*(rail[4]-rail[1])/12,12),8);if(v[0]&&v[5]>.9&&v[6]===1&&v[4]>3)piers++}
+ assert(piers,'piers under the deck')
+}
