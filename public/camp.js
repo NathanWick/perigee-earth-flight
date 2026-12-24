@@ -510,21 +510,24 @@ const fieldcraft=(()=>{
   save()
  }
  let brush=null,siteHint=null,cutHint=null
+ // Bushes and rocks in the ground about a place.
+ function sitesNear(x,y){
+  const sites=new Float32Array(m.memory.buffer,m.brushNear(x,y),513),list=[]
+  for(let k=0;k<sites[0];k++){
+   const n=k*8+1,rock=!!sites[n+7],ore=Math.max(0,sites[n+7]-1)
+   const a=sites[n+3],b=sites[n+4],size=sites[n+6],z=sites[n+5]+size*(rock?.2:.36)
+   if(size<.05)continue
+   const i=sites[n],j=sites[n+1],layer=sites[n+2]
+   list.push({i,j,layer,rock,ore,size,brush:true,x:a,y:b,key:'site'+[i,j,layer],point:[a,b,z],d:Math.hypot(a-x,b-y,z-c[21]),f:1,hits:0,need:1,
+    ball:[a,b,z,size*(rock?.85:.71)],foot:sites[n+5]})
+  }
+  return list
+ }
  function groundTarget(p,x,y){
   brush=siteHint=null
   const pick=typeof trail!=='undefined'&&trail.pickaxe
   if(!m.brushNear||!p.basis||!eligible()||panel||paused||!pick&&(carrying()||tree?.wood||binding()||lighting()))return
-  const sites=new Float32Array(m.memory.buffer,m.brushNear(x,y),513)
-  const list=[]
-  for(let k=0;k<sites[0];k++){
-   const n=k*8+1,rock=!!sites[n+7],ore=Math.max(0,sites[n+7]-1)
-   const a=sites[n+3],b=sites[n+4],size=sites[n+6],z=sites[n+5]+size*(rock?.2:.36)
-   const d=Math.hypot(a-x,b-y,z-c[21])
-   if(d>(pick&&rock?4.5:axeReach)||size<.05)continue
-   const i=sites[n],j=sites[n+1],layer=sites[n+2]
-   list.push({i,j,layer,rock,ore,size,brush:true,x:a,y:b,key:'site'+[i,j,layer],point:[a,b,z],d,f:1,hits:0,need:1,
-    ball:[a,b,z,size*(rock?.85:.71)],foot:sites[n+5]})
-  }
+  const list=sitesNear(x,y).filter(o=>o.d<=(pick&&o.rock?4.5:axeReach))
   brush=aiming.pick('site',aiming.line(c[21],m),list)
   siteHint=brush
   if(brush&&(brush.rock!==!!pick||!pick&&!axeOut()))brush=null
@@ -615,8 +618,8 @@ const fieldcraft=(()=>{
   if(n)notify('The rock broke into '+n+' pieces')
   return n
  }
+ const sameSite=hit=>brush?.key===hit.key||void notify('Aim at the same '+(hit.rock?'rock':'bush'))
  function clearSite(hit){
-  if(brush?.key!==hit.key)return notify('Aim at the same '+(hit.rock?'rock':'bush'))
   if(!forge.campEdit(hit.i,hit.j,[8,hit.layer,hit.rock?0:1],234))return
   globalThis.instruments?.hit(hit.point,hit.ore||(hit.rock?4:5))
   if(hit.rock&&!hit.ore&&!room&&globalThis.fieldItems)breakRock({x:hit.x,y:hit.y,z:hit.point[2],scale:things.rockScale(hit.size),id:(m.rockLook(hit.i,hit.j,hit.layer)>>>0)+hit.layer*2**32})
@@ -692,11 +695,87 @@ const fieldcraft=(()=>{
    dugSamples.delete(k);save();break
   }
  }
- // Bare walls take the pickaxe once nothing nearer was chosen.
- function hitBuilding(look=false){
-  if(!globalThis.collapse)return false
+ // What stands right under the crosshair, of any kind, once a tool finds
+ // nothing that it was made for.
+ function inWay(tool,skip,before=Infinity){
   const {u,v,w,ox,oy,oz}=forge.shovelRay()
-  return look?collapse.aim([ox,oy,oz],[u,v,w],4.5):collapse.pick([ox,oy,oz],[u,v,w])
+  return things.reach([ox,oy,oz],[u,v,w],Math.min(kinds.tools[tool].reach,before),skip)
+ }
+ function strikeAny(tool,skip,before){
+  const o=inWay(tool,skip,before)
+  if(!o)return false
+  if(audio)trailSound(tool==='pick'&&o.kind==='city'&&!o.thing?'rock':kinds.materials[o.material].noise||'stone',tool==='pick'?.94:1)
+  globalThis.instruments?.hit(o.point,o.material==='wood'||o.material==='leaf'?10:4)
+  things.land(o,things.hit(tool))
+  return true
+ }
+ // Standing wood, bushes and rocks in the ground, and what was built of wood,
+ // as things that any blow can land on. Felled and loose wood is left to the
+ // axe and the hands. Shared worlds know only the strokes of the axe.
+ const more=(name,{more})=>notify(name+' · '+more+(more===1?' more hit':' more hits'))
+ const nearest=list=>list.reduce((a,b)=>!a||b.d<a.d?b:a,undefined)
+ const lineTo=(o,from,dir,len)=>{
+  const {d,miss}=aiming.meet(aiming.sight(from,dir),o)
+  return miss>0||d>len?undefined:d
+ }
+ const meets={
+  tree(from,dir,len){
+   if(!m?.woodNear||scope()||len>12)return
+   const x=from[0]+dir[0]*len/2,y=from[1]+dir[1]*len/2
+   return nearest(woodNear(x,y,m.terrainLevel(x,y)).map(o=>{
+    const d=lineTo({...o,foot:undefined},from,dir,len),{tree}=o
+    return d!==undefined&&{d,tree,foot:o.foot,name:tree.stump?'Stump':'Tree',material:'wood'}
+   }).filter(Boolean))
+  },
+  brush(from,dir,len){
+   if(!m?.brushNear||len>12)return
+   return nearest(sitesNear(from[0]+dir[0]*len/2,from[1]+dir[1]*len/2).map(site=>{
+    const d=lineTo({ball:site.ball},from,dir,len),k=kinds.list[site.rock?'rock':'bush']
+    return d!==undefined&&{d,site,name:site.ore?terrainNames[site.ore]+' rock':k.name,material:k.material}
+   }).filter(Boolean))
+  },
+  timber(from,dir,len){
+   if(!shop||!geo||scope()||len>12)return
+   let best
+   for(const t of beams.values()){
+    if(t.stage!==3||!t.placed||t.loose||lifted(t)||!t.pose)continue
+    const q=shop.pose(t)
+    if(Math.min(q[0],q[3])>from[0]+len+1||Math.max(q[0],q[3])<from[0]-len-1||Math.min(q[1],q[4])>from[1]+len+1||Math.max(q[1],q[4])<from[1]-len-1)continue
+    const d=timberRayHit(geo,q,from,dir)?.depth
+    if(d<=(best?.d??len))best={d,wood:t,thick:200*Math.min(q[6],q[12]||q[6]),name:t.board?'Raft':q[12]?'Plank':t.stock?'Beam':'Log',material:'wood'}
+   }
+   return best
+  }
+ }
+ // The engine measures a trunk in strokes of a plain axe, five centimetres each.
+ const trunkShare=(by,strokes)=>things.through(by,'wood')/things.holds('wood',5*strokes)
+ const take={
+  tree({tree:t,point,foot,dir,name},by,quiet){
+   if(t.stump){
+    const now=things.wear('stump'+t.key,by,'wood',kinds.list.stump.thick)
+    if(now.broke)cutStump(t);else if(!quiet)more(name,now)
+    return
+   }
+   const part=trunkShare(by,m.cutResistance(t.x,t.y,t.h))
+   const height=Math.max(.2,Math.min(3.9,point[2]-foot)),angle=Math.atan2(dir[1],dir[0])
+   // An edge leaves its mark on the trunk, which is kept. A round only wears it.
+   const mark=by.edge==='round'?0:Math.max(0,recordCut(t,height,angle,part)),depth=tally(t.key,part,mark)
+   if(depth>=.9999)return fell(t,height,angle)
+   if(!quiet)more(name,{more:Math.ceil((1-depth)/part-1e-4)})
+  },
+  brush({site,name},by,quiet){
+   const k=kinds.list[site.rock?'rock':'bush'],now=things.wear(site.key,by,k.material,k.thick)
+   if(now.broke)clearSite(site);else if(!quiet)more(name,now)
+  },
+  timber({wood,thick,name},by,quiet){
+   const now=things.wear('wood'+wood.key,by,'wood',thick)
+   if(!now.broke){if(!quiet)more(name,now);return}
+   // The same edit as the Arc beam's, so it undoes like one.
+   if(!forge.campEdit(...wood.ids,[0],235))return
+   beamCache=remoteCache=null
+   if(audio)trailSound('crack')
+   notify(name+' broken · Undo with the laser')
+  }
  }
  function fracture(x,y,target){
   if(target?.terrain){
@@ -710,7 +789,7 @@ const fieldcraft=(()=>{
    }
    return
   }
-  if(target?.brush)return clearSite(target)
+  if(target?.brush)return sameSite(target)&&clearSite(target)
   if(target?.loose){
    const o=target.loose
    if(globalThis.fieldItems?.rockAimed!==o)return notify('Aim at the same rock')
@@ -5660,8 +5739,8 @@ const fieldcraft=(()=>{
   return a[0]
  }
  // The trunks and stumps about the player, with their outlines.
- function woodNear(x,y){
-  const v=new Float32Array(m.memory.buffer,m.woodNear(x,y,c[21],+festive),769),list=[]
+ function woodNear(x,y,floor=c[21]){
+  const v=new Float32Array(m.memory.buffer,m.woodNear(x,y,floor,+festive),769),list=[]
   for(let k=0;k<v[0];k++){
    const [stump,a,b,z,h,lo,hi,ax,ay,ar,bx,by,br,top,need,hits]=v.subarray(1+16*k,17+16*k)
    const d=Math.hypot(a-Math.fround(x),b-Math.fround(y)),key=point(a,b)
@@ -5717,6 +5796,8 @@ const fieldcraft=(()=>{
   const [a,b,h]=tree.point
   c.set([a-x,b-y,h-c[21]-p.h,1],115)
  }
+ // The axe has its own ways with wood that was built: it saws, joins and lifts.
+ const ownWood=['timber']
  function chop(){
   if(sitting){standUp();return true}
   if(!m||!eligible()||panel||paused)return false
@@ -5736,9 +5817,10 @@ const fieldcraft=(()=>{
    return true
   }
   if(tree?.wood?.loose)return beamKey('KeyF')
-  if(!tree&&globalThis.collapse){
-   const {u,v,w,ox,oy,oz}=forge.shovelRay()
-   if(collapse.chop([ox,oy,oz],[u,v,w])){swing={start:s.time,struck:true,bite:1};return true}
+  if(!tree&&inWay('axe',ownWood)){
+   swing={start:s.time,struck:false,any:true}
+   if(audio)trailSound('swing')
+   return true
   }
   if(!tree){
    // An empty swing animates, but cannot acquire a hit after wind-up.
@@ -5756,12 +5838,45 @@ const fieldcraft=(()=>{
   if(audio)trailSound('swing')
   return true
  }
+ // One log from a stump, or its second and last.
+ function cutStump(t){
+  const done=!!t.hits||t.need===1
+  if(!forge.campEdit(t.x,t.y,1,done?53:57))return
+  if(audio)trailSound(done?'crack':'chop')
+  if(done){tree=null;releaseAxe()}
+  notify(done?(t.need===1?'Low stump cleared · One log':'Stump cleared · Second log'):'First log cut · One swing left')
+ }
+ // Prefer a clear strip away from the pilot and nearby walls.
+ function clearWay(t,dir,floor){
+  let best=dir,reach=-1
+  for(const delta of [0,.46,-.46,.91,-.91,1.31,-1.31]){
+   const a=dir+delta
+   let r=.65
+   for(;r<t.h;r+=.65){
+    const u=t.x+r*Math.cos(a),v=t.y+r*Math.sin(a)
+    if(m.elevation(u,v)>floor+1.05||m.covered(u,v,floor+.83))break
+   }
+   if(r>reach){reach=r;best=a}
+  }
+  return best
+ }
+ // A trunk that is cut through goes over, whatever cut it.
+ function fell(t,contact,dir,angle=clearWay(t,dir,m.terrainLevel(t.x,t.y))){
+  releaseAxe()
+  const long=whole()||Math.round(t.h*100)===2046
+  if(!(long?fellWhole({...t,angle},contact,undefined,s.time):forge.campEdit(t.x,t.y,contact*100,50)))return
+  continueFall()
+  action={...t,start:s.time,mode:2,angle,n:long?0:Math.max(3,Math.floor(t.h/3))}
+  if(!long)split(action)
+  tree=null
+ }
  let missed=false
  const miss=text=>{missed=true;releaseAxe();return notify(text)}
  function strike(x,y){
   missed=false
   // Commit to the chosen trunk through the backswing. Do not steal
   // the hit if the next frame sees a different trunk or a new yaw.
+  if(swing.any){missed=!strikeAny('axe',ownWood);return}
   const target=swing.tree
   // The same trunk or stump, if it is still there and still meant.
   const standing=t=>{
@@ -5772,7 +5887,7 @@ const fieldcraft=(()=>{
    return miss('Swing missed · Move within '+axeReach+' m')
   }
   if(target.saw)return sawStroke(target)
-  if(target.brush){releaseAxe();return clearSite(target)}
+  if(target.brush){releaseAxe();return sameSite(target)&&clearSite(target)}
   if(target.wood){
    if(stillFocused(target.wood)&&target.stage===focus.stage){
     if(target.stage===3){
@@ -5789,13 +5904,7 @@ const fieldcraft=(()=>{
   }
   if(target.stump){
    const now=standing(target)
-   if(now){
-    const done=!!now.tree.hits||now.tree.need===1
-    if(!forge.campEdit(target.x,target.y,1,done?53:57))return
-    if(audio)trailSound(done?'crack':'chop')
-    if(done){tree=null;releaseAxe()}
-    notify(done?(target.need===1?'Low stump cleared · One log':'Stump cleared · Second log'):'First log cut · One swing left')
-   }
+   if(now)cutStump(now.tree)
    return
   }
   const now=standing(target)
@@ -5816,36 +5925,21 @@ const fieldcraft=(()=>{
     contact=notchAim.height;dir=notchAim.dir
    }else notchAim={key:target.key,height:contact,dir}
   }
-  let depth=online?0:recordCut(tree,contact,dir,1/tree.need)
+  const part=trunkShare(things.hit('axe'),tree.need)
+  let depth=online?0:recordCut(tree,contact,dir,part)
   if(depth<0){releaseAxe();return notify('No room for new marks')}
-  if(!online)depth=tally(tree.key,1/tree.need,depth)
+  if(!online)depth=tally(tree.key,part,depth)
   const fall=depth>=.9999
   globalThis.instruments?.hit([tree.x,tree.y,c[21]+contact],10,tree.bark)
   if(!online){tree.depth=depth;tree.hits=Math.round(depth*tree.need)}
   if(audio&&!online)trailSound(fall?'crack':'chop',1-.02*tree.hits)
   if(fall||online){
-   // Prefer a clear strip away from the pilot and nearby walls.
-   let best=dir,reach=-1
-   for(const delta of [0,.46,-.46,.91,-.91,1.31,-1.31]){
-    const a=dir+delta
-    let r=.65
-    for(;r<tree.h;r+=.65){
-     const u=tree.x+r*Math.cos(a),v=tree.y+r*Math.sin(a)
-     if(m.elevation(u,v)>c[21]+1.05||m.covered(u,v,c[21]+.83))break
-    }
-    if(r>reach){reach=r;best=a}
-   }
+   const best=clearWay(tree,dir,c[21])
    if(online){
     liveWorld.post([1,tree.x,tree.y,tree.h,tree.lo,tree.hi,dir,best,x,y,c[21],contact,...(whole()||Math.round(tree.h*100)===2046?[0,1]:[])])
     return
    }
-   releaseAxe()
-   const long=whole()||Math.round(tree.h*100)===2046
-   if(!(long?fellWhole({...tree,angle:best},contact,undefined,s.time):forge.campEdit(tree.x,tree.y,contact*100,50)))return
-   continueFall()
-   action={...tree,start:s.time,mode:2,angle:best,n:long?0:Math.max(3,Math.floor(tree.h/3))}
-   if(!long)split(action)
-   tree=null
+   fell(tree,contact,dir,best)
   }else{
    continueFall()
    action={...tree,start:s.time,mode:1,angle:dir,n:0}
@@ -6315,7 +6409,7 @@ const fieldcraft=(()=>{
    if(audio)trailSound('rock',.82)
    // One held stroke brings down one building or street thing.
    if(felled)return false
-   const struck=collapse.strike(hit.wall,.6,true)
+   const struck=collapse.strike(hit.wall,things.hit('arcBeam'),true)
    felled=collapse.finished(hit.wall)
    return struck
   }
@@ -7553,7 +7647,7 @@ const fieldcraft=(()=>{
   }
   // The chips fly as the point lands.
   if(mine&&(!on||s.time-mine.start>=.164)){
-   const deposit=mine.target&&!mine.target.terrain,wall=on&&!deposit&&hitBuilding()
+   const deposit=mine.target&&!mine.target.terrain,wall=on&&!deposit&&strikeAny('pick',[],mine.target&&mine.target.d+.3)
    if(on&&!wall)fracture(x,y,mine.target)
    m.toolBite?.(wall||mine.target?things.blow(Infinity):0)
    mine=null
@@ -7642,13 +7736,13 @@ const fieldcraft=(()=>{
  }
  // A short reach toward something picked by hand.
  const reachTo=point=>{if(!gesture&&!carrying())gesture={start:s.time,actor:{stage:3},grip:{at:()=>point},end:.2}}
- return {prepareImpact:()=>dynamics?.flush(true),reachTo,destroyArea,wellPose,windWell,timberNear,searchRecipes,guideGem,guideGems:()=>gems.map(g=>({name:g[0],sources:g[2].split(' '),art:gemBadge(g),owned:goods[g[0]]||0})),checkMaterial,signPlaces:()=>shop?.signPlaces()||[],inspect,harvestTarget,counterNear,counterRay,counterNear,counterAnchor,counterSpot,counterTop,sameCounter,gatherLoose,surveyPen,rackAck,get siteHint(){return siteHint},get hoverSite(){
+ return {prepareImpact:()=>dynamics?.flush(true),meets,take,reachTo,destroyArea,wellPose,windWell,timberNear,searchRecipes,guideGem,guideGems:()=>gems.map(g=>({name:g[0],sources:g[2].split(' '),art:gemBadge(g),owned:goods[g[0]]||0})),checkMaterial,signPlaces:()=>shop?.signPlaces()||[],inspect,harvestTarget,counterNear,counterRay,counterNear,counterAnchor,counterSpot,counterTop,sameCounter,gatherLoose,surveyPen,rackAck,get siteHint(){return siteHint},get hoverSite(){
   if(!eligible()||focus||carrying()||paused||panel||typeof earthBoot!=='undefined'&&earthBoot.state.highlight===false)return
   if(tree&&!tree.wood&&tree.d<=axeReach&&tree.aim.sure&&(!siteHint||tree.aim.cost<siteHint.aim.cost))return tree
   return siteHint
  },prepareWood,collectBrush,inspectText,awardSample,undoSample,get rockHint(){
    const name=inspectText(4.5).split(' · ')[0];let struck
-   if((!name||name==='Built surface'||name==='Timber')&&(struck=hitBuilding(true)))return collapse.title(struck)+' · '+(goods.pick||unlimited()?(pad.using?pad.legend('RT'):'Click or X')+(struck.thing?.state>=0?' to clear':' to break'):'Craft pickaxe in backpack')
+   if((!name||name==='Built surface'||name==='Timber')&&(struck=inWay('pick')))return struck.name+' · '+(goods.pick||unlimited()?(pad.using?pad.legend('RT'):'Click or X')+(struck.thing?.state>=0?' to clear':' to break'):'Craft pickaxe in backpack')
    if(!name)return 'Pickaxe · Aim at rock, soil or a seam'
    if(name==='Timber'||name==='Built surface')return name
    return name+' · '+(goods.pick||unlimited()?(pad.using?pad.legend('RT'):'Click or X')+(['Grass','Sand','Soil','Snow','Clay'].includes(name)?' to dig':' to mine'):'Craft pickaxe in backpack')

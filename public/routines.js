@@ -592,7 +592,7 @@ globalThis.routines=(()=>{
   c.condition??=things.whole('vehicle')
   c.bent=1+(Math.abs(dx)>Math.abs(dy)?dx>0?0:2:dy>0?1:3)
   const was=c.condition[1]
-  things.harm('vehicle',c.condition,1,Math.max(0,speed-5)*8,100)
+  things.harm('vehicle',c.condition,1,things.hit('vehicle',Math.max(0,speed-5)*.08),100)
   if(was&&!c.condition[1])smoke(c)
  }
  const outline=c=>physicalBodies.hull({x:c.x,y:c.y,yaw:c.yaw,z:c.z,low:.2,high:c.high,length:c.half,width:c.wide})
@@ -623,13 +623,13 @@ globalThis.routines=(()=>{
    let d=test([-c.half,-c.wide,.25],[c.half,c.wide,c.high]),part=0
    if(d!==undefined&&test([c.half*.45,-c.wide*.7,.35],[c.half*.95,c.wide*.7,.95])!==undefined)part=1
    for(let k=0;k<4;k++){const f=(k<2?1:-1)*c.half*.6,l=(k%2?1:-1)*c.wide*.92,w=test([f-.34,l-.13,0],[f+.34,l+.13,.68]);if(w!==undefined&&w<(d??Infinity)+.2){d=w;part=2+k}}
-   if(d!==undefined&&d<(best?.d??reach))best={d,part,rig:c}
+   if(d!==undefined&&d<(best?.d??reach))best={d,part,rig:c,name:label(c),material:'steel'}
   }
   return best
  }
- function pierce({rig:c,part},points){
+ function pierce({rig:c,part},by){
   c.condition??=things.whole('vehicle')
-  const was=c.condition[1],r=things.harm('vehicle',c.condition,part,points,100)
+  const was=c.condition[1],r=things.harm('vehicle',c.condition,part,by,100)
   waking(c.routine,'shot').held=wrecked(c);c.alarm=9
   if(was&&!c.condition[1])smoke(c)
   return r

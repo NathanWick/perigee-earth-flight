@@ -33,12 +33,17 @@ struct Watch {
 int visit(int level,int cell){
  auto &b=band[bandOf(level)];
  const int side=2*N+1,i=cell%side-N,j=cell/side-N;
- if(level>firstRing&&mx(ab(i),ab(j))<N/2-2)return 0;
  const float step=.5f*(1<<level);
- const int ox=2*int(__builtin_floor((double(X)+cameraTail.x)/(2*step)))+i;
- const int oy=2*int(__builtin_floor((double(Y)+cameraTail.y)/(2*step)))+j;
+ const auto p=ringCentre(level);
+ const int ox=evenCell(p.x,step)+i,oy=evenCell(p.y,step)+j;
+ // Go two cells further in than the drawn edge. The finer ring reads these
+ // samples too, and a change it met first would go unseen here.
+ if(level>firstRing){
+  const auto q=ringCentre(level-1);
+  if(mx(ab(ox-evenCell(q.x,step/2)/2),ab(oy-evenCell(q.y,step/2)/2))<N/2-4)return 0;
+ }
  int work=1;
- auto &v=samples[level][U(oy+64000000)%76][U(ox+64000000)%76];
+ auto &v=sampleAt(level,ox,oy);
  // Leave rows that were never drawn to the next build.
  if(v.x==ox&&v.y==oy&&v.pass&&v.pass<b.pass){
   Watch was{v.water.depth,v.water.lift};
@@ -67,7 +72,7 @@ void publish(int id){
  b.drift=0;
  batches::batch[batches::Land].valid=false;
  if(id)terrainBands::kept[id-1].valid=false;
- if(id==2)terrainAhead::drop();
+ if(id)terrainAhead::drop(id-1);
 }
 // Water that only moves between metre tiles, as in a ditch, cannot change a
 // sample beyond them. Survey just that part instead of the whole view. The
@@ -93,7 +98,8 @@ int advance(const Scope &s,int level,int cell,int total){
  if(s.left<-1e8f)return cell;
  const int side=2*N+1;
  const float step=.5f*(1<<level);
- const float ox=2*__builtin_floor((double(X)+cameraTail.x)/(2*step)),oy=2*__builtin_floor((double(Y)+cameraTail.y)/(2*step));
+ const auto p=ringCentre(level);
+ const float ox=evenCell(p.x,step),oy=evenCell(p.y,step);
  // Coarse cells own every bank node up to their next corner.
  const int l=mx(-N,fl(s.left/step-ox)-1),r=mn(N,fl(s.right/step-ox)+1);
  const int b=mx(-N,fl(s.bottom/step-oy)-1),t=mn(N,fl(s.top/step-oy)+1);
