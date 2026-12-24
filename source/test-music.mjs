@@ -4,7 +4,8 @@ import {readFileSync as read} from 'node:fs'
 import assert from 'node:assert/strict'
 const js=name=>read(new URL('../public/'+name+'.js',import.meta.url),'utf8')
 const heard=[]
-globalThis.signals={on:(name,hear)=>heard.push([name,hear])}
+const told=[]
+globalThis.signals={on:(name,hear)=>heard.push([name,hear]),report:(name,f)=>told.push([name,f])}
 Function(js('moment'))()
 const calm={height:.8,hour:12,threat:0,strikes:[],fire:0,rain:0,charge:0},weigh=(w,...a)=>moment.weigh({...calm,...w},a)
 
@@ -37,6 +38,26 @@ assert.equal(heard[0][0],'mood')
 assert.equal(weigh({},{from:'boss',danger:3}).danger,1);assert.equal(weigh({},{from:'boss',danger:'x',light:'x'}).danger,0)
 assert.equal(weigh({},{from:'temple',place:'deep'}).place,'deep')
 
+// Big things are told once, at the step where they happen.
+const watching=()=>{const w=moment.watcher();return f=>{const a={...calm,...f};return w(a,moment.weigh(a)).map(d=>d.what)}}
+let see=watching();assert.deepEqual(see({}),[])
+const falling={kind:2,r:110,until:30,age:0,due:1,count:1},at=f=>see({strikes:[[Object.assign(falling,f),1500]]})
+assert.deepEqual(at({}),['omen']);assert.deepEqual(at({until:12}),[],'only once')
+assert.deepEqual(at({until:3}),[]);assert.deepEqual(at({until:0,due:0,age:2}),[],'its light is silent')
+assert.deepEqual(at({age:1500/343+.1}),['blow'],'with the sound, not the light');assert.deepEqual(at({age:9}),[])
+assert.deepEqual(at({age:40}),['over']);assert.deepEqual(at({age:41}),[])
+see=watching();assert.deepEqual(see({strikes:[[{...falling,due:0,age:20},900]]}),[],'an old blast in a loaded world is not news')
+see=watching();see({});assert.deepEqual(see({strikes:[[{...falling},90000]]}),[],'nor is one beyond the horizon')
+see=watching();see({});assert.deepEqual(see({threat:.4}),[]);assert.deepEqual(see({threat:.8}),['turn']);assert.deepEqual(see({threat:.5}),[]);assert.deepEqual(see({threat:.8}),[],'one hunt, one turn')
+assert.deepEqual(see({}),['over'])
+see=watching();see({});assert.deepEqual(see({funnel:700}),['arrival']);assert.deepEqual(see({funnel:100}),['turn'])
+see=watching();see({dust:null});assert.deepEqual(see({dust:600}),['omen']);assert.deepEqual(see({dust:-5}),['blow'])
+see=watching();see({});assert.deepEqual(see({quake:4}),['arrival']);assert.deepEqual(see({quake:4}),[])
+see=watching();see({landed:5,landing:9});assert.deepEqual(see({landed:9,landing:12}),[]);assert.deepEqual(see({landed:12,landing:60}),['blow'])
+see=watching();see({});assert.deepEqual(see({quake:4,away:true}),[])
+heard.find(([n])=>n==='vehicle')[1]({outcome:'wrecked',driver:'other'});assert.equal(told.length,0)
+heard.find(([n])=>n==='vehicle')[1]({outcome:'wrecked',driver:'player'});assert.equal(told[0][1].what,'blow')
+
 // The player.
 Function(js('audio/score'))()
 let now=10,started=[],fetched=0,feel,store={}
@@ -51,7 +72,7 @@ const fresh=()=>{
 const quiet={danger:0,hush:0,after:0,light:'day',place:'open'},out=node()
 const run=(ac,seconds,f)=>{started=[];feel={...quiet,...f};for(const end=now+seconds;now<end;now+=.08)music.step(ac,out);return started}
 const voice=n=>Object.entries(scoreBank.takes).find(([,v])=>v.some(t=>t[1]===n.from))[0]
-const clock=n=>/^t[io]ck$/.test(voice(n)),ticks=list=>list.filter(clock).sort((a,b)=>a.at-b.at)
+const clock=n=>/^(t[io]ck|watch|clunk)$/.test(voice(n)),ticks=list=>list.filter(clock).sort((a,b)=>a.at-b.at)
 const count=(list,name)=>list.filter(n=>voice(n)===name).length
 
 // Turned off, it asks for nothing and plays nothing.
@@ -62,16 +83,21 @@ store={};ac=fresh();assert.equal(music.volume,60)
 run(ac,1);await new Promise(r=>setTimeout(r,5));assert.equal(fetched,1);assert(music.ready)
 
 // Each mood sounds only calm voices, and stays sparse enough for any computer.
-const calmVoices=['strings','cello','pipe','drone','glass','tick','tock']
+const calmVoices=['strings','cello','pipe','drone','glass','tick','tock','watch','clunk']
 for(const [name,f] of Object.entries({dawn:{light:'dawn'},day:{},dusk:{light:'dusk'},night:{light:'night'},storm:{place:'storm'},deep:{place:'deep'},water:{place:'water'},space:{place:'space'}})){
  const list=run(ac,60,f)
  assert.equal(music.mood,name);assert(list.every(n=>calmVoices.includes(voice(n))),name)
  for(let t=now-60;t<now;t+=1)assert(list.filter(n=>n.at<=t&&n.at+n.length/n.rate>t).length<=22,name+' voices')
 }
-// A clock runs under every mood, tick then tock, and evenly.
-for(const [f,every] of [[{light:'dawn'},1],[{place:'space'},2]]){
- run(ac,20,f);const t=ticks(run(ac,20,f))
- assert(t.length>=20/every-2,'the clock runs');for(let i=1;i<t.length;i++){assert(Math.abs(t[i].at-t[i-1].at-every)<.03);assert.notEqual(voice(t[i]),voice(t[i-1]))}
+// A clock comes and goes under every mood. It is away more than it is there,
+// and it does not come back the way it went.
+for(const f of [{light:'dawn'},{light:'dusk'},{place:'deep'}]){
+ const list=run(ac,900,f),t=ticks(list),passages=[]
+ for(const n of t){const p=passages.at(-1);if(p&&n.at-p.at(-1).at<14)p.push(n);else passages.push([n])}
+ const spent=passages.reduce((a,p)=>a+p.at(-1).at-p[0].at,0)
+ assert(passages.length>=3,'it does come back: '+passages.length);assert(spent>20&&spent<900*.3,'ticking for '+spent+' of 900 s')
+ for(const p of passages)assert(p.at(-1).at-p[0].at<24,'a short passage')
+ assert(new Set(passages.map(p=>p.length)).size>2,'they differ')
 }
 // It rests as well: over ten minutes of day, more silence than music.
 const day=run(ac,600,{});let sounding=0
@@ -86,7 +112,7 @@ assert([...day].every(n=>n.rate>.74&&n.rate<1.35))
 
 // Something hunts: bows, then a pulse, then a chase. A glimpse is only bows.
 let list=run(ac,20,{danger:.25});assert(count(list,'tremolo')>0);assert.equal(count(list,'heart'),0)
-list=run(ac,20,{danger:.55});const slow=count(list,'heart');assert(slow>10);assert(ticks(list).length>25,'time runs faster in danger');assert.equal(count(list,'drum'),0)
+list=run(ac,20,{danger:.55});const slow=count(list,'heart');assert(slow>10);assert(ticks(list).length>8&&ticks(list).length<40,'the clock joins the chase in turns');assert.equal(count(list,'drum'),0)
 list=run(ac,20,{danger:1});assert(count(list,'heart')>slow&&count(list,'stroke')>10&&count(list,'drum')>3)
 run(ac,14,{});list=run(ac,20,{});assert.equal(count(list,'heart')+count(list,'stroke'),0);assert(count(list,'strings')>0,'the calm comes back')
 
@@ -95,11 +121,22 @@ run(ac,10,{danger:.8});assert.equal(run(ac,20,{hush:1,danger:.8}).length,0)
 list=run(ac,15,{after:1});assert.equal(music.mood,'after');assert(list.length>0&&list.filter(n=>!clock(n)).length<12)
 
 // The clock stops for a blast too, and starts again slowly.
-assert(ticks(list).length>3&&ticks(list).length<9)
+assert(ticks(list).length<9)
+
+// One deep answer to something big: not the same twice, not again too soon,
+// and never in the breath before a blast.
+const deep=n=>/^(beast|stone|bell|tread)$/.test(voice(n)),hit=(what,f={})=>{started=[];return music.hit({what,...f})&&started.map(n=>voice(n)+n.rate.toFixed(1)).join()}
+assert(!run(ac,60,{danger:.5}).some(deep));now+=100;run(ac,1,{})
+let before=''
+for(let i=0;i<9;i++){const h=hit('blow',{power:1});assert(h&&h!==before&&started.every(deep));before=h;assert.equal(hit('blow'),false,'too soon');run(ac,20,{})}
+for(const [what,all] of Object.entries(music.hits)){now+=100;run(ac,1,{});assert(hit(what));for(const h of all)for(const [v,p,late] of h)assert(late<6&&Math.abs(p-scoreBank.takes[v][0][0])<=5)}
+now+=100;run(ac,2,{hush:1});assert.equal(hit('omen'),false);assert(hit('blow'),'the blast itself may answer')
+assert.equal(hit('omen',{power:0}),false);assert.equal(heard.filter(([n])=>n==='drama').length>0,true)
+run(ac,1,{});assert(!run(ac,5,{}).some(clock),'the clock stops to listen')
 
 // A frozen game must not pile notes up for later.
 now+=300;started=[];feel={...quiet,danger:1};music.step(ac,out);assert(started.length<12)
-music.setVolume(35);assert.equal(store['nmc.music'],'35');music.setVolume(NaN);assert.equal(music.volume,0)
+music.setVolume(35);assert.equal(store['nmc.music'],'35');music.setVolume(NaN);assert.equal(music.volume,0);now+=100;assert.equal(hit('blow'),false,'off is off')
 
 // The page loads the notes' index, the mood and the player, and offers a way to turn it off.
 const shell=read(new URL('shell.html',import.meta.url),'utf8')

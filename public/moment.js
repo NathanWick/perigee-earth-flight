@@ -11,6 +11,11 @@
 //
 // A game, a town or a creature adds its own with one line, for a few seconds
 // at a time:  signals.report('mood',{from:'boss',danger:.8,seconds:3})
+//
+// It also notices when something big happens, and says so once, as the signal
+// `drama`: {what, power 0 to 1, from}. `what` is omen (it is on its way), blow
+// (it struck), arrival (something huge is here), turn (it goes against you)
+// or over (you came through). Anything may report a drama of its own.
 globalThis.moment=(()=>{
  const ramp=(a,b,v)=>{const t=Math.max(0,Math.min(1,(v-a)/(b-a)));return t*t*(3-2*t)}
  const told=new Map(),lights=['dawn','day','dusk','night']
@@ -44,6 +49,44 @@ globalThis.moment=(()=>{
   // The last seconds of any timed game.
   clock:w=>w.left>0&&w.left<15?{danger:.35+.3*ramp(15,2,w.left)}:null
  }
+ // Big things are the step from one look to the next. Each entry compares two
+ // descriptions of the world and knows nothing about who hears of it.
+ const within=(v,r)=>v!=null&&v<r
+ const turns={
+  funnel:(was,is)=>within(is.funnel,900)&&!within(was.funnel,900)?['arrival',.8]:within(is.funnel,140)&&!within(was.funnel,140)?['turn',.9]:null,
+  dust:(was,is)=>is.dust>0&&is.dust<900&&!within(was.dust,900)?['omen',.6]:within(is.dust,1e-9)&&was.dust>0?['blow',.6]:null,
+  quake:(was,is)=>is.quake&&!was.quake?['arrival',Math.min(1,.35+.1*is.quake)]:null,
+  fire:(was,is)=>is.fire>.6&&was.fire<=.6?['turn',.6]:null,
+  // A landing nobody should walk away from.
+  landing:(was,is)=>is.landed>was.landed&&is.landing>28?['blow',.35+.5*ramp(28,90,is.landing)]:null
+ }
+ // How far one strike has come: 1 on its way, 2 landed, 3 heard.
+ const stage=(q,d)=>q.due?1:q.age<d/343?2:3
+ // Follows the world from look to look and gives the dramas in it.
+ function watcher(){
+  let was,hunted=false,tight=false
+  const seen=new WeakMap()
+  return (w,q)=>{
+   const out=[],add=(from,what,power)=>out.push({from,what,power})
+   if(w.away){was=null;hunted=tight=false;return out}
+   for(const [k,d] of w.strikes){
+    const now=stage(k,d),old=seen.get(k),reach=2500+20*k.r,near=ramp(2*reach,.5*reach,d)
+    seen.set(k,now)
+    if(near<.1||![1,2,3,5].includes(k.kind))continue
+    if(now===1&&!old&&was&&k.until>8)add('strike','omen',.5+.5*near)
+    if(now===3&&old&&old<3)add('strike',k.kind===5?'arrival':'blow',.4+.6*near)
+   }
+   if(was)for(const [from,turn] of Object.entries(turns)){const f=turn(was,w);if(f)add(from,...f)}
+   // An animal goes from watching to attacking. Once for each hunt.
+   if(w.threat>=.6&&!hunted){hunted=true;if(was)add('beasts','turn',w.threat)}
+   else if(w.threat<.2)hunted=false
+   if(q.danger>=.6||q.hush>.5)tight=true
+   else if(tight&&q.danger<.12&&!q.hush){tight=false;add('moment','over',.6)}
+   was=w
+   return out
+  }
+ }
+ const watch=watcher()
  const daytime=(height,hour)=>height>.2?'day':height<-.13?'night':hour<12?'dawn':'dusk'
  // Weigh one description of the world. Pure, so tests can describe any scene.
  function weigh(w,extra=[]){
@@ -64,7 +107,7 @@ globalThis.moment=(()=>{
   const ground=globalThis.groundId||0,away=!!s.trip||(s.body||0)!==ground,up=unit(s.pos),sky=clockSky(s)
   const sun=up[0]*sky.sun[0]+up[1]*sky.sun[1]+up[2]*sky.sun[2]
   const space=away||ground||!s.walk&&s.h>60000
-  const w={height:sun,hour:sky.hour,bright:skyRules.dayLock,away,place:space?'space':'open',threat:0,strikes:[],fire:0,rain:s.rain||0,charge:s.charge||0}
+  const w={height:sun,hour:sky.hour,bright:skyRules.dayLock,away,place:space?'space':'open',threat:0,strikes:[],fire:0,rain:s.rain||0,charge:s.charge||0,landed:s.impactTime||0,landing:s.impactSpeed||0}
   if(away)return w
   const depth=s.rover?.sub?s.rover.depth||0:s.swim?s.dive||0:0
   if(depth>0)w.place='water'
@@ -88,6 +131,8 @@ globalThis.moment=(()=>{
   told.set(from,{...f,from,until:performance.now()+1000*Math.max(.5,Math.min(60,Number(f.seconds)||3))})
  }
  globalThis.signals?.on('mood',report)
+ const tell=f=>globalThis.signals?.report('drama',f)
+ globalThis.signals?.on('vehicle',f=>{if(f.outcome==='wrecked'&&f.driver==='player')tell({from:'vehicle',what:'blow',power:.6})})
  let last,at=-1e9
  // Mood changes over seconds. Four looks a second are plenty.
  function read(){
@@ -95,9 +140,9 @@ globalThis.moment=(()=>{
   if(last&&now-at<250)return last
   at=now
   for(const [from,f] of told)if(f.until<now)told.delete(from)
-  try{last=weigh(look(),[...told.values()])}
+  try{const w=look();last=weigh(w,[...told.values()]);watch(w,last).forEach(tell)}
   catch(e){if(!last)console.warn('Moment',e);last??=weigh({height:1,hour:12,threat:0,strikes:[],fire:0})}
   return last
  }
- return {read,weigh,report,senses}
+ return {read,weigh,watcher,report,senses}
 })()
