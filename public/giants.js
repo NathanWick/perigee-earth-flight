@@ -2,12 +2,12 @@
 // movement, climbable surfaces, weapon targeting and multiplayer replay.
 const giants=(()=>{
  const actors=new Map(),rocks=[],flashes=[],layer=document.createElement('div')
- const hp=4,range=600,reach=5900,reload=1.12,windup=2.4,falling=13,settle=9
+ const hp=4,reach=5900,reload=1.12,windup=2.4,falling=13,settle=9
  const names=['Cairn','Vesper','Beacon'],wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
  let attention,cross,soleData,feetData,ridges,palms,airgun=false,volley=0,aimNext,turn=0,tailHint,clampTime=0,lastSlice=-100,blasts=[]
  let aimStart=0,boltStage=0
  const aiming=new Set()
- let m,c,bodies,stones,near=[],scope=false,chosen,fireAt=-Infinity,last=0,camera,seen,stunned=-1e12
+ let m,c,bodies,ruins,stones,near=[],scope=false,chosen,fireAt=-Infinity,last=0,camera,seen,stunned=-1e12
  layer.id='hunt';layer.hidden=true
  layer.innerHTML='<button id="findGiant">Locate</button><span></span><button id="rifleScope">Scope</button>'
  $('hud').append(layer)
@@ -24,6 +24,7 @@ const giants=(()=>{
   cross=new Float32Array(m.memory.buffer,m.crossData(),900)
   palms=new Float32Array(m.memory.buffer,m.handData(),12*4)
   ridges=new Float32Array(m.memory.buffer,m.ridgeData(),12*25*4)
+  ruins=new Uint32Array(m.memory.buffer,m.giantRuin(),12)
   bodies=new Float32Array(m.memory.buffer,m.giantBuffer(),12*16)
   stones=new Float32Array(m.memory.buffer,m.stoneBuffer(),28*16)
  }
@@ -32,7 +33,7 @@ const giants=(()=>{
   const n=Math.floor(id/10001)-5000,r=id%10001-5000
   const rand=j=>((Math.imul(id^j,19349663)>>>0)%997)/997
   const [x,y,k,dir,kind,born]=spawn||[(n+rand(521)*.48-.24)*6500,(r+rand(281)*.48-.24)*6500,.86+rand(18)*.39,TAU*rand(823),id&1,-1]
-  const o={id,x,y,homeX:x,homeY:y,k,dir,kind,born,name:names[kind],hp,condition:[1,1,1,1,1,1],locks:3,last:-1e12,dead:-1e12,attack:-1e12,bearing:dir,seed:rand(328)*12,spine:new Float32Array(100)}
+  const o={id,x,y,homeX:x,homeY:y,k,dir,kind,born,name:names[kind],hp,condition:things.whole('titan'),locks:3,last:-1e12,dead:-1e12,attack:-1e12,bearing:dir,seed:rand(328)*12,spine:new Float32Array(100)}
   actors.set(id,o);return o
  }
  // Integrate the heading in equal steps of arc length. Opposite halves
@@ -65,7 +66,25 @@ const giants=(()=>{
   // route never snaps forward when the hand lifts or another rider boards.
   const dt=Math.max(0,t-(o.brace??Infinity))
   const wait=(o.delay||0)+(dt<.2?dt*dt*2.5:dt<2?dt-.1:dt<3?2.4-.5*(3-dt)**2:2.4)
-  return (t-(o.born<0?0:o.born)-wait)*rate+(o.born<0?o.seed*23:8)
+  // A ruined leg slows every step from the moment it gives way.
+  const lost=o.pace<1?Math.max(0,t-o.lameAt)*(1-o.pace):0
+  return (t-(o.born<0?0:o.born)-wait-lost)*rate+(o.born<0?o.seed*23:8)
+ }
+ // Ruined legs slow it and let it sag. The clock keeps what was lost, so
+ // nothing jumps, and a guardian in the air lands first.
+ function hobble(o,t){
+  const pace=Math.max(.15,things.able('titan',o.condition).move)
+  if((o.pace??1)===pace)return
+  if(o.pace<1)o.delay=(o.delay||0)+Math.max(0,t-o.lameAt)*(1-o.pace)
+  o.sank=sag(o,t);o.pace=1
+  let at=t
+  while(at<t+30&&aloft(o,distance(o,at)))at+=.25
+  o.pace=pace;o.lameAt=at;o.grounded=Math.floor(distance(o,at)/23)
+ }
+ const sag=(o,t)=>o.lameAt==null?0:mix(o.sank,150*(1-o.pace),smooth(0,4,t-o.lameAt))
+ function aloft(o,d){
+  const leg=Math.floor(d/23),flight=(d-leg*23-o.crest+1.5)/3
+  return ((leg%legs)+legs)%legs===3&&o.crestLeg===leg&&flight>-.6&&flight<1.5
  }
  function distance(o,t){
   const a=clock(o,t),leg=Math.floor(a/240),cycle=a-leg*240
@@ -142,6 +161,10 @@ const giants=(()=>{
  function pose(o,t){
   if(o.poseTime===t)return
   o.poseTime=t
+  if(t-o.last>240&&o.last!==-1e12){
+   o.condition.fill(1);hobble(o,o.last+240)
+   o.last=-1e12;o.hp=hp;o.dead=-1e12;o.locks=3
+  }
   const total=distance(o,t),leg=Math.floor(total/23),d=total-leg*23,at=point(o,total)
   const yaw=o.yaw=at.b,cs=Math.cos(yaw),sn=Math.sin(yaw)
   o.x=at.x;o.y=at.y
@@ -162,7 +185,7 @@ const giants=(()=>{
   }
   // A guardian strides over most crests. Once in each circuit of five
   // traverses it leaves the ground, and the landing is felt for miles.
-  const leaps=((leg%legs)+legs)%legs===3
+  const leaps=((leg%legs)+legs)%legs===3&&!(t>=o.lameAt&&(o.pace<1||leg===o.grounded))
   const flight=leaps?(d-o.crest+1.5)/3:0,u=sat(flight),air=4*u*(1-u)
   const tuck=smooth(0,.79,air),compress=leaps?88*smooth(.42,0,Math.abs(flight+.09))+104*smooth(.38,0,Math.abs(flight-1.07)):0
   const left=plant(o,r,0,total,cs,sn,tuck),right=plant(o,r,1,total,cs,sn,tuck)
@@ -171,14 +194,13 @@ const giants=(()=>{
   o.air=air;o.progress=d
   o.z=floor-22+leap
   const age=t-o.last,wind=t-o.attack,death=t-o.dead
-  if(age>240&&o.last!==-1e12){o.condition.fill(1);o.last=-1e12;o.hp=hp;o.dead=-1e12;o.locks=3}
   const phase=t*.51+o.seed,hit=smooth(.78,0,age)
   // Examine the verge during alternate rest stops. Ease into the crouch
   // before pitching the head. Both feet are held throughout the pause.
   const cycle=clock(o,t)+17,stop=Math.floor(cycle/240),f=cycle-stop*240
   const inspect=o.inspect=stop%2===1?smooth(0,14,f)*smooth(34,23,f)*smooth(.2,2,age)*smooth(2,4,t-(o.reach??-100)):0
   const lean=inspect*162+11*Math.sin(phase*.7)-hit*28+Math.max(-38,Math.min(67,grade*.42))+pace*25
-  const bob=-inspect*137+10*Math.sin(phase)+hit*14+12*pace*Math.sin(step*2)*(1-tuck)-22*air
+  const bob=-Math.max(inspect*137,sag(o,t))+10*Math.sin(phase)+hit*14+12*pace*Math.sin(step*2)*(1-tuck)-22*air
   const ew=(o.kind?79:23)+lean
   o.eye=[o.x+ew*o.k*cs,o.y+ew*o.k*sn,o.z+(1079+bob)*o.k]
   o.row=[o.x,o.y,o.z,o.k,yaw,o.kind,phase%TAU,age,o.hp?-1:death*6.7/falling,wind*1.6/windup,bob,lean,o.born<0?1:sat((t-o.born)/settle),pace*(1-tuck),mix((left-floor+22)/o.k,22,tuck)+r.legs[0].lift,mix((right-floor+22)/o.k,22,tuck)+r.legs[1].lift]
@@ -220,6 +242,17 @@ const giants=(()=>{
  function wildCell(id){
   let h=Math.imul(id^(id>>>16),0x7feb352d);h=Math.imul(h^(h>>>15),0x846ca68b)
   return ((h^(h>>>16))>>>0)%64===0
+ }
+ // The wind of an explosion strikes every limb at once.
+ function blast(){
+  if(room||!m)return
+  const t=liveWorld.now()
+  for(const o of near){
+   const w=o.hp&&shockwave.crossed(o.x,o.y,600*o.k)
+   if(!w||w.wind<25)continue
+   for(let part=1;part<6;part++)things.harm('titan',o.condition,part,9*(w.wind/110)**2,1)
+   o.last=t;hobble(o,t)
+  }
  }
  // Only the world update can issue impacts. Targeting, replays and
  // interpolation can evaluate pose at arbitrary times without side effects.
@@ -371,7 +404,7 @@ const giants=(()=>{
   c[252]=near.length
   if(!felt&&t>=impactAt){felt=true;if(force>.16&&s.walk)globalThis.instruments?.buzz?.('stride')}
   introduce(t,x,y)
-  near.forEach((o,i)=>{impacts(o,t,x,y);attention[i]=o.inspect;soleData.set(o.rig.soles,i*8);feetData.set(o.rig.feet,i*4);cross.set(o.rig.cross,i*75);bodies.set(o.row,i*16);ridges.set(o.spine,i*100);if(o.reach!=null)palms.set(handPose(o,t),i*4);else palms[i*4+3]=0})
+  near.forEach((o,i)=>{impacts(o,t,x,y);attention[i]=o.inspect;soleData.set(o.rig.soles,i*8);feetData.set(o.rig.feet,i*4);cross.set(o.rig.cross,i*75);bodies.set(o.row,i*16);ruins[i]=o.condition.reduce((bits,v,j)=>v?bits:bits|1<<j,0);ridges.set(o.spine,i*100);if(o.reach!=null)palms.set(handPose(o,t),i*4);else palms[i*4+3]=0})
  }
  liveWorld.on(4,(a,event)=>{
   if(!a||event.age>540)return
@@ -416,12 +449,14 @@ const giants=(()=>{
   }
   const [tx,ty,tz]=o.eye,ship=quality>=3,gem=quality===2||quality===4
   const distance=Math.hypot(o.x-x,o.y-y)
-  if(distance>reach+35||distance<range-35)return
+  if(distance>reach+35)return
   if(event.age<.52)flashes.push({t,x,y,z,tx,ty,tz:gem?tz:tz-267})
   const part=gem?1:a[7]||0
   if(part>0){
-   o.condition[part]=Math.max(0,o.condition[part]-(gem?1/hp:ship?.24:.13))
-   o.last=t
+   // A crown hit shakes the whole head. Ship guns count for two rifles.
+   const hit=things.harm('titan',o.condition,part,gem?7.7/hp:ship?1.85:1,1)
+   o.last=t;hobble(o,t)
+   if(hit.broke&&event.mine&&event.age<4&&!gem)notify(o.name+' · '+hit.name+' ruined'+(part===1?' · No more lightning':part===2?' · It can no longer throw':part>3?' · It can barely walk':''))
   }
   if(gem){
    o.hp--;o.last=t
@@ -432,8 +467,10 @@ const giants=(()=>{
    }
    if(!o.hp){o.dead=t;if(event.age<4&&camera)voice(o,camera.x,camera.y,o.d,1.2);return}
   }
-  if(t-o.attack<3.7+.55*(2-o.condition[2]-o.condition[3]))return
-  const angle=Math.atan2(y-o.y,x-o.x),error=(gem?5:10)*seed*(2-o.condition[1])
+  const {work,sense}=things.able('titan',o.condition)
+  // The left arm throws and the head strikes with lightning.
+  if(!o.condition[2]&&!sense||t-o.attack<3.7+1.1*(1-work))return
+  const angle=Math.atan2(y-o.y,x-o.x),error=(gem?5:10)*seed*(sense?2-sense:9)
   const ex=x+Math.cos(19*seed)*error,ey=y+Math.sin(19*seed)*error
   const floor=m.elevation(ex,ey)
   const end=[ex,ey,ship?Math.max(z,floor):floor]
@@ -441,9 +478,9 @@ const giants=(()=>{
   if(event.age<2&&camera&&o.d)voice(o,camera.x,camera.y,o.d)
   const dx=Math.cos(o.yaw),dy=Math.sin(o.yaw)
   const start=[o.x+o.k*(203*dx-248*dy),o.y+o.k*(203*dy+248*dx),o.z+1017*o.k]
-  const duration=3.6+distance/1180+.35*(2-o.condition[4]-o.condition[5])
-  if(event.age<windup+duration+2)rocks.push({t,start,end,duration,ship,done:false,impact:t+windup+duration,owner:o})
-  if(event.age<4)blasts.push({t,owner:o,end:[x,y,z],done:false})
+  const duration=3.6+distance/1180
+  if(o.condition[2]&&event.age<windup+duration+2)rocks.push({t,start,end,duration,ship,done:false,impact:t+windup+duration,owner:o})
+  if(sense&&event.age<4)blasts.push({t,owner:o,end:[x,y,z],done:false})
  }
  liveWorld.on(0,receive)
  function aim(o,x,y,z){
@@ -463,7 +500,7 @@ const giants=(()=>{
  }
  const canFly=()=>!s.walk&&!s.landed&&!s.auto&&!s.launch&&!s.homing&&!s.trip&&s.body===(globalThis.groundId||0)&&s.h<3200
  function locate(id){
-  const available=near.filter(o=>o.hp&&o.d<=reach&&o.d>=range)
+  const available=near.filter(o=>o.hp&&o.d<=reach)
   if(!available.length)return notify('No giant nearby · F2 to summon')
   const o=available.find(o=>o.id===id)||available[(available.findIndex(o=>o.id===chosen)+1)%available.length]
   chosen=o.id
@@ -718,15 +755,18 @@ const giants=(()=>{
     const by=marksman.missText(round)
     if(trail.chase)notify('Miss · '+trail.chaseText())
     else if(by)notify('Miss · '+by)
-    else if(close)notify(o.d<range?'Fire from 0.6–5.9 km away':'No clear hit · Aim at the jewel')
+    else if(close)notify('No clear hit · Aim at the jewel')
     else notify(end?'Miss · Struck '+Math.round(round.gone)+' m away':'Miss')
    })
    return
   }
   if(!o||!o.hp||(!hit&&aim(o,x,y,z).diff>.26))return notify('Miss · 5 to locate · F2 to summon')
-  if(o.d<range||o.d>reach)return notify('Fire from 0.6–5.9 km away')
+  if(o.d>reach)return notify('Fire from within 5.9 km')
   if(!hit){notify('No clear hit · Aim at the jewel');return}
-  if(hit<0)notify('Stone armor · Aim higher at the crown jewel')
+  if(hit<0){
+   const part=m.scopePart(),name=things.bodies.titan[part].name
+   notify(part?o.name+' · '+name+' · '+Math.round(100*o.condition[part])+'%':name+' · Try a limb or the crown jewel')
+  }
   liveWorld.post([0,o.id,(ship?2:0)+(hit>0?2:1),...(ship?pilot():[x,y,z]),Math.random()*2-1,m.scopePart()])
  }
  // A drawn rifle keeps animals in view far out, and the sight farther
@@ -933,5 +973,5 @@ const giants=(()=>{
   ctx.restore()
  }
  function hide(){huntView(false);layer.hidden=alert.hidden=cannon.hidden=palm.hidden=route.hidden=plate.hidden=true;tailHint=null;camera=null;releaseAim()}
- return {frame,draw,attach,hide,equip,power(step){return scope&&!!globalThis.marksman?.change(step)},tremor,fire,key,zoom,magnification,releaseAim,locate,summon,approachTail,ride,interact,slash,canFly,stun(){stunned=liveWorld.now()+5;releaseAim()}}
+ return {frame,draw,attach,hide,equip,power(step){return scope&&!!globalThis.marksman?.change(step)},tremor,fire,key,zoom,magnification,releaseAim,locate,summon,approachTail,ride,interact,slash,canFly,blast,stun(){stunned=liveWorld.now()+5;releaseAim()}}
 })()

@@ -12,7 +12,7 @@ const crumple=(()=>{
  // force grows with depth. A trunk or post bites deeper than a flat wall.
  const firm=2.3
  const depthLimit=[.85,.7,.34,.34]
- const fresh=()=>({cage:new Float32Array(count*3),crush:[0,0,0,0],lost:0,dead:false,stamp:1})
+ const fresh=()=>({cage:new Float32Array(count*3),crush:[0,0,0,0],lost:0,condition:things.whole('vehicle'),dead:false,stamp:1})
  const of=b=>b.wreck??=fresh()
  // Push the cage at a point of the body, in metres forward, right and up.
  // Reach is how far the fold travels into the body along the push.
@@ -54,7 +54,24 @@ const crumple=(()=>{
   const q=of(b)
   if(q.lost>>parts[name]&1)return false
   q.lost|=1<<parts[name];q.stamp++
+  const part=partOf(name)
+  if(part)q.condition[part]=0
   return true
+ }
+ // The parts a vehicle cannot do without, in the order of things.bodies.
+ const partOf=name=>name==='engine'?1:name.startsWith('wheel')?2+Number(name[5]):0
+ // A burst tire leaves the wheel on its rim.
+ const flat=(b,i)=>!!b.wreck&&!b.wreck.condition[2+i]&&!(b.wreck.lost>>i&1)
+ // How much of its hold on the road is left. A missing wheel holds nothing.
+ const grip=b=>b.wreck?things.able('vehicle',b.wreck.condition).move-.11*(4-wheels(b)):1
+ // More bad wheels on one side pull that way. Below 0 is to the left.
+ const pull=b=>b.wreck?[0,1,2,3].reduce((n,i)=>n+(i%2?1:-1)*(b.wreck.lost>>i&1?1.6:flat(b,i)?1:0),0):0
+ // Something small and fast lands on one part.
+ function pierce(b,part,points){
+  const q=of(b),hit=things.harm('vehicle',q.condition,part,points,100)
+  q.stamp++
+  if(hit.ends)q.dead=true
+  return hit
  }
  const wheels=b=>b.wreck?[0,1,2,3].filter(i=>!(b.wreck.lost>>i&1)).length:4
  // Which parts have torn loose by now, at this speed of the crash in m/s. The
@@ -92,6 +109,6 @@ const crumple=(()=>{
   v.data[start]=+!!q;v.data[start+1]=q?.lost||0
   if(q)v.data.set(q.cage,start+2)
  }
- return {firm,stiff,parts,dent,fold,faceOf,crushOf,resist,torn,lose,has,wheels,draw,of,count,size}
+ return {firm,stiff,parts,dent,fold,faceOf,crushOf,resist,torn,lose,has,wheels,flat,grip,pull,pierce,draw,of,count,size}
 })()
 globalThis.crumple=crumple
