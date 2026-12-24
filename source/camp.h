@@ -735,7 +735,7 @@ void swingPose(const Swing& s,bool axe,V o,V front,V right,V up,float bob,V &g,V
   edge=norm(bit-axis*dot(axis,bit));
 
 }
-extern float pilot[64];
+extern float pilot[80];
 // A carried load settles just after each footfall, on the boots' own clock.
 float carryBob(){return .008f*sin1(T*1.7f)+.016f*sat(params[129]*.28f)*sin1(2*pilot[5]-.7f);}
 // 0 at a walk, 1 at a full run.
@@ -774,7 +774,7 @@ API(trunkAim) float* trunkAim(float x,float y,float eye,float yaw,float pitch,fl
 U skinTone(int style,float code);
 #include "people.h"
 #include "outfits.h"
-float pilot[64]; // +41 personal flight, +42 ledge transfer, +43..45 hand hold from the eye, +46 has a hold, +47 crouch, +48..62 climbing and falling, +63 slower in low gravity
+float pilot[80]; // +41 personal flight, +42 ledge transfer, +43..45 hand hold from the eye, +46 has a hold, +47 crouch, +48..62 climbing and falling, +63 slower in low gravity
  // +16 canopy opening, +17 seat, +18 signed step over the rim, +19 saddle half-width
 // +20 seated ankle drop, +21 helmet glance, +22 use gesture
 // +23 grounded, +24..26 body shift, +27..32 left and right ankle targets
@@ -782,6 +782,8 @@ float pilot[64]; // +41 personal flight, +42 ledge transfer, +43..45 hand hold f
 // Climbing and vaulting: +48 active, +49 chest lean, +50 sink, +51..54 and
 // +55..58 the left and right hand in the boot targets' axes with a hold
 // weight, +62 progress. +59 is a long fall, +61 a full run.
+// +64..67 the ground under the left and right boot, rise per metre toward the
+// toe and toward the right.
 API(playerPose) float* playerPose(){return pilot;}
 // +33 contact compression, approach, vertical speed, swimming, stroke
 // phase, climb, flight release weight. The same shoulder drives the arm and tool.
@@ -1190,8 +1192,18 @@ void legs(V o,Motion &m){
   V side=r*k;
   V toe=norm(f*(1-.61f*fly)-u*(.86f*fly));
   if(roll)toe=toe*cos1(roll)+norm(cross(r,toe))*sin1(roll);
-  equipment::boots(b,c,toe,r,u);
-  suitLeg(style,a,b,c,toe,r,k);
+  V level=r;
+  if(planted){
+   // The sole lies on the ground, and the ankle stands square above it.
+   const float *lie=pilot+(k<0?64:66);
+   if(lie[0]||lie[1]){
+    V n=norm(u-f*lie[0]-r*lie[1]);
+    c=c+(n-u)*.111f;
+    toe=norm(toe+u*(dot(toe,f)*lie[0]));level=norm(r+u*lie[1]);
+   }
+  }
+  equipment::boots(b,c,toe,level,u);
+  suitLeg(style,a,b,c,toe,level,k);
   if(dive){
    float ripple=load*(.078f*sin1(17*T+k)+.042f*sin1(33*T+2*k));
    V a=o+shoulderAxis*(k*.274f)-u*.293f;

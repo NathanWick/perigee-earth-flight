@@ -403,7 +403,20 @@ function footCadence(q){
 // Each stride floats where gravity is low. Highest midway between two boots.
 function footLope(q,speed=q.v,phase=q.stride||0){
  const slow=1-footTempo(q)
- return slow>0?.21*slow*smooth(.4,3,speed)*Math.cos(phase)**2:0
+ return slow>0?.21*slow*smooth(.4,3,speed)*Math.sin(phase)**2:0
+}
+// Where a boot is in its step: `fore` from -1 behind to 1 ahead, `lift` 0 to
+// 1. A boot carries the body midway, at half a turn, and moves back exactly as
+// fast as the ground does while it is down, so it never slides. `length` is
+// how far it reaches from the hip and `pace` the metres covered in a radian.
+function bootStep(phase,length,pace){
+ const turn=2*Math.PI,a=phase-Math.PI-turn*Math.floor((phase-Math.PI)/turn+.5)
+ // At a crawl one boot takes over as the other lifts, and steps are short.
+ const down=Math.max(.5,Math.min(1.5,length/Math.max(.001,pace))),size=Math.min(1,down*pace/length)
+ if(Math.abs(a)<=down)return {fore:-a/down*size,lift:0,down:true}
+ const u=((a<0?a+turn:a)-down)/(turn-2*down)
+ // It trails on for a moment as it leaves the ground.
+ return {fore:(2*u*u*(3-2*u)-1-1.4*u*(1-u)*(1-2*u))*size,lift:Math.sin(Math.PI*u),down:false}
 }
 // Yaw remains the sightline for tools. The body holds its heading during
 // a stationary orbit, including when the camera passes the front of the suit.
