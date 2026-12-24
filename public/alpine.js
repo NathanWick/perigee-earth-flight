@@ -2883,16 +2883,18 @@ const alpine=(()=>{
    const k=i?1:-1,b=bootStep(phase+(k>0?0:Math.PI),span,pace),spot=natural(k,b);(plan.spot??=[])[i]=spot
    let f=plan.feet[i]
    if(idle){
-    // Come to rest on something that holds the whole sole.
+    // Come to rest on something that holds the whole sole, and try only once
+    // from one place: the best spot may be a good way off.
+    const tried=plan.tried??=[null,null],again=!tried[i]||Math.hypot(tried[i][0]-x,tried[i][1]-y)>.05
     const rest=[x+rx*k*width-.01*fx,y+ry*k*width-.01*fy],at=f?.down?f:null
-    if(f&&!f.down&&f.timed==null){f=begin(f,{x:f.at.x,y:f.at.y,z:f.at.z},foothold(...rest,true),0);f.timed=0}
+    if(f&&!f.down&&f.timed==null){f=begin(f,{x:f.at.x,y:f.at.y,z:f.at.z},foothold(...rest,true),0);f.timed=0;tried[i]=[x,y]}
     if(!f){
      const s=plan.rested===undefined||Math.hypot(plan.rested[0]-x,plan.rested[1]-y)>.02?sole(...rest):null
-     if(s&&(s.bad>.02||Math.abs(s.z-base)>.05)){f=begin(null,hold(...spot),foothold(...rest,true),0);f.timed=0}
-    }else if(at&&Math.hypot(at.x-rest[0],at.y-rest[1])>.24&&!(plan.feet[1-i]?.timed>=0)){
-     f=begin(f,{x:at.x,y:at.y,z:at.z},foothold(...rest,true),0);f.timed=0
+     if(s&&(s.bad>.02||Math.abs(s.z-base)>.05)){f=begin(null,hold(...spot),foothold(...rest,true),0);f.timed=0;tried[i]=[x,y]}
+    }else if(at&&again&&Math.hypot(at.x-rest[0],at.y-rest[1])>.24&&!(plan.feet[1-i]?.timed>=0)){
+     f=begin(f,{x:at.x,y:at.y,z:at.z},foothold(...rest,true),0);f.timed=0;tried[i]=[x,y]
     }
-   }else if(b.down){
+   }else if((plan.tried=null,b.down)){
     // A walker who slows down keeps each boot on the ground for longer. One
     // that had only just left goes back, one in full swing carries on.
     if(f&&!f.down&&f.timed==null&&!(f.w>=.7))f=f.w<.12?{...f.at,down:true,at:f.at,off:[0,0,0]}:f
@@ -3865,7 +3867,8 @@ const alpine=(()=>{
   p.diveView=!!p.submarine||!!(p.walk&&!p.mirror&&(s.rover?.sub||p.swim&&config[21]+config[2]<-.04&&m.oceanDepth?.(renderX,renderY)>0))
   const shot=!p.diveView&&cost('strikes',()=>globalThis.worldEvents?.atmosphere(p)),burning=cost('wildfire',()=>globalThis.wildfire?.layer(p))
   const banks=!p.diveView&&cost('clouds',()=>globalThis.atmosphere?.layer?.(p,w,h,true))
-  const layer=p.diveView?[]:mistOrder(shot?.sheets||[],[shot?.puffs,burning,banks],!!renderer)
+  const airs=!p.diveView&&typeof giants!=='undefined'&&cost('titans',()=>giants.airs?.(p,w,h,!renderer))
+  const layer=p.diveView?[]:mistOrder(shot?.sheets||[],[shot?.puffs,burning,banks,airs],!!renderer)
   const soil=!p.diveView&&globalThis.garden?.soilLayer?.(p,w,h)
   m.diveView?.(+p.diveView)
   if(typeof metro!=='undefined')metro.tend(p,renderX,renderY)

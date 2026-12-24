@@ -66,6 +66,8 @@ for(let a=0;a<6;a++){
  for(let i=0;i<500&&ground(...g.local())<m.elevation(...g.local())+.2;i++)g.walkStep(s,{forward:1})
  for(let i=0;i<200;i++)g.walkStep(s,{})
  for(const b of body().boots)assert(Math.abs(b.z-ground(b.x,b.y))<.12&&b.z>ground(b.x,b.y)-.02,'standing on the edge')
+ const before=body().boots.map(b=>[b.x,b.y])
+ for(let i=0;i<240;i++){g.walkStep(s,{});body().boots.forEach((b,j)=>assert(Math.hypot(b.x-before[j][0],b.y-before[j][1])<.02,'boots stay put while standing'))}
 }
 // Level ground knows nothing of all this.
 g.at(0,-120);start(0,-120,.4,true)
