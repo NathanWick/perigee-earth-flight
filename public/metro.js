@@ -191,6 +191,7 @@ globalThis.metro=(()=>{
    uniform vec4 cityFrame; // camera from the south-west corner, grade, on
    uniform sampler2D cityBlocks;
    uniform float cityNight;
+   uniform vec4 cityAge; // paint used up, asphalt faded, grass, spare
    float cityGrain(vec2 p){return texture(grass,p/64.).g-.46;}
    // Whole numbers. Some drivers return six as a hair under six.
    vec4 cityBlock(vec2 c){return floor(texelFetch(cityBlocks,ivec2(clamp(c,vec2(0.),vec2(${columns-1}.,${rows-1}.))),0)*255.+.5);}
@@ -232,6 +233,9 @@ globalThis.metro=(()=>{
         float side=band(off-3.35,.05,px)*.7;if(side>mark){mark=side;ink=vec3(.83);}}
       }
      }
+     // Traffic and frost take the paint off in flakes.
+     if(cityAge.x>0.)mark*=smoothstep(cityAge.x*1.25-.25,cityAge.x*1.25,clamp(.5+1.1*grit+.7*blotch,0.02,1.));
+     col=mix(col,vec3(.467,.467,.435)*(1.+.5*grit*fade+.5*blotch),cityAge.y*.6);
      float iron=1.-smoothstep(.31,.34,length(vec2(mod(along+7.,34.)-17.,off-1.7)));
      col=mix(col,vec3(.12,.12,.125)*(1.+.8*step(.5,fract(along*9.))),iron*fade);
      col=mix(col,ink*(1.+.5*grit),clamp(mark,0.,1.)*(.82+.6*blotch));
@@ -263,6 +267,17 @@ globalThis.metro=(()=>{
       col=mix(vec3(.66,.58,.48),vec3(.53,.40,.33),band(ring,.09,px/5.))*(1.+.3*grit*fade)*(1.-.12*joint);
      }
      col=mix(col,vec3(.70,.69,.66),(1.-smoothstep(.13,.17+px,road))*step(road,.4+px));
+    }
+    if(cityAge.z>0.&&(road<0.||ax<12.||ay<9.||block.r<2.5||block.r==5.||block.r>6.5)){
+     // Cracks open first, and grass follows them out from the gutters.
+     float vein=px<.6?min(abs(cityGrain(p*1.3+7.)),abs(cityGrain(p.yx*2.1+31.))):.06,soil=cityGrain(p*.35+3.)+.5*blotch;
+     vec2 seam=abs(fract(p/1.5)-.5);
+     if(road>0.)vein=min(vein,.18*(.5-max(seam.x,seam.y)));
+     float near=1.-smoothstep(.05,.6,px);
+     col*=1.-.55*near*cityAge.z*(1.-smoothstep(.008,.02,vein));
+     float gutter=exp(-abs(road)*.9),grow=cityAge.z*(.46+.35*gutter)+soil*1.3-.32;
+     float sod=max(smoothstep(.0,.12,grow-.25),(1.-smoothstep(.02,.02+.09*cityAge.z,vein))*smoothstep(-.1,.1,grow)*.9);
+     col=mix(col,mix(vec3(.24,.33,.14),vec3(.40,.44,.21),clamp(.5+1.2*grit+blotch,0.,1.)),clamp(sod,0.,1.)*.92);
     }
     // Pools under the street lamps, on the same spacing as the posts.
     float glow=0.;
@@ -328,6 +343,7 @@ globalThis.metro=(()=>{
   in vec3 ray,local,face;
   uniform vec3 camera,sun,ambient,haze;uniform vec4 air; // density, veil, wet, clarity
   uniform vec2 handoff;uniform float night,grade,clockTurn;uniform vec4 fall;
+  uniform vec4 old; // walls: share worn, moss, years, colour underneath
   uniform highp sampler2D grass;
   ${shadowMaps.shader}
 uniform sampler2D letters;
@@ -399,7 +415,7 @@ uniform sampler2D letters;
     bool indoor=(flags&2u)!=0u,back=dot(dir,n)>0.;
    vec3 world=ray+camera,p=local+extent;
    float px=dist*${(1/700).toFixed(6)}/max(.12,abs(dot(dir,n)));
-   vec3 col=base;float glow=0.;vec3 light_=vec3(0.);bool lit=true;
+   vec3 col=base;float glow=0.,hold=1.;vec3 light_=vec3(0.);bool lit=true;
    // Metres along the visible face, and up it.
    int side=abs(n.x)>.5?(n.x>0.?1:3):(n.y>0.?2:0);
    float len=(side&1)==1?2.*extent.y:2.*extent.x;
@@ -553,7 +569,7 @@ uniform sampler2D letters;
    else if(what==11u){
     vec3 r=reflect(dir,n);
     col=base;
-    if(look==1u&&n.z<.55&&p.z>.09&&p.z<2.*extent.z-.05&&abs(fract(s/len*2.)-.5)<.46)col=vec3(.09,.115,.14);
+    if(look==1u&&n.z<.55&&p.z>.09&&p.z<2.*extent.z-.05&&abs(fract(s/len*2.)-.5)<.46){col=vec3(.09,.115,.14);hold=.4;}
     vec3 sky=mix(haze,vec3(.4,.55,.75),clamp(r.z,0.,1.));
     col=mix(col,sky,.10+.5*pow(1.-abs(dot(dir,n)),4.));
    }else if(what==12u||what==13u){
@@ -625,6 +641,40 @@ uniform sampler2D letters;
       for(int k=0;k<2;k++){float b=k==0?clockTurn:clockTurn*12.;vec2 e=vec2(sin(b),cos(b));float l=dot(q,e);if(l>-.4&&l<(k==0?1.8:2.7)&&abs(q.x*e.y-q.y*e.x)<(k==0?.16:.1))col=vec3(.1);}
       glow=night*.9*step(r,3.25);}}
    }
+   if((flags&8u)!=0u){
+    // Years outdoors: how much of the skin is gone, and what lies under it.
+    uint bare_=uint(info.w);
+    vec3 under=vec3(float(bare_>>16u&255u),float(bare_>>8u&255u),float(bare_&255u))/255.;
+    bool rusts=what==0u||what==11u||what==21u;
+    vec2 q=wall+info.z*vec2(7.3,3.9);
+    float spot=.7*tex(q*.43)+.6*tex(q*1.9),low=rusts?.16*(1.-smoothstep(0.,.9,world.z-grade)):0.,wide=rusts?.07:.34;
+    float gone=smoothstep(-wide,wide,spot+low+(info.y-.5)*1.05);
+    col=mix(col,under*(1.+(rusts?1.5:.5)*(tex(q*.27+.3)+.45*tex(q.yx*1.13))),hold*gone*mix(.8,1.,info.y));
+    glow*=1.-info.y;
+   }else if(old.z>0.&&!indoor&&(what==1u||what==3u||what==4u||what==6u||what==7u||what==16u||what==21u||what==23u||what==26u)){
+    // Rain draws soot down a wall in streaks. Moss keeps to the damp foot,
+    // ledges and north sides, and ivy climbs some buildings from the street.
+    uint bare_=uint(old.w);
+    vec3 soot=vec3(float(bare_>>16u&255u),float(bare_>>8u&255u),float(bare_&255u))/255.,green=vec3(.30,.41,.19);
+    bool upright=abs(n.z)<.5;
+    float up=world.z-grade,mine=what==1u?h1(info.x+2.7):.5;
+    vec2 q=upright?wall:world.xy;
+    float big=tex(q*.021+mine),fine=tex(q*.31);
+    float streak=upright?tex(vec2(q.x*.23+mine,q.y*.011)):big,foot=upright?exp(-up*.35):0.;
+    float grime=clamp(old.x*(.55+1.7*streak+1.1*big+.5*foot)*(.7+.6*mine),0.,.8);
+    float moss=clamp(old.y*(1.6*foot+(upright?.16+.22*max(0.,n.y):.75)+1.4*big+.6*fine),0.,.85);
+    if(lit){col=mix(col,soot*(1.+.6*fine),grime);col=mix(col,green*(1.+1.3*fine),moss);}
+    else light_=mix(light_,soot*ambient*.55,grime*.75); // dust on the glass
+    if(what==1u&&upright&&mine>.35&&up<(old.z-18.)*(.09+.29*mine)){
+     float x=world.x+world.y,run=tex(vec2(x*.0041,mine*9.))+.5*tex(vec2(x*.013,mine*5.+.5));
+     float reach=max(0.,old.z-18.)*(.05+.16*mine)*clamp(.75+2.4*run,.12,1.8);
+     mat2 turn=mat2(.83,.56,-.56,.83);vec2 v=turn*vec2(x,up);
+     float leaf=.75*tex(v*.53+mine)+.6*tex(v.yx*.173);
+     float cover=1.5*tex(v*.0137+mine)+.9*tex(v.yx*.037)+.34*(1.-up/max(reach,1.))-.06-(lit?0.:.17);
+     float ivy=step(up,reach)*smoothstep(-.05,.05,cover+.55*leaf);
+     if(ivy>.5){lit=true;col=mix(vec3(.15,.23,.09),vec3(.37,.48,.21),clamp(.5+2.4*leaf,0.,1.));glow=0.;}
+    }
+   }
    if(what!=1u&&back&&code.x==0u&&what!=9u)n=-n;
    if(lit){
     if(indoor){
@@ -689,7 +739,7 @@ uniform sampler2D letters;
   compile(gl.VERTEX_SHADER,vertex,program);compile(gl.FRAGMENT_SHADER,fragment(),program)
   gl.linkProgram(program)
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
-  const at={};for(const k of ['fall','hinge','swing','axes','focal','camera','player','eastRatio','shut','sun','ambient','haze','air','handoff','night','grade','clockTurn','grass','letters','active_[0]','activeCount','hearth[0]','fireCount','sunMaps','lampMaps','sunFrame[0]','sunTilt[0]','sunStrength'])at[k]=gl.getUniformLocation(program,k)
+  const at={};for(const k of ['fall','hinge','swing','axes','focal','camera','player','eastRatio','shut','sun','ambient','haze','air','handoff','night','grade','clockTurn','old','grass','letters','active_[0]','activeCount','hearth[0]','fireCount','sunMaps','lampMaps','sunFrame[0]','sunTilt[0]','sunStrength'])at[k]=gl.getUniformLocation(program,k)
   const {data,ranges}=solids(),mesh=gl.createBuffer()
   gl.bindBuffer(gl.ARRAY_BUFFER,mesh);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW)
   function batch(){
@@ -923,7 +973,7 @@ uniform sampler2D letters;
    gl.uniformMatrix3fv(at.axes,false,u.axes);gl.uniform2fv(at.focal,u.focal);gl.uniform3fv(at.camera,u.camera);gl.uniform3fv(at.player,player)
    gl.uniform1f(at.eastRatio,u.east);gl.uniform1f(at.shut,+!!ride);gl.uniform3fv(at.sun,u.sun);gl.uniform3fv(at.ambient,u.ambient);gl.uniform3fv(at.haze,u.haze)
    gl.uniform4fv(at.air,u.air);gl.uniform2fv(at.handoff,u.handoff)
-   gl.uniform1f(at.night,u.night);gl.uniform1f(at.grade,grade);gl.uniform1f(at.clockTurn,u.clock)
+   gl.uniform4fv(at.old,wear().subarray(0,4));gl.uniform1f(at.night,u.night);gl.uniform1f(at.grade,grade);gl.uniform1f(at.clockTurn,u.clock)
    gl.uniform4f(at.fall,0,0,0,grade)
    gl.uniform1i(at.activeCount,active.length/4);if(active.length)gl.uniform4fv(at['active_[0]'],active)
    gl.uniform1i(at.fireCount,u.fires);if(u.fires)gl.uniform4fv(at['hearth[0]'],u.lights,0,16)
@@ -986,6 +1036,9 @@ uniform sampler2D letters;
  // The trees of the nine blocks around the player are ordinary trees, open to
  // every tool. The ones beyond are drawn with the streets.
  let planting=0
+ // What the date has done to walls and streets. The engine works it out.
+ const unworn=new Float32Array(8)
+ const wear=()=>m?.metroAge?new Float32Array(m.memory.buffer,m.metroAge(),8):unworn
  const stance=(q,x,y,z)=>q?.walk&&!q.godSurvey?[x+(q.bodyX||0),y+(q.bodyY||0),Number.isFinite(q.feet)?q.feet:z]:[x,y,z]
  function tend(q,x,y){
   if(!m?.metroPlant)return
@@ -1013,6 +1066,6 @@ uniform sampler2D letters;
   known=now
   return fresh.map(describe)
  }
- return {describe,losses,tend,things,get tips(){return tips},get live(){return performance.now()-drawn<400},get falls(){return falls},open,place,occupied,name,trading,stalls,action,use,step,travel,inside,where,title,attach,ground,span,pitch,columns,rows,shopNames,
+ return {describe,losses,wear,tend,things,get tips(){return tips},get live(){return performance.now()-drawn<400},get falls(){return falls},open,place,occupied,name,trading,stalls,action,use,step,travel,inside,where,title,attach,ground,span,pitch,columns,rows,shopNames,
   get centre(){return centre},get grade(){return grade},get west(){return west},get south(){return south},get square(){return square},get riding(){return ride},get stats(){return stats},get mesh(){return m}}
 })()

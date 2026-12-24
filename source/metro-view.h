@@ -18,11 +18,15 @@ void facade(const Item &q,bool open,V col,float d){
  const float bottom=q.z-q.hz,top=q.z+q.hz,rise=q.data[1],entry=q.data[2];
  if(d>260&&!open){block(q,col*.86f,bottom,top);return;}
  const V dark=mix(rgb(0x2b3742),col,.18f);
+ // Ivy, storey by storey.
+ const float vines=(wear()[2]-18)*(.05f+.16f*rand1(U(q.data[0])));
+ const V bare=col;
  float z=entry?ground+plinth:bottom;
  if(entry&&z>bottom)block(q,col*.7f,bottom,z);
  for(int i=0;i<64&&z<top-.3f;i++){
   float next=mn(top,z+(i||!entry?rise:entry)),sill=i||!entry?z+.85f:z,head=mx(sill,next-.8f);
   if(count>CAP-9000)return;
+  col=mix(bare,rgb(0x46602f),.7f*sat((vines-z+ground)/6));
   if(sill>z)block(q,col,z,sill);
   if(!open)block(q,dark,sill,head);
   else for(int s=-1;s<=1;s+=2)for(int t=-1;t<=1;t+=2){
@@ -38,9 +42,14 @@ void draw(const Item &q,float limit){
  if(d-r>mn(limit,60+r*140)||!visible(c,r))return;
  space(c,0,1,d);
  V col=rgb(q.tint);
+ if(q.flags&Weathered)col=mix(col,rgb(U(q.data[3])),q.data[1]);
  if(q.shape==Oval){oval(c,{q.hx,q.hy,q.hz},col,d<30?7:5);return;}
  if(q.shape==Pillar){rod({q.x,q.y,q.z-q.hz},{q.x,q.y,q.z+q.hz},q.hx,q.hx,col,d<25?8:5,true);return;}
  block(q,col,q.z-q.hz,q.z+q.hz);
+}
+V walled(U tint){
+ const float *a=wear();const V c=rgb(tint);
+ return a[2]>0?mix(mix(c,rgb(U(a[3])),a[0]*.6f),rgb(0x5f7a3a),a[1]*.2f):c;
 }
 void draw(){
  if(!ready||gpu||shadowPass||!inside(X,Y,1500)||h>900)return;
@@ -77,8 +86,8 @@ void draw(){
   if(d-r>1400||!visible(c,r))continue;
   bool open=false;for(int t=0;t<n;t++)open|=near[t]==id;
   space(c,0,1,d);
-  if(q.material==Facade)facade(q,open,rgb(q.tint),d);
-  else if(q.hz>.7f||d<200)block(q,rgb(q.tint),q.z-q.hz,q.z+q.hz);
+  if(q.material==Facade)facade(q,open,walled(q.tint),d);
+  else if(q.hz>.7f||d<200)block(q,walled(q.tint),q.z-q.hz,q.z+q.hz);
  }
  if(feet<ground+90)for(int b=j-1;b<=j+1;b++)for(int a=i-1;a<=i+1;a++)
   if(a>=0&&b>=0&&a<columns&&b<rows){auto &q=scene(a,b);for(int t=0;t<q.count&&count<CAP-20000;t++)draw(q.items[t],110);}

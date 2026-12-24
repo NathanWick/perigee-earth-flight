@@ -5,7 +5,7 @@
 float dryland(float,float);
 namespace ages {
 constexpr float year=365.2425f;
-enum Kind {Grass,Shrub,Tree,Stone,Timber,Painted,Asphalt,Marking,River,kinds};
+enum Kind {Grass,Shrub,Tree,Stone,Timber,Painted,Asphalt,Marking,River,Iron,Coachwork,Cloth,Masonry,kinds};
 // The one table. Lifetimes are in years, different for each individual:
 // least+extra*random. A living kind starts again at the end of its life and
 // everything else ends there. Its shape holds for the share `whole`, then
@@ -20,7 +20,11 @@ constexpr Nature table[kinds]={
  {90,110,1323,false,.55f,45,.55f,0x9a958a,.20f},         // Painted
  {70,90,1324,false,.32f,14,.75f,0x77776f,.10f},          // Asphalt
  {14,22,1325,false,.10f,12,.60f,0x8f8f86,0},             // Marking
- {1100,0,1326,true}                                      // River: a bend travels its own length
+ {1100,0,1326,true},                                     // River: a bend travels its own length
+ {90,100,1327,false,.72f,34,.96f,0x6e4430,0},            // Iron: posts, signals, bins
+ {48,70,1328,false,.66f,20,.84f,0x623a28,0},             // Coachwork: a car left at the kerb
+ {30,40,1329,false,.60f,9,.90f,0xa39d8d,.16f},           // Cloth: canopies and painted boards
+ {900,900,1330,false,.60f,70,.62f,0x6d685d,.75f}         // Masonry: tall walls, streaked by soot and rain
 };
 float phase(float elapsed,float period){
  float cycles=elapsed/period;
@@ -51,6 +55,14 @@ V worn(V fresh,Kind kind,float years,float damp,float vary=.5f){
  V c=mix(fresh,rgb(n.bare)*(.90f+.20f*vary),n.most*years/(years+n.soon));
  float moss=n.moss*damp*years/(years+70)*sm(.18f,.85f,vary);
  return mix(c,rgb(0x5f7a3a)*(.85f+.3f*vary),moss);
+}
+// What the surface turns into, moss included, and how much of it has. For a
+// drawer that lays the change on in patches of its own.
+struct Skin {V bare;float worn;};
+Skin skin(Kind kind,float years,float damp,float vary){
+ auto &n=table[kind];
+ const float moss=n.moss*damp*years/(years+70)*sm(.18f,.85f,vary);
+ return {mix(rgb(n.bare)*(.90f+.20f*vary),rgb(0x5f7a3a)*(.85f+.3f*vary),moss),n.most*years/(years+n.soon)};
 }
 // The same for one thing standing at x,y since the world began.
 V weathered(V fresh,Kind kind,U id,float x,float y){

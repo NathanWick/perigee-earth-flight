@@ -24,7 +24,7 @@ struct Item {
 };
 enum Shape {Box,Pillar,AxleX,AxleY,Oval,GableX,GableY,CabinX,CabinY};
 enum Material {Plain,Facade,Roof,Brick,Wood,Tile,Carpet,Concrete,Glass,Leaves,Lamp,Paint,Door,Slide,Picture,Books,Shingle,Sign,Screen,Goods,Slab,Metal,Fabric,Stone,Signal,Grass,Clock,Rubble};
-enum Flag {Solid=1,Indoor=2,Hidden=4};
+enum Flag {Solid=1,Indoor=2,Hidden=4,Weathered=8};
 enum Zone {Downtown,Midtown,Residences,Rowhouses,Houses,Industry,Park,Plaza,Civic,Lot};
 enum Kind {Office,Flats,Hotel,Rowhouse,House,Shed,Library,Church,Museum,School,Hospital,Market,Garage,Tower};
 enum Use {Hall,Living,Bedroom,Bath,Kitchen,Desks,Meeting,Lobby,Suite,Classroom,Ward,Storage,Aisles,Reading,Nave,Gallery,Parking,Terrace,Belfry,
@@ -885,7 +885,7 @@ struct Sprout {float x,y,h;int kind;U look;};
 enum What {LampPost=1,Bench,Stall,Bin,Hydrant,TrafficLight,Car,Planter};
 struct Thing {float x,y,hx,hy,low,high;int what,state,first,count;};
 constexpr int thingCap=240,intact=-1,cleared=4;
-struct Street {int cell,count;U impact,stamp;Item items[1100];Index index;int trees;Sprout sprouts[160];int things;Thing list[thingCap];};
+struct Street {int cell,count,era;U impact,stamp;Item items[1100];Index index;int trees;Sprout sprouts[160];int things;Thing list[thingCap];};
 Street *growing=nullptr;
 struct Mark {
  Thing *t=nullptr;
@@ -1082,6 +1082,13 @@ void measure(const Item *q,Thing &t){
  t.hx=(x1-x0)*.5f;t.hy=(y1-y0)*.5f;t.x=(x0+x1)*.5f;t.y=(y0+y1)*.5f;
 }
 void settle(Street &q);
+// Years since the world began, in steps of half a year, and what they do to
+// a street. Both follow from the date alone; see street-age.h.
+enum Fate {Standing,Fallen,Gone};
+int era();
+const float *wear();
+Fate fate(int what,int x,int y);
+void decay(Street &q);
 // Going over right now, drawn by metro.js. The remains wait until it lands.
 struct Held {int x,y;bool on;};
 Held held[8];
@@ -1089,12 +1096,12 @@ Street &compose(Street &q,int i,int j,bool standing);
 Street &scene(int i,int j){
  int cell=i+j*columns;
  auto &q=streets[cell%streetSlots];
- if(q.count&&q.cell==cell&&q.impact==impactRevision&&q.stamp==stamps[cell])return q;
+ if(q.count&&q.cell==cell&&q.impact==impactRevision&&q.stamp==stamps[cell]&&q.era==era())return q;
  return compose(q,i,j,false);
 }
 Street &compose(Street &q,int i,int j,bool standing){
  int cell=i+j*columns;
- q.cell=cell;q.impact=impactRevision;q.stamp=stamps[cell];q.things=0;
+ q.cell=cell;q.impact=impactRevision;q.stamp=stamps[cell];q.era=era();q.things=0;
  struct State {Item *l;int n,c;Room *r;int k;Frame f;float z;B m;} old{list,listSize,listCap,roomList,roomCount,at,base,common};
  static Room unused[48];
  growing=&q;q.trees=0;
@@ -1143,8 +1150,9 @@ Street &compose(Street &q,int i,int j,bool standing){
   for(int k=0;k<13;k++)if(r(4)){Within q(avenueLot+12+k*6.6f,streetLot+9);car(r);}
  }
  if(!standing)settle(q);
+ if(q.era)decay(q);
  // An impact clears whatever stood on its crater and apron.
- if(damage::count||(brokenCount&&!standing)){
+ if(damage::count||((brokenCount||q.era)&&!standing)){
   int kept=0,t=0,start=0;
   for(int k=0;k<=listSize;k++){
    for(;t<q.things&&q.list[t].first+q.list[t].count<=k;t++)q.list[t].count=kept-mn(kept,start),q.list[t].first=start;
@@ -1160,16 +1168,29 @@ Street &compose(Street &q,int i,int j,bool standing){
  list=old.l;listSize=old.n;listCap=old.c;roomList=old.r;roomCount=old.k;at=old.f;base=old.z;common=old.m;
  return q;
 }
+int lotAt(float x,float y);
+// The way a thing goes over by itself: never into a building.
+int lean(const Street &q,const Thing &t){
+ float tall=0;for(int k=0;k<t.count;k++){auto &p=q.items[t.first+k];tall=mx(tall,p.z+p.hz-ground);}
+ const int way=hash(U(fl(t.x))*2971u^U(fl(t.y)))&3;
+ for(int k=0;k<4;k++){
+  const int d=(way+k)&3;const float x=axis[d],y=axis[(d+3)&3];bool clear=true;
+  for(float s=tall+.6f;s>0;s-=1.2f)clear&=lotAt(t.x+x*s,t.y+y*s)<0;
+  if(clear)return d;
+ }
+ return way;
+}
 // Swap each broken thing for its remains.
 void settle(Street &q){
  for(int k=0;k<q.things;k++){
   auto &t=q.list[k];const auto &b=brokenAt(fl(t.x),fl(t.y));
-  if(!b.used)continue;
-  t.state=b.state;
-  bool going=b.state==cleared;
+  const Fate f=fate(t.what,fl(t.x),fl(t.y));
+  if(!b.used&&!f)continue;
+  t.state=f==Gone?cleared:b.used?b.state:lean(q,t);
+  bool going=t.state==cleared;
   for(auto &h:held)going|=h.on&&h.x==b.x&&h.y==b.y;
   if(going)for(int n=0;n<t.count;n++)q.items[t.first+n].flags=255;
-  else wreck(q.items+t.first,t,b.state);
+  else wreck(q.items+t.first,t,t.state);
  }
 }
 
@@ -1294,7 +1315,7 @@ API(metroHold) void metroHoldApi(int x,int y,int on){
  ++brokenVersion;++stamps[c];
 }
 API(metroRoom) int metroRoomApi(){return brokenLimit-brokenCount;}
-API(metroBroken) int metroBrokenApi(){return brokenVersion;}
+API(metroBroken) int metroBrokenApi(){return brokenVersion*1024+era();}
 int levelAt(const Building &b,float z){
  z-=ground+plinth;
  if(z<b.entry)return 0;
@@ -1452,7 +1473,7 @@ API(metroLampsOut) unsigned short* metroLampsOutApi(){
    for(int k=0;k<n;k++){
     // The same steps as curbLine, so that both land on the same square metre.
     Within lamp((k+.5f)*(length/n),.55f,2);
-    if(!brokenAt(fl(at.x),fl(at.y)).used&&!(damage::count&&impactArea(at.x,at.y)))continue;
+    if(!brokenAt(fl(at.x),fl(at.y)).used&&!fate(LampPost,fl(at.x),fl(at.y))&&!(damage::count&&impactArea(at.x,at.y)))continue;
     mask|=1u<<(first+int(((vertical?at.y:at.x)-start)*n/length));
    }
   };
