@@ -614,7 +614,9 @@ bool insideGuard(V a,V b,V c){
      mn(a.y,mn(b.y,c.y))>v||mx(a.y,mx(b.y,c.y))< -v)return false;
   return true;
 }
+#include "titan-floor.h"
 void tri(V a,V b,V c,U x,U y,U z){
+ if(imprint::open){if(imprint::taking)imprint::sample(a,b,c);return;}
  if(completeRig||cachedGrove){
   if(portrait::active)portrait::sample(a,b,c,x,y,z);
   else emit(a,b,c,x,y,z);
@@ -1285,7 +1287,7 @@ void groundFace(const Grid &a,const Grid &b,const Grid &c){
   if(n.z<0)n=n*(-1);
   shade+=sm(410,65,range)*sm(.015f,.45f,1-n.z)*(.22f*dot(n,sun)-.08f);
  }
- const bool sloped=cragLand::active();
+ const bool sloped=cragLand::painted();
  // Land alpha 240..255 carries the strength of the distant river
  // overlay. Keep every code in the opaque terrain lighting range.
  auto tint=[&](const Grid &p){
@@ -1400,7 +1402,7 @@ Sample& fetch(int level,int i,int j,float step,bool paint){
   v.depth=level<5?(f.depth>=0?f.depth:waterDepth(x,y)):0;
  }
  if(paint){
-  if(level>=cragLand::first&&v.crest<0&&cragLand::active()){
+  if(level>=cragLand::first&&v.crest<0&&cragLand::painted()){
    auto lie=cragLand::survey(x,y,v.bed,level>=cragLand::crags&&level<=cragLand::most);v.steep=1+lie.steep;v.gx=lie.gx;v.gy=lie.gy;v.crest=lie.crest;
   }
   // Retire the near layer both horizontally and directly below the eye.
@@ -1595,20 +1597,23 @@ void ringShade(const Ring &r){
   p.col=p.col*(1+seams*opacity*sm(.003f,.08f,slope)*(.34f*side-.02f));
  }
 }
-// The slope over 16 m at the corners of the nearer rings, where a cell is
-// smaller than that. Rock and snow follow it instead of every triangle. The
-// last of these rings passes on to the wider slope that far rings carry.
+// The slope over 8 m at the corners of the nearer rings, where a cell is
+// smaller than that, and over 16 m where they end. Rock and snow follow it
+// instead of every triangle. The last of these rings passes on to the wider
+// slope that far rings carry.
 void ringLean(const Ring &r){
  const auto &at=r.at;
- if(at.level<1||at.level>cragLand::first||!cragLand::active())return;
- const int k=8/int(at.step),edge=N-k;
+ if(at.level>cragLand::first||!cragLand::painted())return;
  const float step=at.step;
+ // k corners make 4 m, reach is what the next ring looks at.
+ const bool outer=at.level==cragLand::first-1;
+ const int k=mx(1,int(4/step)),reach=outer?2*k:k,edge=N-reach;
  const float east=1/chartEast;
- auto slope=[=](float w,float e,float s,float n){return 1+root(sq((e-w)*east)+sq(n-s))*.0625f;};
+ auto slope=[=](float w,float e,float s,float n,int k){return 1+root(sq((e-w)*east)+sq(n-s))/(2*k*step);};
  // Every height once. Those in the hole are on the ring inside, where every
  // other corner is one of ours. Looking them all up again took a millisecond.
  static float z[73][73];
- const V inner=at.level>1?corner[at.level-1]:V{};
+ const V inner=at.level>0?corner[at.level-1]:V{};
  const bool drawn=at.level>firstRing&&at.level<cragLand::first&&inner.z==.5f*step;
  // The hole is a square, the same rows and columns for every corner.
  int low[2]={N+1,N+1},high[2]={-N-1,-N-1};
@@ -1621,7 +1626,7 @@ void ringLean(const Ring &r){
   float &q=z[j+N][i+N];
   if(!inside(i,j)){q=r.lattice[j+N][i+N].z;continue;}
   // Only the rim of the hole is looked at.
-  if(mn(mn(i-low[0],high[0]-i),mn(j-low[1],high[1]-j))>=k)continue;
+  if(mn(mn(i-low[0],high[0]-i),mn(j-low[1],high[1]-j))>=reach)continue;
   if(drawn){
    const int u=int((at.cx+i*step-inner.x)/inner.z+.5f),v=int((at.cy+j*step-inner.y)/inner.z+.5f);
    if(u>=0&&v>=0&&u<=2*N&&v<=2*N){q=::lattice[at.level-1][v][u].z;continue;}
@@ -1630,8 +1635,10 @@ void ringLean(const Ring &r){
  }
  auto lean=[&](int i,int j)->float&{return at.grid[j+N][i+N].steep;};
  for(int j=-edge;j<=edge;j++)for(int i=-edge;i<=edge;i++)if(!inside(i,j)){
-  float v=slope(z[j+N][i+N-k],z[j+N][i+N+k],z[j+N-k][i+N],z[j+N+k][i+N]);
-  if(at.level==cragLand::first)v=mix(v,lean(i,j),sm(4.4f*N,7*N,step*mx(ab(i),ab(j))));
+  float v=slope(z[j+N][i+N-k],z[j+N][i+N+k],z[j+N-k][i+N],z[j+N+k][i+N],k);
+  const int far=mx(ab(i),ab(j));
+  if(outer&&2*far>N)v=mix(v,slope(z[j+N][i+N-reach],z[j+N][i+N+reach],z[j+N-reach][i+N],z[j+N+reach][i+N],reach),sm(.5f*N,edge,far));
+  if(at.level==cragLand::first)v=mix(v,lean(i,j),sm(4.4f*N,7*N,step*far));
   lean(i,j)=v;
  }
  if(at.level==cragLand::first)return;
@@ -1642,7 +1649,7 @@ void ringLean(const Ring &r){
   auto tall=[&](int a,int b){
    return mx(ab(a),ab(b))<=N?z[b+N][a+N]:terrainNode(at.level+1,(at.ox+a)/2,(at.oy+b)/2,2*step,false).z;
   };
-  return slope(tall(i-k,j),tall(i+k,j),tall(i,j-k),tall(i,j+k));
+  return slope(tall(i-reach,j),tall(i+reach,j),tall(i,j-reach),tall(i,j+reach),reach);
  };
  for(int side=0;side<4;side++){
   const int o=side&1?N:-N,in=side&1?-1:1;
@@ -1653,9 +1660,9 @@ void ringLean(const Ring &r){
  for(int side=0;side<4;side++){
   const int o=side&1?N:-N,in=side&1?-1:1;
   auto on=[&](int t,int d)->float&{return side&2?lean(t,o+in*d):lean(o+in*d,t);};
-  for(int t=-edge;t<=edge;t++)for(int d=1;d<k;d++)on(t,d)=mix(on(t,0),on(t,k),float(d)/k);
+  for(int t=-edge;t<=edge;t++)for(int d=1;d<reach;d++)on(t,d)=mix(on(t,0),on(t,reach),float(d)/reach);
  }
- for(int q=0;q<4;q++)for(int b=1;b<k;b++)for(int a=1;a<k;a++){
+ for(int q=0;q<4;q++)for(int b=1;b<reach;b++)for(int a=1;a<reach;a++){
   const int x=q&1?N-a:a-N,y=q&2?N-b:b-N;
   lean(x,y)=.5f*(lean(q&1?N:-N,y)+lean(x,q&2?N:-N));
  }
@@ -3367,7 +3374,7 @@ void explorers(){
     V p=pos(.2f,-.25f,1.39f);rod(p-aim*.27f,p+aim*1.23f,.062f,.033f,boot,7);
     rod(p+axisZ*.11f,p+axisZ*.11f+aim*.4f,.055f,.062f,suit,6);
    }else if(tool<3){
-    V p=hand+axisZ*(.72f-.51f*swingTool)+axisX*(.2f+.62f*swingTool);
+    V p=hand+axisZ*(.72f-.51f*swingTool)+axisX*(.2f+.62f*swingTool)+axisY*(tool==1?.44f*swingTool-.12f:0);
     rod(hand,p,.032f,.025f,tool==1?rgb(0x7d5136):suit,6);
     if(tool==1)rod(p,p+axisX*.22f,.056f,.12f,blue);
    }

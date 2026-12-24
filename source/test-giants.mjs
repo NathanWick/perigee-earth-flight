@@ -147,7 +147,7 @@ for(let k=0;k<3;k++){
  const top=s.feet,hand=new Float32Array(m.memory.buffer,m.handData(),4)
  assert(top-ground>650&&hand[3]===1)
  const at=alpine.local(s),o=giants.near()[0]
- assert(Math.abs(o.z+hand[2]*o.k+.16-top)<.5)
+ assert(Math.abs(o.z+(hand[2]+m.handGround(0,s.climb.a,s.climb.b))*o.k+.16-top)<.5,"feet on the drawn hand")
  fly(s,6,{look:.4});frame(s.time)
  const now=alpine.local(s)
  assert(Math.hypot(now[0]-at[0],now[1]-at[1])>50)
@@ -172,13 +172,35 @@ for(let k=0;k<3;k++){
  assert(giants.interact('KeyE'));assert(!s.climb&&s.jump>400)
 }
 console.log('All three hand pickups, ascent, moving viewpoint and release passed')
-s=home();board(s);s.landed=false;setGeo(s,s.lat,s.lon,s.yaw,540);s.time=440
+// The hand is the shape that is drawn: every fingertip can be walked to, no
+// rim gives way, and the feet stay on the skin all along.
+for(let k=0;k<4;k++){
+ s=home();s.time=430+k*20;giants.actors.clear();x=y=0;giants.summon(k);frame(431+k*20)
+ assert(giants.interact('Digit7'));fly(s,12,{});frame(s.time)
+ const o=giants.near()[0],r=s.climb
+ for(const way of [[[75,-36],[250,-85]],[[75,-10],[260,-25]],[[75,17],[250,40]],[[75,40],[215,95]],[[5,-60],[30,-130],[62,-200]]]){
+  r.a=20;r.b=0;r.floor=undefined
+  for(const [u,v] of way)for(let i=0;i<540&&Math.hypot(u-r.a,v-r.b)>3;i++){
+   s.yaw=Math.atan2(u-r.a,v-r.b)-o.yaw;fly(s,1/60,{forward:1,boost:true})
+   const skin=m.handGround(0,r.a,r.b)
+   assert(s.climb?.hand&&skin>-900,o.name+' has hand under the rider')
+   assert(r.floor>skin-1&&r.floor<skin+9,o.name+' feet '+r.floor+' on '+skin)
+  }
+  const [u,v]=way.at(-1);assert(Math.hypot(u-r.a,v-r.b)<32,o.name+' fingertip '+[u,v,r.a,r.b])
+ }
+ for(let q=0;q<12;q++){
+  r.a=20;r.b=0;r.floor=undefined;s.yaw=q*.5236
+  fly(s,9,{forward:1,boost:true});assert(s.climb?.hand&&m.handGround(0,r.a,r.b)>-900,'the rim holds')
+ }
+}
+console.log('All five fingertips of every hand can be walked to')
+s=home();board(s);s.landed=false;setGeo(s,s.lat,s.lon,s.yaw,540);s.time=540
 flightDeck={hit(q,d,type){hits.push(type)}}
-giants.actors.clear();giants.summon(1);frame(441)
+giants.actors.clear();giants.summon(1);frame(541)
 const foe=giants.near()[0]
 liveWorld.post([0,foe.id,4,...alpine.local(s),alpine.height(s)+s.h+1.81,.1])
 assert.equal(foe.hp,3)
-for(let t=441.1;t<446;t+=.1)frame(t)
+for(let t=541.1;t<546;t+=.1)frame(t)
 assert.deepEqual(hits,['LIGHTNING'])
 // A ship within its arms is swatted, unless it flies off in time.
 for(const stay of [true,false]){
@@ -208,7 +230,7 @@ for(let k=0;k<3;k++){
  giants.actors.clear()
 }
 const beacon2=giants.actor(99,[0,0,1,0,2,580])
-for(const altitude of [2500,3601,6500,8700,10100]){
+for(const altitude of [2500,3601,6500,8700,10100,14500]){
  s.time=580.1
  c.set([0,0,altitude,s.time,0,-1,1.2,1,0,0,0,1,0,0,0,-1,0])
  c[20]=1;c[21]=0
