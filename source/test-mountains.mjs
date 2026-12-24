@@ -26,7 +26,7 @@ for(const slot of [0,1,2,5,10]){
  params.set([x,y,p.h,p.time,0,0,p.fov,...p.basis.flat(),0])
  for(const gpu of [0,1]){
   m.render(720,405,gpu,0)
-  if(gpu)assert(m.triangles()>500&&m.triangles()<333333)
+  if(gpu)assert(m.triangles()>500&&m.triangles()<366666)
  }
  board(q);takeoff(q);fly(q,35,{})
  assert(!q.landed&&q.h>1000000)

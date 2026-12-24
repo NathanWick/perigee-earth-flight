@@ -77,7 +77,7 @@ assert(found().length>3,'clumps for the hoe');m.swardLive(0)
 // The page: where someone went, the field lies flat, then stands up again.
 let stored=null
 const box={},store={getItem:()=>stored,setItem(k,v){stored=v},removeItem(){stored=null}}
-Function('globalThis','localStorage',read('public/sward.js','utf8'))(box,store)
+Function('globalThis','localStorage','shadowMaps',read('public/sward.js','utf8'))(box,store,{shader:''})
 const {sward}=box,{tread}=sward
 assert.equal(sward.mode,'full');sward.set('light');assert.equal(stored,'light');sward.set('nonsense');assert.equal(sward.mode,'full');assert.equal(stored,null)
 tread.tick(100);tread.press(10.2,-7.4,.3,0,45)
@@ -93,6 +93,33 @@ for(let d=1;d<489;d++){const a=sward.thick(d),b=sward.thick(d+1);assert(b<=a+1e-
 {const units=name=>[...read('public/'+name+'.js','utf8').matchAll(/\b(?:FIELD|TREAD|SKIN|RING|UNIT|BARK|CARDS)=(\d+)/g)].map(v=>+v[1]),mine=units('sward')
  assert.equal(mine.length,2)
  for(const name of ['water-chip','body-chip','trees'])for(const u of units(name))assert(!mine.includes(u),name+' also uses texture unit '+u)}
+// A whole prairie is a handful of draws and never one for each patch. A stand-in
+// card counts them, and its clock answers as we tell it.
+{
+ const run=(name,cost,frames=700)=>{
+  let draws=0,plants=0,bytes=0
+  const clock={TIME_ELAPSED_EXT:1,GPU_DISJOINT_EXT:2,QUERY_RESULT:3},stats=()=>field.stats
+  const gl=new Proxy({RENDERER:'RENDERER',QUERY_RESULT:'ns',QUERY_RESULT_AVAILABLE:'ready',
+   getExtension:k=>/timer/.test(k)?clock:null,getParameter:k=>k==='RENDERER'?name:k===2?false:32,getProgramParameter:()=>true,getUniformLocation:(p,k)=>k,
+   getQueryParameter:(q,k)=>k==='ready'?true:cost(stats().share),bufferData:(kind,v)=>{bytes=v.byteLength||0},
+   drawElementsInstanced:(a,b,c,d,n)=>{draws++;plants+=n*32},drawArraysInstanced:(a,b,c,n)=>{draws++}},{get:(o,k)=>k in o?o[k]:/^[A-Z]/.test(k)?k:()=>({})})
+  const field=sward.attach(gl,m,()=>{},'')
+  const u={axes:[1,0,0,0,0,1,0,-1,0],focal:[.8,1.2],camera:[0,0,m.elevation(60,-3560)+1.72],east:1,shadows:{},fires:0}
+  const o={x:60,y:-3560,h:1.72,level:0,time:9100,walker:[0,0,0],tall:720}
+  for(let i=0;i<30;i++){sward.rush();field.draw(u,o)}
+  draws=plants=0;field.draw(u,o);const one={draws,plants,bytes,blades:field.stats.blades,tiles:field.stats.tiles}
+  let least=1;for(let i=0;i<frames;i++){field.draw(u,o);least=Math.min(least,field.stats.share)}
+  return {...one,share:field.stats.share,least}
+ }
+ draw(60,-3560)
+ const mac=run('Apple M4',()=>5e6)
+ assert(mac.blades>5e4&&mac.tiles>200,'a full prairie');assert(mac.draws<=6,mac.draws+' draws for a prairie')
+ assert(mac.plants>=mac.blades&&mac.plants<mac.blades*1.2,'bunches hold the blades and little more');assert(mac.bytes<9e4)
+ assert.equal(mac.least,1,'a clock for the whole picture never thins the field')
+ assert.equal(run('Some other card',()=>5e6,3000).share,1,'nor one that does not notice the grass')
+ const slow=run('Some other card',share=>8e6*share,3000);assert(slow.share>.2&&slow.share<.4,'a slow card gets what it can pay for')
+ assert.equal(run('Some other card',share=>1e6*share,3000).share,1,'a quick card gets all of it')
+}
 const shell=read('source/shell.html','utf8'),order=['sward','alpine'].map(n=>shell.indexOf('./'+n+'.js'))
 assert(order[0]>0&&order[1]>order[0]&&shell.includes('id="grassSetting"'))
 console.log('Fields: one thing with a few facts, by place, date, fire and feet')

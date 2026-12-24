@@ -3,8 +3,10 @@
 globalThis.fieldItems=(()=>{
  const key='perigee.loose.v1',items=[],solids=[]
  const sorts=kinds.loose,names=['',...sorts.slice(1).map(k=>k.name)]
- // [head, stick] is one recipe in the same system as other lashings.
- const lashings=[[7,8],[2,11],[4,12],[6,13],[5,14]]
+ // What becomes of things here is the game's own list. Its names are turned
+ // into the numbers that saves keep: [head, handle, product].
+ const number=id=>kinds.list[id].loose,lashings=makings.bindings.map(row=>row.map(number))
+ const parts=makings.becomes.animal
  const bird=o=>family(o.type)==='Birds'
  const horns=o=>['antler','rack','ram','ibex','cow','goat'].includes(lifeProfiles[o.type]?.sexes.horn)&&!o.dehorned&&(globalThis.wildTraits?.of(o)?.horn??1)>0
  const name=o=>o.patient?(o.patient.kind?characters.name(o.patient.id,o.patient.kind):species[o.type])+' · Injured':!o.kind?species[o.type]:[7,8,10].includes(o.kind)?species[o.type]+' '+names[o.kind].toLowerCase():rock(o)?'Rock':names[o.kind]
@@ -878,7 +880,9 @@ globalThis.fieldItems=(()=>{
    notify(name(item)+' ready')
    return item
   }
-  const part=(label,desc,path,kind,flag)=>{
+  const part=(label,desc,path,made,flag)=>{
+   if(!made)return
+   const kind=number(made)
    const free=freeSpot(o,kind)
    add(label,free?desc:bigger,path,work(label,()=>{
     const p=freeSpot(o,kind)
@@ -901,20 +905,22 @@ globalThis.fieldItems=(()=>{
   if(!bench(o))add('Pick up','Move this piece','M5 21v-8q0-3 3-1l4 4V5q2-4 4 0v9-7q2-3 4 0v8-5q2-3 4 0v6-3q3-3 3 2v6l-4 7H12Z',()=>lift(o))
   if(!o.kind&&!o.patient){
    if(bird(o)){
-    if(!o.plucked)part('Pluck','Gather feathers','M4 28L22 10M8 24Q6 4 28 4Q28 22 8 24M15 17H24',4,'plucked')
-    if(!o.egg)part('Collect egg','One egg per bird','M16 4C10 4 5 16 7 22C10 30 22 30 25 22C27 16 22 4 16 4ZM12 16l2-4',10,'egg')
-   }else if(!o.skinned&&['Reptiles','Mammals'].includes(family(o.type)))part('Skin','Roll the hide','M8 6h16v20H8a4 4 0 0 1 0-8h16M14 6v12M18 6v12',5,'skinned')
-   if(horns(o))part('Remove horns','Keep the pair','M4 4Q4 21 14 20V27Q1 23 4 4ZM28 4Q28 21 18 20V27Q31 23 28 4Z',6,'dehorned')
-   add('Prepare food','Knife · Uses the animal','M4 28L12 20M9 17L15 23M12 18L27 3Q30 16 15 21Z',work('Preparing',()=>change(3),null,0,true))
-   add('Keep head','Trophy · Uses the animal','M5 5L13 10H19L27 5L24 19L16 27L8 19ZM12 16h.1M20 16h.1',work('Preparing trophy',()=>change(7),null,7,true))
+    if(!o.plucked)part('Pluck','Gather feathers','M4 28L22 10M8 24Q6 4 28 4Q28 22 8 24M15 17H24',parts.plucked,'plucked')
+    if(!o.egg)part('Collect egg','One egg per bird','M16 4C10 4 5 16 7 22C10 30 22 30 25 22C27 16 22 4 16 4ZM12 16l2-4',parts.laid,'egg')
+   }else if(!o.skinned&&['Reptiles','Mammals'].includes(family(o.type)))part('Skin','Roll the hide','M8 6h16v20H8a4 4 0 0 1 0-8h16M14 6v12M18 6v12',parts.skinned,'skinned')
+   if(horns(o))part('Remove horns','Keep the pair','M4 4Q4 21 14 20V27Q1 23 4 4ZM28 4Q28 21 18 20V27Q31 23 28 4Z',parts.dehorned,'dehorned')
+   if(parts.prepared)add('Prepare food','Knife · Uses the animal','M4 28L12 20M9 17L15 23M12 18L27 3Q30 16 15 21Z',work('Preparing',()=>change(number(parts.prepared)),null,0,true))
+   if(parts.mounted)add('Keep head','Trophy · Uses the animal','M5 5L13 10H19L27 5L24 19L16 27L8 19ZM12 16h.1M20 16h.1',work('Preparing trophy',()=>change(number(parts.mounted)),null,7,true))
   }
-  if(o.kind===10)add('Make egg dish','Prepare one meal','M4 17h24q-2 11-12 11T4 17M11 12q-4-4 0-8M20 12q-4-4 0-8',work('Cooking',()=>change(9),null,8))
+  const cooked=o.kind&&makings.becomes[sorts[o.kind].id]?.cooked
+  if(cooked)add('Make egg dish','Prepare one meal','M4 17h24q-2 11-12 11T4 17M11 12q-4-4 0-8M20 12q-4-4 0-8',work('Cooking',()=>change(number(cooked)),null,8))
   if([3,9].includes(o.kind))add('Eat','Restore up to 25 HP','M16 27L4 14Q2 2 12 6L16 10L20 6Q30 2 28 14Z',()=>{remove(o);trail.eat();save();notify('Meal eaten')})
-  for(const [piece,product] of lashings){
-   if(o.kind===piece||o.kind===1){
-    const mate=items.find(v=>v.kind===(o.kind===1?piece:1)&&same(o,v)&&dist(v,o)<=1.7)
-    if(!mate&&o.kind===1&&piece!==7)continue
-    const note=mate?'Bind · '+names[product]:o.kind===1?'Add a head, stone, horns, hide or feathers':'Set a stick beside it'
+  for(const [piece,handle,product] of lashings){
+   if(o.kind===piece||o.kind===handle){
+    const mate=items.find(v=>v.kind===(o.kind===handle?piece:handle)&&same(o,v)&&dist(v,o)<=1.7)
+    // A handle alone gets one hint, not one for every head.
+    if(!mate&&o.kind===handle&&piece!==lashings[0][0])continue
+    const note=mate?'Bind · '+names[product]:o.kind===handle?'Add '+lashings.map(row=>names[row[0]].toLowerCase()).join(', '):'Set a '+names[handle].toLowerCase()+' beside it'
     add(product===8?'Attach':names[product],note,'M16 29V16M8 5L16 9L24 5L22 16L16 20L10 16ZM11 24H21',
      work('Binding',()=>{
       const head=o.kind===piece?o:mate
@@ -924,9 +930,9 @@ globalThis.fieldItems=(()=>{
    if(o.kind===product)add('Unbind','Recover both pieces','M5 20L12 13M20 13L27 6M5 6L27 28',work('Unbinding',()=>{
     const old=o.kind
     o.kind=piece
-    const p=freeSpot(o,1)
+    const p=freeSpot(o,handle)
     if(!p){o.kind=old;return notify(bigger)}
-    const stick=make(1,p)
+    const stick=make(handle,p)
     const from=displayed(o)
     glide(stick,{...from,z:from.z+.1},.33,.07,true)
     return stick

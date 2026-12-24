@@ -706,6 +706,7 @@ const alpine=(()=>{
    uniform float titanSize[12];
    uniform vec4 titanTurn[12];
    out vec4 titanHide;
+   out vec2 flank;
    uniform vec2 rimStep;
    uniform int terrain;
    ${blastShader}
@@ -720,7 +721,9 @@ const alpine=(()=>{
      gl_Position=vec4(2.*uv-1.,.1*mistDepth-1.,1.);
      return;
     }
-    paint=color.rgb;receiveSun=color.a;pelage=vec3(0.);titanHide=vec4(0.);
+    paint=color.rgb;receiveSun=color.a;pelage=vec3(0.);titanHide=vec4(0.);flank=vec2(0.);
+    // Codes 209..239 stand for 255 and carry the broad slope (crag-land.h).
+    if(terrain==1&&pass<2&&color.a>.818&&color.a<.939){flank=vec2((color.a*255.-209.)/20.,1.);receiveSun=1.;}
     if(pass==0&&color.a>.312&&color.a<.815){
      ivec4 v=ivec4(color*255.+.5);
      int bits=(v.a-80)*64+(v.r&3)+4*(v.g&3)+16*(v.b&3);
@@ -734,7 +737,7 @@ const alpine=(()=>{
      pelage=vec3(0.,0.,-50.-float((v.r&3)+4*(v.g&3)));receiveSun=1.;
     }
     // Code 64 is stone that the engine draws itself, such as the bed of an ore.
-    if(color.a>.2495&&color.a<.2525){pelage=vec3(0.,0.,-68.);receiveSun=1.;}
+    if(color.a>.2530&&color.a<.2565){pelage=vec3(0.,0.,-68.);receiveSun=1.;}
     // Code 79 is a cut log. Each corner says where it lies on the bark.
     if(color.a>.3085&&color.a<.312){
      ivec4 v=ivec4(color*255.+.5);
@@ -867,6 +870,7 @@ const alpine=(()=>{
    uniform vec3 trackOrigin;
    in vec3 pelage;
    in vec4 titanHide;
+   in vec2 flank;
    uniform vec4 titanShade[8];
    uniform int titanShades;
    uniform vec3 camera;
@@ -1071,7 +1075,10 @@ const alpine=(()=>{
      // on the wide textures it would cover.
      vec3 stepX=dFdx(delta),stepY=dFdy(delta),face=cross(stepX,stepY);
      face*=(face.z<0.?-1.:1.)/max(1.e-12,length(face));
-     float craggy=${typeof mountainside==='undefined'?'0.':'smoothstep(.55,.85,length(face.xy)/max(face.z,.05))*(1.-smoothstep(3500.,6500.,dist))'};
+     float grade=length(face.xy)/max(face.z,.05);
+     // Triangles turn at every edge. The broad slope of the place does not.
+     if(flank.y>.01)grade=mix(grade,flank.x/flank.y,flank.y*smoothstep(20.,32.,dist));
+     float craggy=${typeof mountainside==='undefined'?'0.':'smoothstep(.55,.85,grade)*(1.-smoothstep(3500.,6500.,dist))'};
      vec3 stone=vec3(0.);
      if(craggy<1.){
      if(sw.w>0.)stone+=sw.w*textureLod(rock,(world.xy+2.)/8192.,rockLod).rgb;
@@ -1129,7 +1136,7 @@ const alpine=(()=>{
       col*=mix(1.,clamp(slopes,.48,1.52),relief*smoothstep(50.,460.,dist));
      }
      ${typeof mountainside==='undefined'?'':`// The slopes across a valley. The mesh gives the face, the survey its folds.
-     if(dist>8.)col=mountainside(col,delta,vec3(fieldPhase+chartRay,world.z),face,stepX,stepY,dist,shape,formed,grain,fog,haze,vec3(sunSlope,1.),1.);`}
+     if(dist>8.)col=mountainside(col,delta,vec3(fieldPhase+chartRay,world.z),face,grade,stepX,stepY,dist,shape,formed,grain,fog,haze,vec3(sunSlope,1.),1.);`}
      if(urban>0.&&dist>260.){
       vec3 info=textureLod(district,vec3(city,0.),log2(max(1.,width/128.))).rgb;
       float w=urban*smoothstep(260.,1300.,dist);
@@ -2506,6 +2513,7 @@ const alpine=(()=>{
   forge.attach(m)
   m.liveFlow?.(1)
   m.paintedEggs?.(+!!globalThis.paintedEggs)
+  m.cragLand?.(+(globalThis.playerSettings?.get('cragLines')!=='off'))
   if(typeof liveWorld!=='undefined')liveWorld.attach(m)
   if(typeof giants!=='undefined')giants.attach(m,config)
   if(typeof fortress!=='undefined')fortress.attach(m)
@@ -2905,6 +2913,21 @@ const alpine=(()=>{
   if(!dust?.grains.length||p.mirror||p.mapPose||p.h>60||(p.body||0)!==(globalThis.groundId||0))return
   const [x,y]=local(p)
   dust.draw(p,ctx,{x,y,z:height(p)+p.h,gravity:localGravity(p.body),kind:kind(p.body),light:smooth(-.05,.12,p.sun[2]),project:pointInView})
+ }
+ // The lens keeps this far from walls. The near plane is 5 cm ahead, and
+ // its corners are about twice that away on a wide screen.
+ const lensRoom=.13
+ let lensHeld=null
+ // Move a camera that stands `off` from the player's eye out of a wall. A dig
+ // changes the rock before it is drawn again, so for that one picture the last
+ // answer still counts.
+ function clearLens(p,x,y,off){
+  if(!m.lensRoom||p.body!==(globalThis.groundId||0))return off
+  const a=x+off[0],b=y+off[1],c=config[21]+p.h+off[2],now=performance.now()
+  const known=m.lensRoom(a,b,c,lensRoom),move=[...new Float32Array(m.memory.buffer,m.lensShift(),3)]
+  if(known||move.some(Boolean))lensHeld=move.some(Boolean)?{move,a,b,c,now}:null
+  else if(lensHeld&&(now-lensHeld.now>250||Math.hypot(a-lensHeld.a,b-lensHeld.b,c-lensHeld.c)>.5))lensHeld=null
+  return lensHeld?add(off,lensHeld.move):off
  }
  function suitPose(pose,off){
   posture(pose,off)
@@ -3402,7 +3425,7 @@ const alpine=(()=>{
      if(t>.24){
       // Close behind the helmet, go down with the bent knees as well.
       const crouched=rise?Math.min(0,stance)*(1-t):0
-      const [dx,dy,dz]=p.shoulder=add(mul(off,t),[0,0,rise+crouched])
+      const [dx,dy,dz]=p.shoulder=clearLens(p,x,y,add(mul(off,t),[0,0,rise+crouched]))
       renderX=x+dx;renderY=y+dy
       config[0]=renderX;config[1]=renderY;config[2]+=dz
       config[241]=renderX-config[0];config[242]=renderY-config[1]
@@ -3411,6 +3434,18 @@ const alpine=(()=>{
     }
     if(p.workLean&&p.shoulder)globalThis.fieldItems?.lean?.(p.shoulder)
     suitPose(pose,p.workLean?null:p.shoulder)
+   }
+  }
+  // Through the player's own eye. The body can stand closer to a wall than a
+  // lens may, so only the picture steps back, never the player.
+  if(p.walk&&!p.shoulder&&!p.mirror&&!p.mapPose&&!p.godSurvey&&!p.zooCam&&!p.trip){
+   const [dx,dy,dz]=clearLens(p,x,y,[0,0,0])
+   if(dx||dy||dz){
+    p.shoulder=[dx,dy,dz];p.ownEye=true
+    renderX=x+dx;renderY=y+dy
+    config[0]=renderX;config[1]=renderY;config[2]+=dz
+    config[241]=renderX-config[0];config[242]=renderY-config[1]
+    config[17]-=dx;config[18]-=dy
    }
   }
   // God mode can open right at the player's eye. Nobody sees their own head
@@ -3437,7 +3472,7 @@ const alpine=(()=>{
   }
   let bits
   // Clear the lookout sightline without changing the equipped tool.
-  if(p.walk&&!p.shoulder&&!p.mirror&&(globalThis.worldEvents?.trackingMeteor||globalThis.worldEvents?.watchingBlast)){
+  if(p.walk&&(!p.shoulder||p.ownEye)&&!p.mirror&&(globalThis.worldEvents?.trackingMeteor||globalThis.worldEvents?.watchingBlast)){
    config[180]=config[182]=config[248]=0
   }
   sceneLights(p)
@@ -3508,8 +3543,20 @@ const alpine=(()=>{
   // A vehicle has already met everything solid with its own outline. A horse
   // steps over what a person climbs.
   if(!q.rover&&(dx||dy)){
-   m.solidSlide(x,y,(q.feet??height(q))+(q.jump||0),1.8-(q.crouch||0),q.riding?2.05:.62,dx,dy)
+   m.solidSlide(x,y,(q.feet??height(q))+(q.jump||0),Math.max(1.8,q.riding?(q.riding.eye||0)+.2:0)-(q.crouch||0),q.riding?2.05:.62,dx,dy)
    dx=config[120];dy=config[121]
+   // Uphill the ground lifts the head toward whatever hangs there. Stop in
+   // front of it, or go along it.
+   if((dx||dy)&&globalThis.things){
+    const z=height(q),tall=1.8-(q.crouch||0)
+    const free=(a,b)=>{
+     const roof=things.roof(x+a,y+b,z+(q.jump||0))
+     if(roof===Infinity)return true
+     const rise=height(q,a,b)-z
+     return rise<=0||z+rise+(q.jump||0)+tall<=roof
+    }
+    if(!free(dx,dy))[dx,dy]=free(dx,0)?[dx,0]:free(0,dy)?[0,dy]:[0,0]
+   }
   }
   return typeof fortress==='undefined'?[dx,dy]:fortress.block(q,x,y,dx,dy)
  }

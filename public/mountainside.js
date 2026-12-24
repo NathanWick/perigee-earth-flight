@@ -25,15 +25,13 @@ const mountainside=(()=>{
    }
    // paint: ground colour in full daylight, haze included. at: chart place
    // wrapped at 1024 m, and height. country: slow change over kilometres. form: slope and folds of the wider land.
-   vec3 mountainside(vec3 paint,vec3 delta,vec3 at,vec3 face,vec3 dx,vec3 dy,float dist,vec4 form,float formed,float country,float fog,vec3 haze,vec3 key,float amount){
+   vec3 mountainside(vec3 paint,vec3 delta,vec3 at,vec3 face,float grade,vec3 dx,vec3 dy,float dist,vec4 form,float formed,float country,float fog,vec3 haze,vec3 key,float amount){
     // Going far north the chart is squeezed east to west. Halve that axis
     // there. The change happens where the detail has faded out.
     float squeeze=chartEast<.66?.5:1.;
     amount*=(1.-smoothstep(7000.,12000.,dist))*smoothstep(0.,.012,abs(chartEast-.66));
-    float grade=length(face.xy)/max(face.z,.05);
-    // The mesh turns at every edge. The survey's slope is smooth.
-    vec2 bank=(form.xy*255.-128.)/127.;
-    grade=mix(grade,length(bank),.45*formed);
+    // The survey adds the folds that are smaller than the mesh.
+    grade=mix(grade,length((form.xy*255.-128.)/127.),.45*formed);
     if(grade<.03||amount<=.004||fog>.985)return paint;
     float a2=dot(dx,dx),b2=dot(dy,dy);
     // A slope seen edge on: closer to its short side, but not all the way.
@@ -58,7 +56,10 @@ const mountainside=(()=>{
     vec3 bare=max((paint-haze*fog)/max(.02,1.-fog),vec3(0.));
     float lum=dot(bare,vec3(.3,.52,.18));
     float leafy=clamp((bare.g-max(bare.r,bare.b))/max(.05,lum)*7.,0.,1.);
-    float white=smoothstep(.40,.62,bare.b)*smoothstep(-.10,.03,bare.b-bare.r);
+    // The mesh carries the snow line from corner to corner. Fray it, or it
+    // would run in a row of triangles along the foot of a wall.
+    float fray=.20*middle.a+.16*small.a+.10*broad.a+.05*fine.a;
+    float white=smoothstep(.36,.66,bare.b+fray)*smoothstep(-.10,.03,bare.b-bare.r);
     float warm=smoothstep(.10,.30,(bare.r-bare.b)/max(.05,lum)-.12)*(1.-leafy);
 
     // Light on the folds, as the engine lights the mesh itself.
