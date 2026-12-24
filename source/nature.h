@@ -608,7 +608,7 @@ void colony(int t,Site p,bool primary,bool remote=false,bool stray=false){
    else if(t==24)salmon(x,y,facing,phase,id);
    else if(air)migration::wings(x,y,floorZ+flight+size*.21f,facing,size,(1-resting)*sin1(phase*(k<.35f?17:6)),t,id,phase);
    else migration::creature(t,x,y,facing,size,phase,motion,id);
-   if(count>skinStart||bodyChip::used>parts.first)coat(skinStart,t,x,y,air||water?floorZ+flight:floorZ,facing,size,key,water||air?0:sharedRest);
+   if(count>skinStart||bodyChip::wearing>=0)coat(skinStart,t,x,y,air||water?floorZ+flight:floorZ,facing,size,key,water||air?0:sharedRest);
   }
   modelTail=priorTail;
   encounter::feedingPrey=encounter::drinking=false;encounter::fatigue=0;

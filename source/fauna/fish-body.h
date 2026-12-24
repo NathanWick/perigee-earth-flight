@@ -87,7 +87,9 @@ struct Fish {
   if(!b.close){rings=b.near?rings*3/5:b.far?rings/4:rings*2/5;sides=b.near?sides*2/3:b.far?sides/3:sides/2;}
   rings=int(mn(ringsMost-1,mx(8,rings)));
   const int h=int(mn((sidesMost-1)/2,mx(4,sides/2)));
-  open(2*h);
+  if(crowdLOD>1)rings=5;
+  // A crowd's own limit on the sides would leave half a fish.
+  open(2*h);sleeve.sides=2*h;
   const int low=int(mx(1,h*.42f));
   for(int r=0;r<=rings;r++){
    // Closer together at the snout and the tail root.
