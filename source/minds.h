@@ -1112,11 +1112,9 @@ float steer(Agent &o,int t,float k,float a,float z,bool close,Footpath steps){
  // A target relative to current yaw would move every decision and
  // cause continuous rotation. Wait in place, then probe again.
  o.blocked=true;o.turn=o.speed=o.stuck=0;
- // Penned in and frightened, it looks for a way out on every side.
- const float swing=o.panic>T?o.yaw+1.2f*o.steer:o.yaw;
  if(nRemains)o.overUntil=T+1.4f;
  o.next=T+.18f;
- return swing;
+ return o.yaw;
 }
 #include "away.h"
 // One bird on the wing. It steers along its path with the turns and climbs a
