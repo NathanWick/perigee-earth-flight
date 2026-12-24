@@ -198,8 +198,8 @@ void draw14(const Call &a){
  }
  const GiraffeSkin skin(b);
  {
-  const int trunkRows=b.far?4:7,neckRows=b.far?5:8;
-  const GiraffeNet net={trunkRows+neckRows,b.far?6:9,who*13u+5u};
+  const bool crowd=crowdLOD>1;const int trunkRows=crowd?3:b.far?4:7,neckRows=crowd?4:b.far?5:8;
+  const GiraffeNet net={trunkRows+neckRows,crowd?5:b.far?6:9,who*13u+5u};
   auto along=[&](float u){
    if(u<=trunkRows)return skin.neck*u/trunkRows;
    // Smaller and smaller towards the head.

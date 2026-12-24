@@ -234,6 +234,7 @@ const playMenu=(()=>{
  }
  function page(id,focusItem,list=false){
   activePage=id
+  if(!id)playMenu.direct=false
   for(const el of all('.menuPage'))el.hidden=el.id!==id
   for(const k of ['quickTip','quickOptions','menuLinks'])$(k).hidden=!!id
   $('title').textContent=pages[id]||(s.walk?'Explore':s.trip?'In transit':'Flight')
@@ -492,7 +493,7 @@ const playMenu=(()=>{
   else $(b.dataset.act).click()
  }
  function show(help,keepPanel=false){
-  playMenu.rooted=false
+  playMenu.rooted=playMenu.direct=false
   if(panel&&!keepPanel)openPanel('')
   selected=s.climate;level=selected>=3?stormLevel(s,selected):3;weather()
   const here=s.body===(globalThis.groundId||0)&&!s.trip,foot=here&&s.walk

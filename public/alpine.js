@@ -1528,6 +1528,13 @@ const alpine=(()=>{
   let stones=null,stonesNow=null
   try{stones=globalThis.rocks?.attach(gl,m,attach,grown,mobile||earthBoot.state.level===2)||null}
   catch(error){console.warn('Rock models',error)}
+  // Tools in hands and the hands of the first-person view (tools.js).
+  let held=null
+  try{held=globalThis.tools?.attach(gl,m,attach)||null}
+  catch(error){console.warn('Tool models',error)}
+  function drawHeld(p,x,y,w,h){
+   if(held?.draw(cityFrameNow||cityScene(p,x,y,w,h))){gl.useProgram(program);gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,immediate)}
+  }
   // The wind that every tree feels. Rain and storms bring more of it.
   function treeScene(p,x,y,w,h){
    const u=cityFrameNow||cityScene(p,x,y,w,h),storm=config[134]?.5+.25*(config[244]||1):0
@@ -1990,6 +1997,7 @@ const alpine=(()=>{
     moving(0,dynamic.size,split)
     if(m.waveVertices()||(config[134]===6&&!funnelView?.[0]||config[134]===5&&!frontView)||config[252])gl.disable(gl.BLEND)
    }
+   drawHeld(p,x,y,w,h)
    drawSea()
    paintSoil(soil)
    if(!outlineTree(x,y,w,h))silhouette(x,y,w,h,scale,split)
@@ -2258,6 +2266,7 @@ const alpine=(()=>{
    const mark=meter?performance.now():0
    if(sea)m.waterChip(+waterChip.on)
    if(bodies)m.bodyChip(+bodyChip.on)
+   held?.ready()
    globalThis.rainTrial?.begin()
    if(rainChip){m.rainChip(+(rainTrial.chip&&!p.diveView&&eyeDepth(p)<=0))}
    if(typeof costScope!=='undefined'&&costScope.on)costScope.render(m,w,h,hardware,nHull,config)
@@ -2423,6 +2432,7 @@ const alpine=(()=>{
    if(m.waveVertices()||(config[134]===6&&!funnelView?.[0]||config[134]===5&&!frontView)||config[252]){gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)}
    moving(split,count-split,split)
    if(m.waveVertices()||(config[134]===6&&!funnelView?.[0]||config[134]===5&&!frontView)||config[252])gl.disable(gl.BLEND)
+   drawHeld(p,x,y,w,h)
    drawSea()
    paintSoil(soil)
    if(!outlineTree(x,y,w,h))silhouette(x,y,w,h,1,null)

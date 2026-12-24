@@ -1412,10 +1412,13 @@ Sample& fetch(int level,int i,int j,float step,bool paint){
   // Without overhead pages the vertices carry the measured crowns alone.
   float spread=gpu?410:mx(410,h),near=gpu?1:mx(1,1.4f*detailTop/2060);
   float local=sm(spread,spread*(270.f/410),radius)*sm(2060*near,1220*near,h),fine=sm(8,1,step);
-  bool edited=local>0&&(v.trees!=grove::treeStamp||v.prints!=tracks::serial||
+  bool edited=local>0&&(!grove::elsewhere(v.trees,[&](const grove::Spot &a){
+       return mx(ab(x-a.x),ab(y-a.y))>38+a.r;
+      })||v.prints!=tracks::serial||
       !bedCache::allLocal(v.edit,[&](bedCache::Stroke a){
        return mx(ab(x-a.x),ab(y-a.y))>30+a.r;
       }));
+  if(local>0&&!edited){v.trees=grove::treeStamp;v.edit=revision;}
   // A fully submerged vertex has zero ground contribution. Retain the
   // original canopy key so exposed ground is repainted on drawdown.
   bool opaque=v.water.depth>=4.5f;
@@ -1943,6 +1946,7 @@ void oval(V a,V size,V col,int n=7){
  }
 }
 #include "figure.h"
+#include "toolkit.h"
 // An overhead block is never the floor for a hoof or a shadow. Resolve
 // against the body's own support plane and cap leg reach at discontinuities.
 float supportAt(float x,float y,float z,float reach){
@@ -3943,7 +3947,7 @@ API(herdEnd) int herdEnd(){return afterPets;}
 API(reused) int reused(){return savedPart;}
 API(stillEnd) int stillEnd(){return staticEnd;}
 API(prepareFrame) int prepareFrame(int width,int height,int hardware,int hullCount){
- dynamicBase=0;vertexLimit=CAP;bodyChip::begin();hiding::seat.on=false;
+ dynamicBase=0;vertexLimit=CAP;bodyChip::begin();toolkit::begin();hiding::seat.on=false;
  interaction::recording=true;
  interaction::used=0;
  W=width;H=height;gpu=hardware;nHull=hullCount;count=0;seen=0;grove::inFront=grove::Nothing;

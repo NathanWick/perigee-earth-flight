@@ -55,7 +55,7 @@ globalThis.submarine=(()=>{
   s.walkOrbit=s.east=s.north=s.v=s.jump=s.jv=s.dive=0
   s.swim=s.wings=s.falling=s.gliding=s.scoped=false
   delete s.rideExit
-  notice((site?.name||'Submarine')+' · '+(typeof pad!=='undefined'&&pad.using?pad.legend('A rise · B dive · ↑ God light'):'Space rise · X dive · R God light'))
+  notice((site?.name||'Submarine')+' · '+(typeof pad!=='undefined'&&pad.using?pad.legend('A rise · B dive · ↑ God light'):'Space rise · C dive · R God light'))
   return true
  }
  function restore(b,q){
