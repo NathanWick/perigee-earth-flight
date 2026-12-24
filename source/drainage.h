@@ -946,7 +946,7 @@ Sample baseline(float x,float y,Bed *bed=nullptr){
   auto &n=cells[i];
   // A real upstream pool sets its own stage. Merely changing the bed
   // downstream must not restore the channel's original supply.
-  if((n.head>n.z+.01f&&(river::state[i].pool||n.depth<=.001f))||lookup(fl(x),fl(y)))return a;
+  if(n.head>n.z+.01f&&(river::state[i].pool||n.depth<=.001f))return a;
  }
  // Remove water from the surface down. Higher banks emerge first.
  // Fade out the local spill detail before its solver boundary.
@@ -955,7 +955,9 @@ Sample baseline(float x,float y,Bed *bed=nullptr){
  if(a.depth>=0){
   // lift is relative to *edited* terrain. Compare levels in the same
   // datum before lowering the surface, then stop at the actual bed.
-  float extra=mn(a.depth,mx(0,drop+sculpt::offset(x,y)+a.lift)*blend);
+  // Blocks are no part of that terrain: they stand in the solver's column.
+  float rise=i>=0&&lookup(fl(x),fl(y))?cells[i].level-cells[i].z:sculpt::offset(x,y)+a.lift;
+  float extra=mn(a.depth,mx(0,drop+rise)*blend);
   return {mx(0,a.depth-extra),a.lift-extra};
  }
  return {depth-drop*blend,-drop*blend};
