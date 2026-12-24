@@ -1234,7 +1234,7 @@ const alpine=(()=>{
       }
       if(receiveSun>.845&&receiveSun<.994){
        openSky=clamp((receiveSun*255.-216.)/24.,0.,1.);
-       float edge=smoothstep(240.,252.,receiveSun*255.);
+       float edge=smoothstep(240.,246.,receiveSun*255.),lip=smoothstep(246.,252.,receiveSun*255.);
        vec3 p=vec3(fieldPhase+vec2(delta.x/chartEast,delta.y),world.z);
        vec2 a=vec2(.0625*p.x+.03125*p.y,.03125*p.y-.017*p.z);
        vec2 b=vec2(.09375*p.y-.0625*p.x,.085*p.z+.015625*p.y);
@@ -1260,6 +1260,14 @@ const alpine=(()=>{
         vec3 normal=cross(dFdx(delta),dFdy(delta));
         float slope=1.-abs(normal.z)/max(length(normal),.000001);
         col*=mix(vec3(1.),soilGrain(delta.xy+vec2(.27,-.47)*world.z*slope,dist),edge);
+        // Where the lip runs out into the hill it is the hill's own rock.
+        ${typeof mountainside==='undefined'?'':`if(lip>0.){
+        vec3 face=rockNormal*(rockNormal.z<0.?-1.:1.);
+        float country=texture(grass,world.xy/1970.).r+.51*texture(grass,world.xy/5760.).r-.65;
+        vec3 hill=mountainside(col,delta,p,face,length(face.xy)/max(face.z,.05),dFdx(delta),dFdy(delta),dist,vec4(128./255.),0.,country,0.,vec3(0.),vec3(sunSlope,1.),1.);
+        if(boleCount>=0)hill=rockFace(hill,delta,dist);
+        col=mix(col,hill,lip);
+        }`}
        }
        col+=w*(1.-openSky)*vec3(.045,.024,.008)*max(0.,grit.r+ridges.b);
       }

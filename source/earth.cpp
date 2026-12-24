@@ -1285,6 +1285,7 @@ void groundFace(const Grid &a,const Grid &b,const Grid &c){
   if(n.z<0)n=n*(-1);
   shade+=sm(410,65,range)*sm(.015f,.45f,1-n.z)*(.22f*dot(n,sun)-.08f);
  }
+ const bool sloped=cragLand::active();
  // Land alpha 240..255 carries the strength of the distant river
  // overlay. Keep every code in the opaque terrain lighting range.
  auto tint=[&](const Grid &p){
@@ -1294,7 +1295,7 @@ void groundFace(const Grid &a,const Grid &b,const Grid &c){
   U rgb=pack(ink*shade);
   // Codes 209..239 mean the same as 255 and carry the broad slope, for the
   // detail that mountainside.js paints on it. The triangles alone would show their edges.
-  if(p.cover>=1)return p.steep>=1&&cragLand::active()?(rgb&0xffffffu)|(U(209.5f+20*mn(1.5f,p.steep-1))<<24):rgb;
+  if(p.cover>=1)return p.steep>=1&&sloped?(rgb&0xffffffu)|(U(209.5f+20*mn(1.5f,p.steep-1))<<24):rgb;
   return (rgb&0xffffffu)|(U(240.5f+15*p.cover)<<24);
  };
  // Cull the parent once so clipping cannot drop a single shore fragment.
@@ -1400,7 +1401,7 @@ Sample& fetch(int level,int i,int j,float step,bool paint){
  }
  if(paint){
   if(level>=cragLand::first&&v.crest<0&&cragLand::active()){
-   auto lie=cragLand::survey(x,y,v.bed);v.steep=1+lie.steep;v.gx=lie.gx;v.gy=lie.gy;v.crest=level>=cragLand::crags&&level<=cragLand::most?lie.crest:0;
+   auto lie=cragLand::survey(x,y,v.bed,level>=cragLand::crags&&level<=cragLand::most);v.steep=1+lie.steep;v.gx=lie.gx;v.gy=lie.gy;v.crest=lie.crest;
   }
   // Retire the near layer both horizontally and directly below the eye.
   // The dense plots fade earlier than the randomly selected skyline.
@@ -1599,22 +1600,46 @@ void ringLean(const Ring &r){
  if(at.level<1||at.level>cragLand::first||!cragLand::active())return;
  const int k=8/int(at.step),edge=N-k;
  const float step=at.step;
- auto slope=[](float w,float e,float s,float n){return 1+root(sq((e-w)/chartEast)+sq(n-s))/16;};
- auto inside=[&](int i,int j){return ab(at.cx+i*step-at.px)<at.hole&&ab(at.cy+j*step-at.py)<at.hole;};
- auto tall=[&](int i,int j){return inside(i,j)?terrainNode(at.level,at.ox+i,at.oy+j,step,false).z:r.lattice[j+N][i+N].z;};
+ const float east=1/chartEast;
+ auto slope=[=](float w,float e,float s,float n){return 1+root(sq((e-w)*east)+sq(n-s))*.0625f;};
+ // Every height once. Those in the hole are on the ring inside, where every
+ // other corner is one of ours. Looking them all up again took a millisecond.
+ static float z[73][73];
+ const V inner=at.level>1?corner[at.level-1]:V{};
+ const bool drawn=at.level>firstRing&&at.level<cragLand::first&&inner.z==.5f*step;
+ // The hole is a square, the same rows and columns for every corner.
+ int low[2]={N+1,N+1},high[2]={-N-1,-N-1};
+ for(int i=-N;i<=N;i++){
+  if(ab(at.cx+i*step-at.px)<at.hole){low[0]=mn(low[0],i);high[0]=i;}
+  if(ab(at.cy+i*step-at.py)<at.hole){low[1]=mn(low[1],i);high[1]=i;}
+ }
+ auto inside=[&](int i,int j){return i>=low[0]&&i<=high[0]&&j>=low[1]&&j<=high[1];};
+ for(int j=-N;j<=N;j++)for(int i=-N;i<=N;i++){
+  float &q=z[j+N][i+N];
+  if(!inside(i,j)){q=r.lattice[j+N][i+N].z;continue;}
+  // Only the rim of the hole is looked at.
+  if(mn(mn(i-low[0],high[0]-i),mn(j-low[1],high[1]-j))>=k)continue;
+  if(drawn){
+   const int u=int((at.cx+i*step-inner.x)/inner.z+.5f),v=int((at.cy+j*step-inner.y)/inner.z+.5f);
+   if(u>=0&&v>=0&&u<=2*N&&v<=2*N){q=::lattice[at.level-1][v][u].z;continue;}
+  }
+  q=terrainNode(at.level,at.ox+i,at.oy+j,step,false).z;
+ }
  auto lean=[&](int i,int j)->float&{return at.grid[j+N][i+N].steep;};
  for(int j=-edge;j<=edge;j++)for(int i=-edge;i<=edge;i++)if(!inside(i,j)){
-  float v=slope(tall(i-k,j),tall(i+k,j),tall(i,j-k),tall(i,j+k));
+  float v=slope(z[j+N][i+N-k],z[j+N][i+N+k],z[j+N-k][i+N],z[j+N+k][i+N]);
   if(at.level==cragLand::first)v=mix(v,lean(i,j),sm(4.4f*N,7*N,step*mx(ab(i),ab(j))));
   lean(i,j)=v;
  }
  if(at.level==cragLand::first)return;
  // The outermost corners agree with the next ring, the few before them lead
  // over to it.
- const int far=8/int(2*step);
+ // Both rings have the same heights there. Only what lies beyond is new.
  auto parent=[&](int i,int j){
-  auto z=[&](int a,int b){return terrainNode(at.level+1,(at.ox+i)/2+a,(at.oy+j)/2+b,2*step,false).z;};
-  return slope(z(-far,0),z(far,0),z(0,-far),z(0,far));
+  auto tall=[&](int a,int b){
+   return mx(ab(a),ab(b))<=N?z[b+N][a+N]:terrainNode(at.level+1,(at.ox+a)/2,(at.oy+b)/2,2*step,false).z;
+  };
+  return slope(tall(i-k,j),tall(i+k,j),tall(i,j-k),tall(i,j+k));
  };
  for(int side=0;side<4;side++){
   const int o=side&1?N:-N,in=side&1?-1:1;
@@ -1846,6 +1871,7 @@ void soft(const Corner &a,const Corner &b,const Corner &c){
  }
  tri(a.cam,b.cam,c.cam,a.ink,b.ink,c.ink);
 }
+#include "kept.h"
 #include "body-chip.h"
 void rod(V a,V b,float r,float end,V col,int n=5,bool structural=false){
  if(crowdLOD){if(crowdLOD>1&&r<.021f)return;n=3;}
@@ -3288,35 +3314,25 @@ void explorers(){
    }
    if(kit[4]){V p=pos(.33f,.3f,1.44f);rod(pos(0,.31f,.78f),p,.029f,.043f,boot);grove::flame(p,.15f,.45f);}
   }
+  // Beyond the full rig a friend is still the same person, on a simple gait.
+  auto &doll=grove::person::doll;doll.start(style?style:11);
+  doll.whole=true;doll.eyes=pos(0,0,1.72f);doll.hips=pos(-.08f,0,.90f);doll.across=axisY*-1;doll.up=axisZ;doll.gaze=axisX;doll.pace=swing;doll.sit=0;
   for(int j=-1;j<=1;j+=2){
-   V foot=pos(swing*.29f*j,j*.115f,.106f);
-   if(d<38)foot.z=legSupport(foot.x,foot.y,z,.19f)+.106f+.13f*mx(0,cos1(T*12)*j)*sm(0,5,q[4]);
-   V knee=mix(foot,pos(0,j*.115f,.88f),.49f)+axisX*(.087f+.11f*brace);
-   rod(knee,foot,.088f,.070f,boot);rod(pos(0,j*.108f,.90f),knee,.105f,.082f,blue);
-   oval(foot,{.17f,.102f,.10f},boot);
-   V hand=pos(-swing*.29f*j,j*.305f,.803f);
+   const int k=j>0; // +1 is their left
+   V foot=pos(swing*.29f*j,j*.115f,.111f);
+   if(d<38)foot.z=legSupport(foot.x,foot.y,z,.19f)+.111f+.13f*mx(0,cos1(T*12)*j)*sm(0,5,q[4]);
+   doll.leg[k]=true;doll.hip[k]=pos(-.08f,j*.108f,.90f);doll.ankle[k]=foot;doll.toe[k]=axisX;doll.level_[k]=axisY*-1;
+   doll.knee[k]=mix(foot,doll.hip[k],.5f)+axisX*(.087f+.11f*brace);
+   V hand=pos(-swing*.29f*j+.04f,j*.30f,.90f);
    if(j<0&&tool)hand=pos(.14f,-.31f,1.05f);
    hand=hand+axisY*(j*.16f*brace)+axisZ*(.13f*brace);
-   V arm=pos(0,j*.235f,1.32f),joint=mix(arm,hand,.52f)-axisX*(.115f+.06f*swing*j);
-   rod(arm,joint,.088f,.068f,suit);rod(joint,hand,.070f,.055f,suit);
-   oval(hand,{.058f,.056f,.076f},boot);
+   doll.arm[k]=true;doll.shoulder[k]=pos(0,j*.235f,1.40f);doll.wrist[k]=hand;
+   doll.elbow[k]=mix(doll.shoulder[k],hand,.52f)-axisX*(.115f+.06f*swing*j);
+   oval(hand+norm(hand-doll.elbow[k])*.05f,{.040f,.038f,.050f},rgb(grove::skinTone(style?style:11,kit[1])&0xffffff));
   }
-  if(style&&d<16&&count<CAP-62000){
-   grove::outfit::body(style,pos(0,0,1.69f),pos(0,0,.87f),axisY*-1,axisZ,axisX,swing);continue;
-  }
-  // Beyond the full rig a friend is still a person: coat, pack, face and hair.
-  rod(pos(0,0,.86f),pos(0,0,1.16f),.168f,.160f,(armor&2)?blue:suit,8);
-  oval(pos(.004f,0,1.23f),{.142f,.215f,.225f},(armor&2)?blue:suit,9);
-  oval(pos(-.18f,0,1.18f),{.095f,.140f,.200f},boot,7);
-  auto face=person;
-  if(style){
-   auto &skin=grove::outfit::looks[style];
-   face.hair=skin.hair;face.hat=grove::people::Bare;face.beard=0;
-   if(d<65)grove::gear(style,pos(0,0,1.66f),axisX,axisY*-1,axisZ,pos(-.23f,0,1.66f),swing);
-  }
-  face.skin=grove::skinTone(style,kit[1]);
-  if(armor&1)oval(pos(0,0,1.64f),{.215f,.210f,.225f},rgb(0xc49458),9);
-  else grove::people::head(face,{pos(0,0,1.655f),axisY*-1,axisX,axisZ,1.13f},axisX,0,.5f,0,0);
+  doll.finish(d<45?1:0);
+  if(armor&1)oval(pos(0,0,1.70f),{.165f,.150f,.185f},rgb(0xc49458),9);
+  if(armor&2)rod(pos(0,0,1.08f),pos(0,0,1.44f),.185f,.215f,rgb(0xbd722c),8);
  }
 }
 #include "weather-field.h"

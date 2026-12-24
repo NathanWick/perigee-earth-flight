@@ -397,7 +397,7 @@ ONE_COPY void hide(Beast &b,float x,float y,float heading,U id,Dye paint){
    if(i==1||i==2)throat=throat+(o-up*(low*b.k))*.5f;
   }
   stitch([&](const Spot&){return color;},false,false);
-  bonds::buckle(throat,mx(c[mx(0,w-1)].z,c[n-1].z)+.45f*b.k,mn(.048f,.9f*half));
+  bonds::buckle(throat,mx(c[w?w-1:0].z,c[n-1].z)+.45f*b.k,mn(.048f,.9f*half));
  }
 }
 // Everything between begin and end is drawn in the head's own axes: pos() is

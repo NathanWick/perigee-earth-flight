@@ -71,7 +71,7 @@ its own starts with the last choice. The shared world never takes a player's sky
 - `craggy` in alpine.js skips the wide rock texture and the coarse light on steep faces, which pays for most of the new work.
 - The ground program now reads 15 textures of the 16 that WebGL 2 promises. Before adding another, share one. Texture unit 31 is taken.
 - Run `node source/test-mountainside.mjs`.
-- The vertex colour of land carries its broad slope in alpha codes 209 to 239, which otherwise mean the same as 255 (`tint` in earth.cpp, `flank` in alpine.js, for pass 0 and 1). Rock and snow follow that slope, so they don't end at the edge of a triangle. Near rings measure it over 16 m (`ringLean`), far rings over 64 m.
+- The vertex colour of land carries its broad slope in alpha codes 209 to 239, which otherwise mean the same as 255 (`tint` in earth.cpp, `flank` in alpine.js, for pass 0 and 1). Rock and snow follow that slope, so they don't end at the edge of a triangle. Near rings measure it over 16 m on the heights they already hold (`ringLean`), far rings over 64 m.
 
 ## Rocky outlines on far mountains
 
@@ -153,7 +153,7 @@ its own starts with the last choice. The shared world never takes a player's sky
 - `older(v)` turns `showers`, `soils` and `flows` of older saves into rows. New files carry an empty `flows` so that an older build can still open them.
 - Floods: the damp ground a flood leaves is dated too. Each 8 m patch in `source/flood.h` has `damp` (which metres), `dries` (when, on the flood's own clock `era`) and `fade`. Nothing dries it; `soilWetness` reads the date. Standing water still sinks as before, and moving water is still simulated.
 - `source/floodsave.h` writes block 6 of the save: one row for a damp patch, two more for its water, and the shape of the surface only while it moves. Every word stays a plain number under 2^24, because `decode` in world-vault.js checks world files. Rows of single metres from older saves are still read. While a save is loading, don't ask `ground::` anything: it sees half the water, and its wrong answer stays cached. `sheets::settle` does that at the end.
-- A page that doesn't know these rows drops the flood when it opens such a world, and its next autosave keeps it that way. So they come in two releases. In the first, `sheets::dated` is false: the game reads both kinds and still writes a row for each metre. Set it to true only in a release after that one is live everywhere, and delete `byMetre` and `namesByMetre` with it. `source/play-old-page.cjs` plays both pages against each other. Any later change to a saved format needs the same two steps.
+- A page that doesn't know a new kind of row drops that part when it opens such a world, and its next autosave keeps it that way. So these rows came in two releases: build 346 read both kinds and still wrote a row for each metre, a later one writes only these. Any later change to a saved format needs the same two steps. `source/play-old-page.cjs` plays an old and a new page against each other.
 - Tests: `source/test-dated-weather.mjs`, `source/test-flood-dates.mjs`.
 
 
@@ -181,13 +181,15 @@ its own starts with the last choice. The shared world never takes a player's sky
 - Start, Dev lab, Bodies switches between bodies built by the engine and the same bodies built by the graphics card. Saved on the computer as `perigee.bodyChip`.
 - `source/body-chip.h`: while a `bodyChip::Open` is in scope, `rod`, `oval`, the trolls' `ball` and `tube`, `figure::loft` and `people::strand` write one part or ring instead of triangles. Everything else that draws a body still makes triangles, so both can be mixed in one animal. A new body part made from those calls needs nothing extra.
 - The animal's coat, build, reaction and sleep are one `Skin` that `coat()` fills in. `wear` repeats what `coat()` does to a corner, and `public/body-chip.js` repeats `corner` and `wear` in the shader. Change all together.
-- Clothes, faces, hair, hats, masks and scarves are grids of points: `people::sheet(frame,key,columns,rows,inside,point,closed,swing)`. `point` returns a place in the frame, never in the world. The card keeps the points under `key`, so the key must hold everything they depend on (look, shape, detail, hem). A stale key shows as somebody in the wrong clothes. Only the frame, and one swing along one axis of it, change from frame to frame. `people::passing` as the key sends the points every frame, for cloth that waves by itself. The shader repeats `corner(const Sheet&,...)`.
+- People and all hands are kept whole. `source/kept.h` holds their points (each on up to three bones) and faces. The card has a copy, and only a pose goes over each frame: `person::draw` and `figure::Hand::draw` give `bodyChip::wearModel` the bones, 12 rows in the ring list. `corner(const Worn&,...)` in body-chip.h and `keptCorner` in the shader repeat both draws: change them together. Anything else with a fixed shape and bones can go the same way: fill `kept::points` and `kept::faces`, call `kept::keep`, then `wearModel`.
+- There is room for 228,000 kept points and 396,000 faces, about 60 different people close by. A person who finds no room is worked out in the loose place at the end and drawn by the processor. The lists are emptied at the start of a frame, at most every 300 frames. A point is 56 bytes, and `POINT`, `POINTS` and `FACES` in body-chip.js must match kept.h. The player's own body and hands, and a dusty one, stay on the processor.
+- Trolls' masks and scarves, and cloth on other bodies, are grids of points: `people::sheet(frame,key,columns,rows,inside,point,closed,swing)`. `point` returns a place in the frame, never in the world. The card keeps the points under `key`, so the key must hold everything they depend on (look, shape, detail, hem). A stale key shows as somebody in the wrong clothes. Only the frame, and one swing along one axis of it, change from frame to frame. `people::passing` as the key sends the points every frame, for cloth that waves by itself. The shader repeats `corner(const Sheet&,...)`.
 - There is room for 81,920 kept points. When it is nearly full everything is worked out again at the start of a frame. `bodyChipForget` is for a new card.
 - The tongues of a fire (`tongue` in `wildfire.h`) are parts too, of the kind `Flame`. Embers stay triangles.
 - Handed over: wild animals beyond 12.5 m, and all residents. Kept as triangles: whoever is picked out, speaks, has fallen, or wears a cut or a bandage, plus companions, co-op explorers, the dragon and Titans. Code that reads `verts` of a body must either stay outside the scope or borrow them with `expandNear`, as `bonds::aim` and `care::probe` do.
 - Bodies made of parts are posed in every frame. Keeping a pose (`notice::Skin`) is for the triangle version only.
-- Texture units 20 to 22, shared with the enhanced look, and vertex attributes 8 to 13. Never leave a whole-number picture on these units: the surface program reads them, and every draw fails. Bodies are drawn before the moving triangles, because those hold water and smoke.
-- `node source/bench-body-chip.mjs` times both in turn. In the cloud: big meadow 5.2 to 2.7 ms, 40 people close by 23 to 7 ms (most of what is left is their hands), 40 trolls close by 25 to 5 ms, 120 burning trees 2.1 to 0.5 ms. On an M4 Mac with clothes and heads still on the processor, whole frames of 40 people close by fell from 12.5 to 9.8 ms.
+- Texture units 20 to 22, shared with the enhanced look, and vertex attributes 8 to 14. Never leave a whole-number picture on these units: the surface program reads them, and every draw fails. Bodies are drawn before the moving triangles, because those hold water and smoke.
+- `node source/bench-body-chip.mjs` times both in turn. In the cloud: big meadow 5.2 to 2.7 ms, 40 people close by 24 to 0.4 ms, 40 trolls close by 25 to 5 ms, 120 burning trees 2.1 to 0.5 ms. On an M4 Mac with clothes and heads still on the processor, whole frames of 40 people close by fell from 12.5 to 9.8 ms.
 - Test: `source/test-body-chip.mjs` builds the parts out again and compares every triangle.
 
 ## Water on the graphics card
@@ -235,6 +237,13 @@ its own starts with the last choice. The shared world never takes a player's sky
 - `Dome` and `Cone` are new structure styles for anything built with `groundsMember`.
 - A pet can have a `coat`, any color, saved as the sixth field of its row. Friends in a room see its plain color.
 - Test: `source/test-townland.mjs`.
+
+## People on one body
+
+- Every person who is not a troll, players included, is drawn by `person::draw` in `source/person.h` from a kept model and 16 bones. Rigs only say where the joints are: `resident()` for townspeople, `Doll` in `source/person-player.h` for players and guests, which listens to the calls of the old rig in `camp.h` (`suitArm`, `suitLeg`, `legs`).
+- `Wear` is everything a model depends on and its key. `cloth()` fits the sculpted clothes to a build (`woman`, `heavy`, `open`, `hem`, shoulders and belly). What is worn under a coat is tucked in, so it cannot poke through. Hats measure the head they sit on (`fit` in `person-hair.h`).
+- `source/person-mesh.h` is generated. `source/person-mesh.py` says how, and gives the same file each time. The body under the clothes is the MakeHuman base mesh, CC0 1.0.
+- Run `node source/test-people.mjs`, `test-figures.mjs` and `test-characters.mjs`, and look at faces from the front, half from the side and from the side.
 
 ## Start here · Build 290
 
@@ -846,8 +855,8 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 
 ## Build 235
 
-- `source/trolls.h` draws the village residents and sentinels as masked trolls, after the staff bearer in the Cinema short. It takes the same `Look`, joints, gestures and trail state as `resident()`, which still draws the people. Settings > Village switches between them (`villageTrolls` in the engine, `nmc.villageTrolls` on the device, trolls by default). The trolls are an experiment: to remove them, delete the header, the branch in `resident()` and `showFolk()` in `trail.js`. `people::Bold` gives the human residents wider shoulders, larger hands and stronger faces without changing co-op players.
-- `source/people.h` holds faces, hair, hats, clothes, arms and legs for village residents (`resident()` in `outposts.h`, the original looks in `folk`, everyone else's from `characters.js`) and for co-op players without an outfit (rig style 11, looks in `crew`). `visage()` also draws the faces of the ten outfits. `closeUp()` sets where eyelashes, lips and fingers stop, sooner in a crowd or on low detail. `NearSide` skips the hidden half of limbs, for residents and crew only. `faceOf` in `session.js` picks a crew face from the player's name. Run `node source/test-people.mjs`.
+- `source/trolls.h` draws the village residents and sentinels as masked trolls, after the staff bearer in the Cinema short. It takes the same `Look`, joints, gestures and trail state as `resident()`, which still draws the people. Settings > Village switches between them (`villageTrolls` in the engine, `nmc.villageTrolls` on the device, trolls by default). The trolls are an experiment: to remove them, delete the header, the branch in `resident()` and `showFolk()` in `trail.js`.
+- `source/people.h` holds the looks: `Look`, the crew (`crew`, rig style 11), worn looks (`disguise`) and `regard()` for the gaze. Bodies are in `source/person.h`, see "People on one body". `closeUp()` sets where the finest level stops, sooner in a crowd or on low detail. `faceOf` in `session.js` picks a crew face from the player's name. Run `node source/test-people.mjs`.
 
 ## Build 234
 
