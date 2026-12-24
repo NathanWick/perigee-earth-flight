@@ -43,4 +43,19 @@ void decay(Street &q){
   else if((m==Stone||m==Concrete)&&p.z-p.hz<ground+1)wear(p,ages::Stone,damp,vary);
  }
 }
+// What years do to walls, roofs, roadway and paint. They are large and stay
+// put, so the whole city shares one set and the shaders vary it by place.
+// Walls: share worn, moss, years, colour under it. Streets: share of its life
+// the paint has used, how far the asphalt has faded, how far grass has come.
+float ageing[8];
+const float *wear(){
+ const float years=outdoors(),damp=1-dryland(west+columns*pitchX*.5f,south+rows*pitchY*.5f);
+ const auto &paint=ages::table[ages::Marking],&road=ages::table[ages::Asphalt],&wall=ages::table[ages::Masonry];
+ ageing[0]=wall.most*years/(years+wall.soon);ageing[1]=wall.moss*damp*years/(years+70);
+ ageing[2]=years;ageing[3]=float(wall.bare);
+ ageing[4]=years/(paint.least+paint.extra*.5f);ageing[5]=road.most*years/(years+road.soon);
+ ageing[6]=era()?sm(.18f,.8f,years/160):0;ageing[7]=0;
+ return ageing;
+}
+API(metroAge) const float* metroAgeApi(){return wear();}
 }
