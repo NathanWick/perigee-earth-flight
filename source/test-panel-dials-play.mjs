@@ -63,7 +63,7 @@ v=await show("openPanel('bonds')",'Companions','many-pets');assert(v.names.some(
 const last=await run('companions.pets.at(-1).name');await run("while(itemDial.active)dialBack.click()");await run('panelDial.pet(companions.pets.length-1)')
 assert.equal((await read()).title,'Companions  /  '+last)
 await choose('Release');await choose(/^Release /);assert(!(await read()).open);assert.equal(await run('companions.pets.length'),9)
-console.log('Wildlife and pets passed')
+console.log('Pets passed')
 }
 
 // --- Zoo homes
