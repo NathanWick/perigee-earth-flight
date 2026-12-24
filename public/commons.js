@@ -440,7 +440,16 @@ globalThis.civic=(()=>{
   return seen
  }
  const all=()=>[...layouts,...globalThis.farmland?.places||[],...globalThis.townland?.places||[],...globalThis.tamarack?.places||[],...globalThis.crossroads?.places||[]]
- return {get places(){return all()},get city(){return metro},get dragon(){return dragon},action:(q,x,y)=>metro.action(q,x,y),
+ // For things.js. The engine writes the places as it draws them, so they
+ // breathe and turn with the animal. Its head looks where the rider does.
+ const dragonHosts=()=>dragon&&mesh?.dragonHere?.()?[{name:'City dragon',x:dragon.x,y:dragon.y,z:dragon.z,h:14,r:8,reach:42}]:[]
+ function dragonSeats(rider){
+  if(!dragon||!mesh?.dragonSeats||!mesh.dragonHere())return []
+  if(rider)mesh.dragonLook(Math.PI-rider.yaw-2*Math.PI*Math.round((Math.PI-rider.yaw)/(2*Math.PI)),-(rider.tilt||0))
+  const d=new Float32Array(mesh.memory.buffer,mesh.dragonSeats(),9)
+  return ['Head','Shoulders','Back'].map((name,i)=>({name,yaw:Math.PI,at:[d[3*i],d[3*i+1],d[3*i+2]]})).filter(q=>Math.hypot(q.at[0]-dragon.x,q.at[1]-dragon.y)<30)
+ }
+ return {dragonHosts,dragonSeats,get places(){return all()},get city(){return metro},get dragon(){return dragon},action:(q,x,y)=>metro.action(q,x,y),
   use:(q,x,y)=>metro.use(q,x,y),step:(q,dt)=>metro.step(q,dt),plots,byType,install,sync,heed,invite,populate,visit,tour,sights,nearby,entrance,name,directory,search,zones,get mapped(){return !!mesh},standing:p=>enabled(p.type)&&!destroyed(p),bind,trading}
 })()
 civic.bind()

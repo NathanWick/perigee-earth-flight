@@ -109,7 +109,7 @@ globalThis.submarine=(()=>{
   b.z=-b.depth-1.89;q.feet=-b.depth
   b.clearance=-b.depth-bed-radius
   q.v=Math.hypot(q.east,q.north,b.vz)
-  b.spin+=dt*(1+q.v*2)
+  b.spin=(b.spin+dt*(1+q.v*2))%(2*Math.PI)
   b.pitch=damp(b.pitch,clamp(b.vz*.024,-.24,.24),3,dt)
   b.roll=damp(b.roll,-b.steer*.15,3,dt)
   q.yaw+=dt*(input.look||0)*2.25

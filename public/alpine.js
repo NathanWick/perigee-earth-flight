@@ -9,13 +9,15 @@ const alpine=(()=>{
  // Scale just the world, never the HUD, simulation or picking. Use
  // multiple sustained misses to step down, a longer stable run to step up.
  // A healthy display locked to 60 Hz must not be treated as overloaded.
- function resolution(){
+ function resolution(handheld=false){
   let last=0,n=0,late=0,fast=0,rung=0,clean=0,mode=-1
   // A display locked to its refresh rate hides how much headroom is left.
   // Raising the scale is therefore a trial. If the machine misses again
   // soon after, wait far longer before the next one. Otherwise the picture
   // resizes every few seconds forever on hardware between two rungs.
-  const PATIENCE=6,PATIENCE_MAX=384
+  // A phone warms up and slows down as it is played, so it waits longer
+  // before each trial and keeps its settled size after a pause.
+  const PATIENCE=handheld?48:6,PATIENCE_MAX=384
   let patience=PATIENCE,trial=0
   function lower(ratios){
    if(trial)patience=Math.min(PATIENCE_MAX,patience*8)
@@ -29,7 +31,7 @@ const alpine=(()=>{
    const ratios=quality===2?performanceRatios:balanced
    const profile=quality+3*Number(hardware),dt=Math.max(1,t-last-hydraulicCPU)
    // last is zero after a menu or a flight. Resume at the settled scale.
-   if(mode!==profile||last&&dt>1500){mode=profile;rung=trial=0;patience=PATIENCE;last=0}
+   if(mode!==profile||last&&dt>1500&&!handheld){mode=profile;rung=trial=0;patience=PATIENCE;last=0}
    if(!playing||!last||dt>1500||dt<=0||quality===1){
     last=playing?t:0;n=late=fast=clean=0
     return playing&&quality!==1?ratios[rung]:1
@@ -53,7 +55,7 @@ const alpine=(()=>{
    return ratios[rung]
   }
  }
- const adjust=resolution()
+ const adjust=resolution(typeof earthBoot!=='undefined'&&!!earthBoot.state.mobile)
  // Some browsers emulate WebGL in software. Observe actual presentation
  // intervals. One shader compile, paused tab or time jump cannot trigger this.
  function slowSurface(now,visible,automatic){
@@ -628,7 +630,7 @@ const alpine=(()=>{
  let warmBlasts=null,blastReady=null,parting=[0,0,1e5]
  function setupGPU(canvas){
   const mobile=earthBoot.state.mobile
-  const gl=canvas.getContext('webgl2',{stencil:true,alpha:!mobile,premultipliedAlpha:true,antialias:!mobile&&earthBoot.state.level===1,
+  const gl=canvas.getContext('webgl2',{stencil:true,alpha:!mobile,premultipliedAlpha:true,antialias:mobile?earthBoot.state.level!==2:earthBoot.state.level===1,
    preserveDrawingBuffer:mobile,powerPreference:mobile?'default':'high-performance'})
   if(!gl)return null
   // Avoid seconds-long frames on software WebGL. Explicit GPU mode
@@ -2602,6 +2604,8 @@ const alpine=(()=>{
    return {off,rover:true}
   }
   if(s.rover){
+   const lens=globalThis.mounts?.lens(p,config[21]+p.h)
+   if(lens)return {off:lens,rover:true,lens:true}
    if(off){
     off=add(mul(f,-(boom+5.2+Math.min(1.6,s.v*.022))),u,.6)
     // A sinking vehicle takes the lens under with it.
@@ -2657,7 +2661,7 @@ const alpine=(()=>{
   const [x,y]=local(p)
   dust.draw(p,ctx,{x,y,z:height(p)+p.h,gravity:localGravity(p.body),kind:kind(p.body),light:smooth(-.05,.12,p.sun[2]),project:pointInView})
  }
- function suitPose({hop,fly,cruise,pitch,speed,sitting,useReach,useHand,boots,hold,turn,drop,crouch},off){
+ function suitPose({lens,hop,fly,cruise,pitch,speed,sitting,useReach,useHand,boots,hold,turn,drop,crouch},off){
   avatar[40]=(globalThis.pilotStyle||0)+(globalThis.pilotSkin||0)/16
   if(globalThis.bootDust)m.bootDust?.(bootDust.coat,...bootDust.tint)
   avatar.set([1,...(off||[0,0,0]),+!!off,s.stride||0,s.v||0,hop?0:smooth(0,.34,s.jump),+!!fieldcraft.goods?.axe,+!!fieldcraft.goods?.sword])
@@ -2670,7 +2674,7 @@ const alpine=(()=>{
    return
   }
   if(s.rover){
-   avatar[4]=+!!s.third
+   avatar[4]=+!!(s.third||lens)
    buggy.pose(avatar,s)
    config[248]=config[180]=config[182]=0
    return
@@ -2679,6 +2683,9 @@ const alpine=(()=>{
    avatar[5]=sitting.phase;avatar[6]=3.1*sitting.gait;avatar[7]=0
    avatar[11]=sitting.angle;avatar[12]=sitting.lean
    avatar[17]=sitting.fold;avatar[20]=sitting.drop;avatar[21]=sitting.glance
+   config[248]=config[180]=config[182]=0
+  }else if(globalThis.mounts?.rig?.settle>.5){
+   avatar[6]=avatar[7]=0;avatar[19]=mounts.rig.width
    config[248]=config[180]=config[182]=0
   }else if(s.riding||s.rideExit){
    const exit=s.rideExit,rig=s.riding||exit.rig

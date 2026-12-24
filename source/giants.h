@@ -29,10 +29,23 @@ struct Region {
   }
  }
 };
+// Where a rider sits: the front point of the crown and a top on either
+// shoulder. Metres at size one, without lean and bob, so the page can add the
+// pose of the moment and stay with a walking guardian between frames.
+float seats[limit][3][3];
+API(titanSeats) float* titanSeats(){return seats[0][0];}
+void seat(int id,int i,V p){
+ float *q=bodies[id],w=1/(q[3]*q[3]);p=p-pos(0,0,0);
+ seats[id][i][0]=dot(p,axisX)*w-q[11];seats[id][i][1]=dot(p,axisY)*w;seats[id][i][2]=dot(p,axisZ)*w-q[10];
+}
 API(scopePart) int scopePart(){return struckPart;}
 API(giantBuffer) float* bodyData(){return bodies[0];}
 API(stoneBuffer) float* shotData(){return shots[0];}
 API(crewKit) float* kitData(){return kit[0];}
+// How each friend holds their body, set with `stance` in session.js.
+enum Held {Upright,Crouched,Swimming,Saddled,Winged,Seated,Climbing};
+float held[11][5];
+API(crewStances) float* heldData(){return held[0];}
 float k,age,throb;
 V soil=rgb(0x8c7a64);
 bool low,farRig;

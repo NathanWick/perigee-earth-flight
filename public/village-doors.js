@@ -57,7 +57,9 @@ globalThis.villageDoors=(()=>{
   if(d.state&&Math.abs(x-d.x)<d.half+.1&&Math.abs(y-d.y)<.34)return 'blocked'
   guests.delete(i)
   // Away from whoever opens it.
-  if(!turn(i,d.state?0:y<d.y?1:-1))return
+  const state=d.state?0:y<d.y?1:-1
+  if(!turn(i,state))return
+  if(typeof liveWorld!=='undefined')liveWorld.post([12,i,state])
   const side=y<d.y?-1:1,k=x<d.x?-1:1
   return {open:!d.state,at:()=>pull(door(mesh,i)||d,k,side)}
  }
@@ -79,6 +81,14 @@ globalThis.villageDoors=(()=>{
   }
   visit(m);room(m)
  }
+ // A door a friend opens or shuts turns here too.
+ if(typeof liveWorld!=='undefined')liveWorld.on(12,(a,event)=>{
+  if(!a||event.mine)return
+  const m=engine();if(!m)return
+  mesh=m;guests.delete(a[1])
+  if(event.age>3){if(door(m,a[1])){m.turnDoor(a[1],a[2]);m.swingDoor(a[1],a[2])}}
+  else turn(a[1],a[2])
+ })
  // Each player works the doors of their own picture. When a friend walks
  // through one that is shut here, it opens for them and shuts behind them.
  function visit(m){
