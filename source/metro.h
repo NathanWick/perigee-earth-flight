@@ -887,7 +887,7 @@ Plan &plan(int lot,int level){
 struct Sprout {float x,y,h;int kind;U look;};
 // Everything loose on a street. A broken one keeps its place in the list and
 // shows its remains; the journal knows it by its square metre alone.
-enum What {LampPost=1,Bench,Stall,Bin,Hydrant,TrafficLight,Car,Planter};
+enum What {LampPost=1,Bench,Stall,Bin,Hydrant,TrafficLight,Car,Planter,Hedge};
 struct Thing {float x,y,hx,hy,low,high;int what,state,first,count;};
 constexpr int thingCap=240,intact=-1,cleared=4;
 struct Street {int cell,count,era;U impact,stamp;Item items[1100];Index index;int trees;Sprout sprouts[160];int things;Thing list[thingCap];};
@@ -969,6 +969,11 @@ void stall(Dice &r){
   for(int n=0;n<5;n++){float u=a-.24f+.12f*n;loose(u-.07f,u+.07f,.5f+.16f*(n&1),.64f+.16f*(n&1),1,1.14f,(k==0?0xd8432f:k==1?0xe8a02c:k==2?0x6d9b3a:0x8e4a7c),Paint,Oval);}}
  put(-1.6f,1.6f,-.95f,-.6f,0,1.7f,woods[r(4)],Goods);
 }
+// One round bush by a house. Each is a thing of its own.
+void hedge(float a,float b,float u,float v,float low,float high,int look){
+ Within q(a,b);Mark mark(Hedge);
+ loose(-u,u,-v,v,low,high,0x4b7a3a,Leaves,Oval,0,look);
+}
 void curbLine(float length,float margin,float lane,float walk,Dice &r,bool busy,bool leafy){
  // a runs along the curb, b points from the roadway onto the sidewalk.
  // Lamp spacing is repeated by the pools of light in the ground shader.
@@ -1015,13 +1020,13 @@ void frontage(int id){
    // Drive and hedge beside the house.
    auto &q=loose(w+.4f,w+3.4f,-7.4f,b.d*.5f,-.1f,.035f,0xa9a59b,Concrete);q.data[0]=1;
    if(r(3)){Within z(w+1.9f,-1.5f+r(3));car(r);}
-   for(int k=0;k<4;k++)loose(d+2.6f+k*1.05f,d+3.7f+k*1.05f,-.95f,-.15f,-.1f,.85f,0x4b7a3a,Leaves,Oval,0,k*31);
+   for(int k=0;k<4;k++)hedge(d+3.15f+k*1.05f,-.55f,.55f,.4f,-.1f,.85f,k*31);
    {Within z(-w-1.6f+r(2),-3.6f);tree(r,1.1f);}
    {Within z(w-2,b.d+6+r(3));tree(r,1.25f);}
   }else{
    loose(d-.75f,d+.75f,-.8f,0,2.5f,2.62f,b.trim,Concrete);
    put(d+.95f,w-.05f,-1.5f,-1.42f,0,.8f,0x2f3438,Metal,Box,0,1);
-   for(int k=0;k<3;k++)loose(d+1.2f+k*1.1f,d+2.4f+k*1.1f,-1.3f,-.3f,0,.7f,0x4b7a3a,Leaves,Oval,0,k*47);
+   for(int k=0;k<3;k++)hedge(d+1.8f+k*1.1f,-.8f,.6f,.5f,0,.7f,k*47);
    put(w-.05f,w+.05f,b.d,b.d+13,0,1.7f,0xa8845c,Wood);
    if(r(3)==0){Within z(0,b.d+7);tree(r,.9f);}
   }
@@ -1084,7 +1089,8 @@ void wreck(Item *q,Thing &t,int dir){
    else if(p.hz>1&&p.hx<.1f){const float x=t.x,y=t.y;t.x=p.x;t.y=p.y;lay(p,.05f);t.x=x;t.y=y;p.x-=sx*(p.hx+p.hy)*.8f;p.y-=sy*(p.hx+p.hy)*.8f;}
    else if(p.hz<.12f){p.z=ground+p.hz;p.x+=sx*r.range(.4f,2.2f)+r.range(-.5f,.5f);p.y+=sy*r.range(.4f,2.2f)+r.range(-.5f,.5f);}
    else {p.hz*=.36f;p.z=ground+p.hz;}
-  }else if(t.what==Planter){p.hz*=.42f;p.z=ground+p.hz*(p.material==Leaves?1.7f:1);}
+  }else if(t.what==Hedge){p.hz*=.3f;p.z=ground+p.hz;p.hx*=1.15f;p.hy*=1.15f;}
+  else if(t.what==Planter){p.hz*=.42f;p.z=ground+p.hz*(p.material==Leaves?1.7f:1);}
   else lay(p,foot);
  }
 }
