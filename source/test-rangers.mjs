@@ -167,7 +167,7 @@ for(let i=0;i<5;i++){
 }
 assert.equal(deer.type,0)
 const id=deer.id
-trail.key('Digit2')
+trail.select(2)
 for(let j=0;j<6&&!q.ready;j++){
  const animal=trail.readAnimals().find(o=>o.id===id)
  if(!animal)break

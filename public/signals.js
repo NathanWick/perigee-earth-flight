@@ -63,5 +63,5 @@ const standInTraits=(id,name,scale)=>{
  const roll=n=>{let x=Math.imul((id>>>0)^n,0x7feb352d);x=Math.imul(x^x>>>15,0x846ca68b);return ((x^x>>>16)>>>0)/4294967296}
  const male=roll(1)<.5,deer=/deer|elk/i.test(name),stage=deer&&scale<.7?'young':'adult'
  const side=n=>Math.max(1,Math.round(1+5*roll(2)+roll(n)))
- return {sex:male?'male':'female',stage,mass:160*scale**3,antlers:male&&deer&&stage==='adult'?[side(3),side(4)]:null,horn:0,label:name}
+ return {sex:male?'male':'female',stage,mass:things.mass('animal',{type:species.indexOf(name),scale}),antlers:male&&deer&&stage==='adult'?[side(3),side(4)]:null,horn:0,label:name}
 }

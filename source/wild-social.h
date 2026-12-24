@@ -61,6 +61,8 @@ U band(int t,U group,U animal){
  if(!territorial(t))return 0;
  return groupSize(t,group)>=6&&(hash(animal)&1)?group^0xb7a2e10du:group;
 }
+// Already standing up to this one.
+bool facing(U own,U other){return T<border.until&&(border.first==own&&border.second==other||border.first==other&&border.second==own);}
 bool curious(int t){return all[t].response==Response::curious;}
 bool boldSpecies(int t){return all[t].response==Response::bold;}
 bool claimed(U key){
@@ -197,10 +199,12 @@ bool visit(Agent &o,int t,float k,float stroll,float run){
 }
 // Territorial neighbours share a group identity from their home site.
 // Up to two adults per side can rush and face off. One group yields.
-bool contest(Agent &o,int t,U group,float k,float run,const Peer *rival){
- if(!territorial(t)||motives::aggression(t)<=0)return false;
- group=band(t,group,o.id);
- U other=rival?band(t,rival->group,rival->id):0;
+// Two males of one group do the same over a female, each for himself.
+bool contest(Agent &o,int t,U group,float k,float run,const Peer *rival,bool mate){
+ if(!(territorial(t)||mate)||motives::aggression(t)<=0)return false;
+ const bool own=mate&&rival&&rival->group==group;
+ U other=rival?own?rival->id:band(t,rival->group,rival->id):0;
+ group=own?o.id:band(t,group,o.id);
  bool prior=o.action==Rival;
  if(!prior&&rival&&T>=nextBorder&&T>=nextMeal&&o.rest<.35f&&
     T>=nextVisit&&sq(o.x-X)+sq(o.y-Y)<sq(32)&&
@@ -218,6 +222,7 @@ bool contest(Agent &o,int t,U group,float k,float run,const Peer *rival){
   if(pair[1])return false;
   pair[pair[0]?1:0]=o.id;
  }
+ if(own)o.courtUntil=border.until;
  float dx=rival->x-o.x,dy=rival->y-o.y,d=mx(.01f,dist(dx,dy));
  o.look=angleOf(dy,dx);
  bool yield=side==int(hash(border.first^border.second)&1)&&T>border.until-1.45f;
