@@ -244,8 +244,8 @@ globalThis.plants=(()=>{
   {name:'Sea grass',tall:1,sea:1,make(b,r){for(let j=0;j<22;j++){const a=j*GOLD,d=.035*Math.sqrt(j);b.leaf({at:[d*Math.cos(a),d*Math.sin(a),-.03],az:a+r(),up:1.45-.02*j,bend:.35+.5*r(),len:.65+.45*r(),wide:.017,shape:'strap',mat:M.strap,col:[0x4fae6c,0x6fb858,0x3f9a62][j%3],order:j/22,segs:8,twist:1.5,flex:1.6/1.6})}}},
   // Round bushes and flower cushions of the buildings: a ball of radius one
   // about the site. Their colour comes from the site too.
-  {name:'Clipped bush',tall:1,round:1,make(b,r){cushion(b,r,110,(at,j)=>b.flower({at,n:5,len:.25,wide:.075,shape:'ovate',mat:M.leaf,cup:.55,face:plus(at,[0,0,.35]),col:[0xb4b4b4,0xd8d8d8,0x949494,0xf2f2f2][j%4],order:j/110,turn:r()*6,flex:.06}),0x5c5c5c)}},
-  {name:'Flower cushion',tall:1,round:1,make(b,r){cushion(b,r,64,(at,j)=>b.flower({at,n:5,len:.21,wide:.10,shape:'round',mat:M.leaf,cup:.35,face:at,col:[0xe8e8e8,0xffffff,0xc8c8c8][j%3],eye:0xf3c33c,eyeWide:.045,order:j/64,turn:r()*6,flex:.06}),0x8a8a8a)}}
+  {name:'Clipped bush',tall:1,round:1,make(b,r){cushion(b,r,110,(at,j)=>b.flower({at,n:5,len:.25,wide:.075,shape:'ovate',mat:M.leaf,cup:.55,face:plus(at,[0,0,.35]),col:[0xb4b4b4,0xd8d8d8,0x949494,0xf2f2f2][j%4],order:j/180,turn:r()*6,flex:.06}),0x5c5c5c)}},
+  {name:'Flower cushion',tall:1,round:1,make(b,r){cushion(b,r,64,(at,j)=>b.flower({at,n:5,len:.21,wide:.10,shape:'round',mat:M.leaf,cup:.35,face:at,col:[0xe8e8e8,0xffffff,0xc8c8c8][j%3],eye:0xf3c33c,eyeWide:.045,order:j/76,turn:r()*6,flex:.06}),0x8a8a8a)}}
  ]
  function mid(a,b,lift){return [(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2+lift]}
  const grow=(kind,level)=>{const b=builder(level);kinds[kind].make(b,dice(kind*7919+3));return b.done()}
@@ -377,7 +377,7 @@ globalThis.plants=(()=>{
    vec3 eye=ray_/max(d,.01);
    if(diving){
     // The light of dive::illuminate (source/submarine.h).
-    float k=clamp(dot(n,sun)*.78+.2+n.z*.18,.12,1.05);if(mat_==1)k=max(k,.72-.2*dot(n,sun));
+    float k=clamp(dot(n,sun)*.78+.2+n.z*.18,.34,1.05);if(mat_==1)k=max(k,.72-.2*dot(n,sun));
     col*=k*mix(.55,1.,open_);
     vec3 q=transpose(axes)*ray_,h=q-beam[0];h=vec3(dot(h,beam[1]),dot(h,beam[2]),dot(h,beam[3]));float cone=0.;
     if(dive.y>0.&&dive.z<=0.&&h.z>.04&&h.z<86.)cone=smoothstep(1.,.094,(h.x*h.x+h.y*h.y*1.4884)/(.6+h.z*h.z))*smoothstep(86.,42.,h.z)/(1.+.00076*h.z*h.z);
