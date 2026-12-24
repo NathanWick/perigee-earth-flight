@@ -3,7 +3,7 @@
 // has arrived there.
 globalThis.worldEvents=(()=>{
  const names=['Meteor','Nuclear burst','Volcano','Fire','Tsunami','Tornado','Earthquake','Haboob','Meteor shower']
- const hint=['Water impacts send out a wave','Flash · Shock front · Crater','Raise a volcanic cone','Burns what is there · Trees can carry it into a forest fire','Push existing water outward','Moving wind funnel','Tremor through the ground','A rolling wall of desert dust','Staggered strikes · Largest lands last']
+ const hint=['Water impacts send out a wave','Flash · Shock front · Crater','Raise a volcanic cone','Burns anywhere · Trees carry it into a forest fire','A wave through open water · On land it wells up from the ground','Moving wind funnel','Tremor through the ground','A rolling wall of desert dust','Staggered strikes · Largest lands last']
  const panel=$('eventSetup'),live=$('eventLive')
  let selected=0,queued=null,event=null,power=3,speed=1,realEntry=true,harm=false,picking=true
  const levels=Array.from($('eventLevels').children||[])
@@ -18,7 +18,7 @@ globalThis.worldEvents=(()=>{
  let salvo=1,layout=null
  // A cast from the survey lands almost at once. The long approach is for
  // a lookout on the ground, where the sky is the show.
- const castTime=2.6,castLimit=8
+ const castTime=2.6,castLimit=12
  let casts=0
  // Seconds the aircraft is heard and seen before it lets go.
  const inbound=9,leaving=48
@@ -162,8 +162,10 @@ globalThis.worldEvents=(()=>{
  const running=()=>!!event&&!event.wild
  const label=q=>q.shower?names[8]:names[q.kind-1]
  const stormy=q=>q.kind===6||q.kind===8
- const bodies=list=>list.reduce((n,q)=>n+parts(q).length,0)
- // One sky holds one storm, and one sea holds one wave.
+ // Only what falls or rises takes a place in the engine's list of shapes.
+ const bodies=list=>list.reduce((n,q)=>n+(q.kind<=3?parts(q).length:0),0)
+ // One sky holds one storm, and the engine carries one wave. The next one
+ // takes over when it arrives, so it is planned with a gap.
  const clash=(q,p)=>stormy(q)&&stormy(p)||q.kind===5&&p.kind===5
  function checkPlan(){
   // Places mean nothing on another planet.
@@ -176,8 +178,6 @@ globalThis.worldEvents=(()=>{
   const room=alpine.hydro().showerCapacity()-bodies(plan)
   const q=prepareShot(x,y,say,false,whole?room:Math.min(40,room))
   if(!q)return false
-  const rival=plan.find(p=>clash(q,p))
-  if(rival){say(q.kind===5?'One tsunami at a time':'One storm at a time · '+label(rival)+' is planned');return false}
   if(bodies([q])>room){say('The sky is full · Start these first');return false}
   planBody=s.body||0;plan.push(q)
   show();return true
@@ -211,6 +211,8 @@ globalThis.worldEvents=(()=>{
   let at=0
   list.forEach((q,i)=>{
    at=together?last:Math.max(i?at+(quick?1.6:6):quick?0:7,need(q))
+   const rival=list.slice(0,i).findLast(p=>clash(p,q))
+   if(rival)at=Math.max(at,rival.at+(q.kind===5?20:60))
    q.realEntry=false
    if(q.kind===1)pace(q,at,at*.6)
    else if(q.kind===2)for(const p of parts(q)){p.age=p.duration-at;p.time=-at}
@@ -352,15 +354,9 @@ globalThis.worldEvents=(()=>{
   pinning=true
   show()
  }
- // The cursor label and every trigger share one answer about a site.
- function refusal(x,y){
-  const water=alpine.hydro().waterDepth(x,y)
-  return selected===4&&water<.3?'Aim at open water':
-   selected===3&&(water>.03||s.rain>.25)?'Choose dry land in fair weather':''
- }
+ // No place is refused. Every disaster starts wherever the player puts it,
+ // and what happens next is up to the ground, the water and the weather.
  function prepareShot(x,y,say,quick=false,room=Infinity){
-  const reason=refusal(x,y)
-  if(reason){say(reason);return null}
   const m=alpine.hydro(),kind=meteor()?1:selected+1,z=m.terrainLevel(x,y),water=m.waterDepth(x,y)
   const plan={kind,x,y,z,water,r:radius(),power,speed,harm,realEntry:realEntry&&!quick,shower:selected===8,quick}
   if(quick&&kind===1)plan.duration=castTime
@@ -370,7 +366,8 @@ globalThis.worldEvents=(()=>{
    // Freeze the landing pattern when the target is set. Changing the
    // lookout alters the approach direction, never the footprint.
    fragments(plan,undefined,room)
-   if(!plan.shower){say('Choose open terrain away from buildings');return null}
+   // With the player's own timber all round, the main body falls alone.
+   if(!plan.shower&&room<2){say('The sky is full · Start these first');return null}
   }
   return plan
  }
@@ -389,7 +386,7 @@ globalThis.worldEvents=(()=>{
   const all=[event,...event.sites||[]],rest=all.filter(q=>!gone(q))
   if(rest.length===all.length)return
   if(!rest.length)return stop()
-  if(all.some(q=>stormy(q)&&!rest.includes(q)))calm()
+  if(all.some(q=>stormy(q)&&!q.passed&&!rest.includes(q)))calm()
   if(rest[0]!==event)rest[0].deposits=event.deposits
   const [main,...sites]=rest
   main.secondary=false;event=main;event.sites=sites
@@ -399,25 +396,26 @@ globalThis.worldEvents=(()=>{
   delete s.eventStorm;shelved=null
   if(event?.actor?.eventStorm)delete event.actor.eventStorm
  }
+ // The oldest makes room, first those that have already landed. A cloud
+ // stands for a minute and a half.
+ function makeRoom(q){
+  remove(over)
+  for(let all;event&&(all=[event,...event.sites||[]],all.length>=castLimit||bodies(all)+bodies([q])>alpine.hydro().showerCapacity());){
+   const old=all.find(p=>p.time>8)||all.find(landed)||all[0]
+   remove(p=>p===old)
+  }
+ }
  // Strike from above without leaving the survey. Everything can overlap,
- // except that a new storm or wave replaces the last one.
+ // except that a new storm or wave takes over from the last one.
  function cast([x,y],say){
   if(pinning||plan.length||picking)return false
   const free=event?.quick?alpine.hydro().showerCapacity()-bodies([event,...event.sites||[]].filter(q=>!over(q))):Infinity
-  const q=prepareShot(x,y,say,true,free)
+  const q=prepareShot(x,y,say,true,free<6?Infinity:free)
   if(!q)return false
-  if(bodies([q])>free){say('Let one land first');return false}
   q.cast=++casts
   for(const p of parts(q))p.cast=q.cast
-  if(event?.quick)remove(p=>over(p)||clash(p,q))
+  if(event?.quick)makeRoom(q)
   if(event?.quick){
-   event.sites??=[]
-   // A cloud stands for a minute and a half. The oldest makes room.
-   if(event.sites.length+1>=castLimit){
-    const old=[event,...event.sites].find(q=>q.time>8)
-    if(old)remove(q=>q===old)
-   }
-   if(event.sites?.length+1>=castLimit){say('Let one land first');return false}
    const [a,b]=alpine.local(s)
    q.secondary=true;prepare(q,a,b,true);(event.sites??=[]).push(q)
   }else{
@@ -431,7 +429,7 @@ globalThis.worldEvents=(()=>{
  // that already changed belongs to the survey's undo.
  function recall(){
   if(!event?.quick)return false
-  const q=[event,...event.sites||[]].findLast(q=>!landed(q)||q.kind>4||q.kind===4&&!q.fire?.edits.length)
+  const q=[event,...event.sites||[]].findLast(q=>!q.gone&&(!landed(q)||q.kind>4||q.kind===4&&!q.fire?.edits.length))
   if(!q)return false
   if(q.kind===4)globalThis.wildfire?.douse(q.cast)
   remove(p=>p===q);show();return true
@@ -608,6 +606,7 @@ globalThis.worldEvents=(()=>{
    forge.history().filter(({op})=>!event?.deposits?.has(op[0])),globalThis.garden?.beds?.(),84):[]
   return [...(globalThis.civic?.places||[]),...(globalThis.fieldStation?.places||[]),...areas]
  }
+ const spares=(x,y,r)=>typeof fieldcraft==='undefined'||!fieldcraft.timberNear?.(x,y,r)
  function clearSite(m,x,y,r,areas){
   if(Math.hypot(x,y)<1250+r||m.roadDistance?.(x,y)<r+120)return false
   for(const a of areas)if(distance(x,y,a)<r+(a.activity?100+a.height:480))return false
@@ -651,6 +650,9 @@ globalThis.worldEvents=(()=>{
  function fragments(q,areas=exclusions(),room=Infinity){
   const m=alpine.hydro(),n=q.wild?3:Math.min(showerCount[q.power],m.showerCapacity(),room)-1
   const spread=q.wild?90:q.r*1.55
+  // Strays keep away from places and builds, unless the player aimed the
+  // shower at one. Then only the player's own timber is spared.
+  q.bold=!q.wild&&!clearSite(m,q.x,q.y,q.r,areas)
   q.children=[]
   const rotation=Math.random()*2*Math.PI
   for(let i=0;i<n;i++){
@@ -660,12 +662,12 @@ globalThis.worldEvents=(()=>{
    const span=spread*Math.sqrt(1+.31*i+.25*Math.random())
    const x=Math.round(q.x+Math.sin(a)*span),y=Math.round(q.y+Math.cos(a)*span)
    const r=q.wild?6:Math.round(q.r*(.22+.18*Math.random()))
-   if(!clearSite(m,x,y,r,areas)||q.wild&&!mountain(m,x,y))continue
+   if(!(q.bold?spares(x,y,r):clearSite(m,x,y,r,areas))||q.wild&&!mountain(m,x,y))continue
 
    if(q.children.some(p=>Math.hypot(p.x-x,p.y-y)<r+p.r))continue
    q.children.push({kind:1,x,y,r,z:m.terrainLevel(x,y),water:m.waterDepth(x,y),i,
     speed:q.speed,harm:q.harm,power:Math.max(1,q.power-2),realEntry:q.realEntry,
-    scale:q.scale,wild:q.wild,fragment:true})
+    scale:q.scale,wild:q.wild,bold:q.bold,fragment:true})
   }
   const count=q.children.length
   q.shower=count>0
@@ -696,12 +698,7 @@ globalThis.worldEvents=(()=>{
    queued=null
    for(const q of fresh){
     delete q.sites
-    if(event)remove(p=>over(p)||clash(p,q))
-    // The oldest makes room, first those that have already landed.
-    for(let all;event&&(all=[event,...event.sites||[]],all.length>=castLimit||bodies(all)+bodies([q])>alpine.hydro().showerCapacity());){
-     const old=all.find(landed)||all[0]
-     remove(p=>p===old)
-    }
+    if(event)makeRoom(q)
     if(!event){queued=q;arrival(true)}
     else{q.secondary=true;prepare(q,a,b,true);(event.sites??=[]).push(q)}
    }
@@ -804,7 +801,7 @@ globalThis.worldEvents=(()=>{
    if(q.cast)globalThis.godMode?.record?.(id,q.cast)
   }
   if(kind===4){
-   q.fire=globalThis.wildfire?.ignite(x,y,{power,speed,cast:q.cast})
+   q.fire=globalThis.wildfire?.ignite(x,y,{power,speed,cast:q.cast,called:true})
    if(!q.fire)return false
   }
   // Heat outlives the shot. Leave the fires of a passing wild meteor out,
@@ -816,6 +813,7 @@ globalThis.worldEvents=(()=>{
    globalThis.shockwave?.add({x,y,r:kind===3?r*.45:r,burst:q.burst||0,rate:speed})
    if(kind===2||q.water<.3&&!q.wild&&!q.fragment)globalThis.wildfire?.blast(x,y,r,power,{...hot,name:kind===2?'Firestorm':'Fire',cause:['','meteor impact','nuclear burst','volcano'][kind],heat:kind===2?1:.5})
   }
+  for(const p of sites())if(p!==q&&!p.gone&&p.time>=0&&clash(p,q))p.gone=p.passed=true
   if(kind===5&&!m.startSurge(x,y,power,speed))return false
   if(kind===6)s.eventStorm={power,u:x,v:y}
   if(kind===8){
@@ -902,7 +900,7 @@ globalThis.worldEvents=(()=>{
   if(t>=0&&prev<0){
    // Recheck on contact. A workshop could have been built or moved
    // during the approach. Never retarget an object already in flight.
-   if((q.wild||q.fragment)&&(!clearSite(m,q.x,q.y,r,exclusions())||
+   if((q.wild||q.fragment)&&(!(q.bold?spares(q.x,q.y,r):clearSite(m,q.x,q.y,r,exclusions()))||
      q.wild&&(d<450||!mountain(m,q.x,q.y)||Math.abs(m.terrainLevel(q.x,q.y)-q.z)>1))){
     if(q.fragment){q.gone=true;return}
     return stop()
@@ -910,7 +908,7 @@ globalThis.worldEvents=(()=>{
    if(!impact(q,m)){
     if(event.sites){q.gone=true;return}
     if(q.fragment){q.gone=true;return}
-    stop();if(!q.wild)notify('Event needs a different site');return
+    stop();if(!q.wild)notify('This world has no room for another crater · Undo one first');return
    }
   }
   // A storm crosses the selected point and continues through the valley.
@@ -1622,5 +1620,5 @@ globalThis.worldEvents=(()=>{
    if(event.kind===1)return event.time<0?'Meteor incoming':'Meteor impact'
    return names[event.kind-1]
   },
-guide,exposure,kick,back,tune,add,unplan,commit,launch:launchOnMap,suggest,facing,adopt,browse(){picking=true;show()},clearFocus:()=>controls?.clear(),highlight:i=>choose(i,true),get picking(){return picking},get index(){return selected},get running(){return running()},get planning(){return plan.length},get alone(){return plan.length<2},forget(){plan.length=0;pinning=solo=false},options:()=>names.slice(),select:choose,setup,pad,pick,cast,recall,dropCast,refusal,arrival,lookout,marker,atmosphere,step,stop,hold,get radius(){return radius()},get locked(){return pinning},get active(){return !!event},get quick(){return !!event?.quick},get trackingMeteor(){return !suspended&&sites().some(q=>q.kind===1&&q.aim)},get watchingBlast(){return !suspended&&sites().some(q=>q.kind===2&&q.aim)}}
+guide,exposure,kick,back,tune,add,unplan,commit,launch:launchOnMap,suggest,facing,adopt,browse(){picking=true;show()},clearFocus:()=>controls?.clear(),highlight:i=>choose(i,true),get picking(){return picking},get index(){return selected},get running(){return running()},get planning(){return plan.length},get alone(){return plan.length<2},forget(){plan.length=0;pinning=solo=false},options:()=>names.slice(),select:choose,setup,pad,pick,cast,recall,dropCast,arrival,lookout,marker,atmosphere,step,stop,hold,get radius(){return radius()},get locked(){return pinning},get active(){return !!event},get quick(){return !!event?.quick},get trackingMeteor(){return !suspended&&sites().some(q=>q.kind===1&&q.aim)},get watchingBlast(){return !suspended&&sites().some(q=>q.kind===2&&q.aim)}}
 })()

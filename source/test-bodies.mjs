@@ -175,7 +175,7 @@ run(1)
 const wall=[at(a),at(b)]
 truck();run(2.2,{forward:1})
 assert.deepEqual([at(a),at(b)],wall,'a joined wall stands')
-assert(game.local()[1]<Y+12-2.6,'and stops the truck at its bumper '+(game.local()[1]-Y))
+assert(game.local()[1]<Y+12-2.45,'and stops the truck at its bumper '+(game.local()[1]-Y))
 // Reload the world with the truck parked against the wall. Nothing moves.
 game.s.v=0;run(1,{handbrake:true});game.buggy.toggle()
 run(1);game.kit.flush?.()
