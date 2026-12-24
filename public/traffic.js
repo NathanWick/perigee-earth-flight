@@ -5,7 +5,7 @@ function trafficSweep(b,x,y,z,dx,dy,dt,visit,dodge,bump,impact){
  if(speed<.08&&vz>-.8)return 1
  const sin=Math.sin(b.heading),cos=Math.cos(b.heading)
  const length=b.roadster?2.34:2.79,width=b.roadster?1.04:1.22,height=b.roadster?1.34:1.97
- const carMass=b.roadster?1770:3100
+ const carMass=(typeof buggy!=='undefined'&&buggy.specs?.[b.kind]?.mass)||(b.roadster?1770:3100)
  const range=Math.min(78,6+speed*1.22),extent=range+Math.hypot(dx,dy)
  const vx=dx/dt,vy=dy/dt,ux=speed?vx/speed:sin,uy=speed?vy/speed:cos
  const ahead=length*Math.abs(ux*sin+uy*cos)+width*Math.abs(ux*cos-uy*sin)
@@ -46,7 +46,7 @@ function trafficSweep(b,x,y,z,dx,dy,dt,visit,dodge,bump,impact){
    // An NPC may have stepped into the hull between physics ticks.
    nx=ux;ny=uy;normal=Math.max(speed,-vz)
   }
-  const mass=o.kind?78:Math.min(1350,Math.max(3,65*k**3))
+  const mass=things.mass(o.kind?'person':'animal',o)
   const transfer=normal*carMass/(carMass+mass)
   const lateral=Math.min(.52,Math.abs(across)/(span+r)*.62)*sign
   let a=nx*.42+ux*.58+uy*lateral,h=ny*.42+uy*.58-ux*lateral

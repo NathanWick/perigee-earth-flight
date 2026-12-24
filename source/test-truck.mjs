@@ -175,11 +175,11 @@ for(const [look,vertical] of [[1,0],[-1,0],[0,-1],[0,1]]){
 }
 console.log('Roadster jet direction, recoil, inversion and four-wheel recovery passed')
 
-const sweep=Function(readFileSync('public/traffic.js','utf8')+';return trafficSweep')()
+const sweep=Function(['wild','lives','things'].map(n=>readFileSync('public/'+n+'.js','utf8')).join('\n')+readFileSync('public/traffic.js','utf8')+';return trafficSweep')()
 for(const roadster of [false,true]){
  const check=(y,dist,dt,z=0,x=0)=>{
   const hits=[]
-  const ratio=sweep({roadster,heading:0,z,roll:0,pitch:0,contacts:4},0,0,z,0,dist,dt,visit=>visit({x,y,z:.69,k:1}),
+  const ratio=sweep({roadster,heading:0,z,roll:0,pitch:0,contacts:4},0,0,z,0,dist,dt,visit=>visit({x,y,z:.69,k:1,type:0}),
    (_,nx)=>hits.push(['dodge',nx]),()=>hits.push(['bump']),(_,a,b,c,d)=>!!hits.push(['impact',b,c,d]))
   return {ratio,h:hits.at(-1)}
  }

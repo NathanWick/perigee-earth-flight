@@ -40,7 +40,7 @@ globalThis.wildTraits=(()=>{
   // Lion, lioness: the word says the species already.
   const last=kind.toLowerCase().split(' ').pop(),said=name.startsWith(last)
   const told=stage==='subadult'?'young '+name:name
-  return {sex:['female','male','both'][sex],stage,age:years,growth,mass:s.kg*(size/p.scale)**3,antlers,horn:share,hornLength:horn,trophy,name,
+  return {sex:['female','male','both'][sex],stage,age:years,growth,mass:things.mass('animal',{type:o.type,scale:size}),antlers,horn:share,hornLength:horn,trophy,name,
    label:(said?told[0].toUpperCase()+told.slice(1):kind+' '+told)+(head?', '+head:''),
    note:[told[0].toUpperCase()+told.slice(1),(growth>=.999?'over ':'about ')+(years<1.5?Math.max(1,Math.round(years*12))+' months':Math.round(years)+' years'),head].filter(Boolean).join(' · ')}
  }

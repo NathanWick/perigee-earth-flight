@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs'
 import {m} from './earth-fixture.mjs'
 const c=new Float32Array(m.memory.buffer,m.config(),256)
 const read=n=>readFileSync('public/'+n+'.js','utf8')
-const [clock,profiles,species]=Function(read('wild')+'\n'+read('lives')+'\n'+read('wildlife-clock')+';return [wildlifeClock,lifeProfiles,species]')()
+const [clock,profiles,species]=Function(read('wild')+'\n'+read('lives')+'\n'+read('things')+'\n'+read('wildlife-clock')+';return [wildlifeClock,lifeProfiles,species]')()
 const id=name=>species.indexOf(name)
 
 // How long each kind lasts.

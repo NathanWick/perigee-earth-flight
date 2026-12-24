@@ -858,6 +858,7 @@ const buggy=(()=>{
   const now=q.time??s.time??0
   if(speed<2.6||now-(b.rang??-9)<.32&&speed<(b.loud||0)*1.3)return
   b.rang=now;b.loud=speed
+  if(typeof trail!=='undefined')trail.noise?.([x,y,z],30+4*speed)
   const range=q===s?1:Math.hypot(...alpine.local(s).map((n,i)=>n-[x,y][i]))
   if(typeof trailSound==='function'){
    trailSound('land',.5+.2*Math.random(),range)

@@ -20,7 +20,7 @@ globalThis.fieldItems=(()=>{
  // A stone fits a palm. A rock keeps the size it had on the hillside and
  // takes both arms. Its scale is relative to the small stone.
  const rock=o=>o.kind===2&&o.scale>1
- const rockScale=size=>size<.74?1:size*5.5
+ const {rockScale}=things
  let loaded=false,held,spot,focus,site,task,fallen,title='',label='',rows,looks,progress
  // Stay in the live first-person view. This strip owns the primary action
  // while open, including the laser trigger and the controller's use button.
@@ -411,6 +411,22 @@ globalThis.fieldItems=(()=>{
   return o
  }
  function remove(o){const i=items.indexOf(o);if(i>=0)items.splice(i,1)}
+ // Break a rock where it lies. Returns how many pieces came of it.
+ function split(o){
+  const parts=room?[]:things.split(o),m=alpine.hydro(),layer=Math.floor(o.id/2**32)
+  if(items.includes(o)){remove(o);glides.delete(o);if(focus===o)focus=null}
+  const turn=2*Math.PI*Math.random(),made=parts.map((k,i)=>{
+   const a=turn+i*2.1+.5*Math.random(),d=.13*o.scale+.17*k,x=o.x+d*Math.cos(a),y=o.y+d*Math.sin(a)
+   const p=make(2,{x,y,z:m.footing(x,y,o.z+.4)},0,k,Math.floor(2**32*Math.random())+layer*2**32)
+   p.yaw=2*Math.PI*Math.random()
+   glide(p,{x:o.x,y:o.y,z:o.z,a:p.yaw-2,k,c:0,b:0},.34+.1*i,.16+.1*Math.random(),true)
+   return p
+  })
+  save()
+  return made.length
+ }
+ // A loose rock the pickaxe can reach.
+ const rockAimed=()=>!held&&focus&&rock(focus)&&items.includes(focus)&&!focus.anchor&&!focus.cargo?focus:null
  function available(){return s.walk&&!s.trip&&(s.body||0)===(globalThis.groundId||0)&&!s.climb&&!s.riding&&!s.rover&&!fieldcraft.seated&&!fieldcraft.placing&&!room&&
    globalThis.cargo?.holding==null&&!globalThis.cargo?.box?.held&&!globalThis.plumbing?.holding}
  const supports=new WeakMap(),nudges=new WeakMap(),carried=new Map()
@@ -720,9 +736,12 @@ globalThis.fieldItems=(()=>{
   const [a,b]=footprint(o)
   // Large objects keep their real extents in the basket. Weight sets
   // the impulse needed to launch a stone, a feather or a full carcass.
-  const weight=[18*o.scale**3,.32,1.7*(rock(o)?o.scale**3:1),.42,.03,.85,.9,2,2.3,.28,.09,1.8,.4,.8,1.2][o.kind]
+  const weight=[o.kind?0:things.mass(o.patient?.kind?'person':'animal',o),.32,o.kind===2?things.mass('rock',o):0,.42,.03,.85,.9,2,2.3,.28,.09,1.8,.4,.8,1.2][o.kind]
   return {width:2*a,depth:2*b,height:height(o),weight}
  }
+ // Its card, for whoever asks (things.js).
+ const made=['flesh','wood','stone','food','cloth','cloth','stone','flesh','wood','food','food','stone','cloth','stone','wood']
+ const facts=o=>o.kind?{name:name(o),kg:dimensions(o).weight,material:made[o.kind],id:o.id||null}:null
  function releaseCargo(record){
   if(!held||held.patient||!items.includes(held))return false
   glides.delete(held)
@@ -909,7 +928,7 @@ globalThis.fieldItems=(()=>{
   if(items.length<before)save()
  }
  const groundBodies=()=>room?[]:items.filter(o=>!o.kind&&o.id&&!o.patient&&!o.anchor&&!o.cargo&&o!==held)
- return {solids,dimensions,wither,releaseCargo,liftCargo,letGo,groundBodies,
+ return {solids,split,get rockAimed(){return rockAimed()},dimensions,wither,facts,get aimed(){return held?null:focus},releaseCargo,liftCargo,letGo,groundBodies,holds:id=>items.some(o=>!o.kind&&o.id===id&&!o.patient?.kind),
   nudgeBody:o=>nudges.set(o,s.time),patients:()=>items.filter(o=>o.patient),save,populate,camera,use,grab,take,get canTake(){return !!bench(focus)},primary,controls,people,choose,get options(){return picker?.options},get busy(){return !!(picker||task)},
   lean(delta){
    if(!(progress?.[0]>0))return
