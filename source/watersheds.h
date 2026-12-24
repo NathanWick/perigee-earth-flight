@@ -96,14 +96,20 @@ float collect(int i,int j,int depth=12){
 }
 struct Arc {
  Id id,next;
- float x[parts+1],y[parts+1],s[parts+1],z0,z1,r0,r1,minX,minY,maxX,maxY;
+ float x[parts+1],y[parts+1],s[parts+1],z[parts+1],z0,z1,r0,r1,minX,minY,maxX,maxY;
  bool outlet;
  float pool,centre;
  // A shallow bend impounds the centre of a reach. Recover the full
  // downhill drop on either side, preserving the two junction levels.
  float waist(float t)const{return pool?sm(.37f,.11f,ab(t-centre)):0;}
  float width(float t)const{return mix(r0,r1,t)+pool*waist(t);}
- float stage(float t)const{return mix(z0,z1,mix(t,centre,waist(t)));}
+ float stage(float t)const{
+  t=mix(t,centre,waist(t));
+  if(!landform::on)return mix(z0,z1,t);
+  float at=t*s[parts];
+  int k=1;while(k<parts&&s[k]<at)k++;
+  return mix(z[k-1],z[k],sat((at-s[k-1])/mx(.01f,s[k]-s[k-1])));
+ }
  float length()const{return s[parts];}
 };
 Arc arcs[128][128];
@@ -222,6 +228,13 @@ Arc& build(int i,int j){
   if(rand1(h+417)<.08f+.19f*turn+.16f*flat)
    e.pool=mn(68-mx(e.r0,e.r1),24+14*flat+12*turn+14*rand1(h+915));
  }
+ if(landform::on){
+  // Run down the ground that is there. A straight line between the two
+  // junctions would carry the water over every hollow on a dam.
+  e.z[0]=e.z0;
+  for(int k=1;k<=parts;k++)
+   e.z[k]=k>=stop?e.z1:mx(e.z1,mn(e.z[k-1],bareRock(e.x[k],e.y[k],false,district::survey(e.x[k],e.y[k]))-.8f));
+ }
  if(today)wander(e,h,today);
  return e;
 }
@@ -234,9 +247,10 @@ Bin& nearby(int i,int j){
  Bin &b=bins[i&63][j&63];
  if(b.id==key(i,j))return b;
  b.id=key(i,j);b.count=0;
+ const int pad=landform::on?250:136;
  for(int v=j-2;v<=j+2;v++)for(int u=i-2;u<=i+2;u++){
   auto &e=build(u,v);
-  if(e.next&&e.maxX>=i*step-136&&e.minX<=(i+1)*step+136&&e.maxY>=j*step-136&&e.minY<=(j+1)*step+136)b.edges[b.count++]=e.id;
+  if(e.next&&e.maxX>=i*step-pad&&e.minX<=(i+1)*step+pad&&e.maxY>=j*step-pad&&e.minY<=(j+1)*step+pad)b.edges[b.count++]=e.id;
  }
  return b;
 }
@@ -266,11 +280,47 @@ void overlay(float x,float y,district::Layer &w){
   w.water=mn(w.water,edge);
  }
 }
+// Shape the land around every stream in reach together. Each one asks for a
+// height, and the nearest counts for the most, so the ridge between two
+// streams has no step along its middle.
+float carve(float x,float y,float z){
+ constexpr float reach=180;
+ auto &b=nearby(fl(x/step),fl(y/step));
+ float sum=0,total=0,wet=1e8f,level=0;
+ for(int k=0;k<b.count;k++){
+  auto &e=arc(b.edges[k]);
+  if(x<e.minX-250||x>e.maxX+250||y<e.minY-250||y>e.maxY+250)continue;
+  float dist=1e8f,s=0;
+  for(int n=1;n<=parts&&e.s[n]>e.s[n-1];n++){
+   float dx=e.x[n]-e.x[n-1],dy=e.y[n]-e.y[n-1],px=x-e.x[n-1],py=y-e.y[n-1];
+   float t=sat((dx*px+dy*py)/(dx*dx+dy*dy));
+   float d=sq(px-t*dx)+sq(py-t*dy);
+   if(d<dist){dist=d;s=mix(e.s[n-1],e.s[n],t);}
+  }
+  float t=s/e.length(),away=root(dist),d=away-e.width(t);
+  if(d>=reach)continue;
+  float h=e.stage(t);
+  if(d<=0){if(away<wet){wet=away;level=h;}continue;}
+  // Both limits let go of the land before the reach ends. On a hillside
+  // the land goes on falling past the lower bank and climbs faster above.
+  float grade=(e.z0-e.z1)/e.length(),fall=mn(.6f,1.3f*grade);
+  float loose=520*sq(sq(d/reach)),bank=1.22f*sm(0,10,d);
+  float up=h+bank+.022f*d+(.62f+1.2f*grade)*mx(0,d-4)*sm(0,70,d)+loose,low=h+bank-.03f*d-fall*mx(0,d-9)-loose;
+  float w=sq((1-d/reach)/(d*d+.01f));
+  sum+=w*landform::over(landform::under(z,up,.01f+mn(20,.45f*d)),low,.01f+mn(5,.2f*d));total+=w;
+ }
+ return wet<1e8f?level:total>0?sum/total:z;
+}
 }
 namespace watershed {
 // Which courses every cached survey was taken from.
 int stage=0;
 int mark(){return enabled+2*stage;}
+void forget(){
+ for(auto &row:nodes)for(auto &p:row)p.id=0;
+ for(auto &row:arcs)for(auto &e:row)e.id=0;
+ for(auto &row:bins)for(auto &b:row)b.id=0;
+}
 void move(int step,float drift){
  stage=step;district::drift=drift;
  for(auto &row:arcs)for(auto &e:row)e.id=0;

@@ -71,6 +71,7 @@ API(rock) U* rock(){return stone;}
 float raw(int i,int j){return relief[((j&mask)<<11)+(i&mask)];}
 #include "relief.h"
 #include "craters.h"
+#include "landform.h"
 float cone(float x,float y,float a,float b,float peak,float width){
  return peak*mx(0,1-root(sq(x-a)+sq(y-b))/width);
 }
@@ -83,6 +84,10 @@ API(prepareRows) void prepareRows(int first,int last){
   float x=(i-1024)*4,y=(j-1024)*4;
   float a=cos1(x*TAU/8192),b=cos1(y*TAU/8192);
   float rim=sm(2900,4060,mx(ab(x),ab(y)));
+  if(landform::on){
+   relief[((j+1024)&mask)*DIM+((i+1024)&mask)]=mix(landform::ranges(x,y),215+72*a*b+90*(a+b+1),rim);
+   continue;
+  }
   float patch=0,amp=1,t=1,u=x*.00165f+23,v=y*.00165f+82;
   for(int k=0;k<8;k++){
    float r=1-ab(noise(u,v)*2-1);
@@ -224,12 +229,15 @@ float bareRock(float x,float y,bool originalSurvey,district::Layer w){
  float soil=land(x,y);
  float surface=(originalSurvey?geology::atlas(x,y):sample(x,y))+rough*(noise(x*.27f,y*.27f)-.5f)*.18f;
  surface*=sm(72,130,mx(ab(x),ab(y)));
- surface=wildGround(habitat(x,y),surface);
+ surface=landform::on?reserveGround(x,y,surface):wildGround(habitat(x,y),surface);
  float city=district::weight(x,y);
  if(city>0)surface=mix(surface,district::height(x,y),city);
  surface=earthSurface(x,y,surface)*(1+reliefBias);
  if(district::ready&&soil>0){
   w.span*=1+valleyBias;
+  // The city chart has its own survey of these rivers. The coarse one of
+  // the globe disagrees about their level and must not shape the land.
+  if(landform::on)w.span=mix(w.span,mn(w.span,130),city);
   if(w.water<w.span){
    float d=mx(0,w.water),u=d/w.span;
    float bank=sm(0,14,d)*1.6f+mn(d*.035f,21);
@@ -237,7 +245,7 @@ float bareRock(float x,float y,bool originalSurvey,district::Layer w){
    // Keep this in sync with valleyFloor in chart.js.
    float rise=surface-w.level-bank;
    float shoulder=mix(.39f,.98f,sm(24,360,rise));
-   surface=w.level+bank+rise*(rise>0?sm(0,shoulder,u):sm(.68f,1,u));
+   surface=w.level+bank+rise*(rise>0?sm(0,shoulder,u):landform::on?sm(.01f,.9f,u):sm(.68f,1,u));
   }
  }
  // The waterline must be shared by every grid. Short swells live only
@@ -253,6 +261,10 @@ float countryRock(float x,float y,bool originalSurvey=false){
  auto w=district::survey(x,y);
  float z=bareRock(x,y,originalSurvey,w);
  if(originalSurvey||!watershed::eligible(x,y))return z;
+ if(landform::on){
+  if(w.water<=0)return z;
+  return watershed::carve(x,y,z);
+ }
  watershed::overlay(x,y,w);
  if(w.reach<watershed::first)return z;
  float d=mx(0,w.water);
@@ -269,6 +281,16 @@ bool watershed::portal(float x,float y){
 }
 U revision=1;
 #include "highways.h"
+// Which recipe shaped the land. Set once, before prepareRows and before any
+// edit is replayed. See landform.h.
+API(worldLand) int worldLand(int value){
+ if(value>=0&&landform::on!=bool(value)){
+  landform::on=value!=0;
+  watershed::forget();highways::forget();
+  ++revision;
+ }
+ return landform::on;
+}
 API(raceLane) int raceLane(float x,float y){return raceway::lane(x,y);}
 API(racewayEnabled) int racewayEnabled(int value){
  if(value>=0&&raceway::enabled!=bool(value)){

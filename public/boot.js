@@ -63,6 +63,10 @@ const earthBoot=(()=>{
    if(!done&&(ours(e.target)||e.error))fail(Error('A game script failed to load'))
   },true)
  }
+ // Which land a world stands on (source/landform.h). A world keeps the one
+ // it started with. A room says it in its key, like its rivers.
+ const landOf=room=>!globalThis.groundId&&(room?['b','c'].includes(room[12]):globalThis.worldVault?.getItem?.('perigee.land')==='1')
+ const land=landOf(((globalThis.voyage?.page||globalThis).location?.hash||'').match(/crew=([a-f0-9]{32})/i)?.[1]?.toLowerCase())
  async function download(path,update){
   const controller=new AbortController()
   let deadline,bytes=0
@@ -90,7 +94,7 @@ const earthBoot=(()=>{
  const delay=()=>new Promise(r=>setTimeout(r,0))
  function geometry(module,m){
   return new Promise((resolve,reject)=>{
-   const worker=new Worker('./earth-prepare.js?v=19')
+   const worker=new Worker('./earth-prepare.js?v=20')
    const quit=e=>{clearTimeout(timer);worker.terminate();e?reject(e):resolve()}
    let timer
    const reset=()=>{clearTimeout(timer);timer=setTimeout(()=>quit(Error('Terrain worker stopped responding')),12000)}
@@ -104,7 +108,7 @@ const earthBoot=(()=>{
     new Uint8Array(m.memory.buffer,ptr+row*8192,buf.byteLength).set(new Uint8Array(buf))
     reset();report(pass,e.data.progress)
    }
-   worker.postMessage(module)
+   worker.postMessage({module,land:+land})
   })
  }
  function report(pass,row){
@@ -141,7 +145,7 @@ const earthBoot=(()=>{
    finally{file.done=true;atlasProgress()}
   }
   const chart=globalThis.groundId||typeof earthChart==='undefined'?null:earthChart.load(layer,atlasProgress).catch(e=>{console.warn('Regional geography unavailable',e);return null})
-  const files=['earth3d.wasm?v=308','hull.bin?v=117','sward.webp','weather-field.bin']
+  const files=['earth3d.wasm?v=309','hull.bin?v=117','sward.webp','weather-field.bin']
   const load=files.map((name,i)=>download(name,(b,size)=>{
    got[i]=Math.min(1,b/(size||[600000,2045568,740000,425984][i]))
    show(2+got.reduce((a,b)=>a+b,0)*7.5,'Downloading Earth',name.split('?')[0]+' · '+Math.ceil(b/1024)+' KiB')
@@ -154,6 +158,8 @@ const earthBoot=(()=>{
   const m=instance.exports
   m.worldStreams(+(globalThis.worldVault?.current?.streams===1))
   state.wasm=m.memory.buffer.byteLength
+  // Before the relief is built, and long before any edit is replayed.
+  m.worldLand?.(+land)
   void trainData(m)
   try{await geometry(module,m);state.prep='Worker'}
   catch(e){
@@ -204,6 +210,6 @@ const earthBoot=(()=>{
   await delay()
   return {m,nHull:model.byteLength/16}
  }
- return {show,setup,state,download,fail,delay,get hull(){return hull},get stopped(){return stopped},
+ return {show,setup,state,land,landOf,download,fail,delay,get hull(){return hull},get stopped(){return stopped},
   finish(){if(stopped)return;show(100,'Earth ready','Pinecrest Green');done=true;state.started=performance.now()-start;clearInterval(watch)}}
 })()
