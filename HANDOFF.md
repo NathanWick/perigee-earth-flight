@@ -163,6 +163,10 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 
 ## Weather and surroundings
 
+- Rain, snow, hail and the village's flurries share `shells` in `source/storms.h`: three round volumes about the eye, 11, 32 and 98 m in radius, each larger and thinner than the last. `falling` places the drops, `landing` the splashes beyond the nearest ones. Never go back to one wrapped box: its walls show as a square. A new kind of weather uses the same shells.
+- Slow computers (`params[144]==2`) and the plain renderer get 45% of the two outer shells (`plenty`). Drops carry code 64 and their own daylight, or they turn black against the night sky.
+- `far` in `weather-audio.js` is the rain farther out, on the outdoor bus, a different part of it in each ear.
+
 - `public/weather-audio.js` decides what a place does to the weather. `room` sends level lines out from the ear: how many reach the sky sets loudness and brightness of the whole outdoor bus. A roof alone never dulls it. `alpine.indoors` is still used by the picture, but only as a fallback for sound.
 - Underground the lines follow the cave floor, so a storm fades from the mouth inwards and is silent past a few bends.
 - Drops overhead are written in code (`surfaces`: roof, metal, leaves, hail) when first needed. They bypass the outdoor filter. Closed cabins count only in first person.
