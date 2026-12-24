@@ -106,6 +106,7 @@ globalThis.mounts=(()=>{
   const list=onEarth(s)&&!s.trip?seats(m):[]
   // It went away, died or was blown up.
   if(!list.length){off();return true}
+  m.more=list.length>1
   const seat=list[m.seat%list.length],[x,y,z]=seat.at,want=seat.stand?1.72:.98
   // A turning mount carries its passenger's view with it.
   if(seat.yaw!=null){
@@ -166,6 +167,6 @@ globalThis.mounts=(()=>{
   const [x,y]=alpine.local(p)
   return [q.at[0]-x,q.at[1]-y,q.at[2]+q.lens-eyeHeight]
  }
- return {target,press,off,next,ride,key,camera,lens,get active(){return !!mount()},get name(){return mount()?.name||''},
+ return {target,press,off,next,ride,key,camera,lens,get more(){return !!mount()?.more},get active(){return !!mount()},get name(){return mount()?.name||''},
   get rig(){const m=mount();return m&&!m.stand?{width:.3,settle:m.settle||0}:null}}
 })()

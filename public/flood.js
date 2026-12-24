@@ -53,7 +53,7 @@ const waterLab=(()=>{
    ['Place','RT','Click','Let go','B','Backspace','Tilt','LT + R',', / .',...(padKeys?['Snap','LT + ← →','']:[]),'Adjust','R3','R','Turn','X','[ / ]','Join','A','Enter',
     s.wings&&!s.gliding?'Land':'Fly','A ×2','Space ×2',...(s.wings||s.swim?['Up / down','Hold A / B','Space / X']:[])]:
    s.riding?['Dismount','Y','E','Camera','←','V',...(s.v>.35?[]:[s.riding.front?'Back view':'Front view','RT','Q'])]:
-   globalThis.mounts?.active?['Get off','Y','E','Jump off','A','Space','Next spot','RT','Q','Camera','←','V']:
+   globalThis.mounts?.active?['Get off','Y','E','Jump off','A','Space',...(mounts.more?['Next spot','RT','Q']:[]),'Camera','←','V']:
    globalThis.shipCabin?.active?['Walk','L','WASD','Look','R','Drag','Pilot','Y','E','Camera','←','V','Scan','X','Shift + P',...(s.landed?[]:['Hover','A','0','Coast','B','K'])]:
    !s.walk?['Thrust','RT','W','Boost','RB','Shift','Wheel','LB + RB','Tab']:
    ['Wheel','LB + RB','Tab',s.wings?'Land':'Fly','A ×2','Space ×2',

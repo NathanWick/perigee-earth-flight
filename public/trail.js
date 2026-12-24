@@ -2618,6 +2618,8 @@ const trail=(()=>{
    name=host.name
    actions=[[gamepad?pad.legend('Y'):mobileDisplay?'Tap':'E','Climb on']]
   }
+  // The same buttons get you off a mount or to its next place.
+  if(globalThis.mounts?.active){name='';actions=[]}
   const tint=typeof earthBoot==='undefined'||earthBoot.state?.highlight!==false
   m?.targetAnimal?.(tint?animal:0,tint?slot:0)
   const signature=name+'|'+actions.join('|')
