@@ -3213,8 +3213,9 @@ extern float incr[PIX];
 #include "giants.h"
 // What the player's hands hold beyond the drawing options, for their friends.
 API(heldState) float* heldState(){
- static float now[4];
+ static float now[5];
  now[0]=grove::woodTool;now[1]=grove::toolBite;
+ now[2]=grove::strokes.down;now[3]=grove::strokes.low;now[4]=grove::longBlade;
  return now;
 }
 // Crew members wear the same suit, hands and tools as the local pilot. Lend
@@ -3235,7 +3236,7 @@ bool crewRig(int i,float x,float y,float z,const float *q,const float *kit,float
  }
  portrait::Restore a(pilot);portrait::Restore b(params);portrait::Restore c(lamps::source);portrait::Restore d(portable::task[0]);
  portrait::Restore e(equipment::kit);portrait::Restore g(grove::sawing);portrait::Restore t(grove::instrument);
- portrait::Restore w(grove::woodTool);portrait::Restore clock(T);
+ portrait::Restore w(grove::woodTool);portrait::Restore long_(grove::longBlade);portrait::Restore clock(T);
  portrait::Restore hose(carry::nozzle.mode);portrait::Restore box(carry::cargo);
  carry::nozzle.mode=carry::cargo.mode=0;
  memset(pilot,0,sizeof pilot);memset(equipment::kit,0,sizeof equipment::kit);
@@ -3283,6 +3284,8 @@ bool crewRig(int i,float x,float y,float z,const float *q,const float *kit,float
  if(mode==summits::Saddled||mode==summits::Seated);
  else if(tool==1){params[182]=1;params[181]=strike;}
  else if(tool==2||tool==3||tool==5||(tool>=7&&tool<=9)){params[248]=tool;params[249]=tool==5?0:strike;}
+ // Rides in the fraction of the tool number, below a borrowed look.
+ const float fine=kit[0]*16384;grove::longBlade=tool==2&&fine-fl(fine)>.12f&&fine-fl(fine)<.4f;
  params[180]=mode==summits::Saddled||mode==summits::Seated?0:kit[4];
  float tilt=kit[3];
  // With the friend's own body at hand none of the above has to be guessed.
@@ -3299,6 +3302,7 @@ bool crewRig(int i,float x,float y,float z,const float *q,const float *kit,float
   for(int j=0;j<6;j++)params[options[j]]=held[j];
   memcpy(grove::instrument,held+6,5*sizeof(float));
   grove::woodTool=held[11];
+  grove::guestDown=b[summits::BodyMore];grove::guestLow=b[summits::BodyMore+1];grove::longBlade=b[summits::BodyMore+2]>0;
   memcpy(grove::sawing,blade,sizeof grove::sawing);
   tilt=b[2];
   // What both arms hold, ahead of and beside the friend.
@@ -3311,7 +3315,7 @@ bool crewRig(int i,float x,float y,float z,const float *q,const float *kit,float
  figure::plain=sq(x-X)+sq(y-Y)>sq(params[144]==2?6:11);
  grove::guestStance=true;grove::guestPitch=mx(-1.1f,mn(1.1f,tilt));
  grove::handGeometry();
- grove::guestStance=figure::plain=false;
+ grove::guestStance=figure::plain=false;grove::guestDown=grove::guestLow=0;
  return true;
 }
 #include "dragon.h"

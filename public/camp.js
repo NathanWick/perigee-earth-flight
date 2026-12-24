@@ -5917,7 +5917,8 @@ const fieldcraft=(()=>{
   }
   if(!tree.point)return
   const [a,b,h]=tree.point
-  c.set([a-x,b-y,h-c[21]-p.h,1],115)
+  // The engine sweeps across at a standing trunk and chops down at the rest.
+  c.set([a-x,b-y,h-c[21]-p.h,tree.wood||tree.brush||tree.stump?1:2],115)
  }
  // The axe has its own ways with wood that was built: it saws, joins and lifts.
  const ownWood=['timber']
