@@ -162,37 +162,56 @@ void craterColumns(int x,int y,int radius){
   tracks::registerColumn(i,c.x,c.y);
  }
 }
+// A crater, burn, fill or grade of ordinary size changes only its footprint.
+// Keep the same survey, water and edit path, but preserve distant cached
+// samples. Name the place first: the survey for the stroke fills the caches.
+void footprint(int x,int y,int r){
+ if(r>=3&&r<=4096&&ab(float(x))<=30000000&&ab(float(y))<=16000000)bedCache::brush(x,y,int(r*damage::apron)+8,true);
+ else bedCache::last=bedCache::baseline=revision;
+}
+// Craters that touch share their water, so a stroke can fill or drain any of
+// those it is connected to. The change then has the reach of all of them.
+void basins(int kind){
+ if(kind>=47||bedCache::baseline==revision||regions::affectedCount<=int(kind==44))return;
+ const auto &e=regions::list[regions::size-1];
+ float west=e.x-e.r,east=e.x+e.r,south=e.y-e.r,north=e.y+e.r;
+ for(int i=0;i<regions::affectedCount;i++){
+  auto &s=regions::list[regions::affected[i]];
+  west=mn(west,s.x-s.r);east=mx(east,s.x+s.r);south=mn(south,s.y-s.r);north=mx(north,s.y+s.r);
+ }
+ const float r=.5f*root(sq(east-west)+sq(north-south));
+ if(r>8192)bedCache::baseline=revision;
+ else bedCache::widen(fl((west+east)*.5f),fl((south+north)*.5f),int(r*damage::apron)+8);
+}
 // A surveyed grade must replay from the measured value even if the
 // lake that supplied it has drained or the clock has advanced.
 API(levelRegion) int levelRegion(int x,int y,int radius,int cm){
- if(cm < -1500000||cm>1500000||!regions::add(x,y,radius,46,cm*.01f,false))return 0;
- bedCache::last=bedCache::baseline=++revision;
+ if(cm < -1500000||cm>1500000)return 0;
+ ++revision;footprint(x,y,radius);
+ if(!regions::add(x,y,radius,46,cm*.01f,false))return 0;
+ basins(46);
  stored=false;
  runoff::regionalChange(x,y,radius);
  return 1;
 }
 API(edit) int edit(int x,int y,int z,int mat){
+ // Every edit names its place, or the ground is worked out anew to the horizon.
  ++revision;
- if(mat==237){stored=false;return metro::smash(x,y,z);}
+ if(mat==237){bedCache::brush(x,y,4);stored=false;return metro::smash(x,y,z);}
  if(mat==236){bedCache::brush(x,y,1,true);stored=false;return metro::raze(x+.5f,y+.5f)||heaps::raze(x+.5f,y+.5f);}
  if(mat>=20&&mat<=31)bedCache::brush(x,y,sculpt::brushRadius(z,mat)+3,true);
  else if((mat>=32&&mat<=35)||mat==38)bedCache::brush(x,y,mat==32||mat==38?6:z>=1000000?8:4);
  else if(mat==37||mat==39)bedCache::brush(x,y,mat==39?41:13);
  if(mat==39){stored=false;return strata::chamber(x,y,z);}
  if(mat>=44&&mat<=48){
-  // A small isolated crater changes only its footprint. Keep the same
-  // survey, water and edit path, but preserve distant cached samples.
-  // Connected basins can change outside the circle and must refresh.
-  const bool local=mat==44&&z>=3&&z<=256&&ab(float(x))<=30000000&&ab(float(y))<=16000000;
-  if(local)bedCache::brush(x,y,int(z*damage::apron)+8,true);
-  else bedCache::last=bedCache::baseline=revision;
+  footprint(x,y,z<0?-z:z);
   // Negative radius tags the new fill falloff in the journal. Existing
   // positive stamps always replay the original field without migration.
   bool playerFill=mat==45&&z<0&&z>=-1500000;
   if(playerFill)z=-z;
   if(!regions::add(x,y,z,mat,terrainZ(x,y),playerFill))return 0;
   if(mat==44){damage::record(x,y,z);craterColumns(x,y,z);}
-  if(local&&regions::affectedCount>1)bedCache::baseline=revision;
+  basins(mat);
   stored=false;
   if(mat<47)runoff::regionalChange(x,y,z);
   return 1;
@@ -221,8 +240,11 @@ API(edit) int edit(int x,int y,int z,int mat){
  }
  if(mat==38){if(z!=35&&z!=50)return 0;stored=false;int n=sculpt::brush(x,y,z,mat);if(n)runoff::changed(x,y,3);return n;}
  if(mat==37){stored=false;int n=sculpt::brush(x,y,0,mat);if(n)runoff::changed(x,y,10);return n;}
- if(mat==36){stored=false;return embankment(x,y,z);}
- if(mat>=40&&mat<=42){stored=false;return fracture::smash(x,y,z,mat);}
+ if(mat==36){
+  const int along=6*(z%2?z<2?1:-1:0),up=6*(z%2?0:z<2?1:-1);
+  bedCache::brush(x+along,y+up,11);stored=false;return embankment(x,y,z);
+ }
+ if(mat>=40&&mat<=42){bedCache::brush(x,y,24);stored=false;return fracture::smash(x,y,z,mat);}
  if(mat>=20&&mat<=35){
   stored=false;
   int n=mat>=33?strata::excavate(x,y,z,mat):sculpt::brush(x,y,z,mat);
@@ -232,6 +254,7 @@ API(edit) int edit(int x,int y,int z,int mat){
   }
   return n;
  }
+ bedCache::brush(x,y,mat==8?10:4);
  runoff::touch(x,y);
  if(partial(mat)){stored=false;return change(x,y,z,mat);}
  if(mat<0||mat>14||mat==6||mat==7)return 0;

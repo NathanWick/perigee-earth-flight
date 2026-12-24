@@ -219,6 +219,7 @@ struct Course {
 API(warmBands) int drawAhead(float east,float north,float rise){
  using namespace terrainBands;
  if(!enabled||!gpu||!split||!kept[1].valid||planet::id){drop();return 0;}
+ follow();
  for(int i=1;i>=0;i--)if(sets[i].any()&&!current(sets[i].key,2))drop(i);
  const Course go={here(),east,north,rise};
  const float near=reach(0,go.at),far=reach(1,go.at),kept0=reach(0,kept[0].eye),kept1=reach(1,kept[1].eye);
@@ -282,11 +283,28 @@ bool nextCentre(int level,RingEye &p){
 }
 }
 namespace terrainBands {
+// All shade changed, as with the season. Only its colours are out of date.
+void shaded(){for(auto &b:kept)b.shade=true;for(auto &s:terrainAhead::sets)s.key.shade=true;}
 // A tree changed here. Rings that hold its shade stay on screen while new ones
 // are prepared between frames. Drawing them all again at once is a visible stop.
 void shaded(float x,float y,float r){
  auto mark=[&](Border &b){if(mx(ab(x-b.x),ab(y-b.y))+r>=opening(b))b.shade=true;};
  for(auto &b:kept)mark(b);
  for(auto &s:terrainAhead::sets)mark(s.key);
+}
+// Edits that these rings do not show are settled here, so their record can
+// not run out. Snow or ash on them leaves only the colours out of date.
+void follow(){
+ auto pass=[](Border &b){
+  if(!b.valid||b.stamp==revision)return;
+  const int radius=opening(b);bool tint=false;
+  if(!bedCache::allLocal(b.stamp,[&](bedCache::Stroke a){
+   if(mx(ab(a.x-b.x),ab(a.y-b.y))+a.r<radius)return true;
+   tint=true;return a.tint;
+  }))return;
+  b.stamp=revision;b.shade|=tint;
+ };
+ for(auto &b:kept)pass(b);
+ for(auto &s:terrainAhead::sets)pass(s.key);
 }
 }

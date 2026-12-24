@@ -1252,7 +1252,9 @@ const alpine=(()=>{
        // use irregular mineral veins without repeated horizontal bands.
        float layer=.24*ridges.g-.09*smoothstep(.1,.32,grit.r-grain.g);
        float detail=.49*grit.g+.35*grain.r+.24*grain.b;
-       float w=(1.-edge)*(1.-smoothstep(28.,59.,dist));
+       // Rock that a dig or a crater laid open to the sky keeps its own
+       // relief. Only the lip hands over to the hillside's material.
+       float w=(1.-lip)*(1.-smoothstep(28.,59.,dist));
        col*=clamp(1.+w*(layer+.50*ridges.r+detail),.52,1.48);
        // Mineral seams follow the same folded rock across floor and wall.
        vec3 rockNormal=cross(dFdx(delta),dFdy(delta));
