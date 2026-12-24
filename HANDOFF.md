@@ -522,6 +522,17 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 - Trees bend in a blast through the shared `blastShader`. The forest layer in `alpine.js` and the crowns in `metro.js` are skipped while `stand` exists.
 - Run `node source/test-stand.mjs` and `node source/test-shockwave.mjs`.
 
+## Crops, garden plants, hedges and coral on the graphics card
+
+`public/plants.js` builds 40 kinds of plants from leaves, tubes, balls and flowers when they are first seen, and draws them with one shader. There are no textures and no downloads. `source/greens.h` says where they stand: it lists one square of the world at a time and adds nothing to the picking, growing or saving rules, which stay in farmland-view.h, orchard.h and public/farmland.js.
+
+- Kinds 0 to 23 follow the garden's `cropList`. After them come the farm crops, zoo reeds, water lilies, five corals, sea grass, and the round bushes and flower cushions of buildings (`Foliage` parts in commons.h). The order must match `Kind` in greens.h.
+- Each part of a plant has a birth, an end, an order and a stiffness. One number, how far the plant has grown, opens leaves, flowers and fruit in turn. Order says which parts go first with distance. Illness, drought, frost and snow are colours and droop in the same shader.
+- There are three layers of squares: the fields, loose plants (garden beds, feed in the pens, hedges) and the sea. A square is read again only when its stamp changes.
+- Close by, every plant gets the detail its own distance needs, in one small buffer a frame. Further on a square is one draw per kind, thinned by rank, with the remaining plants broader. The rows in farmland-view.h lie flat as soil close by and take over further out.
+- `greens::live` with `gpu` turns the old shapes off. Computers without graphics acceleration keep them.
+- `node source/test-greens.mjs` compares what is drawn with what can be picked, tended or touched, and limits how heavy each plant may be.
+
 ## Bushes on the graphics card
 
 - With WebGL2, `public/trees.js` also draws every bush, fern and hedge, with the machinery of the trees. Seven kinds follow the trees in `kinds`, from `BUSH` on: fern, hazel, berry bush, boxwood, sagebrush, juniper, flowering shrub. Their order is `stand::Shrub` in source/stand.h.

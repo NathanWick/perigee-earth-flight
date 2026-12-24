@@ -245,7 +245,7 @@ globalThis.plants=(()=>{
   // Round bushes and flower cushions of the buildings: a ball of radius one
   // about the site. Their colour comes from the site too.
   {name:'Clipped bush',tall:1,round:1,make(b,r){cushion(b,r,110,(at,j)=>b.flower({at,n:5,len:.25,wide:.075,shape:'ovate',mat:M.leaf,cup:.55,face:plus(at,[0,0,.35]),col:[0xb4b4b4,0xd8d8d8,0x949494,0xf2f2f2][j%4],order:j/180,turn:r()*6,flex:.06}),0x5c5c5c)}},
-  {name:'Flower cushion',tall:1,round:1,make(b,r){cushion(b,r,64,(at,j)=>b.flower({at,n:5,len:.21,wide:.10,shape:'round',mat:M.leaf,cup:.35,face:at,col:[0xe8e8e8,0xffffff,0xc8c8c8][j%3],eye:0xf3c33c,eyeWide:.045,order:j/76,turn:r()*6,flex:.06}),0x8a8a8a)}}
+  {name:'Flower cushion',tall:1,round:1,make(b,r){cushion(b,r,64,(at,j)=>b.flower({at,n:5,len:.21,wide:.10,shape:'round',mat:M.leaf,cup:.35,face:at,col:[0xe8e8e8,0xffffff,0xc8c8c8][j%3],eye:0xf3c33c,eyeWide:.045,order:j<19?j/66:.31+.3*j/64,turn:r()*6,flex:.06}),0x8a8a8a)}}
  ]
  function mid(a,b,lift){return [(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2+lift]}
  const grow=(kind,level)=>{const b=builder(level);kinds[kind].make(b,dice(kind*7919+3));return b.done()}
