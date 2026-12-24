@@ -580,7 +580,7 @@ globalThis.treeline=(()=>{
   uniform vec4 stemShape; // lean, top, radius at the soil
   uniform bool posed;
   uniform vec4 pivot,direction,shift; // sine, cosine, trim
-  uniform vec2 fallen; // state, slope
+  uniform vec3 fallen; // state, ground below the crown and below the foot
   bool leafMat(){return (trait.w&128u)!=0u;}
   uniform float settle; // size below which a tree wears just what its picture wears
   // A spray loses its leaves at its own moment of the autumn and stays as twigs.
@@ -630,7 +630,7 @@ globalThis.treeline=(()=>{
      n+=direction.xyz*(m*(direction.w-1.)+n.z*pivot.w)+vec3(0.,0.,n.z*(direction.w-1.)-m*pivot.w);
     }
     // Branches of a tree that lies down press flat against the ground.
-    if(fallen.x>1.5){float run=clamp(dot(p,direction.xyz)/max(1.,.7*h),0.,1.4),low=fallen.y*run+.05;if(p.z<low)p.z=low+.12*(p.z-low);}
+    if(fallen.x>1.5){float run=clamp(dot(p-pivot.xyz-shift.xyz,direction.xyz)/max(1.,.7*h),0.,1.4),low=mix(fallen.z,fallen.y,run)+.05;if(p.z<low)p.z=low+.12*(p.z-low);}
    }
   }
  `
@@ -669,6 +669,15 @@ globalThis.treeline=(()=>{
  `
  const barkCode=`
   uvec4 v=trait;`
+
+ // Where the middle of a tree the engine poses is now, beside its root. One that lies or is
+ // carried can be far from where it grew. The same sum as in `pose`.
+ function middle(c,o){
+  const half=c[o+3]*.5,[a,b,d]=c.subarray(o+16,o+19),sine=c[o+19],dir=c.subarray(o+20,o+22),cosine=c[o+23]
+  if(c[o+28]<.5||c[o+28]<1.5&&half<=d)return [0,0,half]
+  const z=half-d,along=-a*dir[0]-b*dir[1],go=along*(cosine-1)+z*sine
+  return [c[o+24]+dir[0]*go,c[o+25]+dir[1]*go,c[o+26]+half+z*(cosine-1)-along*sine]
+ }
 
  // The renderer. It returns null when the card cannot hold the models.
  function attach(gl,m,compile,small,blast=still){
@@ -1225,7 +1234,7 @@ globalThis.treeline=(()=>{
   function crownPose(use,c,o){
    gl.uniform1i(use.at('posed'),1)
    gl.uniform4f(use.at('pivot'),c[o+16],c[o+17],c[o+18],c[o+19]);gl.uniform4f(use.at('direction'),c[o+20],c[o+21],c[o+22],c[o+23])
-   gl.uniform4f(use.at('shift'),c[o+24],c[o+25],c[o+26],c[o+27]);gl.uniform2f(use.at('fallen'),c[o+28],c[o+29])
+   gl.uniform4f(use.at('shift'),c[o+24],c[o+25],c[o+26],c[o+27]);gl.uniform3f(use.at('fallen'),c[o+28],c[o+29],c[o+33])
   }
   // Trees whose trunk the engine draws, because an axe has been at it.
   function crowns(x,y,use,levelOf){
@@ -1233,7 +1242,7 @@ globalThis.treeline=(()=>{
    const c=new Float32Array(m.memory.buffer,m.standCrowns(),n*36)
    for(let k=0;k<n;k++){
     const o=k*36;if(c[o+28]<0)continue
-    const dx=c[o+31]-x,dy=c[o+32]-y,level=levelOf(dx,dy,c,o)
+    const dx=c[o+31]-x,dy=c[o+32]-y,at=middle(c,o),level=levelOf(dx+at[0],dy+at[1],c[o+2]+at[2],c[o+3])
     if(level<0)continue
     const id=modelOf(c[o+11],c[o+15]),model=models[id]||build(id)
     gl.useProgram(use.program)
@@ -1241,7 +1250,9 @@ globalThis.treeline=(()=>{
     gl.bindVertexArray(model.array);gl.bindBuffer(gl.ARRAY_BUFFER,stream);gl.bufferData(gl.ARRAY_BUFFER,one,gl.STREAM_DRAW);places(stream,0)
     // The engine keeps the notched trunk upright, so its branches stay too.
     crownPose(use,c,o);gl.uniform1i(use.at('shocks'),0);gl.uniform4f(use.at('stemShape'),model.q.trunk[0],model.q.trunk[1],model.q.trunk[2],0)
-    if(use===mesh){gl.uniform2f(use.at('range'),.001,1e9);gl.uniform3f(use.at('morph'),0,1,view.pixels)}
+    if(use===mesh){gl.uniform2f(use.at('range'),.001,1e9);gl.uniform3f(use.at('morph'),0,1,view.pixels)
+     // Its leaves follow from how far away it is now, not from its root.
+     const z=c[o+2]-view.camera[2],h=c[o+3];gl.uniform1f(use.at('settle'),thresholds[1]*detail*Math.hypot(dx+at[0],dy+at[1],z+at[2])/Math.max(.1,Math.hypot(dx,dy,z+h*.5)))}
     const g=model.mesh[level],start=g.branches[0],size=g.leaves[0]+g.leaves[1]-start
     gl.drawElements(gl.TRIANGLES,size,gl.UNSIGNED_INT,start*4);stats.triangles+=size/3;stats.draws++
    }
@@ -1254,7 +1265,7 @@ globalThis.treeline=(()=>{
   function lay(u){
    const n=m.standCrownCount(),[x,y,z]=u.camera;if(!n)return 0
    const c=new Float32Array(m.memory.buffer,m.standCrowns(),n*36),near=[]
-   for(let k=0;k<n;k++)near.push([Math.hypot(c[k*36+31]-x,c[k*36+32]-y),k*36])
+   for(let k=0;k<n;k++){const at=middle(c,k*36);near.push([Math.hypot(c[k*36+31]+at[0]-x,c[k*36+32]+at[1]-y),k*36])}
    near.sort((a,b)=>a[0]-b[0]);let count=0
    for(const [,o] of near){
     const h=c[o+3],{trunk:[tilt,top,r0,r1]}=kinds[c[o+11]],base=[c[o+31]-x,c[o+32]-y,c[o+2]-z],cs=Math.cos(c[o+7]),sn=Math.sin(c[o+7])
@@ -1293,7 +1304,7 @@ globalThis.treeline=(()=>{
     return s>big?1:s>mid?2:4
    },.045)
    submit(lists,x,y,mesh,'all')
-   crowns(x,y,mesh,(dx,dy,c,o)=>{const h=c[o+3],s=h*K/Math.max(1,Math.hypot(dx,dy,c[o+2]-z));return seen(dx,dy,c[o+2]-z+h*.5,h*1.6)?s>big?0:s>mid?1:2:-1})
+   crowns(x,y,mesh,(dx,dy,mz,h)=>{const s=h*K/Math.max(1,Math.hypot(dx,dy,mz-z));return seen(dx,dy,mz-z,h*1.1)?s>big?0:s>mid?1:2:-1})
    // Pictures of everything else, one call for each block.
    gl.useProgram(card.program);lights(card,u)
    gl.activeTexture(gl.TEXTURE0+CARDS);gl.bindTexture(gl.TEXTURE_2D_ARRAY,album)
@@ -1365,7 +1376,7 @@ globalThis.treeline=(()=>{
    if(level<2){
     begin(caster);gl.uniform1i(caster.at('posed'),0);gl.uniform1i(caster.at('leaves'),LEAVES)
     if(!level)submit(gather(v.x,v.y,reach,(dx,dy,d,o)=>Math.max(Math.abs(dx),Math.abs(dy))>v.wide*.5+d[o+3]*(.5+push)?-1:4),v.x,v.y,caster,'all')
-    crowns(v.x,v.y,caster,(dx,dy,c,o)=>Math.hypot(dx,dy)>reach+c[o+3]?-1:2)
+    crowns(v.x,v.y,caster,(dx,dy,z,h)=>Math.hypot(dx,dy)>reach+h?-1:2)
    }
    gl.bindVertexArray(null)
   }
@@ -1378,5 +1389,5 @@ globalThis.treeline=(()=>{
    }}
   return globalThis.stand=self
  }
- return {attach,grow,kinds,paintLeaves,lighting,barkInk:barkInk('crowns')}
+ return {attach,middle,grow,kinds,paintLeaves,lighting,barkInk:barkInk('crowns')}
 })()
