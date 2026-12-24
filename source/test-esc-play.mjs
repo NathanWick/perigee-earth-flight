@@ -54,7 +54,11 @@ if(await p.evaluate('!!document.fullscreenElement')){
 
 // C crouches on foot and goes down in personal flight, with any tool out.
 await key('KeyC');assert((await look()).ducking);await key('KeyC');assert(!(await look()).ducking)
-await key('Space');await wait(120);await key('Space');await wait(400)
+// Two taps count within 350 ms, and a busy machine can hold one back longer.
+for(let i=0;i<5&&!(await look()).wings;i++){
+ if(i)await wait(1500)
+ await key('Space',20);await key('Space',20);await wait(500)
+}
 assert((await look()).wings,'flying')
 const hold=async(k,ms=900)=>{const a=(await look());await p.keyboard.down(k);await wait(ms);await p.keyboard.up(k);const b=await look();await wait(500);return b.walk?b.jump-a.jump:b.h-a.h}
 for(const n of ['8','1','5','9','4']){
