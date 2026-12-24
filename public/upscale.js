@@ -138,7 +138,7 @@ globalThis.upscale=(()=>{
   }`
  // The passes of one drawing context.
  function attach(gl){
-  ready=true
+  ready=true;label()
   const UNIT=10
   let soften,edges,sharpen,blank,scene=null,smooth=null,wide=null,failed=false
   function build(source){

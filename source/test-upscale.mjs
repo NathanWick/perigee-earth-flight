@@ -42,6 +42,15 @@ u.preview('sharp');assert.equal(u.share,1);assert(u.active);assert.equal(u.mode,
 u.preview('off');assert(!u.active);u.preview(null);assert.equal(u.share,.5);assert.equal(store['perigee.upscale'],'fast')
 u.lost();assert.equal(u.share,1,'software drawing keeps its own size')
 store['perigee.upscale']='nonsense';assert.equal(load().mode,'off')
+// The buttons wake up by themselves once the graphics are ready, whatever order the page loads in.
+{
+ const page={};for(const id of ['upscaleMode','upscaleCompare','upscaleTip'])page[id]={setAttribute(){}}
+ const document={getElementById:id=>page[id]}
+ const v=Function('localStorage','globalThis','document',read('public/upscale.js','utf8')+';return globalThis.upscale')(localStorage,{document},document)
+ v.label();assert(page.upscaleCompare.disabled);assert.match(page.upscaleTip.textContent,/Needs the 3D/)
+ v.attach(context().gl);assert.equal(page.upscaleCompare.disabled,false);assert.doesNotMatch(page.upscaleTip.textContent,/Needs the 3D/)
+ v.lost();assert(page.upscaleCompare.disabled)
+}
 // Without room for the target the usual picture carries on.
 const warn=console.warn;console.warn=()=>{}
 store['perigee.upscale']='fast';u=load();c=context({complete:false});pass=u.attach(c.gl,false)
