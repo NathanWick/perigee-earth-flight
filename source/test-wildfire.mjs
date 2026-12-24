@@ -11,7 +11,7 @@ function world({rain=0,near=()=>false,ground=0,say=()=>{}}={}){
  const edits=[],records=[],smoke=[],g={groundId:ground,godMode:{record:(id,cast)=>records.push([id,cast])},
   atmosphere:{wind:()=>[9,2],rain:()=>rain,emit:(...a)=>smoke.push(a),cancel(){}}}
  const fire=Function('globalThis','alpine','forge','fieldcraft','room','notify',source+';return globalThis.wildfire')(
-  g,{hydro:()=>m,local:q=>[q.x,q.y]},{godEdit(x,y,r,k){assert.equal(k,48);edits.push([x,y,r]);return m.edit(x,y,r,k)?'e'+edits.length:null}},{timberNear:near},'',say)
+  g,{hydro:()=>m,local:q=>[q.x,q.y],notice:m.noticeWait},{godEdit(x,y,r,k){assert.equal(k,48);edits.push([x,y,r]);return m.edit(x,y,r,k)?'e'+edits.length:null}},{timberNear:near},'',say)
  return {fire,edits,records,smoke,g}
 }
 const actor={rain:0}

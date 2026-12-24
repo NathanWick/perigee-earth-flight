@@ -153,7 +153,9 @@ void draw(int begin=0,int end=nPets){
   const bool plain=(fallen||spawned||follower||p[10]==-3)&&!ridden()&&(!highlight||identity(p)!=highlight)&&i!=herdSlot&&p[9]>=0&&!care::reacting(self);
   const float gone=root(sq(X-x)+sq(Y-y)+sq(Z-p[13]));
   const float limbs=fallen?mx(.05f*k,3*ab(p[8])):mx(.3f*k,mx(4*p[8],wildlifeView::wing(type)?k*17*sm(.04f,.86f,p[8]):0));
-  notice::Skin skin(self^0x2b900000u,U(type)*8+crowdLOD+4096u*care::cursor,toCam({x,y,p[13]})+projectRay(geographic(modelTail)),a,
+  // A body someone turns over or lays down is seen at once.
+  const U lying=fallen?hash(U(int(32*p[12])))&~7u:0;
+  notice::Skin skin(self^0x2b900000u,(U(type)*8+crowdLOD+4096u*care::cursor)^lying,toCam({x,y,p[13]})+projectRay(geographic(modelTail)),a,
    plain?notice::wait(limbs,gone):0);
   if(skin.held)skin.place();
   else{

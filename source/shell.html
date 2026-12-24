@@ -624,6 +624,14 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
+  <article data-release="334">
+   <h3>More room for a smooth picture</h3>
+   <p>The game no longer works out things in more detail than you can see. An animal far away used to be posed again 60 times a second. Now it is done about 10 times a second, and it still glides, turns and walks the way it did.</p>
+   <p>The same goes for people, your companions, the city's dragon, floods and fires. Anything near you, hurt, startled or seen through a rifle sight keeps its full pace.</p>
+   <h3>Technical</h3>
+   <p>One rule replaces separate guesses: a thing is worked on again once something on it could have moved by about two pixels. Distance, zoom and its own speed decide, whatever it is. In between, its triangles are kept and placed again for every frame, so only the pose waits, never the movement. Floods and fires used to have their own distance formula, which is gone.</p>
+   <p>In a test without a graphics card, the animals' share of a frame fell by a quarter on the savanna, a third in the woods and half at the zoo.</p>
+  </article>
   <article data-release="327">
    <h3>Try rain on the graphics chip</h3>
    <p>Rain, snow and hail can now be worked out by the graphics chip instead of the processor. It looks the same and leaves the processor more time for animals, water and building. You can also try four times as many drops.</p>

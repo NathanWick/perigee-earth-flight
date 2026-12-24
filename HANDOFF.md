@@ -1,5 +1,11 @@
 # No Man’s Craft
 
+## Update things at the rate you notice
+
+- `source/notice.h` holds the one rule for how often a moving thing is worked on: again once something on it could have moved about two pixels. Animals, people, companions, bodies, the dragon, floods and fires ask it. Scripts use `alpine.notice`. Don't add another distance table; see [docs/notice.md](docs/notice.md).
+- `notice::Skin` keeps the finished triangles between updates and places them for every frame's camera, so things glide. Adding a drawer takes three lines.
+- Tests: `source/test-notice.mjs`. Times: `source/bench-notice.mjs`.
+
 ## Rain on the graphics card (a trial)
 
 - Start, Dev lab, Rain switches between the processor's rain (the default), the same rain on the graphics card, and four times the drops. Compare rain runs all three in turn on one spot for 25 seconds and shows FPS, processor time, graphics time where the browser gives it, and which chip sets the pace. The choice stays on the computer (`perigee.rainTrial`). The comparison rains only in the picture.
