@@ -14,6 +14,26 @@
 - Hits: `things.blow(kg, hard)` gives the camera kick (`motionFx.knock`, off with reduced motion), the controller's rumble (`instruments.thump`) and how far the edge stops, which goes to `m.toolBite`. The pause is in the picture of the arm only. No input waits for it, and walking with a load is not slower.
 - Tests: `source/test-planted.mjs`, `source/test-weight.mjs`.
 
+## Build 331 · rain, soil and rivers as dated layers
+
+- `public/layers.js` keeps what people and storms lay over nature. A row is `{x,y,r,at,ends,...}` in seconds on the atmosphere's clock. Its kind has one pure `state(o,t)`, and `causes(o,from,to)` lists what it brings about with exact dates. A new effect that fades should be a new kind here, not a list with its own timer. It must load right before atmosphere.js, also in tests.
+- The kinds so far are in `atmosphere.js`: `damp` (wet ground, read by ground.h), `wave` (water going down a river, `source/swell.h`) and `spring` (a flood the ground drank, which releases rain clouds).
+- `step` walks the clock in 900 s marks at fixed dates, so watched and skipped time agree. Skips over 60 days play the first 2 and the last 58. Never use the end of a step as the date of an event. The weather around the player (fronts, funnels, standing rain) is only known now, so it still counts only at the end of a skip.
+- `flood::leave` collects what a flood gives a river, and `floodLeaving` hands it over once.
+- `older(v)` turns `showers`, `soils` and `flows` of older saves into rows. New files carry an empty `flows` so that an older build can still open them.
+- Test: `source/test-dated-weather.mjs`.
+
+
+## Fire by date
+
+- In `public/wildfire.js` every cell has a date on which the fire arrives (`due`, then `lit`). `spread` adds what a burning cell gives its eight neighbours, `arrival` solves for the date from the exact sum of that heat (`given`), and `reach(f,until)` lights cells in the order of their dates. No tick, no carried time: a skip calls `reach(f,Infinity)`.
+- When rain changes, `weather` settles the heat so far and works out only the cells that are not burning yet. The wind is read for the date a cell caught. In a skip the rain stays as it was at the start, because the clouds of that time are not known to the fire.
+- Never use `Math.random` or the frame's time in there. `chance(f,c,k)` belongs to the place and the fire's `seed`. Cells inside a scorch circle are surveyed before the edit, or the fire would find less fuel for having been watched.
+- Not saved: a fire that is burning when the page closes is still gone after a reload.
+
+
+
+
 ## Rain on the graphics card (a trial)
 
 ## Water on the graphics card (a trial)
