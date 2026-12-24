@@ -745,3 +745,24 @@ assert.deepEqual(arrive({'perigee.superSprint':'0','perigee.flySprint':'1','peri
 arrive({});$('sprintSpeed').onclick();$('sprintSpeed').onclick();$('airSprint').onclick()
 assert.deepEqual(arrive(Object.fromEntries(kept)),[false,1,true,3])
 console.log('New players start at 2x, saved choices and the linked computer keep theirs')
+// On a slow frame a whole tap can begin and end unseen by the frames.
+{
+ connected=focus=true;padDevice.axes.fill(0);game=boot()
+ const set=(i,on)=>{padDevice.buttons[i].value=+on;padDevice.buttons[i].pressed=on}
+ step();tap(5)
+ const run=!!step().boost
+ assert.equal(game.pad.sense(),false,'an idle pad asks for nothing')
+ set(10,true);assert(game.pad.sense(),'a press between two frames is news')
+ assert.equal(game.pad.sense(),false,'and only once')
+ set(10,false);game.pad.sense()
+ assert.equal(!!game.step(t+=90).boost,!run,'the tap still counts')
+ assert.equal(!!step().boost,!run,'once')
+ // Let go and pressed again between two frames: a second press.
+ step(10);step(10)
+ assert.equal(!!step().boost,run)
+ step(10);const now=!run
+ set(10,false);game.pad.sense();set(10,true);game.pad.sense()
+ assert.equal(!!game.step(t+=90).boost,!now)
+ step();padDevice.axes[2]=.7;assert(game.pad.sense(),'a moved stick is news');padDevice.axes[2]=0;step()
+}
+console.log('Taps between slow frames count once each')

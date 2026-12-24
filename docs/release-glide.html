@@ -1,0 +1,8 @@
+  <article data-release="331">
+   <h3>Smoother when the frame rate dips</h3>
+   <p>When the game stutters for a moment, the world no longer leaps to catch up. It glides back over the next few frames. The ship also moves evenly on screens faster than 120 Hz.</p>
+   <p>Short button taps on a controller now always count, even when frames are slow, and the game reacts to them sooner.</p>
+   <p>Jumps are more forgiving. Press jump just before you land and you jump as soon as you touch the ground. Press it just after you walk off an edge and it still works.</p>
+   <h3>Technical</h3>
+   <p>Physics already ran 120 times a second with the walking view drawn between steps. After a 90 ms stutter the view used to move at 5.4 times its speed for one frame. Now it peaks at about 2 times and no time is lost. The world is never more than 0.12 seconds behind. A jump counts up to 0.15 seconds early and 0.12 seconds late.</p>
+  </article>
