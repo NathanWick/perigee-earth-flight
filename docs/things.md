@@ -16,6 +16,7 @@ Nathan's rule: a rock, an animal, a person, a tree, a vehicle and a Titan are th
 - `things.mass(kind, o)` is the only place that knows a weight. Do not estimate one from a size elsewhere.
 - The facts are read from their owner when asked. Do not store them here, and do not add them to a save.
 - Thousands of animals and trees stay in the engine and answer through this file.
+- `things.met(striker, who, o, facts)` tells games of a contact that physics has settled. Call it once where a new kind of mover settles its contacts.
 - `things.strike(o, nx, ny, speed, kg)` lets something loose hit an outline. Both share the blow by weight, and a hard one knocks a person or an animal down through `trail.knock`. Loose vehicle parts use it. Vehicles use the same two limits in traffic.js.
 - `push` needs no mind. Return how far the thing really moved.
 - `public/mounts.js` does the mounting for every kind and knows none of them. It uses the `s.climb` slot, so everything that waits for free hands already waits. A kind with `hosts` answers Y / E when nothing else does. The rest is on the quick wheel, under Mount. Nothing is saved: after a reload the player falls from where they sat.

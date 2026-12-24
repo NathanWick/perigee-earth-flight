@@ -48,6 +48,8 @@ const odometer=(where,means)=>{
  }
 }
 const signals=globalThis.signals=createSignals()
+// Time itself, for things that happen every so often.
+signals.measure('beat',{read:seconds=>({seconds})})
 signals.measure('travel',odometer(
  ()=>typeof s==='object'&&s&&!s.trip&&!s.homing&&(s.body||0)===(globalThis.groundId||0)?alpine.local(s):null,
  ()=>s.rover?'vehicle':s.riding?'animal':!s.walk?'ship':s.wings?'wings':'foot'))
