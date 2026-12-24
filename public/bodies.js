@@ -134,7 +134,11 @@ const physicalBodies=(()=>{
  function limb(h,b,margin){
   const [dx,dy]=[b[3]-b[0],b[4]-b[1]],t=limit(((h.x-b[0])*dx+(h.y-b[1])*dy)/(dx*dx+dy*dy||1),0,1),r=b[6]+(b[7]-b[6])*t
   const d=[dx,dy,b[5]-b[2]]
-  return member(h,[...b.slice(0,6),r],()=>({extent:n=>.5*Math.abs(dot(d,n))+r}),margin)
+  const c=member(h,[...b.slice(0,6),r],()=>({extent:n=>.5*Math.abs(dot(d,n))+r}),margin)
+  if(!c)return
+  // They meet at the skin of the limb, beside the hull, not at its core.
+  const x=c.x+c.nx*r,y=c.y+c.ny*r,[f,l]=h.local(x,y),u=limit(f,-h.length,h.length),v=limit(l,-h.width,h.width)
+  return {...c,x,y,z:limit(c.z,h.bottom(u,v),h.top(u,v))}
  }
  // Whatever shape the outline has, this is how a hull meets it.
  const touch=(h,o,margin=.5)=>o.hull?pair(h,o.hull):o.bone?limb(h,o.bone,margin):column(h,o,margin)

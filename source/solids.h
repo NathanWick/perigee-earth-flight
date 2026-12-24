@@ -31,14 +31,16 @@ bool gap(const Shape &s,double x,double y,float z,float tall,Gap &o){
  float t=0,r=s.r;
  if(!s.dx&&!s.dy){if(low>=s.dz||high<=0)return false;}
  else{
-  // Only the part of a leaning bone that passes beside the body counts.
-  const float thick=mx(s.r,s.q);float from=0,to=1;
-  if(ab(s.dz)>1e-4f){
-   const float u=(low-thick)/s.dz,v=(high+thick)/s.dz;
-   from=mx(0,mn(u,v));to=mn(1,mx(u,v));
-   if(from>to)return false;
-  }else if(thick<=low||-thick>=high)return false;
-  t=mx(from,mn(to,(a*s.dx+b*s.dy)/(s.dx*s.dx+s.dy*s.dy)));
+  // The nearest point of a leaning bone to the upright line from foot to head.
+  // First as seen from above. If that lies over the head or under the feet,
+  // measure from there instead, and stop where the bone enters their height.
+  const float run=s.dx*s.dx+s.dy*s.dy;
+  t=sat((a*s.dx+b*s.dy)/run);
+  const float over=s.dz*t;
+  if(over>high||over<low){
+   const float end=over>high?high:low,u=sat((a*s.dx+b*s.dy+end*s.dz)/(run+s.dz*s.dz)),there=s.dz*u;
+   t=(over>high?there>=high:there<=low)?u:sat(end/s.dz);
+  }
   const float at=s.dz*t,away=mx(0,mx(low-at,at-high));
   r=mix(s.r,s.q,t);
   if(away>=r)return false;

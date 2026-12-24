@@ -7,6 +7,7 @@
 //            `bone` one limb of something bigger, a round post from point to
 //            point: [x,y,z,x,y,z,radius,radius]. A mouse has one outline, a
 //            giant one for every limb. One that moves gives its `velocity`.
+//            Without a mass nothing can move it.
 //            push(nx,ny,metres,speed) moves it and returns how far it went. No
 //            mind is needed for that.
 //  solid     its outlines stand in the way of all who walk, see place()
@@ -43,7 +44,7 @@ globalThis.things=(()=>{
  // kinds the caller meets in its own way.
  function around(x,y,r,skip=[]){
   const list=[]
-  for(const [kind,k] of kinds)if(k.near&&!skip.includes(kind))for(const o of k.near(x,y,r)){o.kind??=kind;list.push(o)}
+  for(const [kind,k] of kinds)if(k.near&&!skip.includes(kind))for(const o of k.near(x,y,r)){o.kind??=kind;o.mass??=Infinity;list.push(o)}
   return list
  }
  // Once a frame, tell the engine what stands or moves about the player. It adds
@@ -65,6 +66,19 @@ globalThis.things=(()=>{
  function standing(x,y,r,by){
   const m=alpine.hydro(),kit=typeof fieldcraft==='undefined'?null:fieldcraft
   return (kit?.columns?.(x,y,r)||[]).concat(kinds.get('item').near(x,y,r),typeof buggy==='undefined'?[]:buggy.posts?.(m,x,y,r,by)||[]).filter(o=>Math.hypot(o.x-x,o.y-y)<=r+o.r)
+ }
+ // The first outline that a ball of radius r meets between two places.
+ function sweep(a,b,r,skip){
+  const d=b.map((n,i)=>n-a[i]),length=Math.hypot(...d),mid=[0,1].map(i=>(a[i]+b[i])/2),reach=length/2+r+1
+  const list=standing(...mid,reach).filter(o=>!skip?.includes(o.kind)).concat(around(...mid,reach,['item',...skip||[]]))
+  const n=Math.max(1,Math.ceil(length/Math.max(.1,r)))
+  for(let i=0;i<=n;i++){
+   const at=a.map((v,k)=>v+d[k]*i/n)
+   let best=null
+   for(const o of list){const c=physicalBodies.point(o,...at,r);if(c&&c.gap<(best?.gap??0))best={o,t:i/n,at,...c}}
+   if(best)return best
+  }
+  return null
  }
  // Something of `kg` strikes an outline at `speed` metres a second along nx,ny.
  // Both share the blow by weight. A light one pushes, a hard one knocks down
@@ -254,5 +268,5 @@ globalThis.things=(()=>{
  define('dragon',{hosts:()=>globalThis.civic?.dragonHosts?.()||[],seats:(o,rider)=>globalThis.civic.dragonSeats(rider),
   read:()=>({name:'City dragon',kg:38000,material:'flesh',alive:true})})
  define('item',{solid:true,near:(x,y,r)=>(globalThis.fieldItems?.solids||[]).filter(o=>Math.hypot(o.x-x,o.y-y)<r).map(o=>({...o,kind:'item'})),read:o=>globalThis.fieldItems?.facts?.(o)})
- return {materials,define,card,around,standing,place,hosts,seats,solid,strike,knockdown,injury,parts,mind,split,rockScale,mass,weight,age,lines,bodies,whole,harm,able,hurt,kinds:()=>[...kinds.keys()]}
+ return {materials,define,card,around,standing,sweep,place,hosts,seats,solid,strike,knockdown,injury,parts,mind,split,rockScale,mass,weight,age,lines,bodies,whole,harm,able,hurt,kinds:()=>[...kinds.keys()]}
 })()

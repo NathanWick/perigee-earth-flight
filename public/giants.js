@@ -1021,13 +1021,14 @@ const giants=(()=>{
    const before=limbsBefore,dt=last-limbsAt;limbs=[];limbsBefore=new Map();limbsAt=last
    near.forEach((o,i)=>{
     const v=new Float32Array(m.memory.buffer,m.titanBones(i),1+9*40)
+    const mass=things.mass('titan',o)
     for(let n=0;n<v[0];n++){
      const [a,b,c,d,e,f,p,q,part]=v.subarray(1+9*n,10+9*n),key=o.id+'/'+n,thick=Math.max(p,q)
      const at=[o.x+a,o.y+b,o.z+c,o.x+d,o.y+e,o.z+f],old=before.get(key)
      // Between two looks a second apart it may have gone anywhere.
      const velocity=old&&dt>0&&dt<.5?[0,1,2].map(k=>(at[k]+at[k+3]-old[k]-old[k+3])/2/dt):[0,0,0]
      limbsBefore.set(key,at)
-     limbs.push({titan:o.id,part,name:o.name,bone:[...at,p,q],x:(at[0]+at[3])/2,y:(at[1]+at[4])/2,z:Math.min(at[2],at[5])-thick,
+     limbs.push({titan:o.id,part,name:o.name,bone:[...at,p,q],mass,x:(at[0]+at[3])/2,y:(at[1]+at[4])/2,z:Math.min(at[2],at[5])-thick,
       h:Math.abs(f-c)+2*thick,r:thick+Math.hypot(d-a,e-b)/2,moving:Math.hypot(...velocity)>.05,velocity})
     }
    })
