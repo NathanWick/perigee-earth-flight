@@ -1,5 +1,15 @@
 # No Man’s Craft
 
+## Held tools and the player's own hands
+
+- `source/toolkit.h` holds the shape of every held tool, one function per tool. Its space: the origin is the grip, x points along the edge, y across, z up the shaft, in metres. `loft` and its helpers sweep rings; every point carries a material (`Matter`) and a place on its part, which gives the grain its direction. Add a tool at the end of `Tool`, in `build`, and call `toolkit::draw(id, grip, edge, shaft)` from `handGeometry` in `camp.h`.
+- With a graphics card the engine only records where each tool is (`toolPoses`) and how the bones of the player's bare hands lie (`toolPalms`). `public/tools.js` uploads the fine model the first time it is held and draws it with its materials, in front of the world. Everywhere else (slow computers, shadows, portraits, hands in armor, phones before the hand mesh is there) the engine draws a coarse cut of the same shapes itself.
+- The fine hands are the mesh of God mode (`divine.mesh`). God mode shades them with the same lines (`tools.skin`) and measures the shadow on them once (`tools.shade`), so nothing changes in the moment it opens. Change skin in `handInk` and `handLight` only.
+- `chopPose` in `camp.h` is the stroke at a standing tree, `swingPose` every other one. Both share the clock of `Swing` and the marked spot. Blows alternate between two slants (`Stroke::low`); `params[118]==2` marks a standing tree. Co-op guests always use the slanted one.
+- `woodChips` starts a burst of chips. Each chip is worked out from the time since the blow. Read `modelTile` only after `LocalRig`.
+- `glove` closes the hand around a handle only when the direction it gets is a unit vector. A short one opens the hand, which is how the laser was held wrongly for a long time.
+- Run `node source/test-tools.mjs` and `node source/test-figures.mjs`.
+
 ## Animals · one shared body
 
 `docs/fauna.md` is the guide. `source/fauna.h` holds the shared body (skin, legs, gaits, eyes, ears, collar), each animal is one file in `source/fauna/`, and `source/fauna-roster.mjs` writes the list of finished ones to `source/fauna-roster.h`. Run `node source/fauna-roster.mjs` (without `--dev`) before `source/forge.sh`. An animal without a file keeps its old drawing. `source/fauna-build.sh` and `source/fauna-sheet.mjs` build one animal quickly and draw a sheet of it from all sides and in every gait.

@@ -59,6 +59,8 @@ globalThis.divine=(()=>{
  in vec3 at,normal,rest;in vec3 detail;in float shade;flat in int kind;
  uniform vec3 sun,sunTint,sky,ground,glow,look[8],fall[3],own[2];uniform vec4 power;uniform float side,form,time;
  out vec4 color;
+ uniform vec4 dusk;uniform float fine;
+ ${globalThis.tools?.skin||''}
  float hash(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
  float noise(vec3 p){
   vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
@@ -80,6 +82,13 @@ globalThis.divine=(()=>{
   // First, the light of the game itself (sheen in source/earth.cpp).
   float l=clamp(dot(N,own[0])*.78+.2+dot(N,own[1])*.18,0.,1.)*(kind==0?mix(.72,1.,shade):1.);
   vec3 plain=paint*mix(fall[1],fall[2],l)+fall[0];
+  ${globalThis.tools?.skin?`// The card draws the player's hands finer than that (public/tools.js).
+  if(fine>0.){
+   vec3 n=N;float gloss,soft;vec3 col=handInk(kind,rest,at*.01,detail,shade,look,n,gloss,soft);
+   if(dot(n,V)<0.)n=normalize(n-V*dot(n,V)*1.02);
+   plain=handLight(col,n,V,own[0],own[1],fall,dusk.w,gloss,soft,shade)*dusk.rgb;
+   vec3 over=max(plain-.76,vec3(0.));plain=min(plain,vec3(.76))+.24*over/(.24+over);
+  }`:''}
   // Then the finer light of these hands: soft on skin, with a faint sheen.
   if(dot(N,V)<0.)N=normalize(N-V*dot(N,V)*1.02);
   vec3 base=pow(paint,vec3(2.2)),H=normalize(sun+V);
@@ -159,6 +168,7 @@ globalThis.divine=(()=>{
   for(let i=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i--;){const n=gl.getActiveUniform(p,i).name.replace('[0]','');at[n]=gl.getUniformLocation(p,n)}
   return {p,at}
  }
+ let dusk=null
  const embers=new Float32Array(2*44*4)
  function build(){
   gl??=layer.getContext('webgl2',{alpha:true,antialias:true,premultipliedAlpha:true,powerPreference:'high-performance'})
@@ -344,7 +354,10 @@ globalThis.divine=(()=>{
   gl.uniform4fv(skin.at.lens,lens);gl.uniform3fv(skin.at.sun,sun);gl.uniform3fv(skin.at.sunTint,tint)
   gl.uniform3f(skin.at.sky,mix(.06,.27,bright),mix(.08,.31,bright),mix(.14,.38,bright))
   gl.uniform3fv(skin.at.fall,self.look.slice(0,9));gl.uniform3fv(skin.at.look,self.look.slice(9,33))
-  gl.uniform3fv(skin.at.own,ownLight);gl.uniform4fv(skin.at.pivots,[0,0,0,0,...mesh.joints.flatMap(j=>[...j.at,0])]);gl.uniform1f(skin.at.form,form);gl.uniform1f(skin.at.time,t%1000)
+  gl.uniform3fv(skin.at.own,ownLight);gl.uniform4fv(skin.at.pivots,[0,0,0,0,...mesh.joints.flatMap(j=>[...j.at,0])]);gl.uniform1f(skin.at.form,form);
+  // The light on the hands is measured once, as they start to change.
+  if(form>=1)dusk=null;else dusk??=globalThis.tools?.shade?.()||{}
+  gl.uniform1f(skin.at.fine,dusk?.ambient?1:0);gl.uniform4fv(skin.at.dusk,[...(dusk?.ambient||[1,1,1]),dusk?.shadow||0]);gl.uniform1f(skin.at.time,t%1000)
   gl.uniform3f(skin.at.ground,mix(.03,.13,bright),mix(.03,.105,bright),mix(.045,.085,bright))
   // Now and then, with nothing else to do, a sign.
   const calm=!quiet&&form===1&&!away&&u===1&&now()-lastInput>1.2

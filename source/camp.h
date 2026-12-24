@@ -522,9 +522,9 @@ void drawChips(){
  for(const Burst &q:bursts){
   const float age=T-q.start;
   if(!q.start||age<0||age>2.2f)continue;
+  LocalRig rig;space({float(q.x),float(q.y),q.z},0,1,2);
   const V at={float(q.x-modelTile.x),float(q.y-modelTile.y),q.z};
   const V back={-cos1(q.dir),-sin1(q.dir),0},side={-back.y,back.x,0};
-  LocalRig rig;space({float(q.x),float(q.y),q.z},0,1,2);
   const U key=U(int(q.start*60))*31u;
   for(int i=0;i<17;i++){
    auto dice=[&](int k){return rand1(key+U(i*13+k));};

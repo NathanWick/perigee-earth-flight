@@ -272,11 +272,33 @@ globalThis.tools=(()=>{
    gl.uniform4fv(at('sunFrame[0]'),u.shadows.cameraRows);gl.uniform2fv(at('sunTilt[0]'),u.shadows.slopes);gl.uniform1f(at('sunStrength'),u.strength)
   }
   const stats={tools:0,hands:0}
+  // How dark the hands stand in shadow, read back once when God mode takes
+  // them over on its own layer, which has no shadow maps.
+  let latest=null,meter=null
+  function shade(){
+   const u=latest;if(!u||gl.isContextLost())return null
+   if(!(u.strength>0))return {shadow:0,ambient:Array.from(u.ambient)}
+   const kept=[gl.FRAMEBUFFER_BINDING,gl.CURRENT_PROGRAM,gl.VERTEX_ARRAY_BINDING,gl.VIEWPORT,gl.TEXTURE_BINDING_2D,gl.COLOR_WRITEMASK].map(k=>gl.getParameter(k)),flags=[gl.SCISSOR_TEST,gl.DEPTH_TEST,gl.BLEND,gl.CULL_FACE].map(k=>[k,gl.isEnabled(k)])
+   if(!meter){
+    const probe=make(`uniform mat3 axes;out vec3 ray;void main(){gl_PointSize=1.;gl_Position=vec4(0.,0.,0.,1.);ray=axes*vec3(.08,-.22,.45);}`,`in vec3 ray;${shared}out vec4 pixel;void main(){pixel=vec4(sunStrength*sunShade(ray,vec2(0.)));}`)
+    meter={probe,array:gl.createVertexArray(),frame:gl.createFramebuffer(),image:gl.createTexture()}
+    gl.bindTexture(gl.TEXTURE_2D,meter.image);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,1,1)
+    gl.bindFramebuffer(gl.FRAMEBUFFER,meter.frame);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,meter.image,0)
+   }
+   gl.bindFramebuffer(gl.FRAMEBUFFER,meter.frame);gl.viewport(0,0,1,1);for(const [k] of flags)gl.disable(k);gl.colorMask(true,true,true,true)
+   lights(meter.probe,u);gl.bindVertexArray(meter.array);gl.drawArrays(gl.POINTS,0,1)
+   const seen=new Uint8Array(4);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,seen)
+   gl.bindFramebuffer(gl.FRAMEBUFFER,kept[0]);gl.useProgram(kept[1]);gl.bindVertexArray(kept[2]);gl.viewport(...kept[3]);gl.bindTexture(gl.TEXTURE_2D,kept[4]);gl.colorMask(...kept[5])
+   for(const [k,on] of flags)if(on)gl.enable(k)
+   return {shadow:seen[0]/255,ambient:Array.from(u.ambient)}
+  }
+  globalThis.tools.shade=shade
   // What the engine posed this frame. Returns whether another program ran.
   function draw(u){
    const n=m.toolPosed(),palms=new Float32Array(m.memory.buffer,m.toolPalms(),2*276)
    stats.tools=n;stats.hands=palms[0]+palms[276]
    if(!n&&!stats.hands)return false
+   latest=stats.hands?u:null
    const own=new Float32Array(m.memory.buffer,m.heldHands(),36),fall=own.slice(3,12)
    gl.disable(gl.CULL_FACE)
    const range=near=>near?gl.depthRange(.9,1):gl.depthRange(0,1)
