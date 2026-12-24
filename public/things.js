@@ -37,6 +37,16 @@ globalThis.things=(()=>{
   for(const [kind,k] of kinds)if(k.near&&!skip.includes(kind))for(const o of k.near(near)){o.kind??=kind;list.push(o)}
   return list
  }
+ // Something of `kg` strikes an outline at `speed` metres a second along nx,ny.
+ // Both share the blow by weight. A light one pushes, a hard one knocks down
+ // whoever stands there. Returns the speed the striker loses.
+ const knockdown=4.2,injury=12
+ function strike(o,nx,ny,speed,kg,metres=0){
+  const gain=speed*kg/(kg+(o.mass||Infinity)),kick=Math.min(22,gain*.69)
+  if(gain>=knockdown&&typeof trail!=='undefined'&&trail.knock?.(o,nx*kick,ny*kick,Math.min(10.2,1.05+.31*gain),gain>=injury))o.gone=true
+  else if(o.push){const d=o.push(nx,ny,Math.min(.28,metres),gain)||0;o.x+=nx*d;o.y+=ny*d}
+  return speed-gain
+ }
  const parts=(kind,o)=>kinds.get(kind)?.parts?.(o)||[]
  // The same shape for a hare with ten wishes and a person with a thousand.
  function mind(kind,o){
@@ -128,8 +138,8 @@ globalThis.things=(()=>{
   return {name:t?.label||species[o.type],kg:mass('animal',o),material:'flesh',years:t?.age,alive:!dead,
    condition:dead&&o.whole>0?(o.scale/o.whole)**3:1}
  }})
- define('person',{near:near=>(typeof trail==='undefined'?[]:trail.people?.()||[]).filter(o=>near(o.x,o.y)).map(o=>(
-   {x:o.x,y:o.y,z:o.z??0,h:1.8*(o.tall||1),r:.4,mass:mass('person',o),push:(nx,ny,d,speed)=>trail.nudge?.(o.id,nx,ny,d,speed)||0})),
+ define('person',{near:near=>(typeof trail==='undefined'?[]:trail.people?.()||[]).filter(o=>!o.down&&near(o.x,o.y)).map(o=>(
+   {x:o.x,y:o.y,z:o.z??0,h:1.8*(o.tall||1),r:.4,mass:mass('person',o),id:o.id,push:(nx,ny,d,speed)=>trail.nudge?.(o.id,nx,ny,d,speed)||0})),
   mind:o=>o.mode?[{name:o.mode,weight:1,now:true}]:[],
   read(o){
   const who=characters.find(o.id)
@@ -168,5 +178,5 @@ globalThis.things=(()=>{
   parts:o=>bodies.titan.map((p,i)=>({name:p.name,condition:o.condition[i],on:o.condition[i]>0})),
   read:o=>({name:o.name,at:[o.x,o.y,o.z],kg:75*(656*o.k)**3*materials.stone.density/materials.flesh.density,material:'stone',alive:o.hp>0,condition:o.hp/4})})
  define('item',{read:o=>globalThis.fieldItems?.facts?.(o)})
- return {materials,define,card,around,parts,mind,split,rockScale,mass,weight,age,lines,bodies,whole,harm,able,hurt,kinds:()=>[...kinds.keys()]}
+ return {materials,define,card,around,strike,knockdown,injury,parts,mind,split,rockScale,mass,weight,age,lines,bodies,whole,harm,able,hurt,kinds:()=>[...kinds.keys()]}
 })()
