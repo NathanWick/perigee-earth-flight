@@ -46,9 +46,9 @@ API(boulderFill) int boulderFill_(int layer,int i,int j){
    const Rest r=woodland::restOf(p,kind);
    const float snow=winterCover(p.x,p.y),damp=years>0?1-dryland(p.x,p.y):0;
    if(layer!=Chips){
-    // A stone of one metre is worth 400 m. Each has a distance of its own.
-    put(r,id,snow,damp,(kind?150+300*r.wide:75+165*r.wide)*(.82f+.36f*rand1(id+75)),false);
-    if(!kind){const Rest q=woodland::restOf(p,0,true);put(q,id+9,snow,damp,(75+165*q.wide)*(.82f+.36f*rand1(id+76)),true);}
+    // Seen until it is about a dot: a stone of one metre from 500 m. Each has a distance of its own.
+    put(r,id,snow,damp,(kind?40+480*r.wide:30+420*r.wide)*(.82f+.36f*rand1(id+75)),false);
+    if(!kind){const Rest q=woodland::restOf(p,0,true);put(q,id+9,snow,damp,(30+420*q.wide)*(.82f+.36f*rand1(id+76)),true);}
     continue;
    }
    // Broken off and lying about, more of them below the rock than above.

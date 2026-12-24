@@ -280,6 +280,8 @@ globalThis.rocks=(()=>{
   const steps=(small?[0,9,34,110,340]:[0,7,20,60,190])
   let detail=1
   const batch=new Float32Array(16*6000)
+  // Farther than this a rock is less than a dot on a screen this size.
+  const span=u=>Math.min(u.reach,u.pixels/336)
   function lights(u){
    const at=body.at
    gl.useProgram(body.program);gl.bindBufferBase(gl.UNIFORM_BUFFER,SLOT,smallest)
@@ -288,23 +290,23 @@ globalThis.rocks=(()=>{
    gl.uniform1i(at('fireCount'),u.fires);if(u.fires)gl.uniform4fv(at('hearth[0]'),u.lights,0,16)
    gl.uniform1i(at('sunMaps'),u.shadows.sunUnit);gl.uniform1i(at('lampMaps'),u.shadows.lampUnit)
    gl.uniform4fv(at('sunFrame[0]'),u.shadows.cameraRows);gl.uniform2fv(at('sunTilt[0]'),u.shadows.slopes);gl.uniform1f(at('sunStrength'),u.strength)
-   gl.uniform1i(at('barks'),BARK);gl.uniform1f(at('pixels'),u.pixels);gl.uniform1f(at('scale'),u.reach);gl.uniform1i(at('held'),0)
+   gl.uniform1i(at('barks'),BARK);gl.uniform1f(at('pixels'),u.pixels);gl.uniform1f(at('scale'),span(u));gl.uniform1i(at('held'),0)
    gl.uniform2f(at('corner'),0,0);gl.uniform2f(at('rimStep'),0,0);gl.uniform4f(at('rimInk'),0,0,0,0)
   }
   const level=l=>gl.uniform3f(body.at('step_'),l,steps[l]*detail,l===LEVELS-1?1e9:steps[l+1]*detail*1.01)
   function draw(u){
    shape();lights(u)
-   const [x,y,z]=u.camera,b=u.axes,tx=1/u.focal[0],ty=1/u.focal[1],K=u.pixels,at=body.at
+   const [x,y,z]=u.camera,b=u.axes,tx=1/u.focal[0],ty=1/u.focal[1],K=u.pixels,far=span(u),at=body.at
    stats.rocks=stats.near=stats.triangles=stats.draws=0
    const seen=(cx,cy,cz,r)=>{const dx=cx*u.east,X=b[0]*dx+b[1]*cy+b[2]*cz,Y=b[3]*dx+b[4]*cy+b[5]*cz,Z=b[6]*dx+b[7]*cy+b[8]*cz;return Z>-r&&Math.abs(X)<Z*tx+r*Math.hypot(1,tx)&&Math.abs(Y)<Z*ty+r*Math.hypot(1,ty)}
    gl.disable(gl.CULL_FACE)
    const first=steps[1]*detail,limit=1.4*K/first,lists=new Map(),row=[]
    for(const q of squares.values()){
     if(!q.count)continue
-    q.near=nearest(q,x,y);if(q.near>depth[q.layer]*(q.layer<2?u.reach:1))continue
+    q.near=nearest(q,x,y);if(q.near>depth[q.layer]*(q.layer<2?far:1))continue
     if(!seen(q.west+q.wide/2-x,q.south+q.wide/2-y,(q.low+q.high)/2-z,Math.hypot(q.wide*.71+2,(q.high-q.low)/2+2)))continue
     // How many of them can still be seen from here.
-    let lo=0,hi=q.count;while(lo<hi){const k=lo+hi>>1;if(q.data[k*16+13]*u.reach>q.near)lo=k+1;else hi=k}
+    let lo=0,hi=q.count;while(lo<hi){const k=lo+hi>>1;if(q.data[k*16+13]*far>q.near)lo=k+1;else hi=k}
     if(!(q.shown=lo))continue
     row.push(q)
    }
