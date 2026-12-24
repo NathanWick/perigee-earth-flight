@@ -77,6 +77,11 @@ float datum(int i,int j){
 }
 // Low-pass the coarse target before applying a clearance envelope.
 Node grades[8192],clearance[16384];
+void forget(){
+ for(auto &n:nodes)n.set=false;
+ for(auto &n:grades)n.set=false;
+ for(auto &n:clearance)n.set=false;
+}
 float gradeNode(int i,int j){
  auto &node=grades[seed(i,j)&8191];
  if(node.set&&node.i==i&&node.j==j)return node.z;
@@ -102,7 +107,7 @@ float span(int i,int j){
   for(int k=0;k<=watershed::parts;k+=2){
    float u=e.x[k],v=e.y[k],d=root(sq(x-u)+sq(y-v));
    if(d>975||nearest(u,v).distance>98)continue;
-   float bank=mix(e.z0,e.z1,e.s[k]/e.length());
+   float bank=landform::on?e.z[k]:mix(e.z0,e.z1,e.s[k]/e.length());
    required=mx(required,mix(z,bank+7-.105f*mx(0,d-450),sm(975,600,d)));
   }
  }

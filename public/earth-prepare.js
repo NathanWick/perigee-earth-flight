@@ -1,7 +1,8 @@
 // Transfer 512 KiB at a time. The main renderer owns the final arrays.
-onmessage=({data:module})=>{
+onmessage=({data:{module,land}})=>{
  try{
   const m=new WebAssembly.Instance(module,{}).exports
+  m.worldLand?.(land)
   for(let pass=0;pass<2;pass++)for(let start=0;start<2048;start+=64){
    ;(pass?m.bakeRows:m.prepareRows)(start,start+64)
    const row=pass?start:(start+1024)&2047
