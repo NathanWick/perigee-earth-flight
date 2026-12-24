@@ -40,7 +40,7 @@ template<int N> struct Field {
   return amount;
  }
 };
-Field<64> snow,ash;
+Field<256> snow,ash;
 U snowVersion;
 API(ashPort) Patch* ashPort(){return ash.port;}
 API(ashCover) float ashCover(float x,float y){return ash.at(x,y);}

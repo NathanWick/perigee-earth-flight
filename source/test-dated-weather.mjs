@@ -1,12 +1,12 @@
-// Rain, wet ground, soaked-up floods and river rises are layers with dates.
+// Rain, wet ground, soaked-up floods, river rises, snow and ash are layers with dates.
 // Watching them, skipping them and reopening the world must agree.
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {m} from './earth-fixture.mjs'
 const read=n=>readFileSync('public/'+n+'.js','utf8'),day=86400
 const code=['climate','layers','atmosphere'].map(read).join('\n')+'\nreturn globalThis.atmosphere'
-function world({calm=false,saved,floods=m}={}){
- const files=new Map(saved?[['perigee.atmosphere.v1',JSON.stringify(saved)]]:[]),sky={utc:Date.UTC(2025,6,1),speed:1}
+function world({calm=false,saved,floods=m,utc=Date.UTC(2025,6,1)}={}){
+ const files=new Map(saved?[['perigee.atmosphere.v1',JSON.stringify(saved)]]:[]),sky={utc,speed:1}
  const air=Function('globalThis','skyTime','skyRules',code)({localStorage:{getItem:k=>files.get(k),setItem:(k,v)=>files.set(k,v)}},sky,{calm})
  return {air,files,sky,step(dt){sky.utc+=dt*1000;air.step(dt,null,floods)}}
 }
@@ -88,4 +88,65 @@ const near=(a,b,part,what)=>assert(Math.abs(a-b)<=part*Math.max(Math.abs(a),Math
  file.layers={damp:[{x:0},null,...file.layers.damp],wave:'no',other:[1]}
  const odd=world({calm:true,saved:file});odd.step(1e-3);assert.deepEqual(Object.keys(odd.air.state().layers),['damp'])
 }
-console.log('Dated rain, soil and rivers passed')
+// Snow and ash. A storm that empties itself over a place at the date it is there.
+const winter=Date.UTC(2025,1,20)
+function shed(w,x,y){
+ const at=w.air.state().time,[e,n]=w.air.wind(x,y,at)
+ w.air.emit('tornado',x-e*264,y-n*264,0,860,5,null,at)
+}
+const water=w=>w.air.state().caps.reduce((n,c)=>n+c.amount,0)
+// The same thaw, watched or skipped, and few redraws of the ground.
+{
+ const runs=[[56*day],Array(56).fill(day),Array(1344).fill(3600),Array(16128).fill(300)].map(steps=>{
+  const w=world({calm:true,utc:winter});w.step(1);for(const [i,j] of [[0,0],[1,0],[0,1],[2,2]])shed(w,-3500+i*9000,1200000+j*9000);w.step(1500)
+  const fell=water(w),from=m.snowVersion(),half=[];let t=0
+  for(const dt of steps){w.step(dt);t+=dt;if(t===45*day)half.push(water(w),m.snowDepth(-3500,1200000))}
+  const {totals}=w.air.state();return {fell,half,left:water(w),melt:totals.melt,redraws:m.snowVersion()-from}
+ })
+ console.log('Eight weeks of thaw in one skip, days, hours and five minutes',runs)
+ for(const r of runs){near(r.fell,runs[0].fell,1e-9,'snow');near(r.left,runs[0].left,1e-6,'snow left');near(r.melt,runs[0].melt,1e-6,'melt');assert(r.redraws<60)
+  if(r.half.length)for(const k of [0,1])near(r.half[k],runs[1].half[k],1e-6,'snow after 45 days')}
+ assert(runs[0].fell>100&&runs[0].melt>100&&runs[1].half[0]<runs[0].fell)
+}
+// A year's skip leaves no flood from snow that melted months before, snow ends
+// even where it always freezes, and a calendar set to summer thaws from then on.
+{
+ const w=world({calm:true,utc:winter});w.step(1);shed(w,-3500,1200000);w.step(1500);assert(water(w)>0)
+ w.step(365*day);assert(!water(w)&&!layer(w,'wave').length)
+ const cold=world({calm:true,utc:winter});cold.step(1)
+ const north=[...Array(200).keys()].map(i=>-900000+i*9000).find(x=>[-3000,0,3000].every(d=>m.soilAt(x+d,-12600000)>.3));shed(cold,north,-12600000);cold.step(1500);const fell=water(cold);assert(fell>0)
+ const until=layer(cold,'snow').map(o=>(o.ends-o.at)/day);console.log('Snow in lasting cold stays',until.map(Math.round),'days');assert(until.every(d=>d>200&&d<=3650))
+ cold.step(30*day);assert(water(cold)>.7*fell)
+ const set=world({calm:true,utc:winter});set.step(1);shed(set,-3500,1800000);set.step(1500);const lay=water(set);set.step(5*day);near(water(set),lay,.1,'snow in February')
+ const before=water(set);set.sky.utc=Date.UTC(2025,6,1);set.step(1);near(water(set),before,.01,'snow on the day the calendar moved');set.step(20*day);assert(!water(set))
+}
+// Many snowfalls and eruptions all stay, through a save too.
+{
+ const w=world({calm:true,utc:winter});w.step(1)
+ for(let i=0;i<100;i++){shed(w,-400000+(i%10)*42000,4200000+Math.floor(i/10)*42000);w.step(1250)}
+ for(let i=0;i<9;i++){w.air.emit('ash',-3500+i*60000,-3500,0,350,5);w.step(2000)}
+ const {caps,deposits}=w.air.state();console.log('Patches of snow',caps.length,'and of ash',deposits.length)
+ assert(caps.length>64&&deposits.length===108)
+ const t=performance.now();for(let i=0;i<200;i++)w.step(.1);const cost=(performance.now()-t)/200;console.log('A step with all of them',cost.toFixed(2),'ms');assert(cost<5)
+ w.air.save();const file=JSON.parse(w.files.get('perigee.atmosphere.v1'))
+ assert(w.air.valid(file)&&file.caps.length===64&&file.deposits.length===64)
+ const again=world({calm:true,saved:file,utc:w.sky.utc}).air.state()
+ assert.deepEqual([again.caps.length,again.deposits.length],[caps.length,deposits.length]);near(again.caps.reduce((n,c)=>n+c.amount,0),water(w),1e-9,'snow in the save')
+}
+// Ash thins out for a week, and rain washes it off sooner.
+{
+ const w=world({calm:true});w.step(1);w.air.emit('ash',-3500,-3500,0,350,5);w.step(1.5*3600)
+ const [p]=w.air.state().deposits,cover=[m.ashCover(p.x,p.y)]
+ for(let i=0;i<8;i++){w.step(day);cover.push(m.ashCover(p.x,p.y))}
+ console.log('Ash by the day',cover.map(v=>+v.toFixed(2)));cover.forEach((v,i)=>assert(!i||v<=cover[i-1]));assert(cover[0]>0&&cover[6]>0&&cover[6]<.5*cover[0]&&cover[8]===0)
+ const wet=world({calm:true});wet.step(1);wet.air.emit('ash',-3500,-3500,0,350,5);wet.step(1.5*3600)
+ const [q]=wet.air.state().deposits,dry=q.opacity;shed(wet,q.x,q.y);wet.step(1300);assert(wet.air.state().deposits[0].opacity<.7*dry)
+}
+// Snow and ash from an older save lie where they lay.
+{
+ const old=world({calm:true}).air.state();delete old.layers;delete old.visible;old.time=5000
+ Object.assign(old,{flows:[],caps:[{x:-3500,y:1200000,z:900,r:80,amount:90,at:3600,buried:{abc:40}}],deposits:[{x:-3500,y:-3500,r:900,at:4000,opacity:.6}]})
+ const next=world({calm:true,saved:old,utc:winter});assert(next.air.valid(old));next.step(1e-3)
+ const {caps,deposits}=next.air.state();near(caps[0].amount,90,.01,'snow');assert(caps[0].buried.abc===40&&deposits[0].opacity===.6&&m.snowDepth(-3500,1200000)>0&&m.ashCover(-3500,-3500)>.5)
+}
+console.log('Dated rain, soil, rivers, snow and ash passed')
