@@ -1686,7 +1686,7 @@ globalThis.godMode=(()=>{
     pin.onclick=()=>pin.sites.length===1&&pin.sites[0].activity?inspectArea(pin.sites[0]):showSites(pin.sites)
     layer.append(pin)
    }
-   pin.sites=items;pin.hidden=false
+   Object.assign(pin,{sites:items,hidden:false,u,v,wide:56+8*label.length})
    if(pin.title!==label||pin.siteId!==a.id){
     pin.siteId=a.id
     pin.title=label
@@ -1830,7 +1830,7 @@ globalThis.godMode=(()=>{
   seen=[]
   // Nobody is drawn above this height, so nobody can be pointed out.
   if(h<700&&typeof trail!=='undefined'&&(s.body||0)===(globalThis.groundId||0)){
-   for(const a of trail.nearby())seen.push({x:a.x,y:a.y,z:a.z,id:a.ref?0:a.id,name:a.ref?.name||species[a.type]||'Animal',tint:a.ref?'#ffd98a':'#8cf5dc'})
+   for(const a of trail.nearby())seen.push({x:a.x,y:a.y,z:a.z,id:a.ref?0:a.id,wild:!a.ref||!!a.ref.visitor,name:a.ref?.name||species[a.type]||'Animal',tint:a.ref?'#ffd98a':'#8cf5dc'})
    for(const a of trail.people())seen.push({...a,tint:'#ffb9e2'})
   }
   let near,best=clamp(1.2,6,h*.035)
@@ -1858,6 +1858,8 @@ globalThis.godMode=(()=>{
  function drawSeen(project){
   const px=W/innerWidth,groups=[]
   for(const a of seen){
+   // The map shows wild animals as pictures instead.
+   if(a.wild&&!editing&&globalThis.animalMap)continue
    const at=project(a.x,a.y)
    if(!at||at[0]<0||at[0]>W||at[1]<0||at[1]>H)continue
    const g=groups.find(g=>g.name===a.name&&Math.hypot(g.x-at[0],g.y-at[1])<74*px)
@@ -1926,6 +1928,12 @@ globalThis.godMode=(()=>{
   showRoute(project)
   if(editing&&(tool===6||globalThis.worldEvents?.planning))globalThis.worldEvents?.marker(project,...center())
   drawLoad(project)
+  if(!editing&&h<9000){
+   // Leave room for the places' own buttons and the line under the sight.
+   const k=W/innerWidth,taken=pins.filter(b=>!b.hidden).map(b=>[(b.u-b.wide/2)*k,(b.v-46)*k,(b.u+b.wide/2)*k,(b.v-6)*k])
+   if(looking)taken.push([W/2-70*k,H/2+20*k,W/2+70*k,H/2+50*k])
+   globalThis.animalMap?.marks(ctx,project,k,{names:true,avoid:taken,under:'#godHeading,#godBar,#godScale,#mapGuide,#eventAtlas'})
+  }
   globalThis.eventAtlas?.marks(ctx,project,W/innerWidth)
   if(!incoming&&!impacts.size&&!smoke.size)return
   ctx.save()

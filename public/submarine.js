@@ -123,7 +123,7 @@ globalThis.submarine=(()=>{
   const b=s.rover,[x,y]=alpine.local(s)
   const a=globalThis.ocean?.at(x,y,-b.depth)
   const floor=a?.depth??mesh().oceanDepth(x,y)
-  return Math.round(b.depth).toLocaleString()+' m deep  ·  '+Math.max(0,floor-b.depth-radius).toFixed(1)+' m clear'+
+  return Math.max(0,floor-b.depth-radius).toFixed(1)+' m clear'+
    (a?'  ·  '+(a.temperature??a.temperatureC).toFixed(1)+' °C':'')+'  ·  '+(b.god?'God light':b.lamps?'Headlamps':'Dark')
  }
  return {toggle:place=>!place&&s.rover?.sub?leave():diveTo(place),leave,diveTo,step,pose,restore,readout,

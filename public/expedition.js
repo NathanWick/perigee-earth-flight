@@ -539,12 +539,8 @@ function expeditionHUD(){
   const marker=s.body?'':peak<northSummit.radius?northSummit.name:peak<3000?'Peak '+range+' · '+String(bearing).padStart(3,'0')+'°':''
   const area=alpine.region(s)
   const place=s.body?'':globalThis.civic?.name(x,y)||park.name(park.near(x,y))||(area?reserves[area][0]:Math.abs(x)>44||Math.abs(y)>57?'':y< -21?'Clocktower Square':y< -9?'Artisan Market':Math.abs(x)>22?(x<0?'West Chalets':'East Chalets'):y>=23?'Pinecrest Manor':y>5?'Manor Gardens':'Pinecrest Green · Gilbert')
-  // swimStep keeps feet 1.72 m below eye level, with dive measured
-  // down from the local free surface (negative while floating).
-  const elevation=s.swim?(alpine.height(s)+1.72+s.dive).toFixed(2)+' m water level'+
-    (s.dive>.05?' · '+s.dive.toFixed(2)+' m down':''):
-    s.wings?Math.round(s.jump)+' m above ground':Math.round(alpine.height(s))+' m elevation'
-  $('summit').textContent=(place?place+'  ·  ':'')+elevation+(!place&&marker&&!s.swim?'  ·  '+marker:'')
+  // Height and speed are on the dials beside this line. See speedometer.js.
+  $('summit').textContent=place||marker
  }
  $('exit').hidden=(!s.landed&&!canSkydive(s))||!!s.exitHop||!!s.skydive
  $('climb').hidden=s.walk||s.launch||s.auto||travel||s.h>=START-1
@@ -555,14 +551,13 @@ function expeditionHUD(){
  $('zone').textContent=travel?'Transit':s.exitHop?s.exitHop.boarding?'Boarding':'Disembarking':s.flare?'Landing burn':foot?s.swim?s.dive>.05?'Diving':s.dive<-.5?'Wading':'Swimming':s.wings?s.gliding?'Landing':'Personal flight':'On foot':s.landed?'Parked':s.launch?'Ascent':s.coast?'Orbit':s.free?'Ballistic':s.h>100000?'Space':s.auto?'Approach':s.v<.1?'Hover':'Flying'
  if(s.skydive){
   $('zone').textContent=s.skydive.opened?'Parachute':'Freefall'
-  $('summit').textContent=Math.round(s.jump)+' m above ground'
  }
  if(s.swim&&s.wings)$('zone').textContent='Flight · Surfacing'
  if(s.rover){
   const b=s.rover
   if(b.sub)$('summit').textContent=submarine.readout()
   const motion=b.sub?'':b.toppled?' · Rolled over':b.beached?(pad.using?pad.legend(' · RT push'):' · W push'):b.wet>.3?b.flood>.3?' · Flooded':b.contacts?' · Wading':' · Afloat':!b.contacts?' · Air':b.slide>4?' · Drift':b.contacts<4?' · '+b.contacts+' tires':''
-  $('zone').textContent=(b.sub?'Submarine · ':b.ski?'Jet ski · ':b.leveler?'Ground leveler · Blade '+(b.plow?'down':'up')+' · ':b.tractor?(b.front?'Front':'Rear')+' · Plow '+(b.plow?'down':'up')+' · ':b.roadster?'Roadster · ':buggy.label(s)+' · ')+Math.round(s.v*3.6)+' km/h'+(b.grapple?' · Grapple':'')+motion
+  $('zone').textContent=(b.sub?'Submarine':b.ski?'Jet ski':b.leveler?'Ground leveler · Blade '+(b.plow?'down':'up'):b.tractor?(b.front?'Front':'Rear')+' · Plow '+(b.plow?'down':'up'):b.roadster?'Roadster':buggy.label(s))+(b.grapple?' · Grapple':'')+motion
  }
  else if(s.riding)$('zone').textContent='Riding · '+(s.riding.animal.name||species[s.riding.animal.type])
  buggy.levelCard?.()
@@ -585,7 +580,7 @@ function expeditionHUD(){
  }else if(s.skydive){
   $('jump').textContent=s.skydive.opened?'Glide':'Open chute';$('wingDown').hidden=true
  }else if(s.swim){
-  $('summit').textContent=(s.dive>0?s.dive.toFixed(1)+' m deep':'Surface')+'  ·  '+(pad.using?pad.legend('A rise · B dive'):mobileDisplay?'Up · Down':'Space rise · C dive')
+  $('summit').textContent=(pad.using?pad.legend('A rise · B dive'):mobileDisplay?'Up · Down':'Space rise · C dive')
   $('wingDown').hidden=false;$('wingDown').textContent='Down';$('jump').textContent='Up';$('jumpTip').textContent='Rise · C dive'
  }else if($('wingDown').hidden||$('wingDown').textContent!==lower||['Drift','Glide','Open chute'].includes($('jump').textContent)){
   $('dash').textContent='Sprint'

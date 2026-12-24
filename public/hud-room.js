@@ -67,7 +67,7 @@ const hudPlan=(anchors,movers,width,height,gap=8,edge=6)=>{
 }
 globalThis.hudRoom=(()=>{
  // Panels the player opened, and the map editor's own frame. These stay put.
- const firm=['#drawer','#seedKit','#tableActions','#waterAdvance','#godHeading','#godBar','#godScale','#godSites','#eventAtlas','#fpsCounter','#speedometer'].join()
+ const firm=['#drawer','#seedKit','#tableActions','#waterAdvance','#godHeading','#godBar','#godScale','#godSites','#eventAtlas','#fpsCounter','#pilotHud'].join()
  // Tools, maps and buttons that are always in the same place.
  const usual=['#pause','#hud header button','#miniMap','#belt','#controlDock','#controlDock > *','#toolRack > *','#walkControls > *','#touch > *',
   '#useItem','#handTool','#pilot > *','#bondButton','#travelButton','#condition','#hud > .meter','#course','#optics > *','#cannon'].join()

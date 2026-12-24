@@ -6226,38 +6226,46 @@ const fieldcraft=(()=>{
  const merchandise=()=>Object.entries(makings.goods).filter(([,g])=>g.worth).map(([k,g])=>[k,g.name,g.worth,g.shelf])
  const coins=()=>Number.isSafeInteger(goods.coins)&&goods.coins>0?goods.coins:0
  const quantity=key=>Number.isSafeInteger(held(key))?held(key):0
- function trade(key,count,buy){
+ // A trader has a purse and a shelf of their own, filled again every day. What
+ // you sell them is there to buy back. None of it is saved.
+ const traders=new Map()
+ function trader(name){
+  const day=Math.floor(globalThis.garden?.days??s.time/86400)
+  let t=traders.get(name)
+  if(t?.day!==day)traders.set(name,t={day,...makings.holder({coins:1200,...Object.fromEntries(merchandise().map(([k,,worth])=>[k,Math.max(5,Math.min(60,Math.round(240/worth)))]))})})
+  return t
+ }
+ const pocket={count:k=>k==='coins'?coins():quantity(k),room:k=>k!=='coins'&&kept(k)?.room()===false?0:Number.MAX_SAFE_INTEGER-pocket.count(k),
+  take(k,n){if(k==='coins')goods.coins=coins()-n;else lose(k,n)},add(k,n){if(k==='coins')goods.coins=coins()+n;else gain(k,n)}}
+ function trade(key,count,buy,from='Pinecrest'){
   const row=merchandise().find(r=>r[0]===key)
   if(!row||!Number.isSafeInteger(count)||count<=0||unlimited())return false
-  const price=buy?Math.ceil(row[2]*1.5):row[2],balance=coins()+count*price*(buy?-1:1)
-  const total=quantity(key)+(buy?count:-count)
-  if(!Number.isSafeInteger(balance)||!Number.isSafeInteger(total)||balance<0||total<0||buy&&kept(key)?.room()===false)return false
-  if(buy)gain(key,count)
-  else lose(key,count)
-  goods.coins=balance
+  const price=buy?Math.ceil(row[2]*1.5):row[2],money={gives:{coins:price}},ware={gives:{[key]:1}}
+  if(!makings.deal(buy?{who:money,what:ware}:{who:ware,what:money},pocket,trader(from),count).ok)return false
   save();globalThis.worlds?.auto?.();return true
  }
  const coinArt='<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" fill="#c47324" stroke="#ffda71" stroke-width="4"/><circle cx="32" cy="30" r="21" fill="#ffc84c"/><path d="M32 13L45 30 32 47 19 30Z" fill="#b96221"/><path d="M32 13V31L19 30Z" fill="#fff7bf"/></svg>'
  const tradeArt=k=>makings.goods[k].art?.()||(k==='log'?craftPicture('log'):k==='torches'?torchIcon.replace('<svg','<svg style="fill:#ffc562"'):k==='kindling'?fireIcon.replace('<svg','<svg style="fill:#ff9765"'):gemBadge([k,makings.goods[k].colour]))
  function market(fromRanger=false,receipt=''){
   if(typeof itemDial==='undefined')return
+  const place=fromRanger==='Juniper'?'Juniper':'Pinecrest',seller=trader(place)
   function amount(row,buy){
    const [k,name,value]=row,price=buy?Math.ceil(1.5*value):value,held=quantity(k)
-   const max=buy?kept(k)?.room()===false?0:Math.floor(coins()/price):held
+   const max=buy?kept(k)?.room()===false?0:Math.min(seller.count(k),Math.floor(coins()/price)):Math.min(held,Math.floor(seller.count('coins')/price))
    const items=[...new Set([1,5,10,...(buy?[]:[max])])].filter(n=>n>0&&n<=max).map(n=>({
     name:(buy?'Buy ':'Sell ')+n,art:tradeArt(k),note:(buy?'Pay ':'Get ')+price*n+' coins',
     choose:()=>{
-     const ok=trade(k,n,buy)
+     const ok=trade(k,n,buy,place)
      if(ok){sound(buy?533:705,.16,.066);$('woodTotal').textContent=countLabel();stock()}
      market(fromRanger,ok?(buy?'Bought ':'Sold ')+n+' '+name+' · '+(buy?'−':'+')+n*price:'Stock changed')
     }
    }))
-   return {name,short:name,art:tradeArt(k),disabled:!items.length,note:held+' owned · '+price+' coins each',
-    detail:held+' owned · '+coins()+' coins',children:items}
+   return {name,short:name,art:tradeArt(k),disabled:!items.length,note:(buy?seller.count(k)+' here':held+' owned')+' · '+price+' coins each',
+    detail:held+' owned · '+coins()+' coins'+(buy?'':' · The trader has '+seller.count('coins')),children:items}
   }
   const shelves=[...new Set(merchandise().map(r=>r[3]))].map(name=>[name,merchandise().filter(r=>r[3]===name)])
   const items=[false,true].map(buy=>({name:buy?'Buy':'Sell',art:buy?packIcon.replace('<svg','<svg style="fill:none;stroke:#8bf7de;stroke-width:1.6"'):coinArt,disabled:unlimited(),
-   note:unlimited()?'Turn off free materials':buy?'Restock your pack':'Exchange supplies for coins',
+   note:unlimited()?'Turn off free materials':buy?'Restock your pack':'The trader has '+seller.count('coins')+' coins today',
    children:shelves.map(([name,list])=>{
     const tray=r=>makings.goods[r[0]].tray,on=t=>list.filter(r=>tray(r)===t).map(r=>amount(r,buy))
     const more=[...new Set(list.map(tray).filter(Boolean))]

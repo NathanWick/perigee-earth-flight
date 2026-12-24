@@ -4174,6 +4174,7 @@ API(prepareFrame) int prepareFrame(int width,int height,int hardware,int hullCou
 // The regular and instrumented paths execute these exact same passes.
 // The profiler brackets individual calls without introducing clock imports.
 #include "water.h"
+#include "grain.h"
 int titanBegin,titanEnd;
 API(titanFirst) int titanFirst(){return titanBegin;}
 API(titanLimit) int titanLimit(){return titanEnd;}

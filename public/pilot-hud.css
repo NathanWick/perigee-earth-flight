@@ -1,0 +1,70 @@
+/* The flight display: one green strip under the tool belt with height and
+   speed in the middle, where the player is on the left, and pace and clock on
+   the right. speedometer.js writes the numbers. The numbers keep their width,
+   so the strip never moves while they change. */
+@font-face{font-family:Segment;src:url(DSEG7Classic_700Bold.woff2)}
+/* The belt, and what stands on it, makes room for the strip. */
+:root{--strip:40px;--lift:32px}
+#pilotHud{
+ --lit:#5dff9f;--dim:#4fd98b;
+ position:absolute;left:50%;transform:translateX(-50%);bottom:max(5px,env(safe-area-inset-bottom));
+ width:min(742px,calc(100vw - 20px));height:var(--strip);box-sizing:border-box;padding:0 14px;
+ display:grid;grid-template-columns:minmax(0,1fr) auto auto minmax(0,1fr);align-items:center;gap:0 12px;
+ border:1px solid #5dff9f38;border-radius:12px;background:#02140bd1;color:var(--lit);
+ font:11px/15px Mono,monospace;text-transform:uppercase;letter-spacing:0;text-shadow:0 0 7px #3dff8c70;contain:layout paint
+}
+#pilotHud .side{display:grid;gap:1px;min-width:0}
+#pilotHud .side:last-child{text-align:right}
+#pilotHud .side>*{min-width:0;min-height:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body #hud #pilotHud :is(#location,#terrainStats,#worldStamp){
+ position:static;inset:auto;transform:none;display:block;max-width:100%;margin:0;padding:0;border:0;border-radius:0;background:none;
+ font:inherit;letter-spacing:inherit;text-transform:inherit;text-shadow:inherit;color:inherit;text-align:inherit;filter:none
+}
+body #hud #pilotHud #terrainStats[hidden]{display:block!important;visibility:hidden}
+#pilotHud :is(#zone,#summit,#hudPace){font:inherit;color:var(--dim)}
+#pilotHud #zone::before{content:"/";margin:0 6px;opacity:.6}
+#pilotHud :is(#location,#worldStamp){pointer-events:auto;cursor:pointer}
+#pilotHud :is(#location,#worldStamp):hover{color:#d8ffe8}
+#pilotHud .dial{display:grid;grid-template-columns:4.95em 33px;gap:0 7px;align-items:center;font-size:20px;color:var(--dim)}
+#pilotHud .dial b{position:relative;grid-row:1/3;font:400 1em/1 Segment,Mono,monospace;letter-spacing:0;text-align:right;color:var(--lit);white-space:nowrap}
+#pilotHud .dial :is(small,i){grid-column:2;grid-row:1;font:normal 11px/14px Mono,monospace;letter-spacing:0;white-space:nowrap}
+#pilotHud .dial i{grid-row:2}
+/* The segments that are off. */
+#pilotHud .dial b::before{content:"888888";position:absolute;right:0;opacity:.07;text-shadow:none}
+/* Aboard the ship these are the only height and speed. */
+body:not(.clear-view) #hud .meter{display:none}
+
+/* Bottom centre moves up by the height of the strip. */
+body:not(.clear-view) #hud #belt{bottom:calc(max(17px,env(safe-area-inset-bottom)) + var(--lift))}
+body:not(.clear-view).walking #hud #pilot{bottom:calc(max(17px,env(safe-area-inset-bottom)) + 64px + var(--lift))}
+body:not(.clear-view):not(.walking) #hud #pilot{bottom:calc(var(--strip) + 18px)}
+body:not(.clear-view) #hud #hunt{bottom:calc(84px + var(--lift))}
+body:not(.clear-view) #removeBar{bottom:calc(max(92px,env(safe-area-inset-bottom) + 84px) + var(--lift))}
+body:not(.clear-view,.god-view) #lessonCard[data-low]{bottom:calc(env(safe-area-inset-bottom) + 92px + var(--lift))}
+/* The controls card stands beside the strip where there is room for both. */
+@media(max-width:1370px){body:not(.clear-view) #hud #controlDock,body:not(.clear-view).walking #hud #controlDock{--base:112px}}
+/* Touch buttons and small windows: the numbers alone, under the belt. */
+@media(max-width:850px),(pointer:coarse){
+ :root{--strip:28px;--lift:30px}
+ #pilotHud{width:auto;bottom:98px;grid-template-columns:auto auto;padding:0 8px;gap:0 4px;border-radius:9px}
+ #pilotHud .side{display:none}
+ #pilotHud .dial{font-size:15px}
+ #pilotHud .dial :is(small,i){font-size:9px;line-height:10px}
+ body:not(.clear-view) #hud #belt{bottom:calc(100px + var(--lift))}
+ body:not(.clear-view).walking #hud #pilot{bottom:calc(160px + var(--lift))}
+ body:not(.clear-view):not(.walking) #hud #pilot{bottom:calc(98px + var(--strip) + 10px)}
+ body:not(.clear-view).walking #hud #controlDock{--base:calc(160px + var(--lift))}
+}
+@media(max-height:520px) and (max-width:850px),(max-height:520px) and (pointer:coarse){
+ #pilotHud{bottom:5px}
+ body:not(.clear-view) #hud #belt{bottom:calc(8px + var(--lift))}
+ body:not(.clear-view).walking #hud #pilot{bottom:calc(74px + var(--lift))}
+ body.walking:not(.gamepad,.clear-view) #hud #walkControls{bottom:calc(65px + var(--lift))}
+ body.walking:not(.gamepad,.clear-view) #hud #useItem{bottom:calc(122px + var(--lift))}
+}
+/* Whenever the belt is hidden, or an open panel reaches down this far. */
+body.atHatch #pilotHud,
+#hud:has(#padWheel:not([hidden])) #pilotHud,
+body:has(#tableActions:not([hidden]),#seedKit:not([hidden]),#drawer:not([hidden])) #pilotHud{visibility:hidden}
+/* With empty hands it stays only for flying: that is what it is for. */
+body.bare-hands #hud #pilotHud.aloft{visibility:visible}
