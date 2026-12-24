@@ -6913,7 +6913,7 @@ const fieldcraft=(()=>{
   if(haul)return !nudge&&haulKey('place')
   if(!nudge&&globalThis.fieldItems?.holding)return !!globalThis.fieldItems.grab()
   if(!nudge&&haulable(focus))return liftTree(focus)
-  if(!carrying()&&focus?.stage!==3)return !nudge&&!!(globalThis.fieldItems?.grab?.()||globalThis.farmland?.use?.())
+  if(!carrying()&&focus?.stage!==3)return !nudge&&!!(globalThis.fieldItems?.grab?.()||globalThis.farmland?.use?.()||globalThis.townland?.use?.())
   if(nudge&&(carrying()||focus.loose||focus.board))return false
   if(!axeOut())trail.select(0)
   if(carrying()&&!preview)return true

@@ -27,7 +27,22 @@ void drawMember(const framewood::Timber &q){
   float d=root(d2);
   space(q.center,0,1,d);
   V col=aged(q,int(&q-parts));
-  if(q.style==3){
+  if(q.style==Dome||q.style==Cone){
+   const int sides=d<60?24:d<260?16:10,rings=q.style==Cone?1:d<60?7:d<260?5:3;
+   V last[25];
+   for(int j=0;j<=rings;j++){
+    float g=float(j)/rings,e=g*PI*.5f;
+    float r=q.style==Cone?mix(q.w,q.t,g):q.w*cos1(e),z=q.a.z+q.length*(q.style==Cone?g:sin1(e));
+    V row[25];
+    for(int i=0;i<=sides;i++){float a=TAU*i/sides;row[i]={q.a.x+r*cos1(a),q.a.y+r*sin1(a),z};}
+    if(j)for(int i=0;i<sides;i++){
+     surface(last[i],last[i+1],row[i+1],col);
+     if(r>.001f)surface(row[i+1],row[i],last[i],col);
+    }
+    for(int i=0;i<=sides;i++)last[i]=row[i];
+   }
+   if(q.style==Cone&&q.t>.02f){V top={q.a.x,q.a.y,q.b.z};for(int i=0;i<sides;i++)surface(top,last[i],last[i+1],col);}
+  }else if(q.style==3){
    oval(q.center,{q.w,q.t,q.length*.5f},col,d<40?7:5);
   }else if(!q.t){
    // Close the circular dials and the ends of the rail posts.
@@ -89,7 +104,7 @@ void draw(){
    }
    while(k<buildings&&i>=blocks[k].end)k++;
    auto &q=parts[i];
-   bool shell=q.style==Skyline||q.style==Proxy||q.style==Wall||q.style==Structure||(q.style==Rail&&memberRange(q)>353);
+   bool shell=q.style==Skyline||q.style>=Dome||q.style==Proxy||q.style==Wall||q.style==Structure||(q.style==Rail&&memberRange(q)>353);
    if(q.style==Moving||shell!=(pass==0))continue;
    if(k<buildings&&i>=blocks[k].begin){
     // Re-evaluate on entry even when the first batch was culled.

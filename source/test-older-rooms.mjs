@@ -73,6 +73,12 @@ await visit(roomKey(1,'c'));assert(!south())
 await visit(roomKey(1,'d'));assert(south())
 await visit(roomKey(1,'e'));assert(south())
 await visit(roomKey(1,'7'));assert(!south())
+// The public world is older than the city too, and says which edits came
+// before the towns.
+const open='6e6d63776f72a0000000000000000001'
+await visit(open);assert(!south())
+put(open,old,x,y,70,4);put(open,later,x+4,y,70,4);put(open,Date.UTC(2027,0,5),x+5,y,70,4)
+const page=await visit(open);assert(south(),'the public world keeps its builds');assert.equal(page.early,1);assert.equal(page.prior,2)
 // A solo world that moved its city invites friends to the same place.
 const host=cityFixture(),saves=new Map();globalThis.worldVault={getItem:k=>saves.get(k)??null,setItem:(k,v)=>saves.set(k,v)}
 host.civic.install({...m},[['a',x,y,70,4]]);assert.equal(saves.get('perigee.cityLot'),'1')

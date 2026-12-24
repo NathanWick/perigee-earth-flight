@@ -1,5 +1,15 @@
 # No Man’s Craft
 
+## Build 296 · Saturday Corners, the five towns
+
+- `source/townland.h` shapes one 348 m pad (ground patches, ponds, lasting snow). `public/townland.js` builds the towns on it, and `public/townsfolk.js` lists who lives there through `characters.add`. Trees come from `groundsTree`, so they chop, burn and spread fire like all others.
+- Names, buildings and people are our own inventions. The shows only set the mood. Keep it that way: the site is public.
+- `perigee.townLot` saves the site a world got: 0 first, 1 second, 2 none. A world with builds on the ground moves on to the next. Never move the first site.
+- Rooms: key character 16 is `0` to `3` when the room has the towns. Older rooms keep their ground.
+- `Dome` and `Cone` are new structure styles for anything built with `groundsMember`.
+- A pet can have a `coat`, any color, saved as the sixth field of its row. Friends in a room see its plain color.
+- Test: `source/test-townland.mjs`.
+
 ## Start here · Build 290
 
 - A player can wear the look of anyone in `public/characters.js`, from Character › People. `characters.wear(slot,id)` and `disguise()` in `source/people.h` dress the player's own rig, for this player and for guests. Read "Wear a look" in `docs/characters.md`.
