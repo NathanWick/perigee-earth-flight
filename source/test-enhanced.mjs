@@ -57,6 +57,17 @@ const page=(name,box={},stored=null)=>{
 const shell=read('source/shell.html','utf8'),order=['enhanced','alpine'].map(n=>shell.indexOf('./'+n+'.js'))
 assert(order[0]>0&&order.every((v,i)=>!i||v>order[i-1]))
 for(const id of ['enhancedLook','lookCompare'])assert(shell.includes('id="'+id+'"'))
+// Smoke, dust, rain and funnels leave no depth. Clouds painted after them would
+// cover them, so the clouds come first and the last step adds none.
+{const alpine=read('public/alpine.js','utf8'),look=read('public/enhanced.js','utf8')
+ const after=['drawRain(p','drawMist(layer','drawDust()','drawStorm(p','drawBlasts(p','finishLook(p']
+ let turns=0
+ for(let at=alpine.indexOf('   drawClouds(p,w,h)');at>0;at=alpine.indexOf('   drawClouds(p,w,h)',at+1),turns++){
+  let last=at;for(const name of after){const next=alpine.indexOf('   '+name,at);assert(next>last&&next<at+700,name+' is drawn after the clouds');last=next}
+ }
+ assert.equal(turns,2,'on both ways to draw the world')
+ const compose=look.slice(look.indexOf('const compose=make('),look.indexOf('const maps='))
+ assert(!/\bsky\b,uv|heaven/.test(compose),'the last step adds no clouds')}
 // The speed test takes turns, then leaves everything as it found it.
 {const box=page('enhanced');globalThis.chipWork=page('chip-work').chipWork;page('rain-trial',box)
  assert.equal(box.rainTrial.card,false);box.rainTrial.attach({getExtension:()=>null},false)
