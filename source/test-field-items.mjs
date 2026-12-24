@@ -14,7 +14,7 @@ function boot(names=['Red deer','Mallard duck']){
  Object.assign(g.s,{yaw:0,feet:0,tilt:.94,jump:0,third:true})
  frame()
  const build=Function('s','fieldcraft','$','localStorage','trail','alpine','notify','names',`
- const species=names,room='',panel='',earthBoot={state:{}}
+ const species=names,lifeProfiles=[{sexes:{horn:'antler'}},{sexes:{horn:'none'}}],room='',panel='',earthBoot={state:{}}
  let paused=false
  const family=t=>t===1?'Birds':'Mammals',menu=v=>paused=v
  const view=p=>p

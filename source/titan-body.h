@@ -15,6 +15,7 @@ void bind(int id,int from,Bone b,V at,float pitch=0){
   V p=at-origin;p.z=p.z+origin.z-bodies[id][2];
   float s=sin1(bodies[id][4]),c=cos1(bodies[id][4]);
   float *q=bones[id][b];q[0]=p.x*c+p.y*s;q[1]=p.y*c-p.x*s;q[2]=p.z;q[3]=pitch;
+  if(lies[id][0]){p=at-origin;q[0]=dot(p,axisX)/k;q[1]=dot(p,axisY)/k;q[2]=dot(p,axisZ)/k;}
  }
  for(int i=from;i<count;i++)if((verts[i].c>>24)==255)verts[i].c=(verts[i].c&~0x303u)|U(b&3)|U(b>>2)<<8;
 }

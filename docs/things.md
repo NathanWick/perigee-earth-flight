@@ -5,7 +5,7 @@ Nathan's rule: a rock, an animal, a person, a tree, a vehicle and a Titan are th
 | Call | What it answers | Who has it now |
 | --- | --- | --- |
 | `read(o)` | Facts: name, place, age or birth, weight, material, condition | animal, person, tree, rock, vehicle, titan, item |
-| `near(x, y, r)` | Outlines that can be touched: one upright column, a `hull` for a vehicle or a `bone` for one limb, with `mass` and `push` | animal, person, vehicle, titan, item |
+| `near(x, y, r)` | Outlines that can be touched: one upright column, a `hull` for a vehicle or a `bone` for one limb, with `mass` and `push` | animal, person, vehicle, titan, limb, item |
 | `solid` | Its outlines stand in the way of all who walk | vehicle, titan, item |
 | `parts(o)` | The objects it is made of | vehicle, titan |
 | `mind(o)` | What it wants, with weights | animal, person |
@@ -36,6 +36,16 @@ Do not write an aim check for a kind. `public/aiming.js` decides what the player
 - The rifle is exact and asks `solidRay`. Building places wood by its own finer rules, and asks only for the cost.
 - Test: `source/test-aiming.mjs`. Tests that load camp.js, buggy.js, field-items.js, cargo.js or another file that picks also load aiming.js.
 
+## What things are and what they are made of
+
+`public/kinds.js` is the one list. `materials` holds weight, whether it burns, its noise and how it ages. `list` holds one row for each kind: a tree, a bench, a parked car, a stick to pick up. No code may ask for a name or compare a number: read the row (`kinds.street[t.what]`, `kinds.loose[o.kind]`, `kinds.list.bench`).
+
+- A new street thing is one row with the next `street` number and a drawing in `source/metro.h` that starts with `Mark mark(ItsName)`. Falling, breaking, ageing, noises, vehicles and tools follow from the row. Numbers never change, because saves and the engine know them.
+- `tool` is the one made for a kind. `breaks` says how it comes down, and `wreck` in metro.h draws that.
+- Run `node source/kinds.mjs` after a change. It writes `source/kinds.h` for the engine, so rebuild the wasm too.
+- Animals are rows in `source/ecology.mjs`. `bodyRows` gives each kind of body its `family`, its `build` (where a hit lands) and whether it flies (`fly`: free or short). `hp`, `bite`, `tame` and `pace` sit beside it. All are read from `lifeProfiles`. Whether one swims is `habitatType==='aquatic'`.
+- Check with `node source/test-kinds.mjs`.
+
 ## Solid shapes
 
 Do not write a collision rule for a kind. List its shapes, and every mover meets them.
@@ -48,6 +58,7 @@ Do not write a collision rule for a kind. List its shapes, and every mover meets
 - Leaves are soft. They never stop anybody. `softAt` says how deep a walker stands in any bush, wild, in a bed or by a city house, and walking slows by it.
 - One rule for all: a step is refused only when it goes deeper. Whoever is inside something can walk out.
 - Give an outline its `mass`. Without one it cannot be moved. Give it a `velocity` when it moves by itself, as a Titan's foot does.
+- A part that comes off takes its shapes along. `pieces.launch(parent, {bones, density})` turns any list of bones into a free body with its own weight, and `pieces.solids` lists it for everybody until the session ends. A Titan's ruined arm does this. The engine draws it with the code that drew it on the shoulder: `giantLies` says how the old body would be turned if it had fallen along.
 - The limbs of the Titans come from one joint table in `source/titan-forms.h`, read by the drawing and by `titanBones`. A new guardian is one more row.
 
 ## Flows
@@ -81,4 +92,4 @@ A solid stops you, a flow carries you. A tornado, a haboob, a blast, a river and
 
 People and self-driving cars of the city live by the clock until something touches them: see [routines.md](routines.md).
 
-Still to move over: buildings and tools (facts) and people's own list of wishes. Run `node source/test-things.mjs`.
+Still to move over: benches and lamps of the cartoon towns (they are parts of buildings there), buildings and tools (facts) and people's own list of wishes. Run `node source/test-things.mjs`.
