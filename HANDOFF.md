@@ -25,9 +25,10 @@ its own starts with the last choice. The shared world never takes a player's sky
 - `Growth` puts pines or hanging hair on a skin. It is left out on the plain renderer and far away.
 - Speed close up, in the cloud: `KIND=0 node source/bench-giants.mjs`. Rerun `source/test-solids.mjs` when a limb changes.
 
-## The enhanced look (a choice, off by default)
+## The enhanced look (on where the computer stays smooth)
 
-- Settings, Graphics, Enhanced look. `public/enhanced.js` holds the choice (`perigee.enhanced` on this computer: absent, `look`, `gpu` or `on`) and the lighting pass. Other work for strong graphics cards follows `enhanced.gpu`. With the choice off, nothing is built or drawn and the engine's frames stay byte for byte the same.
+- Settings, Graphics, Enhanced look. `public/enhanced.js` holds the choice (`perigee.enhanced` on this computer: `off`, `look`, `gpu` or `on`, absent while the computer decides) and the lighting pass. Other work for strong graphics cards follows `enhanced.gpu`. With the look off, nothing is built or drawn and the engine's frames stay byte for byte the same.
+- Without a choice, `enhanced.frame` decides from frame times (called in alpine.js next to `graphics.frame`). Three seconds of smooth walking at full resolution earn the look a try. If play slows down, the look comes off for one more measurement: only if that helped was it to blame. `perigee.enhancedAuto` keeps the result, `yes` or `no` with a date, and a `no` is tried again after 30 days. Phones, Performance quality and software drawing never try it. When filming or comparing pictures set `perigee.enhanced` to `off` or `on` first, or the look can change under you.
 - The pass is the last thing drawn (`finishLook` in alpine.js). It copies the finished picture and its depth, then works at half size or less, at most 520,000 pixels, so a sharp screen costs little more: contact shadows and light bounced off neighbors, a short shadow search toward the sun, clouds, glow, sun beams, and one final step for haze and color. Hands and tools (depth above .9) get only the color. `u.target` lets it draw into a framebuffer instead of the canvas.
 - The clouds are ray marched between 1,800 and 4,600 m from the same weather map as before (`weatherField`), so they hang where they always did and shade the land. `openAir(1)` tells the engine to leave its painted clouds out of the sky.
 - `public/sward.js` grows the dense grass on the card. `source/sward.h` fills one cell for each metre of ground with height, density, blade color and soil color by the rules of `flora()`. `swardLive(1)` drops the engine's own blades and keeps its flowers. The card adds wind, footsteps, blasts, shadows and light through the blades.
@@ -833,7 +834,7 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 
 ## Build 216
 
-- Effects play from one bank, `public/audio/foley.mp3`, indexed by `foley.js`. Since build 337 they are made with ChatGPT's Sound generation: `source/sound-model.py` trims and levels a folder of WAV files, and docs/sound-prompts.md has the prompts. Synthesis remains the fallback until the bank loads or if it cannot. `recordedLoop` in flight.js plays a steady recording (`loop-*`) at the level of the noise it replaces and returns the share of that noise to keep.
+- Effects play from one bank, `public/audio/foley.mp3`, indexed by `foley.js`. Since build 338 they are made with ChatGPT's Sound generation: `source/sound-model.py` trims and levels a folder of WAV files, and docs/sound-prompts.md has the prompts. Synthesis remains the fallback until the bank loads or if it cannot. `recordedLoop` in flight.js plays a steady recording (`loop-*`) at the level of the noise it replaces and returns the share of that noise to keep.
 - The master chain is leveler, limiter, trim, then a hard ceiling at -6 dBFS. Everything must connect through `soundMaster`. Run `node source/bench-loudness.mjs` after changing any level. See [sound checks](docs/testing.md#sound-and-loudness).
 
 ## Build 215

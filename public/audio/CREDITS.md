@@ -10,7 +10,7 @@ The notes of the music are described in score.js.
 
 # Earlier effects
 
-The axe, pickaxe and soil digging, all effects in builds 216 to 336, and films recorded with those builds use effects that were edited, layered, filtered and re-pitched from these recordings.
+The axe, pickaxe and soil digging, all effects in builds 216 to 337, and films recorded with those builds use effects that were edited, layered, filtered and re-pitched from these recordings.
 
 ## Creative Commons Attribution 3.0
 

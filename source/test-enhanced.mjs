@@ -1,4 +1,4 @@
-// The enhanced look is a choice. Without it the engine draws what it always
+// The enhanced look comes on where it stays smooth. Without it the engine draws what it always
 // drew, and with it the card's grass follows the engine's own rules.
 import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
@@ -11,13 +11,48 @@ const page=(name,box={},stored=null)=>{
 }
 // The choice.
 {const box=page('enhanced'),e=box.enhanced
- assert.equal(e.mode,'off','the usual look by default');assert(!e.look&&!e.gpu)
+ assert.equal(e.mode,'off','the usual look until this computer has shown what it can do');assert(!e.look&&!e.gpu)
  let heard=0;e.listen(()=>heard++)
  e.set('on');assert(e.look&&e.gpu&&heard===1);assert.equal(box.stored(),'on')
- e.set('look');assert(e.look&&!e.gpu);e.set('nonsense');assert.equal(e.mode,'off');assert.equal(box.stored(),null)
+ e.set('look');assert(e.look&&!e.gpu);e.set('nonsense');assert.equal(e.mode,'off');assert.equal(box.stored(),'off')
  // The speed test wears a look without touching the choice.
- e.force('on');assert(e.look);assert.equal(e.chosen,'off');assert.equal(box.stored(),null);e.force(null);assert(!e.look)
+ e.force('on');assert(e.look);assert.equal(e.chosen,'off');assert.equal(box.stored(),'off');e.force(null);assert(!e.look)
  assert(page('enhanced',{},'on').enhanced.look);assert(!page('enhanced',{},'broken').enhanced.on)
+}
+// Without a choice the computer decides. cost(look) is the length of a frame.
+{const start=(kept={})=>{
+  const box={},store={getItem:k=>kept[k]??null,setItem(k,v){kept[k]=v},removeItem(k){delete kept[k]}}
+  Function('globalThis','localStorage',read('public/enhanced.js','utf8'))(box,store)
+  let t=1000;const said=[]
+  return {e:box.enhanced,kept,said,play(seconds,cost,o={}){
+   let ms=0,turns=0,was=box.enhanced.look
+   while(ms<seconds*1000){const dt=cost(box.enhanced.look);ms+=dt;t+=dt
+    const v=box.enhanced.frame(t,o.playing??true,o.sharp??true,o.able??true);if(v)said.push(v)
+    if(was!==box.enhanced.look){turns++;was=!was}}
+   return turns}}
+ }
+ const strong=()=>16.7,weak=look=>look?34:16.7,flood=()=>45
+ // A strong computer gets the look, hears about it once, and starts with it next time.
+ const a=start();a.play(2,strong);assert(!a.e.look,'not before it has measured');a.play(30,strong)
+ assert(a.e.look);assert.deepEqual(a.said,['on']);assert.equal(a.kept['perigee.enhancedAuto'],'yes');assert.equal(a.kept['perigee.enhanced'],undefined,'no choice is made for the player')
+ const b=start(a.kept);b.play(.1,strong);assert(b.e.look,'worn from the first frame');assert.deepEqual(b.said,[])
+ // A flood that is slow either way does not cost the look for good.
+ b.play(20,flood);b.play(120,strong);assert(b.e.look);assert.equal(b.kept['perigee.enhancedAuto'],'yes')
+ // A weaker one tries once, steps back, and is left alone for a month.
+ const c=start();assert.equal(c.play(300,weak),2,'on and off once');assert(!c.e.look);assert.deepEqual(c.said,['on','off'])
+ const d=start(c.kept);assert.equal(d.play(300,weak),0,'no second try soon')
+ c.kept['perigee.enhancedAuto']='no '+(Date.now()-31*864e5);const e=start(c.kept);e.play(30,strong);assert(e.e.look)
+ // One that only copes by drawing fewer pixels keeps the usual look.
+ const f=start();f.play(6,strong);assert(f.e.look);f.play(30,strong,{sharp:false});assert(!f.e.look)
+ // Slow already, a phone, or software drawing: never tried.
+ for(const [cost,o] of [[()=>25,{}],[strong,{able:false}],[strong,{playing:false}],[strong,{sharp:false}]]){const q=start();assert.equal(q.play(60,cost,o),0)}
+ b.play(.1,strong,{able:false});assert(!b.e.look,'Performance quality takes it off at once');b.play(5,strong);assert(b.e.look)
+ // The player's word is final, both ways.
+ const off=start({'perigee.enhancedAuto':'yes','perigee.enhanced':'off'});assert.equal(off.play(60,strong),0);assert(!off.e.look)
+ const on=start({'perigee.enhanced':'on'});assert.equal(on.play(60,weak),0);assert(on.e.look)
+ b.e.set('off');b.play(60,strong);assert(!b.e.look);assert.equal(b.kept['perigee.enhanced'],'off')
+ // Frames so slow that the chip is in doubt.
+ const g=start();g.play(8,strong);g.e.drop(99999);assert(!g.e.look);assert(/^no /.test(g.kept['perigee.enhancedAuto']))
 }
 // The engine.
 m.resetWorld();m.seedVillage()
@@ -66,4 +101,4 @@ for(const id of ['enhancedLook','lookCompare'])assert(shell.includes('id="'+id+'
  assert(!trial.testing,'it ends by itself');assert(Math.abs(worn-plain)<20&&worn>500,[worn,plain].join())
  assert.equal(box.enhanced.mode,'off')
  trial.start('look');trial.sample(50000,4);trial.cancel();assert.equal(box.enhanced.mode,'off')}
-console.log('Enhanced look: a choice, off by default, grass by the same rules ('+standing+' cells)')
+console.log('Enhanced look: on where play stays smooth, the player decides, grass by the same rules ('+standing+' cells)')
