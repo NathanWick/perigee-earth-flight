@@ -23,7 +23,7 @@ function look(x,y){
 }
 const sum=a=>a.reduce((n,v)=>n+v,0),size=p=>(p[6].length+p[7].length)/1024
 const moved=(a,b)=>sum(a.map((v,i)=>Math.abs(v-b[i])))/Math.max(1,sum(a))
-// The rows that builds up to 339 wrote: x, y, depth, flow, lake, age, damp.
+// The rows that older builds wrote: x, y, depth, flow, lake, age, damp.
 function before340(pages,x,y,{water,damp},age=0){
  const rows=[]
  water.forEach((d,n)=>{

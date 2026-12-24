@@ -3,7 +3,7 @@
 // left. Water takes two more: its metres, its volume and its age. Level water
 // needs only its head, because the bed gives back every depth. Water on the
 // move adds the shape of its surface, twelve metres to a row, and the volume
-// sets the scale. Files from before build 340 have a row for each metre and are
+// sets the scale. Older files have a row for each metre and are
 // still read (k==6 in watersave.h). Their third word is a depth and never
 // negative, so the kinds below tell the two apart. Every row keeps its address
 // and every word is a whole number under 2^24 or a plain measure, so the checks

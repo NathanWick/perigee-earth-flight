@@ -733,6 +733,8 @@ const alpine=(()=>{
      ivec4 v=ivec4(color*255.+.5);
      pelage=vec3(0.,0.,-50.-float((v.r&3)+4*(v.g&3)));receiveSun=1.;
     }
+    // Code 64 is stone that the engine draws itself, such as the bed of an ore.
+    if(color.a>.2495&&color.a<.2525){pelage=vec3(0.,0.,-68.);receiveSun=1.;}
     // Code 79 is a cut log. Each corner says where it lies on the bark.
     if(color.a>.3085&&color.a<.312){
      ivec4 v=ivec4(color*255.+.5);
@@ -945,6 +947,30 @@ const alpine=(()=>{
     vec2 k=clamp(vec2(dot(n,key),dot(rough,key))*.78+.2+vec2(n.z,rough.z)*.18,0.,1.);
     return col*(vec3(.50,.60,.73)+k.y*(1.-shade)*vec3(.71,.57,.38))/(vec3(.50,.60,.73)+k.x*vec3(.71,.57,.38))+glow;
    }
+   ${globalThis.rocks?.ink||'vec4 stoneInk(vec3 p,float lod,float id,inout vec3 n,float rough){return vec4(.54);} float stoneCloud(vec3 p){return .5;}'}
+   // The stone of public/rocks.js on anything else. The colour stays, the
+   // surface breaks it up and catches the light.
+   vec3 stoneCoat(vec3 col,vec3 rel,vec3 n,float id,float size,float amount){
+    // An even part of the 1024 m that the camera's own place wraps at.
+    vec3 p=vec3(fieldPhase+vec2(rel.x/chartEast,rel.y),camera.z+rel.z)/size,rough=n;
+    vec4 t=stoneInk(p,log2(max(length(dFdx(rel)),length(dFdy(rel)))*float(textureSize(crowns,0).x)/size)-.6,id,rough,1.7*amount);
+    vec3 key=normalize(vec3(sunSlope,1.));
+    vec2 k=clamp(vec2(dot(n,key),dot(rough,key))*.78+.2+vec2(n.z,rough.z)*.18,0.,1.);
+    float patch_=texture(grass,(p.xy+p.z)*size/32.).g*1.3-.1;
+    vec3 c=(.42+1.08*t.r)*mix(vec3(.86,.87,.90),vec3(1.12,1.09,1.03),t.a)*mix(vec3(.90,.92,.96),vec3(1.09,1.04,.96),patch_);
+    c*=(vec3(.50,.60,.73)+k.y*vec3(.71,.57,.38))/(vec3(.50,.60,.73)+k.x*vec3(.71,.57,.38));
+    return col*mix(vec3(1.),c,amount);
+   }
+   // Bare faces, too steep for soil. Farther off the mountainside takes over.
+   vec3 rockFace(vec3 col,vec3 rel,float dist){
+    vec3 n=normalize(cross(dFdx(rel),dFdy(rel)));if(n.z<0.)n=-n;
+    float steep=length(n.xy)/max(.05,n.z);
+    if(dist>260.||steep<.42)return col;
+    // Turf and snow lie on it where they can hold on.
+    float loose=smoothstep(.02,.10,col.g-max(col.r,col.b))+smoothstep(.66,.84,min(col.r,min(col.g,col.b)));
+    float bare=smoothstep(.45,1.05,steep-.35*min(1.,loose))*(1.-smoothstep(60.,260.,dist));
+    return bare>.01?stoneCoat(col,rel,n,3.+${globalThis.rocks?.first??7}.,3.2,bare):col;
+   }
    vec3 soilGrain(vec2 offset,float dist){
      vec2 patchUV=(fieldPhase+offset)/1024.;
      vec3 tuft=texture(grass,mat2(19.,-8.,8.,19.)*patchUV).rgb;
@@ -963,7 +989,10 @@ const alpine=(()=>{
     if(rimInk.a>0.){outColor=rimInk;return;}
     vec3 col=paint;
     vec3 streetGlow=vec3(0.);
-    if(pelage.z<-49.){
+    if(pelage.z<-66.&&pelage.z>-70.){
+     vec3 rel=axes*point,n=normalize(cross(dFdx(rel),dFdy(rel)));if(dot(n,rel)>0.)n=-n;
+     if(boleCount>=0)col=stoneCoat(col,rel,n,${globalThis.rocks?.first??7}.,1.6,1.-smoothstep(25.,60.,length(rel)));
+    }else if(pelage.z<-49.){
      if(boleCount>=0){
       vec3 rel=axes*point,n=normalize(cross(dFdx(rel),dFdy(rel)));if(dot(n,rel)>0.)n=-n;
       if(pelage.z<-70.){
@@ -1072,6 +1101,7 @@ const alpine=(()=>{
      // Wrap the camera in JS double precision, then add local rays. Rotate
      // and bend the fine fibres with the coarse layer to break up tiling.
      col*=soilGrain(delta.xy,dist);
+     if(boleCount>=0)col=rockFace(col,delta,dist);
      // Far triangles may span a whole stream. Recover its coverage
      // until the native animated water can resolve both banks.
      vec2 chartRay=vec2(delta.x/chartEast,delta.y);
@@ -1463,6 +1493,10 @@ const alpine=(()=>{
   // jumps along.
   let rows=0
   const steady=h=>rows=rows?rows+(h-rows)*.05:h
+  // Loose rocks share the trees' light, haze and sheet of surfaces.
+  let stones=null,stonesNow=null
+  try{stones=globalThis.rocks?.attach(gl,m,attach,grown,mobile||earthBoot.state.level===2)||null}
+  catch(error){console.warn('Rock models',error)}
   // The wind that every tree feels. Rain and storms bring more of it.
   function treeScene(p,x,y,w,h){
    const u=cityFrameNow||cityScene(p,x,y,w,h),storm=config[134]?.5+.25*(config[244]||1):0
@@ -1471,6 +1505,12 @@ const alpine=(()=>{
   }
   // The outline of a standing tree comes from its own model.
   function outlineTree(x,y,w,h){
+   if(stonesNow){
+    const a=overhead.active?overhead.width:w,b=overhead.active?overhead.height:h
+    const drawn=stones.outline(stonesNow,a,b,Math.min(2,Math.max(.8,b/innerHeight)))
+    gl.useProgram(program);gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,immediate)
+    if(drawn)return true
+   }
    const at=grownNow&&m.standTarget();if(!at)return false
    const [tx,ty,what]=new Float32Array(m.memory.buffer,at,3)
    const a=overhead.active?overhead.width:w,b=overhead.active?overhead.height:h
@@ -1483,8 +1523,13 @@ const alpine=(()=>{
    if(grown)gl.uniform1i(crownsAt,grownNow?grown.bark:9)
    if(!grownNow){gl.uniform1i(boleCount,-1);return}
    grownNow.shocks=waves
+   if(stones)stones.draw(grownNow)
    grown.draw(grownNow);gl.useProgram(program)
    gl.uniform1i(boleCount,grown.lay(grownNow));gl.uniform4fv(boleAt,grown.boles)
+  }
+  // Rocks that are carried or thrown move, so no kept picture may hold them.
+  function drawCarried(){
+   if(stonesNow&&stones.drawHeld(stonesNow)){gl.useProgram(program);gl.bindVertexArray(vao)}
   }
   const ruinDust=cityView&&globalThis.collapse?.attach(gl,attach)
   function drawDust(){
@@ -1898,6 +1943,7 @@ const alpine=(()=>{
     }
    })
    gl.uniform1f(breeze,(config[3]*2.1+x*.37+y*.64)%(2*Math.PI))
+   drawCarried()
    gl.uniform3f(walker,...parting);drawLayer(5)
    drawMeadow(p,x,y,w,h,shocked)
    gl.uniform1i(pass,0)
@@ -2259,9 +2305,11 @@ const alpine=(()=>{
     gl.uniform1f(cityNight,cityFrameNow?.night||0)
     if(cityFrameNow)gl.uniform4fv(cityAge,metro.wear().subarray(4))
    }
-   grownNow=null
+   grownNow=stonesNow=null
+   if(stones&&!p.diveView&&!globalThis.groundId){stonesNow=treeScene(p,x,y,w,h);gl.useProgram(program);gl.bindVertexArray(vao);gl.viewport(0,0,w,h)}
    if(grown&&!p.diveView&&!globalThis.groundId&&(p.body||0)===(globalThis.groundId||0)&&!m.interiorPass?.()){
     if(grown.tend(x,y,m.standReach(),!grown.stats.squares,p.h)&&page)page.valid=false
+    if(stones?.tend(x,y,m.standReach(),!stones.stats.squares)&&page)page.valid=false
     grownNow=treeScene(p,x,y,w,h);gl.useProgram(program);gl.bindVertexArray(vao);gl.viewport(0,0,w,h)
    }
    markSoil=!!soil
@@ -2312,6 +2360,7 @@ const alpine=(()=>{
     gl.uniform1i(terrain,0);gl.drawArrays(gl.TRIANGLES,blocks,split-blocks)
    }
    paint()
+   drawCarried()
    gl.uniform1i(terrain,0)
    drawBodies();gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,immediate)
    if(m.waveVertices()||(config[134]===6&&!funnelView?.[0]||config[134]===5&&!frontView)||config[252]){gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)}
@@ -2651,7 +2700,7 @@ const alpine=(()=>{
   const across=dx*rx+dy*ry,along=dx*fx+dy*fy
   const phase=s.stride||0,stride=smooth(.1,.9,speed),raise=smooth(.1,2.2,speed),sprint=third?smooth(6,11,speed):0
   // A floating stride lifts both boots off the ground and opens the legs.
-  const slow=Math.max(0,1-footTempo(s)),lope=footLope(s,speed,phase),reach=1+.5*slow
+  const lope=footLope(s,speed,phase),span=bootReach(s,speed,third)
   const pivot=third&&facing!=null&&s.orbitReturn?Math.min(1,Math.abs(s.walkOrbit)*2):0
   const stones=(p.body||0)!==(globalThis.groundId||0)?[]:steppingStones(x,y)
   function floor(e,n){
@@ -2665,7 +2714,7 @@ const alpine=(()=>{
   const lean=run*(.048*Math.cos(phase)+.017*Math.sin(.57*phase))
   const pose=[1,along*lean,-across*lean,0]
   // Metres of ground under the boots for each radian of the stride.
-  const pace=speed/Math.max(.1,footCadence({...s,v:speed})),span=(.34+.13*sprint)*reach
+  const pace=speed/Math.max(.1,footCadence({...s,v:speed}))
   let support=Infinity,sag=0
   const soles=[]
   for(const k of [-1,1]){

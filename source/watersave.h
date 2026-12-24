@@ -280,7 +280,7 @@ API(loadWater) int read(int k,int len){
    // Positive e still denotes a deep cell. A negative value records
    // residence time in a shallow film. Old rows have zero spare depth.
    p.age=mn(flood::soakTime,mx(0,r.e>0?r.e-1:-r.e));
-   // Worlds from before build 340 kept the damp of every single metre.
+   // Older worlds kept the damp of every single metre.
    if(r.f>0)sheets::older(i,r.f);
    flood::checkFilms|=p.water>0;
    if((r.d>0||r.e>0)&&!p.deep){
