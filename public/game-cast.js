@@ -5,6 +5,8 @@
 //  keep   [{animal or kind,count,…}]   how many there should always be
 //  field  {width,ahead,behind} or {radius}   how far the game reaches
 //  controls {side:true,…}   what the player can do meanwhile (games.js)
+// A row {find:'water',name,within,reach} names a place that the land already
+// has, and tells once when the player gets there.
 // It has no idea what anything is worth.
 const createNarrator=(plan,cast)=>{
  const LOOK=.5,{you,world,roll,between,refuse,tell,fact,frame}=cast
@@ -16,6 +18,11 @@ const createNarrator=(plan,cast)=>{
  const actor=a=>({here:()=>!a.gone,at:()=>a.p,leave(){if(!a.gone)cast.dismiss(a)}})
  const beast=(h,name)=>({name,traits:h.traits,id:h.id,here:()=>!!world.animals.look(h)?.alive,at:()=>world.animals.look(h)?.p||frame.o,leave:()=>world.animals.leave(h)})
  const middle=(row,usual)=>row.near==='player'?you.p:cast.places.get(row.near)||usual
+ // A row beside a place that isn't there lays its ring round the usual middle,
+ // `otherwise` wide. A wide place is measured from its edge.
+ const rim=row=>cast.widths.get(row.near)||0
+ const span=row=>{const lost=row.near&&row.near!=='player'&&!cast.places.has(row.near);return (lost&&row.otherwise||row.ring)?.map(n=>n+rim(row))}
+ const sites=[]
  // A triangle of balls, or ranks and files, as steps right and ahead.
  function pattern(row){
   const gap=row.gap??1,out=[]
@@ -29,7 +36,7 @@ const createNarrator=(plan,cast)=>{
  function animal(row,centre,turn,again){
   if(!world.animals?.able())return null
   for(let i=0;i<14;i++){
-   const a=i<4&&turn!==undefined?turn+(roll()-.5)*.6:Math.PI*2*roll(),d=between(row.ring||[60,180])*(1+i*.06)
+   const a=i<4&&turn!==undefined?turn+(roll()-.5)*.6:Math.PI*2*roll(),d=between(span(row)||[60,180])*(1+i*.06)
    const x=centre[0]+d*Math.cos(a),y=centre[1]+d*Math.sin(a)
    if(again&&row.hidden!==false&&world.seen?.(x,y))continue
    const h=world.animals.put(row.animal,q=>all(row.when,q),x,y,roll)
@@ -46,8 +53,16 @@ const createNarrator=(plan,cast)=>{
   const v=row.move?frame.way(...row.move.map(value)):way.map(q=>q/l*speed)
   return cast.make(row.kind,{p,v,lift,team:row.team,by:row.by,home:cast.places.get(row.home)||home||p})
  }
+ function site(q){
+  const at=world.sites?.[q.find]?.(you.p[0],you.p[1],q.within??300)
+  if(!at)return
+  const p=[at.x,at.y,at.level]
+  cast.places.set(q.name,p);cast.widths.set(q.name,at.radius||0)
+  if(q.reach!=null)sites.push({name:q.name,p,far:(at.radius||0)+q.reach})
+ }
  function row(q){
   const out=[]
+  if(q.find)return site(q),out
   if(q.animal){
    const n=amount(q),turn=roll()*Math.PI*2,centre=middle(q,frame.o)
    for(let i=0;i<n;i++){const o=animal(q,centre,turn+2*Math.PI*i/n,false);o?out.push(o):world.animals?.able()&&refuse('no ground')}
@@ -59,7 +74,7 @@ const createNarrator=(plan,cast)=>{
   const steps=pattern(q),n=steps.length||amount(q),[r,a,u=0]=q.at||[0,0,0]
   for(let i=0;i<Math.min(n,40);i++){
    const [dx,dy,dz=0]=steps[i]||[0,0],[e,n]=frame.way(r+dx,a+dy),x=centre[0]+e,y=centre[1]+n
-   const p=q.ring?cast.ring(q,centre):[x,y,world.floor(x,y,centre[2]+50)+u+dz+(cast.kinds[q.kind].hover||0)]
+   const p=q.ring?cast.ring({...q,ring:span(q)},centre):[x,y,world.floor(x,y,centre[2]+50)+u+dz+(cast.kinds[q.kind].hover||0)]
    if(q.name&&!i)cast.places.set(q.name,p)
    const o=piece(q,p,null,u+dz)
    if(o)out.push(actor(o))
@@ -80,7 +95,7 @@ const createNarrator=(plan,cast)=>{
   if(row.animal){const o=animal(row,centre,turn,again);if(o)aim.list.push(o);return !!o}
   let p
   if(row.ring){
-   for(let i=0;i<8;i++){p=cast.ring(row,centre);if(!again||!row.hidden||!world.seen?.(p[0],p[1]))break;p=null}
+   for(let i=0;i<8;i++){p=cast.ring({...row,ring:span(row)},centre);if(!again||!row.hidden||!world.seen?.(p[0],p[1]))break;p=null}
    if(!p)return false
   }else p=[centre[0],centre[1],world.floor(...centre)+between(row.up)+(cast.kinds[row.kind].hover||0)]
   const o=piece(row,p);if(!o)return false
@@ -92,8 +107,12 @@ const createNarrator=(plan,cast)=>{
   const now=cast.clock()
   if(now<look)return
   look=now+LOOK
+  for(let i=sites.length;i--;){
+   const q=sites[i]
+   if(Math.hypot(q.p[0]-you.p[0],q.p[1]-you.p[1])<=q.far){sites.splice(i,1);tell('reached',fact(self,null,{by:'player',value:q.name,at:q.p}))}
+  }
   for(const aim of aims){
-   const {row}=aim,centre=middle(row,you.p),far=row.ring?1.7*row.ring[1]+20:Infinity
+   const {row}=aim,centre=middle(row,you.p),far=row.ring?1.7*span(row)[1]+20:Infinity
    if(row.animal&&!world.animals?.able())continue
    aim.list=aim.list.filter(o=>{
     if(!o.here()){aim.due.push(now+value(row.after??10));o.leave();return false}
@@ -144,7 +163,7 @@ const narration=(game,mode)=>{
 // Metres, kilograms and seconds, in the chart: east, north, up.
 const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=>{
  const STEP=1/60,most=scene.most||120,burst=12,deepest=6,perTick=40
- const kinds=scene.kinds||{},actors=[],places=new Map(),events=[],later=[],refused={}
+ const kinds=scene.kinds||{},actors=[],places=new Map(),widths=new Map(),events=[],later=[],refused={}
  // Where the game was laid out: its middle, and which way is ahead.
  const field=plan.field,frame={o:[0,0,0],a:[0,1],way:(right,ahead,up=0)=>[frame.a[0]*ahead+frame.a[1]*right,frame.a[1]*ahead-frame.a[0]*right,up],
   of(p){const x=p[0]-frame.o[0],y=p[1]-frame.o[1];return [x*frame.a[1]-y*frame.a[0],x*frame.a[0]+y*frame.a[1]]}}
@@ -571,7 +590,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   while(lag>=STEP){lag-=STEP;step()}
  }
  // The narrator is one more actor. It has no body, so nothing meets it.
- const narrator=createNarrator(plan,{frame,you,world,roll,between,refuse,tell,fact,places,kinds,make,ring,clock:()=>clock,full:()=>actors.length>=most,
+ const narrator=createNarrator(plan,{frame,you,world,roll,between,refuse,tell,fact,places,widths,kinds,make,ring,clock:()=>clock,full:()=>actors.length>=most,
   // Put away, not beaten: nothing is told and nothing is scored.
   dismiss(a){release(a);if(a.holder){a.holder.held.splice(a.holder.held.indexOf(a),1);a.holder=null}a.gone=true}})
  function begin(read){follow();you.old=[...you.p];centre=[...you.p];frame.o=[...you.p];frame.a=[Math.sin(you.yaw||0),Math.cos(you.yaw||0)];value=read?.value||value;narrator.begin(read)}

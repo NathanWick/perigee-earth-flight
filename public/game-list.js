@@ -28,6 +28,13 @@ const gameList=(()=>{
   {animal:'Red deer',when:{sex:'female'},count:3,ring:[50,190],after:30}
  ]
  const stag={sex:'male',points:{min:2}}
+ // With a pond near by the hunt is about that water: most of the deer live
+ // around its shore, and the arrow leads there before it picks a buck. Without
+ // one the deer stand around the player, as above.
+ const water={find:'water',name:'pond',within:280,reach:28}
+ const drinkers=[{...herd[0],near:'pond',ring:[14,90],otherwise:herd[0].ring},herd[1],{...herd[2],near:'pond',ring:[12,90],otherwise:herd[2].ring}]
+ const toWater=buck=>[{...buck,within:60},{to:'pond',if:{watered:{max:0}},say:'Water hole'},buck]
+ const arrived={on:'reached',when:{value:'pond'},add:{watered:1},say:'Water hole · Crouch and wait, animals come here to drink'}
  const toBuck={to:['Red deer','Elk'],when:stag,say:'Buck'}
  const hunting={after:50,say:['The arrow points to the nearest buck','Antlers mean a male. Walk up slowly and crouch to hold the rifle steady','Shoot two bucks quickly, one after the other, for double points']}
  // Two camps in the wild and a rival that picks up what others leave.
@@ -152,19 +159,19 @@ const gameList=(()=>{
  }
  return [
   {id:'hunt',name:'Timed hunt',note:'Find a big buck before time runs out',icon:'hunt',equip:4,charisma:0,
-   intro:'Follow the arrow to the nearest buck. Females and young cost points',
-   guide:[toBuck],chain:{seconds:45,most:3},nudge:hunting,
-   vars:{score:0,bucks:0,mistakes:0,best:0,minutes:5,trophy:0,found:0},
+   intro:'Follow the arrow to the deer. Females and young cost points',
+   guide:toWater(toBuck),chain:{seconds:45,most:3},nudge:hunting,
+   vars:{score:0,bucks:0,mistakes:0,best:0,minutes:5,trophy:0,found:0,watered:0},
    modes:[
     {id:'five',name:'5 minutes',note:'Score as much as you can',set:{minutes:5},medals:[150,500,1000]},
     {id:'ten',name:'10 minutes',note:'Score as much as you can',set:{minutes:10},medals:[300,1000,2000]},
     {id:'trophy',name:'Trophy buck',note:'10 antler points or more, in 10 minutes',set:{minutes:10,trophy:10},
-     guide:[{to:['Elk','Red deer'],when:{sex:'male',points:{min:'$trophy'}},say:'Trophy buck'}],nudge:{after:60,say:['The arrow points to a buck with 10 antler points or more']},
-     narrator:{keep:[{animal:'Elk',when:{sex:'male',points:{min:'$trophy'}},count:2,ring:[120,240],after:30}]}}
+     guide:toWater({to:['Elk','Red deer'],when:{sex:'male',points:{min:'$trophy'}},say:'Trophy buck'}),nudge:{after:60,say:['The arrow points to a buck with 10 antler points or more']},
+     narrator:{keep:[{animal:'Elk',when:{sex:'male',points:{min:'$trophy'}},count:2,near:'pond',ring:[14,110],otherwise:[120,240],after:30}]}}
    ],
    minutes:'$minutes',
    show:[['Score','{score}'],['Bucks','{bucks}']],
-   narrator:{keep:herd},rules:bucks,
+   narrator:{setup:{start:[water]},keep:drinkers},rules:[arrived,...bucks],
    end:[{if:{found:{min:1}}}],
    results:[
     {if:{found:{min:1}},title:'Trophy taken',tone:'good',text:'{best} antler points. Score {score}, with {left} to spare'},
