@@ -265,8 +265,8 @@ function createRafts(mesh,scope,beach,woodIndex=()=>0,geo){
   const a=1-Math.exp(-dt*1.8),gain=smooth(.55,2.4,g.age)/count
   g.u=mix(g.u,east*gain,a);g.v=mix(g.v,north*gain,a)
   const first=g.parts.values().next().value
-  const air=first&&typeof alpine!=='undefined'&&alpine.gust?.(first.x+g.dx,first.y+g.dy)
-  if(air){g.u+=air[0]*a*.41;g.v+=air[1]*a*.41}
+  const air=first&&typeof alpine!=='undefined'&&alpine.airMoving&&alpine.flow(first.x+g.dx,first.y+g.dy,g.z,{tall:.3,mass:40*g.parts.size,u:g.u,v:g.v,dt,dry:true})
+  if(air){g.u+=air.go[0];g.v+=air.go[1]}
   const dx=g.u*dt,dy=g.v*dt
   if(Math.hypot(dx,dy)>.00001){
    const clear=(u,v)=>{

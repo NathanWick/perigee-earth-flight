@@ -437,12 +437,8 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals,standing){
   }
   // Apply wind to the assembly as a whole. Long joined walls catch
   // lateral gusts but have much more dead weight per exposed face.
-  const wind=typeof alpine!=='undefined'&&alpine.gust?.(b.center[0],b.center[1],Math.max(0,gap))
-  if(wind&&m.ceiling(...b.center)>9999){
-   const load=Math.sqrt(list.length),drag=dt*2.65/(1+.36*load)
-   vel[0]+=(wind[0]-vel[0])*drag;vel[1]+=(wind[1]-vel[1])*drag
-   vel[2]+=dt*(wind[2]/load-1.1*vel[2])
-  }
+  const wind=typeof alpine!=='undefined'&&alpine.airMoving&&alpine.flow?.(...b.center,{tall:.3,mass:b.mass||30,u:vel[0],v:vel[1],dt,dry:true})
+  if(wind){for(let i=0;i<3;i++)vel[i]+=wind.go[i];if(wind.go[2])vel[2]*=Math.exp(-1.1*dt)}
   const landed=(gap<=.004||b.grounded&&gap<.14)&&vel[2]<=gravity*dt
   b.grounded=landed
   let delta=[0,0,0],rotation=v=>v,pivot=b.center,angle=0
