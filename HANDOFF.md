@@ -15,6 +15,13 @@ copy over it. `device` settings are the same everywhere. `rules` (Dev lab, sky,
 ship setup, lights, pet nudging) may differ between worlds, and a world without
 its own starts with the last choice. The shared world never takes a player's sky.
 
+## The parked ship is solid where it looks solid
+
+- `shipOutlines` in `public/universe.js` lists nine boxes (hull, wings, fins) and three legs with their links. The old 4.6 m pillar around the ship is gone, and so are its two copies in buggy.js. If the hull or the landing gear changes, change `shipBoxes` and `shipLegs` with it.
+- On the ground world the `ship` kind in things.js hands them to everybody. Other worlds have no chart of solid things: there `shipBlock` and `headLimit` ask the same outlines.
+- `wingTransfer` starts from below with a walk to the front of the wing (`exitHop.walk`), so nobody rises through it.
+- Friends' ships in co-op are still only drawn, not solid. Test with `node source/test-ship-under.mjs`.
+
 ## Titans · weight, no tails, a climb by the heel
 
 - `Build` in `source/titan-forms.h` is one row of measurements per Titan: legs, arms, chest, head and the line of its back. Legs, solid shapes and the climbing route all read that row. A new Titan is a new row plus its drawing function. Bellwether is its own design (belfry head, copper shoulder bells, bell in the chest). Keep it that way.

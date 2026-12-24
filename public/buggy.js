@@ -1607,9 +1607,8 @@ const buggy=(()=>{
    b.heading=yaw===b.yawRate*dt?driven:before+yaw
   }
   let a=0,c=0,line=z
-  const [ex,ny,d]=surfaceDelta(q,q.ship.lat,q.ship.lon)
   for(const [u,r] of [[dx,dy],[dx,0],[0,dy]]){
-   if(!u&&!r||d<6&&u*ex+r*ny>0)continue
+   if(!u&&!r)continue
    const nx=x+u,nyy=y+r,floor=m.terrainLevel(nx,nyy)
    // A ledge has no wall on the downhill side. Block solid uphill
    // steps and low ceilings, including on the approach to a jump.
@@ -1761,8 +1760,6 @@ const buggy=(()=>{
    b.heading=yaw===b.yawRate*dt?driven:heading+yaw
   }
   if(q.jump<2.4)[dx,dy]=alpine.deflect(q,dx,dy)
-  const [ex,ny,d]=surfaceDelta(q,q.ship.lat,q.ship.lon)
-  if(d<6&&dx*ex+dy*ny>0){dx=dy=0}
   const ahead=contacts?contacts.bed(m,x+dx,y+dy,m.terrainLevel(x+dx,y+dy)):m.terrainLevel(x+dx,y+dy)
   // The belly slides over a block that the wheels have already passed.
   const belly=Math.max(ahead,b.z,contacts?contacts.bed(m,x+dx,y+dy,m.footing(x+dx,y+dy,b.z+1.05)):m.footing(x+dx,y+dy,b.z+1.05))
