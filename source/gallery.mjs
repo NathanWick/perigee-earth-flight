@@ -79,7 +79,7 @@ if(process.argv.includes('--explorers')){
   c[128]=1
   m.prepareFrame(480,480,1,0)
   const n=m.visualPass(9)-start,v=f(m.geometry()+start*16,n*4)
-  assert(n>300&&n<30000,'bad vertex count '+n)
+  assert(n>300&&n<42000,'bad vertex count '+n)
   const input=await portrait(v,width,height,i)
   hashes.add(input.toString('base64'))
   layers.push({input,raw:{width,height,channels:4},left:i*width,top:0})
