@@ -9,8 +9,9 @@ void updateParking(){
  static bool parked;
  bool on=params[16]==1;
  if(on!=parked||(on&&(a!=parkedX()||b!=parkedY()||yaw!=params[19]))){
+  if(parked)grove::touch(a,b,11);
   a=parkedX();b=parkedY();yaw=params[19];parked=on;
-  ++grove::treeStamp;stored=false;
+  if(on)grove::touch(a,b,11);
  }
 }
 bool blocked(Fir tree,float ground){

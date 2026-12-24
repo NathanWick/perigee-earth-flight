@@ -191,7 +191,13 @@ struct Neighbourhood {
  int x,y,band;
  float aperture;
  bool valid;
+ U ground;   // the terrain ring its rim was pinned to
+ bool loose; // that ring was drawn before the last dig or a long jump
 } retained;
+// The rings are drawn after the rock, because they leave out what it covers.
+// Right after a dig, or on arrival from afar, the rim is therefore set on the
+// ground of a moment ago. Set it once more when the new ground is there.
+bool unsettled(){return retained.valid&&retained.loose&&retained.ground!=drawnGround[firstRing];}
 U lamps;
 bool underground(){
  return params[128]&&Z<skin(X,Y)-2&&terrainCeiling(X,Y,Z)<9999;
@@ -316,6 +322,17 @@ void face(int a,int b,int c,int d,bool flip,float bottom,float top){
  if(!a||!b||!c||!d||nf==maxFaces)return;
  faces[nf++]=flip?Face{a,d,c,b,bottom,top}:Face{a,b,c,d,bottom,top};
 }
+bool offGround(){
+ const auto &r=retained;
+ V jump=eye-r.eye;
+ if(r.loose||r.rev==revision&&dot(jump,jump)<256)return false;
+ for(int a=0;a<nq;a++){
+  auto [x,y]=queue[a];
+  if(!localCell(x,y)||!tile(x,y).patch||!tile(x,y).whole)continue;
+  if(ab(drawHeight(double(x+ox)+.5,double(y+oy)+.5)-load(x+ox,y+oy).skin)>1)return true;
+ }
+ return false;
+}
 // A corner of the apron that lies on the hillside as drawn: its outer edge, and
 // any corner with unbroken ground on all four sides. Left on the columns, the
 // apron climbs a cliff as a row of tall teeth. Only the ring that touches the
@@ -326,10 +343,18 @@ bool rim(int i,int j){
  for(auto t:q){if(!t->patch)return true;whole&=t->whole;}
  return whole;
 }
+float hill(int i,int j){return drawHeight(double(i)+ox,double(j)+oy);}
+// The lowest level of a rim corner that belongs to the hillside. A pit much
+// deeper than the hill is steep has a wall of its own below it. Pulled up to
+// the rim, its floor would become a single sheet as tall as the pit.
+float brink(int i,int j){
+ float z=hill(i,j);
+ return mn(z,mn(mn(hill(i-1,j),hill(i+1,j)),mn(hill(i,j-1),hill(i,j+1))))-3;
+}
 void cap(int x,int y,int k,float z,const Tile &t,bool roof,bool apron,float grade=0){
  V hit={x+.5f,y+.5f,z};
  auto corner=[&](int i,int j){
-  int idx=add(i,j,k,hit,t,apron&&rim(i,j));
+  int idx=add(i,j,k,hit,t,apron&&rim(i,j)&&k>=brink(i,j));
   if(!roof){
    auto &v=nodes[idx];
    v.supports++;v.bed+=z+(j-y-.5f)*grade;
@@ -343,8 +368,9 @@ void strip(int x,int y,int dx,int dy,int lo,int hi,const Tile &t,float bottom,fl
  int i=x+(dx>0),j=y+(dy>0),u=dy!=0,v=dx!=0;
  // Two steps of a steep apron share one point of ground at the rim. Every
  // level between them belongs there too, or the join is left open.
- const bool a=apron&&rim(i,j),b=apron&&rim(i+u,j+v);
- if(a&&b)return; // no height left between two points of the hillside
+ const float a=apron&&rim(i,j)?brink(i,j):sky,b=apron&&rim(i+u,j+v)?brink(i+u,j+v):sky;
+ // no height left between two points of the hillside
+ if(lo>=a&&lo>=b)return;
  for(int z=lo;z<hi;){
   // Away from the eye compress long uninterrupted runs of rock.
   int end=z+1;
@@ -352,8 +378,9 @@ void strip(int x,int y,int dx,int dy,int lo,int hi,const Tile &t,float bottom,fl
   // slits between them, so keep an entrance seen from the air on metres.
   if((z<Z-40||z>Z+40)&&!(approach&&localCell(x,y)))end=mn(hi,z+1+int(ab(z-Z)*.08f));
   V hit={i+.5f*u,j+.5f*v,(z+end)*.5f};
-  face(add(i,j,z,hit,t,a),add(i+u,j+v,z,hit,t,b),add(i+u,j+v,end,hit,t,b),add(i,j,end,hit,t,a),dx>0||dy<0,bottom,top);
+  face(add(i,j,z,hit,t,z>=a),add(i+u,j+v,z,hit,t,z>=b),add(i+u,j+v,end,hit,t,end>=b),add(i,j,end,hit,t,end>=a),dx>0||dy<0,bottom,top);
   z=end;
+  if(z>=a&&z>=b)return;
  }
 }
 void connect(int x,int y){
@@ -365,7 +392,13 @@ void connect(int x,int y){
   for(int side=0;side<4;side++){
    int dx=side==0?1:side==1?-1:0,dy=side==2?1:side==3?-1:0;
    auto &q=tile(x+dx,y+dy);
-   if(open&&!q.patch)continue;
+   if(open&&!q.patch){
+    // The drawn hill begins here, also over a pit that runs on past the last
+    // loaded cell. Close the pit with a wall up to it.
+    int i=x+(dx>0),j=y+(dy>0);
+    strip(x,y,dx,dy,r.lo,int(__builtin_ceilf(mx(hill(i,j),hill(i+(dy!=0),j+(dx!=0))))),t,r.floor,sky,true);
+    continue;
+   }
    int z=r.lo;float bottom=-sky;
    for(int b=q.first;b&&z<r.hi;b=runs[b].next){
     auto &p=runs[b];
@@ -381,6 +414,9 @@ void connect(int x,int y){
      const auto &outside=load(ox+x+dx,oy+y+dy);
      for(int n=0;n<outside.n&&z<r.hi;n++){
       auto gap=outside.air[n];
+      // Roofed air out there has no mesh of its own. Left open it would
+      // show the sky and the hills through the rock. Close it with the wall.
+      if(gap.hi!=sky)continue;
       strip(x,y,dx,dy,z,mn(fl(gap.lo+.5f),r.hi),t,bottom,gap.lo);
       z=mx(z,fl(gap.hi+.5f));bottom=gap.hi;
      }
@@ -595,6 +631,7 @@ void draw(bool reuse=false){
   for(int j=y-2;j<=y+2;j++)for(int i=x-2;i<=x+2;i++)
    if(localCell(i,j)&&!tile(i,j).patch)gather(i,j,true);
  }
+ const bool loose=offGround();
  for(int a=0;a<nq;a++){
   connect(queue[a].x,queue[a].y);
  }
@@ -608,7 +645,7 @@ void draw(bool reuse=false){
   auto i=breaches[j];
   aperture=mn(aperture,root(sq(i.x)+sq(i.y))-2);
  }
- retained={revision,lamps,eye,cameraTail,sun,ox,oy,slice,aperture,params[128]&&chartEast==1};
+ retained={revision,lamps,eye,cameraTail,sun,ox,oy,slice,aperture,params[128]&&chartEast==1,drawnGround[firstRing],loose};
  }else if(countP){
   for(int a=0;a<nq;a++){
    auto [x,y]=queue[a];
@@ -639,7 +676,12 @@ void draw(bool reuse=false){
  }
  if(!deep&&hollows::near(X,Y)){
   ++flowstone::stamp;
-  for(int a=0;a<nq&&count<CAP-30000;a++){
+  // Right after a dig the ground and the rock can fill the whole buffer, and
+  // the stones of the cave used to be left out. No forest is drawn from under
+  // rock, so they may use its part. Keep the same room for what follows.
+  const int limit=vertexLimit;
+  if(gpu&&underground())vertexLimit=CAP+90000;
+  for(int a=0;a<nq&&count<vertexLimit-30000;a++){
    if(!localCell(queue[a].x,queue[a].y))continue;
    int x=ox+queue[a].x,y=oy+queue[a].y;
    const auto &c=load(x,y);
@@ -656,6 +698,7 @@ void draw(bool reuse=false){
    if(!hollows::inside(s))continue;
    flowstone::deposits(x,y,c,id,hollows::floor(s.y,s,0));
   }
+  vertexLimit=mx(limit,mn(vertexLimit,count+30000));
  }
 }
 }

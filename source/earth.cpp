@@ -314,7 +314,8 @@ bool onlyTilled(U stamp){return revision==hoeEnd&&stamp>=hoeBegin&&stamp<=revisi
 // A stroke can change four air columns, a soil disc or a chamber.
 // Include the interpolation and slope stencil. Any other world edit
 // still invalidates every dependent cache, even during journal replay.
-struct Stroke {int x,y,r;bool soil;};
+// A tint changes only the colour of the ground, as snow and ash do.
+struct Stroke {int x,y,r;bool soil,tint;};
 Stroke recent[32];
 template<class F>bool allLocal(U stamp,F accept){
  if(stamp==revision)return true;
@@ -322,13 +323,16 @@ template<class F>bool allLocal(U stamp,F accept){
  for(U i=stamp;i!=revision;i++)if(!accept(recent[(i+1)&31]))return false;
  return true;
 }
-void brush(int x,int y,int radius,bool soil=false){
- recent[revision&31]={x,y,radius,soil};
+void brush(int x,int y,int radius,bool soil=false,bool tint=false){
+ recent[revision&31]={x,y,radius,soil,tint};
  if(last!=revision-1)baseline=revision-1;
  last=revision;
- for(int j=(y-radius)>>2;j<=(y+radius)>>2;j++)for(int i=(x-radius)>>2;i<=(x+radius)>>2;i++)
-  patch[i&511][j&511]=revision;
+ // The pages repeat every 512, so a wider change covers all of them once.
+ const int j0=(y-radius)>>2,j1=mn((y+radius)>>2,j0+511),i0=(x-radius)>>2,i1=mn((x+radius)>>2,i0+511);
+ for(int j=j0;j<=j1;j++)for(int i=i0;i<=i1;i++)patch[i&511][j&511]=revision;
 }
+// The latest change turned out to reach further than its brush.
+void widen(int x,int y,int radius){--revision;last=revision;const U first=baseline;++revision;brush(x,y,radius,true);baseline=first;}
 void till(int x,int y){
  if(hoeEnd!=revision-1)hoeBegin=revision-1;
  hoeEnd=revision;
@@ -1330,7 +1334,7 @@ void groundFace(const Grid &a,const Grid &b,const Grid &c){
 // Paint three fixed cases once and blend them: bare ground, the regional
 // canopy estimate and the measured crowns of the surrounding plots.
 struct Tone{V base,diffuse;};
-struct Sample {int x,y;U rev,flow;float z,until,canopy,season,depth,cover;Surface material;float bed;WaterPaint ground;runoff::Sample water;U excluded;runoff::Bed column;bool regional;float local,declination;U trees,edit;int prints,reclaimed;Tone tone[3];B tones;int pass;bool field;float steep,gx,gy,crest;};
+struct Sample {int x,y;U rev,flow;float z,until,canopy,season,depth,cover;Surface material;float bed;WaterPaint ground;runoff::Sample water;U excluded;runoff::Bed column;bool regional;float local,declination;U trees,edit;int reclaimed;Tone tone[3];B tones;int pass;bool field;float steep,gx,gy,crest;};
 #include "ground.h"
 #include "regolith.h"
 float planet::ground(float x,float y){
@@ -1414,7 +1418,7 @@ Sample& fetch(int level,int i,int j,float step,bool paint){
   float local=sm(spread,spread*(270.f/410),radius)*sm(2060*near,1220*near,h),fine=sm(8,1,step);
   bool edited=local>0&&(!grove::elsewhere(v.trees,[&](const grove::Spot &a){
        return mx(ab(x-a.x),ab(y-a.y))>38+a.r;
-      })||v.prints!=tracks::serial||
+      })||
       !bedCache::allLocal(v.edit,[&](bedCache::Stroke a){
        return mx(ab(x-a.x),ab(y-a.y))>30+a.r;
       }));
@@ -1446,7 +1450,7 @@ Sample& fetch(int level,int i,int j,float step,bool paint){
     base=base+v.tone[k].base*share[k];diffuse=diffuse+v.tone[k].diffuse*share[k];
    }
    v.ground.earth.base=base;v.ground.earth.diffuse=diffuse;
-   v.declination=climate::declination;v.trees=grove::treeStamp;v.prints=tracks::serial;v.edit=revision;v.local=local;v.canopy=canopy;
+   v.declination=climate::declination;v.trees=grove::treeStamp;v.edit=revision;v.local=local;v.canopy=canopy;
    changed=true;deep=false;
   }
   if((changed&&!(opaque&&deep&&!fine))||T>=v.until||v.season!=snowSeason()){
@@ -4015,6 +4019,7 @@ API(prepareFrame) int prepareFrame(int width,int height,int hardware,int hullCou
   batches::batch[batches::Blocks].valid=false;
  }
  if(grove::relight){++strata::stonework::lamps;grove::relight=false;batches::batch[batches::Blocks].valid=false;changedLight=true;}
+ if(strata::stonework::unsettled()){strata::stonework::retained.valid=false;batches::batch[batches::Blocks].valid=false;changedLight=true;}
  static U waterEpoch;
  // The separate metre wave pass follows every change. Coalesce updates
  // of the opaque bed under it (sub-centimetre pool rise per refresh).

@@ -62,14 +62,14 @@ bool standing(const Group &g){
  return true;
 }
 void settle(){
- bool changed=false;
  for(int i=0;i<size;i++){
   auto &g=groups[i];bool away=!standing(g);
   if(away==g.away)continue;
-  g.away=away;changed=true;
+  g.away=away;
   for(int k=g.first;k<g.last;k++)parts[k].away=away;
+  const V c=(g.lo+g.hi)*.5f;
+  ++revision;bedCache::brush(fl(c.x),fl(c.y),int(mx(g.hi.x-g.lo.x,g.hi.y-g.lo.y)*.5f)+3);stored=false;
  }
- if(changed){++revision;stored=false;}
 }
 
 // Sizes run along east, north and up. The grain follows the longest one.
