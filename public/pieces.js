@@ -5,7 +5,7 @@
 // sleeps. Pieces last for the session and are never saved.
 // Metres, kilograms, seconds. Axes are chart east, chart north and up.
 const pieces=(()=>{
- const limit=(n,a,b)=>Math.max(a,Math.min(n,b)),most=48,shown=24,row=20,step=1/60
+ const limit=(n,a,b)=>Math.max(a,Math.min(n,b)),most=48,shown=96,row=20,step=1/60
  const list=[]
  let lag=0,buffer
  // Half length, half width, half height. A round shape also touches the
@@ -56,7 +56,7 @@ const pieces=(()=>{
  const split=(parent,parts)=>parts.map(p=>launch(parent,p)).filter(Boolean)
  function advance(q,dt,m,near){
   q.age+=dt;q.clear-=dt
-  const {water,bed,immerse}=physicalBodies,g=physicalBodies.gravity(),[x,y,z]=q.p,ground=(a,b,c)=>bed(m,a,b,m.footing(a,b,c+.3))
+  const {water,bed,stream,immerse}=physicalBodies,g=physicalBodies.gravity(),[x,y,z]=q.p,ground=(a,b,c)=>bed(m,a,b,m.footing(a,b,c+.3))
   const e=(ground(x+.3,y,z)-ground(x-.3,y,z))/.6,n=(ground(x,y+.3,z)-ground(x,y-.3,z))/.6
   const steep=Math.hypot(e,n)>2,k=steep?1:1/Math.hypot(1,e,n)
   const before=q.v[2],old=[x,y]
@@ -79,6 +79,7 @@ const pieces=(()=>{
    const c=physicalBodies.point(o,...q.p,reach)
    if(!c||c.gap>=0)continue
    const {nx,ny,gap}=c,[east,north]=o.velocity||[0,0],into=(east-q.v[0])*nx+(north-q.v[1])*ny
+   if(into>1)things.met?.(q,['part',q.shape],o,()=>({speed:into,push:into*q.mass,kg:q.mass,at:[...q.p],n:[-nx,-ny,0],by:'other'}))
    if(o.push){
     if(into<.3)continue
     const lost=things.strike(o,-nx,-ny,into,q.mass,-gap)
@@ -92,8 +93,10 @@ const pieces=(()=>{
    if(o.velocity){q.v[2]+=Math.min(2.4,into*.16);q.asleep=false}
    else{const side=(Math.sign(ny*q.v[0]-nx*q.v[1])||(Math.random()<.5?1:-1))*into*.45;q.v[0]+=side*ny;q.v[1]-=side*nx}
   }
+  const wind=alpine.airMoving&&alpine.flow(...q.p,{tall:.5*q.size,mass:q.mass,u:q.v[0],v:q.v[1],dt,dry:true})
+  if(wind)for(let i=0;i<3;i++)q.v[i]+=wind.go[i]
   const wet=water(m,q.p[0],q.p[1]),under=wet?limit((wet.top-q.p[2])/(.5*q.size)+.5,0,1):0
-  if(under){immerse(q.v,dt,under,q.kind.float||.35,.6,g);for(let i=0;i<3;i++)q.w[i]*=Math.exp(-2*under*dt)}
+  if(under){immerse(q.v,dt,under,q.kind.float||.35,.6,g,stream(m,q.p[0],q.p[1]));for(let i=0;i<3;i++)q.w[i]*=Math.exp(-2*under*dt)}
   if(hits.length&&before<-2.4&&q.age-(q.rang??-1)>.3){
    q.rang=q.age
    if(typeof trailSound==='function'&&typeof s!=='undefined'){
@@ -137,7 +140,7 @@ const pieces=(()=>{
  function draw(m,x,y){
   if(!m.pieceRows)return
   if(!buffer||buffer.buffer!==m.memory.buffer)buffer=new Float32Array(m.memory.buffer,m.pieceRows(),1+row*shown)
-  const near=list.map(q=>[(q.p[0]-x)**2+(q.p[1]-y)**2,q]).filter(a=>a[0]<260**2).sort((a,b)=>a[0]-b[0]).slice(0,shown)
+  const near=[...list,...globalThis.games?.rows||[]].map(q=>[(q.p[0]-x)**2+(q.p[1]-y)**2,q]).filter(a=>a[0]<260**2).sort((a,b)=>a[0]-b[0]).slice(0,shown)
   buffer[0]=near.length
   near.forEach(([,q],i)=>buffer.set([q.kind.id,...q.p,...q.axes[0],...q.axes[1],q.size,q.paint,q.style],1+row*i))
  }

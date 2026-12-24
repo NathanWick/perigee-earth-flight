@@ -551,7 +551,7 @@ const fieldcraft=(()=>{
  function collectBrush(plant,op){
   const ore=!plant&&op&&m.rockOre?.(op[1],op[2],op[3][1])||0
   const item=plant?'kindling':ore?minerals[ore]:'stone'
-  const key=op&&[scope(),'site',op[1],op[2],op[3][1]].join('/')
+  const key=op&&[scope(),'site',op[1],op[2],op[4]===237?'street':op[3][1]].join('/')
   if(key&&dugSamples.has(key))return
   const gem=!plant&&key?gemFind(key,'rock'):null
   if(key)dugSamples.set(key,[op[0],item,gem])
@@ -7408,7 +7408,7 @@ const fieldcraft=(()=>{
    if(d.world||d.pull||d.tree||!moving&&!d.windHeight)continue
    const p=d.pose,x=(p[0]+p[3])/2,y=(p[1]+p[4])/2
    d.x=x;d.y=y
-   if(!blowLoose(d,dt,m,(p[2]+p[5])/2-(d.windHeight||0),.5))continue
+   if(!blowLoose(d,dt,m,(p[2]+p[5])/2-(d.windHeight||0),3))continue
    // Carry both ends with the air at the centre of mass. Turn airborne
    // pieces with their actual orbit while keeping their length fixed.
    let u=p[3]-x,v=p[4]-y
@@ -7432,7 +7432,7 @@ const fieldcraft=(()=>{
    const angle=now*2.14+i*2.4,r=(i+1)*2.1
    const a=x+r*Math.cos(angle),b=y+r*Math.sin(angle)
    if(!m.findTree(a,b,angle,m.terrainLevel(a,b),0))continue
-   const [u,v,h,lo,hi]=c.slice(162,167),air=alpine.gust(u,v)
+   const [u,v,h,lo,hi]=c.slice(162,167),air=alpine.flow(u,v,m.terrainLevel(u,v),{dry:true})?.air
    if(!air||h<2||m.logBark(u,v,h,lo,hi)===0||Math.hypot(u-x,v-y)>15)continue
    const key=point(u,v)
    if(fallen.has(key)||key===action?.key||key===tree?.key)continue

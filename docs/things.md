@@ -16,6 +16,7 @@ Nathan's rule: a rock, an animal, a person, a tree, a vehicle and a Titan are th
 - `things.mass(kind, o)` is the only place that knows a weight. Do not estimate one from a size elsewhere.
 - The facts are read from their owner when asked. Do not store them here, and do not add them to a save.
 - Thousands of animals and trees stay in the engine and answer through this file.
+- `things.met(striker, who, o, facts)` tells games of a contact that physics has settled. Call it once where a new kind of mover settles its contacts.
 - `things.strike(o, nx, ny, speed, kg)` lets something loose hit an outline. Both share the blow by weight, and a hard one knocks a person or an animal down through `trail.knock`. Loose vehicle parts use it. Vehicles use the same two limits in traffic.js.
 - `push` needs no mind. Return how far the thing really moved.
 - `public/mounts.js` does the mounting for every kind and knows none of them. It uses the `s.climb` slot, so everything that waits for free hands already waits. A kind with `hosts` answers Y / E when nothing else does. The rest is on the quick wheel, under Mount. Nothing is saved: after a reload the player falls from where they sat.
@@ -31,9 +32,22 @@ Do not write a collision rule for a kind. List its shapes, and every mover meets
 - `source/solids.h` asks for whoever walks: the player (`solidSlide`), animals and people (`solidStep`), and anything about to be put down (`solidHit`). Trees, stumps, rocks, ore, builds and the dead are listed there by the part of the engine that owns them.
 - `public/bodies.js` asks for whatever the page moves: vehicles, logs, loose wheels, the camera (`touch` for a vehicle, `point` for a ball). It measures the same distances. `node source/test-solids.mjs` compares the two.
 - `things.place` hands the engine every outline of the kinds marked `solid`, once a frame. Animals and people are not marked: walkers step round each other by themselves.
+- `solidRay` in the same file asks for a straight line: how far it gets before something that stays put stops it. Rounds, looks (`sees` in trail.js) and the sight use it. The page adds the ground and whoever can be hurt. Check with `node source/test-solid-lines.mjs`.
+- Leaves are soft. They never stop anybody. `softAt` says how deep a walker stands in any bush, wild, in a bed or by a city house, and walking slows by it.
 - One rule for all: a step is refused only when it goes deeper. Whoever is inside something can walk out.
 - Give an outline its `mass`. Without one it cannot be moved. Give it a `velocity` when it moves by itself, as a Titan's foot does.
 - The limbs of the Titans come from one joint table in `source/titan-forms.h`, read by the drawing and by `titanBones`. A new guardian is one more row.
+
+## Flows
+
+A solid stops you, a flow carries you. A tornado, a haboob, a blast, a river and a flood are flows. Each says one thing: which way it goes at a place, and how fast. `source/flows.h` does the rest, as one flow meeting one body. Nothing counts drops or grains.
+
+- `alpine.flow(x, y, z, {tall, mass, grip})` returns the air, the water, how much of the body is under water, and `go`, the speed at which it is carried. Without a `grip` it takes a speed `u, v` and `dt` and gives the change of speed instead, for things that fly or roll by themselves. It returns nothing where all is still.
+- A body needs only its weight. A light one is carried, a heavy one stands, and `grip` is how well it holds on: about .6 on foot, .05 when afloat or in the air.
+- A new storm adds its wind in `flow::at`, with its density. New moving water shows up in `runoff::current`. Everybody then feels it.
+- Animals ask `flow::drift` in the engine, the rest ask `alpine.flow`. It is the same function.
+- Storms blow about two and a half times slower than real ones, so their air counts six times as dense (`bite`).
+- `node source/test-flows.mjs` checks weight, edges, rivers, swimming and frame rate.
 
 ## Parts that matter
 

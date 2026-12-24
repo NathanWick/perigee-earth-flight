@@ -177,28 +177,56 @@ const buggy=(()=>{
  }
  function coast(dt){
   globalThis.pieces?.tick(dt)
+  globalThis.games?.frame(dt)
   if(fallen.size)dropPosts(alpine.hydro(),dt)
   follow()
   for(const q of fleet()){
-   if(!q.coasting||q.guest)continue
+   if(q.guest)continue
+   if(!q.coasting){
+    if(!stirs(q))continue
+    q.coasting=true;q.rover.asleep=q.rover.rested=false;q.rover.still=0
+   }
    q.time=s.time;q.ship=s.ship||q.ship
    drive(q,dt,{})
-   if(q.rover.toppled?q.rover.rested:q.rover.contacts&&q.v<.13&&Math.abs(q.rover.vz)<.3){
+   if(q.rover.toppled?q.rover.rested:q.rover.contacts&&q.v<.13&&Math.abs(q.rover.vz)<.3&&!(Math.hypot(...q.rover.way||[0])>.02)){
     q.coasting=false;q.v=q.east=q.north=q.rover.vz=0
    }
   }
  }
- // A blast front shoves each vehicle once as it passes. Light ones slide
- // away or roll over, a tractor barely rocks.
- function blast(){
-  for(const q of s.rover&&!fleet().includes(s)?[s,...fleet()]:fleet()){
-   const spec=specs[q.rover.kind]
-   if(!spec||q.rover.sub||q.guest)continue // Its own player moves it.
-   const [x,y]=alpine.local(q),w=globalThis.shockwave.crossed(x,y,q.jump||0)
-   if(!w)continue
-   shove(q,w.nx,w.ny,Math.min(13*spec.mass,1.3*w.wind*w.wind*w.time),x,y,q.rover.z+1.1,.5)
-   q.v=Math.hypot(q.east,q.north) // A driven one at rest would hold its brakes.
+ // Wind and currents carry a vehicle like anybody else, by its weight and what
+ // its tyres still hold. It gathers way slowly and slides to a stop again. A
+ // sudden gust from the side can turn it over.
+ // What the tyres still hold: all of it on dry ground, nothing once it floats.
+ const treads=(b,spec,top)=>{
+  const under=limit((top-b.z-(spec.keel??.4))/(spec.tall??1.15),0,1)
+  return (b.grapple?3.5:1)*Math.max(.05,1-1.3*under*((spec.float||1)*(1-(b.flood||0))+.16))
+ }
+ function carried(q,b,dt){
+  const spec=specs[b.kind],[x,y]=alpine.local(q),size={tall:spec.tall?spec.tall+(spec.keel??.4):1.5,mass:spec.mass}
+  const z=b.z-(b.ski?.4:0),afloat=!b.contacts||b.ski&&alpine.hydro().waterDepth(x,y)>.14
+  const held=alpine.flow?.(x,y,z,{...size,grip:afloat?.05:treads(b,spec,b.z+(b.sink||0))}),go=held?.go||[0,0,0],most=Math.hypot(go[0],go[1])
+  const way=b.way||=[0,0]
+  if(most){
+   const add=alpine.flow(x,y,z,{...size,u:way[0],v:way[1],dt}).go
+   way[0]+=add[0];way[1]+=add[1]
+   const now=Math.hypot(...way),keep=now>most?most/now:1
+   way[0]*=keep;way[1]*=keep;b.vz+=go[2]*dt
+   if(held.wet<.3){
+    b.tip=(b.tip||0)*Math.exp(-2*dt)+add[0]*Math.cos(b.heading)-add[1]*Math.sin(b.heading)
+    if(Math.abs(b.tip)>2.5){const tip=b.tip;b.tip=0;lean(q,b,tip*.5,1.1)}
+   }
+  }else{
+   const now=Math.hypot(...way),keep=now>.02?Math.max(0,1-6*dt/now):0
+   way[0]*=keep;way[1]*=keep
   }
+  return way
+ }
+ // Whether something that flows would move a parked one. Then it wakes.
+ function stirs(q){
+  const b=q.rover
+  if(!specs[b.kind]||b.sub)return false
+  const [x,y]=alpine.local(q),go=alpine.flow?.(x,y,b.z,{tall:1.5,mass:specs[b.kind].mass,grip:treads(b,specs[b.kind],alpine.hydro().waterDepth(x,y)>.05?alpine.hydro().terrainLevel(x,y):b.z)})?.go
+  return !!go&&Math.hypot(go[0],go[1])>.15
  }
  // In a room each vehicle has one owner, whose game moves it and shows it to
  // everyone. Whoever boards or knocks one becomes the owner. The room puts
@@ -690,6 +718,10 @@ const buggy=(()=>{
   if(b.rested&&!steer&&b.revision===revision&&b.w){q.v=q.east=q.north=b.vz=0;return}
   b.revision=revision;b.rested=false
   const axes=toppledAxes(b),[f,r,n]=axes,{dot}=contacts
+  if(stirs(q)){
+   const [a,c]=alpine.local(q),add=alpine.flow(a,c,b.z,{tall:1.5,mass:specs[b.kind].mass,u:q.east,v:q.north,dt}).go
+   q.east+=add[0];q.north+=add[1];b.vz+=add[2]
+  }
   // Turning rates survive a reload in the ordinary vehicle record.
   const w=b.w||[0,1,2].map(i=>-f[i]*b.spinRoll+r[i]*b.spinPitch-n[i]*b.yawRate)
   const [x,y]=alpine.local(q),sample=Math.max(Math.abs(x),Math.abs(y))>=524288&&m.walkHeight?m.walkHeight:m.elevation
@@ -1126,7 +1158,7 @@ const buggy=(()=>{
   if(drowned&&!b.drowned&&q===s)notify('Flooded · Exit to swim out'+(b.kind==='buggy'?', or use Grapple suspension to crawl ashore':''))
   if(drowned&&!b.drowned)report(q,b,'flooded')
   b.drowned=drowned
-  contacts.immerse(v,dt,under,(spec.float||1)*(1-b.flood)+.16,.22)
+  contacts.immerse(v,dt,under,(spec.float||1)*(1-b.flood)+.16,.22,undefined,contacts.stream(m,x,y))
   return under
  }
  // Speeds of a fall count as they would without the extra weight: a drop from
@@ -1256,6 +1288,8 @@ const buggy=(()=>{
      if(!hit.timber&&!hit.column)globalThis.collapse?.ram(q,hit.x,hit.y,hit.z,-nx,-ny,speed,spec.mass)
     }
     shove(q,nx,ny,j,hit.x,hit.y,hit.z,hit.rig?.6:.45)
+    if(speed>1)globalThis.things?.met(b,['vehicle',b.kind],hit.rig?{kind:'vehicle',type:hit.rig.rover.kind,id:hit.rig.id}:hit.body||hit.timber&&{kind:'timber'}||hit.column&&{kind:hit.column.kind||'tree',id:hit.column.id},
+     ()=>({speed,push:j,kg:spec.mass,at:[hit.x,hit.y,hit.z],n:[-nx,-ny,0],by:q===s?'player':'other'}))
     const dv=j/spec.mass
     dx+=nx*dv*dt;dy+=ny*dv*dt
     if(!b.toppled)turn+=arm*dv/spec.k[2]*dt
@@ -1562,7 +1596,9 @@ const buggy=(()=>{
    if(gas&&Math.abs(v)<1.8)v=damp(v,1.75*gas,15,dt)
   }
   const z=m.terrainLevel(x,y)
-  let dx=dt*(v*sn+w*cs),dy=dt*(v*cs-w*sn)
+  // The jet pushes against the water, and the water itself may be moving.
+  const way=carried(q,b,dt)
+  let dx=dt*(v*sn+w*cs+way[0]),dy=dt*(v*cs-w*sn+way[1])
   if(contacts){
    const driven=b.heading
    let yaw
@@ -1584,7 +1620,8 @@ const buggy=(()=>{
    }
    a=u;c=r;line=floor;break
   }
-  q.east=a/dt;q.north=c/dt;q.v=Math.hypot(q.east,q.north)
+  if(Math.hypot(a-dx,c-dy)>1e-6)way[0]=way[1]=0
+  q.east=a/dt-way[0];q.north=c/dt-way[1];q.v=Math.hypot(q.east,q.north)
   chartMove(q,a,c)
   const water=m.waterDepth(x+a,y+c)>.14,plane=water?limit(q.v/12,0,1):0
   const support=line+(water?.054*plane+.022*Math.sin((q.time||0)*4)+.03*plane*Math.sin(b.spin*.6)*Math.sin(b.spin*.23):.22)
@@ -1635,6 +1672,8 @@ const buggy=(()=>{
   const sin=Math.sin(b.heading),cos=Math.cos(b.heading)
   const sport=b.roadster
   if(sport)jets(q,b,dt,input,sin,cos)
+  const way=carried(q,b,dt)
+  if(b.toppled)return overturned(q,b,dt,input)
   let along=q.east*sin+q.north*cos,lateral=q.east*cos-q.north*sin
   const rig=b.grapple?null:frame(b)
   const resting=rig&&!gas&&q.v<.12&&b.contacts>=3&&Math.abs(b.vz)<1&&
@@ -1706,7 +1745,8 @@ const buggy=(()=>{
     b.pitchRate*=Math.exp(-4*dt);b.rollRate*=Math.exp(-4*dt)
    }
   }
-  let dx=resting?0:q.east*dt,dy=resting?0:q.north*dt
+  let dx=((resting?0:q.east)+way[0])*dt,dy=((resting?0:q.north)+way[1])*dt
+  const want=[dx,dy]
   const [x,y]=alpine.local(q)
   if(contacts){
    const driven=b.heading
@@ -1727,7 +1767,9 @@ const buggy=(()=>{
   // The belly slides over a block that the wheels have already passed.
   const belly=Math.max(ahead,b.z,contacts?contacts.bed(m,x+dx,y+dy,m.footing(x+dx,y+dy,b.z+1.05)):m.footing(x+dx,y+dy,b.z+1.05))
   if(ahead>b.z+1.02+(rig?Math.max(0,b.vz)*dt:0)||m.ceiling(x+dx,y+dy,belly)<belly+1.88-Math.min(.6,belly-b.z)){dx=dy=0}
-  q.east=dx/dt;q.north=dy/dt;q.v=Math.hypot(q.east,q.north)
+  // What it met has stopped the drift as well. The rest is its own speed.
+  if(Math.hypot(dx-want[0],dy-want[1])>.3*dt*Math.hypot(...way))way[0]=way[1]=0
+  q.east=dx/dt-way[0];q.north=dy/dt-way[1];q.v=Math.hypot(q.east,q.north)
   chartMove(q,dx,dy)
   if(rig){
    b.z+=b.vz*dt
@@ -1791,5 +1833,5 @@ const buggy=(()=>{
   pilot[25]=b.roadster||b.toppled?b.rollAngle:0
   pilot[26]=b.roadster?b.pitchAngle:0
  }
- return {standing,aimed,pierce,limits,trunkHold,specs,bodies,seats,sight,posts,hull:hullOf,toggle,drive,nearby,board,coast,blast,displayFleet,snapshot,validate,restore,label,pose,setGrapple,plow,guide,levelCard,levelPad,levelKey,matchGround,nudgeHeight}
+ return {standing,aimed,pierce,limits,trunkHold,specs,bodies,seats,sight,posts,hull:hullOf,toggle,drive,nearby,board,coast,displayFleet,snapshot,validate,restore,label,pose,setGrapple,plow,guide,levelCard,levelPad,levelKey,matchGround,nudgeHeight}
 })()

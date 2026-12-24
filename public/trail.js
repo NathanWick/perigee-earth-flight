@@ -634,8 +634,16 @@ const trail=(()=>{
  function sightGround(x,y){
   return m.walkHeight&&Math.max(Math.abs(x),Math.abs(y))>=524288?m.walkHeight(x,y):m.terrainLevel(x,y)
  }
+ // Metres to the first trunk, wall or post on a line. The same answer stops a
+ // round, a look and the sight's range. The ground is asked for separately.
+ function solidTo(from,ray,len){
+  const d=len>0&&m.solidRay?m.solidRay(...from,...ray,len):-1
+  return d<0?Infinity:d
+ }
  function sees(o,v,d){
   const n=Math.max(2,Math.ceil(d*1.6)),z=o.z+(o.kind?1.55:.23),h=v.z+(v.kind?1.12:0)
+  const u=v.x-o.x,q=v.y-o.y,w=h-z,long=Math.hypot(u,q,w)
+  if(long>1&&solidTo([o.x,o.y,z],[u/long,q/long,w/long],long-.4)<long)return false
   for(let i=1;i<n;i++){
    const f=i/n,x=mix(o.x,v.x,f),y=mix(o.y,v.y,f),a=mix(z,h,f)
    if(sightGround(x,y)>a||m.solidAt(Math.floor(x),Math.floor(y),Math.floor(a)))return false
@@ -1800,12 +1808,16 @@ const trail=(()=>{
   }
   const rig=typeof buggy==='undefined'?null:buggy.aimed?.([x,y,z],ray,best)
   if(rig){best=rig.d;victim=rig;part=rig.part}
-  const cover=victim?best-.55:len
+  const prop=globalThis.games?.aimed([x,y,z],ray,best)
+  if(prop){best=prop.d;victim=Object.assign(prop,{way:ray,speed:round?Math.hypot(round.vx,round.vy,round.vz):700});part=0}
+  const wall=solidTo([x,y,z],ray,best)
+  if(wall<best){best=wall;victim=null}
+  const cover=victim?best-.55:best
   for(let t=gone?.22:.5;t<cover;t+=.44){
    const d=gone+t
    if(shotBlocked(x+t*ray[0],y+t*ray[1],z+t*ray[2],d))return {d:t}
   }
-  return victim&&{d:best,victim,part}
+  return victim?{d:best,victim,part}:wall===best?{d:wall}:undefined
  }
  function shotEnd(round,hit,at,missed){
   if(hit?.victim)shotHit(hit.victim,hit.part)
@@ -1819,11 +1831,13 @@ const trail=(()=>{
   const [x,y]=alpine.local(s),z=c[21]+1.72+(s.jump||0)-(s.crouch||0)
   return marksman.fire(x,y,z,[c[13],c[14],c[15]],{step:shotStep,end:(o,hit,at)=>shotEnd(o,hit,at,missed)})
  }
- // Is anybody in front of this sight line? A giant behind them must wait.
+ // Does anybody, or anything solid, stand in front of this sight line? A giant
+ // behind it must wait.
  function inFront(reach=600){
   if(!enabled()||!m)return false
   const [x,y]=alpine.local(s),z=c[21]+1.72+(s.jump||0)-(s.crouch||0)
-  return !!shotStep([x,y,z],[c[13],c[14],c[15]],reach,0)?.victim
+  const ray=[c[13],c[14],c[15]]
+  return solidTo([x,y,z],ray,reach)<reach||!!shotStep([x,y,z],ray,Math.min(600,reach),0)?.victim
  }
  function sightRange(reach){
   if(!enabled()||!m)return
@@ -1835,12 +1849,15 @@ const trail=(()=>{
    if(d<best){best=d;name=o.kind?'':species[o.type]}
   }
   best=(typeof buggy==='undefined'?null:buggy.aimed?.([x,y,z],ray,best))?.d??best
+  const wall=solidTo([x,y,z],ray,best)
+  if(wall<best){best=wall;name=''}
   // Longer strides far out. The reading is to the nearest metre at best.
   for(let t=.5;t<best-.55;t+=Math.max(.44,t*.004))
    if(shotBlocked(x+t*ray[0],y+t*ray[1],z+t*ray[2],t))return {range:t,name:''}
   return best<reach?{range:best,name}:{range:0,name:''}
  }
  function shotHit(victim,part){
+  if(victim.actor){hitUntil=clock+.18;games.shot(victim.actor,victim.way,victim.speed);return true}
   if(victim.rig){const c=victim.rig;noise(c.rover?[...alpine.local(c),c.rover.z]:[c.x,c.y,c.z],60);buggy.pierce(victim,68,true);hitUntil=clock+.18;return true}
   if(victim.patient){animalReport(victim,'killed','rifle',true);expire(victim);return true}
   if(!online()&&flags.tag&&!victim.kind){
@@ -1914,7 +1931,7 @@ const trail=(()=>{
   globalThis.signals?.report('animal',()=>{
    const id=o.ref?.visitor||o.ref?.wildAgent?o.ref.id:o.skinId??o.id,scale=o.k||o.scale||1,[x,y]=alpine.local(s)
    return {...animalTraits({id,type:o.type,scale}),id,type:o.type,species:species[o.type],outcome,cause,by:by?'player':'other',
-    pet:!!o.ref&&!o.ref.visitor,distance:Math.round(Math.hypot(o.x-x,o.y-y))}
+    at:[o.x,o.y,o.z||0],pet:!!o.ref&&!o.ref.visitor,distance:Math.round(Math.hypot(o.x-x,o.y-y))}
   })
  }
  function hurt(o,mine,age,rifle=false,part=0,cut,heavy=false){
@@ -2262,7 +2279,14 @@ const trail=(()=>{
    return true
   }
   if(state.hand===0)return false
-  if(state.hand===4){giants.fire();return true}
+  if(state.hand===4){
+   // A game that listens for the trigger decides what leaves the barrel.
+   if(globalThis.signals?.live('fire')){
+    const [x,y]=alpine.local(s)
+    signals.report('fire',()=>({by:'player',at:[x,y,c[21]+1.72+(s.jump||0)-(s.crouch||0)],ray:[c[13],c[14],c[15]]}))
+   }else giants.fire()
+   return true
+  }
   if(state.hand===1){
    if(!trigger&&clock-swing>(windup?.span||.49)+.32*clumsy())swordSwing(lightStyle(),s)
   }else if(state.hand===2){
@@ -2502,9 +2526,9 @@ const trail=(()=>{
     motion=live(o,item,x,y,dt,count,on)
    }
    if(item.kind>=3){
-    if(typeof blowLoose==='function'&&(o.windHeight||alpine.airMoving)){
+    if(typeof blowLoose==='function'&&(o.windHeight||alpine.airMoving||d<120&&m.waterDepth(o.x,o.y)>.25)){
      o=resident(item,x,y)
-     if(blowLoose(o,dt,m,o.z))o.z=m.elevation(o.x,o.y)
+     if(blowLoose(o,dt,m,o.z,things.mass('person',o)))o.z=m.elevation(o.x,o.y)
     }
     actors.push(o)
     if(!(traitsOf(o).fight?.when==='near')&&!(o.angry>clock)&&distance(o,x,y)<3.7&&Math.abs(o.z-c[21])<2.5&&(!nearest||d<distance(nearest,x,y))){nearest=o;rangerSlot=count}
