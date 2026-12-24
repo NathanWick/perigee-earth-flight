@@ -37,6 +37,15 @@ its own starts with the last choice. The shared world never takes a player's sky
 - Phones: a canvas without alpha and with smoothed edges copies only into RGB8, so the pass tries both formats.
 - Tests: `node source/test-enhanced.mjs`.
 
+## Third person camera and body
+
+- `stairLine` in physics.js gives one even line over a flight of steps, for the lens and for the hips. `steady` in alpine.js holds both to it. The boots, the solver and the aim still go step by step. A leg bends but never stretches: the hips stay within reach of the lower boot.
+- When the pair of steps changes, the line moves a little. `gapFader` is told the difference on the spot and fades it out. Nothing is filtered, so nothing lags on a long flight.
+- `cameraArm` eases the length of the boom for walking, riding and driving. The sweep in `prepare` only says how long it may be. Don't add a second ease in `buggy.sight`.
+- On a steep descent the boom rises up to 0.9 m to look over the steps behind.
+- In `walkStep`, a gap of under 2 cm between two ticks is contact, not a jump.
+- Measure: `node source/test-stair-motion.mjs` and `node source/test-glide.mjs`.
+
 ## Packed textures · a quarter of the graphics memory
 
 - `public/texture-pack.js` lets the graphics card repack large pictures as BC7 (Macs, PCs) or ASTC 4×4 (phones). Files and downloads are unchanged. It must load before trees.js.
