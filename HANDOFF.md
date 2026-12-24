@@ -862,7 +862,7 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 
 ## Build 235
 
-- `source/trolls.h` draws the village residents and sentinels as masked trolls, after the staff bearer in the Cinema short. It takes the same `Look`, joints, gestures and trail state as `resident()`, which still draws the people. Settings > Village switches between them (`villageTrolls` in the engine, `nmc.villageTrolls` on the device, trolls by default). The trolls are an experiment: to remove them, delete the header, the branch in `resident()` and `showFolk()` in `trail.js`.
+- `source/trolls.h` draws the village residents and sentinels as masked trolls, after the staff bearer in the Cinema short. It takes the same `Look`, joints, gestures and trail state as `resident()`, which still draws the people. Settings > Village switches between them (`villageTrolls` in the engine, `nmc.villageTrolls` on the device, people by default). The trolls are an experiment: to remove them, delete the header, the branch in `resident()` and `showFolk()` in `trail.js`.
 - `source/people.h` holds the looks: `Look`, the crew (`crew`, rig style 11), worn looks (`disguise`) and `regard()` for the gaze. Bodies are in `source/person.h`, see "People on one body". `closeUp()` sets where the finest level stops, sooner in a crowd or on low detail. `faceOf` in `session.js` picks a crew face from the player's name. Run `node source/test-people.mjs`.
 
 ## Build 234
