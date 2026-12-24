@@ -123,6 +123,18 @@ void tint(int start){
   c=(c&0xff030303u)|(ink&0x00fcfcfcu);
  }
 }
+// Any animal can wear a coat of one colour. Its own light and dark markings
+// stay, and so do bright eyes and dark noses.
+void dye(int start,U coat){
+ const V want=rgb(coat);
+ for(int j=start;j<count;j++){
+  U &c=verts[j].c;V q=unpack(c);
+  float hi=mx(q.x,mx(q.y,q.z)),lo=mn(q.x,mn(q.y,q.z)),light=(q.x+q.y+q.z)*(1/3.f);
+  float keep=mx(sm(46,22,hi),sm(205,235,lo));
+  U ink=pack(mix(want*mn(1.3f,.42f+light*.0062f),q,keep));
+  c=(c&0xff030303u)|(ink&0x00fcfcfcu);
+ }
+}
 float itemOffsets[4096][2];
 API(itemOffsets) float* itemCoords(){return itemOffsets[0];}
 API(petBuffer) float* buffer(){return pets[0];}
@@ -250,7 +262,7 @@ void band(V start,V end,float radius,float k,float fraction,float taper=0){
  V down=norm(cross(axisY,dir));
  float half=mn(length*.22f,mn(radius*.36f,k*.051f));
  float slope=taper*half/length;
- V color=rgb(U(active[9]));
+ V color=rgb(U(active[9])&0xffffff);
  V u=center-dir*half,v=center+dir*half;
  rod(u,v,radius-slope,radius+slope,color*1.34f,12);
  rod(v,v+dir*(half*.18f),(radius+slope)*1.015f,(radius+1.18f*slope)*1.015f,rgb(0xffdd86),12);
