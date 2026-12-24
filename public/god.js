@@ -2002,7 +2002,7 @@ globalThis.godMode=(()=>{
    if(!at)continue
    const size=Math.min(.24*H,at[2]*r)
    if(size<1)continue
-   const gust=alpine.gust?.(x,y,5)
+   const gust=alpine.flow?.(x,y,m.terrainLevel(x,y)+5,{dry:true})?.air
    for(let i=0;i<9;i++){
     const t=age*.16-i/9
     if(t<0)continue
