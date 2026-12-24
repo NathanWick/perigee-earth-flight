@@ -624,6 +624,12 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
+  <article data-release="335">
+   <h3>Your settings stay the way you left them</h3>
+   <p>Everything you switch in the menus is now remembered the moment you change it. Until now about half of the settings were only kept with the next save of the world, so a quick refresh lost them, and another world or the shared world started without them.</p>
+   <p>Render distance, tree detail, picture quality, Christmas, clouds, the frame graph, sound, star lines, rivers on the map, vehicle gravity and timber supports are now the same in every world on this computer, and stay through every new build.</p>
+   <p>Always day, weather, ship setup, headlights and the Dev lab switches can still differ from world to world. A new world starts with your last choice.</p>
+  </article>
   <article data-release="333">
    <h3>Glim march</h3>
    <p>A new game on the quick wheel under Games. Forty small aliens come down a real hill in rows, and faster the fewer are left. You stand at the foot of it. You can step left and right, aim up and fire, and hide behind the boulders until they are shot to pieces. If one reaches you, the hill is theirs. Play three rounds or as many as you last. Solo play only.</p>
@@ -2434,7 +2440,7 @@
   <button id="refreshGame" data-icon="settings" aria-describedby="refreshStatus">Refresh game</button>
   <small id="refreshStatus" role="status"></small>
  </div>
- <label class="pickerSetting">Show timber balance and supports <input type="checkbox" id="loadGuide"></label>
+ <label class="pickerSetting">Show timber balance and supports <input type="checkbox" id="loadGuide" data-keep="loadGuide"></label>
  <label class="pickerSetting">God mode layout <select id="powerLayout"><option>Wheel</option><option>Grid</option><option>Hotbar</option><option>Deck</option><option>Quick list</option><option>Star Trek</option></select></label>
  <label class="pickerSetting">Show hands in God mode <input type="checkbox" checked id="divineHands"></label>
  <div class="optionGrid">
@@ -2453,7 +2459,7 @@
  </div>
  <div class="rangeSetting">
   <button id="vehicleGravity" data-icon="planet" aria-describedby="vehicleGravityTip">Vehicle gravity · Earth</button>
-  <small id="vehicleGravityTip">Drive as if on Mars or the Moon. Back to Earth when you reopen the game.</small>
+  <small id="vehicleGravityTip">Drive as if on Mars or the Moon, until you change it back.</small>
  </div>
  <div class="rangeSetting">
   <label data-icon="paw" for="petZoc">Pet ZOC · Follow distance <output id="petZocRead" for="petZoc">40 m</output></label>
@@ -2599,11 +2605,11 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./menu-art.js?v=271"></script>
 <script src="./junctions.js?v=87"></script>
 <script src="./hud-room.js?v=327"></script>
-<script src="./chart.js?v=315"></script>
+<script src="./chart.js?v=335"></script>
 <script src="./auto-graphics.js?v=231"></script>
 <script src="./boot.js?v=333"></script>
 <script src="./astronomy.min.js"></script>
-<script src="./sky-time.js?v=171"></script>
+<script src="./sky-time.js?v=335"></script>
 <script src="./climate.js?v=309"></script>
 <script src="./layers.js?v=331"></script>
 <script src="./atmosphere.js?v=331"></script>
@@ -2633,7 +2639,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./signals.js?v=328"></script><script src="./moment.js?v=332"></script>
 <script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=232"></script><script src="./field-audio.js?v=216"></script><script src="./blast-audio.js?v=272"></script><script src="./weather-audio.js?v=326"></script><script src="./audio/score.js?v=332"></script><script src="./music.js?v=332"></script>
 <script src="./instruments.js?v=333"></script>
-<script src="./flight.js?v=333"></script>
+<script src="./flight.js?v=335"></script>
 <script src="./scene-veil.js?v=285"></script>
 <script src="./divine.js?v=301"></script>
 <script src="./lives.js?v=303"></script>
@@ -2646,7 +2652,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./ship.js?v=78"></script>
 <script src="./ship-interior.js?v=286"></script><script src="./cabin.js?v=286"></script><script src="./ship-trips.js?v=286"></script>
 <script src="./reserves.js?v=326"></script>
-<script src="./trials.js?v=312"></script>
+<script src="./trials.js?v=335"></script>
 <script src="./herd.js?v=326"></script>
 <script src="./sanctuary.js?v=326"></script>
 <script src="./habitat.js?v=157"></script>
@@ -2669,10 +2675,10 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./camp.js?v=333"></script>
 <script src="./controller.js?v=333"></script>
 <script src="./admin.js?v=179"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=271"></script><script src="./traffic.js?v=316"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=333"></script><script src="./routines.js?v=330"></script><script src="./characters.js?v=320"></script><script src="./townsfolk.js?v=296"></script><script src="./tamarack.js?v=323"></script><script src="./marksman.js?v=277"></script><script src="./trail.js?v=333"></script><script src="./giants.js?v=329"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=307"></script><script src="./phone-screen.js?v=319"></script><script src="./spawn.js?v=332"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=333"></script><script src="./workbench.js?v=321"></script><script src="./play.js?v=332"></script><script src="./flood.js?v=318"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=315"></script>
+<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=335"></script><script src="./traffic.js?v=316"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=333"></script><script src="./routines.js?v=330"></script><script src="./characters.js?v=320"></script><script src="./townsfolk.js?v=296"></script><script src="./tamarack.js?v=323"></script><script src="./marksman.js?v=277"></script><script src="./trail.js?v=333"></script><script src="./giants.js?v=329"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=307"></script><script src="./phone-screen.js?v=319"></script><script src="./spawn.js?v=332"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=333"></script><script src="./workbench.js?v=321"></script><script src="./play.js?v=332"></script><script src="./flood.js?v=318"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=335"></script>
 <script src="./rest-shapes.js?v=297"></script><script src="./field-items.js?v=333"></script>
 <script src="./submarine.js?v=319"></script>
-<script src="./bodies.js?v=330"></script><script src="./pieces.js?v=330"></script><script src="./crumple.js?v=317"></script><script src="./buggy.js?v=333"></script><script src="./parkour.js?v=326"></script><script src="./journeys.js?v=326"></script>
+<script src="./bodies.js?v=330"></script><script src="./pieces.js?v=330"></script><script src="./crumple.js?v=317"></script><script src="./buggy.js?v=335"></script><script src="./parkour.js?v=326"></script><script src="./journeys.js?v=326"></script>
 <script src="./sandbox.js?v=179"></script>
 <script src="./survey.js?v=279"></script>
 <script src="./event-watch.js?v=327"></script>
@@ -2680,7 +2686,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./wild-rules.js?v=312"></script>
 <script src="./wildlife-clock.js?v=312"></script>
 <script src="./quick-find.js?v=332"></script>
-<script src="./dials.js?v=323"></script>
+<script src="./dials.js?v=335"></script>
 <script src="./trip-guide.js?v=286"></script>
 <script src="./field-check.js?v=297"></script>
 <script src="./action-dial.js?v=220"></script>
@@ -2689,7 +2695,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./shockwave.js?v=330"></script>
 <script src="./wildfire.js?v=333"></script>
 <script src="./world-events.js?v=314"></script>
-<script src="./god.js?v=330"></script>
+<script src="./god.js?v=335"></script>
 <script src="./quest-film.js?v=326"></script>
 <script src="./lessons.js?v=319"></script>
 <script src="./game-check.js?v=333"></script><script src="./game-list.js?v=333"></script><script src="./game-cast.js?v=333"></script><script src="./games.js?v=333"></script>
@@ -2709,6 +2715,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./play-time.js?v=282"></script>
 <script src="./fix-desk.js?v=332"></script>
 </template>
-<script src="./account.js?v=282"></script>
-<script src="./world-vault.js?v=323" onerror="document.getElementById('phase').textContent='World loader unavailable';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script><output id="waterAdvance" role="status" hidden></output>
+<script src="./settings.js?v=335"></script>
+<script src="./account.js?v=335"></script>
+<script src="./world-vault.js?v=335" onerror="document.getElementById('phase').textContent='World loader unavailable';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script><output id="waterAdvance" role="status" hidden></output>
 </body></html>

@@ -1,5 +1,20 @@
 # No Man’s Craft
 
+## Settings are remembered by default
+
+`public/settings.js` loads first and keeps the player's menu choices on this
+computer under `nmc.setting.*`, written at once. A new switch uses
+`playerSettings.get(name)` and `.set(name,value)`, or `data-keep="name"` on a
+checkbox, slider or list in shell.html. Older switches keep their own
+`localStorage` keys, which work the same way. `source/test-settings.mjs` fails
+for a menu switch that is not listed there with the place that keeps it.
+
+The world vault still writes the older settings into the world, so world files
+and online saves are unchanged. When a world opens, `fill` puts the player's
+copy over it. `device` settings are the same everywhere. `rules` (Dev lab, sky,
+ship setup, lights, pet nudging) may differ between worlds, and a world without
+its own starts with the last choice. The shared world never takes a player's sky.
+
 ## Update things at the rate you notice
 
 - `source/notice.h` holds the one rule for how often a moving thing is worked on: again once something on it could have moved about two pixels. Animals, people, companions, bodies, the dragon, floods and fires ask it. Scripts use `alpine.notice`. Don't add another distance table; see [docs/notice.md](docs/notice.md).
