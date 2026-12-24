@@ -23,9 +23,9 @@
 
 ## Build 292
 
-- The trailer is at the top of `/homepage` and nowhere in the game, so opening the game loads none of it. Until someone presses Watch the page has only its poster, `public/home/trailer.webp` (`preload="none"`).
-- Static files may be 25 MB at most and are served whole, while Safari needs byte ranges to play a film. So the film ships as parts, `public/home/trailer-*.part`, listed with their sizes in `worker/film-parts.js`. `/home/trailer.mp4` isn't a file: `worker/film.js` joins the parts and answers ranges.
-- To change the film, make an H.264 and AAC MP4 with `-movflags +faststart` and run `node source/split-film.mjs film.mp4`, replace the poster, and raise `?v=` on both in `source/homepage.html`. The film is cached for a year by that address. Run `node source/test-film.mjs`.
+- The trailers are at the top of `/homepage` and nowhere in the game, so opening the game loads none of them. Until someone presses Watch the page has only their posters, such as `public/home/events.webp` (`preload="none"`).
+- Static files may be 25 MB at most and are served whole, while Safari needs byte ranges to play a film. So each film ships as parts, `public/home/<name>-*.part`, listed with their sizes in `worker/film-parts.js`. `/home/<name>.mp4` isn't a file: `worker/film.js` joins the parts and answers ranges. The names are `events` (first on the page) and `trailer`.
+- To change the film, make an H.264 and AAC MP4 with `-movflags +faststart` and run `node source/split-film.mjs <name> film.mp4`, replace the poster, and raise `?v=` on both in `source/homepage.html`. The film is cached for a year by that address. Run `node source/test-film.mjs`.
 
 ## Build 283
 

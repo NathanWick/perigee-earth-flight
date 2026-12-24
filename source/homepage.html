@@ -8,15 +8,15 @@
 <meta name="description" content="What you can do in No Man’s Craft and how to do it, with a controller, a keyboard or a touch screen.">
 <meta property="og:title" content="No Man’s Craft">
 <meta property="og:description" content="Build, explore, tame animals, shape rivers and fly to other planets, right in your browser.">
-<meta property="og:image" content="https://nomanscraft.com/home/trailer.webp">
+<meta property="og:image" content="https://nomanscraft.com/home/events.webp">
 <link rel="icon" href="./favicon.svg?v=100">
-<link rel="preload" as="image" href="./home/trailer.webp?v=292">
-<link rel="stylesheet" href="./home/home.css?v=292">
+<link rel="preload" as="image" href="./home/events.webp?v=307">
+<link rel="stylesheet" href="./home/home.css?v=307">
 </head>
 <body>
 <nav class="bar" aria-label="Page">
  <a class="home" href="#top">No Man’s Craft</a>
- <div class="links"><a href="#trailer">Trailer</a><a href="#players">Players</a><a href="#start">Start</a><a href="#mechanics">Things to do</a><a href="#controls">Controls</a><a href="#places">Places</a><a href="#new">What’s new</a></div>
+ <div class="links"><a href="#trailer">Trailers</a><a href="#players">Players</a><a href="#start">Start</a><a href="#mechanics">Things to do</a><a href="#controls">Controls</a><a href="#places">Places</a><a href="#new">What’s new</a></div>
  <a class="play" href="./">Play</a>
 </nav>
 <header id="top">
@@ -27,8 +27,12 @@
    <div class="go"><a class="play" href="./">Play now</a><a class="second" href="./world">Join the shared world</a></div>
   </div>
   <div class="film" id="trailer">
-   <video src="./home/trailer.mp4?v=292" poster="./home/trailer.webp?v=292" width="1920" height="1080" preload="none" controls playsinline aria-label="No Man’s Craft trailer"></video>
-   <button id="watch" hidden><span>Watch the trailer</span> <small>2 min, with sound</small></button>
+   <video src="./home/events.mp4?v=307" poster="./home/events.webp?v=307" width="1920" height="1080" preload="none" controls playsinline aria-label="No Man’s Craft events trailer"></video>
+   <button class="watch" hidden><span>Watch the new trailer</span> <small>3 min, with sound</small></button>
+  </div>
+  <div class="film second-film">
+   <video src="./home/trailer.mp4?v=292" poster="./home/trailer.webp?v=292" width="1920" height="1080" preload="none" controls playsinline aria-label="No Man’s Craft first trailer"></video>
+   <button class="watch" hidden><span>Watch the first trailer</span> <small>2 min, with sound</small></button>
   </div>
  </div>
 </header>
@@ -200,6 +204,6 @@
 </section>
 </main>
 <footer class="wrap"><a class="play" href="./">Play now</a><a href="#top">Back to top</a></footer>
-<script src="./home/home.js?v=292"></script>
+<script src="./home/home.js?v=307"></script>
 </body>
 </html>
