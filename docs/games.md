@@ -7,7 +7,7 @@ The world runs by itself. A game sits on top of it. It may put its own things in
 | `public/signals.js` | The world reports plain facts: an animal was killed, 5 m were walked. It never knows who listens. | It only reports |
 | `public/game-cast.js` | `createCast` moves a game's own actors and reports what happens to them. Knows nothing about scores. | Only its own actors, which leave with the game |
 | `public/games.js` | `gameRun` plays the rules of one game. `games` connects it to the clock, the card, the screen and the Games dial. | No |
-| `public/game-list.js` | Every game, as data. | `wild` sets how many animals there are while it runs |
+| `public/game-list.js` | Every game, as data. | `wild` sets how many animals there are while it runs, `charisma` how they take to the player |
 
 With no game running, nobody listens, facts are not even worked out and no timer runs. Never put points, timers or goals in physics, animal, vehicle or terrain code. If a game needs to know something new, add a signal.
 
@@ -30,6 +30,7 @@ Add an entry to `gameList`. It appears in the Games dial by itself. This one is 
 - `modes`: the choices in the dial. `set` replaces starting values. Every game needs at least one.
 - `minutes`: the time limit. Leave it out for no limit, and then give the game an `end`.
 - `show`: labels and texts on the card. `equip` (optional) is a tool number to hand over at the start. `solo:true` keeps it out of co-op.
+- `charisma` (optional): how animals take to the player while the game runs. Everyone starts with 1: most animals don't mind them. A hunt sets 0, so animals keep away and run. Above 1 even shy kinds come close.
 - `end`: a list of conditions. The game ends when one is true.
 - `results`: the first row whose `if` is true is shown. The last row has no `if`. `tone` is `good` or `bad`.
 
