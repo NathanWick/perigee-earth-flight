@@ -2054,8 +2054,13 @@ window.onkeydown=e=>{
     (e.code==='KeyG'&&globalThis.cargo?.grab?.()))){e.preventDefault();return}
  }
  if(['petName','wildSearch','worldName'].includes(e.target.id)&&e.code!=='Escape')return
+<<<<<<< HEAD
  if(started&&!paused&&!panel&&s.walk&&e.shiftKey&&(e.code==='Digit1'||e.code==='Digit2')&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
   e.preventDefault();if(!e.repeat)trail.select(e.code==='Digit2'?17:15)
+=======
+ if(started&&!paused&&!panel&&s.walk&&e.shiftKey&&e.code==='Digit1'&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
+  e.preventDefault();if(!e.repeat)trail.select(15)
+>>>>>>> origin/main
   return
  }
  if(started&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!e.shiftKey&&!paused&&!panel&&(!e.repeat&&globalThis.tripGuide?.key(e.code)||buggy.levelKey?.(e.code,e.repeat))){e.preventDefault();return}
