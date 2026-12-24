@@ -25,7 +25,11 @@ export default {
   },
   {
    "path": "/home/events-3.part",
-   "size": 8318955
+   "size": 20971520
+  },
+  {
+   "path": "/home/events-4.part",
+   "size": 17026604
   }
  ]
 }
