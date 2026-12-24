@@ -3185,35 +3185,25 @@ void explorers(){
    }
    if(kit[4]){V p=pos(.33f,.3f,1.44f);rod(pos(0,.31f,.78f),p,.029f,.043f,boot);grove::flame(p,.15f,.45f);}
   }
+  // Beyond the full rig a friend is still the same person, on a simple gait.
+  auto &doll=grove::person::doll;doll.start(style?style:11);
+  doll.whole=true;doll.eyes=pos(0,0,1.72f);doll.hips=pos(-.08f,0,.90f);doll.across=axisY*-1;doll.up=axisZ;doll.gaze=axisX;doll.pace=swing;doll.sit=0;
   for(int j=-1;j<=1;j+=2){
-   V foot=pos(swing*.29f*j,j*.115f,.106f);
-   if(d<38)foot.z=legSupport(foot.x,foot.y,z,.19f)+.106f+.13f*mx(0,cos1(T*12)*j)*sm(0,5,q[4]);
-   V knee=mix(foot,pos(0,j*.115f,.88f),.49f)+axisX*(.087f+.11f*brace);
-   rod(knee,foot,.088f,.070f,boot);rod(pos(0,j*.108f,.90f),knee,.105f,.082f,blue);
-   oval(foot,{.17f,.102f,.10f},boot);
-   V hand=pos(-swing*.29f*j,j*.305f,.803f);
+   const int k=j>0; // +1 is their left
+   V foot=pos(swing*.29f*j,j*.115f,.111f);
+   if(d<38)foot.z=legSupport(foot.x,foot.y,z,.19f)+.111f+.13f*mx(0,cos1(T*12)*j)*sm(0,5,q[4]);
+   doll.leg[k]=true;doll.hip[k]=pos(-.08f,j*.108f,.90f);doll.ankle[k]=foot;doll.toe[k]=axisX;doll.level_[k]=axisY*-1;
+   doll.knee[k]=mix(foot,doll.hip[k],.5f)+axisX*(.087f+.11f*brace);
+   V hand=pos(-swing*.29f*j+.04f,j*.30f,.90f);
    if(j<0&&tool)hand=pos(.14f,-.31f,1.05f);
    hand=hand+axisY*(j*.16f*brace)+axisZ*(.13f*brace);
-   V arm=pos(0,j*.235f,1.32f),joint=mix(arm,hand,.52f)-axisX*(.115f+.06f*swing*j);
-   rod(arm,joint,.088f,.068f,suit);rod(joint,hand,.070f,.055f,suit);
-   oval(hand,{.058f,.056f,.076f},boot);
+   doll.arm[k]=true;doll.shoulder[k]=pos(0,j*.235f,1.40f);doll.wrist[k]=hand;
+   doll.elbow[k]=mix(doll.shoulder[k],hand,.52f)-axisX*(.115f+.06f*swing*j);
+   oval(hand+norm(hand-doll.elbow[k])*.05f,{.040f,.038f,.050f},rgb(grove::skinTone(style?style:11,kit[1])&0xffffff));
   }
-  if(style&&d<16&&count<CAP-62000){
-   grove::outfit::body(style,pos(0,0,1.69f),pos(0,0,.87f),axisY*-1,axisZ,axisX,swing);continue;
-  }
-  // Beyond the full rig a friend is still a person: coat, pack, face and hair.
-  rod(pos(0,0,.86f),pos(0,0,1.16f),.168f,.160f,(armor&2)?blue:suit,8);
-  oval(pos(.004f,0,1.23f),{.142f,.215f,.225f},(armor&2)?blue:suit,9);
-  oval(pos(-.18f,0,1.18f),{.095f,.140f,.200f},boot,7);
-  auto face=person;
-  if(style){
-   auto &skin=grove::outfit::looks[style];
-   face.hair=skin.hair;face.hat=grove::people::Bare;face.beard=0;
-   if(d<65)grove::gear(style,pos(0,0,1.66f),axisX,axisY*-1,axisZ,pos(-.23f,0,1.66f),swing);
-  }
-  face.skin=grove::skinTone(style,kit[1]);
-  if(armor&1)oval(pos(0,0,1.64f),{.215f,.210f,.225f},rgb(0xc49458),9);
-  else grove::people::head(face,{pos(0,0,1.655f),axisY*-1,axisX,axisZ,1.13f},axisX,0,.5f,0,0);
+  doll.finish(d<65?1:0);
+  if(armor&1)oval(pos(0,0,1.70f),{.165f,.150f,.185f},rgb(0xc49458),9);
+  if(armor&2)rod(pos(0,0,1.08f),pos(0,0,1.44f),.185f,.215f,rgb(0xbd722c),8);
  }
 }
 #include "weather-field.h"

@@ -575,47 +575,12 @@ Livery wear(const Look &l){return {l.coat,l.trousers,l.boots,l.trim,l.lining};}
 // joints, hands and tools. Slot 0 is this player, 1 to 11 the others in a room.
 struct Guise {bool on,mask;Look look;Shape shape;float head,wide,tall,hem,open,smile;};
 Guise guises[12];const Guise *guise=nullptr;
+int slotNow=0;
 void disguise(int slot){
+ slotNow=slot;
  guise=guises[slot].on?guises+slot:nullptr;
  wornSkin=guise?guise->look.skin|0xff000000u:0;wornMask=guise&&guise->mask;
  if(guise)guestLivery=wear(guise->look);
 }
 void mask(const Frame &g,V gaze,float pace,int detail); // trolls, in outposts.h
-void explorer(V o,V hip,V r,V u,V gaze,float pace,bool bareHead){
- Look l=guise?guise->look:crew[chosen];l.skin=skinTone(11,pilot[40])&0xffffff;
- Shaped mine(guise?guise->shape:Shape{});
- V spine=o-hip;const float z=root(dot(spine,spine))/.82f;spine=norm(spine);
- const float wide=mix(1.30f,1.17f,l.build);
- V f=norm(cross(spine,r));r=norm(cross(f,spine));
- Frame b={hip,r*wide,f*1.14f,spine*(1.09f*z),1};
- V d=o-(eye-modelTile);const int detail=dot(d,d)<sq(closeUp())?2:1;
- Frame h;h.p=o-u*.052f;h.s=1.13f;
- h.f=norm(gaze);h.r=norm(cross(h.f,u));h.u=cross(h.r,h.f);
- if(guise){
-  // A large head grows up from the same neck.
-  h.p=h.p+u*(.17f*(guise->head*guise->tall-1));h.s*=guise->head;
-  h.r=h.r*guise->wide;h.u=h.u*guise->tall;
- }
- const float shut=sm(.988f,.998f,cos1(T*1.21f+chosen*1.7f));
- clothes(l,b,h.at(0,-.022f,-.080f),guise?guise->hem:-.12f,guise?guise->open:.30f,pace,detail);
- if(guise&&guise->mask){if(bareHead)mask(h,norm(gaze),pace,detail);}
- else if(bareHead)head(l,h,norm(gaze),shut,guise?guise->smile:.62f,.5f*pace+.12f*sin1(T*1.4f+chosen),detail);
- V x=axisX,y=axisY,w=axisZ;axisX=b.f;axisY=b.r;axisZ=b.u;
- const V ink=rgb(0x2a2630),trim=rgb(l.trim),canvas=mix(rgb(l.trousers),rgb(l.lining),.28f);
- for(int k=-1;k<=1;k+=2){
-  oval(b.at(.226f/wide*k,-.006f,.455f),{.080f,.084f,.074f},rgb(l.coat),11);
-  V p[]={b.at(.105f*k,-.10f,.485f),b.at(.112f*k,.02f,.512f),b.at(.118f*k,.128f,.420f),b.at(.128f*k,.150f,.300f),b.at(.150f*k,.105f,.180f),b.at(.160f*k,-.07f,.120f)};
-  float s[]={.019f,.019f,.019f,.019f,.017f,.015f};
-  strand(p,s,6,ink,ink,6);
-  V clip=b.at(.121f*k,.158f,.370f);plate(clip,b.r*.022f,b.u*.014f,b.f*.012f,trim);
- }
- // Day pack with a top roll, pocket and side bottle.
- oval(b.at(0,-.190f,.275f),{.090f,.128f,.185f},canvas,12);
- oval(b.at(0,-.248f,.190f),{.052f,.092f,.080f},canvas*.86f,10);
- rod(b.at(-.150f,-.195f,.475f),b.at(.150f,-.195f,.475f),.054f,.054f,rgb(l.coat)*.92f,11);
- for(int k=-1;k<=1;k+=2){oval(b.at(.150f*k,-.195f,.475f),{.046f,.014f,.049f},trim,9);
-  rod(b.at(.080f*k,-.195f,.475f),b.at(.096f*k,-.195f,.475f),.057f,.057f,ink,10);}
- rod(b.at(.140f,-.180f,.130f),b.at(.140f,-.180f,.270f),.032f,.032f,trim,9);rod(b.at(.140f,-.180f,.270f),b.at(.140f,-.180f,.300f),.020f,.018f,ink,8);
- axisX=x;axisY=y;axisZ=w;
-}
 }

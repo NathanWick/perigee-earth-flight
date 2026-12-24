@@ -25,9 +25,13 @@ const characters=(()=>{
  const cuts='short ponytail curls bob bun cropped braids swept bald spikes beehive jagged'.split(' ')
  const hats='none brim knit goggles helmet headset cap hood'.split(' ')
  const gears='spear satchel binoculars rope none'.split(' ')
+ // Faces and bodies are sculpted in source/person-mesh.py. Without one named,
+ // the look decides: hair, beard, build, skin and height.
+ const visages='any square lean boyish soft clear bright strong calm weathered wise hearty young'.split(' ')
+ const bodies='any man woman'.split(' ')
  const colours='skin hair streak iris coat lining shirt trousers boots trim'.split(' ')
  const plain={skin:0xf0bd98,hair:0x4b2f26,streak:0x6b4a38,iris:0x4d86b8,coat:0x4d86b8,lining:0xf6f0e6,shirt:0xf6f0e6,trousers:0x34507e,boots:0x4a2f26,trim:0xffb937,
-  cut:'short',hat:'none',beard:0,build:.4,height:1,head:1,headWide:1,headTall:1,eyes:1,shoulders:1,legs:1,belly:0,hem:.13,open:.3,gear:'none',smile:.5,form:'person'}
+  cut:'short',hat:'none',beard:0,build:.4,height:1,head:1,headWide:1,headTall:1,eyes:1,shoulders:1,legs:1,belly:0,hem:.13,open:.3,gear:'none',smile:.5,form:'person',face:'any',body:'any'}
  const list=[],byId=new Map(),byWire=new Map(),roles=new Map(),wardrobe=[]
  const room=128,row=32
  let version=0,mesh=null
@@ -37,7 +41,7 @@ const characters=(()=>{
   unknown('look',look,plain)
   const l={...plain,...look}
   const r=[...colours.map(k=>l[k]),pick(cuts,l.cut,'cut'),pick(hats,l.hat,'hat'),l.beard,l.build,l.height,l.head,l.headWide,l.headTall,l.eyes,l.shoulders,l.legs,l.belly,l.hem,l.open,
-   pick(gears,l.gear,'gear'),l.smile,+(pick(['person','troll'],l.form,'form')===1)]
+   pick(gears,l.gear,'gear'),l.smile,+(pick(['person','troll'],l.form,'form')===1),pick(visages,l.face,'face'),pick(bodies,l.body,'body')]
   if(!r.every(Number.isFinite))throw new Error('A look needs plain numbers')
   return r
  }
@@ -124,7 +128,7 @@ const characters=(()=>{
  // Call this when the land changes under people whose place may be missing.
  const refresh=()=>{version++}
  const find=id=>byWire.get(id)||byId.get(id)||globalThis.routines?.find(id)
- return {add,outfit,role,attach,refresh,wear,sign,looks,signed:n=>signs.get(n)||'',redress:dress,list,cuts,hats,gears,ordinary,plain,get version(){return version},
+ return {add,outfit,role,attach,refresh,wear,sign,looks,signed:n=>signs.get(n)||'',redress:dress,list,cuts,hats,gears,visages,bodies,ordinary,plain,get version(){return version},
   // By saved id, for anyone, also a person this build no longer knows.
   find,name:(id,kind)=>find(id)?.name||(kind===3?'Sentinel':'Visitor')}
 })()
