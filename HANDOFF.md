@@ -409,6 +409,16 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 - Timber beyond about 25 m is drawn in five parts that each keep their own pose (`timberPart` in `source/grove-parts.h`, `farTimber` in `source/surface.h`), one refresh per frame. Near and far overlap by more than either can fall behind: if you raise `travel` or the near distance, raise `overlap` too. The renderer opts in with `timberParts()`. Software drawing, the map, flight and caves keep the single layer. Run `node source/test-far-timber.mjs`.
 - The ranges in `terrainBands` are now two far terrain borders, three forest parts, then five timber parts. Timber layers carry `timber` in `public/alpine.js` and draw as Blocks.
 
+## Co-op: what friends share
+
+- `/api/crew` answers 400 to a request it can't read, and stores none of it. `crewRefused` in `public/coop.js` then sends no poses for a few seconds, then one queued action at a time, and drops only the one at fault (`forge.refuse`, `liveWorld.refuse`). Before this one bad number ended the connection for good. Anything new in the packet still needs its check in `worker/session.js` first.
+- Optional parts of a pilot's snapshot are 21 motion, 22 the vehicle being driven, 23 standing vehicles and 24 the stance.
+- A standing vehicle has one owner, whose game moves it and sends it (`standing`, up to eight). In every other game it is a normal member of `fleet()` marked `guest`, placed by `follow`. Boarding or hitting it calls `claim`, event 11. The first claim in room order wins, and the other driver steps out. They leave with their owner and are never saved.
+- `stance()` in `public/session.js` and `Held` in `source/giants.h` list the same six: crouching, swimming, riding (with the animal), wings, seated, climbing. `crewRig` puts them on the pilot rig. The animal is drawn by `prepare` in `public/companions.js`. While seated, `snapshot()` sends the seat's place.
+- Event 12 turns a village door, 13 picks a crop, and 5 for a known animal moves it to where its rider got off. Dive scenes draw `explorers()` too.
+- On purpose each player keeps their own: backpack and resources, vehicle dents, quests, God mode and disasters from its menu, gardens, time travel. A room stays on the world's first day, so nothing ages. Animals more than 90 m from everyone may differ.
+- `source/test-crew.mjs` covers the service, `source/test-crew-recovery.mjs` the recovery, and `source/test-coop-play.mjs` plays all of it with two browsers.
+
 ## Build 248
 
 - `public/lessons.js` holds eleven hands-on lessons. Each step has text, a `done` check and an optional tip. Controls are written `{controller|keyboard|touch}`. The card only watches: game code reports actions with one optional call, `globalThis.lessons?.mark('place',…)`, and everything else is read from live state (`fieldcraft.building` is new for this).

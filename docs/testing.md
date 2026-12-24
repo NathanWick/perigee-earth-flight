@@ -131,6 +131,8 @@ Use a fresh browser profile for each run. The Python scripts require Playwright 
 - `python3 source/test-pad-surfaces.py http://127.0.0.1:3000/` exercises the controller menus with simulated input, including Cinema, the guide, settings and equipment.
 - `node source/test-people.mjs` checks village trolls, the human residents and crew faces: vertex budget by distance, a full room, low detail, the wave, and that nobody in a room shares a face. In the game, walk up to Mira, Rowan and Ivo and look for a wave or a raised staff on arrival. Switch Settings > Village and look again.
 - `node source/test-crew.mjs` checks the built co-op worker. Run `npm run build` first.
+- `node source/test-crew-recovery.mjs` checks that a refused co-op request gives up only the part at fault.
+- `node source/test-coop-play.mjs http://127.0.0.1:3000 /tmp` plays two friends in one private room of a running local game. Never point it at the live site.
 - `node source/test-fixes.mjs` checks who can send a fix request, its delivery and retry, and answers, against the built worker.
 - `node source/test-homepage.mjs` checks the guide at `/homepage` against a fresh `npm run build`. If you change a control, change it in `source/homepage.html` too. Choose each device on the page and look at it at phone width.
 - `node source/test-players.mjs` checks the `/world` address, names, passwords, online saves and idle room writes against the built worker.

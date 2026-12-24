@@ -34,7 +34,7 @@ const beside=async(name,back=3)=>{
  if(shots){await b.waitForTimeout(700);await shot(name)}
 }
 try{
- const key=await a.evaluate(()=>{startRoom(civic.invite(keygen()),false);return room})
+ const key=await a.evaluate(()=>{$('host').click();return room})
  await until(a,'joined')
  await b.evaluate(k=>startRoom(k,true),key);await until(b,'joined&&peers.size===1');await until(a,'peers.size===1')
  await a.evaluate(()=>{go(-40,-60);s.climate=1;roomSky.change('sky')});await b.evaluate(()=>go(-48,-60,Math.PI/2))
