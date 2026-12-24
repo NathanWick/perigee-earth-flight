@@ -29,16 +29,24 @@
 // The trailers. Nothing of a film is fetched before the visitor asks, and it
 // then plays with sound. Without this script the browser's own controls remain.
 for(const film of document.querySelectorAll('.film')){
- const video=film.querySelector('video'),watch=film.querySelector('.watch')
+ const video=film.querySelector('video'),watch=film.querySelector('.watch'),cover=film.querySelector('.cover')
  video.controls=false;watch.hidden=false
  const begin=()=>{
-  watch.hidden=true;video.controls=true
+  watch.hidden=true;video.controls=true;film.classList.add('on');if(cover)cover.hidden=true
   for(const other of document.querySelectorAll('.film video'))if(other!==video)other.pause()
  }
  watch.onclick=()=>{begin();video.focus();video.play().catch(()=>{})}
  video.addEventListener('play',begin)
- video.addEventListener('ended',()=>{if(!document.fullscreenElement){video.controls=false;watch.hidden=false;video.load()}})
+ video.addEventListener('ended',()=>{if(!document.fullscreenElement){video.controls=false;watch.hidden=false;film.classList.remove('on');if(cover)cover.hidden=false;video.load()}})
 }
+// The photos open large, one at a time.
+(()=>{
+ const box=document.getElementById('photo'),large=box.querySelector('img'),name=box.querySelector('p')
+ for(const b of document.querySelectorAll('[data-photo]'))b.onclick=()=>{
+  const small=b.querySelector('img');large.src=small.currentSrc||small.src;large.alt=small.alt;name.textContent=b.textContent;box.showModal()
+ }
+ box.onclick=()=>box.close()
+})();
 // Who is playing. Names come from players, so they are only ever set as text.
 (()=>{
  const sum=document.getElementById('playersSum'),lists=document.getElementById('playersLists')
