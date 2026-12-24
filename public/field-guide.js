@@ -55,21 +55,21 @@ globalThis.fieldGuide=(()=>{
   return el
  }
  const storage=()=>globalThis.worldVault||localStorage
- let seedArt=[],pins=[],done=new Set(),cards=[],rows=[],page=0,index=0,registered=false,dirty=true
- let padButtons=null,held='',repeat=0,stamp=0,turn=0
+ let seedArt=[],pins=[],done=new Set(),cards=[],rows=[],page=1,index=0,registered=false,dirty=true
+ let family_='All',padButtons=null,held='',repeat=0,stamp=0,turn=0
  const scans=new Map(),routes=new Map(),dist=(p,x,y)=>Math.hypot(p.x-x,p.y-y)
  const meters=d=>d>=1000?(d/1000).toFixed(d<10000?2:1)+' km':Math.round(d)+' m'
  const pinIndex=c=>pins.indexOf(c.id)
  const climate=()=>globalThis.worldClimate?.current?.()||{}
  const root=node('dialog'),hud=node('div')
  root.id='fieldGuide';hud.id='fieldCompass';hud.hidden=true
- root.setAttribute('aria-label','Wildlife Rolodex')
+ root.setAttribute('aria-label','Field guide')
  document.body.append(root);$('hud').append(hud)
  root.innerHTML=`
  <div class="fg-shell">
   <div class="fg-header">
    <div class="fg-emblem"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="19" stroke="currentColor" stroke-width="1.5" fill="none"/><path d="M22 0v7M22 37v7M0 22h7M37 22h7" stroke="currentColor" stroke-width="2"/><path d="M32 9L26 26 12 35 18 18Z" fill="currentColor"/><circle cx="22" cy="22" r="3" fill="#113d43"/></svg></div>
-   <div class="fg-title"><small>FIELD GUIDE</small><h2>Wildlife Rolodex</h2></div>
+   <div class="fg-title"><small class="fg-seen"></small><h2>Field guide</h2></div>
    <div class="fg-where"><strong></strong><span></span></div>
    <button class="fg-exit" aria-label="Close field guide">×</button>
   </div>
@@ -77,13 +77,14 @@ globalThis.fieldGuide=(()=>{
   <div class="fg-body">
    <div class="fg-browser">
     <div class="fg-search"><input type="search" aria-label="Search cards" placeholder="Search field guide…" maxlength="80"><small></small></div>
+    <div class="fg-kinds" role="group" aria-label="Kinds of animals"></div>
     <div class="fg-grid" role="group" aria-label="Field cards"></div>
    </div>
-   <div class="fg-focus"><div class="fg-notes"></div><button class="fg-pin"></button></div>
+   <div class="fg-focus"><div class="fg-notes"></div><div class="fg-do"></div></div>
   </div>
   <div class="fg-help"></div>
  </div>`
- const part=c=>root.querySelector('.fg-'+c),grid=part('grid'),notes=part('notes'),button=part('pin'),search=root.querySelector('input')
+ const part=c=>root.querySelector('.fg-'+c),grid=part('grid'),notes=part('notes'),actions=part('do'),search=root.querySelector('input')
  function restore(){
   let saved
   try{saved=JSON.parse(storage().getItem(keyName)||'{}')}catch{}
@@ -128,6 +129,14 @@ globalThis.fieldGuide=(()=>{
   const trip=globalThis.marketTrip?.card?.()
   if(trip)cards.unshift(trip)
   dirty=false
+ }
+ const fold=v=>String(v).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+ // The words a search looks through: names, places, habits and tracks.
+ function about(c){
+  const life=isAnimal(c)?lifeProfiles[c.type]:null
+  return fold([c.name,c.kind,c.kind==='animal'?(c.mystical?'mystical':'real'):'',c.description,c.job?.ranger,c.set,c.biomes?.join(' '),
+   ...life?[life.family,reserves[life.area][0],life.habitat,life.tracks,life.response,life.food,life.home,life.form,life.territorial?'territorial':'',
+    {night:'nocturnal night',day:'diurnal day',dawn:'crepuscular dawn dusk'}[life.active]]:[]].join(' '))
  }
  const get=id=>cards.find(c=>c.id===id)
  function localFit(card,weather){
@@ -178,9 +187,8 @@ globalThis.fieldGuide=(()=>{
  function detail(){
   const c=rows[index]
   notes.replaceChildren()
-  button.hidden=!c
+  actions.hidden=!c
   if(!c)return
-  const pinned=pinIndex(c)>=0
   const portrait=landscape(c),head=node('div','fg-info')
   const family=c.kind==='animal'?(c.mystical?'Mystical':c.type===143?'Extinct · speculative':'Real'):status(c)
   head.append(node('small',null,family+'  /  '+(c.job?.ranger||c.set||c.biomes?.[0]||c.pack||'World')),node('h3',null,c.name))
@@ -256,9 +264,40 @@ globalThis.fieldGuide=(()=>{
   const route=routes.get(c.id)
   if(route)line('Tracking',route.note||route.name)
   notes.append(portrait,head);notes.scrollTop=0
-  button.disabled=!pinned&&(pins.length>=limit||c.owned||c.complete||done.has(c.id))
-  button.textContent=pinned?'★  Stop tracking':c.owned?'Already owned':c.complete||done.has(c.id)?'Completed':pins.length>=limit?'Unpin a card first':'⚑  Track '+(c.job&&!c.job.active?c.job.ranger:'on compass')
-  button.classList.toggle('fg-marked',pinned)
+  actions.replaceChildren(...choices(c).map(o=>{
+   const b=node('button','fg-act'+(o.main?' fg-main':'')+(o.on?' fg-marked':''))
+   b.dataset.do=o.id;b.disabled=!!o.reason;b.title=o.reason||o.tip||''
+   b.append(node('span',null,o.name),node('kbd',null,typeof pad!=='undefined'&&pad.using?pad.legend(o.pad):o.key))
+   b.onclick=o.run
+   return b
+  }))
+  const why=choices(c).find(o=>o.main&&o.reason)
+  if(why)actions.append(node('small','fg-why',why.reason))
+ }
+ // Everything a card can do, first the one that Enter and A choose. Each runs
+ // the same function as the rest of the game, so its rules stay in one place.
+ function choices(c){
+  const pinned=pinIndex(c)>=0
+  const track={id:'track',pad:'Y',key:'T',on:pinned,run:pin,
+   reason:!pinned&&(c.owned?'Already yours':c.complete||done.has(c.id)?'Completed':pins.length>=limit?'Unpin a card first':''),
+   name:pinned?'★  Stop tracking':'⚑  Track '+(c.job&&!c.job.active?c.job.ranger:'on compass')}
+  if(!isAnimal(c))return [{...track,main:true,pad:'A',key:'Enter'}]
+  const t=c.type,here=s.body===(globalThis.groundId||0)
+  const foot=!s.walk||!here||s.trip||s.climb?'Explore Earth on foot first':''
+  const act=run=>()=>{close();run()}
+  return [
+   {id:'spawn',main:true,pad:'A',key:'Enter',name:'Place one here',tip:'Stays 3 minutes. Adopt it to keep it.',reason:foot,run:act(()=>spawnLife.place(t))},
+   {id:'adopt',pad:'X',key:'F',name:'Adopt',tip:'It follows you',reason:foot,run:act(()=>companions.adopt(t))},
+   track,
+   {id:'visit',pad:'RT',key:'R',name:'Go to its home',tip:'Travel to '+reserves[lifeProfiles[t].area][0],reason:s.homing||s.trip?'Finish the current flight first':'',run:act(()=>wildlifeTrail.track(t))},
+   {id:'egg',pad:'LT',key:'E',name:'Take its egg',tip:'Aim and use it to hatch one, as often as you like',reason:foot,run:act(()=>trail.select(11,t))}
+  ]
+ }
+ const isAnimal=c=>c?.kind==='animal'&&Number.isInteger(c.type)&&!!species[c.type]&&!!lifeProfiles[c.type]
+ function perform(id){
+  const c=rows[index],o=c&&choices(c).find(o=>id?o.id===id:o.main)
+  if(!o)return
+  if(o.reason)notify(o.reason);else o.run()
  }
  function select(next){
   if(!rows.length)return
@@ -270,7 +309,7 @@ globalThis.fieldGuide=(()=>{
   detail()
  }
  function render(preserve=false){
-  const last=preserve&&rows[index]?.id,query=search.value.trim().toLowerCase()
+  const last=preserve&&rows[index]?.id,query=fold(search.value.trim())
   const weather=climate(),bio=['animal','plant','crop']
   const tabs=part('nav')
   tabs.replaceChildren()
@@ -280,6 +319,16 @@ globalThis.fieldGuide=(()=>{
    tabs.append(b)
   })
   tabs.children[page].scrollIntoView({block:'nearest',inline:'nearest'})
+  const wild=page===1&&!query
+  part('kinds').hidden=!wild
+  if(wild&&!part('kinds').children.length)for(const name of [...groups,'Not seen yet']){
+   const b=node('button',null,name)
+   b.onclick=()=>{family_=name;render()}
+   part('kinds').append(b)
+  }
+  for(const b of part('kinds').children)b.setAttribute('aria-pressed',String(b.textContent===family_))
+  const known=cards.filter(isAnimal)
+  part('seen').textContent=known.filter(c=>logged(c.type)).length+' OF '+known.length+' ANIMALS SEEN'
   let source=cards
   if(!query){
    if(page===0){
@@ -302,8 +351,12 @@ globalThis.fieldGuide=(()=>{
     }
    }else if(page===7)source=pins.map(id=>get(id)||{kind:'crew',id,name:'Unavailable'})
    else source=cards.filter(c=>[[],['animal'],['plant','crop'],['quest'],['mineral','cave','chest'],['gear'],['crew']][page].includes(c.kind))
+   if(wild&&family_!=='All')source=source.filter(c=>isAnimal(c)&&(family_==='Not seen yet'?!logged(c.type):family(c.type)===family_))
   }
-  rows=source.filter(c=>!query||[c.name,c.kind,c.kind==='animal'?(c.mystical?'mystical':'real'):'',c.description,c.job?.ranger,c.set,c.biomes?.join(' ')].join(' ').toLowerCase().includes(query))
+  const words=query.split(/\s+/)
+  rows=source.filter(c=>!query||words.every(w=>about(c).includes(w)))
+  // A card whose own name fits comes before one that only mentions the word.
+  if(query)rows.sort((a,b)=>fold(b.name).includes(query)-fold(a.name).includes(query))
   grid.replaceChildren()
   part('search').lastChild.textContent=rows.length+' '+(rows.length===1?'card':'cards')
   for(const [i,c] of rows.entries()){
@@ -314,7 +367,7 @@ globalThis.fieldGuide=(()=>{
     const star=node('span','fg-star','★');star.style.color=colors[p];b.append(star)
    }
    if(c.kind==='quest')b.append(node('small',null,status(c)))
-   if(c.kind==='animal')b.append(node('small',null,c.mystical?'Mystical':c.type===143?'Extinct · speculative':'Real'))
+   if(c.kind==='animal')b.append(node('small',null,c.mystical?'Mystical':isAnimal(c)&&logged(c.type)?'✓ Seen':isAnimal(c)?'Not seen yet':'Real'))
    b.onclick=()=>select(i)
    grid.append(b)
   }
@@ -322,12 +375,12 @@ globalThis.fieldGuide=(()=>{
   index=Math.max(0,rows.findIndex(c=>c.id===last))
   if(rows.length)select(index)
   else detail()
-  part('help').textContent=(typeof pad!=='undefined'&&pad.using?pad.legend('LB / RB  Tabs   ·   D-pad  Browse   ·   L3  Search   ·   A  Track   ·   B  Close'):'[ ]  Tabs     ·     Arrows  Browse     ·     Enter  Track     ·     F1  Close')+'     ·     '+pins.length+' / '+limit+' pinned'
+  part('help').textContent=(typeof pad!=='undefined'&&pad.using?pad.legend('LB / RB  Tabs   ·   D-pad  Browse   ·   L3  Search   ·   R3  Kinds   ·   View  Wildlife log   ·   B  Close'):'[ ]  Tabs     ·     Arrows  Browse     ·     /  Search     ·     G  Kinds     ·     L  Wildlife log     ·     Q  Close')+'     ·     '+pins.length+' / '+limit+' pinned'
  }
  function tab(i){page=(i+types.length)%types.length;search.value='';search.blur();render()}
  function pin(){
   const card=rows[index]
-  if(!card||button.disabled)return
+  if(!card||choices(card).find(o=>o.id==='track').reason)return
   const i=pinIndex(card)
   if(i>=0){globalThis.questFilm?.cancel(card.id);pins.splice(i,1);scans.delete(card.id);routes.delete(card.id)}
   else{pins.push(card.id);if(!card.job||card.job.active)globalThis.questFilm?.play(introduction(card))}
@@ -367,17 +420,19 @@ globalThis.fieldGuide=(()=>{
  }
  function key(e){
   const k=e.code
-  if(k==='Escape'||k==='F1'){if(!e.repeat)close()}
+  if(k==='Escape'||(k==='F1'||k==='KeyQ'||k==='Backquote')&&e.target!==search){if(!e.repeat)close()}
   else if(e.target===search&&!['ArrowDown','Enter'].includes(k)){e.stopPropagation();return}
   else if(k==='Enter'&&e.target===search){search.blur();select(index)}
   else if(k.startsWith('Arrow')){search.blur();move(k)}
   else if(k==='BracketLeft'||k==='BracketRight'||k==='Tab')tab(page+(k==='BracketLeft'||e.shiftKey?-1:1))
-  else if(k==='KeyQ')tab(3)
+  else if({KeyF:1,KeyT:1,KeyR:1,KeyE:1}[k]){if(!e.repeat)perform({KeyF:'adopt',KeyT:'track',KeyR:'visit',KeyE:'egg'}[k])}
+  else if(k==='KeyG')nextKind()
+  else if(k==='KeyL'&&!e.repeat)census()
   else if(k==='KeyD'&&!e.repeat)launchDive()
   else if(k==='KeyV'&&!e.repeat)watch()
   else if(k==='Slash')search.focus()
   else if(k==='PageDown'||k==='PageUp')notes.scrollBy(0,k==='PageDown'?150:-150)
-  else if((k==='Enter'||k==='Space')&&!e.repeat)pin()
+  else if((k==='Enter'||k==='Space')&&!e.repeat)perform()
   e.preventDefault();e.stopPropagation()
  }
  function gamepad(g){
@@ -388,19 +443,31 @@ globalThis.fieldGuide=(()=>{
   const d=b[12]||y<-.5?'ArrowUp':b[13]||y>.5?'ArrowDown':b[14]||x<-.5?'ArrowLeft':b[15]||x>.5?'ArrowRight':''
   if(edge(1)||edge(9))close()
   else if(edge(10)&&typeof padText!=='undefined')padText.open(search)
-  else if(edge(0))pin()
-  else if(edge(7))launchDive()
-  else if(edge(6))watch()
+  else if(edge(0))perform()
+  else if(edge(3))perform('track')
+  else if(edge(2))perform('adopt')
+  else if(edge(8))census()
+  else if(edge(11))nextKind()
+  else if(edge(7))isAnimal(rows[index])?perform('visit'):launchDive()
+  else if(edge(6))isAnimal(rows[index])?perform('egg'):watch()
   else if(edge(4)||edge(5))tab(page+(edge(4)?-1:1))
-  else if(edge(3))tab(3)
-  else if(edge(2))tab(7)
   else if(d&&(d!==held||now>repeat)){move(d);repeat=now+(held===d?120:310)}
   if(Math.abs(r)>.28)notes.scrollBy(0,r*11)
   held=d;padButtons=b
  }
- function open(kind){
+ function nextKind(){
+  if(page!==1||search.value){page=1;search.value=''}
+  else{const all=[...part('kinds').children].map(b=>b.textContent);family_=all[(all.indexOf(family_)+1)%all.length]}
+  render()
+ }
+ function census(){close();wildlifeClock.report()}
+ // The one book of everything alive or worth finding. `kind` picks the tab and
+ // `type` the animal to start on. Without them it opens where it was left.
+ function open(kind,type){
   if(root.open)return
   if(kind==='quest')page=3
+  if(kind==='animals')page=1
+  if(type!=null)family_='All'
   if(!paused)menu(true)
   $('menu').close()
   if(typeof panel!=='undefined'&&panel)openPanel('')
@@ -410,12 +477,12 @@ globalThis.fieldGuide=(()=>{
   where.lastChild.textContent=[w.weekday,w.date,w.time,w.season].filter(Boolean).join(' · ')
   padButtons=null;held='';search.value=''
   root.showModal();render(kind!=='quest')
+  if(type!=null){const i=rows.findIndex(c=>c.kind==='animal'&&c.type===type);if(i>=0)select(i)}
  }
  function close(){if(root.open){root.close();menu(false)}}
  part('exit').onclick=close
  root.oncancel=e=>{e.preventDefault();close()}
  search.oninput=()=>render()
- button.onclick=pin
  const seenDefaults=new Set(),passed=new Set()
  function enterDefaults(){
   for(const q of cards){

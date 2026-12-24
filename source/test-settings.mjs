@@ -67,7 +67,7 @@ localStorage.setItem('nmc.setting.'+lab,'{');v=await open();assert(v.getItem(lab
 // Every switch, slider and list in the menus, and where it is kept.
 const kept={
  powerLayout:'god perigee.godLayout',divineHands:'divine perigee.hands',eggSetting:'play perigee.paintedEggs',targetTint:'play nmc.targetTint',
- controlGuide:'flood nmc.controlGuide',clearView:'phone-screen perigee.clearView',questFilms:'quest-film nmc.questFilms',truckGrapple:'buggy perigee.truckGrapple',
+ controlGuide:'flood nmc.controlGuide',clearView:'phone-screen perigee.clearView',clearHands:'clear-hands clearHands',questFilms:'quest-film nmc.questFilms',truckGrapple:'buggy perigee.truckGrapple',
  petZoc:'play perigee.petZoc',autoGraphics:'auto-graphics perigee.autoGraphics',upscaleMode:'upscale perigee.upscale',enhancedLook:'enhanced perigee.enhanced',renderDistance:'settings perigee.renderDistance',
  detailDistance:'settings perigee.detailDistance',treeDetailDistance:'settings perigee.treeDetailDistance',detailHeight:'play perigee.detailHeight',
  beamFlux:'settings perigee.shipLights',beamAngle:'settings perigee.shipLights',beamTilt:'settings perigee.shipLights',sprintSpeed:'controller perigee.superSprint',
@@ -81,7 +81,7 @@ for(const id of ['optionsPage','labPage','worldTools'])for(const [tag] of page(i
  if(!/<input|<select|aria-pressed=|role="switch"/.test(tag)||tag.includes('data-keep='))continue
  const name=/\bid="([^"]+)"/.exec(tag)?.[1]
  // Which world is made, what a page does next and typed text are not settings.
- if(!name||/type="(?:text|file|search|password)"/.test(tag)||['worldBase','worldRoads','instantSpawn','chooseEgg'].includes(name))continue
+ if(!name||/type="(?:text|file|search|password)"/.test(tag)||['worldBase','worldRoads'].includes(name))continue
  const where=kept[name]
  assert(where,'The setting "'+name+'" is not remembered. Use playerSettings or data-keep (public/settings.js), then list it here.')
  const [file,key]=where.split(' ')

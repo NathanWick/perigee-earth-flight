@@ -1,0 +1,12 @@
+/* The clear view with empty hands. clear-hands.js sets bare-hands. What is
+   hidden keeps its place and its keys, so nothing jumps when a tool comes out. */
+body.bare-hands #hud>:not(#belt,#padWheel,#wheelShield,#wheelHold,#vitals,#incoming,#liveControls,#landingSpeed,#fieldPhone,#station,#fieldCompass,#seedKit,#touch,#walkControls,#handTool,#useItem,#note),
+body.bare-hands :is(#eventStrip,#updateNotice,#tableActions){visibility:hidden}
+/* What just happened, without the frame around it. */
+body.bare-hands #controlDock #note{visibility:visible}
+/* A touch screen has no keys, so its buttons stay. */
+@media(pointer:coarse){
+ body.bare-hands:not(.gamepad) #hud :is(#pause,#exit,#interact,#contextAction){visibility:visible}
+}
+@media(pointer:fine){body.bare-hands #useItem{visibility:hidden}}
+body.bare-hands.gamepad #useItem{visibility:hidden}
