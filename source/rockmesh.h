@@ -689,7 +689,7 @@ void draw(bool reuse=false){
     auto *a=runoff::passage::at(x,y,c.line);
     // Once a chamber is wet the live mesh owns the exposed bank as
     // well. A cached apron at the original level would float over cuts.
-    if(!cut(x,y)&&(!a||a->external)&&c.water>0)flowstone::liquid(x,y);
+    if(!cut(x,y)&&(!a||a->external||runoff::passage::untouched(*a)||c.water<=0)&&c.water>-2)flowstone::liquid(x,y);
    }
    U id=seed(x,y);
    if(c.water> -4&&c.water<.4f&&(id>>24)<59)flowstone::cobbles(x,y,c,id);
