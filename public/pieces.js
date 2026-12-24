@@ -56,7 +56,7 @@ const pieces=(()=>{
  const split=(parent,parts)=>parts.map(p=>launch(parent,p)).filter(Boolean)
  function advance(q,dt,m,near){
   q.age+=dt;q.clear-=dt
-  const {water,bed,immerse}=physicalBodies,g=physicalBodies.gravity(),[x,y,z]=q.p,ground=(a,b,c)=>bed(m,a,b,m.footing(a,b,c+.3))
+  const {water,bed,stream,immerse}=physicalBodies,g=physicalBodies.gravity(),[x,y,z]=q.p,ground=(a,b,c)=>bed(m,a,b,m.footing(a,b,c+.3))
   const e=(ground(x+.3,y,z)-ground(x-.3,y,z))/.6,n=(ground(x,y+.3,z)-ground(x,y-.3,z))/.6
   const steep=Math.hypot(e,n)>2,k=steep?1:1/Math.hypot(1,e,n)
   const before=q.v[2],old=[x,y]
@@ -92,8 +92,10 @@ const pieces=(()=>{
    if(o.velocity){q.v[2]+=Math.min(2.4,into*.16);q.asleep=false}
    else{const side=(Math.sign(ny*q.v[0]-nx*q.v[1])||(Math.random()<.5?1:-1))*into*.45;q.v[0]+=side*ny;q.v[1]-=side*nx}
   }
+  const wind=alpine.airMoving&&alpine.flow(...q.p,{tall:.5*q.size,mass:q.mass,u:q.v[0],v:q.v[1],dt,dry:true})
+  if(wind)for(let i=0;i<3;i++)q.v[i]+=wind.go[i]
   const wet=water(m,q.p[0],q.p[1]),under=wet?limit((wet.top-q.p[2])/(.5*q.size)+.5,0,1):0
-  if(under){immerse(q.v,dt,under,q.kind.float||.35,.6,g);for(let i=0;i<3;i++)q.w[i]*=Math.exp(-2*under*dt)}
+  if(under){immerse(q.v,dt,under,q.kind.float||.35,.6,g,stream(m,q.p[0],q.p[1]));for(let i=0;i<3;i++)q.w[i]*=Math.exp(-2*under*dt)}
   if(hits.length&&before<-2.4&&q.age-(q.rang??-1)>.3){
    q.rang=q.age
    if(typeof trailSound==='function'&&typeof s!=='undefined'){

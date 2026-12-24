@@ -296,7 +296,7 @@ function stepSkydive(q,dt,c){
  const rho=airDensity({body:q.body,h:d.z}),gravity=localGravity(q.body,d.z)
  const f=c.forward||0,r=c.side||0,norm=Math.max(1,Math.hypot(f,r))
  const a=Math.sin(q.yaw),b=Math.cos(q.yaw)
- const gust=alpine.gust?.(...alpine.local(q),q.jump)||[0,0,0]
+ const gust=alpine.flow?.(...alpine.local(q),(q.feet??0)+q.jump,{dry:true})?.air||[0,0,0]
  // A spread body has CdA ~0.54 m². A fully inflated ram-air canopy
  // presents ~44 m². Use the exact quadratic drag decay for a fixed step
  // so a high-speed exit never reverses the velocity on canopy opening.
@@ -341,6 +341,12 @@ function landOnFoot(q){
 }
 // Motion follows the resolved waterline at each tick. A swimmer can
 // hold a chosen depth and will be lifted out by a rising bottom.
+// How fast wind and water carry somebody on foot, swimming or in the saddle.
+function carrying(q){
+ if(typeof alpine==='undefined'||!alpine.flow)return
+ const back=q.riding?.animal&&typeof things!=='undefined'?things.mass('animal',q.riding.animal):0,afloat=q.falling||q.jump>.3
+ return alpine.flow(...alpine.local(q),(q.feet??alpine.line?.(q)??0)+(q.jump||0),{mass:75+back,grip:afloat?.05:.6})?.go
+}
 function swimStep(q,dt,c){
  const here=alpine.swimSpace?.(q,true)
  const depth=alpine.water(q,here)
@@ -354,6 +360,8 @@ function swimStep(q,dt,c){
  q.east=mix(Math.max(-8,Math.min(8,q.east)),(f*Math.sin(q.yaw)+r*Math.cos(q.yaw))*speed,k)
  q.north=mix(Math.max(-8,Math.min(8,q.north)),(f*Math.cos(q.yaw)-r*Math.sin(q.yaw))*speed,k)
  q.v=Math.hypot(q.east,q.north);q.stride+=q.v*dt
+ const stream=q.swim&&carrying(q)
+ if(stream){q.east+=k*stream[0];q.north+=k*stream[1];q.v=Math.hypot(q.east,q.north)}
  q.skid=q.dashTime=q.jump=q.jv=0
  const dx=q.east*dt,dy=q.north*dt
  if(q.v>.001){
@@ -523,14 +531,10 @@ function run(q,dt,c){
  const a=1-Math.exp(-dt*(q.falling?.52:drive&&q.v<=limit?(q.v<7?28:10)*(q.v<pace?limit/pace:1):32))
  q.east=mix(q.east,(f*Math.sin(heading)+x*Math.cos(heading))*speed,a)
  q.north=mix(q.north,(f*Math.cos(heading)-x*Math.sin(heading))*speed,a)
- if((q.body||0)===(globalThis.groundId||0)&&typeof alpine!=='undefined'&&alpine.gust&&q.jump<110){
-  const air=alpine.gust(...alpine.local(q),q.jump)
-  if(air&&!alpine.belowRock(q)){
-   // Walls keep most of a blast out. The front itself is felt anywhere.
-   if(globalThis.shockwave?.active&&alpine.hydro()?.ceiling?.(...alpine.local(q),(q.feet??0)+(q.jump||0)+.3)<9999)for(let i=0;i<3;i++)air[i]*=.15
-   q.east+=a*air[0];q.north+=a*air[1]
-   q.jv=Math.min(21,q.jv+dt*(air[2]-.88*q.jv))
-  }
+ const flow=carrying(q)
+ if(flow){
+  q.east+=a*flow[0];q.north+=a*flow[1]
+  if(flow[2])q.jv=Math.min(21,q.jv+dt*(flow[2]-.88*q.jv))
  }
  // A bluff charge can jostle the walker, never damage a build.
  // Apply before the ordinary terrain, ship and wall collision sweeps.
