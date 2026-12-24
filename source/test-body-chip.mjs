@@ -33,7 +33,7 @@ function same(old,chip,where,loose=0){
  for(let i=0;i<old.length;i+=12){
   const p=middle(old,i),[a,b,d]=p.map(q=>Math.round(q*cells)),ink=inks(old,i).map(q=>q.reduce((s,n)=>s+n)).sort((x,y)=>x-y)
   // The two versions leave out different triangles level with the eye, out of view.
-  if(p[2]<.2)continue
+  if(Math.min(old[i+2],old[i+6],old[i+10])<.1)continue
   let found=false,close=false
   for(let x=-1;x<2;x++)for(let y=-1;y<2;y++)for(let z=-1;z<2;z++)for(const [q,j] of places.get([a+x,b+y,d+z].join())||[]){
    if(Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])>(loose||.001))continue
