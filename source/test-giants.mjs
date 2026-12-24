@@ -69,6 +69,30 @@ frame(down+14)
 assert(!giants.near().some(o=>o.id===1))
 frame(down+250);assert(giants.near().some(o=>o.id===1&&o.hp===4))
 console.log('CPU and GPU mesh picking, armor, cooldown, 4 crown hits, fixed aim, evasion, damage, death and regeneration passed')
+// Bellwether is a Titan like the others, but it never strikes back. The one
+// that lives in Tamarack Hollow is the same actor, small enough to walk among
+// trees, and it stands on the ground instead of in it.
+giants.actors.clear()
+{
+ const start=s.time+400,before=hurt,shots=giants.rocks.length
+ x=y=0;giants.actor(3,[0,2300,1,-Math.PI/2,3,start])
+ let t=start+12;while(t<start+90&&aim(3,t)<=0)t+=.5
+ assert(aim(3,t)>0,'its jewel can be shot');giants.fire()
+ assert.equal(giants.actors.get(3).hp,3);for(let i=1;i<9;i++)frame(t+i*2)
+ assert.equal(hurt,before);assert(giants.rocks.length<=shots,'it throws nothing back')
+ giants.actors.clear()
+ const ring=Array.from({length:40},(_,i)=>[90*Math.cos(i*Math.PI/20),90*Math.sin(i*Math.PI/20)])
+ giants.lodge(77,[0,0,.03,0,3,-1,ring])
+ for(let i=0;i<30;i++){
+  frame(t+40+i);const o=giants.lodger(77)
+  assert(Math.abs(Math.hypot(o.x,o.y)-90)<4,'it keeps to its ring')
+  assert(Math.abs(o.z-m.terrainLevel(o.x,o.y))<4,'its feet are on the ground')
+ }
+ assert.equal(giants.hosts().length,0,'too far away to climb on')
+ giants.lodge(77,null)
+ console.log('Bellwether passed at both sizes')
+}
+giants.actor(1,[-1550,2400,1.12,-.44,0,0]);giants.actor(2,[1480,2230,1.06,-2.85,1,0])
 let population=0
 for(let id=50000000;id<50010000;id++)population+=Number(giants.wildCell(id))
 assert(population>100&&population<220)

@@ -9,6 +9,15 @@
 - Driven vehicles: `coach::Skin` in `coachwork.h` rounds its panels between stations when the eye is within 18 m (`coach::near`). Creases stay sharp. Fittings that lie on the skin take their place from `Skin::on(...)`.
 - Tests: `source/test-motorcar.mjs`, `source/test-vehicle-models.mjs`, `source/test-street-things.mjs`.
 
+## Build 322 · Tamarack Hollow and Bellwether
+
+- `public/tamarack.js` builds the village from `townland.kit`, the same walls, doors, lamps and trees as Saturday Corners. A shop on Main Street is one `shop(...)` line: colours, storeys, roof (`flat`, `steep` or `front`) and goods. All names and designs are our own; keep it that way, the site is public.
+- `source/townland.h` can hold three pads (`Pad pad[3]`). `townOpen` starts one and the calls after it shape that one.
+- The first site is x 6150, y 5550. A world with builds there gets the second (6600, 3900), or no town. The choice is saved as `perigee.hollowLot`. Rooms carry it in digit 12 of the key together with the land recipe (`civic.invite`), and the public world uses `hollowOpened` in `worker/session.js`, which must match the release time.
+- Bellwether is Titan kind 3 (`bellwether` in `source/titan-forms.h`, family 3 in `public/titan-skin.js`). It never retaliates. The one in the village is the same actor at scale .03 on a fixed ring (`giants.lodge`). Anything sized in metres must use `o.k` or `small(o)`.
+- Member styles `Glass` and `Glow` (`source/commons.h`) light up when `commons::evening()` turns true, which rebuilds the village batch once at dusk and once at dawn.
+- Run `node source/test-tamarack.mjs`, `source/test-townland.mjs` and `source/test-giants.mjs`.
+
 ## Build 296 · Saturday Corners, the five towns
 
 - `source/townland.h` shapes one 348 m pad (ground patches, ponds, lasting snow). `public/townland.js` builds the towns on it, and `public/townsfolk.js` lists who lives there through `characters.add`. Trees come from `groundsTree`, so they chop, burn and spread fire like all others.
