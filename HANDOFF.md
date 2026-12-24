@@ -102,7 +102,9 @@ its own starts with the last choice. The shared world never takes a player's sky
 - `step` walks the clock in 900 s marks at fixed dates, so watched and skipped time agree. Skips over 60 days play the first 2 and the last 58. Never use the end of a step as the date of an event. The weather around the player (fronts, funnels, standing rain) is only known now, so it still counts only at the end of a skip.
 - `flood::leave` collects what a flood gives a river, and `floodLeaving` hands it over once.
 - `older(v)` turns `showers`, `soils` and `flows` of older saves into rows. New files carry an empty `flows` so that an older build can still open them.
-- Test: `source/test-dated-weather.mjs`.
+- Floods: the damp ground a flood leaves is dated too. Each 8 m patch in `source/flood.h` has `damp` (which metres), `dries` (when, on the flood's own clock `era`) and `fade`. Nothing dries it; `soilWetness` reads the date. Standing water still sinks as before, and moving water is still simulated.
+- `source/floodsave.h` writes block 6 of the save: one row for a damp patch, two more for its water, and the shape of the surface only while it moves. Every word stays a plain number under 2^24, because `decode` in world-vault.js checks world files. Rows of single metres from older saves are still read. While a save is loading, don't ask `ground::` anything: it sees half the water, and its wrong answer stays cached. `sheets::settle` does that at the end.
+- Tests: `source/test-dated-weather.mjs`, `source/test-flood-dates.mjs`.
 
 
 ## Fire by date

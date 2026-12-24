@@ -1,10 +1,24 @@
 // Finite releases only. One metre cells hold a depth in metres, so the
 // transfer to soil is also a volume in m³. Absorbed water leaves the liquid
-// budget once. Root wetness fades separately as the soil drains.
+// budget once. The damp it leaves is dated: eight metres of ground know when
+// they will be dry, so nothing has to dry them and a skipped day costs nothing.
+float dampLeft(const Patch &a){return a.damp?mx(0,float(a.dries-era)):0;}
+bool damp(int k){return patches[k>>6].damp>>(k&63)&1;}
 API(floodSoil) float soilWetness(int x,int y){
  if(!drying)return 0;
  int k=id(x,y);
- return k<0?0:sat(pool[k].soil/.015f);
+ if(k<0||!damp(k))return 0;
+ auto &a=patches[k>>6];
+ return sat(film/.015f*dampLeft(a)/a.fade);
+}
+// So many metres of water went into one square metre, `late` seconds ago.
+void soak(int k,float depth,float late){
+ auto &a=patches[k>>6];
+ if(!a.fade)a.fade=dryTime*ground::damp(a.x*8+4,a.y*8+4);
+ const float left=mn(a.fade,(damp(k)?dampLeft(a):0)+a.fade*depth/film)-late;
+ if(left<=0)return;
+ a.dries=mx(a.dries,era+left);a.damp|=1ull<<(k&63);
+ drying=true;
 }
 bool permeable(int k,int x,int y){
  auto &p=pool[k];
@@ -20,7 +34,7 @@ bool permeable(int k,int x,int y){
 bool pinned(int k){
  auto &p=pool[k];
  if(p.group||p.natural||p.bore||p.water>film)return false;
- if(p.age>=30||p.soil>0)return true;
+ if(p.age>=30||damp(k))return true;
  if(p.water>=.001f||!p.surveyed)return false;
  auto &a=patches[k>>6];
  return permeable(k,a.x*8+(k&7),a.y*8+((k>>3)&7));
@@ -30,10 +44,10 @@ bool pinned(int k){
 void reclaim(){
  int n=0;
  for(int i=0;i<used;i++){
-  bool keep=false;
-  for(int j=0;j<64;j++){
+  bool keep=patches[i].damp;
+  for(int j=0;j<64&&!keep;j++){
    auto &p=pool[i*64+j];
-   if(p.natural||p.water>0||p.soil>0){keep=true;break;}
+   keep=p.natural||p.water>0;
   }
   if(!keep)continue;
   if(n!=i){
@@ -76,21 +90,21 @@ API(ageFloodSoil) void ageSoil(double seconds){
  soilClock+=seconds;
  if(busy())return; // Never take water out from under a half-read tick.
  if(soilClock<((checkFilms||awake)?15:900))return;
- float elapsed=soilClock;soilClock=0;
+ float elapsed=soilClock;soilClock=0;era+=elapsed;
+ const bool wet=checkFilms||awake;
  bool changed=false,lopsided=false;
  float slowest=1e6f,fastest=0;
  drying=checkFilms=false;
  double sum=0,sx=0,sy=0;float deepest=0;WaterBounds pools;
  for(int i=0;i<used;i++){
   auto &a=patches[i];bool dirty=false,sunk=false,kept=false;
-  float drink=0,fade=0; // One kind of ground for each patch.
-  for(int k=i*64;k<i*64+64;k++){
+  float drink=0; // One kind of ground for each patch.
+  if(a.damp){
+   dirty=true;
+   if(a.dries<=era)a.damp=0,a.dries=a.fade=0;
+  }
+  if(wet)for(int k=i*64;k<i*64+64;k++){
    auto &p=pool[k];
-   if(p.soil>0){
-    if(!fade)fade=dryTime*ground::damp(a.x*8+4,a.y*8+4);
-    p.soil=mx(0,p.soil-film*elapsed/fade);
-    dirty=true;
-   }
    if(p.water>0&&permeable(k,a.x*8+(k&7),a.y*8+((k>>3)&7))){
     float age=p.age;
     p.age=mn(soakTime,age+elapsed);
@@ -110,7 +124,7 @@ API(ageFloodSoil) void ageSoil(double seconds){
       slowest=mn(slowest,drink);fastest=mx(fastest,drink);
      }
      float d=mn(p.water,soakRate*drink*mx(0,elapsed-mx(0,poolTime-age)));
-     p.water-=d;absorbed+=d;p.soil=film;sunk=dirty=true;
+     p.water-=d;absorbed+=d;soak(k,film,0);sunk=dirty=true;
      // A drained member leaves its pool on the next tick.
      if(p.group&&p.water<=film){regroup=true;lopsided=true;}
     }
@@ -122,15 +136,14 @@ API(ageFloodSoil) void ageSoil(double seconds){
     if(p.water<=film&&!p.group){
      if(p.age>=soakTime){
       absorbed+=p.water;
-      if(!fade)fade=dryTime*ground::damp(a.x*8+4,a.y*8+4);
-      p.soil=mx(0,mn(film,p.soil+p.water)-film*mx(0,elapsed-(soakTime-age))/fade);
+      soak(k,p.water,mx(0,elapsed-(soakTime-age)));
       p.water=p.age=p.u=p.v=0;p.origin=0;
       dirty=true;
      }else checkFilms=true;
     }
    }else{kept|=p.water>film;p.age=0;}
-   drying|=p.soil>0;
   }
+  drying|=a.damp!=0;
   // Rock, a lined channel or a lake keeps its water. The pool beside it has
   // to run level again.
   lopsided|=sunk&&kept;
