@@ -453,14 +453,7 @@ function listAtlas(){
 }
 let category='All'
 const groups=['All','Mammals','Birds','Reptiles','Bugs','Aquatic','Amphibians']
-function family(i){
- if(i===139||i===18||i>=57&&i<=73)return 'Reptiles'
- if(i>=74&&i<=78)return 'Amphibians'
- if(i===11||i===23||i>=79&&i<=99)return 'Bugs'
- if([10,17,21,22].includes(i)||i>=123&&i<=132)return 'Birds'
- if(i===12||i===24||i>=27&&i<=56||i>=140||i===133||i===134)return 'Aquatic'
- return 'Mammals'
-}
+function family(i){return lifeProfiles[i].family}
 // These are the same homes, encounter sizes and routines used by the simulation.
 const journal=(()=>{
  const homes={den:'Den',burrow:'Burrow',nest:'Nest',roost:'Roost',hive:'Hive',mound:'Mound',

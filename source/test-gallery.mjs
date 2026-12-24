@@ -6,7 +6,7 @@ const c=new Float32Array(m.memory.buffer,m.config(),256)
 const p=new Float32Array(m.memory.buffer,m.petBuffer(),16)
 const item=new Uint32Array(m.memory.buffer,m.itemBuffer(),2)
 const exp=read('public/expedition.js','utf8')
-const lib=['physics','universe','alpine','wild','spawn'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+const lib=['physics','universe','alpine','wild','lives','spawn'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
  .replace('let m,config,nHull','let m=wasm,config=values,nHull')
  +exp.slice(exp.indexOf('function family(i)'),exp.indexOf('// These are the same homes'))
 let time=1,replay,notice

@@ -34,15 +34,13 @@ const trail=(()=>{
  state.deaths=Number.isSafeInteger(state.deaths)&&state.deaths>=0?state.deaths:0
  if(state.condition?.length!==6||!Array.isArray(state.condition)||!state.condition.every(v=>v>=0&&v<=1))state.condition=whole()
  const traits=species.map((name,t)=>{
-  const profile=typeof lifeProfiles==='undefined'?null:lifeProfiles[t]
-  const bird=/bird|eagle|flamingo|parrot|macaw|starling|duck|swan|owl|puffin|toucan|peacock|fisher|penguin/i.test(name)
-  const bear=/bear/i.test(name),heavy=/bison|elephant|rhino|hippo|whale|giraffe|walrus/i.test(name)
-  const size=profile?.scale||1
+  const profile=lifeProfiles[t]
+  const {build,scale:size}=profile,bear=build==='bear'
   const definition=globalThis.worldContent?.profile?.('animal',t)
-  const max=definition?.hp??(bear?155:heavy?206:bird?30:Math.max(14,Math.round(60*size)))
-  const bold=bear||profile?.response==='bold'&&size>=.75
-  const hunt=bold&&(bear||profile?.food==='hunt')
-  return {bird,bear,low:/snake|alligator|crocodile|lizard|gecko|iguana|salamander/i.test(name),max,bold,hunt,scale:size,damage:definition?.damage??(bear?29:heavy?34:Math.round(10+6*size))}
+  const max=definition?.hp??profile.hp
+  const bold=bear||profile.response==='bold'&&size>=.75
+  const hunt=bold&&(bear||profile.food==='hunt')
+  return {bird:build==='bird',bear,low:build==='crawler',max,bold,hunt,scale:size,damage:definition?.damage??profile.bite}
  })
  const maxHealth=o=>o.kind?traitsOf(o).health:traits[o.type]?.max||60
  // Which plan in things.bodies a character or an animal has.
@@ -2217,6 +2215,7 @@ const trail=(()=>{
    if(globalThis.garden?.track?.())return true
    if(fieldCheck.active)return fieldCheck.close()
    if(assessThing())return true
+   if(typeof view==='function'&&globalThis.tracks?.check(view(s),m))return true
    return fieldcraft.checkMaterial?.()||false
   }
   const id=focus.id
@@ -2660,6 +2659,10 @@ const trail=(()=>{
    }
    if(foxPrompt)actions.push([mobileDisplay?'Tap Punch':gamepad?pad.legend('RT'):'Click or X','Send pets home'])
   }
+  // Prints and droppings answer when nothing standing does.
+  const sign=!actions.length&&enabled()&&!hidden&&!panel&&!paused&&!s.riding&&talk.hidden&&!fieldcraft.placing&&!fieldcraft.binding&&!fieldcraft.seated&&
+   !globalThis.fieldCheck?.active&&globalThis.tracks?.aim(p,m)
+  if(sign){name=tracks.label(sign);actions=[[gamepad?pad.legend('R3'):'Shift + I','Check']]}
   const loose=globalThis.fieldItems
   if(loose?.label&&enabled()&&!hidden&&!panel&&!paused){
    name=loose.title;animal=slot=0
@@ -2667,7 +2670,7 @@ const trail=(()=>{
    if(loose.canTake)actions.push([gamepad?pad.legend('Y'):mobileDisplay?'Tap':'E','Pick up'])
   }
   // A crop answers only when nothing else is in reach.
-  const crop=!actions.length&&enabled()&&!hidden&&!panel&&!paused&&talk.hidden&&!fieldcraft.placing&&!fieldcraft.binding&&!fieldcraft.seated&&
+  const crop=(!actions.length||sign)&&enabled()&&!hidden&&!panel&&!paused&&talk.hidden&&!fieldcraft.placing&&!fieldcraft.binding&&!fieldcraft.seated&&
    !globalThis.garden?.walking&&globalThis.farmland?.target
   if(crop){
    name=crop.name+(crop.count?' · '+crop.count+' picked':'')

@@ -13,10 +13,10 @@
 <link rel="stylesheet" href="./fieldguide.css?v=110">
 <link rel="stylesheet" href="./flood.css?v=207">
 <link rel="stylesheet" href="./sandbox.css?v=178">
-<link rel="stylesheet" href="./play.css?v=327">
+<link rel="stylesheet" href="./play.css?v=334">
 <link rel="stylesheet" href="./sanctuary.css?v=323">
-<link rel="stylesheet" href="./gallery.css?v=323"><link rel="stylesheet" href="./navigation.css?v=283"><link rel="stylesheet" href="./workbench.css?v=321">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=333">
+<link rel="stylesheet" href="./gallery.css?v=323"><link rel="stylesheet" href="./navigation.css?v=334"><link rel="stylesheet" href="./workbench.css?v=321">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=335">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin?v=117">
 <link rel="stylesheet" href="./worlds.css?v=237">
 <link rel="stylesheet" href="./fix-desk.css?v=280">
@@ -624,6 +624,35 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
+  <article data-release="335">
+   <h3>Hear animals and follow them</h3>
+   <p>Every animal that has a voice now uses it, from the place where it really is. A wolf howls, a deer bleats, an elk bugles, and you can turn your head and walk toward the sound to find it. Far calls are soft and echo, near ones are clear. Wolves and lions answer each other. A frightened animal gives an alarm call, and one that is stalking stays silent.</p>
+   <p>Calls are occasional, but where there are animals it no longer stays quiet for long. Wolves and owls are heard mostly at night, others by day or at dawn.</p>
+   <h3>Tracks and droppings</h3>
+   <p>Animals leave prints that fit their feet: split hooves, paws with claws, webbed feet, the long hind feet of a hare. They show in snow, sand, clay, soil and faintly in grass. Droppings lie along the way, pellets from deer and flat pats from cattle.</p>
+   <p>Point at a print and choose Check, with Shift + I or R3. You see whose it is, how long ago it passed, how many went together and which way they went. Prints fade over hours, and rain washes them away.</p>
+   <h3>Fixed</h3>
+   <p>The game could close by itself when a new animal took the place of one that had died, for example after you skipped a few weeks. It no longer does.</p>
+   <h3>Technical</h3>
+   <p>One table gives each of the 144 kinds its voice, foot and droppings. 75 of them call, with 25 kinds of voice made in the browser. The way a family came home is worked out from who they are and the date, so a trail is there before you arrive, costs nothing until you are near and is never saved. The ground shader draws each print from two texels in the texture that already held boot prints. Computers without a working graphics chip hear the calls and see the droppings, but not the prints.</p>
+  </article>
+  <article data-release="334">
+   <h3>Try the enhanced look</h3>
+   <p>A richer picture you can switch on: softer shadows where things touch, sunlight in the haze, a gentle glow, deeper colors, clouds with real depth, and thick grass that bends in the wind and parts around you.</p>
+   <p>The look you know is still the one you start with. In Settings, under Graphics, turn on Enhanced look. Compare speed of both looks shows what it costs on your computer. If your computer is too slow for it, the game switches back by itself.</p>
+   <h3>Much less graphics memory</h3>
+   <p>The game now needs well under half the graphics memory it used to. That leaves more room on phones, laptops and older computers. The forest, the ground and the Earth from space look the same, and nothing extra is downloaded.</p>
+   <h3>Titans lose their arms</h3>
+   <p>Ruin a Titan’s arm and it breaks off. Several hundred metres of stone or iron fall, topple over and stay where they land. The ground shakes, dust rolls out and the push of air can knock you over.</p>
+   <p>The arm is an object like any other from then on. You can’t walk or drive through it, and bullets stop at it. A Titan that dies drops the arms it still had.</p>
+   <h3>A bearded dragon is no longer a bear</h3>
+   <p>The game used to guess what an animal can do from the words in its name. A bearded dragon counted as a bear, with a bear's bite and health, and a ladybird counted as a bird. Now every animal has its abilities written down once. Cobras, boas, anacondas, chameleons and Komodo dragons are also hit where you see them: low along the ground. Cows have horns you can keep, like bison.</p>
+   <h3>Technical</h3>
+   <p>Your graphics card repacks the big pictures itself, into a format it can read directly: BC7 on Macs and PCs, ASTC on phones. Each one takes a quarter of the space. It happens in small pieces after the game has started. The card first packs a small test picture, and if the colors come back wrong it keeps the old pictures.</p>
+   <p>The far pictures of trees were the largest user by far. They also lost an empty row, which helps every computer. Ground heights, rivers and other exact numbers are not packed.</p>
+   <p>A part takes its solid shapes along when it comes off. The same call that sheds a car wheel now accepts any list of limbs and works out weight, balance and turning from them, so another creature needs no code of its own. The arm on the ground is drawn by the code that draws it on the shoulder. The four Titans each had that code in the middle of the body, and it is one step of its own now.</p>
+   <p>The new kinds.js is one list of what things are and what they are made of: trees, bushes, lamps, benches, parked cars and the things you pick up. The page and the engine read the same rows, so a new kind of street thing is one row and its drawing. These were removed: four lists that numbered the city's street things, three lists for loose items, two copies of name matching for animals, and ten places that typed out which animals swim or fly. The save format is unchanged. This is the second of eight steps that turn special cases into ordinary objects.</p>
+  </article>
   <article data-release="333">
    <h3>Glim march</h3>
    <p>A new game on the quick wheel under Games. Forty small aliens come down a real hill in rows, and faster the fewer are left. You stand at the foot of it. You can step left and right, aim up and fire, and hide behind the boulders until they are shot to pieces. If one reaches you, the hill is theirs. Play three rounds or as many as you last. Solo play only.</p>
@@ -2461,6 +2490,11 @@
   <small id="petZocTip">How far you can go before pets follow. Slide right for more room to roam.</small>
  </div>
  <div class="rangeSetting">
+  <button id="enhancedLook" data-setting-group="Graphics" data-icon="peaks" aria-pressed="false" aria-describedby="enhancedTip">Enhanced look · Off</button>
+  <button id="lookCompare" data-setting-group="Graphics" data-icon="gauge">Compare speed of both looks<kbd>21 s</kbd></button>
+  <small id="enhancedTip">Richer light, haze, glow, real clouds and dense grass. It asks more of the graphics chip, so it starts off.</small>
+ </div>
+ <div class="rangeSetting">
   <button id="autoGraphics" data-setting-group="Graphics" data-icon="peaks" aria-pressed="true" aria-describedby="autoGraphicsTip">Automatic graphics · On</button>
   <small id="autoGraphicsTip">If this computer falls behind, trees and distant places are drawn a little nearer until play is smooth. The distances below are the most it will draw.</small>
  </div>
@@ -2601,7 +2635,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./hud-room.js?v=327"></script>
 <script src="./chart.js?v=315"></script>
 <script src="./auto-graphics.js?v=231"></script>
-<script src="./boot.js?v=333"></script>
+<script src="./boot.js?v=335"></script>
 <script src="./astronomy.min.js"></script>
 <script src="./sky-time.js?v=171"></script>
 <script src="./climate.js?v=309"></script>
@@ -2612,74 +2646,76 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./content-registry.js?v=171"></script>
 <script src="./highways.js?v=171"></script>
 <script src="./universe.js?v=333"></script>
-<script src="./regolith.js?v=295"></script><script src="./scene.js?v=315"></script>
+<script src="./regolith.js?v=295"></script><script src="./scene.js?v=334"></script>
 <script src="./wild.js?v=171"></script>
 <script src="./ground-detail.js?v=225"></script>
 <script src="./shadow-maps.js?v=320"></script>
 <script src="./titan-skin.js?v=323"></script>
 <script src="./twister.js?v=250"></script>
 <script src="./haboob.js?v=252"></script>
-<script src="./rain-chip.js?v=327"></script><script src="./rain-trial.js?v=333"></script><script src="./water-chip.js?v=333"></script>
+<script src="./rain-chip.js?v=327"></script><script src="./rain-trial.js?v=334"></script><script src="./water-chip.js?v=333"></script>
 <script src="./blast.js?v=314"></script>
 <script src="./puffs.js?v=319"></script>
 <script src="./far-effects.js?v=314"></script>
 <script src="./motorcar.js?v=320"></script>
 <script src="./metro.js?v=333"></script>
-<script src="./trees.js?v=333"></script>
-<script src="./collapse.js?v=333"></script>
-<script src="./boot-dust.js?v=271"></script><script src="./footprints.js?v=324"></script>
- <script src="./upscale.js?v=332"></script><script src="./alpine.js?v=333"></script>
+<script src="./texture-pack.js?v=334"></script>
+<script src="./trees.js?v=334"></script>
+<script src="./collapse.js?v=334"></script>
+<script src="./enhanced.js?v=334"></script><script src="./sward.js?v=334"></script>
+<script src="./boot-dust.js?v=271"></script><script src="./footprints.js?v=335"></script>
+ <script src="./upscale.js?v=332"></script><script src="./alpine.js?v=335"></script>
 <script src="./ecology.js?v=282"></script>
-<script src="./signals.js?v=328"></script><script src="./moment.js?v=332"></script>
-<script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=232"></script><script src="./field-audio.js?v=216"></script><script src="./blast-audio.js?v=272"></script><script src="./weather-audio.js?v=326"></script><script src="./audio/score.js?v=332"></script><script src="./music.js?v=332"></script>
-<script src="./instruments.js?v=333"></script>
-<script src="./flight.js?v=333"></script>
+<script src="./signals.js?v=334"></script><script src="./moment.js?v=332"></script>
+<script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=232"></script><script src="./field-audio.js?v=216"></script><script src="./blast-audio.js?v=272"></script><script src="./weather-audio.js?v=326"></script><script src="./wild-voices.js?v=335"></script><script src="./wild-calls.js?v=335"></script><script src="./audio/score.js?v=332"></script><script src="./music.js?v=332"></script>
+<script src="./instruments.js?v=334"></script>
+<script src="./flight.js?v=335"></script>
 <script src="./scene-veil.js?v=285"></script>
 <script src="./divine.js?v=301"></script>
-<script src="./lives.js?v=303"></script>
-<script src="./wild-traits.js?v=312"></script>
-<script src="./world-bestiary.js?v=303"></script>
+<script src="./lives.js?v=335"></script>
+<script src="./wild-traits.js?v=312"></script><script src="./tracks.js?v=335"></script>
+<script src="./world-bestiary.js?v=334"></script>
 <script src="./tracking.js?v=244"></script>
 <script src="./lunar.js?v=271"></script>
-<script src="./expedition.js?v=333"></script>
+<script src="./expedition.js?v=334"></script>
 <script src="./forge.js?v=330"></script>
 <script src="./ship.js?v=78"></script>
 <script src="./ship-interior.js?v=286"></script><script src="./cabin.js?v=286"></script><script src="./ship-trips.js?v=286"></script>
 <script src="./reserves.js?v=326"></script>
 <script src="./trials.js?v=312"></script>
-<script src="./herd.js?v=326"></script>
-<script src="./sanctuary.js?v=326"></script>
+<script src="./herd.js?v=334"></script>
+<script src="./sanctuary.js?v=334"></script>
 <script src="./habitat.js?v=157"></script>
-<script src="./things.js?v=333"></script><script src="./aiming.js?v=333"></script>
+<script src="./kinds.js?v=334"></script><script src="./things.js?v=334"></script><script src="./aiming.js?v=333"></script>
 <script src="./mounts.js?v=333"></script>
-<script src="./companions.js?v=333"></script>
+<script src="./companions.js?v=334"></script>
 <script src="./session.js?v=319"></script><script src="./coop.js?v=319"></script>
 <script src="./crew-water.js?v=142"></script>
-<script src="./rafts.js?v=330"></script>
+<script src="./rafts.js?v=334"></script>
 <script src="./joinery.js?v=298"></script>
-<script src="./timber-physics.js?v=330"></script>
+<script src="./timber-physics.js?v=334"></script>
 <script src="./aim-dock.js?v=207"></script>
 <script src="./builder.js?v=267"></script>
 <script src="./market-place.js?v=174"></script>
 <script src="./farmland.js?v=333"></script>
 <script src="./townland.js?v=333"></script>
 <script src="./crossroads.js?v=333"></script>
- <script src="./commons.js?v=323"></script>
+ <script src="./commons.js?v=334"></script>
 <script src="./village-doors.js?v=333"></script>
-<script src="./camp.js?v=333"></script>
+<script src="./camp.js?v=334"></script>
 <script src="./controller.js?v=333"></script>
 <script src="./admin.js?v=179"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=271"></script><script src="./traffic.js?v=316"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=333"></script><script src="./routines.js?v=330"></script><script src="./characters.js?v=320"></script><script src="./townsfolk.js?v=296"></script><script src="./tamarack.js?v=323"></script><script src="./marksman.js?v=277"></script><script src="./trail.js?v=333"></script><script src="./giants.js?v=329"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=307"></script><script src="./phone-screen.js?v=319"></script><script src="./spawn.js?v=332"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=333"></script><script src="./workbench.js?v=321"></script><script src="./play.js?v=332"></script><script src="./flood.js?v=318"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=315"></script>
-<script src="./rest-shapes.js?v=297"></script><script src="./field-items.js?v=333"></script>
+<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=271"></script><script src="./traffic.js?v=316"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=333"></script><script src="./routines.js?v=330"></script><script src="./characters.js?v=320"></script><script src="./townsfolk.js?v=296"></script><script src="./tamarack.js?v=323"></script><script src="./marksman.js?v=277"></script><script src="./trail.js?v=335"></script><script src="./giants.js?v=334"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=307"></script><script src="./phone-screen.js?v=319"></script><script src="./spawn.js?v=334"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=333"></script><script src="./workbench.js?v=321"></script><script src="./play.js?v=334"></script><script src="./flood.js?v=318"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=315"></script>
+<script src="./rest-shapes.js?v=297"></script><script src="./field-items.js?v=334"></script>
 <script src="./submarine.js?v=319"></script>
-<script src="./bodies.js?v=330"></script><script src="./pieces.js?v=330"></script><script src="./crumple.js?v=317"></script><script src="./buggy.js?v=333"></script><script src="./parkour.js?v=326"></script><script src="./journeys.js?v=326"></script>
+<script src="./bodies.js?v=334"></script><script src="./pieces.js?v=334"></script><script src="./crumple.js?v=317"></script><script src="./buggy.js?v=333"></script><script src="./parkour.js?v=326"></script><script src="./journeys.js?v=326"></script>
 <script src="./sandbox.js?v=179"></script>
 <script src="./survey.js?v=279"></script>
 <script src="./event-watch.js?v=327"></script>
 <script src="./event-atlas.js?v=331"></script>
 <script src="./wild-rules.js?v=312"></script>
-<script src="./wildlife-clock.js?v=312"></script>
-<script src="./quick-find.js?v=332"></script>
+<script src="./wildlife-clock.js?v=335"></script>
+<script src="./quick-find.js?v=334"></script>
 <script src="./dials.js?v=323"></script>
 <script src="./trip-guide.js?v=286"></script>
 <script src="./field-check.js?v=297"></script>

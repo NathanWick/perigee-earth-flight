@@ -5,19 +5,17 @@
  const habitats=[['Grassland','Woodland'],['Alpine','Frostland'],['Wetland','Water'],['Dryland','Grassland'],['Frostland','Ice cap'],['Grassland'],['Woodland'],['Dryland'],['Wetland','Woodland'],['Water']]
  const climates=[[-10,15,36],[-24,7,24],[4,21,38],[6,26,46],[-55,-6,18],[-12,15,40],[-12,16,37],[2,30,49],[12,25,39],[-3,16,35]]
  const years=[16,18,23,6,10,26,6,27,12,11,23,.12,40,65,25,24,16,35,64,44,16,5,44,.4,5,24,15]
- const speeds=[6.6,6.15,4.1,5.65,6.8,4.6,5.85,7.75,5.25,4.45,7.6,1.1,6,3.5,5.35,6.85,7.2,5,2.8,4.8,5.45,6,5.7,1,3,4,6.2]
+ for(const type of [29,48,49,57,59])years[type]=70 // whales, turtles and tortoises
  const diets={graze:'Grass',browse:'Leaves',hunt:'Prey',forage:'Fruit',fish:'Fish',nectar:'Nectar',filter:'Plankton',scavenge:'Carrion'}
  const diet=Object.keys(diets),cycles=['day','night','dawn','any'],responses=['shy','curious','bold']
  const animals=lifeProfiles.map((p,type)=>{
   const name=species[type],size=p.scale
-  const bird=/bird|eagle|flamingo|parrot|macaw|starling|duck|swan|owl|puffin|toucan|peacock|fisher|penguin/i.test(name)
-  const heavy=/bison|elephant|rhino|hippo|whale|giraffe|walrus/i.test(name),bear=/bear/i.test(name)
+  const bird=p.build==='bird'
   const mystical=type===138||type===139
-  const speed=type===110?12:type===139?12:type===138?9:type===137?5.4:speeds[type]??Math.min(5.25,1.2+size*3.25)
-  const hp=type===139?320:type===138?135:type===137?48:bear?155:heavy?206:bird?30:Math.max(14,Math.round(60*size))
+  const speed=type===110?12:type===139?12:type===138?9:type===137?5.4:p.pace??Math.min(5.25,1.2+size*3.25)
   const icon=type===139?'🐉':type===138?'🦄':type===137?'🦡':bird?'🪶':p.area===9?'🐟':p.food==='nectar'?'🦋':'🐾'
-  const lifeYears=type===139?180:type===138?60:type===137?12:years[type]??(/tortoise|sea turtle|whale|orca/i.test(name)?70:p.food==='nectar'?.3:Math.max(2,Math.round(5+size*11)))
-  return {id:'animal.'+type,kind:'animal',type,name,icon,mystical,category:mystical?'Mystical':'Wildlife',...p,hp,speed,lifeYears,
+  const lifeYears=type===139?180:type===138?60:type===137?12:years[type]??(p.food==='nectar'?.3:Math.max(2,Math.round(5+size*11)))
+  return {id:'animal.'+type,kind:'animal',type,name,icon,mystical,category:mystical?'Mystical':'Wildlife',...p,speed,lifeYears,
    temperature:climates[p.area],biomes:habitats[p.area],behavior:p.form+' · '+p.food+' · '+p.active,
    description:p.habitat,consumes:[...(p.eats?.map(w=>w[0].toUpperCase()+w.slice(1))||[diets[p.food]]),'Water'],produces:bird?['Eggs','Feathers']:p.food==='nectar'?['Pollination']:['Nutrients'],
    dexterity:Math.round(8+speed),armor:Math.round(8+size*2),strength:Math.round(size*12),accuracy:.75,
