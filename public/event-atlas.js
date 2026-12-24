@@ -115,7 +115,7 @@ globalThis.eventAtlas=(()=>{
   }
   for(const f of atmosphere.runoffSites||[]){
    const [id,name,what]=water[15]
-   add({id,key:'runoff '+f.x+' '+f.y,kind:'runoff',name,what,x:f.x,y:f.y,r:f.r,color:colors.water,age:at-f.start,left:240-(at-f.start),why:'A cloud rained out over the hills above'})
+   add({id,key:'runoff '+f.x+' '+f.y,kind:'runoff',name,what,x:f.x,y:f.y,r:f.r,color:colors.water,age:at-f.start,left:f.left,why:'A cloud rained out over the hills above'})
   }
  }
  function quake(add){

@@ -338,7 +338,7 @@ function baseView(){
   return globalThis.fieldItems?.camera(p)??p
  }
  if(globalThis.shipCabin?.active)return shipCabin.camera(W/H)
- return mountView(s,firstPerson,W/H)
+ return mountView(flyingView(s),firstPerson,W/H)
 }
 // One visible, opaque canvas on mobile. Neither the GPU surface nor
 // the asynchronous flight renderer can independently flash over the other.
@@ -977,8 +977,20 @@ function wakeForControl(event){
 for(const type of ['keydown','keyup','pointerdown','pointermove','wheel','touchmove']){
  window.addEventListener(type,wakeForControl,{capture:true,passive:true})
 }
+// A controller raises no events, so nothing hears it between two slow frames.
+// Listen there: a short tap is kept for the next frame, and a press may ask
+// for one early, like a key. At a normal frame rate this never runs.
+let padTimer=0
+function watchPad(){
+ padTimer=0
+ if(paused||panel||document.hidden||performance.now()-lastTime>400)return
+ if(pad.sense())wakeForControl({type:'gamepad'})
+ padTimer=setTimeout(watchPad,6)
+}
 function loop(timestamp){
  if(wakeTimer){clearTimeout(wakeTimer);wakeTimer=0}
+ if(padTimer)clearTimeout(padTimer)
+ padTimer=pad.using?setTimeout(watchPad,22):0
  const submittedEarly=submitted
  submitted=false
  if(timestamp>lastTime)tick(timestamp)
@@ -1003,7 +1015,8 @@ function tick(t,early=false){
   pad.poll(t)
   if(!paused){
    const start=performance.now()
-   godMode.frame(Math.min(.12,elapsed),Math.min(1,elapsed))
+   const paced=glide.take(Math.min(1,elapsed))
+   godMode.frame(Math.min(.12,paced),paced)
    const now=performance.now()
    globalThis.eventWatch?.sample(t,now-start)
    globalThis.fpsCounter?.frame(now)
@@ -1029,6 +1042,7 @@ function tick(t,early=false){
   }
   staticMap=browsing
   if(browsing||travelling){
+   if(travelling)dt=glide.take(dt)
    updateAudio(null,true)
    footTap=flightTap=null
    if(travelling){alpine.flowStep?.(dt,earthChart.camera||s);globalThis.garden?.elapse(dt)}
@@ -1039,6 +1053,7 @@ function tick(t,early=false){
   }
  }
  // A quest introduction moves only the camera and the world clock.
+ if(!paused&&globalThis.questFilm?.active)dt=glide.take(dt)
  if(!paused&&globalThis.questFilm?.step(dt)){
   footTap=flightTap=null
   alpine.flowStep?.(dt,questFilm.pose||s);globalThis.garden?.elapse(dt)
@@ -1049,9 +1064,13 @@ function tick(t,early=false){
   return
  }
  if(!paused){
-  const waterSeconds=dt
   // Bound catch-up after a long stall to avoid running past a ledge.
+  // Whatever remains of a hitch is then spread over the next few frames.
+  const whole=dt
   if(s.walk&&!s.trip)dt=Math.min(.20,dt)
+  const beyond=whole-dt
+  dt=glide.take(dt)
+  const waterSeconds=dt+beyond
   let climbing=s.launch,was=s.landed,travel=s.trip,ctrl=navInput()
   pad.mixInput(ctrl,gamepad)
   globalThis.shipCabin?.sync()
@@ -1662,6 +1681,7 @@ function updateAudio(input,frozen=false){
  const foot=Math.floor(s.stride/Math.PI)
  if(s.walk&&!car&&!s.skid&&!s.falling&&!s.wings&&foot!==lastStep&&s.v>.3&&s.jump===0)playFootstep(s,buried,ground)
  lastStep=foot
+ globalThis.music?.step(ac,soundMaster)
 }
 function menu(v,help=false,keep=false){
  if(globalThis.earthStudio?.active)return
@@ -1977,6 +1997,7 @@ window.onkeydown=e=>{
   if(!e.repeat)worlds.askDelete(e.target.dataset.saveId)
   e.preventDefault();return
  }
+ if(started&&!paused&&!panel&&!e.metaKey&&globalThis.games?.mutes(e.code)){e.preventDefault();return}
  if(started&&!paused&&!panel&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!globalThis.godMode?.active){
   if(!s.walk&&!e.shiftKey&&globalThis.tripGuide?.key(e.code)){e.preventDefault();return}
   if(!s.walk&&globalThis.shipCabin?.key(e.code,e.shiftKey)){e.preventDefault();return}

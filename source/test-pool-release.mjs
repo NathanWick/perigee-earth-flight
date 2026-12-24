@@ -8,7 +8,7 @@ const storage=new Map(),store={setItem:(k,v)=>storage.set(k,v),getItem:k=>storag
 const stub=()=>({children:[],style:{},dataset:{},classList:{add(){},remove(){}},append(b){this.children.push(b)},firstChild:{},setAttribute(){},addEventListener(){}})
 const el={},$=id=>el[id]??=stub()
 $('toolTabs').children=[stub(),stub(),stub()]
-const code=['physics','universe','alpine','forge','camp'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+const code=['physics','universe','alpine','aiming','forge','camp'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
 const dig=Function('wasm','c','$','document','window','canvas','localStorage','handlers',`
  let audio=false,panel='',paused=false,joined=false,festive=true,pad={using:false},s,msg
  function notify(t){msg=t}

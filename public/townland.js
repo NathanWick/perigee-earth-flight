@@ -530,12 +530,13 @@ globalThis.townland=(()=>{
   if(!s.walk||s.rover||s.riding||s.wings||s.swim||s.trip||s.body||panel||paused)return
   const [x,y]=alpine.local(s)
   if(Math.hypot(x-lot.x,y-lot.y)>48)return
-  let best=3
+  const list=[]
   for(const q of pals){
    if(away.has(q.i)||!Number.isFinite(q.animal.x))continue
-   const dx=q.animal.x-x,dy=q.animal.y-y,d=Math.hypot(dx,dy)
-   if(d<best&&(dx*Math.sin(s.yaw)+dy*Math.cos(s.yaw))>.55*d){best=d;target=q}
+   const {x:a,y:b,scale=1}=q.animal,range=Math.hypot(a-x,b-y)
+   if(range<3)list.push({q,key:q.i,x:a,y:b,z:q.animal.z??mesh.elevation(a,b),h:.8*scale,r:.3*scale,range,facing:.55,open:true})
   }
+  target=list.length?aiming.pick('critter',aiming.line(),list)?.q??null:null
  }
  function use(){
   if(!target)return false

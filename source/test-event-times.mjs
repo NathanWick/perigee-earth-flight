@@ -4,7 +4,7 @@ import {readFileSync as read} from 'node:fs'
 import assert from 'node:assert/strict'
 import {m} from './earth-fixture.mjs'
 const text=n=>read('public/'+n+'.js','utf8')
-const make=Function('globalThis','skyTime','skyRules',text('climate')+'\n'+text('atmosphere')+'\nreturn globalThis.atmosphere')
+const make=Function('globalThis','skyTime','skyRules',text('climate')+'\n'+text('layers')+'\n'+text('atmosphere')+'\nreturn globalThis.atmosphere')
 const files=new Map(),world=()=>({localStorage:{getItem:k=>files.get(k),setItem:(k,v)=>files.set(k,v)}})
 const sky={utc:Date.UTC(2025,0,1),speed:1},rules={calm:true}
 let air=make(world(),sky,rules)
