@@ -49,3 +49,11 @@ Past 16,777 km a 32-bit float only holds every other metre. The terrain rings bl
 **Fixed · Player report, December 24, 2026**
 
 Within 8 m a steep face showed pale cracked stone, and beyond a sharp curved edge it was brown mountain. It looked tied to the pickaxe because you stand that close to dig, but any tool or empty hands showed it. `mountainside()` replaced the close-up rock from 8 m outward. In `public/alpine.js` the mountain's color now comes first at every distance and `rockFace` puts its cracks and grain on top, fading from 60 to 260 m.
+
+## TERRAIN-05 · A row of brown teeth around cave mouths
+
+**Fixed · Player report, December 24, 2026**
+
+The mouth of a cave in a steep hill had a row of tall brown spikes beside it. The rock shell takes two metres of hillside along around every opening, and only its outermost corners were pinned to the drawn ground. The rest climbed the hill in one-metre steps, painted as bare soil.
+
+In `source/rockmesh.h` every corner with unbroken ground on all four sides now lies on the drawn hill (`rim`), so only the ring that touches the opening bends away. Where that hill is steep enough for bare rock, the top half of the shell's soil range (vertex alpha 246 to 252) tells the ground shader to draw the hill's own rock there. Holes in level ground look as before. Run `node source/test-cave-entrance.mjs`.
