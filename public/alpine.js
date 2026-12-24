@@ -3265,13 +3265,19 @@ const alpine=(()=>{
   },
   get funnel(){return config?.[134]===6&&s.body===(globalThis.groundId||0)&&!s.trip&&stormKind(s)===6?[config[136],config[137],config[244]]:null},
   // Whether a storm or a blast is moving the air anywhere near here.
-  get airMoving(){return !!this.funnel||!!globalThis.shockwave?.active},
-  gust(x,y,h=0){
-   if(!m?.windAt||(s.body||0)!==(globalThis.groundId||0)||s.trip)return
-   if(!(config?.[134]===6&&stormKind(s)===6&&h<=110&&Math.abs(x-config[136])<=77&&Math.abs(y-config[137])<=77)&&
-      !globalThis.shockwave?.near(x,y,h))return
-   const air=new Float32Array(m.memory.buffer,m.windAt(x,y,h),3)
-   if(air[0]||air[1]||air[2])return air
+  get airMoving(){return !!this.funnel||!!this.dustWall||!!globalThis.shockwave?.active},
+  // What moves at a place, whatever it is: a tornado, a haboob, a blast, a
+  // river or a flood. z is where the feet are. source/flows.h works out how
+  // it carries somebody of this weight, in `go`: with a grip on the ground the
+  // speed at which it moves them, without one the change of speed u,v in dt.
+  // The third number is the upward pull. Nothing when all is still.
+  flow(x,y,z,{tall=1.7,mass=75,grip=0,u=0,v=0,dt=0,dry=false}={}){
+   if(!m?.flowAt||(s.body||0)!==(globalThis.groundId||0)||s.trip)return
+   const wind=this.airMoving,wet=!dry&&m.waterDepth(x,y)>.05
+   if(!wind&&!wet)return
+   const f=new Float32Array(m.memory.buffer,m.flowAt(x,y,z,tall,mass,grip,u,v,dt),10)
+   if(!f[0]&&!f[1]&&!f[2]&&!f[3]&&!f[4])return
+   return {air:[f[0],f[1],f[2]],water:[f[3],f[4]],top:f[5],wet:f[6],go:[f[7],f[8],f[9]]}
   },
   belowRock(q){
    if(!q.walk||(q.body||0)!==(globalThis.groundId||0)||!m||!Number.isFinite(q.feet))return false
