@@ -2003,7 +2003,7 @@ const alpine=(()=>{
   const drawMeadow=guarded((p,x,y,w,h,shocks)=>{
    if(!meadow)return
    if(p.diveView||p.mapPose||globalThis.groundId||overhead.active)return
-   meadow.draw(treeScene(p,x,y,w,h),{x,y,h:p.h,time:p.time,walker:parting,feet:p.walk&&!p.jump&&!p.mirror&&parting[2]>-3?{yaw:p.yaw}:null,shocks,shock,level:earthBoot.state.level})
+   meadow.draw(treeScene(p,x,y,w,h),{x,y,h:p.h,tall:h,time:p.time,walker:parting,feet:p.walk&&!p.jump&&!p.mirror&&parting[2]>-3?{yaw:p.yaw}:null,shocks,shock,level:earthBoot.state.level})
    gl.useProgram(program);gl.bindVertexArray(vao)
   },()=>{meadow=null;m.swardLive(0)})
   const finishLook=guarded((p,w,h)=>{

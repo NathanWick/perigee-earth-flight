@@ -946,7 +946,7 @@ V exposedEarth(float grain,float depth){
 // across its own cells, or every small fold in between turns to noise.
 float slopeSpan=4;
 // The colour of a field, shared by its blades and the ground (sward.h).
-namespace thatch {bool live;V floor(V soil,float x,float y,float z,const Habitat &b,float wet,float weight,float cover);}
+namespace thatch {bool live;V floor(V soil,float x,float y,float z,const Habitat &b,float wet,float weight,float cover,float up,float bank);}
 // Negative local means an unseasoned survey or material query.
 template<bool atlas=false> WaterPaint groundPaint(float x,float y,float z,float canopy,float fineWater,runoff::Sample flow,int *material=nullptr,float local=-1){
  float soil=land(x,y);
@@ -1047,7 +1047,7 @@ template<bool atlas=false> WaterPaint groundPaint(float x,float y,float z,float 
   color=mix(color,desert,city);
   if(city>.5f)id=n.z<.89f?geology::Stone:geology::Sand;
  }
- if(thatch::live&&!atlas&&local>=0&&!planet::id)color=thatch::floor(color,x,y,canopyZ,b0,wet,climate,field*(1-city));
+ if(thatch::live&&!atlas&&local>=0&&!planet::id)color=thatch::floor(color,x,y,canopyZ,b0,wet,climate,field*(1-city),n.z,mn(network.water,b0.w>.5f?stream(b0):9999));
  if(network.water<110){
   float bank=sm(110,5,network.water)*(.52f+.38f*b)*(1-snow*.7f);
   color=mix(color,mix(rgb(0x426436),rgb(0x97ad50),a),bank);

@@ -7,13 +7,14 @@
 // only the few patches that a walk uncovers.
 globalThis.sward=(()=>{
  const SIDE=128,BLOCK=8,TILE=4,blocks=SIDE/BLOCK,tiles=SIDE/TILE,PRESS=256
- // Two sizes of patch: 1 m around the player and 4 m out to the far edge.
+ // Three sizes of patch: 1 m around the player, 4 m beyond it and 8 m out to
+ // the far edge.
  // Grass starts between the first pair of distances and ends in the second.
- const LEVELS=[{size:1,from:-2,open:-1,shut:36,end:54,most:92},{size:4,from:34,open:50,shut:165,end:235,most:12}]
- const FIELD=31,TREAD=20,REACH=LEVELS[1].end
+ const LEVELS=[{size:1,from:-2,open:-1,shut:36,end:54,most:92},{size:4,from:34,open:50,shut:165,end:235,most:12},{size:8,from:150,open:190,shut:370,end:490,most:1}]
+ const FIELD=31,TREAD=20,REACH=LEVELS[2].end
  const wrap=(v,n)=>((v%n)+n)%n
  // Blades for each square metre at a distance, on full settings.
- const thick=d=>d<9?92:d<56?92*(9/d)**1.55:5.4*(56/d)**2.1
+ const thick=d=>d<9?92:d<56?92*(9/d)**1.55:5.4*(56/d)**1.65
  const KEY='perigee.grass',modes=['full','light','simple']
  let mode='full'
  try{const v=localStorage.getItem(KEY);if(modes.includes(v))mode=v}catch{}
@@ -77,7 +78,7 @@ globalThis.sward=(()=>{
    uniform usampler2DArray field;uniform usampler2D treads;
    uniform ivec2 tile;       // number of the tile on the map, wrapped
    uniform vec2 corner;      // its south-west corner, in metres from the eye
-   uniform float size,eastRatio,cameraZ,density,close,most,now;uniform int level;
+   uniform float size,eastRatio,cameraZ,density,close,most,now,pixel;uniform int level;
    uniform vec2 grain;       // corner in the repeating pattern of the wind
    uniform mat3 axes;uniform vec2 focal;uniform vec4 wind,fade;uniform vec3 walker;
    uniform vec3 sun;
@@ -88,7 +89,7 @@ globalThis.sward=(()=>{
    vec3 rgb(uint c){return vec3(c&255u,(c>>8)&255u,(c>>16)&255u)/255.;}
    vec4 four(uint c){return vec4(c&255u,(c>>8)&255u,(c>>16)&255u,c>>24)/255.;}
    uvec4 cellAt(ivec2 k){return texelFetch(field,ivec3(k&${SIDE-1},level),0);}
-   float thick(float d){return d<9.?92.:d<56.?92.*pow(9./d,1.55):5.4*pow(56./d,2.1);}
+   float thick(float d){return d<9.?92.:d<56.?92.*pow(9./d,1.55):5.4*pow(56./d,1.65);}
    // The land between the middles of four patches.
    float land(vec2 at){
     vec2 f=at-.5;ivec2 k=tile*${TILE}+ivec2(floor(f));f=fract(f);
@@ -145,20 +146,22 @@ globalThis.sward=(()=>{
     vec2 at=fract(q.x<.62?heart+(r-.5)*.115:r)*${TILE}.;
     uvec4 v=cellAt(tile*${TILE}+ivec2(at));
     float have=float(v.b>>24)/255.;
-    // A bare patch next to a green one is reached by a few blades only.
-    if(have<=.01||s.x>have*1.25)return;
+    if(have<=.01)return;
     vec4 facts=four(v.g); // height, dryness, seed heads, bloom
     vec3 foot=vec3((corner.x+at.x*size)*eastRatio,corner.y+at.y*size,land(at)-cameraZ);
     float d=length(foot);
-    foot.z-=.03+.0016*max(0.,d-30.);
+    foot.z-=.03+min(.26,.0016*max(0.,d-30.));
     // Each blade has its own rank. It shrinks away before its rank is dropped.
-    float rank=float(id)/(${TILE*TILE}.*size*size*most);
-    float grown=smoothstep(0.,.22,thick(d)/most*density-rank)*ends(d+(6.*s.y-3.)*size)*close;
+    // Thin ground gives out sooner.
+    float rank=float(id)/(${TILE*TILE}.*size*size*most*min(1.,have*1.25));
+    float grown=smoothstep(0.,.3,1.-rank*most/(thick(d)*density))*ends(d+(6.*s.y-3.)*size)*close;
     if(grown<=.01||unseen(foot))return;
     vec3 flat_=trodden(at);
     // Some stems carry seed. They stand above the leaves.
     float head=step(o.x,facts.b*.34);
     float tall=facts.r*1.275*(.42+.80*q.y*q.y+.35*s.y)*1.12*grown*(1.+.28*head);
+    // In the distance one blade stands for a tuft, tall enough to be seen.
+    tall=max(tall,1.7*d*pixel*grown*(.45+.55*facts.r)*(.6+.8*s.y)*smoothstep(50.,140.,d));
     float turn=6.2831853*fract(s.x*7.),lean=mix(.18+.55*fract(s.y*9.),.16,head);
     vec2 way=q.x<.62?normalize(r-.5+vec2(1e-4)):vec2(cos(turn),sin(turn));
     way=normalize(way+.7*vec2(cos(turn),sin(turn)));
@@ -177,6 +180,8 @@ globalThis.sward=(()=>{
     // Farther blades are fewer and wider, so the field stays as full.
     float shape=head>.5&&segments>2?(t<.6?.42:t<.9?1.75:.1):1.-.86*t*t;
     float wide=(.0042+.0024*min(1.,facts.r))*(1.+.9*q.y)*(1.+.115*max(0.,d-4.))*shape*min(1.,grown*1.6);
+    // Never thinner than the picture can show, or the distance would look mown.
+    wide=max(wide,.62*d*pixel*min(1.,grown*1.6)*(shape>.2?1.:.4));
     vec2 across=vec2(-way.y,way.x);
     // Turn thin edges a little to the eye.
     vec2 eye=normalize(foot.xy+vec2(1e-4)),edge=vec2(-eye.y,eye.x);
@@ -211,7 +216,7 @@ globalThis.sward=(()=>{
     light+=vec3(.75,.72,.6)*pow(max(0.,dot(reflect(eye,n),sun)),18.)*.13*sunny*up_;
     light*=ambient;
     // The roots and the far edge of the field take the colour of the ground.
-    light=mix(light,soil_*ambient*(1.-vec3(.59,.49,.32)*shade_)*mix(.72,1.1,up_),max((1.-smoothstep(0.,.35,up_))*.40,smoothstep(far.x,far.y,d)*.8));
+    light=mix(light,soil_*ambient*(1.-vec3(.59,.49,.32)*shade_)*mix(.72,1.1,up_),max((1.-smoothstep(0.,.35,up_))*.40,smoothstep(far.x,far.y,d)*.7));
     pixel=vec4(finish(light,leaf,ray_,d),1.);
    }`)
   // A flower is a stem of six corners, then petals of three and an eye.
@@ -350,7 +355,7 @@ globalThis.sward=(()=>{
    const {at}=q
    gl.useProgram(q.p)
    gl.uniform1i(at('field'),FIELD);gl.uniform1i(at('treads'),TREAD);gl.uniformMatrix3fv(at('axes'),false,u.axes);gl.uniform2fv(at('focal'),u.focal)
-   gl.uniform1f(at('eastRatio'),u.east);gl.uniform1f(at('cameraZ'),u.camera[2]);gl.uniform1f(at('density'),rich);gl.uniform1f(at('now'),tread.stamp(o.time))
+   gl.uniform1f(at('eastRatio'),u.east);gl.uniform1f(at('cameraZ'),u.camera[2]);gl.uniform1f(at('density'),rich);gl.uniform1f(at('pixel'),2/(u.focal[1]*(o.tall||720)));gl.uniform1f(at('now'),tread.stamp(o.time))
    gl.uniform4fv(at('wind'),u.wind);gl.uniform3fv(at('walker'),o.walker)
    gl.uniform3fv(at('sun'),u.sun);gl.uniform3fv(at('ambient'),u.ambient);gl.uniform3fv(at('haze'),u.haze);gl.uniform4fv(at('air'),u.air)
    gl.uniform1i(at('fireCount'),u.fires);if(u.fires)gl.uniform4fv(at('hearth[0]'),u.lights,0,16)
@@ -365,7 +370,7 @@ globalThis.sward=(()=>{
    if(mode==='simple'){m.swardLive(0);return}
    m.swardLive(1)
    stats.blades=stats.flowers=stats.tiles=stats.hidden=0
-   if(h>110)return
+   if(h>200)return
    tread.tick(o.time)
    if(h<12)trample(m,x,y,o.time,o.feet)
    survey(x,y,fresh);fresh=false
@@ -377,13 +382,13 @@ globalThis.sward=(()=>{
    gl.bindVertexArray(empty);gl.disable(gl.CULL_FACE);clockIn()
    common_(blades,u,o,rich)
    let {at}=blades,segments=0;const blooming=[]
-   gl.uniform2f(at('far'),reach*.22,reach*.92)
+   gl.uniform2f(at('far'),reach*.35,reach*.95)
    for(let l=0;l<LEVELS.length;l++){
-    const q=maps[l],{size,from,open:begin,shut,end,most}=LEVELS[l],span=TILE*size,half=span*.72+.6,last=l?reach:end
-    const close=l?1-Math.max(0,Math.min(1,(h-50)/60)):1-Math.max(0,Math.min(1,(h-20)/30))
-    if(close<=0)continue
+    const q=maps[l],{size,from,open:begin,shut,end,most}=LEVELS[l],span=TILE*size,half=span*.72+.6,last=l?Math.min(end,reach):end
+    const close=1-Math.max(0,Math.min(1,l>1?(h-90)/110:l?(h-50)/60:(h-20)/30))
+    if(close<=0||from>=last)continue
     gl.uniform1i(at('level'),l);gl.uniform1f(at('size'),size);gl.uniform1f(at('most'),most);gl.uniform1f(at('close'),close)
-    gl.uniform4f(at('fade'),from,begin,l?Math.min(shut,reach*.7):shut,last)
+    gl.uniform4f(at('fade'),from,begin,l?Math.min(shut,last*.75):shut,last)
     const ti=Math.floor(x/span),tj=Math.floor(y/span),wide=Math.ceil(last/span)
     for(let j=tj-wide;j<=tj+wide;j++)for(let i=ti-wide;i<=ti+wide;i++){
      const bi=i>>1,bj=j>>1,k=wrap(bi,blocks)+wrap(bj,blocks)*blocks
@@ -397,7 +402,7 @@ globalThis.sward=(()=>{
      if(deep<-room||Math.abs(a*axes[0]+b*axes[1]+c*axes[2])*focal[0]>Math.max(0,deep)+room*(1+focal[0])||Math.abs(a*axes[3]+b*axes[4]+c*axes[5])*focal[1]>Math.max(0,deep)+room*(1+focal[1]))continue
      // Behind a hill (source/hiding.h).
      if(l&&m.hidden?.(i*span+span/2,j*span+span/2,q.ground[t]+3,half)){stats.hidden++;continue}
-     const amount=Math.ceil(span*span*Math.min(most,thick(Math.max(near,from)))*rich),parts=l?1:near<8?4:near<20?2:1
+     const amount=Math.ceil(span*span*Math.min(most,thick(Math.max(near,from))*rich)*Math.min(1,q.cover[t]/204)),parts=l?1:near<8?4:near<20?2:1
      if(amount<1)continue
      if(parts!==segments)gl.uniform1i(at('segments'),segments=parts)
      gl.uniform2i(at('tile'),wrap(i,65536),wrap(j,65536));gl.uniform2f(at('corner'),e,n)

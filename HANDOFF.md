@@ -14,7 +14,8 @@
 ## Grass, fields and prairies
 
 - A field is one thing with a few facts for each patch of ground: height, thickness, dryness, seed heads, flowers and color. `thatch::at` in `source/sward.h` works them out from the place and the date, and `thatch::floor` colors the ground under and beyond the grass by the same rule. Never look at, list or store single blades.
-- `public/sward.js` draws the blades on the graphics card for every look, not only the enhanced one. It keeps two rings of patches: 1 m patches to 54 m and 4 m patches to 235 m. A blade comes from its number alone. Blades shrink away before the edge and the ground takes over their color, so nothing pops.
+- `vigour` says how well grass does at a spot: water runs off slopes and gathers near banks, trees take the light, and soil comes in patches. `hold` turns that into thick, thin and bare ground, `suited` into color. The blades and the ground paint both use them, so the patches agree out to the horizon.
+- `public/sward.js` draws the blades on the graphics card for every look, not only the enhanced one. It keeps three rings of patches: 1 m patches to 54 m, 4 m to 235 m and 8 m to 490 m. Far blades stand for tufts and are never thinner than a pixel. Thin ground asks for fewer blades, which pays for the distance. A blade comes from its number alone. Blades shrink away before the edge and the ground takes over their color, so nothing pops.
 - Work per frame is capped: new patches get .9 ms of processor time, and a timer on the card thins the blades when they take more than 2.4 ms. Tiles that `hidden` reports are skipped. `sward.stats` shows the counts.
 - `sward.tread.press(x,y,r,yaw,seconds)` lays the field flat. People, animals and vehicles call it through `things.around`. It is a look only and is never saved. Grass has no contact.
 - Fire, hoeing, floods, snow, roads and farms clear or change grass through the same checks as before. `swardStamp()` says when the patches must be read again.

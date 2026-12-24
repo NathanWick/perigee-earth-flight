@@ -34,7 +34,16 @@ assert(draw(600,0,0).all.equals(soft.all),'and so does the simple renderer');dra
 // A meadow stands on the drawn ground.
 const meadow=patch(600,0)
 for(const v of meadow){assert(Number.isFinite(v.z)&&v.height>=0&&v.height<1.3)}
-assert(meadow.filter(v=>v.cover>.5).length>200,'a meadow in the field')
+assert(meadow.filter(v=>v.cover>.1).length>200,'a meadow in the field')
+// Lush here, thin there, and the same again when asked twice.
+for(const [x,y] of [[600,0],[60,-3560]]){
+ draw(x,y);const wide=[];for(let j=0;j<192;j+=8)wide.push(...cells(x,y+j,192).filter(v=>v.cover))
+ const part=f=>wide.filter(f).length/wide.length
+ assert(part(v=>v.cover>.85)>.3&&part(v=>v.cover<.5)>.15,'thick and thin ground at '+x+' '+y)
+ const tall=wide.filter(v=>v.cover>.9),poor=wide.filter(v=>v.cover<.4)
+ assert(mean(tall,'height')>1.25*mean(poor,'height'),'the lush ground stands taller')
+}
+draw()
 for(const [k,v] of cells(600,0,32).entries())assert(Math.abs(v.z-m.elevation(600.5+k,.5))<1)
 // Each place has a grass of its own.
 draw(60,-3560);const savanna=patch(60,-3560)
@@ -57,10 +66,10 @@ assert(mean(january,'height')<mean(june,'height'),'winter beats it down')
 season(6)
 // Edits count. Digging and clearing remove it, and fire takes it for a while.
 const stamp=m.swardStamp(),here=(x,y)=>{const v=cells(Math.floor(x),Math.floor(y),1)[0];return v.cover}
-assert(here(620,8)>.3);assert(m.edit(620,8,6,48));assert.notEqual(m.swardStamp(),stamp,'the card hears of it')
-m.natureDate(20000);m.fireDate(19999);assert(here(620,8)<.15,'burnt bare')
-m.fireDate(20000-200);const healed=here(620,8);assert(healed>.3,'grown back by the next season')
-assert(here(640,8)>.3,'only where it burnt')
+const was=here(620,8),there=here(640,8);assert(was>.1);assert(m.edit(620,8,6,48));assert.notEqual(m.swardStamp(),stamp,'the card hears of it')
+m.natureDate(20000);m.fireDate(19999);assert(here(620,8)<was*.4,'burnt bare')
+m.fireDate(20000-200);const healed=here(620,8);assert(healed>was*.7,'grown back by the next season')
+assert(here(640,8)>there*.7,'only where it burnt')
 assert(m.edit(660,8,6,44));assert.equal(here(660,8),0,'cleared ground stays clear')
 // The hoe finds clumps where the field stands.
 m.swardLive(1);const found=()=>{const a=new Float32Array(m.memory.buffer,m.rootSites(605,5,0),1+768*8);return Array.from({length:a[0]},(_,k)=>a.slice(1+k*8,9+k*8)).filter(v=>v[0]===6)}
@@ -78,7 +87,7 @@ tread.tick(118);tread.tick(136);assert(tread.flat(10.2,-7.4)>5);tread.tick(148);
 tread.press(10.2,-7.4,.3,0,45);tread.clear(1+16,-1);assert.equal(tread.flat(10.2,-7.4),0,'new ground arrives untrodden')
 tread.press(3,3,.3,0,45);tread.tick(9000);assert.equal(tread.flat(3,3),0,'years later nothing is left')
 // Fewer blades with distance, without a step.
-for(let d=1;d<230;d++){const a=sward.thick(d),b=sward.thick(d+1);assert(b<=a+1e-9&&b>a*.8)}
+for(let d=1;d<489;d++){const a=sward.thick(d),b=sward.thick(d+1);assert(b<=a+1e-9&&b>a*.8)}
 const shell=read('source/shell.html','utf8'),order=['sward','alpine'].map(n=>shell.indexOf('./'+n+'.js'))
 assert(order[0]>0&&order[1]>order[0]&&shell.includes('id="grassSetting"'))
 console.log('Fields: one thing with a few facts, by place, date, fire and feet')

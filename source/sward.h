@@ -19,6 +19,23 @@ V season(V leaf,const climate::Response &sky,float old=.25f){
 // Broad drifts, tens of metres wide, of taller and shorter ground. Slow enough
 // for the coarse cells of the distance to follow.
 float drift(float x,float y){return sm(.24f,.76f,.62f*noise(.031f*x+.017f*y+9,.031f*y-.017f*x)+.38f*noise(.0083f*x+3,.0083f*y+31));}
+// How well the grass does at a spot, 0 for poor ground to 1 for lush. Water
+// runs off a slope and gathers near a bank, tall trees take the light, and the
+// soil itself comes in patches from ten metres wide to a few hundred.
+float vigour(float x,float y,float up,float bank,float wet,float weight){
+ float soil=.34f*noise(.0127f*x+.0041f*y+5,.0127f*y-.0041f*x+77)+.38f*noise(.034f*x-.013f*y+40,.034f*y+.013f*x)+.28f*noise(.088f*x+11,.088f*y+3);
+ float good=soil+.20f*sm(70,8,bank)-.9f*sm(.99f,.86f,up)*.3f-.10f*forest(x,y)+weight*.24f*(sat(wet*1.6f)-.5f);
+ float v=sm(.24f,.54f,good);
+ // The village keeps its ground.
+ return weight>0?v:mix(v,mx(v,.62f),sm(260,140,mx(ab(x),ab(y))));
+}
+// Part of the ground that the grass covers there. Poor ground has bare spots.
+float hold(float x,float y,float v,bool dry){
+ float bare=sm(.60f,.74f,noise(.19f*x+21,.19f*y+8))*sm(.62f,.25f,v);
+ return mix(dry?.13f:.36f,1,sm(.02f,.58f,v))*(1-(dry?.9f:.6f)*bare);
+}
+// Poor grass is pale, lush grass deep green.
+V suited(V leaf,float v){return v<.5f?mix(leaf,rgb(0xb7a765),.42f*(1-2*v)):mix(leaf,V{leaf.x*.74f,leaf.y*.90f,leaf.z*.72f},.75f*(2*v-1));}
 bool golden(const Habitat &b){return b.w>.5f&&(b.kind==3||b.kind==5||b.kind==6);}
 // Colour of the grass at a place. wet is the moisture of the wide Earth.
 V tone(float x,float y,const Habitat &b,const climate::Response &sky,float wet,float weight,float wave){
@@ -28,10 +45,13 @@ V tone(float x,float y,const Habitat &b,const climate::Response &sky,float wet,f
 }
 // What the ground is painted under and beyond the blades: the same field seen
 // from above, with the shade between its stems.
-V floor(V soil,float x,float y,float z,const Habitat &b,float wet,float weight,float cover){
+V floor(V soil,float x,float y,float z,const Habitat &b,float wet,float weight,float cover,float up,float bank){
  if(cover<=.01f)return soil;
+ const float v=vigour(x,y,up,bank,wet,weight),held=hold(x,y,v,golden(b)||(weight>.5f&&wet<.3f));
  auto sky=climate::at(y,z,mix(.65f,wet,weight));
- return mix(soil,tone(x,y,b,sky,wet,weight,drift(x,y))*.94f,.78f*cover);
+ // Between thin grass the earth shows.
+ soil=mix(soil,mix(rgb(0x8d7550),soil,.45f),cover*(1-held)*.75f);
+ return mix(soil,suited(tone(x,y,b,sky,wet,weight,drift(x,y)),v)*.94f,.78f*cover*held);
 }
 constexpr int most=256;
 // One cell on its way to the card. blade has the density in its top byte.
@@ -47,7 +67,7 @@ API(swardLive) int thatchLive(int on){
  }
  return live;
 }
-Field at(float x,float y,float z,float bank){
+Field at(float x,float y,float z,float bank,float up){
  Field f={};
  float w=sm(.1f,.35f,land(x,y))*sm(535,260,z);
  if(w<=0)return f;
@@ -72,12 +92,15 @@ Field at(float x,float y,float z,float bank){
   tall=mix(tall,mix(.16f,.40f,wave)+prairie*mix(.14f,.72f,wave),weight);
  }
  w*=1-.92f*dryland(x,y);
+ const float v=vigour(x,y,up,bank,wet,weight);
  if(w<.004f)return f;
  // Mown and grazed ground stays short.
  const bool kept=farmland::meadow(x,y)||townland::meadow(x,y);
  float mown=kept||commons::which(x,y)>=0?.55f:0;
  if(!weight&&!mown&&hb.w<.5f)mown=.5f*sm(230,120,mx(ab(x),ab(y)));
- tall*=1-mown;
+ // Tended ground is even. Wild ground is thick here and thin there.
+ const float even=kept||mown>.5f?.7f:0;
+ w*=mix(hold(x,y,v,golden(hb)||(weight>.5f&&wet<.3f)),1,even);tall*=mix(mix(.52f,1.24f,v),1,even)*(1-mown);
  // Rushes and long grass in the damp strip beside water.
  float damp=bank<9?sm(7.5f,1.5f,bank)*(1-mown):0;
  tall=mx(tall,mix(tall,.95f+.25f*wave,damp));
@@ -98,13 +121,13 @@ Field at(float x,float y,float z,float bank){
  // After a fire: bare soot, then green shoots for a season.
  float fire=regions::sinceFire(x,y);
  if(fire>=0){float back=sm(9,75,fire);w*=mix(.10f,1,back);tall=mix(.05f,tall,sm(20,150,fire));f.seed*=back;f.bloom*=back;}
- f.leaf=tone(x,y,hb,sky,wet,weight,wave);
+ f.leaf=suited(tone(x,y,hb,sky,wet,weight,wave),v);
  if(fire>=0)f.leaf=mix(rgb(0x2b2520),mix(rgb(0x7fb43c),f.leaf,sm(60,300,fire)),sm(9,40,fire));
  f.cover=w;f.height=tall;
  return f;
 }
 U byte(float v){return U(255*sat(v)+.5f);}
-// Cells are 1 m wide beside the player and 4 m wide in the distance.
+// Cells are 1 m wide beside the player, then 4 m and 8 m in the distance.
 Cell grow(double i,double j,double size){
  double east=(i+.5)*size,north=(j+.5)*size;
  float x=east,y=north,z=drawHeight(east,north);
@@ -124,8 +147,8 @@ Cell grow(double i,double j,double size){
  if(flow.depth>.02f)return out;
  // The one full look at the ground. It gives the slope and the nearest water.
  auto ground=groundPaint(x,y,z,0,0,flow,nullptr,0);
- Field f=at(x,y,z,mn(ground.bank,ground.weight>0?ground.river:9999));
  auto lit=ground.shade(x,y,z,0,flow);
+ Field f=at(x,y,z,mn(ground.bank,ground.weight>0?ground.river:9999),lit.normal.z);
  out.soil=pack(lit.lit());
  // Steep faces are rock and soil. Grass thins out before them.
  float cover=f.cover*open*sm(.62f,.86f,lit.normal.z);
