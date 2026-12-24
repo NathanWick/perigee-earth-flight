@@ -703,6 +703,7 @@ const alpine=(()=>{
    uniform vec4 titanBone[48];
    uniform float titanMist[12];
    uniform float titanSize[12];
+   uniform vec4 titanTurn[12];
    out vec4 titanHide;
    uniform vec2 rimStep;
    uniform int terrain;
@@ -746,6 +747,8 @@ const alpine=(()=>{
      vec4 frame=titan[who];
      float family=floor(frame.w/16.),a=frame.w-16.*family;
      vec3 d=axes*pos-frame.xyz;
+     // A limb that came off lies any way it fell.
+     vec4 turn=titanTurn[who];d-=2.*cross(turn.xyz,turn.w*d-cross(turn.xyz,d));
      vec3 q=vec3(mat2(cos(a),-sin(a),sin(a),cos(a))*d.xy,d.z);
      titanHide.w=d.z;
      if(who<4){
@@ -1486,7 +1489,7 @@ const alpine=(()=>{
   const handoff=loc('handoff'),horizon=loc('surfaceHorizon')
   let pitsMoved=false
   const skyline=new Float32Array(m.memory.buffer,m.surfaceHorizon(),4)
-  const giantLoc=loc('titan[0]'),titan=new Float32Array(48),boneLoc=loc('titanBone[0]'),bones=new Float32Array(m.memory.buffer,m.boneData(),192),mistLoc=loc('titanMist[0]'),mists=new Float32Array(12),sizeLoc=loc('titanSize[0]'),sizes=new Float32Array(12),shadeLoc=loc('titanShade[0]'),shadesLoc=loc('titanShades'),shades=new Float32Array(32),footing=new Float32Array(m.memory.buffer,m.footData(),48),actors=new Float32Array(m.memory.buffer,m.giantBuffer(),192)
+  const giantLoc=loc('titan[0]'),titan=new Float32Array(48),boneLoc=loc('titanBone[0]'),bones=new Float32Array(m.memory.buffer,m.boneData(),192),mistLoc=loc('titanMist[0]'),mists=new Float32Array(12),sizeLoc=loc('titanSize[0]'),sizes=new Float32Array(12),turnLoc=loc('titanTurn[0]'),turns=new Float32Array(48),lies=new Float32Array(m.memory.buffer,m.giantLies(),72),shadeLoc=loc('titanShade[0]'),shadesLoc=loc('titanShades'),shades=new Float32Array(32),footing=new Float32Array(m.memory.buffer,m.footData(),48),actors=new Float32Array(m.memory.buffer,m.giantBuffer(),192)
   const chartScaleLoc=loc('chartEast'),terrain=loc('terrain'),focal=loc('focal'),camera=loc('camera'),axes=loc('axes'),rain=loc('wet'),airLayer=loc('airLayer'),offworld=loc('offworld'),lunarChart=loc('lunarChart'),pitGrid=loc('pitGrid[0]'),pits=globalThis.groundId===1&&typeof regolith!=='undefined'?regolith.maps(gl,[1,4,16,64,256],5,mobile?512:1024):null,clarity=loc('clarity')
   const truckFrame=loc('truckFrame'),truckOffset=loc('truckOffset')
   const slope=loc('sunSlope'),ambient=loc('ambient'),lightVectors=loc('emitters[0]'),hearth=loc('hearth[0]'),nFire=loc('fireCount'),lights=new Float32Array(64)
@@ -1868,6 +1871,7 @@ const alpine=(()=>{
    })
    gl.uniform1f(breeze,(config[3]*2.1+x*.37+y*.64)%(2*Math.PI))
    gl.uniform3f(walker,...parting);drawLayer(5)
+   drawMeadow(p,x,y,w,h,shocked)
    gl.uniform1i(pass,0)
    gl.bindVertexArray(dynamic.array)
    if(dynamic.size){
@@ -1910,7 +1914,10 @@ const alpine=(()=>{
   gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
   gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
   gl.uniform1i(loc('crowns'),9)
-  texture(0,'grass',2048,m.grass());texture(1,'rock',2048,m.rock())
+  for(const [id,key,at] of [[0,'grass',m.grass()],[1,'rock',m.rock()]]){
+   texture(id,key,2048,at)
+   globalThis.texturePack?.(gl)?.swap(gl.TEXTURE_2D,gl.getParameter(gl.TEXTURE_BINDING_2D),2048,2048,{unit:id,opaque:true})
+  }
   gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
   gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,2048,1536,0,gl.RED,gl.UNSIGNED_BYTE,habitat.waterways())
   gl.generateMipmap(gl.TEXTURE_2D)
@@ -1970,13 +1977,51 @@ const alpine=(()=>{
   try{twister=globalThis.twisterPass?.(gl,mobile)||null}
   catch(error){console.warn('Tornado volume',error)}
   gl.useProgram(program)
+  // The enhanced look (enhanced.js) is built the first time someone turns it on.
+  let polish=null,meadow=null,tried=false
+  function enrich(){
+   if(!globalThis.enhanced?.look){if(meadow)m.swardLive(0);m.openAir?.(0);return false}
+   if(!tried){
+    tried=true
+    try{polish=enhanced.pass(gl,m)}catch(error){console.warn('Enhanced look',error)}
+    try{meadow=globalThis.sward?.attach(gl,m,attach,blastShader)||null}catch(error){console.warn('Dense grass',error)}
+    gl.useProgram(program);gl.bindVertexArray(vao)
+   }
+   return true
+  }
+  // A fault here must never cost the player the graphics card.
+  const guarded=(work,drop)=>(...a)=>{
+   try{work(...a)}catch(error){
+    console.warn('Enhanced look stopped',error);drop()
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.useProgram(program);gl.bindVertexArray(vao)
+   }
+  }
+  const drawMeadow=guarded((p,x,y,w,h,shocks)=>{
+   if(!meadow)return
+   if(!enrich()||p.diveView||p.godSurvey||p.mapPose||globalThis.groundId||overhead.active||enhanced.compare){m.swardLive(0);return}
+   meadow.draw(treeScene(p,x,y,w,h),{x,y,h:p.h,walker:parting,shocks,shock,level:earthBoot.state.level})
+   gl.useProgram(program);gl.bindVertexArray(vao)
+  },()=>{meadow=null;m.swardLive(0)})
+  const finishLook=guarded((p,w,h)=>{
+   if(!enrich()||!polish||p.diveView||p.mapPose||p.depthLens||p.tune)return
+   const clouds=!openSky(p)&&!globalThis.groundId&&!p.godSurvey&&p.weather[0]>=-.95
+   m.openAir?.(+clouds)
+   const high=smooth(900,3000,p.h),whole=weight(p),under=eyeDepth(p)>0||m.caveStrength()>0
+   // An overhead page is on the canvas already, at the canvas size.
+   const flat=overhead.active
+   polish.draw(flat?canvas.width:w,flat?canvas.height:h,{target:flat?null:stage,lens:[p.fov*w/(2*h),p.fov/2],axes:config.subarray(7,16),sun:config.subarray(171,174),strength:smooth(-.03,.1,config[173])*(1-.68*p.weather[1])*(1-high),
+    wet:p.weather[1],near:under||openSky(p)?0:(1-high)*whole,solid:overhead.active?0:(1-high)*whole,clock:p.time,
+    clouds,cover:p.weather[0],ambient:[...skylight],height:p.h,home:[config[0]/.835711526-.31040612*40030173.6-16*config[23],config[1]+.0925278*40030173.6-5*config[23],1/Math.max(.12,Math.cos(config[1]/6371000+.5813692))]})
+   gl.useProgram(program);gl.bindVertexArray(vao)
+  },()=>{polish=null;m.openAir?.(0)})
+  gl.useProgram(program)
   const funnelView=twister&&m.twisterView?new Float32Array(m.memory.buffer,m.twisterView(),21):null
   m.twisterVolume?.(+!!funnelView)
   // Rain, snow and hail placed by the card, as a trial (rain-trial.js).
   let rainChip=null
   try{rainChip=m.rainChip&&globalThis.rainTrial&&globalThis.rainChipPass?.(gl,m)||null}
   catch(error){console.warn('Rain on the graphics card',error)}
-  if(rainChip)rainTrial.attach(gl)
+  globalThis.rainTrial?.attach(gl,!!rainChip)
   gl.useProgram(program)
   function drawRain(p,w,h){
    if(!rainChip?.draw({axes:config.subarray(7,16),focal:[2*h/(p.fov*w),2/p.fov],more:rainTrial.more}))return
@@ -2073,7 +2118,8 @@ const alpine=(()=>{
    const meter=!air&&ground&&m.flowTiles?.()&&(m.riverFronts?.()||m.lakeSize?.())
    const mark=meter?performance.now():0
    if(sea)m.waterChip(+waterChip.on)
-   if(rainChip){rainTrial.begin();m.rainChip(+(rainTrial.chip&&!p.diveView&&eyeDepth(p)<=0))}
+   globalThis.rainTrial?.begin()
+   if(rainChip){m.rainChip(+(rainTrial.chip&&!p.diveView&&eyeDepth(p)<=0))}
    if(typeof costScope!=='undefined'&&costScope.on)costScope.render(m,w,h,hardware,nHull,config)
    else m.render(w,h,hardware,nHull)
    if(meter)hydraulicCPU+=Math.max(0,performance.now()-mark-4)
@@ -2098,8 +2144,9 @@ const alpine=(()=>{
      titan[b]=(actors[j]-x)*east;titan[b+1]=actors[j+1]-y;titan[b+2]=actors[j+2]-config[123]
      titan[b+3]=((actors[j+4]%(2*Math.PI)+2*Math.PI)%(2*Math.PI))+16*actors[j+5]
      mists[i]=1-smooth(0,1,actors[j+12]);sizes[i]=actors[j+3]
+     if(lies[6*i])turns.set(lies.subarray(6*i+1,6*i+5),b);else turns.set([0,0,0,1],b)
      // The two nearest giants throw a shadow over the whole valley.
-     if(shaded<2&&actors[j+8]<0&&config[174]>.12&&config[173]>.03&&Math.hypot(titan[b],titan[b+1])<9000){
+     if(shaded<2&&!lies[6*i]&&actors[j+8]<0&&config[174]>.12&&config[173]>.03&&Math.hypot(titan[b],titan[b+1])<9000){
       const yaw=actors[j+4],k=actors[j+3],feet=n=>[footing[i*4+n],footing[i*4+n+1]]
       const put=(n,a,l,z,w)=>shades.set([titan[b]+k*(Math.cos(yaw)*a-Math.sin(yaw)*l),titan[b+1]+k*(Math.sin(yaw)*a+Math.cos(yaw)*l),titan[b+2]+k*z,w],shaded*16+n*4)
       const [ra,rl]=feet(0),[la,ll]=feet(2)
@@ -2107,7 +2154,7 @@ const alpine=(()=>{
       shaded++
      }
     }
-    gl.uniform4fv(giantLoc,titan);gl.uniform4fv(boneLoc,bones);gl.uniform1fv(mistLoc,mists);gl.uniform1fv(sizeLoc,sizes)
+    gl.uniform4fv(giantLoc,titan);gl.uniform4fv(boneLoc,bones);gl.uniform1fv(mistLoc,mists);gl.uniform1fv(sizeLoc,sizes);gl.uniform4fv(turnLoc,turns)
     if(shaded)gl.uniform4fv(shadeLoc,shades)
    }
    gl.uniform1i(shadesLoc,shaded)
@@ -2190,8 +2237,10 @@ const alpine=(()=>{
     drawStorm(p,overhead.active?overhead.width:w,overhead.active?overhead.height:h)
     drawBlasts(p,x,y,overhead.active?overhead.width:w,overhead.active?overhead.height:h)
     if(overhead.active)finishPage()
+    finishLook(p,w,h)
     const shown=conclude()
-    if(rainChip){m.rainChip(0);rainTrial.end()}
+    if(rainChip)m.rainChip(0)
+    globalThis.rainTrial?.end()
     surveyAhead(x,y,p.h,began)
     return shown
    }
@@ -2231,8 +2280,10 @@ const alpine=(()=>{
    drawDust()
    drawStorm(p,w,h)
    drawBlasts(p,x,y,w,h)
+   finishLook(p,w,h)
    const shown=conclude()
-   if(rainChip){m.rainChip(0);rainTrial.end()}
+   if(rainChip)m.rainChip(0)
+   globalThis.rainTrial?.end()
    return shown
   }
  }
@@ -2997,11 +3048,17 @@ const alpine=(()=>{
   intersection(p,x,y)
   const shift=p.ship?[origin[0]-x,origin[1]-y]:[0,0]
   const now=performance.now()
-  if(renderer&&slowSurface(now,!document.hidden&&!!p.walk&&!p.mirror&&typeof started!=='undefined'&&started&&!paused&&!panel,earthBoot.state.surface==='auto')){
+  if(renderer&&slowSurface(now,!document.hidden&&!!p.walk&&!p.mirror&&typeof started!=='undefined'&&started&&!paused&&!panel,earthBoot.state.surface==='auto'||!!globalThis.enhanced?.on)){
+   // The enhanced look goes first. Only a card that is slow without it is given up.
+   if(globalThis.enhanced?.on){
+    globalThis.rainTrial?.cancel();enhanced.set('off');sampleAt=0
+    notify('Enhanced look turned off · This computer is too slow for it')
+   }else{
    fallback()
    if(!mobile){screen.hidden=false;screen.style.opacity=alpha}
    earthBoot.state.switched=true
    notify('Slow graphics detected · Switched Earth to software 3D · F8 settings')
+   }
   }
   const level=earthBoot.state.level
   document.body.classList.toggle('lite',mobile||!renderer||level===2||(p.walk&&level===0))
@@ -3011,7 +3068,7 @@ const alpine=(()=>{
   const budget=p.cabin&&level!==2?(renderer?(mobile?1500000:4600000):(mobile?560000:1450000)):
    mobile?(renderer?[700000,1000000,430000]:[380000,560000,220000])[level]:
    renderer?[2160000,3600000,720000][level]:[912000,1450000,490000][level]
-  const paced=adjust(now,level,!!renderer,p.walk&&!document.hidden&&typeof started!=='undefined'&&started&&!paused)
+  const paced=adjust(now,level,!!renderer,p.walk&&!document.hidden&&typeof started!=='undefined'&&started&&!paused&&!globalThis.rainTrial?.testing)
   hydraulicCPU=0
   const fine=renderer?globalThis.upscale:null,adapt=Math.max(fine?.floor||0,paced)
   const scale=Math.min(1,Math.sqrt(budget/(W*H)),renderer?1:1540/W,renderer?1:990/H)*Math.sqrt(fine?.share||1)*adapt
@@ -3028,7 +3085,7 @@ const alpine=(()=>{
   config[144]=earthBoot.state.level
   // High keeps every setting exactly as chosen.
   const graphics=earthBoot.state.graphics
-  graphics?.frame(now,level!==1&&p.walk&&!document.hidden&&typeof started!=='undefined'&&started&&!paused,paced,paced<=.735)
+  graphics?.frame(now,level!==1&&p.walk&&!document.hidden&&typeof started!=='undefined'&&started&&!paused&&!globalThis.rainTrial?.testing,paced,paced<=.735)
   const reach=(name,normal)=>{
    const value=earthBoot.state[name]||normal
    return graphics&&level!==1?graphics.scale(name,value):value

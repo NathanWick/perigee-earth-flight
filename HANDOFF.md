@@ -1,5 +1,28 @@
 # No Man’s Craft
 
+## The enhanced look (a choice, off by default)
+
+- Settings, Graphics, Enhanced look. `public/enhanced.js` holds the choice (`perigee.enhanced` on this computer: absent, `look`, `gpu` or `on`) and the lighting pass. Other work for strong graphics cards follows `enhanced.gpu`. With the choice off, nothing is built or drawn and the engine's frames stay byte for byte the same.
+- The pass is the last thing drawn (`finishLook` in alpine.js). It copies the finished picture and its depth, then works at half size or less, at most 520,000 pixels, so a sharp screen costs little more: contact shadows and light bounced off neighbors, a short shadow search toward the sun, clouds, glow, sun beams, and one final step for haze and color. Hands and tools (depth above .9) get only the color. `u.target` lets it draw into a framebuffer instead of the canvas.
+- The clouds are ray marched between 1,800 and 4,600 m from the same weather map as before (`weatherField`), so they hang where they always did and shade the land. `openAir(1)` tells the engine to leave its painted clouds out of the sky.
+- `public/sward.js` grows the dense grass on the card. `source/sward.h` fills one cell for each metre of ground with height, density, blade color and soil color by the rules of `flora()`. `swardLive(1)` drops the engine's own blades and keeps its flowers. The card adds wind, footsteps, blasts, shadows and light through the blades.
+- A fault in either part switches only that part off (`guarded`). If the game would give up the graphics card for being too slow, it turns the enhanced look off first.
+- Compare speed of both looks uses the test in rain-trial.js: eight turns of 2.6 seconds, with the resolution held still. `enhanced.force` wears a look for the test and leaves the choice alone.
+- Texture units 20 to 31. `enhanced.compare=true` shows the current look on the left half.
+- Phones: a canvas without alpha and with smoothed edges copies only into RGB8, so the pass tries both formats.
+- Tests: `node source/test-enhanced.mjs`.
+
+## Packed textures · a quarter of the graphics memory
+
+- `public/texture-pack.js` lets the graphics card repack large pictures as BC7 (Macs, PCs) or ASTC 4×4 (phones). Files and downloads are unchanged. It must load before trees.js.
+- Upload a plain RGBA8 texture with its mipmaps as always, then call `texturePack(gl)?.swap(target,texture,w,h,{unit,count,levels,opaque,care,done})`. The plain one is used until the packed one is complete. `done` hears the new texture when you keep a reference. The old one is deleted, and must not change in between.
+- Nothing waits for it. The program compiles in the background, then a strip of 16,384 blocks is packed every 12 ms. A small picture is packed and read back first. If it differs too much, or the card has neither format, plain pictures stay.
+- `care` weighs the channels. Tree pictures use [4,1,1,2], because red holds their light and shade: without it leaves look soft. Compare pictures at graphics level 1, or the changing resolution hides or fakes differences.
+- Never pack what a shader reads as exact numbers: `range.webp` (ground heights), `ground-cover.webp`, the `district` array of chart.js, masks and page caches. Colours that move together pack best, unrelated channels worst.
+- The far pictures of trees move to a packed album one per frame (`repack` in trees.js). New ones are drawn on `proof` first, because a packed page can't be drawn on. An album has three rows of views, not four.
+- `perigee.texturePack` in local storage: `off` keeps plain pictures, `on` also packs in software browsers, `astc` prefers ASTC. Processors that stand in for a graphics card are skipped otherwise.
+- Tests: `source/test-texture-pack.mjs`, and `source/test-texture-pack-play.mjs` for the packed colours in a browser.
+
 ## Update things at the rate you notice
 
 - `source/notice.h` holds the one rule for how often a moving thing is worked on: again once something on it could have moved about two pixels. Animals, people, companions, bodies, the dragon, floods and fires ask it. Scripts use `alpine.notice`. Don't add another distance table; see [docs/notice.md](docs/notice.md).
@@ -165,6 +188,7 @@
 - `source/motives.h` holds appetite and the missions. Appetite returns within the hour, and starving from there takes about a day. `firstHunger` keeps most animals content when they are first met. `chooseGoal` in `source/minds.h` weighs every mission in `Agent::want`, then acts.
 - A game changes a kind with `wildRules.set('Lion', {count, aggression, hunger})` in `public/wild-rules.js`. 1 is normal. `'*'` is every kind. Aggression 0 is harmless, and above 1.5 the kind goes for people. `wildRules.rally('Lion', {x, y})` gathers it, and `wildRules.reset()` returns to nature. Outside a kind's habitat, density counts from its natural spacing: `count: 60` puts a few lions by the village. Rules are never saved and do nothing in a room.
 - `wildMotives.of(id)` returns the missions in order of urgency, with place, heading, speed and target. The field card, the phone and God mode's label read it.
+- What a body can do (fly, swim, health, bite, where a hit lands) is `bodyRows` in `source/ecology.mjs`. Things and materials are `public/kinds.js`. See docs/things.md. Never read an ability from a name or a range of numbers.
 - Aggression: `fierceRows` in `source/ecology.mjs` gives each kind a base, `fury` in `source/minds.h` adds the individual, the game's rule, hunger and defending. `m.wildFury(id)` reads it.
 - When a player strikes an animal, `hurt` in `public/trail.js` calls `m.rouse(id, x, y, killed)`. Some of its group turn on the player by `heart`, and `m.wildRoused(id)` says why. The attacks themselves run in `danger`.
 - Food: `menuRows` in `source/ecology.mjs` lists what each kind finds, and the prey lists what it catches. `forageAt` in `source/waterholes.h` never offers anything else, and `wildMotives.meal` names it. A new plant eater needs a menu row. Run `node source/test-kin-and-food.mjs`.

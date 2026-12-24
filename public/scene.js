@@ -1525,6 +1525,7 @@ async function buildRenderer(gl,fixedResolution=false){
  }
  let globeVAO=geometry(grid.vs,[[3,gl.FLOAT,false,0,0]],grid.ix)
  let max=gl.getParameter(gl.MAX_TEXTURE_SIZE)
+ const pack=globalThis.texturePack?.(gl)||null
  const mobile=earthBoot.state.mobile
  const files=['earth','basin','range','relief','galaxy','vapor']
  // Two in flight, yield between uploads and avoid decoding every large map at once.
@@ -1575,7 +1576,8 @@ async function buildRenderer(gl,fixedResolution=false){
    let blob=new Blob([await earthBoot.download((mobile?'compact/':'')+name+'.webp')],{type:'image/webp'}),bmp=await createImageBitmap(blob,unseen&&i===0?{resizeWidth:4096,resizeHeight:2048,resizeQuality:'high'}:{})
    let limit=Math.min(max,i===0?4096:i===1&&(innerWidth<850||earthBoot.state.level===2||earthBoot.state.level!==1&&earthBoot.state.graphics?.tier===2)?4096:8192)
    if(bmp.width>limit){
-    let small=await createImageBitmap(bmp,{resizeWidth:limit,resizeHeight:Math.round(bmp.height*limit/bmp.width),resizeQuality:'high'})
+    // Whole blocks of four, so that it can be packed (texture-pack.js).
+    let small=await createImageBitmap(bmp,{resizeWidth:limit,resizeHeight:4*Math.round(bmp.height*limit/bmp.width/4),resizeQuality:'high'})
     bmp.close();bmp=small
    }
    if(gl.isContextLost()){bmp.close();throw Error('Lost flight graphics while preparing maps')}
@@ -1589,9 +1591,12 @@ async function buildRenderer(gl,fixedResolution=false){
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,flat?gl.LINEAR:gl.LINEAR_MIPMAP_LINEAR)
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
    if(i!==2&&i!==3&&i!==5)gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
+   const {width,height}=bmp
    if(unseen)await pour(gl.TEXTURE0+i,texture,bmp)
    else{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,bmp);bmp.close()}
    if(!flat)gl.generateMipmap(gl.TEXTURE_2D)
+   // The range holds ground heights, which must stay exact.
+   if(i!==2)pack?.swap(gl.TEXTURE_2D,texture,width,height,{unit:i,opaque:true,...(flat?{levels:1,done(t){starAtlas=t}}:{})})
    await earthBoot.delay()
   }
  }
@@ -1612,6 +1617,7 @@ async function buildRenderer(gl,fixedResolution=false){
   else{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,bitmap);bitmap.close()}
   gl.generateMipmap(gl.TEXTURE_2D)
   if(gl.getError()!==gl.NO_ERROR){gl.deleteTexture(dayAtlas);dayAtlas=null}
+  else pack?.swap(gl.TEXTURE_2D,dayAtlas,limit,limit/2,{unit:4,opaque:true,done(t){dayAtlas=t}})
  }catch(error){dayAtlas=null;console.warn('Using climate colours',error)}
  // Make the ground hierarchy available from the first orbital frame.
  await coverDownload.then(async bytes=>{
