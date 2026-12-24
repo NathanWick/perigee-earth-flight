@@ -92,4 +92,22 @@ const near=(a,b)=>a.forEach((v,i)=>assert(Math.abs(v-b[i])<1e-4,a+' '+b))
 near(treeline.middle(pose(0,0,1,[0,0,0]),0),[0,0,7])
 near(treeline.middle(pose(1,1,0,[0,0,0]),0),[5.4,0,1.6])
 near(treeline.middle(pose(2,1,0,[-120,6,9]),0),[-114.6,6,10.6])
+// In fast flight the forest far ahead has to be ready before it comes in view.
+{
+ let clock=0;const cost=[.63,1.1,.9],any=new Proxy(function(){},{get:(t,k)=>k===Symbol.toPrimitive?()=>1:any,apply:()=>any,construct:()=>any})
+ const gl=new Proxy({},{get:(t,k)=>k==='getParameter'?()=>64:/^[A-Z_0-9]+$/.test(k)?1:()=>any})
+ const world={standSquare:k=>[160,320,640,0,36][k],standBeds:()=>0,standSites:()=>0,memory:{buffer:new ArrayBuffer(1<<20)},standOn(){},standStamp:()=>1,standBrushStamp:()=>1,standPart:layer=>{clock+=cost[layer]||.1;return 0},standFill:layer=>{clock+=cost[layer]||.1;return 0}}
+ const page=Function('globalThis','performance','document','OffscreenCanvas','shadowMaps',readFileSync('public/trees.js','utf8')+';return globalThis.treeline')({},{now:()=>clock},any,any,{shader:''})
+ const forest=page.attach(gl,world,()=>any,false),depth=[640,1550,2240],reach=2
+ const away=(q,x,y)=>Math.hypot(Math.max(q.west-x,0,x-q.west-q.wide),Math.max(q.south-y,0,y-q.south-q.deep))
+ let y=0,empty=0
+ forest.tend(0,0,reach,true,900)
+ for(let i=0;i<600;i++){
+  const began=clock;y+=25;forest.tend(0,y,reach,false,900)
+  assert(clock-began<8,'the forest took '+(clock-began)+' ms of one frame')
+  for(const q of forest.squares.values())if(q.stamp===null&&q.layer<3&&away(q,0,y)<.8*depth[q.layer]*reach)empty++
+  clock=Math.max(clock,began+16.7)
+ }
+ assert.equal(empty,0,'patches of forest were still empty in view')
+}
 console.log('Trees on the card stand where the player meets them and follow the date',{trunks,summer:summer.length/16})
