@@ -22,7 +22,7 @@ struct Item {
  float data[4];
  bool covers(float a,float b)const{return ab(a-x)<hx&&ab(b-y)<hy;}
 };
-enum Shape {Box,Pillar,AxleX,AxleY,Oval,GableX,GableY,CabinX,CabinY};
+enum Shape {Box,Pillar,AxleX,AxleY,Oval,GableX,GableY,CabinX,CabinY,Auto};
 enum Material {Plain,Facade,Roof,Brick,Wood,Tile,Carpet,Concrete,Glass,Leaves,Lamp,Paint,Door,Slide,Picture,Books,Shingle,Sign,Screen,Goods,Slab,Metal,Fabric,Stone,Signal,Grass,Clock,Rubble};
 enum Flag {Solid=1,Indoor=2,Hidden=4,Weathered=8};
 enum Zone {Downtown,Midtown,Residences,Rowhouses,Houses,Industry,Park,Plaza,Civic,Lot};
@@ -903,17 +903,25 @@ Broken &brokenAt(int x,int y){
 constexpr int streetSlots=48;
 Street streets[streetSlots];
 constexpr U cars[]={0xe8eaec,0x1d2024,0x8b9399,0xa3272d,0x244a7c,0x5c6a72,0xc9ccce,0x35503f,0xd2b48c,0x702f38};
+// A car faces along b. motorcar.h gives its shape; what a foot or a bumper
+// meets is a box for the body and one for the cabin. The low bits of the
+// pattern hold the style and the high ones the way a wreck was hit. The trim
+// is a number of its own, from which the shader picks wheels and grille.
 void car(Dice &r){
- // Two metres wide, four and a half long, along b.
  Mark mark(Car);
- const U c=cars[r(10)];const bool van=r(6)==0;const float l=van?2.45f:2.2f;
- put(-.9f,.9f,-l,l,.32f,van?1:.82f,c,Paint);
- put(-.82f,.82f,-l*(van?.95f:.62f),l*(van?.55f:.36f),van?1:.82f,van?2:1.42f,c,Paint,CabinY,0,1);
- for(int s=-1;s<=1;s+=2){
-  for(int t=-1;t<=1;t+=2)loose(s*.86f-.1f,s*.86f+.1f,t*l*.62f-.33f,t*l*.62f+.33f,0,.66f,0x1b1c1f,Plain,AxleX);
-  loose(s*.62f-.17f,s*.62f+.17f,l-.02f,l+.02f,.55f,.7f,0xfff6dc,Lamp,Box,0,1);
-  loose(s*.62f-.17f,s*.62f+.17f,-l-.02f,-l+.02f,.55f,.7f,0xb3202a,Signal);
- }
+ const U c=cars[r(10)],own=seed(fl(at.x),fl(at.y));
+ constexpr B usual[]={motor::Sedan,motor::Sedan,motor::Sedan,motor::Sedan,motor::Hatch,motor::Hatch,motor::Coupe,motor::Wagon,
+  motor::Wagon,motor::Wagon,motor::City,motor::Suv,motor::Suv,motor::Suv,motor::Coupe,motor::Hatch},large[]={motor::Pickup,motor::Pickup,motor::Van,motor::Suv};
+ const int style=r(6)==0?large[own>>4&3]:usual[own&15];
+ const auto &m=motor::specs[style];
+ const float line=motor::curve(m.top,0),l=m.half-.05f,w=m.wide-.03f;
+ solidOnly(-w,w,-l,l,m.sill,line);
+ solidOnly(-m.roofWide-.06f,m.roofWide+.06f,mx(-l,mix(m.back,m.roofRear,.5f)),mix(m.cowl,m.roofFront,.6f),line,m.high);
+ auto &q=loose(-m.wide,m.wide,-m.half,m.half,0,m.high,c,Paint,Auto,0x10000|(own>>8&0xffff),style);
+ // Nobody parks perfectly straight.
+ q.data[0]=at.turn*PI*.5f+(float(own>>24)/255-.5f)*.05f;
+ // One wheel for when the car is hit hard enough to lose it.
+ loose(.7f,.92f,m.front-m.tyre,m.front+m.tyre,0,2*m.tyre,0x1b1c1f,Plain,AxleX).flags|=Hidden;
 }
 void tree(Dice &r,float k=1){
  const float h=(5.2f+r(5)*.7f)*k;const U look=r(1<<20);
@@ -1050,19 +1058,19 @@ void wreck(Item *q,Thing &t,int dir){
  };
  float foot=0;
  for(int k=0;k<t.count;k++)if(q[k].flags&Solid)foot=mx(foot,along(q[k])+(north?q[k].hy:q[k].hx));
- bool wheel=false;
  for(int k=0;k<t.count;k++){
   Item &p=q[k];Dice r{hash(U(k*31)^U(fl(t.x)*7+fl(t.y)))};
   if(p.material==Lamp||p.material==Signal){p.material=Plain;p.tint=p.trim=dark(p.tint,.3f);}
   if(t.what==Car){
    p.x+=sx*.7f;p.y+=sy*.7f;
-   if(p.shape==CabinX||p.shape==CabinY){p.z-=p.hz*.45f;p.hz*=.55f;}
-   if(p.material==Paint)p.tint=p.trim=dark(p.tint,.62f);
-   if(!wheel&&(p.shape==AxleX||p.shape==AxleY)){
-    wheel=true;
+   if(p.shape==Auto){p.pattern|=B(dir+1)<<4;p.tint=dark(p.tint,.72f);}
+   else if(p.shape==AxleX||p.shape==AxleY){
     float &h=p.shape==AxleX?p.hx:p.hy;const float thin=h;h=p.hz;p.hz=thin;
-    p.shape=Pillar;p.z=ground+thin;p.x+=sx*2.6f;p.y+=sy*2.6f;
+    p.shape=Pillar;p.z=ground+thin;p.x+=sx*2.6f;p.y+=sy*2.6f;p.flags&=~Hidden;
+    continue;
    }
+   // The roof comes down with everything under it.
+   p.z=ground+(p.z-ground)*.82f;p.hz*=.82f;
    continue;
   }
   p.flags&=~Solid;

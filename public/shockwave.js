@@ -75,6 +75,31 @@ globalThis.shockwave=(()=>{
   }
   return false
  }
+ // How far air at a place has been carried by the waves that crossed it, in
+ // metres. The wind drags whatever floats along. New smoke, dust and steam
+ // then take its place, so after some seconds a standing plume is itself again.
+ function carried(x,y,h=0){
+  let e=0,n=0
+  for(const w of waves){
+   const d=range(w,x,y,h),t=w.age-d/speed
+   if(!(t>0)||t>linger)continue
+   const last=push(w.r,d),far=.5*peak(w.r,d)*last*(1-Math.exp(-2*t/last))*Math.exp(-t/9)/Math.max(1,d)
+   e+=(x-w.x)*far;n+=(y-w.y)*far
+  }
+  return [e,n]
+ }
+ // Metres that a cloud moves with those waves in the next dt seconds, for
+ // smoke that keeps its place in the sky.
+ function sweep(x,y,h,dt){
+  let e=0,n=0
+  for(const w of waves){
+   const d=range(w,x,y,h),t=w.age-d/speed,last=push(w.r,d)
+   if(!(t>0)||t>6*last)continue
+   const far=.6*peak(w.r,d)*Math.exp(-t/last)*dt/Math.max(1,d)
+   e+=(x-w.x)*far;n+=(y-w.y)*far
+  }
+  return [e,n]
+ }
  // The strongest waves around a camera that still bend something in sight.
  function bends(x,y,most=4){
   const out=[]
@@ -85,5 +110,5 @@ globalThis.shockwave=(()=>{
   }
   return out.sort((a,b)=>b[0]-a[0]).slice(0,most).map(e=>e[1])
  }
- return {add,step,clear,crossed,take,near,bends,peak,push,reach,speed,linger,get active(){return waves.length>0},get waves(){return waves}}
+ return {add,step,clear,crossed,carried,sweep,take,near,bends,peak,push,reach,speed,linger,get active(){return waves.length>0},get waves(){return waves}}
 })()

@@ -80,7 +80,8 @@ globalThis.atmosphere=(()=>{
   // A burst cloud keeps climbing where its first minutes left off (blast.js).
   const burst=c.kind==='fallout'&&!c.loft
   const lift=c.loft?340:c.kind==='smoke'?1600:c.kind==='ash'?6800:burst?Math.min(24000,Math.max(4800,13200*(c.r0/1375)**.7)):2450
-  const z=c.z0+lift*(1-Math.exp(-age/(burst?85:56)))*(1-.32*f*f)
+  // Hot smoke climbs. Once it has cooled to the air around it, it sinks.
+  const z=c.z0+lift*(1-Math.exp(-age/(burst?85:56)))*(1-(spreads?.5:.32)*f*f)
   let x=c.x0+c.vx*age,lat=home+(c.y0+c.vy*age)/R
   if(Math.abs(lat)>pole){lat=Math.sign(lat)*(Math.PI-Math.abs(lat));x+=turn/2}
   return {x:wrap(x),y:(lat-home)*R,z,r,age}
@@ -478,6 +479,11 @@ globalThis.atmosphere=(()=>{
    if(thermal(x,y,m.terrainLevel(x,y),utc)>0)soak(m,x,y,2500,-.95*q.rain*Math.expm1(-Math.min(900,dt)/600),end)
   }
   for(const c of a.clouds){
+   // An explosion nearby blows smoke aside, and there it stays.
+   if(globalThis.shockwave?.active&&dry(c.kind)&&!c.loft){
+    const [e,n]=globalThis.shockwave.sweep(c.x,c.y,Math.max(0,c.z-c.z0),dt)
+    if(e||n){c.x0=wrap(c.x0+e);c.y0+=n}
+   }
    settle(c,end)
    Object.assign(c,position(c,end))
    if(c.water)while(c.released<3){
@@ -604,6 +610,20 @@ globalThis.atmosphere=(()=>{
    if(c.shade<=.008)cards.splice(n,1)
   }
  }
+ // Smoke lies on the land under it. A hill lifts it and a valley lets it down,
+ // instead of cutting through a level sheet. The land under a card is asked
+ // for again only every few seconds, because smoke is slow.
+ const footings=new Map()
+ function footing(c,i,x,y,bottom,age){
+  if(bottom>6000||c.loft)return 0
+  let list=footings.get(c.id)
+  if(!list){if(footings.size>47)footings.clear();footings.set(c.id,list=[])}
+  const old=list[i]
+  if(old&&Math.abs(age-old[0])<3)return old[1]
+  const z=Math.max(0,here()?.terrainLevel?.(wrap(x),y)??0)
+  list[i]=[age+i%5*.4,z]
+  return z
+ }
  // The sheets suit the globe. On the ground, `loose` hands over the puffs
  // themselves, each with its own distance, for hills to hide (puffs.js).
  function layer(p,w,h,loose){
@@ -659,9 +679,12 @@ globalThis.atmosphere=(()=>{
     if(wisp<.02)continue
     const phi=i*2.4+c.id,rad=r*Math.sqrt((i+.5)/count)
     const dz=(rand(i+c.id)-(tower?.1:.24))*(tower?Math.min(8700,r*1.8):Math.min(.67*r,1900))
+    // The heavy underside of smoke sags as it cools.
+    const sag=wet||c.loft?0:.55*Math.max(0,.6-rand(i+c.id))*Math.min(r,2600)*smooth(.1,.9,life)
     const drift=(.22*age)*(rad/r-.6)
     const u=x+1.1*rad*Math.cos(phi)+c.vx*drift,v=y+.68*rad*Math.sin(phi)+c.vy*drift
-    card(c.kind,wrap(u),v,Math.max(0,z+dz),r*(.49+.36*rand(i)),opacity*wisp*(.51+.48*rand(i+1)),flat,i,wet?0:speck)
+    const size=r*(.49+.36*rand(i)),level=z+dz-sag,floor=wet?0:footing(c,i,u,v,level-size,age)+.3*Math.min(size,1500)
+    card(c.kind,wrap(u),v,Math.max(floor,level),size,opacity*wisp*(.51+.48*rand(i+1)),flat,i,wet?0:speck)
    }
   }
   if(!loose&&globalThis.farEffects?.seen(p)){

@@ -1,5 +1,14 @@
 # No Man’s Craft
 
+## Car bodies · smooth shapes from numbers
+
+- `source/motorcar.h` makes every parked car from one row of numbers (`Spec`: length, wheels, screens, doors, and two side curves). The body is one rounded surface with its normals worked out from the formula, so corners never look flat. A new kind of car is a new row in `specs` plus its name in `styles` in `public/motorcar.js`.
+- Three grades of detail share one shape: about 6,900, 2,200 and 700 triangles. `park()` in `public/metro.js` picks the grade by distance and draws all cars of one kind together.
+- `public/motorcar.js` holds the shader part: shut lines, handles, lamps, grille, plates, wheels, seats behind the glass, and reflections. It must load right before metro.js. `source/motorcar-view.h` draws the same cars for computers without a graphics card, and comes right after camp.h in earth.cpp.
+- In `metro.h` a car is one `Auto` item plus hidden solid boxes for collisions, and a wreck is the same mesh bent in the shader. The dice are drawn in the same order as before, so no street changed.
+- Driven vehicles: `coach::Skin` in `coachwork.h` rounds its panels between stations when the eye is within 18 m (`coach::near`). Creases stay sharp. Fittings that lie on the skin take their place from `Skin::on(...)`.
+- Tests: `source/test-motorcar.mjs`, `source/test-vehicle-models.mjs`, `source/test-street-things.mjs`.
+
 ## Build 296 · Saturday Corners, the five towns
 
 - `source/townland.h` shapes one 348 m pad (ground patches, ponds, lasting snow). `public/townland.js` builds the towns on it, and `public/townsfolk.js` lists who lives there through `characters.add`. Trees come from `groundsTree`, so they chop, burn and spread fire like all others.
@@ -324,6 +333,15 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 - `snapStep` in `camp.js` fells up to 12 trees within 75 m of the player when the front passes 48 m/s. They go through `fellWhole`, the same saved entry as a tree a tornado brings down, solo only.
 - `wildfire.blast(x,y,r,power,{heat,cause})` lights fires around the crater. `heat` is 1 for a nuclear flash and .5 for glowing rock. `damp(x,y)` is how wet it is, 0 to 1: rain means fewer fires that go out where they stand, never a silent refusal.
 - Run `node source/test-shockwave.mjs` and `node source/test-wildfire.mjs`.
+
+## Dust, smoke and steam of explosions
+
+- The dust at the foot of a blast lies on the land. `blastModel.survey` reads a 64 × 64 grid of `terrainLevel` and `waterDepth` around the target, some rows a frame while the bomb falls. `flow` moves the rim of the dust in 48 directions: the blast throws it outward, then it runs downhill like a heavy cloud. `lie` packs land, rim, depth and steam into one small texture that the `march` shader reads (`below`). Never measure ground dust from `q.z`, which is one level for the whole footprint: that made the flat disk that hung over mountains. The painted fallback (`column` in world-events.js) uses the same rim.
+- `flow` takes fixed steps from the burst on, so the picture depends on the age of the blast alone and is the same at any frame rate and from both renderers.
+- `shockwave.carried` is how far air near the ground has been blown, for smoke that is renewed (fires). `shockwave.sweep` is the shift for one step, for smoke that stays (`atmosphere.step`). New smoke needs one of the two.
+- Smoke in `atmosphere.js` climbs while it is hot, then sinks and sags. `footing` lifts its cards over the land under them.
+- `boilWater(x,y,full,none,deep)` in earth.cpp and `source/boil.h` take water away around an explosion: all of it (down to `deep` metres) within `full`, none beyond `none`. `boil` in world-events.js derives these from the size of the blast and its height. It only changes what `columnSample` reports, never a solver or a save, and the water returns from the rim inward: 1 to 3.5 minutes on land, well under a minute at sea. Only loose puddles on open ground go for good, into `floodAbsorbed`, which comes back as rain. Removing water from a lake or river for good would change saved worlds: ask Nathan first.
+- Run `node source/test-boil.mjs`, `test-blast.mjs`, `test-shockwave.mjs` and `test-atmosphere.mjs`.
 
 ## Build 263 · Blasts
 

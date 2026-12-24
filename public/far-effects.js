@@ -93,7 +93,7 @@ globalThis.farEffects=(()=>{
  }
  function pass(gl,small){
   let volume=null,spark,failed=false
-  const units=[12,14],kinds=[[gl.TEXTURE_2D,gl.TEXTURE_BINDING_2D],[gl.TEXTURE_3D,gl.TEXTURE_BINDING_3D],[gl.TEXTURE_2D_ARRAY,gl.TEXTURE_BINDING_2D_ARRAY]]
+  const units=[10,12,14],kinds=[[gl.TEXTURE_2D,gl.TEXTURE_BINDING_2D],[gl.TEXTURE_3D,gl.TEXTURE_BINDING_3D],[gl.TEXTURE_2D_ARRAY,gl.TEXTURE_BINDING_2D_ARRAY]]
   function light(){
    const p=gl.createProgram()
    for(const [type,text] of [[gl.VERTEX_SHADER,`uniform vec4 box;out vec2 at;
