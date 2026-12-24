@@ -1,0 +1,93 @@
+// A field is one thing with a few facts. They follow from the place and the
+// date, agree with the rest of the world, and cost no list of blades.
+import assert from 'node:assert/strict'
+import {readFileSync as read} from 'node:fs'
+import {m} from './earth-fixture.mjs'
+m.resetWorld();m.seedVillage()
+const c=new Float32Array(m.memory.buffer,m.config(),256)
+const draw=(x=600,y=0,gpu=1)=>{
+ c.fill(0);c[20]=c[128]=1
+ c.set([x,y,1.72,3,0,.4,1.1,1,0,0,0,0,1,0,1,0,0],0)
+ c[21]=m.elevation(x,y);c[170]=c[174]=1;c[173]=.8;c[244]=2
+ const n=m.prepareFrame(640,360,gpu,0),ends=[];for(let i=0;i<8;i++)ends.push(m.visualPass(i))
+ return {n:n+':'+ends.join(),count:n,all:Buffer.from(new Uint8Array(m.memory.buffer,m.geometry(),(gpu?ends[7]:n)*16))}
+}
+const declination=month=>-.409*Math.cos(2*Math.PI*(month+.35)/12)
+const season=month=>m.solarSeason(declination(month),declination(month-1))
+// Square metres i..i+n of one row, or the wide cells of the distance.
+const cells=(i,j,n=64,size=1)=>{
+ m.swardRow(i,j,n,size)
+ const u=new Uint32Array(m.memory.buffer,m.swardCells(),n*4).slice(),f=new Float32Array(u.buffer)
+ return Array.from({length:n},(_,k)=>({z:f[k*4],height:(u[k*4+1]&255)*.005,dry:(u[k*4+1]>>>8&255)/255,seed:(u[k*4+1]>>>16&255)/255,bloom:(u[k*4+1]>>>24)/255,cover:(u[k*4+2]>>>24)/255,leaf:[0,8,16].map(b=>u[k*4+2]>>>b&255)}))
+}
+const patch=(x,y,size=1,n=32)=>{const list=[];for(let j=0;j<n;j+=4)list.push(...cells(Math.floor(x/size),Math.floor(y/size)+j,n,size));return list}
+const mean=(list,key)=>list.reduce((a,v)=>a+v[key],0)/list.length
+season(6)
+// Without the card the engine draws what it always drew.
+for(let i=0;i<4;i++)draw()
+const usual=draw(),soft=draw(600,0,0)
+m.swardLive(1);draw();const bare=draw();assert.notEqual(bare.n,usual.n,'the card grows the grass now')
+assert(bare.count<usual.count,'fewer corners on the processor')
+assert.equal(m.swardLive(-1),1)
+m.swardLive(0);draw();const back=draw();assert.equal(back.n,usual.n);assert(back.all.equals(usual.all),'the usual meadow comes back whole')
+assert(draw(600,0,0).all.equals(soft.all),'and so does the simple renderer');draw()
+// A meadow stands on the drawn ground.
+const meadow=patch(600,0)
+for(const v of meadow){assert(Number.isFinite(v.z)&&v.height>=0&&v.height<1.3)}
+assert(meadow.filter(v=>v.cover>.1).length>200,'a meadow in the field')
+// Lush here, thin there, and the same again when asked twice.
+for(const [x,y] of [[600,0],[60,-3560]]){
+ draw(x,y);const wide=[];for(let j=0;j<192;j+=8)wide.push(...cells(x,y+j,192).filter(v=>v.cover))
+ const part=f=>wide.filter(f).length/wide.length
+ assert(part(v=>v.cover>.85)>.3&&part(v=>v.cover<.5)>.15,'thick and thin ground at '+x+' '+y)
+ const tall=wide.filter(v=>v.cover>.9),poor=wide.filter(v=>v.cover<.4)
+ assert(mean(tall,'height')>1.25*mean(poor,'height'),'the lush ground stands taller')
+}
+draw()
+for(const [k,v] of cells(600,0,32).entries())assert(Math.abs(v.z-m.elevation(600.5+k,.5))<1)
+// Each place has a grass of its own.
+draw(60,-3560);const savanna=patch(60,-3560)
+assert(mean(savanna,'height')>mean(meadow,'height')*1.3,'savanna grass is tall')
+assert(mean(savanna,'dry')>mean(meadow,'dry')+.3,'and dry')
+assert(savanna[0].leaf[0]>savanna[0].leaf[1],'and golden');assert(meadow[0].leaf[1]>meadow[0].leaf[0],'a meadow is green')
+// The distance sees the same field in wider cells.
+const wide=patch(60,-3560,4,16)
+for(const key of ['height','cover','dry'])assert(Math.abs(mean(wide,key)-mean(savanna,key))<.22,key+' agrees at a distance')
+// None at sea, on the village houses or on paths.
+draw();for(const v of cells(-25000000,0,16))assert.equal(v.cover,0,'no grass at sea')
+assert(patch(-24,-44).some(v=>!v.cover),'none through the houses')
+// The look follows from the date alone: any order of dates gives the same field.
+draw();const at=month=>{season(month);return patch(600,0)}
+const june=at(6),october=at(10),january=at(1)
+assert.deepEqual(at(6),june,'June is June again')
+assert(mean(june,'bloom')>.1&&mean(january,'bloom')===0,'flowers in summer only')
+assert(mean(october,'dry')>mean(june,'dry')+.1,'autumn dries it')
+assert(mean(january,'height')<mean(june,'height'),'winter beats it down')
+season(6)
+// Edits count. Digging and clearing remove it, and fire takes it for a while.
+const stamp=m.swardStamp(),here=(x,y)=>{const v=cells(Math.floor(x),Math.floor(y),1)[0];return v.cover}
+const was=here(620,8),there=here(640,8);assert(was>.1);assert(m.edit(620,8,6,48));assert.notEqual(m.swardStamp(),stamp,'the card hears of it')
+m.natureDate(20000);m.fireDate(19999);assert(here(620,8)<was*.4,'burnt bare')
+m.fireDate(20000-200);const healed=here(620,8);assert(healed>was*.7,'grown back by the next season')
+assert(here(640,8)>there*.7,'only where it burnt')
+assert(m.edit(660,8,6,44));assert.equal(here(660,8),0,'cleared ground stays clear')
+// The hoe finds clumps where the field stands.
+m.swardLive(1);const found=()=>{const a=new Float32Array(m.memory.buffer,m.rootSites(605,5,0),1+768*8);return Array.from({length:a[0]},(_,k)=>a.slice(1+k*8,9+k*8)).filter(v=>v[0]===6)}
+assert(found().length>3,'clumps for the hoe');m.swardLive(0)
+// The page: where someone went, the field lies flat, then stands up again.
+let stored=null
+const box={},store={getItem:()=>stored,setItem(k,v){stored=v},removeItem(){stored=null}}
+Function('globalThis','localStorage',read('public/sward.js','utf8'))(box,store)
+const {sward}=box,{tread}=sward
+assert.equal(sward.mode,'full');sward.set('light');assert.equal(stored,'light');sward.set('nonsense');assert.equal(sward.mode,'full');assert.equal(stored,null)
+tread.tick(100);tread.press(10.2,-7.4,.3,0,45)
+assert(tread.flat(10.2,-7.4)>40);assert.equal(tread.flat(13,-7.4),0)
+tread.press(10.2,-7.4,.3,0,10);assert(tread.flat(10.2,-7.4)>40,'a light step does not lift a heavy one')
+tread.tick(118);tread.tick(136);assert(tread.flat(10.2,-7.4)>5);tread.tick(148);assert.equal(tread.flat(10.2,-7.4),0,'it stands again')
+tread.press(10.2,-7.4,.3,0,45);tread.clear(1+16,-1);assert.equal(tread.flat(10.2,-7.4),0,'new ground arrives untrodden')
+tread.press(3,3,.3,0,45);tread.tick(9000);assert.equal(tread.flat(3,3),0,'years later nothing is left')
+// Fewer blades with distance, without a step.
+for(let d=1;d<489;d++){const a=sward.thick(d),b=sward.thick(d+1);assert(b<=a+1e-9&&b>a*.8)}
+const shell=read('source/shell.html','utf8'),order=['sward','alpine'].map(n=>shell.indexOf('./'+n+'.js'))
+assert(order[0]>0&&order[1]>order[0]&&shell.includes('id="grassSetting"'))
+console.log('Fields: one thing with a few facts, by place, date, fire and feet')

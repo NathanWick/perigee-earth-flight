@@ -1997,17 +1997,21 @@ const alpine=(()=>{
   catch(error){console.warn('Tornado volume',error)}
   gl.useProgram(program)
   // The enhanced look (enhanced.js) is built the first time someone turns it on.
-  let polish=null,meadow=null,tried=false
+  let polish=null,tried=false
   function enrich(){
-   if(!globalThis.enhanced?.look){if(meadow)m.swardLive(0);m.openAir?.(0);return false}
+   if(!globalThis.enhanced?.look){m.openAir?.(0);return false}
    if(!tried){
     tried=true
     try{polish=enhanced.pass(gl,m)}catch(error){console.warn('Enhanced look',error)}
-    try{meadow=globalThis.sward?.attach(gl,m,attach,blastShader)||null}catch(error){console.warn('Dense grass',error)}
     gl.useProgram(program);gl.bindVertexArray(vao)
    }
    return true
   }
+  // Fields and prairies belong to every look (sward.js).
+  let meadow=null
+  try{meadow=globalThis.sward?.attach(gl,m,attach,blastShader)||null}catch(error){console.warn('Dense grass',error)}
+  if(!meadow)m.swardLive?.(0)
+  gl.useProgram(program);gl.bindVertexArray(vao)
   // A fault here must never cost the player the graphics card.
   const guarded=(work,drop)=>(...a)=>{
    try{work(...a)}catch(error){
@@ -2017,8 +2021,8 @@ const alpine=(()=>{
   }
   const drawMeadow=guarded((p,x,y,w,h,shocks)=>{
    if(!meadow)return
-   if(!enrich()||p.diveView||p.godSurvey||p.mapPose||globalThis.groundId||overhead.active||enhanced.compare){m.swardLive(0);return}
-   meadow.draw(treeScene(p,x,y,w,h),{x,y,h:p.h,walker:parting,shocks,shock,level:earthBoot.state.level})
+   if(p.diveView||p.mapPose||globalThis.groundId||overhead.active)return
+   meadow.draw(treeScene(p,x,y,w,h),{x,y,h:p.h,tall:h,time:p.time,walker:parting,feet:p.walk&&!p.jump&&!p.mirror&&parting[2]>-3?{yaw:p.yaw}:null,shocks,shock,level:earthBoot.state.level})
    gl.useProgram(program);gl.bindVertexArray(vao)
   },()=>{meadow=null;m.swardLive(0)})
   const finishLook=guarded((p,w,h)=>{
@@ -3081,6 +3085,9 @@ const alpine=(()=>{
    if(globalThis.enhanced?.on){
     globalThis.rainTrial?.cancel();enhanced.set('off');sampleAt=0
     notify('Enhanced look turned off · This computer is too slow for it')
+   }else if(globalThis.sward?.stats?.blades&&sward.mode!=='simple'){
+    sward.set('simple');sampleAt=0
+    notify('Simple grass chosen · This computer is too slow for full fields')
    }else{
    fallback()
    if(!mobile){screen.hidden=false;screen.style.opacity=alpha}

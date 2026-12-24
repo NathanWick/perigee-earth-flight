@@ -39,12 +39,23 @@ its own starts with the last choice. The shared world never takes a player's sky
 - Settings, Graphics, Enhanced look. `public/enhanced.js` holds the choice (`perigee.enhanced` on this computer: absent, `look`, `gpu` or `on`) and the lighting pass. Other work for strong graphics cards follows `enhanced.gpu`. With the choice off, nothing is built or drawn and the engine's frames stay byte for byte the same.
 - The pass is the last thing drawn (`finishLook` in alpine.js). It copies the finished picture and its depth, then works at half size or less, at most 520,000 pixels, so a sharp screen costs little more: contact shadows and light bounced off neighbors, a short shadow search toward the sun, clouds, glow, sun beams, and one final step for haze and color. Hands and tools (depth above .9) get only the color. `u.target` lets it draw into a framebuffer instead of the canvas.
 - The clouds are ray marched between 1,800 and 4,600 m from the same weather map as before (`weatherField`), so they hang where they always did and shade the land. `openAir(1)` tells the engine to leave its painted clouds out of the sky.
-- `public/sward.js` grows the dense grass on the card. `source/sward.h` fills one cell for each metre of ground with height, density, blade color and soil color by the rules of `flora()`. `swardLive(1)` drops the engine's own blades and keeps its flowers. The card adds wind, footsteps, blasts, shadows and light through the blades.
 - A fault in either part switches only that part off (`guarded`). If the game would give up the graphics card for being too slow, it turns the enhanced look off first.
 - Compare speed of both looks uses the test in rain-trial.js: eight turns of 2.6 seconds, with the resolution held still. `enhanced.force` wears a look for the test and leaves the choice alone.
-- Texture units 20 to 31. `enhanced.compare=true` shows the current look on the left half.
+- Texture units 20 to 30, bound again each time (20 is shared with the trodden grass). `enhanced.compare=true` shows the current look on the left half.
 - Phones: a canvas without alpha and with smoothed edges copies only into RGB8, so the pass tries both formats.
 - Tests: `node source/test-enhanced.mjs`.
+
+## Grass, fields and prairies
+
+- A field is one thing with a few facts for each patch of ground: height, thickness, dryness, seed heads, flowers and color. `thatch::at` in `source/sward.h` works them out from the place and the date, and `thatch::floor` colors the ground under and beyond the grass by the same rule. Never look at, list or store single blades.
+- `vigour` says how well grass does at a spot: water runs off slopes and gathers near banks, trees take the light, and soil comes in patches. `hold` turns that into thick, thin and bare ground, `suited` into color. The blades and the ground paint both use them, so the patches agree out to the horizon.
+- `public/sward.js` draws the blades on the graphics card for every look, not only the enhanced one. It keeps three rings of patches: 1 m patches to 54 m, 4 m to 235 m and 8 m to 490 m. Far blades stand for tufts and are never thinner than a pixel. Thin ground asks for fewer blades, which pays for the distance. A blade comes from its number alone. Blades shrink away before the edge and the ground takes over their color, so nothing pops.
+- Work per frame is capped: new patches get .9 ms of processor time, and a timer on the card thins the blades when they take more than 2.4 ms. Tiles that `hidden` reports are skipped. `sward.stats` shows the counts.
+- `sward.tread.press(x,y,r,yaw,seconds)` lays the field flat. People, animals and vehicles call it through `things.around`. It is a look only and is never saved. Grass has no contact.
+- Fire, hoeing, floods, snow, roads and farms clear or change grass through the same checks as before. `swardStamp()` says when the patches must be read again.
+- Settings, Graphics, Grass: Full, Light, Simple (`perigee.grass`). Simple, the software renderer and the Moon use the engine's own tufts (`flora()`). A computer that falls behind goes to Simple before it gives up the graphics card.
+- Texture units 31 (patches) and 20 (trodden ground, bound again every frame).
+- Tests: `node source/test-sward.mjs`.
 
 ## Packed textures · a quarter of the graphics memory
 
