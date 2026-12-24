@@ -31,7 +31,8 @@ Stride& stride(U id,double x,double y,float k,float phase){
  for(U j=0;j<8;j++){
   U i=(base+j)&2047;
   if(strides[i].id==id){slot=i;break;}
-  if(strides[i].t<strides[slot].t)slot=i;
+  // One from later than now is left over from another clock.
+  if(strides[i].t<strides[slot].t&&strides[slot].t<=T||strides[i].t>T&&strides[slot].t<=T)slot=i;
  }
  return strides[slot];
 }
