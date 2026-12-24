@@ -7,13 +7,13 @@ const spawnLife=(()=>{
  const clearance=t=>[13,14].includes(t)?4.1:family(t)==='Birds'?2.5:Math.max(1,1.6*scale(t))
  const radius=t=>Math.min(1.55,Math.max(.25,scale(t)*.58))
  const aquatic=t=>t===12||t===24||t>=27&&t<=58||t>=140||t===77
- // A walker that is already against a body may step over it.
+ // A walker that is already against something may leave it.
  function findFloor(x,y,z,t,from){
   if(aquatic(t)&&mesh.waterDepth(x,y)<.42+.75*scale(t))return
   const h=mesh.footing(x,y,z+.85)
   if(Math.abs(h-z)>1.25||mesh.ceiling(x,y,h)-h<clearance(t))return
   const r=radius(t)
-  if((from?mesh.petStep?.(from.x,from.y,x,y,h,r):mesh.petObstacle?.(x,y,h,r))||mesh.petTrunk?.(x,y,r)||!aquatic(t)&&mesh.petRock?.(x,y,Math.min(.49,.28*scale(t))))return
+  if(from?mesh.solidStep?.(from.x,from.y,x,y,h,r):mesh.solidHit?.(x,y,h,r,+!aquatic(t)))return
   for(const [a,b] of [[r,0],[-r,0],[0,r],[0,-r]]){
    const v=mesh.footing(x+a,y+b,h+.65)
    if(Math.abs(v-h)>.8||mesh.ceiling(x+a,y+b,v)-v<clearance(t))return
@@ -37,7 +37,7 @@ const spawnLife=(()=>{
    let floor=z,ok=true
    for(let j=.2;j<dist;j+=.2){
     const a=mix(x,u,j/dist),b=mix(y,v,j/dist),h=mesh.footing(a,b,floor+.86)
-    if(Math.abs(h-floor)>1.25||mesh.ceiling(a,b,h)<h+1.4||mesh.petTrunk?.(a,b,.15)){ok=false;break}
+    if(Math.abs(h-floor)>1.25||mesh.ceiling(a,b,h)<h+1.4||mesh.solidHit?.(a,b,h,.15,0)){ok=false;break}
     floor=h
    }
    if(!ok)continue

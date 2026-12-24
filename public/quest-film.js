@@ -149,7 +149,7 @@ globalThis.questFilm=(()=>{
   room??=z>m.terrainLevel(x,y)+4?5.2:3.4
   if(film.target.kind==='wreck')return !!m.oceanStructure?.(x,y,z,1.6)
   const a=Math.floor(x),b=Math.floor(y)
-  return !!(m.petTrunk(x,y,room)||m.solidAt(a,b,Math.floor(z))||m.footing(x,y,z+.3)>z-.5||m.ceiling(x,y,z-.4)<z+(room>3?60:.6))
+  return !!(m.treeNear(x,y,room)||m.solidAt(a,b,Math.floor(z))||m.footing(x,y,z+.3)>z-.5||m.ceiling(x,y,z-.4)<z+(room>3?60:.6))
  }
  function hidden(x,y,z,f){
   const m=mesh(),d=Math.hypot(f.x-x,f.y-y,f.z-z),wet=film.target.kind==='wreck'
@@ -160,7 +160,7 @@ globalThis.questFilm=(()=>{
    const u=x+(f.x-x)*t,v=y+(f.y-y)*t,h=z+(f.z-z)*t
    if(wet){if(m.oceanStructure?.(u,v,h,.3))return true;continue}
    const ground=m.terrainLevel(u,v)
-   if(ground>h||m.solidAt(Math.floor(u),Math.floor(v),Math.floor(h))||h<ground+9&&m.petTrunk(u,v,h<ground+4?1.9:.9))return true
+   if(ground>h||m.solidAt(Math.floor(u),Math.floor(v),Math.floor(h))||h<ground+9&&m.treeNear(u,v,h<ground+4?1.9:.9))return true
   }
   return false
  }
@@ -178,7 +178,7 @@ globalThis.questFilm=(()=>{
   const sun=view(s).sun,flat=Math.hypot(sun[0],sun[1])
   film.path=filmPlan(film.shot,f,{floor,blocked:(x,y,z)=>blocked(x,y,z),hidden:(x,y,z)=>hidden(x,y,z,f),behind,
    wall:kind==='place'?(x,y,z)=>wall(x,y,z,f):null,
-   trees:kind==='wreck'?null:(x,y)=>m.petTrunk(x,y,6),light:sun[2]>-.05&&flat>.05?[sun[0]/flat,sun[1]/flat]:null})
+   trees:kind==='wreck'?null:(x,y)=>m.treeNear(x,y,6),light:sun[2]>-.05&&flat>.05?[sun[0]/flat,sun[1]/flat]:null})
   film.shot=film.path.shot
   film.part=film.still?1:0;film.shotTime=0;film.lift=null;film.boom=1
   return film.path

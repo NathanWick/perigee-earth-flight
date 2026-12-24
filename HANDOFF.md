@@ -237,7 +237,7 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 ## Build 269 · Animals among the dead
 
 - Dead animals are obstacles for walkers (`body()` in `source/minds.h`, asked by `orchard::obstacle`). An animal already touching one, or shut in by several, could take no legal step and stood still. `Footpath::clamber` now lets that animal step over the dead until it is clear. `Agent::overUntil` keeps that going for a moment and must stay in the `clockBase` list.
-- Scripts that move an animal or a resident call `m.petStep(fromX, fromY, x, y, z, width)`. Use `petObstacle` only to choose a free spot. A new kind of obstacle that can land on an animal needs the same way out.
+- Scripts that move an animal or a resident call `m.solidStep(fromX, fromY, x, y, z, width)`. Use `solidHit` only to choose a free spot. Anything solid is a list of simple shapes (`source/solids.h`, `docs/things.md`): never write a collision rule for one kind.
 - Run `node source/test-still-herds.mjs`.
 
 ## Build 267 · Climbing and vaulting
@@ -1053,8 +1053,8 @@ Roadster's jets take it off again. Loose parts fall at the ordinary rate.
 
 Things that go over share one form: a round column with `give`, the force that
 starts it over, the work until it is down and `fall(u,v,speed)`. Trees get theirs
-from `trunkHold`. `posts()` in buggy.js collects the rest: `roadPosts` in
-source/race-markers.h (track flags, the gate, bridge piers) and `collapse.posts`
+from `trunkHold`. `posts()` in buggy.js collects the rest: `solidNear` in
+source/solids.h (track flags, the gate, bridge piers, ore) and `collapse.posts`
 (the city's lamps, traffic lights, bins and hydrants). One without `give` is
 concrete: it stops or wrecks the vehicle and throws it back a little. Track
 flags stay down for the session only. City ones use the city's own edit, in solo

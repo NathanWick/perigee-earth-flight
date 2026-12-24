@@ -63,18 +63,15 @@ void markers(){
  }
 }
 }
-// Upright things beside a road that a vehicle can hit: place, foot, height,
-// radius, whether it stands fast, and its number. Add new kinds here.
+// Upright things beside a road, each {x, y, foot, height, radius}, whether it
+// stands fast, and its number. Add new kinds here.
 namespace roadside {
-float list[1+7*64];
-API(roadPosts) float* roadPosts(float x,float y,float range){
- int n=0;
+template<class F> bool posts(double x,double y,float range,F see){
+ bool done=false;
  auto add=[&](float u,float v,float z,float h,float r,bool fast,int id){
-  if(n>=64||ab(u-x)>range+r||ab(v-y)>range+r)return;
-  const float row[7]={u,v,z,h,r,float(fast),float(id)};
-  memcpy(list+1+7*n++,row,sizeof row);
+  if(!done&&ab(u-x)<=range+r&&ab(v-y)<=range+r)done=see(u,v,z,h,r,fast,id);
  };
- if(raceway::enabled&&!planet::id&&ab(x-raceway::cx)<200&&ab(y)<420){
+ if(raceway::enabled&&!planet::id&&ab(x-raceway::cx)<200+range&&ab(y)<420+range){
   raceway::posts([&](float u,float v,float,float,int,int id){
    if(raceway::down[id].lean<=0&&ab(u-x)<=range+1&&ab(v-y)<=range+1&&raceway::untouched(u,v))add(u,v,terrainZ(u,v),3.8f,.13f,false,id);
   });
@@ -82,6 +79,6 @@ API(roadPosts) float* roadPosts(float x,float y,float range){
    for(int side=-1;side<=1;side+=2)add(-170+side*13,-111,terrainZ(-170+side*13,-111),11,.36f,true,-1);
  }
  highways::piers(x,y,range,[&](V a,float foot){add(a.x,a.y,foot,a.z-foot,.92f,true,-1);});
- list[0]=n;return list;
+ return done;
 }
 }

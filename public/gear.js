@@ -133,7 +133,7 @@ globalThis.gear=(()=>{
      const x=Math.fround(mesh.tubePath(east,y,0)+offset),bed=mesh.tubeBed(x,y)
      if(bed<-1e6)continue
      const z=mesh.footing(x,y,bed+1.6),roof=mesh.ceiling(x,y,z)
-     if(Math.abs(z-bed)>1.58||roof-z<2||roof>=9999||mesh.caveWater(x,y,z)>z+.1||mesh.oreBlock?.(x,y,z,.7))continue
+     if(Math.abs(z-bed)>1.58||roof-z<2||roof>=9999||mesh.caveWater(x,y,z)>z+.1||mesh.solidHit?.(x,y,z,.7,0))continue
      const id=[globalThis.groundId||0,i,j,depth].join('/')
      sites.all.push({id,x,y,z,name:'Cave chest'})
      break

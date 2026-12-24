@@ -413,7 +413,6 @@ float regroupRange(Form form,bool young,float k){
   default:return 7.7f+k;
  }
 }
-bool trunk(double,double,float);
 #include "waterholes.h"
 // Only settled, deceased bodies in the local scene are reported. The
 // player can carry them away or revive a patient without leaving a lure.
@@ -425,13 +424,16 @@ API(noteRemains) void noteRemains(U id,int type,double x,double y,float z,float 
  auto &memory=find(id);
  remains[nRemains++]={id,memory.id==id?memory.family:0,type,x,y,z,size};
 }
-// Does a footprint of this width rest against one of the dead?
-bool body(double x,double y,float z,float width){
+// The living walk around the dead.
+template<class F> bool bodies(double x,double y,float w,F see){
  for(int i=0;i<nRemains;i++){
   const auto &b=remains[i];
-  if(ab(b.z-z)<1.25f&&sq(x-b.x)+sq(y-b.y)<sq(width+.45f*b.k))return true;
+  if(sq(x-b.x)+sq(y-b.y)<sq(w+.5f*b.k)&&see(solid::Shape{b.x,b.y,b.z-.3f,0,0,.3f+.55f*b.k,.45f*b.k,.45f*b.k,0,0,0,0}))return true;
  }
  return false;
+}
+bool amid(double x,double y,float w){
+ return bodies(x,y,w,[&](const solid::Shape &b){return sq(x-b.x)+sq(y-b.y)<sq(w+b.r);});
 }
 // What the living took from each body since the page last asked, as a share of
 // the whole: a count, then pairs. The page shrinks the body by that much.
@@ -728,8 +730,7 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
   if(o.action==Travel&&waiting&&range>stroll*.45f&&!bad)return;
   if(roost||o.action==Travel||o.action==Flee){
    if(waterDepth(o.x,o.y)<.04f&&!modified(fl(o.x),fl(o.y))&&
-      !trunk(o.x,o.y,.2f)&&!woodland::petRock(o.x,o.y,.16f)&&
-      !orchard::obstacle(o.x,o.y,terrainZ(o.x,o.y),.2f)){
+      !solid::hits(o.x,o.y,terrainZ(o.x,o.y),.2f,1)){
     bool feeding=!roost&&o.diet&&o.foodRange>=0&&dist(o.x-o.foodX,o.y-o.foodY)<.8f;
     stop(feeding?Eat:Rest,5.8f+2.1f*random(o));return;
    }
@@ -870,18 +871,6 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
 }
 // Fir centres are inset from the boundary of their 19 m cell. Test only
 // that cell and the fixed village trees. Felled trees immediately stop blocking.
-bool trunk(double x,double y,float width){
- auto near=[&](Fir tree){
-  return sq(x-tree.x)+sq(y-tree.y)<sq(.028f*tree.h+width)&&!grove::gone(tree.x,tree.y)&&!woodland::blocked(tree);
- };
- if(ab(x)<35&&ab(y)<76){
-  for(auto f:trees)if(near(f))return true;
-  if(!params[131]&&(near({-6.18f,11.8f,7.42f})||near({6.18f,11.8f,7.42f})))return true;
- }
- Fir f;if(firAt(fl(x/19),fl(y/19),f)&&near(f))return true;
- return woodland::visit(x,y,width+.54f,[&](Fir p,U){return near(p);});
-}
-API(petTrunk) int petTrunk(double x,double y,float width){return trunk(x,y,width);}
 // Wild routes avoid developed land, just as resource searches do. A
 // visitor placed there, or an animal already inside a new build, must
 // instead be able to take a physically clear step out. Pick one rule
@@ -895,11 +884,12 @@ struct Footpath{
  bool over=false;
  static bool edited(double x,double y){return modified(__builtin_floor(x),__builtin_floor(y));}
  static bool built(double x,double y){return lookup(__builtin_floor(x),__builtin_floor(y))||frameAt(x,y);}
- Footpath(int type,const Agent &o,bool visitor=false,bool fresh=false):t(type){
+ const Agent &from;
+ Footpath(int type,const Agent &o,bool visitor=false,bool fresh=false):t(type),from(o){
   placed=thirst::terrestrial(t)&&(visitor||(!fresh&&(edited(o.x,o.y)||commons::which(o.x,o.y)>=0)));
  }
  void clamber(const Agent &o,float w){
-  over=nRemains&&(T<o.overUntil||body(o.x,o.y,height(o.x,o.y),w));
+  over=nRemains&&(T<o.overUntil||amid(o.x,o.y,w));
  }
  float height(double x,double y)const{
   if(placed&&built(x,y))return footing(x,y,terrainZ(x,y)+.6f);
@@ -913,7 +903,7 @@ struct Footpath{
   if(!landOK&&!(thirst::wader(t)&&land(x,y)>.13f&&waterDepth(x,y)>.01f&&waterDepth(x,y)<=depth))return false;
   if(swims(t))return true;
   if((runoff::gridArea.overlaps(x,y,0)||regions::near(x,y)||runoff::flood::used)&&waterDepth(x,y)>depth)return false;
-  if(trunk(x,y,w)||orchard::obstacle(x,y,z,w,!over)||woodland::tallRock(x,y,w))return false;
+  if(stride?solid::refuses(from.x,from.y,x,y,z,w,!over):solid::hits(x,y,z,w,0))return false;
   const float rise=.31f+stride*((t==8||t==20||t==118)?1.8f:.95f);
   if(!placed){
    if(!careful)return true;
