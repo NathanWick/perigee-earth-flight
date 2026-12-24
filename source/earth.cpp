@@ -3200,6 +3200,12 @@ void spaceship(float x,float y,float z,float a,bool chase=false,bool guest=false
 }
 extern float incr[PIX];
 #include "giants.h"
+// What the player's hands hold beyond the drawing options, for their friends.
+API(heldState) float* heldState(){
+ static float now[4];
+ now[0]=grove::woodTool;now[1]=grove::toolBite;
+ return now;
+}
 // Crew members wear the same suit, hands and tools as the local pilot. Lend
 // them the rig for one pass, then put every borrowed value back.
 struct CrewStep {float x,y,at,phase,strike,was;};
@@ -3267,9 +3273,27 @@ bool crewRig(int i,float x,float y,float z,const float *q,const float *kit,float
  else if(tool==1){params[182]=1;params[181]=strike;}
  else if(tool==2||tool==3||tool==5||(tool>=7&&tool<=9)){params[248]=tool;params[249]=tool==5?0:strike;}
  params[180]=mode==summits::Saddled||mode==summits::Seated?0:kit[4];
+ float tilt=kit[3];
+ // With the friend's own body at hand none of the above has to be guessed.
+ if(const float *b=summits::friendBody[i];b[4]>0){
+  const float outfit=pilot[40],lands=pilot[33];
+  memcpy(pilot,b,sizeof pilot);
+  pilot[1]=eye.x-x;pilot[2]=eye.y-y;pilot[3]=eye.z-z-b[1];pilot[40]=outfit;
+  pilot[33]=mx(b[33],lands);
+  // The canopy keeps its own bearing. Everyone else turns with the body.
+  const float face=turn+b[11];
+  pilot[11]=face-TAU*fl(face/TAU+.5f);
+  const float *held=b+summits::BodyTool,*blade=b+summits::BodySaw;
+  constexpr int options[]={180,181,182,248,249,250};
+  for(int j=0;j<6;j++)params[options[j]]=held[j];
+  memcpy(grove::instrument,held+6,5*sizeof(float));
+  grove::woodTool=held[11];
+  memcpy(grove::sawing,blade,sizeof grove::sawing);
+  tilt=b[2];
+ }
  T+=i*1.7f;
  figure::plain=sq(x-X)+sq(y-Y)>sq(params[144]==2?6:11);
- grove::guestStance=true;grove::guestPitch=mx(-1.1f,mn(1.1f,kit[3]));
+ grove::guestStance=true;grove::guestPitch=mx(-1.1f,mn(1.1f,tilt));
  grove::handGeometry();
  grove::guestStance=figure::plain=false;
  return true;

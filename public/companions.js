@@ -820,15 +820,14 @@ const companions=(()=>{
   for(const [peer,,t] of nearby){
    const held=peer.a[24],j=labels.length*16
    if(held?.[0]!==3||!held[4]||j>=slots.length)continue
-   const [,,eye,type,scale,id]=held,{a,from}=peer
-   const [e,n]=crewVector(p,peer,t),u=x+e,v=y+n
-   const yaw=from[4]+Math.atan2(Math.sin(a[4]-from[4]),Math.cos(a[4]-from[4]))*t
+   const [,,eye,type,scale,id]=held,way=crewMotion.pose(peer)
+   const [e,n]=crewVector(p,peer),u=x+e,v=y+n,{yaw}=way
    const gait=peer.mountGait??(peer.mountGait={time:p.time,phase:0})
-   gait.phase+=Math.min(.3,Math.max(0,p.time-gait.time))*(.24+Math.min(1,a[6]/4)*3.7);gait.time=p.time
-   const z=mesh.elevation(u,v)+mix(from[3]+from[14],a[3]+a[14],t)+eye-.98-backs[type]*.01*scale
+   gait.phase+=Math.min(.3,Math.max(0,p.time-gait.time))*(.24+Math.min(1,way.v/4)*3.7);gait.time=p.time
+   const z=mesh.elevation(u,v)+way.h+way.lift+eye-.98-backs[type]*.01*scale
    if(petKeys)petKeys[j/16]=id
    if(breeds)breeds[j/16]=globalThis.wildTraits?.breed({id,type})??0
-   slots.set([id&65535,id>>>16,type,u,v,Math.PI/2-yaw,scale,gait.phase,Math.min(1,a[6]/4),0,-6,0,0,z,-1,0],j)
+   slots.set([id&65535,id>>>16,type,u,v,Math.PI/2-yaw,scale,gait.phase,Math.min(1,way.v/4),0,-6,0,0,z,-1,0],j)
    if(tails){tails[j/8]=u-slots[j+3];tails[j/8+1]=v-slots[j+4]}
    labels.push({id,type,scale,x:u,y:v,z,mount:true})
   }

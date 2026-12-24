@@ -674,6 +674,7 @@ function draw(){
   if(at&&at[0]>0&&at[0]<W&&at[1]>0&&at[1]<H)tag(at[0],at[1],a+'  ×  '+b,'#c1ffec')
  }
  if(s.walk)craftOnFoot(fresh.surfaceCrew?fresh:p)
+ crewMotion.record(fresh,alpine.takeBody())
  drawPeers(p)
  companions.draw(p);wildlifeTrail.draw(p)
  globalThis.fieldCheck?.draw(p)
