@@ -1,6 +1,18 @@
 // Local damage is independent of the short shake animation. Finished trees
 // use the existing shared felling journal. No geometry is stored per frame.
-namespace stand {void grain(int start,int kind);void wrap(int start,U bark,int column,int sides,float length,bool far);}
+namespace stand {
+void grain(int start,int kind);void wrap(int start,U bark,int column,int sides,float length,bool far);
+// A tree's own turn, kept through every change of detail and every cut.
+float turn(U id){return rand1(id+10)*TAU;}
+// Shape numbers shared with public/trees.js. A trunk is one straight cone.
+struct Trunk {float lean,top,low,high;};
+Trunk trunk(int kind){
+ if(!kind||kind==8||kind==15)return {0,1,.0223f,.0012f};
+ if(kind==1)return {0,.52f,.031f,.021f};
+ if(kind==2||kind==7||kind==9)return {.16f,.93f,.024f,.014f};
+ return {.024f,kind==10?.76f:.68f,.030f,.012f};
+}
+}
 namespace grove {
 constexpr int sides=20,rings=48;
 // A deterministic girth on the original forest coordinates. Keep the
@@ -13,7 +25,7 @@ float girth(float x,float y,float ht){
  return .94f+.69f*t*t;
 }
 API(cutResistance) int resistance(float x,float y,float ht){
- return 3+int(fl(ht*girth(x,y,ht)/5));
+ return 2+int(fl(ht*girth(x,y,ht)/8));
 }
 struct Scar{float depth[sides],height;};
 struct Notch{int x,y;bool used;int n;float height;Scar marks[rings];};
