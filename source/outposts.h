@@ -225,8 +225,11 @@ void render(){
   // How fast the limbs go: at rest, in the stride, or waving.
   const float stir=mx(fallen?.05f:.25f,mx(4.9f*mx(0,q[5]),fallen?0:2*mx(pose[i][0],mx(pose[i][1],pose[i][2]))));
   const U key=care::people[i];const bool plain=key&&i!=speaking&&!care::reacting(key);
+  // A person who has fallen, speaks or wears a cut is fitted to triangles.
+  // Parts for the graphics card are cheap to pose, so those never wait.
+  bodyChip::Open parts(kind>=3&&!fallen&&i!=speaking&&!care::marked(key),false);
   notice::Skin skin(key^0x6d1f0000u,U(kind)*512+U(worn)+4096u*care::cursor,toCam({x,y,z})+projectRay(geographic(modelTail)),a,
-   plain?notice::wait(stir,notice::distance(x,y,z+1)):0);
+   plain&&bodyChip::wearing<-1?notice::wait(stir,notice::distance(x,y,z+1)):0);
   if(skin.held)skin.place();
   else{
    if(fallen)rollBody=-q[5];
