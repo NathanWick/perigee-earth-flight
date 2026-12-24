@@ -193,6 +193,13 @@ its own starts with the last choice. The shared world never takes a player's sky
 - A pet can have a `coat`, any color, saved as the sixth field of its row. Friends in a room see its plain color.
 - Test: `source/test-townland.mjs`.
 
+## People on one body
+
+- Every person who is not a troll, players included, is drawn by `person::draw` in `source/person.h` from a kept model and 16 bones. Rigs only say where the joints are: `resident()` for townspeople, `Doll` in `source/person-player.h` for players and guests, which listens to the calls of the old rig in `camp.h` (`suitArm`, `suitLeg`, `legs`).
+- `Wear` is everything a model depends on and its key. `cloth()` fits the sculpted clothes to a build (`woman`, `heavy`, `open`, `hem`, shoulders and belly). What is worn under a coat is tucked in, so it cannot poke through. Hats measure the head they sit on (`fit` in `person-hair.h`).
+- `source/person-mesh.h` is generated. `source/person-mesh.py` says how, and gives the same file each time. The body under the clothes is the MakeHuman base mesh, CC0 1.0.
+- Run `node source/test-people.mjs`, `test-figures.mjs` and `test-characters.mjs`, and look at faces from the front, half from the side and from the side.
+
 ## Start here · Build 290
 
 - A player can wear the look of anyone in `public/characters.js`, from Character › People. `characters.wear(slot,id)` and `disguise()` in `source/people.h` dress the player's own rig, for this player and for guests. Read "Wear a look" in `docs/characters.md`.
@@ -779,8 +786,8 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 
 ## Build 235
 
-- `source/trolls.h` draws the village residents and sentinels as masked trolls, after the staff bearer in the Cinema short. It takes the same `Look`, joints, gestures and trail state as `resident()`, which still draws the people. Settings > Village switches between them (`villageTrolls` in the engine, `nmc.villageTrolls` on the device, trolls by default). The trolls are an experiment: to remove them, delete the header, the branch in `resident()` and `showFolk()` in `trail.js`. `people::Bold` gives the human residents wider shoulders, larger hands and stronger faces without changing co-op players.
-- `source/people.h` holds faces, hair, hats, clothes, arms and legs for village residents (`resident()` in `outposts.h`, the original looks in `folk`, everyone else's from `characters.js`) and for co-op players without an outfit (rig style 11, looks in `crew`). `visage()` also draws the faces of the ten outfits. `closeUp()` sets where eyelashes, lips and fingers stop, sooner in a crowd or on low detail. `NearSide` skips the hidden half of limbs, for residents and crew only. `faceOf` in `session.js` picks a crew face from the player's name. Run `node source/test-people.mjs`.
+- `source/trolls.h` draws the village residents and sentinels as masked trolls, after the staff bearer in the Cinema short. It takes the same `Look`, joints, gestures and trail state as `resident()`, which still draws the people. Settings > Village switches between them (`villageTrolls` in the engine, `nmc.villageTrolls` on the device, trolls by default). The trolls are an experiment: to remove them, delete the header, the branch in `resident()` and `showFolk()` in `trail.js`.
+- `source/people.h` holds the looks: `Look`, the crew (`crew`, rig style 11), worn looks (`disguise`) and `regard()` for the gaze. Bodies are in `source/person.h`, see "People on one body". `closeUp()` sets where the finest level stops, sooner in a crowd or on low detail. `faceOf` in `session.js` picks a crew face from the player's name. Run `node source/test-people.mjs`.
 
 ## Build 234
 
