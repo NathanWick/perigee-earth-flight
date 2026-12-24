@@ -1,5 +1,14 @@
 # No Man’s Craft
 
+## Mountainsides across a valley
+
+- `public/mountainside.js` gives slopes cliffs with rock beds, loose stones, brush, gullies and snow on ledges, per pixel in the ground shader of alpine.js. The mesh has a corner only every 16 to 64 m there, so vertex colours alone look bare. It changes colour and light only: no height, collision, save or room is touched, and it needs the graphics card (the software renderer keeps the plain slopes).
+- One 64³ volume of rock relief (slope in three directions, height) is made at start-up in about 60 ms and read at up to four sizes. Its smaller copies average to nothing, so detail leaves with distance without an edge. Windings per 1024 m must stay whole and even, because the camera's place wraps there and the east axis is halved in the far north.
+- What the slope is made of is read from the colour the engine painted (green, white, warm), so biomes, seasons and fresh snow keep working. Steepness comes from the mesh, mixed with the survey's folds where they exist, and is broken up by the relief so triangles don't show.
+- `craggy` in alpine.js skips the wide rock texture and the coarse light on steep faces, which pays for most of the new work.
+- The ground program now reads 15 textures of the 16 that WebGL 2 promises. Before adding another, share one. Texture unit 31 is taken.
+- Run `node source/test-mountainside.mjs`.
+
 ## Build 331 · rain, soil and rivers as dated layers
 
 - `public/layers.js` keeps what people and storms lay over nature. A row is `{x,y,r,at,ends,...}` in seconds on the atmosphere's clock. Its kind has one pure `state(o,t)`, and `causes(o,from,to)` lists what it brings about with exact dates. A new effect that fades should be a new kind here, not a list with its own timer. It must load right before atmosphere.js, also in tests.

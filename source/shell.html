@@ -624,6 +624,13 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
+  <article data-release="332">
+   <h3>Mountains across the river have detail</h3>
+   <p>Mountainsides at middle distance used to look smooth and bare. They now show cliffs with layers of rock, loose stones below them, brush, gullies, and snow that stays on the ledges and slides off steep faces. Desert hills get shrubs and rocky ribs.</p>
+   <p>The detail follows you from a nearby cliff to the far ranges without popping in, and stays in place as you move. It works by day and night, in every season and in the air. The land itself has not moved, so your builds stand where they stood.</p>
+   <h3>Technical</h3>
+   <p>The new surface is worked out for each pixel from one small volume of rock relief, made when the game starts. Steep faces skip two older textures that it covers. Computers without 3D graphics keep the plain slopes.</p>
+  </article>
   <article data-release="331">
    <h3>Rain, soil and rivers run by the calendar</h3>
    <p>Rain that falls into a river now travels down it. The water rises where the rain came in, and a while later farther down, longer and lower, until the river has taken it in. Flood water that runs into a river does the same.</p>
@@ -2553,7 +2560,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./universe.js?v=330"></script>
 <script src="./regolith.js?v=295"></script><script src="./scene.js?v=315"></script>
 <script src="./wild.js?v=171"></script>
-<script src="./ground-detail.js?v=225"></script>
+<script src="./ground-detail.js?v=225"></script><script src="./mountainside.js?v=332"></script>
 <script src="./shadow-maps.js?v=320"></script>
 <script src="./titan-skin.js?v=323"></script>
 <script src="./twister.js?v=250"></script>
@@ -2567,7 +2574,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./trees.js?v=304"></script>
 <script src="./collapse.js?v=329"></script>
 <script src="./boot-dust.js?v=271"></script><script src="./footprints.js?v=324"></script>
- <script src="./alpine.js?v=330"></script>
+ <script src="./alpine.js?v=332"></script>
 <script src="./ecology.js?v=282"></script>
 <script src="./signals.js?v=328"></script>
 <script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=232"></script><script src="./field-audio.js?v=216"></script><script src="./blast-audio.js?v=272"></script><script src="./weather-audio.js?v=326"></script>
