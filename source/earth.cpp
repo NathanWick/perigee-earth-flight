@@ -404,6 +404,7 @@ API(waterDepth) float waterDepth(float x,float y);
 #include "orifice.h"
 namespace ground{float drink(double,double);float damp(double,double);} // ground.h
 namespace hollows{void boulder(V,V,V,U,int);} // underground.h
+#include "slices.h"
 #include "drainage.h"
 #include "impact-snow.h"
 API(waterDepth) float waterDepth(float x,float y){
@@ -4375,6 +4376,7 @@ API(drawRiver) int drawRiver(int n,int radius,int topCm,int bottomCm){
  r.west-=pad;r.south-=pad;r.east+=pad;r.north+=pad;
  rivers[drawn::count++]=r;drawn::used=r.end;++drawn::epoch;
  ++revision;bedCache::last=bedCache::baseline=revision;stored=false;
+ runoff::interrupt();
  for(int i=0;i<runoff::tiles;i++){
   auto &t=runoff::tile[i];
   if(!r.contains(8*t.x,8*t.y,8))continue;

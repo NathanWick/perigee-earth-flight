@@ -198,7 +198,7 @@ void discard(){
 // Clearing deposited water restores the original surveyed supply. Do not
 // leave an already surveyed lake pointing at empty storage.
 API(clearFlood) void clearFlood(){
- discard();
+ discard();interrupt();
  for(int i=0;i<tiles*64;i++)if(cells[i].finite){
   cells[i].depth=-1;tile[i>>6].dirty=pending=true;
  }

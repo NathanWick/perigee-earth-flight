@@ -29,7 +29,7 @@ struct Pool {
  }
  void tick(float dt);
 };
-Pool pool[N];int active[N],num;
+Pool poolRoom[2][N],*pool=poolRoom[0];int activeRoom[2][N],*active=activeRoom[0],num;
 // How far a full pool stands above its lowest pass.
 constexpr float over=.14f;
 void Pool::tick(float dt){
@@ -46,11 +46,12 @@ void Pool::tick(float dt){
  level=mn(sill+.14f,datum+.5f*(i+u));
 }
 struct Shelf {int x,y,owner,next;float threshold;};
-Shelf shelves[limit];int used,buckets[32768];
+constexpr int slots=32768;
+Shelf shelfRoom[2][limit],*shelves=shelfRoom[0];int used,bucketRoom[2][slots],*buckets=bucketRoom[0];
 // On a breach the fine reach recedes over time. Keep the surrounding
 // four-metre contours on that same clock, even if the dam no longer exists.
 struct Drawdown{int x,y,next;float level;};
-Drawdown tail[limit];int previous,links[32768];
+Drawdown tailRoom[2][limit],*tail=tailRoom[0];int previous,linkRoom[2][slots],*links=linkRoom[0];
 float recession,remaining;
 WaterBounds bounds;
 float outgoing(int x,int y){
@@ -120,20 +121,19 @@ template<class F>bool disturbed(int strokes,F known){
  }
  return false;
 }
-Escape escape(int size,float crest,float datum,int station,int low){
+Task<Escape> escape(int size,float crest,float datum,int station,int low){
  // Widening a dam changes neither its lowest pass nor the edge of the grid.
  // Keep the last answer while everything that led to it is the same.
  static struct{U key;int station,strokes,u0,v0;float datum;Escape way;} last;
  const int own=(station>>6)+1;
  U key=__builtin_bit_cast(U,crest)*31+U(tiles);
- for(int q=0;q<size;q++)for(int j=0;j<64;j++){
-  int i=queue[q]*64+j;
+ co_await eachCell(size,[&](int i){
   if(state[i].pool==own&&state[i].threshold<crest-.001f&&edge(i))
    key=(key^(U(i)*2654435761u+__builtin_bit_cast(U,state[i].threshold)))*16777619u;
- }
+ });
  if(search&&last.key==key&&last.station==station&&last.datum==datum&&
     !disturbed(last.strokes,[&](int x,int y){return U(x-last.u0)<U(span)&&U(y-last.v0)<U(span)&&met[x-last.u0][y-last.v0]==search;})){
-  last.strokes=regions::size;return last.way;
+  last.strokes=regions::size;co_return last.way;
  }
  ++search;
  const int u0=(px(station)>>2)-span/2,v0=(py(station)>>2)-span/2;
@@ -156,6 +156,7 @@ Escape escape(int size,float crest,float datum,int station,int low){
  }
  const auto home=district::at(px(low),py(low)).reach;
  for(int seen=0;n&&seen<limit;seen++){
+  if(!(seen&2047))co_await breath();
   Front f=rim[1],end=rim[n--];
   int j=1;
   while(j*2<=n){
@@ -166,21 +167,21 @@ Escape escape(int size,float crest,float datum,int station,int low){
   rim[j]=end;
   float x=f.x*4+2,y=f.y*4+2;
   if(height(f.x,f.y)<datum-.15f){
-   if(land(x,y)<.12f)return last.way={f.level,false};
-   if(running(x,y))return last.way={f.level,home>=0&&district::at(x,y).reach==home};
+   if(land(x,y)<.12f)co_return last.way={f.level,false};
+   if(running(x,y))co_return last.way={f.level,home>=0&&district::at(x,y).reach==home};
   }
   for(int k=0;k<4;k++){
    int a=f.x+dx[k],b=f.y+dy[k],i=index(a*4+2,b*4+2);
    if(i<0){push(a,b,f.level);continue;}
    // Round the end of the dam and back into its own river.
-   if(state[i].side==Outlet&&state[i].downstream&&meter[i>>6].station==station)return last.way={f.level,true};
+   if(state[i].side==Outlet&&state[i].downstream&&meter[i>>6].station==station)co_return last.way={f.level,true};
   }
  }
- return last.way;
+ co_return last.way;
 }
 void clear(){
- if(used)memset(buckets,0,sizeof buckets);
- if(previous)memset(links,0,sizeof links);
+ if(used)memset(buckets,0,slots*sizeof(int));
+ if(previous)memset(links,0,slots*sizeof(int));
  bounds={};used=num=previous=0;recession=remaining=0;
 }
 void retain(int x,int y,float level){
@@ -194,20 +195,24 @@ void retain(int x,int y,float level){
  if(previous>=limit)return;
  tail[previous]={x,y,slot-1,level};slot=++previous;
 }
-void remember(){
- if(!live){clear();return;}
- if(previous)memset(links,0,sizeof links);
+Task<> remember(){
+ if(!live){clear();co_return;}
+ if(previous)memset(links,0,slots*sizeof(int));
  int saved=previous;previous=0;
  for(int i=0;i<saved;i++){
+  if((i&8191)==8191)co_await breath();
   auto s=tail[i];retain(s.x,s.y,s.level-recession);
  }
  for(int i=0;i<used;i++){
+  if((i&8191)==8191)co_await breath();
   auto &s=shelves[i];float z=pool[s.owner].level;
   if(z+.38f>=s.threshold)retain(s.x,s.y,z);
  }
  remaining=recession=0;
- for(int i=0;i<previous;i++)remaining=mx(remaining,tail[i].level-height(tail[i].x,tail[i].y)+2);
-
+ for(int i=0;i<previous;i++){
+  if((i&8191)==8191)co_await breath();
+  remaining=mx(remaining,tail[i].level-height(tail[i].x,tail[i].y)+2);
+ }
 }
 void add(int x,int y,float via,int owner){
  auto &p=pool[owner];
@@ -233,8 +238,8 @@ void add(int x,int y,float via,int owner){
 // middle of a wall often changes none of those. Compare exact inputs in
 // insertion order so tie breaks, multiple pools and limits stay identical.
 struct Seed {int index,owner;float via;};
-Seed seeds[28*N]; // at most 28 boundary cells per 8 by 8 tile
-int seedCount,priorTiles,priorStrokes;
+Seed seedRoom[2][28*N],*seeds=seedRoom[0]; // at most 28 boundary cells per 8 by 8 tile
+int seedCount,priorTiles,priorStrokes;bool pools;
 // A pool waits for every pool above it to spill, on its own grid or further up
 // the river. Then the water goes on to the bed below.
 float waiting(int t,int depth=0){
@@ -259,8 +264,9 @@ bool supply(){
  }
  return changed;
 }
-void rebuild(){
- remember();
+Task<> rebuild(){
+ co_await remember();
+ co_await breath();
  int prior=num;
  bool reuse=used&&tiles==priorTiles&&!disturbed(priorStrokes,[](int x,int y){return lookupShelf(x,y)>=0;});
  priorTiles=tiles;priorStrokes=regions::size;num=0;
@@ -273,8 +279,8 @@ void rebuild(){
   active[num++]=t;
  }
  int n=0;
- static bool pools;
  if(num||pools)for(int i=0;i<tiles*64;i++){
+  if(!(i&8191))co_await breath();
   auto &s=state[i];
   // The new pool starts from what is left of the river.
   if(s.pool&&!s.pooled&&cells[i].depth>.001f&&reach::count)
@@ -294,6 +300,7 @@ void rebuild(){
   seed={i,t,s.threshold};++n;
  }
  pools=num>0;
+ co_await breath();
  reuse=reuse&&n==seedCount&&num==prior;
  seedCount=n;
  if(reuse){
@@ -301,14 +308,15 @@ void rebuild(){
  }else{
   bounds={};
   for(int i=0;i<previous;i++)bounds.include(tail[i].x*4+2,tail[i].y*4+2,4);
-  if(used)memset(buckets,0,sizeof buckets);
+  if(used)memset(buckets,0,slots*sizeof(int));
   used=0;
   for(int j=0;j<n;j++){
    auto &seed=seeds[j];int i=seed.index;
    for(int k=0;k<4;k++)if(neighbour(i,k)<0)
     add((px(i)+dx[k])>>2,(py(i)+dy[k])>>2,seed.via,seed.owner);
   }
-  while(queued){
+  for(int n=0;queued;n++){
+   if(!(n&2047))co_await breath();
    auto &s=shelves[take()];
    bounds.include(s.x*4+2,s.y*4+2,4);
    pool[s.owner].admit(s.threshold,16);
@@ -333,7 +341,7 @@ void tick(float dt){
  for(int a=0;a<num;a++)pool[active[a]].tick(dt);
  if(previous){
   recession+=dt*.55f;
-  if(recession>=remaining){memset(links,0,sizeof links);previous=0;}
+  if(recession>=remaining){memset(links,0,slots*sizeof(int));previous=0;}
  }
 }
 float surface(float x,float y){

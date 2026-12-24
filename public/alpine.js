@@ -3,7 +3,7 @@
 const alpine=(()=>{
  let settling=false
  const overhead={active:false,levels:5,bakes:0,reuses:0}
- let avatar,waterSeconds=0,waterDebt=0,cellCost=4e-4,floodWork=0,stepSlice=.25,waterRevision,hydraulicCPU=0,waterCost=0,floodGap=0,floodGapAt=-1e9
+ let avatar,waterSeconds=0,waterDebt=0,cellCost=4e-4,floodWork=0,stepSlice=.25,waterRevision,hydraulicCPU=0,waterCost=0,floodGap=0,floodGapAt=-1e9,routeSince=0
  let m,config,nHull,screen,renderer,image,pen
  let indoors=false,severe=false,stalled=0,sampleAt=0,slowFrames=0,samples=0,chronic=0,checks=0
  // Scale just the world, never the HUD, simulation or picking. Use
@@ -3772,6 +3772,17 @@ const alpine=(()=>{
    m.floodPace(Math.round(Math.min(65536,Math.max(2048,ms/cellCost))))
    return true
   },
+  // A dam or a cut can send a whole river another way. Working that out takes
+  // a few milliseconds of each frame until it is done (source/reroute.h). The
+  // share grows while it waits, so building without a pause can't hold it up.
+  stepRoute(dt){
+   if(!m.routeStep)return
+   if(!m.routePace(globalThis.fieldSession?0:1)){routeSince=0;return}
+   const start=performance.now()
+   routeSince||=start
+   const share=4*Math.max(1,Math.min(4,60*dt))*(1+Math.min(3,Math.max(0,start-routeSince-400)/400))
+   while(m.routeStep()&&performance.now()-start<share);
+  },
   // Far water is looked at less often than near water. The time in between
   // is owed and worked off, so it still arrives when it should. Everyone in
   // a room may stand somewhere else, so there it follows every frame.
@@ -3810,6 +3821,7 @@ const alpine=(()=>{
     if(view.body)m.riverView(0,0,-1)
     else m.riverView(...local(view),Math.max(2100,6*(view.h||0)))
    }
+   this.stepRoute(dt)
    // All cameras feed unscaled play seconds. Scale exactly once here,
    // before subdividing for the native solver and the station meters.
    const speed=typeof skyTime==='undefined'?1:skyTime.speed
