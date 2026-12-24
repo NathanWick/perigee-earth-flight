@@ -114,13 +114,16 @@ Item local[MAX];int nLocal;
 U highlight;
 int herdSlot=-1;
 API(targetAnimal) void targetAnimal(U id,int slotPlusOne){highlight=id;herdSlot=slotPlusOne-1;}
+// A new colour keeps the alpha and the low bits that carry a pattern. Cut
+// logs keep a few more, which lay out their bark.
+U recolor(U c,U ink){const U keep=c>>24==79?0xff0f0707u:0xff030303u;return (c&keep)|(ink&~keep);}
 void tint(int start){
  interaction::add(start,count);
  for(int j=start;j<count;j++){
   U &c=verts[j].c;
   // Preserve alpha and the low bits used to address coat patterns.
   U ink=pack(mix(unpack(c),V{106,245,218},.065f));
-  c=(c&0xff030303u)|(ink&0x00fcfcfcu);
+  c=recolor(c,ink);
  }
 }
 // Any animal can wear a coat of one colour. Its own light and dark markings
@@ -132,7 +135,7 @@ void dye(int start,U coat){
   float hi=mx(q.x,mx(q.y,q.z)),lo=mn(q.x,mn(q.y,q.z)),light=(q.x+q.y+q.z)*(1/3.f);
   float keep=mx(sm(46,22,hi),sm(205,235,lo));
   U ink=pack(mix(want*mn(1.3f,.42f+light*.0062f),q,keep));
-  c=(c&0xff030303u)|(ink&0x00fcfcfcu);
+  c=recolor(c,ink);
  }
 }
 float itemOffsets[4096][2];

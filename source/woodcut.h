@@ -1,6 +1,6 @@
 // Local damage is independent of the short shake animation. Finished trees
 // use the existing shared felling journal. No geometry is stored per frame.
-namespace stand {void grain(int start,int kind);}
+namespace stand {void grain(int start,int kind);void wrap(int start,U bark,int column,int sides,float length,bool far);}
 namespace grove {
 constexpr int sides=20,rings=48;
 // A deterministic girth on the original forest coordinates. Keep the
@@ -205,6 +205,9 @@ void trunk(V base,V top,float r0,float r1,V bark,int n,float z,float d,bool stum
    int a=0,b=0;
    while(a+1<prev.count||b+1<s.count){
     bool left=b+1==s.count||(a+1<prev.count&&prev.height[a+1]<=s.height[b+1]);
+    // At equal heights the bark side goes first. The other way round, the cut
+    // would reach down to the roots in one long splinter.
+    if(left&&b+1<s.count&&prev.height[a+1]==s.height[b+1])left=ab(prev.depth[a+1]-prev.depth[a])<=ab(s.depth[b+1]-s.depth[b]);
     float delta=left?prev.depth[a+1]-prev.depth[a]:s.depth[b+1]-s.depth[b];
     V shade=bark;
     if(foot){

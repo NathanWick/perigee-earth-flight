@@ -156,6 +156,22 @@ API(standTarget) float* target(){
 void grain(int start,int kind){
  for(int k=start;k<count;k++)verts[k].c=(verts[k].c&0xfcfcfc)|(78u<<24)|U(kind&3)|(U(kind>>2&3)<<8);
 }
+// Lay the bark of a cut log around it. Every corner carries its place: up to
+// eight columns before the picture repeats, the kind of bark, and how far along
+// the log it is. `far` tells which corners of the two triangles are at the end.
+void wrap(int start,U bark,int column,int sides,float length,bool far){
+ if(!live||shadowPass||count!=start+3)return;
+ constexpr float steps[]={0,.25f,.5f,.75f,1,1.5f,2,2.5f,3,4,5,6,8,10,13,17};
+ const U kind=bark==0xcac6aa?2:bark==0x755137||bark==0x863f2a?3:bark==0x693c25?1:0;
+ U end=1;while(end<15&&ab(steps[end+1]-length)<ab(steps[end]-length))end++;
+ const int half=sides/2,first=(column-1)%half;
+ for(int k=0;k<3;k++){
+  const bool next=far?k!=0:k==1,tail=far?k!=1:k==2;
+  const U bits=U((first+next)*8/half)|kind<<4|(tail?end:0)<<6;
+  U &c=verts[start+k].c;
+  c=(c&0xf0f8f8)|79u<<24|(bits&7)|(bits>>3&7)<<8|(bits>>6)<<16;
+ }
+}
 void draw(float x,float y,float ht,U id,int kind,float d,float z,bool stump){
  LocalRig rig;
  if(grove::bend)grove::pivot=grove::pivot+(rig.oldTile-modelTile);
@@ -169,10 +185,12 @@ void draw(float x,float y,float ht,U id,int kind,float d,float z,bool stump){
  grove::barkKind=kind;
  grove::trunk(low,top,wood*t.low,wood*t.high,bark(kind,ht,id,gone,burnt),7,z,d,stump);
  grove::barkKind=-1;grove::roots=-.14f;
- if(stump||shadowPass||crownCount>=crownLimit)return;
+ if(shadowPass||crownCount>=crownLimit)return;
  auto &c=crowns[crownCount++];
  c.site=describe({x,y,ht},id,z,kind,2240);
  c.site.x=c.site.y=0;c.x=x;c.y=y;c.part=part;
+ // A stump has no branches. Its place still lays out its bark.
+ if(stump){c.fallen=-1;return;}
  c.trim=grove::trim;c.fallen=grove::bend?grove::severed?2:1:0;
  const V root={u,v,z};
  c.pivot=grove::bend?grove::pivot-root:V{0,0,0};
