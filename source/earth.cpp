@@ -409,6 +409,40 @@ API(startSurge) int startSurge(int x,int y,int strength,int rate){
  last=revision;stamp=++runoff::epoch;active=true;++runoff::layout;
  return 1;
 }
+// The heat of an explosion on the water around it. Everything within `full`
+// metres boils down to `deep` metres, and none beyond `none`. Returns the m³ that
+// left as steam. Call it after the crater exists.
+API(boilWater) float boilWater(float x,float y,float full,float none,float deep){
+ using namespace runoff;
+ if(planet::id||!(full>=0&&none>full&&none<=20000&&deep>0)||!(ab(x)<30000000)||!(ab(y)<16000000))return 0;
+ if(boil::count==boil::most){
+  int old=0;
+  for(int i=1;i<boil::count;i++)if(boil::sites[i].age>boil::sites[old].age)old=i;
+  boil::sites[old]=boil::sites[--boil::count];
+ }
+ // How much water stands there now, sampled over the disc.
+ double wet=0;int open=0,all=0;
+ constexpr int half=20;
+ const float step=none/half;
+ for(int j=-half;j<=half;j+=4)for(int i=-half;i<=half;i+=4)if(sq(i)+sq(j)<half*half){all++;if(land(x+i*step,y+j*step)<.12f)open++;}
+ // The open sea has more water than any heat can lift. It dips and closes
+ // at once. A river has to run there first.
+ const bool sea=open*3>all;
+ if(sea)deep=mn(deep,25);
+ boil::Site s{x,y,full,none,deep,0,sea?14+.012f*none:60+.05f*mn(none,3000),epoch+1};
+ for(int j=-half;j<=half;j++)for(int i=-half;i<=half;i++){
+  const float d=root(sq(i)+sq(j))*step;
+  if(d>=none)continue;
+  const float u=x+i*step,v=y+j*step,depth=waterDepth(u,v);
+  if(depth<=.01f)continue;
+  wet+=mn(depth,deep)*sm(none,full,d);
+ }
+ const double steam=wet*sq(step)+flood::evaporate(s);
+ boil::sites[boil::count++]=s;boil::bound();
+ ++layout;boil::changed();
+ return steam;
+}
+API(boiling) int boiling(){return runoff::boil::count;}
 #include "passage.h"
 // Sample before the shovel changes the bank. A lake, ocean or a cave
 // under a surface river must not pay out as river gravel.
@@ -1283,7 +1317,7 @@ Sample& fetch(int level,int i,int j,float step,bool paint){
  const bool held=!fresh&&waterPass::hold(level,v.pass);
  if(held)flow=v.flow;
  else v.pass=waterPass::band[waterPass::bandOf(level)].pass;
- if(!held&&(regional||runoff::flood::used||runoff::surge::active||((runoff::tiles||runoff::reach::count)&&v.excluded!=runoff::layout)))
+ if(!held&&(regional||runoff::flood::used||runoff::surge::active||runoff::boil::count||((runoff::tiles||runoff::reach::count)&&v.excluded!=runoff::layout)))
   flow=runoff::stamp(x,y,v.excluded,regional?&v.column:nullptr);
  bool changed=fresh||v.flow!=flow;
  // The water tint saturates at 4.5 m. Still update geometry on every
