@@ -632,6 +632,15 @@
    <h3>Technical</h3>
    <p>Everyone but the trolls is now one kept model per look, in three levels of detail, moved by sixteen bones. The code that built faces, hair and clothes anew in every picture is gone. The base body comes from the MakeHuman community (CC0). On computers with a graphics card the chip bends and lights these bodies, so a crowd costs the processor far less than before.</p>
   </article>
+  <article data-release="349">
+   <h3>Smaller saves, smooth cave mouths and lighter ground</h3>
+   <p>Worlds with floods save much smaller. In our test the wet ground after a big flood took 1,363 KB in a save, and takes 30 KB now. Your worlds change over by themselves the next time they save, and all their water stays where it is.</p>
+   <p>In steep hills a row of tall brown spikes stood beside every cave entrance. The hill now runs smoothly down to the opening, in its own rock, with just a narrow band of soil around the mouth.</p>
+   <p>The sharper mountains of build 344 made each redraw of the ground around you a little slower. Part of that extra work is gone, and the mountains look the same.</p>
+   <h3>Technical notes</h3>
+   <p>Water is saved eight metres at a time: level water as one height and a volume, moving water as a volume and a shape, and damp ground as one dry date. Every build since 346 can read this. Files from older builds still open.</p>
+   <p>The rock shell of an opening lies on the drawn hill up to the last meter. The slope that rock and snow follow is measured on the heights the ground rings already hold, in place of looking up thousands of them again.</p>
+  </article>
   <article data-release="348">
    <h3>Explosions that meet</h3>
    <p>When two or more explosions go off near each other, their shock waves now run into each other and into the hot clouds. Each meeting sends out a new wave, so two bombs can make five booms that you hear, see and feel. Many at once are never louder than one that is close.</p>
@@ -2849,7 +2858,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./collapse.js?v=344"></script>
 <script src="./enhanced.js?v=338"></script><script src="./sward.js?v=344"></script>
 <script src="./boot-dust.js?v=271"></script><script src="./footprints.js?v=335"></script>
- <script src="./upscale.js?v=332"></script><script src="./alpine.js?v=348"></script>
+ <script src="./upscale.js?v=332"></script><script src="./alpine.js?v=349"></script>
 <script src="./ecology.js?v=282"></script>
 <script src="./signals.js?v=334"></script><script src="./moment.js?v=348"></script>
 <script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=341"></script><script src="./field-audio.js?v=338"></script><script src="./blast-audio.js?v=348"></script><script src="./weather-audio.js?v=338"></script><script src="./wild-voices.js?v=335"></script><script src="./wild-calls.js?v=335"></script><script src="./audio/score.js?v=342"></script><script src="./music.js?v=342"></script>
