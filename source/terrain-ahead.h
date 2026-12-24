@@ -9,6 +9,7 @@ Vert store[limit];
 int size;
 Grid grid[73][73];
 V lattice[rings][73][73],corners[rings];
+bool plain[rings][73][73];
 V origin,at,tail,side,top,ahead;
 double x,y;
 terrainBands::Border key;
@@ -30,6 +31,8 @@ bool take(){
  terrainBands::kept[0].valid=false;
  terrainOrigin=origin;
  memcpy(::lattice[first],lattice,sizeof lattice);
+ for(int l=first;l<first+rings;l++)++drawnGround[l];
+ memcpy(::plain[first],plain,sizeof plain);
  memcpy(corner+first,corners,sizeof corners);
  ready=full=false;taken=true;
  return true;
@@ -63,7 +66,7 @@ void slice(){
  eye=at;cameraTail=tail;right=side;up=top;front=ahead;X=at.x;Y=at.y;Z=at.z;h=key.altitude;
  terrainOrigin=origin;terrainEye=(eye-terrainOrigin)+cameraTail;radialTerrain=bankMesh::ahead=true;vertexLimit=CAP;
  const int width=2*N+1;
- Ring r={ringPlace(level,ringMorph(),grid),lattice[level-first],row,0,0};
+ Ring r={ringPlace(level,ringMorph(),grid),lattice[level-first],plain[level-first],row,0,0};
  if(!phase){
   r.to=mn(width,row+3);
   ringNodes(r);

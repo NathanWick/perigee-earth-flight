@@ -336,6 +336,18 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 - Trees bend in a blast through the shared `blastShader`. The forest layer in `alpine.js` and the crowns in `metro.js` are skipped while `stand` exists.
 - Run `node source/test-stand.mjs` and `node source/test-shockwave.mjs`.
 
+## Skipping what the land hides
+
+- `source/hiding.h` is the one place that answers "can the player's eye see this, or is ground in the way?". In the engine ask `hiding::behind(x,y,top,r,outside)` or, for moving things, `hiding::sphere(p,r)`, which `visible()` already does. In JavaScript ask `alpine.hydro().hidden(x,y,top,r)`. `top` is the height of the thing's highest point and `r` its reach around `x,y`. Give generous numbers: too big only skips less, too small makes a thing vanish.
+- The answer comes from the ground that is really drawn (`lattice`), never from the terrain formula. Square loops of ground edges around the eye each block a slope in 512 directions. A thing is hidden when all of it lies beyond a loop and under its slope.
+- It is worked out for the eye and the ground of the frame being drawn, so nothing is remembered from an earlier view and nothing arrives late when the player turns or steps out of a cave. Each ring keeps its loops until it is redrawn or the eye has moved 8% of its cell, and those loops hold for that whole distance.
+- Ground that cannot be trusted hides nothing: cells that are not two plain triangles (`plain`: river banks, cave mouths) and 16 m tiles with digs or cave passages (`bored`). A new way to open the ground must be added to `bored`.
+- Whatever rewrites a ring of `lattice` must also raise `drawnGround[level]`, or old loops stay in use.
+- Deep in rock, the outdoors shows only through the openings of the drawn cave. `walled()` tells alpine.js that there are none, and it then leaves out the sky, the land and the trees.
+- Trees are asked for in 16 groups per block (`settle` in trees.js), the city by its chunks (`draw` in metro.js). Shadow maps do not ask: a hidden tree can still throw a shadow into view.
+- It is off above 1,500 m, on other planets, in the edit inspector and in the map lens. In the console `alpine.hydro().hideLand(0)` switches it off and `hideLand(1)` on, to compare pictures; `hideCount(0)` and `hideCount(1)` give how many were asked and skipped. `stand.stats.hidden` counts trees.
+- Run `node source/test-hiding.mjs`.
+
 ## The wind and heat of explosions
 
 - `public/shockwave.js` is the one place an explosion announces itself: `shockwave.add({x,y,r,burst,rate})`. Each of up to eight waves runs out at 343 m/s, pushes for up to 3.5 s and then draws a little air back. `impact()` in `world-events.js` adds one for bombs, meteors and volcanoes. Anything new that blows up needs only that call. Nothing about a wave is saved.
