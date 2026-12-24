@@ -5,7 +5,7 @@ constexpr int closeSpan=161,wideSpan=321,total=wideSpan*wideSpan,capacity=2048;
 int width=closeSpan,half=closeSpan/2;
 struct Cell{
  float base,water,delta,u,v,support,natural;
- float soil,age;
+ float age;
  int group;
  U revision;
  bool bore,wall,surveyed,wet,listed,rim,checked,ready,deep;
@@ -16,6 +16,11 @@ struct Patch{
  int adjacent[4];
  U terrain,routing;
  unsigned long long fixed;
+ // The damp a flood left here: which metres, when they are dry and how long a
+ // full film takes. Dates on the flood's own clock, `era` in flood-soil.h.
+ unsigned long long damp;
+ double dries;
+ float fade;
 };
 Patch patches[capacity];
 Cell pool[capacity*64];
@@ -26,7 +31,7 @@ int ox,oy,count,quiet;
 // The ledger and inspection map can outlive every surface patch.
 // Use used for spatial queries and on for the persistent release record.
 bool on,awake,limited;
-double escaped,absorbed,soilClock,leaving[3];
+double escaped,absorbed,soilClock,era,leaving[3];
 bool drying,checkFilms;
 API(floodAbsorbed) double floodAbsorbed(){return absorbed;}
 U lastEdit;
@@ -120,7 +125,7 @@ int id(int x,int y,bool create=false){
  }
  if(!create)return -1;
  if(used>=capacity){limited=true;return -1;}
- patches[used]={u,v,slot,0};
+ patches[used]={u,v,slot};
  extent.include(8*u+4,8*v+4,4);
  slot=++used;
  return (used-1)*64+local;
@@ -183,7 +188,7 @@ void discard(){
  meter={};
  passage::clearDose();
  if(!on)return;
- on=awake=limited=drying=checkFilms=false;count=quiet=0;escaped=absorbed=soilClock=leaving[0]=leaving[1]=leaving[2]=0;
+ on=awake=limited=drying=checkFilms=false;count=quiet=0;escaped=absorbed=soilClock=era=leaving[0]=leaving[1]=leaving[2]=0;
  memset(exchanges,0,used*64*sizeof(Exchange));
  memset(pool,0,used*64*sizeof(Cell));memset(chain,0,sizeof chain);
  cursor=-1;owed=credit=0;settling=false;extent={};
