@@ -112,7 +112,7 @@ const earthChart=(()=>{
  function riverDetail(r,t,L,x,axis,branch=false){
   if(L<=18*r||r>165)return 0
   const S=v=>v<=0?0:v>=1?1:v*v*(3-2*v)
-  const u=t*L/Math.max(58,2.35*r)+(x&127)*.17
+  const u=t*L/Math.max(58,2.35*r)+(x&127)*.17-(mesh?.riversAge?.(-1)??0)
   const f=S((L-18*r)/(16*r))*S(Math.min(t,1-t)*L/(4*r))*(1-S((Math.abs(axis)-570)/225))
   if(branch)return r<=62&&(x&7)<3?((x&8)?1:-1)*r*2.9*f*S((Math.sin(u*.46)-.02)/.83):0
   return Math.min(92,1.44*r)*f*(Math.sin(u+.68*Math.sin(.37*u))+.21*Math.sin(2.16*u))
@@ -250,6 +250,7 @@ float mountains(vec2 p,float base){
  uniform vec2 riverCentre[2];
  uniform float chartHeight;
  uniform vec4 terrainTune;
+ uniform float riverDrift;
  // Same global chart as source/relief.h. Evaluate the addresses once,
  // then reuse them for average height, material coverage and normals.
  struct RockChart {vec3 a,b,c; vec4 weight; vec2 raw;};
@@ -437,7 +438,7 @@ float mountains(vec2 p,float base){
      perp-=vec2(-v.y,v.x)*(bend/len);
      dist=length(perp);
      if(len>18.*r&&dist<r+280.){
-      float u0=t0*len/max(58.,2.35*r)+float(int(a.x)&127)*.17;
+      float u0=t0*len/max(58.,2.35*r)+float(int(a.x)&127)*.17-riverDrift;
       float f=smoothstep(18.*r,34.*r,len)*smoothstep(0.,4.*r,min(t0,1.-t0)*len)*(1.-smoothstep(570.,795.,abs(bend)));
       float meander=min(92.,1.44*r)*f*(sin(u0+.68*sin(.37*u0))+.21*sin(2.16*u0));
       float lateral=dot(perp,vec2(-v.y,v.x))/len-meander;

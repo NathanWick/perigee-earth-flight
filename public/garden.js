@@ -45,7 +45,8 @@ function gardenModel(m,initial,utc){
  let days=initial?.days??0
  function publish(){
   climate?.publish(m,epoch+days*day)
-  m?.natureDate?.(Math.floor(days))
+  if(m&&typeof forge!=='undefined'&&forge.redate&&m===alpine?.hydro?.())forge.redate(Math.floor(days))
+  else m?.natureDate?.(Math.floor(days))
  }
  function rebase(ms){epoch=ms-days*day;publish()}
  publish()

@@ -749,9 +749,11 @@ const fieldcraft=(()=>{
  const address=(id,side=0)=>[(parseInt(id.slice(0,8),16)&0x7fffffff)|(side<<31),parseInt(id.slice(8,16),16)|0]
  const timberId=a=>a[0]+':'+a[1]
  const packLimit=200 // centimetres
+ // World day of the edit being laid. Every piece remembers when it was made.
+ let buildDay=0
  function member(ids,pose,cm,cut=false){
   const key=timberId(ids)
-  const t={key,ids,pose,cm,loose:cut&&cm<=packLimit,r:pose[6],bark:pose[7],stage:3,placed:true}
+  const t={key,ids,pose,cm,loose:cut&&cm<=packLimit,r:pose[6],bark:pose[7],stage:3,placed:true,born:buildDay}
   beams.set(key,t)
   return t
  }
@@ -1130,9 +1132,9 @@ const fieldcraft=(()=>{
   const ids=[settlement,index],cm=Math.round(100*Math.hypot(p[3]-p[0],p[4]-p[1],p[5]-p[2]))
   if(p[13])pose.push(...p.subarray(10,14))
   else if(p[9]===4)pose.push(-1,0,cm/100)
-  return {key:timberId(ids),ids,pose,cm,r:p[6],bark:p[7],built:pose.length>9,profile:p[9],stage:3,placed:true,stock:true}
+  return {key:timberId(ids),ids,pose,cm,r:p[6],bark:p[7],built:pose.length>9,profile:p[9],stage:3,placed:true,stock:true,born:0}
  }
- let stems,fractions,stemLimit=256,dirty=false,vertical=false,preview=null,focus=null
+ let stems,fractions,built,stemLimit=256,dirty=false,vertical=false,preview=null,focus=null
  const axeOut=()=>typeof trail==='undefined'||trail.axe
  const shop=geo&&timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh:()=>m,rafts,member,address,timberId,trunkPose,onSettle})
  // Physics temporarily restores the start pose to journal a fall. The
@@ -1387,7 +1389,7 @@ const fieldcraft=(()=>{
    const bark=m.logBark(x,y,h,lo,hi),r=h===20.46?.62:Math.min(.31,Math.max(.08,h*.019))
    // The root identifies the tree and seeds its shape. x and y are where
    // the trunk lies now, which changes when somebody carries it.
-   fallen.set(key,{key,x,y,rootX:x,rootY:y,h,cut,lo,hi,angle,bark,r,stage:0,cm:Math.round((h-cut)*100),ids:address(token)})
+   fallen.set(key,{key,x,y,rootX:x,rootY:y,h,cut,lo,hi,angle,bark,r,stage:0,cm:Math.round((h-cut)*100),ids:address(token),born:buildDay})
    return
   }
   if(op===62){
@@ -1415,6 +1417,7 @@ const fieldcraft=(()=>{
     const cut=p.slice(0,3).map((val,i)=>val+(p[i+3]-val)*(half?.5:z/t.cm))
     const a=member(address(token),[...p.slice(0,3),...cut,t.r,t.bark,4],z,true)
     const b=member(address(token,1),[...cut,...p.slice(3,6),t.r,t.bark,4],t.cm-z,true)
+    a.born=b.born=t.born
     if(nudge)shop.separate(p,[[a],[b]],token,[a,b])
    }
    return
@@ -5047,6 +5050,7 @@ const fieldcraft=(()=>{
     fractions[k]=p[0]-stems[i];fractions[k+1]=p[1]-stems[i+1]
     fractions[k+2]=p[3]-stems[i+3];fractions[k+3]=p[4]-stems[i+4]
    }
+   if(built){built[i/8]=t?.born??-1;built[i/8+1]=t?t.ids[1]&65535:0}
    if(t?.spin&&!p[12])stems[i+13]=t.spin
    if(t&&p[8]===4&&dynamics?.awake(t))stems[i+15]=-1
    if(t&&first&&(t===first||first.group&&t.group===first.group))stems[i+15]=2
@@ -5402,7 +5406,7 @@ const fieldcraft=(()=>{
   if(a?.mode!==2)return
   motions.set(a.key,{local:a,start:a.start,values:[a.x,a.y,a.h,a.lo,0,2,a.angle,a.n,a.hits,a.hi,0,0,0]})
  }
- function attach(mesh,config){m=mesh;c=config;hands=m.productCount?new Float32Array(m.memory.buffer,m.productCount(0),7):null;blade=m.sawPose?new Float32Array(m.memory.buffer,m.sawPose(),13):null;stemLimit=m.stemCapacity?.()||256;fractions=m.stemFractions?new Float32Array(m.memory.buffer,m.stemFractions(),stemLimit*4):null;stems=m.stemData?new Float32Array(m.memory.buffer,m.stemData(),stemLimit*16):null;loot=new Float32Array(m.memory.buffer,m.lootBuffer(),128*9);falling=new Float32Array(m.memory.buffer,m.timberData(),12*13)}
+ function attach(mesh,config){m=mesh;c=config;hands=m.productCount?new Float32Array(m.memory.buffer,m.productCount(0),7):null;blade=m.sawPose?new Float32Array(m.memory.buffer,m.sawPose(),13):null;stemLimit=m.stemCapacity?.()||256;fractions=m.stemFractions?new Float32Array(m.memory.buffer,m.stemFractions(),stemLimit*4):null;built=m.stemDays?new Float32Array(m.memory.buffer,m.stemDays(),stemLimit*2):null;stems=m.stemData?new Float32Array(m.memory.buffer,m.stemData(),stemLimit*16):null;loot=new Float32Array(m.memory.buffer,m.lootBuffer(),128*9);falling=new Float32Array(m.memory.buffer,m.timberData(),12*13)}
  // All players remove wood in server order. The finishing strike is also
  // the unique key of the durable stump, even if two axes land together.
  if(typeof liveWorld!=='undefined')liveWorld.on(1,(a,event)=>{
@@ -7629,5 +7633,5 @@ const fieldcraft=(()=>{
   },
   get placementItem(){return haul||carrying()},get bindPending(){return !!binder?.pending},
   handVelocity,letGo,get canBuildUp(){return !!tower&&!carrying()},buildUp,stopBuildUp(){tower=null},get canThrowTimber(){return !!throwableBeam()},throwTimber,wheelPower,
-  modifiers,sawKey,sizeEraser,get eraseRadius(){return forge.sizeOf('clear')},get eraseArea(){return clearing()&&target?.area||null},get sawActive(){return sawActive()},get seated(){return !!sitting},seatStep,buildView,selectionView,switchCamera,buildPointer,padRotate,adjust,drawBuild,get placing(){return !!(haul||carrying())&&axeOut()&&eligible()&&!paused&&!panel},get joining(){return axeOut()&&!!(haul||carrying()||marked||focus?.stage===3)},get adjusting(){return !!fine&&!!carrying()&&axeOut()},flush(){dynamics?.flush(true);if(!scope()){rafts?.save();save();saveCuts()}},raftStep,holdAxe,releaseAxe,axeButton,collectPiece,beamKey,timberBlock,timberFloor,timberCeiling,rewardWood,restoreCuts,stumpLog,goods,market,useCraft,get snake(){return snake},stow(){snake=false},get lit(){return torch},toolTorch,get timberMoving(){return !!dynamics?.moving},swish(){sound(326,.19,.06)},reward(n){collectLog(barks[0],n);save()},attach,frame,clear,replay,editSite,travel,key,chop,hide:()=>hud(false),get unlimited(){return !!unlimited()},get building(){return building()},get logs(){return logs},get target(){return tree}}
+  dated(day){buildDay=day},modifiers,sawKey,sizeEraser,get eraseRadius(){return forge.sizeOf('clear')},get eraseArea(){return clearing()&&target?.area||null},get sawActive(){return sawActive()},get seated(){return !!sitting},seatStep,buildView,selectionView,switchCamera,buildPointer,padRotate,adjust,drawBuild,get placing(){return !!(haul||carrying())&&axeOut()&&eligible()&&!paused&&!panel},get joining(){return axeOut()&&!!(haul||carrying()||marked||focus?.stage===3)},get adjusting(){return !!fine&&!!carrying()&&axeOut()},flush(){dynamics?.flush(true);if(!scope()){rafts?.save();save();saveCuts()}},raftStep,holdAxe,releaseAxe,axeButton,collectPiece,beamKey,timberBlock,timberFloor,timberCeiling,rewardWood,restoreCuts,stumpLog,goods,market,useCraft,get snake(){return snake},stow(){snake=false},get lit(){return torch},toolTorch,get timberMoving(){return !!dynamics?.moving},swish(){sound(326,.19,.06)},reward(n){collectLog(barks[0],n);save()},attach,frame,clear,replay,editSite,travel,key,chop,hide:()=>hud(false),get unlimited(){return !!unlimited()},get building(){return building()},get logs(){return logs},get target(){return tree}}
 })()

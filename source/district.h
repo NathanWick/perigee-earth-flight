@@ -55,6 +55,10 @@ float valleyPath(int code,float t){
  else{a=b;b=c;c=0;f-=3;}
  return b+.5f*((a-b)*sq(.5f-f)+(c-b)*sq(.5f+f));
 }
+// How far every bend has moved along its channel since the world's first
+// day, in radians of its own wavelength. Zero keeps the surveyed courses.
+// Junctions stay pinned. Set by riverAge and mirrored in chart.js.
+float drift=0;
 struct Layer{float water=9999,road=9999,level=0,span=0,t=0;long long reach=-1;};
 Layer at(float,float);
 // Horizontal survey records are cross-sections of a single basin. Join
@@ -118,7 +122,7 @@ Layer survey(float x,float y){
      float lateral=(b*u-a*v)/len-offset;
      d=ab(lateral);
      if(len>18*r&&r<=165&&d<r+280){
-      float u0=t*len/mx(58,2.35f*r)+(p[0]&127)*.17f;
+      float u0=t*len/mx(58,2.35f*r)+(p[0]&127)*.17f-drift;
       float f=sm(18*r,34*r,len)*sm(0,4*r,mn(t,1-t)*len)*(1-sm(570,795,ab(offset)));
       float meander=mn(92,1.44f*r)*f*(sin1(u0+.68f*sin1(.37f*u0))+.21f*sin1(2.16f*u0));
       lateral-=meander;d=ab(lateral);

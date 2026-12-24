@@ -22,9 +22,9 @@ bool eligible(float x,float y){
 // Earth Studio can preview relief at different strengths. Never bake
 // its temporary settings into a cached watershed shared with gameplay.
 struct SurveyScope{
- float r=reliefBias,w=widthBias,v=valleyBias;
- SurveyScope(){reliefBias=widthBias=valleyBias=0;}
- ~SurveyScope(){reliefBias=r;widthBias=w;valleyBias=v;}
+ float r=reliefBias,w=widthBias,v=valleyBias,d=district::drift;
+ SurveyScope(){reliefBias=widthBias=valleyBias=district::drift=0;}
+ ~SurveyScope(){reliefBias=r;widthBias=w;valleyBias=v;district::drift=d;}
 };
 struct Node {
  Id id;
@@ -108,10 +108,48 @@ struct Arc {
 };
 Arc arcs[128][128];
 float radius(float flow){return mn(18,3.5f+1.65f*root(flow));}
+// Move a finished reach to its place at today's date. Its two junctions,
+// levels and flow stay as surveyed, so the network never reconnects. Only
+// a mouth on a larger river follows that river's bank.
+void wander(Arc &e,U h,float today){
+ int stop=parts;
+ while(stop>1&&e.s[stop]==e.s[stop-1])stop--;
+ float dx=e.x[stop]-e.x[0],dy=e.y[stop]-e.y[0],L=root(dx*dx+dy*dy);
+ if(L<1)return;
+ // Ponds hold their basin while the stream on either side moves.
+ float shift[parts]={},reach=mn(15,L*.07f),phase=TAU*rand1(h+611);
+ for(int a=1;a<stop;a++){
+  float t=float(a)/stop,p=phase+t*7.5f;
+  float d=reach*4*t*(1-t)*(1-e.waist(e.s[a]/e.length()))*(sin1(p-today)-sin1(p));
+  shift[a]=d;
+ }
+ for(int a=1;a<stop;a++){e.x[a]-=dy/L*shift[a];e.y[a]+=dx/L*shift[a];}
+ if(e.outlet&&district::survey(e.x[stop],e.y[stop]).water<=0){
+  float old=district::drift;district::drift=today;
+  float &x=e.x[stop],&y=e.y[stop];
+  for(int k=0;k<5;k++){
+   float water=district::survey(x,y).water;
+   if(water<=0||water>400)break;
+   float gx=district::survey(x+4,y).water-district::survey(x-4,y).water;
+   float gy=district::survey(x,y+4).water-district::survey(x,y-4).water;
+   float g=root(gx*gx+gy*gy);
+   if(g<.5f)break;
+   x-=gx/g*(water+1.5f);y-=gy/g*(water+1.5f);
+  }
+  district::drift=old;
+ }
+ e.minX=e.maxX=e.x[0];e.minY=e.maxY=e.y[0];
+ for(int a=1;a<=parts;a++){
+  if(a>stop){e.x[a]=e.x[stop];e.y[a]=e.y[stop];e.s[a]=e.s[stop];continue;}
+  e.s[a]=e.s[a-1]+root(sq(e.x[a]-e.x[a-1])+sq(e.y[a]-e.y[a-1]));
+  e.minX=mn(e.minX,e.x[a]);e.minY=mn(e.minY,e.y[a]);e.maxX=mx(e.maxX,e.x[a]);e.maxY=mx(e.maxY,e.y[a]);
+ }
+}
 Arc& build(int i,int j){
  Arc &e=arcs[i&127][j&127];
  Id id=key(i,j);
  if(e.id==id)return e;
+ const float today=district::drift;
  SurveyScope survey;
  e.id=id;e.next=0;e.pool=0;e.centre=.5f;
  auto &p=route(i,j);
@@ -184,6 +222,7 @@ Arc& build(int i,int j){
   if(rand1(h+417)<.08f+.19f*turn+.16f*flat)
    e.pool=mn(68-mx(e.r0,e.r1),24+14*flat+12*turn+14*rand1(h+915));
  }
+ if(today)wander(e,h,today);
  return e;
 }
 Arc& arc(Id id){return build(east(id),north(id));}
@@ -226,6 +265,16 @@ void overlay(float x,float y,district::Layer &w){
   }
   w.water=mn(w.water,edge);
  }
+}
+}
+namespace watershed {
+// Which courses every cached survey was taken from.
+int stage=0;
+int mark(){return enabled+2*stage;}
+void move(int step,float drift){
+ stage=step;district::drift=drift;
+ for(auto &row:arcs)for(auto &e:row)e.id=0;
+ for(auto &row:bins)for(auto &b:row)b.id=0;
 }
 }
 namespace district {

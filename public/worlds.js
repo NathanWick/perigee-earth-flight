@@ -175,7 +175,7 @@ globalThis.worlds=(()=>{
   const w=vault.current
   by('worldPrompt').hidden=true
   by('worldCurrent').textContent=w.name
-  by('worldRivers').textContent=w.streams>0?'Worldwide tributaries':'Original terrain · Start a new world for worldwide tributaries'
+  by('worldRivers').textContent=w.streams>0?'Worldwide tributaries'+(vault.getItem('perigee.rivers')==='1'?' · Rivers move over the years':''):'Original terrain · Start a new world for worldwide tributaries'
   by('worldStatus').textContent=solo()?'Autosave · '+when(w.updated):'Co-op expedition'
   status(solo()?lastError:'Leave co-op to manage your solo worlds.')
   for(const id of actions)by(id).disabled=!solo()
@@ -278,7 +278,7 @@ globalThis.worlds=(()=>{
    try{await vault.commit(snapshot)}catch(e){if(!e.message.includes('Another tab'))throw e}
    go((await vault.create(name,snapshot)).id);return
   }
-  await save();go((await vault.create(name,{streams:1,entries:worldContent.initial(by('worldBase').value,roads)})).id)
+  await save();go((await vault.create(name,{streams:1,entries:{...worldContent.initial(by('worldBase').value,roads),'perigee.rivers':'1'}})).id)
  })
  by('exportWorld').onclick=()=>run(()=>{
   const w={...vault.current,...capture()},a=document.createElement('a')

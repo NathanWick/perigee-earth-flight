@@ -96,7 +96,7 @@ void draw(){
  }
  static int month;
  if(month!=ages::shown()){
-  month=ages::shown();
+  month=ages::shown();++grove::woodStamp;
   batch[Blocks].valid=batch[Village].valid=false;
   for(auto &b:timber)b.valid=false;
  }
