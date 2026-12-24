@@ -7,17 +7,17 @@ game.at(-10,5.8)
 const {x,y,h,contact,need}=game.kit.target
 const ground=wasm.terrainLevel(x,y)
 const journal=()=>JSON.parse(data.get('pg10:solo')||'[]')
-assert(need>1&&wasm.petTrunk(x,y,.12),'expected a solid, standing tree')
+assert(need>1&&wasm.treeNear(x,y,.12),'expected a solid, standing tree')
 for(let i=0;i<need;i++){
  assert(cut(),'axe missed the stationary trunk')
  frame(.25);frame(.32)
  if(i<need-1){
-  assert(wasm.petTrunk(x,y,.12),'trunk lost collision before the final strike')
+  assert(wasm.treeNear(x,y,.12),'trunk lost collision before the final strike')
   assert.equal(journal().length,0,'partial strike produced a whole tree')
  }
 }
 assert.equal(c[188],2,'missing falling trunk animation')
-assert(!wasm.petTrunk(x,y,.12),'standing collision remained after felling')
+assert(!wasm.treeNear(x,y,.12),'standing collision remained after felling')
 assert.equal(journal().length,1)
 assert.equal(journal()[0][4],61,'expected one felled trunk')
 const mark=wasm.cutHeight(x,y)

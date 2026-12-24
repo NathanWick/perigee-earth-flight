@@ -599,10 +599,10 @@ const herd=(()=>{
  function move(mesh,x,y,dt,reset,call,push){
   if(!count)return
   const floor=Number.isFinite(s.feet)?s.feet:mesh.elevation(x,y)
-  // Who is taking the step. One already against a body may step over it.
+  // Who is taking the step. One already against something may leave it.
   let mover=null
   function free(u,w){
-   if(mesh.petTrunk?.(u,w,.21)||mesh.tallRock?.(u,w,.21)||mesh.petStep?.(mover?.x??u,mover?.y??w,u,w,floor,.21))return false
+   if(mesh.solidStep?.(mover?.x??u,mover?.y??w,u,w,floor,.21))return false
    if(!mesh.modified(Math.floor(u),Math.floor(w)))return true
    return mesh.elevation(u,w)<floor+1.25&&mesh.ceiling(u,w,floor)>=9999
   }
@@ -623,7 +623,7 @@ const herd=(()=>{
     for(let j=0;j<24;j++){
      const a=b+(j%2?1:-1)*Math.ceil(j/2)*.26,t=k+(j>11?j-11:0)
      const gx=u+Math.sin(a)*t,gy=v+Math.cos(a)*t
-     if(free(gx,gy)&&!mesh.petTrunk?.(gx,gy,Math.min(.35,.29*p.scale)))return [gx,gy]
+     if(free(gx,gy)&&!mesh.solidHit?.(gx,gy,floor,Math.min(.35,.29*p.scale),0))return [gx,gy]
     }
     return [u+Math.sin(b)*k,v+Math.cos(b)*k]
    }

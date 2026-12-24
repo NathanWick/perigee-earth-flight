@@ -3074,6 +3074,7 @@ const alpine=(()=>{
   if(typeof buggy!=='undefined')buggy.displayFleet?.(m,x,y)
   globalThis.routines?.frame(m,p,x,y)
   if(typeof trail!=='undefined')trail.frame(p,x,y)
+  globalThis.things?.place(m,x,y)
   globalThis.marketGoods?.frame(p)
   globalThis.plumbing?.draw?.(p)
   if(typeof fieldcraft!=='undefined'&&fieldcraft.placing)config[182]=config[248]=0
@@ -3213,54 +3214,21 @@ const alpine=(()=>{
   return [(sample(x+span,y)-sample(x-span,y))/(span*2),
           (sample(x,y+span)-sample(x,y-span))/(span*2)]
  }
- // The boots follow walkable caps. Taller stones and unmined seams
- // constrain the body, including movement across a corner at a sprint.
- function stoneStep(q,x,y,dx,dy){
-  const z=(q.feet??height(q))+(q.jump||0)
-  const stones=steppingStones(x,y)
-  function blocked(u,v){
-   for(const o of stones){
-    if(o.rock&&o.h<=2.05){
-     if(q.riding)continue
-     // The cap is walkable. Only a flank too steep for a stride stops here,
-     // and pressing on climbs it.
-     const a=u-o.x,b=v-o.y,d=a*a+b*b
-     if(d<o.r*o.r&&o.z<z+1.68&&o.z+o.h*Math.sqrt(1-d/(o.r*o.r))>z+.62)return true
-     continue
-    }
-    if(o.z+o.h<=z+.46||o.z>z+1.68)continue
-    const r=o.r+.24
-    if(Math.abs(u-o.x)<r&&(u-o.x)**2+(v-o.y)**2<r*r)return true
-   }
-   return m.oreBlock(u,v,z,.24)
-  }
-  const steps=Math.ceil(Math.hypot(dx,dy)/.18)
-  let a=x,b=y
-  for(let i=0;i<steps;i++){
-   const u=a+dx/steps,v=b+dy/steps
-   if(!blocked(u,v)||blocked(a,b)){a=u;b=v;continue}
-   if(dx&&(!dy||Math.abs(dx)>=Math.abs(dy))&&!blocked(u,b))a=u
-   else if(dy&&!blocked(a,v))b=v
-   else if(dx&&!blocked(u,b))a=u
-   else break
-  }
-  return [a-x,b-y]
- }
  function deflect(q,dx,dy){
   const [x,y]=local(q)
   if(typeof fieldcraft!=="undefined"&&fieldcraft.timberBlock)[dx,dy]=fieldcraft.timberBlock(q,x,y,dx,dy)
-  if(!q.rover&&typeof buggy!=='undefined'&&buggy.block)[dx,dy]=buggy.block(q,x,y,dx,dy)
-  if(q.walk&&!q.rover&&m.oreBlock&&m.contactSites&&m.contactStamp&&Math.hypot(dx,dy)>0)
-   [dx,dy]=stoneStep(q,x,y,dx,dy)
-  if(m.shaftAt?.(x,y)||q.feet!=null&&q.feet<m.terrainLevel(x,y)-1)return [dx,dy]
-  m.slide(x,y,dx,dy)
-  if(typeof fortress!=='undefined')return fortress.block(q,x,y,config[120],config[121])
-  return [config[120],config[121]]
+  // A vehicle has already met everything solid with its own outline. A horse
+  // steps over what a person climbs.
+  if(!q.rover&&(dx||dy)){
+   m.solidSlide(x,y,(q.feet??height(q))+(q.jump||0),1.8-(q.crouch||0),q.riding?2.05:.62,dx,dy)
+   dx=config[120];dy=config[121]
+  }
+  return typeof fortress==='undefined'?[dx,dy]:fortress.block(q,x,y,dx,dy)
  }
  function exitBlocked(q,e,n,z){
   if(!m)return false
   const [x,y]=local(q),a=x+e,b=y+n
-  if(m.ceiling(a,b,z)<z+1.92||m.petTrunk(a,b,.42)||m.waterDepth(a,b)>.28)return true
+  if(m.ceiling(a,b,z)<z+1.92||m.solidHit(a,b,z,.42,0)||m.waterDepth(a,b)>.28)return true
   for(const [u,v] of [[.4,0],[-.4,0],[0,.4],[0,-.4]])if(Math.abs(m.elevation(a+u,b+v)-z)>.42)return true
   return false
  }

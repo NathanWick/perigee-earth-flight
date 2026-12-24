@@ -213,7 +213,7 @@ const park=(()=>{
    const landing=floor>17&&z>=14.9||Math.abs(floor-10)<.3&&y< -77.5&&y> -79.5&&z>1
    if(z-floor>.82||floor-z>1.25&&!landing||mesh.ceiling(x,y,z+.01)<z+height)return
    const deck=x>210&&x<351&&y> -92&&y<81&&z>=9.9
-   if(!deck&&mesh.petTrunk?.(x,y,radius))return
+   if(!deck&&mesh.treeNear?.(x,y,radius))return
    return z
   }
   for(let left=delta;left>.00001;){
@@ -419,7 +419,7 @@ const park=(()=>{
   // Shorten the boom under gallery roofs and when crossing a doorway.
   for(let j=1;j<=16;j++){
    const f=j/16,u=r.x-side*f,v=r.y-back*f,z=floor+target+lift*f
-   if(mesh.footing(u,v,z+.13)>z-.09||mesh.ceiling(u,v,z-.09)<z+.13||floor<10&&mesh.petTrunk?.(u,v,.09)){
+   if(mesh.footing(u,v,z+.13)>z-.09||mesh.ceiling(u,v,z-.09)<z+.13||floor<10&&mesh.treeNear?.(u,v,.09)){
     const limit=Math.max(.31,f-.08)
     back*=limit;side*=limit;lift*=limit
     break

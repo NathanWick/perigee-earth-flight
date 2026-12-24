@@ -18,19 +18,49 @@ Reach reachOf(const Stance &s,int side,V shoulder,V elbow,V wrist){
  V c=mix(at(wrist+V{swing*1.35f,0,ab(swing)*.18f}),pos(-110+fling*313,side*248,955),lift);
  return {at(shoulder),b,c};
 }
+// One row for each guardian: where its joints hang in a standing body, in
+// metres at size one, and how thick each limb is. The drawing and the solid
+// shapes both read this, so a limb is hit where it is seen. A new guardian
+// needs a row here and nothing else to be solid.
+struct Build {
+ V hip;float hipBob;V knee;float stride,squat,ankleX,ankleZ;Girth leg;
+ V shoulder,elbow,wrist;float armLean,elbowBob,wristBob;Girth arm;
+ float seatZ,chestX,chestZ,waist,chest,skull;
+};
+constexpr Build builds[4]={
+ {{-36,112,410},.3f,{72,136,214},58,.48f,-8,92,{136,131,104,112,92},
+  {-52,276,728},{-6,372,498},{92,352,276},.8f,.7f,.3f,{122,96,74,108,74},380,-84,800,150,205,104},
+ {{-36,116,420},.3f,{72,140,232},58,.48f,-8,92,{150,141,92,94,70},
+  {4,178,706},{58,246,560},{182,192,484},.8f,.8f,.7f,{98,82,56,62,42},390,-62,760,165,190,82},
+ {{-10,104,424},.3f,{58,131,236},54,.46f,0,78,{78,74,62,70,76},
+  {-26,252,712},{-30,300,510},{66,308,300},.7f,.8f,.6f,{66,60,48,70,72},390,-34,730,125,195,90},
+ {{-20,98,456},.4f,{58,112,256},54,.46f,0,78,{58,52,47,56,72},
+  {-22,244,764},{-26,276,546},{44,272,322},.8f,.8f,.6f,{60,56,44,56,60},420,-24,790,130,190,90}};
+const Build &buildOf(const Stance &s){return builds[int(s.q[5])&3];}
+Reach legOf(const Stance &s,int i){
+ auto &o=buildOf(s);
+ const float *f=feet[s.id]+(i<0?0:2),stride=f[0]/113,foot=s.q[i<0?14:15];
+ return {pos(o.hip.x,o.hip.y*i,o.hip.z+s.bob*o.hipBob),
+  pos(o.knee.x+inspect[s.id]*(o.stride+4)+stride*o.stride,o.knee.y*i,o.knee.z+foot*o.squat),
+  pos(f[0]+o.ankleX,f[1],o.ankleZ+foot)};
+}
+Reach armOf(const Stance &s,int a){
+ auto &o=buildOf(s);const float y=a;
+ return reachOf(s,a,{o.shoulder.x+s.lean*o.armLean,y*o.shoulder.y,o.shoulder.z+s.bob},
+  {o.elbow.x,y*o.elbow.y,o.elbow.z+s.bob*o.elbowBob},{o.wrist.x,y*o.wrist.y,o.wrist.z+s.bob*o.wristBob});
+}
 void heldRock(const Stance &s,V wrist,const Coat &c){
  if(s.wind<=0||s.wind>=1.6f)return;
  V p=wrist+axisZ*74;Coat r=c;r.rough=34;r.salt=77;
  Ring q[]={{p-axisZ*62,0,0},{p-axisZ*40,48,44},{p,66,60},{p+axisZ*38,46,50},{p+axisZ*60,0,0}};
  skin(q,5,axisY,14,10,r);
 }
-void legs(const Stance &s,Girth g,float hip,float hipZ,float kneeZ,const Coat &c,bool clawed,V nail){
+void legs(const Stance &s,const Coat &c,bool clawed,V nail){
  for(int i=-1;i<=1;i+=2){
   Region leg(s.id,i<0?4:5);
-  float *f=feet[s.id]+(i<0?0:2),stride=f[0]/113,foot=s.q[i<0?14:15];
-  V a=pos(-36,hip*i,hipZ+s.bob*.3f),knee=pos(72+inspect[s.id]*62+stride*58,i*(hip+24),kneeZ+foot*.48f),ankle=pos(f[0]-8,f[1],92+foot);
+  const float foot=s.q[i<0?14:15];auto [a,knee,ankle]=legOf(s,i);
   Coat own=c;own.salt+=i*11+20;
-  limbSkin(s.id,a,knee,ankle,g,axisY,thighOf(i),own);
+  limbSkin(s.id,a,knee,ankle,buildOf(s).leg,axisY,thighOf(i),own);
   Sole pad(s.id,i,foot);pad.contact(false,c.dark);
   footSkin(s.id,pad,ankle,Bone(thighOf(i)+2),own,clawed,nail);
  }
@@ -50,7 +80,7 @@ void cairn(Stance &s){
  Coat high=rock;high.snow=1;Coat scree=rock;scree.main=rock.main*.82f;
  V glow={255,122,38};
  float bob=s.bob,lean=s.lean;
- legs(s,{136,131,104,112,92},112,410,214,scree,false,{});
+ legs(s,scree,false,{});
  int from=count;
  Ring body[]={{pos(-14,0,300+bob*.2f),58,56},{pos(-26,0,352+bob*.3f),134,116},{pos(-58,0,440+bob*.5f),164,152},{pos(-78+lean*.3f,0,548+bob*.7f),172,172},
   {pos(-76+lean*.6f,0,660+bob),226,188},{pos(-88+lean*.9f,0,762+bob),252,158},{pos(-112+lean,0,848+bob),200,120},{pos(-138+lean,0,908+bob),112,78},{pos(-146+lean,0,936+bob),0,0}};
@@ -73,9 +103,9 @@ void cairn(Stance &s){
  for(int a=-1;a<=1;a+=2){
   Region limb(s.id,a>0?2:3);
   Coat own=rock;own.salt=50+a*4;own.snow=.8f;
-  Reach r=reachOf(s,a,{-52+lean*.8f,a*276.f,728+bob},{-6,a*372.f,498+bob*.7f},{92,a*352.f,276+bob*.3f});
+  Reach r=armOf(s,a);
   if(a<0&&openPalm(s.id,r.a,r.b,r.c,rock.main,scree.main))continue;
-  limbSkin(s.id,r.a,r.b,r.c,{122,96,74,108,74},axisX,upperOf(a),own);
+  limbSkin(s.id,r.a,r.b,r.c,buildOf(s).arm,axisX,upperOf(a),own);
   from=count;
   own.salt+=3;fist(r.c+norm(r.c-r.b)*(k*42),r.c-r.b,axisX*.4f-axisY*float(a),1.28f,own,false,{});
   bind(s.id,from,Bone(upperOf(a)+1),r.b,pitchOf(r.b,r.c));
@@ -141,7 +171,7 @@ void vesper(Stance &s){
  Coat bone={PLATE,rgb(0xb9ac8d),rgb(0x5c5140),rgb(0),0,0,0};
  V glow={86,226,255};
  float bob=s.bob,lean=s.lean;
- legs(s,{150,141,92,94,70},116,420,232,hide,true,bone.main);
+ legs(s,hide,true,bone.main);
  int from=count;
  Ring body[]={{pos(-30,0,286+bob*.2f),58,54},{pos(-52,0,348+bob*.3f),148,126},{pos(-74,0,452+bob*.5f),186,176},{pos(-72+lean*.3f,0,566+bob*.7f),182,184},
   {pos(-62+lean*.6f,0,668+bob),206,184},{pos(-62+lean*.8f,0,752+bob),212,166},{pos(-54+lean,0,828+bob),134,130},{pos(-12+lean,0,884+bob),97,96},{pos(48+lean,0,892+bob),80,74},{pos(98+lean,0,874+bob),56,52}};
@@ -157,10 +187,10 @@ void vesper(Stance &s){
  for(int a=-1;a<=1;a+=2){
   Region limb(s.id,a>0?2:3);
   Coat own=hide;own.salt=40+a*3;own.rough=17;
-  Reach r=reachOf(s,a,{4+lean*.8f,a*178.f,706+bob},{58,a*246.f,560+bob*.8f},{182,a*192.f,484+bob*.7f});
+  Reach r=armOf(s,a);
   seat(s.id,a>0?1:2,r.a+axisZ*92);
   if(a<0&&openPalm(s.id,r.a,r.b,r.c,hide.main,hide.dark))continue;
-  limbSkin(s.id,r.a,r.b,r.c,{98,82,56,62,42},axisX,upperOf(a),own);
+  limbSkin(s.id,r.a,r.b,r.c,buildOf(s).arm,axisX,upperOf(a),own);
   from=count;
   fist(r.c+norm(r.c-r.b)*(k*30),r.c-r.b,axisX*.2f-axisZ*.7f-axisY*(.5f*a),.88f,own,true,bone.main);
   bind(s.id,from,Bone(upperOf(a)+1),r.b,pitchOf(r.b,r.c));
@@ -265,8 +295,7 @@ void beacon(Stance &s){
  // Legs: girdered pylons with a lift shaft down the calf.
  for(int i=-1;i<=1;i+=2){
   Region leg(id,i<0?4:5);
-  float *f=feet[id]+(i<0?0:2),stride=f[0]/113,foot=s.q[i<0?14:15];
-  V hip=pos(-10,i*104,424+bob*.3f),knee=pos(58+inspect[id]*60+stride*54,i*131,236+foot*.46f),ankle=pos(f[0],f[1],78+foot);
+  const float foot=s.q[i<0?14:15];auto [hip,knee,ankle]=legOf(s,i);
   auto strut=[&](V a,V b,float w,float d,V col,float from,float to){
    V f=norm(b-a),x=axisX,y=axisY,z=axisZ;V p=mix(a,b,(from+to)*.5f);float len=root(dot(b-a,b-a))*(to-from)*.5f/k;
    axisZ=f*k;axisX=norm(x-f*dot(x,f))*k;axisY=cross(axisZ,axisX)*(1/k);casing(p,d,w,len,1,col);axisX=x;axisY=y;axisZ=z;
@@ -315,7 +344,7 @@ void beacon(Stance &s){
  bind(id,from,TRUNK,pos(lean,0,bob));
  for(int a=-1;a<=1;a+=2){
   Region limb(id,a>0?2:3);
-  Reach r=reachOf(s,a,{-26+lean*.7f,a*252.f,712+bob},{-30,a*300.f,510+bob*.8f},{66,a*308.f,300+bob*.6f});
+  Reach r=armOf(s,a);
   // The cap of the arm stands clear of the towers.
   seat(id,a>0?1:2,r.a+axisZ*92);
   if(a<0&&openPalm(id,r.a,r.b,r.c,steel,trim))continue;
@@ -390,8 +419,7 @@ void bellwether(Stance &s){
  };
  for(int i=-1;i<=1;i+=2){
   Region leg(id,i<0?4:5);
-  float *f=feet[id]+(i<0?0:2),stride=f[0]/113,foot=s.q[i<0?14:15];
-  V hip=pos(-20,i*98,456+bob*.4f),knee=pos(58+inspect[id]*60+stride*54,i*112,256+foot*.46f),ankle=pos(f[0],f[1],78+foot);
+  const float foot=s.q[i<0?14:15];auto [hip,knee,ankle]=legOf(s,i);
   int from=count;
   shaft(hip,knee,31);drum(hip,knee,.08f,.66f,58,52);
   bind(id,from,thighOf(i),hip,pitchOf(hip,knee));from=count;
@@ -441,7 +469,7 @@ void bellwether(Stance &s){
  bind(id,from,TRUNK,pos(lean,0,bob));
  for(int a=-1;a<=1;a+=2){
   Region limb(id,a>0?2:3);
-  Reach r=reachOf(s,a,{-22+lean*.8f,a*244.f,764+bob},{-26,a*276.f,546+bob*.8f},{44,a*272.f,322+bob*.6f});
+  Reach r=armOf(s,a);
   seat(id,a>0?1:2,r.a+axisZ*66);
   if(a<0&&openPalm(id,r.a,r.b,r.c,iron,deepIron))continue;
   from=count;
@@ -520,4 +548,41 @@ void crown(V p,int id,bool alive){
   shine(from);
  }
  endGem[id]=count;
+}
+
+// The whole guardian as solid shapes: bones from point to point with a radius
+// at either end, in metres from where it stands, and the part each belongs to.
+// Works whether or not anybody draws it.
+float bone[1+40*9];
+API(titanBones) float* titanBones(int id){
+ float *q=bodies[id];int n=0;
+ if(q[8]>=0||q[12]<.5f){bone[0]=0;return bone;}
+ LocalRig rig;const float size=k;k=q[3];
+ space(modelTile,q[4],k,0);
+ const V foot=origin;const float bob=q[10],lean=q[11];const int kind=int(q[5])&3;
+ const Stance s={q,id,q[6],q[9],bob,lean,0,true,pos(lean,0,775+bob),pos(lean+(kind?79:23),0,(kind==2?864:853)+bob)};
+ const Build &o=builds[kind];
+ auto add=[&](V a,V b,float r,float t,int part){
+  a=a-foot;b=b-foot;
+  const float row[9]={a.x,a.y,a.z,b.x,b.y,b.z,r*k,t*k,float(part)};
+  memcpy(bone+1+9*n++,row,sizeof row);
+ };
+ add(pos(o.chestX,0,o.seatZ+bob*.4f),pos(o.chestX+lean*.8f,0,o.chestZ+bob),o.waist,o.chest,0);
+ add(s.neck,s.head,o.skull,o.skull,1);
+ for(int i=-1;i<=1;i+=2){
+  const int leg=i<0?4:5,arm=i>0?2:3;
+  Reach r=legOf(s,i);const float *f=feet[id]+(i<0?0:2),up=q[i<0?14:15];
+  add(r.a,r.b,o.leg.root,o.leg.joint,leg);add(r.b,r.c,o.leg.lower,o.leg.end,leg);
+  add(pos(f[0]-60,f[1],up+46),pos(f[0]+128,f[1],up+42),76,68,leg);
+  // A palm held open for a rider is a place to stand.
+  if(i<0&&palms[id][3]>0)continue;
+  r=armOf(s,i);
+  add(r.a,r.b,o.arm.root,o.arm.joint,arm);add(r.b,r.c+(r.c-r.b)*.3f,o.arm.lower,o.arm.end,arm);
+ }
+ // The tail, as far as it lies behind the legs. Its top stays the way up.
+ for(int j=0;j<12;j+=2){
+  const float *u=ridges[id][j],*v=ridges[id][j+2];const float sit=kind==3?.47f:1;
+  add(pos(u[0],u[1],u[2]-u[3]*sit),pos(v[0],v[1],v[2]-v[3]*sit),u[3]*(kind==3?.45f:.95f),v[3]*(kind==3?.45f:.95f),0);
+ }
+ k=size;bone[0]=n;return bone;
 }

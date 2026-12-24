@@ -733,7 +733,7 @@ globalThis.godMode=(()=>{
    // hovering above it if no footprint beside the cursor is walkable.
    const hover=i===42,z=Math.max(m.elevation(u,v),m.terrainLevel(u,v))
    const top=fieldcraft.timberFloor?.(u,v,z,z+3)??z
-   if(!hover&&(m.ceiling(u,v,top)<top+2||m.petTrunk?.(u,v,.44)||m.petRock?.(u,v,.36)||
+   if(!hover&&(m.ceiling(u,v,top)<top+2||m.solidHit?.(u,v,top,.44,1)||
       fieldcraft.timberCeiling?.(u,v,top)<top+1.85))continue
    chartMove(q,u-x,v-y)
    q.third=false

@@ -29,7 +29,7 @@ let living=0
 for(const p of plants){
  const t=target(p.x,p.y-1.78)
  assert(t&&distance(t,p)<.01,'axe misses planned tree '+JSON.stringify(p))
- assert(m.petTrunk(p.x,p.y,.14),'trunk collision missing')
+ assert(m.treeNear(p.x,p.y,.14),'trunk collision missing')
  // Standing deadwood still yields timber, but no longer counts as live flora.
  if(guide(p))living++
 }
@@ -51,7 +51,7 @@ for(const [i,p] of samples.entries()){
   frame(.25);frame(.32)
  }
  frame(5)
- assert(!m.petTrunk(p.x,p.y,.14),'collision survived felling')
+ assert(!m.treeNear(p.x,p.y,.14),'collision survived felling')
  assert.equal(journal().length,i+1)
  if(p.species!==undefined)assert(!guide(p),'guide still targets cut plant')
 }
@@ -62,7 +62,7 @@ mount()
 assert.deepEqual(plants.map(p=>[p.x,p.y,p.species]),addresses)
 assert.equal(journal().length,samples.length)
 for(const p of samples){
- assert(!m.petTrunk(p.x,p.y,.14),'standing tree reappeared on load')
+ assert(!m.treeNear(p.x,p.y,.14),'standing tree reappeared on load')
  assert(m.findStump(p.x,p.y-2.1,0,m.terrainLevel(p.x,p.y-2.1)),'missing saved stump')
  if(p.species!==undefined)assert(!guide(p),'guide resurrected saved stump')
 }
