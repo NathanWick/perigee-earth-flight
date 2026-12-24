@@ -179,11 +179,14 @@ const physicalBodies=(()=>{
  }
  // Water on a body, by the share of it that is under. `lift` is the weight of
  // water it pushes aside when fully under, against its own weight: above 1 it
- // floats. `drag` is the share of speed lost for each metre travelled.
- function immerse(v,dt,under,lift,drag,g=gravity()){
+ // floats. `drag` is the share of speed lost for each metre travelled, against
+ // the water itself, so whatever drifts ends up as fast as its stream.
+ const still=[0,0]
+ const stream=(m,x,y)=>typeof alpine==='undefined'?still:alpine.flow?.(x,y,m.terrainLevel(x,y)-m.waterDepth(x,y),{tall:1})?.water||still
+ function immerse(v,dt,under,lift,drag,g=gravity(),[east,north]=still){
   if(!(under>0))return v
-  const side=1/(1+dt*under*(drag*Math.hypot(v[0],v[1])+.35)),up=1/(1+dt*under*(drag*2.2*Math.abs(v[2])+1.3))
-  v[0]*=side;v[1]*=side;v[2]=(v[2]+g*under*lift*dt)*up
+  const a=v[0]-east,b=v[1]-north,side=1/(1+dt*under*(drag*Math.hypot(a,b)+.35)),up=1/(1+dt*under*(drag*2.2*Math.abs(v[2])+1.3))
+  v[0]=east+a*side;v[1]=north+b*side;v[2]=(v[2]+g*under*lift*dt)*up
   return v
  }
  // Free rigid body of unit mass. Rows of axes are forward, right and up.
@@ -236,5 +239,5 @@ const physicalBodies=(()=>{
   for(let i=0;i<3;i++)w[i]*=loss
   return {hits,wall}
  }
- return {hull,member,touch,point,pair,impulse,rigid,water,bed,immerse,dot,cross,gravity,get pull(){return pull},set pull(n){pull=Math.max(.02,Math.min(5,+n||1))}}
+ return {hull,member,touch,point,pair,impulse,rigid,water,bed,stream,immerse,dot,cross,gravity,get pull(){return pull},set pull(n){pull=Math.max(.02,Math.min(5,+n||1))}}
 })()
