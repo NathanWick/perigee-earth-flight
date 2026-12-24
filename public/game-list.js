@@ -60,6 +60,22 @@ const gameList=(()=>{
    {on:'ended',when:{who:'small'},if:{rocks:0},add:{wave:1,next:1},say:'Wave {wave}',do:[{spawn:'big',count:'$next',at:'player',ring:[34,52],up:[8,22],speed:5,after:2}]}
   ]
  }
+ // Made from one sentence: "make a game where wolves raid my camp".
+ const raid={
+  round:2,blade:1,
+  kinds:{
+   camp:{name:'Your camp',look:'camp',r:3.2,rests:0,fixed:true,solid:false,hp:100,team:'home',paint:0x4fd1a5,mark:'Your camp',markFrom:12,markUp:4.2,markColor:'#83f6c4'},
+   wolf:{name:'Wolf',look:'Grey wolf',hp:2,speed:5.5,damage:.5,worth:1,team:'pack',mark:'Wolf',markFrom:14,markUp:1,markColor:'#ffb09a',mind:[{seek:'camp',stop:2.4}]}
+  },
+  place:[{kind:'camp',name:'camp',at:[0,9]},{kind:'wolf',count:3,ring:[50,65]}],
+  tally:{wolves:'wolf'},
+  rules:[
+   {on:'touch',when:{who:['round','blade'],what:'wolf'},do:[{harm:'what',by:'damage'}]},
+   {on:'touch',when:{who:'vehicle',what:'wolf',speed:{min:4}},do:[{harm:'what',by:2}]},
+   {on:['touch','stay'],when:{who:'wolf',what:'camp'},do:[{harm:'what',by:'damage'}]},
+   {on:'beat',every:{seconds:14},if:{sent:{below:'$pack'}},add:{sent:'$wave'},say:'More wolves are coming',do:[{spawn:'wolf',count:'$wave',at:'camp',ring:[50,65]}]}
+  ]
+ }
  return [
   {id:'hunt',name:'Timed hunt',note:'Find a big buck before time runs out',icon:'hunt',equip:4,
    intro:'Big bucks score by antler points and weight. Females and young cost points',
@@ -112,6 +128,22 @@ const gameList=(()=>{
    ],
    end:[{if:{shields:{max:0}}}],
    results:[{if:{shields:{max:0}},title:'Shields gone',text:'Score {score}, wave {wave}'},{title:'You held out',tone:'good',text:'Score {score}, wave {wave}'}]},
+  {id:'raid',name:'Wolf raid',note:'Keep the wolves off your camp',icon:'camp',equip:4,solo:true,scene:raid,
+   intro:'Wolves come from every side. Each one is worth a point. Don’t let them tear down the camp',
+   vars:{score:0,camp:100,sent:3,pack:12,wave:3,wolves:0,minutes:6},minutes:'$minutes',
+   modes:[{id:'dozen',name:'12 wolves',note:'Three at a time',set:{pack:12,wave:3}},{id:'pack',name:'30 wolves',note:'Six at a time',set:{pack:33,wave:6,minutes:8}}],
+   show:[['Wolves down','{score} of {pack}'],['Camp','{camp}%']],
+   rules:[
+    {on:'ended',when:{who:'wolf',by:'player'},add:{score:'worth'},say:'Wolf down · {score} of {pack}',tone:'good'},
+    {on:'ended',when:{who:'camp'},set:{camp:0}},
+    {on:'hurt',when:{who:'camp'},set:{camp:'left'},more:true},
+    {on:'hurt',when:{who:'camp'},wait:8,say:'Wolves are at your camp',tone:'bad'}
+   ],
+   end:[{if:{camp:{max:0}}},{if:{score:{min:'$pack'}}}],
+   results:[
+    {if:{camp:{max:0}},title:'The camp is gone',text:'You stopped {score} of {pack} wolves'},
+    {if:{score:{min:'$pack'}},title:'The camp is safe',tone:'good',text:'All {pack} wolves stopped, with {camp}% of the camp left'},
+    {title:'You held out',tone:'good',text:'{score} wolves stopped, {camp}% of the camp left'}]},
   {id:'dash',name:'Distance dash',note:'10 points for every 100 m',icon:'dash',
    intro:'Every 100 m on foot, on an animal or in a vehicle scores 10. Flying does not count',
    vars:{score:0,hundreds:0,minutes:2},

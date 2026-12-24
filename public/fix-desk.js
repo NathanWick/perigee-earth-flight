@@ -8,7 +8,7 @@ globalThis.fixDesk=(()=>{
  const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}}
  const write=(k,v)=>{try{if(v==null)localStorage.removeItem(k);else localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}}
  const labels={sent:'Sent',working:'Working on it',question:'Needs your answer',live:'Live',closed:'Closed'}
- let me=read(store),asks=[],target=null,shot='',detail=null,note='',busy=false,ear=null,timer=0,polling=false
+ let me=read(store),asks=[],made=new Map(),madeMark=0,target=null,shot='',detail=null,note='',busy=false,ear=null,timer=0,polling=false
  if(!/^[a-f0-9]{32}$/.test(me?.token||''))me=null
  // Recent script errors explain more than any description can.
  const errors=[]
@@ -291,11 +291,26 @@ globalThis.fixDesk=(()=>{
    row.className='fixRow'
    const button=(name,job,run)=>{const b=line('button',name);b.type='button';b.dataset.ask=a.id;b.dataset.job=job;b.onclick=run;row.append(b)}
    button(a.state==='question'?'Answer':'Reply','reply',()=>aim(a))
-   if(a.state==='live')button('Load the new build','load',renew)
+   if(made.has(a.id)){
+    button('Play '+made.get(a.id).name,'play',()=>{close();globalThis.games?.start(made.get(a.id).id)})
+    button('Remove game','drop',()=>drop(a))
+   }else if(a.state==='live')button('Load the new build','load',renew)
    card.append(row);return card
   }))
   $('fixHistory').hidden=!asks.length
   if(at&&box.open)list.querySelector('[data-ask="'+at+'"][data-job="'+which+'"]')?.focus({preventScroll:true})
+ }
+ // Games that Claude wrote from a description. They come as data and are
+ // checked before they load, so they need no new build and no reload.
+ async function fetchGames(mark){
+  if(mark===madeMark||!globalThis.games)return
+  const rows=(await call({action:'games'})).games.map(({ask,game})=>({ask,game:{...game,id:'made'+ask.slice(0,12)}}))
+  const kept=new Set(games.bring(rows.map(r=>r.game)))
+  made=new Map(rows.filter(r=>kept.has(r.game.id)).map(r=>[r.ask,r.game]))
+  madeMark=mark
+ }
+ async function drop(a){
+  try{await call({action:'drop',ask:a.id});say('Game removed.');await refresh()}catch(e){say(e.message,true)}
  }
  async function renew(){
   say('Saving, then loading the new build…')
@@ -317,7 +332,10 @@ globalThis.fixDesk=(()=>{
   if(!me||polling)return
   polling=true
   try{
-   asks=(await call({action:'list'})).asks
+   const row=await call({action:'list'})
+   asks=row.asks
+   // The game is in the Games dial before the message about it shows.
+   try{await fetchGames(row.games||0)}catch(e){fault('Games: '+e?.message)}
    const top=latest(),seen=read(seenStore)
    if(seen==null)write(seenStore,top)
    else if(top>seen){
@@ -393,7 +411,7 @@ globalThis.fixDesk=(()=>{
  $('fixJoin').onclick=link
  $('fixButton').onclick=()=>open()
  $('fixSetup').onclick=()=>open(true)
- $('fixUnlink').onclick=()=>{call({action:'unlink'}).catch(()=>{});me=null;asks=[];write(store,null);reveal();say('This computer is no longer linked.');$('fixPassword').focus()}
+ $('fixUnlink').onclick=()=>{call({action:'unlink'}).catch(()=>{});me=null;asks=[];made=new Map();madeMark=0;globalThis.games?.bring([]);write(store,null);reveal();say('This computer is no longer linked.');$('fixPassword').focus()}
  box.oncancel=e=>{e.preventDefault();close()}
  box.onkeydown=e=>{
   e.stopPropagation()

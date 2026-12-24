@@ -10,6 +10,8 @@
 //  gravity()        m/s²
 //  sweep(a,b,r)     first solid that a ball meets from a to b: {t,nx,ny}
 //  player()         {p:[x,y,z],v:[x,y,z],yaw}
+//  walk(from,x,y,r) the floor an animal steps onto there, or null (optional)
+//  fits(x,y,z,r)    whether something may be put down there (optional)
 // Metres, kilograms and seconds, in the chart: east, north, up.
 const createCast=(scene,world,emit,seed=1)=>{
  const STEP=1/60,most=scene.most||120,burst=12,deepest=6,perTick=40
@@ -96,9 +98,17 @@ const createCast=(scene,world,emit,seed=1)=>{
  }
  const spot=(name,f,who,what)=>name==='who'?who?.p:name==='what'?what?.p:name==='home'?who?.home:name==='player'?you.p:
   places.has(name)?places.get(name):f.at||you.p
+ // Somewhere around a place. Whatever walks or rests there needs open ground,
+ // so a trunk, a rock or a house is tried past.
  function ring(o,centre){
-  const a=Math.PI*2*roll(),d=between(o.ring),x=centre[0]+d*Math.cos(a),y=centre[1]+d*Math.sin(a)
-  return [x,y,world.floor(x,y,centre[2]+50)+between(o.up)]
+  const def=kinds[o.spawn||o.kind]||{}
+  let p
+  for(let i=0;i<12;i++){
+   const a=Math.PI*2*roll(),d=between(o.ring),x=centre[0]+d*Math.cos(a),y=centre[1]+d*Math.sin(a),z=world.floor(x,y,centre[2]+50)
+   p=[x,y,z+between(o.up)]
+   if(o.up||!world.fits||world.fits(x,y,z,def.r??.5))break
+  }
+  return p
  }
  // One rule for everything that appears: fragments, dropped goods, shots,
  // waves and returns. `keep` lists what the new ones take from `who`.
@@ -170,15 +180,19 @@ const createCast=(scene,world,emit,seed=1)=>{
   return best
  }
  function think(a,dt){
+  a.aim=undefined
   const full=a.held.length>=(a.def.holds||0)
   for(const row of a.mind){
    if(row.if==='full'&&!full||row.if==='carrying'&&!a.held.length||row.if==='room'&&full)continue
    const o=row.seek||row.flee?nearest(a,{tag:row.seek||row.flee,...row}):null,to=o?o.p:row.go==='home'?a.home:null
    if(!to)continue
    const k=row.flee?-1:1,d=[0,1,2].map(i=>k*(to[i]-a.p[i]));if(a.def.hover)d[2]=0
-   const l=size(d),goal=row.speed??a.def.speed??3,near=row.flee||row.pull?1:Math.min(1,l/2)
+   const l=size(d),goal=row.speed??a.def.speed??3,near=row.flee||row.pull?1:Math.max(0,Math.min(1,(l-(row.stop||0))/2))
    a.want=row.seek||row.flee||row.go
    if(l<.05)return
+   // Legs carry a body where it looks, so one on foot only sets out a course.
+   if(!row.pull){a.aim=Math.atan2(d[1],d[0]);a.haste=goal*near;if(afoot(a)){if(row.stop)a.face=[d[0]/l,d[1]/l,0];return}}
+   if(row.stop)a.face=[d[0]/l,d[1]/l,0]
    // `pull` only bends the path a little. Otherwise it steers with purpose.
    const speed=size(a.v),rate=(row.pull??(a.def.turn||8))*dt
    if(row.pull){a.v=a.v.map((q,i)=>q+d[i]/l*rate);const now=size(a.v),cap=Math.max(goal,Math.min(speed,now));if(now>cap)a.v=a.v.map(q=>q*cap/now)}
@@ -189,6 +203,44 @@ const createCast=(scene,world,emit,seed=1)=>{
  }
 
  // ---- Motion ---------------------------------------------------------------
+ // An animal goes on foot. It walks round what is in its way, keeps to the
+ // side it chose, and never climbs a wall. One that has been held up for long
+ // slips through, so no game waits for an animal that cannot get out.
+ const afoot=a=>a.def.beast!==undefined&&!a.def.ghost&&!!world.walk
+ const sweepWay=[.45,.9,1.35,1.8,2.3,2.8]
+ function stride(a,dt){
+  const now=Math.hypot(a.v[0],a.v[1]),gain=(a.def.turn||8)*dt,wish=a.aim===undefined?0:a.haste
+  const speed=now+Math.max(-gain,Math.min(gain,wish-now)),foot=[a.p[0],a.p[1],a.p[2]-(a.def.hover||0)]
+  if(clock>(a.markAt??-1)){
+   const stood=a.mark&&Math.hypot(a.p[0]-a.mark[0],a.p[1]-a.mark[1])<1.5
+   if(stood&&a.blocked){a.free=clock+1.5}
+   a.mark=[...a.p];a.markAt=clock+5;a.blocked=false
+  }
+  if(speed>.05){
+   const want=a.aim??Math.atan2(a.v[1],a.v[0])
+   if(!(a.sideUntil>clock))a.side=0
+   const sides=a.side?[a.side,-a.side]:a.id%2?[1,-1]:[-1,1]
+   let done=false
+   for(const w of [0,...sides.flatMap(q=>sweepWay.map(n=>n*q))]){
+    const x=foot[0]+Math.cos(want+w)*speed*dt,y=foot[1]+Math.sin(want+w)*speed*dt
+    const z=a.free>clock?world.floor(x,y,foot[2]):world.walk(foot,x,y,a.r)
+    if(z===null)continue
+    a.v[0]=Math.cos(want+w)*speed;a.v[1]=Math.sin(want+w)*speed
+    if(w){a.side=Math.sign(w);a.sideUntil=clock+2;a.blocked=true}
+    a.p=[x,y,z+(a.def.hover||0)];done=true;break
+   }
+   if(!done){a.v[0]=a.v[1]=0;a.blocked=true}
+  }else a.p[2]=world.floor(...foot)+(a.def.hover||0)
+  a.v[2]=0;facing(a,dt)
+ }
+ function facing(a,dt){
+  const go=Math.hypot(a.v[0],a.v[1]),f=go>.3?[a.v[0]/go,a.v[1]/go,0]:a.face
+  if(!f)return
+  if(a.def.beast===undefined){a.axes=[f,[f[1],-f[0],0],[0,0,1]];return}
+  // Nothing with legs turns on the spot in one frame.
+  const from=Math.atan2(a.axes[0][1],a.axes[0][0]),gap=Math.atan2(f[1],f[0])-from,turn=from+Math.max(-7*dt,Math.min(7*dt,Math.atan2(Math.sin(gap),Math.cos(gap))))
+  const e=[Math.cos(turn),Math.sin(turn),0];a.axes=[e,[e[1],-e[0],0],[0,0,1]]
+ }
  function turnBody(a,dt){
   const angle=size(a.w)*dt
   if(angle<1e-5)return
@@ -199,6 +251,7 @@ const createCast=(scene,world,emit,seed=1)=>{
   a.old=[...a.p]
   if(a.def.fixed||a.asleep)return
   if(a.mind)think(a,dt)
+  if(afoot(a))return stride(a,dt)
   if(a.def.weight)a.v[2]-=world.gravity()*a.def.weight*dt
   const to=a.p.map((q,i)=>q+a.v[i]*dt),hit=a.def.ghost?null:world.sweep?.(a.p,to,a.r)
   if(hit){
@@ -215,9 +268,8 @@ const createCast=(scene,world,emit,seed=1)=>{
   a.p=to
   const floor=world.floor(a.p[0],a.p[1],a.p[2])
   if(a.def.hover){
-   const z=floor+a.def.hover;a.p[2]+=(z-a.p[2])*(1-Math.exp(-4*dt));a.v[2]=0
-   const face=Math.hypot(a.v[0],a.v[1])
-   if(face>.3){const f=[a.v[0]/face,a.v[1]/face,0];a.axes=[f,[f[1],-f[0],0],[0,0,1]]}
+   const z=floor+a.def.hover;a.p[2]=a.def.beast===undefined?a.p[2]+(z-a.p[2])*(1-Math.exp(-4*dt)):z;a.v[2]=0
+   facing(a,dt)
    return
   }
   const rest=floor+a.r*(a.def.rests??1)
@@ -349,17 +401,29 @@ const createCast=(scene,world,emit,seed=1)=>{
   }
   return best&&{d,actor:best}
  }
- // A round of the real rifle arrives. It meets the actor like anything else.
- function shot(a,way,speed,kg=.0097){
+ // A round of the real rifle arrives, or a blade. It meets the actor like
+ // anything else.
+ function shot(a,way,speed,kg=.0097,kind='round'){
   if(a.gone)return
-  const round={id:-1,kind:'round',tags:['round','shot'],def:{name:'Round',damage:scene.round??1},team:you.team,by:'player',held:[],p:a.p.map((q,i)=>q-way[i]*a.r),kg,axes:you.axes}
+  const round={id:-1,kind,tags:kind==='round'?['round','shot']:[kind],def:{name:kind==='round'?'Round':'Blade',damage:scene[kind]??1},team:you.team,by:'player',held:[],p:a.p.map((q,i)=>q-way[i]*a.r),kg,axes:you.axes}
   const push=kg*speed
   if(!a.def.fixed){a.v=a.v.map((q,i)=>q+way[i]*push/a.kg);a.asleep=false}
   tell('touch',fact(round,a,{speed,push,n:way}));settle()
  }
+ // What a swing from here reaches: the nearest actor in front, within `reach`.
+ function reach(from,way,far,wide){
+  let best=null,score=Infinity
+  for(const a of actors){
+   if(a.gone||a.holder||a.def.solid===false)continue
+   const d=a.p.map((q,i)=>q-from[i]),l=size(d),side=Math.acos(Math.max(-1,Math.min(1,dot(d,way)/(l||1))))
+   if(l-a.r>far||side>wide||l+side>=score)continue
+   best=a;score=l+side
+  }
+  return best
+ }
  // A fact from the real world, so its rules can use the same actions.
  const outside=f=>{if(f.actors)return f;const g={...f};Object.defineProperty(g,'actors',{value:{who:f.by==='player'?you:undefined,what:f.what&&actors.find(a=>a.id===f.whatId&&f.what[0]===a.kind)}});return g}
  const count=tag=>actors.reduce((n,a)=>n+(!a.gone&&a.tags.includes(tag)),0)+later.reduce((n,q)=>n+([q.plan.o.spawn,...kinds[q.plan.o.spawn]?.tags||[]].includes(tag)?q.plan.n:0),0)
- return {begin,advance,step,act,ray,shot,outside,count,settle,make,you,get actors(){return actors},get clock(){return clock},
+ return {begin,advance,step,act,ray,reach,shot,outside,count,settle,make,you,get actors(){return actors},get clock(){return clock},
   get stats(){return {actors:actors.length,peak,made,pairs,waiting:later.length,events:events.length,refused:{...refused}}}}
 }
