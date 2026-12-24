@@ -38,6 +38,8 @@ struct Agent{
  float wrongedUntil; // Saw a person do harm, or heard a shot. Trusts nobody until then.
  float rousedUntil,puddleUntil;double foeX,foeY;int cause; // Stands up to whoever harmed one of its own.
  double stoodX,stoodY;float stoodSince,heldSince,alarmedAt,size; // Last left this spot, has wanted to since, last scared or struck.
+ bool checked;float holdUntil; // Looked around before it went down to the water.
+ double lurkX,lurkY;float lurkUntil,lurkAgain; // Lying in wait by a water hole.
  double outX,outY;float outUntil,outCheck,boltUntil; // The way out of a place that holds it, and the first leap from a blow.
 };
 bool smellsFood[sizeof(lives::all)/sizeof(*lives::all)];
@@ -45,7 +47,12 @@ bool smellsFood[sizeof(lives::all)/sizeof(*lives::all)];
 // speed. The census accounts for an accelerated calendar.
 constexpr float thirstRate=.4f/86400,hungerRate=.45f/86400;
 #include "motives.h"
-bool dry(const Agent &o){return o.sips>0||o.thirst>.4f||(!o.drank&&T>=o.drinkAt&&o.waterRange>=0);}
+// A drink lasts a day. Where water is a short walk away it tops up a few
+// times an hour, and what is short depends on its legs.
+bool dry(const Agent &o){
+ return o.sips>0||o.thirst>.4f||(T>=o.drinkAt&&o.waterRange>=0&&(o.type<0||o.waterRange<12+170*mn(1.4f,sizeOf(o.type))));
+}
+void quenched(Agent &o){o.drank=true;o.sips=0;o.drinkAt=T+600+1200*rand1(o.id+U(T)*31u);}
 float felt(const Agent &o){return motives::felt(o.hunger,o.type);}
 bool hungry(const Agent &o){return felt(o)>.5f||(!o.ate&&T>=o.eatAt&&motives::appetite(o.type)>0);}
 float thirstOf(const Agent &o){return dry(o)?mx(.45f,o.thirst):o.thirst;}
@@ -175,6 +182,7 @@ float presence(const Agent &o,const Peer &p,float dx,float dy,float d){
  if(p.action==Chase)return 1.9f;
  const bool blind=dx*cos1(o.yaw)+dy*sin1(o.yaw)<-.24f*d;
  if(p.action==Stalk)return blind?.22f:.42f;
+ if(p.action==Cover)return blind?.12f:.3f;
  if(p.action==Rest||p.action==Feed||p.action==Recover)return blind?.3f:.45f;
  return blind?.5f:.85f;
 }
@@ -187,7 +195,8 @@ float endurance(int t,int action){
 constexpr float outlook=52;
 void watchPredators(Agent &o,int t,float k,Sense &s){
  auto &idx=data[1-bank];
- const float wary=wariness(o,t,k);
+ // One that has stopped to look before it drinks sees more.
+ const float wary=wariness(o,t,k)*(o.action==SeekWater&&T<o.holdUntil?1.9f:1);
  for(int i=0;i<idx.nHunters;i++){
   const auto &p=idx.row[idx.hunters[i]];
   if(!food(p.t,t)||p.id==o.id)continue;
@@ -832,7 +841,7 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
    if(random(o)<.4f)stop(Rest,2.2f);
    else goal(Roam,o.x+4*cos1(a),o.y+4*sin1(a),stroll,3);
   }
- }else if(!ready&&(toHome>leash||o.action==Home&&toHome>leash*.61f)){
+ }else if(!ready&&T>=o.lurkUntil&&(toHome>leash||o.action==Home&&toHome>leash*.61f)){
   goal(Home,home.x+.34f*(x-home.x),home.y+.34f*(y-home.y),stroll*1.78f,1.5f);
  }else if(close&&!water&&!air&&o.hunger>.50f&&(all[t].food==graze||all[t].food==browse||all[t].food==forage)&&thirst::cropEater(t)&&
           orchard::seek(o.x,o.y,k,o.gx,o.gy,o.hunger)){
@@ -870,6 +879,9 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
   const float sprint=pursuit(o,t,k);
   goal(rush?Chase:Stalk,p.x+lead*p.dx,p.y+lead*p.dy,rush?sprint*(.48f+.52f*o.stamina):stroll*.87f,.45f);
   if(rush)o.next=T+.095f;
+ }else if(hunter&&!air&&!water&&!young&&!s.prey&&felt(o)>motives::peckish&&T>=o.winded&&!params[127]&&
+          motives::aggression(t)>0&&thirst::lurk(o,t,k,stroll)){
+  // Sooner or later something comes to drink.
  }else if(tracking&&T>=o.winded&&dist(o.scentX-o.x,o.scentY-o.y)>14&&o.stuck<.3f){
   if(!waiting||range<1.5f||o.action!=Roam){
    const float a=angleOf(o.scentY-o.y,o.scentX-o.x)+.5f*(random(o)-.5f),leg=mn(18,dist(o.scentX-o.x,o.scentY-o.y));
@@ -1410,7 +1422,12 @@ Agent &advance(Agent &o,U key,int t,Site home,float k,float x,float y,float yaw,
   float rest=o.action==Rest||o.action==Cover&&!walk?1:0;
   float nose=(o.action==Eat?1:o.action==Investigate?.63f:o.action==Stalk?.58f:0);
   bool sip=o.action==Drink&&o.loft<.025f&&o.gait<.15f&&ab(wrap(o.toward-o.yaw))<.39f;
-  if(sip)nose=.964f+.036f*sin1(T*5.3f+o.phase);
+  if(sip){
+   nose=.964f+.036f*sin1(T*5.3f+o.phase);
+   // Whoever is hunted looks up between two draughts.
+   const float turn=T*.23f+rand1(key+367);
+   if(!hunting(t)&&turn-fl(turn)>.84f)nose=.1f;
+  }
   if(o.action==Feed)nose=.88f+.12f*sin1(5.8f*T);
   if(o.action==Sniff)nose=walk?.17f:.48f+.19f*sin1(7.5f*T);
   if(o.action==Rival)nose=.46f+.21f*sin1(6*T);
@@ -1437,7 +1454,7 @@ Agent &advance(Agent &o,U key,int t,Site home,float k,float x,float y,float yaw,
   // A plant eater that leaves the patch full is done for now.
   if(eating&&o.feeding&&o.hunger<.06f&&T>=o.denUntil)o.fedUp=true;
   if(eating||bite||o.action==Feed)o.ate=true;
-  if(sip&&o.eat>.76f){o.drank=true;o.sips=mx(0,o.sips-step);}
+  if(sip&&o.eat>.76f){o.sips=mx(0,o.sips-step);o.drank=true;if(!o.sips)quenched(o);}
   if(water&&o.waterRange==0){
    o.thirst=sat(o.thirst-step*.16f);o.lastSip=T+1;
   }

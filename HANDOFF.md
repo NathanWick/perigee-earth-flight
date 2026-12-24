@@ -29,6 +29,15 @@ These skins are still built on the processor; `source/test-body-chip.mjs` allows
 - `m.wildPlight(id)` returns why one animal is where it is. `wildMotives.plight(id)` puts it in words, and `wildMotives.meant(p, n)` picks the animal pointed at or the nearest. The Diagnostics tool shows it, and every note sent from the game carries it as `animals` in its details.
 - Test with `node source/test-still-herds.mjs` and `node source/test-motives.mjs`.
 
+## Ponds and water holes
+
+- `source/ponds.h` offers one pond in each 224 m square of the globe, worked out from the square's own numbers and the ground there. `survey` picks the most level of 30 places. It keeps clear of the village, reserves' trailheads, roads, rivers, caves, towns, the race course and the atoll. Everything else treats the result as a closed lake: `grade` in `surveyTerrain`, `bank` in `shoreDistance`, `standingDepth` and the ground's colour. Digging claims its water once (`flood::breach`).
+- **A pond never moves.** `survey` uses the land of the world's first day (`FirstDay`, `watershed::firstDay`), so rivers that wander don't change it. Only its level follows today's ground. A change to `survey`, or to the land under it, moves ponds in existing worlds: don't.
+- A pond changes nothing outside its own square. A world names the squares without one in `perigee.ponds` (`{"skip":[i,j,n,...]}`, n more squares on every side). `public/ponds.js` writes it once, the first time a world opens with ponds, from everything the world holds (`collect`). It is Earth's own and doesn't travel with `regional` entries. Rooms, other planets and field sessions have no ponds. A new kind of placed thing needs no line there, since later work never removes a pond.
+- Ground corners 16 m apart and more leave ponds out (`ponds::Coarse`), or one corner would paint a whole face blue. The bank mesh (`riverbank.h`) draws them out to 1.9 km. Reeds and lilies: `shores` in greens.h.
+- `m.pondNear(x, y, range)`, or `ponds.near(x, y, range)` on the page, gives the nearest one.
+- Animals (`waterholes.h`): `dry` also sends an animal to nearby water every 10 to 30 minutes, long before it needs it. It stops about 13 m off (`checked`, `holdUntil`), sees better there, and waits while another kind drinks (`taken`). It drinks for a few seconds, looks up in between and leaves. Beds lie 22 m or more from water. A hunter with an appetite and no prey in sight lies in wait 13 to 18 m from the water (`lurk`). Watch any pond: `node source/test-pond-visits.mjs 9 0 -3600`.
+
 ## Birds
 
 - Every flyer shares one body, `source/avian.h`. A kind is one file in `source/birds/`: a row of measurements (`Build`) and small functions for its colours, face and extras. Flamingo, mallard, swan, penguin and peacock draw themselves from a `Stand` in the same folder, and `hen.h` belongs to the farm. A new measurement goes into `Build` with a default, never a branch on a kind.
