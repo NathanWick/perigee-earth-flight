@@ -218,7 +218,12 @@ function walkStep(s,input){
  const feet=walking?(continuous?a.floor:walkFloor(s)):s.feet,up=s.jump
  a.lat=s.lat;a.lon=s.lon;a.height=up;a.crouch=s.crouch||0;a.phase=s.stride||0;a.bob0=a.bob||0;a.lope0=a.lope||0
  const yaw=s.yaw,tilt=s.tilt,rover=s.rover,chassis=rover?.z
+ // A climb takes the boots over from the stride where they are, and gives
+ // them back where it set them down.
+ const climb=s.scramble,boots=walking&&!climb&&s.jump<=0&&typeof alpine!=='undefined'&&alpine.bootsNow?.(s,continuous?a.steps:null)
  advance(s,DT,input)
+ if(s.scramble&&!climb&&boots)parkour.takeBoots?.(s,boots)
+ const set=climb&&!s.scramble&&s.jump===0&&climb.spots
  // A vehicle rides on its springs, so its height moves with the ticks too.
  const heave=rover&&s.rover===rover?rover.z-chassis:0
  a.heave=Math.abs(heave)<1?heave:0
@@ -258,13 +263,17 @@ function walkStep(s,input){
  const follow=active&&Number.isFinite(rise)&&Math.abs(rise+s.jump-up)<=1.46
  // A climb starts from wherever the lens still trails the last step.
  const keep=continuous&&(follow||!!s.scramble)
+ // Over an edge the lens rides on the line between the footholds, which is
+ // not where the floor below it is. `hang` is how far below that floor.
+ const hang=a.steps?a.steps.hang:0
  const old=keep?a.lag:0
  const step=follow&&s.jump===0&&follows(up)?rise-up:0
  // Exact critically damped response at the simulation rate. Keep velocity
  // through successive risers so the camera climbs in one continuous sweep.
  const rate=24+18*smooth(4,12,s.v),decay=Math.exp(-rate*DT)
- const speed=keep?a.speed:0,gap=old+step,slope=rate*gap-speed
- a.lag=Math.max(-1.42,Math.min(1.42,(gap+slope*DT)*decay))
+ const goal=a.steps&&follow?hang+step:0
+ const speed=keep?a.speed:0,gap=old+step-goal,slope=rate*gap-speed
+ a.lag=Math.max(-1.42,Math.min(1.42,goal+(gap+slope*DT)*decay))
  a.speed=(speed+rate*slope*DT)*decay
  if(Math.abs(a.lag)<.00001&&Math.abs(a.speed)<.0002)a.lag=a.speed=0
  a.floor=floor;a.feet=s.feet;a.body=s.body
@@ -274,13 +283,18 @@ function walkStep(s,input){
  if(!follow||s.jump!==0||!continuous){a.tread=null;a.probe=0}
  // Only a real drop is left airborne here, never a step down a stair.
  if(s.walk)globalThis.parkour?.after(s,DT)
- if(follow&&s.jump===0&&typeof alpine!=='undefined'&&alpine.walkTread){
+ if(follow&&s.jump===0&&!set&&!a.steps?.active&&typeof alpine!=='undefined'&&alpine.walkTread){
   a.probe+=s.v*DT
   if(a.tread||a.probe>=.05||Math.abs(step)>.075){
    a.tread=alpine.walkTread(s,a.tread,floor,step)
    a.probe=0
   }
  }
+ // Treads carry their own boots. Everything else with an edge is planned here.
+ if((follow||set)&&s.jump===0&&!a.tread&&typeof alpine!=='undefined'&&alpine.footfalls){
+  a.steps=alpine.footfalls(s,set?alpine.landedAt(s,set):continuous?a.steps:null,floor,DT)
+  if(a.steps)a.steps.hang=floor-a.steps.line
+ }else a.steps=null
 }
 // The knees give as the boots land, then straighten. A small hop barely
 // shows and a long fall sinks deep. Only the lens moves, never the aim.
@@ -311,6 +325,10 @@ function walkingView(s){
  if(Number.isFinite(a.floor)&&s.feet===a.feet)p.h+=a.floor-walkFloor(p)-mix(a.offset,a.lag,f)
  if(s.rover&&a.heave)p.h-=a.heave*(1-f)
  if(a.tread&&s.feet===a.feet)p.tread=a.tread
+ else if(a.steps?.active&&s.feet===a.feet){
+  const {pos,was,line}=a.steps
+  p.steps={line,feet:pos.map((t,i)=>t&&(was[i]?t.map((v,j)=>mix(was[i][j],v,f)):t))}
+ }
  if(!s.third&&!s.swim&&!s.wings&&!s.scoped)
   p.h+=mix(a.bob0,a.bob,f)*Math.sin(2*mix(a.phase,s.stride||0,f))+mix(a.lope0,a.lope,f)*Math.sin(mix(a.phase,s.stride||0,f))**2-landingDip(q)
  return p
