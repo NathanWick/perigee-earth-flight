@@ -735,7 +735,7 @@ float mountains(vec2 p,float base){
   }
   const mini=$('miniMap'),hud=$('miniView').getContext('2d')
   const mint='#7dffe1',gold='#ffcf80',ink='#061929'
-  let pinned=null,waterOn=false,x=0,y=0,span=4200,target=null,gesture,dirty,following=true,globe
+  let pinned=null,waterOn=globalThis.playerSettings?.get('mapRivers')==='true',x=0,y=0,span=4200,target=null,gesture,dirty,following=true,globe
   // Use the same global coast, elevation and moisture samples as the surface.
   // The in-game longitude axis is measured at Gilbert's latitude.
   function relief(){
@@ -1243,9 +1243,10 @@ float mountains(vec2 p,float base){
    b.onclick=()=>{$('geoPlaces').open=false;following=false;target=stop;x=stop[1];y=stop[2];span=stop[0]==='Lagoon shore'?1200:stop[0]==='Gila overlook'||stop[0].endsWith(' approach')?44000:stop===stops[0]?32000:stops.indexOf(stop)>=9?4200:20000;draw()}
    $('geoStops').append(b)
   }
+  const showRivers=()=>{$('geoWater').textContent=waterOn?'Rivers ✓':'Rivers';$('geoWater').setAttribute('aria-pressed',String(waterOn))}
+  showRivers()
   $('geoWater').onclick=()=>{
-   waterOn=!waterOn;$('geoWater').textContent=waterOn?'Rivers ✓':'Rivers'
-   $('geoWater').setAttribute('aria-pressed',String(waterOn));draw()
+   waterOn=!waterOn;globalThis.playerSettings?.set('mapRivers',waterOn);showRivers();draw()
   }
   $('geoHere').onclick=()=>locate(4200)
   $('geoWorld').onclick=()=>locate(earthWidth)

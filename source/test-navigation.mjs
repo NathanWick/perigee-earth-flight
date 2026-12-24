@@ -40,6 +40,8 @@ console.log('Travel, player sweep, mined ore, timber, props and fallen animals p
 
 m.seedVillage()
 c[144]=2;c[170]=c[174]=1;c[177]=.6;c[178]=.8
+// A stranger comes near. Friends may stand beside a bird, see test-charisma.mjs.
+m.charisma(0)
 for(const t of [21,10,7]){
  m.territory(t);c[173]=.35
  const x=c[150],y=c[151]-4

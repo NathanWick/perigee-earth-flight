@@ -4,6 +4,8 @@ import {readFileSync as read} from 'node:fs'
 import assert from 'node:assert/strict'
 const m=new WebAssembly.Instance(new WebAssembly.Module(read('public/earth3d.wasm'))).exports
 m.prepare();m.bake();m.seedVillage()
+// Someone animals neither like nor trust. test-charisma.mjs has the friend.
+m.charisma(0)
 const c=new Float32Array(m.memory.buffer,m.config(),256)
 const signals=new Int32Array(m.memory.buffer,m.wildActivity(),5)
 // One private pose follows the 4096 public pet slots. Clear it before

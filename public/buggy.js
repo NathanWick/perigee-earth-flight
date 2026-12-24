@@ -24,10 +24,14 @@ const buggy=(()=>{
  }
  // The pull on vehicles and loose parts, against that of the world they are in.
  const worlds=[['Earth',1],['Mars',.378],['Moon',.165]],puller=typeof document!=='undefined'&&document.getElementById?.('vehicleGravity')
- if(puller&&typeof physicalBodies!=='undefined')puller.onclick=()=>{
-  const contacts=physicalBodies
-  const i=(worlds.findIndex(([,k])=>Math.abs(k-contacts.pull)<.01)+1)%worlds.length
-  contacts.pull=worlds[i][1];puller.textContent='Vehicle gravity · '+worlds[i][0]
+ if(puller&&typeof physicalBodies!=='undefined'){
+  const contacts=physicalBodies,setPull=i=>{contacts.pull=worlds[i][1];puller.textContent='Vehicle gravity · '+worlds[i][0]}
+  const kept=worlds.findIndex(([name])=>name===globalThis.playerSettings?.get('vehicleGravity'))
+  if(kept>0)setPull(kept)
+  puller.onclick=()=>{
+   const i=(worlds.findIndex(([,k])=>Math.abs(k-contacts.pull)<.01)+1)%worlds.length
+   setPull(i);globalThis.playerSettings?.set('vehicleGravity',worlds[i][0])
+  }
  }
  if(switcher){switcher.onclick=()=>setGrapple(!grapple);display()}
  function setGrapple(on){

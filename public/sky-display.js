@@ -100,7 +100,7 @@ const starChart=(()=>{
  }
  const close=()=>{dialog.close();menu(false)}
  const save=(ms,speed,follow)=>{
-  skyTime.set(ms,speed,follow);skyTime.figures=$('drawFigures').checked
+  skyTime.set(ms,speed,follow);skyTime.showFigures($('drawFigures').checked)
   close();notify('Sky · '+new Date(ms).toISOString().slice(0,16).replace('T',' ')+' UTC · '+(speed?speed+'×':'Held'))
  }
  $('skyButton').onclick=open;$('cancelSky').onclick=close
