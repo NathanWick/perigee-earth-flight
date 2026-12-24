@@ -596,8 +596,9 @@ globalThis.treeline=(()=>{
     size_=siteA.w*pixels/length(base+vec3(0.,0.,siteA.w*.5));
     tone_=float(trait.y)/255.;leaf_=siteB.rgb/255.;bark_=tint(siteD.z);glow_=fires(ray);
     if(siteD.y>=0.){vec3 fine=twigs(bark_,leaf_,siteD.y);twig_=fine;if(leafMat()){if((mat_&15u)>11u)leaf_=fine;}else bark_=mix(bark_,fine,smoothstep(.45,.75,float(trait.x)/255.));}mist_=mist(ray);
-    // A spray turns from leaves to twigs pixel by pixel, never at a stroke.
-    full_=leafMat()&&siteD.y<1.?smoothstep(0.,.05,leafed()+.05*siteD.y):1.;
+    // A whole limb goes bare at one moment. Its sprays follow one by one, and
+    // each sheds tuft by tuft, so a limb never changes at a stroke.
+    full_=leafMat()&&siteD.y<1.?clamp((leafed()/.05+siteD.y)*1.5-.5-sin(dot(pos-part.xyz,vec3(97.,131.,83.)))*.5,0.,1.):1.;
     // A trunk that the lens stands in gives way, so that none is cut open.
     float girth=stemShape.z*siteC.y*siteA.w;
     clear_=(trait.w&64u)!=0u&&base.z<0.&&base.z+siteA.w>0.?smoothstep(girth+.02,girth+.2,length(base.xy)):1.;
@@ -624,6 +625,8 @@ globalThis.treeline=(()=>{
    uniform vec2 range;uniform vec4 rimInk;uniform bool samples;
    ${weaving}${lighting}${shadowMaps.shader}${surface}
    out vec4 pixel;
+   // Fixed to the leaves, so nothing crawls over them as the view moves.
+   float tuft(vec2 uv){vec2 q=floor(uv*9.+.35*sin(uv.yx*31.));return fract(sin(dot(q,vec2(12.99,78.23)))*437.58)*.998+.001;}
    void main(){
     float w=weave(gl_FragCoord.xy);
     if(w>=smoothstep(range.x,range.x*1.28,size_)||w>=clear_)discard;
@@ -631,7 +634,7 @@ globalThis.treeline=(()=>{
     vec3 n=normalize(normal_),col;float through=0.;
     if(leafy){
      vec3 ink=leaf_;
-     if(id<11.5&&fract(w*7.13+.37)>=full_){id=id>6.5&&id<7.5?13.:12.;ink=twig_;}
+     if(id<11.5&&tuft(uv_)>=full_){id=id>6.5&&id<7.5?13.:12.;ink=twig_;}
      vec4 c=leafInk(uv_,id,ink,tone_);
      // A flat spray seen along its edge would look like a blade.
      float edge=abs(dot(normalize(cross(dFdx(ray),dFdy(ray))),normalize(ray)));
