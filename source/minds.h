@@ -439,14 +439,14 @@ bool eatsBody(const Agent &o,int t,const Remains &b){
  return all[t].food==scavenge||hunting(t)&&food(t,b.type);
 }
 constexpr float mouthful=.09f; // Hunger settled in a second at a body.
-bool payAttention(Agent &o,int t,float k,float pace){
- if(!nRemains||o.safe>T||o.avoidUntil>T||o.action==Flee||o.thirst>.9f||o.action==Feed||
+bool payAttention(Agent &o,int t,float k,float pace,bool meals=false){
+ if(!nRemains||o.safe>T&&!meals||o.avoidUntil>T||o.action==Flee||o.thirst>.9f||o.action==Feed||
     o.action==Chase||o.action==Charge||o.action==SwimOut)return false;
  const Remains *best=nullptr;float score=0;
  for(int i=0;i<nRemains;i++){
   auto &b=remains[i];
   const bool meal=eatsBody(o,t,b);
-  if(b.type==-2||o.id==b.id||o.visited==b.id&&!meal)continue;
+  if(b.type==-2||o.id==b.id||o.visited==b.id&&!meal||meals&&!meal)continue;
   float dx=b.x-o.x,dy=b.y-o.y;
   bool kin=o.family==b.id||b.parent==o.id||(o.family&&o.family==b.parent);
   float radius=meal?34:kin?17:b.type==t?11:5;
@@ -674,6 +674,8 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
   if(o.action!=Charge||!waiting||dist(hx-o.gx,hy-o.gy)>.8f)goal(Charge,hx,hy,mx(5.5f,pursuit(o,t,k)*(.7f+.3f*o.stamina)),1.2f);
   o.look=angleOf(hy-o.y,hx-o.x);o.next=T+.12f;
   social::strike(o,t,k,hx,hy,stroll);
+ }else if(!bad&&close&&!dry(o)&&o.hunger>.1f&&payAttention(o,t,k,stroll,true)){
+  // A body that lies there is an easier meal than a chase.
  }else if(call&&toHome>16&&!(hungry(o)&&s.prey)&&!dry(o)){
   if(!waiting||o.action!=Travel||range<2){
    const float a=rand1(o.id+67)*TAU,b=9*rand1(o.id+68);
