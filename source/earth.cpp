@@ -1316,7 +1316,7 @@ Sample& fetch(int level,int i,int j,float step,bool paint){
  const bool held=!fresh&&waterPass::hold(level,v.pass);
  if(held)flow=v.flow;
  else v.pass=waterPass::band[waterPass::bandOf(level)].pass;
- if(!held&&(regional||runoff::flood::used||runoff::surge::active||((runoff::tiles||runoff::reach::count)&&v.excluded!=runoff::layout)))
+ if(!held&&(regional||runoff::flood::used||runoff::surge::active||runoff::boil::count||((runoff::tiles||runoff::reach::count)&&v.excluded!=runoff::layout)))
   flow=runoff::stamp(x,y,v.excluded,regional?&v.column:nullptr);
  bool changed=fresh||v.flow!=flow;
  // The water tint saturates at 4.5 m. Still update geometry on every
