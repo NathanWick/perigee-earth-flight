@@ -214,7 +214,8 @@ const physicalBodies=(()=>{
   for(let i=0;i<points.length;i++){
    const r=world(points[i]),z=p[2]+r[2],depth=floor(p[0]+r[0],p[1]+r[1],z)-z
    if(depth<=-.012)continue
-   if(depth>1){wall=true;continue}
+   // What reaches so far into the ground met a wall. A giant's arm may.
+   if(depth>(body.deep||1)){wall=true;continue}
    hits.push({r,i});deepest=Math.max(deepest,depth)
   }
   const n=normal
@@ -235,7 +236,8 @@ const physicalBodies=(()=>{
    for(let q=0;q<3;q++){v[q]+=push[q];w[q]+=turn[q]}
   }
   if(deepest>.006)for(let i=0;i<3;i++)p[i]+=n[i]*(deepest-.006)*.35
-  const loss=Math.exp(-dt*(hits.length?2.4:.08))
+  // Something big takes its time to topple, so its turning lasts longer too.
+  const loss=Math.exp(-dt*(hits.length?2.4/Math.sqrt(Math.max(1,body.deep||1)):.08))
   for(let i=0;i<3;i++)w[i]*=loss
   return {hits,wall}
  }

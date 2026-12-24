@@ -691,17 +691,17 @@ globalThis.treeline=(()=>{
    ${weaving}${lighting}
    out vec4 pixel;
    vec4 look(float way,float tier,float layer,vec2 dx,vec2 dy){
-    vec2 q=(vec2(way,tier)+clamp(at_*.5+.5,.004,.996))/vec2(8.,4.);
+    vec2 q=(vec2(way,tier)+clamp(at_*.5+.5,.004,.996))/vec2(8.,3.);
     return textureGrad(cards,vec3(q,layer),dx,dy);
    }
    // Small trees take one of the neighbouring pictures at each pixel. That
    // costs a quarter, and no eye can tell it from the blend.
    vec4 pick(float layer,float w){
-    vec2 k=.5/vec2(8.,4.);
+    vec2 k=.5/vec2(8.,3.);
     return look(fract(w*7.3)<mixing.x?frame.y:frame.x,fract(w*13.7)<mixing.y?frame.w:frame.z,layer,dFdx(at_)*k,dFdy(at_)*k);
    }
    vec4 view(float layer){
-    vec2 k=.5/vec2(8.,4.),dx=dFdx(at_)*k,dy=dFdy(at_)*k;
+    vec2 k=.5/vec2(8.,3.),dx=dFdx(at_)*k,dy=dFdy(at_)*k;
     vec4 low=mix(look(frame.x,frame.z,layer,dx,dy),look(frame.y,frame.z,layer,dx,dy),mixing.x);
     if(mixing.y<.01)return low;
     return mix(low,mix(look(frame.x,frame.w,layer,dx,dy),look(frame.y,frame.w,layer,dx,dy),mixing.x),mixing.y);
@@ -772,7 +772,7 @@ globalThis.treeline=(()=>{
     put(base+p);if(layer<0.||length(base.xy)>reach_)gl_Position=vec4(2.,2.,2.,1.);
    }`,`
    in vec2 at_;flat in float way,tier,layer;uniform highp sampler2DArray cards;
-   void main(){if(texture(cards,vec3((vec2(way,tier)+at_*.5+.5)/vec2(8.,4.),layer)).a<.3)discard;}`)
+   void main(){if(texture(cards,vec3((vec2(way,tier)+at_*.5+.5)/vec2(8.,3.),layer)).a<.3)discard;}`)
 
   const array=(unit,size,count,format,wrap)=>{
    const t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D_ARRAY,t)
@@ -785,6 +785,9 @@ globalThis.treeline=(()=>{
   const crisp=n=>{if(sharp)gl.texParameterf(gl.TEXTURE_2D_ARRAY,sharp.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(n,gl.getParameter(sharp.MAX_TEXTURE_MAX_ANISOTROPY_EXT)))}
   array(LEAVES,side,14,gl.RGBA8,gl.CLAMP_TO_EDGE);crisp(4)
   paintLeaves(side).forEach((data,i)=>shrink(data,side).forEach((d,k)=>gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,k,0,0,i,side>>k,side>>k,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(d.buffer,d.byteOffset,d.length))))
+  // Red is light and shade, which the eye follows more than the direction.
+  const pack=globalThis.texturePack?.(gl)||null,care=[4,1,1,2]
+  pack?.swap(gl.TEXTURE_2D_ARRAY,gl.getParameter(gl.TEXTURE_BINDING_2D_ARRAY),side,side,{unit:LEAVES,count:14,care})
   const grainSide=small?256:512,grain=array(BARK,grainSide,7,gl.RGBA8,gl.REPEAT);crisp(8)
   {
    const running=gl.getParameter(gl.CURRENT_PROGRAM),press=make('out vec2 uv;void main(){vec2 at=vec2(gl_VertexID==1?2.:0.,gl_VertexID==2?2.:0.);uv=at;gl_Position=vec4(2.*at-1.,0.,1.);}','precision highp int;'+barkPaint)
@@ -813,7 +816,7 @@ globalThis.treeline=(()=>{
    for(let k=0;k<4;k++){gl.enableVertexAttribArray(4+k);gl.vertexAttribPointer(4+k,4,gl.FLOAT,false,siteSize,offset*siteSize+16*k);gl.vertexAttribDivisor(4+k,divisor)}
   }
   const photoFrame=gl.createFramebuffer(),studio=gl.createFramebuffer(),film=[gl.createRenderbuffer(),gl.createRenderbuffer()]
-  const wide=tile*ways,tall=tile*4
+  const wide=tile*ways,tall=tile*tiers
   {
    const most=Math.min(4,gl.getParameter(gl.MAX_SAMPLES))
    gl.bindFramebuffer(gl.FRAMEBUFFER,studio)
@@ -823,13 +826,38 @@ globalThis.treeline=(()=>{
    gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,film[1])
    gl.bindFramebuffer(gl.FRAMEBUFFER,null)
   }
+  const levels=Math.log2(tile)-1
   let album=null,room=0,used=0
-  function shelves(count){
-   const next=gl.createTexture();gl.activeTexture(gl.TEXTURE0+CARDS);gl.bindTexture(gl.TEXTURE_2D_ARRAY,next)
-   const levels=Math.log2(tile)-1
-   gl.texStorage3D(gl.TEXTURE_2D_ARRAY,levels,gl.RGBA8,wide,tall,count)
+  // Pictures are packed where the card can (texture-pack.js): the first album
+  // is plain, then its pictures move to a packed one, one per frame. A packed
+  // album cannot be drawn on, so later pictures are drawn on a proof first.
+  let packed=false,proof=null,moving=null
+  function sheet(next){
    gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
    for(const k of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D_ARRAY,k,gl.CLAMP_TO_EDGE)
+   return next
+  }
+  function repack(some){
+   if(!album||!pack?.ready)return
+   if(!moving){
+    // Start a larger album before the last pages are gone.
+    if(packed&&(room>=256||room-used+free.length>=8))return
+    gl.activeTexture(gl.TEXTURE0+CARDS)
+    if(!proof){
+     proof=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D_ARRAY,proof)
+     gl.texStorage3D(gl.TEXTURE_2D_ARRAY,levels,gl.RGBA8,wide,tall,1);sheet(proof)
+    }
+    const count=packed?room+(small?16:32):room
+    moving={count,done:0,next:sheet(pack.shelf(wide,tall,count,levels))}
+   }
+   for(;some>0&&moving.done<used;some--,moving.done++)pack.layer(album,moving.done,moving.next,moving.done,wide,tall,levels,{care})
+   if(moving.done<used)return
+   gl.deleteTexture(album);album=moving.next;room=moving.count;packed=true;moving=null
+  }
+  function shelves(count){
+   if(moving){gl.deleteTexture(moving.next);moving=null}
+   const next=gl.createTexture();gl.activeTexture(gl.TEXTURE0+CARDS);gl.bindTexture(gl.TEXTURE_2D_ARRAY,next)
+   gl.texStorage3D(gl.TEXTURE_2D_ARRAY,levels,gl.RGBA8,wide,tall,count);sheet(next)
    if(album){
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER,photoFrame)
     for(let i=0;i<used;i++)for(let k=0;k<levels;k++){
@@ -853,8 +881,8 @@ globalThis.treeline=(()=>{
    for(let k=0;k<256;k++)if(layers[k]>=0&&!worn.has(k)){free.push(layers[k]);layers[k]=-1}
   }
   function photograph(model,state){
-   if(!free.length&&used===room){if(room)clear();if(!free.length)shelves(room?room+(small?16:32):small?16:32)}
-   const layer=free.length?free.pop():used++,{size,middle,mesh:g}=model,half=[size[0],size[1]]
+   if(!free.length&&used===room){if(room)clear();if(!free.length){if(packed)repack(256);else shelves(room?room+(small?16:32):small?16:32)}}
+   const layer=free.length?free.pop():used++,page=packed?proof:album,at=packed?0:layer,{size,middle,mesh:g}=model,half=[size[0],size[1]]
    gl.bindFramebuffer(gl.FRAMEBUFFER,studio);gl.viewport(0,0,wide,tall)
    gl.clearColor(.75,.5,.5,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
    gl.useProgram(photo.program);pose(photo,model.q)
@@ -868,15 +896,17 @@ globalThis.treeline=(()=>{
     const [start,n]=state===3?g[0].wood:g[0].all;gl.drawElements(gl.TRIANGLES,n,gl.UNSIGNED_INT,start*4)
    }
    gl.bindFramebuffer(gl.READ_FRAMEBUFFER,studio);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,photoFrame)
-   gl.framebufferTextureLayer(gl.DRAW_FRAMEBUFFER,gl.COLOR_ATTACHMENT0,album,0,layer)
+   gl.framebufferTextureLayer(gl.DRAW_FRAMEBUFFER,gl.COLOR_ATTACHMENT0,page,0,at)
    gl.blitFramebuffer(0,0,wide,tall,0,0,wide,tall,gl.COLOR_BUFFER_BIT,gl.NEAREST)
    halve??=[gl.createFramebuffer(),gl.createFramebuffer()]
-   for(let k=1;k<Math.log2(tile)-1;k++){
-    gl.bindFramebuffer(gl.READ_FRAMEBUFFER,halve[0]);gl.framebufferTextureLayer(gl.READ_FRAMEBUFFER,gl.COLOR_ATTACHMENT0,album,k-1,layer)
-    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,halve[1]);gl.framebufferTextureLayer(gl.DRAW_FRAMEBUFFER,gl.COLOR_ATTACHMENT0,album,k,layer)
+   for(let k=1;k<levels;k++){
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER,halve[0]);gl.framebufferTextureLayer(gl.READ_FRAMEBUFFER,gl.COLOR_ATTACHMENT0,page,k-1,at)
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,halve[1]);gl.framebufferTextureLayer(gl.DRAW_FRAMEBUFFER,gl.COLOR_ATTACHMENT0,page,k,at)
     gl.blitFramebuffer(0,0,wide>>k-1,tall>>k-1,0,0,wide>>k,tall>>k,gl.COLOR_BUFFER_BIT,gl.LINEAR)
    }
    gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+   if(packed)pack.layer(proof,0,album,layer,wide,tall,levels,{care})
+   if(moving&&layer<moving.done)pack.layer(page,at,moving.next,layer,wide,tall,levels,{care})
    return layer
   }
   function build(id){
@@ -997,7 +1027,8 @@ globalThis.treeline=(()=>{
     wanted.pop();if(q.stamp!==lastStamp)fill(q)
     done++
    }
-   stats.waiting=wanted.length;stats.squares=squares.size
+   repack(1)
+   stats.waiting=wanted.length;stats.squares=squares.size;stats.pictures=used;stats.packed=packed
    if(done)stats.gather=performance.now()-began
    return done
   }
