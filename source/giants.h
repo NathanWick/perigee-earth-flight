@@ -16,6 +16,12 @@ int start[limit],stop[limit],gem[limit],endGem[limit],last;
 int firstPart[limit][6],afterPart[limit][6],struckPart;
 U ruined[limit];
 API(giantRuin) U* ruinData(){return ruined;}
+// A limb that has come off takes a slot behind the walking guardians. Its row
+// says where the old body would stand if it had fallen with the limb, and
+// this says which part it is, how that body is turned (x, y, z, w) and how
+// much dust still rolls away from the landing.
+float lies[limit][6];
+API(giantLies) float* lieData(){return lies[0];}
 struct Region {
  int i,j,from;
  // The face and the crown are both the head, drawn one after the other.
@@ -268,6 +274,42 @@ void colossus(float *q,int id){
   }
  }
 }
+// The same limb, drawn by the same code that drew it on the shoulder.
+void fallen(float *q,int id){
+ const float *l=lies[id],x=l[1],y=l[2],z=l[3],w=l[4];
+ V at={q[0],q[1],q[2]};k=q[3];age=T;
+ // The middle of the limb, for distance and the edge of the view.
+ V mid=at+(V{2*(x*z+w*y),2*(y*z-w*x),1-2*(x*x+y*y)})*(560*k);
+ const float d=root(sq(mid.x-X)+sq(mid.y-Y));
+ low=d>1180*k||params[144]==2;farRig=d>4200*k&&!params[254];
+ if(d>12000||!visible(mid,900*k))return;
+ space(at,0,k,d);
+ axisX=V{1-2*(y*y+z*z),2*(x*y+w*z),2*(x*z-w*y)}*k;
+ axisY=V{2*(x*y-w*z),1-2*(x*x+z*z),2*(y*z+w*x)}*k;
+ axisZ=V{2*(x*z+w*y),2*(y*z-w*x),1-2*(x*x+y*y)}*k;
+ fade=gpu&&h<3600?0:sat(fog(d)*.42f+sm(8300,12000,d)*.97f);
+ start[id]=count;
+ memset(afterPart[id],0,sizeof afterPart[id]);
+ if(id<boned)memset(bones[id],0,sizeof bones[id]);
+ const float bob=q[10],lean=q[11];
+ Stance s={q,id,q[6],q[9],bob,lean,0,false,pos(lean,0,775+bob),pos(lean,0,860+bob),int(l[0])};
+ const int kind=int(q[5])&3;
+ if(!kind)cairn(s);else if(kind==2)beacon(s);else if(kind==3)bellwether(s);else vesper(s);
+ stop[id]=count;
+ if(gpu)for(int i=start[id];i<count;i++)if((verts[i].c>>24)==255)
+  verts[i].c=(verts[i].c&0xffffff)|(U(66+id)<<24);
+ if(l[5]>0){
+  const Reach r=armOf(s,l[0]==2?1:-1);
+  const float u=1-l[5],spread=1-sq(1-u),out=sm(1,.45f,u)*sm(0,.05f,u);
+  for(int j=0,n=farRig?9:24;j<n;j++){
+   const float a=TAU*rand1(j+12),f=rand1(j+31),g=(j+.5f)/n*2;
+   V p=g<1?mix(r.a,r.b,g):mix(r.b,r.c,(g-1)*1.3f);p=p+modelTile;p.z=elevation(p.x,p.y);
+   const float reach=k*(60+(190+120*f)*spread);
+   p=p+V{cos1(a)*reach,sin1(a)*reach,k*(12+(34+70*f)*root(u))}-modelTile;
+   puff(p,k*(44+(70+50*f)*spread),.66f*out,mix(soil,sand,.35f*f));
+  }
+ }
+}
 void projectile(float *q){
  V p={q[0],q[1],q[2]},landing={q[3],q[4],q[5]};
  float t=q[6],a=q[7],r=q[8];
@@ -358,11 +400,11 @@ void draw(){
  int n=mn(limit,params[252]);
  for(int i=0;i<n;i++){
   start[i]=stop[i]=gem[i]=endGem[i]=-1;
-  colossus(bodies[i],i);
+  if(lies[i][0])fallen(bodies[i],i);else colossus(bodies[i],i);
  }
  for(int i=0;i<mn(28,params[253]);i++)projectile(shots[i]);
  last=count;
- for(int i=0;i<n;i++)if(start[i]>=0)company(bodies[i],i);
+ for(int i=0;i<n;i++)if(start[i]>=0&&!lies[i][0])company(bodies[i],i);
  drawPuffs();
 }
 // Intersect the actual view-space triangles, once per shot. Positive indices
