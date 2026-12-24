@@ -1813,8 +1813,8 @@ void coat(int start,int type,float x,float y,float z,float yaw,float size,U id,f
  if(care::bandage(id)&&!shadowPass)care::wrap(start,anchor,dir,size*.105f);
 }
 #include "winter.h"
-#include "christmas.h"
 #include "storms.h"
+#include "christmas.h"
 #include "seismic.h"
 #include "event-view.h"
 #include "fleet-view.h"

@@ -1,9 +1,9 @@
-// The trailer on /homepage: parts are joined and cut to the range a browser
+// The trailers on /homepage: parts are joined and cut to the range a browser
 // asks for, and the list of parts matches the files that ship.
 import {readFileSync as read,statSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {film} from '../worker/film.js'
-import parts from '../worker/film-parts.js'
+import films from '../worker/film-parts.js'
 const whole=Uint8Array.from({length:1000},(_,i)=>i*7%251),cuts=[0,300,301,1000]
 const fake=cuts.slice(1).map((end,i)=>({path:'/part'+i,size:end-cuts[i]})),opened=[]
 const open=async path=>{
@@ -21,9 +21,11 @@ opened.length=0;await (await ask('bytes=640-650')).arrayBuffer();assert.deepEqua
 const all=await ask();assert.equal(all.status,200);assert.equal(all.headers.get('accept-ranges'),'bytes');assert.deepEqual(new Uint8Array(await all.arrayBuffer()),whole)
 assert.equal((await ask('bytes=1000-')).status,416)
 const head=await ask('bytes=0-9','HEAD');assert.equal(head.status,206);assert.equal((await head.arrayBuffer()).byteLength,0)
-// Cloudflare refuses a static file over 25 MB.
-for(const part of parts){const {size}=statSync('public'+part.path);assert.equal(size,part.size,part.path);assert(size<25*1024*1024,part.path)}
-assert.equal(read('public'+parts[0].path).toString('latin1',4,8),'ftyp')
-// The header must come first, or a browser fetches the whole film to start.
-const start=read('public'+parts[0].path).toString('latin1');assert(start.indexOf('moov')>0&&start.indexOf('moov')<start.indexOf('mdat'))
-console.log('Trailer: '+parts.length+' parts, '+(parts.reduce((n,p)=>n+p.size,0)/1048576).toFixed(1)+' MB')
+for(const [name,parts] of Object.entries(films)){
+ // Cloudflare refuses a static file over 25 MB.
+ for(const part of parts){const {size}=statSync('public'+part.path);assert.equal(size,part.size,part.path);assert(size<25*1024*1024,part.path)}
+ // The header must come first, or a browser fetches the whole film to start.
+ const start=read('public'+parts[0].path).toString('latin1');assert.equal(start.slice(4,8),'ftyp')
+ assert(start.indexOf('moov')>0&&start.indexOf('moov')<start.indexOf('mdat'))
+ console.log(name+': '+parts.length+' parts, '+(parts.reduce((n,p)=>n+p.size,0)/1048576).toFixed(1)+' MB')
+}
