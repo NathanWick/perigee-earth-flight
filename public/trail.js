@@ -2103,8 +2103,8 @@ const trail=(()=>{
    bodies.splice(i,1)
   }
  }
- function blast(amount){
-  playerHit(amount,0,'Boulder')
+ function blast(amount,name='Blast'){
+  playerHit(amount,0,name)
  }
  function kit(){
   // A borrowed look rides in the fraction of the tool number, which older

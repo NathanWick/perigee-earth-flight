@@ -11,6 +11,8 @@ API(boneData) float* boneData(){return bones[0][0];}
 // The low bits of red and green name the joint. The renderer reads them back.
 void bind(int id,int from,Bone b,V at,float pitch=0){
  if(!gpu)return;
+ // Everything above the hips bows with them.
+ if(b==TRUNK||b>=UPPER_L)pitch-=gaits[id][9];
  if(id<boned){
   V p=at-ground;p.z=p.z+ground.z-bodies[id][2];
   float s=sin1(bodies[id][4]),c=cos1(bodies[id][4]);
@@ -36,14 +38,26 @@ float noise3(V p){
 }
 float crease(V p){return 1-ab(2*noise3(p)-1);}
 
+// A bow from the hips and a turn of the waist, for a direction in the body.
+V turned(const float *g,V v){
+ const float c=cos1(g[9]),s=sin1(g[9]),d=cos1(g[11]),e=sin1(g[11]),x=v.x*c+v.z*s;
+ return {x*d-v.y*e,x*e+v.y*d,v.z*c-v.x*s};
+}
+// Where the stride and the bow take a point of the upright body.
+constexpr float hinge=430;
+V carry(const float *g,V p){
+ V v=turned(g,{p.x-g[2]*p.y,p.y+g[2]*p.x+g[1]*(p.z-410)+g[0],p.z-g[1]*p.y-hinge});
+ return {v.x+g[10],v.y,v.z+hinge+g[8]};
+}
 // The hips and everything above them in mid stride. The same as `twist` in
 // giants.js, which places the rider, the crown and the climb.
 struct Torso {
  V x=axisX,y=axisY,z=axisZ,o=origin;
  Torso(int id){
   const float *g=gaits[id];
-  axisX=x+y*g[2];axisY=y-x*g[2]-z*g[1];axisZ=z+y*g[1];
-  origin=o+y*(g[0]-410*g[1])+z*g[8];
+  auto world=[&](V v){return x*v.x+y*v.y+z*v.z;};
+  axisX=world(turned(g,{1,g[2],0}));axisY=world(turned(g,{-g[2],1,-g[1]}));axisZ=world(turned(g,{0,g[1],1}));
+  origin=o+world(carry(g,{0,0,0}));
  }
  ~Torso(){axisX=x;axisY=y;axisZ=z;origin=o;}
 };
