@@ -3,10 +3,10 @@
 const spawnLife=(()=>{
  const animals=new Map(),lifetime=180,limit=48
  let mesh,pending
- const scale=t=>wildlife[t-27]?.[2]??[1,1.16,1.4,.75,1,1.25,.5,1.5,.98,.84,1,.16,1,1,1,1,1,1,1,1,1,.5,.9,.26,1,1,1.35][t]
+ const scale=t=>lifeProfiles[t]?.tame
  const clearance=t=>[13,14].includes(t)?4.1:family(t)==='Birds'?2.5:Math.max(1,1.6*scale(t))
  const radius=t=>Math.min(1.55,Math.max(.25,scale(t)*.58))
- const aquatic=t=>t===12||t===24||t>=27&&t<=58||t>=140||t===77
+ const aquatic=t=>lifeProfiles[t].habitatType==='aquatic'
  // A walker that is already against something may leave it.
  function findFloor(x,y,z,t,from){
   if(aquatic(t)&&mesh.waterDepth(x,y)<.42+.75*scale(t))return
@@ -27,7 +27,7 @@ const spawnLife=(()=>{
   if(globalThis.worldContent?.speciesEnabled?.(t)===false)return reject('Enable its wildlife pack first')
   if(!mesh||!s.walk||(s.body||0)!==(globalThis.groundId||0)||s.climb||s.trip||s.jump>32)return reject('Spawn on foot or fly lower than 32 m')
   const [x,y]=alpine.local(s),z=s.swim?alpine.line(s):alpine.height(s),k=scale(t)
-  const size=family(t),tiny=size==='Bugs'||[94,96,97,98].includes(t)
+  const size=family(t),tiny=size==='Bugs'
   const aim=(1.72+s.jump-(s.crouch||0))/Math.tan(s.tilt)
   const d=egg&&s.tilt>.16?Math.max(2,Math.min(9,aim)):tiny?2.5:Math.max(3.6,2.85*k,[13,14].includes(t)?7:0)
   // Test the line of sight and the complete footprint before placing.
@@ -54,7 +54,7 @@ const spawnLife=(()=>{
     return
    }
    liveWorld.post(event)
-   const flying=size==='Birds'||[11,23,79,80,81].includes(t)
+   const flying=!!lifeProfiles[t].fly
    const center=aquatic(t)?mesh.diveLevel(u,v,k,0):flying?1.55:tiny?.24:t===14?2.2:t===13?1.5:Math.min(1.18,.72*k)
    s.tilt=Math.min(1.27,Math.atan2(alpine.height(s)+1.72+s.jump-(s.crouch||0)-h-center,dist))
    s.yaw=yaw
@@ -164,7 +164,7 @@ const spawnLife=(()=>{
    }
    if(Math.hypot(r.x-x,r.y-y)>range)continue
    if(r.down||mounted.has(id))continue
-   const wing=r.type===10||r.type===11||r.type>=21&&r.type<=23||r.type>=79&&r.type<=86||r.type>=126&&r.type<=131
+   const wing=lifeProfiles[r.type].fly==='free'&&lifeProfiles[r.type].response!=='bold'
    if(!survey&&wing&&!r.fright&&s.walk&&s.jump<1.5&&s.v>1&&age>1&&Math.hypot(r.x-x,r.y-y)<4.6&&Math.abs((s.feet??r.z)-r.z)<2.7){
     const dir=Math.atan2(r.y-y,r.x-x)
     for(const other of animals.values()){

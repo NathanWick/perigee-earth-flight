@@ -6,7 +6,7 @@ globalThis.fieldItems=(()=>{
  // [head, stick] is one recipe in the same system as other lashings.
  const lashings=[[7,8],[2,11],[4,12],[6,13],[5,14]]
  const bird=o=>family(o.type)==='Birds'
- const horns=o=>/deer|elk|moose|bison|buffalo|goat|ibex|sheep|antelope|gazelle|kudu|oryx|rhino|yak|caribou/i.test(species[o.type])&&!o.dehorned&&(globalThis.wildTraits?.of(o)?.horn??1)>0
+ const horns=o=>['antler','rack','ram','ibex','cow','goat'].includes(lifeProfiles[o.type]?.sexes.horn)&&!o.dehorned&&(globalThis.wildTraits?.of(o)?.horn??1)>0
  const name=o=>o.patient?(o.patient.kind?characters.name(o.patient.id,o.patient.kind):species[o.type])+' · Injured':!o.kind?species[o.type]:[7,8,10].includes(o.kind)?species[o.type]+' '+names[o.kind].toLowerCase():rock(o)?'Rock':names[o.kind]
  const TAU=2*Math.PI
  // Measured bounds of the resting rig at scale 1, in metres. The centre is

@@ -35,14 +35,12 @@ const trail=(()=>{
  if(state.condition?.length!==6||!Array.isArray(state.condition)||!state.condition.every(v=>v>=0&&v<=1))state.condition=whole()
  const traits=species.map((name,t)=>{
   const profile=typeof lifeProfiles==='undefined'?null:lifeProfiles[t]
-  const bird=/bird|eagle|flamingo|parrot|macaw|starling|duck|swan|owl|puffin|toucan|peacock|fisher|penguin/i.test(name)
-  const bear=/bear/i.test(name),heavy=/bison|elephant|rhino|hippo|whale|giraffe|walrus/i.test(name)
-  const size=profile?.scale||1
+  const build=profile?.build,bear=build==='bear',size=profile?.scale||1
   const definition=globalThis.worldContent?.profile?.('animal',t)
-  const max=definition?.hp??(bear?155:heavy?206:bird?30:Math.max(14,Math.round(60*size)))
+  const max=definition?.hp??profile?.hp??60
   const bold=bear||profile?.response==='bold'&&size>=.75
   const hunt=bold&&(bear||profile?.food==='hunt')
-  return {bird,bear,low:/snake|alligator|crocodile|lizard|gecko|iguana|salamander/i.test(name),max,bold,hunt,scale:size,damage:definition?.damage??(bear?29:heavy?34:Math.round(10+6*size))}
+  return {bird:build==='bird',bear,low:build==='crawler',max,bold,hunt,scale:size,damage:definition?.damage??profile?.bite??16}
  })
  const maxHealth=o=>o.kind?traitsOf(o).health:traits[o.type]?.max||60
  // Which plan in things.bodies a character or an animal has.
