@@ -864,6 +864,7 @@ body #hud #controlDock :is(#exit,#interact,#objectUse){pointer-events:auto}
 #eventStrip span{color:#b3ccdb;text-align:right;flex:none;max-width:60%}
 #eventStrip span:empty{display:none}
 #eventStrip p{flex-wrap:wrap}
+#eventPage #eventList button{border-radius:18px}
 #eventPage .fineLine{grid-column:1;font-size:12px;opacity:.85}
 #eventStrip small+small{margin-top:-7px}
 #eventStrip small{flex-basis:100%;margin-top:-8px;color:#b3ccdb;font-size:11px;font-weight:500}

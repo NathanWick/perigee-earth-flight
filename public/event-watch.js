@@ -235,7 +235,7 @@ globalThis.eventWatch=(()=>{
   name.textContent=e.name
   note.textContent=(off?'Paused':'Running')+(off?'':' · '+described(e))+(off||r||!hit?'':' · Impact '+hit.score+' · '+hit.ms.toFixed(1)+' ms a frame')+(r?' · '+cost(r):'')+(state?.detail?'':state?.pulse?' · Refreshed: '+state.pulse.toLowerCase():'')
   b.append(name,note)
-  if(state?.detail)for(const words of [...fine(e),state.detail.farther]){
+  if(state?.detail)for(const words of [...fine(e),state.detail.farther.replace(/^(?=\d)/,'By distance: ')]){
    if(!words)continue
    const line=document.createElement('small');line.className='fineLine';line.textContent=words;b.append(line)
   }
