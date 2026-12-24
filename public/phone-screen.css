@@ -3,7 +3,7 @@
 #handTool,body:not(.clear-view) #trayCrouch,#timberMore{display:none}
 body.clear-view{--safe-b:max(14px,env(safe-area-inset-bottom));--safe-l:max(16px,env(safe-area-inset-left));--safe-r:max(14px,env(safe-area-inset-right));--safe-t:max(12px,env(safe-area-inset-top))}
 /* Readouts, maps and hints. The menu has them. */
-body.clear-view #hud :is(#fpsCounter,#speedometer,#fieldStatus,#miniMap,#toolBadge,#toolHint,#controlCard,#footHints,#flightHints,#padHints,#course,#optics,#travelButton,#bondButton,#route,#pacing,#chop,#contextAction,#dash){display:none!important}
+body.clear-view #hud :is(#fpsCounter,#speedometer,#fieldStatus,#miniMap,#toolBadge,#toolHint,#controlCard,#footHints,#flightHints,#padHints,#course,#optics,#travelButton,#bondButton,#route,#pacing,#chop,#contextAction,#dash):not(.mountActions){display:none!important}
 body.clear-view #hud #condition:not(.alert){display:none!important}
 body.clear-view.walking #hud .meter{display:none!important}
 body.clear-view #shade{background:none}
@@ -43,6 +43,12 @@ body.clear-view.tray-open #hud #useItem{visibility:hidden}
 /* What is next to the player: a person, a door, the ship. */
 body.clear-view.walking #hud #controlDock{--base:calc(var(--safe-b) + 112px);left:var(--safe-l)}
 body.clear-view #hud #controlDock :is(#exit,#interact) kbd{display:none}
+/* Something big enough to climb on, or its reins. */
+body.clear-view.walking #hud #controlDock .mountActions{width:auto;display:flex;flex-wrap:wrap;gap:6px;border:0;background:none;box-shadow:none;padding:0}
+body.clear-view.walking #hud #controlDock .mountActions[hidden]{display:none!important}
+body.clear-view.walking #hud #controlDock .mountActions strong{width:100%;text-shadow:0 1px 4px #000}
+body.clear-view.walking #hud #controlDock .mountActions kbd{display:none}
+body.clear-view.walking #hud #controlDock .mountActions button{min-height:44px;padding:0 16px;border-radius:22px}
 /* Its words are all about keys. */
 body.clear-view #godView #godGuide{display:none!important}
 /* The dock has a frame only around tools that need one. */

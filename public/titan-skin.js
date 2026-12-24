@@ -164,8 +164,8 @@ globalThis.titanShader=`
       float bend=titanNoise(p/17.+5.);
       vec2 s=titanCrack(p/vec3(13.,8.5,8.)+1.1*bend+.30*titanNoise(p/3.1)),q=pace>0.?titanCrack(p/2.9+.5*titanNoise(p/1.7)):vec2(1.,.5);
       float open=.03+.10*titanNoise(p/9.+8.),gap=1.-smoothstep(.4*open,open+.4*m/11.,s.x),split=(1.-smoothstep(.02,.07+.4*m/2.9,q.x))*step(.62,s.y);
-      height-=yard*.42*gap+pace*.12*split;
-      tone+=yard*(.34*(s.y-.5)-.30*gap)+pace*(.10*(q.y-.5)-.20*split);
+      height-=.42*gap*SHOW(.32)+.12*split*SHOW(.13);
+      tone+=yard*(.34*(s.y-.5)-.30*gap)+pace*(.10*(q.y-.5)-.20*split*SHOW(1.1));
       // Moss keeps to the damp joints.
       col=mix(col,vec3(.19,.24,.10)*(.4+1.2*dot(col,vec3(.4))),.6*yard*gap*smoothstep(.35,.6,bend));
       // Lichen on the older slabs, in rings a few steps across.
@@ -174,7 +174,7 @@ globalThis.titanShader=`
      }else if(family==1){
       vec2 s=titanCrack(p/vec3(6.4,6.4,4.6)+.25*titanNoise(p/3.)),q=pace>0.?titanCrack(p/1.5):vec2(1.,.5);
       float fold=1.-smoothstep(.01,.11+.4*m/6.4,s.x),line=1.-smoothstep(.02,.15+.4*m/1.5,q.x);
-      height-=yard*.42*fold+pace*.09*line;
+      height-=.42*fold*SHOW(.24)+.09*line*SHOW(.13);
       // Worn pale on top of every cell, dark in the folds.
       tone+=yard*(.26*smoothstep(.08,.5,s.x)-.30*fold+.12*(s.y-.5))+pace*(.10*smoothstep(.05,.4,q.x)-.22*line);
      }else{
@@ -185,10 +185,10 @@ globalThis.titanShader=`
       float open=smoothstep(.55,.8,flatness.z)*metal;
       vec2 big=abs(fract(at/vec2(21.,14.))-.5)*vec2(21.,14.);
       float joint=smoothstep(.34+m,.10,min(10.5-big.x,7.-big.y)),bolt=1.-smoothstep(.22,.34+m,length(vec2(10.5,7.)-big-vec2(.9)));
-      tone+=yard*open*(.16*(titanHash(vec3(floor(at/vec2(21.,14.)),5.))-.5)-.5*joint+.25*bolt);height+=yard*open*(.10*bolt-.12*joint);
+      tone+=yard*open*(.16*(titanHash(vec3(floor(at/vec2(21.,14.)),5.))-.5)-.5*joint+.25*bolt);height+=open*(.10*bolt-.12*joint)*SHOW(.3);
       vec2 cell=at/.9,id=floor(cell),in2=fract(cell)-.5;in2=mod(id.x+id.y,2.)<1.?vec2(in2.x+in2.y,in2.x-in2.y):vec2(in2.x-in2.y,in2.x+in2.y);
       float bar=(1.-smoothstep(.40,.50,abs(in2.x)))*(1.-smoothstep(.07,.13+m,abs(in2.y)))*SHOW(.8);
-      height+=.03*bar*open;tone+=.20*bar*open;
+      height+=.03*bar*open*SHOW(.12);tone+=.20*bar*open;
      }
     }
     float near=SHOW(.42),nearest=SHOW(.09);
