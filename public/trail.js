@@ -1913,7 +1913,11 @@ const trail=(()=>{
    if(audio)trailSound('stone',1.18)
    return
   }
-  if(!victim)return
+  if(!victim){
+   // A game's own things are met last.
+   if(globalThis.games?.slash([x,y,c[21]+1.72+(s.jump||0)-(s.crouch||0)],[c[13],c[14],c[15]],heavy?3.1:2.6,heavy?1.32:.94)){hitUntil=clock+.18;if(audio)trailSound('stone',1.18)}
+   return
+  }
   if(!victim.kind&&isFox(victim.type)&&typeof companions!=='undefined'&&companions.foxCall){
    if(foxInReach(victim.ref||victim.id)!=null){hitUntil=clock+.18;companions.foxCall()}
    return
