@@ -28,7 +28,7 @@ float distance(float x,float y,float z){return root(sq(x-X)+sq(y-Y)+sq(z-Z));}
 // triangles a build makes are kept when the Skin goes out of scope.
 constexpr int room=1<<18,slots=1024;
 Vert kept[room];unsigned long long head;
-struct Entry {U id,look;float at,yaw;int n;unsigned long long from;} entries[slots];
+struct Entry {U id,look;float at,yaw,wait;int n;unsigned long long from;} entries[slots];
 bool whole=false; // Keep triangles beyond the edge of the view while building.
 int built,reused;
 API(noticeCount) int noticeCounted(int what){return what?reused:built;}
@@ -43,14 +43,15 @@ Entry &entry(U id){
 }
 struct Skin {
  bool held=false,keep=false;
- U id,look;V foot;float yaw;int start;
+ U id,look;V foot;float yaw,pause;int start;
  // `foot` is in camera space and `heading` turns about it. Between two builds
- // both keep changing. A change of `look` or `fresh` builds anew.
- Skin(U n,U shape,V p,float heading,float wait,bool fresh=false):id(n),look(shape),foot(p),yaw(heading),start(count){
+ // both keep changing. A change of `look`, `fresh`, or a sudden start or zoom
+ // that makes the wait much shorter builds anew.
+ Skin(U n,U shape,V p,float heading,float wait,bool fresh=false):id(n),look(shape),foot(p),yaw(heading),pause(wait),start(count){
   if(wait<=1.5f*frame||shadowPass||guard>0||completeRig||whole)return;
   keep=true;
   auto &e=entry(id);
-  if(fresh||e.id!=id||e.look!=look||e.at>T||due(id,T-e.at,wait)||head-e.from>room){whole=true;return;}
+  if(fresh||e.id!=id||e.look!=look||e.at>T||wait<.5f*e.wait||due(id,T-e.at,wait)||head-e.from>room){whole=true;return;}
   held=true;
  }
  // Called where the thing would have been drawn.
@@ -75,7 +76,7 @@ struct Skin {
   if(n>room/4){e.id=0;return;}
   // A piece never wraps around the end of the ring.
   if((head&(room-1))+n>room)head+=room-(head&(room-1));
-  e={id,look,T,yaw,n,head};
+  e={id,look,T,yaw,pause,n,head};
   Vert *to=kept+(head&(room-1));head+=n;
   for(int i=0;i<n;i++){
    const V p=verts[start+i].p-foot;

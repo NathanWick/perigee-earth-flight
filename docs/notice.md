@@ -29,7 +29,7 @@ if(skin.held)skin.place();
 else drawIt();
 ```
 
-`look` is any number that changes when the drawing must be made anew at once, such as the level of detail, clothes or a held tool. Leave out anything smaller than the drawing itself: a thing that is one stored mesh on the graphics chip gains nothing.
+`look` is any number that changes when the drawing must be made anew at once, such as the level of detail, clothes or a held tool. When it suddenly moves faster, or the lens zooms in, it is drawn anew at once by itself. Leave out anything smaller than the drawing itself: a thing that is one stored mesh on the graphics chip gains nothing.
 
 ## Measure
 

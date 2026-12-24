@@ -14,6 +14,8 @@ function world({rain=0,near=()=>false,ground=0,say=()=>{}}={}){
   g,{hydro:()=>m,local:q=>[q.x,q.y],notice:m.noticeWait},{godEdit(x,y,r,k){assert.equal(k,48);edits.push([x,y,r]);return m.edit(x,y,r,k)?'e'+edits.length:null}},{timberNear:near},'',say)
  return {fire,edits,records,smoke,g}
 }
+// One frame through an ordinary lens, which decides how much shows from afar.
+new Float32Array(m.memory.buffer,m.config(),17).set([0,0,1.72,1,0,-1,1.235,1,0,0,0,0,1,0,1,0,0]);m.prepareFrame(960,540,2,0);m.finishFrame()
 const actor={rain:0}
 function run(w,limit=900){
  let t=0,batches=0,peak=0
