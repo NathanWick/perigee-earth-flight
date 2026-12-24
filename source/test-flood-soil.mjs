@@ -73,7 +73,7 @@ console.log('Surface tin → damp soil → dry soil, hold and reload passed')
 // The same status row runs on the weather HUD. Polling must be read-only,
 // and a sleeping pool or a moisture timer must never keep the label up.
 const play=readFileSync('public/play.js','utf8')
-const air=Function('globalThis',readFileSync('public/atmosphere.js','utf8')+';return globalThis.atmosphere')({})
+const air=Function('globalThis',readFileSync('public/layers.js','utf8')+'\n'+readFileSync('public/atmosphere.js','utf8')+';return globalThis.atmosphere')({})
 const row={hidden:true,textContent:'',replaceChildren(...list){this.textContent=list.filter(e=>e.tag==='b').map(e=>e.value).join(' · ')}},world={atmosphere:air,worldEvents:{}}
 const watch={shown:false,barred:false,since:()=>({gone:1}),span:()=>'0:01 so far'}
 const show=Function('s','alpine','globalThis','$','eventWatch','worldEvents','lineElement',play.slice(play.indexOf('let nextActivity='),play.indexOf('function hud()'))+';return showActivity')(view,alpine,world,()=>row,watch,world.worldEvents,(tag,value)=>({tag,value}))
