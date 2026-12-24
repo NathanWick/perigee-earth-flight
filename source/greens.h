@@ -70,6 +70,36 @@ void zoo(double west,double south){
   }
  }
 }
+// Reeds in a few stands along the rim of a natural pond, and lilies in its
+// shallows. Most of the shore stays open for whoever comes to drink.
+void shores(double west,double south){
+ const float side=squares[Field];
+ for(int k=0;k<4;k++){
+  const float cx=float(west)+(k&1?side:0),cy=float(south)+(k&2?side:0);
+  if(k&1&&fl(cx/ponds::step)==fl(float(west)/ponds::step)||k&2&&fl(cy/ponds::step)==fl(float(south)/ponds::step))continue;
+  const auto *p=ponds::square(int(fl(cx/ponds::step)),int(fl(cy/ponds::step)));
+  if(!p||ab(p->x-float(west)-side/2)>side/2+1.3f*p->r+1||ab(p->y-float(south)-side/2)>side/2+1.3f*p->r+1)continue;
+  const U id=seed(p->i,p->j);const float snow=winterCover(p->x,p->y);
+  const int stands=2+int(3*rand1(id+31)),pads=int(p->r*1.6f);
+  for(int n=0;n<stands*26;n++){
+   const U h=hash(id+7*n);const int s=n%stands;
+   const float a=TAU*(s+.6f*rand1(id+40+s))/stands+(.16f+.2f*rand1(id+50+s))*(rand1(h)+rand1(h+1)-1)*2;
+   // Walk out from the middle to the waterline, then half a metre either way.
+   float r=p->r;for(int q=0;q<3;q++)r-=ponds::edge(*p,p->x+r*cos1(a),p->y+r*sin1(a));
+   r+=1.3f*rand1(h+2)-.95f;
+   const float x=p->x+r*cos1(a),y=p->y+r*sin1(a);
+   if(modified(fl(x),fl(y))||sculpt::worked(fl(x),fl(y))||tracks::hit(x,y))continue;
+   if(auto q=put(x,y,west,south,terrainZ(x,y)-.04f,.55f+.5f*rand1(h+3),TAU*rand1(h+4),1,Reeds,h))q->snow=.6f*snow;
+  }
+  for(int n=0;n<pads;n++){
+   const U h=hash(id+7*n+3001);const float a=TAU*rand1(id+61)+1.5f*(rand1(h)+rand1(h+1)-1),r=p->r*(.5f+.36f*rand1(h+2));
+   const float x=p->x+r*cos1(a),y=p->y+r*sin1(a);
+   if(ponds::edge(*p,x,y)>-1.4f||snow>.3f)continue;
+   const float deep=waterDepth(x,y);
+   if(deep>.3f)put(x,y,west,south,terrainZ(x,y)+deep+.01f,.8f+.6f*rand1(h+3),TAU*rand1(h+4),1,Lily,h);
+  }
+ }
+}
 // The player's beds. Illness shows in the colour, in spots and in how the
 // leaves hang. Seeds and the loose soil stay with orchard::draw.
 void garden(double west,double south){
@@ -149,14 +179,14 @@ API(greensFill) int fillSquare(int layer,int i,int j){
  if(layer==Sea){if(coastReady&&!planet::id)reef(west,south);return filled;}
  if(planet::id)return 0;
  if(layer==Loose){garden(west,south);feed(west,south);cushions(west,south);}
- else {if(farmland::site>=0)farm(west,south);zoo(west,south);}
+ else {if(farmland::site>=0)farm(west,south);zoo(west,south);if(ponds::on)shores(west,south);}
  return filled;
 }
 // Is there anything in reach that needs a list?
 API(greensField) int fields(double x,double y,float r){
  if(planet::id||h>90)return 0;
  const float u=float(y-farmland::Y0),v=float(x-farmland::X0);
- return (farmland::site>=0&&u>-r&&u<farmland::length+r&&ab(v)<farmland::width+r)||(sanctuary::open()&&sq(x-280)+sq(y)<sq(220+r));
+ return (farmland::site>=0&&u>-r&&u<farmland::length+r&&ab(v)<farmland::width+r)||ponds::within(x,y,r)||(sanctuary::open()&&sq(x-280)+sq(y)<sq(220+r));
 }
 API(greensLoose) int loose(){return h<90&&(orchard::plots[0]>0||farmland::nFeed>0||commons::size>0);}
 // The round bushes and flower cushions of buildings, pens and town gardens.

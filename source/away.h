@@ -138,7 +138,7 @@ void live(Agent &o,int t,float k,const Routine &r,double x,double y){
    o.x+=(o.gx-o.x)*(move/d);o.y+=(o.gy-o.y)*(move/d);
    o.phase+=move*2.18f/mx(.24f,k);
   }else if(o.action==Drink)yaw=o.toward;
-  if(o.action==Drink){o.thirst=mx(0,o.thirst-.16f*step);o.lastSip=from+step;o.drank=true;o.sips=0;}
+  if(o.action==Drink){o.thirst=mx(0,o.thirst-.16f*step);o.lastSip=from+step;quenched(o);}
   if(o.action==Eat){o.hunger=mx(0,o.hunger-(o.feeding?.13f:.023f)*step);o.lastBite=from+step;o.ate=true;}
   spend(o,t,step);
   from+=step;

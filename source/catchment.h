@@ -469,7 +469,7 @@ void step(float dt){
 }
 // Sample the history at arrival time, so a second edit cannot pop the
 // far end back to normal. 't' is measured in original survey orientation.
-float loss(Id id,float t,float *blend=nullptr){
+float loss(Id id,float t,float *blend){
  float reduction=0;
  for(int j=head[bucket(id)]-1;j>=0;j=links[j].next){
   auto &l=links[j];if(l.id!=id)continue;
@@ -533,6 +533,13 @@ float drained(float x,float y){
  float blend=0,edge=0,part=at(x,y,blend,edge);
  return part<=0||blend<=0?0:mn(basinDepth(x,y,edge,false),part*4.25f)*blend;
 }
+// The river's address here, in metres along it, for the stretches between dams.
+bool place(int x,int y,Id &id,float &metres){
+ if(land(x,y)<.12f)return false;
+ auto &a=address(x,y);id=a.id;if(id<0)return false;
+ metres=id<reserve?a.t*length(int(id)):a.t;return true;
+}
+float lossAt(Id id,float metres){return loss(id,id<reserve?metres/mx(1,length(int(id))):metres);}
 // Seconds until dams further up let the water through again.
 float returns(float x,float y){
  if(!near(x,y))return 0;
