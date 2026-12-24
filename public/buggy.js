@@ -623,8 +623,9 @@ const buggy=(()=>{
   return contacts.hull({x:x+f*u+r*v,y:y+f*v-r*u,yaw:b.heading,z,low:-tall,high:tall,
    length:spec.length*cp+h*sp*ca+spec.width*sp*sa,width:spec.width*ca+h*sa})
  }
- // Cars that drive themselves about the city are bodies like any other.
- const strangers=(x,y,r)=>globalThis.routines?.bodies(x,y,r)||[]
+ // Whatever big moves about: cars that drive themselves, a giant's legs. What
+ // has a rig answers below, and people and animals dodge in traffic.js.
+ const strangers=(x,y,r)=>typeof things==='undefined'?[]:things.around(x,y,r,['item','animal','person']).filter(o=>!o.rig)
  const others=q=>{
   const list=fleet().filter(o=>o!==q)
   if(s.rover&&s!==q&&!s.rover.sub)list.unshift(s)
@@ -1202,7 +1203,7 @@ const buggy=(()=>{
    hits.push(t.fixed?c:{...c,timber:t})
   }
   for(const o of b.toppled?near.columns.concat(near.stones):near.columns)for(const h of bar?[hull,bar]:[hull]){
-   const c=contacts.column(h,o,travel+.05)
+   const c=contacts.touch(h,o,travel+.05)
    if(c&&c.gap<=travel)hits.push({...c,column:o})
   }
   // A wall is felt at many points of one bumper. Take the nearest first, and
@@ -1221,7 +1222,7 @@ const buggy=(()=>{
    if(c&&c.gap<=travel)hits.push({...c,rig:o})
   }
   for(const o of strangers(x,y,7+travel)){
-   const c=contacts.pair(hull,o.hull)
+   const c=contacts.touch(hull,o,travel+.05)
    if(c&&c.gap<=travel)hits.push({...c,body:o})
   }
   for(let pass=0;pass<3;pass++)for(const hit of hits){
@@ -1242,7 +1243,7 @@ const buggy=(()=>{
      shove(o,-nx,-ny,j,hit.x,hit.y,hit.z)
     }else if(hit.body){
      j=contacts.impulse(speed,own/spec.mass,1.5/hit.body.mass,.06)
-     bruise(q,b,spec,nx,ny,hit,speed*.55);hit.body.strike(-nx,-ny,j,hit.x,hit.y)
+     bruise(q,b,spec,nx,ny,hit,speed*.55);hit.body.strike?.(-nx,-ny,j,hit.x,hit.y)
     }else{
      const pushed=hit.timber&&timber.strikeTimber?.(hit.timber,-nx,-ny,into,speed,spec.mass/own,hit.x,hit.y)
      if(pushed){free=pushed.moved;j=pushed.impulse}
@@ -1276,7 +1277,7 @@ const buggy=(()=>{
   const now=performance.now()/1000,range=length+1.5
   if(!lens||now-lens.at>.25||Math.hypot(x-lens.x,y-lens.y)>1)lens={...lens,x,y,at:now,
    list:kit.hullTimber?.(x,y,range,z)||[],
-   columns:scenery(x,y,range,s).filter(o=>o.h>.5)}
+   solid:scenery(x,y,range,s).filter(o=>o.h>.5)}
   const ray=off.map(n=>n/length),from=[x,y,z],posts=[]
   let d=k*length
   if(kit.timberRay)for(const {pose:p} of lens.list){
@@ -1286,14 +1287,10 @@ const buggy=(()=>{
    if(post)posts.push(p)
    else d=Math.max(0,hit.depth-.05)
   }
-  const rigs=others(s.rover?s:null).filter(q=>{
-   const [u,v]=alpine.local(q);return Math.hypot(u-x,v-y)<range+3
-  }).map(q=>hullOf(q)).filter(Boolean)
+  const big=lens.solid.concat(typeof things==='undefined'?[]:things.around(x,y,range,['item','animal','person']).filter(o=>o.rig!==s))
   const inside=d=>{
    const [u,v,w]=from.map((n,i)=>n+ray[i]*d)
-   return lens.columns.some(o=>w>o.z-.2&&w<o.z+o.h+.25&&Math.hypot(u-o.x,v-o.y)<o.r+.3)||
-    posts.some(p=>Math.hypot(u-(p[0]+p[3])/2,v-(p[1]+p[4])/2)<p[6]+.3)||
-    rigs.some(h=>{const [f,l]=h.local(u,v);return Math.abs(f)<h.length+.25&&Math.abs(l)<h.width+.25&&w<h.top(f,l)+.25&&w>h.bottom(f,l)-.25})
+   return big.some(o=>contacts.point(o,u,v,w,.27)?.gap<0)||posts.some(p=>Math.hypot(u-(p[0]+p[3])/2,v-(p[1]+p[4])/2)<p[6]+.3)
   }
   while(d>2&&inside(d))d-=.2
   // Close in at once, then ease back out when the way is clear.
@@ -1302,8 +1299,6 @@ const buggy=(()=>{
   lens.d=d;lens.seen=now
   return Math.min(k,d/length)
  }
- // Vehicles near loose pieces, driven or parked.
- const movers=()=>contacts?others(null).filter(q=>!q.rover.sub).map(q=>({hull:hullOf(q,q.rover,0),velocity:[q.east,q.north],speed:q.v})).filter(c=>c.hull).concat((globalThis.routines?.bodies()||[]).map(o=>({hull:o.hull,velocity:o.velocity,speed:Math.hypot(...o.velocity)}))):[]
  // What a driver, or anything that steers for one, can ask of this vehicle.
  function limits(q){
   const spec=specs[q.rover?.kind]
@@ -1796,5 +1791,5 @@ const buggy=(()=>{
   pilot[25]=b.roadster||b.toppled?b.rollAngle:0
   pilot[26]=b.roadster?b.pitchAngle:0
  }
- return {standing,aimed,pierce,movers,limits,trunkHold,specs,bodies,seats,sight,posts,hull:hullOf,toggle,drive,nearby,board,coast,blast,displayFleet,snapshot,validate,restore,label,pose,setGrapple,plow,guide,levelCard,levelPad,levelKey,matchGround,nudgeHeight}
+ return {standing,aimed,pierce,limits,trunkHold,specs,bodies,seats,sight,posts,hull:hullOf,toggle,drive,nearby,board,coast,blast,displayFleet,snapshot,validate,restore,label,pose,setGrapple,plow,guide,levelCard,levelPad,levelKey,matchGround,nudgeHeight}
 })()

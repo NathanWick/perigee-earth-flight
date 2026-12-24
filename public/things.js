@@ -3,7 +3,10 @@
 // it needs:
 //  read(o)   facts: what and where it is, its age, weight, material, condition
 //  near(x,y,r)  outlines within r metres, {kind,x,y,z,h,r,mass,push}. One
-//            upright column each, unless `hull` gives a vehicle's box.
+//            upright column each, unless `hull` gives a vehicle's box or
+//            `bone` one limb of something bigger, a round post from point to
+//            point: [x,y,z,x,y,z,radius,radius]. A mouse has one outline, a
+//            giant one for every limb. One that moves gives its `velocity`.
 //            push(nx,ny,metres,speed) moves it and returns how far it went. No
 //            mind is needed for that.
 //  solid     its outlines stand in the way of all who walk, see place()
@@ -49,8 +52,10 @@ globalThis.things=(()=>{
  function place(m,x,y){
   if(!m.clearSolids)return
   m.clearSolids()
-  for(const k of kinds.values())if(k.solid)for(const {hull:h,...o} of k.near(x,y,170)){
+  for(const k of kinds.values())if(k.solid)for(const o of k.near(x,y,170)){
+   const h=o.hull
    if(h){const low=h.bottom(0,0)-.3;m.solidBox(h.x,h.y,low,h.top(0,0)-low,h.sin,h.cos,h.length,h.width)}
+   else if(o.bone)m.solidBone(...o.bone)
    else m.solidPost(o.x,o.y,o.z,o.h,o.r)
   }
  }
@@ -78,7 +83,7 @@ globalThis.things=(()=>{
   const list=[],[x,y]=alpine.local(s)
   for(const [kind,k] of kinds){
    if(k.hosts)for(const o of k.hosts())list.push(Object.assign(o,{kind}))
-   else if(any&&k.near)for(const o of k.near(x,y,9))if(o.h>.46)list.push(Object.assign(o,{kind,reach:6,name:o.name||names[kind]||kind}))
+   else if(any&&k.near)for(const o of k.near(x,y,9))if(o.h>.46&&!o.bone)list.push(Object.assign(o,{kind,reach:6,name:o.name||names[kind]||kind}))
   }
   return list
  }
@@ -243,7 +248,7 @@ globalThis.things=(()=>{
  // One place, for as long as something still holds it up.
  define('solid',{seats:o=>Math.abs(alpine.hydro().elevation(o.x,o.y)-o.z-o.h)<.6?[{name:'On top',at:[o.x,o.y,o.z+o.h]}]:[]})
  // A walking mountain, in the build of a person but made of stone.
- define('titan',{hosts:()=>typeof giants==='undefined'?[]:giants.hosts?.()||[],seats:o=>giants.seats(o),
+ define('titan',{solid:true,near:(x,y,r)=>typeof giants==='undefined'?[]:giants.solids?.(x,y,r)||[],hosts:()=>typeof giants==='undefined'?[]:giants.hosts?.()||[],seats:o=>giants.seats(o),
   parts:o=>bodies.titan.map((p,i)=>({name:p.name,condition:o.condition[i],on:o.condition[i]>0})),
   read:o=>({name:o.name,at:[o.x,o.y,o.z],kg:75*(656*o.k)**3*materials.stone.density/materials.flesh.density,material:'stone',alive:o.hp>0,condition:o.hp/4})})
  define('dragon',{hosts:()=>globalThis.civic?.dragonHosts?.()||[],seats:(o,rider)=>globalThis.civic.dragonSeats(rider),

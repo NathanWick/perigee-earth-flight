@@ -280,7 +280,7 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals,standing){
   for(const o of [...solids,...animals]){
    if(Math.abs(o.x-center[0])>b.radius+o.r+reach||Math.abs(o.y-center[1])>b.radius+o.r+reach)continue
    if(o.hull){for(const p of poses)hull(p,o);continue}
-   const q=[o.x,o.y,o.z,o.x,o.y,o.z+o.h,o.r]
+   const q=o.bone?[...o.bone.slice(0,6),(o.bone[6]+o.bone[7])/2]:[o.x,o.y,o.z,o.x,o.y,o.z+o.h,o.r]
    for(const p of poses)pair(p,q,o)
   }
   // Limit only inward travel. Never lift or eject a pre-existing overlap.

@@ -130,6 +130,36 @@ const physicalBodies=(()=>{
   const p=world(a,pf,pl),q=world(b,qf,ql)
   return {gap,nx,ny,x:(p[0]+q[0])/2,y:(p[1]+q[1])/2,z:(a.bottom(pf,pl)+a.top(pf,pl))/2}
  }
+ // A round limb, thicker at one end: use its girth beside the hull.
+ function limb(h,b,margin){
+  const [dx,dy]=[b[3]-b[0],b[4]-b[1]],t=limit(((h.x-b[0])*dx+(h.y-b[1])*dy)/(dx*dx+dy*dy||1),0,1),r=b[6]+(b[7]-b[6])*t
+  const d=[dx,dy,b[5]-b[2]]
+  return member(h,[...b.slice(0,6),r],()=>({extent:n=>.5*Math.abs(dot(d,n))+r}),margin)
+ }
+ // Whatever shape the outline has, this is how a hull meets it.
+ const touch=(h,o,margin=.5)=>o.hull?pair(h,o.hull):o.bone?limb(h,o.bone,margin):column(h,o,margin)
+ // A small round thing against the same outlines, `r` its own size. Negative
+ // inside, and the way out in plan.
+ function point(o,x,y,z,r){
+  let px=o.x,py=o.y,thick=o.r
+  if(o.hull){
+   const h=o.hull,[f,l]=h.local(x,y),u=limit(f,-h.length,h.length),v=limit(l,-h.width,h.width)
+   if(z>h.top(u,v)+r||z<h.bottom(u,v)-r)return
+   const d=Math.hypot(f-u,l-v),end=Math.abs(f)-h.length>Math.abs(l)-h.width
+   const [nf,nl]=d>1e-6?[(f-u)/d,(l-v)/d]:end?[Math.sign(f)||1,0]:[0,Math.sign(l)||1]
+   return {gap:(d>1e-6?d:end?Math.abs(f)-h.length:Math.abs(l)-h.width)-r,nx:nf*h.sin+nl*h.cos,ny:nf*h.cos-nl*h.sin}
+  }
+  if(o.bone){
+   const b=o.bone,d=[b[3]-b[0],b[4]-b[1],b[5]-b[2]],t=limit(((x-b[0])*d[0]+(y-b[1])*d[1]+(z-b[2])*d[2])/(dot(d,d)||1),0,1)
+   px=b[0]+d[0]*t;py=b[1]+d[1]*t
+   const up=Math.max(0,Math.abs(z-b[2]-d[2]*t)-r)
+   thick=b[6]+(b[7]-b[6])*t
+   if(up>=thick)return
+   thick=Math.sqrt(thick*thick-up*up)
+  }else if(z>o.z+o.h+r||z<o.z-r)return
+  const a=x-px,b=y-py,d=Math.hypot(a,b)
+  return {gap:d-thick-r,nx:d>1e-6?a/d:1,ny:d>1e-6?b/d:0}
+ }
  // Momentum passed between two bodies closing at this speed. Each side
  // supplies the inverse of its effective mass at the point of contact.
  const impulse=(speed,first,second,bounce=.12)=>speed>0?(1+(speed>.85?bounce:0))*speed/(first+second):0
@@ -202,5 +232,5 @@ const physicalBodies=(()=>{
   for(let i=0;i<3;i++)w[i]*=loss
   return {hits,wall}
  }
- return {hull,member,column,pair,impulse,rigid,water,bed,immerse,dot,cross,gravity,get pull(){return pull},set pull(n){pull=Math.max(.02,Math.min(5,+n||1))}}
+ return {hull,member,touch,point,pair,impulse,rigid,water,bed,immerse,dot,cross,gravity,get pull(){return pull},set pull(n){pull=Math.max(.02,Math.min(5,+n||1))}}
 })()

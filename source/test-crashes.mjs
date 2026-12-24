@@ -213,7 +213,7 @@ for(const kind of ['buggy','tractor']){
 }
 // Loose parts meet people, and a heavy animal is as hard as a wall.
 {
- const f=run('buggy',{ticks:2}),struck=[],man={kind:'person',x:20,y:24,z:0,h:1.8,r:.4,mass:75}
+ const f=run('buggy',{ticks:2}),struck=[],man={kind:'person',x:20,y:24,z:0,h:1.8,r:.4,mass:75,push:()=>0}
  globalThis.things={standing:()=>[],around:()=>man.gone?[]:[man],strike:(o,nx,ny,speed,kg)=>{struck.push([ny,speed,kg]);o.gone=true;return speed*75/(75+kg)}}
  f.pieces.launch(null,{shape:'wheel',at:[20,20,1],velocity:[18,0,0]});for(let i=0;i<60;i++)f.pieces.tick(1/60)
  delete globalThis.things
