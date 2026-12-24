@@ -85,7 +85,8 @@ try{
  // Even so, one bad action costs that action and no more.
  await a.evaluate(()=>{keys={};liveWorld.post([12,-9,0]);liveWorld.post([12,1,1])})
  await a.waitForTimeout(400);await until(a,'joined&&!liveWorld.queued()')
- assert.equal(await b.evaluate(()=>{const m=alpine.hydro();return new Float32Array(m.memory.buffer,m.villageDoor(1),8)[5]}),1,'the next action still arrives')
+ // The other player hears of it at their next check-in.
+ await until(b,'new Float32Array(alpine.hydro().memory.buffer,alpine.hydro().villageDoor(1),8)[5]===1')
  assert.deepEqual(errors,[])
  console.log('Two players: parked vehicles, one driver at a time, stances, mounts, doors, crops, submarine, jet ski and recovery passed')
 }finally{await browser.close()}
