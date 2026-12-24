@@ -3459,8 +3459,20 @@ const alpine=(()=>{
   // A vehicle has already met everything solid with its own outline. A horse
   // steps over what a person climbs.
   if(!q.rover&&(dx||dy)){
-   m.solidSlide(x,y,(q.feet??height(q))+(q.jump||0),1.8-(q.crouch||0),q.riding?2.05:.62,dx,dy)
+   m.solidSlide(x,y,(q.feet??height(q))+(q.jump||0),Math.max(1.8,q.riding?(q.riding.eye||0)+.2:0)-(q.crouch||0),q.riding?2.05:.62,dx,dy)
    dx=config[120];dy=config[121]
+   // Uphill the ground lifts the head toward whatever hangs there. Stop in
+   // front of it, or go along it.
+   if((dx||dy)&&globalThis.things){
+    const z=height(q),tall=1.8-(q.crouch||0)
+    const free=(a,b)=>{
+     const roof=things.roof(x+a,y+b,z+(q.jump||0))
+     if(roof===Infinity)return true
+     const rise=height(q,a,b)-z
+     return rise<=0||z+rise+(q.jump||0)+tall<=roof
+    }
+    if(!free(dx,dy))[dx,dy]=free(dx,0)?[dx,0]:free(0,dy)?[0,dy]:[0,0]
+   }
   }
   return typeof fortress==='undefined'?[dx,dy]:fortress.block(q,x,y,dx,dy)
  }

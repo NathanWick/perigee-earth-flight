@@ -90,7 +90,7 @@ function exitShip(q,animate=false){
  q.swim=false;q.dive=0;q.feet=undefined;q.walk=true;q.footYaw=q.yaw;q.tilt=.015;q.pan=0
  q.ship={lat:q.lat,lon:q.lon,yaw:q.yaw}
  // Jump from the leading edge of a wing. Prefer a clear level patch
- // outside the 4.6 m hull collider, then try the opposite wing.
+ // clear of the wing, then try the opposite wing.
  const a=q.yaw,s=Math.sin(a),c=Math.cos(a)
  const offset=(r,f)=>[r*c+f*s,f*c-r*s]
  const earth=q.body===(globalThis.groundId||0)&&typeof alpine!=='undefined'
@@ -114,19 +114,25 @@ function exitShip(q,animate=false){
 function wingTransfer(q,boarding){
  const ship={...q.ship,body:q.body,h:0,walk:false}
  const [west,south,d]=surfaceDelta(q,ship.lat,ship.lon)
- const e=-west,n=-south
- const floor=typeof alpine!=='undefined'?alpine.height(q):0
- const base=typeof alpine!=='undefined'?alpine.height(ship):0
- const z=floor+(q.jump||0),rise=base+shipHeight(ship)+.24-z
- if(d>17.01||rise<.15||rise>8||q.climb||q.swim)return false
+ let e=-west,n=-south,walk
  const c=Math.cos(ship.yaw),s=Math.sin(ship.yaw),side=e*c-n*s<0?-1:1
+ const base=typeof alpine!=='undefined'?alpine.height(ship):0
+ let z=(typeof alpine!=='undefined'?alpine.height(q):0)+(q.jump||0)
+ if(boarding&&underShip(e*s+n*c,e*c-n*s)){
+  // Nobody climbs up through the wing. Walk out in front of it first.
+  const u=4.8*side*c+1.6*s,v=-4.8*side*s+1.6*c,d=Math.hypot(u-e,v-n)
+  walk={e,n,z,yaw:q.yaw,tilt:q.tilt,length:Math.max(.2,d/3.4),steps:d*2.2}
+  e=u;n=v;z=typeof alpine!=='undefined'?alpine.height(ship,u,v):0
+ }
+ const rise=base+shipHeight(ship)+.24-z
+ if(d>17.01||rise<.15||rise>8||q.climb||q.swim)return false
  const u=3.86*side*c-.16*s,v=-3.86*side*s-.16*c
  const g=localGravity(q.body),kick=1.55*Math.sqrt(g/9.81)
  const arc=(kick+Math.sqrt(kick*kick+2*g*rise))/g
  const stride=2.06,settle=.26
  q.exitHop={boarding,lat:ship.lat,lon:ship.lon,e,n,z,rise,u,v,
   side,
-  g,kick,arc,stride,settle,duration:stride+arc+settle,age:0}
+  g,kick,arc,stride,settle,duration:stride+arc+settle+(walk?.length||0),age:0,...walk&&{walk}}
  q.wings=q.gliding=q.falling=q.scoped=false
  q.skid=q.east=q.north=q.v=0
  q.exitTime=undefined
@@ -137,7 +143,8 @@ function stepExit(q,dt){
  const a=q.exitHop
  if(!a)return false
  a.age=Math.min(a.duration,a.age+dt)
- const t=a.boarding?a.duration-a.age:a.age,dir=a.boarding?-1:1
+ const walk=a.walk&&a.age<a.walk.length?a.walk:null,dir=a.boarding?-1:1
+ const t=walk?a.stride+a.arc+a.settle:a.boarding?a.duration-a.age:a.age
  // Measured outwards from the latched seat so the lid is fully
  // open for the whole crossing, in either direction.
  const time=t*2.06/a.stride
@@ -175,6 +182,14 @@ function stepExit(q,dt){
  a.sweep=dir*Math.sin(2*Math.PI*f)+.52*stepOver
  a.bend=.76*Math.sin(Math.PI*rise)+.38*stepOver+.62*smooth(.70,1,leg)*(1-smooth(0,.14,f))+
   .91*smooth(.94,1,f)*(1-smooth(.16,1,plant))
+ if(walk){
+  const k=a.age/walk.length,heading=Math.atan2(a.e-walk.e,a.n-walk.n),look=smooth(.35,1,k)
+  q.lat=a.lat;q.lon=a.lon;chartMove(q,mix(walk.e,a.e,k),mix(walk.n,a.n,k))
+  q.feet=mix(walk.z,a.z,k);q.jump=q.jv=0;q.v=3.4;q.stride=walk.steps*(k-1)
+  q.yaw=turn(walk.yaw,view,look);q.tilt=mix(walk.tilt,q.tilt,look)
+  a.facing=turn(turn(walk.yaw,heading,smooth(0,.15,k)),view,smooth(.88,1,k))
+  a.bend=a.tuck=a.sweep=0
+ }
  if(a.age>=a.duration){
   q.exitHop=null;q.stride=q.v=0
   if(a.boarding)board(q)
@@ -595,28 +610,22 @@ function run(q,dt,c){
   const g=footGravity(q)
   q.jv-=dt*g
   if(!q.falling){q.jump+=(q.jv+.5*dt*g)*dt;if(q.jump<=0)landOnFoot(q)}
+  if(q.jv>0&&q.jump>0&&!q.riding){
+   const top=headLimit(q)
+   if(q.jump>top){q.jump=Math.max(0,top);q.jv=0}
+  }
  }
  if(q.v<.012){q.v=q.east=q.north=0}
  const sculpted=q.body===(globalThis.groundId||0)&&typeof forge!=='undefined'&&forge.active()
  if(sculpted)forge.settle(q)
  else q.feet=undefined
  if(q.v>0||q.falling){
-  const [e,n,d]=surfaceDelta(q,q.ship.lat,q.ship.lon)
-  if((q.ship.body??q.body)===q.body&&d<6&&d>.001){
-   const approach=(e*q.east+n*q.north)/d
-   if(approach>0&&d-approach*dt<4.6){
-    q.east-=e*approach/d;q.north-=n*approach/d
-    q.v=Math.hypot(q.east,q.north)
-   }
-  }
   let dx=q.east*dt,dy=q.north*dt
   const terrain=q.body===(globalThis.groundId||0)&&typeof alpine!=='undefined'
-  if(terrain){
-   ;[dx,dy]=alpine.deflect(q,dx,dy)
-   // A wall removes the blocked velocity, including the walking bob.
-   if(Math.hypot(dx,dy)<q.v*dt-1e-8){
-    q.east=dx/dt;q.north=dy/dt;q.v=Math.hypot(q.east,q.north)
-   }
+  ;[dx,dy]=terrain?alpine.deflect(q,dx,dy):shipBlock(q,dx,dy)
+  // A wall removes the blocked velocity, including the walking bob.
+  if(Math.hypot(dx,dy)<q.v*dt-1e-8){
+   q.east=dx/dt;q.north=dy/dt;q.v=Math.hypot(q.east,q.north)
   }
   q.stride+=footCadence(q)*dt
   if(terrain){
@@ -770,6 +779,68 @@ function globeLens(h,aspect){
 }
 function shipHeight(q){
  return q.h+(q.body===(globalThis.groundId||0)&&q.h<16&&typeof alpine!=='undefined'&&alpine.ride?alpine.ride(q):mix(3.25,1.81,smooth(4,16,q.h)))
+}
+// What a parked ship is made of, for anything that could bump into it. Boxes
+// are forward and right of the middle, half length and half width, floor and
+// roof from the middle of the hull. On flat ground the belly is 2.5 m up, so a
+// person walks below it and meets only the three legs.
+const shipBoxes=[[-2.6,0,2.7,3.1,-.7,1],[.7,0,.7,2.9,-.7,1],[2.2,0,.8,2,-.7,1.2],[3.8,0,.8,1,-.65,1.2],[5,0,.5,.6,-.35,.5],
+ [-2.2,0,1.5,5,-.25,.3],[-3.1,0,1.1,7.15,-.25,.3],[-2.6,3.5,1,.55,-.25,2],[-2.6,-3.5,1,.55,-.25,2]]
+const shipLegs=[[2.65,0],[-2.2,1],[-2.2,-1]]
+// x, y and z are the middle of the hull. `floor` is the ground at a place.
+function shipOutlines(x,y,z,yaw,floor){
+ const sin=Math.sin(yaw),cos=Math.cos(yaw),at=(f,r)=>[x+f*sin+r*cos,y+f*cos-r*sin],list=[]
+ const still={velocity:[0,0,0],mass:Infinity,name:'Ship'}
+ for(const [f,r,length,width,low,high] of shipBoxes){
+  const [u,v]=at(f,r)
+  list.push({...still,x:u,y:v,z:z+low,h:high-low,r:Math.hypot(length,width),overhead:true,
+   hull:physicalBodies.hull({x:u,y:v,yaw,length,width,z,low,high})})
+ }
+ for(const [f,side] of shipLegs){
+  const top=at(f,1.86*side),link=at(f+.94,1.86*side),foot=at(f,2.9*side),ground=floor(...foot)
+  for(const [a,wide,narrow] of [[top,.24,.2],[link,.09,.09]])list.push({...still,x:(a[0]+foot[0])/2,y:(a[1]+foot[1])/2,z:ground,h:z-.32-ground,r:.9,
+   bone:[...a,z-.32,...foot,ground+.1,wide,narrow]})
+ }
+ return list
+}
+// Is this place, forward and right of the middle, under or in the hull?
+function underShip(f,r){
+ return shipBoxes.some(b=>Math.abs(f-b[0])<b[2]+.3&&Math.abs(r-b[1])<b[3]+.3)
+}
+// On worlds without a chart of solid things the ship is the only one. The
+// player meets the same outlines there. Metres from the middle of the ship.
+function shipBlock(q,dx,dy){
+ const [e,n,d]=surfaceDelta(q,q.ship.lat,q.ship.lon)
+ if((q.ship.body??q.body)!==q.body||q.ship.altitude>0||d>10)return [dx,dy]
+ const mesh=typeof alpine!=='undefined',ship={...q.ship,body:q.body,h:0,walk:false}
+ const base=mesh?alpine.height(ship):0,floor=(u,v)=>mesh?alpine.height(ship,u,v)-base:0
+ const feet=(mesh?alpine.height(q)-base:0)+(q.jump||0),tall=1.8-(q.crouch||0)
+ for(const o of shipOutlines(0,0,shipHeight(ship),q.ship.yaw,floor))for(const up of [.5,.75,1]){
+  const z=feet+up*tall,was=physicalBodies.point(o,-e,-n,z,.001),c=physicalBodies.point(o,dx-e,dy-n,z,.001)
+  if(!c||c.gap>=.31)continue
+  // From inside only the way further in is shut, so nobody is ever stuck.
+  const into=-(dx*c.nx+dy*c.ny),back=was&&was.gap<.31?into:Math.min(into,.31-c.gap)
+  if(into>0){dx+=c.nx*back;dy+=c.ny*back}
+ }
+ return [dx,dy]
+}
+// How high the feet can get before the head meets the ship, or whatever else
+// hangs over this place.
+function headLimit(q){
+ const tall=1.82-(q.crouch||0)
+ if(q.body===(globalThis.groundId||0)){
+  if(typeof things==='undefined'||typeof alpine==='undefined'||!alpine.hydro?.())return Infinity
+  const [x,y]=alpine.local(q),z=alpine.height(q)
+  return things.roof(x,y,z+(q.jump||0))-tall-z
+ }
+ if(!q.ship||(q.ship.body??q.body)!==q.body||q.ship.altitude>0)return Infinity
+ const [e,n,d]=surfaceDelta(q,q.ship.lat,q.ship.lon)
+ if(d>9)return Infinity
+ const mesh=typeof alpine!=='undefined',ship={...q.ship,body:q.body,h:0,walk:false},z=mesh?alpine.height(q):0,center=(mesh?alpine.height(ship):0)+shipHeight(ship)
+ const c=Math.cos(q.ship.yaw),s=Math.sin(q.ship.yaw),f=-e*s-n*c,r=-e*c+n*s
+ let top=Infinity
+ for(const b of shipBoxes)if(Math.abs(f-b[0])<b[2]&&Math.abs(r-b[1])<b[3]&&center+b[4]>z+(q.jump||0)+tall-.3)top=Math.min(top,center+b[4])
+ return top-tall-z
 }
 function mountView(q,inside,aspect){
  const manual=!q.auto&&!q.launch&&!q.coast&&!q.homing
