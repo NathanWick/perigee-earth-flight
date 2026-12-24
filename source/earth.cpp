@@ -2953,7 +2953,7 @@ extern float incr[PIX];
 // them the rig for one pass, then put every borrowed value back.
 struct CrewStep {float x,y,at,phase,strike,was;};
 CrewStep crewSteps[11];
-bool crewRig(int i,float x,float y,float z,const float *q,const float *kit,float brace){
+bool crewRig(int i,float x,float y,float z,const float *q,const float *kit,float brace,const float *held){
  using grove::pilot;namespace equipment=grove::equipment;
  NearSide side;
  auto &s=crewSteps[i];
@@ -2976,7 +2976,10 @@ bool crewRig(int i,float x,float y,float z,const float *q,const float *kit,float
  portable::task[0]=0;grove::sawing[9]=0;grove::woodTool=0;
  V r=norm(V{::right.x,::right.y,0});
  float turn=q[3]-angleOf(-r.y,r.x),speed=q[4];
- pilot[0]=pilot[4]=1;pilot[1]=eye.x-x;pilot[2]=eye.y-y;pilot[3]=eye.z-z-1.72f;
+ pilot[0]=pilot[4]=1;pilot[1]=eye.x-x;pilot[2]=eye.y-y;
+ const int mode=held[0];
+ const float raised=mode==summits::Saddled?held[2]-1.72f:mode==summits::Crouched?-.62f*held[1]:0;
+ pilot[3]=eye.z-z-1.72f-raised;
  pilot[5]=s.phase;pilot[6]=speed;pilot[11]=turn-TAU*fl(turn/TAU+.5f);
  int armor=kit[1],tool=kit[0];
  const int outfit=grove::styleIndex(armor>>3);
@@ -2986,7 +2989,12 @@ bool crewRig(int i,float x,float y,float z,const float *q,const float *kit,float
  if(armor&2)equipment::kit[equipment::Torso]=copper;
  if(armor&4)equipment::kit[equipment::Boots]=copper;
  float under=z-footing(x,y,z+.4f);
- if(under>.22f){pilot[7]=sat(under/.34f);pilot[35]=.2f;}
+ if(mode==summits::Swimming||mode==summits::Climbing){
+  pilot[mode==summits::Swimming?36:38]=1;
+  pilot[37]=mode==summits::Swimming?T*2.4f+s.phase*.6f:held[1]*2.85f;
+ }else if(mode==summits::Saddled){pilot[6]=0;pilot[19]=held[1];pilot[29]=raised;}
+ else if(mode==summits::Seated){pilot[5]=pilot[6]=0;pilot[17]=held[1];pilot[20]=held[2];pilot[12]=held[3];pilot[21]=held[4];}
+ else if(under>.22f){pilot[7]=sat(under/.34f);pilot[35]=.2f;}
  else{
   pilot[23]=1;
   float stride=sm(.17f,4,speed),fx=sin1(q[3]),fy=cos1(q[3]);
@@ -2994,13 +3002,19 @@ bool crewRig(int i,float x,float y,float z,const float *q,const float *kit,float
    float *p=pilot+(k<0?27:30),swing=k*sin1(s.phase)*stride,lift=mx(0,k*cos1(s.phase)*stride);
    p[0]=k*.125f;p[1]=-.01f+.34f*swing;
    float u=x+fy*p[0]+fx*p[1],v=y-fx*p[0]+fy*p[1];
-   p[2]=supportAt(u-modelTile.x,v-modelTile.y,z,.24f)-z-1.609f+.18f*lift;
+   p[2]=supportAt(u-modelTile.x,v-modelTile.y,z,.24f)-z-1.609f-raised+.18f*lift;
   }
  }
+ if(mode==summits::Crouched)pilot[47]=held[1];
+ if(mode==summits::Winged){
+  pilot[41]=1;
+  if(held[1]>0){pilot[10]=held[1];pilot[11]+=held[2];pilot[12]=held[3];}
+ }
  float strike=(T-s.strike)/.5f;if(strike>1)strike=1;
- if(tool==1){params[182]=1;params[181]=strike;}
+ if(mode==summits::Saddled||mode==summits::Seated);
+ else if(tool==1){params[182]=1;params[181]=strike;}
  else if(tool==2||tool==3||tool==5||(tool>=7&&tool<=9)){params[248]=tool;params[249]=tool==5?0:strike;}
- params[180]=kit[4];
+ params[180]=mode==summits::Saddled||mode==summits::Seated?0:kit[4];
  T+=i*1.7f;
  figure::plain=sq(x-X)+sq(y-Y)>sq(params[144]==2?6:11);
  grove::guestStance=true;grove::guestPitch=mx(-1.1f,mn(1.1f,kit[3]));
@@ -3009,6 +3023,7 @@ bool crewRig(int i,float x,float y,float z,const float *q,const float *kit,float
  return true;
 }
 #include "dragon.h"
+namespace dive {void guest(const float *);}
 void explorers(){
  raceway::markers();
  for(int i=0;i<int(grove::garage::pieceRow[0])&&i<24;i++){
@@ -3033,7 +3048,13 @@ void explorers(){
   float x=X+q[0],y=Y+q[1],z=elevation(x,y)+q[2],d=root(sq(q[0])+sq(q[1]));
   if(q[5]<1){spaceship(x,y,freeSurface(x,y)+q[2]+landing::ride(x,y,q[3],q[2]),q[3],false,true,q[2]);continue;}
   const auto car=grove::guestCars[i];
-  if(!visible({x,y,z+.9f},car[0]==2?3.6f:1.6f)||d<.3f)continue;
+  if(!visible({x,y,z+.9f},car[0]?3.6f:2.f)||d<.3f)continue;
+  if(car[0]==5){
+   if(d<180){LocalRig hull;space({x,y,z+1.89f},0,1,d);dive::guest(car);}
+   continue;
+  }
+  const float *held=summits::held[i];
+  if(held[0]==summits::Saddled&&d>=15)z+=held[2]-1.72f;
   LocalRig local;space({x,y,z},PI*.5f-q[3],1,d);
   if(car[0]==2){
    if(d<180)grove::buggy(pos(0,0,1.89f),car);
@@ -3053,7 +3074,7 @@ void explorers(){
   int style=grove::styleIndex(armor>>3);
   if(style){auto skin=grove::livery(style);suit=rgb(skin.shell);blue=rgb(skin.cloth);boot=rgb(skin.sole);}
   float brace=catchStep(0xf2010000u+i,x,y,z,1,d);
-  if(d<(params[144]==2?15:34)*detailScale&&count<vertexLimit-62000){crewRig(i,x,y,z,q,kit,brace);continue;}
+  if(d<(params[144]==2?15:34)*detailScale&&count<vertexLimit-62000){crewRig(i,x,y,z,q,kit,brace,held);continue;}
   portrait::Restore own(grove::pilot[40]);grove::pilot[40]=kit[1];
   if(armor&2)blue=rgb(0xbd722c);
   if(armor&4)boot=rgb(0x865136);
