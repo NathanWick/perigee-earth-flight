@@ -1,5 +1,11 @@
 # No Man’s Craft
 
+## Animals · one shared body
+
+`docs/fauna.md` is the guide. `source/fauna.h` holds the shared body (skin, legs, gaits, eyes, ears, collar), each animal is one file in `source/fauna/`, and `source/fauna-roster.mjs` writes the list of finished ones to `source/fauna-roster.h`. Run `node source/fauna-roster.mjs` (without `--dev`) before `source/forge.sh`. An animal without a file keeps its old drawing. `source/fauna-build.sh` and `source/fauna-sheet.mjs` build one animal quickly and draw a sheet of it from all sides and in every gait.
+
+These skins are still built on the processor; `source/test-body-chip.mjs` allows for that in its herd check. Corner counts must stay the same from one picture to the next, or a kept pose blinks.
+
 ## The camera stays in front of walls
 
 - A body may stand closer to a wall than a lens may: the near plane is 5 cm ahead, its corners about 8 cm. `lensRoom` in `source/lens.h` returns the smallest move (`lensShift`) that leaves 13 cm to the drawn rock (`stonework::clearance` in `rock-pick.h`, also from up to half a metre behind it) and to everything built that `built()` knows: blocks, houses, the city, bridges. A new kind of solid wall belongs in `built()`.

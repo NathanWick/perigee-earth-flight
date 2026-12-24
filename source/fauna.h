@@ -363,26 +363,11 @@ ONE_COPY void hide(Beast &b,float x,float y,float heading,U id,Dye paint){
  const int rings=b.close?30:b.near?20:b.far?(crowdLOD>1?5:8):12,sides=b.close?18:b.near?12:b.far?6:8;
  float CX[24],CY[24],CZ[24];
  for(int i=0;i<n;i++){V o=c[i]-origin;const float e=1/dot(axisZ,axisZ);CX[i]=dot(o,axisX)*e;CY[i]=dot(o,axisY)*e;CZ[i]=dot(o,axisZ)*e;}
- open(sides);const float full=at[n-1];
+ const float full=at[n-1];
  auto mid=[&](float t){return pos(curve(CX,at,n,t),curve(CY,at,n,t),curve(CZ,at,n,t));};
- V line[3];
- for(int i=0;i<=rings;i++){
-  // More rings where the neck bends and where the rump closes.
-  const float t=full*i/rings;
-  if(!i){line[1]=mid(0);line[2]=mid(full/rings);line[0]=line[1]*2-line[2];}
-  else{line[0]=line[1];line[1]=line[2];line[2]=i<rings?mid(full*(i+1)/rings):line[1]*2-line[0];}
-  V along=norm(line[2]-line[0]);
-  V side=norm(axisY-along*dot(axisY,along));V up=cross(along,side);
-  const float size=b.k;
-  float wide=curve(W,at,n,t),high=curve(Up,at,n,t),low=curve(Dn,at,n,t);
-  // Lying on its belly it is a little wider and lower.
-  const float lie=b.rest*sm(at[w],at[w]*.8f,t);wide*=1+.10f*lie;
-  Spot r={t/full,curve(X,at,n,t),0,curve(Z,at,n,t),0,0};
-  ring(line[1],side*size,up*size,mx(.002f,wide),mx(.002f,high),mx(.002f,low),r,q.flat*sm(full,at[w],t));
- }
- stitch(paint);
  // The collar lies on the skin itself, half way along the neck: the same
- // section as the coat there, a finger wider.
+ // section as the coat there, a finger wider. It comes first,
+ // because legs and stripes read the trunk's skin after this.
  V color;
  if(bonds::collared(color)){
   const float place=links>0?mix(at[w],at[n-1],.55f):mix(at[w-1],at[w],.6f);
@@ -399,6 +384,23 @@ ONE_COPY void hide(Beast &b,float x,float y,float heading,U id,Dye paint){
   stitch([&](const Spot&){return color;},false,false);
   bonds::buckle(throat,mx(c[w?w-1:0].z,c[n-1].z)+.45f*b.k,mn(.048f,.9f*half));
  }
+ open(sides);
+ V line[3];
+ for(int i=0;i<=rings;i++){
+  // More rings where the neck bends and where the rump closes.
+  const float t=full*i/rings;
+  if(!i){line[1]=mid(0);line[2]=mid(full/rings);line[0]=line[1]*2-line[2];}
+  else{line[0]=line[1];line[1]=line[2];line[2]=i<rings?mid(full*(i+1)/rings):line[1]*2-line[0];}
+  V along=norm(line[2]-line[0]);
+  V side=norm(axisY-along*dot(axisY,along));V up=cross(along,side);
+  const float size=b.k;
+  float wide=curve(W,at,n,t),high=curve(Up,at,n,t),low=curve(Dn,at,n,t);
+  // Lying on its belly it is a little wider and lower.
+  const float lie=b.rest*sm(at[w],at[w]*.8f,t);wide*=1+.10f*lie;
+  Spot r={t/full,curve(X,at,n,t),0,curve(Z,at,n,t),0,0};
+  ring(line[1],side*size,up*size,mx(.002f,wide),mx(.002f,high),mx(.002f,low),r,q.flat*sm(full,at[w],t));
+ }
+ stitch(paint);
 }
 // Everything between begin and end is drawn in the head's own axes: pos() is
 // then measured from the skull joint, ahead along the muzzle, left, and up.
