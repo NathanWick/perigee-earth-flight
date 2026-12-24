@@ -174,7 +174,7 @@ for(let x=-131120;x<-131000;x+=2)for(let z=3;z<34;z++)
  veins.add(m.materialAt(x,112,z))
 for(const ore of [1,2,3])assert(veins.has(ore))
 const stormParams=new Float32Array(m.memory.buffer,m.config(),256)
-const wind=(x,h)=>[...new Float32Array(m.memory.buffer,m.windAt(x,10,h),3)]
+const wind=(x,h)=>[...new Float32Array(m.memory.buffer,m.flowAt(x,10,m.terrainLevel(x,10)+h,1.7,75,.6,0,0,0),3)]
 stormParams[134]=6;stormParams[136]=100;stormParams[137]=10;stormParams[244]=5
 assert(wind(107,0)[2]>20&&wind(107,0)[2]>wind(130,0)[2])
 assert.deepEqual(wind(107,120),[0,0,0])

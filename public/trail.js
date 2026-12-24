@@ -2530,9 +2530,9 @@ const trail=(()=>{
     motion=live(o,item,x,y,dt,count,on)
    }
    if(item.kind>=3){
-    if(typeof blowLoose==='function'&&(o.windHeight||alpine.airMoving)){
+    if(typeof blowLoose==='function'&&(o.windHeight||alpine.airMoving||d<120&&m.waterDepth(o.x,o.y)>.25)){
      o=resident(item,x,y)
-     if(blowLoose(o,dt,m,o.z))o.z=m.elevation(o.x,o.y)
+     if(blowLoose(o,dt,m,o.z,things.mass('person',o)))o.z=m.elevation(o.x,o.y)
     }
     actors.push(o)
     if(!(traitsOf(o).fight?.when==='near')&&!(o.angry>clock)&&distance(o,x,y)<3.7&&Math.abs(o.z-c[21])<2.5&&(!nearest||d<distance(nearest,x,y))){nearest=o;rangerSlot=count}

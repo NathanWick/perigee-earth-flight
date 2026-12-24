@@ -622,7 +622,7 @@ output('public/lives.js',banner+'const lifeProfiles=[\n'+profiles.map((p,i)=>' '
 const lines=profiles.map(({area,lo,hi,home,food,active,radius,scale,form,response,territorial,habitatType,breath,lifeYears,prey,temper,sexes,menu,fierce},i)=>
  ' {'+[area,lo,hi,home,food,active,radius.toFixed(1)+'f',scale.toFixed(3)+'f','Form::'+form,'Response::'+response,territorial,habitatType==='aquatic',breath==='air',lifeYears.toFixed(4)+'f',
   '{'+Array.from({length:Math.ceil(profiles.length/32)},(_,word)=>'0x'+(prey.reduce((bits,t)=>t>>>5===word?bits|1<<(t%32):bits,0)>>>0).toString(16)+'u').join(',')+'}','Escape::'+temper.escape,...[temper.play,temper.watch,temper.team].map(v=>v.toFixed(2)+'f'),
-  '{'+[sexes.males,sexes.maleSize,sexes.femaleSize,sexes.grow].map(v=>v.toFixed(3)+'f')+',Horn::'+sexes.horn+','+[sexes.maleHorn,sexes.femaleHorn].map(v=>v.toFixed(2)+'f')+','+sexes.points+','+[sexes.sack,sexes.udder].map(v=>v.toFixed(2)+'f')+'}',
+  '{'+[sexes.males,sexes.maleSize,sexes.femaleSize,sexes.grow].map(v=>v.toFixed(3)+'f')+',Horn::'+sexes.horn+','+[sexes.maleHorn,sexes.femaleHorn].map(v=>v.toFixed(2)+'f')+','+sexes.points+','+[sexes.sack,sexes.udder].map(v=>v.toFixed(2)+'f')+','+sexes.kg.toPrecision(4)+'}',
   ...sexes.group,sexes.apart.toFixed(1)+'f',sexes.wary.toFixed(2)+'f',menu,fierce.toFixed(2)+'f'].join(',')+'}, // '+species[i])
 output('source/lives.h',banner+`#pragma once
 namespace lives {
@@ -633,8 +633,8 @@ enum class Form{${forms}};
 enum class Response{${responses}};
 enum class Escape{${escapes}};
 enum class Horn{${hornTypes}};
-// Share of males, full size of each sex, how long males grow, headgear.
-struct Sexes{float males,male,female,grow; Horn horn; float maleHorn,femaleHorn; int points; float sack,udder;};
+// Share of males, full size of each sex, how long males grow, headgear, weight.
+struct Sexes{float males,male,female,grow; Horn horn; float maleHorn,femaleHorn; int points; float sack,udder,kg;};
 struct Profile{int area,lo,hi; Home home; Diet food; Active active; float radius,scale; Form form; Response response; bool territorial,aquatic,airBreather; float lifeYears; unsigned prey[${Math.ceil(profiles.length/32)}]; Escape escape; float play,watch,team; Sexes sexes; int few,many; float apart,wary; int menu; float fierce;};
 inline Profile all[]={
 ${lines.join('\n')}
