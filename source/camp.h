@@ -304,14 +304,22 @@ API(stemSize) void stemSize(int n,int changed){
  // columns and distant forests keep their own independent revision.
  ++woodStamp;stored=false;
  // Invalidate cached trees and their shadows only for settled geometry.
- static U previous;
- U stamp=0;
+ // Compare them in order. Pieces come and go in the middle of the list, so
+ // whatever lies between an equal start and an equal end is what changed.
+ struct Settled {U key;float x,y,r;};
+ static Settled lying[2][maxStems];
+ static int lies,side;
+ Settled *was=lying[side],*now=lying[side^1];
+ int rests=0;
  memset(occupied,0,sizeof occupied);memset(obstacles,0,sizeof obstacles);
  for(int j=0;j<next;j++){
   auto p=stems[j];if(p[8]>4&&p[8]!=6)continue;
   if(p[8]==4&&p[15]>=0){
+   U stamp=0;
    for(int k=0;k<=6;k++)stamp=hash(stamp^__builtin_bit_cast(U,p[k]));
    stamp=hash(stamp^__builtin_bit_cast(U,p[12]));
+   // Its shadow on the plants reaches to the edge of an 8 m page.
+   now[rests++]={stamp,(p[0]+p[3])*.5f,(p[1]+p[4])*.5f,.5f*mx(ab(p[3]-p[0]),ab(p[4]-p[1]))+p[6]+ab(p[12])+14};
   }
   float w=p[6]+ab(p[12])+6.f;
   int l=fl((mn(p[0],p[3])-w)*.125f),r=fl((mx(p[0],p[3])+w)*.125f);
@@ -322,7 +330,19 @@ API(stemSize) void stemSize(int n,int changed){
    if(p[8]==4)occupied[k]=1;
   }
  }
- if(previous!=stamp){previous=stamp;++treeStamp;++woodOverlay;}
+ int from=0,a=lies,b=rests;
+ while(from<a&&from<b&&was[from].key==now[from].key)from++;
+ while(a>from&&b>from&&was[a-1].key==now[b-1].key)a--,b--;
+ if(a>from||b>from){
+  const U before=treeStamp;
+  if(a-from+b-from>24)++treeStamp;
+  else{
+   for(int k=from;k<a;k++)touch(was[k].x,was[k].y,was[k].r);
+   for(int k=from;k<b;k++)touch(now[k].x,now[k].y,now[k].r);
+  }
+  woodOverlay+=treeStamp-before;
+ }
+ lies=rests;side^=1;
 }
 // A hewn plank with sapwood edges, growth lines and two rope lashings.
 void deckPlank(V a,V b,bool preview,bool linked){

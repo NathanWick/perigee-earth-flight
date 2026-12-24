@@ -8,11 +8,13 @@ Tile cache[64][64];
 Coverage tile(int i,int j){
  auto &t=cache[U(i)&63][U(j)&63];
  float x=20*i+10,y=20*j+10;
- if(t.i==i&&t.j==j&&t.trees==grove::treeStamp&&t.prints==tracks::serial&&
-    bedCache::allLocal(t.bed,[&](bedCache::Stroke a){
+ if(t.i==i&&t.j==j&&t.prints==tracks::serial&&
+    grove::elsewhere(t.trees,[&](const grove::Spot &a){
+      return mx(ab(x-a.x),ab(y-a.y))>18+a.r;
+    })&&bedCache::allLocal(t.bed,[&](bedCache::Stroke a){
       return mx(ab(x-a.x),ab(y-a.y))>10+a.r;
     })){
-  t.bed=revision;
+  t.bed=revision;t.trees=grove::treeStamp;
   return t.sum;
  }
  t={i,j,grove::treeStamp,revision,tracks::serial,{}};
