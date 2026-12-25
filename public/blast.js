@@ -15,7 +15,8 @@ globalThis.blastModel=(()=>{
  // A cloud stands thick for three and a half minutes, then thins to nothing.
  const thick=210,gone=300
  // A cloud that has to make room for newer ones thins out from `leave` on.
- const clears=6,life=q=>q.sea?560:Math.min(gone,(q.leave??gone)+clears)
+ // A smaller source may bring its own two times, as `lasts`.
+ const clears=6,ends=q=>q.lasts?.[1]??gone,life=q=>q.sea?560:Math.min(ends(q),(q.leave??ends(q))+clears)
  // The bright start lasts half as long again as the measurements say: light
  // and heat run on a slower clock until the fireball has had its time, and
  // stay that much late.
@@ -30,7 +31,9 @@ globalThis.blastModel=(()=>{
   // The second, long pulse of light peaks later for a larger yield.
   const peak=nuclear?Math.min(1.6,.0417*kilotons[q.power]**.44):.16+.1*pace
   const glow=late(t,4*peak+2*pace)
-  const climb=(nuclear?155:120)*(size/1100)**.7
+  // `lofts` is how high it climbs for its size: less where a mountain of
+  // rubble feeds the smoke instead of a bomb's heat.
+  const climb=(nuclear?155:120)*(size/1100)**.7*(q.lofts??1)
   const rise=climb*85*(1-Math.exp(-t/85))*(1-Math.exp(-(t+.02)/(2.2*pace+.5)))
   const ball=size*(nuclear?.78:.72)*(1-Math.exp(-1.9*(t/(1.1*pace+.12))**.5))
   // Clouds that met have moved each other (mingle).
@@ -38,7 +41,7 @@ globalThis.blastModel=(()=>{
   const burst=q.burst||0,cap=ball+.25*(rise+.5*lift),turn=ramp(1.5*pace,9*pace+2,glow)
   const cool=nuclear?15*pace+3:9*pace+.9
   const heat=Math.exp(-glow/cool),pulse=nuclear?Math.exp(-glow/.022)*1.2+.5*Math.exp(-glow/peak)+2*(glow/peak)**2/(1+(glow/peak)**3.1):1.7*Math.exp(-glow/(.35+pace))
-  const fade=(1-ramp(thick,gone,t))*(1-ramp(0,clears,t-(q.leave??gone)))
+  const fade=(1-ramp(q.lasts?.[0]??thick,ends(q),t))*(1-ramp(0,clears,t-(q.leave??gone)))
   const speed=1.75*Math.sqrt(r*9.81)
   // Seconds until the front of an air burst reaches the ground.
   const reach=burst/343
@@ -52,7 +55,7 @@ globalThis.blastModel=(()=>{
    // Rock thrown from an impact flies as one spreading, falling curtain.
    curtain:nuclear?0:ramp(0,.12,t)*(1-ramp(1.45*speed/9.81,2.1*speed/9.81,t)),
    throwOut:speed*.68*t,throwUp:Math.max(0,speed*.8*t-4.905*t*t)+.18*r*(1-Math.exp(-t*3)),
-   mist:(q.wet?1:.24)*ramp(.25*pace+.05,.9*pace+.2,t)*(1-ramp(2.2*pace+.8,5.5*pace+1.4,t))*(nuclear?1:.7)}
+   mist:(q.airless?0:q.wet?1:.24)*ramp(.25*pace+.05,.9*pace+.2,t)*(1-ramp(2.2*pace+.8,5.5*pace+1.4,t))*(nuclear?1:.7)}
  }
  // A burst 27 m under a lagoon, after the measurements of July 1946: a hollow
  // column of a million tons of water 600 m across and 1,800 m high, a cloud of
@@ -72,6 +75,23 @@ globalThis.blastModel=(()=>{
    height,wide,stand:1-ramp(28,95,t),crown,crownAt,crownLeft:1-ramp(110,270,t),surge,surgeHeight,surgeLeft:1-.75*ramp(130,480,t),
    mist0:Math.min(mist,1500),mistLeft:ramp(.35,.9,t)*(1-ramp(2.3,5.2,t)),
    top:Math.max(height*1.25,crownAt+crown*.8,t<5.4?Math.min(mist,1500)*.75:0,surgeHeight*1.5)}
+ }
+ // Everything that blows up, whoever keeps it. The ground view, the globe and
+ // the shared flow of the clouds all read this one list.
+ const all=()=>[...globalThis.worldEvents?.blasts?.()||[],...globalThis.crossroads?.blasts?.()||[],...typeof giants==='undefined'?[]:giants.demises?.()||[]]
+ // Where the front meets the ground, sampled in a ring, fine enough to follow
+ // hills and few enough to ask for every frame. An air burst meets it in a
+ // circle smaller than its front. Past 12 km nobody can tell.
+ const fronts=48
+ function rim(q,m){
+  const R=Math.sqrt(Math.max(0,(q.front||0)**2-(q.burst||0)**2))
+  q.quiet=R>12000
+  if(q.time<=0||q.quiet)return
+  q.ring??=new Float32Array(fronts)
+  for(let i=0;i<fronts;i++){
+   const a=(i/fronts-.5)*2*Math.PI
+   q.ring[i]=m.terrainLevel(q.x+R*Math.cos(a),q.y+R*Math.sin(a))-q.z
+  }
  }
  // The land under a blast, on a square grid, and how its dust moves over it.
  // The blast throws the dust outward. From then on it is a cloud heavier than
@@ -319,7 +339,7 @@ globalThis.blastModel=(()=>{
    }
   }
  }
- return {shape,life,thick,ramp,sat,survey,flow,lie,height,cells,mingle,buffet,bow,drawn,struck,shoved,blows,keeps,nearby}
+ return {all,rim,shape,life,thick,ramp,sat,survey,flow,lie,height,cells,mingle,buffet,bow,drawn,struck,shoved,blows,keeps,nearby}
 })()
 // `bare` is for the globe, which has no depth to share. It draws the cloud
 // alone and works out from the curve of the ground what hides it.
@@ -1255,7 +1275,7 @@ globalThis.blastPass=(gl,small,bare=false)=>{
     const near=v.seen/(.35+v.seen)
     dazzle=Math.max(dazzle,near*(b.sea?.16:.74)*ramp(0,.12,q.time)*(1-ramp(1.5*b.pace+.8,8*b.pace+3,q.time)))
     const since=(F-v.d)/343
-    if(since>0&&!above)grit=Math.max(grit,Math.min(1,1.5*force)*ramp(0,.25,since)*Math.exp(-since/3.2)*(q.wet?.35:1))
+    if(since>0&&!above&&!q.airless)grit=Math.max(grit,Math.min(1,1.5*force)*ramp(0,.25,since)*Math.exp(-since/3.2)*(q.wet?.35:1))
    }
   })
   if(!any)return null
