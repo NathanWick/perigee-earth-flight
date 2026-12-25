@@ -469,7 +469,7 @@ globalThis.worldEvents=(()=>{
   if(q.kind===6)Object.assign(q,{pace:along,wide,life})
   if(q.kind===12||q.kind===5)q.life=life
   const there=()=>sites().includes(q)
-  return {get at(){return [q.u??q.x,q.v??q.y]},get r(){return q.kind===6?(28+9*q.power)*Math.sqrt(q.wide||1):q.kind===12?cyclonePath.wall:q.kind===8?600:q.kind===5?48*(2+q.power):q.kind===7?600:q.shower?Math.max(q.r,...parts(q).map(p=>Math.hypot(p.x-q.x,p.y-q.y)+p.r)):q.r},
+  return {get at(){return [q.u??q.x,q.v??q.y]},get r(){return q.kind===6?(28+9*q.power)*Math.sqrt(q.wide||1):q.kind===12?cyclonePath.wall:q.kind===8?600:q.kind===5?Math.min(48*(2+q.power),20+8*Math.max(0,q.time)):q.kind===7?600:q.shower?Math.max(q.r,...parts(q).map(p=>Math.hypot(p.x-q.x,p.y-q.y)+p.r)):q.r},
    get due(){return Math.max(0,-q.time)},get begun(){return q.time>=0&&!q.gone},get over(){return !there()||!!q.passed||over(q)},
    stop(){if(there())dropCast(q.cast)}}
  }
@@ -949,7 +949,7 @@ globalThis.worldEvents=(()=>{
   const title=kind===2?q.yieldLabel+' × '+q.count+' · '+(q.age<0?'Inbound':t<0?canopyAt(q.age)>.5?'Chute open':'Released':q.heard?'Impact':'Shock wave'):(q.wild?'Wild ':'')+(q.shower?names[8]+' × '+(1+q.children.length):names[kind-1])
   $('eventStop').hidden=!!main.staged
   $('eventReadout').textContent=title+'  ·  '+(t<0?(-t).toFixed(1)+' s':Math.round(distance(x,y,q))+' m')+(more?'  ·  '+more+' more to come':'')+
-   (q.wild?'': '  ·  '+speed*(typeof skyTime==='undefined'?1:skyTime.speed)+'×'+(harm?'':'  ·  Safe'))+
+   (q.wild||q.staged?'': '  ·  '+speed*(typeof skyTime==='undefined'?1:skyTime.speed)+'×'+(harm?'':'  ·  Safe'))+
    strikeTime(q)
   if(groups.every(over)){
    stop()
@@ -1009,8 +1009,8 @@ globalThis.worldEvents=(()=>{
    if(m.blowDown?.(u,v,r/7,Math.max(0,Math.floor(globalThis.garden?.days||0))))alpine.surfaceEdit?.(before,u,v,r)
   }
   if(kind===12&&t>0&&actor.eventStorm?.kind===9){
-   const k=q.before?1-Math.max(0,1-t/cyclonePath.grow)**2:1,old=q.before||{u:q.u,v:q.v,strength:0}
-   Object.assign(actor.eventStorm,{u:old.u+(q.u-old.u)*k,v:old.v+(q.v-old.v)*k,strength:Math.max(cyclonePath.strength(t,lasts(q)),old.strength*(1-k))})
+   const old=q.before||{u:q.u,v:q.v,strength:0},k=q.before?Math.min(1,t/cyclonePath.grow):1
+   Object.assign(actor.eventStorm,{u:old.u+(q.u-old.u)*k,v:old.v+(q.v-old.v)*k,strength:Math.min(1,cyclonePath.strength(t,lasts(q))+old.strength*(1-k))})
   }
   // The last two minutes take the strength out of the funnel.
   if(kind===6&&actor.eventStorm)Object.assign(actor.eventStorm,{u:q.u,v:q.v,power:Math.max(1,Math.min(power,Math.ceil(power*(lasts(q)-t)/120)))})

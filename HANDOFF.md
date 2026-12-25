@@ -43,8 +43,16 @@
 - The files in `public/simulations` are the original. The server copies them into `simulations` and `simulation_parts` (`drizzle/0010_simulations.sql`) when they change, one row for each actor, moment, role and fact. `/api/simulations`, `/api/simulations/ID`, `/api/simulations/ID/parts` and `/api/simulations/parts?kind=actor&name=Ada` read them. Nothing outside can write there.
 - `?sim=` opens a temporary world (`simWorld` in `public/world-vault.js`), so no save, account or room is touched. Without the list the game reads the file itself.
 - `public/vantage.js` is where the picture is taken from when it isn't somebody's eyes: opening shots, the flying camera, seats, black bars and the lens. It answers `flightView` with a pose, like the quest films, and `alpine.js` and `companions.js` draw what is around that pose. The player's body stays where it is and `you.holder` keeps the cast from noticing it.
-- `worldEvents.stage` starts a disaster on a set path. `stormBreadth` in `source/storms.h` makes a tornado wider, and wind, debris, picture and sound follow it. A wide one lays the forest flat along its way (`m.blowDown`), only in a simulation, because no journal keeps it. It runs on the clock of the story (`clock` in `stage`), so a slow computer sees it arrive when the words say so.
+- `worldEvents.stage` starts a disaster on a set path. `stormBreadth` in `source/storms.h` makes a tornado wider, and wind, debris, picture and sound follow it. A wide one lays the forest flat along its way (`m.blowDown`), only in a world that is never saved, because no journal keeps it. It runs on the clock of the story (`clock` in `stage`), so a slow computer sees it arrive when the words say so.
 - Test: `node source/test-simulations.mjs`. Not tried: a real controller, a real phone, a real graphics card.
+
+## Forces of nature in games
+
+- `strike` in a rule or an ability calls a force: docs/games.md, "Forces of nature". `public/forces.js` turns the call into a handle (`at`, `r`, `begun`, `over`, `stop()`). Storms, waves, blasts and slides come from `worldEvents.stage`, `flood` pours water, `rain` and `thunderstorm` set the sky. A new force needs a row there, its name in `strikes` in game-check.js and `forces` in cast-skills.js, and a line in the guide.
+- In game-cast.js a force is an actor without a body (`a.force`). It is left out of what minds, skills and watched places notice, except by its tags.
+- `gameCheck.ownWorld(game,book)` says whether a game needs a world that is never saved. `games.start` then moves to `/?world=own&game=ID` with the game in sessionStorage. `globalThis.ownWorld` is true there and in simulations. `forces.call` refuses anything not in `gameCheck.brief` everywhere else, so no record can mark a saved world.
+- `feedSurge(seconds)` (source/surge.h) keeps a wave coming. Then more of the river's own fall drives it, and it leaves at the edge of its grid. Without it a wave is what it always was.
+- Test: `node source/test-forces.mjs`.
 
 ## The public list of games
 
