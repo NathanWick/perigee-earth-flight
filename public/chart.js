@@ -1432,6 +1432,7 @@ float mountains(vec2 p,float base){
     const q=initial(),alt=name==='Map point'?85:name==='Gila overlook'?18000:10900
     setGeo(q,lat,lon,0,alt)
     Object.assign(q,{hold:true,vel:[0,0,0],v:0,pitch:1.073,time:s.time,climate:s.climate,cover:s.cover,rain:s.rain,charge:s.charge,visited:true})
+    if(s.pod)q.pod=s.pod
     pendingFlight=null;openPanel('');s=q;keys={};drag=null;firstPerson=false;joyX=joyY=0
     displays();notify(name==='Map point'?'Ocean pin · Ship holding at 85 m':name+' · Holding at '+alt/1000+' km · C to descend')
     return

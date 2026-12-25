@@ -420,7 +420,7 @@ globalThis.things=(()=>{
   const [u,v]=alpine.local({...p,body:globalThis.groundId||0})
   if(Math.hypot(u-x,v-y)>r+8)return []
   return shipOutlines(u,v,m.parkedHeight(u,v,p.yaw),p.yaw,(a,b)=>m.terrainLevel(a,b)).filter(o=>Math.hypot(o.x-x,o.y-y)<r+o.r)
- },read:()=>({name:'Ship',material:'steel'})})
+ },read:()=>({name:globalThis.dropPod?.out()?'Drop pod':'Ship',material:'steel'})})
  // One place, for as long as something still holds it up.
  define('solid',{seats:o=>Math.abs(alpine.hydro().elevation(o.x,o.y)-o.z-o.h)<.6?[{name:'On top',at:[o.x,o.y,o.z+o.h]}]:[]})
  // A walking mountain, in the build of a person but made of stone.

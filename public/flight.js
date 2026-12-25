@@ -281,15 +281,15 @@ function flare(p){
 function plasma(p,pen=ctx,masked=false){
  const pose=p.mountPose,power=p.burn
  if(!pose||!(power>.012)||s.landed||s.walk||p.tune||p.mirror)return
- const {body,center}=pose,axis=jetAxis(p,body)
+ const {body,center}=pose,pod=globalThis.dropPod?.flying(),axis=pod?mul(body[2],-1):jetAxis(p,body)
  const gain=masked?1:smooth(.84,.22,axis[2])
  if(!gain)return
  pen.save();pen.globalCompositeOperation='lighter'
- for(const side of [-1,1]){
-  const pivot=add(center,fromBasis(body,[side*1.77,-4.0,.11]))
-  const tip=add(pivot,axis,1.19)
+ for(const [side,at] of pod?dropPod.jets.map((at,i)=>[i,at]):[-1,1].map(side=>[side,[side*1.77,-4.0,.11]])){
+  const pivot=add(center,fromBasis(body,at))
+  const tip=add(pivot,axis,pod?.1:1.19)
   if(tip[2]<1)continue
-  const reach=Math.min(1.8+power*4.9+.09*Math.sin(p.time*31+side),(s.h+2.12)/Math.max(.01,Math.sin(p.nozzle)))
+  const reach=Math.min(1.8+power*4.9+.09*Math.sin(p.time*31+side),(s.h+2.12)/Math.max(.01,pod?1:Math.sin(p.nozzle)))
   const angle=Math.atan2(-axis[0],-axis[1])
   for(let i=0;i<11;i++){
    const t=i/11,d=add(tip,axis,reach*t)
@@ -702,10 +702,27 @@ function draw(){
  if(fresh.cabin)shipCabin.draw(ctx,fresh,W,H)
  compass()
  if(s.skydive)dropHUD(fresh)
+ if(s.pod)dropPod.mark(fresh)
  globalThis.fieldPhone?.draw(ctx,p,W,H,alpha)
  globalThis.pocketPhone?.display(alpha)
  if(typeof trail!=='undefined')trail.toolBadge?.()
  return sceneSource(alpha,before)
+}
+// The shock layer in front of the pod's shield, and its wake.
+function podWake({body,center},wind,p){
+ const glow=Math.max(s.glowL,s.glowR),spot=(at,size,alpha,stops,ratio)=>{
+  if(at[2]<1)return
+  const f=H/(p.fov*at[2])
+  ctx.globalAlpha=alpha
+  gradient(W/2+at[0]*f,H/2-at[1]*f,size*f,stops,ratio)
+ }
+ const under=add(center,body[2],-.75)
+ spot(add(under,wind,1.1),4.6,.62*glow,[[0,'#ffe2aaeb'],[.31,'#ff81317a'],[1,'#ff470500']])
+ for(let i=0;i<34;i++){
+  const phase=(s.time*(1.7+.13*(i%5))+i*.618)%1,a=i*2.39996,r=phase*13
+  const rim=fromBasis(body,[2.75*Math.sin(a),2.75*Math.cos(a),-.3])
+  spot(add(add(center,rim,1+.05*r),wind,-r),1.1+.09*r,.3*glow*Math.sin(phase*Math.PI),[[0,'#ffaf65cf'],[1,'#ff550500']],1.3)
+ }
 }
 function entry(p){
  if(!(s.gas>.001)||p.mirror)return
@@ -728,6 +745,7 @@ function entry(p){
   // Camera-space projection of a short luminous shock layer. The wake
   // convects opposite the actual velocity, including sideslip.
   const up=unit(s.pos),wind=toBasis(p.basis,toBasis(enu(up),unit(s.vel)))
+  if(globalThis.dropPod?.flying()){podWake(pose,wind,p);ctx.restore();return}
   for(const k of [-1,1]){
    const glow=k<0?s.glowL:s.glowR
    if(glow<.001)continue
@@ -769,6 +787,7 @@ function jet(buffet){
   ctx.globalAlpha=smooth(1.7,0,s.h)
   for(let k of [-1,1])gradient(k*120,111+s.h*34,43,[[0,'#01030efa'],[1,'#02031300']],.3)
  }
+ if(globalThis.dropPod?.flying()){dropPod.sketch(ctx);ctx.restore();return}
  ctx.globalAlpha=1-near
  ctx.drawImage(ship,-360,-168.75,720,337.5)
  if(near){ctx.globalAlpha=near;ctx.drawImage(parked,-360,-168.75,720,337.5)}
@@ -880,6 +899,7 @@ function displays(){
  else if(s.freeLook&&!s.landed&&!s.auto&&!s.homing&&!s.launch&&!s.coast)$('route').textContent='FREE LOOK · Middle-click to center'
  if(s.duskCruise)$('route').textContent='WEST · SOLAR CRUISE   F4'
  if(s.scenic)$('route').textContent='FLYING ITSELF'
+ if(s.pod){const text=dropPod.status(s);if(text)$('route').textContent=text}
  expeditionHUD()
  if(globalThis.shipCabin?.active)$('route').textContent=shipCabin.status
  if(typeof playMenu!=='undefined')playMenu.hud()
@@ -1143,6 +1163,7 @@ function tick(t,early=false){
   alpine.footprints?.(s,fullStep)
   const source=draw()
   globalThis.voyage?.step(s,frame)
+  globalThis.dropPod?.remember()
   if(typeof costScope!=='undefined'&&costScope.on)costScope.end(workStart)
   const elapsed=performance.now()-workStart
   if(early){
@@ -1867,7 +1888,9 @@ function guidance(){
  displays()
 }
 function orbitAssist(){
- if(s.walk||s.trip||s.homing||s.launch||s.h>=START)return
+ if(s.walk||s.trip||s.homing)return
+ if(s.pod)return dropPod.press()
+ if(s.launch||s.h>=START)return
  prepareFlight()
  keys={};drag=null;const parked=s.landed;s.landed=true
  if(takeoff(s)===false){s.landed=parked;displays();return}
@@ -1985,6 +2008,7 @@ function toggleHover(){
  s.course=s.freeLook=false
  if(s.walk||s.landed||s.trip||s.homing)return
  if(shipTrips.stop())return notify('Trip over · Holding here')
+ if(globalThis.dropPod?.stop(s)){s.vel=[0,0,0];s.v=s.thrust=0;return notify('Pod · Holding here')}
  // A ship still moving as its cabin left it stops first.
  manual();s.launchHold=false;s.hold=s.hold&&s.steady||!s.hold;s.steady=false
  notify(s.hold?'Thrusters on · Hold position':'Gravity on · 0 to hold')
