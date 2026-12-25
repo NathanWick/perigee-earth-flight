@@ -624,6 +624,12 @@
    <p>Pick something in Crafting that you can’t afford yet and it is pinned. A small card counts what is still missing, and an arrow leads to the nearest tree, bush, rock, ore or dropped log that has it. When you have everything, open Crafting and it is waiting for you.</p>
    <p>Any recipe can be pinned, the campfire too: press R, click R3 or tap Pin. The field guide’s compass now also finds single copper, iron and quartz ores on loose rocks.</p>
   </article>
+  <article data-release="405">
+   <h3>Running and hills feel right again</h3>
+   <p>You are now strong enough for any ground. Walking, running and sprinting keep their full speed up and down hills, on snowy mountainsides and through bushes, and pushing uphill never slides you back. Wind and flowing water move you far less while you walk. You still fall off cliffs, bump into walls and trees, slide if you stand still on a very steep slope, and take real staircases at a pace the legs can follow.</p>
+   <p>Legs no longer fly about. At a run the stride flows over the ground, and a boot that has to be somewhere else gets there smoothly instead of jumping.</p>
+   <p>Technically: steep hillsides counted as staircases, both for the speed (<code>treads</code>) and for the legs (<code>walkTread</code>), and running by default made that show everywhere. The slowdowns for hills, bushes and most rocks are gone, planned footholds are for walking only, and one function (<code>settleBoots</code>) joins the stride, footholds, stairs and climbs. <code>source/test-hills.mjs</code> runs, sprints and walks over hills of every steepness so this can't come back.</p>
+  </article>
   <article data-release="404">
    <h3>All your tools on one wheel</h3>
    <p>Hold LB on a controller, or U or the middle mouse button on a computer, and every tool appears at once. Point at one and let go to take it. Each tool always sits in the same place, so your thumb learns the way. Tapping LB or RB still steps through the tools, and tapping U still opens Travel.</p>
@@ -3260,7 +3266,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./ocean.js?v=171"></script>
 <script src="./content-registry.js?v=171"></script>
 <script src="./highways.js?v=171"></script>
-<script src="./universe.js?v=400"></script><script src="./drop-pod.js?v=396"></script>
+<script src="./universe.js?v=405"></script><script src="./drop-pod.js?v=396"></script>
 <script src="./regolith.js?v=295"></script><script src="./scene.js?v=390"></script>
 <script src="./wild.js?v=171"></script>
 <script src="./ground-detail.js?v=377"></script><script src="./mountainside.js?v=366"></script>
@@ -3282,7 +3288,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./collapse.js?v=403"></script>
 <script src="./enhanced.js?v=360"></script><script src="./sward.js?v=344"></script>
 <script src="./boot-dust.js?v=403"></script><script src="./footprints.js?v=335"></script>
- <script src="./upscale.js?v=332"></script><script src="./alpine.js?v=400"></script>
+ <script src="./upscale.js?v=332"></script><script src="./alpine.js?v=405"></script>
 <script src="./ecology.js?v=282"></script>
 <script src="./signals.js?v=334"></script><script src="./moment.js?v=362"></script>
 <script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=341"></script><script src="./field-audio.js?v=338"></script><script src="./blast-audio.js?v=348"></script><script src="./weather-audio.js?v=338"></script><script src="./wild-voices.js?v=335"></script><script src="./wild-calls.js?v=335"></script><script src="./audio/score.js?v=342"></script><script src="./music.js?v=342"></script>
@@ -3328,7 +3334,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=336"></script><script src="./traffic.js?v=351"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=333"></script><script src="./routines.js?v=351"></script><script src="./characters.js?v=350"></script><script src="./townsfolk.js?v=350"></script><script src="./tamarack.js?v=372"></script><script src="./wayside.js?v=384"></script><script src="./marksman.js?v=403"></script><script src="./jobs.js?v=354"></script><script src="./holidays.js?v=354"></script><script src="./trail.js?v=404"></script><script src="./titan-air.js?v=403"></script><script src="./titan-moves.js?v=398"></script><script src="./giants.js?v=398"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=391"></script><script src="./tool-wheel.js?v=404"></script><script src="./phone-screen.js?v=404"></script><script src="./clear-hands.js?v=369"></script><script src="./spawn.js?v=380"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=333"></script><script src="./workbench.js?v=321"></script><script src="./play.js?v=391"></script><script src="./flood.js?v=404"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=396"></script>
 <script src="./rest-shapes.js?v=380"></script><script src="./field-items.js?v=344"></script>
 <script src="./submarine.js?v=377"></script>
-<script src="./bodies.js?v=334"></script><script src="./pieces.js?v=334"></script><script src="./crumple.js?v=351"></script><script src="./buggy.js?v=388"></script><script src="./parkour.js?v=387"></script><script src="./journeys.js?v=351"></script>
+<script src="./bodies.js?v=334"></script><script src="./pieces.js?v=334"></script><script src="./crumple.js?v=351"></script><script src="./buggy.js?v=388"></script><script src="./parkour.js?v=405"></script><script src="./journeys.js?v=351"></script>
 <script src="./sandbox.js?v=179"></script>
 <script src="./survey.js?v=279"></script>
 <script src="./event-watch.js?v=377"></script>
