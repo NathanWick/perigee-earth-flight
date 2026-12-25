@@ -37,6 +37,11 @@
 - Speed: `node source/bench-casts.mjs`. On 2026-12-25 a raptor from a record took 223 µs to draw close by, an elk 255 and a wolf 266. The horned and plated ones took 310 and 370, an elephant 295. 120 fighting characters take .45 ms a step.
 - Not done: image files and recorded sounds in a cast, water and flying gaits, the bodies of the built-in animals as records, changing a built-in animal for everybody without a release, remembering learnt abilities (that would change saves: ask Nathan). Not tried: a real graphics card, a phone, co-op.
 
+## Flying in games
+
+- The suit doesn't fly while a game runs or in a simulation. `games.mayFly` is the one answer: true outside them, for a game with `fly:true`, or when the player turned on Flying in games (setting `gameFlight`, on the Games dial and in Settings). `wings()` in `public/expedition.js` asks before a take-off, and `ground` in `public/games.js` brings down whoever is in the air already, by whatever way they got there.
+- Mounts that fly, the slam from a jump, the ship and the free camera are left alone. Tests: `source/test-games.mjs`, and `source/test-game-flight-play.mjs` in the running game.
+
 ## Simulations of real events
 
 - `/simulations` (`worker/simulations.js`, `source/simulations-page.html`, `public/home/simulations.css`) lists them, `/simulations/ID?as=ROLE` opens one as `/?sim=ID&as=ROLE`. A simulation is a game record with an `event`. The format, and how to add one: docs/games.md, "A simulation: something that really happened".
@@ -1351,7 +1356,7 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 ## Build 218
 
 - `/world` is one public co-op room with a fixed key (`sharedRoom` in `public/coop.js`). It never opens or writes a solo save: `public/account.js` gives it an in-memory vault. Leaving goes to `/`. Invite rooms are unchanged. The room service still returns the 12 most recently active players.
-- The page of `/world` loads the land of its room, not of a new solo world: `account.room` names that room for `boot.js`. From build 373 to 427 the two differed, so `startRoom` reopened the page as `#crew=…`, `account.shared` was false, sign-in was refused and nothing was saved. The room's own `#crew=` address now also opens as `/world`. See `source/test-shared-page.mjs`.
+- The page of `/world` loads the land of its room, not of a new solo world: `account.room` names that room for `boot.js`. From build 373 to 428 the two differed, so `startRoom` reopened the page as `#crew=…`, `account.shared` was false, sign-in was refused and nothing was saved. The room's own `#crew=` address now also opens as `/world`. See `source/test-shared-page.mjs`.
 - Sign-in is optional and lives in the main menu. `worker/players.js` serves `/api/player`, creating its tables (`drizzle/0003_players.sql`) on first use. The browser derives the password key and the server stores only a salted hash. A name with no password is open to anyone.
 - The online solo save follows one linked local world. Each upload names the revision it replaces, so an older device gets a conflict instead of overwriting. When a newer save opens, unsent local progress is kept as a separate "(this device)" world. The `/world` save holds the player's position, pack, gear, pets and vehicles.
 - Room settings and the water lease are now written only when due. Twenty idle polls write 20 rows instead of 140. See `source/test-players.mjs` and `source/test-account-play.mjs`.

@@ -350,11 +350,30 @@ const games=globalThis.games=(()=>{
  // moment the game is over, and so do the place and the tool in hand.
  let hold=null
  const afoot=()=>s.walk&&!s.rover&&!s.riding&&!s.wings&&!s.climb&&!s.skydive&&!s.swim
+ // In the air on the suit, where the controls leave room for it.
+ const aloft=()=>s.walk&&s.wings&&!s.rover&&!s.riding&&!s.climb&&!s.skydive&&!s.swim
  const held=()=>run&&!run.over?hold:null
  const near=(n,[a,b])=>Math.max(a,Math.min(b,n)),bend=n=>Math.atan2(Math.sin(n),Math.cos(n))
  const allows=what=>{const h=held();return !h?.controls||h.busy||!!h.controls[what]}
  // Only moving, aiming and shooting: no vehicles, building or travel.
  const penned=()=>{const h=held();return !!h?.controls&&!h.controls.roam}
+ // The suit doesn't fly in a game or a simulation, unless the game is made
+ // for it (`fly`) or the player wants it. The world outside is never asked.
+ const flightSetting='gameFlight',flightSwitch=$('gameFlight')
+ let flying=globalThis.playerSettings?.get(flightSetting)==='on'
+ const mayFly=()=>flying||!(globalThis.simWorld||run&&!run.over)||!!run?.game.fly
+ const flightWords='Flying in games · '
+ function showFlight(){if(flightSwitch){flightSwitch.setAttribute('aria-pressed',String(flying));flightSwitch.textContent=flightWords+(flying?'On':'Off')}}
+ function toggleFlight(){flying=!flying;globalThis.playerSettings?.set(flightSetting,flying?'on':'off');showFlight()}
+ if(flightSwitch)flightSwitch.onclick=toggleFlight
+ showFlight()
+ // Whoever is in the air when flight ends comes down gently.
+ function ground(q,input){
+  if(!q.wings||q.riding||q.plunge||mayFly())return input
+  if(q.swim)q.wings=q.gliding=false
+  else q.gliding=q.landLatch=true
+  return {...input,lift:0}
+ }
  function settleIn({field,controls},game={},mode={}){
   hold=null
   if(mode.camera)controls={turn:true,tilt:true}
@@ -397,8 +416,10 @@ const games=globalThis.games=(()=>{
   const c=held()?.controls
   if(q===s&&run?.mode?.camera&&globalThis.vantage?.roaming)vantage.steer(input)
   if(q===s&&(held()&&run.asking||run&&!run.over&&globalThis.vantage?.opening||run?.mode?.camera))return {...input,side:0,forward:0,look:0,lift:0,vertical:0,boost:false,quick:false,superSprint:false,runBoost:false,fastDive:false}
-  if(q!==s||!c||c.roam)return input
-  return {...input,side:c.side?input.side:0,forward:c.forward?input.forward:0,lift:0,vertical:0,boost:!!c.run&&input.boost,quick:!!c.run&&input.quick,superSprint:!!c.run&&input.superSprint,runBoost:!!c.run&&input.runBoost,fastDive:false}
+  if(q!==s)return input
+  input=ground(q,input)
+  if(!c||c.roam)return input
+  return {...input,side:c.side?input.side:0,forward:c.forward?input.forward:0,lift:q.wings&&mayFly()?input.lift:0,vertical:0,boost:!!c.run&&input.boost,quick:!!c.run&&input.quick,superSprint:!!c.run&&input.superSprint,runBoost:!!c.run&&input.runBoost,fastDive:false}
  }
  // The edge of the field holds the player, like a rail and not like a wall.
  function pen(q){
@@ -552,8 +573,8 @@ const games=globalThis.games=(()=>{
  const barred='Not during this game'
  // Keys that still work when a game holds the controls. The rest wait.
  const kept=/^(Key[WASDXCMV]|Arrow\w+|Shift(Left|Right)|Space|Escape|Tab|Enter|F\d+|Equal|Minus)$/
- const mutes=code=>penned()&&!kept.test(code)&&!(allows('tools')&&/^Digit/.test(code))
- const bars=action=>penned()&&!['games','fix','sound','fps','view','options'].includes(action)?barred:''
+ const mutes=code=>penned()&&!kept.test(code)&&!(allows('tools')&&/^Digit/.test(code))&&!(code==='Digit0'&&mayFly()&&allows('jump'))
+ const bars=action=>action==='wings'&&!s.riding&&!mayFly()?'Off in games':penned()&&!(action==='wings'&&allows('jump'))&&!['games','fix','sound','fps','view','options'].includes(action)?barred:''
  // The little that a game's actors need to know of the real world.
  const voices=new Map()
  const around={
@@ -746,7 +767,7 @@ const games=globalThis.games=(()=>{
   const now=performance.now(),dt=Math.min(1,(now-then)/1000);then=now
   veil()
   if(world()!==home)return stop()
-  if(!run.over&&hold&&(hold.left||penned()&&!afoot())){hold.left=true;stop();return notify('You left the game')}
+  if(!run.over&&hold&&(hold.left||penned()&&!afoot()&&!aloft())){hold.left=true;stop();return notify('You left the game')}
   if(run.over){
    told+=dt
    // Time spent behind a menu doesn't count as shown.
@@ -815,7 +836,8 @@ const games=globalThis.games=(()=>{
     const why=blocked(g)
     return {name:g.name,note:why||(best.has(g.id)?'Best today '+best.get(g.id):made.includes(g)?(makers.has(g.id)?'By '+makers.get(g.id):'Made for you')+' · '+g.note:g.note),disabled:!!why,art:art(g.icon),examples:[],
      children:why?null:g.modes.map(m=>({name:m.name,note:m.note,art:art(g.icon),choose:act(()=>start(g.id,m.id))}))}
-   }),...globalThis.builds?[builds.option()]:[]]})
+   }),...globalThis.builds?[builds.option()]:[],
+   {name:flightWords+(flying?'On':'Off'),note:flying?'The suit flies in every game and simulation':'The suit stays on the ground in games and simulations',art:art('wings'),examples:[],choose:()=>{toggleFlight();open()}}]})
  }
  // ---- Drawn over the picture ------------------------------------------------
  const tones={good:'#a8ffd8',bad:'#ff9c8a','':'#ffe39a'}
@@ -886,5 +908,5 @@ const games=globalThis.games=(()=>{
   }
  }
  const button=$('openGames');if(button)button.onclick=()=>{menu(false);open()}
- return {around,ring,cased,host,dismiss,drop,open,start,stop,before,why,art,step,frame,people,reseat,madeOf,allows,swing,rein,pen,mutes,bars,key,pad:padded,primary,perform,get laws(){return laws},get offers(){return offers.map(q=>({id:q.a.id,name:q.name,on:q.o?.kind}))},answer:i=>screen()?.choose(i),get penned(){return penned()},marks,get leads(){return leads},outlines,loose,aimed,shot,slash,bring,populate,find,get made(){return made},get rows(){return rows3d()},get cast(){return cast},get trace(){return run?.trace||[]},list:gameList,get active(){return run&&{id:run.game.id,mode:run.mode?.id,vars:{...run.vars},left:run.left,over:run.over,section:run.part,asking:run.asking}}}
+ return {get mayFly(){return mayFly()},around,ring,cased,host,dismiss,drop,open,start,stop,before,why,art,step,frame,people,reseat,madeOf,allows,swing,rein,pen,mutes,bars,key,pad:padded,primary,perform,get laws(){return laws},get offers(){return offers.map(q=>({id:q.a.id,name:q.name,on:q.o?.kind}))},answer:i=>screen()?.choose(i),get penned(){return penned()},marks,get leads(){return leads},outlines,loose,aimed,shot,slash,bring,populate,find,get made(){return made},get rows(){return rows3d()},get cast(){return cast},get trace(){return run?.trace||[]},list:gameList,get active(){return run&&{id:run.game.id,mode:run.mode?.id,vars:{...run.vars},left:run.left,over:run.over,section:run.part,asking:run.asking}}}
 })()
