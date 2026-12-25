@@ -72,8 +72,9 @@ globalThis.parkour=(()=>{
  // down before the first one and keep to a pace the legs can follow. The
  // steeper the flight, the slower, but quick enough to take two treads at a
  // time (see `walkTread`). A single step up or down takes as long as the leg
- // needs to rise over it, so the higher it is the slower, also at a walk (see
- // `footfalls`). A post or a log ahead only takes the edge off a fast sprint.
+ // needs to rise over it, so a walker is the slower the higher it is (see
+ // `footfalls`). A runner takes it in stride and keeps going at full speed.
+ // Only something to climb ahead takes the edge off a fast sprint.
  const paces=new WeakMap(),flights=new WeakMap()
  function treads(q,dx,dy,speed,limit){
   const [x,y]=alpine.local(q),feet=q.feet??alpine.height(q),stones=alpine.stones?.(x,y)||[]
@@ -93,7 +94,7 @@ globalThis.parkour=(()=>{
    return e
   }
   for(let i=6;i>3;i--)lie(-i*fine)
-  const late=q.time-(flights.get(q)??-9)<.8
+  const running=limit>6,late=q.time-(flights.get(q)??-9)<.8
   for(let d=-.4;d<reachOut;d+=fine){
    const z=surface(x+d*dx,y+d*dy,level,.98,stones)
    if(z===Infinity)break
@@ -102,17 +103,15 @@ globalThis.parkour=(()=>{
    const ground=lie(d)
    if(d>0)own+=lean
    if(d<-.35)continue
-   if(rise>.62||rise<-.7)return single||{at:Math.max(0,d-1.2),slow:rise>0?9:99}
+   if(rise-Math.max(0,lean)>.62||rise<-.7)return single||{at:Math.max(0,d-1.2),slow:rise>0?9:99}
    // A rock has no even side to it. Go by how much it rises or falls in half
    // a metre, over the land it lies on.
    above.push(z-ground)
    if(stony)stone=above.length
    if(above.length-stone<5){
     const h=above.at(-1)-above[Math.max(0,above.length-5)]
-    if(Math.abs(h)>.12&&(!single||single.stone&&Math.abs(h)>Math.abs(single.h)&&d<single.edge+.6))
-     single={at:Math.max(0,(single?.edge??d-.2)-(h<0?1.05:.75)),slow:oneStep(h,limit),edge:single?.edge??d-.2,h,stone:true}
-    // A runner clears a narrow one in stride.
-    if(single?.stone&&speed>6&&single.h>0&&d-single.edge<1.3&&above.at(-1)<.05)single=null
+    if(!running&&Math.abs(h)>.12&&(!single||single.stone&&Math.abs(h)>Math.abs(single.h)&&d<single.edge+.6))
+     single={at:Math.max(0,(single?.edge??d-.2)-(h<0?1.05:.75)),slow:oneStep(h),edge:single?.edge??d-.2,h,stone:true}
     continue
    }
    // One step: a rise or a drop with even ground on both sides of it.
@@ -120,13 +119,17 @@ globalThis.parkour=(()=>{
    if(Math.abs(bump)>.055)rough=d
    else if(d-rough>.12){
     const h=Math.abs(even-flat)
-    if(!single&&!late&&h>.12&&h<.7&&rough)single={at:Math.max(0,rough-(even<flat?1.05:.75)),slow:oneStep(even-flat,limit),edge:rough,h:even-flat,foot:flat}
-    // A runner clears a narrow one in stride.
-    else if(single&&speed>6&&single.h>0&&rough-single.edge<1.3&&Math.abs(even-single.foot)<.16)single=null
+    if(!running&&!single&&!late&&h>.12&&h<.7&&rough)single={at:Math.max(0,rough-(even<flat?1.05:.75)),slow:oneStep(even-flat),edge:rough,h:even-flat}
     if(d-rough>.24)flat=even
    }
    // A steep hillside rises as fast as stairs do, but has no edges.
-   if(Math.abs(rise-lean)>.1)edges.push([d,rise,z])
+   // Nor is it a flight where one sample after the other rises: that is a slope
+   // that sets in, or a single riser. Real treads have a level part between.
+   if(Math.abs(rise-lean)>.1){
+    const last=edges.at(-1),same=last&&d-last[3]<fine*1.5&&last[1]*rise>0
+    if(same){last[2]=z;last[3]=d;continue}
+    edges.push([d,rise,z,d])
+   }
    const n=edges.length
    // Two in a row are the start of a flight, not a step of their own.
    if(n>1&&!single?.stone&&edges[n-1][1]*edges[n-2][1]>0&&edges[n-1][0]-edges[n-2][0]<1)single=null
@@ -141,13 +144,9 @@ globalThis.parkour=(()=>{
   }
   return single
  }
- // Metres per second over a single step of this height. The player is strong:
- // a walk only waits for the leg to come up, and a run only
- // slows for a rock at knee height, so that the picture rises smoothly.
- function oneStep(h,limit){
-  const run=smooth(4,11,limit),easy=h<0?1.3:1;h=Math.abs(h)
-  return easy*lerp(Math.max(2,.7/h),Math.max(6.5,2.6/h),run)
- }
+ // Metres per second over a single step of this height, at a walk. The player
+ // is strong, so it only waits for the leg to come up.
+ function oneStep(h){return (h<0?1.3:1)*Math.max(2,.7/Math.abs(h))}
  function pace(q,dt,f,r,limit){
   const speed=Math.hypot(q.east,q.north)
   if(limit>40||!ground(q)||q.jump>.4||!alpine.hydro?.())return limit
@@ -172,7 +171,7 @@ globalThis.parkour=(()=>{
   if(!p.found){
    // Infinity means that no stairs held this sprint back.
    // One who bumped into something still pushes off with a full step.
-   p.cap=(p.cap<Infinity?Math.min(p.cap,Math.max(limit>6?4.5:2.8,speed+.5)):p.cap)+(limit>6?16:4)*dt
+   p.cap=(p.cap<Infinity?Math.min(p.cap,Math.max(limit>6?4.5:2.8,speed+(limit>6?3:.5))):p.cap)+(limit>6?45:4)*dt
    if(p.cap>=limit){p.cap=Infinity;return limit}
    return p.cap
   }
@@ -189,7 +188,8 @@ globalThis.parkour=(()=>{
   const at=d=>surface(x+d*dx,y+d*dy,feet,reach,stones)
   const ahead=.46+Math.min(.85,speed*.075)+.9*smooth(12,22,speed),fine=.06,floors=[]
   // `level` follows whatever ordinary steps would already carry us up.
-  let edge=0,foot=0,wood=false,rock=false,level=feet
+  const land=d=>m.elevation(x+d*dx,y+d*dy)
+  let edge=0,foot=0,wood=false,rock=false,level=feet,held=0 // where `level` was read
   for(let d=0;d<=ahead;d+=fine){
    const z=at(d)
    if(z===Infinity)return null
@@ -198,12 +198,15 @@ globalThis.parkour=(()=>{
    // Timber takes a lower step than ground, and a log rises over its girth.
    // A boulder is round, so its side is read over a longer stretch.
    const i=floors.length-1,before=floors[Math.max(0,i-(wooden?7:stony?5:2))]
-   if(i&&stony&&!air&&z-before>.58&&z-feet>.58){
+   // On a hillside only what it rises over the land counts, or a runner would
+   // climb every low stone there on hands and feet. A run carries over a
+   // slightly higher one than a walk.
+   if(i&&stony&&!air&&z-before>.58&&z-feet>.58&&z-before-Math.max(0,land(d)-land(d-.3))>(speed>6?.7:.58)){
     // Its edge is where the slope began, a little before this sample.
     edge=Math.max(fine,d-.18);foot=before;rock=true;break
    }
-   if(i&&z-before>.4&&z-feet>.25&&(wooden?z-feet>(air?.28:.47):z-level>(air?.28:low))){edge=d;foot=before;wood=wooden;break}
-   if(z-level<(air?.25:.53))level=z
+   if(i&&z-before>.4&&z-feet>.25&&(wooden?z-feet>(air?.28:.47):z-level-(stony?Math.max(0,land(d)-land(held)):0)>(air?.28:stony&&speed>6?.74:low))){edge=d;foot=before;wood=wooden;break}
+   if(z-level<(air?.25:.53)){level=z;held=d}
   }
   // A runner hops a low log or stone. Walking just steps over it.
   let hop=false
@@ -254,7 +257,7 @@ globalThis.parkour=(()=>{
    if(Math.abs(z-floor)<.12&&Math.abs(at(end+more/2)-floor)<.12&&clear(q,x0+(end+more)*dx,y0+(end+more)*dy,z,dx,dy)){end+=more;floor=z;break}
   }
   if(floor===Infinity||floor>feet+rise-(hop?.05:.3)||!over((edge+far)/2,crest)||!clear(q,x0+end*dx,y0+end*dy,Math.max(floor,feet-.6),dx,dy))return null
-  return {...dir,kind:'vault',far,end,floor,crest,time:hop?Math.max(.26,Math.min(.6,end/Math.max(5,speed*.75))):lerp(.62+.34*rise,.56+.17*rise,run)}
+  return {...dir,kind:'vault',far,end,floor,crest,time:hop?end/speed:lerp(.62+.34*rise,.56+.17*rise,run)}
  }
  // A smooth curve through times t and places v that never turns back.
  function curve(t,v){
@@ -301,7 +304,7 @@ globalThis.parkour=(()=>{
   if(drop>.5){q.jump=drop;q.jv=-1.4}
   else{q.jump=q.jv=0;q.plantTime=q.time;q.plantForce=a.kind==='vault'?.42:.2}
   q.feet=a.floor
-  const v=a.kind==='vault'?Math.max(2.6,Math.min(a.hop?a.end/a.time:a.speed>12?8.5:6.5,a.speed*.9)):Math.min(a.speed,lerp(3,8,a.run))
+  const v=a.kind==='vault'?a.hop?a.speed:Math.max(2.6,Math.min(a.speed>12?8.5:6.5,a.speed*.9)):Math.min(a.speed,lerp(3,8,a.run))
   q.east=a.dx*v;q.north=a.dy*v;q.v=v
   delete q.scramble
  }

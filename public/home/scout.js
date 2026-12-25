@@ -1,6 +1,6 @@
 // The page at /games/scout. Everything is worked out in this browser.
-import {local,geo,spotted} from '../scout-core.js?v=433'
-const $=id=>document.getElementById(id),worker=new Worker(new URL('./scout-worker.js?v=433',import.meta.url),{type:'module'})
+import {local,geo,spotted} from '../scout-core.js?v=435'
+const $=id=>document.getElementById(id),worker=new Worker(new URL('./scout-worker.js?v=435',import.meta.url),{type:'module'})
 const waiting=new Map();let last=0
 const ask=(act,args=[],slot)=>new Promise((yes,no)=>{const id=++last;waiting.set(id,[yes,no]);worker.postMessage({id,act,args,slot})})
 worker.onmessage=({data:{id,got,error,skipped}})=>{const [yes,no]=waiting.get(id);waiting.delete(id);if(error)no(Error(error));else if(!skipped)yes(got)}
