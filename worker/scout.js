@@ -1,7 +1,6 @@
 // Questions about the land, for people and AI agents who make games:
 // /api/world. Everything is a plain GET, so an agent that can only open web
 // addresses can use it too. public/scout-core.js knows the land.
-import module from '../public/scout.wasm'
 import {createScout,png,searches} from '../public/scout-core.js'
 import {reply,no,cors,visitor} from './public-games.js'
 // New pictures cost computing time (about 2 seconds), and so does reading the
@@ -14,6 +13,8 @@ async function open(assets,origin){
   const res=await assets.fetch(new Request(origin+'/'+name));if(!res.ok)throw Error(name+' is missing')
   return res.body.pipeThrough(new DecompressionStream('gzip'))
  }
+ // Read only when somebody asks, so nothing else on the server waits for it.
+ const {default:module}=await import('../public/scout.wasm')
  return createScout(await WebAssembly.instantiate(module,{}),await file('scout.bin'),await file('drainage.bin'))
 }
 const number=(q,name,fallback,low,high)=>{
