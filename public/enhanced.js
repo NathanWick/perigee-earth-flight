@@ -272,8 +272,17 @@ globalThis.enhanced=(()=>{
     vec3 c=src.rgb;vec2 px=1./vec2(textureSize(photo,0));
     float raw=textureLod(depth,uv,0.).r,z=ahead(raw);bool open_=raw<=1.7e-6,hand=raw>.9;
     // Restore the crispness that smoothing took away.
-    vec3 near=textureLod(photo,uv+vec2(px.x,0.),0.).rgb+textureLod(photo,uv-vec2(px.x,0.),0.).rgb+textureLod(photo,uv+vec2(0.,px.y),0.).rgb+textureLod(photo,uv-vec2(0.,px.y),0.).rgb;
-    if(!open_&&crisp>0.)c=max(vec3(0.),c+clamp((c*4.-near)*.13,-.05,.05));
+    // A pixel that stands out from all four beside it is grain: it leans on
+    // them, and sharpening leaves it alone. Lines and edges stay.
+    if(!open_){
+     vec3 e=textureLod(photo,uv+vec2(px.x,0.),0.).rgb,o=textureLod(photo,uv-vec2(px.x,0.),0.).rgb,n=textureLod(photo,uv+vec2(0.,px.y),0.).rgb,k=textureLod(photo,uv-vec2(0.,px.y),0.).rgb,near=e+o+n+k;
+     vec4 beside=vec4(dot(e,vec3(.3,.59,.11)),dot(o,vec3(.3,.59,.11)),dot(n,vec3(.3,.59,.11)),dot(k,vec3(.3,.59,.11)));
+     float here=dot(c,vec3(.3,.59,.11)),low=min(min(beside.x,beside.y),min(beside.z,beside.w)),high=max(max(beside.x,beside.y),max(beside.z,beside.w));
+     // Lamps, stars on water and sparks are meant to stand out.
+     float speck=max(here-high,low-here),lone=smoothstep(0.,.045,speck)*(1.-smoothstep(.78,.92,here));
+     if(crisp>0.)c=max(vec3(0.),c+clamp((c*4.-near)*.13,-.05,.05)*(1.-smoothstep(-.02,.01,speck)));
+     c=mix(c,near*.25,.7*lone);
+    }
     c=c*c*(c*.305306+.682171)+c*.012523; // to light
     vec3 ray=normalize(vec3((uv*2.-1.)*lens,1.));
     float fade=power.x*flat_;

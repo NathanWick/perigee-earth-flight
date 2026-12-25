@@ -247,7 +247,7 @@ globalThis.questFilm=(()=>{
    if(film.time<fade)return true
    film.phase='load';film.time=0
   }
-  s.time+=dt
+  s.time+=dt;globalThis.livingClock?.step(dt,s)
   if(film.phase==='load'){
    // Build the ground, trees and animals behind the black frame.
    film.frames++

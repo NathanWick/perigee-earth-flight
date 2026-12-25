@@ -138,7 +138,7 @@ globalThis.animalMap=(()=>{
   const spots=names?wide:narrow,order=new Map()
   for(const g of seen){
    // The full map names the closest group of each kind. The rest are dots.
-   if(names?kinds.has(g.type)||kinds.size>=12:placed.length>12)continue
+   if(names?kinds.has(g.type)||placed.length>=(me?13:12):placed.length>12)continue
    const text=names?(species[g.type]||'Animal')+(g.n>1?' × '+g.n:'')+' · '+far(g.d):''
    const w=text?ctx.measureText(text).width+14*unit:0,below=size+h/2+2*unit
    // On the spot itself if there is room, or a little way off on a line,
@@ -146,6 +146,8 @@ globalThis.animalMap=(()=>{
    const out=Math.atan2(g.v-middle[1],g.u-middle[0])
    const turn=order.get(g.type)||0,key=g.type+'/'+turn,tries=[[0,0]]
    order.set(g.type,turn+1)
+   // With no room for the closest, a farther one must not take its name.
+   if(names)kinds.add(g.type)
    if(spots.has(key))tries.push(spots.get(key))
    for(const step of names?[1.5,2.3,3.2,4.2,5.4,7,9]:[1.5,2.3,3.2])for(let i=0;i<12;i++)tries.push([step,out+(i%2?-1:1)*Math.ceil(i/2)*Math.PI/6])
    for(const [step,a] of tries){
@@ -153,7 +155,7 @@ globalThis.animalMap=(()=>{
     if(!free(x,y,2*size,2*size))continue
     if(text&&!free(x,y+below,w,h,own))continue
     placed.push(own);if(text)boxes.push([x,y+below,w,h])
-    Object.assign(g,{x,y,w,text,full:true});kinds.add(g.type)
+    Object.assign(g,{x,y,w,text,full:true})
     if(step)spots.set(key,[step,a]);else spots.delete(key)
     break
    }

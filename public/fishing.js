@@ -211,7 +211,7 @@ globalThis.fishing=(()=>{
  function strike(){
   f=fight(fish.kg);f.line=Math.hypot(at[0]-alpine.local(s)[0],at[1]-alpine.local(s)[1])
   fish.taken=true
-  if(fish.real)m.defeat(fish.id>>>0,s.time+900)
+  if(fish.real)m.defeat(fish.id>>>0,(globalThis.livingClock?.now()??s.time)+900)
   heading=Math.atan2(at[1]-alpine.local(s)[1],at[0]-alpine.local(s)[0]);course=heading
   splash(at[0],at[1],water.z,1.2);buzz(.55,160);go('fight')
   globalThis.lessons?.mark('hooked')

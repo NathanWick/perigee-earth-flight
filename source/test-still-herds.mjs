@@ -9,7 +9,7 @@ const c=new Float32Array(m.memory.buffer,m.config(),256)
 const data=new Map()
 const stub=()=>({children:[],setAttribute(){},after(){},append(b){this.children.push(b);els[b.id]=b},querySelector(){return stub()},showModal(){},close(){},style:{},firstChild:{style:{}},lastChild:{}})
 const els={},$=id=>els[id]??=stub()
-const lib=['physics','universe','wild','lives','kinds','things','herd','session','characters','jobs','trail'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+const lib=['physics','universe','wild','lives','natures','decide','kinds','things','herd','session','characters','jobs','trail'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
  .replace('return {flush:save,attach','return {flush:save,actors:()=>actors,downed:id=>down.get(id)>clock,hurt,readAnimals,attach')
 const reserveData=read('public/reserves.js','utf8').split('function reservePoint')[0]
 const engineClock=read('public/alpine.js','utf8').match(/ let clockStart=0\n function engineClock[\s\S]*?\n }\n/)[0]
@@ -95,7 +95,7 @@ function hand(id){
 let held=0,freed=0
 for(const struck of [true,false])for(const [x,y] of [[-3600,-900],[-3600,900]]){
  s.time+=60;play(x,y,40)
- const land=near(x,y,70).filter(o=>plight(o.id)?.[24]&&plight(o.id)[5]<.2).slice(0,3)
+ const land=near(x,y,70).filter(o=>plight(o.id)?.[24]&&plight(o.id)[5]<.2).slice(0,5)
  for(const o of land){
   let spot;const lift=hand(o.id)
   for(let i=0;i<9000&&!spot;i++){
@@ -122,7 +122,8 @@ for(const [x,y] of [[-3600,-3600],[2870,-800],[3600,-3600],[3600,3400],[2500,-90
   frame(o.x+1.8,o.y);const at=trail.readAnimals(o.id)[0];if(!at)continue
   trail.hurt(at,true,0);let far=0
   for(let i=0;i<75;i++){frame(o.x+1.8,o.y);const v=trail.readAnimals(o.id)[0];if(!v){far=9;break}far=Math.max(far,Math.hypot(v.x-at.x,v.y-at.y))}
-  assert(far>1,'animal '+o.type+' took a blow standing still: '+far);bold.add(o.type)
+  // A tortoise gets as far as a tortoise can.
+  assert(far>Math.min(1,1.5*(lifeProfiles[o.type].gait?.run??9)),'animal '+o.type+' took a blow standing still: '+far);bold.add(o.type)
  }
 }
 assert(bold.size>=5,'too few kinds struck: '+[...bold])

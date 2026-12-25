@@ -7,6 +7,8 @@
 //  name, title   on the plate when it comes into view
 //  about         one line under its picture
 //  gentle        it never answers a shot
+//  run           how many times its walk it runs, when it hunts or is spurred on.
+//                A walk is 58 m/s, so 3 is 390 miles an hour. Only for legs
 //  body          its parts and what they are worth, in things.bodies
 //  size          a text for how big one of scale k is
 //  paint, skin   GLSL, see titan-skin.js
@@ -29,12 +31,14 @@
 //  voice(o,near,throat,G)   its call
 //  host(o,on,G) seat(o,G) reins(o,G)   riding it, as in things.js
 //  rider(o,t)            who holds the reins
+//  hurry(o,by)           lets it live `by` seconds more than the clock did, for
+//                        the Speeds control in God mode
 globalThis.titanKinds=(()=>{
  const list=[
-  {name:'Cairn',title:'The mountain that walks',about:'Stone giant'},
-  {name:'Vesper',title:'The storm that breathes',about:'Thunder beast'},
-  {name:'Beacon',title:'The city that wandered off',about:'Steel giant'},
-  {name:'Bellwether',title:'The bell that went looking for its valley',about:'Gentle iron robot',gentle:true}
+  {name:'Cairn',title:'The mountain that walks',about:'Stone giant',run:2.2},
+  {name:'Vesper',title:'The storm that breathes',about:'Thunder beast',run:3.4},
+  {name:'Beacon',title:'The city that wandered off',about:'Steel giant',run:2.6},
+  {name:'Bellwether',title:'The bell that went looking for its valley',about:'Gentle iron robot',gentle:true,run:3}
  ]
  const LEGS=4
  const plan=kind=>list[kind]?.body||'titan'

@@ -594,7 +594,7 @@ globalThis.farmland=(()=>{
   const {t}=clockOf(q,time),n=Math.floor(t)
   let last
   // Between n and n+1 it walks to stop n+1, then stands there.
-  for(let j=n;j>n-12;j--)if((j+1+q.i)%4!==0&&meal(q,j+1)===k){last=j;break}
+  for(let j=n;j>n-12;j--)if((j+1+q.i)%4!==0&&meal(q,j+1)===k&&doing(q,j+1)==='eat'){last=j;break}
   if(last==null)return 1
   const since=t-last
   // Bites take the last part of a stop. The plant is whole until then.
@@ -602,6 +602,8 @@ globalThis.farmland=(()=>{
   if(since<1)return 1-(since-.88)/.12
   return Math.min(1,Math.max(0,(since-1.2)/5.2))
  }
+ // At the trough it feeds. At every other stop it does what matters most to it.
+ const doing=(q,n)=>(n+q.i)%4===0||q.p.n<1?'feed':(a=>a==='drink'||a==='play'?'eat':a)(decide.slot(q.p.type,q.salt+7,n))
  function pose(q,time){
   const r=q.animal,{span,t}=clockOf(q,time),n=Math.floor(t)
   const a=stop(q,n),b=stop(q,n+1),dx=b.v-a.v,dy=b.u-a.u,d=Math.hypot(dx,dy)
@@ -617,9 +619,11 @@ globalThis.farmland=(()=>{
   r.a=swing(previous,heading,step(0,.07,f))
   const still=e>1?(e-1)*walk*span:0,left=(1-(t-n))*span
   r.a=swing(r.a,b.feed?Math.PI:b.face,step(.9,1,f))
-  r.graze=f<1?0:step(.5,2.2,still)*step(.2,1.5,left)*(b.feed||left<span*.2||Math.sin(time*.21+q.salt)>-.55?1:.15)
+  const act=b.feed?'feed':doing(q,n+1)
+  r.doze=act==='rest'&&f>=1?step(1.5,5,still)*step(.3,2.6,left):0
+  r.graze=f<1||act==='rest'||act==='look'?0:step(.5,2.2,still)*step(.2,1.5,left)*(b.feed||left<span*.2||Math.sin(time*.21+q.salt)>-.55?1:.15)
   r.sipping=!!b.feed&&q.i%2===1&&r.graze>.31
-  r.glance=(1-r.graze)*.22*Math.sin(time*.8+q.salt)
+  r.glance=(1-r.graze)*(1-r.doze)*.22*Math.sin(time*.8+q.salt)
   r.z=mesh.terrainLevel(r.x,r.y)
   return r
  }

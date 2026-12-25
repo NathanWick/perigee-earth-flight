@@ -99,6 +99,8 @@ for(const jump of [9,10.27,10.29,11,35,11,10.29,10.27,9,8]){
 // Cross both handoffs, forcing a fresh batch even for sub-metre movements.
 m.clearGroundsTrees()
 c[131]=1 // seasonal star tips can share the exact coordinates of a crown apex
+// A day on which none of these firs is dead wood, which has no crown.
+m.natureDate(51650)
 const row=Array.from({length:17},(_,i)=>3*(i-8))
 for(const x of row)assert(m.groundsTree(x,75,14,0))
 const keys=row.map(x=>x.toFixed(2)+',75.00')

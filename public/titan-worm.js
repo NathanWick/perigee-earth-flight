@@ -552,7 +552,7 @@ titanKinds.add(4,(()=>{
     const f=input.forward||0,l=input.side||0,push=Math.min(1,Math.hypot(f,l))
     const to=push>.15?Math.PI/2-(s.yaw+Math.atan2(l,f)):null,pace=to==null?0:input.boost?75:Math.round((25+30*push)/5)*5
     const off=to==null?0:way==null?9:Math.abs(turn(to-way)),gap=t-sent
-    if(by==null?gap>1.2:pace!==go&&gap>.25||off>.06&&gap>.35||gap>8){if(to!=null)way=to;go=pace;post()}
+    if(by==null?gap>1.2:pace!==go&&gap>.25||off>.06&&gap>.35||gap*Math.max(1,G.tempo(o))>8){if(to!=null)way=to;go=pace;post()}
     return true
    },
    strike(kind){
@@ -616,5 +616,7 @@ titanKinds.add(4,(()=>{
    // Wet: the sky lies on it.
    float edge=1.-abs(dot(n,normalize(rel)));col+=surfaceHorizon.rgb*edge*edge*.10;
   }else if(part>2.5){vec3 q=vec3(hide.xy*1.6,hide.w);float v=titanNoise(q/11.),w=titanNoise(q/3.4),u=titanNoise(q/1.1);tone+=.34*(v-.5)*b+.34*(w-.5)*c+.24*(u-.5)*d;height+=2.*v*b+.7*w*c+.2*u*d;}`,
-  mover:{distance:1250,home,whereabouts,pose,impacts,wish,want,answer,warning,shadow,voice,host,seat,reins,rider:ridden,track}}
+  // Everything it is in the middle of began a little earlier.
+  mover:{hurry(o,by){o.phase=(o.phase??(o.born<0?o.seed*23:0))+by;if(o.run){o.run.at-=by;if(o.run.back!=null)o.run.back-=by}if(o.tick)o.tick-=by},settle(o){o.run=null;o.phase=o.seed*23},
+   distance:1250,home,whereabouts,pose,impacts,wish,want,answer,warning,shadow,voice,host,seat,reins,rider:ridden,track}}
 })())
