@@ -314,6 +314,18 @@ world:{weather:false,animals:false}
 
 `world:{grass:{tall:.5,thick:.6}}` says how tall and how thick the grass stands, as shares of the usual. These two numbers are the default, so in a game the grass is short and thin and nothing hides in it. `tall` goes up to 2 and `thick` up to 1. `{tall:1,thick:1}` keeps the wild grass and `{thick:0}` takes it away.
 
+`world:{blank:'grass'}` starts the game on an empty land in place of the Earth: level ground as far as anyone can see, with no rivers, roads, houses, trees, ore, wild animals or Titans, and calm weather until the game calls some. Everything that is there is what the game puts there.
+
+| `blank` | The land |
+|---|---|
+| `grass` | A level meadow, 40 m above the sea |
+| `sand` | A dry desert |
+| `snow` | Snow that stays |
+| `rock` | Bare rock, where water runs off instead of soaking in |
+| `sea` | Deep open water with one low island about 500 m across. The player begins in its middle, and the water starts some 250 m away |
+
+Floods, waves, storms, fire, digging and boats work as they do on Earth. A `flood` or `tsunami` on level ground spreads to all sides. The player begins in the middle and looks north, so `at:[right, ahead, up]` is east and north. Such a game opens in a world of its own that is never saved, so it needs `solo:true`, and it cannot have a `place`, `spots` or `event`. `world:{blank:'grass',animals:true}` lets wild animals live there, and `weather:true` the weather of the day.
+
 `world:{month:5,hour:9}` shows another season and time of day, 1 to 12 and 0 to 24, with the light, the leaves and the snow that belong to them. `hour` may be one of the game's numbers, `'$hour'`, and the sun follows it. `world:{festive:false}` puts the holiday decorations out of the light. Only the picture changes: the clock, the calendar, the animals' day, gardens and saves go on as they were, and the real light is back when the game ends. `physics.top` is the most the player can do on foot, in metres a second, however fast they like to sprint. Set it in every game where something chases the player, or the chase means something else to everybody.
 
 ## A picture-book look

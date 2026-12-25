@@ -8,6 +8,8 @@ globalThis.gameCheck=(()=>{
  // Contacts with things a game did not place itself, by what games.js calls them.
  const world=['narrator','player','round','shot','blade','vehicle','part','solid','tree','stump','rock','ore','post','item','person','animal','titan','dragon','timber']
  const facts='who what name other by again team otherTeam friendly damage worth otherWorth kg at speed push seconds lost left free room carrying why outcome cause pet distance id type species sex stage mass antlers points horn trophy label metres kind driver value coins gave got good depth late across up'.split(' ')
+ // Empty lands in place of the Earth, in the order of source/blank.h.
+ const blanks=['grass','sand','snow','rock','sea']
  // How a person keeps still: at a table, eating there, or down on the ground.
  const poses=['sit','eat','duck']
  const signals='touch stay edge hurt ended taken dropped delivered landed placed ready reached dealt refused fire shot beat animal travel vehicle fell trim mine shape undo place fit square door roof open till plant adopt photo god act chosen entered grown blast struck gaze first saw wet dry due event lifted moved afloat aground strike'.split(' ')
@@ -357,7 +359,7 @@ globalThis.gameCheck=(()=>{
    ...vessel(bad),...hands,makes:stock(shape({every:num(.5,600),count:num(1,many)},['every'])),shows:list(good,3,1),grows:shape({into:kind,after:num(.2,3600,true)},['into','after']),team,by:team,passes:list(tag,12),paint:num(0,0xffffff),mark:text(30),markFrom:num(0,1000),markUp:num(0,30),markColor:(v,at)=>{if(!/^#[0-9a-f]{6}$/i.test(v))bad(at,'must look like #83f6c4')},mind},['name','look'])
   const being=(v,at)=>{def(v,at);if(plain(v))vesselFits(v,has(models,v.look)||game.cast!==undefined&&!looks.includes(v.look)&&!has(people,v.look)&&find(species,v.look)<0,bad,at)}
   shape({
-   id:name,name:text(30),note:text(90),icon:one(icons),intro:text(140,true),solo:flag,fly:flag,event,cinema,place:shape({at:globe,facing:num(0,360)},['at']),spots:map(reach,20),cast:(v,at)=>{if(typeof v!=='string'||!/^[a-z0-9]{2,24}$/i.test(v))bad(at,'must be the id of a cast')},...own,begin:section,sections:map(shape({intro:text(140,true),...own,controls,show,guide,rules,end}),12),world:shape({weather:flag,animals:flag,month:num(1,12),hour:num(0,24,true),festive:flag,grass:shape({tall:num(0,2),thick:num(0,1)})}),equip:num(-1,12),charisma:num(0,10),minutes:num(.2,60,true),...extras,
+   id:name,name:text(30),note:text(90),icon:one(icons),intro:text(140,true),solo:flag,fly:flag,event,cinema,place:shape({at:globe,facing:num(0,360)},['at']),spots:map(reach,20),cast:(v,at)=>{if(typeof v!=='string'||!/^[a-z0-9]{2,24}$/i.test(v))bad(at,'must be the id of a cast')},...own,begin:section,sections:map(shape({intro:text(140,true),...own,controls,show,guide,rules,end}),12),world:shape({blank:one(blanks),weather:flag,animals:flag,month:num(1,12),hour:num(0,24,true),festive:flag,grass:shape({tall:num(0,2),thick:num(0,1)})}),equip:num(-1,12),charisma:num(0,10),minutes:num(.2,60,true),...extras,
    narrator,vars:map(num(-many,many),40),modes:list(mode,8,1),show,rules,end,results,
    wild:map(shape({count:num(0,60),aggression:num(0,10),hunger:num(0,20)}),8,(k,at)=>{if(k!=='*'&&find(species,k)<0)bad(at,'no animal "'+k+'"')}),
    scene:shape({town,models:map((o,here,k)=>{if(looks.includes(k)||find(species,k)>=0)bad(here,'this name is already taken');model(o,here)},40),people:map((o,here,k)=>{if(looks.includes(k)||find(species,k)>=0||has(models,k))bad(here,'this name is already taken');folk(o,here)},24),goods:map(list(text(24),2,1),12),deals:map(bargain,20),mine:map(good,12),player:shape({look:(v,at)=>{if(!has(people,v))bad(at,'nobody in scene.people is called "'+v+'"')},carried:flag,holds:num(0,20),...hands,tags:list(name,8),hp:num(1,many),r:num(.2,3),grip:num(1,200),team}),pictures:map((o,here,k)=>{if(icons.includes(k)||strikes.includes(k))bad(here,'this name is already taken');pictureRule(bad)(o,here)},40),kinds:map((o,here)=>(onScreen(o)?glass:being)(o,here),60),
@@ -374,6 +376,7 @@ globalThis.gameCheck=(()=>{
   if(new Set(modes.map(m=>m?.id)).size!==modes.length)bad('game.modes','two modes share an id')
   for(const k of ['scene','sections','acts','physics','world','view','event','cinema','place'])if(has(game,k)&&game.solo!==true)bad('game','a game with '+(k==='acts'?'acts':'a '+k)+' needs solo:true')
   if(has(game,'spots')&&!has(game,'place'))bad('game.spots','needs place, which says where the game begins')
+  if(plain(game.world)&&has(game.world,'blank'))for(const k of ['place','event'])if(has(game,k))bad('game.world.blank','an empty world is no place on Earth, so leave out '+k)
   if(has(game,'place')&&has(game,'event'))bad('game.place','a simulation says where it is in event.at')
   for(const k of Object.keys(plain(game.spots)?game.spots:{}))if(['who','what','here','home','player'].includes(k)||rows.some(p=>p?.name===k)||watched.some(q=>q?.name===k)||tags.has(k))bad('game.spots.'+k,'this name is already taken')
   // The forces are things of a scene, even if the scene has nothing else.
@@ -418,7 +421,7 @@ globalThis.gameCheck=(()=>{
  }
  // Whether a game needs a world of its own, one that is never saved, because
  // it changes the land. `book` is the cast it brings, whose skills count too.
- const ownWorld=(game,book)=>!!game&&!game.event&&(!!game.place||callsIn(game).length>0||!!book&&[...book.things.values()].some(o=>callsIn(o.skills).length>0||callsIn(o.habits).length>0))
+ const ownWorld=(game,book)=>!!game&&!game.event&&(!!game.place||!!game.world?.blank||callsIn(game).length>0||!!book&&[...book.things.values()].some(o=>callsIn(o.skills).length>0||callsIn(o.habits).length>0))
  // Rules that run in the open world, while no game does. The same words as a
  // game, without what only a game has: a clock, a score and controls. It is read as the smallest game around it, so there is one check.
  const lone=['id','name','note','always','vars','scene','narrator','rules']
@@ -447,5 +450,5 @@ globalThis.gameCheck=(()=>{
   const {always,...rest}=d
   return own.concat(check({intro:'',vars:{},...Object.fromEntries(Object.entries(rest).filter(([k])=>lone.includes(k))),solo:true,minutes:1,show:[['Name','{left}']],modes:[{id:'world',name:'World',note:''}],results:[{title:'Over',text:''}]},species).map(p=>p.replace(/^game/,'director')))
  }
- return {check,director,checkSolid:(v,at,bad)=>solidRule(bad)(v,at),checkScreen:(v,at,bad)=>screenRule(bad,{picture:n=>icons.includes(n)||strikes.includes(n),names:()=>()=>{}})(v,at),display,find,flies,swims,vessel,vesselFits,looks,solids,icons,greens,signals,facts,person,strikes,brief,callsIn,ownWorld,skies,poses,sounds}
+ return {check,director,checkSolid:(v,at,bad)=>solidRule(bad)(v,at),checkScreen:(v,at,bad)=>screenRule(bad,{picture:n=>icons.includes(n)||strikes.includes(n),names:()=>()=>{}})(v,at),display,find,flies,swims,vessel,vesselFits,looks,solids,icons,greens,signals,facts,person,strikes,brief,callsIn,ownWorld,blanks,skies,poses,sounds}
 })()

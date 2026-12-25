@@ -5,7 +5,7 @@ struct Habitat {
  bool river()const{return kind==1||kind==2||kind==4||kind==8;}
 };
 Habitat habitat(float x,float y){
- if(planet::id)return {0,x,y,0};
+ if(planet::id||blank::kind)return {0,x,y,0};
  int i=fl(x/3600+.5f),j=fl(y/3600+.5f);
  if(i==2&&!j)return {9,x-7200,y,sm(1800,1140,mx(ab(x-7200),ab(y)))};
  // Unzoned land still has coordinates. Only the actual village centre
