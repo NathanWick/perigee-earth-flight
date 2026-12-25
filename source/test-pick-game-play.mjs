@@ -48,6 +48,14 @@ await settings(p);await p.click('#pickGame');await take(p,'Built-in games');awai
 await Promise.all([p.waitForURL(u=>!u.searchParams.has('sim'),{timeout:60000}),take(p,'')]);await p.waitForFunction(ready+"&&games.active?.id==='dash'",null,{timeout:90000})
 assert(!await p.evaluate('globalThis.simWorld'),'an ordinary game is played in the own world')
 assert.deepEqual(p.errors,[]);await p.context().close()
+// A game with a world of its own: started over there, and back home after it.
+p=await visit('/')
+await p.evaluate(()=>{const g=JSON.parse(JSON.stringify(gameList.find(g=>g.id==='dash')));Object.assign(g,{id:'draft',name:'Far dash',solo:true,place:{at:[46.5,8.1]}});localStorage.setItem('nmc.gameDraft',JSON.stringify(g))})
+await p.goto(url+'/?game=draft');await p.waitForURL(/world=own/,{timeout:90000});await p.waitForFunction(ready+'&&!!games.active',null,{timeout:90000})
+await settings(p);assert.equal(await p.textContent('#restartGame'),'Start over');await p.evaluate('window.stale=true');await p.click('#restartGame')
+await p.waitForFunction('!window.stale',null,{timeout:60000});await p.waitForFunction(ready+'&&!!games.active',null,{timeout:90000})
+await p.evaluate('games.open()');await Promise.all([p.waitForURL(u=>!u.searchParams.has('world'),{timeout:60000}),take(p,'Leave game')])
+assert.deepEqual(p.errors,[]);await p.context().close()
 // A controller: down to the first button, A for the dial, B back, and Start over.
 p=await visit('/')
 await p.evaluate("window.game={index:0,id:'DualSense',mapping:'standard',connected:true,timestamp:1,axes:[0,0,0,0],buttons:Array.from({length:18},()=>({pressed:false,value:0}))};Object.defineProperty(navigator,'getGamepads',{value:()=>[game]})")

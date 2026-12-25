@@ -22,7 +22,7 @@ for(const [id,text] of Object.entries(own)){
 }
 const tristate={...JSON.parse(own.tristate),id:'tristate'}
 const problems=change=>{const g=copy(tristate);change(g);return gameCheck.check(g,species).join('\n')}
-assert.match(problems(g=>{delete g.event}),/needs a simulation/)
+assert.equal(problems(g=>{delete g.event}),'','an ordinary game may call a storm too')
 assert.match(problems(g=>{delete g.event.sources}),/sources/)
 assert.match(problems(g=>{g.event.date='yesterday'}),/1925-03-18/)
 assert.match(problems(g=>{g.event.sources[0].link='javascript:alert(1)'}),/https/)
@@ -44,7 +44,7 @@ function play(as,{storm=true,help}={}){
  // What games.js makes of a person or an animal: legs that carry it.
  for(const d of Object.values(scene.kinds))if(Object.hasOwn(scene.people,d.look))Object.assign(d,{person:1,hover:.9,r:.36,kg:60});else if(species.includes(d.look))Object.assign(d,{beast:1,hover:.5,kg:d.tags.includes('stock')?400:15})
  const blow=()=>storm&&run.vars.t>=108&&run.vars.t<128?[60,20,14]:null
- const world={floor:()=>0,gravity:()=>9.81,player:()=>player,walk:()=>0,strike:o=>{struck.push(o);return true},wind:blow}
+ const world={floor:()=>0,gravity:()=>9.81,player:()=>player,walk:()=>0,strike(o,p){struck.push(o);return {at:p,r:300,begun:true,over:false,stop(){}}},wind:blow}
  let run;const cast=createCast(scene,world,(name,f)=>{heard.push([name,f]);run.hear(name,f)},7,plan)
  run=gameRun(tristate,mode,{act:cast.act,count:cast.count,owns:cast.owns,now:()=>cast.clock});cast.begin(run)
  const until=t=>{while(run.vars.t<t&&!run.over)for(let i=0;i<60/steps;i++){for(let j=0;j<steps;j++)cast.step();run.hear('beat',{seconds:steps/60});help?.({run,cast,player})}}

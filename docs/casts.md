@@ -160,7 +160,7 @@ Built in: `bite`, `defend`, `leap`, `lightning`, `ray`, `roar`, `call`, `heal`, 
 
 - `every`: seconds between two uses, at least .3.
 - `if`: `near` (`prey`, `hunter`, `friend`, `player`, `anyone`) with `within` and `beyond` in metres, `hurt` (health below this share), `chance`, `alone`.
-- `do`, one to six of: `harm`, `push`, `leap` (m/s), `beam` (a colour, with `jagged` for lightning), `scare` and `gather` (seconds, with `around`), `heal`, `blast` (metres, with `damage`), `voice`, `learn` and `forget` (an ability).
+- `do`, one to six of: `harm`, `push`, `leap` (m/s), `beam` (a colour, with `jagged` for lightning), `scare` and `gather` (seconds, with `around`), `heal`, `blast` (metres, with `damage`), `voice`, `learn` and `forget` (an ability), `strike` (a force of nature by its name, with `power`, `life` and `ring`, how far off it may come) and `spawn` (a kind of the game it is in, with `count` 1 to 6). `strike` comes down on whoever `near` found, or on the character itself. A game with such a character opens in a world of its own.
 
 A habit is the same without `settings`. None of this is run as code, and all skills together have a fixed amount of work for each look around, so a script can't freeze the game. A rule of a game can teach an ability with `{change:'who', to:{learn:'lightning'}}`. What was learnt is forgotten when the game ends.
 

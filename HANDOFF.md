@@ -46,7 +46,7 @@
 
 - Settings starts with Games & simulations and Start over (`settings`, `open(true)` and `replay` in `public/games.js`). The Games dial is the same one as on the quick wheel. `last` remembers what was played, so it can begin again after its card is gone.
 - Simulations come from `/api/simulations`, which lists the roles of each (`events` in `public/game-portal.js`). A new one appears by itself. Starting one over loads the page again, because the storm has been over the land.
-- Inside a simulation, choosing an ordinary game leaves it for the world the player came from (`home` in `public/game-portal.js`). Test in the browser: `node source/test-pick-game-play.mjs`.
+- Inside a simulation or another temporary world (`ownWorld`), choosing an ordinary game leaves it for the world the player came from (`home` in `public/game-portal.js`). Test in the browser: `node source/test-pick-game-play.mjs`.
 
 ## Simulations of real events
 
@@ -54,8 +54,25 @@
 - The files in `public/simulations` are the original. The server copies them into `simulations` and `simulation_parts` (`drizzle/0010_simulations.sql`) when they change, one row for each actor, moment, role and fact. `/api/simulations`, `/api/simulations/ID`, `/api/simulations/ID/parts` and `/api/simulations/parts?kind=actor&name=Ada` read them. Nothing outside can write there.
 - `?sim=` opens a temporary world (`simWorld` in `public/world-vault.js`), so no save, account or room is touched. Without the list the game reads the file itself.
 - `public/vantage.js` is where the picture is taken from when it isn't somebody's eyes: opening shots, the flying camera, seats, black bars and the lens. It answers `flightView` with a pose, like the quest films, and `alpine.js` and `companions.js` draw what is around that pose. The player's body stays where it is and `you.holder` keeps the cast from noticing it.
-- `worldEvents.stage` starts a disaster on a set path. `stormBreadth` in `source/storms.h` makes a tornado wider, and wind, debris, picture and sound follow it. A wide one lays the forest flat along its way (`m.blowDown`), only in a simulation, because no journal keeps it. It runs on the clock of the story (`clock` in `stage`), so a slow computer sees it arrive when the words say so.
+- `worldEvents.stage` starts a disaster on a set path. `stormBreadth` in `source/storms.h` makes a tornado wider, and wind, debris, picture and sound follow it. A wide one lays the forest flat along its way (`m.blowDown`), only in a world that is never saved, because no journal keeps it. It runs on the clock of the story (`clock` in `stage`), so a slow computer sees it arrive when the words say so.
 - Test: `node source/test-simulations.mjs`. Not tried: a real controller, a real phone, a real graphics card.
+
+## Forces of nature in games
+
+- `strike` in a rule or an ability calls a force: docs/games.md, "Forces of nature". `public/forces.js` turns the call into a handle (`at`, `r`, `begun`, `over`, `stop()`). Storms, waves, blasts and slides come from `worldEvents.stage`, `flood` pours water, `rain` and `thunderstorm` set the sky. A new force needs a row there, its name in `strikes` in game-check.js and `forces` in cast-skills.js, and a line in the guide.
+- In game-cast.js a force is an actor without a body (`a.force`). It is left out of what minds, skills and watched places notice, except by its tags.
+- `gameCheck.ownWorld(game,book)` says whether a game needs a world that is never saved. `games.start` then moves to `/?world=own&game=ID` with the game in sessionStorage. `globalThis.ownWorld` is true there and in simulations. `forces.call` refuses anything not in `gameCheck.brief` everywhere else, so no record can mark a saved world.
+- `feedSurge(seconds)` (source/surge.h) keeps a wave coming. Then more of the river's own fall drives it, and it leaves at the edge of its grid. Without it a wave is what it always was.
+- Test: `node source/test-forces.mjs`.
+
+## Looking around the Earth outside the game
+
+- `/api/world` (`worker/scout.js`) and `/games/scout` (`worker/scout-page.js`, `source/scout-page.html`, `public/home/scout*`) tell makers of games what the land is like: `find`, `look`, `river`, `map.png`, `view.png`. For readers: docs/games-api.md, "Look around and choose a place".
+- `source/scout.cpp` includes earth.cpp and exports only the ground, rivers, ponds and land cover, so it needs 62 MB and fits a Worker (128 MB). It is the same code as the game, with the land of a new world (`perigee.land` 1, ponds on). Saves with the older land differ.
+- `public/scout-core.js` holds everything that is neither server nor page. The page runs it in a web worker and costs the server nothing. The server counts new pictures and questions (`limits`) and keeps answers in Cloudflare's cache for a day.
+- `public/scout.bin` has the unpacked surveys, what is known of each reach of river, and about 31,000 good places. After a change to land, rivers or ponds: `source/forge-scout.sh`, then `node source/scout-atlas.mjs` (under a minute on four cores). `source/test-scout.mjs` compares both with the engine and fails when they were forgotten.
+- `place` and `spots` in a game: `gameCheck` (fields), `goTo` in games.js, `plan.spots` in game-cast.js. `ownWorld` sends such a game to a temporary world.
+- Heights are the untouched land: no floods, digging or houses.
 
 ## The public list of games
 

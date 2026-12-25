@@ -33,6 +33,7 @@ Everything is JSON. No account and no sign-in. It can be called from any website
 | `GET /api/games/ID` | One game, with its whole description under `game` |
 | `GET /api/games/examples` | The games that come with No Man's Craft, as JSON to learn from |
 | `GET /api/games/parts` | Every name you can use: looks, shapes, icons, signals, their fields, sounds and all animals |
+| `GET /api/world` | What the land is like at any spot on Earth. See "Look around and choose a place" |
 | `POST /api/games/check` | Checks `{"game":{...}}`. Answers `{"fits":true}` or a list of `problems` |
 | `POST /api/games` | Adds `{"game":{...},"author":"...","about":"..."}`. Answers with `id`, `play` and `key` |
 | `PUT /api/games/ID` | Replaces it. Same body, with the header `Authorization: Bearer KEY` |
@@ -50,6 +51,35 @@ Limits: a game has at most 40,000 characters. One connection can add <!--perHour
 
 House rules: keep it fit for all ages, use your own names and characters and not those of other games or films, and leave out private details of real people. Links are refused. Reported games are hidden until somebody has looked at them.
 
+## Look around and choose a place
+
+The world is the whole Earth, with its real coasts, mountains and rivers. A game can begin at any spot on it. These requests tell you what a spot is like before you use it. They are plain addresses, so opening them in a browser is enough.
+
+| Request | What it tells |
+|---|---|
+| `GET /api/world/find?kind=gorge&near=33.3,-111.7&within=800&sea=1` | The best places of a kind: `gorge`, `river`, `mouth`, `lake`, `beach`, `island`, `peak`, `cliff`, `plain`, `forest`, `desert` or `snow`. `near` and `within` (kilometres) are optional. For a gorge or a river, `width` is the least width in metres, and `sea=1` keeps only those that reach the sea |
+| `GET /api/world/look?at=33.5736,-111.392266&size=600` | One spot: height, kind of land, depth of water, the nearest river, and a square of `size` metres around it as letters and heights |
+| `GET /api/world/river?at=33.5736,-111.392266&km=15` | The river from there down to the sea, or as far as you ask, point by point: level, width, the way it flows and how high the banks rise. `way=up` goes the other way |
+| `GET /api/world/map.png?at=33.5736,-111.392266&size=3000` | A map from above, north up, with a red dot at the spot. `mark=lat,lon;lat,lon` adds yellow ones |
+| `GET /api/world/view.png?at=33.5736,-111.392266&facing=212&up=8` | What it looks like from there, `up` metres above the ground |
+
+A place is always `latitude,longitude` in degrees, and a direction is a compass course: 0 is north, 90 east. A person can do the same with a map at <!--origin-->/games/scout and copy the result.
+
+Then write the place into the game:
+
+```json
+"solo": true,
+"place": {"at": [33.5736,-111.392266], "facing": 212},
+"spots": {"upstream": [33.57869,-111.383947], "bend": [33.567422,-111.398421]}
+```
+
+- `place` is where the player begins and which way they look. Everything with `at:[right, ahead, up]` is measured from there, so with `facing` along the river, `ahead` is downstream.
+- `spots` gives names to up to 20 points on the map, each at most 20 km from the place. A name works wherever a rule or a layout takes a place: `{"kind":"boat","near":"upstream","at":[0,0]}` in `setup`, `{"to":"bend"}` in `guide`, `{"name":"dam","near":"upstream","r":20}` in `watch`, and as the place of a `strike`. That is how you say where a wave starts or a storm hits.
+- The game opens in a world of its own that is new, and nobody's save is touched. Houses that players built are not there.
+- Choose a start on dry land unless the player should swim. The middle of a river is water, and `look` shows the banks.
+- Heights and rivers are those of the game and can differ a little from other maps. <!--origin-->/?game=draft opens the draft of the page, so look at the real thing before you publish.
+- New pictures are limited to 60 a day for each connection and questions to 400. The same address again is free, and the page has no limit.
+
 ## A small game with its own model
 
 Balloons drift around the player, who shoots them within a minute. It can be sent as it is.
@@ -62,14 +92,15 @@ Balloons drift around the player, who shoots them within a minute. It can be sen
 
 - Start small. One thing to do, a number that moves within the first 20 seconds, then a way to lose or a clock.
 - Every game needs `id`, `name`, `note`, `intro`, `vars`, `modes` and `results`. Without `minutes` it needs an `end`. The server gives it its own `id`. A game with a `scene` needs `solo:true`.
-- The game starts wherever the player stands, on any kind of land, facing any way. Place things with `ring` or `at` around the player, `[right, ahead, up]` in metres. Use `field` with `face:'uphill'` if you need an open slope, or `face:'flat'` for level ground.
+- Without `place`, the game starts wherever the player stands, on any kind of land, facing any way. With it, you choose the spot: see "Look around and choose a place". Place things with `ring` or `at` around the player, `[right, ahead, up]` in metres. Use `field` with `face:'uphill'` if you need an open slope, or `face:'flat'` for level ground.
 - Tools for `equip`: 0 is the axe and 4 the rifle, which fires at whatever the player aims at. A scene that listens to `fire` decides itself what leaves the barrel.
 - Something that attacks a fixed thing needs `hp` on that thing, `solid:false` on it so that a crowd can gather, a `stay` rule that harms it, and `stop` in the mind of the attackers.
 - `within` in a mind is measured from where the actor is now. Leave it out, or make it larger than the ring it starts in, or it never comes.
 - A player walks at 3 m/s and runs at 11, and on a keyboard runs unless they tap Shift. Without `run` in the `controls` they only walk. A chaser at 5 catches a walker and not a runner.
 - For something calm, such as a farm, a shop or a puzzle, use `sections` with few `controls`, `acts` as buttons, `ask` for talk and shops, and a `screen` with `bare:true`. The built-in `farm` shows all of it, `lodge` shows a hunt with orders and pay, and `siege` a battle with bombs.
+- A game can call storms, floods, bombs and every other force of nature, at a place and a time: see "Forces of nature". It then opens in a world of its own, so nobody's save is changed.
 - Controls and score boards of your own go on the screen as things of the game: see "Things that stand on the screen". Bring them in `narrator.setup.start`. The built-in `cannon` has a slider, a button, lives and a board in its own look.
-- A game can show any hour, but it can't change the land, pick the weather (only clear it), save anything, or see what the player has built. Friends in a shared world can't join. Animals that live in water can't be actors.
+- A game can show any hour, but it can't save anything or see what the player has built. Friends in a shared world can't join. Animals that live in water can't be actors.
 
 The rest of this page explains every field.
 

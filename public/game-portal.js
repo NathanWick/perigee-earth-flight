@@ -15,14 +15,21 @@ globalThis.gamePortal=(()=>{
  // player came from, their own or the shared one.
  const homeStore='nmc.simFrom'
  function leave(to){
-  try{if(!globalThis.simWorld)sessionStorage.setItem(homeStore,page().location.pathname)}catch{}
+  try{if(!globalThis.ownWorld)sessionStorage.setItem(homeStore,page().location.pathname)}catch{}
   page().location.assign(to)
  }
  function home(){try{return sessionStorage.getItem(homeStore)==='/world'?'/world':'/'}catch{return '/'}}
+ function luggage(id){
+  try{const q=JSON.parse(sessionStorage.getItem('nmc.ownGame'));return q?.alone&&[id,'p'+id].includes(q.game?.id)?q:null}catch{return null}
+ }
  // Brings one game into the world, under the name the referee knows it by.
  async function fetchGame(id){
   let game,by
-  if(id==='draft'){
+  // A game that needs a world of its own came along from the last page.
+  const along=globalThis.ownWorld&&!globalThis.simWorld&&luggage(id)
+  if(along){
+   game=along.game;by=along.by
+  }else if(id==='draft'){
    try{game=JSON.parse(localStorage.getItem(draftStore))}catch{}
    if(!game)throw Error('There is no draft in this browser')
    game={...game,id:'draft'};by='you, a draft'
@@ -45,7 +52,7 @@ globalThis.gamePortal=(()=>{
   // What really happened needs a world of its own, at another place and time.
   if(games.find(name)?.event&&!globalThis.simWorld){leave('/simulations/'+id);return false}
   if(!games.start(name,view))return false
-  if(id&&id!=='draft'&&!globalThis.simWorld)fetch(endpoint+'/'+encodeURIComponent(id)+'/play',{method:'POST'}).catch(()=>{})
+  if(id&&id!=='draft'&&!globalThis.ownWorld)fetch(endpoint+'/'+encodeURIComponent(id)+'/play',{method:'POST',keepalive:true}).catch(()=>{})
   return true
  }
  const fail=e=>notify(e?.name==='TimeoutError'||e instanceof TypeError?'The list of games can’t be reached right now':e.message,'warning')
@@ -73,7 +80,7 @@ globalThis.gamePortal=(()=>{
   wanted=''
   if(performance.now()>ends||games.active)return
   // A reload later on should open the world, not start the game again.
-  const at=page().location,left=new URLSearchParams(at.search);if(!globalThis.simWorld)left.delete('game')
+  const at=page().location,left=new URLSearchParams(at.search);if(!globalThis.ownWorld)left.delete('game')
   page().history.replaceState(null,'',at.pathname+(left.size?'?'+left:'')+at.hash)
   begin(name,gameList.some(g=>g.id===id)?'':id,view)
  }
@@ -112,6 +119,6 @@ globalThis.gamePortal=(()=>{
   })})
  }
  const asked=new URLSearchParams(location.search),id=globalThis.simWorld||asked.get('game')
- if(id&&/^[A-Za-z0-9]{2,24}$/.test(id)&&!(globalThis.voyage?.page&&globalThis.voyage.page!==globalThis))follow(id,asked.get('as')||undefined)
- return {open,events,idOf,home,play,get wanted(){return wanted}}
+ if(id&&/^[\w-]{2,40}$/.test(id)&&!(globalThis.voyage?.page&&globalThis.voyage.page!==globalThis))follow(id,asked.get('as')||undefined)
+ return {open,events,idOf,leave,home,play,get wanted(){return wanted}}
 })()

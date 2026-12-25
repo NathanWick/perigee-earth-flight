@@ -7,7 +7,7 @@ globalThis.account=(()=>{
  const query=new URLSearchParams(location.search)
  // The room everyone at /world shares. The same key is in coop.js.
  const sharedKey='6e6d63776f72a0000000000000000001'
- const isolated=!!query.get('sandbox')||query.get('dev')==='1'||!!query.get('sim')
+ const isolated=!!query.get('sandbox')||query.get('dev')==='1'||!!query.get('sim')||query.get('world')==='own'
  let shared=location.pathname==='/world'&&!isolated
  // An invitation names its own room, whichever page it was opened from.
  const invited=location.hash.match(/^#(?:live)?crew=(.*)/i)?.[1].toLowerCase()
