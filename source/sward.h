@@ -141,6 +141,9 @@ Field at(float x,float y,float z,float bank,float up){
  history::Last event;const bool struck=history::last(x,y,event),soot=struck&&event.kind==history::Burnt;
  const float fire=struck?event.days*(soot?1:1.8f):-1;
  if(fire>=0){float back=sm(9,75,fire);w*=mix(.10f,1,back);tall=mix(.05f,tall,sm(20,150,fire));f.seed*=back;f.bloom*=back;}
+ // Eaten down, until it has grown back.
+ const float left=grazing::height(x,y);
+ if(left<1){tall*=mix(.16f,1,left);w*=mix(.72f,1,left);f.seed*=left*left;f.bloom*=left*left;}
  f.leaf=suited(tone(x,y,hb,sky,wet,weight,wave),v);
  if(fire>=0)f.leaf=mix(rgb(soot?0x2b2520:0x6b5236),mix(rgb(0x7fb43c),f.leaf,sm(60,300,fire)),sm(9,40,fire));
  f.cover=w;f.height=tall;

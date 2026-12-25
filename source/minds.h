@@ -1612,6 +1612,11 @@ Agent &advance(Agent &o,U key,int t,Site home,float k,float x,float y,float yaw,
   const float spent=o.debt>=1?o.debt:0;
   if(spent)o.debt=0;
   o.hunger=sat(o.hunger+(bite?-.29f*step:o.action==Feed?-mn(.09f*step,social::meal.left):eating?-(o.carrion?mouthful:o.feeding?bouts::meal:bouts::nibble)*step:0));
+  // What it eats is gone from the ground.
+  if(eating&&!o.carrion&&all[t].menu&1&&thirst::herbivore(t)&&(!o.feeding||o.diet==1)){
+   if(o.feeding)grazing::bite(o.foodX,o.foodY,grazing::rate(k,true)*step);
+   else grazing::bite(o.x,o.y,grazing::rate(k,false)*step);
+  }
   if(spent&&!(bite||eating||o.action==Feed)){
    const float next=motives::hungrier(o.hunger,o.id,t,spent,o.ate);
    // Its mother's milk carries a young hunter from one kill to the next.

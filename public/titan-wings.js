@@ -334,9 +334,12 @@
   }
   if(G.driven===o||!free(o,t)&&!(mine&&e.kind!=='hunt'&&ridden(o,t)==null))return
   const d=len(o.x-me.x,o.y-me.y)
-  if(mine){if(d<7000&&t-(o.struck||-1e9)>6)G.ask(o,'hunt',me.ship?me.eye:me.ground);return}
-  // Curious once in a while about somebody on the ground.
-  if(!me.ship&&d<3000*o.k&&t-(o.visited??(wild(o)?-1e9:o.born-1e9))>(wild(o)?300:240)&&t>(o.wrath>0?o.wrath+30:-1))G.ask(o,'look',me.ground)
+  const want=(name,drive,need,act)=>({name,type:'titan 5',seed:o.id,drive,need,act}),seen=o.visited??(wild(o)?-1e9:o.born-1e9)
+  decide.pick(o,[
+   mine&&want('Come after you','defend',1,()=>{if(d<7000&&t-(o.struck||-1e9)>6)G.ask(o,'hunt',me.ship?me.eye:me.ground);return true}),
+   // Curious once in a while about somebody on the ground.
+   !mine&&!me.ship&&d<3000*o.k&&t>(o.wrath>0?o.wrath+30:-1)&&want('Look at you','look',(t-seen)/(wild(o)?640:520),()=>{G.ask(o,'look',me.ground);return true}),
+   want('Fly its round','rest',0,()=>true)])
  }
  function want(o,kind,t,a,event,G){
   const [,,,x,y,z,other]=a,e=o.trip,at=[x,y,z]

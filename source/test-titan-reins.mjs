@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
 const module=new WebAssembly.Module(read('public/earth3d.wasm'))
 const stub=()=>({append(){},classList:{toggle(){},remove(){},add(){}},querySelector:()=>stub(),setAttribute(){},addEventListener(){}})
-const code=['physics','universe','mirror','helios','session','kinds','things','titan-kinds','titan-moves','giants'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+const code=['physics','universe','mirror','helios','session','kinds','things','natures','decide','titan-kinds','titan-moves','giants'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
  .replace('return {frame,draw,attach,hide,equip','return {actors,actor,pose,whereabouts,busy,ridden,near:()=>near,frame,draw,attach,hide,equip')
 function world(id){
  const m=new WebAssembly.Instance(module).exports;m.prepare();m.bake();m.seedVillage()
