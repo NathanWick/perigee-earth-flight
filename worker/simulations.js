@@ -69,7 +69,8 @@ export async function simulations(req,env,schema,own,now=Date.now()){
 // The page. It is written from the same files, so it opens without a database.
 export function simulationsPage(page,own){
  const list=Object.entries(own).map(([id,text])=>[id,file(text)]).sort((a,b)=>a[1].event.date<b[1].event.date?-1:1)
- const day=e=>new Date(e.date).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'})
+ // The day it was there, by the sun: in Japan it can be tomorrow already.
+ const day=e=>new Date(Date.parse(e.date)+e.at[1]*24e4).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'})
  return page.replace('<!--simulations-->',()=>list.map(([id,g])=>`<article class="sim" id="${escape(id)}">
  <img src="./simulations/${escape(id)}.webp" alt="${escape(g.event.name)}, as it looks in the simulation" width="1600" height="900">
  <div class="words">
