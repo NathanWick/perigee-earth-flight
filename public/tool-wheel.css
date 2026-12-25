@@ -1,0 +1,62 @@
+/* The tool wheel, built in tool-wheel.js. */
+#toolWheel{
+ --key:#d3e7f2;
+ position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);z-index:12;
+ width:min(80vmin,700px);aspect-ratio:1;container-type:inline-size;border-radius:50%;
+ background:radial-gradient(closest-side,#071a2cf7 54%,#0d3047f2 56%,#0a2538f2 97%,#0a2538 98%);
+ box-shadow:0 0 0 100vmax #00112280,0 6px 60px #000a;color:#fff;font:600 16px Space,system-ui;
+ pointer-events:auto;user-select:none;-webkit-user-select:none;touch-action:none
+}
+#toolWheel[hidden]{display:none}
+#toolWheel .rim{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;stroke-linecap:round}
+#toolWheel .cuts{stroke:#97d7ff;stroke-opacity:.16;stroke-width:.3}
+#toolWheel .wedge{fill:#1f6384;stroke:var(--key);stroke-width:.6}
+#toolWheel .place{
+ position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.6cqw;
+ width:15cqw;height:14cqw;margin:0;padding:0;border:0;border-radius:2cqw;background:none;box-shadow:none;color:#d3e7f2;cursor:pointer
+}
+#toolWheel .place i{display:block;width:8.6cqw;height:8.6cqw}
+#toolWheel .place svg{display:block;width:100%;height:100%;fill:#366581;stroke:#aacedc;stroke-width:1.7}
+#toolWheel .place span{font:600 max(11px,2.05cqw)/1.1 Space,system-ui;white-space:nowrap}
+#toolWheel .place[aria-current=true]{color:#fff}
+#toolWheel .place[data-off=true]{opacity:.62}
+#toolWheel .hub{
+ position:absolute;inset:24%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.3cqw;text-align:center;pointer-events:none
+}
+#toolWheel .hub small{font-size:max(11px,2.05cqw);color:var(--key)}
+#toolWheel .hub strong{font-size:5cqw;line-height:1.05;color:#fff}
+#toolWheel .modes{display:flex;flex-wrap:wrap;justify-content:center;gap:.8cqw;max-width:43cqw}
+#toolWheel .modes[hidden]{display:none}
+#toolWheel .modes button{
+ width:auto;min-height:0;margin:0;padding:1.1cqw 1.5cqw;border:1px solid #ffffff33;border-radius:1.4cqw;background:#ffffff12;box-shadow:none;
+ color:#e6f3fa;font:600 max(11px,2.05cqw)/1.2 Space,system-ui;pointer-events:auto;cursor:pointer
+}
+#toolWheel .modes button[aria-pressed=true]{background:var(--key);border-color:var(--key);color:#061e30}
+#toolWheel .hub p{margin:0;max-width:39cqw;text-wrap:balance;font:500 max(11px,2.05cqw)/1.3 Space,system-ui;color:#d3e7f2}
+#toolWheel button:focus-visible{outline:2px solid #fff;outline-offset:1px}
+#wheelEmpty,#toolWheel #trayCrouch{
+ position:absolute;width:auto;height:auto;margin:0;padding:10px 16px;border:1px solid #94e9fb66;border-radius:14px;background:#071d2ee6;box-shadow:none;
+ color:#fff;font:600 14px Space,system-ui;cursor:pointer
+}
+#wheelEmpty{left:50%;top:calc(100% + 1.4vh);transform:translateX(-50%);white-space:nowrap}
+#wheelEmpty kbd{margin-left:8px;color:#d3e7f2}
+#wheelEmpty kbd:empty{display:none}
+#toolWheel:not([data-input=touch]) #trayCrouch,body:not(.clear-view) #trayCrouch{display:none}
+/* A phone: no names around the ring, thumbs' room instead. */
+#toolWheel[data-input=touch]{width:min(94vmin,430px)}
+#toolWheel[data-input=touch] .place{width:max(46px,13cqw);height:max(46px,13cqw)}
+#toolWheel[data-input=touch] .place i{width:10cqw;height:10cqw}
+#toolWheel[data-input=touch] .place span{display:none}
+#toolWheel[data-input=touch] .hub{gap:5px}
+#toolWheel[data-input=touch] .hub strong{font-size:20px}
+#toolWheel[data-input=touch] .modes{gap:4px;max-width:46cqw}
+#toolWheel[data-input=touch] .modes button{padding:8px 7px;border-radius:9px;font-size:12px}
+#toolWheel[data-input=touch] #wheelEmpty{top:calc(100% + 14px);left:34%}
+#toolWheel[data-input=touch] #trayCrouch{display:grid;place-items:center;top:calc(100% + 14px);left:66%;transform:translateX(-50%);padding:5px 18px}
+#toolWheel #trayCrouch svg{width:28px;height:28px}
+@media(orientation:landscape) and (max-height:560px){
+ #toolWheel[data-input=touch] #wheelEmpty{left:calc(100% + 14px);top:62%;transform:none}
+ #toolWheel[data-input=touch] #trayCrouch{left:calc(100% + 14px);top:78%;transform:none}
+}
+#hud:has(#toolWheel:not([hidden])) :is(#miniMap,#pacing,#questArrow,#belt,#joinTools,#objectUse,#bindDock,#chop,#aim,#exit,#note,#interact,#pilot,#pilotHud,#seedKit,#fieldPhone,#fieldCompass,#controlDock,#useItem,#controlCard,#toolBadge,#shovelSize,#marketTask,#marketCaption),
+body:has(#toolWheel:not([hidden])) :is(#lessonCard,#gameCard,#levelCard,#tripCard,#reticle){visibility:hidden!important}
