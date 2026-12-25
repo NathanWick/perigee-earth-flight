@@ -918,6 +918,11 @@ struct WaterPaint{
     color=mix(color,light(snow,0),cover);
     diffuse=mix(diffuse,snow*V{.71f,.57f,.38f},cover);
    }
+   if(const float torn=live?history::torn(x,y):0;torn>0){
+    const V clod=mix(mix(rgb(0x54402f),rgb(0x8a6d50),a),rgb(0x7d756b),.35f*b);
+    color=mix(color,light(clod,0),torn);
+    diffuse=mix(diffuse,clod*V{.71f,.57f,.38f},torn);
+   }
    float deposit=runoff::precipitation::ashCover(x,y);
    if(deposit>0){
     float veil=sm(0,.85f,deposit)*(.55f+.35f*a);

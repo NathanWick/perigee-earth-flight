@@ -154,6 +154,19 @@ float open(float x,float y){
  }
  return left;
 }
+// How much bare earth shows where a slide tore the ground open or left new
+// ground, 0 to 1. The edge is ragged, and grass closes it within a season.
+float torn(float x,float y){
+ if(!regions::healing||!regions::near(x,y))return 0;
+ float left=0;auto hits=regions::at(x,y);
+ for(int k=0;k<hits.n;k++){
+  const int i=hits[k];auto &s=regions::list[i];
+  if(!regions::heals(i)||(s.kind!=44&&s.kind!=45))continue;
+  const float d=root(s.distance2(x,y))/mx(1,s.r)+.42f*(noise(x*.19f+3,y*.19f)-.5f)+.2f*(noise(x*.7f,y*.7f+5)-.5f);
+  left=mx(left,(s.kind==44?.95f:.62f)*sm(.95f,.62f,d)*sm(75,20,mx(0,regions::day-regions::healDay[i])));
+ }
+ return left;
+}
 // For the maps: 1 cleared for good, 2 burnt, 3 cleared and growing back.
 API(regionCover) int cover(float x,float y){
  const int c=regions::cover(x,y);

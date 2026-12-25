@@ -42,6 +42,8 @@ m.resetWorld();m.seedVillage();assert.deepEqual(spots.map(p=>level(...p)),was,'u
 // A hill behind it slows nothing down: level ground lets it lie.
 let flat;for(let x=600;!flat&&x<4000;x+=60)for(let y=-3000;y<3000;y+=60){const z=level(x,y);if(m.waterDepth(x,y)<=0&&[40,-40].every(d=>Math.abs(level(x+d,y)-z)<.6&&Math.abs(level(x,y+d)-z)<.6)&&Math.abs(level(x+90,y+90)-z)<2){flat=[x,y];break}}
 if(flat){m.slideStart(0,...flat,1);run(12);assert(news()[15]<160,'no slope, no avalanche: '+news()[15]);m.slideStop(0)}
+// Fresh earth shows where it was torn open, on the snow as well.
+assert(read('source/earth.cpp','utf8').includes('history::torn(x,y)'))
 // Four at once, no more. Each has its own number.
 assert.deepEqual([0,1,2,0,1].map((k,i)=>m.slideStart(k,X+i*150,Y,1)),[1,2,3,4,0]);m.slideStop(2);assert.equal(m.slideStart(1,X,Y,1),2);m.slideStop(0)
 
