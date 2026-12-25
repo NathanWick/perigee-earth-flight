@@ -46,6 +46,12 @@ These skins are still built on the processor; `source/test-body-chip.mjs` allows
 - `m.pondNear(x, y, range)`, or `ponds.near(x, y, range)` on the page, gives the nearest one.
 - Animals (`waterholes.h`): `dry` also sends an animal to nearby water every 10 to 30 minutes, long before it needs it. It stops about 13 m off (`checked`, `holdUntil`), sees better there, and waits while another kind drinks (`taken`). It drinks for a few seconds, looks up in between and leaves. Beds lie 22 m or more from water. A hunter with an appetite and no prey in sight lies in wait 13 to 18 m from the water (`lurk`). Watch any pond: `node source/test-pond-visits.mjs 9 0 -3600`.
 
+## Places by the way
+
+- `public/wayside.js` puts one small place beside the route when a quest is accepted (`raise`, called in trail.js), six at most in a world. Each kind is one entry in `kinds`, built from `townland.kit` on a level pad of its own. `perigee.wayside` keeps `[kind, x, y, level]` in order, and `civic` builds them again after the towns, before a world's edits are replayed. Renaming or removing a kind breaks worlds that have it. Rooms, other planets and field sessions have none.
+- `waysideFit` (source/wayside.h) says where a pad fits: clear of water, roads, caves, buildings and the ground that chose a pond. `farmland.vacant` keeps it off everything the player made.
+- These are the only grounds laid in a running world. `groundsGrow` renews just that land. `surveyTerrain` keys its cache on the number of sites for this reason. Test: `source/test-wayside.mjs`.
+
 ## Birds
 
 - Every flyer shares one body, `source/avian.h`. A kind is one file in `source/birds/`: a row of measurements (`Build`) and small functions for its colours, face and extras. Flamingo, mallard, swan, penguin and peacock draw themselves from a `Stand` in the same folder, and `hen.h` belongs to the farm. A new measurement goes into `Build` with a default, never a branch on a kind.

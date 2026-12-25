@@ -5,7 +5,7 @@
 extern U revision;
 #include "heaps.h"
 namespace commons {
-constexpr int cells=12,grid=96,capacity=98304,maxLinks=393216,maxSites=9;
+constexpr int cells=12,grid=96,capacity=98304,maxLinks=393216,maxSites=16;
 constexpr int cityGround=999;
 struct Site {float x,y,z,w,d,margin;U color;};
 Site sites[maxSites];
@@ -238,8 +238,8 @@ API(groundsPose) void pose(int id,float z,int show,U color){
  q.tint=color;
 }
 void hang();
-API(groundsFinish) void finish(){
- for(int i=0;i<size;i+=batch){
+void measure(int from){
+ for(int i=from;i<size;i+=batch){
   auto &b=bounds[i/batch];
   b={parts[i].center,0,0};
   for(int j=i;j<size&&j<i+batch;j++){
@@ -249,6 +249,9 @@ API(groundsFinish) void finish(){
    b.distance=mx(b.distance,memberRange(q));
   }
  }
+}
+API(groundsFinish) void finish(){
+ measure(0);
  ready=true;++revision;heaps::settle();hang();
 }
 int local(float x,float y){

@@ -277,6 +277,7 @@ globalThis.civic=(()=>{
   globalThis.farmland?.build(m,activeFarm)
   globalThis.townland?.build(m,activeTowns)
   globalThis.tamarack?.build(m,activeHollow)
+  globalThis.wayside?.build(m,room)
   m.groundsFinish()
  }
  function install(m,log){
@@ -337,7 +338,7 @@ globalThis.civic=(()=>{
   return metro.trading(x,y)
  }
  function name(x,y,z){
-  const market=globalThis.marketPlace?.name(x,y)||globalThis.farmland?.name(x,y)||globalThis.townland?.name(x,y)||globalThis.tamarack?.name(x,y)
+  const market=globalThis.marketPlace?.name(x,y)||globalThis.farmland?.name(x,y)||globalThis.townland?.name(x,y)||globalThis.tamarack?.name(x,y)||globalThis.wayside?.name(x,y)
   if(market)return market
   if(Math.max(Math.abs(x-sites[0].x),Math.abs(y-sites[0].y))<173){
    const p=nearby(x,y)
@@ -439,7 +440,7 @@ globalThis.civic=(()=>{
   }
   return seen
  }
- const all=()=>[...layouts,...globalThis.farmland?.places||[],...globalThis.townland?.places||[],...globalThis.tamarack?.places||[],...globalThis.crossroads?.places||[]]
+ const all=()=>[...layouts,...globalThis.farmland?.places||[],...globalThis.townland?.places||[],...globalThis.tamarack?.places||[],...globalThis.wayside?.places||[],...globalThis.crossroads?.places||[]]
  // For things.js. The engine writes the places as it draws them, so they
  // breathe and turn with the animal. Its head looks where the rider does.
  const dragonHosts=()=>dragon&&mesh?.dragonHere?.()?[{name:'City dragon',x:dragon.x,y:dragon.y,z:dragon.z,h:14,r:8,reach:42}]:[]
