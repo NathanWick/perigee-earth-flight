@@ -192,9 +192,11 @@ globalThis.tools=(()=>{
      rough=mix(rough,rough*.8,metal_.a);
      if(care_.x>.5){
       vec3 side=normalize(cross(dFdx(ray),dFdy(ray)));if(dot(side,v)<0.)side=-side;
-      vec3 cell=floor(p*46.+seed);vec3 turn_=vec3(toolHash(cell),toolHash(cell+3.),toolHash(cell+9.))-.5;
+      vec3 q=p*38.+seed,i=floor(q),cell=i;float near=9.;
+      for(int a=-1;a<=1;a++)for(int b=-1;b<=1;b++)for(int c=-1;c<=1;c++){vec3 o=i+vec3(a,b,c);float d=length(o+vec3(toolHash(o),toolHash(o+7.),toolHash(o+13.))-q);if(d<near){near=d;cell=o;}}
+      vec3 turn_=vec3(toolHash(cell+2.),toolHash(cell+3.),toolHash(cell+9.))-.5;
       n=normalize(side+.55*turn_);slope=vec3(0.);high=0.;rough=.09;metal=.25;glint=.17;
-      float deep=pow(1.-max(dot(n,v),0.),2.);col=metal_.rgb*(.55+.55*toolHash(cell+17.))+.35*deep;
+      float deep=pow(1.-max(dot(n,v),0.),2.);col=metal_.rgb*mix(vec3(.42,.55,.66),vec3(1.12),toolHash(cell+17.))+.30*deep;
      }
      // Wear: dull, scratched and chipped, and what can rust does.
      if(care_.y>0.){
