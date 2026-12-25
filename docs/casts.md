@@ -119,12 +119,21 @@ A record of kind `change` says what is different about one of the game's own ani
  "life":{"run":15,"fierce":0.1,"quarry":[1,20]},"hunts":["bird"],"nature":{"bold":[0,0.2]}}
 ```
 
-- It holds while the game with this cast runs, or after opening `/?cast=ID` when the cast has nothing but changes. Then everything is as before. It is never saved, and in a world shared with others nobody's animals change.
+- It holds while the game with this cast runs, or after opening `/?cast=ID` when the cast has nothing but changes. Then everything is as before. It is never saved, and in a world shared with others it does nothing.
 - It may have `group`, `hunts`, `kg`, `hp`, `nature`, `drives` and `life`. What `steady` in `GET /api/casts/parts` lists stays as it is, such as homes and group sizes, because saves and drawings go by them.
 - Everybody's prey is worked out again, so a lighter elephant gets new hunters. That takes about a millisecond, once.
 - `public/animal-kinds.js` does it, with the same code that `source/ecology.mjs` and `source/natures.mjs` use for the build, and `source/given.h` takes the numbers in the engine. The page loads it only when a change is asked for.
 
-To change one for good and for everybody, edit its record in `public/casts/`, run `node source/ecology.mjs` and `node source/natures.mjs`, and rebuild the engine with `sh source/forge.sh`. What several kinds share belongs in a type, as with `dog` and `cat` in `mammals.json`.
+**For everybody.** `/api/casts/everybody` holds one cast of such changes that every page reads when it starts, also in shared worlds. Reading is open. Writing needs the owner's key as `Authorization: Bearer KEY`, the secret `ANIMALS_KEY` ([cloudflare.md](cloudflare.md)).
+
+1. Try the changes first as a draft, or as a cast of their own with `/?cast=ID`.
+2. `GET /api/casts/everybody` gives what stands now, or `"cast":null`. Add to it: what you send replaces all of it.
+3. `PUT /api/casts/everybody` with `{"cast":{"name":"Kinder lions","things":[…]}}`. It is checked and worked out on the server first, so a change that would leave a hunter without prey is refused.
+4. Reload the game after half a minute and look.
+
+`POST /api/casts/everybody/undo` goes back one version, `GET /api/casts/everybody/versions` lists the last 30, and `DELETE /api/casts/everybody` brings back the animals as they ship. All three need the key. `worker/everybody.js` does this.
+
+To make a change part of the game itself, edit its record in `public/casts/`, run `node source/ecology.mjs` and `node source/natures.mjs`, and rebuild the engine with `sh source/forge.sh`. What several kinds share belongs in a type, as with `dog` and `cat` in `mammals.json`.
 
 ### Abilities and habits
 

@@ -273,20 +273,27 @@ function tell(m,rows){
 }
 // The running game. `set` works out every kind again with the changes, since a
 // lighter hare or a new hunter matters to others too, and `give` writes them
-// into the engine and the page. In a room with others everybody has the
-// animals as they are.
+// into the engine and the page. In a room with others nobody has changes of
+// their own, only those that stand for everybody.
 const shown=['food','active','response','territorial','temper','fierce','trust','hp','gait','wings','prey','predators','meals','eats','menu','voice','foot','scat']
-let natural=null,now=null
+// `natural` is how everybody meets them: their records, with the changes that
+// stand for everybody. `now` is what one game makes of that.
+let base=null,natural=null,now=null
 const table=kinds=>{const p=profilesOf(kinds,species,wildlife,reserves),d=driven(p,kinds,species);return {p,d,rows:p.map((q,i)=>wire(q,d[i]))}}
+// These records with those changes in them.
+function edit(kinds,species,changes){
+ const all=[...kinds]
+ for(const c of changes){
+  const t=species.indexOf(c.wild);if(t<0)throw Error('There is no animal "'+c.wild+'"')
+  all[t]=changed(all[t],c)
+ }
+ return all
+}
+function stand(kinds,changes){const all=edit(kinds,species,changes);natural=table(all);base=all}
 function set(kinds,changes){
  natural??=table(kinds)
  if(!changes?.length){now=null;return []}
- const all=[...kinds],done=[]
- for(const c of changes){
-  const t=species.indexOf(c.wild);if(t<0)throw Error('There is no animal "'+c.wild+'"')
-  all[t]=changed(all[t],c);done.push(c.wild)
- }
- now=table(all);return done
+ now=table(edit(base||kinds,species,changes));return [...new Set(changes.map(c=>c.wild))]
 }
 let given=null
 function give(m,alone=true){
@@ -301,5 +308,5 @@ function give(m,alone=true){
  }
  globalThis.decide?.forget();return told
 }
-return {profilesOf,driven,changed,wire,tell,set,give,rigOf:t=>bodyTypes[t],driveNames,natureNames}
+return {profilesOf,driven,changed,edit,wire,tell,stand,set,give,rigOf:t=>bodyTypes[t],driveNames,natureNames}
 })()

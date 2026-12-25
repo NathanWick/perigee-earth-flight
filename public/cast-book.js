@@ -18,7 +18,7 @@ globalThis.castBook=(()=>{
   // The ones that ship with the game work without the server.
   const res=await fetch(starters.includes(id)?'./casts/'+id+'.json':'/api/casts/'+id,{signal:AbortSignal.timeout(12000)}),data=await res.json().catch(()=>null)
   if(!res.ok||!data)throw Error(data?.error||'These characters can’t be reached right now')
-  return data.cast||data
+  return id==='everybody'?data:data.cast||data
  }
  function add(id,cast){
   const problems=castCheck.check(cast)
@@ -41,17 +41,31 @@ globalThis.castBook=(()=>{
  // only fetched when the first change is asked for.
  const animals=['mammals','birds','sealife','reptiles','insects']
  let kinds=null,altered=null,turn=0
+ async function records(){
+  if(!globalThis.animalKinds)await new Promise((done,fail)=>{const e=document.createElement('script');e.src='./animal-kinds.js?v=425';e.onload=done;e.onerror=()=>fail(Error('These animals can’t be reached right now'));document.head.append(e)})
+  return kinds??=await Promise.all(animals.map(read)).then(casts=>{
+   const found=new Map();for(const c of casts)for(const t of c.things)if(t.wild)found.set(t.wild,castCheck.own(c,t.id))
+   return species.map(n=>found.get(n))
+  })
+ }
+ // Changes that stand for everybody, also in shared worlds. Every page asks for
+ // them once. There are mostly none, and then nothing else is fetched.
+ async function everybody(){
+  const {cast}=await read('everybody')
+  if(!cast?.things?.length)return false
+  const problems=castCheck.check(cast);if(problems.length)throw Error(problems[0])
+  const own=await records();animalKinds.stand(own,cast.things.filter(t=>t.kind==='change'))
+  // A game that began before this arrived keeps its own on top.
+  if(altered)animalKinds.set(own,altered.changes)
+  wildRules.refresh();return true
+ }
  async function alter(book){
   const mine=++turn,changes=book?.changes||[]
   if(!changes.length&&!altered)return false
   try{
-   if(!globalThis.animalKinds)await new Promise((done,fail)=>{const e=document.createElement('script');e.src='./animal-kinds.js?v=422';e.onload=done;e.onerror=()=>fail(Error('These animals can’t be reached right now'));document.head.append(e)})
-   kinds??=await Promise.all(animals.map(read)).then(casts=>{
-    const found=new Map();for(const c of casts)for(const t of c.things)if(t.wild)found.set(t.wild,castCheck.own(c,t.id))
-    return species.map(n=>found.get(n))
-   })
+   const own=await records()
    if(mine!==turn)return false
-   const done=animalKinds.set(kinds,changes);altered=done.length?book:null;wildRules.refresh()
+   const done=animalKinds.set(own,changes);altered=done.length?book:null;wildRules.refresh()
    if(done.length)notify(done.slice(0,3).join(', ')+(done.length>3?' and '+(done.length-3)+' more':'')+(done.length>1?' live':' lives')+' differently now'+(typeof room!=='undefined'&&room?', but not in a shared world':''))
    return done.length>0
   }catch(e){console.warn('Animals',e);if(mine===turn)notify('That change to the animals does not work: '+e.message,'warning');return false}
@@ -115,5 +129,7 @@ globalThis.castBook=(()=>{
    games.bring([meeting(book)],'cast');if(!games.why('meet')){clearInterval(t);meet(id)}
   },400)
  }).catch(e=>notify(e?.name==='TimeoutError'||e instanceof TypeError?'These characters can’t be reached right now':e.message,'warning'))
- return {load,meet,alter,kind,beast,add,blank,get:id=>known.get(id),starters}
+ // Once the world is up, so it never holds up the start.
+ if(globalThis.location){const t=setInterval(()=>{if(started&&!document.hidden){clearInterval(t);everybody().catch(e=>console.info('The animals stay as they ship: '+e.message))}},500)}
+ return {load,meet,alter,everybody,kind,beast,add,blank,get:id=>known.get(id),starters}
 })()
