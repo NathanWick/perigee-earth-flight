@@ -39,7 +39,7 @@ const food={fed:[],starving:[]},wants={}
 for(const [state,need] of [['fed',.05],['starving',.99]])world(need,40,(id,type,f,s)=>{
  if(s<20||!prey.includes(type))return
  // Weight of food against safety, whenever something frightens it.
- if(f[10]>=0)food[state].push([f[6+5*2+1],f[6+1]])
+ if(f[10]>=500)food[state].push([f[6+5*2+1],f[6+1]])
 })
 const wins=l=>l.filter(([a,b])=>a>b).length/l.length
 console.log('frightened moments',food.fed.length,food.starving.length,'food first when fed',wins(food.fed),'when starving',wins(food.starving))

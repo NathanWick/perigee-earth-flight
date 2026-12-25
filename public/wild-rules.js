@@ -116,7 +116,7 @@ globalThis.wildMotives=(()=>{
   }
   missions.sort((a,b)=>b.weight-a.weight||b.now-a.now)
   // Whom it fled from in the last few seconds: a kind, or a person.
-  const fear=f[10],threat=fear>=1000?species[fear-1000]:fear===0?'person':''
+  const fear=f[10],threat=fear>=1000?species[fear-1000]:fear===500?'person':''
   const first=missions.find(q=>q.now),moving=speed>.12
   const label=first?.prey||first?.food&&first.food[0].toUpperCase()+first.food.slice(1)||{water:'Water',food:'Food',shelter:'Shelter',gathering:'Gathering'}[first?.kind]
   return {missions,threat,action,yaw,speed,heading:moving?'Heading '+way(Math.cos(yaw),Math.sin(yaw))+' · '+speed.toFixed(1)+' m/s':'Standing, facing '+way(Math.cos(yaw),Math.sin(yaw)),

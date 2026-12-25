@@ -1765,7 +1765,10 @@ API(wildMotives) double* wildMotives(U key){
    if(auto *u=m::urgeOf(o.id)){if(u->kind==0)at(u->x,u->y,2);else if(u->kind==2)at(o.x,o.y,4);else if(o.denKnown)at(o.denX,o.denY,3);}
    else if(auto *r=m::rallied(t))at(r->x,r->y,0);
   }
-  if(i==m::Safety&&o.dangerUntil>T)at(o.dangerX,o.dangerY,o.dangerOf<0?0:1000+o.dangerOf);
+  if(i==m::Safety&&o.dangerUntil>T){
+   const bool runs=i==now&&o.desire>0; // Where it runs to, or where the danger was.
+   at(runs?o.gx:o.dangerX,runs?o.gy:o.dangerY,o.dangerOf<0?500:1000+o.dangerOf);
+  }
   if(i==m::Defend&&o.rousedUntil>T)at(o.foeX,o.foeY,o.cause);
   if(i==now&&q[4]<0&&o.desire>0)at(o.gx,o.gy,0);
  }
