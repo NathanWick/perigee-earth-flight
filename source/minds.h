@@ -719,14 +719,15 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
  auto weigh=[&](int d,float need){return drives::weigh(o.id,t,d,need);};
  {
   using namespace motives;
-  // Danger that is only seen far off is worth a look, not a flight.
-  w[Safety]=alarm||canEcho?weigh(n::safety,mx(.2f,s.threat)):o.action==Flee?.75f:s.watching<1e5f?.35f:T<o.avoidUntil?.3f:0;
+  // Friends that bolt are a sure sign. Danger that is only seen far off is worth
+  // a look, not a flight.
+  w[Safety]=alarm||canEcho?weigh(n::safety,mx(canEcho?.7f:.2f,s.threat)):o.action==Flee?.75f:s.watching<1e5f?.35f:T<o.avoidUntil?.3f:0;
   // A leap from a blow, or a hunter right behind it, leaves no choice.
   if(s.hunted&&s.threat>.8f)w[Safety]=1;
   w[Water]=water?0:dry(o)||o.action==Drink?weigh(n::water,mx(thirstOf(o),o.action==Drink?.5f:0)):.8f*o.thirst;
   w[Food]=fierce<=0&&hunter?0:o.action==Feed?.97f:hungry(o)?weigh(n::food,mx(.5f,hungerOf(o)))+(ready?.1f:0):ready?.45f:o.feeding?.5f:.6f*felt(o);
   w[Shelter]=bad&&!water?weigh(n::shelter,.75f):T<o.denUntil?weigh(n::shelter,.45f):toHome>leash?weigh(n::shelter,mn(.6f,.35f+.25f*(toHome-leash)/leash)):o.action==Home&&toHome>leash*.61f?.42f:0;
-  w[Defend]=roused?mx(.86f,weigh(n::defend,.92f)):o.action==Rival&&!courts||o.action==Charge&&!raging?.8f:s.rival?.25f:0;
+  w[Defend]=roused?mx(.86f,weigh(n::defend,.92f)):o.action==Rival&&!courts||o.action==Charge&&!raging?.8f:s.rival&&T>=social::nextBorder||T<social::border.until?mx(.62f,weigh(n::defend,.4f)):0;
   w[Company]=s.friends?weigh(n::company,mn(1,.4f*together))*mn(1,together)*.85f:0;
   w[Rally]=urge?urge->rank:call?toHome>12?.7f:.3f:0;
   w[People]=raging||!roused&&o.chargeUntil>T?.9f:0;
@@ -734,8 +735,6 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
   w[Look]=o.action==Sniff?.7f:mn(.34f,weigh(n::look,0));
   w[Mate]=!s.mate?0:o.action==Rival&&courts?.8f:courts?.55f:weigh(n::mate,.2f)*.8f;
   if(o.action==Rival&&courts)w[Defend]=0;
-  // It finishes what it is doing unless something matters clearly more.
-  if(o.drive>=0&&o.drive<Kinds&&w[o.drive]>.05f)w[o.drive]=mn(1,w[o.drive]+.06f);
   o.planned=true;
   if(!call&&!urge){o.denX=home.x;o.denY=home.y;o.denKnown=true;}
  }
@@ -984,9 +983,14 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
  // From the strongest down, until one of them has something to do.
  bool acts=false;
  for(float v:w)if(v>0){acts=true;break;}
+ // It finishes what it is doing unless something else matters clearly more.
+ const int before=o.drive;
  for(unsigned tried=0;acts;){
-  int d=-1;
-  for(int i=0;i<motives::Kinds;i++)if(!(tried>>i&1)&&w[i]>0&&(d<0||w[i]>w[d]))d=i;
+  int d=-1;float most=0;
+  for(int i=0;i<motives::Kinds;i++){
+   const float v=w[i]>.05f&&i==before?w[i]+.06f:w[i];
+   if(!(tried>>i&1)&&v>most){most=v;d=i;}
+  }
   if(d<0)break;
   tried|=1u<<d;
   bool done=false;
