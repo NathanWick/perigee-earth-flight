@@ -18,7 +18,12 @@ globalThis.matter=(()=>{
   // that rain, fallout and wind have not taken yet.
   depth:(load,f)=>thick*Math.max(0,load)/area(f),
   // How much of the light behind it that takes away, 0 to 1.
-  veil:depth=>-Math.expm1(-depth)
+  veil:depth=>-Math.expm1(-depth),
+  // The same for a puff whose size something else decides, such as the rush
+  // of a blow or the wind over a flame: how much light it takes away once it
+  // has opened from `from` to `now` metres. `load` is the share that is still
+  // in the air, for dust that settles.
+  seen:(depth,from,now,load=1)=>gas.veil(depth*Math.max(0,load)*(from/now)**2)
  }
  return {gas}
 })()
