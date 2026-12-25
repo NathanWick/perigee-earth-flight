@@ -14,7 +14,7 @@ for(let cm=20;cm<2048;cm++)assert.equal(from('timber','split',cm/100)[0]?.[1]||0
 assert.deepEqual(from('bush','broken'),[['kindling',1]]);assert.deepEqual(from('rock','broken'),[['stone',1]])
 assert.deepEqual(from('bin','cleared'),[],'nothing comes of a thing without a row')
 assert.deepEqual(kinds.ground.map(n=>ground[n]),[undefined,'copper','iron','quartz','stone','soil','soil','sand','snow','clay',undefined,undefined])
-assert.deepEqual(Object.values(goods).map(g=>g.worth),[3,2,2,4,8,12,16,1,1,1,3,48,26,45,19,44,75,30,17,31,36,24,18])
+assert.deepEqual(Object.values(goods).map(g=>g.worth),[3,2,2,4,8,12,16,1,1,1,3,48,26,45,19,44,75,30,17,31,36,24,18,14,9,16,10,8,22,7,10,8,18,15,17,24,60])
 assert.equal(price({log:1}),'1 log');assert.equal(price(campfire[0]),'2 logs + 1 kindling');assert.equal(price(campfire[1]),'3 logs')
 // The number of a build is in saved worlds.
 assert.equal(builds.length,78);assert.deepEqual(['rack','innBench','paddock','fieldTable'].map(k=>builds.findIndex(b=>b[0]===k)+1),[7,8,58,78])

@@ -184,6 +184,12 @@ const pieces=(()=>{
   }
   return out
  }
- return {shapes,launch,solids,split,tick,draw,clear(){list.length=0;lag=0},get list(){return list}}
+ // Any part or limb, asleep or not, for a beam (things.js).
+ const loose=(line,far)=>list.filter(q=>!q.gone&&things.beside(line,far,...q.p,q.kind.reach*q.size)).map(q=>{
+  const name=q.name||(q.shape?q.shape[0].toUpperCase()+q.shape.slice(1):'Limb'),r=q.kind.reach*q.size
+  return {key:q,name,kg:q.mass,ball:[...q.p,.7*r],foot:q.p[2]-.7*r,hold:()=>({kind:'limb',meets:true,alive:()=>!q.gone&&list.includes(q),
+   at:()=>[...q.p],velocity:()=>[...q.v],pull:()=>physicalBodies.gravity(),push(d){q.asleep=false;q.still=q.age=0;for(let i=0;i<3;i++)q.v[i]+=d[i]}})}
+ })
+ return {shapes,launch,loose,solids,split,tick,draw,clear(){list.length=0;lag=0},get list(){return list}}
 })()
 globalThis.pieces=pieces

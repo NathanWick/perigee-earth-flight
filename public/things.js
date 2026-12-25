@@ -24,6 +24,14 @@
 //  reins(o)  how a rider steers it, for a kind that can be driven (mounts.js)
 //  seats(o,rider)  its places to sit, {name,at:[x,y,z],yaw}, where they are
 //            right now, or none once it is gone. The rider is only passed when seated
+//  loose(line,far)  what nothing holds down, along a line of sight and within far
+//            metres of it: outlines for aiming.pick with a key, a name and the
+//            weight kg. hold() of one frees it and returns its body, for
+//            whoever wants to move it, or nothing when it won't come:
+//            {kind, alive(), at(), velocity(), push([x,y,z]) adds to its
+//            velocity, pull() the fall it feels in m/s², meets when its own
+//            physics settles what it runs into}. The owner keeps the body, so
+//            its weight, its fall and its save stay as they were
 // A body that can be hurt has a plan in `bodies`: its parts, how tough each is,
 // and what the whole can no longer do without it.
 // The facts belong to whoever owns the object and are read when asked, so
@@ -32,7 +40,7 @@
 globalThis.things=(()=>{
  // What things are made of and which sorts there are: kinds.js.
  const {materials,list,tools}=globalThis.kinds
- const kinds=new Map(),calls=['read','near','solid','parts','mind','hosts','seats','beast','reins','meets','take','fuel','burn','impact','gust'],unit=n=>Math.max(0,Math.min(1,n))
+ const kinds=new Map(),calls=['read','near','solid','parts','mind','hosts','seats','beast','reins','meets','take','fuel','burn','impact','gust','loose'],unit=n=>Math.max(0,Math.min(1,n))
  // read(o) gives name, kg, material, and where known at [x,y,z], years or
  // born (a world day), condition 0 to 1, id and a note.
  function define(kind,entry){
@@ -254,7 +262,7 @@ globalThis.things=(()=>{
  }
  // What the hands hold, by the engine's number for the picture (camp.h). 100
  // is the axe.
- const gear={2:1.4,3:4,4:.8,5:5.4,7:3.2,8:1.8,9:.8,10:2.6,12:.3,13:.06,15:1.7,100:2.2}
+ const gear={2:1.4,3:4,4:.8,5:5.4,7:3.2,8:1.8,9:.8,10:2.6,12:.3,13:.06,15:1.7,18:.4,100:2.2}
  // A blow by the player's hand that landed. The arm feels how much weight
  // stood behind the surface: returns how far that stops it, 0 to 1.
  function blow(kg,hard=1){
@@ -362,6 +370,17 @@ globalThis.things=(()=>{
  // The front of an explosion moves on. Kinds that the wind alone can't hurt
  // look for themselves whether it has reached them.
  function gust(){for(const k of kinds.values())k.gust?.()}
+ // Everything on a line of sight that somebody strong could pick up.
+ function loose(line,far){
+  const list=[]
+  for(const [kind,k] of kinds)if(k.loose)for(const o of k.loose(line,far)){o.kind=kind;o.limit??=far;list.push(o)}
+  return list
+ }
+ // Whether an outline comes near enough to a line of sight to be meant.
+ function beside(line,far,x,y,z,r){
+  const dx=x-line.x,dy=y-line.y,dz=z-line.z,t=Math.max(0,Math.min(far,dx*line.u+dy*line.v+dz*line.w))
+  return Math.hypot(dx-line.u*t,dy-line.v*t,dz-line.w*t)<r+1
+ }
  const land=(o,by,quiet)=>kinds.get(o.kind).take(o,by,quiet)
  const whole=plan=>bodies[plan].filter(p=>p.tough||!p.ends).map(()=>1)
  // A blow lands on one part. Changes `condition` and returns what the whole
@@ -408,7 +427,7 @@ globalThis.things=(()=>{
  // Trees, stumps, bushes, rocks and timber that was built answer from camp.js,
  // the city's buildings and street things from collapse.js.
  const camp=kind=>({meets:(...line)=>typeof fieldcraft==='undefined'?undefined:fieldcraft.meets?.[kind](...line),take:(...a)=>fieldcraft.take[kind](...a)})
- define('timber',{...camp('timber'),impact:(...a)=>{if(typeof fieldcraft!=='undefined')fieldcraft.destroyArea?.(...a)}})
+ define('timber',{...camp('timber'),loose:(...line)=>typeof fieldcraft==='undefined'?[]:fieldcraft.looseWood?.(...line)||[],impact:(...a)=>{if(typeof fieldcraft!=='undefined')fieldcraft.destroyArea?.(...a)}})
  define('crop',{impact:(x,y,r,token,live)=>{if(live)globalThis.garden?.impact?.(x,y,r,token)}})
  define('brush',camp('brush'))
  define('city',{meets:(...line)=>globalThis.collapse?.aim(...line),take:(...a)=>collapse.strike(...a),fuel:(x,y,half)=>globalThis.collapse?.fuel(x,y,half)||[],burn:o=>collapse.burn(o)})
@@ -432,7 +451,7 @@ globalThis.things=(()=>{
  }
  // A wheel is a thing. While it is bolted on, it is part of the car's weight.
  const partMass=name=>globalThis.pieces?.shapes[/^wheel/.test(name)?'wheel':name]?.mass||0
- define('vehicle',{solid:true,meets:(...line)=>typeof buggy==='undefined'?undefined:buggy.aimed?.(...line),take:(o,by)=>buggy.pierce(o,by,true),near:(x,y,r)=>typeof buggy==='undefined'?[]:buggy.bodies?.(x,y,r).map(o=>Object.assign(o,{kind:'vehicle',name:o.car?routines.label(o.car):buggy.label(o.rig)}))||[],
+ define('vehicle',{solid:true,loose:(...line)=>typeof buggy==='undefined'?[]:buggy.loose?.(...line)||[],meets:(...line)=>typeof buggy==='undefined'?undefined:buggy.aimed?.(...line),take:(o,by)=>buggy.pierce(o,by,true),near:(x,y,r)=>typeof buggy==='undefined'?[]:buggy.bodies?.(x,y,r).map(o=>Object.assign(o,{kind:'vehicle',name:o.car?routines.label(o.car):buggy.label(o.rig)}))||[],
   mind:q=>q.routine==null?[]:routines.wants(q),
   seats:o=>typeof buggy==='undefined'?[]:buggy.seats(o),
   parts:q=>typeof crumple==='undefined'||!q.rover?[]:Object.keys(crumple.parts).filter(name=>partMass(name)).map(name=>({name,kg:partMass(name),on:!crumple.has(q.rover,name)})),
@@ -461,12 +480,12 @@ globalThis.things=(()=>{
   parts:o=>bodies[titanKinds.plan(o.kind)].map((p,i)=>({name:p.name,condition:o.condition[i],on:o.condition[i]>0})),
   read:o=>({name:o.name,at:[o.x,o.y,o.z],kg:75*(656*o.k)**3*materials.stone.density/materials.flesh.density,material:'stone',alive:o.hp>0,condition:o.hp/4})})
  // A limb that came off one of the above. It is stone like any boulder now.
- define('limb',{solid:true,near:(x,y,r)=>globalThis.pieces?.solids(x,y,r)||[],read:o=>({name:o.name,at:[o.x,o.y,o.z],kg:o.mass,material:'stone'})})
+ define('limb',{solid:true,loose:(...line)=>globalThis.pieces?.loose(...line)||[],near:(x,y,r)=>globalThis.pieces?.solids(x,y,r)||[],read:o=>({name:o.name,at:[o.x,o.y,o.z],kg:o.mass,material:'stone'})})
  define('dragon',{hosts:()=>globalThis.civic?.dragonHosts?.()||[],beast:()=>globalThis.civic.dragonBeast(),
   read:()=>({name:'City dragon',kg:38000,material:'flesh',alive:true})})
  // What a running game has put here (game-cast.js). Cars, loose parts and
  // cameras meet it like anything else. It is gone when the game ends.
- define('actor',{meets:(...line)=>globalThis.games?.aimed(...line),take:(o,by)=>games.shot(o.actor,o.dir,6,1.4,'blade'),near:(x,y,r)=>globalThis.games?.outlines(x,y,r)||[],read:o=>o.def&&{name:o.def.name||'Thing',kg:o.kg,material:games.madeOf(o.def)}})
- define('item',{solid:true,near:(x,y,r)=>(globalThis.fieldItems?.solids||[]).filter(o=>Math.hypot(o.x-x,o.y-y)<r).map(o=>({...o,kind:'item'})),read:o=>globalThis.fieldItems?.facts?.(o)})
- return {materials,define,card,met,around,who,number,again,roof,standing,sweep,clearance,outlook,place,hosts,seats,beast,reins,steered,solid,strike,knockdown,injury,parts,mind,split,rockScale,mass,heave,swingTime,ease,drag,gear,blow,weight,age,growing,lines,bodies,hit,through,holds,wear,worn,mend:()=>worn.clear(),fuel,burn,light,impact,gust,reach,land,whole,harm,able,hurt,kinds:()=>[...kinds.keys()]}
+ define('actor',{loose:(...line)=>globalThis.games?.loose?.(...line)||[],meets:(...line)=>globalThis.games?.aimed(...line),take:(o,by)=>games.shot(o.actor,o.dir,6,1.4,'blade'),near:(x,y,r)=>globalThis.games?.outlines(x,y,r)||[],read:o=>o.def&&{name:o.def.name||'Thing',kg:o.kg,material:games.madeOf(o.def)}})
+ define('item',{solid:true,loose:(...line)=>[...globalThis.fieldItems?.loose?.(...line)||[],...globalThis.cargo?.loose?.(...line)||[]],near:(x,y,r)=>(globalThis.fieldItems?.solids||[]).filter(o=>Math.hypot(o.x-x,o.y-y)<r).map(o=>({...o,kind:'item'})),read:o=>globalThis.fieldItems?.facts?.(o)})
+ return {materials,define,card,met,around,who,number,again,roof,standing,sweep,clearance,outlook,place,hosts,seats,beast,reins,steered,solid,strike,knockdown,injury,parts,mind,split,rockScale,mass,heave,swingTime,ease,drag,gear,blow,weight,age,growing,lines,bodies,hit,through,holds,wear,worn,mend:()=>worn.clear(),fuel,burn,light,impact,gust,loose,beside,reach,land,whole,harm,able,hurt,kinds:()=>[...kinds.keys()]}
 })()

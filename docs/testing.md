@@ -14,6 +14,10 @@ In a disposable world, place a Roost ladder on flat ground. Approach from the lo
 
 `node source/test-characters.mjs` adds people the game does not have and checks that they stroll, follow, flee, fight and trade by the same rules as the villagers. In a disposable world, talk to someone at Pinecrest Green, choose Walk with me, and lead them round a house and up a step. Light a tree near someone and watch them back off. Hit a sentinel, then a villager. Repeat with `perigee.surface` set to `cpu` and with a controller.
 
+## Fishing
+
+`node source/test-fishing.mjs` checks what bites by water, depth, warmth, hour and rain, plays hundreds of fights at 60 and 20 frames a second with careful and careless hands, takes one fish from cast to pack, and asks the engine for the rod, the line and every kind of fish. `node source/test-fishing-play.mjs http://127.0.0.1:3000 [screenshot directory] [keys|touch|pad]` lands a fish in the running game, then sells one and cooks one.
+
 ## Footprints
 
 `node source/test-footprints.mjs` walks a flat stand-in field and the real engine. It checks the order of the feet, slow walking, stopping, slow frames, landings, floors, water, digging, a thaw, fading, leaving and returning, friends, and that a world without a city can still draw. In the game, walk through the snow at Pinecrest Green, turn round and look down, at noon and at night. Repeat in the dunes, on the Moon and with a friend in a room. On the Moon, `alpine.accelerated` should stay true.
