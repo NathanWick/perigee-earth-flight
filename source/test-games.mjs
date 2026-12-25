@@ -111,8 +111,9 @@ const kill=(o={})=>({outcome:'killed',by:'player',pet:false,sex:'male',stage:'ad
  assert(!signals.live('animal')&&!signals.live('travel')&&!games.active&&!env.timers,'nothing runs without a game')
  const before=JSON.stringify(world.s)
  games.open()
- assert.deepEqual(env.dial.items.map(i=>i.name),['Moonberry farm',"Hunter's lodge",'Tin war','Timed hunt','Rival camps','Rock storm','Glim march','Glim cannon','Wolf raid','Market day','Gate run','Distance dash','Flying in games · Off'])
- env.dial.items[3].children[0].choose()
+ assert.deepEqual(env.dial.items.map(i=>i.name),['Built-in games','Flying in games · Off'])
+ assert.deepEqual(env.dial.items[0].children.map(i=>i.name),['Moonberry farm',"Hunter's lodge",'Tin war','Timed hunt','Rival camps','Rock storm','Glim march','Glim cannon','Wolf raid','Market day','Gate run','Distance dash'])
+ env.dial.items[0].children[3].children[0].choose()
  assert.equal(games.active.id,'hunt');assert.deepEqual(picked,[4],'the hunt hands over the rifle');assert(!nodes.gameCard.hidden)
  signals.report('animal',kill({points:10,mass:100}))
  beat(10);assert.equal(games.active.vars.score,120);assert.equal(games.active.left,290)
@@ -123,6 +124,13 @@ const kill=(o={})=>({outcome:'killed',by:'player',pet:false,sex:'male',stage:'ad
  games.start('dash','two');beat();for(let i=0;i<30;i++){env.x=(env.x||0)+10;beat()}
  assert.equal(games.active.vars.score,30);beat(100)
  assert.equal(games.active.over.title,'Time is up');assert(!signals.live('travel'));beat(25);assert(!games.active,'the result clears itself')
+ // Settings and the dial can begin it again, also after its card is gone.
+ games.settings();assert(!nodes.restartGame.hidden);assert.equal(nodes.restartGame.textContent,'Play again');assert.match(nodes.gameStatus.textContent,/^Last played: Distance dash/)
+ games.open();assert.equal(env.dial.items[0].name,'Play again')
+ nodes.restartGame.onclick();assert.equal(games.active.id,'dash');assert.equal(games.active.mode,'two');beat(30)
+ games.settings();assert.equal(nodes.restartGame.textContent,'Start over');assert.match(nodes.gameStatus.textContent,/^Playing /)
+ {const left=games.active.left;nodes.restartGame.onclick();assert(games.active.left>left,'the clock starts again')}
+ games.stop()
  games.start('dash','two');world.room='camp';beat();assert(!games.active,'another world ends the game');world.room=null
  world.s.body=1;assert.equal(games.start('hunt'),false);assert.match(notes.at(-1),/Earth/);world.s.body=0
  assert.equal(JSON.stringify(world.s),before,'a game only watches')

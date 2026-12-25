@@ -16,7 +16,7 @@ With nobody listening to a signal, its facts are not even worked out. The rules 
 
 ## A game
 
-A game is one object. In this repository it is an entry in `gameList`, and it appears in the Games dial by itself. This one is complete:
+A game is one object. In this repository it is an entry in `gameList`, and it appears in the Games dial under Built-in games by itself. This one is complete:
 
 ```js
 {id:'dash',name:'Distance dash',note:'10 points for every 100 m',icon:'dash',

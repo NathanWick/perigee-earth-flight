@@ -9,6 +9,7 @@ globalThis.gameIcons={
  market:'<path fill="#ff7a5c" d="M6 8H42L45 19H3Z"/><path fill="#fff5db" d="M13.500 19 15 8H24V19ZM33 8 34.500 19H24V8Z"/><path fill="#b87549" d="M7 21H41V42H7Z"/><circle cx="18" cy="31" r="5" fill="#ffc84c"/><circle cx="30" cy="31" r="5" fill="#ffc84c"/>',
  portal:'<circle cx="24" cy="24" r="18" fill="#8edcff"/><path fill="#4fd1a5" d="M9 20Q18 12 25 18T38 16Q42 24 38 33Q28 28 22 32T10 31Q7 25 9 20Z"/><path fill="#ffda84" d="M20 15 33 24 20 33Z"/>',
  wings:'<path fill="#8edcff" d="M21 22Q12 9 3 11Q4 27 19 31ZM27 22Q36 9 45 11Q44 27 29 31Z"/><path fill="#fff5db" d="M19 14H29V34H19Z"/><path fill="#ffb13d" d="M20 34H28L24 44Z"/>',
+ past:'<path fill="#ffda84" d="M10 5H38V11H10ZM10 37H38V43H10Z"/><path fill="#8edcff" d="M14 11H34Q34 20 27 24Q34 28 34 37H14Q14 28 21 24Q14 20 14 11Z"/><path fill="#ff7a5c" d="M18 17H30Q28 21 24 23Q20 21 18 17ZM24 29 31 37H17Z"/>',
  leave:'<path fill="#ff9c8a" d="M10 10H38V38H10Z"/>',
  again:'<path fill="none" stroke="#83f6c4" stroke-width="5" stroke-linecap="round" d="M37 15A16 16 0 1 0 40 27"/><path fill="#83f6c4" d="M42 5V19H28Z"/>'
 }
