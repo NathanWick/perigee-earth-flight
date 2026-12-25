@@ -1651,7 +1651,7 @@ globalThis.godMode=(()=>{
  }
  // The picker always offers individual destinations, regardless of the
  // grouping on the map behind it.
- const destinations=(height=0)=>[...workSites(height),...(s.body?[]:globalThis.highways?.places||[]),...(s.body?[]:globalThis.civic?.places||[]),...(fieldcraft.signPlaces?.()||[]),...(s.body?[]:globalThis.fieldStation?.places||[])]
+ const destinations=(height=0)=>[...workSites(height),...(s.body?[]:globalThis.highways?.places||[]),...(s.body?[]:globalThis.civic?.places||[]),...(globalThis.waymarks?.places()||[]),...(fieldcraft.signPlaces?.()||[]),...(s.body?[]:globalThis.fieldStation?.places||[])]
  function drawSites(project,x,y){
   const sites=destinations(h)
   const layer=$('godPins'),clusters=[]
@@ -1690,7 +1690,7 @@ globalThis.godMode=(()=>{
    if(pin.title!==label||pin.siteId!==a.id){
     pin.siteId=a.id
     pin.title=label
-    pin.className=a.activity?'areaPin':a.sign?'signPin':race?'racePin':''
+    pin.className=a.activity?'areaPin':a.sign||a.marker?'signPin':race?'racePin':''
     pin.innerHTML=icon(a);pin.append(label)
    }
    pin.style.transform='translate('+Math.round(u)+'px,'+Math.round(v)+'px) translate(-50%,calc(-100% - 10px))'
@@ -1726,16 +1726,16 @@ globalThis.godMode=(()=>{
   for(const a of [...sites].sort((a,b)=>Number(!!b.landmark)-Number(!!a.landmark)||dist(a)-dist(b))){
    const b=document.createElement('button')
    b.dataset.site=a.id
-   const permanent=a.activity||a.highway||a.landmark||a.sign||a.id==='race'&&alpine.hydro().racewayEnabled(-1)
+   const permanent=a.activity||a.highway||a.landmark||a.sign||a.marker||a.id==='race'&&alpine.hydro().racewayEnabled(-1)
    b.innerHTML=icon(a)+'<span><small></small></span><small>'+unitLabel(dist(a))+' ›</small>'
    b.querySelector('span').prepend(a.name)
-   b.querySelector('small').textContent=a.activity?a.changes+' edits · Zoom here':a.sign?'Trail sign · Travel here':a.place+' · '+(permanent?'In world':'Temporary')
+   b.querySelector('small').textContent=a.activity?a.changes+' edits · Zoom here':a.sign?'Trail sign · Travel here':a.marker?'Marker · Travel here':a.place+' · '+(permanent?'In world':'Temporary')
    b.onclick=()=>{
     if(a.activity)return inspectArea(a)
     if(!s.walk||s.riding||s.climb||fieldcraft.placing||fieldcraft.joining||fieldcraft.seated||room&&!permanent){
      closeSites();readout(room?'Temporary experiments are solo only':'Stand on Earth with hands free to visit');return
     }
-    if(a.highway){
+    if(a.highway||a.marker){
      rebase();finish()
      return earthChart.visit(HOME_LAT+a.y/R,HOME_LON+a.x/(R*Math.cos(HOME_LAT)))
     }
@@ -1934,6 +1934,8 @@ globalThis.godMode=(()=>{
    if(looking)taken.push([W/2-70*k,H/2+20*k,W/2+70*k,H/2+50*k])
    globalThis.animalMap?.marks(ctx,project,k,{names:true,avoid:taken,under:'#godHeading,#godBar,#godScale,#mapGuide,#eventAtlas'})
   }
+  // In a village the names share one button, so each marker has its own pin too.
+  globalThis.waymarks?.pins(ctx,project,26*W/innerWidth,[0,0,W,H])
   globalThis.eventAtlas?.marks(ctx,project,W/innerWidth)
   if(!incoming&&!impacts.size&&!smoke.size)return
   ctx.save()

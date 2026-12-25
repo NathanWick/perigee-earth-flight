@@ -183,8 +183,8 @@ function openWorldVault(env){
    if(k==='perigee.rivers'||k==='perigee.land'){check(v==='1');continue}
    // Earth's own, whichever planet the traveller is on (ponds.js).
    if(k==='perigee.ponds'){
-    const skip=parse(v)?.skip
-    check(Array.isArray(skip)&&skip.length<=24576&&!(skip.length%3)&&skip.every((n,i)=>Number.isSafeInteger(n)&&(i%3===2?n>=0&&n<=8192:Math.abs(n)<200000)))
+    const {skip,old=[]}=parse(v)||{}
+    for(const list of [skip,old])check(Array.isArray(list)&&list.length<=24576&&!(list.length%3)&&list.every((n,i)=>Number.isSafeInteger(n)&&(i%3===2?n>=0&&n<=8192:Math.abs(n)<200000)))
     continue
    }
    if(k==='perigee.wayside'){

@@ -502,9 +502,9 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
 
  // Somebody notices somebody: told when it begins, and again only after they
  // lost each other for a while.
- function notices(a,o,row){
+ function notices(a,o,afraid){
   const last=(a.known||=new Map()).get(o.id);a.known.set(o.id,clock)
-  if(last===undefined||clock-last>6)tell('saw',fact(a,o,{outcome:row.flee?'flees':'chases',distance:Math.round(size(o.p.map((q,i)=>q-a.p[i]))),metres:Math.round(size(you.p.map((q,i)=>q-a.p[i])))}))
+  if(last===undefined||clock-last>6)tell('saw',fact(a,o,{outcome:afraid?'flees':'chases',distance:Math.round(size(o.p.map((q,i)=>q-a.p[i]))),metres:Math.round(size(you.p.map((q,i)=>q-a.p[i])))}))
  }
  // Water reaches a thing, or leaves it. Four looks a second.
  function soak(){
@@ -574,9 +574,9 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
    if(own?.still){a.want=own.graze?'graze':own.doze?'rest':'stand';if(!afoot(a)){a.v[0]*=Math.exp(-4*dt);a.v[1]*=Math.exp(-4*dt)}return}
    const o=row.whom?row.whom.gone?null:row.whom:own?own.to||own.flee:row.seek||row.flee?nearest(a,{tag:row.seek||row.flee,...row}):null,to=o?o.p:own?own.spot:row.go==='home'?a.home:null
    if(!to)continue
+   if(o&&hears.has('saw'))notices(a,o,row.flee||own?.flee)
    const k=row.flee||own?.flee?-1:1,d=[0,1,2].map(i=>k*(to[i]-a.p[i]));if(a.def.hover)d[2]=0
    const l=size(d),goal=value(row.speed??a.def.speed??3)*(own?.pace??1),near=row.flee||own?.flee||row.pull?1:Math.max(0,Math.min(1,(l-(row.stop??own?.stop??0))/2))
-   if(o&&hears.has('saw'))notices(a,o,row)
    a.want=row.seek||row.flee||a.wits?.why||row.go
    if(l<.05)return
    // Legs carry a body where it looks, so one on foot only sets out a course.

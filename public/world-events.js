@@ -431,7 +431,7 @@ globalThis.worldEvents=(()=>{
  // A disaster that a simulation asks for: which one, where, how strong, and
  // for a tornado also which way it goes, how fast, how wide and how long it
  // lasts. The rest is the same event a player can call.
- function stage({kind,x,y,power:strong=3,heading=0,pace=0,wide=1,life=0}){
+ function stage({kind,x,y,power:strong=3,heading=0,pace=0,wide=1,life=0,clock=null}){
   const i=names.findIndex(n=>n.toLowerCase()===kind)
   if(i<0||s.trip)return false
   const kept=[selected,power,speed,harm,realEntry]
@@ -442,7 +442,7 @@ globalThis.worldEvents=(()=>{
   q.staged=true
   if(event)stop()
   queued=q;arrival(true)
-  if(q.kind===6){Object.assign(q,{heading:heading+Math.PI,pace,wide,life});q.time=-.05}
+  if(q.kind===6){Object.assign(q,{heading:heading+Math.PI,pace,wide,life,clock});q.time=-.05}
   return true
  }
  // Call off the newest shot still in the air, or a passing storm. Ground
@@ -926,6 +926,9 @@ globalThis.worldEvents=(()=>{
  const still=()=>softFlash||!!reduced?.matches
  function advance(q,actor,m,x,y,dt){
   const prev=q.time
+  // One that belongs to a story keeps to the story's clock. On a slow
+  // computer the two would drift apart. It glides there and never goes back.
+  if(q.clock&&prev>=0)dt=Math.max(0,dt+(q.clock()-prev-dt)*Math.min(1,2*dt))
   let drop=null
   if(q.kind===2&&prev<0){
    drop=payload(q,m,dt)

@@ -125,7 +125,7 @@ globalThis.twisterPass=(gl,small)=>{
     float fold=max(.5/breadth+.0024*t,R*.21);
     float stride=gap>0.?max(gap*.62,.9+R*.05):toCore<0.?min(fold,9.):
      clamp(toCore*.62,fold,p.z>H*.8?deck*.17:skirt*.2);
-    float at=t+stride*(i<1.?jitter:.5);
+    float at=t+stride*(i<1.?mix(.5,jitter,1./breadth):.5);
     if(gap<stride){
      float metres=at*breadth;
      float around=atan(q.y,q.x)/TAU;

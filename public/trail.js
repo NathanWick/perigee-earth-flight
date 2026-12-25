@@ -1128,6 +1128,7 @@ const trail=(()=>{
  // Read the same state that consumes the trigger, even if the optional
  // control guide is off. Only touch the DOM when the readout changes.
  let lastBadge=''
+ const graded=(tool,name)=>globalThis.toolCare?.state(tool)?toolCare.title(tool):name
  function toolBadge(){
   const badge=$('toolBadge')
   const hide=()=>{if(!badge.hidden)badge.hidden=true}
@@ -1163,8 +1164,8 @@ const trail=(()=>{
    return show(8,'Laser',mode,size)
   }
   if(i===6)return show(8,'Brush',spadeModes[spade],spade===2?forge.grade.label+'  ·  R '+forge.sizeOf('brush')+' m':spade===3?(compare?'Compare':'Current'):'')
-  if(i===0)return saw?show(15,'Saw',fieldcraft.toolMode):show(0,'Axe',fieldcraft.toolMode)
-  if(i===1&&long)return show(17,'Longsword','Two hands')
+  if(i===0)return saw?show(15,'Saw',fieldcraft.toolMode):show(0,graded('axe','Axe'),fieldcraft.toolMode,globalThis.toolCare?.state('axe'))
+  if(i===1&&long)return show(17,'Longsword','Two hands',globalThis.toolCare?.state('longsword'))
   if(i===2)return show(i,'Water tin',state.full?'Pour':'Fill',state.full?'12 L':'Empty')
   if(i===3||i===7)return show(3,'Torch',i===7?sling?'Sling':'Place':ignite?'Ignite':fieldcraft.lit?'Lit':'Off')
   if(i===4)return show(i,'Rifle',s.scoped?'Scope':'')
@@ -1173,7 +1174,7 @@ const trail=(()=>{
   if(i===11)return show(i,'Spawn egg',species[eggType])
   if(i===14)return show(i,'Diagnostics','Scan')
   if(i===16)return show(i,'Phone',viewfinder()?'Camera':'Photos',viewfinder()?(globalThis.pocketPhone?.zoom||1)+'×':'')
-  if(gear[i])return show(i,gear[i])
+  if(gear[i])return i===5||i===1?show(i,graded(i===5?'pick':'sword',gear[i]),'',globalThis.toolCare?.state(i===5?'pick':'sword')):show(i,gear[i])
   hide()
  }
  function equippedSlot(){
@@ -1181,6 +1182,10 @@ const trail=(()=>{
  }
  // The left guide and tool logic read the same equipped state. Each row
  // is an action followed by its controller and keyboard bindings.
+ const titled=(tool,name)=>{
+  const worn=globalThis.toolCare?.state(tool)
+  return worn?(tool==='longsword'?name:toolCare.title(tool))+' · '+worn:name
+ }
  function guide(){
   if(!enabled()||fieldcraft.seated)return
   const use=s.wings||s.swim?'Click':'Click / X'
@@ -1195,16 +1200,16 @@ const trail=(()=>{
    // buttons already carry their own nudge, stack and scope bindings.
    const rows=saw&&!fieldcraft.placing?
     ['Saw','Saw through','Hold RT','Hold click','Cut type','R3','Q','Angle / size','← →','[ / ]']:
-    ['Axe','Chop / cut','RT',use]
+    [titled('axe','Axe'),'Chop / cut','RT',use]
    rows.push('Lift','Y','F')
    if(!saw)rows.push('Bind / Build','← / →','B / Z')
    return rows
   }
-  if(state.hand===1)return [long?'Longsword':'Sword','Strike','RT',use,'Heavy sweep','Hold RT','Hold click']
+  if(state.hand===1)return [titled(long?'longsword':'sword',long?'Longsword':'Sword'),'Strike','RT',use,'Heavy sweep','Hold RT','Hold click']
   if(state.hand===2)return ['Water tin · '+(state.full?'12 L':'Empty'),state.full?'Pour':'Fill at water','RT',use]
   if(state.hand===3||state.hand===7)return ['Torch',state.hand===7?sling?'Sling · aim high':'Place':ignite?'Ignite':'Toggle light','RT',use,'Change mode','LT','4']
   if(state.hand===4)return ['Rifle','Aim','Hold LT','RMB / C','Fire','RT','Click','Zoom while aiming','↑ / ↓','Wheel / + −','Check / locate','R3','Shift + I']
-  if(state.hand===5)return ['Pickaxe','Mine','Hold RT','Hold click']
+  if(state.hand===5)return [titled('pick','Pickaxe'),'Mine','Hold RT','Hold click']
   if(state.hand===6||state.hand===8){
    const beam=state.hand===8,mode=beam?['Clear','Dig','Trench','Fill'][beamMode]:spadeModes[spade]
    const rows=[(beam?'Laser':'Brush')+' · '+mode,inspecting()?'Compare':mode==='Level'&&forge.grade.picking?'Sample':mode,'RT','Click','Change mode','LT','9']
@@ -1983,7 +1988,7 @@ const trail=(()=>{
  // What the sword in hand lands with. Holding it back for a wide swing adds.
  function bladeBlow(heavy){
   const by=things.hit(long?'longsword':fieldcraft.goods?.sword?'forgedSword':'sword')
-  by.force=(by.force+(globalThis.gear?.power||0))*(heavy?1.75:1)
+  by.force=(by.force+(globalThis.gear?.power||0))*(heavy?1.75:1)*(globalThis.toolCare?.force('sword')||1)
   return by
  }
  // Any other tool that lands on somebody.
@@ -2320,6 +2325,7 @@ const trail=(()=>{
     remove:wraps.has(id)?()=>bandage(id,false):null}
   })
  }
+ const toolPace=()=>state.hand===5&&globalThis.toolCare?.pace('pick')||1
  function action(repeat=false,trigger=false){
   if(state.hand===14&&handActive()){if(!repeat)select(14);return true}
   if(state.hand===16&&handActive()){if(!repeat)pocketPhone.use();return true}
@@ -2353,7 +2359,7 @@ const trail=(()=>{
     }
     return true
    }
-   if(clock-swing>.46){
+   if(clock-swing>.46/toolPace()){
     swing=clock;struck=true;fieldcraft.swish()
     if(state.hand===6)stroke={player:s,mode:spadeModes[spade]}
     else fieldcraft.useCraft(state.hand,sling?'Sling':'Place')
@@ -2516,7 +2522,7 @@ const trail=(()=>{
  function wield(resting){
   c[248]=state.hand===6?10:sling?12:state.hand===10||state.hand===14?0:state.hand<5?state.hand+1:state.hand+2
   globalThis.instruments?.equip(m,state.hand===6?spade:state.hand===8?[5,0,6,7][beamMode]:-1,!!beam&&!resting)
-  c[249]=resting?1:sat((clock-swing)/.49)
+  c[249]=resting?1:sat((clock-swing)*toolPace()/.49)
   if(state.hand===16){c[248]=16;c[249]=1;globalThis.pocketPhone?.frame(m)}
   c[250]=state.hand===11?eggType:state.hand===1?0:+state.full
   m.longBlade?.(+(long&&state.hand===1))
@@ -2668,7 +2674,9 @@ const trail=(()=>{
   if(!struck){
    if(state.hand!==1||windup?.owner!==s||paused)struck=true
    else if(clock-swing>=windup.span*(.164/.49)){
+    const before=hitUntil
     struck=true;strike(x,y,windup.style===2)
+    if(hitUntil!==before)globalThis.toolCare?.use('sword')
    }
   }
   if(nearest&&!globalThis.mounts?.active){

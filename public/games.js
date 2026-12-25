@@ -433,7 +433,7 @@ const games=globalThis.games=(()=>{
  // Which way the body looks, for whatever it does with its hands.
  const facingNow=()=>hold?.view?.from==='above'?hold.facing??s.yaw:s.yaw
  // ---- Sections, buttons, questions and the laws ------------------------------
- let struckBy=false
+ let struckBy=false,told=0
  let laws=null,roused=false,cleared=false,pulled=null,offers=[],waits=new Map()
  const screen=()=>globalThis.gameScreen
  // Everything a section may set, put in force. What it leaves out is the game's.
@@ -559,7 +559,7 @@ const games=globalThis.games=(()=>{
   // is a compass course, and so is the wind that the engine answers.
   strike(o,[x,y]){
    if(!globalThis.simWorld||!globalThis.worldEvents?.stage)return false
-   struckBy=worldEvents.stage({kind:o.strike,x,y,power:o.power,heading:(o.heading||0)*Math.PI/180,pace:o.pace,wide:o.wide,life:o.life});return struckBy
+   struckBy=worldEvents.stage({kind:o.strike,x,y,power:o.power,heading:(o.heading||0)*Math.PI/180,pace:o.pace,wide:o.wide,life:o.life,clock:(from=>()=>told-from)(told)});return struckBy
   },
   calm(){if(struckBy)worldEvents.stop();struckBy=false},
   // Only a storm that is near enough moves a game's things.
@@ -622,17 +622,17 @@ const games=globalThis.games=(()=>{
   },
   player(){const [x,y]=alpine.local(s);return {p:[x,y,alpine.height(s)+(s.jump||0)+.95],v:[s.east||0,s.north||0,0],yaw:s.yaw}}
  }
- // Lightning and rays, from one middle to the other, turned as they run.
- const beamRows=()=>cast.beams.map(b=>{
-  const from=b.a.gone?b.from:b.a.p,to=b.o.gone?b.to:b.o.p,d=to.map((q,i)=>q-from[i]),l=Math.hypot(...d)||1,f=d.map(q=>q/l)
-  const side=Math.hypot(f[0],f[1])>.01?[f[1],-f[0],0]:[1,0,0],k=Math.hypot(...side)
-  return {kind:{id:20},p:from.map((q,i)=>q+d[i]/2),axes:[f,side.map(q=>q/k)],size:l/2+1,paint:b.color,style:1,more:[l/2,b.jagged?.05:.035,b.jagged?Math.min(.9,.05*l+.12):0,b.seed+Math.floor((cast.clock-b.born)*14)]}
- })
  // Things that rules of the open world brought (directors.js). They rest,
  // unseen, while a game runs, so a game always has its field to itself.
  let troupe=[]
  const host=c=>{troupe.push(c)},dismiss=c=>{troupe=troupe.filter(o=>o.cast!==c)}
  const outdoors=()=>run&&!run.over?[]:troupe.map(o=>o.cast),casts=()=>cast?[cast,...outdoors()]:outdoors()
+ // Lightning and rays, from one middle to the other, turned as they run.
+ const beamRows=()=>casts().flatMap(c=>(c.beams||[]).map(b=>{
+  const from=b.a.gone?b.from:b.a.p,to=b.o.gone?b.to:b.o.p,d=to.map((q,i)=>q-from[i]),l=Math.hypot(...d)||1,f=d.map(q=>q/l)
+  const side=Math.hypot(f[0],f[1])>.01?[f[1],-f[0],0]:[1,0,0],k=Math.hypot(...side)
+  return {kind:{id:20},p:from.map((q,i)=>q+d[i]/2),axes:[f,side.map(q=>q/k)],size:l/2+1,paint:b.color,style:1,more:[l/2,b.jagged?.05:.035,b.jagged?Math.min(.9,.05*l+.12):0,b.seed+Math.floor((c.clock-b.born)*14)]}
+ }))
  // Moves the actors in step with the physics, so a pause stops them too.
  // A game that breaks is closed. It never takes the world down with it.
  function frame(dt){
@@ -690,7 +690,7 @@ const games=globalThis.games=(()=>{
  }
  const looks={rock:8,crate:9,bolt:10,drone:11,camp:12,bell:13,walker:14,lantern:15}
  // The same rows that loose parts use, for the engine to draw.
- const rows3d=()=>(cast?beamRows():[]).concat(casts().flatMap(c=>c.actors.filter(a=>(a.def.model||looks[a.def.look])&&!a.holder?.guest&&!a.holder?.def.inside).flatMap(a=>a.def.model?solidsOf(a,c.clock):({kind:{id:looks[a.def.look]},p:a.p,axes:a.axes,size:a.def.size??a.r,paint:a.lit>c.clock?0xffffff:a.def.paint||0,style:looks[a.def.look]>12?Math.floor((c.clock*.5+a.seed*.13)*64)%64:a.seed%64}))))
+ const rows3d=()=>beamRows().concat(casts().flatMap(c=>c.actors.filter(a=>(a.def.model||looks[a.def.look])&&!a.holder?.guest&&!a.holder?.def.inside).flatMap(a=>a.def.model?solidsOf(a,c.clock):({kind:{id:looks[a.def.look]},p:a.p,axes:a.axes,size:a.def.size??a.r,paint:a.lit>c.clock?0xffffff:a.def.paint||0,style:looks[a.def.look]>12?Math.floor((c.clock*.5+a.seed*.13)*64)%64:a.seed%64}))))
  // What an actor is made of: one that looks like an animal is flesh.
  const madeOf=def=>def.beast===undefined&&def.person===undefined?'stone':'flesh'
  // Every tool asks this, so it says what it met, like all kinds in things.js.
@@ -740,6 +740,7 @@ const games=globalThis.games=(()=>{
   if(world()!==home)return stop()
   if(!run.over&&hold&&(hold.left||penned()&&!afoot())){hold.left=true;stop();return notify('You left the game')}
   if(run.over){
+   told+=dt
    // Time spent behind a menu doesn't count as shown.
    if(resting()||getComputedStyle(card).visibility==='hidden')shut+=dt*1000
    else if(now>shut)return stop()
@@ -748,11 +749,11 @@ const games=globalThis.games=(()=>{
   if(resting())return
   if(run.asking)return draw()
   if(globalThis.vantage?.opening)return draw()
-  signals.sample(dt);if(!run)return
+  told+=dt;signals.sample(dt);if(!run)return
   if(run.over)return
   for(const o of run.pass(dt))tell(o.text,o.tone,7000)
   if(run.over)return finish()
-  if(cast)leads=cast.leads(run.guide,run.all,leads)
+  if(cast)leads=cast.leads(run.guide,run.all,leads).map(t=>({...t,say:t.row.say,close:t.row.close,edge:t.row.edge,color:tones[t.row.tone||'']}))
   offer()
   const bars=run.own('screen')?.bars
   if(bars)screen()?.bars(bars.map(b=>({name:run.fill(b.name),part:run.value(b.value)/run.value(b.most),text:words(run.value(b.value)),color:b.color})))
@@ -810,27 +811,14 @@ const games=globalThis.games=(()=>{
  }
  // ---- Drawn over the picture ------------------------------------------------
  const tones={good:'#a8ffd8',bad:'#ff9c8a','':'#ffe39a'}
- function pill(text,x,y,color){
-  const w=ctx.measureText(text).width/2+7*dpr
-  ctx.fillStyle='rgba(8,22,34,.62)';ctx.beginPath();ctx.roundRect(x-w,y-10*dpr,2*w,20*dpr,9*dpr);ctx.fill()
-  ctx.fillStyle=color;ctx.fillText(text,x,y+4*dpr)
- }
- // A pointer whose tip looks along `turn`: 0 is up, a quarter turn is right.
- function pointer(x,y,turn,size,color){
-  ctx.save();ctx.translate(x,y);ctx.rotate(turn)
-  ctx.beginPath();ctx.moveTo(0,-size);ctx.lineTo(size*.78,size*.72);ctx.lineTo(0,size*.3);ctx.lineTo(-size*.78,size*.72);ctx.closePath()
-  ctx.lineJoin='round';ctx.lineWidth=size*.34;ctx.strokeStyle='rgba(8,22,34,.8)';ctx.stroke();ctx.fillStyle=color;ctx.fill();ctx.restore()
- }
+ const {pill,pointer}=wayArrow
  function marks(p){
   if(p.vantage)return
   if(!run&&!troupe.some(o=>o.cast.actors.length)||typeof hidden!=='undefined'&&hidden||run&&card.hasAttribute('data-veiled')||!run&&(panel||globalThis.godMode?.active))return
-  const now=performance.now(),[x,y]=alpine.local(s),eye=alpine.height(p)+p.h
-  const spot=(q,up=0)=>{const at=pointInView(p,q[0]-x,q[1]-y,q[2]+up-eye);return at&&at[0]>=0&&at[0]<=W&&at[1]>=0&&at[1]<=H?at:null}
-  // Which way something is from where the player looks, 0 ahead.
-  const [rx,ry]=p.basis[0],turnTo=q=>{const e=q[0]-x,n=q[1]-y;return Math.atan2(e*rx+n*ry,n*rx-e*ry)}
+  const now=performance.now(),{x,y,spot,turnTo}=wayArrow.sight(p)
   ctx.save();ctx.textAlign='center';ctx.font='600 '+12*dpr+'px system-ui'
   for(const c of outdoors())names(c,spot,x,y)
-  if(run&&!run.over&&cast){names(cast,spot,x,y);aim(spot,now);lead(spot,turnTo,x,y,now)}
+  if(run&&!run.over&&cast){names(cast,spot,x,y);aim(spot,now);wayArrow.draw(p,leads,frameOf)}
   if(run)feel(spot,turnTo,now)
   ctx.restore()
  }
@@ -853,34 +841,7 @@ const games=globalThis.games=(()=>{
   if(at)pointer(at[0],at[1]-(12+3*Math.sin(now/240))*dpr,Math.PI,7*dpr,'#fff')
  }
  // The card lies over the picture, so nothing is drawn where it would hide.
- const under=(u,v,room)=>frameOf&&u>(frameOf.left-60)*dpr&&u<(frameOf.right+60)*dpr?Math.max(v,frameOf.bottom*dpr+room):v
- // Where to go: over the thing itself while it is in view, else an arrow
- // beside the middle of the picture that says which way to turn.
- function lead(spot,turnTo,x,y,now){
-  const ring=.27*Math.min(W,H)
-  for(const t of leads){
-   const q=t.at(),d=q&&Math.hypot(q[0]-x,q[1]-y)
-   if(!q||d<(t.row.close??5))continue
-   const color=t.row.tone?tones[t.row.tone]:tones[''],text=(t.row.say?t.row.say+' · ':'')+Math.round(d)+' m',at=spot(q,t.up)
-   if(at){
-    if(t.row.edge)continue
-    const hop=Math.abs(Math.sin(now/330))*5*dpr,top=under(at[0],Math.max(at[1]-(t.named?24*dpr:0),64*dpr),54*dpr)
-    // Something with a name over it already only needs what to do there.
-    if(!t.named)pill(text,at[0],top-36*dpr-hop,color)
-    else if(t.row.say&&t.row.say!==t.named)pill(t.row.say,at[0],top-36*dpr-hop,color)
-    pointer(at[0],top-13*dpr-hop,Math.PI,9*dpr,color);continue
-   }
-   // It swings to a new heading instead of jumping.
-   const want=turnTo(q);t.turn??=want;t.turn+=Math.atan2(Math.sin(want-t.turn),Math.cos(want-t.turn))*.25
-   const e=Math.sin(t.turn),n=-Math.cos(t.turn),size=(t.row.edge?10:15)*dpr*(1+.08*Math.sin(now/(d<40?90:200)))
-   // Nothing to aim at through a sight: only the big arrow stays.
-   if(t.row.edge&&s.scoped)continue
-   const u=W/2+e*ring*1.25;let v=under(u,H/2+n*ring,46*dpr)
-   if(n<0&&Math.hypot(u-W/2,v-H/2)<44*dpr)v=H/2+ring*.8
-   pointer(u,v,t.turn,size,color)
-   if(!t.row.edge)pill(text,u+e*(24*dpr+ctx.measureText(text).width/2),v+n*30*dpr,color)
-  }
- }
+ const under=(u,v,room)=>wayArrow.under(frameOf,u,v,room)
  // Points, hits and blows of the last moment.
  function feel(spot,turnTo,now){
   floats=floats.filter(f=>now-f.born<f.ms)

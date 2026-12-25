@@ -108,7 +108,9 @@ V streak(float u,float phase){
  float spiral=.5f+.5f*cos1(phase);
  V color=mix(rgb(0x997354),rgb(0x778794),sm(.03f,.36f,u));
  color=mix(color,mix(rgb(0x288dc2),rgb(0xb4ffff),spiral*spiral),a.spray*sm(.79f,.03f,u));
- color=mix(color,mix(rgb(0x724328),rgb(0x8eb449),spiral),a.leaf*sm(.76f,.06f,u));
+ color=mix(color,mix(rgb(0x724328),rgb(0x8eb449),spiral),a.leaf*sm(.76f,.06f,u)/breadth);
+ // A wide one has dug below the grass and is dark with earth.
+ color=mix(color,mix(rgb(0x2f2a26),rgb(0x57504a),spiral),.85f*sat((breadth-1)/5)*sm(1.1f,.3f,u));
  float soot=sat(a.smoke+a.ash+a.fallout);
  V plume=mix(rgb(0x3d3935),rgb(0x878384),a.ash);
  plume=mix(plume,rgb(0x493831),a.fallout);
@@ -407,7 +409,7 @@ void describe(float x,float y,float z,float f,float t,float span){
 }
 void cyclone(){
  float x=params[136],y=params[137],z=freeSurface(x,y),f=force(),t=now()*(.65f+.71f*f),span=.52f+1.23f*f;
- if(sq(X-x)+sq(Y-y)>(volume?sq(3500*mn(2.5f,breadth)+h):2000.f*2000))return;
+ if(sq(X-x)+sq(Y-y)>(volume?sq(3500*mn(2.5f,breadth)+h):sq(2000*mn(2.5f,breadth))))return;
  if(volume)describe(x,y,z,f,t,span);
  span*=breadth;
  Placed site;const V foot=site.at(x,y,z);

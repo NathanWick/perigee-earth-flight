@@ -198,6 +198,8 @@ function crewPacket(bits){
  if(path)msg.path=path
  const load=fieldcraft.inHands?.(msg.state[4])
  if(load)msg.load=load
+ const marks=globalThis.waymarks?.packet()
+ if(marks)msg.marks=marks
  Object.assign(msg,{motion:flightMotion(s),pets:companions.packet().slice(0,256),herd:herd.packet(),...live})
  if(JSON.stringify(msg).length>65000)msg.poses=[]
  if(typeof crewWater!=='undefined')msg.flow=crewWater.packet(msg)

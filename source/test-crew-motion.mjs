@@ -88,7 +88,7 @@ const circle=(s,t,dt)=>{s.yaw=1.4*t;s.v=4;s.lat+=4*Math.cos(s.yaw)*dt/R;s.lon+=4
  assert(path.length>8&&JSON.stringify(path).length<6000,'small enough: '+JSON.stringify(path).length)
  let kept=null
  const db={prepare:q=>({bind:(...v)=>({q,v})}),batch:async list=>{kept=list.find(o=>/INSERT INTO pilots/.test(o.q)).v[3];return list.map(()=>({results:[]}))}}
- const ask=async (path,load)=>{const res=await sync(new Request('http://x/api/crew',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({room:'a'.repeat(32),pilot:'b'.repeat(32),state,kit:[0,0,0,0,0,100],poses:[],path,load})}),db);return res.status}
+ const ask=async (path,load,marks)=>{const res=await sync(new Request('http://x/api/crew',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({room:'a'.repeat(32),pilot:'b'.repeat(32),state,kit:[0,0,0,0,0,100],poses:[],path,load,marks})}),db);return res.status}
  assert.equal(await ask(path),200);assert.deepEqual(JSON.stringify(JSON.parse(kept)[25]),JSON.stringify(path))
  assert.equal(await ask([1,[0,2.98e10,-1.99e10,0,0,0,0,2]]),200,"the far side of the world")
  assert.equal(await ask(undefined),200);assert.equal(JSON.parse(kept)[25],undefined)
@@ -97,5 +97,10 @@ const circle=(s,t,dt)=>{s.yaw=1.4*t;s.v=4;s.lat+=4*Math.cos(s.yaw)*dt/R;s.lon+=4
  const log=[.5,-1,1,.5,2,1,.2,6896677,5,0,0,0,0,0,0,0],held=[[[12,-34]],[log]]
  assert.equal(await ask(path,held),200);assert.deepEqual(JSON.parse(kept)[26],held)
  for(const bad of [[],[[],[]],[[[1]],[log]],[[[.5,1]],[log]],[[],[log.slice(1)]],[[],[[99,...log.slice(1)]]],[[],Array(13).fill(log)],'log'])assert.equal(await ask(path,bad),400,JSON.stringify(bad))
+ // What someone has marked. A kind is one plain word, so it can't carry a message.
+ const row=[1,0,12.5,-8,3,'animal',7]
+ assert.equal(await ask(path,held,[row]),200);assert.deepEqual(JSON.parse(kept)[27],[row]);assert.deepEqual(JSON.parse(kept)[26],held)
+ assert.equal(await ask(undefined,undefined,[row]),200);assert.deepEqual(JSON.parse(kept)[27],[row]);assert.equal(JSON.parse(kept)[26],null)
+ for(const bad of [[],Array(6).fill(row),[row.slice(1)],[[0,...row.slice(1)]],[[1,-1,...row.slice(2)]],[[1,0,null,0,0,'tree',-1]],[[1,0,4e7,0,0,'tree',-1]],[[1,0,0,0,0,'Buy now',-1]],[[1,0,0,0,0,'tree',200]],'x'])assert.equal(await ask(path,held,bad),400,JSON.stringify(bad))
 }
 console.log('Friends turn, walk, step and drive at an even pace')

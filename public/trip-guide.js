@@ -68,6 +68,7 @@ globalThis.tripGuide=(()=>{
   }})
   if(civic.mapped)list.push({name:'Zoo tour',art:()=>art.portrait(13),note:'Past every animal · About 12 minutes',children:tourRing()})
   if(pin)list.push(place('Map pin',pin.x,pin.y,{icon:'pin'}))
+  for(const m of globalThis.waymarks?.places()||[])list.push(place(m.name,m.x,m.y,{icon:'pin'}))
   for(const [id,name,photo] of [['wildpark','Wildhaven Zoo','park'],['city','Juniper City','city'],['farms','Terrace Farms','farms']]){
    const p=civic.places.find(p=>p.id===id)
    if(p)list.push(place(name,p.x,p.y,{art:art.photo(photo)}))
@@ -104,6 +105,7 @@ globalThis.tripGuide=(()=>{
   const list=[{name:'Around the Earth',art:globe,note:'Once around · '+minutes(shipTrips.plan(s,{round:true}).time),choose:()=>fly({name:'Around the Earth',round:true})}]
   const pin=globalThis.mapPin?.()
   if(pin)list.push(local('Map pin',pin.x,pin.y,{icon:'pin'}))
+  for(const m of s.body?[]:globalThis.waymarks?.places()||[])list.push(local(m.name,m.x,m.y,{icon:'pin'}))
   list.push(local('Pinecrest',0,0,{art:art.photo('zoo')}))
   for(const [id,name,photo] of [['wildpark','Wildhaven Zoo','park'],['city','Juniper City','city']]){
    const p=civic.places.find(p=>p.id===id)

@@ -91,3 +91,7 @@ body.cinema-opening :is(#hud,#padHints,#gameScreen,#gameCard){visibility:hidden}
 body.cinema #gameCard:not([data-state=over]){visibility:hidden}
 body.cinema-bars .gameActs{bottom:calc(9.5vh + 16px)}
 body.cinema :is(#eventLive,#incoming,#note:not([data-kind=warning])){visibility:hidden!important}
+/* What is pressed or read stays inside the picture, off the black bars. */
+body.cinema-bars #hud{top:9.5vh;bottom:9.5vh;height:auto}
+body.cinema-bars #walkControls,body.cinema-bars #touch{margin-bottom:9.5vh}
+@media(pointer:coarse){.cinemaSkip{min-height:44px;bottom:max(4px,calc(4.75vh - 22px))}}
