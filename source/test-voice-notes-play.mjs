@@ -32,9 +32,9 @@ await p.addInitScript(()=>{
  }
  const real=window.fetch
  window.fetch=(u,o)=>{
-  if(!String(u).includes('/api/fix'))return real(u,o)
-  const msg=JSON.parse(o.body);if(msg.action==='send')sent.push(msg)
-  return Promise.resolve(Response.json({asks:[],delivered:true}))
+  if(!/\/api\/(fix|feedback)/.test(u))return real(u,o)
+  const msg={...JSON.parse(o.body),point:u};if(msg.action==='send')sent.push(msg)
+  return Promise.resolve(Response.json({asks:[],feedback:[],delivered:true}))
  }
 })
 await p.goto(url)
@@ -71,6 +71,14 @@ await p.evaluate("turns.at(-1).hear('typed screen')");assert.equal(await p.evalu
 if(out)await p.screenshot({path:out+'/screen.png'})
 await p.evaluate("document.getElementById('fixSend').click()");await p.waitForFunction('sent.length>1')
 assert(await p.evaluate('sent[1].picture.length>5000'))
+// On a computer nobody linked the same note is feedback, and says so first.
+await p.evaluate("fixUnlink.onclick();document.getElementById('fixDesk').close();menu(false);resting=true;poll();poll([0]);poll();fixDesk.talk();document.getElementById('padWheel').hidden=false")
+await p.waitForFunction("document.getElementById('fixVoice').dataset.phase==='ready'")
+assert.deepEqual(await p.evaluate("[voiceFor.textContent,voiceAsk.hidden,/maker of the game/.test(voiceAsk.textContent)]"),['Send feedback',false,true])
+if(out)await p.screenshot({path:out+'/player.png'})
+await p.evaluate("turns.at(-1).hear('I like the boat');fixDesk.talkKey('send')")
+await p.waitForFunction('sent.length>2')
+assert.deepEqual(await p.evaluate("[sent[2].text,sent[2].point,'token' in sent[2],sent[2].visitor.length]"),['I like the boat','/api/feedback',false,32])
 assert.deepEqual(errors,[])
 await browser.close()
 console.log('voice notes play ok',JSON.stringify(cost))

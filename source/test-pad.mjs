@@ -413,7 +413,7 @@ function point(item,extra=0){
 }
 function confirm(){padDevice.axes.fill(0);tap(0)}
 function testRing(ship){
- const linked=!!globalThis.fixDesk?.linked
+ const linked=!!globalThis.fixDesk
  step(4,5);game.step(t+=1010)
  const main=visible(),found=[]
  assert.deepEqual(main.map(i=>i.dataset.action==='god'?i.dataset.action:i.dataset.kind),['nav','crew','viewKey','god',...(ship?[]:['vehicles']),'world','clock',...(ship?[]:['craft','games','learn','speed']),'pilot','soundKey',...(linked?['fix']:[])])
@@ -485,8 +485,8 @@ function testRing(ship){
  assert.equal(events.length,0)
 }
 testRing(false)
-// Tell Claude joins the first ring only on a computer the owner linked.
-globalThis.fixDesk={linked:true};testRing(false)
+// Players send feedback from the same place where the owner tells Claude.
+globalThis.fixDesk={linked:false};testRing(false);fixDesk.linked=true;testRing(false)
 {
  // A spoken note keeps the dial up and owns every button until it ends.
  const keys=[]

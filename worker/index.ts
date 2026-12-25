@@ -12,6 +12,8 @@ import playTable from '../drizzle/0005_play_time.sql?raw'
 import { fixes } from './fixes.js'
 import fixTables from '../drizzle/0004_fix_requests.sql?raw'
 import gameTable from '../drizzle/0006_made_games.sql?raw'
+import { feedback } from './feedback.js'
+import feedbackTables from '../drizzle/0012_feedback.sql?raw'
 import { builds } from './builds.js'
 import buildTable from '../drizzle/0008_builds.sql?raw'
 import resources from '../source/resources.html?raw'
@@ -59,6 +61,7 @@ export default {
   if(path==='/api/builds'||path.startsWith('/api/builds/'))return builds(request,env.DB,[playerTables,fixTables,buildTable])
   if(path==='/api/version')return Response.json(release(shell),{headers:{'cache-control':'no-store'}})
   if(path==='/api/fix')return fixes(request,env,fixTables+'\n--> statement-breakpoint\n'+gameTable,Date.now(),animals)
+  if(path==='/api/feedback')return feedback(request,env.DB,[playerTables,fixTables,feedbackTables])
   if(path==='/api/games'||path.startsWith('/api/games/'))return publicGames(request,env,openTables,animals,gameSample)
   if(path==='/api/casts'||path.startsWith('/api/casts/'))return casts(request,env,openTables,ownCasts,Date.now(),animals)
   if(path==='/casts/guide.md')return new Response(castGuide,{headers:{'content-type':'text/markdown; charset=utf-8','cache-control':'no-store','access-control-allow-origin':'*'}})
