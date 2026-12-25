@@ -1359,6 +1359,7 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 ## Build 218
 
 - `/world` is one public co-op room with a fixed key (`sharedRoom` in `public/coop.js`). It never opens or writes a solo save: `public/account.js` gives it an in-memory vault. Leaving goes to `/`. Invite rooms are unchanged. The room service still returns the 12 most recently active players.
+- The page of `/world` loads the land of its room, not of a new solo world: `account.room` names that room for `boot.js`. From build 373 to 430 the two differed, so `startRoom` reopened the page as `#crew=…`, `account.shared` was false, sign-in was refused and nothing was saved. The room's own `#crew=` address now also opens as `/world`. See `source/test-shared-page.mjs`.
 - Sign-in is optional and lives in the main menu. `worker/players.js` serves `/api/player`, creating its tables (`drizzle/0003_players.sql`) on first use. The browser derives the password key and the server stores only a salted hash. A name with no password is open to anyone.
 - The online solo save follows one linked local world. Each upload names the revision it replaces, so an older device gets a conflict instead of overwriting. When a newer save opens, unsent local progress is kept as a separate "(this device)" world. The `/world` save holds the player's position, pack, gear, pets and vehicles.
 - Room settings and the water lease are now written only when due. Twenty idle polls write 20 rows instead of 140. See `source/test-players.mjs` and `source/test-account-play.mjs`.
