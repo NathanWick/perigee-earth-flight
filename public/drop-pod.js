@@ -171,7 +171,7 @@ globalThis.dropPod=(()=>{
 
  // --- Remembering it through a reload ---------------------------------------
  // Another planet can mean loading the page again. This tab keeps the ship's
- // place meanwhile. It is no part of a save.
+ // place meanwhile. The world's own save keeps it for good (`entry`).
  const key='perigee.pod'
  let kept=0,stored=false
  const home=()=>globalThis.worlds?.solo&&globalThis.worldVault?.current?.id
@@ -188,7 +188,14 @@ globalThis.dropPod=(()=>{
    }else if(stored||sessionStorage.getItem(key)){sessionStorage.removeItem(key);stored=false}
   }catch{}
  }
- const sound=a=>a&&validBody(a.body)&&['lat','lon','yaw','h'].every(k=>Number.isFinite(a[k]))&&Math.abs(a.lat)<=1.571&&a.h>=lowest-1
+ const sound=a=>a&&validBody(a.body)&&['lat','lon','yaw','h'].every(k=>Number.isFinite(a[k]))&&Math.abs(a.lat)<=1.571&&Math.abs(a.lon)<=4*Math.PI&&a.h>=lowest-1&&a.h<1e12
+ // What a save holds, read and written alike: only where the ship waits. A
+ // pod that was on its way up holds its height until the pilot sends it on.
+ function entry(a){
+  if(!sound(a))return null
+  const {body,lat,lon,yaw,h}=a
+  return {body,lat,lon,yaw,h,age:99,away:true,landing:true,returning:false}
+ }
  function recall(q,id){
   if(!q||q.pod)return
   try{
@@ -310,5 +317,5 @@ globalThis.dropPod=(()=>{
   shape('#142234',[-86,-46],[-46,-46],[-38,-76],[-66,-76]);shape('#142234',[-22,-46],[22,-46],[20,-76],[-20,-76]);shape('#142234',[86,-46],[46,-46],[38,-76],[66,-76])
   shape('#949da4',[-44,-108],[44,-108],[40,-136],[-40,-136])
  }
- return {out,flying,word,range,refusal,label,release,back,stop,step,lean,press,status,remember,recall,sound,boxes,jets,model,attach,choose,mother,mark,sketch,lowest}
+ return {out,flying,word,range,refusal,label,release,back,stop,step,lean,press,status,remember,recall,sound,entry,boxes,jets,model,attach,choose,mother,mark,sketch,lowest}
 })()
