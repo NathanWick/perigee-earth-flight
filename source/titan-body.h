@@ -117,7 +117,10 @@ void pines(V p,U n,const Coat &c){
 // One long lock of hair. It hangs from the skin, and swings behind the body.
 void lock(V p,V n,V down,U seedOf,const Coat &c){
  if(imprint::walking)return;
- float f=rand1(seedOf),len=c.tall*(.55f+.9f*f),w=len*.095f;
+ // Right at the lens a lock would hang over the picture like a board, so for
+ // whoever walks through this fur it parts.
+ const float part=sm(.3f,1.1f,root(range2(p-(eye-modelTile)))/(k*c.tall));if(part<.02f)return;
+ float f=rand1(seedOf),len=c.tall*(.55f+.9f*f)*part,w=len*.095f;
  float swing=(sin1(age*(.55f+.2f*f)+f*9+p.z*.004f)*.10f)*len;
  V fall=norm(norm(mix(down,axisZ*(-1/k),.45f))+n*.36f);
  // On top of a shoulder it lies down along the skin instead of growing into it.

@@ -3291,9 +3291,10 @@ const alpine=(()=>{
    for(const share of [1,.7,.45,.25,.12]){
     off=add(mul(f,-2.4*boom*share),u,.55*boom*share)
     const least=palm(x+off[0],y+off[1])+1.3-(s.feet??0)-1.7
-    if(least>off[2]+4&&share>.12)continue
+    if(least>off[2]+1&&share>.12)continue
     off[2]=Math.max(off[2],Math.min(least,off[2]+4));break
    }
+   off=mul(off,Math.max(.15,giants.clear(off)))
   }
   if(s.rover?.sub){
    if(off){
