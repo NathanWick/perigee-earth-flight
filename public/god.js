@@ -1196,7 +1196,7 @@ globalThis.godMode=(()=>{
   // Require a fresh poll for every step of hold-to-enter. A disconnected
   // controller or another modal taking input cannot finish a prior hold.
   zoomPressed=false
-  s.time+=dt
+  s.time+=dt;globalThis.livingClock?.step(dt,s)
   if(editing&&!dial()&&tool===7)globalThis.garden?.inspect(...center(),h,!transition&&!placesOpen,waterSeconds,readout)
   else globalThis.garden?.elapse(waterSeconds)
   if(incoming&&effectTime()-incoming.start>=flightTime){

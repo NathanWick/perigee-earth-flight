@@ -517,6 +517,8 @@ const animalMotion=(()=>{
 // The deterministic herd index identifies a single animal across saves,
 // even when hundreds of members have the same species.
 const herd=(()=>{
+ // Creatures live by their own clock (living-clock.js), the player by s.time.
+ const alive=()=>globalThis.livingClock?.now()??s.time
  const sizes=[0,100,300,500],key='perigee.herd.v1'
  const mixTypes=[101,104,3,100,0,123,108,113,103,8,111,112,4,107,6,118,119,135,105,102,120,121,109,7,116,124,132,122,110,106,136,9,125,114,5,117,115,2,126,1]
  const released=new Set()
@@ -679,7 +681,7 @@ const herd=(()=>{
    const leaving=p.leaveGate
    if(leaving){
     p.leaveGate=false
-    animalMotion.init(p,0x357901+i,s.time,1.4+1.15*p.scale,0)
+    animalMotion.init(p,0x357901+i,alive(),1.4+1.15*p.scale,0)
    }
    const r=Math.sqrt(39+i*1.23)
    // Distribution is only used for arrival in a new area or a whistle.
@@ -698,14 +700,14 @@ const herd=(()=>{
     const a=s.yaw+Math.PI+wrap(p.angle+offset)*(s.tracking?.45:.83)
     ;[p.x,p.y]=place(x,y,a,r)
     p.a=Math.atan2(y-p.y,x-p.x)+p.seed-.5
-    animalMotion.init(p,0x357901+i,s.time,p.type===1?4.1:1.4+1.15*p.scale,Math.max(0,r-5.3)*(.7+.36*p.seed))
+    animalMotion.init(p,0x357901+i,alive(),p.type===1?4.1:1.4+1.15*p.scale,Math.max(0,r-5.3)*(.7+.36*p.seed))
    }
    if(call&&call!==p.whistle){
     ;[p.meetX,p.meetY]=place(call.x,call.y,call.angle+wrap(p.angle+offset)*.452,Math.sqrt(7.5+i*2.39))
    }
    const prevX=p.x,prevY=p.y
-   mover=p;if(dt)animalMotion.alert(p,s.time,mesh)
-   animalMotion.move(p,s.time,x,y,dt,call,free)
+   mover=p;if(dt)animalMotion.alert(p,alive(),mesh)
+   animalMotion.move(p,alive(),x,y,dt,call,free)
    // Local separation. Only check nearby animals, even with 500 followers.
    const col=Math.floor(p.x/1.7),row=Math.floor(p.y/1.7)
    let ax=0,ay=0,pass=0

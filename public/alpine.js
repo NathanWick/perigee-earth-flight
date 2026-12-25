@@ -3281,6 +3281,8 @@ const alpine=(()=>{
  // each). Everyone in a crew gets the same start from the same clock.
  let clockStart=0
  function engineClock(time){
+  time=globalThis.livingClock?.at(time)??time
+  m.outOfTime?.(+!!globalThis.livingClock?.away)
   const span=64*240
   const start=Number.isFinite(time)?Math.floor(time/span)*span:0
   if(start!==clockStart&&m.clockBase){clockStart=start;m.clockBase(start)}

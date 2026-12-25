@@ -93,6 +93,16 @@ try{
  assert.deepEqual(await a.evaluate(()=>[netState,s.rover.kind,Math.abs(s.rover.spin)<6.3]),['','ski',true])
  assert.deepEqual(refused,[],'the room refused nothing')
 
+ // Time runs up to 4 times as fast for both, their creatures with it.
+ {
+  const read=()=>[skyTime.speed,liveWorld.now(),livingClock.away],lead=async()=>{const [p,q]=await both(read);return [p,q]}
+  await a.evaluate(()=>skyTime.set(skyTime.utc,3600,false));await until(b,'skyTime.speed===4');await until(a,'skyTime.speed===4')
+  const [p,q]=await lead();await a.waitForTimeout(3000);const [p1,q1]=await lead()
+  assert(p1[1]-p[1]>10&&Math.abs(p1[1]-q1[1])<2,'four times as fast for both: '+[p1[1]-p[1],p1[1]-q1[1]]);assert(!p1[2]&&!q1[2],'nobody leaves the room')
+  await b.evaluate(()=>skyTime.set(skyTime.utc,1,false));await until(a,'skyTime.speed===1');await until(b,'skyTime.speed===1');await a.waitForTimeout(700)
+  const [p2,q2]=await lead();assert(p2[1]>=p1[1]&&Math.abs(p2[1]-q2[1])<.6,'and together after that: '+(p2[1]-q2[1]));console.log('Clock: 4 times as fast for both')
+ }
+
  // A Titan walks over to one of them, bows, then strikes. The other sees it all.
  await both(()=>{keys={};if(s.rover)buggy.toggle('ski')})
  await a.evaluate(()=>go(5000,8000));await b.evaluate(()=>go(5030,8000));await a.waitForTimeout(800)

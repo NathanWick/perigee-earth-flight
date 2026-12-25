@@ -32,7 +32,15 @@ const liveWorld=(()=>{
   ticked=s.time;tickedAt=at
  }
  const leading=()=>{const at=performance.now();return at-tickedAt<=quiet&&at>=settleUntil}
- const now=()=>room?roomSky.now()/1000:s.time
+ // Everything alive follows this clock, which runs faster when time does.
+ let latest=-Infinity
+ const shared=t=>globalThis.livingClock?.shared(t)??t
+ function now(){
+  if(!room){latest=-Infinity;return globalThis.livingClock?.now()??s.time}
+  const t=shared(roomSky.now()/1000)
+  // News of a change of speed is a moment late. Wait for it, never go back.
+  return latest=t<latest&&latest-t<5?latest:t
+ }
  function reset(){
   pending=[];inflight=[];cursor=0;busy=false
   if(m){m.clearDefeats();m.sharedCount(0)}
@@ -109,7 +117,7 @@ const liveWorld=(()=>{
   if(!data.events)return
   pending.splice(0,inflight.length)
   if(!m)return
-  for(const [id,pilot,stamp,a] of data.events)dispatch(id,pilot,stamp*.001,a)
+  for(const [id,pilot,stamp,a] of data.events)dispatch(id,pilot,shared(stamp*.001),a)
   cursor=data.eventCursor;busy=data.events.length===128
  }
  function guest(peer,k,name=''){

@@ -14,7 +14,7 @@
 globalThis.urges=(()=>{
  const rows=new Map() // who, and what was asked of it, the strongest first
  let engine=null,sent=false,dirty=false,last=-Infinity
- const now=()=>typeof s==='undefined'?0:s.time
+ const now=()=>typeof s==='undefined'?0:globalThis.livingClock?.now()??s.time
  const shared=()=>typeof room!=='undefined'&&!!room
  function add(who,to,seconds=Infinity,{rank=.85,owner=null}={}){
   const p=to?.go

@@ -1016,7 +1016,7 @@ function advance(s,dt,input){
  if(s.walk&&globalThis.journeys)input=journeys.steer(s,dt,input)
  if(s.walk&&globalThis.games)input=games.rein(s,input)
  if(typeof buggy!=='undefined'&&(s.body||0)===(globalThis.groundId||0))buggy.coast?.(dt)
- s.time+=dt
+ s.time+=dt;globalThis.livingClock?.step(dt,s)
  if(skyRules.calm&&s.eventStorm?.kind!==9){s.cover=-1;s.rain=s.charge=0}
  else{
  // A moving front in automatic mode. Manual forecasts have the same easing.

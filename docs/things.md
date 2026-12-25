@@ -122,6 +122,21 @@ Every kind has a natural walk and run, and one card changes both for any of them
 - Anything else that moves gets a place on the card with one `creatureSpeeds.add({...})`; the file says what it takes.
 - The factors belong to the player on this computer. They change no world and no room, where everybody has to see the same steps. Run `node source/test-creature-speeds.mjs`.
 
+## When time goes faster
+
+Everything alive follows one clock, `public/living-clock.js`: the player's own time plus a lead that only grows. The player walks, aims and reloads by `s.time`; animals, people, pets and Titans live by `livingClock.now()`, which is also `liveWorld.now()` and the engine's clock.
+
+| Clock speed | Creatures | The player |
+| --- | --- | --- |
+| Held, 0.5 and 1 | Normal speed | In the world |
+| 2 and 4 | Really move that much faster | Seen, followed and hit as ever |
+| Above 4 | 4 times as fast | Out of the world (`livingClock.away`): nobody notices or hurts them, a Titan on the hunt gives up |
+
+- Time above 4 is owed and paid at once when the clock slows down: the engine (`source/away.h`) and the Titans' routes put everybody where they would be. A jump such as one hour ahead does the same. A week at most, and nothing for a player who rides somebody.
+- A shared world goes up to 4 times. The server keeps the lead beside the clock (`worker/session.js`), so everyone's Titans take the same step.
+- New code that moves something alive takes its time from `livingClock.now()`, or `livingClock.at(p.time)` while drawing, never from `s.time`. A new danger asks `livingClock.away` before it harms the player.
+- Run `node source/test-living-clock.mjs`.
+
 ## Titans that don't walk
 
 `public/titan-kinds.js` lists the Titans. The first four walk and `giants.js` moves them. Any other is a row with a `mover` in a file of its own, and gets its health, shots, name, ruby, shared events, rider and place on the wild map from `giants.js`. The file says what a mover may offer, from `whereabouts` to `reins`.

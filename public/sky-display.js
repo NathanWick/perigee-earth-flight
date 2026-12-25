@@ -84,10 +84,11 @@ const starChart=(()=>{
   if(exact!==true&&globalThis.panelDial)return panelDial.sky()
   openPanel('');menu(true);$('menu').close()
   field.value=new Date(skyTime.utc).toISOString().slice(0,16)
-  for(const n of [.5,2,4,360,1440,86400]){
-   const option=[...rate.options].find(o=>+o.value===n)
-   if(option)option.hidden=!!room
-   else if(!room)rate.add(new Option(n.toLocaleString()+'×',n),[...rate.options].find(o=>+o.value>n)||null)
+  // Together, time goes up to 4 times as fast (living-clock.js).
+  for(const n of [.5,2,4,60,360,600,1440,3600,86400]){
+   const option=[...rate.options].find(o=>+o.value===n),off=!!room&&n!==2&&n!==4
+   if(option)option.hidden=off
+   else if(!off)rate.add(new Option(n.toLocaleString()+'×',n),[...rate.options].find(o=>+o.value>n)||null)
   }
   rate.value=String(skyTime.speed);$('drawFigures').checked=skyTime.figures
   $('skyObserver').textContent=(s.lat/RAD).toFixed(3)+'°, '+(s.lon/RAD).toFixed(3)+'°  ·  '+(s.h/1000).toFixed(1)+' km above '+titleOf(s.body)
@@ -124,7 +125,8 @@ const starChart=(()=>{
  handlers.F7=open
  globalThis.skyPanel=()=>open(true)
  handlers.F9=()=>{
-  skyTime.set(skyTime.utc,skyTime.speed===600?1:600)
+  const fast=room?4:600
+  skyTime.set(skyTime.utc,skyTime.speed===fast?1:fast)
   notify('World clock · '+skyTime.speed+'× · F7 for date and time')
  }
 })()

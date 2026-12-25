@@ -19,14 +19,14 @@ const roomSky=(()=>{
  let revision={clock:0,sky:0,season:0,calm:0,dayLock:0},sent,actor,stamp,offset
  function reset(){
   revision={clock:0,sky:0,season:0,calm:0,dayLock:0};skyRules.reset();skyRules.apply(s);stamp=actor=offset=undefined
-  sharedWeather=null;skyTime.link(null);s.storm=null;liveWorld.reset()
+  sharedWeather=null;skyTime.link(null);globalThis.livingClock?.reset();s.storm=null;liveWorld.reset()
   try{festive=(globalThis.worldVault||localStorage).getItem('perigee.winter')!=='off';showChristmas()}catch{}
  }
  function change(k){if(room)revision[k]++}
  function packet(){
   const [x,y]=alpine.local(s)
   sent={...revision}
-  return {calm:skyRules.calm,dayLock:skyRules.dayLock,calmEdit:!!sent.calm,dayLockEdit:!!sent.dayLock,festive,seasonEdit:!!sent.season,clock:[skyTime.utc,skyTime.speed,skyTime.follow],sky:[s.climate,stormLevel(s,s.climate),x,y,Math.atan2(Math.sin(s.yaw),Math.cos(s.yaw))],clockEdit:!!sent.clock,skyEdit:!!sent.sky}
+  return {calm:skyRules.calm,dayLock:skyRules.dayLock,calmEdit:!!sent.calm,dayLockEdit:!!sent.dayLock,festive,seasonEdit:!!sent.season,clock:[skyTime.utc,skyTime.speed,skyTime.follow],lead:Math.max(0,Math.round(1000*(liveWorld.now()-now()/1000))/1000),sky:[s.climate,stormLevel(s,s.climate),x,y,Math.atan2(Math.sin(s.yaw),Math.cos(s.yaw))],clockEdit:!!sent.clock,skyEdit:!!sent.sky}
  }
  function receive(data,start){
   if(!data.environment)return
@@ -34,7 +34,10 @@ const roomSky=(()=>{
   const sample=data.now-(start+end)/2
   offset=offset==null||Math.abs(sample-offset)>1500?sample:mix(offset,sample,.14)
   const now=end+offset
-  if(sent.clock===revision.clock){skyTime.link(clock,now);revision.clock=0}
+  if(sent.clock===revision.clock){
+   skyTime.link(clock,now);revision.clock=0
+   globalThis.livingClock?.share({speed:clock[1],since:clock[3]/1000,lead:clock[4]||0})
+  }
   if(sent.season===revision.season&&typeof data.environment.festive==='boolean'){
    revision.season=0
    if(festive!==data.environment.festive){festive=data.environment.festive;showChristmas()}
@@ -57,7 +60,8 @@ const roomSky=(()=>{
   }
   sharedWeather={time:age,at:end,x,y,dir}
  }
- return {change,packet,receive,reset,now:()=>offset==null?Date.now():performance.now()+offset}
+ const now=()=>offset==null?Date.now():performance.now()+offset
+ return {change,packet,receive,reset,now}
 })()
 // How the ship this pilot walked away from stands, for the ship friends see.
 // 99 is no ship on this ground.

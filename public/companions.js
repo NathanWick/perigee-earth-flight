@@ -1,6 +1,9 @@
 // All positions are in the renderer's metre grid, never relative to the camera.
 const companions=(()=>{
  const aquatic=t=>lifeProfiles[t]?.habitatType==='aquatic'
+ // Creatures live by their own clock (living-clock.js), the player by s.time.
+ const alive=()=>globalThis.livingClock?.now()??s.time
+ const life=t=>globalThis.livingClock?.at(t)??t
  let tails
  const colors=[['Lagoon','#19e5df'],['Rose','#ff4878'],['Gold','#ffbd32'],['Iris','#a08aff'],['Sky','#43a5ff'],['Lime','#a9ee4f']]
  const key='perigee.bonds.v1'
@@ -283,7 +286,7 @@ const companions=(()=>{
   delete s.tracking
   const total=records.filter(r=>!r.yard&&r.house==null&&!r.journey).length+herd.following
   if(!total){notify(records.length?'Use Companions to bring pets back from the zoo':'Adopt a companion in the field guide');return}
-  gestureAt=s.time;recallUntil=s.time+7;const [x,y]=alpine.local(s);rally={x,y,angle:s.yaw}
+  gestureAt=alive();recallUntil=alive()+7;const [x,y]=alpine.local(s);rally={x,y,angle:s.yaw}
   openPanel('');notify('Calling '+total+(total===1?' companion':' companions'))
  }
  // Stagger shore searches. Fleeing takes priority over food and calls.
@@ -355,8 +358,8 @@ const companions=(()=>{
   p.canStand=free
   const spread=Math.min(24,Math.sqrt(i)*.86)
   if(arrival)delete p.gateExit
-  if(arrival||!p.gateExit&&swimming&&!free(p.x,p.y)&&q.time>=(p.checkWater??0)){
-   if(swimming)p.checkWater=q.time+.65
+  if(arrival||!p.gateExit&&swimming&&!free(p.x,p.y)&&life(q.time)>=(p.checkWater??0)){
+   if(swimming)p.checkWater=life(q.time)+.65
    p.floor=undefined;p.visualZ=undefined
    // Once on arrival, distribute behind the landing point. Thereafter the
    // animal owns its world position and turns toward its own destination.
@@ -370,15 +373,15 @@ const companions=(()=>{
    p.a=Math.atan2(y-p.y,x-p.x)+seed-.5
   }
   if(arrival||p.key==null){
-   animalMotion.init(p,p.id,q.time,keep,spread*.54)
+   animalMotion.init(p,p.id,life(q.time),keep,spread*.54)
   }
-  const call=q.time<recallUntil?rally:null
+  const call=life(q.time)<recallUntil?rally:null
   const prevX=p.x,prevY=p.y
   p.sipping=false
   if(arrival){p.waterStop=null;p.swimming=false;p.escapeAt=0}
-  if(limit!==null&&!p.gateExit)shoreline(p,q.time,dt,call,free,seed,limit)
-  if(dt&&!p.gateExit)animalMotion.alert(p,q.time,mesh)
-  animalMotion.move(p,q.time,x,y,dt,call,free)
+  if(limit!==null&&!p.gateExit)shoreline(p,life(q.time),dt,call,free,seed,limit)
+  if(dt&&!p.gateExit)animalMotion.alert(p,life(q.time),mesh)
+  animalMotion.move(p,life(q.time),x,y,dt,call,free)
   if(!p.gateExit&&(dt||arrival)){
    // Only resolve pet-to-pet overlaps. A walker is never a grid obstacle.
    const bx=Math.floor(p.x/4),by=Math.floor(p.y/4)
@@ -486,7 +489,7 @@ const companions=(()=>{
    u=tx;v=ty;h=floor;break
   }
   // It has a place to be. Once its rider is off, it flies back by itself.
-  if(r.home)homing.set(r.id,{r,x,y,z:h+s.jump,a:Math.PI/2-s.yaw,start:s.time})
+  if(r.home)homing.set(r.id,{r,x,y,z:h+s.jump,a:Math.PI/2-s.yaw,start:alive()})
   Object.assign(r,{x:u,y:v,z:h,a:Math.PI/2-s.yaw,motion:0})
   if(r.visitor&&typeof spawnLife!=='undefined')spawnLife.returnMount(r)
   delete s.riding
@@ -647,7 +650,7 @@ const companions=(()=>{
   for(const {r,spawned} of loose){
    if(r.down||Math.hypot(r.x-u,r.y-v)>=range)continue
    add(r.x,r.y,r.visualZ,r.scale,(nx,ny,d,speed)=>{
-    if(speed>.72&&!r.fright)r.fright={severity:1,end:s.time+1.6,dir:Math.atan2(ny,nx),x:r.x+nx*8,y:r.y+ny*8,speed:0,kick:0}
+    if(speed>.72&&!r.fright)r.fright={severity:1,end:alive()+1.6,dir:Math.atan2(ny,nx),x:r.x+nx*8,y:r.y+ny*8,speed:0,kick:0}
     return shift(r,nx*d,ny*d,spawned)?d:0
    },r.type,{ref:r})
   }
@@ -770,7 +773,7 @@ const companions=(()=>{
    config[130]=labels.length
    return
   }
-  if(previous&&p.time<previous.time)recallUntil=-1
+  if(previous&&life(p.time)<previous.time)recallUntil=-1
   // Discontinuous travel (including the 620 m/s super sprint). Do not
   // integrate a missed valley as an animal step or slide the pet through it.
   const jump=previous?Math.hypot(x-previous.x,y-previous.y):0
@@ -778,9 +781,9 @@ const companions=(()=>{
   const reset=!previous||previous.player!==s||crossed||(previous.crossed&&jump<1)
   const recovering=crossed||previous?.player===s&&!!previous.crossed&&jump>=1
   if(reset)recallUntil=-1
-  const dt=reset?0:Math.max(0,Math.min(.35,p.time-previous.time))
+  const dt=reset?0:Math.max(0,Math.min(.35,life(p.time)-previous.time))
   // No reaction to mouse movement, speed input, jumping or fast travel.
-  const elapsed=reset?0:p.time-previous.time
+  const elapsed=reset?0:life(p.time)-previous.time
   const touching=ground&&previous?.ground&&elapsed>0&&elapsed<=.35&&jump>0&&jump<=elapsed*17+.025
   const dx=touching?x-previous.x:0,dy=touching?y-previous.y:0
   function touch(r,free,spawned=false){
@@ -791,7 +794,7 @@ const companions=(()=>{
   }
   const food=foodAtHand()
   if(offered!==food){
-   if(food)gestureAt=s.time
+   if(food)gestureAt=alive()
    offered=food
    if(mesh.offerFood)for(let i=0;i<species.length;i++)mesh.offerFood(i,+(!!food&&animalMotion.profile(i).snack===food))
   }
@@ -806,9 +809,9 @@ const companions=(()=>{
    const {x,y,id,a:angle,scale,mode,type,traits,dog,cat,air,aquatic,pace,floor}=a
    paths.get(cell).push({x,y,id,a:angle,scale,mode,type,traits,dog,cat,air,aquatic,pace,floor})
   }
-  animalMotion.begin(touching&&nudge?touch:null,x,y,p.time,reset,paths,food)
-  previous=s.walk?{player:s,x,y,time:p.time,crossed:recovering,ground}:null
-  const clock=typeof park!=='undefined'?park.clock(p):p.time
+  animalMotion.begin(touching&&nudge?touch:null,x,y,life(p.time),reset,paths,food)
+  previous=s.walk?{player:s,x,y,time:life(p.time),crossed:recovering,ground}:null
+  const clock=typeof park!=='undefined'?park.clock(p):life(p.time)
   let walking=0
   const riding=s.riding
   function saddleSlot(){
@@ -819,7 +822,7 @@ const companions=(()=>{
    // The mounted animal replaces its follower slot and never resolves
    // collisions with its own rider or gets a second wind impulse.
    r.x=x;r.y=y;r.a=Math.PI/2-(p.yaw-(s.third||riding.gaze?riding.orbit:0))
-   r.phase=(s.stride||0)*.51/riding.pace+p.time*(riding.air?1.33:riding.water?.78:.14)
+   r.phase=(s.stride||0)*.51/riding.pace+life(p.time)*(riding.air?1.33:riding.water?.78:.14)
    r.motion=Math.min(1,p.speed/4)
    const bottom=config[21]+p.h-.98-back
    if(petKeys)petKeys[j/16]=r.id||0
@@ -831,7 +834,7 @@ const companions=(()=>{
   if(riding&&!riding.animal.group)saddleSlot()
   // On their way home: up, across and down again into the place they left.
   for(const [id,f] of homing){
-   const {r}=f,{home}=r,t=p.time-f.start,far=Math.hypot(home.x-f.x,home.y-f.y),length=Math.min(40,7+far/45)
+   const {r}=f,{home}=r,t=life(p.time)-f.start,far=Math.hypot(home.x-f.x,home.y-f.y),length=Math.min(40,7+far/45)
    if(!(t>=0&&t<length)||r===riding?.animal){homing.delete(id);continue}
    const j=labels.length*16
    if(j>=slots.length)break
@@ -856,7 +859,7 @@ const companions=(()=>{
     return
    }
    if(r.journey){push(r,-1);return}
-   if(r.yard&&stay(r,dt,p.time)){
+   if(r.yard&&stay(r,dt,life(p.time))){
     if(r.penCache&&Math.hypot(x-r.x,y-r.y)<range){
      r.floor??=r.penCache.origin[2]
      push(r,-1)
@@ -872,8 +875,8 @@ const companions=(()=>{
    if(held?.[0]!==3||!held[4]||j>=slots.length)continue
    const [,,eye,type,scale,id]=held,way=crewMotion.pose(peer)
    const [e,n]=crewVector(p,peer),u=x+e,v=y+n,{yaw}=way
-   const gait=peer.mountGait??(peer.mountGait={time:p.time,phase:0})
-   gait.phase+=Math.min(.3,Math.max(0,p.time-gait.time))*(.24+Math.min(1,way.v/4)*3.7);gait.time=p.time
+   const gait=peer.mountGait??(peer.mountGait={time:life(p.time),phase:0})
+   gait.phase+=Math.min(.3,Math.max(0,life(p.time)-gait.time))*(.24+Math.min(1,way.v/4)*3.7);gait.time=life(p.time)
    const z=mesh.elevation(u,v)+way.h+way.lift+eye-.98-backs[type]*.01*scale
    if(petKeys)petKeys[j/16]=id
    if(breeds)breeds[j/16]=globalThis.wildTraits?.breed({id,type})??0
@@ -892,11 +895,11 @@ const companions=(()=>{
     const old=prior.get(id)
     const blend=old&&old[9]===house&&Math.hypot(old[5]-u,old[6]-v)<40?t:1
     const memory=peer.strides??(peer.strides=new Map())
-    const gait=memory.get(id)??{time:p.time,phase:(id%173)*.033}
+    const gait=memory.get(id)??{time:life(p.time),phase:(id%173)*.033}
     const pace=blend<1?mix(old[8],motion,t):motion
     const heading=blend<1?a+Math.atan2(Math.sin(old[7]-a),Math.cos(old[7]-a))*(1-t):a
-    gait.phase+=Math.min(.3,Math.max(0,p.time-gait.time))*(.24+pace*3.7)
-    gait.time=p.time;memory.set(id,gait)
+    gait.phase+=Math.min(.3,Math.max(0,life(p.time)-gait.time))*(.24+pace*3.7)
+    gait.time=life(p.time);memory.set(id,gait)
     push({id,type,scale,name,color,house,x:blend<1?mix(old[5],u,t):u,y:blend<1?mix(old[6],v,t):v,a:heading,phase:gait.phase,motion:pace},index)
    }
   }
@@ -909,16 +912,16 @@ const companions=(()=>{
   }
   if(herd.inZoo&&p.body===(globalThis.groundId||0))herd.exhibit(x,y,clock,push,range)
   else if(herd.marching&&p.body===(globalThis.groundId||0))herd.parade(x,y,clock,push,range)
-  if(herd.following&&s.walk&&s.body===(globalThis.groundId||0))herd.move(mesh,x,y,dt,reset,s.time<recallUntil?rally:null,push)
+  if(herd.following&&s.walk&&s.body===(globalThis.groundId||0))herd.move(mesh,x,y,dt,reset,alive()<recallUntil?rally:null,push)
   if(p.body===(globalThis.groundId||0))globalThis.games?.populate(x,y,push,range)
-  for(const [peer,index,t] of nearby)herd.remote(peer,index,t,push,x,y,p.time)
+  for(const [peer,index,t] of nearby)herd.remote(peer,index,t,push,x,y,life(p.time))
   if(watch&&p.body===(globalThis.groundId||0))trail.populate(x,y,dt,push,follow)
   config[130]=labels.length
  }
  function draw(p){
   if(hidden||p.body!==(globalThis.groundId||0)||p.h>160||s.trip||!mesh)return
   const [x,y]=alpine.local(p)
-  const age=s.time-gestureAt,calling=s.time<recallUntil
+  const age=alive()-gestureAt,calling=alive()<recallUntil
   const leash=s.walk&&!panel&&(armed||keys.KeyL)
   const hand=[W*.66,H*.91]
   if(s.walk&&!panel&&!s.third&&age>=0&&age<.92){

@@ -1,6 +1,8 @@
 // Portable things live in the world. A held preview never mutates the saved
 // position. A preparation commits once, only while its inputs still exist.
 globalThis.fieldItems=(()=>{
+ // Creatures live by their own clock (living-clock.js), the player by s.time.
+ const alive=()=>globalThis.livingClock?.now()??s.time
  const key='perigee.loose.v1',items=[],solids=[]
  const sorts=kinds.loose,names=['',...sorts.slice(1).map(k=>k.name)]
  // What becomes of things here is the game's own list. Its names are turned
@@ -393,7 +395,7 @@ globalThis.fieldItems=(()=>{
     if(!(o.whole>0&&o.whole<=12))delete o.whole
     items.push(o)
     if(o.cargo)globalThis.cargo?.attach?.(o)
-    if(o.id&&!o.kind&&!o.patient?.pet)m.defeat(o.id,s.time+1e9)
+    if(o.id&&!o.kind&&!o.patient?.pet)m.defeat(o.id,alive()+1e9)
    }
   }catch{notify('Loose items could not be loaded')}
  }
@@ -876,7 +878,7 @@ globalThis.fieldItems=(()=>{
    if(ref?.visitor)spawnLife.adopt(ref.id)
    if(!patient.kind&&!patient.pet){
     const m=alpine.hydro()
-    m.revive(o.id);m.defeat(o.id,s.time+1e9)
+    m.revive(o.id);m.defeat(o.id,alive()+1e9)
    }
   }
   save()

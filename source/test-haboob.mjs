@@ -75,7 +75,7 @@ for(let level=1;level<=5;level++){
  const s={climate:0,grades:{}},label={}
  const link=Function('s','performance','haboobPath','clockSet',`let sharedWeather=null,room=1,festive=false
   const skyRules={calm:false,dayLock:false,set(){},reset(){},apply(){}},skyTime={link(){}},alpine={local:()=>[0,0]},mix=(a,b,t)=>a+(b-a)*t
-  const forecasts=Array(9).fill(''),$=()=>({}),showChristmas=()=>{},liveWorld={reset(){}},stormLevel=()=>3
+  const forecasts=Array(9).fill(''),$=()=>({}),showChristmas=()=>{},liveWorld={reset(){},now:()=>0},stormLevel=()=>3
   ${coop.slice(coop.indexOf('const roomSky='),coop.indexOf('\n})()',coop.indexOf('const roomSky='))+5)}
   return {roomSky,get weather(){return sharedWeather}}`)(s,{now:()=>clock},path)
  const hear=age=>{link.roomSky.packet();link.roomSky.receive({now:clock+5e6,environment:{clock:[0,1,0],sky:[5,3,10,20,1,clock+5e6-age*1000]}},clock)}

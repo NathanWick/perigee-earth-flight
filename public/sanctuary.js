@@ -231,7 +231,7 @@ const park=(()=>{
   const j=r.journey,{floorAt,solid}=footholds(r,mesh,j),told=globalThis.urges?.top(r)
   // Going home is one priority among others. A hunter close by comes first, and
   // so does anything that was asked of it since with a higher rank.
-  const scared=r.floor<9&&animalMotion.alert(r,s.time,mesh)
+  const scared=r.floor<9&&animalMotion.alert(r,globalThis.livingClock?.now()??s.time,mesh)
   if(scared||told&&told.to.go!=='home'){
    const at=scared?r.fright:urges.place(told,r)
    j.aside??={}
@@ -308,7 +308,7 @@ const park=(()=>{
   return 'Zoo '+number(i)+' · '+title
  }
  function clock(q){
-  return typeof joined!=='undefined'&&joined&&typeof roomSky!=='undefined'?roomSky.now()/1000:q.time
+  return typeof joined!=='undefined'&&joined&&typeof roomSky!=='undefined'?globalThis.livingClock?.shared(roomSky.now()/1000)??roomSky.now()/1000:globalThis.livingClock?.at(q.time)??q.time
  }
  function travel(i=3,chosen){
   if(!arguments.length&&destroyed(i))i=types.findIndex((_,j)=>!destroyed(j))
