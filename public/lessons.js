@@ -41,7 +41,7 @@ function lessonSite(m,x,y,reach=140){
 function lessonList(){
  const hand=()=>fieldcraft.building
  const wheel='{LB + RB|Tab|Menu}'
- const tool=(name,key,ready)=>({say:'Take out the '+name+' with {LB / RB|'+key+'|the tool bar}',done:ready})
+ const tool=(name,key,ready)=>({say:'Take out the '+name+' with {LB / RB, or hold LB for all tools|'+key+', or hold U for all tools|the tool button}',done:ready})
  const logs=(n,why)=>({
   skip:()=>fieldcraft.unlimited||fieldcraft.logs>=n,
   say:()=>why+' takes '+n+' logs. You have '+fieldcraft.logs+'. Aim at a tree and hold {RT|Click|Chop} to fell and trim it, then {LT|/|Split} cuts it into logs. Walk over them',
