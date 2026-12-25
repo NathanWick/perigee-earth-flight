@@ -2229,7 +2229,7 @@ const alpine=(()=>{
   warmBlasts=sea=>{if(blast){blast.warm(earthBoot.state.level,sea);gl.useProgram(program);gl.bindVertexArray(vao)}}
   blastReady=()=>!!blast&&!blast.failed
   function drawBlasts(p,x,y,w,h){
-   if(!blast||p.diveView||(p.body||0)!==(globalThis.groundId||0)||p.mapPose||(p.mirror||p.tune)&&!p.godSurvey)return
+   if(!blast||p.diveView||(p.body||0)!==(globalThis.groundId||0)||p.mapPose||(p.mirror||p.tune)&&!p.godSurvey&&!p.vantage)return
    const list=blastModel.all()
    if(!list.length)return
    const east=chartScale(p)

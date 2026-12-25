@@ -322,7 +322,7 @@ A director is a record that plays in the open world while no game runs. It has t
 
 ## A simulation: something that really happened
 
-A simulation is a game with an `event`. It takes the player to where and when that happened, in a world of its own that is never saved, and plays out by the rules of the record. The player has a part in it or only watches. Every simulation is a file in `public/simulations`, named by its id of eight letters or digits, and has a line in `events` in `worker/index.ts`. The server writes it into the tables of `drizzle/0010_simulations.sql` when the file changes, and `/simulations` lists it. Its page needs a picture, `public/simulations/ID.webp`. Nobody outside can add one: `/api/games` refuses a game with an `event`. The first is `public/simulations/tristate.json`.
+A simulation is a game with an `event`. It takes the player to where and when that happened, in a world of its own that is never saved, and plays out by the rules of the record. The player has a part in it or only watches. Every simulation is a file in `public/simulations`, named by its id of eight letters or digits, and has a line in `events` in `worker/index.ts`. The server writes it into the tables of `drizzle/0010_simulations.sql` when the file changes, and `/simulations` lists it. Its page needs a picture, `public/simulations/ID.webp`. Nobody outside can add one: `/api/games` refuses a game with an `event`. `public/simulations/tristate.json` is a storm with a family in its way, `nevada53.json` a bomb with a countdown, seen from three places.
 
 ```js
 solo:true,
@@ -339,7 +339,11 @@ modes:[{id:'walk',name:'Be there',note:'…'},
 - **`view:{from:'seat',on,at}`** puts a person's eyes on a thing for a section, such as the door of a cellar. They look round freely.
 - **`scene.people`** are looks for people: the colours, `cut`, `hat`, `face`, `body`, `height` and the rest of docs/characters.md. A kind with such a `look` walks on two legs and takes a `mind` like an animal.
 - **`{strike:'tornado',at:[14,3900],heading:69,pace:32.6,wide:12,power:5,life:330}`** in `do` starts a disaster of the world: `meteor`, `nuclear burst`, `volcano`, `fire`, `tsunami`, `tornado`, `earthquake` or `haboob`. `heading` is a compass course. `pace` in metres a second and `wide`, 1 to 12 times a common funnel, are for tornadoes. A tornado wider than 2 also lays the forest flat. `{calm:'strike'}` ends it.
-- **`grip`** on a kind is the wind in metres a second that tears it loose. Then `lifted` is told, and it lands where the wind drops it. Without `grip` it is 45 for something `fixed` and 22 for the rest. The player is told as `lifted` too.
+- **`{strike:'nuclear burst',at:[0,1067],kilotons:16,high:91,fuse:30}`** is a bomb that waits: `high` metres up, on a tower or in the air, and it goes off `fuse` seconds later without an aircraft. `high` and `fuse` belong together, and `kilotons`, 1 to 50,000, may go with them. The flash comes at once, the wave at the speed of sound. Its wind tears loose what has a `grip` below it: at 16 kilotons about 60 m/s a kilometre away, 22 at 2.3 km and 14 at 3.2 km. Such a bomb leaves no crater.
+- **`{cut:'1953-03-17T14:30Z',title:'An hour later',text:'…',at:[-7,-2]}`** goes on later: the picture turns dark, the sun stands where it stood then, the strike and its cloud are gone, and the title shows. It is a moment after the event's `date`, at most a week. `at` puts the player there, looking ahead; a camera stays where it is. Things of the scene stay as they are, so move on what should have changed.
+- **`grip`** on a kind is the wind in metres a second that tears it loose. Then `lifted` is told, and it lands where the wind drops it. Without `grip` it is 45 for something `fixed` and 22 for the rest. The player is told as `lifted` too, from `grip` on `scene.player` on, or 22.
+- **`smokes`**, 0 to 1, on a kind lets it smoke, like singed paint or a ruin.
+- A mode may have a `cinema` of its own in place of the game's, and a row may stand up to 4 km away, for what is only seen from afar.
 - **`inside:true`** on something that `holds` hides who is in it and keeps the wind off them. `drop` with a tag lets all of them out.
 - `field.facing` turns the whole scene to a compass course, so a real road or a real storm lies the right way round.
 

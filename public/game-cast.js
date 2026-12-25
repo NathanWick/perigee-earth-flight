@@ -210,6 +210,7 @@ const narration=(game,mode)=>{
 //  event(o)         puts a named event on the maps (optional)
 //  wind(p,r)        air in a storm there: [east, north, upward pull] (optional)
 //  strike(o,p,way), calm()  a disaster of the world, in a simulation (optional)
+//  cut(o,p,way)     goes on at a later time, with the player at p (optional)
 // Metres, kilograms and seconds, in the chart: east, north, up.
 const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=>{
  const STEP=1/60,most=scene.most||120,burst=12,deepest=6,perTick=40
@@ -412,6 +413,11 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
    o.after?later.push({time:clock+value(o.after),go}):go()
   },
   calm(){world.calm?.()},
+  // Later that day, in a simulation.
+  cut(o,f,value){
+   const go=()=>{const at=o.at&&frame.way(...o.at);world.cut?.(o,at&&[frame.o[0]+at[0],frame.o[1]+at[1]],frame.a)||refuse('no other time')}
+   o.after?later.push({time:clock+value(o.after),go}):go()
+  },
   change(o,f){const a=f.actors?.[o.change];if(a)turn(a,o.to)},
   // A name for what happens now, listed with the storms and floods.
   event(o,f,value,fill){

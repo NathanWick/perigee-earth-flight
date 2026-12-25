@@ -137,6 +137,7 @@ globalThis.gameCheck=(()=>{
    event:{event:text(40,true),what:text(160,true),why:text(120,true),at:place,r:num(0,400),seconds:num(3,900,true),tone:one(['good','bad','']),over:flag},
    strike:{strike:one(strikes),at:list(num(-20000,20000),2,2),power:num(1,5),heading:num(0,360),pace:num(0,80),wide:num(1,12),life:num(10,600),high:num(20,2000),fuse:num(3,600),kilotons:num(1,50000),after:num(0,600,true)},
    calm:{calm:one(['strike'])},
+   cut:{cut:text(20),at:list(num(-4000,4000),2,2),title:text(60,true),text:text(200,true),after:num(0,600,true)},
    blast:{blast:place,size:num(1,40,true),harm:num(0,many,true),push:num(0,60,true),spares:tag,after:num(0,600,true)}}
   const deed=(v,at)=>{
    // A blast says how hard it harms and pushes. Those words are verbs too.
@@ -146,6 +147,7 @@ globalThis.gameCheck=(()=>{
    if(has(v,'urge')&&!tags.has(v.urge)&&!['who','what'].includes(v.urge)&&!v.to?.seek)bad(at,'a real animal can only be sent to something, with seek')
    if(has(v,'strike')&&!plain(game.event))bad(at,'a disaster of the world needs a simulation: say with event what really happened')
    if(['high','fuse','kilotons'].some(k=>has(v,k))&&(v.strike!=='nuclear burst'||!has(v,'high')||!has(v,'fuse')))bad(at,'high and fuse belong together, to a nuclear burst, and kilotons goes with them')
+   if(has(v,'cut')){const from=Date.parse(game.event?.date),to=Date.parse(v.cut);if(!plain(game.event))bad(at,'a cut to a later hour needs a simulation: say with event what really happened');else if(!/^\d{4}-\d\d-\d\dT\d\d:\d\dZ$/.test(v.cut)||!(to>from&&to-from<=7*86400000))bad(at,'cut is a later moment, at most a week after the event, like 1953-03-17T14:30Z')}
    if(has(v,'strike')&&!has(v,'at'))bad(at,'at is missing')
   }
   const section=(v,at)=>{if(typeof v!=='string'||!has(parts,v))bad(at,'no section "'+v+'"')}

@@ -48,7 +48,7 @@ const gameRun=(game,mode,{act,count,owns,now}={})=>{
  function finish(){
   recount()
   const row=[...mode?.results||[],...game.results||[]].find(r=>all(r.if,vars))||{title:'Game over',text:''}
-  over={title:row.title,text:fill(row.text||''),tone:row.tone||'',medal:metals[earned()-1]||''}
+  over={title:fill(row.title),text:fill(row.text||''),tone:row.tone||'',medal:metals[earned()-1]||''}
  }
  function settle(){if(!over&&(left<=0||[...here().end||[],...game.end||[],...mode?.end||[]].some(e=>all(e.if,vars))))finish()}
  const recount=()=>{if(count)for(const [k,tag] of tally)vars[k]=count(tag);if(owns)for(const [k,good] of mine)vars[k]=owns(good)}
@@ -276,6 +276,8 @@ const games=globalThis.games=(()=>{
   const m=alpine.hydro(),[x,y]=alpine.local(s)
   Object.assign(s,{feet:m.terrainLevel(x,y),v:0,east:0,north:0,jump:0,jv:0,storm:null,climate:gameCheck.skies[q.weather]||0,time:s.time})
   if(skyRules.calm)skyRules.set(s,'calm',false,true)
+  // The sun stands where it stood, also for somebody who plays in endless day.
+  if(skyRules.dayLock)skyRules.set(s,'dayLock',false,true)
   skyTime.set(Date.parse(q.date),1,false,true)
  }
  // The frame, the opening shots and whose eyes these are.
@@ -435,7 +437,7 @@ const games=globalThis.games=(()=>{
  // Which way the body looks, for whatever it does with its hands.
  const facingNow=()=>hold?.view?.from==='above'?hold.facing??s.yaw:s.yaw
  // ---- Sections, buttons, questions and the laws ------------------------------
- let struckBy=false,told=0
+ let struckBy=false,told=0,gap=.3
  let laws=null,roused=false,cleared=false,pulled=null,offers=[],waits=new Map()
  const screen=()=>globalThis.gameScreen
  // Everything a section may set, put in force. What it leaves out is the game's.
@@ -564,11 +566,20 @@ const games=globalThis.games=(()=>{
    struckBy=worldEvents.stage({kind:o.strike,x,y,power:o.power,heading:(o.heading||0)*Math.PI/180,pace:o.pace,wide:o.wide,life:o.life,high:o.high,fuse:o.fuse,kilotons:o.kilotons,clock:(from=>()=>told-from)(told)});return struckBy
   },
   calm(){if(struckBy)worldEvents.stop();struckBy=false},
+  // Some time later: the picture goes dark, and when it opens the sun stands
+  // where it stood then and what the disaster left in the air is gone.
+  cut(o,p,way){
+   if(!globalThis.simWorld)return false
+   const go=()=>{if(!run)return;around.calm();globalThis.shockwave?.clear();skyTime.set(Date.parse(o.cut),1,false,true);if(p&&!run.mode?.camera){move(...p);s.yaw=Math.atan2(way[0],way[1]);s.tilt=0}}
+   globalThis.vantage?.dark?vantage.dark(go,o.title,o.text):go();return true
+  },
   // Only a storm that is near enough moves a game's things, or the wave of a
   // bomb that the simulation set off.
   wind(p,r){
    const q=struckBy&&alpine.funnel,near=q&&Math.hypot(q[0]-p[0],q[1]-p[1])<=90*q[3]
    if(!near&&!(struckBy&&globalThis.shockwave?.active))return null
+   const wave=globalThis.shockwave?.passed(p[0],p[1],0,gap)
+   if(wave)return wave
    return alpine.flow(p[0],p[1],p[2]-r,{tall:2*r,dry:true})?.air||null
   },
   event:o=>globalThis.happenings?.add({...o,by:run?.game.name||''}),
@@ -641,7 +652,7 @@ const games=globalThis.games=(()=>{
  // A game that breaks is closed. It never takes the world down with it.
  function frame(dt){
   if(resting()||run?.asking)return
-  globalThis.vantage?.step(dt)
+  gap=Math.max(.3,Math.min(2,dt*1.5));globalThis.vantage?.step(dt)
   if(!run||run.over)for(const o of [...troupe])o.advance(dt)
   if(cast)try{if(!run.over)cast.advance(dt)}
   catch(e){console.error('Game stopped',e);stop();return notify('This game stopped because of a mistake in it','warning')}
