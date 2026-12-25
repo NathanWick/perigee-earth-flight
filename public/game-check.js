@@ -112,7 +112,10 @@ globalThis.gameCheck=(()=>{
   // ---- What belongs to whom, and how it changes hands.
   const deals=plain(scene.deals)?scene.deals:{},goods=new Set([scene.player,...Object.values(kinds)].flatMap(d=>plain(d)?[d.has,d.room,d.makes]:[]).concat(scene.goods).concat(Object.values(deals).flatMap(d=>['who','what'].flatMap(q=>plain(d?.[q])?Object.values(d[q]):[]))).flatMap(o=>plain(o)?Object.keys(o):[]))
   const stock=(each=num(0,many))=>map(each,12),pile=map(num(0,many,true),12),hands={has:stock(),room:stock()}
-  const party=shape({gives:pile,gets:pile,left:pile}),bargain=shape({part:flag,who:party,what:party})
+  const party=(v,at)=>{
+   shape({gives:pile,gets:pile,left:pile,lost:pile})(v,at)
+   if(plain(v)&&plain(v.lost))for(const [k,n] of Object.entries(v.lost))if(!(n<=v.gives?.[k]))bad(at,'loses more '+k+' than it gives')
+  },bargain=shape({part:flag,every:num(.5,600),who:party,what:party})
   const good=(v,at)=>{if(!goods.has(v))bad(at,'nobody has "'+v+'"')}
 
   // ---- What a rule may do. One verb each.

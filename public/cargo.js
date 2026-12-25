@@ -337,6 +337,34 @@ globalThis.cargo=(()=>{
   loose.add(field);changed(true)
   return true
  }
+ // One record under way, for whoever moves it with a beam (things.js). One that
+ // came to rest takes off again with the next push.
+ const floating=(record,alive)=>({kind:'item',alive:()=>alive()&&record().place==='flight',
+  at(){const o=record();return [o.x,o.y,o.z]},velocity(){const o=record();return [o.vx||0,o.vy||0,o.vz||0]},
+  push([x,y,z]){const o=record();o.vx+=x;o.vy+=y;o.vz+=z;dirty=true},pull:()=>thrownGravity(record().vz)})
+ // A field item leaves the ground, or a table, with its own identity.
+ function loft(f){
+  const d=portable().dimensions(f)
+  function record(){
+   if(!f.cargo){
+    f.cargo={dimensions:d,place:'flight',x:f.x,y:f.y,z:f.z+d.height*.5,yaw:f.yaw,vx:0,vy:0,vz:0}
+    loose.add(f)
+   }
+   return f.cargo
+  }
+  record();changed(true)
+  return floating(record,()=>portable().has(f))
+ }
+ // Shop goods that lie about.
+ function lying(line,far){
+  if(!loaded||!solo()||!market()||motions.size)return []
+  return [...stock.values()].filter(o=>(o.place==='ground'||o.place==='flight')&&things.beside(line,far,o.x,o.y,o.z,.2)).map(o=>(
+   {key:o,name:product(o.item).name,kg:size(o).weight,ball:[o.x,o.y,o.z,.16],foot:o.z-size(o).height*.5,hold(){
+    const record=()=>{if(o.place==='ground')Object.assign(o,{place:'flight',vx:0,vy:0,vz:0});return o}
+    record();changed()
+    return floating(record,()=>stock.get(o.item)===o)
+   }}))
+ }
  function open(name){
   if(name==='truck')return globalThis.truckBed?.open&&bed()?.parked!==false
   if(name==='box')return box&&!box.held&&box.place!=='flight'&&(box.place!=='truck'||open('truck'))
@@ -507,7 +535,7 @@ globalThis.cargo=(()=>{
    if(all.length)changed(true)
   },
   count(name){load();return occupants(name).length},
-  use:()=>interact(false),grab:()=>interact(true),throw:()=>launch(),letGo,fling,
+  use:()=>interact(false),grab:()=>interact(true),throw:()=>launch(),letGo,fling,loft,loose:lying,
   get cart(){load();return cart},get box(){load();return box},
   get busy(){return motions.size>0},
   get holding(){load();return held()?.item??null},
