@@ -125,7 +125,7 @@ bool riverCell(float x,float y,float span){
  bool route=runoff::reach::near(x,y)&&district::ready;
  if(!s.valid||s.x!=i||s.y!=j||s.local!=local||s.route!=route||s.stage!=watershed::stage||s.ponds!=ponds::salt){
   auto b=habitat(x,y);
-  bool refine=b.w>0&&b.river()&&stream(b)<51+2.5f*span||ponds::within(x,y,48+span);
+  bool refine=b.w>0&&b.river()&&stream(b)<51+2.5f*span||ponds::touches(x,y,.5f*span,ponds::shore);
   bool routed=b.kind==0&&route;
   if(!refine&&(local||routed)){
    auto w=district::at(x,y);
@@ -189,7 +189,7 @@ RiverNode* riverNode(int x,int y,int level){
   float edge=stream(area);
   float bank=reserveWater::weight(area,edge)*sm(48,23,edge);
   if(!area.kind&&survey)bank=mx(bank,sm(48,23,district::at(x,y).water));
-  bank=mx(bank,sm(48,23,ponds::bank(x,y)));
+  bank=mx(bank,sm(ponds::shore,.45f*ponds::shore,ponds::bank(x,y)));
   if(active(x,y))bank=1;
   if(!pond&&!bank){slot=dryBank;return nullptr;}
   if(++cursor==bankLimit)cursor=1;
@@ -254,29 +254,42 @@ void river(Grid a,Grid b,Grid c,Grid e,int span,int rim){
   else{groundFace(a,b,e);groundFace(a,e,c);}
   return;
  }
- Grid row[2][17];
+ static Grid part[17][17];
+ bool rough[17][17];
  for(int j=0;j<=n;j++)for(int i=0;i<=n;i++){
   float f=mn(i,j)/n,g=ab(i-j)/n;
   auto &side=i>=j?b:c;
-  Grid p;
+  Grid &p=part[j][i];
   p.local=a.local+(e.local-a.local)*f+(side.local-a.local)*g;
   p.edge=a.edge+(e.edge-a.edge)*f+(side.edge-a.edge)*g;
   p.col=a.col+(e.col-a.col)*f+(side.col-a.col)*g;
   p.cover=a.cover+(e.cover-a.cover)*f+(side.cover-a.cover)*g;
-  if(wet[j]&(1u<<i)){
+  rough[j][i]=wet[j]&(1u<<i);
+  if(rough[j][i]){
    auto q=detail[j][i];float k=q.weight;
    p.cover=mix(p.cover,q.cover,k);if(k>.5f)p.edge=q.edge;
    p.local.z=mix(p.local.z,q.z-q.d2/12742000,k);
    p.col=mix(p.col,mix(q.color,haze,fog(root(q.d2))),k);
   }
   p.steep=a.steep+(e.steep-a.steep)*f+(side.steep-a.steep)*g;
-  p.local.z+=cragLand::between(x0+4*i,y0+4*j,span,a.crest+(e.crest-a.crest)*f+(side.crest-a.crest)*g,rim);
+  const float crag=cragLand::between(x0+4*i,y0+4*j,span,a.crest+(e.crest-a.crest)*f+(side.crest-a.crest)*g,rim);
+  if(crag!=0){p.local.z+=crag;rough[j][i]=true;}
   p.p=terrainCam(p.local);
-  auto &curr=row[j&1],&prev=row[1-(j&1)];
-  curr[i]=p;
-  if(!i||!j)continue;
-  groundFace(prev[i-1],prev[i],curr[i]);groundFace(prev[i-1],curr[i],curr[i-1]);
  }
+ // Where nothing departs from the parent face, one square says as much as
+ // all the small ones in it. Halve only what a shore really reaches.
+ auto lay=[&](auto &self,int i,int j,int size)->void{
+  bool fine=false;
+  if(size>1)for(int v=j;v<=j+size&&!fine;v++)for(int u=i;u<=i+size;u++)if(rough[v][u]){fine=true;break;}
+  if(fine){
+   size/=2;
+   for(int k=0;k<4;k++)self(self,i+(k&1)*size,j+(k>>1)*size,size);
+   return;
+  }
+  auto &p=part[j][i],&q=part[j+size][i+size];
+  groundFace(p,part[j][i+size],q);groundFace(p,q,part[j+size][i]);
+ };
+ lay(lay,0,0,n);
 }
 // Expose precisely the same triangulation for anchors and diagnostics.
 bool read(double x,double y,float &z){

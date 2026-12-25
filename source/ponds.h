@@ -142,6 +142,18 @@ bool within(float x,float y,float r){
   if(auto p=square(i,j))if(sq(p->x-x)+sq(p->y-y)<sq(r+1.25f*p->r))return true;
  return false;
 }
+// How far from its water the ground mesh follows a pond's shore exactly.
+constexpr float shore=22;
+// Whether a shore comes into the square of this half width about a point.
+bool touches(float x,float y,float half,float reach){
+ if(!on||planet::id)return false;
+ for(int j=int(fl((y-half-margin)/step));j<=int(fl((y+half+margin)/step));j++)for(int i=int(fl((x-half-margin)/step));i<=int(fl((x+half+margin)/step));i++)
+  if(auto p=square(i,j)){
+   const float u=mx(0,ab(p->x-x)-half),v=mx(0,ab(p->y-y)-half);
+   if(sq(u)+sq(v)<sq(reach+1.25f*p->r))return true;
+  }
+ return false;
+}
 // The nearest pond within `range` metres.
 const Pond *nearest(double x,double y,float range){
  if(!on||planet::id)return nullptr;
