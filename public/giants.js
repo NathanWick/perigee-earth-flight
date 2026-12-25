@@ -1506,7 +1506,8 @@ const giants=(()=>{
   crouchStep(s,dt,input)
   const f=input.forward||0,l=input.side||0,n=Math.max(1,Math.hypot(l,f)),angle=s.yaw+o.yaw
   const v=(f*Math.sin(angle)+l*Math.cos(angle))/n,w=(f*Math.cos(angle)-l*Math.sin(angle))/n
-  const [X,Y,Z]=frameOf(h.ahead,h.side),speed=(input.boost?43:s.ducking?4:9)*pace(o),down=h.rest>.97
+  const [X,Y,Z]=frameOf(h.ahead,h.side),// The same walk and run as on the ground, in the hand's own measure.
+   speed=(small(o)?input.boost?5.2:s.ducking?.5:1.1:s.ducking?1.6:input.boost?(input.quick?16:11)*(input.runBoost||1):3.2)/o.k,was=[r.a,r.b],down=h.rest>.97
   const spot=(a,b,c)=>handSpot(o,t,a,b,c),level=(a,b,c)=>{const [x,y,z]=spot(a,b,c);return m.terrainLevel(x,y)-z}
   const beside=(a,b)=>{if(!down)return false;const c=under(o,a,b);return level(a,b,Math.max(c,(r.floor??0)-1.2/o.k))>-.2}
   if(r.up>0||r.rise>0){
@@ -1533,7 +1534,8 @@ const giants=(()=>{
     const at=spot(r.a,r.b,r.floor);place(at[0],at[1]);s.feet=m.terrainLevel(at[0],at[1]);dismount(false);free0={id:o.id,x:at[0],y:at[1],t,over:null};return false
    }
   }
-  s.v=Math.hypot(v,w)*speed*o.k;s.stride+=s.v*dt*1.45
+  // Boots go as fast as it gets on, so a rim doesn't leave it running in place.
+  s.v=dt>0?Math.min(speed,Math.hypot(r.a-was[0],r.b-was[1])/dt)*o.k:0;s.stride+=footCadence(s)*dt
   const at=spot(r.a,r.b,r.floor+r.up);place(at[0],at[1]);s.feet=at[2]+(small(o)?.02:.16)
   // Standing in the palm, or lingering anywhere on the hand, is a yes. After a
   // ride there is time to get off first.

@@ -307,18 +307,25 @@ for(let k=0;k<4;k++){
  assert(!s.climb,'the hand waits, it does not grab');assert.equal(posts.filter(a=>a[1]===14&&a[3]===8).length,1)
  const gap=Math.hypot(q.tip[0]-x,q.tip[1]-y);assert(gap>5&&gap<150*o.k,o.name+' lays its fingers in front of you: '+gap)
  // Up the fingers to the middle of the palm, on foot.
- run(by(30,()=>s.climb&&s.climb.a<20),()=>{s.yaw=Math.atan2(q.tip[0]-90*Math.cos(o.yaw)-x,q.tip[1]-90*Math.sin(o.yaw)-y);if(s.climb)s.yaw=-Math.PI/2-o.yaw;return {forward:1,boost:true}},()=>{ways+=+!!s.climb})
+ run(by(80,()=>s.climb&&s.climb.a<20),()=>{s.yaw=Math.atan2(q.tip[0]-90*Math.cos(o.yaw)-x,q.tip[1]-90*Math.sin(o.yaw)-y);if(s.climb)s.yaw=-Math.PI/2-o.yaw;return {forward:1,boost:true}},()=>{ways+=+!!s.climb})
  assert(ways>20,'a walk, not a jump')
  run(by(40,()=>s.time>q.rose+16),()=>{},()=>{
   top=Math.max(top,s.feet-c[21]);const spot=giants.under(o,s.climb.a,s.climb.b)
   assert(spot>-900&&Math.abs(s.climb.floor-spot)<9,o.name+' has hand under your boots')
  })
  assert(top>650*o.k,'lifted to its face: '+top)
+ // On foot there is one pace, whatever is underfoot.
+ {const r=s.climb,w=[r.a,r.b];r.a=20;r.b=0;r.floor=undefined;s.yaw=-o.yaw
+  for(const [c,most] of [[{forward:1},3.2],[{forward:1,boost:true},11],[{forward:1,boost:true,runBoost:2},22]]){
+   const at=[r.a,r.b],beat=s.stride;for(let i=0;i<30;i++){s.time-=1/60;fly(s,1/60,c)}
+   const v=2*o.k*Math.hypot(r.a-at[0],r.b-at[1]);assert(v<most*1.05&&v>most*.6,o.name+' pace on the hand '+v);assert(s.stride-beat<7.1,'boots '+(s.stride-beat))
+  }
+  ;[r.a,r.b]=w;r.floor=undefined}
  // All five fingertips can be walked to, and no rim gives way.
  const r=s.climb
  for(const way of [[[75,-36],[250,-85]],[[75,-10],[260,-25]],[[75,17],[250,40]],[[75,40],[215,95]],[[5,-60],[30,-130],[62,-200]]]){
   r.a=20;r.b=0;r.floor=undefined
-  for(const [u,v] of way)for(let i=0;i<540&&Math.hypot(u-r.a,v-r.b)>3;i++){
+  for(const [u,v] of way)for(let i=0;i<2600&&Math.hypot(u-r.a,v-r.b)>3;i++){
    s.yaw=Math.atan2(u-r.a,v-r.b)-o.yaw;s.time-=1/60;fly(s,1/60,{forward:1,boost:true})
    const skin=giants.under(o,r.a,r.b)
    assert(s.climb&&skin>-900&&r.floor>skin-1&&r.floor<skin+9,o.name+' feet '+r.floor+' on '+skin)
@@ -338,7 +345,7 @@ for(let k=0;k<4;k++){
  }
  run(by(180,()=>q.rise===Infinity&&giants.handPose(o,s.time)?.rest>.98),()=>{})
  assert(s.climb,'still aboard when the hand lies down')
- run(by(40,()=>!s.climb),()=>{s.yaw=Math.PI/2-o.yaw;return {forward:1,boost:true}})
+ run(by(80,()=>!s.climb),()=>{s.yaw=Math.PI/2-o.yaw;return {forward:1,boost:true}})
  assert(s.jump<1.7&&!s.falling,'a walk back onto the grass: '+s.jump)
  run(by(60,()=>!o.palm),()=>{});assert(!s.climb)
 }
@@ -348,7 +355,7 @@ for(let k=0;k<4;k++){
  o.palm={lower:at-100,rise:at-40,off:Infinity,rose:at-40,next:Infinity,tip:[0,0],bed:{z:0,ahead:0,side:0}}
  s.climb={id:1,a:230,b:-25,up:0,rise:0,yaw:o.yaw,since:at,stay:0,low:0};frame(at+.2);fly(s,.05,{});assert(s.climb&&s.feet>500)
  s.yaw=Math.PI/2-o.yaw;giants.spring()
- for(let i=0;i<120&&s.climb;i++){fly(s,.05,{forward:1,boost:true});frame(s.time)}
+ for(let i=0;i<700&&s.climb;i++){if(!s.climb.up)giants.spring();fly(s,.05,{forward:1,boost:true});frame(s.time)}
  assert(!s.climb&&s.jump>400&&s.falling,'over the edge')
 }
 drawn=true
