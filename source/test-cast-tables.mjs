@@ -9,7 +9,7 @@ import {publicGames} from '../worker/public-games.js'
 import {species} from '../worker/species.js'
 const names=species(read('public/wild.js','utf8')),text=read('public/casts/dinosaurs.json','utf8'),dinosaurs=JSON.parse(text)
 const rehearse=rehearsal(names,read('public/wild.js','utf8'),read('public/reserves.js','utf8'),['mammals','birds','sealife','reptiles','insects'].map(n=>read('public/casts/'+n+'.json','utf8')))
-const tables=['0004_fix_requests','0007_public_games','0009_casts','0011_everybody'].map(n=>read('drizzle/'+n+'.sql','utf8')).join('\n--> statement-breakpoint\n')
+const tables=['0004_fix_requests','0007_public_games','0009_casts','0013_everybody'].map(n=>read('drizzle/'+n+'.sql','utf8')).join('\n--> statement-breakpoint\n')
 const db=new DatabaseSync(':memory:'),asked=new Set()
 const DB={prepare(q){return {bind(...v){return {q,v,run:async()=>{asked.add(q);return {results:db.prepare(q).all(...v)}}}}}},
  async batch(list){db.exec('BEGIN');try{const out=[];for(const q of list)out.push(await q.run());db.exec('COMMIT');return out}catch(e){db.exec('ROLLBACK');throw e}}}
