@@ -32,7 +32,9 @@ void one(const float *q,float d){
  V bark=mix(mix(rgb(ink),rgb(0xd9bd88),peel),mix(rgb(0x8f877a),rgb(0xb3a78f),peel),worn)*(1-.38f*wet)*(.9f+.2f*rand1(id+9));
  V wood=mix(rgb(0xf0c988),rgb(0xa89a80),worn)*(1-.30f*wet);
  const float lod=d/detailScale;
- const int pieces=lod<14?4:lod<34?2:1,sides=lod<9&&r0>.05f?9:lod<14?6:lod<34?5:3;
+ // As many corners as its thickness on the screen shows, for a dam has hundreds.
+ const float seen=r0/mx(lod,1);
+ const int pieces=lod<6?4:lod<16?2:1,sides=seen>.012f?9:seen>.006f?6:seen>.0022f?4:3;
  auto at=[&](float u){return a+way*u+side*(bow*sin1(PI*u));};
  const bool cut=q[13]>0&&lod<60;
  // Teeth leave a blunt point: a pale cone with a few broad facets.
@@ -47,23 +49,25 @@ void one(const float *q,float d){
  }
  if(cut){
   const V p=at(point),e=at(0),g=at(1-tip),h=at(1);
-  const int n=lod<14?7:4;
+  const int n=seen>.012f?7:seen>.004f?5:3;
   const V skew=l*(.35f*r0*(rand1(id+21)-.5f)),lean=l*(.35f*r1*(rand1(id+22)-.5f));
-  rod(p,mix(p,e,.5f)+skew,r0,r0*.72f,wood*.93f,n);rod(mix(p,e,.5f)+skew,e+skew,r0*.72f,r0*.16f,wood,n);
-  rod(g,mix(g,h,.55f)+lean,r1,r1*.62f,wood*.95f,n);rod(mix(g,h,.55f)+lean,h+lean,r1*.62f,r1*.14f,wood,n);
+  if(seen>.004f){
+   rod(p,mix(p,e,.5f)+skew,r0,r0*.72f,wood*.93f,n);rod(mix(p,e,.5f)+skew,e+skew,r0*.72f,r0*.16f,wood,n);
+   rod(g,mix(g,h,.55f)+lean,r1,r1*.62f,wood*.95f,n);rod(mix(g,h,.55f)+lean,h+lean,r1*.62f,r1*.14f,wood,n);
+  }else{rod(p,e+skew,r0,r0*.2f,wood*.96f,n);rod(g,h+lean,r1,r1*.2f,wood,n);}
  }
  // Side twigs, bitten short, and leaves while it is fresh.
- const int twigs=lod<40?int(q[12]):0;
+ const int twigs=lod<12||leaf>.05f&&lod<40?int(q[12]):0;
  for(int i=0;i<twigs;i++){
   const U k=id*31+i*7;
   const float u=.22f+.70f*(i+rand1(k))/twigs,s=TAU*rand1(k+1),long_=len*(.07f+.13f*rand1(k+2))*(1+.8f*leaf);
   const V p=at(u),out=norm(f*(.75f+.4f*rand1(k+3))+l*cos1(s)+t*sin1(s)),e=p+out*long_;
   const float r=mix(r0,r1,u)*.42f;
-  rod(p,e,r,r*.55f,bark*.94f,lod<14?5:3);
-  if(lod<14&&leaf<.3f)rod(e,e+out*(1.6f*r),r*.55f,.1f*r,wood,4);
+  rod(p,e,r,r*.55f,bark*.94f,lod<5?5:3);
+  if(lod<5&&leaf<.3f)rod(e,e+out*(1.6f*r),r*.55f,.1f*r,wood,4);
   if(leaf>.05f&&lod<30){
    const V green=mix(rgb(0x6d8f3a),rgb(0x8f7a3f),1-leaf);
-   for(int j=0;j<(lod<14?5:2);j++){
+   for(int j=0;j<(lod<9?5:2);j++){
     const float v=.35f+.65f*(j+rand1(k+10+j))/5,z=TAU*rand1(k+20+j),size=(.05f+.05f*rand1(k+30+j))*(.4f+.6f*leaf);
     const V o=mix(p,e,v),x=norm(out+l*(1.6f*cos1(z))+t*(1.6f*sin1(z))),w=norm(cross(x,V{.2f,.1f,1}));
     const V c=o+x*(2.6f*size),m=o+x*(1.3f*size);
