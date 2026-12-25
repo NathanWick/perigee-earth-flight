@@ -84,11 +84,17 @@
 #include "fauna/scarlet-dragonfly.h"
 #include "fauna/seven-spot-ladybird.h"
 #include "fauna/hercules-beetle.h"
+#include "fauna/jewel-beetle.h"
 #include "fauna/carpenter-ant.h"
 #include "fauna/fire-ant.h"
+#include "fauna/praying-mantis.h"
+#include "fauna/grasshopper.h"
 #include "fauna/tarantula.h"
 #include "fauna/jumping-spider.h"
+#include "fauna/black-widow.h"
+#include "fauna/bark-scorpion.h"
 #include "fauna/emperor-scorpion.h"
+#include "fauna/garden-snail.h"
 #include "fauna/siberian-husky.h"
 #include "fauna/golden-retriever.h"
 #include "fauna/border-collie.h"
@@ -118,6 +124,11 @@
 #include "fauna/meerkat.h"
 #include "fauna/american-badger.h"
 #include "fauna/unicorn.h"
+#include "fauna/dragon.h"
+#include "fauna/blue-whale.h"
+#include "fauna/giant-squid.h"
+#include "fauna/goblin-shark.h"
+#include "fauna/megalodon.h"
 namespace beasts {
 bool draw(const Call &a){
  switch(a.t){
@@ -206,11 +217,17 @@ bool draw(const Call &a){
   case 86:draw86(a);return true;
   case 87:draw87(a);return true;
   case 88:draw88(a);return true;
+  case 89:draw89(a);return true;
   case 90:draw90(a);return true;
   case 91:draw91(a);return true;
+  case 92:draw92(a);return true;
+  case 93:draw93(a);return true;
   case 94:draw94(a);return true;
   case 95:draw95(a);return true;
+  case 96:draw96(a);return true;
+  case 97:draw97(a);return true;
   case 98:draw98(a);return true;
+  case 99:draw99(a);return true;
   case 100:draw100(a);return true;
   case 101:draw101(a);return true;
   case 102:draw102(a);return true;
@@ -240,6 +257,11 @@ bool draw(const Call &a){
   case 136:draw136(a);return true;
   case 137:draw137(a);return true;
   case 138:draw138(a);return true;
+  case 139:draw139(a);return true;
+  case 140:draw140(a);return true;
+  case 141:draw141(a);return true;
+  case 142:draw142(a);return true;
+  case 143:draw143(a);return true;
  }
  return false;
 }
@@ -331,11 +353,17 @@ bool has(int t){
   case 86:
   case 87:
   case 88:
+  case 89:
   case 90:
   case 91:
+  case 92:
+  case 93:
   case 94:
   case 95:
+  case 96:
+  case 97:
   case 98:
+  case 99:
   case 100:
   case 101:
   case 102:
@@ -365,6 +393,11 @@ bool has(int t){
   case 136:
   case 137:
   case 138:
+  case 139:
+  case 140:
+  case 141:
+  case 142:
+  case 143:
   return true;
  }
  return false;

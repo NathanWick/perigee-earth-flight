@@ -71,8 +71,19 @@ for(const [x,y] of [[300,-220],[900,700]]){
   assert(Math.abs(top-m.elevation(x,y)-15)<.1,'Dug '+(top-m.elevation(x,y))+' at '+[x,y]);sites++
  }
  assert.equal(sites,4)
- // The mill pond is a closed lake, not a river.
- m.resetWorld();assert(m.waterDepth(-12,93)>1&&m.edit(-12,93,-200,45))
- for(let k=0;k<40;k++){assert(m.edit(-12,93,-50,32));assert.equal(m.waterDepth(-12,93)+m.waterDepth(-18,93),0,'The pond came back on top of the fill')}
+ // A closed pond that was buried stays buried.
+ m.resetWorld();m.pondsOn(1)
+ let pond
+ for(let x=2000;x<9000&&!pond;x+=600)for(let y=-4000;y<4000&&!pond;y+=600){
+  const p=m.pondNear(x,y,1200);if(!p)continue
+  const [a,b]=new Float32Array(m.memory.buffer,p,5).map(Math.round)
+  if(m.waterBed(a,b)===2&&m.waterDepth(a,b)>.5)pond=[a,b]
+ }
+ assert(pond,'No pond to bury');const [x,y]=pond
+ assert(m.edit(x,y,-200,45));assert.equal(m.waterDepth(x,y),0)
+ for(let k=0;k<40;k++){
+  assert(m.edit(x,y,-50,32),'Stopped on a filled pond after '+k)
+  assert.equal(m.waterDepth(x,y)+m.waterDepth(x-5,y),0,'The pond came back on top of the fill')
+ }
 }
 console.log(digs+' swings dug down through fills over '+rivers.length+' rivers, and dry land digs as before')
