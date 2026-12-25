@@ -7,8 +7,6 @@
 //  name, title   on the plate when it comes into view
 //  about         one line under its picture
 //  gentle        it never answers a shot
-//  energy, tint  where the energy it fires comes from ('hands', 'mouth', 'eyes'
-//                or 'chest') and its colour in titan-energy.js
 //  body          its parts and what they are worth, in things.bodies
 //  size          a text for how big one of scale k is
 //  paint, skin   GLSL, see titan-skin.js
@@ -27,17 +25,16 @@
 //  answer(o,t,event,G)   it was shot
 //  warning(o,t,who,G)    {eta,gap,near,kind,ring:[x,y,z,r]} before a blow
 //  shadow(o)             where its body and two wings or ends throw a shadow
-//  lights(o,t,G)         what glows around it now, for titan-energy.js
 //  clouds                true if banks of cloud hang around it (titan-air.js)
 //  voice(o,near,throat,G)   its call
 //  host(o,on,G) seat(o,G) reins(o,G)   riding it, as in things.js
 //  rider(o,t)            who holds the reins
 globalThis.titanKinds=(()=>{
  const list=[
-  {name:'Cairn',title:'The mountain that walks',about:'Stone giant',energy:'hands',tint:'ember'},
-  {name:'Vesper',title:'The storm that breathes',about:'Thunder beast',energy:'mouth',tint:'storm'},
-  {name:'Beacon',title:'The city that wandered off',about:'Steel giant',energy:'eyes',tint:'gold'},
-  {name:'Bellwether',title:'The bell that went looking for its valley',about:'Gentle iron robot',gentle:true,energy:'chest',tint:'jade'}
+  {name:'Cairn',title:'The mountain that walks',about:'Stone giant'},
+  {name:'Vesper',title:'The storm that breathes',about:'Thunder beast'},
+  {name:'Beacon',title:'The city that wandered off',about:'Steel giant'},
+  {name:'Bellwether',title:'The bell that went looking for its valley',about:'Gentle iron robot',gentle:true}
  ]
  const LEGS=4
  const plan=kind=>list[kind]?.body||'titan'
