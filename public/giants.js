@@ -355,11 +355,14 @@ const giants=(()=>{
   }
   // A guardian strides over most crests. Once in each circuit of five
   // traverses it leaves the ground, and the landing is felt for miles.
-  const leaps=at.route&&!small(o)&&((leg%legs)+legs)%legs===3&&!(t>=o.lameAt&&(o.pace<1||leg===o.grounded))
+  if(o.palm)o.calm=leg // nobody leaps with somebody in their hand
+  const leaps=at.route&&!small(o)&&o.calm!==leg&&((leg%legs)+legs)%legs===3&&!(t>=o.lameAt&&(o.pace<1||leg===o.grounded))
   const flight=leaps?(d-o.crest+hop/2)/hop:0,u=sat(flight),air=4*u*(1-u)
   const tuck=smooth(0,.79,air),compress=leaps?88*smooth(.42,0,Math.abs(flight+.09))+104*smooth(.38,0,Math.abs(flight-1.07)):0
   const left=plant(o,r,0,total,cs,sn,tuck),right=plant(o,r,1,total,cs,sn,tuck)
-  const floor=.6*base+.2*(left+right)-compress*o.k
+  // It stands on its feet. The land between them counts as well, but where
+  // that is a cliff the body doesn't fall over it all at once.
+  const mid=(left+right)/2,give=34*o.k,floor=mid+.6*give*Math.tanh((base-mid)/give)-compress*o.k
   const leap=air*o.apex+tuck*(mix(o.take,o.land,u)-floor)
   o.air=air;o.progress=at.route?d:1
   const sunk=small(o)?22*o.k:22 // how deep the soles press in
@@ -380,6 +383,7 @@ const giants=(()=>{
   const h=m.titanHead(),v=new Float32Array(m.memory.buffer,h,6),out=i=>[o.x+o.k*(v[i]*cs-v[i+1]*sn),o.y+o.k*(v[i]*sn+v[i+1]*cs),o.z+v[i+2]*o.k]
   o.face=out(0);o.eye=out(3)
   o.row=[o.x,o.y,o.z,o.k,yaw,o.kind,phase%TAU,age,o.hp?-1:death*6.7/falling,99,bob,lean,o.born<0?1:sat((t-o.born)/settle),pace*(1-tuck),mix((left-floor+sunk)/o.k,22,tuck)+r.legs[0].lift,mix((right-floor+sunk)/o.k,22,tuck)+r.legs[1].lift]
+  hold(o,t,o.z/o.k+.47*bob)
   if(r.legs.length>2){
    // The ground under the second pair of hips, and both soles over it.
    const up=[2,3].map(i=>plant(o,r,i,total,cs,sn,tuck)),low=(up[0]+up[1])/2
@@ -1343,7 +1347,7 @@ const giants=(()=>{
   const q=o.palm;if(!q||t<q.lower&&q.rose==null)return null
   const away=since(q.off,5,t),rest=since(q.lower,LOWER,t)*(1-since(q.rise,RISE,t))*(1-away)
   const w=(q.rose==null?since(q.lower,2.6,t):1)*(1-since(q.off+2,4,t))
-  const {shoulder,headX,headZ}=bodiesOf[o.kind],bob=(o.row?.[10]||0)*.47,face=[Math.max(372,headX+216),-150,headZ-120+bob],carry=[245,-Math.max(330,shoulder[1]+118),shoulder[2]+32+bob],hang=[250,-330,shoulder[2]*.62]
+  const {shoulder,headX,headZ}=bodiesOf[o.kind],bob=(o.row?.[10]||0)*.47+(o.level?.lift||0),face=[Math.max(372,headX+216),-150,headZ-120+bob],carry=[245,-Math.max(330,shoulder[1]+118),shoulder[2]+32+bob],hang=[250,-330,shoulder[2]*.62]
   const air=q.rose==null?hang:face.map((v,i)=>mix(v,carry[i],since(q.rose+RISE+GAZE,9,t)))
   let p=air,ahead=0,side=0
   if(rest>0){
@@ -1355,6 +1359,17 @@ const giants=(()=>{
    p=air.map((v,i)=>mix(v,lie[i],rest)+[120,-90,0][i]*wide)
   }
   return {p,w,rest,ahead,side}
+ }
+ // A hand that carries somebody is held steady: the arm takes up what the body
+ // does with every step and over every hill. Its height follows the body's
+ // slowly, as far as the arm reaches. `lift` is what lies between the two.
+ const ARM=110,EVEN=.75
+ function hold(o,t,z){
+  if(!o.palm){o.level=null;return}
+  const a=o.level??={z,v:0,t,lift:0},dt=t-a.t
+  if(!(dt>=0&&dt<3))Object.assign(a,{z,v:0})
+  else if(dt>0){const gap=a.z-z,pull=a.v+EVEN*gap,fade=Math.exp(-EVEN*dt);a.z=z+(gap+pull*dt)*fade;a.v=(a.v-EVEN*pull*dt)*fade}
+  a.t=t;a.lift=ARM*Math.tanh((a.z-z)/ARM)
  }
  // A place on that hand, `up` over the plane of the palm, in the world.
  function handSpot(o,t,a,b,up){
@@ -1448,9 +1463,10 @@ const giants=(()=>{
   }
  }
  // The hand is solid ground: walk onto it, land on it, or bump into its side.
- let free0=null
+ let free0=null,let0=null // whose hand somebody just let go of: it doesn't catch them again
  function step(o,q,t){
   if(!s.walk||s.climb||s.rover||s.riding||s.trip||s.swim||s.exitHop||(s.body||0)!==(globalThis.groundId||0))return
+  if(let0?.id===o.id&&t-let0.t<2.5&&t>=let0.t)return
   const h=handPose(o,t);if(!h||h.w<.98)return
   const [x,y]=alpine.local(s),feet=alpine.height(s)+(s.jump||0),[a,b,c]=onHand(o,h,x,y,feet),skin=under(o,a,b)
   const was=free0?.id===o.id&&t-free0.t<.5?free0:null,over=(c-skin)*o.k,down=h.rest>.97
@@ -1722,7 +1738,7 @@ const giants=(()=>{
  function drop(){
   const r=held(),o=r&&actors.get(r.id),way=o&&edge(o,r),h=way&&handPose(o,liveWorld.now());if(!h)return
   let far=6/o.k;while(far<60&&under(o,r.a+far*way[0],r.b+far*way[1])>-900)far+=2/o.k
-  const at=handSpot(o,liveWorld.now(),r.a+(far+3/o.k)*way[0],r.b+(far+3/o.k)*way[1],r.floor??0);place(at[0],at[1]);s.feet=at[2];dismount()
+  const at=handSpot(o,liveWorld.now(),r.a+(far+3/o.k)*way[0],r.b+(far+3/o.k)*way[1],r.floor??0);place(at[0],at[1]);s.feet=at[2];dismount();let0={id:o.id,t:liveWorld.now()}
  }
  // Back to the ground by the hand it came up with.
  function settleDown(){
@@ -2177,6 +2193,8 @@ const giants=(()=>{
   const h=o&&handPose(o,liveWorld.now());if(!h)return -Infinity
   const z=s.feet??0,[a,b,c]=onHand(o,h,x,y,z),skin=under(o,a,b);return skin<-900?-Infinity:z-(c-skin)*o.k
  }
+ // How high the player stands on the hand itself, wherever the hand goes.
+ const footing=()=>{const r=held(),o=r&&!r.road&&actors.get(r.id);return o?o.k*((r.floor??0)+r.up):null}
  // How much of the way from the player's eyes to `off` its body leaves free, 0
  // to 1. For the lens behind somebody who walks over it.
  const clear=off=>{
@@ -2184,5 +2202,5 @@ const giants=(()=>{
   const [x,y]=alpine.local(s),z=(s.feet??0)+1.7,a=around(o,x,y,z),b=around(o,x+off[0],y+off[1],z+off[2]),d=b.map((v,i)=>v-a[i]),n=Math.hypot(...d)
   const hit=alpine.hydro().titanRay(...a,...d.map(v=>v/n),n+1);return hit<0?1:Math.min(1,Math.max(0,hit-1)/n)
  }
- return {frame,draw,attach,hide,equip,airs,demises,palm,clear,hosts,seats,reins,ceiling,haze,lodge,lodger:id=>actors.get(id),power(step){return scope&&!!globalThis.marksman?.change(step)},tremor,fire,key,zoom,magnification,releaseAim,locate,summon,ride,spring,leave(){dismount()},interact,canFly,blast,shadow,stun(){stunned=liveWorld.now()+5;releaseAim();for(const o of actors.values())if(o.prey===pilotId)o.prey=null},solids}
+ return {frame,draw,attach,hide,equip,airs,demises,palm,footing,clear,hosts,seats,reins,ceiling,haze,lodge,lodger:id=>actors.get(id),power(step){return scope&&!!globalThis.marksman?.change(step)},tremor,fire,key,zoom,magnification,releaseAim,locate,summon,ride,spring,leave(){dismount()},interact,canFly,blast,shadow,stun(){stunned=liveWorld.now()+5;releaseAim();for(const o of actors.values())if(o.prey===pilotId)o.prey=null},solids}
 })()

@@ -573,6 +573,9 @@ function step(s,dt,input){
   s.accumulator-=DT
   turnFrame(s).early=0
  }
+ // Whoever is on a mount or a Titan moves with it. Everything there is worked
+ // out for this very moment, so what is left of the time is a short tick.
+ if(s.walk&&s.climb&&!s.trip&&!s.homing&&s.accumulator>1e-9){const rest=s.accumulator;s.accumulator=0;advance(s,rest,input)}
  turnAhead(s,input)
 }
 // Direct flight in the local tangent frame. The pilot owns the heading.
