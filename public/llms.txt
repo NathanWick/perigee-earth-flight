@@ -7,6 +7,7 @@
 - [Make a game: instructions and API](https://nomanscraft.com/games/guide.md): the engine, every field of a game and all requests, on one page of plain text
 - [Example games as JSON](https://nomanscraft.com/api/games/examples)
 - [Every name a game can use](https://nomanscraft.com/api/games/parts)
+- [Look around the Earth and choose where a game happens](https://nomanscraft.com/api/world): find a gorge, a beach or a peak, read the land, follow a river to the sea, get maps and views. The same as a page: https://nomanscraft.com/games/scout
 - [The list of games](https://nomanscraft.com/games)
 - [How to play](https://nomanscraft.com/homepage)
 - [Characters, objects and abilities as data](https://nomanscraft.com/casts/guide.md): add a creature or an object with `POST /api/casts`, and use it in games with `cast`

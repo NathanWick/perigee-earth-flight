@@ -46,6 +46,15 @@
 - `worldEvents.stage` starts a disaster on a set path. `stormBreadth` in `source/storms.h` makes a tornado wider, and wind, debris, picture and sound follow it. A wide one lays the forest flat along its way (`m.blowDown`), only in a simulation, because no journal keeps it. It runs on the clock of the story (`clock` in `stage`), so a slow computer sees it arrive when the words say so.
 - Test: `node source/test-simulations.mjs`. Not tried: a real controller, a real phone, a real graphics card.
 
+## Looking around the Earth outside the game
+
+- `/api/world` (`worker/scout.js`) and `/games/scout` (`worker/scout-page.js`, `source/scout-page.html`, `public/home/scout*`) tell makers of games what the land is like: `find`, `look`, `river`, `map.png`, `view.png`. For readers: docs/games-api.md, "Look around and choose a place".
+- `source/scout.cpp` includes earth.cpp and exports only the ground, rivers, ponds and land cover, so it needs 62 MB and fits a Worker (128 MB). It is the same code as the game, with the land of a new world (`perigee.land` 1, ponds on). Saves with the older land differ.
+- `public/scout-core.js` holds everything that is neither server nor page. The page runs it in a web worker and costs the server nothing. The server counts new pictures and questions (`limits`) and keeps answers in Cloudflare's cache for a day.
+- `public/scout.bin` has the unpacked surveys, what is known of each reach of river, and about 31,000 good places. After a change to land, rivers or ponds: `source/forge-scout.sh`, then `node source/scout-atlas.mjs` (under a minute on four cores). `source/test-scout.mjs` compares both with the engine and fails when they were forgotten.
+- `place` and `spots` in a game: `gameCheck` (fields), `goTo` in games.js, `plan.spots` in game-cast.js. `ownWorld` sends such a game to a temporary world.
+- Heights are the untouched land: no floods, digging or houses.
+
 ## The public list of games
 
 - `/games` (`worker/games-page.js`, `source/games-page.html`, `public/home/games.*`) lists games and takes new ones. `/api/games` (`worker/public-games.js`, table in `drizzle/0007_public_games.sql`) checks, adds, changes, reports and removes them. Instructions for people and AI agents: `docs/games-api.md`, served as `/games/guide.md` with parts of `docs/games.md`. `/llms.txt` points there.

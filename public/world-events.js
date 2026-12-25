@@ -344,7 +344,8 @@ globalThis.worldEvents=(()=>{
  const changeOrder=()=>{together=!together;show()}
  $('eventOrder').onclick=changeOrder
  $('eventHarm').onclick=()=>{harm=!harm;show()}
- $('eventEnd').onclick=$('eventStop').onclick=()=>{if(sites().some(sliding))globalThis.slides?.stop();stop();show()}
+ // What a game has called is not for the player to call off.
+ $('eventEnd').onclick=$('eventStop').onclick=()=>{if(event?.staged&&globalThis.forces?.running.length)return;if(sites().some(sliding))globalThis.slides?.stop();stop();show()}
  // The ground route has two presses: one asks where to stand, one goes there.
  // A plan starts on arrival. With none, whatever is already happening keeps
  // running, and with nothing happening the disaster in hand is used.
@@ -383,7 +384,7 @@ globalThis.worldEvents=(()=>{
  // first minute, so it keeps circling within sight of the place it hit.
  const stormLife=q=>haboobPath.remaining(q.power,q.startDistance??700)
  const funnelWay=(q,t)=>q.pace?q.pace*t:(4+q.power)*(Math.min(t,60)+.2*Math.max(0,t-60))
- const lasts=q=>q.kind===12?cyclonePath.life:sliding(q)?60:q.kind===1&&!q.fragment&&!q.wild&&solid()?blastModel.life(q):q.kind===8?stormLife(q):q.kind===2&&q.leave!=null?blastModel.life(q):[0,28,plumeLife,18,0,28,q.life||600,22][q.kind]
+ const lasts=q=>q.kind===12?q.life||cyclonePath.life:sliding(q)?60:q.kind===1&&!q.fragment&&!q.wild&&solid()?blastModel.life(q):q.kind===8?stormLife(q):q.kind===2&&q.leave!=null?blastModel.life(q):[0,28,plumeLife,18,0,28+(q.life||0),q.life||600,22][q.kind]
  const finished=q=>q.gone||(sliding(q)?q.time>1&&!globalThis.slides?.list.some(o=>o.moving&&o.story===q.slide):q.kind===4?q.time>1&&!q.fire?.live.length:q.time>lasts(q))
  const over=q=>parts(q).every(finished)
  // The first shot owns the shared clock. Hand it on when that shot is
@@ -434,22 +435,43 @@ globalThis.worldEvents=(()=>{
   show()
   return true
  }
- // A disaster that a simulation asks for: which one, where, how strong, and
- // for a tornado also which way it goes, how fast, how wide and how long it
- // lasts. The rest is the same event a player can call.
- function stage({kind,x,y,power:strong=3,heading=0,pace=0,wide=1,life=0,clock=null}){
+ // A disaster that a game or a simulation asks for (forces.js): which one,
+ // where and how strong. A meteor and a bomb take `fall` seconds to come down.
+ // A storm may be told which way it goes, a tornado also how fast and how wide.
+ // The rest is the same event a player can call, and it joins those that are
+ // still going on. The answer is a handle on it.
+ function stage({kind,x,y,power:strong=3,heading,pace:along=0,wide=1,life=0,fall=12,clock=null}){
   const i=names.findIndex(n=>n.toLowerCase()===kind)
-  if(i<0||s.trip)return false
+  if(i<0||s.trip)return null
   const kept=[selected,power,speed,harm,realEntry]
-  ;[selected,power,speed,harm,realEntry]=[i,strong,1,false,true]
-  const q=prepareShot(x,y,()=>{})
-  ;[selected,power,speed,harm,realEntry]=kept
-  if(!q)return false
-  q.staged=true
-  if(event)stop()
-  queued=q;arrival(true)
-  if(q.kind===6){Object.assign(q,{heading:heading+Math.PI,pace,wide,life,clock});q.time=-.05}
-  return true
+  ;[selected,power,speed,harm,realEntry]=[i,strong,1,false,false]
+  let q
+  try{
+   const room=event?.quick?alpine.hydro().showerCapacity()-bodies([event,...event.sites||[]].filter(q=>!over(q))):Infinity
+   q=prepareShot(x,y,()=>{},true,room<6?Infinity:room)
+  }finally{[selected,power,speed,harm,realEntry]=kept}
+  if(!q)return null
+  q.staged=true;q.cast=++casts
+  for(const p of parts(q))p.cast=q.cast
+  if(q.kind===1&&!q.shower)q.duration=fall
+  if(q.kind===2)for(const p of parts(q)){p.age=p.duration-fall;p.time=-fall}
+  if(event?.quick)makeRoom(q)
+  if(event?.quick){
+   const [a,b]=alpine.local(s)
+   q.secondary=true;prepare(q,a,b,true);(event.sites??=[]).push(q)
+  }else{
+   if(event)stop()
+   queued=q;arrival(true)
+  }
+  if(heading!=null)q.heading=heading+Math.PI
+  if(q.kind>3)q.time=-.05
+  if(stormy(q))q.clock=clock
+  if(q.kind===6)Object.assign(q,{pace:along,wide,life})
+  if(q.kind===12||q.kind===5)q.life=life
+  const there=()=>sites().includes(q)
+  return {get at(){return [q.u??q.x,q.v??q.y]},get r(){return q.kind===6?(28+9*q.power)*Math.sqrt(q.wide||1):q.kind===12?cyclonePath.wall:q.kind===8?600:q.kind===5?48*(2+q.power):q.kind===7?600:q.shower?Math.max(q.r,...parts(q).map(p=>Math.hypot(p.x-q.x,p.y-q.y)+p.r)):q.r},
+   get due(){return Math.max(0,-q.time)},get begun(){return q.time>=0&&!q.gone},get over(){return !there()||!!q.passed||over(q)},
+   stop(){if(there())dropCast(q.cast)}}
  }
  // Call off the newest shot still in the air, or a passing storm. Ground
  // that already changed belongs to the survey's undo.
@@ -852,8 +874,15 @@ globalThis.worldEvents=(()=>{
   }
   for(const p of sites())if(p!==q&&!p.gone&&p.time>=0&&clash(p,q))p.gone=p.passed=true
   if(kind===5&&!m.startSurge(x,y,power,speed))return false
+  if(kind===5&&q.life)m.feedSurge?.(q.life)
   if(kind===6)s.eventStorm={power,u:x,v:y,wide:q.wide||1}
-  if(kind===12)s.eventStorm={kind:9,power,u:x,v:y,dir:q.heading,strength:0}
+  if(kind===12){
+   // One hurricane after another: the wind hands over instead of dropping,
+   // and the eye wanders across to where the next one has formed.
+   const old=s.eventStorm?.kind===9?s.eventStorm:null
+   q.before=old&&{u:old.u,v:old.v,strength:old.strength}
+   s.eventStorm={kind:9,power,u:old?old.u:x,v:old?old.v:y,dir:q.heading,strength:old?.strength||0}
+  }
   if(sliding(q)){
    q.slide=globalThis.slides?.start(kind===10?'snow':'mud',x,y,{power,speed,harm:q.harm,cast:q.cast,cause:'called'})
    if(!q.slide)return false
@@ -918,6 +947,7 @@ globalThis.worldEvents=(()=>{
   }
   const q=subject(),{time:t,kind,speed,harm}=q,more=groups.filter(p=>p!==q&&p.time<0).length
   const title=kind===2?q.yieldLabel+' × '+q.count+' · '+(q.age<0?'Inbound':t<0?canopyAt(q.age)>.5?'Chute open':'Released':q.heard?'Impact':'Shock wave'):(q.wild?'Wild ':'')+(q.shower?names[8]+' × '+(1+q.children.length):names[kind-1])
+  $('eventStop').hidden=!!main.staged
   $('eventReadout').textContent=title+'  ·  '+(t<0?(-t).toFixed(1)+' s':Math.round(distance(x,y,q))+' m')+(more?'  ·  '+more+' more to come':'')+
    (q.wild?'': '  ·  '+speed*(typeof skyTime==='undefined'?1:skyTime.speed)+'×'+(harm?'':'  ·  Safe'))+
    strikeTime(q)
@@ -972,13 +1002,16 @@ globalThis.worldEvents=(()=>{
   if(kind===8&&actor.eventStorm?.kind===5)actor.eventStorm.wall=q.startDistance-sweep
   q.u=q.x-Math.sin(q.heading)*sweep;q.v=q.y-Math.cos(q.heading)*sweep
   // A wide one lays the forest flat along its way, like the wind of a blast.
-  // Only in a simulation: that world is never saved, and these are not edits.
-  if(kind===6&&t>0&&q.wide>2&&globalThis.simWorld&&distance(x,y,{x:q.u,y:q.v})<1600&&!(Math.hypot(q.u-q.fellAt?.[0],q.v-q.fellAt?.[1])<18*q.wide)){
+  // Only in a world that is never saved, because these are not edits.
+  if(kind===6&&t>0&&q.wide>2&&globalThis.ownWorld&&distance(x,y,{x:q.u,y:q.v})<1600&&!(Math.hypot(q.u-q.fellAt?.[0],q.v-q.fellAt?.[1])<18*q.wide)){
    q.fellAt=[q.u,q.v]
    const [u,v]=q.fellAt.map(Math.round),r=26*q.wide,before=m.worldRevision?.()
    if(m.blowDown?.(u,v,r/7,Math.max(0,Math.floor(globalThis.garden?.days||0))))alpine.surfaceEdit?.(before,u,v,r)
   }
-  if(kind===12&&actor.eventStorm?.kind===9)Object.assign(actor.eventStorm,{u:q.u,v:q.v,strength:cyclonePath.strength(t)})
+  if(kind===12&&t>0&&actor.eventStorm?.kind===9){
+   const k=q.before?1-Math.max(0,1-t/cyclonePath.grow)**2:1,old=q.before||{u:q.u,v:q.v,strength:0}
+   Object.assign(actor.eventStorm,{u:old.u+(q.u-old.u)*k,v:old.v+(q.v-old.v)*k,strength:Math.max(cyclonePath.strength(t,lasts(q)),old.strength*(1-k))})
+  }
   // The last two minutes take the strength out of the funnel.
   if(kind===6&&actor.eventStorm)Object.assign(actor.eventStorm,{u:q.u,v:q.v,power:Math.max(1,Math.min(power,Math.ceil(power*(lasts(q)-t)/120)))})
   const toward=q.range=kind===1?flightRange(q,t):0
@@ -1061,7 +1094,8 @@ globalThis.worldEvents=(()=>{
  // as the mesh, including shoulder offset and the moving dust front.
  function guide(p){
   if(hidden||paused||p.mirror||(p.body||0)!==(globalThis.groundId||0)||p.h>1200||globalThis.godMode?.active)return
-  // A simulation shows what happens. It doesn't put a label on it.
+  // A simulation shows what happens. It doesn't put a label on it, and a
+  // game says in its own words what is coming.
   if(event?.staged)return
   const q=event&&subject(),storm=alpine.stormTarget
   if(!q&&!storm||alpine.belowRock(s))return // Nothing out there is in sight from a cave.
@@ -1688,5 +1722,5 @@ globalThis.worldEvents=(()=>{
    if(event.kind===1)return event.time<0?'Meteor incoming':'Meteor impact'
    return names[event.kind-1]
   },
-guide,exposure,kick,back,tune,add,unplan,commit,launch:launchOnMap,suggest,facing,adopt,browse(){picking=true;show()},clearFocus:()=>controls?.clear(),highlight:i=>choose(i,true),get picking(){return picking},get index(){return selected},get running(){return running()},get planning(){return plan.length},get alone(){return plan.length<2},forget(){plan.length=0;pinning=solo=false},options:()=>names.slice(),select:choose,setup,pad,pick,cast,recall,dropCast,arrival,lookout,marker,atmosphere,step,stop,hold,get radius(){return radius()},get locked(){return pinning},get active(){return !!event},get quick(){return !!event?.quick},get trackingMeteor(){return !suspended&&sites().some(q=>q.kind===1&&q.aim)},get watchingBlast(){return !suspended&&sites().some(q=>q.kind===2&&q.aim)}}
+guide,exposure,glyphs,kick,back,tune,add,unplan,commit,launch:launchOnMap,suggest,facing,adopt,browse(){picking=true;show()},clearFocus:()=>controls?.clear(),highlight:i=>choose(i,true),get picking(){return picking},get index(){return selected},get running(){return running()},get planning(){return plan.length},get alone(){return plan.length<2},forget(){plan.length=0;pinning=solo=false},options:()=>names.slice(),select:choose,setup,pad,pick,cast,recall,dropCast,arrival,lookout,marker,atmosphere,step,stop,hold,get radius(){return radius()},get locked(){return pinning},get active(){return !!event},get quick(){return !!event?.quick},get trackingMeteor(){return !suspended&&sites().some(q=>q.kind===1&&q.aim)},get watchingBlast(){return !suspended&&sites().some(q=>q.kind===2&&q.aim)}}
 })()

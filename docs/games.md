@@ -255,6 +255,8 @@ narrator:{
   {kind:'drone',near:'post',home:'post',count:1,after:30}]}
 ```
 
+**`place`** is where on Earth the game begins: `place:{at:[33.5736,-111.392266],facing:212}`, latitude, longitude and the compass course the player looks along. Every `at:[right, ahead, up]` is measured from there. Without it a game starts where the player stands. A game with a `place` opens in a new world of its own, so no save is touched, and needs `solo:true`. **`spots`** beside it names up to 20 points on the map, at most 20 km away: `spots:{upstream:[33.57869,-111.383947]}`. The name works wherever a place does: `near` in a layout or in `watch`, `to` in `guide`, `at` in what a rule does. `/api/world` and the page `/games/scout` tell what a spot is like and give the numbers.
+
 **`setup`** holds layouts by name. `start` runs by itself. A rule runs any of them with `{setup:'rack',after:2}`. A layout that is laid again takes away what is left of the last time first, without an `ended`. `count:'$next'` reads the game's numbers at that moment, so one layout serves every round. Each reports `ready` with its name as `value`.
 
 **`keep`** is how many there should always be, never an endless supply. All of them are there at the start, spread evenly around the player. Whoever is lost is replaced `after` that many seconds (10 if left out), out of the player's sight. Whoever is left far behind is let go, and somebody new turns up near the player. Each arrival reports `placed`, with `again:true` after the start.
@@ -265,7 +267,7 @@ narrator:{
 
 **`watch`** is a list of invisible things that wait, like dominoes. Nothing meets them and nobody sees them. Each has a `name` and one of these:
 
-- `at:[right, ahead]` with a radius `r` (3 m). It reports `wet` and `dry` when water comes and goes, and `reached` when the player, a thing of the game or an animal the narrator brought comes inside. It looks while the player is within `within` metres (2,000). The first look only learns how things stand, so a pond is no news.
+- `at:[right, ahead]` with a radius `r` (3 m), measured from the start or from the place that `near` names. `near` alone will do. It reports `wet` and `dry` when water comes and goes, and `reached` when the player, a thing of the game or an animal the narrator brought comes inside. It looks while the player is within `within` metres (2,000). The first look only learns how things stand, so a pond is no news.
 - `date:'1941-12-07T17:48Z'`, once, or `hour:7.5`, every day by the sun where the player is. It reports `due`. Whoever comes later still finds it going on for `lasts` minutes (60 for a date, 5 for an hour), and `late` says how many have passed.
 
 Its name is `value` in the report, and also a place: `near:'riverbed'`.

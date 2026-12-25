@@ -98,7 +98,7 @@ $('spot').onsubmit=e=>{e.preventDefault();const name=$('spotName').value.trim();
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('json').textContent);$('copy').textContent='Copied'}catch{const r=document.createRange();r.selectNodeContents($('json'));getSelection().removeAllRanges();getSelection().addRange(r);$('copy').textContent='Selected, copy it now'}setTimeout(()=>$('copy').textContent='Copy',2500)}
 // A game with nothing to do in it, only to walk about at the place.
 $('walk').onclick=()=>{
- const game={id:'draft',name:'Look around',note:'Walk about at the place you chose',icon:'dash',intro:'Look around. Leave from the quick wheel',solo:true,vars:{score:0},modes:[{id:'look',name:'Look around',note:'No goal and no clock'}],show:[],end:[{score:{min:1}}],rules:[],results:[{title:'Done',tone:'good',text:'You had a look'}],...record()}
+ const game={id:'draft',name:'Look around',note:'Walk about at the place you chose',icon:'dash',intro:'Look around. Leave from the quick wheel',solo:true,vars:{score:0},modes:[{id:'look',name:'Look around',note:'No goal and no clock'}],show:[['Look around','']],end:[{if:{score:{min:1}}}],rules:[],results:[{title:'Done',tone:'good',text:'You had a look'}],...record()}
  localStorage.setItem('nmc.gameDraft',JSON.stringify(game));window.open('../?game=draft&world=own','_blank')
 }
 write()
