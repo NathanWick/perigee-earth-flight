@@ -22,7 +22,9 @@ struct Role {int cut,face;float woman;};
 constexpr Role roles[]={{people::Bald,0,0},{people::Ponytail,3,1},{people::Swept,6,0},{people::Ponytail,5,1},{people::Swept,1,0},{people::Ponytail,3,1},{people::Swept,7,0},{people::Short,8,0},{people::Bob,5,1},{people::Jagged,4,1},{people::Short,2,0}};
 constexpr int crewFace[]={6,3,2,3,6,3,0,4,1,7,4,2};
 constexpr bool crewWoman[]={0,1,0,1,0,1,0,1,0,0,1,0};
-Wear guests[12];                // the characters that players wear, by slot
+// The characters that players wear, by slot. Without constinit the module fills
+// them in again at every call from the page, and a worn face or build is lost.
+constinit Wear guests[12]={};
 Wear player(int style){
  Wear w;const U skin=skinTone(style,pilot[40])&0xffffff;
  if(style==11){

@@ -159,104 +159,127 @@ const gameList=(()=>{
  }
 
  // ---- A small farm --------------------------------------------------------
- // Seen from above, with a screen of its own. A plot is one thing that turns
- // into the next: soil, bed, seed, sprout, ripe. Watered plants grow overnight.
+ // Seen from above through a long lens, in spring, with a screen of its own.
+ // The plants, the animals, the people and the tools are the world's. A plot
+ // is one thing that turns into the next: soil, bed, seed, sprout, ripe.
+ // Watered plants grow overnight.
  const box=(size,at,color,more={})=>({shape:'box',size,at,color,...more}),ball=(size,at,color,more={})=>({shape:'ball',size,at,color,...more}),tube=(size,at,color,more={})=>({shape:'tube',size,at,color,...more})
- const earth=(wet,tilled=true)=>{const c=wet?'#4a2c1c':'#8a5a35',d=wet?'#5b3824':'#a06c42';return [box([1.9,1.9,.24],[0,0,.02],c),...tilled?[-.6,0,.6].map(y=>box([1.8,.32,.14],[0,y,.17],d)):[]]}
- const four=[[-.45,-.6],[.45,-.6],[-.45,.6],[.45,.6]],leaf=(x,y,k,color)=>[0,60,120].map(a=>box([.62*k,.14*k,.07],[x,y,.26+.16*k],color,{turn:[a,14]}))
- const sprouts=k=>four.flatMap(([x,y])=>leaf(x,y,k,'#63b34a'))
- const bush=[ball([1,1,.9],[0,0,.62],'#3f8f46'),ball([.8,.8,.7],[.4,.35,.55],'#4fa052')]
+ const both=f=>[1,-1].flatMap(f),soils={weeds:['#7d5a38','#8a6540'],bed:['#7a4c2e','#935f3a'],wet:['#40261a','#523224']}
  const crops=[
-  {id:'turnip',name:'Turnip',nights:2,ripe:four.flatMap(([x,y])=>[ball([.46,.46,.42],[x,y,.34],'#f6eef4'),box([.4,.1,.3],[x,y,.62],'#4fa544',{turn:[40,20]})])},
-  {id:'berry',name:'Moonberry',nights:3,ripe:[...bush,...[[.5,0,.7],[-.35,.35,.75],[.1,-.5,.72],[.35,.6,.8],[-.3,-.3,.95],[.2,.1,1.08]].map(at=>ball(.24,at,'#7d5cff',{shine:.8}))]}
+  {id:'turnip',name:'Turnip',of:'Turnip',nights:2,size:1.6,rows:[2,2],gap:.85,seeds:'turnips',yields:4,load:16},
+  {id:'straw',name:'Strawberry',of:'Strawberry',nights:3,size:2.4,rows:[2,2],gap:.85,seeds:'straws',yields:5,load:24,again:1},
+  {id:'berry',name:'Moonberry',of:'Blueberry',nights:3,size:1.5,rows:[2,1],gap:.9,seeds:'berries',yields:6,load:42,again:1},
+  {id:'pumpkin',name:'Pumpkin',of:'Pumpkin',nights:4,size:1.6,rows:[1,1],seeds:'pumpkins',yields:1,load:64}
  ]
- const bed={rests:0,r:.95,fixed:true,solid:false},plots={soil:{name:'Weedy soil',look:'weeds',tags:['plot'],...bed},bed:{name:'Bed',look:'bed',tags:['plot'],...bed}}
- const farmModels={weeds:{parts:[...earth(false,false),...four.flatMap(([x,y],i)=>[box([.1,.1,.4],[x,y,.3],'#6f9a3d',{turn:[i*40,60]}),box([.1,.1,.34],[x+.12,y,.28],'#86ad4c',{turn:[i*70+90,64]})])]},bed:{parts:earth(false)}},growth=[]
- for(const {id,name,nights,ripe} of crops){
-  for(let n=0;n<nights;n++){
-   const plant=n?id==='berry'&&n===2?bush:sprouts(.6+.4*n):four.map(([x,y])=>ball(.12,[x,y,.27],'#f3e3b5'))
-   for(const wet of [false,true]){
-    const key=id+n+(wet?'wet':'')
-    farmModels[key+'M']={parts:[...earth(wet),...plant]}
-    plots[key]={name:name+(n?' sprout':' seeds'),look:key+'M',tags:['plot',wet?'wet':'dry'],...bed}
-   }
-  }
-  farmModels[id+'M']={parts:[...earth(false),...ripe]}
-  plots[id]={name:name,look:id+'M',tags:['plot','ripe'],...bed}
+ const farmModels=Object.fromEntries(Object.entries(soils).map(([k,[c,d]])=>[k,{parts:[box([1.96,1.96,.2],[0,0,.0],c,{shine:k==='wet'?.35:.05}),...k==='weeds'?[]:[-.72,-.24,.24,.72].map(y=>tube([.4,.4,1.86],[0,y,.06],d,{turn:[0,90],shine:k==='wet'?.4:.05}))]}]))
+ const bed={rests:0,r:.95,fixed:true,solid:false}
+ const plots={soil:{name:'Weedy soil',look:'weeds',tags:['plot'],plant:{of:'Daisy',grown:.8,rows:[2,2],gap:.8,size:.9,up:.08},...bed},bed:{name:'Bed',look:'bed',tags:['plot'],...bed}},growth=[]
+ for(const {id,name,nights,of,size,rows,gap} of crops){
+  const plant=grown=>({of,size,rows,...gap&&{gap},up:.16,grown})
+  for(let n=0;n<nights;n++)for(const wet of [false,true])
+   plots[id+n+(wet?'wet':'')]={name:name+(n?' sprout':' seeds'),look:wet?'wet':'bed',tags:['plot',wet?'wet':'dry'],plant:plant(n?.12+.7*n/nights:.07),...bed}
+  plots[id]={name,look:'bed',tags:['plot','ripe'],plant:plant(1),...bed}
   // The oldest first, so that nothing grows twice in one night.
   for(let n=nights;n--;)growth.push({all:id+n+'wet',to:{kind:n===nights-1?id:id+(n+1)}})
  }
- const post=(x,y)=>tube([.16,.16,1.1],[x,y,.55],'#b98855')
+ const wood='#b98855',cream='#fff0cf',roof='#e0644c',post=(x,y,h=1)=>[tube([.17,.17,h],[x,y,h/2],wood),ball(.24,[x,y,h+.02],'#fff3dc')]
  Object.assign(farmModels,{
-  cottage:{parts:[box([5,4.4,2.6],[0,0,1.3],'#fff0cf'),box([5.6,2.9,.3],[0,1.25,3.3],'#d2523f',{turn:[0,0,-34]}),box([5.6,2.9,.3],[0,-1.25,3.3],'#d2523f',{turn:[0,0,34]}),box([4.9,3,1],[0,0,2.9],'#fff0cf'),box([.14,1.1,1.9],[-2.5,0,.95],'#7c4a2a'),box([.12,.8,.8],[-2.52,1.4,1.5],'#ffe48a',{glow:true}),box([.12,.8,.8],[-2.52,-1.4,1.5],'#ffe48a',{glow:true}),box([.7,.7,1.6],[1.2,1,4],'#a8745a')]},
-  wagon:{parts:[box([2.8,1.6,.9],[0,0,1],'#b77b45'),box([3.2,2.1,.12],[0,0,2.7],'#f4b740'),box([.8,2.12,.14],[.8,0,2.71],'#fff3d6'),box([.8,2.12,.14],[-.8,0,2.71],'#fff3d6'),...[[1.3,.7],[1.3,-.7],[-1.3,.7],[-1.3,-.7]].map(([x,y])=>tube([.1,.1,1.4],[x,y,2],'#7c4a2a')),...[[1,.9],[1,-.9],[-1,.9],[-1,-.9]].map(([x,y])=>tube([.9,.9,.16],[x,y,.45],'#5d3820',{turn:[0,0,90]})),ball(.4,[.5,.2,1.6],'#e8622c'),ball(.36,[0,-.2,1.55],'#7d5cff'),ball(.36,[-.5,.2,1.55],'#f6eef4')]},
-  coop:{parts:[box([1.8,1.5,1.1],[0,0,.75],'#e9a653'),box([2.1,1.1,.14],[0,.45,1.5],'#6b8fd0',{turn:[0,0,-30]}),box([2.1,1.1,.14],[0,-.45,1.5],'#6b8fd0',{turn:[0,0,30]}),box([.1,.5,.6],[-.92,0,.55],'#50301d')]},
-  egg:{parts:[ball([.3,.3,.4],[0,0,.2],'#fff7e2',{shine:.6})]},
-  fence:{parts:[post(-1.4,0),post(0,0),post(1.4,0),box([3.1,.08,.16],[0,0,.85],'#d9a76c'),box([3.1,.08,.16],[0,0,.45],'#d9a76c')]}
+  cottage:{parts:[box([5,4.6,2.5],[0,0,1.25],cream),...both(e=>[box([5.9,3.3,.3],[0,1.36*e,3.2],roof,{turn:[0,0,36*e]}),box([.12,.95,.95],[-2.53,1.45*e,1.45],'#ffe08a',{glow:true}),box([.3,1.15,.24],[-2.62,1.45*e,.82],'#8f5b34'),box([.16,1.7,.18],[-2.98,.68*e,3.68],'#fff3dc',{turn:[0,0,36*e]})]),
+   ...[0,1,2,3,4,5].map(i=>box([4.9,4-.68*i,.26],[0,0,2.6+.25*i],cream)),tube([.44,.44,6],[0,0,4.12],'#c94f3b',{turn:[0,90]}),box([.16,1.1,1.35],[-2.5,0,.7],'#5f9c8c'),tube([1.1,1.1,.16],[-2.5,0,1.38],'#5f9c8c',{turn:[0,90]}),ball(.14,[-2.62,.34,.85],'#ffd75e',{shine:.8}),
+   box([.8,.8,1.9],[1.2,1.3,3.7],'#c98f6b'),box([1,1,.2],[1.2,1.3,4.7],'#8f5b45'),box([.9,1.7,.14],[-3,0,.07],'#d8c6a5')]},
+  wagon:{parts:[box([2.8,1.6,.8],[0,0,1],'#c98a50'),...[-.96,-.32,.32,.96].map((x,i)=>box([.66,2.3,.12],[x,0,2.75],i%2?'#fff3d6':'#f0786a')),...both(e=>[1.3,-1.3].map(x=>tube([.1,.1,1.4],[x,.72*e,2],'#8f5b34'))),...both(e=>[1,-1].map(x=>tube([.95,.95,.18],[x,.95*e,.48],'#7c4a2a',{turn:[0,0,90]}))),
+   ...both(e=>[1,-1].map(x=>ball(.28,[x,1.02*e,.48],'#ffd75e'))),ball([.62,.62,.48],[.7,.2,1.55],'#ff9234'),ball(.36,[0,-.35,1.55],'#7d5cff'),ball(.36,[.05,.2,1.55],'#f6eef4')]},
+  coop:{parts:[box([1.8,1.5,1.1],[0,0,.85],'#f2b865'),...both(e=>[box([2.2,1.15,.16],[0,.46*e,1.62],'#6fa3e0',{turn:[0,0,34*e]}),tube([.14,.14,.4],[.7,.6*e,.2],'#8f5b34'),tube([.14,.14,.4],[-.7,.6*e,.2],'#8f5b34')]),tube([.7,.7,.1],[-.92,0,.8],'#50301d',{turn:[0,90]}),box([.9,.5,.08],[-1.25,0,.22],wood,{turn:[0,30]}),ball(.2,[-1.1,0,1.62],'#ffd75e')]},
+  egg:{parts:[ball([.34,.34,.44],[0,0,.22],'#fff7e2',{shine:.6})]},pail:{parts:[tube([.36,.36,.5],[0,0,.25],'#cfd8de',{top:1.25,metal:.4,shine:.6}),tube([.4,.4,.06],[0,0,.48],'#fffdf5')]},
+  fence:{parts:[...post(-1.4,0),...post(0,0),...post(1.4,0),box([3.1,.1,.17],[0,0,.78],'#e6b87c'),box([3.1,.1,.17],[0,0,.4],'#e6b87c')]},
+  lamp:{parts:[tube([.13,.13,2],[0,0,1],'#7c4a2a'),box([.46,.46,.08],[0,0,2.42],roof),ball(.36,[0,0,2.18],'#ffe9a0',{glow:true}),tube([.4,.4,.2],[0,0,.1],'#a9a294')]},
+  scarecrow:{parts:[tube([.12,.12,1.5],[0,0,.75],wood),tube([.12,.12,1.7],[0,0,1.25],wood,{turn:[0,0,90]}),box([.4,.7,.75],[0,0,1.1],'#5b87c9'),...both(e=>box([.3,.5,.3],[0,.55*e,1.27],'#5b87c9')),ball(.56,[0,0,1.8],'#f6dca0'),tube([1.1,1.1,.07],[0,0,2],'#e3b552'),tube([.62,.62,.36],[0,0,2.18],'#e3b552',{top:.7}),tube([.64,.64,.1],[0,0,2.08],'#e0533f'),...both(e=>ball(.08,[-.27,.12*e,1.84],'#3c2a20'))]},
+  hay:{parts:[tube([1.3,1.3,1.1],[0,0,.62],'#e9c863',{turn:[0,0,90]}),tube([.9,.9,1.12],[0,0,.62],'#d3ad48',{turn:[0,0,90]}),tube([1.32,1.32,.1],[0,.3,.62],'#c99a3c',{turn:[0,0,90]}),tube([1.32,1.32,.1],[0,-.3,.62],'#c99a3c',{turn:[0,0,90]})]},
+  mail:{parts:[tube([.12,.12,.9],[0,0,.45],wood),box([.6,.36,.28],[0,0,1.02],'#e0644c'),tube([.36,.36,.6],[0,0,1.16],'#e0644c',{turn:[0,90]}),box([.05,.05,.3],[.1,.22,1.3],'#ffd75e')]},
+  stone:{parts:[ball([.75,.62,.16],[0,0,.02],'#cfc8b8')]},soilless:{parts:[ball([.3,.3,.06],[0,0,0],'#7fae52')]}
  })
- const decor={rests:0,fixed:true,solid:false},night={add:{day:1},set:{energy:'$full',light:90},tone:'good',sound:[392,0,523,659],do:[...growth,{spawn:'egg',any:'duck',at:'home',ring:[1.2,2.6]}]}
+ // Everybody has a big head, like in a picture book.
+ const cute={height:.86,legs:.72,head:1.95,eyes:1.5,smile:1,face:'doll'}
+ const villagers={
+  farmer:{...cute,skin:'#f2c4a0',hair:'#8a4a2a',streak:'#b06a3a',coat:'#e2574a',lining:'#f0c45c',shirt:'#fff3dc',trousers:'#4f7fd0',boots:'#8a4f30',trim:'#fff3dc',cut:'short',hat:'brim'},
+  nell:{...cute,skin:'#f0b993',hair:'#c9562f',streak:'#e5793f',coat:'#5fae82',lining:'#fff3dc',shirt:'#fff6e6',trousers:'#7a5a94',boots:'#6b3f2a',trim:'#ffd75e',cut:'braids',body:'woman'},
+  pip:{...cute,height:.62,head:2,skin:'#c98d62',hair:'#3b2620',streak:'#5b3a2c',coat:'#ffb03a',lining:'#fff3dc',shirt:'#fff3dc',trousers:'#3f8f8a',boots:'#6b3f2a',trim:'#ff7a5c',cut:'curls'}
+ }
+ const decor={rests:0,fixed:true,solid:false},flowers=(of,rows=[3,2],size=1.2)=>({name:'Flowers',look:'soilless',r:.6,plant:{of,rows,gap:.38,size},...decor})
+ const night={add:{day:1},set:{energy:'$full',light:90,hour:8,milked:0},tone:'good',sound:[392,0,523,659],do:[...growth,{spawn:'egg',any:'duck',at:'home',ring:[1.2,2.6]}]}
  const farm={
-  models:farmModels,
+  models:farmModels,people:villagers,
+  player:{look:'farmer'},
   kinds:{...plots,
    cottage:{name:'Cottage',look:'cottage',r:3.1,...decor},wagon:{name:'Market wagon',look:'wagon',r:1.7,...decor},coop:{name:'Duck house',look:'coop',r:1.2,...decor},
-   fence:{name:'Fence',look:'fence',r:1.6,...decor},
+   fence:{name:'Fence',look:'fence',r:1.6,...decor},lamp:{name:'Lamp',look:'lamp',r:.4,...decor},scarecrow:{name:'Scarecrow',look:'scarecrow',r:.5,...decor},hay:{name:'Hay',look:'hay',r:.8,...decor},mail:{name:'Letter box',look:'mail',r:.4,...decor},stone:{name:'Stepping stone',look:'stone',r:.4,...decor},
+   daisies:flowers('Daisy'),poppies:flowers('Poppy'),lavender:flowers('Lavender',[3,1],1.1),sunflowers:flowers('Sunflower',[3,1],1),
    egg:{name:'Egg',look:'egg',r:.4,...decor},
-   duck:{name:'Duck',look:'Mallard duck',size:1.5,speed:1.1,solid:false,mind:[{seek:'player',within:6,stop:1.6,speed:1.6},{go:'home',stop:1.5}]}},
+   nell:{name:'Nell',look:'nell',solid:false,speed:1},
+   pip:{name:'Pip',look:'pip',solid:false,speed:1.6,mind:[{seek:'player',within:5,stop:2},{seek:'cow',stop:3.2}]},
+   corgi:{name:'Biscuit',look:'Corgi',size:1.35,speed:4,solid:false,tags:['pet'],mind:[{seek:'player',stop:1.7}]},
+   cow:{name:'Clover',look:'Holstein cow',speed:.7,solid:false,tags:['pet'],mind:[{seek:'player',within:4,stop:2.2},{go:'home',stop:1.5}]},
+   duck:{name:'Duck',look:'Mallard duck',size:1.5,speed:1.1,solid:false,tags:['pet'],mind:[{seek:'player',within:6,stop:1.6,speed:1.6},{go:'home',stop:1.5}]}},
   tally:{ducks:'duck'},rules:[]
  }
+ const packets={turnip:12,straw:20,berry:30,pumpkin:36}
  const stock=[
-  {say:'Turnip seeds, 3 for 12 coins',value:'turnip',if:{coins:{min:12}}},{say:'Moonberry seeds, 3 for 30 coins',value:'berry',if:{coins:{min:30}}},
+  ...crops.map(c=>({say:c.name+' seeds, 3 for '+packets[c.id]+' coins',value:c.id,if:{coins:{min:packets[c.id]}}})),
   {say:'A duck that lays eggs, 45 coins',value:'duck',if:{coins:{min:45},ducks:{max:4}}},{say:'Hearty meals, 8 more energy every day, 60 coins',value:'meal',if:{coins:{min:60},full:{below:40}}}
  ]
  const farming={id:'farm',name:'Moonberry farm',note:'Till, sow, water and sell for a week',icon:'market',equip:-1,solo:true,scene:farm,
   intro:'Your own farm for a week. Till the soil, sow, water, and sleep',
-  world:{weather:false,animals:false},
-  view:{from:'above',distance:14,tilt:-52},
-  screen:{bare:true,color:'#e8803a',paper:'#fff3d6f2',ink:'#4a2f1b',bars:[{name:'Energy',value:'$energy',most:'$full',color:'#f2a33c'},{name:'Daylight',value:'$light',most:90,color:'#6fb7e8'}]},
+  world:{weather:false,animals:false,month:5,hour:'$hour'},
+  view:{from:'above',distance:8,tilt:-37,lens:36},
+  screen:{bare:true,color:'#e8803a',paper:'#fff3d6',ink:'#4a2f1b',bars:[{name:'Energy',value:'$energy',most:'$full',color:'#f2a33c'},{name:'Daylight',value:'$light',most:90,color:'#6fb7e8'}]},
   narrator:{
-   field:{radius:19,face:'flat'},controls:{side:true,forward:true,run:true},
+   field:{radius:19,face:'flat',facing:0},controls:{side:true,forward:true,run:true},
    setup:{start:[
-    {kind:'soil',grid:[4,3],gap:2.15,at:[0,2.5]},{kind:'cottage',at:[-9.5,8]},{kind:'wagon',turn:75,at:[9,8]},{kind:'coop',name:'coop',turn:-60,at:[9,-1]},{kind:'duck',home:'coop',at:[7,1]},
-    {kind:'fence',turn:90,grid:[4,1],gap:3.1,at:[0,10.5]},{kind:'fence',grid:[1,3],gap:3.1,at:[-5.6,2.6]}],
-    duck:[{kind:'duck',home:'coop',at:[8,1]}]}},
-  vars:{score:0,coins:20,day:1,last:7,energy:24,full:24,light:90,turnips:6,berries:0,crate:0,load:0,ducks:1,met:0},
+    {kind:'soil',grid:[4,3],gap:1.98,at:[0,2.5]},{kind:'cottage',turn:22,at:[-8.6,8.5]},{kind:'wagon',turn:75,at:[8.4,7.4]},{kind:'nell',turn:180,at:[6.9,5.4]},{kind:'coop',name:'coop',turn:-28,at:[8.6,-.6]},{kind:'duck',home:'coop',at:[7,-1.6]},
+    {kind:'fence',turn:90,grid:[4,1],gap:2.9,at:[0,10]},{kind:'fence',grid:[1,3],gap:2.9,at:[-4.9,2.2]},{kind:'scarecrow',turn:0,at:[0,8.9]},
+    {kind:'corgi',at:[-1.6,-1]},{kind:'cow',at:[-8.5,-1.5]},{kind:'pip',at:[-6.4,-2.6]},{kind:'hay',turn:30,at:[-10.6,1]},{kind:'lamp',at:[-5.2,6.2]},{kind:'lamp',at:[5.3,8.3]},{kind:'lamp',at:[5.6,-1.6]},{kind:'mail',turn:180,at:[-5.8,5]},
+    {kind:'stone',at:[-6.6,4.4]},{kind:'stone',at:[-6,3.2]},{kind:'stone',at:[-5.9,1.9]},{kind:'stone',at:[-5.2,.7]},{kind:'stone',at:[-4,0]},{kind:'stone',at:[-2.7,-.3]},
+    {kind:'daisies',at:[-6.4,5.6]},{kind:'poppies',at:[-10.9,4.6]},{kind:'lavender',at:[4.7,9.2]},{kind:'poppies',at:[5.1,.6]},{kind:'daisies',at:[10.4,3]},{kind:'lavender',at:[-4,-2.6]},{kind:'sunflowers',at:[-3.4,9.2]},{kind:'sunflowers',at:[3.2,9.2]},{kind:'daisies',at:[2.8,-3]}],
+    duck:[{kind:'duck',home:'coop',at:[8,-2]}]}},
+  vars:{score:0,coins:20,day:1,last:7,energy:24,full:24,light:90,hour:8,turnips:6,straws:0,berries:0,pumpkins:0,crate:0,load:0,ducks:1,met:0,milked:0},
   modes:[{id:'week',name:'One week',note:'Seven days, 90 seconds each',set:{last:7},medals:[80,180,300]},{id:'fortnight',name:'Two weeks',note:'Time to grow moonberries',set:{last:14},medals:[300,700,1200]}],
-  show:[['Day','{day} of {last}'],['Coins','{coins}'],['Crate','{crate}'],['Seeds','{turnips} · {berries}']],
+  show:[['Day','{day} of {last}'],['Coins','{coins}'],['Crate','{crate}']],
   begin:'fields',
   sections:{
    fields:{
     acts:[
-     {id:'pick',name:'Harvest',near:'ripe',within:.5},{id:'egg',name:'Pick up the egg',near:'egg',within:1},
-     {id:'water',name:'Water',near:'dry',within:.4,if:{energy:{min:1}}},
-     {id:'turnip',name:'Sow turnips · {turnips}',near:'bed',within:.4,if:{turnips:{min:1},energy:{min:1}}},
-     {id:'berry',name:'Sow moonberries · {berries}',near:'bed',within:.4,if:{berries:{min:1},energy:{min:1}}},
-     {id:'till',name:'Till',near:'soil',within:.4,if:{energy:{min:1}}},
-     {id:'trade',name:'Trade at the wagon',near:'wagon',within:1.4},{id:'sleep',name:'Sleep until morning',near:'cottage',within:1.6,wait:2},
-     {id:'pet',name:'Pet the duck',near:'duck',within:.9,wait:1}],
+     {id:'pick',name:'Harvest',near:'ripe',within:.5,tool:'pick'},{id:'egg',name:'Pick up the egg',near:'egg',within:1,tool:'pick'},
+     {id:'water',name:'Water',near:'dry',within:.4,tool:'tin',if:{energy:{min:1}}},
+     ...crops.map(c=>({id:c.id,name:'Sow '+c.name.toLowerCase().replace(/y$/,'ie')+'s'+' · {'+c.seeds+'}',near:'bed',within:.4,tool:'seeds',seed:c.of,if:{[c.seeds]:{min:1},energy:{min:1}}})),
+     {id:'till',name:'Till',near:'soil',within:.4,tool:'hoe',if:{energy:{min:1}}},
+     {id:'trade',name:'Trade with Nell',near:['nell','wagon'],within:1.4},{id:'sleep',name:'Sleep until morning',near:'cottage',within:1.6,wait:2},
+     {id:'milk',name:'Milk Clover',near:'cow',within:1.4,tool:'pick',if:{milked:0}},{id:'chat',name:'Talk to Pip',near:'pip',within:1.2},
+     {id:'pet',name:'Pet',near:'pet',within:.9,wait:1,tool:'pick'}],
     guide:[{to:'cottage',if:{energy:{max:0}},say:'Sleep',close:4},{to:'wagon',if:{crate:{min:4}},say:'Sell',close:3}],
     rules:[
-     {on:'entered',if:{met:0},set:{met:1},ask:{name:'Nell, the neighbour',text:'So you are the new farmer! Till a plot, sow it and water it. Watered plants grow while you sleep. I buy whatever you put in the crate, over at my wagon.',choices:[{say:'I will do my best',value:'start'}]}},
+     {on:'entered',if:{met:0},set:{met:1},ask:{name:'Nell, the neighbour',face:'nell',text:'So you are the new farmer! Till a plot, sow it and water it. Watered plants grow while you sleep. I buy whatever you put in the crate, over at my wagon.',choices:[{say:'I will do my best',value:'start'}]}},
      {on:'act',when:{value:'till'},add:{energy:-1},sound:180,do:[{change:'what',to:{kind:'bed'}}]},
-     ...crops.map(c=>({on:'act',when:{value:c.id},add:{energy:-1,[c.id==='berry'?'berries':'turnips']:-1},sound:420,do:[{change:'what',to:{kind:c.id+0}}]})),
+     ...crops.map(c=>({on:'act',when:{value:c.id},add:{energy:-1,[c.seeds]:-1},sound:420,do:[{change:'what',to:{kind:c.id+0}}]})),
      ...crops.flatMap(c=>Array.from({length:c.nights},(_,n)=>({on:'act',when:{value:'water',what:c.id+n},add:{energy:-1},sound:[700,820],do:[{change:'what',to:{kind:c.id+n+'wet'}}]}))),
-     {on:'act',when:{value:'pick',what:'turnip'},add:{crate:4,load:16},say:'Four turnips for the crate',tone:'good',do:[{change:'what',to:{kind:'bed'}}]},
-     {on:'act',when:{value:'pick',what:'berry'},add:{crate:6,load:42},say:'Six moonberries for the crate',tone:'good',do:[{change:'what',to:{kind:'berry1'}}]},
-     {on:'act',when:{value:'egg'},add:{crate:1,load:9},say:'A fresh egg',tone:'good',do:[{remove:'what'}]},
-     {on:'act',when:{value:'pet'},sound:[880,1040],say:'The duck likes you'},
+     ...crops.map(c=>({on:'act',when:{value:'pick',what:c.id},add:{crate:c.yields,load:c.load},pop:'+'+c.yields+' '+c.name,sound:[660,880,990],do:[{change:'what',to:{kind:c.again?c.id+c.again:'bed'}}]})),
+     {on:'act',when:{value:'egg'},add:{crate:1,load:9},pop:'+1 Egg',sound:[660,880],do:[{remove:'what'}]},
+     {on:'act',when:{value:'milk'},set:{milked:1},add:{crate:1,load:12},pop:'+1 Milk ♥',sound:[520,660,784]},
+     {on:'act',when:{value:'pet'},sound:[880,1040],pop:'♥'},
+     {on:'act',when:{value:'chat'},pop:'♥',ask:{name:'Pip',face:'pip',text:'Clover gives milk every morning. And moonberries grow again after you pick them, so you only sow them once!',choices:[{say:'Thanks, Pip',value:'thanks'}]}},
      {on:'act',when:{value:'trade'},go:'wagon'},
      {on:'act',when:{value:'sleep'},...night,say:'Day {day}. Good morning'},
-     {on:'beat',every:{seconds:1},add:{light:-1},more:true},
+     {on:'beat',every:{seconds:1},add:{light:-1,hour:.125},more:true},
      {on:'beat',if:{light:{max:0}},wait:2,...night,say:'You fell asleep where you stood. Day {day}'}
     ]},
    wagon:{
-    controls:{},view:{from:'behind',distance:5,tilt:-12},
+    controls:{},view:{from:'above',distance:9.5,tilt:-33,lens:32},
     rules:[
      {on:'chosen',when:{value:'sell'},add:{coins:'$load',score:'$load'},more:true,say:'Sold for {load} coins',tone:'good'},
      {on:'chosen',when:{value:'sell'},set:{load:0,crate:0},more:true},
-     {on:'chosen',when:{value:'turnip'},add:{turnips:3,coins:-12},more:true,sound:660},{on:'chosen',when:{value:'berry'},add:{berries:3,coins:-30},more:true,sound:660},
+     ...crops.map(c=>({on:'chosen',when:{value:c.id},add:{[c.seeds]:3,coins:-packets[c.id]},more:true,sound:660})),
      {on:'chosen',when:{value:'duck'},add:{coins:-45},more:true,sound:[880,1040],do:[{setup:'duck'}]},{on:'chosen',when:{value:'meal'},add:{coins:-60,full:8,energy:8},more:true,sound:660},
      {on:'chosen',when:{value:'bye'},go:'fields'},
-     {on:['entered','chosen'],ask:{name:'Nell',text:'You have {coins} coins. The crate holds {crate} things, worth {load}. What will it be?',
+     {on:['entered','chosen'],ask:{name:'Nell',face:'nell',text:'You have {coins} coins. The crate holds {crate} things, worth {load}. What will it be?',
       choices:[{say:'Sell it all for {load} coins',value:'sell',if:{load:{min:1}}},...stock,{say:'Back to the farm',value:'bye'}]}}
     ]}},
   end:[{if:{day:{above:'$last'}}}],

@@ -6,7 +6,7 @@ import '../public/game-list.js'
 import {limits} from './public-games.js'
 const escape=text=>String(text).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
 // The parts of docs/games.md that a maker needs.
-const wanted=['A game','Actors: a game\'s own things','Sections, buttons and a screen of its own','Physics and the world around','Who gives what to whom','The narrator','Signals']
+const wanted=['A game','Actors: a game\'s own things','Sections, buttons and a screen of its own','Physics and the world around','A picture-book look','Who gives what to whom','The narrator','Signals']
 export function guide(api,fields,sample,species,origin){
  const parts=new Map(fields.split(/^## /m).slice(1).map(p=>[p.slice(0,p.indexOf('\n')).trim(),p]))
  const chosen=wanted.map(name=>{if(!parts.has(name))throw Error('docs/games.md has no part '+name);return '## '+parts.get(name).trim()}).join('\n\n')

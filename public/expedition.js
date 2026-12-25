@@ -170,7 +170,8 @@ function craftOnFoot(p){
   const [x,y]=alpine.local(p.ship),[a,b]=alpine.local(p),d=Math.hypot(x-a,y-b)
   const q={...p.ship,walk:false,body:0,h:0}
   const pt=pointInView(p,x-a,y-b,shipHeight(q)+(p.ship.altitude||0)-p.h+alpine.height(q)-alpine.height(p))
-  if(pt&&d>19&&d<1600&&!hidden)tag(pt[0],pt[1]-3*pt[2],'SHIP · '+Math.round(d)+' m','#c6ebff')
+  // A game with a screen of its own shows no signs of the world's.
+  if(pt&&d>19&&d<1600&&!hidden&&!document.body.classList?.contains('game-bare'))tag(pt[0],pt[1]-3*pt[2],'SHIP · '+Math.round(d)+' m','#c6ebff')
   return
  }
  const [x,y,d]=surfaceDelta(p,p.ship.lat,p.ship.lon)

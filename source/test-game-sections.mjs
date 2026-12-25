@@ -75,11 +75,17 @@ const play=(kinds,rows,world={},rules=[],more={})=>{
  wrong('farm',g=>g.sections.fields.rules[1].go='barn',/no section "barn"/)
  wrong('farm',g=>delete g.narrator.controls,/acts need controls without roam/)
  wrong('farm',g=>g.sections.fields.controls={roam:true},/acts need controls without roam/)
- wrong('farm',g=>g.sections.fields.acts[0].near='cow',/nothing in this game is called "cow"/)
+ wrong('farm',g=>g.sections.fields.acts[0].near='goat',/nothing in this game is called "goat"/)
  wrong('farm',g=>g.view={from:'above',distance:9},/tilt of -20/)
  wrong('farm',g=>g.screen.bars[0].color='red',/must look like/)
  wrong('farm',g=>g.screen.html='<b>',/unknown field html/)
  wrong('farm',g=>g.sections.fields.rules[0].ask.choices=[{say:'x',value:1,if:{day:1}}],/one choice must have no if/)
+ wrong('farm',g=>g.view.lens=5,/lens/)
+ wrong('farm',g=>g.scene.player.look='nobody',/nobody in scene.people is called "nobody"/)
+ wrong('farm',g=>g.sections.fields.rules[0].ask.face='nobody',/nobody in scene.people is called "nobody"/)
+ wrong('farm',g=>g.scene.kinds.daisies.plant.of='Weed',/plant\.of/)
+ wrong('farm',g=>g.sections.fields.acts[0].tool='chainsaw',/tool/)
+ wrong('farm',g=>g.world.month=13,/month/)
  wrong('farm',g=>g.scene.kinds.bed.grows={into:'tree',after:1},/no kind "tree"/)
  wrong('siege',g=>g.scene.rules[1].do=[{blast:'who',size:500}],/size.*1 to 40/)
  wrong('siege',g=>g.physics={gravity:0},/gravity.*0\.05 to 4/)
@@ -99,6 +105,11 @@ const env={s,species,ac:null,audio:false,room:null,started:true,paused:false,pan
  physicalBodies:{pull:1,gravity:()=>9.81,bed:()=>0},skyRules:{calm:false,set(q,k,v,remote){assert.equal(remote,true,'the sky is never saved');this.calm=v}},
  performance:{now:()=>clock},setInterval:()=>1,clearInterval(){},getComputedStyle:()=>({visibility:'visible'}),document:{hidden:false,createElement:()=>new Node(),getElementById:$,body:{classList:{contains:()=>false}}}}
 G.physicalBodies=env.physicalBodies
+// The season is staged for the eye, and a costume is only lent.
+env.skyTime={utc:Date.UTC(2026,11,25,3),stage(ms){shown.day=ms}}
+env.characters={lend(q){(shown.looks||=[]).push(q);return shown.looks.length},giveBack(){},redress(){},dressUp(slot){shown.costume=slot}}
+env.spawnLife={scale:()=>1};env.plants={kinds:gameCheck.greens.map(name=>({name}))};env.cropList=[['Corn'],['Turnip']]
+env.vantage=G.vantage={zoom(v){shown.lens=v},clear(){shown.lens=0},sit(){},step(){},say(){}}
 G.gameScreen={dress:v=>shown.dress=v,offer:l=>shown.acts=l.map(a=>a.name),bars(){},press(){},ask(q,done){shown.ask=q;shown.done=done},key:()=>true,clear(){shown.cleared=true;shown.ask=null}}
 const rules=[];G.wildRules={set:(...a)=>rules.push(a),charisma(){},reset:()=>rules.push('reset'),rally(){}};G.gameBlasts={add(){shown.blasts=(shown.blasts||0)+1},clear(){}}
 const code=['signals','game-list','game-cast','way-arrow','games'].map(file).join('\n').replaceAll('globalThis.','G.').replace(/^const /gm,'var ')
@@ -110,24 +121,28 @@ const step=q=>{games.pen(q)},answer=v=>shown.done(shown.ask.choices.findIndex(c=
  assert(games.start('farm','week'));assert.match(shown.ask.text,/new farmer/)
  assert.deepEqual([env.skyRules.calm,rules[0]],[true,['*',{count:0}]]);assert(shown.dress.bare)
  assert.deepEqual(games.rein(s,{side:1,forward:1,boost:true}).forward,0,'nobody walks off in the middle of a talk')
- answer('start');step(s);assert.deepEqual([s.third,s.walkDistance,s.tilt.toFixed(2)],[true,14,'0.91'])
+ assert.equal(new Date(shown.day).toISOString(),'2026-05-18T08:00:00.000Z','a farm in spring, whatever the date');assert.equal(env.skyTime.utc,Date.UTC(2026,11,25,3),'the clock of the world is left alone')
+ assert.deepEqual([shown.looks[shown.costume-1].hat,shown.lens],['brim',36]);assert(games.centred)
+ answer('start');step(s);assert.deepEqual([s.third,s.walkDistance,s.tilt.toFixed(2)],[true,8,'0.65'])
  // A save in the middle keeps the world as it was before.
  const kept=games.before(s);assert.deepEqual([kept.third,kept.walkDistance,kept.tilt],[false,3.75,.1]);assert.equal(games.before({}),null)
  assert.equal(games.swing(s,.4),0,'the picture never turns');assert(games.key('KeyV',false));assert(!games.key('KeyW',false))
  s.north=2;for(let i=0;i<40;i++)step(s);assert(Math.abs(s.walkOrbit)<.01);s.north=0;s.east=2;for(let i=0;i<40;i++)step(s);assert(Math.abs(s.walkOrbit+Math.PI/2)<.01,'the body turns to where it walks');s.east=0
  // Up to the plots: till, sow, water and sleep twice.
  const plot=games.cast.actors.find(a=>a.kind==='soil');at[0]=plot.p[0];at[1]=plot.p[1];beat()
- assert.equal(shown.acts[0],'Till');key('KeyE');assert.equal(plot.kind,'bed');assert.equal(shown.acts[0],'Sow turnips · 6');key('KeyE');assert.equal(plot.kind,'turnip0');beat(2);key('KeyE');assert.equal(plot.kind,'turnip0wet')
+ assert.equal(shown.acts[0],'Till');key('KeyE');assert.equal(plot.kind,'bed');{const c=new Float32Array(256);games.hands(c,{});assert.deepEqual([c[248],c[250]],[15,-1],'a hoe in the hands')}
+ assert.equal(shown.acts[0],'Sow turnips · 6');key('KeyE');assert.equal(plot.kind,'turnip0');{const c=new Float32Array(256);games.hands(c,{});assert.equal(c[250],1,'turnip seeds in the hand')}beat(2);key('KeyE');assert.equal(plot.kind,'turnip0wet')
+ s.time+=1;for(let i=0;i<30;i++){s.time+=.1;games.plants()}const small=games.plants().find(q=>q.kind===gameCheck.greens.indexOf('Turnip'));assert(small.grown>.05&&small.grown<.08)
  assert.equal(games.active.vars.energy,21)
  const house=games.cast.actors.find(a=>a.kind==='cottage'),wagon=games.cast.actors.find(a=>a.kind==='wagon'),to=o=>{at[0]=o.p[0];at[1]=o.p[1];beat(12)}
  to(house);assert.deepEqual(shown.acts,['Sleep until morning']);key('KeyE');assert.equal(plot.kind,'turnip1');assert.deepEqual([games.active.vars.day,games.active.vars.energy],[2,24])
  to(plot);assert(games.primary(),'a click is the first button');beat();assert.equal(plot.kind,'turnip1wet');to(house);key('KeyE');assert.equal(plot.kind,'turnip')
- to(plot);const pressed=Array(16).fill(false);pressed[0]=true;assert.equal(games.pad(pressed),false);assert.equal(pressed[0],false,'the button is used up');beat();assert.equal(games.active.vars.load,16)
+ to(plot);const pressed=Array(16).fill(false);pressed[0]=true;assert.equal(games.pad(pressed),false);assert.equal(pressed[0],false,'the button is used up');beat();assert.equal(games.active.vars.load,16);for(let i=0;i<9;i++){s.time+=2;const c=new Float32Array(256);games.hands(c,{});if(i)assert.equal(c[248],0,'the hands are free again')}
  to(wagon);key('KeyE');assert.equal(games.active.section,'wagon');answer('sell');assert.equal(games.active.vars.score,16);assert(shown.ask);answer('bye');assert.equal(games.active.section,'fields')
  // Left alone, every day still passes and the week ends.
  for(let i=0;i<5000&&!games.active.over;i++)beat()
  assert.equal(games.active.over.title,'The season is over');assert.deepEqual([env.skyRules.calm,shown.cleared],[false,true])
- assert.equal(JSON.stringify([s.third,s.walkDistance,s.tilt]),before,'the view comes back');games.stop();assert.equal(rules.at(-1),'reset')
+ assert.equal(JSON.stringify([s.third,s.walkDistance,s.tilt]),before,'the view comes back');games.stop();assert.deepEqual([shown.day,shown.costume,shown.lens??0,games.plants()],[null,0,0,[]],'and so do the season, the clothes, the lens and the ground');assert.equal(rules.at(-1),'reset')
 }
 {
  assert(games.start('siege','moon'));assert.equal(games.laws.gravity,.35);assert.equal(env.physicalBodies.pull,.35);assert.equal(s.third,false)

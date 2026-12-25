@@ -95,3 +95,20 @@ body.cinema :is(#eventLive,#incoming,#note:not([data-kind=warning])){visibility:
 body.cinema-bars #hud{top:9.5vh;bottom:9.5vh;height:auto}
 body.cinema-bars #walkControls,body.cinema-bars #touch{margin-bottom:9.5vh}
 @media(pointer:coarse){.cinemaSkip{min-height:44px;bottom:max(4px,calc(4.75vh - 22px))}}
+/* A game with paper of its own has the card in it, too, and somebody who talks
+   shows a face. */
+/* Paper is light by itself, so the picture needs no dark edges behind it. */
+body.game-papered #shade{opacity:0}
+body.game-papered #gameCard{border:3px solid var(--game-color);border-radius:20px;background:var(--game-paper);color:var(--game-ink);box-shadow:0 5px 0 #0000001f}
+body.game-papered #gameCard :is(strong,dt,dd,time,footer,p){color:var(--game-ink)}
+body.game-papered #gameCard strong{color:var(--game-color);filter:brightness(.82)}
+body.game-papered #gameCard dt{opacity:.72}
+body.game-papered #gameCard footer button{border:2px solid var(--game-color);background:#ffffff55;color:var(--game-ink)}
+body.game-papered .gameBar{border:3px solid var(--game-color);border-radius:18px;box-shadow:0 5px 0 #0000001f}
+body.game-papered .gameBar i{height:11px;border-radius:7px}
+body.game-papered .gameActs button{border-width:3px;border-radius:999px;padding-right:20px;box-shadow:0 5px 0 #0000001f}
+body.game-papered .gameActs kbd{border-radius:50%}
+body.game-papered .gameTalk{border-width:4px;border-radius:26px;box-shadow:0 7px 0 #0000001f}
+.gameTalk.faced{padding-left:150px;min-height:150px;overflow:auto}
+.gameFace{position:absolute;left:16px;top:18px;width:116px;height:116px;border-radius:50%;border:4px solid var(--game-color,#83f6c4);background:#bfe6f5;object-fit:cover}
+@media(max-width:670px){.gameTalk.faced{padding-left:96px}.gameFace{width:66px;height:66px;left:14px}}

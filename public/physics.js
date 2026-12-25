@@ -60,7 +60,8 @@ const skyRules=(()=>{
 })()
 function daylight(q){
  const frame=clockSky(q)
- if(!skyRules.dayLock)return frame
+ // A game that shows an hour of its own (skyTime.stage) shows its sun too.
+ if(!skyRules.dayLock||typeof skyTime!=='undefined'&&skyTime.staged)return frame
  // Keep local lighting, the planetary terminator, the mirror and the
  // apparent sun aligned. The clock and all non-solar objects still run.
  const sun=fromBasis(enu(unit(q.pos)),unit([-.42,-.44,.79]))
