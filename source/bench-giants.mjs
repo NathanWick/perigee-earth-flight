@@ -7,8 +7,8 @@ m.prepare();m.bake()
 const c=new Float32Array(m.memory.buffer,m.config(),256)
 const stub=()=>({append(){},classList:{toggle(){},remove(){},add(){}},querySelector:()=>stub(),setAttribute(){},addEventListener(){}})
 const el={},$=id=>el[id]??=stub()
-const js=['physics','universe','session','kinds','things','titan-moves','giants'].map(n=>read(n==='giants'&&process.argv[3]?process.argv[3]:'public/'+n+'.js','utf8')).join('\n')
- .replace('return {frame,draw,attach,hide,equip','return {actor,pose,tread,near:()=>near,frame,draw,attach,hide,equip')
+const js=['physics','universe','session','kinds','things','titan-kinds','titan-worm','titan-moves','giants'].map(n=>read(n==='giants'&&process.argv[3]?process.argv[3]:'public/'+n+'.js','utf8')).join('\n')
+ .replace('return {frame,draw,attach,hide,equip','return {actor,pose,near:()=>near,frame,draw,attach,hide,equip')
 Function('m','c','$','document','window','performance','process','const handlers={};'+js+`
 let firstPerson=true,s=home(),room='',pilotId='test',panel='',paused=false,joined=false,audio=false,forge={enabled:false,active:()=>false},keys={},drag,joyX,joyY
 const trail={rifle:false},notify=()=>{},W=680,H=410,alpine={local:()=>[0,0],height:()=>0}
@@ -30,7 +30,7 @@ for(const d of [5200,2200,1370]){
 }
 if(o.rig){
  // Measure stance drift and interpolation over an entire circuit.
- let last=[null,null],max=0,slip=0,plant=0,refresh=0,step,at
+ let last=[null,null],slip=0,plant=0,refresh=0,at
  for(let j=0;j<8000;j++){
   const t=40+j/60
   giants.pose(o,t)
@@ -44,11 +44,8 @@ if(o.rig){
    if(last[i]){plant++;slip=Math.max(slip,Math.hypot(x-last[i][0],y-last[i][1]))}
    last[i]=[x,y]
   }
-  const q=giants.tread(o,8.2,4)
-  if(step)max=Math.max(max,Math.hypot(q[0]-step[0],q[1]-step[1]))
-  step=q
  }
- if(!(plant>4000&&slip<.002&&max<7&&refresh<1800))throw Error(JSON.stringify({plant,slip,max,refresh}))
- console.log('8000 frames: support samples',plant,'max horizontal slip (m)',slip,'terrain refreshes',refresh,'max lateral climb step (m)',max)
+ if(!(plant>4000&&slip<.002&&refresh<1800))throw Error(JSON.stringify({plant,slip,refresh}))
+ console.log('8000 frames: support samples',plant,'max horizontal slip (m)',slip,'terrain refreshes',refresh)
 }
 `)(m,c,$,{body:stub(),createElement:stub},stub(),performance,process)

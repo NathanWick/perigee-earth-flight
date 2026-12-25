@@ -11,6 +11,11 @@ API(soleData) float* soleData(){return soles[0][0];}
 // hips move ahead, and how far the waist turns. giants.js, gaitOf.
 float gaits[limit][12];
 API(gaitData) float* gaitData(){return gaits[0];}
+// How one that doesn't walk holds its body, 96 numbers of its own choice
+// (titan-worm.js, titan-wings.js). Kinds up to 3 have legs and leave it alone.
+float shapes[limit][96];
+API(shapeData) float* shapeData(){return shapes[0];}
+constexpr bool legged(int kind){return kind<4;}
 // What the arms and the head are doing. The left wrist as x, y, z in metres at
 // size one around the actor and how much the arm obeys, then the right one.
 // Then how tight each fist is, how far the head bows, how wide the mouth
@@ -103,6 +108,17 @@ void stone(V p,float a,float b,float h,V c,int n=6){
   }
  }
 }
+// A lump torn out of the ground: eight corners pushed out of square. `ink`
+// gives a corner its color from its place, its normal and a number of its own.
+template<class F> void lump(V p,V size,int salt,F ink){
+ V v[8];U c[8];
+ for(int i=0;i<8;i++){
+  const V n=norm(V{i&1?1.f:-1.f,i&2?1.f:-1.f,i&4?.8f:-.8f}+V{rand1(salt+i)-.5f,rand1(salt+i*3+1)-.5f,rand1(salt+i*5+2)-.5f});
+  const V at=p+V{n.x*size.x,n.y*size.y,n.z*size.z}*(k*(.8f+.5f*rand1(salt+i*7)));v[i]=modelCam(at);c[i]=ink(at,n,rand1(salt+i*11));
+ }
+ constexpr int side[6][4]={{0,1,3,2},{4,6,7,5},{0,4,5,1},{2,3,7,6},{0,2,6,4},{1,5,7,3}};
+ for(auto &f:side){tri(v[f[0]],v[f[1]],v[f[2]],c[f[0]],c[f[1]],c[f[2]]);tri(v[f[0]],v[f[2]],v[f[3]],c[f[0]],c[f[2]],c[f[3]]);}
+}
 // Alpha 64 is the renderer's emissive channel.
 void shine(int a){
  for(int i=a;i<count;i++)verts[i].c=(verts[i].c&0xffffff)|0x40000000;
@@ -175,7 +191,29 @@ struct Nod{
 // How far a Titan can be seen from this height. sightAt in giants.js agrees.
 float titanSight(){return mix(12000,18000,sm(100,1600,h));}
 float titanHaze(float d){const float far=titanSight();return sm(.7f*far,.985f*far,d);}
+// Puts the surface code of its slot on whatever a guardian has drawn.
+void tagged(int id){
+ stop[id]=count;
+ if(gpu)for(int i=start[id];i<count;i++)if((verts[i].c>>24)==255)
+  verts[i].c=(verts[i].c&0xffffff)|(U(66+id)<<24);
+}
+// A kind without legs. It draws itself in a frame that looks ahead and stands
+// upright at its own place, and calls `crown` for its jewel. `shaded` says
+// that the surface shader wants its place on the skin instead of a color.
+void unlegged(float *q,int id){
+ const float death=q[8];k=q[3];age=T;const float d=root(sq(q[0]-X)+sq(q[1]-Y));
+ low=d>1180*k||params[144]==2;farRig=d>4200*k&&!params[254];
+ if(d>titanSight()+1100*k||death>=13||!visible({q[0],q[1],q[2]},2100*k))return;
+ space({q[0],q[1],q[2]},q[4],k,d);
+ plainX=axisX;plainY=axisY;plainZ=axisZ;ground=origin;
+ const bool shaded=gpu&&h<3600;
+ fade=shaded?0:sat(fog(d)*.42f+titanHaze(d)*.97f+(1-sm(0,1,q[12]))*.985f);
+ start[id]=count;memset(afterPart[id],0,sizeof afterPart[id]);
+ if(q[5]==4)worm(q,id,shaded);else wings(q,id,shaded);
+ tagged(id);
+}
 void colossus(float *q,int id){
+ if(!legged(int(q[5])))return unlegged(q,id);
  float t=q[6],hit=sm(.7f,0,q[7]),death=q[8];
  float sink=sm(0,5.3f,death)*1130;
  k=q[3];age=T;float x=q[0],y=q[1],z=q[2],d=root(sq(x-X)+sq(y-Y));
@@ -201,9 +239,7 @@ void colossus(float *q,int id){
  {Region faceRegion(id,1);Torso bent(id);Nod tilt(id);
  int from=count;V top=stance.head+axisZ*buildOf(stance).poll;if(bell)vane(top,id,death<0);else crown(top,id,death<0,stance);bind(id,from,SKULL,stance.head,bowOf(id));}
  fade=veil;
- stop[id]=count;
- if(gpu)for(int i=start[id];i<count;i++)if((verts[i].c>>24)==255)
-  verts[i].c=(verts[i].c&0xffffff)|(U(66+id)<<24);
+ tagged(id);
  if(death>=0&&death<6.7f){
   for(int i=0;i<92;i++){
    float a=i*2.4f,b=rand1(i+283),r=death*(51+81*b);
@@ -233,11 +269,9 @@ void fallen(float *q,int id){
  if(id<boned)memset(bones[id],0,sizeof bones[id]);
  const float bob=q[10],lean=q[11];
  Stance s={q,id,q[6],q[9],bob,lean,0,false};s.part=int(l[0]);
- const int kind=int(q[5])&3;
+ const int kind=int(q[5]);
  if(!kind)cairn(s);else if(kind==2)beacon(s);else if(kind==3)bellwether(s);else vesper(s);
- stop[id]=count;
- if(gpu)for(int i=start[id];i<count;i++)if((verts[i].c>>24)==255)
-  verts[i].c=(verts[i].c&0xffffff)|(U(66+id)<<24);
+ tagged(id);
  if(l[5]>0){
   const Reach r=armOf(s,l[0]==2?1:-1);
   const float u=1-l[5],spread=1-sq(1-u),out=sm(1,.45f,u)*sm(0,.05f,u);
@@ -294,7 +328,8 @@ void projectile(float *q){
   const float floor=elevation(p.x+modelTile.x,p.y+modelTile.y);
   if(p.z<floor-3)continue;
   const float w=size*(1.8f+8.5f*b*b)*(air?1.5f:1);
-  stone(p,w/k,w*.86f/k,w*1.15f/k,j%3?mix(soil,basalt,.5f):soil*.8f,6);
+  const V tone=j%3?mix(soil,basalt,.2f):soil*.75f;
+  lump(p,V{w,w*.86f,w*1.1f}*(1.15f/k),j*8,[&](V,V n,float g){return tint(tone*(.8f+.4f*g),sat(dot(n,sun)*.73f+.27f+n.z*.18f));});
  }
  if(since<13){
   const float u=since/13,spread=1-sq(1-u),out=sm(1,.4f,u)*sm(0,.03f,u);
@@ -311,7 +346,7 @@ void projectile(float *q){
 void company(float *q,int id){
  float death=q[8],t=T+id*37.f;
  k=q[3];age=T;V at={q[0],q[1],q[2]};
- if(k<.5f)return; // clouds and flocks belong to the ones as tall as weather
+ if(k<.5f||!legged(int(q[5])))return; // clouds and flocks belong to the ones as tall as weather
  float d=root(sq(at.x-X)+sq(at.y-Y));
  farRig=d>4200*k;
  float still=(1-sm(0,3,death))*sm(.3f,1,q[12]);

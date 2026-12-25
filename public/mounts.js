@@ -43,7 +43,10 @@ globalThis.mounts=(()=>{
   tell(m,list)
   return true
  }
- // What a rider's buttons make a thing do that can be steered.
+ // What a rider's buttons make a thing do that can be steered, and what each
+ // is called. A kind that has no fists brings `words` of its own.
+ const plain={move:'walk',hammer:'fist',sweep:'sweep',stomp:'stomp',both:'both fists'}
+ const words=()=>({...plain,...mount()?.reins?.words})
  const strikes={Space:'stomp',KeyF:'sweep',KeyQ:'both'}
  const strike=kind=>{const r=mount()?.reins;if(r)r.strike(kind);return !!r}
  let at0=[0,0,0]
@@ -57,8 +60,11 @@ globalThis.mounts=(()=>{
   const pads=typeof pad!=='undefined'&&pad.using,more=list.length>1
   const keys=pads?pad.legend('Y off · A jump · ← camera'+(more?' · RT next spot':'')):
    typeof mobileDisplay!=='undefined'&&mobileDisplay?'Jump to get off':'E off · Space jump · V camera'+(more?' · Q next spot':'')
-  if(m.reins)return notify('You are '+m.name+' · '+(pads?pad.legend('L walk · RT fist · LT sweep · A stomp · Y off'):
-   typeof mobileDisplay!=='undefined'&&mobileDisplay?'Stick to walk · Tap to strike · Jump to stomp':'WASD walk · Click fist · Space stomp · E off'))
+  if(m.reins){
+   const w=words()
+   return notify('You are '+m.name+' · '+(pads?pad.legend(`L ${w.move} · RT ${w.hammer} · LT ${w.sweep} · A ${w.stomp} · Y off`):
+    typeof mobileDisplay!=='undefined'&&mobileDisplay?`Stick to ${w.move} · Tap to ${w.hammer==='fist'?'strike':w.hammer} · Jump to ${w.stomp}`:`WASD ${w.move} · Click ${w.hammer} · Space ${w.stomp} · E off`))
+  }
   notify(m.name+(more?' · '+list[m.seat%list.length].name:'')+' · '+keys)
  }
  function press(any=false){
@@ -78,7 +84,7 @@ globalThis.mounts=(()=>{
  function off(jump=false){
   const m=mount()
   if(!m)return false
-  const z=s.feet,o=m.o,mesh=alpine.hydro()
+  const z=s.feet+(m.reins?.rise||0),o=m.o,mesh=alpine.hydro()
   if(m.reins){m.reins.off();s.third=m.third}
   s.climb=null;s.feet=undefined;s.east=s.north=s.v=0;s.jv=jump?jumpSpeed:0
   if(!jump&&o.r<4&&z-(o.z??z)<4.5&&mesh?.footing){
@@ -181,6 +187,6 @@ globalThis.mounts=(()=>{
   if(!shown?.ask||mount())return false
   shown.ask.do();return true
  }
- return {target,ask,show(o){shown=o||null},strike,get driving(){return !!mount()?.reins},press,off,next,ride,key,camera,lens,get more(){return !!mount()?.more},get active(){return !!mount()},get name(){return mount()?.name||''},
+ return {target,ask,words,show(o){shown=o||null},strike,get driving(){return !!mount()?.reins},press,off,next,ride,key,camera,lens,get more(){return !!mount()?.more},get active(){return !!mount()},get name(){return mount()?.name||''},
   get rig(){const m=mount();return m&&!m.stand?{width:.3,settle:m.settle||0}:null}}
 })()

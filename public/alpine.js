@@ -760,7 +760,10 @@ const alpine=(()=>{
      vec4 turn=titanTurn[who];d-=2.*cross(turn.xyz,turn.w*d-cross(turn.xyz,d));
      vec3 q=vec3(mat2(cos(a),-sin(a),sin(a),cos(a))*d.xy,d.z);
      titanHide.w=d.z;
-     if(who<4){
+     // Other kinds than those with legs give their place on the skin in the
+     // color itself: part, along, around and light (titan-kinds.js).
+     if(family>3.5)q=vec3(v.rgb);
+     else if(who<4){
       vec4 at=titanBone[who*13+joint];
       q-=at.xyz;
       // The waist turns everything above it, and the neck the head.
@@ -772,7 +775,7 @@ const alpine=(()=>{
      }
      titanHide.xyz=q;
      // Below half size the skin shrinks with the body.
-     if(titanSize[who]<.5)titanHide/=titanSize[who];
+     if(titanSize[who]<.5&&family<3.5)titanHide/=titanSize[who];
      // Hidden by mist while it arrives and at the edge of sight.
      pelage=vec3(titanMist[who],0.,6.+family);
      receiveSun=1.;
@@ -998,6 +1001,7 @@ const alpine=(()=>{
     if(immersion.x<0.){outColor=vec4(paint,1.);return;}
     if(rimInk.a>0.){outColor=rimInk;return;}
     vec3 col=paint;
+    if(pelage.z>9.5)col=titanPaint(int(pelage.z-5.5),titanHide,axes*point);
     vec3 streetGlow=vec3(0.);
     if(pelage.z<-66.&&pelage.z>-70.){
      vec3 rel=axes*point,n=normalize(cross(dFdx(rel),dFdy(rel)));if(dot(n,rel)>0.)n=-n;
@@ -2310,11 +2314,13 @@ const alpine=(()=>{
      mists[i]=Math.max(1-smooth(0,1,actors[j+12]),giants.haze(p.h,Math.hypot(titan[b],titan[b+1])));sizes[i]=actors[j+3]
      if(lies[6*i])turns.set(lies.subarray(6*i+1,6*i+5),b);else turns.set([0,0,0,1],b)
      // The two nearest giants throw a shadow over the whole valley.
-     if(shaded<2&&!lies[6*i]&&actors[j+8]<0&&config[174]>.12&&config[173]>.03&&Math.hypot(titan[b],titan[b+1])<9000){
+     const own=actors[j+5]>3?giants.shadow(i):null
+     if(shaded<2&&!lies[6*i]&&(actors[j+5]<4||own)&&actors[j+8]<0&&config[174]>.12&&config[173]>.03&&Math.hypot(titan[b],titan[b+1])<9000){
       const yaw=actors[j+4],k=actors[j+3],feet=n=>[footing[i*4+n],footing[i*4+n+1]]
       const put=(n,a,l,z,w)=>shades.set([titan[b]+k*(Math.cos(yaw)*a-Math.sin(yaw)*l),titan[b+1]+k*(Math.sin(yaw)*a+Math.cos(yaw)*l),titan[b+2]+k*z,w],shaded*16+n*4)
       const [ra,rl]=feet(0),[la,ll]=feet(2)
-      put(0,0,0,900,k);put(1,ra,rl,60,k);put(2,la,ll,60,k)
+      put(0,0,0,900,k);put(1,ra,rl,60,k);put(2,la,ll,60,k);put(3,0,0,0,0)
+      if(own)own.forEach(([u,v,h,r],n)=>shades.set([(u-x)*east,v-y,h-config[123],r],shaded*16+4*(n?n-1:3)))
       shaded++
      }
     }
