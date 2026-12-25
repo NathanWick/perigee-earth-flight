@@ -99,7 +99,7 @@ void draw(int begin=0,int end=nPets){
   float x=p[3],y=p[4],a=p[5],k=p[6],phase=p[7];
   bool fallen=p[10]==-5;
   int type=p[2];
-  if(!zoo::enabled(type)&&p[10]!=-6)continue; // a mount was asked for by its rider
+  if(!zoo::enabled(type)&&!casts::has(type)&&p[10]!=-6)continue; // a mount was asked for by its rider
   if(sq(X-x)+sq(Y-y)>sq(fallen?mx(155,wildlifeView::hunting()?wildlifeView::reach():0):(wildlifeView::reach()+1)*zoo::stature(k))||(fallen&&h>=210))continue;
   if(fallen&&(!visible({x,y,p[13]+.6f*k},k*3+2)||count>vertexLimit-120000))continue;
   bool spawned=p[10]==-4;
@@ -139,7 +139,7 @@ void draw(int begin=0,int end=nPets){
    if(!visible({x,y,p[13]+1.1f},3.4f))continue;
    if(!dense)crowdLOD=sq(X-x)+sq(Y-y)>sq(25*detailScale)?1:0;
    if(sq(X-x)+sq(Y-y)<sq(22)&&Z>14.5f&&visible({x,y,p[13]+.45f},.65f)){
-    if(type<27)seen|=1u<<type;else zoo::logbook[type/32]|=1u<<(type%32);
+    if(type<27)seen|=1u<<type;else if(!casts::has(type))zoo::logbook[type/32]|=1u<<(type%32);
    }
   }
   LocalRig tile;modelTail={tails[i][0],tails[i][1],0};active=p;
@@ -180,8 +180,9 @@ void draw(int begin=0,int end=nPets){
     loft=sm(.04f,.86f,p[8])*(1.42f+.14f*sin1(phase*1.7f));
     resting=sm(.51f,.02f,loft);
    }
-   if(!fallen&&!wing&&beasts::has(type))resting=sat(-p[11]);
-   if(type>=27)zoo::show(type,x,y,a,phase,k,0);
+   if(!fallen&&!wing&&(beasts::has(type)||casts::has(type)))resting=sat(-p[11]);
+   if(casts::has(type))casts::show(type,x,y,a,phase,k);
+   else if(type>=27)zoo::show(type,x,y,a,phase,k,0);
    else if(type<10||type==26)beast(type,x,y,a,k,phase,0);
    else if(type==12&&ridden()){
     space({x,y,ground(x,y)},a,k,0);

@@ -14,28 +14,10 @@ globalThis.gameCheck=(()=>{
  const flies=t=>t===10||t===11||t>=21&&t<=23||t>=79&&t<=86||t>=126&&t<=131
  const find=(species,name)=>typeof name==='string'?species.findIndex(n=>n.toLowerCase()===name.trim().toLowerCase()):-1
  const plain=v=>v!==null&&typeof v==='object'&&!Array.isArray(v),named=/^[A-Za-z][A-Za-z0-9]{0,23}$/
- function check(game,species=[]){
-  const problems=[],bad=(at,text)=>{if(problems.length<40)problems.push(at+': '+text)}
-  const has=(o,k)=>Object.prototype.hasOwnProperty.call(o,k)
-  if(!plain(game))return ['game: must be one object']
-  let size=0
-  try{size=JSON.stringify(game).length}catch{return ['game: must be plain data']}
-  if(size>40000)return ['game: larger than 40,000 characters']
-  const scene=plain(game.scene)?game.scene:{},kinds=plain(scene.kinds)?scene.kinds:{},modes=Array.isArray(game.modes)?game.modes:[]
-  const vars=new Set([game.vars,...modes.map(m=>m?.set),scene.tally,scene.mine].flatMap(o=>plain(o)?Object.keys(o):[]))
-  const tags=new Set(['player',...Array.isArray(scene.player?.tags)?scene.player.tags:[],...Object.entries(kinds).flatMap(([k,d])=>[k,...Array.isArray(d?.tags)?d.tags:[]])])
-  // Every layout and target the narrator has, from the game and its modes.
-  const plans=[game,...modes].map(o=>o?.narrator).filter(plain),setups=new Set(['start',...plans.flatMap(p=>plain(p.setup)?Object.keys(p.setup):[])])
-  const rows=[...Array.isArray(scene.place)?scene.place:[],...plans.flatMap(p=>plain(p.setup)?Object.values(p.setup).flat():[])]
-  const parts=plain(game.sections)?game.sections:{}
-  const spots=new Set(['who','what','here','home','player',...rows.map(p=>p?.name)])
-
-  // ---- Values. Each takes the value and where it stands.
-  const text=(max,tokens)=>(v,at)=>{
-   if(typeof v!=='string'||v.length>max)return bad(at,'must be text of at most '+max+' characters')
-   if(tokens)for(const [,k] of v.matchAll(/\{(\w+)\}/g))if(!vars.has(k)&&!facts.includes(k)&&!['left','gain','time'].includes(k))bad(at,'{'+k+'} is not a number of the game or a field of a signal')
-  }
-  const ref=(v,at)=>{if(!vars.has(v.slice(1)))bad(at,v+' is not in vars')}
+ const has=(o,k)=>Object.prototype.hasOwnProperty.call(o,k)
+ // ---- Values. Each takes the value and where it stands, and `bad` hears why
+ // it won't do. `ref` answers for '$name', where that is allowed.
+ const values=(bad,ref=(v,at)=>bad(at,'can\'t name a number here'))=>{
   const num=(lo,hi,ask)=>(v,at)=>{
    if(ask&&typeof v==='string'&&v[0]==='$')return ref(v,at)
    if(!Number.isFinite(v)||v<lo||v>hi)bad(at,'must be a number from '+lo+' to '+hi+(ask?', or \'$name\'':''))
@@ -56,6 +38,40 @@ globalThis.gameCheck=(()=>{
    for(const k of must)if(!has(v,k))bad(at,k+' is missing')
    for(const [k,o] of Object.entries(v))has(fields,k)?fields[k](o,at+'.'+k):bad(at,'unknown field '+k+'. Known: '+Object.keys(fields).join(', '))
   }
+  return {num,span,flag,one,list,map,shape}
+ }
+ // One simple solid of a model. Casts (cast-check.js) are held to it too.
+ const solidRule=bad=>{
+  const {num,flag,one,list,shape}=values(bad)
+  const color=(v,at)=>{if(typeof v!=='string'||!/^#[0-9a-f]{6}$/i.test(v))bad(at,'must look like #83f6c4')}
+  return (v,at)=>{
+   shape({shape:one(solids),at:list(num(-20,20),3,3),size:(o,here)=>(Array.isArray(o)?list(num(.01,40),3,3):num(.01,40))(o,here),turn:list(num(-360,360),3,1),color,top:num(0,3),thick:num(.005,5),shine:num(0,1),metal:num(0,1),glow:flag,spin:num(-3600,3600)},['shape','size','color'])(v,at)
+   if(plain(v)&&has(v,'top')&&v.shape!=='tube')bad(at,'only a tube has a top')
+   if(plain(v)&&has(v,'thick')&&v.shape!=='ring')bad(at,'only a ring has a thickness')
+  }
+ }
+ function check(game,species=[]){
+  const problems=[],bad=(at,text)=>{if(problems.length<40)problems.push(at+': '+text)}
+  if(!plain(game))return ['game: must be one object']
+  let size=0
+  try{size=JSON.stringify(game).length}catch{return ['game: must be plain data']}
+  if(size>40000)return ['game: larger than 40,000 characters']
+  const scene=plain(game.scene)?game.scene:{},kinds=plain(scene.kinds)?scene.kinds:{},modes=Array.isArray(game.modes)?game.modes:[]
+  const vars=new Set([game.vars,...modes.map(m=>m?.set),scene.tally,scene.mine].flatMap(o=>plain(o)?Object.keys(o):[]))
+  const tags=new Set(['player',...Array.isArray(scene.player?.tags)?scene.player.tags:[],...Object.entries(kinds).flatMap(([k,d])=>[k,...Array.isArray(d?.tags)?d.tags:[]])])
+  // Every layout and target the narrator has, from the game and its modes.
+  const plans=[game,...modes].map(o=>o?.narrator).filter(plain),setups=new Set(['start',...plans.flatMap(p=>plain(p.setup)?Object.keys(p.setup):[])])
+  const rows=[...Array.isArray(scene.place)?scene.place:[],...plans.flatMap(p=>plain(p.setup)?Object.values(p.setup).flat():[])]
+  const parts=plain(game.sections)?game.sections:{}
+  const spots=new Set(['who','what','here','home','player',...rows.map(p=>p?.name)])
+
+  // ---- Values. Each takes the value and where it stands.
+  const text=(max,tokens)=>(v,at)=>{
+   if(typeof v!=='string'||v.length>max)return bad(at,'must be text of at most '+max+' characters')
+   if(tokens)for(const [,k] of v.matchAll(/\{(\w+)\}/g))if(!vars.has(k)&&!facts.includes(k)&&!['left','gain','time'].includes(k))bad(at,'{'+k+'} is not a number of the game or a field of a signal')
+  }
+  const ref=(v,at)=>{if(!vars.has(v.slice(1)))bad(at,v+' is not in vars')}
+  const {num,span,flag,one,list,map,shape}=values(bad,ref)
   const name=(v,at)=>{if(typeof v!=='string'||!named.test(v))bad(at,'must be a simple name of letters and digits')}
   const tag=(v,at)=>{if(!tags.has(v))bad(at,'nothing in this game is called "'+v+'"')}
   const kind=(v,at)=>{if(typeof v!=='string'||!has(kinds,v))bad(at,'no kind "'+v+'"')}
@@ -138,12 +154,7 @@ globalThis.gameCheck=(()=>{
   const creature=(v,at)=>{if(find(species,v)<0)bad(at,'no animal "'+v+'"')}
   const fields={kind:(v,at)=>v==='player'||kind(v,at),move:list(num(-60,60,true),3,2),animal:creature,when,name,at:list(num(-400,400),3,2),near:place,ring,otherwise:ring,steep:num(.02,2),up,count:num(0,40,true),most:num(1,40),rack:num(1,8),grid:list(num(1,20),2,2),gap:num(.02,60),rise:num(0,20),turn:num(-360,360),speed:span(0,60),team,by:team,home:place}
   // ---- Models: what a game's own things look like, as simple solids.
-  const color=(v,at)=>{if(typeof v!=='string'||!/^#[0-9a-f]{6}$/i.test(v))bad(at,'must look like #83f6c4')}
-  const solid=(v,at)=>{
-   shape({shape:one(solids),at:list(num(-20,20),3,3),size:(o,here)=>(Array.isArray(o)?list(num(.01,40),3,3):num(.01,40))(o,here),turn:list(num(-360,360),3,1),color,top:num(0,3),thick:num(.005,5),shine:num(0,1),metal:num(0,1),glow:flag,spin:num(-3600,3600)},['shape','size','color'])(v,at)
-   if(plain(v)&&has(v,'top')&&v.shape!=='tube')bad(at,'only a tube has a top')
-   if(plain(v)&&has(v,'thick')&&v.shape!=='ring')bad(at,'only a ring has a thickness')
-  }
+  const solid=solidRule(bad)
   const model=shape({parts:list(solid,24,1)},['parts'])
   const site=shape({find:one(['water']),name,within:num(20,600),reach:num(0,100)},['find','name'])
   const lone=(v,at)=>{
@@ -217,5 +228,5 @@ globalThis.gameCheck=(()=>{
   }
   return problems
  }
- return {check,find,flies,swims,looks,solids,icons,signals,facts}
+ return {check,checkSolid:(v,at,bad)=>solidRule(bad)(v,at),find,flies,swims,looks,solids,icons,signals,facts}
 })()

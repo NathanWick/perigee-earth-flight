@@ -2071,18 +2071,21 @@ namespace batches{extern bool live;extern int dynamicStart;void pickScene();}
 namespace encounter{extern float fatigue;}
 #include "animal-care.h"
 namespace beasts{bool has(int);}
+// Creatures that arrive as data (recipe.h).
+namespace casts {bool has(int t);int skin(int t);V tone(int t);}
 void coat(int start,int type,float x,float y,float z,float yaw,float size,U id,float sleep=0,U contactId=0){
  if(size<=.025f)return;
- if(beasts::has(type))sleep=0; // It folds its own legs under.
+ const bool cast=casts::has(type);
+ if(beasts::has(type)||cast)sleep=0; // It folds its own legs under.
  // Butterflies, sharks, rays, catfish, whales, eels, squid, jellies, frogs, insects and
  // spiders have neither fur, feathers nor scales, so nothing is printed on them.
  const bool bare=type==11||type==12||type==23||type>=27&&type<=34||type==39||type==40||type>=45&&type<=56||type>=74&&type<=99||type>=140&&type<=143;
- bool texture=gpu&&!bare&&sq(x-X)+sq(y-Y)<=sq(31);
+ bool texture=gpu&&!bare&&(!cast||casts::skin(type)<3)&&sq(x-X)+sq(y-Y)<=sq(31);
  // Use the encounter ID on both sides of adoption. Alter lateral build
  // and coat tone very slightly without changing reach, height or stride.
  float width=(rand1(id+211)-.5f)*.105f;
  float tone=.93f+.13f*rand1(id+198),warmth=(rand1(id+902)-.5f)*.085f;
- U category=(type>=27&&type<=58||type==12||type==24)?1:
+ U category=cast?casts::skin(type)==1?2:casts::skin(type)==2?3:0:(type>=27&&type<=58||type==12||type==24)?1:
   type>=59&&type<=97||type==139?2:(type>=10&&type<=11||type>=21&&type<=23||type>=123&&type<=132)?3:0;
  float a=cos1(yaw),b=sin1(yaw);
  V anchor=toCam({x,y,z})+projectRay(geographic(modelTail)),dir=projectRay({a,b,0}),side=projectRay({-b,a,.0f}),top=projectRay({0,0,1});
@@ -3126,6 +3129,7 @@ void dolphin(float x,float y,float a,float t,U id){
 #include "zoo.h"
 #include "lives.h"
 #include "wild-view.h"
+#include "recipe.h"
 #include "companions.h"
 #include "content.h"
 #include "outposts.h"
