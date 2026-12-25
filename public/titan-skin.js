@@ -44,7 +44,9 @@ globalThis.titanShader=`
     ${globalThis.titanKinds?.paints||''}
     return col;
    }
-   vec3 titanSkin(vec3 col,vec4 hide,int family,vec3 rel){
+   // hide is the place on the limb, then the height over the feet right now.
+   // tall is the height this spot has on a body at rest.
+   vec3 titanSkin(vec3 col,vec4 hide,float tall,int family,vec3 rel){
     vec3 p=hide.xyz,dx=dFdx(rel),dy=dFdy(rel);
     float away=length(rel),m=max(.02,max(length(dx),length(dy)));
     vec3 n=cross(dx,dy);n/=max(1.e-9,length(n));if(dot(n,rel)>0.)n=-n;
@@ -81,7 +83,7 @@ globalThis.titanShader=`
      if(d>0.){float v=titanNoise(p/1.6);height+=.42*v*d;tone+=.20*(v-.5)*d;}
      // Grass and moss hold on where the rock faces up, thickest low down.
      float up=smoothstep(.30,.72,n.z),damp=titanNoise(p/37.+11.);
-     float moss=smoothstep(.36,.62,damp*.62+up*.42)*(1.-smoothstep(560.,900.,hide.w))*(1.-smoothstep(.55,.8,dot(col,vec3(.4))));
+     float moss=smoothstep(.36,.62,damp*.62+up*.42)*(1.-smoothstep(560.,900.,tall))*(1.-smoothstep(.55,.8,dot(col,vec3(.4))));
      col=mix(col,vec3(.235,.27,.125)*(.35+1.5*dot(col,vec3(.4))),moss*(.72-.56*yard));
      col*=mix(vec3(1.),vec3(1.09,1.,.88),.6*titanNoise(p/143.+3.));
      // Dark runs of water below the ledges.
@@ -92,7 +94,7 @@ globalThis.titanShader=`
      tone-=.17*smoothstep(.80,.96,bed)*(1.-smoothstep(.97,1.,bed))*SHOW(26.);
      tone-=.13*smoothstep(.62,.9,thin)*SHOW(7.);
      // Molten seams deep in the chest and throat, breathing slowly.
-     float core=smoothstep(330.,520.,hide.w)*(1.-smoothstep(760.,900.,hide.w));
+     float core=smoothstep(330.,520.,tall)*(1.-smoothstep(760.,900.,tall));
      float seam=abs(titanNoise(p/74.+vec3(3.,7.,1.))-.5)+.35*abs(titanNoise(p/23.)-.5);
      float width=.017+.35*min(.05,m/90.);
      float heat=(1.-smoothstep(width*.35,width,seam))*core*(1.-smoothstep(.62,.86,dot(col,vec3(.4)))),beat=.62+.38*sin(t*.55+p.z*.006);
@@ -105,7 +107,7 @@ globalThis.titanShader=`
      if(a>0.){float v=titanCrease(p/vec3(130.,130.,38.));height+=8.*v*a;tone+=.20*(v-.6)*a;}
      // Under the mane everything is hair: long streaks that run with the limb.
      // The head, hands and feet are bare.
-     float hair=smoothstep(215.,330.,hide.w)*(1.-step(3329.,p.z)*step(p.z,3645.));
+     float hair=smoothstep(215.,330.,tall)*(1.-step(3329.,p.z)*step(p.z,3645.))*(1.-step(3963.,p.z)*step(p.z,4597.));
      if(hair>0.){float wide=SHOW(9.),fine=SHOW(3.);
       float v=titanNoise(p/vec3(9.,9.,95.)),w=titanNoise(p/vec3(3.,3.,48.));
       fur=hair;height+=hair*(4.2*v*wide+1.2*w*fine);tone+=hair*(.42*(v-.5)*wide+.30*(w-.5)*fine);}
@@ -115,11 +117,11 @@ globalThis.titanShader=`
      if(d>0.){float v=titanNoise(p/vec3(1.8,1.8,4.));height+=.22*v*d;tone+=.14*(v-.5)*d;}
      gloss=(1.-hair)*(.16+.4*wet);polish=18.;
      // Mud dries pale on the shins and dust settles on the back.
-     col=mix(col,vec3(.36,.31,.24)*(.4+1.2*dot(col,vec3(.4))),.55*(1.-smoothstep(60.,330.,hide.w+70.*titanNoise(p/41.)))+.16*smoothstep(.3,.8,n.z));
+     col=mix(col,vec3(.36,.31,.24)*(.4+1.2*dot(col,vec3(.4))),.55*(1.-smoothstep(60.,330.,tall+70.*titanNoise(p/41.)))+.16*smoothstep(.3,.8,n.z));
      // Living light runs up through the folds toward the head.
      float line=abs(titanNoise(p/vec3(96.,96.,150.)+vec3(5.,1.,2.))-.5),width=.010+.35*min(.04,m/110.);
-     float beat=pow(.5+.5*sin(hide.w*.0125-t*1.02),5.);
-     float vein=(1.-smoothstep(width*.3,width,line))*smoothstep(180.,520.,hide.w);
+     float beat=pow(.5+.5*sin(tall*.0125-t*1.02),5.);
+     float vein=(1.-smoothstep(width*.3,width,line))*smoothstep(180.,520.,tall);
      glow+=vec3(.10,.68,.88)*vein*(.04+.6*beat)*(.16+.9*night);
     }else if(family==3){
      // Riveted boiler plate with rust at the seams. Measured on the skin

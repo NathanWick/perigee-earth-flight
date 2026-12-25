@@ -56,7 +56,7 @@ struct Region {
    U c=verts[n].c;
    // On the ground it is a rock like any other, only a little scorched.
    const U dim=lies[i][0]?(c>>1&0x7f7f7f)+(c>>2&0x3f3f3f):(c>>2&0x3f3f3f)+(c>>4&0xf0f0f);
-   verts[n].c=dim|(c>>24==0x40?0xff000000:c&0xff000000);
+   verts[n].c=(dim&~0x30303u)|(c&0x30303u)|(c>>24==0x40?0xff000000:c&0xff000000); // keeps its joint
   }
  }
 };
@@ -255,7 +255,7 @@ void colossus(float *q,int id){
  if(id<boned)memset(bones[id],0,sizeof bones[id]);
  if(rock)cairn(stance);else if(metal)beacon(stance);else if(bell)bellwether(stance);else vesper(stance);
  {Region faceRegion(id,1);Torso bent(id);Nod tilt(id);
- int from=count;V top=stance.head+axisZ*buildOf(stance).poll;if(bell)vane(top,id,death<0);else crown(top,id,death<0,stance);bind(id,from,SKULL,stance.head,bowOf(id));}
+ int from=count;V top=stance.head+axisZ*buildOf(stance).poll;if(bell)vane(top,id,death<0);else crown(top,id,death<0,stance);bind(id,from,SKULL,stance.head,bodyFrame());}
  fade=veil;
  tagged(id);
  // The jewel and pieces of the crown fly. The smoke is a blast (blast.js).

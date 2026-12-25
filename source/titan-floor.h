@@ -1,7 +1,9 @@
 // What the open hand of a Titan feels like underfoot. The hand is drawn once
 // more from above, and instead of a picture its triangles leave their height
 // in a grid: a cast of the very shape on screen, with every pad, joint and
-// claw. The open hand never changes shape, so one cast serves each kind.
+// claw. The grid is coarser than a boot, so a second look keeps the triangles
+// that lie on top, and boots stand on those. The open hand never changes shape,
+// so one cast serves each kind.
 namespace imprint {
 constexpr float cell=2.5f,left=-140,low=-240;constexpr int wide=176,deep=148;
 constexpr short none=-32768;
@@ -18,6 +20,44 @@ void sample(V a,V b,V c){
   short &h=height[now][j*wide+i];const float z=(a.z+(b.z-a.z)*u+(c.z-a.z)*v)*64;
   if(z>h)h=short(mx(-32000,mn(32000,z)));
  }
+}
+// The triangles on top, corners in 1/100 of a metre at size one around the
+// middle of the grid, and a list of them for every field of 8 by 8.
+constexpr float field=8,midX=80,midY=-55;constexpr int across=56,down=48,room=9000,links=60000;
+struct Tile {short at[9];};
+Tile tops[4][room];int topCount[4],firstLink[4][across*down+1];unsigned short link[4][links];
+bool closing; // the second look
+void stay(V a,V b,V c){
+ int &n=topCount[now];if(n>=room)return;
+ const V p[]={a*(1/unit),b*(1/unit),c*(1/unit)};
+ const float turn=(p[1].x-p[0].x)*(p[2].y-p[0].y)-(p[1].y-p[0].y)*(p[2].x-p[0].x);if(ab(turn)<1e-4f)return;
+ // Below everything around it, so nobody ever stands on it.
+ const float top=mx(p[0].z,mx(p[1].z,p[2].z));float low0=1e9f;bool seen=false;
+ const int x0=mx(0,fl((mn(p[0].x,mn(p[1].x,p[2].x))-left)/cell)),x1=mn(wide-1,fl((mx(p[0].x,mx(p[1].x,p[2].x))-left)/cell)+1),y0=mx(0,fl((mn(p[0].y,mn(p[1].y,p[2].y))-low)/cell)),y1=mn(deep-1,fl((mx(p[0].y,mx(p[1].y,p[2].y))-low)/cell)+1);
+ for(int j=y0;j<=y1;j++)for(int i=x0;i<=x1;i++){const short h=height[now][j*wide+i];if(h==none){seen=true;low0=-1e9f;}else low0=mn(low0,h/64.f);}
+ if(x0>x1||y0>y1||!seen&&top<low0-.05f)return;
+ Tile &t=tops[now][n];
+ for(int i=0;i<3;i++){
+  const float v[]={p[i].x-midX,p[i].y-midY,p[i].z};
+  for(int j=0;j<3;j++){if(ab(v[j])>320)return;t.at[3*i+j]=short(fl(v[j]*100+.5f));}
+ }
+ n++;
+}
+// Which fields a triangle touches.
+template<class F> void fields(const Tile &t,F each){
+ const auto lo=[&](int j){return mn(t.at[j],mn(t.at[3+j],t.at[6+j]))*.01f;};const auto hi=[&](int j){return mx(t.at[j],mx(t.at[3+j],t.at[6+j]))*.01f;};
+ const int x0=mx(0,fl(lo(0)/field)+across/2),x1=mn(across-1,fl(hi(0)/field)+across/2),y0=mx(0,fl(lo(1)/field)+down/2),y1=mn(down-1,fl(hi(1)/field)+down/2);
+ for(int y=y0;y<=y1;y++)for(int x=x0;x<=x1;x++)each(y*across+x);
+}
+void sortOut(){
+ int *f=firstLink[now];for(int i=0;i<=across*down;i++)f[i]=0;
+ for(int i=0;i<topCount[now];i++)fields(tops[now][i],[&](int q){f[q+1]++;});
+ for(int i=0;i<across*down;i++)f[i+1]+=f[i];
+ if(f[across*down]>links){topCount[now]=0;for(int i=0;i<=across*down;i++)f[i]=0;return;}
+ for(int i=topCount[now]-1;i>=0;i--)fields(tops[now][i],[&](int q){link[now][--f[q+1]]=i;});
+ // Each start now sits one place too far on.
+ for(int i=0;i<across*down;i++)f[i]=f[i+1];
+ int all=0;for(int i=0;i<topCount[now];i++)fields(tops[now][i],[&](int){all++;});f[across*down]=all;
 }
 // The rest of a Titan bends as it moves, so its skin is taken fresh every time
 // somebody walks on it: the triangles within a few steps of them, around them.
@@ -44,9 +84,9 @@ float along(V from,V way,float limit){
 struct Taking {
  bool was;Taking(int kind):was(taking){taking=open&&kind>=0;}~Taking(){taking=was;}
 };
-void take(V a,V b,V c){if(walking)keep(a,b,c);else if(taking)sample(a,b,c);}
+void take(V a,V b,V c){if(walking)keep(a,b,c);else if(taking){if(closing)stay(a,b,c);else sample(a,b,c);}}
 // Plain and lowered detail differ by metres, so the cast follows the drawing.
-int grade(){return params[144]==2?2:1;}
+int grade(){return (params[144]==2?2:1)+(gpu?2:0);}
 bool known(int kind){return made[kind]==grade();}
 // Height over the plane of the palm, or -1000 beside the hand.
 float at(int kind,float a,float b){
@@ -57,4 +97,19 @@ float at(int kind,float a,float b){
  float sum=0,all=0;for(int n=0;n<4;n++)if(q[n]!=none){sum+=q[n]*w[n];all+=w[n];}
  return all<.5f?-1000:sum/(all*64);
 }
+// The drawn skin itself, to the centimetre. Outside it the cast answers.
+float skinAt(int kind,float a,float b){
+ const float x=a-midX,y=b-midY;const int i=fl(x/field)+across/2,j=fl(y/field)+down/2;float best=-1000;
+ if(i>=0&&j>=0&&i<across&&j<down){
+  const int q=j*across+i;
+  for(int n=firstLink[kind][q];n<firstLink[kind][q+1];n++){
+   const short *t=tops[kind][link[kind][n]].at;const float px=x*100-t[0],py=y*100-t[1],ux=t[3]-t[0],uy=t[4]-t[1],vx=t[6]-t[0],vy=t[7]-t[1],det=ux*vy-uy*vx;
+   if(det==0)continue;
+   const float u=(px*vy-py*vx)/det,v=(ux*py-uy*px)/det;if(u<-.002f||v<-.002f||u+v>1.002f)continue;
+   best=mx(best,(t[2]+(t[5]-t[2])*u+(t[8]-t[2])*v)*.01f);
+  }
+ }
+ return best>-900?best:at(kind,a,b);
+}
+API(handTiles) int handTiles(int kind){return topCount[kind]*100000+firstLink[kind][across*down];}
 }

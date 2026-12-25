@@ -714,11 +714,12 @@ const alpine=(()=>{
    out float receiveSun;
    out vec3 pelage;
    uniform vec4 titan[12];
-   uniform vec4 titanBone[52];
+   // Four Titans of 22 joints: three rows from the eye to the skin, then how
+   // high the joint sits on a body at rest (bind in titan-body.h).
+   layout(std140) uniform TitanBones{vec4 titanBone[352];};
    uniform float titanMist[12];
    uniform float titanSize[12];
    uniform vec4 titanTurn[12];
-   uniform vec2 titanTwist[4];
    out vec4 titanHide;
    out vec2 flank;
    uniform vec2 rimStep;
@@ -761,34 +762,30 @@ const alpine=(()=>{
      pelage=vec3(float(bits&15)/8.,along[bits>>6]/1.3,-80.-float((bits>>4)&3));receiveSun=1.;
     }
     // Codes 66..77 tag only dynamic, non-emissive giant triangles. The low
-    // bits of red and green name the joint. Rock, hide and windows are laid
-    // out from that joint, so they swing with the limb.
+    // bits of the color name the joint. Rock, hide and windows are laid out
+    // from that joint, so they swing, turn and roll with the limb.
     if(pass==0&&color.a>.257&&color.a<.304){
      ivec4 v=ivec4(color*255.+.5);
-     int who=v.a-66,joint=(v.r&3)+4*(v.g&3);
+     int who=v.a-66,joint=(v.r&3)+4*(v.g&3)+16*(v.b&3);
      vec4 frame=titan[who];
      float family=floor(frame.w/16.),a=frame.w-16.*family;
      vec3 d=axes*pos-frame.xyz;
      // A limb that came off lies any way it fell.
      vec4 turn=titanTurn[who];d-=2.*cross(turn.xyz,turn.w*d-cross(turn.xyz,d));
      vec3 q=vec3(mat2(cos(a),-sin(a),sin(a),cos(a))*d.xy,d.z);
-     titanHide.w=d.z;
+     titanHide.w=d.z;flank.x=d.z;
      // Other kinds than those with legs give their place on the skin in the
      // color itself: part, along, around and light (titan-kinds.js).
      if(family>3.5)q=vec3(v.rgb);
      else if(who<4){
-      vec4 at=titanBone[who*13+joint];
-      q-=at.xyz;
-      // The waist turns everything above it, and the neck the head.
-      float way=joint==0||joint>6?titanTwist[who][joint==11?1:0]:0.;
-      q.xy=mat2(cos(way),-sin(way),sin(way),cos(way))*q.xy;
-      float c=cos(at.w),n=sin(at.w);
-      q.xz=vec2(c*q.x+n*q.z,c*q.z-n*q.x);
+      int at=4*(who*22+min(joint,21));vec4 g=vec4(axes*pos,1.);
+      q=vec3(dot(titanBone[at],g),dot(titanBone[at+1],g),dot(titanBone[at+2],g));
+      flank.x=titanBone[at+3].x+q.z;
       q.z+=float(joint)*317.;
      }
      titanHide.xyz=q;
      // Below half size the skin shrinks with the body.
-     if(titanSize[who]<.5&&family<3.5)titanHide/=titanSize[who];
+     if(titanSize[who]<.5&&family<3.5){titanHide/=titanSize[who];flank.x/=titanSize[who];}
      // Hidden by mist while it arrives and at the edge of sight.
      pelage=vec3(titanMist[who],0.,6.+family);
      receiveSun=1.;
@@ -1373,7 +1370,7 @@ const alpine=(()=>{
      }
     }
     if(pelage.z>5.5){
-     col=mix(titanSkin(col,titanHide,int(pelage.z-5.5),axes*point),surfaceHorizon.rgb,min(1.,pelage.x*1.06));
+     col=mix(titanSkin(col,titanHide,flank.x,int(pelage.z-5.5),axes*point),surfaceHorizon.rgb,min(1.,pelage.x*1.06));
     }else if(pelage.z>.5){
      // Fur follows the spine, feather barbs lean, scales interlock.
      vec2 uv=pelage.xy;
@@ -1645,7 +1642,10 @@ const alpine=(()=>{
   const handoff=loc('handoff'),horizon=loc('surfaceHorizon')
   let pitsMoved=false
   const skyline=new Float32Array(m.memory.buffer,m.surfaceHorizon(),4)
-  const giantLoc=loc('titan[0]'),titan=new Float32Array(48),boneLoc=loc('titanBone[0]'),bones=new Float32Array(m.memory.buffer,m.boneData(),208),mistLoc=loc('titanMist[0]'),mists=new Float32Array(12),sizeLoc=loc('titanSize[0]'),sizes=new Float32Array(12),twistLoc=loc('titanTwist[0]'),twists=new Float32Array(8),gaits=new Float32Array(m.memory.buffer,m.gaitData(),48),turnLoc=loc('titanTurn[0]'),turns=new Float32Array(48),lies=new Float32Array(m.memory.buffer,m.giantLies(),72),shadeLoc=loc('titanShade[0]'),shadesLoc=loc('titanShades'),shades=new Float32Array(32),footing=new Float32Array(m.memory.buffer,m.footData(),48),actors=new Float32Array(m.memory.buffer,m.giantBuffer(),192)
+  const giantLoc=loc('titan[0]'),titan=new Float32Array(48),bones=new Float32Array(m.memory.buffer,m.boneData(),64*m.boneCount()),boneRoom=gl.createBuffer(),mistLoc=loc('titanMist[0]'),mists=new Float32Array(12),sizeLoc=loc('titanSize[0]'),sizes=new Float32Array(12),turnLoc=loc('titanTurn[0]'),turns=new Float32Array(48),lies=new Float32Array(m.memory.buffer,m.giantLies(),72),shadeLoc=loc('titanShade[0]'),shadesLoc=loc('titanShades'),shades=new Float32Array(32),footing=new Float32Array(m.memory.buffer,m.footData(),48),actors=new Float32Array(m.memory.buffer,m.giantBuffer(),192)
+  // Slot 3 belongs to rocks.js.
+  gl.bindBuffer(gl.UNIFORM_BUFFER,boneRoom);gl.bufferData(gl.UNIFORM_BUFFER,bones.byteLength,gl.DYNAMIC_DRAW)
+  gl.uniformBlockBinding(program,gl.getUniformBlockIndex(program,'TitanBones'),4);gl.bindBufferBase(gl.UNIFORM_BUFFER,4,boneRoom)
   const chartScaleLoc=loc('chartEast'),terrain=loc('terrain'),focal=loc('focal'),camera=loc('camera'),axes=loc('axes'),rain=loc('wet'),airLayer=loc('airLayer'),offworld=loc('offworld'),lunarChart=loc('lunarChart'),pitGrid=loc('pitGrid[0]'),pits=globalThis.groundId===1&&typeof regolith!=='undefined'?regolith.maps(gl,[1,4,16,64,256],5,mobile?512:1024):null,clarity=loc('clarity')
   const truckFrame=loc('truckFrame'),truckOffset=loc('truckOffset')
   const slope=loc('sunSlope'),ambient=loc('ambient'),lightVectors=loc('emitters[0]'),hearth=loc('hearth[0]'),nFire=loc('fireCount'),lights=new Float32Array(64)
@@ -2372,7 +2372,6 @@ const alpine=(()=>{
      const j=i*16,b=i*4
      titan[b]=(actors[j]-x)*east;titan[b+1]=actors[j+1]-y;titan[b+2]=actors[j+2]-config[123]
      titan[b+3]=((actors[j+4]%(2*Math.PI)+2*Math.PI)%(2*Math.PI))+16*actors[j+5]
-     if(i<4){twists[2*i]=gaits[12*i+11];twists[2*i+1]=gaits[12*i+11]+gaits[12*i+7]}
      mists[i]=Math.max(1-smooth(0,1,actors[j+12]),giants.haze(p.h,Math.hypot(titan[b],titan[b+1]),clearAir(p)));sizes[i]=actors[j+3]
      if(lies[6*i])turns.set(lies.subarray(6*i+1,6*i+5),b);else turns.set([0,0,0,1],b)
      // The two nearest giants throw a shadow over the whole valley.
@@ -2386,7 +2385,7 @@ const alpine=(()=>{
       shaded++
      }
     }
-    gl.uniform4fv(giantLoc,titan);gl.uniform4fv(boneLoc,bones);gl.uniform1fv(mistLoc,mists);gl.uniform1fv(sizeLoc,sizes);gl.uniform4fv(turnLoc,turns);gl.uniform2fv(twistLoc,twists)
+    gl.uniform4fv(giantLoc,titan);gl.bindBuffer(gl.UNIFORM_BUFFER,boneRoom);gl.bufferSubData(gl.UNIFORM_BUFFER,0,bones);gl.uniform1fv(mistLoc,mists);gl.uniform1fv(sizeLoc,sizes);gl.uniform4fv(turnLoc,turns)
     if(shaded)gl.uniform4fv(shadeLoc,shades)
    }
    gl.uniform1i(shadesLoc,shaded)
@@ -3213,8 +3212,11 @@ const alpine=(()=>{
  }
  // Render-only targets. Travel speed, collision response and aim are still
  // governed by the walk tick. Use the interpolated eye before the chase offset.
+ // Somebody who walks on a Titan, in its hand or anywhere up there that isn't a
+ // wall. Its skin is their ground then, and each boot finds its own spot on it.
+ const onTitan=()=>typeof giants!=='undefined'&&s.climb&&!s.climb.mount&&!(s.climb.up>0)&&!(s.climb.road&&!(Math.hypot(s.climb.plane?.[3],s.climb.plane?.[4])<.8))
  function footwork(p,third,speed,facing){
-  const [x,y]=local(p),base=height(p),eye=base+p.h
+  const [x,y]=local(p),aloft=onTitan(),base=aloft?s.feet:height(p),eye=base+p.h
   const [rx,ry]=facing==null?p.basis[0]:[Math.cos(facing),-Math.sin(facing)],fx=-ry,fy=rx
   const dx=speed>.01?s.east/speed:fx,dy=speed>.01?s.north/speed:fy
   const across=dx*rx+dy*ry,along=dx*fx+dy*fy
@@ -3222,8 +3224,9 @@ const alpine=(()=>{
   // A floating stride lifts both boots off the ground and opens the legs.
   const lope=footLope(s,speed,phase),span=bootReach(s,speed,third)
   const pivot=third&&facing!=null&&s.orbitReturn?Math.min(1,Math.abs(s.walkOrbit)*2):0
-  const stones=(p.body||0)!==(globalThis.groundId||0)?[]:steppingStones(x,y)
+  const stones=aloft||(p.body||0)!==(globalThis.groundId||0)?[]:steppingStones(x,y)
   function floor(e,n){
+   if(aloft){const z=giants.palm(x+e,y+n);return z>base-1.2?Math.max(base-.5,Math.min(base+.5,z+.03)):base-.05}
    if((p.body||0)!==(globalThis.groundId||0))return height(p,e,n)
    return stoneTop(stones.rocks,x+e,y+n,treadHeight(x+e,y+n,base))
   }
@@ -3429,13 +3432,13 @@ const alpine=(()=>{
   }
   const driven=!p.crewBody&&globalThis.mounts?.driving
   if(driven)off=mounts.lens(p,config[21]+p.h)
-  const grounded=!hop&&!s.riding&&!s.wings&&!s.swim&&!s.gliding&&!s.falling&&!s.climb&&s.jump<=0&&!p.sitting
+  const grounded=!hop&&!s.riding&&!s.wings&&!s.swim&&!s.gliding&&!s.falling&&(!s.climb||onTitan())&&s.jump<=0&&!p.sitting
   const facing=grounded&&third&&s.walkOrbit?s.yaw-s.walkOrbit:null
   const hold=(s.scramble||s.lower)&&!hop?grips(p,third):null
   const boots=hold?hold.boots:grounded?footwork(p,third,speed,facing):null
   const turn=hold?hold.turn:facing==null?0:facing-p.yaw
-  const rise=chase&&third&&!p.crewBody&&!driven?steady(p,hold?null:boots,speed):0
-  settleBoots(p,boots,(p.crewBody?'crew':'own')+third,hold?'climb':p.tread?'tread':p.steps?'steps':'stride',p.tread?.via?11:p.tread?4.8:4)
+  const rise=chase&&third&&!p.crewBody&&!driven?steady(p,hold||s.climb?null:boots,speed):0
+  settleBoots(p,boots,(p.crewBody?'crew':'own')+third,hold?'climb':s.climb?'titan':p.tread?'tread':p.steps?'steps':'stride',p.tread?.via?11:p.tread?4.8:4)
   return {driven,rise,hop,speed,fly,cruise,pitch:p.pitch,off,sitting:p.sitting,useReach:p.useReach,useHand:p.useHand,boots,hold,turn,crouch:(p.crouch||0)/crouchDrop}
  }
  // The stride, planned footholds, stairs and climbs each say where the boots
