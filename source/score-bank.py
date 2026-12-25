@@ -15,7 +15,7 @@ import numpy as np
 SR = 24000
 rng = np.random.default_rng(327)
 OUT = Path(__file__).resolve().parent.parent / 'public' / 'audio'
-VERSION = 402
+VERSION = 404
 
 
 def n(seconds): return int(seconds * SR)
@@ -81,13 +81,6 @@ def section(midi, seconds, attack, release, players=7, peaks=VIOLA, **how):
         x[:late] = 0
         out += np.sqrt([[1 - side], [side]]) * x
     return out
-
-
-def drone(midi, seconds):
-    """Low basses holding a fifth. Never still, never quite a chord."""
-    a = section(midi, seconds, 3, 5, 4, CELLO, slope=1.1, vibrato=.001, top=1500, breath=.008)
-    b = section(midi + 7, seconds, 4, 5, 3, CELLO, slope=1.35, vibrato=.001, top=1100, breath=.004)
-    return a + .5 * b
 
 
 def tremolo(midi, seconds):
@@ -220,19 +213,6 @@ def tread(seconds):
     return out * np.minimum(1, t / .008)
 
 
-def flute(midi, seconds):
-    """One wooden flute, near enough to hear the breath."""
-    size, f0 = n(seconds), hz(midi)
-    t = np.arange(size) / SR
-    env = swell(seconds, .16, 1.1)
-    f = f0 * (1 + .0012 * wander(size, 3) + .0032 * np.clip((t - .5) / .8, 0, 1) * np.sin(2 * np.pi * 4.8 * t))
-    p = 2 * np.pi * np.cumsum(f) / SR
-    x = sum(level * env ** k * np.sin(k * p + k) for k, level in ((1, 1), (2, .3), (3, .1), (4, .035)))
-    air = band(rng.standard_normal(size), f0 * .9, f0 * 2.4)
-    x = x + .07 * air / air.std() * (env + .8 * np.exp(-t / .07))
-    return np.stack([.9 * x, x]) * (env + 0)
-
-
 def horn(midi, seconds):
     """Two horns, round and far back. Louder also means brighter."""
     size, f0 = n(seconds), hz(midi)
@@ -243,19 +223,6 @@ def horn(midi, seconds):
         x = sum(np.exp(-k * f0 / 620) * env ** (1 + .28 * k) * np.sin(k * p + .5 * k) for k in range(1, 14))
         out += np.sqrt([[.38 + .24 * i], [.62 - .24 * i]]) * x
     return out
-
-
-def harp(midi, seconds):
-    """A string plucked with the soft of the finger."""
-    size, f0 = n(seconds), hz(midi)
-    t, x = np.arange(size) / SR, np.zeros(n(seconds))
-    ring = 1.5 * (110 / f0) ** .3
-    for k in range(1, int(min(4200, SR * .45) / f0) + 1):
-        f = k * f0 * np.sqrt(1 + 6e-5 * k * k)
-        x += np.sin(np.pi * k * .38) / k ** 1.25 * np.exp(-t / ring * (1 + .42 * (k - 1))) * np.sin(2 * np.pi * f * t)
-    x += .02 * band(rng.standard_normal(size), 200, 1500) * np.exp(-t / .012)
-    side = .35 + .3 * np.clip((midi - 40) / 40, 0, 1)
-    return np.sqrt([[1 - side], [side]]) * x * np.minimum(1, t / .003)
 
 
 def choir(midi, seconds):
@@ -307,9 +274,8 @@ def hall(x, seconds=2.6, wet=.3, bright=3200):
 # name: [(midi, sound, seconds kept)]. A note is played up to five semitones
 # from where it was made, so three of them cover the range of a section.
 notes = {
-    'strings': [(m, hall(section(m, 8.4, 2.4, 3.2)), 9.6) for m in (45, 54, 63)],
-    'cello': [(m, hall(section(m, 4.4, .28, 1.4, 2, CELLO, onset=.5, vibrato=.0045), wet=.35), 5.4) for m in (53, 62)],
-    'drone': [(36, hall(drone(36, 13), wet=.15), 13.5)],
+    'strings': [(m, hall(section(m, 8.4, 2.4, 3.2)), 9.6) for m in (43, 51, 59)],
+    'cello': [(m, hall(section(m, 4.4, .28, 1.4, 2, CELLO, onset=.5, vibrato=.0045), wet=.35), 5.4) for m in (38, 45, 52)],
     'tremolo': [(m, hall(tremolo(m, 5.4), wet=.2), 6.2) for m in (47, 56)],
     'glass': [(80, hall(glass(80, 7.5), wet=.5), 8.8)],
     'heart': [(36, hall(skin(92, 62, .9, .15, .3), wet=.12), 1.1)],
@@ -323,10 +289,8 @@ notes = {
     'beast': [(35, hall(beast(7), 3.4, .3, 1500), 8.6)],
     'stone': [(33, hall(stone(6.6), 3.4, .3, 1500), 8.2)],
     'bell': [(43, hall(bell(8), 3.4, .25), 8.6)],
-    'flute': [(m, hall(flute(m, 3.8), 3, .5), 5.2) for m in (68, 76)],
     'horn': [(m, hall(horn(m, 3.8), 3.2, .5, 2400), 5.2) for m in (45, 54, 63)],
-    'harp': [(m, hall(harp(m, 3.4), 2.8, .35), 3.6) for m in (41, 50, 59, 67, 75)],
-    'choir': [(m, hall(choir(m, 7), 3.4, .5), 8.2) for m in (55, 63)],
+    'choir': [(m, hall(choir(m, 7), 3.4, .5), 8.2) for m in (48, 57)],
     'grumble': [(36, hall(grumble(6), 3.4, .3, 1200), 7.4)],
     'tread': [(33, hall(tread(4.4), 3.4, .3, 1200), 5.6)],
 }

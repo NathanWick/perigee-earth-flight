@@ -92,10 +92,10 @@ store={};ac=fresh();assert.equal(music.volume,60)
 run(ac,1);await new Promise(r=>setTimeout(r,5));assert.equal(fetched,1);assert(music.ready)
 
 // Each mood sounds only calm voices, and stays sparse enough for any computer.
-const calmVoices=['strings','cello','flute','horn','harp','choir','grumble','drone','glass','tick','tock','watch','clunk']
+const calmVoices=['heart','stroke','strings','cello','choir','grumble','glass','tick','tock','watch','clunk']
 for(const [name,f] of Object.entries({dawn:{light:'dawn'},day:{},dusk:{light:'dusk'},night:{light:'night'},...Object.fromEntries('town sky rain snow storm titan deep water space'.split(' ').map(k=>[k,{place:k}]))})){
  run(ac,12,f);const list=run(ac,75,f)
- assert.equal(music.mood,name);assert(list.every(n=>calmVoices.includes(voice(n))||/storm|titan/.test(name)&&/^(stroke|drum)$/.test(voice(n))),name)
+ assert.equal(music.mood,name);assert(list.every(n=>calmVoices.includes(voice(n))||/storm|titan|sky|space|rain|deep/.test(name)&&/^(drum|beast)$/.test(voice(n))),name)
  assert(list.length>20,name+' is worth hearing')
  for(let t=now-60;t<now;t+=1)assert(list.filter(n=>n.at<=t&&n.at+n.length/n.rate>t).length<=26,name+' voices')
 }
@@ -115,24 +115,23 @@ for(let t=now-600;t<now;t++)sounding+=day.some(n=>n.at<=t&&n.at+n.length/n.rate>
 assert(sounding>90&&sounding<450,'music for '+sounding+' of 600 s')
 // Every note stays close to the pitch it was made at, or it sounds false.
 for(const m of Object.values(music.moods)){
- assert(m.level<=1&&m.beat>=.7&&m.rest[0]>=20&&music.modes[m.mode])
- for(const [v] of m.lead)assert(scoreBank.takes[v]);for(const f of m.forms)assert(f==='air'||music.tune[f])
+ assert(m.drive>.1&&m.drive<.7&&m.rest[0]>=20&&scoreBank.takes[m.pad[0]])
+ for(const f of m.forms)assert(['bass','air','both','sung'].includes(f))
 }
-for(const {home,scale} of Object.values(music.modes))for(const d of scale)assert([0,2,4,6,7,9,11].includes((home+d)%12),'one scale')
-// The tune fills its eight bars, and no two of its notes overlap.
-for(const bars of Object.values(music.tune)){assert.equal(bars.length,8);for(const b of bars)assert.equal(b.reduce((at,[t,,l])=>{assert.equal(t,at);return at+l},0),4)}
-// It is one theme: the same steps, up or down, whoever sings and wherever.
-const sung=(f,voices)=>{for(let k=0;k<40;k++){run(ac,30,{after:1});const l=run(ac,200,f).filter(n=>voices.includes(voice(n))).sort((a,b)=>a.at-b.at);if(l.length>10)return l}}
-assert(sung({light:'dawn'},['flute','cello']));assert(sung({place:'space'},['horn','flute']))
-// Pads hold on to a note while its chord allows, so they are few.
-assert(count(run(ac,60,{light:'dawn'}),'strings')<60)
+// The call fills its eight bars, and no two of its notes overlap.
+assert.equal(music.call.length,8);for(const b of music.call)assert.equal(b.reduce((at,[t,,l])=>{assert.equal(t,at);return at+l},0),4)
 assert([...day].every(n=>n.rate>.74&&n.rate<1.35))
+// The heart is the theme. Wherever there is music it beats, slow and far away
+// where it is calm, and quicker where it is not.
+const beats=(f)=>{run(ac,150,f);let best=[];for(let k=0;k<30&&best.length<30;k++)best=run(ac,40,f).filter(n=>voice(n)==='heart');return best.length/40}
+const pace=Object.fromEntries('dawn storm titan'.split(' ').map(k=>[k,beats(k==='dawn'?{light:k}:{place:k})]))
+assert(pace.dawn>.7&&pace.dawn<pace.storm&&pace.storm<=pace.titan*1.1,'a heart that knows how things stand: '+JSON.stringify(pace))
 
-// Something hunts: bows, then a pulse, then a chase. A glimpse is only bows.
-let list=run(ac,20,{danger:.25});assert(count(list,'tremolo')>0);assert.equal(count(list,'heart'),0)
-list=run(ac,20,{danger:.55});const slow=count(list,'heart');assert(slow>10);assert(ticks(list).length>8&&ticks(list).length<48,'the clock joins the chase in turns');assert.equal(count(list,'drum'),0)
+// Something hunts: bows that cannot agree, a quicker heart, then a chase.
+let list=run(ac,20,{danger:.25});assert(count(list,'tremolo')>0);const faint=count(list,'heart');assert(faint>0,'danger ends a rest')
+list=run(ac,20,{danger:.55});const slow=count(list,'heart');assert(slow>10&&slow>=faint);assert(ticks(list).length>8&&ticks(list).length<48,'the clock joins the chase in turns');assert(count(list,'drum')<4)
 list=run(ac,20,{danger:1});assert(count(list,'heart')>slow&&count(list,'stroke')>10&&count(list,'drum')>3)
-run(ac,14,{});list=run(ac,20,{});assert.equal(count(list,'heart')+count(list,'stroke'),0);assert(count(list,'strings')>0,'the calm comes back')
+run(ac,16,{});list=run(ac,20,{});assert(count(list,'heart')>8&&count(list,'heart')<slow&&count(list,'horn')+count(list,'tremolo')===0,'the heart settles and goes on')
 
 // Before a blast only a light watch, about once a second, then three empty
 // seconds. The count follows the blast, not the frame.
@@ -143,7 +142,7 @@ run(ac,60,{});started=[]
 
 // The held breath: not one new note, and the line is closed. Then it returns.
 run(ac,10,{danger:.8});assert.equal(run(ac,20,{hush:1,danger:.8}).length,0)
-list=run(ac,15,{after:1});assert.equal(music.mood,'after');assert(list.length>0&&list.filter(n=>!clock(n)).length<12)
+list=run(ac,15,{after:1});assert.equal(music.mood,'after');assert(list.length>0&&list.filter(n=>!clock(n)).length<45)
 
 // The clock stops for a blast too, and starts again slowly.
 assert(ticks(list).length<9)

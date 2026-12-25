@@ -1,56 +1,41 @@
-// Music for the moment. It is not a recording: single notes of strings, flute,
-// horn, harp, choir and drum (audio/score.mp3) are put together while you play.
+// Music for the moment. It is not a recording: single notes of low strings,
+// horn, choir and drum (audio/score.mp3) are put together while you play.
 // moment.js says how things feel, and the tables below say how that sounds.
 //
-// There is one theme for the whole game: a clock, the low voice of a Titan,
-// and a tune that rises a fifth and walks back down. Every place, hour,
-// weather and fight plays its own part of it. A new place keeps the bar the
-// old one was in, so the music changes its clothes and never starts over.
+// There is one theme for the whole game, and it is a heartbeat over a deep
+// bass. `drive`, from 0 to 1, is how hard it goes. A quiet morning is the same
+// music as a fight, with the same heart far behind it, so any place can grow
+// into any other without a seam and nothing ever starts over.
 globalThis.music=(()=>{
  const key='nmc.music'
- // The theme: eight bars of four beats. Each bar lists [beat, degree of the
- // scale, beats held], and `answer` is what may be sung in its place.
- const tune={
-  theme:[[[0,1,2],[2,5,2]],[[0,4,1],[1,3,1],[2,2,2]],[[0,3,2],[2,6,2]],[[0,5,4]],
-   [[0,1,2],[2,5,2]],[[0,6,1],[1,5,1],[2,3,2]],[[0,4,1],[1,3,1],[2,2,2]],[[0,1,4]]],
-  answer:[[[0,3,4]],[[0,2,2],[2,4,2]],[[0,8,3],[3,7,1]],[[0,5,4]],
-   [[0,6,3],[3,5,1]],[[0,3,4]],[[0,4,2],[2,2,2]],[[0,1,4]]]
- }
- // What stands under each bar. Both share the notes of the village bells, so
- // light and dark parts can follow each other anywhere.
- const modes={
-  major:{home:67,scale:[0,2,4,5,7,9,11],under:[1,5,6,3,4,6,2,1]},
-  minor:{home:64,scale:[0,2,3,5,7,8,10],under:[1,7,6,3,4,1,5,1]}
- }
- // Harp figures, in steps of the chord from its lowest note: [beat, step].
- const figures={
-  flow:[[0,0],[.5,1],[1,2],[1.5,3],[2,4],[2.5,3],[3,2],[3.5,1]],
-  slow:[[0,0],[1,2],[2,4],[3,3]],
-  drops:[[.5,5],[1.5,4],[2,6],[3.5,3]],
-  stars:[[0,6],[1.5,5],[3,7]],
-  run:[[0,0],[.5,2],[1,3],[1.5,4],[2,5],[2.5,4],[3,3],[3.5,2]],
-  steps:[[0,0],[1,2],[1.5,3],[2,1],[3,2]]
- }
- // The parts. beat: seconds. lead: who sings, in turn, as [voice, octaves].
- // forms: what each eight bars bring. `air` has no tune at all. pad: who holds
- // the chords. low: a held bass. grumble: how loud the Titan breathes under
- // it. tick: a clock comes and goes. [beats a tick, pitch, level, which].
- // rest: seconds of nothing, because music that never stops is soon a noise.
+ // E natural minor, whose notes are those of the village bells. What the bass
+ // stands on, bar by bar, and the call that the horns make over it in a chase:
+ // [beat, degree of the scale, beats held].
+ const scale=[0,2,3,5,7,8,10],under=[1,7,6,3,4,1,5,1]
+ const call=[[[0,1,2],[2,5,2]],[[0,4,1],[1,3,1],[2,2,2]],[[0,3,2],[2,6,2]],[[0,5,4]],
+  [[0,1,2],[2,5,2]],[[0,6,1],[1,5,1],[2,3,2]],[[0,4,1],[1,3,1],[2,2,2]],[[0,1,4]]]
+ // The parts. drive: how hard the heart goes while nothing threatens. pad: who
+ // breathes above the bass, and how loud. grumble: how loud the Titan is under
+ // it. forms: what each eight bars bring besides the heart. `bass` is only the
+ // bass, `air` only the held notes, `both` is both, and in `sung` a cello hums
+ // the beginning of the call. tick: a clock comes and goes. [beats a tick,
+ // pitch, level, which]. rest: seconds of nothing, because music that never
+ // stops is soon a noise.
  const moods={
-  dawn:{mode:'major',beat:1.05,lead:[['flute',0],['cello',-1]],forms:['theme','air','answer','theme','air'],harp:'flow',pluck:.75,pad:'strings',low:.4,tick:[1,64,.7,'watch'],level:1,verses:4,rest:[40,80],soon:3},
-  day:{mode:'major',beat:1.12,lead:[['cello',-1],['flute',0]],forms:['theme','air','answer','air'],harp:'slow',pluck:.8,pad:'strings',tick:[1,62,.55,'watch'],level:.85,verses:3,rest:[80,150]},
-  dusk:{mode:'major',beat:1.15,lead:[['horn',-1],['cello',-1]],forms:['theme','answer','air','theme'],harp:'slow',pluck:.7,pad:'strings',low:.6,grumble:.3,tick:[1,58,.7,'wall'],level:.95,verses:4,rest:[50,100],soon:4},
-  night:{mode:'minor',beat:1.35,lead:[['flute',0],['cello',-1]],forms:['air','theme','air','answer'],harp:'stars',pluck:.5,pad:'choir',low:.5,grumble:.45,tick:[1,57,.75,'wall'],level:.8,verses:3,rest:[70,140]},
-  town:{mode:'major',beat:.9,lead:[['flute',0],['horn',-1]],forms:['theme','air','answer','air'],harp:'steps',pluck:.9,pad:'strings',tick:[1,64,.7,'watch'],level:.8,verses:3,rest:[90,160]},
-  sky:{mode:'major',beat:.72,lead:[['horn',-1],['flute',0]],forms:['theme','answer','air'],harp:'run',pluck:.85,pad:'strings',low:.7,level:1,verses:5,rest:[30,70],soon:4},
-  rain:{mode:'minor',beat:1.1,lead:[['cello',-1],['flute',0]],forms:['theme','air','answer','air'],harp:'drops',pluck:.75,pad:'strings',low:.35,grumble:.25,tick:[1,60,.6,'wall'],level:.85,verses:4,rest:[40,90],soon:5},
-  snow:{mode:'major',beat:1.3,lead:[['flute',0]],forms:['air','theme','air','answer'],harp:'stars',pluck:.8,pad:'choir',shine:.6,tick:[1,66,.6,'watch'],level:.8,verses:4,rest:[50,100],soon:5},
-  storm:{mode:'minor',beat:.86,lead:[['horn',-1],['cello',-1]],forms:['theme','air','answer'],bows:.55,pad:'strings',low:1,grumble:.9,drum:.6,tick:[1,57,.75,'wall'],level:1,verses:5,rest:[25,60],soon:3},
-  titan:{mode:'minor',beat:1.2,lead:[['horn',-1],['horn',-2]],forms:['theme','air','answer','theme'],pad:'choir',low:1,grumble:1.15,drum:.8,tick:[2,57,.9,'tower'],level:1,verses:5,rest:[25,50],soon:2},
-  deep:{mode:'minor',beat:1.6,lead:[['cello',-1]],forms:['air','theme','air'],harp:'stars',pluck:.35,pad:'choir',low:.9,grumble:.8,tick:[2,57,.85,'tower'],level:.75,verses:3,rest:[50,110]},
-  water:{mode:'minor',beat:1.4,lead:[['flute',0]],forms:['theme','air','answer','air'],harp:'flow',pluck:.5,pad:'choir',low:.7,grumble:.4,tick:[2,55,.8,'tower'],level:.8,verses:4,rest:[40,90]},
-  space:{mode:'major',beat:1.45,lead:[['horn',-1],['flute',0]],forms:['theme','air','answer','air'],harp:'stars',pluck:.5,pad:'choir',low:.8,shine:.5,tick:[1,64,.7,'watch'],level:.95,verses:4,rest:[30,70],soon:3},
-  after:{mode:'minor',beat:1.7,lead:[['cello',-1]],forms:['air','theme'],pad:'choir',low:.9,grumble:.5,tick:[2,60,.8,'tower'],level:.75,verses:2,rest:[20,40],soon:1}
+  dawn:{drive:.17,pad:['strings',.8],grumble:.35,forms:['air','both','sung','both'],tick:[1,62,.7,'watch'],verses:3,rest:[40,80],soon:3},
+  day:{drive:.14,pad:['strings',.7],grumble:.3,forms:['air','bass','both','air','sung'],tick:[1,62,.55,'watch'],verses:2,rest:[70,130]},
+  dusk:{drive:.22,pad:['strings',.85],grumble:.45,forms:['both','sung','air'],tick:[1,58,.7,'wall'],verses:3,rest:[50,90],soon:4},
+  night:{drive:.18,pad:['choir',.75],grumble:.55,forms:['air','both','air','bass'],tick:[1,57,.75,'wall'],verses:2,rest:[60,110]},
+  town:{drive:.16,pad:['strings',.6],grumble:.2,forms:['bass','both','air'],tick:[1,64,.7,'watch'],verses:2,rest:[80,140]},
+  sky:{drive:.46,pad:['strings',1],grumble:.4,forms:['both','sung'],verses:4,rest:[30,60],soon:4},
+  rain:{drive:.26,pad:['strings',.75],grumble:.4,forms:['both','bass','sung'],tick:[1,60,.6,'wall'],verses:3,rest:[40,80],soon:5},
+  snow:{drive:.13,pad:['choir',.7],shine:.5,grumble:.25,forms:['air','both','air'],tick:[1,66,.6,'watch'],verses:3,rest:[50,100],soon:5},
+  storm:{drive:.58,pad:['strings',.9],grumble:.9,forms:['both','bass','sung'],tick:[1,57,.75,'wall'],verses:5,rest:[25,50],soon:3},
+  titan:{drive:.62,pad:['choir',1],grumble:1.15,forms:['both','sung','both'],tick:[2,57,.9,'tower'],verses:5,rest:[20,40],soon:2},
+  deep:{drive:.24,pad:['choir',.7],grumble:.85,forms:['bass','air','both'],tick:[2,57,.85,'tower'],verses:3,rest:[50,100]},
+  water:{drive:.19,pad:['choir',.8],grumble:.5,forms:['air','both','air'],tick:[2,55,.8,'tower'],verses:3,rest:[40,90]},
+  space:{drive:.28,pad:['choir',.95],shine:.5,grumble:.6,forms:['both','sung','air'],tick:[1,64,.7,'watch'],verses:4,rest:[30,60],soon:3},
+  after:{drive:.12,pad:['choir',.7],grumble:.6,forms:['air','both'],tick:[2,60,.8,'tower'],verses:2,rest:[20,40],soon:1}
  }
  const clocks={wall:['tick','tock'],watch:['watch','watch'],tower:['clunk','tock']}
  // Ways a clock can be heard, a level for each beat. It is there for one
@@ -72,18 +57,18 @@ globalThis.music=(()=>{
  }
  // Seconds before the same kind may sound again. What is rare stays large.
  const spare={omen:45,blow:10,arrival:60,turn:45,over:30}
- const loud={strings:.34,cello:.52,flute:.27,horn:.44,harp:.46,choir:.32,grumble:.8,drone:.45,glass:.1,tremolo:.42,heart:.95,drum:1.1,stroke:.6,tick:.24,tock:.24,watch:.2,clunk:.24,beast:1.15,stone:1,bell:.9,tread:1.5}
+ const loud={strings:.27,cello:.5,horn:.44,choir:.28,grumble:.8,glass:.08,tremolo:.42,heart:.95,drum:1.1,stroke:.6,tick:.24,tock:.24,watch:.2,clunk:.24,beast:1.15,stone:1,bell:.9,tread:1.5}
  const sat=v=>Math.max(0,Math.min(1,v)),ramp=(a,b,v)=>{const t=sat((v-a)/(b-a));return t*t*(3-2*t)}
  const pick=a=>a[Math.floor(Math.random()*a.length)],between=(a,b)=>a+(b-a)*Math.random()
  let volume=60
  try{const saved=localStorage.getItem(key);if(saved!=null&&saved!==''&&Number.isFinite(+saved))volume=Math.max(0,Math.min(100,+saved))}catch{}
- let device,bank,bus,calm,dark,clock,asked=false
+ let device,bank,bus,core,calm,dark,clock,asked=false
  let mood='',wanted='',since=0
- // Where the music is: the bar and the eight bars it belongs to, and how
- // many of those are left before it rests.
- let bar=0,barAt=0,verse=0,left=0,form='air',singer=0,resting=false,held=[],home=false,entering=false
- let fear=0,peak=0,lastAt=0,shake=0,bass=0,shine=0,beat=0,count=0,silent=false
- let next=0,swing=0,pattern=0,ticking=null,away=0,fuse=0,runs=0
+ // Where the music is: the step of sixteen to a bar that comes next, when,
+ // and how many eights are left before it rests.
+ let count=0,beat=0,verse=0,left=0,form='air',resting=true,wake=0,held=[],entering=false
+ let drive=0,ease=0,fear=0,peak=0,lastAt=0,shake=0,bass=0,shine=0,silent=false
+ let next=0,swing=0,pattern=0,ticking=null,away=0,fuse=0
  let deep,rings=0,struck=0,feel,told={},said={}
 
  // Half the sample rate of the effects is enough for these notes, and takes
@@ -103,13 +88,13 @@ globalThis.music=(()=>{
  }
  function wire(ac,out){
   device=ac
-  bus=ac.createGain();calm=ac.createGain();dark=ac.createGain();clock=ac.createGain();deep=ac.createGain()
-  bus.gain.value=deep.gain.value=clock.gain.value=calm.gain.value=dark.gain.value=0
-  calm.connect(bus);dark.connect(bus);clock.connect(bus);bus.connect(out);deep.connect(out)
-  barAt=ac.currentTime+4;mood=wanted='';fear=peak=next=rings=struck=runs=0;told={};silent=false;fresh()
+  bus=ac.createGain();core=ac.createGain();calm=ac.createGain();dark=ac.createGain();clock=ac.createGain();deep=ac.createGain()
+  bus.gain.value=core.gain.value=deep.gain.value=clock.gain.value=calm.gain.value=dark.gain.value=0
+  core.connect(bus);calm.connect(bus);dark.connect(bus);clock.connect(bus);bus.connect(out);deep.connect(out)
+  wake=ac.currentTime+4;mood=wanted='';fear=peak=next=rings=struck=0;told={};silent=false;fresh()
  }
- // Begin the theme again from its first bar.
- function fresh(){bar=verse=left=0;resting=false;held=[];ticking=null;home=false}
+ // Back to the first bar, with nothing sounding.
+ function fresh(){count=beat=verse=left=drive=ease=0;resting=true;held=[];ticking=null}
  // One note, from the nearest pitch that was made, let go after `len` seconds
  // if that is given. No filters, no effects.
  function note(voice,pitch,at,level,layer,len){
@@ -125,99 +110,93 @@ globalThis.music=(()=>{
   src.onended=()=>gain.disconnect?.()
   return {pitch,gain,end:at+best[2]/rate}
  }
- // The pitch of a degree of the scale, 1 being home, 8 the home above it.
- const degree=(mode,d,octaves=0)=>{const i=d-1,n=7;return mode.home+12*(octaves+Math.floor(i/n))+mode.scale[(i%n+n)%n]}
- const chordOf=(mode,b,octaves)=>[0,2,4].map(i=>degree(mode,mode.under[b]+i,octaves))
+ // The pitch of a degree of the scale, 1 being the low E of the bass.
+ const degree=(d,octaves=0)=>40+12*(octaves+Math.floor((d-1)/7))+scale[(d-1)%7]
  // Held chords move like singers do: whoever can stay on a note stays.
- function hold(m,mode,at,len){
-  const tones=chordOf(mode,bar%8,-1).map(p=>p%12),level=m.level*(m.pad==='choir'?.9:.8),next=[]
-  for(const near of m.pad==='choir'?[54,59,64]:[52,57,62]){
+ function hold([voice,level],bar,at,len){
+  const tones=[0,2,4].map(i=>degree(under[bar]+i)%12),next=[]
+  for(const near of voice==='choir'?[49,54,60]:[44,51,57]){
    const old=held.find(h=>h.near===near)
    let best=near
-   for(let p=near-6,far=99;p<=near+6;p++)if(tones.includes(p%12)&&!next.some(h=>h.pitch===p)){const d=Math.abs(p-(old?.pitch??near));if(d<far){far=d;best=p}}
-   if(old&&old.pitch===best&&old.voice===m.pad&&old.end>at+len+1.5){next.push(old);continue}
-   old?.gain.gain.setTargetAtTime(0,at+.5,.8)
-   next.push({...note(m.pad,best,at+between(0,.12),level*between(.8,1),calm),near,voice:m.pad})
+   for(let p=near-5,far=99;p<=near+5;p++)if(tones.includes(p%12)&&!next.some(h=>h.pitch===p)){const d=Math.abs(p-(old?.pitch??near));if(d<far){far=d;best=p}}
+   if(old&&old.pitch===best&&old.voice===voice&&old.end>at+len+1.5){next.push(old);continue}
+   old?.gain.gain.setTargetAtTime(0,at+.8,.9)
+   next.push({...note(voice,best,at+between(0,.12),level*between(.8,1),calm),near,voice})
   }
   held=next
  }
  const release=at=>{for(const h of held)h.gain.gain.setTargetAtTime(0,at,1.2);held=[]}
- // One bar of the theme, in the dress of this mood.
- function play(m,at){
-  const mode=modes[m.mode],b=bar%8,beat=m.beat,len=4*beat,soft=()=>between(-.02,.03)
-  // Bowed and sung notes need a moment to speak, so they begin early.
-  if(m.pad)hold(m,mode,Math.max(device.currentTime+.02,at-.5),len)
-  if(m.low&&b%4===0)note('drone',mode.home===67?31:40,at,m.low*m.level,calm)
-  if(m.grumble&&(b===0||entering||m.grumble>.7&&b===4))note('grumble',mode.home===67?31:b?35:40,at+between(0,.3),m.grumble*m.level,calm)
-  const root=degree(mode,mode.under[b],-2),chord=[...chordOf(mode,b,-2),...chordOf(mode,b,-1),...chordOf(mode,b,0)].map(p=>root<48?p:p-12)
-  if(m.harp)for(const [t,step] of figures[m.harp]){
-   // A hand leaves some strings out, and none of them sounds like the last.
-   if(t&&Math.random()<.12)continue
-   note('harp',chord[step],at+t*beat+soft(),m.pluck*m.level*(t?between(.55,.8):.95),calm,1.6+1.2*beat)
-  }
-  if(m.bows)for(let i=0;i<8;i++)note('stroke',root>47?root-12:root,at+i*beat/2,m.bows*(i%4?.55:1)*between(.85,1),calm)
-  if(m.drum&&b%2===0){note('drum',33,at,m.drum*between(.8,1),calm);if(b%4===2)note('drum',36,at+3*beat,.5*m.drum,calm)}
-  if(m.shine&&b%4===1)note('glass',degree(mode,pick([3,5]),1),at+between(0,beat),m.shine,calm)
-  if(home||form!=='air'){
-   const [voice,octaves]=home?['horn',-1]:m.lead[singer%m.lead.length]
-   for(const [t,d,beats] of tune[home?'theme':form][b])note(voice,degree(mode,d,octaves),at+t*beat-(voice==='cello'?.1:.05)+soft(),m.level*(t?between(.8,.92):1),calm,beats*beat*.96)
-  }
-  tock(m,at,b)
-  entering=false
- }
- // The clock keeps the beat of the music. It is there for a few bars, then
+ // The clock keeps the beat of the heart. It is there for a few bars, then
  // gone for a while, and comes back another way.
  function strike(at,pitch,level,pair){note(pair[swing++%2],pitch,at,level*between(.85,1),clock)}
- function tock(m,at,b){
-  if(!m.tick)return
-  const [every,pitch,level,which]=m.tick,gap=every*m.beat
+ function tock(at,[,pitch,level,which]){
   if(!ticking){
    if(at<away)return
    ticking={from:at,to:at+between(9,18)};swing=0
    pattern=(pattern+1+Math.floor(Math.random()*(beats.length-1)))%beats.length
   }
-  for(let t=0;t<4*m.beat-.01;t+=gap){
-   const when=at+t,part=(when-ticking.from)/(ticking.to-ticking.from),loudness=beats[pattern][swing%beats[pattern].length]
-   if(part>=1){ticking=null;away=at+between(30,70);return}
-   // Each passage comes nearer and goes away again.
-   if(loudness&&when>rings)strike(when,pitch,level*loudness*(.35+.65*Math.sin(Math.PI*part)),clocks[which]);else swing++
-  }
+  const part=(at-ticking.from)/(ticking.to-ticking.from),loudness=beats[pattern][swing%beats[pattern].length]
+  if(part>=1){ticking=null;away=at+between(30,70);return}
+  // Each passage comes nearer and goes away again.
+  if(loudness&&at>rings)strike(at,pitch,level*loudness*(.35+.65*Math.sin(Math.PI*part)),clocks[which]);else swing++
  }
  const nameOf=q=>q.after>.12?'after':q.place!=='open'&&moods[q.place]?q.place:moods[q.light]?q.light:'day'
- function quiet(now,q){
+ // Which part it is, and whether it plays or rests.
+ function choose(now,q){
   const name=nameOf(q)
   if(name!==wanted){wanted=name;since=now}
   // Walking past a cave mouth is not a change of mood.
   if(name!==mood&&(!mood||now-since>=(moods[name].soon<2?0:6))){
    const m=moods[name]
-   // Music that plays goes on in the new dress from its next bar. Music that
-   // rests begins with the theme, at once where the place is worth it.
-   if(!mood||m.soon<2){fresh();barAt=now+(m.soon||4)}
-   else if(resting&&m.soon)barAt=now+m.soon
-   else if(resting)barAt=Math.min(barAt,now+between(10,25))
-   if(!resting&&left)left=Math.max(left,2)
-   singer=0;mood=name;entering=true
+   // Music that plays only changes its clothes, from the next bar on. Music
+   // that rests comes back, at once where the place is worth it.
+   if(!mood)wake=now+(m.soon||4)
+   else if(resting)wake=m.soon?now+m.soon:Math.min(wake,now+between(10,25))
+   if(!resting)left=Math.max(left,2)
+   mood=name;entering=true
   }
-  // Tension takes the calm away. Nothing new starts underneath it.
-  if(fear>.3){if(held.length)release(now);barAt=Math.max(barAt,now+1);return}
-  if(now<barAt-.6)return
-  const m=moods[mood],at=Math.max(now+.03,barAt)
-  if(bar%8===0||resting){
-   if(!left){left=m.verses;verse=0;bar=0}
-   if(!home){form=m.forms[verse%m.forms.length];if(form!=='air')singer=verse?singer+1:singer}
-  }
-  resting=false
-  play(home?{...m,mode:'major',grumble:0,bows:0,pad:'strings'}:m,at)
-  bar++;barAt=at+4*m.beat;runs=barAt+1
-  if(bar%8===0){
-   verse++;left=home?0:left-1;home=false
-   if(!left){resting=true;bar=0;release(barAt+1);barAt+=between(...m.rest)}
+  if(resting&&(now>=wake||fear>.08)){resting=false;left=moods[mood].verses;verse=count=0;beat=now+.06;form=moods[mood].forms[0]}
+ }
+ // The theme itself, one sixteenth at a time.
+ function play(now){
+  const m=moods[mood]
+  if(beat<now-.02)beat=now+.05
+  while(beat<now+.24&&!resting){
+   const i=count%16,bar=(count>>4)%8,at=beat,soft=ramp(.08,.3,drive),push=ramp(.3,.6,drive),run=ramp(.5,.75,drive)
+   const step=(1.16+.32*(1-soft)-.56*ramp(.3,1,drive))/4,len=16*step,root=degree(under[bar]),low=root>47?root-12:root,fight=fear>.3
+   if(i===0){
+    if(bar===0&&count){
+     verse++;left--
+     if(left<1&&fear<.08){resting=true;count=0;release(at);wake=at+between(...m.rest);return}
+     left=Math.max(1,left);form=m.forms[verse%m.forms.length]
+    }
+    if(form!=='bass'&&!fight)hold(m.pad,bar,at,len);else if(held.length)release(at)
+    // A long low bow carries the bass where the short ones are still soft.
+    if(run<.6&&(form!=='air'||bar%2===0))note('cello',low,at,(.5+.35*soft)*(1-run),core,.8*len)
+    if(!fight&&(bar===0||entering||m.grumble>.7&&bar===4))note('grumble',low===40?40:36,at,m.grumble,core)
+    if(m.shine&&bar%4===1&&!fight)note('glass',pick([76,79,83]),at+between(0,len/2),m.shine,calm)
+    entering=false
+   }
+   // The heart. It is always there, however far away.
+   if(i%4===0)note('heart',36,at,.34+.11*soft+.5*push,core)
+   if(i%4===1)note('heart',34,at,.19+.06*soft+.25*push,core)
+   // The bass walks where it is quiet and runs where it is not.
+   if(run<1&&form!=='air'&&(i===0||i===6||i===10))note('stroke',i===10?low+(low>42?-5:7):low,at,(1-run)*(.3+.35*soft)*(i?.7:1),core)
+   if(run&&i%2===0)note('stroke',i===10?low+(low>42?-5:7):low,at,run*(i%4?.6:.9),core)
+   if(run>.4&&(i===0||i===10&&run>.8))note('drum',36,at,.7*run,core)
+   else if(i===0&&bar%4===0&&soft>.8)note('drum',34,at,.3*soft,core)
+   if(run>.3&&i===0&&bar%4===0)note('beast',33,at,.5*run,core)
+   if(run>.6&&verse%2===0)for(const [t,d,beats] of call[bar])if(i===4*t)note('horn',degree(d,1),at,.9*run,core,beats*4*step*.9)
+   if(form==='sung'&&run<.6&&bar%4<2)for(const [t,d,beats] of call[bar%4])if(i===4*t)note('cello',degree(d,0),at,.6+.2*soft,core,beats*4*step*.95)
+   // A chase shares the bars with the clock. Elsewhere it comes and goes.
+   if(fight){if(i%2===0&&bar%4<(run>.5?1:2)&&at>rings)strike(at,60+2*push,.6+.3*push,clocks.wall)}
+   else if(m.tick&&i%(4*m.tick[0])===0)tock(at,m.tick)
+   count++;beat+=step
   }
  }
- // A fight plays the theme too, dark and driven: bows that cannot agree, then
- // a pulse with the clock, then drums, and at its worst the horns call it out.
+ // What only danger brings: bows that cannot agree, and the Titan's voice.
  function tense(now){
-  if(fear<.08){beat=0;return}
+  if(fear<.08)return
   if(now>=shake){
    shake=now+4.1
    note('tremolo',52,now+.03,.35+.65*fear,dark)
@@ -226,27 +205,6 @@ globalThis.music=(()=>{
   }
   if(now>=bass){bass=now+9;note('grumble',40,now+.03,.6+.5*fear,dark)}
   if(fear>.25&&now>=shine){shine=now+between(9,16);note('glass',pick([76,79,83]),now+between(.2,2),.5+.5*fear,dark)}
-  const step=(1.16-.56*ramp(.3,1,fear))/4,mode=modes.minor
-  if(beat<now-.02){beat=now+.05;count=0}
-  while(beat<now+.24){
-   const n=count>>4,i=count++%16,b=n%8,push=ramp(.3,.6,fear),run=ramp(.5,.75,fear),root=degree(mode,mode.under[b],-2),low=root>47?root-12:root
-   if(fear<.3){
-    // Only seconds, a little too fast.
-    if(i%4===0&&n%4<2)strike(beat,60,.5,clocks.wall)
-   }else{
-    if(i%4===0)note('heart',36,beat,.45+.5*push,dark)
-    if(i%4===1)note('heart',34,beat,.25+.25*push,dark)
-    // Two bars with the clock, two without. A chase leaves it only one.
-    if(i%2===0&&n%4<(run>.5?1:2))strike(beat,60+2*push,.6+.3*push,clocks.wall)
-   }
-   if(run){
-    if(i%2===0)note('stroke',i===10?low+(low>42?-5:7):low,beat,run*(i%4?.6:.9),dark)
-    if(run>.4&&(i===0||i===10&&run>.8))note('drum',36,beat,.7*run,dark)
-    if(i===0&&n%4===0)note('beast',33,beat,.5*run,dark)
-    if(run>.6&&n%16<8)for(const [t,d,beats] of tune.theme[b])if(i===4*t)note('horn',degree(mode,d,-1),beat,.9*run,dark,beats*4*step*.9)
-   }
-   beat+=step
-  }
  }
  // Before a very large blast everything stops but a small watch. It ticks
  // lightly, a little quicker at the end, and is silent for the last three
@@ -281,7 +239,7 @@ globalThis.music=(()=>{
  function step(ac,out){
   if(ac!==device)wire(ac,out)
   const now=ac.currentTime,q=feel=globalThis.moment?.read()
-  if(!volume||!q){deep.gain.setTargetAtTime(0,now,.2);bus.gain.setTargetAtTime(0,now,.2);barAt=Math.max(barAt,now+2);return}
+  if(!volume||!q){deep.gain.setTargetAtTime(0,now,.2);bus.gain.setTargetAtTime(0,now,.2);return}
   if(!bank){if(asked===false)load(ac);return}
   const dt=Math.max(0,Math.min(1,now-lastAt));lastAt=now
   // Fear comes at once and leaves slowly.
@@ -289,32 +247,32 @@ globalThis.music=(()=>{
   peak=Math.max(fear,peak*Math.exp(-dt/40))
   const mute=q.hush>.4,counted=q.fuse!=null
   bus.gain.setTargetAtTime(mute?0:(volume/100)**1.5*(1-q.hush),now,mute?.15:.8)
-  // The calm steps back while something deep is still ringing.
+  // The held notes step back while something deep is still ringing.
+  core.gain.setTargetAtTime(counted?0:now<rings-2?.7:1,now,.8)
   calm.gain.setTargetAtTime(counted?0:(1-ramp(.12,.42,fear))*(now<rings-2?.4:1),now,.9)
   dark.gain.setTargetAtTime(counted?0:ramp(.05,.35,fear),now,.7)
-  clock.gain.setTargetAtTime(counted||now>=rings&&(now<runs||fear>.08)?1:0,now,counted?.3:now<rings?.1:1.2)
+  clock.gain.setTargetAtTime(counted||now>=rings&&!resting?1:0,now,counted?.3:now<rings?.1:1.2)
   if(mute){
    // What announced the blast stops too. Its answer may ring out.
    if(now>=struck)deep.gain.setTargetAtTime(0,now,.35)
    // Not a note until it is over. Then begin again from nothing.
-   silent=true;fear=peak=0;shake=bass=beat=next=runs=0;mood='';fresh()
+   silent=true;fear=peak=0;shake=bass=next=0;mood='';fresh()
    return
   }
-  if(silent){silent=false;barAt=now+1}
+  if(silent)silent=false
   if(counted){
    if(held.length)release(now)
-   fuse=now+q.fuse;barAt=Math.max(barAt,now+2);bar=0;ticking=null;beat=0
+   fuse=now+q.fuse;wake=now+2;fresh()
    countdown(now)
    return
   }
   tense(now)
-  if(peak>.38&&fear<.12){
-   // It is over, and you got away. The tune comes home in the open, and in
-   // the major, whatever the hour.
-   home=peak>.5;peak=0;resting=false;left=1;bar=6;barAt=now+.6
-   if(!home)fresh()
-  }
-  quiet(now,q)
+  choose(now,q)
+  // After a fight the heart takes its time to settle, and then goes on.
+  if(peak>.38&&fear<.12){peak=0;left=Math.max(left,2)}
+  ease+=((resting?0:moods[mood].drive)-ease)*(1-Math.exp(-dt/3))
+  drive=Math.max(ease,fear)
+  play(now)
  }
  function setVolume(v){
   volume=Math.max(0,Math.min(100,Math.round(v)||0))
@@ -327,5 +285,5 @@ globalThis.music=(()=>{
   slider.value=volume;show()
   slider.oninput=()=>{setVolume(+slider.value);show()}
  }
- return {step,hit,setVolume,moods,modes,tune,hits,get volume(){return volume},get mood(){return mood},get fear(){return fear},get ready(){return !!bank}}
+ return {step,hit,setVolume,moods,call,hits,get volume(){return volume},get mood(){return mood},get fear(){return fear},get drive(){return drive},get ready(){return !!bank}}
 })()
