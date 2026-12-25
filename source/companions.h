@@ -136,7 +136,7 @@ void draw(int begin=0,int end=nPets){
   }
   // The resident has no collar, owner, adoption ray or combat handle.
   if(p[10]==-3){
-   if(!visible({x,y,p[13]+1.1f},3.4f))continue;
+   if(!visible({x,y,p[13]+1.1f},casts::has(type)?casts::reach(type)*k:3.4f))continue;
    if(!dense)crowdLOD=sq(X-x)+sq(Y-y)>sq(25*detailScale)?1:0;
    if(sq(X-x)+sq(Y-y)<sq(22)&&Z>14.5f&&visible({x,y,p[13]+.45f},.65f)){
     if(type<27)seen|=1u<<type;else if(!casts::has(type))zoo::logbook[type/32]|=1u<<(type%32);

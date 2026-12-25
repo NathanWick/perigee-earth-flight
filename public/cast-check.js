@@ -165,7 +165,7 @@ globalThis.castCheck=(()=>{
  // Rows for the tables, one for each thing, and one for each shared part.
  function rows(cast){
   const things=index(cast)
-  return {things:cast.things.map(t=>{const o=t.kind==='ability'?t:whole(things,t);return {id:t.id,kind:o.kind||'object',name:t.name,type:o.type||'',categories:(o.categories||[]).join(' '),is:t.is||'',of:t.of||'',group:o.group||'',hunts:(o.hunts||[]).join(' '),abstract:t.abstract?1:0,data:JSON.stringify(t)}}),
+  return {things:cast.things.map(t=>{const o=t.kind==='ability'?t:whole(things,t);return {id:t.id,kind:o.kind||'object',name:t.name,type:o.type||'',categories:[...new Set(o.categories||[])].join(','),is:t.is||'',of:t.of||'',group:o.group||'',hunts:(o.hunts||[]).join(' '),abstract:t.abstract?1:0,data:JSON.stringify(t)}}),
    uses:cast.things.flatMap(t=>[...new Set([...(t.model?.parts||[]).map(p=>p?.part).filter(Boolean),...Object.keys(t.abilities||{}).filter(k=>things.has(k))])].map(part=>({whole:t.id,part})))}
  }
  return {check,complete,rows,whole:(cast,id)=>{const all=index(cast);return all.has(id)?whole(all,all.get(id)):null},groups,traits,drives,roots,limits,kinds}

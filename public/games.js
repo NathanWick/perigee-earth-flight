@@ -198,17 +198,21 @@ const games=globalThis.games=(()=>{
   })
  }
  // A kind that looks like an animal gets that animal's size and feet.
- function cased(scene){
+ function cased(scene,book){
   const kinds={},models={}
   for(const [k,m] of Object.entries(scene.models||{}))models[k]=carve(m)
-  for(const [k,d] of Object.entries(scene.kinds||{})){
+  for(const [k,own] of Object.entries(scene.kinds||{})){
+   // A look that a cast has brings the whole character (cast-book.js).
+   const theirs=book&&!Object.hasOwn(models,own.look)&&looks[own.look]===undefined,d=theirs&&castBook.kind(book,own.look,own)||(theirs&&gameCheck.find(species,own.look)<0?{...own,look:'crate'}:own)
+   if(d.parts)models[own.look]=carve(d.parts)
+   if(d.beast!==undefined){kinds[k]=d;continue}
    if(Object.hasOwn(models,d.look)){const size=d.size??1;kinds[k]={...d,model:models[d.look],size,r:d.r??Math.max(.05,Math.min(20,.7*models[d.look].reach*size))};continue}
    const t=looks[d.look]||!d.look?-1:gameCheck.find(species,d.look)
    if(t<0){kinds[k]=d;continue}
    const size=d.size??spawnLife.scale(t),r=d.r??Math.max(.35,.62*size)
    kinds[k]={bounce:.1,turn:14,kg:60*size**3,...d,beast:t,size,r,hover:d.hover??(gameCheck.flies(t)?1.4+.3*size:Math.max(.2,.62*size))}
   }
-  return {...scene,kinds}
+  return {...scene,kinds,...book&&{learn:book.learn}}
  }
  // Why this game can't begin right now, or nothing.
  const why=id=>{const g=find(id);return !g?'This game is gone':blocked(g)||((g.narrator?.controls||g.modes.some(m=>m.narrator?.controls))&&!afoot()?'Stand on the ground first':'')}
@@ -229,11 +233,20 @@ const games=globalThis.games=(()=>{
   if(!game)return false
   const why=blocked(game)
   if(why){notify(why);return false}
+  // Characters that aren't here yet are fetched first, and then it begins.
+  const book=game.cast&&castBook.get(game.cast)
+  if(game.cast&&!book){
+   castBook.load(game.cast).catch(e=>{
+    // A cast that is gone doesn't take the games with it: crates stand in.
+    console.warn('Cast',e);notify('The characters of this game can’t be reached, so crates stand in for them','warning');castBook.blank(game.cast)
+   }).then(()=>run||start(id,modeId))
+   return true
+  }
   stop()
   const plan=narration(game,mode)
   if((plan.controls||game.sections||game.acts||mode.acts)&&!afoot()){notify('Stand on the ground first');return false}
   settleIn(plan,game,mode)
-  const scene=(game.scene||game.narrator||mode.narrator)&&cased(game.scene||{});fallen=[]
+  const scene=(game.scene||game.narrator||mode.narrator)&&cased(game.scene||{},book);fallen=[]
   if(scene)cast=createCast(scene,around,heard,Math.random()*4294967296,plan)
   run=gameRun(game,mode,cast?{act:cast.act,count:cast.count,owns:cast.owns,now:()=>cast.clock}:{});home=world();warned=run.left>90?60:10
   ears=run.signals.map(name=>signals.on(name,fact=>{heard(name,cast?cast.outside(fact):fact);cast?.settle()}))
@@ -484,6 +497,7 @@ const games=globalThis.games=(()=>{
  const mutes=code=>penned()&&!kept.test(code)&&!(allows('tools')&&/^Digit/.test(code))
  const bars=action=>penned()&&!['games','fix','sound','fps','view','options'].includes(action)?barred:''
  // The little that a game's actors need to know of the real world.
+ const voices=new Map()
  const around={
   laws:()=>laws,blast:(p,size)=>globalThis.gameBlasts?.add(p,size),
   floor(x,y,z){
@@ -529,8 +543,20 @@ const games=globalThis.games=(()=>{
    look(h){const m=alpine.hydro(),at=m.guestSpot(h.slot,h.id);if(!at)return null;const [alive,x,y]=new Float64Array(m.memory.buffer,at,3);return {alive:!!alive,p:[x,y,0]}},
    leave(h){alpine.hydro()?.guestLeave?.(h.slot,h.id)}
   },
+  // A call from somewhere: fainter with distance, one voice a kind at a time.
+  voice(a,notes){
+   const now=performance.now();if(now-(voices.get(a.kind)||-1e9)<700)return
+   const [x,y]=alpine.local(s),near=1/(1+Math.hypot(a.p[0]-x,a.p[1]-y)/12);if(near<.12)return
+   voices.set(a.kind,now);notes.forEach((n,i)=>n&&ring(n,.32,.09*near,i*.16))
+  },
   player(){const [x,y]=alpine.local(s);return {p:[x,y,alpine.height(s)+(s.jump||0)+.95],v:[s.east||0,s.north||0,0],yaw:s.yaw}}
  }
+ // Lightning and rays, from one middle to the other, turned as they run.
+ const beamRows=()=>cast.beams.map(b=>{
+  const from=b.a.gone?b.from:b.a.p,to=b.o.gone?b.to:b.o.p,d=to.map((q,i)=>q-from[i]),l=Math.hypot(...d)||1,f=d.map(q=>q/l)
+  const side=Math.hypot(f[0],f[1])>.01?[f[1],-f[0],0]:[1,0,0],k=Math.hypot(...side)
+  return {kind:{id:20},p:from.map((q,i)=>q+d[i]/2),axes:[f,side.map(q=>q/k)],size:l/2+1,paint:b.color,style:1,more:[l/2,b.jagged?.05:.035,b.jagged?Math.min(.9,.05*l+.12):0,b.seed+Math.floor((cast.clock-b.born)*14)]}
+ })
  // Moves the actors in step with the physics, so a pause stops them too.
  // A game that breaks is closed. It never takes the world down with it.
  function frame(dt){
@@ -559,9 +585,10 @@ const games=globalThis.games=(()=>{
    if(a.def.beast===undefined||a.gone)continue
    const pace=Math.min(1,Math.hypot(a.v[0],a.v[1])/4);a.pace=(a.pace||0)+(pace-(a.pace||0))*(1-Math.exp(-8*dt))
    a.gait=(a.gait??a.seed%7)+dt*(.24+a.pace*3.7)
+   const soft=1-Math.exp(-3*dt);a.graze=(a.graze||0)+((a.want==='graze'?1:0)-(a.graze||0))*soft;a.doze=(a.doze||0)+((a.want==='rest'&&a.pace<.05?1:0)-(a.doze||0))*soft
    if(Math.hypot(a.p[0]-x,a.p[1]-y)>range)continue
    push({id:beastId(a),type:a.def.beast,name:a.def.name,scale:a.def.size,x:a.p[0],y:a.p[1],z:a.p[2]-a.def.hover,a:Math.atan2(a.axes[0][1],a.axes[0][0]),
-    phase:a.gait,motion:a.pace,color:0,resident:true,publicPen:true},-3)
+    phase:a.gait,motion:a.pace,graze:a.graze,doze:a.doze,color:0,resident:true,publicPen:true},-3)
   }
   for(const b of fallen)if(Math.hypot(b.x-x,b.y-y)<range)push({...b,glance:b.side*b.roll,graze:Math.min(1,b.roll*.69)},-5)
  }
@@ -573,7 +600,7 @@ const games=globalThis.games=(()=>{
  }
  const looks={rock:8,crate:9,bolt:10,drone:11,camp:12,bell:13,walker:14,lantern:15}
  // The same rows that loose parts use, for the engine to draw.
- const rows3d=()=>cast?cast.actors.filter(a=>(a.def.model||looks[a.def.look])&&!a.holder?.guest).flatMap(a=>a.def.model?solidsOf(a):({kind:{id:looks[a.def.look]},p:a.p,axes:a.axes,size:a.def.size??a.r,paint:a.lit>cast.clock?0xffffff:a.def.paint||0,style:looks[a.def.look]>12?Math.floor((cast.clock*.5+a.seed*.13)*64)%64:a.seed%64})):[]
+ const rows3d=()=>cast?beamRows().concat(cast.actors.filter(a=>(a.def.model||looks[a.def.look])&&!a.holder?.guest).flatMap(a=>a.def.model?solidsOf(a):({kind:{id:looks[a.def.look]},p:a.p,axes:a.axes,size:a.def.size??a.r,paint:a.lit>cast.clock?0xffffff:a.def.paint||0,style:looks[a.def.look]>12?Math.floor((cast.clock*.5+a.seed*.13)*64)%64:a.seed%64}))):[]
  // What an actor is made of: one that looks like an animal is flesh.
  const madeOf=def=>def.beast===undefined?'stone':'flesh'
  // Every tool asks this, so it says what it met, like all kinds in things.js.

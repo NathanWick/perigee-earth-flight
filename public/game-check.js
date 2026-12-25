@@ -8,7 +8,7 @@ globalThis.gameCheck=(()=>{
  // Contacts with things a game did not place itself, by what games.js calls them.
  const world=['narrator','player','round','shot','blade','vehicle','part','solid','tree','stump','rock','ore','post','item','person','animal','titan','dragon','timber']
  const facts='who what name other by again team otherTeam friendly damage worth otherWorth kg at speed push seconds lost left free room carrying why outcome cause pet distance id type species sex stage mass antlers points horn trophy label metres kind driver value coins gave got good'.split(' ')
- const signals='touch stay edge hurt ended taken dropped delivered landed placed ready reached dealt refused fire shot beat animal travel vehicle fell trim mine shape undo place fit square door roof open till plant adopt photo god act chosen entered grown blast'.split(' ')
+ const signals='touch stay edge hurt ended taken dropped delivered landed placed ready reached dealt refused fire shot beat animal travel vehicle fell trim mine shape undo place fit square door roof open till plant adopt photo god act chosen entered grown blast struck'.split(' ')
  // Fish and whales need water, which actors don't know yet.
  const swims=t=>t===12||t===24||t>=27&&t<=58||t===77||t>=140
  const flies=t=>t===10||t===11||t>=21&&t<=23||t>=79&&t<=86||t>=126&&t<=131
@@ -50,7 +50,7 @@ globalThis.gameCheck=(()=>{
    if(plain(v)&&has(v,'thick')&&v.shape!=='ring')bad(at,'only a ring has a thickness')
   }
  }
- function check(game,species=[]){
+ function check(game,species=[],cast){
   const problems=[],bad=(at,text)=>{if(problems.length<40)problems.push(at+': '+text)}
   if(!plain(game))return ['game: must be one object']
   let size=0
@@ -80,8 +80,10 @@ globalThis.gameCheck=(()=>{
   const models=plain(scene.models)?scene.models:{}
   const beast=(v,at)=>{
    if(looks.includes(v)||typeof v==='string'&&has(models,v))return
+   // One of the cast. Without the cast at hand, any simple name may be one.
+   if(typeof v==='string'&&game.cast!==undefined&&(cast?cast.has(v):named.test(v)))return
    const t=find(species,v)
-   if(t<0)bad(at,'"'+v+'" is not '+looks.join(', ')+', a model of this game or the exact name of an animal in the game')
+   if(t<0)bad(at,'"'+v+'" is not '+looks.join(', ')+', a model of this game'+(game.cast!==undefined?', one of its cast':'')+' or the exact name of an animal in the game')
    else if(swims(t))bad(at,v+' lives in water, which game actors can\'t use yet')
   }
 
@@ -102,7 +104,7 @@ globalThis.gameCheck=(()=>{
   }
   const sums=map((o,here,k)=>{if(!vars.has(k))bad(here,'not in vars');amount(o,here)},12)
   const side=one(['who','what']),up=span(-50,200),ring=(v,at)=>Array.isArray(v)?span(0,400)(v,at):bad(at,'must be [near, far]')
-  const wish=shape({match:tag,turn:one(['back']),step:num(0,60,true),after:num(0,5),seek:tag,flee:tag,go:one(['home','on']),if:one(['full','carrying','room']),within:num(.5,1000),speed:num(0,60,true),pull:num(0,20),stop:num(0,60),team:one(['own','other'])})
+  const wish=shape({match:tag,turn:one(['back']),step:num(0,60,true),after:num(0,5),seek:tag,flee:tag,go:one(['home','on','about']),if:one(['full','carrying','room']),within:num(.5,1000),speed:num(0,60,true),pull:num(0,20),stop:num(0,60),team:one(['own','other'])})
   const mind=list((v,at)=>{wish(v,at);if(plain(v)&&['seek','flee','go','match','turn'].filter(k=>has(v,k)).length!==1)bad(at,'needs one of seek, flee, go, match or turn')
    if(plain(v)&&has(v,'turn')&&!plans.some(p=>plain(p.field)))bad(at,'turning back needs a field in the narrator')},8)
 
@@ -113,7 +115,7 @@ globalThis.gameCheck=(()=>{
   const good=(v,at)=>{if(!goods.has(v))bad(at,'nobody has "'+v+'"')}
 
   // ---- What a rule may do. One verb each.
-  const turn=shape({team,hp:num(1,many),mind,kind})
+  const turn=shape({team,hp:num(1,many),mind,kind,learn:name,forget:name})
   const verbs={
    setup:{setup:(v,at)=>{if(!setups.has(v))bad(at,'no setup "'+v+'"')},after:num(0,600,true)},
    spawn:{spawn:kind,count:num(0,12,true),at:place,ring,steep:num(.02,2),up,spread:num(0,60),speed:span(0,300),flat:flag,aim:one(['ray','player','near']),after:num(0,600,true),keep:list(one(['motion','team','credit']),3),team,by:team,any:tag},
@@ -192,7 +194,7 @@ globalThis.gameCheck=(()=>{
    speed:num(0,60),turn:num(0,60),bounce:num(0,1),spin:span(0,20),life:span(.05,3600),weight:num(-2,5),hover:num(0,60),rests:num(0,2),faces:one(['near']),fixed:flag,solid:flag,ghost:flag,breaks:flag,bound:flag,carried:flag,
    holds:num(0,20),...hands,makes:stock(shape({every:num(.5,600),count:num(1,many)},['every'])),shows:list(good,3,1),grows:shape({into:kind,after:num(.2,3600,true)},['into','after']),team,by:team,passes:list(tag,12),paint:num(0,0xffffff),mark:text(30),markFrom:num(0,1000),markUp:num(0,30),markColor:(v,at)=>{if(!/^#[0-9a-f]{6}$/i.test(v))bad(at,'must look like #83f6c4')},mind},['name','look'])
   shape({
-   id:name,name:text(30),note:text(90),icon:one(icons),intro:text(140,true),solo:flag,...own,begin:section,sections:map(shape({intro:text(140,true),...own,controls,show,guide,rules,end}),12),world:shape({weather:flag,animals:flag}),equip:num(-1,12),charisma:num(0,10),minutes:num(.2,60,true),...extras,
+   id:name,name:text(30),note:text(90),icon:one(icons),intro:text(140,true),solo:flag,cast:(v,at)=>{if(typeof v!=='string'||!/^[a-z0-9]{2,24}$/i.test(v))bad(at,'must be the id of a cast')},...own,begin:section,sections:map(shape({intro:text(140,true),...own,controls,show,guide,rules,end}),12),world:shape({weather:flag,animals:flag}),equip:num(-1,12),charisma:num(0,10),minutes:num(.2,60,true),...extras,
    narrator,vars:map(num(-many,many),40),modes:list(mode,8,1),show,rules,end,results,
    wild:map(shape({count:num(0,60),aggression:num(0,10),hunger:num(0,20)}),8,(k,at)=>{if(k!=='*'&&find(species,k)<0)bad(at,'no animal "'+k+'"')}),
    scene:shape({models:map((o,here,k)=>{if(looks.includes(k)||find(species,k)>=0)bad(here,'this name is already taken');model(o,here)},40),goods:map(list(text(24),2,1),12),deals:map(bargain,20),mine:map(good,12),player:shape({holds:num(0,20),...hands,tags:list(name,8),hp:num(1,many),r:num(.2,3),team}),kinds:map(def,30),

@@ -21,7 +21,8 @@ struct Recipe {
  float eyes[3][10];      // on, x, y, z, r, iris, lid, pupil, ahead, almond
  float ears[12];         // on, base, tip, w, round, cup, outer, inner
  float nose[6];          // on, x, z, w, h, colour
- float room[4];
+ float reach;            // farthest from the ground below its middle, metres
+ float room[3];
  Layer coat[16];
  Growth grow[32];
 };
@@ -30,6 +31,7 @@ Recipe recipes[most];
 API(castRecipe) float* castRecipe(int slot){return slot>=0&&slot<most?(float*)&recipes[slot]:nullptr;}
 API(castFirst) int castFirst(){return first;}
 bool has(int t){return t>=first&&t<first+most;}
+float reach(int t){return mx(1.f,recipes[t-first].reach);}
 V tone(int t){return rgb(U(recipes[t-first].tone));}
 // 0 fur, 1 scales, 2 feathers, 3 smooth: what is printed on it from close by.
 int skin(int t){return int(recipes[t-first].skin);}

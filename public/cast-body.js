@@ -103,6 +103,7 @@ globalThis.castBody=(()=>{
   head?.eyes?.forEach((e,i)=>f.set([1,...e.at,e.r,ink(of(e,'iris',spec.eye)),ink(of(e,'lid',spec.eye)),of(e,'pupil',spec.eye),of(e,'ahead',spec.eye),e.almond?1:0],204+10*i))
   if(head?.ears){const e=head.ears,q=k=>of(e,k,spec.ears);f.set([1,...e.at,...e.tip,q('wide'),q('round'),q('cup'),ink(q('color')),ink(q('inside'))],234)}
   if(head?.nose){const e=head.nose,q=k=>of(e,k,spec.nose);f.set([1,...e.at,q('wide'),q('high'),ink(q('color'))],246)}
+  f[252]=measure(body).reach
   coat.layers?.forEach((l,i)=>{const q=k=>of(l,k,spec.layer);f.set([(l.on||Object.keys(places)).reduce((n,p)=>n|places[p],0),patterns[q('pattern')],ink(l.color),q('much'),l.along?axes[l.along]:0,q('from'),q('to'),q('size'),q('bend'),q('seed')],256+12*i)})
   body.grow?.forEach((g,i)=>{const q=k=>of(g,k,spec.grow);f.set([places[g.on],q('from'),g.to??q('from'),q('count'),q('turn'),g.both?1:0,g.length,q('wide'),q('thick'),q('lean'),q('curl'),q('arch'),shapes[q('shape')],ink(q('color')),ink(g.tip||q('color')),q('sway'),q('twist')],448+20*i)})
   return f
@@ -112,7 +113,8 @@ globalThis.castBody=(()=>{
   const all=[...body.trunk,...body.neck||[]],xs=all.map(r=>r[0]),tall=Math.max(...all.map(r=>r[1]+r[3]))
   const long=Math.max(...xs)-Math.min(...xs),wide=2*Math.max(...body.trunk.map(r=>r[2]))
   let volume=0;for(let i=1;i<all.length;i++){const [a,b]=[all[i-1],all[i]],s=r=>Math.PI/2*r[2]*(r[3]+r[4]);volume+=Math.hypot(b[0]-a[0],b[1]-a[1])*(s(a)+s(b))/2}
-  return {tall,long,wide,kg:Math.max(.1,1150*volume),r:Math.max(.2,Math.min(8,.36*long+.25*wide))}
+  const far=Math.max(...xs.map(Math.abs))+(body.tail?body.tail.length:0)+(body.head?body.head.length:0)
+  return {tall,long,wide,reach:Math.hypot(far,tall+(body.head?body.head.length:0)),kg:Math.max(.1,1150*volume),r:Math.max(.2,Math.min(8,.36*long+.25*wide))}
  }
  return {check,encode,measure,size,slots,first,limits,spec:{...spec,leg}}
 })()

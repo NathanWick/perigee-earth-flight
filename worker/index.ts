@@ -15,13 +15,19 @@ import gameTable from '../drizzle/0006_made_games.sql?raw'
 import { species } from './species.js'
 import { publicGames } from './public-games.js'
 import publicTables from '../drizzle/0007_public_games.sql?raw'
+import castTables from '../drizzle/0009_casts.sql?raw'
+import { casts } from './casts.js'
+import dinosaurs from '../public/casts/dinosaurs.json?raw'
+import castGuide from '../docs/casts.md?raw'
 import { gamesPage, guide as gameGuide } from './games-page.js'
 import gamesShell from '../source/games-page.html?raw'
 import gamesApi from '../docs/games-api.md?raw'
 import gameFields from '../docs/games.md?raw'
 import gameSample from '../examples/balloon-game.json?raw'
 import wild from '../public/wild.js?raw'
-const animals=species(wild)
+const animals=species(wild),openTables=[fixTables,publicTables,castTables].join('\n--> statement-breakpoint\n')
+// Casts that ship with the game. They are written into the tables when they change.
+const ownCasts={dinosaurs}
 export default {
  async fetch(request: Request, env: any) {
   const path = new URL(request.url).pathname
@@ -43,7 +49,9 @@ export default {
   if(path==='/api/play')return plays(request,env.DB,[playerTables,playTable])
   if(path==='/api/version')return Response.json(release(shell),{headers:{'cache-control':'no-store'}})
   if(path==='/api/fix')return fixes(request,env,fixTables+'\n--> statement-breakpoint\n'+gameTable,Date.now(),animals)
-  if(path==='/api/games'||path.startsWith('/api/games/'))return publicGames(request,env,fixTables+'\n--> statement-breakpoint\n'+publicTables,animals,gameSample)
+  if(path==='/api/games'||path.startsWith('/api/games/'))return publicGames(request,env,openTables,animals,gameSample)
+  if(path==='/api/casts'||path.startsWith('/api/casts/'))return casts(request,env,openTables,ownCasts)
+  if(path==='/casts/guide.md')return new Response(castGuide,{headers:{'content-type':'text/markdown; charset=utf-8','cache-control':'no-store','access-control-allow-origin':'*'}})
   if(path==='/games/')return Response.redirect(new URL('/games',request.url).href,308)
   if(path==='/games')return new Response(gamesPage(gamesShell),{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store'}})
   if(path==='/games/guide.md'||path==='/games/guide')return new Response(gameGuide(gamesApi,gameFields,gameSample,animals,new URL(request.url).origin),{headers:{'content-type':'text/markdown; charset=utf-8','cache-control':'no-store','access-control-allow-origin':'*'}})

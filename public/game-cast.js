@@ -186,9 +186,14 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
    p:[...o.p],v:[...o.v||[0,0,0]],axes:heading(o.turn||0),w:def.spin?some().map(n=>n*between(def.spin)):[0,0,0],
    r:def.r??.5,kg:def.kg??1,age:0,ends:between(def.life)||Infinity,depth:o.depth||0,from:o.from??null,held:[],holder:null,gone:false,lift:o.lift||0,
    home:o.home||[...o.p],mind:def.mind||null,purse:makings.holder({...def.has},def.room),seed:Math.floor(roll()*1e6)}
+  if(def.nature)enliven(a)
+  if(def.stands&&def.fixed)a.p[2]=world.floor(...a.p)+def.hover
   actors.push(a);made++;peak=Math.max(peak,actors.length)
   return a
  }
+ // A character from a cast (cast-check.js) also has a nature of its own and
+ // skills. Nothing else here is different for it.
+ function enliven(a){castMind.born(a,roll);a.skills=(a.def.skills||[]).map(k=>({...k,ready:clock+roll()*Math.min(4,k.every)}))}
  // The same thing in its next state: seed to flower, egg to bird, shut to
  // open. It keeps its place, its side and whoever gets the credit.
  function become(a,kind){
@@ -197,10 +202,11 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   const foot=a.p[2]-(a.def.hover||0)
   Object.assign(a,{kind,def,tags:[kind,...def.tags||[]],hp:def.hp??Infinity,r:def.r??.5,kg:def.kg??1,age:0,ends:between(def.life)||Infinity,mind:def.mind||null,asleep:false})
   if(def.fixed){a.v=[0,0,0];a.w=[0,0,0]}
+  if(def.nature)enliven(a);else a.skills=a.wits=undefined
   a.p[2]=foot+(def.hover||0)
  }
  // The player takes part like everyone else, but moves by the real world.
- const you={id:0,kind:'player',def:{name:'You',...scene.player},tags:['player',...scene.player?.tags||[]],team:scene.player?.team??'home',by:'player',hp:scene.player?.hp??Infinity,life:1,
+ const you={id:0,kind:'player',def:{name:'You',group:'person',...scene.player},tags:['player',...scene.player?.tags||[]],team:scene.player?.team??'home',by:'player',hp:scene.player?.hp??Infinity,life:1,
   p:[0,0,0],v:[0,0,0],w:[0,0,0],axes:[[0,1,0],[1,0,0],[0,0,1]],r:scene.player?.r??.9,kg:75,age:0,ends:Infinity,depth:0,held:[],holder:null,gone:false,guest:true,purse:makings.holder({...scene.player?.has},scene.player?.room)}
  function follow(){const q=world.player();if(q){you.p=q.p;you.v=q.v;you.yaw=q.yaw}}
 
@@ -352,7 +358,43 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  function turn(a,to){
   if(to.kind&&!a.guest)become(a,to.kind)
   for(const k of ['team','hp','mind'])if(k in to)a[k]=to[k]
+  if(to.learn)learn(a,to.learn)
+  if(to.forget)forget(a,to.forget)
  }
+ // Anything may come to know an ability while it lives, or lose one.
+ function learn(a,name){
+  const k=scene.learn?.(name)
+  if(!k||a.guest||(a.skills||=[]).some(q=>q.id===name)||a.skills.length>=10)return
+  a.whole??=a.hp;a.skills.push({...k,ready:clock})
+ }
+ function forget(a,name){if(a.skills)a.skills=a.skills.filter(k=>k.id!==name)}
+ // What a skill does, in the words of cast-skills.js. Harm, blasts and pushes
+ // are the ones that everything else in a game uses.
+ let beams=[]
+ const feats={
+  harm(a,o,d){if(!o||o.gone)return;harm(o,d.harm,a.by||a.kind);if(o.gone&&castMind.eats(a,o))castMind.fed(a)},
+  push(a,o,d){if(!o||o.guest||o.def.fixed)return;const l=Math.hypot(o.p[0]-a.p[0],o.p[1]-a.p[1])||1;o.v[0]+=(o.p[0]-a.p[0])/l*d.push;o.v[1]+=(o.p[1]-a.p[1])/l*d.push;o.asleep=false},
+  leap(a,o,d){if(o)a.leap={from:clock,length:.65,speed:d.leap,way:Math.atan2(o.p[1]-a.p[1],o.p[0]-a.p[0])}},
+  beam(a,o,d){if(!o)return;if(beams.length>=24)beams.shift();beams.push({a,o,from:[...a.p],to:[...o.p],color:parseInt(d.beam.slice(1),16),jagged:!!d.jagged,born:clock,until:clock+(d.jagged?.35:.22),seed:Math.floor(roll()*1e5)});tell('struck',fact(a,o,{by:a.by||a.kind}))},
+  scare(a,o,d){for(const q of crowd(a,'prey',d.around??18))q.urges=[{row:{flee:a.kind,whom:a},until:clock+d.scare},...q.urges||[]].slice(0,4)},
+  gather(a,o,d){for(const q of crowd(a,'friend',d.around??60))q.urges=[{row:{seek:a.kind,whom:a,stop:3},until:clock+d.gather},...q.urges||[]].slice(0,4)},
+  heal(a,o,d){a.hp=Math.min(a.whole,a.hp+d.heal)},
+  blast(a,o,d){explode([...a.p],{},d.blast,d.damage??40,8,a.by||a.kind,a)},
+  voice(a){if(a.def.voice)world.voice?.(a,a.def.voice)},
+  learn:(a,o,d)=>learn(a,d.learn),forget:(a,o,d)=>forget(a,d.forget)}
+ const crowd=(a,sort,far)=>actors.filter(o=>o!==a&&!o.gone&&!o.guest&&castMind.sorts[sort](a,o)&&Math.hypot(o.p[0]-a.p[0],o.p[1]-a.p[1])<=far)
+ const skills=globalThis.castSkills&&Object.values(kinds).some(d=>d.skills)?castSkills.runner({clock:()=>clock,roll,size:()=>actors.length,actors:()=>actors,
+  nearest(a,sort,far,beyond){
+   let best=null,gap=far
+   for(const o of [you,...actors]){
+    if(o===a||o.gone||o.holder||!castMind.sorts[sort](a,o))continue
+    // Reach is from skin to skin.
+    const d=Math.hypot(o.p[0]-a.p[0],o.p[1]-a.p[1],o.p[2]-a.p[2])-a.r-o.r
+    if(d<=gap&&d>=beyond){best=o;gap=d}
+   }
+   return best
+  },
+  act(a,o,d){for(const k of Object.keys(feats))if(k in d){feats[k](a,o,d);return}}}):null
  let bursts=0
  function explode(p,o,size,points,push,by,who){
   if(bursts>=12)return refuse('too many blasts')
@@ -448,11 +490,14 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
    if(row.turn){turnBack(a,row);continue}
    if(row.go==='on'){keepOn(a,row,dt);return}
    if(row.if==='full'&&!full||row.if==='carrying'&&!a.held.length||row.if==='room'&&full)continue
-   const o=row.seek||row.flee?nearest(a,{tag:row.seek||row.flee,...row}):null,to=o?o.p:row.go==='home'?a.home:null
+   // `about`: whatever its own drives say.
+   const own=row.go==='about'?castMind.wish(a,{clock:()=>clock,roll,all:()=>[you,...actors]}):null
+   if(own?.still){a.want=own.graze?'graze':own.doze?'rest':'stand';if(!afoot(a)){a.v[0]*=Math.exp(-4*dt);a.v[1]*=Math.exp(-4*dt)}return}
+   const o=row.whom?row.whom.gone?null:row.whom:own?own.to||own.flee:row.seek||row.flee?nearest(a,{tag:row.seek||row.flee,...row}):null,to=o?o.p:own?own.spot:row.go==='home'?a.home:null
    if(!to)continue
-   const k=row.flee?-1:1,d=[0,1,2].map(i=>k*(to[i]-a.p[i]));if(a.def.hover)d[2]=0
-   const l=size(d),goal=value(row.speed??a.def.speed??3),near=row.flee||row.pull?1:Math.max(0,Math.min(1,(l-(row.stop||0))/2))
-   a.want=row.seek||row.flee||row.go
+   const k=row.flee||own?.flee?-1:1,d=[0,1,2].map(i=>k*(to[i]-a.p[i]));if(a.def.hover)d[2]=0
+   const l=size(d),goal=value(row.speed??a.def.speed??3)*(own?.pace??1),near=row.flee||own?.flee||row.pull?1:Math.max(0,Math.min(1,(l-(row.stop??own?.stop??0))/2))
+   a.want=row.seek||row.flee||a.wits?.why||row.go
    if(l<.05)return
    // Legs carry a body where it looks, so one on foot only sets out a course.
    if(!row.pull){a.aim=Math.atan2(d[1],d[0]);a.haste=goal*near;if(afoot(a)){if(row.stop)a.face=[d[0]/l,d[1]/l,0];return}}
@@ -473,8 +518,13 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  const afoot=a=>a.def.beast!==undefined&&!a.def.ghost&&!!world.walk
  const sweepWay=[.45,.9,1.35,1.8,2.3,2.8]
  function stride(a,dt){
-  const now=Math.hypot(a.v[0],a.v[1]),gain=(a.def.turn||8)*dt,wish=a.aim===undefined?0:a.haste
-  const speed=now+Math.max(-gain,Math.min(gain,wish-now)),foot=[a.p[0],a.p[1],a.p[2]-(a.def.hover||0)]
+  // A leap keeps the way it set out on, faster than legs, and comes down again.
+  const leap=a.leap&&(clock-a.leap.from)/a.leap.length
+  if(leap>=1)a.leap=null
+  if(a.leap){a.aim=a.leap.way;a.haste=a.leap.speed}
+  const now=Math.hypot(a.v[0],a.v[1]),gain=(a.leap?60:a.def.turn||8)*dt,wish=a.aim===undefined?0:a.haste
+  const speed=now+Math.max(-gain,Math.min(gain,wish-now)),foot=[a.p[0],a.p[1],a.p[2]-(a.def.hover||0)-(a.air||0)]
+  a.air=a.leap?Math.sin(Math.PI*leap)*.16*a.leap.speed:0
   if(clock>(a.markAt??-1)){
    const stood=a.mark&&Math.hypot(a.p[0]-a.mark[0],a.p[1]-a.mark[1])<1.5
    if(stood&&a.blocked){a.free=clock+1.5}
@@ -491,10 +541,10 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
     if(z===null)continue
     a.v[0]=Math.cos(want+w)*speed;a.v[1]=Math.sin(want+w)*speed
     if(w){a.side=Math.sign(w);a.sideUntil=clock+2;a.blocked=true}
-    a.p=[x,y,z+(a.def.hover||0)];done=true;break
+    a.p=[x,y,z+(a.def.hover||0)+a.air];done=true;break
    }
    if(!done){a.v[0]=a.v[1]=0;a.blocked=true}
-  }else a.p[2]=world.floor(...foot)+(a.def.hover||0)
+  }else a.p[2]=world.floor(...foot)+(a.def.hover||0)+a.air
   a.v[2]=0;facing(a,dt)
  }
  function facing(a,dt){
@@ -639,6 +689,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
    if(a.def.grows&&a.age>=value(a.def.grows.after)){become(a,a.def.grows.into);tell('grown',fact(a))}
    move(a,STEP);turnBody(a,STEP)
   }
+  skills?.step();if(beams.length&&beams[0].until<=clock)beams=beams.filter(b=>b.until>clock)
   contacts();settle()
   for(let i=actors.length;i--;)if(actors[i].gone||!actors[i].p.every(Number.isFinite))actors.splice(i,1)
  }
@@ -720,6 +771,6 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  // Things that are on their way count too, so a wave is never called twice.
  const kin=(kind,tag)=>kind===tag||!!kinds[kind]?.tags?.includes(tag)
  const count=tag=>actors.reduce((n,a)=>n+(!a.gone&&a.tags.includes(tag)),0)+later.reduce((n,q)=>n+(q.go?0:!q.plan?narrator.brings(q.name,k=>kin(k,tag)):kin(q.plan.o.spawn,tag)?q.plan.n:0),0)
- return {begin,field,frame,within,about,leave:()=>narrator.leave(),narrator,advance,step,act,ray,reach,shot,outside,leads,count,named,owns:k=>you.purse.count(k),settle,make,you,get actors(){return actors},get clock(){return clock},
+ return {begin,field,frame,within,about,leave:()=>narrator.leave(),narrator,advance,step,act,ray,reach,shot,outside,leads,count,named,owns:k=>you.purse.count(k),settle,make,you,get actors(){return actors},get beams(){return beams},skills,get clock(){return clock},
   get stats(){return {actors:actors.length,peak,made,pairs,waiting:later.length,events:events.length,refused:{...refused}}}}
 }
