@@ -59,7 +59,7 @@ bool foodThere(Agent &o,int t){
 }
 bool needy(const Agent &o){return dry(o)&&o.waterRange>=0||hungry(o);}
 void decide(Agent &o,int t,float k,const Routine &r,double x,double y,float at){
- const float stroll=(.57f+.57f*rand1(o.id+79))*mn(1.7f,mx(.32f,k))+.24f;
+ const float stroll=gaits::walk(o,t,k);
  const float reach=thirst::reach(t,k);
  const bool arrived=o.desire>0&&dist(o.x-o.gx,o.y-o.gy)<.12f;
  if(o.action==SeekWater&&arrived){
