@@ -288,7 +288,12 @@
   "rock",
   "walker"
  ],
- "people": [],
+ "people": [
+  "Ivo",
+  "Mira",
+  "Rowan",
+  "Sentinel"
+ ],
  "bodiesInCode": [
   "fauna.h",
   "recipe.h"

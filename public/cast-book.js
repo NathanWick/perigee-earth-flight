@@ -38,7 +38,7 @@ globalThis.castBook=(()=>{
  }
  // The type number the engine draws this body by.
  function beast(book,thing){
-  const m=globalThis.alpine?.hydro?.();if(!m?.castRecipe)return -1
+  const m=alpine.hydro();if(!m?.castRecipe)throw Error('The engine can’t take characters yet')
   let i=slots.findIndex(q=>q&&q.of===book&&q.id===thing.id)
   if(i<0){
    i=slots.findIndex(q=>!q);if(i<0)i=slots.indexOf(slots.reduce((a,b)=>a.used<b.used?a:b))
@@ -68,9 +68,9 @@ globalThis.castBook=(()=>{
  }
  // A meeting with everyone in a cast, so a new one can be seen at once.
  function meeting(book){
-  const all=[...book.things.values()].slice(0,24),kinds=Object.fromEntries(all.map(t=>[t.id,{look:t.id,name:t.name}]))
+  const all=[...book.things.values()].filter(t=>t.kind!=='part').slice(0,24),kinds=Object.fromEntries(all.map(t=>[t.id,{look:t.id,name:t.name}]))
   return {id:'meet',cast:book.id,name:('Meet '+book.name).slice(0,30),note:'Everyone in this cast',intro:'Walk up to them. They live by their own needs.',icon:'camp',solo:true,minutes:30,vars:{score:0},world:{animals:false,weather:false},
-   scene:{kinds,place:all.slice(0,24).map((t,i)=>({kind:t.id,count:all.length>8?1:t.group==='giant'?1:2,ring:[14+i%3*8,30+i%3*10]}))},
+   scene:{kinds,place:all.map((t,i)=>({kind:t.id,count:all.length>8?1:t.group==='giant'?1:2,ring:[14+i%3*8,30+i%3*10]}))},
    show:[['Cast',book.name.slice(0,60)]],modes:[{id:'meet',name:'Meet them',note:'No goal'}],results:[{title:'Until next time',text:'They stay in the book.'}]}
  }
  async function meet(id){

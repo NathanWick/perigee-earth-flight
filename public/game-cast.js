@@ -655,6 +655,16 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   tell('touch',f)
  }
  const passes=(a,b)=>!!a.def.passes?.some(tag=>b.tags.includes(tag))
+ // Two bodies on legs don't stand in each other. The lighter one gives way.
+ function part(a,b){
+  const x=a.p[0]-b.p[0],y=a.p[1]-b.p[1],d=Math.hypot(x,y),deep=a.r+b.r-d
+  if(deep<=0||a.leap||b.leap)return
+  const l=d||1,go=Math.min(deep,1.5*STEP),k=b.kg/(a.kg+b.kg)
+  for(const [o,n] of [[a,k],[b,k-1]])if(!o.def.fixed){
+   const at=[o.p[0]+(d?x/l:1)*go*n,o.p[1]+y/l*go*n],z=world.walk?world.walk([o.p[0],o.p[1],o.p[2]-(o.def.hover||0)],...at,o.r):world.floor(...at,o.p[2])
+   if(z!==null)o.p=[...at,z+(o.def.hover||0)]
+  }
+ }
  let now=new Map(),centre=[0,0,0]
  function contacts(){
   now=new Map()
@@ -671,7 +681,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   }
   // Earliest first, so of two shots the one that got there counts.
   hits.sort((p,q)=>p[0]-q[0]||p[1].id-q[1].id)
-  for(const [t,a,b] of hits)contact(a,b,t)
+  for(const [t,a,b] of hits){contact(a,b,t);if(a.wits&&b.wits)part(a,b)}
   touching=now
  }
  function step(){

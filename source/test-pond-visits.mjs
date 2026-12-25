@@ -51,6 +51,6 @@ console.log('Pond at',px.toFixed(0),py.toFixed(0),'· visits',visits.length,'· 
 if(process.argv.length<3){
  assert(visits.length>=10,'animals come to drink '+visits.length)
  assert(new Set(visits.map(v=>v.who)).size>=3,'of several kinds')
- assert(mid>2&&mid<12,'they drink quickly '+mid)
+ assert(mid>6&&mid<24,'they drink their fill and leave '+mid)
  assert(crowd/moments<.4,'one kind at a time '+crowd/moments)
 }

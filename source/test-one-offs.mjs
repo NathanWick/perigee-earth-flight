@@ -6,12 +6,12 @@ import {readFileSync as read,readdirSync as list,writeFileSync as write} from 'n
 import {species} from '../worker/species.js'
 const at=new URL('.',import.meta.url).pathname,where=at+'known-one-offs.json'
 const uses=(dir,test,types)=>list(at+dir).filter(f=>types.test(f)&&test.test(read(at+dir+f,'utf8')))
-const people=/^const characters=[\s\S]*$/m.exec(read(at+'../public/characters.js','utf8'))?.[0]||''
+const everyone=Function(read(at+'../public/characters.js','utf8')+'\nreturn characters')().list
 const now={
  animalFiles:list(at+'fauna').filter(f=>f.endsWith('.h')).map(f=>f.slice(0,-2)),
  animals:species(read(at+'../public/wild.js','utf8')),
  looks:globalThis.gameCheck.looks,
- people:[...new Set([...people.matchAll(/\bid:\s*'([\w-]+)'/g)].map(m=>m[1]))],
+ people:[...new Set(everyone.map(c=>c.name))],
  bodiesInCode:uses('./',/\bPlan [a-z]\w*(=|\{|;)/,/\.(h|cpp)$/),
  scriptedMinds:uses('../public/',/\bmind\s*\(\s*\w+\s*,\s*dt\s*\)\s*\{|\bfunction \w*(brain|think|mind)\w*\(/i,/\.js$/)}
 let known;try{known=JSON.parse(read(where,'utf8'))}catch{known=now}

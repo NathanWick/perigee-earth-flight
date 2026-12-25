@@ -2065,6 +2065,7 @@ void contact(float x,float y,float w,float len,float d,float z,V col,bool charac
 }
 namespace batches{extern bool live;extern int dynamicStart;void pickScene();}
 #include "interaction.h"
+namespace casts {bool has(int t);int skin(int t);V tone(int t);}
 #include "bonds.h"
 // Bake a small rig-aligned material coordinate into the dynamic colour
 // stream. RGB retains 6 bits per component. No new draw or texture atlas.
@@ -2072,7 +2073,6 @@ namespace encounter{extern float fatigue;}
 #include "animal-care.h"
 namespace beasts{bool has(int);}
 // Creatures that arrive as data (recipe.h).
-namespace casts {bool has(int t);int skin(int t);V tone(int t);}
 void coat(int start,int type,float x,float y,float z,float yaw,float size,U id,float sleep=0,U contactId=0){
  if(size<=.025f)return;
  const bool cast=casts::has(type);

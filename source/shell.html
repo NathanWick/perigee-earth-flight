@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="./play.css?v=390">
 <link rel="stylesheet" href="./sanctuary.css?v=323">
 <link rel="stylesheet" href="./gallery.css?v=391"><link rel="stylesheet" href="./navigation.css?v=369"><link rel="stylesheet" href="./workbench.css?v=377">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=402">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=403">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin?v=117">
 <link rel="stylesheet" href="./worlds.css?v=237">
 <link rel="stylesheet" href="./fix-desk.css?v=280">
@@ -618,9 +618,20 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
+  <article data-release="403">
+   <h3>New creatures without a new build</h3>
+   <p>Characters and objects can now arrive as a description instead of new code. Three dinosaurs are the first: quick ridge raptors that leap and call their pack, heavy three-horned grazers and plated ones with a spiked tail. Open nomanscraft.com/?cast=dinosaurs to meet them. Each one has a temper of its own and decides by what it needs most. Games can use them too.</p>
+   <p>Technically: a cast is a set of checked records in the database. Types inherit from each other, abilities such as lightning are shared, and one builder in the engine turns a list of numbers into a body with real gaits.</p>
+  </article>
   <article data-release="402">
    <h3>Make games and share them</h3>
    <p>nomanscraft.com/games is a new page full of games that run in this world. Pick one and it starts around you. Or make your own: describe your idea to an AI assistant, try what it writes and add it to the list with a link for your friends. Games can bring their own 3D models, tunes, screens, buttons and even their own gravity. In the world you find them in the quick wheel under Games, then Games by players. Three new games show what is possible: Moonberry farm, a week of tilling, sowing and selling seen from above. Hunter's lodge, with orders to fill and few rounds. And Tin war, where you hold a bunker with grenades and air strikes. A game leaves what you built and your land as they are.</p>
+  </article>
+  <article data-release="401">
+   <h3>Animals take their time</h3>
+   <p>Wild land animals no longer fidget and spin. They lie down for minutes, graze in one place for a good while, drink their fill and walk a real distance in between. Standing next to another animal no longer makes them turn on the spot, and one that can't get across a river to its resting place settles where it is. A hungry animal gets up and looks for food instead of lying about.</p>
+   <p>Technically: everything an animal does at leisure is now a bout with a length of its own, in one place for near and far animals. In four reserves they change what they do about four times a minute instead of about 23.</p>
+  </article>
   <article data-release="400">
    <h3>Quicker answers to your keys and controller</h3>
    <p>Jumping, walking, looking around and steering the ship now show in the very next picture. The view used to be drawn a hundred-and-twentieth of a second in the past to keep it smooth. It stays just as smooth without that wait.</p>
@@ -3224,7 +3235,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./hud-room.js?v=377"></script>
 <script src="./chart.js?v=395"></script>
 <script src="./auto-graphics.js?v=231"></script>
-<script src="./boot.js?v=402"></script>
+<script src="./boot.js?v=403"></script>
 <script src="./astronomy.min.js"></script>
 <script src="./sky-time.js?v=336"></script>
 <script src="./climate.js?v=309"></script>

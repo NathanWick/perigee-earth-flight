@@ -1,5 +1,15 @@
 # No Man’s Craft
 
+## Casts: characters, objects and abilities as records
+
+- **[docs/casts.md](docs/casts.md) is the guide, and it comes before any new character, NPC, object, part or ability.** A cast is a set of records that games share. A new one needs no build. `source/test-one-offs.mjs` fails when a new one is written into the code (`source/known-one-offs.json` lists the old ones).
+- `public/cast-check.js` is the only judge of a record, on the server and in the browser. `cast-body.js` checks a body and writes it as 1,088 numbers, `source/recipe.h` draws those with the shared animal builder of `source/fauna.h`. The two sizes must agree. Engine types 1024 to 1071 are the 48 slots for recipes: ask `casts::has(type)` before using a type as an index.
+- `public/cast-skills.js` holds the abilities and the small language of habits, with one fixed amount of work for each look. `public/cast-mind.js` is the decision model for characters in games. `feats` in `public/game-cast.js` is what a skill can do.
+- `public/cast-book.js` brings a cast into the running game: `/?cast=dinosaurs`, `castBook.meet(id)`, or `cast` on a game. If a cast is gone, crates stand in, so its games still open.
+- `/api/casts` (`worker/casts.js`, tables and indexes in `drizzle/0009_casts.sql`) is the only writer of the tables. Files in `public/casts/` are the originals of the casts that ship, and are copied into the tables when they change.
+- Speed: `node source/bench-casts.mjs`. On 2026-12-25 a raptor from a record took 223 µs to draw close by, an elk 255 and a wolf 266. The horned and plated ones took 310 and 370, an elephant 295. 120 fighting characters take .45 ms a step.
+- Not done: image files and recorded sounds in a cast, water and flying gaits, the built-in animals as records, remembering learnt abilities (that would change saves: ask Nathan). Not tried: a real graphics card, a phone, co-op.
+
 ## Input delay
 
 - A press acts in the frame that reads it, and the picture of that frame shows it. All that is left is the wait for the next picture of the screen, then the browser, the graphics chip and the screen itself.
@@ -54,6 +64,15 @@ These skins are still built on the processor; `source/test-body-chip.mjs` allows
 - Animals notice what is near themselves (`close`), not what is near the home of their herd.
 - `m.wildPlight(id)` returns why one animal is where it is. `wildMotives.plight(id)` puts it in words, and `wildMotives.meant(p, n)` picks the animal pointed at or the nearest. The Diagnostics tool shows it, and every note sent from the game carries it as `animals` in its details.
 - Test with `node source/test-still-herds.mjs` and `node source/test-motives.mjs`.
+
+## Animals take their time
+
+- `source/bouts.h` holds how long a land animal keeps at one thing (`rest`, `graze`, `draught`, `leg`) and what it does next when it needs nothing (`next`). Both the close simulation and `away.h` use it. Needs, danger and company are decided in `minds.h` and may end a bout early. Birds and swimmers keep their own shorter rhythm at the end of `chooseGoal`.
+- Two rules with one limit make an animal shuffle back and forth. So a herd member walks back at 1.4 times the comfortable distance and stops well inside it, and makes room for a neighbour once (`roomAt`), not again and again.
+- Only a walker turns to pass a neighbour. One that stands would turn on the spot for as long as somebody is in front of it.
+- `route` in `source/nature.h` takes several minutes a round on land. At one a minute the meeting place of a herd ran ahead of it.
+- One that gets no nearer to its home for 9 seconds camps where it is for a few minutes (`campUntil`).
+- Test with `node source/test-calm-animals.mjs [minutes] [place...]`.
 
 ## Rocks, planks and the walk to the zoo
 

@@ -157,7 +157,7 @@ void show(int t,float x,float y,float a,float phase,float k){
  LocalRig tile;
  const float d=root(sq(x-X)+sq(y-Y)),z=bonds::ground(x,y);
  if(d>wildlifeView::rigRange(bonds::wide()?155:88)*mx(1,k/3.6f)||k<.01f)return;
- if(!visible({x,y,z+k*.6f},k*3.2f))return;
+ if(!visible({x,y,z+k*.6f},k*mx(3.2f,reach(t))))return;
  space({x,y,z},a,k,d);
  sexes::Traits self;self.sex=sexes::Both;self.full=k;
  draw({t,x,y,z,a,k,phase,d,0,self});
