@@ -1118,8 +1118,9 @@ const giants=(()=>{
  const chest=o=>o.mover?[...(o.face||[o.x,o.y,o.z])]:inWorld(o,titanMoves.carry(o.rig.gait,40,0,.80*bodiesOf[o.kind].shoulder[2]))
  const inWorld=(o,[a,b,c])=>{const cs=Math.cos(o.yaw),sn=Math.sin(o.yaw);return [o.x+o.k*(a*cs-b*sn),o.y+o.k*(a*sn+b*cs),o.z+o.k*c]}
  // How far a face stands out from the middle of its head, and how much of
- // that lies outside the solid shape of it.
- const muzzle=[150,205,130,150],face=o=>o.k*(muzzle[o.kind]-bodiesOf[o.kind].skull)
+ // that lies outside the solid shape of it. One that doesn't walk lists its
+ // whole head as a shape, beak and jaws too.
+ const muzzle=[150,205,130,150],face=o=>bodiesOf[o.kind]?o.k*(muzzle[o.kind]-bodiesOf[o.kind].skull):0
  // How close two of them can stand, each in its guard, before their heads
  // meet.
  const ahead=o=>{const b=bodiesOf[o.kind];return b?o.k*(b.headX+muzzle[o.kind]+.12*(b.headZ-b.hinge)):300*o.k}
