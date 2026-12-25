@@ -7,7 +7,7 @@ globalThis.fieldPhone=(()=>{
  $('hud').append(phone)
  const title=phone.querySelector('h3'),body=phone.querySelector('section'),stats=phone.querySelector('footer')
  const expand=phone.querySelector('button'),sample=phone.querySelector('canvas.sample')
- let survey,expanded=false,telling=''
+ let survey,expanded=false
  expand.onclick=()=>{
   expanded=!expanded
   expand.setAttribute('aria-expanded',String(expanded))
@@ -93,7 +93,7 @@ globalThis.fieldPhone=(()=>{
   // Beside an event, or with one of its clouds in view, its card says what
   // is going on. The same card opens on the map.
   const box=$('eventNear'),event=inside||p.mirror?null:sky&&globalThis.atmosphere?.aimed?.cloud&&eventAtlas.cloud(atmosphere.aimed.cloud.id)||eventAtlas.near()
-  box.hidden=!event;telling=event?.kind||''
+  box.hidden=!event
   // The card comes first. Expand analysis brings the raw readings back.
   phone.classList.toggle('eventful',!!event)
   // The card already has the cost of its own water.
@@ -253,5 +253,5 @@ globalThis.fieldPhone=(()=>{
   if(s.walk)trail.select(14)
   else flight=!flight
  }
- return {toggle,draw,geometry,lens,lensBox,tint,get active(){return active},get telling(){return active?telling:''}}
+ return {toggle,draw,geometry,lens,lensBox,tint,get active(){return active}}
 })()

@@ -2,8 +2,8 @@
 // pin where you want to stand. A plan starts its clock only once the player
 // has arrived there.
 globalThis.worldEvents=(()=>{
- const names=['Meteor','Nuclear burst','Volcano','Fire','Tsunami','Tornado','Earthquake','Haboob','Meteor shower']
- const hint=['Water impacts send out a wave','Flash · Shock front · Crater','Raise a volcanic cone','Burns anywhere · Trees carry it into a forest fire','A wave through open water · On land it wells up from the ground','Moving wind funnel','Tremor through the ground','A rolling wall of desert dust','Staggered strikes · Largest lands last']
+ const names=['Meteor','Nuclear burst','Volcano','Fire','Tsunami','Tornado','Earthquake','Haboob','Meteor shower','Avalanche','Mudslide','Hurricane']
+ const hint=['Water impacts send out a wave','Flash · Shock front · Crater','Raise a volcanic cone','Burns anywhere · Trees carry it into a forest fire','A wave through open water · On land it wells up from the ground','Moving wind funnel','Tremor through the ground','A rolling wall of desert dust','Staggered strikes · Largest lands last','Breaks loose uphill of here · Runs down the land like water','Soaked soil gives way uphill · Digs a track and leaves new ground','Rain and gales that circle a calm eye']
  const panel=$('eventSetup'),live=$('eventLive')
  let selected=0,queued=null,event=null,power=3,speed=1,realEntry=true,harm=false,picking=true
  const levels=Array.from($('eventLevels').children||[])
@@ -115,7 +115,7 @@ globalThis.worldEvents=(()=>{
  }
  const meteor=()=>selected===0||selected===8
  const showerCount=[0,5,10,18,30,48]
- const radius=()=>(selected===3?[0,70,130,210,320,450]:selected===1?[0,350,650,1100,1800,2750]:[0,45,75,110,165,220])[power]
+ const radius=()=>(selected===11?[0,260,260,260,260,260]:selected>8?[0,24,38,55,75,100]:selected===3?[0,70,130,210,320,450]:selected===1?[0,350,650,1100,1800,2750]:[0,45,75,110,165,220])[power]
  const distance=(x,y,t)=>Math.hypot(t.x-x,t.y-y)
  const status=()=>[names[selected], 'Level '+power, speed===1?(meteor()&&!realEntry?'Cinematic':'Real time'):speed+'× faster', harm?'Damage on':'Safe']
  // Distance remaining is shared by the camera, 3D body, wake and impact.
@@ -151,6 +151,10 @@ globalThis.worldEvents=(()=>{
   '<path fill="#c97845" d="M1 32q-1-11 9-12C5 6 28 2 29 15q12 0 10 17Z"/><path fill="#ffc575" d="M1 28q3-10 10-7-1-11 11-9 6 1 6 7 10 1 10 9Z"/><path fill="none" stroke="#fff2cd" stroke-width="2" stroke-linecap="round" d="M1 11h10q5-1 1-5M5 25h18q5 0 2-4M13 30h21"/>'
  ]
  glyphs.push([[1,5,.64],[18,18,.54],[2,-3,.43]].map(([x,y,k])=>'<g transform="translate('+x+' '+y+') scale('+k+')">'+glyphs[0]+'</g>').join(''))
+ glyphs.push(
+  '<path fill="#8fa6c4" d="M1 37 25 3l14 34Z"/><path fill="#fff" d="m25 3 6 14-6-3-5 5-4-3Z"/><path fill="#e8f3ff" d="M4 33q2-8 9-7 2-7 9-4 7-1 7 5 7 1 6 8H3q0-1 1-2Z"/><path stroke="#cfe6ff" stroke-width="2" stroke-linecap="round" d="m13 18-5 7m11-3-4 5"/>',
+  '<path fill="#5f9c6c" d="M1 37V9l14 7 9 11 15 5v5Z"/><path fill="#8a5b36" d="M9 13q10 4 13 14 6 4 14 5v5H16Q18 24 9 13Z"/><path fill="#c08a55" d="M12 16q8 7 8 15 7 4 15 4-9 2-17 1 1-12-6-20Z"/><circle cx="25" cy="31" r="2.4" fill="#e0b584"/><circle cx="19" cy="24" r="1.7" fill="#e0b584"/>',
+  '<path fill="#8fc7ee" d="M20 7c9 0 14 6 14 13S28 33 20 33q-9 0-14 6-4-4-4-8 4 1 6-2-2-4-2-9C6 13 11 7 20 7Zm0 0q9 0 14-6 4 4 4 8-4-1-6 2"/><path fill="none" stroke="#e9f8ff" stroke-width="2.4" stroke-linecap="round" d="M11 22q0-10 10-10 7 0 8 6m0 3q-1 8-9 8-7 0-8-5"/><circle cx="20" cy="20" r="3.6" fill="#143a5a"/>')
  tiles.innerHTML=names.map((name,i)=>'<button aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 40 40">'+glyphs[i]+'</svg>'+(i===8?'Shower':name)+'</button>').join('')
  Array.from(tiles.children||[]).forEach((b,i)=>b.onclick=()=>choose(i))
  // Disasters waiting to start, in order. The pin step only decides where the
@@ -161,7 +165,9 @@ globalThis.worldEvents=(()=>{
  // A stray meteor nobody chose is not something to go and watch.
  const running=()=>!!event&&!event.wild
  const label=q=>q.shower?names[8]:names[q.kind-1]
- const stormy=q=>q.kind===6||q.kind===8
+ const stormy=q=>q.kind===6||q.kind===8||q.kind===12
+ // Material that runs downhill has a life of its own in slides.js.
+ const sliding=q=>q.kind===10||q.kind===11
  // Only what falls or rises takes a place in the engine's list of shapes.
  const bodies=list=>list.reduce((n,q)=>n+(q.kind<=3?parts(q).length:0),0)
  // One sky holds one storm, and the engine carries one wave. The next one
@@ -338,7 +344,7 @@ globalThis.worldEvents=(()=>{
  const changeOrder=()=>{together=!together;show()}
  $('eventOrder').onclick=changeOrder
  $('eventHarm').onclick=()=>{harm=!harm;show()}
- $('eventEnd').onclick=$('eventStop').onclick=()=>{stop();show()}
+ $('eventEnd').onclick=$('eventStop').onclick=()=>{if(sites().some(sliding))globalThis.slides?.stop();stop();show()}
  // The ground route has two presses: one asks where to stand, one goes there.
  // A plan starts on arrival. With none, whatever is already happening keeps
  // running, and with nothing happening the disaster in hand is used.
@@ -377,8 +383,8 @@ globalThis.worldEvents=(()=>{
  // first minute, so it keeps circling within sight of the place it hit.
  const stormLife=q=>haboobPath.remaining(q.power,q.startDistance??700)
  const funnelWay=(q,t)=>(4+q.power)*(Math.min(t,60)+.2*Math.max(0,t-60))
- const lasts=q=>q.kind===1&&!q.fragment&&!q.wild&&solid()?blastModel.life(q):q.kind===8?stormLife(q):q.kind===2&&q.leave!=null?blastModel.life(q):[0,28,plumeLife,18,0,28,600,22][q.kind]
- const finished=q=>q.gone||(q.kind===4?q.time>1&&!q.fire?.live.length:q.time>lasts(q))
+ const lasts=q=>q.kind===12?cyclonePath.life:sliding(q)?60:q.kind===1&&!q.fragment&&!q.wild&&solid()?blastModel.life(q):q.kind===8?stormLife(q):q.kind===2&&q.leave!=null?blastModel.life(q):[0,28,plumeLife,18,0,28,600,22][q.kind]
+ const finished=q=>q.gone||(sliding(q)?q.time>1&&!globalThis.slides?.list.some(o=>o.moving&&o.story===q.slide):q.kind===4?q.time>1&&!q.fire?.live.length:q.time>lasts(q))
  const over=q=>parts(q).every(finished)
  // The first shot owns the shared clock. Hand it on when that shot is
  // removed while others from the same burst are still in the air.
@@ -432,13 +438,14 @@ globalThis.worldEvents=(()=>{
  // that already changed belongs to the survey's undo.
  function recall(){
   if(!event?.quick)return false
-  const q=[event,...event.sites||[]].findLast(q=>!q.gone&&(!landed(q)||q.kind>4||q.kind===4&&!q.fire?.edits.length))
+  const q=[event,...event.sites||[]].findLast(q=>!q.gone&&(!landed(q)||q.kind>4&&!q.slide?.edits.length||q.kind===4&&!q.fire?.edits.length))
   if(!q)return false
   if(q.kind===4)globalThis.wildfire?.douse(q.cast)
+  if(q.slide)globalThis.slides?.stop(q.cast)
   remove(p=>p===q);show();return true
  }
  function dropCast(id){
-  globalThis.wildfire?.douse(id)
+  globalThis.wildfire?.douse(id);globalThis.slides?.stop(id)
   if(!event?.quick||![event,...event.sites||[]].some(q=>q.cast===id))return
   remove(q=>q.cast===id);show()
  }
@@ -480,9 +487,9 @@ globalThis.worldEvents=(()=>{
   return {direction:[dx,dy,dz],angles:aimAt(q.x+dx*range-x,q.y+dy*range-y,high,distance(x,y,q),range)}
  }
  // How close is dangerous, how far back shows it well, and how high it stands.
- const danger=q=>[0,1.8*q.r,3*q.r,1.8*q.r,1.2*q.r,0,28+9*q.power,0,28+9*q.power][q.kind]
- const vantage=q=>[0,2.6*q.r+60,3.6*q.r+100,2.5*q.r+40,1.6*q.r+30,34*(2+q.power),260,60,300][q.kind]
- const tall=q=>[0,.3*q.r,1.2*q.r,.5*q.r,8,3,60,0,40][q.kind]
+ const danger=q=>[0,1.8*q.r,3*q.r,1.8*q.r,1.2*q.r,0,28+9*q.power,0,28+9*q.power,0,2*q.r+60,2*q.r+60,0][q.kind]
+ const vantage=q=>[0,2.6*q.r+60,3.6*q.r+100,2.5*q.r+40,1.6*q.r+30,34*(2+q.power),260,60,300,0,190+3*q.r,170+3*q.r,900][q.kind]
+ const tall=q=>[0,.3*q.r,1.2*q.r,.5*q.r,8,3,60,0,40,0,12,8,200][q.kind]
  const subjects=()=>plan.length?plan.flatMap(parts):running()?[event,...event.sites||[]].filter(q=>!q.gone).flatMap(parts):[]
  function sees(m,x,y,q){
   if(!tall(q))return true
@@ -829,6 +836,11 @@ globalThis.worldEvents=(()=>{
   for(const p of sites())if(p!==q&&!p.gone&&p.time>=0&&clash(p,q))p.gone=p.passed=true
   if(kind===5&&!m.startSurge(x,y,power,speed))return false
   if(kind===6)s.eventStorm={power,u:x,v:y}
+  if(kind===12)s.eventStorm={kind:9,power,u:x,v:y,dir:q.heading,strength:0}
+  if(sliding(q)){
+   q.slide=globalThis.slides?.start(kind===10?'snow':'mud',x,y,{power,speed,harm:q.harm,cast:q.cast,cause:'called'})
+   if(!q.slide)return false
+  }
   if(kind===8){
    const [a,b]=alpine.local(s)
    q.startDistance=distance(a,b,q)
@@ -839,6 +851,7 @@ globalThis.worldEvents=(()=>{
   if(kind===1&&!q.fragment)q.smoke=globalThis.atmosphere?.emit?.('smoke',x,y,q.z,r,power,'meteor')
   if(kind===2)q.smoke=globalThis.atmosphere?.emit?.('fallout',x,y,q.z,r*1.25,power,null,undefined,q.water>=.3||q.steam>4000)
   if(kind===3)globalThis.atmosphere?.emit?.('ash',x,y,q.z,r,power)
+  if(kind===12)globalThis.atmosphere?.emit?.('front',x,y,q.z,900,power)
   if(kind===6)globalThis.atmosphere?.emit?.('tornado',x,y,q.z,370+90*power,power)
   return true
  }
@@ -930,14 +943,15 @@ globalThis.worldEvents=(()=>{
    if(!impact(q,m,dt)){
     if(event.sites){q.gone=true;return}
     if(q.fragment){q.gone=true;return}
-    stop();if(!q.wild)notify('This world has no room for another crater · Undo one first');return
+    stop();if(!q.wild)notify(sliding(q)?'Four slides are running already · Let one settle first':'This world has no room for another crater · Undo one first');return
    }
   }
   // A storm crosses the selected point and continues through the valley.
-  const storm=kind===6||kind===8
-  const sweep=!storm||t<=0?0:kind===6?funnelWay(q,t):haboobPath.swept(power,q.startDistance,t)
+  const storm=stormy(q)
+  const sweep=!storm||t<=0?0:kind===12?cyclonePath.speed(power)*t:kind===6?funnelWay(q,t):haboobPath.swept(power,q.startDistance,t)
   if(kind===8&&actor.eventStorm?.kind===5)actor.eventStorm.wall=q.startDistance-sweep
   q.u=q.x-Math.sin(q.heading)*sweep;q.v=q.y-Math.cos(q.heading)*sweep
+  if(kind===12&&actor.eventStorm?.kind===9)Object.assign(actor.eventStorm,{u:q.u,v:q.v,strength:cyclonePath.strength(t)})
   // The last two minutes take the strength out of the funnel.
   if(kind===6&&actor.eventStorm)Object.assign(actor.eventStorm,{u:q.u,v:q.v,power:Math.max(1,Math.min(power,Math.ceil(power*(lasts(q)-t)/120)))})
   const toward=q.range=kind===1?flightRange(q,t):0
@@ -964,10 +978,10 @@ globalThis.worldEvents=(()=>{
     q.yaw=actor.yaw;q.pitch=actor.tilt
    }
   }
-  if(t>(kind===2?29:1.2)&&kind!==6)q.aim=false
+  if(t>(kind===2?29:sliding(q)?9:1.2)&&kind!==6)q.aim=false
   const path=drop||q.direction,rangeArg=kind===2&&t<leaving?q.height:toward
   if(q!==lead){if(kind<=3)m.showerPose(q.x,q.y,q.z,...path,r,t,rangeArg,q.water,kind)}
-  else m.eventPose(kind===8?0:kind,q.x,q.y,q.z,...path,r,t,rangeArg,q.water)
+  else m.eventPose(kind>=8?0:kind,q.x,q.y,q.z,...path,r,t,rangeArg,q.water)
   if(kind===2&&rangeArg)m.eventPlane(planeAlong(q)*q.approach-(q.planeOffset||0),q.approach,canopyAt(q.age))
   const range=Math.hypot(d,ground+(t>=0&&q.burst||0))
   // Light arrives on contact. The sound, visible front and optional
@@ -984,7 +998,7 @@ globalThis.worldEvents=(()=>{
     if(!still())globalThis.instruments?.quake?.(force*.4,true)
    }
   }
-  if(kind!==8&&q.front>=range&&!q.heard){
+  if(kind<8&&q.front>=range&&!q.heard){
    q.heard=true
    if(kind===2){
     q.crossed=t
@@ -1001,7 +1015,7 @@ globalThis.worldEvents=(()=>{
     }
    }else trailSound(kind===5?'splash':'rumble',.91)
   }
-  if(t>=0&&q.harm&&!q.hit){
+  if(t>=0&&q.harm&&!q.hit&&kind<9){
    const delta=storm?Math.hypot(east,north):d
    // Rock keeps out all but a quake. A crater that reaches down here has
    // already taken the roof away.
@@ -1023,7 +1037,7 @@ globalThis.worldEvents=(()=>{
   const q=event&&subject(),storm=alpine.stormTarget
   if(!q&&!storm||alpine.belowRock(s))return // Nothing out there is in sight from a cave.
   let x,y,z,label
-  if(storm&&(!q||(q.kind===6||q.kind===8)&&q.time>=0)){
+  if(storm&&(!q||stormy(q)&&q.time>=0)){
    ;[x,y,z,label]=storm
   }else if(q){
    const [dx,dy,dz]=q.direction
@@ -1635,7 +1649,7 @@ globalThis.worldEvents=(()=>{
      time:q.time,age:t/pace,until:Math.max(0,first)/pace,left:Math.max(0,...all.map(p=>lasts(p)-Math.max(0,p.time)))/pace,
      count:parts(q).length,due:next.length,shower:!!q.shower,wild:!!q.wild,quick:!!event.quick,
      dir:storm?[-Math.sin(q.heading),-Math.cos(q.heading)]:flown?[-q.direction[0],-q.direction[1]]:null,
-     pace:a?(q.kind===6?funnelWay(q,t+1)-funnelWay(q,t):haboobPath.swept(q.power,q.startDistance,t+1)-haboobPath.swept(q.power,q.startDistance,t))*pace:0}]
+     pace:a?(q.kind===12?cyclonePath.speed(q.power):q.kind===6?funnelWay(q,t+1)-funnelWay(q,t):haboobPath.swept(q.power,q.startDistance,t+1)-haboobPath.swept(q.power,q.startDistance,t))*pace:0}]
    })
   },
   get activity(){

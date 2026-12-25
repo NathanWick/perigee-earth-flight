@@ -32,10 +32,6 @@ body #hud #fieldStatus #severe{position:static;inset:auto;max-width:none;margin:
 body #hud #fieldStatus #severe{font:12px Mono;justify-self:end}
 body #hud:has(#miniMap:not([hidden],[data-undocked])) #fieldStatus #severe{grid-column:1/-1;grid-row:3;justify-self:start;text-align:left}
 body #hud #fieldStatus #severe small{display:block;margin-top:2px;font-size:11px;opacity:.86}
-#fieldStatus #worldActivity{grid-column:1/-1;justify-self:end;max-width:100%;text-align:right;text-wrap:balance;color:#95deff;font:11px/1.4 Mono,monospace}
-#fieldStatus #worldActivity :is(b,small){display:block;font-weight:400}
-#fieldStatus #worldActivity small{color:#b3ccdb;font-size:11px;margin-bottom:2px}
-#fieldStatus #worldActivity b:first-child::before{content:"";display:inline-block;width:6px;height:6px;margin:0 6px 1px 0;border-radius:50%;background:#73dcff}
 #fieldStatus #lakeGauge{grid-column:1/-1;justify-self:end;color:#93f5f0;font:11px Mono}
 #fieldStatus:has(#severe[hidden]){grid-template-columns:1fr}
 /* Storms and other events only. With none about, there is no card. */
@@ -43,7 +39,7 @@ body #hud #fieldStatus #severe small{display:block;margin-top:2px;font-size:11px
 body #hud #miniMap:not([data-compact]):has(#miniOpen:not([hidden])){width:clamp(218px,21vw,322px)}
 body #hud #miniMap{left:var(--edge)}
 #hud:has(#miniMap:not([hidden],[data-undocked])) #fieldStatus{inset:var(--below-map,240px) auto auto var(--edge);max-width:clamp(218px,21vw,322px);align-items:start}
-body #hud:has(#miniMap:not([hidden],[data-undocked])) #fieldStatus :is(#lakeGauge,#worldActivity){justify-self:start;justify-content:flex-start;text-align:left}
+body #hud:has(#miniMap:not([hidden],[data-undocked])) #fieldStatus #lakeGauge{justify-self:start;justify-content:flex-start;text-align:left}
 body #hud:has(#miniMap:not([hidden],[data-undocked])) #pacing{top:66px}
 body #hud #condition:not([hidden]){top:24px}
 body #hud #pacing{top:max(66px,var(--instrumentTop,150px))}
@@ -61,7 +57,7 @@ body.gamepad :is(dialog,#drawer) :focus-visible,body.gamepad :is(dialog,#drawer)
 @media(max-width:780px),(max-height:480px){
  #hud:has(#miniMap:not([hidden],[data-undocked])) #fieldStatus{max-width:clamp(154px,34vw,212px)}
  #fieldStatus{top:56px;right:10px;padding:6px 9px;gap:4px 6px;max-width:43vw}
- body #hud #fieldStatus :is(#severe,#worldActivity){font-size:10px}
+ body #hud #fieldStatus #severe{font-size:10px}
  body #hud #miniMap:not([data-compact]):has(#miniOpen:not([hidden])){width:clamp(150px,31vw,198px)}
  body #hud #contextAction{padding:6px 9px;font-size:12px}
 }
@@ -104,7 +100,6 @@ body.walking #hud:has(#objectUse:not([hidden]),#interact:not([hidden])) :is(#exi
 #controlDock #contextAction button+button{background:#184555;color:#e0fffc}
 /* A small screen has no room for a line per time, so they follow the name. */
 @media(max-width:780px),(max-height:480px){
- #fieldStatus #worldActivity :is(b,small),body #hud #fieldStatus #severe small{display:inline;margin:0;font-size:9px}
- #fieldStatus #worldActivity :is(b,small)::after,body #hud #fieldStatus #severe small::before{content:" "}
- #fieldStatus #worldActivity{line-height:1.25}
+ body #hud #fieldStatus #severe small{display:inline;margin:0;font-size:9px}
+ body #hud #fieldStatus #severe small::before{content:" "}
 }

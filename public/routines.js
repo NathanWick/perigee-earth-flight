@@ -642,7 +642,7 @@ globalThis.routines=(()=>{
  // Wind and floods throw whatever they can move, a few times a second.
  let blown=0
  function blow(now){
-  if(!alpine.airMoving||now-blown<.25&&now>=blown)return
+  if(!alpine.airMoving&&!globalThis.slides?.moving||now-blown<.25&&now>=blown)return
   blown=now
   for(const o of bodies()){
    const go=alpine.flow(o.x,o.y,o.z,{mass:o.mass,grip:1,dry:true})?.go,hard=go?Math.hypot(go[0],go[1]):0

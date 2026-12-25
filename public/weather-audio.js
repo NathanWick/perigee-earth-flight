@@ -72,7 +72,12 @@ globalThis.weatherAudio=(()=>{
  }
  // Storm winds, by distance. The funnel is [x, y, grade], the dust front
  // [metres ahead, grade], negative once it has passed.
- function gale(x,y,funnel,dust){
+ function gale(x,y,funnel,dust,cyclone){
+  if(cyclone){
+   // It howls all round, loudest at the wall, and falls quiet in the eye.
+   const d=Math.hypot(x-cyclone[0],y-cyclone[1]),share=cyclone[3]*(d<260?lift(50,260,d):Math.sqrt(260/d)*lift(1900,1000,d)),power=.6+.08*cyclone[2]
+   return {roar:.8*power*share,hiss:power*share*share,wind:Math.min(1,1.3*share)}
+  }
   if(funnel){
    const d=Math.hypot(x-funnel[0],y-funnel[1]),power=.55+.09*funnel[2]
    return {roar:power/(1+(d/130)**1.4),hiss:power/(1+(d/60)**2),wind:lift(900,60,d)}
