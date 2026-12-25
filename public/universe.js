@@ -406,7 +406,7 @@ const jumpSpeed=4.4
 const flightSprints=Object.freeze([2,3,4,8,16])
 function footGravity(q){
  // Heavier descent without changing takeoff speed, jump height or mounts.
- return (!q.riding&&q.jv<0?2.36:1.18)*localGravity(q.body,q.jump)
+ return (!q.riding&&q.jv<0?2.36:1.18)*localGravity(q.body,q.jump)*(globalThis.games?.laws?.gravity??1)
 }
 // Anything that leaves the hand falls the way the walker beside it does.
 // At plain gravity it seems to float next to a player who falls at 2.36.
@@ -601,7 +601,7 @@ function run(q,dt,c){
  // A sustained run ramps identically with or without a tool in hand.
  const ramp=c.superSprint&&drive?Math.max(0,Math.min(1,(q.dashTime-.45)/4)):0
  const gait=q.riding||typeof trail==="undefined"?1:trail.gait??1
- let limit=(drive?mix(runSpeed,620,ramp*ramp):q.riding?5.7*q.riding.pace:3.2)*gait*(1-.5*low)
+ let limit=(drive?mix(runSpeed,620,ramp*ramp):q.riding?5.7*q.riding.pace:3.2)*gait*(1-.5*low)*(q.riding?1:globalThis.games?.laws?.pace??1)
  const pace=(f||x)&&!q.riding&&!q.falling?globalThis.parkour?.pace(q,dt,f,x,limit)??limit:limit
  // Held back, a stick pushed halfway still goes as fast as the step allows.
  const speed=(q.falling?3.4:pace<limit?Math.min(limit,pace/Math.max(.05,Math.min(1,Math.hypot(x,f)))):limit)/Math.max(1,Math.hypot(x,f))

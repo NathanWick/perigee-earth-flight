@@ -255,7 +255,7 @@ void river(Grid a,Grid b,Grid c,Grid e,int span,int rim){
   return;
  }
  static Grid part[17][17];
- bool rough[17][17];
+ bool rough[17][17],keep=false;
  for(int j=0;j<=n;j++)for(int i=0;i<=n;i++){
   float f=mn(i,j)/n,g=ab(i-j)/n;
   auto &side=i>=j?b:c;
@@ -273,15 +273,33 @@ void river(Grid a,Grid b,Grid c,Grid e,int span,int rim){
   }
   p.steep=a.steep+(e.steep-a.steep)*f+(side.steep-a.steep)*g;
   const float crag=cragLand::between(x0+4*i,y0+4*j,span,a.crest+(e.crest-a.crest)*f+(side.crest-a.crest)*g,rim);
-  if(crag!=0){p.local.z+=crag;rough[j][i]=true;}
+  if(crag!=0){p.local.z+=crag;rough[j][i]=keep=true;}
   p.p=terrainCam(p.local);
  }
  // Where nothing departs from the parent face, one square says as much as
  // all the small ones in it. Halve only what a shore really reaches.
+ // Farther off, small faces that differ from a large one by less than a
+ // fraction of a pixel say no more than it does: open water, an even beach.
+ // Along its edges a neighbour may keep small faces: hold closer there.
+ const float away=root(sq(mx(0,ab(x0+.5f*span-X)-.5f*span))+sq(mx(0,ab(y0+.5f*span-Y)-.5f*span))+h*h),slack=.001f*away;
+ auto plain=[&](int i,int j,int size){
+  if(keep||away<160)return false;
+  const auto &a=part[j][i],&b=part[j][i+size],&c=part[j+size][i],&e=part[j+size][i+size];
+  for(int v=0;v<=size;v++)for(int u=0;u<=size;u++){
+   const auto &p=part[j+v][i+u],&side=u>=v?b:c;
+   const float f=mn(u,v)/size,g=ab(u-v)/size,l=1-f-g;
+   if(ab(l*a.local.z+f*e.local.z+g*side.local.z-p.local.z)>(u%size&&v%size?slack:.3f*slack)||ab(l*a.cover+f*e.cover+g*side.cover-p.cover)>.05f)return false;
+   const float rim=l*a.edge+f*e.edge+g*side.edge;
+   if(ab(rim-p.edge)>.4f+slack&&!(rim<-5&&p.edge<-5)&&!(rim>9&&p.edge>9))return false;
+   const V tint=a.col*l+e.col*f+side.col*g-p.col;
+   if(mx(ab(tint.x),mx(ab(tint.y),ab(tint.z)))>.06f+7e-5f*mn(1000,away))return false;
+  }
+  return true;
+ };
  auto lay=[&](auto &self,int i,int j,int size)->void{
   bool fine=false;
   if(size>1)for(int v=j;v<=j+size&&!fine;v++)for(int u=i;u<=i+size;u++)if(rough[v][u]){fine=true;break;}
-  if(fine){
+  if(fine&&!plain(i,j,size)){
    size/=2;
    for(int k=0;k<4;k++)self(self,i+(k&1)*size,j+(k>>1)*size,size);
    return;

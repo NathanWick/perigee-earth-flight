@@ -2404,7 +2404,7 @@ const trail=(()=>{
   return true
  }
  function press(source='pointer'){
-  if(globalThis.games&&!games.allows('use'))return false
+  if(globalThis.games&&!games.allows('use'))return !!games.primary?.()
   if((state.hand===14||state.hand===16)&&handActive())return action()
   if(beaming())return lodestone.trigger()
   if(globalThis.garden?.walking){garden.press(source);return true}

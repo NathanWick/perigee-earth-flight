@@ -2,6 +2,9 @@
 // they lie. A world only remembers the squares that stay as they were, because
 // something had been built, dug or planted there before the ponds came. That is
 // settled once, the first time a world opens with ponds, and travels with it.
+// The first ponds were all round. When they got their natural shapes, a world
+// that already had them kept the old land (`old`) in the squares where somebody
+// had worked since. That is settled once too.
 // Rooms and the shared world keep the land they began with.
 globalThis.ponds=(()=>{
  const key='perigee.ponds',most=8192,edge=3e7
@@ -65,21 +68,26 @@ globalThis.ponds=(()=>{
   a.every((n,i)=>Number.isSafeInteger(n)&&(i%3===2?n>=0&&n<=most:Math.abs(n)<200000))
  function choose(m,log){
   const vault=globalThis.worldVault
-  if(!vault)return []
-  try{const saved=JSON.parse(vault.getItem(key)||'null')?.skip;if(valid(saved))return saved}catch{}
-  const skip=collect(log,vault.current,m.pondStep())
-  vault.setItem(key,JSON.stringify({skip}))
-  return skip
+  if(!vault)return {skip:[],old:[]}
+  let saved
+  try{saved=JSON.parse(vault.getItem(key)||'null')}catch{}
+  if(!valid(saved?.skip))saved=null
+  if(saved?.form===2&&valid(saved.old))return saved
+  const worked=collect(log,vault.current,m.pondStep())
+  const next={form:2,skip:saved?saved.skip:worked,old:saved?worked:[]}
+  vault.setItem(key,JSON.stringify(next))
+  return next
  }
  // Give the engine this world's ponds. Says whether the land changed.
  function lay(m,{shared,log}){
   if(!m?.pondsOn)return false
   const on=!shared&&!globalThis.groundId&&!globalThis.fieldSession
-  const skip=on?choose(m,log):[],next=on?skip.join():null
+  const {skip,old}=on?choose(m,log):{skip:[],old:[]},next=on?skip.join()+'/'+old.join():null
   if(mesh===m&&laid===next)return false
   mesh=m;laid=next
   m.pondsReset()
   for(let i=0;i<skip.length;i+=3)m.pondSkip(skip[i],skip[i+1],skip[i+2])
+  for(let i=0;i<old.length;i+=3)m.pondOld(old[i],old[i+1],old[i+2])
   m.pondsOn(+on)
   return true
  }
@@ -87,8 +95,8 @@ globalThis.ponds=(()=>{
  function near(x,y,range=600){
   const at=mesh?.pondNear?.(x,y,range)
   if(!at)return null
-  const [px,py,level,radius,distance]=new Float32Array(mesh.memory.buffer,at,5)
-  return {x:px,y:py,level,radius,distance}
+  const [px,py,level,radius,distance,kind]=new Float32Array(mesh.memory.buffer,at,6)
+  return {x:px,y:py,level,radius,distance,kind}
  }
  return {lay,near,collect,valid}
 })()

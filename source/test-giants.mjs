@@ -315,7 +315,7 @@ for(let k=0;k<4;k++){
  })
  assert(top>650*o.k,'lifted to its face: '+top)
  // On foot there is one pace, whatever is underfoot.
- {const r=s.climb,w=[r.a,r.b];r.a=20;r.b=0;r.floor=undefined;s.yaw=-o.yaw
+ {const r=s.climb,w=[r.a,r.b];r.road=false;r.a=20;r.b=0;r.floor=undefined;s.yaw=-o.yaw
   for(const [c,most] of [[{forward:1},3.2],[{forward:1,boost:true},11],[{forward:1,boost:true,runBoost:2},22]]){
    const at=[r.a,r.b],beat=s.stride;for(let i=0;i<30;i++){s.time-=1/60;fly(s,1/60,c)}
    const v=2*o.k*Math.hypot(r.a-at[0],r.b-at[1]);assert(v<most*1.05&&v>most*.6,o.name+' pace on the hand '+v);assert(s.stride-beat<7.1,'boots '+(s.stride-beat))
@@ -324,7 +324,7 @@ for(let k=0;k<4;k++){
  // All five fingertips can be walked to, and no rim gives way.
  const r=s.climb
  for(const way of [[[75,-36],[250,-85]],[[75,-10],[260,-25]],[[75,17],[250,40]],[[75,40],[215,95]],[[5,-60],[30,-130],[62,-200]]]){
-  r.a=20;r.b=0;r.floor=undefined
+  r.road=false;r.a=20;r.b=0;r.floor=undefined
   for(const [u,v] of way)for(let i=0;i<2600&&Math.hypot(u-r.a,v-r.b)>3;i++){
    s.yaw=Math.atan2(u-r.a,v-r.b)-o.yaw;s.time-=1/60;fly(s,1/60,{forward:1,boost:true})
    const skin=giants.under(o,r.a,r.b)
@@ -333,11 +333,11 @@ for(let k=0;k<4;k++){
   const [u,v]=way.at(-1);assert(Math.hypot(u-r.a,v-r.b)<36,o.name+' fingertip '+[u,v,r.a,r.b])
  }
  for(let i=0;i<12;i++){
-  r.a=20;r.b=0;r.floor=undefined;s.yaw=i*.5236
+  r.road=false;r.a=20;r.b=0;r.floor=undefined;s.yaw=i*.5236
   for(let j=0;j<180;j++){s.time-=.05;fly(s,.05,{forward:1,boost:true})}
   assert(s.climb&&giants.under(o,r.a,r.b)>-900,'the rim holds')
  }
- r.a=20;r.b=0;r.floor=undefined;last=null
+ r.road=false;r.a=20;r.b=0;r.floor=undefined;last=null
  if(k%2){
   // Crouch, and it sets you down early.
   run(by(40,()=>posts.some(a=>a[1]===14&&a[3]===9)),()=>{s.ducking=s.time-q.rose>36;return {}})

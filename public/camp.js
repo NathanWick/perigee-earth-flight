@@ -2256,6 +2256,112 @@ const fieldcraft=(()=>{
   wallMenu={t,pose:t.pose,group:t.group,size:beams.size,choices}
   return choices
  }
+ // A shared build, read from the wood here or held as a plan for this world.
+ // It stands on the highest ground under it, clear of the player, and turns
+ // with the view, so the side its maker saw comes first.
+ let plans
+ const sharing=()=>plans??=geo&&shop&&typeof buildPlan==='function'?buildPlan(geo,address):null
+ // The wood under the crosshair, or else the nearest build ahead.
+ function readBuild(){
+  if(!sharing())return {problem:'Not available here'}
+  if(dynamics)dynamics.flush(true)
+  let first=focus?.stage===3&&focus.placed?focus:null
+  if(!first){
+   const [x,y]=alpine.local(s),dx=Math.sin(s.yaw),dy=Math.cos(s.yaw)
+   let best=30
+   for(const t of beams.values()){
+    if(t.stage!==3||!t.placed||t.loose||t.board||t.rig||!t.group)continue
+    const [u,v]=geo.mid(t.pose),a=u-x,b=v-y,d=Math.hypot(a,b),ahead=a*dx+b*dy
+    if(d>3&&ahead<d*.5)continue
+    if(d<best){best=d;first=t}
+   }
+  }
+  return first?plans.read(first,beams,shop.parts,s.yaw*360/tau,p=>dynamics?.driven(p)):{problem:'Stand in front of something you built'}
+ }
+ function holdBuild(data,name){
+  if(!sharing()||!eligible())return 'Stand on the ground to place a build'
+  if(carrying()||haul)return 'Put down what you hold first'
+  const open=plans.open(data)
+  if(open.problem)return open.problem
+  trail.select(0)
+  const first=open.list[0],{lo,hi}=open,poses=open.poses
+  // Where wood comes near the ground, for finding out how level it is.
+  const feet=[]
+  for(const p of poses){
+   const low=geo.bottom([p])
+   if(low>.6)continue
+   for(const f of [0,.5,1]){const [x,y]=geo.at(p,f);feet.push([x,y,low])}
+  }
+  const step=Math.ceil(feet.length/90)
+  moving={source:first,group:first.group,pose:first.pose,project:{project:'build',data,name,open,poses,pose:poses[0],
+   feet:feet.filter((_,i)=>!(i%step)),turn:0,raise:0,reach:Math.hypot(hi[0]-lo[0],hi[1]-lo[1])/2+4}}
+  marked=fine=focus=tree=swing=null;drawer=''
+  return ''
+ }
+ function planShared(x,y,b){
+  const p=b.project,ahead=p.reach+Math.min(8,Math.max(0,1.7/Math.tan(Math.max(.2,s.tilt||0))-1.7))
+  const X=Math.round((x+Math.sin(s.yaw)*ahead)*100)/100,Y=Math.round((y+Math.cos(s.yaw)*ahead)*100)/100
+  const yaw=Math.round((s.yaw*360/tau+p.turn)*10)/10,key=[X,Y,yaw,p.raise,beams.size,forge.activityRevision].join()
+  if(p.key===key)return p
+  p.key=key
+  const turn=geo.rotation(yaw,0,0),at=(u,v,z)=>geo.add([X,Y,z],turn([u,v,0]))
+  let high=-Infinity,low=Infinity
+  for(const [u,v,z] of p.feet){
+   const [a,d]=at(u,v,0),h=foot(a,d)-z
+   high=Math.max(high,h);low=Math.min(low,h)
+  }
+  const base=Math.round((high+p.raise)*1000)/1000,{lo,hi}=p.open
+  p.poses=geo.transform(p.open.poses,[0,0,0],[X,Y,base],turn)
+  for(const q of p.poses){q[8]=5;q[15]=0}
+  p.pose=p.poses[0]
+  p.footprint=[[lo[0],lo[1]],[hi[0],lo[1]],[hi[0],hi[1]],[lo[0],hi[1]]].map(([u,v])=>at(u,v,base+.04))
+  Object.assign(p,{x:X,y:Y,yaw,base,hang:base-low,problem:''})
+  // Compare only with wood whose middle can reach the build.
+  const r=p.reach,close=[]
+  for(const t of beams.values()){
+   if(t.stage!==3||!t.pose)continue
+   const at=geo.mid(t.pose),half=Math.hypot(...geo.span(t.pose))/2+t.pose[6]
+   if(Math.hypot(at[0]-X,at[1]-Y)<r+half)close.push({pose:t.pose,at,half})
+  }
+  const meets=q=>{
+   const at=geo.mid(q),half=Math.hypot(...geo.span(q))/2+q[6]
+   return close.some(t=>Math.hypot(at[0]-t.at[0],at[1]-t.at[1],at[2]-t.at[2])<half+t.half&&geo.touching(q,t.pose,-.03))
+  }
+  if(close.length&&p.poses.some(meets))p.problem=woodObstruction
+  else if(p.poses.some(q=>{const m0=geo.mid(q);return m0[2]>high+.6&&m.torchSolid(...m0)}))p.problem='Something is in the way'
+  return p
+ }
+ let lastShared=null
+ function sharedAction(action){
+  const b=moving,p=b.project
+  if(action==='cancel'||action==='Backspace'){moving=preview=null;drawer='';globalThis.builds?.put(p,false);return}
+  if(['left','right','BracketLeft','BracketRight'].includes(action)){
+   p.turn=(p.turn+(action.toLowerCase().endsWith('left')?-15:15))%360;return
+  }
+  if(action==='turn'){p.turn=(p.turn+90)%360;return}
+  if(action==='up'||action==='down'){p.raise=Math.max(-3,Math.min(6,Math.round((p.raise+(action==='up'?.1:-.1))*10)/10));return}
+  if(!['joinPlace','Enter','place','KeyX','KeyF'].includes(action))return
+  planShared(...alpine.local(s),b)
+  if(p.problem)return notify(p.problem)
+  const {ops,heads,stroke}=plans.edits(p.data,{x:p.x,y:p.y,z:p.base,yaw:p.yaw}),joins=[]
+  if(!forge.putAll(ops))return
+  plans.bind(p.data,heads,shop,(ids,args)=>joins.push([crypto.randomUUID().replaceAll('-','').slice(0,16)+stroke,...ids,args,234]))
+  if(joins.length)forge.putAll(joins)
+  lastShared={stroke,world:scope(),ground:globalThis.groundId||0,name:p.name}
+  moving=preview=tree=focus=null;drawer='';save();globalThis.worlds?.auto?.()
+  if(audio)trailSound('joint',.73)
+  notify(p.name+' placed · '+p.open.pieces+' pieces')
+  globalThis.builds?.put(p,true)
+ }
+ const canTakeBack=()=>lastShared&&lastShared.world===scope()&&lastShared.ground===(globalThis.groundId||0)?lastShared:null
+ function takeBack(){
+  const last=canTakeBack()
+  if(!last)return false
+  lastShared=null
+  const ok=forge.takeBack(last.stroke)
+  notify(ok?last.name+' taken back':'Nothing left to take back')
+  return ok
+ }
  const projectNames={door:'Doorway',window:'Window',roof:'Roof'}
  function startProject(project,source=focus){
   if(!source||source.rig)return
@@ -2273,6 +2379,7 @@ const fieldcraft=(()=>{
  }
  function projectProblem(b){
   const t=b.source,p=b.project
+  if(p.project==='build')return p.problem
   if(t.stage!==3||t.pose!==b.pose||t.group!==b.group||shop.lookup(t.ids)!==t)return 'Wood changed · Select again'
   const [x,y]=alpine.local(s)
   const [u,v]=p.sections?nearestOn(t.pose,x,y):[p.x,p.y]
@@ -2286,6 +2393,7 @@ const fieldcraft=(()=>{
  }
  function projectAction(action){
   const b=moving,p=b.project,t=b.source
+  if(p.project==='build')return sharedAction(action)
   if(action==='cancel'||action==='Backspace'){
    moving=preview=null;drawer='';return
   }
@@ -2330,7 +2438,7 @@ const fieldcraft=(()=>{
  document.addEventListener?.('pointerlockchange',()=>{if(!mouseLook()&&(paused||panel))lookedWith=null})
  function followMouse(b){
   if(!b||paused||panel||pack.open){lookedWith=null;return}
-  if(b.project){if(mouseLook())document.exitPointerLock?.();return}
+  if(b.project&&b.project.project!=='build'){if(mouseLook())document.exitPointerLock?.();return}
   if(mouseLook()){
    lookedWith=b;buildCursor=null
    if(b.grip)b.grip.follow=true
@@ -3808,6 +3916,7 @@ const fieldcraft=(()=>{
   return level
  }
  function placement(x,y,b,aim){
+  if(b.project?.project==='build')return planShared(x,y,b)
   if(b.project){
    b.project.problem=projectProblem(b)
    return b.project
@@ -4121,9 +4230,10 @@ const fieldcraft=(()=>{
    return ['ArrowLeft','ArrowRight','BracketLeft','BracketRight','Home','KeyR','Comma','Period','Quote','Semicolon'].includes(k)
   }
   if(moving?.project){
-   if(['mill','window'].includes(moving.project.project)&&(k==='ArrowUp'||k==='ArrowDown')){
+   if(['mill','window','build'].includes(moving.project.project)&&(k==='ArrowUp'||k==='ArrowDown')){
     projectAction(k==='ArrowUp'?'up':'down');return true
    }
+   if(moving.project.project==='build'&&k.startsWith('Bracket')){projectAction(k);return true}
    if(k==='ArrowLeft'||k==='ArrowRight'){projectAction(k==='ArrowLeft'?'left':'right');return true}
    return false
   }
@@ -4909,6 +5019,7 @@ const fieldcraft=(()=>{
  function joinKey(k,dragLoose=false){
   if(!shop||swing)return false
   if(k==='Backspace'&&(moving||marked)){
+   if(moving?.project){projectAction('cancel');return true}
    if(moving&&letGo())return true
    moving=marked=fine=preview=null
    notify('Cancelled');return true
@@ -5459,9 +5570,9 @@ const fieldcraft=(()=>{
     // its preview to the slot just because the camera turned toward it.
     const p=carryPose(x,y,b)
     p.push(preview.pose[7],5);draw(p);rackApproach.last=p
-   }else if(!preview.project||preview.project==='roof'||preview.project==='mill')for(const p of preview.poses||[preview.pose]){
+   }else if(!preview.project||preview.project==='roof'||preview.project==='mill'||preview.project==='build')for(const p of preview.poses||[preview.pose]){
     if(preview.project==='mill'){draw(p);stems[(n-1)*16+13]=1}
-    else if(preview.project)draw([...p.slice(0,8),5,0,0,0,0,0,0,1])
+    else if(preview.project&&preview.project!=='build')draw([...p.slice(0,8),5,0,0,0,0,0,0,1])
     else{
      draw(p)
      if(rackApproach&&p&&!b.group&&!b.kind)rackApproach.last=p.slice(0,7)
@@ -5694,7 +5805,7 @@ const fieldcraft=(()=>{
   if(tree?.brush)return 'Bush · '+(pad.using?'RT':'Click or X')+' to clear · +1 kindling'
   if(preview&&fine)return 'Turn '+fine.yaw+'° · Tilt '+fine.tilt+'° · Roll '+fine.roll+'° · '+fine.raise+' cm'+(pad.using?' · R3 release':' · R release')
   if(preview?.project==='mill')return preview.problem||millTools[preview.tool]
-  if(preview?.project)return preview.problem||(preview.sections?'Highlighted wood will be removed':preview.project==='roof'?'Check the roof before joining':'Review every highlighted piece')
+  if(preview?.project)return preview.problem||(preview.sections?'Highlighted wood will be removed':preview.project==='build'?'Look to move · '+preview.open.pieces+' pieces':preview.project==='roof'?'Check the roof before joining':'Review every highlighted piece')
   if(preview?.poses)return (moving?preview.poses.length+(preview.poses.length===1?' piece':' pieces'):supplies[carrying().kind-1]?.[1]||'Timber')+' · R adjust · Click to place'
   if(marked)return 'Marked · B on touching timber to bind · Backspace cancels'
   if(preview?.board)return (preview.snap?'Lash beside raft':preview.wet?'Float plank':'Lay plank')+(pad.using?' · R3 adjust · RT':' · R adjust · Click')
@@ -7245,6 +7356,7 @@ const fieldcraft=(()=>{
   if(haul){haulKey(key);return}
   if(key==='KeyF'&&haulable(focus)){liftTree(focus);return}
   const item=carrying()
+  if(key==='shareBuild')return globalThis.builds?.share()
   if(key==='saw')return trail.select(15)
   if(key==='axe')return trail.select(0)
   if(key==='straight'){sawMode=settings[0]=0;return}
@@ -7425,7 +7537,7 @@ const fieldcraft=(()=>{
    return
   }
   if(moving?.project){
-   if(moving.project.project==='mill'){projectAction(action==='join'?'joinPlace':action);return}
+   if(moving.project.project==='mill'||moving.project.project==='build'){projectAction(action==='join'?'joinPlace':action);return}
    if(action==='join')projectAction('joinPlace')
    else if(action==='turn'){
     const choices=wallChoices(moving.source)
@@ -7557,6 +7669,7 @@ const fieldcraft=(()=>{
     buttons+=gamepad?button('copyAll','Copy group · '+shop.copyCost(focus),'copy'):
      button('KeyC',(globalThis.canSink?.()?'Ctrl + C · ':'C · ')+(onePiece?'Copy one':'Copy group')+' · '+shop.copyCost(focus,onePiece),'copy')
    }
+   if(!gamepad&&globalThis.builds&&shop.canCopy(focus))buttons+=button('shareBuild','Share','copy')
    return row('<small>'+text+'</small>'+buttons,'cutScope')
   }
   function wallButtons(t,current){
@@ -7594,6 +7707,13 @@ const fieldcraft=(()=>{
    html+=row(choices.map((label,i)=>button('size'+i,label,null,option===i)).join(''),'modes')
    actions='<small>← → Tool · ↑ ↓ Size'+(gamepad?'':' · Enter to make')+'</small>'
    if(!problem)actions+=button('joinPlace','Make '+choices[option].toLowerCase(),'place')
+  }else if(item?.project?.project==='build'){
+   const r=item.project,keyed=(k,label)=>(gamepad||globalThis.phoneScreen?.on?'':k+' · ')+label
+   title=globalThis.builds?.shown(r.name)||'Build'
+   hint=r.problem||(r.hang>.35?'One side hangs '+r.hang.toFixed(1)+' m over the ground':r.open.pieces+' pieces · '+r.open.size.slice(0,2).map(v=>Math.round(v)).join(' × ')+' m')
+   html=row('<strong>'+title+'</strong><span>'+hint+'</span>'+button('cancel','Cancel'),'summary')
+   html+=row(button('left',pad.using?'Turn':'← Turn')+button('turn','90°','turn')+button('right',pad.using?'Turn':'Turn →')+button('down','↓ Lower')+button('up','↑ Raise'),'modes')
+   if(!r.problem)actions+=button('joinPlace',keyed('Click','Place'),'place')
   }else if(item?.project){
    const r=item.project,opening=!!r.sections,n=r.poses.length
    title=opening?projectNames[r.project]:'Flat roof'
@@ -8058,7 +8178,7 @@ const fieldcraft=(()=>{
  }
  // A short reach toward something picked by hand.
  const reachTo=point=>{if(!gesture&&!carrying())gesture={start:s.time,actor:{stage:3},grip:{at:()=>point},end:.2}}
- return {prepareImpact:()=>dynamics?.flush(true),looseWood,looseRocks,meets,take,reachTo,destroyArea,wellPose,windWell,timberNear,searchRecipes,guideGem,guideGems:()=>gems.map(g=>({name:g[0],sources:g[2],art:gemBadge(g),owned:goods[g[0]]||0})),checkMaterial,signPlaces:()=>shop?.signPlaces()||[],inspect,harvestTarget,pinning,counterNear,counterRay,counterNear,counterAnchor,counterSpot,counterTop,sameCounter,gatherLoose,surveyPen,rackAck,get siteHint(){return siteHint},get hoverSite(){
+ return {prepareImpact:()=>dynamics?.flush(true),looseWood,looseRocks,get holdsBuild(){return moving?.project?.project==='build'},readBuild,holdBuild,takeBack,canTakeBack,meets,take,reachTo,destroyArea,wellPose,windWell,timberNear,searchRecipes,guideGem,guideGems:()=>gems.map(g=>({name:g[0],sources:g[2],art:gemBadge(g),owned:goods[g[0]]||0})),checkMaterial,signPlaces:()=>shop?.signPlaces()||[],inspect,harvestTarget,pinning,counterNear,counterRay,counterNear,counterAnchor,counterSpot,counterTop,sameCounter,gatherLoose,surveyPen,rackAck,get siteHint(){return siteHint},get hoverSite(){
   if(!eligible()||focus||carrying()||paused||panel||typeof earthBoot!=='undefined'&&earthBoot.state.highlight===false)return
   if(tree&&!tree.wood&&tree.d<=axeReach&&tree.aim.sure&&(!siteHint||tree.aim.cost<siteHint.aim.cost))return tree
   return siteHint
