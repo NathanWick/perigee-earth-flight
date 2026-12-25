@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#06111b">
+<title>Shared builds · No Man’s Craft</title>
+<meta name="description" content="Houses and other builds made by players of No Man’s Craft. Open one and place it in your own world.">
+<link rel="icon" href="./favicon.svg?v=100">
+<link rel="stylesheet" href="./home/home.css?v=318">
+<style>
+.top{padding-block:clamp(36px,5vw,64px) 0}.top h1{font-size:clamp(32px,5vw,52px);letter-spacing:-.02em;margin-bottom:14px}.top p,.note{color:var(--soft)}
+.builds{list-style:none;margin:32px 0;padding:0;display:grid;gap:36px 28px;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr))}
+.view{aspect-ratio:7/5;background:var(--panel);border-radius:10px;overflow:hidden}.view svg{display:block;width:100%;height:100%}
+.builds h2{font-size:21px;margin:14px 0 2px;letter-spacing:0;overflow-wrap:anywhere}.builds p{font-size:15px;color:var(--soft)}
+.do{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin-top:12px}
+.do button,#more{font:inherit;font-size:15px;min-height:40px;padding:0;background:none;border:0;color:var(--soft);cursor:pointer;text-decoration:underline;text-underline-offset:3px}.do button:hover,#more:hover{color:var(--ink)}
+.do button:disabled{text-decoration:none;cursor:default}
+</style>
+</head>
+<body>
+<nav class="bar" aria-label="Page">
+ <a class="home" href="./homepage">No Man’s Craft</a>
+ <a class="play" href="./">Play</a>
+</nav>
+<main class="wrap">
+<header class="top">
+ <h1>Shared builds</h1>
+ <p>Made by players, piece by piece. Open one and the game starts with it in your hands, ready to place in your own world. Games made by players are on the <a href="./games">games page</a>.</p>
+</header>
+<p id="state" class="note" role="status" style="margin-top:32px">Loading…</p>
+<ul class="builds" id="list"></ul>
+<button id="more" hidden>Show older builds</button>
+<section aria-labelledby="how">
+ <h2 id="how">Share your own</h2>
+ <ol class="steps">
+  <li><h3>Look at your house</h3><p>Stand near it and point at any part of the walls.</p></li>
+  <li><h3>Open Games on the wheel</h3><p>Choose Shared builds, then Share a build.</p></li>
+  <li><h3>Send the link</h3><p>Your friend opens it, looks where the house should go and places it.</p></li>
+ </ol>
+ <p class="aside">A shared build holds its wood, doors and furniture. Sign texts, torches, gardens and dug ground stay behind.</p>
+</section>
+<footer><a href="./homepage">How to play</a></footer>
+</main>
+<script src="./makings.js?v=413"></script><script src="./joinery.js?v=411"></script><script src="./build-check.js?v=411"></script><script src="./build-plan.js?v=411"></script><script src="./build-picture.js?v=411"></script>
+<script>
+const $=id=>document.getElementById(id),list=$('list'),api='./api/builds'
+const geo=createJoinery(),plans=buildPlan(geo,id=>[parseInt(id.slice(0,8),16)&0x7fffffff,parseInt(id.slice(8,16),16)|0])
+const make=(tag,text)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;return e}
+let key,token,host
+try{key=JSON.parse(localStorage.getItem('nmc.builds'))?.key}catch{}
+try{host=JSON.parse(localStorage.getItem('nmc.fix'))?.token}catch{}
+try{token=JSON.parse(localStorage.getItem('nmc.account'))?.token}catch{}
+function own(){
+ if(!key){key=crypto.randomUUID().replaceAll('-','');localStorage.setItem('nmc.builds',JSON.stringify({key}))}
+ return key
+}
+async function ask(path='',method='GET',bearer){
+ const res=await fetch(api+path,{method,headers:{...method==='POST'&&{'content-type':'application/json'},...bearer&&{authorization:'Bearer '+bearer},...bearer&&token&&{'x-player':token}},...method==='POST'&&{body:'{}'}})
+ const data=await res.json();if(!res.ok)throw Error(data.error);return data
+}
+// A drawing is made when its card comes near the window.
+const near=new IntersectionObserver(all=>{for(const e of all)if(e.isIntersecting){
+ near.unobserve(e.target)
+ ask('/'+e.target.dataset.id).then(b=>{const o=plans.open(b.data);if(!o.problem)e.target.innerHTML=buildPicture(geo,o.poses)}).catch(()=>{})
+}},{rootMargin:'300px'})
+// Whoever runs the world can take down any build from a linked computer.
+// Taking down and reporting both ask a second time on the same button.
+function twice(text,sure,done,go){
+ const b=make('button',text);let armed=false
+ b.onclick=async()=>{
+  if(!armed){armed=true;b.textContent=sure;return}
+  b.disabled=true
+  try{await go();b.textContent=done}catch(e){b.textContent=e.message||'That did not work.'}
+ }
+ return b
+}
+function card(b,mine){
+ const li=make('li'),view=make('div'),act=make('div'),place=make('a','Place it')
+ view.className='view';view.dataset.id=b.id;act.className='do';place.className='play';place.href='./resources/'+b.id
+ const copy=make('button','Copy link')
+ copy.onclick=async()=>{try{await navigator.clipboard.writeText(place.href);copy.textContent='Copied'}catch{copy.textContent=place.href}}
+ act.append(place,copy,mine
+  ?twice('Take it down','Really take it down?','Taken down',()=>ask('/'+b.id,'DELETE',mine===2?host:own()))
+  :twice('Report','Report it as unsuitable?','Reported, thank you',()=>ask('/'+b.id+'/report','POST')))
+ li.append(view,make('h2',b.name),make('p',(b.hidden?'Hidden after reports · ':'')+(b.author?'By '+b.author+' · ':'')+b.pieces+(b.pieces===1?' piece':' pieces')+' · '+b.size.map(v=>v.toFixed(1)).join(' × ')+' m'),act)
+ near.observe(view);return li
+}
+let last=0,mine=new Set
+async function load(){
+ $('more').disabled=true
+ try{
+  if(!last&&key)mine=new Set((await ask('/mine','GET',own())).builds.map(b=>b.id))
+  const {builds,more,owner}=await ask(last?'?before='+last:'','GET',host)
+  list.append(...builds.map(b=>card(b,mine.has(b.id)?1:owner?2:0)))
+  last=builds.at(-1)?.made||last
+  $('state').textContent=list.children.length?'':'Nothing has been shared yet. Yours could be the first.'
+  $('state').hidden=!!list.children.length;$('more').hidden=!more
+ }catch{$('state').hidden=false;$('state').textContent='The builds could not be loaded. Reload the page to try again.'}
+ $('more').disabled=false
+}
+$('more').onclick=load
+load()
+</script>
+</body>
+</html>

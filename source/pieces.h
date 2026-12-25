@@ -2,9 +2,46 @@
 // them and gives one row each: kind, place from the player, forward and right
 // axes, size, paint and style. Shapes fit the solid sizes over there.
 namespace garage {
-float pieceRow[1+96*20];
+constexpr int pieceMost=512; // as `shown` in public/pieces.js
+float pieceRow[1+pieceMost*20];
 API(pieceRows) float* pieceRows(){return pieceRow;}
+// One part of a model that a game brought as data (public/games.js): a box, a
+// ball, a tube or cone along its own up, or a ring. The row also gives half its
+// length, width and height, the far end of a tube or the thickness of a ring,
+// then gloss and metal. The style lights it.
+constexpr int modelPart=16;
+// A beam of light between two places, from its middle: half its length, how
+// thick it is, how far it jumps to the side and a number that changes the
+// path. A straight one doesn't jump. Lightning does, and forks.
+void beam(V origin,const float *q){
+ const V f={q[4],q[5],q[6]},r={q[7],q[8],q[9]},u=cross(r,f);
+ const float half=q[13],thick=q[14],jump=q[15];const U seed=U(q[16]);
+ const Finish light={rgb(U(q[11])),0,0,true},core={mix(rgb(U(q[11])),rgb(0xffffff),.75f),0,0,true};
+ coach::begin(origin,false);coach::open=true;
+ if(jump<=0){coach::tube(origin-f*half,origin+f*half,thick,thick,light,6);return;}
+ auto off=[&](int i,int k){return jump*(2*rand1(hash(seed*31u+U(i*7+k)))-1);};
+ constexpr int n=9;V from=origin-f*half;
+ for(int i=1;i<=n;i++){
+  const float t=2.f*i/n-1;
+  const V to=i==n?origin+f*half:origin+f*(half*t)+r*off(i,0)+u*off(i,1);
+  coach::tube(from,to,thick,thick*.85f,core,5);
+  if(i%3==1){const V tip=to+f*(half*.22f)+r*(2.2f*off(i,2))+u*(2.2f*off(i,3));coach::tube(to,tip,thick*.6f,thick*.15f,light,4);}
+  from=to;
+ }
+}
+void part(V origin,const float *q){
+ const V f={q[4],q[5],q[6]},r={q[7],q[8],q[9]},u=cross(r,f);
+ const float a=q[13],b=q[14],h=q[15],more=q[16];
+ const Finish skin={rgb(U(q[11])),q[17],q[18],q[12]>0};
+ coach::begin(origin,false);coach::open=true;
+ if(q[0]==16)coach::brick(origin,f*a,r*b,u*h,skin);
+ else if(q[0]==17)coach::orb({origin,f,r,u},origin,{a,b,h},skin,a+b+h>3?16:12);
+ else if(q[0]==18)coach::tube(origin-u*h,origin+u*h,a,mx(.002f,a*more),skin,a>1?18:12);
+ else coach::hoop(origin,f,r,a,more,skin,a>1?26:18,6);
+}
 void piece(V origin,const float *q){
+ if(q[0]==20)return beam(origin,q);
+ if(q[0]>=modelPart)return part(origin,q);
  V f={q[4],q[5],q[6]},r={q[7],q[8],q[9]};V u=cross(r,f);
  const float size=q[10];const int kind=q[0],style=q[12];
  f=f*size;r=r*size;u=u*size;

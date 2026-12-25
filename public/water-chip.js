@@ -70,6 +70,7 @@ globalThis.waterChip=(()=>{
    float opacity=clamp(f*ramp(0.,.015,bed)*clamp(.59+ramp(.1,5.,bed)*.52+reflect+foam,0.,1.),0.,1.);
    vec3 ink=mix(vec3(38,193,183),vec3(5,81,125),ramp(.4,11.,bed))*(1.+.104*high);
    ink=mix(ink,vec3(7,99,131),.4*ramp(.24,2.6,bed));
+   if(b.w>0.)ink=vec3(mod(b.w,256.),mod(floor(b.w/256.),256.),floor(b.w/65536.))*(1.+.05*high);
    ink=mix(ink,drop>=0.?mix(vec3(145,199,223),swellHaze,rain):vec3(124,214,220),reflect);
    ink=mix(ink,vec3(242,255,251),foam);
    return Wave(swellEye(d,z-d2/12742000.),clamp(ink,0.,255.),10.+40.*opacity,z,level-bed,local,w);

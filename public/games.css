@@ -28,3 +28,38 @@ body:has(:is(#padWheel:not([hidden]),dialog[open])) #gameCard,#gameCard[data-vei
 /* On a phone held sideways the middle belongs to the view. */
 @media(max-height:480px){#gameCard{top:max(10px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));transform:none;max-width:min(240px,34vw);font-size:13px;padding:7px 11px}#gameCard dl{margin-top:3px}}
 #gameCard[data-small] footer{display:none}
+/* The screen a game brings along (game-screen.js). A game may set its three
+   colours: --game-color for what is lit, --game-paper and --game-ink. */
+#gameScreen{position:fixed;inset:0;z-index:5;pointer-events:none;font:600 15px/1.35 Inter,sans-serif;color:var(--game-ink,#eafaff)}
+#gameScreen[hidden]{display:none}
+.gameBars{position:absolute;left:max(18px,env(safe-area-inset-left));top:max(18px,env(safe-area-inset-top));display:grid;gap:8px;width:min(230px,42vw)}
+.gameBar{display:grid;grid-template-columns:1fr auto;gap:3px 8px;padding:8px 12px 10px;border-radius:12px;background:var(--game-paper,#0a2230e0)}
+.gameBar i{grid-column:1/-1;grid-row:2;height:9px;border-radius:5px;background:linear-gradient(90deg,var(--bar) calc(100%*var(--part)),#7f8f9a55 0)}
+.gameBar b{grid-row:1;grid-column:2;font-variant-numeric:tabular-nums}
+.gameBar[data-low=true] b{color:#ff8f7a}
+.gameActs{position:absolute;left:50%;bottom:max(26px,calc(env(safe-area-inset-bottom) + 26px));transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:10px;width:max-content;max-width:min(92vw,900px)}
+.gameActs button{display:flex;align-items:center;gap:9px;min-height:46px;padding:6px 16px 6px 8px;border:2px solid var(--game-color,#83f6c4);border-radius:14px;background:var(--game-paper,#0a2230e0);color:inherit;font:inherit;pointer-events:auto;cursor:pointer;touch-action:manipulation}
+.gameActs button:first-child{border-width:3px}
+.gameActs button[data-pressed]{transform:scale(.95)}
+.gameActs kbd{display:grid;place-items:center;min-width:28px;height:28px;border-radius:8px;background:var(--game-color,#83f6c4);color:#0b1d29;font:800 14px Inter,sans-serif}
+@media(pointer:coarse){body:not(.gamepad) .gameActs kbd{display:none}body:not(.gamepad) .gameActs button{padding-left:16px}}
+.gameTalk{position:absolute;left:50%;bottom:max(26px,calc(env(safe-area-inset-bottom) + 26px));transform:translateX(-50%);box-sizing:border-box;width:min(560px,92vw);max-height:78vh;overflow:auto;padding:16px 18px 18px;border:3px solid var(--game-color,#83f6c4);border-radius:18px;background:var(--game-paper,#0a2230f5);pointer-events:auto}
+.gameTalk[hidden]{display:none}
+.gameTalk strong{display:block;margin-bottom:4px;font:700 14px/1.3 Space,Inter,sans-serif;color:var(--game-color,#ffe98f)}
+.gameTalk p{margin:0 0 12px;color:inherit;opacity:1;font-weight:500;text-wrap:pretty}
+.gameChoices{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;width:100%}
+#gameScreen .gameChoices button{width:100%;max-width:none;box-sizing:border-box;min-height:42px;padding:7px 14px;text-align:left;justify-content:start;border:2px solid transparent;border-radius:11px;background:#8fb0c02e;color:inherit;font:inherit;cursor:pointer}
+#gameScreen .gameChoices button[aria-current=true]{border-color:var(--game-color,#83f6c4);background:#8fb0c04d}
+body.game-talk .gameActs,body:has(:is(#padWheel:not([hidden]),dialog[open])) #gameScreen{visibility:hidden}
+@media(max-width:670px){.gameActs{bottom:calc(env(safe-area-inset-bottom) + 184px)}.gameBars{top:auto;bottom:calc(env(safe-area-inset-bottom) + 282px);width:130px;font-size:13px}}
+@media(max-height:480px){.gameActs{bottom:12px}.gameTalk{bottom:10px;padding:10px 14px}.gameActs button{min-height:40px}}
+/* The world's own screen steps aside. What the player opens, warnings and the
+   touch controls stay. A game can keep the map, the tools or the readouts. */
+body.game-bare:not(.game-readouts) #hud>:not(#belt,#miniMap,#fieldCompass,#padWheel,#wheelShield,#wheelHold,#incoming,#fieldPhone,#touch,#walkControls,#note),
+body.game-bare:not(.game-readouts) :is(#eventStrip,#lessonCard,#tableActions,#toolBadge){visibility:hidden}
+body.game-bare:not(.game-map) :is(#miniMap,#fieldCompass,#compass){visibility:hidden}
+body.game-bare:not(.game-tools) :is(#belt,#handTool,#useItem){visibility:hidden}
+body.game-bare #controlDock #note{visibility:visible}
+@media(pointer:coarse){body.game-bare:not(.gamepad) #hud :is(#pause,#exit){visibility:visible}body.game-bare.game-use #hud #useItem{visibility:visible}}
+body.game-map .gameBars{top:200px}
+@media(max-width:670px){body.game-map .gameBars{top:auto}}
