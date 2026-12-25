@@ -224,6 +224,7 @@ const narration=(game,mode)=>{
 //  bumps(hull,a)    trees, rocks and walls that a hull touches (optional)
 //  wind(p,r)        air in a storm there: [east, north, upward pull] (optional)
 //  strike(o,p)      a force of nature there: {at,r,begun,over,stop()} (optional)
+//  cut(o,p,way)     goes on at a later time, with the player at p (optional)
 // Metres, kilograms and seconds, in the chart: east, north, up.
 const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=>{
  const STEP=1/60,most=scene.most||120,burst=12,deepest=6,perTick=40
@@ -523,6 +524,11 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
     const {who,what}=f.actors||{},own=kinds[o.at]||actors.some(a=>a.tags.includes(o.at)),from=own?whereIs(o.at):spot(o.at||'here',f,who,what)
     if(from)world.sound?.(o.voice,o.ring?ring({ring:o.ring,up:1},from):from)
    }
+   o.after?later.push({time:clock+value(o.after),go}):go()
+  },
+  // Later that day, in a simulation.
+  cut(o,f,value){
+   const go=()=>{const at=o.at&&frame.way(...o.at);world.cut?.(o,at&&[frame.o[0]+at[0],frame.o[1]+at[1]],frame.a)||refuse('no other time')}
    o.after?later.push({time:clock+value(o.after),go}):go()
   },
   change(o,f){const a=f.actors?.[o.change];if(a)turn(a,o.to)},
@@ -830,8 +836,9 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   if(!hears.has('lifted')||you.holder||clock<(you.airAt||0))return
   you.airAt=clock+.25
   const air=world.wind(you.p,.5),speed=air?Math.hypot(air[0],air[1]):0
-  if(speed>22&&!you.aloft)tell('lifted',fact(you,null,{speed:Math.round(speed)}))
-  you.aloft=speed>22
+  const holds=you.def.grip??22
+  if(speed>holds&&!you.aloft)tell('lifted',fact(you,null,{speed:Math.round(speed)}))
+  you.aloft=speed>holds
  }
  function sail(a,dt){
   const helm=a.helm?.until>clock?a.helm:a.aim!==undefined&&a.haste>.05?{way:a.aim,forward:Math.min(1,a.haste/(a.def.steer?.speed??a.def.speed??3))*Math.max(.15,Math.cos(a.aim-(a.body?.yaw??a.aim)))}:null

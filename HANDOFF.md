@@ -49,6 +49,7 @@
 - `?sim=` opens a temporary world (`simWorld` in `public/world-vault.js`), so no save, account or room is touched. Without the list the game reads the file itself.
 - `public/vantage.js` is where the picture is taken from when it isn't somebody's eyes: opening shots, the flying camera, seats, black bars and the lens. It answers `flightView` with a pose, like the quest films, and `alpine.js` and `companions.js` draw what is around that pose. The player's body stays where it is and `you.holder` keeps the cast from noticing it.
 - `worldEvents.stage` starts a disaster on a set path. `stormBreadth` in `source/storms.h` makes a tornado wider, and wind, debris, picture and sound follow it. A wide one lays the forest flat along its way (`m.blowDown`), only in a world that is never saved, because no journal keeps it. It runs on the clock of the story (`clock` in `stage`), so a slow computer sees it arrive when the words say so.
+- A bomb that waits (`high`, `fuse`, `kilotons` in `stage`, `q.waits`) hangs at its height until the clock says zero. `shockwave.passed` tells the cast of a front that came by since the last frame, because the push is shorter than a slow frame. `around.cut` in `games.js` and `vantage.dark` jump to a later hour. Always day is off in a simulation, not saved.
 - Test: `node source/test-simulations.mjs`. Not tried: a real controller, a real phone, a real graphics card.
 
 ## Forces of nature in games
