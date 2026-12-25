@@ -687,10 +687,29 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals,standing){
   body.vel=velocity(body.mass)
   body.grounded=false;body.age=body.quiet=0;body.thrown=true
  }
+ // For a beam (things.js): the piece, or everything joined to it, as one body.
+ // It stays this body when it comes to rest and is woken again.
+ function hold(t){
+  const body=()=>{const b=active.get(t.group||t);return b&&current(t.group||t,b)?b:null}
+  wake(t,0,true)
+  if(!body())return
+  return {kind:'timber',meets:true,alive:()=>valid(t)&&t!==held&&(!!body()||beams.get(t.key)===t),at:()=>[...body()?.center||mid(t.pose)],velocity:()=>[...body()?.vel||zero],
+   pull(){const b=body();return thrownGravity(b?.vel[2]||0)},
+   push(d){
+    if(!body())wake(t,0,true)
+    const b=body()
+    if(!b)return
+    b.vel=add(b.vel,d);b.thrown=true;b.age=Math.max(0,b.age);b.quiet=0
+    if(d[2]>0)b.grounded=false
+   }}
+ }
+ const weigh=t=>active.get(t.group||t)?.mass??kinds.materials.wood.density*shop.parts(t).reduce((n,{pose:p})=>n+Math.hypot(...span(p))*p[6]*(p[12]?4*p[12]:Math.PI*p[6]),0)
+ // Whether a joined build could be tipped over by hand.
+ const stirs=t=>{const list=shop.parts(t);return list.every(valid)&&!list.some(u=>driven(u.pose))&&!footed(list)}
  // Really under way, as opposed to settling by a hair where it lies.
  function rolling(t){
   const b=active.get(t.group||t)
   return !!b&&b.changed&&(Math.hypot(...b.vel)>.12||Math.abs(b.omega)>.12)
  }
- return {strike,unseat,columns,balance,tick,flush,wake,launch,nearby,awake:t=>active.has(t.group||t),rolling,driven,saveMotion,restoreMotion,get moving(){return active.size>0},clear(){active.clear();cells.clear();last=undefined;lag=0}}
+ return {strike,unseat,columns,balance,tick,flush,wake,launch,hold,weigh,stirs,nearby,awake:t=>active.has(t.group||t),rolling,driven,saveMotion,restoreMotion,get moving(){return active.size>0},clear(){active.clear();cells.clear();last=undefined;lag=0}}
 }

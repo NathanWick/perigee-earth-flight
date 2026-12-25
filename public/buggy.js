@@ -140,18 +140,18 @@ const buggy=(()=>{
    const [,,range]=surfaceDelta(s,q.lat,q.lon)
    if(range<4.3)list.push({q,key:q.id??q.rover.kind+i,hull:hullOf(q),range,facing:range<2.55?-1:.45,open:true})
   })
-  for(const q of kerbside())list.push({q,key:'street'+q.lot,hull:hullOf(q),range:surfaceDelta(s,q.lat,q.lon)[2],facing:-1,open:true})
+  for(const q of kerbside(...alpine.local(s)))list.push({q,key:'street'+q.lot,hull:hullOf(q),range:surfaceDelta(s,q.lat,q.lon)[2],facing:-1,open:true})
   return list.length?aiming.pick('vehicle',aiming.line(),list)?.q:undefined
  }
  // The cars parked along the city's kerbs, in the form of this fleet. One stays
  // part of the street until somebody gets in.
  const lined=new Map()
- function kerbside(){
+ function kerbside(x,y,r=3.2){
   const c=globalThis.metro,m=c?.mesh
   if(!m?.metroCar||!street.length||!globalThis.collapse?.allowed?.()||fleet()!==parked)return []
-  const [x,y]=alpine.local(s),out=[]
+  const out=[]
   if(!c.inside(x,y,8)||Math.abs((s.feet??0)-c.grade)>2)return []
-  for(const t of collapse.nearby(x,y,3.2)){
+  for(const t of collapse.nearby(x,y,r)){
    if(globalThis.kinds.street[t.what].id!=='car'||t.state>=0)continue
    const lot=t.x+','+t.y
    let q=lined.get(lot)
@@ -176,6 +176,24 @@ const buggy=(()=>{
   lined.delete(q.lot);delete q.lot;delete q.place
   parked.push(q);initSprings(q,q.rover,alpine.hydro())
   return true
+ }
+ // What a beam can take of them (things.js): any that nobody sits in. One at
+ // the kerb leaves the street when it is held, as when somebody gets in.
+ function loose(line,far){
+  if((s.body||0)!==(globalThis.groundId||0)||s.trip||!contacts)return []
+  const list=[...fleet()]
+  for(let d=5;d<=far;d+=6)for(const q of kerbside(line.x+line.u*d,line.y+line.v*d,5))if(!list.includes(q))list.push(q)
+  return list.filter(q=>q!==s&&specs[q.rover.kind]&&!q.rover.sub).map(q=>{
+   const hull=hullOf(q),[x,y]=alpine.local(q)
+   return hull&&things.beside(line,far,x,y,q.rover.z+1,hull.reach)&&{key:q.id??q,name:label(q),kg:specs[q.rover.kind].mass,hull,foot:q.rover.z,hold(){
+    if(q.place&&!unpark(q))return
+    claim(q)
+    const b=q.rover,wake=()=>{q.coasting=true;b.asleep=b.rested=false;b.still=0}
+    wake()
+    return {kind:'vehicle',meets:true,alive:()=>!q.guest&&fleet().includes(q),at:()=>[...alpine.local(q),b.z+.8],velocity:()=>[q.east,q.north,b.vz],
+     pull:()=>weight()+(b.contacts?0:extra(b)),push(d){wake();q.east+=d[0];q.north+=d[1];b.vz+=d[2];q.v=Math.hypot(q.east,q.north,b.vz)}}
+   }}
+  }).filter(Boolean)
  }
  function board(q=nearby()){
   if(q?.place&&!unpark(q))return false
@@ -1917,5 +1935,5 @@ const buggy=(()=>{
   }
   return list
  }
- return {standing,aimed,pierce,limits,trunkHold,specs,bodies,seats,sight,posts,hull:hullOf,toggle,drive,nearby,board,cars,coast,displayFleet,snapshot,validate,restore,label,pose,setGrapple,plow,guide,levelCard,levelPad,levelKey,matchGround,nudgeHeight}
+ return {standing,loose,aimed,pierce,limits,trunkHold,specs,bodies,seats,sight,posts,hull:hullOf,toggle,drive,nearby,board,cars,coast,displayFleet,snapshot,validate,restore,label,pose,setGrapple,plow,guide,levelCard,levelPad,levelKey,matchGround,nudgeHeight}
 })()

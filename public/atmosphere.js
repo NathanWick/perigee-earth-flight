@@ -2,7 +2,7 @@
 // in m³ of liquid equivalent in a representative headwater catchment.
 // Aerosol is counted separately in kg. No particle history is retained.
 globalThis.atmosphere=(()=>{
- const {layers}=globalThis,{gas}=globalThis.matter
+ const {layers}=globalThis,{gas,water:h2o,change}=globalThis.matter
  const key='perigee.atmosphere.v1',R=6371000,rad=Math.PI/180,home=33.31*rad,west=-111.7462*rad
  const east=R*Math.cos(home),turn=2*Math.PI*east,left=(-Math.PI-west)*east,pole=Math.PI/2
  const sat=v=>Math.max(0,Math.min(1,v)),wrap=x=>x-turn*Math.floor((x-left)/turn)
@@ -15,7 +15,12 @@ globalThis.atmosphere=(()=>{
  // Damp: how wet the ground was left. Its soil and warmth set `lasts`.
  const dries=8,showerLimit=256
  layers.define('damp',{limit:showerLimit,weigh:(o,t)=>o.wet*Math.exp(-Math.max(0,t-o.at)/o.lasts),
-  state:(o,t)=>[o.x,o.y,o.r,o.wet,Math.max(0,t-o.at)]})
+  state:(o,t)=>[o.x,o.y,o.r,o.wet,Math.max(0,t-o.at)],
+  // Well soaked ground gives part of it back to the air as one cloud.
+  causes(o,from,to){
+   const at=o.at+h2o.back*o.lasts
+   return o.wet>h2o.enough&&at>from&&at<=to?[{at,x:o.x,y:o.y,r:o.r,mass:h2o.cloud*h2o.gives*o.wet}]:[]
+  }})
  // Wave: water on its way down a river. swell.h follows it from the inlet.
  const waveLimit=48,waveTop=.32,waveTravel=300
  const waveLasts=o=>Math.min(1500,240*Math.max(1,3*o.amount/(Math.PI*o.r*o.r)/waveTop))
@@ -28,7 +33,7 @@ globalThis.atmosphere=(()=>{
  // Spring: a flood that the ground drank. It dries out by the clock, sooner in
  // warm air, and its vapour gathers into rain clouds of `cloud` m³ over the
  // place that was flooded. `up` is vapour that already hung there at the start.
- const breathe=1200,cloudful=60,nearlyAll=.97
+ const cloudful=h2o.cloud,nearlyAll=.97
  layers.define('spring',{limit:24,weigh:(o,t)=>remaining(o,t),
   state:(o,t)=>({x:o.x,y:o.y,water:o.amount*Math.exp(-(t-o.at)/o.pace),vapour:o.up-o.amount*Math.expm1(-(t-o.at)/o.pace)-o.cloud*formed(o,t)}),
   causes(o,from,to){
@@ -50,7 +55,7 @@ globalThis.atmosphere=(()=>{
  // Snow: one patch per place, `amount` m³ of water where it lay at `at`. It
  // melts by the warmth of each day at its height, and the air takes a little
  // even in the deepest cold, so every patch has an end.
- const hourly=3600,daily=86400,meltRate=.003,airTakes=.00002,snowLimit=256,forever=3650*daily
+ const hourly=3600,daily=86400,snowLimit=256,forever=3650*daily
  // World second 0 as a UTC date. It moves when someone sets the calendar.
  let origin=null,melts=new WeakMap()
  const born=()=>origin??clock()-a.time*1000
@@ -60,7 +65,7 @@ globalThis.atmosphere=(()=>{
   const from=(born()+o.at*1000)/86400000,to=(born()+t*1000)/86400000,first=Math.floor(from),last=Math.floor(to)
   let c=melts.get(o)
   if(!c)melts.set(o,c={rate:[],sum:[0]})
-  const rate=k=>c.rate[k]??=airTakes+meltRate*Math.max(0,thermal(o.x,o.y,o.z,(first+k+.5)*86400000))
+  const rate=k=>c.rate[k]??=change.thaw(thermal(o.x,o.y,o.z,(first+k+.5)*86400000))
   // sum[k] is what went before the end of day k-1.
   while(c.sum.length<=last-first){
    const k=c.sum.length-1,all=c.sum[k]+rate(k)*(k?1:first+1-from)
@@ -135,7 +140,7 @@ globalThis.atmosphere=(()=>{
  function older(v){
   const rows=q=>Array.isArray(q)?q:Object.values(q||{})
   for(const c of rows(v.showers))if(c?.wet>0&&c.wet<=1&&c.lasts>0)book.add('damp',{x:c.x,y:c.y,r:c.r,wet:c.wet,lasts:c.lasts,at:c.at,ends:c.at+dries*c.lasts})
-  for(const c of rows(v.soils))if(c?.water+c?.vapour>0)book.add('spring',spring(c.x,c.y,c.water,c.vapour,breathe,v.time))
+  for(const c of rows(v.soils))if(c?.water+c?.vapour>0)book.add('spring',spring(c.x,c.y,c.water,c.vapour,h2o.shallow,v.time))
   for(const c of rows(v.flows))if(c?.amount>0)book.add('wave',wave(c.x,c.y,c.r,c.amount,c.start))
   delete v.showers;delete v.soils;delete v.flows;dirty=true
  }
@@ -410,7 +415,7 @@ globalThis.atmosphere=(()=>{
   c.water-=mass
   if(m.soilAt(x,y)<.12){a.totals.rain+=mass;a.totals.sea+=mass;return}
   const z=m.terrainLevel(x,y)
-  if(thermal(x,y,z,utc)<=0){
+  if(change.frozen(thermal(x,y,z,utc))){
    // Integral of the squared radial taper is pi*r²/3. Fresh snow occupies
    // seven times the water volume. What falls on old snow makes one patch.
    let b=book.list('snow').find(b=>Math.hypot(span(b.x-x),b.y-y)<b.r)
@@ -593,7 +598,7 @@ globalThis.atmosphere=(()=>{
  }
  function seep(m,t,utc){
   const {x,y,water}=a.seep;delete a.seep
-  const warm=Math.max(.05,Math.min(2,(thermal(x,y,m.terrainLevel(x,y),utc)+4)/24)),pace=breathe/warm
+  const pace=h2o.shallow*change.slow(thermal(x,y,m.terrainLevel(x,y),utc))
   const list=book.list('spring'),c=list.find(c=>Math.hypot(span(c.x-x),c.y-y)<3000)
   if(!c){book.add('spring',spring(x,y,water,0,pace,t));return}
   const old=layers.kinds.get('spring').state(c,t)
@@ -612,7 +617,7 @@ globalThis.atmosphere=(()=>{
   const id=emit('ocean',x,y,m.terrainLevel(x,y),r,3,'soil',at),c=a.clouds.find(c=>c.id===id)
   if(!c)return
   a.totals.evaporated+=mass-c.mass
-  Object.assign(c,{family:'Rain cloud',mass,water:mass,life:2400,yield:.87})
+  Object.assign(c,{family:'Rain cloud',mass,water:mass,life:2400,yield:.87*Math.min(1,mass/cloudful)})
   Object.assign(c,position(c,at))
  }
  // Sample the plume along its trajectory at fixed world times, even
@@ -656,7 +661,7 @@ globalThis.atmosphere=(()=>{
   // the weather in between.
   if(q&&q.rain>.1&&!q.body&&!q.trip&&!q.eventStorm&&Number.isFinite(q.lon)&&Number.isFinite(q.lat)){
    const [x,y]=local(q)
-   if(thermal(x,y,m.terrainLevel(x,y),utc)>0)soak(m,x,y,2500,-.95*q.rain*Math.expm1(-Math.min(900,dt)/600),end)
+   if(!change.frozen(thermal(x,y,m.terrainLevel(x,y),utc)))soak(m,x,y,2500,-.95*q.rain*Math.expm1(-Math.min(900,dt)/600),end)
   }
   publish(m)
   dirty=true

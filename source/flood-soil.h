@@ -123,7 +123,7 @@ API(ageFloodSoil) void ageSoil(double seconds){
       drink=ground::drink(a.x*8+4,a.y*8+4);
       slowest=mn(slowest,drink);fastest=mx(fastest,drink);
      }
-     float d=mn(p.water,soakRate*drink*mx(0,elapsed-mx(0,poolTime-age)));
+     const float d=matter::pass(soakRate*drink*mx(0,elapsed-mx(0,poolTime-age)),p.water).given;
      p.water-=d;absorbed+=d;soak(k,film,0);sunk=dirty=true;
      // A drained member leaves its pool on the next tick.
      if(p.group&&p.water<=film){regroup=true;lopsided=true;}

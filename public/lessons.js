@@ -126,6 +126,12 @@ function lessonList(){
    {say:'Aim at the dark soil and plant with {RT|Click|Plant}',done:b=>b.saw('plant')},
    {say:'Put the seeds away with {B|Esc|Done}',done:()=>!garden.walking}
   ],end:'{LT + right stick|Q|The seed dial} has more kinds. Come back when they are grown and harvest them the same way'},
+  {id:'fish',name:'Catch a fish',note:'Cast, hook and reel in',icon:'water',steps:[
+   tool('fishing rod','Shift + 4',()=>trail.rod),
+   {say:'Look out over a pond, a river or the sea. Hold {RT|Click|Cast}, and let go when the ring lies on open water',done:b=>b.saw('cast')},
+   {say:'Wait. When the float goes under, press {RT|Click|Hook}',tip:()=>globalThis.fishing?.state==='ready'?'Cast again: hold {RT|Click|Cast} and let go':'',done:b=>b.saw('hooked')},
+   {say:'Hold {RT|Click|Reel} to pull it in. Let go while it runs, before the bar turns red',tip:()=>globalThis.fishing?.state==='ready'?'It got away. Cast again and hook another':'',done:b=>b.saw('landed')}
+  ],end:'Sell it in Pinecrest, or cook it at a campfire: Backpack › Catch'},
   {id:'animals',name:'Make an animal friend',note:'Adopt a pet and ride it',icon:'animals',steps:[
    {say:'Walk up to a wild animal and aim at it. Go slowly',done:()=>!!companions.inspectAim?.()?.select},
    {say:'Adopt it with {↑|hold L and click|Companions › New friend}',done:b=>b.saw('adopt')},
@@ -136,6 +142,12 @@ function lessonList(){
    {say:'Drive: {RT|W|Up} goes, {LT|S|Down} slows and reverses, {Left stick|A D|the left pad} steers',done:b=>!!s.rover&&b.moved()>40},
    {say:'Get out with {Y|E|Exit}',done:()=>!s.rover}
   ],end:'It stays where you left it. While driving, {D-pad left|V|Camera} goes to the roof, the hood and the back'},
+  {id:'beam',name:'Lift and hurl',note:'The gravity beam, for anything loose',icon:'beam',steps:[
+   tool('Lodestone','Shift + 3',()=>trail.beaming),
+   {say:'Aim at a rock, a log, a felled tree or a vehicle and take hold with {RT|Click|Grab}',tip:()=>globalThis.lodestone?.target?'':'A ring shows what it can lift, up to 26 metres away',done:b=>b.saw('beamhold')},
+   {say:'Look around and it follows. {↑ / ↓|The mouse wheel|Walking} moves it farther or nearer',done:b=>b.turned()>.7},
+   {say:'Look where it should go and hurl it with {RT|Click|Hurl}',tip:()=>globalThis.lodestone?.holding===false?'It slipped away. Take hold of something again':'',done:b=>b.saw('hurl')}
+  ],end:'Heavy things leave slower but hit harder. {LT|Right-click|Choosing another tool} lets go gently instead'},
   {id:'photo',name:'Take a photo',note:'Your phone and its album',icon:'photo',steps:[
    {say:'Take out your phone: '+wheel+' › Crew & wildlife › Phone{| or Shift + C|}',done:()=>!!trail.pocket},
    {say:'Point it at something and press {RT|Click|Photo}',done:b=>b.saw('photo')},
@@ -301,11 +313,13 @@ globalThis.lessons=(()=>{
   house:'<path fill="#b87549" d="M8 22H40V44H8Z"/><path fill="#ffda84" d="M3 24 24 5 45 24Z"/><path fill="#4c2c18" d="M19 29H29V44H19Z"/>',
   logs:'<g fill="#b87549"><path d="M7 7h7v37H7zM34 7h7v37h-7z"/></g><g fill="#ffda84"><path d="M12 15h24v7H12zM12 25h24v7H12zM12 35h24v7H12z"/></g>',
   wood:'<path fill="#69c091" d="M14 36 24 25H17L27 6 37 25H31L41 36Z"/><path fill="#b87549" d="M24 36H31V45H24Z"/><path fill="#c4e7f9" d="M3 22 13 17V31Z"/>',
+  water:'<path fill="#ff7f22" d="M4 25Q14 9 31 20L44 12Q40 24 44 37L31 29Q14 41 4 25Z"/><circle cx="12" cy="22.500" r="2" fill="#101c26"/>',
   dig:'<path fill="#b9854f" d="M2 28H15Q24 46 33 28H46V45H2Z"/><path d="M24 4V31" stroke="#83f6dc" stroke-width="5"/>',
   mine:'<path fill="#8197b5" d="M5 43 14 25 29 21 43 43Z"/><path fill="#8edcff" d="M20 41 18 28 25 20 31 31 29 41Z"/><path d="M8 13Q24 1 40 13M24 8V22" stroke="#ffda84" stroke-width="4"/>',
   garden:'<path fill="#8a5b36" d="M4 36H44V44H4Z"/><path d="M24 37V20" stroke="#69c091" stroke-width="4"/><path fill="#9ae996" d="M24 24Q8 24 8 9 24 9 24 24ZM24 20Q24 7 40 6 40 20 24 20Z"/>',
   animals:'<path fill="#ffb783" d="M12 31Q24 13 36 31 39 43 24 40 9 43 12 31Z"/><g fill="#ffd3a0"><circle cx="9" cy="20" r="4.5"/><circle cx="18" cy="11" r="4.5"/><circle cx="30" cy="11" r="4.5"/><circle cx="39" cy="20" r="4.5"/></g>',
   drive:'<path fill="#ff7a5c" d="M4 31V23L14 21 20 12H34L40 22 45 25V33H4Z"/><circle cx="14" cy="34" r="6" fill="#354559"/><circle cx="35" cy="34" r="6" fill="#354559"/>',
+  beam:'<path fill="#b87549" d="M3 45 17 31 22 36 9 47Z"/><path d="M17 33Q10 18 24 11M21 36Q35 36 37 24" stroke="#ffda84" stroke-width="4.5"/><path fill="#97f8dc" d="M36 3 45 12 35 23 26 14Z"/>',
   photo:'<path fill="#9fc6e0" d="M4 13H14L18 7H30L34 13H44V40H4Z"/><circle cx="24" cy="26" r="9" fill="#274a63"/><circle cx="24" cy="26" r="4" fill="#8edcff"/>',
   god:'<circle cx="24" cy="29" r="16" fill="#53addd"/><path fill="#9ae996" d="M12 25 24 18 33 23 29 31 20 33 15 39 10 33Z"/><path fill="#ffe386" d="M27 1 16 17H24L20 27 35 11H26Z"/>',
   skip:'<path fill="#8edcff" d="M6 8 26 24 6 40ZM28 8H38V40H28Z"/>',

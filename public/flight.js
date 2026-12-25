@@ -1133,6 +1133,7 @@ function tick(t,early=false){
   const transferringSuit=s.trip?.suit
   fly(s,dt,ctrl)
   if(transferringSuit&&!s.trip&&!room)globalThis.worlds?.changeBody?.()
+  globalThis.lodestone?.step(fullStep)
   globalThis.cargo?.step?.(fullStep,s)
   if(typeof companions!=='undefined')companions.step(fullStep)
   fieldcraft.woodStep?.(s.time)
@@ -2106,8 +2107,8 @@ window.onkeydown=e=>{
     (e.code==='KeyG'&&globalThis.cargo?.grab?.()))){e.preventDefault();return}
  }
  if(['petName','wildSearch','worldName'].includes(e.target.id)&&e.code!=='Escape')return
- if(started&&!paused&&!panel&&s.walk&&e.shiftKey&&(e.code==='Digit1'||e.code==='Digit2')&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
-  e.preventDefault();if(!e.repeat)trail.select(e.code==='Digit2'?17:15)
+ if(started&&!paused&&!panel&&s.walk&&e.shiftKey&&/^Digit[1-4]$/.test(e.code)&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
+  e.preventDefault();if(!e.repeat)trail.select({Digit1:15,Digit2:17,Digit3:18,Digit4:19}[e.code])
   return
  }
  if(started&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!e.shiftKey&&!paused&&!panel&&(!e.repeat&&globalThis.tripGuide?.key(e.code)||buggy.levelKey?.(e.code,e.repeat))){e.preventDefault();return}
@@ -2209,7 +2210,7 @@ window.onkeyup=e=>{
 }
 window.onblur=()=>{landingSpeed.close();keys={};drag=null;joyX=joyY=0;releaseSteering()}
 document.addEventListener('visibilitychange',()=>{if(document.hidden && started&&!paused){menu(true)}})
-canvas.oncontextmenu=e=>{if(!s.walk||trail.rifle||trail.pocket||fieldcraft.pointing)e.preventDefault()}
+canvas.oncontextmenu=e=>{if(!s.walk||trail.rifle||trail.pocket||trail.beaming||fieldcraft.pointing)e.preventDefault()}
 function lensZoom(step){
  if(s.trip)return
  // The sight has its own steps.
@@ -2232,6 +2233,7 @@ let sightStep=0
 canvas.addEventListener('wheel',e=>{
  if(paused||panel||e.ctrlKey||!e.deltaY)return
  e.preventDefault()
+ if(s.walk&&!s.trip&&globalThis.lodestone?.holding){lodestone.reach(-Math.sign(e.deltaY)*Math.min(.8,Math.abs(e.deltaY)*.008));return}
  // A momentum scroll can outlast the menu that received it. Keep the
  // handheld camera fixed unless the player explicitly uses the zoom keys.
  if(s.trip||(s.walk?!walkingThird()&&!s.scoped:firstPerson))return
@@ -2263,6 +2265,7 @@ canvas.addEventListener('mousedown',e=>{
   return
  }
  if(s.walk&&!paused&&!panel&&!s.trip&&trail.pocket&&e.button===2){pocketPhone.flip();e.preventDefault();return}
+ if(s.walk&&!paused&&!panel&&trail.beaming&&e.button===2){lodestone.letGo();e.preventDefault();return}
  if(paused||panel||s.walk||s.trip)return
  if(e.button===2){
   steering=true
@@ -2309,8 +2312,8 @@ canvas.onpointerdown=e=>{
   return
  }
  if(s.walk&&e.button===0&&globalThis.mounts?.driving&&(e.pointerType!=='mouse'||document.pointerLockElement===canvas||!canvas.requestPointerLock)){e.preventDefault();mounts.strike('hammer');return}
- if(s.walk&&e.button===0&&globalThis.fieldStation?.press?.()){e.preventDefault();return}
- if(s.walk&&e.button===0&&globalThis.fieldItems?.primary?.()){e.preventDefault();return}
+ if(s.walk&&e.button===0&&!trail.beaming&&globalThis.fieldStation?.press?.()){e.preventDefault();return}
+ if(s.walk&&e.button===0&&!trail.beaming&&globalThis.fieldItems?.primary?.()){e.preventDefault();return}
  if(s.walk&&(fieldcraft.placing||fieldcraft.binding)){
   // Leave the pointer free to reach the dock. Only a tap places wood.
   drag={cx:e.clientX,cy:e.clientY,x:e.clientX,y:e.clientY,building:true,binding:fieldcraft.binding,id:e.pointerId}
@@ -2334,6 +2337,7 @@ function tapView(){
  if(globalThis.mounts?.driving){mounts.strike('hammer');return}
  if(globalThis.cargo?.carrying){if(cargo.canThrow)cargo.throw();return}
  if(globalThis.garden?.walking){garden.press('pointer',true);garden.release('pointer',true);return}
+ if(trail.beaming){lodestone.trigger();return}
  if(globalThis.fieldStation?.press?.()||globalThis.fieldItems?.primary?.())return
  // The rifle and eggs keep to their button. Empty hands stay empty.
  if(s.rover||s.riding||s.exitHop||trail.rifle||trail.spawnEgg||trail.hand<0)return
