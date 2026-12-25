@@ -7,7 +7,7 @@ import {readFileSync as read} from 'node:fs'
 let dice=+(process.env.SEED||7);Math.random=()=>{dice=Math.imul(dice^(dice>>>15),0x2c1b3c6d)+0x9e3779b9>>>0;return ((dice^(dice>>>13))>>>0)/4294967296}
 const module=new WebAssembly.Module(read('public/earth3d.wasm'))
 const stub=()=>({append(){},classList:{toggle(){},remove(){},add(){}},querySelector:()=>stub(),setAttribute(){},addEventListener(){}})
-const code=['physics','universe','mirror','helios','session','kinds','things','titan-kinds','titan-moves','giants'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+const code=['physics','universe','mirror','helios','session','kinds','things','titan-kinds','titan-worm','titan-wings','titan-moves','giants'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
  .replace('return {frame,draw,attach,hide,equip','return {actors,actor,pose,whereabouts,busy,kin,closest,near:()=>near,frame,draw,attach,hide,equip')
 function world(id){
  const m=new WebAssembly.Instance(module).exports;m.prepare();m.bake();m.seedVillage()
@@ -53,6 +53,17 @@ function depth(a,b){
  clear();const [o]=still(call(1,-600,1500,1.04,-1.2,0,t));run(t+5,{relay:false})
  const at=[o.x+4200*Math.cos(o.yaw),o.y+4200*Math.sin(o.yaw)];for(const w of both){w.put(...at);w.hear('ann',t,[0,1,.5,...at,a.m.terrainLevel(...at)+1.7,.1])}
  run(t+9);assert.equal(o.errand?.kind,'hunt','it comes for whoever shot it');assert(!a.trail.hits.length)
+}
+// One that flies and one that rises out of the ground come right up to those
+// that walk, whose bodies feel for whatever they touch.
+for(const kind of [4,5])for(const other of [0,1,2,3]){
+ clear();const [o]=call(5,-600,1500,1.04,-1.2,kind,t);run(t+13,{relay:false})
+ // The worm comes up for somebody, and there the other one already stands.
+ const at=kind===4?[o.x+900,o.y]:[o.x+150*Math.cos(o.yaw),o.y+150*Math.sin(o.yaw)],[q]=still(call(6,...at,1.04,o.yaw,other,t));let met=0
+ run(t+9,{relay:false});send(14,5,0,...at,a.m.terrainLevel(...at),0)
+ run(t+40,{relay:false,each(){if(q.bones?.length&&o.bones?.some(b=>b[8]===1))met++}})
+ assert(met>10,q.name+' feels '+o.name+' beside it '+met)
+ for(const v of [...q.rig.gait,q.press])assert(Number.isFinite(v),q.name+' keeps its shape beside '+o.name)
 }
 // One that lost its head doesn't know who it was.
 {
