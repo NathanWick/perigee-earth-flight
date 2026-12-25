@@ -90,7 +90,7 @@ const gameRun=(game,mode,{act,count,owns,now}={})=>{
      const n=(vars.score||0)-was
      if(rule.say){said.push({text:fill(rule.say,{...f,time:extra,gain:(n>0?'+':'')+words(n)}),tone:rule.tone||''});still=elapsed}
      if(rule.sound)said.push({text:'',sound:rule.sound})
-     if(rule.do&&act)act(rule.do,f,value)
+     if(rule.do&&act)act(rule.do,f,value,t=>fill(t,f))
      // A question holds the game still until it is answered.
      if(rule.ask&&!asking){
       const {name,text,choices}=rule.ask
@@ -188,10 +188,10 @@ const games=globalThis.games=(()=>{
   return {parts,reach:Math.max(...parts.map(p=>Math.hypot(...p.at)+p.reach))}
  }
  // One row for each solid of a thing, where it is now.
- function solidsOf(a){
-  const k=a.def.size,[f,r,u]=a.axes,out=v=>[0,1,2].map(i=>f[i]*v[0]+r[i]*v[1]+u[i]*v[2]),lit=a.lit>cast.clock
+ function solidsOf(a,clock){
+  const k=a.def.size,[f,r,u]=a.axes,out=v=>[0,1,2].map(i=>f[i]*v[0]+r[i]*v[1]+u[i]*v[2]),lit=a.lit>clock
   return a.def.model.parts.map(p=>{
-   const at=out(p.at),t=p.spin*cast.clock,c=Math.cos(t),n=Math.sin(t)
+   const at=out(p.at),t=p.spin*clock,c=Math.cos(t),n=Math.sin(t)
    const x=p.f.map((q,i)=>q*c+p.r[i]*n),y=p.r.map((q,i)=>q*c-p.f[i]*n)
    return {kind:{id:p.id},p:a.p.map((q,i)=>q+k*at[i]),axes:[out(x),out(y)],size:k*p.reach,paint:lit?0xffffff:p.paint,style:p.style,
     more:[...p.half.map(q=>q*k),p.id===19?p.thick*k:p.end,p.shine,p.metal]}
@@ -485,6 +485,9 @@ const games=globalThis.games=(()=>{
  const bars=action=>penned()&&!['games','fix','sound','fps','view','options'].includes(action)?barred:''
  // The little that a game's actors need to know of the real world.
  const around={
+  event:o=>globalThis.happenings?.add({...o,by:run?.game.name||''}),
+  depth:(x,y)=>alpine.hydro().waterDepth?.(x,y)||0,
+  date:()=>globalThis.worldClimate&&typeof skyTime!=='undefined'?{utc:skyTime.utc,hour:worldClimate.calendar(s).hour}:null,
   laws:()=>laws,blast:(p,size)=>globalThis.gameBlasts?.add(p,size),
   floor(x,y,z){
    // Without the land, things rest on a level at the height of the start.
@@ -531,11 +534,17 @@ const games=globalThis.games=(()=>{
   },
   player(){const [x,y]=alpine.local(s);return {p:[x,y,alpine.height(s)+(s.jump||0)+.95],v:[s.east||0,s.north||0,0],yaw:s.yaw}}
  }
+ // Things that rules of the open world brought (directors.js). They rest,
+ // unseen, while a game runs, so a game always has its field to itself.
+ let troupe=[]
+ const host=c=>{troupe.push(c)},dismiss=c=>{troupe=troupe.filter(o=>o.cast!==c)}
+ const outdoors=()=>run&&!run.over?[]:troupe.map(o=>o.cast),casts=()=>cast?[cast,...outdoors()]:outdoors()
  // Moves the actors in step with the physics, so a pause stops them too.
  // A game that breaks is closed. It never takes the world down with it.
  function frame(dt){
-  if(!cast||resting()||run.asking)return
-  try{if(!run.over)cast.advance(dt)}
+  if(resting()||run?.asking)return
+  if(!run||run.over)for(const o of [...troupe])o.advance(dt)
+  if(cast)try{if(!run.over)cast.advance(dt)}
   catch(e){console.error('Game stopped',e);stop();return notify('This game stopped because of a mistake in it','warning')}
   for(const b of fallen){b.age+=dt;b.roll=Math.min(1.54,b.roll+b.spin*dt);b.spin+=9*dt}
   if(fallen[0]?.age>20)fallen.shift()
@@ -553,9 +562,9 @@ const games=globalThis.games=(()=>{
  // The same rows that the zoo's animals use, for companions.js to publish.
  let gaitAt=0
  function populate(x,y,push,range=86){
-  if(!cast)return
+  if(!troupe.length&&!cast)return
   const dt=Math.max(0,Math.min(.1,s.time-gaitAt));gaitAt=s.time
-  if(!run.over)for(const a of cast.actors){
+  for(const c of casts())if(c!==cast||!run.over)for(const a of c.actors){
    if(a.def.beast===undefined||a.gone)continue
    const pace=Math.min(1,Math.hypot(a.v[0],a.v[1])/4);a.pace=(a.pace||0)+(pace-(a.pace||0))*(1-Math.exp(-8*dt))
    a.gait=(a.gait??a.seed%7)+dt*(.24+a.pace*3.7)
@@ -567,23 +576,22 @@ const games=globalThis.games=(()=>{
  }
  // The sword reaches a game's actors when nothing real is nearer.
  function slash(from,way,far,wide){
-  const a=!run?.over&&cast?.reach(from,way,far,wide)
-  if(a)cast.shot(a,way,6,1.4,'blade')
-  return !!a
+  for(const c of casts()){const a=(c!==cast||!run.over)&&c.reach(from,way,far,wide);if(a){c.shot(a,way,6,1.4,'blade');return true}}
+  return false
  }
  const looks={rock:8,crate:9,bolt:10,drone:11,camp:12,bell:13,walker:14,lantern:15}
  // The same rows that loose parts use, for the engine to draw.
- const rows3d=()=>cast?cast.actors.filter(a=>(a.def.model||looks[a.def.look])&&!a.holder?.guest).flatMap(a=>a.def.model?solidsOf(a):({kind:{id:looks[a.def.look]},p:a.p,axes:a.axes,size:a.def.size??a.r,paint:a.lit>cast.clock?0xffffff:a.def.paint||0,style:looks[a.def.look]>12?Math.floor((cast.clock*.5+a.seed*.13)*64)%64:a.seed%64})):[]
+ const rows3d=()=>casts().flatMap(c=>c.actors.filter(a=>(a.def.model||looks[a.def.look])&&!a.holder?.guest).flatMap(a=>a.def.model?solidsOf(a,c.clock):({kind:{id:looks[a.def.look]},p:a.p,axes:a.axes,size:a.def.size??a.r,paint:a.lit>c.clock?0xffffff:a.def.paint||0,style:looks[a.def.look]>12?Math.floor((c.clock*.5+a.seed*.13)*64)%64:a.seed%64})))
  // What an actor is made of: one that looks like an animal is flesh.
  const madeOf=def=>def.beast===undefined?'stone':'flesh'
  // Every tool asks this, so it says what it met, like all kinds in things.js.
  function aimed(from,way,len){
-  const hit=cast?.ray(from,way,len)
+  const hit=casts().map(c=>c.ray(from,way,len)).filter(Boolean).sort((a,b)=>a.d-b.d)[0]
   return hit&&Object.assign(hit,{name:hit.actor.def.name||'Thing',material:madeOf(hit.actor.def)})
  }
- const shot=(...hit)=>cast?.shot(...hit)
+ const shot=(a,...hit)=>casts().find(c=>c.actors.includes(a))?.shot(a,...hit)
  // Outlines for things.js: each actor is a ball, as a short upright column.
- const outlines=(x,y,r)=>!cast||run?.over?[]:cast.actors.filter(a=>!a.gone&&!a.holder&&a.def.solid!==false&&!a.def.passes&&!a.def.carried&&Math.hypot(a.p[0]-x,a.p[1]-y)<r+a.r).map(a=>(
+ const outlines=(x,y,r)=>casts().flatMap(c=>c===cast&&run.over?[]:c.actors).filter(a=>!a.gone&&!a.holder&&a.def.solid!==false&&!a.def.passes&&!a.def.carried&&Math.hypot(a.p[0]-x,a.p[1]-y)<r+a.r).map(a=>(
   {kind:'actor',id:a.id,actor:true,tags:a.tags,name:a.def.name,x:a.p[0],y:a.p[1],z:a.p[2]-a.r*.8,h:a.r*1.6,r:a.r*.9,mass:a.def.fixed?Infinity:a.kg,velocity:[a.v[0],a.v[1]],strike(nx,ny,j){if(!a.def.fixed){a.v[0]+=nx*j/a.kg;a.v[1]+=ny*j/a.kg;a.asleep=false}}}))
  function tell(text,tone='',ms=5000){said={text,tone,until:performance.now()+ms}}
  function deafen(){for(const off of ears)off();ears=[]}
@@ -600,6 +608,7 @@ const games=globalThis.games=(()=>{
   if(run&&(roused||run.game.wild||run.game.charisma!=null||run.game.world?.animals===false))globalThis.wildRules?.reset()
   roused=false;unset()
   fallen=[];floats=[];leads=[];hit=blow=null;if(hold)letGo();cast?.leave()
+  if(run)globalThis.happenings?.clear(run.game.name)
   run=said=cast=null;shut=0;shown='';card.hidden=true
  }
  // The world's own laws, sky and screen come back.
@@ -697,25 +706,26 @@ const games=globalThis.games=(()=>{
   ctx.lineJoin='round';ctx.lineWidth=size*.34;ctx.strokeStyle='rgba(8,22,34,.8)';ctx.stroke();ctx.fillStyle=color;ctx.fill();ctx.restore()
  }
  function marks(p){
-  if(!run||typeof hidden!=='undefined'&&hidden||card.hasAttribute('data-veiled'))return
+  if(!run&&!troupe.some(o=>o.cast.actors.length)||typeof hidden!=='undefined'&&hidden||run&&card.hasAttribute('data-veiled')||!run&&(panel||globalThis.godMode?.active))return
   const now=performance.now(),[x,y]=alpine.local(s),eye=alpine.height(p)+p.h
   const spot=(q,up=0)=>{const at=pointInView(p,q[0]-x,q[1]-y,q[2]+up-eye);return at&&at[0]>=0&&at[0]<=W&&at[1]>=0&&at[1]<=H?at:null}
   // Which way something is from where the player looks, 0 ahead.
   const [rx,ry]=p.basis[0],turnTo=q=>{const e=q[0]-x,n=q[1]-y;return Math.atan2(e*rx+n*ry,n*rx-e*ry)}
   ctx.save();ctx.textAlign='center';ctx.font='600 '+12*dpr+'px system-ui'
-  if(!run.over&&cast){names(spot,x,y);aim(spot,now);lead(spot,turnTo,x,y,now)}
-  feel(spot,turnTo,now)
+  for(const c of outdoors())names(c,spot,x,y)
+  if(run&&!run.over&&cast){names(cast,spot,x,y);aim(spot,now);lead(spot,turnTo,x,y,now)}
+  if(run)feel(spot,turnTo,now)
   ctx.restore()
  }
  // A name and a distance over whatever the kind says is worth finding.
- function names(spot,x,y){
-  for(const a of cast.actors){
+ function names(c,spot,x,y){
+  for(const a of c.actors){
    const d=Math.hypot(a.p[0]-x,a.p[1]-y)
    if(!a.def.mark||a.holder||d<(a.def.markFrom??6))continue
    const at=spot(a.p,a.def.markUp??.8)
    if(!at)continue
    const color=a.def.markColor||'#ffe39a'
-   const stock=a.def.shows?.map(k=>a.purse.count(k)+' '+cast.named(k,a.purse.count(k))).join(', ')
+   const stock=a.def.shows?.map(k=>a.purse.count(k)+' '+c.named(k,a.purse.count(k))).join(', ')
    pill(a.def.mark+(stock?' · '+stock:'')+' · '+Math.round(d)+' m',at[0],at[1]-15*dpr,color)
    ctx.beginPath();ctx.moveTo(at[0]-4*dpr,at[1]-5*dpr);ctx.lineTo(at[0]+4*dpr,at[1]-5*dpr);ctx.lineTo(at[0],at[1]);ctx.fill()
   }
@@ -790,5 +800,5 @@ const games=globalThis.games=(()=>{
   }
  }
  const button=$('openGames');if(button)button.onclick=()=>{menu(false);open()}
- return {open,start,stop,before,why,art,step,frame,madeOf,allows,swing,rein,pen,mutes,bars,key,pad:padded,primary,perform,get laws(){return laws},get offers(){return offers.map(q=>({id:q.a.id,name:q.name,on:q.o?.kind}))},answer:i=>screen()?.choose(i),get penned(){return penned()},marks,get leads(){return leads},outlines,aimed,shot,slash,bring,populate,find,get made(){return made},get rows(){return rows3d()},get cast(){return cast},get trace(){return run?.trace||[]},list:gameList,get active(){return run&&{id:run.game.id,mode:run.mode?.id,vars:{...run.vars},left:run.left,over:run.over,section:run.part,asking:run.asking}}}
+ return {around,ring,cased,host,dismiss,drop,open,start,stop,before,why,art,step,frame,madeOf,allows,swing,rein,pen,mutes,bars,key,pad:padded,primary,perform,get laws(){return laws},get offers(){return offers.map(q=>({id:q.a.id,name:q.name,on:q.o?.kind}))},answer:i=>screen()?.choose(i),get penned(){return penned()},marks,get leads(){return leads},outlines,aimed,shot,slash,bring,populate,find,get made(){return made},get rows(){return rows3d()},get cast(){return cast},get trace(){return run?.trace||[]},list:gameList,get active(){return run&&{id:run.game.id,mode:run.mode?.id,vars:{...run.vars},left:run.left,over:run.over,section:run.part,asking:run.asking}}}
 })()

@@ -500,6 +500,8 @@ const playMenu=(()=>{
     if(source?.startsWith('Runoff')&&labels.at(-1)==='Runoff')labels.pop()
    }else if(!s.body&&globalThis.atmosphere?.runoffSites?.length)labels.push('Runoff')
   }
+  // Named events, the newest two. The cards and the maps have them all.
+  if(!listed)for(const e of (globalThis.happenings?.list||[]).slice(-2).reverse()){labels.push(e.name);times.set(e.name.split(' · ')[0],happenings.timing(e))}
   const lines=labels.map(label=>{
    const name=label.split(' · ')[0]
    return [label,eventWatch.span(times.has(name)?times.get(name):eventWatch.since(name))]
