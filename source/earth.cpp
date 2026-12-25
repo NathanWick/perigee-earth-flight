@@ -396,6 +396,7 @@ float bankMeter(float x,float y,float soil){
 }
 float basinDepth(float x,float y,float edge,bool sea){
  if(edge>=0)return 0;
+ if(!sea)if(auto p=ponds::at(x,y))if(p->n&&ponds::edge(*p,x,y)<0)return ponds::depth(*p,x,y,edge);
  auto b=habitat(x,y);
  bool broad=sea||b.kind==9;
  float floor=broad?11.7f:3.35f;
@@ -631,7 +632,7 @@ bool insideGuard(V a,V b,V c){
 }
 #include "titan-floor.h"
 void tri(V a,V b,V c,U x,U y,U z){
- if(imprint::open){if(imprint::taking)imprint::sample(a,b,c);return;}
+ if(imprint::open){imprint::take(a,b,c);return;}
  if(completeRig||cachedGrove){
   if(portrait::active)portrait::sample(a,b,c,x,y,z);
   else emit(a,b,c,x,y,z);
@@ -943,6 +944,7 @@ struct WaterPaint{
   water=mix(water,rgb(0xcafff6),.72f*sm(.68f,1,spec)+.23f*sm(-3,0,r));
   // Flooded fields hold still, brown-green water over dark mud.
   if(bank<1&&farmland::flooded(x,y))water=mix(rgb(0x4a5a3c),rgb(0x86a196),.3f+.4f*a+.25f*sm(.8f,1,spec));
+  if(bank<1&&flow.depth<=4)if(auto p=ponds::at(x,y))if(p->n&&ponds::edge(*p,x,y)<1)water=ponds::tint(*p,x,y,r,.6f*a+.4f*b,spec);
   // Sun glitter follows the view-reflection vector on each wave.
   V incident=norm(V{X-x,Y-y,Z-z}),nWave=norm(V{.031f*(a-.5f),.043f*spec,1});
   V mirrored=nWave*(2*dot(nWave,incident))-incident;
@@ -1082,12 +1084,18 @@ template<bool atlas=false> WaterPaint groundPaint(float x,float y,float z,float 
   color=mix(color,desert,city);
   if(city>.5f)id=n.z<.89f?geology::Stone:geology::Sand;
  }
- network.water=mn(network.water,ponds::bank(x,y));
+ const auto *pond=ponds::at(x,y);
+ if(pond){
+  const float d=ponds::edge(*pond,x,y);
+  // What a pond does to the ground around it ends where its shore does.
+  network.water=mn(network.water,pond->n&&d>0?d+190*sq(d/pond->span):d);
+ }
  if(thatch::live&&!atlas&&local>=0&&!planet::id)color=thatch::floor(color,x,y,canopyZ,b0,wet,climate,field*(1-city),n.z,mn(network.water,b0.w>.5f?stream(b0):9999));
  if(network.water<110){
   float bank=sm(110,5,network.water)*(.52f+.38f*b)*(1-snow*.7f);
   color=mix(color,mix(rgb(0x426436),rgb(0x97ad50),a),bank);
-  color=mix(color,rgb(0xbfa77b),sm(7,1,network.water)*.71f);
+  // Bare sand by a river, dark mud where reeds grow.
+  color=mix(color,pond&&pond->n?mix(rgb(0xa99470),rgb(0x51472f),sat(pond->reeds)):rgb(0xbfa77b),sm(7,1,network.water)*.71f);
   if(bank>.5f)id=geology::Grass;
   if(network.water<4)id=geology::Sand;
  }
