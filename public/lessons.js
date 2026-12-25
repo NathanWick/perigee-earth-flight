@@ -118,7 +118,7 @@ function lessonList(){
    tool('pickaxe','6',()=>trail.pickaxe),
    {say:'Walk up to rock or glowing crystals and hold {RT|Click|Mine}',done:b=>b.saw('mine')},
    {say:'Keep going. Crystals drop ore you can pick up',done:b=>b.saw('mine')}
-  ],end:'Ore goes in your backpack'},
+  ],end:'Ore goes in your backpack. Tools wear with use, and Crafting repairs and upgrades them'},
   {id:'garden',name:'Grow a garden',note:'Till, sow and harvest',icon:'garden',solo:true,steps:[
    {say:'Take out the hoe: '+wheel+' › World › Garden hoe, or {the tool bar|Shift + J|the tool bar}',done:()=>!!garden.walking},
    {say:'Aim at bare soil and hold {RT|Click|Till}',done:b=>b.saw('till')},

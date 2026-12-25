@@ -444,7 +444,7 @@ const games=globalThis.games=(()=>{
   if(run.over)return
   for(const o of run.pass(dt))tell(o.text,o.tone,7000)
   if(run.over)return finish()
-  if(cast)leads=cast.leads(run.guide,run.all,leads)
+  if(cast)leads=cast.leads(run.guide,run.all,leads).map(t=>({...t,say:t.row.say,close:t.row.close,edge:t.row.edge,color:tones[t.row.tone||'']}))
   frameOf=card.getBoundingClientRect?.()||null
   // The last seconds can be heard.
   if(run.left>5)beeped=6
@@ -497,25 +497,12 @@ const games=globalThis.games=(()=>{
  }
  // ---- Drawn over the picture ------------------------------------------------
  const tones={good:'#a8ffd8',bad:'#ff9c8a','':'#ffe39a'}
- function pill(text,x,y,color){
-  const w=ctx.measureText(text).width/2+7*dpr
-  ctx.fillStyle='rgba(8,22,34,.62)';ctx.beginPath();ctx.roundRect(x-w,y-10*dpr,2*w,20*dpr,9*dpr);ctx.fill()
-  ctx.fillStyle=color;ctx.fillText(text,x,y+4*dpr)
- }
- // A pointer whose tip looks along `turn`: 0 is up, a quarter turn is right.
- function pointer(x,y,turn,size,color){
-  ctx.save();ctx.translate(x,y);ctx.rotate(turn)
-  ctx.beginPath();ctx.moveTo(0,-size);ctx.lineTo(size*.78,size*.72);ctx.lineTo(0,size*.3);ctx.lineTo(-size*.78,size*.72);ctx.closePath()
-  ctx.lineJoin='round';ctx.lineWidth=size*.34;ctx.strokeStyle='rgba(8,22,34,.8)';ctx.stroke();ctx.fillStyle=color;ctx.fill();ctx.restore()
- }
+ const {pill}=wayArrow
  function marks(p){
   if(!run||typeof hidden!=='undefined'&&hidden||card.hasAttribute('data-veiled'))return
-  const now=performance.now(),[x,y]=alpine.local(s),eye=alpine.height(p)+p.h
-  const spot=(q,up=0)=>{const at=pointInView(p,q[0]-x,q[1]-y,q[2]+up-eye);return at&&at[0]>=0&&at[0]<=W&&at[1]>=0&&at[1]<=H?at:null}
-  // Which way something is from where the player looks, 0 ahead.
-  const [rx,ry]=p.basis[0],turnTo=q=>{const e=q[0]-x,n=q[1]-y;return Math.atan2(e*rx+n*ry,n*rx-e*ry)}
+  const now=performance.now(),{x,y,spot,turnTo}=wayArrow.sight(p)
   ctx.save();ctx.textAlign='center';ctx.font='600 '+12*dpr+'px system-ui'
-  if(!run.over&&cast){names(spot,x,y);lead(spot,turnTo,x,y,now)}
+  if(!run.over&&cast){names(spot,x,y);wayArrow.draw(p,leads,frameOf)}
   feel(spot,turnTo,now)
   ctx.restore()
  }
@@ -533,34 +520,7 @@ const games=globalThis.games=(()=>{
   }
  }
  // The card lies over the picture, so nothing is drawn where it would hide.
- const under=(u,v,room)=>frameOf&&u>(frameOf.left-60)*dpr&&u<(frameOf.right+60)*dpr?Math.max(v,frameOf.bottom*dpr+room):v
- // Where to go: over the thing itself while it is in view, else an arrow
- // beside the middle of the picture that says which way to turn.
- function lead(spot,turnTo,x,y,now){
-  const ring=.27*Math.min(W,H)
-  for(const t of leads){
-   const q=t.at(),d=q&&Math.hypot(q[0]-x,q[1]-y)
-   if(!q||d<(t.row.close??5))continue
-   const color=t.row.tone?tones[t.row.tone]:tones[''],text=(t.row.say?t.row.say+' · ':'')+Math.round(d)+' m',at=spot(q,t.up)
-   if(at){
-    if(t.row.edge)continue
-    const hop=Math.abs(Math.sin(now/330))*5*dpr,top=under(at[0],Math.max(at[1]-(t.named?24*dpr:0),64*dpr),54*dpr)
-    // Something with a name over it already only needs what to do there.
-    if(!t.named)pill(text,at[0],top-36*dpr-hop,color)
-    else if(t.row.say&&t.row.say!==t.named)pill(t.row.say,at[0],top-36*dpr-hop,color)
-    pointer(at[0],top-13*dpr-hop,Math.PI,9*dpr,color);continue
-   }
-   // It swings to a new heading instead of jumping.
-   const want=turnTo(q);t.turn??=want;t.turn+=Math.atan2(Math.sin(want-t.turn),Math.cos(want-t.turn))*.25
-   const e=Math.sin(t.turn),n=-Math.cos(t.turn),size=(t.row.edge?10:15)*dpr*(1+.08*Math.sin(now/(d<40?90:200)))
-   // Nothing to aim at through a sight: only the big arrow stays.
-   if(t.row.edge&&s.scoped)continue
-   const u=W/2+e*ring*1.25;let v=under(u,H/2+n*ring,46*dpr)
-   if(n<0&&Math.hypot(u-W/2,v-H/2)<44*dpr)v=H/2+ring*.8
-   pointer(u,v,t.turn,size,color)
-   if(!t.row.edge)pill(text,u+e*(24*dpr+ctx.measureText(text).width/2),v+n*30*dpr,color)
-  }
- }
+ const under=(u,v,room)=>wayArrow.under(frameOf,u,v,room)
  // Points, hits and blows of the last moment.
  function feel(spot,turnTo,now){
   floats=floats.filter(f=>now-f.born<f.ms)

@@ -97,7 +97,7 @@ const itemDial=(()=>{
  const dialog=document.createElement('dialog')
  dialog.id='itemDial'
  dialog.setAttribute('aria-labelledby','dialTitle')
- dialog.innerHTML='<header><button type="button" id="dialBack">‹ Back</button><strong id="dialTitle"></strong><button type="button" id="dialList">List view</button></header><div id="dialFace"><div id="dialChoices"></div><button id="dialHub" aria-live="polite"><small></small><strong></strong><span></span></button></div><footer><span id="dialKeys"></span><button id="dialAlt"></button></footer>'
+ dialog.innerHTML='<header><button type="button" id="dialBack">‹ Back</button><strong id="dialTitle"></strong><button type="button" id="dialList">List view</button></header><div id="dialFace"><div id="dialChoices"></div><button id="dialHub" aria-live="polite"><small></small><strong></strong><span></span></button></div><footer><span id="dialKeys"></span><button id="dialMark" hidden></button><button id="dialAlt"></button></footer>'
  document.body.append(dialog)
  const settings=document.createElement('button')
  settings.type='button'
@@ -149,6 +149,10 @@ const itemDial=(()=>{
   hub.children[2].textContent=state?state+(option.cycleValue?(usingPad?' · R3 Toggle':' · R Toggle'):'')+(option.note?' · '+option.note:''):option.note||(option.children?'Open':'Select')
   hub.disabled=!!option.disabled
   meter.hidden=option.share==null
+  // A choice may also be marked without choosing it, such as a pinned recipe.
+  const mark=option.mark
+  $('dialMark').hidden=!mark
+  if(mark)$('dialMark').textContent=(usingPad?pad.legend('R3 '):typeof mobileDisplay!=='undefined'&&mobileDisplay?'':'R ')+mark.name()
   if(!meter.hidden)meter.style.setProperty('--share',Math.max(2,100*option.share)+'%')
  }
  function help(){
@@ -277,6 +281,7 @@ const itemDial=(()=>{
   const opt=items()[index]
   if(opt.disabled||task)return
   if(opt.run)return begin(opt)
+  if(!opt.cycleValue&&!opt.choose&&!opt.children&&opt.mark)return mark()
   if(opt.cycleValue){
    stop()
    current().at=index
@@ -294,6 +299,14 @@ const itemDial=(()=>{
    close()
    fn()
   }
+ }
+ function mark(){
+  const opt=items()[index]
+  if(!opt.mark||task)return
+  stop()
+  current().at=index
+  opt.mark.toggle()
+  if(dialog.open)draw()
  }
  function back(){
   if(stopTask()){current().at=index;draw();return}
@@ -317,6 +330,7 @@ const itemDial=(()=>{
  $('dialBack').onclick=back
  $('dialList').onclick=list
  $('dialAlt').onclick=alternate
+ $('dialMark').onclick=mark
  hub.onclick=confirm
  // The whole wedge is a target, including the gaps between pictures.
  function point(e){
@@ -354,6 +368,7 @@ const itemDial=(()=>{
    if(e.code==='Escape'||e.code==='Backspace')back()
    else if(e.code===config.toggle&&!e.shiftKey)leave()
    else if(e.code==='KeyR'&&items()[index].cycleValue)confirm()
+   else if(e.code==='KeyR')mark()
    else if(e.code==='KeyL')list()
    else if(e.code==='Enter'||e.code==='Space'){
     if(document.activeElement?.classList?.contains('dialExample'))document.activeElement.click()
@@ -382,6 +397,7 @@ const itemDial=(()=>{
   else if(pressed[2])list()
   else if(pressed[3])alternate()
   else if(pressed[0]||pressed[11]&&items()[index].cycleValue)confirm()
+  else if(pressed[11])mark()
   else{
    if(arrow!=null){
     step([12,14,6].includes(arrow)?-1:1)
