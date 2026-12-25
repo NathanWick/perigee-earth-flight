@@ -114,7 +114,7 @@ its own starts with the last choice. The shared world never takes a player's sky
 - `dropPod.step` runs in `advance` in `physics.js`: 3.4 s of falling clear, then the ordinary guided landing (`auto` with `fast`), and `up` for the way back. Steering or thrust takes over in both. Flown by hand within 260 m of the ship, it docks.
 - From another planet `back` starts the trip first (`arriving`), then climbs.
 - The shape is built in code (`model()`, the same 16 bytes a corner as `hull.bin`) and stands on the ship's legs. It is drawn in four places: `scene.js` in orbit (also the waiting ship, up to 40 km), `alpine.js` near the ground, `spaceship()` in the engine for software drawing and shadows (`dropPod(first,size)`), and `sketch` without a flight renderer. The engine's hull buffer holds 140,000 corners for both.
-- The ship's place is not in a save. `remember` and `recall` keep it in this tab's session storage, because another planet can load the page again. Friends see a normal ship.
+- A save holds where the ship waits (`player.pod`, `dropPod.entry`, called by `pilot` in `worlds.js`). An unsound entry is dropped, and pages before this entry ignore it. `remember` and `recall` also keep it in this tab's session storage, for a page that loads again before its save. Friends see a normal ship.
 - Run `node source/test-drop-pod.mjs`.
 
 ## The parked ship is solid where it looks solid

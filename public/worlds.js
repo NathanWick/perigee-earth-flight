@@ -40,6 +40,8 @@ globalThis.worlds=(()=>{
   const out=scalars(q)
   for(const k of ['pos','vel','nose','columnTarget'])if(Array.isArray(q[k])&&q[k].length===3&&q[k].every(Number.isFinite))out[k]=[...q[k]]
   for(const k of ['ship','trip','landingPlan','departure','homing','duskCruise','exitHop','skydive'])if(q[k])out[k]=scalars(q[k])
+  const waiting=q.pod&&globalThis.dropPod?.entry(q.pod)
+  if(waiting)out.pod=waiting
   // Re-evaluate the path and pad clearance when resuming a return flight.
   if(out.homing)out.homing={emergency:!!out.homing.emergency}
   return out
