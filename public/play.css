@@ -69,7 +69,7 @@ body #menu{width:min(458px,94vw);padding:25px;background:linear-gradient(150deg,
  body #hud #note,body #hud #lensValue{top:31%;max-width:85vw}
  body #hud #touch button{padding:14px 11px}
  /* Five buttons aboard: wrap onto a second row clear of the stick. */
- body #hud #touch.aboard{max-width:calc(96vw - 125px);flex-wrap:wrap-reverse;justify-content:flex-end}
+ body #hud #touch:is(.aboard,:has(.podTouch:not([hidden]))){max-width:calc(96vw - 125px);flex-wrap:wrap-reverse;justify-content:flex-end}
  body #hud #landingActions button{padding:10px 14px;font-size:14px}
  body #hud #landingActions kbd,#menu #quickOptions kbd,#menu .optionGrid kbd{display:none}
 }

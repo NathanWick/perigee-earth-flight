@@ -98,6 +98,7 @@ globalThis.worlds=(()=>{
   }
   if(!visiting)globalThis.garden?.restore(r?.garden)
   if(typeof buggy!=='undefined')buggy.restore?.(r?.vehicles,r?.driving===true)
+  if(!visiting)globalThis.dropPod?.recall(s,vault.current.id)
   resumeWater(data.water)
  }
  function soundOn(e){
