@@ -31,7 +31,7 @@ for(const [mode,gpu] of [[1,0],[1,1],[1,2],[2,1],[2,0]]){
 }
 console.log('Staggered extension and three independent contacts verified on flat and sloping mesh in parked, streamed and chase views')
 const src=n=>read('public/'+n+'.js','utf8'),flight=src('flight')
-Function('assert',src('physics')+'\n'+src('universe')+'\n'+flight.slice(flight.indexOf('let dustCloud'),flight.indexOf('function draw(){'))+`
+Function('assert',src('matter')+'\n'+src('physics')+'\n'+src('universe')+'\n'+flight.slice(flight.indexOf('let dustCloud'),flight.indexOf('function draw(){'))+`
  const s=home();board(s);s.landed=false;s.h=3
  let water=0,dots=0
  const W=1280,H=720,alpine={hydro:()=>({waterDepth:()=>water,terrainLevel:()=>0}),local:()=>[0,0],height:()=>0}
