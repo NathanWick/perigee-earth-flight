@@ -2200,39 +2200,25 @@ const giants=(()=>{
   const all=[smoke,loose,banks].filter(Boolean);return all.length?all.flat():null
  }
  // --- On the globe -------------------------------------------------------
- // From high up a Titan is a few pixels tall, so there the whole country of
- // each one grows with the height, its stride included, until it can be seen
- // from orbit. Up to `whole` metres they have their true size. Each is drawn by
- // itself (titanApart in giants.h) and keeps its picture for a few frames.
- const whole=8200,nearby=11500,crowd=6,aloof=new Map(),blocks=new Map()
- const larger=h=>Math.min(420,Math.cbrt(1+(Math.max(0,h-whole)/8000)**3))
- const mixed=(a,b,c)=>{let h=Math.imul(a*31+c^0x5bd1e995,0x7feb352d)^Math.imul(b,0x846ca68b);h=Math.imul(h^(h>>>15),0x2c1b3c6d);return (h^(h>>>13))>>>0}
- const cells=1<<9 // a chart is never wider than this many of the largest blocks
- let effort=0
+ // From high up the ground is no longer drawn, so each Titan in sight is drawn
+ // by itself (titanApart in giants.h) and keeps its picture for a few frames.
+ // Always at its true size: one that is only a speck fades away. From `whole`
+ // metres up nothing else asks for them.
+ const whole=8200,nearby=11500,crowd=6,aloof=new Map(),homes=new Map()
+ // How much of one shows, by the part of the view it fills, and how far off
+ // the last of it is gone.
+ const speck=.011,distinct=.022,farthest=fov=>Math.min(150000,1300/(speck*fov))
  // The same coast that the globe shows, a point every 20 km.
  let coast
  const dry=(x,y)=>{const u=Math.floor((HOME_LON+x/(R*Math.cos(HOME_LAT))+Math.PI)/TAU*2048)&2047,v=Math.max(0,Math.min(1023,Math.floor((.5-(HOME_LAT+y/R)/Math.PI)*1024)));return coast[v*2048+u]>128}
- // The Titan that stands for a square of 2^level cells of the map. It also
- // stands for the smaller square it lives in, so nobody changes places on the
- // way down: more of them come in between. undefined until it is worked out.
- function chief(level,u,v){
-  if(!level){
-   const id=(5000+u)*10001+5000+v,kind=wildKind(id);effort++
-   if(kind==null||!dry(6500*u,6500*v))return null
-   const fits=sorts[kind]?.mover?.home;if(!fits)return id
-   if(!blocks.has(-id)){effort+=1500;blocks.set(-id,fits(6500*u,6500*v,G))}
-   return blocks.get(-id)?id:null
-  }
-  const key=(level*16384+u+8192)*16384+v+8192,known=level>1?blocks.get(key):undefined
-  if(known!==undefined)return known
-  if(effort>9000)return
-  const side=6500*2**level
-  // A stretch of open sea needs no search.
-  if(level===3){if(![[.5,.5],[.15,.15],[.85,.15],[.15,.85],[.85,.85]].some(([a,b])=>dry((u+a)*side-3250,(v+b)*side-3250))){blocks.set(key,null);return null}}
-  const from=mixed(u,v,level)&3;let found=null
-  for(let i=0;i<4&&found===null;i++){const q=from+i&3;found=chief(level-1,2*u+(q&1),2*v+(q>>1));if(found===undefined)return}
-  if(level>1)blocks.set(key,found)
-  return found
+ // The Titan that lives in this cell of the map, if any does. undefined while
+ // there are too many cells to look at in one go.
+ function resident(u,v){
+  const id=(5000+u)*10001+5000+v,kind=wildKind(id)
+  if(kind==null||!dry(6500*u,6500*v))return null
+  const fits=sorts[kind]?.mover?.home;if(!fits)return id
+  if(!homes.has(id)){if(++effort>6)return;homes.set(id,fits(6500*u,6500*v,G))}
+  return homes.get(id)?id:null
  }
  const east=(lat,lon)=>[-Math.sin(lon),Math.cos(lon),0],north=(lat,lon)=>[-Math.sin(lat)*Math.cos(lon),-Math.sin(lat)*Math.sin(lon),Math.cos(lat)],away=(lat,lon)=>[Math.cos(lat)*Math.cos(lon),Math.cos(lat)*Math.sin(lon),Math.sin(lat)]
  let chosenAt=-1e9,candidates=[]
@@ -2241,58 +2227,48 @@ const giants=(()=>{
  // each one stands: `turn` puts its corners in front of the camera, and `at`
  // is its place there.
  function afar(p,x,y,ratio,keep,drop){
-  const light=typeof mobileDisplay!=='undefined'&&mobileDisplay,now=performance.now(),t=liveWorld.now(),h=p.h,size=larger(h),ground=c[21]
-  const level=Math.max(0,Math.round(Math.log2(size)-.15)),side=6500*2**level
-  const horizon=q=>Math.sqrt(Math.max(0,q)*(2*R+Math.max(0,q)))
-  const reachOf=Math.min(horizon(h)+horizon(1300*size),Math.max(1300*size/(.014*p.fov),1.5*h))
+  const light=typeof mobileDisplay!=='undefined'&&mobileDisplay,now=performance.now(),t=liveWorld.now(),h=p.h,ground=c[21]
+  const horizon=q=>Math.sqrt(Math.max(0,q)*(2*R+Math.max(0,q))),reach=Math.min(horizon(h)+horizon(1300),farthest(p.fov))
   coast??=alpine.coast()
   if(coast&&(now-chosenAt>250||now<chosenAt)){
    chosenAt=now;effort=0;candidates=[]
-   if(blocks.size>60000)blocks.clear()
-   const c0=Math.max(.12,Math.cos(p.lat)/Math.cos(HOME_LAT)),n=Math.ceil(reachOf/side)+1,m0=Math.min(cells,Math.ceil(n/c0)),u0=Math.floor((x/6500+.5)/2**level),v0=Math.floor((y/6500+.5)/2**level),round=TAU*R*Math.cos(HOME_LAT)
-   const rows=[]
-   for(let i=-m0;i<=m0;i++)for(let j=-n;j<=n;j++){const e=i*c0*side,f=j*side,d=e*e+f*f;if(d<=(reachOf+side)**2)rows.push([d,i,j])}
-   rows.sort((a,b)=>a[0]-b[0])
-   for(const [,i,j] of rows){
-    if(effort>9000){chosenAt=now-200;break}
-    let u=u0+i;const v=v0+j,left=(-Math.PI-HOME_LON)*R*Math.cos(HOME_LAT)
+   if(homes.size>5000)homes.clear()
+   const side=6500,c0=Math.max(.12,Math.cos(p.lat)/Math.cos(HOME_LAT)),n=h<reach?Math.ceil(reach/side)+1:-1,m0=Math.ceil(n/c0),u0=Math.round(x/side),v0=Math.round(y/side),round=TAU*R*Math.cos(HOME_LAT),left=(-Math.PI-HOME_LON)*R*Math.cos(HOME_LAT)
+   for(let i=-m0;i<=m0;i++)for(let j=-n;j<=n;j++){
+    if((i*c0)**2+j*j>n*n||Math.abs((v0+j)*side/R+HOME_LAT)>1.45)continue
     // The chart ends at the date line and goes on at its other side.
-    if((u+.5)*side<left)u+=Math.round(round/side);else if((u+.5)*side>left+round)u-=Math.round(round/side)
-    if(Math.abs((v+.5)*side/R+HOME_LAT)>1.45)continue
-    const id=chief(level,u,v);if(id!=null)candidates.push(id)
-   }
-   // Two that live close to the line between their squares would stand in each other.
-   if(level){
-    const spots=candidates.map(id=>[id,actor(id),mixed(id,7,3)])
-    candidates=spots.filter(([id,o,r])=>!spots.some(([other,q,w])=>other!==id&&(w<r||w===r&&other<id)&&Math.hypot((o.homeX-q.homeX)*c0,o.homeY-q.homeY)<3600*size)).map(a=>a[0])
+    let u=u0+i;if(u*side<left)u+=Math.round(round/side);else if(u*side>left+round)u-=Math.round(round/side)
+    const id=resident(u,v0+j);if(id!=null)candidates.push(id);else if(id===undefined)chosenAt=now-200
    }
    for(const [id,o] of actors)if((o.born>=0||busy(o,t))&&!small(o)&&!candidates.includes(id))candidates.push(id)
   }
   const E=east(p.lat,p.lon),N=north(p.lat,p.lon),U=away(p.lat,p.lon),b=p.basis,axes=b.map(q=>[0,1,2].map(i=>q[0]*E[i]+q[1]*N[i]+q[2]*U[i]))
   // Where a place on the chart is in front of the camera, `up` metres over
   // the ball of the globe.
+  // On foot and in the suit the ground is drawn without squeezing the chart
+  // towards the poles, so there it has to be where the ground shows it too.
+  const squeeze=Math.max(.175,Math.cos(p.lat))/Math.cos(HOME_LAT),spread=mix(alpine.chartScale(p)/squeeze,1,smooth(whole,12000,h))
   function place(X,Y,up){
-   const lat=HOME_LAT+Y/R,lon=HOME_LON+X/(R*Math.cos(HOME_LAT)),u=away(lat,lon),v=u.map((q,i)=>q*(R+up)-U[i]*(R+h))
+   const lat=HOME_LAT+Y/R,lon=HOME_LON+(x+(X-x)*spread)/(R*Math.cos(HOME_LAT)),u=away(lat,lon),v=u.map((q,i)=>q*(R+up)-U[i]*(R+h))
    return {lat,lon,v,at:axes.map(a=>dot(a,v)),d:Math.hypot(...v)}
   }
   const hx=p.fov/2*ratio,hy=p.fov/2,seen=[]
   for(const id of candidates){
    // Those close by are drawn with the ground they stand on.
    if(h<3600&&near.some(o=>o.id===id))continue
-   const o=actor(id),q=place(o.homeX,o.homeY,0),r=(o.born>=0?9000:3000)+1500*size
+   const o=actor(id),q=place(o.homeX,o.homeY,0),r=(o.born>=0?9000:3000)+1500
    if(!o.hp&&t-o.dead>=falling)continue
    if(q.at[2]<-r||Math.abs(q.at[0])>q.at[2]*hx+2*r||Math.abs(q.at[1])>q.at[2]*hy+2*r)continue
-   if(q.d>reachOf||q.d>horizon(h)+horizon(1500*size))continue
+   if(q.d>reach)continue
    seen.push([o.born>=0?0:q.d,o])
   }
   seen.sort((a,b)=>a[0]-b[0]);seen.length=Math.min(light?crowd/2:crowd,seen.length)
   for(const q of aloof.values())q.wanted=false
-  for(const [,o] of seen){let q=aloof.get(o.id);if(!q)aloof.set(o.id,q={grow:+near.includes(o),made:-1e9});q.o=o;q.wanted=true}
+  for(const [,o] of seen){let q=aloof.get(o.id);if(!q)aloof.set(o.id,q={shown:+near.includes(o),made:-1e9});q.o=o;q.wanted=true}
   const step=Math.min(.1,Math.max(0,(now-(afar.last||now))/1000));afar.last=now
   for(const [id,q] of aloof){
-   // They rise out of the ground and sink back instead of popping up.
-   q.grow=Math.max(0,Math.min(1,q.grow+(q.wanted?step/.7:-step/.4)))
-   if(!q.wanted&&(!q.grow||h<3600&&near.includes(q.o))){aloof.delete(id);drop(id)}
+   q.shown=Math.max(0,Math.min(1,q.shown+(q.wanted?step/.7:-step/.4)))
+   if(!q.wanted&&(!q.shown||h<3600&&near.includes(q.o))){aloof.delete(id);drop(id)}
   }
   const order=[...aloof.values()].filter(q=>q.wanted).sort((a,b)=>a.made-b.made)
   const from=performance.now(),lamps=c.slice(171,179),sun=[0,1,2].map(i=>p.sun[0]*E[i]+p.sun[1]*N[i]+p.sun[2]*U[i])
@@ -2300,10 +2276,8 @@ const giants=(()=>{
    const o=q.o
    if(!near.includes(o)){const w=whereabouts(o,t);o.d=Math.hypot(x-w.x,y-w.y);o.contact=false;pose(o,t);if(!o.mover)o.tick=t}
    q.made=now;q.hidden=!!o.hidden
-   const floor=m.terrainLevel(o.x,o.y),gap=Math.hypot(o.x-o.homeX,o.y-o.homeY)
-   // Its walk grows with it, so that its feet don't slide.
-   const wide=1+(size-1)*Math.min(1,2500/Math.max(1,gap))
-   q.x=o.homeX+(o.x-o.homeX)*wide;q.y=o.homeY+(o.y-o.homeY)*wide;q.floor=floor;q.lift=o.z-floor
+   const floor=m.terrainLevel(o.x,o.y)
+   q.x=o.x;q.y=o.y;q.floor=floor;q.lift=o.z-floor
    if(!q.hidden){
     // The sun stands elsewhere in the sky over there.
     const i=11,w=place(q.x,q.y,0),e=east(w.lat,w.lon),n=north(w.lat,w.lon),u=away(w.lat,w.lon),v=w.v.map(a=>-a/w.d)
@@ -2312,7 +2286,7 @@ const giants=(()=>{
     if(o.mover){shapes.set(o.shape,i*96);bodies.set(o.row,i*16);palms[i*6+3]=0}else stance(o,i,t)
     const star=[dot(sun,e),dot(sun,n),dot(sun,u)],lamp=unit([star[0],star[1],Math.max(.11,star[2])])
     q.day=smooth(-.096,.122,star[2]);c.set([...star,q.day],171);c.set(lamp,176)
-    const count=m.titanApart(i,dot(v,e),dot(v,n),dot(v,u),Math.max(2500,Math.min(nearby,w.d/size)))
+    const count=m.titanApart(i,dot(v,e),dot(v,n),dot(v,u),Math.max(2500,Math.min(nearby,w.d)))
     keep(o.id,new Uint8Array(m.memory.buffer,m.geometry()+16*m.titanApartFirst(),16*count))
    }
    if(performance.now()-from>(light?1:2))break
@@ -2321,14 +2295,15 @@ const giants=(()=>{
   if(h>=ceiling)thin(t,[])
   const out=[]
   for(const [id,q] of aloof){
-   if(q.x==null||q.hidden||!q.grow)continue
-   const g=size*smooth(0,1,q.grow),near0=place(q.x,q.y,0),land=mix(q.floor-ground,0,smooth(15000,60000,near0.d)),w=place(q.x,q.y,land+q.lift*size-1300*(size-g))
+   if(q.x==null||q.hidden||!q.shown)continue
+   const near0=place(q.x,q.y,0),land=mix(q.floor-ground,0,smooth(15000,60000,near0.d)),w=place(q.x,q.y,land+q.lift)
+   const show=smooth(0,1,q.shown)*smooth(speck,distinct,1300/(w.d*p.fov));if(!show)continue
    const e=east(w.lat,w.lon),n=north(w.lat,w.lon),u=away(w.lat,w.lon)
    // The shade under it: a soft round one that the sun draws out.
-   const low=place(q.x,q.y,land+40*size),wide=(q.o.mover?620:430)*q.o.k*g,star=[dot(sun,e),dot(sun,n)],flat=Math.hypot(...star)||1,high=Math.max(.22,dot(sun,u)),long=Math.min(2.6,flat/high),a=star[0]/flat,f=star[1]/flat,off=(q.o.mover?q.lift*size:0)*Math.min(2.6,1/high)
+   const low=place(q.x,q.y,land+40),wide=(q.o.mover?620:430)*q.o.k,star=[dot(sun,e),dot(sun,n)],flat=Math.hypot(...star)||1,high=Math.max(.22,dot(sun,u)),long=Math.min(2.6,flat/high),a=star[0]/flat,f=star[1]/flat,off=(q.o.mover?q.lift:0)*Math.min(2.6,1/high)
    const in3=(r,k)=>axes.map(A=>dot(A,[0,1,2].map(i=>e[i]*r+n[i]*k)))
    const shade={at:low.at.map((v,i)=>v-in3(a,f)[i]*(off*flat+wide*long*.8)),long:in3(-a*wide*(1+long*.8),-f*wide*(1+long*.8)),wide:in3(-f*wide,a*wide)}
-   out.push({id,shade,at:w.at,d:w.d,size,day:q.day??1,turn:[e,n,u].flatMap(k=>axes.map(a=>size*dot(a,k)))})
+   out.push({id,show,shade,at:w.at,d:w.d,day:q.day??1,turn:[e,n,u].flatMap(k=>axes.map(a=>dot(a,k)))})
   }
   return out
  }
@@ -2511,5 +2486,5 @@ const giants=(()=>{
   const [x,y]=alpine.local(s),z=(s.feet??0)+1.7,a=around(o,x,y,z),b=around(o,x+off[0],y+off[1],z+off[2]),d=b.map((v,i)=>v-a[i]),n=Math.hypot(...d)
   const hit=alpine.hydro().titanRay(...a,...d.map(v=>v/n),n+1);return hit<0?1:Math.min(1,Math.max(0,hit-1)/n)
  }
- return {frame,draw,attach,hide,equip,airs,demises,palm,footing,clear,hosts,seats,reins,ceiling,whole,afar,haze,lodge,lodger:id=>actors.get(id),power(step){return scope&&!!globalThis.marksman?.change(step)},tremor,fire,key,zoom,magnification,releaseAim,locate,summon,ride,spring,leave(){dismount()},speeds,interact,canFly,blast,shadow,stun(){stunned=s.time+5;releaseAim();for(const o of actors.values())if(o.prey===pilotId)o.prey=null},solids}
+ return {frame,draw,attach,hide,equip,airs,demises,palm,footing,clear,hosts,seats,reins,ceiling,whole,farthest,afar,haze,lodge,lodger:id=>actors.get(id),power(step){return scope&&!!globalThis.marksman?.change(step)},tremor,fire,key,zoom,magnification,releaseAim,locate,summon,ride,spring,leave(){dismount()},speeds,interact,canFly,blast,shadow,stun(){stunned=s.time+5;releaseAim();for(const o of actors.values())if(o.prey===pilotId)o.prey=null},solids}
 })()

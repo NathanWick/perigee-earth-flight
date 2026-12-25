@@ -2697,11 +2697,11 @@ const alpine=(()=>{
   m.visualPass(3) // for the ship's guns. `distantGiants` draws what is seen.
  }
  // The Titans the ground can't show, because they are too far or it isn't drawn:
- // from any height up to orbit. scene.js keeps their pictures.
+ // from any height, until they are too small. scene.js keeps their pictures.
  function distantGiants(p,ratio,keep,drop){
   if(!m?.titanApart||p.body||globalThis.groundId||p.mirror||p.tune||s.trip||typeof giants==='undefined'||p.h<3600&&(p.h<2000||!(beyond(p)>.5)))return []
   const [x,y]=local(p)
-  if(p.h>=giants.whole){
+  if(p.h>=giants.whole&&p.h<giants.farthest(p.fov)){
    config.set([x,y,p.h,engineClock(p.time),p.weather[1],p.weather[0],p.fov,...p.basis.flat(),0])
    config[20]=1;config[21]=height(p);config[241]=x-config[0];config[242]=y-config[1]
    if(p.h<giants.ceiling)giants.frame(p,x,y)
@@ -4531,5 +4531,5 @@ const alpine=(()=>{
     return z<=q.feet+.91&&m.ceiling(a,b,z)>Math.max(z,q.feet)+1.8
    }
    return !m.modified(Math.floor(a),Math.floor(b))&&m.terrainLevel(a,b)-m.terrainLevel(x,y)<.9
-  },shore:q=>m?.shoreDistance(...local(q))??9999,region:q=>m?.region(...local(q))||0,weight,openSky,beyond,solidReach,bootGrains,boom,clearance,init,present,spaceCamera,surfaceCrew,suitLayer,cabinCrew,deflect,stoneCap:(x,y,z)=>m?.contactSites&&m.contactStamp?stoneTop(stoneContacts(x,y).rocks,x,y,z):z,stones:(x,y)=>m?.contactSites?steppingStones(x,y):[],get accelerated(){return !!renderer}}
+  },shore:q=>m?.shoreDistance(...local(q))??9999,region:q=>m?.region(...local(q))||0,weight,chartScale,openSky,beyond,solidReach,bootGrains,boom,clearance,init,present,spaceCamera,surfaceCrew,suitLayer,cabinCrew,deflect,stoneCap:(x,y,z)=>m?.contactSites&&m.contactStamp?stoneTop(stoneContacts(x,y).rocks,x,y,z):z,stones:(x,y)=>m?.contactSites?steppingStones(x,y):[],get accelerated(){return !!renderer}}
 })()
