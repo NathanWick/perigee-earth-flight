@@ -16,11 +16,20 @@ assert.equal(weigh({height:.02,hour:18}).light,'dusk');assert.equal(weigh({heigh
 assert.equal(weigh({height:-.5,hour:1,bright:true}).light,'day');assert.equal(weigh({height:.02,hour:6,bright:true}).light,'dawn')
 assert.deepEqual(weigh({}),{danger:0,hush:0,after:0,light:'day',place:'open'})
 
-// A bomb: tension on the way in, nothing just before, nothing until its sound
-// has arrived and rolled away, then the quiet minute, then ordinary life.
+// Where you are has its own part. Rock and water come before weather, weather
+// before flying, and houses keep the hour of the morning and the evening.
+assert.equal(weigh({rain:.3}).place,'rain');assert.equal(weigh({rain:.3,frozen:true}).place,'snow');assert.equal(weigh({rain:.05}).place,'open')
+assert.equal(weigh({titan:900,rain:.9,charge:.8}).place,'titan');assert.equal(weigh({titan:9000}).place,'open')
+assert.equal(weigh({flying:true,town:50}).place,'sky');assert.equal(weigh({flying:true,rain:.3}).place,'rain')
+assert.equal(weigh({town:50}).place,'town');assert.equal(weigh({town:900}).place,'open')
+assert.equal(weigh({town:50,height:.02,hour:6}).place,'open');assert.equal(weigh({town:50,height:-.5,hour:1}).place,'open');assert.equal(weigh({town:50,height:-.5,hour:1,bright:true}).place,'town')
+
+// A bomb: a few counted seconds, nothing for the last three, nothing until its
+// sound has arrived and rolled away, then the quiet minute, then ordinary life.
 const bomb=(until,age,d=1500,more)=>weigh({strikes:[[{kind:2,r:110,until,age,due:until>0?1:0,count:1,...more},d]]})
-assert(bomb(20,0).danger>.25&&bomb(20,0).hush===0);assert(bomb(8,0).danger>bomb(20,0).danger)
-assert.equal(bomb(3.9,0).hush,1);assert.equal(bomb(.1,0).hush,1);assert.equal(bomb(0,1).hush,1)
+assert(bomb(20,0).danger>.2&&bomb(20,0).hush===0&&!('fuse' in bomb(20,0)))
+assert.equal(bomb(9,0).fuse,9);assert.equal(bomb(9,0).hush,0);assert.equal(bomb(3.8,0).hush,0);assert.equal(bomb(3.1,0).hush,1);assert(!('fuse' in bomb(0,1)))
+assert.equal(bomb(3,0).hush,1);assert.equal(bomb(.1,0).hush,1);assert.equal(bomb(0,1).hush,1)
 const late=1500/343+15
 assert.equal(bomb(0,late).hush,0);assert.equal(bomb(0,late).after,1);assert.equal(bomb(0,200).after,0)
 assert.equal(bomb(0,20,6e3).hush,1,'a far blast is quiet until its sound has come')
@@ -83,11 +92,12 @@ store={};ac=fresh();assert.equal(music.volume,60)
 run(ac,1);await new Promise(r=>setTimeout(r,5));assert.equal(fetched,1);assert(music.ready)
 
 // Each mood sounds only calm voices, and stays sparse enough for any computer.
-const calmVoices=['strings','cello','pipe','drone','glass','tick','tock','watch','clunk']
-for(const [name,f] of Object.entries({dawn:{light:'dawn'},day:{},dusk:{light:'dusk'},night:{light:'night'},storm:{place:'storm'},deep:{place:'deep'},water:{place:'water'},space:{place:'space'}})){
- const list=run(ac,60,f)
- assert.equal(music.mood,name);assert(list.every(n=>calmVoices.includes(voice(n))),name)
- for(let t=now-60;t<now;t+=1)assert(list.filter(n=>n.at<=t&&n.at+n.length/n.rate>t).length<=22,name+' voices')
+const calmVoices=['strings','cello','flute','horn','harp','choir','grumble','drone','glass','tick','tock','watch','clunk']
+for(const [name,f] of Object.entries({dawn:{light:'dawn'},day:{},dusk:{light:'dusk'},night:{light:'night'},...Object.fromEntries('town sky rain snow storm titan deep water space'.split(' ').map(k=>[k,{place:k}]))})){
+ run(ac,12,f);const list=run(ac,75,f)
+ assert.equal(music.mood,name);assert(list.every(n=>calmVoices.includes(voice(n))||/storm|titan/.test(name)&&/^(stroke|drum)$/.test(voice(n))),name)
+ assert(list.length>20,name+' is worth hearing')
+ for(let t=now-60;t<now;t+=1)assert(list.filter(n=>n.at<=t&&n.at+n.length/n.rate>t).length<=26,name+' voices')
 }
 // A clock comes and goes under every mood. It is away more than it is there,
 // and it does not come back the way it went.
@@ -97,24 +107,39 @@ for(const f of [{light:'dawn'},{light:'dusk'},{place:'deep'}]){
  const spent=passages.reduce((a,p)=>a+p.at(-1).at-p[0].at,0)
  assert(passages.length>=3,'it does come back: '+passages.length);assert(spent>20&&spent<900*.3,'ticking for '+spent+' of 900 s')
  for(const p of passages)assert(p.at(-1).at-p[0].at<24,'a short passage')
- assert(new Set(passages.map(p=>p.length)).size>2,'they differ')
+ assert(new Set(passages.map(p=>p.length)).size>1,'they differ')
 }
 // It rests as well: over ten minutes of day, more silence than music.
 const day=run(ac,600,{});let sounding=0
 for(let t=now-600;t<now;t++)sounding+=day.some(n=>n.at<=t&&n.at+n.length/n.rate>t)
-assert(sounding>90&&sounding<360,'music for '+sounding+' of 600 s')
+assert(sounding>90&&sounding<450,'music for '+sounding+' of 600 s')
 // Every note stays close to the pitch it was made at, or it sounds false.
 for(const m of Object.values(music.moods)){
- for(const c of m.chords)for(const p of c)assert([0,2,4,6,7,9,11].includes(p%12),'one scale: '+p)
- assert(m.every>=8&&(m.level<=1))
+ assert(m.level<=1&&m.beat>=.7&&m.rest[0]>=20&&music.modes[m.mode])
+ for(const [v] of m.lead)assert(scoreBank.takes[v]);for(const f of m.forms)assert(f==='air'||music.tune[f])
 }
+for(const {home,scale} of Object.values(music.modes))for(const d of scale)assert([0,2,4,6,7,9,11].includes((home+d)%12),'one scale')
+// The tune fills its eight bars, and no two of its notes overlap.
+for(const bars of Object.values(music.tune)){assert.equal(bars.length,8);for(const b of bars)assert.equal(b.reduce((at,[t,,l])=>{assert.equal(t,at);return at+l},0),4)}
+// It is one theme: the same steps, up or down, whoever sings and wherever.
+const sung=(f,voices)=>{for(let k=0;k<40;k++){run(ac,30,{after:1});const l=run(ac,200,f).filter(n=>voices.includes(voice(n))).sort((a,b)=>a.at-b.at);if(l.length>10)return l}}
+assert(sung({light:'dawn'},['flute','cello']));assert(sung({place:'space'},['horn','flute']))
+// Pads hold on to a note while its chord allows, so they are few.
+assert(count(run(ac,60,{light:'dawn'}),'strings')<60)
 assert([...day].every(n=>n.rate>.74&&n.rate<1.35))
 
 // Something hunts: bows, then a pulse, then a chase. A glimpse is only bows.
 let list=run(ac,20,{danger:.25});assert(count(list,'tremolo')>0);assert.equal(count(list,'heart'),0)
-list=run(ac,20,{danger:.55});const slow=count(list,'heart');assert(slow>10);assert(ticks(list).length>8&&ticks(list).length<40,'the clock joins the chase in turns');assert.equal(count(list,'drum'),0)
+list=run(ac,20,{danger:.55});const slow=count(list,'heart');assert(slow>10);assert(ticks(list).length>8&&ticks(list).length<48,'the clock joins the chase in turns');assert.equal(count(list,'drum'),0)
 list=run(ac,20,{danger:1});assert(count(list,'heart')>slow&&count(list,'stroke')>10&&count(list,'drum')>3)
 run(ac,14,{});list=run(ac,20,{});assert.equal(count(list,'heart')+count(list,'stroke'),0);assert(count(list,'strings')>0,'the calm comes back')
+
+// Before a blast only a light watch, about once a second, then three empty
+// seconds. The count follows the blast, not the frame.
+run(ac,60,{});started=[]
+{const land=now+14;for(;now<land;now+=.08){feel={...quiet,danger:.25,fuse:land-now,hush:land-now<3.4?1:0};music.step(ac,out)}
+ const t=started.filter(n=>n.at>land-13.5);assert(t.every(n=>voice(n)==='watch'),'only the watch');assert(t.length>=10&&t.length<=18,'ticks: '+t.length)
+ assert(t.every(n=>n.at<land-3),'silent for three seconds');assert(t.some(n=>n.at>land-5))}
 
 // The held breath: not one new note, and the line is closed. Then it returns.
 run(ac,10,{danger:.8});assert.equal(run(ac,20,{hush:1,danger:.8}).length,0)

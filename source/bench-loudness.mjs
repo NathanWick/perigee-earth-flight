@@ -69,12 +69,22 @@ const steady=(set,seconds=6)=>[seconds,(g,t)=>{set(g.s,g.local,g,t)}]
 // How a moment feels over time: [from second, what changes].
 const mood=(seconds,...steps)=>[seconds,(g,t)=>{feel=Object.assign({},still,...steps.filter(([at])=>t>=at).map(([,f])=>f))},60]
 globalThis.scenes={
- 'music dawn':mood(50,[0,{light:'dawn'}]),'music day':mood(40),'music dusk':mood(40,[0,{light:'dusk'}]),'music night':mood(40,[0,{light:'night'}]),
- 'music storm':mood(40,[0,{place:'storm'}]),'music cave':mood(40,[0,{place:'deep'}]),'music water':mood(40,[0,{place:'water'}]),'music space':mood(40,[0,{place:'space'}]),
+...Object.fromEntries(['dawn','day','dusk','night'].map(k=>['music '+k,mood(75,[0,{light:k}])])),
+ ...Object.fromEntries('town sky rain snow storm titan deep water space'.split(' ').map(k=>['music '+k,mood(75,[0,{place:k}])])),
+ // One walk through everything the theme can be, without the wind around it.
+ 'music suite':[312,(g,t,at)=>{
+  g.local.place={open:0,covered:true,roof:99,leaves:0}
+  const land=262,steps=[[0,{light:'dawn'}],[62,{place:'rain'}],[96,{place:'storm'}],[130,{place:'titan'}],[158,{danger:.6}],[168,{danger:1}],[194,{light:'dusk'}],[222,{place:'space'}],[land+14,{light:'dawn'}]]
+  feel={...still,...steps.findLast(([at])=>t>=at)[1]}
+  if(t>land-15&&t<land)feel.fuse=land-t
+  if(t>land-3.4&&t<land+5)feel.hush=1
+  if(t>=land&&t<land+14)feel.after=1
+  at(130,()=>drama('arrival',1));at(158.5,()=>drama('turn',1));at(194.5,()=>drama('over',.8))
+  at(land,()=>{g.trailSound('nuclear',1,2500,{power:3,pan:0});drama('blow',1)})},100],
  'music wolves':mood(62,[0,{light:'dusk'}],[14,{danger:.25}],[22,{danger:.62}],[31,{danger:1}],[44,{danger:0}]),
  'music blast':[70,(g,t,at)=>{
-  const land=24;feel={...still,danger:t>8&&t<land?.25+.5*Math.min(1,(t-8)/12):0,hush:t>land-5&&t<land+14?1:0,after:t>=land?1:0}
-  at(9,()=>drama('omen'));at(land+2.9,()=>{g.trailSound('nuclear',1,1000,{power:3,pan:.2});drama('blow')});at(land+14.5,()=>drama('over',.6))},60],
+  const land=26;feel={...still,danger:t>4&&t<land?.25:0,hush:t>land-3.4&&t<land+14?1:0,after:t>=land?1:0};if(t>land-15&&t<land)feel.fuse=land-t
+  at(5,()=>drama('omen'));at(land+2.9,()=>{g.trailSound('nuclear',1,1000,{power:3,pan:.2});drama('blow')});at(land+14.5,()=>drama('over',.6))},60],
  'music minutes':[170,()=>{feel={...still,light:'dusk'}},60],
  ...Object.fromEntries(['omen','blow','arrival','turn','over'].map(k=>['music '+k,[60,(g,t,at)=>{feel={...still,light:'dusk'};for(let i=0;i<4;i++)at(4+i*13.5,()=>drama(k,1))},100]])),
  'music loudest':[30,(g,t,at)=>{feel={...still,danger:1};Object.assign(g.s,{rain:1,charge:1});for(let i=0;i<5;i++)at(18+i*.08,()=>{if(!i)drama('blow',1);for(const k of ['rifle','timber','crack','touchdown'])g.trailSound(k,1,2)})},100],

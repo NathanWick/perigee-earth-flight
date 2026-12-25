@@ -4,8 +4,8 @@ python3 source/score-bank.py
 
 Every sound is synthesized here, so there is nothing to credit. music.js
 decides which note to play and when. The room is part of each note, which
-keeps the game's own work to a handful of buffers. There is no piano and
-nothing plucked: a few bowed, blown and struck voices.
+keeps the game's own work to a handful of buffers. There is no piano:
+a few bowed, blown and struck voices, a small choir and a soft harp.
 Needs numpy and FFmpeg with libmp3lame. The output is deterministic.
 """
 import json, subprocess
@@ -15,7 +15,7 @@ import numpy as np
 SR = 24000
 rng = np.random.default_rng(327)
 OUT = Path(__file__).resolve().parent.parent / 'public' / 'audio'
-VERSION = 341
+VERSION = 402
 
 
 def n(seconds): return int(seconds * SR)
@@ -81,20 +81,6 @@ def section(midi, seconds, attack, release, players=7, peaks=VIOLA, **how):
         x[:late] = 0
         out += np.sqrt([[1 - side], [side]]) * x
     return out
-
-
-def blown(midi, seconds, attack, release):
-    """Breath over an open pipe: nearly a pure tone inside its own air."""
-    size, f0 = n(seconds), hz(midi)
-    t, out = np.arange(size) / SR, np.zeros((2, n(seconds)))
-    for i in range(3):
-        f = f0 * (1 + rng.normal(0, .0016) + .0014 * wander(size, 2) + .002 * np.clip(t - 1, 0, 1) * np.sin(2 * np.pi * 4.3 * t + i * 2))
-        p = 2 * np.pi * np.cumsum(f) / SR
-        x = np.sin(p) + .16 * np.sin(2 * p + 1) + .05 * np.sin(3 * p)
-        air = band(rng.standard_normal(size), f0 * .93, f0 * 1.08, 3)
-        x = x * (1 + .09 * wander(size, 4)) + .28 * air / air.std()
-        out += np.sqrt([[.2 + .3 * i], [.8 - .3 * i]]) * x
-    return out * swell(seconds, attack, release)
 
 
 def drone(midi, seconds):
@@ -234,6 +220,74 @@ def tread(seconds):
     return out * np.minimum(1, t / .008)
 
 
+def flute(midi, seconds):
+    """One wooden flute, near enough to hear the breath."""
+    size, f0 = n(seconds), hz(midi)
+    t = np.arange(size) / SR
+    env = swell(seconds, .16, 1.1)
+    f = f0 * (1 + .0012 * wander(size, 3) + .0032 * np.clip((t - .5) / .8, 0, 1) * np.sin(2 * np.pi * 4.8 * t))
+    p = 2 * np.pi * np.cumsum(f) / SR
+    x = sum(level * env ** k * np.sin(k * p + k) for k, level in ((1, 1), (2, .3), (3, .1), (4, .035)))
+    air = band(rng.standard_normal(size), f0 * .9, f0 * 2.4)
+    x = x + .07 * air / air.std() * (env + .8 * np.exp(-t / .07))
+    return np.stack([.9 * x, x]) * (env + 0)
+
+
+def horn(midi, seconds):
+    """Two horns, round and far back. Louder also means brighter."""
+    size, f0 = n(seconds), hz(midi)
+    t, out = np.arange(size) / SR, np.zeros((2, n(seconds)))
+    for i in range(2):
+        env = swell(seconds, .2 + .05 * i, 1.2) * (.75 + .25 * np.exp(-t / .9))
+        p = 2 * np.pi * np.cumsum(f0 * (1 + rng.normal(0, .0012) + .0011 * wander(size, 3))) / SR
+        x = sum(np.exp(-k * f0 / 620) * env ** (1 + .28 * k) * np.sin(k * p + .5 * k) for k in range(1, 14))
+        out += np.sqrt([[.38 + .24 * i], [.62 - .24 * i]]) * x
+    return out
+
+
+def harp(midi, seconds):
+    """A string plucked with the soft of the finger."""
+    size, f0 = n(seconds), hz(midi)
+    t, x = np.arange(size) / SR, np.zeros(n(seconds))
+    ring = 1.5 * (110 / f0) ** .3
+    for k in range(1, int(min(4200, SR * .45) / f0) + 1):
+        f = k * f0 * np.sqrt(1 + 6e-5 * k * k)
+        x += np.sin(np.pi * k * .38) / k ** 1.25 * np.exp(-t / ring * (1 + .42 * (k - 1))) * np.sin(2 * np.pi * f * t)
+    x += .02 * band(rng.standard_normal(size), 200, 1500) * np.exp(-t / .012)
+    side = .35 + .3 * np.clip((midi - 40) / 40, 0, 1)
+    return np.sqrt([[1 - side], [side]]) * x * np.minimum(1, t / .003)
+
+
+def choir(midi, seconds):
+    """People humming with open mouths, no word and no single voice."""
+    size, out = n(seconds), np.zeros((2, n(seconds)))
+    t = np.arange(size) / SR
+    for i in range(9):
+        f0 = hz(midi + rng.normal(0, .07))
+        f = f0 * (1 + .002 * wander(size, 3) + .005 * np.sin(2 * np.pi * rng.uniform(4.6, 5.6) * t + 6 * rng.random()))
+        p, x = 2 * np.pi * np.cumsum(f) / SR, np.zeros(size)
+        for k in range(1, int(3600 / f0)):
+            vowel = np.exp(-(np.log2(k * f0 / 430) / .7) ** 2) + .32 * np.exp(-(np.log2(k * f0 / 860) / .4) ** 2) + .06 * np.exp(-(np.log2(k * f0 / 2600) / .3) ** 2)
+            x += vowel / k ** .5 * np.sin(k * p + 6.28 * rng.random())
+        side = .1 + .1 * i
+        out += np.sqrt([[1 - side], [side]]) * x
+    return out * swell(seconds, 1.6, 2.4)
+
+
+def grumble(seconds):
+    """A Titan far off, content, breathing low. It holds its note."""
+    size = n(seconds)
+    t = np.arange(size) / SR
+    opening = np.interp(t, [0, 1.6, 3.2, seconds], [170, 430, 330, 130])
+    out = np.zeros((2, size))
+    for side in (.35, .65):
+        d = rng.normal(0, .005)
+        x = throat(size, [(65.4 * (1 + d), 65.4, 1), (66 * (1 - d), 65.7, .8), (32.7, 32.7, .7), (98, 98, .4)], opening)
+        x *= 1 + .3 * np.sin(2 * np.pi * np.cumsum(13 + 2 * wander(size, 2)) / SR) + .16 * wander(size, 8)
+        out += np.sqrt([[1 - side], [side]]) * x / x.std()
+    return out * swell(seconds, 1.2, 2.8)
+
+
 def hall(x, seconds=2.6, wet=.3, bright=3200):
     """A large, dark room. Late echoes are duller than early ones."""
     size = n(seconds)
@@ -254,14 +308,13 @@ def hall(x, seconds=2.6, wet=.3, bright=3200):
 # from where it was made, so three of them cover the range of a section.
 notes = {
     'strings': [(m, hall(section(m, 8.4, 2.4, 3.2)), 9.6) for m in (45, 54, 63)],
-    'cello': [(m, hall(section(m, 5.2, .7, 1.8, 2, CELLO, onset=.8, vibrato=.0045)), 6.6) for m in (50, 59)],
-    'pipe': [(m, hall(blown(m, 6, 1.5, 2.6), wet=.45), 7.4) for m in (69, 77)],
+    'cello': [(m, hall(section(m, 4.4, .28, 1.4, 2, CELLO, onset=.5, vibrato=.0045), wet=.35), 5.4) for m in (53, 62)],
     'drone': [(36, hall(drone(36, 13), wet=.15), 13.5)],
     'tremolo': [(m, hall(tremolo(m, 5.4), wet=.2), 6.2) for m in (47, 56)],
     'glass': [(80, hall(glass(80, 7.5), wet=.5), 8.8)],
     'heart': [(36, hall(skin(92, 62, .9, .15, .3), wet=.12), 1.1)],
     'drum': [(36, hall(skin(110, 52, 2, .42, .9), wet=.25), 2.8)],
-    'stroke': [(40, hall(stroke(40), wet=.14), 1.1)],
+    'stroke': [(m, hall(stroke(m), wet=.14), 1.1) for m in (38, 45)],
     'tick': [(60, hall(escapement([(2350, .5, .011), (3620, .25, .007), (890, .5, .017)], .35), 1.2, .16), .8)],
     'tock': [(60, hall(escapement([(1720, .5, .013), (2790, .2, .008), (640, .6, .02)], .5), 1.2, .16), .8)],
     # A pocket watch, and the pendulum of a tower clock.
@@ -270,6 +323,11 @@ notes = {
     'beast': [(35, hall(beast(7), 3.4, .3, 1500), 8.6)],
     'stone': [(33, hall(stone(6.6), 3.4, .3, 1500), 8.2)],
     'bell': [(43, hall(bell(8), 3.4, .25), 8.6)],
+    'flute': [(m, hall(flute(m, 3.8), 3, .5), 5.2) for m in (68, 76)],
+    'horn': [(m, hall(horn(m, 3.8), 3.2, .5, 2400), 5.2) for m in (45, 54, 63)],
+    'harp': [(m, hall(harp(m, 3.4), 2.8, .35), 3.6) for m in (41, 50, 59, 67, 75)],
+    'choir': [(m, hall(choir(m, 7), 3.4, .5), 8.2) for m in (55, 63)],
+    'grumble': [(36, hall(grumble(6), 3.4, .3, 1200), 7.4)],
     'tread': [(33, hall(tread(4.4), 3.4, .3, 1200), 5.6)],
 }
 

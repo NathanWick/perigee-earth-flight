@@ -5,9 +5,11 @@
 //  danger  0 to 1, how much something threatens the player
 //  hush    0 to 1, the held breath around a very large blast
 //  after   0 to 1, the quiet minute when it is over
+//  fuse    seconds until something very large strikes, once it is close
 //  light   dawn, day, dusk or night, from the real height of the Sun. With
 //          Always day on, mornings and evenings still count, nights do not
-//  place   open, storm, deep (under rock), water (below the surface) or space
+//  place   space, water (below the surface), deep (under rock), titan (one is
+//          near), storm, snow, rain, sky (flying), town (by day) or open
 //
 // A game, a town or a creature adds its own with one line, for a few seconds
 // at a time:  signals.report('mood',{from:'boss',danger:.8,seconds:3})
@@ -27,8 +29,8 @@ globalThis.moment=(()=>{
   if(q.kind===3)return {danger:near*(q.due?.45:.6*ramp(120,30,q.age))}
   if(q.kind!==1&&q.kind!==2)return null
   if(q.due===q.count){
-   // It is coming. The tension grows until the last seconds, which are empty.
-   return {danger:near*(.25+.5*ramp(25,6,q.until)),hush:near>.2?ramp(5.4,4,q.until):0}
+   // It is coming. Its last seconds are counted, and the last three are empty.
+   return {danger:.25*near,fuse:near>.2&&q.until<15?q.until:undefined,hush:near>.2?ramp(3.7,3.2,q.until):0}
   }
   // A shower keeps falling. There is no single breath to hold.
   if(q.due)return {danger:.7*near}
@@ -36,24 +38,30 @@ globalThis.moment=(()=>{
   const heard=d/343
   return {hush:near>.2?ramp(heard+12,heard+9,q.age):0,after:near*ramp(heard+80,heard+55,q.age)}
  }
+ const within=(v,r)=>v!=null&&v<r
  const senses={
   // Any animal that hunts, guards or was provoked.
   beasts:w=>({danger:w.threat}),
   strikes:w=>w.strikes.map(([q,d])=>strike(q,d)),
+  // Metres to the nearest of the giants. It fills the sky long before it is near.
+  titan:w=>within(w.titan,2400)?{place:'titan'}:null,
   // Fronts that met each other arrive after the blasts themselves.
   echoes:w=>w.echo?{hush:1}:null,
   funnel:w=>w.funnel==null?null:{danger:.2+.65*ramp(900,80,w.funnel),place:'storm'},
   // Metres until the wall of dust arrives. Negative once it has.
   dust:w=>w.dust==null?null:{danger:w.dust>0?.15+.4*ramp(700,30,w.dust):.3*ramp(-500,-60,w.dust),place:'storm'},
-  weather:w=>w.rain>.45&&w.charge>.35?{place:'storm'}:null,
+  weather:w=>w.rain>.45&&w.charge>.35?{place:'storm'}:w.rain>.12?{place:w.frozen?'snow':'rain'}:null,
   quake:w=>w.quake?{danger:Math.min(.8,.25+.11*w.quake)}:null,
   fire:w=>({danger:.6*w.fire}),
   // The last seconds of any timed game.
-  clock:w=>w.left>0&&w.left<15?{danger:.35+.3*ramp(15,2,w.left)}:null
+  clock:w=>w.left>0&&w.left<15?{danger:.35+.3*ramp(15,2,w.left)}:null,
+  // Where nothing else has a say. Houses keep the hour of the morning and
+  // the evening, and are a place of their own only in the bright day.
+  flight:w=>w.flying?{place:'sky'}:null,
+  town:w=>within(w.town,260)&&(w.bright&&w.height<-.13||daytime(w.height,w.hour)==='day')?{place:'town'}:null
  }
  // Big things are the step from one look to the next. Each entry compares two
  // descriptions of the world and knows nothing about who hears of it.
- const within=(v,r)=>v!=null&&v<r
  const turns={
   funnel:(was,is)=>within(is.funnel,900)&&!within(was.funnel,900)?['arrival',.8]:within(is.funnel,140)&&!within(was.funnel,140)?['turn',.9]:null,
   dust:(was,is)=>is.dust>0&&is.dust<900&&!within(was.dust,900)?['omen',.6]:within(is.dust,1e-9)&&was.dust>0?['blow',.6]:null,
@@ -99,6 +107,7 @@ globalThis.moment=(()=>{
   const add=f=>{
    if(!f)return
    if(Array.isArray(f))return f.forEach(add)
+   if(f.fuse<(out.fuse??1e9))out.fuse=Math.max(0,f.fuse)
    for(const k of ['danger','hush','after'])if(f[k]>out[k])out[k]=Math.min(1,f[k])
    // Rock, water and space are where you are. A storm is only in the open.
    if(f.place&&(out.place==='open'||f.from))out.place=f.place
@@ -130,6 +139,12 @@ globalThis.moment=(()=>{
   if(funnel)w.funnel=Math.hypot(funnel[0]-x,funnel[1]-y)
   if(dust)w.dust=dust[0]
   w.fire=globalThis.wildfire?.loudness()||0
+  if(w.rain>.12)w.frozen=globalThis.weatherAudio?.fall(alpine.hydro(),y,s.feet??0,0,s.body)==='snow'
+  w.flying=(!s.walk||s.wings&&s.jump>12)&&s.v>30
+  const nearest=list=>list.reduce((d,q)=>Math.min(d,off(q)),1e9)
+  // Small ones that live in a town are neighbours, not giants.
+  if(typeof giants!=='undefined')w.titan=nearest(giants.hosts().filter(o=>!(o.h<300)))
+  w.town=Math.min(nearest(globalThis.civic?.places||[]),typeof metro!=='undefined'&&metro.square?off({x:metro.square[0],y:metro.square[1]})-700:1e9)
   return w
  }
  // A report lasts a few seconds, so one that is forgotten ends by itself.
