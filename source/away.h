@@ -26,9 +26,9 @@ void spend(Agent &o,int t,float dt){
  if(o.drank)o.thirst=mn(mx(o.thirst,wanting),o.thirst+parch(t)*dt);
 }
 void unseenNeeds(Agent &o,int t,float dt){
- if(o.ate)o.hunger=cycle(o.hunger,o.fedAway,dt,.05f,.5f,motives::refill(o.id,t)*mx(.01f,motives::appetite(t)),.13f);
+ if(o.ate)o.hunger=cycle(o.hunger,o.fedAway,dt,.05f,.5f,motives::refill(o.id,t)*mx(.01f,motives::appetite(t)),bouts::meal);
  if(swims(t))o.thirst=mx(0,o.thirst-.16f*dt);
- else if(o.drank)o.thirst=cycle(o.thirst,o.sippedAway,dt,.08f,.4f,parch(t),.16f);
+ else if(o.drank)o.thirst=cycle(o.thirst,o.sippedAway,dt,.08f,.4f,parch(t),bouts::gulp);
 }
 bool passable(Agent &o,int t,double x,double y){
  float d=dist(x-o.x,y-o.y);
@@ -57,17 +57,18 @@ bool foodThere(Agent &o,int t){
  // Crops and prey are real stock. Neither is consumed out of sight.
  return grazes(t)&&o.foodRange>=0&&o.diet&&thirst::forageAt(o.foodX,o.foodY,t,1);
 }
+bool needy(const Agent &o){return dry(o)&&o.waterRange>=0||hungry(o);}
 void decide(Agent &o,int t,float k,const Routine &r,double x,double y,float at){
  const float stroll=(.57f+.57f*rand1(o.id+79))*mn(1.7f,mx(.32f,k))+.24f;
  const float reach=thirst::reach(t,k);
  const bool arrived=o.desire>0&&dist(o.x-o.gx,o.y-o.gy)<.12f;
  if(o.action==SeekWater&&arrived){
   float a=angleOf(o.waterY-o.y,o.waterX-o.x);
-  stay(o,Drink,at,mx(4,(o.thirst-.08f)/.16f));o.toward=o.look=a;return;
+  stay(o,Drink,at,mx(4,(o.thirst-.08f)/bouts::gulp));o.toward=o.look=a;return;
  }
  if(o.foodVisit&&o.action==Roam&&arrived){
   o.foodVisit=false;o.feeding=true;
-  stay(o,Eat,at,mx(1,(o.hunger-.05f)/.13f));return;
+  stay(o,Eat,at,mx(1,(o.hunger-.05f)/bouts::meal));return;
  }
  if(o.action==Flee){stay(o,Watch,at,1.5f);return;}
  o.foodVisit=o.feeding=false;
@@ -76,26 +77,30 @@ void decide(Agent &o,int t,float k,const Routine &r,double x,double y,float at){
   float a=angleOf(o.waterY-o.y,o.waterX-o.x),d=mx(0,dist(o.waterX-o.x,o.waterY-o.y)-reach);
   double u=o.x+d*cos1(a),v=o.y+d*sin1(a);
   if(d<.12f){
-   stay(o,Drink,at,mx(4,(o.thirst-.08f)/.16f));o.toward=o.look=a;return;
+   stay(o,Drink,at,mx(4,(o.thirst-.08f)/bouts::gulp));o.toward=o.look=a;return;
   }
   if(go(o,t,SeekWater,u,v,thirst::pace(thirstOf(o),stroll,stroll*2,1),at)){o.toward=a;return;}
  }
  if(hungry(o)&&foodThere(o,t)){
   if(dist(o.foodX-o.x,o.foodY-o.y)<.3f){
-   o.feeding=true;stay(o,Eat,at,mx(1,(o.hunger-.05f)/.13f));return;
+   o.feeding=true;stay(o,Eat,at,mx(1,(o.hunger-.05f)/bouts::meal));return;
   }
   if(go(o,t,Roam,o.foodX,o.foodY,thirst::pace(hungerOf(o),stroll,stroll*2,1),at)){o.foodVisit=true;return;}
  }
  const float gap=dist(x-o.x,y-o.y),roll=random(o);
+ if(needy(o)){
+  // What it needs is out of reach from here. It looks around rather than lies down.
+  stay(o,Watch,at,4+4*random(o));return;
+ }
  const bool settle=r.asleep||r.rest>.65f;
- if(settle&&gap<2.5f){stay(o,Rest,at,6+8*random(o));return;}
+ if(settle&&gap<2.5f){stay(o,Rest,at,bouts::rest(o,k));return;}
  if(settle||gap>mx(4,all[t].radius*.7f)){
   if(go(o,t,Home,x+random(o)-.5f,y+random(o)-.5f,stroll*1.4f,at))return;
- }else if(roll<.4f){stay(o,Rest,at,2+4*random(o));return;}
- else if(roll<.62f&&grazes(t)&&thirst::pasture(o.x,o.y,t)){
-  stay(o,Eat,at,2+3*random(o));return;
+ }else if(roll<.4f){stay(o,Rest,at,.5f*bouts::rest(o,k));return;}
+ else if(roll<.75f&&grazes(t)&&thirst::pasture(o.x,o.y,t)){
+  stay(o,Eat,at,bouts::graze(o,k));return;
  }
- const float a=random(o)*TAU,step=(.6f+random(o)*1.8f)*mn(1.7f,mx(.32f,k));
+ const float a=random(o)*TAU,step=bouts::leg(o,k);
  if(!go(o,t,Roam,x+step*cos1(a),y+step*sin1(a),stroll,at))stay(o,Rest,at,2+3*random(o));
 }
 // Bring a land animal up to the present. Called for each distant frame
@@ -121,6 +126,8 @@ void live(Agent &o,int t,float k,const Routine &r,double x,double y){
   }else if(!pause)stay(o,o.action==Chase||o.action==Charge?Recover:Rest,from,2);
  }
  if(whole>span){spend(o,t,whole-span);from=T-span;stay(o,Rest,from,0);}
+ // Nobody finishes a nap on an empty stomach.
+ if(o.action==Rest&&o.until>from+2&&needy(o))o.until=from+2;
  float yaw=o.yaw;
  for(int n=0;n<240&&from<T;n++){
   float d=dist(o.gx-o.x,o.gy-o.y);
@@ -138,8 +145,8 @@ void live(Agent &o,int t,float k,const Routine &r,double x,double y){
    o.x+=(o.gx-o.x)*(move/d);o.y+=(o.gy-o.y)*(move/d);
    o.phase+=move*2.18f/mx(.24f,k);
   }else if(o.action==Drink)yaw=o.toward;
-  if(o.action==Drink){o.thirst=mx(0,o.thirst-.16f*step);o.lastSip=from+step;quenched(o);}
-  if(o.action==Eat){o.hunger=mx(0,o.hunger-(o.feeding?.13f:.023f)*step);o.lastBite=from+step;o.ate=true;}
+  if(o.action==Drink){o.thirst=mx(0,o.thirst-bouts::gulp*step);o.lastSip=from+step;quenched(o);}
+  if(o.action==Eat){o.hunger=mx(0,o.hunger-(o.feeding?bouts::meal:bouts::nibble)*step);o.lastBite=from+step;o.ate=true;}
   spend(o,t,step);
   from+=step;
  }

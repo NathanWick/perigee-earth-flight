@@ -6,7 +6,7 @@ import {m} from './earth-fixture.mjs'
 const read=n=>readFileSync('public/'+n+'.js','utf8')
 const files=new Map(),store={localStorage:{getItem:k=>files.get(k),setItem:(k,v)=>files.set(k,v)}}
 const sky={utc:Date.UTC(2025,6,1),speed:1}
-const boot=()=>Function('globalThis','skyTime','skyRules','HOME_LAT','HOME_LON',read('climate')+'\n'+read('layers')+'\n'+read('atmosphere')+'\nreturn globalThis.atmosphere')(store,sky,{calm:true},0,0)
+const boot=()=>Function('globalThis','skyTime','skyRules','HOME_LAT','HOME_LON',read('climate')+'\n'+read('matter')+'\n'+read('layers')+'\n'+read('atmosphere')+'\nreturn globalThis.atmosphere')(store,sky,{calm:true},0,0)
 let air=boot()
 m.worldStreams(1);m.liveFlow(1)
 const day=86400,wet=(x,y,d=0)=>m.rootWetness(x,y,m.terrainLevel(x,y)-d)

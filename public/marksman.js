@@ -150,9 +150,9 @@ const marksman=globalThis.marksman=(()=>{
   for(const o of marks){
    const at=show(o.at),t=(s.time-o.time)/1.5
    if(!at||t<0||t>1)continue
-   const r=Math.max(2.5*dpr,at[2]*o.size*(.35+1.5*Math.sqrt(t)))
+   const wide=.35+1.5*Math.sqrt(t),r=Math.max(2.5*dpr,at[2]*o.size*wide)
    const puff=ctx.createRadialGradient(at[0],at[1]-r*.6,0,at[0],at[1]-r*.6,r)
-   puff.addColorStop(0,'rgba(214,190,150,'+.75*(1-t)+')');puff.addColorStop(1,'rgba(190,165,128,0)')
+   puff.addColorStop(0,'rgba(214,190,150,'+.85*matter.gas.seen(12,.35,wide,1-t*t)+')');puff.addColorStop(1,'rgba(190,165,128,0)')
    ctx.fillStyle=puff;ctx.beginPath();ctx.arc(at[0],at[1]-r*.6,r,0,Math.PI*2);ctx.fill()
   }
   ctx.restore()
