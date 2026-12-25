@@ -50,7 +50,11 @@ export async function simulations(req,env,schema,own,now=Date.now()){
  const all=async(q,...v)=>(await db.prepare(q).bind(...v).run()).results
  const show=r=>({id:r.id,name:r.name,event:r.event,date:r.date,place:r.place,at:[r.lat,r.lon],open:url.origin+'/simulations/'+r.id})
  const columns='id,name,event,date,place,lat,lon',part=r=>({simulation:r.simulation_id,kind:r.kind,id:r.id,name:r.name,...JSON.parse(r.data)})
- if(!id)return reply({simulations:(await all('SELECT '+columns+' FROM simulations ORDER BY year,id LIMIT 200')).map(show)})
+ if(!id){
+  const roles=await all("SELECT simulation_id,id,name,data FROM simulation_parts WHERE kind='role' ORDER BY simulation_id,place LIMIT 1000")
+  return reply({simulations:(await all('SELECT '+columns+' FROM simulations ORDER BY year,id LIMIT 200')).map(r=>({...show(r),
+   roles:roles.filter(q=>q.simulation_id===r.id).map(q=>({id:q.id,name:q.name,note:JSON.parse(q.data).note||''}))}))})
+ }
  if(id==='parts'){
   const kind=url.searchParams.get('kind'),name=url.searchParams.get('name')
   if(what||!kinds.includes(kind))return no(400,'Ask for one kind: '+kinds.join(', ')+'.')

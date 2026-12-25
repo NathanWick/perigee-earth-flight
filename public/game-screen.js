@@ -19,6 +19,7 @@ globalThis.gameScreen=(()=>{
   const page=document.body;plain=!!bare&&!world.includes('readouts')
   if(!page?.classList?.toggle||!page.style&&!bare)return
   page.classList.toggle('game-bare',!!bare)
+  page.classList.toggle('game-papered',!!paper)
   page.classList.toggle('game-use',!!bare&&use)
   page.classList.toggle('game-nocard',!card);page.classList.toggle('game-nojump',!jump)
   for(const [k,name] of Object.entries(parts))page.classList.toggle(name,!!bare&&world.includes(k))
@@ -60,6 +61,8 @@ globalThis.gameScreen=(()=>{
   build();box.hidden=false;pick=done;at=0;choices=[]
   if(document.pointerLockElement)document.exitPointerLock?.()
   talk.replaceChildren();talk.hidden=false
+  talk.classList.toggle('faced',!!q.face)
+  if(q.face){const i=make('img','gameFace',talk);i.alt='';i.src=q.face}
   if(q.name)make('strong','',talk).textContent=q.name
   make('p','',talk).textContent=q.text
   const list=make('div','gameChoices',talk)

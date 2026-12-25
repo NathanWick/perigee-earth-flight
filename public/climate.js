@@ -35,7 +35,7 @@ globalThis.worldClimate=(()=>{
  }
  // Heat lags day length. Carry both so a spring thaw and an autumn
  // chill at the same temperature do not produce identical foliage.
- function snowState(ms=skyTime.utc){
+ function snowState(ms=skyTime.shown){
   const p=sunlight(ms)
   return [44*p.heat,+(typeof festive!=='undefined'&&festive),p.sin]
  }
@@ -63,17 +63,17 @@ globalThis.worldClimate=(()=>{
   const f=sat((5-temperature)/9),w=sat((12-temperature)/7)
   return Math.max(cover(f*f*(3-2*f),annual+17.5*Math.abs(sine)<=0,wet),holiday*w*w*(3-2*w))
  }
- function solarHeight(lat,hour,ms=skyTime.utc){
+ function solarHeight(lat,hour,ms=skyTime.shown){
   const p=sunlight(ms)
   return Math.sin(lat)*p.sin-Math.cos(lat)*p.cos*Math.cos(hour*Math.PI/12)
  }
- function publish(m,ms=skyTime.utc){
+ function publish(m,ms=skyTime.shown){
   const p=sunlight(ms)
   m?.solarSeason?.(p.declination,p.lag)
  }
  // Same latitude bands and 6.5 K/km lapse as source/climate.h. Integrate
  // cos(zenith) between sunrise and sunset, including 24 h polar day.
- function at(x,y,z=0,moisture=.7,ms=skyTime.utc){
+ function at(x,y,z=0,moisture=.7,ms=skyTime.shown){
   const lat=Math.max(-Math.PI/2,Math.min(Math.PI/2,origin()+y/6371000))
   const lon=meridian()+x/(6371000*Math.cos(origin())),p=sunlight(ms)
   const sine=Math.sin(lat),a=sine*p.sin,b=Math.max(1e-10,Math.cos(lat)*p.cos)
@@ -99,11 +99,11 @@ globalThis.worldClimate=(()=>{
   const water=sat(c.moisture/Math.max(.01,profile?.water??.55))
   return (1-(1-heat*cool)**2)*light*water
  }
- function calendar(q=s,ms=skyTime.utc){
+ function calendar(q=s,ms=skyTime.shown){
   const phase=orbit(ms),lat=q.lat||0,lon=q.lon||0
   const season=seasons[(Math.floor(phase.longitude*4/turn)+(lat<0?2:0))%4]
   const approx=ms/day+(lon+phase.equation)/turn
-  const hour=q.pos&&ms===skyTime.utc&&typeof clockSky==='function'?clockSky(q).hour:wrap(approx,1)*24
+  const hour=q.pos&&ms===skyTime.shown&&typeof clockSky==='function'?clockSky(q).hour:wrap(approx,1)*24
   // Use the observer's actual solar hour. Unwrap it onto the adjacent
   // local date using longitude, so midnight changes both fields at once.
   const local=new Date((Math.round(approx-hour/24)+hour/24)*day)

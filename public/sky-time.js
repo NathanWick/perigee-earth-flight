@@ -5,7 +5,7 @@ const skyTime=(()=>{
  const labels=['Earth','Moon','Mars','Mercury','Venus','Jupiter','Saturn','Uranus','Neptune','Sun']
  const available=typeof Astronomy!=='undefined'
  let utc=Date.now(),speed=1,follow=false,figures=globalThis.playerSettings?.get('figures')!=='false'
- let network=null
+ let network=null,staged=null
  let previous,following,at=-Infinity,clock=null
  const xyz=v=>[v.x,v.y,v.z]
  function sample(ms){
@@ -38,7 +38,10 @@ const skyTime=(()=>{
   network={utc,since:performance.now()}
   update(0)
  }
- function frame(q,when=utc){
+ // Another moment for the eye alone: a game may show its own season and hour.
+ // The world's clock, its gardens and its saves go on with the real one.
+ const stage=ms=>{staged=Number.isFinite(ms)?ms:null}
+ function frame(q,when=staged??utc){
   const tick=Math.trunc(when)
   if(!clock||clock.tick!==tick){
    const t=Astronomy.MakeTime(new Date(tick)),rot=Astronomy.Rotation_EQD_EQJ(t)
@@ -87,7 +90,7 @@ const skyTime=(()=>{
   const hours=(desired-hour+24)%24
   set(utc+hours*3600000,speed)
  }
- return {available,frame,set,link,update,rest,get utc(){return utc},get speed(){return speed},get follow(){return follow},get figures(){return figures},set figures(x){figures=x},
+ return {available,frame,stage,get shown(){return staged??utc},set,link,update,rest,get utc(){return utc},get speed(){return speed},get follow(){return follow},get figures(){return figures},set figures(x){figures=x},
   // The player's own switch for star lines, in any world.
   showFigures(on){figures=!!on;globalThis.playerSettings?.set('figures',figures)}}
 })()

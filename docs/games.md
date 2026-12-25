@@ -16,7 +16,7 @@ With nobody listening to a signal, its facts are not even worked out. The rules 
 
 ## A game
 
-A game is one object. In this repository it is an entry in `gameList`, and it appears in the Games dial by itself. This one is complete:
+A game is one object. In this repository it is an entry in `gameList`, and it appears in the Games dial under Built-in games by itself. This one is complete:
 
 ```js
 {id:'dash',name:'Distance dash',note:'10 points for every 100 m',icon:'dash',
@@ -232,15 +232,15 @@ sections:{
 
 **`sections`** are parts of one game. One is open at a time, `begin` first (the first one if left out). `go:'shop'` in a rule opens another and reports `entered`. A section may have `intro`, `controls`, `show`, `guide`, `rules`, `end`, `acts`, `screen`, `view` and `physics`. Its own come first, and what it leaves out is the game's. The game's numbers and things stay when the section changes.
 
-**`acts`** are buttons for what can be done right here. `near` is a kind or tag that must be within `within` metres of the player, `when` tests that thing and `if` the game's numbers. Up to four that fit are shown, in the order of the list. They answer to E, R, F and G, to the controller's buttons and to a tap, and the first also to a click if `use` is off. Each press reports `act`. `wait` is how many seconds must pass before the next. The controls have to be listed, without `roam`, so that the keys are free.
+**`acts`** are buttons for what can be done right here. `near` is a kind or tag that must be within `within` metres of the player, `when` tests that thing and `if` the game's numbers. Up to four that fit are shown, in the order of the list. They answer to E, R, F and G, to the controller's buttons and to a tap, and the first also to a click if `use` is off. Each press reports `act`. `wait` is how many seconds must pass before the next. The controls have to be listed, without `roam`, so that the keys are free. `tool` shows the real tool at work in the player's hands: `hoe`, `seeds` (with `seed:'Turnip'`, a plant from the list below), `tin` for water, or `pick`, a hand that reaches out. It is only the picture, what comes of it is up to the rules.
 
-**`ask`** in a rule opens a talk box with 1 to 8 choices. The game and its clock hold still until one is chosen, and the answer is reported as `chosen`. A choice with an `if` is only offered when it holds, and at least one must have none.
+**`ask`** in a rule opens a talk box with 1 to 8 choices. The game and its clock hold still until one is chosen, and the answer is reported as `chosen`. A choice with an `if` is only offered when it holds, and at least one must have none. `face:'nell'` puts a picture of that person of `scene.people` beside the words.
 
 **`screen`**: `bare:true` puts the world's own readouts away, and `world:['map','tools','readouts']` keeps some of them. `bars` are up to four meters. `quiet:4` fades the card out 4 seconds after the last thing that was new on it, and 0 keeps it away. On a touch screen it stays, because the way out is on it. `color`, `paper` and `ink` dress the buttons, bars and the talk box.
 
 `card:false` takes the clock, the title and the numbers off the usual card, for a game with a board of its own. What a rule says still shows there, and so does the way out on a phone.
 
-**`view`**: `from` is `above`, `behind` or `eyes`, `distance` 2 to 30 metres, `tilt` the angle of the picture, down below 0. From above the picture never turns and the player walks up, down, left and right in it.
+**`view`**: `from` is `above`, `behind` or `eyes`, `distance` 2 to 30 metres, `tilt` the angle of the picture, down below 0. From above the picture never turns and the player walks up, down, left and right in it. `lens` is the angle of view in degrees, 15 to 90, and the world is normally seen at about 63. A small one brings everybody closer and makes them larger without changing the place of the camera: `{from:'above',distance:8,tilt:-37,lens:36}` is a cozy farm. From about 12 m the camera goes no farther back, so use a wider `lens` to see more.
 
 ## Things that stand on the screen
 
@@ -312,7 +312,17 @@ world:{weather:false,animals:false}
 
 `world:{weather:false}` clears the sky and `world:{animals:false}` sends the wild animals away while the game runs. Friends' worlds and saves never see any of it.
 
-`world:{hour:0}` shows any hour, 0 to 23.99, and `world:{festive:false}` puts the holiday decorations out of the light. Only the light follows the hour. The clock, the calendar, the animals' day and the save go on as they were, and the real light is back when the game ends. `physics.top` is the most the player can do on foot, in metres a second, however fast they like to sprint. Set it in every game where something chases the player, or the chase means something else to everybody.
+`world:{month:5,hour:9}` shows another season and time of day, 1 to 12 and 0 to 24, with the light, the leaves and the snow that belong to them. `hour` may be one of the game's numbers, `'$hour'`, and the sun follows it. `world:{festive:false}` puts the holiday decorations out of the light. Only the picture changes: the clock, the calendar, the animals' day, gardens and saves go on as they were, and the real light is back when the game ends. `physics.top` is the most the player can do on foot, in metres a second, however fast they like to sprint. Set it in every game where something chases the player, or the chase means something else to everybody.
+
+## A picture-book look
+
+What makes a game look cute is all data. The built-in `farm` uses every line of this.
+
+- **Big heads.** A look in `scene.people` takes `head` (.8 to 2.4), `eyes`, `legs` (short is cute) and `shoulders`, besides the fields of docs/characters.md. `face:'doll'` is a round picture-book face with large dark eyes. The sculpted faces are realistic and look odd on a head above 1.5.
+- **A costume for the player.** `scene.player.look:'farmer'` dresses the player as one of `scene.people` while the game runs. Their own look comes back afterwards and is never changed in a save.
+- **Real plants.** `plant:{of:'Turnip',grown:.5,rows:[2,2],gap:.85,size:1.2,up:.16}` on a kind grows the world's own plant on it. `grown` runs from 0, a seed, to 1, ripe, `rows` is how many across and deep, `up` how high they stand and `droop` how far they hang. When the kind changes into one with another `grown`, the plant swells to its new size. The plants are Radish, Tomato, Sunflower, Carrot, Lettuce, Corn, Beet, Onion, Garlic, Turnip, Potato, Yam, Pepper, Eggplant, Cucumber, Pumpkin, Melon, Squash, Pea, Bean, Strawberry, Blueberry, Daisy, Poppy, Rice, Wheat, Millet, Cabbage, Tea, Lavender, Reeds, Clipped bush and Flower cushion.
+- **A word that floats up.** `pop:'+4 Turnip'` on a rule rises from the thing it is about.
+- **Light and closeness.** Set `world.month` and `world.hour`, a small `view.lens`, and `field.facing:0`, which looks north with the sun behind the camera. Warm `paper`, `ink` and `color` in `screen` do the rest.
 
 ## Being watched, hunted and afraid
 
@@ -407,7 +417,7 @@ narrator:{
 
 Its name is `value` in the report, and also a place: `near:'riverbed'`.
 
-**`field`** is how far the game reaches: `{width:46,ahead:66,behind:0}` in front of where the player starts, or `{radius:60}`. The player stops at its edge as at a rail. `face:'uphill'` first looks for an open slope within 280 m and starts the game at its foot, facing up. `face:'woods'` looks for dense forest. `face:'flat'` looks for level, open ground within 420 m, away from houses. With a `seat` view that hangs behind the start, the ground under the camera is kept open too, so no tree stands in the picture. `games.site` shows what it chose. An actor that reaches an edge reports `edge`, with `left`, `right`, `near` or `far` as `value`.
+**`field`** is how far the game reaches: `{width:46,ahead:66,behind:0}` in front of where the player starts, or `{radius:60}`. The player stops at its edge as at a rail. `face:'uphill'` first looks for an open slope within 280 m and starts the game at its foot, facing up. `face:'flat'` looks for level, open ground within 420 m, away from houses. `face:'woods'` looks for dense forest. A field of up to 24 m around is searched stone by stone, so that no tree or rock stands in it, and `facing` is the compass course it must have (0 is north). With a `seat` view that hangs behind the start, the ground under the camera is kept open too, so no tree stands in the picture. `games.site` shows what it chose. An actor that reaches an edge reports `edge`, with `left`, `right`, `near` or `far` as `value`.
 
 **`controls`** is what the player can do meanwhile. Without it everything works as always. With it, whatever is not listed is off, on the keyboard, the mouse, the controller and the touch screen alike:
 

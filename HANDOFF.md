@@ -42,6 +42,12 @@
 - The suit doesn't fly while a game runs or in a simulation. `games.mayFly` is the one answer: true outside them, for a game with `fly:true`, or when the player turned on Flying in games (setting `gameFlight`, on the Games dial and in Settings). `wings()` in `public/expedition.js` asks before a take-off, and `ground` in `public/games.js` brings down whoever is in the air already, by whatever way they got there.
 - Mounts that fly, the slam from a jump, the ship and the free camera are left alone. Tests: `source/test-games.mjs`, and `source/test-game-flight-play.mjs` in the running game.
 
+## Picking and restarting games
+
+- Settings starts with Games & simulations and Start over (`settings`, `open(true)` and `replay` in `public/games.js`). The Games dial is the same one as on the quick wheel. `last` remembers what was played, so it can begin again after its card is gone.
+- Simulations come from `/api/simulations`, which lists the roles of each (`events` in `public/game-portal.js`). A new one appears by itself. Starting one over loads the page again, because the storm has been over the land.
+- Inside a simulation or another temporary world (`ownWorld`), choosing an ordinary game leaves it for the world the player came from (`home` in `public/game-portal.js`). Test in the browser: `node source/test-pick-game-play.mjs`.
+
 ## Simulations of real events
 
 - `/simulations` (`worker/simulations.js`, `source/simulations-page.html`, `public/home/simulations.css`) lists them, `/simulations/ID?as=ROLE` opens one as `/?sim=ID&as=ROLE`. A simulation is a game record with an `event`. The format, and how to add one: docs/games.md, "A simulation: something that really happened".
@@ -77,6 +83,8 @@
 - `public/game-screen.js` draws the buttons, bars and talk box of a game, `public/game-blasts.js` its explosions, `public/game-portal.js` starts games by link and lists them on the wheel.
 - Things of the screen are actors with `screen` in their kind. `game-cast.js` lets them be held by `glass`, so nothing in the world meets them, `games.js` works out what they read and do (`handled`, `handle`, `display`), and `public/game-display.js` draws them. A stick and the player's keys are one input, joined in `games.rein`.
 - Sections, buttons, questions, a game's own camera and physics are played by `games.js` (`apply`, `enter`, `laws`). `games.before(s)` is the player as they were before the game, and `worlds.js` saves that one.
+- A game's season and hour are staged: `skyTime.stage(ms)` changes the season the page shows and never the world's own clock, and `skyRules.show(hour)` the light. Both end with `null`, as `games.js` does when a game stops. The lens goes through `vantage.zoom`, the player's costume through `characters.dressUp`, crops that are things of a game through `games.plants` (and, where the graphics card draws no plants, `games.plantOut` and `orchard::guests`) and tools in the hands through `games.wield`.
+- The face `doll` (number 12, `person::DollFace`) is drawn by `dollFace` in `source/person.h`. `guests` in `source/person-player.h` must stay `constinit`: without it every call from the page empties the list, and nobody wears a costume.
 - `urge` puts a priority into an actor's own list (`game-cast.js`) or into a real animal's through `wildRules.rally`. When the engine has one list for every NPC, only that verb changes, not the format.
 
 ## Shared builds
