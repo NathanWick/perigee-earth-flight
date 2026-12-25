@@ -2152,7 +2152,7 @@ const giants=(()=>{
    const own=o.mover.reins?.(o,G);if(!own)return null
    driven=o;return {name:o.name,...own,off(){driven=null;own.off?.()}}
   }
-  let sent=-1e9,way=null,go=0,asked=-1e9,struck=-1e9,rest=0,first=true,swing=0,pressed=tempo(o)
+  let sent=-1e9,way=null,go=0,asked=-1e9,struck=-1e9,rest=0,first=true,swing=0,pressed=tempo(o),held=false
   const t0=()=>liveWorld.now()
   const passenger=()=>{
    if(!o.palm||typeof peers==='undefined')return false
@@ -2169,6 +2169,7 @@ const giants=(()=>{
     const t=t0(),by=ridden(o,t)
     if(!o.hp)return false
     if(by!=null&&by!==pilotId){notify(o.name+' already has a rider');return false}
+    held||=by===pilotId
     const f=input.forward||0,l=input.side||0,push=Math.min(1,Math.hypot(f,l))
     // From behind, its own back would hide another Titan before it. The view
     // swings to their side and back again after; ahead stays ahead, and the
@@ -2204,8 +2205,13 @@ const giants=(()=>{
    },
    call(){voice(o,camera?.x??o.x,camera?.y??o.y,300,1.4)},
    off(){driven=null;go=0;if(o.hp&&ridden(o,t0())===pilotId)post(true)},
-   // Whoever lets go stands on its head.
-   perch:()=>perch(o),
+   // Whoever lets go stands on its head. Whoever never got the reins, because
+   // somebody else has them, is back where they stood on it, or on the ground.
+   perch(stood){
+    if(held)return perch(o)
+    if(stood?.id!==o.id||stood.mount)return false
+    s.climb=stood;s.wings=s.gliding=s.falling=false;return true
+   },
    // From between its eyes, or from behind its shoulders.
    lens(p,third,eye){
     const [x,y]=alpine.local(p),k=o.k,f=p.basis[2],cs=Math.cos(o.yaw),sn=Math.sin(o.yaw)
