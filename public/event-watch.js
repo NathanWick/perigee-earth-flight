@@ -198,7 +198,8 @@ globalThis.eventWatch=(()=>{
   drawnAt=now
   strip??=el('eventStrip')
   if(!strip)return
-  const show=test||pinned||held.size||now<summaryUntil
+  // The event viewer lists the same events, paused ones too.
+  const show=test||now<summaryUntil||(pinned||held.size)&&!globalThis.eventViewer?.active
   strip.hidden=!show
   if(!show)return
   const rows=[],step=test?.steps[test.at]
