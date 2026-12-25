@@ -100,7 +100,7 @@ run(ac,1);await new Promise(r=>setTimeout(r,5));assert.equal(fetched,1);assert(m
 // Earth it is clocks, wind and Titans. Drums and throats are for space.
 const old=['big','mid','hand','wood','chant','choir'],kin=['bed','air','titan','giant','tick','tock','watch','clunk','tread']
 for(const [name,f] of Object.entries({dawn:{light:'dawn'},day:{},dusk:{light:'dusk'},night:{light:'night'},...Object.fromEntries('town sky rain snow storm titan deep water space'.split(' ').map(k=>[k,{place:k}]))})){
- run(ac,15,f);const list=run(ac,120,f)
+ run(ac,15,f);const list=run(ac,240,f)
  assert.equal(music.mood,name);assert(list.length>8,name+' is worth hearing')
  for(const n of list)assert(name==='space'?!clock(n):!old.includes(voice(n)),name+' '+voice(n));for(const n of list)assert([...old,...kin].includes(voice(n)))
 }

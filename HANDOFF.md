@@ -47,6 +47,15 @@ These skins are still built on the processor; `source/test-body-chip.mjs` allows
 - `m.wildPlight(id)` returns why one animal is where it is. `wildMotives.plight(id)` puts it in words, and `wildMotives.meant(p, n)` picks the animal pointed at or the nearest. The Diagnostics tool shows it, and every note sent from the game carries it as `animals` in its details.
 - Test with `node source/test-still-herds.mjs` and `node source/test-motives.mjs`.
 
+## Animals take their time
+
+- `source/bouts.h` holds how long a land animal keeps at one thing (`rest`, `graze`, `draught`, `leg`) and what it does next when it needs nothing (`next`). Both the close simulation and `away.h` use it. Needs, danger and company are decided in `minds.h` and may end a bout early. Birds and swimmers keep their own shorter rhythm at the end of `chooseGoal`.
+- Two rules with one limit make an animal shuffle back and forth. So a herd member walks back at 1.4 times the comfortable distance and stops well inside it, and makes room for a neighbour once (`roomAt`), not again and again.
+- Only a walker turns to pass a neighbour. One that stands would turn on the spot for as long as somebody is in front of it.
+- `route` in `source/nature.h` takes several minutes a round on land. At one a minute the meeting place of a herd ran ahead of it.
+- One that gets no nearer to its home for 9 seconds camps where it is for a few minutes (`campUntil`).
+- Test with `node source/test-calm-animals.mjs [minutes] [place...]`.
+
 ## Rocks, planks and the walk to the zoo
 
 - `boulder` in `source/solids.h` is the one rule for stones: `refuses` (`solidStep`) and `solidHit` turn a walker away from a stone that rises more than `stepUp(w)` above its feet, 54 cm or more for wide bodies. Lower ones are part of the ground (`rockTread`). Whoever is inside one can always walk out.
@@ -578,18 +587,17 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 
 ## Music that follows the moment
 
-- `public/moment.js` sums up the present: `danger`, `hush`, `after`, `light`, `place`, and `fuse` while something very large is about to strike. Each entry of `senses` reads one part of the world, and the first to name a `place` wins. A new hazard gets a line there. It names no creature: `trail.threat` covers every animal that hunts, guards or was provoked.
-- A game, town or creature adds its own with `signals.report('mood',{from,danger,seconds})`. It ends by itself after `seconds`.
-- `public/music.js` plays ONE theme: a heartbeat over a deep bass. Nathan picked it by ear from a fight, and wants it everywhere, softer in quiet places but still felt in the background. Nathan disliked the flute, the harp and the cheerful tune of an earlier version. Don't bring them back.
-- `drive` (0 to 1) is how hard the theme goes. Each part in `moods` has its own, and danger takes over when it is higher. `play` turns it into pace, heart, bass, drums and, from about .7, the horns' `call`. So calm and fight are the same music, and nothing starts over when you walk somewhere else. A new place is one line in `moods` and one in `senses`. In nature: soft, few notes, long rests.
-- `tense` adds what only danger brings: bows that cannot agree and the Titan's grumble.
-- The clock keeps the beat of the heart (`tick` in `moods`: beats a tick, pitch, level, which of `clocks`). Nathan liked it but found it too much all the time, so it plays in passages of 9 to 18 s with 30 to 70 s between them. Each picks another rhythm from `beats`, swells and fades.
-- When something big happens, one deep sound modelled on the Titans' voices and footsteps answers it: `hits` in `music.js`, several versions of `omen`, `blow`, `arrival`, `turn` and `over`. `spare` holds how long each kind waits before it may sound again. Keep them rare. The clock stops and the calm steps back while one rings.
+- `public/moment.js` sums up the present: `danger`, `pull`, `hush`, `after`, `light`, `place`, and `fuse` while something very large is about to strike. `pull` is how close something great is, threat or not: a Titan, a tornado, a wall of dust, a planet you fall towards. Each entry of `senses` reads one part of the world, and the first to name a `place` wins. A new hazard gets a line there. It names no creature: `trail.threat` covers every animal that hunts, guards or was provoked.
+- A game, town or creature adds its own with `signals.report('mood',{from,danger,pull,seconds})`. It ends by itself after `seconds`.
+- `public/music.js` makes everything up as you play, from clocks, wind and the Titans' own voices. There is no tune. Nathan picked this from sketches after disliking a flute and harp theme, a heartbeat theme, an organ and a guitar. Don't bring those back.
+- `heat` (0 to 1) is the larger of the place's own, `danger` and `pull`. It sets the tempo (`pace`, at most a sprinting heart, 152 a minute), how many clocks run, and how often and how loudly a Titan speaks. `parts` is data: a new place is one line there and one in `senses`.
+- Ticks must stay subtle, not quiet: `soft_tick` in the bank rounds their edge. Where it is calm the clock comes and goes, and whole parts rest.
+- Space has its own kind (`kin:'drums'`): skin drums, wood and low chants, quicker as a planet comes closer.
+- When something big happens, one deep sound answers it: `hits` in `music.js`, several versions of `omen`, `blow`, `arrival`, `turn` and `over`. `spare` holds how long each kind waits before it may sound again. Keep them rare. The clock stops while one rings.
 - `turns` and `watcher` in `moment.js` find big things by comparing two looks at the world, and tell them as the signal `drama`. Anything may add its own: `signals.report('drama',{from,what,power})`. A `blow` is heard with the sound of a blast, never before it. Nothing else sounds during `hush`.
 - Before a bomb or meteor (`fuse`, 15 s) everything stops but light ticks of a small watch (`countdown`), and the last 3 s are silent, as Nathan asked. `hush` keeps the music closed until 9 s after the sound arrives. No note starts in between.
 - Notes come from `public/audio/score.mp3`, made by `python3 source/score-bank.py`. It is fetched only once sound is on and the volume is above 0. A note is one buffer and one gain, with its room already in it, so keep filters and effects out of `note`.
-- Nathan did not want a piano. Keep voices low, bowed, sung or struck. A note is let go at its `len`, or many would ring at once.
-- `node source/bench-loudness.mjs 'music suite' --wav DIR` renders five minutes through every part, as a soundtrack.
+- `node source/bench-loudness.mjs 'music near' --wav DIR` renders coming close to a Titan, a tornado and a planet.
 - The volume is a setting of this browser (`nmc.music`), never part of a save.
 - Run `node source/test-music.mjs` and `node source/bench-loudness.mjs music`.
 

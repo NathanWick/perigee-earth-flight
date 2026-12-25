@@ -132,7 +132,7 @@ globalThis.music=(()=>{
   // Where it is calm the clock comes and goes. Something close keeps it.
   if(at>=to){from=at+between(8,18);to=from+between(12,22)}
   const here=heat>=.25||at>=from
-  if(here&&at>rings-4){
+  if(here&&at>rings-1.5){
    const accent=n%4===0?1:n%4===2?.85:.7
    if(heat>.4||n%16<14)note(pair[n%2],60+(who==='tower'?-2:0),at,level*accent*between(.85,1)*mix(.8,1.15,heat),time)
    // A second clock finds the gaps, then a third that never agrees.
