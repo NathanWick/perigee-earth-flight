@@ -187,9 +187,10 @@ assert(!trail.readAnimals().some(o=>o.id===id))
 talk(-4,5)
 assert.equal(stowed,9)
 trail.key('Digit2');frame(2.65,4.1)
-// Rangers take short walks and a dog may be in the way. Try each side.
-for(const a of [0,.5,1,1.5]){
- const mira=trail.people().find(o=>o.name==='Mira'),x=mira.x-1.7*Math.sin(a*Math.PI),y=mira.y-1.7*Math.cos(a*Math.PI)
+// Rangers take short walks, a dog may be in the way, and a fight sends them
+// off to safety. Go after Mira and try each side.
+for(let i=0;i<12;i++){const a=i/2
+ const mira=trail.people().find(o=>o.name==='Mira'),x=mira.x-1.2*Math.sin(a*Math.PI),y=mira.y-1.2*Math.cos(a*Math.PI)
  s.yaw=a*Math.PI;frame(x,y,.6);trail.action();frame(x,y,.22)
  if(log.includes('Mira'))break
 }
