@@ -12,10 +12,10 @@
 <link rel="stylesheet" href="./catalog.css?v=288">
 <link rel="stylesheet" href="./flood.css?v=207">
 <link rel="stylesheet" href="./sandbox.css?v=178">
-<link rel="stylesheet" href="./play.css?v=377">
+<link rel="stylesheet" href="./play.css?v=389">
 <link rel="stylesheet" href="./sanctuary.css?v=323">
 <link rel="stylesheet" href="./gallery.css?v=380"><link rel="stylesheet" href="./navigation.css?v=369"><link rel="stylesheet" href="./workbench.css?v=377">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=386">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=389">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin?v=117">
 <link rel="stylesheet" href="./worlds.css?v=237">
 <link rel="stylesheet" href="./fix-desk.css?v=280">
@@ -213,6 +213,7 @@
  <div data-flight data-action="fast" data-kind="pilot"><svg viewBox="0 0 24 24"><path d="M5 5l7 6 7-6M5 13l7 6 7-6"/></svg><span>Fast land</span></div>
  <div data-action="down" data-kind="pilot"><svg viewBox="0 0 24 24"><path d="M9 14v-4q0-6 3-9 3 3 3 9v4l5 4v3l-6-2h-4l-6 2v-3zM10 10h4M12 21v2"/></svg><span id="wheelShip">Ship</span></div>
  <div data-flight data-action="flyMe" data-kind="pilot"><svg viewBox="0 0 24 24"><circle cx="11" cy="13" r="7"/><path d="M2 18Q15 20 22 4m-5 0h5v5"/></svg><span>Fly me to</span></div>
+ <div data-flight data-action="pod" data-kind="pilot"><svg viewBox="0 0 24 24"><path d="M9 3h6l4 11H5ZM4 17h16M7 17l-3 4m13-4 3 4M10 7h4M12 17v4"/></svg><span id="wheelPod">Drop pod</span></div>
  <div data-action="cabin" data-kind="pilot" data-flight><svg viewBox="0 0 24 24"><path d="M3 20h18M6 20V4h12v16M14 12h2M9 7h6v2H9z"/></svg><span id="wheelCabin">Walk cabin</span></div>
  <div data-action="phone" data-kind="pilot" data-flight><svg viewBox="0 0 24 24"><path d="M6 2h12v20H6zM10 18h4"/></svg><span>Diagnostics</span></div>
  <div data-flight data-action="fall" data-kind="pilot"><svg viewBox="0 0 24 24"><path d="M12 2v15m-6-6 6 6 6-6M4 21h16"/></svg><span>Free fall</span></div>
@@ -617,6 +618,11 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
+  <article data-release="389">
+   <h3>Leave the ship in orbit and ride a pod down</h3>
+   <p>Above 20 km, over any planet or moon, release the drop pod: <kbd>E</kbd>, <kbd>LB + Y</kbd> on a controller, Drop pod on a touch screen, or the quick wheel under Ship. Your ship stays parked exactly where it is while the pod glows through the air and lands by itself. Steer whenever you want to fly it.</p>
+   <p>To go back up, choose Return to ship: <kbd>R</kbd> or ↑ on a controller. The pod climbs, finds the ship and docks, even from the far side or from another planet. A blue ring in the sky shows where the ship waits. It waits as long as you play; close the game while you are down and next time the ship is where the pod was.</p>
+  </article>
   <article data-release="386">
    <h3>Explosions flatten the forest around them</h3>
    <p>When the shock wave of a bomb, a meteor or a volcano passes, trees near it are thrown over, pointing away from the blast. Farther out only some fall. Others are broken, turn brown over the next days and stand as bare trunks for most of a year, and the lucky ones stay green.</p>
@@ -3148,20 +3154,20 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./menu-art.js?v=271"></script>
 <script src="./junctions.js?v=87"></script>
 <script src="./hud-room.js?v=377"></script>
-<script src="./chart.js?v=377"></script>
+<script src="./chart.js?v=389"></script>
 <script src="./auto-graphics.js?v=231"></script>
-<script src="./boot.js?v=386"></script>
+<script src="./boot.js?v=389"></script>
 <script src="./astronomy.min.js"></script>
 <script src="./sky-time.js?v=336"></script>
 <script src="./climate.js?v=309"></script>
 <script src="./layers.js?v=339"></script>
 <script src="./atmosphere.js?v=377"></script>
-<script src="./physics.js?v=379"></script>
+<script src="./physics.js?v=389"></script>
 <script src="./ocean.js?v=171"></script>
 <script src="./content-registry.js?v=171"></script>
 <script src="./highways.js?v=171"></script>
-<script src="./universe.js?v=385"></script>
-<script src="./regolith.js?v=295"></script><script src="./scene.js?v=366"></script>
+<script src="./universe.js?v=389"></script><script src="./drop-pod.js?v=389"></script>
+<script src="./regolith.js?v=295"></script><script src="./scene.js?v=389"></script>
 <script src="./wild.js?v=171"></script>
 <script src="./ground-detail.js?v=377"></script><script src="./mountainside.js?v=366"></script>
 <script src="./shadow-maps.js?v=320"></script>
@@ -3182,12 +3188,12 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./collapse.js?v=356"></script>
 <script src="./enhanced.js?v=360"></script><script src="./sward.js?v=344"></script>
 <script src="./boot-dust.js?v=271"></script><script src="./footprints.js?v=335"></script>
- <script src="./upscale.js?v=332"></script><script src="./alpine.js?v=385"></script>
+ <script src="./upscale.js?v=332"></script><script src="./alpine.js?v=389"></script>
 <script src="./ecology.js?v=282"></script>
 <script src="./signals.js?v=334"></script><script src="./moment.js?v=362"></script>
 <script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=341"></script><script src="./field-audio.js?v=338"></script><script src="./blast-audio.js?v=348"></script><script src="./weather-audio.js?v=338"></script><script src="./wild-voices.js?v=335"></script><script src="./wild-calls.js?v=335"></script><script src="./audio/score.js?v=342"></script><script src="./music.js?v=342"></script>
 <script src="./instruments.js?v=334"></script>
-<script src="./flight.js?v=382"></script>
+<script src="./flight.js?v=389"></script>
 <script src="./scene-veil.js?v=285"></script>
 <script src="./divine.js?v=364"></script>
 <script src="./lives.js?v=355"></script>
@@ -3195,19 +3201,19 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./world-bestiary.js?v=351"></script>
 <script src="./tracking.js?v=244"></script>
 <script src="./lunar.js?v=271"></script>
-<script src="./expedition.js?v=382"></script>
+<script src="./expedition.js?v=389"></script>
 <script src="./forge.js?v=386"></script>
 <script src="./ship.js?v=78"></script>
-<script src="./ship-interior.js?v=286"></script><script src="./cabin.js?v=363"></script><script src="./ship-trips.js?v=286"></script>
+<script src="./ship-interior.js?v=286"></script><script src="./cabin.js?v=389"></script><script src="./ship-trips.js?v=286"></script>
 <script src="./reserves.js?v=369"></script>
 <script src="./trials.js?v=336"></script>
 <script src="./herd.js?v=334"></script>
 <script src="./sanctuary.js?v=334"></script>
 <script src="./habitat.js?v=157"></script>
-<script src="./kinds.js?v=370"></script><script src="./makings.js?v=377"></script><script src="./things.js?v=385"></script><script src="./aiming.js?v=333"></script>
+<script src="./kinds.js?v=370"></script><script src="./makings.js?v=377"></script><script src="./things.js?v=389"></script><script src="./aiming.js?v=333"></script>
 <script src="./mounts.js?v=385"></script>
 <script src="./companions.js?v=385"></script>
-<script src="./crew-motion.js?v=372"></script><script src="./session.js?v=372"></script><script src="./coop.js?v=372"></script>
+<script src="./crew-motion.js?v=372"></script><script src="./session.js?v=372"></script><script src="./coop.js?v=389"></script>
 <script src="./crew-water.js?v=142"></script>
 <script src="./rafts.js?v=334"></script>
 <script src="./joinery.js?v=344"></script>
@@ -3223,9 +3229,9 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
  <script src="./commons.js?v=385"></script>
 <script src="./village-doors.js?v=351"></script>
 <script src="./camp.js?v=382"></script>
-<script src="./controller.js?v=382"></script>
+<script src="./controller.js?v=389"></script>
 <script src="./admin.js?v=179"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=336"></script><script src="./traffic.js?v=351"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=333"></script><script src="./routines.js?v=351"></script><script src="./characters.js?v=350"></script><script src="./townsfolk.js?v=350"></script><script src="./tamarack.js?v=372"></script><script src="./wayside.js?v=384"></script><script src="./marksman.js?v=277"></script><script src="./jobs.js?v=354"></script><script src="./holidays.js?v=354"></script><script src="./trail.js?v=385"></script><script src="./titan-air.js?v=376"></script><script src="./titan-moves.js?v=382"></script><script src="./giants.js?v=382"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=377"></script><script src="./phone-screen.js?v=319"></script><script src="./clear-hands.js?v=369"></script><script src="./spawn.js?v=380"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=333"></script><script src="./workbench.js?v=321"></script><script src="./play.js?v=369"></script><script src="./flood.js?v=382"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=336"></script>
+<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=336"></script><script src="./traffic.js?v=351"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=333"></script><script src="./routines.js?v=351"></script><script src="./characters.js?v=350"></script><script src="./townsfolk.js?v=350"></script><script src="./tamarack.js?v=372"></script><script src="./wayside.js?v=384"></script><script src="./marksman.js?v=277"></script><script src="./jobs.js?v=354"></script><script src="./holidays.js?v=354"></script><script src="./trail.js?v=385"></script><script src="./titan-air.js?v=376"></script><script src="./titan-moves.js?v=382"></script><script src="./giants.js?v=382"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=377"></script><script src="./phone-screen.js?v=319"></script><script src="./clear-hands.js?v=369"></script><script src="./spawn.js?v=380"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=333"></script><script src="./workbench.js?v=321"></script><script src="./play.js?v=369"></script><script src="./flood.js?v=389"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=389"></script>
 <script src="./rest-shapes.js?v=380"></script><script src="./field-items.js?v=344"></script>
 <script src="./submarine.js?v=377"></script>
 <script src="./bodies.js?v=334"></script><script src="./pieces.js?v=334"></script><script src="./crumple.js?v=351"></script><script src="./buggy.js?v=351"></script><script src="./parkour.js?v=379"></script><script src="./journeys.js?v=351"></script>

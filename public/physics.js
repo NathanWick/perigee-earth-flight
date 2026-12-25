@@ -143,6 +143,7 @@ function dynamics(q,dt,verticalCommand=0){
  const pull=mix(q.wingTrim||0,pitchDemand*load,1-Math.exp(-dt*(command?4.6:3.5)))
  q.wingTrim=manual?pull:0
  angle=Math.max(-1.56,Math.min(1.56,angle+q.wingTrim*(.12+.14*smooth(6,80,dot(q.vel,q.nose)))))
+ if(q.pod)angle=dropPod.lean(q,sink)
  const limit=smooth(0,14,q.h)
  const a=q.attitude??(q.attitude={pitch:0,rate:0,bank:0,roll:0,yaw:q.yaw,turn:0})
  function torque(key,rate,demand,accel,max,frequency){
@@ -155,6 +156,8 @@ function dynamics(q,dt,verticalCommand=0){
  torque('bank','roll',q.bank*.48*limit,5.8,1.64,8.9)
  torque('yaw','turn',q.yaw,11,3.2,12)
  if(q.landed){a.pitch=a.rate=a.bank=a.roll=a.turn=0;a.yaw=q.yaw}
+ // The pod falls with its shield ahead, so the whole rim takes the heat.
+ if(q.pod){heating(q,dt,speed,1,0);return}
  // Velocity components in the ship frame, independent of chase camera.
  const dy=a.yaw-q.yaw,along=dot(q.vel,q.nose),side=dot(q.vel,cross(q.nose,up))
  const axial=along*Math.cos(dy)+side*Math.sin(dy)
@@ -677,7 +680,7 @@ function mountStep(q,dt,input){
   const target=u>0?skyPitch(h):mix(.16,1.31,smooth(80,16000,h))+.26*smooth(170000,2000000,h)
   q.pitch=mix(q.pitch,target,1-Math.exp(-dt*(u>0?15:2.55)))
  }
- const pitch=(q.attitude?.pitch??q.pitch)*(input.level?smooth(10000,100000,h):1)
+ const pitch=(q.pod?q.pitch:q.attitude?.pitch??q.pitch)*(input.level?smooth(10000,100000,h):1)
  const a=f*(f<0?.72:1)/mag
  const closing=u?-u/mag:a*Math.sin(pitch)
  // Level flight also acts as an approach governor. Limit *total* drive
@@ -937,6 +940,7 @@ function advance(s,dt,input){
   if(s.rover&&!s.body)return buggy.drive(s,dt,input)
   run(s,dt,input);globalThis.games?.pen(s);return
  }
+ if(s.pod&&dropPod.step(s,dt,input))return
  if(s.scenic&&shipTrips.step(s,dt,input))return
  if(s.duskCruise){
   if(!s.launch&&!s.coast&&!s.trip&&!s.landed&&!s.homing&&!s.auto&&s.body===0&&!input.lift&&!input.forward&&!input.side&&!input.turn&&!input.pitch){

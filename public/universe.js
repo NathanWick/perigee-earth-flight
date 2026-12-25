@@ -112,6 +112,7 @@ function exitShip(q,animate=false){
 // One reversible transfer in ship coordinates. The player steps up the
 // engine fairing, clears the cockpit rim, then settles into the seat.
 function wingTransfer(q,boarding){
+ if(q.pod)return false // a pod has a hatch at the ground, no wing to cross
  const ship={...q.ship,body:q.body,h:0,walk:false}
  const [west,south,d]=surfaceDelta(q,ship.lat,ship.lon)
  let e=-west,n=-south,walk
@@ -764,6 +765,7 @@ const HOME_LAT=globalThis.groundId?0:33.3100*RAD,HOME_LON=globalThis.groundId?0:
 const northSummit={name:'North summit',x:0,y:1550,radius:19}
 // Fast travel moves the explorer. Recall and boarding remain explicit actions.
 function keepShip(destination,actor){
+ if(actor.pod)destination.pod=actor.pod
  if(!destination.walk||destination.body!==actor.body)return
  if(actor.walk&&actor.ship)destination.ship={...actor.ship}
  else if(!actor.walk)destination.ship={lat:actor.lat,lon:actor.lon,yaw:actor.yaw,altitude:Math.max(0,actor.h||0)}
@@ -802,11 +804,13 @@ function shipHeight(q){
 const shipBoxes=[[-2.6,0,2.7,3.1,-.7,1],[.7,0,.7,2.9,-.7,1],[2.2,0,.8,2,-.7,1.2],[3.8,0,.8,1,-.65,1.2],[5,0,.5,.6,-.35,.5],
  [-2.2,0,1.5,5,-.25,.3],[-3.1,0,1.1,7.15,-.25,.3],[-2.6,3.5,1,.55,-.25,2],[-2.6,-3.5,1,.55,-.25,2]]
 const shipLegs=[[2.65,0],[-2.2,1],[-2.2,-1]]
+// The drop pod stands on the same legs.
+const craftBoxes=()=>globalThis.dropPod?.out()?dropPod.boxes:shipBoxes
 // x, y and z are the middle of the hull. `floor` is the ground at a place.
 function shipOutlines(x,y,z,yaw,floor){
  const sin=Math.sin(yaw),cos=Math.cos(yaw),at=(f,r)=>[x+f*sin+r*cos,y+f*cos-r*sin],list=[]
  const still={velocity:[0,0,0],mass:Infinity,name:'Ship'}
- for(const [f,r,length,width,low,high] of shipBoxes){
+ for(const [f,r,length,width,low,high] of craftBoxes()){
   const [u,v]=at(f,r)
   list.push({...still,x:u,y:v,z:z+low,h:high-low,r:Math.hypot(length,width),overhead:true,
    hull:physicalBodies.hull({x:u,y:v,yaw,length,width,z,low,high})})
@@ -820,7 +824,7 @@ function shipOutlines(x,y,z,yaw,floor){
 }
 // Is this place, forward and right of the middle, under or in the hull?
 function underShip(f,r){
- return shipBoxes.some(b=>Math.abs(f-b[0])<b[2]+.3&&Math.abs(r-b[1])<b[3]+.3)
+ return craftBoxes().some(b=>Math.abs(f-b[0])<b[2]+.3&&Math.abs(r-b[1])<b[3]+.3)
 }
 // On worlds without a chart of solid things the ship is the only one. The
 // player meets the same outlines there. Metres from the middle of the ship.
@@ -854,7 +858,7 @@ function headLimit(q){
  const mesh=typeof alpine!=='undefined',ship={...q.ship,body:q.body,h:0,walk:false},z=mesh?alpine.height(q):0,center=(mesh?alpine.height(ship):0)+shipHeight(ship)
  const c=Math.cos(q.ship.yaw),s=Math.sin(q.ship.yaw),f=-e*s-n*c,r=-e*c+n*s
  let top=Infinity
- for(const b of shipBoxes)if(Math.abs(f-b[0])<b[2]&&Math.abs(r-b[1])<b[3]&&center+b[4]>z+(q.jump||0)+tall-.3)top=Math.min(top,center+b[4])
+ for(const b of craftBoxes())if(Math.abs(f-b[0])<b[2]&&Math.abs(r-b[1])<b[3]&&center+b[4]>z+(q.jump||0)+tall-.3)top=Math.min(top,center+b[4])
  return top-tall-z
 }
 function mountView(q,inside,aspect){

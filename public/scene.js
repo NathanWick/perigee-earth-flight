@@ -60,7 +60,7 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
   vec3 dry=vec3(.79,.46,.16)*clamp(.52+soil.g,.59,1.05);
   return sqrt(mix(soil*soil,dry*dry,cover));
  }
- uniform vec4 entryHeat;uniform vec2 shock;
+ uniform vec4 entryHeat;uniform vec2 shock;uniform float pod;
  float cloudOpacity(float h){
   float scatter=smoothstep(16000.,47000.,h)*(1.-smoothstep(98000.,220000.,h));
   return .89-scatter*.26*enhanced;
@@ -1368,7 +1368,7 @@ ${typeof regolith==='undefined'?'':regolith.shader}
    vec2 q=vec2(abs(panel.x),panel.y);
    float ndv=max(0.,dot(n,v)),rim=pow(1.-ndv,3.);
    float metal=1.-smoothstep(.19,.45,material.r);
-   float wing=smoothstep(1.72,2.34,q.x);
+   float wing=smoothstep(1.72,2.34,q.x)*(1.-pod);
    float run=q.y+q.x*.64;
    float line=seam(fract(run*.79+.5)-.5,.006)+seam(q.x-2.29,.012)+seam(q.x-3.38,.009);
    float rivets=seam(fract(q.x*3.6)-.5,.045)*seam(fract(run*.79+.46)-.5,.014);
@@ -1380,7 +1380,7 @@ ${typeof regolith==='undefined'?'':regolith.shader}
    paintLight*=1.-.34*min(line,1.)*wing-.42*stripe-.18*rivets;
    c=mix(c,paintLight+sheen,.73);
    c+=vec3(.24,.51,.8)*rim*(.41+.56*metal);
-   float nav=smoothstep(3.57,3.73,q.x)*seam(q.y+2.85,.087);
+   float nav=(1.-pod)*smoothstep(3.57,3.73,q.x)*seam(q.y+2.85,.087);
    c+=nav*(panel.x<0.?vec3(1.,.05,.02):vec3(.04,1.,.58));
   }
   // Approximate the swept leading boundary of hull.bin in model metres.
@@ -1396,6 +1396,12 @@ ${typeof regolith==='undefined'?'':regolith.shader}
   vec3 incandescence=vec3(1.,.055+.58*smoothstep(1180.,2300.,temp),.025+.37*smoothstep(1600.,2600.,temp));
   c=mix(c,c*.26+incandescence,emission);
   c+=vec3(1.,.46,.18)*mix(shock.x,shock.y,side)*hotTip*wingEdge*(.26+.48*abs(dot(n,body[1])));
+  if(pod>.5){
+   // The heat shield and its rim, the hottest in the middle of the flow.
+   float under=smoothstep(.05,-.5,panel.z);
+   float ember=smoothstep(700.,1500.,max(entryHeat.z,entryHeat.y))*under;
+   c=mix(c,c*.2+vec3(1.,.34,.09),ember)+vec3(1.,.5,.2)*max(shock.x,shock.y)*under*.6;
+  }
   c+=material.rgb*material.a*2.4;
   if(world.x==0.&&weather.x>=-.95&&state.x>1800.&&state.x<5700.){
    vec2 geo=state.zy+vec2(-16.,-5.)*cloudTime/R;
@@ -1496,7 +1502,7 @@ async function buildRenderer(gl,fixedResolution=false){
   if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog))
   gl.useProgram(prog)
   let loc={}
-  for(let key of ['cloudInverse','regionalPages[0]','changedCount','changed[0]','snowState','terrainTune','riverDrift','landRecipe','hasColour','hasCover','entryHeat','shock','airLayer','enhanced','basis','sun','sky','lens','tile','state','body','center','drive','footprint','deckSamples','deckHeight','cloudTime','chartOrigin','chartHeight','riverCentre[0]','survey','detail32','detail8','weather','world','paint','lunarChart','lunarHidden','pitGrid[0]'])loc[key]=gl.getUniformLocation(prog,key)
+  for(let key of ['cloudInverse','regionalPages[0]','changedCount','changed[0]','snowState','terrainTune','riverDrift','landRecipe','hasColour','hasCover','entryHeat','shock','pod','airLayer','enhanced','basis','sun','sky','lens','tile','state','body','center','drive','footprint','deckSamples','deckHeight','cloudTime','chartOrigin','chartHeight','riverCentre[0]','survey','detail32','detail8','weather','world','paint','lunarChart','lunarHidden','pitGrid[0]'])loc[key]=gl.getUniformLocation(prog,key)
   ;['worldMap','basin','rockMap','noiseMap','milky','vapor'].forEach((key,i)=>gl.uniform1i(gl.getUniformLocation(prog,key),i))
   gl.uniform1i(gl.getUniformLocation(prog,'earthColour'),4)
   gl.uniform1i(gl.getUniformLocation(prog,'landSamples'),16)
@@ -1637,7 +1643,8 @@ async function buildRenderer(gl,fixedResolution=false){
   if(gl.getError()===gl.NO_ERROR)coverAtlas=tex
   else gl.deleteTexture(tex)
  }).catch(error=>console.warn('Ground survey unavailable',error))
- const mesh=earthBoot.hull,shipVAO=geometry(mesh,[[3,gl.SHORT,false,16,0],[3,gl.BYTE,true,16,6],[4,gl.UNSIGNED_BYTE,true,16,12],[1,gl.UNSIGNED_BYTE,false,16,9],[1,gl.UNSIGNED_BYTE,false,16,10]])
+ const packed=[[3,gl.SHORT,false,16,0],[3,gl.BYTE,true,16,6],[4,gl.UNSIGNED_BYTE,true,16,12],[1,gl.UNSIGNED_BYTE,false,16,9],[1,gl.UNSIGNED_BYTE,false,16,10]]
+ const mesh=earthBoot.hull,shipVAO=geometry(mesh,packed),podMesh=globalThis.dropPod?.model(),podVAO=podMesh?geometry(podMesh,packed):null
  if(gl.getError()!==gl.NO_ERROR)throw Error('GPU initialization failed')
  const patch=gl.createTexture()
  gl.activeTexture(gl.TEXTURE8);gl.bindTexture(gl.TEXTURE_2D_ARRAY,patch)
@@ -1883,11 +1890,24 @@ async function buildRenderer(gl,fixedResolution=false){
   if(banks)for(const b of banks)if(!showHull||b.inverse<1/53)composite(b.canvas,b.inverse)
   // Blasts and fires last, as on the ground, so no cloud deck hides them.
   if(globalThis.farEffects&&!p.body)(effects??=farEffects.pass(gl,mobile)).draw(p,width,height)
-  if(showHull){
+  // The drop pod, or the ship. While the pod is out the ship may be in view too.
+  const own=podVAO&&dropPod.out(),parent=own?dropPod.mother(p):null
+  if(parent){
+   const near=parent.far<450
    gl.clear(gl.DEPTH_BUFFER_BIT);set(hull,true)
+   if(!near)gl.uniform4f(hull.loc.lens,aspect,p.fov,2,60000)
+   gl.uniform1f(hull.loc.pod,0);gl.uniform2f(hull.loc.drive,0,.08)
+   gl.uniform4f(hull.loc.entryHeat,290,290,290,290);gl.uniform2f(hull.loc.shock,0,0)
+   gl.uniformMatrix3fv(hull.loc.body,false,parent.body.flat());gl.uniform3fv(hull.loc.center,parent.center)
+   gl.bindVertexArray(shipVAO);gl.drawArrays(gl.TRIANGLES,0,mesh.byteLength/16);gl.bindVertexArray(null)
+   if(!near)gl.clear(gl.DEPTH_BUFFER_BIT)
+  }
+  if(showHull){
+   if(!parent)gl.clear(gl.DEPTH_BUFFER_BIT)
+   set(hull,true);gl.uniform1f(hull.loc.pod,own?1:0)
    gl.uniform2f(hull.loc.drive,p.walk?Math.PI/2:p.nozzle||0,p.walk?0:p.burn||0)
    gl.uniformMatrix3fv(hull.loc.body,false,pose.body.flat());gl.uniform3fv(hull.loc.center,pose.center)
-   gl.bindVertexArray(shipVAO);gl.drawArrays(gl.TRIANGLES,0,mesh.byteLength/16);gl.bindVertexArray(null)
+   gl.bindVertexArray(own?podVAO:shipVAO);gl.drawArrays(gl.TRIANGLES,0,(own?podMesh:mesh).byteLength/16);gl.bindVertexArray(null)
    if(banks)for(const b of banks)if(b.inverse>=1/53)composite(b.canvas,b.inverse,true)
   }
  }

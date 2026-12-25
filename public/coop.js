@@ -137,6 +137,7 @@ function meet(id){
  const space=mode?1:Math.max(3,Math.min(10000,speed*.05))
  if(!q.walk||!forge.joinFloor(q,peer.a[14]))displace(q,space*(Math.cos(yaw)*3-Math.sin(yaw)*6),space*(-Math.sin(yaw)*3-Math.cos(yaw)*6))
  matchFlight(q,peer.a[21])
+ if(s.pod)q.pod=s.pod
  s=q;keys={};drag=null;joyX=joyY=0;firstPerson=q.walk;openPanel('');displays();notify('Joined '+callsign(id))
 }
 // Load the page again for a world that stands on other land.

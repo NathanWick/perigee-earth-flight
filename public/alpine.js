@@ -1666,6 +1666,12 @@ const alpine=(()=>{
   const farSpans=extra?new Int32Array(m.memory.buffer,m.terrainBands(),2*(extra+farTimber)):null
   const layers=Array.from({length:6+extra+farTimber},()=>makeBuffer()),dynamic=makeBuffer(),vehicle=makeBuffer(true)
   for(const part of layers.slice(6+extra))part.timber=true
+  let podShell=null
+  if(globalThis.dropPod&&m.dropPod){
+   podShell=makeBuffer(true);podShell.size=dropPod.model().length/16
+   gl.bindVertexArray(podShell.array);gl.bindBuffer(gl.ARRAY_BUFFER,podShell.buffer)
+   gl.bufferData(gl.ARRAY_BUFFER,dropPod.model(),gl.STATIC_DRAW)
+  }
   gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,immediate)
   function upload(layer,start,size){
    layer.size=size;layer.unique=0
@@ -1994,7 +2000,9 @@ const alpine=(()=>{
     if(parked[15]||parked[0]>0){
      if(parked[15])gl.uniform3fv(shipCenter,config.subarray(100,103))
      gl.uniform1i(pass,parked[15]?4:2);gl.uniform4fv(craft,parked)
-     gl.bindVertexArray(vehicle.array);gl.drawElements(gl.TRIANGLES,shellCount,gl.UNSIGNED_INT,0)
+     const pod=podShell&&dropPod.out()
+     gl.bindVertexArray((pod?podShell:vehicle).array)
+     if(pod)gl.drawArrays(gl.TRIANGLES,0,podShell.size);else gl.drawElements(gl.TRIANGLES,shellCount,gl.UNSIGNED_INT,0)
     }
    })
    gl.uniform1f(breeze,(config[3]*2.1+x*.37+y*.64)%(2*Math.PI))
@@ -2283,6 +2291,7 @@ const alpine=(()=>{
    held?.ready()
    globalThis.rainTrial?.begin()
    if(rainChip){m.rainChip(+(rainTrial.chip&&!p.diveView&&eyeDepth(p)<=0))}
+   globalThis.dropPod?.choose()
    if(typeof costScope!=='undefined'&&costScope.on)costScope.render(m,w,h,hardware,nHull,config)
    else m.render(w,h,hardware,nHull)
    if(meter)hydraulicCPU+=Math.max(0,performance.now()-mark-4)
@@ -2572,6 +2581,7 @@ const alpine=(()=>{
  async function init(){
   const bundle=await earthBoot.setup()
   m=bundle.m;nHull=bundle.nHull
+  globalThis.dropPod?.attach(m,nHull)
   m.enableWalkTrees()
   config=new Float32Array(m.memory.buffer,m.config(),256)
   companions.attach(m)
@@ -3479,6 +3489,7 @@ const alpine=(()=>{
   m.treeRange?.(earthBoot.state.treeRange||1)
   sceneLights(p,true)
   m.vectorDrive(p.nozzle||0,p.burn||0)
+  globalThis.dropPod?.choose()
   m.surfaceCrew(w,h,nHull,p.body,kind(p.body),east,north)
   config.set(old)
   ink.putImageData(pixels,0,0)
@@ -3904,6 +3915,7 @@ const alpine=(()=>{
    bits=m.survey()
   }else{
    const mask=m.soilView(+!!soil)
+   globalThis.dropPod?.choose()
    bits=typeof costScope!=='undefined'&&costScope.on?costScope.render(m,w,h,0,nHull,config):m.render(w,h,0,nHull)
    pen.putImageData(image,0,0)
    if(p.depthLens)fieldPhone.tint(pen,m,image,w,h,p.depthLens)

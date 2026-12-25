@@ -170,6 +170,7 @@ const pad=(()=>{
  const kinds={nav:'Travel',craft:'Building',learn:'Lessons',games:'Games',gear:'On foot',viewKey:'Camera',fix:'Fix request',soundKey:'Sound',pilot:'Ship',crew:'People & wildlife',vehicles:'Vehicles',clock:'Time',world:'World'}
  function wheelAction({action,kind}){
   if(action==='cabin')return globalThis.shipCabin?.toggle()
+  if(action==='pod')return globalThis.dropPod?.press()
   if(action==='fix')return globalThis.fixDesk?.open()
   if(action==='lessons')return globalThis.lessons?.open()
   if(action==='games')return globalThis.games?.open()
@@ -236,6 +237,8 @@ const pad=(()=>{
   if(s.rover&&['god','ride','craft','hover'].includes(action))return 'Exit the vehicle first'
   if(action==='takeMe')return globalThis.journeys?.refusal()||''
   if(action==='flyMe')return globalThis.shipTrips?.refusal()||''
+  if(action==='pod')return globalThis.dropPod?.refusal()||''
+  if(action==='cabin'&&s.pod&&!s.walk)return 'The pod has no cabin'
   if(action==='ride'&&!s.riding&&!globalThis.mounts?.active&&((s.body||0)!==(globalThis.groundId||0)||s.climb))return 'Explore on foot first'
   if(action==='ride'&&!s.riding&&typeof fieldcraft!=='undefined'&&fieldcraft.joining)return 'Finish building first'
   if((action==='water'||action==='giants')&&s.body!==(globalThis.groundId||0))return 'Earth only'
@@ -244,7 +247,7 @@ const pad=(()=>{
   if(action==='hover'&&s.landed)return 'Lift off first'
   if((action==='fast'||action==='rate')&&!landingSpeed.available())return 'Fly above 35 m first'
   if(action==='fall'&&!(s.free||s.coast))return 'Release thrust at 20 km'
-  if(action==='orbit'&&(s.launch||s.h>=START))return 'Already in space'
+  if(action==='orbit'&&!s.pod&&(s.launch||s.h>=START))return 'Already in space'
   return ''
  }
  // DOM order is clockwise. Derive rendering, hit sectors and fine steps
@@ -372,8 +375,9 @@ const pad=(()=>{
   $('tractorLabel').textContent=s.rover?.tractor&&!s.rover.front&&!s.rover.leveler?'Pack tractor':'Tractor'
   $('roadsterLabel').textContent=s.rover?.roadster?'Pack car':'Roadster'
   $('buggyLabel').textContent=s.rover?.kind==='buggy'?'Pack truck':'Cybertruck'
-  $('wheelShip').textContent=s.rover?'Exit vehicle':s.riding?'Dismount':s.walk?(surfaceDelta(s,s.ship.lat,s.ship.lon)[2]>17?'Recall ship':'Board ship'):
-   s.landed?'Exit ship':s.homing||s.launch||s.auto?'Manual':'Land'
+  $('wheelShip').textContent=s.rover?'Exit vehicle':s.riding?'Dismount':s.walk?(surfaceDelta(s,s.ship.lat,s.ship.lon)[2]>17?'Recall ':'Board ')+(s.pod?'pod':'ship'):
+   s.landed?'Exit '+(s.pod?'pod':'ship'):s.homing||s.launch||s.auto?'Manual':'Land'
+  if($('wheelPod'))$('wheelPod').textContent=s.pod?'Return to ship':'Drop pod'
   if($('wheelCabin')){
    $('wheelCabin').textContent=globalThis.shipCabin?.active?'Pilot ship':'Walk cabin'
    const orbit=wheel.querySelector?.('[data-action="orbitHold"] span')
@@ -925,7 +929,7 @@ const pad=(()=>{
    if(pressed[14])handlers.KeyV()
    return {x,y,look,pitch,lift:0,boost:false,quick:false}
   }
-  if(!s.walk&&!globalThis.shipCabin?.active&&btn[4]&&!btn[5]&&pressed[3]&&typeof canSkydive==='function'&&canSkydive(s)){
+  if(!s.walk&&!globalThis.shipCabin?.active&&btn[4]&&!btn[5]&&pressed[3]&&typeof canSkydive==='function'&&(canSkydive(s)||globalThis.dropPod?.label(s))){
    shoulder=0;surfaceMode();walkReset();ready=false;return
   }
   if(downAt==null&&s.riding&&pressed[3]){companions.dismount();walkReset();ready=false;return}

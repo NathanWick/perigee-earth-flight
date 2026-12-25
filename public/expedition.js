@@ -10,7 +10,8 @@ function surfaceMode(){
   notify(pad.using?pad.legend('Skydive · L to steer · A parachute'):'Skydive · Steer to the target · Space parachute')
   displays();return
  }
- if(!s.walk&&!s.landed&&!s.trip&&!s.body)return notify('Skydive on Earth · 30 to 4,750 m')
+ if(globalThis.dropPod?.label(s))return dropPod.press()
+ if(!s.walk&&!s.landed&&!s.trip&&!s.pod?.returning)return notify(s.body?'Drop pod · Above 20 km':'Skydive · 30 to 4,750 m · Drop pod above 20 km')
  if(s.rover)return buggy.toggle()
  if(s.riding)return companions.dismount()
  if(!s.landed||s.trip||s.exitHop)return
@@ -31,7 +32,8 @@ function surfaceMode(){
   if(recall){
    const temp={...s};displace(temp,11*Math.sin(s.yaw),11*Math.cos(s.yaw))
    s.ship={lat:temp.lat,lon:temp.lon,yaw:s.yaw}
-   notify(pad.using?pad.legend('Ship recalled · Hold LB + RB and choose Board ship'):'Ship recalled · E to board')
+   const name=s.pod?'pod':'ship'
+   notify(pad.using?pad.legend((s.pod?'Pod':'Ship')+' recalled · Hold LB + RB and choose Board '+name):(s.pod?'Pod':'Ship')+' recalled · E to board')
   }else if(animate&&wingTransfer(s,true))notify('Boarding · '+titleOf(s.body))
   else{board(s);boarded()}
 
@@ -41,6 +43,7 @@ function surfaceMode(){
 function boarded(){
  if(typeof prepareFlight==='function')prepareFlight()
  firstPerson=false
+ if(s.pod)return notify(pad.using?pad.legend('Pod · ↑ Return to ship · RT to climb'):mobileDisplay?'Pod · Tap To ship to return':'Pod · R returns to your ship · Space to climb')
  notify(pad.using?pad.legend('Click L3 to boost · RT to climb'):(mobileDisplay?'Hold Boost + Up to reach space':'Shift + Space to climb  ·  Double-tap and hold Shift for extra boost'))
 }
 function walkInput(){
@@ -542,8 +545,10 @@ function expeditionHUD(){
   // Height and speed are on the dials beside this line. See speedometer.js.
   $('summit').textContent=place||marker
  }
- $('exit').hidden=(!s.landed&&!canSkydive(s))||!!s.exitHop||!!s.skydive
- $('climb').hidden=s.walk||s.launch||s.auto||travel||s.h>=START-1
+ const podLabel=globalThis.dropPod?.label(s)||''
+ $('exit').hidden=(!s.landed&&!canSkydive(s)&&!podLabel)||!!s.exitHop||!!s.skydive
+ $('climb').hidden=s.walk||travel||(s.pod?!!s.pod.returning:s.launch||s.auto||s.h>=START-1)
+ if($('climb').firstChild){const text=s.pod?'To ship ':'To orbit ';if($('climb').firstChild.nodeValue!==text)$('climb').firstChild.nodeValue=text}
  $('auto').disabled=travel
  $('jumpTo').hidden=!room||!peers.size
  document.body.classList.toggle('withCrew',!$('jumpTo').hidden)
@@ -590,7 +595,7 @@ function expeditionHUD(){
   $('jumpTip').textContent=airborne?'Up · C down':'Jump'
   $('wingMenu').textContent=airborne?'Land on foot':'Personal flight'
  }
- const exitLabel=canSkydive(s)?'Skydive':s.rover?(s.v>3.5?'Bail out':'Exit vehicle'):s.riding?'Dismount':foot?((s.ship.body??s.body)!==s.body||s.ship.altitude>0||surfaceDelta(s,s.ship.lat,s.ship.lon)[2]>17?'Recall ship':'Board ship'):'Exit ship'
+ const exitLabel=canSkydive(s)?'Skydive':podLabel?podLabel:s.rover?(s.v>3.5?'Bail out':'Exit vehicle'):s.riding?'Dismount':foot?((s.ship.body??s.body)!==s.body||s.ship.altitude>0||surfaceDelta(s,s.ship.lat,s.ship.lon)[2]>17?'Recall ':'Board ')+(s.pod?'pod':'ship'):'Exit '+(s.pod?'pod':'ship')
  if($('exit').firstChild.nodeValue!==exitLabel+' ')$('exit').firstChild.nodeValue=exitLabel+' '
  if(!foot){
   $('route').hidden=false
@@ -605,7 +610,7 @@ function expeditionHUD(){
   $('hu').textContent=d>=1000?'km':'m'
   $('hs').style.setProperty('--level',sat(d/500)*100+'%')
   $('ss').style.setProperty('--level',sat(s.v/620)*100+'%')
-  $('route').textContent=(s.ship.body??s.body)!==s.body?'SHIP · '+titleOf(s.ship.body):s.dashTime>0&&s.v>3.2&&!s.wings&&!s.swim&&!s.falling?'SPRINT':d>17?'SHIP  ·  '+String(Math.round((Math.atan2(e,n)/RAD+360)%360)).padStart(3,'0')+'°':''
+  $('route').textContent=(s.ship.body??s.body)!==s.body?(s.pod?'POD · ':'SHIP · ')+titleOf(s.ship.body):s.dashTime>0&&s.v>3.2&&!s.wings&&!s.swim&&!s.falling?'SPRINT':d>17?(s.pod?'POD  ·  ':'SHIP  ·  ')+String(Math.round((Math.atan2(e,n)/RAD+360)%360)).padStart(3,'0')+'°':''
   if(airborne){
    $('height').textContent=integer.format(s.jump);$('hu').textContent='m'
    $('hs').style.setProperty('--level',(s.riding?sat(s.jump/175):sat(Math.log1p(s.jump)/Math.log1p(farRange)))*100+'%')
