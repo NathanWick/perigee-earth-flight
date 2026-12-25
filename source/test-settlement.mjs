@@ -35,8 +35,9 @@ for(let i=0;i<40;i++)m.flowStep(.25)
 // Demand both resources. At 78% food the herd no longer needs to eat.
 for(const o of herd)m.seasonNeeds(o.id,.74,.97,0)
 const drinks=new Set(),meals=new Set(),homes=new Set()
-// Allow the outer members of the expanded survey herd to reach the bank.
-for(let j=0;j<1200&&homes.size<herd.length;j++)for(const a of observe()){
+// Allow the outer members of the expanded survey herd to reach the bank, and
+// time to lie down after the meal before anyone looks for a new home.
+for(let j=0;j<2600&&homes.size<herd.length;j++)for(const a of observe()){
  if(a.action===18&&a.thirst<.4)drinks.add(a.id)
  if(drinks.has(a.id)&&a.action===2&&a.hunger<.28)meals.add(a.id)
  const ptr=m.wildPlan?.(a.id)

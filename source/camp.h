@@ -1,6 +1,6 @@
 float angleOf(float y,float x);
 namespace shelters {void draw(int,float,float,U,float);}
-namespace stand {V bark(int kind,float ht,U id,bool dead,bool burnt);}
+namespace stand {V bark(int kind,float ht,U id,float dead,bool burnt);}
 namespace grove {
 // Populated by visible local territories. Reuse the same cut journal,
 // stump and swept axe contact as the procedural forest.
@@ -536,7 +536,7 @@ void drawStems(){
 struct Burst {double x,y;float z,dir,start,floor;V bark;} bursts[4];int burstNext;
 API(woodChips) void woodChips(double x,double y,float z,float dir,float ht,int lo,int hi){
  const U id=U(lo)+(U(hi)<<16);const float floor=terrainZ(x,y);
- bursts[burstNext++&3]={x,y,z,dir,T,floor,stand::bark(treeKind(x,y,ht,id,floor),ht,id,false,false)};
+ bursts[burstNext++&3]={x,y,z,dir,T,floor,stand::bark(treeKind(x,y,ht,id,floor),ht,id,succession::deadFor(id,x,y),history::charred(x,y))};
 }
 void drawChips(){
  for(const Burst &q:bursts){

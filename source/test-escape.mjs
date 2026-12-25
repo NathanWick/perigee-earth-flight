@@ -11,7 +11,7 @@ const c=new Float32Array(m.memory.buffer,m.config(),256)
 const data=new Map()
 const stub=()=>({children:[],setAttribute(){},after(){},append(b){this.children.push(b);els[b.id]=b},querySelector(){return stub()},showModal(){},close(){},style:{},firstChild:{style:{}},lastChild:{}})
 const els={},$=id=>els[id]??=stub()
-const lib=['physics','universe','wild','lives','kinds','things','herd','session','characters','jobs','trail'].map(n=>read('public/'+n+'.js','utf8')).join('\n').replace('return {flush:save,attach,frame,draw,key:keyDown','return {flush:save,state,bodies,fall,down,bodyAim,rememberCut,wounds,hurt,traits,bandage,readAnimals,attach,frame,draw,key:keyDown')
+const lib=['physics','universe','wild','lives','natures','decide','kinds','things','herd','session','characters','jobs','trail'].map(n=>read('public/'+n+'.js','utf8')).join('\n').replace('return {flush:save,attach,frame,draw,key:keyDown','return {flush:save,state,bodies,fall,down,bodyAim,rememberCut,wounds,hurt,traits,bandage,readAnimals,attach,frame,draw,key:keyDown')
 const reserveData=read('public/reserves.js','utf8').split('function reservePoint')[0]
 Function('m','c','$','document','localStorage','assert','const trials={fear:true,falls:true};'+reserveData+lib+`
 let s=home(),panel='',joined=false,forge={enabled:false},audio=false,paused=false,log=''
@@ -87,7 +87,7 @@ function test(X,Y,t,rate){
  }
  const rest=trail.readAnimals()
  const moved=friends.filter(a=>{const b=rest.find(v=>v.id===a.id);return b&&dist(a,b)>3}).length
- assert(max<10/rate,'Teleport instead of a continuous stride')
+ assert(max<1.12*Math.max(10,lifeProfiles[t]?.gait?.run??0)/rate,'Teleport instead of a continuous stride')
  if(t===2){
   assert(!rest.some(o=>o.id===key),'Second swing should defeat the injured bison')
   assert(moved>=friends.length*.6,'Surviving herd must keep fleeing after a second swing')

@@ -93,6 +93,16 @@ try{
  assert.deepEqual(await a.evaluate(()=>[netState,s.rover.kind,Math.abs(s.rover.spin)<6.3]),['','ski',true])
  assert.deepEqual(refused,[],'the room refused nothing')
 
+ // Time runs up to 4 times as fast for both, their creatures with it.
+ {
+  const read=()=>[skyTime.speed,liveWorld.now(),livingClock.away],lead=async()=>{const [p,q]=await both(read);return [p,q]}
+  await a.evaluate(()=>skyTime.set(skyTime.utc,3600,false));await until(b,'skyTime.speed===4');await until(a,'skyTime.speed===4')
+  const [p,q]=await lead();await a.waitForTimeout(3000);const [p1,q1]=await lead()
+  assert(p1[1]-p[1]>10&&Math.abs(p1[1]-q1[1])<2,'four times as fast for both: '+[p1[1]-p[1],p1[1]-q1[1]]);assert(!p1[2]&&!q1[2],'nobody leaves the room')
+  await b.evaluate(()=>skyTime.set(skyTime.utc,1,false));await until(a,'skyTime.speed===1');await until(b,'skyTime.speed===1');await a.waitForTimeout(700)
+  const [p2,q2]=await lead();assert(p2[1]>=p1[1]&&Math.abs(p2[1]-q2[1])<.6,'and together after that: '+(p2[1]-q2[1]));console.log('Clock: 4 times as fast for both')
+ }
+
  // A Titan walks over to one of them, bows, then strikes. The other sees it all.
  await both(()=>{keys={};if(s.rover)buggy.toggle('ski')})
  await a.evaluate(()=>go(5000,8000));await b.evaluate(()=>go(5030,8000));await a.waitForTimeout(800)
@@ -118,12 +128,12 @@ try{
  await until(b,`(${titan})()?.moves.length===1`);await same('and the same blow');await b.waitForTimeout(6200);await shot('titan-strikes')
  // One of them takes its place, walks it and strikes. The other sees the same.
  // It may be on its way home by now, a hundred metres a second, so stay by it.
- await until(a,()=>{if(mounts.target()?.kind==='titan')return true;const o=giants.lodger(70000901);go(o.x+150,o.y+120)});await a.evaluate(()=>mounts.press())
+ await until(a,()=>{if(mounts.target()?.kind==='titan')return true;const o=giants.lodger(70000901);go(o.x+150,o.y+120,Math.atan2(-150,-120),-.6)});await a.evaluate(()=>mounts.press())
  await until(a,"mounts.driving&&giants.lodger(70000901).errand?.kind==='ride'");await until(b,"giants.lodger(70000901).errand?.kind==='ride'")
  const from=await b.evaluate(()=>{const o=giants.lodger(70000901);return [o.x,o.y]})
  await a.evaluate(()=>{keys={KeyW:1}});await a.waitForTimeout(9000);for(let i=0;;i++)try{await same('and the same walk for its rider');break}catch(e){if(i>5)throw e;await a.waitForTimeout(300)};await shot('titan-ridden')
  assert(await b.evaluate(f=>{const o=giants.lodger(70000901);return Math.hypot(o.x-f[0],o.y-f[1])},from)>150,'it walks for both')
- await b.evaluate(()=>{const o=giants.lodger(70000901);go(o.x+150,o.y+120)});await b.waitForTimeout(1500);await b.evaluate(()=>mounts.press());await b.waitForTimeout(1500)
+ await b.evaluate(()=>{const o=giants.lodger(70000901);go(o.x+150,o.y+120,Math.atan2(-150,-120),-.6)});await b.waitForTimeout(1500);await b.evaluate(()=>mounts.press());await b.waitForTimeout(1500)
  assert(!await b.evaluate(()=>mounts.driving),'one rider at a time');assert(!await b.evaluate(()=>s.climb),'the second one stays on the ground')
  await a.evaluate(()=>{keys={}});await a.waitForTimeout(5000);await a.evaluate(()=>mounts.strike('hammer'))
  await until(b,"giants.lodger(70000901).moves.at(-1)?.kind==='hammer'&&giants.lodger(70000901).errand.who!==pilotId")

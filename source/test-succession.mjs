@@ -21,7 +21,11 @@ assert.equal(m.treeGrowth(7,480,100),outside)
 farm.advance(500)
 assert.equal(m.regionCover(415,100),0)
 assert(m.plantGrowth(7,415,100,1)>0)
-assert(cohort().every(a=>a<.2))
+// Burnt trees stand one to four years. Until then they keep their size, and
+// what grows in their place afterwards is young.
+assert(cohort().every(a=>a===1||a<.2))
+farm.advance(1000)
+assert(cohort().every(a=>a<.35),'no burnt tree stands for good')
 const snapshot=farm.snapshot()
 checkGarden(snapshot)
 const regrowth=cohort()

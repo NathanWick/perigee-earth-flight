@@ -128,12 +128,19 @@ template<class F> void lump(V p,V size,int salt,F ink){
 void shine(int a){
  for(int i=a;i<count;i++)verts[i].c=(verts[i].c&0xffffff)|0x40000000;
 }
+// How much of a Titan's own light still comes through the haze. The surface
+// shader fades the body over the same stretch (opacity in alpine.js).
+float ember=1;
 void jewel(V a,V size,V color,int n=6){
  if(imprint::walking)return;
+ if(ember<=.01f)return;
+ size=size*ember;
  int from=count;float old=fade;fade*=.19f;
  oval(a,size,color,n);shine(from);fade=old;
 }
 void spire(V a,V b,float r,V col){
+ if(ember<=.01f)return;
+ r*=ember;
  int from=count;float old=fade;fade*=.36f;
  beam(a,b,r,0,col,5);shine(from);fade=old;
 }
@@ -214,6 +221,7 @@ void unlegged(float *q,int id){
  plainX=axisX;plainY=axisY;plainZ=axisZ;ground=origin;
  const bool shaded=gpu&&h<3600;
  fade=shaded?0:sat(fog(d)*.42f+titanHaze(d)*.97f+(1-sm(0,1,q[12]))*.985f);
+ ember=shaded?1-sm(.62f,1,mx(titanHaze(d),1-sm(0,1,q[12]))):1;
  start[id]=count;memset(afterPart[id],0,sizeof afterPart[id]);
  if(q[5]==4)worm(q,id,shaded);else wings(q,id,shaded);
  tagged(id);
@@ -232,6 +240,7 @@ void colossus(float *q,int id){
  // the mist it arrives from. Other views fade its colors here instead.
  bool shaded=gpu&&h<3600;
  fade=shaded?0:sat(fog(d)*.42f+titanHaze(d)*.97f+(1-sm(0,1,q[12]))*.985f);
+ ember=shaded?1-sm(.62f,1,mx(titanHaze(d),1-sm(0,1,q[12]))):1;
  const float veil=fade;
  float bob=q[10],lean=q[11];
  bool rock=q[5]==0,metal=q[5]==2,bell=q[5]==3;
@@ -269,6 +278,7 @@ void fallen(float *q,int id){
  axisY=V{2*(x*y-w*z),1-2*(x*x+z*z),2*(y*z+w*x)}*k;
  axisZ=V{2*(x*z+w*y),2*(y*z-w*x),1-2*(x*x+y*y)}*k;
  fade=gpu&&h<3600?0:sat(fog(d)*.42f+titanHaze(d)*.97f);
+ ember=gpu&&h<3600?1-sm(.62f,1,titanHaze(d)):1;
  start[id]=count;
  memset(afterPart[id],0,sizeof afterPart[id]);
  if(id<boned)memset(bones[id],0,sizeof bones[id]);
@@ -293,7 +303,7 @@ void projectile(float *q){
  V p={q[0],q[1],q[2]},landing={q[3],q[4],q[5]};
  float t=q[6],a=q[7],r=q[8];
  if(q[10]>0){
-  k=1;space(p,0,1,0);fade=.02f;
+  k=1;space(p,0,1,0);fade=.02f;ember=1;
   V last=p;int first=count;
   int n=low?16:30;
   for(int j=1;j<=n;j++){

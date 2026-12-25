@@ -335,7 +335,7 @@ globalThis.garden=(()=>{
  function adjust(elapsed){
   if(room)return
   showPace(skyTime.speed)
-  if(elapsed>0)pass(elapsed,true)
+  if(elapsed>0){pass(elapsed,true);globalThis.livingClock?.skip(elapsed)}
   else if(elapsed<0){flush();tick().rebase(skyTime.utc)}
  }
  function clock(action,quiet=false){
@@ -354,7 +354,7 @@ globalThis.garden=(()=>{
   const amount=Math.min(jumps[action],102632-tick().days,(Date.UTC(2301,0)-1-skyTime.utc)/86400000)
   if(amount<=0)return notify('End of calendar')
   skyTime.set(skyTime.utc+amount*86400000,rate,false,true)
-  pass(amount*86400,true)
+  pass(amount*86400,true);globalThis.livingClock?.skip(amount*86400)
   if(!alpine.settlingWater)globalThis.worlds?.auto?.()
   notify(stamp())
  }

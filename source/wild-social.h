@@ -164,7 +164,7 @@ bool visit(Agent &o,int t,float k,float stroll,float run){
  // astronaut's boots, never the moving lens, a spectator or a ride.
  float px=X-grove::pilot[1],py=Y-grove::pilot[2];
  float dx=px-o.x,dy=py-o.y,d=dist(dx,dy);
- bool present=params[128]&&!grove::pilot[19]&&!grove::pilot[16]&&
+ bool present=params[128]&&!encounter::absent&&!grove::pilot[19]&&!grove::pilot[16]&&
   h-grove::pilot[3]<2.12f&&d<(attracted?15:8)&&ab(Z-h-terrainZ(o.x,o.y))<1.25f&&
   openLine(o.x,o.y,px,py,d);
  if(!sniff&&!charge){

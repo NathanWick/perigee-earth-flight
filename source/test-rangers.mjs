@@ -6,7 +6,7 @@ const c=new Float32Array(m.memory.buffer,m.config(),256)
 const data=new Map()
 const stub=()=>({children:[],setAttribute(){},after(){},append(b){this.children.push(b);els[b.id]=b},querySelector(){return stub()},showModal(){},close(){},style:{},firstChild:{style:{}},lastChild:{}})
 const els={},$=id=>els[id]??=stub()
-const lib=['physics','universe','wild','lives','kinds','things','characters','jobs','trail'].map(n=>read('public/'+n+'.js','utf8')).join('\n').replace('return {flush:save,attach,frame,draw,key:keyDown','return {flush:save,state,traits,regionHit,playerHit,hurt,wounds,down,aim,water,atWater,sites:()=>sites,readAnimals,attach,frame,draw,key:keyDown')
+const lib=['physics','universe','wild','lives','natures','decide','kinds','things','characters','jobs','trail'].map(n=>read('public/'+n+'.js','utf8')).join('\n').replace('return {flush:save,attach,frame,draw,key:keyDown','return {flush:save,state,traits,regionHit,playerHit,hurt,wounds,down,aim,water,atWater,sites:()=>sites,readAnimals,attach,frame,draw,key:keyDown')
 const reserveData=read('public/reserves.js','utf8').split('function reservePoint')[0]
 const results=Function('m','c','$','document','localStorage','assert',reserveData+lib+`
 let s=home(),panel='',joined=false,forge={enabled:false,trench:{reset(){},label:'Depth 2 m'}},audio=false,paused=false,stowed=0,log=''
@@ -187,9 +187,10 @@ assert(!trail.readAnimals().some(o=>o.id===id))
 talk(-4,5)
 assert.equal(stowed,9)
 trail.key('Digit2');frame(2.65,4.1)
-// Rangers take short walks and a dog may be in the way. Try each side.
-for(const a of [0,.5,1,1.5]){
- const mira=trail.people().find(o=>o.name==='Mira'),x=mira.x-1.7*Math.sin(a*Math.PI),y=mira.y-1.7*Math.cos(a*Math.PI)
+// Rangers take short walks, a dog may be in the way, and a fight sends them
+// off to safety. Go after Mira and try each side.
+for(let i=0;i<12;i++){const a=i/2
+ const mira=trail.people().find(o=>o.name==='Mira'),x=mira.x-1.2*Math.sin(a*Math.PI),y=mira.y-1.2*Math.cos(a*Math.PI)
  s.yaw=a*Math.PI;frame(x,y,.6);trail.action();frame(x,y,.22)
  if(log.includes('Mira'))break
 }
@@ -229,8 +230,8 @@ for(const type of [2,1,17]){
  let animal=trail.aim(q,ref.x,ref.y-7)
  assert.equal(animal?.type,type,'expected a real animal for '+type)
  const origin=[animal.x,animal.y-6]
- s.yaw=Math.PI
- for(let i=0;i<11;i++)frame(...origin)
+ // Another one of the kind may stand on any side: look away from the nearest.
+ for(let i=0;i<11;i++){const near=trail.aim(q,...origin);s.yaw=Math.atan2(origin[0]-near.x,origin[1]-near.y);frame(...origin)}
  assert(!q.ready)
  for(let i=0;i<36&&!q.ready;i++){
   animal=trail.aim(q,...origin)

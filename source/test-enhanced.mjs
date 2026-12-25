@@ -66,6 +66,9 @@ for(const id of ['enhancedLook','lookCompare'])assert(shell.includes('id="'+id+'
   let last=at;for(const name of after){const next=alpine.indexOf('   '+name,at);assert(next>last&&next<at+700,name+' is drawn after the clouds');last=next}
  }
  assert.equal(turns,2,'on both ways to draw the world')
+ // Behind a Titan that fades into the haze they hang early, and then not again.
+ assert.equal(alpine.split(/[ ;]hangFirst\(p,w,h\)/).length-1,2,'on both ways, before the Titans')
+ assert(/hangFirst\(p,w,h\)[\s\S]{0,420}moving\(/.test(alpine)&&alpine.includes('if(hung){hung=false;return}'))
  const compose=look.slice(look.indexOf('const compose=make('),look.indexOf('const maps='))
  assert(!/\bsky\b,uv|heaven/.test(compose),'the last step adds no clouds')}
 // The speed test takes turns, then leaves everything as it found it.

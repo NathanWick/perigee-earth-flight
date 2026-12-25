@@ -774,11 +774,11 @@ API(titanBones) float* titanBones(int id){
 struct Aside {
  int id;float *q,turned,kept[BONES][4];
  portrait::Restore<V> a{eye},b{right},c{up},d{front},e{cameraTail},f{modelTail},g{modelTile},h{plainX},i{plainY},j{plainZ},l{ground},n{origin},o{axisX},p{axisY},r{axisZ};
- portrait::Restore<float> s{chartEast},t{k},u{fade};portrait::Restore<bool> v{low},w{farRig};
+ portrait::Restore<float> s{chartEast},t{k},u{fade},z{ember};portrait::Restore<bool> v{low},w{farRig};
  portrait::Restore<int> gemAt,gemTo;portrait::Restore<int[6]> x,y;
  Aside(int id):id(id),q(bodies[id]),turned(q[4]),gemAt(gem[id]),gemTo(endGem[id]),x(firstPart[id]),y(afterPart[id]){
   if(id<boned)memcpy(kept,bones[id],sizeof kept);
-  modelTile=modelTail=cameraTail={};chartEast=1;k=q[3];low=params[144]==2;farRig=false;fade=0;
+  modelTile=modelTail=cameraTail={};chartEast=1;k=q[3];low=params[144]==2;farRig=false;fade=0;ember=1;
   space(V{0,0,0},0,k,0);q[4]=0;plainX=axisX;plainY=axisY;plainZ=axisZ;ground=origin;
   right={1,0,0};up={0,1,0};front={0,0,1};
  }
