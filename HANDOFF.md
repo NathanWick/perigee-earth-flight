@@ -751,6 +751,7 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 
 ## Build 261
 
+- A fill buries the old river, lake or sea under it, and the hand tools dig that fill as ordinary soil. `waterBed(x,y)` in `source/sculpt.h` gives 0 on land, 1 on a buried bed and 2 on the bed itself. Scoops (op 32) on a buried bed go down through the whole fill as height field instead of turning into a shaft at 3 m, because the rock columns there are measured from the old waterline (`floorShift`). Only a stroke centred on a buried bed uses this rule, so saved strokes replay as before. Run `node source/test-dig-fill.mjs`.
 - The pickaxe plans with `forge.mineTarget()`. The outline (`mineGuide`), the name in the hint and the strike (`mineFace`) all use that one plan, along the camera's sight line in third person. Open ground takes the 50 cm scoop (32). A bank, cave or shaft takes the shovel's rock stamp (33 or 34) through `rockStamp`, so saves did not change.
 - The bank of a trench is part of the height field: one steep triangle between two metre nodes. The ground under the reticle can belong to a column whose centre is already open, so cut the solid column behind it, and the sill at its foot. `gradient` in `public/alpine.js` reads the floor of a hole in a bank, or `slopeStep` pushes the player away from it like a cliff. Run `node source/test-trench-wall.mjs`.
 

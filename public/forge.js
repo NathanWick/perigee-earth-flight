@@ -309,11 +309,14 @@ const forge=(()=>{
  // steep lip the closest surface node can differ from the closest XY.
  // Brush size controls the stamp, never its range. The old hand-tool
  // cutoff made the same crosshair lose ground on switching laser modes.
+ // A river, lake or sea that a fill has buried is ordinary soil to dig.
+ const buried=(x,y)=>m.waterBed?.(x,y)===1
+ const firm=(x,y)=>m.soilAt(x,y)>=.93||buried(x,y)
  function soilVertex(x,y,h,height){
   let hit=null,best=Infinity
   for(let i=Math.floor(x);i<=Math.ceil(x);i++)for(let j=Math.floor(y);j<=Math.ceil(y);j++){
    const d=(x-i)**2+(y-j)**2
-   if(d>1||d>=best||m.soilAt(i,j)<.93||m.modified(i,j)||m.modified(i-1,j)||m.modified(i,j-1)||m.modified(i-1,j-1))continue
+   if(d>1||d>=best||!firm(i,j)||m.modified(i,j)||m.modified(i-1,j)||m.modified(i,j-1)||m.modified(i-1,j-1))continue
    const score=d+Math.min(.9,(height(i,j)-h)**2)
    if(score<best){best=score;hit=[i,j]}
   }
@@ -343,7 +346,7 @@ const forge=(()=>{
    // Never slide a hit off a protected structure onto unrelated ground.
    if(m.modified(Math.floor(x),Math.floor(y)))return blocked()
    const hit=soilVertex(x,y,h,height)
-   if(!hit)feedback?.(m.soilAt(x,y)<.93?'Aim at solid ground':'Foundation here · Aim at open soil')
+   if(!hit)feedback?.(!firm(x,y)?'Aim at solid ground':'Foundation here · Aim at open soil')
    return hit?{hit,d:hi,face:[x,y,h],height}:null
   }
   return null
@@ -431,7 +434,7 @@ const forge=(()=>{
   for(let k=0;k<n*4;k+=4)if(cells[k]===i&&cells[k+1]===j){owner=true;break}
   // A natural hollow behind an uncut bank is not drawn until it is opened,
   // so the bank still shows a wall there. Let the stroke break through it.
-  if(!owner&&(m.soilAt(i+.5,j+.5)<.93||m.shaftAt(i,j)))return {error:'Protected or empty rock'}
+  if(!owner&&(!firm(i+.5,j+.5)||m.shaftAt(i,j)))return {error:'Protected or empty rock'}
   const len=Math.hypot(nx,ny,nz)
   return {x,y,z:floor?h:z,value,op,steps,roof,d,face:[a,b,impact],
    normal:face?Array.from(hit.subarray(10,13)):[nx/len,ny/len,nz/len]}
@@ -672,7 +675,7 @@ const forge=(()=>{
   }
   let t=digTarget(fill||level,crafted,false)
   if(t.error)return t
-  if(m.soilAt(t.x,t.y)<.93)return {error:'Aim at soil on land'}
+  if(!firm(t.x,t.y))return {error:'Aim at soil on land'}
   if(m.modified(t.x,t.y)||m.modified(t.x-1,t.y)||m.modified(t.x,t.y-1)||m.modified(t.x-1,t.y-1))return {error:'Foundation here · Aim at open soil'}
   if(level){
    const target=grade.cm??Math.round(feet*100),dz=target/100-t.z
@@ -781,10 +784,10 @@ const forge=(()=>{
    if(t.id>9||!t.id)return t
    if(m.modified(Math.floor(t.i),Math.floor(t.j)))return {...t,error:'Build protected'}
    const x=Math.round(t.i),y=Math.round(t.j)
-   const outside=open&&t.z>m.elevation(t.i,t.j)-.3&&!m.shaftAt(t.i,t.j)&&!m.shaftAt(x,y)&&(ray.w<-.85||!steepAt(t.i,t.j))
+   const outside=open&&t.z>m.elevation(t.i,t.j)-.3&&!m.shaftAt(t.i,t.j)&&!m.shaftAt(x,y)&&(buried(x,y)||ray.w<-.85||!steepAt(t.i,t.j))
    if(outside){
     const at={x,y,z:t.z,d:t.d,face:[t.i,t.j,t.z]}
-    if(t.depth<3&&m.rockCover(x,y)>0&&Math.abs(m.elevation(x,y)-t.z)<.7)stamp={...at,op:32,value:-50}
+    if(m.rockCover(x,y)>0&&(buried(x,y)||t.depth<3&&Math.abs(m.elevation(x,y)-t.z)<.7))stamp={...at,op:32,value:-50}
     else{
      const value=Math.round((t.z-.44)*100)
      if(m.digVolume(x,y,value,33))stamp={...at,op:33,value}
@@ -823,7 +826,7 @@ const forge=(()=>{
   if(!m||!s.walk||(s.body||0)!==(globalThis.groundId||0)||s.trip||s.climb)return false
   if(!t.stamp)return notify(t.error||'Cannot mine here · Aim at open rock')
   const loose=t.id>4&&t.id<9,voice=digVoice(t.id),{x,y,value,op:kind}=t.stamp
-  if(!m.edit(x,y,value,kind))return notify('Cannot mine here · Aim at open rock')
+  if(!m.edit(x,y,value,kind))return notify(m.waterBed?.(x,y)===2?'River bed · Use the laser to dig deeper':'Cannot mine here · Aim at open rock')
   const op=[uuid(),x,y,value,kind]
   rendered.push(op);submit(op)
   fieldcraft.wakeGround?.(x,y,3)

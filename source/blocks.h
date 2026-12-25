@@ -249,6 +249,9 @@ API(edit) int edit(int x,int y,int z,int mat){
   stored=false;
   int n=mat>=33?strata::excavate(x,y,z,mat):sculpt::brush(x,y,z,mat);
   if(n){
+   // A scoop in land raised from the sea stays above the waterline. Water
+   // cells there would bring back the old sea bed under the fill.
+   if(mat==32&&land(x,y)<.12f&&sculpt::filled(x,y))return n;
    if(mat<=32)runoff::changed(x,y,mat==32?3:sculpt::brushRadius(z,mat));
    else runoff::changed(x,y,z>=1000000?6:1);
   }
