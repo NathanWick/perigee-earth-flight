@@ -3,9 +3,11 @@
 // Dragon. A strong four-legged body on a big cat's legs, a long arched neck, a
 // horned head with golden slit eyes, spines from nape to tail, a leaf at the
 // end of the tail and wide leathery wings on four long fingers. Some are deep
-// green and some crimson. It flies wherever it is off the ground: always with a
+// green and some crimson. It flies wherever it is off the ground, also with a
 // rider, whose seat stays where it is.
 namespace beasts {
+// How far one that stands spreads its wings and opens its jaws, for a stretch.
+inline float dragonStretch=0;
 // How the wings stand. open is 0 folded to 1 spread. arm, hand and tip are how
 // far each part is raised, each a little later than the one before. bent draws
 // the wing in on the way up, press is the air under the skin.
@@ -77,8 +79,9 @@ void draw139(const Call &a){
  const float kit=1-sm(.10f,.40f,a.self.age),bull=a.self.male()?1-kit:0,heft=mix(mix(.94f,1.04f,bull),.90f,kit);
  const bool rider=a.mounted||bonds::ridden();
  // Off the ground it flies. high is how far below it the ground lies.
- const float air=foldBody>0?0:rider||loft<0?1:sm(.01f,.81f,loft),motion=strideWeight;
- const float high=rider?sm(.27f,1.1f,(a.z-footing(a.x,a.y,a.z+.1f))/a.k):air;
+ const float gap=rider?(a.z-footing(a.x,a.y,a.z+.1f))/a.k:0,motion=strideWeight;
+ const float air=foldBody>0?0:rider?sm(.01f,.22f,gap):loft<0?1:sm(.01f,.81f,loft);
+ const float high=rider?sm(.27f,1.1f,gap):air;
  const float seed=anatomy::Expression(a.id,a.t).seed,own=TAU*seed,meal=(bonds::active?sat(bonds::active[11]):feeding)*(1-air);
  // The world calls every landed flier at rest. This one lies down only now and
  // then, and a companion when it is told to.
@@ -206,12 +209,13 @@ void draw139(const Call &a){
   const float half=foldBody>0?.12f:0;
   DragonWings w={mx(half,sm(0,1,air)),.11f+.52f*amp*lift,.05f+.62f*amp*sin1(beat-.70f),.34f*amp*sin1(beat-1.35f),mx(0,sin1(beat+1.2f))*amp,(-.02f-.10f*sin1(beat+1.35f))*amp+.035f*air,mix(1,.80f,kit)};
   w.arm+=.05f*b.idle.breath*land;
+  if(dragonStretch>0){w.open=mx(w.open,dragonStretch);w.arm+=.30f*dragonStretch*land;w.hand+=.16f*dragonStretch*land;}
   w.bone=mix(hide0,dark,.55f);w.skin=red?rgb(0x8d2f2c):rgb(0x4a7a48);w.inside=red?rgb(0xd98a4c):rgb(0xd2ab58);w.claw=bone;w.root=mix(hide0,dark,.25f);
   dragonWings(b,w);
  }
  // It holds its food down and tears: a quick jerk back, then a new hold.
  const float bite=T*.62f+seed,part=bite-fl(bite),tear=encounter::drinking?0:b.eat*alive*land*sm(0,.30f,part)*(1-sm(.36f,.9f,part));
- const float gape=!alive?.08f:(encounter::drinking?.05f:.22f+.10f*sin1(5.1f*T+own)-.17f*tear)*b.eat+(.06f*air+.5f*yawn)*(1-b.eat);
+ const float gape=!alive?.08f:(encounter::drinking?.05f:.22f+.10f*sin1(5.1f*T+own)-.17f*tear)*b.eat+(.06f*air+.5f*mx(yawn,dragonStretch*land))*(1-b.eat);
  b.headAngle-=.30f*tear+.45f*gape*(1-b.eat)+.30f*yawn;b.headYaw+=.22f*tear*sin1(2.1f*fl(bite)+own)+.55f*turned;
  {
   Head head(b);

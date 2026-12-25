@@ -116,6 +116,12 @@ try{
  await a.evaluate(()=>{keys={}});await a.waitForTimeout(5000);await a.evaluate(()=>mounts.strike('hammer'))
  await until(b,"giants.lodger(70000901).moves.at(-1)?.kind==='hammer'&&giants.lodger(70000901).errand.who!==pilotId")
  await a.evaluate(()=>{mounts.off();s.wings=false;s.jump=0;s.falling=false;go(5000,8000)});await until(b,'giants.lodger(70000901).errand?.free')
+ // The city's dragon leaves its square for everybody while one of them rides it.
+ await a.evaluate(()=>{const d=civic.dragon;go(d.x,d.y-24);s.feet=d.z});await b.evaluate(()=>{const d=civic.dragon;go(d.x-20,d.y-50,.4);s.feet=d.z})
+ await a.waitForTimeout(2500);assert(await b.evaluate(()=>!!alpine.hydro().dragonHere()));await a.evaluate(()=>mounts.press())
+ await until(a,"s.riding?.animal.type===139&&s.riding.scale===10");await until(b,'!alpine.hydro().dragonHere()&&friend()?.[24]?.[4]===10');await shot('dragon-ridden')
+ await a.evaluate(()=>{keys={};companions.dismount(true);s.wings=false;s.jump=0;s.falling=false;go(5000,8000)})
+ await until(b,'!!alpine.hydro().dragonHere()')
  assert.deepEqual(refused,[],'the room takes what a Titan does')
 
  // A friend's parked ship stands where it was left, and their body is the one
@@ -132,5 +138,5 @@ try{
  // The other player hears of it at their next check-in.
  await until(b,'new Float32Array(alpine.hydro().memory.buffer,alpine.hydro().doorAt(1),8)[5]===1')
  assert.deepEqual(errors,[])
- console.log('Two players: parked vehicles, one driver at a time, stances, mounts, doors, crops, submarine, jet ski, a Titan and recovery passed')
+ console.log('Two players: parked vehicles, one driver at a time, stances, mounts, doors, crops, submarine, jet ski, a Titan, the dragon and recovery passed')
 }finally{await browser.close()}

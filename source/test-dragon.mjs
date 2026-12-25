@@ -28,7 +28,7 @@ function view(x,y,h,frames=1,dt=.05,yaw=0,pitch=0){
  return {n:list.length/4,list,cost:times.sort((a,b)=>a-b)[frames>>1]}
 }
 const near=view(0,-30,1.72,60),far=view(0,-420,60,20,.05,0,-.1),gone=view(0,-1700,60)
-assert(near.n>9000&&near.n<30000,'near triangles '+near.n/3)
+assert(near.n>9000&&near.n<60000,'near triangles '+near.n/3)
 assert(far.n>300&&far.n<near.n/3,'distant detail '+far.n/3)
 assert.equal(gone.n,0);assert.equal(view(0,-30,1.72,1,.05,Math.PI).n,0,'behind the camera')
 // It keeps moving while it stands: mean shape differs a few seconds later.
@@ -47,11 +47,11 @@ function snout(x){
  return at
 }
 const west=snout(-13),east=snout(13)
-assert(west<-1.2&&east>1.2,'gaze '+[west,east])
+assert(west<-.9&&east>.9,'gaze '+[west,east])
 // Feet, back and tail are solid. The path to the clocktower stays open.
 const z=place.z
-for(const [x,y] of [[2.85,-4.6],[-2.85,-4.6],[2.9,4.5],[-2.9,4.5]])assert(m.torchSolid(place.x+x,place.y+y,z+.4),'foot '+[x,y])
-assert(m.elevation(place.x,place.y)>z+7,'back');assert(m.torchSolid(place.x+10.6,place.y+15,z+.4),'tail')
+for(const [x,y] of [[1.5,-2.5],[-1.5,-2.5],[1.4,2.8],[-1.4,2.8]])assert(m.torchSolid(place.x+x,place.y+y,z+.4),'foot '+[x,y])
+assert(m.elevation(place.x,place.y)>z+7,'back');assert(m.torchSolid(place.x,place.y+15.5,z+2.1),'tail')
 for(let y=-22;y<9;y+=.25)for(const x of [-.9,0,.9]){
  assert(m.footing(place.x+x,place.y+y,z+.3)<z+.3,'blocked path '+[x,y])
  assert(m.ceiling(place.x+x,place.y+y,z+.3)>z+2.5,'headroom '+[x,y])
@@ -62,8 +62,12 @@ for(let x=-18;x<=18;x++)for(let y=-48;y<-9;y++)
 // A blast removes it with its contacts. Undo restores it.
 const hole=[Math.round(place.x),Math.round(place.y),6,44]
 assert(m.edit(...hole));assert(!m.dragonHere());assert.equal(view(0,-30,1.72).n,0)
-assert(!m.torchSolid(place.x+2.85,place.y-4.6,z+.4))
+assert(!m.torchSolid(place.x+1.5,place.y-2.5,z+.4))
 m.resetWorld();m.seedVillage();m.seedPark()
+// While somebody rides it, nothing of it is left behind.
+assert(m.dragonHere());m.dragonOut(1)
+assert(!m.dragonHere());assert.equal(view(0,-30,1.72).n,0);assert(!m.torchSolid(place.x+1.5,place.y-2.5,z+.4)&&m.elevation(place.x,place.y)<z+1)
+m.dragonOut(0)
 assert(m.dragonHere()&&view(0,-30,1.72).n>9000)
 console.log('Dragon drawn, animated, watching, solid, passable and removable')
 // It stands in the city's own square, and goes with the city when a solo

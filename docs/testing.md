@@ -73,7 +73,7 @@ Then hold L3, or Shift + C, during a jump and during a long fall. Each should sl
 
 `node source/test-parkour.mjs` climbs a metre block, is refused by two, steps down, vaults a rail walking and running, and stands on a boulder. It also checks that palms stay on the edge and the lens never jumps.
 
-`node source/test-dragon.mjs` checks the drawn mesh at three distances, idle motion, the gaze, contact with the feet, back and tail, the open path to the clocktower, blast and undo, the clear ground in front, and that it follows the city to its second site. It prints the CPU cost of the pass. In the browser, use Travel → Juniper City, walk between its legs, circle it, and wait about 50 seconds for it to stretch and yawn.
+`node source/test-dragon.mjs` checks the drawn mesh at three distances, idle motion, the gaze, contact with the feet, back and tail, the empty place while somebody rides it, the open path to the clocktower, blast and undo, the clear ground in front, and that it follows the city to its second site. It prints the CPU cost of the pass. In the browser, use Travel → Juniper City, walk between its legs, circle it, wait about 50 seconds for it to stretch and yawn, then mount it, fly over the towers, land, walk and get off. It flies back to the square by itself.
 
 ## Vehicles, timber and animals
 

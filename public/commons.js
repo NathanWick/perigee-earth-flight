@@ -440,16 +440,14 @@ globalThis.civic=(()=>{
   return seen
  }
  const all=()=>[...layouts,...globalThis.farmland?.places||[],...globalThis.townland?.places||[],...globalThis.tamarack?.places||[],...globalThis.crossroads?.places||[]]
- // For things.js. The engine writes the places as it draws them, so they
- // breathe and turn with the animal. Its head looks where the rider does.
+ // For things.js. The dragon is ridden like any other animal. While somebody
+ // is on it, here or in a friend's game, or it is on its way home, its place
+ // in the square is empty.
+ const dragonId=0xd2a60001,dragonSize=10
  const dragonHosts=()=>dragon&&mesh?.dragonHere?.()?[{name:'City dragon',x:dragon.x,y:dragon.y,z:dragon.z,h:14,r:8,reach:42}]:[]
- function dragonSeats(rider){
-  if(!dragon||!mesh?.dragonSeats||!mesh.dragonHere())return []
-  if(rider)mesh.dragonLook(Math.PI-rider.yaw-2*Math.PI*Math.round((Math.PI-rider.yaw)/(2*Math.PI)),-(rider.tilt||0))
-  const d=new Float32Array(mesh.memory.buffer,mesh.dragonSeats(),9)
-  return ['Head','Shoulders','Back'].map((name,i)=>({name,yaw:Math.PI,at:[d[3*i],d[3*i+1],d[3*i+2]]})).filter(q=>Math.hypot(q.at[0]-dragon.x,q.at[1]-dragon.y)<30)
- }
- return {dragonHosts,dragonSeats,get places(){return all()},get city(){return metro},get dragon(){return dragon},action:(q,x,y)=>metro.action(q,x,y),
+ const dragonOut=out=>mesh?.dragonOut?.(out?1:0)
+ const dragonBeast=()=>({id:dragonId,type:139,scale:dragonSize,name:'City dragon',color:0,home:{x:dragon.x,y:dragon.y,z:dragon.z,a:-Math.PI/2,out:dragonOut}})
+ return {dragonHosts,dragonBeast,dragonOut,dragonId,get places(){return all()},get city(){return metro},get dragon(){return dragon},action:(q,x,y)=>metro.action(q,x,y),
   use:(q,x,y)=>metro.use(q,x,y),step:(q,dt)=>metro.step(q,dt),plots,byType,install,sync,heed,invite,populate,visit,tour,sights,nearby,entrance,name,directory,search,zones,get mapped(){return !!mesh},standing:p=>enabled(p.type)&&!destroyed(p),bind,trading}
 })()
 civic.bind()
