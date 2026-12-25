@@ -35,6 +35,9 @@ globalThis.titanShader=`
     }
     return vec2(b-a,id);
    }
+   // A crack is drawn over at least two pixels, however it lies to the eye,
+   // or its edge would climb like stairs. 1 is beside it, 0 its middle.
+   float titanBank(float far,float wide,float pixel){return smoothstep(0.,wide+2.*min(fwidth(far),2.*pixel),far);}
    // The color of a kind that has no joints here, from its place on the skin.
    vec3 titanPaint(int family,vec4 hide,vec3 rel){
     vec3 col=hide.xyz/255.;float t=immersion.y;
@@ -63,16 +66,16 @@ globalThis.titanShader=`
      float blocks=SHOW(30.),chips=SHOW(8.);
      if(blocks>0.){
       vec2 v=titanCrack(q/vec3(46.,46.,31.));vec3 way=vec3(v.y,fract(v.y*57.31),fract(v.y*113.7))-.5;
-      float open=smoothstep(.46,.70,titanNoise(q/57.+21.)),gap=1.-smoothstep(.004,.012+.034*open+.4*m/40.,v.x);
-      tilt+=way*1.15*blocks*(1.-gap*open);tone+=(.20*(fract(v.y*31.7)-.5)-(.05+.40*open)*gap)*blocks;
+      float open=smoothstep(.46,.70,titanNoise(q/57.+21.)),side=titanBank(v.x,.03,m/31.),gap=1.-titanBank(v.x,.012+.034*open,m/31.);way*=side;
+      tilt+=way*1.15*blocks*(1.-gap*open);tone+=(.20*side*(fract(v.y*31.7)-.5)-(.05+.40*open)*gap)*blocks;
       // No two blocks have quite the same stone in them.
-      col*=mix(vec3(1.),mix(vec3(1.13,1.01,.86),vec3(.88,.97,1.08),fract(v.y*73.3)),.62*blocks);
+      col*=mix(vec3(1.),mix(vec3(1.13,1.01,.86),vec3(.88,.97,1.08),fract(v.y*73.3)),.62*blocks*side);
      }
      if(chips>0.){
       vec2 v=titanCrack(q/vec3(13.,13.,8.5)+3.7);vec3 way=vec3(fract(v.y*91.7),v.y,fract(v.y*41.3))-.5;
-      float gap=1.-smoothstep(.01,.05+.5*m/11.,v.x),some=.35+.65*step(.45,fract(v.y*17.9));
+      float side=titanBank(v.x,.06,m/8.5),gap=1.-titanBank(v.x,.05,m/8.5),some=.35+.65*step(.45,fract(v.y*17.9));
       float open=smoothstep(.50,.74,titanNoise(p/19.+4.));
-      tilt+=way*.95*chips*some*(1.-gap*open);tone+=(.15*(fract(v.y*63.1)-.5)-(.03+.27*open)*gap)*chips*some;
+      some*=side;tilt+=way*.95*chips*some*(1.-gap*open);tone+=(.15*(fract(v.y*63.1)-.5)-(.03+.27*open)*gap)*chips*some;
      }
      if(c>0.){float v=titanCrease(p/6.5);height+=1.2*v*c;tone+=.20*(v-.55)*c;}
      if(d>0.){float v=titanNoise(p/1.6);height+=.42*v*d;tone+=.20*(v-.5)*d;}
@@ -194,21 +197,21 @@ globalThis.titanShader=`
       // Broken slabs. Some stay whole, others fall apart into small ones.
       float bend=titanNoise(p/17.+5.);
       vec2 s=titanCrack(p/vec3(13.,8.5,8.)+1.1*bend+.30*titanNoise(p/3.1)),q=pace>0.?titanCrack(p/2.9+.5*titanNoise(p/1.7)):vec2(1.,.5);
-      float open=.015+.075*titanNoise(p/9.+8.),gap=1.-smoothstep(.4*open,open+.4*m/11.,s.x),split=(1.-smoothstep(.02,.07+.4*m/2.9,q.x))*step(.62,s.y);
+      float open=.015+.075*titanNoise(p/9.+8.),side=titanBank(s.x,.05,m/8.),gap=1.-titanBank(s.x,open,m/8.),small=side*titanBank(q.x,.1,m/2.9),split=(1.-titanBank(q.x,.07,m/2.9))*side*step(.62,s.y);
       height-=.42*gap*SHOW(.32)+.12*split*SHOW(.13);
-      tone+=yard*(.30*(s.y-.5)-.24*gap*smoothstep(.42,.68,titanNoise(p/15.+2.)))+pace*(.10*(q.y-.5)-.20*split*SHOW(1.1));
+      tone+=yard*(.30*side*(s.y-.5)-.24*gap*smoothstep(.42,.68,titanNoise(p/15.+2.)))+pace*(.10*small*(q.y-.5)-.20*split*SHOW(1.1));
       // Moss keeps to the damp joints.
       float damp=smoothstep(.52,.74,titanNoise(p/23.+31.));gap*=.25+.75*damp;
       col=mix(col,vec3(.19,.24,.10)*(.4+1.2*dot(col,vec3(.4))),.6*yard*gap*smoothstep(.35,.6,bend));
       // Lichen on the older slabs, in rings a few steps across.
-      float ring=smoothstep(.60,.70,titanNoise(p/1.7+20.*s.y))*step(.5,fract(s.y*7.3))*pace;
+      float ring=side*smoothstep(.60,.70,titanNoise(p/1.7+20.*s.y))*step(.5,fract(s.y*7.3))*pace;
       col=mix(col,mix(vec3(.55,.50,.26),vec3(.42,.47,.40),step(.75,s.y))*(.4+.9*dot(col,vec3(.4))),.5*ring);
      }else if(family==1){
       vec2 s=titanCrack(p/vec3(6.4,6.4,4.6)+.25*titanNoise(p/3.)),q=pace>0.?titanCrack(p/1.5):vec2(1.,.5);
-      float fold=1.-smoothstep(.0,.075+.4*m/6.4,s.x),line=1.-smoothstep(.0,.11+.4*m/1.5,q.x);
+      float side=titanBank(s.x,.05,m/4.6),fold=1.-titanBank(s.x,.075,m/4.6),line=1.-titanBank(q.x,.11,m/1.5);
       height-=.42*fold*SHOW(.24)+.09*line*SHOW(.13);
       // Worn pale on top of every cell, dark in the folds.
-      tone+=(1.-.8*fur)*(yard*(.20*smoothstep(.05,.5,s.x)-.20*fold+.10*(s.y-.5))+pace*(.08*smoothstep(.05,.4,q.x)-.14*line));
+      tone+=(1.-.8*fur)*(yard*(.20*smoothstep(.05,.5,s.x)-.20*fold+.10*side*(s.y-.5))+pace*(.08*smoothstep(.05,.4,q.x)-.14*line));
      }else{
       // Tread: short raised bars that turn from one square to the next.
       float hue=max(col.r,max(col.g,col.b))-min(col.r,min(col.g,col.b)),metal=1.-smoothstep(.06,.16,hue);

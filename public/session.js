@@ -32,12 +32,22 @@ const liveWorld=(()=>{
   ticked=s.time;tickedAt=at
  }
  const leading=()=>{const at=performance.now();return at-tickedAt<=quiet&&at>=settleUntil}
+ // The room's clock, told by the pictures. Read straight off, it would run on
+ // while a picture is being worked out and jump with every answer from the
+ // room. So it goes on with the game's own clock and is drawn to the room's.
+ let clock=null
+ function steady(){
+  const real=roomSky.now()/1000,dt=clock?s.time-clock.at:0
+  if(!clock||clock.room!==room||!(dt>=0)||Math.abs(real-clock.t-dt)>.25)return (clock={room,at:s.time,t:real}).t
+  if(dt>0){clock.t+=dt+(real-clock.t-dt)*Math.min(.03,.5*dt);clock.at=s.time}
+  return clock.t
+ }
  // Everything alive follows this clock, which runs faster when time does.
  let latest=-Infinity
  const shared=t=>globalThis.livingClock?.shared(t)??t
  function now(){
-  if(!room){latest=-Infinity;return globalThis.livingClock?.now()??s.time}
-  const t=shared(roomSky.now()/1000)
+  if(!room){clock=null;latest=-Infinity;return globalThis.livingClock?.now()??s.time}
+  const t=shared(steady())
   // News of a change of speed is a moment late. Wait for it, never go back.
   return latest=t<latest&&latest-t<5?latest:t
  }
