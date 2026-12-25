@@ -1653,7 +1653,8 @@ const giants=(()=>{
    // Right up to the edge, where it starts to fall away.
    const toe=at(Math.max(e,.7/o.k));if(toe>here-.9)return true
    for(let q=5;q<=15;q+=2.5)if(at(q)>here-6)return next>here-16
-   return false
+   // A plate that lies lower, but flat, is a step down and not the rim.
+   const low=at(6);return next>here-11&&low>here-11&&Math.abs(low-next)<.8&&Math.abs(at(9)-low)<.8
   }
   const steps=Math.ceil(d/2),u=da/steps,v=db/steps
   for(let i=0;i<steps;i++){
