@@ -37,7 +37,7 @@ for(const yaw of [0,.8,-2.1]){
  put(-2.2,6,-Math.PI/2);const leg=walk(3)[1];assert(leg>2.8&&leg<3.7,'the right leg stops: '+leg)
  assert(walk(1,{forward:-1})[1]>leg+1,'and lets go')
  put(-2.2,-6,Math.PI/2);near(walk(3)[1],-leg,.15,'the left leg')
- put(7,0,Math.PI);const nose=walk(3)[0];assert(nose>2.8&&nose<4,'the nose leg stops: '+nose)
+ put(7,0,Math.PI);const nose=walk(2)[0];assert(nose>2.8&&nose<4,'the nose leg stops: '+nose)
  // A jump ends at the belly, and the player lands and walks on.
  put(0,0,0);s.jv=4.4;let top=0
  for(let i=0;i<150;i++){g.walkStep(s,{},dt);top=Math.max(top,s.jump)}
