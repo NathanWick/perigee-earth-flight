@@ -3255,6 +3255,35 @@ const alpine=(()=>{
   return [Math.max(-.7,Math.min(.7,pitch)),Math.max(-.5,Math.min(.5,roll))]
  }
  const poseSize=80
+ // The lens behind somebody on a Titan. Its skin is all ridges and pads, so
+ // nothing here follows it directly: the length of the arm, how high the lens
+ // passes over what lies below it, and the eye itself all move softly.
+ let palmLens=null
+ function overPalm(p,palm,f,u,boom){
+  const [x,y]=local(p),feet=s.feet??0,step=giants.footing()
+  const arm=share=>add(mul(f,-2.4*boom*share),u,.55*boom*share)
+  // How far the lens has to rise there: over the highest skin around it.
+  const over=share=>{
+   const at=arm(share);let top=-Infinity
+   for(const [a,b] of [[0,0],[1.5,0],[-1.5,0],[0,1.5],[0,-1.5]])top=Math.max(top,palm(x+at[0]+a,y+at[1]+b))
+   return top+1.3-feet-1.7-at[2]
+  }
+  // With a wall close behind, the lens comes nearer instead of going over it.
+  let free=.16;for(let v=.28;v<=1.001;v+=.12){if(over(v)>2.6)break;free=v}
+  const a=palmLens,dt=a?p.time-a.t:-1,road=step==null
+  if(!(dt>=0&&dt<.3)||a.road!==road)palmLens={t:p.time,road,share:free,lift:Math.max(0,Math.min(4,over(free))),step,sink:0,go:[0,0,0]}
+  else if(dt>0){
+   a.t=p.time
+   const soft=(i,from,to,rate)=>{const gap=from-to,pull=a.go[i]+rate*gap,fade=Math.exp(-rate*dt);a.go[i]=(a.go[i]-rate*pull*dt)*fade;return to+(gap+pull*dt)*fade}
+   a.share=soft(0,a.share,free,free<a.share?6:2.5)
+   a.lift=soft(1,a.lift,Math.max(0,Math.min(4,over(a.share))),5)
+   if(!road){a.step=soft(2,a.step,step,9);a.sink=1.5*Math.tanh((a.step-step)/1.5)}
+  }
+  const {share,lift,sink}=palmLens,off=arm(share);off[2]+=lift+sink
+  // Never into the skin, however fast somebody runs up a pad.
+  off[2]=Math.max(off[2],Math.min(palm(x+off[0],y+off[1])+.45-feet-1.7,off[2]+4))
+  return mul(off,Math.max(.15,giants.clear(off)))
+ }
  // One camera and pose for both the Earth scene and the other worlds.
  // The engine keeps time in single precision. Hours of play, a fast
  // flight or a friend's clock can carry the game clock past the point
@@ -3299,16 +3328,8 @@ const alpine=(()=>{
   // back you see which part of it you are on. The lens stays above it.
   const palm=off&&chase&&!p.crewBody&&s.climb&&!s.climb.mount&&typeof giants!=='undefined'?giants.palm:null
   if(palm){
-   const [x,y]=local(p)
-   // With a wall close behind, the lens comes nearer instead of going over it.
-   for(const share of [1,.7,.45,.25,.12]){
-    off=add(mul(f,-2.4*boom*share),u,.55*boom*share)
-    const least=palm(x+off[0],y+off[1])+1.3-(s.feet??0)-1.7
-    if(least>off[2]+1&&share>.12)continue
-    off[2]=Math.max(off[2],Math.min(least,off[2]+4));break
-   }
-   off=mul(off,Math.max(.15,giants.clear(off)))
-  }
+   off=overPalm(p,palm,f,u,boom)
+  }else palmLens=null
   if(s.rover?.sub){
    if(off){
     off=add(mul(f,-boom-3.8),u,.78)
