@@ -2170,8 +2170,7 @@ const alpine=(()=>{
   // clouds have to hang there before it is drawn.
   let hung=false
   const hangFirst=(p,w,h)=>{
-   if(!mists.subarray(0,config[252]).some(v=>v>.62&&v<1))return
-   drawClouds(p,w,h);hung=true
+   if(mists.subarray(0,config[252]).some(v=>v>.62&&v<1)){drawClouds(p,w,h);hung=true}
   }
   const drawClouds=guarded((p,w,h)=>{
    if(hung){hung=false;return}
