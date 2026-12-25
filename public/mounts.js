@@ -44,11 +44,10 @@ globalThis.mounts=(()=>{
   return true
  }
  // What a rider's buttons make a thing do that can be steered, and what each
- // is called. A kind that has no fists, or can do
- // more, brings `words` of its own.
+ // is called. A kind that has no fists brings `words` of its own.
  const plain={move:'walk',hammer:'fist',sweep:'sweep',stomp:'stomp',both:'both fists'}
  const words=()=>({...plain,...mount()?.reins?.words})
- const strikes={Space:'stomp',KeyF:'sweep',KeyQ:'both',KeyZ:'beam',KeyX:'volley',KeyC:'sphere'}
+ const strikes={Space:'stomp',KeyF:'sweep',KeyQ:'both'}
  const strike=kind=>{const r=mount()?.reins;if(r&&words()[kind])r.strike(kind);return !!r}
  let at0=[0,0,0]
  // Leave from where the body is now and arrive wherever the place has got to.
@@ -63,8 +62,8 @@ globalThis.mounts=(()=>{
    typeof mobileDisplay!=='undefined'&&mobileDisplay?'Jump to get off':'E off · Space jump · V camera'+(more?' · Q next spot':'')
   if(m.reins){
    const w=words()
-   return notify('You are '+m.name+' · '+(pads?pad.legend(`L ${w.move} · RT ${w.hammer} · LT ${w.sweep} · A ${w.stomp}${w.beam?` · X ${w.beam}`:''} · Y off`):
-    typeof mobileDisplay!=='undefined'&&mobileDisplay?`Stick to ${w.move} · Tap to ${w.hammer==='fist'?'strike':w.hammer} · Jump to ${w.stomp}`:`WASD ${w.move} · Click ${w.hammer} · Space ${w.stomp}${w.beam?` · Z ${w.beam}`:''} · E off`))
+   return notify('You are '+m.name+' · '+(pads?pad.legend(`L ${w.move} · RT ${w.hammer} · LT ${w.sweep} · A ${w.stomp} · Y off`):
+    typeof mobileDisplay!=='undefined'&&mobileDisplay?`Stick to ${w.move} · Tap to ${w.hammer==='fist'?'strike':w.hammer} · Jump to ${w.stomp}`:`WASD ${w.move} · Click ${w.hammer} · Space ${w.stomp} · E off`))
   }
   notify(m.name+(more?' · '+list[m.seat%list.length].name:'')+' · '+keys)
  }
