@@ -1503,6 +1503,13 @@ both files. Rows hold places in the chart, never measured from the player: the
 camera moves after they are written. Parts leave with the speed from before the
 first touch and glance off trunks and posts. source/test-crashes.mjs holds the real-world limits.
 
+### Vehicles on other worlds
+
+A vehicle belongs to the ground that is loaded. `advance` in `public/physics.js`
+drives and coasts it when `s.body` matches `groundId`, on Earth, the Moon or
+Mars. Never let `run` step a seated driver: it clears `s.feet`, and the whole
+picture goes black. Test: source/test-other-world-drive.mjs.
+
 ### Vehicles in water
 
 The map reports the waterline as the ground. `physicalBodies.water` gives the
