@@ -230,8 +230,8 @@ for(const type of [2,1,17]){
  let animal=trail.aim(q,ref.x,ref.y-7)
  assert.equal(animal?.type,type,'expected a real animal for '+type)
  const origin=[animal.x,animal.y-6]
- s.yaw=Math.PI
- for(let i=0;i<11;i++)frame(...origin)
+ // Another one of the kind may stand on any side: look away from the nearest.
+ for(let i=0;i<11;i++){const near=trail.aim(q,...origin);s.yaw=Math.atan2(origin[0]-near.x,origin[1]-near.y);frame(...origin)}
  assert(!q.ready)
  for(let i=0;i<36&&!q.ready;i++){
   animal=trail.aim(q,...origin)
