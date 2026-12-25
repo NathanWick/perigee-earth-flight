@@ -145,6 +145,16 @@ These skins are still built on the processor; `source/test-body-chip.mjs` allows
 - Punching a fox sends pets and herds home (`foxCall`, `park.walk`). Each step asks `solidStep`, `rockTread` and, near anything built, `roomy` for the width of the body. `detour` finds the way round, a few steps a frame for all walkers together (`detours`). One that finds no way for 12 seconds squeezes through (`j.free`), so everyone arrives. More than 130 m from the player nobody checks anything.
 - Run `node source/test-walk-home.mjs` and `node source/test-sanctuary.mjs`.
 
+## Families that build
+
+- `public/colony.js` is the model of a family at a place in the open world (docs/casts.md, "Places and families"). It knows nothing of the engine: `colony.open(place, things, env, saved)` gets the land as functions. It goes from event to event on the calendar (`garden.days`), so one jump of a year ends in the same state as many small steps. Never let it read a frame time or `Math.random`.
+- Each member picks the heaviest drive with `castMind.weigh`, `build` among them. `build` weighs as much as the wall is missing, so rain or a player who digs through the dam brings them back to it.
+- A tree is taken apart into its trunk and first branches. Every piece has an id and stays the same piece in the tree, in the mouth and in the dam, with its bark, length and bite marks. States: 0 on the tree, 1 loose, 2 carried, 3 dam, 4 lodge.
+- The dam is real ground: `m.pile` raises the land under the sticks and the river solver does the rest. The middle stays 45 cm lower as a spillway (`caps`). Without it the pool runs over the whole crest and floods both banks.
+- `public/scenes.js` connects it to the game: draws the brook before ponds and edits (`scenes.lay` in forge.js), fells the trees, shortens the grass, publishes the members in the rows of the zoo's animals and the wood in the rows of `source/boughs.h`.
+- Saved as `perigee.scenes`: whole numbers, about 40 KB for a finished dam. `skip` marks a place where the world had been built or dug on first. A dam that nobody keeps up sinks again after the last member has died.
+- `source/test-colony.mjs` covers all of this without a browser.
+
 ## Ponds and water holes
 
 - `source/ponds.h` offers one pond in each 224 m square of the globe, worked out from the square's own numbers and the ground there. Its size is drawn first (many small, few large, after counts of real ponds: a median of 270 to 720 m2). `survey` keeps the three best of 30 places, `settle` fits a pond to one of them: a kind that such a place has (level or steep, near a river, high up), its long side along the contour, smaller until it fits. It keeps clear of the village, reserves' trailheads, roads, rivers, caves, towns, the race course and the atoll. Everything else treats the result as a closed lake: `grade` in `surveyTerrain`, `bank` in `shoreDistance`, `standingDepth`, `depth` in `basinDepth` and the ground's colour. Digging claims its water once (`flood::breach`).

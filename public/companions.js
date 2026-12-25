@@ -757,6 +757,7 @@ const companions=(()=>{
    if(herd.inZoo)herd.exhibit(x,y,clock,push,range)
    else if(herd.marching)herd.parade(x,y,clock,push,range)
    if(herd.following)herd.survey(push)
+   globalThis.scenes?.populate(x,y,push,range)
    config[130]=labels.length
    return
   }
@@ -914,6 +915,7 @@ const companions=(()=>{
   else if(herd.marching&&p.body===(globalThis.groundId||0))herd.parade(x,y,clock,push,range)
   if(herd.following&&s.walk&&s.body===(globalThis.groundId||0))herd.move(mesh,x,y,dt,reset,alive()<recallUntil?rally:null,push)
   if(p.body===(globalThis.groundId||0))globalThis.games?.populate(x,y,push,range)
+  if(p.body===(globalThis.groundId||0))globalThis.scenes?.populate(x,y,push,range)
   for(const [peer,index,t] of nearby)herd.remote(peer,index,t,push,x,y,life(p.time))
   if(watch&&p.body===(globalThis.groundId||0))trail.populate(x,y,dt,push,follow)
   config[130]=labels.length

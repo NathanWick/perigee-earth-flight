@@ -42,7 +42,7 @@ export async function casts(req,env,schema,own={},now=Date.now()){
  const [id='',act='',...rest]=url.pathname.replace(/^\/api\/casts\/?/,'').replace(/\/$/,'').split('/')
  const help={guide:origin+'/casts/guide.md'}
  if(rest.length)return no(404,'There is nothing at this address.',help)
- if(method==='GET'&&id==='parts'&&!act)return reply({types:castCheck.roots,kinds:castCheck.kinds,groups:castCheck.groups,traits:castCheck.traits,drives:castCheck.drives,lore:castCheck.lore,abilities:castSkills.abilities,verbs:castSkills.verbs,near:castSkills.near,body:castBody.spec,bodyLimits:castBody.limits,limits:{...castCheck.limits,castsPerHour:limits.perHour,castsPerDay:limits.perDay}})
+ if(method==='GET'&&id==='parts'&&!act)return reply({types:castCheck.roots,kinds:castCheck.kinds,groups:castCheck.groups,traits:castCheck.traits,drives:castCheck.drives,lore:castCheck.lore,abilities:castSkills.abilities,crafts:castSkills.crafts,verbs:castSkills.verbs,near:castSkills.near,body:castBody.spec,bodyLimits:castBody.limits,limits:{...castCheck.limits,castsPerHour:limits.perHour,castsPerDay:limits.perDay}})
  if(method==='GET'&&id==='examples'&&!act)return reply({casts:Object.values(own).map(t=>JSON.parse(t))})
  let msg={}
  if(method!=='GET'){

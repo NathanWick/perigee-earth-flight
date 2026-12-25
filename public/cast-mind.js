@@ -12,6 +12,8 @@ globalThis.castMind=(()=>{
  const sorts={prey:eats,hunter:(a,o)=>eats(o,a),friend:(a,o)=>o.kind===a.kind&&o.team===a.team,player:(a,o)=>o.id===0,anyone:()=>true}
  // How a trait leans a drive. Half way changes nothing.
  const leans={safety:['bold',-1],defend:['fierce',1],company:['social',1],look:['curious',1],play:['playful',1],rest:['patient',1]}
+ // How much a need of 0 to 1 matters to somebody with this drive.
+ const weigh=(d,need)=>{const base=d.base??.1;return base+(1-base)*near01(need)**(d.rise??1)}
  const lean=(a,k)=>{const l=leans[k];return l?1+l[1]*((a.nature[l[0]]??.5)-.5)*1.2:1}
  // An individual, from the ranges of its type.
  function born(a,roll){
@@ -50,9 +52,8 @@ globalThis.castMind=(()=>{
   for(const [k,way] of Object.entries(ways)){
    const d=a.def.drives?.[k],o=d&&way(a,s)
    if(!o)continue
-   const base=d.base??.1
    // What it is doing keeps some hold on it, or it would dither.
-   const weight=(base+(1-base)*near01(o.need)**(d.rise??1))*lean(a,k)*(w.why===k?1.2:1)*(w.why===k&&now<w.until?1.35:1)
+   const weight=weigh(d,o.need)*lean(a,k)*(w.why===k?1.2:1)*(w.why===k&&now<w.until?1.35:1)
    if(weight>most){most=weight;best={...o,why:k}}
   }
   w.weight=most;w.met=null
@@ -74,5 +75,5 @@ globalThis.castMind=(()=>{
  }
  // It has eaten what it caught.
  const fed=a=>{if(a.needs&&'food' in a.needs)a.needs.food=0}
- return {born,wish,fed,sorts,eats}
+ return {born,wish,weigh,lean,fed,sorts,eats}
 })()
