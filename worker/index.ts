@@ -22,6 +22,11 @@ import castTables from '../drizzle/0009_casts.sql?raw'
 import { casts } from './casts.js'
 import dinosaurs from '../public/casts/dinosaurs.json?raw'
 import beavers from '../public/casts/beavers.json?raw'
+import mammals from '../public/casts/mammals.json?raw'
+import birds from '../public/casts/birds.json?raw'
+import sealife from '../public/casts/sealife.json?raw'
+import reptiles from '../public/casts/reptiles.json?raw'
+import insects from '../public/casts/insects.json?raw'
 import castGuide from '../docs/casts.md?raw'
 import { gamesPage, guide as gameGuide } from './games-page.js'
 import gamesShell from '../source/games-page.html?raw'
@@ -31,7 +36,7 @@ import gameSample from '../examples/balloon-game.json?raw'
 import wild from '../public/wild.js?raw'
 const animals=species(wild),openTables=[fixTables,publicTables,castTables].join('\n--> statement-breakpoint\n')
 // Casts that ship with the game. They are written into the tables when they change.
-const ownCasts={dinosaurs,beavers}
+const ownCasts={dinosaurs,beavers,mammals,birds,sealife,reptiles,insects}
 export default {
  async fetch(request: Request, env: any) {
   const path = new URL(request.url).pathname

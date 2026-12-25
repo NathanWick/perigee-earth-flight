@@ -889,3 +889,15 @@ body:has(#padWheel:not([hidden])) #eventStrip{visibility:hidden}
 #rainResult p:not(:has(span:nth-of-type(2))){display:block}
 #rainResult span{color:#b3ccdb;text-align:right}
 #rainResult span:empty{display:none}
+/* What a creature is, the first time it is met (lore.js). */
+#loreCard:not([hidden]){position:fixed;left:var(--edge,18px);bottom:calc(env(safe-area-inset-bottom) + 110px);z-index:6;box-sizing:border-box;width:min(320px,42vw);max-height:calc(100dvh - 190px);overflow:hidden;padding:13px 15px;border-radius:18px;border:1px solid #8bd1da66;background:linear-gradient(150deg,#113648f5,#051725f0 70%);box-shadow:0 10px 28px #03121d38;color:#f2ffff;font:13px/1.35 Space,system-ui;pointer-events:none;animation:loreIn .35s ease-out}
+@keyframes loreIn{from{opacity:0;transform:translateY(12px)}}
+#loreCard small{display:block;color:#9edbdf;font-size:12px}
+#loreCard strong{display:block;font-size:20px;line-height:1.15;margin:3px 0 8px}
+#loreCard dl{margin:0;display:grid;gap:6px}
+#loreCard dt{color:#ffd275;font-weight:700;font-size:11px}
+#loreCard dd{margin:0}
+#fieldLore{margin:0 0 7px;color:#e2f3f5;font-size:12px;line-height:1.35}
+@media(pointer:coarse){#loreCard:not([hidden]){pointer-events:auto}}
+@media(max-height:540px),(max-width:760px){#loreCard:not([hidden]){width:min(250px,56vw);padding:9px 11px;font-size:12px}#loreCard strong{font-size:16px;margin-bottom:5px}#loreCard :is(.lives,.eats){display:none}#fieldLore{display:none}}
+@media(prefers-reduced-motion:reduce){#loreCard:not([hidden]){animation:none}}

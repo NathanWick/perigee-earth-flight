@@ -103,7 +103,7 @@ globalThis.colony=(()=>{
    const found=site(way,env,wood)
    if(!found)return null
    const [x,y]=way.along(found.s)
-   S={dice:(Math.round(place.at[0]*7+place.at[1]*13)|0)||1,t:0,day:0,s:found.s,water:round(env.level(x,y)),tops:[],beds:[],lodge:0,layer:0,made:0,mud:0,trees:[],pieces:[],members:[],next:1}
+   S={dice:(Math.round(place.at[0]*7+place.at[1]*13)|0)||1,t:0,day:0,s:found.s,water:round(env.level(x,y)),tops:[],beds:[],lodge:0,layer:0,made:0,mud:0,cover:0,trees:[],pieces:[],members:[],next:1}
    S.members=place.family.map((f,i)=>({who:f.who,size:f.size??1,born:f.size&&f.size<.9?-1.4*YEAR:-(3+2*hash(i+5))*YEAR,needs:{},seen:0,x:0,y:0,act:null,plan:[]}))
   }
   const [Dx,Dy,Ux,Uy]=way.along(S.s),crest=S.water+RISE
@@ -111,7 +111,7 @@ globalThis.colony=(()=>{
   columns.length=Math.min(columns.length,S.beds.length);columns.forEach((c,i)=>c.bed=S.beds[i])
   // The lodge stands in the pool above the dam, close under one bank.
   const den=way.along(S.s+17),bank=[Math.round(den[0]-den[3]*3.1),Math.round(den[1]+den[2]*3.1)],lodgeBed=env.level(...bank)-Math.max(0,env.depth(...bank)),lodgeTop=crest+1.0
-  const LODGE=110,pool=way.along(S.s+9)
+  const LODGE=110,COVER=170,pool=way.along(S.s+9)
   // How high each column is meant to come: the spillway stays lower.
   const caps=columns.map(c=>crest-(Math.abs(c.v)<=GAP?SPILL:0))
   const full=S.beds.reduce((n,b,i)=>n+Math.max(0,caps[i]-b),0)
@@ -146,13 +146,13 @@ globalThis.colony=(()=>{
   // A tree they can use: not drowned by the pool, not too thick, near water.
   const usable=wood.map(([x,y,z,h,lo,hi])=>{const at=way.find([x,y]);return {x,y,z,h,lo,hi,cost:Math.max(0,at.d-3)+Math.abs(at.s-S.s-6)*.45+Math.max(0,h-6)*2.2,d:at.d,s:at.s}})
    .filter(t=>t.d>3.6&&t.d<60&&t.z>S.water+.95&&t.h>=4&&Math.hypot(t.x-bank[0],t.y-bank[1])>4).sort((a,b)=>a.cost-b.cost)
-  const taken=new Set(S.trees.map(t=>t.x+','+t.y))
+  const spot=t=>Math.floor(t.x)+','+Math.floor(t.y),taken=new Set(S.trees.map(spot))
   const thick=t=>200*t.h*.022
   function pick(){
    while(true){
-    const t=usable.find(t=>!taken.has(t.x+','+t.y))
+    const t=usable.find(t=>!taken.has(spot(t)))
     if(!t)return null
-    taken.add(t.x+','+t.y)
+    taken.add(spot(t))
     if(env.stands&&!env.stands(t.x,t.y))continue
     const near=way.along(t.s),w=Math.atan2(near[1]-t.y,near[0]-t.x)+(roll()-.5)*1.1
     const q={x:t.x,y:t.y,z:t.z,h:t.h,lo:t.lo,hi:t.hi,way:round(w),cut:0,down:-1,peel:0}
@@ -180,23 +180,23 @@ globalThis.colony=(()=>{
   }
   // Into the dam, at its lowest place. Most lean on the side below the dam with
   // the thick end down, some brace the side of the pool, the rest lie along the
-  // top. Each keeps the place where it was put.
-  function build(p,i,now){
-   const c=columns[i],z=S.tops[i],kind=roll(),h=p.l*.5,ends=(m,d,pitch)=>{
+  // top. Each keeps the place where it was put. Once the wall holds, more go
+  // on wherever it still shows bare earth.
+  function build(p,i,now,cover){
+   const c=columns[i],z=cover?crest-.05-1.35*roll()**1.4:S.tops[i],kind=roll(),h=p.l*.5,slide=(roll()-.5)*.9,ends=(m,d,pitch)=>{
     const k=Math.cos(pitch),e=Math.sin(pitch)
     lay(p,[m[0]-d[0]*k*h,m[1]-d[1]*k*h,m[2]-e*h],[m[0]+d[0]*k*h,m[1]+d[1]*k*h,m[2]+e*h])
    }
-   const slide=(roll()-.5)*.9
    if(kind<.75){
     // Up the slope, towards the wall. side: 1 below the dam, -1 in the pool.
-    const side=kind<.58?1:-1,off=side*(.6+(crest-z)/SLOPE+.25*roll()),turn=(roll()-.5)*1.3,ux=Ux*side,uy=Uy*side
+    const side=kind<(cover?.66:.58)?1:-1,off=side*(.6+(crest-z)/SLOPE+.15*roll()),turn=(roll()-.5)*1.5,ux=Ux*side,uy=Uy*side
     const d=[ux*Math.cos(turn)-uy*Math.sin(turn),ux*Math.sin(turn)+uy*Math.cos(turn)]
-    ends([c.x-Ux*off-Uy*slide,c.y-Uy*off+Ux*slide,z+.09+p.r+.1*roll()],d,.45+.35*roll())
+    ends([c.x-Ux*off-Uy*slide,c.y-Uy*off+Ux*slide,z+.07+p.r+.12*roll()],d,.5+.3*roll())
    }else{
-    const turn=(roll()-.5)*.7,ux=-Uy,uy=Ux,off=(roll()-.5)*1.1
-    ends([c.x-Ux*off,c.y-Uy*off,z+.05+p.r+.12*roll()],[ux*Math.cos(turn)-uy*Math.sin(turn),ux*Math.sin(turn)+uy*Math.cos(turn)],(roll()-.5)*.22)
+    const turn=(roll()-.5)*.8,ux=-Uy,uy=Ux,off=(roll()-.5)*1.3
+    ends([c.x-Ux*off,c.y-Uy*off,S.tops[i]+.04+p.r+.14*roll()],[ux*Math.cos(turn)-uy*Math.sin(turn),ux*Math.sin(turn)+uy*Math.cos(turn)],(roll()-.5)*.22)
    }
-   p.s=Dam;p.at=now;delete p.by;S.made++;raise(i,.018+p.r*.42);version++
+   p.s=Dam;p.at=now;delete p.by;S.made++;if(cover)S.cover++;else raise(i,.018+p.r*.42);version++
   }
   function raise(i,n){
    S.tops[i]=Math.min(caps[i]+.06,round(S.tops[i]+n))
@@ -236,7 +236,7 @@ globalThis.colony=(()=>{
    return out
   }
   const go=(to,more)=>({do:'go',to:to.slice(0,2),...more})
-  const spot=i=>[columns[i].x+Ux*1.1,columns[i].y+Uy*1.1]
+  const foot=i=>[columns[i].x+Ux*1.1,columns[i].y+Uy*1.1]
   const home=()=>S.lodge>=LODGE*.6?[bank[0]-den[0]*0+(-Ux)*2.2,bank[1]+(-Uy)*2.2]:[pool[0]-pool[3]*2.7,pool[1]+pool[2]*2.7]
   const busy=i=>S.members.filter(m=>[m.act,...m.plan].some(a=>a?.tree===i&&a.do==='gnaw')).length
 
@@ -252,8 +252,8 @@ globalThis.colony=(()=>{
    const mate=S.members.find((o,j)=>j!==k&&o.act&&!['sleep','go'].includes(o.act.do))
    if(mate)say('company',m.needs.company??0,()=>[go([mate.x+.8,mate.y+.3]),{do:'groom',secs:240,met:'company'}])
    if(q.crafts.gnaw&&q.crafts.carry&&q.crafts.place&&age>300){
-    const missing=1-filled(),lodge=missing<.12&&S.lodge<LODGE?.55:0
-    if(missing>.004||lodge)say('build',Math.max(missing,lodge),()=>work(m,k,missing>.004&&(missing>=.12||roll()<.5||!lodge)))
+    const missing=1-filled(),lodge=missing<.12&&S.lodge<LODGE?.55:0,bare=missing<.12?.5*(1-S.cover/COVER):0
+    if(missing>.004||lodge||bare>.01)say('build',Math.max(missing,lodge,bare>.01?.15+bare:0),()=>work(m,k,missing>.004&&(missing>=.12||roll()<.5||!lodge&&bare<=0)?'wall':lodge&&(bare<=0||roll()<.6)?'lodge':'cover'))
    }
    return out
   }
@@ -266,11 +266,13 @@ globalThis.colony=(()=>{
   }
   // A trip for the dam or the lodge: a branch from a tree that lies, or mud from
   // the bed, or a turn at the next tree.
-  function work(m,k,dam){
+  function work(m,k,part){
+   const dam=part!=='lodge',cover=part==='cover'
    const q=kinds.get(m.who)
    let slot=0;if(dam)S.tops.forEach((z,i)=>{if(reached(i)<reached(slot)-1e-6)slot=i})
-   const goal=dam?spot(slot):[bank[0]-Ux*2.4,bank[1]-Uy*2.4]
-   if(dam&&S.made>12&&S.mud*2.6<S.made){
+   if(cover)slot=Math.floor(roll()*columns.length)
+   const goal=dam?foot(slot):[bank[0]-Ux*2.4,bank[1]-Uy*2.4]
+   if(part==='wall'&&S.made>12&&S.mud*2.6<S.made){
     const p=way.along(S.s+5+9*roll()),v=(roll()-.5)*3.6
     return [go([p[0]-p[3]*v,p[1]+p[2]*v]),{do:'dig',secs:90},go(goal,{mud:1}),{do:'pat',slot,secs:40,face:[columns[slot].x,columns[slot].y],mud:1}]
    }
@@ -280,7 +282,7 @@ globalThis.colony=(()=>{
     const {p,a}=best,most=Math.min(2.3,p.l),heavy=weight(p)>q.crafts.carry.kg||p.l>2.5
     p.by=k+1
     const [,b]=ends(p),side=[a[0]+(a[1]-b[1])*.25/p.l*1.4,a[1]+(b[0]-a[0])*.25/p.l*1.4]
-    return [go(side),{do:'cut',piece:p.id,secs:120+7000*p.r+(heavy?120:0),face:a.slice(0,2),chop:heavy?round(most):0},go(goal,{piece:p.id,laden:1}),{do:dam?'place':'roof',piece:p.id,slot,secs:q.crafts.place.seconds,face:dam?[columns[slot].x,columns[slot].y]:bank}]
+    return [go(side),{do:'cut',piece:p.id,secs:120+7000*p.r+(heavy?120:0),face:a.slice(0,2),chop:heavy?round(most):0},go(goal,{piece:p.id,laden:1}),{do:dam?'place':'roof',piece:p.id,slot,cover,secs:q.crafts.place.seconds,face:dam?[columns[slot].x,columns[slot].y]:bank}]
    }
    let i=S.trees.findIndex((t,i)=>t.down<0&&!t.gone&&busy(i)<1)
    if(i<0){if(!pick())return [{do:'idle',secs:600}];i=S.trees.length-1}
@@ -325,7 +327,7 @@ globalThis.colony=(()=>{
    }else if(a.do==='place'||a.do==='roof'){
     const p=piece(a.piece)
     // Others have built meanwhile, so it goes where the dam is lowest by now.
-    if(p?.s===Held){if(a.do==='roof'&&S.lodge<LODGE)roof(p,t);else{let i=a.slot;S.tops.forEach((z,j)=>{if(reached(j)<reached(i)-.05&&Math.abs(j-a.slot)<4)i=j});build(p,i,t)}}
+    if(p?.s===Held){if(a.do==='roof'&&S.lodge<LODGE)roof(p,t);else if(a.cover)build(p,a.slot,t,1);else{let i=a.slot;S.tops.forEach((z,j)=>{if(reached(j)<reached(i)-.05&&Math.abs(j-a.slot)<4)i=j});build(p,i,t)}}
    }else if(a.do==='pat'){S.mud++;raise(a.slot,.035);version++}
    else if(a.do==='eat'&&a.tree!=null){const q=S.trees[a.tree];if(q){q.peel=round(Math.min(1,q.peel+.12));version++}}
    if(a.met)m.needs[a.met]=a.part?Math.max(0,(m.needs[a.met]??0)-a.part):0
@@ -354,7 +356,10 @@ globalThis.colony=(()=>{
    if(S.made){
     const mended=S.members.length?1:2.4
     for(let n=0;n<mended;n++){const i=Math.floor(roll()*S.tops.length);S.tops[i]=round(Math.max(S.beds[i],S.tops[i]-.07*(S.tops[i]-S.beds[i])/(crest-deepest)))}
-    if(S.day%4===0){const old=S.pieces.filter(p=>p.s===Dam);if(old.length>150||!S.members.length&&old.length){S.pieces.splice(S.pieces.indexOf(old.reduce((a,b)=>a.at<b.at?a:b)),1)}}
+    // The oldest wood has rotted into the core. The flood takes some off the top.
+    const old=S.pieces.filter(p=>p.s===Dam).sort((a,b)=>a.at-b.at),gone=new Set(old.slice(0,Math.max(0,old.length-440,S.members.length||S.day%4?0:Math.min(2,old.length))))
+    if(gone.size)S.pieces=S.pieces.filter(p=>!gone.has(p))
+    if(S.day%9===0&&S.cover)S.cover--
     if(!S.members.length&&S.lodge&&S.day%9===0){const p=S.pieces.find(p=>p.s===Lodge);if(p)S.pieces.splice(S.pieces.indexOf(p),1);S.lodge--}
     settle();version++
    }
@@ -388,10 +393,10 @@ globalThis.colony=(()=>{
    while(S.t+DAY<=T-2*DAY){
     S.t=(S.day+1)*DAY;today(S.t)
     if(!S.members.length)continue
-    if(1-filled()>.01||S.day%5===0){
+    if(1-filled()>.01||S.day%5===0||S.cover<COVER){
      let p=S.pieces.find(p=>p.s<=Loose)
      if(!p){const t=pick();if(t){fell(t,S.trees.length-1,S.t);p=S.pieces.find(p=>p.s<=Loose)}}
-     if(p){const [u,v]=ends(p);lay(p,u,v);let i=0;S.tops.forEach((z,j)=>{if(reached(j)<reached(i))i=j});build(p,i,S.t);if(p.l>2.5)p.l=2.4;S.mud++}
+     if(p){const [u,v]=ends(p);lay(p,u,v);let i=0;S.tops.forEach((z,j)=>{if(reached(j)<reached(i))i=j});if(p.l>2.5)p.l=2.4;build(p,i,S.t,S.cover<COVER);S.mud++}
      for(let i=0;i<S.tops.length;i++)if(S.tops[i]<caps[i])raise(i,.05)
     }
    }
@@ -401,7 +406,7 @@ globalThis.colony=(()=>{
    if(!(T>S.t))return
    if(T-S.t>75*DAY){
     const stop=S.t+25*DAY
-    while(S.t<stop&&S.members.length&&(filled()<.985||S.lodge<LODGE))until(S.t+DAY)
+    while(S.t<stop&&S.members.length&&(filled()<.985||S.lodge<LODGE||S.cover<COVER))until(S.t+DAY)
     for(const p of S.pieces)if(p.by){if(p.s===Held)drop(p,Dx+Ux*4,Dy+Uy*4,S.t);delete p.by}
     for(const m of S.members){m.act=null;m.plan=[]}
     quiet(T)
@@ -442,7 +447,7 @@ globalThis.colony=(()=>{
  // What a save may hold. Anything else, and the family starts anew.
  function valid(S){
   const n=(...v)=>v.every(Number.isFinite),list=(a,most)=>Array.isArray(a)&&a.length<=most
-  return !!S&&typeof S==='object'&&n(S.dice,S.t,S.day,S.s,S.water,S.lodge,S.layer,S.made,S.mud,S.next)&&S.t>=0&&
+  return !!S&&typeof S==='object'&&n(S.dice,S.t,S.day,S.s,S.water,S.lodge,S.layer,S.made,S.mud,S.cover,S.next)&&S.t>=0&&
    list(S.tops,60)&&list(S.beds,60)&&S.tops.length===S.beds.length&&S.beds.length>2&&n(...S.tops,...S.beds)&&list(S.trees,2000)&&S.trees.every(t=>t&&n(t.x,t.y,t.z,t.h,t.lo,t.hi,t.way,t.cut,t.down,t.peel))&&
    list(S.pieces,2500)&&S.pieces.every(p=>p&&n(p.id,p.t,p.n,p.l,p.r,p.q,p.s,p.x,p.y,p.z,p.X,p.Y,p.Z,p.at)&&!!S.trees[p.t])&&
    list(S.members,12)&&S.members.every(m=>m&&typeof m.who==='string'&&n(m.size,m.born,m.seen,m.x,m.y)&&list(m.plan,12)&&m.needs&&typeof m.needs==='object')

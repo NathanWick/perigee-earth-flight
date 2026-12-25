@@ -10,7 +10,7 @@
 globalThis.scenes=(()=>{
  const key='perigee.scenes',shipped=['beavers'],NEAR=240,SEEN=86,TAU=2*Math.PI
  const vault=()=>globalThis.worldVault,round=(n,k=1000)=>Math.round(n*k)/k,near01=n=>Math.max(0,Math.min(1,n))
- let mesh=null,found=[],live=[],saved=null,woods=new Map(),checkedAt=0,actedAt=0,feltAt=0,feltFrom=null,lastDraw=0
+ let mesh=null,found=[],live=[],saved=null,woods=new Map(),met=new Set(),checkedAt=0,actedAt=0,feltAt=0,feltFrom=null,lastDraw=0
  const books=Promise.all(shipped.map(id=>globalThis.castBook?.load(id).catch(e=>{console.warn('Places',e);return null})))
   .then(list=>{for(const book of list)for(const place of book?.places||[])found.push({book,place});return found})
  // The page waits a moment for them, so that the land is laid only once.
@@ -18,13 +18,20 @@ globalThis.scenes=(()=>{
  books.then(()=>{if(mesh&&!live.length&&found.length&&!on.off)forge.relay()})
  const on={off:false}
 
- // Saved short: a row of numbers for each piece of wood and each tree.
- const Pieces=['id','t','n','l','r','q','s','x','y','z','X','Y','Z','at'],Trees=['x','y','z','h','lo','hi','way','cut','down','peel']
- const pack=S=>({...S,pieces:S.pieces.map(p=>[...Pieces.map(k=>k==='at'?Math.round(p.at):p[k]),p.by||0]),trees:S.trees.map(t=>[...Trees.map(k=>k==='down'?Math.round(t.down):t[k]),t.gone||0])})
+ // Saved short: a row of whole numbers for each piece of wood and each tree,
+ // in centimetres from the dam, tenths of a millimetre for thickness, minutes.
+ const Pieces={id:1,t:1,n:1,l:100,r:1e4,q:1e4,s:1,x:100,y:100,z:100,X:100,Y:100,Z:100,at:1/60},Trees={x:1e3,y:1e3,z:100,h:1e3,lo:1,hi:1,way:1e3,cut:1e3,down:1,peel:100}
+ const from={x:'x',X:'x',y:'y',Y:'y',z:'z',Z:'z'}
+ const short=(o,names,zero)=>Object.entries(names).map(([k,n])=>Math.round((o[k]-(zero[from[k]]||0))*n))
+ const long=(row,names,zero,last)=>{const o={};Object.entries(names).forEach(([k,n],i)=>o[k]=round(row?.[i]/n+(zero[from[k]]||0),1e4));const more=row?.[Object.keys(names).length];if(more)o[last]=more;return o}
+ function pack(S){
+  const zero={x:Math.round(S.trees[0]?.x||0),y:Math.round(S.trees[0]?.y||0),z:Math.round(S.water)}
+  return {...S,zero,pieces:S.pieces.map(p=>[...short(p,Pieces,zero),...p.by?[p.by]:[]]),trees:S.trees.map(t=>[...short(t,Trees,zero),...t.gone?[1]:[]])}
+ }
  function unpack(d){
-  if(!d||!Array.isArray(d.pieces)||!Array.isArray(d.trees))return null
-  const read=(names,last)=>row=>{const o=Object.fromEntries(names.map((k,i)=>[k,row?.[i]]));if(row?.[names.length])o[last]=row[names.length];return o}
-  return {...d,pieces:d.pieces.map(read(Pieces,'by')),trees:d.trees.map(read(Trees,'gone'))}
+  if(!d||!Array.isArray(d.pieces)||!Array.isArray(d.trees)||!d.zero||![d.zero.x,d.zero.y,d.zero.z].every(Number.isFinite))return null
+  const {zero,...S}=d
+  return {...S,pieces:d.pieces.map(r=>long(r,Pieces,zero,'by')),trees:d.trees.map(r=>long(r,Trees,zero,'gone'))}
  }
  function valid(data){
   return !!data&&typeof data==='object'&&!Array.isArray(data)&&Object.keys(data).length<=8&&Object.entries(data).every(([id,v])=>/^[a-z][A-Za-z\d]{1,23}$/.test(id)&&v&&typeof v==='object'&&
@@ -37,6 +44,7 @@ globalThis.scenes=(()=>{
  }
  function save(){
   if(!live.length&&!saved)return
+  read()
   for(const o of live)if(o.colony)saved[o.place.id]={from:o.from,low:o.low,state:pack(o.colony.state)}
   if(Object.keys(saved).length)vault()?.setItem(key,JSON.stringify(saved))
  }
@@ -57,6 +65,8 @@ globalThis.scenes=(()=>{
   }
   const list=[...out.values()].sort((a,b)=>a[0]-b[0]||a[1]-b[1]);woods.set(place.id,list);return list
  }
+ // One tree has one metre square of the map to itself.
+ const spot=t=>Math.floor(t.x)+','+Math.floor(t.y)
  const days=()=>globalThis.garden?.days||0
  // How light it is when the family's clock says t. It counts back from the
  // sky as it stands now, so a day that is skipped has its night as well.
@@ -84,7 +94,7 @@ globalThis.scenes=(()=>{
    if(!m.drawRiver(route.length,wide/2,Math.round((low+fall*length)*100),Math.round(low*100)))continue
    const o={book,place,low,from:was?.from??days(),laid:new Map(),cuts:new Map(),wants:new Map(),seen:-1,actors:new Map()}
    const list=woodAt(m,place)
-   o.env={level:(x,y)=>m.terrainLevel(x,y),depth:(x,y)=>m.waterDepth(x,y),trees:()=>list,light:light(o),stands:(x,y)=>o.cuts.has(x+','+y)||!m.treeCut(Math.floor(x),Math.floor(y))}
+   o.env={level:(x,y)=>m.terrainLevel(x,y),depth:(x,y)=>m.waterDepth(x,y),trees:()=>list,light:light(o),stands:(x,y)=>o.cuts.has(spot({x,y}))||!m.treeCut(Math.floor(x),Math.floor(y))}
    o.colony=colony.open(place,book.things,o.env,was?.state?unpack(was.state):null)
    if(!o.colony)continue
    live.push(o);work(o)
@@ -94,7 +104,7 @@ globalThis.scenes=(()=>{
  function work(o){
   const m=mesh,S=o.colony.state
   for(const t of S.trees){
-   const k=t.x+','+t.y,x=Math.floor(t.x),y=Math.floor(t.y),was=o.cuts.get(k)||0,now=t.gone?t.down>=0?3:was:t.down>=0?2:t.cut>0?1:0
+   const k=spot(t),x=Math.floor(t.x),y=Math.floor(t.y),was=o.cuts.get(k)||0,now=t.gone?t.down>=0?3:was:t.down>=0?2:t.cut>0?1:0
    if(now===1){
     // Bites all round the foot of the trunk, deeper with every turn at it.
     const bites=Math.floor(t.cut*26),had=o.bites?.get(k)||0
@@ -221,6 +231,8 @@ globalThis.scenes=(()=>{
      F.set(row(o,held,[[hx+Math.cos(g+Math.PI)*held.l*.1,hy+Math.sin(g+Math.PI)*held.l*.1,hz],[ex,ey,a.swims?Math.max(ez-.04,hz-.12):Math.max(ez,hz-.5*l)]]),at.i);at.i+=16;at.n++
     }
     if(Math.hypot(p.x-x,p.y-y)>range)return
+    // The first one that comes close is introduced, as in lore.js.
+    if(!met.has(a.t.name)&&a.t.lore&&Math.hypot(p.x-x,p.y-y)<16){met.add(a.t.name);globalThis.lore?.show({name:a.t.name,...a.t.lore})}
     push({id:0x5ce00000+(live.indexOf(o)<<8)+k,type:castBook.beast(o.book,a.t),name:a.t.name,scale:a.size,x:p.x,y:p.y,z:a.z,a:a.turn,phase:a.gait,motion:pace,graze:Math.max(0,a.graze),doze:a.doze,color:0,resident:true,publicPen:true},-3)
    })
   }
@@ -228,5 +240,5 @@ globalThis.scenes=(()=>{
  }
  const places=()=>live.map(({place:q,colony:c})=>({id:q.id,name:q.name,place:q.about||'A family at work',landmark:true,x:c.bank[0]+(c.site[0]-c.bank[0])*.4-14,y:c.site[1]-13,yaw:.75,tilt:-.1,icon:'M4 25q6-4 12 0t12 0M6 20l9-9M12 21l10-12M18 21l7-7M8 14l13 6'}))
  const name=(x,y)=>live.find(o=>Math.hypot(o.colony.site[0]-x,o.colony.site[1]-y)<70)?.place.name||''
- return {ready,lay,step,populate,save,valid,name,get places(){return places()},get live(){return live},get report(){return live.map(o=>({id:o.place.id,...o.colony.report}))}}
+ return {ready,lay,step,populate,save,valid,name,get places(){return places()},get live(){return live},unpack,get report(){return live.map(o=>({id:o.place.id,...o.colony.report}))}}
 })()
