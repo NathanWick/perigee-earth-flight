@@ -458,11 +458,11 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
  giantFS:`
  in vec3 point,metalTint;
  in float glow;
- uniform vec2 veil; // how much air is in front of it, and how bright it is
+ uniform vec3 veil; // how much air is in front of it, how bright it is, and how much of it shows
  out vec4 frag;
  void main(){
-  vec3 color=metalTint*mix(mix(vec3(.27,.37,.56),vec3(1.),veil.y),vec3(1.2),glow);
-  frag=vec4(mix(color,vec3(.50,.66,.84)*mix(.05,1.,veil.y),veil.x*(1.-.6*glow)),1.);
+  vec3 color=metalTint*mix(mix(vec3(.25,.34,.50),vec3(.91,.87,.80),veil.y),vec3(1.2),glow);
+  frag=vec4(mix(color,vec3(.50,.66,.84)*mix(.05,1.,veil.y),veil.x*(1.-.6*glow)),veil.z);
  }
  `,
  titanFS:`
@@ -1941,8 +1941,8 @@ async function buildRenderer(gl,fixedResolution=false){
   const crowd=typeof alpine!=='undefined'&&alpine.distantGiants?.(p,aspect,keepGiant,dropGiant)
   if(crowd?.length){
    set(shade);gl.bindVertexArray(null);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false)
-   for(const {shade:q,day} of crowd){
-    gl.uniform3fv(shade.loc.at,q.at);gl.uniformMatrix3fv(shade.loc.turn,false,[...q.long,...q.wide,0,0,0]);gl.uniform2f(shade.loc.veil,.25+.4*day,0)
+   for(const {shade:q,day,show} of crowd){
+    gl.uniform3fv(shade.loc.at,q.at);gl.uniformMatrix3fv(shade.loc.turn,false,[...q.long,...q.wide,0,0,0]);gl.uniform2f(shade.loc.veil,(.25+.4*day)*show,0)
     gl.drawArrays(gl.TRIANGLE_STRIP,0,4)
    }
    gl.depthMask(true);gl.disable(gl.BLEND)
@@ -1950,10 +1950,14 @@ async function buildRenderer(gl,fixedResolution=false){
    for(const q of crowd){
     const own=giantMeshes.get(q.id);if(!own?.count)continue
     gl.uniformMatrix3fv(giant.loc.turn,false,q.turn);gl.uniform3fv(giant.loc.at,q.at)
-    // The air is some 8 km deep. The larger it is drawn, the more it stands above it.
-    const air=8000*(1-Math.exp(-p.h/8000))/Math.max(p.h,1)*q.d/q.size
-    gl.uniform2f(giant.loc.veil,.8*(1-Math.exp(-air/95000)),q.day)
-    gl.bindVertexArray(own.vao);gl.drawArrays(gl.TRIANGLES,0,own.count)
+    // The air is some 8 km deep.
+    const air=8000*(1-Math.exp(-p.h/8000))/Math.max(p.h,1)*q.d
+    gl.uniform3f(giant.loc.veil,.8*(1-Math.exp(-air/95000)),q.day,q.show)
+    gl.bindVertexArray(own.vao)
+    // One that fades is drawn into the depth first, so that its far side doesn't show through.
+    if(q.show<1){gl.colorMask(false,false,false,false);gl.drawArrays(gl.TRIANGLES,0,own.count);gl.colorMask(true,true,true,true);gl.depthFunc(gl.LEQUAL);gl.enable(gl.BLEND)}
+    gl.drawArrays(gl.TRIANGLES,0,own.count)
+    if(q.show<1){gl.disable(gl.BLEND);gl.depthFunc(gl.LESS)}
    }
    gl.bindVertexArray(null)
   }

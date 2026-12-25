@@ -78,7 +78,7 @@ frame(down+250);assert(giants.near().some(o=>o.id===1&&o.hp===4))
 console.log('CPU and GPU mesh picking, armor, cooldown, 4 crown hits, fixed aim, evasion, damage, death and regeneration passed')
 let population=0
 for(let id=50000000;id<50010000;id++)population+=Number(giants.wildCell(id))
-assert(population>100&&population<220)
+assert(population>8&&population<32,'they are rare: '+population)
 console.log('Wild territories per 10000 cells',population)
 const before=s.pos.slice()
 helios.open()
