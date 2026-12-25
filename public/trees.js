@@ -313,11 +313,15 @@ globalThis.treeline=(()=>{
 
  // Leaf sprays are painted once. Red is brightness, green how yellow a leaf
  // is, blue marks the twig. The colour itself comes from the date.
- function paintLeaves(size){
+ function paintLeaves(size,only){
   const canvas=document.createElement('canvas');canvas.width=canvas.height=size
   const pen=canvas.getContext('2d',{willReadFrequently:true}),layers=[]
   const ink=(b,h)=>`rgb(${Math.round(255*sat(b))},${Math.round(255*sat(h))},0)`
+  // No line may be thinner than a pixel of its picture, or it falls apart
+  // into specks. A small picture has fewer shoots instead.
+  const thin=1.1/size
   for(let id=0;id<LEAF_KINDS;id++){
+   if(only!=null&&id!==only)continue
    const r=dice(id*71+5);pen.setTransform(1,0,0,1,0,0);pen.clearRect(0,0,size,size)
    // The stem starts at the middle of the first row.
    pen.setTransform(size,0,0,size,size/2,0);pen.lineCap='round';pen.lineJoin='round'
@@ -373,18 +377,19 @@ globalThis.treeline=(()=>{
    else if(id===Leaf.twigs){
     // What is left of a spray when its leaves are down. Shoots leave a stem
     // on alternate sides, and each has shoots of its own.
+    let count=0
     const shoot=(x,y,a,long,w,depth)=>{
-     let from=[x,y];const n=depth?6:3
+     const own=count++,least=depth>1?0:depth?own%2?32:64:[128,256,512][own%3];let from=[x,y];const n=depth?6:3
      for(let i=1;i<=n;i++){
-      a+=(r()-.5)*.30;const to=[Math.max(-.485,Math.min(.485,from[0]+Math.cos(a)*long/n)),Math.min(.985,from[1]+Math.sin(a)*long/n)]
-      pen.strokeStyle=ink(within(.35,.8)+.12*(1-depth/2),.3);pen.lineWidth=w*(1-.6*i/n);pen.beginPath();pen.moveTo(...from);pen.lineTo(...to);pen.stroke()
+      a+=(r()-.5)*.30;const to=[from[0]+Math.cos(a)*long/n,from[1]+Math.sin(a)*long/n];if(Math.abs(to[0])>.485||to[1]>.985||to[1]<0)return
+      pen.strokeStyle=ink(within(.35,.8)+.12*(1-depth/2),.3);pen.lineWidth=Math.max(thin,w*(1-.6*i/n));pen.beginPath();pen.moveTo(...from);pen.lineTo(...to);if(size>=least)pen.stroke()
       if(depth)for(const side of depth>1?[-1,1]:[i%2?1:-1])shoot(...to,a+side*within(.45,.95),long*within(.42,.62)*(1-.45*i/n),w*.62,depth-1)
       from=to
      }
     }
-    shoot(0,0,Math.PI/2,.93,.021,2);shoot(-.02,.03,Math.PI/2+.62,.52,.014,1);shoot(.02,.03,Math.PI/2-.62,.52,.014,1)
+    shoot(0,0,Math.PI/2,.86,.021,2);shoot(-.02,.03,Math.PI/2+.62,.52,.014,1);shoot(.02,.03,Math.PI/2-.62,.52,.014,1)
    }
-   else if(id===Leaf.switches){for(let i=0;i<9;i++){const x=within(-.43,.43),end=Math.max(-.47,Math.min(.47,x+.34*(r()-.5))),long=within(.5,.99);pen.strokeStyle=ink(within(.4,.85),.3);pen.lineWidth=within(.009,.019);pen.beginPath();pen.moveTo(x*.3,0);pen.bezierCurveTo(x*.9,long*.25,x+.2*(r()-.5),long*.65,end,long);pen.stroke()}}
+   else if(id===Leaf.switches){for(let i=0;i<9;i++){const x=within(-.43,.43),end=Math.max(-.47,Math.min(.47,x+.34*(r()-.5))),long=within(.5,.99);pen.strokeStyle=ink(within(.4,.85),.3);pen.lineWidth=Math.max(thin,within(.009,.019));pen.beginPath();pen.moveTo(x*.3,0);pen.bezierCurveTo(x*.9,long*.25,x+.2*(r()-.5),long*.65,end,long);if(size>=[0,64,128,0,64,64,32,32,128][i])pen.stroke()}}
    else if(id===Leaf.fern){
     // Pairs of leaflets, long at the foot and short at the tip, each toothed.
     stem([0,0],[0,.985],.018)
@@ -423,6 +428,13 @@ globalThis.treeline=(()=>{
    layers.push(pen.getImageData(0,0,size,size).data)
   }
   return layers
+ }
+ // Bare twigs are drawn afresh for each size. Averages of lines are specks.
+ function drawn(id,size){
+  const levels=[];for(let s=size;s>=16;s>>=1)levels.push(paintLeaves(s,id)[0])
+  const sum=[0,0,0];let n=0;for(let i=0;i<levels[0].length;i+=4)if(levels[0][i+3]>200){for(let k=0;k<3;k++)sum[k]+=levels[0][i+k];n++}
+  for(const d of levels)for(let i=0;i<d.length;i+=4)if(d[i+3]<8){for(let k=0;k<3;k++)d[i+k]=sum[k]/n}
+  return levels.concat(shrink(levels.pop(),16))
  }
  // Smaller copies keep the same share of leaf, or trees would thin out with
  // distance. Colour spreads under the edges, so nothing turns dark there.
@@ -953,7 +965,7 @@ globalThis.treeline=(()=>{
   const sharp=gl.getExtension('EXT_texture_filter_anisotropic')
   const crisp=n=>{if(sharp)gl.texParameterf(gl.TEXTURE_2D_ARRAY,sharp.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(n,gl.getParameter(sharp.MAX_TEXTURE_MAX_ANISOTROPY_EXT)))}
   array(LEAVES,side,LEAF_KINDS,gl.RGBA8,gl.CLAMP_TO_EDGE);crisp(4)
-  paintLeaves(side).forEach((data,i)=>shrink(data,side).forEach((d,k)=>gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,k,0,0,i,side>>k,side>>k,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(d.buffer,d.byteOffset,d.length))))
+  paintLeaves(side).forEach((data,i)=>(i===Leaf.twigs||i===Leaf.switches?drawn(i,side):shrink(data,side)).forEach((d,k)=>gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,k,0,0,i,side>>k,side>>k,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(d.buffer,d.byteOffset,d.length))))
   // Red is light and shade, which the eye follows more than the direction.
   const pack=globalThis.texturePack?.(gl)||null,care=[4,1,1,2]
   pack?.swap(gl.TEXTURE_2D_ARRAY,gl.getParameter(gl.TEXTURE_BINDING_2D_ARRAY),side,side,{unit:LEAVES,count:LEAF_KINDS,care})
@@ -1471,5 +1483,5 @@ globalThis.treeline=(()=>{
    }}
   return globalThis.stand=self
  }
- return {attach,middle,grow,kinds,paintLeaves,lighting,barkInk:barkInk('crowns')}
+ return {attach,middle,grow,kinds,paintLeaves,shrink,drawn,lighting,barkInk:barkInk('crowns')}
 })()
