@@ -568,6 +568,13 @@ its own starts with the last choice. The shared world never takes a player's sky
 - Next event is N, or RB on a controller, and only while the map is in map mode. In edit mode those keys keep their old use.
 - Run `node source/test-event-atlas.mjs`, `node source/test-event-watch.mjs` and `node source/test-flood-soil.mjs`.
 
+## Solids, liquids and gases
+
+- `public/matter.js` holds the one table of how things turn into each other. `soils` says how ground drinks and dries, `water` holds every number for freezing, thawing and drying, and `change` answers `frozen(t)`, `thaw(t)`, `slow(t)` (how much longer drying takes in that weather) and `burn(area, power)`. Don't type such a number anywhere else. `source/matter.mjs` writes what the engine needs to `source/matter.h` (`--check` in the tests), and `source/ground.h` reads it.
+- Rain soaks the ground (`damp` layer in `public/atmosphere.js`). A row wetter than `water.enough` gives one cloud after `water.back` of its drying time, with `water.gives` of a full cloud. That rain soaks less, so the round dies out by itself. It follows from the saved row, so nothing new is saved and a skipped week gives the same rain.
+- `matter.pass(amount, has, room, keeps)`, in the engine `matter::pass`, is the rule for whatever flows from one to another: what is given, what arrives, what is lost. Counted goods use `makings.deal`, which knows `lost`, `every` (with `makings.pace`) and `fine` rows for what flows between two holders. Rivers, floods and snow keep their own movement.
+- Check with `node source/test-matter.mjs`, `test-dated-weather.mjs` and `test-game-cast.mjs`.
+
 ## Build 275 · Smoke, fallout and storms last 10 to 30 minutes
 
 - `lifetime(kind,g)` in `public/atmosphere.js` still holds every length, in seconds of world clock: smoke 5 to 30 minutes by power, ash and fallout 18 to 30, a tornado's cloud 20. This replaces the shorter times of build 270.

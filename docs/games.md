@@ -233,6 +233,8 @@ scene:{
 
 - Any actor and the player can own things: `has` at the start, `room` as the most that fits. `makes` fills a shelf again by itself. `shows` writes the stock beside the `mark`.
 - In a deal each side `gives`. The other side gets just that, unless `gets` says what it turns into on the way. `left` is what is left over with someone: peel, dung, ash. In a plain sale nothing appears and nothing is lost.
+- `lost` is how much of what a side gives goes nowhere. A vampire that drains 3 life and keeps 2 is `drain:{part:true,every:1,what:{gives:{life:3},lost:{life:1}}}`.
+- `every` is how many seconds pass between two such deals while the same two stay together. Without it a `stay` rule deals twice a second.
 - It happens whole or not at all. With `part:true` it takes what there is, so a thief leaves with less from a poor man.
 - `{deal:'sale',from:'who',with:'what',times:2}`: `from` and `with` may also be `player`.
 - `mine` copies what the player holds into the game's numbers, for `show`, `if` and `guide`.

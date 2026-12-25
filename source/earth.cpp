@@ -202,6 +202,7 @@ float reliefBias=0,widthBias=0,frostBias=0,valleyBias=0;
 #include "district.h"
 #include "impact-area.h"
 #include "kinds.h"
+#include "matter.h"
 #include "framework.h"
 #include "motorcar.h"
 #include "metro.h"

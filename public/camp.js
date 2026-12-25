@@ -290,12 +290,13 @@ const fieldcraft=(()=>{
    notify('Plank ready · Aim at water or another plank · '+(pad.using?pad.legend('RT'):'Click'))
    return
   }
-  pay(needs)
+  // The bench keeps nothing: what goes in comes out as something else.
+  const tool=typeof gives==='string'||r.care
+  if(!makings.deal({who:{gives:unlimited()?{}:needs,gets:tool?{}:gives}},pocket,makings.holder()).ok)return
   if(r.care)toolCare.make(r.care)
-  else if(typeof gives==='string')goods[gives]=true
-  else for(const k in gives)gain(k,gives[k])
-   globalThis.recipePin?.made(key)
-   $('result').textContent=label+(r.care?.mend?' · ':' crafted · ')+r.says
+  else if(tool)goods[gives]=true
+  globalThis.recipePin?.made(key)
+  $('result').textContent=label+(r.care?.mend?' · ':' crafted · ')+r.says
   save();stock()
  }
  function useCraft(i,mode='Dig'){
