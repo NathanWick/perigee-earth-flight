@@ -54,7 +54,7 @@ float height(double x,double y,float rock){
  const float u=x-zeroX,v=y-zeroY,d=bank(u,v);
  if(d<=0)return 0;
  const float r=root(u*u+v*v);
- return mix(level*sm(0,2.5f,d),rock,sm(reach,reach+blend,r)*sm(0,80,d));
+ return mix(level*sm(.8f,2.6f,d),rock,sm(reach,reach+blend,r)*sm(0,80,d));
 }
 float depth(double x,double y,float ocean){return near(x,y)?mn(3.2f,.35f-.12f*bank(x-zeroX,y-zeroY)):ocean;}
 V water(double x,double y,V sea){
@@ -69,7 +69,7 @@ V placed(float p,float q,float z){return {p*turnC-q*turnS,p*turnS+q*turnC,z};}
 float fallen(float u,float v,U id){
  if(front<0)return 0;
  const float d=root(sq(u-burstX)+sq(v-burstY));
- if(d>ruin*(.82f+.36f*rand1(id+31)))return 0;
+ if(d>ruin*(.88f+.24f*rand1(id+31)))return 0;
  const float t=sat((front-d)/(343*(1.1f+.9f*rand1(id+32))));
  return t*t*(3-2*t);
 }

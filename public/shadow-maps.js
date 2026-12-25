@@ -85,7 +85,7 @@ globalThis.shadowMaps=(gl,m,small)=>{
  })
  const cameraRows=new Float32Array(12),slopes=new Float32Array(6)
  const lampSlots=new Int32Array(16),held=Array(slots).fill(null)
- let version=0,frame=0,scenery=0,lastFar=-99,view,casts=0,flash
+ let version=0,frame=0,scenery=0,lastFar=-99,view,casts=0,flash,folk=false,lately=0
  function sync(){
   let changed=0
   for(let i=0;i<7;i++){
@@ -183,6 +183,7 @@ globalThis.shadowMaps=(gl,m,small)=>{
  // sideways for each metre that it climbs.
  function flashlight(s){
   if(!s.close||s.slope.some(n=>!Number.isFinite(n))||Math.hypot(...s.slope)>9)return null
+  lately=frame;if(!folk){folk=true;m.flashFolk?.(1)}
   if(!flash){
    const texture=gl.createTexture()
    gl.activeTexture(gl.TEXTURE15);gl.bindTexture(gl.TEXTURE_2D_ARRAY,texture)
@@ -233,6 +234,7 @@ globalThis.shadowMaps=(gl,m,small)=>{
   // Returns to the caller's framebuffer state only when something drew.
   update(s,layers,fresh,lamps,program){
    frame++
+   if(folk&&frame-lately>30){folk=false;m.flashFolk?.(0)}
    gl.activeTexture(gl.TEXTURE15)
    const changed=sunlight(s,layers,fresh)
    lamplight(lamps,changed|(s.rockStamp!==this.rockStamp?1:0))

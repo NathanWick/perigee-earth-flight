@@ -863,7 +863,7 @@ globalThis.worldEvents=(()=>{
    // Whatever explodes makes the same wind and the same heat, by its size.
    // A cone that rises out of the ground is slower than a bomb or a rock.
    // forge.js fells the forest by the same sizes (windOf).
-   q.wave=globalThis.shockwave?.add({x,y,r:kind===3?r*.45:r,burst:q.burst||0,rate:speed,age:q.time-dt})?.id
+   q.wave=globalThis.shockwave?.add({x,y,r:kind===3?r*.45:r,burst:q.burst||0,rate:speed,age:q.time-dt,clock:q.clock&&(()=>event&&sites().includes(q)?q.time:null)})?.id
    q.steam=boil(m,q)
    if(kind===2||q.water<.3&&!q.wild&&!q.fragment)globalThis.wildfire?.blast(x,y,r,power,{...hot,name:kind===2?'Firestorm':'Fire',cause:['','meteor impact','nuclear burst','volcano'][kind],heat:kind===2?1:.5})
   }
@@ -1024,8 +1024,8 @@ globalThis.worldEvents=(()=>{
   }
   if(t>(kind===2?29:sliding(q)?9:1.2)&&kind!==6)q.aim=false
   const path=drop||q.direction,rangeArg=kind===2&&t<leaving&&!q.waits?q.height:toward
-  if(q!==lead){if(kind<=3)m.showerPose(q.x,q.y,q.z,...path,r,t,rangeArg,q.water,kind)}
-  else m.eventPose(kind>=8?0:kind,q.x,q.y,q.z,...path,r,t,rangeArg,q.water)
+  if(q!==lead){if(kind<=3&&!q.waits)m.showerPose(q.x,q.y,q.z,...path,r,t,rangeArg,q.water,kind)}
+  else m.eventPose(kind>=8||q.waits?0:kind,q.x,q.y,q.z,...path,r,t,rangeArg,q.water)
   if(kind===2&&rangeArg)m.eventPlane(planeAlong(q)*q.approach-(q.planeOffset||0),q.approach,canopyAt(q.age))
   const range=Math.hypot(d,ground+(t>=0&&q.burst||0))
   // Light arrives on contact. The sound, visible front and optional
@@ -1337,7 +1337,7 @@ globalThis.worldEvents=(()=>{
  const luminous=q=>q.kind===2||q.kind===1&&!q.wild&&solid()
  function exposure(p){
   const main=event?.sites?[event,...event.sites].find(q=>luminous(q)&&!q.gone&&q.time>=0):event
-  if(!main||!luminous(main)||main.time<0||!p.walk||p.mirror||!p.basis||globalThis.godMode?.active)return
+  if(!main||!luminous(main)||main.time<0||!p.walk&&!p.vantage||p.mirror&&!p.vantage||!p.basis||globalThis.godMode?.active)return
   // As much longer as the fireball itself (blast.js).
   const t=main.time/main.speed/1.5
   if(t<1.6){
@@ -1510,7 +1510,7 @@ globalThis.worldEvents=(()=>{
  // the land comes back as loose puffs.
  function atmosphere(p){
   const q=event,layers=[],puffs=[]
-  if(!q||suspended||(!p.walk||p.mirror)&&!p.godSurvey||!p.basis)return
+  if(!q||suspended||(!p.walk||p.mirror)&&!p.godSurvey&&!p.vantage||!p.basis)return
   const finish=()=>({sheets:layers.filter(Boolean),puffs})
   if(solid()){
    // Volumes draw the blasts themselves. Sprites keep the trail of whatever

@@ -128,24 +128,25 @@ void draw(){
    gable(site.at(zeroX+at.x,zeroY+at.y,level),placed(half,0,0),placed(0,n.hq,0),-.2f,mix(n.eave,.5f,down),mix(n.ridge,1.1f+.5f*rand1(n.id+15),down),.14f,wall,tile,false);
   }
  }
- // Stone quays hold the rivers in, with a path along the top.
+ // Stone quays hold the rivers in, with a path along the top. They stand a
+ // little out into the water, so the slope of the ground stays behind them.
  if(!shadowPass)for(int k=0;k<nRivers&&count<CAP-170000;k++){
   const auto &w=rivers[k];const float du=w.u-w.x,dv=w.v-w.y,len=root(du*du+dv*dv);if(len<1)continue;
   const V f{du/len,dv/len,0};
   for(int s=-1;s<=1;s+=2){
    V last{};bool held=false;float step=12;
    for(float t=-9;t<len+9;t+=step){
-    const float m=sat(t/len);V a{w.x+f.x*t-s*f.y*mix(w.from,w.to,m),w.y+f.y*t+s*f.x*mix(w.from,w.to,m),0};
+    const float m=sat(t/len);const float off=mix(w.from,w.to,m)-1.5f;V a{w.x+f.x*t-s*f.y*off,w.y+f.y*t+s*f.x*off,0};
     const float d=root(sq(a.x-u)+sq(a.y-v)+sq(h));
     step=d<700?9.f:d<2000?24.f:60.f;
-    const bool good=d<4200&&sq(a.x)+sq(a.y)<sq(reach+200)&&bank(a.x,a.y)>-1.2f;
+    const bool good=d<4200&&sq(a.x)+sq(a.y)<sq(reach+200)&&bank(a.x,a.y)>-2.7f;
     if(good&&held&&(visibleCam(modelCam(site.at(zeroX+a.x,zeroY+a.y,level)),70))){
      fade=fog(d);
      const V in{-s*f.y,s*f.x,0},p=site.at(zeroX+last.x,zeroY+last.y,0),q=site.at(zeroX+a.x,zeroY+a.y,0),top{0,0,level+.12f},low{0,0,-1.6f};
      const V stone=mix(rgb(0x8a877c),rgb(0x747468),rand1(U(k*977+int(t/9))));
      auto quad=[&](V a,V b,V c,V d,V col){surface(a,b,c,col);surface(a,c,d,col);};
-     if(s>0){quad(q+low,p+low,p+top,q+top,stone);quad(q+top,p+top,p+top+in*3.6f,q+top+in*3.6f,rgb(0xa39d8c));}
-     else{quad(p+low,q+low,q+top,p+top,stone);quad(p+top,q+top,q+top+in*3.6f,p+top+in*3.6f,rgb(0xa39d8c));}
+     if(s>0){quad(q+low,p+low,p+top,q+top,stone);quad(q+top,p+top,p+top+in*5.1f,q+top+in*5.1f,rgb(0xa39d8c));}
+     else{quad(p+low,q+low,q+top,p+top,stone);quad(p+top,q+top,q+top+in*5.1f,p+top+in*5.1f,rgb(0xa39d8c));}
     }
     last=a;held=good;
    }

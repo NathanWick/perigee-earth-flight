@@ -23,10 +23,11 @@ globalThis.shockwave=(()=>{
  const reach=r=>Math.min(farthest,47*r)
  const range=(w,x,y,h=0)=>Math.hypot(x-w.x,y-w.y,h-w.burst)
  // burst: height above the ground. rate: how fast its clock runs. age: below
- // zero for one that goes off within the step that is about to follow.
- function add({x,y,r,burst=0,rate=1,age=0}){
+ // zero for one that goes off within the step that is about to follow. clock:
+ // the age of a blast that keeps to a story's time, or null once it is over.
+ function add({x,y,r,burst=0,rate=1,age=0,clock=null}){
   if(![x,y,r,burst,age].every(Number.isFinite)||r<=0)return null
-  const w={x,y,r,burst,rate,age,before:age,id:++serial,met:new Set()}
+  const w={x,y,r,burst,rate,age,clock,before:age,id:++serial,met:new Set()}
   if(waves.length>=slots){
    // A shower has more strikes than slots. The weakest one gives way.
    const least=waves.reduce((a,b)=>b.r*(1-b.age/60)<a.r*(1-a.age/60)?b:a)
@@ -53,7 +54,7 @@ globalThis.shockwave=(()=>{
   if(!waves.length||globalThis.eventWatch?.held?.('strikes'))return
   if(jump||q.trip||(q.body||0)!==(globalThis.groundId||0))return clear()
   clock+=dt
-  for(const w of everything()){w.before=w.age;w.age+=dt*w.rate}
+  for(const w of everything()){w.before=w.age;const told=w.clock?.();w.age=told==null?w.age+dt*w.rate:Math.max(w.age,told)}
   for(const list of [waves,echoes])for(let i=list.length;i--;)if(list[i].age>reach(list[i].r)/speed+linger)list.splice(i,1)
   if(waves.length>1)meet()
   publish()
@@ -154,6 +155,18 @@ globalThis.shockwave=(()=>{
  // The front that reached the player since the last call. Several steps can
  // pass between two frames.
  function take(){const hit=struck;struck=null;return hit}
+ // The hardest wind of a front that came by here in the last `span` seconds,
+ // [east, north, up], or null. The push itself lasts less than a second, so
+ // whoever looks only now and then, or on a slow computer, would miss it.
+ function passed(x,y,h=0,span=.3){
+  let best=null,top=0
+  for(const w of everything()){
+   const d=range(w,x,y,h),t=(w.age-d/speed)/(w.rate||1),wind=peak(w.r,d)
+   // A slow frame can be longer than the asker knows.
+   if(t>=0&&t<=Math.max(span,1.5*(w.age-w.before)/(w.rate||1))&&wind>top){top=wind;best=[wind*(x-w.x)/Math.max(1,d),wind*(y-w.y)/Math.max(1,d),0]}
+  }
+  return best
+ }
  // Whether air may be moving here now. Cheap enough to ask for every object.
  function near(x,y,h=0){
   for(const w of everything()){
@@ -215,5 +228,5 @@ globalThis.shockwave=(()=>{
   }
   return out.sort((a,b)=>b[0]-a[0]).slice(0,most).map(e=>e[1])
  }
- return {add,step,clear,crossed,carried,sweep,born,take,near,due,rings,bends,peak,shreds,push,reach,speed,linger,get active(){return waves.length>0},get waves(){return waves},get echoes(){return echoes}}
+ return {add,step,clear,crossed,passed,carried,sweep,born,take,near,due,rings,bends,peak,shreds,push,reach,speed,linger,get active(){return waves.length>0},get waves(){return waves},get echoes(){return echoes}}
 })()

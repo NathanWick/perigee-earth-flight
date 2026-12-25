@@ -826,11 +826,14 @@ globalThis.blastPass=(gl,small,bare=false)=>{
   uniform highp sampler2DArrayShadow flash;
   uniform vec4 flashFrame;      // the eye in the map and one over its width
   uniform vec4 flashTilt;       // sideways per metre of climb, texels to spread an edge, depth scale
-  float open1(vec3 p,float spread){
-   vec2 q=(p.xy-flashTilt.xy*p.z)*flashFrame.w+.5;float ref=p.z*flashTilt.w+.5,sum=0.;
+  // Each tap compares with its own point on the lit face, so light that
+  // grazes a wall cannot stripe it.
+  float open1(vec3 p,vec3 n,float spread){
+   vec2 q=(p.xy-flashTilt.xy*p.z)*flashFrame.w+.5;float sum=0.,facing=dot(n,vec3(flashTilt.xy,1.));
+   vec2 lean=-n.xy/(max(abs(facing),.04)*(facing<0.?-1.:1.));
    for(int i=0;i<TAPS;i++){
-    float a=2.39996*float(i),r=sqrt((float(i)+.5)/float(TAPS))*spread;
-    sum+=texture(flash,vec4(q+r*vec2(cos(a),sin(a)),0.,ref));
+    float a=2.39996*float(i),r=sqrt((float(i)+.5)/float(TAPS))*spread;vec2 o=r*vec2(cos(a),sin(a));
+    sum+=texture(flash,vec4(q+o,0.,(p.z+clamp(dot(lean,o)/flashFrame.w,-.9,.9))*flashTilt.w+.5));
    }
    return 1.-sum/float(TAPS);
   }
@@ -885,8 +888,14 @@ globalThis.blastPass=(gl,small,bare=false)=>{
      float fall=1./(1.+(gap*gap)/(lamp[k].w*lamp[k].w));
      if(!sky){
       float face=mix(mix(.22,1.,clamp(dot(N,L)*1.15+.12,0.,1.)),.72,smoothstep(1500.,6000.,d));
+      float mapped=0.;
+      if(k==0&&flashFrame.w>0.){
+       vec3 p=P+N*.045+L*.05+flashFrame.xyz;
+       mapped=within(p);
+       if(mapped>0.)face*=mix(1.,mix(.035,1.,open1(p,N,flashTilt.z)),mapped);
+      }
       #ifndef LITE
-      if(mood.w>0.&&power*fall>.05){
+      if(mood.w>0.&&mapped<1.&&power*fall>.05){
        // Walk from the surface toward the light through the depth picture.
        float block=0.,len=min(gap*.6,.16*d+20.);
        for(float i=0.;i<9.;i++){
@@ -898,14 +907,9 @@ globalThis.blastPass=(gl,small,bare=false)=>{
         float s=texelFetch(depth,ivec2(at*vec2(textureSize(depth,0))),0).r,deep=s>0.?.05/s:1e9;
         if(deep<v.z*.994-.05&&deep>v.z*.8-3.){block=1.;break;}
        }
-       face*=1.-.82*block*mood.w*smoothstep(2.,5.,d);
+       face*=1.-.82*block*mood.w*(1.-mapped)*smoothstep(2.,5.,d);
       }
       #endif
-      if(k==0&&flashFrame.w>0.){
-       vec3 p=P+N*.045+L*.05+flashFrame.xyz;
-       float near2=within(p);
-       if(near2>0.)face*=mix(1.,mix(.035,1.,open1(p,flashTilt.z)),near2);
-      }
       more+=paint*shine[k].rgb*fall*face;
      }
      #ifndef LITE

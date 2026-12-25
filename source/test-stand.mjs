@@ -86,6 +86,15 @@ const {treeline}=Function('globalThis',readFileSync('public/trees.js','utf8')+';
 let on=0
 assert.equal(treeline.attach({getParameter:()=>16,MAX_COMBINED_TEXTURE_IMAGE_UNITS:1},{standFill(){},standOn(){on++}}),null)
 assert.equal(on,0)
+// Bare twigs stay whole lines in every size of their picture. A line thinner
+// than a pixel breaks into specks, which look like grain in the crown.
+{
+ let size=0,thinnest=9,lines=0
+ const pen=new Proxy({stroke(){lines++;thinnest=Math.min(thinnest,this.lineWidth*size)},getImageData:(x,y,w,h)=>({data:new Uint8ClampedArray(w*h*4).fill(255)}),createLinearGradient:()=>({addColorStop(){}})},{get:(t,k)=>k in t?t[k]:()=>{}})
+ const canvas={getContext:()=>pen,set width(n){size=n}},page=Function('globalThis','document',readFileSync('public/trees.js','utf8')+';return globalThis.treeline')({},{createElement:()=>canvas})
+ for(const kind of [12,13])assert.deepEqual(page.drawn(kind,512).map(d=>Math.sqrt(d.length/4)),[512,256,128,64,32,16,8,4,2,1])
+ assert(lines>200&&thinnest>=1,'twigs of '+thinnest+' pixels fall apart')
+}
 // A carried tree is looked for where it is now, not where it grew.
 const pose=(state,sine,cosine,shift)=>{const c=new Float32Array(36);c[3]=14;c.set([0,0,1.6,sine],16);c.set([1,0,0,cosine],20);c.set(shift,24);c[28]=state;return c}
 const near=(a,b)=>a.forEach((v,i)=>assert(Math.abs(v-b[i])<1e-4,a+' '+b))

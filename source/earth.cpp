@@ -369,7 +369,7 @@ float surveyTerrain(float x,float y){
  // A new world has had no edit yet, and some changes keep no record of
  // where they happened. Those answers hold until the revision moves on.
  // A public ground can be laid in a running world (wayside.h).
- U key=(bedCache::last==revision?bedCache::baseline:revision)*16+8*ponds::coarse+4*metro::ready+2*commons::ready+watershed::enabled^(U(commons::nSites)<<26);
+ U key=(bedCache::last==revision?bedCache::baseline:revision)*16+8*ponds::coarse+4*metro::ready+2*commons::ready+watershed::enabled^(U(commons::nSites)<<26)^quarter::stamp*0x9e3779b1u;
  if(v.key!=key||v.x!=x||v.y!=y){
   auto &alt=beds[id][1];
   if(alt.key==key&&alt.x==x&&alt.y==y)return alt.z;
@@ -3758,9 +3758,12 @@ void collectCasters(){
  }
  bool action=params[188]||params[255]||params[16]==2;
  V at=params[16]?V{params[16],params[17]+X,params[18]+Y}:V{},d=at-ship;
- if(wood!=grove::woodStamp||dot(d,d)>.015f||action||moving||parts[Moving].stamp==0){
-  begin(Moving);castShip();grove::action();framewood::fittings::draw();
-  wood=grove::woodStamp;ship=at;moving=action;
+ // What a game put here moves often. Ten times a second is enough for that.
+ static U pieces;static float drawnAt;
+ const U now=grove::garage::shadeKey();const bool shifted=(now!=pieces||outposts::flashed)&&ab(T-drawnAt)>.1f;
+ if(wood!=grove::woodStamp||dot(d,d)>.015f||action||moving||shifted||parts[Moving].stamp==0){
+  begin(Moving);castShip();grove::action();framewood::fittings::draw();grove::garage::castPieces();outposts::castFolk();
+  wood=grove::woodStamp;ship=at;moving=action;pieces=now;drawnAt=T;
  }
  shadowPass=active=false;
  // A few decorations write straight to the picture. They cast nothing.
