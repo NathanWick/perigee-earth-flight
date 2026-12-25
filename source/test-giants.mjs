@@ -19,8 +19,9 @@ let x=0,y=0
 c[20]=c[128]=c[170]=c[174]=1;c[173]=.44;c[177]=.6;c[178]=.8
 const blows=[],trophies=[],posts=[],send=liveWorld.post
 liveWorld.post=a=>{posts.push([s.time,...a]);return send(a)}
-// Left alone it neither comes over to look nor picks a fight.
-const calm=o=>{o.met=o.fought=1e9;return o}
+// Left alone it neither comes over to look nor picks a fight, and keeps its
+// energy to itself (test-titan-energy.mjs).
+const calm=o=>{o.met=o.fought=o.spent=1e9;return o}
 let drawn=true
 function frame(t,hw=1){
  s.time=t;const p=view(s)
@@ -130,7 +131,7 @@ console.log('Beacon summoned, crown targetable, armor immune')
 s=home();board(s);s.landed=false;setGeo(s,s.lat,s.lon,s.yaw,540);s.time=540
 flightDeck={hit(q,d,type){hits.push(type)}}
 giants.actors.clear();giants.summon(1);frame(541)
-const foe=giants.near()[0]
+const foe=calm(giants.near()[0])
 liveWorld.post([0,foe.id,4,...alpine.local(s),alpine.height(s)+s.h+1.81,.1])
 assert.equal(foe.hp,3)
 for(let t=541.1;t<546;t+=.1)frame(t)
@@ -224,7 +225,7 @@ function observe(from,to,each=()=>{}){
   for(const o of giants.near()){
    const cs=Math.cos(o.yaw),sn=Math.sin(o.yaw),f=o.rig.feet
    const now=[[o.x,o.y,o.z],...[0,1].map(i=>[o.x+o.k*(f[2*i]*cs-f[2*i+1]*sn),o.y+o.k*(f[2*i]*sn+f[2*i+1]*cs),o.z+o.k*o.row[14+i]])],was=old.get(o)
-   if(was&&!o.air)now.forEach((p,i)=>assert(Math.hypot(...p.map((v,j)=>v-was[i][j]))/dt<(i?700:400),'jump of '+(i?'a foot':'the body')+' at '+t.toFixed(2)))
+   if(was&&!o.air)now.forEach((p,i)=>assert(Math.hypot(...p.map((v,j)=>v-was[i][j]))/dt<(o.errand?.hops?.length?2600:i?700:400),'jump of '+(i?'a foot':'the body')+' at '+t.toFixed(2)))
    assert([...o.row,...o.rig.gait,...o.eye].every(Number.isFinite));old.set(o,now)
   }
  }
@@ -258,7 +259,7 @@ for(const [want,kind] of [[2,'hammer'],[3,'both'],[4,'sweep'],[5,'stomp']])for(c
  }
  assert.equal(blows.length,+stay,kind+(stay?' lands':' misses')+' '+blows)
 }
-// Two of them fight. One seed gives one fight, whoever computes it.
+// Two of them fight, numbers 1 and 4 being no friends. One seed gives one fight, whoever computes it.
 for(const seed of [.1,.42,.77]){
  const a=titanMoves.duel(seed,.02),b=titanMoves.duel(seed,.02);assert.deepEqual(a,b)
  assert(a.span>60&&a.span<130);for(const q of a.script)assert(titanMoves.kinds[q.kind])
@@ -266,13 +267,13 @@ for(const seed of [.1,.42,.77]){
 {
  const end=[]
  for(const late of [false,true]){
-  restart();const [a,b]=[[1,[-1200,2400,1.12,-.44,0,era]],[2,[1480,2230,1.06,-2.85,1,era]]].map(([i,v])=>giants.actor(i,v))
+  restart();const [a,b]=[[1,[-1200,2400,1.12,-.44,0,era]],[4,[1480,2230,1.06,-2.85,1,era]]].map(([i,v])=>giants.actor(i,v))
   a.met=b.met=1e9
   if(!late){observe(era+.1,era+99.9);const e=posts.find(a=>a[1]===14);end.push([e[0]-era,...e.slice(1)])}
   else{const [t,...event]=end[0];a.fought=b.fought=1e9;s.time=era+t;liveWorld.post(event)}
   frame(era+100);giants.pose(a,era+100);end.push([a.x,a.y,a.yaw,b.x,b.y,b.yaw].map(v=>v.toFixed(3)).join())
   assert(Math.abs(angle(a.yaw-b.yaw)-Math.PI)<.02,'they stand face to face')
-  const gap=Math.hypot(a.x-b.x,a.y-b.y);assert(gap>560&&gap<760,'within reach '+gap)
+  const gap=Math.hypot(a.x-b.x,a.y-b.y);assert(gap>560&&gap<760||Math.abs(gap-titanMoves.FAR*(a.k+b.k)/2)<60,'within reach or a leap apart '+gap)
   assert(a.hp===4&&b.hp===4)
   observe(era+100.1,era+200)
  }

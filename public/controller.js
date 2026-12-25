@@ -1031,7 +1031,7 @@ const pad=(()=>{
    if(mounts.driving){
     // At the reins of something big: the stick walks it, the triggers strike.
     if(pressed[3]){mounts.off();walkReset();ready=false;return}
-    for(const [i,kind] of [[7,'hammer'],[6,'sweep'],[0,'stomp'],[5,'both']])if(pressed[i]&&!(i===5&&btn[4]))mounts.strike(kind)
+    for(const [i,kind] of [[7,'hammer'],[6,'sweep'],[0,'stomp'],[5,'both'],[2,'beam'],[15,'volley'],[13,'sphere']])if(pressed[i]&&!(i===5&&btn[4]))mounts.strike(kind)
     if(pressed[1])mounts.key('KeyR')
     if(pressed[14])handlers.KeyV()
     return {x,y,look,pitch,lift:0,boost:running,quick:false}

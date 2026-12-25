@@ -2752,7 +2752,7 @@ const trail=(()=>{
   if(mounted){
    name='';actions=[]
    if(mobileDisplay&&!gamepad&&!panel){
-    if(mounts.driving)for(const [label,kind] of [['Sweep','sweep'],['Both fists','both']]){actions.push(['',label]);own[label]=()=>mounts.strike(kind)}
+    if(mounts.driving)for(const [label,kind] of [['Sweep','sweep'],['Both fists','both'],['Beam','beam'],['Bolts','volley'],['Sphere','sphere']]){actions.push(['',label]);own[label]=()=>mounts.strike(kind)}
     actions.push(['','Get off']);own['Get off']=()=>mounts.off()
    }
   }

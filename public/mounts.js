@@ -44,7 +44,7 @@ globalThis.mounts=(()=>{
   return true
  }
  // What a rider's buttons make a thing do that can be steered.
- const strikes={Space:'stomp',KeyF:'sweep',KeyQ:'both'}
+ const strikes={Space:'stomp',KeyF:'sweep',KeyQ:'both',KeyZ:'beam',KeyX:'volley',KeyC:'sphere'}
  const strike=kind=>{const r=mount()?.reins;if(r)r.strike(kind);return !!r}
  let at0=[0,0,0]
  // Leave from where the body is now and arrive wherever the place has got to.

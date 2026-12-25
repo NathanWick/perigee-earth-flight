@@ -60,10 +60,21 @@ globalThis.titanAir=(()=>{
   if(up>-.12){const f=smooth(.02,-.12,up);return [['low',1-f],['night',f]]}
   return [['night',1]]
  }
+ // From a place on the chart and a size to a place in the picture: distance,
+ // across, down, and half the width and height. Null when it is out of view.
+ function lens(p,w,h,eye){
+  const d0=p.shoulder||[0,0,0],g=p.basis,span=h/(w*p.fov)
+  return (x,y,z,r,tall=1)=>{
+   const a=x-eye.x-d0[0],b=y-eye.y-d0[1],c=z-eye.z-d0[2],d=g[2][0]*a+g[2][1]*b+g[2][2]*c
+   if(d<12)return null
+   const rx=r*span/d,ry=r*tall/(p.fov*d),u=.5+(g[0][0]*a+g[0][1]*b+g[0][2]*c)*span/d,v=.5-(g[1][0]*a+g[1][1]*b+g[1][2]*c)/(p.fov*d)
+   return u+rx<0||u-rx>1||v+ry<0||v-ry>1?null:[d,u,v,rx,ry]
+  }
+ }
  // p: the view. eye: where it stands on the chart. titans: what giants.js
  // keeps about each, nearest first. lean: how the wind blows, [east, north].
  function layer(p,w,h,titans,eye,t,{hidden,wet=0,wind=[1,.3],light=false}={}){
-  const puffs=[],tints=lights(p.sun?.[2]??.6),d0=p.shoulder||[0,0,0]
+  const puffs=[],tints=lights(p.sun?.[2]??.6),d0=p.shoulder||[0,0,0],put=lens(p,w,h,eye)
   const view=(x,y,z)=>{
    const a=x-eye.x-d0[0],b=y-eye.y-d0[1],c=z-eye.z-d0[2],g=p.basis
    return [0,1,2].map(i=>g[i][0]*a+g[i][1]*b+g[i][2]*c)
@@ -80,11 +91,8 @@ globalThis.titanAir=(()=>{
    const top=Math.max(480*k,o.face?o.face[2]-o.z:980*k),face=o.face&&view(...o.face)
    const few=light?.4:rank?.55:smooth(9000,3500,far)*.4+.6
    const add=(i,x,y,z,r,flat,thick,breath)=>{
-    const [a,b,d]=view(x,y,z)
-    if(d<12)return
-    const q=span/d,rx=r*q,ry=r*flat/(p.fov*d)
-    const u=.5+a*q,v=.5-b/(p.fov*d)
-    if(u+rx<0||u-rx>1||v+ry<0||v-ry>1)return
+    const seen=put(x,y,z,r,flat);if(!seen)return
+    const [d,u,v,rx,ry]=seen
     // Close by a bank opens up, and it never hides the eyes.
     let shade=thick*there*smooth(.12,.95,d/r)
     if(!breath&&face&&face[2]>d*.96){
@@ -129,5 +137,5 @@ globalThis.titanAir=(()=>{
   })
   return puffs.length?puffs:null
  }
- return {layer,sprite,lights}
+ return {layer,sprite,lights,lens}
 })()

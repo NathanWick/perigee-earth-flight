@@ -5,7 +5,7 @@
 // Places and sizes are fractions of the view, with y downward. Art is a small
 // canvas, and distance is measured straight ahead, like the depth buffer.
 globalThis.softPuffs=(()=>{
- const LIMIT=6000,SIDE=128,TILES=44
+ const LIMIT=6000,SIDE=128,TILES=60
  // Soft edge where a puff meets the ground: it may reach this far through.
  // Glow also lights the leaves just above the flames.
  const give=(d,r,glow)=>Math.min(.06*d,(glow?.8:.4)*r)

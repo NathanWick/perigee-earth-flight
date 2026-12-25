@@ -279,18 +279,20 @@ void cairn(Stance &s){
  // apparent speed at this range is what sells the drop.
  for(int j=0;j<3;j++){
   float y=j==0?-206:j==1?178:-84,x=j==2?132:112,top=650-j*22+bob,len=250+60*j;
-  V last={};float was=0;
+  V last={};float was=0;U before=0;
   for(int n=0;n<=16;n++){
    float f=n/16.f,flow=.72f+.28f*noise(n*.55f-age*1.15f,j*9.f);
    // Water falls straight down, also from a body that bows.
    V p=pos(x+lean*.7f+22*root(f)+6*sin1(f*5+j),y+4*sin1(f*7+age*.6f),top)-V{0,0,1}*(k*len*f);
    float w=(2+6*f)*(.8f+.2f*flow);
+   U ink=(tint(mix(rgb(0xe9f6ff),rgb(0xb9d3e2),f)*(.90f+.10f*flow),.80f)&0xffffff)|0x6000000;
    if(n){
-    U ink=(tint(mix(rgb(0xe9f6ff),rgb(0xb9d3e2),f)*(.82f+.18f*flow),.80f)&0xffffff)|0x6000000,lo=(ink&0xffffff)|U(mx(1,6*(1-f*.9f)))<<24;
+    const U lo=(ink&0xffffff)|U(mx(1,6*(1-f*.9f)))<<24;
     V r=norm(cross(p-last,p-(eye-modelTile)))*k;
     V a=modelCam(last-r*was),b=modelCam(last+r*was),c=modelCam(p-r*w),d=modelCam(p+r*w);
-    tri(a,b,c,ink,ink,lo);tri(c,b,d,lo,ink,lo);
+    tri(a,b,c,before,before,lo);tri(c,b,d,lo,before,lo);
    }
+   before=ink;
    last=p;was=w;
   }
   for(int n=0;n<3;n++)puff(last+(axisX*(sin1(n*2+age*.2f)*20)+axisY*(cos1(n*3.f)*22)+axisZ*(n*20)),k*(38+n*12),.2f,rgb(0xe3edf4));
