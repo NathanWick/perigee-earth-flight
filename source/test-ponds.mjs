@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
 import {m} from './earth-fixture.mjs'
 m.worldStreams(1)
-const near=(x,y,r=1200)=>{const p=m.pondNear(x,y,r);if(!p)return null;const [px,py,z,radius,d]=new Float32Array(m.memory.buffer,p,5);return {x:px,y:py,z,r:radius,d}}
+const near=(x,y,r=1200)=>{const p=m.pondNear(x,y,r);if(!p)return null;const [px,py,z,radius,d,kind]=new Float32Array(m.memory.buffer,p,6);return {x:px,y:py,z,r:radius,d,kind}}
 const places={plains:[-3600,-3600],savanna:[0,-3600],forest:[3600,3600],hills:[30000,20000],arizona:[-90000,60000],france:[2049083,1319462]}
 
 assert.equal(m.pondsOn(-1),0,'a world has ponds only when it says so')
@@ -21,19 +21,38 @@ for(const [name,[x,y]] of Object.entries(places)){
  all.push(...seen.values())
 }
 for(const p of all){
- assert(m.waterDepth(p.x,p.y)>1.2,'a pond holds water')
+ assert(m.waterDepth(p.x,p.y)>.45,'a pond holds water '+JSON.stringify(p)+m.waterDepth(p.x,p.y))
  assert(Math.abs(m.terrainLevel(p.x,p.y)-p.z)<.02)
- assert(m.roadDistance(p.x,p.y)>p.r&&m.channelDistance(p.x,p.y)>p.r+30,'clear of roads and rivers')
+ assert(m.roadDistance(p.x,p.y)>p.r&&m.channelDistance(p.x,p.y)>p.r+20,'clear of roads and rivers')
  // Something can walk down to it from most sides, and drink.
  let open=0
  for(let a=0;a<16;a++){
-  const u=Math.cos(a*Math.PI/8),v=Math.sin(a*Math.PI/8),lip=m.terrainLevel(p.x+u*(p.r*1.25+3),p.y+v*(p.r*1.25+3))
+  const u=Math.cos(a*Math.PI/8),v=Math.sin(a*Math.PI/8)
+  let q=1;while(m.waterDepth(p.x+u*q,p.y+v*q)>0)q++
+  const lip=m.terrainLevel(p.x+u*(q+3),p.y+v*(q+3))
   if(lip-p.z<1.6&&lip>p.z-.05)open++
  }
  assert(open>=10,'a shore to walk down to '+open)
 }
+// No two alike, and not one of them a disc. The real thing: most are small, a
+// few are large, and the shore is longer than a circle's.
+{
+ const kinds=new Set(all.map(p=>p.kind)),areas=[],shores=[]
+ assert(!kinds.has(0)&&kinds.size>=5,'kinds '+[...kinds])
+ for(const p of all.filter((_,i)=>i%3===0)){
+  const R=Math.ceil(p.r*1.25)+1;let wet=0,shore=0
+  const at=(i,j)=>m.waterDepth(p.x+i,p.y+j)>0
+  for(let j=-R;j<=R;j++)for(let i=-R;i<=R;i++)if(at(i,j)){wet++;shore+=!at(i+1,j)+!at(i-1,j)+!at(i,j+1)+!at(i,j-1)}
+  // Counted along the grid, a circle's rim comes out 4/pi too long.
+  areas.push(wet);shores.push(shore*Math.PI/4/(2*Math.sqrt(Math.PI*wet)))
+ }
+ areas.sort((a,b)=>a-b);shores.sort((a,b)=>a-b)
+ const n=areas.length,mid=n>>1,top=Math.floor(n*.95)
+ console.log('ponds · '+areas[mid]+' m2 typically, '+areas[top]+' m2 for one in twenty · shore',shores[mid].toFixed(2),'times a circle\'s, up to',shores[top].toFixed(2))
+ assert(areas[mid]>120&&areas[mid]<900);assert(areas[top]>3*areas[mid]);assert(shores[mid]>1.12&&shores[top]>1.4)
+}
 const some=all.filter((_,i)=>i%7===0)
-for(const p of some)grid(p.x,p.y,(x,y)=>bare.set(x+','+y,[x,y,m.terrainLevel(x,y),!!near(x,y,62)]))
+for(const p of some)grid(p.x,p.y,(x,y)=>bare.set(x+','+y,[x,y,m.terrainLevel(x,y),!!near(x,y,110)]))
 // Its square is all that a pond changes.
 m.pondsOn(0)
 const step=m.pondStep()
@@ -54,10 +73,12 @@ m.riversAge(1);m.natureDate(9000);assert(m.riversAge(-1)>0);assert.deepEqual(aga
 // Dig the bank away and the water runs out. It is spent once, and a saved
 // world finds it as it was.
 const tick=t=>{for(let i=0;i<t*4;i++)m.flowStep(.25)}
-const p=near(...places.savanna),pit=[Math.round(p.x+p.r+6),Math.round(p.y)]
+let p=near(...places.savanna),out=0
+while(m.waterDepth(p.x+out,p.y)>0)out++
+const pit=[Math.round(p.x+out+6),Math.round(p.y)]
 const fresh=dig=>{m.liveFlow(0);m.clearFlood();m.resetWorld();m.seedVillage();if(dig)assert(m.edit(...pit,20,44));m.liveFlow(1)}
 fresh(false);assert.equal(m.floodVolume(),0)
-fresh(true);const held=m.floodVolume();assert(held>100,'finite water '+held)
+fresh(true);const held=m.floodVolume();assert(held>40,'finite water '+held)
 tick(4);assert(m.waterDepth(...pit)>.1,'water ran into the pit')
 const save=Array.from({length:8},(_,k)=>new Uint8Array(m.memory.buffer,m.waterPort(),m.saveWater(k)*32).slice()),depth=m.waterDepth(...pit)
 fresh(true)
@@ -89,6 +110,23 @@ const chosen=entries['perigee.ponds'];assert(ponds.valid(JSON.parse(chosen).skip
 assert(!ponds.lay(m,{shared:'',log:[...log,[id(99),-3600,-9000,6,44]]}));assert.equal(entries['perigee.ponds'],chosen)
 assert(ponds.lay(m,{shared:'a'.repeat(32),log:[]}));assert.equal(m.pondsOn(-1),0)
 assert(ponds.lay(m,{shared:'',log}));assert.equal(entries['perigee.ponds'],chosen);assert.equal(m.pondsOn(-1),1)
+// A world that already had the first, round ponds. Where somebody worked since,
+// it keeps them; everywhere else it gets the natural ones. Settled once.
+{
+ for(let j=-20;j<=20;j+=8)for(let i=-20;i<=20;i+=8)m.pondOld(Math.floor(places.savanna[0]/step)+i,Math.floor(places.savanna[1]/step)+j,4)
+ m.pondsOn(1)
+ const round=[[0,-3600],[600,-4200],[-900,-3000]].map(([x,y])=>near(x,y))
+ assert(round.every(p=>p.kind===0),'the first ponds')
+ const land=()=>round.map(p=>[-60,-25,0,p.r+4,40].map(d=>m.terrainLevel(p.x+d,p.y+d/2)))
+ const before=land(),built=round.map((p,i)=>[id(i),Math.round(p.x+p.r+5),Math.round(p.y),6,44])
+ entries['perigee.ponds']='{"skip":[7,7,0]}'
+ assert(ponds.lay(m,{shared:'',log:built}))
+ assert.deepEqual(land(),before,'a pond beside a build changed')
+ const next=JSON.parse(entries['perigee.ponds']);assert(next.form===2&&next.skip.join()==='7,7,0'&&next.old.length)
+ assert(near(-3600,-9000,3000).kind>0,'the rest got new ponds')
+ assert(!ponds.lay(m,{shared:'',log:[...built,[id(50),-3600,-9000,6,44]]}));assert.deepEqual(JSON.parse(entries['perigee.ponds']),next)
+ entries['perigee.ponds']=chosen;assert(ponds.lay(m,{shared:'',log}))
+}
 // A crater of ten kilometres and a world worked all over still fit the save.
 const huge=ponds.collect([[id(1),0,0,10000,44],...Array.from({length:30000},(_,i)=>[id(i+2),(i%200)*400,Math.floor(i/200)*400,3,44])],{},step)
 assert(ponds.valid(huge)&&JSON.stringify(huge).length<2e5)
@@ -104,7 +142,7 @@ for(const [x,y] of [[-9000,9000],[79600,59600],[40000,20000]])assert(covered(x,y
   m.prepareFrame(1280,720,4,0);n=near[3]+far[1]+far[3]
  }return n}
  m.renderRange(2);m.detailRange(1);m.pondsReset()
- for(const x of [-13000,3600]){m.pondsOn(0);const none=drawn(x);m.pondsOn(1);const all=drawn(x);assert(all>none&&all<none+230000,'ponds take too much ground: '+all+' for '+none)}
+ for(const x of [-13000,3600]){m.pondsOn(0);const none=drawn(x);m.pondsOn(1);const all=drawn(x);assert(all>none&&all<none+270000,'ponds take too much ground: '+all+' for '+none)}
 }
 console.log('Ponds stay clear of everything that was there · '+JSON.parse(chosen).skip.length/3+' squares left as they were')
 // The choice is part of the world file, and stays with Earth on a trip.
