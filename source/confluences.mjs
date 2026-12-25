@@ -15,6 +15,7 @@ import {gunzipSync} from 'node:zlib'
 import {execFileSync} from 'node:child_process'
 import {readFileSync,writeFileSync} from 'node:fs'
 import {pathToFileURL} from 'node:url'
+import {course,metres} from '../public/scout-core.js'
 
 const home=102000,rapid=.016,cell=8192,slack=2
 const lake=c=>c===186||c===418||c===835||c===70
@@ -28,35 +29,8 @@ export function open(file){
  return {data,lines,levels,count}
 }
 const span=(lines,k)=>Math.hypot(lines[5*k+2]-lines[5*k],lines[5*k+3]-lines[5*k+1])
-export const metres=k=>k<0?-k/3:k/16
-
-// The course the engine draws, as in survey() in district.h: x, y, share.
-export function course(lines,k){
- const o=5*k,x=lines[o],y=lines[o+1],u=lines[o+2]-x,v=lines[o+3]-y,c=lines[o+4],r=c&2047
- if(c<2048)return [[x,y,0],[x+u,y+v,1]]
- const len=Math.hypot(u,v),n=Math.max(8,Math.min(160,Math.ceil(len/60))),path=[]
- const step=(a,b,x)=>{x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x)}
- const pins=[0,11,17,23,0].map((s,i)=>s?(((c>>s)&63)-32)*32:0)
- for(let i=0;i<=n;i++){
-  const t=i/n,m=t*(1-t);let route
-  if(c>>30){
-   const f=t*4,j=Math.floor(f+.5),at=q=>q<0?-pins[1]:q>4?-pins[3]:pins[q],g=f-j,b=at(j)
-   route=b+.5*((at(j-1)-b)*(.5-g)**2+(at(j+1)-b)*(.5+g)**2)
-   if(f<.5)route=pins[1]*f;else if(f>=3.5)route=pins[3]*(4-f)
-  }else route=r*m*.016*(((c>>11)&255)*(1-t)+(c>>19)*t-127)
-  let wave=Math.sin(.0033*t*len+(x&255)*.061)
-  const phase=t*len/Math.max(325,r*5)+(x&255)*.13
-  wave+=step(3600,7900,len)*(1-step(600,850,Math.abs(route)))*(2.2*Math.sin(phase+.62*Math.sin(phase*.47))+.56*Math.sin(phase*2.32))
-  let d=route+r*4.25*m*m*wave
-  if(len>18*r&&r<=165){
-   const w=t*len/Math.max(58,2.35*r)+(x&127)*.17
-   const f=step(18*r,34*r,len)*step(0,4*r,Math.min(t,1-t)*len)*(1-step(570,795,Math.abs(d)))
-   d+=Math.min(92,1.44*r)*f*(Math.sin(w+.68*Math.sin(.37*w))+.21*Math.sin(2.16*w))
-  }
-  path.push([x+t*u-d*v/len,y+t*v+d*u/len,t])
- }
- return path
-}
+// The course and the levels are read in one place, for the scouting tools too.
+export {course,metres}
 
 // Closest approach of two straight pieces: distance and the share along each.
 function approach(a,b,p,q){

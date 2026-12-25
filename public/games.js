@@ -249,11 +249,15 @@ const games=globalThis.games=(()=>{
    return true
   }
   stop()
+  // What changes the land happens in a world of its own, never in a save.
+  if(globalThis.gameCheck?.ownWorld(game,book)&&!globalThis.ownWorld)return moveOut(game,mode)
   const plan=narration(game,mode);plan.unseen=!!mode.camera
   if(book?.changes?.length){castBook.alter(book);alters=true}
   if((plan.controls||game.sections||game.acts||mode.acts)&&!afoot()){notify('Stand on the ground first');return false}
   if(game.event)travelTo(game.event)
-  settleIn(plan,game,mode)
+  const from=game.place&&{lat:s.lat,lon:s.lon,yaw:s.yaw,tilt:s.tilt}
+  if(from){goTo(game.place.at,(game.place.facing||0)*Math.PI/180);plan.spots=Object.fromEntries(Object.entries(game.spots||{}).map(([k,p])=>[k,alpine.local({lat:p[0]*Math.PI/180,lon:p[1]*Math.PI/180})]))}
+  settleIn(plan,game,mode,from)
   const scene=(game.scene||game.narrator||mode.narrator)&&cased(game.scene||{},book);fallen=[]
   if(scene)cast=createCast(scene,around,heard,Math.random()*4294967296,plan)
   run=gameRun(game,mode,cast?{act:cast.act,count:cast.count,owns:cast.owns,now:()=>cast.clock}:{});home=world();warned=run.left>90?60:10
@@ -273,11 +277,23 @@ const games=globalThis.games=(()=>{
   signals.report('game',()=>({name:game.name}))
   display();draw();return true
  }
+ // Onto the ground at a latitude and longitude.
+ function goTo([lat,lon],yaw){
+  setGeo(s,lat*Math.PI/180,lon*Math.PI/180,yaw,0)
+  const [x,y]=alpine.local(s);Object.assign(s,{feet:alpine.hydro().terrainLevel(x,y),tilt:0,v:0,east:0,north:0,jump:0,jv:0})
+ }
+ // The game goes along to the temporary world, whoever made it.
+ function moveOut(game,mode){
+  try{sessionStorage.setItem('nmc.ownGame',JSON.stringify({game,mode:mode?.id,by:makers.get(game.id)||'',alone:!gameList.some(g=>g.id===game.id)}))}catch{}
+  const id=globalThis.gamePortal?.idOf(game.id)||game.id
+  notify('Opening a world of its own for this game')
+  ;(globalThis.voyage?.page||globalThis).location.assign('/?world=own&game='+encodeURIComponent(id)+(mode?'&as='+encodeURIComponent(mode.id):''))
+  return true
+ }
  // A simulation takes the player to where and when it happened.
  function travelTo(q){
-  setGeo(s,q.at[0]*Math.PI/180,q.at[1]*Math.PI/180,s.yaw,0)
-  const m=alpine.hydro(),[x,y]=alpine.local(s)
-  Object.assign(s,{feet:m.terrainLevel(x,y),v:0,east:0,north:0,jump:0,jv:0,storm:null,climate:gameCheck.skies[q.weather]||0,time:s.time})
+  goTo(q.at,s.yaw)
+  Object.assign(s,{storm:null,climate:gameCheck.skies[q.weather]||0,time:s.time})
   if(skyRules.calm)skyRules.set(s,'calm',false,true)
   skyTime.set(Date.parse(q.date),1,false,true)
  }
@@ -378,13 +394,13 @@ const games=globalThis.games=(()=>{
   else q.gliding=q.landLatch=true
   return {...input,lift:0}
  }
- function settleIn({field,controls},game={},mode={}){
+ function settleIn({field,controls},game={},mode={},from=null){
   hold=null
   if(mode.camera)controls={turn:true,tilt:true}
-  if(!field&&!controls&&!game.sections&&!game.acts&&!mode.acts&&!game.view)return
+  if(!field&&!controls&&!game.sections&&!game.acts&&!mode.acts&&!game.view&&!from)return
   const seat=mode.view||game.view,spot=field?.face&&(field.face==='woods'?woods():hillside(field,seat?.from==='seat'?Math.min(24,Math.max(0,-(seat.at?.[1]||0))):0))
   if(!spot&&field?.facing!=null)s.yaw=field.facing*Math.PI/180
-  hold={field,controls,base:controls,camera:{third:s.third,far:s.walkDistance,tilt:s.tilt},back:spot?{lat:s.lat,lon:s.lon,yaw:s.yaw,tilt:s.tilt}:null}
+  hold={field,controls,base:controls,camera:{third:s.third,far:s.walkDistance,tilt:s.tilt},far:!!from,back:from||(spot?{lat:s.lat,lon:s.lon,yaw:s.yaw,tilt:s.tilt}:null)}
   if(spot){move(spot.x,spot.y);s.yaw=spot.yaw;s.tilt=field.face!=='uphill'?0:-spot.pitch}
   hold.yaw=s.yaw
  }
@@ -394,7 +410,8 @@ const games=globalThis.games=(()=>{
   if(!h)return
   if(h.view){s.third=h.camera.third;s.walkDistance=h.camera.far;s.walkOrbit=s.orbitReturn=0;if(world()===home)s.tilt=h.camera.tilt}
   if(world()!==home)return
-  if(h.back&&!h.left){setGeo(s,h.back.lat,h.back.lon,h.back.yaw,0);s.tilt=h.back.tilt;s.v=s.east=s.north=s.jump=s.jv=0}
+  // Where the player stood before, whatever the ground there is by now.
+  if(h.back&&!h.left){setGeo(s,h.back.lat,h.back.lon,h.back.yaw,0);s.tilt=h.back.tilt;s.v=s.east=s.north=s.jump=s.jv=0;if(h.far)s.feet=alpine.hydro().terrainLevel(...alpine.local(s))}
   if(h.tool!==undefined&&trail.selected!==h.tool)trail.select(h.tool)
  }
  // A save in the middle of a game keeps the player as they were before it:
@@ -540,7 +557,7 @@ const games=globalThis.games=(()=>{
  // Which way the body looks, for whatever it does with its hands.
  const facingNow=()=>hold?.view?.from==='above'?hold.facing??s.yaw:s.yaw
  // ---- Sections, buttons, questions and the laws ------------------------------
- let struckBy=false,told=0
+ let told=0
  let counted='',fresh=0,laws=null,roused=false,cleared=false,merry=false,pulled=null,offers=[],waits=new Map()
  const screen=()=>globalThis.gameScreen
  // Everything a section may set, put in force. What it leaves out is the game's.
@@ -702,13 +719,8 @@ const games=globalThis.games=(()=>{
  // The little that a game's actors need to know of the real world.
  const voices=new Map()
  const around={
-  // Disasters of the world, on the path a simulation gives them. `heading`
-  // is a compass course, and so is the wind that the engine answers.
-  strike(o,[x,y]){
-   if(!globalThis.simWorld||!globalThis.worldEvents?.stage)return false
-   struckBy=worldEvents.stage({kind:o.strike,x,y,power:o.power,heading:(o.heading||0)*Math.PI/180,pace:o.pace,wide:o.wide,life:o.life,clock:(from=>()=>told-from)(told)});return struckBy
-  },
-  calm(){if(struckBy)worldEvents.stop();struckBy=false},
+  // The forces of nature (forces.js). `heading` is a compass course.
+  strike:(o,[x,y])=>globalThis.forces?.call({...o,heading:o.heading==null?undefined:o.heading*Math.PI/180,clock:(from=>()=>told-from)(told)},x,y),
   // The player's eyes. About as wide as the picture.
   view(){
    const [x,y]=alpine.local(s),lift=-s.tilt,c=Math.cos(lift),m=alpine.hydro()
@@ -723,9 +735,12 @@ const games=globalThis.games=(()=>{
    s.yaw=Math.atan2(e,n);s.tilt=-Math.max(-1,Math.min(1,Math.atan2(z,Math.hypot(e,n)||.01)));if(hold)hold.yaw=s.yaw
   },
   sound:(name,p)=>globalThis.gameSounds?.play(name,p),
-  // Only a storm that is near enough moves a game's things.
-  wind(p,r){
-   const q=struckBy&&alpine.funnel;if(!q||Math.hypot(q[0]-p[0],q[1]-p[1])>90*q[3])return null
+  // Only a storm that is near enough moves a game's things. The wide wind of
+  // a hurricane takes only what says how hard it holds on.
+  wind(p,r,grip){
+   if(!globalThis.forces?.running.length)return null
+   const q=alpine.funnel
+   if(q?Math.hypot(q[0]-p[0],q[1]-p[1])>90*q[3]:grip==null||s.eventStorm?.kind!==9)return null
    return alpine.flow(p[0],p[1],p[2]-r,{tall:2*r,dry:true})?.air||null
   },
   event:o=>globalThis.happenings?.add({...o,by:run?.game.name||''}),
@@ -875,7 +890,7 @@ const games=globalThis.games=(()=>{
   const score=run.vars.score
   if(Number.isFinite(score))best.set(run.game.id,Math.max(best.get(run.game.id)??-Infinity,score))
   // What became of it all stays until the player has read it.
-  shut=run.game.event?Infinity:performance.now()+20000
+  shut=globalThis.ownWorld?Infinity:performance.now()+20000
   chime(...run.over.tone==='good'?[660,880,1175]:[520,390])
   draw()
  }
@@ -893,7 +908,7 @@ const games=globalThis.games=(()=>{
  function unset(over=false){
   // The picture stays as it is under the words at the end.
   if(over){globalThis.vantage?.say('')}
-  else{globalThis.vantage?.clear();around.calm()}
+  else{globalThis.vantage?.clear();globalThis.forces?.calm()}
   if(pulled!=null)physicalBodies.pull=pulled
   pulled=null
   if(cleared&&typeof skyRules!=='undefined')skyRules.set(s,'calm',false,true)
@@ -970,18 +985,19 @@ const games=globalThis.games=(()=>{
    dt.textContent=name;dd.textContent=text;box.append(dt,dd);return box
   }))
   line.textContent=note;line.hidden=!note
-  again.hidden=!over;leave.textContent=run.game.event?over?'More simulations':'Leave':over?'Close':'Leave game'
+  again.hidden=!over;leave.textContent=globalThis.ownWorld&&!run.game.event?'Back to your world':run.game.event?over?'More simulations':'Leave':over?'Close':'Leave game'
   foot.querySelector('span').textContent=hint
  }
  // The storm has been over this land. A new start brings the old one back.
- const replay=()=>{if(run?.game.event)(globalThis.voyage?.page||globalThis).location.reload();else if(run)start(run.game.id,run.mode?.id)}
- again.onclick=replay;leave.onclick=()=>{const sim=run?.game.event;stop();if(sim)(globalThis.voyage?.page||globalThis).location.assign('/simulations')}
+ const replay=()=>{if(globalThis.ownWorld)(globalThis.voyage?.page||globalThis).location.reload();else if(run)start(run.game.id,run.mode?.id)}
+ again.onclick=replay;const away=()=>{const sim=run?.game.event;stop();if(globalThis.ownWorld)(globalThis.voyage?.page||globalThis).location.assign(sim?'/simulations':'/')}
+ leave.onclick=away
  function open(){
   const act=go=>()=>{menu(false);go()}
   const playing=run&&!run.over
   menu(true);$('menu').close()
   itemDial.show({title:'Games',detail:playing?run.game.name+' · '+run.clock()+' left':'Play in this world',exit:()=>menu(false),items:[
-   ...playing?[{name:'Leave game',note:run.game.name,art:art('leave'),choose:act(stop)}]:[],
+   ...playing?[{name:'Leave game',note:run.game.name,art:art('leave'),choose:act(away)}]:[],
    ...run?[{name:playing?'Start over':'Play again',note:run.game.name+(run.mode?' · '+run.mode.name:''),art:art('again'),choose:act(replay)}]:[],
    ...globalThis.gamePortal?[{name:'Games by players',note:'Find one that somebody made',art:art('portal'),choose:()=>gamePortal.open()}]:[],
    ...[...made,...gameList].map(g=>{
