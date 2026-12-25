@@ -221,7 +221,8 @@ const narration=(game,mode)=>{
 //  sound(name,p)    a sound from there, by the names in game-check.js (optional)
 //  event(o)         puts a named event on the maps (optional)
 //  sea(x,y,z)       [waterline, depth, east, north, bed] for what floats (optional)
-//  bumps(hull,a)    trees, rocks and walls that a hull touches (optional)
+//  bumps(box,a)     trees and rocks that a box from afloat.js touches (optional)
+//  broke(a,error)   told once of a thing that broke, which then rests (optional)
 //  wind(p,r)        air in a storm there: [east, north, upward pull] (optional)
 //  strike(o,p)      a force of nature there: {at,r,begun,over,stop()} (optional)
 //  cut(o,p,way)     goes on at a later time, with the player at p (optional)
@@ -990,6 +991,14 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   for(const [t,a,b] of hits){contact(a,b,t);if(a.wits&&b.wits)part(a,b)}
   touching=now
  }
+ // One thing that breaks doesn't end the game for everybody. It goes back to
+ // where it was and tries again a second later. Without `broke` it is an error.
+ function mend(a,e){
+  if(!world.broke)throw e
+  a.rests=clock+1;if(a.old?.every(Number.isFinite))a.p=[...a.old]
+  a.v=[0,0,0]
+  if(!a.broken){a.broken=true;world.broke(a,e)}
+ }
  function step(){
   clock+=STEP;budget=perTick;pairs=bursts=0
   you.old=[...you.p];follow()
@@ -1013,7 +1022,8 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
    if(a.age>a.ends){end(a,a.by,'time');continue}
    if(a.def.makes)restock(a)
    if(a.def.grows&&a.age>=value(a.def.grows.after)){become(a,a.def.grows.into);tell('grown',fact(a))}
-   move(a,STEP);turnBody(a,STEP)
+   if(a.rests>clock)continue
+   try{move(a,STEP);turnBody(a,STEP)}catch(e){mend(a,e)}
   }
   skills?.step();if(beams.length&&beams[0].until<=clock)beams=beams.filter(b=>b.until>clock)
   contacts();settle()

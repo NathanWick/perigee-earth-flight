@@ -312,6 +312,8 @@ world:{weather:false,animals:false}
 
 `world:{weather:false}` clears the sky and `world:{animals:false}` sends the wild animals away while the game runs. Friends' worlds and saves never see any of it.
 
+`world:{grass:{tall:.5,thick:.6}}` says how tall and how thick the grass stands, as shares of the usual. These two numbers are the default, so in a game the grass is short and thin and nothing hides in it. `tall` goes up to 2 and `thick` up to 1. `{tall:1,thick:1}` keeps the wild grass and `{thick:0}` takes it away.
+
 `world:{blank:'grass'}` starts the game on an empty land in place of the Earth: level ground as far as anyone can see, with no rivers, roads, houses, trees, ore, wild animals or Titans, and calm weather until the game calls some. Everything that is there is what the game puts there.
 
 | `blank` | The land |

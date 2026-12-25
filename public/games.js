@@ -272,6 +272,8 @@ const games=globalThis.games=(()=>{
   if((game.world?.weather===false||landOf(game)&&!game.world.weather)&&typeof skyRules!=='undefined'&&!skyRules.calm){skyRules.set(s,'calm',true,true);cleared=true}
   const wears=game.scene?.player?.look
   if(wears)characters.dressUp(characters.lend(lookOf(game.scene.people[wears])))
+  // Grass is short and thin in a game, so things in it are easy to see.
+  globalThis.sward?.trim({tall:.5,thick:.6,...game.world?.grass})
   if(game.world?.festive===false&&typeof festive!=='undefined'&&festive){festive=false;merry=true}
   apply();dawn(1e4);cast?.begin(run);openUp(game,mode)
   if(game.equip!=null&&trail.selected!==game.equip){if(hold)hold.tool=trail.selected;hold&&(hold.busy=true);trail.select(game.equip);hold&&(hold.busy=false)}
@@ -886,10 +888,13 @@ const games=globalThis.games=(()=>{
    sea[4]=around.floor(x,y,z);return sea
   },
   // What a hull touches. Whatever is far lighter gives way.
-  bumps(h,a){
+  bumps(box,a){
    if(laws?.world&&laws.world!=='all')return []
+   const h=physicalBodies.hull(box)
    return things.standing(h.x,h.y,h.reach).concat(things.around(h.x,h.y,h.reach,['item','actor','person','animal'])).filter(o=>!(o.mass<.05*a.kg)).map(o=>physicalBodies.touch(h,o,0)).filter(c=>c?.gap<0)
   },
+  // Something of a game that breaks stands still for a moment, and the game goes on.
+  broke(a,e){console.error('Part of a game broke: '+(a.def.name||a.kind),e)},
   gravity:()=>physicalBodies.gravity(),
   put:(x,y)=>{move(x,y);if(hold)s.yaw=hold.yaw},
   // things.js answers for trunks, rocks, vehicles, people and giants alike.
@@ -1109,6 +1114,7 @@ const games=globalThis.games=(()=>{
   // The light, the clear head and the holiday come back at once.
   skyTimeOf()?.stage?.(null);if(typeof skyRules!=='undefined')skyRules.show?.(null)
   if(merry){festive=true;merry=false}
+  globalThis.sward?.trim()
   globalThis.nerves?.clear()
   laws=null;cleared=false;offers=[];waits=new Map();over&&run.game.cinema?screen()?.offer([]):screen()?.clear();globalThis.gameDisplay?.clear();globalThis.gameBlasts?.clear()
  }

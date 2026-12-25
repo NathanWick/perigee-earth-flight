@@ -2707,7 +2707,7 @@ bool grassGround(float x,float y){
   return true;
 }
 #include "wildfire.h"
-namespace thatch {extern int lawnCount;float cropped(float x,float y);int clumps(float x,float y,float (*out)[4],int room);}
+namespace thatch {extern int lawnCount;extern float trimTall,trimThick;float cropped(float x,float y);int clumps(float x,float y,float (*out)[4],int room);}
 // Keep a small set of actual rendered grass and flower clumps to accompany
 // nearby tree and shrub sites in the hoe overlay. No second scatter pass.
 namespace woodland {
@@ -2834,6 +2834,8 @@ void flora(){
   w*=succession::plant(id,x,y,0)*shoots*mix(.3f,1,grazing::height(x,y));
   if(w<.001f)continue;
   if(thatch::lawnCount)w*=1-.7f*thatch::cropped(x,y);
+  if(thatch::trimThick<1&&rand1(id+47)>thatch::trimThick)continue;
+  w*=thatch::trimTall;
   float len=w*(.09f+.36f*rand1(id+3))*(.57f+.72f*growth);
   float sway=guard?0:.15f*sin1(T*2.1f+.37f*x+y*.64f);
   V tint1=mix(rgb(0x417a32),rgb(0xbada53),rand1(id+9));
