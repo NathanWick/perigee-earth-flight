@@ -8,7 +8,7 @@ globalThis.castCheck=(()=>{
  const named=/^[a-z][A-Za-z0-9]{0,23}$/,word=/^[a-z][a-z0-9 -]{0,23}$/,hex=/^#[0-9a-f]{6}$/i
  // What sort of record it is says which fields it has, which it must have and
  // whether it has a shape. One without a shape never stands in the world.
- const common=['id','name','about','kind','type','categories','is','of','abstract'],bodily=['group','hunts','body','model','size','kg','hp','speed','turn','hover','fixed','nature','drives','abilities','habits','voice']
+ const common=['id','name','about','kind','type','categories','is','of','abstract'],bodily=['group','hunts','body','model','size','kg','hp','speed','turn','hover','fixed','nature','drives','abilities','habits','voice','wild','lore']
  const forms={creature:{fields:bodily,shape:true},object:{fields:bodily,shape:true},part:{fields:bodily,shape:true},ability:{fields:['settings','every','if','do'],needs:['every','do'],shape:false}}
  const kinds=Object.keys(forms),formOf=k=>has(forms,k)?forms[k]:forms.object
  // Broad on purpose: who eats whom goes by these, never by species.
@@ -18,6 +18,9 @@ globalThis.castCheck=(()=>{
  // What it wants. base: the weight when nothing presses. rise: how steeply a
  // need lifts it. hours: how long until the need is full.
  const drives=['safety','water','food','shelter','defend','company','rest','look','play','mate','young']
+ // What a player learns about it, and how long each text may be. `latin` is
+ // for what exists or existed. Every creature needs the others.
+ const lore={group:60,latin:60,spot:160,lives:160,eats:160,special:160}
  // The types everything goes back to. A cast's own types build on them.
  const roots={
   thing:{kind:'object',hp:50,size:1},
@@ -26,7 +29,7 @@ globalThis.castCheck=(()=>{
   person:{is:'animal',group:'person',hp:100,speed:4,nature:{bold:[.3,.8],curious:[.4,.9],social:[.4,.9]}},
   machine:{is:'thing',kind:'creature',hp:120,speed:5,turn:8,nature:{bold:[.8,1],fierce:[.2,.8],patient:[.6,1]}}}
  const limits={things:60,cast:400000,thing:24000,deep:5,abilities:6,habits:4}
- const layers=['nature','drives','abilities']
+ const layers=['nature','drives','abilities','lore']
 
  // The chain of types above a record, nearest first, or why there is none.
  function above(things,o){
@@ -130,11 +133,16 @@ globalThis.castCheck=(()=>{
    if(t.habits!==undefined){if(!Array.isArray(t.habits)||t.habits.length>limits.habits)bad(at+'.habits','must be a list of at most '+limits.habits);else t.habits.forEach((h,j)=>castSkills.check(h,at+'.habits['+j+']',bad))}
    for(const [j,h] of (Array.isArray(t.habits)?t.habits:[]).entries())for(const d of Array.isArray(h?.do)?h.do:[])for(const k of ['learn','forget'])if(typeof d?.[k]==='string'&&!ability(things,d[k]))bad(at+'.habits['+j+']','nobody has written an ability "'+d[k]+'"')
    if(t.voice!==undefined&&(!Array.isArray(t.voice)||!t.voice.length||t.voice.length>8||t.voice.some(v=>v!==0&&!(v>=60&&v<=2000))))bad(at+'.voice','must be a list of 1 to 8 notes from 60 to 2000, or 0 for a rest')
+   if(t.lore!==undefined){if(!plain(t.lore))bad(at+'.lore','must be an object');else for(const [k,v] of Object.entries(t.lore)){
+    if(!has(lore,k))bad(at+'.lore','unknown field '+k+'. Known: '+Object.keys(lore).join(', '))
+    else if(v!==false)text(v,lore[k],at+'.lore.'+k,true)}}
+   text(t.wild,40,at+'.wild')
+   if(all.wild&&(all.body||all.model||all.kind!=='creature'))bad(at+'.wild','names an animal the engine draws, so it is a creature without a body or model of its own')
    if(all.body&&all.model)bad(at,'has a body or a model, never both')
    if(all.body&&all.kind!=='creature')bad(at,'only a creature has a body')
    // Only a finished thing needs a shape. A type may leave it to those below.
    if(all.body&&(t.body||!things.has(t.is)))castBody.check(all.body,at+'.body',problems)
-   else if(!all.body&&!all.model&&!t.abstract)bad(at,'needs a body or a model, or abstract:true if it is only a type')
+   else if(!all.body&&!all.model&&!all.wild&&!t.abstract)bad(at,'needs a body or a model, or abstract:true if it is only a type')
    if(t.model!==undefined){
     if(!plain(t.model)||Object.keys(t.model).some(k=>k!=='parts')||!Array.isArray(t.model.parts)||!t.model.parts.length||t.model.parts.length>24)bad(at+'.model','must be {parts:[...]} with 1 to 24 parts')
     else{
@@ -155,6 +163,17 @@ globalThis.castCheck=(()=>{
   for(const t of things.values()){let q=t,n=0;while(q?.of&&n++<limits.things)q=things.get(q.of);if(n>limits.things){bad('cast.things','the parts of "'+t.id+'" go round in a circle');break}}
   return problems
  }
+ // What a new cast must also have. Casts from before this rule still open, so
+ // the game doesn't ask, only the server and the tests do.
+ function missing(cast){
+  const things=index(cast),out=[]
+  if(Array.isArray(cast?.things))cast.things.forEach((t,i)=>{
+   if(!plain(t)||t.abstract||t.kind==='ability')return
+   const all=whole(things,t)
+   if(all.kind==='creature')for(const k of Object.keys(lore))if(k!=='latin'&&!all.lore?.[k])out.push('cast.things['+i+'].lore.'+k+': is missing. Every creature tells players about itself, in its own record or its type')
+  })
+  return out.slice(0,40)
+ }
  // Every record that can stand in a world, complete. Done once, on loading.
  function complete(cast){
   const things=index(cast),out=new Map()
@@ -173,5 +192,5 @@ globalThis.castCheck=(()=>{
   return {things:cast.things.map(t=>{const o=t.kind==='ability'?t:whole(things,t);return {id:t.id,kind:o.kind||'object',name:t.name,type:o.type||'',categories:[...new Set(o.categories||[])].join(','),is:t.is||'',of:t.of||'',group:o.group||'',hunts:(o.hunts||[]).join(' '),abstract:t.abstract?1:0,data:JSON.stringify(t)}}),
    uses:cast.things.flatMap(t=>[...new Set([...(t.model?.parts||[]).map(p=>p?.part).filter(Boolean),...Object.keys(t.abilities||{}).filter(k=>things.has(k))])].map(part=>({whole:t.id,part})))}
  }
- return {check,complete,rows,whole:(cast,id)=>{const all=index(cast);return all.has(id)?whole(all,all.get(id)):null},groups,traits,drives,roots,limits,kinds}
+ return {check,missing,complete,rows,whole:(cast,id)=>{const all=index(cast);return all.has(id)?whole(all,all.get(id)):null},groups,traits,drives,roots,limits,kinds,lore}
 })()

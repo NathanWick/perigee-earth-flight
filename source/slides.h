@@ -17,16 +17,17 @@ struct Row {
  float drag;    // Voellmy's drag, metres a second squared. Large is fast
  float hold;    // pascals it resists before it moves at all, as clay does
  float gather;  // metres of loose ground it can pick up on its way
- float settle;  // metres a second that a heap melts or drains away by
+ int ground;    // its row in matter::soils, which says how fast a heap settles
  float slab;    // metres that break loose, for each metre of a stroke's radius
  float powder;  // how much of it flies up as a cloud
  V light,dark;
 };
 constexpr Row table[materials]={
- {300,.24f,1500,140,.3f,.011f,.13f,1,{240,246,252},{176,196,220}},
- {1800,.09f,400,3700,.16f,.008f,.05f,.12f,{122,92,66},{62,45,33}},
- {2200,.46f,900,0,.15f,.004f,.05f,.45f,{150,142,132},{84,78,72}}
+ {300,.24f,1500,140,.3f,geology::Snow,.13f,1,{240,246,252},{176,196,220}},
+ {1800,.09f,400,3700,.16f,geology::Soil,.05f,.12f,{122,92,66},{62,45,33}},
+ {2200,.46f,900,0,.15f,geology::Stone,.05f,.45f,{150,142,132},{84,78,72}}
 };
+constexpr float settling(int material){return matter::soil(table[material].ground).settle;}
 constexpr int side=8,cells=side*side,tileLimit=1536,slots=4096,limit=4,strokeLimit=48;
 constexpr float dry=.012f,fastest=46;
 struct Tile {
@@ -470,7 +471,7 @@ API(slideStep) int slideStep(float seconds){
    for(int n=0;n<s.count;n++)waits|=!s.strokes[n].done;
    if(!waits&&s.filled>=0&&s.age-s.combed>.1f){s.combed=s.age;if(!heap(id))s.filled=1000;}
    // It sinks everywhere by the same depth, so thin edges draw back first.
-   const float sink=seconds*table[s.material].settle*sm(6,30,s.rest);
+   const float sink=seconds*settling(s.material)*sm(6,30,s.rest);
    float volume=0,deep=0;
    for(int n=0;n<tiles;n++){
     Tile &t=pool[n];
@@ -512,7 +513,7 @@ API(slideNews) float* slideNews(){
   auto &s=list[id];
   if(!s.on)continue;
   int used=0;for(int k=0;k<tiles;k++)used+=pool[k].id==id;
-  const float row[20]={float(id+1),float(s.serial),float(s.material),float(s.power),float(s.x),float(s.y),s.cx,s.cy,float(!s.resting),s.age,s.volume,s.peak,s.front,s.speed,s.deep,s.reach,s.rest,s.dx,float(used),s.deep/table[s.material].settle};
+  const float row[20]={float(id+1),float(s.serial),float(s.material),float(s.power),float(s.x),float(s.y),s.cx,s.cy,float(!s.resting),s.age,s.volume,s.peak,s.front,s.speed,s.deep,s.reach,s.rest,s.dx,float(used),s.deep/settling(s.material)};
   memcpy(news+20*n++,row,sizeof row);
  }
  return news;

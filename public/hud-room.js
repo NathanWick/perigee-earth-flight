@@ -73,7 +73,7 @@ globalThis.hudRoom=(()=>{
   '#useItem','#handTool','#pilot > *','#bondButton','#travelButton','#condition','#hud > .meter','#course','#optics > *','#cannon'].join()
  // Most urgent first.
  const movers=['liveControls','landingSpeed','fieldPhone','eventViewer','fieldStatus','incoming','hunt','eventLive','godMessage','station','lapHud','fieldCompass','questArrow',
-  'lineMeter','gameCard','marketTask','tripCard','levelCard','toolBadge','lessonCard','pinCard','fieldCard','hoseAction','diveSwitches','vitals','basinMeter','titanName','timePace',
+  'lineMeter','gameCard','marketTask','tripCard','levelCard','toolBadge','lessonCard','pinCard','fieldCard','loreCard','hoseAction','diveSwitches','vitals','basinMeter','titanName','timePace',
   'updateNotice','whaleCall','lensValue','eventStrip','rainResult','pacing','note']
  const asked=new Set(['liveControls','landingSpeed','fieldPhone','eventViewer'])
  if(typeof document==='undefined'||!document.body?.getBoundingClientRect||typeof MutationObserver==='undefined')return {arrange(){},free:(w,h,x,y)=>[x,y],movers}

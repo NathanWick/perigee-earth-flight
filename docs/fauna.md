@@ -1,5 +1,7 @@
 # Animals: how they look and move
 
+Every animal also needs a record with `lore`, the short text players read when they first meet it: [casts.md](casts.md), "What players learn about it". `source/test-lore.mjs` checks it.
+
 > New animals are records in the database, not code: see [casts.md](casts.md). This guide is for the ones already built in.
 
 Every animal that isn't a bird is one file in `source/fauna/`, named after its entry in `public/wild.js`. The shared body is `source/fauna.h`. Birds are drawn by `source/birds.h` and its neighbours.

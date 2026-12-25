@@ -2343,7 +2343,8 @@ const trail=(()=>{
    const status=hp<max*.25?'Critical':hp<max?'Injured':f?.[2]>.25?'Weak':thirst>.7?'Urgent water':thirst>.4?'Very thirsty':hunger>.5?'Needs food':thirst>.2?'Thirsty':f||!p.visitor?'Doing well':'Watching…'
    const family=f?.[7]?'Parent nearby':f?.[8]?f[8]+' young nearby':f?.[9]?'With group':''
    const agenda=p.visitor&&globalThis.wildMotives?.of(id)
-   return {kind:p.visitor?'Wildlife':'Companion',title:focus.name,state:status,picture,agenda,meters:[
+   const told=globalThis.lore?.get(species[p.type]);if(!told)globalThis.lore?.load()
+   return {lore:told?told.group+'. '+told.special:'',kind:p.visitor?'Wildlife':'Companion',title:focus.name,state:status,picture,agenda,meters:[
     ['health','Health',Math.min(hp/max,vital?.health??1),hurt.length?hurt.join(', '):vital?Math.round(100*vital.health)+'% condition':hp+' / '+max+' HP'],
     ['food',hunger>.92?'Starving':hunger>.65?'Hungry':'Fullness',1-hunger,'Last meal · '+ago(f?.[3]??s.time-p.lastMeal)+resource(0)],
     ['water',thirst>.2?'Thirsty':'Hydration',1-thirst,'Last drink · '+ago(f?.[4]??s.time-p.lastDrink)+resource(1)]],
