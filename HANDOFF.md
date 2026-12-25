@@ -138,6 +138,15 @@ its own starts with the last choice. The shared world never takes a player's sky
 - `Growth` puts pines or hanging hair on a skin. It is left out on the plain renderer and far away.
 - Speed close up, in the cloud: `KIND=0 node source/bench-giants.mjs`. Rerun `source/test-solids.mjs` when a limb changes.
 
+## Titans · the worm
+
+- Undertow (kind 4) has no legs, so it lives in files of its own: `public/titan-worm.js` moves it and colors its skin, `source/titan-worm.h` draws it, and `public/titan-kinds.js` says what a mover has to offer.
+- Its head draws one line through the land, in the ground and over it (`titanWorm`), and the body is 24 points along that same line. So it always leaves the ground through the hole its head has made. `holes` lists where the head breaks through; dust, tremors, blows and the warning ring all follow from that list.
+- A line is the round around its home (`circuit`), or a run that an event began: `look` (rise like a tower and bend down), `hunt` (stalk under the ground, then `burst` up under its prey), `ride` (one line for each order of the rider) and `leave`. It goes back to its round only while both are wholly under ground, so nobody sees it change over. Somebody who joins later replays the events and sees the same worm.
+- It feels steps and wheels, and nobody who stands still. The jewel sits in its throat: only open jaws show it, and a hit shuts them.
+- It leaves prints for the session, like any Titan. No hole or tunnel is dug and nothing goes into a save.
+- With the surface shader, a corner's color is its place on the skin: around, along, and part with light (`ink`). The bytes are blended across a triangle, so they have to run evenly.
+
 ## Titans · looking, striking and fighting
 
 - At the reins (`reins`, `steer`, `ridden` in giants.js, `titanMoves.helm`): every order is one shared event, want 10 (`ride`), with the place, the stride and, packed into `other`, heading (12 bits), strides a second times 60 (4 bits), 65536 for letting go and 131072 for somebody else on its hand. From there `helm` works out the next 51 seconds in fixed steps, so all players see the same walk, and stops by itself after 11 seconds without a new order. A Titan somebody drives belongs to nobody else (`locked`), and walks back to its route when it is let go.
@@ -1506,6 +1515,13 @@ another actor once it lies still. source/pieces.h draws them. Add a shape to
 both files. Rows hold places in the chart, never measured from the player: the
 camera moves after they are written. Parts leave with the speed from before the
 first touch and glance off trunks and posts. source/test-crashes.mjs holds the real-world limits.
+
+### Vehicles on other worlds
+
+A vehicle belongs to the ground that is loaded. `advance` in `public/physics.js`
+drives and coasts it when `s.body` matches `groundId`, on Earth, the Moon or
+Mars. Never let `run` step a seated driver: it clears `s.feet`, and the whole
+picture goes black. Test: source/test-other-world-drive.mjs.
 
 ### Vehicles in water
 

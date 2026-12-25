@@ -53,7 +53,7 @@ const waterLab=(()=>{
    ['Place','RT','Click','Let go','B','Backspace','Tilt','LT + R',', / .',...(padKeys?['Snap','LT + ← →','']:[]),'Adjust','R3','R','Turn','X','[ / ]','Join','A','Enter',
     s.wings&&!s.gliding?'Land':'Fly','A ×2','Space ×2',...(s.wings||s.swim?['Up / down','Hold A / B','Space / C']:[])]:
    s.riding?['Dismount','Y','E','Camera','←','V',...(s.v>.35?[]:[s.riding.front?'Back view':'Front view','RT','Q'])]:
-   globalThis.mounts?.driving?['Walk','L','WASD','Faster','L3','Shift','Fist','RT','Click','Sweep','LT','F','Both fists','RB','Q','Stomp','A','Space','Beam','X','Z','Bolts','→','X','Sphere','↓','C','Call','B','R','Camera','←','V','Get off','Y','E']:
+   globalThis.mounts?.driving?[...['move','hammer','sweep','both','stomp','beam','volley','sphere'].flatMap((kind,i)=>{const w=mounts.words()[kind];return !w?[]:[w[0].toUpperCase()+w.slice(1),...[['L','WASD','Faster','L3','Shift'],['RT','Click'],['LT','F'],['RB','Q'],['A','Space'],['X','Z'],['→','X'],['↓','C']][i]]}),'Call','B','R','Camera','←','V','Get off','Y','E']:
    globalThis.mounts?.active?['Get off','Y','E','Jump off','A','Space',...(mounts.more?['Next spot','RT','Q']:[]),'Camera','←','V']:
    globalThis.shipCabin?.active?['Walk','L','WASD','Look','R','Drag','Pilot','Y','E','Camera','←','V','Scan','X','Shift + P',...(s.landed?[]:['Hover','A','0','Coast','B','K'])]:
    !s.walk?['Thrust','RT','W','Boost','RB','Shift','Wheel','LB + RB','Tab']:

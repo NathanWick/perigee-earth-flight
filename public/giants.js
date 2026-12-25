@@ -1895,7 +1895,7 @@ const giants=(()=>{
   }
   driven=o
   return {
-   name:o.name,
+   name:o.name,words:{beam:'beam',volley:'bolts',sphere:'sphere'},
    steer(dt,input){
     const t=t0(),by=ridden(o,t)
     if(!o.hp)return false
