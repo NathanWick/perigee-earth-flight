@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
 const src=file=>read('public/'+file+'.js','utf8')
 const flight=src('flight')
-Function('assert',src('physics')+'\n'+src('universe')+'\n'+flight.slice(flight.indexOf('let dustCloud'),flight.indexOf('function draw(){'))+`
+Function('assert',src('matter')+'\n'+src('physics')+'\n'+src('universe')+'\n'+flight.slice(flight.indexOf('let dustCloud'),flight.indexOf('function draw(){'))+`
 const bodies=[0,1,2,3,4,5,6,7,8]
 for(let i=100;bodies.length<13;i++)if(solid(i)&&!bodies.some(b=>kind(b)===kind(i)))bodies.push(i)
 const W=1280,H=720

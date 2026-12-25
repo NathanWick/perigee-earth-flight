@@ -288,3 +288,24 @@ The game models water locally in metre cells and carries changes farther downstr
 | Command | What should stay true |
 | --- | --- |
 | `node source/test-glide.mjs` | Turns, steps and jumps show in the first picture after the press at 50 to 240 Hz, and a view never swings back or below the ground. After a hitch the view moves at most about twice its speed and no time is lost. The ship moves evenly at six display cadences. A jump counts shortly before landing and shortly after an edge, and never twice in the air. The third-person arm closes in and eases out without a jump. |
+| `node source/test-waymarks.mjs` | Markers: the crosshair finds ground, far ridges, water, walls and things that move. Marking twice removes, five at most, they follow their thing, and only plain words reach friends |
+| `node source/test-animal-map.mjs` | The maps show the animals that are really there: beside the player on their own spot, herds farther off once, and pens. One kind close together shares a picture, and pictures and names never cover each other. |
+| `node source/test-felling.mjs` | Actual axe strikes remove trunk collision only at the final hit. The cut matches the preview. The stump remains round and selectable during a full orbit, and replay preserves the log length. |
+| `node source/test-stumps.mjs` | Stationary stump geometry survives local and background falls, nearby construction, reload and chipping in both mesh submission modes. Removal clears it. |
+| `node source/test-timber.mjs` | A felled tree can be trimmed, split, lifted, bound, milled and reloaded. Cancelled cuts leave the intended piece intact. |
+| `node source/test-farm-crops.mjs` | Pick all ten farm crops by hand, hold the key to keep picking, eat one, reload and wait for the gaps to grow back. Wild animals and every pen's herd eat real plants. |
+| `node source/test-leveler.mjs` | Drive the ground leveler over a slope, down to a lower height, up to a higher one and into a steep hill. The lane ends flat at the set height, flat ground adds no edits, joined timber stops the blade, and saves and replays match. |
+| `node source/test-houses.mjs` | Build post, log and kit houses with controller actions on level, sloping and steep ground. Every part must join, stay still and reload the same. |
+| `node source/test-rolling-copy.mjs` | Copy, hold on to, place and lift a log and a joined pair while they still roll down a slope. |
+| `node source/test-let-go.mjs` | Let go of single, joined, copied and new wood while standing, running, turning, changing tools and boarding. It drops or flies on and reloads the same. |
+| `node source/test-build-up.mjs` | Keep the trigger down after stacking a post or a log: the pillar or wall grows until the reach, the wood or the room runs out. |
+| `node source/test-build-reach.mjs` | Set log walls and stacked posts up to 13 m and more from one spot on the ground. |
+| `node source/test-driven-posts.mjs` | Set posts free or drive them in, plumb and leaning, hang a wall on them, copy it, dig a post out and reload. |
+| `node source/test-house.mjs` | Harvest, copy and assemble a cabin, reload it, then open the door and enter. |
+| `node source/test-collisions.mjs` | Live trunks, stumps and removed stumps have distinct contact volumes. |
+| `node source/test-wall-clearance.mjs` | Dig a six-metre shaft and switch from walking to flight on the first 52 cm tread. Backfill under a low ceiling. Restore overlapping shoulders, walk out and fly away. Verify that only a fully cleared ledge starts a fall. |
+| `node source/test-cave-motion.mjs` | Walk into twelve generated cave mouths and boost into the rock. The player must stay on the same underground level and have room overhead. |
+| `node source/test-weather-reach.mjs` | Rain, hail and snow fall and land from near the eye out to 90 metres, equally far in every direction. Slow computers draw fewer. |
+| `node source/test-world-files.mjs` | World files can round-trip without changing unrelated saves. |
+
+For a browser pass, walk the shoreline and fly away while the reservoir rises. Return to check the escape route, then open the barrier and follow the recovering channel. Fell a tree, circle the stump during the fall, walk away until the forest changes detail and come back. Compare the cut, selection target and log position before and after reloading the test world.
