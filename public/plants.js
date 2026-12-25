@@ -417,7 +417,10 @@ globalThis.plants=(()=>{
   // rank, so that the first part of each kind is always an even selection.
   const room=new ArrayBuffer(4096*SITE*4),F=new Float32Array(room),B=new Uint8Array(room),H=new Uint16Array(room)
   function read(q,layer,i,j){
-   const n=Math.min(4096,m.greensFill(layer,i,j)),a=new Float32Array(m.memory.buffer,m.greensData(),n*ENGINE)
+   let n=Math.min(4096,m.greensFill(layer,i,j))
+   const a=new Float32Array(m.memory.buffer,m.greensData(),4096*ENGINE)
+   // Plants that a game brought stand among the loose ones.
+   if(layer===LOOSE)for(const g of guests.get(i+','+j)?.list||[])if(n<4096)a.set([g.x-i*q.wide,g.y-j*q.wide,g.z,g.size,g.turn,g.grown,g.droop||0,0,0,g.kind,g.rank,0],ENGINE*n++)
    q.count=n;q.runs=[];q.keep=null;if(!n)return
    const order=Array.from({length:n},(_,k)=>k).sort((x,y)=>a[x*ENGINE+9]-a[y*ENGINE+9]||a[x*ENGINE+10]-a[y*ENGINE+10])
    q.low=1e9;q.high=-1e9;q.x0=q.y0=1e9;q.x1=q.y1=-1e9
@@ -437,6 +440,16 @@ globalThis.plants=(()=>{
   // How far fields are drawn plant by plant. Beyond it the rows of the engine
   // (farmland::rowsDraw) stand for them.
   const REACH=small?46:84
+  // Guests by square, with a number that changes when they do.
+  let guests=new Map()
+  function invite(s){
+   const all=globalThis.games?.plants?.()||[];if(!all.length&&!guests.size)return
+   guests=new Map()
+   for(const g of all){
+    const key=Math.floor(g.x/s)+','+Math.floor(g.y/s);let q=guests.get(key);if(!q)guests.set(key,q={list:[],stamp:1})
+    q.list.push(g);for(const v of [g.kind,g.x*50,g.y*50,g.z*50,g.grown*120,g.size*50,(g.droop||0)*40])q.stamp=Math.imul(q.stamp^Math.round(v),16777619)>>>0
+   }
+  }
   let loose=0;const beds={i:NaN,j:NaN,stamps:new Uint32Array(256)}
   const drop=(key,q)=>{if(q.buffer)gl.deleteBuffer(q.buffer);tiles.delete(key)}
   function tend(x,y,time,eager,dive){
@@ -447,10 +460,11 @@ globalThis.plants=(()=>{
    else{
     if(m.greensField(x,y,REACH+side))around(FIELD,REACH,side,m.greensStamp)
     // The garden and the feed in the pens change by themselves.
-    if(m.greensLoose()){
+    invite(m.greensSide(LOOSE))
+    if(m.greensLoose()||guests.size){
      const s=m.greensSide(LOOSE),i=Math.floor(x/s)-8,j=Math.floor(y/s)-8
      if(time-loose>.4||time<loose||i!==beds.i||j!==beds.j){loose=time;beds.i=i;beds.j=j;beds.stamps.set(new Uint32Array(m.memory.buffer,m.greensAround(i,j),256))}
-     around(LOOSE,REACH,s,(a,b)=>beds.stamps[a-i+16*(b-j)])
+     around(LOOSE,REACH,s,(a,b)=>beds.stamps[a-i+16*(b-j)]+(guests.get(a+','+b)?.stamp||0))
     }
    }
    for(const [k,q] of tiles)if(!keep.has(k))drop(k,q)

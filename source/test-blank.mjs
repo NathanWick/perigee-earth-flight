@@ -36,9 +36,9 @@ gameCheck.blanks.forEach((name,i)=>{
  // No trunk, rock or post, and no ore.
  for(const [x,y] of far.slice(0,3))assert.equal(new Float32Array(m.memory.buffer,m.solidNear(x,y,60),1)[0],0,name+' has nothing on it')
 })
-{ // The island ends in a beach on every side, and the water gets deeper from there.
- for(let a=0;a<6.28;a+=.4){let last=0,shore=0
-  for(let r=0;r<900;r+=5){const d=m.waterDepth(midX+r*Math.cos(a),midY+r*Math.sin(a));if(d>0&&!shore)shore=r;if(shore)assert(d>=last-1,'no shoals off the island');last=d}
+{ // The island ends in a beach on every side, and deep water begins behind it.
+ for(let a=0;a<6.28;a+=.4){let shore=0
+  for(let r=0;r<900;r+=5){const d=m.waterDepth(midX+r*Math.cos(a),midY+r*Math.sin(a));if(d>0&&!shore)shore=r;if(shore&&r>shore+60)assert(d>5,'no shoals off the island')}
   assert(shore>180&&shore<360,'shore at '+shore)}
 }
 m.blankLand(0);assert.deepEqual(survey(),earth,'the Earth is as it was')

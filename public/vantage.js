@@ -6,7 +6,7 @@
 // The player's own body stays where it is, so the world around goes on. Black
 // bars and a longer lens are the frame. Nothing here is saved.
 globalThis.vantage=(()=>{
- let show=null,at=null,seat=null,lens=0,box,parts,word=0,cached=null,stamp=''
+ let cutting=null,show=null,at=null,seat=null,lens=0,near=0,box,parts,word=0,cached=null,stamp=''
  const TAU=Math.PI*2,ease=u=>u*u*(3-2*u),mix=(a,b,t)=>a+(b-a)*t
  const ground=(x,y)=>{const m=alpine.hydro();return Math.max(m.terrainLevel(x,y),m.terrainLevel(x,y)+(m.waterDepth?.(x,y)||0))}
  const spread=degrees=>2*Math.tan(degrees*Math.PI/360)
@@ -26,6 +26,11 @@ globalThis.vantage=(()=>{
   document.body.classList.toggle('cinema-bars',!!o?.bars)
   if(!o)say('')
  }
+ // A closer or wider look through the player's own camera, in degrees. It
+ // eases over, so a new section of a game doesn't cut.
+ const zoom=degrees=>{near=degrees||0}
+ let glass=1
+ const wanted=()=>{const n=near||lens;return n?spread(n)/1.235:1}
  // Spoken and told lines stand on the lower bar, like in a film.
  function say(text,tone='',ms=6000){
   if(!parts)return
@@ -55,6 +60,16 @@ globalThis.vantage=(()=>{
   const z=Math.max(ground(x,y)+.5,mix(high(a,a[2]),high(b,b[2]),u)),aim=to.level??high(to,to[2])
   return pose(x,y,z,Math.atan2(to[0]-x,to[1]-y),Math.atan2(z-aim,Math.hypot(to[0]-x,to[1]-y)))
  }
+ // A cut: dark, `go` behind it, and then the picture again, with a title.
+ function dark(go,title,text){
+  build();cutting={go,t:0,title,text}
+ }
+ function cut(dt){
+  const c=cutting,was=c.t;c.t+=Math.min(dt,.1)
+  box.dataset.cut=String(c.t<2)
+  if(was<1&&c.t>=1){c.go();cached=null;const [h,p]=parts.title.children;h.textContent=c.title||'';p.textContent=c.text||'';parts.title.classList.remove('on');void parts.title.offsetWidth;if(c.title||c.text)parts.title.classList.add('on')}
+  if(c.t>=8){parts.title.classList.remove('on');cutting=null}
+ }
  // ---- The camera itself ----------------------------------------------------
  function pose(x,y,z,yaw,pitch){
   const m=alpine.hydro(),floor=m.terrainLevel(x,y),q=earthStudio.surveyCamera(HOME_LAT+y/R,HOME_LON+x/(R*Math.cos(HOME_LAT)),z-floor,yaw,pitch,false)
@@ -80,7 +95,9 @@ globalThis.vantage=(()=>{
   const floor=ground(at.p[0],at.p[1]);at.p[2]=Math.max(floor+.4,Math.min(floor+at.high,at.p[2]))
  }
  function step(dt){
+  glass+=(wanted()-glass)*(1-Math.exp(-dt*7));if(Math.abs(wanted()-glass)<.002)glass=wanted()
   if(word&&performance.now()>word)say('')
+  if(cutting)cut(dt)
   if(show){
    // The land around the lens is made behind a black picture.
    box.dataset.dark=String(show.load<.6);if(show.load<.6){show.load+=Math.min(dt,.1);return}
@@ -98,10 +115,10 @@ globalThis.vantage=(()=>{
   if(!p)return null
   return cached=pose(...p,s.yaw,s.tilt)
  }
- function clear(){show=at=seat=cached=null;document.body?.classList?.remove?.('cinema-opening');if(parts)parts.title.classList.remove('on');frame(null)}
+ function clear(){show=at=seat=cached=cutting=null;if(box)box.dataset.cut='false';document.body?.classList?.remove?.('cinema-opening');if(parts)parts.title.classList.remove('on');near=0;frame(null);glass=1}
  if(typeof window!=='undefined')window.addEventListener('keydown',e=>{
   if(!show||typeof paused!=='undefined'&&paused||!['Space','Enter','NumpadEnter'].includes(e.code))return
   e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)skip()
  },true)
- return {frame,say,shots,skip,roam,sit,steer,step,clear,get view(){return view()},get opening(){return !!show},get roaming(){return at},get active(){return !!(show||at||seat)},get lens(){return lens?spread(lens)/1.235:1}}
+ return {frame,zoom,say,shots,skip,dark,roam,sit,steer,step,clear,get view(){return view()},get opening(){return !!show},get roaming(){return at},get active(){return !!(show||at||seat)},get lens(){return near||glass!==1&&!lens?glass:wanted()}}
 })()

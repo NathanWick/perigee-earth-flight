@@ -244,6 +244,7 @@ const playMenu=(()=>{
   if(id==='accountPage')globalThis.account?.show()
   if(id==='pilotPage')lookList()
   if(id==='kitsPage')globalThis.kitPanel?.show()
+  if(id==='optionsPage')globalThis.games?.settings()
   if(id==='weatherPage')weather()
   if(id==='eventPage')globalThis.eventWatch?.show()
   if(!id||id==='worldTools')rules()

@@ -1,0 +1,1897 @@
+{
+ "name": "Atomic test in Nevada",
+ "note": "Shot Annie, 1953: a bomb on a tower, and houses built to be destroyed",
+ "icon": "storm",
+ "solo": true,
+ "intro": "Yucca Flat, Nevada. The last minutes before dawn.",
+ "event": {
+  "name": "Shot Annie",
+  "date": "1953-03-17T13:18Z",
+  "at": [37.0382,-116.0226],
+  "place": "Yucca Flat, Nevada",
+  "weather": "clear",
+  "about": "At 5:20 in the morning on 17 March 1953 the United States set off an atomic bomb on a tower in the Nevada desert, on live television. Two houses with mannequins stood nearby, to show what would happen to a home. The place, the hour, the distances and the results are real. The people, their words and your part are invented.",
+  "sources": [
+   {
+    "name": "Defense Nuclear Agency, Shots ANNIE to RAY",
+    "link": "https://www.govinfo.gov/content/pkg/GOVPUB-D15-PURL-gpo222772/pdf/GOVPUB-D15-PURL-gpo222772.pdf"
+   },
+   {
+    "name": "Operation Doorstep, the 1953 report",
+    "link": "https://atomichistory.wordpress.com/wp-content/uploads/2009/10/operationdoorstep_1953.pdf"
+   },
+   {
+    "name": "Nevada National Security Site",
+    "link": "https://nnss.gov/docs/fact_sheets/NNSS-CIVI-U-0048-Rev01.pdf"
+   },
+   {
+    "name": "Defense Threat Reduction Agency",
+    "link": "https://www.dtra.mil/Portals/125/Documents/NTPR/newDocs/9-UPSHOT-KNOTHOLE-2021.pdf"
+   }
+  ],
+  "facts": [
+   "The bomb had the force of 16,000 tons of TNT and stood on a steel tower 300 feet high.",
+   "The house 3,500 feet away smoked in the heat and collapsed seconds later. The same house at 7,500 feet was badly damaged but stood.",
+   "Mannequins in the basement shelters of both houses were not disturbed.",
+   "About 1,700 soldiers took part. Many crouched in trenches two miles from the tower, with 20 reporters.",
+   "Fifteen minutes after the blast, troops walked toward the place where it went off.",
+   "The cloud climbed to about 41,000 feet.",
+   "Unexpected fallout came down along the line of test houses, and visitors were kept away from them that day."
+  ]
+ },
+ "cinema": {
+  "bars": true,
+  "lens": 50,
+  "shots": [
+   {
+    "from": [-26,-12,2],
+    "to": [-19,-6,2.4],
+    "look": [0,24,3],
+    "seconds": 7,
+    "title": "Yucca Flat, Nevada",
+    "text": "17 March 1953, 5:18 in the morning"
+   },
+   {
+    "from": [9,52,1.4],
+    "to": [5,60,2.2],
+    "look": [0,1067,60],
+    "seconds": 6,
+    "title": "",
+    "text": "A steel tower, 3,500 feet away.\nAt the top is a bomb of 16,000 tons of TNT."
+   }
+  ]
+ },
+ "vars": {
+  "t": 0,
+  "zero": 0,
+  "placed": 0,
+  "below": 0,
+  "above": 0,
+  "hands": 0,
+  "windows": 0,
+  "down": 0,
+  "fell": 0,
+  "over": 0,
+  "watch": 0,
+  "trench": 0,
+  "gone": 0
+ },
+ "physics": {
+  "pace": 0.62,
+  "jump": 0.8
+ },
+ "scene": {
+  "most": 110,
+  "models": {
+   "colonial": {
+    "parts": [
+     {"shape": "box","size": [7.6000000000000005,10.2,0.5],"at": [0,0,0.25],"color": "#8b8880"},
+     {"shape": "box","size": [7.4,10,5.6],"at": [-0.03,0,3.1999999999999997],"color": "#e9e7df"},
+     {"shape": "box","size": [0.08,10,5.6],"at": [3.7,0,3.1999999999999997],"color": "#efede6"},
+     {"shape": "box","size": [4.806604182158393,10.6,0.16],"at": [1.85,0,7.15],"color": "#5b5a58","turn": [0,-31.86597769360368,0]},
+     {"shape": "box","size": [4.806604182158393,10.6,0.16],"at": [-1.85,0,7.15],"color": "#5b5a58","turn": [0,31.86597769360368,0]},
+     {"shape": "box","size": [6.21,9.9,0.46],"at": [0,0,6.23],"color": "#e9e7df"},
+     {"shape": "box","size": [4.75,9.9,0.46],"at": [0,0,6.69],"color": "#e9e7df"},
+     {"shape": "box","size": [3.29,9.9,0.46],"at": [0,0,7.15],"color": "#e9e7df"},
+     {"shape": "box","size": [1.83,9.9,0.46],"at": [0,0,7.61],"color": "#e9e7df"},
+     {"shape": "box","size": [0.37,9.9,0.46],"at": [0,0,8.07],"color": "#e9e7df"},
+     {"shape": "box","size": [7.54,1.05,1.5],"at": [0,-3.4,4.5],"color": "#2c3b45","shine": 0.7},
+     {"shape": "box","size": [7.54,1.05,1.5],"at": [0,0,4.5],"color": "#2c3b45","shine": 0.7},
+     {"shape": "box","size": [7.54,1.05,1.5],"at": [0,3.4,4.5],"color": "#2c3b45","shine": 0.7},
+     {"shape": "box","size": [7.54,1.05,1.6],"at": [0,-3.4,1.95],"color": "#2c3b45","shine": 0.7},
+     {"shape": "box","size": [7.54,1.05,1.6],"at": [0,3.4,1.95],"color": "#2c3b45","shine": 0.7},
+     {"shape": "box","size": [1,10.1,1.5],"at": [0.9,0,1.95],"color": "#2c3b45","shine": 0.7},
+     {"shape": "box","size": [1,10.1,1.5],"at": [0.9,0,4.5],"color": "#2c3b45","shine": 0.7},
+     {"shape": "box","size": [0.07,2.1,1.7],"at": [3.72,-3.4,1.95],"color": "#6f757a"},
+     {"shape": "box","size": [0.07,2.1,1.7],"at": [3.72,3.4,1.95],"color": "#6f757a"},
+     {"shape": "box","size": [0.12,1.1,2.2],"at": [3.73,0,1.5],"color": "#6f757a"},
+     {"shape": "box","size": [1.1,1.9,0.3],"at": [4.2,0,0.2],"color": "#8b8880"},
+     {"shape": "box","size": [0.9,0.9,2.2],"at": [-1,-3.6,8.2],"color": "#7b4438"}
+    ]
+   },
+   "singed": {
+    "parts": [
+     {"shape": "box","size": [7.6000000000000005,10.2,0.5],"at": [0,0,0.25],"color": "#8b8880"},
+     {"shape": "box","size": [7.4,10,5.6],"at": [-0.03,0,3.1999999999999997],"color": "#cfcabd"},
+     {"shape": "box","size": [0.08,10,5.6],"at": [3.7,0,3.1999999999999997],"color": "#4a4038"},
+     {"shape": "box","size": [4.806604182158393,10.6,0.16],"at": [1.85,0,7.15],"color": "#4a4744","turn": [0,-31.86597769360368,0]},
+     {"shape": "box","size": [4.806604182158393,10.6,0.16],"at": [-1.85,0,7.15],"color": "#4a4744","turn": [0,31.86597769360368,0]},
+     {"shape": "box","size": [6.21,9.9,0.46],"at": [0,0,6.23],"color": "#cfcabd"},
+     {"shape": "box","size": [4.75,9.9,0.46],"at": [0,0,6.69],"color": "#cfcabd"},
+     {"shape": "box","size": [3.29,9.9,0.46],"at": [0,0,7.15],"color": "#cfcabd"},
+     {"shape": "box","size": [1.83,9.9,0.46],"at": [0,0,7.61],"color": "#cfcabd"},
+     {"shape": "box","size": [0.37,9.9,0.46],"at": [0,0,8.07],"color": "#cfcabd"},
+     {"shape": "box","size": [7.54,1.05,1.5],"at": [0,-3.4,4.5],"color": "#15181a","shine": 0.7},
+     {"shape": "box","size": [7.54,1.05,1.5],"at": [0,0,4.5],"color": "#15181a","shine": 0.7},
+     {"shape": "box","size": [7.54,1.05,1.5],"at": [0,3.4,4.5],"color": "#15181a","shine": 0.7},
+     {"shape": "box","size": [7.54,1.05,1.6],"at": [0,-3.4,1.95],"color": "#15181a","shine": 0.7},
+     {"shape": "box","size": [7.54,1.05,1.6],"at": [0,3.4,1.95],"color": "#15181a","shine": 0.7},
+     {"shape": "box","size": [1,10.1,1.5],"at": [0.9,0,1.95],"color": "#15181a","shine": 0.7},
+     {"shape": "box","size": [1,10.1,1.5],"at": [0.9,0,4.5],"color": "#15181a","shine": 0.7},
+     {"shape": "box","size": [0.07,2.1,1.7],"at": [3.72,-3.4,1.95],"color": "#2a2522"},
+     {"shape": "box","size": [0.07,2.1,1.7],"at": [3.72,3.4,1.95],"color": "#2a2522"},
+     {"shape": "box","size": [0.12,1.1,2.2],"at": [3.73,0,1.5],"color": "#2a2522"},
+     {"shape": "box","size": [1.1,1.9,0.3],"at": [4.2,0,0.2],"color": "#8b8880"},
+     {"shape": "box","size": [0.9,0.9,2.2],"at": [-1,-3.6,8.2],"color": "#7b4438"}
+    ]
+   },
+   "wreck": {
+    "parts": [
+     {"shape": "box","size": [7.6,10.2,0.5],"at": [0,0,0.25],"color": "#8b8880"},
+     {"shape": "box","size": [0.9,0.9,3.2],"at": [-1,-3.6,1.8],"color": "#7b4438"},
+     {"shape": "box","size": [4.4,9.4,0.16],"at": [-2.2,0.4,1.25],"color": "#4a4744","turn": [4,17,3]},
+     {"shape": "box","size": [3.6,5.2,0.16],"at": [1.7,1.8,0.95],"color": "#4a4744","turn": [-14,-12,6]},
+     {"shape": "box","size": [0.16,6.2,1.5],"at": [3.5,1.4,0.95],"color": "#cfcabd","turn": [8,38,0]},
+     {"shape": "box","size": [3.2,0.16,1.7],"at": [-1.8,4.7,1.1],"color": "#b9b3a4","turn": [0,0,24]},
+     {"shape": "box","size": [5.6,0.24,0.1],"at": [0.4,-2,1],"color": "#7d7365","turn": [24,9,0]},
+     {"shape": "box","size": [4.9,0.24,0.1],"at": [1.2,-3.1,0.9],"color": "#b9b3a4","turn": [-41,-8,8]},
+     {"shape": "box","size": [5.2,0.24,0.1],"at": [2,0.2,1.35],"color": "#7d7365","turn": [70,12,0]},
+     {"shape": "box","size": [4.2,0.24,0.1],"at": [-2.4,-1.4,1.5],"color": "#b9b3a4","turn": [-65,16,0]},
+     {"shape": "box","size": [1.6,0.8,0.7],"at": [1.9,-1.2,0.85],"color": "#6b4b4f","turn": [33,6,14]},
+     {"shape": "box","size": [1.1,1.1,0.08],"at": [0.6,-3.7,1.1],"color": "#8a6a3c","turn": [12,28,0]}
+    ]
+   },
+   "sedan": {
+    "parts": [
+     {"shape": "box","size": [4.9,1.85,0.5],"at": [0,0,0.62],"color": "#5f8a86","shine": 0.6},
+     {"shape": "box","size": [1.6,1.6,0.26],"at": [1.55,0,0.95],"color": "#5f8a86","shine": 0.6},
+     {"shape": "box","size": [1.2,1.6,0.2],"at": [-1.75,0,0.93],"color": "#5f8a86","shine": 0.6},
+     {"shape": "box","size": [2.1,1.55,0.5],"at": [-0.25,0,1.22],"color": "#1d2529","shine": 0.8},
+     {"shape": "box","size": [1.8,1.5,0.1],"at": [-0.25,0,1.52],"color": "#5f8a86","shine": 0.6},
+     {"shape": "box","size": [0.12,1.8,0.2],"at": [2.5,0,0.5],"color": "#c9ced1","metal": 0.8,"shine": 0.8},
+     {"shape": "box","size": [0.12,1.8,0.2],"at": [-2.5,0,0.5],"color": "#c9ced1","metal": 0.8,"shine": 0.8},
+     {"shape": "tube","size": [0.66,0.66,0.24],"at": [1.5,0.85,0.33],"color": "#17181a","turn": [0,0,90]},
+     {"shape": "tube","size": [0.66,0.66,0.24],"at": [1.5,-0.85,0.33],"color": "#17181a","turn": [0,0,90]},
+     {"shape": "tube","size": [0.66,0.66,0.24],"at": [-1.5,0.85,0.33],"color": "#17181a","turn": [0,0,90]},
+     {"shape": "tube","size": [0.66,0.66,0.24],"at": [-1.5,-0.85,0.33],"color": "#17181a","turn": [0,0,90]}
+    ]
+   },
+   "flatcar": {
+    "parts": [
+     {"shape": "box","size": [4.9,1.85,0.5],"at": [0,0,0.62],"color": "#4d6a67","shine": 0.6},
+     {"shape": "box","size": [1.6,1.6,0.26],"at": [1.55,0,0.95],"color": "#4d6a67","shine": 0.6},
+     {"shape": "box","size": [1.2,1.6,0.2],"at": [-1.75,0,0.93],"color": "#4d6a67","shine": 0.6},
+     {"shape": "box","size": [2.1,1.55,0.22],"at": [-0.25,0,1.0],"color": "#1d2529","shine": 0.8,"turn": [0,-4,3]},
+     {"shape": "box","size": [1.8,1.5,0.1],"at": [-0.25,0,1.16],"color": "#4d6a67","shine": 0.6,"turn": [0,-7,5]},
+     {"shape": "box","size": [0.12,1.8,0.2],"at": [2.5,0,0.5],"color": "#c9ced1","metal": 0.8,"shine": 0.8},
+     {"shape": "box","size": [0.12,1.8,0.2],"at": [-2.5,0,0.5],"color": "#c9ced1","metal": 0.8,"shine": 0.8},
+     {"shape": "tube","size": [0.66,0.66,0.24],"at": [1.5,0.85,0.33],"color": "#17181a","turn": [0,0,90]},
+     {"shape": "tube","size": [0.66,0.66,0.24],"at": [1.5,-0.85,0.33],"color": "#17181a","turn": [0,0,90]},
+     {"shape": "tube","size": [0.66,0.66,0.24],"at": [-1.5,0.85,0.33],"color": "#17181a","turn": [0,0,90]},
+     {"shape": "tube","size": [0.66,0.66,0.24],"at": [-1.5,-0.85,0.33],"color": "#17181a","turn": [0,0,90]}
+    ]
+   },
+   "tower": {
+    "parts": [
+     {"shape": "tube","size": [0.05,0.05,9.2],"at": [0.5,0.5,4.55],"color": "#9aa3a8","turn": [0,-2.6,2.6],"metal": 0.4},
+     {"shape": "tube","size": [0.05,0.05,9.2],"at": [0.5,-0.5,4.55],"color": "#9aa3a8","turn": [0,-2.6,-2.6],"metal": 0.4},
+     {"shape": "tube","size": [0.05,0.05,9.2],"at": [-0.5,0.5,4.55],"color": "#9aa3a8","turn": [0,2.6,2.6],"metal": 0.4},
+     {"shape": "tube","size": [0.05,0.05,9.2],"at": [-0.5,-0.5,4.55],"color": "#9aa3a8","turn": [0,2.6,-2.6],"metal": 0.4},
+     {"shape": "box","size": [0.03,1.3119999999999998,0.03],"at": [0.6559999999999999,0,1.2],"color": "#9aa3a8"},
+     {"shape": "box","size": [0.03,1.3119999999999998,0.03],"at": [-0.6559999999999999,0,1.2],"color": "#9aa3a8"},
+     {"shape": "box","size": [1.3119999999999998,0.03,0.03],"at": [0,0.6559999999999999,1.2],"color": "#9aa3a8"},
+     {"shape": "box","size": [0.03,1.177,0.03],"at": [0.5885,0,2.7],"color": "#9aa3a8"},
+     {"shape": "box","size": [0.03,1.177,0.03],"at": [-0.5885,0,2.7],"color": "#9aa3a8"},
+     {"shape": "box","size": [1.177,0.03,0.03],"at": [0,0.5885,2.7],"color": "#9aa3a8"},
+     {"shape": "box","size": [0.03,1.0419999999999998,0.03],"at": [0.5209999999999999,0,4.2],"color": "#9aa3a8"},
+     {"shape": "box","size": [0.03,1.0419999999999998,0.03],"at": [-0.5209999999999999,0,4.2],"color": "#9aa3a8"},
+     {"shape": "box","size": [1.0419999999999998,0.03,0.03],"at": [0,0.5209999999999999,4.2],"color": "#9aa3a8"},
+     {"shape": "box","size": [0.03,0.9069999999999999,0.03],"at": [0.45349999999999996,0,5.7],"color": "#9aa3a8"},
+     {"shape": "box","size": [0.03,0.9069999999999999,0.03],"at": [-0.45349999999999996,0,5.7],"color": "#9aa3a8"},
+     {"shape": "box","size": [0.9069999999999999,0.03,0.03],"at": [0,0.45349999999999996,5.7],"color": "#9aa3a8"},
+     {"shape": "box","size": [0.03,0.7719999999999999,0.03],"at": [0.38599999999999995,0,7.2],"color": "#9aa3a8"},
+     {"shape": "box","size": [0.03,0.7719999999999999,0.03],"at": [-0.38599999999999995,0,7.2],"color": "#9aa3a8"},
+     {"shape": "box","size": [0.7719999999999999,0.03,0.03],"at": [0,0.38599999999999995,7.2],"color": "#9aa3a8"},
+     {"shape": "box","size": [0.9,0.9,0.7],"at": [0,0,9.15],"color": "#d8d4c8"},
+     {"shape": "box","size": [0.95,0.95,0.06],"at": [0,0,8.8],"color": "#6d655b"},
+     {"shape": "box","size": [0.05,0.05,0.05],"at": [0.48,0,9.2],"color": "#ffdf9a","glow": true}
+    ]
+   },
+   "bulkhead": {
+    "parts": [
+     {"shape": "box","size": [2.2,1.5,0.3],"at": [0,0,0.15],"color": "#8b8880"},
+     {"shape": "box","size": [2,0.16,0.7],"at": [0,0.75,0.4],"color": "#8b8880","turn": [0,-14,0]},
+     {"shape": "box","size": [2,0.16,0.7],"at": [0,-0.75,0.4],"color": "#8b8880","turn": [0,-14,0]},
+     {"shape": "box","size": [1.9,1.3,0.06],"at": [0,0,0.5],"color": "#14100d","turn": [0,-14,0]},
+     {"shape": "box","size": [1.8,0.7,0.07],"at": [-0.1,1.2,0.55],"color": "#6f757a","turn": [0,-10,-50]},
+     {"shape": "box","size": [1.8,0.7,0.07],"at": [-0.1,-1.2,0.55],"color": "#6f757a","turn": [0,-10,50]}
+    ]
+   },
+   "box": {
+    "parts": [
+     {"shape": "box","size": [0.9,0.7,0.7],"at": [0,0,1.5],"color": "#73787b","metal": 0.6,"shine": 0.3},
+     {"shape": "tube","size": [0.25,0.25,1.2],"at": [0,0,0.6],"color": "#5a5e60","metal": 0.6},
+     {"shape": "tube","size": [0.3,0.3,0.12],"at": [0.48,0,1.55],"color": "#101416","turn": [0,90,0],"shine": 0.9}
+    ]
+   },
+   "trench": {
+    "parts": [
+     {"shape": "box","size": [1.35,30,1.35],"at": [1.5,0,0.02],"color": "#a0805a","turn": [0,45,0]},
+     {"shape": "box","size": [1.35,30,1.35],"at": [-1.5,0,-0.12],"color": "#a0805a","turn": [0,45,0]},
+     {"shape": "box","size": [1.9,30,0.06],"at": [0,0,0.3],"color": "#16110c"},
+     {"shape": "ball","size": [0.75,1.9,0.42],"at": [1.5,-13.3,0.95],"color": "#a08c66"},
+     {"shape": "ball","size": [0.75,1.9,0.42],"at": [1.5,-11.4,0.95],"color": "#a08c66"},
+     {"shape": "ball","size": [0.75,1.9,0.42],"at": [1.5,-9.5,0.95],"color": "#a08c66"},
+     {"shape": "ball","size": [0.75,1.9,0.42],"at": [1.5,-7.6,0.95],"color": "#a08c66"},
+     {"shape": "ball","size": [0.75,1.9,0.42],"at": [1.5,-5.7,0.95],"color": "#a08c66"},
+     {"shape": "ball","size": [0.75,1.9,0.42],"at": [1.5,-3.8,0.95],"color": "#a08c66"},
+     {"shape": "ball","size": [0.75,1.9,0.42],"at": [1.5,-1.9,0.95],"color": "#a08c66"},
+     {"shape": "ball","size": [0.75,1.9,0.42],"at": [1.5,-0.0,0.95],"color": "#a08c66"},
+     {"shape": "ball","size": [0.75,1.9,0.42],"at": [1.5,1.9,0.95],"color": "#a08c66"},
+     {"shape": "ball","size": [0.75,1.9,0.42],"at": [1.5,3.8,0.95],"color": "#a08c66"},
+     {"shape": "ball","size": [0.75,1.9,0.42],"at": [1.5,5.7,0.95],"color": "#a08c66"},
+     {"shape": "ball","size": [0.75,1.9,0.42],"at": [1.5,7.6,0.95],"color": "#a08c66"},
+     {"shape": "ball","size": [0.75,1.9,0.42],"at": [1.5,9.5,0.95],"color": "#a08c66"},
+     {"shape": "ball","size": [0.75,1.9,0.42],"at": [1.5,11.4,0.95],"color": "#a08c66"},
+     {"shape": "ball","size": [0.75,1.9,0.42],"at": [1.5,13.3,0.95],"color": "#a08c66"}
+    ]
+   },
+   "horn": {
+    "parts": [
+     {"shape": "tube","size": [0.12,0.12,4],"at": [0,0,2],"color": "#6d655b"},
+     {"shape": "tube","size": [0.3,0.3,0.7],"at": [0.3,0,3.8],"color": "#8b9296","turn": [0,-90,0],"top": 2.6}
+    ]
+   },
+   "plank": {
+    "parts": [
+     {"shape": "box","size": [2.8,0.26,0.06],"at": [0,0,0],"color": "#b9b3a4"}
+    ]
+   },
+   "sheet": {
+    "parts": [
+     {"shape": "box","size": [2,1.2,0.05],"at": [0,0,0],"color": "#5b5a58"}
+    ]
+   },
+   "lying": {
+    "parts": [
+     {"shape": "ball","size": [0.24,0.2,0.2],"at": [0.8,0,0.13],"color": "#e8c4a8"},
+     {"shape": "box","size": [0.62,0.44,0.22],"at": [0.36,0,0.12],"color": "#3e4c63","turn": [6,0,0]},
+     {"shape": "box","size": [0.86,0.17,0.16],"at": [-0.38,0.13,0.09],"color": "#3a4252","turn": [8,0,0]},
+     {"shape": "box","size": [0.84,0.17,0.16],"at": [-0.36,-0.15,0.1],"color": "#3a4252","turn": [-14,0,0]},
+     {"shape": "box","size": [0.6,0.12,0.12],"at": [0.5,0.42,0.08],"color": "#3e4c63","turn": [50,0,0]},
+     {"shape": "box","size": [0.6,0.12,0.12],"at": [0.2,-0.4,0.08],"color": "#3e4c63","turn": [-28,0,0]},
+     {"shape": "box","size": [0.26,0.1,0.1],"at": [-0.84,0.2,0.08],"color": "#33261c","turn": [60,0,0]}
+    ]
+   }
+  },
+  "people": {
+   "private": {
+    "skin": "#d9a27e",
+    "hair": "#4a3527",
+    "lining": "#59603f",
+    "shirt": "#6b7050",
+    "trousers": "#5b6044",
+    "boots": "#33261c",
+    "trim": "#59603f",
+    "cut": "short",
+    "gear": "none",
+    "body": "man",
+    "coat": "#666c4a",
+    "hat": "helmet",
+    "build": 0.55,
+    "height": 1,
+    "face": "lean"
+   },
+   "sergeant": {
+    "skin": "#a8734e",
+    "hair": "#4a3527",
+    "lining": "#59603f",
+    "shirt": "#6b7050",
+    "trousers": "#5b6044",
+    "boots": "#33261c",
+    "trim": "#59603f",
+    "cut": "short",
+    "gear": "none",
+    "body": "man",
+    "coat": "#5f6545",
+    "hat": "helmet",
+    "build": 0.7,
+    "height": 1.03,
+    "face": "weathered"
+   },
+   "reporter": {
+    "skin": "#d9a27e",
+    "hair": "#4a3527",
+    "lining": "#6d604c",
+    "shirt": "#e6e0d2",
+    "trousers": "#5b5348",
+    "boots": "#33261c",
+    "trim": "#3d3129",
+    "cut": "short",
+    "gear": "none",
+    "body": "man",
+    "coat": "#8a7a62",
+    "hat": "brim",
+    "build": 0.4,
+    "height": 1,
+    "face": "any"
+   },
+   "father": {
+    "skin": "#e8c4a8",
+    "hair": "#4a3527",
+    "lining": "#2e394b",
+    "shirt": "#efeae0",
+    "trousers": "#3a4252",
+    "boots": "#33261c",
+    "trim": "#a33b34",
+    "cut": "short",
+    "gear": "none",
+    "body": "man",
+    "coat": "#3e4c63",
+    "build": 0.5,
+    "height": 1.02,
+    "face": "boyish"
+   },
+   "mother": {
+    "skin": "#edcbb2",
+    "hair": "#7a4a2c",
+    "lining": "#efeae0",
+    "shirt": "#efeae0",
+    "trousers": "#b5493f",
+    "boots": "#33261c",
+    "trim": "#efeae0",
+    "cut": "curls",
+    "gear": "none",
+    "body": "woman",
+    "coat": "#b5493f",
+    "build": 0.3,
+    "height": 0.95,
+    "hem": 0.8,
+    "face": "soft"
+   },
+   "girl": {
+    "skin": "#edcbb2",
+    "hair": "#b98546",
+    "lining": "#efeae0",
+    "shirt": "#efeae0",
+    "trousers": "#e3c15f",
+    "boots": "#33261c",
+    "trim": "#efeae0",
+    "cut": "braids",
+    "gear": "none",
+    "body": "woman",
+    "coat": "#e3c15f",
+    "build": 0.2,
+    "height": 0.7,
+    "hem": 0.5,
+    "face": "young"
+   },
+   "boy": {
+    "skin": "#edcbb2",
+    "hair": "#4a3527",
+    "lining": "#3d5a74",
+    "shirt": "#efeae0",
+    "trousers": "#5b6044",
+    "boots": "#33261c",
+    "trim": "#59603f",
+    "cut": "short",
+    "gear": "none",
+    "body": "man",
+    "coat": "#5b83a6",
+    "build": 0.25,
+    "height": 0.62,
+    "face": "young"
+   }
+  },
+  "player": {
+   "holds": 1,
+   "grip": 11,
+   "carried": true
+  },
+  "kinds": {
+   "tower": {
+    "name": "Shot tower",
+    "look": "tower",
+    "r": 1.2,
+    "fixed": true,
+    "grip": 200,
+    "size": 10
+   },
+   "house": {
+    "name": "House No. 1",
+    "look": "colonial",
+    "r": 4.6,
+    "fixed": true,
+    "grip": 44,
+    "kg": 9000,
+    "tags": [
+     "home"
+    ]
+   },
+   "singed": {
+    "name": "House No. 1",
+    "look": "singed",
+    "r": 4.6,
+    "fixed": true,
+    "grip": 44,
+    "kg": 9000,
+    "smokes": 1,
+    "tags": [
+     "home"
+    ]
+   },
+   "wreck": {
+    "name": "What is left of House No. 1",
+    "look": "wreck",
+    "r": 3.4,
+    "fixed": true,
+    "grip": 200,
+    "solid": false,
+    "smokes": 0.25
+   },
+   "far": {
+    "name": "House No. 2",
+    "look": "colonial",
+    "r": 4.6,
+    "fixed": true,
+    "grip": 200
+   },
+   "car": {
+    "name": "Car",
+    "look": "sedan",
+    "r": 1.7,
+    "fixed": true,
+    "grip": 44,
+    "kg": 1500
+   },
+   "opencar": {
+    "name": "Car",
+    "look": "sedan",
+    "r": 1.7,
+    "fixed": true,
+    "grip": 200,
+    "kg": 1500
+   },
+   "flatcar": {
+    "name": "Car",
+    "look": "flatcar",
+    "r": 1.7,
+    "fixed": true,
+    "grip": 200,
+    "kg": 1500
+   },
+   "shelter": {
+    "name": "Basement shelter",
+    "look": "bulkhead",
+    "r": 0.9,
+    "fixed": true,
+    "grip": 200,
+    "holds": 12,
+    "inside": true
+   },
+   "film": {
+    "name": "Lead-lined camera",
+    "look": "box",
+    "r": 0.5,
+    "fixed": true,
+    "grip": 200,
+    "holds": 1,
+    "inside": true
+   },
+   "trench": {
+    "name": "Trench",
+    "look": "trench",
+    "r": 0.9,
+    "fixed": true,
+    "grip": 200,
+    "holds": 20,
+    "inside": true
+   },
+   "horn": {
+    "name": "Loudspeaker",
+    "look": "horn",
+    "r": 0.3,
+    "fixed": true,
+    "grip": 200
+   },
+   "lying": {
+    "name": "Mannequin",
+    "look": "lying",
+    "r": 0.35,
+    "kg": 40,
+    "weight": 1,
+    "grip": 30,
+    "rests": 0,
+    "solid": false
+   },
+   "plank": {
+    "name": "Plank",
+    "look": "plank",
+    "r": 0.5,
+    "kg": 8,
+    "weight": 1,
+    "grip": 12,
+    "rests": 0.12,
+    "life": 200,
+    "solid": false
+   },
+   "sheet": {
+    "name": "Roofing",
+    "look": "sheet",
+    "r": 0.7,
+    "kg": 11,
+    "weight": 1,
+    "grip": 9,
+    "rests": 0.1,
+    "life": 200,
+    "solid": false
+   },
+   "sergeant": {
+    "name": "Sergeant",
+    "look": "sergeant",
+    "tags": [
+     "men"
+    ],
+    "carried": true,
+    "speed": 2.4
+   },
+   "private": {
+    "name": "Soldier",
+    "look": "private",
+    "tags": [
+     "men"
+    ],
+    "carried": true,
+    "speed": 2.2
+   },
+   "reporter": {
+    "name": "Reporter",
+    "look": "reporter",
+    "tags": [
+     "men"
+    ],
+    "carried": true,
+    "speed": 2
+   },
+   "father": {
+    "name": "Father",
+    "look": "father",
+    "tags": [
+     "dummy"
+    ],
+    "carried": true,
+    "speed": 1,
+    "kg": 40
+   },
+   "mother": {
+    "name": "Mother",
+    "look": "mother",
+    "tags": [
+     "dummy"
+    ],
+    "carried": true,
+    "speed": 1,
+    "kg": 40
+   },
+   "girl": {
+    "name": "Daughter",
+    "look": "girl",
+    "tags": [
+     "dummy"
+    ],
+    "carried": true,
+    "speed": 1,
+    "kg": 40
+   },
+   "boy": {
+    "name": "Son",
+    "look": "boy",
+    "tags": [
+     "dummy"
+    ],
+    "carried": true,
+    "speed": 1,
+    "kg": 40
+   }
+  },
+  "rules": []
+ },
+ "narrator": {
+  "field": {
+   "face": "flat",
+   "facing": 10,
+   "radius": 170
+  },
+  "controls": {
+   "side": true,
+   "forward": true,
+   "turn": true,
+   "tilt": true,
+   "run": true,
+   "jump": true
+  }
+ },
+ "sections": {
+  "open": {},
+  "down": {
+   "view": {
+    "from": "seat",
+    "on": "trench",
+    "at": [0,-0.3,1.4]
+   }
+  },
+  "film": {
+   "view": {
+    "from": "seat",
+    "on": "film",
+    "at": [0,0.8,1.6]
+   }
+  },
+  "after": {}
+ },
+ "begin": "open",
+ "show": [
+  [
+   "Seconds to zero",
+   "{zero}"
+  ]
+ ],
+ "rules": [
+  {
+   "on": "beat",
+   "every": {
+    "seconds": 1
+   },
+   "add": {
+    "t": 1
+   },
+   "more": true
+  },
+  {
+   "on": "beat",
+   "if": {
+    "zero": {
+     "min": 1
+    }
+   },
+   "every": {
+    "seconds": 1
+   },
+   "add": {
+    "zero": -1
+   },
+   "more": true
+  },
+  {
+   "on": "lifted",
+   "when": {
+    "who": "home"
+   },
+   "do": [
+    {
+     "spawn": "plank",
+     "at": "who",
+     "count": 12,
+     "spread": 4,
+     "speed": [4,16],
+     "up": 2
+    },
+    {
+     "spawn": "sheet",
+     "at": "who",
+     "count": 9,
+     "spread": 3.5,
+     "speed": [4,18],
+     "up": 4
+    },
+    {
+     "spawn": "plank",
+     "at": "who",
+     "count": 12,
+     "spread": 4,
+     "speed": [4,16],
+     "up": 4
+    },
+    {
+     "change": "who",
+     "to": {
+      "kind": "wreck"
+     }
+    }
+   ]
+  },
+  {
+   "on": "lifted",
+   "when": {
+    "who": "dummy"
+   },
+   "do": [
+    {
+     "change": "who",
+     "to": {
+      "kind": "lying"
+     }
+    }
+   ]
+  },
+  {
+   "on": "lifted",
+   "when": {
+    "who": "car"
+   },
+   "do": [
+    {
+     "change": "who",
+     "to": {
+      "kind": "flatcar"
+     }
+    }
+   ]
+  }
+ ],
+ "modes": [
+  {
+   "id": "trench",
+   "name": "Be in the trench",
+   "note": "You are a soldier, two miles from the tower",
+   "set": {
+    "trench": 1,
+    "zero": 60
+   },
+   "cinema": {
+    "bars": true,
+    "lens": 50,
+    "shots": [
+     {
+      "from": [-22,-13,5],
+      "to": [-14,-9,3],
+      "look": [0,30,1],
+      "seconds": 7,
+      "title": "Yucca Flat, Nevada",
+      "text": "17 March 1953, 5:18 in the morning"
+     },
+     {
+      "from": [16,1,1.7],
+      "to": [13,0,1.7],
+      "look": "sergeant",
+      "seconds": 6,
+      "title": "",
+      "text": "You are two miles from the tower.\nThe trench is all there is between you and the bomb."
+     }
+    ]
+   },
+   "narrator": {
+    "setup": {
+     "start": [
+      {
+       "kind": "tower",
+       "at": [0,3200]
+      },
+      {
+       "kind": "house",
+       "at": [0,2133]
+      },
+      {
+       "kind": "far",
+       "at": [60,914]
+      },
+      {
+       "kind": "trench",
+       "at": [0,7]
+      },
+      {
+       "kind": "horn",
+       "at": [-13,1],
+       "turn": -150
+      },
+      {
+       "kind": "sergeant",
+       "at": [-3.5,3],
+       "turn": 150
+      },
+      {
+       "kind": "private",
+       "at": [3,3.6],
+       "turn": -12
+      },
+      {
+       "kind": "private",
+       "at": [5.6,2.6],
+       "turn": 15
+      },
+      {
+       "kind": "private",
+       "at": [8,4],
+       "turn": -20
+      },
+      {
+       "kind": "private",
+       "at": [-7,3.4],
+       "turn": 10
+      },
+      {
+       "kind": "private",
+       "at": [-9.4,2.7],
+       "turn": 24
+      },
+      {
+       "kind": "private",
+       "at": [11,3],
+       "turn": 0
+      },
+      {
+       "kind": "reporter",
+       "at": [1.2,2.2],
+       "turn": 20
+      },
+      {
+       "kind": "reporter",
+       "at": [-5.2,1.6],
+       "turn": -15
+      }
+     ]
+    }
+   },
+   "acts": [
+    {
+     "id": "down",
+     "name": "Get down in the trench",
+     "near": "trench",
+     "within": 3.2,
+     "if": {
+      "down": 0,
+      "over": 0
+     }
+    },
+    {
+     "id": "up",
+     "name": "Stand up",
+     "if": {
+      "down": 1
+     },
+     "wait": 1
+    }
+   ],
+   "guide": [
+    {
+     "to": "trench",
+     "if": {
+      "down": 0,
+      "over": 0
+     },
+     "say": "Trench",
+     "close": 3
+    }
+   ],
+   "rules": [
+    {
+     "on": "beat",
+     "if": {
+      "t": {
+       "min": 30
+      }
+     },
+     "wait": 3600,
+     "more": true,
+     "do": [
+      {
+       "strike": "nuclear burst",
+       "at": [0,3200],
+       "kilotons": 16,
+       "high": 91,
+       "fuse": 30
+      }
+     ]
+    },
+    {
+     "on": "beat",
+     "if": {
+      "t": {
+       "min": 4
+      }
+     },
+     "wait": 3600,
+     "more": true,
+     "say": "Sergeant: When it goes, you do not look. Not until the wave is past."
+    },
+    {
+     "on": "beat",
+     "if": {
+      "t": {
+       "min": 18
+      }
+     },
+     "wait": 3600,
+     "more": true,
+     "say": "Loudspeaker: Forty seconds."
+    },
+    {
+     "on": "beat",
+     "if": {
+      "t": {
+       "min": 26
+      }
+     },
+     "wait": 3600,
+     "more": true,
+     "say": "Sergeant: Everybody down! Heads below the edge!",
+     "tone": "bad",
+     "do": [
+      {
+       "all": "men",
+       "to": {
+        "mind": [
+         {
+          "seek": "trench",
+          "speed": 2.4
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "on": "touch",
+     "when": {
+      "who": "men",
+      "what": "trench"
+     },
+     "if": {
+      "over": 0,
+      "t": {
+       "min": 26
+      }
+     },
+     "do": [
+      {
+       "take": "who",
+       "for": "what"
+      }
+     ],
+     "more": true
+    },
+    {
+     "on": "act",
+     "when": {
+      "value": "down"
+     },
+     "set": {
+      "down": 1
+     },
+     "do": [
+      {
+       "take": "who",
+       "for": "what"
+      }
+     ],
+     "go": "down"
+    },
+    {
+     "on": "act",
+     "when": {
+      "value": "up"
+     },
+     "set": {
+      "down": 0
+     },
+     "do": [
+      {
+       "drop": "who"
+      }
+     ],
+     "go": "open"
+    },
+    {
+     "on": "beat",
+     "if": {
+      "t": {
+       "min": 50
+      }
+     },
+     "wait": 3600,
+     "more": true,
+     "say": "Loudspeaker: Ten. Nine. Eight. Seven. Six."
+    },
+    {
+     "on": "beat",
+     "if": {
+      "t": {
+       "min": 55
+      }
+     },
+     "wait": 3600,
+     "more": true,
+     "say": "Loudspeaker: Five. Four. Three. Two. One."
+    },
+    {
+     "on": "beat",
+     "if": {
+      "t": {
+       "min": 60
+      }
+     },
+     "wait": 3600,
+     "more": true,
+     "do": [
+      {
+       "all": "tower",
+       "to": {
+        "kind": "plank"
+       }
+      }
+     ]
+    },
+    {
+     "on": "beat",
+     "if": {
+      "t": {
+       "min": 62
+      }
+     },
+     "wait": 3600,
+     "more": true,
+     "say": "Light first. No sound at all."
+    },
+    {
+     "on": "beat",
+     "if": {
+      "t": {
+       "min": 65
+      }
+     },
+     "wait": 3600,
+     "more": true,
+     "say": "Sergeant: Stay down! Here comes the wave!",
+     "tone": "bad"
+    },
+    {
+     "on": "lifted",
+     "when": {
+      "who": "player"
+     },
+     "if": {
+      "over": 0
+     },
+     "set": {
+      "fell": 1
+     },
+     "say": "The wave knocks you off your feet.",
+     "tone": "bad"
+    },
+    {
+     "on": "beat",
+     "if": {
+      "t": {
+       "min": 73
+      }
+     },
+     "wait": 3600,
+     "more": true,
+     "say": "Sergeant: It is past. On your feet. Now you can look.",
+     "set": {
+      "over": 1
+     },
+     "do": [
+      {
+       "drop": "trench"
+      },
+      {
+       "all": "men",
+       "to": {
+        "mind": [
+         {
+          "flee": "men",
+          "within": 2.2,
+          "speed": 1.4
+         }
+        ]
+       }
+      }
+     ],
+     "go": "after"
+    },
+    {
+     "on": "beat",
+     "if": {
+      "t": {
+       "min": 74
+      }
+     },
+     "wait": 3600,
+     "more": true,
+     "set": {
+      "down": 0
+     }
+    },
+    {
+     "on": "beat",
+     "if": {
+      "t": {
+       "min": 84
+      }
+     },
+     "wait": 3600,
+     "more": true,
+     "say": "The cloud will climb to about 41,000 feet."
+    },
+    {
+     "on": "beat",
+     "if": {
+      "t": {
+       "min": 96
+      }
+     },
+     "wait": 3600,
+     "more": true,
+     "say": "Reporter: They had a house out there. With people in it. Mannequins."
+    },
+    {
+     "on": "beat",
+     "if": {
+      "t": {
+       "min": 106
+      }
+     },
+     "wait": 3600,
+     "more": true,
+     "do": [
+      {
+       "cut": "1953-03-17T13:38Z",
+       "title": "Fifteen minutes later",
+       "text": "The troops leave the trenches and walk toward ground zero."
+      }
+     ]
+    },
+    {
+     "on": "beat",
+     "if": {
+      "t": {
+       "min": 110
+      }
+     },
+     "wait": 3600,
+     "more": true,
+     "do": [
+      {
+       "all": "men",
+       "to": {
+        "mind": [
+         {
+          "seek": "far",
+          "speed": 1.5
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "on": "beat",
+     "if": {
+      "t": {
+       "min": 118
+      }
+     },
+     "wait": 3600,
+     "more": true,
+     "say": "Sergeant: Forward! Keep your distance from each other."
+    },
+    {
+     "on": "beat",
+     "if": {
+      "t": {
+       "min": 130
+      }
+     },
+     "wait": 3600,
+     "more": true,
+     "say": "About 1,700 soldiers took part that morning."
+    }
+   ]
+  },
+  {
+   "id": "ready",
+   "name": "Get the house ready",
+   "note": "Place the mannequins, then see what is left of them",
+   "set": {
+    "zero": 0
+   },
+   "show": [
+    [
+     "Mannequins placed",
+     "{placed} of 4"
+    ]
+   ],
+   "narrator": {
+    "setup": {
+     "start": [
+      {
+       "kind": "tower",
+       "at": [0,1067]
+      },
+      {
+       "kind": "house",
+       "at": [0,24]
+      },
+      {
+       "kind": "far",
+       "at": [60,-1219]
+      },
+      {
+       "kind": "car",
+       "at": [-13,17],
+       "turn": 64
+      },
+      {
+       "kind": "shelter",
+       "at": [9,21],
+       "turn": 90
+      },
+      {
+       "kind": "film",
+       "at": [17,-3],
+       "turn": -38
+      },
+      {
+       "kind": "father",
+       "at": [-5,6],
+       "turn": 170
+      },
+      {
+       "kind": "mother",
+       "at": [-3.4,6.4],
+       "turn": 190
+      },
+      {
+       "kind": "girl",
+       "at": [-2,5.8],
+       "turn": 175
+      },
+      {
+       "kind": "boy",
+       "at": [-0.8,6.3],
+       "turn": 200
+      }
+     ]
+    }
+   },
+   "acts": [
+    {
+     "id": "lift",
+     "name": "Pick up {other}",
+     "near": "dummy",
+     "within": 2.4,
+     "if": {
+      "hands": 0,
+      "gone": 0
+     }
+    },
+    {
+     "id": "below",
+     "name": "Put it in the basement shelter",
+     "near": "shelter",
+     "within": 3.4,
+     "if": {
+      "hands": 1,
+      "gone": 0
+     }
+    },
+    {
+     "id": "above",
+     "name": "Put it in the living room",
+     "near": "house",
+     "within": 7.4,
+     "if": {
+      "hands": 1,
+      "gone": 0
+     }
+    },
+    {
+     "id": "windows",
+     "name": "Open the car windows",
+     "near": "car",
+     "within": 4,
+     "if": {
+      "gone": 0,
+      "hands": 0
+     }
+    },
+    {
+     "id": "leave",
+     "name": "Leave, and start the count",
+     "if": {
+      "placed": 4,
+      "gone": 0
+     }
+    }
+   ],
+   "guide": [
+    {
+     "to": "dummy",
+     "if": {
+      "hands": 0,
+      "gone": 0
+     },
+     "say": "Mannequin",
+     "close": 3
+    },
+    {
+     "to": "shelter",
+     "if": {
+      "hands": 1,
+      "gone": 0
+     },
+     "say": "Basement shelter",
+     "close": 3,
+     "more": true
+    },
+    {
+     "to": "house",
+     "if": {
+      "hands": 1,
+      "gone": 0
+     },
+     "say": "Living room",
+     "close": 6
+    }
+   ],
+   "rules": [
+    {
+     "on": "beat",
+     "if": {
+      "t": {
+       "min": 2
+      }
+     },
+     "wait": 3600,
+     "more": true,
+     "say": "Four mannequins, one house. Where would a family be at 5:20 in the morning?"
+    },
+    {
+     "on": "beat",
+     "if": {
+      "t": {
+       "min": 16
+      },
+      "gone": 0
+     },
+     "wait": 3600,
+     "more": true,
+     "say": "Living room or basement shelter: you decide who goes where."
+    },
+    {
+     "on": "act",
+     "when": {
+      "value": "lift"
+     },
+     "set": {
+      "hands": 1
+     },
+     "do": [
+      {
+       "take": "what"
+      }
+     ]
+    },
+    {
+     "on": "act",
+     "when": {
+      "value": "below"
+     },
+     "set": {
+      "hands": 0
+     },
+     "add": {
+      "placed": 1,
+      "below": 1
+     },
+     "say": "In the basement, behind the lean-to.",
+     "do": [
+      {
+       "deliver": "who"
+      }
+     ]
+    },
+    {
+     "on": "act",
+     "when": {
+      "value": "above"
+     },
+     "set": {
+      "hands": 0
+     },
+     "add": {
+      "placed": 1,
+      "above": 1
+     },
+     "say": "In the living room, facing the window.",
+     "do": [
+      {
+       "deliver": "who"
+      }
+     ]
+    },
+    {
+     "on": "act",
+     "when": {
+      "value": "windows"
+     },
+     "set": {
+      "windows": 1
+     },
+     "say": "With the windows open, the pressure can get out again.",
+     "do": [
+      {
+       "change": "what",
+       "to": {
+        "kind": "opencar"
+       }
+      }
+     ]
+    },
+    {
+     "on": "act",
+     "when": {
+      "value": "leave"
+     },
+     "set": {
+      "gone": 1,
+      "t": 300,
+      "zero": 20
+     },
+     "say": "Everybody is miles away now. Only a camera in a lead box stays.",
+     "do": [
+      {
+       "strike": "nuclear burst",
+       "at": [0,1067],
+       "kilotons": 16,
+       "high": 91,
+       "fuse": 20
+      }
+     ],
+     "go": "film"
+    },
+    {
+     "on": "beat",
+     "if": {
+      "t": {
+       "min": 240
+      },
+      "gone": 0
+     },
+     "wait": 3600,
+     "more": true,
+     "say": "The tower crew is waiting. Place the last ones and leave."
+    },
+    {
+     "on": "beat",
+     "if": {
+      "t": {
+       "min": 310
+      }
+     },
+     "wait": 3600,
+     "more": true,
+     "say": "Ten. Nine. Eight. Seven. Six."
+    },
+    {
+     "on": "beat",
+     "if": {
+      "t": {
+       "min": 315
+      }
+     },
+     "wait": 3600,
+     "more": true,
+     "say": "Five. Four. Three. Two. One."
+    },
+    {
+     "on": "beat",
+     "if": {
+      "t": {
+       "min": 320
+      }
+     },
+     "wait": 3600,
+     "more": true,
+     "do": [
+      {
+       "all": "tower",
+       "to": {
+        "kind": "plank"
+       }
+      },
+      {
+       "all": "house",
+       "to": {
+        "kind": "singed"
+       }
+      }
+     ]
+    },
+    {
+     "on": "beat",
+     "if": {
+      "t": {
+       "min": 328
+      }
+     },
+     "wait": 3600,
+     "more": true,
+     "say": "From the flash to the ruin: a few seconds.",
+     "set": {
+      "over": 1
+     }
+    },
+    {
+     "on": "beat",
+     "if": {
+      "t": {
+       "min": 342
+      }
+     },
+     "wait": 3600,
+     "more": true,
+     "do": [
+      {
+       "cut": "1953-03-17T14:30Z",
+       "title": "An hour later",
+       "text": "Now see what is left of the house.",
+       "at": [-7,-2]
+      }
+     ]
+    },
+    {
+     "on": "beat",
+     "if": {
+      "t": {
+       "min": 343
+      }
+     },
+     "wait": 3600,
+     "more": true,
+     "go": "after"
+    },
+    {
+     "on": "beat",
+     "if": {
+      "t": {
+       "min": 352
+      },
+      "below": {
+       "min": 1
+      }
+     },
+     "wait": 3600,
+     "more": true,
+     "say": "In the basement shelter: {below}. Not one of them moved.",
+     "tone": "good"
+    },
+    {
+     "on": "beat",
+     "if": {
+      "t": {
+       "min": 362
+      },
+      "above": {
+       "min": 1
+      }
+     },
+     "wait": 3600,
+     "more": true,
+     "say": "In the living room: {above}. Under the roof, the walls and the upper floor.",
+     "tone": "bad"
+    },
+    {
+     "on": "beat",
+     "if": {
+      "t": {
+       "min": 374
+      }
+     },
+     "wait": 3600,
+     "more": true,
+     "say": "Visitors were kept away that day. Fallout had come down on the test line."
+    }
+   ]
+  },
+  {
+   "id": "watch",
+   "name": "Watch as a camera",
+   "note": "Fly anywhere, up to the house and the tower",
+   "set": {
+    "watch": 1,
+    "zero": 45
+   },
+   "narrator": {
+    "setup": {
+     "start": [
+      {
+       "kind": "tower",
+       "at": [0,1067]
+      },
+      {
+       "kind": "house",
+       "at": [0,24]
+      },
+      {
+       "kind": "far",
+       "at": [60,-1219]
+      },
+      {
+       "kind": "car",
+       "at": [-13,17],
+       "turn": 64
+      },
+      {
+       "kind": "shelter",
+       "at": [9,21],
+       "turn": 90
+      },
+      {
+       "kind": "film",
+       "at": [17,-3],
+       "turn": -38
+      },
+      {
+       "kind": "father",
+       "at": [-5.2,18.5],
+       "turn": 5
+      }
+     ]
+    }
+   },
+   "camera": {
+    "at": [-16,-14,3],
+    "reach": 1500,
+    "high": 600,
+    "seats": [
+     {
+      "name": "At the lead-lined camera",
+      "on": "film",
+      "at": [0,0.8,1.6]
+     },
+     {
+      "name": "On the tower",
+      "on": "tower",
+      "at": [0,-3,40]
+     },
+     {
+      "name": "Beside the car",
+      "on": "car",
+      "at": [2.4,-4.2,1.7]
+     },
+     {
+      "name": "House No. 2",
+      "on": "far",
+      "at": [-9,-16,2.4]
+     }
+    ]
+   },
+   "rules": [
+    {
+     "on": "beat",
+     "if": {
+      "t": {
+       "min": 12
+      }
+     },
+     "wait": 3600,
+     "more": true,
+     "do": [
+      {
+       "strike": "nuclear burst",
+       "at": [0,1067],
+       "kilotons": 16,
+       "high": 91,
+       "fuse": 33
+      }
+     ]
+    },
+    {
+     "on": "beat",
+     "if": {
+      "t": {
+       "min": 4
+      }
+     },
+     "wait": 3600,
+     "more": true,
+     "say": "Two houses, fifty cars and a crowd of mannequins stand in the desert."
+    },
+    {
+     "on": "beat",
+     "if": {
+      "t": {
+       "min": 16
+      }
+     },
+     "wait": 3600,
+     "more": true,
+     "say": "Nobody is within two miles."
+    },
+    {
+     "on": "beat",
+     "if": {
+      "t": {
+       "min": 35
+      }
+     },
+     "wait": 3600,
+     "more": true,
+     "say": "Ten. Nine. Eight. Seven. Six."
+    },
+    {
+     "on": "beat",
+     "if": {
+      "t": {
+       "min": 40
+      }
+     },
+     "wait": 3600,
+     "more": true,
+     "say": "Five. Four. Three. Two. One."
+    },
+    {
+     "on": "beat",
+     "if": {
+      "t": {
+       "min": 45
+      }
+     },
+     "wait": 3600,
+     "more": true,
+     "do": [
+      {
+       "all": "tower",
+       "to": {
+        "kind": "plank"
+       }
+      },
+      {
+       "all": "house",
+       "to": {
+        "kind": "singed"
+       }
+      }
+     ]
+    },
+    {
+     "on": "beat",
+     "if": {
+      "t": {
+       "min": 56
+      }
+     },
+     "wait": 3600,
+     "more": true,
+     "say": "From the flash to the ruin: a few seconds."
+    },
+    {
+     "on": "beat",
+     "if": {
+      "t": {
+       "min": 70
+      }
+     },
+     "wait": 3600,
+     "more": true,
+     "say": "The cloud climbed to about 41,000 feet."
+    },
+    {
+     "on": "beat",
+     "if": {
+      "t": {
+       "min": 84
+      }
+     },
+     "wait": 3600,
+     "more": true,
+     "do": [
+      {
+       "cut": "1953-03-17T14:30Z",
+       "title": "An hour later",
+       "text": "Daylight shows what is left of House No. 1."
+      }
+     ]
+    },
+    {
+     "on": "beat",
+     "if": {
+      "t": {
+       "min": 94
+      }
+     },
+     "wait": 3600,
+     "more": true,
+     "say": "The mannequins in its basement shelter were not disturbed."
+    },
+    {
+     "on": "beat",
+     "if": {
+      "t": {
+       "min": 108
+      }
+     },
+     "wait": 3600,
+     "more": true,
+     "say": "The second house, at 7,500 feet, was badly damaged but stood."
+    }
+   ]
+  }
+ ],
+ "end": [
+  {
+   "if": {
+    "trench": 1,
+    "t": {
+     "min": 150
+    }
+   }
+  },
+  {
+   "if": {
+    "watch": 1,
+    "t": {
+     "min": 150
+    }
+   }
+  },
+  {
+   "if": {
+    "gone": 1,
+    "t": {
+     "min": 390
+    }
+   }
+  }
+ ],
+ "results": [
+  {
+   "if": {
+    "trench": 1,
+    "fell": 1
+   },
+   "title": "You were on your feet",
+   "text": "Two miles was close enough to be knocked down. The soldiers in the trench only felt the ground shake and the dust go over.",
+   "tone": "bad"
+  },
+  {
+   "if": {
+    "trench": 1
+   },
+   "title": "17 March 1953",
+   "text": "Fifteen minutes later the troops walked through the dust toward the place where the tower had stood."
+  },
+  {
+   "if": {
+    "watch": 1
+   },
+   "title": "17 March 1953",
+   "text": "One house fell, one stood. The report told families to build a shelter."
+  },
+  {
+   "if": {
+    "below": 4,
+    "windows": 1
+   },
+   "title": "All four came through",
+   "text": "That is what the test found: in the basement shelter the mannequins were not disturbed, while the house above was gone.",
+   "tone": "good"
+  },
+  {
+   "title": "{below} of 4 came through",
+   "text": "The basement shelter held. The living room did not. That is what the real test found too."
+  }
+ ]
+}

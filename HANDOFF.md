@@ -42,6 +42,12 @@
 - The suit doesn't fly while a game runs or in a simulation. `games.mayFly` is the one answer: true outside them, for a game with `fly:true`, or when the player turned on Flying in games (setting `gameFlight`, on the Games dial and in Settings). `wings()` in `public/expedition.js` asks before a take-off, and `ground` in `public/games.js` brings down whoever is in the air already, by whatever way they got there.
 - Mounts that fly, the slam from a jump, the ship and the free camera are left alone. Tests: `source/test-games.mjs`, and `source/test-game-flight-play.mjs` in the running game.
 
+## Picking and restarting games
+
+- Settings starts with Games & simulations and Start over (`settings`, `open(true)` and `replay` in `public/games.js`). The Games dial is the same one as on the quick wheel. `last` remembers what was played, so it can begin again after its card is gone.
+- Simulations come from `/api/simulations`, which lists the roles of each (`events` in `public/game-portal.js`). A new one appears by itself. Starting one over loads the page again, because the storm has been over the land.
+- Inside a simulation or another temporary world (`ownWorld`), choosing an ordinary game leaves it for the world the player came from (`home` in `public/game-portal.js`). Test in the browser: `node source/test-pick-game-play.mjs`.
+
 ## Simulations of real events
 
 - `/simulations` (`worker/simulations.js`, `source/simulations-page.html`, `public/home/simulations.css`) lists them, `/simulations/ID?as=ROLE` opens one as `/?sim=ID&as=ROLE`. A simulation is a game record with an `event`. The format, and how to add one: docs/games.md, "A simulation: something that really happened".
@@ -49,6 +55,7 @@
 - `?sim=` opens a temporary world (`simWorld` in `public/world-vault.js`), so no save, account or room is touched. Without the list the game reads the file itself.
 - `public/vantage.js` is where the picture is taken from when it isn't somebody's eyes: opening shots, the flying camera, seats, black bars and the lens. It answers `flightView` with a pose, like the quest films, and `alpine.js` and `companions.js` draw what is around that pose. The player's body stays where it is and `you.holder` keeps the cast from noticing it.
 - `worldEvents.stage` starts a disaster on a set path. `stormBreadth` in `source/storms.h` makes a tornado wider, and wind, debris, picture and sound follow it. A wide one lays the forest flat along its way (`m.blowDown`), only in a world that is never saved, because no journal keeps it. It runs on the clock of the story (`clock` in `stage`), so a slow computer sees it arrive when the words say so.
+- A bomb that waits (`high`, `fuse`, `kilotons` in `stage`, `q.waits`) hangs at its height until the clock says zero. `shockwave.passed` tells the cast of a front that came by since the last frame, because the push is shorter than a slow frame. `around.cut` in `games.js` and `vantage.dark` jump to a later hour. Always day is off in a simulation, not saved.
 - Test: `node source/test-simulations.mjs`. Not tried: a real controller, a real phone, a real graphics card.
 
 ## Forces of nature in games
@@ -72,6 +79,7 @@
 
 - `world:{blank}` in a game opens `/?world=own&blank=grass` (`moveOut` in games.js). world-vault.js reads the address into `globalThis.blankLand` (1 to 5, the order of `blanks` in game-check.js and of `Kind` in `source/blank.h`), and boot.js tells the engine with `blankLand` and leaves out the river chart. Nothing is saved.
 - `source/blank.h` holds the whole land: height, soil, sea depth and wetness. It is no other planet, because water, weather and plants belong to the Earth. Each place that asks what the land is like asks `blank::kind` first: `land`, `surveyTerrain`, `habitat`, `forest`, `district::weatherAt`, `ponds`, `hollows::site`, `outcrop`, `patchAt` and a few more. A new kind of thing that nature puts on the land needs the same line.
+- From space the globe still shows the Earth, because the picture of the globe does not come from the engine.
 - Its middle is 250 km from the village (`midX`, `midY`, and `blankMiddle` in world-vault.js, which must agree), so nothing that expects the village is disturbed.
 - Test: `node source/test-blank.mjs`.
 
@@ -83,6 +91,8 @@
 - `public/game-screen.js` draws the buttons, bars and talk box of a game, `public/game-blasts.js` its explosions, `public/game-portal.js` starts games by link and lists them on the wheel.
 - Things of the screen are actors with `screen` in their kind. `game-cast.js` lets them be held by `glass`, so nothing in the world meets them, `games.js` works out what they read and do (`handled`, `handle`, `display`), and `public/game-display.js` draws them. A stick and the player's keys are one input, joined in `games.rein`.
 - Sections, buttons, questions, a game's own camera and physics are played by `games.js` (`apply`, `enter`, `laws`). `games.before(s)` is the player as they were before the game, and `worlds.js` saves that one.
+- A game's season and hour are staged: `skyTime.stage(ms)` changes the season the page shows and never the world's own clock, and `skyRules.show(hour)` the light. Both end with `null`, as `games.js` does when a game stops. The lens goes through `vantage.zoom`, the player's costume through `characters.dressUp`, crops that are things of a game through `games.plants` (and, where the graphics card draws no plants, `games.plantOut` and `orchard::guests`) and tools in the hands through `games.wield`.
+- The face `doll` (number 12, `person::DollFace`) is drawn by `dollFace` in `source/person.h`. `guests` in `source/person-player.h` must stay `constinit`: without it every call from the page empties the list, and nobody wears a costume.
 - `urge` puts a priority into an actor's own list (`game-cast.js`) or into a real animal's through `wildRules.rally`. When the engine has one list for every NPC, only that verb changes, not the format.
 
 ## Shared builds

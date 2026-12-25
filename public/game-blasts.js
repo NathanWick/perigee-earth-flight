@@ -30,13 +30,33 @@ globalThis.gameBlasts=(()=>{
   if(typeof trailSound==='function')trailSound('meteor',1.25-.3*loud,d+90*(1-loud),{power:1,small:true,pan:Math.sin(from)})
   globalThis.instruments?.thump?.(sat(1.6*q.size/(d+4))*.9)
  }
+ // Things of a game that smoke (`smokes` on a kind): singed paint, a hot
+ // engine, a burnt barn. Each puff leaves the thing, climbs, leans with the
+ // wind and thins out. Its place follows from the clock alone.
+ const smokers=()=>globalThis.games?.smokers||[]
+ function haze(puffs,p,w,h,eye){
+  const put=titanAir.lens(p,w,h,eye,.6),tints=titanAir.lights(p.sun?.[2]??.6),n=9,lasts=7
+  for(const a of smokers().slice(0,8)){
+   const [wx,wy]=globalThis.atmosphere?.wind?.(a.p[0],a.p[1])||[1,0],big=a.r
+   for(let i=0;i<n;i++){
+    const u=s.time/lasts+i/n,at=u-Math.floor(u),turn=2.4*i+1.7*(Math.floor(u)%97),out=big*(.35+.5*((i*.618)%1))
+    const seen=put(a.p[0]+Math.cos(turn)*out+.12*wx*lasts*at,a.p[1]+Math.sin(turn)*out+.12*wy*lasts*at,a.p[2]+big*(.4+1.7*at),big*(.28+.75*at),.9)
+    if(!seen)continue
+    const thick=.55*a.def.smokes*smooth(0,.12,at)*smooth(1,.35,at)
+    for(const [look,share] of tints)if(share*thick>.012)puffs.push([...seen,thick*share,titanAir.sprite(i%2,1,'smoke'+look),0])
+   }
+  }
+  return puffs
+ }
  // Rows for puffs.js.
  function layer(p,w,h,eye){
-  if(!list.length||!p.basis)return null
+  if(!p.basis)return null
+  const smoke=smokers().length?haze([],p,w,h,eye):[]
+  if(!list.length)return smoke.length?smoke:null
   for(const q of list)q.time=s.time-q.born
   list=list.filter(q=>q.time>=0&&q.time<q.lasts[1])
-  if(!list.length)return null
-  const puffs=titanAir.smoke(p,w,h,list,eye,.6)||[],put=titanAir.lens(p,w,h,eye,.6)
+  if(!list.length)return smoke.length?smoke:null
+  const puffs=smoke.concat(titanAir.smoke(p,w,h,list,eye,.6)||[]),put=titanAir.lens(p,w,h,eye,.6)
   for(const q of list){
    hear(q,eye)
    const shine=smooth(.4,0,q.time),seen=shine>.01&&put(q.x,q.y,q.z+q.burst+.2*q.size,q.size*(1.2+3*q.time))
@@ -44,5 +64,5 @@ globalThis.gameBlasts=(()=>{
   }
   return puffs.length?puffs:null
  }
- return {add,layer,clear(){list=[]},get list(){return list}}
+ return {add,layer,clear(){list=[]},get list(){return list},get busy(){return list.length>0||smokers().length>0}}
 })()

@@ -27,7 +27,7 @@ const characters=(()=>{
  const gears='spear satchel binoculars rope none'.split(' ')
  // Faces and bodies are sculpted in source/person-mesh.py. Without one named,
  // the look decides: hair, beard, build, skin and height.
- const visages='any square lean boyish soft clear bright strong calm weathered wise hearty young'.split(' ')
+ const visages='any square lean boyish soft clear bright strong calm weathered wise hearty young doll'.split(' ')
  const bodies='any man woman'.split(' ')
  const colours='skin hair streak iris coat lining shirt trousers boots trim'.split(' ')
  const plain={skin:0xf0bd98,hair:0x4b2f26,streak:0x6b4a38,iris:0x4d86b8,coat:0x4d86b8,lining:0xf6f0e6,shirt:0xf6f0e6,trousers:0x34507e,boots:0x4a2f26,trim:0xffb937,
@@ -109,15 +109,18 @@ const characters=(()=>{
   if(!mesh?.castLooks)return
   const v=new Float32Array(mesh.memory.buffer,mesh.castLooks(),room*row)
   wardrobe.forEach((r,i)=>v.set(r,i*row))
-  if(mesh.wearLook)for(const [slot,id] of worn)put(slot,id)
+  if(mesh.wearLook){for(const [slot,id] of worn)put(slot,id);if(costume&&!worn.has(0))put(0)}
  }
  // Any look can be worn by a player. Slot 0 is this player and 1 to 11 are
  // the others in a room. A look from a town that is still loading, or from a
  // newer build, is put on when its owner turns up.
  const worn=new Map()
+ // What a game dresses the player in, over their own choice and never kept.
+ let costume=0
+ const dressUp=slot=>{if(costume===slot)return;costume=slot;if(mesh?.wearLook)put(0,worn.get(0))}
  function put(slot,id){
   const p=byId.get(id)
-  mesh.wearLook(slot,p?p.look||-p.kind:0)
+  mesh.wearLook(slot,!slot&&costume||(p?p.look||-p.kind:0))
  }
  function wear(slot,id){
   if(!id&&!worn.has(slot))return
@@ -145,7 +148,7 @@ const characters=(()=>{
  // Call this when the land changes under people whose place may be missing.
  const refresh=()=>{version++}
  const find=id=>byWire.get(id)||byId.get(id)||globalThis.routines?.find(id)
- return {add,outfit,lend,giveBack,role,attach,refresh,wear,sign,looks,signed:n=>signs.get(n)||'',redress:dress,list,cuts,hats,gears,visages,bodies,ordinary,plain,get version(){return version},
+ return {add,outfit,lend,giveBack,dressUp,get costume(){return costume},role,attach,refresh,wear,sign,looks,signed:n=>signs.get(n)||'',redress:dress,list,cuts,hats,gears,visages,bodies,ordinary,plain,get version(){return version},
   // By saved id, for anyone, also a person this build no longer knows.
   find,name:(id,kind)=>find(id)?.name||(kind===3?'Sentinel':'Visitor')}
 })()
