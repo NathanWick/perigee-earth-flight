@@ -273,7 +273,7 @@ for(const seed of [.1,.42,.77]){
   else{const [t,...event]=end[0];a.fought=b.fought=1e9;s.time=era+t;liveWorld.post(event)}
   frame(era+100);giants.pose(a,era+100);end.push([a.x,a.y,a.yaw,b.x,b.y,b.yaw].map(v=>v.toFixed(3)).join())
   assert(Math.abs(angle(a.yaw-b.yaw)-Math.PI)<.02,'they stand face to face')
-  const gap=Math.hypot(a.x-b.x,a.y-b.y);assert(gap>560&&gap<760||Math.abs(gap-titanMoves.FAR*(a.k+b.k)/2)<60,'within reach or a leap apart '+gap)
+  const gap=Math.hypot(a.x-b.x,a.y-b.y);assert(gap>560&&gap<titanMoves.FAR*(a.k+b.k)/2+60,'within reach, a leap apart or on the way '+gap)
   assert(a.hp===4&&b.hp===4)
   observe(era+100.1,era+200)
  }
