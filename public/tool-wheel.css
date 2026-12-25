@@ -58,5 +58,5 @@
  #toolWheel[data-input=touch] #wheelEmpty{left:calc(100% + 14px);top:62%;transform:none}
  #toolWheel[data-input=touch] #trayCrouch{left:calc(100% + 14px);top:78%;transform:none}
 }
-#hud:has(#toolWheel:not([hidden])) :is(#miniMap,#pacing,#questArrow,#belt,#joinTools,#objectUse,#bindDock,#chop,#aim,#exit,#note,#interact,#pilot,#pilotHud,#seedKit,#fieldPhone,#fieldCompass,#controlDock,#useItem,#controlCard,#toolBadge,#shovelSize,#marketTask,#marketCaption),
+#hud:has(#toolWheel:not([hidden])) :is(#miniMap,#pacing,#questArrow,#belt,#joinTools,#objectUse,#bindDock,#chop,#aim,#exit,#note,#interact,#pilot,#pilotHud,#seedKit,#fieldPhone,#eventViewer,#fieldCompass,#controlDock,#useItem,#controlCard,#toolBadge,#shovelSize,#marketTask,#marketCaption),
 body:has(#toolWheel:not([hidden])) :is(#lessonCard,#gameCard,#levelCard,#tripCard,#reticle){visibility:hidden!important}

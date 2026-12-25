@@ -471,45 +471,6 @@ const playMenu=(()=>{
   $('quickTip').textContent=typeof pad!=='undefined'&&pad.using?pad.legend('D-pad  Browse    ·    LB / RB  Cycle    ·    A  Select    ·    B  Back'):''
   page(help?'controlsPage':'')
  }
- // Reuse the weather card. Read the live flags twice a second without
- // requesting a water survey, walking the map or starting another clock.
- let nextActivity=0
- function showActivity(now,weather){
-  if(now<nextActivity)return
-  nextActivity=now+500
-  // The Running events box lists the same events with their cost, so while
-  // it is up this row keeps only what the box does not cover.
-  const row=$('worldActivity'),labels=[],times=new Map(),listed=!!eventWatch.shown
-  if(!s.trip&&s.body===(globalThis.groundId||0)){
-   // An event the player set off has its own bar with a Cancel button.
-   const event=!eventWatch.barred&&!alpine.belowRock(s)&&globalThis.worldEvents?.activity,source=alpine.waterSources?.(s)
-   // Keep its clock running while the box shows it.
-   if(source)eventWatch.since(source.split(' · ')[0])
-   // The diagnostics tool has the full card of the event next to you.
-   const told=globalThis.fieldPhone?.telling||''
-   if(!listed){
-    if(event&&!weather.startsWith(event)){labels.push(event);times.set(event,worldEvents.timing)}
-    if(globalThis.wildfire?.burning&&event!=='Fire'&&told!=='fire'){labels.push('Fire');times.set('Fire',wildfire.timing)}
-    // A named water event already says what the water is doing.
-    const work=alpine.hydro()?.waterSignals?.()||0
-    if(told.startsWith('water')){}
-    else if(source)labels.push(source)
-    else if(work&8)labels.push('Flood leveling')
-    else if(work&3)labels.push(work&2?'River flow':'Water leveling')
-    else if(work&4)labels.push('Tunnel flow')
-    if(!s.body)globalThis.atmosphere?.appendActivity?.(labels,times)
-    if(source?.startsWith('Runoff')&&labels.at(-1)==='Runoff')labels.pop()
-   }else if(!s.body&&globalThis.atmosphere?.runoffSites?.length)labels.push('Runoff')
-  }
-  // Named events, the newest two. The cards and the maps have them all.
-  if(!listed)for(const e of (globalThis.happenings?.list||[]).slice(-2).reverse()){labels.push(e.name);times.set(e.name.split(' · ')[0],happenings.timing(e))}
-  const lines=labels.map(label=>{
-   const name=label.split(' · ')[0]
-   return [label,eventWatch.span(times.has(name)?times.get(name):eventWatch.since(name))]
-  }),text=lines.flat().join('')
-  if(row.textContent!==text)row.replaceChildren(...lines.flatMap(([label,time])=>[lineElement('b',label),lineElement('small',time)]))
-  if(row.hidden!==!text)row.hidden=!text
- }
  // The time sits on its own line, so the name keeps its place.
  function stormTag(tag,name,timing){
   const time=eventWatch.span(timing),text=name+(time)
@@ -533,7 +494,6 @@ const playMenu=(()=>{
    tag.hidden=false;stormTag(tag,'Earthquake  ·  Lv '+motionFx.level,motionFx.timing)
    tag.classList.toggle('extreme',motionFx.level>=4)
   }
-  showActivity(performance.now(),tag.hidden?'':tag.textContent)
   const close=s.walk&&s.ship&&surfaceDelta(s,s.ship.lat,s.ship.lon)[2]<=17
   $('exit').classList.toggle('nearShip',!!close||!!s.riding||!!s.rover||canSkydive(s))
   $('condition').classList.toggle('alert',!!$('damage').textContent)

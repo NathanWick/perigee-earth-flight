@@ -1,0 +1,31 @@
+#eventViewer{
+ position:absolute;right:var(--edge,14px);top:48%;transform:translateY(-50%);box-sizing:border-box;width:286px;
+ padding:13px 14px 12px;border:5px solid #26323f;border-radius:18px;background:linear-gradient(165deg,#173a5ef5,#0a1c33f5 60%);
+ box-shadow:0 0 0 2px #7fb4dc,0 10px 24px #00131f70;color:#e6f3fd;font:12px/1.4 Space,system-ui;pointer-events:none;z-index:6;
+ animation:raiseViewer .24s ease-out both
+}
+@keyframes raiseViewer{from{opacity:0;translate:0 26px}}
+#eventViewer[hidden]{display:none}
+body #hud #eventViewer header{position:static;display:flex;justify-content:space-between;align-items:center;width:auto;margin:0;padding:0;background:none;border:0;font:10px Mono;letter-spacing:.13em;color:#b5d3ea}
+#eventViewer header span{letter-spacing:0;color:#8fe0ff;font-size:11px}
+#eventViewer .sky{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 10px;margin:8px 0 10px;padding-bottom:9px;border-bottom:1px solid #a4d2fb35}
+#eventViewer .sky b{font:600 17px/1.2 Space,system-ui;color:#fff}
+#eventViewer small{color:#b3cade;font-size:11px}
+#eventViewer .list{display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
+#eventViewer .list>p{margin:0;color:#b3cade}
+#eventViewer .one{display:grid;grid-template-columns:18px minmax(0,1fr);gap:1px 7px;align-items:center}
+#eventViewer .one>b{font-weight:600;color:#fff}
+#eventViewer .one>:is(small,.fading,.eventCard){grid-column:2}
+#eventViewer .way{display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--event);color:#052539;font:700 13px/1 system-ui}
+#eventViewer .fading{height:4px;margin-top:4px}
+#eventViewer .eventCard{display:block;background:none;padding:0;font-size:11.5px;line-height:1.35}
+#eventViewer .eventCard p :is(b,span){font-size:11.5px;line-height:1.35}
+#eventViewer .eventCard p{grid-template-columns:54px minmax(0,1fr);margin-top:2px}
+#eventViewer footer{margin-top:9px;color:#8fb3cf;font-size:11px}
+#eventViewer footer:empty{display:none}
+#hud:has(#padWheel:not([hidden])) #eventViewer{visibility:hidden}
+@media(max-height:650px),(max-width:750px){#hud #eventViewer{scale:.82;transform-origin:right top}}
+@media(max-height:450px),(max-width:540px){#hud #eventViewer{scale:.7}}
+/* Beside the thumb's buttons, not over them. */
+@media(max-height:540px) and (pointer:coarse){#hud #eventViewer{right:166px}}
+@media(prefers-reduced-motion:reduce){#hud #eventViewer{animation:none}}

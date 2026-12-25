@@ -1,6 +1,7 @@
 // Every event in the world as one card: what is happening, where it goes,
 // when and why it started, about how long is left and what it costs. The
-// maps, the diagnostics tool and the Running events list all read from here.
+// maps, the event viewer, the diagnostics tool and the Running events list all
+// read from here.
 //
 // Three kinds of numbers are kept apart on purpose. Costs are measured. The
 // time left is an estimate, and says so. When nobody can know it, the card
@@ -486,8 +487,10 @@ globalThis.eventAtlas=(()=>{
   b.title=cost?'Impact '+cost.score+' of 100, '+cost.level+'. 100 fills a whole frame at 60 FPS. Processor time only, without the graphics card.':'Being measured'
   return b
  }
- function fill(box,e,title=true){
-  const parts=lines(e),cost=impact(e),text=e.key+e.name+(cost?.score??'')+parts.flat().join('|')
+ // A plain card leaves out how the game works on the event and what it costs.
+ const everyday=new Set(['','Where','Started','Why','Time left'])
+ function fill(box,e,title=true,plain=false){
+  const parts=lines(e).filter(([label])=>!plain||everyday.has(label)),cost=impact(e),text=e.key+e.name+(cost?.score??'')+parts.flat().join('|')
   if(box.dataset.text===text)return
   box.dataset.text=text
   const rows=[]
@@ -645,6 +648,18 @@ globalThis.eventAtlas=(()=>{
   }
   return best?.e||null
  }
+ // The weather overhead, also when it is too ordinary to be an event.
+ function sky(){
+  if(typeof stormKind!=='function'||s.trip)return {name:'In space',note:''}
+  const ground=(s.body||0)===(globalThis.groundId||0),air=ground&&(!s.body||kind(s.body)===11)
+  if(!ground)return {name:'In space',note:''}
+  if(!air)return {name:'No weather',note:'There is no air here'}
+  if(alpine.belowRock?.(s))return {name:'Underground',note:'Out of the weather'}
+  if(s.h>3600)return {name:'Above the weather',note:''}
+  const id=stormKind(s)
+  return id<3?{name:id===2?'Cloudy':'Fair',note:skyRules.calm?'Weather is off':'No storm here'}:
+   {name:(forecasts[id]||'Storm')+' · Level '+stormLevel(s,id),note:eventWatch.span(stormTiming(s))}
+ }
  const cloud=id=>read().find(e=>e.key==='cloud '+id)||null
- return {get shown(){return !!center&&!el('eventAtlas')?.hidden},tick,read,cloud,charge,drew,impact,fade,pulse,detail,gauge,bar,lines,fill,near,marks:marksOn,open,close,next,pick,brief,get chosen(){return chosen},get events(){return events}}
+ return {get shown(){return !!center&&!el('eventAtlas')?.hidden},tick,read,cloud,sky,where:(e,from=here())=>where(e,from),charge,drew,impact,fade,pulse,detail,gauge,bar,lines,fill,near,marks:marksOn,open,close,next,pick,brief,get chosen(){return chosen},get events(){return events}}
 })()

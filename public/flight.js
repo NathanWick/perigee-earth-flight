@@ -655,7 +655,7 @@ function draw(){
  }
  if(!gpuRender)globalThis.atmosphere?.airborne?.(ctx,p,W,H,alpha)
  if((fresh.body||0)===(globalThis.groundId||0)&&globalThis.godMode?.active)globalThis.godMode?.overlay(fresh,alpha)
- if(fresh.pinFlight){globalThis.fieldPhone?.draw(ctx,fresh,W,H,alpha);return sceneSource(alpha,before)}
+ if(fresh.pinFlight){globalThis.fieldPhone?.draw(ctx,fresh,W,H,alpha);globalThis.eventViewer?.draw(fresh);return sceneSource(alpha,before)}
  if(fresh.surfaceCrew)alpine.surfaceCrew(fresh)
  landingWake(fresh)
  globalThis.worldEvents?.exposure?.(fresh)
@@ -705,6 +705,7 @@ function draw(){
  if(s.skydive)dropHUD(fresh)
  if(s.pod)dropPod.mark(fresh)
  globalThis.fieldPhone?.draw(ctx,p,W,H,alpha)
+ globalThis.eventViewer?.draw(p)
  globalThis.pocketPhone?.display(alpha)
  if(typeof trail!=='undefined')trail.toolBadge?.()
  return sceneSource(alpha,before)
@@ -2109,6 +2110,9 @@ window.onkeydown=e=>{
  if(!paused&&!panel&&globalThis.garden?.groundKey(k)){e.preventDefault();return}
  if(!paused&&!panel&&!e.ctrlKey&&e.shiftKey&&k==='KeyP'&&globalThis.fieldPhone){
   e.preventDefault();if(!e.repeat)fieldPhone.toggle();return
+ }
+ if(!paused&&!panel&&!e.ctrlKey&&e.shiftKey&&k==='KeyO'&&globalThis.eventViewer){
+  e.preventDefault();eventViewer.toggle();return
  }
  if(!paused&&!panel&&s.walk&&(s.body||0)===(globalThis.groundId||0)&&!e.ctrlKey&&e.shiftKey&&k==='KeyC'&&globalThis.pocketPhone&&!canSink(true)){
   e.preventDefault();trail.select(16);return

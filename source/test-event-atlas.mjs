@@ -90,3 +90,18 @@ const [first]=[river.left];flow(300)
 const later=atlas.events.find(e=>e.kind==='water 10')
 assert(later&&later.left<first-5,'its clock runs down')
 console.log('River schedule passed')
+
+// The event viewer reads the weather overhead from the same place.
+{
+ const sky=(state,id,more={})=>{
+  const page={s:{h:1.7,body:0,...state},alpine:{belowRock:()=>false,hydro:()=>null,local:()=>[0,0]},kind:()=>4,skyRules:{},forecasts:['Dynamic','Clear','Cloudy','Rain','Thunderstorm'],stormKind:()=>id,stormLevel:()=>4,stormTiming:()=>'timing',...more}
+  const root={eventWatch:{span:t=>'told '+t}}
+  return Function('globalThis','eventWatch',...Object.keys(page),text('event-atlas')+';return globalThis.eventAtlas')(root,root.eventWatch,...Object.values(page)).sky()
+ }
+ assert.deepEqual(sky({},4),{name:'Thunderstorm · Level 4',note:'told timing'})
+ assert.equal(sky({},0).name,'Fair');assert.equal(sky({},1,{skyRules:{calm:true}}).note,'Weather is off')
+ assert.equal(sky({trip:{}},4).name,'In space');assert.equal(sky({body:3},4).name,'In space')
+ assert.equal(sky({h:9000},4).name,'Above the weather')
+ assert.equal(sky({},4,{alpine:{belowRock:()=>true}}).name,'Underground')
+ console.log('Weather for the event viewer passed')
+}

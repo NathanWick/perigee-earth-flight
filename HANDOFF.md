@@ -42,6 +42,13 @@ A player shares a house as a link and somebody else places it in another world. 
 - Left to wait on purpose, because one button does two things: L1 and R1 act on release, R3 waits 110 ms, L3 in the air acts on release (a hold is the slam), and X with something in hand sets it down after the double-tap time.
 - Measure: `node source/bench-input.mjs [another build's public folder]`. Tests: `node source/test-glide.mjs` and `node source/test-hill-view.mjs`.
 
+## The event viewer
+
+- Belt hand 20, `public/event-viewer.js`, Shift + O, a mode of the Phone place on the tool wheel, and World on the quick wheel. Like Diagnostics it is never written into a save and also opens in the ship.
+- It names no event. The list, places, times and texts come from `event-atlas.js` (`read`, `where`, `fill` with `plain`, `fade`, `brief`), and the weather overhead from `eventAtlas.sky()`. Add a new kind of event there and it shows up here.
+- The row of running events that always stood under the minimap (`#worldActivity`) is gone. `#severe` still warns of storms and quakes, the bar with Cancel still belongs to an event the player set off, and Always on for the Running events box still works; that box steps aside while the viewer is out.
+- Run `node source/test-event-atlas.mjs` and `node source/test-event-viewer-play.mjs [address] [folder]`.
+
 ## Markers
 
 - `public/waymarks.js` marks whatever is under the crosshair and shows it in the world, on both compasses, the minimap, the chart panel, the Earth Map of `god.js`, “Take me to” and for friends. Controls: Shift + M, X + D-pad left, and Markers on the quick wheel. The name `markers` is taken in `expedition.js`.

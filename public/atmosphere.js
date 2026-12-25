@@ -993,20 +993,9 @@ globalThis.atmosphere=(()=>{
  // Up to 48 weather packets. Report each active effect once, excluding
  // background cloud cover, future emissions and settled deposits.
  // times holds how long each kind has been up and when its last one clears.
- function appendActivity(labels,times){
-  for(const c of a.clouds){
-   if(c.start>a.time||!c.dust||c.loft)continue
-   const name=c.kind==='smoke'?'Smoke':c.kind==='ash'?'Volcanic ash':c.kind==='fallout'?'Blast plume':''
-   if(!name)continue
-   if(!labels.includes(name))labels.push(name)
-   const age=a.time-c.start,old=times?.get(name)
-   times?.set(name,{gone:Math.max(age,old?.gone||0),left:Math.max(c.life-age,old?.left||0)})
-  }
-  if(running().length)labels.push('Runoff')
- }
  // Rivers that are still taking in runoff. The wave itself goes on downstream.
  function running(){return book.list('wave').filter(o=>a.time>=o.at&&a.time-o.at<waveLasts(o)).map(o=>({x:o.x,y:o.y,r:o.r,start:o.at,left:o.at+waveLasts(o)-a.time}))}
- return {appendActivity,veil,get active(){return a.clouds.length},
+ return {veil,get active(){return a.clouds.length},
   get timing(){
    const list=a.clouds.filter(c=>c.kind!=='ocean'&&c.kind!=='front'&&c.start<=a.time)
    return list.length?{gone:Math.max(...list.map(c=>a.time-c.start)),left:Math.max(...list.map(c=>c.life-a.time+c.start))}:null

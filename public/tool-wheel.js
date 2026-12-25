@@ -15,7 +15,7 @@ globalThis.toolWheel=(()=>{
   {name:'Hoe',modes:[{name:'Hoe',tool:12},{name:'Seeds',tool:13}]},
   {name:'Water tin',tool:2},
   {name:'Fishing rod',tool:null,art:'<svg viewBox="0 0 32 32" stroke-linecap="round"><path d="M4 29 24 4" stroke="#ffcb87" stroke-width="2.4"/><path d="M24 4q5 7 3 17M27 21v3a2.500 2.500 0 0 1-5 0" fill="none" stroke="#e3faff"/><circle cx="10" cy="22" r="2.500" fill="#538590" stroke="#e3faff"/></svg>'},
-  {name:'Phone',modes:[{name:'Phone',tool:16},{name:'Diagnostics',tool:14}]},
+  {name:'Phone',modes:[{name:'Phone',tool:16},{name:'Diagnostics',tool:14},{name:'Event viewer',tool:20}]},
   {name:'Torch',modes:torch('Light','Ignite','Place','Sling')},
   {name:'Wings',tool:9},
   {name:'Gravity beam',tool:null,art:'<svg viewBox="0 0 32 32" stroke-linecap="round" stroke-linejoin="round"><path d="M3 27 9 19l5 4-7 7Z" fill="#366581" stroke="#aacedc"/><path d="M12 18q2-7 8-9M15 21q7-1 9-7" fill="none" stroke="#75f8d8"/><path d="M20 4l6-1 4 5-2 5-6 1-3-5Z" fill="#8d8f94" stroke="#d6dade"/></svg>'},
