@@ -25,7 +25,7 @@ struct Column{
 Column columns[MAXCOL];
 int slots[262144],used;
 bool stored;
-namespace runoff {void regionalChange(int,int,int);namespace passage{void altered(int,int,int);}float floorShift(float,float);void reset();constexpr int anyReach=1<<30;void changed(int,int,int,int reach=anyReach);void touch(int,int);}
+namespace runoff {void regionalChange(int,int,int);namespace passage{void altered(int,int,int);}float floorShift(float,float);void reset();constexpr int anyReach=1<<30;void changed(int,int,int,int reach=anyReach);void touch(int,int);bool sealed(int,int);}
 #include "tracks.h"
 #include "history.h"
 
@@ -250,8 +250,11 @@ API(edit) int edit(int x,int y,int z,int mat){
  if(mat>=40&&mat<=42){bedCache::brush(x,y,24);stored=false;return fracture::smash(x,y,z,mat);}
  if(mat>=20&&mat<=35){
   stored=false;
+  // Water cells made for a scoop in a dry fill would bring back the pond or
+  // sea that lies buried far below it, on top of the hill.
+  bool sealed=mat==32&&runoff::sealed(x,y);
   int n=mat>=33?strata::excavate(x,y,z,mat):sculpt::brush(x,y,z,mat);
-  if(n){
+  if(n&&!sealed){
    if(mat<=32)runoff::changed(x,y,mat==32?3:sculpt::brushRadius(z,mat));
    else runoff::changed(x,y,z>=1000000?6:1);
   }

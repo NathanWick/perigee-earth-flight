@@ -46,6 +46,12 @@ These skins are still built on the processor; `source/test-body-chip.mjs` allows
 - `m.pondNear(x, y, range)`, or `ponds.near(x, y, range)` on the page, gives the nearest one.
 - Animals (`waterholes.h`): `dry` also sends an animal to nearby water every 10 to 30 minutes, long before it needs it. It stops about 13 m off (`checked`, `holdUntil`), sees better there, and waits while another kind drinks (`taken`). It drinks for a few seconds, looks up in between and leaves. Beds lie 22 m or more from water. A hunter with an appetite and no prey in sight lies in wait 13 to 18 m from the water (`lurk`). Watch any pond: `node source/test-pond-visits.mjs 9 0 -3600`.
 
+## Places by the way
+
+- `public/wayside.js` puts one small place beside the route when a quest is accepted (`raise`, called in trail.js), six at most in a world. Each kind is one entry in `kinds`, built from `townland.kit` on a level pad of its own. `perigee.wayside` keeps `[kind, x, y, level]` in order, and `civic` builds them again after the towns, before a world's edits are replayed. Renaming or removing a kind breaks worlds that have it. Rooms, other planets and field sessions have none.
+- `waysideFit` (source/wayside.h) says where a pad fits: clear of water, roads, caves, buildings and the ground that chose a pond. `farmland.vacant` keeps it off everything the player made.
+- These are the only grounds laid in a running world. `groundsGrow` renews just that land. `surveyTerrain` keys its cache on the number of sites for this reason. Test: `source/test-wayside.mjs`.
+
 ## Birds
 
 - Every flyer shares one body, `source/avian.h`. A kind is one file in `source/birds/`: a row of measurements (`Build`) and small functions for its colours, face and extras. Flamingo, mallard, swan, penguin and peacock draw themselves from a `Stand` in the same folder, and `hen.h` belongs to the farm. A new measurement goes into `Build` with a default, never a branch on a kind.
@@ -764,6 +770,7 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 
 ## Build 261
 
+- A fill buries the old river, lake or sea under it, and the hand tools dig that fill as ordinary soil. `waterBed(x,y)` in `source/sculpt.h` gives 0 on land, 1 on a buried bed and 2 on the bed itself. Scoops (op 32) on a buried bed go down through the whole fill as height field instead of turning into a shaft at 3 m, because the rock columns there are measured from the old waterline (`floorShift`). Only a stroke centred on a buried bed uses this rule, so saved strokes replay as before. Run `node source/test-dig-fill.mjs`.
 - The pickaxe plans with `forge.mineTarget()`. The outline (`mineGuide`), the name in the hint and the strike (`mineFace`) all use that one plan, along the camera's sight line in third person. Open ground takes the 50 cm scoop (32). A bank, cave or shaft takes the shovel's rock stamp (33 or 34) through `rockStamp`, so saves did not change.
 - The bank of a trench is part of the height field: one steep triangle between two metre nodes. The ground under the reticle can belong to a column whose centre is already open, so cut the solid column behind it, and the sill at its foot. `gradient` in `public/alpine.js` reads the floor of a hole in a bank, or `slopeStep` pushes the player away from it like a cliff. Run `node source/test-trench-wall.mjs`.
 

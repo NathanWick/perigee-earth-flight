@@ -365,7 +365,8 @@ float surveyTerrain(float x,float y){
  auto &v=beds[id][0];
  // A new world has had no edit yet, and some changes keep no record of
  // where they happened. Those answers hold until the revision moves on.
- U key=(bedCache::last==revision?bedCache::baseline:revision)*16+8*ponds::coarse+4*metro::ready+2*commons::ready+watershed::enabled;
+ // A public ground can be laid in a running world (wayside.h).
+ U key=(bedCache::last==revision?bedCache::baseline:revision)*16+8*ponds::coarse+4*metro::ready+2*commons::ready+watershed::enabled^(U(commons::nSites)<<26);
  if(v.key!=key||v.x!=x||v.y!=y){
   auto &alt=beds[id][1];
   if(alt.key==key&&alt.x==x&&alt.y==y)return alt.z;
@@ -422,6 +423,14 @@ API(waterDepth) float waterDepth(float x,float y){
  if(rise==0)return bed;
  if(edge>=0)return rise>0?mx(0,rise-terrainZ(x,y)):0;
  return mx(.02f,bed+rise);
+}
+// A fill covers the old bed here, no water runs near and no live river
+// cells follow this ground. A scoop then has nothing to let in or out.
+bool runoff::sealed(int x,int y){
+ if(sculpt::dry(x,y)||!sculpt::filled(x,y))return false;
+ if(tiles&&index(x,y)>=0)return false;
+ for(int j=-6;j<=6;j+=3)for(int i=-6;i<=6;i+=3)if(waterDepth(x+i,y+j)>.001f)return false;
+ return true;
 }
 // Displace existing water with a radial momentum impulse. A dry point
 // cannot create a wave. Peak velocity scales with local wave celerity.
@@ -2476,6 +2485,7 @@ bool firAt(int i,int j,Fir &p){
 #include "portrait.h"
 #include "timber-town.h"
 #include "walk-stands.h"
+#include "wayside.h"
 // A tree pressed flat, for computers without a graphics card. The engine lays
 // down the model it draws anyway.
 void pressedPine(float x,float y,float ht,U id,float ground){
