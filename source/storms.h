@@ -49,6 +49,18 @@ V frontWind(float x,float y,float h){
  const float blow=(7+15*force())*sm(45,0,ahead)*(.3f+.7f*sm(-24,-2,ahead))*sm(-650,-130,ahead)*sm(400,150,h);
  return V{-sn,-cs,0}*(blow*(1+.18f*sin1(1.7f*now()+x*.05f)*sin1(.63f*now()+y*.04f)));
 }
+// Seconds since the first front that can fell trees went by a place, below zero
+// before it gets there, or a large number when none is on its way. Trees that
+// history.h has felled stay up until then (public/trees.js does the same).
+float struck(float x,float y){
+ float t=-1e9f;
+ for(int i=0;i<int(shocks.count);i++){
+  auto &w=shocks.wave[i];
+  const float d=root(sq(x-w.x)+sq(y-w.y)+sq(w.burst));
+  if(d<history::gale*1.2f*w.r)t=mx(t,w.age-d/soundSpeed);
+ }
+ return t<-1e8f?1e9f:t;
+}
 // How far a tree or stem leans at a place, in radians, and which way. It is
 // thrown over with the front, springs back past upright and settles. After a
 // violent one it needs a while to straighten. The surface shader in

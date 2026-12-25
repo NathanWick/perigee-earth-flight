@@ -114,14 +114,14 @@ void distant(Fir t,U id,float z,float d,bool skyline=false,int species=-1,bool u
   if(rand1(id^0xa9618u)>.28f)size*=sm(end,end*.7f,d);
  }
  if(size<=.002f||weather::bare(t.x,t.y)||regions::cover(t.x,t.y)==1)return;
- if(history::charred(t.x,t.y)||succession::snag(id,t.x,t.y)){
+ if(history::dead(t.x,t.y)||succession::snag(id,t.x,t.y)){
   LocalRig rig;
   V o={t.x-modelTile.x,t.y-modelTile.y,z};
   // LocalRig shifts the tile origin but does not reset the previous
   // model's scaled axes. This height is already in world metres.
   fade=fog(root(d*d+sq(z-Z)));
   if(depth>180)return;
-  rod(o,o+V{0,0,.62f*t.h},.03f*t.h,.009f*t.h,rgb(0x3d3026),4,true);
+  rod(o,o+V{0,0,.62f*t.h},.03f*t.h,.009f*t.h,rgb(history::charred(t.x,t.y)?0x3d3026:0x6d5a45),4,true);
   return;
  }
  float w=t.h,a=rand1(id+42)*TAU;

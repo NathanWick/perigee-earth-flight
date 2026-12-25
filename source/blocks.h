@@ -197,6 +197,16 @@ API(levelRegion) int levelRegion(int x,int y,int radius,int cm){
  runoff::regionalChange(x,y,radius);
  return 1;
 }
+// The wind of an explosion with a crater of radius `r` reaches seven times as
+// far. Call it right after the edit that made the crater, now and on replay.
+API(blowDown) int blowDown(int x,int y,float r,int day){
+ const int reach=int(mn(1500000,history::gale*r));
+ if(reach<3)return 0;
+ ++revision;footprint(x,y,reach,true);
+ if(!regions::add(x,y,reach,regions::Gale,0,false))return 0;
+ regions::fireDate(day);stored=false;
+ return 1;
+}
 API(edit) int edit(int x,int y,int z,int mat){
  // Every edit names its place, or the ground is worked out anew to the horizon.
  ++revision;

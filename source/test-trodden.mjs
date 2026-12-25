@@ -76,3 +76,28 @@ let slow=0
 for(let i=0;i<5000;i++){const t=performance.now();m.giantStep(X+(i%70)*270,Y+Math.floor(i/70)*160,i,1,1);slow=Math.max(slow,performance.now()-t)}
 const t1=performance.now();for(let i=0;i<20;i++)stand();const fill=(performance.now()-t1)/20
 console.log('Pressed, rotten, sprouting and grown again passed',{trees:there.length,cleared:gone,stroke:+stroke.toFixed(1),slowestStep:+slow.toFixed(2),eighteenSquares:+fill.toFixed(1)})
+// The wind of an explosion is one more record: near trees fall away from it,
+// farther ones fall here and there, wither where they stand, or get away with it.
+m.resetWorld();day(1000)
+const R=60,wide=()=>stand(X,Y,4),far0=wide()
+const ring=(list,a,b)=>list.filter(t=>{const d=Math.hypot(t.x-X,t.y-Y)/R;return d>=a&&d<b})
+const room2=m.treeRoom()
+assert(m.edit(X,Y,R,44));assert(m.blowDown(X,Y,R,1000));assert.equal(m.treeRoom(),room2)
+const hit=wide(),share=(a,b)=>ring(hit,a,b).filter(t=>t.lies).length/ring(hit,a,b).length
+assert.equal(ring(hit,2,7.6).length,ring(far0,2,7.6).length,'no tree is lost')
+const shares=[share(1.9,2.4),share(2.6,4),share(4,5.2),share(6.3,8)]
+assert(shares[0]>.9&&shares[1]<shares[0]&&shares[2]<shares[1]&&shares[2]>0&&shares[3]===0,'fewer fall farther out: '+shares)
+for(const t of hit.filter(t=>t.lies))assert(Math.cos(t.turn)*(t.x-X)+Math.sin(t.turn)*(t.y-Y)>.9*Math.hypot(t.x-X,t.y-Y),'away from the blast')
+day(1070);const later=wide(),bareTrees=(l,a,b)=>ring(l,a,b).filter(t=>t.leafy<0).length,dead=bareTrees(later,3,6)-bareTrees(far0,3,6)
+assert.equal(ring(later,2,7).filter(t=>t.lies).length,0,'the wood has rotted')
+assert(dead>10,'some wither: '+dead);assert(Math.abs(bareTrees(later,7.1,8.5)-bareTrees(far0,7.1,8.5))<3,'none beyond its reach')
+day(1000+30*365);const again=wide()
+assert(ring(again,2,7).length>.97*ring(far0,2,7).length&&ring(again,2,7).every(t=>!t.lies),'and the forest is back')
+// Fire over felled trees chars them where they lie.
+m.resetWorld();day(1000);m.edit(X,Y,R,44);m.blowDown(X,Y,R,1000);const n0=ring(wide(),2,3).filter(t=>t.lies).length
+m.edit(X,Y,R*3.2|0,48);m.fireDate(1000)
+const coals=ring(wide(),2,3).filter(t=>t.lies);assert.equal(coals.length,n0);assert(coals.every(t=>t.leafy<0))
+// Far off nothing notices, and a second blast finds the first one's trees down.
+m.resetWorld();day(1000);m.blowDown(X,Y,R,1000);const first=wide().filter(t=>t.lies);m.blowDown(X+500,Y,R,1000)
+const both=new Map(wide().map(t=>[t.x+','+t.y,t]));assert(first.every(t=>both.get(t.x+','+t.y)?.lies&&both.get(t.x+','+t.y).turn===t.turn))
+console.log('Blown down passed',{felled:hit.filter(t=>t.lies).length,shares:shares.map(v=>+v.toFixed(2)),withered:dead})

@@ -104,6 +104,10 @@ const forge=(()=>{
    if(m.edit(op[1],op[2],op[3],47)&&clearedOn(op)>=0)m.fireDate?.(clearedOn(op))
    return
   }
+  if(blastedOn(op)>=0){
+   if(m.edit(...op.slice(1))){blow(op);if(op[4]===44)impact(op,live)}
+   return
+  }
   if(op[4]===49)return layRiver(op)
   if(op[4]>=50&&op[4]<=63||op[4]>=232&&op[4]<=235){
    if(typeof fieldcraft!=='undefined'){
@@ -971,7 +975,17 @@ const forge=(()=>{
  // 28 characters name the press, like those of eraseMany.
  const clearing='c1ea4ed0'
  const clearedOn=op=>op[4]===47&&op[0].startsWith(clearing)?parseInt(op[0].slice(8,14),16):-1
- const clearingId=(stroke=uuid(),n=0)=>clearing+Math.floor(globalThis.garden?.days||0).toString(16).padStart(6,'0')+stroke.slice(14,28)+n.toString(16).padStart(4,'0')
+ const dayMark=()=>Math.floor(globalThis.garden?.days||0).toString(16).padStart(6,'0')
+ const clearingId=(stroke=uuid(),n=0)=>clearing+dayMark()+stroke.slice(14,28)+n.toString(16).padStart(4,'0')
+ // The crater or cone of an explosion carries its day the same way. How far
+ // its wind felled the forest follows from its size, so nothing else is kept.
+ // A crater from before that has the forest standing around it, as it was.
+ const blasted='b1a57ed0'
+ const blastId=()=>blasted+dayMark()+uuid().slice(14)
+ const blastedOn=op=>(op[4]===44||op[4]===45)&&op[0].startsWith(blasted)?parseInt(op[0].slice(8,14),16):-1
+ // A cone that rises out of the ground is slower than a bomb or a rock.
+ const windOf=(kind,r)=>kind===45?r*.45:r
+ const blow=op=>m.blowDown?.(op[1],op[2],windOf(op[4],Math.abs(op[3])),blastedOn(op))
  function clearLand(x,y,r,stroke,n){
   return godEdit(x,y,r,47,null,false,clearingId(stroke,n))
  }
@@ -1117,7 +1131,7 @@ const forge=(()=>{
   rendered.push(item);submit(item)
   return item[0]
  }
- function godEdit(x,y,r,kind,gradeCm=null,explosive=false,id=kind===47?clearingId():uuid()){
+ function godEdit(x,y,r,kind,gradeCm=null,explosive=false,id=kind===47?clearingId():explosive?blastId():uuid()){
   if(!m||shared||!Number.isInteger(kind)||kind<44||kind>48)return null
   // Hand-scale stamps go through the same operation codes as the shovel.
   const surveyed=kind===46&&gradeCm!=null
@@ -1132,10 +1146,11 @@ const forge=(()=>{
   const burned=kind===48&&Math.floor(globalThis.garden?.days||0)
   const item=[id,x,y,burned?[r,burned]:v,op]
   if(kind===47)m.fireDate?.(clearedOn(item))
+  if(blastedOn(item)>=0)blow(item)
   rendered.push(item);submit(item)
   if(kind===48)m.hotGround?.(x,y,r)
   if(kind<47)fieldcraft.wakeGround?.(x,y,r)
-  if(typeof alpine!=='undefined')alpine.surfaceEdit?.(before,x,y,r)
+  if(typeof alpine!=='undefined')alpine.surfaceEdit?.(before,x,y,blastedOn(item)<0?r:7*windOf(op,r))
   return item[0]
  }
  function undo(impactOnly=false){

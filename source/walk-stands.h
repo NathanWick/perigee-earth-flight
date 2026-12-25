@@ -75,7 +75,7 @@ bool add(Fir t,U id,float z,float d,float cover){
  if(d2>sq(end+(old>=0?band:-band)))return false;
  if(grove::gone(t.x,t.y)||grove::active(t.x,t.y))return false;
  if(grove::marked&&grove::cutLayers(t.x,t.y))return false;
- if(history::charred(t.x,t.y)||succession::snag(id,t.x,t.y)||weather::bare(t.x,t.y))return false;
+ if(history::dead(t.x,t.y)||succession::snag(id,t.x,t.y)||weather::bare(t.x,t.y))return false;
  if(cover<=.002f||modified(fl(t.x),fl(t.y))||(hollows::near(t.x,t.y)&&rockCover(t.x,t.y)<=0))return true;
  int kind=treeKind(t.x,t.y,t.h,id,z);
  V leaf=treeLeaf(kind,id,t.x,t.y,z);

@@ -23,7 +23,7 @@ API(standSites) Site* siteData(){return sites;}
 enum Layer {Dense,Canopy,Lattice,City,Brush,Shrubbery,Beds};
 constexpr int squares[]={160,320,640,0,36};
 API(standSquare) int square(int layer){return squares[layer];}
-bool dead(U id,float x,float y){return history::charred(x,y)||succession::snag(id,x,y);}
+bool dead(U id,float x,float y){return history::dead(x,y)||succession::snag(id,x,y);}
 V bark(int kind,float ht,U id,bool dead,bool burnt){
  constexpr U tones[]={0x6d4a35,0x5d8a55,0x8a6e4c,0x7a5a41,0x66503d,0x84684b,0x6e5b4b,0x8d7354,0x7d4f38,0x94795a,0xc9c7ad,0xe4e0d2,0x8b7560,0x64523c,0x8f8a7f,0x63503f};
  if(burnt)return rgb(0x2b2320)*(.85f+.3f*rand1(id+7));
@@ -45,17 +45,21 @@ void lay(Site &s,Fir t,U id,float z,const history::Fate &f){
  if(f.dx<0)turn=PI-turn;
  s.turn=f.dy<0?-turn:turn;
  const float far=.7f*t.h,slope=mx(-.6f,mn(.6f,(terrainZ(t.x+f.dx*far,t.y+f.dy*far)-z)/far));
- const float own=.75f+.5f*rand1(id+611),brown=sm(1.5f,9,f.laid*own);
- s.leaf=mix(s.leaf,mix(rgb(0x7d5a33),rgb(0x9a7440),rand1(id+612)),.9f*brown);
+ const float own=pace(id);
+ s.leaf=withering(s.leaf,id,f.laid*own);
  if(s.leafy>0)s.leafy*=1-sm(8,17,f.laid*own);
  s.z-=.09f*t.h*sm(.55f,1,f.laid/f.lies);
  s.snow=4+2*float(fl(15*s.snow+.5f))+1.9f*(slope/1.2f+.5f);
+ if(f.laid<1&&weather::struck(t.x,t.y)<6)s.snow+=64;
 }
 // A tree that came down lies with its top the way `turn` points. The slope of
 // its trunk travels in the slot of the snow, which then starts at 4: two for
-// each fifteenth of snow, and the slope from -0.6 to 0.6 in between.
+// each fifteenth of snow, and the slope from -0.6 to 0.6 in between. 64 more
+// say that it is about to fall.
 Site describe(Fir t,U id,float z,int kind,float reach,const history::Fate *fallen=nullptr){
- const bool gone=fallen?fallen->charred:dead(id,t.x,t.y);
+ // Broken by a blast: it stands there and turns brown before it is bare.
+ const float broken=fallen?-1:history::tree(t.x,t.y,id).withered*pace(id);
+ const bool gone=fallen?fallen->charred:dead(id,t.x,t.y)&&(broken<0||broken>=30);
  const float full=fallen?1:succession::treeScale(id,t.x,t.y);
  const bool burnt=fallen?fallen->charred:history::charred(t.x,t.y);
  Site s;
@@ -69,6 +73,7 @@ Site describe(Fir t,U id,float z,int kind,float reach,const history::Fate *falle
  const V wood=bark(kind,t.h,id,gone,burnt);
  s.bark=float(pack(wood)&0xffffff);
  s.pick=.999f*rand1(id+583)+(!gone&&full<.5f?2:0);
+ if(broken>=0&&!gone){if(s.leafy>0)s.leafy*=1-sm(12,30,broken);}
  if(fallen)lay(s,t,id,z,*fallen);
  return s;
 }
@@ -329,7 +334,7 @@ void draw(float x,float y,float ht,U id,int kind,float d,float z,bool stump){
  LocalRig rig;
  if(grove::bend)grove::pivot=grove::pivot+(rig.oldTile-modelTile);
  const float u=x-modelTile.x,v=y-modelTile.y,a=turn(id);
- const bool burnt=history::charred(x,y),gone=burnt||succession::snag(id,x,y);
+ const bool burnt=history::charred(x,y),gone=dead(id,x,y);
  const auto t=trunk(kind);
  const float wood=ht*grove::girth(x,y,ht);
  fade=fog(d);

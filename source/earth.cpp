@@ -2183,7 +2183,9 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false
  if(!bake&&!moved&&(modified(fl(x),fl(y))||(hollows::near(x,y)&&rockCover(x,y)<=0)))return;
  Rooted rooted(z);
  float soilHeight=z;
- const bool charred=!bake&&(fallen?fallen->charred||fallen->laid>10:history::charred(x,y));
+ const auto fate=bake||fallen?history::Fate{}:history::tree(x,y);
+ // Dry wood without leaves: burnt, long down, or withered since a blast.
+ const bool charred=!bake&&(fallen?fallen->charred||fallen->laid>10:fate.dead&&(fate.withered<0||fate.withered*pace(id)>=20));
  if(!bake&&!shadowPass&&(d<610||(compact&&z>42)))z=mix(z,groundAt(x,y),compact&&z>42?1:sm(610,395,d));
  if(shadowPass)d=15;
  int kind=bake?walkTrees::species:treeKind(x,y,ht,id,soilHeight);
@@ -2211,7 +2213,8 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false
   // The previous tree's haze must not bleach this one.
   fade=fog(d);
   // Crushed wood that is rotting is brown, and burnt wood black.
-  const V stem=rgb(fallen&&!fallen->charred?0x75593f:0x352723),limb=rgb(fallen&&!fallen->charred?0x86694b:0x473630);
+  const bool brown=fallen?!fallen->charred:fate.withered>=0;
+  const V stem=rgb(brown?0x75593f:0x352723),limb=rgb(brown?0x86694b:0x473630);
   V a={u,v,z},b=a+V{0,0,.62f*ht};
   // Dead wood takes the axe like living wood: the same wound, and the same
   // clean break when it comes down.
@@ -2496,9 +2499,12 @@ void pressedPine(float x,float y,float ht,U id,float ground){
  ht*=succession::fallenScale(id,f)/succession::treeScale(id,x,y);
  ht=mn(ht,21);
  const float far=.7f*ht,slope=mx(-.6f,mn(.6f,(terrainZ(x+f.dx*far,y+f.dy*far)-z)/far)),l=1/root(1+slope*slope);
+ // Upright until the front of the blast gets here, then over it goes.
+ const float t=f.laid<1?weather::struck(x,y):9,down=t<=0?0:mn(1,t*t*.35f);
  const float sunk=.09f*ht*sm(.55f,1,f.laid/f.lies)-.02f*ht;
  grove::bend=true;grove::pivot={x-modelTile.x,y-modelTile.y,z-sunk};grove::dir={f.dx,f.dy,0};grove::restShift={};
- grove::sine=l;grove::cosine=slope*l;grove::crushed=true;grove::bank=slope;
+ grove::sine=l;grove::cosine=slope*l;grove::bank=slope;grove::crushed=down>=1;
+ if(down<1){const float a=down*(PI*.5f-slope*l);grove::sine=sin1(a);grove::cosine=cos1(a);}
  pineModel(x,y,ht,id,z-sunk,false,0,&f);
  grove::bend=grove::crushed=false;
 }

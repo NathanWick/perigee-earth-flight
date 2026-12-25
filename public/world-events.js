@@ -807,7 +807,7 @@ globalThis.worldEvents=(()=>{
    if(q.water>=.3&&!q.fragment)m.startSurge(x,y,power,speed)
   }
   if(kind===3){
-   const id=forge.godEdit(x,y,r,45)
+   const id=forge.godEdit(x,y,r,45,null,true)
    if(!id)return false
    if(q.cast)globalThis.godMode?.record?.(id,q.cast)
   }
@@ -821,6 +821,7 @@ globalThis.worldEvents=(()=>{
   if(kind<=3){
    // Whatever explodes makes the same wind and the same heat, by its size.
    // A cone that rises out of the ground is slower than a bomb or a rock.
+   // forge.js fells the forest by the same sizes (windOf).
    q.wave=globalThis.shockwave?.add({x,y,r:kind===3?r*.45:r,burst:q.burst||0,rate:speed,age:q.time-dt})?.id
    q.steam=boil(m,q)
    if(kind===2||q.water<.3&&!q.wild&&!q.fragment)globalThis.wildfire?.blast(x,y,r,power,{...hot,name:kind===2?'Firestorm':'Fire',cause:['','meteor impact','nuclear burst','volcano'][kind],heat:kind===2?1:.5})

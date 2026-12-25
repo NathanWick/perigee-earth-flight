@@ -34,7 +34,15 @@ API(fireFuel) float* fuelAt(float x,float y,float half){
  if(planet::barren()||waterDepth(x,y)>.04f)return fuel;
  int n=0;
  auto add=[&](Fir t){
-  if(ab(t.x-x)>half||ab(t.y-y)>half||t.h<1||grove::gone(t.x,t.y)||
+  if(ab(t.x-x)>half||ab(t.y-y)>half||t.h<1)return;
+  // Felled wood burns where it lies, with low flames. Below five metres nobody
+  // takes it for a tree that the wind can still snap (camp.js).
+  const auto fate=history::tree(t.x,t.y);
+  if(fate.laid>=0&&!fate.charred&&waterDepth(t.x,t.y)<=.04f&&!(grove::total&&grove::cell(fl(t.x),fl(t.y)).used)){
+   if(n<treeLimit){float *p=fuel+4+3*n;p[0]=t.x;p[1]=t.y;p[2]=mn(4.9f,.35f*t.h);}
+   n++;fuel[1]+=t.h;return;
+  }
+  if(grove::gone(t.x,t.y)||
      history::charred(t.x,t.y)||weather::bare(t.x,t.y)||waterDepth(t.x,t.y)>.04f)return;
   if(n<treeLimit){float *p=fuel+4+3*n;p[0]=t.x;p[1]=t.y;p[2]=t.h;}
   n++;fuel[1]+=t.h;

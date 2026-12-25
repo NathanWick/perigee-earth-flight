@@ -79,6 +79,9 @@ int day,healDay[limit],lastHeal=-100000;
 U healOrder[limit],happened;
 bool healing;
 bool heals(int i){return healDay[i]>=0;}
+// The land around an explosion, as far as its wind breaks trees. Not an edit
+// of its own: a dated crater adds it (blowDown), and the ground stays as it is.
+constexpr int Gale=50;
 // Date the latest stroke: a burn (48), or ground cleared of plants (47).
 // A clearing without a date is an older one, and nothing grows back there.
 API(fireDate) void fireDate(int date){
@@ -188,6 +191,7 @@ int cover(float x,float y){
  for(int k=hits.n-1;k>=0;k--){
   const int i=hits[k];
   auto &s=list[i];
+  if(s.kind==Gale)continue;
   if(s.distance2(x,y)<sq(s.r)*(s.kind==44||s.kind>=47?1:.91f)){
    if(!heals(i))return 1;
    if(s.kind==48&&!swept&&day-healDay[i]<365)return 2;
@@ -204,7 +208,7 @@ bool cleared(float x,float y,float radius){
  auto b=bounds(x,y);
  for(int i=b.end-1;i>=b.start;i--){
   auto &s=list[i];
-  if(s.distance2(x,y)>=sq(s.r+radius))continue;
+  if(s.kind==Gale||s.distance2(x,y)>=sq(s.r+radius))continue;
   if(heals(i))return false;
   float inset=.95f*s.r-radius;
   if(inset>0&&s.distance2(x,y)<sq(inset))return true;

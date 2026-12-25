@@ -13,6 +13,7 @@ float ageOn(U k,float day,bool began,float from){
 }
 API(treeAge) float age(U k,float x,float y){
  const auto f=history::tree(x,y,k);
+ if(f.withered>=0)return ageOn(k,regions::day-f.withered,f.aged,f.before);
  return ageOn(k,regions::day,f.any,f.from);
 }
 bool snag(U k,float x,float y){
@@ -30,7 +31,7 @@ API(treeGrowth) float treeScale(U k,float x,float y){
 }
 // The size of the tree that lies here, on the day it came down.
 float fallenScale(U k,const history::Fate &f){
- return f.charred?1:scaleAt(k,ageOn(k,regions::day-f.laid,f.aged,f.before));
+ return f.stock?1:scaleAt(k,ageOn(k,regions::day-f.laid,f.aged,f.before));
 }
 float plantAge(U k,float x,float y,int layer){
  float period=ages::life(layer?ages::Shrub:ages::Grass,k)*year;
