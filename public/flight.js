@@ -2202,7 +2202,7 @@ let sightStep=0
 canvas.addEventListener('wheel',e=>{
  if(paused||panel||e.ctrlKey||!e.deltaY)return
  e.preventDefault()
- if(s.walk&&!s.trip&&trail.beaming&&lodestone.holding){lodestone.reach(-Math.sign(e.deltaY)*Math.min(.8,Math.abs(e.deltaY)*.008));return}
+ if(s.walk&&!s.trip&&globalThis.lodestone?.holding){lodestone.reach(-Math.sign(e.deltaY)*Math.min(.8,Math.abs(e.deltaY)*.008));return}
  // A momentum scroll can outlast the menu that received it. Keep the
  // handheld camera fixed unless the player explicitly uses the zoom keys.
  if(s.trip||(s.walk?!walkingThird()&&!s.scoped:firstPerson))return
