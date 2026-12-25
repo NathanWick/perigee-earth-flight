@@ -126,6 +126,12 @@ function lessonList(){
    {say:'Aim at the dark soil and plant with {RT|Click|Plant}',done:b=>b.saw('plant')},
    {say:'Put the seeds away with {B|Esc|Done}',done:()=>!garden.walking}
   ],end:'{LT + right stick|Q|The seed dial} has more kinds. Come back when they are grown and harvest them the same way'},
+  {id:'fish',name:'Catch a fish',note:'Cast, hook and reel in',icon:'water',steps:[
+   tool('fishing rod','Shift + 3',()=>trail.rod),
+   {say:'Look out over a pond, a river or the sea. Hold {RT|Click|Cast}, and let go when the ring lies on open water',done:b=>b.saw('cast')},
+   {say:'Wait. When the float goes under, press {RT|Click|Hook}',tip:()=>globalThis.fishing?.state==='ready'?'Cast again: hold {RT|Click|Cast} and let go':'',done:b=>b.saw('hooked')},
+   {say:'Hold {RT|Click|Reel} to pull it in. Let go while it runs, before the bar turns red',tip:()=>globalThis.fishing?.state==='ready'?'It got away. Cast again and hook another':'',done:b=>b.saw('landed')}
+  ],end:'Sell it in Pinecrest, or cook it at a campfire: Backpack › Catch'},
   {id:'animals',name:'Make an animal friend',note:'Adopt a pet and ride it',icon:'animals',steps:[
    {say:'Walk up to a wild animal and aim at it. Go slowly',done:()=>!!companions.inspectAim?.()?.select},
    {say:'Adopt it with {↑|hold L and click|Companions › New friend}',done:b=>b.saw('adopt')},
@@ -301,6 +307,7 @@ globalThis.lessons=(()=>{
   house:'<path fill="#b87549" d="M8 22H40V44H8Z"/><path fill="#ffda84" d="M3 24 24 5 45 24Z"/><path fill="#4c2c18" d="M19 29H29V44H19Z"/>',
   logs:'<g fill="#b87549"><path d="M7 7h7v37H7zM34 7h7v37h-7z"/></g><g fill="#ffda84"><path d="M12 15h24v7H12zM12 25h24v7H12zM12 35h24v7H12z"/></g>',
   wood:'<path fill="#69c091" d="M14 36 24 25H17L27 6 37 25H31L41 36Z"/><path fill="#b87549" d="M24 36H31V45H24Z"/><path fill="#c4e7f9" d="M3 22 13 17V31Z"/>',
+  water:'<path fill="#ff7f22" d="M4 25Q14 9 31 20L44 12Q40 24 44 37L31 29Q14 41 4 25Z"/><circle cx="12" cy="22.500" r="2" fill="#101c26"/>',
   dig:'<path fill="#b9854f" d="M2 28H15Q24 46 33 28H46V45H2Z"/><path d="M24 4V31" stroke="#83f6dc" stroke-width="5"/>',
   mine:'<path fill="#8197b5" d="M5 43 14 25 29 21 43 43Z"/><path fill="#8edcff" d="M20 41 18 28 25 20 31 31 29 41Z"/><path d="M8 13Q24 1 40 13M24 8V22" stroke="#ffda84" stroke-width="4"/>',
   garden:'<path fill="#8a5b36" d="M4 36H44V44H4Z"/><path d="M24 37V20" stroke="#69c091" stroke-width="4"/><path fill="#9ae996" d="M24 24Q8 24 8 9 24 9 24 24ZM24 20Q24 7 40 6 40 20 24 20Z"/>',

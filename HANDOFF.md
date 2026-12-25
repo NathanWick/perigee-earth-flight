@@ -69,6 +69,16 @@ These skins are still built on the processor; `source/test-body-chip.mjs` allows
 - A bird of a few pixels is `avian::mark`. Wingbeats are part of `stir`, so the shared update rule draws them often enough.
 - Test with `node source/test-birds.mjs` and `node source/test-waterfowl.mjs`. Bake `source/rest-shapes.mjs` and `source/gallery.mjs --animals` after changing a body.
 
+## Fishing
+
+- `public/fishing.js` owns it: `bites` (one row for each kind: waters, warmth, rain, build), `chances(place)`, the fight (`tug`) and the steps from `ready` to `show`. `trail.js` only hands it the rod: belt number 19, `press` and `stopBeam` for holding and letting go (click, X, RT and the touch button alike), and `frame` from its own frame. The rod is a passing tool like the phone, so a save keeps the tool that was held before.
+- A fish is the animal it is anywhere. A wild one of a fitting kind within 16 m comes first (`pursue`), and is taken out with `defeat` like prey; if it gets away, `revive` puts it back. Otherwise `guestLook` gives an identity, and with it size, sex and age. The hour comes from `active` in lives.js, the depth from the rule in `suitable` (nature.h), the warmth from `worldClimate`, softened. `grounds` keeps the water of three reserves at the warmth their animals need: our choice.
+- Rain, dawn and dusk also shorten the wait. The zoo's pools give nothing (`zooWater`).
+- The engine draws what `angler()` says (32 numbers, listed at the top of `source/angling.h`): the bending rod in the hand, the line from its tip as the last frame saw it, float, ring and fish (`angling-catch.h`, which turns the drawn animal so that its mouth is on the hook). Friends don't see the rod yet.
+- The catch is goods: names in `makings.goods`, kept in the pack like the rest. An older page keeps names it doesn't know. Nothing else is saved.
+- `hands()` in camp.h sets `crowdLOD` to 0 while it draws: beside a crowd, thin parts of held things vanished.
+- Test: `node source/test-fishing.mjs`, and `node source/test-fishing-play.mjs` against a local game.
+
 ## Running is the keyboard's ordinary pace
 
 - `public/foot-pace.js` owns it. `footPace.jog(keys)` is true while W, A, S or D ask for the ordinary run (11 m/s). `walkInput` then sets `boost` and `jog`, and `jog` keeps 2× and Super (`mixInput`) and the sprint clock `dashTime` out of it. Super would otherwise reach 620 m/s from holding W.

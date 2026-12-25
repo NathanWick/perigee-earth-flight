@@ -7,7 +7,7 @@
 namespace grove {extern int inFront;}
 namespace toolkit {
 enum Matter {Coat,Wood,Steel,Leather,Brass,Polymer,Glow,Glass,Iron,Zinc,Cord,Liquid};
-enum Tool {Axe,CopperAxe,Pickaxe,Fork,Staff,Hoe,Sword,Practice,Bucket,Water,Rifle,Bolt,Laser,Sling,Torch,Saw,Plane,Adze,Longsword,Total};
+enum Tool {Axe,CopperAxe,Pickaxe,Fork,Staff,Hoe,Sword,Practice,Bucket,Water,Rifle,Bolt,Laser,Sling,Torch,Saw,Plane,Adze,Longsword,Rod,Total};
 // One corner. `own` is where it sits on its part, so that grain follows every
 // piece of wood; `wear` is how bright use has rubbed it.
 struct Point {V p;float ao;V n;float matter;V col;float wear;V own;float part;};
@@ -388,13 +388,27 @@ void adze(){
  smooth(f,{{-.060f,.0004f,.0004f},{-.0598f,.0165f,.0165f,0,0,.8f,.5f},{-.054f,.0195f,.0195f,0,0,.8f,.3f},{-.028f,.0230f,.0215f,0,0,.7f},{0,.0305f,.0260f,0,0,.6f},{.030f,.0260f,.0190f,0,0,.7f},{.065f,.0420f,.0105f,0,0,.9f},{.100f,.0680f,.0065f,0,0,1,.1f},{.126f,.0790f,.0048f,0,0,1,.3f}},4,32,Iron,forged,drop);
  part(f,{{.1255f,.0790f,.0048f,0,0,1,.6f},{.150f,.0840f,.0004f,0,0,1,1}},32,Steel,steel,drop);
 }
+// The grip and the reel. The blank above it bends, so angling.h draws it.
+void fishingRod(){
+ const V cork=rgb(0xd2a56c);
+ smooth(plain,{{-.232f,.0004f,.0004f},{-.230f,.0130f,.0130f,0,0,0,.3f},{-.222f,.0175f,.0175f},{-.190f,.0165f,.0165f},{-.10f,.0145f,.0145f},{-.03f,.0155f,.0155f},{.05f,.0150f,.0150f},{.100f,.0135f,.0135f},{.135f,.0098f,.0098f},{.137f,.0004f,.0004f}},4,24,Cord,cork);
+ part(plain,{{-.236f,.0004f,.0004f},{-.235f,.0150f,.0150f,0,0,0,.4f},{-.226f,.0185f,.0185f,0,0,0,.2f},{-.216f,.0185f,.0185f,0,0,0,.2f},{-.214f,.0160f,.0160f,0,0,0,.4f}},24,Brass,brass);
+ // The seat that holds the reel, ahead of the hand.
+ part(plain,{{.128f,.0105f,.0105f,0,0,0,.4f},{.130f,.0135f,.0135f,0,0,0,.2f},{.152f,.0135f,.0135f,0,0,0,.2f},{.154f,.0105f,.0105f,0,0,0,.4f}},24,Brass,brass);
+ box({-.012f,0,.068f},{-.012f,0,.128f},{1,0,0},.0040f,.0090f,Brass,brass*.9f,.2f);
+ box({-.014f,0,.098f},{-.040f,0,.098f},{0,1,0},.0070f,.0060f,Iron,gun);
+ // A drum of line between two plates.
+ pin({-.066f,-.0215f,.098f},{-.066f,-.0175f,.098f},.0330f,.0330f,Brass,brass,28,.3f);
+ pin({-.066f,.0175f,.098f},{-.066f,.0215f,.098f},.0330f,.0330f,Brass,brass,28,.3f);
+ pin({-.066f,-.0178f,.098f},{-.066f,.0178f,.098f},.0255f,.0255f,Cord,rgb(0xdfe9e6),24);
+}
 void build(int id,Point *to,int points,unsigned short *list,int most,bool close){
  out=to;faces=list;room=points;faceRoom=most;fine=close;used=corners=parts=0;
  switch(id){
   case Axe:axe(false);break;case CopperAxe:axe(true);break;case Pickaxe:pickaxe();break;case Fork:fork();break;case Staff:staff();break;
   case Hoe:hoe();break;case Sword:sword(false);break;case Practice:sword(true);break;case Bucket:bucket();break;case Water:water();break;
   case Rifle:rifle();break;case Bolt:bolt();break;case Laser:laser();break;case Sling:sling();break;case Torch:torch();break;
-  case Saw:saw();break;case Plane:planer();break;case Adze:adze();break;case Longsword:longsword();break;
+  case Saw:saw();break;case Plane:planer();break;case Adze:adze();break;case Longsword:longsword();break;case Rod:fishingRod();break;
  }
 }
 // The finer cut, for the graphics card. One model at a time.

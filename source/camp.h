@@ -2262,6 +2262,30 @@ void handGeometry(){
   toolkit::draw(tool,g,bit,u);
   if(tool==toolkit::Staff)flame(g+u*.60f,.19f,0);
   glove(g,cuff,1,u,.029f);
+ }else if(params[248]==angling::Item){
+  // Held low at the right, the tip well ahead. It rises to cast and to fight.
+  const double *q=angling::row;
+  const float raise=q[1],bend=q[3],turn=q[4];
+  const float lift=sm(.4f,1.5f,raise),back=sm(1.5f,2.5f,raise);
+  V g=at(.40f-.10f*lift+.10f*back,-.70f+.20f*lift+.26f*back+bob,.50f-.09f*back);
+  if(pilot[4])g=g+right*.10f+forward*.10f-V{0,0,.10f};
+  const V ahead=pilot[4]?forward:norm(mix(front,forward,.35f)),rise=norm(cross(horizontal,ahead));
+  const V axis=norm(ahead*cos1(raise)+rise*sin1(raise)+right*(float(q[2])-.10f)),edge=norm(rise*cos1(raise)-ahead*sin1(raise));
+  toolkit::draw(toolkit::Rod,g,edge,axis);
+  const V side=norm(cross(axis,edge)),base=g+axis*.13f;
+  // It bends towards whatever holds the other end of the line.
+  V far=eye-modelTile+V{float(q[6]-X),float(q[7]-Y),float(q[8]-Z)}-cameraTail-base;
+  V pull=q[5]&&dot(far,far)>.01f?norm(far):V{0,0,-1};
+  const V end=angling::blank(base,axis,pull,.10f+bend,pilot[4]?2.05f:1.75f,true);
+  // Line from the reel through the rings.
+  const V drum=g+axis*.098f-edge*.066f,crank=drum-side*.026f,knob=crank+(axis*cos1(turn)+edge*sin1(turn))*.036f;
+  rod(crank,knob,.0042f,.0042f,toolkit::brass,7);rod(knob,knob-side*.030f,.0085f,.0075f,toolkit::walnut,8);
+  angling::reached(end);
+  glove(g,at(.80f,-1.45f,.34f),1,axis,.0165f);
+  if(q[22]>.02f&&!params[180]&&!(pilot[4]&&pilot[41])){
+   const V off=at(-.55f,-1.15f,.42f),hold=mix(off,knob-side*.016f,sat(q[22]));
+   glove(hold,at(-.52f,-1.50f,.30f),-1,side,.0100f);
+  }
  }else if(params[248]==2){
   V g,u,edge,cuff;
   stroke(g,u,edge,cuff);
@@ -2341,6 +2365,9 @@ void handGeometry(){
 }
 void hands(){
  equipment::cache();
+ // The last crowd that was drawn may have left its coarse detail behind.
+ // Without this, thin parts of what is held vanish beside the zoo.
+ struct Close{int old=crowdLOD;Close(){crowdLOD=0;}~Close(){crowdLOD=old;}} close;
  // A manual lens change only magnifies the world. Cull and pose the
  // foreground at its normal lens, then submit it in the shared buffer.
  // Both renderers project these vertices with the world focal length.
@@ -2357,6 +2384,7 @@ void hands(){
  handGeometry();pocket::project();
  viewScale=saved;aspect=wide;
  float ratio=saved/normal;
+ if(angling::held()){angling::tip[0]*=ratio;angling::tip[1]*=ratio;}
  for(int i=first;i<count;i++){verts[i].p.x*=ratio;verts[i].p.y*=ratio;}
  for(int i=posed;i<toolkit::posed;i++)toolkit::poses[i].lens=ratio;
  for(auto &h:toolkit::palms)h.lens=ratio;

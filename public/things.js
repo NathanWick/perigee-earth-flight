@@ -237,7 +237,7 @@ globalThis.things=(()=>{
  }
  // What the hands hold, by the engine's number for the picture (camp.h). 100
  // is the axe.
- const gear={2:1.4,3:4,4:.8,5:5.4,7:3.2,8:1.8,9:.8,10:2.6,12:.3,13:.06,15:1.7,100:2.2}
+ const gear={2:1.4,3:4,4:.8,5:5.4,7:3.2,8:1.8,9:.8,10:2.6,12:.3,13:.06,15:1.7,17:.4,100:2.2}
  // A blow by the player's hand that landed. The arm feels how much weight
  // stood behind the surface: returns how far that stops it, 0 to 1.
  function blow(kg,hard=1){

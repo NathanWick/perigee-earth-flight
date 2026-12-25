@@ -39,7 +39,7 @@ trail.restoreRemains([])
 assert(!trail.scanAnimal(lens))
 assert.equal(trail.saveRemains().length,0)
 delete globalThis.wildlifeClock
-assert.deepEqual($('belt').children.map(b=>b.id),["toolNone",...[0,15,5,12,13,1,17,2,3,4,8,9,16,14].map(i=>"tool"+i)])
+assert.deepEqual($('belt').children.map(b=>b.id),["toolNone",...[0,15,5,12,13,1,17,2,19,3,4,8,9,16,14].map(i=>"tool"+i)])
 fieldcraft.lit=true
 globalThis.garden={walking:false,onFoot(packet){this.walking=true;this.sowing=packet},leave(){this.walking=false}}
 trail.select(5);trail.cycle(1);assert(garden.walking)
@@ -59,7 +59,7 @@ assert.equal(JSON.parse(localStorage.getItem('perigee.rangers.1')).hand,0)
 trail.key('Digit1')
 assert(!trail.saw&&trail.axe)
 trail.select(0)
-for(const i of [15,5,1,17,2,3,4,8,9,16,14,-1,0]){trail.cycle(1);assert.equal(trail.selected,i)}
+for(const i of [15,5,1,17,2,19,3,4,8,9,16,14,-1,0]){trail.cycle(1);assert.equal(trail.selected,i)}
 // 8 empties the hands, and so does a second click on the belt. Using empty
 // hands with nothing to chop or mine leaves them empty.
 trail.key('Digit1');assert.equal(trail.selected,0)

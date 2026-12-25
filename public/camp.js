@@ -6277,6 +6277,12 @@ const fieldcraft=(()=>{
   itemDial.show({title:(fromRanger==='Juniper'?'Juniper market':'Pinecrest trading post')+' · '+coins()+' coins',items,detail:receipt||'Trade with the rangers',
    exit:()=>fromRanger?menu(false):packDial(),listName:'Backpack',list:()=>{if(fromRanger){menu(false);backpack(false)}else packDial()}})
  }
+ function cook(k){
+  if(!near||!held(k))return
+  lose(k);save();close();trail.eat()
+  if(typeof trailSound==='function')trailSound('spark',.7)
+  notify('Cooked and ate a '+makings.one(k)+' · '+held(k)+' left')
+ }
  function packDial(requested){
   craftTab(false)
   if(typeof itemDial==='undefined')return
@@ -6296,6 +6302,10 @@ const fieldcraft=(()=>{
   if(globalThis.gear)items.push(globalThis.panelDial?.gear()||{name:'Equipment',icon:'shield',note:'View and equip',choose:()=>globalThis.gear.open()})
   if(!scope()&&globalThis.garden?.seedMenu)items.push(garden.seedMenu(close))
   const food=globalThis.harvest?.foods()||[]
+  // The day's catch is cooked over a fire, and eaten there.
+  const catch_=Object.entries(makings.goods).filter(([k,g])=>g.cook&&held(k))
+  if(catch_.length)items.push({name:'Catch',art:tradeArt(catch_[0][0]),note:near?'Cook and eat':'Cook it at a campfire',children:catch_.map(([k,g])=>(
+   {name:g.name+' ×'+held(k),art:tradeArt(k),disabled:!near,note:near?'Cook and eat · Restores health':'Stand at a campfire to cook it',choose:()=>cook(k)}))})
   if(food.length)items.push({name:'Harvest',art:food[0].art,note:food.length+(food.length===1?' crop':' crops')+' to eat or brew',children:food})
   if(requested?.gem!=null){
    itemDial.show({title:'Gems',items:items[2].children,at:requested.gem,exit:()=>packDial()})
@@ -7899,7 +7909,7 @@ const fieldcraft=(()=>{
  }
  // A short reach toward something picked by hand.
  const reachTo=point=>{if(!gesture&&!carrying())gesture={start:s.time,actor:{stage:3},grip:{at:()=>point},end:.2}}
- return {prepareImpact:()=>dynamics?.flush(true),meets,take,reachTo,destroyArea,wellPose,windWell,timberNear,searchRecipes,guideGem,guideGems:()=>gems.map(g=>({name:g[0],sources:g[2],art:gemBadge(g),owned:goods[g[0]]||0})),checkMaterial,signPlaces:()=>shop?.signPlaces()||[],inspect,harvestTarget,counterNear,counterRay,counterNear,counterAnchor,counterSpot,counterTop,sameCounter,gatherLoose,surveyPen,rackAck,get siteHint(){return siteHint},get hoverSite(){
+ return {prepareImpact:()=>dynamics?.flush(true),earn(k,n=1){gain(k,n);save()},meets,take,reachTo,destroyArea,wellPose,windWell,timberNear,searchRecipes,guideGem,guideGems:()=>gems.map(g=>({name:g[0],sources:g[2],art:gemBadge(g),owned:goods[g[0]]||0})),checkMaterial,signPlaces:()=>shop?.signPlaces()||[],inspect,harvestTarget,counterNear,counterRay,counterNear,counterAnchor,counterSpot,counterTop,sameCounter,gatherLoose,surveyPen,rackAck,get siteHint(){return siteHint},get hoverSite(){
   if(!eligible()||focus||carrying()||paused||panel||typeof earthBoot!=='undefined'&&earthBoot.state.highlight===false)return
   if(tree&&!tree.wood&&tree.d<=axeReach&&tree.aim.sure&&(!siteHint||tree.aim.cost<siteHint.aim.cost))return tree
   return siteHint
