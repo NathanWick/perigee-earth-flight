@@ -600,6 +600,7 @@ function run(q,dt,c){
   forge.soar(q,dt,q.plunge?{...c,lift:0}:c)
   return
  }
+ if(q.body===(globalThis.groundId||0)&&typeof alpine!=='undefined'&&globalThis.decks?.step(q,dt,c))return
  if(q.body===(globalThis.groundId||0)&&typeof fieldcraft!=='undefined'&&fieldcraft.raftStep?.(q,dt,c))return
  if(q.body===(globalThis.groundId||0)&&typeof alpine!=="undefined"&&alpine.water&&swimStep(q,dt,c))return
  if(globalThis.parkour?.step(q,dt,c))return

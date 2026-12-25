@@ -142,6 +142,7 @@ mind:[{turn:'back',step:2.5},{match:'glim',within:6.5},{go:'on',speed:'$pace'}]
 | `grown` | A kind with `grows` turned into the next |
 | `blast` | An explosion went off. `value` is its size |
 | `gaze` | The player sees `what`, a kind with `sight`. `outcome` is `began`, `holds` (four times a second) or `ended`, `metres` how far away it is |
+| `afloat`, `aground` | Something with `floats` was lifted off the ground by water, or came to rest on it again |
 | `struck` | `who`, a character of a cast, hit `what` with lightning or a ray |
 | `act` | The player pressed one of the game's buttons. `value` is its `id`, `what` the thing it was meant for. For a thing of the screen `value` is its kind |
 | `moved` | A stick or a slider was moved, at most ten times a second. `value` is how far, from -1 to 1, with `across` and `up` |
@@ -169,6 +170,39 @@ Physics reports `touch` too: `who:'vehicle'` or `who:'part'` (a loose wheel or d
 **Explosions.** `{blast:'who',size:8,harm:6,push:14}` goes off at `who`, `what`, `here` or a named place. `size` is how many metres it reaches. Everything of the game in reach loses up to `harm` health and is thrown by up to `push` metres a second, less with distance. `spares` names a tag that is not touched. The player reports `hurt` with `lost`, and the game decides what that means. A `blast` is reported too. It looks, sounds and shakes like a real one and leaves the land, the trees and whatever the player built as they are.
 
 **What is taken care of.** Contacts settle before rules hear of them. Something that ends, ends once, so two hits in one moment give one reward. One thing has one carrier. Fast things are followed over their whole step. Nothing vanishes with its carrier. Pieces of a split keep the motion of the whole. One rule makes at most 12 actors, a scene holds 120 (`most`), and children of children stop after 6 generations: `games.cast.stats.refused` counts what was held back. `games.trace` lists the latest events with their cause, the rules that answered and the points, so any score can be followed back to its first event.
+
+## Boats, and whatever else floats
+
+Floating is a field, not a sort of thing. A boat, a crate, a tree trunk and a horse float by the same rule, `public/afloat.js`, in any water of the world: rivers, ponds, the sea, rain that has gathered, a flood and a tsunami. Nothing has to say where the water goes.
+
+```js
+scene:{
+ models:{ark:{parts:[
+  {shape:'box',at:[0,0,-.75],size:[22,7,1.5],color:'#6d4526'},
+  {shape:'box',at:[0,-3.4,1.5],size:[22,.25,3],color:'#9a6a3c'},
+  {shape:'box',at:[-6.25,3.4,1.5],size:[9.5,.25,3],color:'#9a6a3c'},
+  {shape:'box',at:[6.25,3.4,1.5],size:[9.5,.25,3],color:'#9a6a3c'},
+  {shape:'box',at:[11,0,1.5],size:[.25,7,3],color:'#9a6a3c'},
+  {shape:'box',at:[-11,0,1.5],size:[.25,7,3],color:'#9a6a3c'},
+  {shape:'box',at:[0,5.45,-.85],size:[4.4,2.6,.16],turn:[90,-20.5],color:'#b98a55'},
+  {shape:'box',at:[0,0,3.1],size:[22.4,7.2,.2],color:'#b98a55'}]}},
+ kinds:{
+  ark:{name:'Ark',look:'ark',tags:['boat'],floats:1.2,aboard:true,steer:{speed:6,turn:15},holds:40},
+  deer:{name:'Deer',look:'Red deer',carried:true},
+  crate:{name:'Crate',look:'crate',r:.5,weight:1,floats:.4}},
+ rules:[{on:'afloat',when:{who:'ark'},say:'The water has us'}]},
+narrator:{setup:{start:[
+ {kind:'ark',name:'ark',at:[0,14]},
+ {kind:'deer',aboard:'ark',count:2}]}}
+```
+
+- `floats` is its draft: how many metres of it are under water when it swims. In water shallower than that it stands on the ground and holds on, so a boat at the edge of a river stays where it was put. When a flood comes it lifts, goes as fast as the stream, turns with it, bumps along the banks, and stays where the water leaves it. `kg` is worked out from the size and the draft if left out. It leans with the ground and the water.
+- `aboard:true` makes its solids floors, walls and ceilings. The player walks up a ramp and through a door, goes along with it, and looks out. Build the rooms from boxes: a floor, walls with a gap for the door, a roof. A door wants 1.9 m of height, and a step up may be .5 m. Its floor must lie higher above the lowest solid than `floats`, or the room stands in water. The lowest solid is the keel.
+- `steer:{speed:6,turn:15}` lets the player take the helm with Y / E and drive with the stick or WASD: metres a second through the water, degrees a second. The stream still carries it, so nobody goes up a flood that is faster than the boat. `at:[forward, right, up]` is where whoever steers stands, the highest deck if left out. In a game that lists its `controls`, the buttons "Steer" and "Let go" appear by themselves, and only what the list allows works: leave `forward` and `side` in. `steer` also works on land, for a cart without `floats`.
+- `holds` with `aboard` gives whatever it carries a place on a floor, apart from the others and away from the door. A row `{kind:'deer',aboard:'ark',count:2}` starts them there. `{take:'what'}` and `{deliver:'who'}` bring them on during the game. `berths:[[forward, right, up, degrees], …]` names the places yourself, up to 60.
+- An animal of the game with `floats` swims to where it wants to go and drifts with the stream. One without stays on the bottom.
+- `afloat` and `aground` tell when something with a draft leaves the ground and comes to rest on it again. `wet` and `dry` tell about the water itself.
+- To wash something away, start a flood or a tsunami upstream of it, by a rule. Look for a gorge with a river: between steep walls the water stays high.
 
 ## Sections, buttons and a screen of its own
 

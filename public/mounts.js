@@ -6,7 +6,7 @@
 globalThis.mounts=(()=>{
  const turn=a=>Math.atan2(Math.sin(a),Math.cos(a))
  const onEarth=q=>(q.body||0)===(globalThis.groundId||0)
- const free=()=>s.walk&&onEarth(s)&&!s.rover&&!s.riding&&!s.climb&&!s.trip&&!s.exitHop&&!s.skydive&&!s.swim&&
+ const free=()=>s.walk&&onEarth(s)&&!s.rover&&!s.riding&&!s.climb&&!s.trip&&!s.exitHop&&!s.skydive&&
   !(typeof fieldcraft!=='undefined'&&(fieldcraft.placing||fieldcraft.binding||fieldcraft.joining||fieldcraft.seated))
  const mount=()=>s.climb?.mount||null
  const place=(x,y)=>setGeo(s,HOME_LAT+y/R,HOME_LON+x/(R*Math.cos(HOME_LAT)),s.yaw,0)
@@ -20,22 +20,25 @@ globalThis.mounts=(()=>{
   if(typeof things==='undefined')return null
   // Already standing on it: no need to aim.
   if(s.climb&&!s.climb.mount)return things.hosts(false).find(o=>o.on)||null
+  // Only what floats can be boarded out of the water.
   if(!free())return null
   const [x,y]=alpine.local(s),list=[]
-  things.hosts(any).forEach((o,i)=>{
-   if(Math.hypot(o.x-x,o.y-y)<=o.reach+o.r)list.push({o,key:o.kind+(o.id??i),x:o.x,y:o.y,z:o.z,h:o.h,r:o.r,open:true})
+  const hosts=things.hosts(any).filter(o=>!s.swim||o.wet),deck=hosts.find(o=>o.steers&&o.on)
+  if(deck)return deck
+  hosts.forEach((o,i)=>{
+   if(Math.hypot(o.x-x,o.y-y)<=o.reach+o.r)list.push({o,key:o.kind+(o.id??i),x:o.x,y:o.y,z:o.z,h:o.h,r:o.r,...o.steers&&{hull:o.hull},open:true})
   })
-  return (list.length?aiming.pick('mount',aiming.line(),list)?.o:null)||(any?things.solid():null)
+  return (list.length?aiming.pick('mount',aiming.line(),list)?.o:null)||(any&&!s.swim?things.solid():null)
  }
  const seats=m=>things.seats(m.kind,m.o,m.held?s:null)
  function on(o){
-  if(!o||!o.on&&!free())return false
+  if(!o||!o.on&&!free()||s.swim&&!o.wet)return false
   const animal=things.beast(o.kind,o)
   if(animal){companions.ride(animal);return !!s.riding}
   const m={kind:o.kind,o,name:o.name,seat:0,from:null},list=seats(m)
   if(!list.length)return false
   m.stood=s.climb;s.climb={mount:m,hand:true,eye:1.72,yaw:0}
-  Object.assign(s,{wings:false,gliding:false,falling:false,scoped:false,ducking:false,crouch:0,skid:0,jump:0,jv:0,east:0,north:0,v:0,dive:0})
+  Object.assign(s,{wings:false,gliding:false,falling:false,scoped:false,ducking:false,swim:false,crouch:0,skid:0,jump:0,jv:0,east:0,north:0,v:0,dive:0})
   s.feet=at0[2]
   move(m,list[0]);m.face=list[0].yaw
   m.reins=things.reins(o.kind,o)
@@ -62,6 +65,8 @@ globalThis.mounts=(()=>{
    typeof mobileDisplay!=='undefined'&&mobileDisplay?'Jump to get off':'E off · Space jump · V camera'+(more?' · Q next spot':'')
   if(m.reins){
    const w=words()
+   // A kind without fists only names what it has.
+   if(!w.hammer)return notify(m.name+' · '+(pads?pad.legend(`L ${w.move} · Y off`):typeof mobileDisplay!=='undefined'&&mobileDisplay?`Stick to ${w.move}`:`WASD ${w.move} · V camera · E off`))
    return notify('You are '+m.name+' · '+(pads?pad.legend(`L ${w.move} · RT ${w.hammer} · LT ${w.sweep} · A ${w.stomp} · Y off`):
     typeof mobileDisplay!=='undefined'&&mobileDisplay?`Stick to ${w.move} · Tap to ${w.hammer==='fist'?'strike':w.hammer} · Jump to ${w.stomp}`:`WASD ${w.move} · Click ${w.hammer} · Space ${w.stomp} · E off`))
   }
@@ -70,7 +75,9 @@ globalThis.mounts=(()=>{
  function press(any=false){
   if(mount()){off();return true}
   const o=target(any)
-  if(!o||o.far)return false
+  return !!o&&!o.far&&take(o)
+ }
+ function take(o){
   at0=eye();at0[2]-=1.72-(s.crouch||0)
   return on(o)
  }
@@ -191,6 +198,6 @@ globalThis.mounts=(()=>{
   if(!shown?.ask||mount())return false
   shown.ask.do();return true
  }
- return {target,ask,words,show(o){shown=o||null},strike,get driving(){return !!mount()?.reins},speed:()=>mount()?.reins?.speed?.(),get flies(){return !!mount()?.reins?.flies},press,off,next,ride,key,camera,lens,get more(){return !!mount()?.more},get active(){return !!mount()},get name(){return mount()?.name||''},
+ return {target,ask,words,take,show(o){shown=o||null},strike,get driving(){return !!mount()?.reins},speed:()=>mount()?.reins?.speed?.(),get flies(){return !!mount()?.reins?.flies},press,off,next,ride,key,camera,lens,get more(){return !!mount()?.more},get active(){return !!mount()},get name(){return mount()?.name||''},
   get rig(){const m=mount();return m&&!m.stand?{width:.3,settle:m.settle||0}:null}}
 })()

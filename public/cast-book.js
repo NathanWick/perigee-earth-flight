@@ -96,14 +96,14 @@ globalThis.castBook=(()=>{
    return def
   }
   const size=(own.size??1)*(t.size??1),shape=t.body&&castBody.measure(t.body)
-  const def={name:t.name,hp:t.hp,speed:t.speed,turn:t.turn,bounce:.1,fixed:t.fixed,group:t.group,hunts:t.hunts,nature:t.nature,drives:t.drives,skills:t.skills,voice:t.voice,lore:t.lore,...own,size}
+  const def={name:t.name,hp:t.hp,speed:t.speed,turn:t.turn,bounce:.1,fixed:t.fixed,group:t.group,hunts:t.hunts,nature:t.nature,drives:t.drives,skills:t.skills,voice:t.voice,lore:t.lore,floats:t.floats,aboard:t.aboard,steer:t.steer,berths:t.berths,holds:t.holds,...own,size}
   def.tags=[...new Set([...t.group?[t.group]:[],...t.type?[t.type]:[],...own.tags||[]])]
   if(t.kind==='creature'&&!own.fixed&&!t.fixed)def.mind=own.mind||[{go:'about'}]
   if(shape)Object.assign(def,{kg:own.kg??t.kg??shape.kg*size**3,r:own.r??shape.r*size,hover:own.hover??Math.max(.2,.55*shape.tall*size),beast:beast(book,t)})
   else{
    // A model stands on its lowest part unless it says that it floats.
    const low=Math.max(.02,...t.model.parts.map(p=>{const q=Array.isArray(p.size)?p.size:[p.size,p.size,p.size];return (p.turn?Math.max(...q):p.shape==='ring'?2*(p.thick??.06*q[0]):q[2])/2-p.at[2]}))
-   Object.assign(def,{kg:own.kg??t.kg??20*size**3,parts:t.model,hover:own.hover??t.hover??low*size,stands:true})
+   Object.assign(def,{kg:own.kg??t.kg??(t.floats||own.floats?undefined:20*size**3),parts:t.model,hover:own.hover??t.hover??low*size,stands:true})
   }
   for(const k of Object.keys(def))if(def[k]===undefined)delete def[k]
   return def
