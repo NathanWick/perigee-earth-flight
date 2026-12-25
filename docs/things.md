@@ -124,6 +124,17 @@ What a material does in a fire is `burns` in `kinds.materials`. No fire, bomb or
 
 In `camp.js`, `gain` and `lose` are the only ways goods come and go, `affords` and `pay` handle a price, and `collect` pays for an edit once and lets undo take it back. `source/test-makings.mjs` holds today's numbers still.
 
+## Grades and wear of tools
+
+`makings.care` lists the grades (standard, copper, iron, diamond) and the tools that have them. A grade has a `pace`, a `force`, how many blows it `lasts`, what it `costs`, what it takes to `mend`, and the `colour` of its metal. A tool joins with one row in `tools`, or shares another's with `like`, as the longsword does with the sword. Its upgrades and its repair then appear in Crafting by themselves.
+
+- `public/tool-care.js` holds the rest. The code of a tool asks `toolCare.pace(tool)` for its speed and `toolCare.force(tool)` for its blow, and calls `toolCare.use(tool)` once for each blow that lands. A miss wears nothing.
+- A tool works as well as new until it is 75% worn, then slows down to 55%. It never breaks.
+- Dev mode has the standard tools, and those never wear: `toolCare.standard()`. The switch is Standard tools in Dev lab. Until somebody uses it, it follows Unlimited materials, which holds in solo worlds only. On the owner's linked computer it is on everywhere.
+- Saved in the pack as `goods.kit`, `{pick:{grade:'iron',worn:120}}`. Pages from before build 400 keep it untouched.
+- `public/tools.js` colours the metal and adds the wear on the player's own tools. The engine's simpler drawing, for computers without graphics acceleration, shows the plain tool, and the badge and the guide still name the grade and the wear. Friends see the plain tool too.
+- Check with `node source/test-tool-care.mjs`.
+
 ## Things that are placed
 
 A thing somebody put somewhere is a row in one list, and whoever needs it asks the list. Never type a place into a second file.

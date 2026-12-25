@@ -34,6 +34,8 @@ globalThis.recipePin=(()=>{
  // one known so far, null while still looking and undefined when there is none.
  // What is only made from something else leads to that instead.
  function places(k,depth=0){
+  // Coins lie nowhere: they are earned.
+  if(k==='coins')return []
   const out=[],good=makings.goods[k],ways=makings.sources(k),grows=ways.some(w=>!w.recipe)
   if(good.lies>=0)out.push({good:k,says:'Pick it up',close:1.5,near:()=>kit().lying(k)})
   if(good.kept)out.push({good:k,says:'Pick it',near:()=>good.kept.near?.()})
@@ -102,11 +104,12 @@ globalThis.recipePin=(()=>{
    }
    const needsPick=best?.pick&&!fieldcraft.goods.pick&&!fieldcraft.unlimited
    draw(r,rows,!left?button()+' · Ready to make':!earth?'Gather this on Earth':best?(needsPick?'Needs a pickaxe':best.says)+' · '+wayArrow.away(best.d):
-    busy?'Looking for the nearest…':all.length?'None nearby':'Not found in the wild',left,!!left&&earth&&!best&&!busy&&rows.some(q=>q.has<q.n&&makings.goods[q.k].worth))
+    busy?'Looking for the nearest…':all.length?'None nearby':'Not found in the wild',left,!!left&&earth&&!best&&!busy&&rows.some(q=>q.has<q.n&&makings.goods[q.k]?.worth),!!left&&!rows.some(q=>q.has<q.n&&q.k!=='coins'))
   }
   if(arrow&&!globalThis.pocketPhone?.shooting)wayArrow.draw(p,[arrow])
  }
- function draw(r,rows,text,left,trade){
+ function draw(r,rows,text,left,trade,poor){
+  if(poor)text='Sell something for coins, in Trade in your backpack'
   if(trade)text+=' · Trade in your backpack sells it'
   // Free materials don't need any of this, but a goal is still a goal.
   if(left&&fieldcraft.unlimited)text+='\nFree here: '+button()+' makes it now'
@@ -118,7 +121,7 @@ globalThis.recipePin=(()=>{
   list.replaceChildren(...rows.map(q=>{
    const li=element('li'),name=element('span',li),n=element('b',li)
    li.dataset.done=String(q.has>=q.n)
-   name.textContent=makings.goods[q.k].name;n.textContent=q.has===Infinity?'∞':Math.min(q.has,q.n)+' / '+q.n
+   name.textContent=makings.goods[q.k]?.name||'Coins';n.textContent=q.has===Infinity?'∞':Math.min(q.has,q.n)+' / '+q.n
    return li
   }))
  }

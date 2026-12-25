@@ -2,6 +2,7 @@
 const trials=(()=>{
  const defaults={materials:true,timber:true,aerial:true,sound:true,fear:true,falls:true},flags={...defaults},choices=[
  ['materials','Unlimited materials','Solo dev mode · Build and craft for free. Your stored supplies stay yours. Turn off for normal costs.','M7 24C7 10 19 14 26 24S45 38 45 24 33 10 26 24 7 38 7 24Z'],
+ ['tools','Standard tools','Dev mode · Plain tools that never wear. Turn off to use grades up to diamond, and wear them down.','M10 40 30 14M14 20Q28 4 46 18L33 15 29 20 21 15Z'],
  ['timber','Whole trees','Trim crowns, cut to length and lift with F / △. Set timber on water to start a raft. Turn off to split trees into logs automatically.','M5 31h40v8H5zM9 26l12-13h-6L25 3l10 10h-5l12 13zM23 26v4m5-4v4M11 31v8m26-8v8'],
  ['noClouds','No clouds','Clear the sky and cloud shadows from orbit to touchdown. Local view only.','M12 33a8 8 0 1 1 2-16 12 12 0 0 1 23 4 6 6 0 0 1 2 12H12M7 6l38 36'],
  ['aerial','Distance haze','A thin blue haze separates distant ridges. Disable for terrain checks.','M4 27l12-14 8 9 9-14 14 19M10 30h33M5 36h25m5 0h11M13 41h24'],
@@ -18,6 +19,9 @@ const trials=(()=>{
  const saved=JSON.parse(globalThis.worldVault?.getItem(prefs)||'{}')
  for(const [k] of choices)if(typeof saved[k]==='boolean')flags[k]=saved[k]
  const cards=$('labCards'),buttons=[]
+ // The standard tools follow the other dev switches until somebody chooses
+ // (tool-care.js, which loads later than this).
+ const shown=name=>name==='tools'?globalThis.toolCare?.standard(flags)??true:!!flags[name]
  function set(name,on){
   if(flags[name]===on)return
   if(on&&name==='tag')set('risk',false)
@@ -28,18 +32,20 @@ const trials=(()=>{
   refresh()
  }
  function refresh(){
-  buttons.forEach((b,i)=>{const on=!!flags[choices[i][0]];b.setAttribute('aria-pressed',on);b.lastChild.textContent=on?'ON':'OFF'})
+  buttons.forEach((b,i)=>{const on=shown(choices[i][0]);b.setAttribute('aria-pressed',on);b.lastChild.textContent=on?'ON':'OFF'})
  }
  for(const [name,title,desc,d] of choices){
   const b=document.createElement('button')
   b.setAttribute('data-trial',name)
   b.innerHTML='<svg viewBox="0 0 52 48" aria-hidden="true"><path fill="currentColor" opacity=".15" d="M0 34 9 22 16 30 30 16 52 36V48H0Z"/><path d="'+d+'" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg><span><strong>'+title+'</strong>'+desc+'</span><b></b>'
-  b.onclick=()=>{set(name,!flags[name]);$('trialTip').textContent=title+(flags[name]?' enabled':' disabled')+' · Remembered'}
+  b.onclick=()=>{set(name,!shown(name));$('trialTip').textContent=title+(shown(name)?' enabled':' disabled')+' · Remembered'}
   buttons.push(b);cards.append(b)
  }
  refresh()
  function reset(){
-  for(const [k] of choices)set(k,!!defaults[k])
+  for(const [k] of choices)if(k!=='tools')set(k,!!defaults[k])
+  delete flags.tools
+  globalThis.worldVault?.setItem(prefs,JSON.stringify(flags));refresh()
   trail.option('reset',false)
   $('trialTip').textContent='Tests cleared · Default play restored'
  }
@@ -51,5 +57,6 @@ const trials=(()=>{
   trail.option('herd',true);menu(false);trail.select(4)
   notify('8 trial deer · X or click to shoot · C to scope · +100 each')
  }
+ globalThis.showTrials=refresh
  return flags
 })()
