@@ -90,11 +90,12 @@ const gameRun=(game,mode,{act,count,owns,now}={})=>{
      const n=(vars.score||0)-was
      if(rule.say){said.push({text:fill(rule.say,{...f,time:extra,gain:(n>0?'+':'')+words(n)}),tone:rule.tone||''});still=elapsed}
      if(rule.sound)said.push({text:'',sound:rule.sound})
+     if(rule.pop)said.push({text:'',pop:fill(rule.pop,f),at:f.at})
      if(rule.do&&act)act(rule.do,f,value,t=>fill(t,f))
      // A question holds the game still until it is answered.
      if(rule.ask&&!asking){
-      const {name,text,choices}=rule.ask
-      asking={name:name||'',text:fill(text,f),choices:choices.filter(c=>all(c.if,vars)).map(c=>({say:fill(c.say,f),value:c.value}))}
+      const {name,text,choices,face}=rule.ask
+      asking={name:name||'',...face&&{face},text:fill(text,f),choices:choices.filter(c=>all(c.if,vars)).map(c=>({say:fill(c.say,f),value:c.value}))}
       if(asking.choices.length)said.push({text:'',ask:asking});else asking=null
      }
      if(rule.go&&rule.go!==part)go=rule.go
@@ -197,6 +198,7 @@ const games=globalThis.games=(()=>{
     more:[...p.half.map(q=>q*k),p.id===19?p.thick*k:p.end,p.shine,p.metal]}
   })
  }
+ const lookOf=q=>Object.fromEntries(Object.entries(q).map(([k,v])=>[k,typeof v==='string'&&v[0]==='#'?parseInt(v.slice(1),16):v]))
  // A kind that looks like an animal gets that animal's size and feet.
  function cased(scene,book){
   const kinds={},models={}
@@ -208,7 +210,7 @@ const games=globalThis.games=(()=>{
    if(d.parts)models[own.look]=carve(d.parts)
    // A person of this game: a look, on two legs.
    if(Object.hasOwn(scene.people||{},d.look)){
-    const look=Object.fromEntries(Object.entries(scene.people[d.look]).map(([k,v])=>[k,typeof v==='string'&&v[0]==='#'?parseInt(v.slice(1),16):v])),tall=look.height??1
+    const look=lookOf(scene.people[d.look]),tall=look.height??1
     kinds[k]={bounce:.1,turn:9,kg:72*tall**2.4,hover:.9*tall,r:.36,...d,person:characters.lend(look),size:tall};continue
    }
    if(d.beast!==undefined){kinds[k]=d;continue}
@@ -266,9 +268,10 @@ const games=globalThis.games=(()=>{
   if(game.charisma!=null)globalThis.wildRules?.charisma(game.charisma)
   if(game.world?.animals===false)globalThis.wildRules?.set('*',{count:0})
   if(game.world?.weather===false&&typeof skyRules!=='undefined'&&!skyRules.calm){skyRules.set(s,'calm',true,true);cleared=true}
-  if(game.world?.hour!=null&&typeof skyRules!=='undefined')skyRules.show(game.world.hour)
+  const wears=game.scene?.player?.look
+  if(wears)characters.dressUp(characters.lend(lookOf(game.scene.people[wears])))
   if(game.world?.festive===false&&typeof festive!=='undefined'&&festive){festive=false;merry=true}
-  apply();cast?.begin(run);openUp(game,mode)
+  apply();dawn(1e4);cast?.begin(run);openUp(game,mode)
   if(game.equip!=null&&trail.selected!==game.equip){if(hold)hold.tool=trail.selected;hold&&(hold.busy=true);trail.select(game.equip);hold&&(hold.busy=false)}
   floats=[];hit=blow=null;leads=[];goal=best.get(game.id)||0;beeped=6
   last={id:game.id,mode:mode.id};tell(game.intro,'',9000);said.first=true;chime(660,880)
@@ -339,6 +342,7 @@ const games=globalThis.games=(()=>{
   for(const o of list){
    if(o.go){enter();continue}
    if(o.ask){ask(o.ask);continue}
+   if(o.pop){rise(o.pop,{at:o.at,tone:'good',ms:1500});continue}
    if(!o.text&&!o.sound){flash(o,fact);continue}
    // One note, or a short tune with rests.
    if(typeof o.sound==='string'){globalThis.gameSounds?.play(o.sound);continue}
@@ -560,6 +564,86 @@ const games=globalThis.games=(()=>{
   hold.facing=bend((hold.facing??q.yaw)+Math.max(-.2,Math.min(.2,gap)))
   q.walkOrbit=bend(q.yaw-hold.facing);q.orbitReturn=0
  }
+ // ---- The season and the hour a game shows ---------------------------------
+ // Only the picture: the world's own clock, gardens and saves keep the real
+ // one. The light follows the hour (skyRules.show), which may be one
+ // of the game's numbers, and the leaves and the snow follow the month.
+ let shownHour=null
+ const skyTimeOf=()=>typeof skyTime==='undefined'?null:skyTime
+ function dawn(dt){
+  const q=run?.game.world,sky=skyTimeOf()
+  if(!q||q.month==null&&q.hour==null||run.over)return
+  const hour=q.hour==null?12:run.value(q.hour)
+  // Evening to morning goes on through the night, never back through the day.
+  const gap=shownHour==null?0:((hour-shownHour)%24+24)%24
+  shownHour=shownHour==null||dt>1e3?hour:gap>23.5?hour:shownHour+gap*(1-Math.exp(-dt*3))
+  if(q.hour!=null&&typeof skyRules!=='undefined')skyRules.show(shownHour)
+  if(q.month!=null)sky?.stage?.(Date.UTC(new Date(sky.utc).getUTCFullYear(),q.month-1,18)+(shownHour-(s.lon||0)*12/Math.PI)*3600000)
+ }
+ // ---- Plants of a game -----------------------------------------------------
+ // A kind with a `plant` grows the real one, leaf by leaf, on the graphics
+ // card (plants.js). It swells to its next size instead of jumping.
+ let sprigs=[],sprigAt=-1
+ function sprouts(){
+  const list=typeof plants==='undefined'?null:plants.kinds
+  if(!list||!troupe.length&&!cast)return []
+  const dt=s.time-sprigAt;if(dt>=0&&dt<.05)return sprigs
+  sprigAt=s.time;sprigs=[]
+  for(const c of casts())for(const a of c.actors){
+   const q=a.def.plant;if(!q||a.gone){a.sprig=null;continue}
+   const kind=list.findIndex(k=>k.name===q.of);if(kind<0)continue
+   if(a.sprig?.of!==q.of)a.sprig={of:q.of,g:Math.min(.02,q.grown??1)}
+   a.sprig.g+=((q.grown??1)-a.sprig.g)*(1-Math.exp(-Math.min(.2,Math.max(0,dt))*4))
+   const [w,d]=q.rows||[1,1],gap=q.gap??.6,[f,r]=a.axes,z=a.p[2]-(a.def.fixed?0:a.def.hover||0)+(q.up||0)
+   for(let i=0;i<w;i++)for(let j=0;j<d;j++){
+    const u=(i-(w-1)/2)*gap,v=(j-(d-1)/2)*gap,n=(a.seed*7+i*31+j*57)%97/97
+    sprigs.push({x:a.p[0]+f[0]*v+r[0]*u,y:a.p[1]+f[1]*v+r[1]*u,z,size:(q.size??1)*(.92+.16*n),turn:n*6.28,grown:a.sprig.g,kind,rank:n,droop:q.droop})
+   }
+  }
+  return sprigs
+ }
+ // Where the graphics card doesn't draw plants, the engine does, in plainer
+ // shapes (orchard::guests).
+ let rooted=0
+ function plantOut(m){
+  const list=sprouts(),n=Math.min(320,list.length);if(!m.guestPlants||!n&&!rooted)return
+  const row=new Float32Array(m.memory.buffer,m.guestPlants(),1+n*8);rooted=row[0]=n
+  for(let i=0;i<n;i++){const g=list[i];row.set([g.x,g.y,g.z,g.size,g.turn,g.grown,g.kind,g.droop||0],1+i*8)}
+ }
+ // ---- The hands ------------------------------------------------------------
+ // An act may show the real tool at work. It only looks like it: what comes of
+ // it is up to the rules.
+ let gesture=null
+ const wieldings={hoe:c=>{c[248]=15;c[250]=-1},seeds:(c,q)=>{c[248]=15;c[250]=q.seed},tin:c=>{c[248]=3;c[250]=1},pick:null}
+ function gesturing(a,o){
+  if(o?.p){const [x,y]=alpine.local(s);if(hold?.view?.from==='above'&&Math.hypot(o.p[0]-x,o.p[1]-y)>.3)hold.facing=Math.atan2(o.p[0]-x,o.p[1]-y)}
+  if(!a.tool)return
+  if(a.tool==='pick'){gesture=null;if(o?.p){const p=[...o.p];globalThis.fieldcraft?.reachTo?.([p[0],p[1],p[2]+.3])}return}
+  gesture={tool:a.tool,start:s.time,at:o?.p?[...o.p]:null,seed:Math.max(0,typeof cropList==='undefined'?0:cropList.findIndex(q=>q[0]===a.seed))}
+ }
+ function wield(c,m){
+  if(!gesture||!run||run.over)return
+  const t=s.time-gesture.start
+  if(!(t>=0&&t<1.5)){gesture=null;return}
+  c[180]=c[182]=0;c[249]=Math.min(1,t/.52);wieldings[gesture.tool]?.(c,gesture)
+  if(c[248]===15)m.hoeLift?.(1,1)
+  if(gesture.tool==='seeds'&&gesture.at&&c[249]<1){const [x,y]=alpine.local(s);m.seedAim?.(gesture.at[0]-x,gesture.at[1]-y,gesture.at[2]+.1)}
+ }
+ // A small picture of somebody's face, for the talk box.
+ const faces=new Map()
+ function faceOf(name){
+  const look=run?.game.scene?.people?.[name],m=alpine.hydro(),key=JSON.stringify(look)
+  if(!look||!m?.gearPortrait||!m.wearLook)return null
+  if(!faces.has(key))try{
+   m.wearLook(0,characters.lend(lookOf(look)))
+   const at=m.gearPortrait(11,0,2.2,-.25),full=document.createElement('canvas'),small=document.createElement('canvas')
+   full.width=480;full.height=600;small.width=small.height=192
+   full.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(m.memory.buffer,at,480*600*4).slice(),480,600),0,0)
+   small.getContext('2d').drawImage(full,110,10,260,260,0,0,192,192);faces.set(key,small.toDataURL())
+  }catch(e){console.warn('Portrait',e);faces.set(key,null)}
+  finally{characters.redress()}
+  return faces.get(key)
+ }
  // Which way the body looks, for whatever it does with its hands.
  const facingNow=()=>hold?.view?.from==='above'?hold.facing??s.yaw:s.yaw
  // ---- Sections, buttons, questions and the laws ------------------------------
@@ -575,7 +659,7 @@ const games=globalThis.games=(()=>{
    hold.controls=own.controls||hold.base
    const view=run.own('view')||null
    if(hold.view&&!view){s.third=hold.camera.third;s.walkDistance=hold.camera.far}
-   hold.view=view;hold.yaw=s.yaw
+   hold.view=view;hold.yaw=s.yaw;globalThis.vantage?.zoom?.(view?.lens)
    if(!run.mode?.camera&&globalThis.vantage)vantage.sit(view?.from==='seat'?seatOn(view.on,view.at):null)
   }
   offers=[];screen()?.dress({...run.game.cinema&&{bare:true},...run.own('screen'),use:!hold?.controls||!!hold.controls.use,jump:!hold?.controls||!!hold.controls.jump})
@@ -586,7 +670,7 @@ const games=globalThis.games=(()=>{
  }
  function ask(q){
   offers=[]
-  if(screen())screen().ask(q,i=>{const r=run;if(!r?.asking)return;carry(r.answer(i),{});cast?.settle();if(run===r)offer()})
+  if(screen())screen().ask(q.face?{...q,face:faceOf(q.face)}:q,i=>{const r=run;if(!r?.asking)return;carry(r.answer(i),{});cast?.settle();if(run===r)offer()})
  }
  // The things that can be done right here, as buttons. The nearest thing in
  // front that fits is meant, and up to four are offered.
@@ -627,6 +711,7 @@ const games=globalThis.games=(()=>{
   const {ray,p}=reachOut()
   screen()?.press(offers.slice(0,i).filter(o=>!o.thing).length)
   if(q.go){q.go();if(run&&!run.over)offer();return true}
+  gesturing(q.a,q.o)
   if(cast){heard('act',cast.about(q.o,{value:q.a.id,ray,at:q.o?[...q.o.p]:p}));cast?.settle()}
   else heard('act',{value:q.a.id,by:'player'})
   if(run&&!run.over)offer()
@@ -665,31 +750,33 @@ const games=globalThis.games=(()=>{
  // that a field with ranks in it can be seen from its foot. `back` is how far
  // behind the start a camera hangs: a tree there would hide the whole game.
  function hillside(f,back=0){
-  const m=alpine.hydro(),[x0,y0]=alpine.local(s),cell=8,known=new Map(),flat=f.face==='flat',most=flat?420:280,reach=flat?40:Infinity,w=Math.min(reach,f.width/2||f.radius),far=Math.min(reach,f.ahead||f.radius)
+  const m=alpine.hydro(),[x0,y0]=alpine.local(s),known=new Map(),flat=f.face==='flat',most=flat?420:280,reach=flat?40:Infinity,w=Math.min(reach,f.width/2||f.radius),far=Math.min(reach,f.ahead||f.radius)
+  // A small flat field shows every stone and tree in it, so it is searched
+  // stone by stone, also behind the player.
+  const small=flat&&w<=24&&far<=24,cell=small?2.5:8,hop=small?11:28,rear=small&&f.radius?-far:6,lines=small?Array.from({length:2*Math.floor(w/cell)+1},(_,i)=>(i-Math.floor(w/cell))*cell):[-w,-w/2,0,w/2,w]
   const land=(x,y)=>{
    const i=Math.round((x-x0)/cell),j=Math.round((y-y0)/cell),k=i*1000+j
    if(known.has(k))return known.get(k)
-   const u=x0+i*cell,v=y0+j*cell,z=m.elevation(u,v),q=[z,m.waterDepth?.(u,v)>.1||m.solidHit?.(u,v,z,flat?3:2.5,2)||flat&&m.guestFits&&!m.guestFits(0,u,v)||Math.abs(m.footing(u,v,z+60)-z)>.6?1:0]
+   const u=x0+i*cell,v=y0+j*cell,z=m.elevation(u,v),q=[z,m.waterDepth?.(u,v)>.1||m.solidHit?.(u,v,z,small?2:flat?3:2.5,2)||flat&&m.guestFits&&!m.guestFits(0,u,v)||Math.abs(m.footing(u,v,z+60)-z)>(small?.2:.6)?1:0]
    known.set(k,q);return q
   }
   let best=null
   const ways=f.facing==null?Array.from({length:16},(_,t)=>s.yaw+t*Math.PI/8):[f.facing*Math.PI/180]
-  for(let d=0;d<=most;d+=28){
-   for(let k=0,n=Math.max(1,Math.round(d/7));k<n;k++){
+  for(let d=0;d<=most;d+=hop){
+   for(let k=0,n=Math.max(1,Math.round(d/(small?hop/6:7)));k<n;k++){
     const a=2*Math.PI*k/n,x=x0+d*Math.sin(a),y=y0+d*Math.cos(a),[z,shut]=land(x,y)
     if(shut)continue
     for(const yaw of ways){
      const sn=Math.sin(yaw),cs=Math.cos(yaw)
      let blocked=0,cells=0,lean=0,hidden=0,sight=-9
      if(back)for(let g=2-back;g<6;g+=cell)for(const e of [-w,-w/2,0,w/2,w])blocked+=3*land(x+sn*g+cs*e,y+cs*g-sn*e)[1]
-     for(let g=6;g<=far;g+=cell){
+     for(let g=rear;g<=far;g+=cell){
       const mid=land(x+sn*g,y+cs*g)[0],rise=(mid+1.4-z-1.7)/g
-      if(rise<sight-.01)hidden++
-      sight=Math.max(sight,(mid-z-1.7)/g)
-      for(const e of [-w,-w/2,0,w/2,w]){const q=land(x+sn*g+cs*e,y+cs*g-sn*e);blocked+=q[1];cells++;if(e===w)lean+=Math.abs(q[0]-land(x+sn*g-cs*e,y+cs*g+sn*e)[0])/(2*w)}
+      if(g>0){if(rise<sight-.01)hidden++;sight=Math.max(sight,(mid-z-1.7)/g)}
+      for(const e of lines){const q=land(x+sn*g+cs*e,y+cs*g-sn*e);blocked+=q[1];cells++;if(e===lines.at(-1))lean+=Math.abs(q[0]-land(x+sn*g-cs*e,y+cs*g+sn*e)[0])/(2*w)}
      }
-     const rows=Math.ceil((far-5)/cell),top=land(x+sn*far,y+cs*far)[0]-z,slope=top/far
-     const score=flat?1-9*Math.abs(slope)-7*blocked/cells-5*lean/rows-d/700:5*Math.min(slope,.3)-5*Math.max(0,slope-.45)-6*blocked/cells-2*lean/rows-4*hidden/rows-d/500
+     const rows=Math.ceil((far+1-rear)/cell),top=land(x+sn*far,y+cs*far)[0]-z,slope=top/far
+     const score=flat?1-9*Math.abs(slope)-(small?30:7)*blocked/cells-5*lean/rows-d/700:5*Math.min(slope,.3)-5*Math.max(0,slope-.45)-6*blocked/cells-2*lean/rows-4*hidden/rows-d/500
      if(!best||score>best.score)best={score,x,y,yaw,pitch:.1+Math.atan2(top*.6-1,far*.6),slope,blocked:blocked/cells,hidden,d}
     }
    }
@@ -848,6 +935,7 @@ const games=globalThis.games=(()=>{
   if(resting()||run?.asking)return
   gap=Math.max(.3,Math.min(2,dt*1.5));globalThis.vantage?.step(dt)
   if(!run||run.over)for(const o of [...troupe])o.advance(dt)
+  dawn(dt)
   if(cast)try{if(!run.over){handle(dt);if(run&&!run.over)cast?.advance(dt)}}
   catch(e){console.error('Game stopped',e);stop();return notify('This game stopped because of a mistake in it','warning')}
   for(const b of fallen){b.age+=dt;b.roll=Math.min(1.54,b.roll+b.spin*dt);b.spin+=9*dt}
@@ -998,8 +1086,10 @@ const games=globalThis.games=(()=>{
   if(pulled!=null)physicalBodies.pull=pulled
   pulled=null
   if(cleared&&typeof skyRules!=='undefined')skyRules.set(s,'calm',false,true)
+  shownHour=null;gesture=null;sprigs=[]
+  if(typeof characters!=='undefined')characters.dressUp?.(0)
   // The light, the clear head and the holiday come back at once.
-  if(typeof skyRules!=='undefined')skyRules.show?.(null)
+  skyTimeOf()?.stage?.(null);if(typeof skyRules!=='undefined')skyRules.show?.(null)
   if(merry){festive=true;merry=false}
   globalThis.nerves?.clear()
   laws=null;cleared=false;offers=[];waits=new Map();over&&run.game.cinema?screen()?.offer([]):screen()?.clear();globalThis.gameDisplay?.clear();globalThis.gameBlasts?.clear()
@@ -1204,5 +1294,5 @@ const games=globalThis.games=(()=>{
   }
  }
  const button=$('openGames');if(button)button.onclick=()=>{menu(false);open()}
- return {get mayFly(){return mayFly()},around,ring,cased,host,dismiss,drop,open,settings,replay,start,stop,before,why,art,step,frame,people,reseat,madeOf,allows,swing,rein,pen,mutes,bars,key,pad:padded,primary,perform,hands,get pointer(){return freeHand()},get smokers(){return casts().flatMap(c=>c.actors.filter(a=>a.def.smokes&&!a.gone&&!a.holder))},get laws(){return laws},get offers(){return offers.map(q=>({id:q.a.id,name:q.name,on:q.o?.kind}))},answer:i=>screen()?.choose(i),get penned(){return penned()},marks,get leads(){return leads},outlines,ships,hosts,seats,reins,get aboard(){return aboard()},loose,aimed,shot,slash,bring,populate,find,get made(){return made},get rows(){return rows3d()},get cast(){return cast},get trace(){return run?.trace||[]},list:gameList,get active(){return run&&{id:run.game.id,mode:run.mode?.id,vars:{...run.vars},left:run.left,over:run.over,section:run.part,asking:run.asking}}}
+ return {wield,plantOut,plants:sprouts,get centred(){return held()?.view?.from==='above'},get mayFly(){return mayFly()},around,ring,cased,host,dismiss,drop,open,settings,replay,start,stop,before,why,art,step,frame,people,reseat,madeOf,allows,swing,rein,pen,mutes,bars,key,pad:padded,primary,perform,hands,get pointer(){return freeHand()},get smokers(){return casts().flatMap(c=>c.actors.filter(a=>a.def.smokes&&!a.gone&&!a.holder))},get laws(){return laws},get offers(){return offers.map(q=>({id:q.a.id,name:q.name,on:q.o?.kind}))},answer:i=>screen()?.choose(i),get penned(){return penned()},marks,get leads(){return leads},outlines,ships,hosts,seats,reins,get aboard(){return aboard()},loose,aimed,shot,slash,bring,populate,find,get made(){return made},get rows(){return rows3d()},get cast(){return cast},get trace(){return run?.trace||[]},list:gameList,get active(){return run&&{id:run.game.id,mode:run.mode?.id,vars:{...run.vars},left:run.left,over:run.over,section:run.part,asking:run.asking}}}
 })()

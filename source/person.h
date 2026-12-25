@@ -26,7 +26,9 @@ struct Wear {
  int face=0;                 // one of the sculpted faces
  int gear=None,parts=All;
  int gloved=0,costume=0;     // costume: one of the ten outfits, or none
+ int doll=0;                 // the picture-book face, on the child's skull
 };
+constexpr int DollFace=Visages; // asked for like a sculpted face, one past the last
 using kept::Point;using kept::Model;using kept::Most;using kept::Points;using kept::Faces;
 using kept::points;using kept::faces;using kept::pointsUsed;using kept::facesUsed;
 enum Slider {Still,Blink,Smile};
@@ -231,6 +233,46 @@ void hang(V a,V b,V c,V d,float w,float thick,V root,V tip,int level,float blunt
 }
 #include "person-hair.h"
 #include "person-gear.h"
+// The picture-book head. One smooth round shape, wide at the cheeks, takes the
+// place of the sculpted one. Hair, beards, hats and gear find it by themselves.
+constexpr V DollHead={0,.012f,.008f};
+V dollSkin(V d,float lift=0){ // where a ray from its middle leaves it
+ const float low=sm(.25f,-.75f,d.z),wide=.104f+.006f*low;
+ const V q={d.x/wide,d.y/(d.y>0?.100f:.106f),d.z/(d.z>0?.108f:.096f)};
+ return DollHead+d*(1/root(mx(1e-6f,dot(q,q)))+lift);
+}
+V dollRound(V p){
+ const float k=sm(-.135f,-.092f,p.z-.25f*mx(0,p.y));if(k<=0)return p;
+ return mix(p,dollSkin(norm(p-DollHead)),k);
+}
+// Large dark eyes that shut to a line, round cheeks, a small nose and a smile.
+void dollFace(const Wear &w,int level){
+ const V flesh=rgb(w.look.skin),blush=mix(flesh,rgb(0xff5a4a),.42f),ink=rgb(0x2b1a17),glow=mix(rgb(w.look.iris),ink,.35f);
+ const float big=mx(.8f,mn(1.45f,.75f+.25f*w.shape.eyes));const int sides=level>1?14:level?8:5;
+ auto patch=[&](V at,V size,V col,int n){const V o=norm(at-DollHead),x=norm(cross(o,V{0,0,1})),z=cross(x,o);const int from=np;ball(at+shift,size,col,n,Head,x,o,z);return from;};
+ for(int k=1;k>=-1;k-=2){
+  const V eye=dollSkin(toward(.37f*k,-.10f));const int from=patch(eye,{.0125f*big,.0050f,.0205f*big},ink,sides);
+  for(int i=from;i<np;i++){const float z=(P[i].at.z-eye.z-shift.z)/(.0205f*big);P[i].col=mix(ink,glow,sm(.1f,-.8f,z)*.8f);}
+  if(level){
+   const int glint=np;patch(eye+V{.0038f*big,.0045f,.0078f*big},{.0042f*big,.0020f,.0055f*big},{420,420,430},level>1?8:4);
+   if(level>1)patch(eye+V{-.0040f*big,.0044f,-.0095f*big},{.0022f*big,.0015f,.0026f*big},{330,330,340},6);
+   for(int i=glint;i<np;i++)P[i].spare=0;
+  }
+  for(int i=from;i<np;i++){P[i].slide={0,0,(eye.z+shift.z-P[i].at.z)*.90f-.004f};P[i].slider=Blink;}
+  if(level)patch(dollSkin(toward(.62f*k,-.42f),-.0008f),{.0165f,.0026f,.0110f},blush,level>1?12:6);
+  patch(dollSkin(toward(1.52f*k,-.06f)),{.013f,.014f,.021f},mix(flesh,blush,.35f),level>1?10:5);
+ }
+ patch(dollSkin(toward(0,-.30f),.0005f),{.0072f,.0070f,.0058f},mix(flesh,blush,.55f),level>1?8:4);
+ if(level){
+  V p[7],o[7];float ws[7],ts[7];const int n=level>1?7:5;
+  for(int i=0;i<n;i++){
+   const float t=2*i/(n-1.f)-1;p[i]=dollSkin(toward(.155f*t,-.545f+.060f*t*t),.0004f)+shift;o[i]=norm(p[i]-shift-DollHead);
+   ws[i]=.0026f*(1-.45f*t*t);ts[i]=.0020f;
+  }
+  const V lips=mix(flesh,rgb(0x8c2f2c),.78f);const int from=np;lock(p,o,ws,ts,n,lips,lips,level>1?6:4,Head);
+  for(int i=from;i<np;i++){const float t=ab(P[i].at.x-shift.x)/.016f;P[i].slide={0,0,.0045f*(t*t-.4f)};P[i].slider=Smile;}
+ }
+}
 // The head: skin, scalp, beard, lashes, eyes and brows.
 void visage(const Wear &w,int level){
  const Look &l=w.look;const Visage &f=visages[w.face];
@@ -240,6 +282,7 @@ void visage(const Wear &w,int level){
  const V blush=mix(flesh,rgb(0xd8483a),.26f),lips=mix(flesh,rgb(0xb0303c),mix(.30f,.50f,w.woman));
  const float grow=.24f+mx(0,w.shape.eyes-1)*.52f+(id==11?.10f:0); // a little larger than life
  auto wide=[&](V p){ // Bright eyes are larger eyes, lids and all.
+  if(w.doll)return dollRound(p);
   const V c={p.x<0?-f.eye.x:f.eye.x,f.eye.y,f.eye.z},d=p-c;const float r=root(dot(d,d));
   const float g=grow*(1-sm(.018f,.050f+.045f*grow,r))*sm(-.002f,.020f,ab(p.x))*sm(-.058f,-.010f,p.z);
   return p+V{d.x*g,d.y*g*(1-.85f*sm(.017f,.034f,r)),d.z*g};
@@ -275,11 +318,13 @@ void visage(const Wear &w,int level){
   if(w.parts&Clothes&&p.y>0)o.at.y-=.060f*sm(-.150f,-.225f,p.z); // stays under a collar
   const float k=1+grow*(1-sm(.018f,.050f+.030f*grow,root(dot(p-f.eye,p-f.eye))));
   const V blink=triple(q.slide),smile=triple(q.slide+3);
-  if(dot(blink,blink)>dot(smile,smile)){o.slide=blink*k;o.slider=Blink;}
+  if(w.doll){}
+  else if(dot(blink,blink)>dot(smile,smile)){o.slide=blink*k;o.slider=Blink;}
   else if(dot(smile,smile)>1e-9f){o.slide=smile;o.slider=Smile;}
   o.bone[0]=Head;o.bone[1]=Neck;o.weight[0]=q.head;o.weight[1]=255-q.head;
-  const float s=mix(q.shade/255.f,1,id==11?.55f:.34f*w.woman); // young skin has few folds
-  if(q.slot==Ink)o.col=mix(base,rgb(0x1a1216),.7f);
+  const float s=mix(q.shade/255.f,1,w.doll?p.z>-.10f?1.f:.5f:id==11?.55f:.34f*w.woman); // young skin has few folds
+  if(w.doll&&q.slot!=Scalp&&!(q.slot==Beard&&l.beard&&l.beard<3))o.col=shaded(flesh,s,true);
+  else if(q.slot==Ink)o.col=mix(base,rgb(0x1a1216),.7f);
   else if(q.slot==Scalp&&!bald){
    const float strand=.5f+.5f*sin1(9*p.x*30+4*sin1(p.z*60)+p.y*40);
    o.col=mix(base,light,(level>1?.10f+.16f*strand:.14f))*(.55f+.45f*s);
@@ -314,6 +359,10 @@ void visage(const Wear &w,int level){
   for(int i=from;i<np;i++){V &q=P[i].at;const float k=1-.09f*sm(.40f*top,.52f*top,q.z);q.x*=k;q.y=Middle.y+(q.y-Middle.y)*k;}
  }
  for(int i=from;i<np;i++)P[i].at=P[i].at+shift;
+ if(w.doll){ // What the sculpted face leaves open lies on a head of its own.
+  ball(DollHead+shift+V{0,.010f,-.004f},V{.101f,.089f,.092f},flesh,level>1?20:level?12:6,Head);
+  dollFace(w,level);
+ }
  // Eyes turn on their own bones. Rings: angle from the gaze, and a colour.
  const V iris=rgb(l.iris),white=rgb(0xf3f0ec),ink=rgb(0x120d10);
  struct Eye {float a;V c;};
@@ -321,7 +370,7 @@ void visage(const Wear &w,int level){
  const Eye plain[]={{0,ink},{.27f,ink},{.40f,iris},{.56f,iris*.6f},{.60f,white},{1.40f,white*.80f}};
  const Eye bare[]={{0,mix(ink,iris,.3f)},{.62f,mix(iris,white,.3f)},{1.40f,white*.86f}};
  const Eye *ring=level>1?fine:level?plain:bare;const int rings=level>1?8:level?6:3,sides=level>1?14:level?8:5;
- for(int k=0;k<2;k++){
+ for(int k=0;k<2&&!w.doll;k++){
   const float r=f.r*(1+grow);const V c=V{k?-f.eye.x:f.eye.x,f.eye.y,f.eye.z}+shift;
   if(!room(rings*sides+8,2*rings*sides+8))return;
   const int first=np;
@@ -351,7 +400,7 @@ void visage(const Wear &w,int level){
   for(int k=1;k>=-1&&level&&l.hat!=people::Helmet;k-=2){
    V p[5],o[5];float ws[5],ts[5];
    for(int i=0;i<m;i++){
-    const V b=wide(f.brow[i*step]);p[i]=V{b.x*k,b.y+.0016f,b.z+.0042f*(1-sm(0,2.6f,i*step))-.0012f*(i*step==4)}+shift;
+    const V b=w.doll?dollSkin(toward(.24f+.075f*i*step,.235f-.012f*sq(i*step-1.7f)),.0010f):wide(f.brow[i*step]);p[i]=V{b.x*k,b.y+.0016f,b.z+.0042f*(1-sm(0,2.6f,i*step))-.0012f*(i*step==4)}+shift;
     o[i]=norm(V{b.x*k*4,.16f,.05f});ws[i]=high[i*step]*full;ts[i]=.0030f*full;
    }
    const int at=np;lock(p,o,ws,ts,m,col,col,level>1?6:4,Head);
@@ -552,6 +601,7 @@ Wear dress(const Look &l,const Shape &shape,float open,float hem,int gear,int fa
   if(w.woman>.5f)face=grey?9:tone<125?4:pick%3==0?5:3+(pick%3==1);
   else face=grey?8:tone<125?6:w.heavy>.5f?10:int("0127"[pick%4]-48);
  }
+ if(face==DollFace){w.doll=1;face=11;}
  w.face=face;return w;
 }
 // A little larger than life, so a face still reads across a square. Cartoon
