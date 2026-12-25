@@ -90,6 +90,11 @@ for(const mode of ['Torch','Ignite','Place','Launch','Torch']){
 trail.key('Digit7');assert.equal(trail.beamMode,'Dig');assert.equal(trail.selected,8)
 trail.select(7);assert(trail.torchTool)
 trail.cycle(1);assert.equal(trail.selected,4)
+// The tool wheel names the mode it wants, from any other mode.
+for(const from of ['Light','Sling','Trench','Clear'])for(const [tool,set,slot] of [[8,'Clear',8],[8,'Trench',8],[6,'Level',8],[8,'Fill',8],[3,'Light',3],[3,'Ignite',3],[7,'Place',3],[7,'Sling',3]]){
+ trail.select({Light:3,Sling:7}[from]??8,from);assert.equal(trail.setting,from)
+ trail.select(tool,set);assert.equal(trail.setting,set,from+' to '+set);assert.equal(trail.equipped,slot)
+}
 trail.select(0);fieldcraft.lit=false
 function frame(x,y,dt=.3){
  s.time+=dt;s.lat=HOME_LAT+y/R;s.lon=HOME_LON+x/(R*Math.cos(HOME_LAT))

@@ -57,19 +57,29 @@ async function play(name,viewport){
  assert(Math.hypot(b.lat-a.lat,b.lon-a.lon)>1e-8,'the player moved')
 
  // The tray opens, gives the axe, and folds away.
- await tap(await middle('#handTool'));await shot('tray')
- await tap(await middle('#tool0'));b=await state()
- assert.equal(b.hand,0);assert.equal(b.use,'Chop');assert(!await page.locator('#belt').isVisible(),'the tray folds away')
+ await tap(await middle('#handTool'));await shot('wheel')
+ const place=n=>'#toolWheel .place:nth-of-type('+(n+1)+')'
+ await tap(await middle(place(0)));b=await state()
+ assert.equal(b.hand,0);assert.equal(b.use,'Chop');assert(!await page.locator('#toolWheel').isVisible(),'the wheel closes')
  await shot('axe')
  // Turning with the axe out does not swing it.
  const swings=()=>page.evaluate(()=>window.__swings)
  await page.evaluate(()=>{window.__swings=0;const f=fieldcraft.holdAxe;fieldcraft.holdAxe=(...a)=>{window.__swings++;return f(...a)}})
  await drag(view,{x:70,y:-10});assert.equal(await swings(),0,'turning does not swing')
  await tap(view);assert(await swings()>0,'a tap swings')
- // Pick the axe again, or the empty hand, and it is gone.
- await tap(await middle('#handTool'));await tap(await middle('#tool0'));b=await state();assert.equal(b.hand,-1,'the axe goes away')
- await tap(await middle('#handTool'));await tap(await middle('#tool5'));assert.equal((await state()).hand,5)
- await tap(await middle('#handTool'));await tap(await middle('#toolNone'));assert.equal((await state()).hand,-1)
+ // The empty hand puts it away. A place that waits for its tool gives nothing.
+ await tap(await middle('#handTool'));await tap(await middle('#wheelEmpty'));b=await state();assert.equal(b.hand,-1,'the axe goes away')
+ await tap(await middle('#handTool'));await tap(await middle(place(5)));assert.equal((await state()).hand,19,'the fishing rod')
+ await tap(await middle('#handTool'));await tap(await middle(place(1)));assert.equal((await state()).hand,5)
+ // The laser comes out in the mode that is tapped.
+ await tap(await middle('#handTool'));await tap(await middle(place(2)));assert.equal((await state()).hand,8)
+ await tap(await middle('#handTool'));await shot('laser');await tap(await middle('#toolWheel .modes button:nth-child(3)'));assert.equal(await page.evaluate(()=>trail.beamMode),'Trench')
+ // One touch: press the button, slide to a tool and let go. A tap outside closes.
+ {const from=await middle('#handTool');await send('touchStart',[{...from,id:1}]);await wait(120);const to=await middle(place(11))
+  for(let i=1;i<=6;i++){await send('touchMove',[{x:from.x+(to.x-from.x)*i/6,y:from.y+(to.y-from.y)*i/6,id:1}]);await wait(20)}
+  await send('touchEnd',[]);await wait(350);assert.equal((await state()).hand,1,'a slide takes the sword')}
+ await tap(await middle('#handTool'));await tap({x:8,y:viewport.height*.2});assert(!await page.locator('#toolWheel').isVisible())
+ await tap(await middle('#handTool'));await tap(await middle('#wheelEmpty'));assert.equal((await state()).hand,-1)
  await tap(await middle('#handTool'));await tap(await middle('#trayCrouch'));assert((await state()).duck,'crouch')
  await tap(await middle('#wingDown'));assert(!(await state()).duck,'stand')
 

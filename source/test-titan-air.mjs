@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs'
 import vm from 'node:vm'
 const pen={createImageData:(w,h)=>({data:new Uint8ClampedArray(4*w*h)}),putImageData(){}}
 const box={document:{createElement:()=>({getContext:()=>pen})},Math,Number,String,Float32Array,Uint8ClampedArray,Map}
-box.globalThis=box;vm.runInNewContext(readFileSync(new URL('../public/titan-air.js',import.meta.url),'utf8'),box)
+box.globalThis=box;vm.runInNewContext(readFileSync(new URL('../public/matter.js',import.meta.url),'utf8'),box);vm.runInNewContext(readFileSync(new URL('../public/titan-air.js',import.meta.url),'utf8'),box)
 const {layer,lights}=box.titanAir
 const sum=v=>v.reduce((a,b)=>a+b,0)
 for(let up=-.3;up<.6;up+=.01){
