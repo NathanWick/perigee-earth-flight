@@ -10,7 +10,7 @@ const lib=['physics','universe','wild','lives','kinds','things','characters','jo
 const reserveData=read('public/reserves.js','utf8').split('function reservePoint')[0]
 const results=Function('m','c','$','document','localStorage','assert',reserveData+lib+`
 let s=home(),panel='',joined=false,forge={enabled:false,trench:{reset(){},label:'Depth 2 m'}},audio=false,paused=false,stowed=0,log=''
-const waterLab={spill:()=>true},fieldcraft={lit:false,reward(n){stowed+=n},swish(){}}
+const waterLab={spill:()=>true},lodestone={holding:false,hint:()=>'Lodestone'},fieldcraft={lit:false,reward(n){stowed+=n},swish(){}}
 function notify(v){log=v}
 function menu(v){paused=v}
 const alpine={local:p=>[(p.lon-HOME_LON)*R*Math.cos(HOME_LAT),(p.lat-HOME_LAT)*R],scout(i,t){m.scout(i,t);return c.slice(150,162)}}
@@ -39,7 +39,7 @@ trail.restoreRemains([])
 assert(!trail.scanAnimal(lens))
 assert.equal(trail.saveRemains().length,0)
 delete globalThis.wildlifeClock
-assert.deepEqual($('belt').children.map(b=>b.id),["toolNone",...[0,15,5,12,13,1,17,2,3,4,8,9,16,14].map(i=>"tool"+i)])
+assert.deepEqual($('belt').children.map(b=>b.id),["toolNone",...[0,15,5,12,13,1,17,2,3,4,18,8,9,16,14].map(i=>"tool"+i)])
 fieldcraft.lit=true
 globalThis.garden={walking:false,onFoot(packet){this.walking=true;this.sowing=packet},leave(){this.walking=false}}
 trail.select(5);trail.cycle(1);assert(garden.walking)

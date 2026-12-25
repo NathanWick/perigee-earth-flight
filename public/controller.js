@@ -1031,6 +1031,8 @@ const pad=(()=>{
    if(air)hit[1]=false
    if(pocketPhone.button(hit))return {x,y,look,pitch,lift:air?+btn[0]-btn[1]:0,boost:running,quick:false}
   }
+  if(onFoot&&!placing&&!btn[2]&&!btn[4]&&!btn[5]&&trail.beaming&&globalThis.lodestone?.button(pressed,btn))
+   return {x,y,look,pitch,lift:s.wings||s.swim?+btn[0]-btn[1]:0,boost:running,quick:false}
   if(globalThis.mounts?.active){
    if(mounts.driving){
     // At the reins of something big: the stick walks it, the triggers strike.

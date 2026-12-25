@@ -39,6 +39,16 @@ Do not write an aim check for a kind. `public/aiming.js` decides what the player
 - The rifle is exact and asks `solidRay`. Building places wood by its own finer rules, and asks only for the cost.
 - Test: `source/test-aiming.mjs`. Tests that load camp.js, buggy.js, field-items.js, cargo.js or another file that picks also load aiming.js.
 
+## Held from afar
+
+`things.loose(line, far)` lists whatever lies loose along a line of sight, of every kind, for `public/lodestone.js` (the gravity beam) or anything else that moves things without touching them. A kind joins in with one `loose(line, far)` that returns rows:
+
+- `key`, `name`, `kg` and an outline as in "Pointing at things". `things.beside(line, far, x, y, z, r)` tells whether it is near the line at all.
+- `hold()` wakes it and returns its body, or nothing when it will not come: `{kind, alive(), at(), velocity(), push([x, y, z]), pull(), meets}`. `push` adds metres per second, `pull` is the fall it feels, `meets` says that its own physics already strikes people, animals and walls.
+- The owner keeps the body, its fall, its contacts and what is saved. The beam only pushes. Never move or save a thing anywhere else.
+- Now: logs, planks and small free builds and felled trees (camp.js), vehicles and parked cars (buggy.js), loose vehicle parts (pieces.js), stones, rocks, items and dead animals (field-items.js), shop goods (cargo.js), balls and other game pieces (games.js). In shared worlds what is not shared yet stays out of the list.
+- Test: `node source/test-lodestone.mjs`.
+
 ## What things are and what they are made of
 
 `public/kinds.js` is the one list. `materials` holds weight, whether it burns, its noise and how it ages. `list` holds one row for each kind: a tree, a bench, a parked car, a stick to pick up. No code may ask for a name or compare a number: read the row (`kinds.street[t.what]`, `kinds.loose[o.kind]`, `kinds.list.bench`).

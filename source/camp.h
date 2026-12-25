@@ -2251,6 +2251,27 @@ void handGeometry(){
   toolkit::draw(toolkit::Laser,base-reach*(.03f*kick),up,reach,rgb(glow),{},{.62f,.62f,unit});
   rod(hand-up*.085f,base,.026f,.030f,toolkit::black,12);
   glove(hand,at(.71f,-1.4f,.36f),1,norm(base-hand),.029f);
+ }else if(params[248]==17){
+  // The three-pronged beam. Its stone floats between the prongs, turning slowly
+  // while it waits and fast while it holds something.
+  const bool holds=instrument[1]>.4f;const float kick=instrument[1],lift=bob-.020f*kick;
+  V hand=at(.56f,-.80f+lift,.45f),base=at(.53f,-.60f+lift,.47f),tip=at(.27f,-.29f+lift,.93f);
+  if(holds){const V shiver=(right*sin1(T*47)+up*cos1(T*39))*.0012f;base=base+shiver;tip=tip+shiver*2;}
+  if(!pilot[4]){
+   auto screen=[&](V a,int i){
+    V c=modelCam(a);
+    instrument[i]=.5f+.5f*c.x/(aspect*c.z);
+    instrument[i+1]=.5f-.5f*c.y/(viewScale*c.z);
+   };
+   screen(base,5);screen(tip,7);
+  }
+  const V reach=tip-base;const float unit=root(dot(reach,reach)),spin=T*(holds?5.5f:.9f);
+  const V glow=rgb(holds?0xffd27a:0x7fe9d6),z=norm(reach),x=norm(cross(up,z)),y=cross(z,x);
+  toolkit::draw(toolkit::Lodestone,base,up,reach,glow,{},{.60f,.60f,unit});
+  const V axis=norm(z+x*(.35f*sin1(T*1.3f))+y*(.35f*cos1(T*1.1f)));
+  toolkit::draw(toolkit::Lode,base+reach*(.665f+.014f*sin1(T*2.4f)),x*cos1(spin)+y*sin1(spin),axis,glow,{},{.052f,.052f,.066f});
+  rod(hand-up*.085f,base,.026f,.030f,toolkit::walnut,12);
+  glove(hand,at(.71f,-1.4f,.36f),1,norm(base-hand),.029f);
  }else if(params[248]>=7&&params[248]<=9){
   V g,u,bit,cuff;stroke(g,u,bit,cuff);
   if(params[248]==7){

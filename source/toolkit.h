@@ -7,7 +7,7 @@
 namespace grove {extern int inFront;}
 namespace toolkit {
 enum Matter {Coat,Wood,Steel,Leather,Brass,Polymer,Glow,Glass,Iron,Zinc,Cord,Liquid};
-enum Tool {Axe,CopperAxe,Pickaxe,Fork,Staff,Hoe,Sword,Practice,Bucket,Water,Rifle,Bolt,Laser,Sling,Torch,Saw,Plane,Adze,Longsword,Total};
+enum Tool {Axe,CopperAxe,Pickaxe,Fork,Staff,Hoe,Sword,Practice,Bucket,Water,Rifle,Bolt,Laser,Sling,Torch,Saw,Plane,Adze,Longsword,Lodestone,Lode,Total};
 // One corner. `own` is where it sits on its part, so that grain follows every
 // piece of wood; `wear` is how bright use has rubbed it.
 struct Point {V p;float ao;V n;float matter;V col;float wear;V own;float part;};
@@ -388,13 +388,41 @@ void adze(){
  smooth(f,{{-.060f,.0004f,.0004f},{-.0598f,.0165f,.0165f,0,0,.8f,.5f},{-.054f,.0195f,.0195f,0,0,.8f,.3f},{-.028f,.0230f,.0215f,0,0,.7f},{0,.0305f,.0260f,0,0,.6f},{.030f,.0260f,.0190f,0,0,.7f},{.065f,.0420f,.0105f,0,0,.9f},{.100f,.0680f,.0065f,0,0,1,.1f},{.126f,.0790f,.0048f,0,0,1,.3f}},4,32,Iron,forged,drop);
  part(f,{{.1255f,.0790f,.0048f,0,0,1,.6f},{.150f,.0840f,.0004f,0,0,1,1}},32,Steel,steel,drop);
 }
+// A beam that holds loose things. z runs from the grip to the tips of three
+// brass prongs, one unit long. The stone they hold in the air is its own model,
+// so that it can turn.
+void lodestone(){
+ const int lit=Glow+dye;
+ smooth(plain,{{-.200f,.0004f,.0004f},{-.196f,.0330f,.0360f,0,0,.2f,.3f},{-.150f,.0520f,.0560f,0,0,.2f},{-.040f,.0580f,.0600f,0,0,.2f},{.090f,.0520f,.0540f},{.200f,.0480f,.0480f},{.260f,.0440f,.0440f}},5,32,Wood,walnut);
+ // Collars, and the copper that is wound between them.
+ const float collars[]={-.158f,.070f,.236f};for(float z:collars)part(plain,{{z,.0520f,.0550f},{z+.004f,.0600f,.0630f,0,0,0,.4f},{z+.022f,.0600f,.0630f,0,0,0,.3f},{z+.026f,.0520f,.0550f}},32,Brass,brass);
+ for(int j=0;j<9;j++){const float z=.104f+.0140f*j;part(plain,{{z,.0500f,.0500f},{z+.003f,.0570f,.0570f,0,0,0,.4f},{z+.010f,.0570f,.0570f,0,0,0,.4f},{z+.013f,.0500f,.0500f}},28,Brass,rgb(0xc06a35));}
+ // The hub, with a lit throat that looks at the stone.
+ part(plain,{{.256f,.0480f,.0480f},{.268f,.0680f,.0680f,0,0,0,.3f},{.310f,.0720f,.0720f,0,0,0,.2f},{.348f,.0580f,.0580f,0,0,0,.4f},{.352f,.0400f,.0400f},{.330f,.0300f,.0300f},{.329f,.0004f,.0004f}},32,Brass,brass*.92f);
+ part(plain,{{.334f,.0290f,.0290f},{.344f,.0160f,.0160f},{.346f,.0004f,.0004f}},24,lit,brass);
+ part(plain,{{.284f,.0732f,.0732f},{.294f,.0732f,.0732f}},32,lit,brass);
+ // Prongs that swell out round the stone and close in again.
+ for(int k=0;k<3;k++){
+  const float a=TAU*k/3+PI*.5f;
+  auto bend=[&](V q){const float t=sat((q.z-.290f)/.710f),r=.056f+.112f*sin1(PI*mn(1,t*.94f))-.012f*t+q.x;return V{r*cos1(a)-q.y*sin1(a),r*sin1(a)+q.y*cos1(a),q.z};};
+  smooth(plain,{{.290f,.0170f,.0200f},{.400f,.0160f,.0180f},{.560f,.0140f,.0170f,0,0,.3f},{.720f,.0125f,.0150f,0,0,.3f,.2f},{.880f,.0100f,.0120f,0,0,.2f,.4f},{.985f,.0060f,.0070f,0,0,0,.6f},{1.f,.0004f,.0004f,0,0,0,.6f}},5,16,Brass,brass,bend);
+  part(plain,{{.560f,.0150f,.0180f},{.566f,.0185f,.0210f,0,0,0,.4f},{.590f,.0180f,.0205f,0,0,0,.4f},{.596f,.0145f,.0175f}},16,Iron,forged,bend);
+ }
+ // A strap keeps it on the wrist.
+ pin({-.052f,0,-.120f},{-.078f,0,-.120f},.0090f,.0085f,Brass,brass,14,.4f);
+}
+// A rough black crystal with a band of light round its middle.
+void lode(){
+ part(plain,{{-1.f,.0010f,.0010f,0,0,-1},{-.62f,.40f,.34f,.03f,0,-1,.2f},{-.12f,.66f,.60f,0,.02f,-1,.1f},{.30f,.60f,.62f,-.02f,0,-1,.2f},{.70f,.30f,.34f,.02f,.03f,-1,.3f},{1.f,.0010f,.0010f,0,0,-1}},12,Iron,rgb(0x2c3440));
+ part(plain,{{-.050f,.60f,.56f},{-.045f,.86f,.86f,0,0,0,.4f},{.045f,.86f,.86f,0,0,0,.4f},{.050f,.60f,.56f}},32,Glow+dye,steel);
+}
 void build(int id,Point *to,int points,unsigned short *list,int most,bool close){
  out=to;faces=list;room=points;faceRoom=most;fine=close;used=corners=parts=0;
  switch(id){
   case Axe:axe(false);break;case CopperAxe:axe(true);break;case Pickaxe:pickaxe();break;case Fork:fork();break;case Staff:staff();break;
   case Hoe:hoe();break;case Sword:sword(false);break;case Practice:sword(true);break;case Bucket:bucket();break;case Water:water();break;
   case Rifle:rifle();break;case Bolt:bolt();break;case Laser:laser();break;case Sling:sling();break;case Torch:torch();break;
-  case Saw:saw();break;case Plane:planer();break;case Adze:adze();break;case Longsword:longsword();break;
+  case Saw:saw();break;case Plane:planer();break;case Adze:adze();break;case Longsword:longsword();break;case Lodestone:lodestone();break;case Lode:lode();break;
  }
 }
 // The finer cut, for the graphics card. One model at a time.

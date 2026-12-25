@@ -40,6 +40,7 @@ globalThis.kinds=(()=>{
   arcBeam:{edge:'heat',force:24},
   vehicle:{edge:'blunt',force:40},
   dive:{edge:'blunt',force:40},
+  hurled:{edge:'blunt',force:60},
   blast:{edge:'blunt',force:612}
  }
  // The ground itself, in the order of `geology` in source/materials.h.

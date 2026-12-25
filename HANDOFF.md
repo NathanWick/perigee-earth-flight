@@ -69,6 +69,15 @@ These skins are still built on the processor; `source/test-body-chip.mjs` allows
 - A bird of a few pixels is `avian::mark`. Wingbeats are part of `stir`, so the shared update rule draws them often enough.
 - Test with `node source/test-birds.mjs` and `node source/test-waterfowl.mjs`. Bake `source/rest-shapes.mjs` and `source/gallery.mjs --animals` after changing a body.
 
+## The Lodestone · a gravity beam
+
+- `public/lodestone.js` owns it: tool 18 on the belt, Shift + 3. It takes hold of a loose thing up to 26 m away and 9 t heavy, carries it and hurls it. It knows no kinds, see "Held from afar" in docs/things.md.
+- Carrying is a damped spring. `things.heave` sets its pace, so a stone snaps along and a truck swings. A wall or a load in the way makes it strain for 1.6 s, then it lets go.
+- A hurl leaves at `launchSpeed(kg)` towards the place under the crosshair, high enough to make up for the fall. What it meets is hit by `things.strike` and by the `hurled` row in kinds.js.
+- Like the phone and the garden tools, hand 18 is borrowed: the save keeps the tool that was out before. What was moved is saved by its owner in the edits it always had, once it lies still.
+- Drawing: `lodestone()` and `lode()` in source/toolkit.h, the beam in `draw` on the instruments layer.
+- Tests: `node source/test-lodestone.mjs`.
+
 ## Running is the keyboard's ordinary pace
 
 - `public/foot-pace.js` owns it. `footPace.jog(keys)` is true while W, A, S or D ask for the ordinary run (11 m/s). `walkInput` then sets `boost` and `jog`, and `jog` keeps 2× and Super (`mixInput`) and the sprint clock `dashTime` out of it. Super would otherwise reach 620 m/s from holding W.
