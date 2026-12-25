@@ -117,11 +117,23 @@ What a material does in a fire is `burns` in `kinds.materials`. No fire, bomb or
 - `ground`: what one dig of each material gives.
 - `becomes`: what a kind of `kinds.js` turns into, by what was done to it: `tree:{felled:{log:{per:3,least:3}}}` is one log for every 3 m and never fewer than 3. A thing of the street that is `cleared` away pays by its own row. Without a row it gives nothing.
 - `recipes`, `builds`, `campfire`: what can be made, and what it `needs`. Any mix of goods is a price, and cancelling gives all of it back. The place of a row in `builds` is saved in every world, so only add at the end.
+- `sources(good)`: every way to come by a good, read from those lists. The pinned recipe (`public/recipe-pin.js`) asks it, so a new good, yield or recipe can be pinned and leads somewhere without another word. A new kind of thing worth looking for needs a row in `sought` and a line in `fieldSurvey` in field-guide.js, which does the searching. Goods kept elsewhere may offer `kept.near()`, the nearest place, or `near(type)` in `harvest.join`.
 - `join(name, row)`: goods that somebody else keeps. A harvest stays in the garden's basket and the farms' own, with their own saves, and joins with `kept: {count, take, add, room}`. It can then be sold, bought and asked for by a recipe (`needs: {Wheat: 2}`) like the rest. The next thing with a store of its own joins the same way.
 - `deal(row, who, what, times)`: the one rule for anything that changes hands. A holder is anything with `count`, `take`, `add` and `room`, and `holder(has, room)` makes a plain one. See docs/games.md, "Who gives what to whom".
 - `bindings`: two loose things tied together on a table.
 
 In `camp.js`, `gain` and `lose` are the only ways goods come and go, `affords` and `pay` handle a price, and `collect` pays for an edit once and lets undo take it back. `source/test-makings.mjs` holds today's numbers still.
+
+## Grades and wear of tools
+
+`makings.care` lists the grades (standard, copper, iron, diamond) and the tools that have them. A grade has a `pace`, a `force`, how many blows it `lasts`, what it `costs`, what it takes to `mend`, and the `colour` of its metal. A tool joins with one row in `tools`, or shares another's with `like`, as the longsword does with the sword. Its upgrades and its repair then appear in Crafting by themselves.
+
+- `public/tool-care.js` holds the rest. The code of a tool asks `toolCare.pace(tool)` for its speed and `toolCare.force(tool)` for its blow, and calls `toolCare.use(tool)` once for each blow that lands. A miss wears nothing.
+- A tool works as well as new until it is 75% worn, then slows down to 55%. It never breaks.
+- Dev mode has the standard tools, and those never wear: `toolCare.standard()`. The switch is Standard tools in Dev lab. Until somebody uses it, it follows Unlimited materials, which holds in solo worlds only. On the owner's linked computer it is on everywhere.
+- Saved in the pack as `goods.kit`, `{pick:{grade:'iron',worn:120}}`. Pages from before build 400 keep it untouched.
+- `public/tools.js` colours the metal and adds the wear on the player's own tools. The engine's simpler drawing, for computers without graphics acceleration, shows the plain tool, and the badge and the guide still name the grade and the wear. Friends see the plain tool too.
+- Check with `node source/test-tool-care.mjs`.
 
 ## Things that are placed
 
