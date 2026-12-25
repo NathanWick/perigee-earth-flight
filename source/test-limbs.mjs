@@ -7,7 +7,7 @@ m.prepare();m.bake();m.seedVillage()
 const c=new Float32Array(m.memory.buffer,m.config(),256)
 const stub=()=>({append(){},classList:{toggle(){},remove(){},add(){}},querySelector:()=>stub(),setAttribute(){},addEventListener(){}})
 const el={},$=id=>el[id]??=stub(),waves=[]
-const code=['physics','universe','mirror','helios','session','kinds','things','bodies','pieces','titan-kinds','titan-moves','giants'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+const code=['physics','universe','mirror','helios','session','kinds','things','bodies','pieces','natures','decide','titan-kinds','titan-moves','giants'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
  .replace('return {frame,draw,attach,hide,equip','return {actors,actor,shed,fallen,receive,near:()=>near,frame,draw,attach,hide,equip')
 globalThis.shockwave={add:w=>waves.push(w)}
 Function('m','c','$','document','window','assert','waves','const handlers={};'+code+`

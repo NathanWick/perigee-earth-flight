@@ -448,21 +448,24 @@ titanKinds.add(4,(()=>{
   settle(o,t)
   const angry=o.prey===G.me&&t<o.wrath,on=busy(o,t),kind=o.run?.kind
   if(ridden(o,t)!=null)return
-  if(angry){
-   if(on&&(kind==='strike'||kind==='rise'))return
+  function chase(){
+   if(on&&(kind==='strike'||kind==='rise'))return true
    if(me.ship){
     // It jumps at what flies low and slow.
     if(!on&&me.eye[2]-me.ground[2]<400*o.k&&o.d<2600*o.k)G.ask(o,'hammer',[me.x,me.y,land(me.x,me.y)])
-    return
+    return true
    }
-   const to=[me.x,me.y,me.ground[2]]
-   if(on&&kind==='hunt')return
+   if(on&&kind==='hunt')return true
    if(kind==='hunt'&&t<o.run.at+o.run.line.end+12&&Math.hypot(o.x-me.x,o.y-me.y)<1500*o.k)G.ask(o,'hammer',leadOf(me))
-   else if(!on||kind==='look')G.ask(o,'hunt',to)
-   return
+   else if(!on||kind==='look')G.ask(o,'hunt',[me.x,me.y,me.ground[2]])
+   return true
   }
-  if(on||me.ship||t<o.wrath||noise<.5||o.born>=0&&t-o.born<12)return
-  if(t-o.met>260&&o.d<2500*o.k)G.ask(o,'look',[me.x,me.y,me.ground[2]])
+  const want=(name,drive,need,act)=>({name,type:'titan 4',seed:o.id,drive,need,act})
+  decide.pick(o,[
+   angry&&want('Come after you','defend',1,chase),
+   !angry&&(on&&kind==='look'?want('Look for you','look',.9,()=>true):
+    !on&&!me.ship&&t>=o.wrath&&noise>=.5&&!(o.born>=0&&t-o.born<12)&&o.d<2500*o.k&&want('Look for you','look',(t-o.met)/640,()=>{G.ask(o,'look',[me.x,me.y,me.ground[2]]);return true})),
+   want('Dig its round','rest',0,()=>true)])
  }
  // Where somebody will be who keeps going, a few seconds on.
  const leadOf=me=>{const v=Math.min(9,s.v||0)*3,x=me.x+v*Math.sin(s.yaw),y=me.y+v*Math.cos(s.yaw);return [x,y,land(x,y)]}

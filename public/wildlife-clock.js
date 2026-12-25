@@ -105,6 +105,18 @@ globalThis.wildlifeClock=(()=>{
   if(r.health>0)return
   return r.parched/90>=tolerance&&(r.starved/150<tolerance||90*tolerance-w<=150*tolerance-f)?'Dehydration':'Starvation'
  }
+ // What goes in comes out. Of a stomach of food or a full drink the body keeps
+ // some, as warmth, growth and breath, and the rest is on its way through.
+ // Every dropping takes its part of that along, so how many there are and how
+ // big they are follows from the meals. Not saved: a loaded world starts empty.
+ const guts=new WeakMap(),through={food:.6,water:.55},pile=.13,puddle=.12
+ const gut=r=>{let g=guts.get(r);if(!g)guts.set(r,g={food:0,water:0});return g}
+ function digest(r,food,water){
+  const g=gut(r)
+  // More than a few droppings' worth never waits, also after a skipped week.
+  for(const [k,v,room] of [['food',food,4*pile],['water',water,3*puddle]])g[k]+=matter.pass(v,v,Math.max(0,room-g[k]),through[k]).got
+  return g
+ }
  let lastDay=0,lastPoll=0,accelerated=0,dirty=true
  const sat=x=>Math.max(0,Math.min(1,x))
  const frac=(id,salt)=>((Math.imul(id,1664525)+salt)>>>0)/4294967296
@@ -258,6 +270,8 @@ globalThis.wildlifeClock=(()=>{
     else m.seasonNeeds(id,hungry,dry,ill)
    }
    const seconds=Math.min(2,Math.max(0,(days-(r.last??days-elapsed))*86400))
+   // Over a skipped time it ate and drank as much as it used up.
+   const spent=skip?elapsed:0,held=digest(r,Math.max(0,(r.hungry??hungry)-hungry+.45*spent),Math.max(0,(r.dry??dry)-dry+.4*spent))
    r.hungry=hungry;r.dry=dry;r.ill=ill;r.last=days
    if(!p){
     // Nobody wastes away before finding a first meal and a first drink.
@@ -293,15 +307,25 @@ globalThis.wildlifeClock=(()=>{
     }
    }
    const k=Math.min(1.6,Math.max(.28,o.k))
-   function trace(wet){
+   function trace(wet,amount){
     if(m.waterDepth(o.x,o.y)>.05||Math.abs(o.z-m.terrainLevel(o.x,o.y))>k*1.9)return
     if(traces.length>=160)traces.shift()
-    traces.push([o.x-.57*k*Math.cos(o.a),o.y-.57*k*Math.sin(o.a),k,o.a,days+(wet?.002:3),+wet])
+    const x=o.x-.57*k*Math.cos(o.a),y=o.y-.57*k*Math.sin(o.a),size=Math.min(1.6,Math.max(.2,k*Math.cbrt(amount/(wet?puddle:pile))))
+    traces.push([x,y,size,o.a,days+(wet?.002:3),+wet])
     if(!wet)kinds.set(traces.at(-1),[Math.max(0,shapes.indexOf(profile.scat)),id%65536])
+    // It feeds the grass that it lands on.
+    m.grassFed?.(x,y,amount)
     dirty=true
    }
-   if(!r.dead&&days>=r.stool&&r.meals){trace(false);r.stool=days+2.4+frac(id,739);r.meals=0}
-   if(!r.dead&&days>=r.pee&&r.sipped){trace(true);r.pee=days+.21+.13*frac(id,48);r.sipped=false}
+   // It goes when enough has come together, and again soon if there is more.
+   if(!r.dead&&days>=r.stool&&r.meals&&held.food>=.5*pile){
+    const out=Math.min(held.food,held.food<1.5*pile?1:pile);trace(false,out);held.food-=out
+    r.stool=days+(100+160*frac(id,739))/86400;if(held.food<.5*pile)r.meals=0
+   }
+   if(!r.dead&&days>=r.pee&&r.sipped&&held.water>=.5*puddle){
+    const out=Math.min(held.water,held.water<1.5*puddle?1:puddle);trace(true,out);held.water-=out
+    r.pee=days+(240+400*frac(id,48))/86400;if(held.water<.5*puddle)r.sipped=false
+   }
    records.delete(key);records.set(key,r)
    if(records.size>4096)records.delete(records.keys().next().value)
   }
@@ -380,5 +404,5 @@ globalThis.wildlifeClock=(()=>{
   if(Array.isArray(data.traces))for(const r of data.traces.slice(-160))if(Array.isArray(r)&&r.length===6&&r.every(Number.isFinite)&&r[2]>0&&r[2]<=1.6&&r[4]>day)traces.push(r)
   if(Array.isArray(data.history))for(const h of data.history.slice(-14))if(Number.isInteger(h?.day)&&Array.isArray(h.rows)&&h.rows.length<=species.length&&h.rows.every(r=>Array.isArray(r)&&r.length===5&&lifeProfiles[r[0]]&&r.every(Number.isInteger)))history.push(h)
  }
- return {observe,carcass,snapshot,restore,report,table,signs,vitals,reapply,died,wither,devour,loss:id=>losses.get(id)}
+ return {observe,carcass,snapshot,restore,report,table,signs,vitals,gut,reapply,died,wither,devour,loss:id=>losses.get(id)}
 })()

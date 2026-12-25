@@ -153,12 +153,12 @@ API(wildForage) int forageAt(double x,double y,int t,float hunger){
  if(diet==nectar)return !sparse&&leaves&&wet<.8f?7:0;
  // Only what this kind eats. Its favourite first, the rest as it gets hungry.
  const int menu=all[t].menu;
- const bool ground=menu&1,browses=menu&2,fallen=menu&4,plant=menu&8;
+ const bool ground=menu&1&&grazing::left(x,y)>grazing::enough,browses=menu&2,fallen=menu&4,plant=menu&8;
  if(diet==browse&&leaves&&browses)return 2;
  if(diet==forage&&seed&&fallen)return 3;
  // Insects and shellfish are found where grass is thin, too.
  if(ground&&(!sparse||!plant&&seed)&&(diet==graze||diet==forage&&!fallen||hunger>.38f))return 1;
- if(leaves&&browses&&(hunger>.68f||!ground))return 2;
+ if(leaves&&browses&&(hunger>.68f||!(menu&1)))return 2;
  if(hunger>.82f&&seed&&fallen)return 3;
  return 0;
 }
@@ -202,7 +202,7 @@ void recall(Agent &o,int t,Site home,float k){
   o.waterX=a->waterX;o.waterY=a->waterY;
   o.waterRange=mx(0,dist(o.waterX-o.x,o.waterY-o.y)-reach(t,k));
  }
- if(a->diet&&(o.foodRange<0||!o.diet)&&!excluded(&o,t,a->foodX,a->foodY)){
+ if(a->diet&&(o.foodRange<0||!o.diet)&&!excluded(&o,t,a->foodX,a->foodY)&&(a->diet!=1||grazing::left(a->foodX,a->foodY)>grazing::enough)){
   o.diet=a->diet;o.foodX=a->foodX;o.foodY=a->foodY;o.foodRange=dist(o.foodX-o.x,o.foodY-o.y);
  }
  o.arid=!a->water;o.surveyed=true;

@@ -146,6 +146,7 @@ void live(Agent &o,int t,float k,const Routine &r,double x,double y){
    o.phase+=move*2.18f/mx(.24f,k);
   }else if(o.action==Drink)yaw=o.toward;
   if(o.action==Drink){o.thirst=mx(0,o.thirst-bouts::gulp*step);o.lastSip=from+step;quenched(o);}
+  if(o.action==Eat&&o.diet<2&&grazes(t)&&all[t].menu&1)grazing::bite(o.x,o.y,grazing::rate(k,o.feeding)*step);
   if(o.action==Eat){o.hunger=mx(0,o.hunger-(o.feeding?bouts::meal:bouts::nibble)*step);o.lastBite=from+step;o.ate=true;}
   spend(o,t,step);
   from+=step;
