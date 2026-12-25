@@ -933,7 +933,7 @@ float mountains(vec2 p,float base){
    refreshEvents()
    const range=ranges[level],unit=360/range,[px,py]=alpine.local(s),[a,b]=frame(px,py,range,.6)
    const u=n=>180+(n-a)*unit,v=n=>108-(n-b)*unit
-   const key=[level,Math.round(px*unit),Math.round(py*unit),Math.round((s.yaw+(s.orbitYaw||0))*40),s.walk,mesh.riverVersion?.(),range>=1200000?heatBand():0].join()
+   const key=[level,Math.round(px*unit),Math.round(py*unit),Math.round((s.yaw+(s.orbitYaw||0))*40),s.walk,mesh.riverVersion?.(),range>=1200000?heatBand():0,globalThis.waymarks?.stamp()].join()
    if(key===lastMini&&(!tile||performance.now()-tile.time<=1500||tile.version===waterKey()))return
    lastMini=key
    if(range>=1200000)overview(hud,360,216,a,b,range)
@@ -946,6 +946,7 @@ float mountains(vec2 p,float base){
     disc(hud,u(sx),v(sy),10,ink);disc(hud,u(sx),v(sy),7,'#fff')
    }
    if(range>5000)gilbert(hud,u(0),v(0))
+   globalThis.waymarks?.pins(hud,(x,y)=>[u(x),v(y)],24,[6,26,354,212],[u(px),v(py)])
    position(hud,u(px),v(py))
    if(!globalThis.groundId)globalThis.eventAtlas?.marks(hud,(x,y)=>{
     const dx=x-a
@@ -1068,7 +1069,7 @@ float mountains(vec2 p,float base){
    if(!hide)miniDraw()
    if(!panel.hidden&&enabled){
     refreshEvents()
-    const now=performance.now(),key=[s.lat,s.lon,s.body,s.trip,s.yaw,s.orbitYaw].join()
+    const now=performance.now(),key=[s.lat,s.lon,s.body,s.trip,s.yaw,s.orbitYaw,globalThis.waymarks?.stamp()].join()
     if(key!==lastChart&&now-lastPaint>300){
      if(following&&onEarth)[x,y]=alpine.local(s)
      draw()
@@ -1156,7 +1157,7 @@ float mountains(vec2 p,float base){
    if(!enabled){$('geoLoc').textContent='Geography unavailable · reload to retry';$('geoGo').disabled=true;return}
    refreshEvents()
    lastPaint=performance.now()
-   lastChart=[s.lat,s.lon,s.body,s.trip,s.yaw,s.orbitYaw].join()
+   lastChart=[s.lat,s.lon,s.body,s.trip,s.yaw,s.orbitYaw,globalThis.waymarks?.stamp()].join()
    ;[x,y]=frame(x,y,span,height/width)
    location()
    $('geoZoomOut').disabled=span>=earthWidth
@@ -1203,6 +1204,7 @@ float mountains(vec2 p,float base){
     }
     label(name==='Map point'?'Pin':name,tx,ty,gold)
    }
+   for(const m of globalThis.waymarks?.places()||[])label(m.name,m.x,m.y,m.color)
    if(!s.body&&!s.trip){
     const pt=project(...alpine.local(s))
     if(pt)for(const y of [-50,0,45])boxes.push([pt[0]-50,pt[1]+y,100])
@@ -1213,6 +1215,7 @@ float mountains(vec2 p,float base){
    g.fillStyle='#071925cf';g.fillRect(12,bottom,Math.max(128,bar*scale+28),56);g.fillStyle='#edf9ff';g.font='22px Inter,sans-serif';g.fillText(bar>=1000?bar/1000+' km':bar+' m',24,bottom+28);g.fillRect(24,bottom+39,bar*scale,4)
    if(span<24000)globalThis.animalMap?.marks(g,project,width/(globalThis.innerWidth||width),{names:true,avoid:boxes.map(([l,t,w])=>[l,t,l+w,t+34]),
     under:'#travelTabs,#geoPosition,#geoTools,#pinActions,#geoPlaces,#padAtlasHint'})
+   globalThis.waymarks?.pins(g,project,32,[0,0,width,height])
    if(!s.body&&!s.trip){
     const [a,b]=alpine.local(s)
     const [i,j]=project(a,b)||[-100,-100]

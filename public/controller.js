@@ -175,6 +175,7 @@ const pad=(()=>{
   if(action==='lessons')return globalThis.lessons?.open()
   if(action==='games')return globalThis.games?.open()
   if(action==='phone')return globalThis.fieldPhone?.toggle()
+  if(action==='marker')return globalThis.waymarks?.open()
   if(action==='pocket')return trail.select(16)
   if(globalThis.shipCabin?.active){
    if(action==='hover')return shipCabin.hover()
@@ -237,6 +238,7 @@ const pad=(()=>{
   if(s.rover&&['god','ride','craft','hover'].includes(action))return 'Exit the vehicle first'
   if(action==='takeMe')return globalThis.journeys?.refusal()||''
   if(action==='flyMe')return globalThis.shipTrips?.refusal()||''
+  if(action==='marker'&&(s.body||0)!==(globalThis.groundId||0))return 'Land on this world first'
   if(action==='pod')return globalThis.dropPod?.refusal()||''
   if(action==='cabin'&&s.pod&&!s.walk)return 'The pod has no cabin'
   if(action==='ride'&&!s.riding&&!globalThis.mounts?.active&&((s.body||0)!==(globalThis.groundId||0)||s.climb))return 'Explore on foot first'
@@ -975,6 +977,7 @@ const pad=(()=>{
    return menu===true?undefined:menu
   }
   if(globalThis.games?.penned){
+   if(games.pad(pressed))return {x:0,y:0,look:0,pitch:0,lift:0,boost:false,quick:false}
    if(pressed[0])leap()
    if(pressed[6]&&trail.rifle)giants.zoom(true,'pad')
    if(pressed[7])trail.press('pad')
@@ -1044,6 +1047,7 @@ const pad=(()=>{
   if(utility&&(globalThis.fieldStation?.tool||globalThis.fieldStation?.yard)&&pressed[14]){
    globalThis.fieldStation.cycle();pressed[14]=false
   }
+  if(btn[2]&&(utility||s.riding||s.rover&&!s.rover.leveler)&&pressed[14]&&globalThis.waymarks){waymarks.mark();pressed[14]=false}
   if(utility&&globalThis.fieldSession&&pressed[15]){
    globalThis.fieldStation.release();pressed[15]=false
   }

@@ -28,7 +28,7 @@ const quiet=console.warn
 }
 
 const gameRun=Function(file('games').split('// The referee')[0]+'return gameRun')()
-const {gameList}=load(['game-list'],'gameList')
+const {gameList}=load(['game-list'],'gameList',{G:{}})
 const named=id=>gameList.find(g=>g.id===id),play=(id,mode)=>gameRun(named(id),named(id).modes.find(m=>m.id===mode))
 // Every game is plain data, so it can be stored, sent or edited later.
 assert.deepEqual(JSON.parse(JSON.stringify(gameList)),gameList)
@@ -111,8 +111,8 @@ const kill=(o={})=>({outcome:'killed',by:'player',pet:false,sex:'male',stage:'ad
  assert(!signals.live('animal')&&!signals.live('travel')&&!games.active&&!env.timers,'nothing runs without a game')
  const before=JSON.stringify(world.s)
  games.open()
- assert.deepEqual(env.dial.items.map(i=>i.name),['Timed hunt','Rival camps','Rock storm','Glim march','Wolf raid','Market day','Gate run','Distance dash'])
- env.dial.items[0].children[0].choose()
+ assert.deepEqual(env.dial.items.map(i=>i.name),['Moonberry farm',"Hunter's lodge",'Tin war','Timed hunt','Rival camps','Rock storm','Glim march','Wolf raid','Market day','Gate run','Distance dash'])
+ env.dial.items[3].children[0].choose()
  assert.equal(games.active.id,'hunt');assert.deepEqual(picked,[4],'the hunt hands over the rifle');assert(!nodes.gameCard.hidden)
  signals.report('animal',kill({points:10,mass:100}))
  beat(10);assert.equal(games.active.vars.score,120);assert.equal(games.active.left,290)

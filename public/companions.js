@@ -642,7 +642,7 @@ const companions=(()=>{
   const bodies=[]
   if(!mesh||(s.body||0)!==(globalThis.groundId||0)||s.trip)return bodies
   function add(x,y,z,k,push,type,who){
-   bodies.push({x,y,z,h:1.22*k,r:Math.max(.09,.4*k),mass:things.mass('animal',{type,scale:k}),push,...who})
+   bodies.push({x,y,z,h:1.22*k,r:Math.max(.09,.4*k),mass:things.mass('animal',{type,scale:k}),type,push,...who})
   }
   for(const {r,spawned} of loose){
    if(r.down||Math.hypot(r.x-u,r.y-v)>=range)continue

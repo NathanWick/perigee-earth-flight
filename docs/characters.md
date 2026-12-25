@@ -1,5 +1,7 @@
 # Characters
 
+> New characters are records in the database, not code: see [casts.md](casts.md). This guide is for the ones already built in.
+
 The engine is a playground for worlds. No Man's Craft and every other game are played inside it. Nothing about people belongs to one place, one person or one game.
 
 **An ability asked for one character is an ability of all characters.** Put the rule in `public/trail.js`, let it read a trait, and give the trait a value that suits anybody. A character then differs only in data. Anyone can be walked out of their town into another and still talk, trade, run, fight and follow.

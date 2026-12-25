@@ -1,12 +1,21 @@
 // A picture of one animal in many poses, drawn from the shipping rig.
+//   node source/fauna-sheet.mjs --body file.json#name [out.png]   a creature that is data
 //   node source/fauna-sheet.mjs <number or name> [out.png] [--wasm file] [--part looks|moves|all]
 import {readFileSync as read} from 'node:fs'
 import sharp from 'sharp'
 import {names} from './fauna-roster.mjs'
+import '../public/cast-body.js'
 const args=process.argv.slice(2),flag=(n,d)=>{const i=args.indexOf('--'+n);return i<0?d:args.splice(i,2)[1]}
 const wasm=flag('wasm','public/earth3d.wasm'),part=flag('part','all')
-const type=names.includes(args[0])?names.indexOf(args[0]):+args[0],out=args[1]||`/tmp/${names[type]}.png`
+const body=flag('body')
+if(body)args.unshift(castBody.first)
+const type=names.includes(args[0])?names.indexOf(args[0]):+args[0],out=args[1]||`/tmp/${body?.split('#')[1]||names[type]}.png`
 const m=new WebAssembly.Instance(new WebAssembly.Module(read(wasm))).exports
+if(body){
+ const [file,name]=body.split('#'),all=JSON.parse(read(file)),one=(all.things?.find(q=>q.id===name)?.body)||all[name],wrong=castBody.check(one)
+ if(wrong.length){console.error(wrong.join('\n'));process.exit(1)}
+ new Float32Array(m.memory.buffer,m.castRecipe(0),castBody.size).set(castBody.encode(one))
+}
 m.prepare();m.bake();m.mythicalEnabled(1)
 const f=(p,n)=>new Float32Array(m.memory.buffer,p,n),c=f(m.config(),256),p=f(m.petBuffer(),16)
 const sun=[.40,-.55,.73]
@@ -16,7 +25,7 @@ const size=+flag('scale',1)
 // turn: 0 faces the camera's right. stride [cycle,speed over root of leg length].
 function mesh({turn=-.6,tilt=.12,dist=5,stride,eat=0,drink=0,rest=0,sex=1,grown=1,time=.65,dead=0,gait=0}){
  m.poseSex(sex,grown)
- const wide=type===12||type===24||type>=27&&type<=58||type>=140
+ const wide=!body&&(type===12||type===24||type>=27&&type<=58||type>=140)
  const k=size*(grown<.4?.6:1)
  c[3]=time
  const a=tilt,D=dist

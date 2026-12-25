@@ -15,7 +15,7 @@
 // Run node source/natures.mjs after a change, then rebuild the engine.
 import assert from 'node:assert/strict'
 import {readFileSync,writeFileSync} from 'node:fs'
-export const driveNames='safety water food shelter defend company rest look play mate young'.split(' ')
+export const driveNames='safety water food shelter defend company rest look play mate young build'.split(' ')
 export const natureNames='bold fierce curious playful social patient'.split(' ')
 const read=n=>readFileSync(new URL('../public/'+n+'.js',import.meta.url),'utf8')
 const [species,profiles]=Function(read('wild')+'\n'+read('lives')+'\nreturn [species,lifeProfiles]')()
@@ -87,7 +87,9 @@ export const table=profiles.map((p,i)=>{
   rest:[hunter?.45:.22,1],
   look:[+(.12+.25*watch).toFixed(3),1],
   play:[+Math.min(1,.5*play).toFixed(3),1],
-  mate:[.4,1],young:[kin||crowd?.5:.35,1]}
+  mate:[.4,1],young:[kin||crowd?.5:.35,1],
+  // Something of its own to build, such as a dam. None of these kinds does yet.
+  build:[0,1]}
  const f=p.fierce??.1,r=n=>+Math.max(0,Math.min(1,n)).toFixed(3)
  const nature={
   bold:{shy:[.2,.6],curious:[.35,.75],bold:[.55,.95]}[p.response],
@@ -120,7 +122,7 @@ function output(path,content){
 // weighs their decisions with the same rule. Whatever a row leaves out is as
 // in `person`.
 const plain={
- drives:{safety:[.55,1],water:[.3,1,24],food:[.25,1,24],shelter:[.25,1],defend:[.3,1],company:[.3,1],rest:[.25,1],look:[.2,1],play:[.08,1],mate:[.1,1],young:[.5,1]},
+ drives:{safety:[.55,1],water:[.3,1,24],food:[.25,1,24],shelter:[.25,1],defend:[.3,1],company:[.3,1],rest:[.25,1],look:[.2,1],play:[.08,1],mate:[.1,1],young:[.5,1],build:[0,1]},
  nature:{bold:[.3,.7],fierce:[.1,.3],curious:[.3,.7],playful:[.1,.4],social:[.3,.7],patient:[.3,.7]}}
 const other=(drives={},nature={})=>({drives:{...plain.drives,...drives},nature:{...plain.nature,...nature}})
 export const others={

@@ -1,14 +1,53 @@
 # No Man’s Craft
 
+## Casts: characters, objects and abilities as records
+
+- **[docs/casts.md](docs/casts.md) is the guide, and it comes before any new character, NPC, object, part or ability.** A cast is a set of records that games share. A new one needs no build. `source/test-one-offs.mjs` fails when a new one is written into the code (`source/known-one-offs.json` lists the old ones).
+- `public/cast-check.js` is the only judge of a record, on the server and in the browser. `cast-body.js` checks a body and writes it as 1,088 numbers, `source/recipe.h` draws those with the shared animal builder of `source/fauna.h`. The two sizes must agree. Engine types 1024 to 1071 are the 48 slots for recipes: ask `casts::has(type)` before using a type as an index.
+- `public/cast-skills.js` holds the abilities and the small language of habits, with one fixed amount of work for each look. `public/cast-mind.js` is the decision model for characters in games. `feats` in `public/game-cast.js` is what a skill can do.
+- `public/cast-book.js` brings a cast into the running game: `/?cast=dinosaurs`, `castBook.meet(id)`, or `cast` on a game. If a cast is gone, crates stand in, so its games still open.
+- `/api/casts` (`worker/casts.js`, tables and indexes in `drizzle/0009_casts.sql`) is the only writer of the tables. Files in `public/casts/` are the originals of the casts that ship, and are copied into the tables when they change.
+- Speed: `node source/bench-casts.mjs`. On 2026-12-25 a raptor from a record took 223 µs to draw close by, an elk 255 and a wolf 266. The horned and plated ones took 310 and 370, an elephant 295. 120 fighting characters take .45 ms a step.
+- Not done: image files and recorded sounds in a cast, water and flying gaits, the built-in animals as records, remembering learnt abilities (that would change saves: ask Nathan). Not tried: a real graphics card, a phone, co-op.
+
+## The public list of games
+
+- `/games` (`worker/games-page.js`, `source/games-page.html`, `public/home/games.*`) lists games and takes new ones. `/api/games` (`worker/public-games.js`, table in `drizzle/0007_public_games.sql`) checks, adds, changes, reports and removes them. Instructions for people and AI agents: `docs/games-api.md`, served as `/games/guide.md` with parts of `docs/games.md`. `/llms.txt` points there.
+- A game is data that `public/game-check.js` knows, in the browser and on the server. Nothing a stranger sends runs as code. A new field needs a line in the check, in `docs/games.md` and a test.
+- Limits stand in `limits`. Four reports from different people hide a game. The owner's linked computers can hide or delete one.
+- `public/game-screen.js` draws the buttons, bars and talk box of a game, `public/game-blasts.js` its explosions, `public/game-portal.js` starts games by link and lists them on the wheel.
+- Sections, buttons, questions, a game's own camera and physics are played by `games.js` (`apply`, `enter`, `laws`). `games.before(s)` is the player as they were before the game, and `worlds.js` saves that one.
+- `urge` puts a priority into an actor's own list (`game-cast.js`) or into a real animal's through `wildRules.rally`. When the engine has one list for every NPC, only that verb changes, not the format.
+
+## Shared builds
+
+A player shares a house as a link and somebody else places it in another world. Nothing about saves or rooms is new: a placed build is a run of the ordinary workbench edits (op 234, action 4, then 29 for cut ends and 24 for joints), so older pages read it too.
+
+- [build-check.js](public/build-check.js) says what a build may hold. It is only whole numbers, one row for each part. The browser and the Worker both run it.
+- [build-plan.js](public/build-plan.js) reads a house from standing wood (`read`), tries a stranger's build on a bench of its own (`open`) and turns it into edits (`edits`, `bind`). A kit that is still whole travels as one part, thanks to `item.made`, which [joinery.js](public/joinery.js) sets in memory only. Anything else becomes the nearest log or board, and the share window says how many did.
+- [camp.js](public/camp.js) holds a build as `moving.project` of the kind `build` (`readBuild`, `holdBuild`, `planShared`, `sharedAction`). All edits of one placing end in the same 16 letters, which is how `forge.takeBack` finds them again until the page is reloaded.
+- [builds.js](public/builds.js) has the dial under Games, the share window and the link. [build-picture.js](public/build-picture.js) draws a build as SVG, so no picture is stored.
+- [worker/builds.js](worker/builds.js) is the API at `/api/builds`, with its addresses listed at the top. `/resources` is the public page ([resources.html](source/resources.html)) and `/resources/ID` opens one build. Limits: 60 KB for a build, 40 for a device, 30 a day for an address, 200 a day and 2000 in all, which is 120 MB at most. Four reports take one off the list. A computer linked to Tell Claude can take down any build on the page.
+- Placing is free of logs. Sign texts, torches, gardens and dug ground stay behind. Doors arrive closed.
+
 ## Input delay
 
 - A press acts in the frame that reads it, and the picture of that frame shows it. All that is left is the wait for the next picture of the screen, then the browser, the graphics chip and the screen itself.
 - Physics runs in ticks of 1/120 s. The view used to be blended between the last two, which showed everything one tick (8.3 ms) late. `walkingView` and `flyingView` now carry the last tick on to this very moment. `lead` holds a fast step back near something solid, and a fall ends on the ground. Heights count from the ground below, so what is carried on is the climb (`a.rise`, `a.climb`), never the height itself. A vehicle rises and falls in steps, so its height is only blended.
+- A guess shows every sudden change of speed twice as hard. So `leadOn` follows at once only for 0.35 s after a key or stick changes. On a steady run it follows gently, and bumps in the ground ease in. Height (`a.up`) does the same, but a jump and a landing show whole.
+- The soft lens (`a.lag`) works up to `lensPace`, 40 m/s. It used to end at 18, and a sprint that crossed that on a hill jolted by tens of centimetres. Over open ground in the air, height counts from the land below, so the climb includes the slope (`climbing`).
 - Turning by key or stick isn't guessed. `turnAhead` does the part of a turn that falls after the last tick, and the next tick does what is left (`turnTime`). A view that is guessed swings back when the stick is let go.
-- On planned treads and in a climb the view keeps to the ticks, because the boots must stand exactly on the edge. `a.ahead` changes over within ten ticks.
+- On planned treads and in a climb the view keeps to the ticks, because the boots must stand exactly on the edge. `a.ahead` changes over within ten ticks, slower at a run, and comes back within fifty.
 - Look-ahead work (`surveyAhead` in alpine.js) runs after the frame through `surveyLater`: a browser shows a picture only when the frame's work is over. Don't add spare work inside the frame.
 - Left to wait on purpose, because one button does two things: L1 and R1 act on release, R3 waits 110 ms, L3 in the air acts on release (a hold is the slam), and X with something in hand sets it down after the double-tap time.
-- Measure: `node source/bench-input.mjs [another build's public folder]`. Test: `node source/test-glide.mjs`.
+- Measure: `node source/bench-input.mjs [another build's public folder]`. Tests: `node source/test-glide.mjs` and `node source/test-hill-view.mjs`.
+
+## Markers
+
+- `public/waymarks.js` marks whatever is under the crosshair and shows it in the world, on both compasses, the minimap, the chart panel, the Earth Map of `god.js`, “Take me to” and for friends. Controls: Shift + M, X + D-pad left, and Markers on the quick wheel. The name `markers` is taken in `expedition.js`.
+- It knows no kinds. The line of sight starts at the drawn camera and meets the ground (`drawHeight` beyond 140 m), water, `solidRay`, then outlines from `things.around` through `aiming.pick`. A new kind that answers `near` can be marked and is followed as soon as `things.who` can tell its members apart. `things.again` finds one near its last place.
+- Markers live in memory only (Nathan, 2026-12-25: they clear on reload). `stage` carries them over a planet trip.
+- Friends get `marks` in the check-in, slot 27: number, world, place, kind and animal. The kind is one plain word and the friend's own game names it, so nobody can send text this way. Run `node source/test-waymarks.mjs`.
 
 ## Animals on the maps
 
@@ -81,10 +120,13 @@ These skins are still built on the processor; `source/test-body-chip.mjs` allows
 
 ## Ponds and water holes
 
-- `source/ponds.h` offers one pond in each 224 m square of the globe, worked out from the square's own numbers and the ground there. `survey` picks the most level of 30 places. It keeps clear of the village, reserves' trailheads, roads, rivers, caves, towns, the race course and the atoll. Everything else treats the result as a closed lake: `grade` in `surveyTerrain`, `bank` in `shoreDistance`, `standingDepth` and the ground's colour. Digging claims its water once (`flood::breach`).
-- **A pond never moves.** `survey` uses the land of the world's first day (`FirstDay`, `watershed::firstDay`), so rivers that wander don't change it. Only its level follows today's ground. A change to `survey`, or to the land under it, moves ponds in existing worlds: don't.
+- `source/ponds.h` offers one pond in each 224 m square of the globe, worked out from the square's own numbers and the ground there. Its size is drawn first (many small, few large, after counts of real ponds: a median of 270 to 720 m2). `survey` keeps the three best of 30 places, `settle` fits a pond to one of them: a kind that such a place has (level or steep, near a river, high up), its long side along the contour, smaller until it fits. It keeps clear of the village, reserves' trailheads, roads, rivers, caves, towns, the race course and the atoll. Everything else treats the result as a closed lake: `grade` in `surveyTerrain`, `bank` in `shoreDistance`, `standingDepth`, `depth` in `basinDepth` and the ground's colour. Digging claims its water once (`flood::breach`).
+- **Shapes** (`layOut`, `shoreline`): one to seven basins, alone or joined into an arm, melted together by `meld`, with a shore that wanders by `wave` over `length`, and islets. Kinds: Pool, Mere, Vale, Oxbow, Holes, Marsh, Tarn. All its water lies within 1.25 `r` of the middle, which is always wet, and nothing changes beyond `reach`. `ponds.near` also tells the `kind`.
+- **Water** (`tint`): by depth, peat, growth and duckweed. The land paints it (`groundPaint`), and the waves near the eye take it from `ink` in water.h and public/water-chip.js. A pond's water is `local`: it has no breakers.
+- **A pond never moves.** `survey` uses the land of the world's first day (`FirstDay`, `watershed::firstDay`), so rivers that wander don't change it. Only its level follows today's ground. A change to `survey`, `settle` or `layOut`, or to the land under them, moves ponds in existing worlds: don't, without a new `form` and Nathan's yes.
+- **The first ponds** (builds 378 on) were all round. Worlds from then keep them in the squares where somebody has worked (`old` in `perigee.ponds`, `pondOld`, `surveyFirst`, a pond with `n==0`). `public/ponds.js` settles that once and marks it with `form:2`. The old code must keep giving the same land to the last bit.
 - A pond changes nothing outside its own square. A world names the squares without one in `perigee.ponds` (`{"skip":[i,j,n,...]}`, n more squares on every side). `public/ponds.js` writes it once, the first time a world opens with ponds, from everything the world holds (`collect`). It is Earth's own and doesn't travel with `regional` entries. Rooms, other planets and field sessions have no ponds. A new kind of placed thing needs no line there, since later work never removes a pond.
-- Ground corners 16 m apart and more leave ponds out (`ponds::Coarse`), or one corner would paint a whole face blue. The bank mesh (`riverbank.h`) draws them out to 1.9 km. It follows a shore for 22 m (`ponds::shore`) and splits a face only where a shore or an edit moves it: hundreds of ponds are in view, and whole fine squares once drew five times the land. Reeds and lilies: `shores` in greens.h.
+- Ground corners 16 m apart and more leave ponds out (`ponds::Coarse`), or one corner would paint a whole face blue. The bank mesh (`riverbank.h`) draws them out to 1.9 km. It follows a shore for 13 m (`ponds::shore`) and splits a face only where a shore or an edit moves it, and from 160 m on only where that would show (`plain`): hundreds of ponds are in view, and whole fine squares once drew five times the land. Reeds and lilies: `shores` in greens.h.
 - `m.pondNear(x, y, range)`, or `ponds.near(x, y, range)` on the page, gives the nearest one.
 - Animals (`waterholes.h`): `dry` also sends an animal to nearby water every 10 to 30 minutes, long before it needs it. It stops about 13 m off (`checked`, `holdUntil`), sees better there, and waits while another kind drinks (`taken`). It drinks for a few seconds, looks up in between and leaves. Beds lie 22 m or more from water. A hunter with an appetite and no prey in sight lies in wait 13 to 18 m from the water (`lurk`). Watch any pond: `node source/test-pond-visits.mjs 9 0 -3600`.
 
@@ -194,7 +236,7 @@ its own starts with the last choice. The shared world never takes a player's sky
 - `Build` in `source/titan-forms.h` is one row of measurements per Titan: legs, arms, chest, head and neck. Legs, solid shapes and the neck all read that row. A new Titan is a new row plus its drawing function. The row also holds how high the body bends (`hinge`), how wide it stands (`stance`) and how far behind a second pair of legs follows (`hind`, Vesper). The page reads the same row (`bodiesOf`, 43 numbers from `titanBuild`): moves ask it for shoulders, arms and head, so never write a height into a move without `high(body, z)`. `stoop` stops before the head (`low`) meets the ground. Soles are 16 numbers a Titan and feet 12, for four legs. `Swell` makes a head bigger than its row of rings. Bellwether is its own design (belfry head, copper shoulder bells, bell in the chest). Keep it that way.
 - A step is 539 m and takes about 5.3 s, at the same speed over the ground as before. `gaitOf` in `public/giants.js` fills ten numbers a frame: weight shift, chest and hip roll and turn, step, gaze and lift. `Torso` in `source/titan-body.h` applies them while drawing, and `twist` in giants.js repeats the same sum for the page. Change both together.
 - `watch()` turns the head slowly toward a player close by. On an errand it looks its target, a player or another Titan, in the eye.
-- Nobody climbs a Titan and no key puts you on one. The only way up is its hand. After a look `minds` posts want 8 (`offer`), it kneels (`lay` in titan-moves.js) and rests its fingers in front of you. Whoever walks up them posts event 7, and the hand rises. All times of that are in `o.palm` (see the block "Its open hand" in giants.js), so everybody sees the same hand. It sets you down again after about two minutes, or sooner if you crouch (want 9). A drawn rifle, flying or a ruined right arm means no hand.
+- No key puts you on a Titan. The only way up is its hand. After a look `minds` posts want 8 (`offer`), it kneels (`lay` in titan-moves.js) and rests its fingers in front of you. Whoever walks up them posts event 7, and the hand rises. All times of that are in `o.palm` (see the block "Its open hand" in giants.js), so everybody sees the same hand. It sets you down again after about two minutes, or sooner if you crouch (want 9). A drawn rifle, flying or a ruined right arm means no hand.
 - `public/titan-air.js` hangs the clouds around a Titan: soft sprites for `puffs.js`, worked out from the shared clock, lit by where the sun stands, thinned in front of the face and on computers without a graphics card. The engine still draws dust and falling earth.
 - `handPose` says where the hand is and how it slopes, `handSpot` and `onHand` turn a place on it into the world and back. `step` boards, `ride` walks, `dismount` leaves. A bed for the hand (`bedAt`) must be dry and nearly flat; otherwise it walks on and tries again.
 - The neck is a curve (`Stance::along` in titan-forms.h) from the shoulders to the skull. `headOf` carries the head forward when it looks down, so it never meets the chest. The page asks the engine for the same place (`titanPose`, `titanHead`): eyes, jewel and gaze come from there. test-giants measures the clearance.
@@ -225,7 +267,9 @@ its own starts with the last choice. The shared world never takes a player's sky
 
 ## Titans · looking, striking and fighting
 
-- At the reins (`reins`, `steer`, `ridden` in giants.js, `titanMoves.helm`): every order is one shared event, want 10 (`ride`), with the place, the stride and, packed into `other`, heading (12 bits), strides a second times 60 (4 bits), 65536 for letting go and 131072 for somebody else on its hand. From there `helm` works out the next 51 seconds in fixed steps, so all players see the same walk, and stops by itself after 11 seconds without a new order. A Titan somebody drives belongs to nobody else (`locked`), and walks back to its route when it is let go.
+- From its palm a way leads over the arm and the shoulder, up the neck and onto the forehead (`roam` in giants.js). `titanRoad` gives ten points inside the limbs, `raised` moves them out to the skin once for each kind, and a place is how far along that line (`u`), how far around (`turn`) and how far out (`far`). So it holds while the limb swings. The skin is the drawn one: `Aside` in titan-forms.h draws the Titan once more beside the picture, `titanSkin` keeps the triangles within 52 m, eight times a second, and `titanRay` measures them. Low steps are walked, higher ones climbed, and on level parts a drop of more than 40 m stops you. `perch` puts whoever lets go of the reins on its forehead. Checked by source/test-titan-climb.mjs.
+- A swinging foot clears the highest ground between its two prints (`ridge`), for Titans on their own and with a rider.
+- At the reins (`reins`, `steer`, `ridden` in giants.js, `titanMoves.helm`): every order is one shared event, want 10 (`ride`), with the place, the stride and, packed into `other`, heading (12 bits), strides a second in steps of a sixth of its own cruise (`BEAT`, 4 bits, so a full stick is exactly the pace it walks at alone), 65536 for letting go and 131072 for somebody else on its hand. From there `helm` works out the next 51 seconds in fixed steps, so all players see the same walk, and stops by itself after 11 seconds without a new order. A Titan somebody drives belongs to nobody else (`locked`), and walks back to its route when it is let go.
 - alpine.js picks the drawing path by the height of the lens (`config[2]`), as the engine does. By the height of the player the sky and the ground froze when a camera stood more than 210 m above whoever it follows.
 - All they fight with is their bodies: no rocks, no bombs, no beams, no lightning (Nathan, build 392 had energy and it went). `minds` in `public/giants.js` decides what one wants: come over and look (`look`), come for whoever shot it, from however far (`hunt`), strike (`hammer`, `both`, `sweep`, `stomp`, or `swat` at a ship), box another Titan (`punch`, `hook`, `slam`) or meet one (`duel`). Without a head it doesn't know who shot it. Bellwether (`gentle`) never strikes a player, but holds its own in a duel.
 - Every wish is one shared event, `[14, titan, want, x, y, z, other]`, posted by the player it is about. In a duel z is the seed, plus one when the two are friends, and `other` the second Titan. Everything after that follows from the event, so nothing else is sent. `worker/session.js` checks its shape. A new wish goes at the end of `WANTS`, with the range there.
@@ -340,6 +384,14 @@ its own starts with the last choice. The shared world never takes a player's sky
 - A rock has only one shape, for the eye and for the boot: `stoneTop` asks `m.rockTread`. The radius and height in `contactSites` only say that one is near. Never stand on a dome made from them.
 - Villagers and other people step onto rocks up to 54 cm in `walkActor` (trail.js), slow down for them, and `bootSupport` in earth.cpp lifts their boots early.
 - Tests: `source/test-planted.mjs`, `source/test-weight.mjs`, `source/test-step-up.mjs`.
+
+## Build 412 · Events that set off events
+
+- One engine for rules: `gameRun` and `createCast` now also play records of the open world (`public/directors.js`, data in `public/director-list.js`). `games.host(cast)` lets `games.js` draw, aim at and move the things they bring; `casts()` there is the list of who is on stage. They are off stage while a game runs.
+- New signals: `first` (`sight` in `wild.js`, silent while a save loads), `saw` (`onlookers` in `signals.js`, reads `wildMotives.of`), `wet`, `dry`, `due` and `reached` for `narrator.watch` (`game-cast.js`), `event` (`event-atlas.js` for world events, `happenings.js` for named ones).
+- Named events are shown only through `event-watch.js`, `event-atlas.js` and the row under the map. Don't build another display.
+- `signals.sample` has one driver at a time: `games.step` while a game plays, otherwise `directors.step`.
+- Format and limits: docs/games.md, "One thing sets off another" and "Rules outside a game". Test: `node source/test-directors.mjs`. Nothing is saved.
 
 ## Build 331 · rain, soil and rivers as dated layers
 
@@ -616,15 +668,17 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 
 ## Music that follows the moment
 
-- `public/moment.js` sums up the present in five values: `danger`, `hush`, `after`, `light`, `place`. Each entry of `senses` reads one part of the world. A new hazard gets a line there. It names no creature: `trail.threat` covers every animal that hunts, guards or was provoked.
-- A game, town or creature adds its own with `signals.report('mood',{from,danger,seconds})`. It ends by itself after `seconds`.
-- `public/music.js` plays. `moods` is data: chords, pace, voices, and how long it plays and rests. All calm chords share one scale (G major, like the village bells) so any mood can follow any other. Danger is a second layer over it: bows from .08, a pulse from .3, a chase from .55.
-- A clock comes and goes under every mood (`tick` in `moods`: seconds, pitch, level, which of `clocks`). Nathan liked it but found it too much all the time, so it plays in passages of 9 to 20 s with 28 to 65 s between them. Each picks another rhythm from `beats`, swells and fades, and some run down. Fear brings the next one sooner, and in a chase it takes turns with the drums.
-- When something big happens, one deep sound modelled on the Titans' voices and footsteps answers it: `hits` in `music.js`, several versions of `omen`, `blow`, `arrival`, `turn` and `over`. `spare` holds how long each kind waits before it may sound again. Keep them rare. The clock stops and the calm steps back while one rings.
+- `public/moment.js` sums up the present: `danger`, `pull`, `hush`, `after`, `light`, `place`, and `fuse` while something very large is about to strike. `pull` is how close something great is, threat or not: a Titan, a tornado, a wall of dust, a planet you fall towards. Each entry of `senses` reads one part of the world, and the first to name a `place` wins. A new hazard gets a line there. It names no creature: `trail.threat` covers every animal that hunts, guards or was provoked.
+- A game, town or creature adds its own with `signals.report('mood',{from,danger,pull,seconds})`. It ends by itself after `seconds`.
+- `public/music.js` makes everything up as you play, from clocks, wind and the Titans' own voices. There is no tune. Nathan picked this from sketches after disliking a flute and harp theme, a heartbeat theme, an organ and a guitar. Don't bring those back.
+- `heat` (0 to 1) is the larger of the place's own, `danger` and `pull`. It sets the tempo (`pace`, at most a sprinting heart, 152 a minute), how many clocks run, and how often and how loudly a Titan speaks. `parts` is data: a new place is one line there and one in `senses`.
+- Ticks must stay subtle, not quiet: `soft_tick` in the bank rounds their edge. Where it is calm the clock comes and goes, and whole parts rest.
+- Space has its own kind (`kin:'drums'`): skin drums, wood and low chants, quicker as a planet comes closer.
+- When something big happens, one deep sound answers it: `hits` in `music.js`, several versions of `omen`, `blow`, `arrival`, `turn` and `over`. `spare` holds how long each kind waits before it may sound again. Keep them rare. The clock stops while one rings.
 - `turns` and `watcher` in `moment.js` find big things by comparing two looks at the world, and tell them as the signal `drama`. Anything may add its own: `signals.report('drama',{from,what,power})`. A `blow` is heard with the sound of a blast, never before it. Nothing else sounds during `hush`.
-- `hush` closes the music from about 5 s before a bomb or meteor lands until 9 s after its sound arrives. No note starts in between.
+- Before a bomb or meteor (`fuse`, 15 s) everything stops but light ticks of a small watch (`countdown`), and the last 3 s are silent, as Nathan asked. `hush` keeps the music closed until 9 s after the sound arrives. No note starts in between.
 - Notes come from `public/audio/score.mp3`, made by `python3 source/score-bank.py`. It is fetched only once sound is on and the volume is above 0. A note is one buffer and one gain, with its room already in it, so keep filters and effects out of `note`.
-- Nathan did not want a piano or a small repeated tune. Keep voices bowed, blown or struck, and let `song` wander.
+- `node source/bench-loudness.mjs 'music near' --wav DIR` renders coming close to a Titan, a tornado and a planet.
 - The volume is a setting of this browser (`nmc.music`), never part of a save.
 - Run `node source/test-music.mjs` and `node source/bench-loudness.mjs music`.
 
@@ -925,7 +979,7 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 ## Co-op: what friends share
 
 - `/api/crew` answers 400 to a request it can't read, and stores none of it. `crewRefused` in `public/coop.js` then sends no poses for a few seconds, then one queued action at a time, and drops only the one at fault (`forge.refuse`, `liveWorld.refuse`). Before this one bad number ended the connection for good. Anything new in the packet still needs its check in `worker/session.js` first.
-- Optional parts of a pilot's snapshot are 21 motion, 22 the vehicle being driven, 23 standing vehicles, 24 the stance, 25 the way since the last check-ins and 26 the wood in both arms. On foot, value 13 is the heading of the parked ship, or 99 for none on this ground.
+- Optional parts of a pilot's snapshot are 21 motion, 22 the vehicle being driven, 23 standing vehicles, 24 the stance, 25 the way since the last check-ins, 26 the wood in both arms and 27 the player's markers. On foot, value 13 is the heading of the parked ship, or 99 for none on this ground.
 - `public/crew-motion.js` makes friends move evenly. Each game records its own walker every 62 ms: place, heading, speed and the whole pose its player would see from outside (`takeBody` in `alpine.js`, 120 numbers, sent as changes). Each check-in carries the last two stretches. The other games play it back on the sender's clock, 0.4 to 0.7 s late, wait when nothing newer has arrived, and never jump except for travel. Read a friend's place with `crewMotion.pose(peer)`, not from `peer.a`.
 - `crewRig` in `earth.cpp` puts `summits::friendBody` on the pilot rig, so a new pose or tool shows for friends by itself. A new number the pose needs takes a free slot after 114: 105 to 107 are how the axe and the longsword strike, 108 to 114 are what both arms hold (`carry::cargo`).
 - `inHands` in `camp.js` is the wood a player carries, measured from the feet. Friends draw it there and leave out the pieces it came from (`guestHolds`). A plan for a new piece stays private.
