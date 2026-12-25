@@ -681,7 +681,7 @@ function draw(){
  globalThis.worldEvents?.guide?.(p)
  if(typeof trail!=='undefined')trail.draw(p)
  globalThis.fieldGuide?.frame?.(p)
- globalThis.marksman?.draw(p);globalThis.games?.marks(p)
+ globalThis.marksman?.draw(p);globalThis.games?.marks(p);globalThis.recipePin?.frame(p)
  if(typeof giants!=='undefined')giants.draw(p)
  speedFX(p)
  if(!s.trip&&!s.walk)entry(p)
