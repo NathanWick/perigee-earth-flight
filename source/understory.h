@@ -682,7 +682,4 @@ float rockContact(double x,double y,float w,float threshold,float floor){
  });
  return threshold<0?highest:found;
 }
-API(rockTread) float rockTread(double x,double y,float z){
- return rockContact(x,y,.085f,-1,z);
-}
 }

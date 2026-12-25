@@ -165,55 +165,86 @@ const park=(()=>{
   if(Number.isFinite(drop)&&drop<=z&&drop>z-12)Object.assign(r.journey,{drop,fall:0})
   return true
  }
- // Only search when blocked. Share the short-range avoidance budget with
- // followers so a herd meeting one trunk cannot cause 500 searches at once.
- let detours=0
- function beginWalk(){detours=4}
- // Search outwards from the exact blocked position. Testing cell centres
- // alone misses narrow posts and can repeatedly choose the same blocked edge.
- function detour(r,goal,probe,blocked){
-  const [x,y]=goal,origin={x:r.x,y:r.y,z:r.floor,i:0,k:0}
-  const queue=[origin],seen=new Set([0])
-  const dist=p=>Math.hypot(x-p.x,y-p.y)
-  let best=origin,range=dist(origin)
-  const limit=Math.max(0,range-2.1)
-  outer:for(let n=0;n<queue.length&&n<600;n++){
-   const p=queue[n]
+ // Only search when blocked. All walkers share a number of steps per frame, so a
+ // herd meeting one trunk cannot cause 500 searches at once.
+ let detours=0,eyeX=0,eyeY=0
+ // Far from the player nobody sees them, so they go straight on and cost little.
+ // One that is inside something when the player comes near walks out of it.
+ const unseen=r=>watching!==r&&Math.max(Math.abs(r.x-eyeX),Math.abs(r.y-eyeY))>130
+ function beginWalk(){detours=30;fitOut();[eyeX,eyeY]=alpine.local(s)}
+ // How many pens each garden holds. The engine draws them and makes them solid.
+ function fitOut(){
+  if(stalls)for(let i=0;i<types.length;i++)stalls[i]=companions.reserved(i)||herd.reserved(i)?capacity(i):0
+ }
+ // Search from the exact blocked position, the most promising spot first.
+ // Testing cell centres alone misses narrow posts and can repeatedly choose the
+ // same blocked edge. A long search goes on in the next frame, so a crowd at a
+ // fence never costs one frame everything. Returns the path once it is done.
+ function detour(r,goal,probe,blocked,cell){
+  const j=r.journey,[x,y]=goal
+  let q=j.search
+  if(!q||q.x!==x||q.y!==y||q.cell!==cell||q.fromX!==r.x||q.fromY!==r.y){
+   const range=Math.hypot(x-r.x,y-r.y),origin={x:r.x,y:r.y,z:r.floor,i:0,k:0,far:0,cost:range,from:null}
+   q=j.search={x,y,cell,fromX:r.x,fromY:r.y,blocked,open:[origin],seen:new Set([0]),best:origin,range,limit:Math.max(cell*.75,range-2.1),spent:0}
+  }
+  while(q.open.length&&q.spent<320&&q.range>q.limit){
+   if(detours<=0)return null
+   detours--;q.spent++
+   let n=0
+   for(let i=1;i<q.open.length;i++)if(q.open[i].cost<q.open[n].cost)n=i
+   const p=q.open[n];q.open[n]=q.open.at(-1);q.open.pop()
    for(const [u,v] of [[1,0],[-1,0],[0,1],[0,-1]]){
-    const i=p.i+u,k=p.k+v,key=i*256+k
-    if(seen.has(key)||!n&&blocked&&Math.hypot(blocked[0]-r.x-u*.72,blocked[1]-r.y-v*.72)<.45)continue
+    const i=p.i+u,k=p.k+v,key=i*4096+k
+    if(q.seen.has(key)||!p.from&&q.blocked&&Math.hypot(q.blocked[0]-p.x-u*cell,q.blocked[1]-p.y-v*cell)<cell*.62)continue
     let z=p.z
-    for(let t=1;t<=8;t++){
-     z=probe(p.x+u*t*.09,p.y+v*t*.09,z)
+    for(let t=.12,a=p.x,b=p.y;t<cell+.01;t+=.12){
+     const c=p.x+u*t,d=p.y+v*t
+     z=probe(c,d,z,a,b)
      if(z==null)break
+     a=c;b=d
     }
     if(z==null)continue
-    const q={i,k,x:p.x+.72*u,y:p.y+.72*v,z,from:p}
-    queue.push(q);seen.add(key)
-    const d=dist(q)
-    if(d<range){range=d;best=q;if(range<=limit)break outer}
+    const a=p.x+cell*u,b=p.y+cell*v,d=Math.hypot(x-a,y-b),far=p.far+cell
+    const next={i,k,x:a,y:b,z,far,cost:d+.6*far,from:p}
+    q.open.push(next);q.seen.add(key)
+    if(d<q.range){q.range=d;q.best=next}
    }
   }
+  delete j.search
   const path=[]
-  while(best.from){
-   path.push([best.x,best.y])
-   best=best.from
-  }
+  for(let p=q.best;p.from;p=p.from)path.push([p.x,p.y])
   return path
  }
  function walk(r,mesh,time,delta){
-  const j=r.journey
+  const j=r.journey,far=unseen(r)
   let moved=0
   const pace=(2.35+1.1*Math.min(1,r.scale))*(.9+.2*(r.seed??r.temper??.5))
-  const radius=Math.max(.12,Math.min(.35,.29*r.scale))
+  const radius=Math.max(.1,Math.min(.35,.29*displaySize(r)))
   // A low animal must not climb onto a handrail while turning.
   const height=Math.max(1,Math.min(1.65,r.scale*1.15))
-  const floorAt=(x,y,floor=r.floor)=>{
-   const z=mesh.footing(x,y,floor+.81)
+  const roomy=(x,y,z)=>{
+   // Three rings, or a thin rail slips in between.
+   for(let i=0;i<12;i++){
+    const d=(i&1?-1:1)*radius*(i>7?.3:i>3?.6:1)
+    const h=mesh.footing(x+(i&2?0:d),y+(i&2?d:0),z+height+.2)
+    if(Math.abs(h-z)>.62)return false
+   }
+   return true
+  }
+  const loose=()=>far||j.free>0
+  // Somebody may have set a stone down around it. Then it walks out of it.
+  const inside=(mesh.rockTread?.(r.x,r.y,r.floor)??r.floor)>r.floor+.54
+  // Round stones, planks, rails and all that is solid, like everybody else.
+  // A low stone is a step up. `free` is for one that found no way at all.
+  const floorAt=(x,y,floor=r.floor,u=r.x,v=r.y)=>{
+   let z=mesh.footing(x,y,floor+.81)
+   if(!inside&&!loose())z=Math.max(z,mesh.rockTread?.(x,y,z)??z)
    const landing=floor>17&&z>=14.9||Math.abs(floor-10)<.3&&y< -77.5&&y> -79.5&&z>1
    if(z-floor>.82||floor-z>1.25&&!landing||mesh.ceiling(x,y,z+.01)<z+height)return
    const deck=x>210&&x<351&&y> -92&&y<81&&z>=9.9
-   if(!deck&&mesh.treeNear?.(x,y,radius))return
+   // Keep the flanks off railings and walls too, and the feet off the edge.
+   if(!loose()&&(deck||mesh.frameAt?.(x,y))&&!roomy(x,y,z)&&roomy(u,v,floor))return
+   if(loose()?!deck&&mesh.treeNear?.(x,y,radius):mesh.solidStep?.(u,v,x,y,z,radius))return
    return z
   }
   for(let left=delta;left>.00001;){
@@ -263,15 +294,31 @@ const park=(()=>{
    const u=r.x+dx*step/d,v=r.y+dy*step/d
    const z=floorAt(u,v)
    if(z==null){
-    if(detours&&!(j.wait>0)){
-     detours--
-     j.via=detour(r,dest,floorAt,j.via?.at(-1))
-     j.wait=j.via.length ? .3 : 1
+    // A turning point on the way can lie inside somebody's sleeping nook.
+    // A pen in the corner can have the garden's tree in it.
+    if(Math.hypot(dest[0]-r.x,dest[1]-r.y)<(j.points.length?3:1.5)&&mesh.solidHit?.(...dest,r.floor,radius,0)){
+     if(j.points.length)j.points.shift()
+     else j.free=2.5
+     j.via=null;continue
+    }
+    if(detours>0&&!(j.wait>0)){
+     // Look for a wide way first, then between the pens.
+     const way=detour(r,dest,floorAt,j.via?.at(-1),j.close?.24:.72)
+     if(!way)break
+     j.via=way
+     j.close=!j.via.length&&!j.close
+     j.wait=j.via.length ? .3 : j.close ? .1 : 1
     }else j.wait=Math.max(0,(j.wait||0)-dt)
+    // Walled in on every side, or the way home is built over. It must still
+    // arrive, so after a while it squeezes through for a few steps.
+    j.held=(j.held||0)+left+dt
+    if(j.held>12){j.free=2.5;j.held=0;j.via=null;j.wait=0}
     break
    }
    j.wait=0
    r.x=u;r.y=v;moved+=step
+   if(j.held)j.held=Math.max(0,j.held-step*.5)
+   if(j.free>0)j.free-=step
    if(r.floor-z>1.25){j.drop=z;j.fall=0;continue}
    r.floor=z
    r.visualZ=z+Math.max(-.38,Math.min(.38,r.visualZ-z))*Math.exp(-dt*14)
@@ -281,8 +328,8 @@ const park=(()=>{
  }
  function populate(x,y,time,push,range=67){
   if(Math.abs(x-280)>range+83||Math.abs(y)>range+98)return
+  fitOut()
   for(let i=0;i<types.length;i++){
-   if(stalls)stalls[i]=companions.reserved(i)||herd.reserved(i)?capacity(i):0
    const r=exhibit(i)
    if(!r)continue
    const [u,v]=center(r.house)

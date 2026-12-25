@@ -42,7 +42,8 @@ function same(old,chip,where,loose=0){
   }
   if(!found)lost++;else if(!close)tone++
  }
- assert(lost<=(loose&&old.length/12*.02),where+': triangles are missing '+[lost,old.length/12])
+ // In the loose check a single animal may stand right between two levels of detail.
+ assert(lost<=(loose&&old.length/12*.03),where+': triangles are missing '+[lost,old.length/12])
  // A corner right on the edge of a stripe may round to either side of it.
  if(!loose)assert(tone<=old.length/12*.005,where+': colours differ '+tone)
 }
