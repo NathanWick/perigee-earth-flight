@@ -1482,6 +1482,12 @@ Test the browser from an isolated profile. Run `node source/test-cabin.mjs`, `no
 
 Regenerate the catchments only from the original 262,067-segment survey in `a4f8957:public/drainage.bin`. Follow the header in `source/mountain-runoff.py` and rebuild the surface module. Use `source/junctions.py` with the 2024 Census TIGER/Line Maricopa County roads ZIP for the signs. Keep the drainage table, direction bits, chart texture layout and saved reach mapping in sync.
 
+## Rivers that meet
+
+- The survey describes some rivers twice, or stops one short of the river it joins. Such a pair overlaps on the ground without sharing a pin, so each had a water level of its own (272 m apart at Lesser Slave River and the Athabasca) and the land between became a cliff through the water. `source/confluences.mjs` finds every such overlap outside the home district and lowers the upper river to the lower one. Upstream it climbs back at 1.6% at most, or as steeply as it was. Lakes keep their level.
+- Only levels in `public/drainage.bin` change. Courses, widths and reach IDs stay, so dams and saves keep their addresses. The land beside a lowered river follows it, in existing worlds too (Nathan's decision, 2026-12-25). The nearest one is 570 km from the village.
+- After rebuilding the survey: `node source/confluences.mjs`, `python3 source/drain-directions.py`, `source/forge.sh`, then raise `drainage.bin?v=` in `chart.js`. A second run changes nothing. Test: `node source/test-confluences.mjs`.
+
 ## Weight, crashes and loose parts
 
 Vehicles use real numbers: mass, power, top speed and grip are in `specs` in
