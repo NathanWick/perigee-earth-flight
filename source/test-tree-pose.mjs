@@ -52,10 +52,19 @@ function worst(from,to){
  }
  return [Math.sqrt(max),sum/from.length]
 }
+// Dead wood has no crown and is a mesh of its own, so it may not stand nearby. The
+// planted tree itself has to be grown up.
+function living(y){
+ for(let dy=-15;dy<=15;dy+=3)for(let dx=-15;dx<=15;dx+=3){
+  const v=new Float32Array(m.memory.buffer,m.woodNear(X+dx,y+dy,m.elevation(X+dx,y+dy)),769)
+  for(let k=0;k<v[0];k++){const [stump,a,b,,h,lo,hi]=v.subarray(1+16*k,17+16*k);if(!stump&&(m.treeDead(hi*65536+lo,a,b)>=0||a===X&&b===y&&h<.9*H))return false}
+ }
+ return true
+}
 let checked=0
 for(let kind=0;kind<16;kind++){
- const y=Y0+40*kind
- if(!m.groundsTree(X,y,H,kind))continue
+ let y=Y0+40*kind
+ for(let k=0;k<60;k++,y+=7){m.clearGroundsTrees();if(m.groundsTree(X,y,H,kind)&&living(y))break}
  look(y-11)
  const before=shared(y-11,11)
  if(!before)continue

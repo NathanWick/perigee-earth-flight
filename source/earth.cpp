@@ -2223,9 +2223,11 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false
  if(!bake&&!stump&&(charred||succession::snag(id,x,y))){
   // The previous tree's haze must not bleach this one.
   fade=fog(d);
-  // Crushed wood that is rotting is brown, and burnt wood black.
-  const bool brown=fallen?!fallen->charred:fate.withered>=0;
-  const V stem=rgb(brown?0x75593f:0x352723),limb=rgb(brown?0x86694b:0x473630);
+  // Crushed wood that is rotting is brown, burnt wood black, and what died
+  // standing has the same bark as on the graphics card.
+  const bool brown=fallen?!fallen->charred:fate.withered>=0,black=fallen?fallen->charred:fate.dead&&!brown;
+  const V aged=succession::deadwood(id,mx(0,succession::deadFor(id,x,y)))*.74f;
+  const V stem=black?rgb(0x352723):brown?rgb(0x75593f):aged,limb=black?rgb(0x473630):brown?rgb(0x86694b):aged*1.12f;
   V a={u,v,z},b=a+V{0,0,.62f*ht};
   // Dead wood takes the axe like living wood: the same wound, and the same
   // clean break when it comes down.
@@ -3536,7 +3538,7 @@ API(moonDisc) U* moonDisc(float x,float y,float z,float radius){
 }
 void moonSky(){
  V ray=lunarRay;
- if(lunarRadius<=0||ray.z<=0)return;
+ if(lunarRadius<=0||ray.z<=.05f)return;
  V local=right*ray.x+up*ray.y+front*ray.z;
  float density=0,illum=0;
  float path=cloudfield::through(local,density,illum);
@@ -3545,14 +3547,17 @@ void moonSky(){
  constexpr int rings=23,segments=88;
  V prev[segments+1];
  U col[segments+1];
- V centre=ray*38500;
+ // One depth wherever it stands in the view. Nearer towards the corners, it
+ // would share the depth of the clouds hung in front of it and break into dots.
+ float away=38500/ray.z;
+ V centre=ray*away;
  for(int j=0;j<=rings;j++){
   V a={},b={};U ca=0,cb=0;
   float r=float(j)/rings;
   for(int i=0;i<=segments;i++){
    float t=(i%segments)*(TAU/segments);
    float x=cos1(t)*r,y=sin1(t)*r;
-   V pos=centre+V{x,y,0}*(38500*lunarRadius);
+   V pos=centre+V{x,y,0}*(away*lunarRadius);
    // The last sample is just inside the antialiased limb.
    U tex=moonPixels[int(96-y*95)*192+int(96+x*95)];
    U c=pack(mix(sky,unpack(tex),trans));
@@ -3577,7 +3582,7 @@ void nightSky(){
   if(d.z<.015f)continue;
   V p={dot(d,right),dot(d,up),dot(d,front)};
   if(p.z<0||ab(p.x)>p.z*aspect+.06f||ab(p.y)>p.z*viewScale+.06f)continue;
-  p=p*43000;
+  p=p*(43000/mx(p.z,.05f));
   float intensity=amount*sm(0,.17f,d.z);
   float l=rand1(j+312);
   U color=pack(mix(V{8,18,41},V{214,232,255},intensity*(.26f+.74f*l)));
