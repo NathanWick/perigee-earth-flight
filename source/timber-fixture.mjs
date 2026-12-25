@@ -14,7 +14,7 @@ const run=()=>{
  const events={},el={},$=id=>el[id]??=stub()
  $('toolTabs').children=[stub(),stub(),stub()]
  return Function('wasm','c','$','document','window','canvas','localStorage','handlers',`
- const trials=globalThis.testTrials??={timber:true};let trail,audio=false,panel='',paused=false,joined=false,festive=true,pad={using:false,legend:k=>k},s,notice
+ const trials=globalThis.testTrials||{timber:true};let trail,audio=false,panel='',paused=false,joined=false,festive=true,pad={using:false,legend:k=>k},s,notice
  function notify(t){notice=t}
  function menu(v){paused=v}
  `+code.replace('let m,config,nHull','let m=wasm,config=c,nHull')+`

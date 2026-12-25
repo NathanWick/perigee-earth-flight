@@ -2,7 +2,8 @@
 // standard ones, which never wear. What is saved is one more entry in the pack,
 // and packs from before it, or with nonsense in it, still open.
 import assert from 'node:assert/strict'
-import {game,data,restore} from './timber-fixture.mjs'
+globalThis.testTrials={timber:true}
+const {game,data,restore}=await import('./timber-fixture.mjs')
 const kit=game.kit,pack=kit.goods,care=globalThis.toolCare,{grades}=makings.care,byGrade=Object.fromEntries(grades.map(g=>[g.key,g]))
 const bag=()=>JSON.parse(data.get('perigee.pack.v1')),$=key=>game.$('make'+key),near=(a,b)=>assert(Math.abs(a-b)<1e-9,a+' is '+b)
 globalThis.room=''
