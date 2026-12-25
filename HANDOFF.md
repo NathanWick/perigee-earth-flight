@@ -135,8 +135,17 @@ These skins are still built on the processor; `source/test-body-chip.mjs` allows
 - An animal keeps to its drive (`Agent::drive`) unless something else weighs .06 more. `wildMotives.of(id)` shows the weights, the drive it follows, and `threat`, whom it feared in the last 12 seconds.
 - `urges.add(who, to, seconds, {rank, owner})` in `public/urges.js` puts something into the list of an animal, a pet or a herd, and returns the undo. `to` is `{go: 'home'}`, `{go: {x, y}}` or `{stay: true}`. The rank is weighed like any other need, so danger may still interrupt. Never saved. Wild animals ignore it in shared rooms. `things.home(kind, o)` says where the home of anything is.
 - The page has the same rule in `public/decide.js`: `decide.pick` for people (`live()` in trail.js, docs/characters.md) and the weights of cars (`wants` in routines.js), `decide.penned` for exhibits (sanctuary.js, commons.js) and `decide.slot` for farm herds and Critterton. Penned animals follow the clock, so everyone sees the same. A place only lists where one eats, drinks, rests, looks out and plays. People and cars have their rows in `others` in natures.mjs.
+- Titans use `decide.pick` too: `minds` in giants.js for those on legs, `wish` in titan-worm.js and titan-wings.js. Their rows are `titan 0` to `titan 5` in `others` in natures.mjs, a new kind without one takes `titan`. The round is the drive `rest`, a rival's country and anger `defend`, coming to look `look`, friends and the open hand `company`. How long it leaves you alone follows from these weights: about 4 to 6 minutes, by kind and by Titan. They think ten times a second. `things.mind('titan',o)` lists it, and `urges.add('titan '+id, ...)` sends one somewhere (not in shared rooms).
 - `public/wayfinder.js` is the one way round obstacles for pets, herds and zoo animals (`begin`, `walk`).
 - Run `node source/test-natures.mjs`, `node source/test-urges.mjs` and `node source/test-wild-social.mjs` (not part of `npm test`).
+
+## What animals eat and leave
+
+- `source/grazing.h` remembers where grass was eaten: one record for each patch of 2 m, with what is missing and since when. `left` works out from that how much stands there now. It is back after about 6 days while grass grows well, and much later in the cold. 4,096 patches, for the session only, never saved or sent to other players.
+- `grazing::bite` is called where an animal of the engine eats grass (`act` in minds.h, away.h). A meal leaves one or two patches short. `forageAt` finds no grass in a patch with less than 30 percent, so animals move on. Leaves, fallen seeds and crops are not touched by this.
+- `thatch::at` (sward.h) and the grass of `visualPass` stand lower there. The field on the graphics card reads one block again every few frames, so a bitten patch shows within about 20 seconds.
+- Droppings and urine follow from the meals (`digest` in public/wildlife-clock.js, by `matter.pass`): 60 percent of the food and 55 percent of the water come out again, the body keeps the rest. A dropping is as big as what it carries. It feeds the patch it falls on (`grassFed`). What is on its way is not saved, and the rows of droppings in a save have not changed.
+- Run `node source/test-grazing.mjs` and `node source/test-life-cycle.mjs`.
 
 ## Rocks, planks and the walk to the zoo
 

@@ -1205,87 +1205,124 @@ const giants=(()=>{
   letGo(o,t)
  }
  // What this player's own presence does to the Titans around.
+ // What each of them wants most, by the one rule in decide.js. Its row in
+ // source/natures.mjs says how curious or fierce its kind is, its number says
+ // where in that range it stands. Everybody posts wishes for the ones nearby,
+ // and the shared event decides what happens.
+ const mindOf=kind=>natures.of('titan '+kind)?'titan '+kind:'titan'
+ // How much it minds a rival in its country, as time since the last fight goes by.
+ const proud=(o,t)=>decide.weight(mindOf(o.kind),o.id,'defend',(t-o.fought)/520)>decide.weight(mindOf(o.kind),o.id,'rest',0)
+ let thought=-1e9
  function minds(t,x,y){
   for(const o of near){
    abandon(o,t)
    if(t-o.moves.at(-1)?.t>32&&!busy(o,t))o.moves.length=0
   }
   if(watching||paused||(s.body||0)!==(globalThis.groundId||0)||s.trip||s.homing||s.launch)return
+  // Ten times a second is often enough to change a mind of that size.
+  if(t>=thought&&t<thought+.1)return
+  thought=t
   const ask=(o,want,at,other=0)=>G.ask(o,want,at,other),away=!!globalThis.livingClock?.away&&!driven&&!held()
   if(away)for(const o of near)forget(o,t)
-  const free=o=>o.hp&&!o.mover&&!small(o)&&!o.air&&!locked(o,t)&&(o.born<0||t-o.born>settle+2)&&!o.palm&&!o.gear&&t-(o.given??-1e9)>60
+  const settled=(o,wait=2)=>o.born<0||t-o.born>settle+wait
+  const able=o=>o.hp&&!o.mover&&!small(o)&&!o.air&&!locked(o,t)&&settled(o)&&!o.palm
+  const free=o=>able(o)&&!o.gear&&t-(o.given??-1e9)>60
   // Two in the same country settle who owns it.
-  const rivals=near.filter(o=>free(o)&&o.d<6500&&t-o.fought>240&&t-o.wrath>0&&!(busy(o,t)&&o.errand.kind==='look'&&!o.errand.back&&steady(o,t)>o.errand.arrive))
+  const rivals=near.filter(o=>free(o)&&o.d<6500&&t-o.wrath>0&&!(busy(o,t)&&o.errand.kind==='look'&&!o.errand.back&&steady(o,t)>o.errand.arrive)&&proud(o,t))
   // Whoever is after this player has their friends to reckon with.
-  const able=o=>o.hp&&!o.mover&&!small(o)&&!o.air&&!locked(o,t)&&(o.born<0||t-o.born>settle+2)&&!o.palm
   const menace=!away&&near.find(o=>able(o)&&!friend(o)&&(o.prey===pilotId&&t<o.wrath||driven&&o.rival?.id===driven.id&&t<o.rival.until))
   const champion=menace&&near.filter(o=>o!==driven&&able(o)&&friend(o)&&t-o.fought>30&&Math.hypot(o.x-menace.x,o.y-menace.y)<7500).sort((a,b)=>Math.hypot(a.x-menace.x,a.y-menace.y)-Math.hypot(b.x-menace.x,b.y-menace.y))[0]
-  if(champion||rivals.length>1){
-   let best=champion?{a:champion,b:menace}:null
-   if(!best)for(const a of rivals)for(const b of rivals)if(a.id<b.id){const d=Math.hypot(a.x-b.x,a.y-b.y);if(d<7500&&d>700&&(!best||d<best.d))best={a,b,d}}
-   if(best){
-    // Halfway, but never right on top of the player.
-    const {a,b}=best,pals=!champion&&kin(a,b);let u=(a.x+b.x)/2,v=(a.y+b.y)/2
-    // The player watches from the side, never between them.
-    const w=Math.atan2(b.y-a.y,b.x-a.x),off=(u-x)*-Math.sin(w)+(v-y)*Math.cos(w),keep=pals?700:1250,push=Math.max(0,keep-Math.abs(off))*(off||Math.cos(s.yaw)*Math.cos(w)-Math.sin(s.yaw)*Math.sin(w)<0?off<0?-1:1:1)
-    u-=push*Math.sin(w);v+=push*Math.cos(w)
-    return ask(a,'duel',[u,v,Math.random()+pals],b.id)
-   }
+  let bout=champion?{a:champion,b:menace}:null
+  if(!bout)for(const a of rivals)for(const b of rivals)if(a.id<b.id){const d=Math.hypot(a.x-b.x,a.y-b.y);if(d<7500&&d>700&&(!bout||d<bout.d))bout={a,b,d}}
+  // Halfway, but never right on top of the player.
+  function meet(){
+   const {a,b}=bout,pals=!champion&&kin(a,b);let u=(a.x+b.x)/2,v=(a.y+b.y)/2
+   // The player watches from the side, never between them.
+   const w=Math.atan2(b.y-a.y,b.x-a.x),off=(u-x)*-Math.sin(w)+(v-y)*Math.cos(w),keep=pals?700:1250,push=Math.max(0,keep-Math.abs(off))*(off||Math.cos(s.yaw)*Math.cos(w)-Math.sin(s.yaw)*Math.sin(w)<0?off<0?-1:1:1)
+   u-=push*Math.sin(w);v+=push*Math.cos(w)
+   ask(a,'duel',[u,v,Math.random()+pals],b.id);return true
   }
-  if(away)return
-  const ship=canFly(),eye=ship?pilot():[x,y,camera.z],ground=ship?eye:[x,y,m.terrainLevel(x,y)]
-  for(const o of [...near,...buried])if(o.mover&&o.hp)o.mover.wish?.(o,t,{x,y,ship,eye,ground},G)
-  if(!s.walk&&!ship&&!s.rover)return
+  const ship=canFly(),eye=ship?pilot():[x,y,camera.z],ground=ship?eye:[x,y,m.terrainLevel(x,y)],afield=!away&&(s.walk||ship||s.rover)
+  if(!away)for(const o of [...near,...buried])if(o.mover&&o.hp)o.mover.wish?.(o,t,{x,y,ship,eye,ground},G)
   // A Titan on its way doesn't walk into the one this player rides: it stops
   // before it, eye to eye, for as long as that one is in its way. Struck by it, it answers in kind.
   const walks=o=>pacing(o,t,whereabouts(o,t))>.01&&!(busy(o,t)&&(o.errand.steps||o.errand.foe===driven.id))
   const done=o=>busy(o,t)&&o.errand.foe===driven.id&&o.errand.ready&&(steady(o,t)>o.errand.end-3||steady(o,t)>o.errand.ready+.6&&Math.abs(Math.hypot(o.x-driven.x,o.y-driven.y)/closest(o,driven)-1)>.12)
-  if(driven&&!driven.mover)for(const o of near)if(o!==driven&&able(o)&&(walks(o)||done(o))){
-   const [u,v]=around(o,driven.x,driven.y,0);if(Math.hypot(u,v)*o.k<1.6*closest(o,driven)&&u>0&&Math.abs(v)<1.1*u)ask(o,'hunt',[driven.x,driven.y,m.terrainLevel(driven.x,driven.y)],driven.id)
+  function face(o){
+   if(!able(o)||!walks(o)&&!done(o))return null
+   const [u,v]=around(o,driven.x,driven.y,0);if(Math.hypot(u,v)*o.k>=1.6*closest(o,driven)||u<=0||Math.abs(v)>=1.1*u)return null
+   ask(o,'hunt',[driven.x,driven.y,m.terrainLevel(driven.x,driven.y)],driven.id);return true
   }
-  if(driven&&!driven.mover)for(const o of near){
-   const q=o.rival;if(o===driven||!o.hp||o.mover||small(o)||q?.id!==driven.id||t>q.until||locked(o,t)||t<(o.spent||0)||walks(o))continue
-   const last=lastBlow(o);if(last&&t<last.t+moveKinds[last.kind].end+.5)continue
-   const to=chest(driven),at=around(o,...to),far=Math.hypot(at[0],at[1])*o.k,r=Math.random();if(far>5000*o.k)continue
+  function fight(o){
+   const q=o.rival;if(q?.id!==driven.id||t>q.until)return null
+   if(locked(o,t)||t<(o.spent||0)||walks(o))return true
+   const last=lastBlow(o);if(last&&t<last.t+moveKinds[last.kind].end+.5)return true
+   const to=chest(driven),at=around(o,...to),far=Math.hypot(at[0],at[1])*o.k,r=Math.random();if(far>5000*o.k)return null
    if(far>1.16*closest(o,driven)||Math.abs(Math.atan2(at[1],at[0]))>.5){if(!(busy(o,t)&&o.errand.kind==='hunt'&&!o.errand.leaving&&steady(o,t)<(o.errand.ready??o.errand.arrive)+1)){o.spent=t+1;ask(o,'hunt',[driven.x,driven.y,m.terrainLevel(driven.x,driven.y)],driven.id)}}
    else if(ask(o,r<.6?'punch':r<.82?'hook':'slam',to,driven.id))o.spent=t+3+2.5*r
+   return true
+  }
+  // After this player, who shot at it.
+  function chase(o){
+   const last=lastBlow(o)
+   if(locked(o,t)||last&&t<last.t+moveKinds[last.kind].end+.4)return true
+   const at=around(o,...eye),far=Math.hypot(at[0],at[1]),off=Math.abs(Math.atan2(at[1],at[0])),r=Math.random()
+   if(ship){
+    // Within its arms it swats. It walks after one that stays low.
+    if(far<560&&far>60&&at[2]>150&&at[2]<1290&&off<1.5)ask(o,'swat',lead(eye))
+    else if(far>=560&&o.d<4200&&at[2]<1700&&!o.air&&!(busy(o,t)&&!o.errand.leaving&&steady(o,t)<o.errand.arrive))ask(o,'hunt',[x,y,m.terrainLevel(x,y)])
+    return true
+   }
+   if(present(o,t)){
+    if(steady(o,t)<o.errand.arrive+.3)return true
+    if(far<285&&off<1.7){ask(o,'stomp',ground);return true}
+    if(far>=230&&far<620&&off<1.05){ask(o,far<330?r<.5?'stomp':'hammer':r<.45?'hammer':r<.7?'both':'sweep',ground);return true}
+   }
+   const going=busy(o,t)&&!o.errand.leaving&&steady(o,t)<o.errand.arrive&&o.errand.kind==='hunt'&&Math.hypot(o.errand.target[0]-x,o.errand.target[1]-y)<190*o.k
+   if(!going&&!o.air&&o.d<reach+300)ask(o,'hunt',ground)
+   return true
+  }
+  // Once it has had a good look at you it may lay its hand down for you.
+  function offer(o){
+   if(o.palm)return true
+   if(!s.walk||s.climb||s.wings||trail.rifle||!o.condition[3]||t-o.met>=240||t-(o.given??-1e9)<=150||rivals.length>1||o.d>=1100*o.k||
+     !(busy(o,t)?o.errand.kind==='look'&&present(o,t)&&steady(o,t)>o.errand.end-5:t-o.met<130)||(s.v||0)>=14||t-(o.sought??-1e9)<=2.5)return null
+   o.sought=t;const way=stand(o,t,x,y);if(way==null)return null
+   ask(o,'offer',[x,y,way]);return true
   }
   for(const o of near){
-   if(!o.hp||o.mover||small(o)&&(ship||o.d>75)||held())continue
-   // Friends come along. Beside one that is ridden they stay on their feet.
-   if(friend(o)&&!o.gear&&o!==driven&&able(o)&&!busy(o,t)&&!ship&&o.d>(driven?1900:1300)*o.k&&t-o.met>(driven?20:40)&&(o.born<0||t-o.born>settle+3)&&ask(o,'look',ground,driven?2:1))continue
-   if(driven)continue
-   const angry=o.prey===pilotId&&t<o.wrath&&!sorts[o.kind].gentle&&!small(o)
-   const last=lastBlow(o),ready=!locked(o,t)&&!(last&&t<last.t+moveKinds[last.kind].end+.4)
-   if(angry&&ready){
-    const at=around(o,...eye),far=Math.hypot(at[0],at[1]),ahead=Math.abs(Math.atan2(at[1],at[0]))
-    if(ship){
-     // Within its arms it swats. It walks after one that stays low.
-     if(far<560&&far>60&&at[2]>150&&at[2]<1290&&Math.abs(Math.atan2(at[1],at[0]))<1.5)ask(o,'swat',lead(eye))
-     else if(far>=560&&o.d<4200&&at[2]<1700&&!o.air&&!(busy(o,t)&&!o.errand.leaving&&steady(o,t)<o.errand.arrive))ask(o,'hunt',[x,y,m.terrainLevel(x,y)])
-     continue
-    }
-    if(present(o,t)){
-     const off=Math.abs(Math.atan2(at[1],at[0])),r=Math.random()
-     if(steady(o,t)<o.errand.arrive+.3)continue
-     if(far<285&&off<1.7){ask(o,'stomp',ground);continue}
-     if(far>=230&&far<620&&off<1.05){ask(o,far<330?r<.5?'stomp':'hammer':r<.45?'hammer':r<.7?'both':'sweep',ground);continue}
-    }
-    const going=busy(o,t)&&!o.errand.leaving&&steady(o,t)<o.errand.arrive&&o.errand.kind==='hunt'&&Math.hypot(o.errand.target[0]-x,o.errand.target[1]-y)<190*o.k
-    if(!going&&!o.air&&o.d<reach+300)ask(o,'hunt',ground)
-    continue
-   }
-   if(t<o.wrath||ship||o.air||locked(o,t))continue
-   // Once it has had a good look at you it may lay its hand down for you.
-   if(s.walk&&!s.climb&&!s.wings&&!trail.rifle&&o.condition[3]&&t-o.met<240&&t-(o.given??-1e9)>150&&rivals.length<2&&o.d<1100*o.k&&
-     (busy(o,t)?o.errand.kind==='look'&&present(o,t)&&steady(o,t)>o.errand.end-5:t-o.met<130)&&(s.v||0)<14&&t-(o.sought??-1e9)>2.5){
-    o.sought=t;const way=stand(o,t,x,y);if(way!=null){ask(o,'offer',[x,y,way]);continue}
-   }
+   if(!o.hp||o.mover)continue
+   const looking=busy(o,t)&&o.errand.kind==='look'&&!o.errand.leaving&&Math.hypot(o.errand.target[0]-x,o.errand.target[1]-y)<2500*o.k,angry=o.prey===pilotId&&t<o.wrath&&!sorts[o.kind].gentle&&!small(o)
+   const calm=afield&&!driven&&!held()&&!angry&&!(small(o)&&(ship||o.d>75))&&!(t<o.wrath||ship||o.air||locked(o,t))
    // One whose speed somebody is trying out keeps going.
-   if(busy(o,t)||o.gear||t-(o.given??-1e9)<60)continue
-   // It has seen you. It comes over, or a small one just stops.
-   if(t-o.met>(small(o)?150:260)&&(o.born<0||t-o.born>settle+3)&&o.d<(small(o)?26:2300*o.k)&&rivals.length<2)ask(o,'look',ground)
+   const idle=!busy(o,t)&&!o.gear&&t-(o.given??-1e9)>=60
+   const pal=afield&&!held()&&friend(o)&&!o.gear&&o!==driven&&able(o)&&!ship&&settled(o,3)&&(looking&&o.errand.deep===0||!busy(o,t)&&o.d>(driven?1900:1300)*o.k&&t-o.met>(driven?20:40))
+   const told=o!==driven&&able(o)&&!driven&&typeof urges!=='undefined'&&!(typeof room!=='undefined'&&room)&&urges.top('titan '+o.id)
+   // Where it was sent it looks around as well, but not at you.
+   const looks=looking&&!told
+   const type=mindOf(o.kind),want=(name,drive,need,act)=>({name,type,seed:o.id,drive,need,act})
+   const list=o===driven?[]:bout&&o===bout.b?[want('Face its rival','defend',1,()=>true)]:[
+    bout&&o===bout.a&&want(champion?'Stand up for you':'Settle whose land this is','defend',1,meet),
+    !bout&&afield&&driven&&!driven.mover&&want('Stand its ground','defend',1,()=>face(o)??(small(o)?null:fight(o))),
+    !bout&&angry&&afield&&!driven&&!held()&&want('Come after you','defend',1,()=>chase(o)),
+    told&&{name:urges.wants('titan '+o.id)[0]?.name,weight:told.rank,act:()=>obey(o,told,t)},
+    pal&&want('Come along with you','company',.8,()=>{if(!busy(o,t))ask(o,'look',ground,driven?2:1);return true}),
+    calm&&want('Offer its hand','company',.9,()=>offer(o)),
+    // It has seen you. It comes over, or a small one just stops.
+    looks?want('Look at you','look',.9,()=>true):
+     calm&&idle&&settled(o,3)&&o.d<(small(o)?26:2300*o.k)&&rivals.length<2&&want('Look at you','look',(t-o.met)/(small(o)?360:640),()=>{ask(o,'look',ground);return true})]
+   // Its round of the country is what it does when nothing matters more.
+   list.push(want(o===driven?'Carry its rider':'Walk its round','rest',0,()=>true))
+   decide.pick(o,list)
   }
+ }
+ // A game or the engine wants it somewhere: it goes there and stays a while.
+ function obey(o,told,t){
+  const p=urges.place(told,{x:o.x,y:o.y,home:{x:o.homeX,y:o.homeY}});if(!p)return null
+  if(busy(o,t))return o.errand.kind==='look'||null
+  // Here already, or told to wait: it stops and looks ahead.
+  const near=told.to.stay||Math.hypot(p.x-o.x,p.y-o.y)<700*o.k,u=near?o.x+500*o.k*Math.cos(o.yaw):p.x,v=near?o.y+500*o.k*Math.sin(o.yaw):p.y
+  G.ask(o,'look',[u,v,m.terrainLevel(u,v)]);return true
  }
  // A little ahead of a ship, where it will be when the hand arrives.
  function lead(eye,wait=moveKinds.swat.hit){

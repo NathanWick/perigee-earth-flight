@@ -227,7 +227,7 @@ void minds::clearHabits(){
  social::meal={};nGuests=0;
  memset(thirst::fires,0,sizeof thirst::fires);
  memset(cache,0,sizeof cache);
- last=-10;
+ last=-10;grazing::clear();
 }
 // Move the zero of the engine clock and carry every remembered moment with
 // it, so no animal forgets its place, its needs or who frightened it.

@@ -2169,6 +2169,7 @@ namespace greens {bool live;int current;bool cushion(const framewood::Timber &q)
 #include "road-view.h"
 #include "woodcut.h"
 #include "succession.h"
+#include "grazing.h"
 #include "canopy.h"
 struct Fir{float x,y,h;};
 namespace stand {
@@ -2776,7 +2777,7 @@ void flora(){
   // Fields on warm ground stay green when wild grass has died back.
   float shoots=succession::shoots(x,y,z,succession::Grass);
   if(shoots<.8f&&(farmland::meadow(x,y)||townland::meadow(x,y)))shoots=.8f;
-  w*=succession::plant(id,x,y,0)*shoots;
+  w*=succession::plant(id,x,y,0)*shoots*mix(.3f,1,grazing::height(x,y));
   if(w<.001f)continue;
   float len=w*(.09f+.36f*rand1(id+3))*(.57f+.72f*growth);
   float sway=guard?0:.15f*sin1(T*2.1f+.37f*x+y*.64f);

@@ -31,12 +31,13 @@ const mesh={
  seasonNeeds:(id,...v)=>samples.set(v,id*12),eraseAnimal(){},
  waterDepth:x=>x>1&&x!==4?3:0,terrainLevel:x=>x>1&&x!==4?3:0
 }
-const clock=Function('s','trail','lifeProfiles','alpine','species',read('public/kinds.js','utf8')+read('public/things.js','utf8')+read('public/wildlife-clock.js','utf8')+';return wildlifeClock')(s,trail,profiles,{hydro:()=>mesh},profiles)
+const clock=Function('s','trail','lifeProfiles','alpine','species',read('public/matter.js','utf8')+read('public/kinds.js','utf8')+read('public/things.js','utf8')+read('public/wildlife-clock.js','utf8')+';return wildlifeClock')(s,trail,profiles,{hydro:()=>mesh},profiles)
 clock.restore({seed:113})
 for(const {id} of animals)samples.set([.12,.16,0,-1,-1,0,id===1?.999999:.3],id*12)
 function tick(n){
  for(let i=0;i<n;i++){
-  samples[4*12+4]=s.time===0?0:-1
+  // The fourth drinks its fill in the first two seconds.
+  samples[4*12+4]=s.time<2?0:-1;samples[4*12+1]=s.time?.16:.6
   clock.observe(++s.time/86400,1/86400)
  }
 }
@@ -55,4 +56,23 @@ clock.restore(save,s.time/86400)
 assert.equal(clock.loss(1).cause,'Old age')
 assert.equal(clock.loss(2).cause,'Drowning')
 assert(clock.vitals(4).age>.3)
+// What goes in comes out: five days of meals and drinks, with three seconds to
+// a meal. What the body keeps is the only difference.
+{
+ let day=10,hunger=.1,thirst=.1,eaten=0,drunk=0,fed=0;const out={food:0,water:0},seen=new Set()
+ const deer={id:9,type:0,x:4,y:0,z:0,k:1,a:0},step=10/86400
+ trail.nearby=()=>[deer];mesh.grassFed=(x,y,v)=>{fed+=v};clock.restore({seed:113},day)
+ let eating=false,drinking=false
+ for(let i=0;i<5*8640;i++){
+  if(hunger>.5)eating=true;if(thirst>.35)drinking=true
+  if(eating){const v=Math.min(hunger-.04,.09);hunger-=v;eaten+=v;if(hunger<=.041)eating=false}else hunger+=.45*step
+  if(drinking){const v=Math.min(thirst-.02,.12);thirst-=v;drunk+=v;if(thirst<=.021)drinking=false}else thirst+=.4*step
+  samples.set([hunger,thirst,0,eating?0:-1,drinking?0:-1,0,.3],9*12);s.time+=10;clock.observe(day+=step,step)
+  for(const r of clock.snapshot().traces)if(!seen.has(r)){seen.add(r);out[r[5]?'water':'food']+=(r[5]?.12:.13)*r[2]**3}
+ }
+ const held=clock.gut(clock.vitals(9))
+ for(const [k,went,keeps] of [['food',eaten,.6],['water',drunk,.55]])assert(went>1.5&&Math.abs(out[k]+held[k]-went*keeps)<.02*went,k+': '+went+' in, '+out[k]+' out')
+ assert(Math.abs(fed-out.food-out.water)<.05,'all of it lands on the ground')
+ assert(!JSON.stringify(clock.snapshot().records).includes('gut'))
+}
 console.log('144 food webs, air vs water, aging, delayed traces and mortality replay passed')

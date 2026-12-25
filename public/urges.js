@@ -5,8 +5,8 @@
 //  urges.add(who,{go:{x,y}},60,{rank:.7})  to a place, unless it needs a meal more
 //  urges.add([a,b,c],{stay:true},20)       wait here
 //  urges.end(owner)                        takes back all that one owner asked for
-// who is an animal's number, a pet, a member of the herd or a character, or a
-// list of them. `rank` is how much it matters, from 0 to 1, on the same scale
+// who is an animal's number, a pet, a member of the herd, a character or a
+// Titan ('titan '+id), or a list of them. `rank` is how much it matters, from 0 to 1, on the same scale
 // as wildMotives and things.mind: danger is .9 and up, a real hunger or thirst
 // .6 and up. The default, .85, comes after danger and before a meal. add()
 // returns a function that takes it back. They are never saved, and nobody can
