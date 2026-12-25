@@ -2813,9 +2813,14 @@ const alpine=(()=>{
    const pitch=Math.abs(toe-heel)*.8,bend=Math.abs(mid-mix(heel,toe,.5)),roll=Math.max(Math.abs(z[0]-z[1]),Math.abs(z[2]-z[3]),Math.abs(z[4]-z[5]))
    return {z:Math.max(...z),bad:Math.max(0,pitch-.11)+Math.max(0,bend-.03)*2+Math.max(0,roll-.05)}
   }
-  const hold=(a,b)=>({x:a,y:b,z:sole(a,b).z})
+  // On an even slope the sole tilts with it and lies on the ground.
+  const hold=(a,b)=>{const z=floor(a,b);return {x:a,y:b,z:soleTilt(floor,a,b,fx,fy,rx,ry,z)?z:sole(a,b).z}}
   // The spot nearest to a,b that carries the whole sole, along the way.
   function foothold(a,b,side){
+   const best=spotNear(a,b,side)
+   return {...hold(best.x,best.y),moved:best.moved}
+  }
+  function spotNear(a,b,side){
    let best
    for(const w of side?[0,.07,-.07,.14,-.14]:[0])for(let i=0;i<13;i++){
     const o=(i&1?1:-1)*.05*Math.ceil(i/2),u=a+o*dx+w*rx,v=b+o*dy+w*ry,s=sole(u,v)
@@ -2831,22 +2836,49 @@ const alpine=(()=>{
    const side=k*width,go=b.fore*span*smooth(.1,.9,speed)
    return [x+rx*side-.01*fx+go*dx,y+ry*side-.01*fy+go*dy]
   }
-  // Read the ground between two holds once and shape the swing after it.
+  // The lie of the land from one spot to another, a height every few
+  // centimetres, without its edges: a hillside counts, a dug step does not.
+  // One long stride on the Moon climbs four metres of a hill, and the body
+  // climbs them with it. Only what sticks out of this is stepped over.
+  function lie(a,b,c,d){
+   const far=Math.hypot(c-a,d-b),n=Math.max(1,Math.ceil(far/.08)),z=[],to=[0]
+   for(let i=0;i<=n;i++)z.push(m.elevation(a+(c-a)*i/n,b+(d-b)*i/n))
+   const grade=i=>z[i+1]-z[i]
+   let edges=0,steep=0
+   for(let i=0;i<n;i++){
+    // Steeper than the land on both sides of it. One that only bends is a hill.
+    const step=grade(i),before=grade(i?i-1:Math.min(1,n-1)),after=grade(i<n-1?i+1:Math.max(0,n-2))
+    const edge=n>1&&Math.min((step-before)*Math.sign(step),(step-after)*Math.sign(step))>.045
+    if(edge)edges++
+    else steep=Math.max(steep,Math.abs(step)*n/Math.max(.08,far))
+    to.push(to[i]+(edge?(before+after)/2:step))
+   }
+   return {far,edges,steep,z:z[0],at(t){const u=sat(t)*n,i=Math.min(n-1,Math.floor(u));return z[0]+mix(to[i],to[i+1],u-i)}}
+  }
+  // Read the ground between two holds once and shape the swing after it. All
+  // its heights are above the lie of the land.
   function route(f){
    const {from,to}=f,gx=to.x-from.x,gy=to.y-from.y,far=Math.hypot(gx,gy)
-   let high=Math.max(from.z,to.z),first=1,last=0,rough=0
+   const land=f.land=lie(from.x,from.y,to.x,to.y)
+   const z0=f.z0=from.z-land.at(0),z1=f.z1=to.z-land.at(1),g0=(from.g??from.z)-land.at(0)
+   let high=Math.max(z0,z1),first=1,last=0,rough=0,things=land.edges
    if(far>.03){
     const ux=gx/far,uy=gy/far,ahead=fx*ux+fy*uy,front=ahead>-.3?.20:.14,rear=ahead>-.3?.14:.20
     for(let d=-rear;d<=far+front;d+=.06)for(const w of [-.06,.06]){
-     const z=floor(from.x+d*ux-w*uy,from.y+d*uy+w*ux)
-     if(z>from.z+.045)first=Math.min(first,(d-front)/far)
-     if(z>to.z+.045)last=Math.max(last,(d+rear)/far)
+     const a=from.x+d*ux-w*uy,b=from.y+d*uy+w*ux,top=floor(a,b),own=m.elevation(a,b)
+     // Beside the line the ground may lie higher or lower. That is no edge.
+     const z=things?top-land.at(d/far)-(d<0?own-land.z:0)*!land.edges:top-own
+     if(top-own>.04)things++
+     if(z>z0+.045)first=Math.min(first,(d-front)/far)
+     if(z>z1+.045)last=Math.max(last,(d+rear)/far)
      high=Math.max(high,z)
-     rough=Math.max(rough,Math.abs(z-mix(from.g??from.z,to.z,d/far)))
+     rough=Math.max(rough,Math.abs(z-mix(g0,z1,d/far)))
     }
    }
+   // On a hillside too steep to walk upright there is nothing to plan.
+   f.bare=!things||land.steep>1.2
    first=sat(first-.04);last=sat(last+.03)
-   const climb=high-from.z,drop=high-to.z
+   const climb=high-z0,drop=high-z1
    f.high=high;f.flat=rough<.055
    // Up before the toe gets there, down once the heel is past.
    const up=climb>.045?.2+.34*sat(climb/.35):.5,down=drop>.045?1-(.2+.2*sat(drop/.35)):.5
@@ -2860,13 +2892,16 @@ const alpine=(()=>{
   }
   function swing(f,w,free){
    const {from,to}=f,g=share((w-f.start)/(f.end-f.start)),top=f.high+f.clear
-   const z=w<f.lift?mix(from.z,top,smooth(0,f.lift,w)):mix(top,to.z,smooth(f.fall,1,w))
+   const z=w<f.lift?mix(f.z0,top,smooth(0,f.lift,w)):mix(top,f.z1,smooth(f.fall,1,w))
    const bump=(f.flat?.17:.04)*Math.sin(Math.PI*w)
    const at=[mix(from.x,to.x,g)+f.off[0],mix(from.y,to.y,g)+f.off[1],z+bump+f.off[2]]
-   if(free)return at
    // No farther from the hip than a leg reaches.
-   const e=at[0]-x,n=at[1]-y,go=e*dx+n*dy,over=go-Math.max(-.56,Math.min(.58,go))
-   at[0]-=over*dx;at[1]-=over*dy
+   if(!free){
+    const e=at[0]-x,n=at[1]-y,go=e*dx+n*dy,over=go-Math.max(-.56,Math.min(.58,go))
+    at[0]-=over*dx;at[1]-=over*dy
+   }
+   const gx=to.x-from.x,gy=to.y-from.y,l=gx*gx+gy*gy
+   at[2]+=f.land.at(l>1e-4?((at[0]-from.x)*gx+(at[1]-from.y)*gy)/l:1)
    return at
   }
  // A kerb, a stair or a cut block with nothing lying on it is a tread, and
@@ -2885,6 +2920,11 @@ const alpine=(()=>{
   const old=plan
   plan??={feet:[null,null],down:[true,true],pos:[null,null],checked:[0,0],prev:null,cur:null}
   plan.was=plan.pos;plan.pos=[null,null];plan.dx=dx;plan.dy=dy
+  // A slope carries the hips and the boots along, up or down. Only what is
+  // left of a movement after that is held back.
+  const slope=(a,b,c,d)=>{const z=m.elevation(c,d)-m.elevation(a,b);return Math.abs(z)<2.2*Math.hypot(c-a,d-b)+.002?z:0}
+  if(plan.x!=null&&plan.line!=null)plan.line+=slope(plan.x,plan.y,x,y)
+  plan.x=x;plan.y=y
   let next=null,active=false
   for(const i of [0,1]){
    const k=i?1:-1,b=bootStep(phase+(k>0?0:Math.PI),span,pace),spot=natural(k,b);(plan.spot??=[])[i]=spot
@@ -2894,17 +2934,18 @@ const alpine=(()=>{
     // from one place: the best spot may be a good way off.
     const tried=plan.tried??=[null,null],again=!tried[i]||Math.hypot(tried[i][0]-x,tried[i][1]-y)>.05
     const rest=[x+rx*k*width-.01*fx,y+ry*k*width-.01*fy],at=f?.down?f:null
-    if(f&&!f.down&&f.timed==null){f=begin(f,{x:f.at.x,y:f.at.y,z:f.at.z},foothold(...rest,true),0);f.timed=0;tried[i]=[x,y]}
+    if(f?.loose||f&&!f.down&&f.timed==null){f=begin(f,{x:f.at.x,y:f.at.y,z:f.at.z},foothold(...rest,true),0);f.timed=0;tried[i]=[x,y]}
     if(!f){
      const s=plan.rested===undefined||Math.hypot(plan.rested[0]-x,plan.rested[1]-y)>.02?sole(...rest):null
      if(s&&(s.bad>.02||Math.abs(s.z-base)>.05)){f=begin(null,hold(...spot),foothold(...rest,true),0);f.timed=0;tried[i]=[x,y]}
-    }else if(at&&again&&Math.hypot(at.x-rest[0],at.y-rest[1])>.24&&!(plan.feet[1-i]?.timed>=0)){
+    }else if(at&&again&&(Math.hypot(at.x-rest[0],at.y-rest[1])>.24||sole(at.x,at.y).z-at.z<.001&&sole(at.x,at.y).bad>.08)&&!(plan.feet[1-i]?.timed>=0)){
      f=begin(f,{x:at.x,y:at.y,z:at.z},foothold(...rest,true),0);f.timed=0;tried[i]=[x,y]
     }
    }else if((plan.tried=null,b.down)){
     // A walker who slows down keeps each boot on the ground for longer. One
     // that had only just left goes back, one in full swing carries on.
-    if(f&&!f.down&&f.timed==null&&!(f.w>=.7))f=f.w<.12?{...f.at,down:true,at:f.at,off:[0,0,0]}:f
+    if(f?.loose)f=null
+    else if(f&&!f.down&&f.timed==null&&!(f.w>=.7))f=f.w<.12?{...f.at,down:true,at:f.at,off:[0,0,0]}:f
     else if(f&&!f.down&&f.timed==null){
      // Landed. From here it stays where it is.
      const gap=f.at?[f.at.x-f.to.x,f.at.y-f.to.y,f.at.z-f.to.z]:[0,0,0]
@@ -2914,31 +2955,47 @@ const alpine=(()=>{
     const reach=landsAhead(b.turn,span,pace)
     const a=x+rx*k*width-.01*fx+reach*dx,c=y+ry*k*width-.01*fy+reach*dy
     if(!f){
-     // Look as the boot leaves the ground, and once more on the way.
-     const look=b.turn<.3?1:2
-     if(b.turn<.55&&(plan.down[i]||plan.checked[i]<look)){
+     // Look as the boot leaves the ground, and once more on the way. A long
+     // stride, in low gravity or at a run, only plans its last few metres.
+     const look=reach>1.7?1:2
+     if(reach<2.6&&reach>.8&&plan.checked[i]<look){
       plan.checked[i]=look
       const from=hold(...spot),to=foothold(a,c)
       from.g=from.z;if(b.turn>.12)from.z+=.18*b.lift*smooth(.1,2.2,speed)
       const t=begin(null,from,to,b.turn)
-      if((!t.flat||to.moved)&&!onTread(t))f=t
+      if(!t.bare&&(!t.flat||to.moved)&&!onTread(t))f=t
      }
-    }else if(f.down||f.timed!=null){
-     f=begin(f,{x:f.at.x,y:f.at.y,z:f.at.z},foothold(a,c),b.turn)
+    }else if((f.down||f.timed!=null||f.loose)&&reach>=2.6){
+     // Too far yet to choose a spot. Go along with the stride.
+     if(!f.loose)f={loose:true,down:false,at:f.at,off:null,w:0}
+     plan.checked[i]=0
+    }else if(f.down||f.timed!=null||f.loose){
+     const from={x:f.at.x,y:f.at.y,z:f.at.z}
+     f=begin(f,from,foothold(a,c),b.turn)
+     // Back on open ground the stride has its own spot.
+     if(f.bare)f=begin(f,from,hold(a,c),b.turn)
      plan.checked[i]=1
      if(!f.flat&&onTread(f))return null
-    }else if(b.turn<.88&&Math.hypot(a-f.aim[0],c-f.aim[1])>.05){
+    }else if(b.turn<.88&&!f.loose&&Math.hypot(a-f.aim[0],c-f.aim[1])>.05){
      // Speed or direction changed: land somewhere else, without a jerk.
      const w=Math.max(f.w||0,sat((b.turn-f.u)/(1-f.u))),before=[f.at.x,f.at.y,f.at.z]
      f.aim=[a,c];f.to=foothold(a,c);route(f)
+     if(f.bare){f.to=hold(a,c);route(f)}
      f.off=[0,0,0]
      const after=swing(f,w,true)
      for(const j of [0,1,2])f.off[j]=before[j]-after[j]
     }
-    if(f&&f.plain===undefined||f&&!f.down)f.plain=Math.hypot(f.to.x-a,f.to.y-c)<.03
+    if(f&&!f.loose&&(f.plain===undefined||!f.down))f.plain=Math.hypot(f.to.x-a,f.to.y-c)<.03
    }
    plan.down[i]=b.down;if(b.down)plan.checked[i]=0
-   if(f){
+   if(f?.loose){
+    // The gap to the stride closes on the way.
+    const own=[...spot,sole(...spot).z+.18*b.lift*smooth(.1,2.2,speed)],last=[f.at.x,f.at.y,f.at.z]
+    f.off??=last.map((v,j)=>v-own[j])
+    for(const j of [0,1,2]){f.off[j]*=Math.exp(-dt*9);own[j]+=f.off[j]}
+    f.at={x:own[0],y:own[1],z:own[2]};plan.pos[i]=own;active=true
+    if(Math.hypot(...f.off)<.012)f=null
+   }else if(f){
     active=true
     const fade=Math.exp(-dt*(f.down?22:12))
     for(const j of [0,1,2])f.off[j]*=fade
@@ -2946,7 +3003,7 @@ const alpine=(()=>{
     if(f.down)at=[f.x+f.off[0],f.y+f.off[1],f.z+f.off[2]]
     else{
      let w
-     if(f.timed!=null){f.timed+=dt/(.34+.3*Math.min(.5,f.high-Math.min(f.from.z,f.to.z)));w=Math.min(1,f.timed)}
+     if(f.timed!=null){f.timed+=dt/(.34+.3*Math.min(.5,f.high-Math.min(f.z0,f.z1)));w=Math.min(1,f.timed)}
      else w=b.down?f.w:Math.max(f.w||0,sat((b.turn-f.u)/(1-f.u)))
      at=swing(f,w);f.w=w
      if(w>=1&&f.timed!=null)f={...f.to,down:true,off:[0,0,0]}
@@ -2959,17 +3016,20 @@ const alpine=(()=>{
      if(plan.line!=null)at[2]=Math.max(at[2],plan.line+.79-Math.sqrt(Math.max(.04,.7-(last.x-x)**2-(last.y-y)**2)))
      const e=at[0]-last.x,n=at[1]-last.y,far=Math.hypot(e,n),most=(2.6*speed+4)*dt
      if(far>most){at[0]=last.x+e*most/far;at[1]=last.y+n*most/far}
-     let need=sole(at[0],at[1]).z
-     if(need>last.z+.03&&Math.hypot(last.x-x,last.y-y)<.72){at[0]=last.x;at[1]=last.y;at[2]=Math.max(at[2],need+.02);need=sole(at[0],at[1]).z}
-     at[2]=Math.max(need,Math.min(last.z+7*dt,Math.max(last.z-6*dt,at[2])))
-    }else at[2]=Math.max(at[2],sole(at[0],at[1]).z)
+     let need=sole(at[0],at[1]).z,low=last.z+slope(last.x,last.y,at[0],at[1])
+     if(need>low+.03&&Math.hypot(last.x-x,last.y-y)<.72){at[0]=last.x;at[1]=last.y;at[2]=Math.max(at[2],need+.02);need=sole(at[0],at[1]).z;low=last.z}
+     at[2]=Math.max(need,Math.min(low+7*dt,Math.max(low-6*dt,at[2])))
+    }else at[2]=Math.max(at[2],f.z??f.to.z)
+    // Over a falling hillside it comes down with the land.
+    if(!f.down&&f.land&&!f.land.edges&&f.land.steep>.2)at[2]=Math.max(sole(at[0],at[1]).z,Math.min(at[2],m.elevation(at[0],at[1])+Math.max(f.high,f.z0)+.2))
     f.at={x:at[0],y:at[1],z:at[2]};plan.pos[i]=at
     if(f.down){
      if(plan.cur?.id!==f.id||!f.id){f.id??=plan.count=(plan.count||0)+1;plan.prev=plan.cur;plan.cur={x:f.x,y:f.y,z:f.z,id:f.id}}
      // Too far behind to stand on: let it go with the next stride.
-     if(Math.hypot(f.x-x,f.y-y)>.95)f=null
+     if(Math.hypot(f.x-x,f.y-y)>.95||(f.x-x)*dx+(f.y-y)*dy<0&&Math.hypot(f.x-x,f.y-y,f.z-base-.87)>1.35)f=null
     }else if(!next||f.w>next.turn)next={...f.to,turn:f.w}
-   }else if(!idle){
+   }
+   if(!idle&&(!f||f.loose)){
     const left=b.down?0:landsAhead(b.turn,span,pace)
     if(b.down){if(!plan.free?.[i]){(plan.free??=[])[i]=true;plan.prev=plan.cur;plan.cur=hold(...spot)}}
     else{(plan.free??=[])[i]=false;if(!next||b.turn>next.turn)next={x:x+left*dx,y:y+left*dy,turn:b.turn}}
@@ -2992,14 +3052,18 @@ const alpine=(()=>{
     let a=plan.cur,b=next
     if(b&&b.z===undefined)b.z=floor(b.x,b.y)
     if(a&&along(a)>0){b=a;a=plan.prev}
+    // Nothing known behind yet: the body stands on what is under it.
+    if(b&&along(b)>.05)a??={x:x-.3*dx,y:y-.3*dy,z:floor(x-.3*dx,y-.3*dy)}
     if(a&&b&&along(b)>along(a)+.05){
      const t=-along(a)/(along(b)-along(a))
-     line=mix(a.z,b.z,b.z>a.z?smooth(.3,1,t):smooth(0,.85,t))
+     // Over the lie of the land, like the boots.
+     const land=lie(a.x,a.y,b.x,b.y),p=a.z-land.at(0),q=b.z-land.at(1)
+     line=land.at(t)+mix(p,q,q>p?smooth(.3,1,t):smooth(0,.85,t))
     }else line=(b||a||{z:base}).z
    }
    // A leg bends but does not stretch. Bend the rear knee in time for a boot
    // that is on its way down to a lower hold.
-   for(const f of plan.feet.map((f,i)=>f||!idle&&plan.free?.[i]&&{x:plan.spot[i][0],y:plan.spot[i][1],z:floor(...plan.spot[i]),down:true}))if(f){
+   for(const f of plan.feet.map((f,i)=>f?.loose?null:f||!idle&&plan.free?.[i]&&{x:plan.spot[i][0],y:plan.spot[i][1],z:floor(...plan.spot[i]),down:true}))if(f){
     const t=f.down?f:f.to,ahead=(t.x-x)*dx+(t.y-y)*dy
     const far=f.down?Math.hypot(t.x-x,t.y-y):Math.min(.4,Math.hypot(t.x-x,t.y-y))
     const most=t.z+.108+Math.sqrt(Math.max(.09,.73-far*far))-.87+.10*smooth(.1,.4,-ahead)
@@ -3120,10 +3184,19 @@ const alpine=(()=>{
     const t=p.steps.feet[i]
     if(!t)continue
     const e=t[0]-x,n=t[1]-y
-    pose[4+3*i]=rx*e+ry*n;pose[5+3*i]=fx*e+fy*n;pose[6+3*i]=t[2]-eye+.111
-    soles[2*i]=soles[2*i+1]=0
+    // A floating stride lifts them like any other.
+    const b=bootStep(phase+(i?0:Math.PI),span,pace)
+    pose[4+3*i]=rx*e+ry*n;pose[5+3*i]=fx*e+fy*n;pose[6+3*i]=t[2]-eye+.111+lope*Math.min(1,b.lift*3)
+    const under=floor(e,n),lie=1-smooth(.01,.16,t[2]-under),tilt=lie>0&&soleTilt(floor,e,n,fx,fy,rx,ry,under)
+    soles[2*i]=tilt?tilt[0]*lie:0;soles[2*i+1]=tilt?tilt[1]*lie:0
    }
-   pose[3]=Math.min(.39,p.steps.line+1.72-p.crouch-eye)
+   pose[3]=Math.min(.39,p.steps.line+1.72-p.crouch-eye+lope)
+   // A leg bends, it never stretches. The hips are on their way down to a
+   // boot that is out of reach, and it hangs from them until then.
+   for(const j of [4,7]){
+    const flat=Math.min(.8,Math.hypot(pose[j]-(j>4?.125:-.125),pose[j+1]+.08))
+    pose[j+2]=Math.max(pose[j+2],pose[3]-.82-Math.sqrt(1.03-flat*flat))
+   }
   }
   pose.soles=soles
   return pose
