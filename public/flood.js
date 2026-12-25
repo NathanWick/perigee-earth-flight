@@ -58,7 +58,7 @@ const waterLab=(()=>{
    globalThis.shipCabin?.active?['Walk','L','WASD','Look','R','Drag','Pilot','Y','E','Camera','←','V','Scan','X','Shift + P',...(s.landed?[]:['Hover','A','0','Coast','B','K'])]:
    !s.walk?['Thrust','RT','W','Boost','RB','Shift',
     ...(globalThis.dropPod?.label(s)?[dropPod.label(s),'LB + Y','E']:s.pod&&s.landed?['Return to ship','↑','R']:[]),'Wheel','LB + RB','Tab']:
-   ['Wheel','LB + RB','Tab',s.wings?'Land':'Fly','A ×2','Space ×2',
+   ['Wheel','LB + RB','Tab',...(globalThis.toolWheel&&$('belt')?.hidden===false?['Tools','Hold LB','Hold U']:[]),s.wings?'Land':'Fly','A ×2','Space ×2',
     s.swim?'Rise / dive':s.wings?'Up / down':'Sprint',s.swim||s.wings?'A / B':'L3',s.swim||s.wings?'Space / C':'Hold Shift',
     ...(padKeys||s.swim||s.wings||!globalThis.footPace?[]:[footPace.running?'Walk':'Run','','Tap Shift']),
     ...(globalThis.fieldItems?.holding?['Let go','B','Backspace']:[]),
