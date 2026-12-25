@@ -94,6 +94,17 @@ const characters=(()=>{
   wardrobe.push(pack(look));dress()
   return wardrobe.length
  }
+ // Looks that a game brings, for as long as it runs. Their places are used
+ // again by the next one, so any number of games fit.
+ const lent=new Map(),spare=[]
+ function lend(look){
+  const key=JSON.stringify(look)
+  if(lent.has(key))return lent.get(key)
+  let slot=spare.pop()
+  if(slot){wardrobe[slot-1]=pack(look);dress()}else slot=outfit(look)
+  lent.set(key,slot);return slot
+ }
+ function giveBack(){spare.push(...lent.values());lent.clear()}
  function dress(){
   if(!mesh?.castLooks)return
   const v=new Float32Array(mesh.memory.buffer,mesh.castLooks(),room*row)
@@ -134,7 +145,7 @@ const characters=(()=>{
  // Call this when the land changes under people whose place may be missing.
  const refresh=()=>{version++}
  const find=id=>byWire.get(id)||byId.get(id)||globalThis.routines?.find(id)
- return {add,outfit,role,attach,refresh,wear,sign,looks,signed:n=>signs.get(n)||'',redress:dress,list,cuts,hats,gears,visages,bodies,ordinary,plain,get version(){return version},
+ return {add,outfit,lend,giveBack,role,attach,refresh,wear,sign,looks,signed:n=>signs.get(n)||'',redress:dress,list,cuts,hats,gears,visages,bodies,ordinary,plain,get version(){return version},
   // By saved id, for anyone, also a person this build no longer knows.
   find,name:(id,kind)=>find(id)?.name||(kind===3?'Sentinel':'Visitor')}
 })()

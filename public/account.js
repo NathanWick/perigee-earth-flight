@@ -5,10 +5,10 @@
 globalThis.account=(()=>{
  const store='nmc.account',linkStore='nmc.accountWorlds',oldDeviceStore='nmc.sharedDevice',endpoint='/api/player'
  const query=new URLSearchParams(location.search)
- let shared=location.pathname==='/world'&&!query.get('sandbox')&&query.get('dev')!=='1'
+ let shared=location.pathname==='/world'&&!query.get('sandbox')&&query.get('dev')!=='1'&&!query.get('sim')
  // An invitation names its own room, whichever page it was opened from.
  if(shared&&/^#(live)?crew=/i.test(location.hash)){shared=false;history.replaceState(null,'','/'+location.hash)}
- const isolated=!!query.get('sandbox')||query.get('dev')==='1',slot=shared?'world':'solo'
+ const isolated=!!query.get('sandbox')||query.get('dev')==='1'||!!query.get('sim'),slot=shared?'world':'solo'
  // Personal belongings only. Terrain, water and city state are the room's.
  const belongings=['perigee.gear.v1','perigee.guide.v1','perigee.nudge.v1','perigee.bonds.v1','perigee.rangers.1','perigee.flight13','perigee.crests.v1','perigee.shipLights','perigee.pack.v1','perigee.trials.v1','perigee.loose.v1','perigee.farmCrops']
  const by=id=>document.getElementById(id)

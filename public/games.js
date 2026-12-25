@@ -205,6 +205,11 @@ const games=globalThis.games=(()=>{
    // A look that a cast has brings the whole character (cast-book.js).
    const theirs=book&&!Object.hasOwn(models,own.look)&&looks[own.look]===undefined,d=theirs&&castBook.kind(book,own.look,own)||(theirs&&gameCheck.find(species,own.look)<0?{...own,look:'crate'}:own)
    if(d.parts)models[own.look]=carve(d.parts)
+   // A person of this game: a look, on two legs.
+   if(Object.hasOwn(scene.people||{},d.look)){
+    const look=Object.fromEntries(Object.entries(scene.people[d.look]).map(([k,v])=>[k,typeof v==='string'&&v[0]==='#'?parseInt(v.slice(1),16):v])),tall=look.height??1
+    kinds[k]={bounce:.1,turn:9,kg:72*tall**2.4,hover:.9*tall,r:.36,...d,person:characters.lend(look),size:tall};continue
+   }
    if(d.beast!==undefined){kinds[k]=d;continue}
    if(Object.hasOwn(models,d.look)){const size=d.size??1;kinds[k]={...d,model:models[d.look],size,r:d.r??Math.max(.05,Math.min(20,.7*models[d.look].reach*size))};continue}
    const t=looks[d.look]||!d.look?-1:gameCheck.find(species,d.look)
@@ -216,7 +221,7 @@ const games=globalThis.games=(()=>{
  }
  // Why this game can't begin right now, or nothing.
  const why=id=>{const g=find(id);return !g?'This game is gone':blocked(g)||((g.narrator?.controls||g.modes.some(m=>m.narrator?.controls))&&!afoot()?'Stand on the ground first':'')}
- const blocked=g=>g.solo&&typeof room!=='undefined'&&room?'Solo play only':(s.body||0)!==(globalThis.groundId||0)||!s.walk?'Walk on Earth first':
+ const blocked=g=>g.event&&!globalThis.simWorld?'Open it at nomanscraft.com/simulations':g.solo&&typeof room!=='undefined'&&room?'Solo play only':(s.body||0)!==(globalThis.groundId||0)||!s.walk?'Walk on Earth first':
   s.trip||s.homing?'Finish the current flight first':''
  // One soft tone of a game, as loud as other small sounds of the world.
  function ring(hz,length,level,late=0){
@@ -243,9 +248,10 @@ const games=globalThis.games=(()=>{
    return true
   }
   stop()
-  const plan=narration(game,mode)
+  const plan=narration(game,mode);plan.unseen=!!mode.camera
   if(book?.changes?.length){castBook.alter(book);alters=true}
   if((plan.controls||game.sections||game.acts||mode.acts)&&!afoot()){notify('Stand on the ground first');return false}
+  if(game.event)travelTo(game.event)
   settleIn(plan,game,mode)
   const scene=(game.scene||game.narrator||mode.narrator)&&cased(game.scene||{},book);fallen=[]
   if(scene)cast=createCast(scene,around,heard,Math.random()*4294967296,plan)
@@ -255,7 +261,7 @@ const games=globalThis.games=(()=>{
   if(game.charisma!=null)globalThis.wildRules?.charisma(game.charisma)
   if(game.world?.animals===false)globalThis.wildRules?.set('*',{count:0})
   if(game.world?.weather===false&&typeof skyRules!=='undefined'&&!skyRules.calm){skyRules.set(s,'calm',true,true);cleared=true}
-  apply();cast?.begin(run)
+  apply();cast?.begin(run);openUp(game,mode)
   if(game.equip!=null&&trail.selected!==game.equip){if(hold)hold.tool=trail.selected;hold&&(hold.busy=true);trail.select(game.equip);hold&&(hold.busy=false)}
   floats=[];hit=blow=null;leads=[];goal=best.get(game.id)||0;beeped=6
   tell(game.intro,'',9000);said.first=true;chime(660,880)
@@ -263,6 +269,42 @@ const games=globalThis.games=(()=>{
   then=performance.now();if(!timer)timer=setInterval(step,200)
   signals.report('game',()=>({name:game.name}))
   draw();return true
+ }
+ // A simulation takes the player to where and when it happened.
+ function travelTo(q){
+  setGeo(s,q.at[0]*Math.PI/180,q.at[1]*Math.PI/180,s.yaw,0)
+  const m=alpine.hydro(),[x,y]=alpine.local(s)
+  Object.assign(s,{feet:m.terrainLevel(x,y),v:0,east:0,north:0,jump:0,jv:0,storm:null,climate:gameCheck.skies[q.weather]||0,time:s.time})
+  if(skyRules.calm)skyRules.set(s,'calm',false,true)
+  skyTime.set(Date.parse(q.date),1,false,true)
+ }
+ // The frame, the opening shots and whose eyes these are.
+ function openUp(game,mode){
+  const q=game.cinema,spot=p=>{
+   if(Array.isArray(p)){const [e,n]=cast.frame.way(p[0],p[1]),o=cast.frame.o;return [o[0]+e,o[1]+n,p[2]]}
+   const a=cast.whereIs(p);return a?Object.assign([a[0],a[1],1],{level:a[2]}):[...cast.frame.o.slice(0,2),1.5]
+  }
+  if(!globalThis.vantage)return
+  if(q)vantage.frame({bars:q.bars!==false,lens:q.lens})
+  if(mode.camera){const c=mode.camera,p=spot(c.at||[0,-8,3]);p[2]+=around.floor(p[0],p[1],1e4);vantage.roam({at:p,reach:c.reach??300,high:c.high??150});seated=-1}
+  if(q?.shots&&cast)vantage.shots(q.shots,spot,()=>{if(run?.game===game&&!run.over)tell(game.intro,'',7000)})
+ }
+ // A seat on or beside something: right, ahead and up from its middle.
+ const seatOn=(on,[r,a,u]=[0,0,0])=>()=>{
+  const o=cast?.whereIs(on,true);if(!o)return null
+  const [f,w]=o.axes?[o.axes[0],o.axes[1]]:[[...cast.frame.way(0,1),0],[...cast.frame.way(1,0),0]],p=o.p||o
+  const x=p[0]+f[0]*a+w[0]*r,y=p[1]+f[1]*a+w[1]*r;return [x,y,Math.max(around.floor(x,y,p[2])+.25,p[2]+u)]
+ }
+ // The camera goes round the seats of its game, and then flies free again.
+ let seated=-1
+ function reseat(){
+  const list=run?.mode?.camera?.seats||[];if(!list.length)return
+  for(let i=0;i<=list.length;i++){
+   seated=(seated+2)%(list.length+1)-1
+   if(seated<0)break
+   if(cast.whereIs(list[seated].on))break
+  }
+  const q=list[seated];vantage.sit(q?seatOn(q.on,q.at):null);tell(q?q.name:'Free camera','',2500)
  }
  function heard(name,fact){
   if(!run||run.over)return
@@ -315,8 +357,10 @@ const games=globalThis.games=(()=>{
  const penned=()=>{const h=held();return !!h?.controls&&!h.controls.roam}
  function settleIn({field,controls},game={},mode={}){
   hold=null
+  if(mode.camera)controls={turn:true,tilt:true}
   if(!field&&!controls&&!game.sections&&!game.acts&&!mode.acts&&!game.view)return
   const spot=field?.face&&hillside(field)
+  if(!spot&&field?.facing!=null)s.yaw=field.facing*Math.PI/180
   hold={field,controls,base:controls,camera:{third:s.third,far:s.walkDistance,tilt:s.tilt},back:spot?{lat:s.lat,lon:s.lon,yaw:s.yaw,tilt:s.tilt}:null}
   if(spot){move(spot.x,spot.y);s.yaw=spot.yaw;s.tilt=field.face==='flat'?0:-spot.pitch}
   hold.yaw=s.yaw
@@ -344,14 +388,15 @@ const games=globalThis.games=(()=>{
  function swing(q,angle){
   const h=held()
   if(q!==s||!h)return angle
-  if(run.asking||h.view?.from==='above')return 0
+  if(run.asking||globalThis.vantage?.opening||h.view?.from==='above')return 0
   if(!h.controls||h.controls.turn===true)return angle
   const off=bend(q.yaw-h.yaw),limit=(h.controls.turn||[0,0]).map(n=>n*Math.PI/180)
   return near(off+angle,limit)-off
  }
  function rein(q,input){
   const c=held()?.controls
-  if(q===s&&held()&&run.asking)return {...input,side:0,forward:0,look:0,lift:0,vertical:0,boost:false,quick:false,superSprint:false,runBoost:false,fastDive:false}
+  if(q===s&&run?.mode?.camera&&globalThis.vantage?.roaming)vantage.steer(input)
+  if(q===s&&(held()&&run.asking||run&&!run.over&&globalThis.vantage?.opening||run?.mode?.camera))return {...input,side:0,forward:0,look:0,lift:0,vertical:0,boost:false,quick:false,superSprint:false,runBoost:false,fastDive:false}
   if(q!==s||!c||c.roam)return input
   return {...input,side:c.side?input.side:0,forward:c.forward?input.forward:0,lift:0,vertical:0,boost:!!c.run&&input.boost,quick:!!c.run&&input.quick,superSprint:!!c.run&&input.superSprint,runBoost:!!c.run&&input.runBoost,fastDive:false}
  }
@@ -359,6 +404,9 @@ const games=globalThis.games=(()=>{
  function pen(q){
   const h=held()
   if(q!==s||!h)return
+  // Whoever looks from somewhere else stays put, whatever the wind does.
+  if(run.mode?.camera||h.view?.from==='seat'){h.still??=[q.lat,q.lon,q.jump||0];setGeo(q,h.still[0],h.still[1],q.yaw,0);q.v=q.east=q.north=q.jv=0;q.jump=h.still[2]}
+  else h.still=null
   if(h.view)film(q,h)
   const t=!h.view?.tilt&&h.controls?.tilt
   if(h.controls&&!h.view?.tilt&&t!==true){const [a,b]=t||[0,0];q.tilt=near(q.tilt,[-b*Math.PI/180,-a*Math.PI/180])}
@@ -375,6 +423,7 @@ const games=globalThis.games=(()=>{
  // body turns to where it walks instead.
  function film(q,{view}){
   if(!afoot())return
+  if(view.from==='seat')return
   q.third=view.from!=='eyes'
   if(q.third)q.walkDistance=view.distance??(view.from==='above'?11:4)
   if(view.tilt)q.tilt=-view.tilt*Math.PI/180
@@ -386,6 +435,7 @@ const games=globalThis.games=(()=>{
  // Which way the body looks, for whatever it does with its hands.
  const facingNow=()=>hold?.view?.from==='above'?hold.facing??s.yaw:s.yaw
  // ---- Sections, buttons, questions and the laws ------------------------------
+ let struckBy=false,told=0
  let laws=null,roused=false,cleared=false,pulled=null,offers=[],waits=new Map()
  const screen=()=>globalThis.gameScreen
  // Everything a section may set, put in force. What it leaves out is the game's.
@@ -398,8 +448,9 @@ const games=globalThis.games=(()=>{
    const view=run.own('view')||null
    if(hold.view&&!view){s.third=hold.camera.third;s.walkDistance=hold.camera.far}
    hold.view=view;hold.yaw=s.yaw
+   if(!run.mode?.camera&&globalThis.vantage)vantage.sit(view?.from==='seat'?seatOn(view.on,view.at):null)
   }
-  offers=[];screen()?.dress({...run.own('screen'),use:!hold?.controls||!!hold.controls.use})
+  offers=[];screen()?.dress({...run.game.cinema&&{bare:true},...run.own('screen'),use:!hold?.controls||!!hold.controls.use})
  }
  function enter(){
   apply()
@@ -415,12 +466,13 @@ const games=globalThis.games=(()=>{
  function offer(){
   offers=[]
   if(!run||run.over||run.asking||!penned())return screen()?.offer([])
+  if(run.mode?.camera)return screen()?.offer(run.mode.camera.seats?[{name:'Change view',key:typeof pad!=='undefined'&&pad.using?pad.legend('X'):'E'}]:[],reseat)
   const look=facingNow()
   for(const a of run.acts){
    if(offers.length===4)break
    const o=a.near?cast?.within([a.near].flat(),a.within??2,look,f=>run.all(a.when,f)):null
    if(a.near&&!o)continue
-   offers.push({a,o,name:run.fill(a.name)})
+   offers.push({a,o,name:run.fill(a.name,o?cast.about(o):{})})
   }
   const letters={0:'A',1:'B',2:'X',3:'Y',12:'↑'}
   screen()?.offer(offers.map((q,i)=>({name:q.name,key:typeof pad!=='undefined'&&pad.using?pad.legend(letters[buttons()[i]]):keys[i].slice(3)})),i=>perform(i))
@@ -443,6 +495,7 @@ const games=globalThis.games=(()=>{
   const h=held()
   if(!h)return false
   if(run.asking)return code!=='Escape'&&!!screen()?.key(code)
+  if(run.mode?.camera&&!globalThis.vantage?.opening&&(code==='KeyE'||code==='KeyV')){if(!again)reseat();return true}
   if(h.view&&code==='KeyV')return true
   if(!penned()||!run.acts.length)return false
   const i=keys.indexOf(code)
@@ -454,6 +507,8 @@ const games=globalThis.games=(()=>{
    const name={0:'Enter',12:'ArrowUp',13:'ArrowDown'},k=Object.keys(name).find(k=>pressed[k]);if(k)screen()?.key(name[k])
    return true
   }
+  if(globalThis.vantage?.opening){if(pressed[0]||pressed[1])vantage.skip();return true}
+  if(run.mode?.camera&&(pressed[2]||pressed[3])){reseat();return true}
   const i=buttons().findIndex(b=>pressed[b])
   if(i>=0&&offers[i]){perform(i);pressed[buttons()[i]]=false}
   return false
@@ -470,12 +525,13 @@ const games=globalThis.games=(()=>{
    known.set(k,q);return q
   }
   let best=null
+  const ways=f.facing==null?Array.from({length:16},(_,t)=>s.yaw+t*Math.PI/8):[f.facing*Math.PI/180]
   for(let d=0;d<=most;d+=28){
    for(let k=0,n=Math.max(1,Math.round(d/7));k<n;k++){
     const a=2*Math.PI*k/n,x=x0+d*Math.sin(a),y=y0+d*Math.cos(a),[z,shut]=land(x,y)
     if(shut)continue
-    for(let t=0;t<16;t++){
-     const yaw=s.yaw+t*Math.PI/8,sn=Math.sin(yaw),cs=Math.cos(yaw)
+    for(const yaw of ways){
+     const sn=Math.sin(yaw),cs=Math.cos(yaw)
      let blocked=0,cells=0,lean=0,hidden=0,sight=-9
      for(let g=6;g<=far;g+=cell){
       const mid=land(x+sn*g,y+cs*g)[0],rise=(mid+1.4-z-1.7)/g
@@ -501,6 +557,18 @@ const games=globalThis.games=(()=>{
  // The little that a game's actors need to know of the real world.
  const voices=new Map()
  const around={
+  // Disasters of the world, on the path a simulation gives them. `heading`
+  // is a compass course, and so is the wind that the engine answers.
+  strike(o,[x,y]){
+   if(!globalThis.simWorld||!globalThis.worldEvents?.stage)return false
+   struckBy=worldEvents.stage({kind:o.strike,x,y,power:o.power,heading:(o.heading||0)*Math.PI/180,pace:o.pace,wide:o.wide,life:o.life,clock:(from=>()=>told-from)(told)});return struckBy
+  },
+  calm(){if(struckBy)worldEvents.stop();struckBy=false},
+  // Only a storm that is near enough moves a game's things.
+  wind(p,r){
+   const q=struckBy&&alpine.funnel;if(!q||Math.hypot(q[0]-p[0],q[1]-p[1])>90*q[3])return null
+   return alpine.flow(p[0],p[1],p[2]-r,{tall:2*r,dry:true})?.air||null
+  },
   event:o=>globalThis.happenings?.add({...o,by:run?.game.name||''}),
   depth:(x,y)=>alpine.hydro().waterDepth?.(x,y)||0,
   date:()=>globalThis.worldClimate&&typeof skyTime!=='undefined'?{utc:skyTime.utc,hour:worldClimate.calendar(s).hour}:null,
@@ -571,6 +639,7 @@ const games=globalThis.games=(()=>{
  // A game that breaks is closed. It never takes the world down with it.
  function frame(dt){
   if(resting()||run?.asking)return
+  globalThis.vantage?.step(dt)
   if(!run||run.over)for(const o of [...troupe])o.advance(dt)
   if(cast)try{if(!run.over)cast.advance(dt)}
   catch(e){console.error('Game stopped',e);stop();return notify('This game stopped because of a mistake in it','warning')}
@@ -593,7 +662,7 @@ const games=globalThis.games=(()=>{
   if(!troupe.length&&!cast)return
   const dt=Math.max(0,Math.min(.1,s.time-gaitAt));gaitAt=s.time
   for(const c of casts())if(c!==cast||!run.over)for(const a of c.actors){
-   if(a.def.beast===undefined||a.gone)continue
+   if(a.def.beast===undefined||a.gone||a.holder?.def.inside)continue
    const pace=Math.min(1,Math.hypot(a.v[0],a.v[1])/4);a.pace=(a.pace||0)+(pace-(a.pace||0))*(1-Math.exp(-8*dt))
    a.gait=(a.gait??a.seed%7)+dt*(.24+a.pace*3.7)
    const soft=1-Math.exp(-3*dt);a.graze=(a.graze||0)+((a.want==='graze'?1:0)-(a.graze||0))*soft;a.doze=(a.doze||0)+((a.want==='rest'&&a.pace<.05?1:0)-(a.doze||0))*soft
@@ -603,6 +672,19 @@ const games=globalThis.games=(()=>{
   }
   for(const b of fallen)if(Math.hypot(b.x-x,b.y-y)<range)push({...b,glance:b.side*b.roll,graze:Math.min(1,b.roll*.69)},-5)
  }
+ // The people of a game, for trail.js to publish among everybody else. One
+ // that a storm carries off, or that lost its life, lies.
+ let strideAt=0
+ function people(x,y){
+  const list=[],dt=Math.max(0,Math.min(.1,s.time-strideAt));strideAt=s.time
+  for(const c of casts())for(const a of c.actors){
+   if(a.def.person===undefined||a.gone||a.holder?.def.inside)continue
+   const v=Math.hypot(a.v[0],a.v[1]),tall=a.def.size;a.pace=(a.pace||0)+(Math.min(1,v/2.45/tall)-(a.pace||0))*(1-Math.exp(-16*dt));a.steps=((a.steps||0)+dt*v*4.25/tall)%(2*Math.PI)
+   a.flat=Math.max(0,Math.min(1.54,(a.flat||0)+(a.aloft?6:-2)*dt))
+   if(Math.hypot(a.p[0]-x,a.p[1]-y)<300)list.push({look:a.def.person,x:a.p[0],y:a.p[1],z:a.p[2]-a.def.hover,a:Math.atan2(a.axes[0][1],a.axes[0][0]),phase:a.steps,gait:a.flat>.01?-a.flat:a.pace})
+  }
+  return list
+ }
  // The sword reaches a game's actors when nothing real is nearer.
  function slash(from,way,far,wide){
   for(const c of casts()){const a=(c!==cast||!run.over)&&c.reach(from,way,far,wide);if(a){c.shot(a,way,6,1.4,'blade');return true}}
@@ -610,9 +692,9 @@ const games=globalThis.games=(()=>{
  }
  const looks={rock:8,crate:9,bolt:10,drone:11,camp:12,bell:13,walker:14,lantern:15}
  // The same rows that loose parts use, for the engine to draw.
- const rows3d=()=>beamRows().concat(casts().flatMap(c=>c.actors.filter(a=>(a.def.model||looks[a.def.look])&&!a.holder?.guest).flatMap(a=>a.def.model?solidsOf(a,c.clock):({kind:{id:looks[a.def.look]},p:a.p,axes:a.axes,size:a.def.size??a.r,paint:a.lit>c.clock?0xffffff:a.def.paint||0,style:looks[a.def.look]>12?Math.floor((c.clock*.5+a.seed*.13)*64)%64:a.seed%64}))))
+ const rows3d=()=>beamRows().concat(casts().flatMap(c=>c.actors.filter(a=>(a.def.model||looks[a.def.look])&&!a.holder?.guest&&!a.holder?.def.inside).flatMap(a=>a.def.model?solidsOf(a,c.clock):({kind:{id:looks[a.def.look]},p:a.p,axes:a.axes,size:a.def.size??a.r,paint:a.lit>c.clock?0xffffff:a.def.paint||0,style:looks[a.def.look]>12?Math.floor((c.clock*.5+a.seed*.13)*64)%64:a.seed%64}))))
  // What an actor is made of: one that looks like an animal is flesh.
- const madeOf=def=>def.beast===undefined?'stone':'flesh'
+ const madeOf=def=>def.beast===undefined&&def.person===undefined?'stone':'flesh'
  // Every tool asks this, so it says what it met, like all kinds in things.js.
  function aimed(from,way,len){
   const hit=casts().map(c=>c.ray(from,way,len)).filter(Boolean).sort((a,b)=>a.d-b.d)[0]
@@ -627,12 +709,14 @@ const games=globalThis.games=(()=>{
   {key:a,name:a.def.name||'Thing',kg:a.kg,ball:[...a.p,a.r*.9],foot:a.p[2]-a.r,hold:()=>({kind:'actor',meets:true,alive:()=>!a.gone&&!a.holder&&!!cast?.actors.includes(a),
    at:()=>[...a.p],velocity:()=>[...a.v],pull:()=>physicalBodies.gravity()*a.def.weight,push(d){a.asleep=false;a.v=a.v.map((n,i)=>n+d[i])}})}))
  function tell(text,tone='',ms=5000){said={text,tone,until:performance.now()+ms}}
+ function tell(text,tone='',ms=5000){if(run?.game.cinema)globalThis.vantage?.say(text,tone,ms);said={text,tone,until:performance.now()+ms}}
  function deafen(){for(const off of ears)off();ears=[]}
  function finish(){
-  deafen();letGo();unset()
+  deafen();letGo();unset(true)
   const score=run.vars.score
   if(Number.isFinite(score))best.set(run.game.id,Math.max(best.get(run.game.id)??-Infinity,score))
-  shut=performance.now()+20000
+  // What became of it all stays until the player has read it.
+  shut=run.game.event?Infinity:performance.now()+20000
   chime(...run.over.tone==='good'?[660,880,1175]:[520,390])
   draw()
  }
@@ -643,14 +727,18 @@ const games=globalThis.games=(()=>{
   roused=false;unset()
   fallen=[];floats=[];leads=[];hit=blow=null;if(hold)letGo();cast?.leave()
   if(run)globalThis.happenings?.clear(run.game.name)
+  if(typeof characters!=='undefined')characters.giveBack?.()
   run=said=cast=null;shut=0;shown='';card.hidden=true
  }
  // The world's own laws, sky and screen come back.
- function unset(){
+ function unset(over=false){
+  // The picture stays as it is under the words at the end.
+  if(over){globalThis.vantage?.say('')}
+  else{globalThis.vantage?.clear();around.calm()}
   if(pulled!=null)physicalBodies.pull=pulled
   pulled=null
   if(cleared&&typeof skyRules!=='undefined')skyRules.set(s,'calm',false,true)
-  laws=null;cleared=false;offers=[];waits=new Map();screen()?.clear();globalThis.gameBlasts?.clear()
+  laws=null;cleared=false;offers=[];waits=new Map();over&&run.game.cinema?screen()?.offer([]):screen()?.clear();globalThis.gameBlasts?.clear()
  }
  const resting=()=>!started||paused||document.hidden
  function step(){
@@ -660,6 +748,7 @@ const games=globalThis.games=(()=>{
   if(world()!==home)return stop()
   if(!run.over&&hold&&(hold.left||penned()&&!afoot())){hold.left=true;stop();return notify('You left the game')}
   if(run.over){
+   told+=dt
    // Time spent behind a menu doesn't count as shown.
    if(resting()||getComputedStyle(card).visibility==='hidden')shut+=dt*1000
    else if(now>shut)return stop()
@@ -667,7 +756,8 @@ const games=globalThis.games=(()=>{
   }
   if(resting())return
   if(run.asking)return draw()
-  signals.sample(dt);if(!run)return
+  if(globalThis.vantage?.opening)return draw()
+  told+=dt;signals.sample(dt);if(!run)return
   if(run.over)return
   for(const o of run.pass(dt))tell(o.text,o.tone,7000)
   if(run.over)return finish()
@@ -686,12 +776,12 @@ const games=globalThis.games=(()=>{
  }
  // Films, maps and open panels own the screen.
  function veil(){
-  card.toggleAttribute('data-veiled',!!panel||!!globalThis.godMode?.active||document.body.classList.contains('questFilm')||getComputedStyle($('hud')).visibility==='hidden')
+  card.toggleAttribute('data-veiled',!!panel||!!globalThis.godMode?.active||document.body.classList.contains('questFilm')||!!globalThis.vantage?.opening||getComputedStyle($('hud')).visibility==='hidden')
  }
  function draw(){
   const over=run.over,note=over?(over.medal?over.medal+' medal. ':'')+over.text:said&&performance.now()<said.until?said.text:''
   const key=typeof pad!=='undefined'&&pad.using?pad.legend('LB + RB'):typeof mobileDisplay!=='undefined'&&mobileDisplay?'':'Tab'
-  const hint=!key?'':over?'Play again: '+key+' › Games':'Leave: '+key+' › Games'
+  const hint=!key||over&&run.game.event?'':over?'Play again: '+key+' › Games':'Leave: '+key+' › Games'
   const next=run.next,lines=over?[]:[...run.lines,...next?[[next[0]+' at',words(next[1])]]:[]],tone=over?over.tone:note?said.tone:''
   const stamp=[over?.title,run.clock(),lines.join(),note,tone,hint].join('|')
   if(stamp===shown)return
@@ -707,11 +797,12 @@ const games=globalThis.games=(()=>{
    dt.textContent=name;dd.textContent=text;box.append(dt,dd);return box
   }))
   line.textContent=note;line.hidden=!note
-  again.hidden=!over;leave.textContent=over?'Close':'Leave game'
+  again.hidden=!over;leave.textContent=run.game.event?over?'More simulations':'Leave':over?'Close':'Leave game'
   foot.querySelector('span').textContent=hint
  }
- const replay=()=>{if(run)start(run.game.id,run.mode?.id)}
- again.onclick=replay;leave.onclick=stop
+ // The storm has been over this land. A new start brings the old one back.
+ const replay=()=>{if(run?.game.event)(globalThis.voyage?.page||globalThis).location.reload();else if(run)start(run.game.id,run.mode?.id)}
+ again.onclick=replay;leave.onclick=()=>{const sim=run?.game.event;stop();if(sim)(globalThis.voyage?.page||globalThis).location.assign('/simulations')}
  function open(){
   const act=go=>()=>{menu(false);go()}
   const playing=run&&!run.over
@@ -730,6 +821,7 @@ const games=globalThis.games=(()=>{
  const tones={good:'#a8ffd8',bad:'#ff9c8a','':'#ffe39a'}
  const {pill,pointer}=wayArrow
  function marks(p){
+  if(p.vantage)return
   if(!run&&!troupe.some(o=>o.cast.actors.length)||typeof hidden!=='undefined'&&hidden||run&&card.hasAttribute('data-veiled')||!run&&(panel||globalThis.godMode?.active))return
   const now=performance.now(),{x,y,spot,turnTo}=wayArrow.sight(p)
   ctx.save();ctx.textAlign='center';ctx.font='600 '+12*dpr+'px system-ui'
@@ -794,5 +886,5 @@ const games=globalThis.games=(()=>{
   }
  }
  const button=$('openGames');if(button)button.onclick=()=>{menu(false);open()}
- return {around,ring,cased,host,dismiss,drop,open,start,stop,before,why,art,step,frame,madeOf,allows,swing,rein,pen,mutes,bars,key,pad:padded,primary,perform,get laws(){return laws},get offers(){return offers.map(q=>({id:q.a.id,name:q.name,on:q.o?.kind}))},answer:i=>screen()?.choose(i),get penned(){return penned()},marks,get leads(){return leads},outlines,loose,aimed,shot,slash,bring,populate,find,get made(){return made},get rows(){return rows3d()},get cast(){return cast},get trace(){return run?.trace||[]},list:gameList,get active(){return run&&{id:run.game.id,mode:run.mode?.id,vars:{...run.vars},left:run.left,over:run.over,section:run.part,asking:run.asking}}}
+ return {around,ring,cased,host,dismiss,drop,open,start,stop,before,why,art,step,frame,people,reseat,madeOf,allows,swing,rein,pen,mutes,bars,key,pad:padded,primary,perform,get laws(){return laws},get offers(){return offers.map(q=>({id:q.a.id,name:q.name,on:q.o?.kind}))},answer:i=>screen()?.choose(i),get penned(){return penned()},marks,get leads(){return leads},outlines,loose,aimed,shot,slash,bring,populate,find,get made(){return made},get rows(){return rows3d()},get cast(){return cast},get trace(){return run?.trace||[]},list:gameList,get active(){return run&&{id:run.game.id,mode:run.mode?.id,vars:{...run.vars},left:run.left,over:run.over,section:run.part,asking:run.asking}}}
 })()

@@ -34,10 +34,16 @@ import gamesShell from '../source/games-page.html?raw'
 import gamesApi from '../docs/games-api.md?raw'
 import gameFields from '../docs/games.md?raw'
 import gameSample from '../examples/balloon-game.json?raw'
+import { simulations, simulationsPage } from './simulations.js'
+import simulationTables from '../drizzle/0010_simulations.sql?raw'
+import simulationsShell from '../source/simulations-page.html?raw'
+import tristate from '../public/simulations/tristate.json?raw'
 import wild from '../public/wild.js?raw'
 const animals=species(wild),openTables=[fixTables,publicTables,castTables].join('\n--> statement-breakpoint\n')
 // Casts that ship with the game. They are written into the tables when they change.
 const ownCasts={dinosaurs,beavers,mammals,birds,sealife,reptiles,insects}
+// Real events that ship with the game, by the name of their file.
+const events={tristate}
 export default {
  async fetch(request: Request, env: any) {
   const path = new URL(request.url).pathname
@@ -61,6 +67,12 @@ export default {
   if(path==='/api/version')return Response.json(release(shell),{headers:{'cache-control':'no-store'}})
   if(path==='/api/fix')return fixes(request,env,fixTables+'\n--> statement-breakpoint\n'+gameTable,Date.now(),animals)
   if(path==='/api/games'||path.startsWith('/api/games/'))return publicGames(request,env,openTables,animals,gameSample)
+  if(path==='/api/simulations'||path.startsWith('/api/simulations/'))return simulations(request,env,simulationTables,events)
+  if(path==='/simulations/')return Response.redirect(new URL('/simulations',request.url).href,308)
+  if(path==='/simulations')return new Response(simulationsPage(simulationsShell,events),{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store'}})
+  // The short address of one simulation opens it, in the role that was chosen.
+  const event=/^\/simulations\/([a-z0-9]{8})\/?$/.exec(path),role=/^[a-z0-9]{1,24}$/i.exec(new URL(request.url).searchParams.get('as')||'')?.[0]
+  if(event)return Response.redirect(new URL('/?sim='+event[1]+(role?'&as='+role:''),request.url).href,302)
   if(path==='/api/casts'||path.startsWith('/api/casts/'))return casts(request,env,openTables,ownCasts,Date.now(),animals)
   if(path==='/casts/guide.md')return new Response(castGuide,{headers:{'content-type':'text/markdown; charset=utf-8','cache-control':'no-store','access-control-allow-origin':'*'}})
   if(path==='/games/')return Response.redirect(new URL('/games',request.url).href,308)
