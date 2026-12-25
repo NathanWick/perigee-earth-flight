@@ -12,7 +12,7 @@ The sound specialist checks whether the listener could actually hear each event,
 - One stereo noise loop and one hull oscillator supply the continuous layers. Short effects end individually. Both buses reach one master with peak compression. The master fades out on mute, pause, the full map and the travel camera. Browser activation and the saved sound preference stay in the existing world system.
 
 - `public/wild-calls.js` decides who calls, when and from where. `voices` lists everyone in earshot: the animals awake within 95 m, and for the land beyond them the leader of each territory, looked up by `wildHome` and `wildGround` in `source/wild-signs.h` without waking anyone. Once a second at most one of them calls. How often depends on the kind (`voice.often` in calls an hour), the hour (`voice.when`) and how long it has been quiet. An HRTF panner follows the listener's head, and distance takes level and high notes away. Outside, `step` runs from `updateAudio`.
-- `public/wild-voices.js` makes the 25 voices from oscillators and noise. A recording named `call-<voice>` in the sound bank is played instead when there is one, at the written pitch. The kinds are in `signRows` in `source/ecology.mjs`.
+- `public/wild-voices.js` makes the 25 voices from oscillators and noise. A recording named `call-<voice>` in the sound bank is played instead when there is one, at the written pitch. Which animal has which is `calls` in its record ([casts.md](casts.md)).
 
 ## Acceptance checks
 

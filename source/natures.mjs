@@ -15,64 +15,12 @@
 // Run node source/natures.mjs after a change, then rebuild the engine.
 import assert from 'node:assert/strict'
 import {readFileSync,writeFileSync} from 'node:fs'
+import {records} from './records.mjs'
 export const driveNames='safety water food shelter defend company rest look play mate young build'.split(' ')
 export const natureNames='bold fierce curious playful social patient'.split(' ')
 const read=n=>readFileSync(new URL('../public/'+n+'.js',import.meta.url),'utf8')
 const [species,profiles]=Function(read('wild')+'\n'+read('lives')+'\nreturn [species,lifeProfiles]')()
-const rows=`
-Red deer|safety .72 look .28 bold .1 .4
-Elk|safety .6 defend .4 bold .3 .7
-Bison|safety .3 food .42 rest .35 bold .7 1 patient .6 1
-Red fox|safety .7 look .45 curious .6 1 patient .1 .5 rest .25
-Grey wolf|company .5 rest .3 1 patient .3 .7 social .7 1 food .18 2 40
-Brown bear|safety .15 food .5 1 rest .4 bold .8 1 curious .4 .8 social 0 .1
-Hare|safety .85 look .35 bold 0 .25 patient 0 .3
-Wild horse|play .4 look .35 company .45 patient .1 .5 curious .5 .9
-Mountain sheep|look .4 company .5 bold .3 .6
-Boar|food .5 look .4 safety .35 patient 0 .35 bold .6 1
-Elephant|safety .1 water .45 company .55 patient .7 1 curious .4 .8 bold .8 1 young .8
-Giraffe|look .5 rest .1 patient .5 .9 curious .4 .8
-Zebra|company .55 look .4 water .4 bold .2 .6
-Lion|rest .75 food .12 2.5 48 safety .1 company .35 patient .6 1 bold .8 1 curious .1 .5
-Crocodile|rest .8 food .08 3 96 safety .1 patient .9 1 look .08 bold .8 1 curious 0 .2
-American alligator|rest .8 food .08 3 96 safety .12 patient .9 1 look .08 bold .7 1 curious 0 .2
-Dromedary|water .08 3 120 food .35 1 30 patient .7 1 bold .4 .7 look .15
-Ibex|look .4 safety .7 bold .3 .7 water .12 2 48
-Tapir|safety .7 water .45 rest .35 social 0 .2
-Aurora reindeer|look .3 company .4 patient .3 .7
-Bengal tiger|rest .55 food .15 2 48 water .4 safety .15 patient .7 1 bold .8 1 social 0 .1
-Cheetah|look .5 food .2 1.5 30 safety .5 rest .5 patient .3 .6 bold .3 .6
-Snow leopard|rest .6 food .15 2 60 safety .7 patient .7 1 bold .2 .5 social 0 .1
-Jaguar|rest .5 water .4 food .15 2 48 patient .7 1 bold .7 1 social 0 .1
-Polar bear|food .3 1.5 72 rest .5 safety .05 look .35 bold .9 1 patient .4 .8 social 0 .1
-Black bear|food .5 safety .4 look .4 curious .5 .9 play .3 social 0 .15
-Giant panda|food .65 1 14 rest .6 patient .8 1 look .08 bold .4 .7 social 0 .1
-Red panda|rest .55 play .35 safety .7 patient .3 .7
-Galápagos tortoise|patient .9 1 rest .6 water .05 4 480 food .4 1 72 look .05 safety .3
-Box turtle|patient .8 1 rest .6 look .06 water .1 3 96 food .3 1 72
-Garden snail|patient .9 1 rest .5 look .03
-Hedgehog|food .5 safety .6 look .3 patient .1 .4 social 0 .1
-Highland cow|food .45 rest .5 patient .8 1 bold .5 .8 curious .2 .6 look .1
-Holstein cow|food .45 rest .55 patient .8 1 curious .4 .8 look .12
-Mountain goat|look .4 play .4 bold .6 .9 patient .2 .5
-Raccoon|look .6 play .35 food .45 patient 0 .3 curious .7 1
-Pig|food .6 rest .5 play .3 curious .5 .9 patient .2 .5
-Meerkat|look .7 company .6 safety .75 patient 0 .25 curious .6 1 social .8 1
-Fennec fox|look .5 water .05 4 160 safety .8 play .4 patient 0 .3
-American badger|defend .6 safety .2 rest .4 bold .8 1 social 0 .1
-King cobra|rest .7 food .06 3 200 defend .5 patient .8 1 social 0 .1
-Komodo dragon|rest .7 food .1 3 160 safety .1 patient .8 1 bold .8 1 social 0 .2
-Harbor seal|rest .6 play .4 curious .5 .9
-Walrus|rest .7 company .55 safety .3 patient .8 1
-Siberian husky|play .5 look .5 company .6 patient 0 .3
-Golden retriever|play .6 company .7 patient .2 .5
-Border collie|look .6 play .55 company .5 patient 0 .3
-Tabby cat|rest .7 look .4 patient .4 .8 social .1 .4
-Tuxedo cat|rest .7 look .4 patient .4 .8 social .1 .4
-Siamese cat|rest .5 look .55 play .5 patient .1 .5 social .4 .8
-Unicorn|look .4 safety .75 play .4 bold .2 .5
-`.trim().split('\n').map(line=>line.split('|'))
-for(const [name] of rows)assert(species.includes(name),'There is no '+name)
+const kinds=records(species)
 const has=(list,v)=>list.includes(v)
 export const table=profiles.map((p,i)=>{
  const hunter=p.food==='hunt',crowd=has(['herd','flock','school','colony','bloom'],p.form),kin=has(['pack','pride','family','pod','sounder','coalition'],p.form)
@@ -98,17 +46,9 @@ export const table=profiles.map((p,i)=>{
   playful:[r(.45*play),r(1.55*play)],
   social:crowd?[.5,1]:kin?[.45,.95]:p.form==='solo'?[0,.3]:[.3,.7],
   patient:hunter?[.4,.8]:p.scale>1.2?[.45,.85]:p.scale<.6?[.1,.5]:[.3,.7]}
- const own=rows.find(([name])=>name===species[i])
- if(own){
-  const words=own[1].split(' ')
-  while(words.length){
-   const key=words.shift(),numbers=[]
-   while(words.length&&!Number.isNaN(+words[0]))numbers.push(+words.shift())
-   const to=drives[key]||nature[key]
-   assert(to&&numbers.length&&numbers.length<=(drives[key]?3:2),own[0]+': '+key)
-   numbers.forEach((n,k)=>to[k]=n)
-  }
- }
+ // Its record says where it departs from that.
+ for(const [key,q] of Object.entries(kinds[i].drives||{})){assert(drives[key],species[i]+': '+key);['base','rise','hours'].forEach((k,n)=>{if(q[k]!==undefined)drives[key][n]=q[k]})}
+ for(const [key,q] of Object.entries(kinds[i].nature||{})){assert(nature[key],species[i]+': '+key);nature[key]=[...q]}
  for(const [key,[base,rise]] of Object.entries(drives))assert(base>=0&&base<=1&&rise>=1&&rise<=4,species[i]+': '+key)
  for(const [key,[lo,hi]] of Object.entries(nature))assert(lo>=0&&lo<=hi&&hi<=1,species[i]+': '+key)
  return {drives,nature}

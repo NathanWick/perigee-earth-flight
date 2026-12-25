@@ -57,7 +57,7 @@ Do not write an aim check for a kind. `public/aiming.js` decides what the player
 - A new street thing is one row with the next `street` number and a drawing in `source/metro.h` that starts with `Mark mark(ItsName)`. Falling, breaking, ageing, noises, vehicles and tools follow from the row. Numbers never change, because saves and the engine know them.
 - `tool` is the one made for a kind. `breaks` says how it comes down, and `wreck` in metro.h draws that.
 - Run `node source/kinds.mjs` after a change. It writes `source/kinds.h` for the engine, so rebuild the wasm too.
-- Animals are rows in `source/ecology.mjs`. `bodyRows` gives each kind of body its `family`, its `build` (where a hit lands) and whether it flies (`fly`: free or short). `hp`, `bite`, `tame` and `pace` sit beside it. All are read from `lifeProfiles`. Whether one swims is `habitatType==='aquatic'`.
+- Animals are records ([casts.md](casts.md)), and `source/ecology.mjs` works out their numbers. `bodyRows` there gives each kind of body its `family`, its `build` (where a hit lands) and whether it flies (`fly`: free or short). `hp`, `bite`, `tame` and `pace` sit beside it. All are read from `lifeProfiles`. Whether one swims is `habitatType==='aquatic'`.
 - How fast it goes is a row in `gaitRows` of the same file: its walk and its run in metres a second, from real animals. `source/gaits.h` gives every single one its own pace within that, by age and build. A kind without a row does not pass the check, unless it flies (`wingRows`).
 - Check with `node source/test-kinds.mjs`.
 

@@ -7,7 +7,7 @@ import '../public/cast-body.js'
 import '../public/cast-skills.js'
 import '../public/cast-check.js'
 const text=read('public/wild.js','utf8'),{species}=Function(text+';return {species}')(),files=['mammals','birds','sealife','reptiles','insects']
-const cast=id=>JSON.parse(read('public/casts/'+id+'.json','utf8')),all=files.flatMap(id=>cast(id).things)
+const cast=id=>JSON.parse(read('public/casts/'+id+'.json','utf8')),all=files.flatMap(id=>cast(id).things.filter(t=>!t.abstract))
 for(const id of [...files,'dinosaurs']){assert.deepEqual(castCheck.check(cast(id)),[],id);assert.deepEqual(castCheck.missing(cast(id)),[],id)}
 // Each animal in the game, by the name the game uses, exactly once.
 const elsewhere=[...text.matchAll(/'(Martian [a-z ]+|Aurora runner|Moon tuft)'/g)].map(m=>m[1])
