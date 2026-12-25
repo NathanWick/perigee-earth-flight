@@ -88,9 +88,10 @@ A player shares a house as a link and somebody else places it in another world. 
 ## From space down to the ground
 
 - Two renderers share a descent: the globe (scene.js, canvas `space`) and the ground (alpine.js). `weight` in alpine.js fades the ground in between 8,200 and 6,050 m on foot (4,750 m in the ship). The ground is drawn for about 12 km around, so it used to end in pale haze there and hide a coast that was clear a moment before.
-- `beyond` keeps the globe drawn behind the ground from 1,700 m (none) to 3,000 m (full), at half the pixels. The ground then stays only near the eye (`handover` feeds the `handoff` uniform). It costs one globe pass, so only the enhanced look does it; slow computers and phones keep the ground alone.
-- `flightClarity` in earth.cpp and `clearAir` in alpine.js are one rule: above the lowland haze (1,200 to 2,800 m) the air is clear, on foot as in the ship. Change both together.
-- `valleyMix` in scene.js ends at 2,000 m. If it reaches higher, the far land behind the ground turns into one pale band.
+- `beyond` keeps the globe drawn behind the ground from 450 m (none) to 750 m (full), at half the pixels. It costs one globe pass, so only the enhanced look does it; slow computers and phones keep the ground alone. `strip` in scene.js cuts that pass to the rows that show; anything drawn in scene.js after the stars is not cut. Animals, smoke, fires and the ship are left to the ground meanwhile.
+- `handoff` in the ground shader: height, then the globe's share in things, land and sky. The land thins out from 3 km (or 1.04 times the height) on. The sky above the horizon goes over between 1,700 and 6,000 m, and things that stand on the ground between 4,000 and 6,000 m. City, trees and rocks get the first two numbers.
+- One rule for the haze, three places: `flightClarity` in earth.cpp, `clearAir` in alpine.js and `valleyMix` in scene.js clear between 500 and 2,000 m. If they differ, a height gets a pale band between the ground and the horizon.
+- The end of `if(world.x==0.)` in scene.js blends the last land into the sky above the horizon. The enhanced look grades the full color where the picture is partly see-through (`whole`), or soft edges turn into bright lines.
 - Clouds of the enhanced look are blended by the alpha of the canvas (`DST_ALPHA`), so they stay out of the parts the globe fills.
 - The cloud map is the red channel of earth.webp. source/cloud-seam.py closes its edges at the date line; run it after fields.py, then weather-field.py and mobile-maps.mjs. `regionalSky` shapes clouds by thickness and sun side from 90 km up, with a shadow two pixels wide.
 - Run `node source/test-clear-descent.mjs`. Changed maps need a new `?v=` in scene.js, world.js, cinema-orbit.js and boot.js.
@@ -1358,6 +1359,7 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 ## Build 218
 
 - `/world` is one public co-op room with a fixed key (`sharedRoom` in `public/coop.js`). It never opens or writes a solo save: `public/account.js` gives it an in-memory vault. Leaving goes to `/`. Invite rooms are unchanged. The room service still returns the 12 most recently active players.
+- The page of `/world` loads the land of its room, not of a new solo world: `account.room` names that room for `boot.js`. From build 373 to 430 the two differed, so `startRoom` reopened the page as `#crew=…`, `account.shared` was false, sign-in was refused and nothing was saved. The room's own `#crew=` address now also opens as `/world`. See `source/test-shared-page.mjs`.
 - Sign-in is optional and lives in the main menu. `worker/players.js` serves `/api/player`, creating its tables (`drizzle/0003_players.sql`) on first use. The browser derives the password key and the server stores only a salted hash. A name with no password is open to anyone.
 - The online solo save follows one linked local world. Each upload names the revision it replaces, so an older device gets a conflict instead of overwriting. When a newer save opens, unsent local progress is kept as a separate "(this device)" world. The `/world` save holds the player's position, pack, gear, pets and vehicles.
 - Room settings and the water lease are now written only when due. Twenty idle polls write 20 rows instead of 140. See `source/test-players.mjs` and `source/test-account-play.mjs`.
