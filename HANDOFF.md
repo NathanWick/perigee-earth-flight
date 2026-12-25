@@ -48,12 +48,29 @@
 - The files in `public/simulations` are the original. The server copies them into `simulations` and `simulation_parts` (`drizzle/0010_simulations.sql`) when they change, one row for each actor, moment, role and fact. `/api/simulations`, `/api/simulations/ID`, `/api/simulations/ID/parts` and `/api/simulations/parts?kind=actor&name=Ada` read them. Nothing outside can write there.
 - `?sim=` opens a temporary world (`simWorld` in `public/world-vault.js`), so no save, account or room is touched. Without the list the game reads the file itself.
 - `public/vantage.js` is where the picture is taken from when it isn't somebody's eyes: opening shots, the flying camera, seats, black bars and the lens. It answers `flightView` with a pose, like the quest films, and `alpine.js` and `companions.js` draw what is around that pose. The player's body stays where it is and `you.holder` keeps the cast from noticing it.
-- `worldEvents.stage` starts a disaster on a set path. `stormBreadth` in `source/storms.h` makes a tornado wider, and wind, debris, picture and sound follow it. A wide one lays the forest flat along its way (`m.blowDown`), only in a simulation, because no journal keeps it. It runs on the clock of the story (`clock` in `stage`), so a slow computer sees it arrive when the words say so.
-- A bomb of a simulation (`high`, `fuse`, `kilotons` in `stage`, `q.waits`) hangs at its height until the clock says zero. `shockwave.passed` tells the cast of a front that came by since the last frame, because the push is shorter than a slow frame. `around.cut` in `games.js` and `vantage.dark` jump to a later hour. Always day is off in a simulation, not saved.
+- `worldEvents.stage` starts a disaster on a set path. `stormBreadth` in `source/storms.h` makes a tornado wider, and wind, debris, picture and sound follow it. A wide one lays the forest flat along its way (`m.blowDown`), only in a world that is never saved, because no journal keeps it. It runs on the clock of the story (`clock` in `stage`), so a slow computer sees it arrive when the words say so.
+- A bomb that waits (`high`, `fuse`, `kilotons` in `stage`, `q.waits`) hangs at its height until the clock says zero. `shockwave.passed` tells the cast of a front that came by since the last frame, because the push is shorter than a slow frame. `around.cut` in `games.js` and `vantage.dark` jump to a later hour. Always day is off in a simulation, not saved.
 - `scene.town` is a city worked out from a few numbers: `source/quarter.h` is the ground, rivers, blocks and which house fell, `source/quarter-view.h` draws it, `public/townsite.js` opens it, closes it and hands the engine the strongest wave. It exists only while `quarterOpen` holds a plan, so every other place asks one flag. Houses are not things and keep no state: whether one stands follows from how far the front came and how hard it was there. The software renderer draws them too.
 - The light of a flash has a shadow map of its own (`flash` in `public/shadow-maps.js`, 40 m, texture unit 15, made at the first flash), read by the scene pass of `public/blast.js`. Inside it the walk through the depth picture is skipped, because that leaves dots. What a game put here now casts shadows for the sun and lamps as well (`castPieces` in `source/pieces.h`), collected again at most ten times a second and only when something moved. People throw one only while a flash is near (`flashFolk`, `castFolk` in `source/outposts.h`).
 - People who keep still (`pose`) come to the engine as a stride of 2 and up (`Kept` in `source/outposts.h`).
 - Test: `node source/test-simulations.mjs`. Not tried: a real controller, a real phone, a real graphics card.
+
+## Forces of nature in games
+
+- `strike` in a rule or an ability calls a force: docs/games.md, "Forces of nature". `public/forces.js` turns the call into a handle (`at`, `r`, `begun`, `over`, `stop()`). Storms, waves, blasts and slides come from `worldEvents.stage`, `flood` pours water, `rain` and `thunderstorm` set the sky. A new force needs a row there, its name in `strikes` in game-check.js and `forces` in cast-skills.js, and a line in the guide.
+- In game-cast.js a force is an actor without a body (`a.force`). It is left out of what minds, skills and watched places notice, except by its tags.
+- `gameCheck.ownWorld(game,book)` says whether a game needs a world that is never saved. `games.start` then moves to `/?world=own&game=ID` with the game in sessionStorage. `globalThis.ownWorld` is true there and in simulations. `forces.call` refuses anything not in `gameCheck.brief` everywhere else, so no record can mark a saved world.
+- `feedSurge(seconds)` (source/surge.h) keeps a wave coming. Then more of the river's own fall drives it, and it leaves at the edge of its grid. Without it a wave is what it always was.
+- Test: `node source/test-forces.mjs`.
+
+## Looking around the Earth outside the game
+
+- `/api/world` (`worker/scout.js`) and `/games/scout` (`worker/scout-page.js`, `source/scout-page.html`, `public/home/scout*`) tell makers of games what the land is like: `find`, `look`, `river`, `map.png`, `view.png`. For readers: docs/games-api.md, "Look around and choose a place".
+- `source/scout.cpp` includes earth.cpp and exports only the ground, rivers, ponds and land cover, so it needs 62 MB and fits a Worker (128 MB). It is the same code as the game, with the land of a new world (`perigee.land` 1, ponds on). Saves with the older land differ.
+- `public/scout-core.js` holds everything that is neither server nor page. The page runs it in a web worker and costs the server nothing. The server counts new pictures and questions (`limits`) and keeps answers in Cloudflare's cache for a day.
+- `public/scout.bin` has the unpacked surveys, what is known of each reach of river, and about 31,000 good places. After a change to land, rivers or ponds: `source/forge-scout.sh`, then `node source/scout-atlas.mjs` (under a minute on four cores). `source/test-scout.mjs` compares both with the engine and fails when they were forgotten.
+- `place` and `spots` in a game: `gameCheck` (fields), `goTo` in games.js, `plan.spots` in game-cast.js. `ownWorld` sends such a game to a temporary world.
+- Heights are the untouched land: no floods, digging or houses.
 
 ## The public list of games
 
@@ -98,6 +115,14 @@ A player shares a house as a link and somebody else places it in another world. 
 - Clouds of the enhanced look are blended by the alpha of the canvas (`DST_ALPHA`), so they stay out of the parts the globe fills.
 - The cloud map is the red channel of earth.webp. source/cloud-seam.py closes its edges at the date line; run it after fields.py, then weather-field.py and mobile-maps.mjs. `regionalSky` shapes clouds by thickness and sun side from 90 km up, with a shadow two pixels wide.
 - Run `node source/test-clear-descent.mjs`. Changed maps need a new `?v=` in scene.js, world.js, cinema-orbit.js and boot.js.
+
+### Titans seen from high up
+
+- Up to 3,600 m the ground and `flightGiants` draw the Titans nearby, at most 11. All others, and higher up every one, are drawn on the globe by `afar` in giants.js, `distantGiants` in alpine.js and the `giant` and `shade` programs in scene.js.
+- `titanApart` in giants.h draws one Titan by itself in metres around its feet, always in the last slot (11), and puts the engine back afterwards. scene.js keeps each picture and `afar` renews a few per frame, within 2 ms, so 16 of them cost about as much as one or two.
+- True size is about two pixels from orbit. So `larger(h)` makes every Titan and its walk grow with the height, from true size at 8,200 m (`whole`) to about 50 times at 400 km and at most 420 times. Nothing else in the game knows about that size: they can't be shot, met or ridden from there.
+- `chief` picks which one stands for a square of the map. The one for a large square also stands for the smaller square inside it, so on the way down more appear between them and none changes places. They stand on land by the coast map of the globe.
+- A Titan of a new kind shows up there by itself. Run `node source/test-titan-space.mjs`.
 
 ## The event viewer
 
@@ -1732,6 +1757,17 @@ Travel → Earth has eight live searches in `public/reserves.js`. These read the
 Test the browser from an isolated profile. Run `node source/test-cabin.mjs`, `node source/test-house.mjs`, `node source/test-binding.mjs`, `node source/test-timber-motion.mjs`, `node source/test-planetsurface.mjs`, `node source/test-downstream.mjs` and `node source/test-watersave.mjs`. Test shared edits with `node source/test-crew.mjs` after building. The crew API accepts 24 edits per batch.
 
 Regenerate the catchments only from the original 262,067-segment survey in `a4f8957:public/drainage.bin`. Follow the header in `source/mountain-runoff.py` and rebuild the surface module. Use `source/junctions.py` with the 2024 Census TIGER/Line Maricopa County roads ZIP for the signs. Keep the drainage table, direction bits, chart texture layout and saved reach mapping in sync.
+
+## Boats in games
+
+- The words and an example are in `docs/games.md`, "Boats, and whatever else floats". `floats`, `aboard`, `steer`, `holds` and `berths` are checked in one place, `vessel` in `public/game-check.js`, for games and casts.
+- `public/afloat.js` moves the hull, 60 steps a second in `game-cast.js`. `a.body` is its state, `a.shown` the pose to draw between two steps. Draw, touch and stand by `shown`, or the deck trembles.
+- `public/decks.js` keeps the player's place in the frame of the boat. `decks.step` runs before the raft step in universe.js, `decks.rides` keeps the walker from adding its own ground motion, `decks.lens` keeps the camera inside the walls, and `decks.covered` keeps the rain out.
+- The boat moves in `buggy.coast`, before the walker, so the deck is never one frame behind.
+- `games.reins` steers it through `mounts.js`, which asks `mounts.words()` for labels: a word can be missing, so test for it.
+- Swimming, riding and being washed out of the field do not count as leaving a game that has a boat (`seaworthy`, `h.sailed` in games.js).
+- Boats don't meet the walls of houses and don't fell trees. Nothing is saved and friends in a shared world don't see them, as with all things of a game.
+- Test: `node source/test-boats.mjs`, with the real engine and a tsunami in a valley.
 
 ## Rivers that meet
 

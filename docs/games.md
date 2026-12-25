@@ -142,6 +142,7 @@ mind:[{turn:'back',step:2.5},{match:'glim',within:6.5},{go:'on',speed:'$pace'}]
 | `grown` | A kind with `grows` turned into the next |
 | `blast` | An explosion went off. `value` is its size |
 | `gaze` | The player sees `what`, a kind with `sight`. `outcome` is `began`, `holds` (four times a second) or `ended`, `metres` how far away it is |
+| `afloat`, `aground` | Something with `floats` was lifted off the ground by water, or came to rest on it again |
 | `struck` | `who`, a character of a cast, hit `what` with lightning or a ray |
 | `act` | The player pressed one of the game's buttons. `value` is its `id`, `what` the thing it was meant for. For a thing of the screen `value` is its kind |
 | `moved` | A stick or a slider was moved, at most ten times a second. `value` is how far, from -1 to 1, with `across` and `up` |
@@ -158,7 +159,7 @@ Physics reports `touch` too: `who:'vehicle'` or `who:'part'` (a loose wheel or d
 
 `who` did it, `what` it was done to. Both match a kind or a tag. A touch fits whichever way round the rule names the two. Also there: `friendly` (same team), `team`, `otherTeam`, `by` (who gets the credit), `damage`, `worth`, `free` (`what` can be picked up), `room` (`who` can carry more), `carrying`. A round from the real rifle is `who:'round'`, with `scene.round` as its damage. The sword is `who:'blade'`, with `scene.blade`.
 
-**What a rule can do.** `{spawn:'mid',count,at,spread,speed,keep,after}`, `{harm:'what',by}`, `{remove:'who'}`, `{take:'what'}`, `{drop:'who'}`, `{deliver:'who'}`, `{push:'what',by}`, `{setup:'rack',after}`, `{change:'who',to:{kind,team,hp,mind,learn,forget}}`, `{all:'tag',to:{…}}` (the same for everything of a sort), `{bring:'ghost',at,ring,hidden,away,after}`, `{look:'who',up}`, `{voice:'snap',at,ring,after}`, `{urge:'wolf',to:{seek:'camp'},for:60}` and `{blast:'who',size,harm,push,spares,after}`. `at` is `who`, `what`, `here`, `home`, `player` or a named place. `keep` hands on `motion`, `team` and `credit`. `aim` is `ray`, `player`, `near` (straight at the player's end of the field) or `ahead` (away from it). `any:'raider'` lets one of a crowd do it.
+**What a rule can do.** `{spawn:'mid',count,at,spread,speed,keep,after}`, `{harm:'what',by}`, `{remove:'who'}`, `{take:'what'}`, `{drop:'who'}`, `{deliver:'who'}`, `{push:'what',by}`, `{setup:'rack',after}`, `{change:'who',to:{kind,team,hp,mind,learn,forget}}`, `{all:'tag',to:{…}}` (the same for everything of a sort), `{bring:'ghost',at,ring,hidden,away,after}`, `{look:'who',up}`, `{voice:'snap',at,ring,after}`, `{urge:'wolf',to:{seek:'camp'},for:60}`, `{blast:'who',size,harm,push,spares,after}` and `{strike:'tornado',at,power,after}` ("Forces of nature"). `at` is `who`, `what`, `here`, `home`, `player` or a named place. `keep` hands on `motion`, `team` and `credit`. `aim` is `ray`, `player`, `near` (straight at the player's end of the field) or `ahead` (away from it). `any:'raider'` lets one of a crowd do it.
 
 **Characters of a cast.** With `cast:'ID'` on the game, a kind's `look` can be the id of anyone in that cast: `{name:'Raptor',look:'raptor'}`. It brings its shape, health, speed, nature and abilities, and `{go:'about'}` in `mind` lets it live by its own needs, which is what it does when the kind has no `mind`. How to write a cast: [casts.md](casts.md).
 
@@ -169,6 +170,39 @@ Physics reports `touch` too: `who:'vehicle'` or `who:'part'` (a loose wheel or d
 **Explosions.** `{blast:'who',size:8,harm:6,push:14}` goes off at `who`, `what`, `here` or a named place. `size` is how many metres it reaches. Everything of the game in reach loses up to `harm` health and is thrown by up to `push` metres a second, less with distance. `spares` names a tag that is not touched. The player reports `hurt` with `lost`, and the game decides what that means. A `blast` is reported too. It looks, sounds and shakes like a real one and leaves the land, the trees and whatever the player built as they are.
 
 **What is taken care of.** Contacts settle before rules hear of them. Something that ends, ends once, so two hits in one moment give one reward. One thing has one carrier. Fast things are followed over their whole step. Nothing vanishes with its carrier. Pieces of a split keep the motion of the whole. One rule makes at most 12 actors, a scene holds 120 (`most`), and children of children stop after 6 generations: `games.cast.stats.refused` counts what was held back. `games.trace` lists the latest events with their cause, the rules that answered and the points, so any score can be followed back to its first event.
+
+## Boats, and whatever else floats
+
+Floating is a field, not a sort of thing. A boat, a crate, a tree trunk and a horse float by the same rule, `public/afloat.js`, in any water of the world: rivers, ponds, the sea, rain that has gathered, a flood and a tsunami. Nothing has to say where the water goes.
+
+```js
+scene:{
+ models:{ark:{parts:[
+  {shape:'box',at:[0,0,-.75],size:[22,7,1.5],color:'#6d4526'},
+  {shape:'box',at:[0,-3.4,1.5],size:[22,.25,3],color:'#9a6a3c'},
+  {shape:'box',at:[-6.25,3.4,1.5],size:[9.5,.25,3],color:'#9a6a3c'},
+  {shape:'box',at:[6.25,3.4,1.5],size:[9.5,.25,3],color:'#9a6a3c'},
+  {shape:'box',at:[11,0,1.5],size:[.25,7,3],color:'#9a6a3c'},
+  {shape:'box',at:[-11,0,1.5],size:[.25,7,3],color:'#9a6a3c'},
+  {shape:'box',at:[0,5.45,-.85],size:[4.4,2.6,.16],turn:[90,-20.5],color:'#b98a55'},
+  {shape:'box',at:[0,0,3.1],size:[22.4,7.2,.2],color:'#b98a55'}]}},
+ kinds:{
+  ark:{name:'Ark',look:'ark',tags:['boat'],floats:1.2,aboard:true,steer:{speed:6,turn:15},holds:40},
+  deer:{name:'Deer',look:'Red deer',carried:true},
+  crate:{name:'Crate',look:'crate',r:.5,weight:1,floats:.4}},
+ rules:[{on:'afloat',when:{who:'ark'},say:'The water has us'}]},
+narrator:{setup:{start:[
+ {kind:'ark',name:'ark',at:[0,14]},
+ {kind:'deer',aboard:'ark',count:2}]}}
+```
+
+- `floats` is its draft: how many metres of it are under water when it swims. In water shallower than that it stands on the ground and holds on, so a boat at the edge of a river stays where it was put. When a flood comes it lifts, goes as fast as the stream, turns with it, bumps along the banks, and stays where the water leaves it. `kg` is worked out from the size and the draft if left out. It leans with the ground and the water.
+- `aboard:true` makes its solids floors, walls and ceilings. The player walks up a ramp and through a door, goes along with it, and looks out. Build the rooms from boxes: a floor, walls with a gap for the door, a roof. A door wants 1.9 m of height, and a step up may be .5 m. Its floor must lie higher above the lowest solid than `floats`, or the room stands in water. The lowest solid is the keel.
+- `steer:{speed:6,turn:15}` lets the player take the helm with Y / E and drive with the stick or WASD: metres a second through the water, degrees a second. The stream still carries it, so nobody goes up a flood that is faster than the boat. `at:[forward, right, up]` is where whoever steers stands, the highest deck if left out. In a game that lists its `controls`, the buttons "Steer" and "Let go" appear by themselves, and only what the list allows works: leave `forward` and `side` in. `steer` also works on land, for a cart without `floats`.
+- `holds` with `aboard` gives whatever it carries a place on a floor, apart from the others and away from the door. A row `{kind:'deer',aboard:'ark',count:2}` starts them there. `{take:'what'}` and `{deliver:'who'}` bring them on during the game. `berths:[[forward, right, up, degrees], …]` names the places yourself, up to 60.
+- An animal of the game with `floats` swims to where it wants to go and drifts with the stream. One without stays on the bottom.
+- `afloat` and `aground` tell when something with a draft leaves the ground and comes to rest on it again. `wet` and `dry` tell about the water itself.
+- To wash something away, start a flood or a tsunami upstream of it, by a rule. Look for a gorge with a river: between steep walls the water stays high.
 
 ## Sections, buttons and a screen of its own
 
@@ -356,6 +390,8 @@ narrator:{
   {kind:'drone',near:'post',home:'post',count:1,after:30}]}
 ```
 
+**`place`** is where on Earth the game begins: `place:{at:[33.5736,-111.392266],facing:212}`, latitude, longitude and the compass course the player looks along. Every `at:[right, ahead, up]` is measured from there. Without it a game starts where the player stands. A game with a `place` opens in a new world of its own, so no save is touched, and needs `solo:true`. **`spots`** beside it names up to 20 points on the map, at most 20 km away: `spots:{upstream:[33.57869,-111.383947]}`. The name works wherever a place does: `near` in a layout or in `watch`, `to` in `guide`, `at` in what a rule does. `/api/world` and the page `/games/scout` tell what a spot is like and give the numbers.
+
 **`setup`** holds layouts by name. `start` runs by itself. A rule runs any of them with `{setup:'rack',after:2}`. A layout that is laid again takes away what is left of the last time first, without an `ended`. `count:'$next'` reads the game's numbers at that moment, so one layout serves every round. Each reports `ready` with its name as `value`.
 
 **`keep`** is how many there should always be, never an endless supply. All of them are there at the start, spread evenly around the player. Whoever is lost is replaced `after` that many seconds (10 if left out), out of the player's sight. Whoever is left far behind is let go, and somebody new turns up near the player. Each arrival reports `placed`, with `again:true` after the start.
@@ -366,7 +402,7 @@ narrator:{
 
 **`watch`** is a list of invisible things that wait, like dominoes. Nothing meets them and nobody sees them. Each has a `name` and one of these:
 
-- `at:[right, ahead]` with a radius `r` (3 m). It reports `wet` and `dry` when water comes and goes, and `reached` when the player, a thing of the game or an animal the narrator brought comes inside. It looks while the player is within `within` metres (2,000). The first look only learns how things stand, so a pond is no news.
+- `at:[right, ahead]` with a radius `r` (3 m), measured from the start or from the place that `near` names. `near` alone will do. It reports `wet` and `dry` when water comes and goes, and `reached` when the player, a thing of the game or an animal the narrator brought comes inside. It looks while the player is within `within` metres (2,000). The first look only learns how things stand, so a pond is no news.
 - `date:'1941-12-07T17:48Z'`, once, or `hour:7.5`, every day by the sun where the player is. It reports `due`. Whoever comes later still finds it going on for `lasts` minutes (60 for a date, 5 for an hour), and `late` says how many have passed.
 
 Its name is `value` in the report, and also a place: `near:'riverbed'`.
@@ -403,6 +439,42 @@ Everything that happens is a signal, so a chain needs no code. One to many is a 
 
 A chain always ends: named events follow each other at most 6 deep and 8 at a time, a layout that is laid again takes the old one away, and things are limited as in every scene.
 
+## Forces of nature
+
+Every force of nature is something a rule can call, like any other thing: which one, where, when and how strong.
+
+```js
+{on:'act',when:{value:'go'},do:[{strike:'hurricane',name:'first',at:[200,900],toward:'gorge',power:3}]},
+{on:'strike',when:{who:'first'},say:'Another one is coming',do:[{strike:'hurricane',name:'second',at:[-300,600],power:5,after:40}]},
+{on:'strike',when:{who:'second'},do:[{strike:'tsunami',at:'gorge',power:5,life:60,after:30}]},
+{on:'touch',when:{who:'tsunami',what:'hut'},do:[{remove:'what'}]}
+```
+
+| `strike` | What it does | Own words |
+|---|---|---|
+| `tornado` | A funnel that crosses the place and goes on. It tears loose what can't hold on (`grip`) | `heading` or `toward`, `pace` (m/s), `wide` (1 to 12), `life` |
+| `hurricane` | Rain and wind for 1,900 m around an eye. It grows for half a minute and lasts 10, or `life` | `heading` or `toward`, `life` |
+| `haboob` | A wall of dust | `heading` or `toward` |
+| `rain`, `thunderstorm` | The whole sky, for 5 minutes or `life`. Then the old weather comes back | `life` |
+| `tsunami` | A wave. In water it starts there, on land it wells up first. It is over after half a minute. With `life` more water keeps coming for so long, and it runs up to 300 m down a valley, faster and deeper with more `power` | `life` |
+| `flood` | Real water that is let go here for 30 seconds, or `life`. It finds its own way down, lies in hollows and soaks in. A river swallows it, so use a tsunami there | `life` |
+| `earthquake` | The ground shakes | |
+| `avalanche`, `mudslide` | Snow or soil breaks loose and runs down the slope. On flat ground it stops at once, so choose a hillside | |
+| `fire` | A wildfire that spreads | |
+| `volcano` | A cone rises and throws ash | |
+| `meteor`, `meteor shower` | From the sky. They leave craters | `fall`: seconds until a single one lands (12), `push` |
+| `nuclear burst` | A bomb from an aircraft | `fall` (12), `push` |
+
+- **Where:** `at` is `[right, ahead]` in metres, up to 20,000, or a name: a place, `who`, `what`, `player`, `home`. Without it, it comes to where the rule's event happened. `ring:[50,200]` picks somewhere around that. `toward` names the place it goes to, `heading` is a compass course. Without either a storm comes toward the player.
+- **When:** at once, or `after` so many seconds. For a date, an hour, water or somebody's arrival, use `watch` and a rule that waits for it.
+- **Who:** anything a rule can listen to may set one off: a button, a domino, a character that notices another, the end of another force. A character of a cast can have it among its abilities (casts.md).
+- **It is a thing of the game while it lasts.** Its sort and its `name` are its tags. So animals `{flee:'tornado',within:300}`, `tally` counts them, `guide` points at them, and `touch` tells what they reach. `damage` in that fact is `harm` from the call. Whether water really got to a thing is told by `wet`. The name is also a place that moves along with it.
+- **`strike`** is told when it arrives (`value` is its sort) and `ended` when it is over. `{calm:'first'}` ends one by its name or sort, `{calm:'strike'}` ends all.
+- **`harm` and `push`** on a meteor, a bomb or a volcano hit everything of the game around it when it lands, less with distance.
+- The sky holds one storm and the water one wave: the next takes over from the last. One hurricane hands over to the next without a lull. Eight forces can go on at once.
+- `grip` on a kind is the wind in metres a second that tears it loose, and `lifted` is told then. In a hurricane that only happens to kinds that say so.
+- **The player's world is safe.** A game with a `strike` opens in a world of its own that is never saved, with the land of a new world. It starts in the village, and leaving it brings the player back. So it needs `solo:true` and a `scene`, which may be as small as `{kinds:{}}`.
+
 ## Rules outside a game
 
 A director is a record that plays in the open world while no game runs. It has the words of a game: `id`, `name`, `note`, `vars`, `rules`, `narrator` with `watch` and `setup`, and `scene` with `kinds`, `models` and `most` (40 at most). It has no clock, score, controls, `keep`, `field`, sections or deals.
@@ -420,6 +492,7 @@ A director is a record that plays in the open world while no game runs. It has t
 - `always:true` keeps the rules awake during a game. Things of the open world are away while a game runs.
 - Add it to `public/director-list.js`. `gameCheck.director(record,species)` checks it, in the browser, in the test and on the server. A record that is refused is left out, with the reasons in the console. `directors.play([...])` tries one in a running game.
 - What happened is kept in memory only. After a reload a date or a domino can go off again. Keeping it needs Nathan's yes, because it goes into saves.
+- `strike` works too, but this is somebody's saved world, so only the forces that leave the land as it was: `tsunami`, `tornado`, `earthquake`, `haboob` and `hurricane`.
 - With a `scene` it does not run in shared worlds, because friends could not see its things. `Dragon` and `Unicorn` only come while the mystical pack is switched on.
 - Something far away is not followed: nothing waits farther than `within` from the player, and groups that travel far do not exist yet.
 
@@ -441,7 +514,7 @@ modes:[{id:'walk',name:'Be there',note:'…'},
 - **`camera`** in a mode makes the player a camera without a body. Nothing meets, sees or harms it. It flies within `reach` and up to `high`, and `seats` ride along on things: beside somebody, on a roof, in a cockpit. A camera has no `acts`.
 - **`view:{from:'seat',on,at}`** puts a person's eyes on a thing for a section, such as the door of a cellar. They look round freely, and `tilt` is where they look first, down below 0.
 - **`scene.people`** are looks for people: the colours, `cut`, `hat`, `face`, `body`, `height` and the rest of docs/characters.md. A kind with such a `look` walks on two legs and takes a `mind` like an animal.
-- **`{strike:'tornado',at:[14,3900],heading:69,pace:32.6,wide:12,power:5,life:330}`** in `do` starts a disaster of the world: `meteor`, `nuclear burst`, `volcano`, `fire`, `tsunami`, `tornado`, `earthquake` or `haboob`. `heading` is a compass course. `pace` in metres a second and `wide`, 1 to 12 times a common funnel, are for tornadoes. A tornado wider than 2 also lays the forest flat. `{calm:'strike'}` ends it.
+- **`{strike:'tornado',at:[14,3900],heading:69,pace:32.6,wide:12,power:5,life:330}`** in `do` starts a disaster of the world: all of them are under "Forces of nature". `heading` is a compass course. `pace` in metres a second and `wide`, 1 to 12 times a common funnel, are for tornadoes. A tornado wider than 2 also lays the forest flat. `{calm:'strike'}` ends it.
 - **`{strike:'nuclear burst',at:[0,1067],kilotons:16,high:91,fuse:30}`** is a bomb that waits: `high` metres up, on a tower or in the air, and it goes off `fuse` seconds later without an aircraft. `high` and `fuse` belong together, and `kilotons`, 1 to 50,000, may go with them. The flash comes at once, the wave at the speed of sound. Its wind tears loose what has a `grip` below it: at 16 kilotons about 60 m/s a kilometre away, 22 at 2.3 km and 14 at 3.2 km. Such a bomb leaves no crater.
 - **`{cut:'1953-03-17T14:30Z',title:'An hour later',text:'…',at:[-7,-2]}`** goes on later: the picture turns dark, the sun stands where it stood then, the strike and its cloud are gone, and the title shows. It is a moment after the event's `date`, at most a week. `at` puts the player there, looking ahead; a camera stays where it is. Things of the scene stay as they are, so move on what should have changed.
 - **`grip`** on a kind is the wind in metres a second that tears it loose. Then `lifted` is told, and it lands where the wind drops it. Without `grip` it is 45 for something `fixed` and 22 for the rest. The player is told as `lifted` too, from `grip` on `scene.player` on, or 22.
@@ -478,7 +551,7 @@ Writing one well:
 - Say in the answer what you assumed, and what you left out. If the idea needs something no field can do, build the part that works, name the missing part and hand that to the project as ordinary work. Never pretend with a rule that does something else.
 - `my camp`, `my house` and the like: a game can't see what a player built. Place a `camp` in front of the player and say so.
 - A game can hold the player to a field and to a few controls. See `field` and `controls`.
-- A game can clear the weather, but not choose it. It can show any hour (`world.hour`), but it can't change the land. Animals that live in water can't be actors yet.
+- A game can clear the weather or call a storm, rain or a flood ("Forces of nature"). It can show any hour (`world.hour`). Animals that live in water can't be actors yet.
 - Every game needs a way to lose or a clock, a number that moves within the first 20 seconds, and a last result without `if`.
 - Something that attacks a fixed thing needs `hp` on that thing, `solid:false` on it so a crowd can gather, a `stay` rule that harms it, and `stop` in the mind of the attackers.
 - `within` in a mind is measured from where the actor is now. Leave it out, or make it larger than the ring it starts in, or it never comes.
@@ -504,6 +577,7 @@ Writing one well:
 | `wet`, `dry` | Water reaches a thing of a game, the player or something in `watch`, or leaves it: `depth` in metres |
 | `due` | A time in `watch` has come: `value`, `late` in minutes |
 | `event` | A world event or a named one: `outcome` (`began`, `ended`), `name`, `metres`, and as `value` its sort: `floods`, `channels`, `inlets`, `rivers`, `tunnels`, `waves`, `strikes`, `storm`, `quake`, `wildfire`, `clouds`, `timber`, `crossroads` or `stories` (named ones) |
+| `strike` | A force of nature that the game called has arrived: `value` is its sort, `who` its sort and its name |
 | `lifted` | A storm tears a thing of a game, or the player, off the ground: `speed` of the wind in metres a second |
 | `fell`, `trim`, `mine`, `shape`, `undo`, `place`, `fit`, `square`, `door`, `roof`, `open`, `till`, `plant`, `adopt`, `photo`, `god` | What the lessons also watch. A plain detail arrives as `value` |
 

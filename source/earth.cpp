@@ -453,7 +453,7 @@ API(startSurge) int startSurge(int x,int y,int strength,int rate){
  const bool dry=waterDepth(x,y)<.3f;
  if(active)stop();
  swell=dry?(2.6f+1.5f*strength)/welling:0;
- cx=x;cy=y;scale=rate;spacing=2+strength;age=remaining=0;
+ cx=x;cy=y;scale=rate;spacing=2+strength;age=remaining=hold=0;
  for(int j=0;j<n;j++){
   float dx=j%side-half,dy=j/side-half,u=x+dx*spacing,v=y+dy*spacing;
   float z=freeSurface(u,v),depth=waterDepth(u,v);
@@ -461,6 +461,13 @@ API(startSurge) int startSurge(int x,int y,int strength,int rate){
   grid[j]={z,depth,0,k*(dx+.5f),k*(dy+.5f),0};
  }
  last=revision;stamp=++runoff::epoch;active=true;++runoff::layout;
+ return 1;
+}
+// More water keeps coming behind the wave that has just begun, for so long.
+API(feedSurge) int feedSurge(int seconds){
+ using namespace runoff::surge;
+ if(!active||age>0||seconds<1||seconds>600)return 0;
+ hold=seconds;crest=2.6f+1.5f*(spacing-2);
  return 1;
 }
 // The heat of an explosion on the water around it. Everything within `full`

@@ -1,0 +1,56 @@
+// Titans are seen from any height up to orbit: from the air at their true size,
+// from space large enough to be made out, on land, and never two in one place.
+import assert from 'node:assert/strict'
+import {readFileSync as read} from 'node:fs'
+const m=new WebAssembly.Instance(new WebAssembly.Module(read('public/earth3d.wasm'))).exports
+m.prepare();m.bake();m.seedVillage()
+const c=new Float32Array(m.memory.buffer,m.config(),256)
+const stub=()=>({append(){},classList:{toggle(){},remove(){},add(){}},querySelector:()=>stub(),setAttribute(){},addEventListener(){}})
+const el={},$=id=>el[id]??=stub()
+const code=['blast','physics','universe','mirror','helios','session','kinds','things','natures','decide','titan-kinds','titan-worm','titan-wings','titan-moves','giants','mounts'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+ .replace('return {frame,draw,attach,hide,equip','return {actors,actor,near:()=>near,frame,draw,attach,hide,equip')
+Function('m','c','$','document','window','assert','process','const handlers={};let clock=0;const performance={now:()=>clock};'+code+`
+const ambientLoad={level:0}
+// Land everywhere but in the north of the Pacific.
+const sea=(lat,lon)=>lat>.2&&(lon>2.6||lon<-2.25)
+const shore=new Uint8Array(2048*1024).map((_,i)=>sea((.5-(Math.floor(i/2048)+.5)/1024)*Math.PI,((i%2048+.5)/2048)*TAU-Math.PI)?0:255)
+let alpine={coast:()=>shore,deflect:(q,u,v)=>[u,v],local:q=>[(q.lon-HOME_LON)*R*Math.cos(HOME_LAT),(q.lat-HOME_LAT)*R],height:q=>q.feet??0,hydro:()=>m},flightDeck={hit(){}},firstPerson=true,s=home(),room
+const keygen=()=>'',trail={rifle:false,blast(){},claim(){}},notify=()=>{},waitForMaps=()=>false,openPanel=()=>{}
+const skyTime={available:true,frame(){return {sun:[1,0,0],days:0,toSky:x=>x}}}
+liveWorld.attach(m);giants.attach(m,c)
+const down=.9,basis=[[1,0,0],[0,Math.sin(down),Math.cos(down)],[0,Math.cos(down),-Math.sin(down)]]
+const meshes=new Map()
+function see(lat,lon,h,n=60){
+ meshes.clear();giants.actors.clear();const p={body:0,lat,lon,h,fov:1.235,basis,sun:[.36,.48,.8]};let list
+ const x=(lon-HOME_LON)*R*Math.cos(HOME_LAT),y=(lat-HOME_LAT)*R;c.fill(0,241,254);c[2]=h;c[20]=1;c[21]=0;c[3]=100
+ for(let i=0;i<n;i++){clock+=60;list=giants.afar(p,x,y,1.6,(id,v)=>meshes.set(id,new Float32Array(v.slice().buffer)),id=>meshes.delete(id))}
+ return list
+}
+for(const h of [9000,30000,120000,400000,1250000,5500000]){
+ const list=see(.62,-1.7,h)
+ assert(list.length>=2&&list.length<=16,h+' m up: '+list.length)
+ let tallest=0
+ for(const q of list){
+  const v=meshes.get(q.id);assert(v?.length>300*4,'it has a body: '+q.id+' '+giants.actors.get(q.id)?.kind+' '+v?.length)
+  // The corners are metres around its own feet, not somewhere on the chart.
+  for(let i=0;i<v.length;i+=4)assert(Math.hypot(v[i],v[i+1],v[i+2])<4500,'a corner went astray')
+  assert(Math.abs(Math.hypot(...q.turn.slice(0,3))-q.size)<1e-3*q.size,'it keeps its shape');assert(q.at[2]>-3000*q.size)
+  tallest=Math.max(tallest,1300*q.size/q.d/1.235)
+  const o=giants.actors.get(q.id),lat=HOME_LAT+o.homeY/R,lon=HOME_LON+o.homeX/(R*Math.cos(HOME_LAT))
+  assert(!sea(lat-.004,lon)||!sea(lat+.004,lon),'they stand on land')
+  for(const w of list)if(w!==q){const e=giants.actors.get(w.id);if(h>1e5)assert(Math.hypot(o.homeX-e.homeX,o.homeY-e.homeY)>2000*q.size,'nobody stands in another')}
+ }
+ console.log(h/1000+' km up:',list.length,'Titans, drawn',list[0].size.toFixed(1)+' times as large, the tallest',(100*tallest).toFixed(1)+' % of the picture')
+ if(h<=9000)assert(list[0].size<1.01,'true size from the air')
+ if(h>=1e5)assert(tallest>.04,'they can be made out')
+}
+// Whoever stands for a large square is still there closer to the ground.
+const high=new Set(see(.62,-1.7,400000).map(q=>q.id)),lower=see(.62,-1.7,200000).map(q=>q.id)
+assert(lower.some(id=>high.has(id)),'the same ones on the way down')
+// Over the open sea there are none, and nothing breaks at the date line or a pole.
+assert.equal(see(.75,3.1,60000).length,0,'none stands in the sea');see(-.3,3.14159,1250000);see(1.5,0,1250000)
+// The picture of one leaves the rest of the engine alone.
+const before=Float32Array.from(c);see(.62,-1.7,400000,3);c.fill(0,241,254);before.fill(0,241,254)
+assert.deepEqual([...c.slice(170,180)],[...before.slice(170,180)],'the light is put back')
+`)(m,c,$,{body:stub(),createElement:stub},stub(),assert,process)
+console.log('Titans are seen from any height up to orbit')

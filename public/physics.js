@@ -412,7 +412,7 @@ function landingDip(q){
 }
 function walkingView(s){
  const a=footFrames.get(s)
- if(!a||a.t!==s.time||a.endLat!==s.lat||a.endLon!==s.lon||s.climb||s.trip||s.body!==a.body||
+ if(!a||a.t!==s.time||a.endLat!==s.lat||a.endLon!==s.lon||s.climb||globalThis.decks?.rides(s)||s.trip||s.body!==a.body||
     Math.abs(s.lon-a.lon)>.001||Math.abs(s.lat-a.lat)>.001)return view(s)
  const flying=s.jump>0||a.height>0,floor=flying?a.rise:0,climbing=a.air&&flying&&s.feet==null&&!s.rover&&typeof alpine!=='undefined'&&alpine.height
  // Over open ground the height counts from the land below, so its slope belongs
@@ -616,7 +616,7 @@ function step(s,dt,input){
  }
  // Whoever is on a mount or a Titan moves with it. Everything there is worked
  // out for this very moment, so what is left of the time is a short tick.
- if(s.walk&&s.climb&&!s.trip&&!s.homing&&s.accumulator>1e-9){const rest=s.accumulator;s.accumulator=0;advance(s,rest,input)}
+ if(s.walk&&(s.climb||globalThis.decks?.rides(s))&&!s.trip&&!s.homing&&s.accumulator>1e-9){const rest=s.accumulator;s.accumulator=0;advance(s,rest,input)}
  turnAhead(s,input)
 }
 // Direct flight in the local tangent frame. The pilot owns the heading.
@@ -984,7 +984,7 @@ const twisterPath={life:900,weak:150,passed:-1e9}
 // are those of weather::cycloneWind in source/storms.h.
 const cyclonePath={eye:150,wall:260,reach:1900,life:600,grow:28,fade:110,
  speed:power=>4.2+.35*power,
- strength(age){return sat(age/this.grow)*sat((this.life-age)/this.fade)},
+ strength(age,life=this.life){return sat(age/this.grow)*sat((life-age)/Math.min(this.fade,life/3))},
  // Cover and rain over a place this far from the middle.
  sky(d,power,strength){
   const wet=smooth(.55*this.eye,this.wall,d)*smooth(this.reach,.6*this.reach,d)
