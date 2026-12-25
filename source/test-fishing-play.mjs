@@ -43,7 +43,7 @@ await p.waitForTimeout(700);assert(await p.evaluate('trail.rod'),'the rod is out
 let caught=0
 for(let i=0;i<10&&!caught;i++){
  await down();await p.waitForFunction("fishing.state==='wind'",null,{timeout:5000})
- await p.waitForFunction("fishing.goal?.water?.depth>1.6||fishing.power===1",null,{polling:20});if(!i)await shot('cast')
+ await p.waitForFunction("fishing.goal?.water?.depth>.8||fishing.power===1",null,{polling:20});if(!i)await shot('cast')
  await up();await p.waitForFunction("!['wind','fly'].includes(fishing.state)",null,{timeout:15000})
  if(await state()!=='float'){await p.waitForFunction("fishing.state==='ready'");continue}
  if(!i){await p.waitForTimeout(800);await shot('float')}
