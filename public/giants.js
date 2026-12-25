@@ -573,10 +573,10 @@ const giants=(()=>{
   globalThis.shockwave?.add({x:q.p[0],y:q.p[1],r:46*power*q.size,burst:q.p[2]})
  }
  // --- How it ends --------------------------------------------------------
- // A Titan that dies blows up. That is a blast like any other, so its fire,
- // its light on the land and its smoke are drawn, blown about and joined by
- // blast.js. One that dies in the air bursts where it strikes the ground.
- const smokes=[],smokeLasts=[130,225]
+ // A Titan that dies comes down like a mountain. Its dust is drawn, blown
+ // about and joined with other smoke by blast.js, as `rubble`: no fire and no
+ // cloud that climbs. One that dies in the air raises it where it strikes.
+ const smokes=[],smokeLasts=[40,95]
  function mourn(t){
   for(const o of actors.values()){
    if(o.hp||o.mourned===o.dead)continue
@@ -585,31 +585,28 @@ const giants=(()=>{
    o.mourned=o.dead
    if(age>=smokeLasts[1])continue
    const {x,y}=o.mover?o:whereabouts(o,at),z=m.terrainLevel(x,y),k=o.k,water=m.waterDepth(x,y)
-   const q={kind:2,power:1,r:600*k,lofts:.5,x,y,z,burst:Math.max(150*k,o.mover?o.z-z:520*k),wet:water>=.3,water,event:'titans',lasts:smokeLasts,at0:at,time:age,front:343*age,
+   const q={kind:2,rubble:true,titan:o.kind,r:760*k,k,x,y,z,burst:0,wet:water>=.3,water,event:'titans',lasts:smokeLasts,at0:at,time:age,front:1e9,
     wind:globalThis.groundId?[0,0]:globalThis.atmosphere?.wind?.(x,y)||[0,0]}
-   if(age<1)q.wave=globalThis.shockwave?.add({x,y,r:90*k,burst:q.burst,age})?.id
-   q.heard=age>30
+   if(age<1)q.wave=globalThis.shockwave?.add({x,y,r:60*k,age})?.id
+   q.heard=age>6
    smokes.push(q)
    while(smokes.length>4)smokes.shift()
    if(typeof alpine!=='undefined')alpine?.warmBlasts?.()
-   if(typeof ac!=='undefined')globalThis.blastAudio?.warm?.(ac)
   }
  }
- function smoulder(t,x,y,h){
+ function smoulder(t,x,y){
   if(!globalThis.blastModel)return
   mourn(t)
   if(!smokes.length)return
   const dt=Math.max(0,Math.min(5,t-smokes[0].at0-smokes[0].time))
   for(let i=smokes.length;i--;){
-   const q=smokes[i];q.time=t-q.at0;q.front=343*q.time
+   const q=smokes[i];q.time=t-q.at0
    if(!(q.time>=0&&q.time<blastModel.life(q))){smokes.splice(i,1);continue}
-   const d=Math.hypot(x-q.x,y-q.y,q.z+q.burst-h)
-   if(q.heard||q.front<d)continue
+   // The body strikes the ground, and the ground answers.
+   if(q.heard||q.time<1.6)continue
    q.heard=true
-   if(q.front-d>600||d>30000)continue
-   const from=wrap(Math.atan2(q.x-x,q.y-y)-s.yaw)
-   if(typeof trailSound==='function')trailSound('nuclear',1,d,{power:1,pan:Math.sin(from)})
-   shake(t,d,1.5*smooth(9000,600,d))
+   const d=Math.hypot(x-q.x,y-q.y)
+   if(d<9000){shake(t,d,1.5*Math.min(1,q.k)*smooth(9000,600,d));footfall({kind:q.titan,x:q.x,y:q.y},x,y,d,1.5*Math.min(1,q.k))}
   }
   // While bombs or rocks are falling, world-events.js moves all clouds.
   const wave=globalThis.shockwave
@@ -1703,7 +1700,7 @@ const giants=(()=>{
   layer.classList.toggle('sighting',!!(on&&scope))
   layer.hidden=true;alert.hidden=cannon.hidden=true
   if(p.body!==(globalThis.groundId||0)||p.h>=ceiling)return
-  sight=sightAt(p.h);populate(x,y,t);smoulder(t,x,y,camera.z)
+  sight=sightAt(p.h);populate(x,y,t);smoulder(t,x,y)
   if(aimNext&&near.some(o=>o.id===aimNext)){locate(aimNext);aimNext=undefined}
   const victim=!s.walk?pilot():[x,y,c[21]+p.h]
   if(!ship||!near.some(quarry))airgun=false

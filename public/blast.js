@@ -26,14 +26,13 @@ globalThis.blastModel=(()=>{
  // Effects of Nuclear Weapons", scaled by the crater the game digs.
  function shape(q){
   if(q.sea)return seaShape(q)
+  if(q.rubble)return rubbleShape(q)
   const nuclear=q.kind===2,t=Math.max(0,q.time),r=q.r
   const size=nuclear?r:r*1.5,pace=Math.sqrt(size/1100)
   // The second, long pulse of light peaks later for a larger yield.
   const peak=nuclear?Math.min(1.6,.0417*kilotons[q.power]**.44):.16+.1*pace
   const glow=late(t,4*peak+2*pace)
-  // `lofts` is how high it climbs for its size: less where a mountain of
-  // rubble feeds the smoke instead of a bomb's heat.
-  const climb=(nuclear?155:120)*(size/1100)**.7*(q.lofts??1)
+  const climb=(nuclear?155:120)*(size/1100)**.7
   const rise=climb*85*(1-Math.exp(-t/85))*(1-Math.exp(-(t+.02)/(2.2*pace+.5)))
   const ball=size*(nuclear?.78:.72)*(1-Math.exp(-1.9*(t/(1.1*pace+.12))**.5))
   // Clouds that met have moved each other (mingle).
@@ -92,6 +91,17 @@ globalThis.blastModel=(()=>{
    const a=(i/fronts-.5)*2*Math.PI
    q.ring[i]=m.terrainLevel(q.x+R*Math.cos(a),q.y+R*Math.sin(a))-q.z
   }
+ }
+ // A mountain that falls down. No heat, so nothing climbs: the dust wells up
+ // around the body while it drops, rolls outward along the ground and sinks
+ // back under its own weight.
+ function rubbleShape(q){
+  const t=Math.max(0,q.time),size=q.r,pace=Math.sqrt(size/1100),out=v=>1-Math.exp(-v)
+  const up=out((t/3.4)**1.5),sink=ramp(12,80,t),cap=size*(.14+1.08*up+.50*out(t/22))
+  return {nuclear:false,t,glow:t,r:size,size,pace,peak:1,burst:0,rise:size*(.18*up-.12*out(t/9)-.62*sink),ball:cap,dustTop:1e9,cap,turn:0,heat:0,pulse:0,age:.12,
+   fade:ramp(0,.8,t)*(1-ramp(q.lasts?.[0]??thick,ends(q),t)),
+   skirt:.25*size+1.12*cap,skirtHeight:size*.11*out(t/4),
+   curtain:0,throwOut:0,throwUp:0,mist:0,heap:1}
  }
  // The land under a blast, on a square grid, and how its dust moves over it.
  // The blast throws the dust outward. From then on it is a cloud heavier than
@@ -383,6 +393,7 @@ globalThis.blastPass=(gl,small,bare=false)=>{
   uniform vec3 flow;     // roll of the ring, climb of the stem, seed
   uniform vec2 air;      // haze per metre, wet
   uniform float steps,dustTop;
+  uniform float heap;    // 1 for dust that wells up in uneven heaps, 0 for a round cap
   uniform sampler2D ground; // land, reach of the dust, its depth, steam (blastModel.lie)
   uniform vec2 plot;        // half the width of that square, its highest land
   // The wind of other blasts (blastModel.buffet): where it has put the foot and
@@ -456,6 +467,7 @@ globalThis.blastPass=(gl,small,bare=false)=>{
     vec2 e=vec2(rc/(ringR+.42*tube+1.),(p.z-H-.12*R)*squash/(.86*tube));
     float dome=(length(e)-1.)*min(ringR+.42*tube,.86*tube);
     float cap=min(ring,mix(ring,dome,turn)),share=1.,beyond=0.;
+    if(heap>0.)cap-=heap*R*min(.24,1.25*(soft(p/R*.21+flow.z)-.53)+.42*(soft(p/R*.55-flow.z)-.5));
     if(mates>0){
      float other=1e6;
      for(int k=0;k<mates;k++)other=min(other,capOf(drawnOut(p.xy-mate[k].xy,pull[k]),p.z-mate[k].z,mate[k].w,mood[k].x,mood[k].y));
@@ -491,6 +503,7 @@ globalThis.blastPass=(gl,small,bare=false)=>{
     float grain=max(.035*R,.028*S)+min(.006*t,.06*R);
     // Shoved smoke has steeper sides than the plain shape.
     if(blows>0)near*=near>0.?.35:1.;
+    if(heap>0.&&near>0.)near*=.6;
     // Leap to the torn surface, then keep an even pace so that its folds show
     // no trace of where each ray happened to start.
     float rim=.34*max(tube*step(cap,min(stem,skirt)+.1*tube),.6*deep);
@@ -531,7 +544,7 @@ globalThis.blastPass=(gl,small,bare=false)=>{
      #else
      float puff=big*.64+fine*.36;
      #endif
-     float swell=isCap>.5?tube*.62*min(1.,.25+2.2*turn+.4*fire.z):low?deep*mix(1.9,1.,fire.x):waist*.75;
+     float swell=isCap>.5?tube*.62*min(1.,.25+2.2*turn+.4*fire.z+.45*heap):low?deep*mix(1.9,1.,fire.x):waist*.75;
      vec2 cc=vec2(rc-ringR,(p.z-H)*squash);
      // How deep the sample lies under the torn surface.
      float shell=isCap>.5?cap:min(cap,min(stem,skirt));
@@ -575,7 +588,7 @@ globalThis.blastPass=(gl,small,bare=false)=>{
       // high up, over the brown of burnt air.
       vec3 soil=mix(dust,vec3(.55,.47,.40),.35);
       vec3 smoke=mix(vec3(.60,.47,.39),vec3(.96,.93,.89),clamp(1.25*fire.z+.25*n.z*fire.z+air.y*.6,0.,1.));
-      vec3 tint=isCap>.5?mix(smoke,soil,.45*curtain.w/max(curtain.w,S)*step(.5,curtain.w)):mix(soil,vec3(.86,.90,.93),max(air.y,g.w*smoothstep(1.2*foot.y,.2*foot.y,h-deep))*.85);
+      vec3 tint=isCap>.5?mix(smoke,soil,max(.8*heap,.45*curtain.w/max(curtain.w,S)*step(.5,curtain.w))):mix(soil,vec3(.86,.90,.93),max(air.y,g.w*smoothstep(1.2*foot.y,.2*foot.y,h-deep))*.85);
       if(rays>.02)tint=mix(tint,dust*.52,min(1.,rays*1.5));
       vec3 dark=tint*mix(vec3(.62,.62,.66),vec3(.24,.225,.25),day),bright=min(tint*vec3(1.22,1.18,1.10),vec3(1.));
       vec3 col=mix(dark,bright,min(1.,lit+.3*ridge))*ambient*(1.+.12*ridge);
@@ -1156,7 +1169,7 @@ globalThis.blastPass=(gl,small,bare=false)=>{
    b.blows=blastModel.struck(b.q,b,globalThis.shockwave?.waves)
    const bulge=b.blows.reduce((n,h)=>n+1.2*h.deep,0)
    const aside=Math.max(Math.hypot(...lean),Math.hypot(b.bow[0],b.bow[1]),Math.hypot(b.bow[2],b.bow[3]))
-   const wide=Math.max(b.cap*1.12/(1-b.gale[2])+aside+bulge,(b.land?.far||b.skirt)*1.12,b.curtain?b.r+b.throwOut*1.25:0)
+   const wide=Math.max(b.cap*(b.heap?1.4:1.12)/(1-b.gale[2])+aside+bulge,(b.land?.far||b.skirt)*1.12,b.curtain?b.r+b.throwOut*1.25:0)
    // From God mode the cloud lets a little of the ground through, and thins
    // to a haze around a camera it has swallowed.
    let clear=view.show??1
@@ -1198,11 +1211,12 @@ globalThis.blastPass=(gl,small,bare=false)=>{
     gl.uniform2f(at.mist,b.mist0,b.mistLeft);gl.uniform1f(at.air,view.air)
    }else{
     gl.uniform3fv(at.dust,view.dust)
-    gl.uniform4f(at.fire,b.heat,Math.min(2.4,(.9*b.pulse+1.5*b.heat)*(view.soft?.6:1)),Math.min(1,b.t/65),b.fade*b.clear)
+    gl.uniform4f(at.fire,b.heat,Math.min(2.4,(.9*b.pulse+1.5*b.heat)*(view.soft?.6:1)),b.age??Math.min(1,b.t/65),b.fade*b.clear)
     gl.uniform4f(at.curtain,b.curtain,b.throwOut,Math.max(1,b.throwUp),b.nuclear?0:b.r)
-    const seed=b.q.x*.0137+b.q.y*.0071
+    // Without heat to roll it over, a cloud still churns slowly.
+    const seed=b.q.x*.0137+b.q.y*.0071+(b.q.rubble?.035*Math.sqrt(b.t):0)
     gl.uniform3f(at.flow,2.6*Math.log1p(b.t/(3.2*b.pace+1.2)),.42*Math.log1p(b.t/3)+.006*b.t,seed-Math.floor(seed))
-    gl.uniform2f(at.air,view.air,b.q.wet?1:0);gl.uniform1f(at.dustTop,b.dustTop)
+    gl.uniform2f(at.air,view.air,b.q.wet?1:0);gl.uniform1f(at.dustTop,b.dustTop);gl.uniform1f(at.heap,b.heap||0)
     gl.uniform4fv(at.bow,b.bow);gl.uniform3fv(at.torn,b.q.sway?.torn||[0,0,0]);gl.uniform3fv(at.gale,b.gale)
     gl.uniform1i(at.blows,b.blows.length)
     if(b.blows.length){
@@ -1214,7 +1228,7 @@ globalThis.blastPass=(gl,small,bare=false)=>{
     if(near.length){
      gl.uniform4fv(at['mate[0]'],near.flatMap(o=>{const [u,v]=leaning(o);return [(o.q.x-b.q.x)*(view.east||1)+u,o.q.y-b.q.y+v,o.q.z-b.q.z+o.rise,Math.max(1,o.cap)]}))
      gl.uniform3fv(at['pull[0]'],near.flatMap(o=>blastModel.drawn(o.q)))
-     gl.uniform3fv(at['mood[0]'],near.flatMap(o=>[o.turn,Math.min(1,o.t/65),Math.min(2.4,(.9*o.pulse+1.5*o.heat)*(view.soft?.6:1))]))
+     gl.uniform3fv(at['mood[0]'],near.flatMap(o=>[o.turn,o.age??Math.min(1,o.t/65),Math.min(2.4,(.9*o.pulse+1.5*o.heat)*(view.soft?.6:1))]))
     }
     plot(b.land);gl.uniform1i(at.ground,GROUND);gl.uniform2f(at.plot,b.land?.half||0,b.land?.highest||0)
    }
