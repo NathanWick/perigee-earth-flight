@@ -553,7 +553,7 @@ V sun={-.62f,-.55f,.56f},haze;
 bool surveyView=false,aerial=true,mapLens=false,shipView=false;
 // Above the haze of the lowlands the air is clear for everyone, also without a
 // ship: otherwise the ground reappears pale when the globe hands over to it.
-float flightClarity(){return mx(shipView?sm(100,1600,h):0,surveyView||planet::airless()?0:sm(1200,2800,h));}
+float flightClarity(){return mx(shipView?sm(100,1600,h):0,surveyView||planet::airless()?0:sm(500,2000,h));}
 float horizonRange(){return mix(9000,18000,flightClarity());}
 float dustDensity=0;
 float fog(float d){

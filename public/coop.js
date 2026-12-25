@@ -156,6 +156,8 @@ function startRoom(key,join,live=previewCrewHost&&!join){
   s=home();return worlds.changeBody()
  }
  if(globalThis.fieldSession)return notify('Leave the sandbox before joining a crew')
+ // Only its own page keeps the shared world apart from the solo save.
+ if(key===sharedRoom&&globalThis.account&&!account.shared)return visitShared()
  // The mountains are built once, while the game loads.
  if(earthBoot.landOf(key)!==earthBoot.land)return reopen('#'+(live?'live':'')+'crew='+key)
  liveCrew=live;inviteOrigin=''
@@ -354,10 +356,11 @@ $('host').onclick=()=>{
  startRoom(civic.invite(recipe),false)
 }
 $('leave').onclick=leaveRoom
-$('sharedWorld').onclick=async()=>{
+async function visitShared(){
  try{await globalThis.worlds?.keep()}catch(e){notify(e.message);return}
  ;(globalThis.voyage?.page||globalThis).location.assign('/world')
 }
+$('sharedWorld').onclick=visitShared
 $('copy').onclick=async()=>{
  if(!joined||!room||!$('invite').value)return
  try{await navigator.clipboard.writeText($('invite').value);$('copy').textContent='Copied';setTimeout(()=>$('copy').textContent='Copy',1800)}
