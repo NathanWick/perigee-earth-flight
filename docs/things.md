@@ -13,6 +13,7 @@ Nathan's rule: a rock, an animal, a person, a tree, a vehicle and a Titan are th
 | `seats(o, rider)` | Its places to sit, `{name, at, yaw}`, where they are right now. None once it is gone. | vehicle, tree, solid; anything with an outline gets one on top |
 
 - `things.around(x, y, r, skip)` lists everything touchable nearby, whatever it is, and `things.standing(x, y, r)` everything that keeps its place: trees, stumps, rocks, ore, posts, loose items. `things.sweep(a, b, r)` finds the first outline a ball meets between two places.
+- `things.who(o)` tells one member of a kind from another for as long as it exists, and `things.again(kind, who, x, y, r)` finds it once more near its last place. Markers follow whatever moves this way (`public/waymarks.js`).
 - `things.mass(kind, o)` is the only place that knows a weight. Do not estimate one from a size elsewhere.
 - The facts are read from their owner when asked. Do not store them here, and do not add them to a save.
 - Thousands of animals and trees stay in the engine and answer through this file.
