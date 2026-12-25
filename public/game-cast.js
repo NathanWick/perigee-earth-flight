@@ -672,8 +672,9 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   if(!hears.has('lifted')||you.holder||clock<(you.airAt||0))return
   you.airAt=clock+.25
   const air=world.wind(you.p,.5),speed=air?Math.hypot(air[0],air[1]):0
-  if(speed>22&&!you.aloft)tell('lifted',fact(you,null,{speed:Math.round(speed)}))
-  you.aloft=speed>22
+  const holds=you.def.grip??22
+  if(speed>holds&&!you.aloft)tell('lifted',fact(you,null,{speed:Math.round(speed)}))
+  you.aloft=speed>holds
  }
  function move(a,dt){
   a.old=[...a.p]

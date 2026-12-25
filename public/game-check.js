@@ -135,7 +135,7 @@ globalThis.gameCheck=(()=>{
    change:{change:side,to:turn},all:{all:tag,to:turn},
    urge:{urge:(v,at)=>{if(!['who','what'].includes(v)&&!tags.has(v)&&find(species,v)<0)bad(at,'nobody is called "'+v+'"')},to:wish,for:num(1,3600,true)},
    event:{event:text(40,true),what:text(160,true),why:text(120,true),at:place,r:num(0,400),seconds:num(3,900,true),tone:one(['good','bad','']),over:flag},
-   strike:{strike:one(strikes),at:list(num(-20000,20000),2,2),power:num(1,5),heading:num(0,360),pace:num(0,80),wide:num(1,12),life:num(10,600),after:num(0,600,true)},
+   strike:{strike:one(strikes),at:list(num(-20000,20000),2,2),power:num(1,5),heading:num(0,360),pace:num(0,80),wide:num(1,12),life:num(10,600),high:num(20,2000),fuse:num(3,600),kilotons:num(1,50000),after:num(0,600,true)},
    calm:{calm:one(['strike'])},
    blast:{blast:place,size:num(1,40,true),harm:num(0,many,true),push:num(0,60,true),spares:tag,after:num(0,600,true)}}
   const deed=(v,at)=>{
@@ -145,6 +145,7 @@ globalThis.gameCheck=(()=>{
    shape(verbs[verb[0]])(v,at)
    if(has(v,'urge')&&!tags.has(v.urge)&&!['who','what'].includes(v.urge)&&!v.to?.seek)bad(at,'a real animal can only be sent to something, with seek')
    if(has(v,'strike')&&!plain(game.event))bad(at,'a disaster of the world needs a simulation: say with event what really happened')
+   if(['high','fuse','kilotons'].some(k=>has(v,k))&&(v.strike!=='nuclear burst'||!has(v,'high')||!has(v,'fuse')))bad(at,'high and fuse belong together, to a nuclear burst, and kilotons goes with them')
    if(has(v,'strike')&&!has(v,'at'))bad(at,'at is missing')
   }
   const section=(v,at)=>{if(typeof v!=='string'||!has(parts,v))bad(at,'no section "'+v+'"')}
@@ -173,7 +174,7 @@ globalThis.gameCheck=(()=>{
   const physics=shape({gravity:num(.05,4),pace:num(.2,3),jump:num(0,3),drag:num(0,5),wind:list(num(-30,30),2,2),bounce:num(0,1),world:one(['all','ground','none'])})
   // ---- The narrator: layouts, and how many there should always be.
   const creature=(v,at)=>{if(find(species,v)<0)bad(at,'no animal "'+v+'"')}
-  const fields={kind:(v,at)=>v==='player'||kind(v,at),move:list(num(-60,60,true),3,2),animal:creature,when,name,at:list(num(-400,400),3,2),near:place,ring,otherwise:ring,steep:num(.02,2),up,count:num(0,40,true),most:num(1,40),rack:num(1,8),grid:list(num(1,20),2,2),gap:num(.02,60),rise:num(0,20),turn:num(-360,360),speed:span(0,60),team,by:team,home:place}
+  const fields={kind:(v,at)=>v==='player'||kind(v,at),move:list(num(-60,60,true),3,2),animal:creature,when,name,at:list(num(-4000,4000),3,2),near:place,ring,otherwise:ring,steep:num(.02,2),up,count:num(0,40,true),most:num(1,40),rack:num(1,8),grid:list(num(1,20),2,2),gap:num(.02,60),rise:num(0,20),turn:num(-360,360),speed:span(0,60),team,by:team,home:place}
   // ---- Models: what a game's own things look like, as simple solids.
   const solid=solidRule(bad)
   const model=shape({parts:list(solid,24,1)},['parts'])
@@ -215,7 +216,7 @@ globalThis.gameCheck=(()=>{
    medals:(v,at)=>{list(num(1,many),3,1)(v,at);if(Array.isArray(v)&&v.some((n,i)=>i&&n<=v[i-1]))bad(at,'each must be higher than the one before')}}
   // A camera instead of a body, and how a game opens and frames the picture.
   const camera=shape({at:list(num(-400,400),3,3),reach:num(10,1500),high:num(2,600),seats:list(shape({name:text(30),on:perch,at:off},['name','on']),8,1)})
-  const point=list(num(-600,600),3,3),aim=(v,at)=>Array.isArray(v)?point(v,at):perch(v,at)
+  const point=list(num(-600,600),3,3),distant=list(num(-4000,4000),3,3),aim=(v,at)=>Array.isArray(v)?distant(v,at):perch(v,at)
   const cinema=shape({bars:flag,lens:num(25,90),shots:list(shape({from:point,to:point,look:aim,seconds:num(1,20),title:text(60),text:text(220)},['from','look','seconds']),8,1)})
   const event=(v,at)=>{
    shape({name:text(60),date:(d,here)=>{if(typeof d!=='string'||!/^-?\d{4,6}-\d\d-\d\dT\d\d:\d\dZ$/.test(d)||!Number.isFinite(Date.parse(d))||Date.parse(d)<Date.UTC(1800,0)||Date.parse(d)>=Date.UTC(2100,0))bad(here,'must look like 1925-03-18T20:35Z, between 1800 and 2099')},
@@ -223,17 +224,17 @@ globalThis.gameCheck=(()=>{
    if(plain(v)&&Array.isArray(v.at)&&!(Math.abs(v.at[0])<=80))bad(at+'.at','is [latitude, longitude], at most 80 degrees north or south')
   }
   const own={acts,screen,view,physics}
-  const mode=shape({...extras,acts,physics,narrator,id:name,name:text(30),note:text(90),camera,set:map(num(-many,many),24),rules,show,end,results},['id','name','note'])
+  const mode=shape({...extras,acts,physics,narrator,id:name,name:text(30),note:text(90),camera,cinema,set:map(num(-many,many),24),rules,show,end,results},['id','name','note'])
   const tint=(v,at)=>{if(typeof v!=='string'||!/^#[0-9a-f]{6}$/i.test(v))bad(at,'must look like #83f6c4')}
   const folk=shape({...Object.fromEntries(person.colours.map(k=>[k,tint])),...Object.fromEntries(['cut','hat','gear','face','body'].map(k=>[k,one(person[k])])),beard:num(0,1),build:num(0,1),height:num(.4,1.2),belly:num(0,1),hem:num(0,1),smile:num(0,1)})
   const def=shape({name:text(30),tags:list(name,8),look:beast,size:num(.05,12),r:num(.05,20),kg:num(.01,many),hp:num(.1,many),damage:num(0,many),worth:num(-many,many),
-   speed:num(0,60),turn:num(0,60),bounce:num(0,1),spin:span(0,20),life:span(.05,3600),weight:num(-2,5),hover:num(0,60),rests:num(0,2),faces:one(['near']),fixed:flag,solid:flag,ghost:flag,breaks:flag,bound:flag,carried:flag,inside:flag,grip:num(0,200),
+   speed:num(0,60),turn:num(0,60),bounce:num(0,1),spin:span(0,20),life:span(.05,3600),weight:num(-2,5),hover:num(0,60),rests:num(0,2),faces:one(['near']),fixed:flag,solid:flag,ghost:flag,breaks:flag,bound:flag,carried:flag,inside:flag,smokes:num(0,1),grip:num(0,200),
    holds:num(0,20),...hands,makes:stock(shape({every:num(.5,600),count:num(1,many)},['every'])),shows:list(good,3,1),grows:shape({into:kind,after:num(.2,3600,true)},['into','after']),team,by:team,passes:list(tag,12),paint:num(0,0xffffff),mark:text(30),markFrom:num(0,1000),markUp:num(0,30),markColor:(v,at)=>{if(!/^#[0-9a-f]{6}$/i.test(v))bad(at,'must look like #83f6c4')},mind},['name','look'])
   shape({
    id:name,name:text(30),note:text(90),icon:one(icons),intro:text(140,true),solo:flag,event,cinema,cast:(v,at)=>{if(typeof v!=='string'||!/^[a-z0-9]{2,24}$/i.test(v))bad(at,'must be the id of a cast')},...own,begin:section,sections:map(shape({intro:text(140,true),...own,controls,show,guide,rules,end}),12),world:shape({weather:flag,animals:flag}),equip:num(-1,12),charisma:num(0,10),minutes:num(.2,60,true),...extras,
    narrator,vars:map(num(-many,many),40),modes:list(mode,8,1),show,rules,end,results,
    wild:map(shape({count:num(0,60),aggression:num(0,10),hunger:num(0,20)}),8,(k,at)=>{if(k!=='*'&&find(species,k)<0)bad(at,'no animal "'+k+'"')}),
-   scene:shape({models:map((o,here,k)=>{if(looks.includes(k)||find(species,k)>=0)bad(here,'this name is already taken');model(o,here)},40),people:map((o,here,k)=>{if(looks.includes(k)||find(species,k)>=0||has(models,k))bad(here,'this name is already taken');folk(o,here)},24),goods:map(list(text(24),2,1),12),deals:map(bargain,20),mine:map(good,12),player:shape({carried:flag,holds:num(0,20),...hands,tags:list(name,8),hp:num(1,many),r:num(.2,3),team}),kinds:map(def,30),
+   scene:shape({models:map((o,here,k)=>{if(looks.includes(k)||find(species,k)>=0)bad(here,'this name is already taken');model(o,here)},40),people:map((o,here,k)=>{if(looks.includes(k)||find(species,k)>=0||has(models,k))bad(here,'this name is already taken');folk(o,here)},24),goods:map(list(text(24),2,1),12),deals:map(bargain,20),mine:map(good,12),player:shape({carried:flag,holds:num(0,20),...hands,tags:list(name,8),hp:num(1,many),r:num(.2,3),grip:num(1,200),team}),kinds:map(def,30),
     place:list((v,at)=>{
      shape({kind,name,at:list(num(-400,400),3,2),ring,up,count:num(1,40),speed:span(0,60),team,by:team,home:place},['kind'])(v,at)
      if(plain(v)&&has(v,'at')===has(v,'ring'))bad(at,'needs either at or ring')

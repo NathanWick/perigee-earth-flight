@@ -280,7 +280,7 @@ const games=globalThis.games=(()=>{
  }
  // The frame, the opening shots and whose eyes these are.
  function openUp(game,mode){
-  const q=game.cinema,spot=p=>{
+  const q=mode.cinema||game.cinema,spot=p=>{
    if(Array.isArray(p)){const [e,n]=cast.frame.way(p[0],p[1]),o=cast.frame.o;return [o[0]+e,o[1]+n,p[2]]}
    const a=cast.whereIs(p);return a?Object.assign([a[0],a[1],1],{level:a[2]}):[...cast.frame.o.slice(0,2),1.5]
   }
@@ -561,12 +561,14 @@ const games=globalThis.games=(()=>{
   // is a compass course, and so is the wind that the engine answers.
   strike(o,[x,y]){
    if(!globalThis.simWorld||!globalThis.worldEvents?.stage)return false
-   struckBy=worldEvents.stage({kind:o.strike,x,y,power:o.power,heading:(o.heading||0)*Math.PI/180,pace:o.pace,wide:o.wide,life:o.life,clock:(from=>()=>told-from)(told)});return struckBy
+   struckBy=worldEvents.stage({kind:o.strike,x,y,power:o.power,heading:(o.heading||0)*Math.PI/180,pace:o.pace,wide:o.wide,life:o.life,high:o.high,fuse:o.fuse,kilotons:o.kilotons,clock:(from=>()=>told-from)(told)});return struckBy
   },
   calm(){if(struckBy)worldEvents.stop();struckBy=false},
-  // Only a storm that is near enough moves a game's things.
+  // Only a storm that is near enough moves a game's things, or the wave of a
+  // bomb that the simulation set off.
   wind(p,r){
-   const q=struckBy&&alpine.funnel;if(!q||Math.hypot(q[0]-p[0],q[1]-p[1])>90*q[3])return null
+   const q=struckBy&&alpine.funnel,near=q&&Math.hypot(q[0]-p[0],q[1]-p[1])<=90*q[3]
+   if(!near&&!(struckBy&&globalThis.shockwave?.active))return null
    return alpine.flow(p[0],p[1],p[2]-r,{tall:2*r,dry:true})?.air||null
   },
   event:o=>globalThis.happenings?.add({...o,by:run?.game.name||''}),
@@ -886,5 +888,5 @@ const games=globalThis.games=(()=>{
   }
  }
  const button=$('openGames');if(button)button.onclick=()=>{menu(false);open()}
- return {around,ring,cased,host,dismiss,drop,open,start,stop,before,why,art,step,frame,people,reseat,madeOf,allows,swing,rein,pen,mutes,bars,key,pad:padded,primary,perform,get laws(){return laws},get offers(){return offers.map(q=>({id:q.a.id,name:q.name,on:q.o?.kind}))},answer:i=>screen()?.choose(i),get penned(){return penned()},marks,get leads(){return leads},outlines,loose,aimed,shot,slash,bring,populate,find,get made(){return made},get rows(){return rows3d()},get cast(){return cast},get trace(){return run?.trace||[]},list:gameList,get active(){return run&&{id:run.game.id,mode:run.mode?.id,vars:{...run.vars},left:run.left,over:run.over,section:run.part,asking:run.asking}}}
+ return {around,ring,cased,host,dismiss,drop,open,start,stop,before,why,art,step,frame,people,reseat,madeOf,allows,swing,rein,pen,mutes,bars,key,pad:padded,primary,perform,get smokers(){return casts().flatMap(c=>c.actors.filter(a=>a.def.smokes&&!a.gone&&!a.holder))},get laws(){return laws},get offers(){return offers.map(q=>({id:q.a.id,name:q.name,on:q.o?.kind}))},answer:i=>screen()?.choose(i),get penned(){return penned()},marks,get leads(){return leads},outlines,loose,aimed,shot,slash,bring,populate,find,get made(){return made},get rows(){return rows3d()},get cast(){return cast},get trace(){return run?.trace||[]},list:gameList,get active(){return run&&{id:run.game.id,mode:run.mode?.id,vars:{...run.vars},left:run.left,over:run.over,section:run.part,asking:run.asking}}}
 })()
