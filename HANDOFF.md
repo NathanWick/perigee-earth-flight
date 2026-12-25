@@ -114,7 +114,7 @@ its own starts with the last choice. The shared world never takes a player's sky
 - `dropPod.step` runs in `advance` in `physics.js`: 3.4 s of falling clear, then the ordinary guided landing (`auto` with `fast`), and `up` for the way back. Steering or thrust takes over in both. Flown by hand within 260 m of the ship, it docks.
 - From another planet `back` starts the trip first (`arriving`), then climbs.
 - The shape is built in code (`model()`, the same 16 bytes a corner as `hull.bin`) and stands on the ship's legs. It is drawn in four places: `scene.js` in orbit (also the waiting ship, up to 40 km), `alpine.js` near the ground, `spaceship()` in the engine for software drawing and shadows (`dropPod(first,size)`), and `sketch` without a flight renderer. The engine's hull buffer holds 140,000 corners for both.
-- The ship's place is not in a save. `remember` and `recall` keep it in this tab's session storage, because another planet can load the page again. Friends see a normal ship.
+- A save holds where the ship waits (`player.pod`, `dropPod.entry`, called by `pilot` in `worlds.js`). An unsound entry is dropped, and pages before this entry ignore it. `remember` and `recall` also keep it in this tab's session storage, for a page that loads again before its save. Friends see a normal ship.
 - Run `node source/test-drop-pod.mjs`.
 
 ## The parked ship is solid where it looks solid
@@ -1488,6 +1488,12 @@ Travel → Earth has eight live searches in `public/reserves.js`. These read the
 Test the browser from an isolated profile. Run `node source/test-cabin.mjs`, `node source/test-house.mjs`, `node source/test-binding.mjs`, `node source/test-timber-motion.mjs`, `node source/test-planetsurface.mjs`, `node source/test-downstream.mjs` and `node source/test-watersave.mjs`. Test shared edits with `node source/test-crew.mjs` after building. The crew API accepts 24 edits per batch.
 
 Regenerate the catchments only from the original 262,067-segment survey in `a4f8957:public/drainage.bin`. Follow the header in `source/mountain-runoff.py` and rebuild the surface module. Use `source/junctions.py` with the 2024 Census TIGER/Line Maricopa County roads ZIP for the signs. Keep the drainage table, direction bits, chart texture layout and saved reach mapping in sync.
+
+## Rivers that meet
+
+- The survey describes some rivers twice, or stops one short of the river it joins. Such a pair overlaps on the ground without sharing a pin, so each had a water level of its own (272 m apart at Lesser Slave River and the Athabasca) and the land between became a cliff through the water. `source/confluences.mjs` finds every such overlap outside the home district and lowers the upper river to the lower one. Upstream it climbs back at 1.6% at most, or as steeply as it was. Lakes keep their level.
+- Only levels in `public/drainage.bin` change. Courses, widths and reach IDs stay, so dams and saves keep their addresses. The land beside a lowered river follows it, in existing worlds too (Nathan's decision, 2026-12-25). The nearest one is 570 km from the village.
+- After rebuilding the survey: `node source/confluences.mjs`, `python3 source/drain-directions.py`, `source/forge.sh`, then raise `drainage.bin?v=` in `chart.js`. A second run changes nothing. Test: `node source/test-confluences.mjs`.
 
 ## Weight, crashes and loose parts
 
