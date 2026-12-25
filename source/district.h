@@ -8,6 +8,7 @@ B climate[2048*1536*2];
 API(climateGrid) B* climateGrid(){return climate;}
 struct Air {float elevation,wet;};
 Air weatherAt(float x,float y,bool ecological=true){
+ if(blank::kind)return {blank::level,blank::wet()};
  if(!ready)return {0,.5f};
  float u=(.189593889f+x/(TAU*6371000*.835711526f))*2048-.5f;
  float v=mx(0,mn(1534.99f,(.314944444f-y/(PI*6371000))*1536-.5f));
@@ -17,7 +18,7 @@ Air weatherAt(float x,float y,bool ecological=true){
  float m=mix(mix(a[0],b[0],p),mix(a[4096],b[4096],p),q);
  return {m*m/7*(ecological?1+reliefBias:1),mix(mix(a[1],b[1],p),mix(a[4097],b[4097],p),q)/255};
 }
-float earthWeight(float x,float y){return ready?sm(10500,26500,mx(ab(x),ab(y)))*(1-weight(x,y)):0;}
+float earthWeight(float x,float y){return blank::kind?1:ready?sm(10500,26500,mx(ab(x),ab(y)))*(1-weight(x,y)):0;}
  B dem[1024*1024];bool ready;
 API(lineIndex) U* index(){return bytes;}
 API(cityDEM) B* districtRelief(){return dem;}
@@ -32,7 +33,7 @@ API(openChart) int load(U size){
  return ready;
 }
 float weight(float x,float y){
- if(!ready)return 0;
+ if(!ready||blank::kind)return 0;
  float outer=65536-mx(ab(x+24576),ab(y-24576));
  return sm(0,5900,outer)*sm(6000,10800,mx(ab(x-1800)-1800,ab(y)));
 }
@@ -92,7 +93,7 @@ struct LakeBank {
 Layer survey(float x,float y){
  LakeBank lake;
  Layer l;float axis=99999;
- if(!ready||ab(x)<500&&ab(y)<350||quarter::near(x,y))return l;
+ if(!ready||blank::kind||ab(x)<500&&ab(y)<350||quarter::near(x,y))return l;
  const U *table=bytes+4+5*bytes[0],*refs=table+3*bytes[1];
  for(int layer=0;layer<2;layer++){
   if(layer&&(x< -90200||x>41050||y< -41050||y>90200))break;
