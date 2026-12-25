@@ -13,7 +13,7 @@ for(const a of [-14,22]){
 }
 for(let i=0;i<40;i++)m.flowStep(.25)
 let diverted=false,arrived=false
-for(let i=0;i<260;i++){
+for(let i=0;i<340;i++){
  c.set([0,y-9,1.72,1+i*.1,0,0,1.235,1,0,0,0,0,1,0,1,0,0])
  c[20]=c[128]=1;c[21]=m.elevation(0,y-9);c[134]=1;c[147]=0
  const pos=new Float64Array(m.memory.buffer,m.wildGuest(...actor),9).slice()

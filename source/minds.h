@@ -54,6 +54,8 @@ constexpr float thirstRate=.4f/86400,hungerRate=.45f/86400;
 float random(Agent &o){return rand1(o.id+(++o.serial)*0x9e3779b9u);}
 bool hungry(const Agent &o);
 namespace thirst{bool pasture(double,double,int);}
+namespace bouts{}
+#include "gaits.h"
 #include "bouts.h"
 // A drink lasts a day. Where water is a short walk away it tops up a few
 // times an hour, and what is short depends on its legs.
@@ -327,17 +329,12 @@ Sense scan(Agent &o,int t,U group,float k,bool young,bool close){
  return s;
 }
 // A stimulus is a single world-space event, never a force relative to the player.
-float burst(int t,float k){
- if(t>=0&&t<lives::roster&&lives::dash[t]>0)return lives::dash[t];
- constexpr float speed[]={6.6f,6.15f,4.1f,5.65f,6.8f,4.6f,5.85f,7.75f,5.25f,4.45f,7.6f,1.1f,6,3.5f,5.35f,6.85f,7.2f,5,2.8f,4.8f,5.45f,6,5.7f,1,3,4,6.2f};
- return t>=0&&t<27?speed[t]:mn(5.25f,1.2f+k*3.25f);
-}
+float burst(int t,float k){return gaits::best(t,k);}
 // The best a hunter does in a chase. Healthy prey of the open country is a
 // little faster and lasts longer, so a hunt is won by surprise, by numbers,
 // or against the young, the weak and the slow. Cheetahs are the exception.
 float pursuit(const Agent &o,int t,float k){
  if(lives::dash[t]>0)return lives::dash[t];
- if(t==110)return 11.2f;
  return burst(t,k)*(.90f+.07f*rand1(o.id+41));
 }
 // Running for its life, not from a footstep.
@@ -620,12 +617,7 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
  const bool tracking=hunter&&!air&&!water&&hungry(o)&&!s.prey&&!params[127]&&motives::aggression(t)>0&&follow(o,t);
  float leash=(hunter&&hungry(o)?90:all[t].radius)+mx(5,root(groupSize(t,home.id))*k*1.65f);
  if(hunter&&o.scented&&hungry(o))leash=mx(leash,trackRange+20);
- float stroll=(.57f+.57f*bold)*mn(1.7f,mx(.32f,k))+.24f;
- if(air)stroll=k>.35f?3.3f:1.05f;
- if(water)stroll=mn(3,.42f+1.23f*k);
- if(t==99)stroll=.032f;
- if(t==59||t==60)stroll=.16f;
- const float run=air||water?stroll*2.1f:mn(10,stroll*3.4f+mn(3,3*k));
+ const float stroll=gaits::walk(o,t,k),run=gaits::run(t,k,stroll);
  auto goal=[&](int a,double u,double v,float speed,float duration){
   o.action=a;o.gx=u;o.gy=v;o.desire=speed;o.until=T+duration;
  };
@@ -1063,7 +1055,7 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
    const float mood=random(o);
    // Play, now and then, and never twice in a row.
    if(close&&!r.asleep&&s.friends&&o.action!=Rest&&mood<.12f*playful(o,t)){o.romp=3+int(4*random(o));o.until=T;o.next=T+.1f;return;}
-   bouts::next(o,t,k,r,x,y,gap,leash,stroll,roll,mood,watchful(o,t),hunter,sep>.4f,goal,stop);
+   bouts::next(o,t,k,r,x,y,gap,leash,stroll,run,roll,mood,watchful(o,t),hunter,sep>.4f,goal,stop);
    return;
   }
   bool nomad=water&&(all[t].home==lives::range||all[t].home==shoal);
@@ -1139,7 +1131,9 @@ struct Footpath{
    // clearance used for placement, including the edges of the body.
    const float room=t==13||t==14?4.1f:mx(1,1.6f*sizeOf(t));
    const float floor=footing(x,y,z+mn(.6f,rise));
-   if(ab(floor-z)>rise||ceiling(x,y,floor)-floor<room)return Build;
+   // Down off a porch or a step is always open. The height a stride climbs
+   // shrinks with the stride, and whoever ran up must get down at a walk.
+   if(floor-z>rise||z-floor>mx(rise,.62f)||ceiling(x,y,floor)-floor<room)return Build;
    auto clear=[&](double a,double b){
     float h=footing(a,b,floor+.38f);
     return ab(h-floor)<=.38f&&ceiling(a,b,h)-h>=room;
@@ -1528,12 +1522,15 @@ Agent &advance(Agent &o,U key,int t,Site home,float k,float x,float y,float yaw,
   // Integrate in short steps even after a slow frame. Turn in place before
   // taking off, bank into a curve at speed and brake before the destination.
   float step=mn(.24f,dt),remain=step,travel=0;
+  // Hurried from God mode, it does all of this that many times as fast.
+  const float hurry=gaits::hurry(t),fastest=gaits::rated(t)?1.07f*burst(t,k):1e6f;
   bool sprint=(o.action==SeekWater||o.action==Roam&&o.foodVisit)&&o.desire>2.2f;
   bool fast=sprint||o.action==Flee||o.action==Chase||o.action==Charge||o.action==Rival;
   float turnRate=(fast?5.4f:3.1f)/(mn(1.65f,mx(.65f,k))*.62f+.38f);
   // In no hurry it comes round slowly.
   if(!wing&&!water&&!out&&o.stuck<=0&&bouts::calm(o))turnRate*=.5f;
   if(wing)turnRate=o.loft>.68f?(fast?2.6f:1.47f):turnRate*1.38f;
+  if(hurry>1)turnRate*=mn(4,hurry);
   while(remain>.00001f){
    float slice=mn(remain,.032f);remain-=slice;
    float delta=wrap(target-o.yaw);
@@ -1547,12 +1544,16 @@ Agent &advance(Agent &o,U key,int t,Site home,float k,float x,float y,float yaw,
    }
    // Brake towards a stationary waypoint. A moving quarry still
    // needs a final bound to close the gap before it accelerates.
-   float arrival=o.action==Chase?d+1.8f:d;
-   float cruise=walk?mn(o.desire*(1-o.limp)*(1-.23f*o.condition),root(mx(0,9.5f*(arrival-.05f))))*mx(out?.35f:0,sm(1.46f,.22f,ab(delta))):0;
+   // The faster the hunter, the farther out it may still be at full speed.
+   const float bound=gaits::rated(t)?mx(1,burst(t,k)*burst(t,k)/52):1;
+   float arrival=o.action==Chase?d+1.8f*bound:d;
+   float cruise=walk?hurry*mn(mn(fastest,o.desire)*(1-o.limp)*(1-.23f*o.condition),root(mx(0,9.5f*(arrival-.05f))))*mx(out?.35f:0,sm(1.46f,.22f,ab(delta))):0;
    // Bank through turns. Even the approach to a stop is a moving descent.
    if(wing&&o.loft>.015f&&o.action!=SeekWater&&!o.foodVisit)cruise=mx(cruise,(k>.35f?1.86f:.69f)*sm(0,.58f,o.loft));
-   o.speed+=mx(-10*slice,mn(cruise-o.speed,(o.action==Flee?7.4f:fast?10:3.4f)*slice));
+   const float push=mx(1,hurry*hurry)*slice;
+   o.speed+=mx(-mx(10,1.1f*fastest*(fastest<1e5f))*push,mn(cruise-o.speed,(o.action==Flee?mx(7.4f,.9f*burst(t,k)):fast?10:3.4f)*push));
    float stride=o.speed*slice;
+   if(hurry>1&&walk)stride=mn(stride,mx(.02f,d));
    if(stride<.00001f)continue;
    double u=o.x+stride*cos1(o.yaw),v=o.y+stride*sin1(o.yaw);
    if(out){
