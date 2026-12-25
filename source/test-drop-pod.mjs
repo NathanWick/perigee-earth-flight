@@ -68,6 +68,12 @@ pod.remember(1e6)
 const bare={...s,pod:undefined}
 for(const [q,id,yes] of [[{...bare},'a',1],[{...bare},'b',0],[{...bare,time:s.time+900},'a',0],[{...bare,body:0},'a',0]]){pod.recall(q,id);assert.equal(!!q.pod,!!yes)}
 s.pod=null;pod.remember(2e6);const later={...bare};pod.recall(later,'a');assert(!later.pod,'A docked pod came back')
+// A save keeps where the ship waits, and nothing that could stop it opening.
+orbit(1,.1,.2,90000);pod.release(s);until(()=>s.landed,240)
+const kept=JSON.parse(JSON.stringify(pod.entry(s.pod)))
+assert.deepEqual(kept,pod.entry(kept));assert.deepEqual([kept.body,kept.lat,kept.lon,kept.h],[s.pod.body,s.pod.lat,s.pod.lon,s.pod.h])
+for(const bad of [{...kept,h:5},{...kept,h:'9'},{...kept,lat:null},{...kept,lon:99},{...kept,body:-1},{...kept,body:1.5},{},7])assert.equal(pod.entry(bad),null)
+s.pod=kept;assert(pod.back(s));until(()=>!s.pod,60);assert(Math.abs(s.h-90000)<1)
 // The model fits behind the ship's hull and stands on its legs.
 const bytes=pod.model(),n=bytes.length/16;assert(n%3===0&&n+127848<=140000)
 const v=new DataView(bytes.buffer);let low=9,high=-9,wide=0
