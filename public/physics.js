@@ -36,6 +36,9 @@ const skyRules=(()=>{
   fair=!!on
   try{(globalThis.worldVault||localStorage).setItem('perigee.fairClouds',fair?'on':'off')}catch{}
  }
+ // The hour a game shows (games.js). Only the light follows it: the clock,
+ // the calendar and the save go on as they were.
+ let hour=null
  const saved='perigee.sky.v1',defaults={dayLock:true,calm:false},rules={...defaults}
  function reset(){
   let v={}
@@ -56,17 +59,19 @@ const skyRules=(()=>{
   else try{(globalThis.worldVault||localStorage).setItem(saved,JSON.stringify(rules))}catch{}
  }
  reset()
- return {set,reset,apply,clouds,get fair(){return fair},get dayLock(){return rules.dayLock},get calm(){return rules.calm}}
+ return {set,reset,apply,clouds,show(h){hour=Number.isFinite(h)?h:null},get hour(){return hour},get fair(){return fair},get dayLock(){return rules.dayLock},get calm(){return rules.calm}}
 })()
 function daylight(q){
  const frame=clockSky(q)
- if(!skyRules.dayLock)return frame
+ const shown=skyRules.hour??null
+ if(shown===null&&!skyRules.dayLock)return frame
  // Keep local lighting, the planetary terminator, the mirror and the
  // apparent sun aligned. The clock and all non-solar objects still run.
- const sun=fromBasis(enu(unit(q.pos)),unit([-.42,-.44,.79]))
+ const turn=((shown??0)-12)*Math.PI/12,way=shown===null?[-.42,-.44,.79]:[-Math.sin(turn),-.45,Math.cos(turn)]
+ const sun=fromBasis(enu(unit(q.pos)),unit(way))
  const targets=frame.targets?.slice()
  if(targets)targets[9]=frame.toSky(sun)
- return {...frame,sun,targets}
+ return {...frame,sun,targets,hour:shown??frame.hour}
 }
 function clockSky(q){
  if(typeof skyTime!=='undefined'&&skyTime.available&&(q.body===0||q.body===1))return skyTime.frame(q)
@@ -265,6 +270,33 @@ function turnAhead(s,c){
  }
  a.early=s.accumulator
 }
+// A runner meets every fold of the land in a moment. A filter that follows
+// it either shakes or, on a long climb, hangs so far behind that the lens
+// sinks into the hill. The way ahead is known, so take the mean of the land
+// from a little behind to a little ahead: even, and never late. `sag` is how
+// far the land here stands above that mean, `part` how much of it counts.
+const hillTime=.13
+function hillLine(s){
+ const part=smooth(4,8,s.v)
+ if(!part||s.feet!=null||(s.body||0)!==(globalThis.groundId||0)||typeof alpine==='undefined')return
+ const m=alpine.hydro?.()
+ if(!m)return
+ const n=8,[x,y]=alpine.local(s),reach=Math.min(5,s.v*hillTime)/n,u=reach*s.east/s.v,v=reach*s.north/s.v
+ const land=m.elevation(x,y)
+ let sum=n*land
+ for(const way of [-1,1]){
+  // No steeper than legs can climb, or the edge of a cliff ahead would lift
+  // the lens long before the player gets there.
+  let last=land,hill=land
+  for(let i=1;i<n;i++){
+   const next=m.elevation(x+way*i*u,y+way*i*v),most=2.2*reach
+   hill+=Math.max(-most,Math.min(most,next-last));last=next;sum+=(n-i)*hill
+  }
+ }
+ const sag=land-sum/(n*n)
+ // On a sharp ridge the lens still stays well above the ground.
+ return {part,land,sag:part*sag/(1+sag**4)**.25}
+}
 function walkStep(s,input){
  let a=footFrames.get(s)
  if(!a){a={};footFrames.set(s,a)}
@@ -317,22 +349,31 @@ function walkStep(s,input){
  // step up reached the lens all at once.
  if(active&&follows(up)&&follows(s.jump)&&s.jv<=0&&s.jv>-.5)s.jump=s.jv=0
  const follow=active&&Number.isFinite(rise)&&Math.abs(rise+s.jump-up)<=1.46
- // A climb starts from wherever the lens still trails the last step.
- const keep=continuous&&(follow||!!s.scramble)
+ // A climb starts from wherever the lens still trails the last step, and a
+ // hop hands back what is left of it.
+ const keep=continuous&&(follow||!!s.scramble||!!climb)
  // Over an edge the lens rides on the line between the footholds, which is
  // not where the floor below it is. `hang` is how far below that floor.
  const hang=a.steps?a.steps.hang:0
- const old=keep?a.lag:0
+ // Over open land a runner's lens follows the line of the hill itself. Only
+ // what stands out of the land is left for the filter below.
+ const hill=follow&&s.jump===0&&!a.steps?.active&&hillLine(s)
+ const land=hill&&continuous&&a.hill?hill.part*(hill.land-a.hill.land):0
+ const old=keep?a.lag:0,rest=keep&&hill?old-(a.hill||hill).sag:old
  const step=follow&&s.jump===0&&follows(up)?rise-up:0
  // Exact critically damped response at the simulation rate. Keep velocity
  // through successive risers so the camera climbs in one continuous sweep.
- const rate=24+18*smooth(4,12,s.v),decay=Math.exp(-rate*DT)
+ // Without the hill in it, it may be soft, also over a rock at a sprint.
+ const rate=24+18*smooth(4,12,s.v)*(1-(hill?.part||0)),decay=Math.exp(-rate*DT)
  const goal=a.steps&&follow?hang+step:0
- const speed=keep?a.speed:0,gap=old+step-goal,slope=rate*gap-speed
- a.lag=Math.max(-1.42,Math.min(1.42,goal+(gap+slope*DT)*decay))
+ // Whoever lands on a hill, or steps off a rock onto it, takes up its climb
+ // from the way the lens was moving and not all at once.
+ const taken=hill&&continuous&&!a.hill?Math.max(-15,Math.min(15,hill.part*rise/DT-(a.pace||0))):0
+ const speed=(keep?a.speed:0)+taken,gap=rest+step-land-goal,slope=rate*gap-speed
+ a.lag=Math.max(-1.42,Math.min(1.42,goal+(gap+slope*DT)*decay+(hill?hill.sag:0)))
  a.speed=(speed+rate*slope*DT)*decay
  if(Math.abs(a.lag)<.00001&&Math.abs(a.speed)<.0002)a.lag=a.speed=0
- a.floor=floor;a.feet=s.feet;a.body=s.body
+ a.hill=hill||null;a.pace=Number.isFinite(rise)?(rise+s.jump-up-a.lag+old)/DT:s.jv||0;a.floor=floor;a.feet=s.feet;a.body=s.body
  a.leap=Number.isFinite(rise)&&Math.abs(rise+s.jump-up)>=1.47
  // How the floor moved in this tick, where that joins up with the jump. Over
  // open ground in the air there is no floor to follow, only the climb.
