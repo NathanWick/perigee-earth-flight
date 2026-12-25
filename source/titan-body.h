@@ -98,6 +98,7 @@ Relief &reliefFor(U key,bool &made){
 // A stand of pines on a ledge. Trees the player knows the size of say more
 // about the size of what they stand on than anything else can.
 void pines(V p,U n,const Coat &c){
+ if(imprint::walking)return;
  for(int i=0;i<3;i++){
   float f=rand1(n+i*7),g=rand1(n+i*13+3),h=c.tall*(.6f+.7f*f);
   V at=p+(axisX*(g-.5f)+axisY*(rand1(n+i*3+9)-.5f))*44-axisZ*5;
@@ -115,6 +116,7 @@ void pines(V p,U n,const Coat &c){
 }
 // One long lock of hair. It hangs from the skin, and swings behind the body.
 void lock(V p,V n,V down,U seedOf,const Coat &c){
+ if(imprint::walking)return;
  float f=rand1(seedOf),len=c.tall*(.55f+.9f*f),w=len*.095f;
  float swing=(sin1(age*(.55f+.2f*f)+f*9+p.z*.004f)*.10f)*len;
  V fall=norm(norm(mix(down,axisZ*(-1/k),.45f))+n*.36f);
@@ -208,7 +210,7 @@ void skin(const Ring *r,int n,V side,int around,int along,const Coat &c){
     else if(chance<c.dense){int e=j?j:1;V run=norm(heart[e]-heart[e-1]);if(run.z>0)run=run*-1;lock(at[j][q]+(at[j][m]-at[j][l])*(.4f*(rand1(n+2)-.5f)),nrm,run,n,c);}
    }
    now[q]=inkAt(nrm,col,open);cam[q]=modelCam(at[j][q]);
-   V d=eyeAt-at[j][q];float s=dot(nrm,d);away[q]=s<0&&s*s>.05f*dot(d,d);
+   V d=eyeAt-at[j][q];float s=dot(nrm,d);away[q]=!imprint::walking&&s<0&&s*s>.05f*dot(d,d);
    if(q&&j){
     if(!(away[q]&&away[q-1]&&hid[q]&&hid[q-1])){
      tri(old[q-1],cam[q-1],cam[q],prev[q-1],now[q-1],now[q]);

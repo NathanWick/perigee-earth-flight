@@ -87,6 +87,8 @@ globalThis.mounts=(()=>{
   const z=s.feet+(m.reins?.rise||0),o=m.o,mesh=alpine.hydro()
   if(m.reins){m.reins.off();s.third=m.third}
   s.climb=null;s.feet=undefined;s.east=s.north=s.v=0;s.jv=jump?jumpSpeed:0
+  // Something as big as a hill is a place to stand on, even without its reins.
+  if(!jump&&m.reins?.perch?.()){s.feet=z;if(typeof trail!=='undefined')trail.refreshBelt?.();return true}
   if(!jump&&o.r<4&&z-(o.z??z)<4.5&&mesh?.footing){
    const [x,y]=alpine.local(s),base=o.z??z
    for(const a of [1.57,-1.57,3.14,0,.8,-.8,2.4,-2.4]){
