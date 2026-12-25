@@ -2780,7 +2780,7 @@ const alpine=(()=>{
   const side=()=>plant?-plant.k:Math.cos(q.stride)>=0?1:-1
   const passing=matches(via)
   if(passing&&speed>=3.5&&Math.abs(treadHeight(next.x+.1*dx,next.y+.1*dy,base)-next.z)<.03)return state
-  if(passing||Math.abs(rise)>.075&&rise>=-.65&&rise<=1.03&&(speed<4||!evenSlope(x,y,dx,dy,(speed*DT)**2/Math.hypot(speed*DT,rise),rise))){
+  if(passing||Math.abs(rise)>.075&&rise>=-.65&&rise<=1.03&&(speed<4||!evenSlope(x,y,dx,dy,hillStride(speed*DT,rise),rise))){
    const k=side()
    back=plant
    plant=passing?via:matches(next)&&Math.abs(distance(next))<speed*DT+.02?
@@ -3438,7 +3438,9 @@ const alpine=(()=>{
    for(const [from,to] of [[0,1],[1,4],[4,7]]){
     let usual=0,off=0
     for(let i=from;i<to;i++){usual+=a.go[i]**2;off+=(pose[3+i]-a.at[i]-a.go[i]*dt)**2}
-    const jumped=(source!=='tread'||a.source!==source)&&Math.sqrt(off)>(source===a.source?(from?.06:.02)+.7*Math.sqrt(usual)*dt:.015)
+    // Treads move the boots quickly on purpose. Only a leap is a new plan.
+    const slack=source==='tread'?.32:from?.06:.02
+    const jumped=Math.sqrt(off)>(source===a.source?slack+.7*Math.sqrt(usual)*dt:.015)
     for(let i=from;i<to;i++){
      const step=pose[3+i]-a.at[i]
      if(jumped)a.gap[i]+=a.go[i]*dt-step;else a.go[i]=step/dt
@@ -3971,7 +3973,7 @@ const alpine=(()=>{
   if(climate===6&&s.climate===6&&!s.eventStorm&&!p.mapPose&&age>=twisterPath.life)stormPassed(6)
   if(!p.noClouds&&climate===6)config[4]=Math.max(.2+.45*force,config[4])
   if(climate===5)config[4]=0
-  config[131]=+!(festive&&!skyTime.staged);config[132]=+(climate===1);config[128]=+!!p.walk;config[129]=p.speed;config[127]=joined?(roomSky.now()/1000)%86400:0;config[25]=count;config[122]=p.mapPose?0:forge.fragments(p)
+  config[131]=+!festive;config[132]=+(climate===1);config[128]=+!!p.walk;config[129]=p.speed;config[127]=joined?(roomSky.now()/1000)%86400:0;config[25]=count;config[122]=p.mapPose?0:forge.fragments(p)
   config[147]=s.tracking?s.tracking.i+1:0
   // Keep the shadow projection finite through sunset without reversing it.
   const sun=p.sun,sign=1

@@ -3,7 +3,7 @@
 // world's own readouts. games.js says what to show, this file shows it.
 // The styles are in games.css.
 globalThis.gameScreen=(()=>{
- let box=null,meters,deeds,talk,press_=()=>{},pick=null,at=0,choices=[],shown='',drawn=''
+ let box=null,meters,deeds,talk,press_=()=>{},pick=null,at=0,choices=[],shown='',drawn='',plain=false
  const make=(tag,name,into)=>{const e=document.createElement(tag);if(name)e.className=name;into?.append(e);return e}
  // Nothing is added to the page before the first game that needs it.
  function build(){
@@ -16,7 +16,7 @@ globalThis.gameScreen=(()=>{
  // How a section looks as a whole. An empty one brings the world's own back.
  const parts={map:'game-map',tools:'game-tools',readouts:'game-readouts'}
  function dress({bare=false,world=[],bars:rows,card=true,jump=true,color,paper,ink,use=false}={}){
-  const page=document.body
+  const page=document.body;plain=!!bare&&!world.includes('readouts')
   if(!page?.classList?.toggle||!page.style&&!bare)return
   page.classList.toggle('game-bare',!!bare)
   page.classList.toggle('game-papered',!!paper)
@@ -93,5 +93,5 @@ globalThis.gameScreen=(()=>{
   if(box){hush();box.hidden=true;meters.replaceChildren();deeds.replaceChildren();shown=drawn=''}
   if(document.body?.classList?.contains?.('game-bare')||document.body?.classList?.contains?.('game-nocard')||document.body?.style?.getPropertyValue?.('--game-color')||document.body?.style?.getPropertyValue?.('--game-paper'))dress()
  }
- return {dress,bars,offer,press,ask,choose,key,clear}
+ return {dress,bars,offer,press,ask,choose,key,clear,get plain(){return plain}}
 })()

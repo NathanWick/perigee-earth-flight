@@ -297,6 +297,7 @@ The game models water locally in metre cells and carries changes farther downstr
 | Command | What should stay true |
 | --- | --- |
 | `node source/test-glide.mjs` | Turns, steps and jumps show in the first picture after the press at 50 to 240 Hz, and a view never swings back or below the ground. After a hitch the view moves at most about twice its speed and no time is lost. The ship moves evenly at six display cadences. A jump counts shortly before landing and shortly after an edge, and never twice in the air. The third-person arm closes in and eases out without a jump. |
+| `node source/test-hills.mjs` | Walking, running and sprinting cover as much ground up and down hills as on the level, measured from place to place. A sprint keeps its speed over wild land with low rocks. Boots never leap. |
 | `node source/test-hill-view.mjs` | Walking, running and sprinting up hills with uneven frames, the view moves about as evenly as one that only blends between ticks. A full sprint does not jolt it. The first steps of a run still show at once. |
 | `node source/test-waymarks.mjs` | Markers: the crosshair finds ground, far ridges, water, walls and things that move. Marking twice removes, five at most, they follow their thing, and only plain words reach friends |
 | `node source/test-animal-map.mjs` | The maps show the animals that are really there: beside the player on their own spot, herds farther off once, and pens. One kind close together shares a picture, and pictures and names never cover each other. |

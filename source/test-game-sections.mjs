@@ -102,7 +102,7 @@ const ground={footing:()=>0,elevation:()=>0,waterDepth:()=>0,solidHit:()=>0,memo
 const env={s,species,ac:null,audio:false,room:null,started:true,paused:false,panel:'',$,notify:t=>notes.push(t),R:1,
  alpine:{local:()=>[...at],height:()=>0,hydro:()=>ground},trail:{selected:1,select(i){this.selected=i}},things:{sweep:()=>null},
  chartMove:(q,x,y)=>{at[0]+=x;at[1]+=y},setGeo:(q,lat,lon,yaw)=>{q.lat=lat;q.lon=lon;q.yaw=yaw},
- physicalBodies:{pull:1,gravity:()=>9.81,bed:()=>0},skyRules:{calm:false,set(q,k,v,remote){assert.equal(remote,true,'the sky is never saved');this.calm=v}},
+ physicalBodies:{pull:1,gravity:()=>9.81,bed:()=>0},skyRules:{calm:false,show(h){shown.hour=h},set(q,k,v,remote){assert.equal(remote,true,'the sky is never saved');this.calm=v}},
  performance:{now:()=>clock},setInterval:()=>1,clearInterval(){},getComputedStyle:()=>({visibility:'visible'}),document:{hidden:false,createElement:()=>new Node(),getElementById:$,body:{classList:{contains:()=>false}}}}
 G.physicalBodies=env.physicalBodies
 // The season is staged for the eye, and a costume is only lent.
@@ -121,7 +121,7 @@ const step=q=>{games.pen(q)},answer=v=>shown.done(shown.ask.choices.findIndex(c=
  assert(games.start('farm','week'));assert.match(shown.ask.text,/new farmer/)
  assert.deepEqual([env.skyRules.calm,rules[0]],[true,['*',{count:0}]]);assert(shown.dress.bare)
  assert.deepEqual(games.rein(s,{side:1,forward:1,boost:true}).forward,0,'nobody walks off in the middle of a talk')
- assert.equal(new Date(shown.day).toISOString(),'2026-05-18T08:00:00.000Z','a farm in spring, whatever the date');assert.equal(env.skyTime.utc,Date.UTC(2026,11,25,3),'the clock of the world is left alone')
+ assert.equal(new Date(shown.day).toISOString(),'2026-05-18T08:00:00.000Z','a farm in spring, whatever the date');assert.equal(shown.hour,8,'and in the morning light');assert.equal(env.skyTime.utc,Date.UTC(2026,11,25,3),'the clock of the world is left alone')
  assert.deepEqual([shown.looks[shown.costume-1].hat,shown.lens],['brim',36]);assert(games.centred)
  answer('start');step(s);assert.deepEqual([s.third,s.walkDistance,s.tilt.toFixed(2)],[true,8,'0.65'])
  // A save in the middle keeps the world as it was before.
@@ -143,7 +143,7 @@ const step=q=>{games.pen(q)},answer=v=>shown.done(shown.ask.choices.findIndex(c=
  // Left alone, every day still passes and the week ends.
  for(let i=0;i<5000&&!games.active.over;i++)beat()
  assert.equal(games.active.over.title,'The season is over');assert.deepEqual([env.skyRules.calm,shown.cleared],[false,true])
- assert.equal(JSON.stringify([s.third,s.walkDistance,s.tilt]),before,'the view comes back');games.stop();games.plantOut(engine);assert.equal(rows[0],0);assert.deepEqual([shown.day,shown.costume,shown.lens??0,games.plants()],[null,0,0,[]],'and so do the season, the clothes, the lens and the ground');assert.equal(rules.at(-1),'reset')
+ assert.equal(JSON.stringify([s.third,s.walkDistance,s.tilt]),before,'the view comes back');games.stop();games.plantOut(engine);assert.equal(rows[0],0);assert.equal(shown.hour,null);assert.deepEqual([shown.day,shown.costume,shown.lens??0,games.plants()],[null,0,0,[]],'and so do the season, the clothes, the lens and the ground');assert.equal(rules.at(-1),'reset')
 }
 {
  assert(games.start('siege','moon'));assert.equal(games.laws.gravity,.35);assert.equal(env.physicalBodies.pull,.35);assert.equal(s.third,false)

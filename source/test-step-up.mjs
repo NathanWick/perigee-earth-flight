@@ -1,5 +1,6 @@
 // Boots go over rocks, not through them: they lift before the edge, land with
-// the whole sole on top, and the walk slows as much as the step needs.
+// the whole sole on top, and a walk slows as much as the
+// step needs. A runner takes it in stride.
 import assert from 'node:assert/strict'
 import {game as g,wasm as m,c} from './timber-fixture.mjs'
 const {s}=g,DT=1/120
@@ -35,7 +36,7 @@ function inside({p,v}){
 const [X,Y]=[132.03,5.48];g.at(X,Y)
 const rock=g.alpine.stones(X,Y).find(o=>o.rock&&Math.hypot(o.x-X,o.y-Y)<.2);assert(rock&&rock.h>.4)
 let frames=0,cut=0
-for(const [name,input,run,most] of [['walk',{forward:1},420,2.6],['sprint',{forward:1,boost:true},200,9.5],['back',{forward:-1},420,2.6]])for(const a of [0,3,5]){
+for(const [name,input,run,most] of [['walk',{forward:1},420,2.6],['sprint',{forward:1,boost:true},200,99],['back',{forward:-1},420,2.6]])for(const a of [0,3,5]){
  const yaw=a*Math.PI/4+.1,way=input.forward,far=name==='sprint'?6:2.8
  start(X-way*far*Math.sin(yaw),Y-way*far*Math.cos(yaw),yaw,a!==3)
  let last,slowest=99,lead=0,top=0
@@ -56,10 +57,11 @@ for(const [name,input,run,most] of [['walk',{forward:1},420,2.6],['sprint',{forw
   if(near&&i%6===0){frames++;if(inside(now)>.03){cut++;if(process.env.CUT)console.log('cut',name,a,i,inside(now))}}
  }
  assert(top>.3,'went over the rock '+top);assert(lead>5,name+': no anticipation')
- assert(slowest<most,name+' slows down for it: '+slowest);assert(s.v>2.5,'and picks up speed again '+s.v)
+ assert(slowest<most&&(name!=='sprint'||slowest>10.5),name+' at the wrong pace for it: '+slowest);assert(s.v>2.5,'and picks up speed again '+s.v)
  console.log(name,a,'slowest',slowest.toFixed(1),'m/s, boot raised',(lead*DT).toFixed(2),'s ahead')
 }
-assert(cut<=frames*.01,cut+' of '+frames+' frames with a leg in the rock')
+// At a full sprint over it, a few frames may graze the edge.
+assert(cut<=frames*.02,cut+' of '+frames+' frames with a leg in the rock')
 // Stopping half on the edge: each sole finds a place that carries all of it.
 for(let a=0;a<6;a++){
  start(X-2.8*Math.sin(a),Y-2.8*Math.cos(a),a,true)

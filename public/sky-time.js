@@ -90,7 +90,7 @@ const skyTime=(()=>{
   const hours=(desired-hour+24)%24
   set(utc+hours*3600000,speed)
  }
- return {available,frame,stage,get shown(){return staged??utc},get staged(){return staged!==null},set,link,update,rest,get utc(){return utc},get speed(){return speed},get follow(){return follow},get figures(){return figures},set figures(x){figures=x},
+ return {available,frame,stage,get shown(){return staged??utc},set,link,update,rest,get utc(){return utc},get speed(){return speed},get follow(){return follow},get figures(){return figures},set figures(x){figures=x},
   // The player's own switch for star lines, in any world.
   showFigures(on){figures=!!on;globalThis.playerSettings?.set('figures',figures)}}
 })()

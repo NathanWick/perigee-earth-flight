@@ -192,7 +192,7 @@ function craftOnFoot(p){
  ctx.restore()
 }
 function tag(x,y,text,color){
- if(x<0||y<0||x>W||y>H||globalThis.clearHands?.on)return
+ if(x<0||y<0||x>W||y>H||globalThis.clearHands?.on||globalThis.gameScreen?.plain)return
  ctx.save();ctx.translate(x,y);ctx.scale(dpr,dpr)
  ctx.font='12px Mono,monospace';ctx.textAlign='center';const width=ctx.measureText(text).width+18
  ctx.fillStyle='#051221cb';ctx.beginPath();ctx.roundRect(-width/2,-22,width,22,6);ctx.fill()
