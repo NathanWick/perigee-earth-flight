@@ -145,7 +145,7 @@ globalThis.gameCheck=(()=>{
    calm:{calm:(o,here)=>{if(o!=='strike'&&!called.some(q=>q.strike===o||q.name===o))bad(here,'must be strike for all, or the sort or name of one that this game calls')}},
    blast:{blast:place,size:num(1,40,true),harm:num(0,many,true),push:num(0,60,true),spares:tag,after:num(0,600,true)}}
   // What only some of the forces know.
-  const only={pace:['tornado'],wide:['tornado'],toward:['tornado','hurricane','haboob'],heading:['tornado','hurricane','haboob'],fall:['meteor','nuclear burst'],life:['tornado','hurricane','flood','rain','thunderstorm'],push:['meteor','nuclear burst','volcano']}
+  const only={pace:['tornado'],wide:['tornado'],toward:['tornado','hurricane','haboob'],heading:['tornado','hurricane','haboob'],fall:['meteor','nuclear burst'],life:['tornado','hurricane','tsunami','flood','rain','thunderstorm'],push:['meteor','nuclear burst','volcano']}
   const force=(v,at)=>{
    for(const [k,list] of Object.entries(only))if(has(v,k)&&!list.includes(v.strike))bad(at+'.'+k,'is only for '+list.join(', '))
    if(has(v,'toward')&&has(v,'heading'))bad(at,'needs either toward or heading')

@@ -344,7 +344,8 @@ globalThis.worldEvents=(()=>{
  const changeOrder=()=>{together=!together;show()}
  $('eventOrder').onclick=changeOrder
  $('eventHarm').onclick=()=>{harm=!harm;show()}
- $('eventEnd').onclick=$('eventStop').onclick=()=>{if(sites().some(sliding))globalThis.slides?.stop();stop();show()}
+ // What a game has called is not for the player to call off.
+ $('eventEnd').onclick=$('eventStop').onclick=()=>{if(event?.staged&&globalThis.forces?.running.length)return;if(sites().some(sliding))globalThis.slides?.stop();stop();show()}
  // The ground route has two presses: one asks where to stand, one goes there.
  // A plan starts on arrival. With none, whatever is already happening keeps
  // running, and with nothing happening the disaster in hand is used.
@@ -383,7 +384,7 @@ globalThis.worldEvents=(()=>{
  // first minute, so it keeps circling within sight of the place it hit.
  const stormLife=q=>haboobPath.remaining(q.power,q.startDistance??700)
  const funnelWay=(q,t)=>q.pace?q.pace*t:(4+q.power)*(Math.min(t,60)+.2*Math.max(0,t-60))
- const lasts=q=>q.kind===12?q.life||cyclonePath.life:sliding(q)?60:q.kind===1&&!q.fragment&&!q.wild&&solid()?blastModel.life(q):q.kind===8?stormLife(q):q.kind===2&&q.leave!=null?blastModel.life(q):[0,28,plumeLife,18,0,28,q.life||600,22][q.kind]
+ const lasts=q=>q.kind===12?q.life||cyclonePath.life:sliding(q)?60:q.kind===1&&!q.fragment&&!q.wild&&solid()?blastModel.life(q):q.kind===8?stormLife(q):q.kind===2&&q.leave!=null?blastModel.life(q):[0,28,plumeLife,18,0,28+(q.life||0),q.life||600,22][q.kind]
  const finished=q=>q.gone||(sliding(q)?q.time>1&&!globalThis.slides?.list.some(o=>o.moving&&o.story===q.slide):q.kind===4?q.time>1&&!q.fire?.live.length:q.time>lasts(q))
  const over=q=>parts(q).every(finished)
  // The first shot owns the shared clock. Hand it on when that shot is
@@ -466,7 +467,7 @@ globalThis.worldEvents=(()=>{
   if(q.kind>3)q.time=-.05
   if(stormy(q))q.clock=clock
   if(q.kind===6)Object.assign(q,{pace:along,wide,life})
-  if(q.kind===12)q.life=life
+  if(q.kind===12||q.kind===5)q.life=life
   const there=()=>sites().includes(q)
   return {get at(){return [q.u??q.x,q.v??q.y]},get r(){return q.kind===6?(28+9*q.power)*Math.sqrt(q.wide||1):q.kind===12?cyclonePath.wall:q.kind===8?600:q.kind===5?48*(2+q.power):q.kind===7?600:q.shower?Math.max(q.r,...parts(q).map(p=>Math.hypot(p.x-q.x,p.y-q.y)+p.r)):q.r},
    get due(){return Math.max(0,-q.time)},get begun(){return q.time>=0&&!q.gone},get over(){return !there()||!!q.passed||over(q)},
@@ -873,6 +874,7 @@ globalThis.worldEvents=(()=>{
   }
   for(const p of sites())if(p!==q&&!p.gone&&p.time>=0&&clash(p,q))p.gone=p.passed=true
   if(kind===5&&!m.startSurge(x,y,power,speed))return false
+  if(kind===5&&q.life)m.feedSurge?.(q.life)
   if(kind===6)s.eventStorm={power,u:x,v:y,wide:q.wide||1}
   if(kind===12){
    // One hurricane after another: the wind hands over instead of dropping,
@@ -945,6 +947,7 @@ globalThis.worldEvents=(()=>{
   }
   const q=subject(),{time:t,kind,speed,harm}=q,more=groups.filter(p=>p!==q&&p.time<0).length
   const title=kind===2?q.yieldLabel+' × '+q.count+' · '+(q.age<0?'Inbound':t<0?canopyAt(q.age)>.5?'Chute open':'Released':q.heard?'Impact':'Shock wave'):(q.wild?'Wild ':'')+(q.shower?names[8]+' × '+(1+q.children.length):names[kind-1])
+  $('eventStop').hidden=!!main.staged
   $('eventReadout').textContent=title+'  ·  '+(t<0?(-t).toFixed(1)+' s':Math.round(distance(x,y,q))+' m')+(more?'  ·  '+more+' more to come':'')+
    (q.wild?'': '  ·  '+speed*(typeof skyTime==='undefined'?1:skyTime.speed)+'×'+(harm?'':'  ·  Safe'))+
    strikeTime(q)

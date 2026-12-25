@@ -9,8 +9,8 @@
 globalThis.forces=(()=>{
  const most=8,running=[]
  // Water that is let go here and then runs where the land takes it. Power is
- // how much of it comes: about 700 cubic metres a second for each step.
- const pour=4.4,dose=3000
+ // how much of it comes: about 400 cubic metres a second for each step.
+ const pour=2.2,dose=900
  function flood(m,x,y,{power=3,life=30}){
   let age=0,next=0
   return {at:[x,y],r:9,due:0,begun:true,get over(){return age>=life},stop(){age=life},
@@ -19,7 +19,7 @@ globalThis.forces=(()=>{
     if(age<next||age>=life)return
     next=age+pour
     // Side by side, so that a strong one is a wide front and not a pillar.
-    for(let i=0;i<power;i++){const a=i*2.4,d=i?12:0;m.pourWater(Math.round(x+d*Math.cos(a)),Math.round(y+d*Math.sin(a)),dose)}
+    for(let i=0;i<power;i++){const a=i*2.4,d=i?16:0;m.pourWater(Math.round(x+d*Math.cos(a)),Math.round(y+d*Math.sin(a)),dose)}
    }}
  }
  // The whole sky, for a while. What it was before comes back.

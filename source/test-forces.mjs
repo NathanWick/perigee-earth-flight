@@ -64,7 +64,7 @@ function stage(game,{lasts=60,skills}={}){
  const poured=[],staged=[];Object.assign(globalThis,{s:{walk:true,climate:2},room:'',ownWorld:false,alpine:{hydro:()=>({pourWater:(...a)=>poured.push(a)}),local:()=>[0,0]},worldEvents:{stage:o=>{staged.push(o);return {over:false,stop(){this.over=true}}},options:()=>['Tornado'],glyphs:['<x/>']},gameIcons:{}})
  Function(file('forces'))();const {forces}=globalThis
  assert(gameIcons.tornado);assert.equal(forces.call({strike:'meteor'},0,0),null,'never in a saved world');assert.equal(forces.call({strike:'flood'},0,0),null);assert(forces.call({strike:'tornado',power:2},3.4,5));assert.deepEqual([staged[0].kind,staged[0].x,staged[0].power],['tornado',3,2])
- globalThis.ownWorld=true;const f=forces.call({strike:'flood',power:2,life:10},100,50);for(let i=0;i<700;i++)f.step(1/60);assert(f.over);assert.equal(poured.length,6);assert.deepEqual(poured[0],[100,50,3000])
+ globalThis.ownWorld=true;const f=forces.call({strike:'flood',power:2,life:10},100,50);for(let i=0;i<700;i++)f.step(1/60);assert(f.over);assert.equal(poured.length,10);assert.deepEqual(poured[0],[100,50,900])
  const r=forces.call({strike:'rain',life:5},0,0);assert.equal(s.climate,3);const h=forces.call({strike:'thunderstorm',life:5},0,0);assert(r.over);assert.equal(s.climate,4);for(let i=0;i<310;i++)h.step(1/60);assert(h.over);assert.equal(s.climate,2,'the old weather is back')
  for(let i=0;i<12;i++)forces.call({strike:'fire'},i,0);assert.equal(forces.running.length,8);forces.calm();assert.equal(forces.running.length,0);globalThis.room='x';assert.equal(forces.call({strike:'fire'},0,0),null)
 }

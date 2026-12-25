@@ -130,7 +130,7 @@ API(waterNews) Row *waterRows(){
   }
   case 7:
    r.reach=surge::spacing*surge::half;r.age=surge::age/mx(.01f,surge::scale);
-   r.left=mx(0,27-surge::age)/mx(.01f,surge::scale);r.todo=mx(0,27-surge::age);
+   r.left=mx(0,surge::ends()-surge::age)/mx(.01f,surge::scale);r.todo=mx(0,surge::ends()-surge::age);
    break;
   case 8:case 9:
    if(region<regions::active)r=basin(regions::list[regions::moving[region++]]);
