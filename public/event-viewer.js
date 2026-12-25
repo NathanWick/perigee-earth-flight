@@ -60,7 +60,7 @@ globalThis.eventViewer=(()=>{
   else if(list.firstElementChild?.tagName!=='P')list.replaceChildren(line('p','Nothing is happening right now.'))
   const using=typeof pad!=='undefined'&&pad.using,touch=typeof mobileDisplay!=='undefined'&&mobileDisplay
   const hidden=events.length-shown.length
-  set(foot,[hidden>0?hidden+' more farther away.':'',s.walk&&events.length>1?(using?pad.legend('RT'):touch?'Tap Next':'Click')+' for the next event.':''].filter(Boolean).join(' '))
+  set(foot,[hidden>0?hidden+' more.':'',s.walk&&events.length>1?(using?pad.legend('RT'):touch?'Tap Next':'Click')+' for the next event.':''].filter(Boolean).join(' '))
  }
  // The arrows turn with the view, not with the slower list.
  function point(){
