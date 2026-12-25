@@ -342,7 +342,7 @@ titanKinds.add(4,(()=>{
  function lean(o,t,pts){
   const r=o.run,u=r?t-r.at:0
   if(r?.kind==='look'&&busy(o,t)){
-   const l=r.line,at=o.at=G.whereIs(r.who)||r.target,since=u-l.arrive
+   const l=r.line,at=G.whereIs(r.who)||r.target,since=u-l.arrive
    const amount=ease(-1.5,4.5,since)*ease(l.hold+.5,l.hold-3.5,since)
    // It feels its way around in slow circles before it is sure.
    const sway=.22*Math.sin(t*.7+o.seed)*ease(0,2,since)
@@ -369,7 +369,6 @@ titanKinds.add(4,(()=>{
   }
   return clamp(open*(1-shot),0,1)
  }
- const points=[]
  function pose(o,t,lent){
   G=lent
   const dead=o.hp?-1:t-o.dead,when=dead<0?t:o.dead,w=track(o,when),k=o.k
@@ -543,6 +542,8 @@ titanKinds.add(4,(()=>{
   let sent=-1e9,asked=-1e9,way=null,go=0
   const post=(done=false)=>{const w=((way??o.yaw)%TAU+TAU)%TAU;const at=o.w?W.at(o.w.l,o.w.s):[o.x,o.y];G.post(o,'ride',[at[0],at[1],0],(Math.round(w/TAU*4096)&4095)+4096*Math.round(go/5)+65536*+done);sent=G.now}
   return {
+   // Whoever lets go is thrown clear of the rings that slide by below.
+   rise:22*o.k,
    words:{move:'steer',hammer:'bite',sweep:'dive',stomp:'leap',both:'tower'},
    steer(dt,input){
     if(!o.hp)return false
@@ -562,8 +563,10 @@ titanKinds.add(4,(()=>{
    off(){go=0;if(o.hp&&ridden(o,G.now)===G.me)post(true)},
    lens(p,third,eye){
     const [x,y]=G.local(p),k=o.k,f=p.basis[2],h=o.points[0]
-    if(!third){const q=seat(o).at;return [q[0]-x,q[1]-y,q[2]+9*k-eye]}
-    const far=900*k*clamp((s.walkDistance||3.75)/3.75,.6,1.7),a=h[0]-far*f[0],b=h[1]-far*f[1]
+    if(!third){const q=seat(o).at;return [q[0]-x,q[1]-y,q[2]+26*k-eye]}
+    const far=900*k*clamp((s.walkDistance||3.75)/3.75,.6,1.7),n=Math.hypot(f[0],f[1])||1
+    // A little to the side, so that its own back is not in the way.
+    const a=h[0]-far*f[0]+210*k*f[1]/n,b=h[1]-far*f[1]-210*k*f[0]/n
     let z=h[2]+150*k-far*f[2];z=Math.max(z,o.z+230*k)
     for(const u of [0,.3,.6])z=Math.max(z,land(a+(h[0]-a)*u,b+(h[1]-b)*u)+60*k)
     return [a-x,b-y,z-eye]
@@ -571,7 +574,7 @@ titanKinds.add(4,(()=>{
   }
  }
  // Where on the skin a pixel lies: metres from the lips and the way around.
- const PLACE=`float part=floor(hide.z/64.),lit=(hide.z-64.*part)/63.,row=hide.y-50.,plate=floor(row/5.),f=row-5.*plate;
+ const PLACE=`float part=floor(hide.z/64.),lit=clamp((hide.z-64.*part-1.)/61.,0.,1.),row=hide.y-50.,plate=floor(row/5.),f=row-5.*plate;
   float share=f<1.?.16*f:f<2.?mix(.16,.55,f-1.):f<3.?mix(.55,.88,f-2.):f<4.?mix(.88,.985,f-3.):mix(.985,1.,f-4.);
   float far=part>.5?(row<0.?row*3.11:row):row<0.?row*3.11:(plate+share)*44.1176,way=hide.x*.024649;
   vec3 at=vec3(far,cos(way)*84.,sin(way)*84.);`
@@ -586,9 +589,9 @@ titanKinds.add(4,(()=>{
   size:k=>(Math.round(W.LENGTH*k/10)*10).toLocaleString('en-US')+' m long',
   paint:`${PLACE}
   // The hide is dry and cracked like the bed of a lake, dark along the back.
-  if(part<.5)col=mix(vec3(.58,.43,.28),vec3(.385,.275,.18),smoothstep(.2,.9,.5+.5*cos(way)))*(.80+.42*titanNoise(at/vec3(150.,70.,70.)));
+  if(part<.5)col=mix(vec3(.68,.47,.28),vec3(.45,.30,.175),smoothstep(.2,.9,.5+.5*cos(way)))*(.80+.42*titanNoise(at/vec3(150.,70.,70.)));
   else if(part<1.5){float vein=1.-smoothstep(0.,.08,abs(titanNoise(at/17.)-.5));col=mix(vec3(.47,.15,.12),vec3(.27,.06,.07),titanNoise(vec3(far/7.,at.yz/19.)))*mix(1.,.45,smoothstep(20.,150.,far))+vec3(.12,.02,.03)*vein;}
-  else if(part<2.5)col=mix(vec3(.38,.28,.19),vec3(.88,.80,.64),smoothstep(0.,150.,hide.y));
+  else if(part<2.5)col=mix(vec3(.46,.33,.20),vec3(1.,.90,.68),smoothstep(0.,150.,hide.y));
   else{vec3 q=vec3(hide.xy*1.6,hide.w);col=mix(vec3(.27,.19,.12),vec3(.50,.375,.25),titanNoise(q/34.)*.6+titanNoise(q/9.)*.4);}
   col*=(vec3(.50,.60,.73)+lit*vec3(.71,.57,.38))*.92;`,skin:`${PLACE}
   float a=SHOW(40.),b=SHOW(13.),c=SHOW(4.2),d=SHOW(1.3);
@@ -604,6 +607,8 @@ titanKinds.add(4,(()=>{
    col=mix(col,vec3(1.22,1.,.70)*dot(col,vec3(.62)),smoothstep(.35,.85,titanNoise(at/37.+7.)*.5+.6*n.z)*.6);
    // Each ring is worn smooth on its lip, and packed with dirt under it.
    if(far>0.)tone+=.16*smoothstep(.62,.93,share)-.34*smoothstep(.16,0.,share)-.26*smoothstep(.965,1.,share);
+   // At night its heat shows through the folds behind the head.
+   glow+=vec3(1.,.27,.06)*night*.5*(1.-smoothstep(0.,.10,share))*step(0.,far)*(1.-smoothstep(60.,520.,far))*(.7+.3*sin(t*1.3-far*.02));
   }else if(part<1.5){
    float v=titanCrease(vec3(far/9.,at.yz/33.));tone+=.34*(v-.6)*b;height+=2.*v*b;
    // Heat from deep inside. It breathes.

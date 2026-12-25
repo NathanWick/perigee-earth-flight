@@ -84,7 +84,7 @@ globalThis.mounts=(()=>{
  function off(jump=false){
   const m=mount()
   if(!m)return false
-  const z=s.feet,o=m.o,mesh=alpine.hydro()
+  const z=s.feet+(m.reins?.rise||0),o=m.o,mesh=alpine.hydro()
   if(m.reins){m.reins.off();s.third=m.third}
   s.climb=null;s.feet=undefined;s.east=s.north=s.v=0;s.jv=jump?jumpSpeed:0
   if(!jump&&o.r<4&&z-(o.z??z)<4.5&&mesh?.footing){

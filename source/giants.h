@@ -328,7 +328,7 @@ void projectile(float *q){
   const float floor=elevation(p.x+modelTile.x,p.y+modelTile.y);
   if(p.z<floor-3)continue;
   const float w=size*(1.8f+8.5f*b*b)*(air?1.5f:1);
-  const V tone=j%3?mix(soil,basalt,.4f):soil*.8f;
+  const V tone=j%3?mix(soil,basalt,.2f):soil*.75f;
   lump(p,V{w,w*.86f,w*1.1f}*(1.15f/k),j*8,[&](V,V n,float g){return tint(tone*(.8f+.4f*g),sat(dot(n,sun)*.73f+.27f+n.z*.18f));});
  }
  if(since<13){

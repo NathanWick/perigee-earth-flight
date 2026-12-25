@@ -40,16 +40,16 @@ constexpr float step[5]={0,.16f,.55f,.88f,.985f}; // the rings of a plate
 U ink(float around,float along,Part part,V col,V n,float open){
  const float l=sat(dot(n,sun)*.92f+.10f+n.z*.16f)*(.35f+.65f*open);
  if(!skinned)return tint(col*(.42f+.58f*open),l);
- return 0xff000000|U(sat(around)*254.9f)|U(mn(255,mx(0,along)))<<8|(U(part)*64+U(l*63))<<16;
+ return 0xff000000|U(sat(around)*254.9f)|U(mn(255,mx(0,along)))<<8|(U(part)*64+1+U(l*61))<<16;
 }
 constexpr float lips=50;
 V hideColor(float u,float a){return mix(rgb(0x8d6f52),rgb(0x5b4636),.5f+.5f*cos1(TAU*a))*(1-.15f*u);}
 // Overlapping rings of hide. Each one swells toward its hind edge, ends in a
 // lip and leaves a deep fold before the next.
 void trunk(){
- constexpr int A=40;
+ constexpr int A=64;
  constexpr float swell[5]={.86f,.965f,1.03f,1.065f,.93f},fold[5]={.0f,.6f,1,.95f,.25f};
- const int around=farRig?14:low?20:36,rows=farRig?2:low?3:5;
+ const int around=farRig?16:low?28:60,rows=farRig?2:low?3:5;
  V old[A+1],now[A+1];U was[A+1],is[A+1];V side={};bool had=false;
  for(int i=0;i<=plates*rows;i++){
   // Plainer detail leaves rings out, and those that stay keep their place.
@@ -132,7 +132,7 @@ void mouth(int id,const float *f){
  // The throat, ring behind ring of teeth, down to where something glows.
  const int n=farRig?10:low?16:26,deep=5;V last[27];U lit[27];
  for(int j=0;j<=deep;j++){
-  const float u=float(j)/deep,gulp=1+.05f*sin1(age*2.4f+u*7),r=R*mix(.90f,.34f,u*u)*gulp;const Spot b=spot(u*150/length);
+  const float u=float(j)/deep,gulp=1+.04f*sin1(age*2.4f+u*7),r=R*mix(.86f,.34f,u*u)*gulp;const Spot b=spot(u*150/length);
   V now[27];U is[27];
   for(int q=0;q<=n;q++){
    const float a=TAU*q/n;const V o=side*sin1(a)+top*cos1(a);now[q]=b.p+o*(r*k);
