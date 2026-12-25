@@ -1,0 +1,106 @@
+// Simulations of real events: that every record is one, that the first plays
+// out as it should with and without the player, that wind takes what can't hold
+// on, that nobody notices a camera, and what the tables and the API hold.
+import assert from 'node:assert/strict'
+import {existsSync,readFileSync as read,readdirSync} from 'node:fs'
+import {DatabaseSync} from 'node:sqlite'
+import {simulations,simulationsPage,parts,forget} from '../worker/simulations.js'
+import {publicGames} from '../worker/public-games.js'
+import {species as listed} from '../worker/species.js'
+const file=n=>read('public/'+n+'.js','utf8'),species=listed(file('wild')),{gameCheck}=globalThis
+Function(file('makings'))()
+const {createCast,narration}=Function(file('game-cast')+'\nreturn {createCast,narration}')(),gameRun=Function(file('games').split('// The referee')[0]+'return gameRun')()
+const copy=o=>structuredClone(o)
+
+// ---- The records ----------------------------------------------------------
+const own=Object.fromEntries(readdirSync('public/simulations').filter(n=>n.endsWith('.json')).map(n=>[n.slice(0,-5),read('public/simulations/'+n,'utf8')])),worker=read('worker/index.ts','utf8')
+for(const [id,text] of Object.entries(own)){
+ const g=JSON.parse(text)
+ assert.match(id,/^[a-z0-9]{8}$/,id+' fits an address');assert(existsSync('public/simulations/'+id+'.webp'),id+' has a picture')
+ assert.match(/const events=\{(.*)\}/.exec(worker)[1],new RegExp('\\b'+id+'\\b'),id+' is served')
+ assert(g.event,id+' names what happened');assert.deepEqual(gameCheck.check({...g,id},species),[],id)
+}
+const tristate={...JSON.parse(own.tristate),id:'tristate'}
+const problems=change=>{const g=copy(tristate);change(g);return gameCheck.check(g,species).join('\n')}
+assert.match(problems(g=>{delete g.event}),/needs a simulation/)
+assert.match(problems(g=>{delete g.event.sources}),/sources/)
+assert.match(problems(g=>{g.event.date='yesterday'}),/1925-03-18/)
+assert.match(problems(g=>{g.event.sources[0].link='javascript:alert(1)'}),/https/)
+assert.match(problems(g=>{g.solo=false}),/solo:true/)
+assert.match(problems(g=>{g.modes[1].camera.seats[0].on='nobody'}),/nothing is called/)
+assert.match(problems(g=>{g.scene.people.mother.cut='mullet'}),/cut/)
+assert.match(problems(g=>{g.modes[1].acts=[{id:'a',name:'Press'}]}),/camera has no acts/)
+// The looks are those of characters.js, so a person never arrives half made.
+const people=file('characters')
+for(const [k,list] of Object.entries({cut:gameCheck.person.cut,hat:gameCheck.person.hat,face:gameCheck.person.face}))for(const n of list)assert(new RegExp('\\b'+n+'\\b').test(people),k+' '+n+' exists')
+
+// ---- Playing it -----------------------------------------------------------
+// A flat field without a picture. The storm of this stage comes over the farm
+// when the record says that it does.
+const steps=5
+function play(as,{storm=true,help}={}){
+ const mode=tristate.modes.find(m=>m.id===as),player={p:[0,0,1],v:[0,0,0],yaw:0},heard=[],struck=[],plan=narration(tristate,mode),scene=copy(tristate.scene)
+ plan.unseen=!!mode.camera
+ // What games.js makes of a person or an animal: legs that carry it.
+ for(const d of Object.values(scene.kinds))if(Object.hasOwn(scene.people,d.look))Object.assign(d,{person:1,hover:.9,r:.36,kg:60});else if(species.includes(d.look))Object.assign(d,{beast:1,hover:.5,kg:d.tags.includes('stock')?400:15})
+ const blow=()=>storm&&run.vars.t>=108&&run.vars.t<128?[60,20,14]:null
+ const world={floor:()=>0,gravity:()=>9.81,player:()=>player,walk:()=>0,strike:o=>{struck.push(o);return true},wind:blow}
+ let run;const cast=createCast(scene,world,(name,f)=>{heard.push([name,f]);run.hear(name,f)},7,plan)
+ run=gameRun(tristate,mode,{act:cast.act,count:cast.count,owns:cast.owns,now:()=>cast.clock});cast.begin(run)
+ const until=t=>{while(run.vars.t<t&&!run.over)for(let i=0;i<60/steps;i++){for(let j=0;j<steps;j++)cast.step();run.hear('beat',{seconds:steps/60});help?.({run,cast,player})}}
+ return {run,cast,player,heard,struck,until,one:k=>cast.actors.find(a=>a.kind===k&&!a.gone)}
+}
+const said=t=>t.heard.filter(h=>h[0]==='lifted').map(h=>h[1].who).flat()
+// Without the player it still goes the way it went: Walter fetches Ada.
+{
+ const t=play('watch');t.until(3)
+ assert.equal(t.struck.length,1);assert.deepEqual([t.struck[0].strike,t.struck[0].heading,t.struck[0].pace],['tornado',69,32.6])
+ assert(t.one('ada')&&t.one('clover'),'everybody is on the farm');t.player.p=[...t.one('ada').p];t.until(20)
+ assert(!t.heard.some(([n,f])=>['touch','stay'].includes(n)&&[f.who,f.what].flat().includes('player')),'nothing meets a camera')
+ t.until(105);assert.equal(t.run.vars.saved,6,'everyone is in the cellar in time');assert.equal(t.run.vars.loose,2)
+ t.until(135);const gone=said(t);for(const k of ['house','barn','washing'])assert(gone.includes(k),k+' is torn away')
+ for(const k of ['ruth','will','walter','ada','biscuit','tansy'])assert(!gone.includes(k),k+' is safe below ground')
+ assert(t.one('ruin')&&t.one('barnruin')&&!t.one('house'));for(const k of ['ruin','barnruin'])assert.equal(t.one(k).p[2],0,k+' lies on the ground');assert(!gone.includes('player'))
+ t.until(160);assert(!t.one('ruth').holder,'they come out again');t.until(200);assert.equal(t.run.over.title,'18 March 1925')
+}
+// Whoever stands outside is carried off, and whoever helps saves everybody.
+{
+ const t=play('walk');t.until(125);assert.equal(t.run.over?.title,'The storm reached you first')
+ const did=new Set(),near=(o,k,id)=>{const a=o.cast.actors.find(a=>a.kind===k&&!a.gone);if(did.has(k)||!a)return;did.add(k);o.player.p=[...a.p];o.run.hear('act',o.cast.about(a,{value:id}));o.cast.settle()}
+ const b=play('walk',{help(o){const t=o.run.vars.t
+  if(t===40)near(o,'clover','free');if(t===42)near(o,'duke','free');if(t===44)near(o,'tansy','call');if(t===60)near(o,'ada','call')
+  if(t>=46&&t<60||t>=62&&t<85){const c=o.cast.whereIs('cellar');o.player.p=[c[0],c[1]+1,1]}
+  if(t===90)near(o,'cellar','enter')}})
+ b.until(200);assert.deepEqual([b.run.vars.saved,b.run.vars.loose,b.run.vars.caught],[6,2,0]);assert.equal(b.run.over.title,'Everyone answered')
+}
+
+// ---- The tables and the API -----------------------------------------------
+const tables=read('drizzle/0010_simulations.sql','utf8'),db=new DatabaseSync(':memory:'),asked=[]
+const DB={prepare(q){return {bind(...v){return {q,v,run:async()=>{asked.push(q);return {results:db.prepare(q).all(...v)}}}}}},
+ async batch(list){db.exec('BEGIN');try{for(const q of list)await q.run();db.exec('COMMIT')}catch(e){db.exec('ROLLBACK');throw e}}}
+const ask=async(path='',{method='GET',files=own,base=DB}={})=>{const r=await simulations(new Request('https://test.local/api/simulations'+path,{method}),{DB:base},tables,files,1);return [r.status,await r.json()]}
+{
+ const [status,all]=await ask();assert.equal(status,200);assert.equal(all.simulations.length,Object.keys(own).length)
+ const [,one]=await ask('/tristate');assert.deepEqual(one.game,JSON.parse(own.tristate));assert.equal(one.open,'https://test.local/simulations/tristate')
+ const rows=(await ask('/tristate/parts'))[1].parts;assert.equal(rows.length,parts(tristate).length)
+ for(const kind of ['actor','moment','role','fact'])assert(rows.some(r=>r.kind===kind),kind)
+ assert(rows.filter(r=>r.kind==='moment').some(r=>r.at===33&&/cellar/.test(r.name)));assert.deepEqual((await ask('/parts?kind=actor&name=Ada'))[1].parts.map(r=>r.id),['ada'])
+ assert.deepEqual((await Promise.all(['/nobody12','/tristate/x','/a/b/c'].map(p=>ask(p)))).map(r=>r[0]),[404,404,404]);assert.equal((await ask('/parts?kind=x'))[0],400)
+ for(const method of ['POST','PUT','DELETE'])assert.equal((await ask('/tristate',{method}))[0],405)
+ assert.equal((await ask('',{base:null}))[0],503)
+ // Unchanged files write nothing. A changed one replaces its rows, a file that is gone takes them along.
+ const writes=()=>asked.filter(q=>/^(INSERT|DELETE)/.test(q)).length,before=writes();forget();await ask();assert.equal(writes(),before)
+ const g=JSON.parse(own.tristate);g.name='Changed';delete g.scene.kinds.bale;forget();await ask('',{files:{tristate:JSON.stringify(g)}})
+ assert.equal((await ask('/tristate'))[1].name,'Changed');assert.equal((await ask('/parts?kind=actor&name=Hay%20bale'))[1].parts.length,0)
+ forget();assert.equal((await ask('',{files:{}}))[1].simulations.length,0);assert.equal(db.prepare('SELECT count(*) AS n FROM simulation_parts').get().n,0)
+ for(const q of new Set(asked))if(/^SELECT/.test(q))for(const p of db.prepare('EXPLAIN QUERY PLAN '+q).all(...Array((q.match(/\?/g)||[]).length).fill('x')))assert(!/^SCAN/.test(p.detail)||/USING (COVERING )?INDEX/.test(p.detail),p.detail+' in '+q)
+ // The open list of games doesn't take one.
+ const r=await publicGames(new Request('https://test.local/api/games/check',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({game:JSON.parse(own.tristate)})}),{},'',species,'{}');assert.equal(r.status,400);assert.match(JSON.stringify(await r.json()),/game\.event/)
+}
+// The page has every one with its roles, facts and sources, as text.
+{
+ const evil=JSON.parse(own.tristate);evil.event.name='<script>"x"';const shell=read('source/simulations-page.html','utf8')
+ const page=simulationsPage(shell,own);for(const part of ['simulations/tristate?as=walk','simulations/tristate?as=watch','weather.gov','18 March 1925'])assert(page.includes(part),part)
+ assert(!simulationsPage(shell,{tristate:JSON.stringify(evil)}).includes('<script>"'))
+}
+console.log('Simulations: records, playing with and without the player, a camera nobody notices, tables, API and page passed')
