@@ -2196,7 +2196,7 @@ const alpine=(()=>{
    gl.useProgram(program);gl.bindVertexArray(vao)
   },spoiled)
   gl.useProgram(program)
-  const funnelView=twister&&m.twisterView?new Float32Array(m.memory.buffer,m.twisterView(),21):null
+  const funnelView=twister&&m.twisterView?new Float32Array(m.memory.buffer,m.twisterView(),22):null
   m.twisterVolume?.(+!!funnelView)
   // Rain, snow and hail placed by the card, as a trial (rain-trial.js).
   let rainChip=null
@@ -3942,9 +3942,10 @@ const alpine=(()=>{
   cell.wall-=s.climate===5?haboobPath.swept(grade,cell.wall,passed):passed*haboobPath.speed(grade)
   const wall=climate===5&&sharedWeather?haboobPath.from-(s.climate?age*haboobPath.speed(grade):haboobPath.travelled(age)):cell.wall
   config.set([p.noClouds&&!p.godSurvey?0:climate,wall,cell.x+Math.sin(cell.dir)*range+Math.cos(cell.dir)*shiftSide,cell.y+Math.cos(cell.dir)*range-Math.sin(cell.dir)*shiftSide,cell.dir],134)
+  m.stormBreadth?.(1)
   if(s.eventStorm&&(!p.noClouds||p.godSurvey)){
    const a=s.eventStorm
-   config[136]=a.u;config[137]=a.v
+   config[136]=a.u;config[137]=a.v;m.stormBreadth?.(a.wide||1)
    if(a.kind===5){config[135]=a.wall;config[138]=a.dir}
    if(a.kind===9){config[135]=a.strength;config[138]=a.dir}
   }
@@ -3968,6 +3969,7 @@ const alpine=(()=>{
    if(p.zooCam)park.lights(x,y,config)
    if((p.film||p.company&&p.h<260)&&typeof trail!=='undefined')trail.stand(x,y)
    if(p.zooCam||p.godSurvey||p.mapPose)companions.prepare(p,config,[])
+   if(p.vantage)globalThis.pieces?.draw(m,x,y)
    if(p.godSurvey&&!p.body&&typeof giants!=='undefined')giants.frame(p,x,y)
   }else{
   if(typeof fieldcraft!=='undefined')fieldcraft.frame(p,x,y)
@@ -4231,7 +4233,7 @@ const alpine=(()=>{
    const [x,y]=local(s),dir=[-Math.sin(config[138]),-Math.cos(config[138])],grade=stormLevel(s,5)
    return {x:x-dir[0]*front[0],y:y-dir[1]*front[0],dir,speed:s.climate===5?haboobPath.swept(grade,config[135],1):haboobPath.speed(grade)}
   },
-  get funnel(){return config?.[134]===6&&s.body===(globalThis.groundId||0)&&!s.trip&&stormKind(s)===6?[config[136],config[137],config[244]]:null},
+  get funnel(){return config?.[134]===6&&s.body===(globalThis.groundId||0)&&!s.trip&&stormKind(s)===6?[config[136],config[137],config[244],s.eventStorm?.wide||1]:null},
   // Middle, grade and growth of a hurricane, wherever the listener is.
   get hurricane(){return config?.[134]===9&&s.body===(globalThis.groundId||0)&&!s.trip&&stormKind(s)===9?[config[136],config[137],config[244],config[135]]:null},
   // Whether a storm or a blast is moving the air anywhere near here.

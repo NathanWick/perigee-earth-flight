@@ -320,6 +320,31 @@ A director is a record that plays in the open world while no game runs. It has t
 - With a `scene` it does not run in shared worlds, because friends could not see its things. `Dragon` and `Unicorn` only come while the mystical pack is switched on.
 - Something far away is not followed: nothing waits farther than `within` from the player, and groups that travel far do not exist yet.
 
+## A simulation: something that really happened
+
+A simulation is a game with an `event`. It takes the player to where and when that happened, in a world of its own that is never saved, and plays out by the rules of the record. The player has a part in it or only watches. Every simulation is a file in `public/simulations`, named by its id of eight letters or digits, and has a line in `events` in `worker/index.ts`. The server writes it into the tables of `drizzle/0010_simulations.sql` when the file changes, and `/simulations` lists it. Its page needs a picture, `public/simulations/ID.webp`. Nobody outside can add one: `/api/games` refuses a game with an `event`. The first is `public/simulations/tristate.json`.
+
+```js
+solo:true,
+event:{name:'The Tri-State Tornado',date:'1925-03-18T20:31Z',at:[37.738,-89.42],place:'Near Murphysboro, Illinois',weather:'thunderstorm',
+ about:'What this was, and what is invented',facts:['695 people died'],sources:[{name:'National Weather Service',link:'https://…'}]},
+cinema:{bars:true,lens:48,shots:[{from:[95,-70,34],to:[60,-48,20],look:'ruth',seconds:7,title:'Near Murphysboro, Illinois',text:'18 March 1925'}]},
+modes:[{id:'walk',name:'Be there',note:'…'},
+ {id:'watch',name:'Watch as a camera',note:'…',camera:{at:[14,-16,3],reach:700,high:260,seats:[{name:'Beside Ada',on:'ada',at:[1.1,-2.2,.7]}]}}]
+```
+
+- **`event`** is the truth, and each fact needs one of its `sources`. `date` is UTC, between 1800 and 2099, and sets the sun, the sky and the season. `at` is latitude and longitude. `weather` is `clear`, `overcast`, `rain` or `thunderstorm`. Say in `about` which people are invented. Never put real private people in one.
+- **`cinema`** frames it. `bars` are black bars, `lens` is the angle of view in degrees, and `shots` open the simulation: from one place to another, looking at a place or a thing. Places are metres right of, ahead of and above the player's place. The clock waits until the shots are over or skipped. What is said stands on the lower bar.
+- **`camera`** in a mode makes the player a camera without a body. Nothing meets, sees or harms it. It flies within `reach` and up to `high`, and `seats` ride along on things: beside somebody, on a roof, in a cockpit. A camera has no `acts`.
+- **`view:{from:'seat',on,at}`** puts a person's eyes on a thing for a section, such as the door of a cellar. They look round freely.
+- **`scene.people`** are looks for people: the colours, `cut`, `hat`, `face`, `body`, `height` and the rest of docs/characters.md. A kind with such a `look` walks on two legs and takes a `mind` like an animal.
+- **`{strike:'tornado',at:[14,3900],heading:69,pace:32.6,wide:12,power:5,life:330}`** in `do` starts a disaster of the world: `meteor`, `nuclear burst`, `volcano`, `fire`, `tsunami`, `tornado`, `earthquake` or `haboob`. `heading` is a compass course. `pace` in metres a second and `wide`, 1 to 12 times a common funnel, are for tornadoes. A tornado wider than 2 also lays the forest flat. `{calm:'strike'}` ends it.
+- **`grip`** on a kind is the wind in metres a second that tears it loose. Then `lifted` is told, and it lands where the wind drops it. Without `grip` it is 45 for something `fixed` and 22 for the rest. The player is told as `lifted` too.
+- **`inside:true`** on something that `holds` hides who is in it and keeps the wind off them. `drop` with a tag lets all of them out.
+- `field.facing` turns the whole scene to a compass course, so a real road or a real storm lies the right way round.
+
+Time is a number like any other: a rule on `beat` that adds 1 a second, and rules that wait for `t`. The server finds those rules as the moments of the event. Keep numbers and words to what the sources say, and check every line against them.
+
 ## A game from a note
 
 Nathan can ask for a game from inside the game, and it arrives without a new build. The path is the one for fix requests:
@@ -366,6 +391,7 @@ Writing one well:
 | `wet`, `dry` | Water reaches a thing of a game, the player or something in `watch`, or leaves it: `depth` in metres |
 | `due` | A time in `watch` has come: `value`, `late` in minutes |
 | `event` | A world event or a named one: `outcome` (`began`, `ended`), `name`, `metres`, and as `value` its sort: `floods`, `channels`, `inlets`, `rivers`, `tunnels`, `waves`, `strikes`, `storm`, `quake`, `wildfire`, `clouds`, `timber`, `crossroads` or `stories` (named ones) |
+| `lifted` | A storm tears a thing of a game, or the player, off the ground: `speed` of the wind in metres a second |
 | `fell`, `trim`, `mine`, `shape`, `undo`, `place`, `fit`, `square`, `door`, `roof`, `open`, `till`, `plant`, `adopt`, `photo`, `god` | What the lessons also watch. A plain detail arrives as `value` |
 
 Who an animal is comes from `animalTraits` in `signals.js`, which asks `wildTraits.of` and falls back to a stand-in. Animals lost to hunger, predators, meteors or blasts are not reported yet.
@@ -388,4 +414,4 @@ They keep their own code and saves. The castle battle board is turn-based on its
 
 ## Check
 
-`node source/test-directors.mjs` checks the rules of the open world, everything in `watch`, who noticed whom, named events and circles of them, and lets real water set off a domino. `node source/test-game-cast.mjs` plays the actors without a world. `node source/test-made-games.mjs` checks what the game check accepts and refuses, plays the wolf raid and sends a game through the server. `node source/test-games.mjs` checks that every game is data, ends and only names things that exist, then plays the rules, the card and the real rifle. In the game, open the quick wheel › Games, start one, pause, leave it and start it again with a controller.
+`node source/test-simulations.mjs` checks every simulation, plays the first one without a world, with and without the player's help, and reads the tables back. `node source/test-directors.mjs` checks the rules of the open world, everything in `watch`, who noticed whom, named events and circles of them, and lets real water set off a domino. `node source/test-game-cast.mjs` plays the actors without a world. `node source/test-made-games.mjs` checks what the game check accepts and refuses, plays the wolf raid and sends a game through the server. `node source/test-games.mjs` checks that every game is data, ends and only names things that exist, then plays the rules, the card and the real rifle. In the game, open the quick wheel › Games, start one, pause, leave it and start it again with a controller.

@@ -7990,16 +7990,16 @@ const fieldcraft=(()=>{
    p[0]=d.x-u;p[1]=d.y-v;p[2]=z-w
   }
   if(!storm||storm[2]<3||!m.stripLeaves||now<nextGust&&nextGust-now<4)return
-  const [x,y,grade]=storm
+  const [x,y,grade,wide=1]=storm
   nextGust=now+.31
   // Probe a bounded patch of the actual forest. Never fake a tree or
   // apply an axe hit to a pre-existing structure under the canopy.
   for(let i=0;i<6;i++){
-   const angle=now*2.14+i*2.4,r=(i+1)*2.1
+   const angle=now*2.14+i*2.4,r=(i+1)*2.1*wide
    const a=x+r*Math.cos(angle),b=y+r*Math.sin(angle)
    if(!m.findTree(a,b,angle,m.terrainLevel(a,b)))continue
    const [u,v,h,lo,hi]=c.slice(162,167),air=alpine.flow(u,v,m.terrainLevel(u,v),{dry:true})?.air
-   if(!air||h<2||m.logBark(u,v,h,lo,hi)===0||Math.hypot(u-x,v-y)>15)continue
+   if(!air||h<2||m.logBark(u,v,h,lo,hi)===0||Math.hypot(u-x,v-y)>15*wide)continue
    const key=point(u,v)
    if(fallen.has(key)||key===action?.key||key===tree?.key)continue
    m.stripLeaves(u,v)
@@ -8007,7 +8007,7 @@ const fieldcraft=(()=>{
    const dir=Math.atan2(air[1],air[0])
    if(!fellWhole({x:u,y:v,key,h,lo,hi,angle:dir},.25,undefined,now))break
    motions.set(key,{local:{},start:now,values:[u,v,h,lo,0,2,dir,0,0,hi,0,0,0]})
-   nextGust=now+2.6
+   nextGust=now+2.6/wide
    break
   }
  }
