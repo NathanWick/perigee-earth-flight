@@ -57,9 +57,11 @@ constexpr Build builds[4]={
  {{-20,108,462},210,184,0,78,{84,80,58,74,84},
   {-20,250,752},{-22,292,530},{52,286,306},.8f,.8f,.6f,{66,60,44,62,66},430,-24,770,140,196,92,
   0,846,.24f,224,166}};
-const Build &buildOf(const Stance &s){return builds[int(s.q[5])&3];}
+// One without legs has no row. It never gets this far.
+constexpr int rowOf(float kind){return legged(int(kind))?int(kind):0;}
+const Build &buildOf(const Stance &s){return builds[rowOf(s.q[5])];}
 // A ruined arm has come off: it is an object of its own by then.
-API(titanBuild) const float* titanBuild(int kind){return &builds[kind&3].hip.x;}
+API(titanBuild) const float* titanBuild(int kind){return &builds[rowOf(kind)].hip.x;}
 bool lost(int id,int part){return (part==2||part==3)&&ruined[id]>>part&1;}
 template<class F> void arms(const Stance &s,F &arm){
  for(int a=-1;a<=1;a+=2)if(!lost(s.id,a>0?2:3))arm(a);
@@ -72,7 +74,7 @@ V headOf(const Build &o,float lean,float bob,const float *g,float pitch){
  return {o.neckX+lean+len*sin1(lay)*cos1(turn),len*sin1(lay)*sin1(turn),o.neckZ+bob+len*cos1(lay)};
 }
 void Stance::join(){
- const Build &o=builds[int(q[5])&3];Torso bent(id);
+ const Build &o=builds[rowOf(q[5])];Torso bent(id);
  const V at=headOf(o,lean,bob,gaits[id],acts[id][10]);head=pos(at.x,at.y,at.z);
  // It leaves the shoulders upward and meets the skull from behind and below.
  nape[0]=pos(o.neckX+lean,0,o.neckZ+bob-34);
@@ -86,7 +88,7 @@ void Stance::join(){
 float poseIn[16],poseOut[6];
 API(titanPose) float* titanPose(){return poseIn;}
 API(titanHead) float* titanHead(){
- const Build &o=builds[int(poseIn[0])&3];const float *g=poseIn+4,a=poseIn[3];
+ const Build &o=builds[rowOf(poseIn[0])];const float *g=poseIn+4,a=poseIn[3];
  const V at=headOf(o,poseIn[2],poseIn[1],g,a),v=carry(g,at),up=turned(g,{sin1(a)*cos1(g[7]),sin1(a)*sin1(g[7]),cos1(a)}),e=v+up*(o.poll+62);
  poseOut[0]=v.x;poseOut[1]=v.y;poseOut[2]=v.z;poseOut[3]=e.x;poseOut[4]=e.y;poseOut[5]=e.z;return poseOut;
 }
@@ -604,8 +606,8 @@ void vane(V p,int id,bool alive){
 // What carries the ruby grew there. Stone teeth on Cairn, horn on Vesper and
 // masts on Beacon, uneven and worn, around a crystal that hangs between them.
 void crown(V p,int id,bool alive,const Stance &s){
- gem[id]=count;const int kind=int(s.q[5])&3;
- const V tone=kind==0?rgb(0x5d5852):kind==1?rgb(0x6d6455):rgb(0x3c4850);
+ gem[id]=count;const int kind=int(s.q[5]);
+ const V tone=kind==0?rgb(0x5d5852):kind==1||!legged(kind)?rgb(0x6d6455):rgb(0x3c4850);
  Coat c={kind?PLATE:STONE,tone,tone*.35f,rgb(0xe6eef7),kind?0.f:7.f,kind?0.f:.8f,90};
  const int teeth=kind==2?8:7;
  for(int i=0;i<teeth;i++){
@@ -635,13 +637,24 @@ void crown(V p,int id,bool alive,const Stance &s){
 // at either end, in metres from where it stands, and the part each belongs to.
 // Works whether or not anybody draws it.
 float bone[1+40*9];
+#include "titan-worm.h"
+#include "titan-wings.h"
 API(titanBones) float* titanBones(int id){
  float *q=bodies[id];int n=0;
  if(q[8]>=0||q[12]<.5f){bone[0]=0;return bone;}
  LocalRig rig;const float size=k;k=q[3];
  space(modelTile,q[4],k,0);
  plainX=axisX;plainY=axisY;plainZ=axisZ;ground=origin;
- const V foot=origin;const float bob=q[10],lean=q[11];const int kind=int(q[5])&3;
+ const V foot=origin;
+ // Any other body lists its own.
+ if(!legged(int(q[5]))){
+  auto part=[&](V a,V b,float r,float t,int of){
+   if(n>=40)return;a=a-foot;b=b-foot;const float row[9]={a.x,a.y,a.z,b.x,b.y,b.z,r*k,t*k,float(of)};memcpy(bone+1+9*n++,row,sizeof row);
+  };
+  if(q[5]==4)wormBones(q,id,part);else wingBones(q,id,part);
+  k=size;bone[0]=n;return bone;
+ }
+ const float bob=q[10],lean=q[11];const int kind=int(q[5]);
  Stance s={q,id,q[6],q[9],bob,lean,0,true};s.join();
  const Build &o=builds[kind];
  auto add=[&](V a,V b,float r,float t,int part){
@@ -666,8 +679,8 @@ API(titanBones) float* titanBones(int id){
 }
 // Takes the cast of an open right hand. See titan-floor.h.
 void takeCast(int id){
- float *q=bodies[id],*p=palms[id];const int kind=int(q[5])&3;
- if(imprint::known(kind))return;
+ float *q=bodies[id],*p=palms[id];const int kind=int(q[5]);
+ if(!legged(kind)||imprint::known(kind))return;
  using portrait::Restore;
  Restore a(eye),b(right),c(up),d(front),e(cameraTail),f(modelTail),g(modelTile),h(plainX),i(plainY),j(plainZ),l(ground),n(origin),o(axisX),r(axisY),s(axisZ);
  Restore t(chartEast),u(k),v(fade);Restore w(low),x(farRig);
@@ -688,4 +701,4 @@ void takeCast(int id){
 }
 // How high a rider stands on that hand, a metres toward the fingers and b to
 // the Titan's left of its palm, at size one.
-API(handGround) float handGround(int id,float a,float b){takeCast(id);return imprint::at(int(bodies[id][5])&3,a,b);}
+API(handGround) float handGround(int id,float a,float b){takeCast(id);const int kind=int(bodies[id][5]);return legged(kind)?imprint::at(kind,a,b):-1000;}

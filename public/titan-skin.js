@@ -35,6 +35,12 @@ globalThis.titanShader=`
     }
     return vec2(b-a,id);
    }
+   // The color of a kind that has no joints here, from its place on the skin.
+   vec3 titanPaint(int family,vec4 hide,vec3 rel){
+    vec3 col=hide.xyz/255.;float t=immersion.y;
+    ${globalThis.titanKinds?.paints||''}
+    return col;
+   }
    vec3 titanSkin(vec3 col,vec4 hide,int family,vec3 rel){
     vec3 p=hide.xyz,dx=dFdx(rel),dy=dFdy(rel);
     float away=length(rel),m=max(.02,max(length(dx),length(dy)));
@@ -44,7 +50,8 @@ globalThis.titanShader=`
     #define SHOW(size) (1.-smoothstep(size*.22,size*.55,m))
     // How much of the ground a player walks on shows here.
     float yard=SHOW(9.)*(1.-smoothstep(260.,420.,away)),pace=SHOW(2.2);
-    if(family==0){
+    if(family>3){${globalThis.titanKinds?.skins||''}}
+    else if(family==0){
      float a=SHOW(52.),b=SHOW(19.),c=SHOW(6.5),d=SHOW(1.6);
      float warp=titanNoise(p/96.);
      if(a>0.){float v=titanCrease(p/52.);height+=9.*v*a;tone+=.20*(v-.55)*a;}
@@ -158,7 +165,7 @@ globalThis.titanShader=`
     // The ground a player walks on needs marks of a size with the player, or
     // nobody can tell how it lies: slabs, folds and tread between one step and
     // the length of a house.
-    if(yard>0.&&family!=2){
+    if(yard>0.&&family!=2&&family<4){
      if(family==0){
       // Broken slabs. Some stay whole, others fall apart into small ones.
       float bend=titanNoise(p/17.+5.);
@@ -192,7 +199,7 @@ globalThis.titanShader=`
      }
     }
     float near=SHOW(.42),nearest=SHOW(.09);
-    if(near>0.){
+    if(near>0.&&family<4){
      bool stiff=family>1;
      float v=titanNoise(p/(stiff?vec3(.42,.42,2.1):vec3(.42))),w=titanCrease(p/(family==1?vec3(1.1,1.1,.7):vec3(1.3)));
      height+=near*(stiff?.012*v:.075*v+.10*w);tone+=near*((stiff?.10:.22)*(v-.5)+(stiff?.05:.16)*(w-.6));
@@ -221,20 +228,23 @@ globalThis.titanShader=`
     float shade=0.;
     for(int i=0;i<8;i+=4){
      if(i/4>=titanShades)break;
-     vec4 body=titanShade[i];
+     // One with an own middle: any body and three ends, each with its radius.
+     vec4 body=titanShade[i],own=titanShade[i+3];bool free=own.w>0.;
+     if(free){body.w=own.w;body.xyz=own.xyz;}
      vec3 mid=body.xyz-q;
      float along=dot(mid,solarRay);
-     if(dot(mid,mid)-along*along>2250000.*body.w*body.w)continue;
+     if(dot(mid,mid)-along*along>(free?4000000.:2250000.*body.w*body.w))continue;
      for(int j=0;j<3;j++){
       // Hip to head, then hip to each foot.
-      float k=body.w,r=(j==0?222.:92.)*k;
+      float k=body.w,r=free?titanShade[i+j].w:(j==0?222.:92.)*k;
       vec3 hip=mix(vec3(body.xy,min(titanShade[i+1].z,titanShade[i+2].z)-60.*k),body.xyz,.47);
+      if(free)hip=own.xyz;
       vec3 a=hip-q,b=titanShade[i+j].xyz-hip;
       // Flatten along the sun, then take the distance to the segment.
       float front=max(dot(a,solarRay),dot(a+b,solarRay));if(front<0.)continue;
       vec3 a2=a-solarRay*dot(a,solarRay),b2=b-solarRay*dot(b,solarRay);
       float s=clamp(-dot(a2,b2)/max(1.,dot(b2,b2)),0.,1.);
-      float taper=j==0?mix(.95,.72,s*s):mix(1.2,.95,s);
+      float taper=free?mix(max(1.,own.w/max(1.,r)),1.,s):j==0?mix(.95,.72,s*s):mix(1.2,.95,s);
       float soft=8.+.011*front;
       float lit=smoothstep(r*taper-soft,r*taper+soft,length(a2+b2*s));
       shade=max(shade,1.-lit);

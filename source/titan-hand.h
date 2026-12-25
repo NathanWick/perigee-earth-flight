@@ -50,7 +50,7 @@ bool openArm(int id,Reach &r,Hand &h){
  r.b=mix(r.b,mix(r.a,wrist,.54f)-axisX*70-axisY*87-axisZ*83,amount);
  h.at=mix(r.c,wrist,amount);
  // The heavy forearm stays below the palm that its rider walks on.
- r.c=mix(r.c,wrist-axisX*34-axisZ*(ab(builds[int(bodies[id][5])&3].arm.end)*.85f),amount);
+ r.c=mix(r.c,wrist-axisX*34-axisZ*(ab(builds[rowOf(bodies[id][5])].arm.end)*.85f),amount);
  h.curl=mix(h.curl,.05f,amount);h.thumb=mix(h.thumb,.1f,amount);
  axisX=x;axisY=y;axisZ=z;origin=o;
  return true;
