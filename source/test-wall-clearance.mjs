@@ -29,8 +29,8 @@ for(let i=1;i<=12;i++){
 q.tilt=-.2;dig()
 assert.match(game.notice,/Step cut/)
 aim(0,0,-6,false)
-// The walk slows before a step of half a metre.
-step(60,{forward:1})
+// The walk slows a little before a step of half a metre.
+step(38,{forward:1})
 const [,b]=game.local()
 assert(b>.65&&b<1,'expected feet below the tread and shoulders over its lip')
 clear('at the first tread')
