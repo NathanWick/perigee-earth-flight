@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
 import {m} from './earth-fixture.mjs'
-const source=['makings','wild','lives','habitat','joinery','metro','aiming','crops','farmland','commons'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+const source=['makings','wild','lives','natures','decide','habitat','joinery','metro','aiming','crops','farmland','commons'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
 const events={};globalThis.addEventListener=(k,f)=>events[k]=f
 const store={},said=[],eaten=[]
 const s={walk:true,time:0,yaw:0,tilt:.62,jump:0,crouch:0,x:0,y:0}
@@ -86,7 +86,7 @@ const feed=[],mesh=Object.create(m,{farmFeed:{value:(i,x,y,k,g)=>{if(i<0)feed.le
 civic.install(mesh,[])
 for(const p of farmland.pens){
  const [x,y]=at(p.u,p.v),low=new Map;let near=0,bites=0
- for(let t=0;t<1500;t+=1.5){
+ for(let t=0;t<2400;t+=1.5){
   const herd=[];farmland.populate(x,y,t,r=>{if(r.name===p.name)herd.push(r)})
   feed.forEach((f,i)=>{
    if(Math.abs(f.y-y)>p.w||Math.abs(f.x-x)>p.d)return

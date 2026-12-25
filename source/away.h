@@ -20,7 +20,7 @@ float cycle(float v,bool &met,float dt,float lo,float hi,float rise,float fall){
  u-=period*fl(u/period);met=u>=up;
  return met?hi-fall*(u-up):lo+rise*u;
 }
-float parch(int t){return thirstRate*(t==19?.3f:1.25f);}
+float parch(int t){return thirstRate*drives::parching(t)*1.25f;}
 void spend(Agent &o,int t,float dt){
  o.hunger=mn(mx(o.hunger,wanting),motives::hungrier(o.hunger,o.id,t,dt,o.ate));
  if(o.drank)o.thirst=mn(mx(o.thirst,wanting),o.thirst+parch(t)*dt);
@@ -59,7 +59,7 @@ bool foodThere(Agent &o,int t){
 }
 bool needy(const Agent &o){return dry(o)&&o.waterRange>=0||hungry(o);}
 void decide(Agent &o,int t,float k,const Routine &r,double x,double y,float at){
- const float stroll=(.57f+.57f*rand1(o.id+79))*mn(1.7f,mx(.32f,k))+.24f;
+ const float stroll=gaits::walk(o,t,k);
  const float reach=thirst::reach(t,k);
  const bool arrived=o.desire>0&&dist(o.x-o.gx,o.y-o.gy)<.12f;
  if(o.action==SeekWater&&arrived){
@@ -93,12 +93,12 @@ void decide(Agent &o,int t,float k,const Routine &r,double x,double y,float at){
   stay(o,Watch,at,4+4*random(o));return;
  }
  const bool settle=r.asleep||r.rest>.65f;
- if(settle&&gap<2.5f){stay(o,Rest,at,bouts::rest(o,k));return;}
+ if(settle&&gap<2.5f){stay(o,Rest,at,bouts::rest(o,t,k));return;}
  if(settle||gap>mx(4,all[t].radius*.7f)){
   if(go(o,t,Home,x+random(o)-.5f,y+random(o)-.5f,stroll*1.4f,at))return;
- }else if(roll<.4f){stay(o,Rest,at,.5f*bouts::rest(o,k));return;}
+ }else if(roll<.4f){stay(o,Rest,at,.5f*bouts::rest(o,t,k));return;}
  else if(roll<.75f&&grazes(t)&&thirst::pasture(o.x,o.y,t)){
-  stay(o,Eat,at,bouts::graze(o,k));return;
+  stay(o,Eat,at,bouts::graze(o,t,k));return;
  }
  const float a=random(o)*TAU,step=bouts::leg(o,k);
  if(!go(o,t,Roam,x+step*cos1(a),y+step*sin1(a),stroll,at))stay(o,Rest,at,2+3*random(o));

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
 import {m} from './earth-fixture.mjs'
-const data=['makings','wild','lives','habitat','joinery','metro','commons'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+const data=['makings','wild','lives','natures','decide','habitat','joinery','metro','commons'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
 function create(){
  return Function('$',data+';return {civic,species,profiles:lifeProfiles}')(()=>({}))
 }
@@ -32,7 +32,8 @@ for(const p of civic.byType){
  assert(p.kit.length===4&&profiles[type]&&p.animal.name===species[type])
  assert.equal(m.waterDepth(x,y)>1,p.swim,code+' water')
  const samples=[]
- for(const sec of [0,5,10,15,22]){
+ // One on foot may be asleep: look again now and then through an hour.
+ for(const sec of p.swim||p.fly?[0,5,10,15,22]:Array.from({length:90},(_,i)=>i*40)){
   civic.populate(x,y-12.65,sec,(r,owner)=>{
    assert.equal(owner,-3)
    if(r.type!==type)return
@@ -42,7 +43,7 @@ for(const p of civic.byType){
    samples.push(r.x)
   })
  }
- assert.equal(samples.length,5)
+ assert.equal(samples.length,p.swim||p.fly?5:90)
  assert(Math.max(...samples)-Math.min(...samples)>1,code+' resident can roam')
 }
 assert(new Set(civic.byType.map(p=>p.fittings.join())).size>=9)

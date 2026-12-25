@@ -88,9 +88,11 @@ assert.equal(ring(hit,2,7.6).length,ring(far0,2,7.6).length,'no tree is lost')
 const shares=[share(1.9,2.4),share(2.6,4),share(4,5.2),share(6.3,8)]
 assert(shares[0]>.9&&shares[1]<shares[0]&&shares[2]<shares[1]&&shares[2]>0&&shares[3]===0,'fewer fall farther out: '+shares)
 for(const t of hit.filter(t=>t.lies))assert(Math.cos(t.turn)*(t.x-X)+Math.sin(t.turn)*(t.y-Y)>.9*Math.hypot(t.x-X,t.y-Y),'away from the blast')
-day(1070);const later=wide(),bareTrees=(l,a,b)=>ring(l,a,b).filter(t=>t.leafy<0).length,dead=bareTrees(later,3,6)-bareTrees(far0,3,6)
+day(1070);const later=wide(),was=new Map(far0.map(t=>[t.x+','+t.y,t.leafy<0]))
+// Trees die of old age meanwhile, a few in a hundred at any time.
+const newly=(a,b)=>ring(later,a,b).filter(t=>t.leafy<0&&!was.get(t.x+','+t.y)).length,dead=newly(3,6)
 assert.equal(ring(later,2,7).filter(t=>t.lies).length,0,'the wood has rotted')
-assert(dead>10,'some wither: '+dead);assert(Math.abs(bareTrees(later,7.1,8.5)-bareTrees(far0,7.1,8.5))<3,'none beyond its reach')
+assert(dead>10,'some wither: '+dead);assert(newly(7.1,8.5)<.02*ring(later,7.1,8.5).length+2,'none beyond its reach')
 day(1000+30*365);const again=wide()
 assert(ring(again,2,7).length>.97*ring(far0,2,7).length&&ring(again,2,7).every(t=>!t.lies),'and the forest is back')
 // Fire over felled trees chars them where they lie.

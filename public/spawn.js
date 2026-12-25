@@ -169,35 +169,35 @@ const spawnLife=(()=>{
     const dir=Math.atan2(r.y-y,r.x-x)
     for(const other of animals.values()){
      if(!other.fright&&other.type===r.type&&Math.hypot(r.x-other.x,r.y-other.y)<8)
-      other.fright={dir:dir+((other.id%9)-4)*.09,end:s.time+3.5}
+      other.fright={dir:dir+((other.id%9)-4)*.09,end:now+3.5}
     }
    }
    if(r.fright){
-    const q=r.fright,dt=Math.max(0,Math.min(.16,s.time-(q.last??s.time)))
-    q.last=s.time
+    const q=r.fright,dt=Math.max(0,Math.min(.16,now-(q.last??now)))
+    q.last=now
     // Keep the alarm bearing fixed. Repeated blocked steps used to add
     // another turn every frame, even when the animal had nowhere to go.
-    if(s.time>=(q.checkAt??0)){
-     q.checkAt=s.time+.24
+    if(now>=(q.checkAt??0)){
+     q.checkAt=now+.24
      q.blocked=true
      for(const offset of [0,.55,-.55,1.1,-1.1,1.65,-1.65,2.2,-2.2,Math.PI]){
       const bearing=q.dir+offset,dx=Math.cos(bearing),dy=Math.sin(bearing)
       const z=findFloor(r.x+.18*dx,r.y+.18*dy,r.z,r.type,r)
       if(z==null||findFloor(r.x+dx,r.y+dy,z,r.type,r)==null)continue
       q.heading=bearing;q.blocked=false
-      if(offset)q.checkAt=s.time+.72
+      if(offset)q.checkAt=now+.72
       break
      }
     }
     const a=q.blocked?0:q.heading-r.a;r.a+=Math.atan2(Math.sin(a),Math.cos(a))*Math.min(1,dt*6)
     const top=wing?Math.min(7,3+r.scale*4):Math.max(.8,Math.min(5.2,r.scale*4.3))
-    const target=q.blocked?0:top*Math.max(0,Math.cos(a))*Math.min(1,Math.max(0,(q.end-s.time)/.75))
+    const target=q.blocked?0:top*Math.max(0,Math.cos(a))*Math.min(1,Math.max(0,(q.end-now)/.75))
     q.speed=(q.speed||0)+Math.max(-9*dt,Math.min(6*dt,target-(q.speed||0)))
     const step=dt*q.speed,u=r.x+Math.cos(r.a)*step,v=r.y+Math.sin(r.a)*step
     const z=findFloor(u,v,r.z,r.type,r)
     if(z!=null){r.x=u;r.y=v;r.z=z;r.phase+=step*2.2;r.motion=Math.min(1,q.speed/1.6)}
     else{q.speed=r.motion=0}
-    if(s.time>q.end){r.fright=null;r.motion=0;planWalk(r,now)}
+    if(now>q.end){r.fright=null;r.motion=0;planWalk(r,now)}
     push(r,-4);continue
    }
    if(!room&&!r.returned&&!wing&&!aquatic(r.type)&&mesh.wildGuest){
@@ -211,12 +211,12 @@ const spawnLife=(()=>{
    }
    r.wildAgent=false
    if(typeof trail!=='undefined'&&!room){
-    const body=trail.noticeBody?.(r,s.time)
+    const body=trail.noticeBody?.(r,now)
     if(body){
      r.watchAngle=Math.atan2(body.y-r.y,body.x-r.x)
-     r.watchUntil=s.time+(r.type===body.type?2.8:1.35)
+     r.watchUntil=now+(r.type===body.type?2.8:1.35)
     }
-    if(r.watchUntil>s.time){
+    if(r.watchUntil>now){
      r.motion=0;r.glance=.57*Math.sin(r.watchAngle-r.a)
      push(r,-4);continue
     }

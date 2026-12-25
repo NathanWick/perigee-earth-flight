@@ -10,6 +10,23 @@ Rule rows[N],everyone;
 const Rule normal={};
 float appetite(int t){return (1+everyone.hunger)*(1+rows[t].hunger);}
 float aggression(int t){return (1+everyone.aggression)*(1+rows[t].aggression);}
+// A priority put into one animal's list from outside, by its number: a game,
+// the player or the engine itself. It weighs `rank` like any other mission.
+// kind 0 is a place, 1 its own home, 2 to stay where it is. The page keeps the
+// time and takes it back, see urges.js. Never saved.
+struct Urge{U id;int kind;double x,y;float rank;};
+Urge urges[256];int nUrges;
+Urge *urgeOf(U id){
+ for(int i=0;i<nUrges;i++)if(urges[i].id==id)return urges+i;
+ return nullptr;
+}
+API(clearUrges) void clearUrges(){nUrges=0;}
+API(wildUrge) int wildUrge(U id,int kind,double x,double y,float rank){
+ Urge *u=urgeOf(id);
+ if(!id||(!u&&nUrges>=256))return 0;
+ if(!u)u=urges+nUrges++;
+ *u={id,kind,x,y,mx(0,mn(1,rank))};return 1;
+}
 const Rule *rallied(int t){return rows[t].rally?&rows[t]:everyone.rally?&everyone:nullptr;}
 API(wildRule) void wildRule(int t,float hunger,float aggression){
  if(t==-2){everyone=normal;for(auto &r:rows)r=normal;return;}
@@ -52,7 +69,7 @@ float hungrier(float h,U id,int t,float dt,bool begun){
   h=wanting;dt-=left;
  }
  // Nobody wastes away before finding a first meal.
- return begun?mn(1,h+hungerRate*dt):h;
+ return begun?mn(1,h+hungerRate*drives::hungering(t)*dt):h;
 }
 // The same stomach asks for more under a hungrier rule. A full one does not.
 float felt(float h,int t){const float f=appetite(t);return h*f/mx(.05f,1+(f-1)*h);}

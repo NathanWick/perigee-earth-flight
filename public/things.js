@@ -12,6 +12,8 @@
 //            mind is needed for that.
 //  solid     its outlines stand in the way of all who walk, see place()
 //  parts(o)  what it is made of, as objects of their own
+//  home(o)   where it belongs, {x,y}. Without an answer a thing is at home where it
+//            stands or was put. {go:'home'} in urges.js leads there
 //  mind(o)   what it wants, strongest first, and nothing for most kinds
 //  hosts()   ones to climb on, for a kind that is too big or too few for near:
 //            {x,y,z,h,r,reach,name}, a column and how far away one can start
@@ -40,7 +42,7 @@
 globalThis.things=(()=>{
  // What things are made of and which sorts there are: kinds.js.
  const {materials,list,tools}=globalThis.kinds
- const kinds=new Map(),calls=['read','near','solid','parts','mind','hosts','seats','beast','reins','meets','take','fuel','burn','impact','gust','loose'],unit=n=>Math.max(0,Math.min(1,n))
+ const kinds=new Map(),calls=['read','near','solid','parts','home','mind','hosts','seats','beast','reins','meets','take','fuel','burn','impact','gust','loose'],unit=n=>Math.max(0,Math.min(1,n))
  // read(o) gives name, kg, material, and where known at [x,y,z], years or
  // born (a world day), condition 0 to 1, id and a note.
  function define(kind,entry){
@@ -216,6 +218,15 @@ globalThis.things=(()=>{
   }
   return null
  }
+ // Everything belongs somewhere: an animal to its den or its garden, a person
+ // to a house, a stone to the place where it lies.
+ function home(kind,o){
+  const at=kinds.get(kind)?.home?.(o)
+  if(at)return at
+  if(o?.home&&Number.isFinite(o.home.x+o.home.y))return o.home
+  const p=o&&card(kind,o)?.at
+  return p&&Number.isFinite(p[0]+p[1])?{x:p[0],y:p[1]}:null
+ }
  // The same shape for a hare with ten wishes and a person with a thousand.
  function mind(kind,o){
   const list=(kinds.get(kind)?.mind?.(o)||[]).filter(q=>q.weight>0)
@@ -277,10 +288,21 @@ globalThis.things=(()=>{
   if(kg>=1000)return (kg/1000).toFixed(kg<10000?1:0)+' t'
   return kg>=10?Math.round(kg)+' kg':kg>=1?kg.toFixed(1)+' kg':Math.max(1,Math.round(kg*1000))+' g'
  }
- function age(years){
-  if(years==null)return ''
+ function span(years){
   const days=years*365.2425,n=years>=1.5?Math.round(years):days>=60?Math.round(days/30.4):Math.round(days)
-  return n<1?'New':n+' '+(years>=1.5?'year':days>=60?'month':'day')+(n===1?'':'s')+' old'
+  return n<1?'':n+' '+(years>=1.5?'year':days>=60?'month':'day')+(n===1?'':'s')
+ }
+ const age=years=>years==null?'':span(years)?span(years)+' old':'New'
+ // How a plant is doing, read from the numbers it is drawn with (standTree and
+ // standBush in stand.h), so its info and its look can't disagree.
+ function growing(at){
+  if(!at)return null
+  const [kind,leaves,years,since,blast,stripped,h,evergreen]=at,alive=since<0
+  const time=since>=0?span(since):'',up=time?', standing for '+time:''
+  const state=blast>=0?(leaves<0?'Dead':'Dying')+', broken by a blast':
+   leaves<=-2?'Burnt'+up:!alive?'Dead'+up:stripped?'Alive, stripped by a storm':
+   evergreen?'Alive and green':leaves<.25?'Alive, bare for the winter':leaves<.75?'Alive, half in leaf':'Alive, in leaf'
+  return {kind,alive:alive&&!(leaves<=-2),leaves,years,since,h,state,picture:!alive||leaves<0?'🪵':leaves<.25?'🍂':evergreen?'🌲':'🌳'}
  }
  // The lines every inspector shows.
  const lines=c=>c?[weight(c.kg),age(c.years),c.made,c.note].filter(Boolean):[]
@@ -400,7 +422,19 @@ globalThis.things=(()=>{
  const living=(person,...line)=>typeof trail==='undefined'?undefined:trail.meets?.(person,...line)
  const struck=(o,by)=>trail.take(o,by)
  define('animal',{meets:(...line)=>living(false,...line),take:struck,impact:(x,y,r,token,live)=>{if(live&&typeof trail!=='undefined')trail.impact?.(x,y,r)},near:(x,y,r)=>typeof companions==='undefined'?[]:companions.timberBodies?.(x,y,r)||[],
-  mind:o=>globalThis.wildMotives?.of(o.ref?o.ref.id:o.id)?.missions.map(q=>({name:q.text,weight:q.weight,now:q.now}))||[],
+  home(o){
+   const r=o.ref||o,i=r.house??r.journey?.house
+   if(i!=null&&typeof park!=='undefined'){const [x,y]=park.center(i);return {x,y}}
+   const m=typeof alpine==='undefined'?null:alpine.hydro?.(),at=m?.wildDen?.(r.id)
+   if(at){const [x,y]=new Float64Array(m.memory.buffer,at,2);return {x,y}}
+   const own=typeof park==='undefined'?null:park.homeFor(r.type)
+   if(own==null)return null
+   const [x,y]=park.center(own);return {x,y}
+  },
+  mind(o){
+   const r=o.ref||o,wild=globalThis.wildMotives?.of(r.id)
+   return wild?wild.missions.map(q=>({name:q.text,weight:q.weight,now:q.now})):r.traits&&typeof animalMotion!=='undefined'?animalMotion.wants(r,s.time):[]
+  },
   read(o){
   const t=globalThis.wildTraits?.of(o),dead=o.died!=null||!!o.cause||!!o.fatalInjury
   return {name:t?.label||species[o.type],kg:mass('animal',o),material:'flesh',years:t?.age,alive:!dead,
@@ -408,7 +442,7 @@ globalThis.things=(()=>{
  }})
  define('person',{meets:(...line)=>living(true,...line),take:struck,near:(x,y,r)=>(typeof trail==='undefined'?[]:trail.people?.()||[]).filter(o=>!o.down&&Math.hypot(o.x-x,o.y-y)<r).map(o=>(
    {x:o.x,y:o.y,z:o.z??0,h:1.8*(o.tall||1),r:.4,mass:mass('person',o),id:o.id,name:characters.name(o.id,o.kind),push:(nx,ny,d,speed)=>trail.nudge?.(o.id,nx,ny,d,speed)||0})),
-  mind:o=>o.mode?[{name:o.mode,weight:1,now:true}]:[],
+  mind:o=>o.wants||(o.mode?[{name:o.mode,weight:1,now:true}]:[]),
   read(o){
   const who=characters.find(o.id)
   return {name:characters.name(o.id,o.kind),kg:mass('person',o),material:'flesh',note:who?.traits?.job?'Has work for you':''}
@@ -424,9 +458,10 @@ globalThis.things=(()=>{
   // A trunk tapers, and its crown weighs about half as much again.
   const r=o.r||.2,h=o.h||6,cut=(o.hits||0)/Math.max(1,o.need||1)
   const k=o.stump?list.stump:list.tree
-  return {name:k.name,kg:materials[k.material].density*Math.PI*r*r*h*(o.stump?1:.75),material:k.material,years:o.years,condition:1-cut,
+  return {name:k.name,kg:materials[k.material].density*Math.PI*r*r*h*(o.stump?1:.75),material:k.material,years:o.years,alive:o.alive,condition:1-cut,
    note:h.toFixed(1)+' m tall'}
  }})
+ define('bush',{read:o=>({name:list.bush.name,material:list.bush.material,kg:o.h?16*o.h**2.4:undefined,years:o.years,alive:o.alive,note:o.h>=.1?Math.round(o.h*100)+' cm tall':''})})
  // How big the ground's rocks are once they lie loose. 1 is a stone for the hand.
  const rockScale=size=>size<.74?1:size*5.5
  define('rock',{read:o=>({name:o.name||list.rock.name,kg:1.7*(o.scale??rockScale(o.size))**3,material:list.rock.material})})
@@ -475,5 +510,5 @@ globalThis.things=(()=>{
  // cameras meet it like anything else. It is gone when the game ends.
  define('actor',{loose:(...line)=>globalThis.games?.loose?.(...line)||[],meets:(...line)=>globalThis.games?.aimed(...line),take:(o,by)=>games.shot(o.actor,o.dir,6,1.4,'blade'),near:(x,y,r)=>globalThis.games?.outlines(x,y,r)||[],read:o=>o.def&&{name:o.def.name||'Thing',kg:o.kg,material:games.madeOf(o.def)}})
  define('item',{solid:true,loose:(...line)=>[...globalThis.fieldItems?.loose?.(...line)||[],...globalThis.cargo?.loose?.(...line)||[]],near:(x,y,r)=>(globalThis.fieldItems?.solids||[]).filter(o=>Math.hypot(o.x-x,o.y-y)<r).map(o=>({...o,kind:'item'})),read:o=>globalThis.fieldItems?.facts?.(o)})
- return {materials,define,card,met,around,who,number,again,roof,standing,sweep,clearance,outlook,place,hosts,seats,beast,reins,steered,solid,strike,knockdown,injury,parts,mind,split,rockScale,mass,heave,swingTime,ease,drag,gear,blow,weight,age,lines,bodies,hit,through,holds,wear,worn,mend:()=>worn.clear(),fuel,burn,light,impact,gust,loose,beside,reach,land,whole,harm,able,hurt,kinds:()=>[...kinds.keys()]}
+ return {materials,define,card,met,around,who,number,again,roof,standing,sweep,clearance,outlook,place,home,hosts,seats,beast,reins,steered,solid,strike,knockdown,injury,parts,mind,split,rockScale,mass,heave,swingTime,ease,drag,gear,blow,weight,age,growing,lines,bodies,hit,through,holds,wear,worn,mend:()=>worn.clear(),fuel,burn,light,impact,gust,loose,beside,reach,land,whole,harm,able,hurt,kinds:()=>[...kinds.keys()]}
 })()

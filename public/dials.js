@@ -315,7 +315,7 @@ globalThis.panelDial=(()=>{
   const now=()=>new Date(skyTime.utc).toISOString().slice(0,16).replace('T',' ')+' UTC'
   const skip=(id,name)=>({name,art:wheelArt(id),disabled:!!room,get note(){return solo||now()},cycleValue:()=>garden.clock(id,true)})
   const speeds=[[0,'Hold still'],[.5,'0.5×'],[1,'Real time'],[2,'2×'],[4,'4×'],[60,'1 min a second'],[360,'6 min a second'],[600,'10 min a second'],
-   [1440,'1 day a minute'],[3600,'1 hour a second'],[86400,'1 day a second']].filter(([n])=>!room||[0,1,60,600,3600].includes(n))
+   [1440,'1 day a minute'],[3600,'1 hour a second'],[86400,'1 day a second']].filter(([n])=>!room||[0,1,2,4].includes(n))
   const items=[
    skip('hour','+1 hour'),skip('day','+1 day'),
    {name:'Skip further',art:wheelArt('month'),disabled:!!room,get note(){return solo||'A week to ten years'},children:room?null:[

@@ -24,10 +24,11 @@ enum Layer {Dense,Canopy,Lattice,City,Brush,Shrubbery,Beds};
 constexpr int squares[]={160,320,640,0,36};
 API(standSquare) int square(int layer){return squares[layer];}
 bool dead(U id,float x,float y){return history::dead(x,y)||succession::snag(id,x,y);}
-V bark(int kind,float ht,U id,bool dead,bool burnt){
+// `dead` counts the years since the tree died.
+V bark(int kind,float ht,U id,float dead,bool burnt){
  constexpr U tones[]={0x6d4a35,0x5d8a55,0x8a6e4c,0x7a5a41,0x66503d,0x84684b,0x6e5b4b,0x8d7354,0x7d4f38,0x94795a,0xc9c7ad,0xe4e0d2,0x8b7560,0x64523c,0x8f8a7f,0x63503f};
  if(burnt)return rgb(0x2b2320)*(.85f+.3f*rand1(id+7));
- if(dead)return rgb(0x8d857a)*(.85f+.25f*rand1(id+7));
+ if(dead>=0)return succession::deadwood(id,dead);
  V c=rgb(grove::redwood(ht)?0x84432e:tones[kind]);
  return c*(.88f+.24f*rand1(id+7));
 }
@@ -70,7 +71,7 @@ Site describe(Fir t,U id,float z,int kind,float reach,const history::Fate *falle
  s.leafy=gone||weather::bare(t.x,t.y)?-1-(burnt):succession::leafing(kind,id,t.x,t.y,z);
  // Snow on the ground finds the leaves already down.
  if(s.leafy>0&&s.leafy<=1&&!evergreen(kind))s.leafy*=1-.86f*s.snow;
- const V wood=bark(kind,t.h,id,gone,burnt);
+ const V wood=bark(kind,t.h,id,gone?fallen?0:succession::deadFor(id,t.x,t.y):-1,burnt);
  s.bark=float(pack(wood)&0xffffff);
  s.pick=.999f*rand1(id+583)+(!gone&&full<.5f?2:0);
  if(broken>=0&&!gone){if(s.leafy>0)s.leafy*=1-sm(12,30,broken);}
@@ -118,7 +119,7 @@ float jewels(int kind,U id,float y){
  if(kind==Berry)return t>.47f&&t<.86f?float(fruits[(id>>5)&3]):0;
  return 0;
 }
-void bush(float x,float y,float z,float h,float width,U id,int kind,float reach,double west,double south,bool burnt=false,float bloom=-1){
+void bush(float x,float y,float z,float h,float width,U id,int kind,float reach,double west,double south,bool burnt=false,float bloom=-1,bool dead=false){
  if(filled>=most)return;
  Site &s=sites[filled++];
  s={};
@@ -137,12 +138,22 @@ void bush(float x,float y,float z,float h,float width,U id,int kind,float reach,
  s.snow=winterCover(x,y,z);
  s.leafy=burnt?-2:firm||kind==Fern?1:succession::leafing(kind==Berry?4:6,id,x,y,z);
  if(s.leafy>0&&s.leafy<1)s.leafy*=1-.86f*s.snow;
+ // Dead fronds stay on a fern. Any other bush is bare down to its twigs.
+ if(dead){s.leaf=rgb(0x7b5a34)*(.85f+.3f*rand1(id+764));if(kind!=Fern)s.leafy=0;}
  constexpr U barks[]={0x6a5a3c,0x7a6248,0x6b4a3a,0x6d5a44,0x857866,0x7a5a45,0x73604c};
- s.bark=float(pack(burnt?rgb(0x2b2320):rgb(barks[kind-Fern])*(.85f+.3f*rand1(id+7)))&0xffffff);
+ s.bark=float(pack(burnt?rgb(0x2b2320):dead?rgb(0xa39786)*(.85f+.3f*rand1(id+7)):rgb(barks[kind-Fern])*(.85f+.3f*rand1(id+7)))&0xffffff);
  // Bushes have no trunk. Its slot carries the colour of what they bear.
  s.girth=s.leafy>.5f?bloom>=0?bloom:jewels(kind,id,y):0;
  if(s.girth>0)s.girth=float(pack(rgb(U(s.girth)))&0xffffff);
  s.pick=.66f*rand1(id+583);
+}
+// Lists the bush of a patch, seen from the corner of its square.
+int grow(const woodland::Patch &p,int layer,double west,double south){
+ const int kind=shrubKind(p.id,p.x,p.y,p.z,layer);
+ const bool fern=kind==Fern,low=kind==Juniper;
+ const float h=p.size*(fern?.82f:low?.72f:1.05f)*variation::depth(p.id);
+ bush(p.x,p.y,p.z-.03f*h,h,variation::spread(p.id)*(low?1.35f:fern?1.15f:1),p.id,kind,(layer?150:95)+90*rand1(p.id+2209),west,south,false,-1,succession::shrubDead(p.id,p.x,p.y)>=0);
+ return kind;
 }
 void brush(int i,int j){
  constexpr int side=squares[Brush];
@@ -154,12 +165,32 @@ void brush(int i,int j){
   for(int v=0;v<n;v++)for(int u=0;u<n;u++){
    woodland::Patch p;
    if(!woodland::patchAt(i*n+u,j*n+v,layer,p,side*2,cx,cy,false)||p.rock||p.size<.05f)continue;
-   const int kind=shrubKind(p.id,p.x,p.y,p.z,layer);
-   const bool fern=kind==Fern,low=kind==Juniper;
-   const float h=p.size*(fern?.82f:low?.72f:1.05f)*variation::depth(p.id);
-   bush(p.x,p.y,p.z-.03f*h,h,variation::spread(p.id)*(low?1.35f:fern?1.15f:1),p.id,kind,(layer?150:95)+90*rand1(p.id+2209),west,south);
+   grow(p,layer,west,south);
   }
  }
+}
+// What the info of a plant says comes from the very site that is drawn: kind,
+// share of the leaves (-1 a dead tree, -2 burnt), years lived, years since it died
+// (-1 alive), days since a blast broke it (-1 if none did), whether a storm took
+// the leaves, height, and whether it is evergreen.
+float about[8];
+API(standTree) float* aboutTree(float x,float y,float h,U id){
+ const float z=terrainZ(x,y);const int kind=treeKind(x,y,h,id,z);
+ const Site s=describe({x,y,h},id,z,kind,0);
+ about[0]=kind;about[1]=s.leafy;about[2]=succession::lived(id,x,y);about[3]=succession::deadFor(id,x,y);
+ about[4]=history::tree(x,y,id).withered;about[5]=weather::bare(x,y);about[6]=h;about[7]=evergreen(kind);
+ return about;
+}
+API(standBush) float* aboutBush(int i,int j,int layer){
+ woodland::Patch p;const float step=layer?9:3;
+ if(!woodland::patchAt(i,j,layer,p,20,(i+.5f)*step,(j+.5f)*step,false)||p.rock)return nullptr;
+ // A spare slot past the list that is being collected.
+ Site kept=sites[most-1];const int n=filled;
+ filled=most-1;const int kind=grow(p,layer,0,0);filled=n;
+ const Site s=sites[most-1];sites[most-1]=kept;
+ about[0]=kind;about[1]=s.leafy;about[2]=mn(succession::plantAge(p.id,p.x,p.y,1),succession::shrubEnd(p.id))*ages::life(ages::Shrub,p.id);
+ about[3]=succession::shrubDead(p.id,p.x,p.y);about[4]=-1;about[5]=0;about[6]=s.h;about[7]=kind==Fern||kind==Box||kind==Sage||kind==Juniper;
+ return about;
 }
 // Garden plants of Pinecrest and the zoo houses. Fire leaves their bare stems.
 constexpr float beds[]={-80,-90,440,180}; // west, south, width, depth
@@ -334,14 +365,14 @@ void draw(float x,float y,float ht,U id,int kind,float d,float z,bool stump){
  LocalRig rig;
  if(grove::bend)grove::pivot=grove::pivot+(rig.oldTile-modelTile);
  const float u=x-modelTile.x,v=y-modelTile.y,a=turn(id);
- const bool burnt=history::charred(x,y),gone=dead(id,x,y);
+ const bool burnt=history::charred(x,y);
  const auto t=trunk(kind);
  const float wood=ht*grove::girth(x,y,ht);
  fade=fog(d);
  grove::roots=a;
  const V low={u,v,z-.08f*ht},top={u+cos1(a)*t.lean*ht,v+sin1(a)*t.lean*ht,z+t.top*ht};
  grove::barkKind=kind;
- grove::trunk(low,top,wood*t.low,wood*t.high,bark(kind,ht,id,gone,burnt),7,z,d,stump);
+ grove::trunk(low,top,wood*t.low,wood*t.high,bark(kind,ht,id,succession::deadFor(id,x,y),burnt),7,z,d,stump);
  grove::barkKind=-1;grove::roots=-.14f;
  if(shadowPass||crownCount>=crownLimit)return;
  auto &c=crowns[crownCount++];

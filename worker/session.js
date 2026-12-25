@@ -111,15 +111,26 @@ export async function sync(req,db,now=Date.now(),preview=false){
   const e=msg.environment
   if(!Array.isArray(e.clock)||e.clock.length!==3||!Array.isArray(e.sky)||e.sky.length!==5)return response({},400)
   const [utc,speed,live]=e.clock,[kind,level,x,y,bearing]=e.sky
-  if(!Number.isFinite(utc)||utc<Date.UTC(1900,0,1)||utc>=Date.UTC(2101,0,1)||![0,1,60,600,3600].includes(speed)||typeof live!=='boolean'||
+  if(!Number.isFinite(utc)||utc<Date.UTC(1900,0,1)||utc>=Date.UTC(2101,0,1)||![0,1,2,4,60,600,3600].includes(speed)||typeof live!=='boolean'||
      !Number.isInteger(kind)||kind<0||kind>8||!Number.isInteger(level)||level<1||level>5||
      ![x,y,bearing].every(Number.isFinite)||Math.max(Math.abs(x),Math.abs(y))>30000000||Math.abs(bearing)>10)return response({},400)
   // One namespaced row per setting, using the existing room snapshot store.
   // Refresh the expiry timestamp, retaining the original reference instant.
   // Every player polls several times a second, so only write when it is due.
+  // Creatures live by a clock that runs up to 4 times as fast. The room keeps
+  // how far it is ahead, so everyone's Titans agree. A room that starts, or
+  // starts again after a break, goes on from the pilot who opens it.
+  const pace=v=>v>1?Math.min(v,4):1
+  let lead=Number.isFinite(e.lead)&&e.lead>0&&e.lead<1e9?e.lead:0
+  if(e.clockEdit===true){
+   const row=(await db.batch([sql('SELECT state FROM pilots WHERE room=? AND pilot=? AND stamp>=?',room+':environment','clock',now-60000)]))[0].results[0]
+   const old=row&&JSON.parse(row.state)
+   if(old)lead=(old[4]||0)+Math.max(0,now-old[3])/1000*(pace(old[1])-1)
+  }
   for(const k of ['clock','sky']){
-   const v=k==='clock'&&live?[now,1,true]:e[k]
-   actions.push(sql('INSERT INTO pilots(room,pilot,stamp,state) VALUES(?,?,?,?) ON CONFLICT(room,pilot) DO UPDATE SET stamp=excluded.stamp,state=CASE WHEN ? OR pilots.stamp<? THEN excluded.state ELSE pilots.state END WHERE ? OR pilots.stamp<?',room+':environment',k,now,JSON.stringify([...v,now]),e[k+'Edit']===true?1:0,now-60000,e[k+'Edit']===true?1:0,now-15000))
+   // Nobody leaves the others behind: a shared clock goes up to 4 times.
+   const v=k==='clock'?live?[now,1,true]:[utc,Math.min(speed,4),live]:e[k]
+   actions.push(sql('INSERT INTO pilots(room,pilot,stamp,state) VALUES(?,?,?,?) ON CONFLICT(room,pilot) DO UPDATE SET stamp=excluded.stamp,state=CASE WHEN ? OR pilots.stamp<? THEN excluded.state ELSE pilots.state END WHERE ? OR pilots.stamp<?',room+':environment',k,now,JSON.stringify(k==='clock'?[...v,now,lead]:[...v,now]),e[k+'Edit']===true?1:0,now-60000,e[k+'Edit']===true?1:0,now-15000))
   }
   for(const k of ['calm','dayLock'])if(typeof e[k]==='boolean'){
    actions.push(sql('INSERT INTO pilots(room,pilot,stamp,state) VALUES(?,?,?,?) ON CONFLICT(room,pilot) DO UPDATE SET stamp=excluded.stamp,state=CASE WHEN ? OR pilots.stamp<? THEN excluded.state ELSE pilots.state END WHERE ? OR pilots.stamp<?',room+':environment',k,now,JSON.stringify(e[k]),e[k+'Edit']===true?1:0,now-60000,e[k+'Edit']===true?1:0,now-15000))

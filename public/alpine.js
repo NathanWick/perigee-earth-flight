@@ -1361,7 +1361,6 @@ const alpine=(()=>{
     }
     if(pelage.z>5.5){
      col=mix(titanSkin(col,titanHide,int(pelage.z-5.5),axes*point),surfaceHorizon.rgb,min(1.,pelage.x*1.06));
-     if(titanHash(vec3(gl_FragCoord.xy,3.))<smoothstep(.55,1.,pelage.x))discard;
     }else if(pelage.z>.5){
      // Fur follows the spine, feather barbs lean, scales interlock.
      vec2 uv=pelage.xy;
@@ -1388,6 +1387,11 @@ const alpine=(()=>{
      col*=1.+clamp(coat,-.34,.31)*fade;
     }
     float opacity=1.;
+    // Titans fade into the haze as a whole. Leaving out pixels looks like grain.
+    if(pelage.z>5.5){
+     opacity=1.-smoothstep(.62,1.,pelage.x);
+     if(opacity<.004)discard;
+    }
     // Storm triangles carry optical density in a reserved vertex range.
     if(terrain==0&&receiveSun>.202&&receiveSun<.245){
      vec3 w=axes*point;
@@ -2015,6 +2019,7 @@ const alpine=(()=>{
    drawMeadow(p,x,y,w,h,shocked)
    gl.uniform1i(pass,0)
    drawBodies()
+   hangFirst(p,w,h)
    gl.bindVertexArray(dynamic.array)
    if(dynamic.size){
     if(m.waveVertices()||(config[134]===6&&!funnelView?.[0]||config[134]===5&&!frontView||config[134]===9&&!cycloneView)||config[252]){gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)}
@@ -2161,7 +2166,14 @@ const alpine=(()=>{
   const plainLens=p=>p.diveView||p.mapPose||p.depthLens||p.tune
   const spoiled=()=>{polish=null;m.openAir?.(0)}
   // Behind all smoke, dust, rain and funnels, so it comes before them.
+  // A Titan that fades into the haze shows what stands behind it, so the
+  // clouds have to hang there before it is drawn.
+  let hung=false
+  const hangFirst=(p,w,h)=>{
+   if(mists.subarray(0,config[252]).some(v=>v>.62&&v<1)){drawClouds(p,w,h);hung=true}
+  }
   const drawClouds=guarded((p,w,h)=>{
+   if(hung){hung=false;return}
    if(!enrich()||!polish||plainLens(p))return
    const look=lookNow(p,w,h)
    m.openAir?.(+look.clouds)
@@ -2477,7 +2489,7 @@ const alpine=(()=>{
    paint()
    drawCarried()
    gl.uniform1i(terrain,0)
-   drawBodies();gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,immediate)
+   drawBodies();hangFirst(p,w,h);gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,immediate)
    if(m.waveVertices()||(config[134]===6&&!funnelView?.[0]||config[134]===5&&!frontView||config[134]===9&&!cycloneView)||config[252]){gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)}
    moving(split,count-split,split)
    if(m.waveVertices()||(config[134]===6&&!funnelView?.[0]||config[134]===5&&!frontView||config[134]===9&&!cycloneView)||config[252])gl.disable(gl.BLEND)
@@ -3298,6 +3310,8 @@ const alpine=(()=>{
  // each). Everyone in a crew gets the same start from the same clock.
  let clockStart=0
  function engineClock(time){
+  time=globalThis.livingClock?.at(time)??time
+  m.outOfTime?.(+!!globalThis.livingClock?.away)
   const span=64*240
   const start=Number.isFinite(time)?Math.floor(time/span)*span:0
   if(start!==clockStart&&m.clockBase){clockStart=start;m.clockBase(start)}
@@ -3948,6 +3962,7 @@ const alpine=(()=>{
    if((p.film||p.company&&p.h<260)&&typeof trail!=='undefined')trail.stand(x,y)
    if(p.zooCam||p.godSurvey||p.mapPose)companions.prepare(p,config,[])
    if(p.vantage)globalThis.pieces?.draw(m,x,y)
+   if(p.godSurvey&&!p.body&&typeof giants!=='undefined')giants.frame(p,x,y)
   }else{
   if(typeof fieldcraft!=='undefined')fieldcraft.frame(p,x,y)
   if(typeof park!=='undefined')park.lights(x,y,config)

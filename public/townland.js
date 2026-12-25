@@ -522,7 +522,8 @@ globalThis.townland=(()=>{
   ;[r.x,r.y]=at(u+(a-u)*e,v+(b-v)*e)
   r.a=turn+Math.atan2(Math.sin(after-turn),Math.cos(after-turn))*bend*bend*(3-2*bend)
   r.motion=t<1?Math.min(1,6*t*(1-t)*span/(run*leg)/1.3):0;r.phase=(n+e)*0+e*span*3.4/r.scale+q.i
-  r.graze=t<1?0:.7*Math.max(0,Math.sin((f-run)/(1-run)*3.1416))*(n+q.i&1);r.glance=.24*Math.sin(time*.9+q.i)*(1-r.motion);r.sipping=false
+  const act=t<1?'':decide.slot(r.type,q.i*41+3,n),held=t<1?0:Math.max(0,Math.sin((f-run)/(1-run)*3.1416))
+  r.graze=act==='eat'||act==='drink'?.7*held:0;r.doze=act==='rest'?Math.min(1,1.6*held):0;r.glance=.24*Math.sin(time*.9+q.i)*(1-r.motion)*(1-r.doze);r.sipping=false
   r.z=mesh.footing(r.x,r.y,mesh.terrainLevel(r.x,r.y)+.4)
   return r
  }

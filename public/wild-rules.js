@@ -6,14 +6,15 @@
 //  wildRules.reset()                     back to nature
 // kind is a species number, a species name, or '*' for every kind.
 // 1 is normal for each. count 0 means none. aggression 0 is harmless, and
-// above 1.5 the kind goes for people. hunger 0 is never hungry.
+// above 1.5 the kind goes for people. hunger 0 is never hungry. pace is how many
+// times faster than usual the kind does everything it does on its feet.
 // Charisma belongs to a person, not to a kind. Everybody has 1: most animals
 // are at ease with them. At 0 they keep away or run. Above 1 the shy kinds
 // come round too. The player's is set here, a resident's is a trait in
 // characters.js. It holds in shared rooms as well.
 globalThis.wildRules=(()=>{
- const fresh=()=>({count:1,aggression:1,hunger:1}),limits={count:1000,aggression:10,hunger:20}
- let rows=new Map(),places=new Map(),engine=null,folkAt=-Infinity,charm=1
+ const fresh=()=>({count:1,aggression:1,hunger:1,pace:1}),limits={count:1000,aggression:10,hunger:20,pace:20}
+ let rows=new Map(),places=new Map(),speeds=new Map(),engine=null,folkAt=-Infinity,charm=1
  const live=()=>typeof alpine!=='undefined'?alpine.hydro?.():null
  function index(kind){
   if(kind==='*'||kind===-1)return -1
@@ -29,6 +30,7 @@ globalThis.wildRules=(()=>{
   m.charisma?.(charm)
   m.wildRule(-2,1,1);m.wildCount?.(-2,1)
   for(let t=-1;t<species.length;t++){const p=places.get(t);m.wildRally(t,p?.x||0,p?.y||0,+(!!p&&!shared()))}
+  for(let t=0;t<species.length;t++)m.wildHaste?.(t,hurry(t))
   if(shared())return
   for(const [t,r] of rows){m.wildRule(t,r.hunger,r.aggression);m.wildCount?.(t,r.count)}
  }
@@ -44,7 +46,15 @@ globalThis.wildRules=(()=>{
  function get(kind){
   const t=index(kind),all=rows.get(-1)||fresh(),r=t<0?fresh():rows.get(t)||fresh()
   if(shared())return fresh()
-  return {count:all.count*r.count,aggression:all.aggression*r.aggression,hunger:all.hunger*r.hunger}
+  return {count:all.count*r.count,aggression:all.aggression*r.aggression,hunger:all.hunger*r.hunger,pace:all.pace*r.pace}
+ }
+ // God mode's own factor on top of what a game asks for. creature-speeds.js
+ // sets and keeps it. Pets and mounts ask here too.
+ const hurry=t=>shared()?1:Math.max(.1,Math.min(20,(speeds.get(t)||1)*get(t).pace))
+ function speed(kind,factor){
+  const t=index(kind)
+  if(factor===1)speeds.delete(t);else speeds.set(t,factor)
+  live()?.wildHaste?.(t,hurry(t));return hurry(t)
  }
  function rally(kind,place){
   const t=index(kind)
@@ -66,7 +76,7 @@ globalThis.wildRules=(()=>{
  function reset(){rows=new Map();places=new Map();charm=1;apply(live())}
  let inRoom=false
  function tick(m){
-  if(m!==engine||inRoom!==shared()){inRoom=shared();if(rows.size||places.size||charm!==1||engine)apply(m);engine=m}
+  if(m!==engine||inRoom!==shared()){inRoom=shared();if(rows.size||places.size||speeds.size||charm!==1||engine)apply(m);engine=m}
   if(s.time<folkAt)folkAt=-Infinity
   const hit=m.wildBlow?.()
   if(hit){const [x,y,a]=new Float64Array(m.memory.buffer,hit,3);if(typeof trail!=='undefined')trail.mauled?.(x,y,a)}
@@ -75,7 +85,7 @@ globalThis.wildRules=(()=>{
   const enraged=[...rows.values()].some(r=>r.aggression>1.5),disliked=typeof characters!=='undefined'&&characters.list.some(p=>p.traits.charisma<.5)
   if((enraged||disliked)&&typeof trail!=='undefined')for(const p of trail.people?.()||[])if(enraged||p.charisma<.5)m.noteFolk(p.x,p.y,p.charisma??1)
  }
- return {set,get,rally,charisma,trust,reset,tick}
+ return {set,get,rally,charisma,trust,reset,tick,hurry,speed,factor:kind=>speeds.get(index(kind))||1}
 })()
 // What one animal is after: every mission it has now, most urgent first, with
 // its place, and the way it is heading. The engine decides by these weights.
@@ -101,23 +111,25 @@ globalThis.wildMotives=(()=>{
   for(let i=0;i<11;i++){
    const [,weight,u,v,kind]=f.slice(6+5*i,11+5*i)
    if(weight<.1&&i!==now)continue
-   const known=kind>=0,track=kind>=2000?species[kind-2000]:'',prey=kind>=1000&&!track?species[kind-1000]:'',food=i===2&&known&&kind<1000?meal(type,kind):'',spot=known?' · '+where(u,v):''
+   const known=kind>=0,track=kind>=2000?species[kind-2000]:'',prey=i===2&&kind>=1000&&!track?species[kind-1000]:'',food=i===2&&known&&kind<1000?meal(type,kind):'',spot=known?' · '+where(u,v):''
    let text=names[i]
    if(i===0)text=action===4?'Run for safety':action===5?'Hide':'Watch for danger'
    if(i===1)text=known&&kind===1?'Drink rain water':(action===18?'Drink':'Find water')+(known?kind===1?'':spot:' · none known')
    if(i===2)text=action===16?'Eat '+prey+' · here':action===8?'Chase '+prey+spot:action===7?'Stalk '+prey+spot:
     prey?'Hunt '+prey+spot:track?'Track '+track+spot:food?'Eat '+food+spot:'Look for '+(lifeProfiles[type]?.eats?.[0]||'food')
    if(i===3)text=(action===0&&i===now?'Rest in shelter':'Go to shelter')+spot
-   if(i===4)text=['Drive off a rival','Fight back','Defend the group','Defend its young'][known?kind:0]+(kind>0?spot:'');if(i===5)text='Stay with the group';if(i===6)text='Gather'+spot
+   if(i===4)text=['Drive off a rival','Fight back','Defend the group','Defend its young'][known?kind:0]+(kind>0?spot:'');if(i===5)text='Stay with the group';if(i===6)text=['Gather','','Go there','Go home','Wait here'][known?kind:0]+(kind===4?'':spot)
    if(i===7)text='Attack people';if(i===8)text=action===11?'Catch its breath':'Rest'
    if(i===9)text=action===13?'Say hello':'Look around'
    if(i===10)text=action===15&&i===now?'Fight a rival for a mate':'Court a female'
    missions.push({kind:names[i].toLowerCase(),text,weight:Math.min(1,Math.max(0,weight)),strength:strength(weight),now:i===now,x:known?u:undefined,y:known?v:undefined,color:colors[i],prey,food:food||(track?track+' tracks':'')})
   }
   missions.sort((a,b)=>b.weight-a.weight||b.now-a.now)
+  // Whom it fled from in the last few seconds: a kind, or a person.
+  const fear=f[10],threat=fear>=1000?species[fear-1000]:fear===500?'person':''
   const first=missions.find(q=>q.now),moving=speed>.12
   const label=first?.prey||first?.food&&first.food[0].toUpperCase()+first.food.slice(1)||{water:'Water',food:'Food',shelter:'Shelter',gathering:'Gathering'}[first?.kind]
-  return {missions,action,yaw,speed,heading:moving?'Heading '+way(Math.cos(yaw),Math.sin(yaw))+' · '+speed.toFixed(1)+' m/s':'Standing, facing '+way(Math.cos(yaw),Math.sin(yaw)),
+  return {missions,threat,action,yaw,speed,heading:moving?'Heading '+way(Math.cos(yaw),Math.sin(yaw))+' · '+speed.toFixed(1)+' m/s':'Standing, facing '+way(Math.cos(yaw),Math.sin(yaw)),
    target:first&&first.x!==undefined&&Math.hypot(first.x-x,first.y-y)>1.5?{x:first.x,y:first.y,color:first.color,label:label||'Heading here'}:null}
  }
  // Why one animal is where it is, in words, for the diagnostics tool and for

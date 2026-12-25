@@ -302,6 +302,13 @@ globalThis.civic=(()=>{
   for(let j=Math.max(0,v-cells);j<=Math.min(11,v+cells);j++)for(let i=Math.max(0,u-cells);i<=Math.min(11,u+cells);i++){
    const p=plots[j*12+i],r=p.animal
    if(!r||!enabled(r.type)||(p.x-x)**2+(p.y-y)**2>range**2||destroyed(p))continue
+   // One on foot decides for itself: a meal at the left rack, a drink at the
+   // right one, a nap by the shelter, or a look at the visitors.
+   if(!p.fly&&!p.swim){
+    p.ground??={x:p.x,y:p.y,pace:1,romp:1.7,inward:1,spots:{eat:[[-4.5,-3.5,-2.8]],drink:[[4.5,-3.5,-.35]],
+     look:[[-1.6,-4.4,-Math.PI/2],[1.6,-4.4,-Math.PI/2],[0,-4.4,-1.2]],rest:[[-1.4,.7,-.9],[1.4,.7,-2.2],[0,1.2,-Math.PI/2]],play:[[0,-3,0]]}}
+    decide.penned(r,p.i*37+j*101+i,time,p.ground);r.z=mesh.terrainLevel(r.x,r.y);push(r,-3);continue
+   }
    const a=time*(p.fly?.47:p.swim?.32:.25)+p.i*2.39
    const t=p.swim?a:a+.48*Math.sin(2*a),dx=p.swim?3.42:4.7,dy=p.swim?2.78:3.4
    // Slow down alongside either station, then turn toward its rack.

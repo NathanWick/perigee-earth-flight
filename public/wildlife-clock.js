@@ -3,6 +3,8 @@
 // A time skip is a local resource estimate, not a replay of every step.
 globalThis.wildlifeClock=(()=>{
  const causes=['Dehydration','Starvation','Predation','Old age','Drowning','Hunted','Injury']
+ // Creatures live by their own clock (living-clock.js), the player by s.time.
+ const alive=()=>globalThis.livingClock?.now()??s.time
  const records=new Map(),traces=[],history=[],losses=new Map(),resume=new Set(),births=new Map()
  let nextBirth=-Infinity
  let seed=(Math.random()*4294967296)>>>0
@@ -201,7 +203,7 @@ globalThis.wildlifeClock=(()=>{
     r={type:o.type,since:days-elapsed,fed:days-elapsed,drank:days-elapsed,meals:0,
      stool:days-elapsed+2+frac(id,351),pee:days-elapsed+.15+.24*frac(id,9237)}
    }
-   if(r.dead){if(!p)m.defeat(id,s.time+120);continue}
+   if(r.dead){if(!p)m.defeat(id,alive()+120);continue}
    if(!p){
     if(!Number.isFinite(r.vigor)){
      // Use the same life phase that sizes the rendered body. Age then
@@ -227,7 +229,7 @@ globalThis.wildlifeClock=(()=>{
     if(settled)r.home=[x,y]
     else delete r.home
    }
-   const meal=p?s.time-p.lastMeal:v[3],sip=p?s.time-p.lastDrink:v[4]
+   const meal=p?alive()-p.lastMeal:v[3],sip=p?alive()-p.lastDrink:v[4]
    if(meal>=0&&meal<=1.2){
     if(!r.meals)r.stool=days+(75+105*trait(id,351))/86400
     if(!r.meals||days-r.fed>4/86400)r.meals++
