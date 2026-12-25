@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {m} from './earth-fixture.mjs'
 const read=n=>readFileSync('public/'+n+'.js','utf8'),day=86400
-const code=['climate','layers','atmosphere'].map(read).join('\n')+'\nreturn globalThis.atmosphere'
+const code=['climate','matter','layers','atmosphere'].map(read).join('\n')+'\nreturn globalThis.atmosphere'
 function world({calm=false,saved,floods=m,utc=Date.UTC(2025,6,1)}={}){
  const files=new Map(saved?[['perigee.atmosphere.v1',JSON.stringify(saved)]]:[]),sky={utc,speed:1}
  const air=Function('globalThis','skyTime','skyRules',code)({localStorage:{getItem:k=>files.get(k),setItem:(k,v)=>files.set(k,v)}},sky,{calm})

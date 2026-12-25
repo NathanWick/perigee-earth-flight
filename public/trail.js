@@ -1277,12 +1277,16 @@ const trail=(()=>{
  let long=false
  const belt=[-1,0,15,5,12,13,1,17,2,3,4,8,9,16,14]
  const slot=i=>i===6?8:i===7?3:i
+ const canFarm=()=>!(!globalThis.garden||online()||!s.walk||(s.body||0)!==(globalThis.groundId||0)||s.swim||s.riding||s.rover)
+ // What the tool in hand is set to, in the words that select() takes.
+ const setting=()=>state.hand===8?['Clear','Dig','Trench','Fill'][beamMode]:state.hand===6?spadeModes[spade]:
+  state.hand===3?ignite?'Ignite':'Light':state.hand===7?sling?'Sling':'Place':''
  function cycle(dir){
   // The hoe temporarily occupies a belt slot and restores the prior
   // hand on Done. Cycling past it should advance to the next tool.
   const i=belt.indexOf(equippedSlot())
   let next=i<0?(dir<0?belt.length-1:0):(i+dir+belt.length)%belt.length
-  while((belt[next]===12||belt[next]===13)&&(!globalThis.garden||online()||!s.walk||(s.body||0)!==(globalThis.groundId||0)||s.swim||s.riding||s.rover))
+  while((belt[next]===12||belt[next]===13)&&!canFarm())
    next=(next+dir+belt.length)%belt.length
   select(belt[next])
  }
@@ -1309,7 +1313,10 @@ const trail=(()=>{
   globalThis.garden?.leave?.()
   // Torch → Ignite → Place → Sling. The Earthworks modes use the
   // same ray gun and keep the saved brush size and aerial controls.
-  if(i===3&&state.hand===3&&ignite)i=7
+  // The tool wheel names the setting it wants instead of stepping.
+  const torch=['Light','Ignite','Place','Sling'].indexOf(chosen)
+  if(torch>=0)i=torch<2?3:7
+  else if(i===3&&state.hand===3&&ignite)i=7
   else if((i===3||i===7)&&state.hand===7)i=sling?3:7
   // The old 7 shortcut and Earthworks buttons select the same laser.
   if(i===6&&(!chosen||chosen==='Dig'||chosen==='Trench'||chosen==='Fill')){i=8;chosen=chosen||'Dig'}
@@ -1330,10 +1337,10 @@ const trail=(()=>{
   if(typeof giants!=='undefined')giants.equip(i,state.hand)
   stroke=holding=beam=null
   if(typeof fieldcraft!=='undefined')fieldcraft.releaseAxe?.()
-  ignite=i===3&&state.hand===3&&!ignite
+  ignite=torch>=0?torch===1:i===3&&state.hand===3&&!ignite
   if(beamMode===2)forge.trench.reset()
-  beamMode=i!==8?0:chosen==='Fill'?3:chosen==='Trench'?2:chosen==='Dig'?1:state.hand===8?(beamMode+1)%4:0
-  sling=i===7&&state.hand===7&&!sling
+  beamMode=i!==8?0:chosen==='Fill'?3:chosen==='Trench'?2:chosen==='Dig'?1:chosen==='Clear'?0:state.hand===8?(beamMode+1)%4:0
+  sling=torch>=0?torch===3:i===7&&state.hand===7&&!sling
   if(i===6){
    spade=spadeModes.includes(chosen)?spadeModes.indexOf(chosen):state.hand===6?(spade+1)%(s.wings?4:spadeModes.length):0
    compare=true
@@ -2820,5 +2827,5 @@ const trail=(()=>{
  return {flush:save,attach,frame,draw,key:keyDown,get tinFull(){return !!state.full},fillTin(){
   if(state.full)return false
   state.full=true;state.source=-1;save();refresh();return true
- },toolBadge,saveRemains,restoreRemains,meets,take,collapse,impact,guideJobs,preview,stand,refreshBelt,guide,autoEquip,get threat(){return enabled()?menace:0},get reach(){return harvest(false)},get hand(){return state.hand},scanAnimal,assess,mauled,noticeBody,calendar,reborn,noise,nudge,knock,people:()=>actors.map(({kind,id,x,y,z,tall,name})=>({kind,id,x,y,z,tall,name,charisma:traitsOf({kind,id}).charisma,down:down.get(id)>clock})),nearby:()=>m?readAnimals().concat(party.map(o=>o.ref?.wildAgent?{...o,id:o.ref.id,ref:null}:o)):[],eventHit:playerHit,get gait(){return mobility({kind:1},state.condition)},eat(){repair(25);save();refresh()},get phone(){return state.hand===14&&handActive()},get pocket(){return state.hand===16&&handActive()},get saw(){return saw&&state.hand===0&&handActive()},get selected(){return state.hand===11?previousHand:saw&&state.hand===0?15:long&&state.hand===1?17:state.hand},get chase(){return chase()},chaseText,option,listMember,beginParty,populate,vehicleStep,wake,reportShot,captureAllowed,action,press,resizeShovel,get sizeKind(){return sizeKind()},fireBeam,stopBeam,get beamMode(){return ['Clear','Dig','Trench','Fill'][beamMode]},get firing(){return !!beam},get sweeping(){return !!beam&&s.time-beam.at>.18},get aerial(){return aerial()},refresh,kit,blast,select,cycle,claim,shoot,inFront,sightRange,get pickaxe(){return handActive()&&state.hand===5},get removing(){return handActive()&&state.hand===8},get binding(){return handActive()&&state.hand===10},get axe(){return handActive()&&state.hand===0},get tin(){return handActive()&&state.hand===2},get handTorch(){return handActive()&&state.hand===3},get igniting(){return handActive()&&state.hand===3&&ignite},get sling(){return sling},get torchTool(){return handActive()&&state.hand===7},get editView(){return inspecting()&&compare},get spadeMode(){return handActive()&&state.hand===6?spadeModes[spade]:null},get spawnEgg(){return handActive()&&state.hand===11},get rifle(){return state.hand===4&&handActive()},wield,hide(flying){tray.hidden=!(flying&&enabled()&&!panel);$('contextAction').hidden=$('gradeControls').hidden=$('gradeMode').hidden=sizing.hidden=use.hidden=talk.hidden=way.hidden=hp.hidden=true}}
+ },toolBadge,saveRemains,restoreRemains,meets,take,collapse,impact,guideJobs,preview,stand,refreshBelt,guide,autoEquip,get threat(){return enabled()?menace:0},get reach(){return harvest(false)},get hand(){return state.hand},scanAnimal,assess,mauled,noticeBody,calendar,reborn,noise,nudge,knock,people:()=>actors.map(({kind,id,x,y,z,tall,name})=>({kind,id,x,y,z,tall,name,charisma:traitsOf({kind,id}).charisma,down:down.get(id)>clock})),nearby:()=>m?readAnimals().concat(party.map(o=>o.ref?.wildAgent?{...o,id:o.ref.id,ref:null}:o)):[],eventHit:playerHit,get gait(){return mobility({kind:1},state.condition)},eat(){repair(25);save();refresh()},get phone(){return state.hand===14&&handActive()},get pocket(){return state.hand===16&&handActive()},get saw(){return saw&&state.hand===0&&handActive()},get selected(){return state.hand===11?previousHand:saw&&state.hand===0?15:long&&state.hand===1?17:state.hand},get chase(){return chase()},chaseText,option,listMember,beginParty,populate,vehicleStep,wake,reportShot,captureAllowed,action,press,resizeShovel,get sizeKind(){return sizeKind()},fireBeam,stopBeam,get beamMode(){return ['Clear','Dig','Trench','Fill'][beamMode]},get firing(){return !!beam},get sweeping(){return !!beam&&s.time-beam.at>.18},get aerial(){return aerial()},refresh,kit,blast,select,cycle,get equipped(){return equippedSlot()},get setting(){return handActive()?setting():''},get canFarm(){return canFarm()},claim,shoot,inFront,sightRange,get pickaxe(){return handActive()&&state.hand===5},get removing(){return handActive()&&state.hand===8},get binding(){return handActive()&&state.hand===10},get axe(){return handActive()&&state.hand===0},get tin(){return handActive()&&state.hand===2},get handTorch(){return handActive()&&state.hand===3},get igniting(){return handActive()&&state.hand===3&&ignite},get sling(){return sling},get torchTool(){return handActive()&&state.hand===7},get editView(){return inspecting()&&compare},get spadeMode(){return handActive()&&state.hand===6?spadeModes[spade]:null},get spawnEgg(){return handActive()&&state.hand===11},get rifle(){return state.hand===4&&handActive()},wield,hide(flying){tray.hidden=!(flying&&enabled()&&!panel);$('contextAction').hidden=$('gradeControls').hidden=$('gradeMode').hidden=sizing.hidden=use.hidden=talk.hidden=way.hidden=hp.hidden=true}}
 })()

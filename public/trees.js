@@ -662,6 +662,12 @@ globalThis.treeline=(()=>{
  const weaving=`
   uniform highp sampler2DArray leaves,barks;
   bool bare_(float id){return abs(id-12.5)<.9;}float weave(vec2 q){return fract(52.9829189*fract(dot(floor(q),vec2(.06711056,.00583715))));}
+  // Light and dark within a spray. The fewer pixels it covers the calmer it is,
+  // or the crown turns to grain. The average stays the same.
+  float leafLight(float r,float tone,vec2 uv){
+   float k=mix(.56,.92,smoothstep(40.,260.,1./max(1e-5,length(fwidth(uv)))));
+   return (.993+.86*k*(r-.62))*(1.+.40*k*(tone-.5));
+  }
  `
  const lighting=`
   uniform vec3 sun,ambient,haze;uniform vec4 air;uniform vec2 handoff;
@@ -676,11 +682,13 @@ globalThis.treeline=(()=>{
    float d=length(ray.xy),t=d*air.x,f=1.-(1.-smoothstep(7000.,14400.,d/(1.+air.w)))/((1.+t+t*t)*(1.+air.y*d*smoothstep(240.,1900.,d)));
    return vec2(clamp(f,0.,1.),handoff.y>0.?1.-handoff.y*smoothstep(1.04,3.65,length(ray)/max(1.,handoff.x)):1.);
   }
+  // Leaves are a little deeper in colour than the flat tint of their kind.
+  vec3 rich(vec3 leaf){return max(vec3(0.),mix(vec3(dot(leaf,vec3(.3,.55,.15))),leaf,.91));}
   vec3 lit(vec3 col,vec3 n,float shade,float open,float through,vec3 glow){
    float face=dot(n,sun),k=clamp(face*.78+.2+n.z*.18,0.,1.);
    k=mix(k,max(k,.62-.28*face),through);
    k*=1.-shade;
-   vec3 light=(col*(vec3(.50,.60,.73)*open+k*vec3(.71,.57,.38)*mix(1.,open,.45))+vec3(.012,.018,.028)*open)*ambient;
+   vec3 light=(col*(mix(vec3(.50,.60,.73),vec3(.53,.63,.68),through)*open+k*vec3(.71,.57,.38)*mix(1.,open,.45))+vec3(.012,.018,.028)*open)*ambient;
    return light+col*glow;
   }
   vec4 finish(vec3 light,vec2 mist){
@@ -730,8 +738,13 @@ globalThis.treeline=(()=>{
     // A trunk that the lens stands in gives way, so that none is cut open.
     float girth=stemShape.z*siteC.y*siteA.w;
     clear_=!bushy()&&(trait.w&64u)!=0u&&base.z<0.&&base.z+siteA.w>0.?smoothstep(girth+.02,girth+.2,length(base.xy)):1.;
-    // Leaves are small. One look at the shadow for each corner is enough.
-    cast_=leafMat()&&sunStrength>0.?.84*sunStrength*sunShade(ray+sun*.45,vec2(0.)):0.;
+    // Leaves are small. A few looks at the shadow for each corner are enough.
+    // The deeper a leaf sits behind others the darker it gets, not at one stroke.
+    cast_=0.;
+    if(leafMat()&&sunStrength>0.){
+     vec3 off=.45*normalize(cross(sun,vec3(.3,.8,.1)));
+     cast_=.28*sunStrength*(sunShade(ray+sun*.45,vec2(0.))+sunShade(ray+off+sun*1.1,vec2(0.))+sunShade(ray-off+sun*2.2,vec2(0.)));
+    }
     vec3 v=transpose(axes)*ray;
     gl_Position=dropped()?vec4(2.,2.,2.,1.):vec4(v.xy*focal,.1-v.z,v.z);
     if(rimStep.x>0.){float a=float(gl_InstanceID)*.7853982;gl_Position.xy+=vec2(cos(a),sin(a))*rimStep*gl_Position.w;}
@@ -741,8 +754,8 @@ globalThis.treeline=(()=>{
    vec4 leafInk(vec2 uv,float id,vec3 leaf,float tone,vec3 fruit){
     vec4 t=texture(leaves,vec3(uv,id));
     if(bare_(id))return vec4(leaf*(.50+.80*t.r)*(.82+.36*tone),t.a);
-    leaf=mix(leaf,vec3(dot(leaf,vec3(.3,.55,.15))),.14);
-    vec3 c=leaf*(.46+.86*t.r)*(.80+.40*tone);
+    leaf=rich(leaf);
+    vec3 c=leaf*leafLight(t.r,tone,uv);
     float grown=smoothstep(.45,.85,t.g*t.b);
     c=mix(c,c*vec3(1.30,1.12,.62),(t.g-.3)*.55*(1.-grown));
     c=mix(c,vec3(.36,.29,.20)*(.5+t.r),t.b*.85*(1.-grown));
@@ -759,9 +772,11 @@ globalThis.treeline=(()=>{
    // Fixed to the leaves, so nothing crawls over them as the view moves.
    float tuft(vec2 uv){vec2 q=floor(uv*9.+.35*sin(uv.yx*31.));return fract(sin(dot(q,vec2(12.99,78.23)))*437.58)*.998+.001;}
    void main(){
-    float w=weave(gl_FragCoord.xy);
-    if(w>=smoothstep(range.x,range.x*1.28,size_)||w>=clear_)discard;
-    bool leafy=(mat_&128u)!=0u;float id=float(mat_&31u);
+    bool leafy=(mat_&128u)!=0u;float id=float(mat_&31u),w=weave(gl_FragCoord.xy);
+    // Leaves come and go tuft by tuft. Dots would look like grain. The picture
+    // is there before the first ones leave.
+    if(leafy)w=fract(tuft(uv_)+tone_*7.3);
+    if(w>=smoothstep(range.x,range.x*1.14,size_)||w>=clear_)discard;
     vec3 n=normalize(normal_),col;float through=0.;
     if(leafy){
      vec3 ink=leaf_;
@@ -821,7 +836,7 @@ globalThis.treeline=(()=>{
     leaf_=siteB.rgb/255.;bark_=tint(siteD.z);snow_=snowed();
     int wear=state(siteD.y);layer_=layers[model][wear];if(layer_<0.)return;
     through_=wear==2?.3:.75;if(wear==2)leaf_=twigs(bark_,leaf_,siteD.y);
-    else leaf_=mix(leaf_,vec3(dot(leaf_,vec3(.3,.55,.15))),.14)*vec3(1.033,1.013,.958);
+    else leaf_=rich(leaf_)*vec3(1.033,1.013,.958);
     jewel_=bushy()&&siteC.y>0.?vec4(tint(siteC.y),siteC.w>21.5?.17:.07):vec4(0.);
     solid_=wear==2?.52:.36;
     shade_=sunStrength>0.?.84*sunStrength*sunShade(base+vec3(0.,0.,h*.62)+sun*h*.34,vec2(0.)):0.;
@@ -850,8 +865,8 @@ globalThis.treeline=(()=>{
     return mix(low,mix(look(frame.x,frame.w,layer,dx,dy),look(frame.y,frame.w,layer,dx,dy),mixing.x),mixing.y);
    }
    void main(){
-    float w=weave(gl_FragCoord.xy);
-    if(w<smoothstep(switchAt,switchAt*1.28,size_)||w>=near_)discard;
+    float w=weave(gl_FragCoord.xy);vec2 lump=floor(at_*13.+.4*sin(at_.yx*17.));
+    if(fract(sin(dot(lump,vec2(12.99,78.23)))*437.58)*.998+.001<smoothstep(switchAt*1.12,switchAt*1.28,size_)||w>=near_)discard;
     vec4 t=size_<64.?pick(layer_,w):view(layer_);
     // Twigs are finer than a pixel of the picture. The edge that keeps their
     // crown as full as the model depends on the size, and on the side they show.
@@ -891,7 +906,7 @@ globalThis.treeline=(()=>{
     bool leafy=(mat_&128u)!=0u;vec4 t=leafy?texture(leaves,vec3(uv_,float(mat_&31u))):vec4(texture(barks,vec3(uv_,float(mat_&31u))).r,0.,0.,1.);
     if(t.a<.42)discard;
     // The same brightness as the model has here, with the shade inside the crown.
-    float b=(leafy?(.46+.86*t.r)*(.80+.40*tone_):.42+.86*t.r)*pow(mix(.42,1.,open_),.75);
+    float b=(leafy?leafLight(t.r,tone_,uv_):.42+.86*t.r)*pow(mix(.42,1.,open_),.75);
     if(fine_>.5){b=(.50+.80*t.r)*(.82+.36*tone_)*pow(mix(.42,1.,open_),.75);leafy=true;if(crown_<.5)b*=.5;}
     else if(!leafy&&high_>0.){leafy=true;b*=crown_>.5?1.2:.55;}
     b/=1.5;
