@@ -354,6 +354,17 @@ for(let k=0;k<4;k++){
  s=home();const at=s.time=era+=1000;giants.actors.clear();put(0,0);const o=giants.actor(1,[-600,1500,1.04,-1.2,0,at]);frame(at+.1)
  o.palm={lower:at-100,rise:at-40,off:Infinity,rose:at-40,next:Infinity,tip:[0,0],bed:{z:0,ahead:0,side:0}}
  s.climb={id:1,a:230,b:-25,up:0,rise:0,yaw:o.yaw,since:at,stay:0,low:0};frame(at+.2);fly(s,.05,{});assert(s.climb&&s.feet>500)
+ // Up to the very edge on foot, never over it, and down from there on request.
+ {const host=()=>giants.hosts().find(h=>h.id===1);s.yaw=-Math.PI/2-o.yaw;for(let i=0;i<500;i++){fly(s,.05,{forward:1,boost:true});frame(s.time)}
+  assert(s.climb,'the edge holds')
+  s.yaw=Math.PI/2-o.yaw;s.climb.a=60;s.climb.b=0;s.climb.floor=undefined;fly(s,.05,{});frame(s.time);assert.equal(host().ask?.label,undefined)
+  o.palm.next=s.time+900;assert.equal(host().ask.label,'Set me down')
+  let asked=null;for(let i=0;i<900&&asked!=='Drop down';i++){fly(s,.05,{forward:1,boost:true});frame(s.time);asked=host().ask?.label}
+  assert.equal(asked,'Drop down');for(let i=0;i<600;i++){fly(s,.05,{forward:1,boost:i<300});frame(s.time)}
+  const r=s.climb,u=r.a+3/o.k*Math.sin(s.yaw+o.yaw),v=r.b+3/o.k*Math.cos(s.yaw+o.yaw);;assert(giants.under(o,u,v)<r.floor-.8,'the edge is three metres off at most '+[r.floor,...[0,1,2,3,5,7,10,15].map(q=>giants.under(o,r.a+q*Math.sin(s.yaw+o.yaw),r.b+q*Math.cos(s.yaw+o.yaw)).toFixed(1))])
+  host().ask.do();assert(!s.climb&&s.falling&&s.jump>400,'let go');for(let i=0;i<10;i++){fly(s,.05,{});frame(s.time)}
+  assert(!s.climb,'clear of the hand')
+  s.falling=false;s.jump=s.jv=0;s.climb={id:1,a:230,b:-25,up:0,rise:0,yaw:o.yaw,since:s.time,stay:0,low:0};fly(s,.05,{});frame(s.time)}
  s.yaw=Math.PI/2-o.yaw;giants.spring()
  for(let i=0;i<700&&s.climb;i++){if(!s.climb.up)giants.spring();fly(s,.05,{forward:1,boost:true});frame(s.time)}
  assert(!s.climb&&s.jump>400&&s.falling,'over the edge')
@@ -396,19 +407,20 @@ const manual=giants.actor(102,[at.x,at.y,1,0,1,615])
 giants.populate(at.x+8500,at.y,615.2)
 assert(giants.near().includes(manual),'summoned giant bypasses pressure')
 console.log('Multi-leg routes, planted inspection pauses and flight geometry at 2.5 to 10.1 km passed')
-// A dead Titan is one more blast: found by the shared list, once, with a
-// cloud that covers the body and is gone before a Titan stands there again.
+// A dead Titan is one more blast: found by the shared list, once. It is a
+// cloud of dust that hides the body, never climbs like a bomb's, and is gone
+// before a Titan stands there again.
 {
  const T=Math.ceil(liveWorld.now())+900;x=y=0;frame(T-16);calm(giants.actor(103,[2400,2400,1.2,0,0,T-15]));frame(T)
  const o=giants.actors.get(103),list=()=>giants.demises().filter(q=>q.at0>=T)
  assert(o.hp&&!list().length);o.hp=0;o.dead=T;frame(T+.1);frame(T+.4)
- const [q]=list(),b=blastModel.shape(q)
+ const [q]=list(),at=time=>blastModel.shape({...q,time})
  assert(list().length===1&&blastModel.all().includes(q)&&Math.abs(q.time-.4)<1e-6)
- assert(Math.hypot(q.x-o.x,q.y-o.y)<80*o.k&&b.ball>300*o.k,'the fire swallows the body')
- let most=0;for(let t=T+1;t<T+125;t+=2){frame(t);most=Math.max(most,blastModel.shape(q).cap)}
- assert(most>1200&&blastModel.shape(q).fade===1,'thick for two minutes');assert.equal(list().length,1)
- assert(blastModel.life(q)<235);frame(T+224);frame(T+226);assert.equal(list().length,0)
- const vacuum=blastModel.shape({...q,time:1,airless:true});assert.equal(vacuum.mist,0,'no cloud of condensed air without air')
+ assert(Math.hypot(q.x-o.x,q.y-o.y)<80*o.k&&at(6).cap+at(6).rise>800*o.k,'the dust covers the falling body')
+ for(let t=0;t<95;t+=.5){const b=at(t);assert(!b.heat&&!b.pulse&&!b.turn&&b.rise<.5*b.cap+1&&b.rise+b.cap<1700*o.k,'no fire and no mushroom at '+t);assert(Object.values(b).every(v=>typeof v==='boolean'||Number.isFinite(v)))}
+ for(let t=T+1;t<T+38;t+=2)frame(t)
+ assert(blastModel.shape(q).fade===1&&list().length===1)
+ frame(T+94);assert.equal(list().length,1);frame(T+96);assert.equal(list().length,0)
 }
 `)(m,c,$,{body:stub(),createElement:stub},stub(),assert,{t:0,now(){return this.t}})
 

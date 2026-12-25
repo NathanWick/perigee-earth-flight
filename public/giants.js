@@ -614,10 +614,10 @@ const giants=(()=>{
   globalThis.shockwave?.add({x:q.p[0],y:q.p[1],r:46*power*q.size,burst:q.p[2]})
  }
  // --- How it ends --------------------------------------------------------
- // A Titan that dies blows up. That is a blast like any other, so its fire,
- // its light on the land and its smoke are drawn, blown about and joined by
- // blast.js. One that dies in the air bursts where it strikes the ground.
- const smokes=[],smokeLasts=[130,225]
+ // A Titan that dies comes down like a mountain. Its dust is drawn, blown
+ // about and joined with other smoke by blast.js, as `rubble`: no fire and no
+ // cloud that climbs. One that dies in the air raises it where it strikes.
+ const smokes=[],smokeLasts=[40,95]
  function mourn(t){
   for(const o of actors.values()){
    if(o.hp||o.mourned===o.dead)continue
@@ -626,31 +626,28 @@ const giants=(()=>{
    o.mourned=o.dead
    if(age>=smokeLasts[1])continue
    const {x,y}=o.mover?o:whereabouts(o,at),z=m.terrainLevel(x,y),k=o.k,water=m.waterDepth(x,y)
-   const q={kind:2,power:1,r:600*k,lofts:.5,x,y,z,burst:Math.max(150*k,o.mover?o.z-z:520*k),wet:water>=.3,water,event:'titans',lasts:smokeLasts,at0:at,time:age,front:343*age,
+   const q={kind:2,rubble:true,titan:o.kind,r:760*k,k,x,y,z,burst:0,wet:water>=.3,water,event:'titans',lasts:smokeLasts,at0:at,time:age,front:1e9,
     wind:globalThis.groundId?[0,0]:globalThis.atmosphere?.wind?.(x,y)||[0,0]}
-   if(age<1)q.wave=globalThis.shockwave?.add({x,y,r:90*k,burst:q.burst,age})?.id
-   q.heard=age>30
+   if(age<1)q.wave=globalThis.shockwave?.add({x,y,r:60*k,age})?.id
+   q.heard=age>6
    smokes.push(q)
    while(smokes.length>4)smokes.shift()
    if(typeof alpine!=='undefined')alpine?.warmBlasts?.()
-   if(typeof ac!=='undefined')globalThis.blastAudio?.warm?.(ac)
   }
  }
- function smoulder(t,x,y,h){
+ function smoulder(t,x,y){
   if(!globalThis.blastModel)return
   mourn(t)
   if(!smokes.length)return
   const dt=Math.max(0,Math.min(5,t-smokes[0].at0-smokes[0].time))
   for(let i=smokes.length;i--;){
-   const q=smokes[i];q.time=t-q.at0;q.front=343*q.time
+   const q=smokes[i];q.time=t-q.at0
    if(!(q.time>=0&&q.time<blastModel.life(q))){smokes.splice(i,1);continue}
-   const d=Math.hypot(x-q.x,y-q.y,q.z+q.burst-h)
-   if(q.heard||q.front<d)continue
+   // The body strikes the ground, and the ground answers.
+   if(q.heard||q.time<1.6)continue
    q.heard=true
-   if(q.front-d>600||d>30000)continue
-   const from=wrap(Math.atan2(q.x-x,q.y-y)-s.yaw)
-   if(typeof trailSound==='function')trailSound('nuclear',1,d,{power:1,pan:Math.sin(from)})
-   shake(t,d,1.5*smooth(9000,600,d))
+   const d=Math.hypot(x-q.x,y-q.y)
+   if(d<9000){shake(t,d,1.5*Math.min(1,q.k)*smooth(9000,600,d));footfall({kind:q.titan,x:q.x,y:q.y},x,y,d,1.5*Math.min(1,q.k))}
   }
   // While bombs or rocks are falling, world-events.js moves all clouds.
   const wave=globalThis.shockwave
@@ -1467,8 +1464,8 @@ const giants=(()=>{
  }
  const pace=o=>small(o)?.12/o.k:1
  // One step on the hand. A rise up to the shoulder of a joint can be walked,
- // so can a groove with more hand behind it. A rim cannot, unless the ground is
- // right there (`near`): only a jump leaves.
+ // so can a groove with more hand behind it. Up to a rim, but not over it, unless
+ // the ground is right there (`near`): a jump leaves, or letting go.
  function stroll(o,r,da,db,beside){
   const d=Math.hypot(da,db);if(!d)return
   const here=under(o,r.a,r.b),open=(u,v)=>{
@@ -1480,6 +1477,8 @@ const giants=(()=>{
    // From down in the web between two fingers there is always a way up.
    if(next>here+11&&here>-26)return false
    if(next>here-5.4)return true
+   // Right up to the edge, where it starts to fall away.
+   const toe=at(Math.max(e,.7/o.k));if(toe>here-.9)return true
    for(let q=5;q<=15;q+=2.5)if(at(q)>here-6)return next>here-16
    return false
   }
@@ -1542,7 +1541,7 @@ const giants=(()=>{
   if(down&&q.rise===Infinity&&t<q.off-.6){
    if(r.since<q.lower&&t<q.lower+LOWER+17)r.stay=0
    else r.stay+=dt*(r.a<96?1:.16)
-   if(r.stay>1.3&&t-(r.asked??-1e9)>4){r.asked=t;liveWorld.post([7,o.id]);notify('Jump over the edge to fly off · Crouch and '+o.name+' sets you down')}
+   if(r.stay>1.3&&t-(r.asked??-1e9)>4){r.asked=t;liveWorld.post([7,o.id]);notify('Walk to the edge to drop down · Crouch and '+o.name+' sets you down')}
   }
   // Someone who sits down in its hand wants to go back to the ground.
   r.low=s.ducking?r.low+dt:0
@@ -1550,6 +1549,32 @@ const giants=(()=>{
   return true
  }
  function spring(){const r=held(),o=r&&actors.get(r.id);if(o&&!r.up&&!r.rise){s.ducking=false;r.rise=jumpSpeed*(small(o)?1:1.6)/o.k}}
+ // The way off for somebody within a few steps of the edge: the direction in
+ // which the hand ends, nearest to where they look. Null further in.
+ function edge(o,r){
+  let best=null,least=9;const look=s.yaw+o.yaw,far=6/o.k
+  for(let i=0;i<16;i++){
+   const a=i*TAU/16,u=Math.sin(a),v=Math.cos(a),off=Math.abs(wrap(a-look))
+   if(off<least&&off<1.3&&under(o,r.a+far*u,r.b+far*v)<Math.max(-900,(r.floor??0)-9)){least=off;best=[u,v]}
+  }
+  return best
+ }
+ // Let go: over the edge and down.
+ function drop(){
+  const r=held(),o=r&&actors.get(r.id),way=o&&edge(o,r),h=way&&handPose(o,liveWorld.now());if(!h)return
+  let far=6/o.k;while(far<60&&under(o,r.a+far*way[0],r.b+far*way[1])>-900)far+=2/o.k
+  const at=handSpot(o,liveWorld.now(),r.a+(far+3/o.k)*way[0],r.b+(far+3/o.k)*way[1],r.floor??0);place(at[0],at[1]);s.feet=at[2];dismount()
+ }
+ // Back to the ground by the hand it came up with.
+ function settleDown(){
+  const r=held(),o=r&&actors.get(r.id),q=o?.palm,t=liveWorld.now();if(!q)return
+  if(!(q.next<Infinity&&t>q.rose+RISE&&t<q.next-1)||t-(r.begged??-1e9)<=6)return notify(o.name+' needs a moment')
+  const at=handSpot(o,t,r.a,r.b,r.floor??0);r.begged=t;liveWorld.post([14,o.id,9,at[0],at[1],0,0]);notify(o.name+' will set you down')
+ }
+ function wayDown(o){
+  const r=held(),h=r&&handPose(o,liveWorld.now());if(!h||h.rest>.4||o.palm.rose==null)return null
+  return edge(o,r)?{label:'Drop down',do:drop}:o.palm.next<Infinity?{label:'Set me down',do:settleDown}:null
+ }
  function interact(key){
   const r=held()
   if(r&&['KeyG','KeyU','KeyJ'].includes(key)){notify('Step off the hand first');return true}
@@ -1665,7 +1690,7 @@ const giants=(()=>{
   layer.classList.toggle('sighting',!!(on&&scope))
   layer.hidden=true;alert.hidden=cannon.hidden=true
   if(p.body!==(globalThis.groundId||0)||p.h>=ceiling)return
-  sight=sightAt(p.h);populate(x,y,t);smoulder(t,x,y,camera.z)
+  sight=sightAt(p.h);populate(x,y,t);smoulder(t,x,y)
   if(aimNext&&near.some(o=>o.id===aimNext)){locate(aimNext);aimNext=undefined}
   const victim=!s.walk?pilot():[x,y,c[21]+p.h]
   if(!ship||!near.some(quarry))airgun=false
@@ -1845,7 +1870,7 @@ const giants=(()=>{
    if(o.mover)return {id:o.id,name:o.name,x:o.x,y:o.y,z:o.z,...o.mover.host?.(o,t,G)}
    const on=onIt(o),far=!on&&o.d>520*o.k+20
    return {id:o.id,name:o.name,x:o.x,y:o.y,z:o.z,h:1240*o.k,r:330*o.k,reach:2300*o.k,on,far,
-    ask:on||small(o)||o.palm?null:far?{label:'Call it over',do:()=>beckon(o)}:o.condition[3]?{label:'Lift me up',do:()=>beckon(o,true)}:null}
+    ask:on?wayDown(o):small(o)||o.palm?null:far?{label:'Call it over',do:()=>beckon(o)}:o.condition[3]?{label:'Lift me up',do:()=>beckon(o,true)}:null}
   })
  }
  // It comes over to somebody who calls, or lays its hand down for them.
