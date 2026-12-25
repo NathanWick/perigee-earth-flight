@@ -26,6 +26,14 @@ for(const d of [700,1500,4000,9000])for(let t=0;t<240;t+=7){
 assert(most>20&&most<130,'banks '+most)
 assert(look(1500,50,{light:true}).length<look(1500,50).length,'slow computers draw fewer')
 assert.equal(look(1500,50,{hidden:()=>1}).length,0);assert.equal(look(1500,50,{},{...titan(1500),k:.04}).length,0,'a small one wears no weather')
+// A blow throws dust that opens, thins and is gone, and a battered one smokes.
+{
+ const puff=(age,hit={},sore=0,o={})=>box.titanAir.dust({fov:1.2,h:0,basis:[[1,0,0],[0,0,1],[0,1,0]],sun:[.5,.3,.7]},900,600,hit?[{t:50,x:0,y:2000,z:700,a:0,r:44,k:1,air:true,...hit}]:[],[{...titan(1500),x:0,y:2000,hp:4,sore:()=>sore}],{x:0,y:0,z:600},50+age,o)||[]
+ const total=l=>l.reduce((a,q)=>a+q[5],0),wide=l=>Math.max(...l.map(q=>q[3]))
+ assert(puff(1).length>5);assert(wide(puff(2))>wide(puff(.2)),'it opens');assert(total(puff(7))<.6*total(puff(1.5)),'it thins')
+ assert.equal(puff(9.5).length,0);assert(puff(2,{air:false}).length>5);assert(puff(2,{},0,{light:true}).length<puff(2).length)
+ assert.equal(puff(2,null).length,0);assert(puff(2,null,1).length>5,'smoke off the shoulders')
+}
 const t0=performance.now();for(let i=0;i<400;i++)look(1500,i/60)
 const ms=(performance.now()-t0)/400;assert(ms<2,'slow '+ms)
 console.log('Titan air: up to',most,'banks,',ms.toFixed(2),'ms a frame')

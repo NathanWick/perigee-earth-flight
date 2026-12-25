@@ -46,6 +46,7 @@ globalThis.titanShader=`
     float away=length(rel),m=max(.02,max(length(dx),length(dy)));
     vec3 n=cross(dx,dy);n/=max(1.e-9,length(n));if(dot(n,rel)>0.)n=-n;
     float t=immersion.y,night=1.-smoothstep(.28,.85,ambient.r),height=0.,tone=0.;
+    float gloss=0.,polish=40.,fur=0.; // how much it mirrors, how sharply, and how much of it is hair
     vec3 glow=vec3(0.),tilt=vec3(0.); // tilt: how a whole face lies, without an edge between two of them
     #define SHOW(size) (1.-smoothstep(size*.22,size*.55,m))
     // How much of the ground a player walks on shows here.
@@ -62,13 +63,16 @@ globalThis.titanShader=`
      float blocks=SHOW(30.),chips=SHOW(8.);
      if(blocks>0.){
       vec2 v=titanCrack(q/vec3(46.,46.,31.));vec3 way=vec3(v.y,fract(v.y*57.31),fract(v.y*113.7))-.5;
-      float gap=1.-smoothstep(.01,.035+.5*m/40.,v.x);
-      tilt+=way*.95*blocks*(1.-gap);tone+=(.20*(fract(v.y*31.7)-.5)-.36*gap)*blocks;
+      float open=smoothstep(.46,.70,titanNoise(q/57.+21.)),gap=1.-smoothstep(.004,.012+.034*open+.4*m/40.,v.x);
+      tilt+=way*1.15*blocks*(1.-gap*open);tone+=(.20*(fract(v.y*31.7)-.5)-(.05+.40*open)*gap)*blocks;
+      // No two blocks have quite the same stone in them.
+      col*=mix(vec3(1.),mix(vec3(1.13,1.01,.86),vec3(.88,.97,1.08),fract(v.y*73.3)),.62*blocks);
      }
      if(chips>0.){
       vec2 v=titanCrack(q/vec3(13.,13.,8.5)+3.7);vec3 way=vec3(fract(v.y*91.7),v.y,fract(v.y*41.3))-.5;
       float gap=1.-smoothstep(.01,.05+.5*m/11.,v.x),some=.35+.65*step(.45,fract(v.y*17.9));
-      tilt+=way*.80*chips*some*(1.-gap);tone+=(.17*(fract(v.y*63.1)-.5)-.26*gap)*chips*some;
+      float open=smoothstep(.50,.74,titanNoise(p/19.+4.));
+      tilt+=way*.95*chips*some*(1.-gap*open);tone+=(.15*(fract(v.y*63.1)-.5)-(.03+.27*open)*gap)*chips*some;
      }
      if(c>0.){float v=titanCrease(p/6.5);height+=1.2*v*c;tone+=.20*(v-.55)*c;}
      if(d>0.){float v=titanNoise(p/1.6);height+=.42*v*d;tone+=.20*(v-.5)*d;}
@@ -78,7 +82,8 @@ globalThis.titanShader=`
      col=mix(col,vec3(.235,.27,.125)*(.35+1.5*dot(col,vec3(.4))),moss*(.72-.56*yard));
      col*=mix(vec3(1.),vec3(1.09,1.,.88),.6*titanNoise(p/143.+3.));
      // Dark runs of water below the ledges.
-     tone-=.14*smoothstep(.55,.8,titanNoise(vec3(p.xy/13.,p.z/170.)))*(1.-up)*SHOW(13.);
+     float run=smoothstep(.52,.78,titanNoise(vec3(p.xy/13.,p.z/170.)))*(1.-up);tone-=.20*run*SHOW(13.);
+     gloss=.10+.34*run+.4*wet;polish=26.+50.*run;gloss*=1.-.8*moss;
      // Bedding planes. Thick beds stay visible across a valley.
      float bed=fract(p.z/31.+2.3*warp),thin=fract(p.z/7.4+5.*warp);
      tone-=.17*smoothstep(.80,.96,bed)*(1.-smoothstep(.97,1.,bed))*SHOW(26.);
@@ -100,11 +105,12 @@ globalThis.titanShader=`
      float hair=smoothstep(215.,330.,hide.w)*(1.-step(3329.,p.z)*step(p.z,3645.));
      if(hair>0.){float wide=SHOW(9.),fine=SHOW(3.);
       float v=titanNoise(p/vec3(9.,9.,95.)),w=titanNoise(p/vec3(3.,3.,48.));
-      height+=hair*(3.4*v*wide+.9*w*fine);tone+=hair*(.42*(v-.5)*wide+.30*(w-.5)*fine);}
+      fur=hair;height+=hair*(4.2*v*wide+1.2*w*fine);tone+=hair*(.42*(v-.5)*wide+.30*(w-.5)*fine);}
      b*=1.-hair;c*=1.-hair;d*=1.-.7*hair;
      if(b>0.){vec2 v=titanScale(p/vec3(24.,24.,17.));float cell=1.-smoothstep(.30,.72,v.x);height+=2.6*cell*b;tone+=(.20*(cell-.6)+.08*(v.y-.5))*b;}
      if(c>0.){vec2 v=titanScale(p/vec3(7.5,7.5,5.5));float cell=1.-smoothstep(.34,.70,v.x);height+=.8*cell*c;tone+=(.18*(cell-.6)+.06*(v.y-.5))*c;}
      if(d>0.){float v=titanNoise(p/vec3(1.8,1.8,4.));height+=.22*v*d;tone+=.14*(v-.5)*d;}
+     gloss=(1.-hair)*(.16+.4*wet);polish=18.;
      // Mud dries pale on the shins and dust settles on the back.
      col=mix(col,vec3(.36,.31,.24)*(.4+1.2*dot(col,vec3(.4))),.55*(1.-smoothstep(60.,330.,hide.w+70.*titanNoise(p/41.)))+.16*smoothstep(.3,.8,n.z));
      // Living light runs up through the folds toward the head.
@@ -140,6 +146,7 @@ globalThis.titanShader=`
       col=mix(col,vec3(.33,.20,.12)*(.5+1.1*dot(col,vec3(.4))),old*(.25+.6*bare));
       tone-=old*(.22*(1.-smoothstep(.8,1.+m,abs(mod(turn,34.)-17.)))*b+.25*(run-.4));
      }
+     gloss=max(metal*.62,.42*step(col.b+.10,col.r))*(1.-.55*smoothstep(.5,.75,titanNoise(p/29.+6.)));polish=55.;
      if(c>0.){float v=titanNoise(p/3.2);tone+=.08*(v-.5)*c;height+=.14*v*c;}
      float rim=1.-abs(dot(n,normalize(rel)));
      col+=surfaceHorizon.rgb*rim*rim*rim*.12*(.4+metal);
@@ -161,6 +168,7 @@ globalThis.titanShader=`
      float slat=abs(fract(at.y/4.2)-.5);tone-=field*step(.80,fract(own*31.3))*.34*smoothstep(.18,.34,slat)*SHOW(4.2);
      float rust=titanNoise(p/vec3(17.,17.,52.))*titanNoise(p/71.+9.);
      tone-=.32*smoothstep(.22,.5,rust);col=mix(col,col*vec3(1.12,.84,.66),.55*smoothstep(.27,.55,rust));
+     gloss=.85*(1.-.8*smoothstep(.22,.5,rust))*(.7+.6*(own-.5))*(1.-seam);polish=110.;tilt+=.05*(vec3(own,fract(own*13.7),fract(own*91.3))-.5)*SHOW(60.);
      float fine=SHOW(2.6);if(fine>0.)tone+=.12*(titanNoise(p/2.1)-.5)*fine;
      // Whole districts of the hull are inhabited. Far away their windows
      // merge into a warm haze of the same brightness.
@@ -186,20 +194,21 @@ globalThis.titanShader=`
       // Broken slabs. Some stay whole, others fall apart into small ones.
       float bend=titanNoise(p/17.+5.);
       vec2 s=titanCrack(p/vec3(13.,8.5,8.)+1.1*bend+.30*titanNoise(p/3.1)),q=pace>0.?titanCrack(p/2.9+.5*titanNoise(p/1.7)):vec2(1.,.5);
-      float open=.03+.10*titanNoise(p/9.+8.),gap=1.-smoothstep(.4*open,open+.4*m/11.,s.x),split=(1.-smoothstep(.02,.07+.4*m/2.9,q.x))*step(.62,s.y);
+      float open=.015+.075*titanNoise(p/9.+8.),gap=1.-smoothstep(.4*open,open+.4*m/11.,s.x),split=(1.-smoothstep(.02,.07+.4*m/2.9,q.x))*step(.62,s.y);
       height-=.42*gap*SHOW(.32)+.12*split*SHOW(.13);
-      tone+=yard*(.34*(s.y-.5)-.30*gap)+pace*(.10*(q.y-.5)-.20*split*SHOW(1.1));
+      tone+=yard*(.30*(s.y-.5)-.24*gap*smoothstep(.42,.68,titanNoise(p/15.+2.)))+pace*(.10*(q.y-.5)-.20*split*SHOW(1.1));
       // Moss keeps to the damp joints.
+      float damp=smoothstep(.52,.74,titanNoise(p/23.+31.));gap*=.25+.75*damp;
       col=mix(col,vec3(.19,.24,.10)*(.4+1.2*dot(col,vec3(.4))),.6*yard*gap*smoothstep(.35,.6,bend));
       // Lichen on the older slabs, in rings a few steps across.
       float ring=smoothstep(.60,.70,titanNoise(p/1.7+20.*s.y))*step(.5,fract(s.y*7.3))*pace;
       col=mix(col,mix(vec3(.55,.50,.26),vec3(.42,.47,.40),step(.75,s.y))*(.4+.9*dot(col,vec3(.4))),.5*ring);
      }else if(family==1){
       vec2 s=titanCrack(p/vec3(6.4,6.4,4.6)+.25*titanNoise(p/3.)),q=pace>0.?titanCrack(p/1.5):vec2(1.,.5);
-      float fold=1.-smoothstep(.01,.11+.4*m/6.4,s.x),line=1.-smoothstep(.02,.15+.4*m/1.5,q.x);
+      float fold=1.-smoothstep(.0,.075+.4*m/6.4,s.x),line=1.-smoothstep(.0,.11+.4*m/1.5,q.x);
       height-=.42*fold*SHOW(.24)+.09*line*SHOW(.13);
       // Worn pale on top of every cell, dark in the folds.
-      tone+=yard*(.26*smoothstep(.08,.5,s.x)-.30*fold+.12*(s.y-.5))+pace*(.10*smoothstep(.05,.4,q.x)-.22*line);
+      tone+=(1.-.8*fur)*(yard*(.20*smoothstep(.05,.5,s.x)-.20*fold+.10*(s.y-.5))+pace*(.08*smoothstep(.05,.4,q.x)-.14*line));
      }else{
       // Tread: short raised bars that turn from one square to the next.
       float hue=max(col.r,max(col.g,col.b))-min(col.r,min(col.g,col.b)),metal=1.-smoothstep(.06,.16,hue);
@@ -228,6 +237,20 @@ globalThis.titanShader=`
     vec3 bent=normalize(normalize(abs(det)*n-grade+1.e-9)+tilt-n*dot(tilt,n));
     float turn=dot(bent,solarRay)-dot(n,solarRay),sky=bent.z-n.z;
     col*=max(.18,1.+tone+clamp(.95*turn*(1.-night)+.30*sky,-.62,.75));
+    // What it mirrors: blue above, haze at the edge of the land, the land
+    // itself from below, and the sun as a streak on whatever is polished.
+    // Light that comes back up from the ground warms the undersides.
+    vec3 eye=rel/max(.001,away),back=reflect(eye,bent),lit=vec3(.30,.33,.40)+ambient*.75;
+    float day=1.-night,graze=pow(clamp(1.+dot(eye,bent),0.,1.),4.),sun=smoothstep(-.02,.16,dot(n,solarRay))*smoothstep(.0,.10,solarRay.z)*(1.-.85*wet);
+    col*=1.+vec3(.17,.09,-.02)*max(0.,-bent.z)*day;
+    if(gloss>.01){
+     vec3 around=mix(surfaceHorizon.rgb,vec3(.23,.44,.76)*lit,smoothstep(.02,.62,back.z));
+     around=mix(vec3(.30,.27,.21)*lit,around,smoothstep(-.16,.05,back.z));
+     col=mix(col,around*(.30+1.05*col),clamp(gloss,0.,1.)*(.34+.60*graze));
+     col+=vec3(1.,.90,.74)*min(.8,gloss*polish*.014)*pow(max(0.,dot(back,solarRay)),polish)*sun*day;
+    }
+    // Against the light the ends of the hair catch fire.
+    col+=vec3(1.,.84,.62)*fur*graze*pow(max(0.,dot(eye,solarRay)),2.)*.55*day*(1.-.8*wet);
     // Air is thickest by the ground, so the feet pale before the crown does.
     // Seen from high up the sight line runs above most of it, as the land
     // around the feet does, so color and light carry much farther there.
