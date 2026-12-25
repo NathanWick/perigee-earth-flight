@@ -86,11 +86,14 @@ a.put(p.x+500,p.y+300);b.put(p.x+800,p.y);const high=over();for(let i=0;i<4;i++)
 assert.equal(p.hp,0);run(11);log('fell from',high,'to',over());assert(over()<90,'it comes down');run(3);assert(!a.giants.near().includes(p),'and is gone')
 // Online the clock counts the seconds since 1970. Its body has to hold together
 // there as well: a bone once ended 1,800 km away and stopped the page.
-const online=world('cat');online.hear('ann',1798171459,[4,ID,SITE[0],SITE[1],1.3,2,5]);let longest=0
-for(let u=9;u<47;u+=.7){
- online.frame(1798171459+u);const i=online.giants.near().findIndex(o=>o.id===ID);assert(i>=0)
- const v=new Float32Array(online.m.memory.buffer,online.m.titanBones(i),361);assert(v[0]>5)
- for(let n=0;n<v[0];n++){const [x,y,z,a,b,c]=v.subarray(1+9*n);longest=Math.max(longest,Math.hypot(a-x,b-y,c-z));assert([x,y,z,a,b,c].every(q=>Math.abs(q)<3000),'every joint stays with it')}
+const online=world('cat');let longest=0
+for(let day=0;day<12;day++){
+ const now=1798171459+day*86400;online.hear('ann',now,[4,ID+day,SITE[0],SITE[1],1.3,2,5])
+ for(let u=9;u<13;u+=.7){
+  online.frame(now+u);const i=online.giants.near().findIndex(o=>o.id===ID+day);assert(i>=0)
+  const v=new Float32Array(online.m.memory.buffer,online.m.titanBones(i),361);assert(v[0]>5)
+  for(let n=0;n<v[0];n++){const [x,y,z,a,b,c]=v.subarray(1+9*n);longest=Math.max(longest,Math.hypot(a-x,b-y,c-z));assert([x,y,z,a,b,c].every(q=>Math.abs(q)<3000),'every joint stays with it')}
+ }
 }
 log('longest bone online',longest);assert(longest<1500)
 // And whatever asks for a shape as wide as the world gets one, not a crash.
