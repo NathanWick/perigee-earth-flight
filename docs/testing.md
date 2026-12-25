@@ -171,6 +171,7 @@ Use a fresh browser profile for each run. The Python scripts require Playwright 
 - `node source/test-coop-play.mjs http://127.0.0.1:3000 /tmp` plays two friends in one private room of a running local game. Never point it at the live site.
 - `node source/test-fixes.mjs` checks who can send a fix request, its delivery and retry, and answers, against the built worker.
 - `node source/test-homepage.mjs` checks the guide at `/homepage` against a fresh `npm run build`. If you change a control, change it in `source/homepage.html` too. Choose each device on the page and look at it at phone width.
+- `node source/test-builds-server.mjs` checks the shared builds API against the built worker: sharing, the public list, limits, reports and taking down. `node source/test-builds-play.mjs URL FOLDER solo|pad|room` shares and places a house in the running game.
 - `node source/test-players.mjs` checks the `/world` address, names, passwords, online saves and idle room writes against the built worker.
 - `node source/test-account-play.mjs http://127.0.0.1:3000 /tmp` plays the shared world and sign-in across several browser profiles, including controller typing. It needs Playwright and a local database with the migrations applied. Omit the last argument to skip screenshots.
 - `node source/test-panel-dials-play.mjs http://127.0.0.1:3000 /tmp pets` plays the companion dials with a simulated controller. The other parts are `zoo`, `ship`, `events` and `crew`. The last needs a local database with the migrations applied. Omit the part to run them all.

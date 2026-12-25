@@ -1,5 +1,35 @@
 # No Man’s Craft
 
+## Casts: characters, objects and abilities as records
+
+- **[docs/casts.md](docs/casts.md) is the guide, and it comes before any new character, NPC, object, part or ability.** A cast is a set of records that games share. A new one needs no build. `source/test-one-offs.mjs` fails when a new one is written into the code (`source/known-one-offs.json` lists the old ones).
+- `public/cast-check.js` is the only judge of a record, on the server and in the browser. `cast-body.js` checks a body and writes it as 1,088 numbers, `source/recipe.h` draws those with the shared animal builder of `source/fauna.h`. The two sizes must agree. Engine types 1024 to 1071 are the 48 slots for recipes: ask `casts::has(type)` before using a type as an index.
+- `public/cast-skills.js` holds the abilities and the small language of habits, with one fixed amount of work for each look. `public/cast-mind.js` is the decision model for characters in games. `feats` in `public/game-cast.js` is what a skill can do.
+- `public/cast-book.js` brings a cast into the running game: `/?cast=dinosaurs`, `castBook.meet(id)`, or `cast` on a game. If a cast is gone, crates stand in, so its games still open.
+- `/api/casts` (`worker/casts.js`, tables and indexes in `drizzle/0009_casts.sql`) is the only writer of the tables. Files in `public/casts/` are the originals of the casts that ship, and are copied into the tables when they change.
+- Speed: `node source/bench-casts.mjs`. On 2026-12-25 a raptor from a record took 223 µs to draw close by, an elk 255 and a wolf 266. The horned and plated ones took 310 and 370, an elephant 295. 120 fighting characters take .45 ms a step.
+- Not done: image files and recorded sounds in a cast, water and flying gaits, the built-in animals as records, remembering learnt abilities (that would change saves: ask Nathan). Not tried: a real graphics card, a phone, co-op.
+
+## The public list of games
+
+- `/games` (`worker/games-page.js`, `source/games-page.html`, `public/home/games.*`) lists games and takes new ones. `/api/games` (`worker/public-games.js`, table in `drizzle/0007_public_games.sql`) checks, adds, changes, reports and removes them. Instructions for people and AI agents: `docs/games-api.md`, served as `/games/guide.md` with parts of `docs/games.md`. `/llms.txt` points there.
+- A game is data that `public/game-check.js` knows, in the browser and on the server. Nothing a stranger sends runs as code. A new field needs a line in the check, in `docs/games.md` and a test.
+- Limits stand in `limits`. Four reports from different people hide a game. The owner's linked computers can hide or delete one.
+- `public/game-screen.js` draws the buttons, bars and talk box of a game, `public/game-blasts.js` its explosions, `public/game-portal.js` starts games by link and lists them on the wheel.
+- Sections, buttons, questions, a game's own camera and physics are played by `games.js` (`apply`, `enter`, `laws`). `games.before(s)` is the player as they were before the game, and `worlds.js` saves that one.
+- `urge` puts a priority into an actor's own list (`game-cast.js`) or into a real animal's through `wildRules.rally`. When the engine has one list for every NPC, only that verb changes, not the format.
+
+## Shared builds
+
+A player shares a house as a link and somebody else places it in another world. Nothing about saves or rooms is new: a placed build is a run of the ordinary workbench edits (op 234, action 4, then 29 for cut ends and 24 for joints), so older pages read it too.
+
+- [build-check.js](public/build-check.js) says what a build may hold. It is only whole numbers, one row for each part. The browser and the Worker both run it.
+- [build-plan.js](public/build-plan.js) reads a house from standing wood (`read`), tries a stranger's build on a bench of its own (`open`) and turns it into edits (`edits`, `bind`). A kit that is still whole travels as one part, thanks to `item.made`, which [joinery.js](public/joinery.js) sets in memory only. Anything else becomes the nearest log or board, and the share window says how many did.
+- [camp.js](public/camp.js) holds a build as `moving.project` of the kind `build` (`readBuild`, `holdBuild`, `planShared`, `sharedAction`). All edits of one placing end in the same 16 letters, which is how `forge.takeBack` finds them again until the page is reloaded.
+- [builds.js](public/builds.js) has the dial under Games, the share window and the link. [build-picture.js](public/build-picture.js) draws a build as SVG, so no picture is stored.
+- [worker/builds.js](worker/builds.js) is the API at `/api/builds`, with its addresses listed at the top. `/resources` is the public page ([resources.html](source/resources.html)) and `/resources/ID` opens one build. Limits: 60 KB for a build, 40 for a device, 30 a day for an address, 200 a day and 2000 in all, which is 120 MB at most. Four reports take one off the list. A computer linked to Tell Claude can take down any build on the page.
+- Placing is free of logs. Sign texts, torches, gardens and dug ground stay behind. Doors arrive closed.
+
 ## Input delay
 
 - A press acts in the frame that reads it, and the picture of that frame shows it. All that is left is the wait for the next picture of the screen, then the browser, the graphics chip and the screen itself.
@@ -620,15 +650,17 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 
 ## Music that follows the moment
 
-- `public/moment.js` sums up the present in five values: `danger`, `hush`, `after`, `light`, `place`. Each entry of `senses` reads one part of the world. A new hazard gets a line there. It names no creature: `trail.threat` covers every animal that hunts, guards or was provoked.
-- A game, town or creature adds its own with `signals.report('mood',{from,danger,seconds})`. It ends by itself after `seconds`.
-- `public/music.js` plays. `moods` is data: chords, pace, voices, and how long it plays and rests. All calm chords share one scale (G major, like the village bells) so any mood can follow any other. Danger is a second layer over it: bows from .08, a pulse from .3, a chase from .55.
-- A clock comes and goes under every mood (`tick` in `moods`: seconds, pitch, level, which of `clocks`). Nathan liked it but found it too much all the time, so it plays in passages of 9 to 20 s with 28 to 65 s between them. Each picks another rhythm from `beats`, swells and fades, and some run down. Fear brings the next one sooner, and in a chase it takes turns with the drums.
-- When something big happens, one deep sound modelled on the Titans' voices and footsteps answers it: `hits` in `music.js`, several versions of `omen`, `blow`, `arrival`, `turn` and `over`. `spare` holds how long each kind waits before it may sound again. Keep them rare. The clock stops and the calm steps back while one rings.
+- `public/moment.js` sums up the present: `danger`, `pull`, `hush`, `after`, `light`, `place`, and `fuse` while something very large is about to strike. `pull` is how close something great is, threat or not: a Titan, a tornado, a wall of dust, a planet you fall towards. Each entry of `senses` reads one part of the world, and the first to name a `place` wins. A new hazard gets a line there. It names no creature: `trail.threat` covers every animal that hunts, guards or was provoked.
+- A game, town or creature adds its own with `signals.report('mood',{from,danger,pull,seconds})`. It ends by itself after `seconds`.
+- `public/music.js` makes everything up as you play, from clocks, wind and the Titans' own voices. There is no tune. Nathan picked this from sketches after disliking a flute and harp theme, a heartbeat theme, an organ and a guitar. Don't bring those back.
+- `heat` (0 to 1) is the larger of the place's own, `danger` and `pull`. It sets the tempo (`pace`, at most a sprinting heart, 152 a minute), how many clocks run, and how often and how loudly a Titan speaks. `parts` is data: a new place is one line there and one in `senses`.
+- Ticks must stay subtle, not quiet: `soft_tick` in the bank rounds their edge. Where it is calm the clock comes and goes, and whole parts rest.
+- Space has its own kind (`kin:'drums'`): skin drums, wood and low chants, quicker as a planet comes closer.
+- When something big happens, one deep sound answers it: `hits` in `music.js`, several versions of `omen`, `blow`, `arrival`, `turn` and `over`. `spare` holds how long each kind waits before it may sound again. Keep them rare. The clock stops while one rings.
 - `turns` and `watcher` in `moment.js` find big things by comparing two looks at the world, and tell them as the signal `drama`. Anything may add its own: `signals.report('drama',{from,what,power})`. A `blow` is heard with the sound of a blast, never before it. Nothing else sounds during `hush`.
-- `hush` closes the music from about 5 s before a bomb or meteor lands until 9 s after its sound arrives. No note starts in between.
+- Before a bomb or meteor (`fuse`, 15 s) everything stops but light ticks of a small watch (`countdown`), and the last 3 s are silent, as Nathan asked. `hush` keeps the music closed until 9 s after the sound arrives. No note starts in between.
 - Notes come from `public/audio/score.mp3`, made by `python3 source/score-bank.py`. It is fetched only once sound is on and the volume is above 0. A note is one buffer and one gain, with its room already in it, so keep filters and effects out of `note`.
-- Nathan did not want a piano or a small repeated tune. Keep voices bowed, blown or struck, and let `song` wander.
+- `node source/bench-loudness.mjs 'music near' --wav DIR` renders coming close to a Titan, a tornado and a planet.
 - The volume is a setting of this browser (`nmc.music`), never part of a save.
 - Run `node source/test-music.mjs` and `node source/bench-loudness.mjs music`.
 

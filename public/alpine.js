@@ -4062,7 +4062,8 @@ const alpine=(()=>{
   const shot=!p.diveView&&cost('strikes',()=>globalThis.worldEvents?.atmosphere(p)),burning=cost('wildfire',()=>globalThis.wildfire?.layer(p))
   const banks=!p.diveView&&cost('clouds',()=>globalThis.atmosphere?.layer?.(p,w,h,true))
   const airs=!p.diveView&&typeof giants!=='undefined'&&cost('titans',()=>giants.airs?.(p,w,h,!renderer))
-  const layer=p.diveView?[]:mistOrder(shot?.sheets||[],[shot?.puffs,burning,banks,airs],!!renderer)
+  const bombs=!p.diveView&&globalThis.gameBlasts?.list.length?gameBlasts.layer(p,w,h,{x:renderX-(p.shoulder?.[0]||0),y:renderY-(p.shoulder?.[1]||0),z:config[21]+p.h},!renderer):null
+  const layer=p.diveView?[]:mistOrder(shot?.sheets||[],[shot?.puffs,burning,banks,airs,bombs],!!renderer)
   const soil=!p.diveView&&globalThis.garden?.soilLayer?.(p,w,h)
   m.diveView?.(+p.diveView)
   if(typeof metro!=='undefined')metro.tend(p,renderX,renderY)

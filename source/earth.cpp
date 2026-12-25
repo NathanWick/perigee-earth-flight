@@ -2073,24 +2073,27 @@ void contact(float x,float y,float w,float len,float d,float z,V col,bool charac
 }
 namespace batches{extern bool live;extern int dynamicStart;void pickScene();}
 #include "interaction.h"
+namespace casts {bool has(int t);int skin(int t);V tone(int t);}
 #include "bonds.h"
 // Bake a small rig-aligned material coordinate into the dynamic colour
 // stream. RGB retains 6 bits per component. No new draw or texture atlas.
 namespace encounter{extern float fatigue;}
 #include "animal-care.h"
 namespace beasts{bool has(int);}
+// Creatures that arrive as data (recipe.h).
 void coat(int start,int type,float x,float y,float z,float yaw,float size,U id,float sleep=0,U contactId=0){
  if(size<=.025f)return;
- if(beasts::has(type))sleep=0; // It folds its own legs under.
+ const bool cast=casts::has(type);
+ if(beasts::has(type)||cast)sleep=0; // It folds its own legs under.
  // Butterflies, sharks, rays, catfish, whales, eels, squid, jellies, frogs, insects and
  // spiders have neither fur, feathers nor scales, so nothing is printed on them.
  const bool bare=type==11||type==12||type==23||type>=27&&type<=34||type==39||type==40||type>=45&&type<=56||type>=74&&type<=99||type>=140&&type<=143;
- bool texture=gpu&&!bare&&sq(x-X)+sq(y-Y)<=sq(31);
+ bool texture=gpu&&!bare&&(!cast||casts::skin(type)<3)&&sq(x-X)+sq(y-Y)<=sq(31);
  // Use the encounter ID on both sides of adoption. Alter lateral build
  // and coat tone very slightly without changing reach, height or stride.
  float width=(rand1(id+211)-.5f)*.105f;
  float tone=.93f+.13f*rand1(id+198),warmth=(rand1(id+902)-.5f)*.085f;
- U category=(type>=27&&type<=58||type==12||type==24)?1:
+ U category=cast?casts::skin(type)==1?2:casts::skin(type)==2?3:0:(type>=27&&type<=58||type==12||type==24)?1:
   type>=59&&type<=97||type==139?2:(type>=10&&type<=11||type>=21&&type<=23||type>=123&&type<=132)?3:0;
  float a=cos1(yaw),b=sin1(yaw);
  V anchor=toCam({x,y,z})+projectRay(geographic(modelTail)),dir=projectRay({a,b,0}),side=projectRay({-b,a,.0f}),top=projectRay({0,0,1});
@@ -3134,6 +3137,7 @@ void dolphin(float x,float y,float a,float t,U id){
 #include "zoo.h"
 #include "lives.h"
 #include "wild-view.h"
+#include "recipe.h"
 #include "companions.h"
 #include "content.h"
 #include "outposts.h"
@@ -3396,10 +3400,10 @@ bool crewRig(int i,float x,float y,float z,const float *q,const float *kit,float
 namespace dive {void guest(const float *);}
 void explorers(){
  raceway::markers();
- for(int i=0;i<int(grove::garage::pieceRow[0])&&i<96;i++){
+ for(int i=0;i<int(grove::garage::pieceRow[0])&&i<grove::garage::pieceMost;i++){
   const float *q=grove::garage::pieceRow+1+20*i;
   V center={q[1],q[2],q[3]};
-  if(!visible(center,mx(1.3f,q[10]*1.7f)))continue;
+  if(!visible(center,q[0]>=grove::garage::modelPart?q[10]:mx(1.3f,q[10]*1.7f)))continue;
   LocalRig rig;space(center,0,1,root(sq(q[1]-X)+sq(q[2]-Y)));
   Supple soft;supple=false;
   grove::garage::piece(pos(0,0,0),q);
