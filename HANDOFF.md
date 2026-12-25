@@ -47,6 +47,15 @@ These skins are still built on the processor; `source/test-body-chip.mjs` allows
 - `m.wildPlight(id)` returns why one animal is where it is. `wildMotives.plight(id)` puts it in words, and `wildMotives.meant(p, n)` picks the animal pointed at or the nearest. The Diagnostics tool shows it, and every note sent from the game carries it as `animals` in its details.
 - Test with `node source/test-still-herds.mjs` and `node source/test-motives.mjs`.
 
+## Animals take their time
+
+- `source/bouts.h` holds how long a land animal keeps at one thing (`rest`, `graze`, `draught`, `leg`) and what it does next when it needs nothing (`next`). Both the close simulation and `away.h` use it. Needs, danger and company are decided in `minds.h` and may end a bout early. Birds and swimmers keep their own shorter rhythm at the end of `chooseGoal`.
+- Two rules with one limit make an animal shuffle back and forth. So a herd member walks back at 1.4 times the comfortable distance and stops well inside it, and makes room for a neighbour once (`roomAt`), not again and again.
+- Only a walker turns to pass a neighbour. One that stands would turn on the spot for as long as somebody is in front of it.
+- `route` in `source/nature.h` takes several minutes a round on land. At one a minute the meeting place of a herd ran ahead of it.
+- One that gets no nearer to its home for 9 seconds camps where it is for a few minutes (`campUntil`).
+- Test with `node source/test-calm-animals.mjs [minutes] [place...]`.
+
 ## Rocks, planks and the walk to the zoo
 
 - `boulder` in `source/solids.h` is the one rule for stones: `refuses` (`solidStep`) and `solidHit` turn a walker away from a stone that rises more than `stepUp(w)` above its feet, 54 cm or more for wide bodies. Lower ones are part of the ground (`rockTread`). Whoever is inside one can always walk out.
