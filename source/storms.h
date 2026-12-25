@@ -14,13 +14,33 @@ V funnelWind(float x,float y,float h){
  float lift=(9+32*g)*sm(span*.64f,2,d)*sm(30+g*46,5,h);
  return {dx*pull+dy*swirl,dy*pull-dx*swirl,lift};
 }
+// A hurricane (9): params 136 and 137 hold its eye, 135 how far it has grown, 0 to 1. The air
+// circles in towards the wall around the calm eye, against the clock north of
+// the equator. Its speeds are shrunk like those of the tornado, and so is it.
+constexpr float eyeRim=150,eyeWall=260,galeReach=1900;
+float cyclonePeak(){return (15+17*force())*sat(params[135]);}
+// Speed at a distance from the middle, as a share of the peak.
+float cycloneShare(float d){
+ return d<eyeWall?sm(.35f*eyeRim,eyeWall,d):root(eyeWall/d)*sm(galeReach,.55f*galeReach,d);
+}
+V cycloneWind(float x,float y,float h){
+ if(params[134]!=9||h>900||h< -1)return {};
+ const float dx=x-params[136],dy=y-params[137],d2=dx*dx+dy*dy;
+ if(d2>=sq(galeReach)||d2<1)return {};
+ const float d=root(d2),t=now(),turn=params[137]<0?-1:1;
+ // Gusts run round with the bands, and hills and houses slow the lowest air.
+ const float gust=1+.2f*sin1(.9f*t+x*.021f)*sin1(.37f*t+y*.017f)+.1f*sin1(2.3f*t+d*.05f);
+ const float blow=cyclonePeak()*cycloneShare(d)*gust*(.72f+.28f*sm(0,60,h))*sm(900,500,h);
+ const float in=.3f*sm(.6f*eyeWall,1.4f*eyeWall,d)*sm(300,60,h),out=root(1-in*in);
+ return V{(-dy*turn*out-dx*in)/d,(dx*turn*out-dy*in)/d,0}*blow;
+}
 // Blast waves, written by public/shockwave.js. A wave is a front that leaves
 // the burst at the speed of sound. The air behind it rushes outward, dies
 // down and flows back a little. Strength counts distance in crater radii.
 struct Shock{float x,y,burst,r,age;};
 struct {float count;Shock wave[8];} shocks;
 API(shockData) float* shockData(){return &shocks.count;}
-bool blowing(){return params[134]==5||params[134]==6||shocks.count>0;}
+bool blowing(){return params[134]==5||params[134]==6||params[134]==9||shocks.count>0;}
 constexpr float soundSpeed=343;
 float shockPeak(float r,float d){float k=mx(.5f,d/r);return mx(0,mn(110,250/(k*root(root(k))))-2);}
 float shockPush(float r,float d){return mn(3.5f,.35f+.0011f*r+.00012f*d);}
@@ -464,6 +484,61 @@ void cyclone(){
   V tint=rand1(i+97)<load.spray?rgb(i%2?0xbdeeff:0x4caec3):
     rand1(i+27)<load.leaf?rgb(i%2?0x71503a:0x709443):rgb(i%2?0x534234:0x888279);
   face(p,p+V{-k*sin1(a),k*cos1(a),k*.22f},p+V{0,0,k*.63f},pack(tint));
+ }
+}
+// The clouds of a hurricane for public/hurricane.js, and what the plain
+// renderer shows of them: a ring of dark sheets where the wall stands.
+struct Cyclone{float on;V base;float force,time,spin,eye,wall,reach;V haze;float fog;};
+Cyclone eyewall;
+bool cycloneVolume;
+API(hurricaneVolume) void setCycloneVolume(int on){cycloneVolume=on;}
+API(hurricaneView) Cyclone* hurricaneView(){return &eyewall;}
+void hurricane(){
+ eyewall.on=0;
+ if(params[134]!=9||params[135]<=0)return;
+ const float x=params[136],y=params[137],away=root(sq(X-x)+sq(Y-y));
+ if(away>galeReach+(cycloneVolume?4000+2*h:600))return;
+ // Its deck hangs over the higher of the land below the eye and the player.
+ static float level;
+ const float want=mx(freeSurface(x,y),params[21]);
+ level=ab(level-want)>400?want:mix(level,want,.02f);
+ if(cycloneVolume){
+  eyewall={params[135],geographic((V{x,y,level}-eye)-cameraTail),force(),now(),y<0?-1.f:1.f,eyeRim,eyeWall,galeReach,haze*(1/255.f),fog(1000)};
+  return;
+ }
+ if(h>1200)return;
+ Placed site;const V foot=site.at(x,y,level-20);
+ const float turn=now()*.05f,day=params[170]?.25f+.75f*grove::daylight:1;
+ for(int ring=2;ring>=0;ring--){
+  const float r=eyeWall-60+ring*150;
+  // Whoever walks through a sheet doesn't see it close to the eye.
+  const float near=sm(25,90,ab(away-r));
+  if(near<.03f)continue;
+  constexpr int around=48,rows=7;
+  V last[rows+1]={};U inks[rows+1]={};float fill[rows+1]={};
+  for(int i=0;i<=around;i++){
+   const float t=TAU*(i%around)/around;
+   V prev={};U prior=0;float full=0;
+   for(int j=0;j<=rows;j++){
+    const float v=float(j)/rows;
+    const float lobe=noise(20+7*cos1(t-turn)+ring*9,20+7*sin1(t-turn)+v*2.3f),puff=noise(50+19*cos1(t-1.4f*turn),50+19*sin1(t-1.4f*turn)+v*6+ring*4);
+    // It leans outward as it rises, and its top is torn.
+    const float wide=r+60*(lobe-.5f)+22*(puff-.5f)+110*v*v;
+    const V p=foot+V{wide*cos1(t),wide*sin1(t),(430+90*ring)*v};
+    const float lit=sat(.12f+.5f*v*v+.75f*(lobe-.45f)+.5f*(puff-.5f));
+    const V tone=mix(mix(rgb(0x3f4853),rgb(0xc3ccd4),lit)*day,haze,.28f);
+    const float dense=near*params[135]*sm(1.05f,.6f,v+.55f*(lobe-.45f)+.3f*(puff-.5f))*(.55f+.45f*sm(.2f,.6f,lobe));
+    const U ink=(pack(tone)&0xffffff)|(U(52+10*sat(dense))<<24);
+    // Code 52 still covers an eighth, so an empty patch is left out.
+    if(i&&j&&full+dense+fill[j]+fill[j-1]>.12f){
+     const V a=modelCam(prev),b=modelCam(last[j-1]),c=modelCam(p),d=modelCam(last[j]);
+     tri(a,b,c,prior,inks[j-1],ink);tri(c,b,d,ink,inks[j-1],inks[j]);
+    }
+    if(j)last[j-1]=prev,inks[j-1]=prior,fill[j-1]=full;
+    prev=p;prior=ink;full=dense;
+   }
+   last[rows]=prev;inks[rows]=prior;fill[rows]=full;
+  }
  }
 }
 struct Front{

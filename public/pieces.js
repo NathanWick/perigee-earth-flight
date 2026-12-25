@@ -117,7 +117,7 @@ const pieces=(()=>{
    if(o.velocity){q.v[2]+=Math.min(2.4,into*.16);q.asleep=false}
    else{const side=(Math.sign(ny*q.v[0]-nx*q.v[1])||(Math.random()<.5?1:-1))*into*.45;q.v[0]+=side*ny;q.v[1]-=side*nx}
   }
-  const wind=alpine.airMoving&&alpine.flow(...q.p,{tall:.5*q.size,mass:q.mass,u:q.v[0],v:q.v[1],dt,dry:true})
+  const wind=(alpine.airMoving||globalThis.slides?.moving)&&alpine.flow(...q.p,{tall:.5*q.size,mass:q.mass,u:q.v[0],v:q.v[1],dt,dry:true})
   if(wind)for(let i=0;i<3;i++)q.v[i]+=wind.go[i]
   const wet=water(m,q.p[0],q.p[1]),under=wet?limit((wet.top-q.p[2])/(.5*q.size)+.5,0,1):0
   if(under){immerse(q.v,dt,under,q.kind.float||.35,.6,g,stream(m,q.p[0],q.p[1]));for(let i=0;i<3;i++)q.w[i]*=Math.exp(-2*under*dt)}

@@ -304,6 +304,7 @@ globalThis.garden=(()=>{
   cost('strikes',()=>globalThis.worldEvents?.step(s,dt,jump))
   cost('strikes',()=>globalThis.shockwave?.step(s,dt,jump))
   cost('wildfire',()=>globalThis.wildfire?.step(s,dt,jump))
+  cost('slides',()=>globalThis.slides?.step(s,dt,jump))
   cost('clouds',()=>globalThis.atmosphere?.sweep?.(s,alpine.hydro(),dt))
   seconds+=dt
   if(seconds>=1||jump)flush()

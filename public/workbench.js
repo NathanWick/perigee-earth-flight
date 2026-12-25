@@ -41,6 +41,7 @@ function describeEdit({op,at,mine},i){
   pos=[x,y];r=Math.abs(Array.isArray(z)?z[0]:z)
   label=['Dig','Fill','Level','Clear','Scorch','River'][k-44]
   kind=['Dug','Raised','Graded','Removed','Removed','Dug'][k-44]
+  if(forge.slipOn?.(op)>=0)label=k===44?'Slide track':'Slide debris'
  }else if(k>=20&&k<=39){
   pos=[x,y]
   r=k<=31?forge.strokeSize(op):k===37?10:k===39?13:[32,38].includes(k)?3:1

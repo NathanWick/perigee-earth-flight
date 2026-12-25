@@ -1513,6 +1513,7 @@ TerrainNode terrainNode(int level,int i,int j,float step,bool paint,bool walking
 // excavations and cave mouths still using their own collision geometry.
 API(walkHeight) float walkHeight(double x,double y){
  int i=__builtin_floor(x*2),j=__builtin_floor(y*2);
+ if(slides::lift(x,y)>0)return elevation(x,y);
  if(highways::lane(x,y)||modified(i>>1,j>>1)||strata::cut(x,y)||hollows::tube(x,y)||framewood::nearby(x,y)||fleet::aboard(x,y))
   return elevation(x,y);
  float u=x*2-i,v=y*2-j;
@@ -3137,7 +3138,7 @@ int refuses(double,double,double,double,float,float,bool,bool plants=true);
 extern "C" int hits(double,double,float,float,int);
 }
 namespace flow {
-struct Here{V air,water;float top,wet,thick;};
+struct Here{V air,water;float top,wet,thick;V mass;float deep,heavy;};
 const Here &at(double,double,float,float);
 V drift(const Here&,float,float);
 V push(const Here&,float,V,float);
@@ -4029,6 +4030,7 @@ API(lampCasters) int lampCasters(double x,double y,double z){
 #include "underground.h"
 #include "solids.h"
 #include "lens.h"
+#include "slides.h"
 #include "flows.h"
 #include "guide.h"
 #include "water-gauge.h"
@@ -4251,9 +4253,9 @@ API(visualPass) int visualPass(int id){
   case 1: if(h<210||wildlifeView::enabled()){Supple rig;fauna();}break;
   case 2: commons::moving();farmland::moving();crossing::draw();{Supple rig;if(params[247])outposts::render();explorers();}dragon::draw();break;
   case 3: titanBegin=count;if(params[252]||params[253]){Supple rig;summits::draw();}titanEnd=count;break;
-  case 4: hollows::draw();rubble();seismic::render();fleet::render();spectacle::draw();wildfire::draw();break;
+  case 4: hollows::draw();rubble();seismic::render();fleet::render();spectacle::draw();wildfire::draw();slides::draw();break;
   // The volumes are small from high up, so they cost little there.
-  case 5: weather::twister.on=0;if(h<=(weather::volume?9000:1200)&&params[134]==6)weather::cyclone();break;
+  case 5: weather::twister.on=0;if(h<=(weather::volume?9000:1200)&&params[134]==6)weather::cyclone();weather::hurricane();break;
   case 6: weather::describeFront();if(h<=1200&&params[134]==5)weather::haboob();break;
   case 7: if(h<=1200){
     if(params[134]==4||params[134]==6)weather::lightning();

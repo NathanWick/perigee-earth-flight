@@ -1649,13 +1649,15 @@ function updateAudio(input,frozen=false){
  const strike=wet*(s.charge||0)
  if(delay>0&&lastFlash<=0&&strike>.05)globalThis.fieldAudio?.play(ac,'thunder',.88+.24*Math.random(),Math.min(1,strike),outsideBus)
  lastFlash=delay
- rumble.level.setTargetAtTime(delay>0?strike*(beds?.ready?.4:1.64)*Math.exp(-delay*.88)*(.7+.27*Math.sin(delay*14)):0,now,.12)
+ // Tonnes of snow or mud on the move are felt as much as heard.
+ const spill=air&&nearGround&&!submerged&&globalThis.slides?.moving?slides.rumble(...alpine.local(s)):null,tumble=spill?spill.loud*(buried?.25:1)*(.8+.13*Math.sin(now*5.3)+.07*Math.sin(now*13.7)):0
+ rumble.level.setTargetAtTime(1.1*tumble+(delay>0?strike*(beds?.ready?.4:1.64)*Math.exp(-delay*.88)*(.7+.27*Math.sin(delay*14)):0),now,.12)
  const flutter=.89+.066*Math.sin(now*1.79)+.041*Math.sin(now*4.23)
  const walking=s.walk&&!s.wings
  // A funnel or a wall of dust roars from where it is, and louder as it nears.
- const storm=nearGround&&!submerged&&alpine.severe&&globalThis.weatherAudio?weatherAudio.gale(...alpine.local(s),alpine.funnel,alpine.dustWall):null
+ const storm=nearGround&&!submerged&&alpine.severe&&globalThis.weatherAudio?weatherAudio.gale(...alpine.local(s),alpine.funnel,alpine.dustWall,alpine.hurricane):null
  const calm=walking?.035:.025,weather=storm?calm+.075*storm.wind:nearGround&&alpine.severe?.095:calm
- const roaring=storm?air*.42*storm.roar*(.82+.12*Math.sin(now*.71)+.06*Math.sin(now*2.9)):0
+ const roaring=(storm?air*.42*storm.roar*(.82+.12*Math.sin(now*.71)+.06*Math.sin(now*2.9)):0)+.3*air*tumble
  squall.level.setTargetAtTime(roaring*recordedLoop('gale',roaring,now,.35,storm?.85+.25*storm.roar:1),now,.35)
  squall.hz.setTargetAtTime(150+(storm?70*storm.roar+22*Math.sin(now*.53):0),now,.4)
  const blowing=air*weather*(.87+(walking?.105:.21)*Math.sin(now*.85))

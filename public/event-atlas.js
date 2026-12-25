@@ -69,17 +69,17 @@ globalThis.eventAtlas=(()=>{
   return now-opened<6000?'It was already going when this world was opened':''
  }
 
- const strikeNames=['','Meteor','Nuclear burst','Volcano','Fire','Tsunami','Tornado','Earthquake','Haboob']
+ const strikeNames=['','Meteor','Nuclear burst','Volcano','Fire','Tsunami','Tornado','Earthquake','Haboob','','Avalanche','Mudslide','Hurricane']
  const strikeText=['','A meteor is on its way down.','The blast, its shock wave and its cloud are running their course.','A volcano is pushing up and throwing out ash.',
-  'Flames are burning what stands here.','A great wave is pushing outward.','A funnel of wind is crossing the land.','The ground is shaking.','A wall of dust is rolling over the land.']
+  'Flames are burning what stands here.','A great wave is pushing outward.','A funnel of wind is crossing the land.','The ground is shaking.','A wall of dust is rolling over the land.','','Snow is about to break loose.','Soaked soil is about to give way.','Gales and rain circle a calm eye. The wind is worst right around it.']
  function strikes(add){
   const world=globalThis.worldEvents
   for(const q of world?.sites||[]){
-   if(q.kind===4&&q.time>=0||q.kind===5&&q.time>1||q.kind===7&&q.time>=0)continue // The fire, wave and quake have their own cards.
+   if(q.kind===4&&q.time>=0||q.kind===5&&q.time>1||(q.kind===7||q.kind===10||q.kind===11)&&q.time>=0)continue // The fire, wave and quake have their own cards.
    const coming=q.time<0,name=q.shower?'Meteor shower':strikeNames[q.kind]
    add({id:'strikes',key:'strike '+q.key,kind:'strike '+q.kind,name:coming?name+' coming in':q.kind===1&&!q.shower?'Meteor impact':name,
     what:q.shower?q.count+' meteors land one after the other.':q.kind===1&&!coming?'The crater is fresh and the dust is settling.':strikeText[q.kind],
-    x:q.x,y:q.y,r:q.r,color:colors[q.kind===6||q.kind===8?'storm':'strike'],age:coming?null:q.age,left:coming?q.until+q.left:q.left,
+    x:q.x,y:q.y,r:q.r,color:colors[q.kind===6||q.kind===8||q.kind===12?'storm':'strike'],age:coming?null:q.age,left:coming?q.until+q.left:q.left,
     dir:q.dir,speed:q.pace,why:q.wild?'It came by itself, out of the sky':q.quick?'You cast it in God mode':'You set it off from the disasters menu',
     note:coming?'Lands in about '+eventWatch.clock(q.until):''})
   }
@@ -100,6 +100,15 @@ globalThis.eventAtlas=(()=>{
    add({id:'wildfire',key:'fire '+f.id,kind:'fire',name:f.name==='Firestorm'?'Firestorm':'Fire',what:f.burning+(f.burning===1?' spot is':' spots are')+' burning'+(f.rained?', and rain is putting it out.':'.'),
     x:f.x,y:f.y,r:f.r,cell:f.size,color:colors.fire,age:f.age,left:f.left,least:true,size:f.burning,dir:speed>.5?f.wind:null,drift:'The wind drives it',
     why:f.cause?'The heat of a '+f.cause+' lit it':f.cast?'You set it off in God mode':'Something hot touched the ground, such as a torch or an impact'})
+  }
+ }
+ function slides(add){
+  if(!globalThis.slides?.active)return
+  for(const e of globalThis.slides.report()){
+   const amount=Math.round(e.volume/100)*100
+   add({id:'slides',key:'slide '+e.id,kind:'slide',name:e.name,what:e.what+(e.moving?' '+amount.toLocaleString('en-US')+' m³ at up to '+Math.round(e.top)+' m/s.':' '+e.depth.toFixed(1)+' m deep at most.'),
+    x:e.x,y:e.y,r:e.r,cell:e.cell,size:e.volume,color:e.color,age:e.age,left:e.left,end:e.moving?'It ends where the slope no longer carries it':'',dir:e.dir,speed:e.moving?e.speed:0,drift:'Gravity pulls it downhill',
+    why:e.cast?'You set it off in God mode':'You set it off from the disasters menu'})
   }
  }
  function clouds(add,at){
@@ -239,7 +248,7 @@ globalThis.eventAtlas=(()=>{
   if(typeof alpine==='undefined'||typeof s==='undefined')return events=[]
   noteEdits(now)
   const at=clock(),found=[],taken=new Set(),add=e=>found.push(e),m=alpine.hydro?.()
-  for(const source of [strikes,storm,quake,fires,lagoon,add=>flows(add,m),add=>puddles(add,m),add=>clouds(add,at)]){
+  for(const source of [strikes,storm,quake,fires,slides,lagoon,add=>flows(add,m),add=>puddles(add,m),add=>clouds(add,at)]){
    try{source(add)}catch(error){console.warn('Event list',error)}
   }
   for(const e of globalThis.eventWatch?.listed()||[]){
@@ -371,7 +380,7 @@ globalThis.eventAtlas=(()=>{
    case 'inlets':return 'One level for the whole basin'
    case 'rivers':return 'One change travelling down the river'
    case 'waves':return e.r?metres(e.r/48)+' squares':''
-   case 'wildfire':return e.cell?metres(e.cell)+' squares':''
+   case 'slides':case 'wildfire':return e.cell?metres(e.cell)+' squares':''
    case 'clouds':return 'One body each'
    case 'storm':return 'One body'
    case 'strikes':case 'crossroads':return 'One body each'
