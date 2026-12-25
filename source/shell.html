@@ -15,11 +15,11 @@
 <link rel="stylesheet" href="./play.css?v=390">
 <link rel="stylesheet" href="./sanctuary.css?v=323">
 <link rel="stylesheet" href="./gallery.css?v=391"><link rel="stylesheet" href="./navigation.css?v=369"><link rel="stylesheet" href="./workbench.css?v=377">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=405">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=415">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin?v=117">
 <link rel="stylesheet" href="./worlds.css?v=237">
 <link rel="stylesheet" href="./fix-desk.css?v=280">
-<link rel="stylesheet" href="./god.css?v=405">
+<link rel="stylesheet" href="./god.css?v=415">
 <link rel="stylesheet" href="./field-guide.css?v=369">
 <link rel="stylesheet" href="./gear.css?v=171">
 <link rel="stylesheet" href="./kits.css?v=283">
@@ -28,7 +28,7 @@
 <link rel="stylesheet" href="./phone.css?v=369"><link rel="stylesheet" href="./pocket.css?v=238">
 <link rel="stylesheet" href="./quest-film.css?v=238">
 <link rel="stylesheet" href="./lessons.css?v=248">
-<link rel="stylesheet" href="./games.css?v=405">
+<link rel="stylesheet" href="./games.css?v=415">
 <link rel="stylesheet" href="./instruments.css?v=195">
 <link rel="stylesheet" href="./button-labels.css?v=267">
 <link rel="stylesheet" href="./phone-screen.css?v=404">
@@ -631,7 +631,7 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
-  <article data-release="405">
+  <article data-release="415">
    <h3>Make games and share them</h3>
    <p>nomanscraft.com/games is a new page full of games that run in this world. Pick one and it starts around you. Or make your own: describe your idea to an AI assistant, try what it writes and add it to the list with a link for your friends. Games can bring their own 3D models, tunes, screens, buttons and even their own gravity. In the world you find them in the quick wheel under Games, then Games by players. Three new games show what is possible: Moonberry farm, a week of tilling, sowing and selling seen from above. Hunter's lodge, with orders to fill and few rounds. And Tin war, where you hold a bunker with grenades and air strikes. A game leaves what you built and your land as they are.</p>
    <h3>New creatures without a new build</h3>
@@ -645,6 +645,12 @@
    <p>The music is now made of clocks, wind and the voices of Titans, put together while you play. The closer you are to a Titan or a tornado, the quicker the clock, the more clocks join in and the more often the Titans speak. In quiet places it is sparse, with a softer tick, and leaves long pauses.</p>
    <p>In space you hear deep drums, wood and low chanting, which quicken as you fall towards a planet.</p>
    <p>Before a bomb or a meteor you hear only light ticks. The last three seconds are silent.</p>
+  </article>
+  <article data-release="405">
+   <h3>Running and hills feel right again</h3>
+   <p>You are now strong enough for any ground. Walking, running and sprinting keep their full speed up and down hills, on snowy mountainsides and through bushes, and pushing uphill never slides you back. Wind and flowing water move you far less while you walk. You still fall off cliffs, bump into walls and trees, slide if you stand still on a very steep slope, and take real staircases at a pace the legs can follow.</p>
+   <p>Legs no longer fly about. At a run the stride flows over the ground, and a boot that has to be somewhere else gets there smoothly instead of jumping.</p>
+   <p>Technically: steep hillsides counted as staircases, both for the speed (<code>treads</code>) and for the legs (<code>walkTread</code>), and running by default made that show everywhere. The slowdowns for hills, bushes and most rocks are gone, planned footholds are for walking only, and one function (<code>settleBoots</code>) joins the stride, footholds, stairs and climbs. <code>source/test-hills.mjs</code> runs, sprints and walks over hills of every steepness so this can't come back.</p>
   </article>
   <article data-release="404">
    <h3>All your tools on one wheel</h3>
@@ -3271,7 +3277,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./hud-room.js?v=377"></script>
 <script src="./chart.js?v=395"></script>
 <script src="./auto-graphics.js?v=231"></script>
-<script src="./boot.js?v=405"></script>
+<script src="./boot.js?v=415"></script>
 <script src="./astronomy.min.js"></script>
 <script src="./sky-time.js?v=336"></script>
 <script src="./climate.js?v=309"></script>
@@ -3282,7 +3288,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./ocean.js?v=171"></script>
 <script src="./content-registry.js?v=171"></script>
 <script src="./highways.js?v=171"></script>
-<script src="./universe.js?v=405"></script><script src="./drop-pod.js?v=396"></script>
+<script src="./universe.js?v=415"></script><script src="./drop-pod.js?v=396"></script>
 <script src="./regolith.js?v=295"></script><script src="./scene.js?v=390"></script>
 <script src="./wild.js?v=171"></script>
 <script src="./ground-detail.js?v=377"></script><script src="./mountainside.js?v=366"></script>
@@ -3304,12 +3310,12 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./collapse.js?v=403"></script>
 <script src="./enhanced.js?v=360"></script><script src="./sward.js?v=344"></script>
 <script src="./boot-dust.js?v=403"></script><script src="./footprints.js?v=335"></script>
- <script src="./upscale.js?v=332"></script><script src="./alpine.js?v=405"></script>
+ <script src="./upscale.js?v=332"></script><script src="./alpine.js?v=415"></script>
 <script src="./ecology.js?v=282"></script>
-<script src="./signals.js?v=334"></script><script src="./moment.js?v=405"></script>
-<script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=341"></script><script src="./field-audio.js?v=338"></script><script src="./blast-audio.js?v=348"></script><script src="./weather-audio.js?v=338"></script><script src="./wild-voices.js?v=335"></script><script src="./wild-calls.js?v=335"></script><script src="./audio/score.js?v=405"></script><script src="./music.js?v=405"></script>
+<script src="./signals.js?v=334"></script><script src="./moment.js?v=415"></script>
+<script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=341"></script><script src="./field-audio.js?v=338"></script><script src="./blast-audio.js?v=348"></script><script src="./weather-audio.js?v=338"></script><script src="./wild-voices.js?v=335"></script><script src="./wild-calls.js?v=335"></script><script src="./audio/score.js?v=415"></script><script src="./music.js?v=415"></script>
 <script src="./instruments.js?v=334"></script>
-<script src="./flight.js?v=405"></script>
+<script src="./flight.js?v=415"></script>
 <script src="./scene-veil.js?v=285"></script>
 <script src="./divine.js?v=364"></script>
 <script src="./lives.js?v=355"></script>
@@ -3317,8 +3323,8 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./world-bestiary.js?v=351"></script>
 <script src="./tracking.js?v=244"></script>
 <script src="./lunar.js?v=271"></script>
-<script src="./foot-pace.js?v=399"></script><script src="./expedition.js?v=405"></script>
-<script src="./forge.js?v=405"></script>
+<script src="./foot-pace.js?v=399"></script><script src="./expedition.js?v=415"></script>
+<script src="./forge.js?v=415"></script>
 <script src="./ship.js?v=78"></script>
 <script src="./ship-interior.js?v=286"></script><script src="./cabin.js?v=390"></script><script src="./ship-trips.js?v=286"></script>
 <script src="./reserves.js?v=369"></script>
@@ -3332,10 +3338,10 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./crew-motion.js?v=372"></script><script src="./session.js?v=372"></script><script src="./coop.js?v=390"></script>
 <script src="./crew-water.js?v=142"></script>
 <script src="./rafts.js?v=334"></script>
-<script src="./joinery.js?v=405"></script><script src="./build-check.js?v=405"></script><script src="./build-plan.js?v=405"></script><script src="./build-picture.js?v=405"></script>
+<script src="./joinery.js?v=415"></script><script src="./build-check.js?v=415"></script><script src="./build-plan.js?v=415"></script><script src="./build-picture.js?v=415"></script>
 <script src="./timber-physics.js?v=351"></script>
 <script src="./aim-dock.js?v=207"></script>
-<script src="./builder.js?v=405"></script>
+<script src="./builder.js?v=415"></script>
 <script src="./market-place.js?v=174"></script>
 <script src="./crops.js?v=354"></script>
 <script src="./ponds.js?v=378"></script>
@@ -3344,13 +3350,13 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./crossroads.js?v=393"></script>
  <script src="./commons.js?v=385"></script>
 <script src="./village-doors.js?v=351"></script>
-<script src="./camp.js?v=405"></script>
-<script src="./controller.js?v=405"></script>
+<script src="./camp.js?v=415"></script>
+<script src="./controller.js?v=415"></script>
 <script src="./admin.js?v=179"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=336"></script><script src="./traffic.js?v=351"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=333"></script><script src="./routines.js?v=351"></script><script src="./characters.js?v=350"></script><script src="./townsfolk.js?v=350"></script><script src="./tamarack.js?v=372"></script><script src="./wayside.js?v=384"></script><script src="./marksman.js?v=403"></script><script src="./jobs.js?v=354"></script><script src="./holidays.js?v=354"></script><script src="./trail.js?v=405"></script><script src="./titan-air.js?v=405"></script><script src="./titan-moves.js?v=398"></script><script src="./giants.js?v=405"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=391"></script><script src="./tool-wheel.js?v=404"></script><script src="./phone-screen.js?v=404"></script><script src="./clear-hands.js?v=369"></script><script src="./spawn.js?v=380"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=333"></script><script src="./workbench.js?v=321"></script><script src="./play.js?v=391"></script><script src="./flood.js?v=405"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=405"></script>
+<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=336"></script><script src="./traffic.js?v=351"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=333"></script><script src="./routines.js?v=351"></script><script src="./characters.js?v=350"></script><script src="./townsfolk.js?v=350"></script><script src="./tamarack.js?v=372"></script><script src="./wayside.js?v=384"></script><script src="./marksman.js?v=403"></script><script src="./jobs.js?v=354"></script><script src="./holidays.js?v=354"></script><script src="./trail.js?v=415"></script><script src="./titan-air.js?v=415"></script><script src="./titan-moves.js?v=398"></script><script src="./giants.js?v=415"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=391"></script><script src="./tool-wheel.js?v=404"></script><script src="./phone-screen.js?v=404"></script><script src="./clear-hands.js?v=369"></script><script src="./spawn.js?v=380"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=333"></script><script src="./workbench.js?v=321"></script><script src="./play.js?v=391"></script><script src="./flood.js?v=415"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=415"></script>
 <script src="./rest-shapes.js?v=380"></script><script src="./field-items.js?v=344"></script>
 <script src="./submarine.js?v=377"></script>
-<script src="./bodies.js?v=334"></script><script src="./pieces.js?v=405"></script><script src="./crumple.js?v=351"></script><script src="./buggy.js?v=388"></script><script src="./parkour.js?v=387"></script><script src="./journeys.js?v=351"></script>
+<script src="./bodies.js?v=334"></script><script src="./pieces.js?v=415"></script><script src="./crumple.js?v=351"></script><script src="./buggy.js?v=388"></script><script src="./parkour.js?v=405"></script><script src="./journeys.js?v=351"></script>
 <script src="./sandbox.js?v=179"></script>
 <script src="./survey.js?v=279"></script>
 <script src="./event-watch.js?v=377"></script>
@@ -3371,8 +3377,8 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./god.js?v=382"></script>
 <script src="./quest-film.js?v=326"></script>
 <script src="./lessons.js?v=404"></script>
-<script src="./game-check.js?v=405"></script><script src="./cast-body.js?v=405"></script><script src="./cast-skills.js?v=405"></script><script src="./cast-check.js?v=405"></script><script src="./cast-mind.js?v=405"></script><script src="./game-screen.js?v=405"></script><script src="./game-blasts.js?v=405"></script><script src="./game-list.js?v=405"></script><script src="./game-icons.js?v=405"></script><script src="./game-cast.js?v=405"></script><script src="./games.js?v=405"></script><script src="./cast-book.js?v=405"></script><script src="./game-portal.js?v=405"></script>
-<script src="./builds.js?v=405"></script>
+<script src="./game-check.js?v=415"></script><script src="./cast-body.js?v=415"></script><script src="./cast-skills.js?v=415"></script><script src="./cast-check.js?v=415"></script><script src="./cast-mind.js?v=415"></script><script src="./game-screen.js?v=415"></script><script src="./game-blasts.js?v=415"></script><script src="./game-list.js?v=415"></script><script src="./game-icons.js?v=415"></script><script src="./game-cast.js?v=415"></script><script src="./games.js?v=415"></script><script src="./cast-book.js?v=415"></script><script src="./game-portal.js?v=415"></script>
+<script src="./builds.js?v=415"></script>
 <script src="./marine-life.js?v=171"></script>
 <script src="./field-guide.js?v=369"></script>
 <script src="./kits.js?v=171"></script>
