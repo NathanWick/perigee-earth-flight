@@ -36,6 +36,26 @@ for(const [name,input] of [['walk',{forward:1}],['run',{forward:1,boost:true,jog
  console.log(name+' uphill: speed changes between two pictures up to '+a.toFixed(2)+' m/s, blended '+b.toFixed(2))
  assert(a<b*1.12+.03,name+': the view is rougher on hills, '+a+' for '+b)
 }
+// At the fastest sprint on foot the height stays calm too. It once left the
+// soft lens at 18 m/s and came back below it, on every hill.
+{
+ const jolts=[]
+ for(const [x,y,yaw] of hills){
+  start(x,y,yaw);let was,pace,top=0
+  for(let i=0;i<300;i++){
+   const dt=[1,.8,1.3,.9,2,.5,1,.5][i%8]/100
+   s.accumulator+=dt
+   while(s.accumulator+1e-12>=DT){g.walkStep(s,{forward:1,boost:true,quick:true,runBoost:2});s.accumulator-=DT}
+   if(s.scramble||s.jump>0){was=pace=null;continue}
+   const p=g.walkingView(s),h=g.alpine.height(p)+p.h,go=was==null?null:(h-was)/dt
+   if(go!=null&&pace!=null&&i>50)jolts.push(Math.abs(go-pace))
+   was=h;pace=go
+  }
+ }
+ const worst=at(jolts,.99)
+ console.log('full sprint uphill: the height changes speed by up to '+worst.toFixed(2)+' m/s between two pictures')
+ assert(worst<5,'the view jolts at a full sprint, '+worst)
+}
 // And a press still shows whole, from the first tick on.
 start(0,-60,1)
 for(let i=0;i<30;i++)g.walkStep(s,{})

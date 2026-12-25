@@ -217,6 +217,9 @@ const follows=gap=>gap>=0&&gap<.02
 // is carried on by `lead` of a tick, instead of being shown late. A fast step
 // near something solid is carried on less, so the eye cannot reach into it.
 const lead=(step,reach)=>step>reach?reach/step:1
+// Up to this pace the lens rides softly over the ground. Where that ends it
+// drops to its bare height at once, so no sprint on foot may cross it.
+const lensPace=40
 // Boots that are set down on planned treads keep to the ticks, and so does a
 // climb. That takes ten ticks, or longer at a run, 4 mm a tick at most. The
 // way back takes fifty. Any faster and a runner would seem to leap.
@@ -266,7 +269,7 @@ function walkStep(s,input){
  let a=footFrames.get(s)
  if(!a){a={};footFrames.set(s,a)}
  const continuous=a.t===s.time&&a.endLat===s.lat&&a.endLon===s.lon&&a.body===s.body&&a.feet===s.feet
- const walking=onFoot(s)&&s.v<18
+ const walking=onFoot(s)&&s.v<lensPace
  const feet=walking?(continuous?a.floor:walkFloor(s)):s.feet,up=s.jump
  a.lat=s.lat;a.lon=s.lon;a.height=up;a.crouch=s.crouch||0;a.phase=s.stride||0;a.bob0=a.bob||0;a.lope0=a.lope||0
  const yaw=s.yaw,tilt=s.tilt,rover=s.rover,chassis=rover?.z
@@ -298,7 +301,7 @@ function walkStep(s,input){
  // Track the change in support in world metres, including the first
  // step off plain terrain. A drop can transfer floor height into jump
  // in one tick. Follow that ballistic motion directly, never filter it twice.
- const active=walking&&onFoot(s)&&s.v<18
+ const active=walking&&onFoot(s)&&s.v<lensPace
  const floor=active?walkFloor(s):s.feet
  const rise=floor-feet
  // A short drop onto a verified tread is a grounded transfer. forge.move
@@ -370,7 +373,10 @@ function walkingView(s){
  const a=footFrames.get(s)
  if(!a||a.t!==s.time||a.endLat!==s.lat||a.endLon!==s.lon||s.climb||s.trip||s.body!==a.body||
     Math.abs(s.lon-a.lon)>.001||Math.abs(s.lat-a.lat)>.001)return view(s)
- const flying=s.jump>0||a.height>0,floor=flying?a.rise:0,rise=a.air?s.jv*DT:s.jump-a.height+floor
+ const flying=s.jump>0||a.height>0,floor=flying?a.rise:0,climbing=a.air&&flying&&s.feet==null&&!s.rover&&typeof alpine!=='undefined'&&alpine.height
+ // Over open ground the height counts from the land below, so its slope belongs
+ // to the climb: a runner leaves the ground with the rise of the hill.
+ const rise=climbing?s.jump-a.height+alpine.height(s)-alpine.height({__proto__:s,lat:a.lat,lon:a.lon}):a.air?s.jv*DT:s.jump-a.height+floor
  const reach=.12+.25*Math.max(0,s.jump||0),step=Math.hypot((s.lat-a.lat)*R,(s.lon-a.lon)*R*Math.cos(s.lat),rise)
  const t=sat(s.accumulator/DT),ahead=mix(a.ahead0,a.ahead,t),f=t+(a.leap?0:lead(step,reach)*ahead)
  // A fall ends on the ground, not a little below it. Wheels rise and fall in
@@ -385,7 +391,7 @@ function walkingView(s){
  const near=!s.rover&&!a.air&&!a.leap&&Number.isFinite(a.floor)&&s.feet===a.feet,base=mix(a.height,s.jump,t)
  const up=near?Math.max(mix(a.up0,a.up,t)*ahead,flying?-base:-1):0
  q.jump=near?base:on?s.jump+rise*on:mix(a.height,s.jump,v);q.crouch=mix(a.crouch,s.crouch||0,f)
- if(on&&a.air&&s.feet==null&&typeof alpine!=='undefined'&&alpine.height)q.jump+=alpine.height(s)-alpine.height(q)
+ if(on&&flying&&a.air&&s.feet==null&&typeof alpine!=='undefined'&&alpine.height)q.jump+=alpine.height(s)-alpine.height(q)
  if(flying)q.jump=Math.max(0,q.jump)
  q.time=s.time-(1-f)*DT
  if(s.rover&&s.third&&a.slope&&a.slope.every(Number.isFinite)){
