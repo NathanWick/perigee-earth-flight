@@ -163,5 +163,5 @@ globalThis.aiming=(()=>{
   }
   return null
  }
- return {see,ray,sight,line,box,beside,favour,spread,grip,apart,meet,judge,clear,cost,slack,pick,recall,remember,forget:()=>last.clear()}
+ return {see,ray,sight,line,box,middle,beside,favour,spread,grip,apart,meet,judge,clear,cost,slack,pick,recall,remember,forget:()=>last.clear()}
 })()

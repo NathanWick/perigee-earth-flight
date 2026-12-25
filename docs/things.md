@@ -40,6 +40,16 @@ Do not write an aim check for a kind. `public/aiming.js` decides what the player
 - The rifle is exact and asks `solidRay`. Building places wood by its own finer rules, and asks only for the cost.
 - Test: `source/test-aiming.mjs`. Tests that load camp.js, buggy.js, field-items.js, cargo.js or another file that picks also load aiming.js.
 
+## Held from afar
+
+`things.loose(line, far)` lists whatever lies loose along a line of sight, of every kind, for `public/lodestone.js` (the gravity beam) or anything else that moves things without touching them. A kind joins in with one `loose(line, far)` that returns rows:
+
+- `key`, `name`, `kg` and an outline as in "Pointing at things". `things.beside(line, far, x, y, z, r)` tells whether it is near the line at all.
+- `hold()` wakes it and returns its body, or nothing when it will not come: `{kind, alive(), at(), velocity(), push([x, y, z]), pull(), meets}`. `push` adds metres per second, `pull` is the fall it feels, `meets` says that its own physics already strikes people, animals and walls.
+- The owner keeps the body, its fall, its contacts and what is saved. The beam only pushes. Never move or save a thing anywhere else.
+- Now: logs, planks and small free builds and felled trees (camp.js), vehicles and parked cars (buggy.js), loose vehicle parts (pieces.js), stones, rocks, items and dead animals (field-items.js), shop goods (cargo.js), balls and other game pieces (games.js). In shared worlds what is not shared yet stays out of the list.
+- Test: `node source/test-lodestone.mjs`.
+
 ## What things are and what they are made of
 
 `public/kinds.js` is the one list. `materials` holds weight, whether it burns, its noise and how it ages. `list` holds one row for each kind: a tree, a bench, a parked car, a stick to pick up. No code may ask for a name or compare a number: read the row (`kinds.street[t.what]`, `kinds.loose[o.kind]`, `kinds.list.bench`).
@@ -119,8 +129,9 @@ What a material does in a fire is `burns` in `kinds.materials`. No fire, bomb or
 - `becomes`: what a kind of `kinds.js` turns into, by what was done to it: `tree:{felled:{log:{per:3,least:3}}}` is one log for every 3 m and never fewer than 3. A thing of the street that is `cleared` away pays by its own row. Without a row it gives nothing.
 - `recipes`, `builds`, `campfire`: what can be made, and what it `needs`. Any mix of goods is a price, and cancelling gives all of it back. The place of a row in `builds` is saved in every world, so only add at the end.
 - `sources(good)`: every way to come by a good, read from those lists. The pinned recipe (`public/recipe-pin.js`) asks it, so a new good, yield or recipe can be pinned and leads somewhere without another word. A new kind of thing worth looking for needs a row in `sought` and a line in `fieldSurvey` in field-guide.js, which does the searching. Goods kept elsewhere may offer `kept.near()`, the nearest place, or `near(type)` in `harvest.join`.
+- `cook: true`: goods that can be cooked and eaten at a campfire, under Backpack › Catch. `mark` is the second colour of their picture.
 - `join(name, row)`: goods that somebody else keeps. A harvest stays in the garden's basket and the farms' own, with their own saves, and joins with `kept: {count, take, add, room}`. It can then be sold, bought and asked for by a recipe (`needs: {Wheat: 2}`) like the rest. The next thing with a store of its own joins the same way.
-- `deal(row, who, what, times)`: the one rule for anything that changes hands. A holder is anything with `count`, `take`, `add` and `room`, and `holder(has, room)` makes a plain one. See docs/games.md, "Who gives what to whom".
+- `deal(row, who, what, times)`: the one rule for anything that changes hands. A holder is anything with `count`, `take`, `add` and `room`, and `holder(has, room)` makes a plain one. `lost` says what of it goes nowhere, `every` how long one exchange takes, and a `fine` row is for what flows instead of being counted. See docs/games.md, "Who gives what to whom".
 - `bindings`: two loose things tied together on a table.
 
 In `camp.js`, `gain` and `lose` are the only ways goods come and go, `affords` and `pay` handle a price, and `collect` pays for an edit once and lets undo take it back. `source/test-makings.mjs` holds today's numbers still.

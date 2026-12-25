@@ -620,6 +620,10 @@ const games=globalThis.games=(()=>{
  // Outlines for things.js: each actor is a ball, as a short upright column.
  const outlines=(x,y,r)=>casts().flatMap(c=>c===cast&&run.over?[]:c.actors).filter(a=>!a.gone&&!a.holder&&a.def.solid!==false&&!a.def.passes&&!a.def.carried&&Math.hypot(a.p[0]-x,a.p[1]-y)<r+a.r).map(a=>(
   {kind:'actor',id:a.id,actor:true,tags:a.tags,name:a.def.name,x:a.p[0],y:a.p[1],z:a.p[2]-a.r*.8,h:a.r*1.6,r:a.r*.9,mass:a.def.fixed?Infinity:a.kg,velocity:[a.v[0],a.v[1]],strike(nx,ny,j){if(!a.def.fixed){a.v[0]+=nx*j/a.kg;a.v[1]+=ny*j/a.kg;a.asleep=false}}}))
+ // What a beam can hold of them: whatever has weight and no will of its own.
+ const loose=(line,far)=>!cast||run?.over?[]:cast.actors.filter(a=>!a.gone&&!a.holder&&!a.guest&&!a.def.fixed&&!a.mind&&a.def.weight&&a.def.beast===undefined&&things.beside(line,far,...a.p,a.r)).map(a=>(
+  {key:a,name:a.def.name||'Thing',kg:a.kg,ball:[...a.p,a.r*.9],foot:a.p[2]-a.r,hold:()=>({kind:'actor',meets:true,alive:()=>!a.gone&&!a.holder&&!!cast?.actors.includes(a),
+   at:()=>[...a.p],velocity:()=>[...a.v],pull:()=>physicalBodies.gravity()*a.def.weight,push(d){a.asleep=false;a.v=a.v.map((n,i)=>n+d[i])}})}))
  function tell(text,tone='',ms=5000){said={text,tone,until:performance.now()+ms}}
  function deafen(){for(const off of ears)off();ears=[]}
  function finish(){
@@ -787,5 +791,5 @@ const games=globalThis.games=(()=>{
   }
  }
  const button=$('openGames');if(button)button.onclick=()=>{menu(false);open()}
- return {around,ring,cased,host,dismiss,drop,open,start,stop,before,why,art,step,frame,madeOf,allows,swing,rein,pen,mutes,bars,key,pad:padded,primary,perform,get laws(){return laws},get offers(){return offers.map(q=>({id:q.a.id,name:q.name,on:q.o?.kind}))},answer:i=>screen()?.choose(i),get penned(){return penned()},marks,get leads(){return leads},outlines,aimed,shot,slash,bring,populate,find,get made(){return made},get rows(){return rows3d()},get cast(){return cast},get trace(){return run?.trace||[]},list:gameList,get active(){return run&&{id:run.game.id,mode:run.mode?.id,vars:{...run.vars},left:run.left,over:run.over,section:run.part,asking:run.asking}}}
+ return {around,ring,cased,host,dismiss,drop,open,start,stop,before,why,art,step,frame,madeOf,allows,swing,rein,pen,mutes,bars,key,pad:padded,primary,perform,get laws(){return laws},get offers(){return offers.map(q=>({id:q.a.id,name:q.name,on:q.o?.kind}))},answer:i=>screen()?.choose(i),get penned(){return penned()},marks,get leads(){return leads},outlines,loose,aimed,shot,slash,bring,populate,find,get made(){return made},get rows(){return rows3d()},get cast(){return cast},get trace(){return run?.trace||[]},list:gameList,get active(){return run&&{id:run.game.id,mode:run.mode?.id,vars:{...run.vars},left:run.left,over:run.over,section:run.part,asking:run.asking}}}
 })()
