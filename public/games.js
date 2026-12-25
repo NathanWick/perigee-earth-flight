@@ -251,7 +251,7 @@ const games=globalThis.games=(()=>{
   const plan=narration(game,mode);plan.unseen=!!mode.camera
   if(book?.changes?.length){castBook.alter(book);alters=true}
   if((plan.controls||game.sections||game.acts||mode.acts)&&!afoot()){notify('Stand on the ground first');return false}
-  if(game.event)travelTo(game.event)
+  if(game.event)travelTo(game.event,game.scene?.town)
   settleIn(plan,game,mode)
   const scene=(game.scene||game.narrator||mode.narrator)&&cased(game.scene||{},book);fallen=[]
   if(scene)cast=createCast(scene,around,heard,Math.random()*4294967296,plan)
@@ -271,11 +271,15 @@ const games=globalThis.games=(()=>{
   draw();return true
  }
  // A simulation takes the player to where and when it happened.
- function travelTo(q){
+ function travelTo(q,town){
   setGeo(s,q.at[0]*Math.PI/180,q.at[1]*Math.PI/180,s.yaw,0)
   const m=alpine.hydro(),[x,y]=alpine.local(s)
+  // A town of the scene stands before anybody looks at the place.
+  if(town&&globalThis.simWorld)globalThis.townsite?.open(town,[x,y])
   Object.assign(s,{feet:m.terrainLevel(x,y),v:0,east:0,north:0,jump:0,jv:0,storm:null,climate:gameCheck.skies[q.weather]||0,time:s.time})
   if(skyRules.calm)skyRules.set(s,'calm',false,true)
+  // The sun stands where it stood, also in a world that keeps it at noon.
+  skyRules.set(s,'dayLock',false,true)
   skyTime.set(Date.parse(q.date),1,false,true)
  }
  // The frame, the opening shots and whose eyes these are.
@@ -563,6 +567,9 @@ const games=globalThis.games=(()=>{
    if(!globalThis.simWorld||!globalThis.worldEvents?.stage)return false
    struckBy=worldEvents.stage({kind:o.strike,x,y,power:o.power,heading:(o.heading||0)*Math.PI/180,pace:o.pace,wide:o.wide,life:o.life,high:o.high,fuse:o.fuse,kilotons:o.kilotons,clock:(from=>()=>told-from)(told)});return struckBy
   },
+  dim:(share,over,tint)=>globalThis.vantage?.dim(share,over,tint),
+  // Fire in the town of the scene.
+  burn:(share,over)=>globalThis.townsite?.burn(share,over),
   calm(){if(struckBy)worldEvents.stop();struckBy=false},
   // Only a storm that is near enough moves a game's things, or the wave of a
   // bomb that the simulation set off.
@@ -683,7 +690,7 @@ const games=globalThis.games=(()=>{
    if(a.def.person===undefined||a.gone||a.holder?.def.inside)continue
    const v=Math.hypot(a.v[0],a.v[1]),tall=a.def.size;a.pace=(a.pace||0)+(Math.min(1,v/2.45/tall)-(a.pace||0))*(1-Math.exp(-16*dt));a.steps=((a.steps||0)+dt*v*4.25/tall)%(2*Math.PI)
    a.flat=Math.max(0,Math.min(1.54,(a.flat||0)+(a.aloft?6:-2)*dt))
-   if(Math.hypot(a.p[0]-x,a.p[1]-y)<300)list.push({look:a.def.person,x:a.p[0],y:a.p[1],z:a.p[2]-a.def.hover,a:Math.atan2(a.axes[0][1],a.axes[0][0]),phase:a.steps,gait:a.flat>.01?-a.flat:a.pace})
+   if(Math.hypot(a.p[0]-x,a.p[1]-y)<300)list.push({look:a.def.person,x:a.p[0],y:a.p[1],z:a.p[2]-a.def.hover,a:Math.atan2(a.axes[0][1],a.axes[0][0]),phase:a.steps,gait:a.flat>.01?-a.flat:a.def.pose&&a.pace<.05?gameCheck.poses.indexOf(a.def.pose)+2:a.pace})
   }
   return list
  }
@@ -694,7 +701,7 @@ const games=globalThis.games=(()=>{
  }
  const looks={rock:8,crate:9,bolt:10,drone:11,camp:12,bell:13,walker:14,lantern:15}
  // The same rows that loose parts use, for the engine to draw.
- const rows3d=()=>beamRows().concat(casts().flatMap(c=>c.actors.filter(a=>(a.def.model||looks[a.def.look])&&!a.holder?.guest&&!a.holder?.def.inside).flatMap(a=>a.def.model?solidsOf(a,c.clock):({kind:{id:looks[a.def.look]},p:a.p,axes:a.axes,size:a.def.size??a.r,paint:a.lit>c.clock?0xffffff:a.def.paint||0,style:looks[a.def.look]>12?Math.floor((c.clock*.5+a.seed*.13)*64)%64:a.seed%64}))))
+ const rows3d=()=>(globalThis.townsite?.step(),beamRows()).concat(casts().flatMap(c=>c.actors.filter(a=>(a.def.model||looks[a.def.look])&&!a.holder?.guest&&!a.holder?.def.inside).flatMap(a=>a.def.model?solidsOf(a,c.clock):({kind:{id:looks[a.def.look]},p:a.p,axes:a.axes,size:a.def.size??a.r,paint:a.lit>c.clock?0xffffff:a.def.paint||0,style:looks[a.def.look]>12?Math.floor((c.clock*.5+a.seed*.13)*64)%64:a.seed%64}))))
  // What an actor is made of: one that looks like an animal is flesh.
  const madeOf=def=>def.beast===undefined&&def.person===undefined?'stone':'flesh'
  // Every tool asks this, so it says what it met, like all kinds in things.js.
@@ -736,7 +743,7 @@ const games=globalThis.games=(()=>{
  function unset(over=false){
   // The picture stays as it is under the words at the end.
   if(over){globalThis.vantage?.say('')}
-  else{globalThis.vantage?.clear();around.calm()}
+  else{globalThis.vantage?.clear();globalThis.townsite?.close();around.calm()}
   if(pulled!=null)physicalBodies.pull=pulled
   pulled=null
   if(cleared&&typeof skyRules!=='undefined')skyRules.set(s,'calm',false,true)

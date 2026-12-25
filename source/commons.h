@@ -6,7 +6,7 @@ extern U revision;
 #include "heaps.h"
 namespace commons {
 constexpr int cells=12,grid=96,capacity=98304,maxLinks=393216,maxSites=16;
-constexpr int cityGround=999;
+constexpr int cityGround=999,quarterGround=998;
 struct Site {float x,y,z,w,d,margin;U color;};
 Site sites[maxSites];
 int nSites;
@@ -82,6 +82,7 @@ float radius(const framewood::Timber& q){
 }
 float distance2(float x,float y,int s){return mx(ab(x-sites[s].x),ab(y-sites[s].y));}
 int which(float x,float y){
+ if(quarter::on&&!planet::id&&quarter::tame(x,y))return quarterGround;
  if(!ready)return -1;
  if(distance2(x,y,0)<174)return 0;
  if(distance2(x,y,1)<174)return 1;
@@ -144,6 +145,7 @@ float grade(float x,float y,float z){
 V landscape(float x,float y,V base){
  int k=which(x,y);
  if(k<0||impactArea(x,y))return base;
+ if(k==quarterGround)return quarter::ground(x,y,base);
  // The dragon's site lies on the square and keeps its paving.
  if(k==cityGround||(k>1&&metro::inside(x,y)))return metro::paving(x,y)*(.9f+.18f*noise(x*.42f,y*.42f));
  if(k>=maxSites){
@@ -261,7 +263,7 @@ int local(float x,float y){
  return link;
 }
 float floor(float x,float y,float below,float ground){
- ground=heaps::floor(x,y,below,fleet::floor(x,y,below,metro::floor(x,y,below,ground)));
+ ground=heaps::floor(x,y,below,quarter::floor(x,y,below,fleet::floor(x,y,below,metro::floor(x,y,below,ground))));
  for(int i=local(x,y);i;i=next[i]){
   float a,b;
   if(parts[piece[i]].interval(x,y,a,b)&&b<=below+.0001f)ground=mx(ground,b);
@@ -269,7 +271,7 @@ float floor(float x,float y,float below,float ground){
  return ground;
 }
 float ceiling(float x,float y,float feet,float sky){
- sky=heaps::ceiling(x,y,feet,fleet::ceiling(x,y,feet,metro::ceiling(x,y,feet,sky)));
+ sky=heaps::ceiling(x,y,feet,quarter::ceiling(x,y,feet,fleet::ceiling(x,y,feet,metro::ceiling(x,y,feet,sky))));
  for(int i=local(x,y);i;i=next[i]){
   float a,b;
   if(parts[piece[i]].interval(x,y,a,b)&&b>feet+.001f)sky=mn(sky,a);

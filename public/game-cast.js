@@ -412,6 +412,10 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
    o.after?later.push({time:clock+value(o.after),go}):go()
   },
   calm(){world.calm?.()},
+  // The picture goes dark or white, and clears again.
+  dim(o,f,value){world.dim?.(value(o.dim),value(o.over??.5),o.tint)},
+  // Fire goes through the fallen houses of the scene's town.
+  burn(o,f,value){world.burn?.(o.burn,value(o.over??60))},
   change(o,f){const a=f.actors?.[o.change];if(a)turn(a,o.to)},
   // A name for what happens now, listed with the storms and floods.
   event(o,f,value,fill){

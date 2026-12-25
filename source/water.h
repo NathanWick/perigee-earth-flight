@@ -157,6 +157,7 @@ bool resolve(Node &a,U &flowStamp,float x,float y,bool fresh,bool fine,bool regi
  // A pond lies still and has a colour of its own.
  if(fresh)if(auto p=ponds::at(x,y))if(p->n)if(const float d=ponds::edge(*p,x,y);d<6)
   a.ink=float(pack(ponds::tint(*p,x,y,mn(-.1f,d),noise(.13f*x,.13f*y),0))&0xffffff);
+ if(fresh&&quarter::near(x,y))a.ink=float(pack(quarter::water(x,y,{}))&0xffffff);
  if(a.ink>0)a.local=!a.wide;
  if(flow.depth>0){
   a.current=runoff::current(x,y,z);

@@ -39,7 +39,7 @@ int olds[8192][3],nOlds;
 void forget(){salt+=64;}
 // What the answers were taken from. Rivers move, towns and roads arrive.
 U state(){
- return salt+U(watershed::mark())*0x9e3779b1u+U(landform::on)*2+U(commons::ready)*4+U(commons::nSites)*0x10001u+U(metro::ready)*8+U(highways::size)*0x6b43u+U(raceway::enabled)*16;
+ return salt+U(watershed::mark())*0x9e3779b1u+U(landform::on)*2+U(commons::ready)*4+U(commons::nSites)*0x10001u+U(metro::ready)*8+U(highways::size)*0x6b43u+U(raceway::enabled)*16+quarter::stamp*0x2c1bu;
 }
 bool listed(int (*rows)[3],int n,int i,int j){
  for(int k=0;k<n;k++)if(ab(float(rows[k][0]-i))<=rows[k][2]&&ab(float(rows[k][1]-j))<=rows[k][2])return true;
@@ -87,7 +87,7 @@ bool surveyFirst(Pond &p){
  FirstDay land;
  for(int k=0;k<30;k++){
   const float x=X0+margin+(step-2*margin)*rand1(id+20*k+9),y=Y0+margin+(step-2*margin)*rand1(id+20*k+10);
-  if(sq(x)+sq(y)<sq(185)||atoll::near(x,y))continue;
+  if(sq(x)+sq(y)<sq(185)||atoll::near(x,y)||quarter::near(x,y,size))continue;
   // The trailheads of the reserves keep their view.
   auto home=habitat(x,y);
   if(home.kind&&(sq(home.x)+sq(home.y)<sq(120)||stream(home)<size+48))continue;
@@ -275,7 +275,7 @@ bool survey(Pond &p){
  const float in=mn(100,20+1.9f*size);
  for(int k=0;k<30;k++){
   const float x=X0+in+(step-2*in)*rand1(id+20*k+9),y=Y0+in+(step-2*in)*rand1(id+20*k+10);
-  if(sq(x)+sq(y)<sq(185+size)||atoll::near(x,y))continue;
+  if(sq(x)+sq(y)<sq(185+size)||atoll::near(x,y)||quarter::near(x,y,size))continue;
   auto home=habitat(x,y);
   if(home.kind&&(sq(home.x)+sq(home.y)<sq(120+size)||stream(home)<size+48))continue;
   float z;if(!open(x,y,z))continue;

@@ -31,6 +31,13 @@ globalThis.vantage=(()=>{
   if(!parts)return
   parts.words.textContent=text;parts.words.dataset.tone=tone;word=text?performance.now()+ms:0
  }
+ // The picture goes dark, or white in blinded eyes, and comes back. `share`
+ // of it is covered, over so many seconds. What is said stays readable.
+ function dim(share,over=.5,tint='#000000'){
+  if(!share&&!box)return
+  build();const o=box.querySelector('.cinemaBlack').style
+  o.transition='opacity '+over+'s linear';o.background=tint;o.opacity=share?String(share):'';if(!share&&over<=0)o.cssText=''
+ }
  // ---- The opening ----------------------------------------------------------
  function shots(list,place,done){
   build();show={list,place,done,i:-1,t:0,load:0};next()
@@ -98,10 +105,10 @@ globalThis.vantage=(()=>{
   if(!p)return null
   return cached=pose(...p,s.yaw,s.tilt)
  }
- function clear(){show=at=seat=cached=null;document.body?.classList?.remove?.('cinema-opening');if(parts)parts.title.classList.remove('on');frame(null)}
+ function clear(){dim(0,0);show=at=seat=cached=null;document.body?.classList?.remove?.('cinema-opening');if(parts)parts.title.classList.remove('on');frame(null)}
  if(typeof window!=='undefined')window.addEventListener('keydown',e=>{
   if(!show||typeof paused!=='undefined'&&paused||!['Space','Enter','NumpadEnter'].includes(e.code))return
   e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)skip()
  },true)
- return {frame,say,shots,skip,roam,sit,steer,step,clear,get view(){return view()},get opening(){return !!show},get roaming(){return at},get active(){return !!(show||at||seat)},get lens(){return lens?spread(lens)/1.235:1}}
+ return {frame,say,dim,shots,skip,roam,sit,steer,step,clear,get view(){return view()},get opening(){return !!show},get roaming(){return at},get active(){return !!(show||at||seat)},get lens(){return lens?spread(lens)/1.235:1}}
 })()

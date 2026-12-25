@@ -354,7 +354,7 @@ globalThis.blastModel=(()=>{
 // `bare` is for the globe, which has no depth to share. It draws the cloud
 // alone and works out from the curve of the ground what hides it.
 globalThis.blastPass=(gl,small,bare=false)=>{
- const NOISE=12,DEPTH=12,LAYERS=14,PHOTO=10,GROUND=PHOTO,RING=48,MAX=4
+ const NOISE=12,DEPTH=12,LAYERS=14,PHOTO=10,FLASH=15,GROUND=PHOTO,RING=48,MAX=4
  const {shape,ramp}=blastModel
  const full='void main(){uv=vec2(gl_VertexID==1?2.:0.,gl_VertexID==2?2.:0.);gl_Position=vec4(uv*2.-1.,0.,1.);}'
  const common=`
@@ -820,6 +820,24 @@ globalThis.blastPass=(gl,small,bare=false)=>{
   uniform vec4 mood;            // dazzle, dust in the air around the eye, clock, shadows
   uniform vec2 pixelSize;
   uniform vec2 area;            // used part of the copy
+  // The shadows that the strongest light throws around the eye, from the
+  // silhouettes that also shade the sun (shadow-maps.js). A room is lit
+  // through its windows alone.
+  uniform highp sampler2DArrayShadow flash;
+  uniform vec4 flashFrame;      // the eye in the map and one over its width
+  uniform vec4 flashTilt;       // sideways per metre of climb, texels to spread an edge, depth scale
+  float open1(vec3 p,float spread){
+   vec2 q=(p.xy-flashTilt.xy*p.z)*flashFrame.w+.5;float ref=p.z*flashTilt.w+.5,sum=0.;
+   for(int i=0;i<TAPS;i++){
+    float a=2.39996*float(i),r=sqrt((float(i)+.5)/float(TAPS))*spread;
+    sum+=texture(flash,vec4(q+r*vec2(cos(a),sin(a)),0.,ref));
+   }
+   return 1.-sum/float(TAPS);
+  }
+  float within(vec3 p){
+   vec2 q=(p.xy-flashTilt.xy*p.z)*flashFrame.w;
+   return 1.-smoothstep(.40,.485,max(abs(q.x),abs(q.y)));
+  }
   vec3 scene(vec2 at){return texture(photo,clamp(at,vec2(.001),vec2(.999))).rgb;}
   float level(int k,vec2 d){
    float a=(atan(d.y,d.x)/6.2831853+.5)*${RING}.;
@@ -883,8 +901,25 @@ globalThis.blastPass=(gl,small,bare=false)=>{
        face*=1.-.82*block*mood.w*smoothstep(2.,5.,d);
       }
       #endif
+      if(k==0&&flashFrame.w>0.){
+       vec3 p=P+N*.045+L*.05+flashFrame.xyz;
+       float near2=within(p);
+       if(near2>0.)face*=mix(1.,mix(.035,1.,open1(p,flashTilt.z)),near2);
+      }
       more+=paint*shine[k].rgb*fall*face;
      }
+     #ifndef LITE
+     // Fine dust in the air of a room shows the way of the light.
+     if(k==0&&flashFrame.w>0.&&power*fall>.05){
+      float far2=min(d,16.),beam=0.;
+      for(int i=0;i<20;i++){
+       vec3 p=ray*far2*(float(i)+.5)/20.+flashFrame.xyz;
+       vec2 q=(p.xy-flashTilt.xy*p.z)*flashFrame.w;
+       if(max(abs(q.x),abs(q.y))<.48)beam+=1.-texture(flash,vec4(q+.5,0.,p.z*flashTilt.w+.5));
+      }
+      more+=shine[k].rgb*fall*beam/20.*far2*.006;
+     }
+     #endif
      // Light scattered by the air on its way here.
      float ang=length((uv-glare[k].xy)*lens/max(vec2(lens.y),vec2(1e-4)));
      float disc=max(extent[k].y,.004);
@@ -976,7 +1011,7 @@ globalThis.blastPass=(gl,small,bare=false)=>{
    if(set[name]||name===(sea?'march':'sea'))continue
    const p=gl.createProgram(),parts=[[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]].map(([type,src])=>{
     const shader=gl.createShader(type)
-    gl.shaderSource(shader,'#version 300 es\n'+(lite?'#define LITE\n':'')+'precision highp float;precision highp int;precision highp sampler3D;precision highp sampler2DArray;\n#define GRID '+blastModel.cells+'.\n'+src)
+    gl.shaderSource(shader,'#version 300 es\n'+(lite?'#define LITE\n':'')+'precision highp float;precision highp int;precision highp sampler3D;precision highp sampler2DArray;\n#define TAPS '+(lite?5:12)+'\n#define GRID '+blastModel.cells+'.\n'+src)
     gl.compileShader(shader);gl.attachShader(p,shader);return shader
    })
    gl.linkProgram(p)
@@ -1133,6 +1168,9 @@ globalThis.blastPass=(gl,small,bare=false)=>{
   gl.disable(gl.DEPTH_TEST);gl.depthMask(false);gl.disable(gl.BLEND);gl.bindVertexArray(null)
   gl.disable(gl.SCISSOR_TEST)
   const busy=bare?null:lights(all,view)
+  // The nearest strong light also throws the shadows of what stands about.
+  const cast=busy&&busy.shine[0]>.03?view.casters?.(busy.lamp.subarray(0,3)):null
+  if(cast){gl.disable(gl.DEPTH_TEST);gl.depthMask(false);gl.bindVertexArray(null)}
   if(!bare)snapshot(w,h,target,busy)
   const use=({p,at})=>{gl.useProgram(p);gl.uniformMatrix3fv(at.axes,false,axes);gl.uniform2fv(at.lens,lens);return at}
   const bind=(unit,kind,texture)=>{gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(kind,texture)}
@@ -1144,12 +1182,16 @@ globalThis.blastPass=(gl,small,bare=false)=>{
    bind(DEPTH,gl.TEXTURE_2D,deep);bind(PHOTO,gl.TEXTURE_2D,photo)
    bind(LAYERS,gl.TEXTURE_2D_ARRAY,null);bind(LAYERS,gl.TEXTURE_3D,noise)
    gl.uniform1i(at.depth,DEPTH);gl.uniform1i(at.photo,PHOTO);gl.uniform1i(at.noise,LAYERS)
+   bind(FLASH,gl.TEXTURE_2D_ARRAY,cast?.texture||null);gl.uniform1i(at.flash,FLASH)
+   gl.uniform4fv(at.flashFrame,cast?.frame||[0,0,0,0])
+   // A wide source softens an edge by its own angle, as three metres off.
+   if(cast)gl.uniform4f(at.flashTilt,...cast.tilt,Math.max(1.2*cast.texel,Math.min(.35,2.2*busy.shine[3]/Math.hypot(...busy.lamp.subarray(0,3))))*cast.frame[3],cast.tall)
    gl.uniform1i(at.count,busy.count);gl.uniform3fv(at.ambient,ambient);gl.uniform3fv(at.dust,view.dust)
    for(const k of ['lamp','shine','glare','zero','front'])gl.uniform4fv(at[k+'[0]'],busy[k])
    for(const k of ['extent','veil'])gl.uniform2fv(at[k+'[0]'],busy[k])
    gl.uniform1fv(at['lift[0]'],busy.lift);gl.uniform4fv(at['ground[0]'],busy.ground);gl.uniform4fv(at.mood,busy.mood)
    gl.drawArrays(gl.TRIANGLES,0,3)
-   bind(LAYERS,gl.TEXTURE_3D,null);bind(PHOTO,gl.TEXTURE_2D,null);bind(DEPTH,gl.TEXTURE_2D,null)
+   bind(LAYERS,gl.TEXTURE_3D,null);bind(PHOTO,gl.TEXTURE_2D,null);bind(DEPTH,gl.TEXTURE_2D,null);bind(FLASH,gl.TEXTURE_2D_ARRAY,null)
   }
   // Farthest first. All share one allowance of pixels.
   // A distant or thin wind keeps the cap over its stem.

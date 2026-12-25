@@ -81,6 +81,7 @@ API(wearLook) void wearLook(int slot,int row){
 // In a crowd the full figure starts closer, so a busy street costs about as
 // much as a small group. Ten people or fewer change nothing.
 float crowding=1;
+enum Kept {Sits=2,Eats=3,Ducks=4}; // strides that are none
 void resident(int i,int kind,const Outfit *own,float x,float y,float z,float heading,float grow,float d,bool fallen,float stride,V viewer){
  const int gear=own?own->gear:kind-3;
  const bool guard=gear==Spear;const Look &l=own?own->look:folk[kind-3];
@@ -102,6 +103,10 @@ void resident(int i,int kind,const Outfit *own,float x,float y,float z,float hea
  grow*=mix(1,1.06f,w.woman);axisX=axisX*mix(1,1.06f,w.woman);axisY=axisY*mix(1,1.06f,w.woman);axisZ=axisZ*mix(1,1.06f,w.woman);
  float t=fallen?0:T,gait=fallen?0:stride,cycle=phase[i],still=1-gait;
  float lift=fallen?0:pose[i][0],signal=fallen?0:pose[i][1],duck=fallen?0:pose[i][2];
+ // Somebody at a table or down on the ground keeps to that (`pose` of a kind).
+ const bool sits=!fallen&&gait>=Sits,eats=sits&&gait>=Eats&&gait<Ducks;
+ if(sits){if(gait>=Ducks)duck=1;gait=0;still=1;}
+ const float seat=sits&&duck<1?1:0,low=sits&&duck>=1?1:0;
  float pace=sin1(cycle)*gait,step=cos1(cycle)*gait;
  float breath=fallen?0:sin1(t*1.9f+kind);
  float brace=fallen?0:catchStep(0xf4010000u+i,x,y,z,grow,d);
@@ -110,10 +115,10 @@ void resident(int i,int kind,const Outfit *own,float x,float y,float z,float hea
  float bob=.024f*pace*pace-.026f*gait-duck*.27f-.012f*brace-.006f;
  person::Pose P;P.size=grow;
  V r=axisY*-1,f=axisX,u=axisZ;
- V hip=pos(-.01f-.05f*duck,.036f*lean+.018f*step,j0.hips.z*legs+bob);
+ V hip=pos(-.01f-.05f*duck-.12f*low,.036f*lean+.018f*step,seat?.55f/tall:low?.40f*legs:j0.hips.z*legs+bob);
  // They lean into the wind like the player.
  const weather::Felt air=fallen||d>45?weather::Felt{}:weather::felt(x,y,z);
- V spine=norm(u+f*(.055f*gait+.30f*duck-.04f*signal)-r*(-.045f*lean)-air.way*(air.push*(.24f+.05f*sin1(t*1.9f+kind))));
+ V spine=norm(u+f*(.055f*gait+.30f*duck+.55f*low+seat*(.10f+(eats?.10f:0))-.04f*signal)-r*(-.045f*lean)-air.way*(air.push*(.24f+.05f*sin1(t*1.9f+kind))));
  float turn=-.17f*pace+.10f*lean;
  V chestR=norm(r*cos1(turn)+f*sin1(turn)),pelvisR=norm(r*cos1(turn*.7f)-f*sin1(turn*.7f)+u*(.045f*lean));
  V chestF=norm(cross(spine,chestR));chestR=norm(cross(chestF,spine));
@@ -123,7 +128,7 @@ void resident(int i,int kind,const Outfit *own,float x,float y,float z,float hea
  for(int j=-1;j<=1;j+=2){ // +1 is the person's left
   const int k=j>0;
   float swing=mx(0,j*step),fore=.31f/tall*mn(1,legs*1.1f)*j*pace;
-  V boot=pos(fore+(j>0?.02f:-.015f)*still,j*(.092f+.030f*still),j0.ankle.z+swing*swing*.13f);
+  V boot=pos(fore+(j>0?.02f:-.015f)*still+seat*(.40f+.05f*j)*legs+low*(j>0?.16f:-.10f),j*(.092f+.030f*still),j0.ankle.z+swing*swing*.13f);
   if(d<32&&!fallen)boot.z=bootSupport(boot,f,z,.34f,swing,d)+j0.ankle.z*grow+swing*swing*.13f*grow;
   float roll=grove::bootRoll(.34f*j*pace-.01f,fallen?0:sat(gait*1.4f));
   V ahead=norm(f-r*(.20f*j*still)),toe=ahead*cos1(roll)+norm(u)*sin1(roll);
@@ -166,6 +171,12 @@ void resident(int i,int kind,const Outfit *own,float x,float y,float z,float hea
    if(gear==Satchel&&j<0){rest=body.at(.205f,.075f,.045f);pole=side*1.2f-body.f*.5f;curl=mix(.42f,.75f,still);}
    if(gear==Binoculars){rest=body.at(-j*.082f,j0.shoulder.y+.215f,drop-.250f+.004f*breath);curl=.9f;palm=body.f*-1;pole=side*.9f-body.u*.8f;}
    hand=mix(hand,rest,still*(1-duck));
+   if(seat){
+    // One hand by the bowl. The other goes between it and the mouth.
+    const float bite=eats&&j<0?sm(-.2f,.75f,sin1(t*.9f+kind*2.1f)):0;
+    hand=body.at(-j*mix(.17f,.05f,bite),mix(.34f,.16f,bite),mix(.20f,drop+.17f,bite));pole=side*.8f-body.u*.7f;palm=mix(body.u*-1,body.f*-1,bite);curl=.7f;
+   }
+   if(low){hand=body.at(-j*.10f,.10f,drop+.30f);pole=side*.9f+body.f*.5f;palm=body.f*-1;curl=.3f;}
   }
   if(gear==Rope&&j<0&&!fallen){ // walking pole, planted at rest and swung in step
    V tip=pos(.27f+.12f*pace,-.36f,.02f);

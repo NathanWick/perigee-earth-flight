@@ -1810,12 +1810,14 @@ const alpine=(()=>{
    gl.bindFramebuffer(gl.FRAMEBUFFER,live.fb)
   }
   const lamps=[]
+  let casters=null
   // Call after the frame's scenery uploads and before anything samples it.
   function shade(x,y,p,scale,batch,fresh){
    const close=config[125]>-1e7,sunny=smooth(-.03,.1,config[173])
    shadows.update({x,y,z:config[123],ground:config[21],h:p.h,east:scale,slope:[config[209],config[210]],light:sunny,
     close,rock:!!m.interiorPass?.(),zoom:p.h<170?1:p.h<420?2:4,rockStamp:m.rockVersion(),city:cityFrameNow&&cityView,trees:grownNow&&grown},batch,fresh,lamps,program)
    lastShadow=shadows.version
+   casters={x,y,z:config[123],ground:config[21],east:scale,close,city:cityFrameNow&&cityView,trees:grownNow&&grown}
    gl.uniform4fv(sunFrame,shadows.cameraRows);gl.uniform2fv(sunTilt,shadows.slopes)
    gl.uniform1f(sunStrength,sunny*(1-.68*p.weather[1])*(1-smooth(900,1650,p.h)))
    gl.uniform1iv(lampSlot,shadows.lampSlots)
@@ -2239,7 +2241,7 @@ const alpine=(()=>{
    const echoes=globalThis.shockwave?.echoes.length?shockwave.rings(m).map(w=>({...w,at:[(w.x-x)*east,w.y-y,w.z-config[123]]})):[]
    const drawn=blast.draw(list,{axes:config.subarray(7,16),lens:[p.fov*w/(2*h),p.fov/2],sun:config.subarray(171,174),ambient:dayLight(),
     w,h,target:overhead.active?page.live.fb:stage,level:earthBoot.state.level,soft:worldEvents.soft,above:!!p.godSurvey,clock:p.time,
-    dust,haze,air,east,echoes})
+    dust,haze,air,east,echoes,casters:L=>casters&&!p.godSurvey&&L[2]>1?shadows.flash({...casters,slope:[L[0]/L[2],L[1]/L[2]]}):null})
    if(!drawn&&blast.failed)m.blastVolume(0)
    gl.useProgram(program);gl.bindVertexArray(vao)
   }
