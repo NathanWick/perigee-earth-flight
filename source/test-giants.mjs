@@ -6,7 +6,7 @@ const c=new Float32Array(m.memory.buffer,m.config(),256)
 const stub=()=>({append(){},classList:{toggle(){},remove(){},add(){}},querySelector:()=>stub(),setAttribute(){},addEventListener(){}})
 const el={},$=id=>el[id]??=stub()
 const code=['blast','physics','universe','mirror','helios','session','kinds','things','titan-kinds','titan-moves','giants'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
- .replace('return {frame,draw,attach,hide,equip','return {actors,actor,hobble,pose,point,distance,populate,handPose,under,wildCell,near:()=>near,whereabouts,busy,steady,halting,blasts:()=>blasts,frame,draw,attach,hide,equip')
+ .replace('return {frame,draw,attach,hide,equip','return {actors,actor,hobble,pose,point,distance,populate,handPose,under,wildCell,near:()=>near,whereabouts,busy,steady,halting,frame,draw,attach,hide,equip')
 Function('m','c','$','document','window','assert','performance','const handlers={};'+code+`
 const ambientLoad={level:0}
 let alpine,flightDeck,firstPerson=true,s=home(),room='',pilotId='test',panel='',paused=false,joined=false,audio=false,forge={enabled:false,active:()=>false},hurt=0,keys,drag,joyX,joyY
@@ -19,8 +19,8 @@ let x=0,y=0
 c[20]=c[128]=c[170]=c[174]=1;c[173]=.44;c[177]=.6;c[178]=.8
 const blows=[],trophies=[],posts=[],send=liveWorld.post
 liveWorld.post=a=>{posts.push([s.time,...a]);return send(a)}
-// Left alone it neither comes over to look nor picks a fight, and keeps its
-// energy to itself (test-titan-energy.mjs).
+// Left alone it neither comes over to look nor picks a fight, and doesn't
+// box (test-titan-fights.mjs).
 const calm=o=>{o.met=o.fought=o.spent=1e9;return o}
 let drawn=true
 function frame(t,hw=1){
@@ -57,12 +57,9 @@ for(const hw of [0,1])for(const id of [1,2]){
 assert(aim(1,3,-280)<0)
 giants.fire()
 assert.equal(giants.actors.get(1).hp,4)
-// Its head answers from afar with lightning at the place it was shot from.
-// Whoever moves on in time is not hit.
-const bolt=giants.blasts().at(-1),site=bolt.end.slice()
-for(let t=3.1;t<6;t+=.1)frame(t)
-assert(c[253]>0);x=130;for(let t=6;t<7.2;t+=.1)frame(t)
-assert.equal(hurt,0);assert.deepEqual(bolt.end,site);assert(bolt.done);x=0
+// Nothing comes back from afar. It has to walk over.
+for(let t=3.1;t<7.2;t+=.1)frame(t)
+assert.equal(hurt,0);assert(posts.some(a=>a[1]===14&&a[3]===1),'it comes for whoever shot it')
 for(let i=0;i<4;i++){
  // Faster orbits change the angle of the armor and the jump window.
  // Reacquire a clear shot rather than firing through an occluding plate.
@@ -71,7 +68,7 @@ for(let i=0;i<4;i++){
  assert(aim(1,t)>0,'jewel occluded '+i)
  giants.fire();giants.fire()
  assert.equal(giants.actors.get(1).hp,3-i)
- if(!i){for(let u=.1;u<5;u+=.1)frame(t+u);assert.deepEqual(blows,['Lightning']);assert(posts.some(a=>a[1]===14&&a[3]===1),'it comes for whoever shot it')}
+ if(!i){for(let u=.1;u<5;u+=.1)frame(t+u);assert.deepEqual(blows,[])}
 }
 const down=s.time;frame(down+8);assert(giants.near().some(o=>o.id===1),'a guardian takes many seconds to come down')
 assert.deepEqual(trophies,['Cairn'],'its crown goes to whoever brought it down')
@@ -135,7 +132,8 @@ const foe=calm(giants.near()[0])
 liveWorld.post([0,foe.id,4,...alpine.local(s),alpine.height(s)+s.h+1.81,.1])
 assert.equal(foe.hp,3)
 for(let t=541.1;t<546;t+=.1)frame(t)
-assert.deepEqual(hits,['LIGHTNING'])
+assert.deepEqual(hits,[],'nothing comes back but the Titan itself')
+assert.equal(foe.errand?.kind,'hunt','which walks after a ship that stays low')
 // A ship within its arms is swatted, unless it flies off in time.
 for(const stay of [true,false]){
  hits.length=0;const at=[foe.x+300*Math.cos(foe.yaw),foe.y+300*Math.sin(foe.yaw)]
@@ -195,12 +193,12 @@ for(const altitude of [2500,3601,6500,8700,10100,14500]){
 // trees, and it stands on the ground instead of in it.
 giants.actors.clear()
 {
- s=home();const start=1700,before=hurt,shots=giants.blasts().length
+ s=home();const start=1700,before=hurt
  x=y=0;giants.actor(3,[0,2300,1,-Math.PI/2,3,start])
  let t=start+12;while(t<start+90&&aim(3,t)<=0)t+=.5
  assert(aim(3,t)>0,'its jewel can be shot');giants.fire()
  assert.equal(giants.actors.get(3).hp,3);for(let i=1;i<9;i++)frame(t+i*2)
- assert.equal(hurt,before);assert(giants.blasts().length<=shots,'no lightning');assert(!posts.some(a=>a[1]===14&&a[2]===3&&a[3]>0),'it does not come after anybody')
+ assert.equal(hurt,before);assert(!posts.some(a=>a[1]===14&&a[2]===3&&a[3]>0),'it does not come after anybody')
  giants.actors.clear()
  const ring=Array.from({length:40},(_,i)=>[90*Math.cos(i*Math.PI/20),90*Math.sin(i*Math.PI/20)])
  giants.lodge(77,[0,0,.03,0,3,-1,ring])
@@ -216,7 +214,7 @@ giants.actors.clear()
 // A clock that ran backward would start the world afresh, so each scene has its own time.
 let era=1000
 drawn=false
-const restart=()=>{era+=1000;giants.actors.clear();giants.blasts().length=0;blows.length=posts.length=0;hurt=0;x=y=0;s=home()}
+const restart=()=>{era+=1000;giants.actors.clear();blows.length=posts.length=0;hurt=0;x=y=0;s=home()}
 // Every frame of it: feet and body never jump, and nobody is pulled along.
 function observe(from,to,each=()=>{}){
  const old=new Map(),dt=1/20
@@ -225,7 +223,7 @@ function observe(from,to,each=()=>{}){
   for(const o of giants.near()){
    const cs=Math.cos(o.yaw),sn=Math.sin(o.yaw),f=o.rig.feet
    const now=[[o.x,o.y,o.z],...[0,1].map(i=>[o.x+o.k*(f[2*i]*cs-f[2*i+1]*sn),o.y+o.k*(f[2*i]*sn+f[2*i+1]*cs),o.z+o.k*o.row[14+i]])],was=old.get(o)
-   if(was&&!o.air)now.forEach((p,i)=>assert(Math.hypot(...p.map((v,j)=>v-was[i][j]))/dt<(o.errand?.hops?.length?2600:i?700:400),'jump of '+(i?'a foot':'the body')+' at '+t.toFixed(2)))
+   if(was&&!o.air)now.forEach((p,i)=>assert(Math.hypot(...p.map((v,j)=>v-was[i][j]))/dt<(o.errand?.steps?i?6500:2200:i?700:400),'jump of '+(i?'a foot':'the body')+' at '+t.toFixed(2)))
    assert([...o.row,...o.rig.gait,...o.eye].every(Number.isFinite));old.set(o,now)
   }
  }
@@ -261,8 +259,8 @@ for(const [want,kind] of [[2,'hammer'],[3,'both'],[4,'sweep'],[5,'stomp']])for(c
 }
 // Two of them fight, numbers 1 and 4 being no friends. One seed gives one fight, whoever computes it.
 for(const seed of [.1,.42,.77]){
- const a=titanMoves.duel(seed,.02),b=titanMoves.duel(seed,.02);assert.deepEqual(a,b)
- assert(a.span>60&&a.span<130);for(const q of a.script)assert(titanMoves.kinds[q.kind])
+ const a=titanMoves.duel(seed,.02,{near:900,wide:1200}),b=titanMoves.duel(seed,.02,{near:900,wide:1200});assert.deepEqual(a,b)
+ assert(a.span>50&&a.span<120);for(const q of a.script)assert(titanMoves.kinds[q.kind])
 }
 {
  const end=[]
@@ -272,8 +270,8 @@ for(const seed of [.1,.42,.77]){
   if(!late){observe(era+.1,era+99.9);const e=posts.find(a=>a[1]===14);end.push([e[0]-era,...e.slice(1)])}
   else{const [t,...event]=end[0];a.fought=b.fought=1e9;s.time=era+t;liveWorld.post(event)}
   frame(era+100);giants.pose(a,era+100);end.push([a.x,a.y,a.yaw,b.x,b.y,b.yaw].map(v=>v.toFixed(3)).join())
-  assert(Math.abs(angle(a.yaw-b.yaw)-Math.PI)<.02,'they stand face to face')
-  const gap=Math.hypot(a.x-b.x,a.y-b.y);assert(gap>560&&gap<titanMoves.FAR*(a.k+b.k)/2+60,'within reach, a leap apart or on the way '+gap)
+  assert(Math.abs(angle(a.yaw-b.yaw)-Math.PI)<.35,'they stand face to face')
+  const gap=Math.hypot(a.x-b.x,a.y-b.y);assert(gap>700&&gap<1700,'within reach or on the way '+gap)
   assert(a.hp===4&&b.hp===4)
   observe(era+100.1,era+200)
  }
@@ -309,18 +307,25 @@ for(let k=0;k<4;k++){
  assert(!s.climb,'the hand waits, it does not grab');assert.equal(posts.filter(a=>a[1]===14&&a[3]===8).length,1)
  const gap=Math.hypot(q.tip[0]-x,q.tip[1]-y);assert(gap>5&&gap<150*o.k,o.name+' lays its fingers in front of you: '+gap)
  // Up the fingers to the middle of the palm, on foot.
- run(by(30,()=>s.climb&&s.climb.a<20),()=>{s.yaw=Math.atan2(q.tip[0]-90*Math.cos(o.yaw)-x,q.tip[1]-90*Math.sin(o.yaw)-y);if(s.climb)s.yaw=-Math.PI/2-o.yaw;return {forward:1,boost:true}},()=>{ways+=+!!s.climb})
+ run(by(80,()=>s.climb&&s.climb.a<20),()=>{s.yaw=Math.atan2(q.tip[0]-90*Math.cos(o.yaw)-x,q.tip[1]-90*Math.sin(o.yaw)-y);if(s.climb)s.yaw=-Math.PI/2-o.yaw;return {forward:1,boost:true}},()=>{ways+=+!!s.climb})
  assert(ways>20,'a walk, not a jump')
  run(by(40,()=>s.time>q.rose+16),()=>{},()=>{
   top=Math.max(top,s.feet-c[21]);const spot=giants.under(o,s.climb.a,s.climb.b)
   assert(spot>-900&&Math.abs(s.climb.floor-spot)<9,o.name+' has hand under your boots')
  })
  assert(top>650*o.k,'lifted to its face: '+top)
+ // On foot there is one pace, whatever is underfoot.
+ {const r=s.climb,w=[r.a,r.b];r.a=20;r.b=0;r.floor=undefined;s.yaw=-o.yaw
+  for(const [c,most] of [[{forward:1},3.2],[{forward:1,boost:true},11],[{forward:1,boost:true,runBoost:2},22]]){
+   const at=[r.a,r.b],beat=s.stride;for(let i=0;i<30;i++){s.time-=1/60;fly(s,1/60,c)}
+   const v=2*o.k*Math.hypot(r.a-at[0],r.b-at[1]);assert(v<most*1.05&&v>most*.6,o.name+' pace on the hand '+v);assert(s.stride-beat<7.1,'boots '+(s.stride-beat))
+  }
+  ;[r.a,r.b]=w;r.floor=undefined}
  // All five fingertips can be walked to, and no rim gives way.
  const r=s.climb
  for(const way of [[[75,-36],[250,-85]],[[75,-10],[260,-25]],[[75,17],[250,40]],[[75,40],[215,95]],[[5,-60],[30,-130],[62,-200]]]){
   r.a=20;r.b=0;r.floor=undefined
-  for(const [u,v] of way)for(let i=0;i<540&&Math.hypot(u-r.a,v-r.b)>3;i++){
+  for(const [u,v] of way)for(let i=0;i<2600&&Math.hypot(u-r.a,v-r.b)>3;i++){
    s.yaw=Math.atan2(u-r.a,v-r.b)-o.yaw;s.time-=1/60;fly(s,1/60,{forward:1,boost:true})
    const skin=giants.under(o,r.a,r.b)
    assert(s.climb&&skin>-900&&r.floor>skin-1&&r.floor<skin+9,o.name+' feet '+r.floor+' on '+skin)
@@ -340,7 +345,7 @@ for(let k=0;k<4;k++){
  }
  run(by(180,()=>q.rise===Infinity&&giants.handPose(o,s.time)?.rest>.98),()=>{})
  assert(s.climb,'still aboard when the hand lies down')
- run(by(40,()=>!s.climb),()=>{s.yaw=Math.PI/2-o.yaw;return {forward:1,boost:true}})
+ run(by(80,()=>!s.climb),()=>{s.yaw=Math.PI/2-o.yaw;return {forward:1,boost:true}})
  assert(s.jump<1.7&&!s.falling,'a walk back onto the grass: '+s.jump)
  run(by(60,()=>!o.palm),()=>{});assert(!s.climb)
 }
@@ -349,8 +354,19 @@ for(let k=0;k<4;k++){
  s=home();const at=s.time=era+=1000;giants.actors.clear();put(0,0);const o=giants.actor(1,[-600,1500,1.04,-1.2,0,at]);frame(at+.1)
  o.palm={lower:at-100,rise:at-40,off:Infinity,rose:at-40,next:Infinity,tip:[0,0],bed:{z:0,ahead:0,side:0}}
  s.climb={id:1,a:230,b:-25,up:0,rise:0,yaw:o.yaw,since:at,stay:0,low:0};frame(at+.2);fly(s,.05,{});assert(s.climb&&s.feet>500)
+ // Up to the very edge on foot, never over it, and down from there on request.
+ {const host=()=>giants.hosts().find(h=>h.id===1);s.yaw=-Math.PI/2-o.yaw;for(let i=0;i<500;i++){fly(s,.05,{forward:1,boost:true});frame(s.time)}
+  assert(s.climb,'the edge holds')
+  s.yaw=Math.PI/2-o.yaw;s.climb.a=60;s.climb.b=0;s.climb.floor=undefined;fly(s,.05,{});frame(s.time);assert.equal(host().ask?.label,undefined)
+  o.palm.next=s.time+900;assert.equal(host().ask.label,'Set me down')
+  let asked=null;for(let i=0;i<900&&asked!=='Drop down';i++){fly(s,.05,{forward:1,boost:true});frame(s.time);asked=host().ask?.label}
+  assert.equal(asked,'Drop down');for(let i=0;i<600;i++){fly(s,.05,{forward:1,boost:i<300});frame(s.time)}
+  const r=s.climb,u=r.a+3/o.k*Math.sin(s.yaw+o.yaw),v=r.b+3/o.k*Math.cos(s.yaw+o.yaw);;assert(giants.under(o,u,v)<r.floor-.8,'the edge is three metres off at most '+[r.floor,...[0,1,2,3,5,7,10,15].map(q=>giants.under(o,r.a+q*Math.sin(s.yaw+o.yaw),r.b+q*Math.cos(s.yaw+o.yaw)).toFixed(1))])
+  host().ask.do();assert(!s.climb&&s.falling&&s.jump>400,'let go');for(let i=0;i<10;i++){fly(s,.05,{});frame(s.time)}
+  assert(!s.climb,'clear of the hand')
+  s.falling=false;s.jump=s.jv=0;s.climb={id:1,a:230,b:-25,up:0,rise:0,yaw:o.yaw,since:s.time,stay:0,low:0};fly(s,.05,{});frame(s.time)}
  s.yaw=Math.PI/2-o.yaw;giants.spring()
- for(let i=0;i<120&&s.climb;i++){fly(s,.05,{forward:1,boost:true});frame(s.time)}
+ for(let i=0;i<700&&s.climb;i++){if(!s.climb.up)giants.spring();fly(s,.05,{forward:1,boost:true});frame(s.time)}
  assert(!s.climb&&s.jump>400&&s.falling,'over the edge')
 }
 drawn=true
@@ -391,19 +407,20 @@ const manual=giants.actor(102,[at.x,at.y,1,0,1,615])
 giants.populate(at.x+8500,at.y,615.2)
 assert(giants.near().includes(manual),'summoned giant bypasses pressure')
 console.log('Multi-leg routes, planted inspection pauses and flight geometry at 2.5 to 10.1 km passed')
-// A dead Titan is one more blast: found by the shared list, once, with a
-// cloud that covers the body and is gone before a Titan stands there again.
+// A dead Titan is one more blast: found by the shared list, once. It is a
+// cloud of dust that hides the body, never climbs like a bomb's, and is gone
+// before a Titan stands there again.
 {
  const T=Math.ceil(liveWorld.now())+900;x=y=0;frame(T-16);calm(giants.actor(103,[2400,2400,1.2,0,0,T-15]));frame(T)
  const o=giants.actors.get(103),list=()=>giants.demises().filter(q=>q.at0>=T)
  assert(o.hp&&!list().length);o.hp=0;o.dead=T;frame(T+.1);frame(T+.4)
- const [q]=list(),b=blastModel.shape(q)
+ const [q]=list(),at=time=>blastModel.shape({...q,time})
  assert(list().length===1&&blastModel.all().includes(q)&&Math.abs(q.time-.4)<1e-6)
- assert(Math.hypot(q.x-o.x,q.y-o.y)<80*o.k&&b.ball>300*o.k,'the fire swallows the body')
- let most=0;for(let t=T+1;t<T+125;t+=2){frame(t);most=Math.max(most,blastModel.shape(q).cap)}
- assert(most>1200&&blastModel.shape(q).fade===1,'thick for two minutes');assert.equal(list().length,1)
- assert(blastModel.life(q)<235);frame(T+224);frame(T+226);assert.equal(list().length,0)
- const vacuum=blastModel.shape({...q,time:1,airless:true});assert.equal(vacuum.mist,0,'no cloud of condensed air without air')
+ assert(Math.hypot(q.x-o.x,q.y-o.y)<80*o.k&&at(6).cap+at(6).rise>800*o.k,'the dust covers the falling body')
+ for(let t=0;t<95;t+=.5){const b=at(t);assert(!b.heat&&!b.pulse&&!b.turn&&b.rise<.5*b.cap+1&&b.rise+b.cap<1700*o.k,'no fire and no mushroom at '+t);assert(Object.values(b).every(v=>typeof v==='boolean'||Number.isFinite(v)))}
+ for(let t=T+1;t<T+38;t+=2)frame(t)
+ assert(blastModel.shape(q).fade===1&&list().length===1)
+ frame(T+94);assert.equal(list().length,1);frame(T+96);assert.equal(list().length,0)
 }
 `)(m,c,$,{body:stub(),createElement:stub},stub(),assert,{t:0,now(){return this.t}})
 

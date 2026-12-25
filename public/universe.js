@@ -593,8 +593,8 @@ function run(q,dt,c){
  if(globalThis.parkour?.step(q,dt,c))return
  const f=c.forward||0,x=c.side||0
  const low=(q.crouch||0)/crouchDrop,drive=c.boost&&(f||x)&&low<.3
- q.dashTime=drive?(q.dashTime||0)+dt:0
- // Metres per second. Double tap, then hold for the faster gait.
+ q.dashTime=drive&&!c.jog?(q.dashTime||0)+dt:0
+ // Metres per second. `jog` is the keyboard's ordinary run, never a sprint.
  const runSpeed=q.riding?14*q.riding.pace:(c.quick?16:11)*(c.runBoost||1)
  // A sustained run ramps identically with or without a tool in hand.
  const ramp=c.superSprint&&drive?Math.max(0,Math.min(1,(q.dashTime-.45)/4)):0

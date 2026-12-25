@@ -1035,7 +1035,7 @@ const pad=(()=>{
    if(mounts.driving){
     // At the reins of something big: the stick walks it, the triggers strike.
     if(pressed[3]){mounts.off();walkReset();ready=false;return}
-    for(const [i,kind] of [[7,'hammer'],[6,'sweep'],[0,'stomp'],[5,'both'],[2,'beam'],[15,'volley'],[13,'sphere']])if(pressed[i]&&!(i===5&&btn[4])&&!(i===0&&mounts.flies))mounts.strike(kind)
+    for(const [i,kind] of [[7,'hammer'],[6,'sweep'],[0,'stomp'],[5,'both']])if(pressed[i]&&!(i===5&&btn[4])&&!(i===0&&mounts.flies))mounts.strike(kind)
     if(pressed[1]&&!mounts.flies)mounts.key('KeyR')
     if(pressed[14])handlers.KeyV()
     return {x,y,look,pitch,lift:mounts.flies?+btn[0]-btn[1]:0,boost:running,quick:false}
@@ -1485,8 +1485,12 @@ const pad=(()=>{
  }
  function mixInput(c,v){
   if(s.walk){
-   c.superSprint=run==='super'
-   c.runBoost=run===2?2:1
+   // The keyboard's ordinary run. Only a held Shift asks for the sprint, and
+   // with the sprint off it still goes a little faster than that run.
+   if(v?.boost||keys.runToggle)c.jog=false
+   c.superSprint=run==='super'&&!c.jog
+   c.runBoost=run===2&&!c.jog?2:1
+   if(!run&&!c.jog&&(keys.ShiftLeft||keys.ShiftRight)&&globalThis.footPace?.running&&footPace.afoot())c.quick=true
    if((s.wings||canPlunge(s))&&!s.riding&&(v&&diving||(keys.KeyC||keys.KeyX)&&(keys.ShiftLeft||keys.ShiftRight)))c.fastDive=true
    c.flySprint=flySprint
    c.flightBoost=flightBoost
@@ -1546,9 +1550,10 @@ const pad=(()=>{
  return {get stage(){return {index,prev,active,ready,connected,ps,touchpad,running}},
   set stage(v){({index,prev,ready,connected,ps,touchpad}=v);mode(v.active);running=v.running},
   held:i=>!!prev[i],poll,sense,mixInput,display,legend,openModifier,cancelWheel:walkReset,closeWheel,
-  get running(){return active?running:!!keys.runToggle},
+  get running(){return active?running:!!keys.runToggle||!mobileDisplay&&!!globalThis.footPace?.afoot()&&footPace.running},
   toggleRun(){
    if(active)toggleRun()
+   else if(!mobileDisplay&&globalThis.footPace?.afoot())footPace.toggle()
    else keys.runToggle=!keys.runToggle
   },get using(){return active},get touchpad(){return touchpad}}
 })()

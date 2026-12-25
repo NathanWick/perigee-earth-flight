@@ -168,6 +168,38 @@ globalThis.titanAir=(()=>{
   }
   return puffs.length?puffs:null
  }
+ // What a fight knocks loose. `hits`: blows that landed, {t,x,y,z,a,k,air},
+ // struck toward heading `a`. Each one throws a burst of dust that opens fast,
+ // hangs, sinks and drifts off. `sore`: how battered each Titan is, 0 to 1:
+ // smoke streams from its shoulders until it has settled.
+ function dust(p,w,h,hits,titans,eye,t,{wind=[1,.3],light=false}={}){
+  const puffs=[],tints=lights(p.sun?.[2]??.6),put=lens(p,w,h,eye),speed=Math.hypot(...wind)||1,wx=wind[0]/speed,wy=wind[1]/speed
+  const side=p.sun&&p.basis[0][0]*p.sun[0]+p.basis[0][1]*p.sun[1]<0?-1:1
+  const add=(i,x,y,z,r,tall,thick)=>{
+   const seen=put(x,y,z,r,tall);if(!seen)return
+   const shade=thick*smooth(.12,.95,seen[0]/r)
+   if(shade>.012)for(const [look,share] of tints)if(share>.02)puffs.push([...seen,shade*share,sprite(i%2,side,'smoke'+look),0])
+  }
+  for(const q of hits.slice(-(light?4:9))){
+   const age=t-q.t,long=q.air?9:7;if(age<0||age>long||q.k<.45)continue
+   const k=Math.min(1.7,q.k),seed=q.t*7.31%997,open=1-Math.exp(-age*1.5),fade=smooth(0,.12,age)*smooth(long,long*.3,age),go=age*age/(age+4),n=light?4:q.air?11:9
+   for(let i=0;i<n;i++){
+    const f=rand(seed+i),g=rand(seed+i+31),l=rand(seed+i+67)
+    // On the skin it sprays back and to the sides. On the ground it rolls out.
+    const a=q.air?q.a+Math.PI+(f-.5)*4.4:TAU*(i+.6*f)/n,out=(q.air?50+210*g:q.r+150*g)*open*k,drop=q.air?(90*l-30)*open-9*go*(.5+l):20+30*l
+    add(i,q.x+Math.cos(a)*out+wx*22*go,q.y+Math.sin(a)*out+wy*22*go,q.z+drop*k,(44+(82+80*l)*open+9*go)*k,q.air?.86:.5,(.5+.4*g)*fade)
+   }
+  }
+  for(const o of titans){
+   const sore=sat(o.sore?.(t)||0);if(sore<.05||!(o.k>=.5)||!o.hp)continue
+   const k=o.k,top=Math.max(480*k,o.face?o.face[2]-o.z:980*k),n=light?5:14
+   for(let i=0;i<n;i++){
+    const u=t/11+rand(i*3.1),at=u-Math.floor(u),s=i*13+97*(Math.floor(u)%50),a=TAU*rand(s+1),ring=(70+170*rand(s+2))*k,go=360*at**1.3*k
+    add(i,o.x+Math.cos(a)*ring+wx*go,o.y+Math.sin(a)*ring+wy*go,o.z+top*(.62+.2*rand(s+3))+230*at*k,(44+170*at)*k,.95,sore*(.5+.45*rand(s+4))*smooth(0,.12,at)*smooth(1,.45,at))
+   }
+  }
+  return puffs.length?puffs:null
+ }
  const ramp01=(t,over)=>smooth(0,over,t)
- return {layer,smoke,sprite,lights,lens}
+ return {layer,smoke,dust,sprite,lights,lens}
 })()
