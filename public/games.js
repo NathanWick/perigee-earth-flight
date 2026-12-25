@@ -881,10 +881,13 @@ const games=globalThis.games=(()=>{
    sea[4]=around.floor(x,y,z);return sea
   },
   // What a hull touches. Whatever is far lighter gives way.
-  bumps(h,a){
+  bumps(box,a){
    if(laws?.world&&laws.world!=='all')return []
+   const h=physicalBodies.hull(box)
    return things.standing(h.x,h.y,h.reach).concat(things.around(h.x,h.y,h.reach,['item','actor','person','animal'])).filter(o=>!(o.mass<.05*a.kg)).map(o=>physicalBodies.touch(h,o,0)).filter(c=>c?.gap<0)
   },
+  // Something of a game that breaks stands still for a moment, and the game goes on.
+  broke(a,e){console.error('Part of a game broke: '+(a.def.name||a.kind),e)},
   gravity:()=>physicalBodies.gravity(),
   put:(x,y)=>{move(x,y);if(hold)s.yaw=hold.yaw},
   // things.js answers for trunks, rocks, vehicles, people and giants alike.
