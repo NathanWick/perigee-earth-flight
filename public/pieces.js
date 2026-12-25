@@ -5,8 +5,10 @@
 // sleeps. Pieces last for the session and are never saved.
 // Metres, kilograms, seconds. Axes are chart east, chart north and up.
 const pieces=(()=>{
- const limit=(n,a,b)=>Math.max(a,Math.min(n,b)),most=48,shown=96,row=20,step=1/60
+ const limit=(n,a,b)=>Math.max(a,Math.min(n,b)),most=48,shown=512,row=20,step=1/60
  const list=[]
+ // What only the parts of a game's model have (source/pieces.h).
+ const none=[0,0,0,0,0,0]
  let lag=0,buffer
  // Half length, half width, half height. A round shape also touches the
  // ground around its rim. Size and look agree with source/pieces.h.
@@ -170,7 +172,7 @@ const pieces=(()=>{
   if(!buffer||buffer.buffer!==m.memory.buffer)buffer=new Float32Array(m.memory.buffer,m.pieceRows(),1+row*shown)
   const near=[...list.filter(q=>q.kind.id),...globalThis.games?.rows||[]].map(q=>[(q.p[0]-x)**2+(q.p[1]-y)**2,q]).filter(a=>a[0]<260**2).sort((a,b)=>a[0]-b[0]).slice(0,shown)
   buffer[0]=near.length
-  near.forEach(([,q],i)=>buffer.set([q.kind.id,...q.p,...q.axes[0],...q.axes[1],q.size,q.paint,q.style],1+row*i))
+  near.forEach(([,q],i)=>buffer.set([q.kind.id,...q.p,...q.axes[0],...q.axes[1],q.size,q.paint,q.style,...q.more||none],1+row*i))
  }
  // Limbs that lie about or still fall, one solid shape for each bone.
  function solids(x,y,r){

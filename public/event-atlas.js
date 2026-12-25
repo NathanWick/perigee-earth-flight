@@ -13,7 +13,7 @@ globalThis.eventAtlas=(()=>{
  const bearing=(x,y)=>sides[(8+Math.round(Math.atan2(x,y)/(Math.PI/4)))%8]
  const here=()=>typeof s!=='undefined'&&!s.trip&&(s.body||0)===(globalThis.groundId||0)?alpine.local(s):null
  const clock=()=>globalThis.atmosphere?.time?.(s)??s.time
- const colors={water:'#52e6ff',fire:'#ff8a4a',smoke:'#c3ccd6',storm:'#d9b98a',quake:'#ffd45e',strike:'#ff6f61',timber:'#a8dd86'}
+ const colors={water:'#52e6ff',good:'#9fe3c4',plain:'#ffe39a',fire:'#ff8a4a',smoke:'#c3ccd6',storm:'#d9b98a',quake:'#ffd45e',strike:'#ff6f61',timber:'#a8dd86'}
 
  // The water kinds of runoff::saves::waterEvents. `end` explains what the
  // event waits for when it keeps no schedule.
@@ -133,6 +133,14 @@ globalThis.eventAtlas=(()=>{
   add({id:'quake',key:'quake',kind:'quake',name:'Earthquake',what:'The ground shakes at level '+motionFx.shaking+'.',x:c?.x,y:c?.y,r:c?2100:0,color:colors.quake,
    age:motionFx.timing?.gone,left:motionFx.timing?.left,why:c?'You set it off':'It came by itself',place:c?'':'Felt everywhere'})
  }
+ // What a rule of a game or of the world gave a name.
+ function stories(add){
+  for(const e of globalThis.happenings?.list||[]){
+   const time=happenings.timing(e)
+   add({id:'stories',key:'story '+e.id,kind:'story',name:e.name,what:e.what||'Something set this off.',x:e.at?.[0],y:e.at?.[1],r:e.r,
+    color:colors[e.tone==='bad'?'strike':e.tone==='good'?'good':'plain'],age:time.gone,left:time.left,why:e.why||(e.by?'Set off by '+e.by:'Something set it off')})
+  }
+ }
  function lagoon(add){
   const q=globalThis.crossroads?.report()
   if(q)add({id:'crossroads',key:'crossroads',kind:'crossroads',name:'Bikini Atoll test',color:colors.strike,...q,why:'You set it off at the firing post'})
@@ -194,12 +202,12 @@ globalThis.eventAtlas=(()=>{
 
  // Follow each event from one look to the next. Water reports the busiest
  // spot, which wanders, so the nearest event of its kind is the same one.
- let events=[],stories=new Map(),serial=0,readAt=-1e9,world
+ let events=[],tales=new Map(),serial=0,readAt=-1e9,world
  function follow(e,at,now,taken){
-  let story=e.key&&stories.get(e.key)
+  let story=e.key&&tales.get(e.key)
   if(!e.key){
    let best=Math.max(160,2*(e.r||0))
-   for(const [key,o] of stories){
+   for(const [key,o] of tales){
     if(o.kind!==e.kind||taken.has(key))continue
     const d=Math.hypot(o.x-e.x,o.y-e.y)
     if(d<best){best=d;story=o;e.key=key}
@@ -210,7 +218,7 @@ globalThis.eventAtlas=(()=>{
   if(!story||at<story.start){
    story={kind:e.kind,start:at-(e.age??0),first:now,known:e.age!=null,why:'',trend:[]}
    story.why=e.why||because(e,now)
-   stories.set(e.key,story)
+   tales.set(e.key,story)
   }
   Object.assign(story,{x:e.x,y:e.y,last:now})
   if(e.id==='floods'&&e.rank>0)e.size=e.rank // Water still on the move.
@@ -244,11 +252,11 @@ globalThis.eventAtlas=(()=>{
   if(!force&&now-readAt<every)return events
   readAt=now
   const place=(typeof room!=='undefined'&&room||'solo')+(globalThis.groundId||0)
-  if(world!==place){world=place;stories.clear();marks=[];known=null;opened=now;history=null}
+  if(world!==place){world=place;tales.clear();marks=[];known=null;opened=now;history=null}
   if(typeof alpine==='undefined'||typeof s==='undefined')return events=[]
   noteEdits(now)
   const at=clock(),found=[],taken=new Set(),add=e=>found.push(e),m=alpine.hydro?.()
-  for(const source of [strikes,storm,quake,fires,slides,lagoon,add=>flows(add,m),add=>puddles(add,m),add=>clouds(add,at)]){
+  for(const source of [strikes,storm,quake,fires,slides,lagoon,stories,add=>flows(add,m),add=>puddles(add,m),add=>clouds(add,at)]){
    try{source(add)}catch(error){console.warn('Event list',error)}
   }
   for(const e of globalThis.eventWatch?.listed()||[]){
@@ -256,12 +264,23 @@ globalThis.eventAtlas=(()=>{
    else if(eventWatch.held(e.id)&&!found.some(o=>o.id===e.id))add({id:e.id,key:'held '+e.id,kind:'held',name:e.name,what:'Paused by you. It goes on when you resume it.',color:'#ffb369',open:true,why:''})
   }
   events=found.map(e=>follow(e,at,now,taken))
-  for(const [key,o] of stories)if(now-o.last>6000)stories.delete(key)
   const me=here()
   for(const e of events)e.away=me&&Number.isFinite(e.x)?Math.hypot(e.x-me[0],e.y-me[1]):Infinity
   events.sort((a,b)=>a.away-b.away)
+  // Rules may answer when an event begins or is over. What was already going
+  // when the world was opened is no news. Named events tell it themselves.
+  for(const e of events){
+   const o=tales.get(e.key)
+   if(!o||o.told||e.id==='stories'||e.kind==='held')continue
+   o.told=true;o.id=e.id;o.name=e.name
+   if(o.first-opened>6000)report(o,'began',e.away)
+   else o.old=true
+  }
+  for(const [key,o] of tales)if(now-o.last>6000){tales.delete(key);if(o.told&&!o.old)report(o,'ended',me?Math.hypot(o.x-me[0],o.y-me[1]):NaN)}
   return events
  }
+
+ const report=(o,outcome,away)=>globalThis.signals?.report('event',()=>({value:o.id,name:o.name,outcome,by:'world',at:Number.isFinite(o.x)?[o.x,o.y,0]:undefined,metres:Number.isFinite(away)?Math.round(away):undefined}))
 
  // The engine lends no clock of its own. A tiny module turns the page's
  // timer into a function that can stand in the engine's table.
@@ -364,7 +383,7 @@ globalThis.eventAtlas=(()=>{
    if(!p)return ''
    return often(p.every)+(p.behind>Math.max(1.5,1.5*p.every)?', catching up '+Math.ceil(p.behind)+' s':'')
   }
-  return e.id==='clouds'||e.id==='storm'||e.id==='inlets'?'Worked out from the clock':e.id==='rivers'?'When the water gets somewhere new':
+  return e.id==='stories'||e.id==='clouds'||e.id==='storm'||e.id==='inlets'?'Worked out from the clock':e.id==='rivers'?'When the water gets somewhere new':
    e.id==='channels'||e.id==='tunnels'?'30 times a second':'Every frame'
  }
  // The level of detail. `work` is the finest piece the game calculates with,
@@ -385,6 +404,7 @@ globalThis.eventAtlas=(()=>{
    case 'storm':return 'One body'
    case 'strikes':case 'crossroads':return 'One body each'
    case 'timber':return 'Every log'
+   case 'stories':return 'A name and a time, no simulation'
   }
   return ''
  }

@@ -558,3 +558,12 @@ body.god-view #hud{animation:none}
 #godView.dropping>.godGlass{opacity:.16;pointer-events:none}
 #godView #dropUndo{background:#4a3420f2;border-color:#ffcf8a66;color:#ffe3bd}
 #godView.leaving>:is(#godTarget,#godPins){opacity:0;transition:opacity .2s}
+#shareBuild{width:min(440px,94vw);padding:22px;background:#092336;color:#ecffff;border:1px solid #67b49b;border-radius:24px;box-sizing:border-box}
+#shareBuild::backdrop{background:#02151cab;backdrop-filter:blur(5px)}
+#shareBuild h2{margin:0 0 12px}
+#sharePicture{background:#12354a;border-radius:14px;margin-bottom:12px}
+#sharePicture svg{display:block;width:100%;height:min(230px,34vh)}
+#shareName,#shareLink{display:block;box-sizing:border-box;width:100%;font-size:17px;padding:11px;margin:7px 0 12px;background:#142f40;color:white;border:1px solid #6aa6bf;border-radius:12px}
+#shareBuild .tick{display:flex;align-items:center;gap:10px;min-height:40px}
+#shareBuild button{padding:10px 16px;border-radius:12px;margin-right:8px}
+#shareSend,#shareCopy{background:#92f4d0;color:#092537}

@@ -217,9 +217,33 @@ const follows=gap=>gap>=0&&gap<.02
 // is carried on by `lead` of a tick, instead of being shown late. A fast step
 // near something solid is carried on less, so the eye cannot reach into it.
 const lead=(step,reach)=>step>reach?reach/step:1
+// Up to this pace the lens rides softly over the ground. Where that ends it
+// drops to its bare height at once, so no sprint on foot may cross it.
+const lensPace=40
 // Boots that are set down on planned treads keep to the ticks, and so does a
-// climb. The change takes ten ticks, too slow and too small to be seen.
-const leadStep=.1
+// climb. That takes ten ticks, or longer at a run, 4 mm a tick at most. The
+// way back takes fifty. Any faster and a runner would seem to leap.
+const leadStep=.1,leadBack=.02
+// What your own hands change shows at once. On a steady run the pace only
+// changes with the ground, and a guess would show every such bump twice as
+// hard. So the lead then follows gently: a tenth of the way a tick, and 2 mm
+// at most.
+const leadFresh=.35,leadGive=(dx,dy)=>Math.min(.1,.002/Math.max(1e-9,Math.hypot(dx,dy)))
+function leadOn(a,s,input,reach){
+ const x=(s.lon-a.lon)*R*Math.cos(s.lat),y=(s.lat-a.lat)*R,step=Math.hypot(x,y)
+ const f=input?.forward||0,r=input?.side||0,b=!!input?.boost,o=a.asked
+ if(!o||Math.hypot(f-o.f,r-o.r)>.25||b!==o.b||o.t>s.time)a.asked={f,r,b,t:s.time}
+ const k=step<1?lead(step,reach):0,now=[x*k,y*k]
+ if(!a.on||s.time-a.asked.t<leadFresh)a.on0=a.on=now
+ else{
+  const was=a.on0=a.on,dx=now[0]-was[0],dy=now[1]-was[1],part=leadGive(dx,dy)
+  a.on=[was[0]+dx*part,was[1]+dy*part]
+ }
+ // The same for height, except that a jump and a landing show whole.
+ const up=a.air||a.leap||s.rover?0:s.jump-a.height+a.offset-a.lag,was=a.up??up
+ const whole=s.jump>0&&s.jv>0||a.height>0&&s.jump<=0
+ a.up0=whole?up:was;a.up=whole?up:was+(up-was)*leadGive(up-was,0)
+}
 // Turning by key or stick is no guess. The part of it that falls after the
 // last tick is done at once, and the next tick turns by what is left of it.
 const turning=new WeakMap()
@@ -245,7 +269,7 @@ function walkStep(s,input){
  let a=footFrames.get(s)
  if(!a){a={};footFrames.set(s,a)}
  const continuous=a.t===s.time&&a.endLat===s.lat&&a.endLon===s.lon&&a.body===s.body&&a.feet===s.feet
- const walking=onFoot(s)&&s.v<18
+ const walking=onFoot(s)&&s.v<lensPace
  const feet=walking?(continuous?a.floor:walkFloor(s)):s.feet,up=s.jump
  a.lat=s.lat;a.lon=s.lon;a.height=up;a.crouch=s.crouch||0;a.phase=s.stride||0;a.bob0=a.bob||0;a.lope0=a.lope||0
  const yaw=s.yaw,tilt=s.tilt,rover=s.rover,chassis=rover?.z
@@ -277,7 +301,7 @@ function walkStep(s,input){
  // Track the change in support in world metres, including the first
  // step off plain terrain. A drop can transfer floor height into jump
  // in one tick. Follow that ballistic motion directly, never filter it twice.
- const active=walking&&onFoot(s)&&s.v<18
+ const active=walking&&onFoot(s)&&s.v<lensPace
  const floor=active?walkFloor(s):s.feet
  const rise=floor-feet
  // A short drop onto a verified tread is a grounded transfer. forge.move
@@ -332,8 +356,10 @@ function walkStep(s,input){
   if(a.steps)a.steps.hang=floor-a.steps.line
  }else a.steps=null
  const kept=!!(s.scramble||climb||a.tread||a.steps?.active)
+ if(!continuous)a.on=a.up=null
+ leadOn(a,s,input,.12+.25*Math.max(0,s.jump||0))
  a.ahead0=continuous&&a.ahead!=null?a.ahead:kept?0:1
- a.ahead=kept?Math.max(0,a.ahead0-leadStep):Math.min(1,a.ahead0+leadStep)
+ a.ahead=kept?Math.max(0,a.ahead0-Math.min(leadStep,.004/Math.max(1e-9,Math.hypot(...a.on)))):Math.min(1,a.ahead0+leadBack)
 }
 // The knees give as the boots land, then straighten. A small hop barely
 // shows and a long fall sinks deep. Only the lens moves, never the aim.
@@ -347,18 +373,25 @@ function walkingView(s){
  const a=footFrames.get(s)
  if(!a||a.t!==s.time||a.endLat!==s.lat||a.endLon!==s.lon||s.climb||s.trip||s.body!==a.body||
     Math.abs(s.lon-a.lon)>.001||Math.abs(s.lat-a.lat)>.001)return view(s)
- const flying=s.jump>0||a.height>0,floor=flying?a.rise:0,rise=a.air?s.jv*DT:s.jump-a.height+floor
+ const flying=s.jump>0||a.height>0,floor=flying?a.rise:0,climbing=a.air&&flying&&s.feet==null&&!s.rover&&typeof alpine!=='undefined'&&alpine.height
+ // Over open ground the height counts from the land below, so its slope belongs
+ // to the climb: a runner leaves the ground with the rise of the hill.
+ const rise=climbing?s.jump-a.height+alpine.height(s)-alpine.height({__proto__:s,lat:a.lat,lon:a.lon}):a.air?s.jv*DT:s.jump-a.height+floor
  const reach=.12+.25*Math.max(0,s.jump||0),step=Math.hypot((s.lat-a.lat)*R,(s.lon-a.lon)*R*Math.cos(s.lat),rise)
- const f=sat(s.accumulator/DT)+(a.leap?0:lead(step,reach)*mix(a.ahead0,a.ahead,sat(s.accumulator/DT)))
+ const t=sat(s.accumulator/DT),ahead=mix(a.ahead0,a.ahead,t),f=t+(a.leap?0:lead(step,reach)*ahead)
  // A fall ends on the ground, not a little below it. Wheels rise and fall in
  // steps, so a vehicle's height is only blended.
  const v=s.rover?Math.min(1,f):f<=1||rise>=0||!flying?f:s.jump<=0?1:Math.min(f,1-s.jump/rise),on=Math.max(0,v-1)
  // Turning by key, stick or mouse is already whole in s.
  const q=a.preview??=Object.create(s)
- q.lat=mix(a.lat,s.lat,f);q.lon=mix(a.lon,s.lon,f)
+ q.lat=mix(a.lat,s.lat,t)+mix(a.on0[1],a.on[1],t)*ahead/R
+ q.lon=mix(a.lon,s.lon,t)+mix(a.on0[0],a.on[0],t)*ahead/(R*Math.cos(s.lat))
  q.yaw=s.yaw-a.du*(1-f);q.tilt=s.tilt-a.dv*(1-f)
- q.jump=on?s.jump+rise*on:mix(a.height,s.jump,v);q.crouch=mix(a.crouch,s.crouch||0,f)
- if(on&&a.air&&s.feet==null&&typeof alpine!=='undefined'&&alpine.height)q.jump+=alpine.height(s)-alpine.height(q)
+ // On the ground and over it the height leads by `up`, never into the ground.
+ const near=!s.rover&&!a.air&&!a.leap&&Number.isFinite(a.floor)&&s.feet===a.feet,base=mix(a.height,s.jump,t)
+ const up=near?Math.max(mix(a.up0,a.up,t)*ahead,flying?-base:-1):0
+ q.jump=near?base:on?s.jump+rise*on:mix(a.height,s.jump,v);q.crouch=mix(a.crouch,s.crouch||0,f)
+ if(on&&flying&&a.air&&s.feet==null&&typeof alpine!=='undefined'&&alpine.height)q.jump+=alpine.height(s)-alpine.height(q)
  if(flying)q.jump=Math.max(0,q.jump)
  q.time=s.time-(1-f)*DT
  if(s.rover&&s.third&&a.slope&&a.slope.every(Number.isFinite)){
@@ -367,7 +400,7 @@ function walkingView(s){
  const p=view(q)
  // The interpolated chart position can straddle the cell boundary even
  // when neither endpoint had an explicit floor.
- if(Number.isFinite(a.floor)&&s.feet===a.feet)p.h+=a.floor-walkFloor(p)-(on?a.lag+(a.lag-a.offset+floor)*on:mix(a.offset,a.lag,v))
+ if(Number.isFinite(a.floor)&&s.feet===a.feet)p.h+=a.floor-walkFloor(p)-(near?mix(a.offset,a.lag,t)-up:on?a.lag+(a.lag-a.offset+floor)*on:mix(a.offset,a.lag,v))
  if(s.rover&&a.heave)p.h-=a.heave*(1-v)
  if(a.tread&&s.feet===a.feet)p.tread=a.tread
  else if(a.steps?.active&&s.feet===a.feet){

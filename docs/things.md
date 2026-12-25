@@ -13,6 +13,7 @@ Nathan's rule: a rock, an animal, a person, a tree, a vehicle and a Titan are th
 | `seats(o, rider)` | Its places to sit, `{name, at, yaw}`, where they are right now. None once it is gone. | vehicle, tree, solid; anything with an outline gets one on top |
 
 - `things.around(x, y, r, skip)` lists everything touchable nearby, whatever it is, and `things.standing(x, y, r)` everything that keeps its place: trees, stumps, rocks, ore, posts, loose items. `things.sweep(a, b, r)` finds the first outline a ball meets between two places.
+- `things.who(o)` tells one member of a kind from another for as long as it exists, and `things.again(kind, who, x, y, r)` finds it once more near its last place. Markers follow whatever moves this way (`public/waymarks.js`).
 - `things.mass(kind, o)` is the only place that knows a weight. Do not estimate one from a size elsewhere.
 - The facts are read from their owner when asked. Do not store them here, and do not add them to a save.
 - Thousands of animals and trees stay in the engine and answer through this file.
@@ -22,7 +23,7 @@ Nathan's rule: a rock, an animal, a person, a tree, a vehicle and a Titan are th
 - `public/mounts.js` does the mounting for every kind and knows none of them. It uses the `s.climb` slot, so everything that waits for free hands already waits. A kind with `hosts` answers Y / E when nothing else does. The rest is on the quick wheel, under Mount. Nothing is saved: after a reload the player falls from where they sat.
 - `lens` in a seat is how far above it a driving camera stands (`mounts.camera`, `mounts.lens`).
 - An animal is ridden, not sat on: a kind answers `beast(o)` with `{id,type,scale,name,home}` and mounts.js hands it to `companions.ride`. The city's dragon is one. `home` is its place `{x,y,z,a,out}`: it keeps its size, `out(true)` empties the place while anybody in the room rides it, and it flies back by itself once its rider is off. Nothing of that is saved.
-- A Titan still lowers its hand for you to walk onto (`o.palm` in giants.js); from the hand, or from anywhere near its feet, Y / E takes its reins.
+- A Titan still lowers its hand for you to walk onto (`o.palm` in giants.js); from there you can walk over its arm to its head. From anywhere on it, or near its feet, Y / E takes its reins. A kind whose reins have `perch()` keeps whoever lets go standing on it.
 - Mount means drive for a kind with `reins(o)`: it returns `{steer(dt,input), strike(kind), call(), off(), lens(p,third,eye)}`, and mounts.js passes on the stick, the look and the buttons. Third person starts by itself, the camera belongs to the kind. A kind without `reins` still carries a passenger.
 - A host can say `far:true` (named, but out of reach), `on:true` (the player stands on it already) and `ask:{label,do}`, a second thing it does when asked (F, or up on the pad). `mounts.show` and the prompt in trail.js do the rest.
 - Wild and tame animals are still ridden through `companions.ride`, which steers them. Check with `node source/test-mounts.mjs`.
@@ -117,11 +118,23 @@ What a material does in a fire is `burns` in `kinds.materials`. No fire, bomb or
 - `ground`: what one dig of each material gives.
 - `becomes`: what a kind of `kinds.js` turns into, by what was done to it: `tree:{felled:{log:{per:3,least:3}}}` is one log for every 3 m and never fewer than 3. A thing of the street that is `cleared` away pays by its own row. Without a row it gives nothing.
 - `recipes`, `builds`, `campfire`: what can be made, and what it `needs`. Any mix of goods is a price, and cancelling gives all of it back. The place of a row in `builds` is saved in every world, so only add at the end.
+- `sources(good)`: every way to come by a good, read from those lists. The pinned recipe (`public/recipe-pin.js`) asks it, so a new good, yield or recipe can be pinned and leads somewhere without another word. A new kind of thing worth looking for needs a row in `sought` and a line in `fieldSurvey` in field-guide.js, which does the searching. Goods kept elsewhere may offer `kept.near()`, the nearest place, or `near(type)` in `harvest.join`.
 - `join(name, row)`: goods that somebody else keeps. A harvest stays in the garden's basket and the farms' own, with their own saves, and joins with `kept: {count, take, add, room}`. It can then be sold, bought and asked for by a recipe (`needs: {Wheat: 2}`) like the rest. The next thing with a store of its own joins the same way.
 - `deal(row, who, what, times)`: the one rule for anything that changes hands. A holder is anything with `count`, `take`, `add` and `room`, and `holder(has, room)` makes a plain one. See docs/games.md, "Who gives what to whom".
 - `bindings`: two loose things tied together on a table.
 
 In `camp.js`, `gain` and `lose` are the only ways goods come and go, `affords` and `pay` handle a price, and `collect` pays for an edit once and lets undo take it back. `source/test-makings.mjs` holds today's numbers still.
+
+## Grades and wear of tools
+
+`makings.care` lists the grades (standard, copper, iron, diamond) and the tools that have them. A grade has a `pace`, a `force`, how many blows it `lasts`, what it `costs`, what it takes to `mend`, and the `colour` of its metal. A tool joins with one row in `tools`, or shares another's with `like`, as the longsword does with the sword. Its upgrades and its repair then appear in Crafting by themselves.
+
+- `public/tool-care.js` holds the rest. The code of a tool asks `toolCare.pace(tool)` for its speed and `toolCare.force(tool)` for its blow, and calls `toolCare.use(tool)` once for each blow that lands. A miss wears nothing.
+- A tool works as well as new until it is 75% worn, then slows down to 55%. It never breaks.
+- Dev mode has the standard tools, and those never wear: `toolCare.standard()`. The switch is Standard tools in Dev lab. Until somebody uses it, it follows Unlimited materials, which holds in solo worlds only. On the owner's linked computer it is on everywhere.
+- Saved in the pack as `goods.kit`, `{pick:{grade:'iron',worn:120}}`. Pages from before build 400 keep it untouched.
+- `public/tools.js` colours the metal and adds the wear on the player's own tools. The engine's simpler drawing, for computers without graphics acceleration, shows the plain tool, and the badge and the guide still name the grade and the wear. Friends see the plain tool too.
+- Check with `node source/test-tool-care.mjs`.
 
 ## Things that are placed
 

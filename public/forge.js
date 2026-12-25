@@ -294,6 +294,16 @@ const forge=(()=>{
   for(const op of ops){applyEdit(op,true,true);rendered.push(op)}
   settleChanges()
  }
+ // A shared build is a run of ordinary edits whose identities end alike.
+ const builtBy=(e,stroke)=>e.length===5&&e[4]===234&&e[0].slice(16)===stroke&&(!shared||owned.has(e[0]))
+ function takeBack(stroke){
+  const ops=rendered.filter(e=>builtBy(e,stroke))
+  if(!ops.length)return false
+  fieldcraft.prepareImpact?.()
+  if(shared)submitAll(ops.map(e=>[uuid(),e[0]]))
+  else{drop(new Set(ops.map(e=>e[0])));save('solo',log);update()}
+  return true
+ }
  // Aim in camera space. Project the shoulder onto the eye plane so a
  // chase boom follows the reticle without extending the tool's reach.
  function shovelRay(){
@@ -1856,5 +1866,5 @@ const forge=(()=>{
    }
   }
  }
- return {journal:()=>log,get shared(){return !!shared},raze,smash,headroom,get activityRevision(){return activityRevision},get cursor(){return cursor},resetExperiment,history,redate,grade,mapGrade,godEdit,earthSlip,slipOn,godRiver,shovelRay,rockProbe,sightReach,trench,beamTrace,beamGround,finder,rockWidth,beamStroke,mineTarget,mineGuide,mineFace,strokeId,eraseMany,clearLand,clearedOn,levelSite,levelStroke,till,soilTiles,aerial,airPoint,sizes,sizeOf,resize,strokeSize,sizeSteps,soar,workShovel,scoop:(fill,crafted)=>workShovel(fill?'Fill':'Dig',crafted),campEdit,attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,refuse,receive,draw,move,settle,offset,cavity,active:activeTerrain,queued:()=>more||pending.length,brushSpot}
+ return {journal:()=>log,get shared(){return !!shared},raze,smash,headroom,get activityRevision(){return activityRevision},get cursor(){return cursor},resetExperiment,history,redate,grade,mapGrade,godEdit,earthSlip,slipOn,godRiver,shovelRay,rockProbe,sightReach,trench,beamTrace,beamGround,finder,rockWidth,beamStroke,mineTarget,mineGuide,mineFace,strokeId,eraseMany,clearLand,clearedOn,levelSite,levelStroke,till,soilTiles,aerial,airPoint,sizes,sizeOf,resize,strokeSize,sizeSteps,soar,workShovel,scoop:(fill,crafted)=>workShovel(fill?'Fill':'Dig',crafted),campEdit,putAll(ops){if(!m||!ops.length)return false;fieldcraft.prepareImpact?.();submitAll(ops);return true},takeBack,attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,refuse,receive,draw,move,settle,offset,cavity,active:activeTerrain,queued:()=>more||pending.length,brushSpot}
 })()

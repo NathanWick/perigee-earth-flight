@@ -78,6 +78,10 @@ globalThis.eventWatch=(()=>{
  add({id:'timber',name:'Falling timber',active:()=>typeof fieldcraft!=='undefined'&&!!fieldcraft.timberMoving,hold(){}})
  add({id:'clouds',name:'Smoke, ash and drifting clouds',active:()=>!globalThis.groundId&&(globalThis.atmosphere?.drifting||0)>0,
   detail:()=>{const n=globalThis.atmosphere.drifting;return n+(n===1?' cloud':' clouds')},timing:()=>globalThis.atmosphere.timing,hold(){}})
+ // Events that a rule gave a name (happenings.js).
+ const named=()=>globalThis.happenings?.list||[]
+ add({id:'stories',get name(){return named().at(-1)?.name||'Named event'},active:()=>named().length>0,
+  detail(){const n=named().length;return n>1?n+' at once':''},timing(){const e=named().at(-1);return e&&happenings.timing(e)},hold(){}})
  const running=e=>{try{return !!e.active()}catch{return false}}
  function listed(){
   for(const e of globalThis.eventSources||[])if(!sources.includes(e))add(e)

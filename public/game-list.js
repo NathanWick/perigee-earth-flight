@@ -157,7 +157,239 @@ const gameList=(()=>{
    {on:'ended',when:{who:'thief',by:'player'},do:[{deal:'back',with:'player'}]}
   ]
  }
+
+ // ---- A small farm --------------------------------------------------------
+ // Seen from above, with a screen of its own. A plot is one thing that turns
+ // into the next: soil, bed, seed, sprout, ripe. Watered plants grow overnight.
+ const box=(size,at,color,more={})=>({shape:'box',size,at,color,...more}),ball=(size,at,color,more={})=>({shape:'ball',size,at,color,...more}),tube=(size,at,color,more={})=>({shape:'tube',size,at,color,...more})
+ const earth=(wet,tilled=true)=>{const c=wet?'#4a2c1c':'#8a5a35',d=wet?'#5b3824':'#a06c42';return [box([1.9,1.9,.24],[0,0,.02],c),...tilled?[-.6,0,.6].map(y=>box([1.8,.32,.14],[0,y,.17],d)):[]]}
+ const four=[[-.45,-.6],[.45,-.6],[-.45,.6],[.45,.6]],leaf=(x,y,k,color)=>[0,60,120].map(a=>box([.62*k,.14*k,.07],[x,y,.26+.16*k],color,{turn:[a,14]}))
+ const sprouts=k=>four.flatMap(([x,y])=>leaf(x,y,k,'#63b34a'))
+ const bush=[ball([1,1,.9],[0,0,.62],'#3f8f46'),ball([.8,.8,.7],[.4,.35,.55],'#4fa052')]
+ const crops=[
+  {id:'turnip',name:'Turnip',nights:2,ripe:four.flatMap(([x,y])=>[ball([.46,.46,.42],[x,y,.34],'#f6eef4'),box([.4,.1,.3],[x,y,.62],'#4fa544',{turn:[40,20]})])},
+  {id:'berry',name:'Moonberry',nights:3,ripe:[...bush,...[[.5,0,.7],[-.35,.35,.75],[.1,-.5,.72],[.35,.6,.8],[-.3,-.3,.95],[.2,.1,1.08]].map(at=>ball(.24,at,'#7d5cff',{shine:.8}))]}
+ ]
+ const bed={rests:0,r:.95,fixed:true,solid:false},plots={soil:{name:'Weedy soil',look:'weeds',tags:['plot'],...bed},bed:{name:'Bed',look:'bed',tags:['plot'],...bed}}
+ const farmModels={weeds:{parts:[...earth(false,false),...four.flatMap(([x,y],i)=>[box([.1,.1,.4],[x,y,.3],'#6f9a3d',{turn:[i*40,60]}),box([.1,.1,.34],[x+.12,y,.28],'#86ad4c',{turn:[i*70+90,64]})])]},bed:{parts:earth(false)}},growth=[]
+ for(const {id,name,nights,ripe} of crops){
+  for(let n=0;n<nights;n++){
+   const plant=n?id==='berry'&&n===2?bush:sprouts(.6+.4*n):four.map(([x,y])=>ball(.12,[x,y,.27],'#f3e3b5'))
+   for(const wet of [false,true]){
+    const key=id+n+(wet?'wet':'')
+    farmModels[key+'M']={parts:[...earth(wet),...plant]}
+    plots[key]={name:name+(n?' sprout':' seeds'),look:key+'M',tags:['plot',wet?'wet':'dry'],...bed}
+   }
+  }
+  farmModels[id+'M']={parts:[...earth(false),...ripe]}
+  plots[id]={name:name,look:id+'M',tags:['plot','ripe'],...bed}
+  // The oldest first, so that nothing grows twice in one night.
+  for(let n=nights;n--;)growth.push({all:id+n+'wet',to:{kind:n===nights-1?id:id+(n+1)}})
+ }
+ const post=(x,y)=>tube([.16,.16,1.1],[x,y,.55],'#b98855')
+ Object.assign(farmModels,{
+  cottage:{parts:[box([5,4.4,2.6],[0,0,1.3],'#fff0cf'),box([5.6,2.9,.3],[0,1.25,3.3],'#d2523f',{turn:[0,0,-34]}),box([5.6,2.9,.3],[0,-1.25,3.3],'#d2523f',{turn:[0,0,34]}),box([4.9,3,1],[0,0,2.9],'#fff0cf'),box([.14,1.1,1.9],[-2.5,0,.95],'#7c4a2a'),box([.12,.8,.8],[-2.52,1.4,1.5],'#ffe48a',{glow:true}),box([.12,.8,.8],[-2.52,-1.4,1.5],'#ffe48a',{glow:true}),box([.7,.7,1.6],[1.2,1,4],'#a8745a')]},
+  wagon:{parts:[box([2.8,1.6,.9],[0,0,1],'#b77b45'),box([3.2,2.1,.12],[0,0,2.7],'#f4b740'),box([.8,2.12,.14],[.8,0,2.71],'#fff3d6'),box([.8,2.12,.14],[-.8,0,2.71],'#fff3d6'),...[[1.3,.7],[1.3,-.7],[-1.3,.7],[-1.3,-.7]].map(([x,y])=>tube([.1,.1,1.4],[x,y,2],'#7c4a2a')),...[[1,.9],[1,-.9],[-1,.9],[-1,-.9]].map(([x,y])=>tube([.9,.9,.16],[x,y,.45],'#5d3820',{turn:[0,0,90]})),ball(.4,[.5,.2,1.6],'#e8622c'),ball(.36,[0,-.2,1.55],'#7d5cff'),ball(.36,[-.5,.2,1.55],'#f6eef4')]},
+  coop:{parts:[box([1.8,1.5,1.1],[0,0,.75],'#e9a653'),box([2.1,1.1,.14],[0,.45,1.5],'#6b8fd0',{turn:[0,0,-30]}),box([2.1,1.1,.14],[0,-.45,1.5],'#6b8fd0',{turn:[0,0,30]}),box([.1,.5,.6],[-.92,0,.55],'#50301d')]},
+  egg:{parts:[ball([.3,.3,.4],[0,0,.2],'#fff7e2',{shine:.6})]},
+  fence:{parts:[post(-1.4,0),post(0,0),post(1.4,0),box([3.1,.08,.16],[0,0,.85],'#d9a76c'),box([3.1,.08,.16],[0,0,.45],'#d9a76c')]}
+ })
+ const decor={rests:0,fixed:true,solid:false},night={add:{day:1},set:{energy:'$full',light:90},tone:'good',sound:[392,0,523,659],do:[...growth,{spawn:'egg',any:'duck',at:'home',ring:[1.2,2.6]}]}
+ const farm={
+  models:farmModels,
+  kinds:{...plots,
+   cottage:{name:'Cottage',look:'cottage',r:3.1,...decor},wagon:{name:'Market wagon',look:'wagon',r:1.7,...decor},coop:{name:'Duck house',look:'coop',r:1.2,...decor},
+   fence:{name:'Fence',look:'fence',r:1.6,...decor},
+   egg:{name:'Egg',look:'egg',r:.4,...decor},
+   duck:{name:'Duck',look:'Mallard duck',size:1.5,speed:1.1,solid:false,mind:[{seek:'player',within:6,stop:1.6,speed:1.6},{go:'home',stop:1.5}]}},
+  tally:{ducks:'duck'},rules:[]
+ }
+ const stock=[
+  {say:'Turnip seeds, 3 for 12 coins',value:'turnip',if:{coins:{min:12}}},{say:'Moonberry seeds, 3 for 30 coins',value:'berry',if:{coins:{min:30}}},
+  {say:'A duck that lays eggs, 45 coins',value:'duck',if:{coins:{min:45},ducks:{max:4}}},{say:'Hearty meals, 8 more energy every day, 60 coins',value:'meal',if:{coins:{min:60},full:{below:40}}}
+ ]
+ const farming={id:'farm',name:'Moonberry farm',note:'Till, sow, water and sell for a week',icon:'market',equip:-1,solo:true,scene:farm,
+  intro:'Your own farm for a week. Till the soil, sow, water, and sleep',
+  world:{weather:false,animals:false},
+  view:{from:'above',distance:14,tilt:-52},
+  screen:{bare:true,color:'#e8803a',paper:'#fff3d6f2',ink:'#4a2f1b',bars:[{name:'Energy',value:'$energy',most:'$full',color:'#f2a33c'},{name:'Daylight',value:'$light',most:90,color:'#6fb7e8'}]},
+  narrator:{
+   field:{radius:19,face:'flat'},controls:{side:true,forward:true,run:true},
+   setup:{start:[
+    {kind:'soil',grid:[4,3],gap:2.15,at:[0,2.5]},{kind:'cottage',at:[-9.5,8]},{kind:'wagon',turn:75,at:[9,8]},{kind:'coop',name:'coop',turn:-60,at:[9,-1]},{kind:'duck',home:'coop',at:[7,1]},
+    {kind:'fence',turn:90,grid:[4,1],gap:3.1,at:[0,10.5]},{kind:'fence',grid:[1,3],gap:3.1,at:[-5.6,2.6]}],
+    duck:[{kind:'duck',home:'coop',at:[8,1]}]}},
+  vars:{score:0,coins:20,day:1,last:7,energy:24,full:24,light:90,turnips:6,berries:0,crate:0,load:0,ducks:1,met:0},
+  modes:[{id:'week',name:'One week',note:'Seven days, 90 seconds each',set:{last:7},medals:[80,180,300]},{id:'fortnight',name:'Two weeks',note:'Time to grow moonberries',set:{last:14},medals:[300,700,1200]}],
+  show:[['Day','{day} of {last}'],['Coins','{coins}'],['Crate','{crate}'],['Seeds','{turnips} · {berries}']],
+  begin:'fields',
+  sections:{
+   fields:{
+    acts:[
+     {id:'pick',name:'Harvest',near:'ripe',within:.5},{id:'egg',name:'Pick up the egg',near:'egg',within:1},
+     {id:'water',name:'Water',near:'dry',within:.4,if:{energy:{min:1}}},
+     {id:'turnip',name:'Sow turnips · {turnips}',near:'bed',within:.4,if:{turnips:{min:1},energy:{min:1}}},
+     {id:'berry',name:'Sow moonberries · {berries}',near:'bed',within:.4,if:{berries:{min:1},energy:{min:1}}},
+     {id:'till',name:'Till',near:'soil',within:.4,if:{energy:{min:1}}},
+     {id:'trade',name:'Trade at the wagon',near:'wagon',within:1.4},{id:'sleep',name:'Sleep until morning',near:'cottage',within:1.6,wait:2},
+     {id:'pet',name:'Pet the duck',near:'duck',within:.9,wait:1}],
+    guide:[{to:'cottage',if:{energy:{max:0}},say:'Sleep',close:4},{to:'wagon',if:{crate:{min:4}},say:'Sell',close:3}],
+    rules:[
+     {on:'entered',if:{met:0},set:{met:1},ask:{name:'Nell, the neighbour',text:'So you are the new farmer! Till a plot, sow it and water it. Watered plants grow while you sleep. I buy whatever you put in the crate, over at my wagon.',choices:[{say:'I will do my best',value:'start'}]}},
+     {on:'act',when:{value:'till'},add:{energy:-1},sound:180,do:[{change:'what',to:{kind:'bed'}}]},
+     ...crops.map(c=>({on:'act',when:{value:c.id},add:{energy:-1,[c.id==='berry'?'berries':'turnips']:-1},sound:420,do:[{change:'what',to:{kind:c.id+0}}]})),
+     ...crops.flatMap(c=>Array.from({length:c.nights},(_,n)=>({on:'act',when:{value:'water',what:c.id+n},add:{energy:-1},sound:[700,820],do:[{change:'what',to:{kind:c.id+n+'wet'}}]}))),
+     {on:'act',when:{value:'pick',what:'turnip'},add:{crate:4,load:16},say:'Four turnips for the crate',tone:'good',do:[{change:'what',to:{kind:'bed'}}]},
+     {on:'act',when:{value:'pick',what:'berry'},add:{crate:6,load:42},say:'Six moonberries for the crate',tone:'good',do:[{change:'what',to:{kind:'berry1'}}]},
+     {on:'act',when:{value:'egg'},add:{crate:1,load:9},say:'A fresh egg',tone:'good',do:[{remove:'what'}]},
+     {on:'act',when:{value:'pet'},sound:[880,1040],say:'The duck likes you'},
+     {on:'act',when:{value:'trade'},go:'wagon'},
+     {on:'act',when:{value:'sleep'},...night,say:'Day {day}. Good morning'},
+     {on:'beat',every:{seconds:1},add:{light:-1},more:true},
+     {on:'beat',if:{light:{max:0}},wait:2,...night,say:'You fell asleep where you stood. Day {day}'}
+    ]},
+   wagon:{
+    controls:{},view:{from:'behind',distance:5,tilt:-12},
+    rules:[
+     {on:'chosen',when:{value:'sell'},add:{coins:'$load',score:'$load'},more:true,say:'Sold for {load} coins',tone:'good'},
+     {on:'chosen',when:{value:'sell'},set:{load:0,crate:0},more:true},
+     {on:'chosen',when:{value:'turnip'},add:{turnips:3,coins:-12},more:true,sound:660},{on:'chosen',when:{value:'berry'},add:{berries:3,coins:-30},more:true,sound:660},
+     {on:'chosen',when:{value:'duck'},add:{coins:-45},more:true,sound:[880,1040],do:[{setup:'duck'}]},{on:'chosen',when:{value:'meal'},add:{coins:-60,full:8,energy:8},more:true,sound:660},
+     {on:'chosen',when:{value:'bye'},go:'fields'},
+     {on:['entered','chosen'],ask:{name:'Nell',text:'You have {coins} coins. The crate holds {crate} things, worth {load}. What will it be?',
+      choices:[{say:'Sell it all for {load} coins',value:'sell',if:{load:{min:1}}},...stock,{say:'Back to the farm',value:'bye'}]}}
+    ]}},
+  end:[{if:{day:{above:'$last'}}}],
+  results:[{if:{score:{min:180}},title:'A farmer through and through',tone:'good',text:'You earned {score} coins in {last} days'},{if:{score:{min:1}},title:'The season is over',tone:'good',text:'You earned {score} coins in {last} days'},{title:'The season is over',text:'Nothing sold. Plants need water every day, and Nell buys at her wagon'}]}
+
+ // ---- A hunter's lodge ------------------------------------------------------
+ // Orders to choose from, few rounds, and a walk back to be paid.
+ const lodgeScene={
+  models:{
+   lodge:{parts:[box([6,5,2.4],[0,0,1.2],'#7a4d2c'),...[.4,1.1,1.8].map(z=>box([6.1,5.1,.12],[0,0,z],'#5c3820')),box([6.8,3.4,.3],[0,1.4,3.2],'#2f5d46',{turn:[0,0,-36]}),box([6.8,3.4,.3],[0,-1.4,3.2],'#2f5d46',{turn:[0,0,36]}),box([5.9,3,1.1],[0,0,2.8],'#7a4d2c'),box([.14,1.2,2],[-3.02,0,1],'#3c2414'),box([.1,.9,.8],[-3.04,1.6,1.5],'#ffd98a',{glow:true}),box([.8,.8,2.2],[1.6,1.2,4],'#8d8a86'),tube([.1,.1,1.4],[-3.1,-.5,2.9],'#efe3c8',{turn:[0,0,50]}),tube([.1,.1,1.4],[-3.1,.5,2.9],'#efe3c8',{turn:[0,0,-50]})]},
+   stack:{parts:[-.5,0,.5].map(y=>tube([.45,.45,2],[0,y,.24],'#a8743f',{turn:[0,90]})).concat([-.25,.25].map(y=>tube([.45,.45,2],[0,y,.63],'#b98550',{turn:[0,90]})),tube([.45,.45,2],[0,0,1.02],'#a8743f',{turn:[0,90]}))}},
+  kinds:{lodge:{name:'Lodge',look:'lodge',r:3.4,...decor,mark:'Lodge',markFrom:25,markUp:5,markColor:'#ffd98a'},stack:{name:'Firewood',look:'stack',r:1.1,...decor}},rules:[]
+ }
+ const orders=[
+  {id:1,done:'inn',need:2,pay:60,name:'Venison for the inn: 2 bucks, 60 coins',brief:'The inn needs two bucks. Leave the females and the young'},
+  {id:2,done:'pen',need:3,pay:90,name:'Wolves at the sheep pen: 3 wolves, 90 coins',brief:'Three wolves have learned the way to the sheep pen'},
+  {id:3,done:'hall',need:1,pay:120,name:'A crown for the hall: 1 stag with 10 points, 120 coins',brief:'The hall wants a stag with ten antler points or more'}
+ ]
+ const counted={add:{got:1},say:'{label} · {got} of {need}',tone:'good'}
+ const chase={guide:[{to:'lodge',if:{left:{max:0}},say:'Back to the lodge',close:8},{to:['Red deer','Elk'],if:{order:1},when:stag,say:'Buck'},{to:'Grey wolf',if:{order:2},say:'Wolf',tone:'bad'},{to:['Elk','Red deer'],if:{order:3},when:{sex:'male',points:{min:10}},say:'Great stag'}],
+  acts:[{id:'home',name:'Go in and report',near:'lodge',within:3}],show:[['Order','{got} of {need}'],['Rounds','{rounds}'],['Coins','{coins}']]}
+ const hunt=[
+  {on:'animal',when:{...taken,species:['Red deer','Elk'],sex:'female'},add:{coins:-15,score:-15,mistakes:1},say:'{label} · A fine of 15 coins',tone:'bad'},
+  {on:'animal',when:{...taken,species:['Red deer','Elk'],stage:'young'},add:{coins:-15,score:-15,mistakes:1},say:'{label} · Too young, a fine of 15 coins',tone:'bad'},
+  {on:'animal',if:{order:1,left:{min:1}},when:{...taken,species:['Red deer','Elk'],...stag},...counted,add:{got:1,left:-1}},
+  {on:'animal',if:{order:2,left:{min:1}},when:{...taken,species:'Grey wolf'},...counted,add:{got:1,left:-1}},
+  {on:'animal',if:{order:3,left:{min:1}},when:{...taken,species:['Red deer','Elk'],sex:'male',points:{min:10}},...counted,add:{got:1,left:-1}},
+  {on:'animal',when:taken,say:'{label} · Not what was ordered'},
+  {on:'act',when:{value:'home'},go:'lodge'}
+ ]
+ const afootWith={side:true,forward:true,turn:true,tilt:true,run:true,jump:true}
+ const lodging={id:'lodge',name:"Hunter's lodge",note:'Take orders, count your rounds, get paid',icon:'hunt',equip:4,charisma:0,solo:true,scene:lodgeScene,
+  intro:'Three orders are waiting at the lodge. Every round counts',
+  view:{from:'behind',distance:4},
+  narrator:{field:{radius:400,face:'flat'},controls:{...afootWith,use:true},setup:{start:[{kind:'lodge',name:'lodge',at:[0,11]},{kind:'stack',at:[5.5,9]}]},
+   keep:[...herd,{animal:'Elk',when:{sex:'male',points:{min:10}},count:2,near:'lodge',ring:[90,190],after:30},{animal:'Grey wolf',count:4,near:'lodge',ring:[90,200],after:40}]},
+  screen:{bare:true,world:['map'],color:'#d9a441',paper:'#21170fe8',ink:'#f7ead2',bars:[{name:'Rounds',value:'$rounds',most:12,color:'#d9a441'}]},
+  vars:{score:0,coins:0,rounds:8,order:0,need:1,got:0,left:0,inn:0,pen:0,hall:0,done:0,mistakes:0,minutes:20},minutes:'$minutes',
+  modes:[{id:'day',name:'A day out',note:'8 rounds, 20 minutes',set:{rounds:8,minutes:20},medals:[100,200,260]},{id:'sharp',name:'Sharpshooter',note:'5 rounds, 12 minutes',set:{rounds:5,minutes:12},medals:[90,180,250]}],
+  show:[['Orders done','{done} of 3'],['Coins','{coins}']],
+  begin:'lodge',
+  sections:{
+   lodge:{controls:{},rules:[
+    ...orders.map(o=>({on:'entered',if:{order:o.id,left:0},add:{coins:o.pay,score:o.pay,done:1},set:{order:0,[o.done]:1},say:'Order filled · {gain}',tone:'good',sound:[523,659,784],more:true})),
+    ...orders.map(o=>({on:'chosen',when:{value:o.done},set:{order:o.id,need:o.need,left:o.need,got:0},say:o.brief,go:'wild'})),
+    {on:'chosen',when:{value:'rounds'},add:{rounds:3,coins:-12},sound:660,more:true},
+    {on:'chosen',when:{value:'on'},go:'wild'},
+    {on:['entered','chosen'],if:{done:{below:3}},ask:{name:'Oda, keeper of the lodge',text:'Orders done: {done} of 3. You have {rounds} rounds and {coins} coins. What now?',choices:[
+     {say:'Back out, the order is not filled yet',value:'on',if:{order:{min:1}}},
+     ...orders.map(o=>({say:o.name,value:o.done,if:{order:0,[o.done]:0}})),
+     {say:'3 rounds for 12 coins',value:'rounds',if:{coins:{min:12}}},{say:'Call it a day',value:'quit'}]}}]},
+   wild:{...chase,rules:[{on:'shot',if:{rounds:{max:1}},set:{rounds:0},say:'That was the last round. Go back to the lodge',tone:'bad',go:'empty'},{on:'shot',add:{rounds:-1}},{on:'entered',if:{rounds:0},go:'empty'},...hunt]},
+   // The same land with an empty rifle: everything but the trigger.
+   empty:{...chase,controls:afootWith,guide:[{to:'lodge',say:'Back to the lodge',close:8}],rules:hunt}},
+  rules:[{on:'chosen',when:{value:'quit'},set:{done:4}}],
+  end:[{if:{done:{min:3}}}],
+  results:[{if:{done:3},title:'Every order filled',tone:'good',text:'{coins} coins and {rounds} rounds left. Mistakes: {mistakes}'},{title:'The day is over',text:'{coins} coins earned. Mistakes: {mistakes}'}]}
+
+ // ---- War with tin soldiers ---------------------------------------------------
+ const wheel=(x,y)=>tube([.7,.7,.4],[x,y,.35],'#2b2f33',{turn:[0,0,90]})
+ const war={
+  round:2,
+  models:{
+   soldier:{parts:[tube([.62,.62,.12],[0,0,-.84],'#3f6b3a'),box([.2,.18,.62],[0,.14,-.48],'#355c7d'),box([.2,.18,.62],[0,-.14,-.48],'#355c7d'),box([.34,.56,.62],[0,0,.1],'#c8453b',{metal:.5,shine:.8}),ball(.36,[0,0,.6],'#f0c39a',{shine:.6}),tube([.38,.38,.3],[0,0,.86],'#22262b',{shine:.8}),box([.9,.08,.1],[.35,-.3,.22],'#50565c',{metal:.8}),box([.4,.14,.14],[.2,-.3,.18],'#c8453b')]},
+   tank:{parts:[box([4,2.3,.9],[0,0,.85],'#7d8b52',{metal:.4,shine:.6}),box([4.3,.55,.9],[0,1.2,.55],'#3a3f35'),box([4.3,.55,.9],[0,-1.2,.55],'#3a3f35'),tube([1.9,1.9,.8],[-.2,0,1.65],'#8d9c5e',{top:.8,metal:.4}),tube([.26,.26,2.6],[1.7,0,1.75],'#5a6244',{turn:[0,90],metal:.6}),tube([.6,.6,.2],[-.4,0,2.15],'#5a6244')]},
+   plane:{parts:[tube([1.3,1.3,8],[0,0,0],'#8a949c',{turn:[0,90],top:.5,metal:.6,shine:.8}),box([1.9,12,.2],[.6,0,.1],'#9aa5ad',{metal:.6}),box([1.1,4,.16],[-3.6,0,.3],'#9aa5ad'),box([1.1,.16,1.5],[-3.6,0,.9],'#c8453b'),tube([.16,2.4,.1],[4.1,0,0],'#2b2f33',{turn:[0,90],spin:1400}),ball([1.6,.9,.9],[1.4,0,.6],'#8fd0ea',{shine:1})]},
+   bomb:{parts:[ball([1.1,.5,.5],[0,0,0],'#2b2f33',{metal:.7,shine:.8}),box([.3,.6,.05],[-.6,0,0],'#c8453b'),box([.3,.05,.6],[-.6,0,0],'#c8453b')]},
+   grenade:{parts:[ball(.3,[0,0,0],'#4f6b34'),box([.1,.1,.14],[0,0,.18],'#c9c9c9',{metal:.9})]},
+   drum:{parts:[tube([.9,.9,1.2],[0,0,.6],'#c8453b',{metal:.6,shine:.7}),tube([.94,.94,.1],[0,0,.35],'#8f2f28'),tube([.94,.94,.1],[0,0,.85],'#8f2f28')]},
+   bunker:{parts:[box([5,5,1.5],[0,0,.75],'#a39a86'),box([5.6,5.6,.35],[0,0,2.2],'#8b8371'),...[[2.2,2.2],[2.2,-2.2],[-2.2,2.2],[-2.2,-2.2]].map(([x,y])=>box([.5,.5,.7],[x,y,1.8],'#8b8371')),...[-2,-1,0,1,2].map(y=>ball([.7,1.15,.55],[2.9,y,.3],'#c9b27c')),tube([.1,.1,3.4],[-1.8,0,4],'#d8d8d8'),box([1.5,.05,.9],[-1,0,5.2],'#4fd1a5')]}},
+  kinds:{
+   bunker:{name:'Bunker',look:'bunker',r:3.6,rests:0,fixed:true,solid:false,hp:100,team:'home',mark:'Bunker',markFrom:30,markUp:6,markColor:'#83f6c4'},
+   soldier:{name:'Tin soldier',tags:['enemy','foot'],look:'soldier',r:.8,kg:40,hp:2,hover:.92,speed:3,turn:9,damage:1,worth:10,team:'tin',mind:[{seek:'bunker',stop:3.6}]},
+   tank:{name:'Tin tank',tags:['enemy'],look:'tank',r:2.1,kg:900,hp:10,hover:.05,speed:2,turn:3,damage:4,worth:60,team:'tin',mark:'Tank',markUp:2.6,markColor:'#ff9c8a',mind:[{seek:'bunker',stop:26}]},
+   plane:{name:'Bomber',tags:['bomber'],look:'plane',r:3,kg:900,hp:4,hover:27,ghost:true,bound:false,life:16,worth:80,team:'tin',mark:'Bomber',markColor:'#ff9c8a',markFrom:20,passes:['bomb'],mind:[{go:'on',speed:28}]},
+   bomb:{name:'Bomb',look:'bomb',r:.4,kg:50,weight:1,breaks:true,bound:false,life:12,passes:['bomb','bomber','player']},
+   shell:{name:'Shell',look:'bolt',size:.4,r:.3,kg:4,weight:.12,breaks:true,life:5,paint:0xffb347,passes:['enemy','shell'],team:'tin'},
+   grenade:{name:'Grenade',look:'grenade',r:.16,kg:1,weight:1,bounce:.35,life:1.7,spin:[4,9],passes:['player','bunker']},
+   drum:{name:'Fuel drum',look:'drum',r:.65,rests:0,kg:120,hp:1,fixed:true}},
+  tally:{enemies:'enemy',planes:'bomber'},
+  rules:[
+   {on:'touch',when:{who:'round',what:['enemy','drum','bomber']},do:[{harm:'what',by:'damage'}]},
+   {on:['touch','landed'],when:{who:'bomb'},do:[{blast:'who',size:9,harm:8,push:16},{remove:'who'}]},
+   {on:['touch','landed'],when:{who:'shell'},do:[{blast:'who',size:3.5,harm:9,spares:'enemy'},{remove:'who'}]},
+   {on:'ended',when:{who:'grenade',why:'time'},do:[{blast:'who',size:7,harm:6,push:14,spares:'bunker'}]},
+   {on:'ended',when:{who:'drum'},do:[{blast:'who',size:8,harm:8,push:14,spares:'bunker',after:.12}]},
+   {on:'ended',when:{who:'tank'},do:[{blast:'who',size:7,harm:3,push:8,spares:'bunker'}],more:true},
+   {on:'ended',when:{who:'plane',by:'player'},do:[{blast:'who',size:12}],more:true},
+   {on:['touch','stay'],when:{who:'foot',what:'bunker'},do:[{harm:'what',by:'damage'}]},
+   {on:'beat',every:{seconds:3},do:[{spawn:'shell',any:'tank',aim:'player',speed:38,up:1.8,spread:0}]},
+   {on:'beat',every:{seconds:.6},if:{planes:{min:1}},do:[{spawn:'bomb',any:'bomber',keep:['motion'],up:-2}]},
+   {on:'act',when:{value:'throw'},do:[{spawn:'grenade',at:'here',aim:'ray',speed:19,keep:['credit']}]},
+   {on:'act',when:{value:'strike'},do:[0,.35,.7,1.05,1.4,1.75,2.1].map((after,i)=>({spawn:'bomb',at:'front',ring:[2,16],up:[38,44],after:1.2+after}))}
+  ]
+ }
+ const siege={id:'siege',name:'Tin war',note:'Hold a bunker with grenades and air strikes',icon:'storm',equip:4,solo:true,scene:war,
+  intro:'Tin soldiers are marching on your bunker. Shoot, throw grenades, and call in bombs',
+  chain:{seconds:3,most:4},view:{from:'eyes'},
+  narrator:{controls:{...afootWith,use:true},field:{radius:45,face:'flat'},
+   setup:{
+    start:[{kind:'bunker',name:'bunker',at:[0,-9]},{kind:'drum',at:[-14,24]},{kind:'drum',at:[12,28]},{kind:'drum',at:[2,34]},{kind:'soldier',name:'front',at:[0,38]}],
+    wave:[{kind:'soldier',grid:[4,1],gap:2.4,at:[-16,60]},{kind:'soldier',grid:[4,1],gap:2.4,at:[14,64]},{kind:'soldier',count:'$extra',most:16,near:'bunker',ring:[55,75]},{kind:'tank',count:'$tanks',most:4,near:'front',ring:[24,40]}],
+    raid:[{kind:'plane',at:[-190,44],move:[28,0,0]},{kind:'plane',at:[-215,58],move:[28,0,0]}]}},
+  screen:{bare:true,world:['map'],color:'#ff8a4d',paper:'#1d2226ea',ink:'#f3efe6',bars:[{name:'You',value:'$health',most:100,color:'#ff8a4d'},{name:'Bunker',value:'$bunker',most:100,color:'#83f6c4'}]},
+  vars:{score:0,wave:1,last:5,extra:0,tanks:0,enemies:1,planes:0,health:100,bunker:100,grenades:6,strikes:1,called:0},
+  modes:[{id:'five',name:'5 waves',note:'Bombers from the second wave on',set:{last:5},medals:[400,900,1600]},
+   {id:'moon',name:'Low gravity',note:'Everything flies farther and falls slowly',set:{last:5},medals:[400,900,1600],physics:{gravity:.35,jump:1.3}},
+   {id:'endless',name:'No end',note:'How many waves can you stop?',set:{last:9999},medals:[900,2000,4000]}],
+  guide:[{to:'enemy',near:'bunker',count:3,edge:true,tone:'bad',more:true},{to:'bomber',tone:'bad',say:'Bomber',within:160}],
+  show:[['Score','{score}'],['Wave','{wave}'],['Left','{enemies}']],
+  acts:[{id:'throw',name:'Grenade · {grenades}',if:{grenades:{min:1}},wait:.7},{id:'strike',name:'Air strike · {strikes}',if:{strikes:{min:1}},wait:4}],
+  rules:[
+   {on:'ready',when:{value:'start'},do:[{setup:'wave',after:3}]},
+   {on:'act',when:{value:'throw'},add:{grenades:-1},sound:330},
+   {on:'act',when:{value:'strike'},add:{strikes:-1},say:'Bombs away. Stay close to the bunker',sound:[880,0,880]},
+   {on:'ended',when:{who:['enemy','bomber'],why:'harm'},add:{score:'worth'},more:true},
+   {on:'ended',when:{who:'bomber',by:'player'},say:'Bomber down · {gain}',tone:'good'},
+   {on:'hurt',when:{who:'bunker'},set:{bunker:'left'},more:true},
+   {on:'hurt',when:{who:'bunker',left:{max:40}},wait:8,say:'The bunker is breaking',tone:'bad'},
+   {on:'ended',when:{who:'bunker'},set:{bunker:0},do:[{blast:'who',size:14}]},
+   {on:'hurt',when:{who:'player'},add:{health:{lost:-2}},tone:'bad'},
+   {on:'beat',every:{seconds:4},if:{health:{below:100}},add:{health:2},more:true},
+   {on:'beat',every:{seconds:30},if:{wave:{min:2}},do:[{setup:'raid'}],say:'Bombers coming in',tone:'bad',sound:[240,300,240,300],more:true},
+   {on:'beat',if:{enemies:0,called:0},wait:1,set:{called:1},add:{wave:1},more:true},
+   {on:'beat',if:{called:1,wave:{max:'$last'}},wait:1,set:{called:2},ask:{name:'Field radio',text:'The field is clear. What should we send before wave {wave}?',choices:[{say:'6 grenades',value:'grenades'},{say:'2 air strikes',value:'strikes'},{say:'Engineers to mend the bunker',value:'mend'}]}},
+   {on:'chosen',when:{value:'grenades'},add:{grenades:6},more:true},{on:'chosen',when:{value:'strikes'},add:{strikes:2},more:true},
+   {on:'chosen',when:{value:'mend'},set:{bunker:100},more:true,do:[{all:'bunker',to:{hp:100}}]},
+   {on:'chosen',add:{grenades:2,extra:2,tanks:.5},set:{called:0},say:'Wave {wave}',do:[{setup:'wave'}]}
+  ],
+  end:[{if:{bunker:{max:0}}},{if:{health:{max:0}}},{if:{wave:{above:'$last'}}}],
+  results:[{if:{bunker:{max:0}},title:'The bunker fell',text:'Score {score}, wave {wave}'},{if:{health:{max:0}},title:'You were hit too often',text:'Score {score}, wave {wave}'},{title:'The tin army gives up',tone:'good',text:'Score {score}. The bunker stands at {bunker}%'}]}
  return [
+  farming,lodging,siege,
   {id:'hunt',name:'Timed hunt',note:'Find a big buck before time runs out',icon:'hunt',equip:4,charisma:0,
    intro:'Follow the arrow to the deer. Females and young cost points',
    guide:toWater(toBuck),chain:{seconds:45,most:3},nudge:hunting,
@@ -306,3 +538,5 @@ const gameList=(()=>{
    results:[{title:'Time is up',tone:'good',text:'Score {score}. You covered {hundreds}00 m'}]}
  ]
 })()
+// The server hands these out as examples (worker/public-games.js).
+globalThis.gameList=gameList
