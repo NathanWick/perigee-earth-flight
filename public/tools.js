@@ -112,6 +112,8 @@ globalThis.tools=(()=>{
    in vec3 ray,normal_,own_,glow_,col_;in vec2 mist_;in float ao_,wear_;flat in int matter_;flat in float part_;
    ${shared}${noise}${lighting}${calm}
    uniform float haste;
+   uniform vec4 metal_;              // the grade of the player's own tool: colour, and how much of it shows
+   uniform vec2 care_;               // cut stone instead of metal, and how worn it is
    out vec4 pixel;
    void main(){
     vec3 n=normalize(normal_),v=normalize(-ray),col=col_,p=own_;
@@ -182,6 +184,26 @@ globalThis.tools=(()=>{
      float chip=toolNoise(p*150.+seed),dust=toolNoise(p*31.+seed),grit=toolFine(p,vec3(700.));
      float bare=smoothstep(.60,.72,wear_+.42*(chip-.5));
      col*=.92+.14*dust+.10*grit;col=mix(col,vec3(.62,.65,.67),bare);slope=toolSlope(p*700.,.05)*toolSeen(p,700.);rough=mix(.36,.27,bare)+.10*dust;metal=.85*bare;glint=.05;
+    }
+    if(matter_==8||matter_==2){
+     // A better grade is another metal, or a gem with flat faces.
+     float light_=dot(col,vec3(.3,.55,.15));
+     col=mix(col,metal_.rgb*(matter_==2?.62+.75*light_:.50+1.15*light_),metal_.a);
+     rough=mix(rough,rough*.8,metal_.a);
+     if(care_.x>.5){
+      vec3 side=normalize(cross(dFdx(ray),dFdy(ray)));if(dot(side,v)<0.)side=-side;
+      vec3 cell=floor(p*46.+seed);vec3 turn_=vec3(toolHash(cell),toolHash(cell+3.),toolHash(cell+9.))-.5;
+      n=normalize(side+.55*turn_);slope=vec3(0.);high=0.;rough=.09;metal=.25;glint=.17;
+      float deep=pow(1.-max(dot(n,v),0.),2.);col=metal_.rgb*(.55+.55*toolHash(cell+17.))+.35*deep;
+     }
+     // Wear: dull, scratched and chipped, and what can rust does.
+     if(care_.y>0.){
+      float w=care_.y,spot=toolNoise(p*61.+seed+2.),fine_=toolNoise(p*240.+seed),mark=toolFine(p+seed,vec3(90.,90.,900.));
+      float eaten=smoothstep(1.02-.62*w,1.12-.52*w,spot*.75+fine_*.35)*(1.-.75*care_.x);
+      vec3 crust=mix(vec3(.36,.19,.10),vec3(.25,.42,.35),metal_.a*step(metal_.b,metal_.r*.5));
+      col=mix(col,crust*(.7+.6*fine_),eaten);col*=1.-w*(.22+.30*mark);
+      rough=mix(rough,.62,w*mix(.55,1.,eaten));metal*=1.-.8*eaten;slope+=toolSlope(p*240.+seed,.16*w)*toolSeen(p,240.);
+     }
     }
     n=toolBump(ray,n,high);if(dot(slope,slope)>0.)n=toolGrain(ray,p,n,slope);if(dot(n,v)<0.)n=normalize(n-v*dot(n,v)*1.02);
     float shadow=sunStrength>0.?sunStrength*sunShade(ray+n*.02,vec2(0.)):0.;
@@ -293,6 +315,22 @@ globalThis.tools=(()=>{
    return {shadow:seen[0]/255,ambient:Array.from(u.ambient)}
   }
   globalThis.tools.shade=shade
+  // Grade and wear show on the player's own tools, by the numbers of the models
+  // in source/toolkit.h. Friends keep the plain ones: nobody sends theirs.
+  const graded={0:'axe',1:'axe',2:'pick',6:'sword',7:'sword',18:'sword'}
+  let looks={}
+  // Seen from behind, the player holds the graded tool nearest to the camera.
+  function ownTool(q){
+   looks={}
+   let best=-1,least=64
+   for(let o=0;o<q.length;o+=24){
+    const tool=graded[q[o+3]];if(!tool)continue
+    looks[q[o+3]]??=globalThis.toolCare?.look(tool)||null
+    const d=q[o+12]**2+q[o+13]**2+q[o+14]**2
+    if(!q[o+7]&&d<least){least=d;best=o}
+   }
+   return typeof s!=='undefined'&&s.third?best:-1
+  }
   // What the engine posed this frame. Returns whether another program ran.
   function draw(u){
    const n=m.toolPosed(),palms=new Float32Array(m.memory.buffer,m.toolPalms(),2*276)
@@ -305,9 +343,12 @@ globalThis.tools=(()=>{
    if(n){
     lights(body,u);const at=body.at,q=new Float32Array(m.memory.buffer,m.toolPoses(),24*n)
     gl.uniform3fv(at('fall[0]'),fall);gl.uniform1f(at('haste'),u.clock||0)
+    const mine=ownTool(q)
     for(let o=0;o<q.length;o+=24){
      const {array,corners}=model(q[o+3]);gl.bindVertexArray(array);range(q[o+7])
      gl.uniform3f(at('X'),q[o],q[o+1],q[o+2]);gl.uniform3f(at('Y'),q[o+4],q[o+5],q[o+6]);gl.uniform3f(at('Z'),q[o+8],q[o+9],q[o+10]);gl.uniform1f(at('lens'),q[o+11])
+     const kept=q[o+7]||o===mine?looks[q[o+3]]:null
+     gl.uniform4f(at('metal_'),...(kept?.colour||[0,0,0]),kept?.tint||0);gl.uniform2f(at('care_'),kept?.gem||0,kept?.worn||0)
      gl.uniform3f(at('at_'),q[o+12],q[o+13],q[o+14]);gl.uniform3fv(at('dyes[0]'),Array.from(q.subarray(o+16,o+22),v=>v/255))
      gl.drawElements(gl.TRIANGLES,corners,gl.UNSIGNED_SHORT,0)
     }

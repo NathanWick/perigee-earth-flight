@@ -6,7 +6,7 @@ wasm.prepare();wasm.bake()
 const c=new Float32Array(wasm.memory.buffer,wasm.config(),256)
 const data=new Map(),storage={setItem:(k,v)=>data.set(k,v),getItem:k=>data.get(k)}
 const stub=()=>({children:[],style:{},dataset:{},classList:{add(){},remove(){}},append(b){this.children.push(b)},firstChild:{},setAttribute(){},addEventListener(){},showModal(){this.open=true},close(){this.open=false}})
-const code=['physics','universe','alpine','forge','bodies','pieces','crumple','buggy','parkour','rafts','kinds','makings','things','aiming','joinery','timber-physics','builder','village-doors','camp'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+const code=['physics','universe','alpine','forge','bodies','pieces','crumple','buggy','parkour','rafts','kinds','makings','tool-care','things','aiming','joinery','timber-physics','builder','village-doors','camp'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
  .replace('stumpLog,goods,market','stumpLog,goods,trade,coins,market')
  .replace('return {prepareImpact:','return {dynamics,shop,beams,address,prepareImpact:')
  .replace('exitBlocked,get indoors','pilotPose,suitPose,exitBlocked,get indoors')
@@ -14,7 +14,7 @@ const run=()=>{
  const events={},el={},$=id=>el[id]??=stub()
  $('toolTabs').children=[stub(),stub(),stub()]
  return Function('wasm','c','$','document','window','canvas','localStorage','handlers',`
- const trials={timber:true};let trail,audio=false,panel='',paused=false,joined=false,festive=true,pad={using:false,legend:k=>k},s,notice
+ const trials=globalThis.testTrials??={timber:true};let trail,audio=false,panel='',paused=false,joined=false,festive=true,pad={using:false,legend:k=>k},s,notice
  function notify(t){notice=t}
  function menu(v){paused=v}
  `+code.replace('let m,config,nHull','let m=wasm,config=c,nHull')+`
