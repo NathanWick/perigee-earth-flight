@@ -68,7 +68,8 @@ for(const [name,ring] of [['beside a body',[.5]],['in a heap',[.4,.7,.9,.8]],['r
   fallen=ring.map((d,i)=>{const a=i*Math.PI*2/ring.length+.4,x=o.x+d*k*Math.cos(a),y=o.y+d*k*Math.sin(a);return [900+i,2,x,y,m.terrainLevel(x,y),k]})
   play(-3600,-3600,2);trail.hurt(trail.readAnimals(o.id)[0],true,0);play(-3600,-3600,75)
   const v=trail.readAnimals(o.id)[0],far=v?Math.hypot(v.x-o.x,v.y-o.y):9 // Small ones die of the blow.
-  assert.equal(m.solidHit(...fallen[0].slice(2,5),.01,0),3)
+  // A body can come to lie against a boulder, which is then named first.
+  assert([2,3].includes(m.solidHit(...fallen[0].slice(2,5),.01,0)))
   assert(far>1,'animal '+o.type+' is held '+name+': '+far)
  }
 }

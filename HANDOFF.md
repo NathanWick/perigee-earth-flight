@@ -37,6 +37,13 @@ These skins are still built on the processor; `source/test-body-chip.mjs` allows
 - `m.wildPlight(id)` returns why one animal is where it is. `wildMotives.plight(id)` puts it in words, and `wildMotives.meant(p, n)` picks the animal pointed at or the nearest. The Diagnostics tool shows it, and every note sent from the game carries it as `animals` in its details.
 - Test with `node source/test-still-herds.mjs` and `node source/test-motives.mjs`.
 
+## Rocks, planks and the walk to the zoo
+
+- `boulder` in `source/solids.h` is the one rule for stones: `refuses` (`solidStep`) and `solidHit` turn a walker away from a stone that rises more than `stepUp(w)` above its feet, 54 cm or more for wide bodies. Lower ones are part of the ground (`rockTread`). Whoever is inside one can always walk out.
+- `source/garden-solids.h` lists what stands in the gardens of the zoo: stones, trees, and the nooks and rails of the pens. It repeats the numbers of `shelters()` and `galleries()` in `source/conservatory.h`, so change both. Knee-high things are stepped over (`tread`, part of `rockTread`). `fitOut` in `public/sanctuary.js` says how many pens each garden holds.
+- Punching a fox sends pets and herds home (`foxCall`, `park.walk`). Each step asks `solidStep`, `rockTread` and, near anything built, `roomy` for the width of the body. `detour` finds the way round, a few steps a frame for all walkers together (`detours`). One that finds no way for 12 seconds squeezes through (`j.free`), so everyone arrives. More than 130 m from the player nobody checks anything.
+- Run `node source/test-walk-home.mjs` and `node source/test-sanctuary.mjs`.
+
 ## Ponds and water holes
 
 - `source/ponds.h` offers one pond in each 224 m square of the globe, worked out from the square's own numbers and the ground there. `survey` picks the most level of 30 places. It keeps clear of the village, reserves' trailheads, roads, rivers, caves, towns, the race course and the atoll. Everything else treats the result as a closed lake: `grade` in `surveyTerrain`, `bank` in `shoreDistance`, `standingDepth` and the ground's colour. Digging claims its water once (`flood::breach`).
