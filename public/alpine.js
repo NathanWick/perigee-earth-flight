@@ -218,13 +218,18 @@ const alpine=(()=>{
  // renderer draws both behind this one, so leave its sky out here.
  const openSky=p=>!!renderer&&!!m&&!!p.body&&p.body===(globalThis.groundId||0)&&(kind(p.body)===1||kind(p.body)===3)&&typeof gpuRender!=='undefined'&&!!gpuRender&&!earthBoot.state.mobile&&!p.mapPose&&!p.godSurvey
  // Above the haze of the lowlands the air is clear, as flightClarity in earth.cpp.
- const clearAir=p=>Math.max(p.shipView?smooth(100,1600,p.h):0,p.godSurvey||p.mapPose||p.body&&[1,3].includes(kind(p.body))?0:smooth(1200,2800,p.h))
+ const clearAir=p=>Math.max(p.shipView?smooth(100,1600,p.h):0,p.godSurvey||p.mapPose||p.body&&[1,3].includes(kind(p.body))?0:smooth(500,2000,p.h))
  // The ground is drawn for a dozen kilometres around, but from high up one
  // sees hundreds. There the globe stays drawn behind it, with the same coast,
  // sea, sky and clouds as from farther up. 1 leaves the ground only near the eye.
  // Drawing both costs time, so only computers that wear the enhanced look do it.
- const beyond=p=>!!renderer&&!!m&&!!globalThis.enhanced?.look&&!(p.body||0)&&!globalThis.groundId&&typeof gpuRender!=='undefined'&&!!gpuRender&&!earthBoot.state.mobile&&!p.mapPose&&!p.godSurvey&&!p.diveView&&!p.tune&&!p.mirror&&!p.depthLens?smooth(1700,3000,p.h):0
- const handover=p=>earthBoot.state.mobile?0:Math.max(.86*(1-weight(p)),beyond(p))
+ // It comes in low down, where the globe is as hazy as the land in front of it.
+ // Higher up only the air changes, a little with every metre.
+ const beyond=p=>!!renderer&&!!m&&!!globalThis.enhanced?.look&&!(p.body||0)&&!globalThis.groundId&&typeof gpuRender!=='undefined'&&!!gpuRender&&!earthBoot.state.mobile&&!p.mapPose&&!p.godSurvey&&!p.diveView&&!p.tune&&!p.mirror&&!p.depthLens?smooth(450,750,p.h):0
+ // The sky above the horizon goes over to the globe's much later than the
+ // land, and whatever stands on the ground stays whole until the globe takes over.
+ const handover=(p,low,high)=>earthBoot.state.mobile?0:Math.max(.86*(1-weight(p)),beyond(p)*smooth(low,high,p.h))
+ const skyShare=p=>handover(p,1700,6000),standing=p=>handover(p,4000,6000)
  // How far the ground hides the globe below it completely, in chart metres.
  const solidReach=p=>openSky(p)&&weight(p)===1&&m.surfaceHorizon?.45/Math.max(1e-6,new Float32Array(m.memory.buffer,m.surfaceHorizon(),4)[3]):0
  // From high up the ground is as dark as the same place on the globe, so
@@ -893,7 +898,7 @@ const alpine=(()=>{
    uniform int terrain;
    uniform vec2 cutOrigin,fieldPhase;
    uniform float wet,chartEast;
-   uniform vec2 handoff;
+   uniform vec4 handoff; // height, share of the globe in things, land and sky
    uniform vec4 surfaceHorizon;
    uniform vec2 immersion;
    uniform vec4 caveLight;
@@ -1499,15 +1504,22 @@ const alpine=(()=>{
      veil=airLayer<0.?0.:smoothstep(.12+.24*clarity,1.,r);
      // Without air the far ground stays clear, then hands over to the globe.
      if(offworld.y>0.)edge=1.-smoothstep(.5,.97,length(chart)*surfaceHorizon.w);
-     col=mix(col,surfaceHorizon.rgb,veil);
+     // With the globe behind it the edge of the ground thins out instead.
+     col=mix(col,surfaceHorizon.rgb,veil*(1.-handoff.z));
     }
     // During the overlap, the close mesh takes over first beneath
     // the eye, then progressively farther out. At either endpoint this
     // leaves a fully opaque canvas. Waves only render below the overlap.
     float visibility=edge;
-    if(handoff.y>0.){
-     float range=length(point)/max(1.,handoff.x);
-     visibility=min(visibility,1.-handoff.y*mix(smoothstep(1.04,3.65,range),1.,veil));
+    if(handoff.z>0.){
+     float far=length(point);
+     if(terrain==1)visibility=min(visibility,1.-handoff.z*mix(smoothstep(max(3000.,1.04*handoff.x),max(8000.,3.65*handoff.x),far),1.,veil));
+     else if(far>30000.){
+      // The sky. Below the horizon there is only the globe. The edge is drawn
+      // here, a little inside the globe's own, which has fewer pixels.
+      float up=(axes*point).z/far+sqrt(handoff.x/3185500.),pixel=fwidth(up);
+      visibility=min(visibility,(1.-handoff.w)*mix(1.,smoothstep(-6.*pixel,-2.5*pixel,up),handoff.z));
+     }else visibility=min(visibility,1.-handoff.y*smoothstep(1.04,3.65,far/max(1.,handoff.x)));
     }
     if(depthLens.z>0.){
      vec2 uv=gl_FragCoord.xy/depthLens.xy;
@@ -1536,7 +1548,7 @@ const alpine=(()=>{
     sun,ambient:skylight,night:1-smooth(.1,.55,config[174]+.42*config[245]),clock:typeof daylight==='function'&&typeof s!=='undefined'?daylight(s).hour*Math.PI/6:0,
     haze:[.7569,.851,.918].map((v,i)=>lerp(v,[.475,.545,.608][i],wet)),
     air:[air*(lerp(.000115,.000067,smooth(120,1650,z))*(1-.68*clear)+.00058*wet),air*.000041*(1-.75*clear)*(1-smooth(180,3100,z)),wet,air?clear:1e6],
-    handoff:[p.h,handover(p)],shadows,strength:smooth(-.03,.1,sun[2])*(1-.68*wet)*(1-smooth(900,1650,p.h)),
+    handoff:[p.h,standing(p)],shadows,strength:smooth(-.03,.1,sun[2])*(1-.68*wet)*(1-smooth(900,1650,p.h)),
     lights,fires:Math.min(4,lamps.length)}
   }
   let cityFrameNow=null,grownNow=null
@@ -2391,7 +2403,7 @@ const alpine=(()=>{
    boots?.(p,h,config[173])
    m.surfaceHorizon()
    gl.uniform4fv(horizon,skyline)
-   gl.uniform2f(handoff,p.h,handover(p))
+   gl.uniform4f(handoff,p.h,standing(p),handover(p,0,1),skyShare(p))
    gl.uniform1f(chartScaleLoc,chartScale(p))
    gl.uniform1f(clarity,clearAir(p))
    gl.uniform1f(rain,p.weather[1]);gl.uniform1f(airLayer,p.godSurvey||openSky(p)?-1:+(p.aerial!==false))
