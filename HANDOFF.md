@@ -95,6 +95,14 @@ A player shares a house as a link and somebody else places it in another world. 
 - The cloud map is the red channel of earth.webp. source/cloud-seam.py closes its edges at the date line; run it after fields.py, then weather-field.py and mobile-maps.mjs. `regionalSky` shapes clouds by thickness and sun side from 90 km up, with a shadow two pixels wide.
 - Run `node source/test-clear-descent.mjs`. Changed maps need a new `?v=` in scene.js, world.js, cinema-orbit.js and boot.js.
 
+### Titans seen from high up
+
+- Up to 3,600 m the ground and `flightGiants` draw the Titans nearby, at most 11. All others, and higher up every one, are drawn on the globe by `afar` in giants.js, `distantGiants` in alpine.js and the `giant` and `shade` programs in scene.js.
+- `titanApart` in giants.h draws one Titan by itself in metres around its feet, always in the last slot (11), and puts the engine back afterwards. scene.js keeps each picture and `afar` renews a few per frame, within 2 ms, so 16 of them cost about as much as one or two.
+- True size is about two pixels from orbit. So `larger(h)` makes every Titan and its walk grow with the height, from true size at 8,200 m (`whole`) to about 50 times at 400 km and at most 420 times. Nothing else in the game knows about that size: they can't be shot, met or ridden from there.
+- `chief` picks which one stands for a square of the map. The one for a large square also stands for the smaller square inside it, so on the way down more appear between them and none changes places. They stand on land by the coast map of the globe.
+- A Titan of a new kind shows up there by itself. Run `node source/test-titan-space.mjs`.
+
 ## The event viewer
 
 - Belt hand 20, `public/event-viewer.js`, Shift + O, a mode of the Phone place on the tool wheel, and World on the quick wheel. Like Diagnostics it is never written into a save and also opens in the ship.
