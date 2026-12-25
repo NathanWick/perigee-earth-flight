@@ -489,7 +489,7 @@ const games=globalThis.games=(()=>{
     const why=blocked(g)
     return {name:g.name,note:why||(best.has(g.id)?'Best today '+best.get(g.id):made.includes(g)?'Made for you · '+g.note:g.note),disabled:!!why,art:art(g.icon),examples:[],
      children:why?null:g.modes.map(m=>({name:m.name,note:m.note,art:art(g.icon),choose:act(()=>start(g.id,m.id))}))}
-   })]})
+   }),...globalThis.builds?[builds.option()]:[]]})
  }
  // ---- Drawn over the picture ------------------------------------------------
  const tones={good:'#a8ffd8',bad:'#ff9c8a','':'#ffe39a'}

@@ -19,7 +19,7 @@
 <link rel="preload" as="fetch" crossorigin href="./hull.bin?v=117">
 <link rel="stylesheet" href="./worlds.css?v=237">
 <link rel="stylesheet" href="./fix-desk.css?v=280">
-<link rel="stylesheet" href="./god.css?v=363">
+<link rel="stylesheet" href="./god.css?v=403">
 <link rel="stylesheet" href="./field-guide.css?v=369">
 <link rel="stylesheet" href="./gear.css?v=171">
 <link rel="stylesheet" href="./kits.css?v=283">
@@ -458,6 +458,18 @@
  <div id="fieldMeters"></div><div id="fieldMissions" hidden></div><div id="fieldFacts"></div>
  <footer><button id="fieldClose"><span id="fieldCloseKey">R3</span> Stop tracking</button><button id="fieldRemove" hidden>Unwrap</button></footer>
 </aside>
+<dialog id="shareBuild" aria-labelledby="shareTitle">
+ <form id="shareForm">
+  <h2 id="shareTitle">Share this build</h2>
+  <div id="sharePicture" aria-hidden="true"></div>
+  <p id="shareAbout"></p>
+  <div id="shareAsk"><label>Name<input id="shareName" maxlength="40" autocomplete="off"></label>
+   <label class="tick"><input type="checkbox" id="shareListed" checked> Show it on the public builds page</label></div>
+  <div id="shareDone" hidden><label>Link<input id="shareLink" readonly></label></div>
+  <p id="shareState" role="status"></p>
+  <button id="shareSend">Get a link</button><button id="shareCopy" type="button" hidden>Copy link</button><button id="shareClose" type="button">Close</button>
+ </form>
+</dialog>
 <dialog id="writeSign" aria-labelledby="signTitle">
  <form id="signForm">
   <h2 id="signTitle">Trail sign</h2>
@@ -618,6 +630,12 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
+  <article data-release="404">
+   <h3>Send your house to a friend</h3>
+   <p>Stand in front of something you built, open the wheel, choose Games, then Shared builds and Share a build. You get a link. Whoever opens it starts the game with your house in their hands: look where it should go, turn it, raise or lower it, and place it. It works in their own world and in a shared one.</p>
+   <p>A placed house is ordinary wood. Doors open, walls can be cut, and it burns like any other. Don’t like where it stands? Take back, in the same place, removes it at once.</p>
+   <p>All shared builds are at nomanscraft.com/resources, unless you untick that when you share. Only you can take yours down again. Sign texts, torches, gardens and dug ground don’t travel along.</p>
+  </article>
   <article data-release="399">
    <h3>You run by default on a keyboard</h3>
    <p>W, A, S and D now run. Tap Shift to walk and tap it again to run. Hold Shift to go faster, at the sprint speed you chose under Movement. Every visit starts with running. Controllers and touch screens work as before.</p>
@@ -3263,7 +3281,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./tracking.js?v=244"></script>
 <script src="./lunar.js?v=271"></script>
 <script src="./foot-pace.js?v=399"></script><script src="./expedition.js?v=399"></script>
-<script src="./forge.js?v=386"></script>
+<script src="./forge.js?v=403"></script>
 <script src="./ship.js?v=78"></script>
 <script src="./ship-interior.js?v=286"></script><script src="./cabin.js?v=390"></script><script src="./ship-trips.js?v=286"></script>
 <script src="./reserves.js?v=369"></script>
@@ -3277,10 +3295,10 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./crew-motion.js?v=372"></script><script src="./session.js?v=372"></script><script src="./coop.js?v=390"></script>
 <script src="./crew-water.js?v=142"></script>
 <script src="./rafts.js?v=334"></script>
-<script src="./joinery.js?v=344"></script>
+<script src="./joinery.js?v=403"></script><script src="./build-check.js?v=403"></script><script src="./build-plan.js?v=403"></script><script src="./build-picture.js?v=403"></script>
 <script src="./timber-physics.js?v=351"></script>
 <script src="./aim-dock.js?v=207"></script>
-<script src="./builder.js?v=267"></script>
+<script src="./builder.js?v=403"></script>
 <script src="./market-place.js?v=174"></script>
 <script src="./crops.js?v=354"></script>
 <script src="./ponds.js?v=378"></script>
@@ -3289,10 +3307,10 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./crossroads.js?v=393"></script>
  <script src="./commons.js?v=385"></script>
 <script src="./village-doors.js?v=351"></script>
-<script src="./camp.js?v=382"></script>
+<script src="./camp.js?v=403"></script>
 <script src="./controller.js?v=399"></script>
 <script src="./admin.js?v=179"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=336"></script><script src="./traffic.js?v=351"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=333"></script><script src="./routines.js?v=351"></script><script src="./characters.js?v=350"></script><script src="./townsfolk.js?v=350"></script><script src="./tamarack.js?v=372"></script><script src="./wayside.js?v=384"></script><script src="./marksman.js?v=277"></script><script src="./jobs.js?v=354"></script><script src="./holidays.js?v=354"></script><script src="./trail.js?v=398"></script><script src="./titan-air.js?v=398"></script><script src="./titan-moves.js?v=398"></script><script src="./giants.js?v=398"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=391"></script><script src="./phone-screen.js?v=319"></script><script src="./clear-hands.js?v=369"></script><script src="./spawn.js?v=380"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=333"></script><script src="./workbench.js?v=321"></script><script src="./play.js?v=391"></script><script src="./flood.js?v=399"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=396"></script>
+<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=336"></script><script src="./traffic.js?v=351"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=333"></script><script src="./routines.js?v=351"></script><script src="./characters.js?v=350"></script><script src="./townsfolk.js?v=350"></script><script src="./tamarack.js?v=372"></script><script src="./wayside.js?v=384"></script><script src="./marksman.js?v=277"></script><script src="./jobs.js?v=354"></script><script src="./holidays.js?v=354"></script><script src="./trail.js?v=398"></script><script src="./titan-air.js?v=398"></script><script src="./titan-moves.js?v=398"></script><script src="./giants.js?v=398"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=391"></script><script src="./phone-screen.js?v=319"></script><script src="./clear-hands.js?v=369"></script><script src="./spawn.js?v=380"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=333"></script><script src="./workbench.js?v=321"></script><script src="./play.js?v=391"></script><script src="./flood.js?v=403"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=396"></script>
 <script src="./rest-shapes.js?v=380"></script><script src="./field-items.js?v=344"></script>
 <script src="./submarine.js?v=377"></script>
 <script src="./bodies.js?v=334"></script><script src="./pieces.js?v=334"></script><script src="./crumple.js?v=351"></script><script src="./buggy.js?v=388"></script><script src="./parkour.js?v=387"></script><script src="./journeys.js?v=351"></script>
@@ -3316,7 +3334,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./god.js?v=382"></script>
 <script src="./quest-film.js?v=326"></script>
 <script src="./lessons.js?v=399"></script>
-<script src="./game-check.js?v=382"></script><script src="./game-list.js?v=382"></script><script src="./game-cast.js?v=382"></script><script src="./games.js?v=382"></script>
+<script src="./game-check.js?v=382"></script><script src="./game-list.js?v=382"></script><script src="./game-cast.js?v=382"></script><script src="./games.js?v=403"></script><script src="./builds.js?v=403"></script>
 <script src="./marine-life.js?v=171"></script>
 <script src="./field-guide.js?v=369"></script>
 <script src="./kits.js?v=171"></script>
