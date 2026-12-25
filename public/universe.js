@@ -546,6 +546,10 @@ function mountPace(q){
  const {pace=1,animal}=q.riding,t=animal?.type,run=globalThis.lifeProfiles?.[t]?.gait?.run
  return pace*(run?Math.max(.6,Math.min(1.6,run/11)):1)*(globalThis.wildRules?.hurry?.(t)??1)
 }
+// Rise over run up to which a hill is climbed at full speed, 56 degrees.
+const freeGrade=1.5
+// How far that leaves somebody who rose or fell this much in one step.
+const hillStride=(length,rise)=>Math.min(length,Math.sqrt(Math.max(0,length*length*(1+freeGrade*freeGrade)-rise*rise)))
 function run(q,dt,c){
  footingStep(q)
  if(q.ship?.altitude>0){
@@ -608,6 +612,8 @@ function run(q,dt,c){
  const ramp=c.superSprint&&drive?Math.max(0,Math.min(1,(q.dashTime-.45)/4)):0
  const gait=q.riding||typeof trail==="undefined"?1:trail.gait??1
  let limit=(drive?mix(runSpeed,620,ramp*ramp):q.riding?5.7*mountPace(q):3.2)*gait*(1-.5*low)*(q.riding?1:globalThis.games?.laws?.pace??1)
+ // The most a game allows on foot, however fast the player likes to sprint.
+ if(!q.riding)limit=Math.min(limit,globalThis.games?.laws?.top??Infinity)
  const pace=(f||x)&&!q.riding&&!q.falling?globalThis.parkour?.pace(q,dt,f,x,limit)??limit:limit
  // Held back, a stick pushed halfway still goes as fast as the step allows.
  const speed=(q.falling?3.4:pace<limit?Math.min(limit,pace/Math.max(.05,Math.min(1,Math.hypot(x,f)))):limit)/Math.max(1,Math.hypot(x,f))
@@ -671,7 +677,12 @@ function run(q,dt,c){
     // Off the side of a log or a stone. Keep the height and fall from it.
     q.jump=Math.max(0,q.jump-rise)
    }else if(length>0){
-    const factor=length/Math.hypot(length,rise)
+    // A hill takes no speed: the player covers as much ground on it as on the
+    // level. Only what is nearly a cliff wall lets them rise no faster. The
+    // edge of a rock is a step, not a slope, and doesn't count.
+    const m=alpine.hydro?.(),[x,y]=m?alpine.local(q):[0,0]
+    const steep=m?Math.min(Math.abs(rise),Math.abs(m.elevation(x+dx,y+dy)-m.elevation(x,y))):rise
+    const factor=Math.min(1,length*Math.hypot(1,freeGrade)/Math.hypot(length,steep))
     dx*=factor;dy*=factor
    }
   }
