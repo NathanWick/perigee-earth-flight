@@ -60,8 +60,8 @@ const bootDust=(()=>{
    const seen=project(p,spot[0]-x,spot[1]-y,spot[2]-z)
    if(!seen)return true
    const [u,v,r]=seen,flight=2*b.u/g,age=t/flight
-   const size=b.veil?Math.max(3,r*b.size*(1+1.8*age)):Math.max(1.3,r*b.size*2)
-   pen.globalAlpha=b.veil?.2*(1-age)*Math.min(1,t*9):.9*Math.min(1,2.6*(1-age))
+   const wide=1+1.8*age,size=b.veil?Math.max(3,r*b.size*wide):Math.max(1.3,r*b.size*2)
+   pen.globalAlpha=b.veil?matter.gas.seen(.35,1,wide,1-age**3)*Math.min(1,t*9):.9*Math.min(1,2.6*(1-age))
    if(pen.globalAlpha>0)pen.drawImage(image,u-size,v-size,2*size,2*size)
    return true
   })
