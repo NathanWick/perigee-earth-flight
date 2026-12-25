@@ -185,6 +185,23 @@ const country=(o={})=>{
  assert(deal(meal,farmer,cow).ok);assert.deepEqual(cow.has,{strength:3,dung:1},'hay becomes strength, and something is left')
  const theft={part:true,what:{gives:{coins:50}}},wolf=holder({},{coins:20}),rich=holder({coins:30});assert(deal(theft,wolf,rich).ok);assert.deepEqual([wolf.has.coins,rich.has.coins],[20,10],'full pockets leave the rest')
  assert.equal(deal(theft,holder(),holder()).why,'nothing')
+ // A vampire takes three and keeps two. The third is gone. The last drops are
+ // shared the same way, and a full vampire takes no more than it can hold.
+ const drain={part:true,what:{gives:{life:3},lost:{life:1}}},vampire=holder({},{life:5}),prey=holder({life:20})
+ let q=deal(drain,vampire,prey);assert.deepEqual([vampire.has.life,prey.has.life,q.lost.what.life],[2,17,1])
+ deal(drain,vampire,prey);deal(drain,vampire,prey);assert.deepEqual([vampire.has.life,prey.has.life],[5,12]);assert(!deal(drain,vampire,prey).ok)
+ const weak=holder({life:1});deal(drain,holder(),weak);assert.equal(weak.has.life,0)
+ // What flows gives the same in one long step as in many short ones, whatever
+ // it turns into, and stops when one side has no more.
+ const burn={fine:true,part:true,every:1,who:{gives:{wood:4},gets:{ash:1}},what:{gets:{smoke:2}}}
+ const ends=[.5,.01].map(dt=>{
+  const tree=holder({wood:10}),air=holder(),book=new Map();let t=0
+  for(let i=0;i<4/dt;i++){t+=dt;const n=makings.pace(burn,book,'a',t);if(n)deal(burn,tree,air,n)}
+  return [tree.has.wood,tree.has.ash,air.has.smoke]
+ })
+ for(const e of ends)[0,2.5,5].forEach((n,i)=>assert(Math.abs(e[i]-n)<1e-6,ends.join(' and ')))
+ // Counted goods wait for their turn.
+ const book=new Map(),slow={every:2};assert.deepEqual([0,.5,1.9,2,2.5,4].map(t=>makings.pace(slow,book,'x',t)),[1,0,0,1,0,1])
 }
 // Market day, played by someone who follows the arrow. Coins only come from
 // the inn, and a thief that is stopped gives back what it took.

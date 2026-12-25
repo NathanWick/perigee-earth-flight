@@ -69,7 +69,7 @@ async function play(name,viewport){
  await tap(view);assert(await swings()>0,'a tap swings')
  // The empty hand puts it away. A place that waits for its tool gives nothing.
  await tap(await middle('#handTool'));await tap(await middle('#wheelEmpty'));b=await state();assert.equal(b.hand,-1,'the axe goes away')
- await tap(await middle('#handTool'));await tap(await middle(place(5)));assert.equal((await state()).hand,-1,'no fishing rod yet')
+ await tap(await middle('#handTool'));await tap(await middle(place(5)));assert.equal((await state()).hand,19,'the fishing rod')
  await tap(await middle('#handTool'));await tap(await middle(place(1)));assert.equal((await state()).hand,5)
  // The laser comes out in the mode that is tapped.
  await tap(await middle('#handTool'));await tap(await middle(place(2)));assert.equal((await state()).hand,8)
