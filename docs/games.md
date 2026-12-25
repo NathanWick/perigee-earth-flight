@@ -312,6 +312,8 @@ world:{weather:false,animals:false}
 
 `world:{weather:false}` clears the sky and `world:{animals:false}` sends the wild animals away while the game runs. Friends' worlds and saves never see any of it.
 
+`world:{grass:{tall:.5,thick:.6}}` says how tall and how thick the grass stands, as shares of the usual. These two numbers are the default, so in a game the grass is short and thin and nothing hides in it. `tall` goes up to 2 and `thick` up to 1. `{tall:1,thick:1}` keeps the wild grass and `{thick:0}` takes it away.
+
 `world:{month:5,hour:9}` shows another season and time of day, 1 to 12 and 0 to 24, with the light, the leaves and the snow that belong to them. `hour` may be one of the game's numbers, `'$hour'`, and the sun follows it. `world:{festive:false}` puts the holiday decorations out of the light. Only the picture changes: the clock, the calendar, the animals' day, gardens and saves go on as they were, and the real light is back when the game ends. `physics.top` is the most the player can do on foot, in metres a second, however fast they like to sprint. Set it in every game where something chases the player, or the chase means something else to everybody.
 
 ## A picture-book look

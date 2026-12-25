@@ -270,6 +270,8 @@ const games=globalThis.games=(()=>{
   if(game.world?.weather===false&&typeof skyRules!=='undefined'&&!skyRules.calm){skyRules.set(s,'calm',true,true);cleared=true}
   const wears=game.scene?.player?.look
   if(wears)characters.dressUp(characters.lend(lookOf(game.scene.people[wears])))
+  // Grass is short and thin in a game, so things in it are easy to see.
+  globalThis.sward?.trim({tall:.5,thick:.6,...game.world?.grass})
   if(game.world?.festive===false&&typeof festive!=='undefined'&&festive){festive=false;merry=true}
   apply();dawn(1e4);cast?.begin(run);openUp(game,mode)
   if(game.equip!=null&&trail.selected!==game.equip){if(hold)hold.tool=trail.selected;hold&&(hold.busy=true);trail.select(game.equip);hold&&(hold.busy=false)}
@@ -1091,6 +1093,7 @@ const games=globalThis.games=(()=>{
   // The light, the clear head and the holiday come back at once.
   skyTimeOf()?.stage?.(null);if(typeof skyRules!=='undefined')skyRules.show?.(null)
   if(merry){festive=true;merry=false}
+  globalThis.sward?.trim()
   globalThis.nerves?.clear()
   laws=null;cleared=false;offers=[];waits=new Map();over&&run.game.cinema?screen()?.offer([]):screen()?.clear();globalThis.gameDisplay?.clear();globalThis.gameBlasts?.clear()
  }

@@ -10,18 +10,27 @@ globalThis.sward=(()=>{
  // Three sizes of patch: 1 m around the player, 4 m beyond it and 8 m out to
  // the far edge.
  // Grass starts between the first pair of distances and ends in the second.
- const LEVELS=[{size:1,from:-2,open:-1,shut:36,end:54,most:92},{size:4,from:34,open:50,shut:165,end:235,most:12},{size:8,from:150,open:190,shut:370,end:490,most:1}]
+ const LEVELS=[{size:1,from:-2,open:-1,shut:36,end:54,most:66},{size:4,from:34,open:50,shut:165,end:235,most:12},{size:8,from:150,open:190,shut:370,end:490,most:1}]
  // Both hold whole numbers, so no other program may read a flat or layered
  // picture from these units.
  const FIELD=31,TREAD=30,REACH=LEVELS[2].end
  const wrap=(v,n)=>((v%n)+n)%n
  // Blades for each square metre at a distance, on full settings.
- const thick=d=>d<9?92:d<56?92*(9/d)**1.55:5.4*(56/d)**1.65
+ const thick=d=>d<9?66:d<56?66*(9/d)**1.37:5.4*(56/d)**1.65
  const KEY='perigee.grass',modes=['full','light','simple']
  let mode='full'
  try{const v=localStorage.getItem(KEY);if(modes.includes(v))mode=v}catch{}
  const heard=new Set()
  function set(v){mode=modes.includes(v)?v:'full';try{mode==='full'?localStorage.removeItem(KEY):localStorage.setItem(KEY,mode)}catch{}for(const f of heard)f(mode);return mode}
+ // What a game makes of the grass while it runs, as shares of the usual. It
+ // grows and shrinks to the new size over a second.
+ const wish={tall:1,thick:1},cut={tall:1,thick:1}
+ let cutAt=0
+ function trim(q){wish.tall=q?.tall??1;wish.thick=q?.thick??1}
+ function shear(now){
+  const k=1-Math.exp(-Math.min(.2,Math.max(0,now-cutAt))*4);cutAt=now
+  for(const n of ['tall','thick'])cut[n]=Math.abs(wish[n]-cut[n])<.004?wish[n]:cut[n]+(wish[n]-cut[n])*k
+ }
  // Where someone has walked or driven, the field lies flat for a while. One
  // number for each half metre says when it stands up again.
  const tread=(()=>{
@@ -82,7 +91,7 @@ globalThis.sward=(()=>{
    uniform ivec2 middle;     // number of the middle tile on the map, wrapped
    uniform vec2 origin;      // its south-west corner, in metres from the eye
    ivec2 tile;vec2 corner;
-   uniform float size,eastRatio,cameraZ,density,close,most,now,pixel;uniform int level;
+   uniform float size,eastRatio,cameraZ,density,trimmed,close,most,now,pixel;uniform int level;
    vec2 grain;               // corner in the repeating pattern of the wind
    uniform mat3 axes;uniform vec2 focal;uniform vec4 wind,fade;uniform vec3 walker;
    uniform vec3 sun;
@@ -98,7 +107,7 @@ globalThis.sward=(()=>{
     grain=vec2((tile*int(size)*${TILE})&1023);
    }
    uvec4 cellAt(ivec2 k){return texelFetch(field,ivec3(k&${SIDE-1},level),0);}
-   float thick(float d){return d<9.?92.:d<56.?92.*pow(9./d,1.55):5.4*pow(56./d,1.65);}
+   float thick(float d){return d<9.?66.:d<56.?66.*pow(9./d,1.37):5.4*pow(56./d,1.65);}
    // The land between the middles of four patches.
    float land(vec2 at){
     vec2 f=at-.5;ivec2 k=tile*${TILE}+ivec2(floor(f));f=fract(f);
@@ -170,9 +179,9 @@ globalThis.sward=(()=>{
     vec3 flat_=trodden(at);
     // Some stems carry seed. They stand above the leaves.
     float head=step(o.x,facts.b*.34);
-    float tall=facts.r*1.275*(.42+.80*q.y*q.y+.35*s.y)*1.12*grown*(1.+.28*head);
+    float tall=facts.r*1.275*trimmed*(.52+.55*q.y*q.y+.35*s.y)*1.12*grown*(1.+.22*head);
     // In the distance one blade stands for a tuft, tall enough to be seen.
-    tall=max(tall,1.7*d*pixel*grown*(.45+.55*facts.r)*(.6+.8*s.y)*smoothstep(50.,140.,d));
+    tall=max(tall,1.7*d*pixel*grown*(.45+.55*facts.r)*mix(.5,1.,trimmed)*(.6+.8*s.y)*smoothstep(50.,140.,d));
     float turn=6.2831853*fract(s.x*7.),lean=mix(.18+.55*fract(s.y*9.),.16,head);
     vec2 way=q.x<.62?normalize(r-.5+vec2(1e-4)):vec2(cos(turn),sin(turn));
     way=normalize(way+.7*vec2(cos(turn),sin(turn)));
@@ -202,8 +211,8 @@ globalThis.sward=(()=>{
     ray_=ray;up_=t;face_=way;tone_=s.y;tall_=min(1.,tall);
     soil_=rgb(v.a);tint_=rgb(v.b);
     // Single dry leaves in a green field, single green ones in a dry field.
-    float straw=step(o.y,facts.g*.42)+head*.8;
-    tint_=mix(tint_,vec3(.80,.68,.40)*(.62+.6*length(tint_)),min(.85,straw*.62));
+    float straw=step(o.y,facts.g*.42)+head*.6;
+    tint_=mix(tint_,vec3(.76,.70,.56)*(.42+.72*length(tint_)),min(.6,straw*.42));
     // Far flowers are only a touch of colour on the tips.
     if(level>0&&t>.5&&o.x>1.-.10*facts.a)tint_=o.y<.4?vec3(.95,.93,.82):o.y<.7?vec3(.96,.80,.22):vec3(.58,.47,.86);
     shade_=sunStrength>0.?sunShade(foot+vec3(0.,0.,.12+.6*tall)+sun*.05,vec2(0.))*sunStrength:0.;
@@ -215,16 +224,17 @@ globalThis.sward=(()=>{
    out vec4 pixel;
    void main(){
     float d=length(ray_);vec3 eye=ray_/max(d,.01);
-    vec3 n=normalize(vec3(face_*(gl_FrontFacing?.55:-.55)+vec2(-face_.y,face_.x)*side_*.35,.85));
+    // A field is lit as one soft surface. Single blades only shade it lightly.
+    vec3 n=normalize(vec3(face_*(gl_FrontFacing?.28:-.28)+vec2(-face_.y,face_.x)*side_*.18,.95));
     float sunny=1.-shade_,k=clamp(max(0.,dot(n,sun))*.62+.44*max(0.,sun.z)+.03,0.,1.)*sunny;
-    vec3 leaf=tint_*(.80+.42*tone_);
-    // Deep between the blades it is dark, and tips catch the light.
-    float deep=mix(mix(.52,.30,tall_),1.,smoothstep(0.,.75,up_));
-    vec3 light=leaf*(vec3(.50,.60,.73)*deep+k*mix(.55,1.12,up_)*vec3(.80,.66,.46));
+    vec3 leaf=tint_*(.91+.18*tone_);
+    // Deep between the blades it is a little darker, and tips catch the light.
+    float deep=mix(mix(.80,.62,tall_),1.,smoothstep(0.,.75,up_));
+    vec3 light=leaf*(vec3(.50,.60,.73)*deep+k*mix(.82,1.05,up_)*vec3(.80,.66,.46));
     // Sunlight through a thin blade.
     float through=pow(max(0.,dot(eye,sun)),3.)*sunny*up_;
-    light+=leaf*leaf*vec3(1.5,1.35,.5)*through*.85;
-    light+=vec3(.75,.72,.6)*pow(max(0.,dot(reflect(eye,n),sun)),18.)*.13*sunny*up_;
+    light+=leaf*leaf*vec3(1.5,1.35,.5)*through*.4;
+    light+=vec3(.75,.72,.6)*pow(max(0.,dot(reflect(eye,n),sun)),18.)*.05*sunny*up_;
     light*=ambient;
     // The roots and the far edge of the field take the colour of the ground.
     light=mix(light,soil_*ambient*(1.-vec3(.59,.49,.32)*shade_)*mix(.72,1.1,up_),max((1.-smoothstep(0.,.35,up_))*.40,smoothstep(far.x,far.y,d)*.7));
@@ -252,7 +262,7 @@ globalThis.sward=(()=>{
     vec2 p0=grain+at*size;
     float herd=sin(p0.x*.147+2.*sin(p0.y*.0982))+sin(p0.y*.1964+1.3*sin(p0.x*.0736)+2.);
     int kind=int(floor(fract(.08+.31*herd+.22*(q.y-.5)+(s.y>.8?s.y*3.:0.))*6.));
-    float tall=max(.15,facts.r*1.275*(.95+.55*q.y)+.04)*(.7+.3*grown);
+    float tall=max(.12,facts.r*1.275*trimmed*(.95+.55*q.y)+.04)*(.7+.3*grown);
     float turn=6.2831853*s.y;
     vec2 bend=vec2(cos(turn),sin(turn))*.13+breeze(at,q)*(.5+.8*min(1.,facts.r));
     bend=mix(bend,flat_.yz*1.5,min(.94,flat_.x));
@@ -409,7 +419,7 @@ globalThis.sward=(()=>{
    const {at}=q
    gl.useProgram(q.p)
    gl.uniform1i(at('field'),FIELD);gl.uniform1i(at('treads'),TREAD);gl.uniformMatrix3fv(at('axes'),false,u.axes);gl.uniform2fv(at('focal'),u.focal)
-   gl.uniform1f(at('eastRatio'),u.east);gl.uniform1f(at('cameraZ'),u.camera[2]);gl.uniform1f(at('density'),rich);gl.uniform1f(at('pixel'),2/(u.focal[1]*(o.tall||720)));gl.uniform1f(at('now'),tread.stamp(o.time))
+   gl.uniform1f(at('eastRatio'),u.east);gl.uniform1f(at('cameraZ'),u.camera[2]);gl.uniform1f(at('density'),rich);gl.uniform1f(at('trimmed'),cut.tall);gl.uniform1f(at('pixel'),2/(u.focal[1]*(o.tall||720)));gl.uniform1f(at('now'),tread.stamp(o.time))
    gl.uniform4fv(at('wind'),u.wind);gl.uniform3fv(at('walker'),o.walker)
    gl.uniform3fv(at('sun'),u.sun);gl.uniform3fv(at('ambient'),u.ambient);gl.uniform3fv(at('haze'),u.haze);gl.uniform4fv(at('air'),u.air)
    gl.uniform1i(at('fireCount'),u.fires);if(u.fires)gl.uniform4fv(at('hearth[0]'),u.lights,0,16)
@@ -421,6 +431,7 @@ globalThis.sward=(()=>{
   const richness=level=>(level===2?.34:level===1?1:.8)*[1,.6,.35][globalThis.earthBoot?.state.graphics?.tier||0]*(mode==='light'?.45:1)
   function draw(u,o){
    const {x,y,h}=o,began=performance.now()
+   m.swardTrim?.(wish.tall,wish.thick);shear(performance.now()/1000)
    if(mode==='simple'){m.swardLive(0);return}
    m.swardLive(1)
    stats.blades=stats.flowers=stats.tiles=stats.hidden=0
@@ -432,7 +443,7 @@ globalThis.sward=(()=>{
    if(tread.dirty.size>40){gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,PRESS,PRESS,gl.RG_INTEGER,gl.UNSIGNED_SHORT,tread.until);tread.dirty.clear()}
    for(const r of tread.dirty)gl.texSubImage2D(gl.TEXTURE_2D,0,0,r,PRESS,1,gl.RG_INTEGER,gl.UNSIGNED_SHORT,tread.until,r*PRESS*2)
    tread.dirty.clear()
-   const {axes,focal}=u,rich=richness(o.level)*stats.share,z=u.camera[2],reach=o.level===2?130:REACH
+   const {axes,focal}=u,rich=richness(o.level)*stats.share*cut.thick,z=u.camera[2],reach=o.level===2?130:REACH
    for(const lot of lots)lot.n=0
    const closeness=l=>1-Math.max(0,Math.min(1,l>1?(h-90)/110:l?(h-50)/60:(h-20)/30))
    for(let l=0;l<LEVELS.length;l++){
@@ -498,6 +509,6 @@ globalThis.sward=(()=>{
   api.stats=stats;api.rush=()=>fresh=true
   return {draw,stats}
  }
- const api={attach,set,tread,thick,modes,get mode(){return mode},listen(f){heard.add(f)}}
+ const api={attach,set,trim,tread,thick,modes,get mode(){return mode},listen(f){heard.add(f)}}
  return api
 })()
