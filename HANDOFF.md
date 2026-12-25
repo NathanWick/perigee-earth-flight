@@ -616,15 +616,17 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 
 ## Music that follows the moment
 
-- `public/moment.js` sums up the present in five values: `danger`, `hush`, `after`, `light`, `place`. Each entry of `senses` reads one part of the world. A new hazard gets a line there. It names no creature: `trail.threat` covers every animal that hunts, guards or was provoked.
-- A game, town or creature adds its own with `signals.report('mood',{from,danger,seconds})`. It ends by itself after `seconds`.
-- `public/music.js` plays. `moods` is data: chords, pace, voices, and how long it plays and rests. All calm chords share one scale (G major, like the village bells) so any mood can follow any other. Danger is a second layer over it: bows from .08, a pulse from .3, a chase from .55.
-- A clock comes and goes under every mood (`tick` in `moods`: seconds, pitch, level, which of `clocks`). Nathan liked it but found it too much all the time, so it plays in passages of 9 to 20 s with 28 to 65 s between them. Each picks another rhythm from `beats`, swells and fades, and some run down. Fear brings the next one sooner, and in a chase it takes turns with the drums.
-- When something big happens, one deep sound modelled on the Titans' voices and footsteps answers it: `hits` in `music.js`, several versions of `omen`, `blow`, `arrival`, `turn` and `over`. `spare` holds how long each kind waits before it may sound again. Keep them rare. The clock stops and the calm steps back while one rings.
+- `public/moment.js` sums up the present: `danger`, `pull`, `hush`, `after`, `light`, `place`, and `fuse` while something very large is about to strike. `pull` is how close something great is, threat or not: a Titan, a tornado, a wall of dust, a planet you fall towards. Each entry of `senses` reads one part of the world, and the first to name a `place` wins. A new hazard gets a line there. It names no creature: `trail.threat` covers every animal that hunts, guards or was provoked.
+- A game, town or creature adds its own with `signals.report('mood',{from,danger,pull,seconds})`. It ends by itself after `seconds`.
+- `public/music.js` makes everything up as you play, from clocks, wind and the Titans' own voices. There is no tune. Nathan picked this from sketches after disliking a flute and harp theme, a heartbeat theme, an organ and a guitar. Don't bring those back.
+- `heat` (0 to 1) is the larger of the place's own, `danger` and `pull`. It sets the tempo (`pace`, at most a sprinting heart, 152 a minute), how many clocks run, and how often and how loudly a Titan speaks. `parts` is data: a new place is one line there and one in `senses`.
+- Ticks must stay subtle, not quiet: `soft_tick` in the bank rounds their edge. Where it is calm the clock comes and goes, and whole parts rest.
+- Space has its own kind (`kin:'drums'`): skin drums, wood and low chants, quicker as a planet comes closer.
+- When something big happens, one deep sound answers it: `hits` in `music.js`, several versions of `omen`, `blow`, `arrival`, `turn` and `over`. `spare` holds how long each kind waits before it may sound again. Keep them rare. The clock stops while one rings.
 - `turns` and `watcher` in `moment.js` find big things by comparing two looks at the world, and tell them as the signal `drama`. Anything may add its own: `signals.report('drama',{from,what,power})`. A `blow` is heard with the sound of a blast, never before it. Nothing else sounds during `hush`.
-- `hush` closes the music from about 5 s before a bomb or meteor lands until 9 s after its sound arrives. No note starts in between.
+- Before a bomb or meteor (`fuse`, 15 s) everything stops but light ticks of a small watch (`countdown`), and the last 3 s are silent, as Nathan asked. `hush` keeps the music closed until 9 s after the sound arrives. No note starts in between.
 - Notes come from `public/audio/score.mp3`, made by `python3 source/score-bank.py`. It is fetched only once sound is on and the volume is above 0. A note is one buffer and one gain, with its room already in it, so keep filters and effects out of `note`.
-- Nathan did not want a piano or a small repeated tune. Keep voices bowed, blown or struck, and let `song` wander.
+- `node source/bench-loudness.mjs 'music near' --wav DIR` renders coming close to a Titan, a tornado and a planet.
 - The volume is a setting of this browser (`nmc.music`), never part of a save.
 - Run `node source/test-music.mjs` and `node source/bench-loudness.mjs music`.
 
