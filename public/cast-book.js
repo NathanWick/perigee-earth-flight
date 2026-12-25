@@ -87,6 +87,8 @@ globalThis.castBook=(()=>{
  // the kind comes last and wins. Models are carved by games.js.
  function kind(book,id,own={}){
   const t=book?.things.get(id);if(!t)return null
+  // A thing of the screen brings how it looks. The game adds what it shows.
+  if(t.screen)return {name:t.name,...own,screen:{...t.screen,...own.screen}}
   // An animal that the engine draws by itself gets its size and feet in games.js.
   if(t.wild){
    const type=gameCheck.find(species,t.wild),def={name:t.name,hp:t.hp,speed:t.speed,turn:t.turn,group:t.group,hunts:t.hunts,nature:t.nature,drives:t.drives,skills:t.skills,voice:t.voice,lore:t.lore,mind:[{go:'about'}],...own,look:type<0||gameCheck.swims(type)?'crate':t.wild}
@@ -108,9 +110,10 @@ globalThis.castBook=(()=>{
  }
  // A meeting with everyone in a cast, so a new one can be seen at once.
  function meeting(book){
-  const all=[...book.things.values()].filter(t=>t.kind!=='part'&&!(t.wild&&(gameCheck.find(species,t.wild)<0||gameCheck.swims(gameCheck.find(species,t.wild))))).slice(0,24),kinds=Object.fromEntries(all.map(t=>[t.id,{look:t.id,name:t.name}]))
+  const all=[...book.things.values()].filter(t=>t.kind!=='part'&&!(t.wild&&(gameCheck.find(species,t.wild)<0||gameCheck.swims(gameCheck.find(species,t.wild))))).slice(0,24),kinds=Object.fromEntries(all.map(t=>[t.id,{look:t.id,name:t.name,...t.screen&&{screen:{}}}])),flat=all.filter(t=>t.screen)
   return {id:'meet',cast:book.id,name:('Meet '+book.name).slice(0,30),note:'Everyone in this cast',intro:'Walk up to them. They live by their own needs.',icon:'camp',solo:true,minutes:30,vars:{score:0},world:{animals:false,weather:false},
-   scene:{kinds,place:all.map((t,i)=>({kind:t.id,count:all.length>8?1:t.group==='giant'?1:2,ring:[14+i%3*8,30+i%3*10]}))},
+   scene:{kinds,place:all.filter(t=>!t.screen).map((t,i)=>({kind:t.id,count:all.length>8?1:t.group==='giant'?1:2,ring:[14+i%3*8,30+i%3*10]}))},
+   ...flat.length&&{narrator:{setup:{start:flat.map(t=>({kind:t.id}))}}},
    show:[['Cast',book.name.slice(0,60)]],modes:[{id:'meet',name:'Meet them',note:'No goal'}],results:[{title:'Until next time',text:'They stay in the book.'}]}
  }
  async function meet(id){

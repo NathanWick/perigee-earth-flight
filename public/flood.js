@@ -48,18 +48,19 @@ const waterLab=(()=>{
    !box.hidden||!padKeys&&typeof mobileDisplay!=='undefined'&&mobileDisplay
   if(card.hidden)return
   const hauling=placing&&fieldcraft.hauling
+  const flight=up=>globalThis.games?.mayFly===false?[]:[up?'Land':'Fly','A ×2','Space ×2']
   const hints=hauling?['Set down','RT','Click / F','Turn','X','X','Fine turn','← →','[ / ]','Let go','B','Esc',
-   'Fly','A ×2','Space ×2']:s.skydive?['Steer','L','WASD','Look','R','Mouse',...(s.skydive.opened?[]:['Parachute','A','Space'])]:s.rover?.sub?['Drive / back','RT / LT','W / S','Rise / dive','A / B','Space / C','Full light','↑','R','Headlamps','↓','L','Exit','Y','E']:s.rover?.leveler?['Drive','RT','W','Brake / reverse','LT','S',s.rover.plow?'Blade down · Raise':'Blade up · Lower','X','F','Height up / down','↑ ↓','] / [','Use ground here','B','G','Exit','Y','E']:s.rover?.tractor?['Drive','RT','W','Brake / reverse','LT','S',s.rover.plow?'Plow down · Raise':'Plow up · Lower','↓','F','Exit','Y','E']:s.rover?.roadster?['Drive','L','WASD','Jets','R','← ↑ ↓ →','Drift','A','Space','Boost','L3','Shift','Exit','Y','E']:s.rover?['Drive','RT','W','Brake / reverse','LT','S','Drift','A','Space','Boost','L3','Shift','Exit','Y','E']:placing?
-   fieldcraft.holdsBuild?['Place','RT','Click','Turn','← →','← →','Raise / lower','↑ ↓','↑ ↓','Let go','B','Backspace',s.wings&&!s.gliding?'Land':'Fly','A ×2','Space ×2']:
+   ...flight(false)]:s.skydive?['Steer','L','WASD','Look','R','Mouse',...(s.skydive.opened?[]:['Parachute','A','Space'])]:s.rover?.sub?['Drive / back','RT / LT','W / S','Rise / dive','A / B','Space / C','Full light','↑','R','Headlamps','↓','L','Exit','Y','E']:s.rover?.leveler?['Drive','RT','W','Brake / reverse','LT','S',s.rover.plow?'Blade down · Raise':'Blade up · Lower','X','F','Height up / down','↑ ↓','] / [','Use ground here','B','G','Exit','Y','E']:s.rover?.tractor?['Drive','RT','W','Brake / reverse','LT','S',s.rover.plow?'Plow down · Raise':'Plow up · Lower','↓','F','Exit','Y','E']:s.rover?.roadster?['Drive','L','WASD','Jets','R','← ↑ ↓ →','Drift','A','Space','Boost','L3','Shift','Exit','Y','E']:s.rover?['Drive','RT','W','Brake / reverse','LT','S','Drift','A','Space','Boost','L3','Shift','Exit','Y','E']:placing?
+   fieldcraft.holdsBuild?['Place','RT','Click','Turn','← →','← →','Raise / lower','↑ ↓','↑ ↓','Let go','B','Backspace',...flight(s.wings&&!s.gliding)]:
    ['Place','RT','Click','Let go','B','Backspace','Tilt','LT + R',', / .',...(padKeys?['Snap','LT + ← →','']:[]),'Adjust','R3','R','Turn','X','[ / ]','Join','A','Enter',
-    s.wings&&!s.gliding?'Land':'Fly','A ×2','Space ×2',...(s.wings||s.swim?['Up / down','Hold A / B','Space / C']:[])]:
+    ...flight(s.wings&&!s.gliding),...(s.wings||s.swim?['Up / down','Hold A / B','Space / C']:[])]:
    s.riding?['Dismount','Y','E','Camera','←','V',...(s.v>.35?[]:[s.riding.front?'Back view':'Front view','RT','Q'])]:
    globalThis.mounts?.driving?[...['move','hammer','sweep','both','stomp'].flatMap((kind,i)=>{const w=mounts.words()[kind];return !w?[]:[w[0].toUpperCase()+w.slice(1),...[['L','WASD',...(mounts.words().hammer?['Faster','L3','Shift']:[])],['RT','Click'],['LT','F'],['RB','Q'],['A','Space']][i]]}),...(mounts.words().hammer?[mounts.flies?'Sink':'Call','B',mounts.flies?'C':'R']:[]),'Camera','←','V','Get off','Y','E']:
    globalThis.mounts?.active?['Get off','Y','E','Jump off','A','Space',...(mounts.more?['Next spot','RT','Q']:[]),'Camera','←','V']:
    globalThis.shipCabin?.active?['Walk','L','WASD','Look','R','Drag','Pilot','Y','E','Camera','←','V','Scan','X','Shift + P',...(s.landed?[]:['Hover','A','0','Coast','B','K'])]:
    !s.walk?['Thrust','RT','W','Boost','RB','Shift',
     ...(globalThis.dropPod?.label(s)?[dropPod.label(s),'LB + Y','E']:s.pod&&s.landed?['Return to ship','↑','R']:[]),'Wheel','LB + RB','Tab']:
-   ['Wheel','LB + RB','Tab',...(globalThis.toolWheel&&$('belt')?.hidden===false?['Tools','Hold LB','Hold U']:[]),s.wings?'Land':'Fly','A ×2','Space ×2',
+   ['Wheel','LB + RB','Tab',...(globalThis.toolWheel&&$('belt')?.hidden===false?['Tools','Hold LB','Hold U']:[]),...flight(s.wings),
     s.swim?'Rise / dive':s.wings?'Up / down':'Sprint',s.swim||s.wings?'A / B':'L3',s.swim||s.wings?'Space / C':'Hold Shift',
     ...(padKeys||s.swim||s.wings||!globalThis.footPace?[]:[footPace.running?'Walk':'Run','','Tap Shift']),
     ...(globalThis.fieldItems?.holding?['Let go','B','Backspace']:[]),

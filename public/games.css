@@ -95,3 +95,78 @@ body.cinema :is(#eventLive,#incoming,#note:not([data-kind=warning])){visibility:
 body.cinema-bars #hud{top:9.5vh;bottom:9.5vh;height:auto}
 body.cinema-bars #walkControls,body.cinema-bars #touch{margin-bottom:9.5vh}
 @media(pointer:coarse){.cinemaSkip{min-height:44px;bottom:max(4px,calc(4.75vh - 22px))}}
+/* Things of a game that stand on the screen (game-display.js). Nine docks
+   hold them, --u is a hundredth of the shorter side, within bounds. */
+#gameDisplay{--u:clamp(3.4px,1vmin,11px);--gap:max(12px,calc(1.6*var(--u)));position:fixed;inset:0;z-index:6;pointer-events:none;color:var(--game-ink,#eafaff);font:600 max(13px,calc(2.1*var(--u)))/1.3 Inter,sans-serif}
+#gameDisplay[hidden]{display:none}
+.gameDock{position:absolute;display:flex;flex-direction:column;gap:calc(1.2*var(--u));left:max(var(--gap),env(safe-area-inset-left));right:max(var(--gap),env(safe-area-inset-right));top:max(var(--gap),env(safe-area-inset-top));bottom:max(var(--gap),env(safe-area-inset-bottom));align-items:center;justify-content:center}
+.gameDock[data-dock^=top]{bottom:auto;justify-content:start}
+.gameDock[data-dock^=bottom]{top:auto;flex-direction:column-reverse}
+.gameDock[data-dock$=left]{align-items:start}
+.gameDock[data-dock$=right]{align-items:end}
+.gameThing{--color:var(--game-color,#83f6c4);--paper:var(--game-paper,#0a2230e0);position:relative;display:grid;justify-items:center;gap:calc(.6*var(--u));color:var(--ink,inherit);translate:calc(var(--x,0)*var(--u)) calc(var(--y,0)*var(--u))}
+.gameThing[data-letters=arcade]{font-family:ui-monospace,'Cascadia Mono',Menlo,Consolas,monospace;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+.gameThing[data-letters=serif]{font-family:Georgia,'Times New Roman',serif}
+.gameThing :is(p,span,strong,b,kbd,dt,dd){font-family:inherit;letter-spacing:inherit;opacity:1}
+.gameThing [hidden]{display:none!important}
+.gameBody{position:relative;box-sizing:border-box;width:calc(var(--w)*var(--u));height:calc(var(--h)*var(--u))}
+.gameArt{display:block;width:100%;height:100%;overflow:visible}
+.gameLabel{text-shadow:0 1px 3px #000a}
+.gameThing[data-live] .gameBody,.gameThing[data-live][data-form=board]{pointer-events:auto;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}
+/* Sticks and sliders. The knob stays inside whatever it moves on. */
+.gameThing[data-form=stick] .gameBody[data-plain]{border-radius:50%;border:2px solid var(--color);background:var(--paper)}
+.gameThing[data-form=slider] .gameBody[data-plain]{border-radius:calc(var(--round,50)*var(--u));border:2px solid var(--color);background:linear-gradient(var(--color),var(--color)) center/calc(100% - 9*var(--u)) 3px no-repeat var(--paper)}
+.gameThing[data-form=slider][data-way=up] .gameBody[data-plain]{background-size:3px calc(100% - 9*var(--u))}
+.gameThing:is([data-form=stick],[data-form=slider]) .gameBody>.gameArt{position:absolute;inset:0}
+.gameKnob{--d:min(var(--w),var(--h));position:absolute;box-sizing:border-box;width:calc(var(--d)*var(--u));height:calc(var(--d)*var(--u));left:calc((var(--w) - var(--d))*var(--u)*(.5 + var(--sx,0)*.5));top:calc((var(--h) - var(--d))*var(--u)*(.5 + var(--sy,0)*.5))}
+.gameThing[data-form=stick] .gameKnob{--d:calc(var(--w)*.46)}
+.gameKnob[data-plain]{border-radius:calc(var(--round,50)*var(--u));border:calc(.7*var(--u)) solid transparent;background:var(--color) padding-box}
+.gameThing[data-held] .gameKnob{filter:brightness(1.25)}
+/* Buttons */
+.gameThing[data-form=button]{font-size:max(13px,calc(2.4*var(--u)))}
+.gameThing[data-form=button] .gameBody{display:grid;place-items:center;text-align:center}
+.gameThing[data-form=button]:not([data-clear]) .gameBody{border:3px solid var(--color);border-radius:calc(var(--round,50)*var(--u));background:var(--paper)}
+.gameThing[data-form=button]:not([data-clear]) .gameArt{width:68%;height:68%}
+.gameThing[data-form=button] .gameLabel{padding:0 6px;overflow-wrap:anywhere}
+.gameThing:is([data-held],[data-pressed]):not([data-form=stick],[data-form=slider]) .gameBody{scale:.93;filter:brightness(1.3)}
+.gameThing kbd{position:absolute;right:-6px;bottom:-6px;display:grid;place-items:center;min-width:26px;height:26px;border-radius:8px;background:var(--color);color:#0b1d29;font:800 14px Inter,sans-serif;letter-spacing:0;text-transform:none}
+@media(pointer:coarse){body:not(.gamepad) .gameThing kbd{display:none}}
+/* Meters: a bar that lies or stands, or a ring. */
+.gameThing[data-form=meter] .gameBody{border-radius:calc(var(--round,50)*var(--u));background:var(--paper);display:grid;place-items:center}
+.gameThing[data-form=meter]:not([data-way=round]) .gameBody{border:3px solid var(--paper);overflow:hidden;min-width:14px;min-height:14px}
+.gameThing[data-form=meter][data-way=up] .gameBody:has(b:not([hidden],:empty)){min-width:32px}
+.gameFill{position:absolute;inset:0;background:linear-gradient(90deg,var(--color) calc(100%*var(--part,0)),#7f8f9a55 0);transition:none}
+[data-way=up]>.gameBody>.gameFill{background:linear-gradient(0deg,var(--color) calc(100%*var(--part,0)),#7f8f9a55 0)}
+[data-way=round]>.gameBody>.gameFill{border-radius:50%;background:conic-gradient(var(--color) calc(360deg*var(--part,0)),#7f8f9a55 0);-webkit-mask:radial-gradient(closest-side,#0000 72%,#000 73%);mask:radial-gradient(closest-side,#0000 72%,#000 73%)}
+.gameThing[style*="--steps"]:not([data-way=round]) .gameFill{-webkit-mask:repeating-linear-gradient(90deg,#000 0 calc(100%/var(--steps) - 2px),#0000 0 calc(100%/var(--steps)));mask:repeating-linear-gradient(90deg,#000 0 calc(100%/var(--steps) - 2px),#0000 0 calc(100%/var(--steps)))}
+.gameThing[data-way=up][style*="--steps"] .gameFill{-webkit-mask:repeating-linear-gradient(0deg,#000 0 calc(100%/var(--steps) - 2px),#0000 0 calc(100%/var(--steps)));mask:repeating-linear-gradient(0deg,#000 0 calc(100%/var(--steps) - 2px),#0000 0 calc(100%/var(--steps)))}
+.gameThing[data-form=meter]>.gameArt{width:auto;height:calc(6*var(--u))}
+.gameThing[data-form=meter] b{position:relative;font-size:max(12px,calc(2*var(--u)));font-variant-numeric:tabular-nums;text-shadow:0 0 3px #000,0 1px 2px #000;color:#fff}
+.gameThing[data-form=meter][data-way=round] b{font-size:max(14px,calc(var(--w)*.24*var(--u)))}
+/* Boards */
+.gameThing[data-form=board]{box-sizing:border-box;gap:calc(.5*var(--u));width:max-content;max-width:min(92vw,calc(var(--w,92)*var(--u)));padding:calc(1.2*var(--u)) calc(2*var(--u));text-align:center}
+.gameThing[data-form=board][style*="--w"]{width:calc(var(--w)*var(--u))}
+.gameThing[data-form=board][style*="--h"]{min-height:calc(var(--h)*var(--u))}
+.gameThing[data-form=board]:not([data-clear]){border:2px solid var(--color);border-radius:calc(var(--round,1.6)*var(--u));background:var(--paper)}
+.gameThing[data-form=board]>.gameArt{position:absolute;inset:0;z-index:-1}
+.gameThing[data-form=board]{isolation:isolate}
+.gameThing[data-form=board] strong{color:var(--color);font-size:1.15em}
+.gameThing[data-form=board] p{margin:0;color:inherit;text-wrap:pretty}
+.gameThing[data-form=board] dl{display:flex;flex-wrap:wrap;justify-content:center;gap:calc(.6*var(--u)) calc(3*var(--u));margin:0}
+.gameThing[data-form=board] dl:empty{display:none}
+.gameThing[data-form=board] dt{font-size:max(12px,.8em);color:inherit;opacity:.8}
+.gameThing[data-form=board] dd{margin:0;font-size:1.35em;font-weight:800;font-variant-numeric:tabular-nums}
+/* A picture, or a row of them, such as lives. */
+.gameThing[data-form=picture] .gameBody{display:flex;gap:calc(.8*var(--u));width:auto}
+.gameThing[data-form=picture] .gameArt{width:calc(var(--w)*var(--u))}
+body:is(.game-talk,.cinema-opening) #gameDisplay,body:has(:is(#padWheel:not([hidden]),dialog[open])) #gameDisplay{visibility:hidden}
+body.cinema-bars .gameDock[data-dock^=top]{top:calc(9.5vh + 12px)}
+body.cinema-bars .gameDock[data-dock^=bottom]{bottom:calc(9.5vh + 12px)}
+/* A game with its own controls needs no second ones under them. */
+body.game-stick:not(.gamepad) #hud #stick{visibility:hidden}
+body.game-buttons.game-nojump:not(.gamepad) #hud #jump{visibility:hidden}
+@media(pointer:coarse){.gameDock[data-dock="top right"]{top:max(66px,calc(env(safe-area-inset-top) + 66px))}}
+/* card:false leaves the card only the words, and on touch the way out. */
+body.game-nocard #gameCard[data-state=play] :is(.gameTop,dl){display:none}
+body.game-nocard #gameCard[data-state=play] p{margin:0}
+body.game-nocard #gameCard[data-state=play][data-small]:has(p[hidden]){visibility:hidden}

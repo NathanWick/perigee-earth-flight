@@ -41,7 +41,7 @@ A cast that ships with the game is a file in `public/casts/`, named in `ownCasts
 | `is` | The **type** it is one of. It inherits everything from there |
 | `of` | The thing it is a **part** of. Nothing is inherited through this |
 | `abstract` | `true` for a type that never stands in the world itself |
-| `kind` | `creature`, `object`, `part`, `ability`, `place` or `change` |
+| `kind` | `creature`, `object`, `part`, `display`, `ability`, `place` or `change` |
 | `type`, `categories` | What people look for: one word, and up to eight more. Always fill in at least one of them |
 | `group` | One of thirteen broad groups, such as `grazer` or `hunter` |
 | `hunts` | The groups it eats. Never a species |
@@ -62,6 +62,18 @@ A cast that ships with the game is a file in `public/casts/`, named in `ownCasts
 Its `kind` says so (`forms` in `public/cast-check.js`). A `creature`, `object` or `part` needs a `body` or a `model`, its own or its type's, unless it is `abstract`. A `creature` also needs `lore`. An `ability` has no shape and needs `every` and `do`. A record without a shape is as valid as any other and never stands in the world by itself.
 
 Room is kept for a `director`: a record without a shape that holds goals, waves and story, reacts to events and changes the game. Not built yet, and such a record is refused until it is. It will hold the `rules`, `narrator` and `sections` that games have today ([games.md](games.md)), checked by the same `public/game-check.js`, so there is never a second system for goals. Agreed for then: a director declares its own `vars`, and two that use one name for different things are refused. The game's own rules come first, then directors in the order listed. Only the game sets `minutes`, `controls` and `screen`, and it alone begins and ends. What happens while a game runs, such as the score, is never written into a record.
+
+### Things that stand on the screen
+
+A `display` is a joystick, a slider, a button, a meter, a board or a picture. It has `screen` instead of a shape, with the fields in [games.md](games.md), "Things that stand on the screen". Give it its form, size, colours and pictures, written in place. The numbers come from the game that uses it:
+
+```json
+{"id":"copperDial","name":"Copper dial","kind":"display","type":"meter",
+ "about":"A round gauge for a steam engine",
+ "screen":{"form":"meter","way":"round","size":18,"color":"#d98a4e","letters":"serif"}}
+```
+
+A game takes it with `{name:'Steam',look:'copperDial',screen:{value:'$steam',most:9}}`. One may build on another with `is`, and then says only what differs. Look for one that fits first: `GET /api/casts/things?kind=display`.
 
 ### What players learn about it
 

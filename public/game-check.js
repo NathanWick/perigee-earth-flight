@@ -7,8 +7,12 @@ globalThis.gameCheck=(()=>{
  const looks=['rock','crate','bolt','drone','camp','bell','walker','lantern'],solids=['box','ball','tube','ring'],icons=['hunt','dash','camp','storm','march','market']
  // Contacts with things a game did not place itself, by what games.js calls them.
  const world=['narrator','player','round','shot','blade','vehicle','part','solid','tree','stump','rock','ore','post','item','person','animal','titan','dragon','timber']
- const facts='who what name other by again team otherTeam friendly damage worth otherWorth kg at speed push seconds lost left free room carrying why outcome cause pet distance id type species sex stage mass antlers points horn trophy label metres kind driver value coins gave got good depth late'.split(' ')
- const signals='touch stay edge hurt ended taken dropped delivered landed placed ready reached dealt refused fire shot beat animal travel vehicle fell trim mine shape undo place fit square door roof open till plant adopt photo god act chosen entered grown blast struck first saw wet dry due event lifted afloat aground'.split(' ')
+ const facts='who what name other by again team otherTeam friendly damage worth otherWorth kg at speed push seconds lost left free room carrying why outcome cause pet distance id type species sex stage mass antlers points horn trophy label metres kind driver value coins gave got good depth late across up'.split(' ')
+ const signals='touch stay edge hurt ended taken dropped delivered landed placed ready reached dealt refused fire shot beat animal travel vehicle fell trim mine shape undo place fit square door roof open till plant adopt photo god act chosen entered grown blast struck first saw wet dry due event lifted moved afloat aground'.split(' ')
+ // Things that stand on the screen (game-display.js): their sorts, where they
+ // sit, which input a control goes in by, and the shapes of a flat picture.
+ const display={forms:['stick','slider','button','meter','board','picture'],docks:['top left','top','top right','left','middle','right','bottom left','bottom','bottom right'],
+  inputs:['side','forward','walk','none'],flat:['box','ball','line','shape','pixels'],letters:['plain','arcade','serif']}
  // What a person of a game can look like (scene.people). The colours and the
  // names are those of characters.js, which source/test-simulations.mjs compares.
  const person={colours:'skin hair streak iris coat lining shirt trousers boots trim'.split(' '),
@@ -68,6 +72,49 @@ globalThis.gameCheck=(()=>{
    if(plain(v)&&has(v,'thick')&&v.shape!=='ring')bad(at,'only a ring has a thickness')
   }
  }
+ // A flat picture: a few plain shapes, or rows of letters that are pixels.
+ // Casts are held to this too. `near` says what else it may be: a name.
+ const pictureRule=bad=>{
+  const {num,one,list,map,shape}=values(bad),tint=(v,at)=>{if(typeof v!=='string'||!/^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(v))bad(at,'must look like #83f6c4')}
+  const spot=list(num(-200,400),2,2),rows=list((v,at)=>{if(typeof v!=='string'||!v.length||v.length>48||/[^\w.]/.test(v))bad(at,'must be up to 48 letters, digits or dots, one for each pixel')},48,1)
+  const part=(v,at)=>{
+   shape({shape:one(display.flat),at:spot,size:(o,here)=>(Array.isArray(o)?list(num(.01,200),2,2):num(.01,200))(o,here),color:tint,edge:tint,wide:num(.01,40),round:num(0,100),turn:num(-360,360),points:list(spot,40,2),rows,
+    colors:map(tint,24,(k,here)=>{if(!/^\w$/.test(k))bad(here,'"'+k+'" must be one letter or digit')})},['shape'])(v,at)
+   if(!plain(v))return
+   const need={box:['size','color'],ball:['size','color'],line:['points','color'],shape:['points','color'],pixels:['rows','colors']}[v.shape]||[]
+   for(const k of need)if(!has(v,k))bad(at,k+' is missing')
+   if(v.shape==='pixels'&&Array.isArray(v.rows)&&plain(v.colors))for(const c of new Set(v.rows.join('')))if(c!=='.'&&!has(v.colors,c))bad(at,'"'+c+'" is not in colors. A dot is empty')
+  }
+  return shape({size:list(num(1,200),2,2),parts:list(part,40,1)},['size','parts'])
+ }
+ // How something stands on the screen: the `screen` of a kind, or of a record
+ // in a cast. `how` tells the game's own names apart, which a cast doesn't know.
+ const screenRule=(bad,how={})=>{
+  const {num,flag,one,list,shape}=values(bad,how.ref||(()=>{})),many=1e6,tint=(v,at)=>{if(typeof v!=='string'||!/^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(v))bad(at,'must look like #83f6c4')}
+  const words=most=>how.text?how.text(most):(v,at)=>{if(typeof v!=='string'||v.length>most)bad(at,'must be text of at most '+most+' characters')}
+  const picture=(v,at)=>{if(plain(v))pictureRule(bad)(v,at);else if(!how.picture?.(v))bad(at,'"'+v+'" is no picture of this game (scene.pictures) and no icon. Icons: '+[...icons,...strikes].join(', '))}
+  const known=how.names||(()=>{}),inner=shape({
+   form:one(display.forms),dock:one(display.docks),shift:list(num(-100,100),2,2),size:(v,at)=>(Array.isArray(v)?list(num(1,200),2,2):num(1,200))(v,at),layer:num(0,9),if:how.iff||(()=>{}),sections:how.sections||list(()=>{},12,1),
+   label:words(40),color:tint,paper:tint,ink:tint,round:num(0,50),letters:one(display.letters),clear:flag,picture,knob:picture,
+   input:one(display.inputs),way:one(['across','up','round']),sets:known('sets'),range:list(num(-many,many),2,2),stays:flag,rest:num(-1,1),again:num(.05,10),press:flag,
+   value:num(-many,many,true),most:num(.01,many,true),of:known('of'),steps:num(2,60),count:num(0,40,true),title:words(40),text:words(200),rows:list((v,at)=>{if(!Array.isArray(v)||v.length!==2)return bad(at,'must be [label, text]');words(24)(v[0],at+'[0]');words(60)(v[1],at+'[1]')},12,1)})
+  // Which fields belong to which form, so a slip is told and not passed over.
+  const only={knob:['stick','slider'],input:['stick','slider'],sets:['slider'],range:['slider'],stays:['slider'],rest:['slider'],again:['button'],press:['meter','board','picture'],value:['meter'],most:['meter'],of:['meter'],steps:['meter'],count:['picture'],title:['board'],text:['board'],rows:['board'],way:['slider','meter']}
+  return (v,at,form=v?.form)=>{
+   inner(v,at)
+   if(!plain(v))return
+   if(!form)return bad(at,'form is missing')
+   for(const k of Object.keys(v))if(has(only,k)&&!only[k].includes(form))bad(at,k+' is only for '+only[k].join(' and '))
+   if(form==='slider'&&v.way==='round')bad(at+'.way','a slider goes across or up')
+   if(form==='slider'&&v.input==='walk'||form==='stick'&&['side','forward'].includes(v.input))bad(at+'.input','a stick goes in by walk, a slider by side or forward')
+   if(how.ref){
+    if(form==='meter'&&(has(v,'of')===has(v,'value')||has(v,'value')&&!has(v,'most')))bad(at,'a meter needs value and most, or of')
+    if(form==='picture'&&!has(v,'picture'))bad(at,'picture is missing')
+    if(form==='board'&&!['title','text','rows','picture'].some(k=>has(v,k)))bad(at,'an empty board needs title, text, rows or picture')
+    if(has(v,'range')&&!has(v,'sets'))bad(at,'range needs sets, the number it is for')
+   }
+  }
+ }
  function check(game,species=[],cast){
   const problems=[],bad=(at,text)=>{if(problems.length<40)problems.push(at+': '+text)}
   if(!plain(game))return ['game: must be one object']
@@ -96,6 +143,8 @@ globalThis.gameCheck=(()=>{
   const kind=(v,at)=>{if(typeof v!=='string'||!has(kinds,v))bad(at,'no kind "'+v+'"')}
   const place=(v,at)=>{if(!spots.has(v))bad(at,'no place "'+v+'"')}
   const team=text(24),many=1e6
+  // A thing of the screen has no place in the world, and nothing meets it.
+  const onScreen=d=>plain(d)&&has(d,'screen'),pictures=plain(scene.pictures)?scene.pictures:{}
   const models=plain(scene.models)?scene.models:{},people=plain(scene.people)?scene.people:{}
   const beast=(v,at)=>{
    if(looks.includes(v)||typeof v==='string'&&(has(models,v)||has(people,v)))return
@@ -123,8 +172,11 @@ globalThis.gameCheck=(()=>{
   }
   const sums=map((o,here,k)=>{if(!vars.has(k))bad(here,'not in vars');amount(o,here)},12)
   const side=one(['who','what']),up=span(-50,200),ring=(v,at)=>Array.isArray(v)?span(0,400)(v,at):bad(at,'must be [near, far]')
-  const wish=shape({match:tag,turn:one(['back']),step:num(0,60,true),after:num(0,5),seek:tag,flee:tag,go:one(['home','on','about']),if:one(['full','carrying','room']),within:num(.5,1000),speed:num(0,60,true),pull:num(0,20),stop:num(0,60),team:one(['own','other'])})
-  const mind=list((v,at)=>{wish(v,at);if(plain(v)&&['seek','flee','go','match','turn'].filter(k=>has(v,k)).length!==1)bad(at,'needs one of seek, flee, go, match or turn')
+  const pilot=(v,at)=>{tag(v,at);if(!Object.entries(kinds).some(([k,d])=>onScreen(d)&&(k===v||d.tags?.includes?.(v))))bad(at,'"'+v+'" is not a stick or a slider of this game')}
+  const wish=shape({match:tag,turn:one(['back']),step:num(0,60,true),after:num(0,5),seek:tag,flee:tag,go:one(['home','on','about']),steer:pilot,to:one(['place']),if:one(['full','carrying','room']),within:num(.5,1000),speed:num(0,60,true),pull:num(0,20),stop:num(0,60),team:one(['own','other'])})
+  const mind=list((v,at)=>{wish(v,at);if(plain(v)&&['seek','flee','go','match','turn','steer'].filter(k=>has(v,k)).length!==1)bad(at,'needs one of seek, flee, go, match, turn or steer')
+   if(plain(v)&&v.to==='place'&&!plans.some(p=>p.field?.width))bad(at,'to:place needs a field with a width in the narrator')
+   if(plain(v)&&has(v,'to')&&!has(v,'steer'))bad(at,'to is only for steer')
    if(plain(v)&&has(v,'turn')&&!plans.some(p=>plain(p.field)))bad(at,'turning back needs a field in the narrator')},8)
 
   // ---- What belongs to whom, and how it changes hands.
@@ -140,7 +192,7 @@ globalThis.gameCheck=(()=>{
   const turn=shape({team,hp:num(1,many),mind,kind,learn:name,forget:name})
   const verbs={
    setup:{setup:(v,at)=>{if(!setups.has(v))bad(at,'no setup "'+v+'"')},after:num(0,600,true)},
-   spawn:{spawn:kind,count:num(0,12,true),at:place,ring,steep:num(.02,2),up,spread:num(0,60),speed:span(0,300),flat:flag,aim:one(['ray','player','near']),after:num(0,600,true),keep:list(one(['motion','team','credit']),3),team,by:team,any:tag},
+   spawn:{spawn:kind,count:num(0,12,true),at:place,ring,steep:num(.02,2),up,spread:num(0,60),speed:span(0,300),flat:flag,aim:one(['ray','player','near','ahead']),after:num(0,600,true),keep:list(one(['motion','team','credit']),3),team,by:team,any:tag},
    harm:{harm:side,by:amount},remove:{remove:side},take:{take:side,for:side},drop:{drop:(v,at)=>{if(!['who','what'].includes(v)&&!tags.has(v))bad(at,'must be who, what or something of this game')}},deliver:{deliver:side},push:{push:side,by:num(-many,many,true)},
    deal:{deal:(v,at)=>{if(!has(deals,v))bad(at,'no deal "'+v+'"')},from:one(['who','what','player']),with:one(['who','what','player']),times:num(1,100,true)},
    change:{change:side,to:turn},all:{all:tag,to:turn},
@@ -177,7 +229,7 @@ globalThis.gameCheck=(()=>{
   // ---- What a section sets: buttons, the screen, the camera and the laws.
   const acts=list(shape({id:name,name:text(30,true),near:(v,at)=>[v].flat().forEach(q=>tag(q,at)),within:num(.2,60),when,if:iff,wait:num(0,600)},['id','name']),16)
   const paint=(v,at)=>{if(typeof v!=='string'||!/^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(v))bad(at,'must look like #83f6c4')}
-  const screen=shape({bare:flag,world:list(one(['map','tools','readouts']),3),color:paint,paper:paint,ink:paint,bars:list(shape({name:text(20,true),value:num(-many,many,true),most:num(.01,many,true),color:paint},['name','value','most']),4)})
+  const screen=shape({bare:flag,world:list(one(['map','tools','readouts']),3),card:flag,color:paint,paper:paint,ink:paint,bars:list(shape({name:text(20,true),value:num(-many,many,true),most:num(.01,many,true),color:paint},['name','value','most']),4)})
   // A seat rides along on a thing or stands at a place: metres right, ahead, up.
   const perch=(v,at)=>{if(!tags.has(v)&&!spots.has(v))bad(at,'nothing is called "'+v+'"')},off=list(num(-60,60),3,3)
   const view=(v,at)=>{shape({from:one(['above','behind','eyes','seat']),on:perch,at:off,distance:num(2,30),tilt:num(-80,60)},['from'])(v,at);if(plain(v)&&(v.from==='seat')!==has(v,'on'))bad(at,'a seat, and only a seat, says what it is on');if(plain(v)&&v.from==='above'&&!(v.tilt<=-20))bad(at,'from above needs a tilt of -20 to -80, looking down')}
@@ -195,13 +247,18 @@ globalThis.gameCheck=(()=>{
    if(has(v,'otherwise')&&!(has(v,'ring')&&has(v,'near')))bad(at,'otherwise needs ring and near')
    if(has(v,'when')&&!has(v,'animal'))bad(at,'when only chooses among animals')
    if(has(v,'animal')&&!has(v,'ring'))bad(at,'an animal needs a ring')
+   if(onScreen(kinds[v.kind])){
+    for(const k of Object.keys(v))if(!['kind','count','team','by'].includes(k))bad(at,k+' is a matter of the world, and '+v.kind+' stands on the screen')
+    return true
+   }
    if(has(v,'rack')&&has(v,'grid')||plain(v)&&Array.isArray(v.grid)&&v.grid[0]*v.grid[1]>40)bad(at,'a pattern has at most 40 pieces')
   }
-  const layout=list((v,at)=>{if(plain(v)&&has(v,'find'))return site(v,at);shape(fields)(v,at);lone(v,at);if(plain(v)&&['at','ring','aboard'].filter(k=>has(v,k)).length!==1)bad(at,'needs one of at, ring or aboard')
+  const layout=list((v,at)=>{if(plain(v)&&has(v,'find'))return site(v,at);shape(fields)(v,at);if(lone(v,at))return;if(plain(v)&&['at','ring','aboard'].filter(k=>has(v,k)).length!==1)bad(at,'needs one of at, ring or aboard')
    if(plain(v)&&has(v,'aboard')&&!has(v,'kind'))bad(at,'only a kind can start aboard')},40)
   const target=(v,at)=>{
    const {at:spot,name:_,aboard,rack,grid,gap,rise,...rest}=fields
-   shape({...rest,after:num(3,600,true),hidden:flag},['count'])(v,at);lone(v,at)
+   shape({...rest,after:num(3,600,true),hidden:flag},['count'])(v,at)
+   if(lone(v,at))return bad(at,'only things of the world are kept up. Lay this one in setup')
    if(plain(v)&&!has(v,'ring')&&!has(v,'near'))bad(at,'needs ring or near')
   }
   // How far the player can go, and what they can do. Unlisted controls are off.
@@ -238,15 +295,24 @@ globalThis.gameCheck=(()=>{
   const mode=shape({...extras,acts,physics,narrator,id:name,name:text(30),note:text(90),camera,set:map(num(-many,many),24),rules,show,end,results},['id','name','note'])
   const tint=(v,at)=>{if(typeof v!=='string'||!/^#[0-9a-f]{6}$/i.test(v))bad(at,'must look like #83f6c4')}
   const folk=shape({...Object.fromEntries(person.colours.map(k=>[k,tint])),...Object.fromEntries(['cut','hat','gear','face','body'].map(k=>[k,one(person[k])])),beard:num(0,1),build:num(0,1),height:num(.4,1.2),belly:num(0,1),hem:num(0,1),smile:num(0,1)})
+  const standing=screenRule(bad,{ref,text:most=>text(most,true),iff,picture:v=>typeof v==='string'&&(has(pictures,v)||icons.includes(v)||strikes.includes(v)),
+   names:k=>k==='sets'?(v,at)=>{if(!vars.has(v))bad(at,'"'+v+'" is not in vars')}:(v,at)=>{if(!tags.has(v)||onScreen(kinds[v]))bad(at,'nothing in the world of this game is called "'+v+'"')},
+   sections:list((v,at)=>section(v,at),12,1)})
+  const seen={name:text(30),tags:list(name,8),look:(v,at)=>{if(typeof v!=='string'||game.cast===undefined||!(cast?cast.has(v):named.test(v)))bad(at,'a thing of the screen has its look in screen, or names one of its cast')},
+   screen:(v,at,k)=>standing(v,at),hp:num(.1,many),worth:num(-many,many),life:span(.05,3600),team,by:team,grows:shape({into:kind,after:num(.2,3600,true)},['into','after'])}
+  const glass=(v,at)=>{
+   const lent=has(v,'look'),q=lent&&plain(v.screen)&&!v.screen.form
+   shape({...seen,screen:q?(o,here)=>screenRule((p,why)=>/ is only for /.test(why)||bad(p,why),{text:most=>text(most,true),iff,picture:n=>has(pictures,n)||icons.includes(n)||strikes.includes(n),names:()=>()=>{}})(o,here,'board'):seen.screen},['name'])(v,at)
+  }
   const def=shape({name:text(30),tags:list(name,8),look:beast,size:num(.05,12),r:num(.05,20),kg:num(.01,many),hp:num(.1,many),damage:num(0,many),worth:num(-many,many),
-   speed:num(0,60),turn:num(0,60),bounce:num(0,1),spin:span(0,20),life:span(.05,3600),weight:num(-2,5),hover:num(0,60),rests:num(0,2),faces:one(['near']),fixed:flag,solid:flag,ghost:flag,breaks:flag,bound:flag,carried:flag,inside:flag,grip:num(0,200),
+   speed:num(0,60),turn:num(0,60),bounce:num(0,1),spin:span(0,20),life:span(.05,3600),weight:num(-2,5),hover:num(0,60),rests:num(0,2),faces:one(['near','ahead']),fixed:flag,solid:flag,ghost:flag,breaks:flag,bound:flag,carried:flag,inside:flag,grip:num(0,200),
    ...vessel(bad),...hands,makes:stock(shape({every:num(.5,600),count:num(1,many)},['every'])),shows:list(good,3,1),grows:shape({into:kind,after:num(.2,3600,true)},['into','after']),team,by:team,passes:list(tag,12),paint:num(0,0xffffff),mark:text(30),markFrom:num(0,1000),markUp:num(0,30),markColor:(v,at)=>{if(!/^#[0-9a-f]{6}$/i.test(v))bad(at,'must look like #83f6c4')},mind},['name','look'])
   const being=(v,at)=>{def(v,at);if(plain(v))vesselFits(v,has(models,v.look)||game.cast!==undefined&&!looks.includes(v.look)&&!has(people,v.look)&&find(species,v.look)<0,bad,at)}
   shape({
-   id:name,name:text(30),note:text(90),icon:one(icons),intro:text(140,true),solo:flag,event,cinema,cast:(v,at)=>{if(typeof v!=='string'||!/^[a-z0-9]{2,24}$/i.test(v))bad(at,'must be the id of a cast')},...own,begin:section,sections:map(shape({intro:text(140,true),...own,controls,show,guide,rules,end}),12),world:shape({weather:flag,animals:flag}),equip:num(-1,12),charisma:num(0,10),minutes:num(.2,60,true),...extras,
+   id:name,name:text(30),note:text(90),icon:one(icons),intro:text(140,true),solo:flag,fly:flag,event,cinema,cast:(v,at)=>{if(typeof v!=='string'||!/^[a-z0-9]{2,24}$/i.test(v))bad(at,'must be the id of a cast')},...own,begin:section,sections:map(shape({intro:text(140,true),...own,controls,show,guide,rules,end}),12),world:shape({weather:flag,animals:flag}),equip:num(-1,12),charisma:num(0,10),minutes:num(.2,60,true),...extras,
    narrator,vars:map(num(-many,many),40),modes:list(mode,8,1),show,rules,end,results,
    wild:map(shape({count:num(0,60),aggression:num(0,10),hunger:num(0,20)}),8,(k,at)=>{if(k!=='*'&&find(species,k)<0)bad(at,'no animal "'+k+'"')}),
-   scene:shape({models:map((o,here,k)=>{if(looks.includes(k)||find(species,k)>=0)bad(here,'this name is already taken');model(o,here)},40),people:map((o,here,k)=>{if(looks.includes(k)||find(species,k)>=0||has(models,k))bad(here,'this name is already taken');folk(o,here)},24),goods:map(list(text(24),2,1),12),deals:map(bargain,20),mine:map(good,12),player:shape({carried:flag,holds:num(0,20),...hands,tags:list(name,8),hp:num(1,many),r:num(.2,3),team}),kinds:map(being,30),
+   scene:shape({models:map((o,here,k)=>{if(looks.includes(k)||find(species,k)>=0)bad(here,'this name is already taken');model(o,here)},40),people:map((o,here,k)=>{if(looks.includes(k)||find(species,k)>=0||has(models,k))bad(here,'this name is already taken');folk(o,here)},24),goods:map(list(text(24),2,1),12),deals:map(bargain,20),mine:map(good,12),player:shape({carried:flag,holds:num(0,20),...hands,tags:list(name,8),hp:num(1,many),r:num(.2,3),team}),pictures:map((o,here,k)=>{if(icons.includes(k)||strikes.includes(k))bad(here,'this name is already taken');pictureRule(bad)(o,here)},40),kinds:map((o,here)=>(onScreen(o)?glass:being)(o,here),40),
     place:list((v,at)=>{
      shape({kind,name,at:list(num(-400,400),3,2),ring,up,count:num(1,40),speed:span(0,60),team,by:team,home:place},['kind'])(v,at)
      if(plain(v)&&has(v,'at')===has(v,'ring'))bad(at,'needs either at or ring')
@@ -265,6 +331,14 @@ globalThis.gameCheck=(()=>{
    const buttons=[...Array.isArray(q.acts)?q.acts:[],...Array.isArray(game.acts)?game.acts:[],...modes.flatMap(m=>Array.isArray(m?.acts)?m.acts:[])],hands=[q.controls,...usual].find(plain)
    if(buttons.length&&(k!=='game'||!Object.keys(parts).length)&&(!hands||hands.roam))bad(k==='game'?k:'game.sections.'+k,'acts need controls without roam')
    if(!has(game,'scene')&&buttons.some(b=>has(b||{},'near')))bad(k,'an act with near needs a scene')
+  }
+  // Somebody has to bring a thing of the screen, or it is never seen.
+  {
+   const all=JSON.stringify([game.rules,modes,parts,scene.rules]),brought=new Set([...rows.map(p=>p?.kind),...Object.values(kinds).map(d=>d?.grows?.into)])
+   for(const [k,d] of Object.entries(kinds))if(onScreen(d)&&!brought.has(k)&&!all.includes('"spawn":"'+k+'"')&&!all.includes('"kind":"'+k+'"'))bad('game.scene.kinds.'+k,'is never brought. Add {kind:"'+k+'"} to narrator.setup.start')
+   // Its keys are the ones of the acts.
+   if(Object.values(kinds).some(d=>onScreen(d)&&(d.screen?.form==='button'||d.screen?.press))&&![...usual,...Object.values(parts).map(q=>q?.controls).filter(plain)].some(q=>!q.roam))bad('game','a button on the screen needs controls without roam')
+   for(const [k,d] of Object.entries(kinds))if(plain(d?.grows)&&has(kinds,d.grows.into)&&onScreen(d)!==onScreen(kinds[d.grows.into]))bad('game.scene.kinds.'+k+'.grows','a thing stays in the world or on the screen')
   }
   for(const [i,m] of modes.entries())if(has(m||{},'camera')&&(m.acts||m.narrator?.controls))bad('game.modes['+i+']','a camera has no acts or controls')
   if(Array.isArray(game.results)&&plain(game.results.at(-1))&&has(game.results.at(-1),'if'))bad('game.results','the last row must have no if')
@@ -291,6 +365,7 @@ globalThis.gameCheck=(()=>{
   if('always' in d&&typeof d.always!=='boolean')bad('.always','must be true or false')
   const n=plain(d.narrator)?d.narrator:{}
   for(const k of Object.keys(plain(d.scene)?d.scene:{}))if(!['kinds','models','most'].includes(k))bad('.scene.'+k,'is only for games')
+  for(const [k,q] of Object.entries(plain(d.scene?.kinds)?d.scene.kinds:{}))if(plain(q)&&'screen' in q)bad('.scene.kinds.'+k,'only a game has the screen')
   if(plain(d.scene)&&d.scene.most>40)bad('.scene.most','is at most 40 in the open world')
   for(const k of Object.keys(n))if(k!=='setup'&&k!=='watch')bad('.narrator.'+k,'is only for games')
   for(const [k,list] of Object.entries(plain(n.setup)?n.setup:{}))for(const [i,q] of (Array.isArray(list)?list:[]).entries()){
@@ -305,5 +380,5 @@ globalThis.gameCheck=(()=>{
   const {always,...rest}=d
   return own.concat(check({intro:'',vars:{},...Object.fromEntries(Object.entries(rest).filter(([k])=>lone.includes(k))),solo:true,minutes:1,show:[['Name','{left}']],modes:[{id:'world',name:'World',note:''}],results:[{title:'Over',text:''}]},species).map(p=>p.replace(/^game/,'director')))
  }
- return {check,director,checkSolid:(v,at,bad)=>solidRule(bad)(v,at),find,flies,swims,vessel,vesselFits,looks,solids,icons,signals,facts,person,strikes,skies}
+ return {check,director,checkSolid:(v,at,bad)=>solidRule(bad)(v,at),checkScreen:(v,at,bad)=>screenRule(bad,{picture:n=>icons.includes(n)||strikes.includes(n),names:()=>()=>{}})(v,at),display,find,flies,swims,vessel,vesselFits,looks,solids,icons,signals,facts,person,strikes,skies}
 })()

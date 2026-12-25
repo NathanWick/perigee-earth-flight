@@ -2848,7 +2848,9 @@ const trail=(()=>{
    actions=[[gamepad?pad.legend('Y'):'E','Get in']]
   }
   // The last claim on the button: something big enough to climb on.
-  const host=!actions.length&&!name&&(enabled()||s.climb&&!s.climb.mount)&&!hidden&&!panel&&!paused&&talk.hidden&&!facingShip(s)&&globalThis.mounts?.target()
+  // A game with buttons of its own offers its boats there (games.js).
+  const byGame=globalThis.games?.penned&&games.offers.some(o=>o.id==='steer'||o.id==='letgo')
+  const host=!actions.length&&!name&&(enabled()||s.climb&&!s.climb.mount)&&!hidden&&!panel&&!paused&&talk.hidden&&!facingShip(s)&&!byGame&&globalThis.mounts?.target()
   if(host){
    name=host.name
    actions=host.far?[]:[[gamepad?pad.legend('Y'):mobileDisplay?'Tap':'E',host.steers?'Steer':things.steered(host.kind)&&host.kind!=='actor'?'Drive':things.beast(host.kind,host)?'Ride':'Climb on']]
@@ -2863,7 +2865,7 @@ const trail=(()=>{
    name='';actions=[]
    if(mobileDisplay&&!gamepad&&!panel){
     if(mounts.driving)for(const [label,kind] of ['sweep','both'].filter(kind=>mounts.words()[kind]).map(kind=>{const w=mounts.words()[kind];return [w[0].toUpperCase()+w.slice(1),kind]})){actions.push(['',label]);own[label]=()=>mounts.strike(kind)}
-    actions.push(['','Get off']);own['Get off']=()=>mounts.off()
+    if(!byGame){actions.push(['','Get off']);own['Get off']=()=>mounts.off()}
    }
   }
   prompt.classList.toggle('mountActions',!!(host||mounted))
