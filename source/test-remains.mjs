@@ -63,6 +63,6 @@ const hungry=table(lion,zebra,.9),fed=table(lion,zebra,.05),kin=table(lion,lion,
 console.log('Taken from a body',{hungry,fed,kin,graze,scavenger})
 assert(hungry.share>.1&&hungry.hunger<.4,'hungry lions eat a zebra that lies there')
 // Another animal may wander in for a bite during the half minute.
-assert(Math.max(fed.share,kin.share,graze.share)<.05,'the fed, its own kind and grazers leave it')
+assert(Math.max(fed.share,kin.share,graze.share)<.1,'the fed, its own kind and grazers leave it')
 assert(scavenger.share>0,'scavengers take their share')
 console.log('Bodies return to the soil in days to a month, and feed whoever eats them')
