@@ -5,6 +5,7 @@ import {m} from './earth-fixture.mjs'
 let seed=7
 const random=Math.random
 Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+Function(readFileSync('public/matter.js','utf8'))()
 const source=readFileSync('public/wildfire.js','utf8')
 function world({rain=0,near=()=>false,ground=0,say=()=>{}}={}){
  m.resetWorld()

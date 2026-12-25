@@ -413,6 +413,13 @@ globalThis.instruments=(()=>{
   ctx.restore()
  }
  let shot=-2
+ // Where the tool in hand ends in the picture. In third person that is about
+ // the right hand of the figure.
+ function muzzle(p){
+  if(!(p.buildThird??s.third)&&pose?.[7])return [pose[7]*W,pose[8]*H]
+  const [x,y]=alpine.local(s),a=s.yaw-(s.walkOrbit||0),z=(s.feet??0)+(s.jump||0)-(s.crouch||0)
+  return project(p)([x+.55*Math.sin(a)+.28*Math.cos(a),y+.55*Math.cos(a)-.28*Math.sin(a),z+1.22])
+ }
  function draw(p){
   const on=p.walk&&!panel&&!paused&&(!s.trip||s.trip.suit)&&!globalThis.godMode?.active
   const screen=!!(on&&mode>=0&&pose?.[5]&&!(p.buildThird??s.third)&&!fieldcraft.placing&&!globalThis.garden?.walking)
@@ -420,6 +427,7 @@ globalThis.instruments=(()=>{
   const note=$('toolReason')
   if(note){note.hidden=!(on&&warning);if(!note.hidden)note.textContent=warning}
   if(!on)return
+  globalThis.lodestone?.draw(p,ctx,muzzle(p))
   ctx.save()
   const age=s.time-shot
   if(trail.rifle&&age>=0&&age<.45&&!(p.buildThird??s.third)){

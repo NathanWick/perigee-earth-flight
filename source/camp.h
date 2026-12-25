@@ -2251,6 +2251,27 @@ void handGeometry(){
   toolkit::draw(toolkit::Laser,base-reach*(.03f*kick),up,reach,rgb(glow),{},{.62f,.62f,unit});
   rod(hand-up*.085f,base,.026f,.030f,toolkit::black,12);
   glove(hand,at(.71f,-1.4f,.36f),1,norm(base-hand),.029f);
+ }else if(params[248]==17){
+  // The three-pronged beam. Its stone floats between the prongs, turning slowly
+  // while it waits and fast while it holds something.
+  const bool holds=instrument[1]>.4f;const float kick=instrument[1],lift=bob-.020f*kick;
+  V hand=at(.56f,-.80f+lift,.45f),base=at(.53f,-.60f+lift,.47f),tip=at(.27f,-.29f+lift,.93f);
+  if(holds){const V shiver=(right*sin1(T*47)+up*cos1(T*39))*.0012f;base=base+shiver;tip=tip+shiver*2;}
+  if(!pilot[4]){
+   auto screen=[&](V a,int i){
+    V c=modelCam(a);
+    instrument[i]=.5f+.5f*c.x/(aspect*c.z);
+    instrument[i+1]=.5f-.5f*c.y/(viewScale*c.z);
+   };
+   screen(base,5);screen(tip,7);
+  }
+  const V reach=tip-base;const float unit=root(dot(reach,reach)),spin=T*(holds?5.5f:.9f);
+  const V glow=rgb(holds?0xffd27a:0x7fe9d6),z=norm(reach),x=norm(cross(up,z)),y=cross(z,x);
+  toolkit::draw(toolkit::Lodestone,base,up,reach,glow,{},{.60f,.60f,unit});
+  const V axis=norm(z+x*(.35f*sin1(T*1.3f))+y*(.35f*cos1(T*1.1f)));
+  toolkit::draw(toolkit::Lode,base+reach*(.665f+.014f*sin1(T*2.4f)),x*cos1(spin)+y*sin1(spin),axis,glow,{},{.052f,.052f,.066f});
+  rod(hand-up*.085f,base,.026f,.030f,toolkit::walnut,12);
+  glove(hand,at(.71f,-1.4f,.36f),1,norm(base-hand),.029f);
  }else if(params[248]>=7&&params[248]<=9){
   V g,u,bit,cuff;stroke(g,u,bit,cuff);
   if(params[248]==7){
@@ -2262,6 +2283,30 @@ void handGeometry(){
   toolkit::draw(tool,g,bit,u);
   if(tool==toolkit::Staff)flame(g+u*.60f,.19f,0);
   glove(g,cuff,1,u,.029f);
+ }else if(params[248]==angling::Item){
+  // Held low at the right, the tip well ahead. It rises to cast and to fight.
+  const double *q=angling::row;
+  const float raise=q[1],bend=q[3],turn=q[4];
+  const float lift=sm(.4f,1.5f,raise),back=sm(1.5f,2.5f,raise);
+  V g=at(.40f-.10f*lift+.10f*back,-.70f+.20f*lift+.26f*back+bob,.50f-.09f*back);
+  if(pilot[4])g=g+right*.10f+forward*.10f-V{0,0,.10f};
+  const V ahead=pilot[4]?forward:norm(mix(front,forward,.35f)),rise=norm(cross(horizontal,ahead));
+  const V axis=norm(ahead*cos1(raise)+rise*sin1(raise)+right*(float(q[2])-.10f)),edge=norm(rise*cos1(raise)-ahead*sin1(raise));
+  toolkit::draw(toolkit::Rod,g,edge,axis);
+  const V side=norm(cross(axis,edge)),base=g+axis*.13f;
+  // It bends towards whatever holds the other end of the line.
+  V far=eye-modelTile+V{float(q[6]-X),float(q[7]-Y),float(q[8]-Z)}-cameraTail-base;
+  V pull=q[5]&&dot(far,far)>.01f?norm(far):V{0,0,-1};
+  const V end=angling::blank(base,axis,pull,.10f+bend,pilot[4]?2.05f:1.75f,true);
+  // Line from the reel through the rings.
+  const V drum=g+axis*.098f-edge*.066f,crank=drum-side*.026f,knob=crank+(axis*cos1(turn)+edge*sin1(turn))*.036f;
+  rod(crank,knob,.0042f,.0042f,toolkit::brass,7);rod(knob,knob-side*.030f,.0085f,.0075f,toolkit::walnut,8);
+  angling::reached(end);
+  glove(g,at(.80f,-1.45f,.34f),1,axis,.0165f);
+  if(q[22]>.02f&&!params[180]&&!(pilot[4]&&pilot[41])){
+   const V off=at(-.55f,-1.15f,.42f),hold=mix(off,knob-side*.016f,sat(q[22]));
+   glove(hold,at(-.52f,-1.50f,.30f),-1,side,.0100f);
+  }
  }else if(params[248]==2){
   V g,u,edge,cuff;
   stroke(g,u,edge,cuff);
@@ -2341,6 +2386,9 @@ void handGeometry(){
 }
 void hands(){
  equipment::cache();
+ // The last crowd that was drawn may have left its coarse detail behind.
+ // Without this, thin parts of what is held vanish beside the zoo.
+ struct Close{int old=crowdLOD;Close(){crowdLOD=0;}~Close(){crowdLOD=old;}} close;
  // A manual lens change only magnifies the world. Cull and pose the
  // foreground at its normal lens, then submit it in the shared buffer.
  // Both renderers project these vertices with the world focal length.
@@ -2357,6 +2405,7 @@ void hands(){
  handGeometry();pocket::project();
  viewScale=saved;aspect=wide;
  float ratio=saved/normal;
+ if(angling::held()){angling::tip[0]*=ratio;angling::tip[1]*=ratio;}
  for(int i=first;i<count;i++){verts[i].p.x*=ratio;verts[i].p.y*=ratio;}
  for(int i=posed;i<toolkit::posed;i++)toolkit::poses[i].lens=ratio;
  for(auto &h:toolkit::palms)h.lens=ratio;
