@@ -8,7 +8,9 @@
 // What is felt is shown by the body, its clothes, the hands, the lens, the
 // sound and whatever the wind carries. Without air there is nothing.
 globalThis.breeze=(()=>{
- const span=16,most=54
+ // Storms in flows.h blow slower than real ones, in air that counts six times
+ // as dense. For everything here that is a faster wind instead.
+ const span=16,most=90,squall=2.45
  // Where it blows to, east and north. It turns slowly: the waves of a gust
  // are laid out from far away, and would slide sideways with a quick turn.
  const veer=.0015
@@ -56,7 +58,7 @@ globalThis.breeze=(()=>{
   const m=typeof alpine==='undefined'?null:alpine.hydro?.(),here=(q.body||0)===(globalThis.groundId||0)
   const above=here&&m?.terrainLevel?Math.max(0,z-m.terrainLevel(x,y)):2
   const v=pace(q,gust(x,y,q.time),z,above)*(here&&m?.ceiling?.(x,y,z)<z+18?.1:1),storm=m&&alpine.flow?.(x,y,z,{tall:.1,dry:true})?.air
-  return [along[0]*v+1.6*(storm?.[0]||0),along[1]*v+1.6*(storm?.[1]||0),1.6*(storm?.[2]||0)]
+  return [along[0]*v+squall*(storm?.[0]||0),along[1]*v+squall*(storm?.[1]||0),squall*(storm?.[2]||0)]
  }
  // The share of a full push that air of this density gives at this speed.
  const press=(air,speed,full)=>1-Math.exp(-air*speed*speed/(full*full))
@@ -105,8 +107,7 @@ globalThis.breeze=(()=>{
   const storm=typeof alpine==='undefined'?null:alpine.flow?.(x,y,feet,{dry:true})?.air
   const g=gust(x,y,q.time),speed=pace(q,g,high,jump)
   const wind=[along[0]*speed*open,along[1]*speed*open,0]
-  // Storms here blow slower than they push, see flows.h.
-  if(storm)for(let i=0;i<3;i++)wind[i]+=1.6*storm[i]
+  if(storm)for(let i=0;i<3;i++)wind[i]+=squall*storm[i]
   const own=[q.east||0,q.north||0,q.jv||0]
   const felt=q.rover&&open<.2?[0,0,0]:wind.map((v,i)=>v-own[i]*Math.max(.25,open))
   const w=now.wind.map((v,i)=>toward(v,wind[i],dt,.16)),f=now.felt.map((v,i)=>toward(v,felt[i],dt,.12))
@@ -116,7 +117,7 @@ globalThis.breeze=(()=>{
   const rock=flat>.01?(2.1*(push-slow)-.72*slow)/flat:0
   now={air,open,gust:g,wind:w,felt:f,push,blown:slow,rush:press(air,fast,flying?95:14),cold:now.cold,
    lean:now.lean.map((v,i)=>toward(v,Math.max(-.17,Math.min(.17,.21*rock*w[i]))*(flying?.4:1),dt,.22)),
-   shield:toward(now.shield,flying||q.swim||q.riding||q.rover?0:ease(.45,.8,slow),dt,.4)}
+   shield:toward(now.shield,flying||q.swim||q.riding||q.rover?0:ease(.3,.52,slow),dt,.4)}
   for(let i=0;i<3;i++)carried[i]=mod(carried[i]+w[i]*dt,span)
   // The front of a strong gust is felt in the hands.
   const front=push*open
@@ -164,8 +165,7 @@ globalThis.breeze=(()=>{
  const dim=(hex,k)=>'rgb('+[1,3,5].map(i=>Math.round(parseInt(hex.slice(i,i+2),16)*k)).join()+')'
  // Leaves turn by the date where the player is.
  function autumn(q){
-  const at=globalThis.worldClimate?.at?.(...alpine.local(q),0,.7,typeof skyTime!=='undefined'?skyTime.utc:Date.now())
-  return at?.season==='Autumn'
+  return globalThis.worldClimate?.calendar?.(q).season==='Autumn'
  }
  let fall=false,fallAt=-99
  function draw(p,pen,W,H){
@@ -175,7 +175,7 @@ globalThis.breeze=(()=>{
   const jump=q.jump||0,fast=Math.hypot(...felt),low=jump<14&&ground,high=!low&&(q.wings||q.falling||q.skydive)
   if(!low&&!high)return breath(p,pen)
   // A calm day carries a leaf or two, a storm fills the air.
-  const share=low?open*ease(ground==='leaf'?.02:.1,.7,push)*(ground==='leaf'&&!leafy?.6:1):ease(16,90,fast)*Math.min(1,2*air)
+  const share=low?open*ease(ground==='leaf'?.02:.1,.5,push)*(ground==='leaf'&&!leafy?.6:1):ease(16,90,fast)*Math.min(1,2*air)
   const count=Math.round((typeof document!=='undefined'&&document.body?.classList.contains('lite')?.45:1)*most*share)
   const [x,y]=alpine.local(p),shoulder=p.shoulder||[0,0,0]
   const eye=(Number.isFinite(q.feet)?q.feet:0)+p.h,lit=.16+.84*ease(-.1,.2,p.sun?.[2]??1),kind=low?ground==='leaf'&&fall?'fall':ground:'mist'
