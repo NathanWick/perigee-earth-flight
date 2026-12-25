@@ -1931,7 +1931,7 @@ const giants=(()=>{
     const far=1850*k*Math.max(.6,Math.min(1.7,(s.walkDistance||3.75)/3.75)),n=Math.hypot(f[0],f[1])||1
     // Over the right shoulder, so that its own back is not in the way.
     // While it fires the view swings out, or it would hide its own light.
-    const shot=o.moves.at(-1),q=shot&&moveKinds[shot.kind],u=shot?t0()-shot.t:0,out=q?.shot?smooth(0,1.4,u)*smooth(q.end+1.6,q.end,u):0,off=mix(120,-620,out)*k
+    const shot=o.moves.at(-1),q=shot&&moveKinds[shot.kind],u=shot?t0()-shot.t:0,out=q?.shot?smooth(0,1.4,u)*smooth(q.end+1.6,q.end,u):0,off=mix(120,-620*Math.min(1,.62*W/H),out)*k
     const a=o.x-far*f[0]+off*f[1]/n,b=o.y-far*f[1]-off*f[0]/n
     let z=o.z+mix(610,1130,out)*k-far*f[2]
     for(const u of [0,.3,.6])z=Math.max(z,m.terrainLevel(mix(a,o.x,u),mix(b,o.y,u))+45*k)
