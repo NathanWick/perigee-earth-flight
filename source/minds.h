@@ -729,6 +729,8 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
   w[Look]=o.action==Sniff?.7f:mn(.34f,weigh(n::look,0));
   w[Mate]=!s.mate?0:o.action==Rival&&courts?.98f:courts?.55f:weigh(n::mate,.2f)*.8f;
   if(o.action==Rival&&courts)w[Defend]=0;
+  // Nobody leaves the bank for a bite with the thirst half quenched.
+  if(o.action==Drink)w[Food]=mn(w[Food],w[Water]-.07f);
   o.planned=true;
   if(!call&&!urge){o.denX=home.x;o.denY=home.y;o.denKnown=true;}
  }
