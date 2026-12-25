@@ -29,7 +29,12 @@ globalThis.titanAir=(()=>{
  const looks={
   day:{lit:[255,252,246],shade:[156,174,198]},
   low:{lit:[255,214,168],shade:[132,124,150]},
-  night:{lit:[84,99,128],shade:[24,31,46]}
+  night:{lit:[84,99,128],shade:[24,31,46]},
+  // Smoke of an explosion, brown with earth.
+  smokeday:{lit:[226,211,190],shade:[104,90,80]},
+  smokelow:{lit:[238,186,140],shade:[92,76,78]},
+  smokenight:{lit:[74,74,86],shade:[22,23,30]},
+  fire:{lit:[255,240,196],shade:[255,122,28]}
  }
  const shapes=[],art=new Map()
  function sprite(kind,side,look){
@@ -137,5 +142,32 @@ globalThis.titanAir=(()=>{
   })
   return puffs.length?puffs:null
  }
- return {layer,sprite,lights,lens}
+ // The cloud of a Titan that blew up, for screens without the volume pass:
+ // the same sizes as in blast.js, drawn with soft banks.
+ function smoke(p,w,h,blasts,eye){
+  const puffs=[],tints=lights(p.sun?.[2]??.6),put=lens(p,w,h,eye)
+  const side=p.sun&&p.basis[0][0]*p.sun[0]+p.basis[0][1]*p.sun[1]<0?-1:1
+  for(const q of blasts){
+   const b=blastModel.shape(q),seed=q.x*.013+q.y*.007,grow=Math.log1p(b.t/3)
+   if(b.fade<.01)continue
+   const drift=.55*b.t*sat(b.rise/b.size),lean=(q.wind||[0,0]).map((v,i)=>v*drift+((i?q.sway?.y:q.sway?.x)||0))
+   const add=(i,x,y,z,r,tall,thick,hot=0)=>{
+    const seen=put(q.x+x,q.y+y,q.z+z,r,tall);if(!seen)return
+    const shade=thick*b.fade*smooth(.05,.8,seen[0]/r)
+    for(const [look,share] of tints)if(share*(1-hot)*shade>.012)puffs.push([...seen,shade*share*(1-hot),sprite(i%2,side,'smoke'+look),0])
+    if(hot*shade>.012)puffs.push([Math.max(12,seen[0]*.995),...seen.slice(1),hot*shade,sprite(i%2,side,'fire'),0])
+   }
+   const hot=smooth(.04,.55,b.heat),up=b.burst?ramp01(b.t,3):1
+   // Dust along the ground, then the stem, then the rolling cap.
+   for(let i=0;i<18;i++){const a=TAU*i/18+rand(seed+i),r=b.skirt*(.45+.5*rand(seed+i+20));add(i,Math.cos(a)*r,Math.sin(a)*r,b.skirtHeight*(.4+.4*rand(seed+i+40)),b.size*(.35+.3*rand(seed+i+60))+.16*b.skirt,.45,.8)}
+   for(let i=0;i<9;i++){const k=(i+.5)/9;add(i,lean[0]*k*k+b.size*.12*(rand(seed+i+80)-.5),lean[1]*k*k,b.rise*k,b.size*(.30+.22*(1-k)**2)+.12*b.cap*k,1.25,.85*up,hot*k*.5)}
+   for(let i=0;i<26;i++){
+    const a=i*2.4+.1*grow,out=b.cap*(i<6?.2:.62)*(.75+.35*rand(seed+i+100)),roll=TAU*rand(seed+i+120)+.5*grow
+    add(i,lean[0]+Math.cos(a)*out,lean[1]+Math.sin(a)*out,b.rise+b.cap*.34*Math.sin(roll),b.cap*(.40+.2*rand(seed+i+140)),.85,.92,hot)
+   }
+  }
+  return puffs.length?puffs:null
+ }
+ const ramp01=(t,over)=>smooth(0,over,t)
+ return {layer,smoke,sprite,lights,lens}
 })()

@@ -5,7 +5,7 @@ m.prepare();m.bake();m.seedVillage()
 const c=new Float32Array(m.memory.buffer,m.config(),256)
 const stub=()=>({append(){},classList:{toggle(){},remove(){},add(){}},querySelector:()=>stub(),setAttribute(){},addEventListener(){}})
 const el={},$=id=>el[id]??=stub()
-const code=['physics','universe','mirror','helios','session','kinds','things','titan-kinds','titan-moves','giants'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+const code=['blast','physics','universe','mirror','helios','session','kinds','things','titan-kinds','titan-moves','giants'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
  .replace('return {frame,draw,attach,hide,equip','return {actors,actor,hobble,pose,point,distance,populate,handPose,under,wildCell,near:()=>near,whereabouts,busy,steady,halting,blasts:()=>blasts,frame,draw,attach,hide,equip')
 Function('m','c','$','document','window','assert','performance','const handlers={};'+code+`
 const ambientLoad={level:0}
@@ -391,5 +391,19 @@ const manual=giants.actor(102,[at.x,at.y,1,0,1,615])
 giants.populate(at.x+8500,at.y,615.2)
 assert(giants.near().includes(manual),'summoned giant bypasses pressure')
 console.log('Multi-leg routes, planted inspection pauses and flight geometry at 2.5 to 10.1 km passed')
+// A dead Titan is one more blast: found by the shared list, once, with a
+// cloud that covers the body and is gone before a Titan stands there again.
+{
+ const T=Math.ceil(liveWorld.now())+900;x=y=0;frame(T-16);calm(giants.actor(103,[2400,2400,1.2,0,0,T-15]));frame(T)
+ const o=giants.actors.get(103),list=()=>giants.demises().filter(q=>q.at0>=T)
+ assert(o.hp&&!list().length);o.hp=0;o.dead=T;frame(T+.1);frame(T+.4)
+ const [q]=list(),b=blastModel.shape(q)
+ assert(list().length===1&&blastModel.all().includes(q)&&Math.abs(q.time-.4)<1e-6)
+ assert(Math.hypot(q.x-o.x,q.y-o.y)<80*o.k&&b.ball>300*o.k,'the fire swallows the body')
+ let most=0;for(let t=T+1;t<T+125;t+=2){frame(t);most=Math.max(most,blastModel.shape(q).cap)}
+ assert(most>1200&&blastModel.shape(q).fade===1,'thick for two minutes');assert.equal(list().length,1)
+ assert(blastModel.life(q)<235);frame(T+224);frame(T+226);assert.equal(list().length,0)
+ const vacuum=blastModel.shape({...q,time:1,airless:true});assert.equal(vacuum.mist,0,'no cloud of condensed air without air')
+}
 `)(m,c,$,{body:stub(),createElement:stub},stub(),assert,{t:0,now(){return this.t}})
 

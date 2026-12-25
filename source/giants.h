@@ -244,13 +244,12 @@ void colossus(float *q,int id){
  int from=count;V top=stance.head+axisZ*buildOf(stance).poll;if(bell)vane(top,id,death<0);else crown(top,id,death<0,stance);bind(id,from,SKULL,stance.head,bowOf(id));}
  fade=veil;
  tagged(id);
- if(death>=0&&death<6.7f){
+ // The jewel and pieces of the crown fly. The smoke is a blast (blast.js).
+ if(death>=0&&death<3.8f){
   for(int i=0;i<92;i++){
    float a=i*2.4f,b=rand1(i+283),r=death*(51+81*b);
    V p=pos(cos1(a)*r,sin1(a)*r,994+sink+death*(132*b-55)-97*death*death);
-   if(death<3.8f)stone(p,8+12*b,8+11*b,12+b*26,i%5?primary:rgb(0xffac41),4);
-   if(death>.44f){float f=sm(6.7f,4,death)*sm(.44f,2,death),g=(34+87*b)*f;
-    stone(pos(cos1(a)*r,sin1(a)*r,sink+g*.6f),g*1.7f,g*1.7f,g,mix(sand,haze,.26f));}
+   stone(p,8+12*b,8+11*b,12+b*26,i%5?primary:rgb(0xffac41),4);
   }
  }
 }
