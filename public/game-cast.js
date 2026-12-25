@@ -172,7 +172,9 @@ const createNarrator=(plan,cast)=>{
  }
  function begin(read={}){
   value=read.value||value;all=read.all||all;hears=name=>!!read.signals?.includes(name)
-  for(const q of posts)if(q.row.at){const [e,n]=frame.way(...q.row.at),x=frame.o[0]+e,y=frame.o[1]+n;q.p=[x,y,world.floor(x,y,1e4)];cast.places.set(q.row.name,q.p)}
+  // Points on the real map that the game gave a name (games.js).
+  for(const [name,[x,y]] of Object.entries(plan.spots||{}))cast.places.set(name,[x,y,world.floor(x,y,1e4)])
+  for(const q of posts)if(q.row.at||q.row.near){const [e,n]=frame.way(...q.row.at||[0,0]),o=middle(q.row,frame.o),x=o[0]+e,y=o[1]+n;q.p=[x,y,world.floor(x,y,1e4)];cast.places.set(q.row.name,q.p)}
   self.p=[...you.p]
   if(plan.setup?.start)lay('start')
   const turn=roll()*Math.PI*2

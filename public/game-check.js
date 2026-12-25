@@ -71,7 +71,7 @@ globalThis.gameCheck=(()=>{
   const rows=[...Array.isArray(scene.place)?scene.place:[],...plans.flatMap(p=>plain(p.setup)?Object.values(p.setup).flat():[])]
   const parts=plain(game.sections)?game.sections:{}
   const watched=plans.flatMap(p=>Array.isArray(p.watch)?p.watch:[]).filter(plain)
-  const spots=new Set(['who','what','here','home','player',...rows.map(p=>p?.name),...watched.filter(q=>has(q,'at')).map(q=>q.name)])
+  const spots=new Set(['who','what','here','home','player',...rows.map(p=>p?.name),...watched.filter(q=>has(q,'at')||has(q,'near')).map(q=>q.name),...Object.keys(plain(game.spots)?game.spots:{})])
 
   // ---- Values. Each takes the value and where it stands.
   const text=(max,tokens)=>(v,at)=>{
@@ -201,9 +201,9 @@ globalThis.gameCheck=(()=>{
   const controls=shape({side:flag,forward:flag,turn:swing,tilt:swing,run:flag,jump:flag,use:flag,tools:flag,roam:flag})
   // Invisible things that wait: at a place, or for a time.
   const post=(v,at)=>{
-   shape({name,at:list(num(-3e7,3e7),2,2),r:num(.5,400),within:num(10,20000),lasts:num(1,1440),hour:num(0,23.99),
+   shape({name,at:list(num(-3e7,3e7),2,2),near:place,r:num(.5,400),within:num(10,20000),lasts:num(1,1440),hour:num(0,23.99),
     date:(d,here)=>{if(typeof d!=='string'||!/^\d{4}-\d\d-\d\dT\d\d:\d\dZ$/.test(d)||!Number.isFinite(Date.parse(d)))bad(here,'must look like 1941-12-07T17:48Z')}},['name'])(v,at)
-   if(plain(v)&&['at','date','hour'].filter(k=>has(v,k)).length!==1)bad(at,'needs one of at, date or hour')
+   if(plain(v)&&['at','near','date','hour'].filter(k=>has(v,k)).length!==1)bad(at,'needs one of at, near, date or hour')
   }
   const narrator=shape({setup:map(layout,8),keep:list(target,8),watch:list(post,40),field,controls})
   // What the screen adds: the way to go, points in a row, medals and advice.
@@ -217,6 +217,17 @@ globalThis.gameCheck=(()=>{
   const camera=shape({at:list(num(-400,400),3,3),reach:num(10,1500),high:num(2,600),seats:list(shape({name:text(30),on:perch,at:off},['name','on']),8,1)})
   const point=list(num(-600,600),3,3),aim=(v,at)=>Array.isArray(v)?point(v,at):perch(v,at)
   const cinema=shape({bars:flag,lens:num(25,90),shots:list(shape({from:point,to:point,look:aim,seconds:num(1,20),title:text(60),text:text(220)},['from','look','seconds']),8,1)})
+  // Where on Earth a game is played, and points on the real map with a name.
+  const globe=(v,at)=>{
+   list(num(-180,180),2,2)(v,at)
+   if(Array.isArray(v)&&!(Math.abs(v[0])<=80))bad(at,'is [latitude, longitude], at most 80 degrees north or south')
+  }
+  const reach=(v,at)=>{
+   globe(v,at);const o=game.place?.at
+   if(!Array.isArray(o)||!Array.isArray(v))return
+   const km=111.2*Math.hypot(v[0]-o[0],(v[1]-o[1])*Math.cos(o[0]*Math.PI/180))
+   if(!(km<=20))bad(at,'is '+Math.round(km)+' km from the place of the game. At most 20')
+  }
   const event=(v,at)=>{
    shape({name:text(60),date:(d,here)=>{if(typeof d!=='string'||!/^-?\d{4,6}-\d\d-\d\dT\d\d:\d\dZ$/.test(d)||!Number.isFinite(Date.parse(d))||Date.parse(d)<Date.UTC(1800,0)||Date.parse(d)>=Date.UTC(2100,0))bad(here,'must look like 1925-03-18T20:35Z, between 1800 and 2099')},
     at:list(num(-180,180),2,2),place:text(60),when:text(40),weather:one(Object.keys(skies)),about:text(500),facts:list(text(240),8,1),sources:list(shape({name:text(60),link:(q,where)=>typeof q==='string'&&/^https:\/\/[^\s"<>]{4,200}$/.test(q)||bad(where,'must be an address that begins with https')},['name','link']),6,1)},['name','date','at','place','about','facts','sources'])(v,at)
@@ -230,7 +241,7 @@ globalThis.gameCheck=(()=>{
    speed:num(0,60),turn:num(0,60),bounce:num(0,1),spin:span(0,20),life:span(.05,3600),weight:num(-2,5),hover:num(0,60),rests:num(0,2),faces:one(['near']),fixed:flag,solid:flag,ghost:flag,breaks:flag,bound:flag,carried:flag,inside:flag,grip:num(0,200),
    holds:num(0,20),...hands,makes:stock(shape({every:num(.5,600),count:num(1,many)},['every'])),shows:list(good,3,1),grows:shape({into:kind,after:num(.2,3600,true)},['into','after']),team,by:team,passes:list(tag,12),paint:num(0,0xffffff),mark:text(30),markFrom:num(0,1000),markUp:num(0,30),markColor:(v,at)=>{if(!/^#[0-9a-f]{6}$/i.test(v))bad(at,'must look like #83f6c4')},mind},['name','look'])
   shape({
-   id:name,name:text(30),note:text(90),icon:one(icons),intro:text(140,true),solo:flag,event,cinema,cast:(v,at)=>{if(typeof v!=='string'||!/^[a-z0-9]{2,24}$/i.test(v))bad(at,'must be the id of a cast')},...own,begin:section,sections:map(shape({intro:text(140,true),...own,controls,show,guide,rules,end}),12),world:shape({weather:flag,animals:flag}),equip:num(-1,12),charisma:num(0,10),minutes:num(.2,60,true),...extras,
+   id:name,name:text(30),note:text(90),icon:one(icons),intro:text(140,true),solo:flag,event,cinema,place:shape({at:globe,facing:num(0,360)},['at']),spots:map(reach,20),cast:(v,at)=>{if(typeof v!=='string'||!/^[a-z0-9]{2,24}$/i.test(v))bad(at,'must be the id of a cast')},...own,begin:section,sections:map(shape({intro:text(140,true),...own,controls,show,guide,rules,end}),12),world:shape({weather:flag,animals:flag}),equip:num(-1,12),charisma:num(0,10),minutes:num(.2,60,true),...extras,
    narrator,vars:map(num(-many,many),40),modes:list(mode,8,1),show,rules,end,results,
    wild:map(shape({count:num(0,60),aggression:num(0,10),hunger:num(0,20)}),8,(k,at)=>{if(k!=='*'&&find(species,k)<0)bad(at,'no animal "'+k+'"')}),
    scene:shape({models:map((o,here,k)=>{if(looks.includes(k)||find(species,k)>=0)bad(here,'this name is already taken');model(o,here)},40),people:map((o,here,k)=>{if(looks.includes(k)||find(species,k)>=0||has(models,k))bad(here,'this name is already taken');folk(o,here)},24),goods:map(list(text(24),2,1),12),deals:map(bargain,20),mine:map(good,12),player:shape({carried:flag,holds:num(0,20),...hands,tags:list(name,8),hp:num(1,many),r:num(.2,3),team}),kinds:map(def,30),
@@ -245,7 +256,10 @@ globalThis.gameCheck=(()=>{
   // ---- What only shows when the whole is read together.
   if(modes.some(m=>!has(m||{},'show'))&&!has(game,'show')&&!(Object.keys(parts).length&&Object.values(parts).every(q=>has(q||{},'show'))))bad('game','show is missing')
   if(new Set(modes.map(m=>m?.id)).size!==modes.length)bad('game.modes','two modes share an id')
-  for(const k of ['scene','sections','acts','physics','world','view','event','cinema'])if(has(game,k)&&game.solo!==true)bad('game','a game with '+(k==='acts'?'acts':'a '+k)+' needs solo:true')
+  for(const k of ['scene','sections','acts','physics','world','view','event','cinema','place'])if(has(game,k)&&game.solo!==true)bad('game','a game with '+(k==='acts'?'acts':'a '+k)+' needs solo:true')
+  if(has(game,'spots')&&!has(game,'place'))bad('game.spots','needs place, which says where the game begins')
+  if(has(game,'place')&&has(game,'event'))bad('game.place','a simulation says where it is in event.at')
+  for(const k of Object.keys(plain(game.spots)?game.spots:{}))if(['who','what','here','home','player'].includes(k)||rows.some(p=>p?.name===k)||watched.some(q=>q?.name===k)||tags.has(k))bad('game.spots.'+k,'this name is already taken')
   // Buttons borrow keys that the world uses, so the world has to let go of them.
   const usual=plans.map(p=>p.controls).filter(plain)
   for(const [k,q] of [['game',{}],...Object.entries(parts)])if(plain(q)){

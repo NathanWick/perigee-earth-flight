@@ -252,7 +252,9 @@ const games=globalThis.games=(()=>{
   if(book?.changes?.length){castBook.alter(book);alters=true}
   if((plan.controls||game.sections||game.acts||mode.acts)&&!afoot()){notify('Stand on the ground first');return false}
   if(game.event)travelTo(game.event)
-  settleIn(plan,game,mode)
+  const from=game.place&&{lat:s.lat,lon:s.lon,yaw:s.yaw,tilt:s.tilt}
+  if(from){goTo(game.place.at,(game.place.facing||0)*Math.PI/180);plan.spots=Object.fromEntries(Object.entries(game.spots||{}).map(([k,p])=>[k,alpine.local({lat:p[0]*Math.PI/180,lon:p[1]*Math.PI/180})]))}
+  settleIn(plan,game,mode,from)
   const scene=(game.scene||game.narrator||mode.narrator)&&cased(game.scene||{},book);fallen=[]
   if(scene)cast=createCast(scene,around,heard,Math.random()*4294967296,plan)
   run=gameRun(game,mode,cast?{act:cast.act,count:cast.count,owns:cast.owns,now:()=>cast.clock}:{});home=world();warned=run.left>90?60:10
@@ -270,11 +272,15 @@ const games=globalThis.games=(()=>{
   signals.report('game',()=>({name:game.name}))
   draw();return true
  }
+ // Onto the ground at a latitude and longitude.
+ function goTo([lat,lon],yaw){
+  setGeo(s,lat*Math.PI/180,lon*Math.PI/180,yaw,0)
+  const [x,y]=alpine.local(s);Object.assign(s,{feet:alpine.hydro().terrainLevel(x,y),tilt:0,v:0,east:0,north:0,jump:0,jv:0})
+ }
  // A simulation takes the player to where and when it happened.
  function travelTo(q){
-  setGeo(s,q.at[0]*Math.PI/180,q.at[1]*Math.PI/180,s.yaw,0)
-  const m=alpine.hydro(),[x,y]=alpine.local(s)
-  Object.assign(s,{feet:m.terrainLevel(x,y),v:0,east:0,north:0,jump:0,jv:0,storm:null,climate:gameCheck.skies[q.weather]||0,time:s.time})
+  goTo(q.at,s.yaw)
+  Object.assign(s,{storm:null,climate:gameCheck.skies[q.weather]||0,time:s.time})
   if(skyRules.calm)skyRules.set(s,'calm',false,true)
   skyTime.set(Date.parse(q.date),1,false,true)
  }
@@ -355,13 +361,13 @@ const games=globalThis.games=(()=>{
  const allows=what=>{const h=held();return !h?.controls||h.busy||!!h.controls[what]}
  // Only moving, aiming and shooting: no vehicles, building or travel.
  const penned=()=>{const h=held();return !!h?.controls&&!h.controls.roam}
- function settleIn({field,controls},game={},mode={}){
+ function settleIn({field,controls},game={},mode={},from=null){
   hold=null
   if(mode.camera)controls={turn:true,tilt:true}
-  if(!field&&!controls&&!game.sections&&!game.acts&&!mode.acts&&!game.view)return
+  if(!field&&!controls&&!game.sections&&!game.acts&&!mode.acts&&!game.view&&!from)return
   const spot=field?.face&&hillside(field)
   if(!spot&&field?.facing!=null)s.yaw=field.facing*Math.PI/180
-  hold={field,controls,base:controls,camera:{third:s.third,far:s.walkDistance,tilt:s.tilt},back:spot?{lat:s.lat,lon:s.lon,yaw:s.yaw,tilt:s.tilt}:null}
+  hold={field,controls,base:controls,camera:{third:s.third,far:s.walkDistance,tilt:s.tilt},far:!!from,back:from||(spot?{lat:s.lat,lon:s.lon,yaw:s.yaw,tilt:s.tilt}:null)}
   if(spot){move(spot.x,spot.y);s.yaw=spot.yaw;s.tilt=field.face==='flat'?0:-spot.pitch}
   hold.yaw=s.yaw
  }
@@ -371,7 +377,8 @@ const games=globalThis.games=(()=>{
   if(!h)return
   if(h.view){s.third=h.camera.third;s.walkDistance=h.camera.far;s.walkOrbit=s.orbitReturn=0;if(world()===home)s.tilt=h.camera.tilt}
   if(world()!==home)return
-  if(h.back&&!h.left){setGeo(s,h.back.lat,h.back.lon,h.back.yaw,0);s.tilt=h.back.tilt;s.v=s.east=s.north=s.jump=s.jv=0}
+  // Where the player stood before, whatever the ground there is by now.
+  if(h.back&&!h.left){setGeo(s,h.back.lat,h.back.lon,h.back.yaw,0);s.tilt=h.back.tilt;s.v=s.east=s.north=s.jump=s.jv=0;if(h.far)s.feet=alpine.hydro().terrainLevel(...alpine.local(s))}
   if(h.tool!==undefined&&trail.selected!==h.tool)trail.select(h.tool)
  }
  // A save in the middle of a game keeps the player as they were before it:
