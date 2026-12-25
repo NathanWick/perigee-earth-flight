@@ -97,7 +97,7 @@ const kill=(o={})=>({outcome:'killed',by:'player',pet:false,sex:'male',stage:'ad
 {
  class Node{constructor(){this.dataset={};this.attrs={};this.children=[];this.hidden=true;this.textContent=''}
   querySelector(q){return (this.found??={})[q]??=new Node()} append(...a){this.children.push(...a)} replaceChildren(...a){this.children=a}
-  toggleAttribute(k,v){this.attrs[k]=v} close(){}}
+  toggleAttribute(k,v){this.attrs[k]=v} setAttribute(k,v){this.attrs[k]=v} close(){}}
  const nodes={},notes=[],env={G:{},now:0,dial:null,timers:0}
  const $=id=>nodes[id]??=new Node(),picked=[]
  const world={G:env.G,species,s:{walk:true,body:0},alpine:{local:()=>[env.x||0,0],height:()=>0,hydro:()=>({})},R:1,room:null,paused:false,panel:'',started:true,mobileDisplay:false,
@@ -111,7 +111,7 @@ const kill=(o={})=>({outcome:'killed',by:'player',pet:false,sex:'male',stage:'ad
  assert(!signals.live('animal')&&!signals.live('travel')&&!games.active&&!env.timers,'nothing runs without a game')
  const before=JSON.stringify(world.s)
  games.open()
- assert.deepEqual(env.dial.items.map(i=>i.name),['Moonberry farm',"Hunter's lodge",'Tin war','Timed hunt','Rival camps','Rock storm','Glim march','Glim cannon','Wolf raid','Market day','Gate run','Distance dash'])
+ assert.deepEqual(env.dial.items.map(i=>i.name),['Moonberry farm',"Hunter's lodge",'Tin war','Timed hunt','Rival camps','Rock storm','Glim march','Glim cannon','Wolf raid','Market day','Gate run','Distance dash','Flying in games · Off'])
  env.dial.items[3].children[0].choose()
  assert.equal(games.active.id,'hunt');assert.deepEqual(picked,[4],'the hunt hands over the rifle');assert(!nodes.gameCard.hidden)
  signals.report('animal',kill({points:10,mass:100}))
@@ -142,6 +142,29 @@ const kill=(o={})=>({outcome:'killed',by:'player',pet:false,sex:'male',stage:'ad
  at.x+=Math.cos(heading)*27;at.y-=Math.sin(heading)*27;games.pen(q);assert(Math.abs(Math.hypot(at.x-foot.x,at.y-foot.y)-23)<1e-6,'the edge holds')
  games.stop();assert.deepEqual([at.x,at.y,q.yaw,q.tilt,world.trail.selected],[40,7,2,0,1],'everything comes back')
  assert.equal(games.rein(q,push),push);assert(games.allows('jump')&&!games.mutes('KeyZ')&&!games.bars('buggy'))
+ // The suit stays on the ground in every game, with controls or without,
+ // unless the game is made for it or the player turns it on.
+ {
+  const up={side:1,forward:1,lift:1},wing=(more={})=>Object.assign(q,{wings:true,gliding:false,landLatch:false,swim:false,riding:null,plunge:false},more)
+  wing();assert(games.mayFly);assert.equal(games.rein(q,up),up,'outside a game nothing changes');assert(!q.gliding&&!games.bars('wings'))
+  games.start('dash','two');assert(!games.mayFly&&games.bars('wings'))
+  assert.equal(games.rein(q,up).lift,0);assert(q.wings&&q.gliding&&q.landLatch,'whoever is in the air comes down')
+  wing({swim:true});games.rein(q,up);assert(!q.wings,'and swims in water')
+  for(const o of [{riding:{air:true}},{plunge:true}]){wing(o);assert.equal(games.rein(q,up).lift,1);assert(!q.gliding,'a flying animal and a slam are left alone')}
+  wing();games.open();env.dial.items.at(-1).choose();assert.equal(env.dial.items.at(-1).name,'Flying in games · On');assert.equal(nodes.gameFlight.attrs['aria-pressed'],'true')
+  assert(games.mayFly&&!games.bars('wings'));assert.equal(games.rein(q,up).lift,1);assert(!q.gliding)
+  nodes.gameFlight.onclick();assert(!games.mayFly);games.stop();assert(games.mayFly)
+  env.G.simWorld='x';assert(!games.mayFly,'nor in a simulation before it begins');delete env.G.simWorld
+  world.gameCheck=env.G.gameCheck;const made=(id,more)=>({...JSON.parse(JSON.stringify(games.list.find(g=>g.id==='dash'))),id,...more})
+  assert.deepEqual(games.bring([made('soar',{fly:true}),made('walk',{narrator:{controls:{side:true,forward:true,jump:true}}})]),['soar','walk'])
+  games.start('soar');assert(games.mayFly);games.stop()
+  // With controls: flying is no way out of the game once it is allowed.
+  Object.assign(q,{wings:false,gliding:false});assert(games.start('walk'));assert(games.mutes('Digit0')&&games.bars('wings'))
+  nodes.gameFlight.onclick();assert(!games.mutes('Digit0')&&!games.bars('wings')&&games.bars('buggy'))
+  wing();beat();assert(games.active&&!games.active.over);assert.equal(games.rein(q,up).lift,1)
+  nodes.gameFlight.onclick();games.rein(q,up);beat();assert(games.active&&q.gliding,'coming down is no way out either');games.stop()
+  for(const k of ['wings','gliding','landLatch','swim','riding','plunge'])delete q[k]
+ }
  // Taken elsewhere, or into a car: the game ends and does not pull back.
  for(const go of [()=>at.x+=900,()=>q.rover={}]){
   games.start('march','three');beat();assert(games.active);go();games.pen(q);const x=at.x;beat();assert(!games.active);assert.equal(at.x,x);assert(games.allows('jump'));q.rover=null
