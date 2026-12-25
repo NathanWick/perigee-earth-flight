@@ -87,7 +87,7 @@ function test(X,Y,t,rate){
  }
  const rest=trail.readAnimals()
  const moved=friends.filter(a=>{const b=rest.find(v=>v.id===a.id);return b&&dist(a,b)>3}).length
- assert(max<10/rate,'Teleport instead of a continuous stride')
+ assert(max<1.12*Math.max(10,lifeProfiles[t]?.gait?.run??0)/rate,'Teleport instead of a continuous stride')
  if(t===2){
   assert(!rest.some(o=>o.id===key),'Second swing should defeat the injured bison')
   assert(moved>=friends.length*.6,'Surviving herd must keep fleeing after a second swing')

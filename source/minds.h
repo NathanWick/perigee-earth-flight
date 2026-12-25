@@ -1412,7 +1412,9 @@ Agent &advance(Agent &o,U key,int t,Site home,float k,float x,float y,float yaw,
    }
    // Brake towards a stationary waypoint. A moving quarry still
    // needs a final bound to close the gap before it accelerates.
-   float arrival=o.action==Chase?d+1.8f:d;
+   // The faster the hunter, the farther out it may still be at full speed.
+   const float bound=gaits::rated(t)?mx(1,burst(t,k)*burst(t,k)/52):1;
+   float arrival=o.action==Chase?d+1.8f*bound:d;
    float cruise=walk?hurry*mn(mn(fastest,o.desire)*(1-o.limp)*(1-.23f*o.condition),root(mx(0,9.5f*(arrival-.05f))))*mx(out?.35f:0,sm(1.46f,.22f,ab(delta))):0;
    // Bank through turns. Even the approach to a stop is a moving descent.
    if(wing&&o.loft>.015f&&o.action!=SeekWater&&!o.foodVisit)cruise=mx(cruise,(k>.35f?1.86f:.69f)*sm(0,.58f,o.loft));
