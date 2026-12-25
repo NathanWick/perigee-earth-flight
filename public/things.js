@@ -281,7 +281,11 @@ globalThis.things=(()=>{
   // Legs carry it, the left arm throws, and only the crown ends it.
   titan:[{name:'Stone armor',counts:0},{name:'Head',tough:7.7,counts:0,sense:1},
    {name:'Left arm',tough:7.7,counts:0,work:.5},{name:'Right arm',tough:7.7,counts:0,work:.5},
-   {name:'Right leg',tough:7.7,counts:0,move:.3,lame:.12},{name:'Left leg',tough:7.7,counts:0,move:.3,lame:.12}].map(p=>({...p,material:'giant'}))
+   {name:'Right leg',tough:7.7,counts:0,move:.3,lame:.12},{name:'Left leg',tough:7.7,counts:0,move:.3,lame:.12}].map(p=>({...p,material:'giant'})),
+  // One that flies. Its wings carry it, its feet strike.
+  umbra:[{name:'Hide',counts:0},{name:'Head',tough:7.7,counts:0,sense:1},
+   {name:'Left wing',tough:7.7,counts:0,move:.3},{name:'Right wing',tough:7.7,counts:0,move:.3},
+   {name:'Right talons',tough:7.7,counts:0,work:.5},{name:'Left talons',tough:7.7,counts:0,work:.5}].map(p=>({...p,material:'giant'}))
  }
  // The one rule for damage. A blow has an edge and a force in points, and the
  // material says how much of that gets through (kinds.js). Whatever is struck
@@ -422,7 +426,7 @@ globalThis.things=(()=>{
  define('solid',{seats:o=>Math.abs(alpine.hydro().elevation(o.x,o.y)-o.z-o.h)<.6?[{name:'On top',at:[o.x,o.y,o.z+o.h]}]:[]})
  // A walking mountain, in the build of a person but made of stone.
  define('titan',{solid:true,hosts:()=>typeof giants==='undefined'?[]:giants.hosts?.()||[],seats:o=>giants.seats(o),reins:o=>giants.reins(o),gust:()=>{if(typeof giants!=='undefined')giants.blast?.()},near:(x,y,r)=>typeof giants==='undefined'?[]:giants.solids?.(x,y,r)||[],
-  parts:o=>bodies.titan.map((p,i)=>({name:p.name,condition:o.condition[i],on:o.condition[i]>0})),
+  parts:o=>bodies[titanKinds.plan(o.kind)].map((p,i)=>({name:p.name,condition:o.condition[i],on:o.condition[i]>0})),
   read:o=>({name:o.name,at:[o.x,o.y,o.z],kg:75*(656*o.k)**3*materials.stone.density/materials.flesh.density,material:'stone',alive:o.hp>0,condition:o.hp/4})})
  // A limb that came off one of the above. It is stone like any boulder now.
  define('limb',{solid:true,near:(x,y,r)=>globalThis.pieces?.solids(x,y,r)||[],read:o=>({name:o.name,at:[o.x,o.y,o.z],kg:o.mass,material:'stone'})})

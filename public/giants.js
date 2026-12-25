@@ -698,6 +698,7 @@ const giants=(()=>{
  liveWorld.on(4,(a,event)=>{
   if(!a||event.age>540)return
   const [,id,x,y,k,dir,kind]=a
+  if(!sorts[kind])return // from a newer page
   const o=actor(id,[x,y,k,dir,kind,event.time])
   if(event.mine&&event.age<5){aimNext=id;notify(o.name+' summoned · '+(s.walk?sorts[kind].hint||'Stay near and it comes to look at you':'5 to aim · F to fire'))}
  })
@@ -1709,6 +1710,8 @@ const giants=(()=>{
   shake,tone,horizon,voice,hurt,sounds:()=>outdoors(),
   slam(a){slams.push(a);if(slams.length>18)slams.shift()},
   footfall:(o,x,y,d,power)=>footfall(o,x,y,d,power),
+  // Something of it comes down on the ground at `at`: dust, a jolt, a thump.
+  burst:(o,t,at,r,x,y,power)=>burst(o,t,at,r,false,x,y,power),
   // Post what it wants, at most one wish in three seconds.
   ask(o,want,at,other=0){const t=liveWorld.now();if(t-(o.asked??-1e9)<3)return false;o.asked=t;liveWorld.post([14,o.id,WANTS.indexOf(want),...at,other]);return true},
   post(o,want,at,other=0){liveWorld.post([14,o.id,WANTS.indexOf(want),...at,other])},
