@@ -19,8 +19,9 @@ let x=0,y=0
 c[20]=c[128]=c[170]=c[174]=1;c[173]=.44;c[177]=.6;c[178]=.8
 const blows=[],trophies=[],posts=[],send=liveWorld.post
 liveWorld.post=a=>{posts.push([s.time,...a]);return send(a)}
-// Left alone it neither comes over to look nor picks a fight.
-const calm=o=>{o.met=o.fought=1e9;return o}
+// Left alone it neither comes over to look nor picks a fight, and keeps its
+// energy to itself (test-titan-energy.mjs).
+const calm=o=>{o.met=o.fought=o.spent=1e9;return o}
 let drawn=true
 function frame(t,hw=1){
  s.time=t;const p=view(s)
@@ -130,7 +131,7 @@ console.log('Beacon summoned, crown targetable, armor immune')
 s=home();board(s);s.landed=false;setGeo(s,s.lat,s.lon,s.yaw,540);s.time=540
 flightDeck={hit(q,d,type){hits.push(type)}}
 giants.actors.clear();giants.summon(1);frame(541)
-const foe=giants.near()[0]
+const foe=calm(giants.near()[0])
 liveWorld.post([0,foe.id,4,...alpine.local(s),alpine.height(s)+s.h+1.81,.1])
 assert.equal(foe.hp,3)
 for(let t=541.1;t<546;t+=.1)frame(t)
@@ -224,7 +225,7 @@ function observe(from,to,each=()=>{}){
   for(const o of giants.near()){
    const cs=Math.cos(o.yaw),sn=Math.sin(o.yaw),f=o.rig.feet
    const now=[[o.x,o.y,o.z],...[0,1].map(i=>[o.x+o.k*(f[2*i]*cs-f[2*i+1]*sn),o.y+o.k*(f[2*i]*sn+f[2*i+1]*cs),o.z+o.k*o.row[14+i]])],was=old.get(o)
-   if(was&&!o.air)now.forEach((p,i)=>assert(Math.hypot(...p.map((v,j)=>v-was[i][j]))/dt<(i?700:400),'jump of '+(i?'a foot':'the body')+' at '+t.toFixed(2)))
+   if(was&&!o.air)now.forEach((p,i)=>assert(Math.hypot(...p.map((v,j)=>v-was[i][j]))/dt<(o.errand?.hops?.length?2600:i?700:400),'jump of '+(i?'a foot':'the body')+' at '+t.toFixed(2)))
    assert([...o.row,...o.rig.gait,...o.eye].every(Number.isFinite));old.set(o,now)
   }
  }
@@ -234,7 +235,7 @@ for(const kind of [0,1,2,3]){
  restart();const o=giants.actor(1,[-600,1500,1.04,-1.2,kind,era]);let low=Infinity,seen=0
  observe(era+.1,era+75,t=>{
   const w=giants.whereabouts(o,t)
-  if(w.standing&&o.posture.bend>1){low=Math.min(low,o.eye[2]-c[21]);seen=Math.max(seen,t);assert(angle(Math.atan2(y-o.y,x-o.x)-o.yaw)<.55,'it faces the player');assert(o.d>560&&o.d<850,'at arm’s length: '+o.d)}
+  if(w.standing&&o.posture.bend>.55){low=Math.min(low,o.eye[2]-c[21]);seen=Math.max(seen,t);assert(angle(Math.atan2(y-o.y,x-o.x)-o.yaw)<.55,'it faces the player');assert(o.d>560&&o.d<850,'at arm’s length: '+o.d)}
  })
  assert.equal(posts.filter(a=>a[1]===14&&a[3]===0).length,1,'it notices once');assert(seen&&low<900*o.k,o.name+' bows its head: '+low)
  assert.equal(hurt,0,'looking harms nobody')
@@ -258,7 +259,7 @@ for(const [want,kind] of [[2,'hammer'],[3,'both'],[4,'sweep'],[5,'stomp']])for(c
  }
  assert.equal(blows.length,+stay,kind+(stay?' lands':' misses')+' '+blows)
 }
-// Two of them fight. One seed gives one fight, whoever computes it.
+// Two of them fight, numbers 1 and 4 being no friends. One seed gives one fight, whoever computes it.
 for(const seed of [.1,.42,.77]){
  const a=titanMoves.duel(seed,.02),b=titanMoves.duel(seed,.02);assert.deepEqual(a,b)
  assert(a.span>60&&a.span<130);for(const q of a.script)assert(titanMoves.kinds[q.kind])
@@ -266,13 +267,13 @@ for(const seed of [.1,.42,.77]){
 {
  const end=[]
  for(const late of [false,true]){
-  restart();const [a,b]=[[1,[-1200,2400,1.12,-.44,0,era]],[2,[1480,2230,1.06,-2.85,1,era]]].map(([i,v])=>giants.actor(i,v))
+  restart();const [a,b]=[[1,[-1200,2400,1.12,-.44,0,era]],[4,[1480,2230,1.06,-2.85,1,era]]].map(([i,v])=>giants.actor(i,v))
   a.met=b.met=1e9
   if(!late){observe(era+.1,era+99.9);const e=posts.find(a=>a[1]===14);end.push([e[0]-era,...e.slice(1)])}
   else{const [t,...event]=end[0];a.fought=b.fought=1e9;s.time=era+t;liveWorld.post(event)}
   frame(era+100);giants.pose(a,era+100);end.push([a.x,a.y,a.yaw,b.x,b.y,b.yaw].map(v=>v.toFixed(3)).join())
   assert(Math.abs(angle(a.yaw-b.yaw)-Math.PI)<.02,'they stand face to face')
-  const gap=Math.hypot(a.x-b.x,a.y-b.y);assert(gap>560&&gap<760,'within reach '+gap)
+  const gap=Math.hypot(a.x-b.x,a.y-b.y);assert(gap>560&&gap<titanMoves.FAR*(a.k+b.k)/2+60,'within reach, a leap apart or on the way '+gap)
   assert(a.hp===4&&b.hp===4)
   observe(era+100.1,era+200)
  }
@@ -357,14 +358,17 @@ console.log('Four Titans lay a hand down, lift whoever walks on, and set them do
 trail.rifle=true
 // However it bows and turns, its head and neck stay clear of its chest.
 for(let k=0;k<4;k++){
- s=home();s.time=era+=1000;giants.actors.clear();put(0,0);const o=calm(giants.actor(1,[-600,1500,1,-1.2,k,s.time]));drawn=false;let least=Infinity
+ s=home();s.time=era+=1000;giants.actors.clear();put(0,0);const o=calm(giants.actor(1,[-600,1500,1,-1.2,k,s.time]));drawn=false;let least=Infinity,turn=0
  for(const bow of [0,.3,.6,.9,1.2])for(const gaze of [-1.1,-.6,0,.6,1.1]){
-  s.time=era+40;o.bow=bow;o.gaze=gaze;o.gazed=s.time;giants.pose(o,s.time);frame(s.time)
+  s.time=era+40+turn++*.5;o.bow=bow;o.gaze=gaze;o.gazed=s.time;giants.pose(o,s.time);frame(s.time)
   const b=new Float32Array(m.memory.buffer,m.titanBones(0),1+9*20),at=i=>b.slice(1+9*i,10+9*i)
   const chest=at(0),head=at(2);assert.equal(head[8],1)
-  for(let u=0;u<=1;u+=.25)for(let v=0;v<=1;v+=.05){
-   const p=[0,1,2].map(i=>head[i]+u*(head[3+i]-head[i])),h=[0,1,2].map(i=>chest[i]+v*(chest[3+i]-chest[i]))
-   least=Math.min(least,Math.hypot(...p.map((n,i)=>n-h[i]))-(head[6]+u*(head[7]-head[6]))-(chest[6]+v*(chest[7]-chest[6])))
+  // The chest ends in a flat top, which its shape for collisions rounds off.
+  const axis=[0,1,2].map(i=>chest[3+i]-chest[i]),tall=Math.hypot(...axis)
+  for(let u=0;u<=1;u+=.25){
+   const p=[0,1,2].map(i=>head[i]+u*(head[3+i]-head[i])-chest[i]),along=p.reduce((n,v,i)=>n+v*axis[i]/tall,0),wide=Math.sqrt(Math.max(0,Math.hypot(...p)**2-along*along))
+   const v=Math.max(0,Math.min(1,along/tall)),over=Math.max(0,along-tall-45),beside=wide-chest[6]-v*(chest[7]-chest[6]),skull=head[6]+u*(head[7]-head[6])
+   least=Math.min(least,(over>0?Math.hypot(over,Math.max(0,beside)):beside)-skull)
   }
  }
  console.log('Clearance of head and chest',o.name,least.toFixed(0)+' m');assert(least>0,o.name+' head in its chest '+least)

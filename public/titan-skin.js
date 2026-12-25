@@ -46,7 +46,7 @@ globalThis.titanShader=`
     float away=length(rel),m=max(.02,max(length(dx),length(dy)));
     vec3 n=cross(dx,dy);n/=max(1.e-9,length(n));if(dot(n,rel)>0.)n=-n;
     float t=immersion.y,night=1.-smoothstep(.28,.85,ambient.r),height=0.,tone=0.;
-    vec3 glow=vec3(0.);
+    vec3 glow=vec3(0.),tilt=vec3(0.); // tilt: how a whole face lies, without an edge between two of them
     #define SHOW(size) (1.-smoothstep(size*.22,size*.55,m))
     // How much of the ground a player walks on shows here.
     float yard=SHOW(9.)*(1.-smoothstep(260.,420.,away)),pace=SHOW(2.2);
@@ -56,7 +56,21 @@ globalThis.titanShader=`
      float warp=titanNoise(p/96.);
      if(a>0.){float v=titanCrease(p/52.);height+=9.*v*a;tone+=.20*(v-.55)*a;}
      if(b>0.){float v=titanCrease(p/19.+4.*warp);height+=4.4*v*b;tone+=.22*(v-.55)*b;}
-     if(c>0.){float v=titanNoise(p/6.5);height+=1.7*v*c;tone+=.24*(v-.5)*c;}
+     // It broke into blocks, and the blocks into smaller ones. Each face lies
+     // its own way and catches its own light, and the gaps between are dark.
+     vec3 q=p+9.*(warp-.5);
+     float blocks=SHOW(30.),chips=SHOW(8.);
+     if(blocks>0.){
+      vec2 v=titanCrack(q/vec3(46.,46.,31.));vec3 way=vec3(v.y,fract(v.y*57.31),fract(v.y*113.7))-.5;
+      float gap=1.-smoothstep(.01,.035+.5*m/40.,v.x);
+      tilt+=way*.95*blocks*(1.-gap);tone+=(.20*(fract(v.y*31.7)-.5)-.36*gap)*blocks;
+     }
+     if(chips>0.){
+      vec2 v=titanCrack(q/vec3(13.,13.,8.5)+3.7);vec3 way=vec3(fract(v.y*91.7),v.y,fract(v.y*41.3))-.5;
+      float gap=1.-smoothstep(.01,.05+.5*m/11.,v.x),some=.35+.65*step(.45,fract(v.y*17.9));
+      tilt+=way*.80*chips*some*(1.-gap);tone+=(.17*(fract(v.y*63.1)-.5)-.26*gap)*chips*some;
+     }
+     if(c>0.){float v=titanCrease(p/6.5);height+=1.2*v*c;tone+=.20*(v-.55)*c;}
      if(d>0.){float v=titanNoise(p/1.6);height+=.42*v*d;tone+=.20*(v-.5)*d;}
      // Grass and moss hold on where the rock faces up, thickest low down.
      float up=smoothstep(.30,.72,n.z),damp=titanNoise(p/37.+11.);
@@ -64,7 +78,7 @@ globalThis.titanShader=`
      col=mix(col,vec3(.235,.27,.125)*(.35+1.5*dot(col,vec3(.4))),moss*(.72-.56*yard));
      col*=mix(vec3(1.),vec3(1.09,1.,.88),.6*titanNoise(p/143.+3.));
      // Dark runs of water below the ledges.
-     tone-=.20*smoothstep(.55,.8,titanNoise(vec3(p.xy/13.,p.z/170.)))*(1.-up)*SHOW(13.);
+     tone-=.14*smoothstep(.55,.8,titanNoise(vec3(p.xy/13.,p.z/170.)))*(1.-up)*SHOW(13.);
      // Bedding planes. Thick beds stay visible across a valley.
      float bed=fract(p.z/31.+2.3*warp),thin=fract(p.z/7.4+5.*warp);
      tone-=.17*smoothstep(.80,.96,bed)*(1.-smoothstep(.97,1.,bed))*SHOW(26.);
@@ -134,27 +148,29 @@ globalThis.titanShader=`
      vec3 wall=abs(cross(dFdx(p),dFdy(p)));wall/=max(1.e-9,length(wall));
      float u=wall.x>wall.y?p.y:p.x,upright=1.-smoothstep(.45,.7,wall.z);
      vec2 at=wall.z>.7?p.xy:vec2(u,p.z);
-     // Courses of plate, each cut to its own lengths.
-     float course=floor(at.y/34.),cut=mix(37.,83.,titanHash(vec3(course,5.,2.)));
-     vec2 plate=vec2(floor(at.x/cut+course*.37),course);
-     vec2 big=abs(fract(vec2(at.x/cut+course*.37,at.y/34.))-.5)*vec2(cut,34.);
-     vec2 small=abs(fract(at/vec2(11.3,8.5))-.5);
-     float seam=smoothstep(1.5+1.2*m,.4,min(.5*cut-big.x,17.-big.y))*SHOW(15.);
-     float rivet=smoothstep(.5-1.2*m/8.5-.03,.5,max(small.x,small.y))*SHOW(7.);
-     float own=titanHash(vec3(plate,3.));
-     tone+=.17*(own-.5)-.24*seam-.12*rivet;height-=1.3*seam+.5*rivet;
+     // Tall panels in straight rows, each with a rim, a few with a recessed
+     // field. Nothing is staggered, or a hull reads as a brick wall.
+     vec2 full=vec2(52.,96.),plate=floor(at/full),in1=at-plate*full;
+     float own=titanHash(vec3(plate,3.)),half1=step(.5,own)*full.y*.5;
+     vec2 to=min(in1,full-in1);if(half1>0.)to.y=min(to.y,abs(in1.y-half1));
+     float rim=min(to.x,to.y),seam=(1.-smoothstep(.7,.7+max(1.,1.3*m),rim))*SHOW(12.),bevel=smoothstep(1.,4.5,rim)*(1.-smoothstep(5.,8.5,rim))*SHOW(9.);
+     float field=step(.62,fract(own*7.7))*smoothstep(9.,9.8+m,rim)*SHOW(20.);
+     vec2 stud=abs(vec2(to.x-6.,mod(in1.y,12.)-6.));float rivet=(1.-smoothstep(.5,.9+m,length(stud)))*SHOW(3.);
+     tone+=.09*(own-.5)*SHOW(60.)-.30*seam+.07*bevel-.10*field+.18*rivet;height+=.9*bevel-1.4*seam-1.1*field+.5*rivet;
+     // Louvres in some of the fields.
+     float slat=abs(fract(at.y/4.2)-.5);tone-=field*step(.80,fract(own*31.3))*.34*smoothstep(.18,.34,slat)*SHOW(4.2);
      float rust=titanNoise(p/vec3(17.,17.,52.))*titanNoise(p/71.+9.);
      tone-=.32*smoothstep(.22,.5,rust);col=mix(col,col*vec3(1.12,.84,.66),.55*smoothstep(.27,.55,rust));
      float fine=SHOW(2.6);if(fine>0.)tone+=.12*(titanNoise(p/2.1)-.5)*fine;
      // Whole districts of the hull are inhabited. Far away their windows
      // merge into a warm haze of the same brightness.
-     float district=step(.46,titanHash(vec3(floor(at/vec2(74.,68.)),11.)))*upright;
-     vec2 cell=at/vec2(7.4,11.33),id=floor(cell),in2=abs(fract(cell)-.5);
-     float show=SHOW(13.);
-     float pane=(1.-smoothstep(.24,.24+m/7.4+.02,in2.x))*(1.-smoothstep(.20,.20+m/11.33+.02,in2.y));
+     float district=step(.60,titanHash(vec3(plate,11.)))*upright*(1.-field)*smoothstep(9.,11.,to.x);
+     vec2 cell=at/vec2(4.6,8.),id=floor(cell),in2=abs(fract(cell)-.5);
+     float show=SHOW(9.);
+     float pane=(1.-smoothstep(.24,.24+m/4.6+.02,in2.x))*(1.-smoothstep(.20,.20+m/8.+.02,in2.y));
      float who=titanHash(vec3(id,29.)),on=step(.44,who)*(.55+.9*fract(who*31.7));
      float light=mix(.115,pane*on,show)*district;
-     tone-=.42*pane*district*show*(1.-night);
+     tone-=.30*pane*district*show*(1.-night);
      glow+=mix(vec3(1.,.70,.33),vec3(.72,.90,1.),step(.83,fract(who*71.3))*show)*light*(.20+1.12*night);
      // Cold sky along every edge that turns away.
      float edge=1.-abs(dot(n,normalize(rel)));
@@ -209,7 +225,7 @@ globalThis.titanShader=`
     vec3 r1=cross(dy,n),r2=cross(n,dx);
     float det=dot(dx,r1);
     vec3 grade=sign(det)*(clamp(dFdx(height),-2.*m,2.*m)*r1+clamp(dFdy(height),-2.*m,2.*m)*r2);
-    vec3 bent=normalize(abs(det)*n-grade+1.e-9);
+    vec3 bent=normalize(normalize(abs(det)*n-grade+1.e-9)+tilt-n*dot(tilt,n));
     float turn=dot(bent,solarRay)-dot(n,solarRay),sky=bent.z-n.z;
     col*=max(.18,1.+tone+clamp(.95*turn*(1.-night)+.30*sky,-.62,.75));
     // Air is thickest by the ground, so the feet pale before the crown does.

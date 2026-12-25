@@ -3,7 +3,7 @@
 namespace summits {
 constexpr int limit=12;
 float bodies[limit][16],shots[28][16],kit[11][5];
-float soles[limit][2][4];
+float soles[limit][4][4]; // two in front, and two behind for a body on four legs
 API(soleData) float* soleData(){return soles[0][0];}
 // The body in mid stride: hips shifted sideways, chest roll and turn, hip roll
 // and turn, stride phase, pace, where the head looks, lift. Then what a Titan
@@ -27,7 +27,9 @@ API(actData) float* actData(){return acts[0];}
 V plainX,plainY,plainZ,ground;
 // The open right hand: the middle of its palm around the actor, how much the
 // arm obeys, and how steeply it lies ahead and to the left.
-float palms[limit][6],feet[limit][4];
+// Feet: ahead and left of both, the same for the hind ones, then how high the
+// hind ones are lifted and how high the ground lies under them.
+float palms[limit][6],feet[limit][12];
 API(footData) float* footData(){return feet[0];}
 API(handData) float* handData(){return palms[0];}
 int start[limit],stop[limit],gem[limit],endGem[limit],last;
@@ -143,8 +145,8 @@ void puff(V p,float r,float thick,V col){if(gpu&&puffed<260&&thick>.02f)puffs[pu
 struct Sole {
  V x=axisX,y=axisY,z=axisZ,base;
  float pulse;
- Sole(int id,int side,float foot){
-  int i=side>0;float *pad=soles[id][i],*f=feet[id]+2*i;
+ Sole(int id,int side,float foot,bool hind=false){
+  int i=(side>0)+2*hind;float *pad=soles[id][i],*f=feet[id]+2*i;
   base=pos(f[0],f[1],foot);
   float a=cos1(pad[0]),b=sin1(pad[0]);pulse=pad[3];
   axisX=x*a+y*b+z*pad[1];axisY=y*a-x*b+z*pad[2];

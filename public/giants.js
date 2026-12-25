@@ -41,10 +41,10 @@ const giants=(()=>{
   gaits=new Float32Array(m.memory.buffer,m.gaitData(),144)
   shapes=new Float32Array(m.memory.buffer,m.shapeData(),12*96)
   acts=new Float32Array(m.memory.buffer,m.actData(),192)
-  for(let i=0;i<4;i++){const b=new Float32Array(m.memory.buffer,m.titanBuild(i),38);bodiesOf[i]={shoulder:[...b.subarray(12,15)],arm:Math.hypot(b[15]-b[12],b[16]-b[13],b[17]-b[14])+Math.hypot(b[18]-b[15],b[19]-b[16],b[20]-b[17])}}
+  for(let i=0;i<4;i++){const b=new Float32Array(m.memory.buffer,m.titanBuild(i),43);bodiesOf[i]={energy:sorts[i].energy,hinge:b[40],low:2*b[39]+40,stance:b[41],hind:b[42],headX:b[35]+b[38]*Math.sin(b[37]),headZ:b[36]+b[38]*Math.cos(b[37]),shoulder:[...b.subarray(12,15)],arm:Math.hypot(b[15]-b[12],b[16]-b[13],b[17]-b[14])+Math.hypot(b[18]-b[15],b[19]-b[16],b[20]-b[17])}}
   poseIn=new Float32Array(m.memory.buffer,m.titanPose(),16)
-  soleData=new Float32Array(m.memory.buffer,m.soleData(),96)
-  feetData=new Float32Array(m.memory.buffer,m.footData(),48)
+  soleData=new Float32Array(m.memory.buffer,m.soleData(),192)
+  feetData=new Float32Array(m.memory.buffer,m.footData(),144)
   palms=new Float32Array(m.memory.buffer,m.handData(),12*6)
   ruins=new Uint32Array(m.memory.buffer,m.giantRuin(),12)
   bodies=new Float32Array(m.memory.buffer,m.giantBuffer(),12*16)
@@ -159,7 +159,8 @@ const giants=(()=>{
    if(p.helm&&q<p.end)return {...p.helm.at(t-p.at),place:p.place,lap:0,errand:p}
    if(q<p.end){
     const [e,rate]=q<p.arrive?p.go.at(q-p.start):[p.to-p.from,0],at=p.from+e
-    return {...p.place(at),e:at,rate,place:p.place,lap:0,errand:p,standing:q>=p.arrive}
+    const w={...p.place(at),e:at,rate,place:p.place,lap:0,errand:p,standing:q>=p.arrive},h=p.hops&&hopAt(p,t)
+    return h?{...w,x:w.x+h.d*Math.cos(w.b),y:w.y+h.d*Math.sin(w.b),place:n=>{const s=p.place(n);return {...s,x:s.x+h.foot*Math.cos(w.b),y:s.y+h.foot*Math.sin(w.b)}},...h}:w
    }
    p.back??=homeward(o,p)
    if(q<p.done){
@@ -169,6 +170,20 @@ const giants=(()=>{
   }
   const e=distance(o,t)
   return {...point(o,e),e,place:n=>point(o,n),lap:p?.back?.lap||0,route:true}
+ }
+ // In a fight it crosses the ground in one leap, or is thrown back across it.
+ // `p.hops` are such flights, each from `a` to `b` metres ahead of its place.
+ // The body goes smoothly, and the feet let go of one place and find the next
+ // while they hang in the air.
+ function hopAt(p,t){
+  let d=0
+  for(const h of p.hops){
+   if(t<h.t)break
+   const u=(t-h.t)/h.span
+   if(u>=1){d=h.b;continue}
+   return {d:mix(h.a,h.b,h.back?1-(1-u)**2.2:smooth(0,1,u)),foot:u<.5?h.a:h.b,up:4*u*(1-u)*h.up,tuck:smooth(0,.26,u)*smooth(1,.84,u),hop:h,u}
+  }
+  return {d,foot:d,up:0,tuck:0}
  }
  // Walk along a line in whole strides, no longer than its legs allow. Ends on
  // both feet when `flat`.
@@ -263,8 +278,8 @@ const giants=(()=>{
  function rig(o,t){
   const rev=m.worldRevision(),near=!!o.palm
   const interval=near?.082:o.d<1800?.08:o.d<3500?.12:.18
-  const r=o.rig??={a:new Float32Array(2),b:new Float32Array(2),legs:[{},{}],soles:new Float32Array(8),rev:-1,
-    floor:new Float32Array(2),gait:new Float32Array(12),feet:new Float32Array(4)}
+  const r=o.rig??={a:new Float32Array(2),b:new Float32Array(2),legs:bodiesOf[o.kind].hind?[{},{},{},{}]:[{},{}],soles:new Float32Array(16),rev:-1,
+    floor:new Float32Array(2),gait:Object.assign(new Float32Array(12),{hinge:bodiesOf[o.kind].hinge}),feet:new Float32Array(12)}
   if(r.rev!==rev||t<r.t0||t>r.t1+interval){
    r.t0=t;r.t1=t+interval;r.rev=rev
    sampleGround(o,r.t0,r.a);sampleGround(o,r.t1,r.b)
@@ -278,9 +293,13 @@ const giants=(()=>{
  }
  // Sample a footprint once on assignment. Hold its position AND heading
  // through stance. Forward and lateral slopes are independent of body yaw.
+ // The hind legs of a four-legged one go as the front ones do, each a moment
+ // after the front leg across from it, so all four rest when it stands.
+ const after=.055
  function support(o,i,n){
-  const center=o.way(n-(i?.5:0)),b=center.b,c=Math.cos(b),s=Math.sin(b)
-  const side=(i?1:-1)*151*o.k,x=center.x-s*side,y=center.y+c*side
+  const body=bodiesOf[o.kind],hind=i>1,far=i%2!==+hind
+  const center=o.way(n-(far?.5:0)-(hind?after:0)),b=center.b,c=Math.cos(b),s=Math.sin(b),back=hind?body.hind*o.k:0
+  const side=(i%2?1:-1)*body.stance*o.k,x=center.x-s*side-c*back,y=center.y+c*side-s*back
   const u=o.k*113,v=o.k*73,h=m.terrainLevel(x,y)
   const limit=a=>Math.max(-.82,Math.min(.82,a))
   const pitch=limit((m.terrainLevel(x+c*u,y+s*u)-m.terrainLevel(x-c*u,y-s*u))/(2*u))
@@ -288,7 +307,7 @@ const giants=(()=>{
   return {x,y,h,b,pitch,roll}
  }
  function plant(o,r,i,d,cs,sn,tuck){
-  const leg=r.legs[i],f=d+(i?1:.5),n=Math.floor(f+1e-6),p=Math.max(0,f-n)
+  const leg=r.legs[i],hind=i>1,far=i%2!==+hind,odd=i%2,body=bodiesOf[o.kind],f=d+(far?1:.5)+(hind?after:0),n=Math.floor(f+1e-6),p=Math.max(0,f-n)
   if(leg.n!==n||leg.rev!==r.rev){
    leg[0]=leg.n+1===n&&leg.rev===r.rev?leg[1]:support(o,i,n)
    leg[1]=support(o,i,n+1);leg.n=n;leg.rev=r.rev
@@ -299,12 +318,12 @@ const giants=(()=>{
   // The heel peels off first and the toes come up again before it lands.
   const roll=.5*smooth(0,.22,u)*smooth(.62,.25,u)-.24*smooth(.6,.85,u)*smooth(1,.92,u)
   const x=mix(l.x,h.x,u)-o.x,y=mix(l.y,h.y,u)-o.y
-  r.feet[i*2]=mix((x*cs+y*sn)/o.k,i?-84:92,tuck)
-  r.feet[i*2+1]=mix((y*cs-x*sn)/o.k,i?142:-142,tuck)
+  r.feet[i*2]=mix((x*cs+y*sn)/o.k,(far?-84:92)-(hind?body.hind:0),tuck)
+  r.feet[i*2+1]=mix((y*cs-x*sn)/o.k,(odd?.94:-.94)*body.stance,tuck)
   r.soles[i*4]=wrap(l.b+wrap(h.b-l.b)*u-o.yaw)*(1-tuck)
-  r.soles[i*4+1]=mix(mix(l.pitch,h.pitch,u)-roll,i?-.41:.23,tuck)
+  r.soles[i*4+1]=mix(mix(l.pitch,h.pitch,u)-roll,far?-.41:.23,tuck)
   r.soles[i*4+2]=mix(l.roll,h.roll,u)*(1-tuck)
-  leg.lift=4*u*(1-u)*(82+Math.abs(l.h-h.h)*.4/o.k)*(1-tuck)+(i?73:109)*tuck
+  leg.lift=4*u*(1-u)*(82+Math.abs(l.h-h.h)*.4/o.k)*(1-tuck)+(far?73:109)*tuck
   return mix(l.h,h.h,u)
  }
  // One that doesn't walk: its own file sets where it is and how it holds itself.
@@ -326,6 +345,7 @@ const giants=(()=>{
   const yaw=o.yaw=at.b,cs=Math.cos(yaw),sn=Math.sin(yaw)
   o.x=at.x;o.y=at.y
   const r=rig(o,t),base=r.floor[0],grade=r.floor[1]
+  if((at.foot||0)!==(o.foot||0)){for(const l of r.legs)l.rev=-1;o.foot=at.foot||0}
   if(at.lap!==o.lap){for(const l of r.legs){l.n-=at.lap-(o.lap||0);l.prev-=at.lap-(o.lap||0)}o.lap=at.lap}
   const step=TAU*d,pace=at.route?smooth(0,1,d)*smooth(span,span-1,d):Math.min(1.1,at.rate/cruise)
   // Crest scout is independent of the per-frame rig. Both ends of the
@@ -345,11 +365,11 @@ const giants=(()=>{
   // traverses it leaves the ground, and the landing is felt for miles.
   const leaps=at.route&&!small(o)&&((leg%legs)+legs)%legs===3&&!(t>=o.lameAt&&(o.pace<1||leg===o.grounded))
   const flight=leaps?(d-o.crest+hop/2)/hop:0,u=sat(flight),air=4*u*(1-u)
-  const tuck=smooth(0,.79,air),compress=leaps?88*smooth(.42,0,Math.abs(flight+.09))+104*smooth(.38,0,Math.abs(flight-1.07)):0
+  const tuck=Math.max(at.tuck||0,smooth(0,.79,air)),compress=leaps?88*smooth(.42,0,Math.abs(flight+.09))+104*smooth(.38,0,Math.abs(flight-1.07)):0
   const left=plant(o,r,0,total,cs,sn,tuck),right=plant(o,r,1,total,cs,sn,tuck)
-  const floor=.6*base+.2*(left+right)-compress*o.k
-  const leap=air*o.apex+tuck*(mix(o.take,o.land,u)-floor)
-  o.air=air;o.progress=at.route?d:1
+  const floor=mix(.6*base+.2*(left+right),base,at.tuck||0)-compress*o.k
+  const leap=at.tuck!=null?at.up*o.k:air*o.apex+tuck*(mix(o.take,o.land,u)-floor)
+  o.air=Math.max(air,at.tuck||0);o.progress=at.route?d:1
   const sunk=small(o)?22*o.k:22 // how deep the soles press in
   o.z=floor-sunk+leap
   const age=t-o.last,wind=Math.max(0,1.5*(t-o.attack)),death=t-o.dead
@@ -368,6 +388,12 @@ const giants=(()=>{
   const h=m.titanHead(),v=new Float32Array(m.memory.buffer,h,6),out=i=>[o.x+o.k*(v[i]*cs-v[i+1]*sn),o.y+o.k*(v[i]*sn+v[i+1]*cs),o.z+v[i+2]*o.k]
   o.face=out(0);o.eye=out(3)
   o.row=[o.x,o.y,o.z,o.k,yaw,o.kind,phase%TAU,age,o.hp?-1:death*6.7/falling,wind,bob,lean,o.born<0?1:sat((t-o.born)/settle),pace*(1-tuck),mix((left-floor+sunk)/o.k,22,tuck)+r.legs[0].lift,mix((right-floor+sunk)/o.k,22,tuck)+r.legs[1].lift]
+  if(r.legs.length>2){
+   // The ground under the second pair of hips, and both soles over it.
+   const up=[2,3].map(i=>plant(o,r,i,total,cs,sn,tuck)),low=(up[0]+up[1])/2
+   r.feet[10]=mix((low-floor)/o.k,0,tuck)
+   for(const i of [0,1])r.feet[8+i]=mix((up[i]-floor+sunk)/o.k,22,tuck)+r.legs[2+i].lift
+  }
   if(P.foot){
    // The foot it stamps with leaves its place in the stride and comes back.
    const f=P.foot,i=f.side>0?1:0
@@ -398,9 +424,9 @@ const giants=(()=>{
   const floor=(x,y)=>{const cs=Math.cos(o.yaw),sn=Math.sin(o.yaw);return (m.terrainLevel(o.x+o.k*(x*cs-y*sn),o.y+o.k*(y*cs+x*sn))-o.z)/o.k}
   if(p){
    const down=smooth(p.arrive-.8,p.arrive+5,q)*smooth(p.end,p.end-5.2,q)
-   if(down>0&&p.kind==='look')perform.look(P,q-p.arrive,{q:down*p.deep,floor})
-   if(p.kind==='duel'){const w=smooth(p.arrive-3,p.arrive+1,q)*smooth(p.end,p.end-3,q);if(w>0)perform.guard(P,t,{q:w})}
-   if(p.kind==='hunt'){const w=smooth(p.start,p.start+3,q)*smooth(p.end,p.end-3,q);if(w>0)perform.guard(P,t,{q:.55*w})}
+   if(down>0&&p.kind==='look')perform.look(P,q-p.arrive,{q:down*p.deep,floor,body})
+   if(p.kind==='duel'&&!p.pals){const w=smooth(p.arrive-3,p.arrive+1,q)*smooth(p.end,p.end-3,q);if(w>0)perform.guard(P,t,{q:w,body})}
+   if(p.kind==='hunt'){const w=smooth(p.start,p.start+3,q)*smooth(p.end,p.end-3,q);if(w>0)perform.guard(P,t,{q:.55*w,body})}
   }
   // A new errand takes the body over gently from whatever the last one asked.
   if(o.was&&t>=o.was.t){const u=smooth(0,4.2,t-o.was.t);if(u<1)P=titanMoves.between(o.was.posture,P,u)}
@@ -408,16 +434,16 @@ const giants=(()=>{
   for(const a of o.moves){
    const u=t-a.t
    if(u<=0||u>=moveKinds[a.kind].end)continue
-   perform[a.kind](P,u/slow,{...a,at:a.to&&around(o,...a.to),body,floor})
+   perform[a.kind](P,u/moveKinds[a.kind].pace,{...a,at:a.to&&around(o,...a.to),body,floor,arms:armsOf(o)})
   }
   // With somebody in its hand it keeps its back straight and that arm still.
   // To lay the hand down it kneels.
   const hand=handPose(o,t)
   if(hand){
    const w=1-hand.w;for(const n of ['bend','drop'])P[n]*=.12+.88*w;P.back*=w;P.twist*=.2+.8*w;P.hands[1].w*=w
-   if(hand.rest>0)perform.lay(P,t,{q:hand.rest,floor})
+   if(hand.rest>0)perform.lay(P,t,{q:hand.rest,floor,body})
   }
-  g[0]+=P.sway;g[8]-=P.drop;g[9]=P.bend;g[10]=P.back;g[11]=P.twist
+  g[0]+=P.sway;g[8]-=P.drop*titanMoves.squat(body);g[9]=P.bend;g[10]=P.back;g[11]=P.twist
   return o.posture=P
  }
  // Which kind lives wild in a cell of the map: -1 for one that walks.
@@ -532,7 +558,7 @@ const giants=(()=>{
    {bones,density:things.materials.stone.density,velocity:[0,side*14*o.k,0],spin:[side*.11,0,0],landed:thud})
   if(!piece)return
   piece.name=o.name+' · '+things.bodies[planOf(o)][part].name
-  fallen.push(Object.assign(piece,{titan:o.kind,size:o.k,part,row:o.row.slice(),gait:Array.from(gaits.subarray(12*i,12*i+12)),feet:Array.from(feetData.subarray(4*i,4*i+4))}))
+  fallen.push(Object.assign(piece,{titan:o.kind,size:o.k,part,row:o.row.slice(),gait:Array.from(gaits.subarray(12*i,12*i+12)),feet:Array.from(feetData.subarray(12*i,12*i+12))}))
   while(fallen.length>8)fallen.shift().gone=true
  }
  // The end of the whole: what still hung on it drops as well.
@@ -552,13 +578,13 @@ const giants=(()=>{
   // Its axes as one turn: x, y, z, w.
   const w=Math.sqrt(Math.max(0,1+f[0]+l[1]+u[2]))/2,x=Math.sqrt(Math.max(0,1+f[0]-l[1]-u[2]))/2,y=Math.sqrt(Math.max(0,1-f[0]+l[1]-u[2]))/2,z=Math.sqrt(Math.max(0,1-f[0]-l[1]+u[2]))/2
   const row=q.row.slice();row[0]=at[0];row[1]=at[1];row[2]=at[2];row[4]=0;row[7]=9;row[8]=-1;row[12]=1
-  bodies.set(row,16*i);gaits.set(q.gait,12*i);acts.fill(0,16*i,16*i+16);feetData.set(q.feet,4*i);palms[6*i+3]=0;ruins[i]=1<<q.part
+  bodies.set(row,16*i);gaits.set(q.gait,12*i);acts.fill(0,16*i,16*i+16);feetData.set(q.feet,12*i);palms[6*i+3]=0;ruins[i]=1<<q.part
   lies.set([q.part,Math.sign(l[2]-u[1])*x,Math.sign(u[0]-f[2])*y,Math.sign(f[1]-l[0])*z,w,q.dust==null?0:Math.max(0,1-(t-q.dust)/14)],6*i)
  }
  function impacts(o,t,x,y){
   if(o.mover){o.mover.impacts?.(o,t,x,y,G);o.tick=t;return}
   const r=o.rig,continuous=t>o.tick&&t-o.tick<.36,land=continuous&&o.wasAir&&!o.air
-  for(let i=0;i<2;i++){
+  for(let i=0;i<r.legs.length;i++){
    const leg=r.legs[i],pad=leg[0]
    if(continuous&&o.hp&&!o.air&&(land||!o.wasAir&&leg.n!==leg.prev&&o.progress<span-.01)){
     if(!small(o))m.giantStep(pad.x,pad.y,pad.b,o.k,+busy(o,t)) // a small one treads softly
@@ -627,7 +653,8 @@ const giants=(()=>{
    if(v[0]<0)want=Math.sign(v[1]||1)*most
   }else{
    const away=wrap(Math.atan2(y-o.y,x-o.x)-o.yaw),near=o.hp&&o.d<2600*o.k&&Math.abs(away)<1.5
-   if(near&&!o.palm&&!P.bend)want=Math.max(-.62,Math.min(.62,away))*smooth(-.5,.1,Math.sin(t*.13+o.seed))
+   // It keeps half an eye on whoever stands down there, so its face shows.
+   if(near&&!o.palm&&!P.bend){const w=smooth(-.5,.1,Math.sin(t*.13+o.seed));want=Math.max(-.62,Math.min(.62,away))*w;bow=(small(o)?.1:.15+.5*smooth(2600,700,o.d/o.k))*w}
   }
   const u=1-Math.exp(-Math.min(.5,Math.max(0,t-(o.gazed??t)))*quick)
   o.gaze=mix(o.gaze||0,want,u);o.bow=mix(o.bow||0,bow,u);o.focus=mix(o.focus||0,+!!aim,u);o.gazed=t
@@ -692,7 +719,7 @@ const giants=(()=>{
   // Out of sight, for instance under the ground, but at work.
   for(const o of buried)impacts(o,t,x,y)
   near.forEach((o,i)=>{const bits=o.condition.reduce((bits,v,j)=>v?bits:bits|1<<j,0);if(o.mover){impacts(o,t,x,y);shapes.set(o.shape,i*96);bodies.set(o.row,i*16);ruins[i]=bits;palms[i*6+3]=0;return}
-   watch(o,t,x,y);impacts(o,t,x,y);gaits.set(o.rig.gait,i*12);acts.set(limbsOf(o),i*16);soleData.set(o.rig.soles,i*8);feetData.set(o.rig.feet,i*4);bodies.set(o.row,i*16);ruins[i]=bits;const h=handPose(o,t);if(h)palms.set([...h.p,h.w,h.ahead,h.side],i*6);else palms[i*6+3]=0})
+   watch(o,t,x,y);impacts(o,t,x,y);gaits.set(o.rig.gait,i*12);acts.set(limbsOf(o),i*16);soleData.set(o.rig.soles,i*16);feetData.set(o.rig.feet,i*12);bodies.set(o.row,i*16);ruins[i]=bits;const h=handPose(o,t);if(h)palms.set([...h.p,h.w,h.ahead,h.side],i*6);else palms[i*6+3]=0})
   hands(t)
  }
  liveWorld.on(4,(a,event)=>{
@@ -749,6 +776,7 @@ const giants=(()=>{
   }
   // A hand held out is drawn back. Whoever sits in it is still carried.
   if(o.palm&&o.palm.rise===Infinity&&o.palm.rose==null)o.palm.off=Math.min(o.palm.off,Math.max(t,o.palm.lower))
+  if(o.pals?.delete(event.author)&&event.mine&&event.age<4)notify(o.name+' is no longer your friend')
   if(sorts[o.kind].gentle)return
   if(o.mover)return o.mover.answer?.(o,t,event,G)
   // It remembers who did that, and comes to settle it with its hands. From
@@ -765,7 +793,7 @@ const giants=(()=>{
  // [14, titan, what, x, y, z, other]. The player it is about, or the first one
  // who sees two of them meet, says so once. From there on every client works
  // out the same walk and the same blows.
- const WANTS=['look','hunt','hammer','both','sweep','stomp','swat','duel','offer','down','ride']
+ const WANTS=['look','hunt','hammer','both','sweep','stomp','swat','duel','offer','down','ride','beam','volley','sphere']
  // How far a Titan stops from what it came for, at size one.
  const nearness={look:650,hunt:455},arc=[...Array(24)].map((_,i)=>i*TAU/24)
  // Places around a spot to stand and face it.
@@ -799,7 +827,7 @@ const giants=(()=>{
     // A hand held out goes back, one that carries somebody else stays up.
     const q=o.palm;if(q){if(q.rose==null||t<q.rise&&q.rise===Infinity||!(code&131072))q.off=Math.min(q.off,t);else q.next=Infinity}
    }
-   steer(o,t,event.author,way,go,done)
+   steer(o,t,event.author,way,go,done);befriend(o,event)
    if(done){o.met=o.given=t;if(o.palm&&o.palm.off===Infinity)o.palm.next=t+14}
    if(o.born>=0)o.stay=t+300
    return
@@ -807,64 +835,199 @@ const giants=(()=>{
   if(kind==='down'){if(o.palm?.rose!=null&&t>o.palm.rose+RISE&&t<o.palm.next)o.palm.next=t;return}
   if(kind==='look'||kind==='hunt'){
    if(o.air||locked(o,t)||kind==='look'&&busy(o,t))return
-   const local=around(o,x,y,z),far=Math.hypot(local[0],local[1]),gap=nearness[kind]
+   const local=around(o,x,y,z),far=Math.hypot(local[0],local[1]),gap=other===2?900:nearness[kind]
    // Close enough and in front of it: it stops where it is.
    // Its next steps still carry it on, so what counts is where they end.
    const end=halting(o,t),dx=x-end.x,dy=y-end.y,left=Math.hypot(dx,dy)/o.k
    const here=small(o)||left>gap*(kind==='look'?.88:.72)&&left<gap*1.12&&Math.abs(wrap(Math.atan2(dy,dx)-end.b))<.5
    // Best from a side where its hand can lie down afterwards.
-   const sides=facing(o,x,y,gap),fit=kind==='look'&&!here&&!small(o)?sides.filter(([u,v,b])=>bedAt(...tipFor(o,{x:u,y:v,b},x,y).tip,b,o.k)):[]
-   setOff(o,t,here?null:fit.length?fit:sides,{kind,hold:kind==='look'?21:9,hurry:kind==='hunt'?1.18:1,who:event.author,target:[x,y,z],deep:small(o)?.5:1})
-   if(kind==='look')o.met=t
+   // Never where another one stands or is going to.
+   const all=facing(o,x,y,gap),taken=[...actors.values()].filter(q=>q!==o&&q.hp&&!q.mover&&!small(q)&&Math.hypot(q.x-x,q.y-y)<4000*o.k).map(q=>busy(q,t)&&!q.errand.leaving&&q.errand.to!=null&&q.errand.kind!=='ride'?q.errand.place(q.errand.to):halting(q,t))
+   const open=all.filter(([u,v])=>taken.every(q=>Math.hypot(q.x-u,q.y-v)>640*o.k)),sides=open.length?open:all,fit=kind==='look'&&!here&&!small(o)?sides.filter(([u,v,b])=>bedAt(...tipFor(o,{x:u,y:v,b},x,y).tip,b,o.k)):[]
+   setOff(o,t,here?null:fit.length?fit:sides,{kind,hold:kind==='look'?21:9,hurry:kind==='hunt'?1.18:1,who:event.author,target:[x,y,z],deep:other===2?0:small(o)?.5:1})
+   if(kind==='look'){o.met=t;if(other===1)befriend(o,event)}
    if(event.age<3&&camera){
     voice(o,camera.x,camera.y,o.d||far*o.k,kind==='look'?.55:1)
-    if(event.mine)notify(kind==='look'?o.name+' has noticed you':o.name+' is coming for you')
+    if(event.mine&&!friend(o))notify(kind==='look'?o.name+' has noticed you':o.name+' is coming for you')
    }
    return
   }
-  strike(o,kind,t,[x,y,z],event)
+  strike(o,kind,t,[x,y,z],event,other)
  })
+ // --- Friends --------------------------------------------------------------
+ // A Titan is the friend of every player it has carried or come over to when
+ // called, until that player shoots at it. Two of them are friends when they
+ // like each other by nature, which their numbers decide, or when they have a
+ // friend in common. Friends greet each other where rivals would fight, come
+ // along with their player and stand up for them. Lasts as long as the
+ // session: nothing of it is saved.
+ function befriend(o,event){
+  if((o.pals??=new Set()).has(event.author))return
+  o.pals.add(event.author)
+  if(event.mine&&event.age<4&&!small(o)){const n=[...actors.values()].filter(q=>q.hp&&!small(q)&&friend(q)).length;notify(o.name+' is your friend now'+(n>1?' · '+n+' Titans stand with you':''))}
+ }
+ const friend=o=>!!o.pals?.has(pilotId)
+ function kin(a,b){
+  let n=Math.imul(Math.min(a.id,b.id)^0x5bd1e995,0x2c1b3c6d)^Math.imul(Math.max(a.id,b.id)+0x1b873593,0x297a2d39)
+  n=Math.imul(n^(n>>>15),0x2c1b3c6d);n=Math.imul(n^(n>>>13),0x297a2d39);n^=n>>>16
+  return (n>>>0)/4294967296<.45||!!a.pals&&!!b.pals&&[...a.pals].some(p=>b.pals.has(p))
+ }
  // In the middle of something that nobody can call it away from.
  const locked=(o,t)=>busy(o,t)&&(o.errand.kind==='duel'||o.errand.kind==='rest'||o.errand.kind==='ride')||!!o.palm
- function strike(o,kind,t,to,event){
+ // One bit for each arm that is there and free, left and right.
+ const armsOf=o=>+!!o.condition[2]+2*+!!(o.condition[3]&&!o.palm)
+ function strike(o,kind,t,to,event,other=0){
   const last=o.moves.at(-1)
   const reins=ridden(o,t)
   if(sorts[o.kind].gentle&&reins!==event.author||reins!=null&&reins!==event.author||last&&t<last.t+moveKinds[last.kind].end-.3)return
-  const at=around(o,...to);let side=at[1]>=0?1:-1
-  if(kind!=='stomp'&&kind!=='both'){
+  const at=around(o,...to),energy=!!moveKinds[kind].shot;let side=at[1]>=0?1:-1
+  if(energy){
+   // Without its arms it still has the ray that comes from its body.
+   if(kind==='sphere'&&armsOf(o)!==3||kind==='volley'&&!armsOf(o))kind='beam'
+  }else if(kind!=='stomp'&&kind!=='both'){
    // The arm on that side, if it is still there.
    if(!o.condition[side>0?2:3]||side<0&&o.palm)side=-side
    if(!o.condition[side>0?2:3]||side<0&&o.palm)kind='stomp'
   }else if(kind==='both'&&(!o.condition[2]||!o.condition[3]||o.palm))kind='stomp'
   if(kind==='stomp')side=at[1]>=0?1:-1
-  o.moves=o.moves.filter(a=>t-a.t<24);o.moves.push({kind,side,t,to,by:event.author})
+  o.moves=o.moves.filter(a=>t-a.t<24);const move={kind,side,t,to,by:event.author};o.moves.push(move)
+  if(energy){
+   // Aimed at another Titan, it follows that one. It staggers, and remembers.
+   const foe=other&&(other>=70000000?actors.get(other):actor(other))
+   if(foe&&foe!==o&&foe.hp){move.mark=foe.id;foe.rival={id:o.id,until:t+75}
+    if(!foe.mover&&!locked(foe,t)){foe.moves=foe.moves.filter(a=>t-a.t<24&&a.t+moveKinds[a.kind].end<t+moveKinds[kind].hit);for(const [i,h] of moveKinds[kind].hits.entries())if(!(i%2))foe.moves.push({kind:kind==='volley'?'flinch':'reel',side:i%4?-1:1,t:t+h-.04,power:kind==='volley'?.9:1.1})}
+   }else if(to[2]-m.terrainLevel(to[0],to[1])<150*o.k&&kind==='beam')move.path=pathOf(o,to)
+  }
   const p=o.errand
   if(busy(o,t)&&p.kind==='look'&&steady(o,t)<p.end){o.was={t,posture:o.stance};p.kind='hunt'}
   if(busy(o,t)&&p.kind==='hunt'&&steady(o,t)<p.end)p.end=Math.max(p.end,steady(o,t)+moveKinds[kind].end+4.5)
   if(event.age<2&&camera&&(!last||t-last.t>14))voice(o,camera.x,camera.y,o.d||500,.8)
  }
- // Two of them walk up to each other and fight it out.
+ // The ray drags across the ground, through the place it is meant for.
+ function pathOf(o,to){
+  const w=Math.atan2(to[1]-o.y,to[0]-o.x),far=Math.min(150*o.k,.4*Math.hypot(to[0]-o.x,to[1]-o.y))
+  return [-1,1].map(n=>{const x=to[0]+n*far*Math.cos(w),y=to[1]+n*far*Math.sin(w);return [x,y,m.terrainLevel(x,y)]})
+ }
+ // Where a beam points at this moment, u seconds after it began.
+ function rayAt(a,u){
+  const k=moveKinds.beam,foe=a.mark&&actors.get(a.mark)
+  if(foe?.hp)return chest(foe)
+  return a.path?a.path[0].map((v,i)=>mix(v,a.path[1][i],sat((u-k.hit)/(k.stop-k.hit)))):a.to
+ }
+ const chest=o=>o.mover?[...(o.face||[o.x,o.y,o.z])]:inWorld(o,titanMoves.carry(o.rig.gait,40,0,.80*bodiesOf[o.kind].shoulder[2]))
+ const inWorld=(o,[a,b,c])=>{const cs=Math.cos(o.yaw),sn=Math.sin(o.yaw);return [o.x+o.k*(a*cs-b*sn),o.y+o.k*(a*sn+b*cs),o.z+o.k*c]}
+ // Two of them walk up to each other. Rivals fight it out, first from a
+ // distance. Friends greet each other: a seed of one or more says so.
  function clash(a,b,t,x,y,seed,event){
-  const way=Math.atan2(b.y-a.y,b.x-a.x),gap=305*(a.k+b.k),cs=Math.cos(way),sn=Math.sin(way)
-  const pair=[a,b].map((o,i)=>setOff(o,t,[[x+(i?1:-1)*cs*gap/2,y+(i?1:-1)*sn*gap/2,way+(i?Math.PI:0)]],{kind:'duel',hold:0,hurry:1.12,foe:(i?a:b).id}))
-  const fight=titanMoves.duel(seed,.25*(a.k-b.k)),begin=t+Math.max(...pair.map(p=>p.arrive-p.start))+.6
-  pair.forEach((p,i)=>{p.end=p.start+begin-t+fight.span;p.fight={won:fight.won===i,begin}})
-  for(const o of [a,b]){o.moves=o.moves.filter(q=>q.t<=t);o.fought=begin+fight.span}
-  const men=[a,b],spot=men.map((o,i)=>{const e=[x+(i?1:-1)*cs*gap/2,y+(i?1:-1)*sn*gap/2];return [...e,m.terrainLevel(...e)-22*o.k]})
+  const way=Math.atan2(b.y-a.y,b.x-a.x),pals=seed>=1,near=305*(a.k+b.k),gap=pals?1.45*near:titanMoves.FAR*(a.k+b.k)/2,cs=Math.cos(way),sn=Math.sin(way)
+  const pair=[a,b].map((o,i)=>setOff(o,t,[[x+(i?1:-1)*cs*gap/2,y+(i?1:-1)*sn*gap/2,way+(i?Math.PI:0)]],{kind:'duel',hold:0,hurry:pals?1:1.12,pals,foe:(i?a:b).id}))
+  const fight=pals?titanMoves.greet(seed-1):titanMoves.duel(seed,.25*(a.k-b.k)),begin=t+Math.max(...pair.map(p=>p.arrive-p.start))+.6
+  pair.forEach((p,i)=>{p.end=p.start+begin-t+fight.span;p.fight={won:fight.won===i,begin,until:begin+fight.span};p.hops=[]})
+  for(const o of [a,b]){o.moves=o.moves.filter(q=>q.t<=t);o.fought=begin+fight.span;o.wrath=-1e12;o.rival=null}
+  const men=[a,b],stand=g=>men.map((o,i)=>{const e=[x+(i?1:-1)*cs*g/2,y+(i?1:-1)*sn*g/2];return [...e,m.terrainLevel(...e)-22*o.k]}),spots={in:stand(near),out:stand(gap)}
   for(const q of fight.script){
-   const o=men[q.who],foe=men[1-q.who],i=q.who,f=i?-1:1,place=spot[1-i],move={...q,t:begin+q.t,gap:gap/o.k}
-   if(moveKinds[q.kind].hit){
-    // Its fist goes to the other's cheek, shoulders or chest.
-    const [ahead,left,up]=q.blocked?[232,0,850]:q.kind==='hook'?[150,-q.side*62,846]:q.kind==='slam'?[96,0,q.final?935:905]:[158,0,700]
-    move.to=[place[0]-f*(cs*ahead*foe.k-sn*left*foe.k),place[1]-f*(sn*ahead*foe.k+cs*left*foe.k),place[2]+up*foe.k];move.foe=foe.id
+   const o=men[q.who],foe=men[1-q.who],i=q.who,f=i?-1:1,k=moveKinds[q.kind],move={...q,t:begin+q.t,gap:(pals?gap:near)/o.k}
+   delete move.to
+   if(q.to){
+    // A leap in, a leap back, or a fall back that nobody asked for.
+    const a=q.to==='in'?0:(gap-near)/2,b=q.to==='in'?(gap-near)/2:0,late=q.kind==='dash'?.28:.06
+    pair[i].hops.push({t:move.t+late,span:q.kind==='dash'?1.35:1.6,a,b,up:q.kind==='thrown'?190:q.back?250:90,back:q.kind==='thrown'})
+   }
+   if(q.sky){
+    // Both let go of it at the same place, high over the middle.
+    move.to=[x,y,m.terrainLevel(x,y)+2050*(a.k+b.k)/2];move.foe=foe.id
+   }else if(k.hit||q.kind==='struggle'){
+    // Its fist goes to the other's cheek, shoulders or chest, and what it
+    // fires to the chest, or to the shield before it.
+    const place=spots[k.shot?'out':'in'][1-i],lift=bodiesOf[foe.kind].headZ-1045
+    const [ahead,left,up]=k.shot?[q.blocked?330:110,0,.80*bodiesOf[foe.kind].shoulder[2]-lift]:q.blocked?[232,0,850]:q.kind==='jab'?[140,-q.side*40,q.side>0?850:760]:[120,0,850]
+    move.to=[place[0]-f*(cs*ahead*foe.k-sn*left*foe.k),place[1]-f*(sn*ahead*foe.k+cs*left*foe.k),place[2]+(up+lift)*foe.k];move.foe=foe.id
    }
    o.moves.push(move)
   }
   if(event.age<20){
    const near=camera?Math.hypot(x-camera.x,y-camera.y):Infinity
-   if(near<9000)notify(a.name+' and '+b.name+' are squaring up · '+(near/1000).toFixed(1)+' km '+compass(x-camera.x,y-camera.y))
+   if(near<9000)notify(a.name+(pals?' and '+b.name+' greet each other':friend(a)&&!friend(b)?' stands up for you against '+b.name:' and '+b.name+' are squaring up')+' · '+(near/1000).toFixed(1)+' km '+compass(x-camera.x,y-camera.y))
    if(camera){voice(a,camera.x,camera.y,Math.max(300,a.d||near));voice(b,camera.x,camera.y,Math.max(300,b.d||near))}
   }
+ }
+ // --- What glows -----------------------------------------------------------
+ // Where its energy gathers: between the hands, in the mouth, at both eyes or
+ // before the chest.
+ function springs(o){
+  const from=bodiesOf[o.kind].energy,cs=Math.cos(o.yaw),sn=Math.sin(o.yaw),k=o.k
+  if(from==='hands'&&armsOf(o)===3){const [a,b]=palmsOf(o);return [a.map((v,i)=>(v+b[i])/2+[46*k*cs,46*k*sn,0][i])]}
+  if(from==='chest')return [inWorld(o,titanMoves.carry(o.rig.gait,215,0,.80*bodiesOf[o.kind].shoulder[2]))]
+  // Before the face, wherever it looks.
+  const w=o.yaw+(o.gaze||0),c=Math.cos(w),n=Math.sin(w),low=Math.max(-.9,Math.min(1.1,o.posture?.bend||0)),at=(d,l,z)=>[o.face[0]+k*(d*Math.cos(low)*c-l*n),o.face[1]+k*(d*Math.cos(low)*n+l*c),o.face[2]+k*(z-d*Math.sin(low))]
+  return from==='eyes'?[at(112,48,18),at(112,-48,18)]:[at(150,0,-92)]
+ }
+ // Both palms, left and right, where the posture puts them.
+ const palmsOf=o=>o.posture.hands.map((h,i)=>inWorld(o,h.w>.05?h.p:[60,(i?-1:1)*(bodiesOf[o.kind].shoulder[1]+60),360]))
+ // Everything about it that glows at this moment.
+ function lightsOf(o,t){
+  if(o.mover)return o.mover.lights?.(o,t,G)||[]
+  const list=[],k=o.k,tint=sorts[o.kind].tint||'storm',add=(kind,more)=>list.push({kind,tint,seed:o.id%97+list.length,...more}),p=o.errand
+  if(!o.posture||!o.hp)return list
+  let fire=0
+  for(const a of o.moves){
+   const u=t-a.t,q=moveKinds[a.kind]
+   if(u<0||u>q.end+4)continue
+   if(a.kind==='charge')fire=Math.max(fire,1.1*smooth(.4,2.4,u)*smooth(q.end,q.end-.8,u))
+   if(a.kind==='shield'&&u<q.end)add('shield',{at:inWorld(o,[250,0,bodiesOf[o.kind].shoulder[2]*.72]),r:430*k,power:smooth(0,.4,u)*smooth(q.end,q.end-.7,u)})
+   if(!q.shot)continue
+   if(q.shot==='beam'){
+    const from=springs(o),thick=(from.length>1?42:78)*k*(a.kind==='struggle'?1.25:1),stop=q.stop??q.end-1.7
+    if(u<q.fire)for(const at of from)add('orb',{at,r:thick*mix(.2,1.1,smooth(.2,q.fire,u)),power:smooth(0,.6,u),gather:true})
+    else if(u<stop+.4){
+     const power=smooth(stop+.4,stop,u),grow=sat((u-q.fire)/.4),foe=a.kind==='struggle'&&actors.get(a.foe)
+     let to=rayAt(a,u)
+     if(foe?.posture){
+      const s=titanMoves.meeting(u,a.seed),other=middle(springs(foe)),mine=middle(from),lead=a.lead>0
+      to=(lead?other:mine).map((v,i)=>mix(v,(lead?mine:other)[i],s))
+      if(lead&&grow===1)add('orb',{at:to,r:(125+24*Math.sin(u*31))*k,power,gather:true})
+     }
+     for(const at of from)add('beam',{from:at,to:at.map((v,i)=>mix(v,to[i],grow)),r:thick*(.9+.1*smooth(q.fire+.5,q.fire,u)),power})
+     fire=Math.max(fire,.5*power)
+    }
+    if(a.kind==='struggle'&&a.lead>0&&actors.get(a.foe))add('burst',{at:chest(actors.get(a.foe)),r:240*k,age:u-stop,air:true})
+   }else if(q.shot==='bolts')q.hits.forEach((h,i)=>{
+    const f=q.fire+i*q.every,v=(u-f)/(h-f),to=boltAt(o,a,i)
+    if(v>=0&&v<1){
+     const arms=armsOf(o),at=palmsOf(o)[arms===3?i%2:arms-1],now=at.map((n,j)=>mix(n,to[j],v)+(j>1?46*k*Math.sin(Math.PI*v):0))
+     add('orb',{at:now,r:42*k});add('trail',{from:at.map((n,j)=>mix(n,now[j],.5)),to:now,r:34*k,power:1})
+    }
+    add('burst',{at:to,r:(a.blocked?75:110)*k,age:u-h,air:!!(a.foe||a.mark)})
+   })
+   else{
+    const [l,r]=palmsOf(o),mid=l.map((n,i)=>(n+r[i])/2+(i>1?120*k:0)),size=(a.final||a.sky?150:96)*k,to=rayAt(a,0)
+    if(u<q.fire){if(u>.7)add('orb',{at:mid,r:size*mix(.08,1,smooth(.7,q.fire-.3,u)),power:smooth(.7,1.3,u),gather:true})}
+    else if(u<q.hit){const v=(u-q.fire)/(q.hit-q.fire);add('orb',{at:mid.map((n,i)=>mix(n,to[i],v**1.35)),r:size})}
+    add('burst',{at:to,r:(a.sky?o.id>a.foe?540:360:a.final?380:a.blocked?170:240)*k,age:u-q.hit,air:!!(a.foe||a.mark)})
+    if(u<q.fire)fire=Math.max(fire,.6*smooth(0,1.5,u))
+   }
+   if(q.shot==='beam'&&a.kind==='beam'&&!a.path)add('burst',{at:rayAt(a,u),r:(a.blocked?120:190)*k,age:u-stopOf(q),air:true})
+  }
+  // Once two of them have charged themselves the fire stays until it is over.
+  if(p?.kind==='duel'&&p.fight){
+   const calm=o.moves.find(a=>a.kind==='charge'&&a.t>p.at),down=o.moves.find(a=>a.kind==='fall'&&a.t>p.at)
+   if(calm){fire=Math.max(fire,.42*smooth(calm.t+2,calm.t+4,t)*smooth(p.fight.until-3,p.fight.until-9,t)*(down?smooth(down.t+1.5,down.t,t):1))}
+   const h=p.hops&&hopAt(p,t)
+   if(h?.hop&&!h.hop.back){
+    const from=inWorld(o,[(h.hop.a-h.d)/k,0,430]),to=inWorld(o,[0,0,480]);fire=Math.max(fire,.9)
+    add('trail',{from,to,r:150*k,power:.9*(1-h.u*.5)})
+   }
+  }
+  if(fire>.02)add('aura',{at:[o.x,o.y,o.z+20*k],r:360*k,h:Math.max(500*k,o.face[2]-o.z+130*k),power:Math.min(1,fire)})
+  return list
+ }
+ const stopOf=k=>k.stop??k.end-1.7,middle=l=>l[0].map((_,i)=>l.reduce((n,a)=>n+a[i]/l.length,0))
+ // Where bolt i of a volley comes down: the first at the target, the rest
+ // around it.
+ function boltAt(o,a,i){
+  const foe=a.mark&&actors.get(a.mark),[x,y,z]=foe?.hp?chest(foe):a.to,w=2.4*i+a.t%6,r=i?(a.foe||foe?30+9*i:46+13*i)*o.k:0
+  if(a.foe||foe)return [x+.4*r*Math.cos(w),y+.4*r*Math.sin(w),z+r*Math.sin(w*1.7)]
+  const u=x+r*Math.cos(w),v=y+r*Math.sin(w),low=m.terrainLevel(u,v);return [u,v,z-m.terrainLevel(x,y)<80*o.k?low:Math.max(low,z+.6*r*Math.sin(w*1.7))]
  }
  const compass=(x,y)=>['north','northeast','east','southeast','south','southwest','west','northwest'][(Math.round(Math.atan2(x,y)/(TAU/8))+8)%8]
  // If one of them is gone the other lets its arms sink and walks on.
@@ -886,26 +1049,47 @@ const giants=(()=>{
   const free=o=>o.hp&&!o.mover&&!small(o)&&!o.air&&!locked(o,t)&&(o.born<0||t-o.born>settle+2)&&!o.palm&&t-(o.given??-1e9)>60
   // Two in the same country settle who owns it.
   const rivals=near.filter(o=>free(o)&&o.d<6500&&t-o.fought>240&&t-o.wrath>0&&!(busy(o,t)&&o.errand.kind==='look'&&!o.errand.back&&steady(o,t)>o.errand.arrive))
-  if(rivals.length>1){
-   let best=null
-   for(const a of rivals)for(const b of rivals)if(a.id<b.id){const d=Math.hypot(a.x-b.x,a.y-b.y);if(d<7500&&d>700&&(!best||d<best.d))best={a,b,d}}
+  // Whoever is after this player has their friends to reckon with.
+  const able=o=>o.hp&&!o.mover&&!small(o)&&!o.air&&!locked(o,t)&&(o.born<0||t-o.born>settle+2)&&!o.palm
+  const menace=near.find(o=>able(o)&&!friend(o)&&(o.prey===pilotId&&t<o.wrath||driven&&o.rival?.id===driven.id&&t<o.rival.until))
+  const champion=menace&&near.filter(o=>o!==driven&&able(o)&&friend(o)&&t-o.fought>30&&Math.hypot(o.x-menace.x,o.y-menace.y)<7500).sort((a,b)=>Math.hypot(a.x-menace.x,a.y-menace.y)-Math.hypot(b.x-menace.x,b.y-menace.y))[0]
+  if(champion||rivals.length>1){
+   let best=champion?{a:champion,b:menace}:null
+   if(!best)for(const a of rivals)for(const b of rivals)if(a.id<b.id){const d=Math.hypot(a.x-b.x,a.y-b.y);if(d<7500&&d>700&&(!best||d<best.d))best={a,b,d}}
    if(best){
     // Halfway, but never right on top of the player.
-    const {a,b}=best;let u=(a.x+b.x)/2,v=(a.y+b.y)/2
-    const d=Math.hypot(u-x,v-y),keep=1050
-    if(d<keep){const n=d>1?[(u-x)/d,(v-y)/d]:[Math.sin(s.yaw),Math.cos(s.yaw)];u=x+n[0]*keep;v=y+n[1]*keep}
-    return ask(a,'duel',[u,v,Math.random()],b.id)
+    const {a,b}=best,pals=!champion&&kin(a,b);let u=(a.x+b.x)/2,v=(a.y+b.y)/2
+    // The player watches from the side, never between them.
+    const w=Math.atan2(b.y-a.y,b.x-a.x),off=(u-x)*-Math.sin(w)+(v-y)*Math.cos(w),keep=pals?700:1250,push=Math.max(0,keep-Math.abs(off))*(off||Math.cos(s.yaw)*Math.cos(w)-Math.sin(s.yaw)*Math.sin(w)<0?off<0?-1:1:1)
+    u-=push*Math.sin(w);v+=push*Math.cos(w)
+    return ask(a,'duel',[u,v,Math.random()+pals],b.id)
    }
   }
   const ship=canFly(),eye=ship?pilot():[x,y,camera.z],ground=ship?eye:[x,y,m.terrainLevel(x,y)]
   for(const o of [...near,...buried])if(o.mover&&o.hp)o.mover.wish?.(o,t,{x,y,ship,eye,ground},G)
   if(!s.walk&&!ship&&!s.rover)return
+  // Struck by the Titan this player rides, another one answers in kind.
+  if(driven&&!driven.mover)for(const o of near){
+   const q=o.rival;if(o===driven||!o.hp||o.mover||small(o)||q?.id!==driven.id||t>q.until||locked(o,t)||t<(o.spent||0))continue
+   const last=o.moves.at(-1);if(last&&t<last.t+moveKinds[last.kind].end+1.2)continue
+   const to=chest(driven),at=around(o,...to),r=Math.random();if(Math.hypot(at[0],at[1])>5000)continue
+   if(Math.abs(Math.atan2(at[1],at[0]))>.9){if(!(busy(o,t)&&o.errand.kind==='hunt'&&!o.errand.leaving)){o.spent=t+3;ask(o,'hunt',[driven.x,driven.y,m.terrainLevel(driven.x,driven.y)])}}
+   else{o.spent=t+7+5*r;ask(o,r<.4?'volley':r<.75?'beam':'sphere',to,driven.id)}
+  }
   for(const o of near){
    if(!o.hp||o.mover||small(o)&&(ship||o.d>75)||held())continue
+   // Friends come along. Beside one that is ridden they stay on their feet.
+   if(friend(o)&&o!==driven&&able(o)&&!busy(o,t)&&!ship&&o.d>(driven?1900:1300)*o.k&&t-o.met>(driven?20:40)&&(o.born<0||t-o.born>settle+3)&&ask(o,'look',ground,driven?2:1))continue
+   if(driven)continue
    const angry=o.prey===pilotId&&t<o.wrath&&!sorts[o.kind].gentle&&!small(o)
    const last=o.moves.at(-1),ready=!locked(o,t)&&!(last&&t<last.t+moveKinds[last.kind].end+.4)
    if(angry&&ready){
-    const at=around(o,...eye),far=Math.hypot(at[0],at[1])
+    const at=around(o,...eye),far=Math.hypot(at[0],at[1]),ahead=Math.abs(Math.atan2(at[1],at[0]))
+    // Out of reach of its arms it uses what burns inside it.
+    if(!small(o)&&far>620&&far<3000&&ahead<.95&&t>(o.spent||0)&&!(last&&t<last.t+moveKinds[last.kind].end+1.5)){
+     const r=Math.random();o.spent=t+(ship?7:11)+6*r
+     ask(o,ship?r<.6?'volley':'beam':r<.4?'volley':r<.75?'beam':'sphere',ship?lead(eye,r<.6?moveKinds.volley.hit:moveKinds.beam.hit):ground);continue
+    }
     if(ship){
      // Within its arms it swats. It doesn't run after something that flies.
      if(far<560&&far>60&&at[2]>150&&at[2]<1290&&Math.abs(Math.atan2(at[1],at[0]))<1.5)ask(o,'swat',lead(eye))
@@ -915,7 +1099,7 @@ const giants=(()=>{
      const off=Math.abs(Math.atan2(at[1],at[0])),r=Math.random()
      if(steady(o,t)<o.errand.arrive+.3)continue
      if(far<285&&off<1.7){ask(o,'stomp',ground);continue}
-     if(far>=230&&far<620&&off<1.05){ask(o,far<330?r<.5?'stomp':'hammer':r<.45?'hammer':r<.72?'both':'sweep',ground);continue}
+     if(far>=230&&far<620&&off<1.05){ask(o,far<330?r<.5?'stomp':'hammer':r<.3?'hammer':r<.5?'both':r<.7?'sweep':'volley',ground);continue}
     }
     const going=busy(o,t)&&!o.errand.leaving&&steady(o,t)<o.errand.arrive&&o.errand.kind==='hunt'&&Math.hypot(o.errand.target[0]-x,o.errand.target[1]-y)<190*o.k
     if(!going&&!o.air&&o.d<3600)ask(o,'hunt',ground)
@@ -933,14 +1117,23 @@ const giants=(()=>{
   }
  }
  // A little ahead of a ship, where it will be when the hand arrives.
- function lead(eye){
-  const v=s.v||0,u=Math.min(260,v*moveKinds.swat.hit)
+ function lead(eye,wait=moveKinds.swat.hit){
+  const v=s.v||0,u=Math.min(260+400*+(wait<2.95),v*wait)
   return [eye[0]+Math.sin(s.yaw)*u,eye[1]+Math.cos(s.yaw)*u,eye[2]]
  }
  // How far this blow is from somebody, and how wide a ring marks it.
- function blowAt(o,a,who,eta){
-  const k=o.k,d=Math.hypot(who[0]-a.to[0],who[1]-a.to[1])
-  if(a.foe)return {gap:Infinity,ring:0}
+ // `n` counts the parts of a volley.
+ function blowAt(o,a,who,eta,n=0){
+  const k=o.k,d=Math.hypot(who[0]-a.to[0],who[1]-a.to[1]),shot=moveKinds[a.kind].shot
+  if(a.foe||a.mark)return {gap:Infinity,ring:0}
+  if(shot==='beam'){
+   const from=a.path?a.path[0]:a.to,to=a.path?a.path[1]:a.to,v=to.map((n,i)=>n-from[i]),w=who.map((n,i)=>n-from[i])
+   const f=sat(dot(v,w)/Math.max(1,dot(v,v)));return {gap:Math.max(0,length3(w.map((n,i)=>n-v[i]*f))-40*k),ring:a.path?40*k:0,path:a.path}
+  }
+  if(shot){
+   const to=shot==='bolts'?boltAt(o,a,n):a.to,r=(shot==='bolts'?30:80)*k
+   return {gap:Math.max(0,length3(to.map((v,i)=>v-who[i]))-r),ring:to[2]-m.terrainLevel(to[0],to[1])<80*k?r:0,to}
+  }
   if(a.kind==='swat')return {gap:Math.max(0,Math.hypot(d,who[2]-a.to[2])-85*k),ring:0}
   if(a.kind==='sweep'){
    // Everything at that distance from it, on the ground, in front.
@@ -961,7 +1154,8 @@ const giants=(()=>{
   if(!(t>o.tick)||t-o.tick>1.2||!o.hp)return
   for(const a of o.moves){
    const k=moveKinds[a.kind]
-   const now=u=>a.t+u*slow>o.tick&&a.t+u*slow<=t
+   const now=u=>a.t+u*k.pace>o.tick&&a.t+u*k.pace<=t
+   if(k.shot||a.kind==='charge'||a.kind==='shield'){sparks(o,a,t,x,y,now);continue}
    if(a.kind==='roar'&&now(.8)||a.kind==='stare'&&now(a.lead>0?2.1:3.3))voice(o,x,y,o.d,1.5)
    if(a.kind==='fall'&&now(1.35)){
     // Knees and hands come down with the weight of a hill.
@@ -985,7 +1179,7 @@ const giants=(()=>{
    if(!k.hit||!(a.t+k.hit>o.tick&&a.t+k.hit<=t)||t-a.t-k.hit>1.2)continue
    if(a.foe){
     // Stone against stone, high in the air. Pieces rain down.
-    const d=Math.hypot(a.to[0]-x,a.to[1]-y),power=a.final?1.5:a.kind==='slam'?1.25:a.blocked?.7:1,foe=actors.get(a.foe)
+    const d=Math.hypot(a.to[0]-x,a.to[1]-y),power=a.kind==='jab'?a.blocked?.4:.62:a.final?1.5:a.kind==='slam'||a.kind==='upper'?1.25:a.blocked?.7:1,foe=actors.get(a.foe)
     slams.push({t,x:a.to[0],y:a.to[1],z:a.to[2],a:o.yaw,r:46*o.k,k:power*o.k,air:true})
     if(foe&&!a.blocked)for(const leg of foe.rig.legs){leg.dust=t;leg.power=.8}
     shake(t,d,.95*power*smooth(6500,250,d));footfall({kind:foe?.kind??o.kind,x:a.to[0],y:a.to[1]},x,y,d,1.35*power)
@@ -1003,6 +1197,47 @@ const giants=(()=>{
    // The ground throws you even when the fist itself misses.
    else if(gap<62*o.k)hurt(0,Math.round(s.walk?30*(1-gap/(62*o.k))+4:0),'SHOCK',name+' · shock')
   }
+ }
+ // What energy does: the sound of it, where it lands and whom it catches.
+ function sparks(o,a,t,x,y,now){
+  const k=moveKinds[a.kind],who=s.walk?[x,y,camera.z]:pilot(),mine=Math.hypot(o.x-x,o.y-y),foe=a.foe?actors.get(a.foe):a.mark&&actors.get(a.mark)
+  const hum=(from,to,long,level,rise,type)=>{if(outdoors()&&mine<8000)tone(horizon(mine,x,y,o),from,to,long,level*(small(o)?.3:1)/Math.sqrt(1+mine/900),rise,type)}
+  if(a.kind==='charge'){if(now(.3))hum(38,150,3.2,.30,2.4,'sawtooth');if(now(2.4)){voice(o,x,y,o.d,1.6);land(o,t,[o.x,o.y,o.z],1.2,x,y,true)}return}
+  if(a.kind==='shield'){if(now(.1))hum(210,320,2.6,.10,.3,'triangle');return}
+  if(now(.15)&&k.shot!=='bolts')hum(70,520,k.fire-.2,.16,k.fire-.5,'sawtooth')
+  if(k.shot==='bolts')k.hits.forEach((h,i)=>{if(now(k.fire+i*k.every))hum(760,120,.34,.20,.01,'sawtooth')})
+  else if(now(k.fire)){hum(k.shot==='beam'?640:300,k.shot==='beam'?230:60,k.shot==='beam'?stopOf(k)-k.fire:1.6,.24,.04,'sawtooth');shake(t,mine,.5*smooth(4000,300,mine))}
+  if(k.shot==='beam'){
+   const u=t-a.t
+   if(now(stopOf(k))&&foe){land(o,t,chest(foe),a.kind==='struggle'?1.7:a.blocked?.7:1.2,x,y)}
+   if(a.kind==='struggle'||u<k.hit||u>k.stop)return
+   // The ground jumps under it as it goes, and it burns whoever it meets.
+   if(!foe){
+    const at=rayAt(a,u),gap=length3(at.map((v,i)=>v-who[i]))-40*o.k
+    if(!a.done&&gap<=0){a.done=true;hurt(0,s.walk?78:62,'ENERGY BEAM',o.name+'’s beam')}
+    if(t-(a.dust||0)>.22&&a.path){a.dust=t;slams.push({t,x:at[0],y:at[1],z:at[2],a:o.yaw,r:36*o.k,k:.2*o.k});if(!small(o))m.pressDown?.(at[0],at[1],34*o.k);shake(t,Math.hypot(at[0]-x,at[1]-y),.35*smooth(2600,60,Math.hypot(at[0]-x,at[1]-y)))}
+   }
+   if(now(k.stop)&&a.path)land(o,t,a.path[1],1,x,y)
+   return
+  }
+  k.hits.forEach((h,i)=>{
+   if(!now(h))return
+   const bolt=k.shot==='bolts';if(a.sky){hum(130,34,3.4,.30,.02,'sine');return}
+   const {gap,to}=foe?{}:blowAt(o,a,who,0,i),at=foe?bolt?boltAt(o,a,i):a.mark?chest(foe):a.to:to,big=a.final
+   land(o,t,at,bolt?.45:big?2.2:1.5,x,y)
+   if(foe)return
+   const wide=(bolt?34:78)*o.k,name=o.name+'’s '+(bolt?'bolt':'sphere')
+   if(gap<=0)hurt(0,bolt?34:s.walk?92:80,bolt?'ENERGY BOLT':'ENERGY SPHERE',name)
+   else if(gap<wide)hurt(0,Math.round(s.walk?(bolt?12:30)*(1-gap/wide)+2:0),'SHOCK',name+' · shock')
+  })
+ }
+ // It bursts, on the ground or high up.
+ function land(o,t,at,power,x,y,quiet=false){
+  const low=m.terrainLevel(at[0],at[1]),d=Math.hypot(at[0]-x,at[1]-y),ground=at[2]-low<80*o.k
+  if(ground){slams.push({t,x:at[0],y:at[1],z:low,a:o.yaw,r:52*power*o.k,k:power*o.k*.26});if(slams.length>18)slams.shift()}
+  if(ground&&!quiet&&!small(o))m.pressDown?.(at[0],at[1],50*power*o.k)
+  shake(t,d,Math.min(1.5,power)*smooth(6000,200,d));footfall({kind:o.kind,x:at[0],y:at[1]},x,y,d,power)
+  if(!quiet)globalThis.shockwave?.add({x:at[0],y:at[1],r:20*power*o.k,burst:ground?0:at[2]-low})
  }
  function burst(o,t,[u,v],r,foot,x,y,power){
   const z=m.terrainLevel(u,v),d=Math.hypot(u-x,v-y)
@@ -1091,7 +1326,7 @@ const giants=(()=>{
   const q=o.palm;if(!q||t<q.lower&&q.rose==null)return null
   const away=since(q.off,5,t),rest=since(q.lower,LOWER,t)*(1-since(q.rise,RISE,t))*(1-away)
   const w=(q.rose==null?since(q.lower,2.6,t):1)*(1-since(q.off+2,4,t))
-  const bob=(o.row?.[10]||0)*.47,face=[372,-150,918+bob],carry=[245,-365,795+bob],hang=[250,-330,470]
+  const {shoulder,headX,headZ}=bodiesOf[o.kind],bob=(o.row?.[10]||0)*.47,face=[Math.max(372,headX+216),-150,headZ-120+bob],carry=[245,-Math.max(330,shoulder[1]+118),shoulder[2]+32+bob],hang=[250,-330,shoulder[2]*.62]
   const air=q.rose==null?hang:face.map((v,i)=>mix(v,carry[i],since(q.rose+RISE+GAZE,9,t)))
   let p=air,ahead=0,side=0
   if(rest>0){
@@ -1159,6 +1394,7 @@ const giants=(()=>{
  liveWorld.on(7,(a,event)=>{
   const o=a&&actors.get(a[1]),q=o?.palm,t=event?.time
   if(!o?.hp||!q||q.rise<Infinity||t<q.lower+LOWER-.5||t>q.off+.5)return
+  befriend(o,event)
   q.rise=q.rose=t;q.off=Infinity;q.next=t+RISE+GAZE+CARRY;o.given=o.met=q.next
   const p=o.errand;if(busy(o,t)&&!p.back){p.who=event.author;p.end=steady(o,t)+RISE+GAZE}
   if(event.age<3&&camera)voice(o,camera.x,camera.y,o.d||500,.5)
@@ -1448,11 +1684,15 @@ const giants=(()=>{
    if(w.eta>0&&w.eta<warning&&w.gap<w.near){warning=w.eta;danger=w.gap<=0;kind=w.kind}
   }
   for(const o of near)for(const a of o.moves){
-   const k=moveKinds[a.kind],eta=a.t+k.hit-t
-   if(!a.to||!k.label||eta< -3||!o.hp)continue
-   const {gap,ring}=blowAt(o,a,victim,eta)
-   if(ring&&eta>0&&c[253]<20)stones.set([...a.to,...a.to,0,0,ring,-eta,0,o.k],16*c[253]++)
+   const k=moveKinds[a.kind]
+   if(!a.to||!k.label||!o.hp)continue
+   for(const [i,h] of k.hits.entries()){
+   const eta=a.t+h-t
+   if(eta< -3)continue
+   const {gap,ring,to=a.to,path=[to]}=blowAt(o,a,victim,eta,i)
+   if(ring&&eta>0)for(const at of path)if(c[253]<20)stones.set([...at,...at,0,0,ring,-eta,0,o.k],16*c[253]++)
    if(eta>0&&eta<warning&&gap<260*o.k){warning=eta;danger=gap<18*o.k;kind=k.label}
+   }
   }
   for(let i=slams.length-1;i>=0;i--){
    const q=slams[i],since=t-q.t
@@ -1592,10 +1832,12 @@ const giants=(()=>{
  function hide(){huntView(false);layer.hidden=alert.hidden=cannon.hidden=plate.hidden=true;camera=null;releaseAim()}
  // The cloud and haze they stand in, for the soft sprites of puffs.js.
  function airs(p,w,h,light){
-  if(!near.length||!camera||!p.basis||p.body||p.h>=ceiling||p.mirror&&!p.godSurvey||globalThis.eventWatch?.held('clouds'))return null
+  if(!near.length||!camera||!p.basis||p.body||p.h>=ceiling||p.mirror&&!p.godSurvey)return null
   const [e=1,n=.3]=globalThis.atmosphere?.wind?.(near[0].x,near[0].y)||[]
-  const q=p.shoulder,eye=q?{...camera,x:camera.x+q[0],y:camera.y+q[1],z:camera.z+q[2]}:camera
-  return titanAir.layer(p,w,h,near.filter(o=>!o.mover||o.mover.clouds),eye,last,{hidden:haze,wet:sat(c[4]),wind:Math.hypot(e,n)>.2?[e,n]:[1,.3],light})
+  const lights=near.flatMap(o=>o.d<14000?lightsOf(o,last):[]),glow=lights.length?titanEnergy.layer(titanAir.lens(p,w,h,camera),lights,last,{light}):[]
+  if(globalThis.eventWatch?.held('clouds'))return glow.length?glow:null
+  const banks=titanAir.layer(p,w,h,near.filter(o=>!o.mover||o.mover.clouds),camera,last,{hidden:haze,wet:sat(c[4]),wind:Math.hypot(e,n)>.2?[e,n]:[1,.3],light})
+  return glow.length?[...banks||[],...glow]:banks
  }
  // --- At the reins -------------------------------------------------------
  // Close to one, or on its hand, a player can take its place: the stick or
@@ -1622,7 +1864,7 @@ const giants=(()=>{
   o.called=t
   if(!hand){
    notify(busy(o,t)?o.name+' is already on its way':'You call '+o.name)
-   if(!busy(o,t))liveWorld.post([14,o.id,WANTS.indexOf('look'),x,y,m.terrainLevel(x,y),0])
+   if(!busy(o,t))liveWorld.post([14,o.id,WANTS.indexOf('look'),x,y,m.terrainLevel(x,y),1])
    return
   }
   const spot=within(o,t,x,y),way=spot?9:stand(o,t,x,y)
@@ -1654,7 +1896,7 @@ const giants=(()=>{
   }
   driven=o
   return {
-   name:o.name,
+   name:o.name,words:{beam:'beam',volley:'bolts',sphere:'sphere'},
    steer(dt,input){
     const t=t0(),by=ridden(o,t)
     if(!o.hp)return false
@@ -1676,9 +1918,10 @@ const giants=(()=>{
     if(ridden(o,t)!==pilotId||t-asked<.6||last&&t<last.t+moveKinds[last.kind].end-.2)return
     asked=t
     // Both feet stay down while one of them, or both fists, come down.
-    if(kind!=='hammer'&&kind!=='sweep'){rest=t+5;if(go){go=0;post()}}
-    const [x,y,z]=aimed(o,kind)
-    liveWorld.post([14,o.id,WANTS.indexOf(kind),x,y,z,0])
+    const energy=moveKinds[kind].shot
+    if(kind!=='hammer'&&kind!=='sweep'){rest=t+(energy?moveKinds[kind].end-1:5);if(go){go=0;post()}}
+    const [x,y,z,other=0]=energy?sighted(o):aimed(o,kind)
+    liveWorld.post([14,o.id,WANTS.indexOf(kind),x,y,z,other])
    },
    call(){voice(o,camera?.x??o.x,camera?.y??o.y,300,1.4)},
    off(){driven=null;go=0;if(o.hp&&ridden(o,t0())===pilotId)post(true)},
@@ -1688,12 +1931,39 @@ const giants=(()=>{
     if(!third)return [o.face[0]+118*k*cs-x,o.face[1]+118*k*sn-y,o.face[2]+20*k-eye]
     const far=1850*k*Math.max(.6,Math.min(1.7,(s.walkDistance||3.75)/3.75)),n=Math.hypot(f[0],f[1])||1
     // Over the right shoulder, so that its own back is not in the way.
-    const a=o.x-far*f[0]+120*k*f[1]/n,b=o.y-far*f[1]-120*k*f[0]/n
-    let z=o.z+610*k-far*f[2]
+    // While it fires the view swings out, or it would hide its own light.
+    const shot=o.moves.at(-1),q=shot&&moveKinds[shot.kind],u=shot?t0()-shot.t:0,out=q?.shot?smooth(0,1.4,u)*smooth(q.end+1.6,q.end,u):0,off=mix(120,-620*Math.min(1,.62*W/H),out)*k
+    const a=o.x-far*f[0]+off*f[1]/n,b=o.y-far*f[1]-off*f[0]/n
+    let z=o.z+mix(610,1130,out)*k-far*f[2]
     for(const u of [0,.3,.6])z=Math.max(z,m.terrainLevel(mix(a,o.x,u),mix(b,o.y,u))+45*k)
     return [a-x,b-y,z-eye]
    }
   }
+ }
+ // What its energy goes to: another Titan close to the middle of the view, or
+ // the place the player looks at, up to four kilometres away.
+ function sighted(o){
+  let best=null,least=.16
+  const from=o.face
+  for(const q of near)if(q!==o&&q.hp){
+   const c=chest(q),d=Math.hypot(c[0]-from[0],c[1]-from[1]),off=Math.abs(wrap(Math.atan2(c[1]-from[1],c[0]-from[0])-(Math.PI/2-s.yaw)))-300*q.k/Math.max(300,d)
+   if(d<5200&&off<least&&Math.abs(wrap(Math.atan2(c[1]-from[1],c[0]-from[0])-o.yaw))<1.3){least=off;best=[...c,q.id]}
+  }
+  if(best)return best
+  // Where the middle of the picture meets the ground, seen from over its
+  // shoulder or through its eyes. It has to lie in front of its chest.
+  const tilt=Math.max(-1,Math.min(1.2,s.tilt||0)),down=Math.tan(tilt),way=Math.PI/2-s.yaw,cs=Math.cos(way),sn=Math.sin(way)
+  const back=s.third?1850*o.k*Math.max(.6,Math.min(1.7,(s.walkDistance||3.75)/3.75)):0,side=s.third?120*o.k:0
+  const eye=s.third?[o.x-back*Math.cos(tilt)*cs+side*sn,o.y-back*Math.cos(tilt)*sn-side*cs,o.z+610*o.k+back*Math.sin(tilt)]:from
+  const fit=(x,y,z)=>{
+   const d=Math.hypot(x-o.x,y-o.y),w=Math.max(-1.15,Math.min(1.15,wrap(Math.atan2(y-o.y,x-o.x)-o.yaw)))+o.yaw,u=o.x+Math.max(330*o.k,d)*Math.cos(w),v=o.y+Math.max(330*o.k,d)*Math.sin(w)
+   return [u,v,z??m.terrainLevel(u,v)]
+  }
+  for(let d=back+300*o.k;d<back+4000*o.k;d+=60*o.k){
+   const x=eye[0]+d*cs,y=eye[1]+d*sn
+   if(eye[2]-d*down<=m.terrainLevel(x,y))return fit(x,y)
+  }
+  const d=back+4000*o.k;return fit(eye[0]+d*cs,eye[1]+d*sn,Math.min(19000,eye[2]-d*down))
  }
  // What it strikes: the ground the player looks at, as far as its arms go.
  function aimed(o,kind){
