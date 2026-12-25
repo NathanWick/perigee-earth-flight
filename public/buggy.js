@@ -416,7 +416,7 @@ const buggy=(()=>{
     }
     continue
    }
-   parked.push({rover:b,walk:true,body:0,lat,lon,h:0,yaw:b.heading,tilt:0,feet,east,north,jump,v:Math.hypot(east,north),
+   parked.push({rover:b,walk:true,body:globalThis.groundId||0,lat,lon,h:0,yaw:b.heading,tilt:0,feet,east,north,jump,v:Math.hypot(east,north),
     ship:s.ship||{lat:0,lon:0},coasting:true})
   }
   // A seated driver is serialized last. Older records contain only
