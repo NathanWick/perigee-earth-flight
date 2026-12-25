@@ -5,9 +5,13 @@
 globalThis.account=(()=>{
  const store='nmc.account',linkStore='nmc.accountWorlds',oldDeviceStore='nmc.sharedDevice',endpoint='/api/player'
  const query=new URLSearchParams(location.search)
+ // The room everyone at /world shares. The same key is in coop.js.
+ const sharedKey='6e6d63776f72a0000000000000000001'
  let shared=location.pathname==='/world'&&!query.get('sandbox')&&query.get('dev')!=='1'
  // An invitation names its own room, whichever page it was opened from.
- if(shared&&/^#(live)?crew=/i.test(location.hash)){shared=false;history.replaceState(null,'','/'+location.hash)}
+ const invited=location.hash.match(/^#(?:live)?crew=(.*)/i)?.[1].toLowerCase()
+ if(invited===sharedKey&&!query.get('sandbox')&&query.get('dev')!=='1'){shared=true;history.replaceState(null,'','/world')}
+ else if(shared&&invited!=null){shared=false;history.replaceState(null,'','/'+location.hash)}
  const isolated=!!query.get('sandbox')||query.get('dev')==='1',slot=shared?'world':'solo'
  // Personal belongings only. Terrain, water and city state are the room's.
  const belongings=['perigee.gear.v1','perigee.guide.v1','perigee.nudge.v1','perigee.bonds.v1','perigee.rangers.1','perigee.flight13','perigee.crests.v1','perigee.shipLights','perigee.pack.v1','perigee.trials.v1','perigee.loose.v1','perigee.farmCrops']
@@ -313,7 +317,7 @@ globalThis.account=(()=>{
   if(blocked)setTimeout(()=>notify(blocked),1500)
  }
  document.addEventListener('perigeeready',bind)
- return {open,bind,finish,hush,resume(){leaving=false},meet,upload,shared,get arrival(){return arrival},get name(){return signedIn()?me.name:''},get token(){return signedIn()?me.token:''},nameOf:id=>names.get(id),
+ return {open,bind,finish,hush,resume(){leaving=false},meet,upload,shared,room:shared?sharedKey:'',get arrival(){return arrival},get name(){return signedIn()?me.name:''},get token(){return signedIn()?me.token:''},nameOf:id=>names.get(id),
   // A fresh local save is the moment to send one. Hidden pages may not return.
   saved(){if(!leaving&&!busy)upload(document.hidden&&'last').catch(()=>{})},
   show(){choice=null;status('');show();if(!signedIn()){by('accountNewName').value||=me?.name||'';refresh()}}}
