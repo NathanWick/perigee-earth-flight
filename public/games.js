@@ -248,6 +248,8 @@ const games=globalThis.games=(()=>{
    return true
   }
   stop()
+  // What changes the land happens in a world of its own, never in a save.
+  if(globalThis.gameCheck?.ownWorld(game,book)&&!globalThis.ownWorld)return moveOut(game,mode)
   const plan=narration(game,mode);plan.unseen=!!mode.camera
   if(book?.changes?.length){castBook.alter(book);alters=true}
   if((plan.controls||game.sections||game.acts||mode.acts)&&!afoot()){notify('Stand on the ground first');return false}
@@ -269,6 +271,14 @@ const games=globalThis.games=(()=>{
   then=performance.now();if(!timer)timer=setInterval(step,200)
   signals.report('game',()=>({name:game.name}))
   draw();return true
+ }
+ // The game goes along to the temporary world, whoever made it.
+ function moveOut(game,mode){
+  try{sessionStorage.setItem('nmc.ownGame',JSON.stringify({game,mode:mode?.id,by:makers.get(game.id)||'',alone:!gameList.some(g=>g.id===game.id)}))}catch{}
+  const id=globalThis.gamePortal?.idOf(game.id)||game.id
+  notify('Opening a world of its own for this game')
+  ;(globalThis.voyage?.page||globalThis).location.assign('/?world=own&game='+encodeURIComponent(id)+(mode?'&as='+encodeURIComponent(mode.id):''))
+  return true
  }
  // A simulation takes the player to where and when it happened.
  function travelTo(q){
@@ -435,7 +445,7 @@ const games=globalThis.games=(()=>{
  // Which way the body looks, for whatever it does with its hands.
  const facingNow=()=>hold?.view?.from==='above'?hold.facing??s.yaw:s.yaw
  // ---- Sections, buttons, questions and the laws ------------------------------
- let struckBy=false,told=0
+ let told=0
  let laws=null,roused=false,cleared=false,pulled=null,offers=[],waits=new Map()
  const screen=()=>globalThis.gameScreen
  // Everything a section may set, put in force. What it leaves out is the game's.
@@ -557,16 +567,14 @@ const games=globalThis.games=(()=>{
  // The little that a game's actors need to know of the real world.
  const voices=new Map()
  const around={
-  // Disasters of the world, on the path a simulation gives them. `heading`
-  // is a compass course, and so is the wind that the engine answers.
-  strike(o,[x,y]){
-   if(!globalThis.simWorld||!globalThis.worldEvents?.stage)return false
-   struckBy=worldEvents.stage({kind:o.strike,x,y,power:o.power,heading:(o.heading||0)*Math.PI/180,pace:o.pace,wide:o.wide,life:o.life,clock:(from=>()=>told-from)(told)});return struckBy
-  },
-  calm(){if(struckBy)worldEvents.stop();struckBy=false},
-  // Only a storm that is near enough moves a game's things.
-  wind(p,r){
-   const q=struckBy&&alpine.funnel;if(!q||Math.hypot(q[0]-p[0],q[1]-p[1])>90*q[3])return null
+  // The forces of nature (forces.js). `heading` is a compass course.
+  strike:(o,[x,y])=>globalThis.forces?.call({...o,heading:o.heading==null?undefined:o.heading*Math.PI/180,clock:(from=>()=>told-from)(told)},x,y),
+  // Only a storm that is near enough moves a game's things. The wide wind of
+  // a hurricane takes only what says how hard it holds on.
+  wind(p,r,grip){
+   if(!globalThis.forces?.running.length)return null
+   const q=alpine.funnel
+   if(q?Math.hypot(q[0]-p[0],q[1]-p[1])>90*q[3]:grip==null||s.eventStorm?.kind!==9)return null
    return alpine.flow(p[0],p[1],p[2]-r,{tall:2*r,dry:true})?.air||null
   },
   event:o=>globalThis.happenings?.add({...o,by:run?.game.name||''}),
@@ -716,7 +724,7 @@ const games=globalThis.games=(()=>{
   const score=run.vars.score
   if(Number.isFinite(score))best.set(run.game.id,Math.max(best.get(run.game.id)??-Infinity,score))
   // What became of it all stays until the player has read it.
-  shut=run.game.event?Infinity:performance.now()+20000
+  shut=globalThis.ownWorld?Infinity:performance.now()+20000
   chime(...run.over.tone==='good'?[660,880,1175]:[520,390])
   draw()
  }
@@ -734,7 +742,7 @@ const games=globalThis.games=(()=>{
  function unset(over=false){
   // The picture stays as it is under the words at the end.
   if(over){globalThis.vantage?.say('')}
-  else{globalThis.vantage?.clear();around.calm()}
+  else{globalThis.vantage?.clear();globalThis.forces?.calm()}
   if(pulled!=null)physicalBodies.pull=pulled
   pulled=null
   if(cleared&&typeof skyRules!=='undefined')skyRules.set(s,'calm',false,true)
@@ -797,18 +805,19 @@ const games=globalThis.games=(()=>{
    dt.textContent=name;dd.textContent=text;box.append(dt,dd);return box
   }))
   line.textContent=note;line.hidden=!note
-  again.hidden=!over;leave.textContent=run.game.event?over?'More simulations':'Leave':over?'Close':'Leave game'
+  again.hidden=!over;leave.textContent=globalThis.ownWorld&&!run.game.event?'Back to your world':run.game.event?over?'More simulations':'Leave':over?'Close':'Leave game'
   foot.querySelector('span').textContent=hint
  }
  // The storm has been over this land. A new start brings the old one back.
- const replay=()=>{if(run?.game.event)(globalThis.voyage?.page||globalThis).location.reload();else if(run)start(run.game.id,run.mode?.id)}
- again.onclick=replay;leave.onclick=()=>{const sim=run?.game.event;stop();if(sim)(globalThis.voyage?.page||globalThis).location.assign('/simulations')}
+ const replay=()=>{if(globalThis.ownWorld)(globalThis.voyage?.page||globalThis).location.reload();else if(run)start(run.game.id,run.mode?.id)}
+ again.onclick=replay;const away=()=>{const sim=run?.game.event;stop();if(globalThis.ownWorld)(globalThis.voyage?.page||globalThis).location.assign(sim?'/simulations':'/')}
+ leave.onclick=away
  function open(){
   const act=go=>()=>{menu(false);go()}
   const playing=run&&!run.over
   menu(true);$('menu').close()
   itemDial.show({title:'Games',detail:playing?run.game.name+' · '+run.clock()+' left':'Play in this world',exit:()=>menu(false),items:[
-   ...playing?[{name:'Leave game',note:run.game.name,art:art('leave'),choose:act(stop)}]:[],
+   ...playing?[{name:'Leave game',note:run.game.name,art:art('leave'),choose:act(away)}]:[],
    ...run?[{name:playing?'Start over':'Play again',note:run.game.name+(run.mode?' · '+run.mode.name:''),art:art('again'),choose:act(replay)}]:[],
    ...globalThis.gamePortal?[{name:'Games by players',note:'Find one that somebody made',art:art('portal'),choose:()=>gamePortal.open()}]:[],
    ...[...made,...gameList].map(g=>{
