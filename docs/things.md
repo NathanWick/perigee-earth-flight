@@ -47,6 +47,7 @@ Do not write an aim check for a kind. `public/aiming.js` decides what the player
 - `tool` is the one made for a kind. `breaks` says how it comes down, and `wreck` in metro.h draws that.
 - Run `node source/kinds.mjs` after a change. It writes `source/kinds.h` for the engine, so rebuild the wasm too.
 - Animals are rows in `source/ecology.mjs`. `bodyRows` gives each kind of body its `family`, its `build` (where a hit lands) and whether it flies (`fly`: free or short). `hp`, `bite`, `tame` and `pace` sit beside it. All are read from `lifeProfiles`. Whether one swims is `habitatType==='aquatic'`.
+- How fast it goes is a row in `gaitRows` of the same file: its walk and its run in metres a second, from real animals. `source/gaits.h` gives every single one its own pace within that, by age and build. A kind without a row does not pass the check, unless it flies (`wingRows`).
 - Check with `node source/test-kinds.mjs`.
 
 ## Solid shapes
@@ -99,6 +100,15 @@ What a material does in a fire is `burns` in `kinds.materials`. No fire, bomb or
 - The torch asks `things.light(from, dir, length)`, the first thing on a line if it burns, and lights the fire above there.
 - A crater calls `things.impact(x, y, r, token, live)` and the front of an explosion `things.gust()`. A kind that has to follow gives an `impact` or a `gust`. `live` is false while a world loads.
 - Check with `node source/test-burning.mjs`.
+
+## How fast creatures go
+
+Every kind has a natural walk and run, and one card changes both for any of them: God mode, World, Speeds (`public/creature-speeds.js`).
+
+- Animals: `gaitRows`, above. `wildRules.speed(kind, factor)` makes the whole kind do everything that many times faster; a game may set `pace` in its rules for all kinds.
+- Titans that walk: `run` in their row of `public/titan-kinds.js`, times the walk they share. Titans that don't walk offer `hurry(o, by)` in their mover.
+- Anything else that moves gets a place on the card with one `creatureSpeeds.add({...})`; the file says what it takes.
+- The factors belong to the player on this computer. They change no world and no room, where everybody has to see the same steps. Run `node source/test-creature-speeds.mjs`.
 
 ## Titans that don't walk
 
