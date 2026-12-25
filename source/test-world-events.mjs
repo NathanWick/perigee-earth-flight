@@ -26,7 +26,7 @@ const api=Function('path','ctx','s','$','alpine','motionFx','trail','forge','fie
 `)(path,display,s,$,{height:()=>m.terrainLevel(...next),local:()=>next,hydro:()=>hydro,belowRock:()=>buried},
  {epicentre(){quakes++}},{eventHit(){hits++}},{godEdit(x,y,r,op){changes++;craters.push([x,y,r]);return m.edit(x,y,r,op)}},craft,Object.assign(Object.create(Math),{random:()=>roll}),sounds)
 // Fire is its own system. Load the real one, driven by the same clock.
-globalThis.wildfire=Function('alpine','forge','room','notify',readFileSync('public/wildfire.js','utf8')+'\nreturn globalThis.wildfire')(
+globalThis.wildfire=Function('alpine','forge','room','notify',readFileSync('public/matter.js','utf8')+'\n'+readFileSync('public/wildfire.js','utf8')+'\nreturn globalThis.wildfire')(
  {hydro:()=>hydro},{godEdit(x,y,r,op){changes++;return m.edit(x,y,r,op)}},'',text=>{if(!quiet)throw new Error(text)})
 let quiet=false
 const select=()=>api.select((api.index+1)%api.options().length)

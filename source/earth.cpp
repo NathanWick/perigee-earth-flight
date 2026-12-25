@@ -1349,6 +1349,7 @@ void groundFace(const Grid &a,const Grid &b,const Grid &c){
 // canopy estimate and the measured crowns of the surrounding plots.
 struct Tone{V base,diffuse;};
 struct Sample {int x,y;U rev,flow;float z,until,canopy,season,depth,cover;Surface material;float bed;WaterPaint ground;runoff::Sample water;U excluded;runoff::Bed column;bool regional;float local,declination;U trees,edit,event;int reclaimed;Tone tone[3];B tones;int pass;bool field;float steep,gx,gy,crest;};
+#include "matter.h"
 #include "ground.h"
 #include "regolith.h"
 float planet::ground(float x,float y){
