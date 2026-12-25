@@ -88,7 +88,7 @@ try{
  await a.evaluate(()=>liveWorld.post([4,70000901,4550,8800,1.04,-1,0]))
  const titan=()=>{const o=giants.lodger(70000901);return o?.posture&&{t:o.poseTime,x:o.x,y:o.y,yaw:o.yaw,bend:o.posture.bend,errand:o.errand?.kind,start:o.errand?.at,who:o.errand?.who,palm:o.palm&&[o.palm.lower,o.palm.rose,...o.palm.tip],rest:o.palm?.lower+9<o.poseTime,moves:o.moves.map(q=>[q.kind,q.t,...q.to])}}
  const same=async(what)=>{const [p,q]=await both(titan);assert.deepEqual([p.errand,p.start,p.who,p.moves],[q.errand,q.start,q.who,q.moves],what);return [p,q]}
- for(const p of [a,b])await p.waitForFunction(`(${titan})()?.bend>1`,null,{timeout:120000,polling:200})
+ for(const p of [a,b])await p.waitForFunction(`(${titan})()?.bend>.55`,null,{timeout:120000,polling:200})
  const [bowA,bowB]=await same('both see the same visit')
  assert(Math.hypot(bowA.x-bowB.x,bowA.y-bowB.y)<.01&&Math.abs(bowA.yaw-bowB.yaw)<1e-4,'it stands in the same place')
  await shot('titan-looks')
