@@ -60,6 +60,31 @@ for(const [name,q] of Object.entries(events)){
   assert.equal(moved,0,name+' '+k+' settles on the exact surface, not '+moved+' stale coordinates')
  }
 }
+// A slow computer surveys the far rings long after the near ones. The seam
+// between them is a slope then, never a row of spikes.
+{
+ start()
+ const at=[-1100000,0],eye=[at[0],at[1]-150,60],z=m.terrainLevel(eye[0],eye[1])
+ for(let i=0;i<20;i++)frame(eye,z)
+ assert.equal(m.startSurge(...at,5,1,700),1);assert.equal(m.feedSurge(60),1)
+ // Triangles that lean more than 25 degrees, in the view's own axes.
+ const spikes=a=>{
+  let steep=0
+  for(let t=0;t+11<a.length;t+=12){
+   const [u,v]=[4,8].map(q=>[0,1,2].map(d=>a[t+q+d]-a[t+d])),n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],l=Math.hypot(...n)
+   if(l&&Math.max(Math.abs(n[1]*.866-n[2]*.5),Math.abs(n[1]*.866+n[2]*.5))/l<.9)steep++
+  }
+  return steep
+ }
+ // A start below nothing means that the last drawing of it stays.
+ let near
+ for(let i=0;i<300;i++){
+  frame(eye,z,false,true,1/20)
+  if(land[2]>=0)near=new Float32Array(m.memory.buffer,m.geometry()+land[2]*16,land[3]*4).slice()
+  for(let k=0;k<4;k++)m.waterSlice(64)
+ }
+ assert(near.length>40000&&spikes(near)<20,'the flood stands in '+spikes(near)+' spikes')
+}
 // Pausing freezes the saved wave. Resuming finishes with the same water.
 const saved=()=>{const out=[];for(let k=0;k<8;k++){const n=m.saveWater(k);if(!n&&!k)return null;out.push(new Uint32Array(m.memory.buffer,m.waterPort(),n*8).slice())}return out}
 const surface=(x,y,r)=>{const out=[];for(let i=-r;i<=r;i+=4)for(let j=-r;j<=r;j+=4)out.push(m.terrainLevel(x+i,y+j));return out}

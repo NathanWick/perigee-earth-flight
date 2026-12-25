@@ -1640,6 +1640,11 @@ void ringNodes(const Ring &r){
    auto lo=terrainNode(level+1,(ix-u)/2,(iy-v)/2,step*2,paint);
    auto hi=terrainNode(level+1,(ix+u)/2,(iy+v)/2,step*2,paint);
    node=blendNode(node,blendNode(lo,hi,.5f),factor);
+  }else if(factor>0&&waterPass::live&&waterPass::bandOf(level)!=waterPass::bandOf(level+1)){
+   // The parent's water is surveyed less often. If only the nodes between
+   // its corners moved over to it, a rising flood would stand in spikes here.
+   auto far=terrainNode(level+1,ix/2,iy/2,step*2,paint);
+   if(far.z!=node.z)node=blendNode(node,far,factor);
   }
   float z=node.z,bed=node.depth;V color=node.color;
   if(bed>0&&d<78&&h<108){
