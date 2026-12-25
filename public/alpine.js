@@ -2205,8 +2205,6 @@ const alpine=(()=>{
   globalThis.rainTrial?.attach(gl,!!rainChip)
   gl.useProgram(program)
   function drawRain(p,w,h){
-   // Under the deck of a ship it stays dry (decks.js).
-   if(globalThis.decks?.covered&&!s.climb)return
    if(!rainChip?.draw({axes:config.subarray(7,16),focal:[2*h/(p.fov*w),2/p.fov],more:rainTrial.more}))return
    gl.useProgram(program);gl.bindVertexArray(vao)
   }
@@ -4125,6 +4123,8 @@ const alpine=(()=>{
   m.diveView?.(+p.diveView)
   if(typeof metro!=='undefined')metro.tend(p,renderX,renderY)
   m.waterEye(p.diveView?0:eyeDepth(p))
+  // Under the deck of a ship it stays dry (decks.js).
+  m.rainRoof?.(+!!(p.walk&&globalThis.decks?.covered&&!s.climb))
   // The comparison rains only in the picture. The world stays as it is.
   if(globalThis.rainTrial?.testing==='rain'){config[4]=1;config[134]=3;config[244]=5}
   if(renderer){

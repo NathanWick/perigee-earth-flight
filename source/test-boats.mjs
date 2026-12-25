@@ -103,4 +103,12 @@ function basin(o={}){
  const [far,down]=run(907,-2932);assert(far>60&&down>15,'down the valley: '+far+' m, '+down+' m lower')
  assert(run(3600,-140)[0]>20)
 }
+// The words of a record: the guide's own example is right, and mistakes are named.
+{
+ const guide=read('docs/games.md','utf8'),part=guide.slice(guide.indexOf('## Boats, and')).split('```')[1].replace(/^js/,''),record=(0,eval)('({'+part+'})')
+ const game=change=>{const g=structuredClone({id:'flood',name:'Flood',note:'A boat waits',intro:'Wait for the water',solo:true,minutes:5,vars:{score:0},show:[['Score','{score}']],results:[{title:'Score',text:'{score}'}],modes:[{id:'one',name:'One',note:'Alone'}],...record});change?.(g.scene.kinds.ark,g);return gameCheck.check(g,['Red deer'])}
+ assert.deepEqual(game(),[]);const wrong=(change,word)=>assert(game(change).some(q=>q.includes(word)),word+': '+game(change))
+ wrong(k=>k.floats=40,'floats');wrong(k=>k.steer.speed=900,'speed');wrong(k=>k.sail=1,'unknown field sail');wrong(k=>k.look='crate','aboard needs a model');wrong(k=>k.fixed=true,'something fixed')
+ wrong(k=>{k.berths=[[0,0,0,0]];delete k.holds},'berths');wrong((k,g)=>g.narrator.setup.start[1].aboard='raft','aboard')
+}
 console.log('Floating, floods, floors, berths, steering and a real tsunami passed')

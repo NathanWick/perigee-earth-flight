@@ -471,6 +471,9 @@ const games=globalThis.games=(()=>{
   if(!run||run.over||run.asking||!penned())return screen()?.offer([])
   if(mine(steered()))offers.push({a:{id:'letgo'},go:()=>mounts.off(),name:'Let go'})
   if(run.mode?.camera)return screen()?.offer(run.mode.camera.seats?[{name:'Change view',key:typeof pad!=='undefined'&&pad.using?pad.legend('X'):'E'}]:[],reseat)
+  // Where a game takes the keys away, its boats are boarded by a button of its
+  // own. It comes first, on the key that boards one everywhere else.
+  if(!steered()){const o=hosts(false).map(o=>({o,d:o.gap})).filter(q=>q.d<4||q.o.on).sort((a,b)=>a.d-b.d)[0]?.o;if(o)offers.push({a:{id:'steer'},go:()=>mounts.take(Object.assign(o,{kind:'actor'})),name:'Steer '+o.name})}
   const look=facingNow()
   for(const a of run.acts){
    if(offers.length===4)break
@@ -478,8 +481,6 @@ const games=globalThis.games=(()=>{
    if(a.near&&!o)continue
    offers.push({a,o,name:run.fill(a.name,o?cast.about(o):{})})
   }
-  // Where a game takes the keys away, its boats are boarded by a button of its own.
-  if(offers.length<4&&!steered()){const o=hosts(false).map(o=>({o,d:o.gap})).filter(q=>q.d<4||q.o.on).sort((a,b)=>a.d-b.d)[0]?.o;if(o)offers.push({a:{id:'steer'},go:()=>mounts.take(Object.assign(o,{kind:'actor'})),name:'Steer '+o.name})}
   const letters={0:'A',1:'B',2:'X',3:'Y',12:'↑'}
   screen()?.offer(offers.map((q,i)=>({name:q.name,key:typeof pad!=='undefined'&&pad.using?pad.legend(letters[buttons()[i]]):keys[i].slice(3)})),i=>perform(i))
  }
