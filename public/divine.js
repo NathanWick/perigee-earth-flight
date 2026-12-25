@@ -283,7 +283,7 @@ globalThis.divine=(()=>{
  }
  const smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a));return t*t*(3-2*t)}
 
- function cast(name){action=name;start=now();sign='';nextSign=start+9;globalThis.instruments?.buzz('pump')}
+ function cast(name){action=name;start=now();sign='';nextSign=start+9;globalThis.instruments?.buzz('pump');globalThis.signals?.report('power',()=>({name}))}
  function move(x,y){dx=x;dy=y;lastInput=now()}
  // God mode brackets each frame, so the layer clears whenever nothing drew.
  function begin(){drawn=false;load()}

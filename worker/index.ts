@@ -9,6 +9,7 @@ import { release } from './release.js'
 import playerTables from '../drizzle/0003_players.sql?raw'
 import { plays } from './plays.js'
 import playTable from '../drizzle/0005_play_time.sql?raw'
+import visitTable from '../drizzle/0011_visits.sql?raw'
 import { fixes } from './fixes.js'
 import fixTables from '../drizzle/0004_fix_requests.sql?raw'
 import gameTable from '../drizzle/0006_made_games.sql?raw'
@@ -19,7 +20,7 @@ import { species } from './species.js'
 import { publicGames } from './public-games.js'
 import publicTables from '../drizzle/0007_public_games.sql?raw'
 import castTables from '../drizzle/0009_casts.sql?raw'
-import everybodyTable from '../drizzle/0011_everybody.sql?raw'
+import everybodyTable from '../drizzle/0013_everybody.sql?raw'
 import { casts } from './casts.js'
 import { rehearsal } from './everybody.js'
 import dinosaurs from '../public/casts/dinosaurs.json?raw'
@@ -66,7 +67,7 @@ export default {
    return sync(request,env.DB)
   }
   if(path==='/api/player')return players(request,env.DB,playerTables)
-  if(path==='/api/play')return plays(request,env.DB,[playerTables,playTable])
+  if(path==='/api/play')return plays(request,env.DB,[playerTables,fixTables,playTable,visitTable])
   if(path==='/api/builds'||path.startsWith('/api/builds/'))return builds(request,env.DB,[playerTables,fixTables,buildTable])
   if(path==='/api/version')return Response.json(release(shell),{headers:{'cache-control':'no-store'}})
   if(path==='/api/fix')return fixes(request,env,fixTables+'\n--> statement-breakpoint\n'+gameTable,Date.now(),animals)
