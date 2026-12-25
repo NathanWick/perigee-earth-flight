@@ -10,6 +10,15 @@
 - Speed: `node source/bench-casts.mjs`. On 2026-12-25 a raptor from a record took 223 µs to draw close by, an elk 255 and a wolf 266. The horned and plated ones took 310 and 370, an elephant 295. 120 fighting characters take .45 ms a step.
 - Not done: image files and recorded sounds in a cast, water and flying gaits, the built-in animals as records, remembering learnt abilities (that would change saves: ask Nathan). Not tried: a real graphics card, a phone, co-op.
 
+## The public list of games
+
+- `/games` (`worker/games-page.js`, `source/games-page.html`, `public/home/games.*`) lists games and takes new ones. `/api/games` (`worker/public-games.js`, table in `drizzle/0007_public_games.sql`) checks, adds, changes, reports and removes them. Instructions for people and AI agents: `docs/games-api.md`, served as `/games/guide.md` with parts of `docs/games.md`. `/llms.txt` points there.
+- A game is data that `public/game-check.js` knows, in the browser and on the server. Nothing a stranger sends runs as code. A new field needs a line in the check, in `docs/games.md` and a test.
+- Limits stand in `limits`. Four reports from different people hide a game. The owner's linked computers can hide or delete one.
+- `public/game-screen.js` draws the buttons, bars and talk box of a game, `public/game-blasts.js` its explosions, `public/game-portal.js` starts games by link and lists them on the wheel.
+- Sections, buttons, questions, a game's own camera and physics are played by `games.js` (`apply`, `enter`, `laws`). `games.before(s)` is the player as they were before the game, and `worlds.js` saves that one.
+- `urge` puts a priority into an actor's own list (`game-cast.js`) or into a real animal's through `wildRules.rally`. When the engine has one list for every NPC, only that verb changes, not the format.
+
 ## Input delay
 
 - A press acts in the frame that reads it, and the picture of that frame shows it. All that is left is the wait for the next picture of the screen, then the browser, the graphics chip and the screen itself.
@@ -19,14 +28,6 @@
 - Look-ahead work (`surveyAhead` in alpine.js) runs after the frame through `surveyLater`: a browser shows a picture only when the frame's work is over. Don't add spare work inside the frame.
 - Left to wait on purpose, because one button does two things: L1 and R1 act on release, R3 waits 110 ms, L3 in the air acts on release (a hold is the slam), and X with something in hand sets it down after the double-tap time.
 - Measure: `node source/bench-input.mjs [another build's public folder]`. Test: `node source/test-glide.mjs`.
-## The public list of games
-
-- `/games` (`worker/games-page.js`, `source/games-page.html`, `public/home/games.*`) lists games and takes new ones. `/api/games` (`worker/public-games.js`, table in `drizzle/0007_public_games.sql`) checks, adds, changes, reports and removes them. Instructions for people and AI agents: `docs/games-api.md`, served as `/games/guide.md` with parts of `docs/games.md`. `/llms.txt` points there.
-- A game is data that `public/game-check.js` knows, in the browser and on the server. Nothing a stranger sends runs as code. A new field needs a line in the check, in `docs/games.md` and a test.
-- Limits stand in `limits`. Four reports from different people hide a game. The owner's linked computers can hide or delete one.
-- `public/game-screen.js` draws the buttons, bars and talk box of a game, `public/game-blasts.js` its explosions, `public/game-portal.js` starts games by link and lists them on the wheel.
-- Sections, buttons, questions, a game's own camera and physics are played by `games.js` (`apply`, `enter`, `laws`). `games.before(s)` is the player as they were before the game, and `worlds.js` saves that one.
-- `urge` puts a priority into an actor's own list (`game-cast.js`) or into a real animal's through `wildRules.rally`. When the engine has one list for every NPC, only that verb changes, not the format.
 
 ## Animals on the maps
 
@@ -509,7 +510,7 @@ its own starts with the last choice. The shared world never takes a player's sky
 ## Build 275 · Smoke, fallout and storms last 10 to 30 minutes
 
 - `lifetime(kind,g)` in `public/atmosphere.js` still holds every length, in seconds of world clock: smoke 5 to 30 minutes by power, ash and fallout 18 to 30, a tornado's cloud 20. This replaces the shorter times of build 270.
-- Dry smoke drifts with a small share of the wind (`linger`) and widens for its whole life, quickly at first (`spreadTime`). Each plume stays one small record in the save.
+- Dry smoke drifts with a small share of the wind (`linger`) and widens for its whole life. How wide and how thin comes from `matter.gas` in `public/matter.js`, the one rule for every gas: `wider(f)` for its size, `depth(load, f)` and `veil(depth)` for its opacity. What it holds is shared over the area, so nothing gets more smoke by growing. A puff whose size something else decides (flames, blows, landing jets) asks `seen(depth, from, now, load)`. Water clouds are not part of it, they thin by raining. Check with `node source/test-gas.mjs`. Each plume stays one small record in the save.
 - `thin()` keeps wide smoke cheap. One plume may cover `plumeShare` screens and all smoke together `smokeShare`. Above that, cards ease out one by one and the rest get denser. When the sky holds `dryLimit` plumes, the oldest fades over `leaveTime` instead of blinking away.
 - A called haboob arrives at full speed, stands over the player between `inside` and `outside` at `stay` metres a second, then lifts at full speed (`haboobPath` in `public/physics.js`). Shared rooms keep the old single-speed path, so every version agrees there. A tornado from the weather menu lasts 15 minutes, one from the events menu 10.
 - Falling ash is laid down at most every 8 minutes, because each time redraws the ground.
@@ -765,6 +766,7 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 - The engine still draws stumps, axe cuts and the trunks of cut, falling and carried trees. In `tend` in trees.js, empty squares are filled in order of how deep they lie inside the reach of their layer, not by plain distance, or the wide far squares starve in fast flight. It hands over their branches as poses (`standCrowns`). A pose keeps the root where the tree grew, which can be far away once it is carried: ask `middle` in trees.js where it is now, for anything that depends on view or distance. `trunk` in stand.h and `trunk` in `kinds` are the same numbers: change them together.
 - Fallen leaves leave twigs. Every leaf card has its own moment in autumn, and turns into a spray of bare twigs in place (`twiggy`), so a crown keeps its size all year. Dead and burnt trees drop the cards. Far pictures exist in four states (`state`: in leaf, half shed, bare, dead), and a model settles on the state of its picture (`settle`, `worn`) well before the picture takes over. Pictures are taken when a tree first needs one, and reused when the season turns (`show`, `clear`).
 - A picture stores the model's own brightness, leaf values up from .52 and wood values down from .48, so blending never turns one into the other. Twigs are finer than its pixels: the edge in the card shader keeps a bare crown as full as the model, and depends on size and on the angle from above. After a change compare oak, birch and beech from the side and from above at 75, 100 and 150 pixels.
+- No dots on leaves. Leaves come and go tuft by tuft (`tuft`, fixed to the leaf), and a far picture arrives lump by lump before the model leaves. A pattern fixed to the pixels (`weave`) looks like grain on a crown, so on leaves it is only for new squares fading in. `leafLight` calms light and dark within a spray the fewer pixels it covers and keeps the average, in models and pictures alike. `rich` sets how deep leaf colours are. Leaves look at the sun's shadow in three places, so the shade inside a crown is gradual.
 - Nothing about a tree may depend on which way the player looks. `outlook` in things.js keeps the chase lens out of trunks, posts and rocks, and `clearance` is the plain sum behind it: it must stay smooth in every direction, or a turn jumps (source/test-things.mjs). `steady` in alpine.js lets the size of trees follow the adaptive resolution slowly. In trees.js `full_` lets the sprays of a limb go bare one by one, tuft by tuft, and `clear_` fades a trunk that the lens stands in.
 - `trunkAt` in canopy.h gives the centre and bark radius of a trunk at any height, from the same numbers. The axe aims through `trunkAim` in camp.h, which uses it: a new trunk shape needs no other change. `tally` in camp.js adds up the blows on a tree, wherever they land, and `cutResistance` says how many it takes. Run `node source/test-chopping.mjs`.
 - `barkPaint` paints the bark of all kinds once at the start, on the graphics card. Trunks, axe cuts, falling and lying trees, stumps and logs all wear it through `barkInk`. For wood that the engine draws, `lay` hands alpine.js the axis of the nearest trunks (alpha code 78), so the bark stays put from the first cut to the ground. `stand::wrap` writes the place on the bark into the low colour bits of a cut log (alpha code 79). `bonds::recolor` keeps those bits.
