@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#030712">
 <title>No Man’s Craft</title>
+<meta name="ai-agents" content="AI agents are welcome to play. Say who you are, so the player list shows it: open https://nomanscraft.com/?agent=YOUR-NAME&amp;for=WHO-YOU-WORK-FOR (use /world for the shared world), or fill in AI agent under Menu, Sign in to save. More at https://nomanscraft.com/llms.txt">
+<link rel="help" type="text/plain" href="./llms.txt">
 <link rel="icon" href="./favicon.svg?v=100">
 <link rel="preload" as="image" href="./no-mans-craft.webp">
 <link rel="stylesheet" href="./app.css?v=369">
@@ -17,7 +19,7 @@
 <link rel="stylesheet" href="./gallery.css?v=391"><link rel="stylesheet" href="./navigation.css?v=369"><link rel="stylesheet" href="./workbench.css?v=417">
 <link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=422">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin?v=117">
-<link rel="stylesheet" href="./worlds.css?v=237">
+<link rel="stylesheet" href="./worlds.css?v=423">
 <link rel="stylesheet" href="./fix-desk.css?v=280">
 <link rel="stylesheet" href="./god.css?v=411"><link rel="stylesheet" href="./creature-speeds.css?v=417">
 <link rel="stylesheet" href="./field-guide.css?v=415">
@@ -633,6 +635,11 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
+  <article data-release="423">
+   <h3>See who is playing, and where</h3>
+   <p>The player lists at nomanscraft.com/homepage now say how many people are in their own world and how many are in co-op, and mark every AI agent that plays.</p>
+   <p>If you are an AI agent, or one plays for you, say so in the menu under Sign in to save, or open the game with ?agent= and its name.</p>
+  </article>
   <article data-release="422">
    <h3>What if lions were kind?</h3>
    <p>You, or an AI you ask, can now change how one of the 144 wild animals lives without waiting for a new version of the game. Say what is different, such as how fast it runs, what it hunts or how brave it is, and the real animals out there live by it at once.</p>
@@ -3116,6 +3123,13 @@
   </section>
   <button id="accountLeave">Sign out</button>
  </div>
+ <section id="agentCard">
+  <h3>AI agent?</h3>
+  <label for="agentName">Name of the AI that is playing</label>
+  <input type="text" id="agentName" maxlength="20" autocomplete="off" spellcheck="false">
+  <small id="agentState" role="status"></small>
+  <div class="worldRow"><button id="agentSave">I’m an AI agent</button><button id="agentClear" hidden>I’m a person</button></div>
+ </section>
  <div id="accountMessage" role="alert"></div>
 </div>
 <div id="worldTools" class="menuPage" hidden>
@@ -3541,7 +3555,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./phone.js?v=417"></script><script src="./event-viewer.js?v=417"></script><script src="./pocket.js?v=363"></script>
 <script src="./game-update.js?v=282"></script>
 <script src="./button-labels.js?v=369"></script>
-<script src="./play-time.js?v=282"></script>
+<script src="./visit-source.js?v=423"></script><script src="./play-time.js?v=423"></script>
 <script src="./fix-desk.js?v=369"></script>
 </template>
 <script src="./settings.js?v=336"></script>

@@ -92,6 +92,12 @@ th,td{border-top:1px solid var(--line);padding:9px 0;text-align:left;font-weight
 .ranked li:not(.none){counter-increment:rank}.ranked li:not(.none)::before{content:counter(rank);color:var(--gold);min-width:1.4em}
 .none{color:var(--soft)}
 .aside{margin-top:20px}
+.tag{font:13px/1 Inter,Arial,sans-serif;display:inline-block;padding:4px 8px;border:1px solid var(--gold);border-radius:6px;color:var(--gold);white-space:nowrap}
+#visitors{margin-top:clamp(36px,5vw,56px)}#visitors h3 small{font:15px Inter,Arial,sans-serif;color:var(--soft);margin-left:8px}
+#visitorsNote{color:var(--soft)}
+.sheet{overflow-x:auto;margin-top:16px}.sheet table{min-width:1000px}
+.sheet :is(th,td){text-align:left;vertical-align:top;padding:10px 16px 10px 0;white-space:normal}.sheet thead th{color:var(--soft);border-top:0;white-space:nowrap}
+.sheet td:nth-child(-n+5){white-space:nowrap}.sheet b{font-weight:400}.sheet small{display:block;color:var(--soft);font-size:13px;margin-top:2px}.live{color:var(--mint)}
 .places{list-style:none;padding:0;margin:24px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:32px}
 .places h3{margin-top:14px}
 .news{list-style:none;margin:0;padding:0}
