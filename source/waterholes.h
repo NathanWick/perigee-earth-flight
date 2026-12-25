@@ -47,7 +47,7 @@ void review(Agent &o,int t){
  bool water=o.action==SeekWater||o.action==Drink;
  int task=water?1:o.foodVisit&&o.action==Roam?2:0;
  float d=dist(o.x-o.gx,o.y-o.gy);
- if(!task||o.task!=task||d<.25f||d<o.remaining-mn(.14f,mx(.012f,o.desire))){
+ if(!task||o.task!=task||o.action==Drink||d<.25f||d<o.remaining-mn(.14f,mx(.012f,o.desire))){
   o.task=task;o.remaining=d;o.progressAt=T;
  }
  bool blocked=task&&T-o.progressAt>4;
