@@ -569,11 +569,12 @@ function landingDust(p,pen=ctx){
   const [u,v,d]=toBasis(p.basis,[eye[0]+dx,eye[1]+dy,dz+lift-p.h])
   if(d<1.4||Math.abs(u)>d*(W/f*.5+.62)||Math.abs(v)>d*1.15)continue
   const k=f/d,cx=W*.5+k*u,cy=H*.5-k*v
-  const fade=power*light*(burst?smooth(0,.07,age):smooth(0,.14,phase)*(1-smooth(.32,1,phase)))
+  const open=.98+phase*3.1+age*.62
+  const fade=power*light*(burst?smooth(0,.07,age):smooth(0,.14,phase))*(grit?1-smooth(.32,1,phase):matter.gas.seen(7,.98,open,1-phase**3))
   if(grit){
    pen.globalAlpha=.85*fade*(1-smooth(0,.44,age));pen.fillRect(cx,cy,Math.max(1,k*.041),Math.max(1,k*.028))
   }else{
-   const r=k*(.98+phase*3.1+age*.62),ry=r*(airless?.16:smoke?.65:burst?.31:.36)
+   const r=k*open,ry=r*(airless?.16:smoke?.65:burst?.31:.36)
    // Ground contact stays low. Smaller wisps roll over the leading edge.
    if(smoke){
     const turn=phase*5+i+age*1.7

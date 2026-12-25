@@ -520,7 +520,7 @@ globalThis.wildfire=(()=>{
     const u=(time*.11+c.spin+j/count)%1,up=tall*.75*Math.min(1,force*2)+rise*u,drift=up*.05
     const roll=2.4*Math.sin(c.spin*3+u*7+j)
     const x=c.x+wx*drift+roll,y=c.y+wy*drift+roll*.6,z=c.z+up,r=(2.4+10*u)*wide*(c.trees.length?1:.6)*Math.sqrt(far)*(.6+.4*far)
-    const alpha=amount*(c.trees.length?.46+.05*far:.26)*(1+.2*ramp(350,650,d))*Math.min(1,u*7)*(1-u)**1.2
+    const alpha=amount*(1+.2*ramp(350,650,d))*Math.min(1,u*7)*matter.gas.seen(c.trees.length?1.7+.3*far:.8,2.4,2.4+10*u,1-u**3)
     // One colour turns into the next. A sudden change reads as a jump.
     const warm=ramp(.24,.1,u)*ramp(.25,.5,force),pale=ramp(.4,.6,u)
     put(x,y,z,r,alpha*warm,'warm')

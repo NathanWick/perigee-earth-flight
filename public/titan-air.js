@@ -137,7 +137,7 @@ globalThis.titanAir=(()=>{
     for(let i=0;i<9;i++){
      const age=breath-.24*i;if(age<0||age>5)continue
      const f=rand(i+seed),g=rand(i+seed+30),go=1-(1-age/5)**2,out=(30+230*go)*k,off=(f-.5)*(30+110*go)*k
-     add(i,o.face[0]+ax/n*out-ay/n*off,o.face[1]+ay/n*out+ax/n*off,o.face[2]+((g-.6)*50*go-46-60*go)*k,(14+(48+26*f)*go)*k,.8,.4*smooth(0,.5,age)*smooth(5,1.5,age),true)
+     add(i,o.face[0]+ax/n*out-ay/n*off,o.face[1]+ay/n*out+ax/n*off,o.face[2]+((g-.6)*50*go-46-60*go)*k,(14+(48+26*f)*go)*k,.8,.6*smooth(0,.5,age)*matter.gas.seen(6,14,14+(48+26*f)*go,1-(age/5)**3),true)
     }
    }
   })
@@ -183,12 +183,13 @@ globalThis.titanAir=(()=>{
   }
   for(const q of hits.slice(-(light?4:9))){
    const age=t-q.t,long=q.air?9:7;if(age<0||age>long||q.k<.45)continue
-   const k=Math.min(1.7,q.k),seed=q.t*7.31%997,open=1-Math.exp(-age*1.5),fade=smooth(0,.12,age)*smooth(long,long*.3,age),go=age*age/(age+4),n=light?4:q.air?11:9
+   const k=Math.min(1.7,q.k),seed=q.t*7.31%997,open=1-Math.exp(-age*1.5),fade=.95*smooth(0,.12,age),still=1-(age/long)**2,go=age*age/(age+4),n=light?4:q.air?11:9
    for(let i=0;i<n;i++){
     const f=rand(seed+i),g=rand(seed+i+31),l=rand(seed+i+67)
     // On the skin it sprays back and to the sides. On the ground it rolls out.
     const a=q.air?q.a+Math.PI+(f-.5)*4.4:TAU*(i+.6*f)/n,out=(q.air?50+210*g:q.r+150*g)*open*k,drop=q.air?(90*l-30)*open-9*go*(.5+l):20+30*l
-    add(i,q.x+Math.cos(a)*out+wx*22*go,q.y+Math.sin(a)*out+wy*22*go,q.z+drop*k,(44+(82+80*l)*open+9*go)*k,q.air?.86:.5,(.5+.4*g)*fade)
+    const wide=44+(82+80*l)*open+9*go
+    add(i,q.x+Math.cos(a)*out+wx*22*go,q.y+Math.sin(a)*out+wy*22*go,q.z+drop*k,wide*k,q.air?.86:.5,fade*matter.gas.seen(6+5*g,44,wide,still))
    }
   }
   for(const o of titans){
@@ -196,7 +197,7 @@ globalThis.titanAir=(()=>{
    const k=o.k,top=Math.max(480*k,o.face?o.face[2]-o.z:980*k),n=light?5:14
    for(let i=0;i<n;i++){
     const u=t/11+rand(i*3.1),at=u-Math.floor(u),s=i*13+97*(Math.floor(u)%50),a=TAU*rand(s+1),ring=(70+170*rand(s+2))*k,go=360*at**1.3*k
-    add(i,o.x+Math.cos(a)*ring+wx*go,o.y+Math.sin(a)*ring+wy*go,o.z+top*(.62+.2*rand(s+3))+230*at*k,(44+170*at)*k,.95,sore*(.5+.45*rand(s+4))*smooth(0,.12,at)*smooth(1,.45,at))
+    add(i,o.x+Math.cos(a)*ring+wx*go,o.y+Math.sin(a)*ring+wy*go,o.z+top*(.62+.2*rand(s+3))+230*at*k,(44+170*at)*k,.95,sore*(.5+.45*rand(s+4))*smooth(0,.12,at)*matter.gas.seen(12,44,44+170*at,1-at*at))
    }
   }
   return puffs.length?puffs:null
