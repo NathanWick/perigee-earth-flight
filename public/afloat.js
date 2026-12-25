@@ -78,7 +78,7 @@ globalThis.afloat=(()=>{
  // The same box for whoever else meets it (bodies.js). Compass heading there.
  function outline(a){
   const b=a.body,[x,y]=place(b,a.p,...b.mid),k=Math.tan(b.pitch),l=Math.tan(b.roll)
-  return {x,y,yaw:Math.PI/2-b.yaw,length:b.L,width:b.W,z:a.p[2]+k*b.mid[0]+l*b.mid[1],low:b.box.keel,high:b.box.top,pitch:k,roll:l}
+  return {x,y,yaw:Math.PI/2-b.yaw,length:b.L,width:b.W,reach:Math.hypot(b.L,b.W),z:a.p[2]+k*b.mid[0]+l*b.mid[1],low:b.box.keel,high:b.box.top,pitch:k,roll:l}
  }
  // One step. `helm` is what a rider or its own mind wants: forward and side
  // from -1 to 1, or `way`, a course to turn to.

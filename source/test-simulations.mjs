@@ -156,7 +156,7 @@ const ask=async(path='',{method='GET',files=own,base=DB}={})=>{const r=await sim
 // The page has every one with its roles, facts and sources, as text.
 {
  const evil=JSON.parse(own.tristate);evil.event.name='<script>"x"';const shell=read('source/simulations-page.html','utf8')
- const page=simulationsPage(shell,own);for(const part of ['simulations/tristate?as=walk','simulations/tristate?as=watch','weather.gov','18 March 1925'])assert(page.includes(part),part)
+ const page=simulationsPage(shell,own);for(const part of ['simulations/tristate?as=walk','simulations/tristate?as=watch','weather.gov','18 March 1925','6 August 1945 ·','17 March 1953'])assert(page.includes(part),part)
  assert(!simulationsPage(shell,{tristate:JSON.stringify(evil)}).includes('<script>"'))
 }
 console.log('Simulations: records, playing with and without the player, a camera nobody notices, tables, API and page passed')

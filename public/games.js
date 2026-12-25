@@ -252,13 +252,14 @@ const games=globalThis.games=(()=>{
   }
   stop()
   // What changes the land happens in a world of its own, never in a save.
-  if(globalThis.gameCheck?.ownWorld(game,book)&&!globalThis.ownWorld)return moveOut(game,mode)
+  if(globalThis.gameCheck?.ownWorld(game,book)&&(!globalThis.ownWorld||landOf(game)!==(globalThis.blankLand||0))||globalThis.blankLand&&!landOf(game))return moveOut(game,mode)
   const plan=narration(game,mode);plan.unseen=!!mode.camera
   if(book?.changes?.length){castBook.alter(book);alters=true}
   if((plan.controls||game.sections||game.acts||mode.acts)&&!afoot()){notify('Stand on the ground first');return false}
   if(game.event)travelTo(game.event,game.scene?.town)
   const from=game.place&&{lat:s.lat,lon:s.lon,yaw:s.yaw,tilt:s.tilt}
   if(from){goTo(game.place.at,(game.place.facing||0)*Math.PI/180);plan.spots=Object.fromEntries(Object.entries(game.spots||{}).map(([k,p])=>[k,alpine.local({lat:p[0]*Math.PI/180,lon:p[1]*Math.PI/180})]))}
+  if(landOf(game))goTo(blankMiddle,0)
   settleIn(plan,game,mode,from)
   const scene=(game.scene||game.narrator||mode.narrator)&&cased(game.scene||{},book);fallen=[]
   if(scene)cast=createCast(scene,around,heard,Math.random()*4294967296,plan)
@@ -266,8 +267,9 @@ const games=globalThis.games=(()=>{
   ears=run.signals.map(name=>signals.on(name,fact=>{heard(name,cast?cast.outside(fact):fact);cast?.settle()}))
   for(const [kind,change] of Object.entries(game.wild||{}))globalThis.wildRules?.set(kind,change)
   if(game.charisma!=null)globalThis.wildRules?.charisma(game.charisma)
-  if(game.world?.animals===false)globalThis.wildRules?.set('*',{count:0})
-  if(game.world?.weather===false&&typeof skyRules!=='undefined'&&!skyRules.calm){skyRules.set(s,'calm',true,true);cleared=true}
+  // An empty land has no animals and no weather of its own, unless the game says so.
+  if(game.world?.animals===false||landOf(game)&&!game.world.animals)globalThis.wildRules?.set('*',{count:0})
+  if((game.world?.weather===false||landOf(game)&&!game.world.weather)&&typeof skyRules!=='undefined'&&!skyRules.calm){skyRules.set(s,'calm',true,true);cleared=true}
   const wears=game.scene?.player?.look
   if(wears)characters.dressUp(characters.lend(lookOf(game.scene.people[wears])))
   if(game.world?.festive===false&&typeof festive!=='undefined'&&festive){festive=false;merry=true}
@@ -280,6 +282,8 @@ const games=globalThis.games=(()=>{
   signals.report('game',()=>({name:game.name}))
   display();draw();return true
  }
+ // Which empty land a game asks for, 0 for the Earth.
+ const landOf=game=>globalThis.gameCheck?globalThis.gameCheck.blanks.indexOf(game.world?.blank)+1:0
  // Onto the ground at a latitude and longitude.
  function goTo([lat,lon],yaw){
   setGeo(s,lat*Math.PI/180,lon*Math.PI/180,yaw,0)
@@ -290,7 +294,7 @@ const games=globalThis.games=(()=>{
   try{sessionStorage.setItem('nmc.ownGame',JSON.stringify({game,mode:mode?.id,by:makers.get(game.id)||'',alone:!gameList.some(g=>g.id===game.id)}))}catch{}
   const id=globalThis.gamePortal?.idOf(game.id)||game.id
   notify('Opening a world of its own for this game')
-  const to='/?world=own&game='+encodeURIComponent(id)+(mode?'&as='+encodeURIComponent(mode.id):'')
+  const to='/?world=own'+(landOf(game)?'&blank='+game.world.blank:'')+'&game='+encodeURIComponent(id)+(mode?'&as='+encodeURIComponent(mode.id):'')
   if(globalThis.gamePortal?.leave)gamePortal.leave(to);else page().location.assign(to)
   return true
  }
@@ -1077,7 +1081,7 @@ const games=globalThis.games=(()=>{
  }
  function stop(){
   deafen();clearInterval(timer);timer=0;
-  if(run&&(roused||run.game.wild||run.game.charisma!=null||run.game.world?.animals===false))globalThis.wildRules?.reset()
+  if(run&&(roused||run.game.wild||run.game.charisma!=null||run.game.world?.animals===false||landOf(run.game)))globalThis.wildRules?.reset()
   if(alters){alters=false;castBook.alter(null)}
   roused=false;unset()
   fallen=[];floats=[];leads=[];hit=blow=null;if(hold)letGo();cast?.leave()

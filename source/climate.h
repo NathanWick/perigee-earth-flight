@@ -30,7 +30,7 @@ void orbit(float decl,float delayed){
 }
 Response at(float y,float z,float moisture){
  if(!enabled)return {18,12,.8f,1,0,false};
- float u=180*sat((90+(planet::id?0:33.31f)+y*.000008993216f)/180);
+ float u=180*sat((90+(planet::id?0:blank::kind==blank::Snow?74:33.31f)+y*.000008993216f)/180);
  int i=mn(179,fl(u));float f=u-i;
  const auto &a=belts[i],&b=belts[i+1];
  float lapse=.0065f*mx(0,z);

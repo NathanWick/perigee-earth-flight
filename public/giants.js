@@ -889,7 +889,7 @@ const giants=(()=>{
    if(t>Math.max(o.born+540,o.stay||0)&&s.climb?.id!==id&&driven!==o)actors.delete(id)
    else collect(o)
   }
-  if(ix!==cellX||iy!==cellY){
+  if(!globalThis.blankLand&&(ix!==cellX||iy!==cellY)){
    cellX=ix;cellY=iy;territories.length=0
    for(let u=ix-4;u<=ix+4;u++)for(let v=iy-4;v<=iy+4;v++){
     const id=(5000+u)*10001+5000+v
