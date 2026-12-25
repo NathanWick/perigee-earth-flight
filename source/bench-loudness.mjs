@@ -41,7 +41,7 @@ globalThis.scene=async(play,seconds)=>{
  const alpine={region:()=>0,shore:()=>local.shore,height:()=>local.z,belowRock:()=>local.buried,local:()=>[0,0],
   severe:false,funnel:null,dustWall:null,
   hydro:()=>({place:local.place,ceiling:()=>1e4,terrainLevel:()=>0,memory:{buffer:new Float32Array([local.cold?-5:18]).buffer},climateSample:()=>0,surfaceMaterial:()=>local.material,waterDepth:()=>local.water,caveDrips:()=>true})},$=()=>({setAttribute(){}})
- `)}+${JSON.stringify(engine)}+${JSON.stringify(`
+ `)}+${JSON.stringify(engine)}+${JSON.stringify((existsSync(root+'/public/game-sounds.js')?js('game-sounds'):'')+`
  return {start:startAudio,trailSound,updateAudio,local,alpine,fieldcraft,get s(){return s},
   ship(h){s=initial();setGeo(s,0,0,0,h);s.v=0;s.vel=[0,0,0];return s}}`)})(AudioContext)
  feel=still;game.start();await loaded;for(let i=0;i<200&&globalThis.music?.volume&&!music.ready;i++)await new Promise(r=>setTimeout(r,25));await globalThis.blastAudio?.warm(offline);fieldAudio.load=load
@@ -107,6 +107,10 @@ globalThis.scenes={
  'personal flight':steady(s=>{Object.assign(s,{wings:true,jump:60,v:80})}),'terminal dive':steady(s=>{Object.assign(s,{wings:true,jump:400,v:260,jv:-260})}),
  'roadster 120 mph':steady(s=>{Object.assign(s,{v:54,east:0,north:54,rover:{roadster:true,heading:0}})}),buggy:steady(s=>{Object.assign(s,{v:18,east:0,north:18,rover:{heading:0}})}),dive:steady((s,l)=>{Object.assign(s,{swim:true,dive:4,v:1})}),tractor:steady(s=>{Object.assign(s,{v:8,east:0,north:8,rover:{tractor:true,heading:0}})}),
  'ship burn':[6,(g,t,at)=>{if(!g.input){g.ship(300);g.input={forward:1}};Object.assign(g.s,{thrust:1,free:true,v:200,h:300,landed:false})}],
+ // What a game can play by name, and fear from none to the most it can be.
+ ...Object.fromEntries('snap rustle creak whisper breath knock growl sting shriek bell gate paper'.split(' ').map(k=>['game '+k,[4.5,(g,t,at)=>at(.4,()=>gameSounds.play(k))]])),
+ 'game fear':[14,(g,t,at)=>nerves.set(t/9)],
+ 'game caught':[5,(g,t,at)=>{nerves.set(1);at(1,()=>{gameSounds.play('shriek');gameSounds.play('growl')})}],
  'everything at once':[8,(g,t,at)=>{Object.assign(g.s,{rain:1,charge:1,wings:true,jump:30,v:260});g.local.shore=1;for(let i=0;i<5;i++)at(.5+i*.08,()=>{for(const k of ['rifle','timber','crack','touchdown'])g.trailSound(k)});for(let i=0;i<4;i++)at(.6+i*.3,()=>{g.trailSound('nuclear',1,2,{power:10,pan:0});g.trailSound('eruption',1,2,{power:10,pan:0})})}]
 }
 })()`

@@ -26,11 +26,23 @@ const smooth=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3
 const line=alpine.match(/const beyond=.*/)[0]
 const make=look=>Function('renderer','m','enhanced','earthBoot','gpuRender','smooth','const globalThis={enhanced};'+line+';return beyond')(1,{},{look},{state:{mobile:false}},()=>{},smooth)
 const beyond=make(true)
-assert.equal(beyond({h:1500}),0);assert.equal(beyond({h:3000}),1);assert.equal(beyond({h:9000}),1)
+assert.equal(beyond({h:400}),0);assert.equal(beyond({h:800}),1);assert.equal(beyond({h:9000}),1)
 let last=0
-for(let h=1500;h<3200;h+=20){const v=beyond({h});assert(v>=last&&v-last<.04,'The far land appears in a jump');last=v}
+for(let h=400;h<900;h+=5){const v=beyond({h});assert(v>=last&&v-last<.04,'The far land appears in a jump');last=v}
 for(const p of [{mapPose:1},{godSurvey:1},{diveView:1},{mirror:1},{body:1},{tune:[1]},{depthLens:1}])assert.equal(beyond({h:6000,...p}),0)
 assert.equal(make(false)({h:6000}),0,'A slow computer would draw the globe as well')
-const scene=read('public/scene.js','utf8'),top=+scene.match(/float valleyMix=1\.-smoothstep\(\d+\.,(\d+)\.,state\.x\)/)[1]
-assert(beyond({h:top})<.3,'Valley haze would show behind the ground')
-console.log('One rule for clear air, and the globe behind the ground from 1,700 to 3,000 m passed')
+// The haze of the far land clears over the same heights as that of the ground.
+const scene=read('public/scene.js','utf8'),far=scene.match(/float valleyMix=1\.-smoothstep\((\d+)\.,(\d+)\.,state\.x\)/).slice(1)
+assert.deepEqual(far,rule.slice(2),'The far land clears at another height than the ground: a pale band')
+// The strip of the globe that is drawn holds the horizon and all of the land
+// that the ground leaves open, whichever way the camera looks.
+const strip=Function('return '+scene.match(/function strip\(p,aspect,height\)\{[\s\S]*?\n \}/)[0])()
+for(const h of [500,1100,1650,2175,5000])for(const pitch of [-1.2,-.4,0,.3,1.2])for(const roll of [0,.5,2.8]){
+ const c=Math.cos(pitch),k=Math.sin(pitch),a=Math.cos(roll),b=Math.sin(roll),R=[1,0,0],U=[0,k,c],F=[0,c,-k],mix=(x,y,s,t)=>x.map((v,i)=>v*s+y[i]*t)
+ const basis=[mix(R,U,a,b),mix(U,R,a,-b),F],[from,rows]=strip({h,fov:1.2,basis},1.6,400)
+ for(let j=0;j<400;j+=7)for(let i=-1;i<=1;i+=.1){
+  const x=i*.96,y=((j+.5)/200-1)*.6,up=(basis[0][2]*x+basis[1][2]*y+basis[2][2])/Math.hypot(x,y,1),dip=-Math.sqrt(h/3185500)
+  if(up<=dip&&h/-up>=Math.max(3000,1.04*h))assert(j>=from&&j<from+rows,'The globe has a gap at '+[h,pitch,roll,j])
+ }
+}
+console.log('One rule for clear air, and the globe behind the ground from 750 m up passed')

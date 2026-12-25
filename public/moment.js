@@ -133,10 +133,10 @@ globalThis.moment=(()=>{
   return s.walk?0:ramp(17,11,Math.log(h))*ramp(.002,.03,falling)
  }
  function look(){
-  const ground=globalThis.groundId||0,away=!!s.trip||(s.body||0)!==ground,up=unit(s.pos),sky=clockSky(s)
+  const ground=globalThis.groundId||0,away=!!s.trip||(s.body||0)!==ground,up=unit(s.pos),shown=(skyRules.hour??null)!==null,sky=shown?daylight(s):clockSky(s)
   const sun=up[0]*sky.sun[0]+up[1]*sky.sun[1]+up[2]*sky.sun[2]
   const space=away||ground||!s.walk&&s.h>60000
-  const w={height:sun,hour:sky.hour,bright:skyRules.dayLock,away,place:space?'space':'open',threat:0,strikes:[],fire:0,rain:s.rain||0,charge:s.charge||0,landed:s.impactTime||0,landing:s.impactSpeed||0}
+  const w={height:sun,hour:sky.hour,bright:skyRules.dayLock&&!shown,away,place:space?'space':'open',threat:0,strikes:[],fire:0,rain:s.rain||0,charge:s.charge||0,landed:s.impactTime||0,landing:s.impactSpeed||0}
   if(space)w.approach=approach(s)
   if(away)return w
   const depth=s.rover?.sub?s.rover.depth||0:s.swim?s.dive||0:0

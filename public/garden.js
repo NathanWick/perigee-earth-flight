@@ -373,7 +373,7 @@ globalThis.garden=(()=>{
   if(room)globalThis.worldClimate?.publish?.(m)
   if(m.habitatLight&&globalThis.worldClimate&&p.solar&&Number.isFinite(p.lat)){
    m.habitatLight(globalThis.worldClimate.solarHeight(p.lat,p.solar.hour))
-   m.shownLight?.(skyRules.dayLock&&Number.isFinite(p.sun?.[2])?p.sun[2]:2)
+   m.shownLight?.((skyRules.dayLock||(skyRules.hour??null)!==null)&&Number.isFinite(p.sun?.[2])?p.sun[2]:2)
   }
   globalThis.wildlifeClock?.signs(m)
   collectBites();published.length=0

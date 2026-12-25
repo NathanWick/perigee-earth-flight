@@ -271,10 +271,14 @@ globalThis.enhanced=(()=>{
     if(uv.x<split.x){pixel=src;if(split.y>0.&&abs(uv.x-split.x)*float(textureSize(photo,0).x)<1.5)pixel=vec4(1.);return;}
     vec3 c=src.rgb;vec2 px=1./vec2(textureSize(photo,0));
     float raw=textureLod(depth,uv,0.).r,z=ahead(raw);bool open_=raw<=1.7e-6,hand=raw>.9;
+    // Where the globe shows through, the picture holds only its own share of
+    // the color. Grade the full color and take the share at the end, or every
+    // soft edge turns into a bright line.
+    float whole=max(src.a,.004);bool full=src.a>.996;
     // Restore the crispness that smoothing took away.
     // A pixel that stands out from all four beside it is grain: it leans on
     // them, and sharpening leaves it alone. Lines and edges stay.
-    if(!open_){
+    if(!open_&&full){
      vec3 e=textureLod(photo,uv+vec2(px.x,0.),0.).rgb,o=textureLod(photo,uv-vec2(px.x,0.),0.).rgb,n=textureLod(photo,uv+vec2(0.,px.y),0.).rgb,k=textureLod(photo,uv-vec2(0.,px.y),0.).rgb,near=e+o+n+k;
      vec4 beside=vec4(dot(e,vec3(.3,.59,.11)),dot(o,vec3(.3,.59,.11)),dot(n,vec3(.3,.59,.11)),dot(k,vec3(.3,.59,.11)));
      float here=dot(c,vec3(.3,.59,.11)),low=min(min(beside.x,beside.y),min(beside.z,beside.w)),high=max(max(beside.x,beside.y),max(beside.z,beside.w));
@@ -283,6 +287,7 @@ globalThis.enhanced=(()=>{
      if(crisp>0.)c=max(vec3(0.),c+clamp((c*4.-near)*.13,-.05,.05)*(1.-smoothstep(-.02,.01,speck)));
      c=mix(c,near*.25,.7*lone);
     }
+    if(!full)c=min(c/whole,vec3(1.));
     c=c*c*(c*.305306+.682171)+c*.012523; // to light
     vec3 ray=normalize(vec3((uv*2.-1.)*lens,1.));
     float fade=power.x*flat_;
@@ -328,7 +333,7 @@ globalThis.enhanced=(()=>{
     c=mix(c*12.92,1.055*pow(max(c,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031308,c));
     c+=(weave(gl_FragCoord.xy+clock)-.5)/255.;
     // The scene fades over the globe on the way to space.
-    pixel=vec4(clamp(c,0.,1.)*mix(1.,step(.002,src.a),1.),src.a);
+    pixel=vec4(clamp(c,0.,1.)*(full?1.:step(.004,src.a)*src.a),src.a);
    }`)
   // The weather map: slow masses for the world, a finer one for the region
   // around home, and the billows that both share.
