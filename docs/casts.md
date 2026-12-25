@@ -53,6 +53,12 @@ A cast that ships with the game is a file in `public/casts/`, named in `ownCasts
 | `habits` | Up to four of its own, in the words below |
 | `voice` | Up to eight notes in hertz, 0 is a rest |
 
+### Which fields a record needs
+
+Its `kind` says so (`forms` in `public/cast-check.js`). A `creature`, `object` or `part` needs a `body` or a `model`, its own or its type's, unless it is `abstract`. An `ability` has no shape and needs `every` and `do`. A record without a shape is as valid as any other and never stands in the world by itself.
+
+Room is kept for a `director`: a record without a shape that holds goals, waves and story, reacts to events and changes the game. Not built yet, and such a record is refused until it is. It will hold the `rules`, `narrator` and `sections` that games have today ([games.md](games.md)), checked by the same `public/game-check.js`, so there is never a second system for goals. Agreed for then: a director declares its own `vars`, and two that use one name for different things are refused. The game's own rules come first, then directors in the order listed. Only the game sets `minutes`, `controls` and `screen`, and it alone begins and ends. What happens while a game runs, such as the score, is never written into a record.
+
 ### Types that inherit
 
 `thing`, `animal`, `person` and `machine` are there already. A type states only what differs: `dinosaur` is an `animal`, `raptor` is a `dinosaur`. At most five of your own types stand above a thing. Later levels win field by field. Traits, drives and abilities are combined one by one, and `false` takes one away. A `model` is taken whole. A `body` is combined by its top fields, so a poodle can keep the dog's body and change its `coat`. All of this is worked out once, on loading, so depth costs nothing while playing.

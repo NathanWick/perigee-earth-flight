@@ -6,7 +6,11 @@
 globalThis.castCheck=(()=>{
  const plain=v=>v!==null&&typeof v==='object'&&!Array.isArray(v),has=(o,k)=>Object.prototype.hasOwnProperty.call(o,k)
  const named=/^[a-z][A-Za-z0-9]{0,23}$/,word=/^[a-z][a-z0-9 -]{0,23}$/,hex=/^#[0-9a-f]{6}$/i
- const kinds=['creature','object','part','ability']
+ // What sort of record it is says which fields it has, which it must have and
+ // whether it has a shape. One without a shape never stands in the world.
+ const common=['id','name','about','kind','type','categories','is','of','abstract'],bodily=['group','hunts','body','model','size','kg','hp','speed','turn','hover','fixed','nature','drives','abilities','habits','voice']
+ const forms={creature:{fields:bodily,shape:true},object:{fields:bodily,shape:true},part:{fields:bodily,shape:true},ability:{fields:['settings','every','if','do'],needs:['every','do'],shape:false}}
+ const kinds=Object.keys(forms),formOf=k=>has(forms,k)?forms[k]:forms.object
  // Broad on purpose: who eats whom goes by these, never by species.
  const groups={giant:'Elephant, giraffe and larger',bigGrazer:'Horse, bison, cattle',grazer:'Deer, sheep, goat, pig',small:'Hare, fox, cat',bird:'Anything with feathers',reptile:'Lizards, snakes, turtles, frogs',bug:'Insects and spiders',fish:'Fish',seaBeast:'Seals, dolphins, whales',hunter:'Wolves, bears, big cats',person:'People'}
  // Where an individual of this type may lie, 0 to 1. .5 changes nothing.
@@ -83,7 +87,8 @@ globalThis.castCheck=(()=>{
    if(cast.things.findIndex(q=>q?.id===t.id)!==i)bad(at+'.id','"'+t.id+'" is there twice')
    if(has(roots,t.id))bad(at+'.id','"'+t.id+'" is one of the types that everything is built on')
    if(JSON.stringify(t).length>limits.thing)bad(at,'larger than '+limits.thing+' characters')
-   const fields=['id','name','about','kind','type','categories','is','of','abstract',...t.kind==='ability'?['settings','every','if','do']:['group','hunts','body','model','size','kg','hp','speed','turn','hover','fixed','nature','drives','abilities','habits','voice']]
+   const form=formOf(t.kind),fields=[...common,...form.fields]
+   for(const k of form.needs||[])if(t[k]===undefined)bad(at+'.'+k,'is missing, and every '+t.kind+' needs it')
    for(const k of Object.keys(t))if(!fields.includes(k))bad(at,'unknown field '+k+'. Known: '+fields.join(', '))
    text(t.name,30,at+'.name',true);text(t.about,300,at+'.about')
    if(t.kind!==undefined&&!kinds.includes(t.kind))bad(at+'.kind','must be one of '+kinds.join(', '))
@@ -154,7 +159,7 @@ globalThis.castCheck=(()=>{
  function complete(cast){
   const things=index(cast),out=new Map()
   for(const t of things.values()){
-   if(t.kind==='ability'||t.abstract)continue
+   if(!formOf(t.kind).shape||t.abstract)continue
    const o=whole(things,t)
    if(o.model)o.model={parts:built(things,o.model)}
    o.skills=[...Object.entries(o.abilities||{}).map(([k,own])=>({id:k,...castSkills.fit(ability(things,k),own===true?{}:own)})),...(o.habits||[]).map((h,i)=>({id:'habit'+i,...castSkills.fit(h)}))]
