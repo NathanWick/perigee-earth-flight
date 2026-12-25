@@ -1229,6 +1229,8 @@ const giants=(()=>{
     const d=Math.hypot(a.to[0]-x,a.to[1]-y),missed=a.safe&&a.safe!=='cover',power=(weights[a.kind]||1)*(a.final?1.5:a.big?1.25:1)*(a.safe?.55:1),foe=actors.get(a.foe)
     if(missed){if(outdoors()&&d<4000)tone(horizon(d,x,y,o),150,52,.5,.10/Math.sqrt(1+d/900),.16,'triangle');continue}
     slams.push({t,x:a.to[0],y:a.to[1],z:a.to[2],a:o.yaw,r:44*o.k,k:power*o.k,air:true});if(slams.length>18)slams.shift()
+    // Battered ones smoke for a while: every blow adds, a minute clears it.
+    if(foe){const was=foe.sore?.(t)||0,now=Math.min(1,was+.22*power);foe.sore=u=>now*Math.max(0,1-(u-t)/60)}
     if(foe?.rig&&power>1)for(const leg of foe.rig.legs){leg.dust=t;leg.power=.8}
     shake(t,d,.95*power*smooth(6500,250,d));footfall({kind:foe?.kind??o.kind,x:a.to[0],y:a.to[1]},x,y,d,1.35*power)
     if(power>.7)globalThis.shockwave?.add({x:a.to[0],y:a.to[1],r:26*power*o.k,burst:a.to[2]-m.terrainLevel(a.to[0],a.to[1])})
@@ -1823,10 +1825,10 @@ const giants=(()=>{
   // Without the volume pass the smoke is made of the same soft banks.
   const smoke=smokes.length&&!alpine.blastVolumes?titanAir.smoke(p,w,h,smokes,camera):null
   if(!near.length||p.body)return smoke
-  const [e=1,n=.3]=globalThis.atmosphere?.wind?.(near[0].x,near[0].y)||[]
-  if(globalThis.eventWatch?.held('clouds'))return smoke
-  const banks=titanAir.layer(p,w,h,near.filter(o=>!o.mover||o.mover.clouds),camera,last,{hidden:haze,wet:sat(c[4]),wind:Math.hypot(e,n)>.2?[e,n]:[1,.3],light})
-  return smoke?[...smoke,...banks||[]]:banks
+  const [e=1,n=.3]=globalThis.atmosphere?.wind?.(near[0].x,near[0].y)||[],wind=Math.hypot(e,n)>.2?[e,n]:[1,.3]
+  const loose=titanAir.dust(p,w,h,slams,near,camera,last,{wind,light})
+  const banks=globalThis.eventWatch?.held('clouds')?null:titanAir.layer(p,w,h,near.filter(o=>!o.mover||o.mover.clouds),camera,last,{hidden:haze,wet:sat(c[4]),wind,light})
+  const all=[smoke,loose,banks].filter(Boolean);return all.length?all.flat():null
  }
  // --- At the reins -------------------------------------------------------
  // Close to one, or on its hand, a player can take its place: the stick or
