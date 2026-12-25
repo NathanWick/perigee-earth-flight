@@ -121,7 +121,7 @@ const step=q=>{games.pen(q)},answer=v=>shown.done(shown.ask.choices.findIndex(c=
  assert(games.start('farm','week'));assert.match(shown.ask.text,/new farmer/)
  assert.deepEqual([env.skyRules.calm,rules[0]],[true,['*',{count:0}]]);assert(shown.dress.bare)
  assert.deepEqual(games.rein(s,{side:1,forward:1,boost:true}).forward,0,'nobody walks off in the middle of a talk')
- assert.equal(new Date(shown.day).toISOString(),'2026-05-18T08:00:00.000Z','a farm in spring, whatever the date');assert.equal(shown.hour,8,'and in the morning light');assert.equal(env.skyTime.utc,Date.UTC(2026,11,25,3),'the clock of the world is left alone')
+ assert.equal(new Date(shown.day).toISOString(),'2026-05-18T10:00:00.000Z','a farm in spring, whatever the date');assert.equal(shown.hour,10,'and in the morning light');assert.equal(env.skyTime.utc,Date.UTC(2026,11,25,3),'the clock of the world is left alone')
  assert.deepEqual([shown.looks[shown.costume-1].hat,shown.lens],['brim',36]);assert(games.centred)
  answer('start');step(s);assert.deepEqual([s.third,s.walkDistance,s.tilt.toFixed(2)],[true,8,'0.65'])
  // A save in the middle keeps the world as it was before.

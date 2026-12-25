@@ -206,7 +206,7 @@ const gameList=(()=>{
   {id:'berry',name:'Moonberry',of:'Blueberry',nights:3,size:1.5,rows:[2,1],gap:.9,seeds:'berries',yields:6,load:42,again:1},
   {id:'pumpkin',name:'Pumpkin',of:'Pumpkin',nights:4,size:1.6,rows:[1,1],seeds:'pumpkins',yields:1,load:64}
  ]
- const farmModels=Object.fromEntries(Object.entries(soils).map(([k,[c,d]])=>[k,{parts:[box([1.96,1.96,.2],[0,0,.0],c,{shine:k==='wet'?.35:.05}),...k==='weeds'?[]:[-.72,-.24,.24,.72].map(y=>tube([.4,.4,1.86],[0,y,.06],d,{turn:[0,90],shine:k==='wet'?.4:.05}))]}]))
+ const farmModels=Object.fromEntries(Object.entries(soils).map(([k,[c,d]])=>[k,{parts:[box([1.985,1.985,.2],[0,0,.0],c,{shine:k==='wet'?.35:.05}),...k==='weeds'?[]:[-.72,-.24,.24,.72].map(y=>tube([.4,.4,1.86],[0,y,.06],d,{turn:[0,90],shine:k==='wet'?.4:.05}))]}]))
  const bed={rests:0,r:.95,fixed:true,solid:false}
  const plots={soil:{name:'Weedy soil',look:'weeds',tags:['plot'],plant:{of:'Daisy',grown:.8,rows:[2,2],gap:.8,size:.9,up:.08},...bed},bed:{name:'Bed',look:'bed',tags:['plot'],...bed}},growth=[]
  for(const {id,name,nights,of,size,rows,gap} of crops){
@@ -241,7 +241,7 @@ const gameList=(()=>{
   pip:{...cute,height:.62,head:2,skin:'#c98d62',hair:'#3b2620',streak:'#5b3a2c',coat:'#ffb03a',lining:'#fff3dc',shirt:'#fff3dc',trousers:'#3f8f8a',boots:'#6b3f2a',trim:'#ff7a5c',cut:'curls'}
  }
  const decor={rests:0,fixed:true,solid:false},flowers=(of,rows=[3,2],size=1.2)=>({name:'Flowers',look:'soilless',r:.6,plant:{of,rows,gap:.38,size},...decor})
- const night={add:{day:1},set:{energy:'$full',light:90,hour:8,milked:0},tone:'good',sound:[392,0,523,659],do:[...growth,{spawn:'egg',any:'duck',at:'home',ring:[1.2,2.6]}]}
+ const night={add:{day:1},set:{energy:'$full',light:90,hour:10,milked:0},tone:'good',sound:[392,0,523,659],do:[...growth,{spawn:'egg',any:'duck',at:'home',ring:[1.2,2.6]}]}
  const farm={
   models:farmModels,people:villagers,
   player:{look:'farmer'},
@@ -276,7 +276,7 @@ const gameList=(()=>{
     {kind:'stone',at:[-6.6,4.4]},{kind:'stone',at:[-6,3.2]},{kind:'stone',at:[-5.9,1.9]},{kind:'stone',at:[-5.2,.7]},{kind:'stone',at:[-4,0]},{kind:'stone',at:[-2.7,-.3]},
     {kind:'daisies',at:[-6.4,5.6]},{kind:'poppies',at:[-10.9,4.6]},{kind:'lavender',at:[4.7,9.2]},{kind:'poppies',at:[5.1,.6]},{kind:'daisies',at:[10.4,3]},{kind:'lavender',at:[-4,-2.6]},{kind:'sunflowers',at:[-3.4,9.2]},{kind:'sunflowers',at:[3.2,9.2]},{kind:'daisies',at:[2.8,-3]}],
     duck:[{kind:'duck',home:'coop',at:[8,-2]}]}},
-  vars:{score:0,coins:20,day:1,last:7,energy:24,full:24,light:90,hour:8,turnips:6,straws:0,berries:0,pumpkins:0,crate:0,load:0,ducks:1,met:0,milked:0},
+  vars:{score:0,coins:20,day:1,last:7,energy:24,full:24,light:90,hour:10,turnips:6,straws:0,berries:0,pumpkins:0,crate:0,load:0,ducks:1,met:0,milked:0},
   modes:[{id:'week',name:'One week',note:'Seven days, 90 seconds each',set:{last:7},medals:[80,180,300]},{id:'fortnight',name:'Two weeks',note:'Time to grow moonberries',set:{last:14},medals:[300,700,1200]}],
   show:[['Day','{day} of {last}'],['Coins','{coins}'],['Crate','{crate}']],
   begin:'fields',
@@ -303,7 +303,7 @@ const gameList=(()=>{
      {on:'act',when:{value:'chat'},pop:'♥',ask:{name:'Pip',face:'pip',text:'Clover gives milk every morning. And moonberries grow again after you pick them, so you only sow them once!',choices:[{say:'Thanks, Pip',value:'thanks'}]}},
      {on:'act',when:{value:'trade'},go:'wagon'},
      {on:'act',when:{value:'sleep'},...night,say:'Day {day}. Good morning'},
-     {on:'beat',every:{seconds:1},add:{light:-1,hour:.065},more:true},
+     {on:'beat',every:{seconds:1},add:{light:-1,hour:.045},more:true},
      {on:'beat',if:{light:{max:0}},wait:2,...night,say:'You fell asleep where you stood. Day {day}'}
     ]},
    wagon:{
