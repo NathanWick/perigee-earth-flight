@@ -174,6 +174,7 @@ globalThis.scenes=(()=>{
    const opened=new Set();for(const p of S.pieces)if(p.s!==0)opened.add(p.t)
    const bark=o.barks??=new Map(),ink=i=>{if(!bark.has(i)){const t=S.trees[i];bark.set(i,m.logBark(t.x,t.y,t.h,t.lo,t.hi))}return bark.get(i)}
    o.ink=ink
+   for(const p of S.pieces)if(p.s===1||p.s>=3)o.rows.push(row(o,p,c.ends(p)))
    S.trees.forEach((t,i)=>{
     if(t.down<0||t.gone)return
     const r=t.h*.022,z=m.terrainLevel(t.x,t.y)
@@ -185,7 +186,6 @@ globalThis.scenes=(()=>{
     o.rows.push([700000+i,ax,ay,m.terrainLevel(ax,ay)+r,bx,by,m.terrainLevel(bx,by)+r*.45,r,r*.42,ink(i),t.peel*.9,0,0,1,near01((S.t-t.down)/6e7),0])
     for(const p of S.pieces)if(p.t===i&&p.s===0)o.rows.push(row(o,p,c.ends(p)))
    })
-   for(const p of S.pieces)if(p.s===1||p.s>=3)o.rows.push(row(o,p,c.ends(p)))
   }
   let n=0
   for(const r of o.rows){if(at.n>=most)break;F.set(r,at.i);at.i+=16;at.n++;n++}
@@ -238,7 +238,22 @@ globalThis.scenes=(()=>{
   }
   F[B]=at.n;F[T]=falls
  }
- const places=()=>live.map(({place:q,colony:c})=>({id:q.id,name:q.name,place:q.about||'A family at work',landmark:true,x:c.bank[0]+(c.site[0]-c.bank[0])*.4-14,y:c.site[1]-13,yaw:.75,tilt:-.1,icon:'M4 25q6-4 12 0t12 0M6 20l9-9M12 21l10-12M18 21l7-7M8 14l13 6'}))
+ // Where to stand for a clear look at the dam: on dry ground below it, on the
+ // side with the fewest trees in the way.
+ function lookout(o){
+  if(o.view)return o.view
+  const c=o.colony,[sx,sy]=c.site,m=mesh,wood=(o.env.trees()||[]),[ax,ay]=c.way.along(c.state.s-2),l=Math.hypot(ax-sx,ay-sy)||1,ux=(ax-sx)/l,uy=(ay-sy)/l
+  let best=null
+  for(const side of [1,-1])for(let d=8;d<=16;d+=2)for(let w=6;w<=14;w+=2){
+   const x=sx+ux*d-uy*w*side,y=sy+uy*d+ux*w*side
+   if(m.waterDepth(x,y)>.05)continue
+   const n=Math.hypot(sx-x,sy-y);let clear=5
+   for(const t of wood){const k=near01(((t[0]-x)*(sx-x)+(t[1]-y)*(sy-y))/(n*n));clear=Math.min(clear,Math.hypot(x+(sx-x)*k-t[0],y+(sy-y)*k-t[1]))}
+   const score=clear-n*.12;if(!best||score>best.score)best={score,x,y,yaw:Math.atan2(sx-x,sy-y)}
+  }
+  return o.view=best||{x:c.bank[0],y:c.bank[1],yaw:.75}
+ }
+ const places=()=>live.map(o=>{const {place:q}=o,v=lookout(o);return {id:q.id,name:q.name,place:q.about||'A family at work',landmark:true,x:v.x,y:v.y,yaw:v.yaw,tilt:-.1,icon:'M4 25q6-4 12 0t12 0M6 20l9-9M12 21l10-12M18 21l7-7M8 14l13 6'}})
  const name=(x,y)=>live.find(o=>Math.hypot(o.colony.site[0]-x,o.colony.site[1]-y)<70)?.place.name||''
  return {ready,lay,step,populate,save,valid,name,get places(){return places()},get live(){return live},unpack,get report(){return live.map(o=>({id:o.place.id,...o.colony.report}))}}
 })()

@@ -94,6 +94,8 @@ globalThis.colony=(()=>{
     const px=x-uy*v,py=y+ux*v,z=env.level(px,py),d=env.depth(px,py)
     out.push({v,x:px,y:py,bed:z-Math.max(0,d),wet:d>0})
    }
+   // Once chosen it stays, also when the river or the ground has moved since.
+   if(S.beds.length)return out.slice(S.edge+20,S.edge+20+S.beds.length)
    const mid=20,keep=q=>q.wet||q.bed<S.water+RISE
    let a=mid,b=mid;while(a>0&&keep(out[a-1]))a--;while(b<40&&keep(out[b+1]))b++
    return out.slice(a,b+1)
@@ -107,10 +109,10 @@ globalThis.colony=(()=>{
    S.members=place.family.map((f,i)=>({who:f.who,size:f.size??1,born:f.size&&f.size<.9?-1.4*YEAR:-(3+2*hash(i+5))*YEAR,needs:{},seen:0,x:0,y:0,act:null,plan:[]}))
   }
   const [Dx,Dy,Ux,Uy]=way.along(S.s),crest=S.water+RISE
-  const columns=line();if(!S.beds.length){S.beds=columns.map(c=>round(c.bed));S.tops=[...S.beds]}
-  columns.length=Math.min(columns.length,S.beds.length);columns.forEach((c,i)=>c.bed=S.beds[i])
+  const columns=line();if(!S.beds.length){S.edge=columns[0].v;S.beds=columns.map(c=>round(c.bed));S.tops=[...S.beds]}
+  columns.forEach((c,i)=>c.bed=S.beds[i])
   // The lodge stands in the pool above the dam, close under one bank.
-  const den=way.along(S.s+17),bank=[Math.round(den[0]-den[3]*3.1),Math.round(den[1]+den[2]*3.1)],lodgeBed=env.level(...bank)-Math.max(0,env.depth(...bank)),lodgeTop=crest+1.0
+  const den=way.along(S.s+17),bank=[Math.round(den[0]-den[3]*3.1),Math.round(den[1]+den[2]*3.1)],lodgeBed=S.den??=round(env.level(...bank)-Math.max(0,env.depth(...bank))),lodgeTop=crest+1.0
   const LODGE=110,COVER=170,pool=way.along(S.s+9)
   // How high each column is meant to come: the spillway stays lower.
   const caps=columns.map(c=>crest-(Math.abs(c.v)<=GAP?SPILL:0))
@@ -447,8 +449,8 @@ globalThis.colony=(()=>{
  // What a save may hold. Anything else, and the family starts anew.
  function valid(S){
   const n=(...v)=>v.every(Number.isFinite),list=(a,most)=>Array.isArray(a)&&a.length<=most
-  return !!S&&typeof S==='object'&&n(S.dice,S.t,S.day,S.s,S.water,S.lodge,S.layer,S.made,S.mud,S.cover,S.next)&&S.t>=0&&
-   list(S.tops,60)&&list(S.beds,60)&&S.tops.length===S.beds.length&&S.beds.length>2&&n(...S.tops,...S.beds)&&list(S.trees,2000)&&S.trees.every(t=>t&&n(t.x,t.y,t.z,t.h,t.lo,t.hi,t.way,t.cut,t.down,t.peel))&&
+  return !!S&&typeof S==='object'&&n(S.dice,S.t,S.day,S.s,S.water,S.lodge,S.layer,S.made,S.mud,S.cover,S.next,S.edge,S.den)&&S.t>=0&&
+   list(S.tops,60)&&list(S.beds,60)&&S.tops.length===S.beds.length&&S.beds.length>2&&Number.isInteger(S.edge)&&S.edge>=-20&&S.edge+S.beds.length<=21&&n(...S.tops,...S.beds)&&list(S.trees,2000)&&S.trees.every(t=>t&&n(t.x,t.y,t.z,t.h,t.lo,t.hi,t.way,t.cut,t.down,t.peel))&&
    list(S.pieces,2500)&&S.pieces.every(p=>p&&n(p.id,p.t,p.n,p.l,p.r,p.q,p.s,p.x,p.y,p.z,p.X,p.Y,p.Z,p.at)&&!!S.trees[p.t])&&
    list(S.members,12)&&S.members.every(m=>m&&typeof m.who==='string'&&n(m.size,m.born,m.seen,m.x,m.y)&&list(m.plan,12)&&m.needs&&typeof m.needs==='object')
  }
