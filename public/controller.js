@@ -255,7 +255,7 @@ const pad=(()=>{
  // DOM order is clockwise. Derive rendering, hit sectors and fine steps
  // from the same visible commands. Travel is always north.
  let ring=[],page='',aim=-1,angles=[],sector=0,shortcut=null
- let shoulder=0,downAt=null,choice=null,neutral=false,stepKey=-1,stepAt=0
+ let shoulder=0,shoulderAt=0,spent=[false,false],strolling=false,downAt=null,choice=null,neutral=false,stepKey=-1,stepAt=0
  const wheelDelay=650
  const holdMs=typeof dialHoldMs==='number'?dialHoldMs:780
  // Per-device action counts. No pointer paths, coordinates or world data.
@@ -407,6 +407,7 @@ const pad=(()=>{
   quickFind.open(entries,pad,legend)
  }
  function closeWheel(){
+  globalThis.toolWheel?.close()
   if(modifier){
    for(const item of ring)item.remove()
    wheel.setAttribute('aria-label','Quick actions')
@@ -652,9 +653,30 @@ const pad=(()=>{
   }
  },true)
  $('wheelShield').onclick=closeWheel
+ // LB held: point with a stick, LT changes the setting, let go to take it.
+ function toolWheelPad(btn,pressed,x,y,look,pitch){
+  const left=Math.hypot(x,y),right=Math.hypot(look,pitch)
+  if(left<.2)strolling=false
+  if(right>=.45)toolWheel.aim(look,pitch)
+  else if(!strolling&&left>=.45)toolWheel.aim(x,y)
+  if(pressed[6])toolWheel.turn(1)
+  const empty=pressed[1]
+  if(empty||pressed[0]||!btn[4]){
+   if(empty)toolWheel.empty()
+   else toolWheel.take()
+   // The stick that pointed must not swing the view or walk off.
+   spent=[!strolling&&left>0,right>0]
+  }
+  return {x:strolling?x:0,y:strolling?y:0,look:0,pitch:0,lift:0,boost:running,quick:false}
+ }
  function quickMenu(now,btn,pressed,x,y,look,pitch){
   if(downAt==null){
-   if(pressed[4]||pressed[5])shoulder=pressed[4]?-1:1
+   if(pressed[4]||pressed[5]){shoulder=pressed[4]?-1:1;shoulderAt=now}
+   if(globalThis.toolWheel?.on==='pad'){
+    if(!btn[5])return toolWheelPad(btn,pressed,x,y,look,pitch)
+    // Both shoulders are the quick wheel's, also from here.
+    toolWheel.close();shoulder=-1
+   }
    if(!shoulder)return false
    if(btn[4]&&btn[5]){
     neutral=Math.hypot(x,y)<.36&&Math.hypot(look,pitch)<.36
@@ -669,6 +691,11 @@ const pad=(()=>{
       trail.cycle(shoulder)
      }
      shoulder=0
+    }else if(shoulder<0&&s.walk&&now-shoulderAt>=240&&globalThis.toolWheel?.open('pad')){
+     shoulder=0;releaseTrigger();raking=false
+     // Legs that were already moving keep moving. The other stick aims.
+     strolling=Math.hypot(x,y)>.3
+     return toolWheelPad(btn,pressed,x,y,0,0)
     }
     return false
    }
@@ -814,6 +841,8 @@ const pad=(()=>{
   if(changed&&typeof wakeAudio==='function')wakeAudio()
   if(keyboardWheel&&!pressed[9])return
   let [x,y]=stick(...game.axes.slice(0,2)),[look,pitch]=stick(...game.axes.slice(2,4),1.58)
+  if(spent[0]&&(spent[0]=!!(x||y)))x=y=0
+  if(spent[1]&&(spent[1]=!!(look||pitch)))look=pitch=0
   if(s.scoped){look*=1.05;pitch*=1.05}else if(typeof trail!=='undefined'&&trail.rifle){const rate=1.24*(globalThis.marksman?.hip()??1);look*=rate;pitch*=rate}
   const modeKey=s.walk?s.wings&&!s.plunge?'wings':s.swim?'swim':'foot':'ship'
   if(owner!==s||travelMode!==modeKey||s.trip)walkReset()
@@ -941,10 +970,11 @@ const pad=(()=>{
    const menu=!fieldcraft.sawActive&&fieldcraft.modifiers?.()
    if(menu){closeWheel();showModifier(menu,false,true)}
   }
-  if(quickMenu(now,btn,pressed,x,y,look,pitch)){
+  const menu=quickMenu(now,btn,pressed,x,y,look,pitch)
+  if(menu){
    utilityTap=shapeTap=false
    if(rotating){rotating=false;fieldcraft.padRotate(0,0,0)}
-   return
+   return menu===true?undefined:menu
   }
   if(globalThis.games?.penned){
    if(pressed[0])leap()
