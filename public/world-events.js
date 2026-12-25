@@ -872,7 +872,7 @@ globalThis.worldEvents=(()=>{
   if(seconds>0&&typeof blastModel!=='undefined'){
    const wave=globalThis.shockwave
    const pace=main.speed
-   blastModel.mingle(groups.flatMap(parts).filter(q=>(q.kind===1||q.kind===2)&&!q.gone&&!q.fragment&&!q.wild),seconds*pace,wave?.active?(x,y,h,dt,own,late,heed)=>wave.sweep(x,y,h,dt/pace,own,late/pace,heed):null,
+   blastModel.mingle([...groups.flatMap(parts).filter(q=>(q.kind===1||q.kind===2)&&!q.gone&&!q.fragment&&!q.wild),...typeof giants==='undefined'?[]:giants.demises?.()||[]],seconds*pace,wave?.active?(x,y,h,dt,own,late,heed)=>wave.sweep(x,y,h,dt/pace,own,late/pace,heed):null,
     (q,e,n)=>q.smoke&&globalThis.atmosphere?.nudge?.(q.smoke,e,n))
   }
   // Several impacts can reach the same listener on a single tick.
@@ -1391,9 +1391,6 @@ globalThis.worldEvents=(()=>{
  // Whether the graphics card draws blasts as volumes (blast.js).
  const solid=()=>typeof alpine!=='undefined'&&!!alpine.blastVolumes
  // Blasts for the volume pass, strongest first. Places are chart metres.
- // The land under each front is sampled in a ring, fine enough to follow
- // hills and few enough to ask for every frame.
- const fronts=48
  function blasts(){
   if(!event||suspended||event.wild&&!event.shower&&event.time<0&&event.range>30000)return none
   const m=alpine.hydro(),out=[]
@@ -1409,17 +1406,7 @@ globalThis.worldEvents=(()=>{
   }
   // Fresh ones matter most when a salvo is larger than the pass allows.
   out.sort((a,b)=>Math.abs(a.time)-Math.abs(b.time)||b.r-a.r);out.length=Math.min(out.length,cloudLimit)
-  for(const q of out){
-   // An air burst meets the ground in a circle smaller than its front.
-   const R=Math.sqrt(Math.max(0,(q.front||0)**2-(q.burst||0)**2))
-   q.quiet=R>12000
-   if(q.time<=0||q.quiet)continue
-   q.ring??=new Float32Array(fronts)
-   for(let i=0;i<fronts;i++){
-    const a=(i/fronts-.5)*2*Math.PI
-    q.ring[i]=m.terrainLevel(q.x+R*Math.cos(a),q.y+R*Math.sin(a))-q.z
-   }
-  }
+  for(const q of out)blastModel.rim(q,m)
   return out
  }
  const none=[]

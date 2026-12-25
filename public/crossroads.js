@@ -4,7 +4,7 @@
 // the firing post on the beach, the burst, its sound, and the way back to a
 // calm anchorage. Nothing here is saved. In a room each player has their own.
 globalThis.crossroads=(()=>{
- const counting=12,ends=560,watch=90,sound=343,reach=2.9,fronts=48
+ const counting=12,ends=560,watch=90,sound=343,reach=2.9
  let mesh,site,phase='calm',clock=0,burst=null,heard=false,struck=-1,force=0,lastRise=0,washes=0
  const engine=()=>{
   const m=typeof alpine==='undefined'?null:alpine.hydro?.()
@@ -43,7 +43,7 @@ globalThis.crossroads=(()=>{
   const wave=globalThis.shockwave?.add({x:site.bx,y:site.by,r:140})?.id
   phase='burst';clock=0;heard=false;struck=-1;force=lastRise=washes=0
   burst={sea:true,kind:2,wave,x:site.bx,y:site.by,z:mesh.terrainLevel(site.bx,site.by),r:300,time:0,burst:0,front:0,wet:true,water:55,
-   direction:[0,0,1],range:0,quiet:false,ring:new Float32Array(fronts),wind:globalThis.atmosphere?.wind?.(site.bx,site.by)||[0,0]}
+   direction:[0,0,1],range:0,quiet:false,wind:globalThis.atmosphere?.wind?.(site.bx,site.by)||[0,0]}
  }
  function step(p,dt){
   if(phase==='calm'||!(dt>0)||held)return
@@ -109,12 +109,7 @@ globalThis.crossroads=(()=>{
  // What the volume pass draws, in the shape of worldEvents.blasts.
  function blasts(){
   if(phase!=='burst'||!burst||!home())return []
-  const R=burst.front
-  burst.quiet=R>12000;burst.event='crossroads'
-  if(!burst.quiet)for(let i=0;i<fronts;i++){
-   const a=(i/fronts-.5)*2*Math.PI
-   burst.ring[i]=mesh.terrainLevel(burst.x+R*Math.cos(a),burst.y+R*Math.sin(a))-burst.z
-  }
+  burst.event='crossroads';blastModel.rim(burst,mesh)
   return [burst]
  }
  // The firing box answers like a door: near enough to reach, and in view.

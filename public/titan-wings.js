@@ -149,6 +149,7 @@
    const z=p.z+Math.min(0,p.vz*Math.min(u,1.5)-pull*u*u/2+Math.max(0,p.vz)*1.5*0);o.crash??=o.dead+Math.min(6.2,Math.sqrt(2*drop/pull)+.2)
    return {x,y,z:Math.max(g,z),b:p.b,v:p.v*Math.exp(-u/3.2),stand:p.stand*(1-ease(0,2,u)),dead:u,vz:0}
   }
+  if(o.hp&&o.wreck)o.wreck=o.crash=null
   return living(o,t,G)
  }
  function living(o,t,G){
@@ -495,5 +496,5 @@
 
  titanKinds.add(5,{name:'Umbra',title:'The shadow that covers a valley',about:'Winged beast',body:'umbra',hint:'It circles, then comes down to look at you',
   size:k=>(Math.round(200*k)*10).toLocaleString('en-US')+' m from wing to wing',paint,skin,
-  mover:{home:(x,y,G)=>G.terrain(x,y)<3200,whereabouts:(o,t,G)=>state(o,t,G),pose,impacts,wish,want,answer,warning,voice,host,seat,reins,rider:ridden,shadow,distance:900,call:2600}})
+  mover:{home:(x,y,G)=>G.terrain(x,y)<3200,whereabouts:(o,t,G)=>state(o,t,G),pose,impacts,wish,want,answer,warning,voice,host,seat,reins,rider:ridden,shadow,distance:900,call:2600,falls:true}})
 })()

@@ -572,6 +572,55 @@ const giants=(()=>{
   // So much stone pushes the air out from under it.
   globalThis.shockwave?.add({x:q.p[0],y:q.p[1],r:46*power*q.size,burst:q.p[2]})
  }
+ // --- How it ends --------------------------------------------------------
+ // A Titan that dies blows up. That is a blast like any other, so its fire,
+ // its light on the land and its smoke are drawn, blown about and joined by
+ // blast.js. One that dies in the air bursts where it strikes the ground.
+ const smokes=[],smokeLasts=[130,225]
+ function mourn(t){
+  for(const o of actors.values()){
+   if(o.hp||o.mourned===o.dead)continue
+   const at=o.crash>=o.dead?o.crash:o.dead,age=t-at
+   if(o.mover?.falls&&!(o.crash>=o.dead)||age<0)continue
+   o.mourned=o.dead
+   if(age>=smokeLasts[1])continue
+   const {x,y}=o.mover?o:whereabouts(o,at),z=m.terrainLevel(x,y),k=o.k,water=m.waterDepth(x,y)
+   const q={kind:2,power:1,r:600*k,lofts:.5,x,y,z,burst:Math.max(150*k,o.mover?o.z-z:520*k),wet:water>=.3,water,event:'titans',lasts:smokeLasts,at0:at,time:age,front:343*age,
+    wind:globalThis.groundId?[0,0]:globalThis.atmosphere?.wind?.(x,y)||[0,0]}
+   if(age<1)q.wave=globalThis.shockwave?.add({x,y,r:90*k,burst:q.burst,age})?.id
+   q.heard=age>30
+   smokes.push(q)
+   while(smokes.length>4)smokes.shift()
+   if(typeof alpine!=='undefined')alpine?.warmBlasts?.()
+   if(typeof ac!=='undefined')globalThis.blastAudio?.warm?.(ac)
+  }
+ }
+ function smoulder(t,x,y,h){
+  if(!globalThis.blastModel)return
+  mourn(t)
+  if(!smokes.length)return
+  const dt=Math.max(0,Math.min(5,t-smokes[0].at0-smokes[0].time))
+  for(let i=smokes.length;i--;){
+   const q=smokes[i];q.time=t-q.at0;q.front=343*q.time
+   if(!(q.time>=0&&q.time<blastModel.life(q))){smokes.splice(i,1);continue}
+   const d=Math.hypot(x-q.x,y-q.y,q.z+q.burst-h)
+   if(q.heard||q.front<d)continue
+   q.heard=true
+   if(q.front-d>600||d>30000)continue
+   const from=wrap(Math.atan2(q.x-x,q.y-y)-s.yaw)
+   if(typeof trailSound==='function')trailSound('nuclear',1,d,{power:1,pan:Math.sin(from)})
+   shake(t,d,1.5*smooth(9000,600,d))
+  }
+  // While bombs or rocks are falling, world-events.js moves all clouds.
+  const wave=globalThis.shockwave
+  if(dt>0&&!globalThis.worldEvents?.active)blastModel.mingle(smokes,dt,wave?.active?wave.sweep:null)
+ }
+ // What the volume pass draws, in the shape of worldEvents.blasts.
+ function demises(){
+  if(room||!m)return []
+  for(const q of smokes){blastModel.survey(q,m);blastModel.rim(q,m)}
+  return smokes
+ }
  // The slots behind the walking ones. Where would the old body stand now?
  function lay(q,i,t){
   const [f,r,u]=q.axes,l=r.map(v=>-v),at=[0,1,2].map(n=>q.p[n]-f[n]*q.from[0]-r[n]*q.from[1]-u[n]*q.from[2])
@@ -746,7 +795,7 @@ const giants=(()=>{
   osc.connect(gain);gain.connect(outsideBus);osc.start();osc.stop(start+duration)
  }
  function receive(a,event){
-  if(!a){if(held())dismount();free0=null;stunned=-1e12;actors.clear();met.clear();plate.hidden=true;slams.length=flashes.length=blasts.length=0;for(const q of fallen)q.gone=true;chosen=aimNext=undefined;fireAt=-Infinity;airgun=false;return}
+  if(!a){if(held())dismount();free0=null;stunned=-1e12;actors.clear();met.clear();plate.hidden=true;slams.length=flashes.length=blasts.length=smokes.length=0;for(const q of fallen)q.gone=true;chosen=aimNext=undefined;fireAt=-Infinity;airgun=false;return}
   const [,id,quality,x,y,z,seed]=a,t=event.time
   if(id>=70000000&&!actors.has(id))return
   const o=actor(id)
@@ -1654,7 +1703,7 @@ const giants=(()=>{
   layer.classList.toggle('sighting',!!(on&&scope))
   layer.hidden=true;alert.hidden=cannon.hidden=true
   if(p.body!==(globalThis.groundId||0)||p.h>=ceiling)return
-  sight=sightAt(p.h);populate(x,y,t)
+  sight=sightAt(p.h);populate(x,y,t);smoulder(t,x,y,camera.z)
   if(aimNext&&near.some(o=>o.id===aimNext)){locate(aimNext);aimNext=undefined}
   const victim=!s.walk?pilot():[x,y,c[21]+p.h]
   if(!ship||!near.some(quarry))airgun=false
@@ -1832,12 +1881,15 @@ const giants=(()=>{
  function hide(){huntView(false);layer.hidden=alert.hidden=cannon.hidden=plate.hidden=true;camera=null;releaseAim()}
  // The cloud and haze they stand in, for the soft sprites of puffs.js.
  function airs(p,w,h,light){
-  if(!near.length||!camera||!p.basis||p.body||p.h>=ceiling||p.mirror&&!p.godSurvey)return null
+  if(!camera||!p.basis||p.h>=ceiling||p.mirror&&!p.godSurvey)return null
+  // Without the volume pass the smoke is made of the same soft banks.
+  const smoke=smokes.length&&!alpine.blastVolumes?titanAir.smoke(p,w,h,smokes,camera):null
+  if(!near.length||p.body)return smoke
   const [e=1,n=.3]=globalThis.atmosphere?.wind?.(near[0].x,near[0].y)||[]
   const lights=near.flatMap(o=>o.d<14000?lightsOf(o,last):[]),glow=lights.length?titanEnergy.layer(titanAir.lens(p,w,h,camera),lights,last,{light}):[]
-  if(globalThis.eventWatch?.held('clouds'))return glow.length?glow:null
+  if(globalThis.eventWatch?.held('clouds'))return glow.length||smoke?[...smoke||[],...glow]:null
   const banks=titanAir.layer(p,w,h,near.filter(o=>!o.mover||o.mover.clouds),camera,last,{hidden:haze,wet:sat(c[4]),wind:Math.hypot(e,n)>.2?[e,n]:[1,.3],light})
-  return glow.length?[...banks||[],...glow]:banks
+  return glow.length||smoke?[...smoke||[],...banks||[],...glow]:banks
  }
  // --- At the reins -------------------------------------------------------
  // Close to one, or on its hand, a player can take its place: the stick or
@@ -1994,5 +2046,5 @@ const giants=(()=>{
   const r=held(),o=r&&actors.get(r.id),h=o&&handPose(o,liveWorld.now());if(!h)return -Infinity
   const z=s.feet??0,[a,b,c]=onHand(o,h,x,y,z),skin=under(o,a,b);return skin<-900?-Infinity:z-(c-skin)*o.k
  }
- return {frame,draw,attach,hide,equip,airs,palm,hosts,seats,reins,ceiling,haze,lodge,lodger:id=>actors.get(id),power(step){return scope&&!!globalThis.marksman?.change(step)},tremor,fire,key,zoom,magnification,releaseAim,locate,summon,ride,spring,leave(){dismount()},interact,canFly,blast,shadow,stun(){stunned=liveWorld.now()+5;releaseAim();for(const o of actors.values())if(o.prey===pilotId)o.prey=null},solids}
+ return {frame,draw,attach,hide,equip,airs,demises,palm,hosts,seats,reins,ceiling,haze,lodge,lodger:id=>actors.get(id),power(step){return scope&&!!globalThis.marksman?.change(step)},tremor,fire,key,zoom,magnification,releaseAim,locate,summon,ride,spring,leave(){dismount()},interact,canFly,blast,shadow,stun(){stunned=liveWorld.now()+5;releaseAim();for(const o of actors.values())if(o.prey===pilotId)o.prey=null},solids}
 })()

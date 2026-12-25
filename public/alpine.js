@@ -2203,11 +2203,12 @@ const alpine=(()=>{
   warmBlasts=sea=>{if(blast){blast.warm(earthBoot.state.level,sea);gl.useProgram(program);gl.bindVertexArray(vao)}}
   blastReady=()=>!!blast&&!blast.failed
   function drawBlasts(p,x,y,w,h){
-   if(!blast||p.diveView||(p.body||0)||p.mapPose||(p.mirror||p.tune)&&!p.godSurvey)return
-   const list=[...globalThis.worldEvents?.blasts?.()||[],...globalThis.crossroads?.blasts()||[]]
+   if(!blast||p.diveView||(p.body||0)!==(globalThis.groundId||0)||p.mapPose||(p.mirror||p.tune)&&!p.godSurvey)return
+   const list=blastModel.all()
    if(!list.length)return
    const east=chartScale(p)
-   for(const q of list)q.at=[(q.x-x)*east,q.y-y,q.z-config[123]]
+   const airless=!!p.body&&(kind(p.body)===1||kind(p.body)===3)
+   for(const q of list){q.at=[(q.x-x)*east,q.y-y,q.z-config[123]];q.airless=airless}
    const {dust,haze,air}=blastEarth(list[0])
    const echoes=globalThis.shockwave?.echoes.length?shockwave.rings(m).map(w=>({...w,at:[(w.x-x)*east,w.y-y,w.z-config[123]]})):[]
    const drawn=blast.draw(list,{axes:config.subarray(7,16),lens:[p.fov*w/(2*h),p.fov/2],sun:config.subarray(171,174),ambient:dayLight(),
@@ -2482,7 +2483,8 @@ const alpine=(()=>{
  function blastEarth(q){
   const [f,ar,ag,ab,dr,dg,db]=new Float32Array(m.memory.buffer,m.blastAir(q.x+1.6*q.r,q.y),7)
   // Grass and leaves burn off. What flies is the earth under them.
-  const bare=Math.min(1,Math.max(0,(dg-.9*dr)/(.1*dr+.001)))*.85,light=.35+.65*(dr+dg+db)/3
+  // Nothing grows on another world, so the dust has the colour of the ground.
+  const bare=globalThis.groundId?0:Math.min(1,Math.max(0,(dg-.9*dr)/(.1*dr+.001)))*.85,light=.35+.65*(dr+dg+db)/3
   return {dust:[.72,.58,.45].map((v,i)=>v*light*bare+[dr,dg,db][i]*(1-bare)),haze:[ar,ag,ab],air:-Math.log(1-Math.min(.6,f))/1000}
  }
  // The dust front as it is drawn. It rises when a storm begins and only ever
