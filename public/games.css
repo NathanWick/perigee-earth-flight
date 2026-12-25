@@ -28,6 +28,8 @@ body:has(:is(#padWheel:not([hidden]),dialog[open])) #gameCard,#gameCard[data-vei
 /* On a phone held sideways the middle belongs to the view. */
 @media(max-height:480px){#gameCard{top:max(10px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));transform:none;max-width:min(240px,34vw);font-size:13px;padding:7px 11px}#gameCard dl{margin-top:3px}}
 #gameCard[data-small] footer{display:none}
+#gameCard{transition:opacity .5s}
+#gameCard[data-quiet]{opacity:0;pointer-events:none;transition:none}
 /* The screen a game brings along (game-screen.js). A game may set its three
    colours: --game-color for what is lit, --game-paper and --game-ink. */
 #gameScreen{position:fixed;inset:0;z-index:5;pointer-events:none;font:600 15px/1.35 Inter,sans-serif;color:var(--game-ink,#eafaff)}

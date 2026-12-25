@@ -437,6 +437,34 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
  // would be solid balls, so they stay out of the picture.
  void main(){point=vertex;metalTint=tint.rgb;gl_Position=tint.a<.045?vec4(2.,2.,2.,1.):project(vertex);}
  `,
+ // The soft shade a Titan throws on the globe.
+ shadeVS:`
+ uniform vec3 at;uniform mat3 turn;out vec2 spot;
+ void main(){spot=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;gl_Position=project(at+turn*vec3(spot,0.));}
+ `,
+ shadeFS:`
+ in vec2 spot;uniform vec2 veil;out vec4 frag;
+ void main(){float r=1.-dot(spot,spot);if(r<=0.)discard;frag=vec4(vec3(.02,.03,.06),r*r*veil.x);}
+ `,
+ // One Titan on the globe, in metres around its own feet.
+ giantVS:`
+ layout(location=0) in vec3 vertex;
+ layout(location=1) in vec4 tint;
+ uniform mat3 turn;uniform vec3 at;
+ out vec3 point,metalTint;out float glow;
+ void main(){point=turn*vertex+at;metalTint=tint.rgb;glow=abs(tint.a-.251)<.01?1.:0.; // jewels and lamps
+  gl_Position=tint.a<.045?vec4(2.,2.,2.,1.):project(point);}
+ `,
+ giantFS:`
+ in vec3 point,metalTint;
+ in float glow;
+ uniform vec2 veil; // how much air is in front of it, and how bright it is
+ out vec4 frag;
+ void main(){
+  vec3 color=metalTint*mix(mix(vec3(.27,.37,.56),vec3(1.),veil.y),vec3(1.2),glow);
+  frag=vec4(mix(color,vec3(.50,.66,.84)*mix(.05,1.,veil.y),veil.x*(1.-.6*glow)),1.);
+ }
+ `,
  titanFS:`
  in vec3 point,metalTint;
  out vec4 frag;
@@ -444,7 +472,7 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
   float distanceM=length(point);
   vec3 color=metalTint*mix(vec3(.21,.30,.47),vec3(1.),smoothstep(-.096,.122,sun.z));
   color=weatherPath(color,basis*normalize(point),distanceM);
-  frag=vec4(color,1.-smoothstep(12000.,16000.,state.x));
+  frag=vec4(color,1.);
  }
  `,
  skyVS:`
@@ -1524,7 +1552,7 @@ async function buildRenderer(gl,fixedResolution=false){
   if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog))
   gl.useProgram(prog)
   let loc={}
-  for(let key of ['cloudInverse','regionalPages[0]','changedCount','changed[0]','snowState','terrainTune','riverDrift','landRecipe','hasColour','hasCover','entryHeat','shock','pod','airLayer','enhanced','basis','sun','sky','lens','tile','state','body','center','drive','footprint','deckSamples','deckHeight','cloudTime','chartOrigin','chartHeight','riverCentre[0]','survey','detail32','detail8','weather','world','paint','lunarChart','lunarHidden','pitGrid[0]'])loc[key]=gl.getUniformLocation(prog,key)
+  for(let key of ['turn','at','veil','cloudInverse','regionalPages[0]','changedCount','changed[0]','snowState','terrainTune','riverDrift','landRecipe','hasColour','hasCover','entryHeat','shock','pod','airLayer','enhanced','basis','sun','sky','lens','tile','state','body','center','drive','footprint','deckSamples','deckHeight','cloudTime','chartOrigin','chartHeight','riverCentre[0]','survey','detail32','detail8','weather','world','paint','lunarChart','lunarHidden','pitGrid[0]'])loc[key]=gl.getUniformLocation(prog,key)
   ;['worldMap','basin','rockMap','noiseMap','milky','vapor'].forEach((key,i)=>gl.uniform1i(gl.getUniformLocation(prog,key),i))
   gl.uniform1i(gl.getUniformLocation(prog,'earthColour'),4)
   gl.uniform1i(gl.getUniformLocation(prog,'landSamples'),16)
@@ -1538,12 +1566,30 @@ async function buildRenderer(gl,fixedResolution=false){
    gl.uniform1i(gl.getUniformLocation(prog,key),unit)
   return {prog,loc}
  }
- const earth=program('earth'),stars=program('sky'),hull=program('hull'),life=program('life'),warden=program('titan')
+ const earth=program('earth'),stars=program('sky'),hull=program('hull'),life=program('life'),warden=program('titan'),giant=program('giant'),shade=program('shade')
  const guardians=gl.createVertexArray(),guardianBuffer=gl.createBuffer()
  gl.bindVertexArray(guardians);gl.bindBuffer(gl.ARRAY_BUFFER,guardianBuffer)
  gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,16,0)
  gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,4,gl.UNSIGNED_BYTE,true,16,12)
  gl.bindVertexArray(null)
+ // The pictures of Titans seen from high up, by their number (`afar` in giants.js).
+ const giantMeshes=new Map()
+ function keepGiant(id,corners){
+  let own=giantMeshes.get(id)
+  if(!own){
+   giantMeshes.set(id,own={vao:gl.createVertexArray(),buffer:gl.createBuffer()})
+   gl.bindVertexArray(own.vao);gl.bindBuffer(gl.ARRAY_BUFFER,own.buffer)
+   gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,16,0)
+   gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,4,gl.UNSIGNED_BYTE,true,16,12)
+   gl.bindVertexArray(null)
+  }
+  gl.bindBuffer(gl.ARRAY_BUFFER,own.buffer);gl.bufferData(gl.ARRAY_BUFFER,corners,gl.DYNAMIC_DRAW)
+  own.count=corners.byteLength/16
+ }
+ function dropGiant(id){
+  const own=giantMeshes.get(id);if(!own)return
+  gl.deleteVertexArray(own.vao);gl.deleteBuffer(own.buffer);giantMeshes.delete(id)
+ }
  const grid=globeGrid()
  function geometry(data,attrs,index){
   let vao=gl.createVertexArray();gl.bindVertexArray(vao)
@@ -1889,14 +1935,27 @@ async function buildRenderer(gl,fixedResolution=false){
    gl.bindVertexArray(guardians);gl.bindBuffer(gl.ARRAY_BUFFER,guardianBuffer)
    gl.bufferData(gl.ARRAY_BUFFER,rig,gl.DYNAMIC_DRAW)
    const vertices=rig.byteLength/16
-   if(p.h>12000){
-    // Resolve self-occlusion first to avoid seeing through the shell.
-    gl.colorMask(false,false,false,false);gl.drawArrays(gl.TRIANGLES,0,vertices)
-    gl.colorMask(true,true,true,true);gl.depthFunc(gl.EQUAL)
-    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)
-   }
    gl.drawArrays(gl.TRIANGLES,0,vertices)
-   gl.bindVertexArray(null);gl.disable(gl.BLEND);gl.depthFunc(gl.LESS)
+   gl.bindVertexArray(null)
+  }
+  const crowd=typeof alpine!=='undefined'&&alpine.distantGiants?.(p,aspect,keepGiant,dropGiant)
+  if(crowd?.length){
+   set(shade);gl.bindVertexArray(null);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false)
+   for(const {shade:q,day} of crowd){
+    gl.uniform3fv(shade.loc.at,q.at);gl.uniformMatrix3fv(shade.loc.turn,false,[...q.long,...q.wide,0,0,0]);gl.uniform2f(shade.loc.veil,.25+.4*day,0)
+    gl.drawArrays(gl.TRIANGLE_STRIP,0,4)
+   }
+   gl.depthMask(true);gl.disable(gl.BLEND)
+   set(giant)
+   for(const q of crowd){
+    const own=giantMeshes.get(q.id);if(!own?.count)continue
+    gl.uniformMatrix3fv(giant.loc.turn,false,q.turn);gl.uniform3fv(giant.loc.at,q.at)
+    // The air is some 8 km deep. The larger it is drawn, the more it stands above it.
+    const air=8000*(1-Math.exp(-p.h/8000))/Math.max(p.h,1)*q.d/q.size
+    gl.uniform2f(giant.loc.veil,.8*(1-Math.exp(-air/95000)),q.day)
+    gl.bindVertexArray(own.vao);gl.drawArrays(gl.TRIANGLES,0,own.count)
+   }
+   gl.bindVertexArray(null)
   }
   // Close to the ground this is only the far land, or the sky and the horizon
   // of a world without air. Whatever lives or burns there the ground draws.

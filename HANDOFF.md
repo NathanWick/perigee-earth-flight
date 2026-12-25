@@ -48,9 +48,26 @@
 - The files in `public/simulations` are the original. The server copies them into `simulations` and `simulation_parts` (`drizzle/0010_simulations.sql`) when they change, one row for each actor, moment, role and fact. `/api/simulations`, `/api/simulations/ID`, `/api/simulations/ID/parts` and `/api/simulations/parts?kind=actor&name=Ada` read them. Nothing outside can write there.
 - `?sim=` opens a temporary world (`simWorld` in `public/world-vault.js`), so no save, account or room is touched. Without the list the game reads the file itself.
 - `public/vantage.js` is where the picture is taken from when it isn't somebody's eyes: opening shots, the flying camera, seats, black bars and the lens. It answers `flightView` with a pose, like the quest films, and `alpine.js` and `companions.js` draw what is around that pose. The player's body stays where it is and `you.holder` keeps the cast from noticing it.
-- `worldEvents.stage` starts a disaster on a set path. `stormBreadth` in `source/storms.h` makes a tornado wider, and wind, debris, picture and sound follow it. A wide one lays the forest flat along its way (`m.blowDown`), only in a simulation, because no journal keeps it. It runs on the clock of the story (`clock` in `stage`), so a slow computer sees it arrive when the words say so.
-- A bomb of a simulation (`high`, `fuse`, `kilotons` in `stage`, `q.waits`) hangs at its height until the clock says zero. `shockwave.passed` tells the cast of a front that came by since the last frame, because the push is shorter than a slow frame. `around.cut` in `games.js` and `vantage.dark` jump to a later hour. Always day is off in a simulation, not saved.
+- `worldEvents.stage` starts a disaster on a set path. `stormBreadth` in `source/storms.h` makes a tornado wider, and wind, debris, picture and sound follow it. A wide one lays the forest flat along its way (`m.blowDown`), only in a world that is never saved, because no journal keeps it. It runs on the clock of the story (`clock` in `stage`), so a slow computer sees it arrive when the words say so.
+- A bomb that waits (`high`, `fuse`, `kilotons` in `stage`, `q.waits`) hangs at its height until the clock says zero. `shockwave.passed` tells the cast of a front that came by since the last frame, because the push is shorter than a slow frame. `around.cut` in `games.js` and `vantage.dark` jump to a later hour. Always day is off in a simulation, not saved.
 - Test: `node source/test-simulations.mjs`. Not tried: a real controller, a real phone, a real graphics card.
+
+## Forces of nature in games
+
+- `strike` in a rule or an ability calls a force: docs/games.md, "Forces of nature". `public/forces.js` turns the call into a handle (`at`, `r`, `begun`, `over`, `stop()`). Storms, waves, blasts and slides come from `worldEvents.stage`, `flood` pours water, `rain` and `thunderstorm` set the sky. A new force needs a row there, its name in `strikes` in game-check.js and `forces` in cast-skills.js, and a line in the guide.
+- In game-cast.js a force is an actor without a body (`a.force`). It is left out of what minds, skills and watched places notice, except by its tags.
+- `gameCheck.ownWorld(game,book)` says whether a game needs a world that is never saved. `games.start` then moves to `/?world=own&game=ID` with the game in sessionStorage. `globalThis.ownWorld` is true there and in simulations. `forces.call` refuses anything not in `gameCheck.brief` everywhere else, so no record can mark a saved world.
+- `feedSurge(seconds)` (source/surge.h) keeps a wave coming. Then more of the river's own fall drives it, and it leaves at the edge of its grid. Without it a wave is what it always was.
+- Test: `node source/test-forces.mjs`.
+
+## Looking around the Earth outside the game
+
+- `/api/world` (`worker/scout.js`) and `/games/scout` (`worker/scout-page.js`, `source/scout-page.html`, `public/home/scout*`) tell makers of games what the land is like: `find`, `look`, `river`, `map.png`, `view.png`. For readers: docs/games-api.md, "Look around and choose a place".
+- `source/scout.cpp` includes earth.cpp and exports only the ground, rivers, ponds and land cover, so it needs 62 MB and fits a Worker (128 MB). It is the same code as the game, with the land of a new world (`perigee.land` 1, ponds on). Saves with the older land differ.
+- `public/scout-core.js` holds everything that is neither server nor page. The page runs it in a web worker and costs the server nothing. The server counts new pictures and questions (`limits`) and keeps answers in Cloudflare's cache for a day.
+- `public/scout.bin` has the unpacked surveys, what is known of each reach of river, and about 31,000 good places. After a change to land, rivers or ponds: `source/forge-scout.sh`, then `node source/scout-atlas.mjs` (under a minute on four cores). `source/test-scout.mjs` compares both with the engine and fails when they were forgotten.
+- `place` and `spots` in a game: `gameCheck` (fields), `goTo` in games.js, `plan.spots` in game-cast.js. `ownWorld` sends such a game to a temporary world.
+- Heights are the untouched land: no floods, digging or houses.
 
 ## The public list of games
 
@@ -95,6 +112,14 @@ A player shares a house as a link and somebody else places it in another world. 
 - Clouds of the enhanced look are blended by the alpha of the canvas (`DST_ALPHA`), so they stay out of the parts the globe fills.
 - The cloud map is the red channel of earth.webp. source/cloud-seam.py closes its edges at the date line; run it after fields.py, then weather-field.py and mobile-maps.mjs. `regionalSky` shapes clouds by thickness and sun side from 90 km up, with a shadow two pixels wide.
 - Run `node source/test-clear-descent.mjs`. Changed maps need a new `?v=` in scene.js, world.js, cinema-orbit.js and boot.js.
+
+### Titans seen from high up
+
+- Up to 3,600 m the ground and `flightGiants` draw the Titans nearby, at most 11. All others, and higher up every one, are drawn on the globe by `afar` in giants.js, `distantGiants` in alpine.js and the `giant` and `shade` programs in scene.js.
+- `titanApart` in giants.h draws one Titan by itself in metres around its feet, always in the last slot (11), and puts the engine back afterwards. scene.js keeps each picture and `afar` renews a few per frame, within 2 ms, so 16 of them cost about as much as one or two.
+- True size is about two pixels from orbit. So `larger(h)` makes every Titan and its walk grow with the height, from true size at 8,200 m (`whole`) to about 50 times at 400 km and at most 420 times. Nothing else in the game knows about that size: they can't be shot, met or ridden from there.
+- `chief` picks which one stands for a square of the map. The one for a large square also stands for the smaller square inside it, so on the way down more appear between them and none changes places. They stand on land by the coast map of the globe.
+- A Titan of a new kind shows up there by itself. Run `node source/test-titan-space.mjs`.
 
 ## The event viewer
 
@@ -480,7 +505,10 @@ its own starts with the last choice. The shared world never takes a player's sky
 - Weight: `things.heave(kg)` is the one pace for all that is held, carried or swung. `things.drag()` makes a load trail a turn, `things.swingTime(kg)` and `things.ease(t, slow)` time doors and lids, `things.gear` holds the weights of the hand tools, and `Heft` in camp.h reads the pace as `pilot[68]`.
 - Hits: `things.blow(kg, hard)` gives the camera kick (`motionFx.knock`, off with reduced motion), the controller's rumble (`instruments.thump`) and how far the edge stops, which goes to `m.toolBite`. The pause is in the picture of the arm only. No input waits for it, and walking with a load is not slower.
 - Steps up and down: `footfalls` in alpine.js runs on the walk tick and plans each boot wherever the ground has an edge (rocks, logs, loose things). As a boot leaves the ground it picks a spot that carries the whole sole (`foothold`), lifts before the toe gets to the edge (`route`), and stays where it lands. The hips and the lens follow the line between the holds (`a.steps.line`, `hang` in physics.js). Stairs, kerbs and cut blocks still belong to `walkTread`, and level ground has no plan. `treads` in parkour.js slows the walk before a single step, the more the higher it is (`oneStep`). `takeBoots` and `landedAt` hand the boots to a climb and back.
-- The player is strong (Nathan, build 405): all physics still act, but nothing takes speed from legs that push. No slowing on hills, snow or in bushes, no sliding back (`slopeStep` only acts on somebody who stands still or walks over the edge of a cliff), five times the grip against wind and water (`carrying`). Only stairs and single steps set a pace, at least 6.5 m/s for a runner and 2 m/s for a walker. Don't add a new slowdown for the ground.
+- The player is strong (Nathan, build 405): all physics still act, but nothing takes speed from legs that push. No slowing on hills, snow or in bushes, no sliding back (`slopeStep` only acts on somebody who stands still or walks over the edge of a cliff), five times the grip against wind and water (`carrying`). Only stairs set a pace for a runner. A walker also waits for a single step, at 2 m/s or more. Don't add a new slowdown for the ground.
+- Speed is ground covered, as on a map (build 433). `run` in universe.js once shortened every step by the slope while `s.v` still showed the full speed, so measure the distance between two places and never `s.v`. Only above a rise of 1.5 (`freeGrade`, 56 degrees) does the climb go no faster. Up to there a hill, a low rock and a hop cost nothing.
+- On a slope a stone counts by what it rises over the land (`plan` and `treads` in parkour.js), or a runner climbs every low one on hands and feet. A flight of stairs needs level treads between its edges, or a hillside that sets in counts as one.
+- The lens of a runner follows `hillLine` in physics.js, the mean of the land a little behind and a little ahead. The filter only takes what stands out of the land. On its own it hung up to 1.4 m behind on a long climb and sank toward the ground.
 - `settleBoots` in alpine.js gets the last word on boots and hips. The stride, planned footholds (walking only, off above 5.4 m/s), stairs and climbs each say where they want them. When the source changes, or one makes a jump, the difference is kept as a gap that closes within a tenth of a second or two, over a rock and not through it. `hangBoots` keeps every leg at its length. `evenSlope` keeps `walkTread` off hillsides.
 - Run `node source/test-hills.mjs` after any change to walking: speeds uphill and downhill, and how far a boot moves from picture to picture.
 - Plan only for things and edges, never for a hillside. `lie` in `footfalls` is the land from one hold to the next without its edges, and every height of a swing or of the hips is measured from it. A long stride (the Moon, a sprint) covers up to 6 m, so it follows the stride until 2.6 m before it lands. Test on slopes and with `groundId` 1 and 2: `source/test-legs.mjs`.
@@ -727,6 +755,7 @@ its own starts with the last choice. The shared world never takes a player's sky
 - A game can hold the player to a field and to some controls (`narrator.field` and `controls`). `games.rein` filters the input at the top of `advance`, `games.swing` every turn in `turnWalker`, `games.pen` the place after `run`. `leap`, `trail.select`, `trail.press`, the wheel's `locked` and the keydown handler ask `games` too. A new way to move, turn or leave asks there as well. Without a game all of them let everything through.
 - `games.marks` draws everything a game shows over the picture: the arrow (`guide`, found by `cast.leads` five times a second), names, points, hits and blows. It is all canvas, so it needs no line in hud-room.js, and it keeps clear of the card (`under`). Every game gets it from its facts. Never draw something for one game.
 - A game can ask for a place that the land already has: a layout row `{find:'water',name,within,reach}` names the nearest pond (`around.sites` in games.js, `ponds.near`). Rows beside it need `otherwise`, because rooms and other planets have no ponds. The Timed hunt uses it.
+- What a game may do with the player's eyes and nerves is general and in docs/games.md, "Being watched, hunted and afraid": `sight` and the signal `gaze` (`around.view` in games.js, `things.clear`), `bring`, `look`, `voice`, `nerves`, `world.hour` (`skyRules.show`, light only, never saved) and `physics.top` (`games.laws.top` in universe.js). Sounds by name are in `public/game-sounds.js`. Mister Withy is the example, `source/test-stalker.mjs` the test.
 - Games save nothing. Run `node source/test-games.mjs` and `node source/test-game-cast.mjs`.
 
 ## Going somewhere by itself
@@ -1725,6 +1754,17 @@ Travel → Earth has eight live searches in `public/reserves.js`. These read the
 Test the browser from an isolated profile. Run `node source/test-cabin.mjs`, `node source/test-house.mjs`, `node source/test-binding.mjs`, `node source/test-timber-motion.mjs`, `node source/test-planetsurface.mjs`, `node source/test-downstream.mjs` and `node source/test-watersave.mjs`. Test shared edits with `node source/test-crew.mjs` after building. The crew API accepts 24 edits per batch.
 
 Regenerate the catchments only from the original 262,067-segment survey in `a4f8957:public/drainage.bin`. Follow the header in `source/mountain-runoff.py` and rebuild the surface module. Use `source/junctions.py` with the 2024 Census TIGER/Line Maricopa County roads ZIP for the signs. Keep the drainage table, direction bits, chart texture layout and saved reach mapping in sync.
+
+## Boats in games
+
+- The words and an example are in `docs/games.md`, "Boats, and whatever else floats". `floats`, `aboard`, `steer`, `holds` and `berths` are checked in one place, `vessel` in `public/game-check.js`, for games and casts.
+- `public/afloat.js` moves the hull, 60 steps a second in `game-cast.js`. `a.body` is its state, `a.shown` the pose to draw between two steps. Draw, touch and stand by `shown`, or the deck trembles.
+- `public/decks.js` keeps the player's place in the frame of the boat. `decks.step` runs before the raft step in universe.js, `decks.rides` keeps the walker from adding its own ground motion, `decks.lens` keeps the camera inside the walls, and `decks.covered` keeps the rain out.
+- The boat moves in `buggy.coast`, before the walker, so the deck is never one frame behind.
+- `games.reins` steers it through `mounts.js`, which asks `mounts.words()` for labels: a word can be missing, so test for it.
+- Swimming, riding and being washed out of the field do not count as leaving a game that has a boat (`seaworthy`, `h.sailed` in games.js).
+- Boats don't meet the walls of houses and don't fell trees. Nothing is saved and friends in a shared world don't see them, as with all things of a game.
+- Test: `node source/test-boats.mjs`, with the real engine and a tsunami in a valley.
 
 ## Rivers that meet
 

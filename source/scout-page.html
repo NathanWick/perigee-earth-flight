@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#06111b">
+<title>Find a place · No Man’s Craft</title>
+<meta name="description" content="Look around the Earth of No Man’s Craft, find a gorge, a shore or a plain, and copy the exact place for your game.">
+<link rel="icon" href="../favicon.svg?v=100">
+<link rel="stylesheet" href="../home/home.css?v=318">
+<link rel="stylesheet" href="../home/games.css?v=411">
+<link rel="stylesheet" href="../home/scout.css?v=435">
+</head>
+<body>
+<nav class="bar" aria-label="Page">
+ <a class="home" href="../homepage">No Man’s Craft</a>
+ <div class="links"><a href="../games">Games</a><a href="../games#make">Make a game</a><a href="#record">Copy the place</a></div>
+ <a class="play" href="../">Open the world</a>
+</nav>
+<main>
+<section class="wrap">
+ <h1>Find a place</h1>
+ <p class="lead-in">Look around the Earth, choose where your game happens, and copy the place for it.</p>
+ <form class="search" id="search">
+  <label><span>Look for</span><select id="kind"><!--kinds--></select></label>
+  <label><span>Around</span><select id="range"><option value="300">300 km from here</option><option value="1500" selected>1,500 km from here</option><option value="">The whole Earth</option></select></label>
+  <label class="tick"><input type="checkbox" id="sea"> River reaches the sea</label>
+  <button class="play" id="go">Search</button>
+ </form>
+ <div class="results" id="results" role="group" aria-label="Places found"></div>
+ <p id="state" role="status">Loading the Earth. This takes a few seconds.</p>
+ <div class="panes">
+  <figure>
+   <canvas id="map" width="640" height="400" tabindex="0" aria-label="Map. Arrow keys move, plus and minus zoom, a click chooses a place."></canvas>
+   <figcaption><div class="row"><button type="button" class="second" id="closer">Zoom in</button><button type="button" class="second" id="farther">Zoom out</button><button type="button" class="second" id="earth">Whole Earth</button></div><span id="scale"></span></figcaption>
+  </figure>
+  <figure>
+   <canvas id="view" width="480" height="300" aria-label="What you see from the ground"></canvas>
+   <figcaption class="dials"><label>Facing <output id="facingText"></output><input type="range" id="facing" min="0" max="355" step="5" value="0"></label><label>Eye height <output id="upText"></output><input type="range" id="up" min="0" max="100" value="22"></label></figcaption>
+  </figure>
+ </div>
+ <dl class="facts" id="facts"></dl>
+</section>
+<section class="wrap" id="record">
+ <h2>Copy the place</h2>
+ <p class="lead-in">Put these lines into your game, or give them to your AI assistant. Name a few spots to use them in the rules, such as where a wave starts.</p>
+ <form class="row spot" id="spot"><label for="spotName">Name of the chosen spot</label><input id="spotName" maxlength="24" placeholder="launch" autocomplete="off" pattern="[A-Za-z][A-Za-z0-9]*" title="Letters and digits, starting with a letter"><button class="second">Add this spot</button><button type="button" class="second" id="start">Start the game here</button></form>
+ <ul class="spots" id="spots"></ul>
+ <pre tabindex="0"><code id="json"></code></pre>
+ <div class="row after"><button type="button" class="play" id="copy">Copy</button><button type="button" class="second" id="walk">Walk around there</button></div>
+</section>
+</main>
+<footer class="wrap"><a class="play" href="../games#make">Make a game</a><a href="../games/guide.md">Instructions for AI agents</a></footer>
+<script type="module" src="../home/scout.js?v=435"></script>
+</body>
+</html>

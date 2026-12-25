@@ -43,6 +43,9 @@ import simulationTables from '../drizzle/0010_simulations.sql?raw'
 import simulationsShell from '../source/simulations-page.html?raw'
 import tristate from '../public/simulations/tristate.json?raw'
 import nevada53 from '../public/simulations/nevada53.json?raw'
+import { scoutWorld } from './scout.js'
+import { scoutPage } from './scout-page.js'
+import scoutShell from '../source/scout-page.html?raw'
 import wild from '../public/wild.js?raw'
 import reserves from '../public/reserves.js?raw'
 const animals=species(wild),openTables=[fixTables,publicTables,castTables,everybodyTable].join('\n--> statement-breakpoint\n')
@@ -53,7 +56,7 @@ const rehearse=rehearsal(animals,wild,reserves,[mammals,birds,sealife,reptiles,i
 // Real events that ship with the game, by the name of their file.
 const events={nevada53,tristate}
 export default {
- async fetch(request: Request, env: any) {
+ async fetch(request: Request, env: any, ctx: any) {
   const path = new URL(request.url).pathname
   if(path==='/api/crew'){
    // Only the game's Cloud preview can connect from another origin.
@@ -76,6 +79,8 @@ export default {
   if(path==='/api/fix')return fixes(request,env,fixTables+'\n--> statement-breakpoint\n'+gameTable,Date.now(),animals)
   if(path==='/api/feedback')return feedback(request,env.DB,[playerTables,fixTables,feedbackTables])
   if(path==='/api/games'||path.startsWith('/api/games/'))return publicGames(request,env,openTables,animals,gameSample)
+  if(path==='/api/world'||path.startsWith('/api/world/'))return scoutWorld(request,env,publicTables,release(shell).build,ctx)
+  if(path==='/games/scout')return new Response(scoutPage(scoutShell),{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store'}})
   if(path==='/api/simulations'||path.startsWith('/api/simulations/'))return simulations(request,env,simulationTables,events)
   if(path==='/simulations/')return Response.redirect(new URL('/simulations',request.url).href,308)
   if(path==='/simulations')return new Response(simulationsPage(simulationsShell,events),{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store'}})

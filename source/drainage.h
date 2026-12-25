@@ -1103,7 +1103,7 @@ V routedCurrent(float x,float y,V v,float z){
 // Watercraft also drift on unmodified rivers, where the solver has
 // no moving front. Keep the same head check for drift and wave advection.
 // Mesh and motion callers already know the sampled surface elevation.
-V current(float x,float y,float z=dry,bool drift=false){
+V steady(float x,float y,float z,bool drift){
  int i=fl(x),j=fl(y);
  V v=solvedCurrent(i,j);
  bool regional=regions::near(x,y);
@@ -1126,6 +1126,11 @@ V current(float x,float y,float z=dry,bool drift=false){
   z=terrainZ(x,y)+a.lift;
  }
  return routedCurrent(x,y,v,z);
+}
+// A tsunami runs over all of that and takes along whatever floats.
+V current(float x,float y,float z=dry,bool drift=false){
+ const V v=steady(x,y,z,drift);
+ return drift&&!busy&&surge::near(x,y)?v+surge::stream(x,y):v;
 }
 API(flowEast) float east(int x,int y){return current(x,y).x;}
 API(flowNorth) float north(int x,int y){return current(x,y).y;}

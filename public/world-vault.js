@@ -452,7 +452,9 @@ if(typeof document!=='undefined'){
  // A simulation of a real event has a world of its own too. What a storm
  // tears down there never touches a save.
  globalThis.simWorld=!globalThis.fieldSession&&new URLSearchParams(location.search).get('sim')||''
- globalThis.devWorld=!globalThis.fieldSession&&(new URLSearchParams(location.search).get('dev')==='1'||!!globalThis.simWorld)
+ // So does a game that calls forces of nature (game-check.js, ownWorld).
+ globalThis.ownWorld=!!globalThis.simWorld||!globalThis.fieldSession&&new URLSearchParams(location.search).get('world')==='own'
+ globalThis.devWorld=!globalThis.fieldSession&&(new URLSearchParams(location.search).get('dev')==='1'||globalThis.ownWorld)
  globalThis.worldVault=openWorldVault(globalThis.fieldSession||globalThis.devWorld?fieldStorage(globalThis):globalThis)
  ;(async()=>{
   let slow,failed=false

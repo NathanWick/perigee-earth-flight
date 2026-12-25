@@ -3,6 +3,7 @@
 // key writes it, the secret ANIMALS_KEY in Cloudflare (docs/cloudflare.md). Every
 // version is kept for a while, so one step back is always possible. Saves are
 // never touched. docs/casts.md explains how to use it.
+import '../public/game-check.js'
 import '../public/cast-check.js'
 import '../public/animal-kinds.js'
 import {reply,no,hash} from './public-games.js'

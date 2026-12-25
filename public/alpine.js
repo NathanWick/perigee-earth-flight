@@ -2371,7 +2371,7 @@ const alpine=(()=>{
      titan[b]=(actors[j]-x)*east;titan[b+1]=actors[j+1]-y;titan[b+2]=actors[j+2]-config[123]
      titan[b+3]=((actors[j+4]%(2*Math.PI)+2*Math.PI)%(2*Math.PI))+16*actors[j+5]
      if(i<4){twists[2*i]=gaits[12*i+11];twists[2*i+1]=gaits[12*i+11]+gaits[12*i+7]}
-     mists[i]=Math.max(1-smooth(0,1,actors[j+12]),giants.haze(p.h,Math.hypot(titan[b],titan[b+1])));sizes[i]=actors[j+3]
+     mists[i]=Math.max(1-smooth(0,1,actors[j+12]),giants.haze(p.h,Math.hypot(titan[b],titan[b+1]),clearAir(p)));sizes[i]=actors[j+3]
      if(lies[6*i])turns.set(lies.subarray(6*i+1,6*i+5),b);else turns.set([0,0,0,1],b)
      // The two nearest giants throw a shadow over the whole valley.
      const own=actors[j+5]>3?giants.shadow(i):null
@@ -2683,7 +2683,7 @@ const alpine=(()=>{
   return n?new Uint8Array(m.memory.buffer,m.geometry()+16*m.titanFirst(),16*n):null
  }
  function flightGiants(p,w,h){
-  if(!m||p.body||p.mirror||p.h>=giants.ceiling||p.h<=1280||typeof giants==='undefined')return
+  if(!m||p.body||p.mirror||typeof giants==='undefined'||p.h>=giants.whole||p.h<=1280)return
   if(p.h<3600)return latestTitan
   const [x,y]=local(p)
   config.set([x,y,p.h,engineClock(p.time),p.weather[1],p.weather[0],p.fov,...p.basis.flat(),0])
@@ -2693,8 +2693,21 @@ const alpine=(()=>{
   config.set([1,...p.sun,smooth(-.096,.122,p.sun[2]),0,...unit([p.sun[0],p.sun[1],Math.max(.11,p.sun[2])]),0],170)
   m.chartScale(Math.max(.175,Math.cos(p.lat))/Math.cos(HOME_LAT))
   m.prepareFrame(w,h,3,0)
-  m.visualPass(3)
-  return titanRange()
+  m.visualPass(3) // for the ship's guns. `distantGiants` draws what is seen.
+ }
+ // The Titans the ground can't show, because they are too far or it isn't drawn:
+ // from any height up to orbit. scene.js keeps their pictures.
+ function distantGiants(p,ratio,keep,drop){
+  if(!m?.titanApart||p.body||globalThis.groundId||p.mirror||p.tune||s.trip||typeof giants==='undefined'||p.h<3600&&(p.h<2000||!(beyond(p)>.5)))return []
+  const [x,y]=local(p)
+  if(p.h>=giants.whole){
+   config.set([x,y,p.h,engineClock(p.time),p.weather[1],p.weather[0],p.fov,...p.basis.flat(),0])
+   config[20]=1;config[21]=height(p);config[241]=x-config[0];config[242]=y-config[1]
+   if(p.h<giants.ceiling)giants.frame(p,x,y)
+   config.set([1,...p.sun,smooth(-.096,.122,p.sun[2]),0,...unit([p.sun[0],p.sun[1],Math.max(.11,p.sun[2])]),0],170)
+   m.prepareFrame(64,64,3,0)
+  }
+  return giants.afar(p,x,y,ratio,keep,drop)
  }
  // Borrow the actual scenery contacts, including the smaller stones of a
  // cluster. The WASM buffer is scratch space also used by timber and tools.
@@ -2780,7 +2793,7 @@ const alpine=(()=>{
   const side=()=>plant?-plant.k:Math.cos(q.stride)>=0?1:-1
   const passing=matches(via)
   if(passing&&speed>=3.5&&Math.abs(treadHeight(next.x+.1*dx,next.y+.1*dy,base)-next.z)<.03)return state
-  if(passing||Math.abs(rise)>.075&&rise>=-.65&&rise<=1.03&&(speed<4||!evenSlope(x,y,dx,dy,(speed*DT)**2/Math.hypot(speed*DT,rise),rise))){
+  if(passing||Math.abs(rise)>.075&&rise>=-.65&&rise<=1.03&&(speed<4||!evenSlope(x,y,dx,dy,hillStride(speed*DT,rise),rise))){
    const k=side()
    back=plant
    plant=passing?via:matches(next)&&Math.abs(distance(next))<speed*DT+.02?
@@ -3436,7 +3449,9 @@ const alpine=(()=>{
    for(const [from,to] of [[0,1],[1,4],[4,7]]){
     let usual=0,off=0
     for(let i=from;i<to;i++){usual+=a.go[i]**2;off+=(pose[3+i]-a.at[i]-a.go[i]*dt)**2}
-    const jumped=(source!=='tread'||a.source!==source)&&Math.sqrt(off)>(source===a.source?(from?.06:.02)+.7*Math.sqrt(usual)*dt:.015)
+    // Treads move the boots quickly on purpose. Only a leap is a new plan.
+    const slack=source==='tread'?.32:from?.06:.02
+    const jumped=Math.sqrt(off)>(source===a.source?slack+.7*Math.sqrt(usual)*dt:.015)
     for(let i=from;i<to;i++){
      const step=pose[3+i]-a.at[i]
      if(jumped)a.gap[i]+=a.go[i]*dt-step;else a.go[i]=step/dt
@@ -4135,6 +4150,8 @@ const alpine=(()=>{
   m.diveView?.(+p.diveView)
   if(typeof metro!=='undefined')metro.tend(p,renderX,renderY)
   m.waterEye(p.diveView?0:eyeDepth(p))
+  // Under the deck of a ship it stays dry (decks.js).
+  m.rainRoof?.(+!!(p.walk&&globalThis.decks?.covered&&!s.climb))
   // The comparison rains only in the picture. The world stays as it is.
   if(globalThis.rainTrial?.testing==='rain'){config[4]=1;config[134]=3;config[244]=5}
   if(renderer){
@@ -4218,7 +4235,7 @@ const alpine=(()=>{
   return false
  }
  return {scout(i,time){if(!m)return;m.scout(i,time);return config.slice(150,162)},
-  hydro:()=>m,flightGiants,
+  hydro:()=>m,flightGiants,distantGiants,
   // True while the hardware renderer draws blasts as volumes.
   blastEarth,get blastVolumes(){return !!renderer&&!!blastReady?.()},warmBlasts:(sea=false)=>renderer&&warmBlasts?.(sea),
   // The visible funnel and gameplay sample the same world-space field.

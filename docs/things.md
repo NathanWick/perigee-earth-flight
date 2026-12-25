@@ -87,6 +87,9 @@ A solid stops you, a flow carries you. A tornado, a haboob, a hurricane, a blast
 - The everyday wind is not a flow: it moves leaves, rain, smoke and rounds, but nobody's feet. Ask `breeze.at(q, x, y, z)` for it ("One wind" in HANDOFF.md).
 - Animals ask `flow::drift` in the engine, the rest ask `alpine.flow`. It is the same function.
 - Storms blow about two and a half times slower than real ones, so their air counts six times as dense (`bite`).
+- A tsunami has a current too, taken from the water it moves (`surge::stream`). `runoff::current` adds it for things that are carried (`drift`), and leaves the everyday river as it was.
+- A thing with a hull that is lifted, leans and runs aground is `public/afloat.js`: one body, up to nine points of water under it, no counting of drops. It asks for a `sea(x, y)` that gives level, depth, current and bed. Any mover can use it, a game's things already do ([games.md](games.md), "Boats, and whatever else floats").
+- Whatever has rooms is walked in by `public/decks.js`, which reads its floors and walls from its solids in its own frame. A kind offers such a host with `hull`, `wet:true` (it can be boarded from the water) and `steers:true`.
 - `node source/test-flows.mjs` checks weight, edges, rivers, swimming and frame rate.
 
 ## Damage: one rule
