@@ -8,6 +8,7 @@ import '../public/game-check.js'
 import '../public/cast-body.js'
 import '../public/cast-skills.js'
 import '../public/cast-check.js'
+import {everybody,standing} from './everybody.js'
 import {cors,reply,no,token,plain,hash,newId,line,wordsIn,visitor} from './public-games.js'
 const hour=3600000,page=24,code=/^[a-z0-9]{2,24}$/
 export const limits={body:420000,casts:1000,perHour:6,perDay:20,everyone:200,changes:40,hideAt:4}
@@ -36,7 +37,7 @@ async function prepare(db,schema,own,now){
   await db.batch(writing(db,id,cast,heading(db,id,now,cast,'No Man’s Craft',cast.about||'',mark,'')))
  }
 }
-export async function casts(req,env,schema,own={},now=Date.now(),animals=[]){
+export async function casts(req,env,schema,own={},now=Date.now(),animals=[],rehearse=()=>[]){
  const url=new URL(req.url),db=env.DB,origin=url.origin,method=req.method
  if(method==='OPTIONS')return new Response(null,{status:204,headers:cors})
  const [id='',act='',...rest]=url.pathname.replace(/^\/api\/casts\/?/,'').replace(/\/$/,'').split('/')
@@ -61,6 +62,7 @@ export async function casts(req,env,schema,own={},now=Date.now(),animals=[]){
   if(!problems.length)problems.push(...castCheck.missing(cast))
   // A change must name one of the game's own animals, spelled as they are.
   if(!problems.length)for(const [i,t] of cast.things.entries())if(t.kind==='change'&&!animals.includes(t.wild))problems.push('cast.things['+i+'].wild: there is no animal "'+t.wild+'". See /api/casts/mammals, birds, sealife, reptiles and insects')
+  if(!problems.length&&cast.things.some(t=>t.kind==='change'))problems.push(...rehearse(cast.things.filter(t=>t.kind==='change')))
   if(msg.author!==undefined&&(typeof msg.author!=='string'||msg.author.length>40))problems.push('author: must be text of at most 40 characters')
   wordsIn({cast,author:msg.author},'',problems)
   return {cast,author:line(msg.author,40)||'Anonymous',about:line(cast.about,400),problems:problems.map(p=>p.replace(/^\./,''))}
@@ -70,9 +72,11 @@ export async function casts(req,env,schema,own={},now=Date.now(),animals=[]){
  if(method==='POST'&&id==='check'&&!act){const {problems}=read();return problems.length?refused(problems):reply({fits:true})}
 
  if(!db)return no(503,'The characters can’t be reached right now.')
- ready??=prepare(db,schema,own,now)
- try{await ready}catch(e){ready=undefined;throw e}
+ const set=async()=>{ready??=prepare(db,schema,own,now);try{await ready}catch(e){ready=undefined;throw e}}
+ if(method==='GET'&&id==='everybody'&&!act)return standing(db,set,now)
+ await set()
  const {all,bearer,owner,today,who,within}=await visitor(req,db,now)
+ if(id==='everybody')return everybody({req,env,act,read,refused,now,all,who,within})
  const show=r=>({id:r.id,name:r.name,author:r.author,about:r.about,things:r.things,made:new Date(r.stamp).toISOString(),changed:new Date(r.changed).toISOString(),ours:!!r.built,meet:origin+'/?cast='+r.id})
  const columns='id,stamp,changed,name,author,about,things,built'
  const from=Math.max(0,Math.min(1000,Math.floor(Number(url.searchParams.get('page'))||1)-1))*page

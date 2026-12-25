@@ -30,6 +30,10 @@ K.set(kinds,[]);assert.equal(K.give(m),1);assert.equal(JSON.stringify(lifeProfil
 K.set(kinds,[{wild:'Elephant',kg:300}]);K.give(m);assert(lifeProfiles[at('Elephant')].sexes.kg===300);K.set(kinds,[]);K.give(m)
 assert.throws(()=>K.set(kinds,[{wild:'Lion',hunts:['jelly']}]),/Lion/);assert.throws(()=>K.set(kinds,[{wild:'Lyon'}]),/no animal/);assert.throws(()=>K.changed(kinds[lion],{life:{party:[1,2]}}),/stays/)
 K.set(kinds,[]);assert.equal(K.give(m),0)
+// What stands for everybody holds in a room too, and a game's own comes on top of it for a while.
+K.stand(kinds,[{wild:'Lion',life:{run:14}},{wild:'Zebra',life:{run:9}}]);assert.equal(K.give(m,false),2);assert.equal(before.gait.run,14)
+K.set(kinds,[{wild:'Lion',life:{fierce:.1}}]);K.give(m);assert.deepEqual([before.gait.run,before.fierce,lifeProfiles[zebra].gait.run],[14,.1,9]);K.give(m,false);assert(before.gait.run===14&&before.fierce>.1)
+K.set(kinds,[]);K.stand(kinds,[]);K.give(m);assert.equal(JSON.stringify(lifeProfiles),shipped)
 const say=q=>castCheck.check({name:'Test',things:[{id:'a',name:'Aa',kind:'change',wild:'Lion',...q}]}).join()
 assert.equal(say({name:'Lion'}),'')
 for(const [q,why] of [[{life:{party:[1,3]}},/cannot change while/],[{life:{run:99}},/from 0.02 to 20/],[{is:'animal'},/stands alone/],[{body:{}},/unknown field body/],[{wild:undefined},/is missing/],[{nature:{bold:false}},/lowest, highest/]])assert.match(say(q),why)
