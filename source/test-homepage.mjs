@@ -17,7 +17,7 @@ assert(controls.length>50);assert.equal(controls.length,page.match(/<kbd/g).leng
 for(const [all,pad,,keys] of controls)assert(pad&&keys,all)
 // A control inside a sentence can't be left out on any device.
 for(const [p] of page.matchAll(/<p>[\s\S]*?<\/p>/g))assert(!p.includes('data-touch=""'),p)
-for(const [,file] of page.matchAll(/(?:src|href)="\.\/([^"?#]+)/g))if(!['world','api/play','home/trailer.mp4','home/events.mp4'].includes(file))assert(existsSync('public/'+file),file)
+for(const [,file] of page.matchAll(/(?:src|href)="\.\/([^"?#]+)/g))if(!['world','games','resources','api/play','home/trailer.mp4','home/events.mp4'].includes(file))assert(existsSync('public/'+file),file)
 for(const [,id] of page.matchAll(/href="#([^"]+)"/g))assert(page.includes('id="'+id+'"'),id)
 const builds=[...page.matchAll(/<span>Build (\d+)<\/span>/g)].map(m=>Number(m[1]))
 assert.equal(builds.length,6);assert.equal(builds[0],Number(shell.match(/data-release="(\d+)"/)[1]))

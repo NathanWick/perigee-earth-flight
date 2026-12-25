@@ -87,6 +87,10 @@
 .fg-bearing i,.fg-rail b{position:absolute;transform:translateX(-50%);font-style:normal}
 .fg-bearing i:first-child{color:#ffcc8c}
 .fg-rail b{font-size:14px;line-height:18px}
+.fg-bearing .fg-marker{position:absolute;top:19px;transform:translateX(-50%);display:grid;justify-items:center;font-weight:400}
+.fg-bearing .fg-marker i{position:static;transform:none;color:inherit;font-size:13px;line-height:13px}
+.fg-marker small{font:600 11px/14px Space,sans-serif;white-space:nowrap}
+#fieldCompass:has(.fg-marker) .fg-rail{height:32px}
 .fg-legend{display:flex;flex-wrap:wrap;justify-content:center;gap:3px}
 .fg-legend div{display:flex;background:#01171fb3;gap:5px;align-items:center;padding:3px 8px;border-radius:15px;font:12px Space,sans-serif}
 .fg-legend i{font:16px/1 Inter,sans-serif}

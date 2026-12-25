@@ -3299,8 +3299,15 @@ const alpine=(()=>{
   // back you see which part of it you are on. The lens stays above it.
   const palm=off&&chase&&!p.crewBody&&s.climb&&!s.climb.mount&&typeof giants!=='undefined'?giants.palm:null
   if(palm){
-   off=add(mul(f,-2.4*boom),u,.55*boom)
-   const [x,y]=local(p);off[2]=Math.max(off[2],palm(x+off[0],y+off[1])+1.3-(s.feet??0)-1.7)
+   const [x,y]=local(p)
+   // With a wall close behind, the lens comes nearer instead of going over it.
+   for(const share of [1,.7,.45,.25,.12]){
+    off=add(mul(f,-2.4*boom*share),u,.55*boom*share)
+    const least=palm(x+off[0],y+off[1])+1.3-(s.feet??0)-1.7
+    if(least>off[2]+1&&share>.12)continue
+    off[2]=Math.max(off[2],Math.min(least,off[2]+4));break
+   }
+   off=mul(off,Math.max(.15,giants.clear(off)))
   }
   if(s.rover?.sub){
    if(off){
@@ -4057,7 +4064,8 @@ const alpine=(()=>{
   const shot=!p.diveView&&cost('strikes',()=>globalThis.worldEvents?.atmosphere(p)),burning=cost('wildfire',()=>globalThis.wildfire?.layer(p))
   const banks=!p.diveView&&cost('clouds',()=>globalThis.atmosphere?.layer?.(p,w,h,true))
   const airs=!p.diveView&&typeof giants!=='undefined'&&cost('titans',()=>giants.airs?.(p,w,h,!renderer))
-  const layer=p.diveView?[]:mistOrder(shot?.sheets||[],[shot?.puffs,burning,banks,airs],!!renderer)
+  const bombs=!p.diveView&&globalThis.gameBlasts?.list.length?gameBlasts.layer(p,w,h,{x:renderX-(p.shoulder?.[0]||0),y:renderY-(p.shoulder?.[1]||0),z:config[21]+p.h},!renderer):null
+  const layer=p.diveView?[]:mistOrder(shot?.sheets||[],[shot?.puffs,burning,banks,airs,bombs],!!renderer)
   const soil=!p.diveView&&globalThis.garden?.soilLayer?.(p,w,h)
   m.diveView?.(+p.diveView)
   if(typeof metro!=='undefined')metro.tend(p,renderX,renderY)

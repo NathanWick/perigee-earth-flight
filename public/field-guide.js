@@ -597,7 +597,22 @@ globalThis.fieldGuide=(()=>{
  const strip=node('div','fg-bearing'),rail=node('div','fg-rail'),legend=node('div','fg-legend')
  for(const title of ['N','NE','E','SE','S','SW','W','NW'])strip.append(node('i',null,title))
  hud.append(strip,rail,legend)
- let blips=[]
+ let blips=[],flags=new Map()
+ // What the player and their friends have marked, as points on the same strip.
+ function drawMarkers(list,yaw){
+  for(const [id,b] of flags)if(!list.some(m=>m.id===id)){b.remove();flags.delete(id)}
+  const shown=[]
+  for(const m of list){
+   let b=flags.get(m.id)
+   if(!b){b=node('b','fg-marker');b.append(node('i',null,'◆'),node('small'));strip.append(b);flags.set(m.id,b)}
+   b.style.color=m.color;b.style.left=ratio(m.turn-yaw)+'%'
+   // Where two lie the same way, only the first says how far.
+   const at=ratio(m.turn-yaw),far=shown.some(n=>Math.abs(n-at)<10)?'':m.far
+   if(far)shown.push(at)
+   if(b.lastChild.textContent!==far)b.lastChild.textContent=far
+  }
+ }
+ const ratio=r=>(r/(2*Math.PI)+.5+100)%1*100
  function drawRoutes(list,x,y,yaw){
   const signature=list.map(c=>c.id).join('/')
   if(signature!==hud.dataset.key){
@@ -610,7 +625,6 @@ globalThis.fieldGuide=(()=>{
     return {mark,chip,arrow,text}
    })
   }
-  const ratio=r=>(r/(2*Math.PI)+.5+100)%1*100
   for(let i=0;i<8;i++)strip.children[i].style.left=ratio(i*Math.PI/4-yaw)+'%'
   list.forEach((card,i)=>{
    const {mark,arrow,text}=blips[i],p=routes.get(card.id)
@@ -635,16 +649,18 @@ globalThis.fieldGuide=(()=>{
   globalThis.marketTrip?.frame?.(p)
   globalThis.marineLife?.frame?.(p)
   if(dirty){refresh();enterDefaults()}
-  const show=pins.length&&!paused&&!hidden&&!panel&&!p?.mirror&&!s.trip&&s.body===(globalThis.groundId||0)&&(s.walk||s.h<10000)
+  const marks=globalThis.waymarks?.ticks()||[]
+  const show=(pins.length||marks.length&&s.walk)&&!paused&&!hidden&&!panel&&!p?.mirror&&!s.trip&&s.body===(globalThis.groundId||0)&&(s.walk||s.h<10000)
   hud.hidden=!show
   if(!show)return
   const m=alpine.hydro()
   if(!m)return
   const now=performance.now(),[x,y]=alpine.local(s)
   const list=pins.map(get).filter(Boolean)
-  if(!list.length){hud.hidden=true;return}
+  if(!list.length&&!marks.length){hud.hidden=true;return}
+  drawMarkers(marks,p?.yaw??s.yaw)
   const inside=underground(m,x,y)
-  survey(m,list,x,y,inside,now)
+  if(list.length)survey(m,list,x,y,inside,now)
   if(!stamp||now-stamp>=150){
    stamp=now
    const live=list.some(c=>c.kind==='animal')?trail.nearby():[]

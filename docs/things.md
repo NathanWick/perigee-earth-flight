@@ -13,6 +13,7 @@ Nathan's rule: a rock, an animal, a person, a tree, a vehicle and a Titan are th
 | `seats(o, rider)` | Its places to sit, `{name, at, yaw}`, where they are right now. None once it is gone. | vehicle, tree, solid; anything with an outline gets one on top |
 
 - `things.around(x, y, r, skip)` lists everything touchable nearby, whatever it is, and `things.standing(x, y, r)` everything that keeps its place: trees, stumps, rocks, ore, posts, loose items. `things.sweep(a, b, r)` finds the first outline a ball meets between two places.
+- `things.who(o)` tells one member of a kind from another for as long as it exists, and `things.again(kind, who, x, y, r)` finds it once more near its last place. Markers follow whatever moves this way (`public/waymarks.js`).
 - `things.mass(kind, o)` is the only place that knows a weight. Do not estimate one from a size elsewhere.
 - The facts are read from their owner when asked. Do not store them here, and do not add them to a save.
 - Thousands of animals and trees stay in the engine and answer through this file.
@@ -22,7 +23,7 @@ Nathan's rule: a rock, an animal, a person, a tree, a vehicle and a Titan are th
 - `public/mounts.js` does the mounting for every kind and knows none of them. It uses the `s.climb` slot, so everything that waits for free hands already waits. A kind with `hosts` answers Y / E when nothing else does. The rest is on the quick wheel, under Mount. Nothing is saved: after a reload the player falls from where they sat.
 - `lens` in a seat is how far above it a driving camera stands (`mounts.camera`, `mounts.lens`).
 - An animal is ridden, not sat on: a kind answers `beast(o)` with `{id,type,scale,name,home}` and mounts.js hands it to `companions.ride`. The city's dragon is one. `home` is its place `{x,y,z,a,out}`: it keeps its size, `out(true)` empties the place while anybody in the room rides it, and it flies back by itself once its rider is off. Nothing of that is saved.
-- A Titan still lowers its hand for you to walk onto (`o.palm` in giants.js); from the hand, or from anywhere near its feet, Y / E takes its reins.
+- A Titan still lowers its hand for you to walk onto (`o.palm` in giants.js); from there you can walk over its arm to its head. From anywhere on it, or near its feet, Y / E takes its reins. A kind whose reins have `perch()` keeps whoever lets go standing on it.
 - Mount means drive for a kind with `reins(o)`: it returns `{steer(dt,input), strike(kind), call(), off(), lens(p,third,eye)}`, and mounts.js passes on the stick, the look and the buttons. Third person starts by itself, the camera belongs to the kind. A kind without `reins` still carries a passenger.
 - A host can say `far:true` (named, but out of reach), `on:true` (the player stands on it already) and `ask:{label,do}`, a second thing it does when asked (F, or up on the pad). `mounts.show` and the prompt in trail.js do the rest.
 - Wild and tame animals are still ridden through `companions.ride`, which steers them. Check with `node source/test-mounts.mjs`.

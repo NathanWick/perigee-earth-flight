@@ -47,9 +47,10 @@ float ceiling(){return surveyView?680:420;}
 API(animalReach) float animalReach(){return reach();}
 API(animalCeiling) float animalCeiling(){return ceiling();}
 bool enabled(){return h<ceiling()&&!planet::barren();}
-bool water(int t){return lives::all[t].aquatic;}
+bool water(int t){return !casts::has(t)&&lives::all[t].aquatic;}
 bool wing(int t){return t==139||t==10||t==11||(t>=21&&t<=23)||(t>=79&&t<=86)||(t>=126&&t<=131);}
 V coat(int t){
+ if(casts::has(t))return casts::tone(t);
  if(t>=27)return rgb(zoo::animals[t-27].color);
  if(t>=13&&t<26)return rgb(migration::coats[t-13]);
  constexpr U colors[]={0xc57b42,0xb46b31,0x704328,0xd95b21,0x858886,0x613822,

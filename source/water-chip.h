@@ -6,7 +6,7 @@
 // for each corner in public/water-chip.js. The sums there repeat crest,
 // shore and draw in water.h: change both together.
 namespace chip {
-struct Texel{float level,bed,edge,warp,east,north,kind,spare;};
+struct Texel{float level,bed,edge,warp,east,north,kind,ink;};
 enum Kind {Wide=1,Local=2,Grounded=4};
 Texel picture[3*D][D];
 // What the cells ask of each column, close together in memory: surveyed here,
@@ -104,7 +104,7 @@ void describe(const int *borders,bool fine,bool clipBanks,float reach,float clip
      if(changed){
       touch(row);
       state=Known+(a.edge<0?Water:0)+(a.edge<4?Level:0);
-      picture[r*D+row][column]={a.z,a.bed,a.edge,a.warp,a.current.x,a.current.y,float(Wide*a.wide+Local*a.local),0};
+      picture[r*D+row][column]={a.z,a.bed,a.edge,a.warp,a.current.x,a.current.y,float(Wide*a.wide+Local*a.local),a.ink};
      }
     }
     now[i]=d2<outer*outer?state:d2<sq(outer+5)?state&~Water:Known;

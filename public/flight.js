@@ -682,7 +682,7 @@ function draw(){
  globalThis.worldEvents?.guide?.(p)
  if(typeof trail!=='undefined')trail.draw(p)
  globalThis.fieldGuide?.frame?.(p)
- globalThis.marksman?.draw(p);globalThis.games?.marks(p);globalThis.recipePin?.frame(p)
+ globalThis.marksman?.draw(p);globalThis.games?.marks(p);globalThis.recipePin?.frame(p);globalThis.waymarks?.draw(p)
  if(typeof giants!=='undefined')giants.draw(p)
  speedFX(p)
  if(!s.trip&&!s.walk)entry(p)
@@ -809,8 +809,9 @@ function jet(buffet){
 let compassHeading,compassSize
 function compass(){
  let c=$('compass'),ink=c.getContext('2d'),w=c.width/2,hd=((s.yaw+(s.walk?0:s.orbitYaw||0))/RAD%360+360)%360
- if(hd===compassHeading&&w===compassSize)return
- compassHeading=hd;compassSize=w
+ const marks=globalThis.waymarks?.ticks()||[],key=hd+marks.map(m=>'/'+m.color+Math.round(m.turn*400)).join('')
+ if(key===compassHeading&&w===compassSize)return
+ compassHeading=key;compassSize=w
  ink.setTransform(2,0,0,2,0,0);ink.clearRect(0,0,w,58);ink.textAlign='center'
  let step=w/102
  for(let i=Math.floor((hd-54)/5)*5;i<=hd+54;i+=5){
@@ -822,6 +823,12 @@ function compass(){
    ink.fillStyle='#fafcff'
    ink.fillText(['N','E','S','W'][a/90]||String(a).padStart(3,'0'),x,22)
   }
+ }
+ for(const m of marks){
+  const off=((m.turn/RAD-hd)%360+540)%360-180
+  if(Math.abs(off)>50)continue
+  const x=w*.5+off*step
+  ink.fillStyle=m.color;ink.beginPath();ink.moveTo(x-5,45);ink.lineTo(x,38);ink.lineTo(x+5,45);ink.lineTo(x,52);ink.fill()
  }
  ink.fillStyle='#83eaff';ink.beginPath();ink.moveTo(w*.5-4,52);ink.lineTo(w*.5,45);ink.lineTo(w*.5+4,52);ink.fill()
 }
@@ -2078,6 +2085,7 @@ window.onkeydown=e=>{
   if(!e.repeat)worlds.askDelete(e.target.dataset.saveId)
   e.preventDefault();return
  }
+ if(started&&!paused&&!panel&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&globalThis.games?.key?.(e.code,e.repeat)){e.preventDefault();return}
  if(started&&!paused&&!panel&&!e.metaKey&&globalThis.games?.mutes(e.code)){e.preventDefault();return}
  if(started&&!paused&&!panel&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!globalThis.godMode?.active){
   if(!s.walk&&!e.shiftKey&&globalThis.tripGuide?.key(e.code)){e.preventDefault();return}
@@ -2107,6 +2115,7 @@ window.onkeydown=e=>{
  if(!paused&&!panel&&k==='KeyL'&&s.walk&&trail.beamMode==='Trench'){if(!e.repeat)forge.trench.choose();e.preventDefault();return}
  if(!paused&&!panel&&k==='KeyL'&&s.walk&&trail.spadeMode==='Level'){if(!e.repeat)forge.grade.choose();e.preventDefault();return}
  if(!paused&&!panel&&!e.ctrlKey&&!e.shiftKey&&globalThis.playControls?.key(k)){e.preventDefault();return}
+ if(!paused&&!panel&&!e.ctrlKey&&e.shiftKey&&k==='KeyM'&&globalThis.waymarks){e.preventDefault();waymarks.mark();return}
  if(!paused&&!panel&&globalThis.garden?.groundKey(k)){e.preventDefault();return}
  if(!paused&&!panel&&!e.ctrlKey&&e.shiftKey&&k==='KeyP'&&globalThis.fieldPhone){
   e.preventDefault();if(!e.repeat)fieldPhone.toggle();return
