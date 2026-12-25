@@ -210,8 +210,10 @@ function board(q){
  q.vel=[0,0,0]
 }
 // Fixed-step traction. Project gravity down the terrain tangent. The
-// release threshold is lower than breakaway to avoid chatter on rocks.
-function slopeStep(q,dt,drive){
+// release threshold is lower than breakaway to avoid chatter on rocks. Legs
+// that push are stronger than any slope, so only a player who stands still
+// slides, and one who walks over the edge of a cliff.
+function slopeStep(q,dt,push,drive){
  if(q.body!==(globalThis.groundId||0)||drive||q.jump>0||q.jv>0||typeof alpine==='undefined'){
   q.skid=0;return
  }
@@ -220,11 +222,10 @@ function slopeStep(q,dt,drive){
  const [gx,gy]=grade,g=Math.hypot(gx,gy)
  if(g<(q.skid?.84:1.18)){q.skid=0;return}
  const ux=-gx/g,uy=-gy/g,along=q.east*ux+q.north*uy
+ if(push&&(g<2.6||along<=0)){q.skid=0;return}
  const tangent=Math.hypot(1,g)
  const slide=(q.skid||Math.max(0,along))+localGravity(q.body)*(g-.56)/tangent*dt
  q.skid=Math.min(17,slide)
- // Give the player lateral control to steer toward a ledge. Only an
- // intentional sprint can run straight up a sheer face.
  const side=Math.max(-2.8,Math.min(2.8,q.north*ux-q.east*uy))
  q.east=q.skid*ux-side*uy;q.north=q.skid*uy+side*ux
  // Beyond a cliff lip the ground no longer supports the player. Retain
@@ -358,10 +359,11 @@ function landOnFoot(q){
 // Motion follows the resolved waterline at each tick. A swimmer can
 // hold a chosen depth and will be lifted out by a rising bottom.
 // How fast wind and water carry somebody on foot, swimming or in the saddle.
-function carrying(q){
+// A player who walks braces against wind and water, five times as firmly.
+function carrying(q,push){
  if(typeof alpine==='undefined'||!alpine.flow)return
  const back=q.riding?.animal&&typeof things!=='undefined'?things.mass('animal',q.riding.animal):0,afloat=q.falling||q.jump>.3
- return alpine.flow(...alpine.local(q),(q.feet??alpine.line?.(q)??0)+(q.jump||0),{mass:75+back,grip:afloat?.05:.6})?.go
+ return alpine.flow(...alpine.local(q),(q.feet??alpine.line?.(q)??0)+(q.jump||0),{mass:75+back,grip:afloat?.05:push?3:.6})?.go
 }
 function swimStep(q,dt,c){
  const here=alpine.swimSpace?.(q,true)
@@ -606,8 +608,6 @@ function run(q,dt,c){
  const ramp=c.superSprint&&drive?Math.max(0,Math.min(1,(q.dashTime-.45)/4)):0
  const gait=q.riding||typeof trail==="undefined"?1:trail.gait??1
  let limit=(drive?mix(runSpeed,620,ramp*ramp):q.riding?5.7*mountPace(q):3.2)*gait*(1-.5*low)
- // Leaves hold a walker back. A super sprint tears through them.
- if((f||x)&&limit<=16&&!q.riding&&!q.falling&&q.body===(globalThis.groundId||0)&&typeof alpine!=='undefined')limit*=1-.6*(alpine.leaves?.(q)||0)
  const pace=(f||x)&&!q.riding&&!q.falling?globalThis.parkour?.pace(q,dt,f,x,limit)??limit:limit
  // Held back, a stick pushed halfway still goes as fast as the step allows.
  const speed=(q.falling?3.4:pace<limit?Math.min(limit,pace/Math.max(.05,Math.min(1,Math.hypot(x,f)))):limit)/Math.max(1,Math.hypot(x,f))
@@ -615,7 +615,7 @@ function run(q,dt,c){
  const a=1-Math.exp(-dt*(q.falling?.52:drive&&q.v<=limit?(q.v<7?28:10)*(q.v<pace?limit/pace:1):32))
  q.east=mix(q.east,(f*Math.sin(heading)+x*Math.cos(heading))*speed,a)
  q.north=mix(q.north,(f*Math.cos(heading)-x*Math.sin(heading))*speed,a)
- const flow=carrying(q)
+ const flow=carrying(q,f||x)
  if(flow){
   q.east+=a*flow[0];q.north+=a*flow[1]
   if(flow[2])q.jv=Math.min(21,q.jv+dt*(flow[2]-.88*q.jv))
@@ -630,7 +630,7 @@ function run(q,dt,c){
    q.east+=shove*Math.cos(heading);q.north+=shove*Math.sin(heading)
   }
  }
- if(!q.falling)slopeStep(q,dt,drive)
+ if(!q.falling)slopeStep(q,dt,f||x,drive)
  q.v=Math.hypot(q.east,q.north)
  if(q.falling||q.jump>0||q.jv>0){
   const g=footGravity(q)

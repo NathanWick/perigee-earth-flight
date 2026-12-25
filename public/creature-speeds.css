@@ -28,7 +28,7 @@
 .speedKeys{display:block;margin-top:9px;color:#b3ccdb;font:500 11px/1.35 Space,system-ui}
 body:has(#padWheel:not([hidden])) #speedCard,body:has(dialog[open]) #speedCard{visibility:hidden}
 @media(max-width:560px),(max-height:540px){
- body.god-view:has(#speedCard:not([hidden])) #godMessage{display:none}
+ body.god-view:has(#speedCard:not([hidden])) #mapGuide{display:none}
  #speedCard{top:auto;transform:none;bottom:max(10px,env(safe-area-inset-bottom));width:224px;padding:8px 10px}
  .speedNow{margin:5px 0}.speedNow b{font-size:24px}#speedCard p{margin:6px 0}
 }
