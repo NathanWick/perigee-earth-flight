@@ -273,6 +273,7 @@ struct Plan {
  float grazeHead=1.35f;  // The same angle with the mouth on the ground.
  float flat=.15f;        // 0 a round trunk, 1 a boxy one.
  float wriggle=0;        // How far the spine swings sideways with the steps, for lizards.
+ int only=0;             // -1 draws the hind legs alone, 1 the forelegs, 0 all four.
 };
 // What a drawer is told about the animal in front of it.
 struct Call {int t;float x,y,z,heading,k,phase,d;U id;sexes::Traits self;bool swimming=false,mounted=false;};
@@ -531,6 +532,7 @@ ONE_COPY V flush(const Beast &b,const Leg &l,V hip,V p,float keep,V &normal){
 ONE_COPY void legs(const Beast &b,Dye flank,LegDye paint,Boot boot){
  const Plan &q=b.plan;const Move &m=b.move;const float k=b.k;
  for(int i=-1;i<=1;i+=2)for(int j=-1;j<=1;j+=2){
+  if(q.only&&q.only!=i)continue;
   const Leg &l=i>0?q.fore:q.hind;
   Foot f=foot(m,i,j,l.z);
   V hip=trunk(b,l.x,l.z)+axisY*(j*l.y);

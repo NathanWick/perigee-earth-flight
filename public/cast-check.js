@@ -1,0 +1,177 @@
+// Casts: sets of characters and objects that games share, as data. A record
+// states what a thing is, what it is made of and what it can do. This file
+// checks a whole cast and combines each record with the type it is one of, so
+// a poodle only says how it differs from a dog. The browser and the server run
+// this same file. docs/casts.md explains the fields.
+globalThis.castCheck=(()=>{
+ const plain=v=>v!==null&&typeof v==='object'&&!Array.isArray(v),has=(o,k)=>Object.prototype.hasOwnProperty.call(o,k)
+ const named=/^[a-z][A-Za-z0-9]{0,23}$/,word=/^[a-z][a-z0-9 -]{0,23}$/,hex=/^#[0-9a-f]{6}$/i
+ // What sort of record it is says which fields it has, which it must have and
+ // whether it has a shape. One without a shape never stands in the world.
+ const common=['id','name','about','kind','type','categories','is','of','abstract'],bodily=['group','hunts','body','model','size','kg','hp','speed','turn','hover','fixed','nature','drives','abilities','habits','voice']
+ const forms={creature:{fields:bodily,shape:true},object:{fields:bodily,shape:true},part:{fields:bodily,shape:true},ability:{fields:['settings','every','if','do'],needs:['every','do'],shape:false}}
+ const kinds=Object.keys(forms),formOf=k=>has(forms,k)?forms[k]:forms.object
+ // Broad on purpose: who eats whom goes by these, never by species.
+ const groups={giant:'Elephant, giraffe and larger',bigGrazer:'Horse, bison, cattle',grazer:'Deer, sheep, goat, pig',small:'Hare, fox, cat',bird:'Anything with feathers',reptile:'Lizards, snakes, turtles, frogs',bug:'Insects and spiders',fish:'Fish',seaBeast:'Seals, dolphins, whales',hunter:'Wolves, bears, big cats',person:'People'}
+ // Where an individual of this type may lie, 0 to 1. .5 changes nothing.
+ const traits=['bold','fierce','curious','playful','social','patient','trust']
+ // What it wants. base: the weight when nothing presses. rise: how steeply a
+ // need lifts it. hours: how long until the need is full.
+ const drives=['safety','water','food','shelter','defend','company','rest','look','play','mate','young']
+ // The types everything goes back to. A cast's own types build on them.
+ const roots={
+  thing:{kind:'object',hp:50,size:1},
+  animal:{is:'thing',kind:'creature',hp:60,speed:5,turn:9,nature:{bold:[.3,.7],fierce:[.1,.4],curious:[.2,.6],playful:[.1,.4],social:[.3,.7],patient:[.3,.7],trust:[.1,.5]},
+   drives:{safety:{base:.3,rise:1},water:{base:.1,rise:3,hours:18},food:{base:.12,rise:3,hours:30},rest:{base:.08,rise:2,hours:16},company:{base:.15,rise:1.5,hours:3},look:{base:.1,rise:1,hours:1}}},
+  person:{is:'animal',group:'person',hp:100,speed:4,nature:{bold:[.3,.8],curious:[.4,.9],social:[.4,.9]}},
+  machine:{is:'thing',kind:'creature',hp:120,speed:5,turn:8,nature:{bold:[.8,1],fierce:[.2,.8],patient:[.6,1]}}}
+ const limits={things:60,cast:400000,thing:24000,deep:5,abilities:6,habits:4}
+ const layers=['nature','drives','abilities']
+
+ // The chain of types above a record, nearest first, or why there is none.
+ function above(things,o){
+  const chain=[],seen=new Set([o?.id])
+  for(let at=o?.is;at!==undefined;){
+   const t=things.get(at)||(has(roots,at)?roots[at]:null)
+   if(!t)return {chain,why:'there is no type "'+at+'"'}
+   if(things.has(at)&&seen.has(at))return {chain,why:'it goes round in a circle at "'+at+'"'}
+   seen.add(at);if(things.has(at))chain.push(t);else{for(let k=at;k;k=roots[k].is)chain.push(roots[k]);break}
+   if(chain.filter(q=>things.has(q.id)).length>=limits.deep)return {chain,why:'more than '+limits.deep+' types above it'}
+   at=t.is
+  }
+  return {chain}
+ }
+ // One record with everything it inherits. Later levels win field by field.
+ // Traits, drives and abilities are combined one by one, and an ability that is
+ // false is taken away. A body or a model is taken whole, but for its coat.
+ function whole(things,o){
+  const out={}
+  for(const t of [...above(things,o).chain].reverse().concat(o)){
+   for(const [k,v] of Object.entries(t)){
+    if(['is','of','abstract','about','id'].includes(k))continue
+    if(layers.includes(k)&&plain(v)){out[k]={...out[k]};for(const [n,q] of Object.entries(v)){if(q===false)delete out[k][n];else out[k][n]=plain(q)&&plain(out[k][n])?{...out[k][n],...q}:q}}
+    else if(k==='body'&&plain(v)&&plain(out.body))out.body={...out.body,...v}
+    else out[k]=v
+   }
+  }
+  return {...out,id:o.id,about:o.about||'',...o.is!==undefined&&{is:o.is}}
+ }
+ const index=cast=>new Map((Array.isArray(cast?.things)?cast.things:[]).filter(plain).map(t=>[t.id,t]))
+ // A model with the parts of others put in, so a wheel is written once.
+ function built(things,model,scale=1,at=[0,0,0],depth=0){
+  if(!plain(model)||!Array.isArray(model.parts)||depth>3)return []
+  return model.parts.flatMap(p=>{
+   const spot=(p?.at||[0,0,0]).map((n,i)=>at[i]+n*scale)
+   if(p?.part!==undefined){const t=things.get(p.part);return t?built(things,whole(things,t).model,scale*(p.size??1),spot,depth+1):[]}
+   return [{...p,at:spot,size:Array.isArray(p.size)?p.size.map(n=>n*scale):p.size*scale,...p.thick!==undefined&&{thick:p.thick*scale}}]
+  })
+ }
+ const ability=(things,name)=>{const t=things.get(name);return t?.kind==='ability'?t:has(castSkills.abilities,name)?castSkills.abilities[name]:null}
+
+ function check(cast){
+  const problems=[],bad=(at,text)=>{if(problems.length<40)problems.push(at+': '+text)}
+  if(!plain(cast))return ['cast: must be one object']
+  let size=0
+  try{size=JSON.stringify(cast).length}catch{return ['cast: must be plain data']}
+  if(size>limits.cast)return ['cast: larger than '+limits.cast+' characters']
+  const text=(v,most,at,must)=>{if(v===undefined?must:typeof v!=='string'||v.length>most||must&&v.trim().length<2)bad(at,'must be text of at most '+most+' characters')}
+  const num=(v,lo,hi,at)=>{if(v!==undefined&&(!Number.isFinite(v)||v<lo||v>hi))bad(at,'must be a number from '+lo+' to '+hi)}
+  for(const k of Object.keys(cast))if(!['id','name','about','things'].includes(k))bad('cast','unknown field '+k+'. Known: name, about, things')
+  text(cast.name,30,'cast.name',true);text(cast.about,400,'cast.about')
+  if(!Array.isArray(cast.things)||!cast.things.length||cast.things.length>limits.things)return bad('cast.things','must be a list of 1 to '+limits.things),problems
+  const things=index(cast)
+  cast.things.forEach((t,i)=>{
+   const at='cast.things['+i+']'
+   if(!plain(t))return bad(at,'must be an object')
+   if(typeof t.id!=='string'||!named.test(t.id))return bad(at+'.id','must be a simple name that starts with a small letter')
+   if(cast.things.findIndex(q=>q?.id===t.id)!==i)bad(at+'.id','"'+t.id+'" is there twice')
+   if(has(roots,t.id))bad(at+'.id','"'+t.id+'" is one of the types that everything is built on')
+   if(JSON.stringify(t).length>limits.thing)bad(at,'larger than '+limits.thing+' characters')
+   const form=formOf(t.kind),fields=[...common,...form.fields]
+   for(const k of form.needs||[])if(t[k]===undefined)bad(at+'.'+k,'is missing, and every '+t.kind+' needs it')
+   for(const k of Object.keys(t))if(!fields.includes(k))bad(at,'unknown field '+k+'. Known: '+fields.join(', '))
+   text(t.name,30,at+'.name',true);text(t.about,300,at+'.about')
+   if(t.kind!==undefined&&!kinds.includes(t.kind))bad(at+'.kind','must be one of '+kinds.join(', '))
+   if(t.type!==undefined&&(typeof t.type!=='string'||!word.test(t.type)))bad(at+'.type','must be one simple word')
+   if(t.categories!==undefined&&(!Array.isArray(t.categories)||t.categories.length>8||t.categories.some(c=>typeof c!=='string'||!word.test(c))))bad(at+'.categories','must be a list of at most 8 simple words')
+   if(t.abstract!==undefined&&typeof t.abstract!=='boolean')bad(at+'.abstract','must be true or false')
+   if(t.of!==undefined&&(!things.has(t.of)||t.of===t.id))bad(at+'.of','names the thing it is a part of, and there is no other "'+t.of+'"')
+   if(t.kind==='ability'){
+    if(t.is!==undefined)bad(at+'.is','an ability stands alone')
+    if(has(castSkills.abilities,t.id))bad(at+'.id','there is an ability "'+t.id+'" already')
+    const settings=t.settings??{}
+    if(!plain(settings)||Object.keys(settings).length>10)return bad(at+'.settings','must be an object with at most 10 settings')
+    for(const [k,s] of Object.entries(settings)){
+     if(!named.test(k))bad(at+'.settings','"'+k+'" is not a simple name')
+     if(!plain(s)||(s.color?s.color!==true||!hex.test(s.def):![s.lo,s.hi,s.def].every(Number.isFinite)||s.lo>s.def||s.def>s.hi))bad(at+'.settings.'+k,'must be {lo, hi, def}, or {color:true, def:"#bfe6ff"}')
+    }
+    const {id,kind,type,categories,of,abstract,...rest}=t
+    return castSkills.check({...rest,settings},at,bad,settings)
+   }
+   const {why}=above(things,t)
+   if(why)return bad(at+'.is',why)
+   if(things.get(t.is)?.kind==='ability')return bad(at+'.is','an ability is not a type')
+   const all=whole(things,t)
+   if(t.group!==undefined&&!has(groups,t.group))bad(at+'.group','must be one of '+Object.keys(groups).join(', '))
+   if(t.hunts!==undefined&&(!Array.isArray(t.hunts)||t.hunts.length>8||t.hunts.some(g=>!has(groups,g))))bad(at+'.hunts','must be a list from '+Object.keys(groups).join(', '))
+   num(t.size,.05,12,at+'.size');num(t.kg,.01,1e6,at+'.kg');num(t.hp,1,1e5,at+'.hp');num(t.speed,0,40,at+'.speed');num(t.turn,.1,60,at+'.turn');num(t.hover,0,60,at+'.hover')
+   if(t.fixed!==undefined&&typeof t.fixed!=='boolean')bad(at+'.fixed','must be true or false')
+   if(t.nature!==undefined){if(!plain(t.nature))bad(at+'.nature','must be an object');else for(const [k,v] of Object.entries(t.nature)){
+    if(!traits.includes(k))bad(at+'.nature','unknown trait '+k+'. Known: '+traits.join(', '))
+    else if(!Array.isArray(v)||v.length!==2||!v.every(Number.isFinite)||v[0]<0||v[1]>1||v[0]>v[1])bad(at+'.nature.'+k,'must be [lowest, highest], from 0 to 1')}}
+   if(t.drives!==undefined){if(!plain(t.drives))bad(at+'.drives','must be an object');else for(const [k,v] of Object.entries(t.drives)){
+    if(!drives.includes(k))bad(at+'.drives','unknown drive '+k+'. Known: '+drives.join(', '))
+    else if(v!==false){if(!plain(v)||Object.keys(v).some(q=>!['base','rise','hours'].includes(q)))bad(at+'.drives.'+k,'may have base, rise and hours');else{num(v.base,0,1,at+'.drives.'+k+'.base');num(v.rise,1,4,at+'.drives.'+k+'.rise');num(v.hours,.05,2000,at+'.drives.'+k+'.hours')}}}}
+   if(t.abilities!==undefined){if(!plain(t.abilities))bad(at+'.abilities','must be an object');else for(const [k,v] of Object.entries(t.abilities)){
+    const a=ability(things,k)
+    if(!a)bad(at+'.abilities','nobody has written an ability "'+k+'". Known: '+Object.keys(castSkills.abilities).join(', '))
+    else if(v!==false)castSkills.checkSettings(v,plain(a.settings)?a.settings:{},at+'.abilities.'+k,bad)}}
+   if(Object.keys(all.abilities||{}).length>limits.abilities)bad(at+'.abilities','at most '+limits.abilities+', with those it inherits')
+   if(t.habits!==undefined){if(!Array.isArray(t.habits)||t.habits.length>limits.habits)bad(at+'.habits','must be a list of at most '+limits.habits);else t.habits.forEach((h,j)=>castSkills.check(h,at+'.habits['+j+']',bad))}
+   for(const [j,h] of (Array.isArray(t.habits)?t.habits:[]).entries())for(const d of Array.isArray(h?.do)?h.do:[])for(const k of ['learn','forget'])if(typeof d?.[k]==='string'&&!ability(things,d[k]))bad(at+'.habits['+j+']','nobody has written an ability "'+d[k]+'"')
+   if(t.voice!==undefined&&(!Array.isArray(t.voice)||!t.voice.length||t.voice.length>8||t.voice.some(v=>v!==0&&!(v>=60&&v<=2000))))bad(at+'.voice','must be a list of 1 to 8 notes from 60 to 2000, or 0 for a rest')
+   if(all.body&&all.model)bad(at,'has a body or a model, never both')
+   if(all.body&&all.kind!=='creature')bad(at,'only a creature has a body')
+   // Only a finished thing needs a shape. A type may leave it to those below.
+   if(all.body&&(t.body||!things.has(t.is)))castBody.check(all.body,at+'.body',problems)
+   else if(!all.body&&!all.model&&!t.abstract)bad(at,'needs a body or a model, or abstract:true if it is only a type')
+   if(t.model!==undefined){
+    if(!plain(t.model)||Object.keys(t.model).some(k=>k!=='parts')||!Array.isArray(t.model.parts)||!t.model.parts.length||t.model.parts.length>24)bad(at+'.model','must be {parts:[...]} with 1 to 24 parts')
+    else{
+     t.model.parts.forEach((p,j)=>{const here=at+'.model.parts['+j+']'
+      if(!plain(p))return bad(here,'must be an object')
+      if(p.at!==undefined&&(!Array.isArray(p.at)||p.at.length!==3||p.at.some(n=>!Number.isFinite(n)||Math.abs(n)>20)))bad(here+'.at','must be [forward, right, up]')
+      if(p.part!==undefined){
+       if(Object.keys(p).some(k=>!['part','at','size'].includes(k)))bad(here,'a part that is a thing of its own takes only part, at and size')
+       if(!things.has(p.part)||!whole(things,things.get(p.part)).model)bad(here+'.part','there is no thing "'+p.part+'" with a model')
+       num(p.size,.05,20,here+'.size')
+      }else globalThis.gameCheck?.checkSolid?.(p,here,bad)
+     })
+     if(!problems.length){const n=built(things,t.model).length;if(!n||n>24)bad(at+'.model','has '+n+' parts with everything put in, 1 to 24 are drawn')}
+    }
+   }
+  })
+  // Parts of parts must end somewhere.
+  for(const t of things.values()){let q=t,n=0;while(q?.of&&n++<limits.things)q=things.get(q.of);if(n>limits.things){bad('cast.things','the parts of "'+t.id+'" go round in a circle');break}}
+  return problems
+ }
+ // Every record that can stand in a world, complete. Done once, on loading.
+ function complete(cast){
+  const things=index(cast),out=new Map()
+  for(const t of things.values()){
+   if(!formOf(t.kind).shape||t.abstract)continue
+   const o=whole(things,t)
+   if(o.model)o.model={parts:built(things,o.model)}
+   o.skills=[...Object.entries(o.abilities||{}).map(([k,own])=>({id:k,...castSkills.fit(ability(things,k),own===true?{}:own)})),...(o.habits||[]).map((h,i)=>({id:'habit'+i,...castSkills.fit(h)}))]
+   out.set(t.id,o)
+  }
+  return {things:out,learn:name=>{const a=ability(things,name);return a&&{id:name,...castSkills.fit(a,{})}}}
+ }
+ // Rows for the tables, one for each thing, and one for each shared part.
+ function rows(cast){
+  const things=index(cast)
+  return {things:cast.things.map(t=>{const o=t.kind==='ability'?t:whole(things,t);return {id:t.id,kind:o.kind||'object',name:t.name,type:o.type||'',categories:[...new Set(o.categories||[])].join(','),is:t.is||'',of:t.of||'',group:o.group||'',hunts:(o.hunts||[]).join(' '),abstract:t.abstract?1:0,data:JSON.stringify(t)}}),
+   uses:cast.things.flatMap(t=>[...new Set([...(t.model?.parts||[]).map(p=>p?.part).filter(Boolean),...Object.keys(t.abilities||{}).filter(k=>things.has(k))])].map(part=>({whole:t.id,part})))}
+ }
+ return {check,complete,rows,whole:(cast,id)=>{const all=index(cast);return all.has(id)?whole(all,all.get(id)):null},groups,traits,drives,roots,limits,kinds}
+})()

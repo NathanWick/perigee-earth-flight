@@ -128,7 +128,8 @@ function drawBuildGuide(p,geo,eye,plan,selected,marked,overlay){
  if(plan?.seat&&!plan.face)trace(plan.seat,gold,false)
  if(plan?.posts&&!plan.short)trace(plan.posts[1].pose,gold,false)
  let visible=false
- for(const q of poses)if(trace(q,joined?gold:color,!!plan&&plan.project!=='mill',!!joined))visible=true
+ if(plan?.footprint){patch(plan.footprint,color,true);visible=true}
+ else for(const q of poses)if(trace(q,joined?gold:color,!!plan&&plan.project!=='mill',!!joined))visible=true
  if(plan){
   if(plan.boardFit)patch(timberBoardOutline(geo,plan.seat,plan.boardFit.end),plan.problem?color:mint,true)
   if(plan.face)patch(timberFaceOutline(geo,plan.face),plan.problem?color:mint,true)

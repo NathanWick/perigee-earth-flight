@@ -2181,7 +2181,7 @@ function timberWorkshop(geo,{beams,fallen,stockPiece,settlement,mesh,rafts,membe
    const shapes=geo.pattern(kind,cm/100,r/100,bark)
    const poses=move(shapes,[0,0,0],transform),make=build(token)
    const list=poses.map(p=>make(p))
-   if(kind)outfit(kind,list,p=>move([p],[0,0,0],transform)[0])
+   if(kind){outfit(kind,list,p=>move([p],[0,0,0],transform)[0]);list[0].item.made=[kind,cm,r,bark]}
    if(kind===7)for(const u of list)u.rack=list
    if(kind===4||kind===5){
     const h=geo.hinge(poses)

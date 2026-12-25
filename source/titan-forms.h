@@ -144,6 +144,7 @@ struct Swell {
  ~Swell(){axisX=x;axisY=y;axisZ=z;k=u;}
 };
 void legs(const Stance &s,const Coat &c,bool clawed,V nail){
+ if(imprint::walking)return;
  for(int i=-1;i<=1;i+=2){
   Region leg(s.id,i<0?4:5);
   const float foot=s.q[i<0?14:15];auto [a,knee,ankle]=legOf(s,i);
@@ -673,7 +674,7 @@ void bellwether(Stance &s){
 void vane(V p,int id,bool alive){
  gem[id]=count;const V iron=rgb(0x2c2622),gold=rgb(0xe0a847);
  beam(p-axisZ*20,p+axisZ*22,7,4,iron,6);
- if(alive){
+ if(alive&&!imprint::walking){
   p=p+axisZ*62;int from=count;
   for(int i=0;i<6;i++){
    float u=i*TAU/6,v=(i+1)*TAU/6;
@@ -700,7 +701,7 @@ void crown(V p,int id,bool alive,const Stance &s){
   if(kind==2){beam(foot,tip,9,4,tone,6);if(!farRig)beam(mix(foot,tip,.6f)-axisY*9,mix(foot,tip,.6f)+axisY*9,2,2,tone*1.4f,4);}
   else {c.salt=90+i;horn(foot,tip,out*(kind?26:12),kind?13+4*f:20+9*f,.8f,farRig?5:8,c);}
  }
- if(alive){
+ if(alive&&!imprint::walking){
   // It hangs high enough to clear the shoulders from most sides.
   p=p+axisZ*62;V a=p+axisZ*60,b=p-axisZ*56;
   int from=count;
@@ -767,27 +768,74 @@ API(titanBones) float* titanBones(int id){
  }
  k=size;bone[0]=n;return bone;
 }
+// Draws a Titan once more beside the picture, around the middle of its feet
+// and facing along x, and puts everything back afterwards. What it draws ends
+// in imprint (titan-floor.h).
+struct Aside {
+ int id;float *q,turned,kept[BONES][4];
+ portrait::Restore<V> a{eye},b{right},c{up},d{front},e{cameraTail},f{modelTail},g{modelTile},h{plainX},i{plainY},j{plainZ},l{ground},n{origin},o{axisX},p{axisY},r{axisZ};
+ portrait::Restore<float> s{chartEast},t{k},u{fade},z{ember};portrait::Restore<bool> v{low},w{farRig};
+ portrait::Restore<int> gemAt,gemTo;portrait::Restore<int[6]> x,y;
+ Aside(int id):id(id),q(bodies[id]),turned(q[4]),gemAt(gem[id]),gemTo(endGem[id]),x(firstPart[id]),y(afterPart[id]){
+  if(id<boned)memcpy(kept,bones[id],sizeof kept);
+  modelTile=modelTail=cameraTail={};chartEast=1;k=q[3];low=params[144]==2;farRig=false;fade=0;ember=1;
+  space(V{0,0,0},0,k,0);q[4]=0;plainX=axisX;plainY=axisY;plainZ=axisZ;ground=origin;
+  right={1,0,0};up={0,1,0};front={0,0,1};
+ }
+ ~Aside(){imprint::open=imprint::walking=imprint::single=false;q[4]=turned;if(id<boned)memcpy(bones[id],kept,sizeof kept);}
+ void draw(int part){
+  Stance s={q,id,q[6],q[9],q[10],q[11],0,true};s.part=part;s.join();const int kind=int(q[5]);
+  imprint::open=true;
+  if(!kind)cairn(s);else if(kind==2)beacon(s);else if(kind==3)bellwether(s);else vesper(s);
+  if(part)return;
+  Torso bent(id);Nod tilt(id);const V top=s.head+axisZ*buildOf(s).poll;if(kind==3)vane(top,id,true);else crown(top,id,true,s);
+ }
+};
 // Takes the cast of an open right hand. See titan-floor.h.
 void takeCast(int id){
  float *q=bodies[id],*p=palms[id];const int kind=int(q[5]);
  if(!legged(kind)||imprint::known(kind))return;
- using portrait::Restore;
- Restore a(eye),b(right),c(up),d(front),e(cameraTail),f(modelTail),g(modelTile),h(plainX),i(plainY),j(plainZ),l(ground),n(origin),o(axisX),r(axisY),s(axisZ);
- Restore t(chartEast),u(k),v(fade),glow(ember);Restore w(low),x(farRig);
- Restore y(firstPart[id]),z(afterPart[id]);Restore open(palms[id]);
- float kept[BONES][4];if(id<boned)memcpy(kept,bones[id],sizeof kept);
- modelTile=modelTail=cameraTail={};chartEast=1;k=q[3];low=params[144]==2;farRig=false;fade=0;ember=1;
- space(V{0,0,0},0,k,0);const float turned=q[4];q[4]=0;
- plainX=axisX;plainY=axisY;plainZ=axisZ;ground=origin;p[3]=1;p[4]=p[5]=0;
+ portrait::Restore<float[6]> open(palms[id]);Aside one(id);
+ p[3]=1;p[4]=p[5]=0;
  // From straight above the palm. Heights then count from its plane.
  const V palm=pos(p[0],p[1],p[2]);eye=palm+V{0,0,700*k};
- right={1,0,0};up={0,1,0};front={0,0,1};
  for(short &q:imprint::height[kind])q=imprint::none;
- imprint::now=kind;imprint::unit=k;imprint::open=true;modelTail=V{0,0,700*k};
- {Stance body={q,id,q[6],q[9],q[10],q[11],0,true};body.part=3;body.join();
- if(!kind)cairn(body);else if(kind==2)beacon(body);else if(kind==3)bellwether(body);else vesper(body);}
- imprint::open=false;imprint::made[kind]=imprint::grade();q[4]=turned;
- if(id<boned)memcpy(bones[id],kept,sizeof kept);
+ imprint::now=kind;imprint::unit=k;modelTail=V{0,0,700*k};
+ one.draw(3);imprint::made[kind]=imprint::grade();
+}
+// The way over a Titan, from under its right palm by the elbow and the shoulder up
+// the neck to the brow. Rows of six in its own frame at size one: a point
+// inside the limb, then which way is out of it for somebody who walks there.
+constexpr int RoadRows=10;float road[RoadRows*6];
+API(titanRoad) float* titanRoad(int id){
+ if(!legged(int(bodies[id][5])))return nullptr;
+ Aside one(id);float *q=bodies[id];
+ Stance s={q,id,q[6],q[9],q[10],q[11],0,true};s.join();int n=0;
+ auto row=[&](V p,V out){p=(p-ground)*(1/k);out=norm(out);const float v[6]={p.x,p.y,p.z,out.x,out.y,out.z};memcpy(road+6*n++,v,sizeof v);};
+ Torso bent(id);Reach r=armOf(s,-1);Hand h=handOf(s,r,-1,1.3f);openArm(id,r,h);
+ // On an arm that hangs, out is away from the body.
+ const float hangs=ab(dot(norm(r.c-r.a),norm(plainZ)));const V over=plainZ-plainY*(1.4f*hangs*hangs);
+ row(r.c+norm(h.f)*(90*k),over);row(mix(r.c,r.b,.12f),over);row(mix(r.c,r.b,.7f),over);row(mix(r.b,r.a,.3f),over);row(mix(r.b,r.a,.8f),over);row(mix(r.a,s.nape[0],.35f),plainZ);
+ row(s.nape[0],plainZ-axisX);row(s.along(.5f),axisZ*.5f-axisX);
+ Nod tilt(id);row(s.nape[3],axisZ*.8f-axisX);row(s.head+axisX*92,axisZ);
+ return road;
+}
+// Gathers its skin around one place on it, and then measures how far out from
+// a point inside the skin lies, all in metres at size one.
+V walkEye;float walkUnit=1;
+API(titanSkin) int titanSkin(int id,float x,float y,float z,float r,int armOnly){
+ imprint::kept=0;if(!legged(int(bodies[id][5])))return 0;
+ Aside one(id);walkUnit=k;walkEye=V{x,y,z}*k;eye=ground+walkEye;imprint::round=r*k;imprint::walking=true;
+ one.draw(armOnly?3:0);return imprint::kept;
+}
+// The same from anywhere on it, without gathering first.
+API(titanProbe) float titanProbe(int id,float x,float y,float z,float u,float v,float w,float limit,int armOnly){
+ if(!legged(int(bodies[id][5])))return -1;
+ Aside one(id);const float unit=k;eye=ground+V{x,y,z}*unit;imprint::line={{},{u,v,w},limit*unit,-1};imprint::walking=imprint::single=true;
+ one.draw(armOnly?3:0);return imprint::line.best<0?-1:imprint::line.best/unit;
+}
+API(titanRay) float titanRay(float x,float y,float z,float u,float v,float w,float limit){
+ const float t=imprint::along(V{x,y,z}*walkUnit-walkEye,{u,v,w},limit*walkUnit);return t<0?-1:t/walkUnit;
 }
 // How high a rider stands on that hand, a metres toward the fingers and b to
 // the Titan's left of its palm, at size one.

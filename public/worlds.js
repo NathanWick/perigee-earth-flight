@@ -68,7 +68,7 @@ globalThis.worlds=(()=>{
    fieldcraft.flush();trail.flush();companions.flush()
    globalThis.plumbing?.save?.();globalThis.atmosphere?.save?.();globalThis.cargo?.save?.();globalThis.marketTrip?.save?.();globalThis.farmland?.save?.()
    return {groundId:vault.current.groundId,sites:vault.current.sites,streams:[1,2].includes(vault.current.streams)?vault.current.streams:0,entries:vault.snapshot(),water:waterSnapshot(),runtime:{
-    player:pilot(s),hull:flightDeck.condition,firstPerson,sound:audio,
+    player:pilot(globalThis.games?.before(s)||s),hull:flightDeck.condition,firstPerson,sound:audio,
     seen:[...sightings],sky:{utc:skyTime.utc,speed:skyTime.speed,follow:skyTime.follow,figures:skyTime.figures},
     driving:!!s.rover,vehicles:typeof buggy!=='undefined'?buggy.snapshot?.():undefined,garden:globalThis.garden?.snapshot(),flood:waterLab.snapshot()
    }}
@@ -76,7 +76,7 @@ globalThis.worlds=(()=>{
  }
 // A shared-world save holds the player. Terrain and water belong to the room.
  function traveller(){
-  return {player:pilot(s),hull:flightDeck.condition,firstPerson,sound:audio,seen:[...sightings],
+  return {player:pilot(globalThis.games?.before(s)||s),hull:flightDeck.condition,firstPerson,sound:audio,seen:[...sightings],
    sky:{utc:skyTime.utc,speed:skyTime.speed,follow:skyTime.follow,figures:skyTime.figures},
    driving:!!s.rover,vehicles:typeof buggy!=='undefined'?buggy.snapshot?.():undefined}
  }
@@ -94,8 +94,8 @@ globalThis.worlds=(()=>{
    // A room owns its clock. A returning player brings only themselves.
    if(!visiting)skyTime.set(utc,speed,false,true)
    skyTime.figures=(globalThis.playerSettings?.get('figures')??String(!!figures))==='true'
-   sightings.clear();scanMask=0;extraSightings.clear()
-   for(const id of r.seen)if(Number.isInteger(id)&&id>=0&&id<1000000)sight(id)
+   sightings.clear();scanMask=0;extraSightings.clear();newSights=[]
+   for(const id of r.seen)if(Number.isInteger(id)&&id>=0&&id<1000000)sight(id,true)
    if(!visiting)waterLab.restore(r.flood)
   }
   if(!visiting)globalThis.garden?.restore(r?.garden)
