@@ -42,6 +42,12 @@
 - The suit doesn't fly while a game runs or in a simulation. `games.mayFly` is the one answer: true outside them, for a game with `fly:true`, or when the player turned on Flying in games (setting `gameFlight`, on the Games dial and in Settings). `wings()` in `public/expedition.js` asks before a take-off, and `ground` in `public/games.js` brings down whoever is in the air already, by whatever way they got there.
 - Mounts that fly, the slam from a jump, the ship and the free camera are left alone. Tests: `source/test-games.mjs`, and `source/test-game-flight-play.mjs` in the running game.
 
+## Picking and restarting games
+
+- Settings starts with Games & simulations and Start over (`settings`, `open(true)` and `replay` in `public/games.js`). The Games dial is the same one as on the quick wheel. `last` remembers what was played, so it can begin again after its card is gone.
+- Simulations come from `/api/simulations`, which lists the roles of each (`events` in `public/game-portal.js`). A new one appears by itself. Starting one over loads the page again, because the storm has been over the land.
+- Inside a simulation or another temporary world (`ownWorld`), choosing an ordinary game leaves it for the world the player came from (`home` in `public/game-portal.js`). Test in the browser: `node source/test-pick-game-play.mjs`.
+
 ## Simulations of real events
 
 - `/simulations` (`worker/simulations.js`, `source/simulations-page.html`, `public/home/simulations.css`) lists them, `/simulations/ID?as=ROLE` opens one as `/?sim=ID&as=ROLE`. A simulation is a game record with an `event`. The format, and how to add one: docs/games.md, "A simulation: something that really happened".

@@ -136,6 +136,7 @@ const DB={prepare(q){return {bind(...v){return {q,v,run:async()=>{asked.push(q);
 const ask=async(path='',{method='GET',files=own,base=DB}={})=>{const r=await simulations(new Request('https://test.local/api/simulations'+path,{method}),{DB:base},tables,files,1);return [r.status,await r.json()]}
 {
  const [status,all]=await ask();assert.equal(status,200);assert.equal(all.simulations.length,Object.keys(own).length)
+ for(const e of all.simulations)assert.deepEqual(e.roles.map(r=>r.id),JSON.parse(own[e.id]).modes.map(m=>m.id),'the roles, in the order of the file')
  const [,one]=await ask('/tristate');assert.deepEqual(one.game,JSON.parse(own.tristate));assert.equal(one.open,'https://test.local/simulations/tristate')
  const rows=(await ask('/tristate/parts'))[1].parts;assert.equal(rows.length,parts(tristate).length)
  for(const kind of ['actor','moment','role','fact'])assert(rows.some(r=>r.kind===kind),kind)
