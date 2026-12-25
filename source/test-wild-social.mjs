@@ -66,17 +66,17 @@ function observe(t,seconds,shared=false,done=()=>false){
     continue
    }
   }
-  if(done({starts,consumed})&&i*.15>240){seconds=i*.15;break}
+  if(done({starts,consumed})&&(t!==110||i*.15>240)){seconds=i*.15;break}
   if(c[158]&&i%30===0){x=c[148];y=c[149]-3}
  }
  console.log({t,starts,peak,last})
  return {starts,peak,last,consumed,seconds}
 }
-// A horse that has just grazed lies down for a while before it gets curious.
-const horse=observe(7,180)
+// Horses graze and lie down for minutes before one gets curious.
+const horse=observe(7,600,false,o=>o.starts[0]&&!signals[0])
 assert(horse.starts[0]>=1)
 assert.equal(horse.last[0],0)
-const bison=observe(2,25)
+const bison=observe(2,400,false,o=>o.starts[4]&&!signals[1])
 assert.equal(bison.starts[1],1)
 assert.equal(bison.starts[4],1)
 // The precise steering integrator can carry prey around the first

@@ -1,5 +1,15 @@
 # No Man’s Craft
 
+## Input delay
+
+- A press acts in the frame that reads it, and the picture of that frame shows it. All that is left is the wait for the next picture of the screen, then the browser, the graphics chip and the screen itself.
+- Physics runs in ticks of 1/120 s. The view used to be blended between the last two, which showed everything one tick (8.3 ms) late. `walkingView` and `flyingView` now carry the last tick on to this very moment. `lead` holds a fast step back near something solid, and a fall ends on the ground. Heights count from the ground below, so what is carried on is the climb (`a.rise`, `a.climb`), never the height itself. A vehicle rises and falls in steps, so its height is only blended.
+- Turning by key or stick isn't guessed. `turnAhead` does the part of a turn that falls after the last tick, and the next tick does what is left (`turnTime`). A view that is guessed swings back when the stick is let go.
+- On planned treads and in a climb the view keeps to the ticks, because the boots must stand exactly on the edge. `a.ahead` changes over within ten ticks.
+- Look-ahead work (`surveyAhead` in alpine.js) runs after the frame through `surveyLater`: a browser shows a picture only when the frame's work is over. Don't add spare work inside the frame.
+- Left to wait on purpose, because one button does two things: L1 and R1 act on release, R3 waits 110 ms, L3 in the air acts on release (a hold is the slam), and X with something in hand sets it down after the double-tap time.
+- Measure: `node source/bench-input.mjs [another build's public folder]`. Test: `node source/test-glide.mjs`.
+
 ## Animals on the maps
 
 - `public/animal-map.js` answers who lives around the player and draws them on the minimap (300 m), the chart panel and the Earth Map of `god.js` (500 m). `read()` joins three sources: `trail.nearby()` beside the player, `wildHome` and `wildGround` for herds farther off (nobody is woken), and the pens of the zoos, farms and towns through their `populate`. A new kind of pen only needs to answer `populate`.
@@ -37,6 +47,15 @@ These skins are still built on the processor; `source/test-body-chip.mjs` allows
 - `m.wildPlight(id)` returns why one animal is where it is. `wildMotives.plight(id)` puts it in words, and `wildMotives.meant(p, n)` picks the animal pointed at or the nearest. The Diagnostics tool shows it, and every note sent from the game carries it as `animals` in its details.
 - Test with `node source/test-still-herds.mjs` and `node source/test-motives.mjs`.
 
+## Animals take their time
+
+- `source/bouts.h` holds how long a land animal keeps at one thing (`rest`, `graze`, `draught`, `leg`) and what it does next when it needs nothing (`next`). Both the close simulation and `away.h` use it. Needs, danger and company are decided in `minds.h` and may end a bout early. Birds and swimmers keep their own shorter rhythm at the end of `chooseGoal`.
+- Two rules with one limit make an animal shuffle back and forth. So a herd member walks back at 1.4 times the comfortable distance and stops well inside it, and makes room for a neighbour once (`roomAt`), not again and again.
+- Only a walker turns to pass a neighbour. One that stands would turn on the spot for as long as somebody is in front of it.
+- `route` in `source/nature.h` takes several minutes a round on land. At one a minute the meeting place of a herd ran ahead of it.
+- One that gets no nearer to its home for 9 seconds camps where it is for a few minutes (`campUntil`).
+- Test with `node source/test-calm-animals.mjs [minutes] [place...]`.
+
 ## Rocks, planks and the walk to the zoo
 
 - `boulder` in `source/solids.h` is the one rule for stones: `refuses` (`solidStep`) and `solidHit` turn a walker away from a stone that rises more than `stepUp(w)` above its feet, 54 cm or more for wide bodies. Lower ones are part of the ground (`rockTread`). Whoever is inside one can always walk out.
@@ -68,6 +87,13 @@ These skins are still built on the processor; `source/test-body-chip.mjs` allows
 - Ducks, swans and flamingos have two shapes: their `Stand` on the ground and the water, and the shared body in the air (`source/birds/waterfowl.h`). `avian::pose.open` decides which is drawn. Between flights they live like any land animal, `skyway::shore` is the shallow water or bank where each comes down, and chicks stay behind (`skyway::grown`).
 - A bird of a few pixels is `avian::mark`. Wingbeats are part of `stir`, so the shared update rule draws them often enough.
 - Test with `node source/test-birds.mjs` and `node source/test-waterfowl.mjs`. Bake `source/rest-shapes.mjs` and `source/gallery.mjs --animals` after changing a body.
+
+## Running is the keyboard's ordinary pace
+
+- `public/foot-pace.js` owns it. `footPace.jog(keys)` is true while W, A, S or D ask for the ordinary run (11 m/s). `walkInput` then sets `boost` and `jog`, and `jog` keeps 2× and Super (`mixInput`) and the sprint clock `dashTime` out of it. Super would otherwise reach 620 m/s from holding W.
+- A press of Shift under 250 ms is a tap and changes the pace on release. It isn't a tap if another key or a click came with it, because Shift is half of many shortcuts. Only on foot: not flying, swimming, riding, driving or on a Titan.
+- Crouching and looking through the sight stay slow until Shift is held. The pace isn't saved: every visit starts running.
+- Test: `node source/test-foot-pace.mjs`.
 
 ## The camera stays in front of walls
 
@@ -467,7 +493,7 @@ its own starts with the last choice. The shared world never takes a player's sky
 ## Build 275 · Smoke, fallout and storms last 10 to 30 minutes
 
 - `lifetime(kind,g)` in `public/atmosphere.js` still holds every length, in seconds of world clock: smoke 5 to 30 minutes by power, ash and fallout 18 to 30, a tornado's cloud 20. This replaces the shorter times of build 270.
-- Dry smoke drifts with a small share of the wind (`linger`) and widens for its whole life, quickly at first (`spreadTime`). Each plume stays one small record in the save.
+- Dry smoke drifts with a small share of the wind (`linger`) and widens for its whole life. How wide and how thin comes from `matter.gas` in `public/matter.js`, the one rule for every gas: `wider(f)` for its size, `depth(load, f)` and `veil(depth)` for its opacity. What it holds is shared over the area, so nothing gets more smoke by growing. A puff whose size something else decides (flames, blows, landing jets) asks `seen(depth, from, now, load)`. Water clouds are not part of it, they thin by raining. Check with `node source/test-gas.mjs`. Each plume stays one small record in the save.
 - `thin()` keeps wide smoke cheap. One plume may cover `plumeShare` screens and all smoke together `smokeShare`. Above that, cards ease out one by one and the rest get denser. When the sky holds `dryLimit` plumes, the oldest fades over `leaveTime` instead of blinking away.
 - A called haboob arrives at full speed, stands over the player between `inside` and `outside` at `stay` metres a second, then lifts at full speed (`haboobPath` in `public/physics.js`). Shared rooms keep the old single-speed path, so every version agrees there. A tornado from the weather menu lasts 15 minutes, one from the events menu 10.
 - Falling ash is laid down at most every 8 minutes, because each time redraws the ground.
@@ -723,6 +749,7 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 - The engine still draws stumps, axe cuts and the trunks of cut, falling and carried trees. In `tend` in trees.js, empty squares are filled in order of how deep they lie inside the reach of their layer, not by plain distance, or the wide far squares starve in fast flight. It hands over their branches as poses (`standCrowns`). A pose keeps the root where the tree grew, which can be far away once it is carried: ask `middle` in trees.js where it is now, for anything that depends on view or distance. `trunk` in stand.h and `trunk` in `kinds` are the same numbers: change them together.
 - Fallen leaves leave twigs. Every leaf card has its own moment in autumn, and turns into a spray of bare twigs in place (`twiggy`), so a crown keeps its size all year. Dead and burnt trees drop the cards. Far pictures exist in four states (`state`: in leaf, half shed, bare, dead), and a model settles on the state of its picture (`settle`, `worn`) well before the picture takes over. Pictures are taken when a tree first needs one, and reused when the season turns (`show`, `clear`).
 - A picture stores the model's own brightness, leaf values up from .52 and wood values down from .48, so blending never turns one into the other. Twigs are finer than its pixels: the edge in the card shader keeps a bare crown as full as the model, and depends on size and on the angle from above. After a change compare oak, birch and beech from the side and from above at 75, 100 and 150 pixels.
+- No dots on leaves. Leaves come and go tuft by tuft (`tuft`, fixed to the leaf), and a far picture arrives lump by lump before the model leaves. A pattern fixed to the pixels (`weave`) looks like grain on a crown, so on leaves it is only for new squares fading in. `leafLight` calms light and dark within a spray the fewer pixels it covers and keeps the average, in models and pictures alike. `rich` sets how deep leaf colours are. Leaves look at the sun's shadow in three places, so the shade inside a crown is gradual.
 - Nothing about a tree may depend on which way the player looks. `outlook` in things.js keeps the chase lens out of trunks, posts and rocks, and `clearance` is the plain sum behind it: it must stay smooth in every direction, or a turn jumps (source/test-things.mjs). `steady` in alpine.js lets the size of trees follow the adaptive resolution slowly. In trees.js `full_` lets the sprays of a limb go bare one by one, tuft by tuft, and `clear_` fades a trunk that the lens stands in.
 - `trunkAt` in canopy.h gives the centre and bark radius of a trunk at any height, from the same numbers. The axe aims through `trunkAim` in camp.h, which uses it: a new trunk shape needs no other change. `tally` in camp.js adds up the blows on a tree, wherever they land, and `cutResistance` says how many it takes. Run `node source/test-chopping.mjs`.
 - `barkPaint` paints the bark of all kinds once at the start, on the graphics card. Trunks, axe cuts, falling and lying trees, stumps and logs all wear it through `barkInk`. For wood that the engine draws, `lay` hands alpine.js the axis of the nearest trunks (alpha code 78), so the bark stays put from the first cut to the ground. `stand::wrap` writes the place on the bark into the low colour bits of a cut log (alpha code 79). `bonds::recolor` keeps those bits.
