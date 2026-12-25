@@ -220,6 +220,22 @@ const lead=(step,reach)=>step>reach?reach/step:1
 // Boots that are set down on planned treads keep to the ticks, and so does a
 // climb. The change takes ten ticks, too slow and too small to be seen.
 const leadStep=.1
+// What your own hands change shows at once. On a steady run the pace only
+// changes with the ground, and a guess would show every such bump twice as
+// hard. So the lead then follows gently: a tenth of the way a tick, and 2 mm
+// at most.
+const leadFresh=.35,leadGive=(dx,dy)=>Math.min(.1,.002/Math.max(1e-9,Math.hypot(dx,dy)))
+function leadOn(a,s,input,reach){
+ const x=(s.lon-a.lon)*R*Math.cos(s.lat),y=(s.lat-a.lat)*R,step=Math.hypot(x,y)
+ const f=input?.forward||0,r=input?.side||0,b=!!input?.boost,o=a.asked
+ if(!o||Math.hypot(f-o.f,r-o.r)>.25||b!==o.b||o.t>s.time)a.asked={f,r,b,t:s.time}
+ const k=step<1?lead(step,reach):0,now=[x*k,y*k]
+ if(!a.on||s.time-a.asked.t<leadFresh)a.on0=a.on=now
+ else{
+  const was=a.on0=a.on,dx=now[0]-was[0],dy=now[1]-was[1],part=leadGive(dx,dy)
+  a.on=[was[0]+dx*part,was[1]+dy*part]
+ }
+}
 // Turning by key or stick is no guess. The part of it that falls after the
 // last tick is done at once, and the next tick turns by what is left of it.
 const turning=new WeakMap()
@@ -332,6 +348,8 @@ function walkStep(s,input){
   if(a.steps)a.steps.hang=floor-a.steps.line
  }else a.steps=null
  const kept=!!(s.scramble||climb||a.tread||a.steps?.active)
+ if(!continuous)a.on=null
+ leadOn(a,s,input,.12+.25*Math.max(0,s.jump||0))
  a.ahead0=continuous&&a.ahead!=null?a.ahead:kept?0:1
  a.ahead=kept?Math.max(0,a.ahead0-leadStep):Math.min(1,a.ahead0+leadStep)
 }
@@ -349,13 +367,14 @@ function walkingView(s){
     Math.abs(s.lon-a.lon)>.001||Math.abs(s.lat-a.lat)>.001)return view(s)
  const flying=s.jump>0||a.height>0,floor=flying?a.rise:0,rise=a.air?s.jv*DT:s.jump-a.height+floor
  const reach=.12+.25*Math.max(0,s.jump||0),step=Math.hypot((s.lat-a.lat)*R,(s.lon-a.lon)*R*Math.cos(s.lat),rise)
- const f=sat(s.accumulator/DT)+(a.leap?0:lead(step,reach)*mix(a.ahead0,a.ahead,sat(s.accumulator/DT)))
+ const t=sat(s.accumulator/DT),ahead=mix(a.ahead0,a.ahead,t),f=t+(a.leap?0:lead(step,reach)*ahead)
  // A fall ends on the ground, not a little below it. Wheels rise and fall in
  // steps, so a vehicle's height is only blended.
  const v=s.rover?Math.min(1,f):f<=1||rise>=0||!flying?f:s.jump<=0?1:Math.min(f,1-s.jump/rise),on=Math.max(0,v-1)
  // Turning by key, stick or mouse is already whole in s.
  const q=a.preview??=Object.create(s)
- q.lat=mix(a.lat,s.lat,f);q.lon=mix(a.lon,s.lon,f)
+ q.lat=mix(a.lat,s.lat,t)+mix(a.on0[1],a.on[1],t)*ahead/R
+ q.lon=mix(a.lon,s.lon,t)+mix(a.on0[0],a.on[0],t)*ahead/(R*Math.cos(s.lat))
  q.yaw=s.yaw-a.du*(1-f);q.tilt=s.tilt-a.dv*(1-f)
  q.jump=on?s.jump+rise*on:mix(a.height,s.jump,v);q.crouch=mix(a.crouch,s.crouch||0,f)
  if(on&&a.air&&s.feet==null&&typeof alpine!=='undefined'&&alpine.height)q.jump+=alpine.height(s)-alpine.height(q)
