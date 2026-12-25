@@ -322,7 +322,7 @@ Every force of nature is something a rule can call, like any other thing: which 
 | `tsunami` | A wave. In water it starts there, on land it wells up first. It is over after half a minute. With `life` more water keeps coming for so long, and it runs up to 300 m down a valley, faster and deeper with more `power` | `life` |
 | `flood` | Real water that is let go here for 30 seconds, or `life`. It finds its own way down, lies in hollows and soaks in. A river swallows it, so use a tsunami there | `life` |
 | `earthquake` | The ground shakes | |
-| `avalanche`, `mudslide` | Snow or soil breaks loose and runs down the slope | |
+| `avalanche`, `mudslide` | Snow or soil breaks loose and runs down the slope. On flat ground it stops at once, so choose a hillside | |
 | `fire` | A wildfire that spreads | |
 | `volcano` | A cone rises and throws ash | |
 | `meteor`, `meteor shower` | From the sky. They leave craters | `fall`: seconds until a single one lands (12), `push` |
