@@ -483,7 +483,7 @@ const playMenu=(()=>{
   // Weather needs air. Only the Earth and worlds like it have any.
   tag.hidden=s.body!==(globalThis.groundId||0)||!!s.body&&kind(s.body)!==11||!!s.trip||s.h>3600||id<3||alpine.belowRock(s)
   if(!tag.hidden){
-   stormTag(tag,forecasts[id]+'  ·  Lv '+l,stormTiming(s))
+   stormTag(tag,stormName(id)+'  ·  Lv '+l,stormTiming(s))
    tag.classList.toggle('extreme',l>=4)
   }
   // An event the player set off is in its own bar, and a quake is in the

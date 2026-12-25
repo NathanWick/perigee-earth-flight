@@ -396,7 +396,7 @@ its own starts with the last choice. The shared world never takes a player's sky
 
 - One engine for rules: `gameRun` and `createCast` now also play records of the open world (`public/directors.js`, data in `public/director-list.js`). `games.host(cast)` lets `games.js` draw, aim at and move the things they bring; `casts()` there is the list of who is on stage. They are off stage while a game runs.
 - New signals: `first` (`sight` in `wild.js`, silent while a save loads), `saw` (`onlookers` in `signals.js`, reads `wildMotives.of`), `wet`, `dry`, `due` and `reached` for `narrator.watch` (`game-cast.js`), `event` (`event-atlas.js` for world events, `happenings.js` for named ones).
-- Named events are shown only through `event-watch.js`, `event-atlas.js` and the row under the map. Don't build another display.
+- Named events are shown only through `event-watch.js`, `event-atlas.js` and the event viewer. Don't build another display.
 - `signals.sample` has one driver at a time: `games.step` while a game plays, otherwise `directors.step`.
 - Format and limits: docs/games.md, "One thing sets off another" and "Rules outside a game". Test: `node source/test-directors.mjs`. Nothing is saved.
 

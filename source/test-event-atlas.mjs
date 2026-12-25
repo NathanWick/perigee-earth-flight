@@ -94,11 +94,12 @@ console.log('River schedule passed')
 // The event viewer reads the weather overhead from the same place.
 {
  const sky=(state,id,more={})=>{
-  const page={s:{h:1.7,body:0,...state},alpine:{belowRock:()=>false,hydro:()=>null,local:()=>[0,0]},kind:()=>4,skyRules:{},forecasts:['Dynamic','Clear','Cloudy','Rain','Thunderstorm'],stormKind:()=>id,stormLevel:()=>4,stormTiming:()=>'timing',...more}
+  const page={s:{h:1.7,body:0,...state},alpine:{belowRock:()=>false,hydro:()=>null,local:()=>[0,0]},kind:()=>4,skyRules:{},stormName:Function(text('flight').match(/const forecasts=.*/)[0]+';'+text('flight').match(/function stormName.*/)[0]+';return stormName')(),stormKind:()=>id,stormLevel:()=>4,stormTiming:()=>'timing',...more}
   const root={eventWatch:{span:t=>'told '+t}}
   return Function('globalThis','eventWatch',...Object.keys(page),text('event-atlas')+';return globalThis.eventAtlas')(root,root.eventWatch,...Object.values(page)).sky()
  }
  assert.deepEqual(sky({},4),{name:'Thunderstorm · Level 4',note:'told timing'})
+ assert.equal(sky({},9).name,'Hurricane · Level 4','a storm nobody can choose has its name too')
  assert.equal(sky({},0).name,'Fair');assert.equal(sky({},1,{skyRules:{calm:true}}).note,'Weather is off')
  assert.equal(sky({trip:{}},4).name,'In space');assert.equal(sky({body:3},4).name,'In space')
  assert.equal(sky({h:9000},4).name,'Above the weather')

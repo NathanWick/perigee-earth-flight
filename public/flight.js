@@ -2037,6 +2037,9 @@ function toggleHover(){
  notify(s.hold?'Thrusters on · Hold position':'Gravity on · 0 to hold')
 }
 const forecasts=['Dynamic','Clear','Cloudy','Rain','Thunderstorm','Haboob','Tornado','Hail','Pee rain']
+// Storms as `stormKind` counts them. A hurricane is only ever set off, so it
+// is no forecast to choose.
+function stormName(id){return id===9?'Hurricane':forecasts[id]||'Storm'}
 function changeWeather(){
  if(skyRules.calm)return notify('Weather off · Open Weather in the menu to change it')
  setForecast((s.climate+1)%forecasts.length)

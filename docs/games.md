@@ -294,7 +294,7 @@ Everything that happens is a signal, so a chain needs no code. One to many is a 
 {on:'reached',if:{a:1,b:1,open:0},set:{open:1},do:[{setup:'gate'},{event:'The gate opens'}]}
 ```
 
-`{event:'The dam breaks',what,why,at,r,seconds,tone}` gives what happens a name. It then stands with the storms and floods: under the map, on the maps, in Running events and on the diagnostics tool. `seconds` (20) is how long, `over:true` ends it early. The same name again renews it. It changes nothing in the land. Every world event and every named event reports `event` when it begins and ends, so it can set off the next one.
+`{event:'The dam breaks',what,why,at,r,seconds,tone}` gives what happens a name. It then stands with the storms and floods: in the event viewer, on the maps, in Running events and on the diagnostics tool. `seconds` (20) is how long, `over:true` ends it early. The same name again renews it. It changes nothing in the land. Every world event and every named event reports `event` when it begins and ends, so it can set off the next one.
 
 A chain always ends: named events follow each other at most 6 deep and 8 at a time, a layout that is laid again takes the old one away, and things are limited as in every scene.
 

@@ -36,21 +36,31 @@ globalThis.eventViewer=(()=>{
   if(left!=null)card.append(eventAtlas.bar(left))
   return card
  }
+ // The nearest ones, but many of one kind close by don't push the others off
+ // the list: each kind gets half the rows until every kind had its turn. The
+ // open one always has a place, also when it is far down the list.
+ function pick(events,chosen,room){
+  const count=new Map(),first=[],rest=[]
+  for(const e of chosen?[chosen,...events.filter(e=>e!==chosen)]:events){
+   const n=count.get(e.kind)||0
+   count.set(e.kind,n+1);(n<room>>1?first:rest).push(e)
+  }
+  const kept=new Set([...first,...rest].slice(0,room))
+  return events.filter(e=>kept.has(e))
+ }
  function refresh(){
   const weather=eventAtlas.sky(),events=eventAtlas.read()
   set(sky.firstElementChild,weather.name);set(sky.lastElementChild,weather.note)
   set(count,events.length===1?'1 running':events.length+' running')
   const chosen=events.length?choose(events):null,room=innerHeight<=540||innerWidth<=745?3:5
   open=chosen?.key
-  // The open one always has a place, also when it is far down the list.
-  const shown=events.slice(0,room)
-  if(chosen&&!shown.includes(chosen))shown[room-1]=chosen
+  const shown=pick(events,chosen,room)
   arrows=[]
   if(events.length)list.replaceChildren(...shown.map(e=>row(e,e===chosen)))
   else if(list.firstElementChild?.tagName!=='P')list.replaceChildren(line('p','Nothing is happening right now.'))
   const using=typeof pad!=='undefined'&&pad.using,touch=typeof mobileDisplay!=='undefined'&&mobileDisplay
   const hidden=events.length-shown.length
-  set(foot,[hidden>0?hidden+' more farther away.':'',s.walk&&events.length>1?(using?pad.legend('RT'):touch?'Tap Next':'Click')+' for the next event.':''].filter(Boolean).join(' '))
+  set(foot,[hidden>0?hidden+' more.':'',s.walk&&events.length>1?(using?pad.legend('RT'):touch?'Tap Next':'Click')+' for the next event.':''].filter(Boolean).join(' '))
  }
  // The arrows turn with the view, not with the slower list.
  function point(){

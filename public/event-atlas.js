@@ -658,7 +658,7 @@ globalThis.eventAtlas=(()=>{
   if(s.h>3600)return {name:'Above the weather',note:''}
   const id=stormKind(s)
   return id<3?{name:id===2?'Cloudy':'Fair',note:skyRules.calm?'Weather is off':'No storm here'}:
-   {name:(forecasts[id]||'Storm')+' · Level '+stormLevel(s,id),note:eventWatch.span(stormTiming(s))}
+   {name:stormName(id)+' · Level '+stormLevel(s,id),note:eventWatch.span(stormTiming(s))}
  }
  const cloud=id=>read().find(e=>e.key==='cloud '+id)||null
  return {get shown(){return !!center&&!el('eventAtlas')?.hidden},tick,read,cloud,sky,where:(e,from=here())=>where(e,from),charge,drew,impact,fade,pulse,detail,gauge,bar,lines,fill,near,marks:marksOn,open,close,next,pick,brief,get chosen(){return chosen},get events(){return events}}
