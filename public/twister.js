@@ -1,4 +1,4 @@
-// Shared by the tornado and the dust front (haboob.js).
+// Shared by the tornado, the dust front (haboob.js) and the hurricane.
 globalThis.stormKit=gl=>{
  if(gl.stormKit)return gl.stormKit
  const link=(vertex,fragment)=>{
@@ -41,7 +41,27 @@ globalThis.stormKit=gl=>{
   gl.texParameteri(gl.TEXTURE_3D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_3D,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
   return noise
  }
- return gl.stormKit={link,noise:block}
+ // How far away every pixel of the finished scene is. The visible buffer is
+ // only read here, never written. It has to share the format of the copy.
+ let scene,copy,sw=0,sh=0
+ function depthOf(unit,w,h,target){
+  if(w!==sw||h!==sh){
+   sw=w;sh=h
+   if(scene)gl.deleteTexture(scene)
+   copy??=gl.createFramebuffer()
+   scene=gl.createTexture()
+   gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,scene)
+   gl.texStorage2D(gl.TEXTURE_2D,1,gl.DEPTH24_STENCIL8,w,h)
+   for(const k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.NEAREST)
+   for(const k of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE)
+   gl.bindFramebuffer(gl.FRAMEBUFFER,copy)
+   gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_STENCIL_ATTACHMENT,gl.TEXTURE_2D,scene,0)
+  }
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER,target);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,copy)
+  gl.blitFramebuffer(0,0,w,h,0,0,w,h,gl.DEPTH_BUFFER_BIT,gl.NEAREST)
+  return scene
+ }
+ return gl.stormKit={link,noise:block,depthOf}
 }
 // The tornado funnel as a lit volume. The engine supplies where the storm
 // stands, how strong it is, what it has picked up and the haze in front of

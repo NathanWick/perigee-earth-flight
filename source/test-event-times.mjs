@@ -15,9 +15,6 @@ assert(air.state().clouds.every(c=>c.life<=1800),'half an hour is the longest')
 const first=air.timing.left
 step(60)
 assert(Math.abs(air.timing.gone-60)<1e-6&&Math.abs(first-air.timing.left-60)<1e-6)
-const labels=[],times=new Map();air.appendActivity(labels,times)
-assert.deepEqual(labels,['Smoke','Volcanic ash','Blast plume'])
-assert(labels.every(n=>times.get(n).gone===60&&times.get(n).left>0))
 // One tick of a fast clock ages the smoke just as many calm ones do.
 step(1760);assert.equal(air.drifting,0);assert.equal(air.timing,null)
 // Smoke keeps widening while it thins, and stays one small record.

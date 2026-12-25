@@ -1,6 +1,6 @@
 // Events with a name. A rule of a game or of the open world (directors.js)
 // says that something is going on, where, and for how long. They stand in the
-// same lists as storms and floods: under the map, on the maps and in Running
+// same lists as storms and floods: in the event viewer, on the maps and in Running
 // events. They change nothing in the world and are never saved.
 //  happenings.add({name,what,why,at:[x,y],r,seconds,tone,by})
 // The same name from the same source is the same event: it is renewed.

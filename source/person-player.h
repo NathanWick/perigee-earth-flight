@@ -102,7 +102,11 @@ void Doll::finish(int level){
  p.blink=sm(.988f,.998f,cos1(T*1.21f+people::chosen*1.7f+style));p.smile=g?mn(1,g->smile+.25f):.8f;
  Bone4 bone[Bones];bones(w,j,p,bone);
  const int from=count;
+ // Level with the ground, whichever way the body leans.
+ const V flatR=norm(V{R.x,R.y,0}),flatF={-flatR.y,flatR.x,0};
+ air={flatR*pilot[73]+flatF*pilot[74],pilot[72]};
  draw(*m,bone,p.blink,p.smile,guestStance||pilot[0]==4?0:dustCoat);
+ air={};
  if(masked&&!equipment::kit[equipment::Head]){people::Frame f=h;f.p=f.p-h.u*(.050f*h.s);f.s*=1.13f/s;people::mask(f,h.f,pace,level);}
  modelTail=oldTail;guard=oldGuard;
  if(flightFrom>=0){leanSkip[0]=from;leanSkip[1]=count;}

@@ -30,7 +30,7 @@ function helpers(){
   strike(){show('incoming','LIGHTNING  ·  MOVE!  1.4 s')},
   whale(){show('whaleCall','🐋  Humpback whale nearby  ·  ↗  120 m  ·  18 m deep')},
   zoom(){show('lensValue','2.0×')},
-  storm(){html('severe','Thunderstorm  ·  Lv 4<small>2:10 so far, until you change it</small>');html('worldActivity','<b>River inlet · 721 m NE +2</b><small>0:45 so far</small><b>Smoke</b><small>1:10 so far, about 5:20 left</small>')},
+  storm(){html('severe','Thunderstorm  ·  Lv 4<small>2:10 so far, until you change it</small>')},
   clock(){playControls.toggle('clockPanel')},
   animal(){const e=show('fieldCard');document.getElementById('fieldName').textContent='Mule deer';document.getElementById('fieldState').textContent='Grazing · Calm';document.getElementById('fieldFacts').textContent='Adult · 84 kg · Follows the herd'
    document.getElementById('fieldMeters').innerHTML='<div class="fieldRow"><svg viewBox="0 0 24 24"></svg><span>Food</span><strong>60%</strong><div class="fieldTrack"><i></i></div></div>'.repeat(4)},
@@ -78,7 +78,7 @@ function helpers(){
 // What the player is doing. Each starts from standing outside, empty-handed.
 const places={
  standing:'',laser:'trail.select(8)',shovel:'trail.select(6)',rifle:'trail.select(4)',wings:'s.wings=true;s.jump=3',
- diagnostics:'trail.select(14)',hoe:'garden.onFoot()',seeds:"garden.onFoot();garden.key('KeyQ')",
+ diagnostics:'trail.select(14)',events:'trail.select(20)',hoe:'garden.onFoot()',seeds:"garden.onFoot();garden.key('KeyQ')",
  log:"fieldcraft.reward(1,20);fieldcraft.key('KeyZ');makelog.click()",
  driving:"buggy.toggle('truck')",
  water:"waterLab.active||handlers.Period()",

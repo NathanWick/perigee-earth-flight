@@ -1555,7 +1555,7 @@ const alpine=(()=>{
   function treeScene(p,x,y,w,h){
    const u=cityFrameNow||cityScene(p,x,y,w,h),storm=config[134]?.5+.25*(config[244]||1):0
    return {...u,shocks:0,shock,pixels:steady(overhead.active?overhead.height:h)/p.fov,level:earthBoot.state.level,reach:m.standReach(),
-    wind:[.83,.56,Math.min(1.8,.32+.75*p.weather[1]+storm),p.time%3600]}
+    wind:globalThis.breeze?.leaves(p.weather[1],storm,p.time)??[.83,.56,Math.min(1.8,.32+.75*p.weather[1]+storm),p.time%3600]}
   }
   // The outline of a standing tree comes from its own model.
   function outlineTree(x,y,w,h){
@@ -2017,9 +2017,9 @@ const alpine=(()=>{
    drawBodies()
    gl.bindVertexArray(dynamic.array)
    if(dynamic.size){
-    if(m.waveVertices()||(config[134]===6&&!funnelView?.[0]||config[134]===5&&!frontView)||config[252]){gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)}
+    if(m.waveVertices()||(config[134]===6&&!funnelView?.[0]||config[134]===5&&!frontView||config[134]===9&&!cycloneView)||config[252]){gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)}
     moving(0,dynamic.size,split)
-    if(m.waveVertices()||(config[134]===6&&!funnelView?.[0]||config[134]===5&&!frontView)||config[252])gl.disable(gl.BLEND)
+    if(m.waveVertices()||(config[134]===6&&!funnelView?.[0]||config[134]===5&&!frontView||config[134]===9&&!cycloneView)||config[252])gl.disable(gl.BLEND)
    }
    drawHeld(p,x,y,w,h)
    drawSea()
@@ -2195,6 +2195,12 @@ const alpine=(()=>{
   gl.useProgram(program)
   const frontView=haboob&&m.dustView?new Float32Array(m.memory.buffer,m.dustView(),18):null
   m.dustVolume?.(+!!frontView)
+  let hurricane=null
+  try{hurricane=globalThis.hurricanePass?.(gl,mobile)||null}
+  catch(error){console.warn('Hurricane volume',error)}
+  gl.useProgram(program)
+  const cycloneView=hurricane&&m.hurricaneView?new Float32Array(m.memory.buffer,m.hurricaneView(),14):null
+  m.hurricaneVolume?.(+!!cycloneView)
   // The same copy carries nuclear bursts and impacts (blast.js).
   let blast=null
   try{blast=m.blastVolume&&globalThis.blastPass?.(gl,mobile)||null}
@@ -2230,7 +2236,7 @@ const alpine=(()=>{
    return [.15+.85*day+.23*dusk,.235+.765*day+.05*dusk,.405+.595*day-.06*dusk]
   }
   function drawStorm(p,w,h){
-   const storm=[[twister,funnelView],[haboob,frontView]].filter(([,view])=>view?.[0])
+   const storm=[[hurricane,cycloneView],[twister,funnelView],[haboob,frontView]].filter(([,view])=>view?.[0])
    if(!storm.length)return
    const id=s.eventStorm?'strikes':'storm'
    cost(id,()=>{for(const [pass,view] of storm){const seen=pass.draw(view,{axes:config.subarray(7,16),lens:[p.fov*w/(2*h),p.fov/2],sun:config.subarray(171,174),
@@ -2472,9 +2478,9 @@ const alpine=(()=>{
    drawCarried()
    gl.uniform1i(terrain,0)
    drawBodies();gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,immediate)
-   if(m.waveVertices()||(config[134]===6&&!funnelView?.[0]||config[134]===5&&!frontView)||config[252]){gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)}
+   if(m.waveVertices()||(config[134]===6&&!funnelView?.[0]||config[134]===5&&!frontView||config[134]===9&&!cycloneView)||config[252]){gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)}
    moving(split,count-split,split)
-   if(m.waveVertices()||(config[134]===6&&!funnelView?.[0]||config[134]===5&&!frontView)||config[252])gl.disable(gl.BLEND)
+   if(m.waveVertices()||(config[134]===6&&!funnelView?.[0]||config[134]===5&&!frontView||config[134]===9&&!cycloneView)||config[252])gl.disable(gl.BLEND)
    drawHeld(p,x,y,w,h)
    drawSea()
    paintSoil(soil)
@@ -3255,6 +3261,35 @@ const alpine=(()=>{
   return [Math.max(-.7,Math.min(.7,pitch)),Math.max(-.5,Math.min(.5,roll))]
  }
  const poseSize=80
+ // The lens behind somebody on a Titan. Its skin is all ridges and pads, so
+ // nothing here follows it directly: the length of the arm, how high the lens
+ // passes over what lies below it, and the eye itself all move softly.
+ let palmLens=null
+ function overPalm(p,palm,f,u,boom){
+  const [x,y]=local(p),feet=s.feet??0,step=giants.footing()
+  const arm=share=>add(mul(f,-2.4*boom*share),u,.55*boom*share)
+  // How far the lens has to rise there: over the highest skin around it.
+  const over=share=>{
+   const at=arm(share);let top=-Infinity
+   for(const [a,b] of [[0,0],[1.5,0],[-1.5,0],[0,1.5],[0,-1.5]])top=Math.max(top,palm(x+at[0]+a,y+at[1]+b))
+   return top+1.3-feet-1.7-at[2]
+  }
+  // With a wall close behind, the lens comes nearer instead of going over it.
+  let free=.16;for(let v=.28;v<=1.001;v+=.12){if(over(v)>2.6)break;free=v}
+  const a=palmLens,dt=a?p.time-a.t:-1,road=step==null
+  if(!(dt>=0&&dt<.3)||a.road!==road)palmLens={t:p.time,road,share:free,lift:Math.max(0,Math.min(4,over(free))),step,sink:0,go:[0,0,0]}
+  else if(dt>0){
+   a.t=p.time
+   const soft=(i,from,to,rate)=>{const gap=from-to,pull=a.go[i]+rate*gap,fade=Math.exp(-rate*dt);a.go[i]=(a.go[i]-rate*pull*dt)*fade;return to+(gap+pull*dt)*fade}
+   a.share=soft(0,a.share,free,free<a.share?6:2.5)
+   a.lift=soft(1,a.lift,Math.max(0,Math.min(4,over(a.share))),5)
+   if(!road){a.step=soft(2,a.step,step,9);a.sink=1.5*Math.tanh((a.step-step)/1.5)}
+  }
+  const {share,lift,sink}=palmLens,off=arm(share);off[2]+=lift+sink
+  // Never into the skin, however fast somebody runs up a pad.
+  off[2]=Math.max(off[2],Math.min(palm(x+off[0],y+off[1])+.45-feet-1.7,off[2]+4))
+  return mul(off,Math.max(.15,giants.clear(off)))
+ }
  // One camera and pose for both the Earth scene and the other worlds.
  // The engine keeps time in single precision. Hours of play, a fast
  // flight or a friend's clock can carry the game clock past the point
@@ -3299,16 +3334,8 @@ const alpine=(()=>{
   // back you see which part of it you are on. The lens stays above it.
   const palm=off&&chase&&!p.crewBody&&s.climb&&!s.climb.mount&&typeof giants!=='undefined'?giants.palm:null
   if(palm){
-   const [x,y]=local(p)
-   // With a wall close behind, the lens comes nearer instead of going over it.
-   for(const share of [1,.7,.45,.25,.12]){
-    off=add(mul(f,-2.4*boom*share),u,.55*boom*share)
-    const least=palm(x+off[0],y+off[1])+1.3-(s.feet??0)-1.7
-    if(least>off[2]+1&&share>.12)continue
-    off[2]=Math.max(off[2],Math.min(least,off[2]+4));break
-   }
-   off=mul(off,Math.max(.15,giants.clear(off)))
-  }
+   off=overPalm(p,palm,f,u,boom)
+  }else palmLens=null
   if(s.rover?.sub){
    if(off){
     off=add(mul(f,-boom-3.8),u,.78)
@@ -3498,6 +3525,7 @@ const alpine=(()=>{
   // How fast the hands move what they hold, once the tool is decided.
   const load=globalThis.fieldItems?.heldWeight||things.gear[config[182]?100:Math.trunc(config[248])]
   avatar[68]=load?things.heave(load):0
+  globalThis.breeze?.pose(avatar,s.yaw+avatar[11])
  }
  function posture({lens,hop,fly,cruise,pitch,speed,sitting,useReach,useHand,boots,hold,turn,drop,crouch},off){
   avatar[40]=(globalThis.pilotStyle||0)+(globalThis.pilotSkin||0)/16
@@ -3873,7 +3901,7 @@ const alpine=(()=>{
   const wt=weatherTime(s)
   config[246]=Math.floor((wt+3.03)/flashPeriod(s))
   config[251]=sharedWeather?wt:0
-  severe=climate===5||climate===6
+  severe=climate===5||climate===6||climate===9
   let cell=p.mapPose?{...s.storm}:s.storm
   if(!cell||cell.kind!==climate){
    const dir=sharedWeather?.dir??p.yaw
@@ -3897,6 +3925,7 @@ const alpine=(()=>{
    const a=s.eventStorm
    config[136]=a.u;config[137]=a.v;m.stormBreadth?.(a.wide||1)
    if(a.kind===5){config[135]=a.wall;config[138]=a.dir}
+   if(a.kind===9){config[135]=a.strength;config[138]=a.dir}
   }
   dustFront(p,x,y,climate===5&&grade)
   globalThis.collapse?.frame()
@@ -3937,6 +3966,7 @@ const alpine=(()=>{
   if(typeof fieldcraft!=='undefined')fieldcraft.haulHands?.()
   if(p.walk&&!p.swim&&p.body===(globalThis.groundId||0)&&!s.scoped&&!s.climb&&typeof fieldcraft!=='undefined'&&fieldcraft.snake&&config[248]!==13)config[248]=6
   globalThis.garden?.hands?.(config)
+  if(globalThis.breeze)m.rainWind?.(...breeze.rainWind(s))
   if(typeof liveWorld!=='undefined')liveWorld.animals()
   if(typeof giants!=='undefined'){
    const sample=typeof costScope!=='undefined'&&costScope.on,at=sample?performance.now():0
@@ -4061,11 +4091,11 @@ const alpine=(()=>{
   const site=p.walk&&!p.mirror&&typeof fieldcraft!=='undefined'&&fieldcraft.hoverSite
   m.targetSite?.(site?site.brush?2:1:0,site?.x||0,site?.y||0)
   p.diveView=!!p.submarine||!!(p.walk&&!p.mirror&&(s.rover?.sub||p.swim&&config[21]+config[2]<-.04&&m.oceanDepth?.(renderX,renderY)>0))
-  const shot=!p.diveView&&cost('strikes',()=>globalThis.worldEvents?.atmosphere(p)),burning=cost('wildfire',()=>globalThis.wildfire?.layer(p))
+  const shot=!p.diveView&&cost('strikes',()=>globalThis.worldEvents?.atmosphere(p)),burning=cost('wildfire',()=>globalThis.wildfire?.layer(p)),powder=!p.diveView&&cost('slides',()=>globalThis.slides?.layer(p))
   const banks=!p.diveView&&cost('clouds',()=>globalThis.atmosphere?.layer?.(p,w,h,true))
   const airs=!p.diveView&&typeof giants!=='undefined'&&cost('titans',()=>giants.airs?.(p,w,h,!renderer))
   const bombs=!p.diveView&&globalThis.gameBlasts?.list.length?gameBlasts.layer(p,w,h,{x:renderX-(p.shoulder?.[0]||0),y:renderY-(p.shoulder?.[1]||0),z:config[21]+p.h},!renderer):null
-  const layer=p.diveView?[]:mistOrder(shot?.sheets||[],[shot?.puffs,burning,banks,airs,bombs],!!renderer)
+  const layer=p.diveView?[]:mistOrder(shot?.sheets||[],[shot?.puffs,burning,powder,banks,airs,bombs],!!renderer)
   const soil=!p.diveView&&globalThis.garden?.soilLayer?.(p,w,h)
   m.diveView?.(+p.diveView)
   if(typeof metro!=='undefined')metro.tend(p,renderX,renderY)
@@ -4159,10 +4189,10 @@ const alpine=(()=>{
   // The visible funnel and gameplay sample the same world-space field.
   get stormTarget(){
    const id=config?.[134]
-   if((id!==5&&id!==6)||(s.body||0)!==(globalThis.groundId||0)||s.trip||stormKind(s)!==id)return null
+   if((id!==5&&id!==6&&id!==9)||(s.body||0)!==(globalThis.groundId||0)||s.trip||stormKind(s)!==id)return null
    const x=config[136],y=config[137],offset=id===5?config[135]:0
    return [x+Math.sin(config[138])*offset,y+Math.cos(config[138])*offset,
-    m.terrainLevel(x,y)+28,id===5?'Haboob':'Tornado']
+    m.terrainLevel(x,y)+28,id===5?'Haboob':id===9?'Eye of the hurricane':'Tornado']
   },
   // Metres to the dust front, negative once it has passed, and its grade.
   get dustWall(){
@@ -4181,8 +4211,10 @@ const alpine=(()=>{
    return {x:x-dir[0]*front[0],y:y-dir[1]*front[0],dir,speed:s.climate===5?haboobPath.swept(grade,config[135],1):haboobPath.speed(grade)}
   },
   get funnel(){return config?.[134]===6&&s.body===(globalThis.groundId||0)&&!s.trip&&stormKind(s)===6?[config[136],config[137],config[244],s.eventStorm?.wide||1]:null},
+  // Middle, grade and growth of a hurricane, wherever the listener is.
+  get hurricane(){return config?.[134]===9&&s.body===(globalThis.groundId||0)&&!s.trip&&stormKind(s)===9?[config[136],config[137],config[244],config[135]]:null},
   // Whether a storm or a blast is moving the air anywhere near here.
-  get airMoving(){return !!this.funnel||!!this.dustWall||!!globalThis.shockwave?.active},
+  get airMoving(){return !!this.funnel||!!this.dustWall||!!this.hurricane||!!globalThis.shockwave?.active},
   // What moves at a place, whatever it is: a tornado, a haboob, a blast, a
   // river or a flood. z is where the feet are. source/flows.h works out how
   // it carries somebody of this weight, in `go`: with a grip on the ground the
@@ -4191,10 +4223,10 @@ const alpine=(()=>{
   flow(x,y,z,{tall=1.7,mass=75,grip=0,u=0,v=0,dt=0,dry=false}={}){
    if(!m?.flowAt||(s.body||0)!==(globalThis.groundId||0)||s.trip)return
    const wind=this.airMoving,wet=!dry&&m.waterDepth(x,y)>.05
-   if(!wind&&!wet)return
-   const f=new Float32Array(m.memory.buffer,m.flowAt(x,y,z,tall,mass,grip,u,v,dt),10)
-   if(!f[0]&&!f[1]&&!f[2]&&!f[3]&&!f[4])return
-   return {air:[f[0],f[1],f[2]],water:[f[3],f[4]],top:f[5],wet:f[6],go:[f[7],f[8],f[9]]}
+   if(!wind&&!wet&&!globalThis.slides?.active)return
+   const f=new Float32Array(m.memory.buffer,m.flowAt(x,y,z,tall,mass,grip,u,v,dt),14)
+   if(!f[0]&&!f[1]&&!f[2]&&!f[3]&&!f[4]&&!f[12])return
+   return {air:[f[0],f[1],f[2]],water:[f[3],f[4]],top:f[5],wet:f[6],go:[f[7],f[8],f[9]],mass:[f[10],f[11]],deep:f[12]}
   },
   belowRock(q){
    if(!q.walk||(q.body||0)!==(globalThis.groundId||0)||!m||!Number.isFinite(q.feet))return false

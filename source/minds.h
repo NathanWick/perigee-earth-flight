@@ -677,7 +677,7 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
   motives::aggression(t)>0&&(o.action==Chase||felt(o)>motives::peckish&&T>=o.denUntil)&&
   (r.rest<.85f||hungry(o))&&o.stamina>.29f&&toHome<leash+34;
  bool canEcho=s.rally&&T>=o.safe&&o.action!=Flee&&o.stamina>.4f&&toHome<leash;
- bool bad=(wet>.72f&&(air||k<.65f||young))||weather::dust()>.5f||params[134]==6;
+ bool bad=(wet>.72f&&(air||k<.65f||young))||weather::dust()>.5f||params[134]==6||params[134]==9;
  float sep=dist(s.spaceX,s.spaceY);
  o.next=T+(close?.105f:.36f)+random(o)*(close?.132f:.25f);
  if(water){
