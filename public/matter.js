@@ -33,13 +33,15 @@ globalThis.matter=(()=>{
  // cracks and no pores.
  // drink    how fast it takes in standing water, against a common meadow
  // hold     how long it keeps that water, against the same meadow
+ // settle   metres a second that a heap of it, slid down a hill, melts, drains
+ //          or packs away by
  const soils={
-  Sand:{drink:3,hold:.4},
-  Grass:{drink:1,hold:1},
-  Soil:{drink:1.3,hold:.9},
-  Clay:{drink:.5,hold:1.7},
-  Snow:{drink:.4,hold:1.4},
-  rock:{drink:.4,hold:.5}
+  Sand:{drink:3,hold:.4,settle:.008},
+  Grass:{drink:1,hold:1,settle:.008},
+  Soil:{drink:1.3,hold:.9,settle:.008},
+  Clay:{drink:.5,hold:1.7,settle:.008},
+  Snow:{drink:.4,hold:1.4,settle:.011},
+  rock:{drink:.4,hold:.5,settle:.004}
  }
  // Water, by the degrees around it. Whoever has snow, a puddle or wet ground
  // asks here how fast it turns, so all of it thaws and dries in the same weather.

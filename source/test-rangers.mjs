@@ -39,7 +39,7 @@ trail.restoreRemains([])
 assert(!trail.scanAnimal(lens))
 assert.equal(trail.saveRemains().length,0)
 delete globalThis.wildlifeClock
-assert.deepEqual($('belt').children.map(b=>b.id),["toolNone",...[0,15,5,12,13,1,17,2,19,3,4,18,8,9,16,14].map(i=>"tool"+i)])
+assert.deepEqual($('belt').children.map(b=>b.id),["toolNone",...[0,15,5,12,13,1,17,2,19,3,4,18,8,9,16,14,20].map(i=>"tool"+i)])
 fieldcraft.lit=true
 globalThis.garden={walking:false,onFoot(packet){this.walking=true;this.sowing=packet},leave(){this.walking=false}}
 trail.select(5);trail.cycle(1);assert(garden.walking)
@@ -59,7 +59,7 @@ assert.equal(JSON.parse(localStorage.getItem('perigee.rangers.1')).hand,0)
 trail.key('Digit1')
 assert(!trail.saw&&trail.axe)
 trail.select(0)
-for(const i of [15,5,1,17,2,19,3,4,18,8,9,16,14,-1,0]){trail.cycle(1);assert.equal(trail.selected,i)}
+for(const i of [15,5,1,17,2,19,3,4,18,8,9,16,14,20,-1,0]){trail.cycle(1);assert.equal(trail.selected,i)}
 // 8 empties the hands, and so does a second click on the belt. Using empty
 // hands with nothing to chop or mine leaves them empty.
 trail.key('Digit1');assert.equal(trail.selected,0)
@@ -70,7 +70,7 @@ trail.key('Digit8');assert.equal(trail.selected,-1);assert.equal(trail.kit()[0],
 $('tool0').onclick();assert.equal(trail.selected,0);$('tool0').onclick();assert.equal(trail.selected,-1)
 $('tool0').onclick()
 // The phone and the diagnostics tool both return to the tool held before them.
-trail.select(16);assert(trail.pocket&&!trail.phone);trail.select(14);trail.select(16)
+trail.select(16);assert(trail.pocket&&!trail.phone);trail.select(14);trail.select(16);trail.select(20);assert(trail.viewer&&!trail.pocket);trail.select(16)
 assert.equal(JSON.parse(localStorage.getItem('perigee.rangers.1')).hand,0)
 trail.select(16);assert.equal(trail.selected,0)
 trail.select(14)

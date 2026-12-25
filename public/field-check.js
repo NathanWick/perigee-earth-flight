@@ -70,6 +70,7 @@ globalThis.fieldCheck=(()=>{
   })
   missions(agenda)
   $('fieldFacts').textContent=details.filter(Boolean).join(' · ')
+  $('fieldLore').textContent=data.lore||'';$('fieldLore').hidden=!data.lore
   $('fieldCloseKey').textContent=pad.using?'R3':'Shift + I'
   panel.hidden=false;refreshAt=s.time+.32
   const meter=$('pacing')

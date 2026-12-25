@@ -108,6 +108,7 @@ const forge=(()=>{
    if(m.edit(...op.slice(1))){blow(op);if(op[4]===44)impact(op,live)}
    return
   }
+  if(slipOn(op)>=0)return slip(op)
   if(op[4]===49)return layRiver(op)
   if(op[4]>=50&&op[4]<=63||op[4]>=232&&op[4]<=235){
    if(typeof fieldcraft!=='undefined'){
@@ -177,7 +178,7 @@ const forge=(()=>{
   if(feet!=null)s.feet=feet+m.terrainLevel(x,y)-ground
  }
  function world(id,copy=false){
-  globalThis.worldEvents?.stop();globalThis.worldEvents?.forget?.();globalThis.wildfire?.douse()
+  globalThis.worldEvents?.stop();globalThis.worldEvents?.forget?.();globalThis.wildfire?.douse();globalThis.slides?.stop()
   grade.choose(0);mapGrade.choose(0)
   warnedFlow=false;beamEdits.clear()
   m?.clearFlood?.()
@@ -993,6 +994,25 @@ const forge=(()=>{
  const blasted='b1a57ed0'
  const blastId=()=>blasted+dayMark()+uuid().slice(14)
  const blastedOn=op=>(op[4]===44||op[4]===45)&&op[0].startsWith(blasted)?parseInt(op[0].slice(8,14),16):-1
+ // Ground that a slide dug out (44) or left behind (45). Its id carries the
+ // day, the slide that did it, the way it went and a number within it. Older
+ // pages read the edit as an ordinary hole or mound of the same shape.
+ const slid='51de0ff5'
+ const slipOn=op=>(op[4]===44||op[4]===45)&&op[0].startsWith(slid)?parseInt(op[0].slice(8,14),16):-1
+ function slip(op){
+  const a=parseInt(op[0].slice(28,30),16)/128*Math.PI
+  return m.earthSlip?.(op[1],op[2],op[3],op[4],slipOn(op),Math.cos(a),Math.sin(a))
+ }
+ function earthSlip(x,y,r,kind,[east,north],stroke,n){
+  if(!m?.earthSlip||shared||n>255)return null
+  const hex=v=>v.toString(16).padStart(2,'0'),way=Math.round(Math.atan2(north,east)/Math.PI*128)&255
+  const item=[slid+dayMark()+stroke.slice(14,28)+hex(way)+hex(n),x,y,r,kind],before=m.worldRevision?.()
+  if(!slip(item))return null
+  rendered.push(item);submit(item)
+  fieldcraft.wakeGround?.(x,y,r)
+  if(typeof alpine!=='undefined')alpine.surfaceEdit?.(before,x,y,r)
+  return item[0]
+ }
  // A cone that rises out of the ground is slower than a bomb or a rock.
  const windOf=(kind,r)=>kind===45?r*.45:r
  const blow=op=>m.blowDown?.(op[1],op[2],windOf(op[4],Math.abs(op[3])),blastedOn(op))
@@ -1169,9 +1189,10 @@ const forge=(()=>{
   if(!op&&removing)return notify('Nothing removed yet')
   if(!op||impactOnly===true&&!(op[4]>=40&&op[4]<=42))return notify('No recent impacts to undo')
   // The leveler shares one identity per pass in the same way.
-  if(op[4]===235||op[4]===30||clearedOn(op)>=0){
+  if(op[4]===235||op[4]===30||clearedOn(op)>=0||slipOn(op)>=0){
    const stroke=op[0].slice(0,28)
-   const ops=rendered.filter(e=>e[4]===op[4]&&e[0].slice(0,28)===stroke&&(!shared||owned.has(e[0])))
+   const ops=rendered.filter(e=>(e[4]===op[4]||slipOn(op)>=0)&&e[0].slice(0,28)===stroke&&(!shared||owned.has(e[0])))
+   if(slipOn(op)>=0)globalThis.slides?.stop()
    if(ops.length>1){
     dust=[];flash=null
     if(shared)submitAll(ops.map(e=>[uuid(),e[0]]))
@@ -1179,7 +1200,7 @@ const forge=(()=>{
      const ids=new Set(ops.map(e=>e[0]))
      drop(ids);save('solo',log);update()
     }
-    return notify(op[4]===30?'Leveling undone':op[4]===47?'Plants restored':ops.length+' objects restored')
+    return notify(op[4]===30?'Leveling undone':op[4]===47?'Plants restored':slipOn(op)>=0?'Hillside restored':ops.length+' objects restored')
    }
   }
   beamEdits.delete(op[0])
@@ -1845,5 +1866,5 @@ const forge=(()=>{
    }
   }
  }
- return {journal:()=>log,get shared(){return !!shared},raze,smash,headroom,get activityRevision(){return activityRevision},get cursor(){return cursor},resetExperiment,history,redate,grade,mapGrade,godEdit,godRiver,shovelRay,rockProbe,sightReach,trench,beamTrace,beamGround,finder,rockWidth,beamStroke,mineTarget,mineGuide,mineFace,strokeId,eraseMany,clearLand,clearedOn,levelSite,levelStroke,till,soilTiles,aerial,airPoint,sizes,sizeOf,resize,strokeSize,sizeSteps,soar,workShovel,scoop:(fill,crafted)=>workShovel(fill?'Fill':'Dig',crafted),campEdit,putAll(ops){if(!m||!ops.length)return false;fieldcraft.prepareImpact?.();submitAll(ops);return true},takeBack,attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,refuse,receive,draw,move,settle,offset,cavity,active:activeTerrain,queued:()=>more||pending.length,brushSpot}
+ return {journal:()=>log,get shared(){return !!shared},raze,smash,headroom,get activityRevision(){return activityRevision},get cursor(){return cursor},resetExperiment,history,redate,grade,mapGrade,godEdit,earthSlip,slipOn,godRiver,shovelRay,rockProbe,sightReach,trench,beamTrace,beamGround,finder,rockWidth,beamStroke,mineTarget,mineGuide,mineFace,strokeId,eraseMany,clearLand,clearedOn,levelSite,levelStroke,till,soilTiles,aerial,airPoint,sizes,sizeOf,resize,strokeSize,sizeSteps,soar,workShovel,scoop:(fill,crafted)=>workShovel(fill?'Fill':'Dig',crafted),campEdit,putAll(ops){if(!m||!ops.length)return false;fieldcraft.prepareImpact?.();submitAll(ops);return true},takeBack,attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,refuse,receive,draw,move,settle,offset,cavity,active:activeTerrain,queued:()=>more||pending.length,brushSpot}
 })()

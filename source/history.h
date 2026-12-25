@@ -4,7 +4,7 @@
 // ten thousand cost the same as one. Each works out its own fate from the
 // records over its place and the date. A new kind of event is a new row here.
 namespace history {
-enum Kind {Burnt,Trodden,Cleared,Blown,kinds};
+enum Kind {Burnt,Trodden,Cleared,Blown,Slid,kinds};
 enum Layer {Grass,Shrub,Tree};
 struct Span {float least,extra;float at(float r)const{return least+extra*r;}};
 // All in days. Trees that died standing stay for `snags`,
@@ -15,7 +15,8 @@ constexpr Row table[kinds]={
  {{365,1100},{0,0},{{6,12},{45,90},{.6f*365.2425f,2.4f*365.2425f}}}, // Burnt: a tree needs a time of its own to come back
  {{0,0},{11,30},{{5,16},{14,32},{18,58}}},                        // Trodden: by a Titan's foot or fist
  {{0,0},{0,0},{{4,14},{14,32},{18,58}}},                          // Cleared: nothing is left to lie there
- {{300,1100},{20,45},{{0,0},{0,0},{24,90}}}                          // Blown: trees fall or wither, the ground keeps its cover
+ {{300,1100},{20,45},{{0,0},{0,0},{24,90}}},                         // Blown: trees fall or wither, the ground keeps its cover
+ {{0,0},{24,60},{{12,40},{40,90},{60,240}}}                       // Slid: by snow, mud or rock that ran downhill
 };
 // The wind of an explosion, by distance in radii of its crater: everything
 // falls close by, then fewer and fewer. Some of those left standing are broken
@@ -26,7 +27,7 @@ float gusty(float x,float y,float bx,float by,float reach){
 }
 float falls(float k){return sm(5.2f,2.2f,k);}
 float withers(float k){return .7f*sm(6.6f,3.6f,k);}
-struct Event {int day;U order;Kind kind;float x,y;bool foot;float c,s;float reach=0;};
+struct Event {int day;U order;Kind kind;float x,y;bool foot;float c,s;float reach=0;bool along=false;};
 constexpr int most=12;
 // The events over a point in the order they happened, the latest `most`.
 int events(float x,float y,Event *out){
@@ -41,10 +42,10 @@ int events(float x,float y,Event *out){
   auto hits=regions::at(x,y);
   for(int k=0;k<hits.n;k++){
    const int i=hits[k];auto &s=regions::list[i];
-   if(regions::heals(i)&&s.distance2(x,y)<sq(s.r))put({regions::healDay[i],regions::healOrder[i],s.kind==48?Burnt:s.kind==regions::Gale?Blown:Cleared,float(s.x),float(s.y),false,1,0,float(s.r)});
+   if(regions::heals(i)&&s.distance2(x,y)<sq(s.r))put({regions::healDay[i],regions::healOrder[i],s.kind==48?Burnt:s.kind==regions::Gale?Blown:s.kind==47?Cleared:Slid,float(s.x),float(s.y),false,s.kind<47?regions::healEast[i]:1,s.kind<47?regions::healNorth[i]:0,float(s.r),s.kind<47});
   }
  }
- tracks::over(x,y,[&](const tracks::Print &p){put({p.day,p.order,Trodden,p.x,p.y,p.r<=0,p.c,p.s});return false;});
+ tracks::over(x,y,[&](const tracks::Print &p){put({p.day,p.order,p.along?Slid:Trodden,p.x,p.y,p.r<=0,p.c,p.s,0,p.along});return false;});
  return n;
 }
 bool quiet(){return !regions::healing&&!tracks::occupied;}
@@ -109,7 +110,8 @@ Fate work(float x,float y,U id_){
    // Pressed outward from the middle of the foot, never quite in a row.
    float u=x-e.x,v=y-e.y;
    if(e.foot){const float a=(u*e.c+v*e.s)*.35f,b=v*e.c-u*e.s;u=a*e.c-b*e.s;v=a*e.s+b*e.c;}
-   const float l=mx(.01f,root(u*u+v*v)),turn=(e.kind==Blown?.55f:1.7f)*(rand1(id+4)-.5f),p=cos1(turn),q=sin1(turn);
+   if(e.along){u=e.c;v=e.s;} // laid the way the slide went
+   const float l=mx(.01f,root(u*u+v*v)),turn=(e.kind==Blown||e.along?.55f:1.7f)*(rand1(id+4)-.5f),p=cos1(turn),q=sin1(turn);
    f.dx=(u*p-v*q)/l;f.dy=(u*q+v*p)/l;
   }
   // After a burn each seed takes a time of its own.
@@ -152,6 +154,19 @@ float open(float x,float y){
   if(e.kind==Burnt)left=0;
   else if(e.kind!=Blown)left=sm(2500,60,days);
   else{const float k=gusty(x,y,e.x,e.y,e.reach),f=falls(k);left=mx(left,mn(1,f+.6f*(1-f)*withers(k))*sm(2500,60,days));}
+ }
+ return left;
+}
+// How much bare earth shows where a slide tore the ground open or left new
+// ground, 0 to 1. The edge is ragged, and grass closes it within a season.
+float torn(float x,float y){
+ if(!regions::healing||!regions::near(x,y))return 0;
+ float left=0;auto hits=regions::at(x,y);
+ for(int k=0;k<hits.n;k++){
+  const int i=hits[k];auto &s=regions::list[i];
+  if(!regions::heals(i)||(s.kind!=44&&s.kind!=45))continue;
+  const float d=root(s.distance2(x,y))/mx(1,s.r)+.42f*(noise(x*.19f+3,y*.19f)-.5f)+.2f*(noise(x*.7f,y*.7f+5)-.5f);
+  left=mx(left,(s.kind==44?.95f:.62f)*sm(.95f,.62f,d)*sm(75,20,mx(0,regions::day-regions::healDay[i])));
  }
  return left;
 }

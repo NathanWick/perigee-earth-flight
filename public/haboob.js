@@ -8,7 +8,7 @@
 // totals, so trees, hills and houses sink into the dust one after another.
 globalThis.haboobPass=(gl,small)=>{
  const NOISE=12,DEPTH=12,LAYERS=14
- const {link,noise:makeNoise}=globalThis.stormKit(gl)
+ const {link,noise:makeNoise,depthOf}=globalThis.stormKit(gl)
  const shared=`
   uniform vec2 lens;
   uniform mat3 axes;
@@ -201,7 +201,7 @@ globalThis.haboobPass=(gl,small)=>{
  return {march,lay}
  })()
  build(small)
- let noise,layers,fb,W=0,H=0,scene,copy,sw=0,sh=0
+ let noise,layers,fb,W=0,H=0
  function resize(w,h){
   if(w===W&&h===H)return
   W=w;H=h
@@ -216,29 +216,11 @@ globalThis.haboobPass=(gl,small)=>{
   all.forEach((a,i)=>gl.framebufferTextureLayer(gl.FRAMEBUFFER,a,layers,0,i))
   gl.drawBuffers(all)
  }
- // How far away every pixel of the finished scene is. The visible buffer is
- // only read here, never written. It has to share the format of the copy.
- function distances(w,h,target){
-  if(w!==sw||h!==sh){
-   sw=w;sh=h
-   if(scene)gl.deleteTexture(scene)
-   copy??=gl.createFramebuffer()
-   scene=gl.createTexture()
-   gl.activeTexture(gl.TEXTURE0+DEPTH);gl.bindTexture(gl.TEXTURE_2D,scene)
-   gl.texStorage2D(gl.TEXTURE_2D,1,gl.DEPTH24_STENCIL8,w,h)
-   for(const k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.NEAREST)
-   for(const k of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE)
-   gl.bindFramebuffer(gl.FRAMEBUFFER,copy)
-   gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_STENCIL_ATTACHMENT,gl.TEXTURE_2D,scene,0)
-  }
-  gl.bindFramebuffer(gl.READ_FRAMEBUFFER,target);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,copy)
-  gl.blitFramebuffer(0,0,w,h,0,0,w,h,gl.DEPTH_BUFFER_BIT,gl.NEAREST)
- }
  // Try the copy once. A browser that refuses it keeps the plain dust sheets.
  {
   while(gl.getError()&&!gl.isContextLost());
   const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight
-  distances(w,h,null)
+  depthOf(DEPTH,w,h,null)
   const ok=!gl.getError()&&gl.checkFramebufferStatus(gl.DRAW_FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE
   gl.bindFramebuffer(gl.FRAMEBUFFER,null)
   gl.activeTexture(gl.TEXTURE0+DEPTH);gl.bindTexture(gl.TEXTURE_2D,null)
@@ -279,7 +261,7 @@ globalThis.haboobPass=(gl,small)=>{
   const scale=Math.min(most,Math.sqrt((low?box.inside?1600:v[17]>0?11000:7000:box.inside?14000:36000)/cover))
   resize(Math.max(8,Math.round(w*most)),Math.max(8,Math.round(h*most)))
   const cw=Math.min(W,Math.max(8,Math.round(w*scale))),ch=Math.min(H,Math.max(8,Math.round(h*scale)))
-  distances(w,h,target)
+  const scene=depthOf(DEPTH,w,h,target)
   const clip=(W,H,pad)=>{
    const x=Math.max(0,Math.floor((box[0]*.5+.5)*W)-pad),y=Math.max(0,Math.floor((box[1]*.5+.5)*H)-pad)
    gl.scissor(x,y,Math.min(W,Math.ceil((box[2]*.5+.5)*W)+pad)-x,Math.min(H,Math.ceil((box[3]*.5+.5)*H)+pad)-y)

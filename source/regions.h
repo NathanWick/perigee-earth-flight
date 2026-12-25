@@ -77,6 +77,8 @@ int size;
 // on the same day keep their order.
 int day,healDay[limit],lastHeal=-100000;
 U healOrder[limit],happened;
+// Which way a slide went over a stroke, or zero for all other strokes.
+float healEast[limit],healNorth[limit];
 bool healing;
 bool heals(int i){return healDay[i]>=0;}
 // The land around an explosion, as far as its wind breaks trees. Not an edit
@@ -86,6 +88,13 @@ constexpr int Gale=50;
 // A clearing without a date is an older one, and nothing grows back there.
 API(fireDate) void fireDate(int date){
  if(!size||list[size-1].kind<47||date<0)return;
+ healDay[size-1]=date;++happened;healing=true;lastHeal=mx(lastHeal,date);
+}
+// Date ground that a slide took away or left (44, 45), and say where it went.
+void slipDate(int date,float east,float north){
+ if(!size||date<0)return;
+ const float l=root(east*east+north*north);
+ healEast[size-1]=l>0?east/l:1;healNorth[size-1]=l>0?north/l:0;
  healDay[size-1]=date;++happened;healing=true;lastHeal=mx(lastHeal,date);
 }
 bool hasRaised;
@@ -301,7 +310,7 @@ void resolve(Stroke &edit){
 int add(int x,int y,int r,int kind,float z,bool playerFill){
  if(r<3||r>1500000||size>=limit||(kind==44&&cuts>=cutLimit)||ab(float(x))>30000000||ab(float(y))>16000000)return 0;
  auto &s=list[size];
- healDay[size]=-1;healOrder[size]=++happened;
+ healDay[size]=-1;healOrder[size]=++happened;healEast[size]=healNorth[size]=0;
  if(kind==48){healing=true;healDay[size]=day;lastHeal=mx(lastHeal,day);}
  s.shape(x,y,r,kind,z,playerFill);
  auto &survey=kind==44?surveys[cuts++]:drySurvey;
