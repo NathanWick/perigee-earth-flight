@@ -17,7 +17,7 @@
 <body>
 <nav class="bar" aria-label="Page">
  <a class="home" href="./homepage">No Man’s Craft</a>
- <div class="links"><a href="#play">Play</a><a href="#make">Make a game</a><a href="#agents">For AI agents</a><a href="./simulations">Simulations</a><a href="./resources">Shared builds</a></div>
+ <div class="links"><a href="#play">Play</a><a href="#make">Make a game</a><a href="./games/scout">Find a place</a><a href="#agents">For AI agents</a><a href="./simulations">Simulations</a><a href="./resources">Shared builds</a></div>
  <a class="play" href="./">Open the world</a>
 </nav>
 <main>
@@ -60,6 +60,7 @@
    <label for="code">The game, as JSON</label>
    <textarea id="code" rows="14" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
    <div class="row"><label for="example">Or start from</label><select id="example"><option value="">Choose an example</option></select></div>
+   <p class="hint">A game can happen anywhere on Earth. <a href="./games/scout">Find a place</a> and copy it into the game.</p>
    <div class="row"><button type="button" class="second" id="check">Check</button><button type="button" class="second" id="try">Try it in the world</button></div>
    <div id="answer" role="status"></div>
    <ul id="problems" hidden></ul>
@@ -81,6 +82,7 @@
  <pre tabindex="0"><code id="calls">GET    /api/games            the list
 GET    /api/games/examples   finished games to learn from
 GET    /api/games/parts      every name a game can use
+GET    /api/world            look around the Earth for a place
 POST   /api/games/check      check a game, keep nothing
 POST   /api/games            add a game, returns its link and key
 PUT    /api/games/ID         change it, with its key

@@ -8,7 +8,7 @@ globalThis.gameCheck=(()=>{
  // Contacts with things a game did not place itself, by what games.js calls them.
  const world=['narrator','player','round','shot','blade','vehicle','part','solid','tree','stump','rock','ore','post','item','person','animal','titan','dragon','timber']
  const facts='who what name other by again team otherTeam friendly damage worth otherWorth kg at speed push seconds lost left free room carrying why outcome cause pet distance id type species sex stage mass antlers points horn trophy label metres kind driver value coins gave got good depth late across up'.split(' ')
- const signals='touch stay edge hurt ended taken dropped delivered landed placed ready reached dealt refused fire shot beat animal travel vehicle fell trim mine shape undo place fit square door roof open till plant adopt photo god act chosen entered grown blast struck gaze first saw wet dry due event lifted moved'.split(' ')
+ const signals='touch stay edge hurt ended taken dropped delivered landed placed ready reached dealt refused fire shot beat animal travel vehicle fell trim mine shape undo place fit square door roof open till plant adopt photo god act chosen entered grown blast struck gaze first saw wet dry due event lifted moved strike'.split(' ')
  // Things that stand on the screen (game-display.js): their sorts, where they
  // sit, which input a control goes in by, and the shapes of a flat picture.
  const display={forms:['stick','slider','button','meter','board','picture'],docks:['top left','top','top right','left','middle','right','bottom left','bottom','bottom right'],
@@ -20,8 +20,10 @@ globalThis.gameCheck=(()=>{
   gear:'spear satchel binoculars rope none'.split(' '),face:'any square lean boyish soft clear bright strong calm weathered wise hearty young doll'.split(' '),body:'any man woman'.split(' ')}
  // Plants a kind can grow, by the names in plants.js (source/test-games.mjs compares).
  const greens='Radish,Tomato,Sunflower,Carrot,Lettuce,Corn,Beet,Onion,Garlic,Turnip,Potato,Yam,Pepper,Eggplant,Cucumber,Pumpkin,Melon,Squash,Pea,Bean,Strawberry,Blueberry,Daisy,Poppy,Rice,Wheat,Millet,Cabbage,Tea,Lavender,Reeds,Clipped bush,Flower cushion'.split(',')
- // The disasters that a simulation can call, by the world's own names.
- const strikes=['meteor','nuclear burst','volcano','fire','tsunami','tornado','earthquake','haboob'],skies={clear:1,overcast:2,rain:3,thunderstorm:4}
+ // The forces of nature that anybody can call (forces.js), by the world's own
+ // names. The brief ones leave the land as it was. All others change it.
+ const strikes=['meteor','nuclear burst','volcano','fire','tsunami','tornado','earthquake','haboob','meteor shower','avalanche','mudslide','hurricane','flood','rain','thunderstorm'],
+  brief=['tsunami','tornado','earthquake','haboob','hurricane'],skies={clear:1,overcast:2,rain:3,thunderstorm:4}
  // Sounds that a rule can name (game-sounds.js).
  const sounds=['snap','rustle','creak','whisper','breath','knock','growl','sting','shriek','bell','gate','paper']
  // Fish and whales need water, which actors don't know yet.
@@ -122,7 +124,11 @@ globalThis.gameCheck=(()=>{
   const rows=[...Array.isArray(scene.place)?scene.place:[],...plans.flatMap(p=>plain(p.setup)?Object.values(p.setup).flat():[])]
   const parts=plain(game.sections)?game.sections:{}
   const watched=plans.flatMap(p=>Array.isArray(p.watch)?p.watch:[]).filter(plain)
-  const spots=new Set(['who','what','here','home','player',...rows.map(p=>p?.name),...watched.filter(q=>has(q,'at')).map(q=>q.name)])
+  const spots=new Set(['who','what','here','home','player',...rows.map(p=>p?.name),...watched.filter(q=>has(q,'at')||has(q,'near')).map(q=>q.name),...Object.keys(plain(game.spots)?game.spots:{})])
+  // A force that is called stands in the game as a thing without a body. Its
+  // sort and its own name are its tags, and a place that goes where it goes.
+  const called=callsIn(game)
+  for(const k of called.flatMap(o=>[o.strike,o.name]))if(typeof k==='string'){tags.add(k);spots.add(k)}
 
   // ---- Values. Each takes the value and where it stands.
   const text=(max,tokens)=>(v,at)=>{
@@ -191,20 +197,26 @@ globalThis.gameCheck=(()=>{
    change:{change:side,to:turn},all:{all:tag,to:turn},
    urge:{urge:(v,at)=>{if(!['who','what'].includes(v)&&!tags.has(v)&&find(species,v)<0)bad(at,'nobody is called "'+v+'"')},to:wish,for:num(1,3600,true)},
    event:{event:text(40,true),what:text(160,true),why:text(120,true),at:place,r:num(0,400),seconds:num(3,900,true),tone:one(['good','bad','']),over:flag},
-   strike:{strike:one(strikes),at:list(num(-20000,20000),2,2),power:num(1,5),heading:num(0,360),pace:num(0,80),wide:num(1,12),life:num(10,600),after:num(0,600,true)},
-   calm:{calm:one(['strike'])},
+   strike:{strike:one(strikes),name,at:(o,here)=>Array.isArray(o)?list(num(-20000,20000),2,2)(o,here):place(o,here),ring:span(0,5000),power:num(1,5,true),toward:place,heading:num(0,360),pace:num(0,80),wide:num(1,12),fall:num(3,60),life:num(5,600,true),harm:num(0,many,true),push:num(0,60,true),after:num(0,600,true)},
+   calm:{calm:(o,here)=>{if(o!=='strike'&&!called.some(q=>q.strike===o||q.name===o))bad(here,'must be strike for all, or the sort or name of one that this game calls')}},
   bring:{bring:tag,at:place,away:(v,at)=>{if(!tags.has(v))place(v,at)},ring,arc:list(num(-360,360),2,2),hidden:flag,after:num(0,600,true)},
   look:{look:(v,at)=>{if(!['who','what'].includes(v)&&!tags.has(v)&&!spots.has(v))bad(at,'nothing is called "'+v+'"')},up:num(-20,20)},
   voice:{voice:one(sounds),at:(v,at)=>{if(!tags.has(v))place(v,at)},ring,after:num(0,600,true)},
    blast:{blast:place,size:num(1,40,true),harm:num(0,many,true),push:num(0,60,true),spares:tag,after:num(0,600,true)}}
+  // What only some of the forces know.
+  const only={pace:['tornado'],wide:['tornado'],toward:['tornado','hurricane','haboob'],heading:['tornado','hurricane','haboob'],fall:['meteor','nuclear burst'],life:['tornado','hurricane','tsunami','flood','rain','thunderstorm'],push:['meteor','nuclear burst','volcano']}
+  const force=(v,at)=>{
+   for(const [k,list] of Object.entries(only))if(has(v,k)&&!list.includes(v.strike))bad(at+'.'+k,'is only for '+list.join(', '))
+   if(has(v,'toward')&&has(v,'heading'))bad(at,'needs either toward or heading')
+   if(has(v,'name')&&(strikes.includes(v.name)||has(kinds,v.name)||v.name==='strike'))bad(at+'.name','this name is already taken')
+  }
   const deed=(v,at)=>{
-   // A blast says how hard it harms and pushes. Those words are verbs too.
-   const verb=plain(v)&&(has(v,'blast')?['blast']:Object.keys(verbs).filter(k=>has(v,k)))
+   // A blast and a force say how hard they harm and push. Those words are verbs too.
+   const verb=plain(v)&&(has(v,'blast')?['blast']:has(v,'strike')?['strike']:Object.keys(verbs).filter(k=>has(v,k)))
    if(!verb||verb.length!==1)return bad(at,'needs exactly one of '+Object.keys(verbs).join(', '))
    shape(verbs[verb[0]])(v,at)
    if(has(v,'urge')&&!tags.has(v.urge)&&!['who','what'].includes(v.urge)&&!v.to?.seek)bad(at,'a real animal can only be sent to something, with seek')
-   if(has(v,'strike')&&!plain(game.event))bad(at,'a disaster of the world needs a simulation: say with event what really happened')
-   if(has(v,'strike')&&!has(v,'at'))bad(at,'at is missing')
+   if(has(v,'strike'))force(v,at)
   }
   const section=(v,at)=>{if(typeof v!=='string'||!has(parts,v))bad(at,'no section "'+v+'"')}
   const question=shape({name:text(30),face:(v,at)=>{if(!has(people,v))bad(at,'nobody in scene.people is called "'+v+'"')},text:text(240,true),choices:(v,at)=>{
@@ -266,9 +278,9 @@ globalThis.gameCheck=(()=>{
   const controls=shape({side:flag,forward:flag,turn:swing,tilt:swing,run:flag,jump:flag,use:flag,tools:flag,roam:flag})
   // Invisible things that wait: at a place, or for a time.
   const post=(v,at)=>{
-   shape({name,at:list(num(-3e7,3e7),2,2),r:num(.5,400),within:num(10,20000),lasts:num(1,1440),hour:num(0,23.99),
+   shape({name,at:list(num(-3e7,3e7),2,2),near:place,r:num(.5,400),within:num(10,20000),lasts:num(1,1440),hour:num(0,23.99),
     date:(d,here)=>{if(typeof d!=='string'||!/^\d{4}-\d\d-\d\dT\d\d:\d\dZ$/.test(d)||!Number.isFinite(Date.parse(d)))bad(here,'must look like 1941-12-07T17:48Z')}},['name'])(v,at)
-   if(plain(v)&&['at','date','hour'].filter(k=>has(v,k)).length!==1)bad(at,'needs one of at, date or hour')
+   if(plain(v)&&(has(v,'at')||has(v,'near'))+has(v,'date')+has(v,'hour')!==1)bad(at,'needs one of at, near, date or hour')
   }
   const narrator=shape({setup:map(layout,8),keep:list(target,8),watch:list(post,40),field,controls})
   // What the screen adds: the way to go, points in a row, medals and advice.
@@ -282,6 +294,17 @@ globalThis.gameCheck=(()=>{
   const camera=shape({at:list(num(-400,400),3,3),reach:num(10,1500),high:num(2,600),seats:list(shape({name:text(30),on:perch,at:off},['name','on']),8,1)})
   const point=list(num(-600,600),3,3),aim=(v,at)=>Array.isArray(v)?point(v,at):perch(v,at)
   const cinema=shape({bars:flag,lens:num(25,90),shots:list(shape({from:point,to:point,look:aim,seconds:num(1,20),title:text(60),text:text(220)},['from','look','seconds']),8,1)})
+  // Where on Earth a game is played, and points on the real map with a name.
+  const globe=(v,at)=>{
+   list(num(-180,180),2,2)(v,at)
+   if(Array.isArray(v)&&!(Math.abs(v[0])<=80))bad(at,'is [latitude, longitude], at most 80 degrees north or south')
+  }
+  const reach=(v,at)=>{
+   globe(v,at);const o=game.place?.at
+   if(!Array.isArray(o)||!Array.isArray(v))return
+   const km=111.2*Math.hypot(v[0]-o[0],(v[1]-o[1])*Math.cos(o[0]*Math.PI/180))
+   if(!(km<=20))bad(at,'is '+Math.round(km)+' km from the place of the game. At most 20')
+  }
   const event=(v,at)=>{
    shape({name:text(60),date:(d,here)=>{if(typeof d!=='string'||!/^-?\d{4,6}-\d\d-\d\dT\d\d:\d\dZ$/.test(d)||!Number.isFinite(Date.parse(d))||Date.parse(d)<Date.UTC(1800,0)||Date.parse(d)>=Date.UTC(2100,0))bad(here,'must look like 1925-03-18T20:35Z, between 1800 and 2099')},
     at:list(num(-180,180),2,2),place:text(60),when:text(40),weather:one(Object.keys(skies)),about:text(500),facts:list(text(240),8,1),sources:list(shape({name:text(60),link:(q,where)=>typeof q==='string'&&/^https:\/\/[^\s"<>]{4,200}$/.test(q)||bad(where,'must be an address that begins with https')},['name','link']),6,1)},['name','date','at','place','about','facts','sources'])(v,at)
@@ -306,7 +329,7 @@ globalThis.gameCheck=(()=>{
    speed:num(0,60),turn:num(0,60),bounce:num(0,1),spin:span(0,20),life:span(.05,3600),weight:num(-2,5),hover:num(0,60),rests:num(0,2),plant:shape({of:crop,grown:num(0,1),size:num(.2,3),rows:list(num(1,4),2,2),gap:num(.1,2),up:num(-1,2),droop:num(0,.9)},['of']),faces:one(['near','ahead']),fixed:flag,solid:flag,ghost:flag,breaks:flag,bound:flag,carried:flag,inside:flag,grip:num(0,200),sight:num(1,400),
    holds:num(0,20),...hands,makes:stock(shape({every:num(.5,600),count:num(1,many)},['every'])),shows:list(good,3,1),grows:shape({into:kind,after:num(.2,3600,true)},['into','after']),team,by:team,passes:list(tag,12),paint:num(0,0xffffff),mark:text(30),markFrom:num(0,1000),markUp:num(0,30),markColor:(v,at)=>{if(!/^#[0-9a-f]{6}$/i.test(v))bad(at,'must look like #83f6c4')},mind},['name','look'])
   shape({
-   id:name,name:text(30),note:text(90),icon:one(icons),intro:text(140,true),solo:flag,fly:flag,event,cinema,cast:(v,at)=>{if(typeof v!=='string'||!/^[a-z0-9]{2,24}$/i.test(v))bad(at,'must be the id of a cast')},...own,begin:section,sections:map(shape({intro:text(140,true),...own,controls,show,guide,rules,end}),12),world:shape({weather:flag,animals:flag,month:num(1,12),hour:num(0,24,true),festive:flag}),equip:num(-1,12),charisma:num(0,10),minutes:num(.2,60,true),...extras,
+   id:name,name:text(30),note:text(90),icon:one(icons),intro:text(140,true),solo:flag,fly:flag,event,cinema,place:shape({at:globe,facing:num(0,360)},['at']),spots:map(reach,20),cast:(v,at)=>{if(typeof v!=='string'||!/^[a-z0-9]{2,24}$/i.test(v))bad(at,'must be the id of a cast')},...own,begin:section,sections:map(shape({intro:text(140,true),...own,controls,show,guide,rules,end}),12),world:shape({weather:flag,animals:flag,month:num(1,12),hour:num(0,24,true),festive:flag}),equip:num(-1,12),charisma:num(0,10),minutes:num(.2,60,true),...extras,
    narrator,vars:map(num(-many,many),40),modes:list(mode,8,1),show,rules,end,results,
    wild:map(shape({count:num(0,60),aggression:num(0,10),hunger:num(0,20)}),8,(k,at)=>{if(k!=='*'&&find(species,k)<0)bad(at,'no animal "'+k+'"')}),
    scene:shape({models:map((o,here,k)=>{if(looks.includes(k)||find(species,k)>=0)bad(here,'this name is already taken');model(o,here)},40),people:map((o,here,k)=>{if(looks.includes(k)||find(species,k)>=0||has(models,k))bad(here,'this name is already taken');folk(o,here)},24),goods:map(list(text(24),2,1),12),deals:map(bargain,20),mine:map(good,12),player:shape({look:(v,at)=>{if(!has(people,v))bad(at,'nobody in scene.people is called "'+v+'"')},carried:flag,holds:num(0,20),...hands,tags:list(name,8),hp:num(1,many),r:num(.2,3),team}),pictures:map((o,here,k)=>{if(icons.includes(k)||strikes.includes(k))bad(here,'this name is already taken');pictureRule(bad)(o,here)},40),kinds:map((o,here)=>(onScreen(o)?glass:def)(o,here),60),
@@ -321,7 +344,12 @@ globalThis.gameCheck=(()=>{
   // ---- What only shows when the whole is read together.
   if(modes.some(m=>!has(m||{},'show'))&&!has(game,'show')&&!(Object.keys(parts).length&&Object.values(parts).every(q=>has(q||{},'show'))))bad('game','show is missing')
   if(new Set(modes.map(m=>m?.id)).size!==modes.length)bad('game.modes','two modes share an id')
-  for(const k of ['scene','sections','acts','physics','world','view','event','cinema'])if(has(game,k)&&game.solo!==true)bad('game','a game with '+(k==='acts'?'acts':'a '+k)+' needs solo:true')
+  for(const k of ['scene','sections','acts','physics','world','view','event','cinema','place'])if(has(game,k)&&game.solo!==true)bad('game','a game with '+(k==='acts'?'acts':'a '+k)+' needs solo:true')
+  if(has(game,'spots')&&!has(game,'place'))bad('game.spots','needs place, which says where the game begins')
+  if(has(game,'place')&&has(game,'event'))bad('game.place','a simulation says where it is in event.at')
+  for(const k of Object.keys(plain(game.spots)?game.spots:{}))if(['who','what','here','home','player'].includes(k)||rows.some(p=>p?.name===k)||watched.some(q=>q?.name===k)||tags.has(k))bad('game.spots.'+k,'this name is already taken')
+  // The forces are things of a scene, even if the scene has nothing else.
+  if(called.length&&!plain(game.scene))bad('game','strike needs a scene. It may be empty: {"kinds":{}}')
   // Whether somebody is seen is only worked out for kinds that say from where.
   if(JSON.stringify(game).includes('"gaze"')&&!Object.values(kinds).some(d=>has(d||{},'sight')))bad('game','a rule on gaze needs a kind with sight')
   // Buttons borrow keys that the world uses, so the world has to let go of them.
@@ -353,6 +381,16 @@ globalThis.gameCheck=(()=>{
   }
   return problems
  }
+ // Every call for a force of nature, wherever it stands in a record.
+ function callsIn(v,out=[],deep=0){
+  if(v===null||typeof v!=='object'||deep>14)return out
+  if(!Array.isArray(v)&&typeof v.strike==='string')out.push(v)
+  for(const o of Object.values(v))callsIn(o,out,deep+1)
+  return out
+ }
+ // Whether a game needs a world of its own, one that is never saved, because
+ // it changes the land. `book` is the cast it brings, whose skills count too.
+ const ownWorld=(game,book)=>!!game&&!game.event&&(!!game.place||callsIn(game).length>0||!!book&&[...book.things.values()].some(o=>callsIn(o.skills).length>0||callsIn(o.habits).length>0))
  // Rules that run in the open world, while no game does. The same words as a
  // game, without what only a game has: a clock, a score and controls. It is read as the smallest game around it, so there is one check.
  const lone=['id','name','note','always','vars','scene','narrator','rules']
@@ -375,9 +413,11 @@ globalThis.gameCheck=(()=>{
   for(const [i,r] of (Array.isArray(d.rules)?d.rules:[]).entries()){
    for(const k of ['go','ask','time'])if(r&&k in r)bad('.rules['+i+'].'+k,'is only for games')
    for(const o of Array.isArray(r?.do)?r.do:[])if(plain(o)&&'deal' in o)bad('.rules['+i+'].do','a deal is only for games')
+   // This is somebody's saved world.
+   for(const o of callsIn(r?.do))if(!brief.includes(o.strike))bad('.rules['+i+'].do','in the open world only '+brief.join(', ')+' can be called. A '+o.strike+' changes the land, and a game has a world of its own for that')
   }
   const {always,...rest}=d
   return own.concat(check({intro:'',vars:{},...Object.fromEntries(Object.entries(rest).filter(([k])=>lone.includes(k))),solo:true,minutes:1,show:[['Name','{left}']],modes:[{id:'world',name:'World',note:''}],results:[{title:'Over',text:''}]},species).map(p=>p.replace(/^game/,'director')))
  }
- return {check,director,checkSolid:(v,at,bad)=>solidRule(bad)(v,at),checkScreen:(v,at,bad)=>screenRule(bad,{picture:n=>icons.includes(n)||strikes.includes(n),names:()=>()=>{}})(v,at),display,find,flies,swims,looks,solids,icons,greens,signals,facts,person,strikes,skies,sounds}
+ return {check,director,checkSolid:(v,at,bad)=>solidRule(bad)(v,at),checkScreen:(v,at,bad)=>screenRule(bad,{picture:n=>icons.includes(n)||strikes.includes(n),names:()=>()=>{}})(v,at),display,find,flies,swims,looks,solids,icons,greens,signals,facts,person,strikes,brief,callsIn,ownWorld,skies,sounds}
 })()
