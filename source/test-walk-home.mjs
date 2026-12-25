@@ -5,7 +5,7 @@ import {readFileSync as read} from 'node:fs'
 const m=new WebAssembly.Instance(new WebAssembly.Module(read('public/earth3d.wasm'))).exports
 m.prepare();m.bake()
 const c=new Float32Array(m.memory.buffer,m.config(),256)
-const lib=['physics','universe','alpine','wild','aiming','forge','reserves','lives','kinds','things','urges','herd','wayfinder','sanctuary','companions','characters','jobs','trail'].map(n=>read('public/'+n+'.js','utf8')).join('\n').replace('let m,config,nHull','let m=wasm,config=values,nHull')
+const lib=['physics','universe','alpine','wild','aiming','forge','reserves','lives','natures','decide','kinds','things','urges','herd','wayfinder','sanctuary','companions','characters','jobs','trail'].map(n=>read('public/'+n+'.js','utf8')).join('\n').replace('let m,config,nHull','let m=wasm,config=values,nHull')
 function game(){
  const stub=()=>({children:[],querySelector:stub,after(){},style:{setProperty(){}},dataset:{},classList:{add(){},remove(){},toggle(){}},append(...e){this.children.push(...e)},replaceChildren(...e){this.children=e},setAttribute(){},addEventListener(){}}),el={},data=new Map()
  const $=id=>el[id]??=stub();$('toolTabs').children=[stub(),stub(),stub()]

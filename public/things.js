@@ -395,7 +395,7 @@ globalThis.things=(()=>{
  }})
  define('person',{meets:(...line)=>living(true,...line),take:struck,near:(x,y,r)=>(typeof trail==='undefined'?[]:trail.people?.()||[]).filter(o=>!o.down&&Math.hypot(o.x-x,o.y-y)<r).map(o=>(
    {x:o.x,y:o.y,z:o.z??0,h:1.8*(o.tall||1),r:.4,mass:mass('person',o),id:o.id,name:characters.name(o.id,o.kind),push:(nx,ny,d,speed)=>trail.nudge?.(o.id,nx,ny,d,speed)||0})),
-  mind:o=>o.mode?[{name:o.mode,weight:1,now:true}]:[],
+  mind:o=>o.wants||(o.mode?[{name:o.mode,weight:1,now:true}]:[]),
   read(o){
   const who=characters.find(o.id)
   return {name:characters.name(o.id,o.kind),kg:mass('person',o),material:'flesh',note:who?.traits?.job?'Has work for you':''}

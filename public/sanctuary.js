@@ -98,8 +98,26 @@ const park=(()=>{
   if(!r.journey)return size
   return mix(size,r.scale,smooth(0,5,Math.hypot(r.x-room.x,r.y-room.y)-d*.46))
  }
+ // What a guest does, and where in its garden, follows from its nature. The
+ // food stands on the left, the water on the right, and the nook is behind.
+ const grounds=new Map()
+ function ground(r){
+  const {x,y,w,d}=pen(r),small=lifeProfiles[r.type].scale<.3,key=x+','+y+','+w+','+small
+  let q=grounds.get(key)
+  if(!q){
+   const u=w*.205,v=d*(small?.066:.112),c=-d*(small?.24:.112)
+   q={x,y,pace:.8,romp:u*.6,inward:1,spots:{
+    eat:[[-u,c,Math.PI]],drink:[[u,c,0]],look:[[-.5*u,c-.8*v,-Math.PI/2],[.5*u,c-.8*v,-Math.PI/2]],
+    rest:[[-.5*u,c+.8*v,-.6],[.5*u,c+.8*v,Math.PI+.6]],play:[[0,c-.6*v,0]]}}
+   if(grounds.size>400)grounds.clear()
+   grounds.set(key,q)
+  }
+  return q
+ }
  function pose(r,time){
-  const {x,y,w,d}=pen(r),t=r.type
+  const t=r.type
+  if(lifeProfiles[t].habitatType!=='aquatic')return decide.penned(r,(address(r)??0)*131+slot(r)*17+1,time,ground(r))
+  const {x,y,w,d}=pen(r)
   const tiny=t===97||t===98||t===94||t===96,wing=birds(t)
   const seed=(r.house*19+slot(r)*11)%17
   const slow=time*(wing?.51:tiny?.27:.24)+seed

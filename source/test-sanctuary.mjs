@@ -3,7 +3,7 @@ import {readFileSync as read} from 'node:fs'
 const wasm=new WebAssembly.Instance(new WebAssembly.Module(read('public/earth3d.wasm'))).exports
 wasm.prepare();wasm.bake()
 const config=new Float32Array(wasm.memory.buffer,wasm.config(),256)
-const lib=['physics','universe','alpine','wild','aiming','forge','reserves','lives','kinds','things','urges','herd','wayfinder','sanctuary','companions','characters','jobs','trail'].map(name=>read('public/'+name+'.js','utf8')).join('\n').replace('let m,config,nHull','let m=wasm,config=values,nHull')
+const lib=['physics','universe','alpine','wild','aiming','forge','reserves','lives','natures','decide','kinds','things','urges','herd','wayfinder','sanctuary','companions','characters','jobs','trail'].map(name=>read('public/'+name+'.js','utf8')).join('\n').replace('let m,config,nHull','let m=wasm,config=values,nHull')
 const exp=read('public/expedition.js','utf8')
 const controls=exp.slice(exp.indexOf('function walkInput()'),exp.indexOf('function pointInView'))
 const key='perigee.bonds.v1'

@@ -47,7 +47,7 @@ import {m as wild} from './earth-fixture.mjs'
 {
  const m=new WebAssembly.Instance(new WebAssembly.Module(read('public/earth3d.wasm'))).exports;m.prepare();m.bake()
  const c=new Float32Array(m.memory.buffer,m.config(),256)
- const lib=['physics','universe','alpine','wild','aiming','forge','reserves','lives','kinds','things','urges','herd','wayfinder','sanctuary','companions','characters','jobs','trail'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+ const lib=['physics','universe','alpine','wild','aiming','forge','reserves','lives','natures','decide','kinds','things','urges','herd','wayfinder','sanctuary','companions','characters','jobs','trail'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
  const stub=()=>({children:[],querySelector:stub,after(){},style:{setProperty(){}},dataset:{},classList:{add(){},remove(){},toggle(){}},append(...e){this.children.push(...e)},replaceChildren(...e){this.children=e},setAttribute(){},addEventListener(){},focus(){},showModal(){},close(){}})
  const el={},$=id=>el[id]??=stub();$('toolTabs').children=[stub(),stub(),stub()]
  const data=new Map([['perigee.bonds.v1',JSON.stringify({pets:[[1,103,.7,'Rex',0],[2,3,.8,'Dora',1],[3,103,.7,'Bo',2]],eggs:[]})]])
@@ -82,4 +82,21 @@ import {m as wild} from './earth-fixture.mjs'
  for(const r of [rex,dora,bo])assert(r.house!=null,r.name+' is home')
  assert.equal(g.urges.size,0)
  console.log('A pet goes where it is sent, runs from danger first, and "go home" is one row in its list')
+}
+// People, by the same model: danger first, then what somebody asked, then
+// their own day. Two of them, from different places.
+{
+ const g=(0,eval)(['wild','lives','natures','decide'].map(n=>read('public/'+n+'.js','utf8')).join('\n')+';decide'),did=[]
+ for(const seed of [3,900]){
+  const o={},say=name=>()=>(did.push(name),1),day={name:'Walk around',weight:.2,act:say('day')}
+  const alarm=need=>({name:'Stay safe',drive:'safety',need,seed,act:say('safe')}),told={name:'Go home',weight:.85,act:say('told')}
+  const now=(...list)=>{did.length=0;g.pick(o,[...list,day]);return did[0]}
+  assert.equal(now(),'day');assert.equal(now(told),'told');assert.equal(now(told,alarm(.93)),'safe')
+  assert.equal(now(told,alarm(.35)),'told','a noise far off does not turn it round')
+  assert.equal(now({name:'Fight',drive:'defend',need:.7,seed,act:()=>null}),'day','nobody near to fight')
+  assert.deepEqual(o.wants.map(q=>q.name),['Walk around'])
+ }
+ // A need that is full outweighs a priority at the usual rank, for every kind.
+ for(const type of ['person','car',0,16,85])for(const d of natures.drives)assert(g.weight(type,5,d,1)>.99)
+ console.log('A person runs from danger, then does as asked, then goes about the day')
 }

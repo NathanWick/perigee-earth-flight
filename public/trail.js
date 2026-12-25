@@ -846,7 +846,8 @@ const trail=(()=>{
   const since=clock-met.get(item.id),wave=chatty>0&&since>0&&since<1.8+1.4*chatty
   for(let i=0;i<3;i++){const j=index*3+i;gestures[j]+=(+(wave&&i===1)-gestures[j])*(1-Math.exp(-dt*7))}
  }
- function think(o,item,x,y,dt,index){
+ // What a person notices. True while something alarms them.
+ function notice(o,x,y,dt){
   const t=traitsOf(o),d=distance(o,x,y),src={x,y,z:c[21]+1.72+(s.jump||0)-(s.crouch||0)}
   if(flags.people&&state.hand===4&&enabled()&&!panel&&d<32&&d>.35){
    const v=[o.x-x,o.y-y,o.z+1.18-src.z],ray=[c[13],c[14],c[15]],along=dot(v,ray)
@@ -872,13 +873,17 @@ const trail=(()=>{
   }
   const active=o.until>clock
   if(!active){o.mode='';o.rank=0}
-  const retreat=active&&(o.mode==='Retreating'||o.mode==='Taking cover')
+  return active
+ }
+ // What they do about it: hide, back off, raise the hands or have a look.
+ function react(o,x,y,dt,index){
+  const t=traitsOf(o),d=distance(o,x,y),src={x,y,z:c[21]+1.72+(s.jump||0)-(s.crouch||0)}
+  const retreat=(o.mode==='Retreating'||o.mode==='Taking cover')
   if(retreat&&d<3.5&&clock>=(o.planAt||0)&&
      (distance(o,o.gx,o.gy)<1.3||(o.gx-o.x)*(o.x-x)+(o.gy-o.y)*(o.y-y)<0||!o.speed)){
    const rank=o.rank
    o.until=0;alertActor(o,src,rank,true);o.planAt=clock+.45
   }
-  if(!active)return null
   const moving=walkActor(o,o.gx,o.gy,retreat?t.run+.34*o.resolve:Math.min(1.6,t.run),dt)
   if(!moving){
    const angle=(o.mode==='Checking'?Math.atan2(o.watchY-o.y,o.watchX-o.x):Math.atan2(y-o.y,x-o.x))-o.facing
@@ -955,20 +960,39 @@ const trail=(()=>{
   o.mode='With you'
   return walkActor(o,x,y,d>6?Math.max(traitsOf(o).run,5.2):Math.max(traitsOf(o).walk,2.4),dt,2.1)
  }
- // One person's next step. Each rule asks for a trait and returns how far
- // the stride goes, or null to leave it to the next rule.
+ // Somebody or a game asked for this, see urges.js. How much it matters
+ // decides whether it comes before what the person wants.
+ function obey(o,item,told,dt){
+  const at=urges.place(told,{x:o.x,y:o.y,home:{x:item.x,y:item.y}})
+  if(!at)return null
+  o.mode=told.to.stay?'Waiting':told.to.go==='home'?'Going home':'On an errand'
+  if(told.to.stay||distance(o,at.x,at.y)<1.2){o.speed=0;return 0}
+  return walkActor(o,at.x,at.y,Math.max(1.5,traitsOf(o).walk*1.2),dt,1)
+ }
+ // One person's next step, by the one decision model (decide.js). Each line is
+ // something a person may want: a drive, how much it presses, and the rule that
+ // does it. A rule returns how far the stride goes, or null when there is
+ // nothing to do, and then the next strongest has the turn.
+ const alarm=[.35,.75,.85,.93,.98]
  function live(o,item,x,y,dt,index,on){
   const t=traitsOf(o),d=distance(o,x,y)
-  if(o.avoidCar>clock){o.mode='Dodging';return walkActor(o,o.gx,o.gy,4.5,dt)}
-  delete o.avoidCar
-  if(t.fire)fleeFire(o)
-  if(flags.people||o.until>clock){
-   const moving=think(o,item,x,y,dt,index)
-   if(moving!=null)return moving
-  }
-  o.mode=''
-  greet(item,index,d,dt)
-  return duel(o,item,x,y,d,dt,on)??tagAlong(o,x,y,dt)??(item.routine!=null?routines.follow(o,item,dt,walkActor):t.weather&&d>=7&&weatherBreak(o)?(o.speed=0):stroll(o,item,x,y,d,dt))
+  const dodging=o.avoidCar>clock;if(!dodging)delete o.avoidCar
+  if(t.fire&&!dodging)fleeFire(o)
+  const alarmed=!dodging&&(flags.people||o.until>clock)&&notice(o,x,y,dt)
+  const told=globalThis.urges?.top(o.id),mode=o.mode
+  if(!alarmed&&!dodging)greet(item,index,d,dt)
+  const seed=o.seed??=Math.floor(o.resolve*1e6)
+  // Most people have nothing to weigh up: they get on with their day.
+  const plain=()=>{o.mode='';return item.routine!=null?routines.follow(o,item,dt,walkActor):stroll(o,item,x,y,d,dt)}
+  if(!dodging&&!alarmed&&!told&&!t.fight&&!o.follows&&!(t.weather&&item.routine==null&&d>=7)){o.doing=o.wants=undefined;return plain()}
+  return decide.pick(o,[
+   dodging&&{name:'Get out of the way',drive:'safety',need:1,seed,act(){o.mode='Dodging';return walkActor(o,o.gx,o.gy,4.5,dt)}},
+   alarmed&&{name:mode==='Checking'||o.mode==='Checking'?'See what happened':'Stay safe',drive:'safety',need:alarm[o.rank]??1,seed,act:()=>react(o,x,y,dt,index)},
+   told&&{name:urges.wants(o.id)[0]?.name,weight:told.rank,act:()=>obey(o,item,told,dt)},
+   t.fight&&{name:'Fight',drive:'defend',need:o.angry>clock?.8:.7,seed,act(){const step=duel(o,item,x,y,d,dt,on);if(step!=null)o.mode='';return step}},
+   o.follows&&{name:'Follow you',drive:'company',need:.45,seed,act:()=>tagAlong(o,x,y,dt)},
+   t.weather&&item.routine==null&&d>=7&&{name:'Get comfortable',drive:'shelter',need:.35,seed,act:()=>weatherBreak(o)?(o.speed=0):null},
+   {name:item.routine!=null?'Get on with the day':'Walk around',weight:.2,act:plain}])
  }
  // Visitors share the companion renderer, but have no owner. Bonded
  // animals remain protected unless the solo pet-chase trial is on.

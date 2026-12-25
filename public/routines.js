@@ -479,7 +479,7 @@ globalThis.routines=(()=>{
   const w=awake.get(c.routine),list=[{name:c.why||'Follow the route',weight:.3,rate:1}]
   if(!w)return list
   if(w.late>1)list.push({name:'Make up for lost time',weight:.35,rate:1.15})
-  if(c.alarm>0)list.push({name:'Get away from danger',weight:.6,rate:1.5})
+  if(c.alarm>0)list.push({name:'Get away from danger',weight:Math.min(.69,decide.weight('car',c.routine,'safety',.1)),rate:1.5})
   if(c.gap<1)list.push({name:'Give way',weight:.9,rate:c.gap})
   if(c.loose)list.push({name:'Regain control',weight:.95,rate:0})
   const tires=c.condition?.filter((n,i)=>i>1&&!n).length||0
