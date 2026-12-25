@@ -32,7 +32,17 @@ const liveWorld=(()=>{
   ticked=s.time;tickedAt=at
  }
  const leading=()=>{const at=performance.now();return at-tickedAt<=quiet&&at>=settleUntil}
- const now=()=>room?roomSky.now()/1000:s.time
+ // The room's clock, told by the pictures. Read straight off, it would run on
+ // while a picture is being worked out and jump with every answer from the
+ // room. So it goes on with the game's own clock and is drawn to the room's.
+ let clock=null
+ function now(){
+  if(!room){clock=null;return s.time}
+  const real=roomSky.now()/1000,dt=clock?s.time-clock.at:0
+  if(!clock||clock.room!==room||!(dt>=0)||Math.abs(real-clock.t-dt)>.25)return (clock={room,at:s.time,t:real}).t
+  if(dt>0){clock.t+=dt+(real-clock.t-dt)*Math.min(.03,.5*dt);clock.at=s.time}
+  return clock.t
+ }
  function reset(){
   pending=[];inflight=[];cursor=0;busy=false
   if(m){m.clearDefeats();m.sharedCount(0)}
