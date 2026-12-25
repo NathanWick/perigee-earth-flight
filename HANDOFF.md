@@ -89,6 +89,16 @@ These skins are still built on the processor; `source/test-body-chip.mjs` allows
 - A bird of a few pixels is `avian::mark`. Wingbeats are part of `stir`, so the shared update rule draws them often enough.
 - Test with `node source/test-birds.mjs` and `node source/test-waterfowl.mjs`. Bake `source/rest-shapes.mjs` and `source/gallery.mjs --animals` after changing a body.
 
+## The tool wheel
+
+- `public/tool-wheel.js` owns it: 12 fixed `places` in four groups. A place has `tool`, a number from `belt` in `public/trail.js`, or `modes`, each with its own `tool` and, for the laser and the torch, `set`, the word `trail.select(tool, set)` takes. A place with `tool:null` is drawn faded and can't be taken. A new tool gets its number in `belt` first, then a place here. Don't move places: players learn where they are.
+- Pictures come from the buttons in `#belt`, which stays in the page on phones too, only hidden.
+- `trail.equipped` is the belt number in hand and `trail.setting` its mode. `trail.select` with a mode name goes straight to that mode. Without one it still steps.
+- Controller: LB held for 240 ms on foot (`quickMenu` in `public/controller.js`). A shorter press still steps along the belt, and RB on top opens the quick wheel. Legs that were already moving go on. The stick that pointed is ignored until it is let go (`spent`).
+- Keyboard: U held for 240 ms, or the middle mouse button. A short U is sent on to the game as an ordinary press, which opens Travel.
+- Phones: `#handTool` opens it, by tap or by a slide onto a tool. There is no tray any more. Crouch sits beside the wheel.
+- Test in the running game: `node source/test-tool-wheel-play.mjs`.
+
 ## Running is the keyboard's ordinary pace
 
 - `public/foot-pace.js` owns it. `footPace.jog(keys)` is true while W, A, S or D ask for the ordinary run (11 m/s). `walkInput` then sets `boost` and `jog`, and `jog` keeps 2× and Super (`mixInput`) and the sprint clock `dashTime` out of it. Super would otherwise reach 620 m/s from holding W.
