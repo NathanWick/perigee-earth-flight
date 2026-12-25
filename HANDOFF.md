@@ -52,6 +52,7 @@
 - A game is data that `public/game-check.js` knows, in the browser and on the server. Nothing a stranger sends runs as code. A new field needs a line in the check, in `docs/games.md` and a test.
 - Limits stand in `limits`. Four reports from different people hide a game. The owner's linked computers can hide or delete one.
 - `public/game-screen.js` draws the buttons, bars and talk box of a game, `public/game-blasts.js` its explosions, `public/game-portal.js` starts games by link and lists them on the wheel.
+- Things of the screen are actors with `screen` in their kind. `game-cast.js` lets them be held by `glass`, so nothing in the world meets them, `games.js` works out what they read and do (`handled`, `handle`, `display`), and `public/game-display.js` draws them. A stick and the player's keys are one input, joined in `games.rein`.
 - Sections, buttons, questions, a game's own camera and physics are played by `games.js` (`apply`, `enter`, `laws`). `games.before(s)` is the player as they were before the game, and `worlds.js` saves that one.
 - `urge` puts a priority into an actor's own list (`game-cast.js`) or into a real animal's through `wildRules.rally`. When the engine has one list for every NPC, only that verb changes, not the format.
 

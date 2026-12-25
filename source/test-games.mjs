@@ -111,7 +111,7 @@ const kill=(o={})=>({outcome:'killed',by:'player',pet:false,sex:'male',stage:'ad
  assert(!signals.live('animal')&&!signals.live('travel')&&!games.active&&!env.timers,'nothing runs without a game')
  const before=JSON.stringify(world.s)
  games.open()
- assert.deepEqual(env.dial.items.map(i=>i.name),['Moonberry farm',"Hunter's lodge",'Tin war','Timed hunt','Rival camps','Rock storm','Glim march','Wolf raid','Market day','Gate run','Distance dash'])
+ assert.deepEqual(env.dial.items.map(i=>i.name),['Moonberry farm',"Hunter's lodge",'Tin war','Timed hunt','Rival camps','Rock storm','Glim march','Glim cannon','Wolf raid','Market day','Gate run','Distance dash'])
  env.dial.items[3].children[0].choose()
  assert.equal(games.active.id,'hunt');assert.deepEqual(picked,[4],'the hunt hands over the rifle');assert(!nodes.gameCard.hidden)
  signals.report('animal',kill({points:10,mass:100}))
