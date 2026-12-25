@@ -2242,16 +2242,28 @@ const alpine=(()=>{
   // terrain refresh finds it ready. This is the one place that spends a
   // frame's spare time on work for later ones.
   const travel={x:0,y:0,h:0,t:0,east:0,north:0,rise:0,pace:0}
-  function surveyAhead(x,y,h,began){
-   const now=performance.now(),dt=(now-travel.t)/1000
+  // The browser shows a picture only once the frame's work is over. So the
+  // spare work waits until this picture has been handed on.
+  let waiting=null,after=null
+  function surveyLater(...work){
+   if(!after){
+    after=new MessageChannel()
+    after.port1.onmessage=()=>{const w=waiting;waiting=null;if(w&&!gl.isContextLost())surveyAhead(...w)}
+    after.port1.unref?.()
+   }
+   if(!waiting)after.port2.postMessage(0)
+   waiting=work
+  }
+  function surveyAhead(x,y,h,drawn,cost){
+   const now=performance.now(),dt=(drawn-travel.t)/1000
    const dx=x-travel.x,dy=y-travel.y,dh=h-travel.h
-   Object.assign(travel,{x,y,h,t:now})
+   Object.assign(travel,{x,y,h,t:drawn})
    // Skip the first frame, a pause, and any jump across the map.
    if(!m.warmTerrain||dt<=0||dt>.25||Math.hypot(dx,dy,dh)>4000*dt)return
    const k=Math.min(1,dt*6)
    travel.east+=(dx/dt-travel.east)*k;travel.north+=(dy/dt-travel.north)*k;travel.rise+=(dh/dt-travel.rise)*k
    // A slower computer needs this most. Judge a busy frame by its own pace.
-   const cost=now-began,busy=cost>Math.max(7,1.4*travel.pace)
+   const busy=cost>Math.max(7,1.4*travel.pace)
    travel.pace+=(Math.min(cost,40)-travel.pace)*.1
    // It is 2 ms at 60 frames a second and an eighth of a longer frame, so that
    // a slow computer also finishes before the camera arrives. Moving water
@@ -2429,7 +2441,8 @@ const alpine=(()=>{
     const shown=conclude()
     if(rainChip)m.rainChip(0)
     globalThis.rainTrial?.end()
-    surveyAhead(x,y,p.h,began)
+    const drawn=performance.now()
+    surveyLater(x,y,p.h,drawn,drawn-began)
     return shown
    }
    if(page)page.valid=false
