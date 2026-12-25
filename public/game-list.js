@@ -486,10 +486,10 @@ const gameList=(()=>{
   narrator:{field:{radius:92,face:'woods'},controls:walking,
    setup:{start:[{kind:'shut',name:'gate',ring:[5,8],arc:[160,200],steep:.3},...spotsOf.map(([k],i)=>({kind:k,ring:i%2?[56,76]:[34,52],arc:[i*45-14,i*45+14],steep:.35}))],
     him:[{kind:'withy',near:player,ring:[34,42]}]}},
-  vars:{score:0,dread:0,hunt:0,caught:0,won:0,creep:0,rage:5.3,far:2,mid:5,close:9,arrow:1},
+  vars:{score:0,dread:0,hunt:0,caught:0,won:0,creep:0,rage:4.8,far:2,mid:5,close:9,arrow:1},
   modes:[
    {id:'dusk',name:'With a guide',note:'An arrow leads to the next page',set:{arrow:1}},
-   {id:'night',name:'Alone',note:'No arrow, and he is quicker',set:{arrow:0,rage:5.7,far:3,mid:7,close:12}}],
+   {id:'night',name:'Alone',note:'No arrow, and he is quicker',set:{arrow:0,rage:5.2,far:3,mid:7,close:12}}],
   show:[['Pages','{score} of 8']],
   begin:'search',
   sections:{
