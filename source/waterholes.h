@@ -303,7 +303,7 @@ bool visit(Agent &o,int t,float k,float stroll,float run,const Peer *prey){
    bool here=!shoreFood&&edible(o.x,o.y)&&!excluded(&o,t,o.x,o.y);
    if(here||atMeal()){
     if(here){o.foodX=o.x;o.foodY=o.y;o.foodRange=0;}
-    o.foodVisit=false;o.feeding=true;o.action=Eat;o.desire=0;o.until=T+6;return true;
+    o.foodVisit=false;o.feeding=true;o.action=Eat;o.desire=0;o.until=T+26;return true;
    }
    if(d>.26f){o.desire=pace(hungerOf(o),stroll,run,o.stamina);return true;}
   }
@@ -312,7 +312,7 @@ bool visit(Agent &o,int t,float k,float stroll,float run,const Peer *prey){
  // Rain fills every hollow and leaf. Nobody walks far for a river in it.
  if(o.puddleUntil>T&&o.action==Drink&&o.thirst>.05f){o.desire=0;return true;}
  if(dry(o)&&o.action!=Drink&&!flies(t)&&(o.waterRange<0||o.waterRange>18)&&rainwater(o.x,o.y)){
-  o.puddleUntil=T+5+3*random(o);o.toward=o.look=o.yaw;o.gx=o.x;o.gy=o.y;
+  o.puddleUntil=T+12+8*random(o);o.toward=o.look=o.yaw;o.gx=o.x;o.gy=o.y;
   o.action=Drink;o.desire=0;o.until=o.puddleUntil;return true;
  }
  if(o.action==Drink||o.action==SeekWater){
@@ -327,12 +327,12 @@ bool visit(Agent &o,int t,float k,float stroll,float run,const Peer *prey){
    // finish first. Real thirst does not wait.
    if(o.action==SeekWater&&terrestrial(t)&&o.thirst<.7f&&d>4+k&&d<13+2*k){
     if(!o.checked){o.checked=true;o.holdUntil=T+1.2f+2.6f*random(o);}
-    if(T<o.holdUntil||T<o.holdUntil+40&&taken(o,t,k,x,y)){
+    if(T<o.holdUntil||T<o.holdUntil+75&&taken(o,t,k,x,y)){
      o.desire=0;o.progressAt=T;o.until=mx(o.until,T+9);return true;
     }
    }
    if(d<.28f){
-    if(o.action!=Drink)o.until=mx(o.until,T+13);
+    if(o.action!=Drink)o.until=mx(o.until,T+34);
     o.look=o.toward;o.desire=0;o.action=Drink;
     if(waterDepth(o.x+cos1(o.look)*reachTo,o.y+sin1(o.look)*reachTo)>.025f)return true;
     o.desire=.36f;o.action=SeekWater;
@@ -414,7 +414,7 @@ bool visit(Agent &o,int t,float k,float stroll,float run,const Peer *prey){
  float waterNeed=parched-.0056f*mn(40,o.waterRange)/stroll;
  float foodNeed=starved-.0038f*mn(40,o.foodRange)/stroll;
  if(p&&parched>.20f&&(parched>.40f||o.foodRange<0||starved<=.50f||waterNeed+.08f>=foodNeed)){
-  if(!o.drank||o.thirst<=.4f)o.sips=3+1.8f*random(o);
+  if(!o.drank||o.thirst<=.4f)o.sips=bouts::draught(o);
   o.checked=false;
   o.gx=o.x+p[0];o.gy=o.y+p[1];o.toward=p[2];o.desire=pace(parched,stroll,run,o.stamina);
   o.action=SeekWater;o.until=T+9+1.6f*o.waterRange/stroll;return true;
@@ -435,7 +435,7 @@ bool visit(Agent &o,int t,float k,float stroll,float run,const Peer *prey){
  if(o.foodRange>=0){
   o.gx=fx;o.gy=fy;o.foodVisit=!atMeal();o.feeding=!o.foodVisit;
   o.action=o.foodVisit?Roam:Eat;o.desire=o.foodVisit?pace(starved,stroll,run,o.stamina):0;
-  o.until=T+6+o.foodRange/stroll;return true;
+  o.until=T+26+o.foodRange/stroll;return true;
  }
  // No local supply. Follow a short search leg and scan again at its end.
  if(starved>.50f&&o.ate){

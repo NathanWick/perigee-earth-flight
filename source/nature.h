@@ -198,14 +198,17 @@ Routine route(int t,Site p,float time){
   awake*=1-stress;
  }
  bool migrant=swims(t)&&(a.home==range||a.home==shoal);
- float per=42+24*rand1(p.id+18);
+ // On land a round takes several minutes. At one a minute a herd never lay
+ // down for longer than a few breaths, and its meeting point ran ahead of it.
+ const float slow=!swims(t)&&!flies(t)?6:1;
+ float per=slow*(42+24*rand1(p.id+18));
  float cycle=time/per+rand1(p.id+11);cycle-=fl(cycle);
  float out=sm(.1f,.41f,cycle)*sm(.94f,.69f,cycle);
  float drive=migrant?.72f+.28f*out:out*(.14f+.86f*awake);
  float eat=sm(.35f,.5f,cycle)*sm(.74f,.59f,cycle)*awake;
  float rest=migrant?0:1-sm(.05f,.32f,drive);
  float a0=rand1(p.id+401)*TAU;
- float path=time*(swims(t)?.112f:.073f)+a0;
+ float path=time*(swims(t)?.112f:.073f/slow)+a0;
  float radius=a.radius*drive;
  V center={p.x+radius*cos1(path)*.76f,p.y+radius*sin1(path)*.61f,0};
  if(t==1&&p.id==45121){center={p.x+.61f*cos1(time*.2f),p.y+.8f*sin1(time*.18f),0};}
@@ -235,7 +238,7 @@ API(clockBase) void clockBase(double start){
  bonds::clockStart=start;bonds::shift(by);social::shift(by);last+=by;
  float Agent::*moments[]={&Agent::stamp,&Agent::next,&Agent::until,&Agent::safe,&Agent::winded,&Agent::avoid,&Agent::detourUntil,
   &Agent::panic,&Agent::shock,&Agent::avoidUntil,&Agent::chargeUntil,&Agent::search,&Agent::shoreCheck,&Agent::retryAfter,
-  &Agent::progressAt,&Agent::attendUntil,&Agent::lived,&Agent::scentAt,&Agent::drinkAt,&Agent::eatAt,&Agent::glanceAt,&Agent::overUntil,&Agent::denUntil,&Agent::rousedUntil,&Agent::wrongedUntil,&Agent::puddleUntil,&Agent::flushUntil,&Agent::courtUntil,&Agent::stoodSince,&Agent::heldSince,&Agent::outUntil,&Agent::outCheck,&Agent::boltUntil,&Agent::holdUntil,&Agent::lurkUntil,&Agent::lurkAgain};
+  &Agent::progressAt,&Agent::attendUntil,&Agent::lived,&Agent::scentAt,&Agent::drinkAt,&Agent::eatAt,&Agent::glanceAt,&Agent::overUntil,&Agent::denUntil,&Agent::rousedUntil,&Agent::wrongedUntil,&Agent::puddleUntil,&Agent::flushUntil,&Agent::courtUntil,&Agent::stoodSince,&Agent::heldSince,&Agent::outUntil,&Agent::outCheck,&Agent::boltUntil,&Agent::holdUntil,&Agent::lurkUntil,&Agent::lurkAgain,&Agent::roomAt,&Agent::campUntil,&Agent::nearestAt,&Agent::homingAt};
  for(auto &o:cache)if(o.id){
   for(auto field:moments)o.*field+=by;
   // Zero means never.
