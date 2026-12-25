@@ -52,6 +52,16 @@ A player shares a house as a link and somebody else places it in another world. 
 - Left to wait on purpose, because one button does two things: L1 and R1 act on release, R3 waits 110 ms, L3 in the air acts on release (a hold is the slam), and X with something in hand sets it down after the double-tap time.
 - Measure: `node source/bench-input.mjs [another build's public folder]`. Tests: `node source/test-glide.mjs` and `node source/test-hill-view.mjs`.
 
+## From space down to the ground
+
+- Two renderers share a descent: the globe (scene.js, canvas `space`) and the ground (alpine.js). `weight` in alpine.js fades the ground in between 8,200 and 6,050 m on foot (4,750 m in the ship). The ground is drawn for about 12 km around, so it used to end in pale haze there and hide a coast that was clear a moment before.
+- `beyond` keeps the globe drawn behind the ground from 1,700 m (none) to 3,000 m (full), at half the pixels. The ground then stays only near the eye (`handover` feeds the `handoff` uniform). It costs one globe pass, so only the enhanced look does it; slow computers and phones keep the ground alone.
+- `flightClarity` in earth.cpp and `clearAir` in alpine.js are one rule: above the lowland haze (1,200 to 2,800 m) the air is clear, on foot as in the ship. Change both together.
+- `valleyMix` in scene.js ends at 2,000 m. If it reaches higher, the far land behind the ground turns into one pale band.
+- Clouds of the enhanced look are blended by the alpha of the canvas (`DST_ALPHA`), so they stay out of the parts the globe fills.
+- The cloud map is the red channel of earth.webp. source/cloud-seam.py closes its edges at the date line; run it after fields.py, then weather-field.py and mobile-maps.mjs. `regionalSky` shapes clouds by thickness and sun side from 90 km up, with a shadow two pixels wide.
+- Run `node source/test-clear-descent.mjs`. Changed maps need a new `?v=` in scene.js, world.js, cinema-orbit.js and boot.js.
+
 ## The event viewer
 
 - Belt hand 20, `public/event-viewer.js`, Shift + O, a mode of the Phone place on the tool wheel, and World on the quick wheel. Like Diagnostics it is never written into a save and also opens in the ship.

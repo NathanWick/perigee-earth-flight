@@ -217,7 +217,7 @@ if(typeof document!=='undefined'&&document.getElementById('film'))globalThis.cin
     bytes('./cinema.wasm?v=193').then(buffer=>WebAssembly.instantiate(buffer)),
     (typeof earthBoot!=='undefined'&&earthBoot.hull)||bytes('./hull.bin?v=117'),
     import('./cinema-fx.js?v=173'),
-    import('./cinema-orbit.js?v=173').then(()=>cinemaOrbit.prepare())
+    import('./cinema-orbit.js?v=418').then(()=>cinemaOrbit.prepare())
    ])
    if(track!==music)return
    screen.width=innerWidth<800?896:1280

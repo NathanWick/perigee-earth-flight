@@ -714,14 +714,21 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
   vec3 banks=banksAt(cloudGeo,lod);
   vec3 billow=textureLod(vapor,mat2(311.,-93.,121.,369.)*uv+.14*(banks.rb-.5),lod).rgb;
   float mass=.69*cover+.31*banks.r+.31*(billow.r-.5);
-  float mask=smoothstep(.195,.88,mass+weather.x*.56);
+  // From far out a cloud bank is a few pixels wide and its billows average to
+  // one flat grey. Let thickness and the side turned to the sun shape it there.
+  float wide=smoothstep(90000.,900000.,h);
+  float mask=smoothstep(.195+.03*wide,.88-.16*wide,mass+weather.x*.56);
   float light=clamp(.32+.46*billow.g+.22*banks.g+.15*billow.r,0.,1.);
-  vec3 cloud=mix(vec3(.38,.506,.68),vec3(1.,.997,.987),light);
-  cloud*=mix(vec3(.09,.15,.27),vec3(1.),day)*(1.-.39*weather.y);
   // Ground cloud shadows use the displaced sub-solar point, not the camera.
   vec2 shadow=geo+flow+sun.xy*3750./(R*max(.18,sun.z)*vec2(max(.13,cos(geo.y)),1.));
+  // The real shadow is narrower than a pixel from orbit. Keep it two wide.
+  vec2 aside=sun.xy/max(.05,length(sun.xy))*scale*2.2/vec2(max(.13,cos(geo.y)),1.);
+  shadow=mix(shadow,geo+flow+aside,wide);
   float shade=sampleGlobe(shadow,mapLod).r;
-  vec3 shaded=base*(1.-.24*day*smoothstep(.16,.83,shade+weather.x*.56));
+  light=mix(light,clamp(.30+.62*cover+.75*(cover-shade)+.35*(billow.g-.5),0.,1.),wide);
+  vec3 cloud=mix(vec3(.38,.506,.68),vec3(1.,.997,.987),light);
+  cloud*=mix(vec3(.09,.15,.27),vec3(1.),day)*(1.-.39*weather.y);
+  vec3 shaded=base*(1.-(.24+.16*wide)*day*smoothstep(.16,.83,shade+weather.x*.56));
   vec3 layer=mix(shaded,cloud,mask*mix(cloudOpacity(h),.93,weather.y));
   return layer;
  }
@@ -1201,7 +1208,9 @@ ${typeof regolith==='undefined'?'':regolith.shader}
   float valley=1.-(1.-smoothstep(5500.,9000.,horizontal))/((1.+q+q*q)*(1.+veil));
   // High clear air reveals distant ridges. Only approach the surface
   // visibility limit once low in the valley, independently of mesh detail.
-  float valleyMix=1.-smoothstep(1450.,5900.,state.x);
+  // The globe now stays in view behind the ground from 1,700 m up, so it has
+  // to be clear by then or the far land turns into one pale band.
+  float valleyMix=1.-smoothstep(900.,2000.,state.x);
   air=mix(air,valley,valleyMix*airLayer);
   vec2 flow=(coord*R+vec2(-16.,-5.)*cloudTime+sun.xy*3750./(max(.18,sun.z)*vec2(max(.12,cos(coord.y)),1.)))/96000.;
   float cover=textureLod(vapor,flow,max(1.,log2(max(1.,mapScale*100000.)))).r+weather.x;
@@ -1211,6 +1220,9 @@ ${typeof regolith==='undefined'?'':regolith.shader}
   canyon=mix(canyon*riverShadow,airColor,air);
   base=mix(base,canyon*mix(vec3(.14,.21,.36),vec3(1.),day),fine);
   }
+  // Past the detailed ground the land keeps some of its air. Without it the
+  // horizon is darker than everything in front of it.
+  if(world.x==0.)base=mix(base,vec3(.62,.75,.89)*mix(vec3(.14,.21,.36),vec3(1.),day),.34*airLayer*(1.-fine)*(1.-smoothstep(3500.,20000.,state.x)));
   if(world.x==0.&&land>.002){
    vec2 uv=vec2(fract(.5+geo.x/(2.*PI)),.5-geo.y/PI);
    float orbital=textureLod(channels,uv,log2(max(1.,mapScale*R/15300.))).g;
@@ -1581,7 +1593,7 @@ async function buildRenderer(gl,fixedResolution=false){
  async function upload(){
   while(next<files.length){
    const i=next++,name=files[i]
-   let blob=new Blob([await earthBoot.download((mobile?'compact/':'')+name+'.webp')],{type:'image/webp'}),bmp=await createImageBitmap(blob,unseen&&i===0?{resizeWidth:4096,resizeHeight:2048,resizeQuality:'high'}:{})
+   let blob=new Blob([await earthBoot.download((mobile?'compact/':'')+name+'.webp'+(name==='earth'?'?v=418':''))],{type:'image/webp'}),bmp=await createImageBitmap(blob,unseen&&i===0?{resizeWidth:4096,resizeHeight:2048,resizeQuality:'high'}:{})
    let limit=Math.min(max,i===0?4096:i===1&&(innerWidth<850||earthBoot.state.level===2||earthBoot.state.level!==1&&earthBoot.state.graphics?.tier===2)?4096:8192)
    if(bmp.width>limit){
     // Whole blocks of four, so that it can be packed (texture-pack.js).
@@ -1737,7 +1749,10 @@ async function buildRenderer(gl,fixedResolution=false){
   }else{index=stalls=0}
   last=now
   const pixels=mobile?[700000,1000000,430000]:[2220000,3600000,900000]
-  const target=Math.min(1,Math.sqrt(pixels[level]/(w*h)))*scale
+  // Behind the finished ground the globe shows only what lies far away, softened
+  // by air. Half the pixels are enough for that, and pay for drawing both.
+  const behind=typeof alpine!=='undefined'&&alpine.beyond?.(p)>0&&alpine.weight(p)===1
+  const target=Math.min(1,Math.sqrt(pixels[level]/(w*h)))*scale*(behind?.7:1)
   const width=Math.round(target*w),height=Math.round(target*h)
   if(!fixedResolution&&(!earthBoot.state.flightSize||gl.canvas.width!==width||gl.canvas.height!==height))
    earthBoot.state.flightSize=width+' × '+height
