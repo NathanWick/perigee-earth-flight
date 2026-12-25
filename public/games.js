@@ -189,11 +189,11 @@ const games=globalThis.games=(()=>{
  }
  // One row for each solid of a thing, where it is now.
  function solidsOf(a,clock){
-  const k=a.def.size,[f,r,u]=a.axes,out=v=>[0,1,2].map(i=>f[i]*v[0]+r[i]*v[1]+u[i]*v[2]),lit=a.lit>clock
+  const k=a.def.size,here=a.shown||a,[f,r,u]=here.axes,out=v=>[0,1,2].map(i=>f[i]*v[0]+r[i]*v[1]+u[i]*v[2]),lit=a.lit>clock
   return a.def.model.parts.map(p=>{
    const at=out(p.at),t=p.spin*clock,c=Math.cos(t),n=Math.sin(t)
    const x=p.f.map((q,i)=>q*c+p.r[i]*n),y=p.r.map((q,i)=>q*c-p.f[i]*n)
-   return {kind:{id:p.id},p:a.p.map((q,i)=>q+k*at[i]),axes:[out(x),out(y)],size:k*p.reach,paint:lit?0xffffff:p.paint,style:p.style,
+   return {kind:{id:p.id},p:here.p.map((q,i)=>q+k*at[i]),axes:[out(x),out(y)],size:k*p.reach,paint:lit?0xffffff:p.paint,style:p.style,
     more:[...p.half.map(q=>q*k),p.id===19?p.thick*k:p.end,p.shine,p.metal]}
   })
  }
@@ -441,7 +441,8 @@ const games=globalThis.games=(()=>{
   if(q!==s)return input
   input=ground(q,input)
   if(!c||c.roam)return input
-  return {...input,side:c.side?input.side:0,forward:c.forward?input.forward:0,lift:q.wings&&mayFly()?input.lift:0,vertical:0,boost:!!c.run&&input.boost,quick:!!c.run&&input.quick,superSprint:!!c.run&&input.superSprint,runBoost:!!c.run&&input.runBoost,fastDive:false}
+  const helm=mine(steered())
+  return {...input,side:c.side||helm?input.side:0,forward:c.forward||helm?input.forward:0,lift:q.wings&&mayFly()?input.lift:0,vertical:0,boost:!!c.run&&input.boost,quick:!!c.run&&input.quick,superSprint:!!c.run&&input.superSprint,runBoost:!!c.run&&input.runBoost,fastDive:false}
  }
  // ---- Things of the screen --------------------------------------------------
  // A stick or a slider and the player's own keys are one input. Whichever is
@@ -532,7 +533,9 @@ const games=globalThis.games=(()=>{
   if(h.view)film(q,h)
   const t=!h.view?.tilt&&h.controls?.tilt
   if(h.controls&&!h.view?.tilt&&t!==true){const [a,b]=t||[0,0];q.tilt=near(q.tilt,[-b*Math.PI/180,-a*Math.PI/180])}
-  if(!h.field||!cast)return
+  // A field can't follow a ship. Whoever went aboard is free of it.
+  if(aboard())h.sailed=true
+  if(!h.field||!cast||h.sailed)return
   const f=h.field,[x,y]=alpine.local(q),[right,ahead]=cast.frame.of([x,y]);let e=right,n=ahead
   if(f.radius){const k=Math.min(1,f.radius/(Math.hypot(right,ahead)||1));e*=k;n*=k}
   else{e=near(right,[-f.width/2,f.width/2]);n=near(ahead,[-(f.behind||0)-.5,f.ahead])}
@@ -593,6 +596,9 @@ const games=globalThis.games=(()=>{
   // The buttons that stand on the screen come first, so their keys never change
   // with what is near.
   for(const a of controls())if(pressable(a)&&offers.length<4)offers.push({a:{id:a.kind},o:null,name:a.def.name,thing:a})
+  if(mine(steered())){if(offers.length===4)offers.pop();offers.push({a:{id:'letgo'},go:()=>mounts.off(),name:'Let go'})}
+  // Where a game takes the keys away, its boats are boarded by a button of their own.
+  if(offers.length<4&&!steered()){const o=hosts(false).map(o=>({o,d:o.gap})).filter(q=>q.d<4||q.o.on).sort((a,b)=>a.d-b.d)[0]?.o;if(o)offers.push({a:{id:'steer'},go:()=>mounts.take(Object.assign(o,{kind:'actor'})),name:'Steer '+o.name})}
   for(const a of run.acts){
    if(offers.length===4)break
    const o=a.near?cast?.within([a.near].flat(),a.within??2,look,f=>run.all(a.when,f)):null
@@ -617,6 +623,7 @@ const games=globalThis.games=(()=>{
   waits.set(q.a.id,now+(q.a.wait??.25))
   const {ray,p}=reachOut()
   screen()?.press(offers.slice(0,i).filter(o=>!o.thing).length)
+  if(q.go){q.go();if(run&&!run.over)offer();return true}
   if(cast){heard('act',cast.about(q.o,{value:q.a.id,ray,at:q.o?[...q.o.p]:p}));cast?.settle()}
   else heard('act',{value:q.a.id,by:'player'})
   if(run&&!run.over)offer()
@@ -629,7 +636,7 @@ const games=globalThis.games=(()=>{
   if(run.asking)return code!=='Escape'&&!!screen()?.key(code)
   if(run.mode?.camera&&!globalThis.vantage?.opening&&(code==='KeyE'||code==='KeyV')){if(!again)reseat();return true}
   if(h.view&&code==='KeyV')return true
-  if(!penned()||!run.acts.length&&!controls().some(pressable))return false
+  if(!penned()||!run.acts.length&&!controls().some(pressable)&&!offers.length)return false
   const i=keys.indexOf(code)
   // Held down, a button that may repeat does.
   if(offers[i]?.thing){if(!again){perform(i);down(offers[i]?.thing,()=>keyed.has(code));keyed.add(code)}return true}
@@ -717,7 +724,8 @@ const games=globalThis.games=(()=>{
  const mutes=code=>penned()&&!kept.test(code)&&!(allows('tools')&&/^Digit/.test(code))&&!(code==='Digit0'&&mayFly()&&allows('jump'))
  const bars=action=>action==='wings'&&!s.riding&&!mayFly()?'Off in games':penned()&&!(action==='wings'&&allows('jump'))&&!['games','fix','sound','fps','view','options'].includes(action)?barred:''
  // The little that a game's actors need to know of the real world.
- const voices=new Map()
+ const voices=new Map(),sea=[0,0,0,0,0]
+ let motion=null
  const around={
   // The forces of nature (forces.js). `heading` is a compass course.
   strike:(o,[x,y])=>globalThis.forces?.call({...o,heading:o.heading==null?undefined:o.heading*Math.PI/180,clock:(from=>()=>told-from)(told)},x,y),
@@ -751,6 +759,18 @@ const games=globalThis.games=(()=>{
    // Without the land, things rest on a level at the height of the start.
    if(laws?.world==='none')return cast?.frame.o[2]-.95||0
    const m=alpine.hydro();return physicalBodies.bed(m,x,y,m.footing(x,y,z+.3))
+  },
+  // The water at a place and how it runs, and the ground under it.
+  sea(x,y,z){
+   if(laws?.world==='none'){sea[4]=around.floor(x,y,z);sea[0]=sea[4];sea[1]=sea[2]=sea[3]=0;return sea}
+   const m=alpine.hydro(),at=m.waterMotion(x,y,z);if(motion?.buffer!==m.memory.buffer||motion.byteOffset!==at)motion=new Float32Array(m.memory.buffer,at,4)
+   for(let i=0;i<4;i++)sea[i]=motion[i]
+   sea[4]=around.floor(x,y,z);return sea
+  },
+  // What a hull touches. Whatever is far lighter gives way.
+  bumps(h,a){
+   if(laws?.world&&laws.world!=='all')return []
+   return things.standing(h.x,h.y,h.reach).concat(things.around(h.x,h.y,h.reach,['item','actor','person','animal'])).filter(o=>!(o.mass<.05*a.kg)).map(o=>physicalBodies.touch(h,o,0)).filter(c=>c?.gap<0)
   },
   gravity:()=>physicalBodies.gravity(),
   put:(x,y)=>{move(x,y);if(hold)s.yaw=hold.yaw},
@@ -876,8 +896,61 @@ const games=globalThis.games=(()=>{
  }
  const shot=(a,...hit)=>casts().find(c=>c.actors.includes(a))?.shot(a,...hit)
  // Outlines for things.js: each actor is a ball, as a short upright column.
+ // One that floats or is steered has the box of its hull instead.
  const outlines=(x,y,r)=>casts().flatMap(c=>c===cast&&run.over?[]:c.actors).filter(a=>!a.gone&&!a.holder&&a.def.solid!==false&&!a.def.passes&&!a.def.carried&&Math.hypot(a.p[0]-x,a.p[1]-y)<r+a.r).map(a=>(
-  {kind:'actor',id:a.id,actor:true,tags:a.tags,name:a.def.name,x:a.p[0],y:a.p[1],z:a.p[2]-a.r*.8,h:a.r*1.6,r:a.r*.9,mass:a.def.fixed?Infinity:a.kg,velocity:[a.v[0],a.v[1]],strike(nx,ny,j){if(!a.def.fixed){a.v[0]+=nx*j/a.kg;a.v[1]+=ny*j/a.kg;a.asleep=false}}}))
+  {kind:'actor',id:a.id,actor:true,tags:a.tags,name:a.def.name,x:a.p[0],y:a.p[1],z:a.p[2]-a.r*.8,h:a.r*1.6,r:a.r*.9,mass:a.def.fixed?Infinity:a.kg,velocity:[a.v[0],a.v[1]],strike(nx,ny,j){if(!a.def.fixed){a.v[0]+=nx*j/a.kg;a.v[1]+=ny*j/a.kg;a.asleep=false}},...a.body&&hullOf(a)}))
+ const hullOf=a=>{const h=physicalBodies.hull(afloat.outline(a)),low=a.p[2]+a.body.box.keel;return {x:h.x,y:h.y,z:low,h:a.body.box.top-a.body.box.keel,r:a.def.aboard?a.body.W:Math.max(a.body.L,a.body.W),hull:h}}
+ // ---- On board and at the helm ------------------------------------------------
+ // Everything with floors of its own, for decks.js.
+ const ships=()=>cast||troupe.length?casts().flatMap(c=>c.actors.filter(a=>a.def.aboard&&!a.gone&&!a.holder&&a.body)):[]
+ const mine=a=>!!cast?.actors.includes(a),steered=()=>s.climb?.mount?.o?.actor||null
+ // Whoever is on board or steers something of this game is still in it.
+ const aboard=()=>!!cast&&(mine(steered())||mine(globalThis.decks?.on))
+ // Whoever floats about after their boat was wrecked is, too.
+ const seaworthy=()=>!!cast&&Object.values(cast.kinds||{}).some(d=>globalThis.afloat?.has(d))
+ const captains=new Map()
+ const seatOf=a=>{if(!captains.has(a.def))captains.set(a.def,decks.helm(a.def));return captains.get(a.def)}
+ function hosts(any){
+  const [x,y]=alpine.local(s),live=casts().filter(c=>c!==cast||!run?.over)
+  return live.flatMap(c=>c.actors).filter(a=>a.def.steer&&!a.gone&&!a.holder&&a.body&&afloat.near(a,x,y,8)).map(a=>{
+   const q=hullOf(a),on=globalThis.decks?.on===a,[f,l]=q.hull.local(x,y)
+   return {id:a.id,actor:a,name:a.def.name||'Boat',x:q.x,y:q.y,z:q.z,h:q.h,r:q.r,hull:q.hull,reach:on?200:5+Math.max(a.body.L,a.body.W)-q.r,wet:true,steers:true,on,gap:Math.hypot(Math.max(0,Math.abs(f)-q.hull.length),Math.max(0,Math.abs(l)-q.hull.width))}
+  }).concat(any?outlines(x,y,9).filter(o=>o.h>.46&&!o.hull).map(o=>({...o,reach:6,name:o.name||'Thing'})):[])
+ }
+ function seats(o){
+  const a=o.actor
+  if(!a?.def){const q=casts().flatMap(c=>c.actors).find(a=>a.id===o.id&&!a.gone&&!a.holder);return q?[{name:'On top',at:[q.p[0],q.p[1],q.p[2]+.8*q.r]}]:[]}
+  if(a.gone||a.holder||!casts().some(c=>c.actors.includes(a)))return []
+  return [{name:'Helm',at:decks.world(a,seatOf(a)),yaw:decks.course(a),stand:true}]
+ }
+ // Forward and back are the throttle, left and right the rudder. The view
+ // turns with the bow, and looking around is free.
+ function reins(o){
+  const a=o.actor
+  if(!a?.def?.steer)return null
+  let yaw=decks.course(a)
+  const inside=globalThis.decks?.on===a?decks.at.slice():null
+  return {
+   rise:0,words:{move:'steer',hammer:'',sweep:'',stomp:'',both:''},
+   steer(dt,input){
+    const c=casts().find(c=>c.actors.includes(a));if(!c||a.gone)return false
+    const now=decks.course(a);s.yaw=bend(s.yaw+bend(now-yaw));yaw=now
+    a.helm={forward:near(input.forward||0,[-1,1]),side:near(input.side||0,[-1,1]),until:c.clock+.4};a.asleep=false
+    return true
+   },
+   strike(){},call(){},off(){a.helm=null},
+   // Back to the place on board, or stand on its deck.
+   perch(){if(!a.def.aboard||a.gone)return false;s.climb=null;decks.put(s,a,inside||seatOf(a));return true},
+   speed:()=>Math.hypot(a.v[0],a.v[1]),
+   lens(p,third,eye){
+    const [x,y]=alpine.local(p)
+    if(!third){const q=decks.world(a,seatOf(a));return [q[0]-x,q[1]-y,q[2]+1.72-eye]}
+    const f=p.basis[2],b=a.body.box,top=decks.world(a,[(b.front+b.back)/2,(b.left+b.right)/2,b.top]),far=(6+1.15*(b.front-b.back)+.6*(b.top-b.keel))*near((s.walkDistance||3.75)/3.75,[.6,2.2])
+    const u=top[0]-far*f[0],v=top[1]-far*f[1],z=Math.max(top[2]+.6+.1*far-far*f[2],around.floor(u,v,1e4)+1.2,(alpine.hydro().terrainLevel(u,v)||0)+1.2)
+    return [u-x,v-y,z-eye]
+   }
+  }
+ }
  // What a beam can hold of them: whatever has weight and no will of its own.
  const loose=(line,far)=>!cast||run?.over?[]:cast.actors.filter(a=>!a.gone&&!a.holder&&!a.guest&&!a.def.fixed&&!a.mind&&a.def.weight&&a.def.beast===undefined&&things.beside(line,far,...a.p,a.r)).map(a=>(
   {key:a,name:a.def.name||'Thing',kg:a.kg,ball:[...a.p,a.r*.9],foot:a.p[2]-a.r,hold:()=>({kind:'actor',meets:true,alive:()=>!a.gone&&!a.holder&&!!cast?.actors.includes(a),
@@ -924,7 +997,7 @@ const games=globalThis.games=(()=>{
   const now=performance.now(),dt=Math.min(1,(now-then)/1000);then=now
   veil()
   if(world()!==home)return stop()
-  if(!run.over&&hold&&(hold.left||penned()&&!afoot()&&!aloft())){hold.left=true;stop();return notify('You left the game')}
+  if(!run.over&&hold&&(hold.left||penned()&&!afoot()&&!aloft()&&!aboard()&&!(s.swim&&seaworthy()))){hold.left=true;stop();return notify('You left the game')}
   if(run.over){
    told+=dt
    // Time spent behind a menu doesn't count as shown.
@@ -1077,5 +1150,5 @@ const games=globalThis.games=(()=>{
   }
  }
  const button=$('openGames');if(button)button.onclick=()=>{menu(false);open()}
- return {get mayFly(){return mayFly()},around,ring,cased,host,dismiss,drop,open,start,stop,before,why,art,step,frame,people,reseat,madeOf,allows,swing,rein,pen,mutes,bars,key,pad:padded,primary,perform,hands,get pointer(){return freeHand()},get laws(){return laws},get offers(){return offers.map(q=>({id:q.a.id,name:q.name,on:q.o?.kind}))},answer:i=>screen()?.choose(i),get penned(){return penned()},marks,get leads(){return leads},outlines,loose,aimed,shot,slash,bring,populate,find,get made(){return made},get rows(){return rows3d()},get cast(){return cast},get trace(){return run?.trace||[]},list:gameList,get active(){return run&&{id:run.game.id,mode:run.mode?.id,vars:{...run.vars},left:run.left,over:run.over,section:run.part,asking:run.asking}}}
+ return {get mayFly(){return mayFly()},around,ring,cased,host,dismiss,drop,open,start,stop,before,why,art,step,frame,people,reseat,madeOf,allows,swing,rein,pen,mutes,bars,key,pad:padded,primary,perform,hands,get pointer(){return freeHand()},get laws(){return laws},get offers(){return offers.map(q=>({id:q.a.id,name:q.name,on:q.o?.kind}))},answer:i=>screen()?.choose(i),get penned(){return penned()},marks,get leads(){return leads},outlines,ships,hosts,seats,reins,get aboard(){return aboard()},loose,aimed,shot,slash,bring,populate,find,get made(){return made},get rows(){return rows3d()},get cast(){return cast},get trace(){return run?.trace||[]},list:gameList,get active(){return run&&{id:run.game.id,mode:run.mode?.id,vars:{...run.vars},left:run.left,over:run.over,section:run.part,asking:run.asking}}}
 })()

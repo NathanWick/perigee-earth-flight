@@ -1754,6 +1754,17 @@ Test the browser from an isolated profile. Run `node source/test-cabin.mjs`, `no
 
 Regenerate the catchments only from the original 262,067-segment survey in `a4f8957:public/drainage.bin`. Follow the header in `source/mountain-runoff.py` and rebuild the surface module. Use `source/junctions.py` with the 2024 Census TIGER/Line Maricopa County roads ZIP for the signs. Keep the drainage table, direction bits, chart texture layout and saved reach mapping in sync.
 
+## Boats in games
+
+- The words and an example are in `docs/games.md`, "Boats, and whatever else floats". `floats`, `aboard`, `steer`, `holds` and `berths` are checked in one place, `vessel` in `public/game-check.js`, for games and casts.
+- `public/afloat.js` moves the hull, 60 steps a second in `game-cast.js`. `a.body` is its state, `a.shown` the pose to draw between two steps. Draw, touch and stand by `shown`, or the deck trembles.
+- `public/decks.js` keeps the player's place in the frame of the boat. `decks.step` runs before the raft step in universe.js, `decks.rides` keeps the walker from adding its own ground motion, `decks.lens` keeps the camera inside the walls, and `decks.covered` keeps the rain out.
+- The boat moves in `buggy.coast`, before the walker, so the deck is never one frame behind.
+- `games.reins` steers it through `mounts.js`, which asks `mounts.words()` for labels: a word can be missing, so test for it.
+- Swimming, riding and being washed out of the field do not count as leaving a game that has a boat (`seaworthy`, `h.sailed` in games.js).
+- Boats don't meet the walls of houses and don't fell trees. Nothing is saved and friends in a shared world don't see them, as with all things of a game.
+- Test: `node source/test-boats.mjs`, with the real engine and a tsunami in a valley.
+
 ## Rivers that meet
 
 - The survey describes some rivers twice, or stops one short of the river it joins. Such a pair overlaps on the ground without sharing a pin, so each had a water level of its own (272 m apart at Lesser Slave River and the Athabasca) and the land between became a cliff through the water. `source/confluences.mjs` finds every such overlap outside the home district and lowers the upper river to the lower one. Upstream it climbs back at 1.6% at most, or as steeply as it was. Lakes keep their level.

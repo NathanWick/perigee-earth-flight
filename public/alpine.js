@@ -4150,6 +4150,8 @@ const alpine=(()=>{
   m.diveView?.(+p.diveView)
   if(typeof metro!=='undefined')metro.tend(p,renderX,renderY)
   m.waterEye(p.diveView?0:eyeDepth(p))
+  // Under the deck of a ship it stays dry (decks.js).
+  m.rainRoof?.(+!!(p.walk&&globalThis.decks?.covered&&!s.climb))
   // The comparison rains only in the picture. The world stays as it is.
   if(globalThis.rainTrial?.testing==='rain'){config[4]=1;config[134]=3;config[244]=5}
   if(renderer){

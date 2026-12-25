@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 export const sets=['mammals','birds','sealife','reptiles','insects']
 const read=path=>readFileSync(new URL('../public/'+path,import.meta.url),'utf8')
-for(const [n,made] of [['cast-body','castBody'],['cast-skills','castSkills'],['cast-check','castCheck'],['animal-kinds','animalKinds']])if(!globalThis[made])(0,eval)(read(n+'.js'))
+for(const [n,made] of [['game-check','gameCheck'],['cast-body','castBody'],['cast-skills','castSkills'],['cast-check','castCheck'],['animal-kinds','animalKinds']])if(!globalThis[made])(0,eval)(read(n+'.js'))
 // One record for each name, in the order of the engine's type numbers.
 export function records(species){
  const found=new Map()
