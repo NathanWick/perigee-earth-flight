@@ -7,8 +7,8 @@ globalThis.gameCheck=(()=>{
  const looks=['rock','crate','bolt','drone','camp','bell','walker','lantern'],solids=['box','ball','tube','ring'],icons=['hunt','dash','camp','storm','march','market']
  // Contacts with things a game did not place itself, by what games.js calls them.
  const world=['narrator','player','round','shot','blade','vehicle','part','solid','tree','stump','rock','ore','post','item','person','animal','titan','dragon','timber']
- const facts='who what name other by again team otherTeam friendly damage worth otherWorth kg at speed push seconds lost left free room carrying why outcome cause pet distance id type species sex stage mass antlers points horn trophy label metres kind driver value coins gave got good'.split(' ')
- const signals='touch stay edge hurt ended taken dropped delivered landed placed ready reached dealt refused fire shot beat animal travel vehicle fell trim mine shape undo place fit square door roof open till plant adopt photo god act chosen entered grown blast struck'.split(' ')
+ const facts='who what name other by again team otherTeam friendly damage worth otherWorth kg at speed push seconds lost left free room carrying why outcome cause pet distance id type species sex stage mass antlers points horn trophy label metres kind driver value coins gave got good depth late'.split(' ')
+ const signals='touch stay edge hurt ended taken dropped delivered landed placed ready reached dealt refused fire shot beat animal travel vehicle fell trim mine shape undo place fit square door roof open till plant adopt photo god act chosen entered grown blast struck first saw wet dry due event'.split(' ')
  // Fish and whales need water, which actors don't know yet.
  const swims=t=>t===12||t===24||t>=27&&t<=58||t===77||t>=140
  const flies=t=>t===10||t===11||t>=21&&t<=23||t>=79&&t<=86||t>=126&&t<=131
@@ -63,7 +63,8 @@ globalThis.gameCheck=(()=>{
   const plans=[game,...modes].map(o=>o?.narrator).filter(plain),setups=new Set(['start',...plans.flatMap(p=>plain(p.setup)?Object.keys(p.setup):[])])
   const rows=[...Array.isArray(scene.place)?scene.place:[],...plans.flatMap(p=>plain(p.setup)?Object.values(p.setup).flat():[])]
   const parts=plain(game.sections)?game.sections:{}
-  const spots=new Set(['who','what','here','home','player',...rows.map(p=>p?.name)])
+  const watched=plans.flatMap(p=>Array.isArray(p.watch)?p.watch:[]).filter(plain)
+  const spots=new Set(['who','what','here','home','player',...rows.map(p=>p?.name),...watched.filter(q=>has(q,'at')).map(q=>q.name)])
 
   // ---- Values. Each takes the value and where it stands.
   const text=(max,tokens)=>(v,at)=>{
@@ -123,6 +124,7 @@ globalThis.gameCheck=(()=>{
    deal:{deal:(v,at)=>{if(!has(deals,v))bad(at,'no deal "'+v+'"')},from:one(['who','what','player']),with:one(['who','what','player']),times:num(1,100,true)},
    change:{change:side,to:turn},all:{all:tag,to:turn},
    urge:{urge:(v,at)=>{if(!['who','what'].includes(v)&&!tags.has(v)&&find(species,v)<0)bad(at,'nobody is called "'+v+'"')},to:wish,for:num(1,3600,true)},
+   event:{event:text(40,true),what:text(160,true),why:text(120,true),at:place,r:num(0,400),seconds:num(3,900,true),tone:one(['good','bad','']),over:flag},
    blast:{blast:place,size:num(1,40,true),harm:num(0,many,true),push:num(0,60,true),spares:tag,after:num(0,600,true)}}
   const deed=(v,at)=>{
    // A blast says how hard it harms and pushes. Those words are verbs too.
@@ -141,6 +143,7 @@ globalThis.gameCheck=(()=>{
     every:(o,here)=>{shape({metres:num(.5,many),seconds:num(.2,many)})(o,here);if(plain(o)&&Object.keys(o).length!==1)bad(here,'needs one of metres or seconds')},
     say:text(120,true),tone:one(['good','bad','']),more:flag,wait:num(0,3600,true),sound:(o,here)=>(Array.isArray(o)?list((n,q)=>n===0||num(60,2000)(n,q),12,1):num(60,2000))(o,here),do:list(deed,8,1)},['on'])(v,at)
    if(!plain(v))return
+   for(const q of [v.when?.value].flat())if([v.on].flat().every(n=>n==='due'||n==='dry'||n==='wet')&&typeof q==='string'&&!watched.some(w=>w.name===q))bad(at,'nothing in watch is called "'+q+'"')
    if([v.on].flat().includes('beat')&&!v.every&&!v.wait)bad(at,'a rule on beat needs every, or it answers five times a second')
    if([v.on].flat().some(n=>['touch','stay'].includes(n))&&!v.when?.who&&!v.when?.what)bad(at,'a rule on touch or stay needs who or what in when')
   },40)
@@ -180,7 +183,13 @@ globalThis.gameCheck=(()=>{
   }
   const swing=(v,at)=>v===true||span(-180,180)(v,at)
   const controls=shape({side:flag,forward:flag,turn:swing,tilt:swing,run:flag,jump:flag,use:flag,tools:flag,roam:flag})
-  const narrator=shape({setup:map(layout,8),keep:list(target,8),field,controls})
+  // Invisible things that wait: at a place, or for a time.
+  const post=(v,at)=>{
+   shape({name,at:list(num(-3e7,3e7),2,2),r:num(.5,400),within:num(10,20000),lasts:num(1,1440),hour:num(0,23.99),
+    date:(d,here)=>{if(typeof d!=='string'||!/^\d{4}-\d\d-\d\dT\d\d:\d\dZ$/.test(d)||!Number.isFinite(Date.parse(d)))bad(here,'must look like 1941-12-07T17:48Z')}},['name'])(v,at)
+   if(plain(v)&&['at','date','hour'].filter(k=>has(v,k)).length!==1)bad(at,'needs one of at, date or hour')
+  }
+  const narrator=shape({setup:map(layout,8),keep:list(target,8),watch:list(post,40),field,controls})
   // What the screen adds: the way to go, points in a row, medals and advice.
  const guide=list((v,at)=>{
    shape({to:(o,here)=>[o].flat().forEach(q=>{if(!tags.has(q)&&!spots.has(q)&&find(species,q)<0)bad(here,'nothing is called "'+q+'"')}),when,if:iff,say:text(30),tone:one(['good','bad','']),count:num(1,6),within:num(1,1000),close:num(0,200),near:place,edge:flag,more:flag},['to'])(v,at)
@@ -230,5 +239,30 @@ globalThis.gameCheck=(()=>{
   }
   return problems
  }
- return {check,checkSolid:(v,at,bad)=>solidRule(bad)(v,at),find,flies,swims,looks,solids,icons,signals,facts}
+ // Rules that run in the open world, while no game does. The same words as a
+ // game, without what only a game has: a clock, a score and controls. It is read as the smallest game around it, so there is one check.
+ const lone=['id','name','note','always','vars','scene','narrator','rules']
+ function director(d,species=[]){
+  if(!plain(d))return ['director: must be one object']
+  const own=[],bad=(at,text)=>own.push('director'+at+': '+text)
+  for(const k of Object.keys(d))if(!lone.includes(k))bad('','unknown field '+k+'. Known: '+lone.join(', '))
+  if(!Array.isArray(d.rules)||!d.rules.length)bad('','rules is missing')
+  if('always' in d&&typeof d.always!=='boolean')bad('.always','must be true or false')
+  const n=plain(d.narrator)?d.narrator:{}
+  for(const k of Object.keys(plain(d.scene)?d.scene:{}))if(!['kinds','models','most'].includes(k))bad('.scene.'+k,'is only for games')
+  if(plain(d.scene)&&d.scene.most>40)bad('.scene.most','is at most 40 in the open world')
+  for(const k of Object.keys(n))if(k!=='setup'&&k!=='watch')bad('.narrator.'+k,'is only for games')
+  for(const [k,list] of Object.entries(plain(n.setup)?n.setup:{}))for(const [i,q] of (Array.isArray(list)?list:[]).entries()){
+   if(q?.kind==='player')bad('.narrator.setup.'+k+'['+i+']','the open world never moves the player')
+   if(!q?.near)bad('.narrator.setup.'+k+'['+i+']','needs near, the name of a place in watch')
+  }
+  if(n.setup&&'start' in n.setup)bad('.narrator.setup.start','the open world has no start. Name the setup and call it from a rule')
+  for(const [i,r] of (Array.isArray(d.rules)?d.rules:[]).entries()){
+   for(const k of ['go','ask','time'])if(r&&k in r)bad('.rules['+i+'].'+k,'is only for games')
+   for(const o of Array.isArray(r?.do)?r.do:[])if(plain(o)&&'deal' in o)bad('.rules['+i+'].do','a deal is only for games')
+  }
+  const {always,...rest}=d
+  return own.concat(check({intro:'',vars:{},...Object.fromEntries(Object.entries(rest).filter(([k])=>lone.includes(k))),solo:true,minutes:1,show:[['Name','{left}']],modes:[{id:'world',name:'World',note:''}],results:[{title:'Over',text:''}]},species).map(p=>p.replace(/^game/,'director')))
+ }
+ return {check,director,checkSolid:(v,at,bad)=>solidRule(bad)(v,at),find,flies,swims,looks,solids,icons,signals,facts}
 })()

@@ -3,6 +3,8 @@
 // the game runs, and can lay them out again. What it does is data:
 //  setup  {start:[rows],rack:[rows]}   layouts. `start` runs by itself
 //  keep   [{animal or kind,count,…}]   how many there should always be
+//  watch  [{name,at,r} or {name,date or hour,lasts}]   invisible things that
+//         wait: for water, for somebody to come, or for their time
 //  field  {width,ahead,behind} or {radius}   how far the game reaches
 //  controls {side:true,…}   what the player can do meanwhile (games.js)
 // A row {find:'water',name,within,reach} names a place that the land already
@@ -12,7 +14,7 @@ const createNarrator=(plan,cast)=>{
  const LOOK=.5,{you,world,roll,between,refuse,tell,fact,frame}=cast
  const self={id:-2,kind:'narrator',tags:['narrator'],def:{name:'Narrator',solid:false},team:'',by:'narrator',p:[0,0,0],v:[0,0,0],held:[],holder:null,gone:false,guest:true}
  const laid=new Map(),ready=new Map(),aims=(plan.keep||[]).map(row=>({row,list:[],due:[]}))
- let value=n=>n,all=()=>true,look=0
+ let value=n=>n,all=()=>true,look=0,hears=()=>false
  const amount=row=>Math.max(0,Math.min(row.most??40,40,Math.round(value(row.count??1))||0))
  // Both sorts of thing answer the same three questions.
  const actor=a=>({here:()=>!a.gone,at:()=>a.p,leave(){if(!a.gone)cast.dismiss(a)}})
@@ -23,6 +25,48 @@ const createNarrator=(plan,cast)=>{
  const rim=row=>cast.widths.get(row.near)||0
  const span=row=>{const lost=row.near&&row.near!=='player'&&!cast.places.has(row.near);return (lost&&row.otherwise||row.ring)?.map(n=>n+rim(row))}
  const sites=[]
+ // What nobody sees and everything can set off. Each tells once when it
+ // begins, and again only after it was over.
+ const posts=(plan.watch||[]).map(row=>({row,inside:new Set()}))
+ function told(q,name,more,o=null){
+  const about={value:q.row.name,at:q.p||you.p,...more}
+  const f=!o?fact(self,null,{by:'narrator',...about}):o.traits?fact(self,null,{...about,who:['animal',o.name],name:o.name,species:o.name,by:'other'}):fact(o,null,about)
+  tell(name,f)
+ }
+ function post(q){
+  const {row}=q
+  if(!row.at)return timed(q)
+  if(Math.hypot(q.p[0]-you.p[0],q.p[1]-you.p[1])>(row.within??2000))return
+  const far=row.r??3
+  if((hears('wet')||hears('dry'))&&world.depth){
+   let depth=0
+   for(const [e,n] of [[0,0],[.7,0],[-.7,0],[0,.7],[0,-.7]])depth=Math.max(depth,world.depth(q.p[0]+e*far,q.p[1]+n*far)||0)
+   const wet=q.wet?depth>.04:depth>.12
+   // The first look only learns how things stand.
+   if(q.wet!==undefined&&wet!==q.wet)told(q,wet?'wet':'dry',{depth:+depth.toFixed(2)})
+   q.wet=wet
+  }
+  if(!hears('reached'))return
+  for(const o of [you,...cast.actors(),...wild()]){
+   const p=o.traits?o.at():o.p,key=o.traits?'w'+o.id:o.id,near=!o.gone&&!o.holder&&Math.hypot(p[0]-q.p[0],p[1]-q.p[1])<=far+(o.r||0)
+   if(!near)q.inside.delete(key)
+   else if(!q.inside.has(key)){q.inside.add(key);told(q,'reached',{},o)}
+  }
+ }
+ // A date comes once, an hour every day. Whoever arrives a little later still
+ // finds it going on, and `late` says by how many minutes.
+ function timed(q){
+  const {row}=q,now=hears('due')&&world.date?.()
+  if(!now)return
+  const last=q.last,lasts=row.lasts??(row.date?60:5),late=row.date?(now.utc-Date.parse(row.date))/6e4:((now.hour-row.hour)*60+1440)%1440
+  q.last=now.utc
+  const passed=last===undefined?0:(now.utc-last)/6e4
+  // A fast clock may step right over a short time.
+  const on=late>=0&&(late<lasts||passed>0&&passed<=30&&late<passed)
+  if(on&&!q.on)told(q,'due',{late:Math.round(late)})
+  q.on=on
+ }
+ const wild=()=>aims.flatMap(a=>a.list).concat(...laid.values()).filter(o=>o.traits&&o.here())
  // A triangle of balls, or ranks and files, as steps right and ahead.
  function pattern(row){
   const gap=row.gap??1,out=[]
@@ -111,6 +155,7 @@ const createNarrator=(plan,cast)=>{
    const q=sites[i]
    if(Math.hypot(q.p[0]-you.p[0],q.p[1]-you.p[1])<=q.far){sites.splice(i,1);tell('reached',fact(self,null,{by:'player',value:q.name,at:q.p}))}
   }
+  for(const q of posts)post(q)
   for(const aim of aims){
    const {row}=aim,centre=middle(row,you.p),far=row.ring?1.7*span(row)[1]+20:Infinity
    if(row.animal&&!world.animals?.able())continue
@@ -126,7 +171,8 @@ const createNarrator=(plan,cast)=>{
   }
  }
  function begin(read={}){
-  value=read.value||value;all=read.all||all
+  value=read.value||value;all=read.all||all;hears=name=>!!read.signals?.includes(name)
+  for(const q of posts)if(q.row.at){const [e,n]=frame.way(...q.row.at),x=frame.o[0]+e,y=frame.o[1]+n;q.p=[x,y,world.floor(x,y,1e4)];cast.places.set(q.row.name,q.p)}
   self.p=[...you.p]
   if(plan.setup?.start)lay('start')
   const turn=roll()*Math.PI*2
@@ -136,14 +182,14 @@ const createNarrator=(plan,cast)=>{
  return {self,begin,mind,lay,brings,
   leave(){for(const o of [...laid.values(),...aims.map(a=>a.list)].flat())o.leave()},
   // The animals it brought that are still there, for whoever shows the way.
-  get wild(){return aims.flatMap(a=>a.list).concat(...laid.values()).filter(o=>o.traits&&o.here())},
+  get wild(){return wild()},
   get kept(){return aims.map(a=>({of:a.row.animal||a.row.kind,want:amount(a.row),here:a.list.filter(o=>o.here()).length,waiting:a.due.length,at:a.list.map(o=>o.at())}))}}
 }
 // Everything a game starts with. A mode adds its own rows to the game's.
 // Rows under scene.place are the older way to write setup.start.
 const narration=(game,mode)=>{
  const a=game.narrator||{},b=mode?.narrator||{}
- return {setup:{...a.setup,...b.setup,start:[...game.scene?.place||[],...a.setup?.start||[],...b.setup?.start||[]]},keep:[...a.keep||[],...b.keep||[]],field:b.field||a.field,controls:b.controls||a.controls}
+ return {setup:{...a.setup,...b.setup,start:[...game.scene?.place||[],...a.setup?.start||[],...b.setup?.start||[]]},keep:[...a.keep||[],...b.keep||[]],watch:[...a.watch||[],...b.watch||[]],field:b.field||a.field,controls:b.controls||a.controls}
 }
 
 // What a game puts into the world: balls of matter with a kind, a side and a
@@ -160,6 +206,8 @@ const narration=(game,mode)=>{
 //  player()         {p:[x,y,z],v:[x,y,z],yaw}
 //  walk(from,x,y,r) the floor an animal steps onto there, or null (optional)
 //  fits(x,y,z,r)    whether something may be put down there (optional)
+//  depth(x,y), date()  water there, and {utc,hour} of the world (optional)
+//  event(o)         puts a named event on the maps (optional)
 // Metres, kilograms and seconds, in the chart: east, north, up.
 const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=>{
  const STEP=1/60,most=scene.most||120,burst=12,deepest=6,perTick=40
@@ -167,8 +215,8 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  // Where the game was laid out: its middle, and which way is ahead.
  const field=plan.field,frame={o:[0,0,0],a:[0,1],way:(right,ahead,up=0)=>[frame.a[0]*ahead+frame.a[1]*right,frame.a[1]*ahead-frame.a[0]*right,up],
   of(p){const x=p[0]-frame.o[0],y=p[1]-frame.o[1];return [x*frame.a[1]-y*frame.a[0],x*frame.a[0]+y*frame.a[1]]}}
- let value=n=>n
- let touching=new Map(),clock=0,lag=0,ids=0,made=0,peak=0,pairs=0,state=seed>>>0||1,cause=0,serial=0
+ let value=n=>n,hears=new Set(),soaked=0
+ let touching=new Map(),clock=0,lag=0,ids=plan.first||0,made=0,peak=0,pairs=0,state=seed>>>0||1,cause=0,serial=0
  // The same seed plays the same way, so a test or a replay can repeat it.
  const roll=()=>{state=Math.imul(state^state>>>15,0x2c1b3c6d)+0x9e3779b9>>>0;let x=Math.imul(state^state>>>12,0x297a2d39);return ((x^x>>>15)>>>0)/4294967296}
  const between=a=>Array.isArray(a)?a[0]+(a[1]-a[0])*roll():a??0
@@ -353,7 +401,12 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
    const go=()=>explode([...at],o,value(o.size??6),value(o.harm??0),value(o.push??0),f.by||who?.by||'',who)
    o.after?later.push({time:clock+value(o.after),go}):go()
   },
-  change(o,f){const a=f.actors?.[o.change];if(a)turn(a,o.to)}
+  change(o,f){const a=f.actors?.[o.change];if(a)turn(a,o.to)},
+  // A name for what happens now, listed with the storms and floods.
+  event(o,f,value,fill){
+   const {who,what}=f.actors||{}
+   world.event?.({name:fill(o.event),what:fill(o.what||''),why:fill(o.why||''),tone:o.tone||'',r:o.r||0,seconds:value(o.seconds??20),over:!!o.over,at:[...spot(o.at||'here',f,who,what)||you.p]})
+  }
  }
  function turn(a,to){
   if(to.kind&&!a.guest)become(a,to.kind)
@@ -429,11 +482,27 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   }
  }
  // Carries out the `do` list of one rule.
- function act(list,f,value=n=>n){
+ function act(list,f,value=n=>n,fill=t=>t){
   for(const o of list||[]){
    const name='blast' in o?'blast':Object.keys(o).find(k=>k in doing)
    if(!name)throw new Error('Unknown action '+Object.keys(o).join())
-   doing[name](o,f,value)
+   doing[name](o,f,value,fill)
+  }
+ }
+
+ // Somebody notices somebody: told when it begins, and again only after they
+ // lost each other for a while.
+ function notices(a,o,row){
+  const last=(a.known||=new Map()).get(o.id);a.known.set(o.id,clock)
+  if(last===undefined||clock-last>6)tell('saw',fact(a,o,{outcome:row.flee?'flees':'chases',distance:Math.round(size(o.p.map((q,i)=>q-a.p[i]))),metres:Math.round(size(you.p.map((q,i)=>q-a.p[i])))}))
+ }
+ // Water reaches a thing, or leaves it. Four looks a second.
+ function soak(){
+  for(const a of [you,...actors]){
+   if(a.gone||a.holder)continue
+   const depth=world.depth(a.p[0],a.p[1])||0,over=a.p[2]-(a.guest?.95:a.def.hover||a.r)>world.floor(a.p[0],a.p[1],a.p[2])+depth+.3,wet=!over&&(a.wet?depth>.04:depth>.12)
+   if(a.wet!==undefined&&wet!==a.wet)tell(wet?'wet':'dry',fact(a,null,{depth:+depth.toFixed(2)}))
+   a.wet=wet
   }
  }
 
@@ -497,6 +566,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
    if(!to)continue
    const k=row.flee||own?.flee?-1:1,d=[0,1,2].map(i=>k*(to[i]-a.p[i]));if(a.def.hover)d[2]=0
    const l=size(d),goal=value(row.speed??a.def.speed??3)*(own?.pace??1),near=row.flee||own?.flee||row.pull?1:Math.max(0,Math.min(1,(l-(row.stop??own?.stop??0))/2))
+   if(o&&hears.has('saw'))notices(a,o,row)
    a.want=row.seek||row.flee||a.wits?.why||row.go
    if(l<.05)return
    // Legs carry a body where it looks, so one on foot only sets out a course.
@@ -690,6 +760,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   if(Math.hypot(...you.p.map((q,i)=>q-you.old[i]))>10)you.old=[...you.p]
   for(let i=later.length;i--;)if(later[i].time<=clock){const [q]=later.splice(i,1);q.go?q.go():q.plan?put(q.plan):narrator.lay(q.name)}
   narrator.mind()
+  if((hears.has('wet')||hears.has('dry'))&&world.depth&&clock>=soaked){soaked=clock+.25;soak()}
   for(const a of actors){
    if(a.gone)continue
    a.age+=STEP
@@ -708,10 +779,10 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   while(lag>=STEP){lag-=STEP;step()}
  }
  // The narrator is one more actor. It has no body, so nothing meets it.
- const narrator=createNarrator(plan,{frame,you,world,roll,between,refuse,tell,fact,places,widths,kinds,make,ring,clock:()=>clock,full:()=>actors.length>=most,
+ const narrator=createNarrator(plan,{frame,you,world,roll,between,refuse,tell,fact,places,widths,kinds,make,ring,clock:()=>clock,full:()=>actors.length>=most,actors:()=>actors,
   // Put away, not beaten: nothing is told and nothing is scored.
   dismiss(a){release(a);if(a.holder){a.holder.held.splice(a.holder.held.indexOf(a),1);a.holder=null}a.gone=true}})
- function begin(read){follow();you.old=[...you.p];centre=[...you.p];frame.o=[...you.p];frame.a=[Math.sin(you.yaw||0),Math.cos(you.yaw||0)];value=read?.value||value;narrator.begin(read)}
+ function begin(read){follow();you.old=[...you.p];centre=[...you.p];frame.o=[...you.p];frame.a=[Math.sin(you.yaw||0),Math.cos(you.yaw||0)];value=read?.value||value;hears=new Set(read?.signals);if(plan.open){frame.o=[0,0,0];frame.a=[0,1]}narrator.begin(read)}
  // The nearest thing the player could do something with: in reach, and those
  // in front of them first. `look` is the way they face, `fits` tests the fact.
  function within(tags,far,look,fits){

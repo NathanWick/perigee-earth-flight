@@ -94,8 +94,8 @@ globalThis.worlds=(()=>{
    // A room owns its clock. A returning player brings only themselves.
    if(!visiting)skyTime.set(utc,speed,false,true)
    skyTime.figures=(globalThis.playerSettings?.get('figures')??String(!!figures))==='true'
-   sightings.clear();scanMask=0;extraSightings.clear()
-   for(const id of r.seen)if(Number.isInteger(id)&&id>=0&&id<1000000)sight(id)
+   sightings.clear();scanMask=0;extraSightings.clear();newSights=[]
+   for(const id of r.seen)if(Number.isInteger(id)&&id>=0&&id<1000000)sight(id,true)
    if(!visiting)waterLab.restore(r.flood)
   }
   if(!visiting)globalThis.garden?.restore(r?.garden)
