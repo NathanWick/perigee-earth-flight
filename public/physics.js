@@ -344,8 +344,9 @@ function walkStep(s,input){
  // step up reached the lens all at once.
  if(active&&follows(up)&&follows(s.jump)&&s.jv<=0&&s.jv>-.5)s.jump=s.jv=0
  const follow=active&&Number.isFinite(rise)&&Math.abs(rise+s.jump-up)<=1.46
- // A climb starts from wherever the lens still trails the last step.
- const keep=continuous&&(follow||!!s.scramble)
+ // A climb starts from wherever the lens still trails the last step, and a
+ // hop hands back what is left of it.
+ const keep=continuous&&(follow||!!s.scramble||!!climb)
  // Over an edge the lens rides on the line between the footholds, which is
  // not where the floor below it is. `hang` is how far below that floor.
  const hang=a.steps?a.steps.hang:0

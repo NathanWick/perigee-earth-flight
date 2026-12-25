@@ -676,8 +676,11 @@ function run(q,dt,c){
     q.jump=Math.max(0,q.jump-rise)
    }else if(length>0){
     // A hill takes no speed: the player covers as much ground on it as on the
-    // level. Only what is nearly a cliff wall lets them rise no faster.
-    const factor=Math.min(1,length*Math.hypot(1,freeGrade)/Math.hypot(length,rise))
+    // level. Only what is nearly a cliff wall lets them rise no faster. The
+    // edge of a rock is a step, not a slope, and doesn't count.
+    const m=alpine.hydro?.(),[x,y]=m?alpine.local(q):[0,0]
+    const steep=m?Math.min(Math.abs(rise),Math.abs(m.elevation(x+dx,y+dy)-m.elevation(x,y))):rise
+    const factor=Math.min(1,length*Math.hypot(1,freeGrade)/Math.hypot(length,steep))
     dx*=factor;dy*=factor
    }
   }

@@ -3424,7 +3424,9 @@ const alpine=(()=>{
    for(const [from,to] of [[0,1],[1,4],[4,7]]){
     let usual=0,off=0
     for(let i=from;i<to;i++){usual+=a.go[i]**2;off+=(pose[3+i]-a.at[i]-a.go[i]*dt)**2}
-    const jumped=(source!=='tread'||a.source!==source)&&Math.sqrt(off)>(source===a.source?(from?.06:.02)+.7*Math.sqrt(usual)*dt:.015)
+    // Treads move the boots quickly on purpose. Only a leap is a new plan.
+    const slack=source==='tread'?.32:from?.06:.02
+    const jumped=Math.sqrt(off)>(source===a.source?slack+.7*Math.sqrt(usual)*dt:.015)
     for(let i=from;i<to;i++){
      const step=pose[3+i]-a.at[i]
      if(jumped)a.gap[i]+=a.go[i]*dt-step;else a.go[i]=step/dt
