@@ -80,22 +80,32 @@ globalThis.parkour=(()=>{
   const fine=.13,reachOut=Math.min(8,2+speed*speed/60),edges=[]
   let level=feet,flat=feet,rough=0,single=null
   const m=alpine.hydro(),above=[];let stone=-9
-  // The lie of the land without its edges. A hillside is no step.
-  let land=null,own=0,lean=0
+  // The lie of the land without its edges. A hillside is no step. It rises
+  // about the same from one sample to the next; a riser stands alone.
+  let land=null,own=0,lean=0,ups=[]
+  const lie=d=>{
+   const e=m.elevation(x+d*dx,y+d*dy),up=land==null?0:e-land
+   if(land!=null){
+    ups=[...ups.slice(-2),up]
+    if(Math.abs(up)<.05||Math.abs(up-lean)<.05||ups.length>2&&Math.max(...ups)-Math.min(...ups)<.05)lean=up
+   }
+   land=e
+   return e
+  }
+  for(let i=6;i>3;i--)lie(-i*fine)
   const late=q.time-(flights.get(q)??-9)<.8
   for(let d=-.4;d<reachOut;d+=fine){
    const z=surface(x+d*dx,y+d*dy,level,.98,stones)
    if(z===Infinity)break
    const rise=z-level
    level=z
-   const e=m.elevation(x+d*dx,y+d*dy),up=land==null?0:e-land
-   if(land!=null){const even=Math.abs(up-lean)<.05||Math.abs(up)<.05;if(even)lean=up;if(d>0)own+=lean}
-   land=e
+   const ground=lie(d)
+   if(d>0)own+=lean
    if(d<-.35)continue
    if(rise>.62||rise<-.7)return single||{at:Math.max(0,d-1.2),slow:rise>0?9:99}
    // A rock has no even side to it. Go by how much it rises or falls in half
    // a metre, over the land it lies on.
-   above.push(z-m.elevation(x+d*dx,y+d*dy))
+   above.push(z-ground)
    if(stony)stone=above.length
    if(above.length-stone<5){
     const h=above.at(-1)-above[Math.max(0,above.length-5)]
@@ -106,16 +116,17 @@ globalThis.parkour=(()=>{
     continue
    }
    // One step: a rise or a drop with even ground on both sides of it.
-   const lie=z-own,bump=rise-lean
+   const even=z-own,bump=rise-lean
    if(Math.abs(bump)>.055)rough=d
    else if(d-rough>.12){
-    const h=Math.abs(lie-flat)
-    if(!single&&!late&&h>.12&&h<.7&&rough)single={at:Math.max(0,rough-(lie<flat?1.05:.75)),slow:oneStep(lie-flat,limit),edge:rough,h:lie-flat,foot:flat}
+    const h=Math.abs(even-flat)
+    if(!single&&!late&&h>.12&&h<.7&&rough)single={at:Math.max(0,rough-(even<flat?1.05:.75)),slow:oneStep(even-flat,limit),edge:rough,h:even-flat,foot:flat}
     // A runner clears a narrow one in stride.
-    else if(single&&speed>6&&single.h>0&&rough-single.edge<1.3&&Math.abs(lie-single.foot)<.16)single=null
-    if(d-rough>.24)flat=lie
+    else if(single&&speed>6&&single.h>0&&rough-single.edge<1.3&&Math.abs(even-single.foot)<.16)single=null
+    if(d-rough>.24)flat=even
    }
-   if(Math.abs(rise)>.1)edges.push([d,rise,z])
+   // A steep hillside rises as fast as stairs do, but has no edges.
+   if(Math.abs(rise-lean)>.1)edges.push([d,rise,z])
    const n=edges.length
    // Two in a row are the start of a flight, not a step of their own.
    if(n>1&&!single?.stone&&edges[n-1][1]*edges[n-2][1]>0&&edges[n-1][0]-edges[n-2][0]<1)single=null
@@ -130,11 +141,12 @@ globalThis.parkour=(()=>{
   }
   return single
  }
- // Metres per second over a single step of this height. A runner keeps more,
- // and takes one below the knee in stride.
+ // Metres per second over a single step of this height. The player is strong:
+ // a walk only waits for the leg to come up, and a run only
+ // slows for a rock at knee height, so that the picture rises smoothly.
  function oneStep(h,limit){
   const run=smooth(4,11,limit),easy=h<0?1.3:1;h=Math.abs(h)
-  return easy*lerp(Math.max(1.25,.55/h),1.9*Math.max(1.25,.275/(h*h)),run)
+  return easy*lerp(Math.max(2,.7/h),Math.max(6.5,2.6/h),run)
  }
  function pace(q,dt,f,r,limit){
   const speed=Math.hypot(q.east,q.north)
@@ -143,27 +155,24 @@ globalThis.parkour=(()=>{
   if(!p)paces.set(q,p={wait:0,hold:0,cap:Infinity})
   // A fresh start, or another place, has nothing held back.
   const [px,py]=alpine.local(q)
-  if(Math.abs(q.time-p.last)>.2||Math.hypot(px-p.x,py-p.y)>.3+speed*.1){Object.assign(p,{wait:0,hold:0,cap:Infinity,found:null,hill:0});flights.delete(q)}
+  if(Math.abs(q.time-p.last)>.2||Math.hypot(px-p.x,py-p.y)>.3+speed*.1){Object.assign(p,{wait:0,hold:0,cap:Infinity,found:null});flights.delete(q)}
   p.last=q.time;p.x=px;p.y=py;p.wait-=dt;p.hold-=dt
   if(p.found)p.found.at-=speed*dt
   if(p.wait<=0){
    const h=q.yaw,l=Math.hypot(f,r)
    const found=treads(q,(f*Math.sin(h)+r*Math.cos(h))/l,(f*Math.cos(h)-r*Math.sin(h))/l,speed,limit)
    p.wait=Math.min(.06,.3/Math.max(1,speed))
-   const [x,y]=alpine.local(q),m=alpine.hydro(),u=q.east/(speed||1),v=q.north/(speed||1)
-   p.hill=lerp(p.hill||0,smooth(.45,1.1,(m.elevation(x+2*u,y+2*v)-m.elevation(x-u,y-v))/3),.4)
    // The last treads leave fewer than three edges ahead. Keep the pace for
    // one more stride so that the speed does not jump on the top step.
    if(found){p.found=found;p.hold=.55/found.slow}
    else if(p.hold<=0)p.found=null
   }
-  // A steep hillside takes some of the speed as well. Gentle ground takes none.
-  if(limit>6)limit*=1-.5*(p.hill||0)
   // Pick the speed up again over a stride or two, so that a landing between
   // two flights does not turn into a dash.
   if(!p.found){
    // Infinity means that no stairs held this sprint back.
-   p.cap=(p.cap<Infinity?Math.min(p.cap,speed+.5):p.cap)+(limit>6?16:4)*dt
+   // One who bumped into something still pushes off with a full step.
+   p.cap=(p.cap<Infinity?Math.min(p.cap,Math.max(limit>6?4.5:2.8,speed+.5)):p.cap)+(limit>6?16:4)*dt
    if(p.cap>=limit){p.cap=Infinity;return limit}
    return p.cap
   }

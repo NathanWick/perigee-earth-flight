@@ -74,6 +74,11 @@ globalThis.makings=(()=>{
   egg:{cooked:'eggDish'},
   animal:{plucked:'feathers',laid:'egg',skinned:'hide',dehorned:'horns',prepared:'meal',mounted:'head'}
  }
+ // What to go and look for when something is missing, and what to do there: a
+ // kind of thing that stands about in the world, by what is done to it.
+ const sought={tree:['felled','Fell a tree'],bush:['broken','Clear a bush'],rock:['broken','Break a rock']}
+ // Ground that is found as ore, in a deposit or a rock of its own.
+ const ores=['Copper','Iron','Quartz']
  // Two loose things bound together on a table. The second is the handle.
  const bindings=[
   ['head','stick','trophyStaff'],['pebble','stick','hatchet'],['feathers','stick','fan'],
@@ -156,6 +161,22 @@ globalThis.makings=(()=>{
   [k,typeof n==='number'?n:Math.max(n.least||0,Math.floor(long/n.per))]).filter(([,n])=>n>0)
  for(const [kind,ways] of Object.entries(becomes))for(const list of Object.values(ways))
   if(typeof list==='object')for(const k in list)if(!goods[k])throw Error(kind+' turns into '+k+', which no pack can hold')
+ // Every way to come by a good, read from the lists above, so that a new yield
+ // or recipe is found without another word:
+ //  {kind,says}  a thing in the world       {ore}     its number in `ores`
+ //  {ground}     names of ground to dig     {found}   lucky finds
+ //  {recipe}     it is made
+ function sources(k){
+  const out=[]
+  for(const [kind,[done,says]] of Object.entries(sought))if(becomes[kind][done][k])out.push({kind,says})
+  const dug=Object.keys(ground).filter(n=>ground[n]===k),plain=dug.filter(n=>!ores.includes(n))
+  for(const n of dug)if(ores.includes(n))out.push({ore:ores.indexOf(n)})
+  // Loose rocks are easier to come by than bare rock to dig.
+  if(plain.length&&!out.length)out.push({ground:plain})
+  if(goods[k].found)out.push({found:goods[k].found})
+  for(const recipe of recipes)if(recipe.gives?.[k])out.push({recipe})
+  return out
+ }
  // Something another part of the game keeps, such as a harvest, joins the pack
  // with a row of the same shape and `kept`: how it counts, takes and adds, and
  // whether there is room for more now. From then on it can be a price, be made
@@ -215,5 +236,5 @@ globalThis.makings=(()=>{
  function check(){
   for(const r of recipes)for(const k in {...r.care?.mend?{}:r.needs,...typeof r.gives==='object'?r.gives:{}})if(!goods[k]&&k!=='coins')throw Error(r.key+' takes '+k+', which no pack can hold')
  }
- return {goods,finds,ground,becomes,bindings,builds,recipes,campfire,care,one,price,from,deal,holder,join,check}
+ return {goods,finds,ground,becomes,bindings,builds,recipes,campfire,care,one,price,from,sources,deal,holder,join,check}
 })()

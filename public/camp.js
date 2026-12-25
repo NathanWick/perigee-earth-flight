@@ -253,9 +253,12 @@ const fieldcraft=(()=>{
    b.hidden=r.shelf!==shelf
    if(b.hidden)continue
    const done=owns(r),stop=r.care&&toolCare.stops(r.care)
-   b.disabled=!!done||!!stop||!r.gives&&!r.care&&!!(goods.beam||moving)||!affords(r.needs)
+   // What can't be paid yet can still be pinned.
+   const short=!affords(r.needs)
+   b.disabled=!!done||!!stop||(short?!globalThis.recipePin:!r.gives&&!r.care&&!!(goods.beam||moving))
+   b.dataset.short=String(short)
    const price=makings.price(r.needs)
-   const status=done?'Equipped':stop?stop:unlimited()?price+' · ∞':price
+   const status=done?'Equipped':stop?stop:unlimited()?price+' · ∞':short&&globalThis.recipePin?price+(recipePin.is(key)?' · Pinned':' · Pin'):price
    if(b.dataset.price!==status){
     b.dataset.price=status
     b.innerHTML=craftPicture(key)+'<strong>'+label+'</strong><small>'+status+'</small>'
@@ -265,11 +268,13 @@ const fieldcraft=(()=>{
  }
  for(const r of recipes)$('make'+r.key).onclick=()=>{
   const {key,name:label,needs,gives}=r
-  if(!affords(needs)||owns(r)||r.care&&toolCare.stops(r.care))return
+   if(owns(r)||r.care&&toolCare.stops(r.care))return
+   if(!affords(needs)){globalThis.recipePin?.toggle(key);stock();return}
   const kind=supplies.findIndex(r=>r[0]===key)+1
   if(kind||key==='log'){
    if(goods.beam||moving)return
    goods.beam={kind,len:3,r:kind===7?.36:kind?.24:.18,world:scope(),...reserve(needs)}
+   globalThis.recipePin?.made(key)
    globalThis.instruments?.assemble(goods.beam)
    fine=preview=null;vertical=snake=false;save();close()
    if(typeof trail!=='undefined')trail.select(0)
@@ -279,6 +284,7 @@ const fieldcraft=(()=>{
   if(key==='plank'){
    if(goods.beam||moving)return
    goods.beam={len:3,r:.36,board:true,world:scope(),...reserve(needs)}
+   globalThis.recipePin?.made(key)
    vertical=false;preview=null;snake=false;save();close()
    if(typeof trail!=='undefined')trail.select(0)
    notify('Plank ready · Aim at water or another plank · '+(pad.using?pad.legend('RT'):'Click'))
@@ -288,7 +294,8 @@ const fieldcraft=(()=>{
   if(r.care)toolCare.make(r.care)
   else if(typeof gives==='string')goods[gives]=true
   else for(const k in gives)gain(k,gives[k])
-  $('result').textContent=label+(r.care?.mend?' · ':' crafted · ')+r.says
+   globalThis.recipePin?.made(key)
+   $('result').textContent=label+(r.care?.mend?' · ':' crafted · ')+r.says
   save();stock()
  }
  function useCraft(i,mode='Dig'){
@@ -6151,7 +6158,7 @@ const fieldcraft=(()=>{
   if(!fuel())return notify('Campfire needs '+[...makings.campfire].reverse().map(makings.price).join(' or '))
   if(!spot)return notify('Choose flat, open ground away from trees')
   if(!forge.campEdit(spot[0],spot[1],spot[2],51))return
-  pay(fuel());save();sound(520,.38,.095);notify('Campfire lit · Step closer and open your pack to rest')
+  pay(fuel());globalThis.recipePin?.made('campfire');save();sound(520,.38,.095);notify('Campfire lit · Step closer and open your pack to rest')
  }
  // Choosing the torch as a tool lights it, and the next tool puts it away.
  // Lit with its own button, it stays in the left hand beside any tool.
@@ -6172,6 +6179,33 @@ const fieldcraft=(()=>{
   $('viewPack').setAttribute?.('aria-pressed',String(!show))
   pack.scrollTop=0
  }
+ // Any recipe by its key, with the prices it can be made for: those of the
+ // list, the campfire, and timber kits that other content brings.
+ function recipeFor(key){
+  if(key==='campfire')return {key,name:'Campfire',ways:makings.campfire}
+  const r=byKey.get(key)
+  if(r)return owns(r)||r.care&&toolCare.stops(r.care)?null:{key,name:r.name,ways:[r.needs]}
+  const own=globalThis.worldContent?.list('recipe')?.find(r=>r.id===key)
+  return own?{key,name:own.name,ways:[{log:own.cost}]}:null
+ }
+ const pinning={recipe:recipeFor,
+  // What is really in the pack, also in a world where building is free.
+  has:held,
+  // The nearest piece of it that waits on the ground.
+  lying(k){
+   const [x,y]=alpine.local(s),world=scope(),kind=makings.goods[k].lies
+   let best,far=96
+   for(const d of drops){
+    if(d.world!==world||d.tree||(d.pose[8]||0)!==kind)continue
+    const a=(d.pose[0]+d.pose[3])/2,b=(d.pose[1]+d.pose[4])/2,r=Math.hypot(a-x,b-y)
+    if(r<far){far=r;best=[a,b]}
+   }
+   return best
+  },
+  open:key=>key==='campfire'?backpack(false,'makeFire'):backpack(true,key)}
+ // How a dial offers to pin a recipe, for any item of one.
+ const pinMark=key=>!globalThis.recipePin?{}:{readState:()=>recipePin.is(key)?'Pinned':null,
+  mark:{name:()=>recipePin.is(key)?'Unpin':'Pin',toggle:()=>recipePin.toggle(key)}}
  function craftDial(requested){
   if(typeof itemDial==='undefined')return
   const covers={Basics:'log',Building:'gable',Town:'chalet',Seats:'windsor',Home:'cupboard',Tables:'workTable',Garden:'cart',Zoo:'paddock',Tools:'axe',Upgrades:'pickDiamond'}
@@ -6185,9 +6219,10 @@ const fieldcraft=(()=>{
    const children=recipes.filter(r=>r.shelf===area).map(r=>{
     const {key,name,needs}=r,owned=owns(r),busy=!r.gives&&!r.care&&(goods.beam||moving),stop=r.care&&toolCare.stops(r.care)
     const price=makings.price(needs),short=!affords(needs)
-    return {name,key,art:()=>craftPicture(key),disabled:owned||busy||short||!!stop,
-     note:owned?'Equipped':stop?stop:busy?'Finish placing first':short?'Need '+price:(r.care?.mend?'Repair · ':'Craft · ')+price,
-     choose:()=>{
+     const pins=owned||stop?{}:pinMark(key)
+     return {name,key,art:()=>craftPicture(key),disabled:owned||!!stop||(short?!pins.mark:busy),...pins,
+      note:owned?'Equipped':stop?stop:short?'Need '+price:busy?'Finish placing first':(r.care?.mend?'Repair · ':'Craft · ')+price,
+      choose:short&&pins.mark?null:()=>{
       shelf=area;stock();$('make'+key).click()
       if(pack.open){close();notify(labelForTool(key,name))}
      }}
@@ -6217,10 +6252,11 @@ const fieldcraft=(()=>{
   const custom=globalThis.worldContent?.list('recipe')||[]
   if(custom.length)items.push({name:'Timber kits',art:()=>craftPicture('sawn'),children:custom.map(r=>({
    key:r.id,name:r.name,art:()=>craftPicture(r.shape==='plank'?'sawn':'log'),
-   disabled:!!(goods.beam||moving||supply()<r.cost),note:r.length+' m · '+r.cost+' logs',
-   choose:()=>{
+   disabled:!!(goods.beam||moving||supply()<r.cost&&!globalThis.recipePin),note:r.length+' m · '+r.cost+' logs',...pinMark(r.id),
+   choose:supply()<r.cost&&globalThis.recipePin?null:()=>{
     if(goods.beam||moving||supply()<r.cost)return
     goods.beam={len:r.length,r:r.radius,kind:0,board:r.shape==='plank',world:scope(),...reserve({log:r.cost})}
+    globalThis.recipePin?.made(r.id)
     fine=preview=null;vertical=snake=false;save();close();trail.select(0);notify(r.name+' ready · Aim and place')
    }
   }))})
@@ -6305,7 +6341,7 @@ const fieldcraft=(()=>{
   for(const [id,label,icon] of [['packTorch','torchText','flame'],['makeFire','makeText','sun'],['waitFire',null,'clock'],['holdSnake',null,'paw']]){
    const button=$(id)
    if(!button.hidden)items.push({key:id,name:$(label||id).textContent,icon,disabled:button.disabled,
-    note:button.disabled?'Check campsite or supplies':'Use',choose:()=>button.click()})
+    note:button.disabled?'Check campsite or supplies':'Use',choose:()=>button.click(),...id==='makeFire'&&!near?pinMark('campfire'):{}})
   }
   if(globalThis.gear)items.push(globalThis.panelDial?.gear()||{name:'Equipment',icon:'shield',note:'View and equip',choose:()=>globalThis.gear.open()})
   if(!scope()&&globalThis.garden?.seedMenu)items.push(garden.seedMenu(close))
@@ -6323,6 +6359,11 @@ const fieldcraft=(()=>{
  $('viewPack').onclick=packDial
  function backpack(crafting=true,requested){
   if(!eligible()||panel)return
+  // A pinned recipe that can be made now is what they came for.
+  if(crafting&&!requested&&!goods.beam&&!moving){
+   const ready=globalThis.recipePin?.ready
+   if(ready&&ready!=='campfire')requested=ready
+  }
   menu(true);$('menu').close()
   if(typeof trail!=='undefined')trail.refresh()
   stock()
@@ -7915,7 +7956,7 @@ const fieldcraft=(()=>{
  }
  // A short reach toward something picked by hand.
  const reachTo=point=>{if(!gesture&&!carrying())gesture={start:s.time,actor:{stage:3},grip:{at:()=>point},end:.2}}
- return {prepareImpact:()=>dynamics?.flush(true),meets,take,reachTo,destroyArea,wellPose,windWell,timberNear,searchRecipes,guideGem,guideGems:()=>gems.map(g=>({name:g[0],sources:g[2],art:gemBadge(g),owned:goods[g[0]]||0})),checkMaterial,signPlaces:()=>shop?.signPlaces()||[],inspect,harvestTarget,counterNear,counterRay,counterNear,counterAnchor,counterSpot,counterTop,sameCounter,gatherLoose,surveyPen,rackAck,get siteHint(){return siteHint},get hoverSite(){
+ return {prepareImpact:()=>dynamics?.flush(true),meets,take,reachTo,destroyArea,wellPose,windWell,timberNear,searchRecipes,guideGem,guideGems:()=>gems.map(g=>({name:g[0],sources:g[2],art:gemBadge(g),owned:goods[g[0]]||0})),checkMaterial,signPlaces:()=>shop?.signPlaces()||[],inspect,harvestTarget,pinning,counterNear,counterRay,counterNear,counterAnchor,counterSpot,counterTop,sameCounter,gatherLoose,surveyPen,rackAck,get siteHint(){return siteHint},get hoverSite(){
   if(!eligible()||focus||carrying()||paused||panel||typeof earthBoot!=='undefined'&&earthBoot.state.highlight===false)return
   if(tree&&!tree.wood&&tree.d<=axeReach&&tree.aim.sure&&(!siteHint||tree.aim.cost<siteHint.aim.cost))return tree
   return siteHint
