@@ -1001,7 +1001,9 @@ struct Footpath{
    // clearance used for placement, including the edges of the body.
    const float room=t==13||t==14?4.1f:mx(1,1.6f*sizeOf(t));
    const float floor=footing(x,y,z+mn(.6f,rise));
-   if(ab(floor-z)>rise||ceiling(x,y,floor)-floor<room)return Build;
+   // Down off a porch or a step is always open. The height a stride climbs
+   // shrinks with the stride, and whoever ran up must get down at a walk.
+   if(floor-z>rise||z-floor>mx(rise,.62f)||ceiling(x,y,floor)-floor<room)return Build;
    auto clear=[&](double a,double b){
     float h=footing(a,b,floor+.38f);
     return ab(h-floor)<=.38f&&ceiling(a,b,h)-h>=room;
