@@ -283,7 +283,8 @@ globalThis.things=(()=>{
    {name:'Left arm',tough:7.7,counts:0,work:.5},{name:'Right arm',tough:7.7,counts:0,work:.5},
    {name:'Right leg',tough:7.7,counts:0,move:.3,lame:.12},{name:'Left leg',tough:7.7,counts:0,move:.3,lame:.12}].map(p=>({...p,material:'giant'})),
   // Only what glows in its throat ends the worm. Shut jaws keep that safe.
-  worm:[{name:'Hide',counts:0},{name:'Jaws',tough:15.4,counts:0,work:1},{name:'Hide',counts:0}].map(p=>({...p,material:'giant'}))
+  // The rest of its six rows, like any other body's, are hide.
+  worm:[0,1,2,3,4,5].map(i=>i===1?{name:'Jaws',tough:15.4,counts:0,work:1}:{name:'Hide',counts:0}).map(p=>({...p,material:'giant'}))
  }
  // The one rule for damage. A blow has an edge and a force in points, and the
  // material says how much of that gets through (kinds.js). Whatever is struck
