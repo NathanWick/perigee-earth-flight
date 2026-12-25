@@ -100,6 +100,15 @@ What a material does in a fire is `burns` in `kinds.materials`. No fire, bomb or
 - A crater calls `things.impact(x, y, r, token, live)` and the front of an explosion `things.gust()`. A kind that has to follow gives an `impact` or a `gust`. `live` is false while a world loads.
 - Check with `node source/test-burning.mjs`.
 
+## Titans that don't walk
+
+`public/titan-kinds.js` lists the Titans. The first four walk and `giants.js` moves them. Any other is a row with a `mover` in a file of its own, and gets its health, shots, name, ruby, shared events, rider and place on the wild map from `giants.js`. The file says what a mover may offer, from `whereabouts` to `reins`.
+
+- Where it is follows from the clock and the shared events alone. `test-titan-worm.mjs` and `test-titan-wings.mjs` check that two players and one who joins late see the same.
+- It is drawn in a header of its own (`source/titan-worm.h`, `source/titan-wings.h`) from the 96 numbers in `o.shape`. With the surface shader a corner's color is its place on the skin, and the row brings the colors as GLSL in `paint` and `skin`.
+- `reins` may return `words` for its buttons, and `flies: true` when it goes up and down: then A and B, Space and C, or Up and Down arrive as `input.lift`.
+- Wrap the file in a function. In a bare block its functions would replace the page's own.
+
 ## What things turn into
 
 `public/makings.js` is the game's list of goods, yields and recipes. The code that fells a tree or breaks a rock only says what happened, and this list says what the player has afterwards.
@@ -136,7 +145,7 @@ The engine runs without any of these. Another game leaves a list empty or brings
 
 ## Parts that matter
 
-`things.bodies` holds one plan for each build of body: person, beast, bird, vehicle, titan, worm. A plan is a list of parts. Each part says how tough it is, how much of a blow the whole feels, and what the whole loses without it.
+`things.bodies` holds one plan for each build of body: person, beast, bird, vehicle, titan, worm, umbra. A plan is a list of parts. Each part says how tough it is, how much of a blow the whole feels, and what the whole loses without it.
 
 | Field | Meaning |
 | --- | --- |

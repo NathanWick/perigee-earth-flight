@@ -115,7 +115,7 @@ Build 214 reached +0.2 dBFS and -8.3 LUFS in the pile-up, and -10.0 LUFS for one
 
 `node source/test-limbs.mjs` ruins an arm of each Titan and checks that it comes off without a jump, falls, lies still, stays solid and is drawn where it lies.
 
-`node source/test-titan-worm.mjs` plays the worm through for two players and one who joins late: it leaps out where it is called, leaves alone whoever stands still, looks, hunts, misses who runs away, carries a rider and falls. `SAY=1` prints each step.
+`node source/test-titan-worm.mjs` plays the worm through for two players and one who joins late: it leaps out where it is called, leaves alone whoever stands still, looks, hunts, misses who runs away, carries a rider and falls. `SAY=1` prints each step. `node source/test-titan-wings.mjs` does the same for the one that flies: it lands in front of its caller, clears every hill, dives, is flown and landed, and never jerks.
 
 `node source/test-parts.mjs` checks what a hit does to one part: hearts, legs, tires, engines and Titan limbs.
 

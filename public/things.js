@@ -282,6 +282,10 @@ globalThis.things=(()=>{
   titan:[{name:'Stone armor',counts:0},{name:'Head',tough:7.7,counts:0,sense:1},
    {name:'Left arm',tough:7.7,counts:0,work:.5},{name:'Right arm',tough:7.7,counts:0,work:.5},
    {name:'Right leg',tough:7.7,counts:0,move:.3,lame:.12},{name:'Left leg',tough:7.7,counts:0,move:.3,lame:.12}].map(p=>({...p,material:'giant'})),
+  // One that flies. Its wings carry it, its feet strike.
+  umbra:[{name:'Hide',counts:0},{name:'Head',tough:7.7,counts:0,sense:1},
+   {name:'Left wing',tough:7.7,counts:0,move:.3},{name:'Right wing',tough:7.7,counts:0,move:.3},
+   {name:'Right talons',tough:7.7,counts:0,work:.5},{name:'Left talons',tough:7.7,counts:0,work:.5}].map(p=>({...p,material:'giant'})),
   // Only what glows in its throat ends the worm. Shut jaws keep that safe.
   // The rest of its six rows, like any other body's, are hide.
   worm:[0,1,2,3,4,5].map(i=>i===1?{name:'Jaws',tough:15.4,counts:0,work:1}:{name:'Hide',counts:0}).map(p=>({...p,material:'giant'}))
