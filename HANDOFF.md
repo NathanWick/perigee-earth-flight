@@ -1790,6 +1790,7 @@ Regenerate the catchments only from the original 262,067-segment survey in `a4f8
 - `games.reins` steers it through `mounts.js`, which asks `mounts.words()` for labels: a word can be missing, so test for it.
 - Swimming, riding and being washed out of the field do not count as leaving a game that has a boat (`seaworthy`, `h.sailed` in games.js).
 - `vacant` in game-cast.js gives whoever comes aboard a place (`o.place`) that is theirs until they leave. `berth` on a kind, a row or `take` asks for one, counted from 1.
+- Whoever is on board when a game in a world of its own ends stays there (`finish` in games.js). Elsewhere `letGo` takes them off the helm before it puts them back where they began.
 - A game with a cast has one clock, `cast.clock`. `step` in games.js reads how far it got (`ticked`), so `beat`, `wait`, the time left and `after` can't drift apart. Water and storms of the world still run on real time.
 - Boats don't meet the walls of houses and don't fell trees. Nothing is saved and friends in a shared world don't see them, as with all things of a game.
 - Test: `node source/test-boats.mjs`, with the real engine and a tsunami in a valley.

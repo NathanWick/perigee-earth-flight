@@ -426,6 +426,7 @@ const games=globalThis.games=(()=>{
   if(!h)return
   if(h.view){s.third=h.camera.third;s.walkDistance=h.camera.far;s.walkOrbit=s.orbitReturn=0;if(world()===home)s.tilt=h.camera.tilt}
   if(world()!==home)return
+  if(mine(steered()))mounts.off(true)
   // Where the player stood before, whatever the ground there is by now.
   if(h.back&&!h.left){setGeo(s,h.back.lat,h.back.lon,h.back.yaw,0);s.tilt=h.back.tilt;s.v=s.east=s.north=s.jump=s.jv=0;if(h.far)s.feet=alpine.hydro().terrainLevel(...alpine.local(s))}
   if(h.tool!==undefined&&trail.selected!==h.tool)trail.select(h.tool)
@@ -1083,7 +1084,9 @@ const games=globalThis.games=(()=>{
  function tell(text,tone='',ms=5000){if(run?.game.cinema)globalThis.vantage?.say(text,tone,ms);said={text,tone,until:performance.now()+ms}}
  function deafen(){for(const off of ears)off();ears=[]}
  function finish(){
-  deafen();letGo();unset(true)
+  // Whoever wins on board stays there. A world of its own has no place to go
+  // back to, and where they began may be under water by now.
+  deafen();if(!(globalThis.ownWorld&&aboard()))letGo();unset(true)
   const score=run.vars.score
   if(Number.isFinite(score))best.set(run.game.id,Math.max(best.get(run.game.id)??-Infinity,score))
   // What became of it all stays until the player has read it.
