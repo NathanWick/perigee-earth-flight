@@ -8,13 +8,18 @@ Cell grid[n];
 float cx,cy,spacing,age,scale,remaining;
 // A wave called on dry land brings its own water. It wells up during the
 // first moments (swell, in metres a second) and is gone when the wave rests.
-float swell;
-constexpr float welling=1.5f,mound=11;
-// More may keep coming for `hold` seconds, `crest` metres high where it comes
-// in. Such a wave runs down a valley and leaves at the edge of the grid.
-float hold,crest;
-float late(){return mx(0,age-hold);}
-float ends(){return 27+hold;}
+constexpr float welling=1.5f;
+// More may keep coming until `hold`, `crest` metres high where it comes in.
+// Such a wave runs down a valley and leaves at the edge of the grid. Waves that
+// begin while another is on its way join it, each with a spring of its own.
+struct Spring {float i,j,born,swell,hold,crest;};
+constexpr int springs=4;
+Spring spring[springs];
+int sprung;
+// One that shall run far loses less of its pace on the way (`drag`, a share a second).
+float mound,hold,rest,drag;
+float late(){return mx(0,age-rest);}
+float ends(){return 27+rest;}
 bool active;
 U stamp,last;
 void stop(){active=false;++layout;++epoch;}
@@ -52,13 +57,17 @@ void tick(float dt){
  while(remaining>=step){
   remaining-=step;age+=step;
   float k=step/spacing,energy=0;
-  if(swell>0&&age<welling)for(int j=0;j<n;j++){
-   float d=root(sq(j%side-half)+sq(j/side-half));
-   if(d<mound)grid[j].eta+=swell*step*sm(mound,mound*.3f,d);
-  }
-  if(age<hold)for(int j=0;j<n;j++){
-   const float high=crest*sm(mound,mound*.3f,root(sq(j%side-half)+sq(j/side-half)));
-   if(high>grid[j].eta)grid[j].eta+=(high-grid[j].eta)*step*1.5f;
+  for(int q=0;q<sprung;q++){
+   const auto &w=spring[q];
+   const bool wells=w.swell>0&&age-w.born<welling,runs=age<w.hold;
+   if(!wells&&!runs)continue;
+   for(int j=mx(0,-fl(mound-w.j));j<side&&j<=w.j+mound;j++)for(int i=mx(0,-fl(mound-w.i));i<side&&i<=w.i+mound;i++){
+    const float d=root(sq(i-w.i)+sq(j-w.j));
+    if(d>=mound)continue;
+    float &eta=grid[i+j*side].eta;const float k=sm(mound,mound*.3f,d),high=w.crest*k;
+    if(wells)eta+=w.swell*step*k;
+    if(runs&&high>eta)eta+=(high-eta)*step*1.5f;
+   }
   }
   auto exchange=[&](Cell &a,Cell &b,float &flux){
    const float sill=mx(a.level-a.depth,b.level-b.depth);
@@ -69,7 +78,7 @@ void tick(float dt){
    // The deeper it gets, the more of that gradient is there to drive it on.
    const float steady=mx(a.level,sill)-mx(b.level,sill),over=hold>0?mx(0,.5f*(a.eta+b.eta)):0;
    float drop=mx(l,sill)-mx(r,sill)-steady*(1-over/(mn(a.depth,b.depth)+over+.01f));
-   flux=(flux+9.81f*carrier*k*drop)/(1+step*(.21f+sm(9,19,late())));
+   flux=(flux+9.81f*carrier*k*drop)/(1+step*(drag+sm(9,19,late())));
    float move=mn((a.depth+a.eta)*.24f,mx(-(b.depth+b.eta)*.24f,k*flux));
    flux=move/k;
    a.change-=move;b.change+=move;
@@ -87,7 +96,7 @@ void tick(float dt){
    const int i=j%side,k=j/side,rim=mn(mn(i,side-1-i),mn(k,side-1-k));
    if(rim<4)grid[j].eta*=1-step*(4-rim);
   }
-  if(age>2&&age>hold&&energy<.002f){stop();return;}
+  if(age>rest+2&&age>hold&&energy<.002f){stop();return;}
  }
  stamp=++epoch;
 }

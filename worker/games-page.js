@@ -5,11 +5,12 @@ import '../public/game-check.js'
 import '../public/game-list.js'
 import {limits} from './public-games.js'
 const escape=text=>String(text).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
-// The parts of docs/games.md that a maker needs.
-const wanted=['A game','Actors: a game\'s own things','Sections, buttons and a screen of its own','Things that stand on the screen','Physics and the world around','A picture-book look','Who gives what to whom','The narrator','One thing sets off another','Forces of nature','Signals']
+// Makers get every part of docs/games.md but these, which are for people who
+// change the engine. So a new part reaches them without anybody thinking of it.
+export const inside=['Games from anyone','Rules outside a game','A simulation: something that really happened','A game from a note','Saves','Older game-like parts','Check']
 export function guide(api,fields,sample,species,origin){
  const parts=new Map(fields.split(/^## /m).slice(1).map(p=>[p.slice(0,p.indexOf('\n')).trim(),p]))
- const chosen=wanted.map(name=>{if(!parts.has(name))throw Error('docs/games.md has no part '+name);return '## '+parts.get(name).trim()}).join('\n\n')
+ const chosen=[...parts].filter(([name])=>!inside.includes(name)).map(([,text])=>'## '+text.trim()).join('\n\n')
   // How to add a signal is for people who change the engine.
   .replaceAll('](casts.md)',']('+origin+'/casts/guide.md)').replace(/\n\nWho an animal is comes from[\s\S]*$/,'')
  const fill={origin,perHour:limits.perHour,perDay:limits.perDay,sample:sample.trim(),fields:chosen,

@@ -447,27 +447,45 @@ API(pile) int pile(int x,int y,int top){
 }
 // Displace existing water with a radial momentum impulse. A dry point
 // cannot create a wave. Peak velocity scales with local wave celerity.
-API(startSurge) int startSurge(int x,int y,int strength,int rate){
+// `far` is how many metres it may run, for one that is fed. The columns get
+// wider with it. Answers 2 if it joined a wave that was already on its way.
+API(startSurge) int startSurge(int x,int y,int strength,int rate,int far){
  using namespace runoff::surge;
  if(strength<1||strength>5||rate<1||rate>4)return 0;
  const bool dry=waterDepth(x,y)<.3f;
- if(active)stop();
- swell=dry?(2.6f+1.5f*strength)/welling:0;
- cx=x;cy=y;scale=rate;spacing=2+strength;age=remaining=hold=0;
+ const float wide=mx(2+strength,mn(900,far)/float(half));
+ const bool joins=active&&last==revision&&sprung<springs&&rate==scale&&wide<=spacing+.01f&&mx(ab(x-cx),ab(y-cy))<spacing*(half-mound);
+ if(!joins){
+  if(active)stop();
+  cx=x;cy=y;scale=rate;spacing=wide;age=remaining=hold=rest=0;sprung=0;
+  // The front keeps its size on wider columns.
+  mound=mx(3,11*(2+strength)/spacing);
+  drag=.21f*sq((2+strength)/spacing);
+ }
+ const float a=(x-cx)/spacing+half,b=(y-cy)/spacing+half;
+ spring[sprung++]={a,b,age,dry?(2.6f+1.5f*strength)/welling:0,0,2.6f+1.5f*strength};
+ rest=mx(rest,age);
+ const float core=6*(2+strength)/spacing,inner=core/6;
  for(int j=0;j<n;j++){
-  float dx=j%side-half,dy=j/side-half,u=x+dx*spacing,v=y+dy*spacing;
-  float z=freeSurface(u,v),depth=waterDepth(u,v);
-  float d=root(sq(dx)+sq(dy)),k=dry?0:sm(6,1,d)*(1.1f+.42f*strength)*root(mn(depth,20))*mn(depth,18)/mx(d,1);
-  grid[j]={z,depth,0,k*(dx+.5f),k*(dy+.5f),0};
+  const float dx=j%side-a,dy=j/side-b;
+  auto &c=grid[j];
+  if(!joins){
+   const float u=cx+(j%side-half)*spacing,v=cy+(j/side-half)*spacing;
+   c={freeSurface(u,v),waterDepth(u,v),0,0,0,0};
+  }
+  const float d=root(sq(dx)+sq(dy)),k=dry||d>=core?0:sm(core,inner,d)*(1.1f+.42f*strength)*root(mn(c.depth,20))*mn(c.depth,18)/mx(d,inner);
+  c.u+=k*(dx+.5f);c.v+=k*(dy+.5f);
  }
  last=revision;stamp=++runoff::epoch;active=true;++runoff::layout;
- return 1;
+ return joins?2:1;
 }
 // More water keeps coming behind the wave that has just begun, for so long.
 API(feedSurge) int feedSurge(int seconds){
  using namespace runoff::surge;
- if(!active||age>0||seconds<1||seconds>600)return 0;
- hold=seconds;crest=2.6f+1.5f*(spacing-2);
+ if(!active||!sprung||seconds<1||seconds>600)return 0;
+ auto &w=spring[sprung-1];
+ if(age>w.born)return 0;
+ w.hold=age+seconds;hold=mx(hold,w.hold);rest=mx(rest,hold);
  return 1;
 }
 // The heat of an explosion on the water around it. Everything within `full`

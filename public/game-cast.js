@@ -119,7 +119,7 @@ const createNarrator=(plan,cast)=>{
   // Already on board of something that was laid out before it.
   if(q.aboard){
    const ship=cast.actors().find(o=>!o.gone&&o.tags.includes(q.aboard))
-   for(let i=0;ship&&i<Math.min(n,40);i++){const o=piece(q,ship.p,null,0);if(!o)break;if(!cast.board(o,ship)){o.gone=true;refuse('no room aboard');break}out.push(actor(o))}
+   for(let i=0;ship&&i<Math.min(n,40);i++){const o=piece(q,ship.p,null,0);if(!o)break;if(!cast.board(o,ship,q.berth===undefined?undefined:q.berth+i)){o.gone=true;refuse('no room aboard');break}out.push(actor(o))}
    if(!ship)refuse('nothing to go aboard')
    return out
   }
@@ -343,10 +343,10 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
    tell('dropped',fact(a,o))
   }
  }
- function take(o,a){
+ function take(o,a,want){
   if(!o||!a||o.gone||a.gone||o.holder||a.held.length>=(a.def.holds||0)||o.def.carried!==true)return false
   if(o.shy?.[0]===a.id&&o.shy[1]>clock)return false
-  o.holder=a;a.held.push(o);o.ends=Infinity;tell('taken',fact(a,o));return true
+  o.holder=a;a.held.push(o);o.ends=Infinity;o.place=vacant(a,o,want);tell('taken',fact(a,o));return true
  }
  // A ship lets go of what it holds in front of its bow, not through its floor.
  function ashore(a,o,i){
@@ -354,13 +354,20 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   const x=a.p[0]+f[0]*l+r[0]*w,y=a.p[1]+f[1]*l+r[1]*w
   Object.assign(o,{holder:null,v:[0,0,0],shy:[a.id,clock+4],asleep:false,p:[x,y,world.floor(x,y,a.p[2]+1)+(o.def.hover||o.r)]})
  }
- function board(o,a){
+ function board(o,a,want){
   if(a.held.length>=(a.def.holds||0))return false
-  o.holder=a;a.held.push(o);o.ends=Infinity;return true
+  o.holder=a;a.held.push(o);o.ends=Infinity;o.place=vacant(a,o,want);return true
+ }
+ // Everybody keeps their place on board, whoever leaves. The one asked for,
+ // counted from 1, or else the next that is free.
+ function vacant(a,o,want=o.def.berth){
+  const n=Math.max(1,a.def.holds||0,a.def.berths?.length||0),used=new Set(a.held.filter(q=>q!==o).map(q=>q.place)),from=want>=1?Math.round(want)-1:0
+  for(let i=0;i<n;i++)if(!used.has((from+i)%n))return (from+i)%n
+  return 0
  }
  // Whoever is on board stands at a place of their own and moves with the ship.
  function berth(o,a){
-  const list=a.berths&&a.berthsOf===a.def?a.berths:(a.berthsOf=a.def,a.berths=globalThis.decks?.berths(a.def,a.def.holds)||[]),n=a.held.indexOf(o),q=list[n%(list.length||1)]||[0,0,0,0]
+  const list=a.berths&&a.berthsOf===a.def?a.berths:(a.berthsOf=a.def,a.berths=globalThis.decks?.berths(a.def,a.def.holds)||[]),n=o.place??a.held.indexOf(o),q=list[n%(list.length||1)]||[0,0,0,0]
   const {p,axes:[f,r,u]}=a.shown||a,up=q[2]+(o.def.hover||(o.def.model?-afloat.box(o.def).keel:o.r))
   o.p=p.map((v,i)=>v+f[i]*q[0]+r[i]*q[1]+u[i]*up)
   const w=Math.atan2(f[1],f[0])-(q[3]||0),c=[Math.cos(w),Math.sin(w),0];o.axes=[c,[c[1],-c[0],0],[0,0,1]];o.v=[0,0,0];o.want=o.id%3?'stand':'rest'
@@ -451,7 +458,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   spawn:(o,f,value)=>spawn(o,f,value),
   harm:(o,f,value)=>harm(f.actors?.[o.harm],typeof o.by==='string'&&o.by[0]!=='$'?f[o.by]:value(o.by??1),f.by),
   remove:(o,f)=>{const a=f.actors?.[o.remove];if(a&&!a.guest)a.gone||end(a,f.by,'removed')},
-  take:(o,f)=>take(f.actors?.[o.take],f.actors?.[o.for||'who']),
+  take:(o,f,value)=>take(f.actors?.[o.take],f.actors?.[o.for||'who'],o.berth===undefined?undefined:value(o.berth)),
   drop(o,f){for(const a of ['who','what'].includes(o.drop)?[f.actors?.[o.drop]]:actors.filter(a=>!a.gone&&a.tags.includes(o.drop)))if(a)release(a)},
   deliver(o,f){
    const a=f.actors?.[o.deliver],to=f.actors?.what

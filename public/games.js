@@ -153,7 +153,7 @@ const games=globalThis.games=(()=>{
  const art=name=>()=>'<svg viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.45" stroke-linejoin="round">'+(icons[name]||icons.dash||'')+'</g></svg>'
  // What the screen shows for a moment: points where they were won, a hit, a blow.
  let floats=[],hit=null,blow=null,leads=[],goal=0,beeped=0,frameOf=null
- let run=null,cast=null,alters=false,ears=[],timer=0,then=0,warned=0,said=null,shut=0,home,shown=''
+ let run=null,cast=null,alters=false,ears=[],timer=0,then=0,ticked=0,warned=0,said=null,shut=0,home,shown=''
  const best=new Map()
  // Games that arrived as data, newest first: from a note (fix-desk.js) or from
  // the public list (game-portal.js). Each source replaces only its own. They
@@ -276,7 +276,7 @@ const games=globalThis.games=(()=>{
   floats=[];hit=blow=null;leads=[];goal=best.get(game.id)||0;beeped=6
   last={id:game.id,mode:mode.id};tell(game.intro,'',9000);said.first=true;chime(660,880)
   carry(run.open(),{});cast?.settle()
-  then=performance.now();if(!timer)timer=setInterval(step,200)
+  then=performance.now();ticked=0;if(!timer)timer=setInterval(step,200)
   signals.report('game',()=>({name:game.name}))
   display();draw();return true
  }
@@ -700,6 +700,13 @@ const games=globalThis.games=(()=>{
   screen()?.offer(ours.map(i=>({name:offers[i].name,key:keyName(i)})),k=>perform(ours[k]))
  }
  const letters={0:'A',1:'B',2:'X',3:'Y',12:'↑'},keyName=i=>typeof pad!=='undefined'&&pad.using?pad.legend(letters[buttons()[i]]):keys[i].slice(3)
+ // Which button lets go of the helm. Where a game has buttons of its own that
+ // is not always the usual one.
+ function offKey(){
+  if(!penned()||!mine(steered()))return ''
+  offer();const i=offers.findIndex(q=>q.a.id==='letgo')
+  return i<0?'':keyName(i)
+ }
  // From the player's hand, the way they look.
  function reachOut(){
   const a=facingNow(),lift=hold?.view?.from==='above'?0:-s.tilt,ray=[Math.sin(a)*Math.cos(lift),Math.cos(a)*Math.cos(lift),Math.sin(lift)]
@@ -1104,7 +1111,10 @@ const games=globalThis.games=(()=>{
  const resting=()=>!started||paused||document.hidden
  function step(){
   if(!run)return
-  const now=performance.now(),dt=Math.min(1,(now-then)/1000);then=now
+  // A game with things of its own has one clock, that of its things: `after`,
+  // `beat`, `wait` and the time left stay together, also on a computer that is
+  // too slow for the world to keep up.
+  const now=performance.now(),real=Math.min(1,(now-then)/1000),dt=cast&&!run.over?cast.clock-ticked:real;then=now;ticked=cast?.clock??0
   veil()
   if(world()!==home)return stop()
   if(!run.over&&hold&&(hold.left||penned()&&!afoot()&&!aloft()&&!aboard()&&!(s.swim&&seaworthy()))){hold.left=true;stop();return notify('You left the game')}
@@ -1301,5 +1311,5 @@ const games=globalThis.games=(()=>{
   }
  }
  const button=$('openGames');if(button)button.onclick=()=>{menu(false);open()}
- return {wield,plantOut,plants:sprouts,get centred(){return held()?.view?.from==='above'},get mayFly(){return mayFly()},around,ring,cased,host,dismiss,drop,open,settings,replay,start,stop,before,why,art,step,frame,people,reseat,madeOf,allows,swing,rein,pen,mutes,bars,key,pad:padded,primary,perform,hands,get pointer(){return freeHand()},get smokers(){return casts().flatMap(c=>c.actors.filter(a=>a.def.smokes&&!a.gone&&!a.holder))},get laws(){return laws},get offers(){return offers.map(q=>({id:q.a.id,name:q.name,on:q.o?.kind}))},answer:i=>screen()?.choose(i),get penned(){return penned()},marks,get leads(){return leads},outlines,ships,hosts,seats,reins,get aboard(){return aboard()},loose,aimed,shot,slash,bring,populate,find,get made(){return made},get rows(){return rows3d()},get cast(){return cast},get trace(){return run?.trace||[]},list:gameList,get active(){return run&&{id:run.game.id,mode:run.mode?.id,vars:{...run.vars},left:run.left,over:run.over,section:run.part,asking:run.asking}}}
+ return {offKey,wield,plantOut,plants:sprouts,get centred(){return held()?.view?.from==='above'},get mayFly(){return mayFly()},around,ring,cased,host,dismiss,drop,open,settings,replay,start,stop,before,why,art,step,frame,people,reseat,madeOf,allows,swing,rein,pen,mutes,bars,key,pad:padded,primary,perform,hands,get pointer(){return freeHand()},get smokers(){return casts().flatMap(c=>c.actors.filter(a=>a.def.smokes&&!a.gone&&!a.holder))},get laws(){return laws},get offers(){return offers.map(q=>({id:q.a.id,name:q.name,on:q.o?.kind}))},answer:i=>screen()?.choose(i),get penned(){return penned()},marks,get leads(){return leads},outlines,ships,hosts,seats,reins,get aboard(){return aboard()},loose,aimed,shot,slash,bring,populate,find,get made(){return made},get rows(){return rows3d()},get cast(){return cast},get trace(){return run?.trace||[]},list:gameList,get active(){return run&&{id:run.game.id,mode:run.mode?.id,vars:{...run.vars},left:run.left,over:run.over,section:run.part,asking:run.asking}}}
 })()

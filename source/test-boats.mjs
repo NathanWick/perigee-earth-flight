@@ -63,6 +63,15 @@ function basin(o={}){
  for(const c of cows)for(const d of cows)if(c!==d)assert(Math.hypot(c.p[0]-d.p[0],c.p[1]-d.p[1])>1.2,'not in each other')
  b.w.depth=0;b.go(5);b.cast.act([{drop:'who'}],b.cast.about(a)&&{actors:{who:a}});assert(cows.every(c=>!c.holder&&decks.local(a,c.p)[0]>11),'they leave over the bow')
 }
+// Places on board: the one asked for, else the next free one, and nobody moves
+// when somebody else leaves.
+{
+ const b=basin({plan:{setup:{start:[{kind:'ark',at:[0,0]},{kind:'cow',aboard:'ark',berth:7,count:2},{kind:'cow',aboard:'ark'}]}}});b.go(1)
+ const a=b.cast.actors.find(o=>o.kind==='ark'),cows=b.cast.actors.filter(o=>o.kind==='cow');assert.deepEqual(cows.map(c=>c.place),[6,7,0])
+ const more=b.cast.make('cow',{p:[0,30,.7]});b.cast.act([{take:'what',for:'who',berth:7}],{actors:{who:a,what:more}});assert.equal(more.place,8,'the next free one')
+ b.go(.1);const was=decks.local(a,cows[2].p);b.cast.act([{remove:'what'}],{actors:{who:a,what:cows[0]}});b.go(.1);decks.local(a,cows[2].p).forEach((n,i)=>near(n,was[i],.001,'it stays where it was'))
+ const next=b.cast.make('cow',{p:[0,30,.7]});b.cast.act([{take:'what',for:'who',berth:7}],{actors:{who:a,what:next}});assert.equal(next.place,6)
+}
 // Floors, walls, the door and the ramp.
 {
  near(decks.floor(ship,0,0,.1),0,1e-6);near(decks.floor(ship,0,0,3.3),3.2,1e-6);assert(decks.ceiling(ship,0,0,0)<3.01)
@@ -110,5 +119,6 @@ function basin(o={}){
  assert.deepEqual(game(),[]);const wrong=(change,word)=>assert(game(change).some(q=>q.includes(word)),word+': '+game(change))
  wrong(k=>k.floats=40,'floats');wrong(k=>k.steer.speed=900,'speed');wrong(k=>k.sail=1,'unknown field sail');wrong(k=>k.look='crate','aboard needs a model');wrong(k=>k.fixed=true,'something fixed')
  wrong(k=>{k.berths=[[0,0,0,0]];delete k.holds},'berths');wrong((k,g)=>g.narrator.setup.start[1].aboard='raft','aboard')
+ assert.deepEqual(game((k,g)=>{g.narrator.setup.start[1].berth=3;g.scene.kinds.deer.berth=2}),[]);wrong((k,g)=>g.narrator.setup.start[0].berth=3,'berth')
 }
 console.log('Floating, floods, floors, berths, steering and a real tsunami passed')

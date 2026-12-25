@@ -26,7 +26,7 @@ const copy=o=>structuredClone(o),problems=(change=()=>{})=>{const g=copy(chain);
 assert.equal(problems(),'')
 const deed=(o,g=()=>{})=>problems(q=>{q.scene.rules[0].do=[o];q.scene.rules.splice(1);q.scene.kinds.cow.mind=[];g(q)})
 for(const k of gameCheck.strikes)assert.equal(deed({strike:k}),'',k)
-assert.match(deed({strike:'plague'}),/must be one of/);assert.match(deed({strike:'meteor',wide:3}),/only for tornado/);assert.match(deed({strike:'tornado',at:'nowhere'}),/no place/)
+assert.match(deed({strike:'plague'}),/must be one of/);assert.equal(deed({strike:'tsunami',reach:700}),'');assert.match(deed({strike:'rain',reach:700}),/only for tsunami/);assert.match(deed({strike:'meteor',wide:3}),/only for tornado/);assert.match(deed({strike:'tornado',at:'nowhere'}),/no place/)
 assert.match(deed({strike:'tornado',toward:'mouth',heading:3}),/either/);assert.match(deed({strike:'fire',name:'cow'}),/already taken/);assert.match(deed({calm:'first'}),/that this game calls/)
 assert.match(problems(q=>{q.solo=false}),/solo:true/)
 assert(gameCheck.ownWorld(chain));assert(!gameCheck.ownWorld({...chain,scene:{kinds:{}}}));assert(!gameCheck.ownWorld({...chain,event:{}}))
