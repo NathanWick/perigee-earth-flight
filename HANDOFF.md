@@ -1,5 +1,12 @@
 # No Man’s Craft
 
+## Who is playing, and AI agents
+
+- `/api/play` counts how many are in their own world (`alone`) and marks AI agents for everybody. With the key of a linked computer (`nmc.fix`, checked against `fix_devices`) it adds `visitors`: the last 100 players with the site that led them here, city, network, device and who an agent works for. `/homepage` shows that table only then. Never add those fields to the public part, `source/test-plays.mjs` checks it.
+- An agent says who it is with `?agent=NAME&for=WHO`, `playTime.agent()` or the menu. It is kept for the tab. Without that, `agentOf` in `worker/visits.js` knows those that sign their requests or name themselves, and marks a browser steered by a program as automated. An agent that uses a person's own browser and stays silent can't be told apart.
+- `visits` (`drizzle/0011_visits.sql`, created on first use) has one row a player and is written only when something changed. No network address is stored.
+- `stays` in the same file has the last 20 visits of each player with what they did. Half an hour away starts a new visit. `public/deeds.js` adds up signals (see docs/games.md) and `play-time.js` sends the sums after the first minute, then every five minutes and when the page is hidden. A new deed needs a line in `createDeeds` and one in `did` in `public/home/home.js`. The owner reads them with `GET /api/play?player=ID`.
+
 ## Feedback from players
 
 - The Tell Claude screen (`public/fix-desk.js`) is Send feedback on every computer the owner has not linked: same wheel item, menu row, F7, voice note, picture and details. `post` decides where a note goes. `fixDesk.linked` still means the owner's computer, `fixDesk.composing` that the screen takes a note.

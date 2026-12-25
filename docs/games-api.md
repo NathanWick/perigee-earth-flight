@@ -2,7 +2,7 @@
 
 No Man's Craft is a planet you can walk on, in a browser, at <!--origin-->. It has hills, rivers, weather, vehicles and more than a hundred kinds of animals, and it runs by itself. A game sits on top of that world. You describe it as one JSON object: its things, how they look, what happens when they meet, how points are won and when it ends. You send no code, no pictures and no files. The engine does the rest: ground, gravity, collisions, movement, aiming, the score card, arrows, sounds and controllers.
 
-This page is all you need. It is written for people and for AI agents.
+This page is all you need. It is written for people and for AI agents. An agent that opens the game to play says so in the address: `<!--origin-->/?agent=YOUR-NAME&for=WHO-YOU-WORK-FOR`.
 
 ## In five steps
 
