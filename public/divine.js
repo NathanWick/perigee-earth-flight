@@ -252,10 +252,10 @@ globalThis.divine=(()=>{
    case 'Nuclear burst':g.curl=.72-.68*pulse;g.push=6*pulse;g.lift=5*wave;g.spread=.05+.2*pulse;g.glow=[1,.78,.42];g.heat=.7;break
    case 'Volcano':g.curl=.95;g.lift=(lead?12:7)*wave;g.pitch=.3*wave;g.glow=[1,.26,.04];g.heat=.75;break
    case 'Earthquake':g.curl=.96;g.lift=8*wave-9*pulse;g.push=5*pulse;g.pitch=-.3*pulse;g.reach=.6*Math.sin(64*u)*pulse;g.glow=[1,.55,.2];g.heat=.5;break
-   case 'Tornado':g.curl=.34;g.spread=.14;g.reach=4*Math.sin(4*Math.PI*u)*wave;g.lift=wave*(5+3*Math.cos(4*Math.PI*u));g.yaw=.4*swing;g.glow=[.62,.86,1];break
+   case 'Hurricane':case 'Tornado':g.curl=.34;g.spread=.14;g.reach=4*Math.sin(4*Math.PI*u)*wave;g.lift=wave*(5+3*Math.cos(4*Math.PI*u));g.yaw=.4*swing;g.glow=[.62,.86,1];break
    case 'Tsunami':g.curl=.08;g.lift=8*wave;g.push=9*wave;g.pitch=.45*wave;g.spread=.14;g.glow=[.12,.62,1];g.heat=.48;break
    case 'Forest fire':case 'Fire':g.curl=lead?.5-.42*wave:.35;g.pinch=lead?.5-.5*wave:0;g.lift=5*wave;g.push=lead?6*wave:0;g.glow=[1,.32,.05];g.heat=.7;break
-   case 'Haboob':g.curl=.06;g.reach=side*10*swing;g.yaw=.35*swing*side;g.spread=.16;g.glow=[1,.66,.3];break
+   case 'Avalanche':case 'Mudslide':case 'Haboob':g.curl=.06;g.reach=side*10*swing;g.yaw=.35*swing*side;g.spread=.16;g.glow=[1,.66,.3];break
   }
   return g
  }

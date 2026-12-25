@@ -315,7 +315,7 @@ function flightView(){
  globalThis.worldEvents?.kick?.(p)
  globalThis.crossroads?.kick(p)
  alpine.spaceCamera(p)
- if(!p.body&&skyRules.calm&&skyRules.fair){p.weather=[0,0,0,0];p.fairClouds=true}
+ if(!p.body&&skyRules.calm&&skyRules.fair&&s.eventStorm?.kind!==9){p.weather=[0,0,0,0];p.fairClouds=true}
  // Override only the camera. The co-op weather clock and storm state keep running.
  if(typeof trials!=='undefined'){
   p.aerial=trials.aerial!==false
@@ -655,7 +655,7 @@ function draw(){
  }
  if(!gpuRender)globalThis.atmosphere?.airborne?.(ctx,p,W,H,alpha)
  if((fresh.body||0)===(globalThis.groundId||0)&&globalThis.godMode?.active)globalThis.godMode?.overlay(fresh,alpha)
- if(fresh.pinFlight){globalThis.fieldPhone?.draw(ctx,fresh,W,H,alpha);return sceneSource(alpha,before)}
+ if(fresh.pinFlight){globalThis.fieldPhone?.draw(ctx,fresh,W,H,alpha);globalThis.eventViewer?.draw(fresh);return sceneSource(alpha,before)}
  if(fresh.surfaceCrew)alpine.surfaceCrew(fresh)
  landingWake(fresh)
  globalThis.worldEvents?.exposure?.(fresh)
@@ -666,7 +666,7 @@ function draw(){
  alpine.suitLayer(fresh,alpha,ctx,W,H)
  // A photo keeps the scene and the weather, without labels or the HUD.
  if(globalThis.pocketPhone?.shooting){
-  precipitation(ctx,p,W,H,s.v);globalThis.atmosphere?.lens?.(ctx,p,W,H)
+  globalThis.breeze?.draw(p,ctx,W,H);precipitation(ctx,p,W,H,s.v);globalThis.atmosphere?.lens?.(ctx,p,W,H)
   return sceneSource(alpha,before)
  }
  skyTargets(p)
@@ -696,6 +696,7 @@ function draw(){
   if(s.h>38&&(gpuRender||alpha||fresh.surfaceCrew))plasma(fresh)
  }
  wingWind(p)
+ globalThis.breeze?.draw(p,ctx,W,H)
  precipitation(ctx,p,W,H,s.v)
  globalThis.atmosphere?.lens?.(ctx,p,W,H)
  if(s.walk&&typeof fieldcraft!=='undefined')fieldcraft.drawBuild?.(fresh)
@@ -705,6 +706,7 @@ function draw(){
  if(s.skydive)dropHUD(fresh)
  if(s.pod)dropPod.mark(fresh)
  globalThis.fieldPhone?.draw(ctx,p,W,H,alpha)
+ globalThis.eventViewer?.draw(p)
  globalThis.pocketPhone?.display(alpha)
  if(typeof trail!=='undefined')trail.toolBadge?.()
  return sceneSource(alpha,before)
@@ -1148,6 +1150,7 @@ function tick(t,early=false){
   else if(typeof skyTime!=='undefined')skyTime.update(clockStep,accelerated)
   globalThis.plumbing?.step?.(fullStep)
   globalThis.playControls?.update()
+  globalThis.breeze?.step(s,fullStep)
   if(typeof motionFx!=='undefined'){
    if(globalThis.eventAtlas)eventAtlas.charge('quake',()=>motionFx.update(s,fullStep))
    else motionFx.update(s,fullStep)
@@ -1185,7 +1188,7 @@ function tick(t,early=false){
 }
 let currentSound,nextInstrument=0,noiseBuffer,shower,rumble,buffet,sub,brise,exhaust,cabin,immersion,lastStep=-1,lastBird=0
 let beds,engineTone,firing=false,pistons,lastFlash=Infinity,hearthLevel=0
-let weatherBeds,farRain,squall
+let weatherBeds,farRain,squall,earWind,windSide
 let soundMaster,soundLive,shelterFilter,suitFilter,reflection,listenerScene
 let underwaterAudio=false,outsideBus,blastBus,blastFilter,blastMaster,nextDrip=0,nextSpark=0,grit,fxBus,lastRock=0,lastImpact
 // A shared short attack keeps both noise and resonant strikes free of
@@ -1424,6 +1427,9 @@ function startAudio(){
   engine.connect(engineTone);engineTone.connect(amp);engine.start()
   listenerScene=globalThis.fieldAudio?.scene?.(ac,engine,fxBus)
   cabin=band(136,fxBus,9);exhaust=band(130,fxBus);wind=band(630);buffet=band(215);sub=band(51,fxBus)
+  // Wind at the ears comes from the side it blows from.
+  windSide=ac.createStereoPanner?.()||null;if(windSide)windSide.connect(outsideBus)
+  earWind=band(310,windSide||outsideBus,.6)
   currentSound=band(1040);shower=band(2100);rumble=band(64);brise=band(540)
   squall=band(165)
   immersion=band(245,fxBus);grit=band(1790,fxBus)
@@ -1658,18 +1664,27 @@ function updateAudio(input,frozen=false){
  const strike=wet*(s.charge||0)
  if(delay>0&&lastFlash<=0&&strike>.05)globalThis.fieldAudio?.play(ac,'thunder',.88+.24*Math.random(),Math.min(1,strike),outsideBus)
  lastFlash=delay
- rumble.level.setTargetAtTime(delay>0?strike*(beds?.ready?.4:1.64)*Math.exp(-delay*.88)*(.7+.27*Math.sin(delay*14)):0,now,.12)
+ // Tonnes of snow or mud on the move are felt as much as heard.
+ const spill=air&&nearGround&&!submerged&&globalThis.slides?.moving?slides.rumble(...alpine.local(s)):null,tumble=spill?spill.loud*(buried?.25:1)*(.8+.13*Math.sin(now*5.3)+.07*Math.sin(now*13.7)):0
+ rumble.level.setTargetAtTime(1.1*tumble+(delay>0?strike*(beds?.ready?.4:1.64)*Math.exp(-delay*.88)*(.7+.27*Math.sin(delay*14)):0),now,.12)
  const flutter=.89+.066*Math.sin(now*1.79)+.041*Math.sin(now*4.23)
  const walking=s.walk&&!s.wings
  // A funnel or a wall of dust roars from where it is, and louder as it nears.
- const storm=nearGround&&!submerged&&alpine.severe&&globalThis.weatherAudio?weatherAudio.gale(...alpine.local(s),alpine.funnel,alpine.dustWall):null
+ const storm=nearGround&&!submerged&&alpine.severe&&globalThis.weatherAudio?weatherAudio.gale(...alpine.local(s),alpine.funnel,alpine.dustWall,alpine.hurricane):null
  const calm=walking?.035:.025,weather=storm?calm+.075*storm.wind:nearGround&&alpine.severe?.095:calm
- const roaring=storm?air*.42*storm.roar*(.82+.12*Math.sin(now*.71)+.06*Math.sin(now*2.9)):0
+ const roaring=(storm?air*.42*storm.roar*(.82+.12*Math.sin(now*.71)+.06*Math.sin(now*2.9)):0)+.3*air*tumble
  squall.level.setTargetAtTime(roaring*recordedLoop('gale',roaring,now,.35,storm?.85+.25*storm.roar:1),now,.35)
  squall.hz.setTargetAtTime(150+(storm?70*storm.roar+22*Math.sin(now*.53):0),now,.4)
- const blowing=air*weather*(.87+(walking?.105:.21)*Math.sin(now*.85))
+ const heardAir=globalThis.breeze?.sound(s.yaw)
+ const blowing=air*Math.min(.13,weather*(walking&&heardAir?heardAir.breeze:1))*(.87+(walking?.105:.21)*Math.sin(now*.85))
  brise.level.setTargetAtTime(blowing*recordedLoop('breeze',blowing,now,.3,.9+.12*flutter+(storm?.2*storm.hiss:0)),now,.22)
  brise.hz.setTargetAtTime(345+175*flutter+210*wet+(storm?900*storm.hiss:0),now,.4)
+ // Short, uneven buffets, as in any strong wind on bare ears.
+ if(earWind){
+  const beat=.62+.24*Math.sin(now*7.3)+.14*Math.sin(now*17.9+2)
+  earWind.level.setTargetAtTime(walking||s.walk&&!car?.075*(heardAir?.ears||0)*beat:0,now,.09)
+  windSide?.pan.setTargetAtTime(.65*(heardAir?.side||0),now,.25)
+ }
  const rushing=.135*rush*flutter
  wind.level.setTargetAtTime(rushing*recordedLoop('rush',rushing,now,walking?.42:.23,.78+.5*rush),now,walking?.42:.23)
  wind.hz.setTargetAtTime(290+645*rush*flutter,now,.16)
@@ -2023,6 +2038,9 @@ function toggleHover(){
  notify(s.hold?'Thrusters on · Hold position':'Gravity on · 0 to hold')
 }
 const forecasts=['Dynamic','Clear','Cloudy','Rain','Thunderstorm','Haboob','Tornado','Hail','Pee rain']
+// Storms as `stormKind` counts them. A hurricane is only ever set off, so it
+// is no forecast to choose.
+function stormName(id){return id===9?'Hurricane':forecasts[id]||'Storm'}
 function changeWeather(){
  if(skyRules.calm)return notify('Weather off · Open Weather in the menu to change it')
  setForecast((s.climate+1)%forecasts.length)
@@ -2108,6 +2126,9 @@ window.onkeydown=e=>{
  if(!paused&&!panel&&globalThis.garden?.groundKey(k)){e.preventDefault();return}
  if(!paused&&!panel&&!e.ctrlKey&&e.shiftKey&&k==='KeyP'&&globalThis.fieldPhone){
   e.preventDefault();if(!e.repeat)fieldPhone.toggle();return
+ }
+ if(!paused&&!panel&&!e.ctrlKey&&e.shiftKey&&k==='KeyO'&&globalThis.eventViewer){
+  e.preventDefault();eventViewer.toggle();return
  }
  if(!paused&&!panel&&s.walk&&(s.body||0)===(globalThis.groundId||0)&&!e.ctrlKey&&e.shiftKey&&k==='KeyC'&&globalThis.pocketPhone&&!canSink(true)){
   e.preventDefault();trail.select(16);return

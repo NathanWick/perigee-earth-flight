@@ -2,21 +2,21 @@
 #pragma once
 namespace matter {
 // How fast ground takes in standing water and how long it keeps it, against a
-// common meadow.
-struct Soil {float drink,hold;};
+// common meadow, and how many metres a second a heap of it settles away by.
+struct Soil {float drink,hold,settle;};
 constexpr Soil soils[]={
- {0.4f,0.5f}, // Air
- {0.4f,0.5f}, // Copper
- {0.4f,0.5f}, // Iron
- {0.4f,0.5f}, // Quartz
- {0.4f,0.5f}, // Stone
- {1,1}, // Grass
- {1.3f,0.9f}, // Soil
- {3,0.4f}, // Sand
- {0.4f,1.4f}, // Snow
- {0.5f,1.7f}, // Clay
- {0.4f,0.5f}, // Timber
- {0.4f,0.5f}, // Masonry
+ {0.4f,0.5f,0.004f}, // Air
+ {0.4f,0.5f,0.004f}, // Copper
+ {0.4f,0.5f,0.004f}, // Iron
+ {0.4f,0.5f,0.004f}, // Quartz
+ {0.4f,0.5f,0.004f}, // Stone
+ {1,1,0.008f}, // Grass
+ {1.3f,0.9f,0.008f}, // Soil
+ {3,0.4f,0.008f}, // Sand
+ {0.4f,1.4f,0.011f}, // Snow
+ {0.5f,1.7f,0.008f}, // Clay
+ {0.4f,0.5f,0.004f}, // Timber
+ {0.4f,0.5f,0.004f}, // Masonry
 };
 constexpr Soil soil(int material){return soils[material>=0&&material<12?material:0];}
 // Seconds until about a third of the water in a common meadow is left.

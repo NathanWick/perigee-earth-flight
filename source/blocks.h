@@ -25,6 +25,7 @@ struct Column{
 Column columns[MAXCOL];
 int slots[262144],used;
 bool stored;
+namespace slides {float lift(double,double);}
 namespace runoff {void regionalChange(int,int,int);namespace passage{void altered(int,int,int);}float floorShift(float,float);void reset();constexpr int anyReach=1<<30;void changed(int,int,int,int reach=anyReach);void touch(int,int);bool sealed(int,int);}
 #include "tracks.h"
 #include "history.h"
@@ -65,14 +66,15 @@ API(solidAt) int solidAt(int x,int y,int z){
 API(frameAt) int frameAt(float x,float y){return framewood::nearby(x,y)||commons::local(x,y)||heaps::near(x,y)||metro::inside(x,y)||fleet::aboard(x,y)||station::yard::nearby(x,y);}
 API(modified) int modified(int x,int y){return lookup(x,y)!=nullptr||framewood::solid(x+.5f,y+.5f,-50,110);}
 float terrainTop(float x,float y){
- auto c=lookup(fl(x),fl(y));if(!c)return terrainZ(x,y)+runoff::floorShift(x,y);
- return c->top-1+topAt(c->get(c->top-1),x-c->x,y-c->y);
+ auto c=lookup(fl(x),fl(y));const float heap=slides::lift(x,y);
+ if(!c)return terrainZ(x,y)+runoff::floorShift(x,y)+heap;
+ return c->top-1+topAt(c->get(c->top-1),x-c->x,y-c->y)+heap;
 }
 API(elevation) float elevation(float x,float y){return station::yard::contact<true>(x,y,1e8f,commons::floor(x,y,1e8f,framewood::floor(x,y,1e8f,highways::floor(x,y,1e8f,terrainTop(x,y)))));}
 API(terrainFoot) float terrainFoot(float x,float y,float below){
  auto c=lookup(fl(x),fl(y));
  if(!c){
-  float shift=runoff::floorShift(x,y);
+  float shift=runoff::floorShift(x,y)+slides::lift(x,y);
   return strata::foot(x,y,below-shift)+shift;
  }
  for(int k=mn(c->top-1,fl(below));k>=c->base-LOW;k--){
@@ -86,7 +88,7 @@ API(stockFloor) float stockFloor(float x,float y,float below){return framewood::
 API(footing) float footing(float x,float y,float below){return station::yard::contact<true>(x,y,below,commons::floor(x,y,below,framewood::floor(x,y,below,highways::floor(x,y,below,terrainFoot(x,y,below)))));}
 float terrainCeiling(float x,float y,float feet){
  auto c=lookup(fl(x),fl(y));
- if(!c)return strata::ceiling(x,y,feet-runoff::floorShift(x,y));
+ if(!c)return strata::ceiling(x,y,feet-runoff::floorShift(x,y)-slides::lift(x,y));
  for(int k=int(mx(fl(feet+.001f),c->base-LOW));k<c->top;k++){
   int m=c->get(k);if(!m)continue;
   float hi=k+topAt(m,x-c->x,y-c->y),lo=k+bottomAt(m,x-c->x,y-c->y);
@@ -205,6 +207,18 @@ API(blowDown) int blowDown(int x,int y,float r,int day){
  ++revision;footprint(x,y,reach,true);
  if(!regions::add(x,y,reach,regions::Gale,0,false))return 0;
  regions::fireDate(day);stored=false;
+ return 1;
+}
+// Ground that slid away (44) or came to rest (45), with the day it did. Not a
+// crater: nothing is scorched and no block breaks. Trees there fall the way it
+// went, and the land grows over again. public/forge.js dates it by its id.
+API(earthSlip) int earthSlip(int x,int y,int r,int kind,int day,float east,float north){
+ if((kind!=44&&kind!=45)||r<3||r>400)return 0;
+ ++revision;footprint(x,y,r);
+ if(!regions::add(x,y,r,kind,0,false))return 0;
+ regions::slipDate(day,east,north);
+ basins(kind);stored=false;
+ runoff::regionalChange(x,y,r);
  return 1;
 }
 API(edit) int edit(int x,int y,int z,int mat){

@@ -998,6 +998,9 @@ globalThis.godMode=(()=>{
     const id=undoIds.at(-1)
     if(forge.history().findLast(e=>e.op[4]<50||e.op[4]>=64&&e.op[4]<232)?.op[0]!==id)break
     forge.undo();undoIds.pop();castOf.delete(id);globalThis.atmosphere?.cancel?.(id)
+    // The strokes of a slide all go at once.
+    const left=new Set(forge.history().map(e=>e.op[0]))
+    while(undoIds.length&&castOf.get(undoIds.at(-1))===cast&&!left.has(undoIds.at(-1)))castOf.delete(undoIds.pop())
    }
    invalidate();readout('Terrain restored');return
   }

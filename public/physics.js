@@ -573,6 +573,9 @@ function step(s,dt,input){
   s.accumulator-=DT
   turnFrame(s).early=0
  }
+ // Whoever is on a mount or a Titan moves with it. Everything there is worked
+ // out for this very moment, so what is left of the time is a short tick.
+ if(s.walk&&s.climb&&!s.trip&&!s.homing&&s.accumulator>1e-9){const rest=s.accumulator;s.accumulator=0;advance(s,rest,input)}
  turnAhead(s,input)
 }
 // Direct flight in the local tangent frame. The pilot owns the heading.
@@ -935,6 +938,18 @@ const haboobPath={
 // A tornado picked from the weather menu also ends by itself. It loses
 // strength on the way out, like the haboob. Seconds of weather time.
 const twisterPath={life:900,weak:150,passed:-1e9}
+// A hurricane, called from the disasters. It grows for half a minute, passes
+// slowly with its calm eye in the middle, and dies down again. The distances
+// are those of weather::cycloneWind in source/storms.h.
+const cyclonePath={eye:150,wall:260,reach:1900,life:600,grow:28,fade:110,
+ speed:power=>4.2+.35*power,
+ strength(age){return sat(age/this.grow)*sat((this.life-age)/this.fade)},
+ // Cover and rain over a place this far from the middle.
+ sky(d,power,strength){
+  const wet=smooth(.55*this.eye,this.wall,d)*smooth(this.reach,.6*this.reach,d)
+  return {cover:-.45+.45*smooth(this.eye*.6,this.wall,d)+.85*wet*strength,rain:strength*wet*(.55+.09*power)}
+ }
+}
 // Rare dust fronts crossing the dune field and canyon. Use the same
 // regional field as the ground mesh; the timer is shared by crew members.
 function naturalStorm(q,wt){
@@ -957,7 +972,7 @@ function stormKind(s){
  return naturalStorm(s,weatherTime(s))||(s.charge>.2?4:s.rain>.1?3:0)
 }
 function stormLevel(s,id){
- if((id===5||id===6)&&s.eventStorm)return s.eventStorm.power
+ if((id===5||id===6||id===9)&&s.eventStorm)return s.eventStorm.power
  if(!s.climate&&id>=3){
   const t=weatherTime(s)%440
   return id===5||id===6?(id===5?haboobPath.natural(t-160):1+Math.round(4*Math.sin(Math.PI*(t-322)/53))):Math.max(1,Math.ceil(s.rain*5))
@@ -1005,7 +1020,7 @@ function advance(s,dt,input){
  if(s.walk&&globalThis.games)input=games.rein(s,input)
  if(typeof buggy!=='undefined'&&(s.body||0)===(globalThis.groundId||0))buggy.coast?.(dt)
  s.time+=dt
- if(skyRules.calm){s.cover=-1;s.rain=s.charge=0}
+ if(skyRules.calm&&s.eventStorm?.kind!==9){s.cover=-1;s.rain=s.charge=0}
  else{
  // A moving front in automatic mode. Manual forecasts have the same easing.
  const wt=weatherTime(s),cycle=wt%440
@@ -1013,13 +1028,15 @@ function advance(s,dt,input){
  const event=s.climate||naturalStorm(s,wt)
  const force=(stormLevel(s,event)-1)*.25
  const bias=event===0?-.09+.26*phase:event===1?-.64:event===2?.16:.2+.39*force
+  // A hurricane brings its own sky, even with the weather switched off.
+  const gale=s.eventStorm?.kind===9&&typeof alpine!=='undefined'?cyclonePath.sky(Math.hypot(...alpine.local(s).map((v,i)=>v-[s.eventStorm.u,s.eventStorm.v][i])),s.eventStorm.power,s.eventStorm.strength):null
  const wet=event===0?smooth(.72,.98,phase):event===3||event===4||event===6||event===7||event===8?.27+.73*(1-(1-force)**1.65):0
  // Incoming moisture can sustain a shower. Only the original front
  // seeds a new air mass, so a cloud cannot keep spawning its successor.
  s.frontalRain=wet
  const rain=event===0&&s.body===0?Math.max(wet,globalThis.atmosphere?.rain?.((s.lon-HOME_LON)*R*Math.cos(HOME_LAT),(s.lat-HOME_LAT)*R)??0):wet
  const ease=1-Math.exp(-dt*.6)
- s.cover+=ease*(bias-s.cover);s.rain+=ease*(rain-s.rain)
+ s.cover+=ease*((gale?.cover??bias)-s.cover);s.rain+=ease*((gale?.rain??rain)-s.rain)
  s.charge+=ease*((event===4||event===6?.35+.65*Math.min(1,force*2):event===0?smooth(.9,.99,phase):0)-s.charge)
  }
  if(s.trip?.suit){travel(s,dt);return}
@@ -1158,7 +1175,7 @@ function view(s){
  const since=(weatherTime(s)+3.03)%flashPeriod(s)
  const flash=s.charge*(Math.exp(-since*8)+.54*Math.exp(-Math.abs(since-.24)*23))
  const climate=s.body===0||kind(s.body)===11
- return {body:s.body,walk:s.walk,mounted:!!(s.riding||s.rover||s.wings),crouch:s.crouch||0,swim:s.swim,dive:s.dive,feet:s.feet,ship:s.walk&&(s.ship?.body??s.body)===s.body?s.ship:null,world:styleOf(s.body),weather:skyRules.calm?[-1,0,0,0]:climate?[s.cover,s.rain,s.charge,flash]:[-1,0,0,0],h,pitch,roll,speed:s.v,fov:(s.walk?1.235:1.17)*(s.walk&&s.third&&!s.scoped?1:s.lens||1),yaw,lat:s.lat,lon:s.lon,time:s.time,basis,solar,sky:inertial.map(d=>toBasis(originFrame,solar.toSky(d))),
+ return {body:s.body,walk:s.walk,mounted:!!(s.riding||s.rover||s.wings),crouch:s.crouch||0,swim:s.swim,dive:s.dive,feet:s.feet,ship:s.walk&&(s.ship?.body??s.body)===s.body?s.ship:null,world:styleOf(s.body),weather:skyRules.calm&&s.eventStorm?.kind!==9?[-1,0,0,0]:climate?[s.cover,s.rain,s.charge,flash]:[-1,0,0,0],h,pitch,roll,speed:s.v,fov:(s.walk?1.235:1.17)*(s.walk&&s.third&&!s.scoped?1:s.lens||1),yaw,lat:s.lat,lon:s.lon,time:s.time,basis,solar,sky:inertial.map(d=>toBasis(originFrame,solar.toSky(d))),
   sun:toBasis(axes,solar.sun),light:toBasis(inertial,solar.sun),bank:s.bank*smooth(1,26,s.h),thrust:s.thrust*smooth(0,12,s.h),pilot:s.pitch,nozzle:s.nozzle??(s.h<12?Math.PI/2:0),burn:s.burn??0}
 }
 function horizonY(A,B,K,x){

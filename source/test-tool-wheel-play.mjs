@@ -33,7 +33,7 @@ const shot=(p,n)=>out&&p.screenshot({path:out+'/tool-wheel-'+n+'.png'})
  const point=async n=>{const a=n*Math.PI/6;await axes(0,0,Math.sin(a),-Math.cos(a));await wait(p,160)}
  await press(B);await wait(p,300);if(await p.evaluate(()=>!!s.ducking))await press(B)
  assert.equal(await tool(p),'-1')
- await press(LB);assert.equal(await tool(p),'14','a tap steps back');await press(RB);assert.equal(await tool(p),'-1')
+ await press(LB);assert.equal(await tool(p),'20','a tap steps back');await press(RB);assert.equal(await tool(p),'-1')
  // Held and let go without pointing changes nothing.
  await set(LB,true);await wait(p,500);assert(await shown(p));await set(LB,false);await wait(p,200)
  assert(!await shown(p));assert.equal(await tool(p),'-1')
@@ -47,7 +47,7 @@ const shot=(p,n)=>out&&p.screenshot({path:out+'/tool-wheel-'+n+'.png'})
  await axes(0,0,0,0);await wait(p,150)
  const take=async(n,turns=0)=>{await set(LB,true);await wait(p,450);await point(n);for(let i=0;i<turns;i++)await press(LT);await set(LB,false);await wait(p,200);await axes(0,0,0,0);await wait(p,200);return tool(p)}
  // Each place, and the second tool of the pairs.
- for(const [n,turns,want] of [[0,0,'0'],[0,1,'15'],[1,0,'5'],[2,0,'8 Trench'],[2,2,'8 Level'],[3,0,'12'],[3,1,'13'],[3,1,'12'],[4,0,'2'],[5,0,'19'],[6,0,'16'],[6,1,'14'],[7,0,'3 Light'],[7,1,'3 Ignite'],[7,1,'3 Place'],[7,1,'3 Sling'],[7,1,'3 Light'],[9,0,'18'],[10,0,'4'],[11,0,'1'],[11,1,'17']])
+ for(const [n,turns,want] of [[0,0,'0'],[0,1,'15'],[1,0,'5'],[2,0,'8 Trench'],[2,2,'8 Level'],[3,0,'12'],[3,1,'13'],[3,1,'12'],[4,0,'2'],[5,0,'19'],[6,0,'16'],[6,1,'14'],[6,1,'20'],[7,0,'3 Light'],[7,1,'3 Ignite'],[7,1,'3 Place'],[7,1,'3 Sling'],[7,1,'3 Light'],[9,0,'18'],[10,0,'4'],[11,0,'1'],[11,1,'17']])
   assert.equal(await take(n,turns),want,'place '+n+' after '+turns)
  // B empties the hands and doesn't crouch.
  await set(LB,true);await wait(p,450);await press(B);assert(!await shown(p));await set(LB,false);await wait(p,200)
