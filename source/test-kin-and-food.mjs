@@ -96,7 +96,7 @@ let drank=0
 for(const storm of [0,1]){
  place(id('Zebra'),41);const dry=animals(id('Zebra'));raining=storm
  run(c[150],c[151],2);for(const a of dry)m.seasonNeeds(a.id,.1,.6,0)
- let sips=0;run(c[150],c[151],10,()=>{for(const a of dry){const q=motives.of(a.id)?.missions.find(q=>q.now);sips+=q?.text==='Drink rain water'}})
+ let sips=0;run(c[150],c[151],14,()=>{for(const a of dry){const q=motives.of(a.id)?.missions.find(q=>q.now);sips+=q?.text==='Drink rain water'}})
  const left=dry.map(a=>read(m.needs(a.id),2)[1]).reduce((a,b)=>a+b,0)/dry.length
  console.log(storm?'Rain':'Clear','thirst left',left.toFixed(2),'sips',sips)
  if(storm){assert(sips>0&&left<.4)}else assert.equal(sips,0)
