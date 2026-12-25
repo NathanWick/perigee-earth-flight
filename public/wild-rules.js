@@ -85,7 +85,7 @@ globalThis.wildRules=(()=>{
   const enraged=[...rows.values()].some(r=>r.aggression>1.5),disliked=typeof characters!=='undefined'&&characters.list.some(p=>p.traits.charisma<.5)
   if((enraged||disliked)&&typeof trail!=='undefined')for(const p of trail.people?.()||[])if(enraged||p.charisma<.5)m.noteFolk(p.x,p.y,p.charisma??1)
  }
- return {set,get,rally,charisma,trust,reset,tick,hurry,speed}
+ return {set,get,rally,charisma,trust,reset,tick,hurry,speed,factor:kind=>speeds.get(index(kind))||1}
 })()
 // What one animal is after: every mission it has now, most urgent first, with
 // its place, and the way it is heading. The engine decides by these weights.

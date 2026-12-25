@@ -1,0 +1,35 @@
+/* The card for how fast creatures go. It stays beside the view while you watch,
+   in God mode and on foot, so it is a child of the page and not of the HUD. */
+#speedCard{
+ position:fixed;z-index:90;right:max(14px,env(safe-area-inset-right));top:50%;transform:translateY(-50%);width:248px;box-sizing:border-box;padding:12px 14px 11px;
+ color:#f1fafc;background:linear-gradient(145deg,#103243e6,#051a29eb);backdrop-filter:blur(7px);border:1px solid #c5f5ff38;border-radius:20px;box-shadow:0 7px 24px #0310213d;
+ text-align:center;font:600 13px Space,system-ui;font-variant-numeric:tabular-nums;touch-action:manipulation;pointer-events:auto
+}
+#speedCard[hidden]{display:none}
+#speedCard button{min-width:0;min-height:0;height:34px;padding:0 8px;border:1px solid #b8e3fd33;border-radius:11px;background:#1b4054;color:inherit;font:inherit;line-height:1;cursor:pointer;white-space:nowrap}
+#speedCard button:disabled{opacity:.35;cursor:default}
+#speedCard button:enabled:is(:hover,:focus-visible){border-color:#81f5d4;background:#256578}
+#speedCard button:enabled:active{scale:.95}
+.speedTitle,.speedStep,.speedRow{display:flex;align-items:center;gap:7px}
+.speedTitle div{flex:1;min-width:0}
+.speedTitle strong{display:block;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.speedTitle small{display:block;margin-top:2px;color:#b3ccdb;font:500 11px Space,system-ui}
+#speedCard .speedTitle button{width:30px;height:30px;padding:0;border-radius:50%;font-size:19px;background:#ffffff0d}
+.speedNow{margin:9px 0 7px}
+.speedNow b{font-size:32px;line-height:1;color:#81f5d4}
+.speedNow span{margin-left:7px;color:#b3ccdb}
+#speedCard .speedStep button{width:46px;height:42px;font-size:24px;color:#81f5d4}
+.speedStep output{flex:1;font-size:17px}
+#speedCard p{margin:9px 0;color:#d5eafb;font:500 12px/1.35 Space,system-ui}
+#speedCard .speedRow button{flex:1;font-size:12px}
+#speedCard .speedRow button[hidden]{display:none}
+#speedCard [data-do=follow]{color:#81f5d4}
+#speedCard [aria-pressed=true]{background:#24726099;border-color:#81f5d4}
+.speedKeys{display:block;margin-top:9px;color:#b3ccdb;font:500 11px/1.35 Space,system-ui}
+body:has(#padWheel:not([hidden])) #speedCard,body:has(dialog[open]) #speedCard{visibility:hidden}
+@media(max-width:560px),(max-height:540px){
+ body.god-view:has(#speedCard:not([hidden])) #godMessage{display:none}
+ #speedCard{top:auto;transform:none;bottom:max(10px,env(safe-area-inset-bottom));width:224px;padding:8px 10px}
+ .speedNow{margin:5px 0}.speedNow b{font-size:24px}#speedCard p{margin:6px 0}
+}
+@media(hover:none){.speedKeys{display:none}}

@@ -21,7 +21,7 @@ const giants=(()=>{
  // titanSight in giants.h draws to the same line. Above the ceiling, none.
  const ceiling=16000,sightAt=h=>mix(12000,18000,smooth(100,1600,h))
  const haze=(h,d)=>smooth(.7*sightAt(h),.985*sightAt(h),d)
- let sight=12000
+ let sight=12000,watching=false
  const small=o=>o.k<.5
  // Only the tall ones call up the sights and the ride buttons from afar.
  const quarry=o=>o.hp&&!small(o)&&o.d<reach
@@ -899,7 +899,9 @@ const giants=(()=>{
   c[252]=near.length+lying.length
   lies.fill(0);lying.forEach((q,i)=>lay(q,near.length+i,t))
   if(!felt&&t>=impactAt){felt=true;if(force>.16&&s.walk)globalThis.instruments?.buzz?.('stride')}
-  introduce(t,x,y);minds(t,x,y)
+  // Seen from God mode they go about their own lives. Nobody is there to meet.
+  if(!watching)introduce(t,x,y)
+  minds(t,x,y)
   // Out of sight, for instance under the ground, but at work.
   for(const o of buried)impacts(o,t,x,y)
   near.forEach((o,i)=>{const bits=o.condition.reduce((bits,v,j)=>v?bits:bits|1<<j,0);if(o.mover){impacts(o,t,x,y);shapes.set(o.shape,i*96);bodies.set(o.row,i*16);ruins[i]=bits;palms[i*6+3]=0;return}
@@ -1190,7 +1192,7 @@ const giants=(()=>{
    abandon(o,t)
    if(t-o.moves.at(-1)?.t>32&&!busy(o,t))o.moves.length=0
   }
-  if(paused||(s.body||0)!==(globalThis.groundId||0)||s.trip||s.homing||s.launch)return
+  if(watching||paused||(s.body||0)!==(globalThis.groundId||0)||s.trip||s.homing||s.launch)return
   const ask=(o,want,at,other=0)=>G.ask(o,want,at,other)
   const free=o=>o.hp&&!o.mover&&!small(o)&&!o.air&&!locked(o,t)&&(o.born<0||t-o.born>settle+2)&&!o.palm&&!o.gear&&t-(o.given??-1e9)>60
   // Two in the same country settle who owns it.
@@ -1285,7 +1287,7 @@ const giants=(()=>{
   return {gap:Math.max(0,d-r,who[2]-m.terrainLevel(who[0],who[1])-45*k),ring:r}
  }
  function hurt(gap,amount,type,name=type){
-  if(gap>0||amount<=0||held()||driven)return
+  if(gap>0||amount<=0||held()||driven||watching)return
   if(s.walk)trail.blast(amount,name)
   else if(s.body===(globalThis.groundId||0)&&!s.homing&&!s.trip)flightDeck.hit(s,amount,type)
  }
@@ -1937,7 +1939,8 @@ const giants=(()=>{
   layer.classList.toggle('sighting',!!(on&&scope))
   layer.hidden=true;alert.hidden=cannon.hidden=true
   if(p.body!==(globalThis.groundId||0)||p.h>=ceiling)return
-  sight=sightAt(p.h);populate(x,y,t);smoulder(t,x,y)
+  sight=sightAt(p.h);watching=!!p.godSurvey;populate(x,y,t);smoulder(t,x,y)
+  if(watching)return
   if(aimNext&&near.some(o=>o.id===aimNext)){locate(aimNext);aimNext=undefined}
   const victim=!s.walk?pilot():[x,y,c[21]+p.h]
   if(!ship||!near.some(quarry))airgun=false

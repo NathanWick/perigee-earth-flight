@@ -135,7 +135,7 @@ globalThis.godMode=(()=>{
  }
  $('godReveal').onclick=toggleReveal
  const categories=['disasters','earthTools','gardening','godWorld']
- const directions=[1,0,3,2],worldButtons=['godSight','worldClouds','worldTime','worldSlow','godReveal']
+ const directions=[1,0,3,2],worldButtons=['godSight','worldClouds','worldTime','worldSlow','godReveal','godSpeeds']
  let worldOpen=false,worldIndex=0
  function worldMenu(open){
   worldOpen=open
@@ -252,6 +252,7 @@ globalThis.godMode=(()=>{
    brushes.slice(0,6).forEach(([name],j)=>add(name,()=>select(j)))
    add('Garden',()=>select(7))
    add('View cone',()=>$('godSight').onclick())
+   add('Speeds',()=>$('godSpeeds').onclick())
    path.children[quickIndex]?.setAttribute('aria-pressed','true')
   }
   if(layout===5){
@@ -430,6 +431,8 @@ globalThis.godMode=(()=>{
  $('worldClouds').onclick=()=>$('godClouds').onclick()
  $('worldTime').onclick=()=>playControls.clockStep(1)
  $('worldSlow').onclick=()=>playControls.clockStep(-1)
+ // Empty hands: the card needs the arrows and the D-pad, not a power.
+ $('godSpeeds').onclick=()=>{setEditing(false);globalThis.creatureSpeeds?.open()}
  function gradeOptions(i){
   const grade=forge.mapGrade
   if(i!=null){grade.choose(i);confirm=''}
@@ -537,12 +540,33 @@ globalThis.godMode=(()=>{
  }
  function move(east,north){
   if(transition||!pose||(!east&&!north))return
-  glide=null
+  glide=null;follow(null)
   const c=Math.cos(HOME_LAT)*chartWidth()
   const [a,b]=pose.basis
   lon=wrap(lon+(east*a[0]+north*b[0])/(R*c))
   lat=clamp(-89.7*rad,89.7*rad,lat+(east*a[1]+north*b[1])/R)
   confirm=''
+ }
+ // Keep somebody who moves in the middle of the view: `find` says where they
+ // are, `tall` how big, `over` hears when the player moves the view away.
+ let trailing=null
+ function follow(find,tall=2,over){
+  const at=pose&&!transition?.exit&&find?.(),old=trailing
+  trailing=null
+  if(!at){old?.over?.();return false}
+  resetHold();held.clear();glide=null;transition=null
+  const [x,y]=center(),far=Math.hypot(at.x-x,at.y-y)
+  if(far>6*h+900)globalThis.sceneVeil?.take(420)
+  trailing={find,over,off:far>6*h+900?[0,0]:[x-at.x,y-at.y],side:Number.isFinite(at.yaw)&&!old?-at.yaw+(Math.cos(heading+at.yaw)<0?Math.PI:0):null}
+  scale(clamp(low,high,Math.max(9,tall*2.2)));if(Math.abs(tilt)<.5)tilt=1.12
+  return true
+ }
+ function keepUp(dt){
+  const at=trailing.find();if(!at)return follow(null)
+  const k=Math.exp(-dt*2.2);trailing.k=1-Math.exp(-dt*1.6);trailing.off=trailing.off.map(v=>v*k)
+  // Seen from the side its stride shows best. After that the player turns it.
+  if(trailing.side!=null){const d=wrap(trailing.side-heading);heading=wrap(heading+d*(1-k));if(Math.abs(d)<.02)trailing.side=null}
+  lat=clamp(-89.7*rad,89.7*rad,HOME_LAT+(at.y+trailing.off[1])/R);lon=wrap(HOME_LON+(at.x+trailing.off[0])/(R*Math.cos(HOME_LAT)))
  }
  function chartWidth(){
   // The surface camera uses a fixed metre chart at walking scale, then
@@ -756,6 +780,7 @@ globalThis.godMode=(()=>{
  }
  // The last picture stays up and dissolves, so the player's view never cuts in.
  function finish(drawn=false){
+  follow(null)
   if(pose)globalThis.sceneVeil?.take(420,drawn===true)
   $('godTarget').hidden=true;seen=[]
   if(experiment){$('basinMeter').hidden=true;experiment=null}
@@ -1007,7 +1032,7 @@ globalThis.godMode=(()=>{
  // whichever is nearest to the middle.
  function visit(e){
   if(transition||incoming||placesOpen)return
-  resetHold();held.clear();dragging=null;confirm=''
+  resetHold();held.clear();dragging=null;confirm='';follow(null)
   globalThis.sceneVeil?.take(420)
   lat=HOME_LAT+e.y/R;lon=wrap(HOME_LON+e.x/(R*Math.cos(HOME_LAT)))
   tilt=heading=0
@@ -1089,6 +1114,9 @@ globalThis.godMode=(()=>{
     lift=Math.max(lift,dz/f+(1-perch)*Math.min(.55*rise,Math.max(3,.22*rise))-rise)
    }
    lift*=smooth(4750,3000,h)
+   // Going along with somebody fast, the view rises over ridges and comes down
+   // again without a jolt.
+   if(trailing)lift=trailing.lift=mix(trailing.lift??lift,lift,trailing.k||0)
    if(lift)pitch+=Math.sign(t)*(Math.atan2(rise+lift,span)-Math.atan2(rise,span))
   }
   const p=earthSurvey.camera(phi,wrap(lambda),rise,yaw+wrap(bearing-yaw)*globe,pitch-t)
@@ -1147,6 +1175,8 @@ globalThis.godMode=(()=>{
    }
    const wide=frameEvent()
    if(wide>goal)scale(wide)
+   if(glide&&trailing)follow(null)
+   if(trailing)keepUp(dt)
    heading=wrap(heading+(Number(held.has('KeyK'))-Number(held.has('KeyJ')))*dt*1.55)
    yaw=heading
    const key=(...codes)=>+codes.some(c=>held.has(c))
@@ -1219,6 +1249,7 @@ globalThis.godMode=(()=>{
    return
   }
   if(edge[1]&&transition?.exit)return finish()
+  if(globalThis.creatureSpeeds?.pad(edge))return
   const armed=editing&&!dial()&&!transition
   const staging=tool===6&&!!globalThis.worldEvents?.locked
   // An open seed list goes back a page before B puts the hands away.
@@ -1916,7 +1947,7 @@ globalThis.godMode=(()=>{
    globalThis.instruments?.mapPreview?.(m,...center(),sizes[step()],44+tool,tool===2?forge.mapGrade.cm:null,project)
   }
   if(!editing&&!p.body)globalThis.highways?.overlay(ctx,project,ox,oy,p,W,H)
-  const looking=reveal&&!placesOpen&&!(editing&&tool===6&&globalThis.worldEvents?.locked)&&$('playHere').hidden
+  const looking=reveal&&!placesOpen&&!(editing&&tool===6&&globalThis.worldEvents?.locked)&&$('playHere').hidden&&!trailing
   $('godTarget').hidden=!looking
   if(looking){
    const now=performance.now()
@@ -1924,11 +1955,12 @@ globalThis.godMode=(()=>{
    if(!draft.length)drawSeen(project)
   }
   const here=drawSites(project,ox,oy)
-  if(showSight)drawSight(p,ox,oy,axis,here,project)
+  // While the view goes along with somebody, nothing is drawn over them.
+  if(showSight&&!trailing)drawSight(p,ox,oy,axis,here,project)
   showRoute(project)
   if(editing&&(tool===6||globalThis.worldEvents?.planning))globalThis.worldEvents?.marker(project,...center())
   drawLoad(project)
-  if(!editing&&h<9000){
+  if(!editing&&h<9000&&!trailing){
    // Leave room for the places' own buttons and the line under the sight.
    const k=W/innerWidth,taken=pins.filter(b=>!b.hidden).map(b=>[(b.u-b.wide/2)*k,(b.v-46)*k,(b.u+b.wide/2)*k,(b.v-6)*k])
    if(looking)taken.push([W/2-70*k,H/2+20*k,W/2+70*k,H/2+50*k])
@@ -2036,5 +2068,5 @@ globalThis.godMode=(()=>{
   ctx.restore()
  }
  setReveal(reveal)
- return {guide,button,enter,swap,leave(){if(pose)finish()},record,releaseInput,map:()=>enter(null,true),garden(){if(enter()){select(7);goal=24;transition.length=1.3}},frame,surface,overlay,rebase,pad:padInput,get active(){return !!pose},get moving(){return !!transition},get armed(){return !!pose&&editing&&!transition&&!dial()},get disaster(){return tool===6},get camera(){return pose}}
+ return {guide,button,enter,swap,leave(){if(pose)finish()},record,releaseInput,map:()=>enter(null,true),garden(){if(enter()){select(7);goal=24;transition.length=1.3}},frame,surface,overlay,rebase,follow,pad:padInput,get active(){return !!pose},get moving(){return !!transition},get armed(){return !!pose&&editing&&!transition&&!dial()},get disaster(){return tool===6},get camera(){return pose}}
 })()
