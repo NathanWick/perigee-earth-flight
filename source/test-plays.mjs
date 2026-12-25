@@ -4,7 +4,7 @@ import {readFileSync as read} from 'node:fs'
 import assert from 'node:assert/strict'
 import {plays,callsign} from '../worker/plays.js'
 import {players} from '../worker/players.js'
-const db=new DatabaseSync(':memory:'),names=read('drizzle/0003_players.sql','utf8'),table=read('drizzle/0005_play_time.sql','utf8'),schemas=[names,read('drizzle/0004_fix_requests.sql','utf8'),table,read('drizzle/0010_visits.sql','utf8')]
+const db=new DatabaseSync(':memory:'),names=read('drizzle/0003_players.sql','utf8'),table=read('drizzle/0005_play_time.sql','utf8'),schemas=[names,read('drizzle/0004_fix_requests.sql','utf8'),table,read('drizzle/0011_visits.sql','utf8')]
 const DB={prepare(q){return {bind(...v){return {run:async()=>({results:db.prepare(q).all(...v)})}}}},async batch(list){const out=[];for(const q of list)out.push(await q.run());return out}}
 let now=Date.UTC(2027,0,1)
 const send=(body,headers={})=>plays(new Request('https://test.local/api/play',{method:'POST',headers:{'content-type':'application/json',...headers},body:JSON.stringify(body)}),DB,schemas,now)
