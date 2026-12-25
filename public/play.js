@@ -413,9 +413,10 @@ const playMenu=(()=>{
   })
   b.value=i;$('skies').append(b)
  })
- for(const [i,name] of ['Cairn','Vesper','Beacon','Bellwether'].entries()){
+ for(const [i,{name,about}] of titanKinds.list.entries()){
+  if(!name)continue
   const b=card(name,i+9,true,()=>{menu(false);giants.summon(i)})
-  b.append(lineElement('small',['Stone giant','Thunder beast','Steel giant','Gentle iron robot'][i]))
+  b.append(lineElement('small',about))
   $('giantGrid').append(b)
  }
  art($('browseSkies').firstElementChild,6,true)
