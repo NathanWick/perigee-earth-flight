@@ -204,11 +204,11 @@ globalThis.breeze=(()=>{
    if(alpha<.02)continue
    const a=pointInView(p,e,n,z);if(!a||a[0]<-60||a[0]>W+60||a[1]<-60||a[1]>H+60)continue
    // Seen for a moment, so what flies by fast is a streak.
-   const open_=Math.min(.02*life,.7/Math.max(1,fast)),b=pointInView(p,e-felt[0]*open_,n-felt[1]*open_,z-felt[2]*open_)||a
+   const open_=Math.min(.02*life,.34/Math.max(1,fast)),b=pointInView(p,e-felt[0]*open_,n-felt[1]*open_,z-felt[2]*open_)||a
    const leaf=kind==='leaf'||kind==='fall',size=leaf?.017+.02*rand(i+77):kind==='mist'?.004:.0035+.005*rand(i+77)
-   pen.strokeStyle=pen.fillStyle=colors[i%colors.length]
-   pen.globalAlpha=alpha*(leaf?.92:kind==='mist'?.34*rush+.06:.6)
    const wide=Math.max(.8,size*a[2]),run=Math.hypot(a[0]-b[0],a[1]-b[1])
+   pen.strokeStyle=pen.fillStyle=colors[i%colors.length]
+   pen.globalAlpha=alpha*(leaf?run<5*wide?.92:.62:kind==='mist'?.34*rush+.06:.6)
    if(leaf&&run<5*wide){
     const spin=t*(2.2+3*rand(i+5))+i
     pen.beginPath();pen.ellipse(a[0],a[1],1.5*wide,Math.max(.4,wide*Math.abs(Math.sin(spin*1.3))),spin,0,2*Math.PI);pen.fill()
