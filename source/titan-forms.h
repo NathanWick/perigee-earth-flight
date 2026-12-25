@@ -773,10 +773,10 @@ void takeCast(int id){
  if(!legged(kind)||imprint::known(kind))return;
  using portrait::Restore;
  Restore a(eye),b(right),c(up),d(front),e(cameraTail),f(modelTail),g(modelTile),h(plainX),i(plainY),j(plainZ),l(ground),n(origin),o(axisX),r(axisY),s(axisZ);
- Restore t(chartEast),u(k),v(fade);Restore w(low),x(farRig);
+ Restore t(chartEast),u(k),v(fade),glow(ember);Restore w(low),x(farRig);
  Restore y(firstPart[id]),z(afterPart[id]);Restore open(palms[id]);
  float kept[BONES][4];if(id<boned)memcpy(kept,bones[id],sizeof kept);
- modelTile=modelTail=cameraTail={};chartEast=1;k=q[3];low=params[144]==2;farRig=false;fade=0;
+ modelTile=modelTail=cameraTail={};chartEast=1;k=q[3];low=params[144]==2;farRig=false;fade=0;ember=1;
  space(V{0,0,0},0,k,0);const float turned=q[4];q[4]=0;
  plainX=axisX;plainY=axisY;plainZ=axisZ;ground=origin;p[3]=1;p[4]=p[5]=0;
  // From straight above the palm. Heights then count from its plane.

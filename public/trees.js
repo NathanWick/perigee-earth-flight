@@ -772,11 +772,10 @@ globalThis.treeline=(()=>{
    // Fixed to the leaves, so nothing crawls over them as the view moves.
    float tuft(vec2 uv){vec2 q=floor(uv*9.+.35*sin(uv.yx*31.));return fract(sin(dot(q,vec2(12.99,78.23)))*437.58)*.998+.001;}
    void main(){
-    bool leafy=(mat_&128u)!=0u;float id=float(mat_&31u),w=weave(gl_FragCoord.xy);
-    // Leaves come and go tuft by tuft. Dots would look like grain. The picture
-    // is there before the first ones leave.
-    if(leafy)w=fract(tuft(uv_)+tone_*7.3);
-    if(w>=smoothstep(range.x,range.x*1.14,size_)||w>=clear_)discard;
+    bool leafy=(mat_&128u)!=0u;float id=float(mat_&31u),w=leafy?fract(tuft(uv_)+tone_*7.3):.5;
+    // Leaves come and go tuft by tuft, wood all at once. Dots would look like
+    // grain. The picture is there before the first ones leave.
+    if(w>=smoothstep(range.x,range.x*1.14,size_)||clear_<1.&&weave(gl_FragCoord.xy)>=clear_)discard;
     vec3 n=normalize(normal_),col;float through=0.;
     if(leafy){
      vec3 ink=leaf_;
@@ -852,7 +851,7 @@ globalThis.treeline=(()=>{
     vec2 q=(vec2(way,tier)+clamp(at_*.5+.5,.004,.996))/vec2(8.,3.);
     return textureGrad(cards,vec3(q,layer),dx,dy);
    }
-   // Small trees take one of the neighbouring pictures at each pixel. That
+   // Small trees take one of the neighbouring pictures for each lump. That
    // costs a quarter, and no eye can tell it from the blend.
    vec4 pick(float layer,float w){
     vec2 k=.5/vec2(8.,3.);
@@ -865,12 +864,14 @@ globalThis.treeline=(()=>{
     return mix(low,mix(look(frame.x,frame.w,layer,dx,dy),look(frame.y,frame.w,layer,dx,dy),mixing.x),mixing.y);
    }
    void main(){
-    float w=weave(gl_FragCoord.xy);vec2 lump=floor(at_*13.+.4*sin(at_.yx*17.));
-    if(fract(sin(dot(lump,vec2(12.99,78.23)))*437.58)*.998+.001<smoothstep(switchAt*1.12,switchAt*1.28,size_)||w>=near_)discard;
+    // Lumps of the crown, never single pixels, come and go.
+    vec2 lump=floor(at_*13.+.4*sin(at_.yx*17.));
+    float w=fract(sin(dot(lump,vec2(12.99,78.23)))*437.58)*.998+.001;
+    if(w<smoothstep(switchAt*1.12,switchAt*1.28,size_)||w>=near_)discard;
     vec4 t=size_<64.?pick(layer_,w):view(layer_);
     // Twigs are finer than a pixel of the picture. The edge that keeps their
     // crown as full as the model depends on the size, and on the side they show.
-    if(t.a<(solid_>.5?mix(mix(.70,.60,smoothstep(36.,112.,size_)),mix(.36,.16,smoothstep(36.,112.,size_)),smoothstep(.15,.8,front_.z))+.24*(fract(w*5.7+.3)-.5):solid_))discard;
+    if(t.a<(solid_>.5?mix(mix(.70,.60,smoothstep(36.,112.,size_)),mix(.36,.16,smoothstep(36.,112.,size_)),smoothstep(.15,.8,front_.z)):solid_))discard;
     // Undo the neutral backdrop of the photograph.
     vec3 q=clamp((t.rgb-vec3(.75,.5,.5)*(1.-t.a))/max(t.a,.05),0.,1.);
     bool wood=q.r<.5;float bright=max(0.,wood?.96-q.r*2.:q.r*2.-1.04);
