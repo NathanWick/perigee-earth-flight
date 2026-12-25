@@ -7,13 +7,15 @@ The world runs by itself. A game sits on top of it. It may put its own things in
 | `public/signals.js` | The world reports plain facts: an animal was killed, 5 m were walked. It never knows who listens. | It only reports |
 | `public/game-cast.js` | `createCast` moves a game's own actors and reports what happens to them. Knows nothing about scores. | Only its own actors, which leave with the game |
 | `public/games.js` | `gameRun` plays the rules of one game. `games` connects it to the clock, the card, the screen and the Games dial. | No |
+| `public/directors.js` | Plays rules in the open world while no game runs, from `public/director-list.js`. | Only its own things |
+| `public/happenings.js` | Events with a name, shown with the storms and floods. | No |
 | `public/game-list.js` | Every game, as data. | `wild` sets how many animals there are while it runs, `charisma` how they take to the player |
 
-With no game running, nobody listens, facts are not even worked out and no timer runs. Never put points, timers or goals in physics, animal, vehicle or terrain code. If a game needs to know something new, add a signal.
+With nobody listening to a signal, its facts are not even worked out. The rules of the open world listen to very few. Never put points, timers or goals in physics, animal, vehicle or terrain code. If a game needs to know something new, add a signal.
 
 ## A game
 
-Add an entry to `gameList`. It appears in the Games dial by itself. This one is complete:
+A game is one object. In this repository it is an entry in `gameList`, and it appears in the Games dial by itself. This one is complete:
 
 ```js
 {id:'dash',name:'Distance dash',note:'10 points for every 100 m',icon:'dash',
@@ -44,7 +46,7 @@ A rule waits `on` one signal. Rules are tried from the top and the first that fi
 - `say` is shown on the card. `{name}` is a field or a number of the game, `{gain}` is the change in score and `{left}` the time left.
 - `'$name'` reads one of the game's numbers wherever a number is expected.
 
-- `wait:.24` lets a rule answer only so often, in seconds. `sound:440` plays a short note.
+- `wait:.24` lets a rule answer only so often, in seconds. `sound:440` plays a short note and `sound:[523,659,0,784]` a tune of up to 12, where 0 is a rest.
 - `do` is a list of things to do to actors. See below.
 - `on` may be a list of signals.
 
@@ -92,7 +94,25 @@ scene:{
   {on:'ended',when:{who:'big'},do:[{spawn:'mid',count:2,at:'who',spread:1.9,speed:3,keep:['motion']}]}]}
 ```
 
-**Kinds.** `r` is the radius it touches with, `size` the size it is drawn at. `look` is `rock`, `crate`, `bolt`, `drone`, `camp`, or one of three small aliens, `bell`, `walker` and `lantern` (shapes in `source/pieces.h`), or the exact name of any land animal or bird in `public/wild.js`, such as `Grey wolf`. An animal gets its own size, weight and gait, walks round trees, rocks and houses, and lies down for a while when it loses its last `hp`. It belongs to the game: it is not one of the wild ones and never joins them. `tags` are groups that rules can name. `hp`, `damage`, `worth`, `kg`, `bounce`, `spin` and `life` (seconds) are what they say. `weight:1` falls, 0 drifts. `hover` floats that high above the ground. `fixed` never moves. `solid:false` notices others without blocking them. `carried:true` can be picked up and `holds` says how many it can carry. `team` is its side. `passes` lists tags it never meets. `mark` shows a name and distance over it.
+**Kinds.** `r` is the radius it touches with, `size` the size it is drawn at. `look` is `rock`, `crate`, `bolt`, `drone`, `camp`, or one of three small aliens, `bell`, `walker` and `lantern` (shapes in `source/pieces.h`), a model of the game's own, or the exact name of any land animal or bird in `public/wild.js`, such as `Grey wolf`. An animal gets its own size, weight and gait, walks round trees, rocks and houses, and lies down for a while when it loses its last `hp`. It belongs to the game: it is not one of the wild ones and never joins them. `tags` are groups that rules can name. `hp`, `damage`, `worth`, `kg`, `bounce`, `spin` and `life` (seconds) are what they say. `weight:1` falls, 0 drifts. `hover` floats that high above the ground. `fixed` never moves. `solid:false` notices others without blocking them. `carried:true` can be picked up and `holds` says how many it can carry. `team` is its side. `passes` lists tags it never meets. `mark` shows a name and distance over it.
+
+**Models.** A game brings its own look as data: `scene.models` holds up to 40 models of up to 24 solid parts, and a kind names one in `look`.
+
+```js
+models:{
+ windmill:{parts:[
+  {shape:'tube',at:[0,0,2],size:[1.6,1.6,4],top:.6,color:'#e8dcc3'},
+  {shape:'tube',at:[0,0,4.5],size:[1.3,1.3,1],top:0,color:'#b5482f'},
+  {shape:'box',at:[1,0,3.6],size:[.06,4.4,.3],turn:[0,90,0],color:'#ffffff',spin:60}]}},
+kinds:{mill:{name:'Windmill',look:'windmill',r:1,fixed:true}}
+```
+
+- `shape` is `box`, `ball`, `tube` or `ring`. `size` is the whole length, width and height in metres, or one number for all three. A tube stands upright: its first number is how wide it is, its third how tall, and `top` how wide the upper end is compared to the lower one (0 is a cone). A ring lies flat, its first number is how wide it is and `thick` the radius of its rim.
+- `at` is `[forward, right, up]` from the middle of the thing. `turn` is `[to the right, nose up, roll right]` in degrees. `spin` turns the part about its own up axis, in degrees a second, after `turn`.
+- `color` is written `#e8dcc3`. `shine` and `metal` go from 0 to 1. `glow:true` lights it by itself.
+- `size` on the kind is a scale, 1 if left out. `r` is what others bump into. It is worked out from the model if left out.
+- The forward side goes first when the thing moves with `faces` or a `mind`. The middle of a `fixed` thing is on the ground, so build it upwards from 0. Anything else rests with its middle `r` above the ground, or `hover` metres above it.
+- The 512 nearest parts are drawn, so a crowd should have simple models. A name can't be one of the looks above or an animal.
 
 **Minds.** `mind` is a list of wishes. The first that has a goal wins: `{seek:'food'}`, `{flee:'player'}`, `{go:'home',if:'full'}` (or `carrying`, `room`). `stop` is how close it comes, `within` limits how far it sees, `speed` how fast it goes, and `pull` only bends its path a little.
 
@@ -116,8 +136,15 @@ mind:[{turn:'back',step:2.5},{match:'glim',within:6.5},{go:'on',speed:'$pace'}]
 | `taken`, `dropped`, `delivered` | A thing changed hands |
 | `dealt`, `refused` | A `deal` went through, or not. `value` is its name. `gave` and `got` say in words what `who` gave and got, `coins` what `who` gained. `why` is `short`, `full` or `nothing`, and `good` names what was missing or did not fit |
 | `edge` | One reached the edge of the narrator's field |
+| `grown` | A kind with `grows` turned into the next |
+| `blast` | An explosion went off. `value` is its size |
+| `struck` | `who`, a character of a cast, hit `what` with lightning or a ray |
+| `act` | The player pressed one of the game's buttons. `value` is its `id`, `what` the thing it was meant for |
+| `chosen` | The player answered a question. `value` is the answer |
+| `entered` | A section opened, the first one too. `value` is its name |
 | `landed` | A kind with `breaks:true` met the ground or a solid |
 | `fire` | The trigger, with the rifle in hand. While a game listens, the game decides what leaves the barrel |
+| `shot` | A round really left the rifle. It takes nothing over, so a game can count rounds |
 | `reached` | The player came to a place that the narrator found, once. `value` is its name |
 | `placed`, `ready` | The narrator brought something, or finished a layout |
 | `beat` | Time itself: `{on:'beat',every:{seconds:20}}` |
@@ -126,9 +153,66 @@ Physics reports `touch` too: `who:'vehicle'` or `who:'part'` (a loose wheel or d
 
 `who` did it, `what` it was done to. Both match a kind or a tag. A touch fits whichever way round the rule names the two. Also there: `friendly` (same team), `team`, `otherTeam`, `by` (who gets the credit), `damage`, `worth`, `free` (`what` can be picked up), `room` (`who` can carry more), `carrying`. A round from the real rifle is `who:'round'`, with `scene.round` as its damage. The sword is `who:'blade'`, with `scene.blade`.
 
-**What a rule can do.** `{spawn:'mid',count,at,spread,speed,keep,after}`, `{harm:'what',by}`, `{remove:'who'}`, `{take:'what'}`, `{drop:'who'}`, `{deliver:'who'}`, `{push:'what',by}`, `{setup:'rack',after}`, `{change:'who',to:{team,hp,mind}}`. `at` is `who`, `what`, `here`, `home`, `player` or a named place. `keep` hands on `motion`, `team` and `credit`. `aim` is `ray`, `player` or `near` (straight at the player's end of the field). `any:'raider'` lets one of a crowd do it.
+**What a rule can do.** `{spawn:'mid',count,at,spread,speed,keep,after}`, `{harm:'what',by}`, `{remove:'who'}`, `{take:'what'}`, `{drop:'who'}`, `{deliver:'who'}`, `{push:'what',by}`, `{setup:'rack',after}`, `{change:'who',to:{kind,team,hp,mind,learn,forget}}`, `{all:'tag',to:{…}}` (the same for everything of a sort), `{urge:'wolf',to:{seek:'camp'},for:60}` and `{blast:'who',size,harm,push,spares,after}`. `at` is `who`, `what`, `here`, `home`, `player` or a named place. `keep` hands on `motion`, `team` and `credit`. `aim` is `ray`, `player` or `near` (straight at the player's end of the field). `any:'raider'` lets one of a crowd do it.
+
+**Characters of a cast.** With `cast:'ID'` on the game, a kind's `look` can be the id of anyone in that cast: `{name:'Raptor',look:'raptor'}`. It brings its shape, health, speed, nature and abilities, and `{go:'about'}` in `mind` lets it live by its own needs, which is what it does when the kind has no `mind`. How to write a cast: [casts.md](casts.md).
+
+**States.** `{change:'what',to:{kind:'sprout'}}` turns a thing into its next kind, in place: soil to bed, seed to flower, shut to open. `grows:{into:'ripe',after:20}` on a kind does it by itself after so many seconds and reports `grown`. `{all:'wet',to:{kind:'sprout'}}` changes everything of one sort in one moment, such as a night on a farm.
+
+**Priorities.** `{urge:'wolf',to:{seek:'camp'},for:60}` puts one row of a `mind` above whatever they want now, for that many seconds. `urge` is `who`, `what`, a tag or kind of the game, or a kind of real animal by its exact name. Going home is `to:{go:'home'}`. How they get there is up to them, and real danger can still come first. A real animal can only be given something to `seek` so far, and not in a shared world. Never count on the exact order in which a creature weighs its wishes: it may get better from one build to the next.
+
+**Explosions.** `{blast:'who',size:8,harm:6,push:14}` goes off at `who`, `what`, `here` or a named place. `size` is how many metres it reaches. Everything of the game in reach loses up to `harm` health and is thrown by up to `push` metres a second, less with distance. `spares` names a tag that is not touched. The player reports `hurt` with `lost`, and the game decides what that means. A `blast` is reported too. It looks, sounds and shakes like a real one and leaves the land, the trees and whatever the player built as they are.
 
 **What is taken care of.** Contacts settle before rules hear of them. Something that ends, ends once, so two hits in one moment give one reward. One thing has one carrier. Fast things are followed over their whole step. Nothing vanishes with its carrier. Pieces of a split keep the motion of the whole. One rule makes at most 12 actors, a scene holds 120 (`most`), and children of children stop after 6 generations: `games.cast.stats.refused` counts what was held back. `games.trace` lists the latest events with their cause, the rules that answered and the points, so any score can be followed back to its first event.
+
+## Sections, buttons and a screen of its own
+
+A game can strip the world down to what it needs: a farm seen from above with three buttons, a shop where nobody walks, then the farm again. Everything here is optional, needs `solo:true` and is put back when the game is over.
+
+```js
+begin:'farm',
+sections:{
+ farm:{
+  controls:{side:true,forward:true,run:true},
+  view:{from:'above',distance:14,tilt:-52},
+  screen:{bare:true,color:'#e8803a',paper:'#fff3d6',ink:'#4a2f1b',bars:[{name:'Energy',value:'$energy',most:24,color:'#f2a33c'}]},
+  acts:[
+   {id:'water',name:'Water',near:'dry',within:.5,if:{energy:{min:1}}},
+   {id:'shop',name:'Go to the shop',near:'wagon',within:1.5}],
+  rules:[
+   {on:'act',when:{value:'water'},add:{energy:-1},do:[{change:'what',to:{kind:'wet'}}]},
+   {on:'act',when:{value:'shop'},go:'shop'}]},
+ shop:{
+  controls:{},
+  rules:[
+   {on:'chosen',when:{value:'seeds'},add:{coins:-12,seeds:3},more:true},
+   {on:'chosen',when:{value:'bye'},go:'farm'},
+   {on:['entered','chosen'],ask:{name:'Nell',text:'You have {coins} coins.',choices:[
+    {say:'3 seeds for 12 coins',value:'seeds',if:{coins:{min:12}}},{say:'Goodbye',value:'bye'}]}}]}}
+```
+
+**`sections`** are parts of one game. One is open at a time, `begin` first (the first one if left out). `go:'shop'` in a rule opens another and reports `entered`. A section may have `intro`, `controls`, `show`, `guide`, `rules`, `end`, `acts`, `screen`, `view` and `physics`. Its own come first, and what it leaves out is the game's. The game's numbers and things stay when the section changes.
+
+**`acts`** are buttons for what can be done right here. `near` is a kind or tag that must be within `within` metres of the player, `when` tests that thing and `if` the game's numbers. Up to four that fit are shown, in the order of the list. They answer to E, R, F and G, to the controller's buttons and to a tap, and the first also to a click if `use` is off. Each press reports `act`. `wait` is how many seconds must pass before the next. The controls have to be listed, without `roam`, so that the keys are free.
+
+**`ask`** in a rule opens a talk box with 1 to 8 choices. The game and its clock hold still until one is chosen, and the answer is reported as `chosen`. A choice with an `if` is only offered when it holds, and at least one must have none.
+
+**`screen`**: `bare:true` puts the world's own readouts away, and `world:['map','tools','readouts']` keeps some of them. `bars` are up to four meters. `color`, `paper` and `ink` dress the buttons, bars and the talk box.
+
+**`view`**: `from` is `above`, `behind` or `eyes`, `distance` 2 to 30 metres, `tilt` the angle of the picture, down below 0. From above the picture never turns and the player walks up, down, left and right in it.
+
+## Physics and the world around
+
+```js
+physics:{gravity:.35,pace:1.2,jump:1.3,drag:.2,wind:[4,0],bounce:.6,world:'all'},
+world:{weather:false,animals:false}
+```
+
+`physics` may stand in a game, a mode or a section. All of it is relative to the real thing, so 1 is normal: `gravity` for the player and everything of the game, `pace` how fast the player walks and runs, `jump` how hard they push off. For the game's own things, `drag` slows them in the air (a share a second), `wind` pushes them, `[right, ahead]` in metres a second each second, and `bounce` is what a kind has that says nothing itself.
+
+`physics.world` is what the game's things collide with: `all`, `ground` (they pass through trees, rocks and houses) or `none` (they also ignore the land and rest on a level at the height of the start). The player always walks on the real land.
+
+`world:{weather:false}` clears the sky and `world:{animals:false}` sends the wild animals away while the game runs. Friends' worlds and saves never see any of it.
 
 ## Who gives what to whom
 
@@ -173,11 +257,18 @@ narrator:{
 
 **`keep`** is how many there should always be, never an endless supply. All of them are there at the start, spread evenly around the player. Whoever is lost is replaced `after` that many seconds (10 if left out), out of the player's sight. Whoever is left far behind is let go, and somebody new turns up near the player. Each arrival reports `placed`, with `again:true` after the start.
 
-**Rows.** `kind` is an actor of the scene. `animal` is a real wild animal by its exact name: it eats, flees, fights and falls like any other, and `when` chooses who it is, with the fields of the `animal` signal. `at:[right, ahead, up]` in metres from where the player starts, or `ring:[near, far]` with `up:[low, high]`, around the start for `setup` and around the player for `keep`. `steep:.22` with a ring looks for a place that lies at most that much higher or lower for each metre, so it can be walked to. `near` names another middle. `rack:5` is a triangle of five rows and `grid:[8,4]` is ranks and files, `gap` metres apart, each rank `rise` metres higher than the one before. `move:[right, ahead, up]` is the speed it starts with, in metres a second. `{kind:'player',at:[0,0]}` puts the player back where the game began, for a new round. `most` caps a counted row. A `name` can be used later as a place.
+**Rows.** `kind` is an actor of the scene. `animal` is a real wild animal by its exact name: it eats, flees, fights and falls like any other, and `when` chooses who it is, with the fields of the `animal` signal. `at:[right, ahead, up]` in metres from where the player starts, or `ring:[near, far]` with `up:[low, high]`, around the start for `setup` and around the player for `keep`. `steep:.22` with a ring looks for a place that lies at most that much higher or lower for each metre, so it can be walked to. `near` names another middle. `rack:5` is a triangle of five rows and `grid:[8,4]` is ranks and files, `gap` metres apart, each rank `rise` metres higher than the one before. `turn` faces it that many degrees to the right of ahead. `move:[right, ahead, up]` is the speed it starts with, in metres a second. `{kind:'player',at:[0,0]}` puts the player back where the game began, for a new round. `most` caps a counted row. A `name` can be used later as a place.
 
 **A place the land has.** `{find:'water',name:'pond',within:280,reach:28}` in a layout names the nearest natural pond within that many metres. Rows can then say `near:'pond'`, with the `ring` measured from the shore, and a `guide` row can lead there. `reached` is told once, when the player comes within `reach` metres of the shore. There may be no pond (none is near, a shared world, another planet), so a row beside one takes `otherwise:[near, far]`, the ring around the usual middle in that case, and a `guide` row to it is passed over. `around.sites` in games.js is where another sort of place would be added.
 
-**`field`** is how far the game reaches: `{width:46,ahead:66,behind:0}` in front of where the player starts, or `{radius:60}`. The player stops at its edge as at a rail. `face:'uphill'` first looks for an open slope within 280 m and starts the game at its foot, facing up. `games.site` shows what it chose. An actor that reaches an edge reports `edge`, with `left`, `right`, `near` or `far` as `value`.
+**`watch`** is a list of invisible things that wait, like dominoes. Nothing meets them and nobody sees them. Each has a `name` and one of these:
+
+- `at:[right, ahead]` with a radius `r` (3 m). It reports `wet` and `dry` when water comes and goes, and `reached` when the player, a thing of the game or an animal the narrator brought comes inside. It looks while the player is within `within` metres (2,000). The first look only learns how things stand, so a pond is no news.
+- `date:'1941-12-07T17:48Z'`, once, or `hour:7.5`, every day by the sun where the player is. It reports `due`. Whoever comes later still finds it going on for `lasts` minutes (60 for a date, 5 for an hour), and `late` says how many have passed.
+
+Its name is `value` in the report, and also a place: `near:'riverbed'`.
+
+**`field`** is how far the game reaches: `{width:46,ahead:66,behind:0}` in front of where the player starts, or `{radius:60}`. The player stops at its edge as at a rail. `face:'uphill'` first looks for an open slope within 280 m and starts the game at its foot, facing up. `face:'flat'` looks for level, open ground within 420 m, away from houses. `games.site` shows what it chose. An actor that reaches an edge reports `edge`, with `left`, `right`, `near` or `far` as `value`.
 
 **`controls`** is what the player can do meanwhile. Without it everything works as always. With it, whatever is not listed is off, on the keyboard, the mouse, the controller and the touch screen alike:
 
@@ -188,6 +279,44 @@ controls:{side:true,run:true,tilt:[-30,50],use:true}
 `side` and `forward` are the left stick. `turn` and `tilt` are the right stick, `true` for free or `[from, to]` in degrees, from the heading at the start and from level. `run`, `jump`, `use` (the tool in hand) and `tools` (changing it) are `true` or left out. `roam:true` keeps vehicles, flight, building and travel. The quick wheel stays, so a game can always be left. When the game is over, the controls, the place and the tool come back. Someone who gets away all the same, such as by a menu, has left the game.
 
 A mode may have a `narrator` of its own. Its rows are added to those of the game. In a shared world wild animals are not placed, because friends would not see them.
+
+## Games from anyone
+
+The public list at `/games` takes games from anybody, and from any AI agent, over a small API. [Making and sharing games](games-api.md) is what they read. The server puts the sections above into `/games/guide.md`, so keep them right for a reader who has never seen this repository. `worker/public-games.js` is the API, `worker/games-page.js` the page and `public/game-portal.js` what opens a game in the world.
+
+## One thing sets off another
+
+Everything that happens is a signal, so a chain needs no code. One to many is a longer `do`. Many to one is a number for each that `if` looks at:
+
+```js
+{on:'reached',when:{value:'plateA'},set:{a:1},more:true},
+{on:'reached',when:{value:'plateB'},set:{b:1},more:true},
+{on:'reached',if:{a:1,b:1,open:0},set:{open:1},do:[{setup:'gate'},{event:'The gate opens'}]}
+```
+
+`{event:'The dam breaks',what,why,at,r,seconds,tone}` gives what happens a name. It then stands with the storms and floods: in the event viewer, on the maps, in Running events and on the diagnostics tool. `seconds` (20) is how long, `over:true` ends it early. The same name again renews it. It changes nothing in the land. Every world event and every named event reports `event` when it begins and ends, so it can set off the next one.
+
+A chain always ends: named events follow each other at most 6 deep and 8 at a time, a layout that is laid again takes the old one away, and things are limited as in every scene.
+
+## Rules outside a game
+
+A director is a record that plays in the open world while no game runs. It has the words of a game: `id`, `name`, `note`, `vars`, `rules`, `narrator` with `watch` and `setup`, and `scene` with `kinds`, `models` and `most` (40 at most). It has no clock, score, controls, `keep`, `field`, sections or deals.
+
+```js
+{id:'domino',name:'Domino',note:'Water sets a dragon free',
+ narrator:{watch:[{name:'riverbed',at:[1520,-340],r:4}],
+  setup:{launch:[{animal:'Dragon',near:'riverbed',ring:[60,120]}]}},
+ rules:[{on:'wet',when:{value:'riverbed'},say:'Something wakes',
+  do:[{setup:'launch'},{event:'The dragon wakes',at:'riverbed',seconds:90,tone:'bad'}]}]}
+```
+
+- `at` in `watch` is in metres east and north, as the world counts them. Rows in `setup` need `near`.
+- `say` is a short notice. Notices wait for each other.
+- `always:true` keeps the rules awake during a game. Things of the open world are away while a game runs.
+- Add it to `public/director-list.js`. `gameCheck.director(record,species)` checks it, in the browser, in the test and on the server. A record that is refused is left out, with the reasons in the console. `directors.play([...])` tries one in a running game.
+- What happened is kept in memory only. After a reload a date or a domino can go off again. Keeping it needs Nathan's yes, because it goes into saves.
+- With a `scene` it does not run in shared worlds, because friends could not see its things. `Dragon` and `Unicorn` only come while the mystical pack is switched on.
+- Something far away is not followed: nothing waits farther than `within` from the player, and groups that travel far do not exist yet.
 
 ## A game from a note
 
@@ -210,7 +339,7 @@ Writing one well:
 - Say in the answer what you assumed, and what you left out. If the idea needs something no field can do, build the part that works, name the missing part and hand that to the project as ordinary work. Never pretend with a rule that does something else.
 - `my camp`, `my house` and the like: a game can't see what a player built. Place a `camp` in front of the player and say so.
 - A game can hold the player to a field and to a few controls. See `field` and `controls`.
-- A game can't change the hour, the weather or the land. Animals that live in water can't be actors yet.
+- A game can clear the weather, but not choose it, and it can't change the hour or the land. Animals that live in water can't be actors yet.
 - Every game needs a way to lose or a clock, a number that moves within the first 20 seconds, and a last result without `if`.
 - Something that attacks a fixed thing needs `hp` on that thing, `solid:false` on it so a crowd can gather, a `stay` rule that harms it, and `stop` in the mind of the attackers.
 - `within` in a mind is measured from where the actor is now. Leave it out, or make it larger than the ring it starts in, or it never comes.
@@ -226,9 +355,14 @@ Writing one well:
 | `call` | An animal called within earshot: `species`, `metres`, `x`, `y`, `alarm` |
 | `track` | The player checked a print or a dropping: `species`, `kind` (`prints`, `droppings`), `hours` since it was left |
 | `travel` | `metres` since the last reading, `by` (`foot`, `animal`, `vehicle`, `wings`, `ship`) |
-| `mood` | Told by a game, not the world: how the moment feels. `from` (any name), `danger`, `hush` and `after` from 0 to 1, `place`, and `seconds` it lasts (3). The music follows it. See `public/moment.js` |
+| `mood` | Told by a game, not the world: how the moment feels. `from` (any name), `danger`, `pull` (how close something great is), `hush` and `after` from 0 to 1, `fuse` in seconds until something strikes (light ticks, then silence for the last three), `place` (any of `parts` in `public/music.js`, such as `titan` or `storm`), and `seconds` it lasts (3). The music follows it. See `public/moment.js` |
 | `drama` | Something big just happened, and one deep sound answers it: `what` (`omen` it is on its way, `blow` it struck, `arrival` something huge is here, `turn` it goes against you, `over` you came through), `power` from 0 to 1, `from`. The world tells these itself for blasts, storms, quakes, hunts, crashes and Titans. A game may report its own, for a boss or a last life |
 | `vehicle` | `outcome` (`wrecked` once, when a crash ends it; `flooded` when water stops its motor), `kind` (`buggy`, `roadster`, `tractor`…), `driver` (`player`, `other`) |
+| `first` | The player sees a kind of animal for the first time in this world: `species`, `at`, `metres`. The save knows which were seen |
+| `saw` | One notices another, told when it begins: `who`, `what`, `name`, `other`, `outcome` (`chases`, `flees`), `distance` between them, `metres` from the player. Wild animals beside the player decide it themselves. What frightened one may be missing. Things of a game notice whatever their `mind` seeks or flees, within `within`, also through walls |
+| `wet`, `dry` | Water reaches a thing of a game, the player or something in `watch`, or leaves it: `depth` in metres |
+| `due` | A time in `watch` has come: `value`, `late` in minutes |
+| `event` | A world event or a named one: `outcome` (`began`, `ended`), `name`, `metres`, and as `value` its sort: `floods`, `channels`, `inlets`, `rivers`, `tunnels`, `waves`, `strikes`, `storm`, `quake`, `wildfire`, `clouds`, `timber`, `crossroads` or `stories` (named ones) |
 | `fell`, `trim`, `mine`, `shape`, `undo`, `place`, `fit`, `square`, `door`, `roof`, `open`, `till`, `plant`, `adopt`, `photo`, `god` | What the lessons also watch. A plain detail arrives as `value` |
 
 Who an animal is comes from `animalTraits` in `signals.js`, which asks `wildTraits.of` and falls back to a stand-in. Animals lost to hunger, predators, meteors or blasts are not reported yet.
@@ -251,4 +385,4 @@ They keep their own code and saves. The castle battle board is turn-based on its
 
 ## Check
 
-`node source/test-game-cast.mjs` plays the actors without a world. `node source/test-made-games.mjs` checks what the game check accepts and refuses, plays the wolf raid and sends a game through the server. `node source/test-games.mjs` checks that every game is data, ends and only names things that exist, then plays the rules, the card and the real rifle. In the game, open the quick wheel › Games, start one, pause, leave it and start it again with a controller.
+`node source/test-directors.mjs` checks the rules of the open world, everything in `watch`, who noticed whom, named events and circles of them, and lets real water set off a domino. `node source/test-game-cast.mjs` plays the actors without a world. `node source/test-made-games.mjs` checks what the game check accepts and refuses, plays the wolf raid and sends a game through the server. `node source/test-games.mjs` checks that every game is data, ends and only names things that exist, then plays the rules, the card and the real rifle. In the game, open the quick wheel › Games, start one, pause, leave it and start it again with a controller.

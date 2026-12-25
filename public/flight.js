@@ -2074,6 +2074,7 @@ window.onkeydown=e=>{
   if(!e.repeat)worlds.askDelete(e.target.dataset.saveId)
   e.preventDefault();return
  }
+ if(started&&!paused&&!panel&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&globalThis.games?.key?.(e.code,e.repeat)){e.preventDefault();return}
  if(started&&!paused&&!panel&&!e.metaKey&&globalThis.games?.mutes(e.code)){e.preventDefault();return}
  if(started&&!paused&&!panel&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!globalThis.godMode?.active){
   if(!s.walk&&!e.shiftKey&&globalThis.tripGuide?.key(e.code)){e.preventDefault();return}

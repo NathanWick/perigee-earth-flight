@@ -2400,7 +2400,7 @@ const trail=(()=>{
   return true
  }
  function press(source='pointer'){
-  if(globalThis.games&&!games.allows('use'))return false
+  if(globalThis.games&&!games.allows('use'))return !!games.primary?.()
   if([14,16,20].includes(state.hand)&&handActive())return action()
   if(globalThis.garden?.walking){garden.press(source);return true}
   if(globalThis.fieldItems?.primary?.())return true

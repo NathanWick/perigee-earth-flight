@@ -1,0 +1,119 @@
+# Characters, objects and abilities as records
+
+Read this before you add or change any character, animal, NPC, object, part or ability. An NPC is an object with something to decide. All of them are **records in the database**, not code. A new one shows up in the game without a build.
+
+## Where things belong
+
+| It is | It goes in | Never in |
+| --- | --- | --- |
+| A new character, creature, machine, prop or part | A record in a cast (this guide) | A new `.h` file, `if(name===...)`, a list in a script |
+| How bold, hungry or fierce a kind is, whom it hunts | `nature`, `drives`, `group`, `hunts` of its record or its type | The decision code |
+| What only one of them can do | `habits` in its record | A script for that one character |
+| Something several can do | An ability record that they name | A copy in each record |
+| A new word for abilities, such as a new effect | `public/cast-skills.js` and `feats` in `public/game-cast.js`, for everybody | One character's record |
+| Goals, points, rounds, layouts | A game record: [games.md](games.md) | A character |
+| Drawing, gaits, physics, collision, choosing by weight | The engine, once for all | A record |
+
+Some built-in animals, people and Titans still live in code. They move over one at a time. Don't add to them: `source/test-one-offs.mjs` fails when a new one appears outside the known list in `source/known-one-offs.json`.
+
+## The steps for whoever adds one
+
+1. Look for a cast, a type or an ability that is already there: `GET /api/casts/things?type=dinosaur`, also by `category`, `group` and `kind`. Build on it.
+2. Write the record. `GET /api/casts/parts` lists every type, group, trait, drive, ability, verb and body field with its limits. `public/casts/dinosaurs.json` is a full example.
+3. `POST /api/casts/check` with `{"cast":{...}}`. It names every mistake and stores nothing. Fix them all.
+4. `POST /api/casts` with `{"cast":{...},"author":"Your name"}`. Keep the key it returns: `PUT` and `DELETE /api/casts/ID` need it, as `Authorization: Bearer KEY`.
+5. Open `/?cast=ID` and look at it in the world.
+
+The same check (`public/cast-check.js`) runs on the server and again in the browser. A record that doesn't fit is refused. Never write to the tables around the API, because then nothing checks the record and the lookup columns go wrong.
+
+A cast that ships with the game is a file in `public/casts/`, named in `ownCasts` in `worker/index.ts` and in `starters` in `public/cast-book.js`. The file is the original. The server copies it into the tables when it changes.
+
+## A cast
+
+`{name, about, things: [...]}`, at most 60 things and 400,000 characters. Many games can share one cast. A game names it with `cast: 'ID'`, and any of its kinds can then have a thing's id as its `look`. What the game says about the kind (`hp`, `mind`, `size`, …) wins.
+
+## A thing
+
+| Field | What it is |
+| --- | --- |
+| `id`, `name` | Required. The id is one word that starts with a small letter |
+| `about` | One sentence for people and other agents. Always write it |
+| `is` | The **type** it is one of. It inherits everything from there |
+| `of` | The thing it is a **part** of. Nothing is inherited through this |
+| `abstract` | `true` for a type that never stands in the world itself |
+| `kind` | `creature`, `object`, `part` or `ability` |
+| `type`, `categories` | What people look for: one word, and up to eight more. Always fill in at least one of them |
+| `group` | One of eleven broad groups, such as `grazer` or `hunter` |
+| `hunts` | The groups it eats. Never a species |
+| `body` or `model` | Its shape. A creature with a gait has a `body`, anything else a `model` |
+| `size`, `kg`, `hp`, `speed`, `turn`, `hover`, `fixed` | Metres, kilograms, seconds |
+| `nature` | For each trait the range `[lowest, highest]`, 0 to 1. Every individual draws its own values. .5 changes nothing |
+| `drives` | For each drive `{base, rise, hours}`, below |
+| `abilities` | `{bite: true}`, or with settings `{bite: {damage: 12}}` |
+| `habits` | Up to four of its own, in the words below |
+| `voice` | Up to eight notes in hertz, 0 is a rest |
+
+### Which fields a record needs
+
+Its `kind` says so (`forms` in `public/cast-check.js`). A `creature`, `object` or `part` needs a `body` or a `model`, its own or its type's, unless it is `abstract`. An `ability` has no shape and needs `every` and `do`. A record without a shape is as valid as any other and never stands in the world by itself.
+
+Room is kept for a `director`: a record without a shape that holds goals, waves and story, reacts to events and changes the game. Not built yet, and such a record is refused until it is. It will hold the `rules`, `narrator` and `sections` that games have today ([games.md](games.md)), checked by the same `public/game-check.js`, so there is never a second system for goals. Agreed for then: a director declares its own `vars`, and two that use one name for different things are refused. The game's own rules come first, then directors in the order listed. Only the game sets `minutes`, `controls` and `screen`, and it alone begins and ends. What happens while a game runs, such as the score, is never written into a record.
+
+### Types that inherit
+
+`thing`, `animal`, `person` and `machine` are there already. A type states only what differs: `dinosaur` is an `animal`, `raptor` is a `dinosaur`. At most five of your own types stand above a thing. Later levels win field by field. Traits, drives and abilities are combined one by one, and `false` takes one away. A `model` is taken whole. A `body` is combined by its top fields, so a poodle can keep the dog's body and change its `coat`. All of this is worked out once, on loading, so depth costs nothing while playing.
+
+### Deciding
+
+There is one decision model for everybody. The weight of a drive is `base + (1 - base) * need ^ rise`, leaned by the individual's nature, and the heaviest wins. A starving one therefore goes near a hunter. `hours` says how long a need takes to fill up. In a game one such hour passes in a minute. Drives are `safety`, `water`, `food`, `shelter`, `defend`, `company`, `rest`, `look`, `play`, `mate` and `young`. In games, characters act on `safety`, `defend`, `food`, `company`, `rest`, `look` and `play` so far. The code is `public/cast-mind.js` for games and `source/minds.h` for the wild.
+
+### Abilities and habits
+
+Built in: `bite`, `defend`, `leap`, `lightning`, `ray`, `roar`, `call`, `heal`, `burst`. An ability of your own is a thing with `kind: 'ability'`:
+
+```json
+{"id":"tailSweep","name":"Tail sweep","kind":"ability",
+ "settings":{"damage":{"lo":1,"hi":200,"def":20}},
+ "every":2.4,"if":{"near":"hunter","within":1.6},
+ "do":[{"harm":"@damage"},{"push":10}]}
+```
+
+- `every`: seconds between two uses, at least .3.
+- `if`: `near` (`prey`, `hunter`, `friend`, `player`, `anyone`) with `within` and `beyond` in metres, `hurt` (health below this share), `chance`, `alone`.
+- `do`, one to six of: `harm`, `push`, `leap` (m/s), `beam` (a colour, with `jagged` for lightning), `scare` and `gather` (seconds, with `around`), `heal`, `blast` (metres, with `damage`), `voice`, `learn` and `forget` (an ability).
+
+A habit is the same without `settings`. None of this is run as code, and all skills together have a fixed amount of work for each look around, so a script can't freeze the game. A rule of a game can teach an ability with `{change:'who', to:{learn:'lightning'}}`. What was learnt is forgotten when the game ends.
+
+### Shapes
+
+A `model` is up to 24 simple solids, as in [games.md](games.md). `{"part":"egg","at":[0,0,1],"size":2}` puts in another thing's model, so a wheel or an egg is written once.
+
+A `body` is a list of rows along the spine and the engine does the rest: skin, legs, gaits, eating and lying down. Metres, x forward, z up, feet on 0.
+
+- `gait` (`hoof`, `paw`, `pace`, `lumber`, `hop`, `scurry`), `trunk` and `neck` rows `[x, z, half width, height above, height below]`
+- `legs`: `hind`, and `fore` for four legs. `at` is the hip, `bones` the three lengths, `wide` five half widths
+- `tail`, `head` with `skull` rows, `eyes`, `ears` and `nose`
+- `coat`: `skin` (`fur`, `scales`, `feathers`, `smooth`), a colour and up to 16 `layers` of paint, plain or in `stripes`, `spots` or `mottle`
+- `grow`: horns, plates, spikes, clubs and fans on the body, head or tail, at most 72 in all
+
+See it from every side with `node source/fauna-sheet.mjs --body public/casts/dinosaurs.json#raptor`.
+
+## The tables
+
+`drizzle/0009_casts.sql`, written only by `worker/casts.js`.
+
+| Table | One row for each | Found by index through |
+| --- | --- | --- |
+| `casts` | Cast: name, author, reports, key | id, newest |
+| `cast_things` | Thing, with its full record in `data` | cast and id, `type`, `eco_group`, `kind`, `is_a` (type parent), `part_of` |
+| `cast_categories` | Category of a thing | category, cast |
+| `cast_uses` | Part or ability that a thing uses | whole, part |
+| `cast_games` | Public game that uses a cast | game, cast |
+
+`data` is the record as it was written. The other columns are copies for looking things up and hold the inherited values. `source/test-cast-tables.mjs` fails when a lookup reads a whole table, so a new question needs its index in the same change.
+
+Tables are made on first use. A new one needs a numbered file in `drizzle/`, `IF NOT EXISTS`, its indexes, and a line in this guide. Changing a table that players' data is in needs Nathan's yes first.
+
+## Tests
+
+`node source/test-casts.mjs` (checks, types, skills, minds, work limit), `node source/test-cast-tables.mjs` (tables, API, indexes) and `node source/test-one-offs.mjs` (nothing new outside the records).

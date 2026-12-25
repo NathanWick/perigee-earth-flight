@@ -978,6 +978,7 @@ const pad=(()=>{
    return menu===true?undefined:menu
   }
   if(globalThis.games?.penned){
+   if(games.pad(pressed))return {x:0,y:0,look:0,pitch:0,lift:0,boost:false,quick:false}
    if(pressed[0])leap()
    if(pressed[6]&&trail.rifle)giants.zoom(true,'pad')
    if(pressed[7])trail.press('pad')
