@@ -37,8 +37,10 @@ globalThis.castSkills=(()=>{
   place:{name:'Place',about:'Lays what it carries into something it builds',settings:{seconds:n(1,600,35)}}}
  const near=['prey','hunter','friend','player','anyone']
  // The words a habit may use: what each takes, with its limits.
- const verbs={harm:n(0,1000),push:n(0,30),leap:n(0,25),beam:color(),scare:n(1,60),gather:n(1,60),heal:n(0,500),blast:n(1,20),voice:{flag:true},learn:{ability:true},forget:{ability:true}}
- const extra={beam:{jagged:{flag:true}},scare:{around:n(1,60)},gather:{around:n(1,200)},blast:{damage:n(0,1000)}}
+ const verbs={harm:n(0,1000),push:n(0,30),leap:n(0,25),beam:color(),scare:n(1,60),gather:n(1,60),heal:n(0,500),blast:n(1,20),voice:{flag:true},learn:{ability:true},forget:{ability:true},strike:{force:true},spawn:{kind:true}}
+ const extra={beam:{jagged:{flag:true}},scare:{around:n(1,60)},gather:{around:n(1,200)},blast:{damage:n(0,1000)},strike:{power:n(1,5),ring:n(0,400),life:n(5,600)},spawn:{count:n(1,6)}}
+ // The forces of nature by name, the same list as `strikes` in game-check.js.
+ const forces=['meteor','nuclear burst','volcano','fire','tsunami','tornado','earthquake','haboob','meteor shower','avalanche','mudslide','hurricane','flood','rain','thunderstorm']
  // The ones that need somebody to do it to.
  const aimed=['harm','push','leap','beam']
  const hex=/^#[0-9a-f]{6}$/i
@@ -47,6 +49,8 @@ globalThis.castSkills=(()=>{
   if(typeof v==='string'&&v[0]==='@'){const s=settings?.[v.slice(1)];return !s?v+' is not a setting of this ability':!!q.color!==!!s.color?v+' is the wrong sort of setting':''}
   if(q.color)return typeof v==='string'&&hex.test(v)?'':'must be a colour such as #bfe6ff'
   if(q.flag)return typeof v==='boolean'?'':'must be true or false'
+  if(q.force)return forces.includes(v)?'':'must be one of '+forces.join(', ')
+  if(q.kind)return typeof v==='string'&&/^[A-Za-z][A-Za-z0-9]{0,23}$/.test(v)?'':'must be the name of a kind in the game'
   if(q.ability)return typeof v==='string'&&/^[a-z][A-Za-z0-9]{0,23}$/.test(v)?'':'must be the name of an ability'
   return Number.isFinite(v)&&v>=q.lo&&v<=q.hi?'':'must be a number from '+q.lo+' to '+q.hi
  }
@@ -124,5 +128,5 @@ globalThis.castSkills=(()=>{
   }
   return {step,get spent(){return spent},get behind(){return behind}}
  }
- return {abilities,crafts,near,verbs,check,checkSettings,fit,runner}
+ return {abilities,crafts,near,verbs,forces,check,checkSettings,fit,runner}
 })()

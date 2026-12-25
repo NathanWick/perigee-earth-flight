@@ -984,7 +984,7 @@ const twisterPath={life:900,weak:150,passed:-1e9}
 // are those of weather::cycloneWind in source/storms.h.
 const cyclonePath={eye:150,wall:260,reach:1900,life:600,grow:28,fade:110,
  speed:power=>4.2+.35*power,
- strength(age){return sat(age/this.grow)*sat((this.life-age)/this.fade)},
+ strength(age,life=this.life){return sat(age/this.grow)*sat((life-age)/Math.min(this.fade,life/3))},
  // Cover and rain over a place this far from the middle.
  sky(d,power,strength){
   const wet=smooth(.55*this.eye,this.wall,d)*smooth(this.reach,.6*this.reach,d)
