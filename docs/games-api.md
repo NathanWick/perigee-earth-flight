@@ -78,7 +78,7 @@ Then write the place into the game:
 - The game opens in a world of its own that is new, and nobody's save is touched. Houses that players built are not there.
 - Choose a start on dry land unless the player should swim. The middle of a river is water, and `look` shows the banks.
 - Heights and rivers are those of the game and can differ a little from other maps. <!--origin-->/?game=draft opens the draft of the page, so look at the real thing before you publish.
-- New pictures are limited to 80 a day for each connection and questions to 600. The same address again is free, and the page has no limit.
+- New pictures are limited to 60 a day for each connection and questions to 400. The same address again is free, and the page has no limit.
 
 ## A small game with its own model
 

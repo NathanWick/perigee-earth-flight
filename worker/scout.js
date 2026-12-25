@@ -4,8 +4,10 @@
 import module from '../public/scout.wasm'
 import {createScout,png,searches} from '../public/scout-core.js'
 import {reply,no,cors,visitor} from './public-games.js'
-// New pictures cost computing time. The same one again comes from the cache.
-export const limits={pictures:80,questions:600,everyonePictures:500,everyoneQuestions:6000}
+// New pictures cost computing time (about 2 seconds), and so does reading the
+// land after a pause (`opens`, about 3). Together these stay well inside what
+// the Cloudflare plan includes. The same question again comes from the cache.
+export const limits={pictures:60,questions:400,everyonePictures:200,everyoneQuestions:2000,opens:200}
 let ready,tables
 async function open(assets,origin){
  const file=async name=>{
@@ -75,6 +77,7 @@ export async function scoutWorld(req,env,schema,version,ctx,now=Date.now()){
   const {who,today,within}=await visitor(req,env.DB,now),sort=picture?'pictures':'questions'
   if(!await within('look-'+sort+':'+who,limits[sort]))return no(429,'That’s '+limits[sort]+' new '+sort+' today. '+(picture?'Questions with look, find and river still work, and '+origin+'/games/scout draws pictures without a limit.':'Try again tomorrow.'))
   if(!await within('look-'+sort+':all:'+today,limits[picture?'everyonePictures':'everyoneQuestions']))return no(429,'Too many people are looking today. '+origin+'/games/scout still works, because it runs in your browser.')
+  if(!ready&&!await within('look-opens:all:'+today,limits.opens))return no(429,'The land was looked at a lot today. '+origin+'/games/scout still works, because it runs in your browser.')
  }
  ready??=open(env.ASSETS,origin)
  let scout;try{scout=await ready}catch(e){ready=undefined;console.error(e);return no(503,'The land can’t be read right now.')}

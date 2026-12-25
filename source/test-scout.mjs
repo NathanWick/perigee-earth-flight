@@ -60,7 +60,7 @@ assert.equal((await ask('/nothing'))[0],404);assert.equal((await ask('/look?at=1
  limits.questions=2
  assert.deepEqual([(await from('10.0.0.1')).status,(await from('10.0.0.1')).status,(await from('10.0.0.1')).status,(await from('10.0.0.2')).status],[200,200,429,200]);limits.questions=was
 }
-assert.throws(()=>pair('1,2,3'));assert(limits.pictures<=100&&limits.everyonePictures<=500,'pictures cost computing time: ask Nathan first')
+assert.throws(()=>pair('1,2,3'));assert(limits.pictures<=100&&limits.everyonePictures<=200&&limits.opens<=200,'pictures cost computing time: ask Nathan first')
 
 // ---- A place in a game -----------------------------------------------------
 const at=gorges[0].at,down=scout.river(...at,2).points.at(-1).at
