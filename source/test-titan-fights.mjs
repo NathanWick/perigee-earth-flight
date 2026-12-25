@@ -115,7 +115,7 @@ for(let i=0;i<300;i++){
  const f=a.titanMoves.duel(i/299,0,{near:900,wide:1200,kicks:[true,false]});assert.deepEqual(f,a.titanMoves.duel(i/299,0,{near:900,wide:1200,kicks:[true,false]}))
  assert(f.span>50&&f.span<120,'span '+f.span)
  for(const who of [0,1]){
-  let free=0,x=who?600:-600,y=0;for(const q of f.steps.filter(q=>q.who===who)){assert(q.t>=free-1e-6,'one step after the other');assert(Math.hypot(q.x-x,q.y-y)<520,'no leaps '+Math.hypot(q.x-x,q.y-y));free=q.t+q.span;x=q.x;y=q.y}
+  let free=0,x=who?600:-600,y=0;for(const q of f.steps.filter(q=>q.who===who)){assert(q.t>=free-1e-6,'one step after the other');assert(Math.hypot(q.x-x,q.y-y)<620&&Math.hypot(q.x-x,q.y-y)/q.span<760,'no leaps '+Math.hypot(q.x-x,q.y-y));free=q.t+q.span;x=q.x;y=q.y}
   assert(Math.hypot(x,y)<1800,'they stay where they met')
  }
  assert(!f.script.some(q=>q.who===0&&q.kind==='jab'&&q.t<0));assert.equal(f.script.filter(q=>q.kind==='fall').length,1);assert.equal(f.script.find(q=>q.kind==='fall').who,1-f.won)

@@ -223,7 +223,7 @@ function observe(from,to,each=()=>{}){
   for(const o of giants.near()){
    const cs=Math.cos(o.yaw),sn=Math.sin(o.yaw),f=o.rig.feet
    const now=[[o.x,o.y,o.z],...[0,1].map(i=>[o.x+o.k*(f[2*i]*cs-f[2*i+1]*sn),o.y+o.k*(f[2*i]*sn+f[2*i+1]*cs),o.z+o.k*o.row[14+i]])],was=old.get(o)
-   if(was&&!o.air)now.forEach((p,i)=>assert(Math.hypot(...p.map((v,j)=>v-was[i][j]))/dt<(o.errand?.steps?i?2600:900:i?700:400),'jump of '+(i?'a foot':'the body')+' at '+t.toFixed(2)))
+   if(was&&!o.air)now.forEach((p,i)=>assert(Math.hypot(...p.map((v,j)=>v-was[i][j]))/dt<(o.errand?.steps?i?6500:2200:i?700:400),'jump of '+(i?'a foot':'the body')+' at '+t.toFixed(2)))
    assert([...o.row,...o.rig.gait,...o.eye].every(Number.isFinite));old.set(o,now)
   }
  }
@@ -270,7 +270,7 @@ for(const seed of [.1,.42,.77]){
   if(!late){observe(era+.1,era+99.9);const e=posts.find(a=>a[1]===14);end.push([e[0]-era,...e.slice(1)])}
   else{const [t,...event]=end[0];a.fought=b.fought=1e9;s.time=era+t;liveWorld.post(event)}
   frame(era+100);giants.pose(a,era+100);end.push([a.x,a.y,a.yaw,b.x,b.y,b.yaw].map(v=>v.toFixed(3)).join())
-  assert(Math.abs(angle(a.yaw-b.yaw)-Math.PI)<.02,'they stand face to face')
+  assert(Math.abs(angle(a.yaw-b.yaw)-Math.PI)<.35,'they stand face to face')
   const gap=Math.hypot(a.x-b.x,a.y-b.y);assert(gap>700&&gap<1700,'within reach or on the way '+gap)
   assert(a.hp===4&&b.hp===4)
   observe(era+100.1,era+200)

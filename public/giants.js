@@ -160,7 +160,8 @@ const giants=(()=>{
    if(q<p.end){
     if(p.steps&&q>=p.arrive)return {...p.steps.at(t),place:p.place,lap:0,errand:p,standing:true}
     const [e,rate]=q<p.arrive?p.go.at(q-p.start):[p.to-p.from,0],at=p.from+e
-    return {...p.place(at),e:at,rate,place:p.place,lap:0,errand:p,standing:q>=p.arrive}
+    // Until the first step it stands where it stood, between its soles.
+    return {...(at>p.from?p.place(at):p.base),e:at,rate,place:p.place,lap:0,errand:p,standing:q>=p.arrive}
    }
    p.back??=homeward(o,p)
    if(q<p.done){
@@ -173,8 +174,8 @@ const giants=(()=>{
  }
  // Walk along a line in whole strides, no longer than its legs allow. Ends on
  // both feet when `flat`.
- function strides(line,from,lead,v0,v1,flat,longest){
-  for(let n=flat?Math.ceil(2*(from+lead+.6))/2:from+lead+.75,i=0;i<240;i++,n+=flat?.5:.25){
+ function strides(line,from,lead,v0,v1,flat,longest,brake=1){
+  for(let n=flat?Math.ceil(2*(from+lead+.6*brake))/2:from+lead+.75,i=0;i<240;i++,n+=flat?.5:.25){
    const l=bySpan(line.length,v0,v1,n-from-lead)
    if(l.cruise<=longest)return {to:n,law:l}
   }
@@ -194,10 +195,10 @@ const giants=(()=>{
   for(let j=2;j<=16;j++){
    const d=route+j*.5,leg=Math.floor(d/span),at=point(o,d)
    if(!small(o)&&((leg%legs)+legs)%legs===3&&d-leg*span>.6&&j<16)continue
-   const line=p.along?{length:L*(d-p.halt),at:s=>point(o,p.halt+s/L)}:track([from.x,from.y,from.b],[at.x,at.y,at.b],tight(o))
-   if(p.along&&d-p.halt<1.2)continue
+   const line=p.along&&!p.steps?{length:L*(d-p.halt),at:s=>point(o,p.halt+s/L)}:track([from.x,from.y,from.b],[at.x,at.y,at.b],tight(o))
+   if(p.along&&!p.steps&&d-p.halt<1.2)continue
    if(!best||line.length<best.line.length)best={d,line}
-   if(p.along)break
+   if(p.along&&!p.steps)break
   }
   const {d,line}=best,a=hourOf(p.clock,d),v1=(travel(a+.02)-travel(a))/.02*rate,frac=d-Math.floor(d)
   // The count at the end has to match the route's, whole strides apart.
@@ -215,26 +216,26 @@ const giants=(()=>{
  function halting(o,t){const w=whereabouts(o,t);return w.place(w.e+(pacing(o,t,w)>.01?.97:0))}
  // Set off at a time. `goal` is where to stand and which way to look, one of
  // several to choose from, or null to stop where the next steps end.
- function setOff(o,t,goals,{hold,hurry=1,...more}){
+ function setOff(o,t,goals,{hold,hurry=1,brake=1,...more}){
   const w=whereabouts(o,t),e0=w.e,pace=(o.pace??1)*hurry,L=stretch(o)
-  const moving=pacing(o,t,w),lead=moving>.01?.35:0
-  const a=w.place(e0+lead),b=w.place(e0+lead+.02),v0=lead?Math.hypot(b.x-a.x,b.y-a.y)/.02:0
+  const moving=pacing(o,t,w),lead=moving>.01?.35*brake:0
+  const base={x:w.x,y:w.y,b:w.b},a=lead?w.place(e0+lead):base,b=w.place(e0+lead+.02),v0=lead?Math.hypot(b.x-a.x,b.y-a.y)/.02:0
   let line=null
   if(goals)for(const g of goals){
    const way=track([a.x,a.y,a.b],g,tight(o))
    if(way.length>=v0*.75&&(!line||way.length<line.length))line=way
   }
   const along=!line
-  if(along)line=moving>.01?{length:.62*Math.max(v0,1),at:s=>w.place(e0+lead+s/Math.max(v0,1))}:{length:0,at:()=>a}
+  if(along)line=moving>.01?{length:.62*brake*Math.max(v0,1),at:s=>w.place(e0+lead+s/Math.max(v0,1))}:{length:0,at:()=>a}
   let to=e0,walk=null
-  if(line.length>1){const s=strides(line,e0,lead,v0,0,true,1.04*L*(hurry>1?1.05:1));to=s.to;walk=s.law}
+  if(line.length>1){const s=strides(line,e0,lead,v0,0,true,1.04*L*(hurry>1?1.05:1),brake);to=s.to;walk=s.law}
   else if(!lead)to=e0
   if(o.stance)o.was={t,posture:o.stance}
   const start=steady(o,t),go=byPace(Math.max(1e-4,to-e0),moving,cruise*pace,0,3.4)
   const old=o.errand&&t>=o.errand.at&&steady(o,t)<(o.errand.done??Infinity)?o.errand:null
   const arrive=to===e0?start:start+go.span
-  o.errand={...more,at:t,start,from:e0,to,go,arrive,end:arrive+hold,done:Infinity,pace,along:along&&!old,
-   clock:old?old.clock:clock(o,t),halt:e0+lead+(walk?.62:0),place:e=>e<=e0+lead||!walk?w.place(Math.min(e,walk?e:e0)):line.at(walk.at(e-e0-lead)[0])}
+  o.errand={...more,at:t,start,base,from:e0,to,go,arrive,end:arrive+hold,done:Infinity,pace,along:along&&!old,
+   clock:old?old.clock:clock(o,t),halt:e0+lead+(walk?.62*brake:0),place:e=>e<=e0+lead||!walk?w.place(Math.min(e,walk?e:e0)):line.at(walk.at(e-e0-lead)[0])}
   // Strides counted by the errand before stay counted.
   o.lap=0
   return o.errand
@@ -309,7 +310,8 @@ const giants=(()=>{
   r.soles[i*4]=wrap(l.b+wrap(h.b-l.b)*u-o.yaw)*(1-tuck)
   r.soles[i*4+1]=mix(mix(l.pitch,h.pitch,u)-roll,far?-.41:.23,tuck)
   r.soles[i*4+2]=mix(l.roll,h.roll,u)*(1-tuck)
-  leg.lift=4*u*(1-u)*(82+Math.abs(l.h-h.h)*.4/o.k)*(1-tuck)+(far?73:109)*tuck
+  // A short step stays low.
+  leg.lift=4*u*(1-u)*(82*Math.min(1,.3+Math.hypot(h.x-l.x,h.y-l.y)/(400*o.k))+Math.abs(l.h-h.h)*.4/o.k)*(1-tuck)+(far?73:109)*tuck
   return mix(l.h,h.h,u)
  }
  // One that doesn't walk: its own file sets where it is and how it holds itself.
@@ -929,7 +931,7 @@ const giants=(()=>{
    const here=small(o)||left>gap*(kind==='look'?.88:.72)&&left<gap*1.12&&Math.abs(wrap(Math.atan2(dy,dx)-end.b))<.5
    if(foe&&left<1.6*gap&&!small(o)){
     // Close already: it turns on the spot and steps up to its fists' reach.
-    const p=setOff(o,t,null,{kind,hold:0,who:event.author,target:[x,y,z],foe:foe.id}),w=p.place(p.to),way=Math.atan2(y-w.y,x-w.x),turn=wrap(way-w.b),far=Math.hypot(x-w.x,y-w.y)-gap*o.k,n=Math.max(1,Math.ceil(Math.max(Math.abs(turn)/.7,Math.abs(far)/(260*o.k)))),from=t+p.arrive-p.start+.05
+    const p=setOff(o,t,null,{kind,hold:0,hurry:1.7,brake:.45,who:event.author,target:[x,y,z],foe:foe.id}),w=p.to>p.from?p.place(p.to):p.base,way=Math.atan2(y-w.y,x-w.x),turn=wrap(way-w.b),far=Math.hypot(x-w.x,y-w.y)-gap*o.k,n=Math.max(1,Math.ceil(Math.max(Math.abs(turn)/.7,Math.abs(far)/(260*o.k)))),from=t+p.arrive-p.start+.05
     tread(o,p,[...Array(n)].map((_,i)=>({t:from+.75*i,span:.7,x:w.x+far*(i+1)/n*Math.cos(way),y:w.y+far*(i+1)/n*Math.sin(way),b:w.b+turn*(i+1)/n})))
     p.ready=p.arrive+.75*n;p.end=p.ready+9;return
    }
@@ -1047,7 +1049,7 @@ const giants=(()=>{
  // Where it has walked to it goes on in steps to any side: `rows` for
  // titanMoves.footwork.
  function tread(o,p,rows){
-  const from={...p.place(p.to),e:p.to},walk=p.place
+  const from={...(p.to>p.from?p.place(p.to):p.base),e:p.to},walk=p.place
   p.steps=titanMoves.footwork(rows,from,o.k);p.place=c=>p.steps.sole(c)||walk(c);p.to=p.steps.end.e
  }
  // Two of them walk up to each other. Rivals fight it out, friends greet each
@@ -1118,9 +1120,15 @@ const giants=(()=>{
   const ship=canFly(),eye=ship?pilot():[x,y,camera.z],ground=ship?eye:[x,y,m.terrainLevel(x,y)]
   for(const o of [...near,...buried])if(o.mover&&o.hp)o.mover.wish?.(o,t,{x,y,ship,eye,ground},G)
   if(!s.walk&&!ship&&!s.rover)return
-  // Struck by the Titan this player rides, another one answers in kind.
+  // A Titan on its way doesn't walk into the one this player rides: it stops
+  // before it, eye to eye, for as long as that one is in its way. Struck by it, it answers in kind.
+  const walks=o=>pacing(o,t,whereabouts(o,t))>.01&&!(busy(o,t)&&(o.errand.steps||o.errand.foe===driven.id))
+  const done=o=>busy(o,t)&&o.errand.foe===driven.id&&o.errand.ready&&(steady(o,t)>o.errand.end-3||steady(o,t)>o.errand.ready+.6&&Math.abs(Math.hypot(o.x-driven.x,o.y-driven.y)/closest(o,driven)-1)>.12)
+  if(driven&&!driven.mover)for(const o of near)if(o!==driven&&able(o)&&(walks(o)||done(o))){
+   const [u,v]=around(o,driven.x,driven.y,0);if(Math.hypot(u,v)*o.k<1.6*closest(o,driven)&&u>0&&Math.abs(v)<1.1*u)ask(o,'hunt',[driven.x,driven.y,m.terrainLevel(driven.x,driven.y)],driven.id)
+  }
   if(driven&&!driven.mover)for(const o of near){
-   const q=o.rival;if(o===driven||!o.hp||o.mover||small(o)||q?.id!==driven.id||t>q.until||locked(o,t)||t<(o.spent||0))continue
+   const q=o.rival;if(o===driven||!o.hp||o.mover||small(o)||q?.id!==driven.id||t>q.until||locked(o,t)||t<(o.spent||0)||walks(o))continue
    const last=lastBlow(o);if(last&&t<last.t+moveKinds[last.kind].end+.5)continue
    const to=chest(driven),at=around(o,...to),far=Math.hypot(at[0],at[1])*o.k,r=Math.random();if(far>5000*o.k)continue
    if(far>1.16*closest(o,driven)||Math.abs(Math.atan2(at[1],at[0]))>.5){if(!(busy(o,t)&&o.errand.kind==='hunt'&&!o.errand.leaving&&steady(o,t)<(o.errand.ready??o.errand.arrive)+1)){o.spent=t+1;ask(o,'hunt',[driven.x,driven.y,m.terrainLevel(driven.x,driven.y)],driven.id)}}
@@ -1865,7 +1873,7 @@ const giants=(()=>{
    const own=o.mover.reins?.(o,G);if(!own)return null
    driven=o;return {name:o.name,...own,off(){driven=null;own.off?.()}}
   }
-  let sent=-1e9,way=null,go=0,asked=-1e9,struck=-1e9,rest=0,first=true,turned=0,seenAt=0
+  let sent=-1e9,way=null,go=0,asked=-1e9,struck=-1e9,rest=0,first=true,swing=0
   const t0=()=>liveWorld.now()
   const passenger=()=>{
    if(!o.palm||typeof peers==='undefined')return false
@@ -1883,10 +1891,17 @@ const giants=(()=>{
     if(!o.hp)return false
     if(by!=null&&by!==pilotId){notify(o.name+' already has a rider');return false}
     const f=input.forward||0,l=input.side||0,push=Math.min(1,Math.hypot(f,l))
+    // From behind, its own back would hide another Titan before it. The view
+    // swings to their side and back again after; ahead stays ahead, and the
+    // player can still look anywhere.
+    const swung=swing;swing+=((s.third&&rivalBefore(o,1.5)?1.25:0)-swing)*(1-Math.exp(-Math.min(.3,dt)*1.6));s.yaw=wrap(s.yaw+swing-swung)
     // The way on the chart: ahead is where the player looks.
-    let want=push>.15&&t>rest?Math.PI/2-(s.yaw+Math.atan2(l,f)):null
-    // Not into another one.
-    if(want!=null&&near.some(q=>q!==o&&q.hp&&!q.mover&&!small(q)&&Math.hypot(q.x-o.x,q.y-o.y)<1.04*closest(o,q)&&Math.cos(Math.atan2(q.y-o.y,q.x-o.x)-want)>.35&&Math.cos(Math.atan2(q.y-o.y,q.x-o.x)-o.yaw)>0))want=null
+    let want=push>.15&&t>rest?Math.PI/2-(s.yaw-swing+Math.atan2(l,f)):null
+    // Not into another one: the steps it is in still carry it on.
+    if(want!=null){const e=halting(o,t);if(near.some(q=>{
+     if(q===o||!q.hp||q.mover||small(q))return false
+     const a=q.x-o.x,b=q.y-o.y,w=closest(o,q);return (Math.hypot(a,b)<1.04*w||Math.hypot(q.x-e.x,q.y-e.y)<.88*w)&&Math.cos(Math.atan2(b,a)-want)>.35&&Math.cos(Math.atan2(b,a)-o.yaw)>0
+    }))want=null}
     const pace=want==null?0:Math.round((input.boost?.2:mix(.075,.135,push))*60)/60
     const off=want==null?0:way==null?9:Math.abs(wrap(want-way))
     const gap=t-sent
@@ -1905,7 +1920,7 @@ const giants=(()=>{
     if(foe)return liveWorld.post([14,o.id,WANTS.indexOf(kind==='hammer'?'punch':kind==='sweep'?'hook':'slam'),...chest(foe),foe.id])
     // Both feet stay down while one of them, or both fists, come down.
     if(kind!=='hammer'&&kind!=='sweep'){rest=t+4;if(go){go=0;post()}}
-    liveWorld.post([14,o.id,WANTS.indexOf(kind),...aimed(o,kind),0])
+    liveWorld.post([14,o.id,WANTS.indexOf(kind),...aimed(o,kind,swing),0])
    },
    call(){voice(o,camera?.x??o.x,camera?.y??o.y,300,1.4)},
    off(){driven=null;go=0;if(o.hp&&ridden(o,t0())===pilotId)post(true)},
@@ -1913,14 +1928,14 @@ const giants=(()=>{
    lens(p,third,eye){
     const [x,y]=alpine.local(p),k=o.k,f=p.basis[2],cs=Math.cos(o.yaw),sn=Math.sin(o.yaw)
     if(!third)return [o.face[0]+118*k*cs-x,o.face[1]+118*k*sn-y,o.face[2]+20*k-eye]
-    const far=1850*k*Math.max(.6,Math.min(1.7,(s.walkDistance||3.75)/3.75)),n=Math.hypot(f[0],f[1])||1
-    // Over the right shoulder, so that its own back is not in the way.
-    // Face to face with another Titan it swings out to show both.
-    const now=t0(),foe=rivalBefore(o,1.5);turned+=((foe?1:0)-turned)*(1-Math.exp(-Math.min(.3,Math.max(0,now-seenAt))*1.6));seenAt=now
-    const out=smooth(0,1,turned),off=mix(120,-620*Math.min(1,.62*W/H),out)*k
-    const a=o.x-far*f[0]+off*f[1]/n,b=o.y-far*f[1]-off*f[0]/n
-    let z=o.z+mix(610,900,out)*k-far*f[2]
-    for(const u of [0,.3,.6])z=Math.max(z,m.terrainLevel(mix(a,o.x,u),mix(b,o.y,u))+45*k)
+    // Over the right shoulder, so that its own back is not in the way. With
+    // another Titan before it, on the middle of the two, further off when the
+    // screen is narrow.
+    const two=smooth(0,1,swing/1.25),mid=two*480*k,x0=o.x+mid*cs,y0=o.y+mid*sn
+    const far=mix(1850,1850*Math.max(1,Math.min(1.7,1.1*H/W)),two)*k*Math.max(.6,Math.min(1.7,(s.walkDistance||3.75)/3.75)),n=Math.hypot(f[0],f[1])||1,off=120*(1-two)*k
+    const a=x0-far*f[0]+off*f[1]/n,b=y0-far*f[1]-off*f[0]/n
+    let z=o.z+mix(610,680,two)*k-far*f[2]
+    for(const u of [0,.3,.6])z=Math.max(z,m.terrainLevel(mix(a,x0,u),mix(b,y0,u))+45*k)
     return [a-x,b-y,z-eye]
    }
   }
@@ -1935,8 +1950,8 @@ const giants=(()=>{
   return best
  }
  // What it strikes: the ground the player looks at, as far as its arms go.
- function aimed(o,kind){
-  const a=Math.max(-1,Math.min(1,wrap(Math.PI/2-s.yaw-o.yaw)))+o.yaw
+ function aimed(o,kind,swing=0){
+  const a=Math.max(-1,Math.min(1,wrap(Math.PI/2-s.yaw+swing-o.yaw)))+o.yaw
   const down=Math.max(.05,s.tilt+.12),far=(kind==='stomp'?250:Math.max(300,Math.min(560,700-560*down)))*o.k
   const x=o.x+far*Math.cos(a),y=o.y+far*Math.sin(a);return [x,y,m.terrainLevel(x,y)]
  }

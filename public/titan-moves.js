@@ -427,7 +427,7 @@ globalThis.titanMoves=(()=>{
   // slips away or takes it, and gives ground. The last one may be `heavy`.
   const attack=(by,list,heavy,luck=.45)=>{
    const foe=1-by;let side=roll()<.5?1:-1
-   const lunge=.62,first=kinds[list[0]].hit
+   const lunge=Math.max(.72,(apart()-near)/600),first=kinds[list[0]].hit
    go(t,lunge,pair(by,along(by,apart()-near),null));t+=Math.max(.1,lunge-first+.05)
    let hit=t+first,open=true
    list.forEach((kind,i)=>{
@@ -438,11 +438,11 @@ globalThis.titanMoves=(()=>{
     else put(foe,big?'reel':'flinch',hit-.02,{side,blow:kind,power:big?1.1:kind==='jab'?.65:1})
     open=!!safe
     // Every second blow drives it back a step, and the other one follows.
-    if(!last&&i%2){const d=70+50*roll();go(hit+.04,.52,pair(by,along(by,d),along(foe,-d)))}
+    if(!last&&i%2){const d=70+50*roll();go(hit+.04,.62,pair(by,along(by,d),along(foe,-d)))}
    })
    t=hit;return open
   }
-  const stagger=(who,far,steps=2)=>{for(let i=0;i<steps;i++)t=go(t+.05,.55,pair(who,along(who,-far/steps,(roll()-.5)*70),null))}
+  const stagger=(who,far,steps=2)=>{for(let i=0;i<steps;i++)t=go(t+.05,.66,pair(who,along(who,-far/steps,(roll()-.5)*70),null))}
   const apartAgain=()=>{const d=(wide-apart())/2;t=go(t+.25,.8,[along(0,-d),along(1,-d)])+.1}
   const pick=(by,big)=>{const l=combos[Math.floor(roll()*combos.length)].map(k=>k==='kick'&&!kicks[by]?'cross':k);return big?[...l.slice(0,3),['upper','hook','slam'][Math.floor(3*roll())]]:l}
 
