@@ -161,10 +161,10 @@ void eyes(V at,float wide,float high,float out,V glow,float lid,float keen){
   V e=at+axisY*(a*out)+axisX*(7*keen);
   if(keen>.02f){
    glow=mix(glow,V{255,236,190},.12f*keen);
-   jewel(e+axisX*15,{5,wide*.24f*keen*lid,wide*.24f*keen*lid},rgb(0x070505),wide>10?12:8);
+   jewel(e+axisX*11.5f,{5,wide*.24f*keen*lid,wide*.24f*keen*lid},rgb(0x070505),wide>10?12:8);
   }
   jewel(e,{mn(13,wide*.7f),wide,2+high*lid},glow,wide>10?14:8);
-  jewel(e+axisX*8+axisY*(a*-3*(1-keen)),{wide>10?10.f:7.f,wide*.5f,1+high*.62f*lid},mix(glow,V{255,255,255},.72f),wide>10?14:7);
+  jewel(e+axisX*6.5f+axisY*(a*-3*(1-keen)),{8,wide*.5f,1+high*.62f*lid},mix(glow,V{255,255,255},.72f),wide>10?14:7);
  }
 }
 // Lengths of the neck with a gap or a fold between them. `part` draws one from
