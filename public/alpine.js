@@ -1555,7 +1555,7 @@ const alpine=(()=>{
   function treeScene(p,x,y,w,h){
    const u=cityFrameNow||cityScene(p,x,y,w,h),storm=config[134]?.5+.25*(config[244]||1):0
    return {...u,shocks:0,shock,pixels:steady(overhead.active?overhead.height:h)/p.fov,level:earthBoot.state.level,reach:m.standReach(),
-    wind:[.83,.56,Math.min(1.8,.32+.75*p.weather[1]+storm),p.time%3600]}
+    wind:globalThis.breeze?.leaves(p.weather[1],storm,p.time)??[.83,.56,Math.min(1.8,.32+.75*p.weather[1]+storm),p.time%3600]}
   }
   // The outline of a standing tree comes from its own model.
   function outlineTree(x,y,w,h){
@@ -3504,6 +3504,7 @@ const alpine=(()=>{
   // How fast the hands move what they hold, once the tool is decided.
   const load=globalThis.fieldItems?.heldWeight||things.gear[config[182]?100:Math.trunc(config[248])]
   avatar[68]=load?things.heave(load):0
+  globalThis.breeze?.pose(avatar,s.yaw+avatar[11])
  }
  function posture({lens,hop,fly,cruise,pitch,speed,sitting,useReach,useHand,boots,hold,turn,drop,crouch},off){
   avatar[40]=(globalThis.pilotStyle||0)+(globalThis.pilotSkin||0)/16
@@ -3942,6 +3943,7 @@ const alpine=(()=>{
   if(typeof fieldcraft!=='undefined')fieldcraft.haulHands?.()
   if(p.walk&&!p.swim&&p.body===(globalThis.groundId||0)&&!s.scoped&&!s.climb&&typeof fieldcraft!=='undefined'&&fieldcraft.snake&&config[248]!==13)config[248]=6
   globalThis.garden?.hands?.(config)
+  if(globalThis.breeze)m.rainWind?.(...breeze.rainWind(s))
   if(typeof liveWorld!=='undefined')liveWorld.animals()
   if(typeof giants!=='undefined'){
    const sample=typeof costScope!=='undefined'&&costScope.on,at=sample?performance.now():0

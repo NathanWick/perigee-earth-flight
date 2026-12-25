@@ -233,7 +233,8 @@ void draw(const Look &l,int i,int kind,const float *pose,float cycle,float x,flo
  const float bob=.040f*pace*pace-.030f*gait+.010f*breath-.300f*duck-.018f*brace+.075f*hop-.030f*thud;
  V hip=root0.at(-.050f*step+.036f*lean,-.030f-.05f*duck,.835f+bob);
  const float stoop=.17f+.10f*gait+.30f*duck-.20f*cheer+.05f*thud;
- V spine=norm(u+f*stoop+r*(.045f*lean-.060f*step));
+ const weather::Felt air=fallen||d>45?weather::Felt{}:weather::felt(x,y,z);
+ V spine=norm(u+f*stoop+r*(.045f*lean-.060f*step)-air.way*(air.push*(.24f+.05f*sin1(t*1.9f+own))));
  const float turn=-.24f*pace+.07f*lean;
  V side=norm(r*cos1(turn)+f*sin1(turn));
  Frame b={hip,{},norm(cross(spine,side)),spine,s};b.r=norm(cross(b.f,spine));
@@ -314,7 +315,8 @@ void draw(const Look &l,int i,int kind,const float *pose,float cycle,float x,flo
  });
  if(fine)people::sheet(b,people::passing,2,6,{0,0,.4f},[&](int i,int j,V &c,float){
   float v=j/6.f;c=scarf*(i==1?1.05f:.88f);
-  return V{-.11f+(i-1)*(.070f+.030f*v)+.05f*v*sin1(t*1.9f+v*3),-.265f-.075f*v-.10f*gait*v-.02f*(i==1),.570f-.46f*v+.10f*gait*v};
+  const V fly=V{dot(air.way,norm(b.r)),dot(air.way,norm(b.f)),.55f+.22f*sin1(t*9+v*5)}*(air.cloth*.52f*v*v);
+  return fly+V{-.11f+(i-1)*(.070f+.030f*v)+.05f*v*sin1(t*1.9f+v*3),-.265f-.075f*v-.10f*gait*v-.02f*(i==1),.570f-.46f*v+.10f*gait*v};
  },false);
  // The head leads. It tips and turns further than a person's would.
  Frame g;g.s=s*.94f;g.p=b.at(0,.150f+.03f*duck+.02f*thud,.845f-.05f*duck+.006f*breath);

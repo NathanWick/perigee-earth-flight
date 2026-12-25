@@ -666,7 +666,7 @@ function draw(){
  alpine.suitLayer(fresh,alpha,ctx,W,H)
  // A photo keeps the scene and the weather, without labels or the HUD.
  if(globalThis.pocketPhone?.shooting){
-  precipitation(ctx,p,W,H,s.v);globalThis.atmosphere?.lens?.(ctx,p,W,H)
+  globalThis.breeze?.draw(p,ctx,W,H);precipitation(ctx,p,W,H,s.v);globalThis.atmosphere?.lens?.(ctx,p,W,H)
   return sceneSource(alpha,before)
  }
  skyTargets(p)
@@ -696,6 +696,7 @@ function draw(){
   if(s.h>38&&(gpuRender||alpha||fresh.surfaceCrew))plasma(fresh)
  }
  wingWind(p)
+ globalThis.breeze?.draw(p,ctx,W,H)
  precipitation(ctx,p,W,H,s.v)
  globalThis.atmosphere?.lens?.(ctx,p,W,H)
  if(s.walk&&typeof fieldcraft!=='undefined')fieldcraft.drawBuild?.(fresh)
@@ -1148,6 +1149,7 @@ function tick(t,early=false){
   else if(typeof skyTime!=='undefined')skyTime.update(clockStep,accelerated)
   globalThis.plumbing?.step?.(fullStep)
   globalThis.playControls?.update()
+  globalThis.breeze?.step(s,fullStep)
   if(typeof motionFx!=='undefined'){
    if(globalThis.eventAtlas)eventAtlas.charge('quake',()=>motionFx.update(s,fullStep))
    else motionFx.update(s,fullStep)
@@ -1185,7 +1187,7 @@ function tick(t,early=false){
 }
 let currentSound,nextInstrument=0,noiseBuffer,shower,rumble,buffet,sub,brise,exhaust,cabin,immersion,lastStep=-1,lastBird=0
 let beds,engineTone,firing=false,pistons,lastFlash=Infinity,hearthLevel=0
-let weatherBeds,farRain,squall
+let weatherBeds,farRain,squall,earWind,windSide
 let soundMaster,soundLive,shelterFilter,suitFilter,reflection,listenerScene
 let underwaterAudio=false,outsideBus,blastBus,blastFilter,blastMaster,nextDrip=0,nextSpark=0,grit,fxBus,lastRock=0,lastImpact
 // A shared short attack keeps both noise and resonant strikes free of
@@ -1424,6 +1426,9 @@ function startAudio(){
   engine.connect(engineTone);engineTone.connect(amp);engine.start()
   listenerScene=globalThis.fieldAudio?.scene?.(ac,engine,fxBus)
   cabin=band(136,fxBus,9);exhaust=band(130,fxBus);wind=band(630);buffet=band(215);sub=band(51,fxBus)
+  // Wind at the ears comes from the side it blows from.
+  windSide=ac.createStereoPanner?.()||null;if(windSide)windSide.connect(outsideBus)
+  earWind=band(310,windSide||outsideBus,.6)
   currentSound=band(1040);shower=band(2100);rumble=band(64);brise=band(540)
   squall=band(165)
   immersion=band(245,fxBus);grit=band(1790,fxBus)
@@ -1669,9 +1674,16 @@ function updateAudio(input,frozen=false){
  const roaring=(storm?air*.42*storm.roar*(.82+.12*Math.sin(now*.71)+.06*Math.sin(now*2.9)):0)+.3*air*tumble
  squall.level.setTargetAtTime(roaring*recordedLoop('gale',roaring,now,.35,storm?.85+.25*storm.roar:1),now,.35)
  squall.hz.setTargetAtTime(150+(storm?70*storm.roar+22*Math.sin(now*.53):0),now,.4)
- const blowing=air*weather*(.87+(walking?.105:.21)*Math.sin(now*.85))
+ const heardAir=globalThis.breeze?.sound(s.yaw)
+ const blowing=air*Math.min(.13,weather*(walking&&heardAir?heardAir.breeze:1))*(.87+(walking?.105:.21)*Math.sin(now*.85))
  brise.level.setTargetAtTime(blowing*recordedLoop('breeze',blowing,now,.3,.9+.12*flutter+(storm?.2*storm.hiss:0)),now,.22)
  brise.hz.setTargetAtTime(345+175*flutter+210*wet+(storm?900*storm.hiss:0),now,.4)
+ // Short, uneven buffets, as in any strong wind on bare ears.
+ if(earWind){
+  const beat=.62+.24*Math.sin(now*7.3)+.14*Math.sin(now*17.9+2)
+  earWind.level.setTargetAtTime(walking||s.walk&&!car?.075*(heardAir?.ears||0)*beat:0,now,.09)
+  windSide?.pan.setTargetAtTime(.65*(heardAir?.side||0),now,.25)
+ }
  const rushing=.135*rush*flutter
  wind.level.setTargetAtTime(rushing*recordedLoop('rush',rushing,now,walking?.42:.23,.78+.5*rush),now,walking?.42:.23)
  wind.hz.setTargetAtTime(290+645*rush*flutter,now,.16)

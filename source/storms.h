@@ -322,6 +322,34 @@ template<int N,int R> struct RoofMap{
 };
 RoofMap<128,46> nearRoofs;
 RoofMap<256,100> farRoofs;
+// The wind that the rain falls through, east and north in metres a second. The
+// page says it (public/breeze.js), so rain comes from where the trees lean
+// away from. How far it has carried the drops is added up here, so a change of
+// wind bends their paths and never moves them at once.
+float rainBlow[2],rainSlant[2],rainRide[2];bool rainTold;
+API(rainWind) void rainWind(float east,float north){rainBlow[0]=east;rainBlow[1]=north;rainTold=true;}
+// What somebody who stands there feels of it: the way it blows, how much it
+// moves loose cloth and how hard it pushes, 0 to 1. The player's own numbers
+// come from the page, which also knows how fast they go.
+struct Felt{V way;float cloth,push;};
+Felt felt(float x,float y,float z){
+ V v={rainBlow[0],rainBlow[1],0};
+ if(blowing()){const V storm=funnelWind(x,y,1)+frontWind(x,y,1);v=v+V{storm.x,storm.y,0}*1.6f;}
+ const float a=dot(v,v);
+ if(a<.01f)return {};
+ const float speed=root(a),k=ceiling(x,y,z+1.9f)<9999?.15f:1,p=sq(speed*k);
+ return {v*(1/speed),sm(.03f,.75f,p/(p+200)*1.1f),p/(p+260)};
+}
+void rideRain(float t,float f,float gust){
+ static float last=0;
+ const float dt=t-last;last=t;
+ if(!rainTold){rainRide[0]=t*(1.2f+f*5.2f);rainRide[1]=t*.71f;rainSlant[0]=gust*.083f;rainSlant[1]=.047f;return;}
+ for(int i=0;i<2;i++){
+  if(dt>0&&dt<1)rainRide[i]+=rainBlow[i]*dt;
+  rainRide[i]-=6600*fl(rainRide[i]/6600); // a whole number of every shell
+  rainSlant[i]=mx(-.8f,mn(.8f,rainBlow[i]*.066f*(1+.16f*sin1(1.7f*t))));
+ }
+}
 struct RainView{
  float on,kind,wet,force,time;
  float ground,approach,gust,day,share,fov,east,eyeZ,low;
@@ -329,6 +357,7 @@ struct RainView{
  float box[9];          // the eye's place in the box of each shell
  float nearAt[4],farAt[4]; // pixel under the eye, and how far into it
  float rows[4];         // rows of each picture that changed
+ float ride[2],slant[2]; // how far the wind has carried the drops, and their tilt
 };
 RainView rainView;
 bool chip;
@@ -348,6 +377,7 @@ void describeRain(int kind,float approach,float gust){
   const Shell &s=shells[i];
   v.box[3*i]=X-s.side*fl(X/s.side);v.box[3*i+1]=Y-s.side*fl(Y/s.side);v.box[3*i+2]=Z-s.tall*fl(Z/s.tall);
  }
+ for(int i=0;i<2;i++){v.ride[i]=rainRide[i];v.slant[i]=rainSlant[i];}
  under(nearRoofs,128,v.nearAt,v.rows);under(farRoofs,256,v.farAt,v.rows+2);
 }
 void rain(){
@@ -360,6 +390,7 @@ void rain(){
  bool flakes=!hail&&!yellow&&!planet::id&&climate::enabled&&climate::at(Y,Z,.65f).temperature<=0;
  float approach=params[16]==2?sm(165,15,params[22]):0;
  float f=force(),t=now(),gust=(.65f+f*5.7f)*(.95f+.27f*sin1(1.7f*t));
+ rideRain(t,f,gust);
  if(chip&&gpu){describeRain(yellow?3:hail?2:flakes?1:0,approach,gust);return;}
  const V tone=yellow?rgb(0xffe730):hail?rgb(0xe5f9ff):rgb(0xacbbd1);
  for(const Shell &s:shells){
@@ -367,7 +398,7 @@ void rain(){
   const U ice=distant(rgb(0xfafafc),s),streakInk=distant(rgb(approach>.25f?0xd5ebff:0xb5cde2),s);
   falling(s,s.falling+(close?int(1800*approach):0),close?341:341+int(s.side)*97,wet,[&](int i,U id){
    float speed=flakes?.77f+.78f*rand1(id+7):12+6*rand1(id+7);
-   return V{t*(1.2f+f*5.2f)+.65f*sin1(1.7f*t),t*.71f+(flakes?.28f*sin1(i+speed*t):0),t*speed};
+   return V{rainRide[0]+.65f*sin1(1.7f*t),rainRide[1]+(flakes?.28f*sin1(i+speed*t):0),t*speed};
   },[&](int i,U id,V d,V v,float keep){
    // The entire streak stays above the topmost solid voxel in its column.
    float floor=(close?elevation(X+d.x,Y+d.y):shelter(X+d.x,Y+d.y))-Z;
@@ -394,7 +425,7 @@ void rain(){
    if(!close)r=visible(r,v.z);
    V a={r,0,0};
    float streak=(.099f+.095f*f+rand1(id)*.087f)*(1+approach*(1.2f+.6f*f))*s.size;
-   V end=v+projectRay({-gust*streak*.083f,-streak*.047f,streak});
+   V end=v+projectRay({-rainSlant[0]*streak,-rainSlant[1]*streak,streak});
    U color=yellow?distant(rgb(i%3?0xffe519:0xfffb62),s):streakInk;
    tri(v-a,v+a,end+a,color,color,color);tri(end+a,end-a,v-a,color,color,color);
   });

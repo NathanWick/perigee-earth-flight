@@ -9,10 +9,13 @@ const marksman=globalThis.marksman=(()=>{
  let power=1,shift={from:6,at:-1e4},owner,last=0,note=null
  let kick=null,aim=1,sight={range:0},sightAt=-1
  try{aim=Math.max(.5,Math.min(2.5,Number(localStorage.getItem('nmc.rifleAim'))/100||1))}catch{}
+ const calm=[0,0,0]
  const gravity=()=>typeof localGravity==='function'?localGravity(typeof s==='object'&&s?.body||0,0):9.81
- function advance(o,dt,g){
-  const v=Math.hypot(o.vx,o.vy,o.vz),k=Math.exp(-DRAG*v*dt)
-  o.vx*=k;o.vy*=k;o.vz=o.vz*k-g*dt
+ // Air slows the round toward its own motion, so a wind across the shot
+ // carries it sideways, more the longer it flies.
+ function advance(o,dt,g,air){
+  const [a,b,c]=air||calm,v=Math.hypot(o.vx-a,o.vy-b,o.vz-c),k=Math.exp(-DRAG*v*dt)
+  o.vx=a+(o.vx-a)*k;o.vy=b+(o.vy-b)*k;o.vz=c+(o.vz-c)*k-g*dt
   o.x+=o.vx*dt;o.y+=o.vy*dt;o.z+=o.vz*dt
  }
  // Metres below the bore for every 10 m of a level shot.
@@ -29,7 +32,8 @@ const marksman=globalThis.marksman=(()=>{
  }
  const fallAt=(r,g)=>{const t=drops(g),i=Math.max(0,Math.min(t.length-1.001,r/10)),j=Math.floor(i);return t[j]+(t[j+1]-t[j])*(i-j)}
  const zeroAngle=g=>fallAt(ZERO,g)/ZERO
- // How far over the target to aim, as a tangent, for a level shot.
+ // How far over the target to aim, as a tangent, for a level shot. The marks
+ // know the drop only. The wind is for the shooter to read from the trees.
  const hold=(r,g=gravity())=>r<=0?0:fallAt(r,g)/r-zeroAngle(g)
  function fire(x,y,z,ray,world){
   const g=gravity(),flat=Math.hypot(ray[0],ray[1]),a=zeroAngle(g)
@@ -46,7 +50,8 @@ const marksman=globalThis.marksman=(()=>{
   while(o.left>=STEP&&!o.done){
    // Check up to a few metres at once. Every check is a straight piece.
    const n=Math.min(2,Math.floor(o.left/STEP)),from=[o.x,o.y,o.z]
-   for(let i=0;i<n;i++)advance(o,STEP,o.g)
+   const air=globalThis.breeze?.at(o.owner,...from)
+   for(let i=0;i<n;i++)advance(o,STEP,o.g,air)
    o.left-=n*STEP
    const d=[o.x-from[0],o.y-from[1],o.z-from[2]],len=Math.hypot(...d),ray=d.map(n=>n/len)
    const hit=o.world.step(from,ray,len,o.gone,o)

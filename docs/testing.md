@@ -109,6 +109,8 @@ Build 214 reached +0.2 dBFS and -8.3 LUFS in the pile-up, and -10.0 LUFS for one
 
 `node source/test-slides.mjs` runs snow, mud and rock down a real hillside: they go downhill, dig and pile up, carry bodies, come to rest, stay off builds and are undone. `node source/test-hurricane.mjs` checks the calm eye, the wall, the edge and the end of a hurricane, in the engine and on the page.
 
+`node source/test-breeze.mjs` checks the one wind near the ground: its direction and slow turn, the same gust as in the grass, nothing without air, the lean, the arm and the lens in a storm, that nobody is moved by it, and how far a round drifts.
+
 `node source/test-flows.mjs` checks that wind and water carry everybody by weight, that a haboob passes and ends, and that a swimmer goes with the stream.
 
 `node source/test-solids.mjs` checks that walkers and vehicles measure the same distance to every shape, that corners slide and insides let go, and that every limb of every Titan is solid. It also limits the time a step may take.
