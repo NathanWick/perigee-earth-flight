@@ -48,6 +48,9 @@ for(const [x,y] of places.slice(0,8)){
   if(i%20===0)m.startle(id,u-5,v-3,2,1)
   view(u-14,v-9,Math.PI/3)
   const hit=bodies(u,v,60).find(b=>b[0]===id)
+  // One that a hunter has just caught is eaten, not lost.
+  const caught=!hit&&m.wildCatch()
+  if(caught&&new Float64Array(m.memory.buffer,caught,1)[0]===id)break
   if(!hit){lost++;console.log('Lost its body beside the viewer,',Math.hypot(u-first[1],v-first[2]).toFixed(0),'m from where it lived');break}
   ;[,u,v]=hit
   farthest=Math.max(farthest,Math.hypot(u-first[1],v-first[2]))
