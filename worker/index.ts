@@ -12,6 +12,9 @@ import playTable from '../drizzle/0005_play_time.sql?raw'
 import { fixes } from './fixes.js'
 import fixTables from '../drizzle/0004_fix_requests.sql?raw'
 import gameTable from '../drizzle/0006_made_games.sql?raw'
+import { builds } from './builds.js'
+import buildTable from '../drizzle/0008_builds.sql?raw'
+import resources from '../source/resources.html?raw'
 import { species } from './species.js'
 import { publicGames } from './public-games.js'
 import publicTables from '../drizzle/0007_public_games.sql?raw'
@@ -47,6 +50,7 @@ export default {
   }
   if(path==='/api/player')return players(request,env.DB,playerTables)
   if(path==='/api/play')return plays(request,env.DB,[playerTables,playTable])
+  if(path==='/api/builds'||path.startsWith('/api/builds/'))return builds(request,env.DB,[playerTables,fixTables,buildTable])
   if(path==='/api/version')return Response.json(release(shell),{headers:{'cache-control':'no-store'}})
   if(path==='/api/fix')return fixes(request,env,fixTables+'\n--> statement-breakpoint\n'+gameTable,Date.now(),animals)
   if(path==='/api/games'||path.startsWith('/api/games/'))return publicGames(request,env,openTables,animals,gameSample)
@@ -61,6 +65,11 @@ export default {
   // The shell loads its files relative to the page, so keep one level.
   if(path==='/world/')return Response.redirect(new URL('/world',request.url).href,308)
   if(path==='/homepage/')return Response.redirect(new URL('/homepage',request.url).href,308)
+  if(path==='/resources/')return Response.redirect(new URL('/resources',request.url).href,308)
+  // The short address of one build opens it in the world.
+  const build=/^\/resources\/([a-f0-9]{12})\/?$/.exec(path)
+  if(build)return Response.redirect(new URL('/?build='+build[1],request.url).href,302)
+  if(path==='/resources')return new Response(resources,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store'}})
   if(path==='/homepage')return new Response(homepage(guide,shell),{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store'}})
   if(path==='/'||path==='/index.html'||path==='/world') return new Response(shell,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store'}})
   const parts=(films as Record<string,typeof films.trailer>)[/^\/home\/([a-z]+)\.mp4$/.exec(path)?.[1]||'']

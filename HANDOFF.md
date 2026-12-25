@@ -19,6 +19,17 @@
 - Sections, buttons, questions, a game's own camera and physics are played by `games.js` (`apply`, `enter`, `laws`). `games.before(s)` is the player as they were before the game, and `worlds.js` saves that one.
 - `urge` puts a priority into an actor's own list (`game-cast.js`) or into a real animal's through `wildRules.rally`. When the engine has one list for every NPC, only that verb changes, not the format.
 
+## Shared builds
+
+A player shares a house as a link and somebody else places it in another world. Nothing about saves or rooms is new: a placed build is a run of the ordinary workbench edits (op 234, action 4, then 29 for cut ends and 24 for joints), so older pages read it too.
+
+- [build-check.js](public/build-check.js) says what a build may hold. It is only whole numbers, one row for each part. The browser and the Worker both run it.
+- [build-plan.js](public/build-plan.js) reads a house from standing wood (`read`), tries a stranger's build on a bench of its own (`open`) and turns it into edits (`edits`, `bind`). A kit that is still whole travels as one part, thanks to `item.made`, which [joinery.js](public/joinery.js) sets in memory only. Anything else becomes the nearest log or board, and the share window says how many did.
+- [camp.js](public/camp.js) holds a build as `moving.project` of the kind `build` (`readBuild`, `holdBuild`, `planShared`, `sharedAction`). All edits of one placing end in the same 16 letters, which is how `forge.takeBack` finds them again until the page is reloaded.
+- [builds.js](public/builds.js) has the dial under Games, the share window and the link. [build-picture.js](public/build-picture.js) draws a build as SVG, so no picture is stored.
+- [worker/builds.js](worker/builds.js) is the API at `/api/builds`, with its addresses listed at the top. `/resources` is the public page ([resources.html](source/resources.html)) and `/resources/ID` opens one build. Limits: 60 KB for a build, 40 for a device, 30 a day for an address, 200 a day and 2000 in all, which is 120 MB at most. Four reports take one off the list. A computer linked to Tell Claude can take down any build on the page.
+- Placing is free of logs. Sign texts, torches, gardens and dug ground stay behind. Doors arrive closed.
+
 ## Input delay
 
 - A press acts in the frame that reads it, and the picture of that frame shows it. All that is left is the wait for the next picture of the screen, then the browser, the graphics chip and the screen itself.
