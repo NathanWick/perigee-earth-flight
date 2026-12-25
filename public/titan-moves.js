@@ -117,26 +117,19 @@ globalThis.titanMoves=(()=>{
  }
 
  // --- Moves --------------------------------------------------------------
- // When each lands and when it is over, in seconds. The heavy ones are slow: a
- // fist that falls a kilometre in half a second belongs to somebody small.
- // What they do with energy is quick, and so are the blows between two Titans
- // that have charged themselves (`pace`).
- //  fire   when a beam or a sphere leaves     hits  when each part of it lands
- //  shot   'beam', 'bolts' or 'sphere', see `lights` in giants.js
- const slow=1.5,kinds={
-  beam:{pace:1,shot:'beam',fire:2.5,hit:2.9,stop:5.2,end:6.6,label:'ENERGY BEAM'},
-  volley:{pace:1,shot:'bolts',fire:1.1,every:.38,fly:.6,hits:[1.7,2.08,2.46,2.84,3.22,3.6],hit:1.7,end:4.9,label:'ENERGY BOLTS'},
-  sphere:{pace:1,shot:'sphere',fire:3.7,fly:2.0,hit:5.7,end:6.9,label:'ENERGY SPHERE'},
-  struggle:{pace:1,shot:'beam',fire:2.5,end:11.4},
-  charge:{pace:1,end:4.6},shield:{pace:1,end:4.4},dash:{pace:1,end:1.9},thrown:{pace:1,end:2.9},
-  jab:{pace:1,hit:.5,end:1.05},upper:{pace:1,hit:.95,end:1.9},flinch:{pace:1,end:.95},cover:{pace:1,end:.95},
+ // When each lands and when it is over, in seconds. What comes down on the
+ // ground takes longer, so whoever stands there can get away. The blows between
+ // two Titans follow each other as fast as a boxer's (`pace` 1).
+ const slow=1.2,kinds={
+  jab:{pace:1,hit:.36,end:.86},cross:{pace:1,hit:.48,end:1.12},hook:{pace:1,hit:.62,end:1.3},dig:{pace:1,hit:.56,end:1.15},
+  upper:{pace:1,hit:.68,end:1.5},slam:{pace:1,hit:1.0,end:2.2},shove:{pace:1,hit:.66,end:1.7},kick:{pace:1,hit:.8,end:1.8},
+  cover:{pace:1,end:.9},slip:{pace:1,end:.95},duck:{pace:1,end:1.05},flinch:{pace:1,end:1},reel:{pace:1,end:2.5},grapple:{pace:1,end:3.6},
   hammer:{hit:3.9,end:7.6,label:'HAMMER FIST'},both:{hit:4.4,end:8.6,label:'BOTH FISTS'},
-  sweep:{hit:3.7,end:7.4,label:'SWEEPING HAND'},stomp:{hit:3.1,end:6.4,label:'STOMP'},
+  sweep:{hit:3.7,end:7.4,label:'SWEEPING HAND'},stomp:{pace:1.45,hit:3.1,end:6.4,label:'STOMP'},
   swat:{hit:2.2,end:4.8,label:'SWAT'},
-  hook:{hit:1.9,end:3.9},slam:{hit:2.3,end:4.7},shove:{hit:1.7,end:3.8},
-  nod:{end:3.4},clasp:{end:6.4},wave:{end:5},block:{end:3.6},reel:{end:3.4},clinch:{end:6},stare:{end:6.6},fall:{end:15},roar:{end:7.5}
+  nod:{pace:1.5,end:3.4},clasp:{pace:1.5,end:6.4},wave:{pace:1.5,end:5},stare:{pace:1,end:6.6},knee:{pace:1,end:5.4},fall:{end:15},roar:{end:7.5}
  }
- for(const k of Object.values(kinds)){k.pace??=slow;k.end*=k.pace;if(k.hit)k.hit*=k.pace;k.hits??=k.hit?[k.hit]:[]}
+ for(const k of Object.values(kinds)){k.pace??=slow;k.end*=k.pace;if(k.hit)k.hit*=k.pace}
  // Where the bow and the turn of the waist take a point of the upright body.
  // The same as `turned` and `carry` in source/titan-body.h.
  // How deep it bends and squats goes by how high its hips are.
@@ -194,23 +187,16 @@ globalThis.titanMoves=(()=>{
   const s=[body.shoulder[0],side*body.shoulder[1],body.shoulder[2]],d=[at[0]-s[0],at[1]*.94+side*34-s[1],at[2]-s[2]],n=Math.hypot(...d)||1,l=Math.min(n,share*body.arm)
   return s.map((v,i)=>v+d[i]/n*l)
  }
- // A ray: drawn in, let go, held against its own push until `stop`.
- function ray(P,u,{at,body,arms=3},stop){
-  const fire=kinds.beam.fire,load=ease(0,1.1,u),f=ease(fire-.18,fire+.12,u),back=ease(stop,stop+1.3,u),w=load*(1-back),shake=Math.sin(u*47)*f*(1-back)
-  const down=Math.atan2(body.shoulder[2]-at[2],Math.hypot(at[0],at[1]))
-  P.twist+=aside(at)*w;P.drop+=(66+26*f)*w;P.sway+=2.5*shake
-  if(body.energy==='hands'&&arms===3){
-   // Cupped at the hip, then both palms forward.
-   P.twist-=.50*w*(1-f);P.bend+=(.14+.30*Math.max(-.6,down)*f)*w;P.back+=(-30+44*f)*w
-   for(const side of [1,-1])hold(P,side,lerp([side>0?62:104,-body.shoulder[1]*.9+side*36,high(body,540)],reach(body,side,at,.94),f).map(v=>v+3*shake),w,.35-.25*f)
-   P.jaw=Math.max(P.jaw,f*w)
-   return
-  }
-  // From the body itself: leaning back to draw breath, then into the push.
-  P.bend+=(-.26*(1-f)+(.16+.45*Math.max(-.7,down))*f)*w;P.back+=(-46*(1-f)+30*f)*w
-  P.jaw=Math.max(P.jaw,(body.energy==='mouth'?.25+.75*f:.3)*w);P.nod+=(-.30*(1-f)+(body.energy==='chest'?-.1:.55*down)*f)*w
-  for(const side of [1,-1])if(arms&(side>0?1:2))hold(P,side,[lerp([-70],[40],f)[0],side*(body.shoulder[1]+(body.energy==='chest'?190:120)),high(body,560)+20*shake],w,1.4)
+ // From the wrist to the knuckles of a closed fist.
+ const FIST=94
+ // Where the wrist is when the knuckles touch `at`, coming from the shoulder,
+ // or for `lift` and `side` more from below or from the side.
+ function wristFor(body,side,at,across=0,lift=0){
+  const s=[body.shoulder[0]+90,side*body.shoulder[1]*.6,body.shoulder[2]],d=[at[0]-s[0],at[1]-s[1]-side*across,at[2]-s[2]+lift],n=Math.hypot(...d)||1
+  return at.map((v,i)=>v-d[i]/n*FIST)
  }
+ // Thrown: slowly out of the guard, fastest where it lands, and home at once.
+ const thrown=(u,k,from=.1)=>sat((u-from)/(k.hit-from))**1.7
  // One move, u seconds after it began. `at` is its target around the actor.
  const act={
   // Down it comes to look: hips low, chest between the knees, hands on the
@@ -226,7 +212,7 @@ globalThis.titanMoves=(()=>{
    const w=ease(.15,.8,q);hold(P,1,[mix(120,225,q),mix(330,372,q),mix(420,floor(225,372)+52,ease(.2,.95,q))],w,.18,1)
   },
   guard(P,u,{q,body}){
-   P.bend+=.13*q;P.drop+=34*q
+   P.bend+=.09*q;P.drop+=40*q
    for(const side of [1,-1])hold(P,side,[205+12*Math.sin(u*1.7+side),side*(118+8*Math.sin(u*1.3)),high(body,side>0?800:760)+14*Math.sin(u*1.9+side)],q)
   },
   hammer(P,u,{at,side,body}){
@@ -272,73 +258,95 @@ globalThis.titanMoves=(()=>{
    if(hit[2]<560)bow(P,stoop(body,side,hit,aside(at))*cock*(1-back));else P.bend-=.12*cock*(1-back)
    hold(P,side,p,cock*(1-back),.22)
   },
-  // --- Energy. Where it comes from is up to each body (`energy` in
-  // titan-kinds.js): cupped hands, the mouth, the eyes or the chest.
-  beam(P,u,a){ray(P,u,a,kinds.beam.stop)},
-  struggle(P,u,a){ray(P,u,a,kinds.struggle.end-1.3)},
-  volley(P,u,{at,body,arms=3}){
-   const k=kinds.volley,w=ease(0,.7,u)*(1-ease(4.0,4.9,u)),both=arms===3
-   P.bend+=.12*w;P.drop+=56*w;P.twist+=.6*aside(at)*w
-   for(const side of [1,-1]){
-    if(!(arms&(side>0?1:2)))continue
-    // Hand after hand, each thrown out open and snatched back.
-    let push=0,turn=0
-    for(let i=0;i<k.hits.length;i++)if(!both||(i%2?-1:1)===side){const v=u-k.fire-i*k.every;push=Math.max(push,ease(-.3,0,v)*(1-ease(.06,.42,v)))}
-    turn=side*(.05-.34*push);P.twist+=turn*w
-    hold(P,side,lerp([40,side*(body.shoulder[1]+60),high(body,640)],reach(body,side,at,.93),push),w,.5-.4*push)
-   }
-   P.jaw=Math.max(P.jaw,.4*w)
-  },
-  // Both hands high over the head, and a sun grows between them.
-  sphere(P,u,{at,body}){
-   const k=kinds.sphere,up=ease(0,1.5,u),f=ease(k.fire-.45,k.fire+.25,u),back=ease(5.1,6.9,u),w=up*(1-back),shake=5*Math.sin(u*37)*up*(1-f)
-   const high=at[2]>1500
-   P.bend+=(-.24*(1-f)+(high?-.30:.42)*f)*w;P.drop+=(30+(high?-6:58)*f)*w;P.jaw=Math.max(P.jaw,w*(1-.5*f));P.nod-=.30*w*(1-f);P.twist+=aside(at)*.6*w
-   for(const side of [1,-1])hold(P,side,lerp([10+shake,side*165,body.shoulder[2]+.80*body.arm],reach(body,side,at,.9),f),w,.35-.25*f)
-  },
-  // The ground shakes, the arms sink, and the fire around it stands up.
-  charge(P,u,{body}){
-   const w=ease(0,.8,u)*(1-ease(3.7,4.6,u)),out=ease(2.3,2.7,u),shake=Math.sin(u*43)*(1-out)
-   P.bend+=(.30*(1-out)-.30*out+.008*shake)*w;P.drop+=(104-50*out)*w;P.sway+=3*shake*w;P.nod-=.40*out*w;P.jaw=Math.max(P.jaw,out*w)
-   for(const side of [1,-1])hold(P,side,lerp([120,side*(body.shoulder[1]+20),high(body,560)],[-60,side*(body.shoulder[1]+150),high(body,520)],out),w,1.6)
-  },
-  shield(P,u,{body}){
-   const w=ease(0,.45,u)*(1-ease(3.5,4.4,u)),jolt=Math.sin(u*39)*ease(.8,1.2,u)*(1-ease(3,3.6,u))
-   P.bend+=.20*w;P.drop+=76*w;P.back-=(22+7*jolt)*w
-   for(const side of [1,-1])hold(P,side,[235+7*jolt,side*(92+3*jolt),high(body,840)],w,.1)
-  },
-  // Flat out through the air with the arms trailing.
-  dash(P,u,{back}){
-   const w=ease(0,.35,u)*(1-ease(1.3,1.9,u)),f=back?-1:1
-   P.bend+=f*.62*w;P.drop+=20*w;P.nod-=f*.45*w
-   for(const side of [1,-1])hold(P,side,[-250*f,side*300,600],w,1.5)
-  },
-  // Off its feet and backward, arms and legs behind.
-  thrown(P,u,{side=1}){
-   const w=ease(0,.18,u)*(1-ease(1.7,2.9,u))
-   P.bend-=.56*w;P.back-=70*w;P.nod-=.5*w;P.twist-=side*.4*w;P.jaw=Math.max(P.jaw,w)
-   for(const n of [1,-1])hold(P,n,[250,n*280,820],w,.3)
-  },
-  // Straight, short and fast, one after the other.
+  // Titan against Titan. Straight from the guard with the hand in front, a
+  // quick turn of the shoulder behind it,
   jab(P,u,{at,side,body}){
-   const f=ease(.12,.5,u),back=ease(.56,1.05,u),w=ease(0,.12,u)*(1-.5*back)
-   P.twist+=side*mix(.30,-.52,f)*w*(1-back);P.bend+=(.10+.14*f)*w;P.back+=34*f*w*(1-back);P.drop+=50*w
-   hold(P,side,lerp([90,side*190,high(body,790)],[at[0]-60,at[1]+side*22,at[2]],f*(1-back)),w,1.6)
-   hold(P,-side,[180,-side*96,high(body,800)],w,1.6)
+   const k=kinds.jab,f=thrown(u,k,.06),back=ease(k.hit+.04,k.end,u),w=ease(0,.1,u)*(1-back)
+   P.twist+=(aside(at)*.6-side*.52*f)*w;P.bend+=.05*f*w;P.drop+=22*w
+   hold(P,side,lerp([190,side*120,high(body,800)],wristFor(body,side,at),f*(1-back)),ease(0,.08,u)*(1-ease(k.end-.25,k.end,u)),1.6)
   },
+  // then from the back hand with the hips and the whole back in it.
+  cross(P,u,{at,side,body}){
+   const k=kinds.cross,f=thrown(u,k,.14),load=ease(0,.18,u)*(1-f),back=ease(k.hit+.07,k.end,u),w=ease(0,.14,u)*(1-back)
+   P.twist+=(aside(at)*.6+side*(.34*load-.80*f))*w;P.bend+=(-.06*load+.12*f)*w;P.back+=(-24*load+30*f)*w;P.drop+=44*w;P.jaw=Math.max(P.jaw,.5*w)
+   hold(P,side,lerp([110,side*180,high(body,790)],wristFor(body,side,at),f*(1-back)),ease(0,.12,u)*(1-ease(k.end-.3,k.end,u)),1.6)
+  },
+  // Round from the side with a bent arm, into the cheek,
+  hook(P,u,{at,side,body}){
+   const k=kinds.hook,f=thrown(u,k,.2),load=ease(0,.26,u)*(1-f),on=ease(k.hit,k.hit+.24,u),back=ease(k.hit+.16,k.end,u),w=ease(0,.18,u)*(1-back),hit=wristFor(body,side,at,-230)
+   P.twist+=(aside(at)*.5+side*(.52*load-.68*f-.16*on))*w;P.bend+=(.03+.07*f)*w;P.drop+=(54*load+34)*w;P.sway+=side*(18*load-26*f)*w;P.jaw=Math.max(P.jaw,.6*w)
+   hold(P,side,curve([70,side*330,high(body,740)],[at[0]*.62,at[1]*.4+side*440,at[2]-10],hit,f).map((v,i)=>v+(i===1?-side*60:i?-20:-30)*on),ease(0,.16,u)*(1-ease(k.end-.35,k.end,u)),1.6)
+  },
+  // or low, into the ribs.
+  dig(P,u,{at,side,body}){
+   const k=kinds.dig,f=thrown(u,k,.18),load=ease(0,.22,u)*(1-f),back=ease(k.hit+.1,k.end,u),w=ease(0,.16,u)*(1-back)
+   P.twist+=side*(.40*load-.66*f)*w;P.bend+=(.10*load+.12*f)*w;P.drop+=(80*load+128*f)*w;P.sway+=side*22*load*w
+   hold(P,side,curve([40,side*250,high(body,470)],[at[0]*.55,side*330,at[2]-40],wristFor(body,side,at,-150,20),f),ease(0,.14,u)*(1-ease(k.end-.35,k.end,u)),1.6)
+  },
+  // Up from the knees and under the chin.
   upper(P,u,{at,side,body}){
-   const load=ease(0,.5,u),f=ease(.52,.98,u),back=ease(1.25,1.9,u),w=ease(0,.25,u)*(1-back)
-   P.drop+=(120*load*(1-f)-10*f)*w;P.bend+=(.34*load*(1-f)-.30*f)*w;P.twist+=side*mix(.5,-.45,f)*w;P.jaw=Math.max(P.jaw,w)
-   hold(P,side,curve([30,side*250,high(body,430)],[at[0]*.9,side*150,at[2]-250],[at[0]-40,at[1]*.4,at[2]+150],f),w,1.6);hold(P,-side,[110,-side*210,high(body,650)],w,1.5)
+   const k=kinds.upper,load=ease(0,.34,u),f=thrown(u,k,.3),on=ease(k.hit,k.hit+.28,u),back=ease(k.hit+.3,k.end,u),w=ease(0,.2,u)*(1-back),hit=wristFor(body,side,at,0,260)
+   P.drop+=(130*load*(1-f)-8*f)*w;P.bend+=(.32*load*(1-f)-.06*f-.14*on)*w;P.twist+=side*(.42*load*(1-f)-.42*f)*w;P.jaw=Math.max(P.jaw,w)
+   hold(P,side,curve([60,side*210,high(body,430)],[at[0]*.62,side*120,at[2]-330],hit,f).map((v,i)=>v+(i>1?170:-50*(i===0))*on),ease(0,.18,u)*(1-ease(k.end-.4,k.end,u)),1.6)
   },
-  flinch(P,u,{side,power=1}){
-   const v=power*ease(0,.1,u)*(1-ease(.25,.95,u))
-   P.bend-=.30*v;P.back-=46*v;P.twist-=side*.46*v;P.nod-=.22*v;P.drop+=30*v
+  // Both fists together from over the head.
+  slam(P,u,{at,body}){
+   const k=kinds.slam,up=ease(0,.6,u),f=sat((u-.62)/(k.hit-.62))**1.6,back=ease(k.hit+.3,k.end,u),w=ease(0,.4,u)*(1-back)
+   P.bend+=(-.30*up*(1-f)+.24*f)*w;P.drop+=(20*up+62*f)*w;P.jaw=Math.max(P.jaw,w)
+   for(const side of [1,-1])hold(P,side,curve([-60,side*90,high(body,1160)],[at[0]*.62,side*80,at[2]+300],[at[0]-60,at[1]+side*60,at[2]+88],f),w,1.6)
   },
-  cover(P,u,{side,body}){
-   const w=ease(0,.14,u)*(1-ease(.55,.95,u)),jolt=ease(.30,.38,u)*(1-ease(.4,.8,u))
-   P.bend+=.16*w-.08*jolt;P.drop+=58*w;P.back-=26*jolt
-   hold(P,1,[190-30*jolt,52,high(body,920)],w);hold(P,-1,[214-30*jolt,-42,high(body,850)],w)
+  // Both palms against the chest, with the legs behind them.
+  shove(P,u,{at,body}){
+   const k=kinds.shove,load=ease(0,.36,u)*(1-ease(.4,.6,u)),f=ease(.4,k.hit,u),back=ease(k.hit+.3,k.end,u),w=ease(0,.3,u)*(1-back)
+   P.bend+=(-.08*load+.16*f)*w;P.drop+=70*w;P.back+=(-40*load+46*f)*w
+   for(const side of [1,-1])hold(P,side,lerp([130,side*190,high(body,660)],[at[0]-74,at[1]+side*112,at[2]],f),w,.12)
+  },
+  // The sole of a foot, for one whose legs are long enough.
+  kick(P,u,{at,side}){
+   const k=kinds.kick,up=ease(0,.42,u),f=sat((u-.4)/(k.hit-.4))**1.5,back=ease(k.hit+.12,k.hit+.42,u),home=ease(k.hit+.3,k.end,u),w=up*(1-home)
+   P.foot={side,x:mix(mix(60,at[0]-128,f),70,back),y:side*mix(110,40,f),z:mix(230,at[2]-40,f)*(1-back)+190*back,w,up:w}
+   P.sway-=side*52*w;P.bend-=.26*f*(1-back);P.back-=30*f*(1-back);P.twist+=side*.2*f*(1-back)
+  },
+  // --- What the other one does about it. Both forearms up,
+  cover(P,u,{at,body}){
+   const w=ease(0,.13,u)*(1-ease(.5,.9,u)),jolt=ease(.28,.35,u)*(1-ease(.36,.8,u)),low=at&&at[2]<.75*body.shoulder[2]?1:0
+   P.bend+=(.10+.12*low)*w-.09*jolt;P.drop+=(46+44*low)*w;P.back-=34*jolt
+   for(const side of [1,-1])hold(P,side,[side>0?196:216,side*(74+30*low),high(body,(side>0?900:850)-230*low)],w)
+  },
+  // out of the way to one side,
+  slip(P,u,{side}){
+   const w=ease(0,.26,u)*(1-ease(.5,.95,u))
+   P.sway+=side*118*w;P.drop+=54*w;P.bend+=.10*w;P.twist+=side*.30*w
+  },
+  // or under it.
+  duck(P,u){
+   const w=ease(0,.28,u)*(1-ease(.55,1.05,u))
+   P.drop+=172*w;P.bend+=.30*w;P.back-=70*w
+  },
+  // Hit: the head goes first, away from the fist, and the body after it.
+  flinch(P,u,{side=1,power=1,blow}){
+   const v=power*ease(0,.08,u)*(1-ease(.2,1,u)),head=power*ease(0,.06,u)*(1-ease(.12,.8,u))
+   if(blow==='dig'){P.bend+=.30*v;P.back-=64*v;P.drop+=54*v;P.nod+=.2*head;return}
+   const turn=blow==='hook'?.62:.22
+   P.nod-=(blow==='hook'?.12:.42)*head;P.bend-=(blow==='hook'?.08:.24)*v;P.back-=40*v;P.twist-=side*turn*v;P.sway-=side*(blow==='hook'?46:10)*v;P.drop+=26*v
+  },
+  // Hard enough to lose its balance, arms out to find it again.
+  reel(P,u,{side=1,power=1,blow,body}){
+   const v=power*ease(0,.16,u)*(1-ease(.9,2.5,u)),rock=Math.cos(Math.max(0,u-.2)*2.4)
+   P.bend-=(blow==='upper'?.40:.30)*v*rock;P.back-=60*v;P.twist-=side*.5*v*rock;P.sway-=side*40*v;P.nod-=.4*v*(1-ease(.3,1.2,u));P.drop+=50*v
+   for(const s of [1,-1])hold(P,s,[20,s*(400+20*rock),high(body,700)+70*s*side*rock],.85*v,.4)
+  },
+  // Hands on each other's shoulders, heads apart, and who is the heavier.
+  grapple(P,u,{gap,lead,body}){
+   const w=ease(0,.45,u)*(1-ease(3,3.6,u)),push=Math.sin(u*2.6+.4)*(1-ease(2,2.6,u))+ease(2.3,2.9,u)
+   P.bend+=(.12+.05*push*lead)*w;P.back+=(20+26*push*lead)*w;P.drop+=78*w;P.jaw=Math.max(P.jaw,.6*w);P.twist+=.06*Math.sin(u*2)*w
+   for(const side of [1,-1])hold(P,side,side>0?[gap*.56+26*push*lead,150,high(body,900)]:[gap*.44+26*push*lead,-205,high(body,740)],w,.8)
+  },
+  // On one knee and one fist, and up again.
+  knee(P,u,{floor}){
+   const q=ease(0,.6,u)*(1-ease(3.6,5.4,u)),breath=Math.sin(u*2.2)
+   P.bend+=(.62+.03*breath)*q;P.drop+=(196+6*breath)*q;P.back-=60*q;P.nod+=.34*q*(1-ease(2.2,3.4,u));P.twist+=.18*q
+   hold(P,-1,[250,-150,mix(500,floor(250,-150)+84,ease(.2,1,q))],ease(.05,.6,q),1.6);hold(P,1,[150,170,430],q,.8)
   },
   // Titan and Titan, friends: a deep bow with a hand on the chest,
   nod(P,u,{side=1,body}){
@@ -358,39 +366,6 @@ globalThis.titanMoves=(()=>{
    P.bend-=.10*w;P.sway+=16*s*w;P.nod-=.12*w
    hold(P,side,[60,side*(body.shoulder[1]+150+150*s),body.shoulder[2]+.80*body.arm-40*Math.abs(s)],w,.05)
   },
-  // Titan against Titan.
-  hook(P,u,{at,side}){
-   const cock=ease(0,1.15,u),f=sat((u-1.35)/1.1)**1.35,back=ease(2.6,3.9,u),w=cock*(1-back),hit=[at[0]-62,at[1]+side*52,at[2]-10]
-   const p=f<.42?curve([-70,side*440,at[2]-90],[at[0]*.75,side*430,at[2]],hit,f/.42):curve(hit,[at[0]+70,at[1]-side*110,at[2]],[at[0]-60,at[1]-side*330,at[2]-70],(f-.42)/.58)
-   P.twist+=side*mix(.62,-.72,ease(.05,.7,f))*w;P.bend+=(.05+.22*ease(0,.42,f))*w;P.sway+=side*24*(1-2*f)*w;P.drop+=40*w
-   hold(P,side,p,w,1.6);hold(P,-side,[170,-side*110,820],w*.8,1.5);P.jaw=Math.max(P.jaw,.7*w)
-  },
-  slam(P,u,{at,body}){
-   const up=ease(0,1.6,u)*(1-ease(1.55,2.1,u)),f=sat((u-1.55)/.75)**1.7,back=ease(3.2,4.7,u),w=ease(0,1.2,u)*(1-back)
-   P.bend+=-.34*up+.52*f*(1-back);P.drop+=46*up+70*f*(1-back);P.jaw=Math.max(P.jaw,w)
-   for(const side of [1,-1])hold(P,side,curve([-150,side*76,high(body,1200)],[at[0]*.6,side*70,high(body,1240)],[at[0]-40,at[1]+side*56,at[2]+84],f),w,1.6)
-  },
-  shove(P,u,{at,body}){
-   const load=ease(0,1.2,u)*(1-ease(1.35,1.7,u)),f=ease(1.35,1.75,u),back=ease(2.5,3.8,u),w=ease(0,.9,u)*(1-back)
-   P.bend+=-.10*load+.34*f*(1-back);P.drop+=70*w;P.back+=(-50*load+62*f)*(1-back)
-   for(const side of [1,-1])hold(P,side,lerp([120,side*205,high(body,650)],[at[0]-88,at[1]+side*104,at[2]],f),w,.12)
-  },
-  block(P,u,{side,body}){
-   const w=ease(0,.7,u)*(1-ease(2.5,3.6,u)),jolt=ease(1.0,1.2,u)*(1-ease(1.2,2.4,u))
-   P.bend+=.10*w-.16*jolt;P.drop+=60*w+30*jolt;P.back-=34*jolt;P.twist-=side*.16*jolt
-   hold(P,1,[185-40*jolt,62,high(body,930)],w);hold(P,-1,[215-40*jolt,-50,high(body,850)],w)
-  },
-  // The blow goes through the whole body and takes seconds to leave it.
-  reel(P,u,{side,power=1,body}){
-   const v=power*(u<.6?ease(0,.6,u):Math.exp(-(u-.6)*.95)*(1-ease(2.6,3.4,u))),rock=Math.cos(Math.max(0,u-.6)*2)
-   P.bend-=.46*v*rock;P.back-=70*v;P.twist-=side*.58*v*rock;P.sway-=side*52*v;P.nod-=.35*v;P.drop+=46*v
-   for(const s of [1,-1])hold(P,s,[-20,s*430,high(body,690)+60*s*side],.8*v,.4)
-  },
-  clinch(P,u,{gap,lead,body}){
-   const w=ease(0,1.3,u)*(1-ease(5.1,6,u)),push=Math.sin(u*1.55+.4)*(1-ease(3.5,4.6,u))+ease(4.2,5.2,u)
-   P.bend+=(.20+.13*push*lead)*w;P.back+=42*push*lead*w;P.drop+=88*w;P.jaw=Math.max(P.jaw,.6*w)
-   for(const side of [1,-1])hold(P,side,[gap/2-46+38*push*lead,side*(172+14*Math.sin(u*2)),high(body,905)+44*Math.sin(u*1.4+side)*side*lead],w,.9)
-  },
   // Face to face, and then a roar.
   stare(P,u,{lead,body}){
    const w=ease(0,1.9,u)*(1-ease(5.2,6.6,u)),roar=ease(lead>0?2.0:3.2,lead>0?2.7:3.9,u)*(1-ease(lead>0?3.4:4.8,lead>0?4.4:5.8,u))
@@ -409,66 +384,125 @@ globalThis.titanMoves=(()=>{
    for(const side of [1,-1])hold(P,side,[-30,side*(505+10*Math.sin(u*3)),high(body,985)+26*Math.sin(u*2.2+side)],w,1.55)
   }
  }
- // The whole fight from one number: who does what when, what the other does,
- // and who is left standing. They stand `FAR` apart, let their energy fly, and
- // cross that ground in one leap to fight hand to hand. `dash` and `thrown` say
- // where it takes them: in to the middle, or back out to their place.
- const FAR=2300
- function duel(seed,edge){
+ // --- A fight ------------------------------------------------------------
+ // All of it from one number: who does what when, where both of them step, and
+ // who is left standing. `near` is how close they can stand before their heads
+ // meet, `wide` how far apart they keep while they look for an opening. Places
+ // are metres from the middle, along the line they came on and across it.
+ //  steps   {who,t,span,x,y,b}  both feet to a new place, facing b
+ //  script  {who,kind,t,...}    `aim` head, chest or belly; `safe` is how the
+ //          other one gets away with it: 'cover', 'slip' or 'duck'
+ const combos=[['jab','jab','cross'],['jab','cross','hook'],['jab','dig','hook'],['jab','cross','dig','upper'],['dig','dig','hook','cross'],['jab','jab','hook','slam'],['hook','cross','hook'],['jab','cross','kick']]
+ const aims={jab:'head',cross:'head',hook:'head',upper:'chin',dig:'belly',slam:'crown',shove:'chest',kick:'belly'}
+ function duel(seed,edge,{near,wide,kicks=[false,false]}){
   let n=Math.floor(sat(seed)*4294967295)>>>0
   const roll=()=>{n=Math.imul(n^(n>>>15),0x2c1b3c6d)+0x9e3779b9>>>0;const v=Math.imul(n^(n>>>12),0x297a2d39)>>>0;return ((v^(v>>>15))>>>0)/4294967296}
-  const won=roll()<.5+edge?0:1,script=[],put=(who,kind,t,more)=>script.push({who,kind,t,...more}),side=()=>roll()<.5?1:-1
-  put(won,'stare',0,{lead:1});put(1-won,'stare',0,{lead:-1})
-  let t=8.6
-  put(0,'charge',t);put(1,'charge',t+.7);t+=5.4
-  // From a distance. Whoever is shot at raises a shield, or is a moment late.
-  const shoot=(who,kind)=>{
-   const k=kinds[kind],safe=roll()<.55
-   put(who,kind,t,{blocked:safe})
-   if(safe)put(1-who,'shield',t+k.hit-1.1)
-   else if(kind==='volley')for(let i=0;i<3;i++)put(1-who,'flinch',t+k.hits[2*i],{side:i%2?1:-1,power:.8})
-   else put(1-who,'reel',t+k.hit-.04,{side:side(),power:1.15})
-   t+=Math.max(k.end-1.2,k.hit+2.2)
-  }
-  shoot(1-won,'volley');shoot(won,roll()<.5?'volley':'beam')
-  // In the middle, blow on blow.
-  const melee=(who,blows)=>{
-   put(0,'dash',t,{to:'in'});put(1,'dash',t,{to:'in'});t+=1.75
-   let last=side()
-   for(let i=0;i<blows;i++){
-    const by=roll()<.68?who:1-who,safe=roll()<.4;last=roll()<.85?-last:last
-    put(by,'jab',t,{side:last,blocked:safe});put(1-by,safe?'cover':'flinch',t+(safe?.16:.46),{side:-last})
-    t+=.72+.16*roll()
+  const won=roll()<.5+edge?0:1,script=[],steps=[],put=(who,kind,t,more)=>script.push({who,kind,t,...more})
+  const at=[[-wide/2,0],[wide/2,0]],free=[0,0],face=[0,Math.PI];let t=0
+  // Both feet of one of them, or of both, to new places. Whoever stays turns
+  // along when the other one goes around it.
+  const go=(from,span,to)=>{
+   const start=[0,1].map(i=>Math.max(from,free[i]));to.forEach((p,i)=>{if(p)at[i]=p})
+   for(const i of [0,1]){
+    const b=face[i]+wrap(Math.atan2(at[1-i][1]-at[i][1],at[1-i][0]-at[i][0])-face[i])
+    if(!to[i]&&Math.abs(b-face[i])<.1)continue
+    face[i]=b;steps.push({who:i,t:start[i],span,x:at[i][0],y:at[i][1],b});free[i]=start[i]+span
    }
-   // The last one lifts the other off its feet.
-   put(who,'upper',t,{side:-last});put(1-who,'thrown',t+.93,{side:last,to:'out'});put(who,'dash',t+2.0,{to:'out',back:true});t+=4.4
+   return Math.max(...start)+span
   }
-  melee(roll()<.5?0:1,7+Math.floor(3*roll()))
-  // Two beams meet. The place where they push against each other wanders,
-  // and in the end it runs all the way back to one of them.
-  put(won,'struggle',t,{lead:1,seed:roll()});put(1-won,'struggle',t,{lead:-1});script.at(-1).seed=script.at(-2).seed
-  put(1-won,'thrown',t+kinds.struggle.end-1.6,{side:side()});t+=kinds.struggle.end+1.2
-  if(roll()<.6)shoot(1-won,'sphere')
-  melee(won,8+Math.floor(3*roll()))
-  put(won,'sphere',t,{final:true});put(1-won,'fall',t+kinds.sphere.hit-.1);put(won,'roar',t+kinds.sphere.end+1.4)
-  script.sort((a,b)=>a.t-b.t)
-  return {won,script,span:t+kinds.sphere.hit+kinds.fall.end+1}
+  const apart=()=>Math.hypot(at[1][0]-at[0][0],at[1][1]-at[0][1])
+  // So far toward the other one, or away from it, and so far to its left.
+  const along=(who,ahead,left=0)=>{const d=apart(),x=(at[1-who][0]-at[who][0])/d,y=(at[1-who][1]-at[who][1])/d;return [at[who][0]+ahead*x-left*y,at[who][1]+ahead*y+left*x]}
+  const pair=(who,mine,other)=>who?[other,mine]:[mine,other]
+  // Around each other, a step at a time, never the same way for long, and
+  // slowly back to the middle.
+  const circle=count=>{
+   const way=roll()<.5?1:-1
+   for(let i=0;i<count;i++){
+    const span=.85+.25*roll(),turn=way*(.16+.14*roll()),d=mix(apart(),wide*(.94+.12*roll()),.7),mid=[0,1].map(j=>(at[0][j]+at[1][j])/2*.7),a=Math.atan2(at[1][1]-at[0][1],at[1][0]-at[0][0])+turn
+    t=go(t,span,[-1,1].map(f=>[mid[0]+f*d/2*Math.cos(a),mid[1]+f*d/2*Math.sin(a)]))+.08+.2*roll()
+   }
+  }
+  // One of them comes in and throws a run of blows. The other covers up,
+  // slips away or takes it, and gives ground. The last one may be `heavy`.
+  const attack=(by,list,heavy,luck=.45)=>{
+   const foe=1-by;let side=roll()<.5?1:-1
+   const lunge=.62,first=kinds[list[0]].hit
+   go(t,lunge,pair(by,along(by,apart()-near),null));t+=Math.max(.1,lunge-first+.05)
+   let hit=t+first,open=true
+   list.forEach((kind,i)=>{
+    const k=kinds[kind],last=i===list.length-1,big=heavy&&last,safe=big||roll()>luck?null:kind==='slam'||kind==='dig'||kind==='kick'?'cover':roll()<.45?'cover':roll()<.6?'slip':'duck'
+    if(i){hit=Math.max(hit+.34+.16*roll(),hit+k.hit+.03);side=roll()<.88?-side:side}
+    put(by,kind,hit-k.hit,{side,aim:aims[kind],...(safe&&{safe}),...(big&&{big})})
+    if(safe)put(foe,safe,hit-(safe==='cover'?.3:.34),{side:roll()<.5?1:-1})
+    else put(foe,big?'reel':'flinch',hit-.02,{side,blow:kind,power:big?1.1:kind==='jab'?.65:1})
+    open=!!safe
+    // Every second blow drives it back a step, and the other one follows.
+    if(!last&&i%2){const d=70+50*roll();go(hit+.04,.52,pair(by,along(by,d),along(foe,-d)))}
+   })
+   t=hit;return open
+  }
+  const stagger=(who,far,steps=2)=>{for(let i=0;i<steps;i++)t=go(t+.05,.55,pair(who,along(who,-far/steps,(roll()-.5)*70),null))}
+  const apartAgain=()=>{const d=(wide-apart())/2;t=go(t+.25,.8,[along(0,-d),along(1,-d)])+.1}
+  const pick=(by,big)=>{const l=combos[Math.floor(roll()*combos.length)].map(k=>k==='kick'&&!kicks[by]?'cross':k);return big?[...l.slice(0,3),['upper','hook','slam'][Math.floor(3*roll())]]:l}
+
+  put(won,'stare',0,{lead:1});put(1-won,'stare',0,{lead:-1});t=6.3
+  let by=roll()<.5?0:1;const rounds=5+Math.floor(2*roll()),down=2+Math.floor(2*roll())
+  for(let r=0;r<rounds;r++){
+   circle(1+Math.floor(3*roll()))
+   if(r===down)by=won
+   const heavy=r===down||roll()<.35,open=attack(by,pick(by,heavy),heavy)
+   if(r===down){
+    // Down on one knee. The other one steps back and waits for it to get up.
+    stagger(1-by,wide-near,1);put(1-by,'knee',t);t=go(t+.3,.8,pair(by,along(by,-150),null));t+=3.6;by=1-by;continue
+   }
+   if(heavy){stagger(1-by,wide-near+120);by=1-by;continue}
+   // Blocked, and answered at once.
+   if(open&&roll()<.7){by=1-by;t+=.35;attack(by,pick(by,false).slice(0,2),false,.3)}
+   else if(roll()<.55){
+    // They get hold of each other. One of them is pushed off.
+    t+=.75;put(0,'grapple',t,{lead:by?-1:1});put(1,'grapple',t,{lead:by?1:-1})
+    const d=(roll()<.5?-1:1)*(70+60*roll());go(t+.7,.8,pair(by,along(by,d),along(1-by,-d)));go(t+1.8,.8,pair(by,along(by,120),along(1-by,-120)))
+    t+=kinds.grapple.end-.5;put(by,'shove',t,{aim:'chest',side:1,big:true});t+=kinds.shove.hit;put(1-by,'reel',t-.02,{side:1,blow:'shove',power:.9});stagger(1-by,wide-near+60);by=1-by;continue
+   }
+   t+=.35;apartAgain();if(roll()<.6)by=1-by
+  }
+  // The end: blow after blow, and the last one it doesn't get up from soon.
+  circle(2);attack(won,['jab','cross','dig','hook'],false,.15);t+=.2;attack(won,['cross','hook',roll()<.5?'upper':'slam'],true,.1);script.at(-2).final=true
+  stagger(1-won,wide-near,1);put(1-won,'fall',t-.1);go(t+.5,.9,pair(won,along(won,-Math.max(0,near+330-apart())),null));put(won,'roar',t+2.6)
+  script.sort((a,b)=>a.t-b.t);steps.sort((a,b)=>a.t-b.t)
+  return {won,script,steps,span:t+kinds.fall.end+1}
  }
- // Two friends: a bow each, forearm in forearm, then both send a sun up into
- // the sky, where they become one, and part with a roar or a wave.
+ // Two friends: a bow each, forearm in forearm, and they part with a roar or a
+ // wave.
  function greet(seed){
   const script=[],put=(who,kind,t,more)=>script.push({who,kind,t,...more}),first=seed<.5?0:1,n=kinds.nod.end,c=kinds.clasp.end
   put(first,'nod',.4,{side:1});put(1-first,'nod',1.5,{side:1})
   let t=1.2+n;put(0,'clasp',t);put(1,'clasp',t);t+=c+.3
-  put(0,'sphere',t,{sky:true});put(1,'sphere',t,{sky:true});t+=kinds.sphere.end+.2
   const last=seed*7%1<.5?'roar':'wave';put(first,last,t,{side:-1});put(1-first,last,t+.8,{side:1})
   return {won:-1,script,span:t+.8+kinds[last].end+.6}
  }
- // Where two beams meet, from 0 at the one that loses to 1 at the winner.
- const meeting=(u,seed)=>{
-  const k=kinds.struggle,f=sat((u-k.fire)/(k.end-1.7-k.fire)),calm=smoothly(f/.12)*(1-smoothly((f-.74)/.26))
-  return .5+(.17*Math.sin(f*11+6*seed)+.09*Math.sin(f*23+17*seed))*calm-.5*smoothly((f-.72)/.28)
+ // Where one of them is, and where its soles are, from the steps of a fight.
+ // Every step is one stride of its count, however short, so both feet leave the
+ // ground once and land where they should. `from` is its place, heading and
+ // count before the first one.
+ function footwork(rows,from,k){
+  const list=[];let {x,y,b,e}=from
+  for(const r of rows){const c=b+wrap(r.b-b),q={t:r.t,span:r.span,from:[x,y,b],to:[r.x,r.y,c],e};list.push(q);x=r.x;y=r.y;b=c;e++}
+  const first=from.e,find=t=>{let i=list.length;while(i&&list[i-1].t>t)i--;return list[i-1]}
+  // Left foot ahead, as in any guard.
+  const stand=([x,y,b],c)=>{const d=(Math.round(2*c)%2?78:-78)*k;return {x:x+d*Math.cos(b),y:y+d*Math.sin(b),b}}
+  return {
+   get end(){const q=list.at(-1);return q?{x:q.to[0],y:q.to[1],b:q.to[2],e:q.e+1}:from},
+   at(t){
+    const q=find(t);if(!q)return {...from,rate:0}
+    const v=sat((t-q.t)/q.span),u=v*v*(3-2*v);return {x:mix(q.from[0],q.to[0],u),y:mix(q.from[1],q.to[1],u),b:mix(q.from[2],q.to[2],u),e:q.e+v,rate:.04*4*v*(1-v)}
+   },
+   // The sole that comes down on count c, or nothing before the fight.
+   sole(c){const j=Math.round(2*(c-first));if(j<=0||!list.length)return null;return stand(list[Math.min(list.length-1,(j-1)>>1)].to,c)},
+   // It leaves in the middle of things: no step after the one it is in.
+   stop(t){while(list.length&&list.at(-1).t>t)list.pop()}
+  }
  }
- const smoothly=v=>{v=sat(v);return v*v*(3-2*v)}
- return {slow,helm,track,byPace,bySpan,kinds,carry,squat,turned,within,still,between,act,duel,greet,meeting,FAR,stoop,wrap}
+ return {slow,helm,track,byPace,bySpan,kinds,carry,squat,turned,within,still,between,act,duel,greet,footwork,stoop,wrap,aims}
 })()
