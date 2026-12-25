@@ -27,7 +27,7 @@ function surfaceMode(){
  const animate=!(typeof motionFx!=='undefined'&&motionFx.steady)&&!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
  if(!s.walk){
   exitShip(s,animate);firstPerson=true
-  notify(pad.using?pad.legend('Click L3 to toggle running'):'WASD move  ·  Shift run  ·  Double-tap and hold Shift to sprint')
+  notify(pad.using?pad.legend('Click L3 to toggle running'):'WASD run  ·  Hold Shift to sprint  ·  Tap Shift to walk')
  }else{
   if(recall){
    const temp={...s};displace(temp,11*Math.sin(s.yaw),11*Math.cos(s.yaw))
@@ -47,11 +47,11 @@ function boarded(){
  notify(pad.using?pad.legend('Click L3 to boost · RT to climb'):(mobileDisplay?'Hold Boost + Up to reach space':'Shift + Space to climb  ·  Double-tap and hold Shift for extra boost'))
 }
 function walkInput(){
- const k=keys
- return {handbrake:!!(s.rover&&(k.Space||k.upWing)),forward:(k.KeyW?1:0)-(k.KeyS?1:0)-joyY,side:(k.KeyD?1:0)-(k.KeyA?1:0)+joyX,
+ const k=keys,jog=!!globalThis.footPace?.jog(k)
+ return {jog,handbrake:!!(s.rover&&(k.Space||k.upWing)),forward:(k.KeyW?1:0)-(k.KeyS?1:0)-joyY,side:(k.KeyD?1:0)-(k.KeyA?1:0)+joyX,
  look:(k.ArrowRight?1:0)-(k.ArrowLeft?1:0),vertical:(k.ArrowDown?1:0)-(k.ArrowUp?1:0),
  lift:s.wings||s.swim||s.rover?.sub||globalThis.mounts?.flies?Number(!!(k.Space||k.upWing))-Number(!!(k.KeyC||k.KeyX||k.downWing)):0,
- boost:k.ShiftLeft||k.ShiftRight||k.dash,quick:!!(k.quick&&(k.ShiftLeft||k.ShiftRight))}
+ boost:k.ShiftLeft||k.ShiftRight||k.dash||jog,quick:!!(k.quick&&(k.ShiftLeft||k.ShiftRight))}
 }
 function wings(){
  if(s.skydive)return leap()

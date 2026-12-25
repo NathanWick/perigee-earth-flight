@@ -481,8 +481,12 @@ function walkHeading(q,dt,c){
   const offset=t?t*t*(3-2*t)/(left*left*(3-2*left))*q.walkOrbit:0
   q.walkOrbit=offset;q.orbitReturn=t
  }
- turnWalker(q,(c.look||0)*dt*(q.scoped?.32*(globalThis.marksman?.turn()??1):2.15),free&&!moving&&!q.orbitReturn)
- return q.yaw
+}
+function lookAround(q,dt,c){
+ const turned=turnFrame(q),yaw=q.yaw,tilt=q.tilt
+ turnWalker(q,(c.look||0)*dt*(q.scoped?.32*(globalThis.marksman?.turn()??1):2.15),canOrbitWalker(q)&&!(c.forward||c.side||q.v>=.12)&&!q.orbitReturn)
+ q.tilt=Math.max(-1.34,Math.min(1.54,q.tilt+(c.vertical||0)*(q.scoped?.25*(globalThis.marksman?.turn()??1):1.7)*dt))
+ turned.yaw+=q.yaw-yaw;turned.pitch+=q.tilt-tilt
 }
 // A jump or a fall can turn into the same slam as personal flight.
 function canPlunge(q){
@@ -557,8 +561,8 @@ function run(q,dt,c){
   rig.orbit=q.third||rig.gaze?mix(rig.orbit||0,target,1-Math.exp(-dt*9)):0
   if(Math.abs(rig.orbit-target)<.001)rig.orbit=target
  }
- const heading=walkHeading(q,dt,c)
- q.tilt=Math.max(-1.34,Math.min(1.54,q.tilt+(c.vertical||0)*(q.scoped?.25*(globalThis.marksman?.turn()??1):1.7)*dt))
+ walkHeading(q,dt,c);lookAround(q,turnTime(q,dt),c)
+ const heading=q.yaw
  if(!q.body&&globalThis.civic?.step?.(q,dt))return
  if((q.body||0)===(globalThis.groundId||0)&&typeof fieldcraft!=='undefined'&&fieldcraft.seatStep?.(q,dt,c))return
  if(!q.wings)q.plunge=false
@@ -589,8 +593,8 @@ function run(q,dt,c){
  if(globalThis.parkour?.step(q,dt,c))return
  const f=c.forward||0,x=c.side||0
  const low=(q.crouch||0)/crouchDrop,drive=c.boost&&(f||x)&&low<.3
- q.dashTime=drive?(q.dashTime||0)+dt:0
- // Metres per second. Double tap, then hold for the faster gait.
+ q.dashTime=drive&&!c.jog?(q.dashTime||0)+dt:0
+ // Metres per second. `jog` is the keyboard's ordinary run, never a sprint.
  const runSpeed=q.riding?14*q.riding.pace:(c.quick?16:11)*(c.runBoost||1)
  // A sustained run ramps identically with or without a tool in hand.
  const ramp=c.superSprint&&drive?Math.max(0,Math.min(1,(q.dashTime-.45)/4)):0

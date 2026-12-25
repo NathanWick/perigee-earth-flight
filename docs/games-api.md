@@ -66,7 +66,7 @@ Balloons drift around the player, who shoots them within a minute. It can be sen
 - Tools for `equip`: 0 is the axe and 4 the rifle, which fires at whatever the player aims at. A scene that listens to `fire` decides itself what leaves the barrel.
 - Something that attacks a fixed thing needs `hp` on that thing, `solid:false` on it so that a crowd can gather, a `stay` rule that harms it, and `stop` in the mind of the attackers.
 - `within` in a mind is measured from where the actor is now. Leave it out, or make it larger than the ring it starts in, or it never comes.
-- A player walks at 3 m/s and runs at 11. A chaser at 5 catches a walker and not a runner.
+- A player walks at 3 m/s and runs at 11, and on a keyboard runs unless they tap Shift. Without `run` in the `controls` they only walk. A chaser at 5 catches a walker and not a runner.
 - For something calm, such as a farm, a shop or a puzzle, use `sections` with few `controls`, `acts` as buttons, `ask` for talk and shops, and a `screen` with `bare:true`. The built-in `farm` shows all of it, `lodge` shows a hunt with orders and pay, and `siege` a battle with bombs.
 - A game can't change the hour or the land, pick the weather (only clear it), save anything, or see what the player has built. Friends in a shared world can't join. Animals that live in water can't be actors.
 
