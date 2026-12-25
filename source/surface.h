@@ -30,7 +30,7 @@ float lastFall,lastCut,lastX,lastY;
 // only, even when none of their VBOs were uploaded on the latest frame.
 // Do not advance the simulation or retain a second CPU copy of the world.
 void pickScene(){
- masonry();rooms::draw();sanctuary::galleries();commons::draw();farmland::rowsDraw();highways::draw();winter::square();forestScene();drawShip();
+ masonry();rooms::draw();sanctuary::galleries();commons::draw();quarter::draw();farmland::rowsDraw();highways::draw();winter::square();forestScene();drawShip();
 }
 void invalidate(){
  terrainBands::reset();
@@ -118,6 +118,8 @@ void draw(){
   if(!placed||close)batch[Land].valid=batch[Trees].valid=batch[Grass].valid=false;
  }
  known=grove::treeStamp;
+ if(quarter::moved){quarter::moved=false;batch[Village].valid=false;}
+ if(quarter::scorched){quarter::scorched=false;batch[Land].valid=false;terrainBands::reset();}
  if(thatch::repaint){
   thatch::repaint=false;batch[Land].valid=batch[Grass].valid=false;terrainBands::reset();
  }
@@ -305,7 +307,7 @@ void draw(){
     masonry();
     timberPart::part=-1;
     break;
-   case Village: keeps::draw();rooms::draw();sanctuary::galleries();commons::draw();farmland::rowsDraw();highways::draw();winter::square();break;
+   case Village: keeps::draw();rooms::draw();sanctuary::galleries();commons::draw();quarter::draw();farmland::rowsDraw();highways::draw();winter::square();break;
    case Trees:
     cachedGrove=true;walkTrees::begin();
     if(stand::live){walkTrees::collecting=false;walkTrees::size=0;stand::part=part;stand::retire(part);}

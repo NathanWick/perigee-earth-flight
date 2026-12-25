@@ -15,13 +15,13 @@ globalThis.gameScreen=(()=>{
  }
  // How a section looks as a whole. An empty one brings the world's own back.
  const parts={map:'game-map',tools:'game-tools',readouts:'game-readouts'}
- function dress({bare=false,world=[],bars:rows,card=true,jump=true,color,paper,ink,use=false}={}){
+ function dress({bare=false,world=[],bars:rows,card=true,jump=true,walk=true,color,paper,ink,use=false}={}){
   const page=document.body;plain=!!bare&&!world.includes('readouts')
   if(!page?.classList?.toggle||!page.style&&!bare)return
   page.classList.toggle('game-bare',!!bare)
   page.classList.toggle('game-papered',!!paper)
   page.classList.toggle('game-use',!!bare&&use)
-  page.classList.toggle('game-nocard',!card);page.classList.toggle('game-nojump',!jump)
+  page.classList.toggle('game-nocard',!card);page.classList.toggle('game-nojump',!jump);page.classList.toggle('game-still',!walk)
   for(const [k,name] of Object.entries(parts))page.classList.toggle(name,!!bare&&world.includes(k))
   for(const [k,v] of [['--game-color',color],['--game-paper',paper],['--game-ink',ink]])v?page.style.setProperty(k,v):page.style?.removeProperty?.(k)
   if(!rows&&meters){meters.replaceChildren();drawn=''}
