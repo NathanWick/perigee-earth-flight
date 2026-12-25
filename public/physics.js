@@ -914,7 +914,7 @@ function flashPeriod(s){return 19.1-1.8*stormLevel(s,s.climate)}
 function advance(s,dt,input){
  if(s.walk&&globalThis.journeys)input=journeys.steer(s,dt,input)
  if(s.walk&&globalThis.games)input=games.rein(s,input)
- if(typeof buggy!=='undefined'&&s.body===0)buggy.coast?.(dt)
+ if(typeof buggy!=='undefined'&&(s.body||0)===(globalThis.groundId||0))buggy.coast?.(dt)
  s.time+=dt
  if(skyRules.calm){s.cover=-1;s.rain=s.charge=0}
  else{
@@ -937,7 +937,8 @@ function advance(s,dt,input){
  if(s.walk){
   if(s.climb?.mount&&mounts.ride(dt,input))return
   if(s.climb&&typeof giants!=='undefined'&&giants.ride(dt,input))return
-  if(s.rover&&!s.body)return buggy.drive(s,dt,input)
+  // Any world's ground carries a vehicle. The walker's step would drop its height.
+  if(s.rover&&(s.body||0)===(globalThis.groundId||0))return buggy.drive(s,dt,input)
   run(s,dt,input);globalThis.games?.pen(s);return
  }
  if(s.pod&&dropPod.step(s,dt,input))return
