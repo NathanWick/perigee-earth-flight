@@ -7,14 +7,15 @@ namespace history {
 enum Kind {Burnt,Trodden,Cleared,Blown,kinds};
 enum Layer {Grass,Shrub,Tree};
 struct Span {float least,extra;float at(float r)const{return least+extra*r;}};
-// All in days. Trees that died standing stay for `snags`. Felled ones lie for
+// All in days. Trees that died standing stay for `snags`,
+// most of them a few years like any dead wood (succession::standing). Felled ones lie for
 // `lies`. `bare` is how long the soil rests before each layer sprouts again.
-struct Row {float snags;Span lies,bare[3];};
+struct Row {Span snags;Span lies,bare[3];};
 constexpr Row table[kinds]={
- {365,{0,0},{{6,12},{45,90},{.6f*365.2425f,2.4f*365.2425f}}}, // Burnt: a tree needs a time of its own to come back
- {0,{11,30},{{5,16},{14,32},{18,58}}},                        // Trodden: by a Titan's foot or fist
- {0,{0,0},{{4,14},{14,32},{18,58}}},                          // Cleared: nothing is left to lie there
- {300,{20,45},{{0,0},{0,0},{24,90}}}                          // Blown: trees fall or wither, the ground keeps its cover
+ {{365,1100},{0,0},{{6,12},{45,90},{.6f*365.2425f,2.4f*365.2425f}}}, // Burnt: a tree needs a time of its own to come back
+ {{0,0},{11,30},{{5,16},{14,32},{18,58}}},                        // Trodden: by a Titan's foot or fist
+ {{0,0},{0,0},{{4,14},{14,32},{18,58}}},                          // Cleared: nothing is left to lie there
+ {{300,1100},{20,45},{{0,0},{0,0},{24,90}}}                          // Blown: trees fall or wither, the ground keeps its cover
 };
 // The wind of an explosion, by distance in radii of its crater: everything
 // falls close by, then fewer and fewer. Some of those left standing are broken
@@ -72,6 +73,7 @@ struct Fate {
  float laid=-1,lies=0; // days since it was pressed down, and how long it lies
  float from=0;         // the day its growth began, if any
  bool dead=false;      // it burnt or withered and still stands
+ float died=0;         // days that it has stood dead
  float withered=-1;    // days since a blast broke it, if that is what it died of
  bool charred=false;   // the wood that lies here is black
  bool stock=false;     // it was dead already when it came down
@@ -88,7 +90,7 @@ Fate work(float x,float y,U id_){
  for(int i=0;i<n;i++){
   auto &e=list[i];auto &row=table[e.kind];
   const bool stood=!f.any||e.day>=shown||e.day<snag;
-  bool drops=row.lies.least>0,dies=row.snags>0;
+  bool drops=row.lies.least>0,dies=row.snags.least>0;
   if(e.kind==Blown){
    // Whatever lies there or has yet to sprout is out of the wind.
    if(!stood)continue;
@@ -114,11 +116,12 @@ Fate work(float x,float y,U id_){
   f.any=true;f.from=e.day+row.bare[Tree].at(rand1(e.kind==Burnt&&id_?id_+602:id+5));
   // Only a tree that stood there can stay as deadwood.
   dies&=stood;wind=dies&&e.kind==Blown;broke=e.day;
-  snag=dies?e.day+row.snags:-1e9f;shown=dies?snag:f.from;
+  snag=dies?e.day+row.snags.at(rand1(id+6)):-1e9f;shown=dies?snag:f.from;
  }
  const int day=regions::day;
  f.dead=day<snag;f.gone=day<shown&&!f.dead;
- if(f.dead&&wind)f.withered=mx(0,day-broke);
+ if(f.dead)f.died=mx(0,day-broke);
+ if(f.dead&&wind)f.withered=f.died;
  if(down&&day<fell+f.lies)f.laid=mx(0,day-fell);
  return f;
 }

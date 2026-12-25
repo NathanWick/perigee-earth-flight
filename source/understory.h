@@ -121,7 +121,7 @@ void distant(Fir t,U id,float z,float d,bool skyline=false,int species=-1,bool u
   // model's scaled axes. This height is already in world metres.
   fade=fog(root(d*d+sq(z-Z)));
   if(depth>180)return;
-  rod(o,o+V{0,0,.62f*t.h},.03f*t.h,.009f*t.h,rgb(history::charred(t.x,t.y)?0x3d3026:0x6d5a45),4,true);
+  rod(o,o+V{0,0,.62f*t.h},.03f*t.h,.009f*t.h,history::charred(t.x,t.y)?rgb(0x3d3026):succession::deadwood(id,mx(0,succession::deadFor(id,t.x,t.y)))*.74f,4,true);
   return;
  }
  float w=t.h,a=rand1(id+42)*TAU;

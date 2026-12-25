@@ -2212,9 +2212,11 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false
  if(!bake&&!stump&&(charred||succession::snag(id,x,y))){
   // The previous tree's haze must not bleach this one.
   fade=fog(d);
-  // Crushed wood that is rotting is brown, and burnt wood black.
-  const bool brown=fallen?!fallen->charred:fate.withered>=0;
-  const V stem=rgb(brown?0x75593f:0x352723),limb=rgb(brown?0x86694b:0x473630);
+  // Crushed wood that is rotting is brown, burnt wood black, and what died
+  // standing has the same bark as on the graphics card.
+  const bool brown=fallen?!fallen->charred:fate.withered>=0,black=fallen?fallen->charred:fate.dead&&!brown;
+  const V aged=succession::deadwood(id,mx(0,succession::deadFor(id,x,y)))*.74f;
+  const V stem=black?rgb(0x352723):brown?rgb(0x75593f):aged,limb=black?rgb(0x473630):brown?rgb(0x86694b):aged*1.12f;
   V a={u,v,z},b=a+V{0,0,.62f*ht};
   // Dead wood takes the axe like living wood: the same wound, and the same
   // clean break when it comes down.

@@ -577,11 +577,15 @@ globalThis.treeline=(()=>{
   // The slope of its trunk: against the land at rest, steeper on the way down.
   float slant(float fell){float v=slot(),e=((v-2.*floor(v*.5))/1.9-.5)*1.2;return fell<1.?tan(mix(1.5,atan(e),fell)):e;}
   vec3 laid(vec3 v,vec2 d,float e){float l=inversesqrt(1.+e*e),a=dot(v.xy,d);return vec3(v.xy+d*(a*(e*l-1.)+v.z*l),v.z*e*l-a*l);}
-  float gust(vec2 at){return .62+.38*sin(wind.w*1.3+at.x*.021+at.y*.017+siteB.w)*sin(wind.w*.47+at.y*.031);}
-  // The whole trunk leans with the wind, more towards the top.
+  float gust(vec2 at){return .82+.18*sin(wind.w*1.3+at.x*.021+at.y*.017+siteB.w)*sin(wind.w*.47+at.y*.031);}
+  // The whole trunk leans with the wind, more towards the top. It holds that
+  // lean and gusts only add to it, so a crown 200 m off shows where the wind
+  // goes and how hard it blows. A bare dead trunk catches little of it. Up
+  // close a tree stands nearly straight, as the one the axe marks does.
+  float sail(){return wind.z*(.09+.04*min(wind.z,1.2))*(siteD.y<0.?.35:1.)*mix(.4,1.,smoothstep(5.,32.,length(stem().xy)));}
   // A blast throws it over, each tree a little stiffer or softer.
   vec3 lean(float up){
-   vec3 way=vec3(wind.xy*wind.z*siteA.w*.045*up*up*gust(siteA.xy),0.);
+   vec3 way=vec3(wind.xy*sail()*siteA.w*up*up*gust(siteA.xy),0.);
    if(shocks>0){vec2 over=blastLean(stem())*(.85+.05*siteB.w)*(1.+.06*sin(9.*shock[1].x+siteB.w*7.));way+=bent(over,siteA.w*max(up,0.),clamp(up,0.,1.));}
    return way;
   }

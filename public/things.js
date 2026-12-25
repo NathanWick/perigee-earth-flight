@@ -252,10 +252,21 @@ globalThis.things=(()=>{
   if(kg>=1000)return (kg/1000).toFixed(kg<10000?1:0)+' t'
   return kg>=10?Math.round(kg)+' kg':kg>=1?kg.toFixed(1)+' kg':Math.max(1,Math.round(kg*1000))+' g'
  }
- function age(years){
-  if(years==null)return ''
+ function span(years){
   const days=years*365.2425,n=years>=1.5?Math.round(years):days>=60?Math.round(days/30.4):Math.round(days)
-  return n<1?'New':n+' '+(years>=1.5?'year':days>=60?'month':'day')+(n===1?'':'s')+' old'
+  return n<1?'':n+' '+(years>=1.5?'year':days>=60?'month':'day')+(n===1?'':'s')
+ }
+ const age=years=>years==null?'':span(years)?span(years)+' old':'New'
+ // How a plant is doing, read from the numbers it is drawn with (standTree and
+ // standBush in stand.h), so its info and its look can't disagree.
+ function growing(at){
+  if(!at)return null
+  const [kind,leaves,years,since,blast,stripped,h,evergreen]=at,alive=since<0
+  const time=since>=0?span(since):'',up=time?', standing for '+time:''
+  const state=blast>=0?(leaves<0?'Dead':'Dying')+', broken by a blast':
+   leaves<=-2?'Burnt'+up:!alive?'Dead'+up:stripped?'Alive, stripped by a storm':
+   evergreen?'Alive and green':leaves<.25?'Alive, bare for the winter':leaves<.75?'Alive, half in leaf':'Alive, in leaf'
+  return {kind,alive:alive&&!(leaves<=-2),leaves,years,since,h,state,picture:!alive||leaves<0?'🪵':leaves<.25?'🍂':evergreen?'🌲':'🌳'}
  }
  // The lines every inspector shows.
  const lines=c=>c?[weight(c.kg),age(c.years),c.made,c.note].filter(Boolean):[]
@@ -388,9 +399,10 @@ globalThis.things=(()=>{
   // A trunk tapers, and its crown weighs about half as much again.
   const r=o.r||.2,h=o.h||6,cut=(o.hits||0)/Math.max(1,o.need||1)
   const k=o.stump?list.stump:list.tree
-  return {name:k.name,kg:materials[k.material].density*Math.PI*r*r*h*(o.stump?1:.75),material:k.material,years:o.years,condition:1-cut,
+  return {name:k.name,kg:materials[k.material].density*Math.PI*r*r*h*(o.stump?1:.75),material:k.material,years:o.years,alive:o.alive,condition:1-cut,
    note:h.toFixed(1)+' m tall'}
  }})
+ define('bush',{read:o=>({name:list.bush.name,material:list.bush.material,kg:o.h?16*o.h**2.4:undefined,years:o.years,alive:o.alive,note:o.h>=.1?Math.round(o.h*100)+' cm tall':''})})
  // How big the ground's rocks are once they lie loose. 1 is a stone for the hand.
  const rockScale=size=>size<.74?1:size*5.5
  define('rock',{read:o=>({name:o.name||list.rock.name,kg:1.7*(o.scale??rockScale(o.size))**3,material:list.rock.material})})
@@ -439,5 +451,5 @@ globalThis.things=(()=>{
  // cameras meet it like anything else. It is gone when the game ends.
  define('actor',{meets:(...line)=>globalThis.games?.aimed(...line),take:(o,by)=>games.shot(o.actor,o.dir,6,1.4,'blade'),near:(x,y,r)=>globalThis.games?.outlines(x,y,r)||[],read:o=>o.def&&{name:o.def.name||'Thing',kg:o.kg,material:games.madeOf(o.def)}})
  define('item',{solid:true,near:(x,y,r)=>(globalThis.fieldItems?.solids||[]).filter(o=>Math.hypot(o.x-x,o.y-y)<r).map(o=>({...o,kind:'item'})),read:o=>globalThis.fieldItems?.facts?.(o)})
- return {materials,define,card,met,around,roof,standing,sweep,clearance,outlook,place,hosts,seats,beast,reins,steered,solid,strike,knockdown,injury,parts,mind,split,rockScale,mass,heave,swingTime,ease,drag,gear,blow,weight,age,lines,bodies,hit,through,holds,wear,worn,mend:()=>worn.clear(),fuel,burn,light,impact,gust,reach,land,whole,harm,able,hurt,kinds:()=>[...kinds.keys()]}
+ return {materials,define,card,met,around,roof,standing,sweep,clearance,outlook,place,hosts,seats,beast,reins,steered,solid,strike,knockdown,injury,parts,mind,split,rockScale,mass,heave,swingTime,ease,drag,gear,blow,weight,age,growing,lines,bodies,hit,through,holds,wear,worn,mend:()=>worn.clear(),fuel,burn,light,impact,gust,reach,land,whole,harm,able,hurt,kinds:()=>[...kinds.keys()]}
 })()

@@ -592,6 +592,8 @@ const fieldcraft=(()=>{
   if(!oreTaken.has(t.key))for(let k=1;k<=t.total;k++)n+=!m.oreTaken(t.a,t.b,k)
   return n
  }
+ // What the engine knows of a plant, in words (standTree and standBush).
+ const plantAt=p=>things.growing(p&&Array.from(new Float32Array(m.memory.buffer,p,8)))
  // Share the same contacts and reach limits as the actual strike. The
  // hint is independent of the optional outline and the equipped tool.
  function checkMaterial(){
@@ -606,17 +608,30 @@ const fieldcraft=(()=>{
     return {kind:'Resource',title:c.name,state:size>.74||rock.ore?'Use a pickaxe':'Pick it up or use a pickaxe',meters:[],details:things.lines(c)}
    })
   }
+  const bush=!ore&&siteHint&&!siteHint.rock&&(!wood||siteHint.aim.cost<wood.aim.cost)?siteHint:null
+  if(bush){
+   const plant=()=>plantAt(m.standBush(bush.i,bush.j,bush.layer))
+   return fieldCheck.open('bush/'+bush.key,()=>plant()?{x:bush.x,y:bush.y,z:bush.point[2]}:null,initial=>{
+    const q=plant();if(!q)return
+    let picture
+    if(initial){picture=document.createElement('span');picture.textContent=q.alive&&q.leaves>=.25?'🌿':q.picture}
+    const c=things.card('bush',{...q,x:bush.x,y:bush.y,z:bush.point[2]})
+    return {kind:'Plant',title:c.name,state:q.state,picture,meters:[],details:[...things.lines(c),'Use an axe']}
+   })
+  }
   if(!ore&&!wood)return false
+  const plant=()=>wood.stump?null:plantAt(m.standTree(u,v,wood.h,wood.hi*65536+wood.lo))
   const name=ore?makings.ground[terrainNames[ore.kind]]:'Tree',u=ore?ore.a+.5:wood.x,v=ore?ore.b+.5:wood.y
   if(!name||!Number.isFinite(u+v))return false
   return fieldCheck.open('site/'+u+'/'+v,()=>ore?lodeLeft(ore)?{x:u,y:v,z:ore.z}:null:
    {x:u,y:v,z:m.terrainLevel(u,v)+1.25},initial=>{
     let picture
-    if(initial){picture=document.createElement('span');picture.textContent=ore?'⛏':'🌲'}
+    const q=ore?null:plant()
+    if(initial){picture=document.createElement('span');picture.textContent=ore?'⛏':q?.picture||'🪵'}
     const life=ore?lodeLeft(ore)/ore.total:1-(wood.hits||0)/Math.max(1,wood.need||1)
-    return {kind:'Resource',title:name[0].toUpperCase()+name.slice(1),state:ore?'Use a pickaxe':'Use an axe',picture,
+    return {kind:'Resource',title:name[0].toUpperCase()+name.slice(1),state:ore?'Use a pickaxe':q?.state||'Use an axe',picture,
      meters:[['wood','Remaining',life,'','neutral']],details:ore?[lodeLeft(ore)+' of '+ore.total+' ores left']:
-      things.lines(things.card('tree',{...wood,years:wood.stump||!m.treeAge?null:m.treeAge(wood.hi*65536+wood.lo,u,v)}))}
+      [...things.lines(things.card('tree',{...wood,years:q?.years??null,alive:q?.alive})),q?'Use an axe':'']}
    })
  }
  function harvestTarget(commit=false,material=true){
