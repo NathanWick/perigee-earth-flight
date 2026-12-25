@@ -8,18 +8,18 @@ const hex=/^[a-f0-9]{32}$/,code=/^[a-z0-9]{8}$/
 const day=86400000,hour=3600000,page=24
 // Every limit in one place. They keep the cost and the list within bounds.
 export const limits={body:60000,games:2000,perHour:10,perDay:30,everyone:300,changes:60,hideAt:4}
-const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GET,POST,PUT,DELETE,OPTIONS','Access-Control-Allow-Headers':'Content-Type,Authorization','Access-Control-Max-Age':'86400'}
-const reply=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store',...cors}})
-const no=(status,error,more)=>reply({error,...more},status)
-const token=()=>crypto.randomUUID().replaceAll('-','')
-const plain=v=>v!==null&&typeof v==='object'&&!Array.isArray(v)
-async function hash(text){
+export const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GET,POST,PUT,DELETE,OPTIONS','Access-Control-Allow-Headers':'Content-Type,Authorization','Access-Control-Max-Age':'86400'}
+export const reply=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store',...cors}})
+export const no=(status,error,more)=>reply({error,...more},status)
+export const token=()=>crypto.randomUUID().replaceAll('-','')
+export const plain=v=>v!==null&&typeof v==='object'&&!Array.isArray(v)
+export async function hash(text){
  const bytes=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text)))
  return Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('')
 }
 // Letters and digits that can't be mixed up or spell anything.
-const newId=()=>Array.from(crypto.getRandomValues(new Uint8Array(8)),b=>'bcdfghjkmnpqrstvwxz23456789'[b%27]).join('')
-const line=(v,most)=>typeof v==='string'?v.normalize('NFKC').replace(/\s+/g,' ').trim().slice(0,most):''
+export const newId=()=>Array.from(crypto.getRandomValues(new Uint8Array(8)),b=>'bcdfghjkmnpqrstvwxz23456789'[b%27]).join('')
+export const line=(v,most)=>typeof v==='string'?v.normalize('NFKC').replace(/\s+/g,' ').trim().slice(0,most):''
 // Links are what makes an open list worth spamming, and text that hides or
 // turns other text around can fool a reader. Neither may appear anywhere.
 const link=/https?:|www\.|\b[\w-]{2,}\.(com|net|org|io|gg|ru|cn|co|me|app|dev|xyz|shop|site|online|top|info|link|ly|tv)\b/i
@@ -32,6 +32,23 @@ export function wordsIn(v,at,found=[],depth=0){
  }else if(Array.isArray(v))v.forEach((o,i)=>wordsIn(o,at+'['+i+']',found,depth+1))
  else if(plain(v))for(const [k,o] of Object.entries(v))wordsIn(o,at+'.'+k,found,depth+1)
  return found
+}
+// Who is asking, and how much more they may do. Casts (casts.js) ask the same.
+export async function visitor(req,db,now){
+ const all=async(q,...values)=>(await db.prepare(q).bind(...values).run()).results
+ const bearer=/^Bearer\s+([a-f0-9]{32})$/i.exec(req.headers.get('authorization')||'')?.[1]?.toLowerCase()
+ // The owner's linked computers, the same ones that send fix requests.
+ const owner=async()=>!!bearer&&(await all('SELECT 1 AS yes FROM fix_devices WHERE token=?',await hash(bearer))).length>0
+ // Who is asking, only as a mark that changes every day. A home network has
+ // many IPv6 addresses, so the first half stands for it.
+ const address=req.headers.get('cf-connecting-ip')||'local',net=address.includes(':')?address.split(':').slice(0,4).join(':'):address
+ const today=Math.floor(now/day),who=(await hash('games:'+today+':'+net)).slice(0,24)
+ // Counts before it allows, so parallel requests all count.
+ async function within(key,most){
+  const [row]=await all('INSERT INTO public_game_marks(id,n,stamp) VALUES(?,1,?) ON CONFLICT(id) DO UPDATE SET n=n+1 WHERE n<=? RETURNING n',key,now,most)
+  return !!row&&row.n<=most
+ }
+ return {all,bearer,owner,today,who,within}
 }
 let ready
 export async function publicGames(req,env,schema,species,sample,now=Date.now()){
@@ -84,19 +101,14 @@ export async function publicGames(req,env,schema,species,sample,now=Date.now()){
  // Create the tables on first use, so a deploy needs no manual database step.
  ready??=db.batch(schema.split('--> statement-breakpoint').map(q=>db.prepare(q.trim()).bind()))
  try{await ready}catch(e){ready=undefined;throw e}
- const all=async(q,...values)=>(await db.prepare(q).bind(...values).run()).results
- const bearer=/^Bearer\s+([a-f0-9]{32})$/i.exec(req.headers.get('authorization')||'')?.[1]?.toLowerCase()
- // The owner's linked computers, the same ones that send fix requests.
- const owner=async()=>!!bearer&&(await all('SELECT 1 AS yes FROM fix_devices WHERE token=?',await hash(bearer))).length>0
- // Who is asking, only as a mark that changes every day. A home network has
- // many IPv6 addresses, so the first half stands for it.
- const address=req.headers.get('cf-connecting-ip')||'local',net=address.includes(':')?address.split(':').slice(0,4).join(':'):address
- const today=Math.floor(now/day),who=(await hash('games:'+today+':'+net)).slice(0,24)
- // Counts before it allows, so parallel requests all count.
- async function within(key,most){
-  const [row]=await all('INSERT INTO public_game_marks(id,n,stamp) VALUES(?,1,?) ON CONFLICT(id) DO UPDATE SET n=n+1 WHERE n<=? RETURNING n',key,now,most)
-  return !!row&&row.n<=most
+ const {all,bearer,owner,today,who,within}=await visitor(req,db,now)
+ // A game may use the characters of a cast, which has to be there and seen.
+ async function missing(game){
+  if(game.cast===undefined)return []
+  const things=await all('SELECT t.id FROM cast_things t JOIN casts c ON c.id=t.cast_id WHERE t.cast_id=? AND c.hidden=0 AND t.abstract=0 AND t.kind<>?',game.cast,'ability')
+  return things.length?globalThis.gameCheck.check(game,species,new Set(things.map(t=>t.id))):['game.cast: there is no cast "'+game.cast+'"']
  }
+ const using=(id,game)=>game.cast===undefined?null:all('INSERT INTO cast_games(game,cast_id) VALUES(?,?) ON CONFLICT(game) DO UPDATE SET cast_id=excluded.cast_id',id,game.cast)
  const show=r=>({id:r.id,name:r.name,author:r.author,about:r.about,icon:r.icon,plays:r.plays,made:new Date(r.stamp).toISOString(),changed:new Date(r.changed).toISOString(),play:origin+'/games/'+r.id,...r.hidden!==undefined&&{hidden:!!r.hidden,reports:r.reports}})
  const columns='id,stamp,changed,name,author,about,icon,plays'
 
@@ -111,11 +123,13 @@ export async function publicGames(req,env,schema,species,sample,now=Date.now()){
  if(method==='POST'&&!id){
   const {game,author,about,problems}=read('new')
   if(problems.length)return refused(problems)
+  const lost=await missing(game);if(lost.length)return refused(lost)
   if(!await within('hour:'+who+':'+Math.floor(now/hour),limits.perHour))return no(429,'That’s '+limits.perHour+' games this hour. Try again in an hour.')
   if(!await within('day:'+who,limits.perDay)||!await within('all:'+today,limits.everyone))return no(429,'No more games can be added today. Try again tomorrow.')
   if((await all('SELECT count(*) AS n FROM public_games'))[0].n>=limits.games)return no(503,'The list is full right now.')
   const key=token(),own=newId();game.id='p'+own
   const [row]=await all('INSERT INTO public_games(id,stamp,changed,name,author,about,icon,secret,data) VALUES(?,?,?,?,?,?,?,?,?) RETURNING '+columns,own,now,now,line(game.name,30),author,about||line(game.note,90),game.icon||'dash',await hash(key),JSON.stringify(game))
+  await using(own,game)
   // Marks only matter for a day. Now and then the old ones go.
   if(Math.random()<.1)await all('DELETE FROM public_game_marks WHERE stamp<?',now-2*day)
   return reply({...show(row),key,keep:'Keep the key. It is shown only once, and it is needed to change or remove this game.'},201)
@@ -154,12 +168,16 @@ export async function publicGames(req,env,schema,species,sample,now=Date.now()){
  if(!mine&&!(method==='DELETE'&&await owner()))return no(403,'This needs the key you got when the game was added, as Authorization: Bearer KEY.')
  if(method==='DELETE'){
   await all('DELETE FROM public_games WHERE id=?',id)
+  if(JSON.parse(row.data).cast!==undefined)await all('DELETE FROM cast_games WHERE game=?',id)
   return reply({removed:true})
  }
  if(row.hidden)return no(403,'This game is hidden until it has been looked at, so it can’t be changed.')
  const {game,author,about,problems}=read(id)
  if(problems.length)return refused(problems)
+ const lost=await missing(game);if(lost.length)return refused(lost)
  if(!await within('change:'+who+':'+Math.floor(now/hour),limits.changes))return no(429,'That’s '+limits.changes+' changes this hour. Try again in an hour.')
  const [after]=await all('UPDATE public_games SET changed=?,name=?,author=?,about=?,icon=?,data=? WHERE id=? RETURNING '+columns,now,line(game.name,30),msg.author===undefined?row.author:author,msg.about===undefined?row.about:about||line(game.note,90),game.icon||'dash',JSON.stringify(game),id)
+ if(game.cast!==undefined)await using(id,game)
+ else if(JSON.parse(row.data).cast!==undefined)await all('DELETE FROM cast_games WHERE game=?',id)
  return reply(show(after))
 }

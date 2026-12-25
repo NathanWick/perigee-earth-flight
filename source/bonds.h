@@ -286,7 +286,7 @@ int aim(float ax,float ay,float tolerance,bool petsAlso){
 API(animalAt) int pick(float ax,float ay,float tolerance){return aim(ax,ay,tolerance,false);}
 API(rideAt) int rideAt(float tolerance){return aim(.5f,.5f,tolerance,true);}
 bool collared(V &color){
- if(!active||active[10]<=-4||!identity(active))return false;
+ if(!active||active[10]<=-4||!identity(active)||casts::has(int(active[2])))return false;
  color=rgb(U(active[9])&0xffffff);return true;
 }
 // Tells the page where the collar hangs, and draws its buckle there. The stud

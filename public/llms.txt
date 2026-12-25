@@ -7,3 +7,4 @@
 - [Every name a game can use](https://nomanscraft.com/api/games/parts)
 - [The list of games](https://nomanscraft.com/games)
 - [How to play](https://nomanscraft.com/homepage)
+- [Characters, objects and abilities as data](https://nomanscraft.com/casts/guide.md): add a creature or an object with `POST /api/casts`, and use it in games with `cast`

@@ -48,9 +48,11 @@ for(let type=0;type<3;type++){
  for(const station of [[0,0,false],[-131072,103,true]]){
   const pt=locate('mineral',type,...station)
   assert(Math.abs(pt.d-Math.hypot(pt.x-station[0],pt.y-station[1]))<1e-5)
-  m.fieldEdit(pt.u,pt.v,55)
+  // A single ore goes with its rock.
+  if(pt.source===3){assert.equal(m.rockOre(pt.u,pt.v,0),type+1);m.harvestBrush(pt.u,pt.v,0)}
+  else m.fieldEdit(pt.u,pt.v,55)
   assert.notDeepEqual(locate('mineral',type,...station),pt)
-  m.clearField()
+  m.clearField();m.clearBrush()
   assert.deepEqual(locate('mineral',type,...station),pt)
  }
 }

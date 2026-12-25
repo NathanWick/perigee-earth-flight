@@ -32,7 +32,7 @@ globalThis.directors=(()=>{
    }
   }
   o.cast=createCast({most:40,...games.cased(def.scene||{})},around,o.hear,Math.random()*4294967296,plan)
-  o.run=gameRun({vars:{},results:[],...def},null,{act:o.cast.act,count:o.cast.count,now:()=>o.cast.clock})
+  o.run=gameRun({vars:{},results:[],...def},null,{act:o.cast.act,count:o.cast.count,owns:o.cast.owns,now:()=>o.cast.clock})
   o.safe(()=>o.cast.begin(o.run))
   games.host({cast:o.cast,advance:dt=>o.safe(()=>o.cast.advance(dt))})
   // What the cast itself tells is heard already.

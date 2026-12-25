@@ -17,6 +17,10 @@ function fieldSurvey(m,card,x,y,inside){
   if(gem?.sources.includes('rock')&&!inside){layer(3,1,280);layer(4,1,280)}
   if(!gem||gem.sources.includes('crystal'))layer(inside?8:5,gem?-1:card.type,inside?4224:1450)
  }
+ // Rocks with a single ore lie about in open country too.
+ if(card.kind==='mineral'&&!gem&&!inside)layer(3,2+card.type,280)
+ if(card.kind==='tree'){layer(1,-1,800);layer(2,-1,1800)}
+ if(card.kind==='bush'||card.kind==='rock')for(const i of [3,4])layer(i,+(card.kind==='rock'),360)
  if(card.kind==='cave'||card.loot)layer(6,card.kind==='cave'?card.type:0,190000)
  function batch(){
   if(!layers.length)return
@@ -568,7 +572,7 @@ globalThis.fieldGuide=(()=>{
   let active=0
   for(let n=0;n<list.length*4&&performance.now()<=until;n++){
    const c=list[turn++%list.length]
-   if(!['animal','mineral','plant','cave'].includes(c.kind)&&!c.loot)continue
+   if(!['animal','mineral','plant','cave','tree','bush','rock'].includes(c.kind)&&!c.loot)continue
    if(c.loot&&(!globalThis.gear?.next('chest')||inside&&gear.chests(x,y).length))continue
    let task=scans.get(c.id)
    const far=task&&dist(task,x,y),age=now-(task?.at||0)
@@ -581,10 +585,34 @@ globalThis.fieldGuide=(()=>{
    if(!active&&n>=list.length-1)break
   }
  }
+ const underground=(m,x,y)=>!!m.tube(x,y)&&s.walk&&Number.isFinite(s.feet)&&(Math.abs(s.feet-m.tubeBed(x,y))<4||alpine.belowRock(s))
+ // The same search for anybody else who needs the nearest of something. Ask
+ // again every so often: it goes on a little each time. `list` is cards of
+ // {id, kind, type}, and the answer has a search by id, {point, done}.
+ function seek(list){
+  const m=alpine.hydro(),[x,y]=alpine.local(s)
+  if(m)survey(m,list,x,y,underground(m,x,y),performance.now())
+  return scans
+ }
  const strip=node('div','fg-bearing'),rail=node('div','fg-rail'),legend=node('div','fg-legend')
  for(const title of ['N','NE','E','SE','S','SW','W','NW'])strip.append(node('i',null,title))
  hud.append(strip,rail,legend)
- let blips=[]
+ let blips=[],flags=new Map()
+ // What the player and their friends have marked, as points on the same strip.
+ function drawMarkers(list,yaw){
+  for(const [id,b] of flags)if(!list.some(m=>m.id===id)){b.remove();flags.delete(id)}
+  const shown=[]
+  for(const m of list){
+   let b=flags.get(m.id)
+   if(!b){b=node('b','fg-marker');b.append(node('i',null,'◆'),node('small'));strip.append(b);flags.set(m.id,b)}
+   b.style.color=m.color;b.style.left=ratio(m.turn-yaw)+'%'
+   // Where two lie the same way, only the first says how far.
+   const at=ratio(m.turn-yaw),far=shown.some(n=>Math.abs(n-at)<10)?'':m.far
+   if(far)shown.push(at)
+   if(b.lastChild.textContent!==far)b.lastChild.textContent=far
+  }
+ }
+ const ratio=r=>(r/(2*Math.PI)+.5+100)%1*100
  function drawRoutes(list,x,y,yaw){
   const signature=list.map(c=>c.id).join('/')
   if(signature!==hud.dataset.key){
@@ -597,7 +625,6 @@ globalThis.fieldGuide=(()=>{
     return {mark,chip,arrow,text}
    })
   }
-  const ratio=r=>(r/(2*Math.PI)+.5+100)%1*100
   for(let i=0;i<8;i++)strip.children[i].style.left=ratio(i*Math.PI/4-yaw)+'%'
   list.forEach((card,i)=>{
    const {mark,arrow,text}=blips[i],p=routes.get(card.id)
@@ -622,16 +649,18 @@ globalThis.fieldGuide=(()=>{
   globalThis.marketTrip?.frame?.(p)
   globalThis.marineLife?.frame?.(p)
   if(dirty){refresh();enterDefaults()}
-  const show=pins.length&&!paused&&!hidden&&!panel&&!p?.mirror&&!s.trip&&s.body===(globalThis.groundId||0)&&(s.walk||s.h<10000)
+  const marks=globalThis.waymarks?.ticks()||[]
+  const show=(pins.length||marks.length&&s.walk)&&!paused&&!hidden&&!panel&&!p?.mirror&&!s.trip&&s.body===(globalThis.groundId||0)&&(s.walk||s.h<10000)
   hud.hidden=!show
   if(!show)return
   const m=alpine.hydro()
   if(!m)return
   const now=performance.now(),[x,y]=alpine.local(s)
   const list=pins.map(get).filter(Boolean)
-  if(!list.length){hud.hidden=true;return}
-  const inside=!!m.tube(x,y)&&s.walk&&Number.isFinite(s.feet)&&(Math.abs(s.feet-m.tubeBed(x,y))<4||alpine.belowRock(s))
-  survey(m,list,x,y,inside,now)
+  if(!list.length&&!marks.length){hud.hidden=true;return}
+  drawMarkers(marks,p?.yaw??s.yaw)
+  const inside=underground(m,x,y)
+  if(list.length)survey(m,list,x,y,inside,now)
   if(!stamp||now-stamp>=150){
    stamp=now
    const live=list.some(c=>c.kind==='animal')?trail.nearby():[]
@@ -642,5 +671,5 @@ globalThis.fieldGuide=(()=>{
  }
  restore()
  globalThis.addEventListener('contentchange',()=>{dirty=true;scans.clear();routes.clear();if(root.open){refresh();render(true)}})
- return {open,close,key,pad:gamepad,frame,restore,completeTrip,get active(){return root.open},get pins(){return [...pins]}}
+ return {open,close,key,pad:gamepad,frame,restore,seek,completeTrip,get active(){return root.open},get pins(){return [...pins]}}
 })()

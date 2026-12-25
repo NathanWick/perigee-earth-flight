@@ -65,7 +65,7 @@ medals:[150,500,1000],
 nudge:{after:50,say:['The arrow points to the nearest buck']}
 ```
 
-**`guide`** is the arrow. `to` names kinds, tags, named places or the exact name of wild animals that the narrator brought. The nearest one that fits `when` gets an arrow with a distance, beside the middle of the picture while it is out of view and over the thing itself once it is in view. It stays with one until another is clearly nearer. Rows are tried from the top and the first that finds something is shown. `more:true` lets the rows below be shown as well. `if` tests the game's numbers, so the way can change as the game goes on: `{to:'camp',when:{friendly:true,room:false}}` leads home once the player can carry no more. `count` shows several, `within` limits how far away they may be, `near` measures from a named place, `close` hides the arrow that near (5 m). `edge:true` is a small arrow without words, only for what is out of view: a warning. `tone:'bad'` is red. A mode's rows come before the game's.
+**`guide`** is the arrow, drawn by `public/way-arrow.js`, which anything else that leads somewhere uses too. `to` names kinds, tags, named places or the exact name of wild animals that the narrator brought. The nearest one that fits `when` gets an arrow with a distance, beside the middle of the picture while it is out of view and over the thing itself once it is in view. It stays with one until another is clearly nearer. Rows are tried from the top and the first that finds something is shown. `more:true` lets the rows below be shown as well. `if` tests the game's numbers, so the way can change as the game goes on: `{to:'camp',when:{friendly:true,room:false}}` leads home once the player can carry no more. `count` shows several, `within` limits how far away they may be, `near` measures from a named place, `close` hides the arrow that near (5 m). `edge:true` is a small arrow without words, only for what is out of view: a warning. `tone:'bad'` is red. A mode's rows come before the game's.
 
 **`chain`**: points that follow each other within `seconds` count double, then three times, up to `most`. A loss or a rule with `tone:'bad'` ends it. Don't use it where the score counts something, such as wolves.
 
@@ -138,6 +138,7 @@ mind:[{turn:'back',step:2.5},{match:'glim',within:6.5},{go:'on',speed:'$pace'}]
 | `edge` | One reached the edge of the narrator's field |
 | `grown` | A kind with `grows` turned into the next |
 | `blast` | An explosion went off. `value` is its size |
+| `struck` | `who`, a character of a cast, hit `what` with lightning or a ray |
 | `act` | The player pressed one of the game's buttons. `value` is its `id`, `what` the thing it was meant for |
 | `chosen` | The player answered a question. `value` is the answer |
 | `entered` | A section opened, the first one too. `value` is its name |
@@ -152,7 +153,9 @@ Physics reports `touch` too: `who:'vehicle'` or `who:'part'` (a loose wheel or d
 
 `who` did it, `what` it was done to. Both match a kind or a tag. A touch fits whichever way round the rule names the two. Also there: `friendly` (same team), `team`, `otherTeam`, `by` (who gets the credit), `damage`, `worth`, `free` (`what` can be picked up), `room` (`who` can carry more), `carrying`. A round from the real rifle is `who:'round'`, with `scene.round` as its damage. The sword is `who:'blade'`, with `scene.blade`.
 
-**What a rule can do.** `{spawn:'mid',count,at,spread,speed,keep,after}`, `{harm:'what',by}`, `{remove:'who'}`, `{take:'what'}`, `{drop:'who'}`, `{deliver:'who'}`, `{push:'what',by}`, `{setup:'rack',after}`, `{change:'who',to:{kind,team,hp,mind}}`, `{all:'tag',to:{…}}` (the same for everything of a sort), `{urge:'wolf',to:{seek:'camp'},for:60}` and `{blast:'who',size,harm,push,spares,after}`. `at` is `who`, `what`, `here`, `home`, `player` or a named place. `keep` hands on `motion`, `team` and `credit`. `aim` is `ray`, `player` or `near` (straight at the player's end of the field). `any:'raider'` lets one of a crowd do it.
+**What a rule can do.** `{spawn:'mid',count,at,spread,speed,keep,after}`, `{harm:'what',by}`, `{remove:'who'}`, `{take:'what'}`, `{drop:'who'}`, `{deliver:'who'}`, `{push:'what',by}`, `{setup:'rack',after}`, `{change:'who',to:{kind,team,hp,mind,learn,forget}}`, `{all:'tag',to:{…}}` (the same for everything of a sort), `{urge:'wolf',to:{seek:'camp'},for:60}` and `{blast:'who',size,harm,push,spares,after}`. `at` is `who`, `what`, `here`, `home`, `player` or a named place. `keep` hands on `motion`, `team` and `credit`. `aim` is `ray`, `player` or `near` (straight at the player's end of the field). `any:'raider'` lets one of a crowd do it.
+
+**Characters of a cast.** With `cast:'ID'` on the game, a kind's `look` can be the id of anyone in that cast: `{name:'Raptor',look:'raptor'}`. It brings its shape, health, speed, nature and abilities, and `{go:'about'}` in `mind` lets it live by its own needs, which is what it does when the kind has no `mind`. How to write a cast: [casts.md](casts.md).
 
 **States.** `{change:'what',to:{kind:'sprout'}}` turns a thing into its next kind, in place: soil to bed, seed to flower, shut to open. `grows:{into:'ripe',after:20}` on a kind does it by itself after so many seconds and reports `grown`. `{all:'wet',to:{kind:'sprout'}}` changes everything of one sort in one moment, such as a night on a farm.
 
@@ -352,7 +355,7 @@ Writing one well:
 | `call` | An animal called within earshot: `species`, `metres`, `x`, `y`, `alarm` |
 | `track` | The player checked a print or a dropping: `species`, `kind` (`prints`, `droppings`), `hours` since it was left |
 | `travel` | `metres` since the last reading, `by` (`foot`, `animal`, `vehicle`, `wings`, `ship`) |
-| `mood` | Told by a game, not the world: how the moment feels. `from` (any name), `danger`, `hush` and `after` from 0 to 1, `place`, and `seconds` it lasts (3). The music follows it. See `public/moment.js` |
+| `mood` | Told by a game, not the world: how the moment feels. `from` (any name), `danger`, `pull` (how close something great is), `hush` and `after` from 0 to 1, `fuse` in seconds until something strikes (light ticks, then silence for the last three), `place` (any of `parts` in `public/music.js`, such as `titan` or `storm`), and `seconds` it lasts (3). The music follows it. See `public/moment.js` |
 | `drama` | Something big just happened, and one deep sound answers it: `what` (`omen` it is on its way, `blow` it struck, `arrival` something huge is here, `turn` it goes against you, `over` you came through), `power` from 0 to 1, `from`. The world tells these itself for blasts, storms, quakes, hunts, crashes and Titans. A game may report its own, for a boss or a last life |
 | `vehicle` | `outcome` (`wrecked` once, when a crash ends it; `flooded` when water stops its motor), `kind` (`buggy`, `roadster`, `tractor`…), `driver` (`player`, `other`) |
 | `first` | The player sees a kind of animal for the first time in this world: `species`, `at`, `metres`. The save knows which were seen |

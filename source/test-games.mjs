@@ -105,7 +105,7 @@ const kill=(o={})=>({outcome:'killed',by:'player',pet:false,sex:'male',stage:'ad
   performance:{now:()=>env.now},setInterval:()=>{env.timers++;return 1},clearInterval(){env.timers=0},getComputedStyle:()=>({visibility:'visible'}),
   document:{hidden:false,createElement:()=>new Node(),getElementById:$,body:{classList:{contains:()=>false}}}}
  // `s` and the other globals change during play, as in the game.
- const code=['signals','game-check','game-list','game-cast','games'].map(file).join('\n').replaceAll('globalThis.','G.')
+ const code=['signals','game-check','game-list','game-cast','way-arrow','games'].map(file).join('\n').replaceAll('globalThis.','G.')
  const {signals,games}=Function('W','with(W){'+code.replace(/^const /gm,'var ')+'\nreturn {signals:G.signals,games:G.games}}')(new Proxy(world,{has:(t,k)=>k in t||k==='signals'||k==='$',get:(t,k)=>k==='signals'?env.G.signals:k==='$'?$:t[k]}))
  const beat=(n=1)=>{for(let i=0;i<n;i++){env.now+=1000;games.step()}}
  assert(!signals.live('animal')&&!signals.live('travel')&&!games.active&&!env.timers,'nothing runs without a game')

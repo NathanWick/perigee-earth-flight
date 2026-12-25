@@ -198,17 +198,21 @@ const games=globalThis.games=(()=>{
   })
  }
  // A kind that looks like an animal gets that animal's size and feet.
- function cased(scene){
+ function cased(scene,book){
   const kinds={},models={}
   for(const [k,m] of Object.entries(scene.models||{}))models[k]=carve(m)
-  for(const [k,d] of Object.entries(scene.kinds||{})){
+  for(const [k,own] of Object.entries(scene.kinds||{})){
+   // A look that a cast has brings the whole character (cast-book.js).
+   const theirs=book&&!Object.hasOwn(models,own.look)&&looks[own.look]===undefined,d=theirs&&castBook.kind(book,own.look,own)||(theirs&&gameCheck.find(species,own.look)<0?{...own,look:'crate'}:own)
+   if(d.parts)models[own.look]=carve(d.parts)
+   if(d.beast!==undefined){kinds[k]=d;continue}
    if(Object.hasOwn(models,d.look)){const size=d.size??1;kinds[k]={...d,model:models[d.look],size,r:d.r??Math.max(.05,Math.min(20,.7*models[d.look].reach*size))};continue}
    const t=looks[d.look]||!d.look?-1:gameCheck.find(species,d.look)
    if(t<0){kinds[k]=d;continue}
    const size=d.size??spawnLife.scale(t),r=d.r??Math.max(.35,.62*size)
    kinds[k]={bounce:.1,turn:14,kg:60*size**3,...d,beast:t,size,r,hover:d.hover??(gameCheck.flies(t)?1.4+.3*size:Math.max(.2,.62*size))}
   }
-  return {...scene,kinds}
+  return {...scene,kinds,...book&&{learn:book.learn}}
  }
  // Why this game can't begin right now, or nothing.
  const why=id=>{const g=find(id);return !g?'This game is gone':blocked(g)||((g.narrator?.controls||g.modes.some(m=>m.narrator?.controls))&&!afoot()?'Stand on the ground first':'')}
@@ -229,11 +233,20 @@ const games=globalThis.games=(()=>{
   if(!game)return false
   const why=blocked(game)
   if(why){notify(why);return false}
+  // Characters that aren't here yet are fetched first, and then it begins.
+  const book=game.cast&&castBook.get(game.cast)
+  if(game.cast&&!book){
+   castBook.load(game.cast).catch(e=>{
+    // A cast that is gone doesn't take the games with it: crates stand in.
+    console.warn('Cast',e);notify('The characters of this game can’t be reached, so crates stand in for them','warning');castBook.blank(game.cast)
+   }).then(()=>run||start(id,modeId))
+   return true
+  }
   stop()
   const plan=narration(game,mode)
   if((plan.controls||game.sections||game.acts||mode.acts)&&!afoot()){notify('Stand on the ground first');return false}
   settleIn(plan,game,mode)
-  const scene=(game.scene||game.narrator||mode.narrator)&&cased(game.scene||{});fallen=[]
+  const scene=(game.scene||game.narrator||mode.narrator)&&cased(game.scene||{},book);fallen=[]
   if(scene)cast=createCast(scene,around,heard,Math.random()*4294967296,plan)
   run=gameRun(game,mode,cast?{act:cast.act,count:cast.count,owns:cast.owns,now:()=>cast.clock}:{});home=world();warned=run.left>90?60:10
   ears=run.signals.map(name=>signals.on(name,fact=>{heard(name,cast?cast.outside(fact):fact);cast?.settle()}))
@@ -484,6 +497,7 @@ const games=globalThis.games=(()=>{
  const mutes=code=>penned()&&!kept.test(code)&&!(allows('tools')&&/^Digit/.test(code))
  const bars=action=>penned()&&!['games','fix','sound','fps','view','options'].includes(action)?barred:''
  // The little that a game's actors need to know of the real world.
+ const voices=new Map()
  const around={
   event:o=>globalThis.happenings?.add({...o,by:run?.game.name||''}),
   depth:(x,y)=>alpine.hydro().waterDepth?.(x,y)||0,
@@ -532,6 +546,12 @@ const games=globalThis.games=(()=>{
    look(h){const m=alpine.hydro(),at=m.guestSpot(h.slot,h.id);if(!at)return null;const [alive,x,y]=new Float64Array(m.memory.buffer,at,3);return {alive:!!alive,p:[x,y,0]}},
    leave(h){alpine.hydro()?.guestLeave?.(h.slot,h.id)}
   },
+  // A call from somewhere: fainter with distance, one voice a kind at a time.
+  voice(a,notes){
+   const now=performance.now();if(now-(voices.get(a.kind)||-1e9)<700)return
+   const [x,y]=alpine.local(s),near=1/(1+Math.hypot(a.p[0]-x,a.p[1]-y)/12);if(near<.12)return
+   voices.set(a.kind,now);notes.forEach((n,i)=>n&&ring(n,.32,.09*near,i*.16))
+  },
   player(){const [x,y]=alpine.local(s);return {p:[x,y,alpine.height(s)+(s.jump||0)+.95],v:[s.east||0,s.north||0,0],yaw:s.yaw}}
  }
  // Things that rules of the open world brought (directors.js). They rest,
@@ -539,6 +559,12 @@ const games=globalThis.games=(()=>{
  let troupe=[]
  const host=c=>{troupe.push(c)},dismiss=c=>{troupe=troupe.filter(o=>o.cast!==c)}
  const outdoors=()=>run&&!run.over?[]:troupe.map(o=>o.cast),casts=()=>cast?[cast,...outdoors()]:outdoors()
+ // Lightning and rays, from one middle to the other, turned as they run.
+ const beamRows=()=>casts().flatMap(c=>(c.beams||[]).map(b=>{
+  const from=b.a.gone?b.from:b.a.p,to=b.o.gone?b.to:b.o.p,d=to.map((q,i)=>q-from[i]),l=Math.hypot(...d)||1,f=d.map(q=>q/l)
+  const side=Math.hypot(f[0],f[1])>.01?[f[1],-f[0],0]:[1,0,0],k=Math.hypot(...side)
+  return {kind:{id:20},p:from.map((q,i)=>q+d[i]/2),axes:[f,side.map(q=>q/k)],size:l/2+1,paint:b.color,style:1,more:[l/2,b.jagged?.05:.035,b.jagged?Math.min(.9,.05*l+.12):0,b.seed+Math.floor((c.clock-b.born)*14)]}
+ }))
  // Moves the actors in step with the physics, so a pause stops them too.
  // A game that breaks is closed. It never takes the world down with it.
  function frame(dt){
@@ -568,9 +594,10 @@ const games=globalThis.games=(()=>{
    if(a.def.beast===undefined||a.gone)continue
    const pace=Math.min(1,Math.hypot(a.v[0],a.v[1])/4);a.pace=(a.pace||0)+(pace-(a.pace||0))*(1-Math.exp(-8*dt))
    a.gait=(a.gait??a.seed%7)+dt*(.24+a.pace*3.7)
+   const soft=1-Math.exp(-3*dt);a.graze=(a.graze||0)+((a.want==='graze'?1:0)-(a.graze||0))*soft;a.doze=(a.doze||0)+((a.want==='rest'&&a.pace<.05?1:0)-(a.doze||0))*soft
    if(Math.hypot(a.p[0]-x,a.p[1]-y)>range)continue
    push({id:beastId(a),type:a.def.beast,name:a.def.name,scale:a.def.size,x:a.p[0],y:a.p[1],z:a.p[2]-a.def.hover,a:Math.atan2(a.axes[0][1],a.axes[0][0]),
-    phase:a.gait,motion:a.pace,color:0,resident:true,publicPen:true},-3)
+    phase:a.gait,motion:a.pace,graze:a.graze,doze:a.doze,color:0,resident:true,publicPen:true},-3)
   }
   for(const b of fallen)if(Math.hypot(b.x-x,b.y-y)<range)push({...b,glance:b.side*b.roll,graze:Math.min(1,b.roll*.69)},-5)
  }
@@ -581,7 +608,7 @@ const games=globalThis.games=(()=>{
  }
  const looks={rock:8,crate:9,bolt:10,drone:11,camp:12,bell:13,walker:14,lantern:15}
  // The same rows that loose parts use, for the engine to draw.
- const rows3d=()=>casts().flatMap(c=>c.actors.filter(a=>(a.def.model||looks[a.def.look])&&!a.holder?.guest).flatMap(a=>a.def.model?solidsOf(a,c.clock):({kind:{id:looks[a.def.look]},p:a.p,axes:a.axes,size:a.def.size??a.r,paint:a.lit>c.clock?0xffffff:a.def.paint||0,style:looks[a.def.look]>12?Math.floor((c.clock*.5+a.seed*.13)*64)%64:a.seed%64})))
+ const rows3d=()=>beamRows().concat(casts().flatMap(c=>c.actors.filter(a=>(a.def.model||looks[a.def.look])&&!a.holder?.guest).flatMap(a=>a.def.model?solidsOf(a,c.clock):({kind:{id:looks[a.def.look]},p:a.p,axes:a.axes,size:a.def.size??a.r,paint:a.lit>c.clock?0xffffff:a.def.paint||0,style:looks[a.def.look]>12?Math.floor((c.clock*.5+a.seed*.13)*64)%64:a.seed%64}))))
  // What an actor is made of: one that looks like an animal is flesh.
  const madeOf=def=>def.beast===undefined?'stone':'flesh'
  // Every tool asks this, so it says what it met, like all kinds in things.js.
@@ -637,7 +664,7 @@ const games=globalThis.games=(()=>{
   if(run.over)return
   for(const o of run.pass(dt))tell(o.text,o.tone,7000)
   if(run.over)return finish()
-  if(cast)leads=cast.leads(run.guide,run.all,leads)
+  if(cast)leads=cast.leads(run.guide,run.all,leads).map(t=>({...t,say:t.row.say,close:t.row.close,edge:t.row.edge,color:tones[t.row.tone||'']}))
   offer()
   const bars=run.own('screen')?.bars
   if(bars)screen()?.bars(bars.map(b=>({name:run.fill(b.name),part:run.value(b.value)/run.value(b.most),text:words(run.value(b.value)),color:b.color})))
@@ -690,30 +717,17 @@ const games=globalThis.games=(()=>{
     const why=blocked(g)
     return {name:g.name,note:why||(best.has(g.id)?'Best today '+best.get(g.id):made.includes(g)?(makers.has(g.id)?'By '+makers.get(g.id):'Made for you')+' · '+g.note:g.note),disabled:!!why,art:art(g.icon),examples:[],
      children:why?null:g.modes.map(m=>({name:m.name,note:m.note,art:art(g.icon),choose:act(()=>start(g.id,m.id))}))}
-   })]})
+   }),...globalThis.builds?[builds.option()]:[]]})
  }
  // ---- Drawn over the picture ------------------------------------------------
  const tones={good:'#a8ffd8',bad:'#ff9c8a','':'#ffe39a'}
- function pill(text,x,y,color){
-  const w=ctx.measureText(text).width/2+7*dpr
-  ctx.fillStyle='rgba(8,22,34,.62)';ctx.beginPath();ctx.roundRect(x-w,y-10*dpr,2*w,20*dpr,9*dpr);ctx.fill()
-  ctx.fillStyle=color;ctx.fillText(text,x,y+4*dpr)
- }
- // A pointer whose tip looks along `turn`: 0 is up, a quarter turn is right.
- function pointer(x,y,turn,size,color){
-  ctx.save();ctx.translate(x,y);ctx.rotate(turn)
-  ctx.beginPath();ctx.moveTo(0,-size);ctx.lineTo(size*.78,size*.72);ctx.lineTo(0,size*.3);ctx.lineTo(-size*.78,size*.72);ctx.closePath()
-  ctx.lineJoin='round';ctx.lineWidth=size*.34;ctx.strokeStyle='rgba(8,22,34,.8)';ctx.stroke();ctx.fillStyle=color;ctx.fill();ctx.restore()
- }
+ const {pill,pointer}=wayArrow
  function marks(p){
   if(!run&&!troupe.some(o=>o.cast.actors.length)||typeof hidden!=='undefined'&&hidden||run&&card.hasAttribute('data-veiled')||!run&&(panel||globalThis.godMode?.active))return
-  const now=performance.now(),[x,y]=alpine.local(s),eye=alpine.height(p)+p.h
-  const spot=(q,up=0)=>{const at=pointInView(p,q[0]-x,q[1]-y,q[2]+up-eye);return at&&at[0]>=0&&at[0]<=W&&at[1]>=0&&at[1]<=H?at:null}
-  // Which way something is from where the player looks, 0 ahead.
-  const [rx,ry]=p.basis[0],turnTo=q=>{const e=q[0]-x,n=q[1]-y;return Math.atan2(e*rx+n*ry,n*rx-e*ry)}
+  const now=performance.now(),{x,y,spot,turnTo}=wayArrow.sight(p)
   ctx.save();ctx.textAlign='center';ctx.font='600 '+12*dpr+'px system-ui'
   for(const c of outdoors())names(c,spot,x,y)
-  if(run&&!run.over&&cast){names(cast,spot,x,y);aim(spot,now);lead(spot,turnTo,x,y,now)}
+  if(run&&!run.over&&cast){names(cast,spot,x,y);aim(spot,now);wayArrow.draw(p,leads,frameOf)}
   if(run)feel(spot,turnTo,now)
   ctx.restore()
  }
@@ -736,34 +750,7 @@ const games=globalThis.games=(()=>{
   if(at)pointer(at[0],at[1]-(12+3*Math.sin(now/240))*dpr,Math.PI,7*dpr,'#fff')
  }
  // The card lies over the picture, so nothing is drawn where it would hide.
- const under=(u,v,room)=>frameOf&&u>(frameOf.left-60)*dpr&&u<(frameOf.right+60)*dpr?Math.max(v,frameOf.bottom*dpr+room):v
- // Where to go: over the thing itself while it is in view, else an arrow
- // beside the middle of the picture that says which way to turn.
- function lead(spot,turnTo,x,y,now){
-  const ring=.27*Math.min(W,H)
-  for(const t of leads){
-   const q=t.at(),d=q&&Math.hypot(q[0]-x,q[1]-y)
-   if(!q||d<(t.row.close??5))continue
-   const color=t.row.tone?tones[t.row.tone]:tones[''],text=(t.row.say?t.row.say+' · ':'')+Math.round(d)+' m',at=spot(q,t.up)
-   if(at){
-    if(t.row.edge)continue
-    const hop=Math.abs(Math.sin(now/330))*5*dpr,top=under(at[0],Math.max(at[1]-(t.named?24*dpr:0),64*dpr),54*dpr)
-    // Something with a name over it already only needs what to do there.
-    if(!t.named)pill(text,at[0],top-36*dpr-hop,color)
-    else if(t.row.say&&t.row.say!==t.named)pill(t.row.say,at[0],top-36*dpr-hop,color)
-    pointer(at[0],top-13*dpr-hop,Math.PI,9*dpr,color);continue
-   }
-   // It swings to a new heading instead of jumping.
-   const want=turnTo(q);t.turn??=want;t.turn+=Math.atan2(Math.sin(want-t.turn),Math.cos(want-t.turn))*.25
-   const e=Math.sin(t.turn),n=-Math.cos(t.turn),size=(t.row.edge?10:15)*dpr*(1+.08*Math.sin(now/(d<40?90:200)))
-   // Nothing to aim at through a sight: only the big arrow stays.
-   if(t.row.edge&&s.scoped)continue
-   const u=W/2+e*ring*1.25;let v=under(u,H/2+n*ring,46*dpr)
-   if(n<0&&Math.hypot(u-W/2,v-H/2)<44*dpr)v=H/2+ring*.8
-   pointer(u,v,t.turn,size,color)
-   if(!t.row.edge)pill(text,u+e*(24*dpr+ctx.measureText(text).width/2),v+n*30*dpr,color)
-  }
- }
+ const under=(u,v,room)=>wayArrow.under(frameOf,u,v,room)
  // Points, hits and blows of the last moment.
  function feel(spot,turnTo,now){
   floats=floats.filter(f=>now-f.born<f.ms)

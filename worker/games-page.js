@@ -11,7 +11,7 @@ export function guide(api,fields,sample,species,origin){
  const parts=new Map(fields.split(/^## /m).slice(1).map(p=>[p.slice(0,p.indexOf('\n')).trim(),p]))
  const chosen=wanted.map(name=>{if(!parts.has(name))throw Error('docs/games.md has no part '+name);return '## '+parts.get(name).trim()}).join('\n\n')
   // How to add a signal is for people who change the engine.
-  .replace(/\n\nWho an animal is comes from[\s\S]*$/,'')
+  .replaceAll('](casts.md)',']('+origin+'/casts/guide.md)').replace(/\n\nWho an animal is comes from[\s\S]*$/,'')
  const fill={origin,perHour:limits.perHour,perDay:limits.perDay,sample:sample.trim(),fields:chosen,
   animals:species.filter((_,t)=>!globalThis.gameCheck.swims(t)).join(', ')+'.\n\nIn water: '+species.filter((_,t)=>globalThis.gameCheck.swims(t)).join(', ')+'.'}
  return api.replace(/<!--(\w+)-->/g,(all,k)=>fill[k]??all)
