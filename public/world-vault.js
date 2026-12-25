@@ -454,6 +454,10 @@ if(typeof document!=='undefined'){
  globalThis.simWorld=!globalThis.fieldSession&&new URLSearchParams(location.search).get('sim')||''
  // So does a game that calls forces of nature (game-check.js, ownWorld).
  globalThis.ownWorld=!!globalThis.simWorld||!globalThis.fieldSession&&new URLSearchParams(location.search).get('world')==='own'
+ // Such a game may ask for an empty land in place of the Earth (source/blank.h).
+ globalThis.blankLand=globalThis.ownWorld&&!globalThis.simWorld?Math.max(0,['','grass','sand','snow','rock','sea'].indexOf(new URLSearchParams(location.search).get('blank')||'')):0
+ // Its middle, in degrees: the point midX, midY there.
+ globalThis.blankMiddle=[33.31+144000/6371000*180/Math.PI,-111.7462+208000/(6371000*Math.cos(33.31*Math.PI/180))*180/Math.PI]
  globalThis.devWorld=!globalThis.fieldSession&&(new URLSearchParams(location.search).get('dev')==='1'||globalThis.ownWorld)
  globalThis.worldVault=openWorldVault(globalThis.fieldSession||globalThis.devWorld?fieldStorage(globalThis):globalThis)
  ;(async()=>{

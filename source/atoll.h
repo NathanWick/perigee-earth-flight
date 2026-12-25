@@ -17,7 +17,7 @@ constexpr Islet islets[]={
  {4.71f,390,110},{5.02f,250,90},{5.33f,300,100},{5.66f,900,190},{5.94f,240,85}
 };
 bool near(double x,double y,float margin=0){
- return ab(float(x-zeroX)-ringU)<ringA+2600+margin&&ab(float(y-zeroY))<ringB+2600+margin;
+ return !blank::kind&&ab(float(x-zeroX)-ringU)<ringA+2600+margin&&ab(float(y-zeroY))<ringB+2600+margin;
 }
 struct Spot {
  float across; // metres from the middle of the reef, positive to the ocean side

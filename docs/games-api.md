@@ -80,6 +80,17 @@ Then write the place into the game:
 - Heights and rivers are those of the game and can differ a little from other maps. <!--origin-->/?game=draft opens the draft of the page, so look at the real thing before you publish.
 - New pictures are limited to 60 a day for each connection and questions to 400. The same address again is free, and the page has no limit.
 
+## Or start with an empty world
+
+A game that needs no real place can begin on empty, level ground. One line does it, in place of `place`:
+
+```json
+"solo": true,
+"world": {"blank": "grass"}
+```
+
+The ground is `grass`, `sand`, `snow`, `rock` or `sea` (open water with one island). There are no rivers, roads, houses, trees or wild animals, only what your game puts there. Floods, storms, fire and boats work as on Earth, and nobody's save is touched. The player begins in the middle and looks north, so `at:[0,50]` is 50 m to the north.
+
 ## A small game with its own model
 
 Balloons drift around the player, who shoots them within a minute. It can be sent as it is.

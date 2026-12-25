@@ -67,6 +67,7 @@
 - In game-cast.js a force is an actor without a body (`a.force`). It is left out of what minds, skills and watched places notice, except by its tags.
 - `gameCheck.ownWorld(game,book)` says whether a game needs a world that is never saved. `games.start` then moves to `/?world=own&game=ID` with the game in sessionStorage. `globalThis.ownWorld` is true there and in simulations. `forces.call` refuses anything not in `gameCheck.brief` everywhere else, so no record can mark a saved world.
 - `feedSurge(seconds)` (source/surge.h) keeps a wave coming. Then more of the river's own fall drives it, and it leaves at the edge of its grid. Without it a wave is what it always was.
+- A wave that starts well inside one that is on its way joins it (`startSurge` answers 2) and brings its own `Spring`, up to four. Otherwise it takes over. `reach` on a tsunami is the fifth argument: wider columns for the same work, and less `drag`, so games without it keep the wave they had.
 - Test: `node source/test-forces.mjs`.
 
 ## Looking around the Earth outside the game
@@ -77,6 +78,14 @@
 - `public/scout.bin` has the unpacked surveys, what is known of each reach of river, and about 31,000 good places. After a change to land, rivers or ponds: `source/forge-scout.sh`, then `node source/scout-atlas.mjs` (under a minute on four cores). `source/test-scout.mjs` compares both with the engine and fails when they were forgotten.
 - `place` and `spots` in a game: `gameCheck` (fields), `goTo` in games.js, `plan.spots` in game-cast.js. `ownWorld` sends such a game to a temporary world.
 - Heights are the untouched land: no floods, digging or houses.
+
+## An empty land for games
+
+- `world:{blank}` in a game opens `/?world=own&blank=grass` (`moveOut` in games.js). world-vault.js reads the address into `globalThis.blankLand` (1 to 5, the order of `blanks` in game-check.js and of `Kind` in `source/blank.h`), and boot.js tells the engine with `blankLand` and leaves out the river chart. Nothing is saved.
+- `source/blank.h` holds the whole land: height, soil, sea depth and wetness. It is no other planet, because water, weather and plants belong to the Earth. Each place that asks what the land is like asks `blank::kind` first: `land`, `surveyTerrain`, `habitat`, `forest`, `district::weatherAt`, `ponds`, `hollows::site`, `outcrop`, `patchAt` and a few more. A new kind of thing that nature puts on the land needs the same line.
+- From space the globe still shows the Earth, because the picture of the globe does not come from the engine.
+- Its middle is 250 km from the village (`midX`, `midY`, and `blankMiddle` in world-vault.js, which must agree), so nothing that expects the village is disturbed.
+- Test: `node source/test-blank.mjs`.
 
 ## The public list of games
 
@@ -379,7 +388,9 @@ its own starts with the last choice. The shared world never takes a player's sky
 - `handPose` says where the hand is and how it slopes, `handSpot` and `onHand` turn a place on it into the world and back. `step` boards, `ride` walks, `dismount` leaves. A bed for the hand (`bedAt`) must be dry and nearly flat; otherwise it walks on and tries again.
 - The neck is a curve (`Stance::along` in titan-forms.h) from the shoulders to the skull. `headOf` carries the head forward when it looks down, so it never meets the chest. The page asks the engine for the same place (`titanPose`, `titanHead`): eyes, jewel and gaze come from there. test-giants measures the clearance.
 - `source/titan-hand.h` is one hand for all four: a palm, four fingers and a thumb of three bones each. `handOf` sets the pose (hanging, a fist, flat on the ground), `openArm` turns the right one into the level palm you ride in, `drawHand` dresses the bones by `Make` (CLIFF, PAW, TOWER, FOUNDRY). `mounds` gives the open palm its pads and webbing. `palmistry` lays the lines and folds of the skin over it.
-- The ground of an open hand is its own drawing: `takeCast` draws the arm once more from straight above, and `imprint` (`source/titan-floor.h`) keeps the height of every triangle in a grid. `m.handGround(slot, ahead, left)` reads it, -1000 beside the hand. `stroll` in giants.js walks on it: joints and grooves can be stepped over, a rim cannot. Change the hand's shape and the floor follows by itself.
+- The ground of an open hand is its own drawing: `takeCast` draws the arm once more from straight above, and `imprint` (`source/titan-floor.h`) keeps the height of every triangle in a coarse grid. A second drawing keeps the triangles on top (`stay`, `sortOut`), and `m.handGround(slot, ahead, left)` reads those (`skinAt`), so it is the skin on screen to the centimetre, -1000 beside the hand. The cast is taken again when the drawing changes its level of detail (`grade`). `stroll` in giants.js walks on it: joints and grooves can be stepped over, a rim cannot. Change the hand's shape and the floor follows by itself.
+- Whoever stands on a Titan stands on top of its skin: `crest` in giants.js takes the highest skin under both boots, and `footwork` in alpine.js puts each boot on `giants.palm`. Never let the height ease below it.
+- Marks on the skin stay where they are. Each of the 22 joints (`Bone` in titan-body.h) has a whole frame, `limbFrame`, `bodyFrame` or `handFrame`, with position, roll and shear, measured from the very corners that are drawn. `bind` turns it into three rows from the lens to the skin, plus the height that place has when the Titan stands still (`restOf`). alpine.js uploads them as `TitanBones`, uniform buffer slot 4, and the shader works out rock, hide, moss and windows only from those (`titanHide`, `flank.x`), never from the live height. A new part needs its own joint if it moves by itself. source/test-titan-skin.mjs measures both the marks and the boots.
 - How far a Titan is seen: `sightAt` in giants.js and `titanSight` in giants.h must agree (12 km from the ground, 18 km from the air), `ceiling` is 16 km. The haze on a Titan is at the end of `titanSkin`; it thins with the height of the eye above its feet, as the land's does. Above about 8 km the globe pass in scene.js draws them (`titanFS`).
 - Each Titan's arm is its own step (`auto arm`), drawn on the shoulder or, once broken off, where it lies. A fallen arm keeps the gait it broke off in (`gait` in `shed`), or it would jump.
 - `Coat.broken` turns a round limb into a block of rock with 5 to 7 sides, and close up a graphics card gets rings and sides a third finer (`cut` in titan-body.h).
@@ -1180,7 +1191,7 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 
 ## Build 244
 
-- Summit guardians (giants in code, Titans to players): `source/titan-body.h` lofts skins over rings and remembers their relief, `source/titan-forms.h` holds Cairn, Vesper, Beacon and Bellwether, and `public/titan-skin.js` adds rock, scales, windows, air and the valley shadow in the shader. `bind()` puts a joint number in the low bits of red and green, so surface detail swings with its limb. Vertex alpha 1 to 9 is soft dust or cloud. The crown jewel and the climbing spine must stay where `giants.js` expects them.
+- Summit guardians (giants in code, Titans to players): `source/titan-body.h` lofts skins over rings and remembers their relief, `source/titan-forms.h` holds Cairn, Vesper, Beacon and Bellwether, and `public/titan-skin.js` adds rock, scales, windows, air and the valley shadow in the shader. `bind()` puts a joint number in the low bits of red, green and blue, so surface detail swings with its limb. Vertex alpha 1 to 9 is soft dust or cloud. The crown jewel and the climbing spine must stay where `giants.js` expects them.
 - A guardian takes about 5.3 s per step (`strideOf`). It leaps once in five traverses. Light, ground and sound each arrive at their own speed (`GROUND`, `AIR`). Run `node source/test-giants.mjs`, `source/test-stride.mjs` and `source/bench-giants.mjs`. The menu pictures of giants in `public/forecasts.webp` are photographs from the game, which `source/gallery.mjs` leaves alone.
 - `public/twister.js` draws the tornado as a volume from `weather::Twister` (`source/storms.h`). `girth` and `axis` in its shader mirror the mesh in `cyclone()`; change both together. Sample its noise with `textureLod`, because Windows drivers reject gradients inside the loop. It uses texture units 12 and 14, which the city shares with other texture types. Run `node source/test-twister.mjs`.
 - `shelters::draw` shapes dens, burrows, nests and hives in metres around the eye (`Placed`). Planet coordinates rounded their corners to a 2 m grid far from the village. Run `node source/test-shelter-shape.mjs`.
@@ -1774,6 +1785,8 @@ Regenerate the catchments only from the original 262,067-segment survey in `a4f8
 - The boat moves in `buggy.coast`, before the walker, so the deck is never one frame behind.
 - `games.reins` steers it through `mounts.js`, which asks `mounts.words()` for labels: a word can be missing, so test for it.
 - Swimming, riding and being washed out of the field do not count as leaving a game that has a boat (`seaworthy`, `h.sailed` in games.js).
+- `vacant` in game-cast.js gives whoever comes aboard a place (`o.place`) that is theirs until they leave. `berth` on a kind, a row or `take` asks for one, counted from 1.
+- A game with a cast has one clock, `cast.clock`. `step` in games.js reads how far it got (`ticked`), so `beat`, `wait`, the time left and `after` can't drift apart. Water and storms of the world still run on real time.
 - Boats don't meet the walls of houses and don't fell trees. Nothing is saved and friends in a shared world don't see them, as with all things of a game.
 - Test: `node source/test-boats.mjs`, with the real engine and a tsunami in a valley.
 

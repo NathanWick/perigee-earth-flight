@@ -2,33 +2,38 @@
 // Everything is lofted from the same joints that carry the rider, the feet
 // and the crown, in a local frame where +X faces forward and +Z is up.
 
-// Joints as [x,y,z,pitch] in metres around the actor. The surface shader
-// anchors its rock, hide and windows here, so detail travels with a limb.
-enum Bone {TRUNK,THIGH_R,SHIN_R,FOOT_R,THIGH_L,SHIN_L,FOOT_L,UPPER_L,FORE_L,UPPER_R,FORE_R,SKULL,NAPE,BONES};
+// Joints. The surface shader anchors its rock, hide and windows here, so detail
+// travels with a limb however it swings, turns and rolls. The H ones belong to
+// a second pair of legs, REAR to the back that hangs between the two pairs.
+enum Bone {TRUNK,THIGH_R,SHIN_R,FOOT_R,THIGH_L,SHIN_L,FOOT_L,UPPER_L,FORE_L,UPPER_R,FORE_R,SKULL,NAPE,HAND_L,HAND_R,REAR,
+ THIGH_HR,SHIN_HR,FOOT_HR,THIGH_HL,SHIN_HL,FOOT_HL,BONES};
+// Three rows that turn a place seen from the eye, in metres, into a place on
+// that limb, then how high its joint sits on a body at rest.
 constexpr int boned=4;
-float bones[boned][BONES][4];
+float bones[boned][BONES][16];
 API(boneData) float* boneData(){return bones[0][0];}
-// The low bits of red and green name the joint. The renderer reads them back.
-void bind(int id,int from,Bone b,V at,float pitch=0){
+API(boneCount) int boneCount(){return BONES;}
+// The three axes a part is built along. They need not have length one: a part
+// that is drawn larger keeps its marks, only larger.
+struct Frame {V x,y,z;};
+Frame limbFrame(V a,V b,V side){const V f=norm(b-a),x=norm(side-f*dot(side,f));return {x*k,cross(f,x)*k,f*-k};}
+float restOf(int id,Bone b);
+// The low bits of red, green and blue name the joint. The renderer reads them
+// back. `f` is measured from the very corners drawn here, so skin and shape
+// move as one.
+void bind(int id,int from,Bone b,V at,const Frame &f){
  if(!gpu)return;
- // Everything above the hips bows with them.
- if(b==TRUNK||b>=UPPER_L)pitch-=gaits[id][9];
- if(id<boned){
-  V p=at-ground;p.z=p.z+ground.z-bodies[id][2];
-  float s=sin1(bodies[id][4]),c=cos1(bodies[id][4]);
-  float *q=bones[id][b];q[0]=p.x*c+p.y*s;q[1]=p.y*c-p.x*s;q[2]=p.z;q[3]=pitch;
-  if(lies[id][0]){p=at-origin;q[0]=dot(p,axisX)/k;q[1]=dot(p,axisY)/k;q[2]=dot(p,axisZ)/k;}
+ if(id<boned&&!imprint::open){
+  const V u=f.x*(1/k),v=f.y*(1/k),w=f.z*(1/k),p=(at-(eye-modelTile))+(modelTail-cameraTail);
+  const V rows[]={cross(v,w),cross(w,u),cross(u,v)};const float all=dot(u,rows[0]);
+  float *q=bones[id][b];
+  if(ab(all)>1e-4f)for(int i=0;i<3;i++){const V r=rows[i]*(1/all);q[4*i]=r.x/chartEast;q[4*i+1]=r.y;q[4*i+2]=r.z;q[4*i+3]=-dot(r,p);}
+  q[12]=restOf(id,b)*k;
  }
- for(int i=from;i<count;i++)if((verts[i].c>>24)==255)verts[i].c=(verts[i].c&~0x303u)|U(b&3)|U(b>>2)<<8;
+ const U mark=U(b&3)|U(b>>2&3)<<8|U(b>>4)<<16;
+ for(int i=from;i<count;i++)if((verts[i].c>>24)==255)verts[i].c=(verts[i].c&~0x30303u)|mark;
 }
-float pitchOf(V a,V b){
- V d=b-a;float inv=1/(k*k),x=dot(d,axisX)*inv,z=dot(d,axisZ)*inv;
- // Two joints of a leg never line up exactly, so the ratio stays finite.
- float u=ab(x),w=ab(z),r=mn(u,w)/mx(.0001f,mx(u,w)),v=r*(1.0584f-.273f*r);
- if(u>w)v=PI*.5f-v;
- if(z>0)v=PI-v;
- return x<0?-v:v;
-}
+Frame bodyFrame(){return {axisX,axisY,axisZ};}
 float lattice(int x,int y,int z){return rand1(seed(x,y)+U(z)*0x85ebca6bu);}
 float noise3(V p){
  int i=fl(p.x),j=fl(p.y),n=fl(p.z);
@@ -238,11 +243,11 @@ struct Girth {float root,upper,joint,lower,end;};
 void limbSkin(int id,V a,V b,V c,Girth g,V side,Bone first,const Coat &coat){
  int from=count;
  Ring up[]={{mix(a,b,-.24f),0,0},{mix(a,b,-.15f),g.root*.6f,g.root*.6f},{a,g.root,g.root*1.04f},{mix(a,b,.42f),g.upper,g.upper*1.12f},{mix(a,b,.86f),g.joint,g.joint*1.06f},{mix(a,b,1.10f),g.joint*.8f,g.joint*.8f},{mix(a,b,1.26f),0,0}};
- skin(up,7,side,24,20,coat);bind(id,from,first,a,pitchOf(a,b));
+ skin(up,7,side,24,20,coat);bind(id,from,first,a,limbFrame(a,b,side));
  from=count;
  Coat low=coat;low.salt+=5;
  Ring down[]={{mix(b,c,-.30f),0,0},{mix(b,c,-.18f),g.joint*.7f,g.joint*.7f},{mix(b,c,-.02f),g.joint*1.02f,g.joint*1.08f},{mix(b,c,.33f),g.lower,g.lower*1.13f},{mix(b,c,.8f),g.end,g.end*1.05f},{mix(b,c,1.09f),g.end*.92f,g.end*.92f},{mix(b,c,1.17f),g.end*.5f,g.end*.5f},{mix(b,c,1.19f),0,0}};
- skin(down,8,side,24,20,low);bind(id,from,Bone(first+1),b,pitchOf(b,c));
+ skin(down,8,side,24,20,low);bind(id,from,Bone(first+1),b,limbFrame(b,c,side));
 }
 void footSkin(int id,const Sole &s,V ankle,Bone bone,const Coat &c,bool clawed,V nail){
  int from=count;
@@ -258,7 +263,7 @@ void footSkin(int id,const Sole &s,V ankle,Bone bone,const Coat &c,bool clawed,V
   skin(toe,5,axisY,12,8,t);
   if(clawed){Coat n=t;n.kind=PLATE;n.main=nail;n.dark=nail*.55f;n.snow=0;horn(b+axisZ*5,b+axisX*54-axisZ*17,axisZ*11,17,.9f,8,n);}
  }
- bind(id,from,bone,ankle);
+ bind(id,from,bone,s.base,bodyFrame());
 }
 void drawPuffs(){
  int order[260];
