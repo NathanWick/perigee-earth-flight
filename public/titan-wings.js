@@ -32,6 +32,7 @@
   for(let n=0;n<4;n++){const w=z.slice();for(let i=0;i<NODES;i++)z[i]=(w[(i+NODES-1)%NODES]+2*w[i]+w[(i+1)%NODES])/4}
   const turn=PACE/(.86*R)
   return o.round={at(t){
+   t+=o.skip||0
    const a=from+turn*(wild(o)?t%(TAU/turn*1e4):t-o.born),r=shape(a),d=-.28*R*Math.sin(2*a+o.seed),u=((a/TAU%1+1)%1)*NODES,i=Math.floor(u)
    return {x:cx+r*Math.cos(a),y:cy+r*Math.sin(a),z:smooth(z,i,u-i),b:Math.atan2(r*Math.cos(a)+d*Math.sin(a),d*Math.cos(a)-r*Math.sin(a)),v:turn*len(r,d),stand:0}
   }}
@@ -405,7 +406,7 @@
     const look=want!=null&&f>.3?s.tilt<-.16?1:s.tilt>.42?-1:0:0,rise=input.lift?Math.sign(input.lift):look
     const pace=want==null?0:Math.round((input.boost?1:mix(.12,.42,push))*15)/15,off=want==null?0:way==null?9:Math.abs(wrap(want-way)),gap=t-sent
     if(t<(o.trip?.helm&&o.trip.dive||0)+.2)return true
-    if(by==null?gap>1.2:(pace!==go||rise!==lift)&&gap>.15||off>.06&&gap>.3||gap>HOLD-5){if(want!=null)way=want;go=pace;lift=rise;post()}
+    if(by==null?gap>1.2:(pace!==go||rise!==lift)&&gap>.15||off>.06&&gap>.3||gap*Math.max(1,G.tempo(o))>HOLD-5){if(want!=null)way=want;go=pace;lift=rise;post()}
     return true
    },
    // Talons first at the place the player looks at.
@@ -496,5 +497,6 @@
 
  titanKinds.add(5,{name:'Umbra',title:'The shadow that covers a valley',about:'Winged beast',body:'umbra',hint:'It circles, then comes down to look at you',
   size:k=>(Math.round(200*k)*10).toLocaleString('en-US')+' m from wing to wing',paint,skin,
-  mover:{home:(x,y,G)=>G.terrain(x,y)<3200,whereabouts:(o,t,G)=>state(o,t,G),pose,impacts,wish,want,answer,warning,voice,host,seat,reins,rider:ridden,shadow,distance:900,call:2600,falls:true}})
+  mover:{hurry(o,by){o.skip=(o.skip||0)+by;if(o.trip)for(const k of ['at','strike','down','off','said','over','dive'])if(o.trip[k]!=null)o.trip[k]-=by;if(o.tick)o.tick-=by},settle(o){o.skip=0;o.trip=null},
+   home:(x,y,G)=>G.terrain(x,y)<3200,whereabouts:(o,t,G)=>state(o,t,G),pose,impacts,wish,want,answer,warning,voice,host,seat,reins,rider:ridden,shadow,distance:900,call:2600,falls:true}})
 })()

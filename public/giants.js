@@ -149,6 +149,65 @@ const giants=(()=>{
  // --- Errands: off the route to somebody, and back again -----------------
  // Strides are counted on from the route's own count, so no foot jumps.
  const cruise=.108,BEAT=cruise/6 // and the steps in which a rider's pace is sent
+ // --- Pace ---------------------------------------------------------------
+ // How many times faster than usual each kind goes, set in God mode. Alone
+ // only: in a room everybody has to see the same Titan in the same place.
+ const tempos={},tempo=o=>room?1:tempos[o.kind]||1
+ // To go `q` times as fast as it walks, it first takes longer strides, and
+ // only then many more of them. Nothing changes up to a walk.
+ const longer=q=>q>1?Math.min(2.4,q**.62):1,quicker=q=>q/longer(q)
+ const running=o=>titanKinds.list[o.kind]?.run||2.5
+ // Sped up or slowed down, it leaves the clock and walks its route without a
+ // rest: E strides of the route behind it, e strides of its own, v routes'
+ // strides a second, each of its own strides s of those long.
+ // Its clock again, showing this place on its route.
+ function rejoin(o,t,E){
+  o.late=null
+  o.delay=(o.delay||0)+(raw(o,t)-hourOf(240*Math.floor(E/span)+(E%span?0:10),E))/rate
+ }
+ function leaveGear(o,t){
+  const g=o.gear;if(!g)return
+  o.gear=null;rejoin(o,t,g.E)
+ }
+ // One step of time, once for every pose.
+ function shift(o,t,dt){
+  const F=tempo(o)
+  if(room&&o.astray){
+   // Everybody else sees it where the clock says.
+   Object.assign(o,{astray:false,gear:null,errand:null,late:null,delay:0,lap:0,count:0});for(const l of o.rig?.legs||[])l.rev=-1
+  }
+  if(!o.gear){
+   if(F===1||!o.hp||busy(o,t)||o.air||t<o.born+settle)return
+   const w=whereabouts(o,t),v=pacing(o,t,w)
+   o.errand=o.late=null;o.astray=true;o.gear={t,E:w.e,e:w.e,v,s:1,lap:w.lap,home:null}
+   return
+  }
+  const g=o.gear;g.t=t
+  if(!o.hp||!dt)return
+  const easy=g.v<1.1*cruise;let want=cruise*F*(o.pace??1)
+  if(F!==1)g.home=null
+  else if(!g.home&&easy){
+   // Back to its own time, at the next rest where its feet can stand still.
+   const E=span*Math.ceil((g.E+4)/span);g.home={E,e:Math.ceil(g.e+(E-g.E)/1.05)}
+  }
+  const h=g.home
+  if(h){
+   const left=h.E-g.E
+   if(left<.0003){
+    o.count=g.lap+Math.round(h.e-h.E);o.gear=null;rejoin(o,t,h.E);return
+   }
+   want=Math.min(want,Math.max(.0025,cruise*Math.sqrt(left/.7)))
+  }
+  g.v+=(want-g.v)*(1-Math.exp(-dt/(h?.5:1.6)))
+  const step=Math.min(g.v*dt,h?h.E-g.E:Infinity)
+  // On the last part of the way every stride is as long as it takes to come out even.
+  g.s=h?(h.E-g.E)/(h.e-g.e):longer(g.v/cruise)
+  g.E+=step;g.e+=step/g.s
+ }
+ function geared(o,t){
+  const {E,e,v,s,lap,t:at}=o.gear,now=E+v*Math.max(-1,Math.min(1,t-at)),q=e+(now-E)/s
+  return {...point(o,now),e:q,rate:v/s,place:n=>point(o,E+(n-e)*s),lap,gear:true}
+ }
  // Where it is at a time: place, heading, stride count, strides a second,
  // and how to find any other place along the same way.
  function whereabouts(o,t){
@@ -169,8 +228,9 @@ const giants=(()=>{
     return {...p.back.place(at),e:at,rate,place:p.back.place,lap:p.back.lap,errand:p,leaving:true}
    }
   }
+  if(o.gear)return geared(o,t)
   const e=distance(o,t)
-  return {...point(o,e),e,place:n=>point(o,n),lap:p?.back?.lap||0,route:true}
+  return {...point(o,e),e,place:n=>point(o,n),lap:p?.back?.lap||o.count||0,route:true}
  }
  // Walk along a line in whole strides, no longer than its legs allow. Ends on
  // both feet when `flat`.
@@ -181,6 +241,8 @@ const giants=(()=>{
   }
  }
  const tight=o=>300*o.k,stretch=o=>strideOf*(small(o)?o.k:1)
+ // After somebody far away it runs. For the last steps it walks quickly.
+ const hastily=(o,far)=>small(o)?1.18:mix(1.18,running(o),smooth(900,2200,far/o.k))
  // Where the clock first shows this distance along the route.
  function hourOf(from,d){
   let a=from,b=from
@@ -217,7 +279,7 @@ const giants=(()=>{
  // Set off at a time. `goal` is where to stand and which way to look, one of
  // several to choose from, or null to stop where the next steps end.
  function setOff(o,t,goals,{hold,hurry=1,brake=1,...more}){
-  const w=whereabouts(o,t),e0=w.e,pace=(o.pace??1)*hurry,L=stretch(o)
+  const w=whereabouts(o,t),e0=w.e,q=hurry*tempo(o),pace=(o.pace??1)*quicker(q),L=stretch(o)*longer(q)
   const moving=pacing(o,t,w),lead=moving>.01?.35*brake:0
   const base={x:w.x,y:w.y,b:w.b},a=lead?w.place(e0+lead):base,b=w.place(e0+lead+.02),v0=lead?Math.hypot(b.x-a.x,b.y-a.y)/.02:0
   let line=null
@@ -228,30 +290,34 @@ const giants=(()=>{
   const along=!line
   if(along)line=moving>.01?{length:.62*brake*Math.max(v0,1),at:s=>w.place(e0+lead+s/Math.max(v0,1))}:{length:0,at:()=>a}
   let to=e0,walk=null
-  if(line.length>1){const s=strides(line,e0,lead,v0,0,true,1.04*L*(hurry>1?1.05:1),brake);to=s.to;walk=s.law}
+  if(line.length>1){const s=strides(line,e0,lead,v0,0,true,1.04*L,brake);to=s.to;walk=s.law}
   else if(!lead)to=e0
   if(o.stance)o.was={t,posture:o.stance}
+  leaveGear(o,t)
   const start=steady(o,t),go=byPace(Math.max(1e-4,to-e0),moving,cruise*pace,0,3.4)
   const old=o.errand&&t>=o.errand.at&&steady(o,t)<(o.errand.done??Infinity)?o.errand:null
   const arrive=to===e0?start:start+go.span
-  o.errand={...more,at:t,start,base,from:e0,to,go,arrive,end:arrive+hold,done:Infinity,pace,along:along&&!old,
+  o.errand={...more,at:t,start,base,from:e0,to,go,arrive,end:arrive+hold,done:Infinity,pace,along:along&&!old&&!w.gear,
    clock:old?old.clock:clock(o,t),halt:e0+lead+(walk?.62*brake:0),place:e=>e<=e0+lead||!walk?w.place(Math.min(e,walk?e:e0)):line.at(walk.at(e-e0-lead)[0])}
   // Strides counted by the errand before stay counted.
-  o.lap=0
+  o.lap=o.count=0
   return o.errand
  }
+ // How long its strides are around here, along the way it takes.
+ const strideNow=(o,w)=>{const a=w.place(w.e-.02),b=w.place(w.e+.02),d=Math.hypot(b.x-a.x,b.y-a.y)/.04;return d>.4*stretch(o)?d:stretch(o)}
  // Somebody at the reins: [way it should go, strides a second]. Every order is
  // a whole new walk from where it is, so nobody has to add up older ones.
- const REINS=11
+ const REINS=11,SPUR=11 // the notch of a rider's order that means: run
  function steer(o,t,who,way,go,done){
   const w=whereabouts(o,t),old=o.errand&&t>=o.errand.at&&steady(o,t)<(o.errand.done??Infinity)?o.errand:null,pace=o.pace??1
-  const span=done?12:REINS+40
-  const helm=titanMoves.helm({x:w.x,y:w.y,b:w.b,e:w.e,v:pacing(o,t,w),w:w.w||0},{way,go:done?0:go*pace,reach:stretch(o),turn:.24*(.5+.5*pace),hold:REINS,span})
+  const span=done?12:REINS+40,F=tempo(o),q=go/cruise*F
+  const helm=titanMoves.helm({x:w.x,y:w.y,b:w.b,e:w.e,v:pacing(o,t,w),w:w.w||0,r:w.r??strideNow(o,w)},{way,go:done?0:cruise*quicker(q)*pace,reach:stretch(o)*(done||!go?1:longer(q)),turn:.24*(.5+.5*pace)*Math.sqrt(Math.max(1,F)),hold:REINS,span})
+  leaveGear(o,t)
   if(old?.kind!=='ride'&&o.stance)o.was={t,posture:o.stance}
   const start=steady(o,t)
   o.errand={kind:'ride',who,at:t,start,from:w.e,to:helm.end.e,arrive:start,end:start+span,done:Infinity,pace,along:false,free:!!done,way,
    clock:old?old.clock:clock(o,t),halt:w.e,helm,place:helm.place}
-  o.lap=0
+  o.lap=o.count=0
  }
  const ridden=(o,t)=>busy(o,t)&&o.errand.kind==='ride'&&!o.errand.free&&steady(o,t)<o.errand.end-40?o.errand.who:null
  const busy=(o,t)=>{const p=o.errand;return !!p&&t>=p.at&&steady(o,t)<p.done}
@@ -283,9 +349,12 @@ const giants=(()=>{
  // The hind legs of a four-legged one go as the front ones do, each a moment
  // after the front leg across from it, so all four rest when it stands.
  const after=.055
+ // In a walk one foot is always down. In a run each is down for a shorter part
+ // of the stride, more nearly under the body, and in between none is.
+ const DOWN=.58,SHORT=.32,HIGH=(SHORT+.5)/2,downs=o=>mix(DOWN,SHORT,o.run||0)
  function support(o,i,n){
   const body=bodiesOf[o.kind],hind=i>1,far=i%2!==+hind
-  const center=o.way(n-(far?.5:0)-(hind?after:0)),b=center.b,c=Math.cos(b),s=Math.sin(b),back=hind?body.hind*o.k:0
+  const center=o.way(n-(far?.5:0)-(hind?after:0)-(.5-.55*SHORT)*(o.run||0)),b=center.b,c=Math.cos(b),s=Math.sin(b),back=hind?body.hind*o.k:0
   const side=(i%2?1:-1)*body.stance*o.k,x=center.x-s*side-c*back,y=center.y+c*side-s*back
   const u=o.k*113,v=o.k*73,h=m.terrainLevel(x,y)
   const limit=a=>Math.max(-.82,Math.min(.82,a))
@@ -305,8 +374,9 @@ const giants=(()=>{
    leg[1]=support(o,i,n+1);leg.n=n;leg.rev=r.rev;leg.over=ridge(o,leg[0],leg[1])
   }
   // A foot still on the ground goes where the reins say by now.
-  if(leg.at!==o.errand?.helm){if(p<.58){leg[1]=support(o,i,n+1);leg.over=ridge(o,leg[0],leg[1])}leg.at=o.errand?.helm}
-  const u=smooth(.58,1,p),l=leg[0],h=leg[1]
+  const down=downs(o)
+  if(leg.at!==o.errand?.helm||Math.abs((leg.run||0)-(o.run||0))>.06){leg.run=o.run||0;if(p<down){leg[1]=support(o,i,n+1);leg.over=ridge(o,leg[0],leg[1])}leg.at=o.errand?.helm}
+  const u=smooth(down,1,p),l=leg[0],h=leg[1]
   // The heel peels off first and the toes come up again before it lands.
   const roll=.5*smooth(0,.22,u)*smooth(.62,.25,u)-.24*smooth(.6,.85,u)*smooth(1,.92,u)
   const x=mix(l.x,h.x,u)-o.x,y=mix(l.y,h.y,u)-o.y
@@ -316,7 +386,7 @@ const giants=(()=>{
   r.soles[i*4+1]=mix(mix(l.pitch,h.pitch,u)-roll,far?-.41:.23,tuck)
   r.soles[i*4+2]=mix(l.roll,h.roll,u)*(1-tuck)
   // A short step stays low.
-  leg.lift=4*u*(1-u)*Math.max(82*Math.min(1,.3+Math.hypot(h.x-l.x,h.y-l.y)/(400*o.k))+Math.abs(l.h-h.h)*.4/o.k,leg.over)*(1-tuck)+(far?73:109)*tuck
+  leg.lift=4*u*(1-u)*Math.max((82+66*(o.run||0))*Math.min(1,.3+Math.hypot(h.x-l.x,h.y-l.y)/(400*o.k))+Math.abs(l.h-h.h)*.4/o.k,leg.over)*(1-tuck)+(far?73:109)*tuck
   return mix(l.h,h.h,u)
  }
  // One that doesn't walk: its own file sets where it is and how it holds itself.
@@ -324,21 +394,35 @@ const giants=(()=>{
   if(t-o.last>240&&o.last!==-1e12){o.condition.fill(1);o.last=-1e12;o.hp=hp;o.dead=-1e12}
   o.shape??=new Float32Array(96);o.hidden=false;o.mover.pose(o,t,G)
  }
+ // How fast it really goes, in metres a second.
+ function clocked(o,dt,move){
+  const {x,y}=o;move()
+  if(dt>.001&&dt<3)o.going=mix(o.going??0,Math.hypot(o.x-x,o.y-y)/dt,1-Math.exp(-dt/.5))
+ }
  function pose(o,t){
   if(o.poseTime===t)return
+  const dt=Math.max(0,Math.min(3,t-(o.poseTime??t)))
   o.poseTime=t
-  if(o.mover)return posed(o,t)
+  if(o.mover){
+   if(tempo(o)!==1&&o.mover.hurry){o.mover.hurry(o,(tempo(o)-1)*dt);o.astray=true}
+   else if(room&&o.astray&&o.born<0){o.astray=false;o.mover.settle?.(o)}
+   return clocked(o,dt,()=>posed(o,t))
+  }
   if(t-o.last>240&&o.last!==-1e12){
    // Legs mend. An arm that came off lies somewhere, so it stays off.
    o.condition=o.condition.map((v,i)=>o.hp&&arms.includes(i)&&!v?0:1);hobble(o,o.last+240)
    o.last=-1e12;o.hp=hp;o.dead=-1e12
   }
+  shift(o,t,dt)
   const at=whereabouts(o,t),total=at.e,leg=Math.floor(total/span),d=total-leg*span
   o.way=at.place
   const yaw=o.yaw=at.b,cs=Math.cos(yaw),sn=Math.sin(yaw)
-  o.x=at.x;o.y=at.y
+  clocked(o,dt,()=>{o.x=at.x;o.y=at.y})
   const r=rig(o,t),base=r.floor[0],grade=r.floor[1]
   if(at.lap!==o.lap){for(const l of r.legs){l.n-=at.lap-(o.lap||0);l.prev-=at.lap-(o.lap||0)}o.lap=at.lap}
+  // How much of a run it is, from the length of the stride it is in.
+  const long=at.rate>.02&&!at.route&&!at.standing?strideNow(o,{e:total,place:at.place})/stretch(o):1
+  const run=o.run=mix(o.run||0,sat((long-1.12)/1),1-Math.exp(-dt/.45))
   const step=TAU*d,pace=at.route?smooth(0,1,d)*smooth(span,span-1,d):Math.min(1.1,at.rate/cruise)
   // Crest scout is independent of the per-frame rig. Both ends of the
   // ballistic span are double-support phases, in the constant-speed band.
@@ -369,11 +453,11 @@ const giants=(()=>{
   // Examine the verge during alternate rest stops. Ease into the crouch
   // before pitching the head. Both feet are held throughout the pause.
   const cycle=clock(o,t)+17,stop=Math.floor(cycle/240),f=cycle-stop*240
-  const calm=o.errand&&t>=o.errand.at?busy(o,t)?smooth(2.5,0,t-o.errand.at):smooth(0,3,steady(o,t)-o.errand.done):1
+  const calm=o.gear?0:o.errand&&t>=o.errand.at?busy(o,t)?smooth(2.5,0,t-o.errand.at):smooth(0,3,steady(o,t)-o.errand.done):1
   const inspect=o.inspect=stop%2===1?calm*smooth(0,14,f)*smooth(34,23,f)*smooth(.2,2,age)*+!o.palm:0
-  const lean=inspect*162+11*Math.sin(phase*.7)-hit*28+Math.max(-38,Math.min(67,grade*.42))+pace*25
+  const lean=inspect*162+11*Math.sin(phase*.7)-hit*28+Math.max(-38,Math.min(67,grade*.42))+pace*25+run*30
   const bob=-Math.max(inspect*137,sag(o,t))+10*Math.sin(phase)+hit*14-22*air
-  const g=gaitOf(o,d,step,pace*(1-tuck)),P=act(o,t,g)
+  const g=gaitOf(o,d,step,pace*(1-tuck),run),P=act(o,t,g)
   // Its head, and the ruby above it, at the end of the neck.
   g[7]=o.gaze||0;o.pitch=inspect*(.87+.052*Math.sin(phase*3))+(o.bow||0)+P.nod
   poseIn.set([o.kind,bob,lean,o.pitch,...g])
@@ -396,13 +480,16 @@ const giants=(()=>{
  // Weight goes over one foot before the other leaves the ground. The hips
  // drop on the free side, the chest leans and turns the other way a little
  // later, and the arms come last. A landing gives, then recovers.
- function gaitOf(o,d,step,pace){
+ // Running, the hips sink a little and bounce, highest when both feet are off
+ // the ground, the arms swing wide and the whole of it leans into its way.
+ function gaitOf(o,d,step,pace,run=0){
   const g=o.rig.gait,give=2*d-Math.floor(2*d)
   g[0]=30*pace*Math.cos(step-1.38)
   g[1]=.036*pace*Math.cos(step-1.95);g[2]=.075*pace*Math.cos(step-.55)
   g[3]=-.05*pace*Math.cos(step-1.7);g[4]=-.09*pace*Math.cos(step)
   g[5]=step%TAU;g[6]=pace
-  g[8]=pace*(12*Math.cos(2*step-3.4)-9*Math.sin(Math.PI*smooth(0,.4,give)))
+  g[8]=pace*(12*Math.cos(2*step-3.4)-9*Math.sin(Math.PI*smooth(0,.4,give)))+run*(-40+34*Math.cos(2*(step+TAU*(.5-HIGH))))
+  g[6]=pace*(1+.8*run);g[9]=.20*run
   return g
  }
  // From a place in the world to one around the actor, at size one.
@@ -441,7 +528,7 @@ const giants=(()=>{
   hung(P,g,body)
   return o.posture=P
  }
- const hung=(P,g,body)=>{g[0]+=P.sway;g[8]-=P.drop*titanMoves.squat(body);g[9]=P.bend;g[10]=P.back;g[11]=P.twist;return g}
+ const hung=(P,g,body)=>{g[0]+=P.sway;g[8]-=P.drop*titanMoves.squat(body);g[9]+=P.bend;g[10]=P.back;g[11]=P.twist;return g}
  // --- Two bodies in the same place ---------------------------------------
  // Titans are solid to each other. A fist, a palm or a guard stops at the
  // skin it meets, chests and heads that come too close lean away, and no arm
@@ -910,13 +997,13 @@ const giants=(()=>{
   }
   if(kind==='offer')return offer(o,t,x,y,z,event)
   if(kind==='ride'){
-   const by=ridden(o,t),code=Math.round(other),done=code>=65536,way=(code&4095)/4096*TAU,go=(code>>12&15)*BEAT
+   const by=ridden(o,t),code=Math.round(other),done=code>=65536,way=(code&4095)/4096*TAU,notch=code>>12&15,go=notch>6?cruise*running(o):notch*BEAT
    if(by!=null&&by!==event.author||o.air||done&&by==null)return
    // Heard of late, or lost on the way: it is where its rider says it is.
    const w=whereabouts(o,t);if(Math.hypot(w.x-x,w.y-y)>15*o.k+1.5*stretch(o)*(w.rate||0)+40*Math.min(1,Math.max(0,event.age))){
     const e=2*Math.round((w.e-z)/2)+z
-    o.errand={kind:'ride',who:event.author,at:t,start:steady(o,t),from:e,to:e,end:Infinity,done:Infinity,pace:o.pace??1,clock:clock(o,t),halt:e,helm:titanMoves.helm({x,y,b:by==null?way:w.b,e,v:go},{way,go,reach:0,turn:0,hold:1,span:.1})}
-    o.errand.place=o.errand.helm.place;o.lap=0
+    o.errand={kind:'ride',who:event.author,at:t,start:steady(o,t),from:e,to:e,end:Infinity,done:Infinity,pace:o.pace??1,clock:(leaveGear(o,t),clock(o,t)),halt:e,helm:titanMoves.helm({x,y,b:by==null?way:w.b,e,v:cruise*quicker(go/cruise*tempo(o)),r:stretch(o)*longer(go/cruise*tempo(o))},{way,go,reach:stretch(o)*longer(go/cruise*tempo(o)),turn:0,hold:1,span:.1})}
+    o.errand.place=o.errand.helm.place;o.lap=o.count=0
    }
    if(by==null){
     o.moves=o.moves.filter(a=>a.t<t);o.wrath=-1e12
@@ -946,7 +1033,7 @@ const giants=(()=>{
    // Never where another one stands or is going to.
    const all=facing(o,x,y,gap),taken=[...actors.values()].filter(q=>q!==o&&q.hp&&!q.mover&&!small(q)&&Math.hypot(q.x-x,q.y-y)<4000*o.k).map(q=>busy(q,t)&&!q.errand.leaving&&q.errand.to!=null&&q.errand.kind!=='ride'?q.errand.place(q.errand.to):halting(q,t))
    const open=all.filter(([u,v])=>taken.every(q=>Math.hypot(q.x-u,q.y-v)>640*o.k)),sides=open.length?open:all,fit=kind==='look'&&!here&&!small(o)?sides.filter(([u,v,b])=>bedAt(...tipFor(o,{x:u,y:v,b},x,y).tip,b,o.k)):[]
-   setOff(o,t,here?null:fit.length?fit:sides,{kind,hold:kind==='look'?21:9,hurry:kind==='hunt'?1.18:1,who:event.author,target:[x,y,z],deep:other===2?0:small(o)?.5:1})
+   setOff(o,t,here?null:fit.length?fit:sides,{kind,hold:kind==='look'?21:9,hurry:kind==='hunt'?hastily(o,Math.hypot(x-end.x,y-end.y)):1,who:event.author,target:[x,y,z],deep:other===2?0:small(o)?.5:1})
    if(kind==='look'){o.met=t;if(other===1)befriend(o,event)}
    if(event.age<3&&camera){
     voice(o,camera.x,camera.y,o.d||far*o.k,kind==='look'?.55:1)
@@ -1105,7 +1192,7 @@ const giants=(()=>{
   }
   if(paused||(s.body||0)!==(globalThis.groundId||0)||s.trip||s.homing||s.launch)return
   const ask=(o,want,at,other=0)=>G.ask(o,want,at,other)
-  const free=o=>o.hp&&!o.mover&&!small(o)&&!o.air&&!locked(o,t)&&(o.born<0||t-o.born>settle+2)&&!o.palm&&t-(o.given??-1e9)>60
+  const free=o=>o.hp&&!o.mover&&!small(o)&&!o.air&&!locked(o,t)&&(o.born<0||t-o.born>settle+2)&&!o.palm&&!o.gear&&t-(o.given??-1e9)>60
   // Two in the same country settle who owns it.
   const rivals=near.filter(o=>free(o)&&o.d<6500&&t-o.fought>240&&t-o.wrath>0&&!(busy(o,t)&&o.errand.kind==='look'&&!o.errand.back&&steady(o,t)>o.errand.arrive))
   // Whoever is after this player has their friends to reckon with.
@@ -1144,7 +1231,7 @@ const giants=(()=>{
   for(const o of near){
    if(!o.hp||o.mover||small(o)&&(ship||o.d>75)||held())continue
    // Friends come along. Beside one that is ridden they stay on their feet.
-   if(friend(o)&&o!==driven&&able(o)&&!busy(o,t)&&!ship&&o.d>(driven?1900:1300)*o.k&&t-o.met>(driven?20:40)&&(o.born<0||t-o.born>settle+3)&&ask(o,'look',ground,driven?2:1))continue
+   if(friend(o)&&!o.gear&&o!==driven&&able(o)&&!busy(o,t)&&!ship&&o.d>(driven?1900:1300)*o.k&&t-o.met>(driven?20:40)&&(o.born<0||t-o.born>settle+3)&&ask(o,'look',ground,driven?2:1))continue
    if(driven)continue
    const angry=o.prey===pilotId&&t<o.wrath&&!sorts[o.kind].gentle&&!small(o)
    const last=lastBlow(o),ready=!locked(o,t)&&!(last&&t<last.t+moveKinds[last.kind].end+.4)
@@ -1172,7 +1259,8 @@ const giants=(()=>{
      (busy(o,t)?o.errand.kind==='look'&&present(o,t)&&steady(o,t)>o.errand.end-5:t-o.met<130)&&(s.v||0)<14&&t-(o.sought??-1e9)>2.5){
     o.sought=t;const way=stand(o,t,x,y);if(way!=null){ask(o,'offer',[x,y,way]);continue}
    }
-   if(busy(o,t)||t-(o.given??-1e9)<60)continue
+   // One whose speed somebody is trying out keeps going.
+   if(busy(o,t)||o.gear||t-(o.given??-1e9)<60)continue
    // It has seen you. It comes over, or a small one just stops.
    if(t-o.met>(small(o)?150:260)&&(o.born<0||t-o.born>settle+3)&&o.d<(small(o)?26:2300*o.k)&&rivals.length<2)ask(o,'look',ground)
   }
@@ -2061,7 +2149,7 @@ const giants=(()=>{
    const own=o.mover.reins?.(o,G);if(!own)return null
    driven=o;return {name:o.name,...own,off(){driven=null;own.off?.()}}
   }
-  let sent=-1e9,way=null,go=0,asked=-1e9,struck=-1e9,rest=0,first=true,swing=0
+  let sent=-1e9,way=null,go=0,asked=-1e9,struck=-1e9,rest=0,first=true,swing=0,pressed=tempo(o)
   const t0=()=>liveWorld.now()
   const passenger=()=>{
    if(!o.palm||typeof peers==='undefined')return false
@@ -2090,10 +2178,11 @@ const giants=(()=>{
      if(q===o||!q.hp||q.mover||small(q))return false
      const a=q.x-o.x,b=q.y-o.y,w=closest(o,q);return (Math.hypot(a,b)<1.04*w||Math.hypot(q.x-e.x,q.y-e.y)<.88*w)&&Math.cos(Math.atan2(b,a)-want)>.35&&Math.cos(Math.atan2(b,a)-o.yaw)>0
     }))want=null}
-    const pace=want==null?0:Math.round((input.boost?.2:mix(.06,cruise,push))/BEAT)*BEAT
+    const pace=want==null?0:(input.boost?SPUR:Math.round(mix(.06,cruise,push)/BEAT))*BEAT
     const off=want==null?0:way==null?9:Math.abs(wrap(want-way))
     const gap=t-sent
-    if(by==null?gap>1.2:pace!==go&&gap>.15||off>.06&&gap>.3||gap>REINS-5){
+    const F=tempo(o),changed=F!==pressed;pressed=F
+    if(by==null?gap>1.2:changed||pace!==go&&gap>.15||off>.06&&gap>.3||gap>REINS-5){
      if(want!=null)way=want
      go=pace;post()
     }
@@ -2149,7 +2238,7 @@ const giants=(()=>{
  const G={
   get m(){return m},get camera(){return camera},get now(){return liveWorld.now()},get me(){return pilotId},
   get driven(){return driven},get sun(){return c?.subarray(171,174)},falling,settle,WANTS,
-  terrain:(x,y)=>m.terrainLevel(x,y),wet:(x,y)=>m.waterDepth(x,y),
+  tempo:o=>tempo(o),terrain:(x,y)=>m.terrainLevel(x,y),wet:(x,y)=>m.waterDepth(x,y),
   local:q=>alpine.local(q||s),whereIs,pilot:()=>pilot(),canFly:()=>canFly(),notify:text=>notify(text),
   shake,tone,horizon,voice,hurt,sounds:()=>outdoors(),
   slam(a){slams.push(a);if(slams.length>18)slams.shift()},
@@ -2169,5 +2258,15 @@ const giants=(()=>{
   const h=o&&handPose(o,liveWorld.now());if(!h)return -Infinity
   const z=s.feet??0,[a,b,c]=onHand(o,h,x,y,z),skin=under(o,a,b);return skin<-900?-Infinity:z-(c-skin)*o.k
  }
- return {frame,draw,attach,hide,equip,airs,demises,palm,hosts,seats,reins,ceiling,haze,lodge,lodger:id=>actors.get(id),power(step){return scope&&!!globalThis.marksman?.change(step)},tremor,fire,key,zoom,magnification,releaseAim,locate,summon,ride,spring,leave(){dismount()},interact,canFly,blast,shadow,stun(){stunned=liveWorld.now()+5;releaseAim();for(const o of actors.values())if(o.prey===pilotId)o.prey=null},solids}
+ // For the Speeds control, creature-speeds.js: who is here, and how fast each
+ // kind goes. A factor of 1 is as it was meant to be.
+ const speeds={
+  factor:kind=>tempos[kind]||1,
+  hasten(kind,f){if(f===1)delete tempos[kind];else tempos[kind]=f},
+  kinds:()=>sorts.map((row,kind)=>row&&{kind,name:row.name,walk:row.mover?null:cruise*strideOf,run:row.mover?null:cruise*strideOf*row.run}).filter(Boolean),
+  list:()=>[...near,...buried].filter(o=>o.hp).map(o=>({id:o.id,kind:o.kind,name:o.name,x:o.x,y:o.y,z:o.z,d:o.d,tall:900*o.k,small:small(o),k:o.k,speed:o.going||0,driven:o===driven})),
+  // Where one is right now, also outside the picture.
+  find(id){const o=actors.get(id);if(!o)return null;const w=o.mover?o:whereabouts(o,liveWorld.now());return {x:w.x,y:w.y,yaw:o.yaw}}
+ }
+ return {frame,draw,attach,hide,equip,airs,demises,palm,hosts,seats,reins,ceiling,haze,lodge,lodger:id=>actors.get(id),power(step){return scope&&!!globalThis.marksman?.change(step)},tremor,fire,key,zoom,magnification,releaseAim,locate,summon,ride,spring,leave(){dismount()},speeds,interact,canFly,blast,shadow,stun(){stunned=liveWorld.now()+5;releaseAim();for(const o of actors.values())if(o.prey===pilotId)o.prey=null},solids}
 })()
