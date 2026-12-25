@@ -775,7 +775,7 @@ const alpine=(()=>{
      }
      titanHide.xyz=q;
      // Below half size the skin shrinks with the body.
-     if(family<3.5&&titanSize[who]<.5)titanHide/=titanSize[who];
+     if(titanSize[who]<.5&&family<3.5)titanHide/=titanSize[who];
      // Hidden by mist while it arrives and at the edge of sight.
      pelage=vec3(titanMist[who],0.,6.+family);
      receiveSun=1.;

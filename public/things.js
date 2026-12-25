@@ -285,7 +285,9 @@ globalThis.things=(()=>{
   // One that flies. Its wings carry it, its feet strike.
   umbra:[{name:'Hide',counts:0},{name:'Head',tough:7.7,counts:0,sense:1},
    {name:'Left wing',tough:7.7,counts:0,move:.3},{name:'Right wing',tough:7.7,counts:0,move:.3},
-   {name:'Right talons',tough:7.7,counts:0,work:.5},{name:'Left talons',tough:7.7,counts:0,work:.5}].map(p=>({...p,material:'giant'}))
+   {name:'Right talons',tough:7.7,counts:0,work:.5},{name:'Left talons',tough:7.7,counts:0,work:.5}].map(p=>({...p,material:'giant'})),
+  // Only what glows in its throat ends the worm. Shut jaws keep that safe.
+  worm:[{name:'Hide',counts:0},{name:'Jaws',tough:15.4,counts:0,work:1},{name:'Hide',counts:0}].map(p=>({...p,material:'giant'}))
  }
  // The one rule for damage. A blow has an edge and a force in points, and the
  // material says how much of that gets through (kinds.js). Whatever is struck

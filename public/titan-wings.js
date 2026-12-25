@@ -207,10 +207,13 @@
   let pitch=clamp(Math.atan2(vz,Math.max(v,45))*.8+.03+.42*landing+.20*leap+.02*late*effort,-.75,.72)*air+.13*stand
   let bank=clamp(Math.atan(v*w/9.81)*.85,-.95,.95)*air+.035*calm*air
   g[PITCH]=pitch;g[BANK]=bank
+  // One great stroke of both wings, on request.
+  const blow=o.gust!=null&&dead==null?t-o.gust:9,raise=ease(0,.9,blow)*(1-ease(1,1.45,blow)),press=ease(1,1.45,blow)*(1-ease(1.7,3,blow))
   const spread=1-ease(.15,1,stand),lift=stand*(1-ease(.25,1,stand))
   g[OPEN]=spread*(1-.08*stoop);g[BENT]=clamp(.16+.30*effort*(.5+.5*Math.sin(beat+1.7))+.95*stoop,0,1.2)
   g[ARM]=.15+.05*calm*(1-effort)+effort*(.10+.58*down)+.22*stoop+.3*lift
   g[HAND]=.05+effort*(.04+.66*late)-.10*stoop+.3*lift
+  g[ARM]=mix(mix(g[ARM],.95,raise),-.62,press);g[HAND]=mix(mix(g[HAND],.75,raise),-.66,press)
   g[TIP]=.10+.05*(1-effort)-.17*effort*Math.cos(beat-1.2)+.06*landing
   g[PRESS]=(.13+.10*effort*Math.max(-.6,-Math.cos(beat-.3))+.14*landing+.012*Math.sin(t*2.3+o.seed))*air+.03
   g[WAVE]=t*.92+o.seed;g[STEER]=clamp(-w*5,-.9,.9)*air+.18*Math.sin(t*.21+o.seed)
@@ -266,6 +269,10 @@
   if(!o.hp){if(now(o.crash)){G.burst(o,t,[o.x,o.y],330*k,x,y,1.8)}return}
   if(!wild(o)&&now(o.born+2.5))cry(o,x,y,1.3,t,G)
   // The push of its wings: heard on every beat, felt when it is low.
+  if(o.gust!=null&&now(o.gust+1.4)){
+   if(o.high<1500)G.burst(o,t,[o.x+260*k*Math.cos(o.yaw),o.y+260*k*Math.sin(o.yaw)],mix(330,190,o.high/1500)*k,x,y,1.4*(1-o.high/1900))
+   whoosh(o,d,G,2)
+  }
   const n=Math.floor((o.beat-1.2)/TAU);if(n!==o.beats&&o.effort>.22&&t-before<1&&o.beats!=null){whoosh(o,d,G);if(o.high<760&&o.airborne)G.shake(t,d,.10*o.effort*ease(2600,300,d))}
   o.beats=n
   // It circles in silence and calls now and then.
@@ -296,9 +303,9 @@
   return len(q[0]-at[0],q[1]-at[1],Math.max(0,Math.abs(q[2]-at[2])-60*o.k))-RAKE*o.k
  }
  function cry(o,x,y,power,t,G){o.cried=t;G.voice(o,x,y,len(o.x-x,o.y-y),power)}
- function whoosh(o,d,G){
+ function whoosh(o,d,G,power=o.effort){
   if(!G.sounds()||d>3200)return
-  const bus=G.horizon(d,G.camera.x,G.camera.y,o),level=o.effort/Math.sqrt(1+d/300)
+  const bus=G.horizon(d,G.camera.x,G.camera.y,o),level=power/Math.sqrt(1+d/300)
   globalThis.fieldAudio?.play(ac,'wind',.42,.55*level,bus);G.tone(bus,38,19,1.5,.20*level,.5)
  }
  // A shriek on top of a roar.
@@ -328,6 +335,7 @@
   if(kind==='ride')return drive(o,t,at,Math.round(other),event,G)
   if(kind==='hammer'||kind==='sweep'){
    const by=ridden(o,t)
+   if(by!=null&&kind==='sweep'){if(by===event.author)o.gust=t;return}
    if(by!=null){
     if(by!==event.author||e.dive>t-1)return
     const from=e.helm.at(t-e.at),d=len(x-from.x,y-from.y);if(d>4000*o.k)return
@@ -381,7 +389,7 @@
    const turn=((way??o.yaw)%TAU+TAU)%TAU;sent=G.now
    G.post(o,'ride',[o.x,o.y,Math.max(-1000,Math.min(19000,o.z))],(Math.round(turn/TAU*4096)&4095)+4096*Math.round(go*15)+65536*+done+131072*(lift+1))
   }
-  return {flies:true,words:{move:'fly',hammer:'dive'},
+  return {flies:true,words:{move:'fly',hammer:'dive',sweep:'wing blast',stomp:'climb',both:'call'},
    steer(dt,input){
     const t=G.now,by=ridden(o,t);if(!o.hp)return false
     if(by!=null&&by!==G.me){G.notify(o.name+' already has a rider');return false}
@@ -395,7 +403,10 @@
    },
    // Talons first at the place the player looks at.
    strike(kind){
-    const t=G.now;if(kind!=='hammer'||ridden(o,t)!==G.me||t-struck<5||!o.airborne)return
+    if(kind==='both')return this.call()
+    const t=G.now
+    if(kind==='sweep'){if(ridden(o,t)===G.me&&t-(o.gust??-9)>3.2)G.post(o,'sweep',[o.x,o.y,G.terrain(o.x,o.y)]);return}
+    if(kind!=='hammer'||ridden(o,t)!==G.me||t-struck<5||!o.airborne)return
     const a=Math.PI/2-s.yaw,down=Math.max(.12,s.tilt+.02),far=clamp((o.z-G.terrain(o.x,o.y)+400*o.k)/Math.tan(down),900*o.k,3300*o.k),x=o.x+far*Math.cos(a),y=o.y+far*Math.sin(a)
     struck=t;way=a;G.post(o,'hammer',[x,y,G.terrain(x,y)])
    },

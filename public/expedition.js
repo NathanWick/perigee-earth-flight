@@ -47,7 +47,7 @@ function walkInput(){
  const k=keys
  return {handbrake:!!(s.rover&&(k.Space||k.upWing)),forward:(k.KeyW?1:0)-(k.KeyS?1:0)-joyY,side:(k.KeyD?1:0)-(k.KeyA?1:0)+joyX,
  look:(k.ArrowRight?1:0)-(k.ArrowLeft?1:0),vertical:(k.ArrowDown?1:0)-(k.ArrowUp?1:0),
- lift:s.wings||s.swim||s.rover?.sub?Number(!!(k.Space||k.upWing))-Number(!!(k.KeyC||k.KeyX||k.downWing)):0,
+ lift:s.wings||s.swim||s.rover?.sub||globalThis.mounts?.flies?Number(!!(k.Space||k.upWing))-Number(!!(k.KeyC||k.KeyX||k.downWing)):0,
  boost:k.ShiftLeft||k.ShiftRight||k.dash,quick:!!(k.quick&&(k.ShiftLeft||k.ShiftRight))}
 }
 function wings(){

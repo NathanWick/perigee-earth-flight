@@ -110,6 +110,17 @@ void stone(V p,float a,float b,float h,V c,int n=6){
   }
  }
 }
+// A lump torn out of the ground: eight corners pushed out of square. `ink`
+// gives a corner its color from its place, its normal and a number of its own.
+template<class F> void lump(V p,V size,int salt,F ink){
+ V v[8];U c[8];
+ for(int i=0;i<8;i++){
+  const V n=norm(V{i&1?1.f:-1.f,i&2?1.f:-1.f,i&4?.8f:-.8f}+V{rand1(salt+i)-.5f,rand1(salt+i*3+1)-.5f,rand1(salt+i*5+2)-.5f});
+  const V at=p+V{n.x*size.x,n.y*size.y,n.z*size.z}*(k*(.8f+.5f*rand1(salt+i*7)));v[i]=modelCam(at);c[i]=ink(at,n,rand1(salt+i*11));
+ }
+ constexpr int side[6][4]={{0,1,3,2},{4,6,7,5},{0,4,5,1},{2,3,7,6},{0,2,6,4},{1,5,7,3}};
+ for(auto &f:side){tri(v[f[0]],v[f[1]],v[f[2]],c[f[0]],c[f[1]],c[f[2]]);tri(v[f[0]],v[f[2]],v[f[3]],c[f[0]],c[f[2]],c[f[3]]);}
+}
 // Alpha 64 is the renderer's emissive channel.
 void shine(int a){
  for(int i=a;i<count;i++)verts[i].c=(verts[i].c&0xffffff)|0x40000000;
@@ -319,7 +330,8 @@ void projectile(float *q){
   const float floor=elevation(p.x+modelTile.x,p.y+modelTile.y);
   if(p.z<floor-3)continue;
   const float w=size*(1.8f+8.5f*b*b)*(air?1.5f:1);
-  stone(p,w/k,w*.86f/k,w*1.15f/k,j%3?mix(soil,basalt,.5f):soil*.8f,6);
+  const V tone=j%3?mix(soil,basalt,.4f):soil*.8f;
+  lump(p,V{w,w*.86f,w*1.1f}*(1.15f/k),j*8,[&](V,V n,float g){return tint(tone*(.8f+.4f*g),sat(dot(n,sun)*.73f+.27f+n.z*.18f));});
  }
  if(since<13){
   const float u=since/13,spread=1-sq(1-u),out=sm(1,.4f,u)*sm(0,.03f,u);
