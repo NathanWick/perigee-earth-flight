@@ -2768,7 +2768,7 @@ const alpine=(()=>{
   const side=()=>plant?-plant.k:Math.cos(q.stride)>=0?1:-1
   const passing=matches(via)
   if(passing&&speed>=3.5&&Math.abs(treadHeight(next.x+.1*dx,next.y+.1*dy,base)-next.z)<.03)return state
-  if(passing||Math.abs(rise)>.075&&rise>=-.65&&rise<=1.03&&(speed<4||!evenSlope(x,y,dx,dy,(speed*DT)**2/Math.hypot(speed*DT,rise),rise))){
+  if(passing||Math.abs(rise)>.075&&rise>=-.65&&rise<=1.03&&(speed<4||!evenSlope(x,y,dx,dy,hillStride(speed*DT,rise),rise))){
    const k=side()
    back=plant
    plant=passing?via:matches(next)&&Math.abs(distance(next))<speed*DT+.02?

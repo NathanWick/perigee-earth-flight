@@ -546,6 +546,10 @@ function mountPace(q){
  const {pace=1,animal}=q.riding,t=animal?.type,run=globalThis.lifeProfiles?.[t]?.gait?.run
  return pace*(run?Math.max(.6,Math.min(1.6,run/11)):1)*(globalThis.wildRules?.hurry?.(t)??1)
 }
+// Rise over run up to which a hill is climbed at full speed, 56 degrees.
+const freeGrade=1.5
+// How far that leaves somebody who rose or fell this much in one step.
+const hillStride=(length,rise)=>Math.min(length,Math.sqrt(Math.max(0,length*length*(1+freeGrade*freeGrade)-rise*rise)))
 function run(q,dt,c){
  footingStep(q)
  if(q.ship?.altitude>0){
@@ -671,7 +675,9 @@ function run(q,dt,c){
     // Off the side of a log or a stone. Keep the height and fall from it.
     q.jump=Math.max(0,q.jump-rise)
    }else if(length>0){
-    const factor=length/Math.hypot(length,rise)
+    // A hill takes no speed: the player covers as much ground on it as on the
+    // level. Only what is nearly a cliff wall lets them rise no faster.
+    const factor=Math.min(1,length*Math.hypot(1,freeGrade)/Math.hypot(length,rise))
     dx*=factor;dy*=factor
    }
   }
