@@ -72,19 +72,48 @@ for(const film of document.querySelectorAll('.film')){
  const how={said:'says so itself',known:'known by its browser',auto:'a program steers the browser'}
  const cell=(...lines)=>{const td=make('td');for(const l of lines)if(l)td.append(typeof l==='string'?make('div',l):l);if(!td.childNodes.length)td.append(make('div','Unknown','none'));return td}
  const small=text=>text&&make('small',text)
+ const km=m=>m<1000?m+' m':(m/1000).toFixed(m<20000?1:0)+' km'
+ const by={foot:'On foot, ',animal:'Rode an animal for ',vehicle:'Drove ',wings:'Flew in the suit for ',ship:'Flew the ship for '}
+ const did={travel:(n,d)=>by[d]&&by[d]+km(n),went:(n,d)=>'Went to '+d+(n>1?' '+n+' times':''),fell:n=>'Cut down '+many(n,'tree'),trim:n=>'Trimmed or split wood '+many(n,'time'),mine:n=>'Mined '+many(n,'time'),
+  shape:n=>'Dug or shaped the ground '+many(n,'time'),place:n=>'Placed '+many(n,'piece'),fit:n=>'Fitted '+many(n,'log')+' into a wall',door:n=>'Made '+many(n,'door'),roof:n=>'Built '+many(n,'roof'),till:n=>'Tilled soil '+many(n,'time'),
+  plant:n=>'Planted '+many(n,'time'),adopt:n=>'Adopted '+many(n,'animal'),photo:n=>'Took '+many(n,'photo'),hurl:n=>'Threw things '+many(n,'time'),track:n=>'Checked animal tracks '+many(n,'time'),
+  catch:(n,d)=>'Caught '+d+(n>1?' × '+n:''),killed:(n,d)=>'Killed '+d+(n>1?' × '+n:''),struck:(n,d)=>'Hit '+d+(n>1?' × '+n:''),wrecked:(n,d)=>'Wrecked a '+d+(n>1?' × '+n:''),flooded:(n,d)=>'Sank a '+d+(n>1?' × '+n:''),
+  game:(n,d)=>'Played the game '+d+(n>1?' '+n+' times':''),power:(n,d)=>'Used '+d+' in God mode'+(n>1?' '+n+' times':'')}
+ // The list is drawn again every half minute. Opened visits stay as they are.
+ const open=new Set(),boxes=new Map()
+ async function story(id,box){
+  try{
+   const res=await fetch('./api/play?player='+encodeURIComponent(id),{cache:'no-store',headers:{authorization:'Bearer '+host},signal:AbortSignal.timeout(8000)})
+   if(!res.ok)throw Error()
+   const {stays}=await res.json()
+   box.replaceChildren(...stays.map(v=>{
+    const part=make('section'),list=make('ol'),minutes=Math.round(Math.max(0,v.last-v.start)/60000)
+    const lines=v.deeds.map(([what,detail,n,at])=>{const text=did[what]?.(n,detail);if(!text)return;const li=make('li');li.append(make('small',at+' min'),make('span',text));return li}).filter(Boolean)
+    list.append(...lines)
+    part.append(make('h4',new Date(v.start).toLocaleString(undefined,{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})),make('p',places[v.place]+(minutes?' · '+minutes+' min':'')),lines.length?list:make('p','Nothing noted yet.'))
+    return part
+   }))
+   if(!stays.length)box.textContent='Nothing noted yet. Visits are written down from their next one on.'
+  }catch{box.textContent='This can’t be reached right now.'}
+ }
  function visitors(data){
   const box=document.getElementById('visitors')
   box.hidden=!data.owner
   if(!data.owner)return
   const agents=data.visitors.filter(p=>p.how).length
-  document.getElementById('visitorsNote').textContent=(data.players>data.visitors.length?'The last '+data.visitors.length+' of '+data.players.toLocaleString()+' players.':many(data.players,'player')+' so far.')+' '+(agents?agents+(agents===1?' is an AI agent or a script.':' are AI agents or scripts.'):'No AI agents.')+' Places are a guess from the internet connection.'
-  box.querySelector('tbody').replaceChildren(...data.visitors.map(p=>{
+  document.getElementById('visitorsNote').textContent=(data.players>data.visitors.length?'The last '+data.visitors.length+' of '+data.players.toLocaleString()+' players.':many(data.players,'player')+' so far.')+' '+(agents?agents+(agents===1?' is an AI agent or a script.':' are AI agents or scripts.'):'No AI agents.')+' Choose a player to see what they did. Places are a guess from the internet connection.'
+  const at=document.activeElement?.closest?.('#visitors button')?.dataset.id
+  box.querySelector('tbody').replaceChildren(...data.visitors.flatMap(p=>{
    const row=make('tr'),who=make('th');who.scope='row'
-   who.append(named(p));if(p.how)who.append(small([how[p.how],p.helps&&'for '+p.helps].filter(Boolean).join(', ')))
-   row.append(who,cell(places[p.place]),cell(p.now?make('div','Playing now','live'):ago(p.ago)),cell(long(p.seconds)),cell(day(p.first)),
+   const more=make('button');more.append(named(p));who.append(more);if(p.how)who.append(small([how[p.how],p.helps&&'for '+p.helps].filter(Boolean).join(', ')))
+   row.append(who,cell(places[p.place]),cell(p.now?make('div','Playing now','live'):ago(p.ago)),cell(long(p.seconds)),cell(p.times>1?many(p.times-1,'time'):'First visit'),cell(day(p.first)),
     cell([...new Set([p.city,p.region,p.country&&land(p.country)])].filter(Boolean).join(', '),small(p.network)),cell(p.source||'Typed in or not known'),cell(p.device))
-   return row
+   const below=make('tr'),box=boxes.get(p.id)||make('td',null,'story');boxes.set(p.id,box);box.colSpan=9;below.append(box);more.dataset.id=p.id
+   const show=on=>{below.hidden=!on;more.setAttribute('aria-expanded',on);if(on){open.add(p.id);if(!box.childNodes.length)box.textContent='Loading…';story(p.id,box)}else open.delete(p.id)}
+   more.onclick=()=>show(below.hidden);show(open.has(p.id))
+   return [row,below]
   }))
+  if(at)[...box.querySelectorAll('button')].find(b=>b.dataset.id===at)?.focus({preventScroll:true})
  }
  let asked=-Infinity
  async function load(){

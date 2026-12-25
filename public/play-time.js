@@ -45,14 +45,23 @@ globalThis.playTime=(()=>{
  function check(){
   if(testing||!visitor||!started||paused||document.hidden||globalThis.fieldSession||globalThis.devWorld)return false
   const now=performance.now(),at=mark()
+  globalThis.deeds?.look()
   // The page that flew here has counted this minute.
   if(globalThis.voyage?.waiting){sent=now;return false}
   if(at!==last){if(last)moved=now;last=at}
   if(now-moved>rest||now-sent<every)return false
-  sent=now
-  fetch('/api/play',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({visitor,token:account.token||undefined,place:!room?'solo':room===sharedRoom?'world':'crew',...who.agent&&who,...navigator.webdriver&&{auto:true},...source&&{source}}),signal:AbortSignal.timeout(8000)}).catch(()=>{})
+  sent=now;send(now-told>(told<0?0:300000)&&now-begun>45000)
   return true
  }
+ // What was done goes along after the first minute, then every five, and when
+ // the page is hidden, so a visit costs the server very few writes.
+ const begun=performance.now();let told=-1
+ function send(full,last=false){
+  const did=full?globalThis.deeds?.take():null
+  if(did)told=performance.now()
+  fetch('/api/play',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({visitor,token:account.token||undefined,place:!room?'solo':room===sharedRoom?'world':'crew',...who.agent&&who,...navigator.webdriver&&{auto:true},...source&&{source},...did&&{deeds:did.out}}),keepalive:last,signal:AbortSignal.timeout(8000)}).then(async r=>{if(did&&!(r.ok&&(await r.json()).noted))did.back()}).catch(()=>did?.back())
+ }
+ document.addEventListener('visibilitychange',()=>{if(document.hidden&&sent>0&&!testing&&!globalThis.voyage?.waiting)send(true,true)})
  setInterval(check,5000)
  return {check,agent}
 })()

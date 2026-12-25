@@ -18,6 +18,18 @@ export function deviceOf(ua=''){
  const system=/iPhone/.test(ua)?'iPhone':/iPad/.test(ua)?'iPad':/Android/.test(ua)?'Android':/CrOS/.test(ua)?'Chromebook':/Windows/.test(ua)?'Windows':/Mac OS X/.test(ua)?'Mac':/Linux/.test(ua)?'Linux':''
  return browser&&system?browser+' on '+system:browser||system
 }
+// The deeds of a visit: [what, detail, how many, minutes after it began].
+const mostDeeds=60
+export function joinDeeds(old,add,start,now){
+ const list=new Map(old.map(d=>[d[0]+'|'+d[1],d]))
+ for(const d of Array.isArray(add)?add.slice(0,mostDeeds):[]){
+  if(!Array.isArray(d)||!/^[a-z]{2,12}$/.test(d[0])||!Number.isFinite(d[2])||d[2]<=0||!Number.isFinite(d[3])||d[3]<0)continue
+  const detail=tidy(d[1],40),n=Math.min(1e8,Math.round(d[2])),key=d[0]+'|'+detail,known=list.get(key)
+  if(known)known[2]=Math.min(1e9,known[2]+n)
+  else if(list.size<mostDeeds)list.set(key,[d[0],detail,n,Math.max(0,Math.round((now-d[3]*1000-start)/60000))])
+ }
+ return [...list.values()]
+}
 const fields=['how','agent','helps','source','country','region','city','network','device']
 export function visitOf(req,msg){
  const cf=req.cf||{},source=typeof msg.source==='string'&&/^[a-z0-9][a-z0-9.-]{0,79}$/.test(msg.source)?msg.source:''

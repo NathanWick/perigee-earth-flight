@@ -261,6 +261,7 @@ const games=globalThis.games=(()=>{
   tell(game.intro,'',9000);said.first=true;chime(660,880)
   carry(run.open(),{});cast?.settle()
   then=performance.now();if(!timer)timer=setInterval(step,200)
+  signals.report('game',()=>({name:game.name}))
   draw();return true
  }
  function heard(name,fact){

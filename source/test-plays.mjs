@@ -84,5 +84,26 @@ assert.equal(after.source,'example.org');assert(!after.how&&!after.agent&&!after
 // Signing in leaves no second row behind.
 await visit('a'.repeat(32),{token:vega.token},{'user-agent':chrome},mountain)
 assert.equal(db.prepare('SELECT count(*) AS n FROM visits WHERE id NOT IN (SELECT id FROM plays)').get().n,0)
+// Coming back after half an hour is a new visit, and each visit keeps what was
+// done in it. Only the owner can read that.
+const mark='9'.repeat(32),stays=async(id,k=key)=>{const r=await plays(new Request('https://test.local/api/play?player='+id,{headers:k?{authorization:'Bearer '+k}:{}}),DB,schemas,now);return r.status===200?(await r.json()).stays:r.status}
+const walker=async()=>(await look(key)).visitors.find(p=>p.source==='walker.test')
+now+=86400000;const began=now
+await visit(mark,{source:'walker.test'},{'user-agent':chrome});assert.equal((await walker()).times,1)
+now+=60000;await visit(mark,{deeds:[['fell','',3,30],['travel','foot',120,55],['went','Pinecrest',1,60],['BAD','',1,1],['fell','',-4,1],['mine','',1e99,-1],7]},{'user-agent':chrome})
+now+=300000;await visit(mark,{deeds:[['fell','',2,10],['game','Hold <the> hill',1,120]]},{'user-agent':chrome})
+const {id}=await walker()
+assert.deepEqual(await stays(id),[{start:began,last:now,place:'solo',deeds:[['fell','',5,1],['travel','foot',120,0],['went','Pinecrest',1,0],['game','Hold the hill',1,4]]}])
+assert.equal(await stays(id,''),403);assert.equal(await stays(id,'0'.repeat(32)),403)
+// Sent again too soon it is refused, and the page keeps it for later.
+now+=2000;await visit(mark,{deeds:[['fell','',9,1]]},{'user-agent':chrome});assert.equal((await stays(id))[0].deeds[0][2],5)
+now+=29*60000;await visit(mark,{},{'user-agent':chrome});assert.equal((await walker()).times,1)
+for(let i=0;i<24;i++){now+=31*60000;await visit(mark,{place:'world'},{'user-agent':chrome})}
+assert.equal((await walker()).times,25);assert.equal((await stays(id)).length,20)
+// Signing in half way is one visit, not two.
+now+=60000;await visit(mark,{token:vega.token,deeds:[['photo','',1,5]]},{'user-agent':chrome})
+const named=(await look(key)).visitors.find(p=>p.name==='Vega Prime')
+assert.equal((await stays(named.id))[0].deeds[0][0],'photo');assert.equal((await stays(id)).length,0)
+assert(!JSON.stringify(await list()).includes('photo'))
 assert.equal(callsign('00ab'+'0'.repeat(60)),'Vega AB')
 console.log('Play time: counts by the clock, skips breaks, follows a sign-in, marks AI agents, keeps visitor details for the owner')

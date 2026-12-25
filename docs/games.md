@@ -363,6 +363,7 @@ Writing one well:
 | `vehicle` | `outcome` (`wrecked` once, when a crash ends it; `flooded` when water stops its motor), `kind` (`buggy`, `roadster`, `tractor`…), `driver` (`player`, `other`) |
 | `first` | The player sees a kind of animal for the first time in this world: `species`, `at`, `metres`. The save knows which were seen |
 | `saw` | One notices another, told when it begins: `who`, `what`, `name`, `other`, `outcome` (`chases`, `flees`), `distance` between them, `metres` from the player. Wild animals beside the player decide it themselves. What frightened one may be missing. Things of a game notice whatever their `mind` seeks or flees, within `within`, also through walls |
+| `game`, `power` | A game began, or a power was used in God mode: `name`. For the engine's own lists, a rule can't listen to them |
 | `wet`, `dry` | Water reaches a thing of a game, the player or something in `watch`, or leaves it: `depth` in metres |
 | `due` | A time in `watch` has come: `value`, `late` in minutes |
 | `event` | A world event or a named one: `outcome` (`began`, `ended`), `name`, `metres`, and as `value` its sort: `floods`, `channels`, `inlets`, `rivers`, `tunnels`, `waves`, `strikes`, `storm`, `quake`, `wildfire`, `clouds`, `timber`, `crossroads` or `stories` (named ones) |
