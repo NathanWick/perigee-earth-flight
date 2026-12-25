@@ -47,7 +47,7 @@ function walkInput(){
  const k=keys
  return {handbrake:!!(s.rover&&(k.Space||k.upWing)),forward:(k.KeyW?1:0)-(k.KeyS?1:0)-joyY,side:(k.KeyD?1:0)-(k.KeyA?1:0)+joyX,
  look:(k.ArrowRight?1:0)-(k.ArrowLeft?1:0),vertical:(k.ArrowDown?1:0)-(k.ArrowUp?1:0),
- lift:s.wings||s.swim||s.rover?.sub?Number(!!(k.Space||k.upWing))-Number(!!(k.KeyC||k.KeyX||k.downWing)):0,
+ lift:s.wings||s.swim||s.rover?.sub||globalThis.mounts?.flies?Number(!!(k.Space||k.upWing))-Number(!!(k.KeyC||k.KeyX||k.downWing)):0,
  boost:k.ShiftLeft||k.ShiftRight||k.dash,quick:!!(k.quick&&(k.ShiftLeft||k.ShiftRight))}
 }
 function wings(){
@@ -562,9 +562,9 @@ function expeditionHUD(){
  else if(s.riding)$('zone').textContent='Riding · '+(s.riding.animal.name||species[s.riding.animal.type])
  buggy.levelCard?.()
  globalThis.tripGuide?.update()
- const airborne=!!(foot&&s.wings)
+ const airborne=!!(foot&&s.wings),soars=airborne||!!globalThis.mounts?.flies
  $('altLabel').textContent=airborne?'Height':foot?'Ship range':'Altitude'
- const lower=airborne||s.riding?'Down':s.ducking?'Stand':'Crouch',dive=$('diveSwitches')
+ const lower=soars||s.riding?'Down':s.ducking?'Stand':'Crouch',dive=$('diveSwitches')
  if(dive)dive.hidden=!(s.rover?.sub&&mobileDisplay&&!paused&&!panel)
  if(s.rover?.sub){
   $('wingDown').hidden=false;$('wingDown').textContent='Down';$('jump').textContent='Rise';$('jumpTip').textContent='Surface'
@@ -585,9 +585,9 @@ function expeditionHUD(){
  }else if($('wingDown').hidden||$('wingDown').textContent!==lower||['Drift','Glide','Open chute'].includes($('jump').textContent)){
   $('dash').textContent='Sprint'
   $('wingDown').hidden=false;$('wingDown').textContent=lower
-  $('jump').textContent=airborne?'Up':'Jump'
+  $('jump').textContent=soars?'Up':'Jump'
   $('flightTip').textContent=airborne?'Land':'Fly'
-  $('jumpTip').textContent=airborne?'Up · C down':'Jump'
+  $('jumpTip').textContent=soars?'Up · C down':'Jump'
   $('wingMenu').textContent=airborne?'Land on foot':'Personal flight'
  }
  const exitLabel=canSkydive(s)?'Skydive':s.rover?(s.v>3.5?'Bail out':'Exit vehicle'):s.riding?'Dismount':foot?((s.ship.body??s.body)!==s.body||s.ship.altitude>0||surfaceDelta(s,s.ship.lat,s.ship.lon)[2]>17?'Recall ship':'Board ship'):'Exit ship'

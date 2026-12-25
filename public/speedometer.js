@@ -24,7 +24,7 @@ globalThis.speedometer=(()=>{
  }
  const falling=q=>q.jv<-15&&!q.wings
  // Fast-forward covers more ground each second, and that is what counts.
- const speedOf=q=>(q.walk?q.skydive||falling(q)?Math.hypot(q.v,q.jv):q.v:q.v*(q.trip||typeof rate==='undefined'?1:rate(q)))
+ const speedOf=q=>(globalThis.mounts?.speed?.()??(q.walk?q.skydive||falling(q)?Math.hypot(q.v,q.jv):q.v:q.v*(q.trip||typeof rate==='undefined'?1:rate(q))))
  const short=n=>n<9.95?String(+n.toFixed(1)):n<1e6?Math.round(n).toLocaleString('en-US'):n<1e9?+(n/1e6).toFixed(1)+'M':+(n/1e9).toFixed(1)+'B'
  // The digits of the flight display have no thousands mark, so very large
  // numbers move their size into the unit.

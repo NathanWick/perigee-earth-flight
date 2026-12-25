@@ -413,8 +413,9 @@ const playMenu=(()=>{
   })
   b.value=i;$('skies').append(b)
  })
- for(const [i,{name,about}] of titanKinds.list.entries()){
-  if(!name)continue
+ for(const [i,row] of titanKinds.list.entries()){
+  if(!row)continue
+  const {name,about}=row
   const b=card(name,i+9,true,()=>{menu(false);giants.summon(i)})
   b.append(lineElement('small',about))
   $('giantGrid').append(b)

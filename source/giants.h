@@ -49,6 +49,8 @@ struct Region {
  Region(int id,int part):i(id),j(part),from(count){if(!afterPart[i][j])firstPart[i][j]=count;}
  ~Region(){
   afterPart[i][j]=count;
+  // A kind without legs paints its own ruins: its colors may be a code.
+  if(!legged(int(bodies[i][5])))return;
   // A ruined limb goes dark and its lights go out.
   if(ruined[i]>>j&1)for(int n=from;n<count;n++){
    U c=verts[n].c;
