@@ -10,7 +10,7 @@
 // (game-cast.js) brings `world`:
 //  sea(x,y,z)   what lies there: [waterline, depth, east, north, bed]
 //  gravity()    m/s²
-//  bumps(hull)  what of trees, rocks and walls it touches: [{gap,nx,ny}] (optional)
+//  bumps(outline(a),a)  what of trees and rocks it touches: [{gap,nx,ny}] (optional)
 // Metres, kilograms, seconds, in the chart: east, north, up.
 globalThis.afloat=(()=>{
  const RHO=1000,LOOK=.05,near=(n,a,b)=>Math.max(a,Math.min(b,n)),bend=a=>Math.atan2(Math.sin(a),Math.cos(a))

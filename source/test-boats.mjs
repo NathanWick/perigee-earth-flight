@@ -13,7 +13,7 @@ const ship={...arkKind,model:carve(ark),size:1,r:8}
 // Water of depth d(x,y,t) over a flat bed, running at u,v.
 function basin(o={}){
  const w={depth:0,u:0,v:0,bed:()=>0,...o},player={p:[500,500,1],v:[0,0,0],yaw:0},heard=[]
- const world={sea:(x,y)=>{const b=w.bed(x,y),d=Math.max(0,w.depth-b);return [b+d,d,d?w.u:0,d?w.v:0,b]},floor:(x,y)=>w.bed(x,y),depth:(x,y)=>Math.max(0,w.depth-w.bed(x,y)),gravity:()=>9.81,player:()=>player,walk:(from,x,y)=>w.depth-w.bed(x,y)>1.2?null:w.bed(x,y),bumps:o.bumps}
+ const world={sea:(x,y)=>{const b=w.bed(x,y),d=Math.max(0,w.depth-b);return [b+d,d,d?w.u:0,d?w.v:0,b]},floor:(x,y)=>w.bed(x,y),depth:(x,y)=>Math.max(0,w.depth-w.bed(x,y)),gravity:()=>9.81,player:()=>player,walk:(from,x,y)=>w.depth-w.bed(x,y)>1.2?null:w.bed(x,y),bumps:o.bumps,broke:o.broke}
  const cast=createCast({kinds:{ark:ship,crate:{name:'Crate',look:'crate',r:.5,floats:.4,weight:1},horse:{name:'Horse',look:'crate',beast:1,size:1,r:.6,hover:.7,kg:400,floats:1,speed:4,mind:[{go:'home'}]},cow:{name:'Cow',look:'crate',beast:1,size:1,r:.6,hover:.7,kg:400,carried:true},cart:{name:'Cart',look:'crate',r:1,kg:300,steer:{speed:10}},...o.kinds},...o.scene},world,(n,f)=>heard.push([n,f]),3,o.plan||{setup:{start:[]}})
  cast.begin({signals:['afloat','aground','wet','dry','saw']})
  return {w,cast,player,heard,go:t=>{for(let i=0;i<t*60;i++)cast.step()},told:n=>heard.filter(h=>h[0]===n).length}
@@ -40,6 +40,21 @@ function basin(o={}){
  b.cast.actors[0].body=undefined
  const c=basin({depth:5,bed:x=>x>40?9:0,u:3}),d=c.cast.make('ark',{p:[0,0,5]});c.go(30)
  assert(d.p[0]<45&&d.p[0]>15&&Math.abs(d.v[0])<.6,'the bank stops it: '+d.p[0]);assert(sea&&a)
+}
+// What the game itself tells a hull about: trunks beside it stop it, itself and
+// small things don't. Taken out of games.js, with the shapes of bodies.js.
+{
+ const at=source.indexOf('  bumps(box,a){'),bumps=(0,eval)('(laws,things)=>({'+source.slice(at,source.indexOf('\n  },',at)+4)+'}).bumps')
+ const trees=[{x:14,y:6,z:-1,h:12,r:.5},{x:14,y:-6,z:-1,h:12,r:.5},{x:5,y:0,z:-1,h:12,r:.5,mass:40}],list=skip=>[{kind:'animal'},{kind:'actor'}].filter(o=>!skip.includes(o.kind)).concat(trees)
+ const b=basin({depth:5,u:3,bumps:bumps(null,{standing:()=>[],around:(x,y,r,skip)=>list(skip)})}),a=b.cast.make('ark',{p:[0,0,5]});b.go(20)
+ assert(a.p[0]>5&&a.p[0]<14&&a.p.every(Number.isFinite),'two trunks hold it: '+a.p);assert(Math.abs(a.v[0])<.6,'and the stream runs past')
+}
+// Something that breaks rests, and the others and the game go on.
+{
+ let on=true;const told=[],b=basin({depth:5,u:3,bumps(h,a){if(on&&a.kind==='ark')throw Error('broken');return []},broke:(a,e)=>told.push(a.kind+' '+e.message)})
+ const a=b.cast.make('ark',{p:[0,0,5]}),crate=b.cast.make('crate',{p:[0,30,5]});b.go(10)
+ assert.deepEqual(told,['ark broken'],'told once');assert(a.p.every(Number.isFinite)&&!a.gone);assert(crate.p[0]>8,'the crate drifts on')
+ on=false;const x=a.p[0];b.go(6);assert(a.p[0]>x+4,'and it goes on as soon as it can')
 }
 // Small things float too, an animal that floats swims home, and a cart drives.
 {
