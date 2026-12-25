@@ -274,7 +274,7 @@ const games=globalThis.games=(()=>{
   apply();dawn(1e4);cast?.begin(run);openUp(game,mode)
   if(game.equip!=null&&trail.selected!==game.equip){if(hold)hold.tool=trail.selected;hold&&(hold.busy=true);trail.select(game.equip);hold&&(hold.busy=false)}
   floats=[];hit=blow=null;leads=[];goal=best.get(game.id)||0;beeped=6
-  tell(game.intro,'',9000);said.first=true;chime(660,880)
+  last={id:game.id,mode:mode.id};tell(game.intro,'',9000);said.first=true;chime(660,880)
   carry(run.open(),{});cast?.settle()
   then=performance.now();if(!timer)timer=setInterval(step,200)
   signals.report('game',()=>({name:game.name}))
@@ -290,7 +290,8 @@ const games=globalThis.games=(()=>{
   try{sessionStorage.setItem('nmc.ownGame',JSON.stringify({game,mode:mode?.id,by:makers.get(game.id)||'',alone:!gameList.some(g=>g.id===game.id)}))}catch{}
   const id=globalThis.gamePortal?.idOf(game.id)||game.id
   notify('Opening a world of its own for this game')
-  ;(globalThis.voyage?.page||globalThis).location.assign('/?world=own&game='+encodeURIComponent(id)+(mode?'&as='+encodeURIComponent(mode.id):''))
+  const to='/?world=own&game='+encodeURIComponent(id)+(mode?'&as='+encodeURIComponent(mode.id):'')
+  if(globalThis.gamePortal?.leave)gamePortal.leave(to);else page().location.assign(to)
   return true
  }
  // A simulation takes the player to where and when it happened.
@@ -1163,25 +1164,66 @@ const games=globalThis.games=(()=>{
   again.hidden=!over;leave.textContent=globalThis.ownWorld&&!run.game.event?'Back to your world':run.game.event?over?'More simulations':'Leave':over?'Close':'Leave game'
   foot.querySelector('span').textContent=hint
  }
- // The storm has been over this land. A new start brings the old one back.
- const replay=()=>{if(globalThis.ownWorld)(globalThis.voyage?.page||globalThis).location.reload();else if(run)start(run.game.id,run.mode?.id)}
- again.onclick=replay;const away=()=>{const sim=run?.game.event;stop();if(globalThis.ownWorld)(globalThis.voyage?.page||globalThis).location.assign(sim?'/simulations':'/')}
- leave.onclick=away
- function open(){
-  const act=go=>()=>{menu(false);go()}
-  const playing=run&&!run.over
-  menu(true);$('menu').close()
-  itemDial.show({title:'Games',detail:playing?run.game.name+' · '+run.clock()+' left':'Play in this world',exit:()=>menu(false),items:[
-   ...playing?[{name:'Leave game',note:run.game.name,art:art('leave'),choose:act(away)}]:[],
-   ...run?[{name:playing?'Start over':'Play again',note:run.game.name+(run.mode?' · '+run.mode.name:''),art:art('again'),choose:act(replay)}]:[],
-   ...globalThis.gamePortal?[{name:'Games by players',note:'Find one that somebody made',art:art('portal'),choose:()=>gamePortal.open()}]:[],
-   ...[...made,...gameList].map(g=>{
-    const why=blocked(g)
-    return {name:g.name,note:why||(best.has(g.id)?'Best today '+best.get(g.id):made.includes(g)?(makers.has(g.id)?'By '+makers.get(g.id):'Made for you')+' · '+g.note:g.note),disabled:!!why,art:art(g.icon),examples:[],
-     children:why?null:g.modes.map(m=>({name:m.name,note:m.note,art:art(g.icon),choose:act(()=>start(g.id,m.id))}))}
-   }),...globalThis.builds?[builds.option()]:[],
-   {name:flightWords+(flying?'On':'Off'),note:flying?'The suit flies in every game and simulation':'The suit stays on the ground in games and simulations',art:art('wings'),examples:[],choose:()=>{toggleFlight();open()}}]})
+ // What was played last can begin again, also after its card is gone. The
+ // storm of a simulation, or of a game with a world of its own, has been over
+ // the land, so that world is made anew, also when nothing got to begin.
+ let last=null
+ const page=()=>globalThis.voyage?.page||globalThis
+ const apart=g=>!!g&&(!!g.event||!!globalThis.gameCheck?.ownWorld(g,g.cast&&castBook.get(g.cast)))
+ const staged=()=>!!globalThis.ownWorld&&(!last||apart(find(last.id)))
+ function replay(){
+  if(staged())page().location.reload()
+  else if(last)start(last.id,last.mode)
  }
+ // What Start over would start, or nothing.
+ function past(){
+  const g=last&&find(last.id)
+  return g?{name:g.name,mode:g.modes.find(m=>m.id===last.mode)?.name||''}:staged()?{name:globalThis.simWorld?'This simulation':'This game',mode:''}:null
+ }
+ const away=()=>{const sim=run?.game.event;stop();if(globalThis.ownWorld)page().location.assign(sim?'/simulations':globalThis.gamePortal?.home()||'/')}
+ again.onclick=replay;leave.onclick=away
+ // A choice made in Settings leaves the map, wheel or God mode underneath.
+ const act=go=>()=>{if($('menu').open)leaveOverlay();menu(false);go()}
+ // A temporary world is only for what happened there, so another game chosen
+ // in it opens in the player's own world, or in a new one of its own.
+ function choose(g,mode){
+  if(globalThis.ownWorld&&apart(g))return moveOut(g,g.modes.find(m=>m.id===mode))
+  const id=globalThis.ownWorld&&(gameList.includes(g)?g.id:globalThis.gamePortal?.idOf(g.id))
+  if(id)page().location.assign((g.solo?'/':gamePortal.home())+'?game='+encodeURIComponent(id)+'&as='+encodeURIComponent(mode))
+  else start(g.id,mode)
+ }
+ // From Settings the dial lies on top of that page, and Back returns to it.
+ function open(inside=false){
+  const playing=run&&!run.over,before=past()
+  const tile=g=>{
+   const why=blocked(g)
+   return {name:g.name,note:why||(best.has(g.id)?'Best today '+best.get(g.id):made.includes(g)?(makers.has(g.id)?'By '+makers.get(g.id):'Made for you')+' · '+g.note:g.note),disabled:!!why,art:art(g.icon),examples:[],
+    children:why?null:g.modes.map(m=>({name:m.name,note:m.note,art:art(g.icon),choose:act(()=>choose(g,m.id))}))}
+  }
+  if(!inside){menu(true);$('menu').close()}
+  itemDial.show({title:'Games',detail:playing?run.game.name+(run.left<Infinity?' · '+run.clock()+' left':''):'Play in this world',exit:()=>{if(!inside)menu(false)},items:[
+   ...playing?[{name:'Leave game',note:run.game.name,art:art('leave'),choose:act(away)}]:[],
+   ...before?[{name:playing?'Start over':'Play again',note:before.name+(before.mode?' · '+before.mode:''),art:art('again'),choose:act(replay)}]:[],
+   ...globalThis.gamePortal?[{name:'Games by players',note:'Find one that somebody made',art:art('portal'),choose:()=>gamePortal.open(inside)},
+    {name:'Simulations',note:'Be there when it really happened',art:art('past'),choose:()=>gamePortal.events(inside)}]:[],
+   ...globalThis.ownWorld&&globalThis.gamePortal&&(globalThis.simWorld||!playing)?[{name:'Back to your world',note:'Leaves this temporary world',art:art('leave'),choose:act(()=>page().location.assign(gamePortal.home()))}]:[],
+   ...made.filter(g=>!g.event).map(tile),
+   {name:'Built-in games',note:gameList.length+' to choose from',art:art('dash'),children:gameList.map(tile)},
+   ...globalThis.builds?[builds.option()]:[],
+   {name:flightWords+(flying?'On':'Off'),note:flying?'The suit flies in every game and simulation':'The suit stays on the ground in games and simulations',art:art('wings'),examples:[],choose:()=>{toggleFlight();open(inside)}}]})
+ }
+ // The same two things at the top of Settings.
+ const pick=$('pickGame'),restart=$('restartGame'),status=$('gameStatus')
+ function settings(){
+  if(!restart)return
+  const before=past(),playing=run&&!run.over
+  restart.hidden=!before
+  restart.textContent=playing||staged()?'Start over':'Play again'
+  status.textContent=before?(playing?'Playing ':'Last played: ')+before.name+(before.mode?' · '+before.mode:''):'Choose something to play. You can start it over from here.'
+ }
+ if(pick)pick.onclick=()=>open(true)
+ if(restart)restart.onclick=act(replay)
+ settings()
  // ---- Drawn over the picture ------------------------------------------------
  const tones={good:'#a8ffd8',bad:'#ff9c8a','':'#ffe39a'}
  const {pill,pointer}=wayArrow
@@ -1252,5 +1294,5 @@ const games=globalThis.games=(()=>{
   }
  }
  const button=$('openGames');if(button)button.onclick=()=>{menu(false);open()}
- return {wield,plantOut,plants:sprouts,get centred(){return held()?.view?.from==='above'},get mayFly(){return mayFly()},around,ring,cased,host,dismiss,drop,open,start,stop,before,why,art,step,frame,people,reseat,madeOf,allows,swing,rein,pen,mutes,bars,key,pad:padded,primary,perform,hands,get pointer(){return freeHand()},get smokers(){return casts().flatMap(c=>c.actors.filter(a=>a.def.smokes&&!a.gone&&!a.holder))},get laws(){return laws},get offers(){return offers.map(q=>({id:q.a.id,name:q.name,on:q.o?.kind}))},answer:i=>screen()?.choose(i),get penned(){return penned()},marks,get leads(){return leads},outlines,ships,hosts,seats,reins,get aboard(){return aboard()},loose,aimed,shot,slash,bring,populate,find,get made(){return made},get rows(){return rows3d()},get cast(){return cast},get trace(){return run?.trace||[]},list:gameList,get active(){return run&&{id:run.game.id,mode:run.mode?.id,vars:{...run.vars},left:run.left,over:run.over,section:run.part,asking:run.asking}}}
+ return {wield,plantOut,plants:sprouts,get centred(){return held()?.view?.from==='above'},get mayFly(){return mayFly()},around,ring,cased,host,dismiss,drop,open,settings,replay,start,stop,before,why,art,step,frame,people,reseat,madeOf,allows,swing,rein,pen,mutes,bars,key,pad:padded,primary,perform,hands,get pointer(){return freeHand()},get smokers(){return casts().flatMap(c=>c.actors.filter(a=>a.def.smokes&&!a.gone&&!a.holder))},get laws(){return laws},get offers(){return offers.map(q=>({id:q.a.id,name:q.name,on:q.o?.kind}))},answer:i=>screen()?.choose(i),get penned(){return penned()},marks,get leads(){return leads},outlines,ships,hosts,seats,reins,get aboard(){return aboard()},loose,aimed,shot,slash,bring,populate,find,get made(){return made},get rows(){return rows3d()},get cast(){return cast},get trace(){return run?.trace||[]},list:gameList,get active(){return run&&{id:run.game.id,mode:run.mode?.id,vars:{...run.vars},left:run.left,over:run.over,section:run.part,asking:run.asking}}}
 })()

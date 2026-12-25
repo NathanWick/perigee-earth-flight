@@ -9,7 +9,16 @@ globalThis.gamePortal=(()=>{
   if(!res.ok)throw Error(data?.error||'The list of games can’t be reached right now')
   return data
  }
+ // The name in the public list of a game that came from there.
  const idOf=name=>known.has(name)?name.replace(/^p(?=.)/,''):''
+ // Another page opens. From a simulation the way back is to the world that the
+ // player came from, their own or the shared one.
+ const homeStore='nmc.simFrom'
+ function leave(to){
+  try{if(!globalThis.ownWorld)sessionStorage.setItem(homeStore,page().location.pathname)}catch{}
+  page().location.assign(to)
+ }
+ function home(){try{return sessionStorage.getItem(homeStore)==='/world'?'/world':'/'}catch{return '/'}}
  function luggage(id){
   try{const q=JSON.parse(sessionStorage.getItem('nmc.ownGame'));return q?.alone&&[id,'p'+id].includes(q.game?.id)?q:null}catch{return null}
  }
@@ -41,7 +50,7 @@ globalThis.gamePortal=(()=>{
  }
  function begin(name,id,view){
   // What really happened needs a world of its own, at another place and time.
-  if(games.find(name)?.event&&!globalThis.simWorld){page().location.assign('/simulations/'+id);return false}
+  if(games.find(name)?.event&&!globalThis.simWorld){leave('/simulations/'+id);return false}
   if(!games.start(name,view))return false
   if(id&&id!=='draft'&&!globalThis.ownWorld)fetch(endpoint+'/'+encodeURIComponent(id)+'/play',{method:'POST',keepalive:true}).catch(()=>{})
   return true
@@ -79,18 +88,37 @@ globalThis.gamePortal=(()=>{
 
  // ---- The dial -------------------------------------------------------------
  let sort='played'
- async function open(){
-  menu(true);$('menu').close()
-  let got
-  try{got=await call('?sort='+sort)}catch(e){menu(false);return fail(e)}
-  const pick=run=>()=>{menu(false);run()}
-  itemDial.show({title:'Games by players',detail:sort==='new'?'Newest first':'Most played first',exit:()=>menu(false),items:[
+ // Opened from Settings (`inside`), the dial lies on top of that page.
+ const back=inside=>()=>{if(!inside)menu(false)},pick=run=>()=>{if($('menu').open)leaveOverlay();menu(false);run()}
+ async function ask(inside,...what){
+  if(!inside){menu(true);$('menu').close()}
+  try{
+   const got=await call(...what)
+   // Settings was closed while the list was on its way.
+   return inside&&!$('menu').open?null:got
+  }catch(e){back(inside)();fail(e)}
+ }
+ async function open(inside=false){
+  const got=await ask(inside,'?sort='+sort)
+  if(!got)return
+  itemDial.show({title:'Games by players',detail:sort==='new'?'Newest first':'Most played first',exit:back(inside),items:[
    ...got.games.map(g=>({name:g.name,note:'By '+g.author+' · '+g.about,art:games.art(g.icon),examples:[],choose:pick(()=>play(g.id))})),
-   ...got.games.length>1?[{name:sort==='new'?'Most played':'Newest',note:'Change the order',art:games.art('again'),examples:[],choose:()=>{sort=sort==='new'?'played':'new';open()}}]:[],
+   ...got.games.length>1?[{name:sort==='new'?'Most played':'Newest',note:'Change the order',art:games.art('again'),examples:[],choose:()=>{sort=sort==='new'?'played':'new';open(inside)}}]:[],
    {name:'Make a game',note:'Opens nomanscraft.com/games in a new tab',art:games.art('portal'),examples:[],choose:pick(()=>{if(!page().open('/games#make','_blank'))notify('Open nomanscraft.com/games in your browser to make one')})}
   ]})
  }
+ // Real events, from their records. Each opens in a world of its own.
+ async function events(inside=false){
+  const got=await ask(inside,'',undefined,'/api/simulations')
+  if(!got)return
+  if(!got.simulations.length){back(inside)();return notify('There are no simulations yet')}
+  itemDial.show({title:'Simulations',detail:'What really happened',exit:back(inside),items:got.simulations.map(e=>{
+   const art=()=>{const i=document.createElement('img');i.alt='';i.src='/simulations/'+e.id+'.webp';return i}
+   return {name:e.event,note:e.place+' · '+Number(/^-?\d+/.exec(e.date)[0]),art,examples:[],
+    children:e.roles.map(r=>({name:r.name,note:r.note,art,choose:pick(()=>leave('/simulations/'+e.id+'?as='+encodeURIComponent(r.id)))}))}
+  })})
+ }
  const asked=new URLSearchParams(location.search),id=globalThis.simWorld||asked.get('game')
  if(id&&/^[\w-]{2,40}$/.test(id)&&!(globalThis.voyage?.page&&globalThis.voyage.page!==globalThis))follow(id,asked.get('as')||undefined)
- return {open,play,idOf,get wanted(){return wanted}}
+ return {open,events,idOf,leave,home,play,get wanted(){return wanted}}
 })()

@@ -254,6 +254,7 @@ body.relayMode #hud,body.relayMode #touch,body.relayMode #stick{display:none!imp
 #optionsPage .rangeSetting output{font:13px Mono;color:#a4f3ed}
 #optionsPage .rangeSetting input[type=range]{display:block;box-sizing:border-box;width:100%;cursor:pointer;accent-color:#81eadb;margin:6px 0;height:26px}
 #optionsPage .rangeSetting input:focus-visible{outline:2px solid #ffdc99;outline-offset:3px;border-radius:7px}
+#gameStatus{margin-top:9px}
 #optionsPage .rangeSetting small{display:block;line-height:1.35;color:#c1d5df}
 
 /* The binding tool sits after the ten numbered slots. */
