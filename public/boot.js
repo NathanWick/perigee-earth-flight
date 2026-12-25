@@ -145,7 +145,7 @@ const earthBoot=(()=>{
    try{return await download(path,(bytes,size)=>{Object.assign(file,{bytes,size});atlasProgress()})}
    finally{file.done=true;atlasProgress()}
   }
-  const chart=globalThis.groundId||typeof earthChart==='undefined'?null:earthChart.load(layer,atlasProgress).catch(e=>{console.warn('Regional geography unavailable',e);return null})
+  const chart=globalThis.groundId||globalThis.blankLand||typeof earthChart==='undefined'?null:earthChart.load(layer,atlasProgress).catch(e=>{console.warn('Regional geography unavailable',e);return null})
   const files=['earth3d.wasm?v=436','hull.bin?v=117','sward.webp','weather-field.bin?v=418']
   const load=files.map((name,i)=>download(name,(b,size)=>{
    got[i]=Math.min(1,b/(size||[600000,2045568,740000,425984][i]))
@@ -162,6 +162,7 @@ const earthBoot=(()=>{
   state.wasm=m.memory.buffer.byteLength
   // Before the relief is built, and long before any edit is replayed.
   m.worldLand?.(+land)
+  if(globalThis.blankLand)m.blankLand(globalThis.blankLand)
   void trainData(m)
   try{await geometry(module,m);state.prep='Worker'}
   catch(e){

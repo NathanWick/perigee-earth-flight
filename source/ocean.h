@@ -72,6 +72,7 @@ float depth(double x,double y){
  if(planet::id||!coastReady||y<=-13712000||y>=6304000)return 0;
  float coast=land(x,y);
  if(coast>=.12f)return 0;
+ if(blank::kind)return blank::depth(x,y);
  float ref=reference(x,y),d=mx(14,ref);
  // Relief below the atlas spacing. Folded ridges, an eroded cone and
  // nested basalt terraces break up the broad surveyed abyssal plains.

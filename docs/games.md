@@ -312,6 +312,18 @@ world:{weather:false,animals:false}
 
 `world:{weather:false}` clears the sky and `world:{animals:false}` sends the wild animals away while the game runs. Friends' worlds and saves never see any of it.
 
+`world:{blank:'grass'}` starts the game on an empty land in place of the Earth: level ground as far as anyone can see, with no rivers, roads, houses, trees, ore, wild animals or Titans, and calm weather until the game calls some. Everything that is there is what the game puts there.
+
+| `blank` | The land |
+|---|---|
+| `grass` | A level meadow, 40 m above the sea |
+| `sand` | A dry desert |
+| `snow` | Snow that stays |
+| `rock` | Bare rock, where water runs off instead of soaking in |
+| `sea` | Open water, 60 m deep, with one low island about 500 m across. The player begins in its middle, and the water starts some 250 m away |
+
+Floods, waves, storms, fire, digging and boats work as they do on Earth. A `flood` or `tsunami` on level ground spreads to all sides. The player begins in the middle and looks north, so `at:[right, ahead, up]` is east and north. Such a game opens in a world of its own that is never saved, so it needs `solo:true`, and it cannot have a `place`, `spots` or `event`. `world:{blank:'grass',animals:true}` lets wild animals live there, and `weather:true` the weather of the day.
+
 `world:{hour:0}` shows any hour, 0 to 23.99, and `world:{festive:false}` puts the holiday decorations out of the light. Only the light follows the hour. The clock, the calendar, the animals' day and the save go on as they were, and the real light is back when the game ends. `physics.top` is the most the player can do on foot, in metres a second, however fast they like to sprint. Set it in every game where something chases the player, or the chase means something else to everybody.
 
 ## Being watched, hunted and afraid

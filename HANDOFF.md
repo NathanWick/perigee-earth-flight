@@ -68,6 +68,13 @@
 - `place` and `spots` in a game: `gameCheck` (fields), `goTo` in games.js, `plan.spots` in game-cast.js. `ownWorld` sends such a game to a temporary world.
 - Heights are the untouched land: no floods, digging or houses.
 
+## An empty land for games
+
+- `world:{blank}` in a game opens `/?world=own&blank=grass` (`moveOut` in games.js). world-vault.js reads the address into `globalThis.blankLand` (1 to 5, the order of `blanks` in game-check.js and of `Kind` in `source/blank.h`), and boot.js tells the engine with `blankLand` and leaves out the river chart. Nothing is saved.
+- `source/blank.h` holds the whole land: height, soil, sea depth and wetness. It is no other planet, because water, weather and plants belong to the Earth. Each place that asks what the land is like asks `blank::kind` first: `land`, `surveyTerrain`, `habitat`, `forest`, `district::weatherAt`, `ponds`, `hollows::site`, `outcrop`, `patchAt` and a few more. A new kind of thing that nature puts on the land needs the same line.
+- Its middle is 250 km from the village (`midX`, `midY`, and `blankMiddle` in world-vault.js, which must agree), so nothing that expects the village is disturbed.
+- Test: `node source/test-blank.mjs`.
+
 ## The public list of games
 
 - `/games` (`worker/games-page.js`, `source/games-page.html`, `public/home/games.*`) lists games and takes new ones. `/api/games` (`worker/public-games.js`, table in `drizzle/0007_public_games.sql`) checks, adds, changes, reports and removes them. Instructions for people and AI agents: `docs/games-api.md`, served as `/games/guide.md` with parts of `docs/games.md`. `/llms.txt` points there.

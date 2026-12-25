@@ -312,7 +312,7 @@ const Pond *square(int i,int j){
  return p.wet?&p:nullptr;
 }
 const Pond *at(float x,float y){
- if(!on||surveying||coarse||planet::id||watershed::regional||!(ab(x)<2.9e7f&&ab(y)<1.2e7f))return nullptr;
+ if(!on||surveying||coarse||planet::id||blank::kind||watershed::regional||!(ab(x)<2.9e7f&&ab(y)<1.2e7f))return nullptr;
  const Pond *p=square(int(fl(x/step)),int(fl(y/step)));
  return p&&sq(x-p->x)+sq(y-p->y)<sq(p->reach)?p:nullptr;
 }
@@ -337,7 +337,7 @@ float grade(float x,float y,float z){
  return mix(p->z+.34f*sm(0,5,d)+.045f*d,z,sm(0,p->span,d));
 }
 bool within(float x,float y,float r){
- if(!on||planet::id)return false;
+ if(!on||planet::id||blank::kind)return false;
  for(int j=int(fl((y-r)/step));j<=int(fl((y+r)/step));j++)for(int i=int(fl((x-r)/step));i<=int(fl((x+r)/step));i++)
   if(auto p=square(i,j))if(sq(p->x-x)+sq(p->y-y)<sq(r+1.25f*p->r))return true;
  return false;
@@ -368,7 +368,7 @@ V tint(const Pond &p,float x,float y,float edge,float grain,float spec){
 constexpr float shore=13;
 // Whether a shore comes into the square of this half width about a point.
 bool touches(float x,float y,float half,float reach){
- if(!on||planet::id)return false;
+ if(!on||planet::id||blank::kind)return false;
  for(int j=int(fl((y-half-margin)/step));j<=int(fl((y+half+margin)/step));j++)for(int i=int(fl((x-half-margin)/step));i<=int(fl((x+half+margin)/step));i++)
   if(auto p=square(i,j)){
    const float u=mx(0,ab(p->x-x)-half),v=mx(0,ab(p->y-y)-half);
@@ -380,7 +380,7 @@ bool touches(float x,float y,float half,float reach){
 }
 // The nearest pond within `range` metres.
 const Pond *nearest(double x,double y,float range){
- if(!on||planet::id)return nullptr;
+ if(!on||planet::id||blank::kind)return nullptr;
  const Pond *best=nullptr;float d=range;
  for(int j=int(fl((y-range)/step));j<=int(fl((y+range)/step));j++)for(int i=int(fl((x-range)/step));i<=int(fl((x+range)/step));i++)
   if(auto p=square(i,j)){const float e=root(sq(p->x-x)+sq(p->y-y));if(e<d){d=e;best=p;}}
