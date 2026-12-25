@@ -1,0 +1,106 @@
+// What floats, what has floors of its own and what can be steered. The water
+// is first a made-up one with known depth and speed, then the real engine with
+// a tsunami over a valley.
+import assert from 'node:assert/strict'
+import {readFileSync as read} from 'node:fs'
+import {ark,arkKind} from './ark.mjs'
+const file=n=>read('public/'+n+'.js','utf8'),near=(a,b,e,why)=>assert(Math.abs(a-b)<=e,(why||'')+': '+a+' is not '+b)
+Object.assign(globalThis,{s:{body:0},localGravity:()=>9.81,mix:(a,b,t)=>a+(b-a)*t})
+;(0,eval)(['makings','game-check','bodies','afloat','decks'].map(file).join('\n')+';globalThis.physicalBodies=physicalBodies')
+const createCast=(0,eval)(file('game-cast')+';createCast'),source=file('games')
+const carve=(0,eval)('('+source.slice(source.indexOf(' function carve'),source.indexOf(' // One row for each solid')).trim()+')')
+const ship={...arkKind,model:carve(ark),size:1,r:8}
+// Water of depth d(x,y,t) over a flat bed, running at u,v.
+function basin(o={}){
+ const w={depth:0,u:0,v:0,bed:()=>0,...o},player={p:[500,500,1],v:[0,0,0],yaw:0},heard=[]
+ const world={sea:(x,y)=>{const b=w.bed(x,y),d=Math.max(0,w.depth-b);return [b+d,d,d?w.u:0,d?w.v:0,b]},floor:(x,y)=>w.bed(x,y),depth:(x,y)=>Math.max(0,w.depth-w.bed(x,y)),gravity:()=>9.81,player:()=>player,walk:(from,x,y)=>w.depth-w.bed(x,y)>1.2?null:w.bed(x,y),bumps:o.bumps}
+ const cast=createCast({kinds:{ark:ship,crate:{name:'Crate',look:'crate',r:.5,floats:.4,weight:1},horse:{name:'Horse',look:'crate',beast:1,size:1,r:.6,hover:.7,kg:400,floats:1,speed:4,mind:[{go:'home'}]},cow:{name:'Cow',look:'crate',beast:1,size:1,r:.6,hover:.7,kg:400,carried:true},cart:{name:'Cart',look:'crate',r:1,kg:300,steer:{speed:10}},...o.kinds},...o.scene},world,(n,f)=>heard.push([n,f]),3,o.plan||{setup:{start:[]}})
+ cast.begin({signals:['afloat','aground','wet','dry','saw']})
+ return {w,cast,player,heard,go:t=>{for(let i=0;i<t*60;i++)cast.step()},told:n=>heard.filter(h=>h[0]===n).length}
+}
+// It rests on the ground, holds on in shallow water, rises with the flood,
+// goes as fast as the stream and stays where the water leaves it.
+{
+ const b=basin(),a=b.cast.make('ark',{p:[0,0,5]});b.go(1)
+ const keel=a.body.box.keel;near(a.p[2],-keel,.02,'on the ground');assert(a.kg>5e4,'it weighs what it pushes aside')
+ Object.assign(b.w,{depth:.5,u:2});b.go(5);near(a.p[0],0,.01,'shallow water does not move it');assert.equal(b.told('afloat'),0)
+ b.w.depth=4;b.go(15);near(a.p[2],4-1.2-keel,.1,'its draft is under water');near(a.v[0],2,.1,'as fast as the stream');assert.equal(b.told('afloat'),1)
+ b.w.depth=.2;b.go(8);near(a.p[2],-keel,.03,'aground');near(a.v[0],0,.001,'at rest');assert.deepEqual([b.told('afloat'),b.told('aground')],[1,1])
+ assert.equal(b.heard.filter(h=>h[0]==='wet'&&h[1].name==='Ark').length,1)
+}
+// Half on the bank, half in the river, it stays. That is where a game puts it.
+{
+ const b=basin({depth:0,u:1.5,bed:(x,y)=>-.12*y}),a=b.cast.make('ark',{p:[0,2,5]});b.w.depth=-.2;b.go(20)
+ assert(Math.hypot(a.p[0],a.p[1]-2)<.05&&a.body.held>.3,'at the edge of the water it stays: '+a.p);assert(Math.hypot(a.body.pitch,a.body.roll)>.05,'and leans with the bank')
+ b.w.depth=3;b.go(12);assert(a.p[0]>8,'until the flood takes it')
+}
+// A stream that is faster on one side turns it, and a bank stops it.
+{
+ const b=basin({depth:5});b.cast.make('ark',{p:[0,0,5]});const a=b.cast.actors[0],sea=b.w
+ b.cast.actors[0].body=undefined
+ const c=basin({depth:5,bed:x=>x>40?9:0,u:3}),d=c.cast.make('ark',{p:[0,0,5]});c.go(30)
+ assert(d.p[0]<45&&d.p[0]>15&&Math.abs(d.v[0])<.6,'the bank stops it: '+d.p[0]);assert(sea&&a)
+}
+// Small things float too, an animal that floats swims home, and a cart drives.
+{
+ const b=basin({depth:3,u:1}),crate=b.cast.make('crate',{p:[0,0,4]}),horse=b.cast.make('horse',{p:[20,0,1],home:[60,0,0]}),cow=b.cast.make('cow',{p:[0,20,.7]});b.go(8)
+ assert(crate.p[0]>4&&Math.abs(crate.p[2]-3.1)<.15,'a crate drifts: '+crate.p);assert(horse.p[0]>40&&horse.p[2]>2.5,'a horse swims: '+horse.p);near(cow.p[2],.7,.01,'whoever does not float stays on the ground')
+ const c=basin(),cart=c.cast.make('cart',{p:[0,0,1]});for(let i=0;i<240;i++){cart.helm={forward:1,side:0,until:1e9};c.cast.step()}
+ assert(Math.hypot(...cart.v)>6,'a cart drives');cart.helm=null;c.go(4);near(Math.hypot(...cart.v),0,.01,'and stops')
+}
+// The rudder and the throttle.
+{
+ const b=basin({depth:5,v:1}),a=b.cast.make('ark',{p:[0,0,5]});b.go(10)
+ const yaw=a.body.yaw;a.helm={forward:1,side:1,until:1e9};b.go(8)
+ assert(a.body.yaw<yaw-.8,'side turns it to the right');a.helm={forward:1,side:0,until:1e9};b.go(10)
+ const along=(a.v[0])*a.axes[0][0]+(a.v[1]-1)*a.axes[0][1];near(along,6,.8,'its own speed through the water')
+}
+// Whoever it holds stands inside, apart from each other, and turns with it.
+{
+ const b=basin({depth:5,u:2,plan:{setup:{start:[{kind:'ark',at:[0,0]},{kind:'cow',aboard:'ark',count:12}]}}});b.go(6)
+ const a=b.cast.actors.find(o=>o.kind==='ark'),cows=b.cast.actors.filter(o=>o.kind==='cow');assert.equal(a.held.length,12)
+ for(const c of cows){const [f,r,u]=decks.local(a,c.p);assert(Math.abs(f)<11&&Math.abs(r)<3.4&&Math.abs(u-.7)<.1,'inside, on the floor: '+[f,r,u])}
+ for(const c of cows)for(const d of cows)if(c!==d)assert(Math.hypot(c.p[0]-d.p[0],c.p[1]-d.p[1])>1.2,'not in each other')
+ b.w.depth=0;b.go(5);b.cast.act([{drop:'who'}],b.cast.about(a)&&{actors:{who:a}});assert(cows.every(c=>!c.holder&&decks.local(a,c.p)[0]>11),'they leave over the bow')
+}
+// Floors, walls, the door and the ramp.
+{
+ near(decks.floor(ship,0,0,.1),0,1e-6);near(decks.floor(ship,0,0,3.3),3.2,1e-6);assert(decks.ceiling(ship,0,0,0)<3.01)
+ assert.equal(decks.floor(ship,0,20,1),null);const [,r]=decks.clear(ship,-6,3.2,0);near(r,3.4-.125-.28,.02,'a wall');near(decks.clear(ship,0,3.4,0)[1],3.4,1e-6,'the door is open')
+ let u=-1.5,y=7.3;while(y>3){y-=.05;const t=decks.floor(ship,0,y,u);assert(t!==null&&Math.abs(t-u)<.3,'up the ramp at '+y);u=t}near(u,0,1e-6,'the ramp leads in')
+ const h=decks.helm(ship);assert(h[2]>5&&h[2]<6&&h[0]<0,'the helm is on the roof of the cabin: '+h)
+ assert(decks.sight(ship,[0,0,1.6],[0,-9,0])<.4,'a camera stays inside')
+}
+// The player: in over the ramp, along while it turns, and off the edge.
+{
+ const b=basin({depth:0}),a=b.cast.make('ark',{p:[0,0,5]});b.go(1);b.cast.advance(.001)
+ let pos=[7.5+0,0];const q=s;Object.assign(s,{walk:true,yaw:0,jump:0,jv:0,east:0,north:0,v:0,stride:0})
+ // The bow looks north (0,1), so its right side is east.
+ globalThis.alpine={local:()=>pos.slice(),height:p=>Number.isFinite(p.feet)?p.feet:Math.max(0,b.w.depth)}
+ Object.assign(globalThis,{chartMove:(q,x,y)=>{pos[0]+=x;pos[1]+=y},footGravity:()=>11.6,footCadence:q=>q.v*2,landOnFoot:q=>{q.jump=q.jv=0;q.falling=false},notify(){},games:{ships:()=>[a],around:{sea:(x,y)=>{const o=b.w.bed(x,y),d=Math.max(0,b.w.depth-o);return [o+d,d,0,0,o]}}}})
+ const step=(t,c={})=>{for(let i=0;i<t*60;i++){b.cast.advance(1/60);if(!decks.step(q,1/60,c)){const f=c.forward||0,r=c.side||0;q.feet=undefined;chartMove(q,(f*Math.sin(q.yaw)+r*Math.cos(q.yaw))*3/60,(f*Math.cos(q.yaw)-r*Math.sin(q.yaw))*3/60);if(q.falling){q.jv-=.19;q.jump=Math.max(0,q.jump+q.jv/60);if(!q.jump){q.falling=false;q.jv=0}}}}}
+ pos=[10,0];step(3.2,{side:-1});assert.equal(decks.on,a,'on board at '+pos);assert(decks.at[2]>-.1&&Math.abs(decks.at[1])<3.2,'inside: '+decks.at)
+ step(3,{side:-1});near(decks.at[1],-3.4+.125+.28,.03,'the far wall holds')
+ step(1);const at=[...decks.at],yaw=q.yaw,turned=a.body.yaw;Object.assign(b.w,{depth:5,u:3});a.helm={forward:1,side:1,until:1e9};step(12)
+ assert(a.p[0]>15&&Math.abs(a.body.yaw-turned)>.8,'it moves and turns');at.forEach((n,i)=>near(decks.at[i],n,.03,'and takes the player along'))
+ near(Math.sin(q.yaw-yaw),Math.sin(turned-a.body.yaw),.02,'the view turns with it');const w=decks.world(a,decks.at);near(pos[0],w[0],.01);near(q.feet,w[2],.01)
+ q.jv=4.4;step(.3);assert(q.jump>.4,'a jump');step(1);assert.equal(q.jump,0);assert.equal(decks.on,a)
+ // Out of the door, over the ramp and into the water.
+ q.yaw=decks.course(a);step(Math.abs(decks.at[0])/2.9+.02,{forward:decks.at[0]>0?-1:1});step(6,{side:1});assert.equal(decks.on,null,'off the ramp: '+decks.at)
+}
+// The real water: a tsunami brings its own current, lifts a ship that lay dry,
+// carries it down the valley and sets it down.
+{
+ const {m}=await import('./earth-fixture.mjs')
+ const run=(x,y)=>{
+  m.resetWorld();m.liveFlow(1);const floor=(x,y,z)=>physicalBodies.bed(m,x,y,m.footing(x,y,z+.3)),heard=[]
+  const cast=createCast({kinds:{ark:ship}},{floor,gravity:()=>9.81,player:()=>({p:[0,0,0],v:[0,0,0],yaw:0}),sea:(x,y,z)=>{const o=[...new Float32Array(m.memory.buffer,m.waterMotion(x,y,z),4)];o[4]=floor(x,y,z);return o}},n=>heard.push(n),1,{setup:{start:[]}})
+  cast.begin({signals:['afloat','aground']});const a=cast.make('ark',{p:[x+25,y,floor(x+25,y,1e3)]}),go=t=>{for(let i=0;i<t*10;i++){m.flowStep(.1);for(let j=0;j<6;j++)cast.step()}}
+  go(3);const from=[...a.p];near(Math.hypot(...a.v),0,.001,'it lies still');m.startSurge(x,y,5,1);go(34)
+  assert(heard.includes('afloat')&&heard.includes('aground'),'lifted and set down');near(Math.hypot(...a.v),0,.05,'at rest again')
+  return [Math.hypot(a.p[0]-from[0],a.p[1]-from[1]),from[2]-a.p[2]]
+ }
+ const [far,down]=run(907,-2932);assert(far>60&&down>15,'down the valley: '+far+' m, '+down+' m lower')
+ assert(run(3600,-140)[0]>20)
+}
+console.log('Floating, floods, floors, berths, steering and a real tsunami passed')

@@ -2851,18 +2851,18 @@ const trail=(()=>{
   const host=!actions.length&&!name&&(enabled()||s.climb&&!s.climb.mount)&&!hidden&&!panel&&!paused&&talk.hidden&&!facingShip(s)&&globalThis.mounts?.target()
   if(host){
    name=host.name
-   actions=host.far?[]:[[gamepad?pad.legend('Y'):mobileDisplay?'Tap':'E',things.steered(host.kind)?'Drive':things.beast(host.kind,host)?'Ride':'Climb on']]
+   actions=host.far?[]:[[gamepad?pad.legend('Y'):mobileDisplay?'Tap':'E',host.steers?'Steer':things.steered(host.kind)&&host.kind!=='actor'?'Drive':things.beast(host.kind,host)?'Ride':'Climb on']]
   }
   if(host?.ask)actions.push([gamepad?'↑':mobileDisplay?'Tap':'F',host.ask.label])
   globalThis.mounts?.show?.(host)
   // The same buttons get you off a mount or to its next place.
   // A phone has no keys for that, so there they stay on the screen.
-  const mounted=globalThis.mounts?.active,own={'Climb on':()=>mounts.press(),Drive:()=>mounts.press()}
+  const mounted=globalThis.mounts?.active,own={'Climb on':()=>mounts.press(),Steer:()=>mounts.press(),Drive:()=>mounts.press()}
   if(host?.ask)own[host.ask.label]=()=>mounts.ask()
   if(mounted){
    name='';actions=[]
    if(mobileDisplay&&!gamepad&&!panel){
-    if(mounts.driving)for(const [label,kind] of ['sweep','both'].map(kind=>{const w=mounts.words()[kind];return [w[0].toUpperCase()+w.slice(1),kind]})){actions.push(['',label]);own[label]=()=>mounts.strike(kind)}
+    if(mounts.driving)for(const [label,kind] of ['sweep','both'].filter(kind=>mounts.words()[kind]).map(kind=>{const w=mounts.words()[kind];return [w[0].toUpperCase()+w.slice(1),kind]})){actions.push(['',label]);own[label]=()=>mounts.strike(kind)}
     actions.push(['','Get off']);own['Get off']=()=>mounts.off()
    }
   }

@@ -2205,6 +2205,8 @@ const alpine=(()=>{
   globalThis.rainTrial?.attach(gl,!!rainChip)
   gl.useProgram(program)
   function drawRain(p,w,h){
+   // Under the deck of a ship it stays dry (decks.js).
+   if(globalThis.decks?.covered&&!s.climb)return
    if(!rainChip?.draw({axes:config.subarray(7,16),focal:[2*h/(p.fov*w),2/p.fov],more:rainTrial.more}))return
    gl.useProgram(program);gl.bindVertexArray(vao)
   }

@@ -20,6 +20,22 @@ float displacement(float x,float y){
  auto p=grid+i+side*j;
  return mix(mix(p[0].eta,p[1].eta,a-i),mix(p[side].eta,p[side+1].eta,a-i),b-j);
 }
+// How fast the wave carries what floats in it, east and north. The discharge
+// lives on the faces between columns, half a cell on from the middle of each.
+V stream(float x,float y){
+ if(!near(x,y))return {};
+ const float a=(x-cx)/spacing+half,b=(y-cy)/spacing+half;
+ auto mean=[&](float a,float b,auto of){
+  a=mx(0,mn(side-1.01f,a));b=mx(0,mn(side-1.01f,b));
+  const int i=fl(a),j=fl(b);const Cell *p=grid+i+side*j;
+  return mix(mix(of(p[0]),of(p[1]),a-i),mix(of(p[side]),of(p[side+1]),a-i),b-j);
+ };
+ const float deep=mx(.4f,mn(55,mean(a,b,[](const Cell &c){return c.depth+c.eta;})));
+ V v={mean(a-.5f,b,[](const Cell &c){return c.u;})/deep,mean(a,b-.5f,[](const Cell &c){return c.v;})/deep,0};
+ // The thin edge that runs up a beach is never faster than a wave breaks.
+ const float fast=root(dot(v,v)),most=mn(14,2.4f*root(9.81f*deep));
+ return fast>most?v*(most/fast):v;
+}
 void tick(float dt){
  // A fresh terrain edit changes the boundary conditions. Do not push
  // old wave energy through a newly closed bank.

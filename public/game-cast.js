@@ -116,6 +116,13 @@ const createNarrator=(plan,cast)=>{
   // A round may put the player back where it began.
   if(q.kind==='player'){const [x,y]=frame.way(...q.at||[0,0]);world.put?.(centre[0]+x,centre[1]+y);return out}
   const steps=pattern(q),n=steps.length||amount(q),[r,a,u=0]=q.at||[0,0,0]
+  // Already on board of something that was laid out before it.
+  if(q.aboard){
+   const ship=cast.actors().find(o=>!o.gone&&o.tags.includes(q.aboard))
+   for(let i=0;ship&&i<Math.min(n,40);i++){const o=piece(q,ship.p,null,0);if(!o)break;if(!cast.board(o,ship)){o.gone=true;refuse('no room aboard');break}out.push(actor(o))}
+   if(!ship)refuse('nothing to go aboard')
+   return out
+  }
   for(let i=0;i<Math.min(n,40);i++){
    const [dx,dy,dz=0]=steps[i]||[0,0],[e,n]=frame.way(r+dx,a+dy),x=centre[0]+e,y=centre[1]+n
    const p=q.ring?cast.ring({...q,ring:span(q)},centre):[x,y,world.floor(x,y,centre[2]+50)+u+dz+(cast.kinds[q.kind].hover||0)]
@@ -208,6 +215,8 @@ const narration=(game,mode)=>{
 //  fits(x,y,z,r)    whether something may be put down there (optional)
 //  depth(x,y), date()  water there, and {utc,hour} of the world (optional)
 //  event(o)         puts a named event on the maps (optional)
+//  sea(x,y,z)       [waterline, depth, east, north, bed] for what floats (optional)
+//  bumps(hull,a)    trees, rocks and walls that a hull touches (optional)
 //  wind(p,r)        air in a storm there: [east, north, upward pull] (optional)
 //  strike(o,p,way), calm()  a disaster of the world, in a simulation (optional)
 // Metres, kilograms and seconds, in the chart: east, north, up.
@@ -229,12 +238,14 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
 
  // Things face the way the game does, unless they are laid out turned.
  const heading=deg=>{const a=deg*Math.PI/180,f=frame.way(Math.sin(a),Math.cos(a));return [[f[0],f[1],0],[f[1],-f[0],0],[0,0,1]]}
+ // What floats weighs as much as the water it pushes aside, unless it says so.
+ const heft=def=>def.kg??(globalThis.afloat?.has(def)?afloat.weight(def):1)
  function make(kind,o={}){
   const def=kinds[kind]
   if(!def)throw new Error('No kind '+kind+' in this game')
   const a={id:++ids,kind,def,tags:[kind,...def.tags||[]],team:o.team??def.team??'',by:o.by??def.by??'',hp:def.hp??Infinity,life:1,
    p:[...o.p],v:[...o.v||[0,0,0]],axes:heading(o.turn||0),w:def.spin?some().map(n=>n*between(def.spin)):[0,0,0],
-   r:def.r??.5,kg:def.kg??1,age:0,ends:between(def.life)||Infinity,depth:o.depth||0,from:o.from??null,held:[],holder:null,gone:false,lift:o.lift||0,
+   r:def.r??.5,kg:heft(def),age:0,ends:between(def.life)||Infinity,depth:o.depth||0,from:o.from??null,held:[],holder:null,gone:false,lift:o.lift||0,
    home:o.home||[...o.p],mind:def.mind||null,purse:makings.holder({...def.has},def.room),seed:Math.floor(roll()*1e6)}
   if(def.nature)enliven(a)
   if(def.stands&&def.fixed)a.p[2]=world.floor(...a.p)+def.hover
@@ -250,7 +261,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   const def=kinds[kind]
   if(!def)throw new Error('No kind '+kind+' in this game')
   const foot=a.p[2]-(a.def.hover||0),torn=a.aloft
-  Object.assign(a,{kind,def,tags:[kind,...def.tags||[]],hp:def.hp??Infinity,r:def.r??.5,kg:def.kg??1,age:0,ends:between(def.life)||Infinity,mind:def.mind||null,asleep:false,aloft:false})
+  Object.assign(a,{kind,def,tags:[kind,...def.tags||[]],hp:def.hp??Infinity,r:def.r??.5,kg:heft(def),body:undefined,age:0,ends:between(def.life)||Infinity,mind:def.mind||null,asleep:false,aloft:false})
   if(def.nature)enliven(a);else a.skills=a.wits=undefined
   a.p[2]=foot+(def.hover||0)
   // What a storm made of a thing that stood fast lies on the ground.
@@ -309,7 +320,8 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   a.hp>0?tell('hurt',fact(a,null,{by,lost:points,left:a.hp})):end(a,by,'harm')
  }
  function release(a){
-  for(const o of a.held.splice(0)){
+  for(const [i,o] of a.held.splice(0).entries()){
+   if(a.def.aboard){ashore(a,o,i);tell('dropped',fact(a,o));continue}
    o.holder=null;o.p=[a.p[0],a.p[1],a.p[2]+.2];o.v=[a.v[0]*.5+(roll()-.5)*2,a.v[1]*.5+(roll()-.5)*2,1.5];o.shy=[a.id,clock+1.5]
    tell('dropped',fact(a,o))
   }
@@ -318,6 +330,23 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   if(!o||!a||o.gone||a.gone||o.holder||a.held.length>=(a.def.holds||0)||o.def.carried!==true)return false
   if(o.shy?.[0]===a.id&&o.shy[1]>clock)return false
   o.holder=a;a.held.push(o);o.ends=Infinity;tell('taken',fact(a,o));return true
+ }
+ // A ship lets go of what it holds in front of its bow, not through its floor.
+ function ashore(a,o,i){
+  const [f,r]=a.axes,l=(a.body?.box.front??a.r)+1.5+1.3*Math.floor(i/4),w=(i%4-1.5)*1.3
+  const x=a.p[0]+f[0]*l+r[0]*w,y=a.p[1]+f[1]*l+r[1]*w
+  Object.assign(o,{holder:null,v:[0,0,0],shy:[a.id,clock+4],asleep:false,p:[x,y,world.floor(x,y,a.p[2]+1)+(o.def.hover||o.r)]})
+ }
+ function board(o,a){
+  if(a.held.length>=(a.def.holds||0))return false
+  o.holder=a;a.held.push(o);o.ends=Infinity;return true
+ }
+ // Whoever is on board stands at a place of their own and moves with the ship.
+ function berth(o,a){
+  const list=a.berths&&a.berthsOf===a.def?a.berths:(a.berthsOf=a.def,a.berths=globalThis.decks?.berths(a.def,a.def.holds)||[]),n=a.held.indexOf(o),q=list[n%(list.length||1)]||[0,0,0,0]
+  const {p,axes:[f,r,u]}=a.shown||a,up=q[2]+(o.def.hover||(o.def.model?-afloat.box(o.def).keel:o.r))
+  o.p=p.map((v,i)=>v+f[i]*q[0]+r[i]*q[1]+u[i]*up)
+  const w=Math.atan2(f[1],f[0])-(q[3]||0),c=[Math.cos(w),Math.sin(w),0];o.axes=[c,[c[1],-c[0],0],[0,0,1]];o.v=[0,0,0];o.want=o.id%3?'stand':'rest'
  }
  const spot=(name,f,who,what)=>name==='who'?who?.p:name==='what'?what?.p:name==='home'?who?.home:name==='player'?you.p:
   places.has(name)?places.get(name):f.at||you.p
@@ -513,6 +542,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  function soak(){
   for(const a of [you,...actors]){
    if(a.gone||a.holder)continue
+   if(a.body){const wet=a.body.wet>(a.wet?.01:.04);if(a.wet!==undefined&&wet!==a.wet)tell(wet?'wet':'dry',fact(a,null,{depth:+(a.body.wet*(a.def.floats||1)).toFixed(2)}));a.wet=wet;continue}
    const depth=world.depth(a.p[0],a.p[1])||0,over=a.p[2]-(a.guest?.95:a.def.hover||a.r)>world.floor(a.p[0],a.p[1],a.p[2])+depth+.3,wet=!over&&(a.wet?depth>.04:depth>.12)
    if(a.wet!==undefined&&wet!==a.wet)tell(wet?'wet':'dry',fact(a,null,{depth:+depth.toFixed(2)}))
    a.wet=wet
@@ -574,7 +604,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
    if(row.if==='full'&&!full||row.if==='carrying'&&!a.held.length||row.if==='room'&&full)continue
    // `about`: whatever its own drives say.
    const own=row.go==='about'?castMind.wish(a,{clock:()=>clock,roll,all:()=>[you,...actors]}):null
-   if(own?.still){a.want=own.graze?'graze':own.doze?'rest':'stand';if(!afoot(a)){a.v[0]*=Math.exp(-4*dt);a.v[1]*=Math.exp(-4*dt)}return}
+   if(own?.still){a.want=own.graze?'graze':own.doze?'rest':'stand';if(!steers(a)){a.v[0]*=Math.exp(-4*dt);a.v[1]*=Math.exp(-4*dt)}return}
    const o=row.whom?row.whom.gone?null:row.whom:own?own.to||own.flee:row.seek||row.flee?nearest(a,{tag:row.seek||row.flee,...row}):null,to=o?o.p:own?own.spot:row.go==='home'?a.home:null
    if(!to)continue
    if(o&&hears.has('saw'))notices(a,o,row.flee||own?.flee)
@@ -583,7 +613,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
    a.want=row.seek||row.flee||a.wits?.why||row.go
    if(l<.05)return
    // Legs carry a body where it looks, so one on foot only sets out a course.
-   if(!row.pull){a.aim=Math.atan2(d[1],d[0]);a.haste=goal*near;if(afoot(a)){if(row.stop)a.face=[d[0]/l,d[1]/l,0];return}}
+   if(!row.pull){a.aim=Math.atan2(d[1],d[0]);a.haste=goal*near;if(steers(a)){if(row.stop)a.face=[d[0]/l,d[1]/l,0];return}}
    if(row.stop)a.face=[d[0]/l,d[1]/l,0]
    // `pull` only bends the path a little. Otherwise it steers with purpose.
    const speed=size(a.v),rate=(row.pull??(a.def.turn||8))*dt
@@ -591,7 +621,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
    else for(let i=0;i<(a.def.hover?2:3);i++){const gap=d[i]/l*goal*near-a.v[i];a.v[i]+=Math.max(-rate,Math.min(rate,gap))}
    return
   }
-  if(a.def.hover){a.v[0]*=Math.exp(-2*dt);a.v[1]*=Math.exp(-2*dt)}
+  if(a.def.hover&&!sails(a)){a.v[0]*=Math.exp(-2*dt);a.v[1]*=Math.exp(-2*dt)}
  }
 
  // ---- Motion ---------------------------------------------------------------
@@ -600,6 +630,9 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  // slips through, so no game waits for an animal that cannot get out.
  const legs=a=>a.def.beast!==undefined||a.def.person!==undefined
  const afoot=a=>legs(a)&&!a.def.ghost&&!!world.walk
+ // What floats or is steered goes by afloat.js. Something with legs only does
+ // while the water is too deep to stand in.
+ const sails=a=>!!world.sea&&!!globalThis.afloat?.has(a.def)&&!a.def.fixed&&(!legs(a)||!!a.adrift),steers=a=>afoot(a)||sails(a)
  const sweepWay=[.45,.9,1.35,1.8,2.3,2.8]
  function stride(a,dt){
   // A leap keeps the way it set out on, faster than legs, and comes down again.
@@ -652,7 +685,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   if(clock>=(a.airAt||0)){a.airAt=clock+(a.aloft?.05:.2)+a.id%7*.01;a.air3=world.wind(a.p,a.r)}
   const air=a.air3,speed=air?Math.hypot(air[0],air[1]):0
   if(!a.aloft){
-   if(speed<=(a.def.grip??(a.def.fixed?45:22)))return false
+   if(speed<=(a.def.grip??(a.def.fixed?45:a.body&&a.kg>500?60:22)))return false
    a.aloft=true;a.asleep=false;a.w=some().map(n=>n*(1+2*roll()));tell('lifted',fact(a,null,{speed:Math.round(speed)}))
    if(a.gone||!a.aloft)return true
   }
@@ -675,12 +708,23 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   if(speed>22&&!you.aloft)tell('lifted',fact(you,null,{speed:Math.round(speed)}))
   you.aloft=speed>22
  }
+ function sail(a,dt){
+  const helm=a.helm?.until>clock?a.helm:a.aim!==undefined&&a.haste>.05?{way:a.aim,forward:Math.min(1,a.haste/(a.def.steer?.speed??a.def.speed??3))*Math.max(.15,Math.cos(a.aim-(a.body?.yaw??a.aim)))}:null
+  const {news,knock}=afloat.step(a,dt,world,helm)
+  if(news)tell(news,fact(a,null,{speed:+Math.hypot(a.v[0],a.v[1]).toFixed(1),depth:+(a.body.wet*a.def.floats).toFixed(2)}))
+  if(knock>1&&clock>(a.knocked||0)){a.knocked=clock+.5;tell('landed',fact(a,null,{speed:+knock.toFixed(1)}))}
+ }
  function move(a,dt){
   a.old=[...a.p]
-  if(world.wind&&carried(a,dt))return
+  if(world.wind&&carried(a,dt)){a.body=undefined;return}
   if(a.def.fixed||a.asleep)return
   if(field)outlook(a)
+  if(a.def.floats!==undefined&&legs(a)&&world.sea&&clock>(a.sound||0)){
+   a.sound=clock+.2;const deep=(world.depth?.(a.p[0],a.p[1])||0)>a.def.floats*(a.adrift?.9:1)
+   if(deep!==!!a.adrift){a.adrift=deep;a.body=undefined;a.v[2]=0}
+  }
   if(a.mind||a.urges?.length)think(a,dt)
+  if(sails(a))return sail(a,dt)
   if(afoot(a))return stride(a,dt)
   if(a.def.weight)a.v[2]-=world.gravity()*a.def.weight*dt
   // What the game says about the air: how much it slows things, and a wind.
@@ -754,9 +798,9 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   now.set(key,clock)
   const pa=a.old.map((q,i)=>q+(a.p[i]-q)*t),pb=b.old.map((q,i)=>q+(b.p[i]-q)*t)
   let n=pa.map((q,i)=>q-pb[i]);const l=size(n)||1;n=n.map(q=>q/l)
-  const speed=Math.max(0,-dot(a.v.map((q,i)=>q-b.v[i]),n)),solid=o=>o.def.solid!==false&&!o.holder
+  const speed=Math.max(0,-dot(a.v.map((q,i)=>q-b.v[i]),n)),soft=(o,q)=>o.def.aboard&&(q.guest||legs(q))||q.guest&&!!o.body&&o.kg>300,solid=(o,q)=>o.def.solid!==false&&!o.holder&&!soft(o,q)&&!soft(q,o)
   let push=0
-  if(solid(a)&&solid(b)&&speed>0){
+  if(solid(a,b)&&solid(b,a)&&speed>0){
    // The blow is shared by weight, once. The rules only hear of it.
    const ia=a.def.fixed||a.guest?0:1/a.kg,ib=b.def.fixed||b.guest?0:1/b.kg
    if(ia+ib){
@@ -810,6 +854,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   for(const a of actors){
    if(a.gone)continue
    a.age+=STEP
+   if(a.holder?.def.aboard){a.old=a.p;berth(a,a.holder);continue}
    if(a.holder){a.old=a.p;a.p=[a.holder.p[0],a.holder.p[1],a.holder.p[2]+(a.holder.guest?.4:-.55)-.28*a.holder.held.indexOf(a)];continue}
    if(a.age>a.ends){end(a,a.by,'time');continue}
    if(a.def.makes)restock(a)
@@ -823,9 +868,12 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  function advance(dt){
   lag=Math.min(.25,lag+dt)
   while(lag>=STEP){lag-=STEP;step()}
+  // Whoever stands on a ship sees every jerk of it, so ships are shown where
+  // they are at this very moment.
+  for(const a of actors)if(a.body&&!a.gone&&!a.holder){a.shown=afloat.ahead(a,lag);if(a.def.aboard)for(const o of a.held)berth(o,a)}
  }
  // The narrator is one more actor. It has no body, so nothing meets it.
- const narrator=createNarrator(plan,{frame,you,world,roll,between,refuse,tell,fact,places,widths,kinds,make,ring,clock:()=>clock,full:()=>actors.length>=most,actors:()=>actors,
+ const narrator=createNarrator(plan,{frame,you,world,roll,between,refuse,tell,fact,places,widths,kinds,make,ring,board,clock:()=>clock,full:()=>actors.length>=most,actors:()=>actors,
   // Put away, not beaten: nothing is told and nothing is scored.
   dismiss(a){release(a);if(a.holder){a.holder.held.splice(a.holder.held.indexOf(a),1);a.holder=null}a.gone=true}})
  function begin(read){follow();you.old=[...you.p];centre=[...you.p];frame.o=[...you.p];frame.a=[Math.sin(you.yaw||0),Math.cos(you.yaw||0)];value=read?.value||value;hears=new Set(read?.signals);if(plan.open){frame.o=[0,0,0];frame.a=[0,1]}narrator.begin(read)}
@@ -904,6 +952,6 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  // Things that are on their way count too, so a wave is never called twice.
  const kin=(kind,tag)=>kind===tag||!!kinds[kind]?.tags?.includes(tag)
  const count=tag=>actors.reduce((n,a)=>n+(!a.gone&&a.tags.includes(tag)),0)+later.reduce((n,q)=>n+(q.go?0:!q.plan?narrator.brings(q.name,k=>kin(k,tag)):kin(q.plan.o.spawn,tag)?q.plan.n:0),0)
- return {begin,field,frame,whereIs,within,about,leave:()=>narrator.leave(),narrator,advance,step,act,ray,reach,shot,outside,leads,count,named,owns:k=>you.purse.count(k),settle,make,you,get actors(){return actors},get beams(){return beams},skills,get clock(){return clock},
+ return {begin,field,frame,kinds,whereIs,within,about,leave:()=>narrator.leave(),narrator,advance,step,act,ray,reach,shot,outside,leads,count,named,owns:k=>you.purse.count(k),settle,make,you,get actors(){return actors},get beams(){return beams},skills,get clock(){return clock},
   get stats(){return {actors:actors.length,peak,made,pairs,waiting:later.length,events:events.length,refused:{...refused}}}}
 }

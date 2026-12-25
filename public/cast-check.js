@@ -8,7 +8,7 @@ globalThis.castCheck=(()=>{
  const named=/^[a-z][A-Za-z0-9]{0,23}$/,word=/^[a-z][a-z0-9 -]{0,23}$/,hex=/^#[0-9a-f]{6}$/i
  // What sort of record it is says which fields it has, which it must have and
  // whether it has a shape. One without a shape never stands in the world.
- const common=['id','name','about','kind','type','categories','is','of','abstract'],bodily=['group','hunts','body','model','size','kg','hp','speed','turn','hover','fixed','nature','drives','abilities','habits','voice','wild','life','lore']
+ const common=['id','name','about','kind','type','categories','is','of','abstract'],bodily=['group','hunts','body','model','size','kg','hp','speed','turn','hover','fixed','nature','drives','abilities','habits','voice','wild','life','lore','floats','aboard','steer','berths','holds']
  const forms={place:{fields:['at','land','family'],needs:['at','family'],shape:false},change:{fields:['wild','group','hunts','kg','hp','nature','drives','life'],needs:['wild'],shape:false},creature:{fields:bodily,shape:true},object:{fields:bodily,shape:true},part:{fields:bodily,shape:true},ability:{fields:['settings','every','if','do'],needs:['every','do'],shape:false}}
  const kinds=Object.keys(forms),formOf=k=>has(forms,k)?forms[k]:forms.object
  // Broad on purpose: who eats whom goes by these, never by species.
@@ -188,6 +188,8 @@ globalThis.castCheck=(()=>{
    if(t.group!==undefined&&!has(groups,t.group))bad(at+'.group','must be one of '+Object.keys(groups).join(', '))
    if(t.hunts!==undefined&&(!Array.isArray(t.hunts)||t.hunts.length>8||t.hunts.some(g=>!has(groups,g))))bad(at+'.hunts','must be a list from '+Object.keys(groups).join(', '))
    num(t.size,.05,12,at+'.size');num(t.kg,.01,1e6,at+'.kg');num(t.hp,1,1e5,at+'.hp');num(t.speed,0,40,at+'.speed');num(t.turn,.1,60,at+'.turn');num(t.hover,0,60,at+'.hover')
+   const vessel=gameCheck.vessel(bad);for(const k of Object.keys(vessel))if(t[k]!==undefined)vessel[k](t[k],at+'.'+k)
+   gameCheck.vesselFits(all,!!all.model,bad,at)
    if(t.fixed!==undefined&&typeof t.fixed!=='boolean')bad(at+'.fixed','must be true or false')
    if(t.nature!==undefined){if(!plain(t.nature))bad(at+'.nature','must be an object');else for(const [k,v] of Object.entries(t.nature)){
     if(!traits.includes(k))bad(at+'.nature','unknown trait '+k+'. Known: '+traits.join(', '))
