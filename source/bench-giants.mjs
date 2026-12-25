@@ -7,8 +7,8 @@ m.prepare();m.bake()
 const c=new Float32Array(m.memory.buffer,m.config(),256)
 const stub=()=>({append(){},classList:{toggle(){},remove(){},add(){}},querySelector:()=>stub(),setAttribute(){},addEventListener(){}})
 const el={},$=id=>el[id]??=stub()
-const js=['physics','universe','session','kinds','things','titan-kinds','titan-moves','giants'].map(n=>read(n==='giants'&&process.argv[3]?process.argv[3]:'public/'+n+'.js','utf8')).join('\n')
- .replace('return {frame,draw,attach,hide,equip','return {actor,pose,tread,near:()=>near,frame,draw,attach,hide,equip')
+const js=['physics','universe','session','kinds','things','titan-kinds','titan-worm','titan-wings','titan-moves','giants'].map(n=>read(n==='giants'&&process.argv[3]?process.argv[3]:'public/'+n+'.js','utf8')).join('\n')
+ .replace('return {frame,draw,attach,hide,equip','return {actor,pose,near:()=>near,frame,draw,attach,hide,equip')
 Function('m','c','$','document','window','performance','process','const handlers={};'+js+`
 let firstPerson=true,s=home(),room='',pilotId='test',panel='',paused=false,joined=false,audio=false,forge={enabled:false,active:()=>false},keys={},drag,joyX,joyY
 const trail={rifle:false},notify=()=>{},W=680,H=410,alpine={local:()=>[0,0],height:()=>0}

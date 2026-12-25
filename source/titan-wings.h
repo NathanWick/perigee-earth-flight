@@ -8,7 +8,7 @@ enum Shape {PITCH,BANK,ARM,HAND,TIP,OPEN,PRESS,BENT,WAVE,STEER,NOD,TURN,RAISE,JA
  // How far below it the ground lies under the right and left hand and foot.
  UNDER,STAND=UNDER+4,GRASP,GLOW,DUST,FLOOR,FURL};
 // Parts of its skin, for the surface shader (titan-wings.js, `paint`).
-enum Part {BODY,NECK,TAIL,SHEET,ARMS,SPAR,LEG,TOE,CLAW,BEAK,JAWS,CREST,PLUME,GULLET,TORN};
+enum Part {BODY,NECK,TAIL,SHEET,ARMS,SPAR,LEG,TOE,CLAW,BEAK,JAWS,CREST,PLUME,GULLET,TORN,TOOTH};
 constexpr float upperArm=205,foreArm=330,spars[]={690,610,500,390},sweep[]={.17f,.60f,1.06f,1.50f},thigh=178,shin=196;
 struct Arm {V a,b,c,dir[4],up;float size;V finger(int i,float u,float curl)const{return c+dir[i]*(spars[i]*size*u)+up*(spars[i]*size*curl*u*u*(1-.15f*i));}};
 struct Leg {V a,b,c;};
@@ -107,7 +107,7 @@ void loft(Part part,const Ring3 *r,int n,V left,int along,int around,V top,V low
 }
 void bar(Part part,V a,V b,float r,float t,V left,V col,int around=8){Ring3 q[]={{a,r,r,r},{b,t,t,t}};loft(part,q,2,left,farRig?1:3,around,col,col*.8f);}
 // A claw, a horn or a tooth: bends from a over m to b and ends in a point.
-void hook(V a,V m,V b,float r,V left,V col,int around=8){Ring3 q[]={{a,r,r,r},{mix(a,m,.6f),r*.84f,r*.84f,r*.84f},{m,r*.6f,r*.6f,r*.6f},{mix(m,b,.6f),r*.3f,r*.3f,r*.3f},{b,.2f,.2f,.2f}};loft(CLAW,q,5,left,farRig?4:9,around,col,col*.7f);}
+void hook(V a,V m,V b,float r,V left,V col,int around=8,Part part=CLAW){Ring3 q[]={{a,r,r,r},{mix(a,m,.6f),r*.84f,r*.84f,r*.84f},{m,r*.6f,r*.6f,r*.6f},{mix(m,b,.6f),r*.3f,r*.3f,r*.3f},{b,.2f,.2f,.2f}};loft(part,q,5,left,farRig?4:9,around,col,col*.7f);}
 // One feather: a blade that bends over its length, with a rib down the middle.
 void plume(V a,V d,V n,float len,float wide,float bend,V col){
  const V side=norm(cross(d,n));constexpr float W[]={.18f,.80f,1,.72f,.06f};const int rows=farRig?2:4;
@@ -241,8 +241,8 @@ void wings(float *q,int id,bool shaded){
  if(s[GLOW]>.02f&&alive)jewel(real(hinge+mix(f,d,.5f)*42+u*10),V{26,24,13}*s[GLOW],V{255,150,60},8);
  // Teeth that lock outside the lip.
  if(!farRig)for(int i=0;i<9;i++)for(int j=-1;j<=1;j+=2){
-  const float x=62+27.f*i,w=mix(39,10,sm(40,300,x)),z=11+3*sin1(i*2.1f);hook(at(x,j*w*.86f,mix(4,-6,i/8.f)),at(x+3,j*w,-9-z*.5f),at(x-3,j*w*.95f,-14-z*1.5f),4.6f,f,ash*1.25f,5);
-  if(i<8)hook(low(x+30,j*w*.72f,2),low(x+33,j*w*.98f,8+z*.4f),low(x+30,j*w*.96f,14+z*1.2f),4.2f,f,ash*1.25f,5);
+  const float x=62+27.f*i,w=mix(39,10,sm(40,300,x)),z=11+3*sin1(i*2.1f);hook(at(x,j*w*.86f,mix(4,-6,i/8.f)),at(x+3,j*w,-9-z*.5f),at(x-3,j*w*.95f,-14-z*1.5f),4.6f,f,ash*1.25f,5,TOOTH);
+  if(i<8)hook(low(x+30,j*w*.72f,2),low(x+33,j*w*.98f,8+z*.4f),low(x+30,j*w*.96f,14+z*1.2f),4.2f,f,ash*1.25f,5,TOOTH);
  }
  // The crest: one tall blade that sweeps back, and a lesser one below it.
  Ring3 crest[]={{at(92,0,34),5,12,14},{at(40,0,58),9,24,26},{at(-20,0,86),11,40,40},{at(-98,0,122),9,42,34},{at(-190,0,150),6,30,20},{at(-282,0,160),3,13,9},{at(-330,0,156),.4f,.4f,.4f}};

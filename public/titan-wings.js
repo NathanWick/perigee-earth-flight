@@ -395,7 +395,7 @@
    const turn=((way??o.yaw)%TAU+TAU)%TAU;sent=G.now
    G.post(o,'ride',[o.x,o.y,Math.max(-1000,Math.min(19000,o.z))],(Math.round(turn/TAU*4096)&4095)+4096*Math.round(go*15)+65536*+done+131072*(lift+1))
   }
-  return {flies:true,words:{move:'fly',hammer:'dive',sweep:'wing blast',stomp:'climb',both:'call'},
+  return {flies:true,speed:()=>o.speed,words:{move:'fly',hammer:'dive',sweep:'wing blast',stomp:'climb',both:'call'},
    steer(dt,input){
     const t=G.now,by=ridden(o,t);if(!o.hp)return false
     if(by!=null&&by!==G.me){G.notify(o.name+' already has a rider');return false}
@@ -422,7 +422,7 @@
    lens(p,third,eye){
     const [x,y]=G.local(p),k=o.k,f=p.basis[2]
     if(!third)return [o.saddle[0]+40*k*Math.cos(o.yaw)-x,o.saddle[1]+40*k*Math.sin(o.yaw)-y,o.saddle[2]+70*k-eye]
-    const far=1750*k*clamp((s.walkDistance||3.75)/3.75,.5,1.8),a=o.x-far*f[0],b=o.y-far*f[1];let z=o.z+330*k-far*f[2]
+    const far=1750*k*clamp((s.walkDistance||3.75)/3.75,.5,1.8),a=o.x-far*f[0],b=o.y-far*f[1];let z=o.z+230*k-far*f[2]
     for(const u of [0,.3,.6])z=Math.max(z,G.terrain(mix(a,o.x,u),mix(b,o.y,u))+45*k)
     return [a-x,b-y,z-eye]
    }}
@@ -442,7 +442,7 @@
       float d=dot(face,solarRay),root=smoothstep(.62,.95,u),rib=abs(fract(u*5.+.5)-.5);
       vec3 skin=mix(mix(wine,vec3(.40,.13,.07),v),slate*1.25,.75*root+.25*(1.-v));
       skin*=.72+.28*smoothstep(0.,.10,rib);
-      float vein=titanCrease(vec3(u*74.,v*9.+1.6*titanNoise(vec3(u*30.,v*8.,3.)),1.));vein=smoothstep(.86,.98,vein)*(1.-.45*v);
+      float vein=titanCrease(vec3(u*52.+5.*titanNoise(vec3(u*24.,v*4.,8.)),v*3.6+2.4*titanNoise(vec3(u*30.,v*6.,3.)),1.));vein=smoothstep(.86,.98,vein)*(1.-.45*v);
       vec3 through=mix(vec3(1.05,.34,.07),vec3(1.1,.62,.22),v)*(1.-.55*root);
       float back=max(0.,-d);
       return skin*beam*(.30+.80*max(0.,d)+.10*max(0.,face.z))*(1.-.35*vein)+through*beam*(.10+.72*back)*step(0.,-d)*(1.-.62*vein);
@@ -463,6 +463,7 @@
       tone=mix(tone,flame*.8,part==9?.55*smoothstep(.10,.02,abs(up-.55))*s*(1.-u):0.);tone*=.86+.28*titanNoise(vec3(u*7.,v*60.,2.));gloss=.8;
      }else if(part==11){float band=smoothstep(.35,.7,titanNoise(vec3(u*9.,up*3.,5.)));tone=mix(mix(wine*1.7,flame,smoothstep(.05,.45,u)),vec3(1.,.55,.12),.45*band);tone=mix(tone,vec3(.06,.03,.04),smoothstep(.80,1.,u));}
      else if(part==12){float rib=smoothstep(.10,.03,abs(v-.5));tone=mix(slate*1.7,vec3(.055,.18,.22),smoothstep(.2,.8,u));tone=mix(tone,slate*.45,smoothstep(.72,.95,u));tone=mix(tone,ash,.6*rib);gloss=.3;}
+     else if(part==15){tone=mix(vec3(.46,.38,.27),vec3(.86,.80,.68),u);gloss=1.;}
      else if(part==13)tone=vec3(.42,.07,.06)*(1.-.5*u);
      vec3 lit=tone*beam*(.24+.98*L);
      vec3 ray=normalize(rel);lit+=beam*gloss*.35*pow(max(0.,dot(reflect(ray,face),solarRay)),18.);

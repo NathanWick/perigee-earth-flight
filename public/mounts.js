@@ -189,6 +189,6 @@ globalThis.mounts=(()=>{
   if(!shown?.ask||mount())return false
   shown.ask.do();return true
  }
- return {target,ask,words,show(o){shown=o||null},strike,get driving(){return !!mount()?.reins},get flies(){return !!mount()?.reins?.flies},press,off,next,ride,key,camera,lens,get more(){return !!mount()?.more},get active(){return !!mount()},get name(){return mount()?.name||''},
+ return {target,ask,words,show(o){shown=o||null},strike,get driving(){return !!mount()?.reins},speed:()=>mount()?.reins?.speed?.(),get flies(){return !!mount()?.reins?.flies},press,off,next,ride,key,camera,lens,get more(){return !!mount()?.more},get active(){return !!mount()},get name(){return mount()?.name||''},
   get rig(){const m=mount();return m&&!m.stand?{width:.3,settle:m.settle||0}:null}}
 })()
