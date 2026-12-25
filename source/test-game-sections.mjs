@@ -132,6 +132,7 @@ const step=q=>{games.pen(q)},answer=v=>shown.done(shown.ask.choices.findIndex(c=
  const plot=games.cast.actors.find(a=>a.kind==='soil');at[0]=plot.p[0];at[1]=plot.p[1];beat()
  assert.equal(shown.acts[0],'Till');key('KeyE');assert.equal(plot.kind,'bed');{const c=new Float32Array(256);games.wield(c,{});assert.deepEqual([c[248],c[250]],[15,-1],'a hoe in the hands')}
  assert.equal(shown.acts[0],'Sow turnips · 6');key('KeyE');assert.equal(plot.kind,'turnip0');{const c=new Float32Array(256);games.wield(c,{});assert.equal(c[250],1,'turnip seeds in the hand')}beat(2);key('KeyE');assert.equal(plot.kind,'turnip0wet')
+ const engine={memory:{buffer:new ArrayBuffer(12000)},guestPlants:()=>0},rows=new Float32Array(engine.memory.buffer);games.plantOut(engine);assert.deepEqual([rows[0],rows[7]],[games.plants().length,games.plants()[0].kind],'the engine hears of the plants, too')
  s.time+=1;for(let i=0;i<30;i++){s.time+=.1;games.plants()}const small=games.plants().find(q=>q.kind===gameCheck.greens.indexOf('Turnip'));assert(small.grown>.05&&small.grown<.08)
  assert.equal(games.active.vars.energy,21)
  const house=games.cast.actors.find(a=>a.kind==='cottage'),wagon=games.cast.actors.find(a=>a.kind==='wagon'),to=o=>{at[0]=o.p[0];at[1]=o.p[1];beat(12)}
@@ -142,7 +143,7 @@ const step=q=>{games.pen(q)},answer=v=>shown.done(shown.ask.choices.findIndex(c=
  // Left alone, every day still passes and the week ends.
  for(let i=0;i<5000&&!games.active.over;i++)beat()
  assert.equal(games.active.over.title,'The season is over');assert.deepEqual([env.skyRules.calm,shown.cleared],[false,true])
- assert.equal(JSON.stringify([s.third,s.walkDistance,s.tilt]),before,'the view comes back');games.stop();assert.deepEqual([shown.day,shown.costume,shown.lens??0,games.plants()],[null,0,0,[]],'and so do the season, the clothes, the lens and the ground');assert.equal(rules.at(-1),'reset')
+ assert.equal(JSON.stringify([s.third,s.walkDistance,s.tilt]),before,'the view comes back');games.stop();games.plantOut(engine);assert.equal(rows[0],0);assert.deepEqual([shown.day,shown.costume,shown.lens??0,games.plants()],[null,0,0,[]],'and so do the season, the clothes, the lens and the ground');assert.equal(rules.at(-1),'reset')
 }
 {
  assert(games.start('siege','moon'));assert.equal(games.laws.gravity,.35);assert.equal(env.physicalBodies.pull,.35);assert.equal(s.third,false)

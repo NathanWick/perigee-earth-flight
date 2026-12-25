@@ -176,6 +176,111 @@ void fieldPlant(const Form &form,V at,float phase,float g,V leaf,int issue){
  }
  farmland::sickness=0;
 }
+// A plant of the garden drawn in plain shapes, for computers whose graphics
+// card doesn't draw it. `p` is its foot where the model is, `bed` the soil on it.
+void shape(V at,V p,float bed,float phase,float g,int species,int issue,float wet){
+ const bool dead=issue==5;
+ const Form form=U(species)<64?forms[species]:Form{};
+ V leaf=rgb(issue==1?0x9b9779:issue==2?0xbecf45:issue==3?0xb08244:issue==4?0xda9530:dead?0x61402b:0x63b83e);
+ if(!dead&&climate::enabled){
+  auto c=climate::at(at.y,at.z,wet);
+  leaf=mix(leaf,rgb(0xb89043),.65f*(1-c.growth));
+  leaf=mix(leaf,rgb(0x99b6b2),issue==6?.84f:.7f*c.frost);
+ }
+ if(form.field){fieldPlant(form,at,phase,g,leaf,issue);return;}
+ // Stable IDs match the garden save format. Use different habits and
+ // fruit arrangements as well as colours as the plants mature.
+ constexpr float heights[]={.43f,1.03f,1.49f,.48f,.29f,1.65f,.39f,.52f,.61f,.42f,.56f,.37f,.73f,.8f,.53f,.34f,.32f,.37f,1.17f,1.29f,.33f,.71f,.68f,.72f};
+ constexpr U colors[]={0xe93a63,0xff4028,0xffce31,0xff8530,0xa5de5a,0xffc332,0x99314b,0xe5ab60,0xfff2ca,0xc882ca,0xc8955e,0xc25a39,0xf33628,0x74419d,0x45954a,0xfd8b23,0x62aa55,0xffd74d,0x95ce45,0x519d3c,0xff374d,0x4161cc,0xfffbeb,0xf64f38};
+ unsigned id=unsigned(species)%24;
+ float grown=sm(.04f,.46f,g);
+ float height=bed+.046f+.03f*grown+g*heights[id];
+ V bud=p+axisZ*height+axisX*((dead?.51f:.045f*sin1(T*1.7f+phase))*g);
+ if(dead)bud.z=p.z+.26f;
+ else if(issue==1||issue==4)bud=bud+axisX*(.17f*g)-axisZ*(height*.32f);
+ rod(p,bud,.007f+.021f*grown,.005f+.012f*grown,leaf,5);
+ if(h>65){oval(bud,V{.29f,.29f,.24f}*(.24f+.76f*grown),leaf,5);return;}
+ int leaves=2+int(6*g);
+ for(int j=0;j<leaves;j++){
+  float b=j*2.4f+phase;
+  V base=bud-(bud-p)*(j*.085f);
+  V out={cos1(b),sin1(b),0};
+  float length=(.065f+.28f*g+.093f*grown)*(1+.12f*cos1(phase+2*j));
+  float lift=(issue==1||issue==4||dead?-.64f:.21f+.095f*sin1(T*1.8f+b))*length;
+  float width=length*(id==5||id==7||id==8?.12f:id==4||id==15?.44f:.31f);
+  V end=base+out*length+axisZ*lift;
+  blade(base,out,length,width,lift,j%2?leaf:leaf*.81f);
+  if(grown>.2f)rod(base,end+axisZ*(length*.09f),.009f*grown,.002f,leaf*1.21f,4);
+  if(issue==2&&!(j%2))oval(end+axisZ*.065f,{.046f,.042f,.033f},rgb(0x391729),5);
+  if(issue==3||issue==4)oval(end+axisZ*.047f,{.085f,.064f,.033f},rgb(issue==3?0x553131:0x754230),5);
+ }
+ if(dead||g<.55f)return;
+ float k=sm(.54f,1,g);
+ if(species==0){
+  oval(pos(0,0,.18f),V{.234f,.234f,.195f}*k,rgb(0xe93a63),8);
+  oval(pos(0,0,.129f),V{.205f,.205f,.129f}*k,rgb(0xffeed4),7);
+ }else if(species==1){
+  for(int j=0;j<4;j++){
+   float b=j*2.4f;
+   V fruit=bud+V{cos1(b),sin1(b),-.67f-j*.42f}*.225f;
+   rod(bud,fruit,.018f,.013f,leaf,5);
+   oval(fruit,V{.146f,.146f,.153f}*k,mix(rgb(0xaad342),rgb(0xff4028),k),8);
+   for(int n=0;n<5;n++){
+    V side=axisX*cos1(n*TAU/5)+axisY*sin1(n*TAU/5);
+    blade(fruit+axisZ*(.16f*k),side,.094f*k,.02f*k,-.031f*k,leaf);
+   }
+  }
+ }else if(id>=3&&id<=11&&id!=5){
+  V tint=rgb(colors[id]);
+  if(id==4){
+   for(int j=0;j<9;j++){
+    V out=axisX*cos1(2.4f*j)+axisY*sin1(2.4f*j);
+    oval(bud+out*(.19f*k)-axisZ*(.017f*j),V{.15f,.15f,.21f}*k,tint*(1-.044f*j),6);
+   }
+  }else{
+   V bulb=p+axisZ*.15f;
+   if(id==3)rod(bulb-axisZ*.17f,bulb+axisZ*(.11f*k),.025f,.13f*k,tint,8);
+   else oval(bulb,V{.202f,.188f,.17f}*k,tint,8);
+   for(int j=0;j<5;j++){
+    V out=axisX*cos1(j*2.4f)+axisY*sin1(j*2.4f);
+    rod(bulb,bud+out*(.2f*k),.022f,.006f,leaf,4);
+   }
+  }
+ }else if(id==5){
+  for(int j=-1;j<=1;j+=2){
+   V cob=bud-axisZ*.61f+axisX*(.14f*j);
+   rod(cob,cob+(axisZ*.39f+axisX*(.08f*j))*k,.093f*k,.052f*k,rgb(colors[id]),9);
+   rod(cob-axisX*(.09f*j),cob+axisZ*(.24f*k),.108f*k,.065f*k,leaf,6);
+  }
+ }else if(id>=12&&id<=21){
+  bool ground=id>=15&&id<=17,berry=id>=20;
+  int n=ground?2:berry?9:4;
+  for(int j=0;j<n;j++){
+   V out=axisX*cos1(2.4f*j)+axisY*sin1(2.4f*j);
+   V stem=bud+out*(ground?.39f:berry?.21f:.25f)-axisZ*(height*(.08f+.5f*j/n));
+   V fruit=stem-axisZ*(.12f*k);
+   if(ground)fruit=p+out*.35f+axisZ*(.09f+.15f*k);
+   rod(bud,ground?fruit:stem,.017f,.01f,leaf,4);
+   float w=ground?.23f:berry?.064f:id>=18?.037f:id==14?.063f:.113f;
+   float l=ground?.205f:berry?.072f:id==12?.13f:.193f;
+   V tint=mix(leaf,rgb(colors[id]),k);
+   oval(fruit,V{w,w,l}*k,tint,7);
+   if(id==15||id==16)for(int u=0;u<8;u++){
+    V side=axisX*cos1(u*TAU/8)+axisY*sin1(u*TAU/8);
+    oval(fruit+side*(.16f*k),V{.103f,.103f,.205f}*k,tint*(u%2?.82f:1),5);
+   }
+   oval(fruit+axisZ*(l*k),V{w*.64f,w*.64f,.023f}*k,leaf,5);
+  }
+ }else{
+  V petal=rgb(colors[id]);
+  int petals=id==23?6:id==2?16:12;
+  for(int j=0;j<petals;j++){
+   V out=axisX*cos1(j*TAU/petals)+axisY*sin1(j*TAU/petals);
+   blade(bud+out*(.072f*k),out,.34f*k,(id==23?.17f:.084f)*k,(id==23?.17f:j%2?.088f:.05f)*k,petal*(j%2?.86f:1));
+  }
+  oval(bud,V{.218f,.218f,.15f}*k,rgb(id==22?0xffaf25:0x79412a),7);
+ }
+}
 void draw(){
  if(plots[0]<1)return;
  LocalRig tile;V old=modelTail;modelTail={};
@@ -208,106 +313,36 @@ void draw(){
    oval(p+axisZ*(k*(.1f+.5f*g)),V{.26f,.26f,.22f}*(k*(.24f+.76f*g)),rgb(dead?0x61402b:0x63a03e),5);
    continue;
   }
-  const Form form=U(species)<64?forms[species]:Form{};
-  V leaf=rgb(issue==1?0x9b9779:issue==2?0xbecf45:issue==3?0xb08244:issue==4?0xda9530:dead?0x61402b:0x63b83e);
-  if(!dead&&climate::enabled){
-   auto c=climate::at(at.y,at.z,wet);
-   leaf=mix(leaf,rgb(0xb89043),.65f*(1-c.growth));
-   leaf=mix(leaf,rgb(0x99b6b2),issue==6?.84f:.7f*c.frost);
+  shape(at,p,bed,phase,g,species,issue,wet);
+ }
+ modelTail=old;
+}
+// Plants that a game brought (games.plants), eight numbers each: place, size,
+// turn, growth, kind as in greens.h and how far it droops.
+constexpr int guestMost=320;
+float guestRows[1+guestMost*8];
+API(guestPlants) float* guestPlants(){return guestRows;}
+void guests(){
+ if(guestRows[0]<1||(greens::live&&gpu))return;
+ LocalRig tile;V old=modelTail;modelTail={};
+ for(int i=0;i<guestMost&&i<guestRows[0]&&count<vertexLimit-35000;i++){
+  const float *a=guestRows+1+8*i;
+  // These shapes are broader than the real plants in public/plants.js.
+  const V at={a[0],a[1],a[2]};const int kind=int(a[6]);const float size=a[3]*(kind<24?.7f:1),g=a[5];
+  if(size<=0||g<=0||!visible(at,2))continue;
+  space(at,a[4],1,0);
+  const V p=pos(0,0,0);const int from=count,issue=a[7]>.3f?1:0;
+  if(kind<24)shape(at,p,0,a[4],g,kind,issue,1);
+  else if(kind<30){
+   using namespace farmland;
+   constexpr int fields[]={Rice,Wheat,Millet,Cabbage,Tea,Lavender};
+   fieldPlant({fields[kind-24],1},at,a[4],g,rgb(0x63b83e),issue);
+  }else for(int j=0;j<9;j++){ // whatever else, a tuft of leaves
+   const float b=a[4]+j*2.4f;blade(p,{cos1(b),sin1(b),0},.3f*g,.05f,.34f*g,rgb(j%2?0x63a03e:0x4f8a35));
   }
-  if(form.field){fieldPlant(form,at,phase,g,leaf,issue);continue;}
-  // Stable IDs match the garden save format. Use different habits and
-  // fruit arrangements as well as colours as the plants mature.
-  constexpr float heights[]={.43f,1.03f,1.49f,.48f,.29f,1.65f,.39f,.52f,.61f,.42f,.56f,.37f,.73f,.8f,.53f,.34f,.32f,.37f,1.17f,1.29f,.33f,.71f,.68f,.72f};
-  constexpr U colors[]={0xe93a63,0xff4028,0xffce31,0xff8530,0xa5de5a,0xffc332,0x99314b,0xe5ab60,0xfff2ca,0xc882ca,0xc8955e,0xc25a39,0xf33628,0x74419d,0x45954a,0xfd8b23,0x62aa55,0xffd74d,0x95ce45,0x519d3c,0xff374d,0x4161cc,0xfffbeb,0xf64f38};
-  unsigned id=unsigned(species)%24;
-  float grown=sm(.04f,.46f,g);
-  float height=bed+.046f+.03f*grown+g*heights[id];
-  V bud=p+axisZ*height+axisX*((dead?.51f:.045f*sin1(T*1.7f+phase))*g);
-  if(dead)bud.z=p.z+.26f;
-  else if(issue==1||issue==4)bud=bud+axisX*(.17f*g)-axisZ*(height*.32f);
-  rod(p,bud,.007f+.021f*grown,.005f+.012f*grown,leaf,5);
-  if(h>65){oval(bud,V{.29f,.29f,.24f}*(.24f+.76f*grown),leaf,5);continue;}
-  int leaves=2+int(6*g);
-  for(int j=0;j<leaves;j++){
-   float b=j*2.4f+phase;
-   V base=bud-(bud-p)*(j*.085f);
-   V out={cos1(b),sin1(b),0};
-   float length=(.065f+.28f*g+.093f*grown)*(1+.12f*cos1(phase+2*j));
-   float lift=(issue==1||issue==4||dead?-.64f:.21f+.095f*sin1(T*1.8f+b))*length;
-   float width=length*(id==5||id==7||id==8?.12f:id==4||id==15?.44f:.31f);
-   V end=base+out*length+axisZ*lift;
-   blade(base,out,length,width,lift,j%2?leaf:leaf*.81f);
-   if(grown>.2f)rod(base,end+axisZ*(length*.09f),.009f*grown,.002f,leaf*1.21f,4);
-   if(issue==2&&!(j%2))oval(end+axisZ*.065f,{.046f,.042f,.033f},rgb(0x391729),5);
-   if(issue==3||issue==4)oval(end+axisZ*.047f,{.085f,.064f,.033f},rgb(issue==3?0x553131:0x754230),5);
-  }
-  if(dead||g<.55f)continue;
-  float k=sm(.54f,1,g);
-  if(species==0){
-   oval(pos(0,0,.18f),V{.234f,.234f,.195f}*k,rgb(0xe93a63),8);
-   oval(pos(0,0,.129f),V{.205f,.205f,.129f}*k,rgb(0xffeed4),7);
-  }else if(species==1){
-   for(int j=0;j<4;j++){
-    float b=j*2.4f;
-    V fruit=bud+V{cos1(b),sin1(b),-.67f-j*.42f}*.225f;
-    rod(bud,fruit,.018f,.013f,leaf,5);
-    oval(fruit,V{.146f,.146f,.153f}*k,mix(rgb(0xaad342),rgb(0xff4028),k),8);
-    for(int n=0;n<5;n++){
-     V side=axisX*cos1(n*TAU/5)+axisY*sin1(n*TAU/5);
-     blade(fruit+axisZ*(.16f*k),side,.094f*k,.02f*k,-.031f*k,leaf);
-    }
-   }
-  }else if(id>=3&&id<=11&&id!=5){
-   V tint=rgb(colors[id]);
-   if(id==4){
-    for(int j=0;j<9;j++){
-     V out=axisX*cos1(2.4f*j)+axisY*sin1(2.4f*j);
-     oval(bud+out*(.19f*k)-axisZ*(.017f*j),V{.15f,.15f,.21f}*k,tint*(1-.044f*j),6);
-    }
-   }else{
-    V bulb=p+axisZ*.15f;
-    if(id==3)rod(bulb-axisZ*.17f,bulb+axisZ*(.11f*k),.025f,.13f*k,tint,8);
-    else oval(bulb,V{.202f,.188f,.17f}*k,tint,8);
-    for(int j=0;j<5;j++){
-     V out=axisX*cos1(j*2.4f)+axisY*sin1(j*2.4f);
-     rod(bulb,bud+out*(.2f*k),.022f,.006f,leaf,4);
-    }
-   }
-  }else if(id==5){
-   for(int j=-1;j<=1;j+=2){
-    V cob=bud-axisZ*.61f+axisX*(.14f*j);
-    rod(cob,cob+(axisZ*.39f+axisX*(.08f*j))*k,.093f*k,.052f*k,rgb(colors[id]),9);
-    rod(cob-axisX*(.09f*j),cob+axisZ*(.24f*k),.108f*k,.065f*k,leaf,6);
-   }
-  }else if(id>=12&&id<=21){
-   bool ground=id>=15&&id<=17,berry=id>=20;
-   int n=ground?2:berry?9:4;
-   for(int j=0;j<n;j++){
-    V out=axisX*cos1(2.4f*j)+axisY*sin1(2.4f*j);
-    V stem=bud+out*(ground?.39f:berry?.21f:.25f)-axisZ*(height*(.08f+.5f*j/n));
-    V fruit=stem-axisZ*(.12f*k);
-    if(ground)fruit=p+out*.35f+axisZ*(.09f+.15f*k);
-    rod(bud,ground?fruit:stem,.017f,.01f,leaf,4);
-    float w=ground?.23f:berry?.064f:id>=18?.037f:id==14?.063f:.113f;
-    float l=ground?.205f:berry?.072f:id==12?.13f:.193f;
-    V tint=mix(leaf,rgb(colors[id]),k);
-    oval(fruit,V{w,w,l}*k,tint,7);
-    if(id==15||id==16)for(int u=0;u<8;u++){
-     V side=axisX*cos1(u*TAU/8)+axisY*sin1(u*TAU/8);
-     oval(fruit+side*(.16f*k),V{.103f,.103f,.205f}*k,tint*(u%2?.82f:1),5);
-    }
-    oval(fruit+axisZ*(l*k),V{w*.64f,w*.64f,.023f}*k,leaf,5);
-   }
-  }else{
-   V petal=rgb(colors[id]);
-   int petals=id==23?6:id==2?16:12;
-   for(int j=0;j<petals;j++){
-    V out=axisX*cos1(j*TAU/petals)+axisY*sin1(j*TAU/petals);
-    blade(bud+out*(.072f*k),out,.34f*k,(id==23?.17f:.084f)*k,(id==23?.17f:j%2?.088f:.05f)*k,petal*(j%2?.86f:1));
-   }
-   oval(bud,V{.218f,.218f,.15f}*k,rgb(id==22?0xffaf25:0x79412a),7);
-  }
+  // The shapes have the size of a garden, so the whole plant is scaled at once.
+  const V foot=modelCam(p);
+  for(int k=from;k<count;k++)verts[k].p=foot+(verts[k].p-foot)*size;
  }
  modelTail=old;
 }

@@ -575,6 +575,14 @@ const games=globalThis.games=(()=>{
   }
   return sprigs
  }
+ // Where the graphics card doesn't draw plants, the engine does, in plainer
+ // shapes (orchard::guests).
+ let rooted=0
+ function plantOut(m){
+  const list=sprouts(),n=Math.min(320,list.length);if(!m.guestPlants||!n&&!rooted)return
+  const row=new Float32Array(m.memory.buffer,m.guestPlants(),1+n*8);rooted=row[0]=n
+  for(let i=0;i<n;i++){const g=list[i];row.set([g.x,g.y,g.z,g.size,g.turn,g.grown,g.kind,g.droop||0],1+i*8)}
+ }
  // ---- The hands ------------------------------------------------------------
  // An act may show the real tool at work. It only looks like it: what comes of
  // it is up to the rules.
@@ -1088,5 +1096,5 @@ const games=globalThis.games=(()=>{
   }
  }
  const button=$('openGames');if(button)button.onclick=()=>{menu(false);open()}
- return {wield,plants:sprouts,get centred(){return held()?.view?.from==='above'},get mayFly(){return mayFly()},around,ring,cased,host,dismiss,drop,open,start,stop,before,why,art,step,frame,people,reseat,madeOf,allows,swing,rein,pen,mutes,bars,key,pad:padded,primary,perform,hands,get pointer(){return freeHand()},get laws(){return laws},get offers(){return offers.map(q=>({id:q.a.id,name:q.name,on:q.o?.kind}))},answer:i=>screen()?.choose(i),get penned(){return penned()},marks,get leads(){return leads},outlines,loose,aimed,shot,slash,bring,populate,find,get made(){return made},get rows(){return rows3d()},get cast(){return cast},get trace(){return run?.trace||[]},list:gameList,get active(){return run&&{id:run.game.id,mode:run.mode?.id,vars:{...run.vars},left:run.left,over:run.over,section:run.part,asking:run.asking}}}
+ return {wield,plantOut,plants:sprouts,get centred(){return held()?.view?.from==='above'},get mayFly(){return mayFly()},around,ring,cased,host,dismiss,drop,open,start,stop,before,why,art,step,frame,people,reseat,madeOf,allows,swing,rein,pen,mutes,bars,key,pad:padded,primary,perform,hands,get pointer(){return freeHand()},get laws(){return laws},get offers(){return offers.map(q=>({id:q.a.id,name:q.name,on:q.o?.kind}))},answer:i=>screen()?.choose(i),get penned(){return penned()},marks,get leads(){return leads},outlines,loose,aimed,shot,slash,bring,populate,find,get made(){return made},get rows(){return rows3d()},get cast(){return cast},get trace(){return run?.trace||[]},list:gameList,get active(){return run&&{id:run.game.id,mode:run.mode?.id,vars:{...run.vars},left:run.left,over:run.over,section:run.part,asking:run.asking}}}
 })()

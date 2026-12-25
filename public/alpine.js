@@ -3789,7 +3789,7 @@ const alpine=(()=>{
    if(typeof trail!=='undefined')trail.wield(true)
    if(fieldcraft.snake)config[248]=6
    if(fieldcraft.lit&&config[248]!==5)config[180]=1.24+.045*Math.sin(17*s.time)+.073*Math.sin(s.time*10)
-   globalThis.garden?.hands?.(config);globalThis.games?.wield?.(config,m)
+   globalThis.garden?.hands?.(config);globalThis.games?.wield?.(config,m);globalThis.games?.plantOut?.(m)
   }
   suitPose(pose,pose.off)
   const art=suitRaster(w,h)
@@ -4004,7 +4004,7 @@ const alpine=(()=>{
   if(typeof fieldcraft!=='undefined'&&fieldcraft.placing)config[182]=config[248]=0
   if(typeof fieldcraft!=='undefined')fieldcraft.haulHands?.()
   if(p.walk&&!p.swim&&p.body===(globalThis.groundId||0)&&!s.scoped&&!s.climb&&typeof fieldcraft!=='undefined'&&fieldcraft.snake&&config[248]!==13)config[248]=6
-  globalThis.garden?.hands?.(config);globalThis.games?.wield?.(config,m)
+  globalThis.garden?.hands?.(config);globalThis.games?.wield?.(config,m);globalThis.games?.plantOut?.(m)
   if(globalThis.breeze)m.rainWind?.(...breeze.rainWind(s))
   if(typeof liveWorld!=='undefined')liveWorld.animals()
   if(typeof giants!=='undefined'){
