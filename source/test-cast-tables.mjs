@@ -4,16 +4,18 @@ import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
 import {DatabaseSync} from 'node:sqlite'
 import {casts,limits} from '../worker/casts.js'
+import {rehearsal,forgetEverybody,keeps} from '../worker/everybody.js'
 import {publicGames} from '../worker/public-games.js'
 import {species} from '../worker/species.js'
 const names=species(read('public/wild.js','utf8')),text=read('public/casts/dinosaurs.json','utf8'),dinosaurs=JSON.parse(text)
-const tables=['0004_fix_requests','0007_public_games','0009_casts'].map(n=>read('drizzle/'+n+'.sql','utf8')).join('\n--> statement-breakpoint\n')
+const rehearse=rehearsal(names,read('public/wild.js','utf8'),read('public/reserves.js','utf8'),['mammals','birds','sealife','reptiles','insects'].map(n=>read('public/casts/'+n+'.json','utf8')))
+const tables=['0004_fix_requests','0007_public_games','0009_casts','0013_everybody'].map(n=>read('drizzle/'+n+'.sql','utf8')).join('\n--> statement-breakpoint\n')
 const db=new DatabaseSync(':memory:'),asked=new Set()
 const DB={prepare(q){return {bind(...v){return {q,v,run:async()=>{asked.add(q);return {results:db.prepare(q).all(...v)}}}}}},
  async batch(list){db.exec('BEGIN');try{const out=[];for(const q of list)out.push(await q.run());db.exec('COMMIT');return out}catch(e){db.exec('ROLLBACK');throw e}}}
 let now=Date.UTC(2027,0,1,8)
-const call=api=>async(method,path='',body,{key,ip='10.0.0.1',base=DB}={})=>{
- const at=api===casts?'/api/casts':'/api/games',r=await api(new Request('https://test.local'+at+path,{method,headers:{'cf-connecting-ip':ip,...body!==undefined&&{'content-type':'application/json'},...key&&{authorization:'Bearer '+key}},body:body===undefined?undefined:JSON.stringify(body)}),{DB:base},tables,...api===casts?[{dinosaurs:text},now,names]:[names,'{}',now])
+const call=api=>async(method,path='',body,{key,ip='10.0.0.1',base=DB,secret}={})=>{
+ const at=api===casts?'/api/casts':'/api/games',r=await api(new Request('https://test.local'+at+path,{method,headers:{'cf-connecting-ip':ip,...body!==undefined&&{'content-type':'application/json'},...key&&{authorization:'Bearer '+key}},body:body===undefined?undefined:JSON.stringify(body)}),{DB:base,ANIMALS_KEY:secret},tables,...api===casts?[{dinosaurs:text},now,names,rehearse]:[names,'{}',now])
  return [r.status,r.status===204?null:await r.json()]
 }
 const ask=call(casts),game=call(publicGames),copy=o=>structuredClone(o),one=q=>db.prepare(q).get()
@@ -32,6 +34,21 @@ assert.deepEqual(await ask('POST','/check',{cast:dinosaurs},{base:null}),[200,{f
  assert.equal((await ask('GET','/dinosaurs'))[0],200)
  const r=one("SELECT * FROM cast_things WHERE id='raptor'");assert.deepEqual([r.kind,r.type,r.is_a,r.eco_group,r.abstract],['creature','dinosaur','dinosaur','hunter',0])
  assert.equal(one("SELECT part_of FROM cast_things WHERE id='egg'").part_of,'nest');assert.equal(one("SELECT count(*) AS n FROM cast_uses WHERE part='egg'").n,1)
+}
+// Changes for everybody: open to read, only the owner's key writes, one step back is always possible.
+{
+ const secret='a key that only the owner has',K={secret,key:secret},at='/everybody',lions=(run,more)=>({cast:{name:'Lions '+run,things:[{id:'lion',name:'Lion',kind:'change',wild:'Lion',life:{run},...more}]}}),now2=async()=>{forgetEverybody();return (await ask('GET',at))[1].cast?.things[0].life.run}
+ assert.deepEqual(await ask('GET',at),[200,{cast:null,changed:null}])
+ assert.equal((await ask('PUT',at,lions(9)))[0],503,'off until there is a key');assert.equal((await ask('PUT',at,lions(9),{secret:'short',key:'short'}))[0],503)
+ for(const key of [undefined,'f'.repeat(32),secret+'x'])for(const [method,path] of [['PUT',''],['DELETE',''],['POST','/undo'],['GET','/versions'],['POST','/report']])assert.equal((await ask(method,at+path,method==='PUT'?lions(9):undefined,{secret,key,ip:'10.6.0.'+method.length+path.length}))[0],403)
+ let last;for(let i=0;i<11;i++)[last]=await ask('PUT',at,lions(9),{secret,key:'wrong',ip:'10.5.0.1'});assert.equal(last,429);assert.equal((await ask('PUT',at,lions(9),{...K,ip:'10.5.0.1'}))[0],200,'guessing never locks the owner out')
+ assert.equal(await now2(),9);assert.equal((await ask('PUT',at,lions(11),K))[0],200);assert.equal((await ask('GET',at))[1].cast.things[0].life.run,11,'at once where it was written')
+ for(const [bad,why] of [[lions(99),/0.02 to 20/],[lions(9,{hunts:['jelly']}),/Lion needs groups/],[lions(9,{wild:'Lyon'}),/no animal "Lyon"/],[lions(9,{about:'see spam.com'}),/links/],[{cast:dinosaurs},/only "change"/]]){const [status,got]=await ask('PUT',at,bad,K);assert.equal(status,400);assert.match(got.problems.join(),why)}
+ assert.equal((await ask('POST',at+'/undo',undefined,K))[1].cast.name,'Lions 9');assert.equal(await now2(),9)
+ assert.equal((await ask('DELETE',at,undefined,K))[1].cast,null);assert.equal(await now2(),undefined);await ask('POST',at+'/undo',undefined,K);assert.equal(await now2(),9)
+ for(let i=0;i<keeps+3;i++)await ask('PUT',at,lions(5+i/10),K);assert.equal((await ask('GET',at+'/versions',undefined,K))[1].versions.length,keeps)
+ while((await ask('POST',at+'/undo',undefined,K))[1].cast);assert.equal(await now2(),undefined);assert.equal((await ask('POST',at+'/undo',undefined,K))[0],200)
+ assert(!(await ask('GET'))[1].casts.some(c=>c.id==='everybody'));forgetEverybody()
 }
 // Lookups by what a thing is.
 const ids=async q=>(await ask('GET','/things?'+q))[1].things.map(t=>t.id)

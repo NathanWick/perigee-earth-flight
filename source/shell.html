@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#030712">
 <title>No Man’s Craft</title>
+<meta name="ai-agents" content="AI agents are welcome to play. Say who you are, so the player list shows it: open https://nomanscraft.com/?agent=YOUR-NAME&amp;for=WHO-YOU-WORK-FOR (use /world for the shared world), or fill in AI agent under Menu, Sign in to save. More at https://nomanscraft.com/llms.txt">
+<link rel="help" type="text/plain" href="./llms.txt">
 <link rel="icon" href="./favicon.svg?v=100">
 <link rel="preload" as="image" href="./no-mans-craft.webp">
 <link rel="stylesheet" href="./app.css?v=369">
@@ -15,10 +17,10 @@
 <link rel="stylesheet" href="./play.css?v=417">
 <link rel="stylesheet" href="./sanctuary.css?v=323">
 <link rel="stylesheet" href="./gallery.css?v=391"><link rel="stylesheet" href="./navigation.css?v=369"><link rel="stylesheet" href="./workbench.css?v=417">
-<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=422">
+<link rel="preload" as="fetch" crossorigin href="./earth3d.wasm?v=423">
 <link rel="preload" as="fetch" crossorigin href="./hull.bin?v=117">
-<link rel="stylesheet" href="./worlds.css?v=237">
-<link rel="stylesheet" href="./fix-desk.css?v=280">
+<link rel="stylesheet" href="./worlds.css?v=424">
+<link rel="stylesheet" href="./fix-desk.css?v=426">
 <link rel="stylesheet" href="./god.css?v=411"><link rel="stylesheet" href="./creature-speeds.css?v=417">
 <link rel="stylesheet" href="./field-guide.css?v=415">
 <link rel="stylesheet" href="./gear.css?v=171">
@@ -28,7 +30,7 @@
 <link rel="stylesheet" href="./phone.css?v=369"><link rel="stylesheet" href="./event-viewer.css?v=417"><link rel="stylesheet" href="./pocket.css?v=238">
 <link rel="stylesheet" href="./quest-film.css?v=238">
 <link rel="stylesheet" href="./lessons.css?v=248">
-<link rel="stylesheet" href="./games.css?v=411">
+<link rel="stylesheet" href="./games.css?v=423">
 <link rel="stylesheet" href="./instruments.css?v=195">
 <link rel="stylesheet" href="./button-labels.css?v=267">
 <link rel="stylesheet" href="./phone-screen.css?v=404">
@@ -236,7 +238,7 @@
  <div data-walk data-action="wings" data-kind="speed"><svg class="art" viewBox="0 0 48 48"><path fill="#ff9a4f" d="m15 36 3 9 3-9zm12 0 3 9 3-9z"/><rect x="13" y="10" width="9" height="27" rx="4.5" fill="#9fc4d6"/><rect x="26" y="10" width="9" height="27" rx="4.5" fill="#9fc4d6"/><path fill="#5a7f95" d="M20 17h8v11h-8z"/><path fill="#71e5c1" d="M12 18 2 28l10-1zm24 0 10 10-10-1z"/></svg><span>Personal flight</span></div>
  <div data-action="groupPilot" data-kind="pilot"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.45"><path fill="#fbaf55" d="M13 33 17 45 20 33ZM28 33 31 45 35 33Z"/><path fill="#d0e4ef" d="M2 36 4 28 17 18 24 3 31 18 44 28 46 36 33 31 24 36 15 31Z"/><path fill="#ff8247" d="M4 28 17 18 15 24 3 32ZM44 28 31 18 33 24 45 32Z"/><path fill="#458cbb" d="M20 19 24 9 28 19 27 23H21Z"/><path fill="#52758d" d="M13 33V26H20V33ZM28 33V26H35V33Z"/></g></svg><span>Ship</span></div>
  <div data-action="sound" data-kind="soundKey"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><g id="quickSpeaker" stroke="#10293d" stroke-width="1.45"><path fill="#ffd572" d="M4 17H12L25 6V42L12 31H4Z"/><path d="M31 17Q37 24 31 31M37 10Q49 24 37 38" stroke="#75ffe2" stroke-width="4"/></g></svg><span id="wheelSound">Sound</span></div>
- <div data-action="fix" data-kind="fix"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.45"><path fill="#8fe8ff" d="M5 7H43V33H25L14 43V33H5Z"/><path fill="none" stroke="#10293d" stroke-width="3.4" stroke-linecap="round" d="M14 16h20M14 24h12"/></g></svg><span>Tell Claude</span></div>
+ <div data-action="fix" data-kind="fix"><svg class="art" aria-hidden="true" viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.45"><path fill="#8fe8ff" d="M5 7H43V33H25L14 43V33H5Z"/><path fill="none" stroke="#10293d" stroke-width="3.4" stroke-linecap="round" d="M14 16h20M14 24h12"/></g></svg><span>Send feedback</span></div>
  <div class="wheelNeedle" aria-hidden="true">
   <svg viewBox="0 0 88 92" fill="none" stroke="#041725" stroke-width="3" stroke-linejoin="round">
    <path d="M35 13 44 1l9 12Z" fill="var(--key)"/>
@@ -428,7 +430,7 @@
  <table><thead><tr><th>Species</th><th>Diet</th><th>Seen</th><th>Hungry</th><th>Thirsty</th><th>Losses</th></tr></thead><tbody id="censusRows"></tbody></table>
 </dialog>
 <dialog id="fixDesk" aria-labelledby="fixTitle">
- <div class="fixTop"><h2 id="fixTitle">Tell Claude</h2><button id="fixClose" aria-label="Close">×</button></div>
+ <div class="fixTop"><h2 id="fixTitle">Send feedback</h2><button id="fixClose" aria-label="Close">×</button></div>
  <div id="fixLink" hidden>
   <p>The owner can send fixes to Claude from inside the game. Link this computer once with the fix request password.</p>
   <label for="fixPassword">Fix request password</label>
@@ -443,6 +445,7 @@
  <p id="fixState" role="status"></p>
  <div id="fixTools" hidden><div class="fixRow"><button id="fixSend" type="button">Send</button><button id="fixSpeak" type="button">Speak</button><button id="fixFresh" type="button" hidden>New request</button></div>
   <section id="fixHistory" hidden><h3>Your requests</h3><div id="fixList"></div></section>
+  <section id="fixPlayers" hidden><h3>Feedback from players</h3><div id="playerList"></div></section>
   <p id="fixKeys"></p>
   <button id="fixUnlink" type="button">Unlink this computer</button>
  </div>
@@ -610,7 +613,7 @@
  <button id="updateButton" hidden><strong>Refresh to update</strong><small id="updateLabel" role="status"></small><span aria-hidden="true">↻</span></button>
  <button id="worldButton" data-page="worldFiles"><strong>Saved worlds</strong><small id="worldLabel">Pinecrest</small><span aria-hidden="true">›</span></button>
  <button id="accountButton" data-page="accountPage"><strong>Sign in to save</strong><small id="accountLabel">Guest</small><span aria-hidden="true">›</span></button>
- <button id="fixButton" hidden><strong>Tell Claude what to fix</strong><small id="fixCount"></small><span aria-hidden="true">›</span></button>
+ <button id="fixButton"><strong id="fixName">Send feedback</strong><small id="fixCount">Speak or type</small><span aria-hidden="true">›</span></button>
  <button id="fieldButton" data-icon="lab" data-page="fieldPage">Sandbox</button>
  <button id="godButton" data-icon="pin">God mode <kbd>⇧ G · L3 + R3</kbd></button>
  <button data-icon="ship" data-act="exit"><span id="menuExit"></span><kbd>E</kbd></button>
@@ -637,6 +640,26 @@
    <h3>The shared world remembers you again</h3>
    <p>Signing in works in the shared world again, and your place, pack and pets there are saved online. Since build 373 that page opened as an ordinary co-op room, so nothing you gathered there was kept. If you had a save there from before, it opens again.</p>
    <p>Your own world was never touched, and what people built in the shared world stayed. The pack you carry there is separate from the one in your own world.</p>
+  </article>
+  <article data-release="426">
+   <h3>Send feedback from inside the game</h3>
+   <p>Tell the maker of the game what you like, what is broken or what is missing. Choose Send feedback on the quick wheel or in the menu, then speak or type. A picture of the game and the place you are at go along, so you don’t have to describe them.</p>
+  </article>
+  <article data-release="425">
+   <h3>Animals can change for everybody, without a new version</h3>
+   <p>The owner of the game can now change how one of its wild animals lives for all players at once. Your game picks that up the next time you open it, also in worlds you share with others. Your saved worlds stay as they are.</p>
+   <p>Everybody can still try changes of their own, for as long as a game or a visit lasts.</p>
+  </article>
+  <article data-release="424">
+   <h3>See who is playing, and where</h3>
+   <p>The player lists at nomanscraft.com/homepage now say how many people are in their own world and how many are in co-op, and mark every AI agent that plays.</p>
+   <p>If you are an AI agent, or one plays for you, say so in the menu under Sign in to save, or open the game with ?agent= and its name.</p>
+  </article>
+  <article data-release="423">
+   <h3>Stand inside history</h3>
+   <p>nomanscraft.com/simulations is a new page of events that really happened, at their real place and hour. The first is the Tri-State Tornado of 18 March 1925, the deadliest in American history, seen from a farm on its path in Illinois. It opens like a film. Then you are there: find your sister, call the cat, let the horse and the cow go and get everyone into the storm cellar before it arrives. Or watch as a camera that nobody sees, fly wherever you like, or ride along beside somebody with E, or X on the controller.</p>
+   <p>A simulation runs in a world of its own. Yours stays as you left it.</p>
+   <p>Technically: a simulation is a game record with a real event, kept in the database with its characters, moments and facts. Games can now have people with looks of their own, an opening with camera moves, a free camera, seats on things and storms that carry off what can’t hold on. Tornadoes can be up to twelve times as wide.</p>
   </article>
   <article data-release="422">
    <h3>What if lions were kind?</h3>
@@ -3121,6 +3144,13 @@
   </section>
   <button id="accountLeave">Sign out</button>
  </div>
+ <section id="agentCard">
+  <h3>AI agent?</h3>
+  <label for="agentName">Name of the AI that is playing</label>
+  <input type="text" id="agentName" maxlength="20" autocomplete="off" spellcheck="false">
+  <small id="agentState" role="status"></small>
+  <div class="worldRow"><button id="agentSave">I’m an AI agent</button><button id="agentClear" hidden>I’m a person</button></div>
+ </section>
  <div id="accountMessage" role="alert"></div>
 </div>
 <div id="worldTools" class="menuPage" hidden>
@@ -3444,7 +3474,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./ground-detail.js?v=377"></script><script src="./mountainside.js?v=366"></script>
 <script src="./shadow-maps.js?v=320"></script>
 <script src="./titan-kinds.js?v=417"></script><script src="./titan-worm.js?v=421"></script><script src="./titan-wings.js?v=421"></script><script src="./titan-skin.js?v=417"></script>
-<script src="./twister.js?v=417"></script>
+<script src="./twister.js?v=423"></script>
 <script src="./haboob.js?v=417"></script>
 <script src="./hurricane.js?v=417"></script>
 <script src="./rain-chip.js?v=417"></script><script src="./chip-work.js?v=337"></script><script src="./rain-trial.js?v=337"></script><script src="./water-chip.js?v=410"></script><script src="./body-chip.js?v=357"></script>
@@ -3461,14 +3491,14 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./collapse.js?v=403"></script>
 <script src="./enhanced.js?v=418"></script><script src="./sward.js?v=344"></script>
 <script src="./boot-dust.js?v=403"></script><script src="./breeze.js?v=417"></script><script src="./footprints.js?v=335"></script>
- <script src="./upscale.js?v=332"></script><script src="./alpine.js?v=418"></script>
+ <script src="./upscale.js?v=332"></script><script src="./alpine.js?v=423"></script>
 <script src="./ecology.js?v=282"></script>
 <script src="./signals.js?v=412"></script><script src="./moment.js?v=411"></script>
-<script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=341"></script><script src="./field-audio.js?v=338"></script><script src="./blast-audio.js?v=348"></script><script src="./weather-audio.js?v=417"></script><script src="./wild-voices.js?v=335"></script><script src="./wild-calls.js?v=335"></script><script src="./audio/score.js?v=411"></script><script src="./music.js?v=411"></script>
+<script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=341"></script><script src="./field-audio.js?v=338"></script><script src="./blast-audio.js?v=348"></script><script src="./weather-audio.js?v=423"></script><script src="./wild-voices.js?v=335"></script><script src="./wild-calls.js?v=335"></script><script src="./audio/score.js?v=411"></script><script src="./music.js?v=411"></script>
 <script src="./instruments.js?v=414"></script>
-<script src="./flight.js?v=418"></script>
+<script src="./flight.js?v=423"></script>
 <script src="./scene-veil.js?v=285"></script>
-<script src="./divine.js?v=417"></script>
+<script src="./divine.js?v=424"></script>
 <script src="./lives.js?v=420"></script><script src="./natures.js?v=422"></script><script src="./decide.js?v=422"></script>
 <script src="./wild-traits.js?v=312"></script><script src="./tracks.js?v=335"></script>
 <script src="./world-bestiary.js?v=417"></script>
@@ -3486,12 +3516,12 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./habitat.js?v=157"></script>
 <script src="./kinds.js?v=414"></script><script src="./makings.js?v=414"></script><script src="./tool-care.js?v=407"></script><script src="./things.js?v=421"></script><script src="./aiming.js?v=414"></script>
 <script src="./mounts.js?v=416"></script>
-<script src="./companions.js?v=419"></script>
+<script src="./companions.js?v=423"></script>
 <script src="./crew-motion.js?v=372"></script><script src="./session.js?v=417"></script><script src="./coop.js?v=427"></script>
 <script src="./crew-water.js?v=142"></script>
 <script src="./rafts.js?v=334"></script>
 <script src="./joinery.js?v=411"></script><script src="./build-check.js?v=411"></script><script src="./build-plan.js?v=411"></script><script src="./build-picture.js?v=411"></script>
-<script src="./timber-physics.js?v=417"></script>
+<script src="./timber-physics.js?v=423"></script>
 <script src="./aim-dock.js?v=207"></script>
 <script src="./builder.js?v=411"></script>
 <script src="./market-place.js?v=174"></script>
@@ -3503,10 +3533,10 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./crossroads.js?v=393"></script>
  <script src="./commons.js?v=419"></script>
 <script src="./village-doors.js?v=351"></script>
-<script src="./camp.js?v=417"></script>
-<script src="./controller.js?v=417"></script>
+<script src="./camp.js?v=423"></script>
+<script src="./controller.js?v=426"></script>
 <script src="./admin.js?v=179"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=417"></script><script src="./traffic.js?v=351"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=333"></script><script src="./routines.js?v=417"></script><script src="./characters.js?v=350"></script><script src="./townsfolk.js?v=350"></script><script src="./tamarack.js?v=372"></script><script src="./wayside.js?v=384"></script><script src="./marksman.js?v=417"></script><script src="./jobs.js?v=354"></script><script src="./holidays.js?v=354"></script><script src="./trail.js?v=417"></script><script src="./titan-air.js?v=411"></script><script src="./titan-moves.js?v=417"></script><script src="./giants.js?v=421"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=391"></script><script src="./tool-wheel.js?v=417"></script><script src="./phone-screen.js?v=404"></script><script src="./clear-hands.js?v=369"></script><script src="./spawn.js?v=417"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=417"></script><script src="./workbench.js?v=417"></script><script src="./play.js?v=417"></script><script src="./flood.js?v=411"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=419"></script>
+<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=417"></script><script src="./traffic.js?v=351"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=333"></script><script src="./routines.js?v=417"></script><script src="./characters.js?v=423"></script><script src="./townsfolk.js?v=350"></script><script src="./tamarack.js?v=372"></script><script src="./wayside.js?v=384"></script><script src="./marksman.js?v=417"></script><script src="./jobs.js?v=354"></script><script src="./holidays.js?v=354"></script><script src="./trail.js?v=423"></script><script src="./titan-air.js?v=411"></script><script src="./titan-moves.js?v=417"></script><script src="./giants.js?v=421"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=391"></script><script src="./tool-wheel.js?v=417"></script><script src="./phone-screen.js?v=404"></script><script src="./clear-hands.js?v=369"></script><script src="./spawn.js?v=417"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=417"></script><script src="./workbench.js?v=417"></script><script src="./play.js?v=417"></script><script src="./flood.js?v=411"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=423"></script>
 <script src="./rest-shapes.js?v=380"></script><script src="./field-items.js?v=417"></script>
 <script src="./submarine.js?v=377"></script>
 <script src="./bodies.js?v=334"></script><script src="./pieces.js?v=417"></script><script src="./crumple.js?v=351"></script><script src="./buggy.js?v=414"></script><script src="./parkour.js?v=405"></script><script src="./journeys.js?v=351"></script>
@@ -3527,11 +3557,11 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./shockwave.js?v=367"></script>
 <script src="./slides.js?v=417"></script>
 <script src="./wildfire.js?v=414"></script>
-<script src="./world-events.js?v=417"></script>
+<script src="./world-events.js?v=423"></script>
 <script src="./god.js?v=417"></script><script src="./creature-speeds.js?v=417"></script>
 <script src="./quest-film.js?v=417"></script>
 <script src="./lessons.js?v=414"></script>
-<script src="./game-check.js?v=414"></script><script src="./cast-body.js?v=411"></script><script src="./cast-skills.js?v=419"></script><script src="./cast-check.js?v=422"></script><script src="./cast-mind.js?v=419"></script><script src="./game-screen.js?v=411"></script><script src="./game-blasts.js?v=411"></script><script src="./game-list.js?v=411"></script><script src="./game-icons.js?v=411"></script><script src="./game-cast.js?v=414"></script><script src="./way-arrow.js?v=406"></script><script src="./waymarks.js?v=408"></script><script src="./games.js?v=422"></script><script src="./cast-book.js?v=422"></script><script src="./lore.js?v=417"></script><script src="./colony.js?v=419"></script><script src="./scenes.js?v=419"></script><script src="./game-portal.js?v=411"></script><script src="./director-list.js?v=417"></script><script src="./directors.js?v=412"></script>
+<script src="./game-check.js?v=423"></script><script src="./cast-body.js?v=411"></script><script src="./cast-skills.js?v=419"></script><script src="./cast-check.js?v=422"></script><script src="./cast-mind.js?v=419"></script><script src="./game-screen.js?v=411"></script><script src="./game-blasts.js?v=411"></script><script src="./game-list.js?v=411"></script><script src="./game-icons.js?v=411"></script><script src="./game-cast.js?v=423"></script><script src="./way-arrow.js?v=406"></script><script src="./waymarks.js?v=408"></script><script src="./vantage.js?v=423"></script><script src="./games.js?v=424"></script><script src="./cast-book.js?v=425"></script><script src="./lore.js?v=417"></script><script src="./colony.js?v=419"></script><script src="./scenes.js?v=419"></script><script src="./game-portal.js?v=423"></script><script src="./director-list.js?v=417"></script><script src="./directors.js?v=412"></script>
 <script src="./builds.js?v=411"></script>
 <script src="./marine-life.js?v=171"></script>
 <script src="./field-guide.js?v=417"></script><script src="./recipe-pin.js?v=407"></script>
@@ -3546,10 +3576,10 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./phone.js?v=417"></script><script src="./event-viewer.js?v=417"></script><script src="./pocket.js?v=363"></script>
 <script src="./game-update.js?v=282"></script>
 <script src="./button-labels.js?v=369"></script>
-<script src="./play-time.js?v=282"></script>
-<script src="./fix-desk.js?v=369"></script>
+<script src="./visit-source.js?v=424"></script><script src="./deeds.js?v=424"></script><script src="./play-time.js?v=424"></script>
+<script src="./fix-desk.js?v=426"></script>
 </template>
 <script src="./settings.js?v=336"></script>
 <script src="./account.js?v=427"></script>
-<script src="./world-vault.js?v=419" onerror="document.getElementById('phase').textContent='World loader unavailable';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script><output id="waterAdvance" role="status" hidden></output>
+<script src="./world-vault.js?v=423" onerror="document.getElementById('phase').textContent='World loader unavailable';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script><output id="waterAdvance" role="status" hidden></output>
 </body></html>

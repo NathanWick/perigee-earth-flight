@@ -7,12 +7,13 @@ globalThis.account=(()=>{
  const query=new URLSearchParams(location.search)
  // The room everyone at /world shares. The same key is in coop.js.
  const sharedKey='6e6d63776f72a0000000000000000001'
- let shared=location.pathname==='/world'&&!query.get('sandbox')&&query.get('dev')!=='1'
+ const isolated=!!query.get('sandbox')||query.get('dev')==='1'||!!query.get('sim')
+ let shared=location.pathname==='/world'&&!isolated
  // An invitation names its own room, whichever page it was opened from.
  const invited=location.hash.match(/^#(?:live)?crew=(.*)/i)?.[1].toLowerCase()
- if(invited===sharedKey&&!query.get('sandbox')&&query.get('dev')!=='1'){shared=true;history.replaceState(null,'','/world')}
+ if(invited===sharedKey&&!isolated){shared=true;history.replaceState(null,'','/world')}
  else if(shared&&invited!=null){shared=false;history.replaceState(null,'','/'+location.hash)}
- const isolated=!!query.get('sandbox')||query.get('dev')==='1',slot=shared?'world':'solo'
+ const slot=shared?'world':'solo'
  // Personal belongings only. Terrain, water and city state are the room's.
  const belongings=['perigee.gear.v1','perigee.guide.v1','perigee.nudge.v1','perigee.bonds.v1','perigee.rangers.1','perigee.flight13','perigee.crests.v1','perigee.shipLights','perigee.pack.v1','perigee.trials.v1','perigee.loose.v1','perigee.farmCrops']
  const by=id=>document.getElementById(id)

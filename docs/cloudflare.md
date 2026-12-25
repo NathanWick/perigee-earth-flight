@@ -31,9 +31,19 @@ The owner can send requests to Claude from inside the game. It stays off until b
 
 The task's address is `CLAUDE_FIRE_URL` in `scripts/deploy-cloudflare.mjs`. Changing `FIX_PASSWORD` does not unlink computers. Delete the rows in `fix_devices` to do that.
 
+## Changing the built-in animals for everybody
+
+`PUT /api/casts/everybody` changes how the game's own animals live, for every player and without a build ([casts.md](casts.md)). It stays off until this secret exists in the same place:
+
+| Name | Value |
+| --- | --- |
+| `ANIMALS_KEY` | A key of at least 20 characters that only the owner has |
+
+Whoever has it can change the animals for everybody, and nothing else. A new value replaces the old one at once.
+
 ## Later changes
 
-The tables in `drizzle/0003_players.sql`, `drizzle/0005_play_time.sql` and `drizzle/0006_made_games.sql` are created by the Worker on first use, so those files need no manual step. For other files:
+The tables in `drizzle/0003_players.sql`, and `drizzle/0005_play_time.sql` and later are created by the Worker on first use, so those files need no manual step. For other files:
 
 Cloudflare's default build token cannot edit D1. Run a new file in `drizzle/` in the D1 Console before merging code that needs it.
 

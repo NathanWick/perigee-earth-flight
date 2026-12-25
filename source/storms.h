@@ -4,9 +4,14 @@ float force(){return params[244]?sat((params[244]-1)*.25f):.5f;}
 float pulse(){return params[245];}
 // Horizontal air speed and upward acceleration. The footprint is the
 // rendered funnel, with a quieter eye and a broader inflow at high grade.
+// Most funnels are one breadth wide. A wedge is several, and everything about
+// it grows alike: the funnel, its dust, the cloud above and the reach of its
+// wind. Its fastest wind stays the same.
+float breadth=1;
+API(stormBreadth) void stormBreadth(float wide){breadth=mx(1,mn(12,wide));}
 V funnelWind(float x,float y,float h){
- if(params[134]!=6||h>110||h< -1)return {};
- float dx=params[136]-x,dy=params[137]-y,g=force();
+ if(params[134]!=6||h>110*breadth||h< -1)return {};
+ float dx=(params[136]-x)/breadth,dy=(params[137]-y)/breadth,g=force();h/=breadth;
  float span=27+g*49,r2=dx*dx+dy*dy;
  if(r2>=span*span)return {};
  float d=root(.5f+r2),a=sm(span,4,d)*sm(110,42,h);
@@ -123,7 +128,9 @@ V streak(float u,float phase){
  float spiral=.5f+.5f*cos1(phase);
  V color=mix(rgb(0x997354),rgb(0x778794),sm(.03f,.36f,u));
  color=mix(color,mix(rgb(0x288dc2),rgb(0xb4ffff),spiral*spiral),a.spray*sm(.79f,.03f,u));
- color=mix(color,mix(rgb(0x724328),rgb(0x8eb449),spiral),a.leaf*sm(.76f,.06f,u));
+ color=mix(color,mix(rgb(0x724328),rgb(0x8eb449),spiral),a.leaf*sm(.76f,.06f,u)/breadth);
+ // A wide one has dug below the grass and is dark with earth.
+ color=mix(color,mix(rgb(0x2f2a26),rgb(0x57504a),spiral),.85f*sat((breadth-1)/5)*sm(1.1f,.3f,u));
  float soot=sat(a.smoke+a.ash+a.fallout);
  V plume=mix(rgb(0x3d3935),rgb(0x878384),a.ash);
  plume=mix(plume,rgb(0x493831),a.fallout);
@@ -446,7 +453,7 @@ void rain(){
 // the same storm as the wind, the debris and the software renderer.
 struct Twister{
  float on;V base;float height,span,force,time;
- V dust;float spray,leaf,soot,ash,fallout;V haze;float fog,pulse;
+ V dust;float spray,leaf,soot,ash,fallout;V haze;float fog,pulse,breadth;
 };
 Twister twister;
 bool volume;
@@ -458,14 +465,15 @@ void describe(float x,float y,float z,float f,float t,float span){
  twister={1,geographic((V{x,y,z}-eye)-cameraTail),94+88*f,span,f,t,
   mix(soil,rgb(0x997354),.45f)*(1/255.f),load.spray,load.leaf,
   sat(load.smoke+load.ash+load.fallout),load.ash,load.fallout,
-  haze*(1/255.f),fog(root(sq(X-x)+sq(Y-y))),pulse()};
+  haze*(1/255.f),fog(root(sq(X-x)+sq(Y-y))),pulse(),breadth};
 }
 void cyclone(){
  float x=params[136],y=params[137],z=freeSurface(x,y),f=force(),t=now()*(.65f+.71f*f),span=.52f+1.23f*f;
- if(sq(X-x)+sq(Y-y)>(volume?sq(3500+h):2000.f*2000))return;
+ if(sq(X-x)+sq(Y-y)>(volume?sq(3500*mn(2.5f,breadth)+h):sq(2000*mn(2.5f,breadth))))return;
  if(volume)describe(x,y,z,f,t,span);
+ span*=breadth;
  Placed site;const V foot=site.at(x,y,z);
- auto axis=[&](float u){return V{foot.x+u*(13+8*sin1(u*6+t*.47f)),foot.y+u*8*cos1(t*.36f+u*4),z+u*(94+88*f)};};
+ auto axis=[&](float u){return V{foot.x+breadth*u*(13+8*sin1(u*6+t*.47f)),foot.y+breadth*u*8*cos1(t*.36f+u*4),z+breadth*u*(94+88*f)};};
  // A single camera-facing layer avoids stacking the far and near
  // sides into an opaque cylinder. Codes 52..62 carry density.
  V ring[29]={};U inks[29]={};

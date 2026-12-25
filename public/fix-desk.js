@@ -1,14 +1,16 @@
-// Fix requests to Claude, sent from the couch. Only a computer the owner has
-// linked shows the controls. The words, a picture and the spot go to the
-// game's own server, which passes them on. Answers come back as notices.
+// One screen for telling the maker of the game something, from the couch. On a
+// computer the owner has linked it holds fix requests: the words, a picture and
+// the spot go to the game's own server, which passes them on to Claude, and
+// answers come back as notices. For everyone else it sends feedback, which the
+// server only keeps for the owner to read (worker/feedback.js).
 globalThis.fixDesk=(()=>{
- const store='nmc.fix',seenStore='nmc.fixSeen',endpoint='/api/fix'
+ const store='nmc.fix',seenStore='nmc.fixSeen',heardStore='nmc.feedbackSeen',endpoint='/api/fix',feedbackPoint='/api/feedback'
  const box=$('fixDesk'),words=$('fixText'),list=$('fixList'),state=$('fixState')
  const Listener=globalThis.SpeechRecognition||globalThis.webkitSpeechRecognition
  const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}}
  const write=(k,v)=>{try{if(v==null)localStorage.removeItem(k);else localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}}
  const labels={sent:'Sent',working:'Working on it',question:'Needs your answer',live:'Live',closed:'Closed'}
- let me=read(store),asks=[],made=new Map(),madeMark=0,target=null,shot=Promise.resolve(''),detail=null,note='',busy=false,ear=null,timer=0,polling=false
+ let me=read(store),asks=[],made=new Map(),madeMark=0,target=null,shot=Promise.resolve(''),detail=null,note='',busy=false,ear=null,timer=0,polling=false,linking=false,players=[],playersAt=-Infinity
  if(!/^[a-f0-9]{32}$/.test(me?.token||''))me=null
  // Recent script errors explain more than any description can.
  const errors=[]
@@ -18,17 +20,25 @@ globalThis.fixDesk=(()=>{
  const say=(text,bad=false)=>{state.textContent=text;state.classList.toggle('bad',bad)}
  const newId=()=>crypto.randomUUID().replaceAll('-','')
  const build=()=>String(globalThis.gameUpdate?.build||'')
- async function call(msg,timeout=20000){
+ async function call(msg,point=endpoint){
   let res,data
   try{
-   res=await fetch(endpoint,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...msg,token:msg.token||me?.token}),signal:AbortSignal.timeout(timeout)})
+   res=await fetch(point,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...msg,token:msg.token||me?.token}),signal:AbortSignal.timeout(20000)})
    data=await res.json()
   }catch{throw Error('Can’t reach the game’s server. Your words are still here, so try again.')}
   if(!res.ok){
-   if(res.status===401&&msg.action!=='link'){me=null;write(store,null);reveal()}
+   if(res.status===401&&point===endpoint&&msg.action!=='link'){me=null;write(store,null);reveal()}
    throw Error(data?.error||'Something went wrong. Try again.')
   }
   return data
+ }
+ // The owner's words go to Claude, a player's to the owner.
+ async function post({note,text,ask,detail,shot}){
+  const seen=ask?{ask:ask.id}:{detail,picture:(await shot).split(',')[1]||''}
+  if(me)return call({action:'send',note,text,...seen})
+  let visitor
+  try{visitor=localStorage.getItem('nmc.visitor')||undefined}catch{}
+  return call({action:'send',note,text,...seen,visitor,player:globalThis.account?.token||undefined},feedbackPoint)
  }
  // Copies inside the frame it draws, because WebGL canvases are cleared once
  // they are shown. Packing the copy into a JPEG happens off to the side, so
@@ -45,7 +55,7 @@ globalThis.fixDesk=(()=>{
     if(!blob)return done('')
     const reader=new FileReader();reader.onload=()=>done(reader.result);reader.onerror=()=>done('');reader.readAsDataURL(blob)
    },'image/jpeg',quality))
-   return pack(.8).then(url=>url.length<1200000?url:pack(.5))
+   return me?pack(.8).then(url=>url.length<1200000?url:pack(.5)):pack(.6).then(url=>url.length<480000?url:pack(.3)).then(url=>url.length<480000?url:'')
   }catch(e){fault('Picture: '+e?.message);return Promise.resolve('')}
  }
  function describe(){
@@ -74,7 +84,7 @@ globalThis.fixDesk=(()=>{
  }
  // Listening. Chrome sends speech to Google and Safari to Apple to turn it
  // into text, so it only ever runs while the player asked for it.
- const blocked='The microphone is blocked. Click the icon next to the web address, allow it, then press Speak.'
+ const blocked=()=>me?'The microphone is blocked. Click the icon next to the web address, allow it, then press Speak.':'The microphone is off. Type your feedback here instead.'
  // `phase` follows the microphone, not the button: 'starting' until the
  // browser reports that sound is coming in, 'ready' from then on, 'hearing'
  // once it notices speech. Only the player turns it off.
@@ -97,7 +107,7 @@ globalThis.fixDesk=(()=>{
   const finished=()=>{const after=done;quit();after?.()}
   const fail=code=>{
    quit()
-   failed(code==='not-allowed'||code==='service-not-allowed'?blocked:code==='audio-capture'?'No microphone found.':
+   failed(code==='not-allowed'||code==='service-not-allowed'?blocked():code==='audio-capture'?'No microphone found.':
     code==='network'?'Speech needs the internet. Type instead, or try again.':'Listening stopped. Press Speak to try again.')
   }
   function begin(){
@@ -281,13 +291,13 @@ globalThis.fixDesk=(()=>{
   if(!was)return
   talking=null;if(!was.sending)was.ear?.cancel();voice.hidden=true;$('padWheel').dataset.talking=''
   // Something else closed the wheel, such as another window or the menu.
-  if(!was.settled&&was.text){draft=was;notify('Not sent yet. Pick Tell Claude again to carry on where you stopped.','warning')}
+  if(!was.settled&&was.text){draft=was;notify('Not sent yet. Pick '+title()+' again to carry on where you stopped.','warning')}
  }
  // Words can arrive 25 times a second. Draw them once a frame.
  let due=false
  function redraw(){if(!due){due=true;requestAnimationFrame(()=>{due=false;if(talking)drawTalk()})}}
  function talk(){
-  if(!me||!Listener||talking||box.open)return false
+  if(!Listener||talking||box.open)return false
   const last=draft,ask=last?last.ask:asks.find(a=>a.state==='question')||null,start=last?.text||''
   const mine=talking={text:start,ask,phase:'starting',at:performance.now(),shot:last?.shot,detail:last?.detail,follow:true,size:0}
   try{
@@ -308,9 +318,11 @@ globalThis.fixDesk=(()=>{
  function drawTalk(){
   const {ask,text}=talking,keys=pad.using
   signTalk()
-  $('voiceFor').textContent=ask?'Answer Claude':'Tell Claude'
-  $('voiceAsk').textContent=ask?ask.notes.filter(n=>n.claude).at(-1)?.text||'':''
-  $('voiceAsk').hidden=!ask;voice.classList.toggle('asking',!!ask)
+  $('voiceFor').textContent=ask?'Answer Claude':title()
+  // Players see where their words go before they say any.
+  const promise=!me&&!text
+  $('voiceAsk').textContent=ask?ask.notes.filter(n=>n.claude).at(-1)?.text||'':promise?goesTo:''
+  $('voiceAsk').hidden=!ask&&!promise;voice.classList.toggle('asking',!!ask)
   said.textContent=text;said.hidden=!text
   // A longer note opens into a card, with smaller words before any scrolling.
   // Words only shrink while a note grows, so each draw measures once.
@@ -355,16 +367,17 @@ globalThis.fixDesk=(()=>{
   if(mine.phase==='starting'&&!mine.text)return quitTalk('Nothing to send yet')
   mine.closing=mine.sending=true
   const last=mine.ear.finish()
-  quitTalk('Sending to Claude…')
+  quitTalk(me?'Sending to Claude…':'Sending your feedback…')
   await last
   const {text,ask,shot,detail}=mine
   if(!text)return notify('I didn’t hear anything')
   const kept={text,ask,shot,detail,note:newId()}
   try{
-   const row=await call({action:'send',note:kept.note,text,...ask?{ask:ask.id}:{detail,picture:(await shot).split(',')[1]||''}})
+   const row=await post(kept)
+   if(!me)return notify('Feedback sent. Thank you!')
    notify(row.delivered?'Sent to Claude · '+(text.length>90?text.slice(0,89)+'…':text):'Saved · The game will keep trying to reach Claude','claude')
    refresh()
-  }catch(e){draft=kept;notify('Not sent. Your words are kept in Tell Claude in the menu.','warning')}
+  }catch(e){draft=kept;notify('Not sent. Your words are kept in '+title()+' in the menu.','warning')}
  }
  // One input path for the controller, the keyboard and the two buttons.
  function talkKey(key){
@@ -381,11 +394,19 @@ globalThis.fixDesk=(()=>{
   $(id).onclick=e=>{e.stopPropagation();talkKey(key)}
  said.onwheel=e=>{e.stopPropagation();scrollTalk(e.deltaY)}
  voice.onpointerdown=voice.onclick=e=>e.stopPropagation()
+ const title=()=>me?'Tell Claude':'Send feedback'
+ const goesTo='Goes to the maker of the game, with a picture of the game and where you are in it'
  function reveal(){
   const on=!!me
-  for(const id of ['fixButton','fixUnlink'])$(id).hidden=!on
+  if(on)linking=false
+  box.classList.toggle('mine',on)
+  $('fixUnlink').hidden=!on
+  $('fixName').textContent=on?'Tell Claude what to fix':title()
+  $('padWheel').querySelector('[data-action=fix] span').textContent=title()
   $('fixSetup').querySelector('span').textContent=on?'This computer is linked':'Owner only'
-  $('fixLink').hidden=on;$('fixMain').hidden=$('fixTools').hidden=!on
+  $('fixLink').hidden=!linking;$('fixMain').hidden=$('fixTools').hidden=linking
+  if(linking)$('fixTitle').textContent='Fix requests to Claude'
+  if(!on){players=[];playersAt=-Infinity;show();showPlayers()}
   badge()
  }
  const latest=()=>Math.max(0,...asks.flatMap(a=>a.notes.filter(n=>n.claude).map(n=>n.seq)))
@@ -440,11 +461,11 @@ globalThis.fixDesk=(()=>{
  }
  function aim(a,quietly=false){
   target=a||null;note=newId()
-  $('fixTitle').textContent=a?'Reply to Claude':'Tell Claude'
-  $('fixAbout').textContent=a?'About: '+(a.notes[0]?.text||''):[detail?.place,detail?.doing,'Build '+detail?.build].filter(Boolean).join(' · ')
+  $('fixTitle').textContent=a?'Reply to Claude':title()
+  $('fixAbout').textContent=a?'About: '+(a.notes[0]?.text||''):!me?goesTo+'.':[detail?.place,detail?.doing,'Build '+detail?.build].filter(Boolean).join(' · ')
   showShot()
   $('fixFresh').hidden=!a
-  words.placeholder=a?'Your answer':'What should change?'
+  words.placeholder=a?'Your answer':me?'What should change?':'What do you like, what is broken, what is missing?'
   if(a&&!quietly){hush();words.value='';box.scrollTop=0;$('fixSpeak').focus();listen()}
  }
  async function refresh(){
@@ -463,7 +484,43 @@ globalThis.fixDesk=(()=>{
     if(fresh&&!box.open&&started)notify('Claude · '+(fresh.text.length>140?fresh.text.slice(0,139)+'…':fresh.text),'claude')
    }
    show()
+   if(performance.now()-playersAt>(box.open?20000:300000))try{await fetchPlayers()}catch(e){fault('Feedback: '+e?.message)}
   }catch{}finally{polling=false;schedule()}
+ }
+ // What players sent, for the owner to read here. A stranger wrote it, so it
+ // is only ever shown as text.
+ async function fetchPlayers(){
+  playersAt=performance.now()
+  const before=players[0]?.seq,{feedback}=await call({action:'list'},feedbackPoint)
+  if(!me)return
+  const changed=feedback.length!==players.length||feedback[0]?.seq!==before
+  players=feedback
+  const top=players[0]?.seq||0,seen=read(heardStore)||0
+  if(top>seen){
+   write(heardStore,top)
+   const news=players.filter(f=>f.seq>seen).length,{from,text}=players[0]
+   if(!box.open&&started)notify('Feedback · '+(news>1?news+' new notes from players':from+': '+(text.length>120?text.slice(0,119)+'…':text)),'claude')
+  }
+  if(changed)showPlayers()
+ }
+ function showPlayers(){
+  $('fixPlayers').hidden=!players.length
+  $('playerList').replaceChildren(...players.map(f=>{
+   const card=document.createElement('div'),row=document.createElement('div'),d=f.detail
+   card.className='fixCard';row.className='fixRow'
+   card.append(line('small',[f.from,new Date(f.stamp).toLocaleString([],{dateStyle:'medium',timeStyle:'short'}),d.place,d.mode,d.build&&'Build '+d.build].filter(v=>typeof v==='string').join(' · '),'fixTag'),line('p',f.text))
+   const button=(name,run)=>{const b=line('button',name);b.type='button';b.onclick=()=>run(b).catch(e=>say(e.message,true));row.append(b)}
+   if(f.picture)button('Show picture',async b=>{
+    const {data}=await call({action:'picture',note:f.note},feedbackPoint),image=new Image()
+    image.alt='What '+f.from+' saw';image.src='data:image/jpeg;base64,'+data
+    row.before(image);$('fixClose').focus({preventScroll:true});b.remove()
+   })
+   button('Delete',async()=>{
+    await call({action:'drop',note:f.note},feedbackPoint)
+    players=players.filter(o=>o!==f);showPlayers();$('fixSend').focus();say('Feedback deleted.')
+   })
+   card.append(row);return card
+  }))
  }
  // Ask only while something is unanswered, so an idle game costs nothing.
  function schedule(){
@@ -475,14 +532,14 @@ globalThis.fixDesk=(()=>{
   busy=true
   await settle()
   const text=words.value.trim()
-  if(!text||!box.open){busy=false;if(box.open)say('Say or type what you want changed first.',true);return}
+  if(!text||!box.open){busy=false;if(box.open)say(me?'Say or type what you want changed first.':'Say or type your feedback first.',true);return}
   say('Sending…')
   try{
-   const row=await call({action:'send',note,text,...target?{ask:target.id}:{detail,picture:(await shot).split(',')[1]||''}})
+   const row=await post({note,text,ask:target,detail,shot})
    words.value='';aim(null)
    // The picture belongs to the request it was taken for.
    shot=picture();detail=describe();aim(null)
-   say(row.delivered?'Sent. Keep playing, and the answer will pop up here.':'Saved. Claude can’t be reached right now, so the game will keep trying while it’s open.')
+   say(!me?'Sent. Thank you! It goes straight to the maker of the game.':row.delivered?'Sent. Keep playing, and the answer will pop up here.':'Saved. Claude can’t be reached right now, so the game will keep trying while it’s open.')
    await refresh()
   }catch(e){say(e.message,true);if(!box.open)draft={text,ask:target,shot,detail}}finally{busy=false}
  }
@@ -504,26 +561,31 @@ globalThis.fixDesk=(()=>{
   $('fixShot').src=url||'data:,';$('fixShot').hidden=!url||!!target
  }
  function open(setup=false){
-  if(box.open||!started||!me&&!setup)return
-  if(me){shot=picture();detail=describe()}
+  if(box.open||!started)return
+  linking=setup&&!me
+  if(!linking){shot=picture();detail=describe()}
   if(!$('menu').open||itemDial.active)menu(true)
   $('menu').close();box.showModal();box.scrollTop=0
   reveal();say('')
+  $('fixKeys').hidden=!pad.using&&matchMedia('(hover:none) and (pointer:coarse)').matches
   $('fixKeys').textContent=pad.using?pad.legend('A  Choose     X  Speak or stop     B  Close'):'Enter  Send     Esc  Close     F7  Open from anywhere'
-  if(!me){$('fixPassword').focus();return}
+  if(linking){$('fixPassword').focus();return}
   const kept=draft
   draft=null
   if(kept){shot=kept.shot;detail=kept.detail}
   words.value=''
   aim(kept?.ask||null,!!kept);show()
   if(kept){words.value=kept.text;note=kept.note||note;say('Change anything you like, then press Send.');words.focus()}
+  // A player chooses whether to speak or type, so no question about the
+  // microphone comes up unasked.
+  else if(!me){if(pad.using)$('fixSpeak').focus();else words.focus()}
   else{$('fixSend').focus();if(!setup)listen()}
   refresh()
  }
  function close(){
   if(typeof padText!=='undefined')padText.dismiss()
   // Closing is not cancelling. Unsent words wait for the next time.
-  const text=me&&!busy?words.value.trim():''
+  const text=!linking&&!busy?words.value.trim():''
   if(text)draft={text,ask:target,shot,detail}
   hush();$('fixPassword').value='';box.close();menu(false);schedule()
  }
@@ -534,7 +596,7 @@ globalThis.fixDesk=(()=>{
  $('fixJoin').onclick=link
  $('fixButton').onclick=()=>open()
  $('fixSetup').onclick=()=>open(true)
- $('fixUnlink').onclick=()=>{call({action:'unlink'}).catch(()=>{});me=null;asks=[];made=new Map();madeMark=0;globalThis.games?.bring([]);write(store,null);reveal();say('This computer is no longer linked.');$('fixPassword').focus()}
+ $('fixUnlink').onclick=()=>{call({action:'unlink'}).catch(()=>{});me=null;asks=[];made=new Map();madeMark=0;globalThis.games?.bring([]);write(store,null);linking=true;reveal();say('This computer is no longer linked.');$('fixPassword').focus()}
  box.oncancel=e=>{e.preventDefault();close()}
  box.onkeydown=e=>{
   e.stopPropagation()
@@ -542,11 +604,11 @@ globalThis.fixDesk=(()=>{
   else if(e.key==='Enter'&&!e.shiftKey&&(e.target===words||e.target===$('fixPassword'))){e.preventDefault();e.target===words?send():link()}
  }
  window.addEventListener('keydown',e=>{
-  if(e.code!=='F7'||e.repeat||!me||!started||e.altKey||e.ctrlKey||e.metaKey)return
+  if(e.code!=='F7'||e.repeat||!started||e.altKey||e.ctrlKey||e.metaKey)return
   e.preventDefault();e.stopImmediatePropagation();box.open?close():open()
  },true)
  document.addEventListener('visibilitychange',()=>{if(document.hidden){hush();if(talking)quitTalk();clearTimeout(timer)}else refresh()})
  document.addEventListener('perigeeready',refresh)
  reveal()
- return {open,listen,talk,talkKey,tickTalk,scrollTalk,endTalk,get talking(){return !!talking},get linked(){return !!me}}
+ return {open,listen,talk,talkKey,tickTalk,scrollTalk,endTalk,get talking(){return !!talking},get linked(){return !!me},get composing(){return !linking}}
 })()

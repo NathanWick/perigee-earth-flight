@@ -13,7 +13,7 @@ class Listener{
  abort(){this.aborted=true}
  say(...parts){this.onresult?.({results:parts.map(transcript=>[{transcript}])})}
 }
-const hear=Function('Listener','navigator','blocked',code.slice(from,to)+'return hear')(Listener,{language:'en-US'},'blocked')
+const hear=Function('Listener','navigator','blocked',code.slice(from,to)+'return hear')(Listener,{language:'en-US'},()=>'blocked')
 const start=()=>{
  const log={text:'',phase:'',failed:''}
  turns.length=0
@@ -73,7 +73,7 @@ const now=()=>turns.at(-1)
  }
  let look=null
  const make=()=>Function('Listener','navigator','blocked','performance','AudioContext','setInterval','clearInterval',code.slice(from,to)+'return hear')(
-  Tracked,{language:'en-US',mediaDevices},'blocked',{now:()=>clock},Context,f=>{look=f;return 1},()=>{look=null})
+  Tracked,{language:'en-US',mediaDevices},()=>'blocked',{now:()=>clock},Context,f=>{look=f;return 1},()=>{look=null})
  const begin=async(couch=true,hear=make())=>{
   const log={text:'',phase:'',failed:'',phases:[]}
   turns.length=0;opened=[];clock+=1000

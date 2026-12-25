@@ -39,5 +39,5 @@ for(const key of [other,newer]){
  const p=await page('/world#crew='+key)
  assert.equal(p.account.shared,false);assert.equal(p.address,'/#crew='+key);assert.equal(p.boot.land,p.boot.landOf(key))
 }
-for(const trial of ['/world?dev=1','/world?sandbox=mill'])assert.equal((await page(trial)).account.shared,false,trial)
+for(const trial of ['/world?dev=1','/world?sandbox=mill','/world?sim=storm','/?sim=storm#crew='+shared])assert.equal((await page(trial)).account.shared,false,trial)
 console.log('The shared world opens on its own land, with its own save')

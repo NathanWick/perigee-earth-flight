@@ -9,9 +9,12 @@ import { release } from './release.js'
 import playerTables from '../drizzle/0003_players.sql?raw'
 import { plays } from './plays.js'
 import playTable from '../drizzle/0005_play_time.sql?raw'
+import visitTable from '../drizzle/0011_visits.sql?raw'
 import { fixes } from './fixes.js'
 import fixTables from '../drizzle/0004_fix_requests.sql?raw'
 import gameTable from '../drizzle/0006_made_games.sql?raw'
+import { feedback } from './feedback.js'
+import feedbackTables from '../drizzle/0012_feedback.sql?raw'
 import { builds } from './builds.js'
 import buildTable from '../drizzle/0008_builds.sql?raw'
 import resources from '../source/resources.html?raw'
@@ -19,7 +22,9 @@ import { species } from './species.js'
 import { publicGames } from './public-games.js'
 import publicTables from '../drizzle/0007_public_games.sql?raw'
 import castTables from '../drizzle/0009_casts.sql?raw'
+import everybodyTable from '../drizzle/0013_everybody.sql?raw'
 import { casts } from './casts.js'
+import { rehearsal } from './everybody.js'
 import dinosaurs from '../public/casts/dinosaurs.json?raw'
 import beavers from '../public/casts/beavers.json?raw'
 import mammals from '../public/casts/mammals.json?raw'
@@ -33,10 +38,19 @@ import gamesShell from '../source/games-page.html?raw'
 import gamesApi from '../docs/games-api.md?raw'
 import gameFields from '../docs/games.md?raw'
 import gameSample from '../examples/balloon-game.json?raw'
+import { simulations, simulationsPage } from './simulations.js'
+import simulationTables from '../drizzle/0010_simulations.sql?raw'
+import simulationsShell from '../source/simulations-page.html?raw'
+import tristate from '../public/simulations/tristate.json?raw'
 import wild from '../public/wild.js?raw'
-const animals=species(wild),openTables=[fixTables,publicTables,castTables].join('\n--> statement-breakpoint\n')
+import reserves from '../public/reserves.js?raw'
+const animals=species(wild),openTables=[fixTables,publicTables,castTables,everybodyTable].join('\n--> statement-breakpoint\n')
 // Casts that ship with the game. They are written into the tables when they change.
 const ownCasts={dinosaurs,beavers,mammals,birds,sealife,reptiles,insects}
+// Works out what a change to a built-in animal does before it is taken.
+const rehearse=rehearsal(animals,wild,reserves,[mammals,birds,sealife,reptiles,insects])
+// Real events that ship with the game, by the name of their file.
+const events={tristate}
 export default {
  async fetch(request: Request, env: any) {
   const path = new URL(request.url).pathname
@@ -55,12 +69,19 @@ export default {
    return sync(request,env.DB)
   }
   if(path==='/api/player')return players(request,env.DB,playerTables)
-  if(path==='/api/play')return plays(request,env.DB,[playerTables,playTable])
+  if(path==='/api/play')return plays(request,env.DB,[playerTables,fixTables,playTable,visitTable])
   if(path==='/api/builds'||path.startsWith('/api/builds/'))return builds(request,env.DB,[playerTables,fixTables,buildTable])
   if(path==='/api/version')return Response.json(release(shell),{headers:{'cache-control':'no-store'}})
   if(path==='/api/fix')return fixes(request,env,fixTables+'\n--> statement-breakpoint\n'+gameTable,Date.now(),animals)
+  if(path==='/api/feedback')return feedback(request,env.DB,[playerTables,fixTables,feedbackTables])
   if(path==='/api/games'||path.startsWith('/api/games/'))return publicGames(request,env,openTables,animals,gameSample)
-  if(path==='/api/casts'||path.startsWith('/api/casts/'))return casts(request,env,openTables,ownCasts,Date.now(),animals)
+  if(path==='/api/simulations'||path.startsWith('/api/simulations/'))return simulations(request,env,simulationTables,events)
+  if(path==='/simulations/')return Response.redirect(new URL('/simulations',request.url).href,308)
+  if(path==='/simulations')return new Response(simulationsPage(simulationsShell,events),{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store'}})
+  // The short address of one simulation opens it, in the role that was chosen.
+  const event=/^\/simulations\/([a-z0-9]{8})\/?$/.exec(path),role=/^[a-z0-9]{1,24}$/i.exec(new URL(request.url).searchParams.get('as')||'')?.[0]
+  if(event)return Response.redirect(new URL('/?sim='+event[1]+(role?'&as='+role:''),request.url).href,302)
+  if(path==='/api/casts'||path.startsWith('/api/casts/'))return casts(request,env,openTables,ownCasts,Date.now(),animals,rehearse)
   if(path==='/casts/guide.md')return new Response(castGuide,{headers:{'content-type':'text/markdown; charset=utf-8','cache-control':'no-store','access-control-allow-origin':'*'}})
   if(path==='/games/')return Response.redirect(new URL('/games',request.url).href,308)
   if(path==='/games')return new Response(gamesPage(gamesShell),{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store'}})

@@ -4,8 +4,8 @@
 globalThis.gamePortal=(()=>{
  const endpoint='/api/games',draftStore='nmc.gameDraft',known=new Map(),makers={}
  const page=()=>globalThis.voyage?.page||globalThis
- async function call(path,options){
-  const res=await fetch(endpoint+path,{signal:AbortSignal.timeout(12000),...options}),data=await res.json()
+ async function call(path,options,from=endpoint){
+  const res=await fetch(from+path,{signal:AbortSignal.timeout(12000),...options}),data=await res.json()
   if(!res.ok)throw Error(data?.error||'The list of games can’t be reached right now')
   return data
  }
@@ -17,17 +17,25 @@ globalThis.gamePortal=(()=>{
    if(!game)throw Error('There is no draft in this browser')
    game={...game,id:'draft'};by='you, a draft'
   }else{
-   const row=await call('/'+encodeURIComponent(id))
-   game={...row.game,id:'p'+id};by=row.author
+   // The simulations that come with the world work without the list, too.
+   const real=globalThis.simWorld===id
+   const row=await call('/'+encodeURIComponent(id),undefined,real?'/api/simulations':endpoint).catch(async e=>{
+    const res=real&&await fetch('/simulations/'+encodeURIComponent(id)+'.json').catch(()=>null)
+    if(!res?.ok)throw e
+    return {game:await res.json(),author:'No Man’s Craft'}
+   })
+   game={...row.game,id:'p'+id};by=row.author||'No Man’s Craft'
   }
   known.delete(game.id);known.set(game.id,game);makers[game.id]=by
   while(known.size>12)known.delete(known.keys().next().value)
   if(!games.bring([...known.values()].reverse(),'portal',makers).includes(game.id))throw Error('This game doesn’t fit this version of the world')
   return game.id
  }
- function begin(name,id){
-  if(!games.start(name))return false
-  if(id&&id!=='draft')fetch(endpoint+'/'+encodeURIComponent(id)+'/play',{method:'POST'}).catch(()=>{})
+ function begin(name,id,view){
+  // What really happened needs a world of its own, at another place and time.
+  if(games.find(name)?.event&&!globalThis.simWorld){page().location.assign('/simulations/'+id);return false}
+  if(!games.start(name,view))return false
+  if(id&&id!=='draft'&&!globalThis.simWorld)fetch(endpoint+'/'+encodeURIComponent(id)+'/play',{method:'POST'}).catch(()=>{})
   return true
  }
  const fail=e=>notify(e?.name==='TimeoutError'||e instanceof TypeError?'The list of games can’t be reached right now':e.message,'warning')
@@ -39,7 +47,7 @@ globalThis.gamePortal=(()=>{
  // It waits until the player stands somewhere the game can begin, and says so
  // once. Another game, or ten minutes, ends the wait.
  let wanted=''
- async function follow(id){
+ async function follow(id,view){
   wanted=id
   let name
   try{name=gameList.some(g=>g.id===id)?id:await fetchGame(id)}
@@ -49,15 +57,15 @@ globalThis.gamePortal=(()=>{
    if(performance.now()>ends||games.active)return true
    if(!started||paused||panel||document.hidden||globalThis.voyage?.waiting)return false
    const why=games.why(name)
-   if(why&&why!==told){told=why;notify(games.find(name).name+' is ready · '+why)}
+   if(why&&why!==told&&!globalThis.simWorld){told=why;notify(games.find(name).name+' is ready · '+why)}
    return !why
   })
   wanted=''
   if(performance.now()>ends||games.active)return
   // A reload later on should open the world, not start the game again.
-  const at=page().location,left=new URLSearchParams(at.search);left.delete('game')
+  const at=page().location,left=new URLSearchParams(at.search);if(!globalThis.simWorld)left.delete('game')
   page().history.replaceState(null,'',at.pathname+(left.size?'?'+left:'')+at.hash)
-  begin(name,gameList.some(g=>g.id===id)?'':id)
+  begin(name,gameList.some(g=>g.id===id)?'':id,view)
  }
  const until=test=>new Promise(done=>{const t=setInterval(()=>{if(test()){clearInterval(t);done()}},400)})
 
@@ -74,7 +82,7 @@ globalThis.gamePortal=(()=>{
    {name:'Make a game',note:'Opens nomanscraft.com/games in a new tab',art:games.art('portal'),examples:[],choose:pick(()=>{if(!page().open('/games#make','_blank'))notify('Open nomanscraft.com/games in your browser to make one')})}
   ]})
  }
- const id=new URLSearchParams(location.search).get('game')
- if(id&&/^[A-Za-z0-9]{2,24}$/.test(id)&&!(globalThis.voyage?.page&&globalThis.voyage.page!==globalThis))follow(id)
+ const asked=new URLSearchParams(location.search),id=globalThis.simWorld||asked.get('game')
+ if(id&&/^[A-Za-z0-9]{2,24}$/.test(id)&&!(globalThis.voyage?.page&&globalThis.voyage.page!==globalThis))follow(id,asked.get('as')||undefined)
  return {open,play,get wanted(){return wanted}}
 })()
