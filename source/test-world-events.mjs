@@ -16,6 +16,8 @@ let buried=false,roll=.5,next,quakes=0,hits=0,descended=0,changes=0
 const flashes=[]
 const display={save(){},restore(){},fillRect(){flashes.push(this.globalAlpha)},createRadialGradient(){return {addColorStop(){}}}}
 const storms=readFileSync('public/physics.js','utf8'),path=Function('sat',storms.slice(storms.indexOf('const haboobPath='),storms.indexOf('// A tornado picked from'))+'return haboobPath')(v=>Math.max(0,Math.min(1,v)))
+// The hurricane's numbers sit next to those of the dust wall.
+globalThis.cyclonePath=Function('sat','smooth',storms.slice(storms.indexOf('const cyclonePath='),storms.indexOf('// Rare dust fronts'))+'return cyclonePath')(v=>Math.max(0,Math.min(1,v)),(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)})
 const api=Function('path','ctx','s','$','alpine','motionFx','trail','forge','fieldcraft','Math','sounds',`
  const haboobPath=path,W=800,H=600,pointInView=()=>[400,300,1]
  let firstPerson=false,room=''
@@ -28,8 +30,11 @@ const api=Function('path','ctx','s','$','alpine','motionFx','trail','forge','fie
 // Fire is its own system. Load the real one, driven by the same clock.
 globalThis.wildfire=Function('alpine','forge','room','notify',readFileSync('public/matter.js','utf8')+'\n'+readFileSync('public/wildfire.js','utf8')+'\nreturn globalThis.wildfire')(
  {hydro:()=>hydro},{godEdit(x,y,r,op){changes++;return m.edit(x,y,r,op)}},'',text=>{if(!quiet)throw new Error(text)})
+// So is material that runs downhill.
+globalThis.slides=Function('alpine','forge','room',readFileSync('public/slides.js','utf8')+'\nreturn globalThis.slides')(
+ {hydro:()=>hydro,local:()=>next},{strokeId:()=>'',earthSlip:(x,y,r,k,way)=>m.earthSlip(x,y,r,k,0,...way)?'slide':null},'')
 let quiet=false
-const select=()=>api.select((api.index+1)%api.options().length)
+const select=()=>api.select((api.index+1)%9)
 const speed=()=> $('eventSpeed').onclick()
 const reset=()=>{globalThis.wildfire.douse();api.stop();m.resetWorld();m.liveFlow(1);api.setup(true);api.select(api.index)}
 const dry=[415,0],sea=[-1100000,0]

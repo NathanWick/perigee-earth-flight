@@ -15,6 +15,7 @@ struct Print{
  float x,y,c,s;
  int day;U order;
  float r; // a round mark, such as a fist's, or 0 for a foot
+ bool along; // a slide went over it in the direction c, s
  // Below one inside the pad, heel or one of three toes.
  float edge(float dx,float dy)const{
   if(r>0)return (dx*dx+dy*dy)/sq(r);
@@ -107,11 +108,16 @@ int place(Print p,float reach,int soft){
 // A soft step leaves its print and spares the blocks that stand there.
 API(giantStep) int stamp(float x,float y,float yaw,float k,int soft){
  k=mx(.6f,mn(1.25f,k));
- return place({x,y,cos1(yaw)/k,sin1(yaw)/k,0,0,0},206*k,soft);
+ return place({x,y,cos1(yaw)/k,sin1(yaw)/k,0,0,0,false},206*k,soft);
 }
 // Anything else that comes down with such a weight: a fist, a fallen body.
 API(pressDown) void press(float x,float y,float r){
- if(r>=1)place({x,y,1,0,0,0,mn(250,r)},mn(250,r),1);
+ if(r>=1)place({x,y,1,0,0,0,mn(250,r),false},mn(250,r),1);
+}
+// What a slide ran over: trees fall the way it went.
+void sweep(float x,float y,float r,float u,float v){
+ const float l=mx(.01f,root(u*u+v*v));
+ place({x,y,u/l,v/l,0,0,mn(250,r),true},mn(250,r),1);
 }
 // Camera-local ground mask. Regenerate only on a new print or cell crossing.
 // R8 with a raised edge, heel, toe pads and transverse compression lines.

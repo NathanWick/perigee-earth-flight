@@ -27,7 +27,7 @@ globalThis.cinemaOrbit=(()=>{
   return blend(blend(data[o],data[o+1],f),blend(data[o+n],data[o+n+1],f),y-j)
  }
  async function atlas(name){
-  const response=await fetch('./compact/'+name+'.webp'+(name==='earth'?'?v=417':''))
+  const response=await fetch('./compact/'+name+'.webp'+(name==='earth'?'?v=418':''))
   if(!response.ok)throw Error('Missing orbital map '+name)
   const img=await createImageBitmap(await response.blob())
   if(name==='galaxy')return img

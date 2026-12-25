@@ -52,12 +52,31 @@ A cast that ships with the game is a file in `public/casts/`, named in `ownCasts
 | `abilities` | `{bite: true}`, or with settings `{bite: {damage: 12}}` |
 | `habits` | Up to four of its own, in the words below |
 | `voice` | Up to eight notes in hertz, 0 is a rest |
+| `lore` | What players learn about it, below. Every creature needs it |
+| `wild` | The exact name of a built-in animal, which the engine then draws. Instead of a `body` |
 
 ### Which fields a record needs
 
-Its `kind` says so (`forms` in `public/cast-check.js`). A `creature`, `object` or `part` needs a `body` or a `model`, its own or its type's, unless it is `abstract`. An `ability` has no shape and needs `every` and `do`. A record without a shape is as valid as any other and never stands in the world by itself.
+Its `kind` says so (`forms` in `public/cast-check.js`). A `creature`, `object` or `part` needs a `body` or a `model`, its own or its type's, unless it is `abstract`. A `creature` also needs `lore`. An `ability` has no shape and needs `every` and `do`. A record without a shape is as valid as any other and never stands in the world by itself.
 
 Room is kept for a `director`: a record without a shape that holds goals, waves and story, reacts to events and changes the game. Not built yet, and such a record is refused until it is. It will hold the `rules`, `narrator` and `sections` that games have today ([games.md](games.md)), checked by the same `public/game-check.js`, so there is never a second system for goals. Agreed for then: a director declares its own `vars`, and two that use one name for different things are refused. The game's own rules come first, then directors in the order listed. Only the game sets `minutes`, `controls` and `screen`, and it alone begins and ends. What happens while a game runs, such as the score, is never written into a record.
+
+### What players learn about it
+
+`about` is for people and agents who build. `lore` is for players: a card shows it when they first meet the creature, and the field guide shows it for the built-in animals. The server refuses a creature without it.
+
+| Field | What to write | At most |
+| --- | --- | --- |
+| `group` | What it is, broad first: `Dinosaur, plated dinosaur family` | 60 |
+| `latin` | Species or genus, for what exists or existed. Leave it out for a robot or a legend | 60 |
+| `spot` | How to know it in the wild: horns, hooves, stripes. It must match the body you made | 160 |
+| `lives` | Where, and when if it died out | 160 |
+| `eats` | What it eats, or what it runs on | 160 |
+| `special` | The one thing worth telling a friend | 160 |
+
+Plain words and one or two short sentences each. It is inherited field by field, so a mare and a stallion only write what differs. Facts about real animals must be looked up, not guessed. If the game differs from life, say what is real, as the glowing reindeer does.
+
+The built-in animals have their lore in `public/casts/mammals.json`, `birds.json`, `sealife.json`, `reptiles.json` and `insects.json`, one record each, with `wild` in place of a body until they move over. `source/test-lore.mjs` fails when an animal in the game has none. `public/lore.js` shows it: `lore.card(name)`, `lore.show(card)`.
 
 ### Types that inherit
 
@@ -116,4 +135,4 @@ Tables are made on first use. A new one needs a numbered file in `drizzle/`, `IF
 
 ## Tests
 
-`node source/test-casts.mjs` (checks, types, skills, minds, work limit), `node source/test-cast-tables.mjs` (tables, API, indexes) and `node source/test-one-offs.mjs` (nothing new outside the records).
+`node source/test-lore.mjs` (every creature tells players about itself), `node source/test-casts.mjs` (checks, types, skills, minds, work limit), `node source/test-cast-tables.mjs` (tables, API, indexes) and `node source/test-one-offs.mjs` (nothing new outside the records).

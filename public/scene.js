@@ -1593,7 +1593,7 @@ async function buildRenderer(gl,fixedResolution=false){
  async function upload(){
   while(next<files.length){
    const i=next++,name=files[i]
-   let blob=new Blob([await earthBoot.download((mobile?'compact/':'')+name+'.webp'+(name==='earth'?'?v=417':''))],{type:'image/webp'}),bmp=await createImageBitmap(blob,unseen&&i===0?{resizeWidth:4096,resizeHeight:2048,resizeQuality:'high'}:{})
+   let blob=new Blob([await earthBoot.download((mobile?'compact/':'')+name+'.webp'+(name==='earth'?'?v=418':''))],{type:'image/webp'}),bmp=await createImageBitmap(blob,unseen&&i===0?{resizeWidth:4096,resizeHeight:2048,resizeQuality:'high'}:{})
    let limit=Math.min(max,i===0?4096:i===1&&(innerWidth<850||earthBoot.state.level===2||earthBoot.state.level!==1&&earthBoot.state.graphics?.tier===2)?4096:8192)
    if(bmp.width>limit){
     // Whole blocks of four, so that it can be packed (texture-pack.js).

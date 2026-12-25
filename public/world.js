@@ -10,7 +10,7 @@ async function texture(name){
  let dataBlob
  try{
   const land=/&land\b/.test(self.location.search)&&(name==='uplands'||name==='valleys')?'-2':''
-  const r=await fetch(name==='moon'?'compact/moon.webp':name==='lunar'?'compact/lunar.jpg':(name==='earth-color'||compact&&name!=='ground-cover'&&name!=='uplands'&&name!=='valleys'?'compact/':'')+name+land+'.webp'+(name==='ground-cover'?'?v=72':name==='valleys'?'?v=193':name==='uplands'?'?v=234':name==='earth'?'?v=417':''),{signal:controller.signal})
+  const r=await fetch(name==='moon'?'compact/moon.webp':name==='lunar'?'compact/lunar.jpg':(name==='earth-color'||compact&&name!=='ground-cover'&&name!=='uplands'&&name!=='valleys'?'compact/':'')+name+land+'.webp'+(name==='ground-cover'?'?v=72':name==='valleys'?'?v=193':name==='uplands'?'?v=234':name==='earth'?'?v=418':''),{signal:controller.signal})
   if(!r.ok)throw Error('Missing '+name+' map')
   dataBlob=await r.blob()
  }finally{clearTimeout(limit)}
