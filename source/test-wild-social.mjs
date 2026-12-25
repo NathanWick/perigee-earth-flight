@@ -31,6 +31,8 @@ function observe(t,seconds,shared=false,done=()=>false,shift=0){
   assert.equal(c[220],c.slice(222,235).reduce((a,b)=>a+b,0))
   for(let j=0;j<5;j++){
    if(signals[j]&&!last[j]){
+    // Danger may break off a contest for a moment, it is still the same one.
+    if(j===2&&time-lastContest<5){last[j]=signals[j];continue}
     starts[j]++
     if(j===2){assert(time-lastContest>=91.8,"territorial cooldown");lastContest=time}
    }
