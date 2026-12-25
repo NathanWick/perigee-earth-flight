@@ -65,6 +65,17 @@ try{
  await a.evaluate(()=>companions.dismount());await until(b,'!friend()[24]');await a.waitForTimeout(600)
  const [m,n]=await both(horse);assert(m&&n&&Math.hypot(m[0]-n[0],m[1]-n[1])<2.5,'it stays where the rider got off')
 
+ // What one marks the other sees, and it follows whatever it was put on.
+ await b.evaluate(()=>{go(-40,-60);buggy.toggle('buggy');buggy.toggle();go(-47,-60,Math.PI/2,.12)});await a.evaluate(()=>go(-44,-66,.6));await b.waitForTimeout(700)
+ const put=await b.evaluate(()=>waymarks.mark());assert.equal(put?.kind,'vehicle',JSON.stringify(put))
+ await until(a,'waymarks.list().some(m=>m.by&&m.name==="Vehicle")')
+ const mark=await a.evaluate(()=>waymarks.list()[0]);assert(Math.hypot(mark.x-put.x,mark.y-put.y)<.2,'on the same spot')
+ assert(/marked a vehicle/.test(await a.evaluate(()=>$('note').textContent)),'and says so once');await a.evaluate(()=>{hidden=false});await a.waitForTimeout(500);if(shots)await a.screenshot({path:shots+'/marker.png'});await a.evaluate(()=>{hidden=true})
+ await b.evaluate(()=>{go(-43,-60,Math.PI/2)});await b.waitForTimeout(300);await b.evaluate(()=>{buggy.toggle();keys.KeyW=1});await b.waitForTimeout(1500);await b.evaluate(()=>{keys={}})
+ await a.waitForFunction(x=>Math.abs(waymarks.list()[0]?.x-x)>2||Math.abs(waymarks.list()[0]?.y+60)>2,put.x,{timeout:15000})
+ await b.evaluate(()=>{waymarks.remove(waymarks.list().find(m=>m.mine).mine)});await until(a,'!waymarks.list().length')
+ await b.evaluate(()=>{buggy.toggle('buggy')});await until(a,'!rigs().length')
+
  // A village door and a crop.
  const door=()=>{const m=alpine.hydro();return new Float32Array(m.memory.buffer,m.doorAt(0),8)[5]}
  await a.evaluate(()=>{const m=alpine.hydro(),d=new Float32Array(m.memory.buffer,m.doorAt(0),8);go(d[0]+.2,d[1]-1.7)});await b.evaluate(()=>go(0,-55));await a.waitForTimeout(400)
