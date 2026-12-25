@@ -54,8 +54,8 @@ globalThis.creatureSpeeds=(()=>{
   const now=shown.find(e=>same(e,chosen))
   if(now){if(following&&chosen.o&&now.o&&now.o.id!==chosen.o.id)now.o=chosen.source.list().find(o=>o.id===chosen.o.id)||now.o;chosen=now}
   else if(chosen)chosen={...chosen,o:null}
-  // At first, whoever looks biggest from here.
-  else chosen=shown.filter(e=>e.o).sort((a,b)=>!!b.o.driven-!!a.o.driven||a.o.d/a.o.tall-b.o.d/b.o.tall)[0]||shown[0]||null
+  // At first whoever you ride, or else the nearest Titan.
+  else chosen=shown.find(e=>e.o?.driven)||shown.filter(e=>e.o&&e.source===sources[0]).sort((a,b)=>a.o.d-b.o.d)[0]||shown[0]||null
  }
  function step(d){
   if(!chosen||!alone())return
@@ -121,11 +121,14 @@ globalThis.creatureSpeeds=(()=>{
  card.addEventListener('click',e=>{const k=e.target.closest?.('[data-do]')?.dataset.do;if(k){actions[k]();e.target.closest('button').blur()}})
  const keys={ArrowUp:'faster',ArrowDown:'slower',ArrowLeft:'prev',ArrowRight:'next',Enter:'follow',Escape:'close'}
  // Before the game hears about it, but never out of a menu or a text field.
- window.addEventListener('keydown',e=>{
+ // God mode listens before this file does, so it asks here first.
+ function heard(e){
   const k=keys[e.code]
-  if(!k||card.hidden||e.ctrlKey||e.metaKey||e.altKey||typeof paused!=='undefined'&&paused||typeof panel!=='undefined'&&panel||e.target?.matches?.('input,textarea,select')||k==='follow'&&button('follow').hidden)return
+  if(!k||card.hidden||e.ctrlKey||e.metaKey||e.altKey||typeof paused!=='undefined'&&paused||typeof panel!=='undefined'&&panel||e.target?.matches?.('input,textarea,select')||k==='follow'&&button('follow').hidden)return false
   e.preventDefault();e.stopImmediatePropagation();if(!e.repeat||k==='faster'||k==='slower')actions[k]()
- },true)
+  return true
+ }
+ window.addEventListener('keydown',heard,true)
  // God mode hands the D-pad, A and B over while the card is open.
  function buttons(edge){
   if(card.hidden)return false
@@ -133,7 +136,7 @@ globalThis.creatureSpeeds=(()=>{
   if(k&&!(k==='follow'&&button('follow').hidden))actions[k]()
   return !!k
  }
- return {add:source=>{sources.push(source)},open,close,toggle:()=>card.hidden?open():close(),pad:buttons,sources,steps,get active(){return !card.hidden}}
+ return {add:source=>{sources.push(source)},open,close,toggle:()=>card.hidden?open():close(),pad:buttons,heard,sources,steps,get active(){return !card.hidden}}
 })()
 // The Titans, creature by creature of titan-kinds.js.
 creatureSpeeds.add({

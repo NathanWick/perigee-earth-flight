@@ -12,7 +12,7 @@
 #speedCard button:enabled:active{scale:.95}
 .speedTitle,.speedStep,.speedRow{display:flex;align-items:center;gap:7px}
 .speedTitle div{flex:1;min-width:0}
-.speedTitle strong{display:block;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.speedTitle strong{display:block;font-size:15px;line-height:1.1;overflow-wrap:break-word}
 .speedTitle small{display:block;margin-top:2px;color:#b3ccdb;font:500 11px Space,system-ui}
 #speedCard .speedTitle button{width:30px;height:30px;padding:0;border-radius:50%;font-size:19px;background:#ffffff0d}
 .speedNow{margin:9px 0 7px}
