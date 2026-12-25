@@ -62,8 +62,8 @@ export async function publicGames(req,env,schema,species,sample,now=Date.now()){
  if(method==='GET'&&!act){
   if(id==='examples')return reply({games:[JSON.parse(sample),...globalThis.gameList]})
   if(id==='parts'){
-   const {looks,solids,icons,signals,facts,sounds,swims}=globalThis.gameCheck
-   return reply({looks,solids,icons,signals,facts,sounds,actors:species.filter((_,t)=>!swims(t)),animals:species,limits:{characters:40000,gamesPerHour:limits.perHour,gamesPerDay:limits.perDay}})
+   const {looks,solids,icons,signals,facts,sounds,swims,display}=globalThis.gameCheck
+   return reply({looks,solids,icons,signals,facts,sounds,screen:display,actors:species.filter((_,t)=>!swims(t)),animals:species,limits:{characters:40000,gamesPerHour:limits.perHour,gamesPerDay:limits.perDay}})
   }
  }
 

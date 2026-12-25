@@ -59,6 +59,9 @@ function wings(){
  if(s.rover)return notify("Exit the truck first")
  if(s.riding&&!s.riding.air)return notify('Dismount first or ride a flying animal')
  if(!s.walk||s.trip||!solid(s.body)||s.climb||s.exitHop){notify('Start personal flight on foot');return}
+ // Landing is always fine. Taking off, or up again, is a game's to allow.
+ if(!s.riding&&(!s.wings||s.gliding)&&globalThis.games?.mayFly===false)
+  return notify('Flying is off in games · '+(mobileDisplay?'Menu':pad.using?pad.legend('LB + RB'):'Tab')+' › Games turns it on')
  if(panel)openPanel('')
  if(s.plunge)s.wings=s.plunge=false
  if(s.swim){

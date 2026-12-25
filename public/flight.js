@@ -2327,7 +2327,7 @@ canvas.onpointerdown=e=>{
  if(s.walk&&!s.rover&&!s.riding&&!s.exitHop&&e.button===0&&((typeof trail!=='undefined'&&trail.press())||fieldcraft.holdAxe('p'+e.pointerId)))e.preventDefault()
  if(globalThis.shipCabin?.active&&e.button===1){shipCabin.center();return}
  if(!s.walk&&e.button===1){e.preventDefault();recenter();return}
- if(s.walk&&e.pointerType==='mouse'&&canvas.requestPointerLock){
+ if(s.walk&&e.pointerType==='mouse'&&canvas.requestPointerLock&&!globalThis.games?.pointer){
   try{canvas.requestPointerLock()?.catch(()=>{})}catch{}
  }
  if(!s.walk&&e.button===0&&document.pointerLockElement===canvas&&giants.canFly()){giants.fire();return}

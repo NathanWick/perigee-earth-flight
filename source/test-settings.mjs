@@ -71,7 +71,7 @@ const kept={
  petZoc:'play perigee.petZoc',autoGraphics:'auto-graphics perigee.autoGraphics',upscaleMode:'upscale perigee.upscale',enhancedLook:'enhanced perigee.enhanced',renderDistance:'settings perigee.renderDistance',
  detailDistance:'settings perigee.detailDistance',treeDetailDistance:'settings perigee.treeDetailDistance',detailHeight:'play perigee.detailHeight',
  beamFlux:'settings perigee.shipLights',beamAngle:'settings perigee.shipLights',beamTilt:'settings perigee.shipLights',sprintSpeed:'controller perigee.superSprint',
- airSprint:'controller perigee.flySprint',rifleAim:'marksman nmc.rifleAim',musicVolume:'music nmc.music',steady:'settings perigee.steady',
+ airSprint:'controller perigee.flySprint',gameFlight:'games gameFlight',rifleAim:'marksman nmc.rifleAim',musicVolume:'music nmc.music',steady:'settings perigee.steady',
  christmas:'settings perigee.winter',alwaysDay:'settings perigee.sky.v1',noWeather:'settings perigee.sky.v1',weatherSwitch:'settings perigee.sky.v1',naturalMeteors:'world-events perigee.meteors',
  cragLines:'play cragLines',eventPin:'event-watch perigee.eventWatch',fairClouds:'settings perigee.fairClouds'
 }
