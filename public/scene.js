@@ -472,7 +472,7 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
   float distanceM=length(point);
   vec3 color=metalTint*mix(vec3(.21,.30,.47),vec3(1.),smoothstep(-.096,.122,sun.z));
   color=weatherPath(color,basis*normalize(point),distanceM);
-  frag=vec4(color,1.-smoothstep(12000.,16000.,state.x));
+  frag=vec4(color,1.);
  }
  `,
  skyVS:`
@@ -1236,9 +1236,9 @@ ${typeof regolith==='undefined'?'':regolith.shader}
   float valley=1.-(1.-smoothstep(5500.,9000.,horizontal))/((1.+q+q*q)*(1.+veil));
   // High clear air reveals distant ridges. Only approach the surface
   // visibility limit once low in the valley, independently of mesh detail.
-  // The globe now stays in view behind the ground from 1,700 m up, so it has
-  // to be clear by then or the far land turns into one pale band.
-  float valleyMix=1.-smoothstep(900.,2000.,state.x);
+  // The globe is in view behind the ground from 450 m up. It starts as hazy as
+  // the land in front of it and clears slowly, so no height has a pale band.
+  float valleyMix=1.-smoothstep(500.,2000.,state.x);
   air=mix(air,valley,valleyMix*airLayer);
   vec2 flow=(coord*R+vec2(-16.,-5.)*cloudTime+sun.xy*3750./(max(.18,sun.z)*vec2(max(.12,cos(coord.y)),1.)))/96000.;
   float cover=textureLod(vapor,flow,max(1.,log2(max(1.,mapScale*100000.)))).r+weather.x;
@@ -1331,6 +1331,16 @@ ${typeof regolith==='undefined'?'':regolith.shader}
    if(weather.x>=-.95){
     if(region<1.)base=weatherPath(base,-v,distanceM);
     base=mix(base,sheet,region);
+   }
+   // From flying height the last land goes over into the sky just above it,
+   // so there is no dark band and no hard line at the horizon. Low down the
+   // same air begins much closer, as it does over the drawn ground.
+   float low=airLayer*(1.-smoothstep(6000.,30000.,state.x));
+   if(low>0.){
+    float reach=min(1.,distanceM/sqrt(12742000.*max(1.,state.x)));
+    float thick=(1.-smoothstep(500.,2000.,state.x))*smoothstep(4000.,16000.,distanceM);
+    vec3 air=vec3(.80,.875,.925)*mix(vec3(1.),vec3(.7,.7,.72),weather.y)*mix(vec3(.14,.21,.36),vec3(1.),day);
+    base=mix(base,air,low*max(.94*thick,.9*smoothstep(.12,.8,reach)));
    }
   }
   float scatter=exp(-facing*3.35)*(1.-fine)*step(.5,world.x);
@@ -1778,6 +1788,17 @@ async function buildRenderer(gl,fixedResolution=false){
  gl.useProgram(life.prog);gl.uniform1i(gl.getUniformLocation(life.prog,'life'),6)
  let effects=null
  let scale=1,last=0,cost=16,index=0,stalls=0,priorLevel=-1
+ // Behind the ground only a strip of the globe shows: from where the ground
+ // thins out (alpine.js) up to the horizon, and the sky once that hands over.
+ function strip(p,aspect,height){
+  const low=-1.05*p.h/Math.max(3000,1.04*p.h),high=p.h>1690?1:.012-Math.sqrt(p.h/3185500)
+  let from=height,to=0
+  for(let j=0;j<=48;j++)for(let i=-4;i<=4;i++){
+   const x=i/4*aspect*p.fov/2,y=(j/24-1)*p.fov/2,up=(p.basis[0][2]*x+p.basis[1][2]*y+p.basis[2][2])/Math.hypot(x,y,1)
+   if(up>=low&&up<=high){from=Math.min(from,(j-1)/48*height);to=Math.max(to,(j+1)/48*height)}
+  }
+  return [Math.max(0,Math.floor(from)),Math.max(0,Math.ceil(Math.min(height,to)-Math.max(0,from)))]
+ }
  function render(p,w,h,showHull){
   const now=performance.now(),elapsed=now-last,level=earthBoot.state.level
   // A slow GPU can miss every old 160 ms cutoff. Count sustained misses
@@ -1901,25 +1922,21 @@ async function buildRenderer(gl,fixedResolution=false){
   gl.uniform1f(earth.loc.footprint,showHull&&!p.walk?pose.center[2]*Math.cos(p.pitch)+pose.center[1]*Math.sin(p.pitch):0)
   // Last, because the river charts claim the same slot every frame.
   if(p.body===1)pits?.bind?.()
+  if(behind){const [from,rows]=strip(p,aspect,height);gl.enable(gl.SCISSOR_TEST);gl.scissor(0,from,width,rows);showHull=false}
   gl.bindVertexArray(globeVAO);if(typeof costScope!=='undefined'&&costScope.on)costScope.space(gl,'Planet / clouds',()=>gl.drawElements(gl.TRIANGLES,grid.ix.length,gl.UNSIGNED_SHORT,0));else gl.drawElements(gl.TRIANGLES,grid.ix.length,gl.UNSIGNED_SHORT,0)
   gl.bindVertexArray(null);gl.disable(gl.CULL_FACE)
   gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,starAtlas)
   // Sky fragments behind terrain are rejected before sampling the stars.
   gl.depthFunc(gl.LEQUAL);set(stars);if(typeof costScope!=='undefined'&&costScope.on)costScope.space(gl,'Sky / clouds',()=>gl.drawArrays(gl.TRIANGLES,0,3));else gl.drawArrays(gl.TRIANGLES,0,3);gl.depthFunc(gl.LESS)
+  if(behind)gl.disable(gl.SCISSOR_TEST)
   const rig=typeof alpine!=='undefined'&&alpine.flightGiants?.(p,width,height)
   if(rig){
    set(warden)
    gl.bindVertexArray(guardians);gl.bindBuffer(gl.ARRAY_BUFFER,guardianBuffer)
    gl.bufferData(gl.ARRAY_BUFFER,rig,gl.DYNAMIC_DRAW)
    const vertices=rig.byteLength/16
-   if(p.h>12000){
-    // Resolve self-occlusion first to avoid seeing through the shell.
-    gl.colorMask(false,false,false,false);gl.drawArrays(gl.TRIANGLES,0,vertices)
-    gl.colorMask(true,true,true,true);gl.depthFunc(gl.EQUAL)
-    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)
-   }
    gl.drawArrays(gl.TRIANGLES,0,vertices)
-   gl.bindVertexArray(null);gl.disable(gl.BLEND);gl.depthFunc(gl.LESS)
+   gl.bindVertexArray(null)
   }
   const crowd=typeof alpine!=='undefined'&&alpine.distantGiants?.(p,aspect,keepGiant,dropGiant)
   if(crowd?.length){
@@ -1940,8 +1957,9 @@ async function buildRenderer(gl,fixedResolution=false){
    }
    gl.bindVertexArray(null)
   }
-  // Close to airless ground this is only the sky and the far horizon.
-  const backdrop=typeof alpine!=='undefined'&&alpine.openSky?.(p)&&alpine.weight(p)===1
+  // Close to the ground this is only the far land, or the sky and the horizon
+  // of a world without air. Whatever lives or burns there the ground draws.
+  const backdrop=behind||typeof alpine!=='undefined'&&alpine.openSky?.(p)&&alpine.weight(p)===1
   const animals=p.body===0||backdrop?null:habitat.draw(p,width,height)
   function composite(canvas,inverse=0,close=false){
    if(!inverse)gl.disable(gl.DEPTH_TEST)
@@ -1966,10 +1984,10 @@ async function buildRenderer(gl,fixedResolution=false){
   }
   // The globe and chase model use separate clipping ranges. Resolve
   // distant plumes against the globe before clearing depth for the ship.
-  const banks=globalThis.atmosphere?.layer?.(p,width,height)
+  const banks=behind?null:globalThis.atmosphere?.layer?.(p,width,height)
   if(banks)for(const b of banks)if(!showHull||b.inverse<1/53)composite(b.canvas,b.inverse)
   // Blasts and fires last, as on the ground, so no cloud deck hides them.
-  if(globalThis.farEffects&&!p.body)(effects??=farEffects.pass(gl,mobile)).draw(p,width,height)
+  if(globalThis.farEffects&&!p.body&&!behind)(effects??=farEffects.pass(gl,mobile)).draw(p,width,height)
   // The drop pod, or the ship. While the pod is out the ship may be in view too.
   const own=podVAO&&dropPod.out(),parent=own?dropPod.mother(p):null
   if(parent){
