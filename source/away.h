@@ -93,12 +93,12 @@ void decide(Agent &o,int t,float k,const Routine &r,double x,double y,float at){
   stay(o,Watch,at,4+4*random(o));return;
  }
  const bool settle=r.asleep||r.rest>.65f;
- if(settle&&gap<2.5f){stay(o,Rest,at,bouts::rest(o,k));return;}
+ if(settle&&gap<2.5f){stay(o,Rest,at,bouts::rest(o,t,k));return;}
  if(settle||gap>mx(4,all[t].radius*.7f)){
   if(go(o,t,Home,x+random(o)-.5f,y+random(o)-.5f,stroll*1.4f,at))return;
- }else if(roll<.4f){stay(o,Rest,at,.5f*bouts::rest(o,k));return;}
+ }else if(roll<.4f){stay(o,Rest,at,.5f*bouts::rest(o,t,k));return;}
  else if(roll<.75f&&grazes(t)&&thirst::pasture(o.x,o.y,t)){
-  stay(o,Eat,at,bouts::graze(o,k));return;
+  stay(o,Eat,at,bouts::graze(o,t,k));return;
  }
  const float a=random(o)*TAU,step=bouts::leg(o,k);
  if(!go(o,t,Roam,x+step*cos1(a),y+step*sin1(a),stroll,at))stay(o,Rest,at,2+3*random(o));

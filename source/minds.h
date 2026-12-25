@@ -30,7 +30,7 @@ struct Agent{
  short type; // Its kind, for reserves and rules.
  float denUntil;bool fedUp; // Fed and watered: heads for shelter and stays there.
  double denX,denY;bool denKnown;
- float want[11];bool planned;int drive; // How much each mission matters right now, and the one it follows.
+ float want[11];bool planned;int drive,acted; // How much each mission matters right now, and the one it follows.
  float courtUntil; // Beside a female, or facing another male for her.
  U carrion; // The body it is eating from.
  bool aloft,perched; // On its path through the sky, or on its branch.
@@ -217,15 +217,13 @@ void watchPredators(Agent &o,int t,float k,Sense &s){
   if(d<s.watching){s.watching=d;s.wx=p.x;s.wy=p.y;}
  }
 }
-// Each individual leans its own way from its kind's temperament.
-float leaning(const Agent &o,float kind,U salt){return sat(kind*(.45f+1.1f*rand1(o.id+salt)));}
 // How ready it is to fight right now. The kind has a base, each individual its
 // own place around it, a game's rule scales both, and hunger or a harmed
 // companion raises it for a while.
 float fury(const Agent &o,int t){
  const float rule=motives::aggression(t);
  if(rule<=0)return 0;
- const float own=all[t].fierce*(.6f+.8f*rand1(o.id+1607))*rule;
+ const float own=drives::nature(o.id,t,natures::fierce)*rule;
  const float need=hunting(t)?.3f*sm(.45f,.9f,felt(o)):0;
  return sat(own+need*all[t].fierce+(o.rousedUntil>T?.35f:0));
 }
@@ -240,13 +238,13 @@ float ease(const Agent &o,int t,float charisma){
  return sat(charisma*all[t].trust*(.85f+.3f*rand1(o.id+2741)));
 }
 API(wildEase) float wildEase(U key){auto &o=find(key);return key&&o.id==key&&o.type>=0&&o.type<N?ease(o,o.type):0;}
-float playful(const Agent &o,int t){return sat(leaning(o,all[t].play,1201)*(o.young?2.2f:1));}
-float watchful(const Agent &o,int t){return leaning(o,all[t].watch,1409);}
+float playful(const Agent &o,int t){return sat(drives::nature(o.id,t,natures::playful)*(o.young?2.2f:1));}
+float watchful(const Agent &o,int t){return sat(1.8f*(drives::kind(t).drives[natures::look][0]-.08f)*(.5f+drives::nature(o.id,t,natures::curious)));}
 float nature[4];
 API(wildNature) float* wildNature(U key,int t){
  auto &o=find(key);
  if(!key||o.id!=key||t<0||t>=N)return nullptr;
- nature[0]=rand1(o.id+79);nature[1]=playful(o,t);nature[2]=watchful(o,t);nature[3]=float(all[t].escape);
+ nature[0]=drives::nature(o.id,t,natures::bold);nature[1]=playful(o,t);nature[2]=watchful(o,t);nature[3]=float(all[t].escape);
  return nature;
 }
 // A keen hunter surveys the ground ahead for a quarry it can reach. Stay
@@ -610,7 +608,7 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
   else if(urge->kind==2){home.x=x=o.x;home.y=y=o.y;}
   o.campUntil=0;
  }
- const float bold=rand1(o.id+79);float toHome=dist(o.x-home.x,o.y-home.y);
+ const float bold=drives::nature(o.id,t,natures::bold);float toHome=dist(o.x-home.x,o.y-home.y);
  // A river or a cliff may lie across the way home. One that gets no nearer
  // settles where it is, instead of pacing up and down in front of it.
  if(land&&!call&&!urge&&o.action==Home){
@@ -1007,10 +1005,10 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
    case motives::Look:done=look();break;
    case motives::Mate:done=court();break;
   }
-  if(done){o.drive=d;return;}
+  if(done){o.drive=d;o.acted=o.action;return;}
  }
  // Nothing presses.
- o.drive=motives::Look;
+ o.drive=-1;
  if(air){
   // Commit to one cross-country leg at a time. A flock shares a bearing
   // with small individual offsets. Rest and forage are ground activities.
@@ -1039,7 +1037,7 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
   goal(Travel,o.x+cos1(bearing)*speed*duration,o.y+sin1(bearing)*speed*duration,speed,duration);
   return;
  }
- if(thirst::terrestrial(t)&&visit()){o.drive=o.action==SeekWater||o.action==Drink?motives::Water:motives::Food;return;}
+ if(thirst::terrestrial(t)&&visit())return;
  if(o.action==Watch&&waiting)return;
  if(land?sep>(waiting?.95f:.62f)&&T>=o.roomAt:sep>.53f&&o.action!=Regroup){
   if(land){
@@ -1726,8 +1724,9 @@ API(wildMotives) double* wildMotives(U key){
  namespace m=motives;
  auto &o=find(key);
  if(!key||o.id!=key||o.impacts<0||!o.planned||ab(o.stamp-T)>3)return nullptr;
- const int t=o.type;int now=-1;
- switch(o.action){
+ const int t=o.type;int now=o.action==o.acted?o.drive:-1;
+ // At leisure, or moved by something else than a drive: what it does says why.
+ if(now<0)switch(o.action){
   case Flee:now=o.want[m::People]>0?m::People:m::Safety;break;
   case Cover:now=o.want[m::Safety]>.5f?m::Safety:m::Shelter;break;
   case Watch:now=o.courtUntil>T?m::Mate:o.rousedUntil>T?m::Defend:o.want[m::Safety]>=.3f?m::Safety:m::Look;break;
