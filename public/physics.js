@@ -218,8 +218,9 @@ const follows=gap=>gap>=0&&gap<.02
 // near something solid is carried on less, so the eye cannot reach into it.
 const lead=(step,reach)=>step>reach?reach/step:1
 // Boots that are set down on planned treads keep to the ticks, and so does a
-// climb. The change takes ten ticks, too slow and too small to be seen.
-const leadStep=.1
+// climb. That takes ten ticks, or longer at a run, 4 mm a tick at most. The
+// way back takes fifty. Any faster and a runner would seem to leap.
+const leadStep=.1,leadBack=.02
 // What your own hands change shows at once. On a steady run the pace only
 // changes with the ground, and a guess would show every such bump twice as
 // hard. So the lead then follows gently: a tenth of the way a tick, and 2 mm
@@ -235,6 +236,10 @@ function leadOn(a,s,input,reach){
   const was=a.on0=a.on,dx=now[0]-was[0],dy=now[1]-was[1],part=leadGive(dx,dy)
   a.on=[was[0]+dx*part,was[1]+dy*part]
  }
+ // The same for height, except that a jump and a landing show whole.
+ const up=a.air||a.leap||s.rover?0:s.jump-a.height+a.offset-a.lag,was=a.up??up
+ const whole=s.jump>0&&s.jv>0||a.height>0&&s.jump<=0
+ a.up0=whole?up:was;a.up=whole?up:was+(up-was)*leadGive(up-was,0)
 }
 // Turning by key or stick is no guess. The part of it that falls after the
 // last tick is done at once, and the next tick turns by what is left of it.
@@ -348,10 +353,10 @@ function walkStep(s,input){
   if(a.steps)a.steps.hang=floor-a.steps.line
  }else a.steps=null
  const kept=!!(s.scramble||climb||a.tread||a.steps?.active)
- if(!continuous)a.on=null
+ if(!continuous)a.on=a.up=null
  leadOn(a,s,input,.12+.25*Math.max(0,s.jump||0))
  a.ahead0=continuous&&a.ahead!=null?a.ahead:kept?0:1
- a.ahead=kept?Math.max(0,a.ahead0-leadStep):Math.min(1,a.ahead0+leadStep)
+ a.ahead=kept?Math.max(0,a.ahead0-Math.min(leadStep,.004/Math.max(1e-9,Math.hypot(...a.on)))):Math.min(1,a.ahead0+leadBack)
 }
 // The knees give as the boots land, then straighten. A small hop barely
 // shows and a long fall sinks deep. Only the lens moves, never the aim.
@@ -376,7 +381,10 @@ function walkingView(s){
  q.lat=mix(a.lat,s.lat,t)+mix(a.on0[1],a.on[1],t)*ahead/R
  q.lon=mix(a.lon,s.lon,t)+mix(a.on0[0],a.on[0],t)*ahead/(R*Math.cos(s.lat))
  q.yaw=s.yaw-a.du*(1-f);q.tilt=s.tilt-a.dv*(1-f)
- q.jump=on?s.jump+rise*on:mix(a.height,s.jump,v);q.crouch=mix(a.crouch,s.crouch||0,f)
+ // On the ground and over it the height leads by `up`, never into the ground.
+ const near=!s.rover&&!a.air&&!a.leap&&Number.isFinite(a.floor)&&s.feet===a.feet,base=mix(a.height,s.jump,t)
+ const up=near?Math.max(mix(a.up0,a.up,t)*ahead,flying?-base:-1):0
+ q.jump=near?base:on?s.jump+rise*on:mix(a.height,s.jump,v);q.crouch=mix(a.crouch,s.crouch||0,f)
  if(on&&a.air&&s.feet==null&&typeof alpine!=='undefined'&&alpine.height)q.jump+=alpine.height(s)-alpine.height(q)
  if(flying)q.jump=Math.max(0,q.jump)
  q.time=s.time-(1-f)*DT
@@ -386,7 +394,7 @@ function walkingView(s){
  const p=view(q)
  // The interpolated chart position can straddle the cell boundary even
  // when neither endpoint had an explicit floor.
- if(Number.isFinite(a.floor)&&s.feet===a.feet)p.h+=a.floor-walkFloor(p)-(on?a.lag+(a.lag-a.offset+floor)*on:mix(a.offset,a.lag,v))
+ if(Number.isFinite(a.floor)&&s.feet===a.feet)p.h+=a.floor-walkFloor(p)-(near?mix(a.offset,a.lag,t)-up:on?a.lag+(a.lag-a.offset+floor)*on:mix(a.offset,a.lag,v))
  if(s.rover&&a.heave)p.h-=a.heave*(1-v)
  if(a.tread&&s.feet===a.feet)p.tread=a.tread
  else if(a.steps?.active&&s.feet===a.feet){
