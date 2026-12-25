@@ -196,7 +196,7 @@ void drawHand(const Hand &h,const HandLook &o,int kind=-1){
  imprint::Taking taking(kind);
  if(kind>=0&&!farRig&&imprint::known(kind)&&!imprint::open)palmistry(h,o,kind);
  const Make make=o.make;const V side=h.t;const float s=h.size;
- Coat c=o.coat;c.grows=BARE;
+ Coat c=o.coat;c.grows=BARE;c.broken*=1-h.open;
  // The wind keeps an open hand clear: bare rock shows how it lies, snow hides it.
  c.snow*=1-.92f*h.open;
  if(make==CLIFF||make==PAW){

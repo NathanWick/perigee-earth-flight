@@ -41,7 +41,7 @@ const giants=(()=>{
   gaits=new Float32Array(m.memory.buffer,m.gaitData(),144)
   shapes=new Float32Array(m.memory.buffer,m.shapeData(),12*96)
   acts=new Float32Array(m.memory.buffer,m.actData(),192)
-  for(let i=0;i<4;i++){const b=new Float32Array(m.memory.buffer,m.titanBuild(i),43);bodiesOf[i]={hinge:b[40],stance:b[41],hind:b[42],headX:b[35]+b[38]*Math.sin(b[37]),headZ:b[36]+b[38]*Math.cos(b[37]),shoulder:[...b.subarray(12,15)],arm:Math.hypot(b[15]-b[12],b[16]-b[13],b[17]-b[14])+Math.hypot(b[18]-b[15],b[19]-b[16],b[20]-b[17])}}
+  for(let i=0;i<4;i++){const b=new Float32Array(m.memory.buffer,m.titanBuild(i),43);bodiesOf[i]={hinge:b[40],low:2*b[39]+40,stance:b[41],hind:b[42],headX:b[35]+b[38]*Math.sin(b[37]),headZ:b[36]+b[38]*Math.cos(b[37]),shoulder:[...b.subarray(12,15)],arm:Math.hypot(b[15]-b[12],b[16]-b[13],b[17]-b[14])+Math.hypot(b[18]-b[15],b[19]-b[16],b[20]-b[17])}}
   poseIn=new Float32Array(m.memory.buffer,m.titanPose(),16)
   soleData=new Float32Array(m.memory.buffer,m.soleData(),192)
   feetData=new Float32Array(m.memory.buffer,m.footData(),144)
@@ -638,7 +638,7 @@ const giants=(()=>{
   }else{
    const away=wrap(Math.atan2(y-o.y,x-o.x)-o.yaw),near=o.hp&&o.d<2600*o.k&&Math.abs(away)<1.5
    // It keeps half an eye on whoever stands down there, so its face shows.
-   if(near&&!o.palm&&!P.bend){const w=smooth(-.5,.1,Math.sin(t*.13+o.seed));want=Math.max(-.62,Math.min(.62,away))*w;bow=(small(o)?.1:.12+.34*smooth(2600,900,o.d/o.k))*w}
+   if(near&&!o.palm&&!P.bend){const w=smooth(-.5,.1,Math.sin(t*.13+o.seed));want=Math.max(-.62,Math.min(.62,away))*w;bow=(small(o)?.1:.15+.5*smooth(2600,700,o.d/o.k))*w}
   }
   const u=1-Math.exp(-Math.min(.5,Math.max(0,t-(o.gazed??t)))*quick)
   o.gaze=mix(o.gaze||0,want,u);o.bow=mix(o.bow||0,bow,u);o.focus=mix(o.focus||0,+!!aim,u);o.gazed=t
@@ -1101,7 +1101,7 @@ const giants=(()=>{
   const q=o.palm;if(!q||t<q.lower&&q.rose==null)return null
   const away=since(q.off,5,t),rest=since(q.lower,LOWER,t)*(1-since(q.rise,RISE,t))*(1-away)
   const w=(q.rose==null?since(q.lower,2.6,t):1)*(1-since(q.off+2,4,t))
-  const {shoulder,headX,headZ}=bodiesOf[o.kind],bob=(o.row?.[10]||0)*.47,face=[Math.max(372,headX+205),-150,headZ-120+bob],carry=[245,-Math.max(330,shoulder[1]+118),shoulder[2]+32+bob],hang=[250,-330,shoulder[2]*.62]
+  const {shoulder,headX,headZ}=bodiesOf[o.kind],bob=(o.row?.[10]||0)*.47,face=[Math.max(372,headX+216),-150,headZ-120+bob],carry=[245,-Math.max(330,shoulder[1]+118),shoulder[2]+32+bob],hang=[250,-330,shoulder[2]*.62]
   const air=q.rose==null?hang:face.map((v,i)=>mix(v,carry[i],since(q.rose+RISE+GAZE,9,t)))
   let p=air,ahead=0,side=0
   if(rest>0){

@@ -51,16 +51,16 @@ constexpr Build builds[4]={
  // Cairn walks like an ape: short legs, long heavy arms, its head low
  // between two mountains.
  {{-22,132,372},168,142,-8,88,{140,128,104,112,104},
-  {-20,330,690},{20,420,440},{96,392,196},.8f,.7f,.3f,{138,112,92,132,100},360,-40,720,160,215,124,
-  66,772,.78f,196,170,350,178,0},
+  {-20,330,690},{20,420,440},{96,392,196},.8f,.7f,.3f,{138,112,92,132,100},360,-44,700,160,204,122,
+  84,772,.74f,222,170,350,178,0},
  // Vesper has the body of a herd animal behind its own, on two more legs.
  {{-30,112,452},206,176,-8,92,{122,108,72,80,66},
   {16,206,778},{54,294,560},{112,300,352},.8f,.8f,.7f,{112,98,64,78,52},440,-60,770,140,185,106,
   44,842,.80f,236,190,430,151,500},
  // Beacon is all height: long legs, a narrow waist, a great head.
  {{-18,82,556},262,226,0,78,{58,54,46,52,58},
-  {-20,212,866},{-20,254,614},{58,264,372},.7f,.8f,.6f,{54,48,40,56,58},520,-24,850,95,150,136,
-  -6,912,.18f,172,204,535,116,0},
+  {-20,212,866},{-20,254,614},{58,264,372},.7f,.8f,.6f,{54,48,40,56,58},520,-24,850,106,150,136,
+  -2,926,.16f,172,204,535,116,0},
  // Bellwether is a bell on two stout legs.
  {{-14,118,352},156,134,0,78,{88,84,60,76,86},
   {-10,268,650},{-6,338,436},{70,330,228},.8f,.8f,.6f,{68,62,46,64,68},410,-14,640,215,175,128,
@@ -161,10 +161,10 @@ void eyes(V at,float wide,float high,float out,V glow,float lid,float keen){
   V e=at+axisY*(a*out)+axisX*(7*keen);
   if(keen>.02f){
    glow=mix(glow,V{255,236,190},.12f*keen);
-   beam(e+axisX*9,e+axisX*14.5f,wide*.30f*keen*lid,wide*.20f*keen*lid,rgb(0x070505),8);
+   jewel(e+axisX*15,{5,wide*.24f*keen*lid,wide*.24f*keen*lid},rgb(0x070505),wide>10?12:8);
   }
-  jewel(e,{13,wide,2+high*lid},glow,8);
-  jewel(e+axisX*7+axisY*(a*-3),{7,wide*.44f,1+high*.62f*lid},mix(glow,V{255,255,255},.72f),7);
+  jewel(e,{mn(13,wide*.7f),wide,2+high*lid},glow,wide>10?14:8);
+  jewel(e+axisX*8+axisY*(a*-3*(1-keen)),{wide>10?10.f:7.f,wide*.5f,1+high*.62f*lid},mix(glow,V{255,255,255},.72f),wide>10?14:7);
  }
 }
 // Lengths of the neck with a gap or a fold between them. `part` draws one from
@@ -192,7 +192,7 @@ void cairn(Stance &s){
   Girth g=buildOf(s).arm;if(a>0){g.lower*=1.12f;g.end*=1.1f;}
   limbSkin(s.id,r.a,r.b,r.c,g,axisX,upperOf(a),own);
   int from=count;
-  own.salt=53;own.grows=BARE;{HandLook look={CLIFF,own,rock.dark,rock.dark};drawHand(h,look,open?0:-1);}
+  own.salt=53;own.grows=BARE;own.broken=.8f;{HandLook look={CLIFF,own,rock.dark,rock.dark};drawHand(h,look,open?0:-1);}
   bind(s.id,from,Bone(upperOf(a)+1),r.b,pitchOf(r.b,r.c));
  };
  if(s.part){Torso bent(s.id);return arm(s.part==2?1:-1);}
@@ -282,7 +282,8 @@ void cairn(Stance &s){
   V last={};float was=0;
   for(int n=0;n<=16;n++){
    float f=n/16.f,flow=.72f+.28f*noise(n*.55f-age*1.15f,j*9.f);
-   V p=pos(x+lean*.7f+22*root(f)+6*sin1(f*5+j),y+4*sin1(f*7+age*.6f),top-len*f);
+   // Water falls straight down, also from a body that bows.
+   V p=pos(x+lean*.7f+22*root(f)+6*sin1(f*5+j),y+4*sin1(f*7+age*.6f),top)-V{0,0,1}*(k*len*f);
    float w=(2+6*f)*(.8f+.2f*flow);
    if(n){
     U ink=(tint(mix(rgb(0xe9f6ff),rgb(0xb9d3e2),f)*(.82f+.18f*flow),.80f)&0xffffff)|0x6000000,lo=(ink&0xffffff)|U(mx(1,6*(1-f*.9f)))<<24;
@@ -327,14 +328,14 @@ void vesper(Stance &s){
   footSkin(s.id,pad,ankle,Bone(thighOf(i)+2),own,true,bone.main*.6f);
  }
  // The long back behind it: a barrel that hangs between two pairs of hips.
- {const Build &o=builds[1];const float *g=gaits[s.id],low=g[8],rear=.35f*low+feet[s.id][10],y=.6f*g[0];int from=count;Coat back=mane;back.salt=9;back.dense=.52f;back.tall=92;
+ {const Build &o=builds[1];const float *g=gaits[s.id],low=g[8],rear=.35f*low+feet[s.id][10],y=.6f*g[0];int from=count;Coat back=mane;back.salt=9;back.dense=.40f;back.tall=104;
   auto on=[&](float u,float z,float w,float d){const float x=mix(g[10],-o.hind+.25f*g[10],u);return Ring{pos(x-(u<0?u*-60:0),mix(g[0],y,sat(u)),z+mix(low,rear,sat(u))+bob*.4f),w,d};};
   Ring barrel[]={on(1.36f,430,0,0),on(1.32f,432,62,60),on(1.18f,446,122,116),on(1,456,146,132),on(.78f,440,150,136),on(.5f,424,160,146),on(.24f,440,158,148),on(.02f,470,140,132),on(-.2f,488,90,84),on(-.24f,488,0,0)};
-  skin(barrel,10,axisY,36,44,back);
+  skin(barrel,10,axisY,32,36,back);
   // A ridge of long hair down the spine.
-  Coat crest=mane;crest.salt=12;crest.dense=.9f;crest.tall=120;crest.rough=10;
+  Coat crest=mane;crest.salt=12;crest.dense=.7f;crest.tall=126;crest.rough=10;
   Ring ridge[]={on(1.30f,474,18,16),on(1.1f,548,48,40),on(.78f,552,50,42),on(.5f,546,54,44),on(.2f,572,60,46),on(.02f,600,46,40)};
-  if(!farRig)skin(ridge,6,axisY,16,26,crest);
+  if(!farRig)skin(ridge,6,axisY,12,20,crest);
   bind(s.id,from,THIGH_R,pos(0,0,bob*.4f));}
  Torso bent(s.id);
  int from=count;
@@ -658,7 +659,7 @@ void bellwether(Stance &s){
  for(int a=-1;a<=1;a+=2){
   V e=head+axisX*49+axisY*(a*28)-axisZ*2;
   jewel(e,{5,20,3+25*lid},flame*.8f,14);jewel(e+axisX*4-axisZ*5,{3,9,2+11*lid},mix(flame,V{255,250,232},.7f),8);
-{const float keen=acts[id][14];if(keen>.02f)beam(e+axisX*6-axisZ*2,e+axisX*10-axisZ*2,8*keen*mx(lid,.4f),6*keen*mx(lid,.4f),rgb(0x070505),10);}
+{const float keen=acts[id][14];if(keen>.02f)jewel(e+axisX*8-axisZ*4,{3,6.5f*keen*mx(lid,.4f),7.5f*keen*mx(lid,.4f)},rgb(0x070505),12);}
   beam(e+axisX*10-axisY*20+axisZ*26,e+axisX*10+axisY*20+axisZ*26,6,6,iron,6);
  }
  constexpr float roof[][2]={{40,0},{42,98},{50,106},{58,100},{72,78},{92,62},{116,46},{136,24},{146,0}};

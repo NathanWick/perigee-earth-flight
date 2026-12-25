@@ -45,7 +45,9 @@ for(let type=0;type<3;type++){
  assert(peak>50&&peak<72&&air>150&&air<220&&jumps===1)
  assert(err<.005&&roll>.03&&sideways>.01&&contacts>1600&&shake>.37)
  // 114 s of travel. That is under 90 height queries a second.
- assert(end-start>14&&end-start<22&&q-q0<10000)
+ // One on four legs takes twice as many steps.
+ const pairs=o.rig.legs.length/2
+ assert(end-start>14*pairs&&end-start<22*pairs&&q-q0<10000*pairs)
 }
 `)
 run(m,c,$,{body:stub(),createElement:stub},stub(),assert,wasm,()=>[steps,queries])

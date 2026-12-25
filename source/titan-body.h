@@ -119,11 +119,12 @@ void lock(V p,V n,V down,U seedOf,const Coat &c){
  float swing=(sin1(age*(.55f+.2f*f)+f*9+p.z*.004f)*.10f)*len;
  V fall=norm(norm(mix(down,axisZ*(-1/k),.45f))+n*.36f);
  // On top of a shoulder it lies down along the skin instead of growing into it.
- if(const float into=dot(fall,n);into<.1f)fall=norm(fall-n*(into-.1f)+(n-axisZ*(dot(n,axisZ)/(k*k)))*.5f);
+ const float top=sat(dot(n,axisZ)/k);
+ if(const float into=dot(fall,n);into<.04f)fall=norm(fall-n*(into-.04f)+(n-axisZ*(dot(n,axisZ)/(k*k)))*.5f);
  const V side=norm(cross(fall,n));
  // Two or three strands, so its edge is ragged and not one big tooth.
  for(int i=0;i<3;i++){
- V a=p+n*(k*3)+side*(k*w*(i-1)*1.25f),m=a+fall*(k*len*.55f)+n*(k*len*.13f)+side*(k*swing*.4f),b=m-axisZ*(len*(.34f+.34f*rand1(seedOf+i*11)))+side*(k*(swing+w*(i-1)*.8f));
+ V a=p+n*(k*3)+side*(k*w*(i-1)*1.25f),m=a+fall*(k*len*.55f)+n*(k*len*(.13f-.12f*top))+side*(k*swing*.4f),b=m-axisZ*(len*(1-.7f*top)*(.34f+.34f*rand1(seedOf+i*11)))+side*(k*(swing+w*(i-1)*.8f));
  V ink=mix(c.main,c.tip,.15f+.7f*rand1(seedOf+5+i));float l=sat(dot(n,sun)*.62f+.34f+n.z*.2f);
  U root0=tint(c.dark,l*.8f),mid=tint(ink*.8f,l),end=tint(ink*1.12f,l);
  V A=modelCam(a-side*(k*w*.3f)),B=modelCam(a+side*(k*w*.3f)),C=modelCam(m-side*(k*w*.8f)),D=modelCam(m+side*(k*w*.8f)),E=modelCam(b);
@@ -172,7 +173,9 @@ void skin(const Ring *r,int n,V side,int around,int along,const Coat &c){
     // Fractured blocks between deep joints, with ledges along the strata.
     float block=crease(p*(1/118.f)),joint=crease(p*V{1/63.f,1/63.f,1/41.f}+V{9,4,2});
     float ledge=p.z/47+1.9f*noise3(p*(1/160.f));ledge-=fl(ledge);
-    lift=(.95f*block+.52f*joint+.42f*sm(.12f,.86f,ledge)*(1-sm(.9f,1,ledge))-.98f);
+    // Some blocks stand out whole and others fell away long ago.
+    float shelf=noise3(p*V{1/86.f,1/86.f,1/58.f}+V{3,11,5})*4;shelf=(fl(shelf)+sm(.36f,.64f,shelf-fl(shelf)))*.25f;
+    lift=(.95f*block+.52f*joint+1.15f*(shelf-.5f)+.42f*sm(.12f,.86f,ledge)*(1-sm(.9f,1,ledge))-.98f);
     open=sat(.32f+1.05f*block*joint+.34f*ledge);
    }else if(c.kind==HIDE){
     // Heavy folds across the limb and long muscle beneath them.
@@ -200,7 +203,7 @@ void skin(const Ring *r,int n,V side,int around,int along,const Coat &c){
     col=mix(col,c.cap,bed);open=mix(open,1,bed*.7f);
    }
    if(c.grows&&gpu&&!farRig&&params[144]!=2&&q<around&&dot(out,out)>k*k*400){
-    U n=seed(j*37+c.salt*5,q+n0);float chance=rand1(n);
+    U n=seed(j*37+c.salt*5,q+n0);float chance=rand1(n)/mn(1,cut*cut); // as many on a finer skin
     if(c.grows==PINES){if(nrm.z>.52f&&chance<c.dense)pines(at[j][q],n,c);}
     else if(chance<c.dense){int e=j?j:1;V run=norm(heart[e]-heart[e-1]);if(run.z>0)run=run*-1;lock(at[j][q]+(at[j][m]-at[j][l])*(.4f*(rand1(n+2)-.5f)),nrm,run,n,c);}
    }

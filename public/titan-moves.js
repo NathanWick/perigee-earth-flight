@@ -145,12 +145,16 @@ globalThis.titanMoves=(()=>{
   const d=Math.cos(g[11]),e=Math.sin(g[11]),c=Math.cos(g[9]),s=Math.sin(g[9]),X=x*d+y*e
   return [X*c-z*s,y*d-x*e,z*c+X*s]
  }
+ // One with low hips is near the ground already and bends down less.
+ const near=body=>Math.min(1,squat(body)**3)
  // How deep it must bow and squat for a hand to get to a place.
  function stoop(body,side,at,twist){
   let best={q:0,d:Infinity}
   for(let q=0;q<=1.001;q+=.04){
    const g=Object.assign([0,0,0,0,0,0,0,0,-190*q*squat(body),1.25*q,-34*q,twist],{hinge:body.hinge}),p=carry(g,body.shoulder[0],side*body.shoulder[1],body.shoulder[2])
    const d=Math.hypot(p[0]-at[0],p[1]-at[1],p[2]-at[2])
+   // A head never goes into the ground, so a long arm does the rest.
+   if(q&&carry(g,body.headX+90,0,body.headZ)[2]<body.low)return best.q
    if(d<=.96*body.arm)return q
    if(d<best.d)best={q,d}
   }
@@ -179,14 +183,14 @@ globalThis.titanMoves=(()=>{
  const act={
   // Down it comes to look: hips low, chest between the knees, hands on the
   // ground on either side of you, the head last and closest.
-  look(P,u,{q,floor}){
-   P.bend+=1.07*q;P.drop+=232*q;P.back-=66*q
+  look(P,u,{q,floor,body}){
+   const n=near(body)*q;P.bend+=1.07*n;P.drop+=232*n;P.back-=66*n
    for(const side of [1,-1]){const w=ease(.15,.8,q);hold(P,side,[mix(120,235,q),side*mix(330,376,q),mix(420,floor(235,side*376)+52,ease(.2,.95,q))],w,.18,1)}
   },
   // Down on one knee and one hand, while the open right hand goes to the ground.
   // giants.js places that hand.
-  lay(P,u,{q,floor}){
-   P.bend+=1.0*q;P.drop+=226*q;P.back-=52*q;P.twist-=.06*q
+  lay(P,u,{q,floor,body}){
+   const n=near(body)*q;P.bend+=n;P.drop+=226*n;P.back-=52*n;P.twist-=.06*q
    const w=ease(.15,.8,q);hold(P,1,[mix(120,225,q),mix(330,372,q),mix(420,floor(225,372)+52,ease(.2,.95,q))],w,.18,1)
   },
   guard(P,u,{q,body}){

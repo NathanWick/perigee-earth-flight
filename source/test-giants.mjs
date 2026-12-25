@@ -234,7 +234,7 @@ for(const kind of [0,1,2,3]){
  restart();const o=giants.actor(1,[-600,1500,1.04,-1.2,kind,era]);let low=Infinity,seen=0
  observe(era+.1,era+75,t=>{
   const w=giants.whereabouts(o,t)
-  if(w.standing&&o.posture.bend>1){low=Math.min(low,o.eye[2]-c[21]);seen=Math.max(seen,t);assert(angle(Math.atan2(y-o.y,x-o.x)-o.yaw)<.55,'it faces the player');assert(o.d>560&&o.d<850,'at arm’s length: '+o.d)}
+  if(w.standing&&o.posture.bend>.55){low=Math.min(low,o.eye[2]-c[21]);seen=Math.max(seen,t);assert(angle(Math.atan2(y-o.y,x-o.x)-o.yaw)<.55,'it faces the player');assert(o.d>560&&o.d<850,'at arm’s length: '+o.d)}
  })
  assert.equal(posts.filter(a=>a[1]===14&&a[3]===0).length,1,'it notices once');assert(seen&&low<900*o.k,o.name+' bows its head: '+low)
  assert.equal(hurt,0,'looking harms nobody')
@@ -357,14 +357,17 @@ console.log('Four Titans lay a hand down, lift whoever walks on, and set them do
 trail.rifle=true
 // However it bows and turns, its head and neck stay clear of its chest.
 for(let k=0;k<4;k++){
- s=home();s.time=era+=1000;giants.actors.clear();put(0,0);const o=calm(giants.actor(1,[-600,1500,1,-1.2,k,s.time]));drawn=false;let least=Infinity
+ s=home();s.time=era+=1000;giants.actors.clear();put(0,0);const o=calm(giants.actor(1,[-600,1500,1,-1.2,k,s.time]));drawn=false;let least=Infinity,turn=0
  for(const bow of [0,.3,.6,.9,1.2])for(const gaze of [-1.1,-.6,0,.6,1.1]){
-  s.time=era+40;o.bow=bow;o.gaze=gaze;o.gazed=s.time;giants.pose(o,s.time);frame(s.time)
+  s.time=era+40+turn++*.5;o.bow=bow;o.gaze=gaze;o.gazed=s.time;giants.pose(o,s.time);frame(s.time)
   const b=new Float32Array(m.memory.buffer,m.titanBones(0),1+9*20),at=i=>b.slice(1+9*i,10+9*i)
   const chest=at(0),head=at(2);assert.equal(head[8],1)
-  for(let u=0;u<=1;u+=.25)for(let v=0;v<=1;v+=.05){
-   const p=[0,1,2].map(i=>head[i]+u*(head[3+i]-head[i])),h=[0,1,2].map(i=>chest[i]+v*(chest[3+i]-chest[i]))
-   least=Math.min(least,Math.hypot(...p.map((n,i)=>n-h[i]))-(head[6]+u*(head[7]-head[6]))-(chest[6]+v*(chest[7]-chest[6])))
+  // The chest ends in a flat top, which its shape for collisions rounds off.
+  const axis=[0,1,2].map(i=>chest[3+i]-chest[i]),tall=Math.hypot(...axis)
+  for(let u=0;u<=1;u+=.25){
+   const p=[0,1,2].map(i=>head[i]+u*(head[3+i]-head[i])-chest[i]),along=p.reduce((n,v,i)=>n+v*axis[i]/tall,0),wide=Math.sqrt(Math.max(0,Math.hypot(...p)**2-along*along))
+   const v=Math.max(0,Math.min(1,along/tall)),over=Math.max(0,along-tall-45),beside=wide-chest[6]-v*(chest[7]-chest[6]),skull=head[6]+u*(head[7]-head[6])
+   least=Math.min(least,(over>0?Math.hypot(over,Math.max(0,beside)):beside)-skull)
   }
  }
  console.log('Clearance of head and chest',o.name,least.toFixed(0)+' m');assert(least>0,o.name+' head in its chest '+least)
