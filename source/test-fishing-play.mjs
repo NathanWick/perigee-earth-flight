@@ -37,7 +37,7 @@ await p.evaluate(()=>{
  s.lat=HOME_LAT+best[1]/R;s.lon=HOME_LON+best[0]/(R*Math.cos(HOME_LAT));s.yaw=Math.atan2(q.x-best[0],q.y-best[1]);s.tilt=-.12
 })
 await p.waitForTimeout(1800)
-if(hands==='keys'){await p.keyboard.press('Shift+Digit3')}
+if(hands==='keys'){await p.keyboard.press('Shift+Digit4')}
 else await p.evaluate('trail.select(19)')
 await p.waitForTimeout(700);assert(await p.evaluate('trail.rod'),'the rod is out')
 let caught=0

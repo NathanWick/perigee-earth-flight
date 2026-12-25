@@ -2080,8 +2080,8 @@ window.onkeydown=e=>{
     (e.code==='KeyG'&&globalThis.cargo?.grab?.()))){e.preventDefault();return}
  }
  if(['petName','wildSearch','worldName'].includes(e.target.id)&&e.code!=='Escape')return
- if(started&&!paused&&!panel&&s.walk&&e.shiftKey&&/^Digit[123]$/.test(e.code)&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
-  e.preventDefault();if(!e.repeat)trail.select({Digit1:15,Digit2:17,Digit3:19}[e.code])
+ if(started&&!paused&&!panel&&s.walk&&e.shiftKey&&/^Digit[124]$/.test(e.code)&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
+  e.preventDefault();if(!e.repeat)trail.select({Digit1:15,Digit2:17,Digit4:19}[e.code])
   return
  }
  if(started&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!e.shiftKey&&!paused&&!panel&&(!e.repeat&&globalThis.tripGuide?.key(e.code)||buggy.levelKey?.(e.code,e.repeat))){e.preventDefault();return}

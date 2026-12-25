@@ -127,7 +127,7 @@ function lessonList(){
    {say:'Put the seeds away with {B|Esc|Done}',done:()=>!garden.walking}
   ],end:'{LT + right stick|Q|The seed dial} has more kinds. Come back when they are grown and harvest them the same way'},
   {id:'fish',name:'Catch a fish',note:'Cast, hook and reel in',icon:'water',steps:[
-   tool('fishing rod','Shift + 3',()=>trail.rod),
+   tool('fishing rod','Shift + 4',()=>trail.rod),
    {say:'Look out over a pond, a river or the sea. Hold {RT|Click|Cast}, and let go when the ring lies on open water',done:b=>b.saw('cast')},
    {say:'Wait. When the float goes under, press {RT|Click|Hook}',tip:()=>globalThis.fishing?.state==='ready'?'Cast again: hold {RT|Click|Cast} and let go':'',done:b=>b.saw('hooked')},
    {say:'Hold {RT|Click|Reel} to pull it in. Let go while it runs, before the bar turns red',tip:()=>globalThis.fishing?.state==='ready'?'It got away. Cast again and hook another':'',done:b=>b.saw('landed')}

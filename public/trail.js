@@ -1387,8 +1387,8 @@ const trail=(()=>{
    return
   }
   if(i===19){
-   const b=html('button','tool19',tray,'<svg viewBox="0 0 32 32" stroke-linejoin="round"><path d="M4 28 27 3" fill="none" stroke="#c67e35" stroke-width="2.400" stroke-linecap="round"/><path d="M27 3q3 8 1 15" fill="none" stroke="#e9f3f2" stroke-width="1.200"/><circle cx="11" cy="23" r="3" fill="#ffcb87" stroke="#8a5a24"/><circle cx="28" cy="20" r="2.600" fill="#e2342a" stroke="#fff"/></svg><small>⇧3</small>')
-   b.title='Fishing rod · Shift + 3';b.setAttribute('aria-label','Fishing rod');b.onclick=()=>pick(i)
+   const b=html('button','tool19',tray,'<svg viewBox="0 0 32 32" stroke-linejoin="round"><path d="M4 28 27 3" fill="none" stroke="#c67e35" stroke-width="2.400" stroke-linecap="round"/><path d="M27 3q3 8 1 15" fill="none" stroke="#e9f3f2" stroke-width="1.200"/><circle cx="11" cy="23" r="3" fill="#ffcb87" stroke="#8a5a24"/><circle cx="28" cy="20" r="2.600" fill="#e2342a" stroke="#fff"/></svg><small>⇧4</small>')
+   b.title='Fishing rod · Shift + 4';b.setAttribute('aria-label','Fishing rod');b.onclick=()=>pick(i)
    return
   }
   if(i===14){
