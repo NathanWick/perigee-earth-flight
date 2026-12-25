@@ -30,7 +30,7 @@ struct Agent{
  short type; // Its kind, for reserves and rules.
  float denUntil;bool fedUp; // Fed and watered: heads for shelter and stays there.
  double denX,denY;bool denKnown;
- float want[11];bool planned; // How much each mission matters right now.
+ float want[11];bool planned;int drive; // How much each mission matters right now, and the one it follows.
  float courtUntil; // Beside a female, or facing another male for her.
  U carrion; // The body it is eating from.
  bool aloft,perched; // On its path through the sky, or on its branch.
@@ -48,11 +48,11 @@ bool smellsFood[sizeof(lives::all)/sizeof(*lives::all)];
 // Reserves last about a day. Seconds here are clock seconds at normal
 // speed. The census accounts for an accelerated calendar.
 constexpr float thirstRate=.4f/86400,hungerRate=.45f/86400;
+#include "drives.h"
 #include "motives.h"
 float random(Agent &o){return rand1(o.id+(++o.serial)*0x9e3779b9u);}
 bool hungry(const Agent &o);
 namespace thirst{bool pasture(double,double,int);}
-namespace bouts{}
 #include "bouts.h"
 // A drink lasts a day. Where water is a short walk away it tops up a few
 // times an hour, and what is short depends on its legs.
@@ -470,6 +470,10 @@ float regroupRange(Form form,bool young,float k){
   default:return 7.7f+k;
  }
 }
+// What it is used to: the sociable keep closer than their kind, loners farther.
+float comfort(const Agent &o,int t,bool young,float k){
+ return regroupRange(all[t].form,young,k)*(1.5f-drives::nature(o.id,t,natures::social));
+}
 #include "waterholes.h"
 // Only settled, deceased bodies in the local scene are reported. The
 // player can carry them away or revive a patient without leaving a lure.
@@ -702,119 +706,306 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
   o.diet=s.prey?5:0;o.preyType=s.prey?s.prey->t:-1;
   if(s.prey){o.foodX=s.prey->x;o.foodY=s.prey->y;o.foodRange=dist(o.x-o.foodX,o.y-o.foodY);}
  }
+ // What it could do now, and how much each matters to this animal. Facts go in
+ // as needs from 0 to 1, drives.h weighs them, and the strongest drive that
+ // finds something to do decides. A game's rules and the ones that somebody put
+ // into its list (urges.js) are weighed on the same scale.
+ namespace n=natures;
+ auto &w=o.want;for(float &v:w)v=0;
+ const bool courts=o.courtUntil>T,visiting=!water&&(air||dry(o)||o.action==Drink||o.action==SeekWater||
+  o.feeding||o.foodVisit&&o.action==Roam||hungry(o)&&o.thirst<.2f&&!smellsFood[t]);
+ const float together=s.friends?dist(s.avgX,s.avgY)/(comfort(o,t,young,k)*(!land?1:waiting&&(o.action==Rest||o.action==Eat)?2.1f:1.4f)):0;
+ const bool spent=o.stamina<.18f||(o.action==Chase&&(!s.prey||s.prey->id!=o.quarry||T>=o.winded||!ready||o.stamina<=.29f));
+ auto weigh=[&](int d,float need){return drives::weigh(o.id,t,d,need);};
  {
-  // Weigh every mission. The order of the decisions below follows these.
-  auto &w=o.want;for(float &v:w)v=0;
-  w[motives::Safety]=alarm||canEcho||o.action==Flee?.9f+.1f*s.threat:s.watching<1e5f?.35f:T<o.safe?.3f:0;
-  w[motives::Water]=!water?(dry(o)?mx(.6f,thirstOf(o)):.8f*o.thirst):0;
-  w[motives::Food]=motives::aggression(t)<=0&&hunter?0:hungry(o)?mx(.58f,hungerOf(o))+(ready?.12f:0):ready?.45f:.7f*felt(o);
-  w[motives::Shelter]=bad&&!water?.8f:T<o.denUntil?.56f:toHome>leash?.5f:0;
-  w[motives::Defend]=roused?.92f:o.action==Rival||o.action==Charge&&!raging?.75f:s.rival?.25f:0;
-  w[motives::Company]=s.friends?mn(.6f,.2f*dist(s.avgX,s.avgY)/regroupRange(all[t].form,young,k)*(young?2:1)):0;
-  w[motives::Rally]=urge?urge->rank:call?toHome>12?.7f:.3f:0;
-  w[motives::People]=raging||!roused&&o.chargeUntil>T?.85f:0;
-  w[motives::Rest]=mx(.45f*r.rest,o.stamina<.3f||o.action==Recover?.55f:0);
-  w[motives::Look]=.12f+.2f*watchful(o,t);
-  const bool courts=o.courtUntil>T;
-  w[motives::Mate]=!s.mate?0:o.action==Rival&&courts?.8f:courts?.55f:.4f;
-  if(o.action==Rival&&courts)w[motives::Defend]=0;
+  using namespace motives;
+  // Danger that is only seen far off is worth a look, not a flight.
+  w[Safety]=alarm||canEcho?weigh(n::safety,mx(.2f,s.threat)):o.action==Flee?.75f:s.watching<1e5f?.35f:T<o.avoidUntil?.3f:0;
+  // A leap from a blow, or a hunter right behind it, leaves no choice.
+  if(s.hunted&&s.threat>.8f)w[Safety]=1;
+  w[Water]=water?0:dry(o)||o.action==Drink?weigh(n::water,mx(thirstOf(o),o.action==Drink?.5f:0)):.8f*o.thirst;
+  w[Food]=fierce<=0&&hunter?0:o.action==Feed?.97f:hungry(o)?weigh(n::food,mx(.5f,hungerOf(o)))+(ready?.1f:0):ready?.45f:o.feeding?.5f:.6f*felt(o);
+  w[Shelter]=bad&&!water?weigh(n::shelter,.75f):T<o.denUntil?weigh(n::shelter,.45f):toHome>leash?weigh(n::shelter,mn(.6f,.35f+.25f*(toHome-leash)/leash)):o.action==Home?.3f:0;
+  w[Defend]=roused?mx(.86f,weigh(n::defend,.92f)):o.action==Rival&&!courts||o.action==Charge&&!raging?.8f:s.rival?.25f:0;
+  w[Company]=s.friends?weigh(n::company,mn(1,.4f*together))*mn(1,together)*.85f:0;
+  w[Rally]=urge?urge->rank:call?toHome>12?.7f:.3f:0;
+  w[People]=raging||!roused&&o.chargeUntil>T?.9f:0;
+  w[motives::Rest]=o.stamina<.18f?.93f:spent?mx(.85f,w[Food]+.02f):o.stamina<.3f||o.action==Recover?.55f:mn(.5f,.45f*r.rest*(.5f+drives::kind(t).drives[n::rest][0]));
+  w[Look]=o.action==Sniff?.7f:mn(.34f,weigh(n::look,0));
+  w[Mate]=!s.mate?0:o.action==Rival&&courts?.8f:courts?.55f:weigh(n::mate,.2f)*.8f;
+  if(o.action==Rival&&courts)w[Defend]=0;
+  // It finishes what it is doing unless something matters clearly more.
+  if(o.drive>=0&&o.drive<Kinds&&w[o.drive]>.05f)w[o.drive]=mn(1,w[o.drive]+.06f);
   o.planned=true;
   if(!call&&!urge){o.denX=home.x;o.denY=home.y;o.denKnown=true;}
  }
- if(o.action==Feed&&social::feasting(o,k)){
-  o.look=angleOf(social::meal.y-o.y,social::meal.x-o.x);o.until=T+.6f;
- }else if(o.action==Feed){
-  retire(150);stop(Recover,2.5f);
- }else if(alarm||canEcho){
-  const auto escape=air||water||(young&&all[t].escape==Escape::stand)?Escape::run:all[t].escape;
-  const float threatRange=dist(s.tx-o.x,s.ty-o.y);
-  if(alarm&&escape==Escape::freeze){
-   // Tuck in and wait. It is slower than anything that wants it.
-   o.look=o.yaw;stop(Cover,2.4f+2*bold);o.safe=T+3;return;
-  }
-  if(alarm&&s.hunted&&escape==Escape::stand&&o.stamina>.3f&&o.condition<.5f&&(bold>.3f||s.friends>2)){
-   // Too big to bother running. Face the hunter, then drive it off.
-   o.look=angleOf(s.ty-o.y,s.tx-o.x);
-   if(threatRange<5+2*k){
-    goal(Charge,s.tx,s.ty,mn(6.2f,run),.5f);
-   }else stop(Watch,.8f);
-   return;
-  }
-  // Each animal commits to one escape bearing. Only direct danger refreshes
-  // the alarm. A herd cannot perpetually re-trigger itself via neighbours.
-  if(alarm||o.action!=Flee){
-   float dx=alarm?o.x-s.tx:s.alarmX,dy=alarm?o.y-s.ty:s.alarmY;
-   float a=angleOf(dy,dx)+(bold-.5f)*.74f;
-   // A hunter needs real distance. A footstep needs a few strides.
-   float leg=(alarm?s.hunted?15+12*s.threat:(3.4f+4.8f*s.threat)*sq(s.bolt):s.friends?6.f:2.65f)*mn(1.27f,mx(.41f,k));
-   if(air){
-    // Fan out a little, then hold the escape heading past the threat.
-    if(o.action==Flee&&waiting&&range>run&&cos1(a-o.yaw)>.36f)return;
-    leg=run*(alarm?6.1f:5.3f);
+ // Each drive's ways to act, the best first. False: nothing to do about it here.
+ auto flee=[&]{
+  if(alarm||canEcho){
+   const auto escape=air||water||(young&&all[t].escape==Escape::stand)?Escape::run:all[t].escape;
+   const float threatRange=dist(s.tx-o.x,s.ty-o.y);
+   if(alarm&&escape==Escape::freeze){
+    // Tuck in and wait. It is slower than anything that wants it.
+    o.look=o.yaw;stop(Cover,2.4f+2*bold);o.safe=T+3;return true;
    }
-   goal(Flee,o.x+leg*cos1(a)+s.spaceX,o.y+leg*sin1(a)+s.spaceY,
-    s.hunted&&!air&&!water?mx(run*.7f,flight(o,t,k)):run*(.62f+.38f*o.stamina),air?5.2f+.45f*bold:alarm?(s.hunted?3.4f:1.45f*s.bolt)+.45f*bold:1.04f);
-   if(s.hunted){o.avoidUntil=T+9+11*bold;o.settled=o.settled&&dist(o.bedX-s.tx,o.bedY-s.ty)>14;o.sips=0;}
-   o.safe=T+4.6f+bold*2;
+   if(alarm&&s.hunted&&escape==Escape::stand&&o.stamina>.3f&&o.condition<.5f&&(bold>.3f||s.friends>2)){
+    // Too big to bother running. Face the hunter, then drive it off.
+    o.look=angleOf(s.ty-o.y,s.tx-o.x);
+    if(threatRange<5+2*k){
+     goal(Charge,s.tx,s.ty,mn(6.2f,run),.5f);
+    }else stop(Watch,.8f);
+    return true;
+   }
+   // Each animal commits to one escape bearing. Only direct danger refreshes
+   // the alarm. A herd cannot perpetually re-trigger itself via neighbours.
+   if(alarm||o.action!=Flee){
+    float dx=alarm?o.x-s.tx:s.alarmX,dy=alarm?o.y-s.ty:s.alarmY;
+    float a=angleOf(dy,dx)+(bold-.5f)*.74f;
+    // A hunter needs real distance. A footstep needs a few strides.
+    float leg=(alarm?s.hunted?15+12*s.threat:(3.4f+4.8f*s.threat)*sq(s.bolt):s.friends?6.f:2.65f)*mn(1.27f,mx(.41f,k));
+    if(air){
+     // Fan out a little, then hold the escape heading past the threat.
+     if(o.action==Flee&&waiting&&range>run&&cos1(a-o.yaw)>.36f)return true;
+     leg=run*(alarm?6.1f:5.3f);
+    }
+    goal(Flee,o.x+leg*cos1(a)+s.spaceX,o.y+leg*sin1(a)+s.spaceY,
+     s.hunted&&!air&&!water?mx(run*.7f,flight(o,t,k)):run*(.62f+.38f*o.stamina),air?5.2f+.45f*bold:alarm?(s.hunted?3.4f:1.45f*s.bolt)+.45f*bold:1.04f);
+    if(s.hunted){o.avoidUntil=T+9+11*bold;o.settled=o.settled&&dist(o.bedX-s.tx,o.bedY-s.ty)>14;o.sips=0;}
+    o.safe=T+4.6f+bold*2;
+   }
+   return true;
   }
- }else if(o.action==Flee&&waiting&&range>.48f){
-  // Keep running past the first instant of safety.
-  if(all[t].escape==Escape::zigzag&&!air&&!water&&range>2){
-   // Jink from side to side about the escape bearing.
-   const float side=(int(fl(T*1.9f+rand1(o.id)))&1)?1:-1,a=angleOf(o.gy-o.y,o.gx-o.x)+side*.62f;
-   o.gx=o.x+range*cos1(a);o.gy=o.y+range*sin1(a);
+  if(o.action==Flee&&waiting&&range>.48f){
+   // Keep running past the first instant of safety.
+   if(all[t].escape==Escape::zigzag&&!air&&!water&&range>2){
+    // Jink from side to side about the escape bearing.
+    const float side=(int(fl(T*1.9f+rand1(o.id)))&1)?1:-1,a=angleOf(o.gy-o.y,o.gx-o.x)+side*.62f;
+    o.gx=o.x+range*cos1(a);o.gy=o.y+range*sin1(a);
+   }
+   return true;
   }
- }else if(roused){
-  // Between charges it holds its ground and faces them.
-  o.look=angleOf(o.foeY-o.y,o.foeX-o.x);stop(Watch,.6f);
- }else if(raging){
+  if(o.action==Flee){
+   if(air)return false;
+   o.look=o.yaw+(bold>.5f?1:-1)*1.38f;stop(Watch,land?2+2.5f*bold:.85f+bold);return true;
+  }
+  if(close&&land&&s.watching<1e5f&&o.action!=Chase&&o.action!=Stalk&&o.action!=Charge&&
+     o.action!=Rival&&o.action!=Drink&&!(o.action==Rest&&waiting&&s.watching>14)&&(T>=o.glanceAt||o.action==Watch&&waiting)){
+   // Lift the head and keep an eye on it. Then drift off, still grazing.
+   if(o.action==Watch&&waiting)o.look=angleOf(s.wy-o.y,s.wx-o.x);
+   else if(o.action!=Watch){
+    o.look=angleOf(s.wy-o.y,s.wx-o.x);stop(Watch,2.5f+3*random(o));
+   }else if(s.watching>14){
+    // Far enough. Back to what it was doing.
+    o.glanceAt=T+14+16*random(o);o.action=Roam;o.until=o.next=T;o.desire=0;
+   }else{
+    o.glanceAt=T+6+9*random(o);
+    float a=angleOf(o.y-s.wy,o.x-s.wx)+(random(o)-.5f)*1.2f;
+    goal(Roam,o.x+5*cos1(a),o.y+5*sin1(a),stroll*1.3f,3.4f);
+   }
+   return true;
+  }
+  if(land&&T<o.avoidUntil){
+   // Rest and look for a different drinking site here before returning.
+   if(!waiting||o.action==Flee){
+    const float a=o.yaw+1.4f*(random(o)-.5f);
+    if(random(o)<.5f)stop(Watch,3+4*random(o)),o.look=o.yaw;
+    else goal(Roam,o.x+6*cos1(a),o.y+6*sin1(a),stroll,2+6/stroll);
+   }
+   return true;
+  }
+  return false;
+ };
+ auto defend=[&]{
+  if(roused){
+   // Between charges it holds its ground and faces them.
+   o.look=angleOf(o.foeY-o.y,o.foeX-o.x);stop(Watch,.6f);return true;
+  }
+  if(o.action==Charge)return land&&!young&&social::visit(o,t,k,stroll,run);
+  return !young&&land&&o.stamina>.35f&&social::contest(o,t,home.id,k,run,s.rival,s.mate);
+ };
+ auto rage=[&]{
+  if(!raging)return false;
   // Run them down. A bump is a blow, and it backs off before the next.
   if(o.action!=Charge||!waiting||dist(hx-o.gx,hy-o.gy)>.8f)goal(Charge,hx,hy,mx(5.5f,pursuit(o,t,k)*(.7f+.3f*o.stamina)),1.2f);
   o.look=angleOf(hy-o.y,hx-o.x);o.next=T+.12f;
-  social::strike(o,t,k,hx,hy,stroll);
- }else if(urge&&urge->rank>=mx(mx(o.want[motives::Water],o.want[motives::Food]),o.want[motives::Shelter]*bad)){
-  // What it was told outweighs what it needs. Danger was dealt with above.
-  const float near=1.5f+k,a=rand1(o.id+67)*TAU,b=urge->kind==2?0:near*rand1(o.id+68);
-  const double u=home.x+b*cos1(a),v=home.y+b*sin1(a);
-  if(dist(u-o.x,v-o.y)>near+.6f){
-   if(!waiting||o.action!=Travel||dist(o.gx-u,o.gy-v)>.5f)goal(Travel,u,v,stroll*2.1f,8);
-  }else if(o.action!=Rest||!waiting)stop(Rest,3+3*random(o));
- }else if(!bad&&close&&!dry(o)&&o.hunger>.1f&&payAttention(o,t,k,stroll,true)){
-  // A body that lies there is an easier meal than a chase.
- }else if(call&&toHome>16&&!(hungry(o)&&s.prey)&&!dry(o)){
+  social::strike(o,t,k,hx,hy,stroll);return true;
+ };
+ auto told=[&]{
+  if(urge){
+   const float near=1.5f+k,a=rand1(o.id+67)*TAU,b=urge->kind==2?0:near*rand1(o.id+68);
+   const double u=home.x+b*cos1(a),v=home.y+b*sin1(a);
+   if(dist(u-o.x,v-o.y)>near+.6f){
+    if(!waiting||o.action!=Travel||dist(o.gx-u,o.gy-v)>.5f)goal(Travel,u,v,stroll*2.1f,8);
+   }else if(o.action!=Rest||!waiting)stop(Rest,3+3*random(o));
+   return true;
+  }
+  if(!call||toHome<=16)return false;
   if(!waiting||o.action!=Travel||range<2){
    const float a=rand1(o.id+67)*TAU,b=9*rand1(o.id+68);
    goal(Travel,home.x+b*cos1(a),home.y+b*sin1(a),stroll*2.1f,8);
   }
- }else if(close&&!air&&!water&&s.watching<1e5f&&o.action!=Chase&&o.action!=Stalk&&o.action!=Charge&&
-          o.action!=Rival&&o.action!=Drink&&!(o.action==Rest&&waiting&&s.watching>14)&&(T>=o.glanceAt||o.action==Watch&&waiting)){
-  // Lift the head and keep an eye on it. Then drift off, still grazing.
-  if(o.action==Watch&&waiting)o.look=angleOf(s.wy-o.y,s.wx-o.x);
-  else if(o.action!=Watch){
-   o.look=angleOf(s.wy-o.y,s.wx-o.x);stop(Watch,2.5f+3*random(o));
-  }else if(s.watching>14){
-   // Far enough. Back to what it was doing.
-   o.glanceAt=T+14+16*random(o);o.action=Roam;o.until=o.next=T;o.desire=0;
-  }else{
-   o.glanceAt=T+6+9*random(o);
-   float a=angleOf(o.y-s.wy,o.x-s.wx)+(random(o)-.5f)*1.2f;
-   goal(Roam,o.x+5*cos1(a),o.y+5*sin1(a),stroll*1.3f,3.4f);
+  return true;
+ };
+ // One survey finds both water and food, and goes for what it needs more.
+ bool surveyed=false;
+ auto visit=[&]{
+  if(surveyed||!(visiting||thirst::terrestrial(t)&&o.action!=Charge&&o.action!=Sniff&&!smellsFood[t]))return false;
+  surveyed=true;return thirst::visit(o,t,k,stroll,run,s.prey);
+ };
+ auto drink=[&]{return visiting&&visit();};
+ auto eat=[&]{
+  if(o.action==Feed){
+   if(social::feasting(o,k)){o.look=angleOf(social::meal.y-o.y,social::meal.x-o.x);o.until=T+.6f;return true;}
+   retire(150);stop(Recover,2.5f);return true;
   }
- }else if(!water&&(air||dry(o)||o.action==Drink||o.action==SeekWater||
-            o.feeding||o.foodVisit&&o.action==Roam||hungry(o)&&o.thirst<.2f&&!smellsFood[t])&&
-          thirst::visit(o,t,k,stroll,run,s.prey)){
-  // A real bank outranks food and social calls, after escaping danger.
- }else if(water&&hungry(o)&&o.waterRange==0&&(!hunter||s.prey)){
-  if(s.prey&&dist(o.x-s.prey->x,o.y-s.prey->y)>k+1)goal(Chase,s.prey->x,s.prey->y,run,.5f);
-  else stop(Eat,3);
- }else if(air&&hunter&&s.prey&&hungry(o)){
-  if(dist(o.x-s.prey->x,o.y-s.prey->y)>k+1)goal(Chase,s.prey->x,s.prey->y,run,.5f);
-  else stop(Eat,3);
- }else if(!bad&&close&&o.attendUntil>T&&nRemains&&o.safe<=T){
-  if(o.until<=T)stop(Rest,o.attendUntil-T);
- }else if(!bad&&close&&payAttention(o,t,k,stroll)){
+  // A body that lies there is an easier meal than a chase.
+  if(!bad&&close&&!dry(o)&&o.hunger>.1f&&payAttention(o,t,k,stroll,true))return true;
+  if(land&&(social::caught(o,t,home.id,k,s.prey))){stop(Feed,.6f);return true;}
+  // A kill feeds the family, as far as the meat goes.
+  if(land&&social::share(o,t,home.id,k,run))return true;
+  if(!water&&visiting&&visit())return true;
+  if((water&&hungry(o)&&o.waterRange==0&&(!hunter||s.prey))||(air&&hunter&&s.prey&&hungry(o))){
+   if(s.prey&&dist(o.x-s.prey->x,o.y-s.prey->y)>k+1)goal(Chase,s.prey->x,s.prey->y,run,.5f);
+   else stop(Eat,3);
+   return true;
+  }
+  if(!land)return false;
+  if(!spent&&visit())return true;
+  if(close&&o.hunger>.50f&&(all[t].food==graze||all[t].food==browse||all[t].food==forage)&&thirst::cropEater(t)&&
+     orchard::seek(o.x,o.y,k,o.gx,o.gy,o.hunger)){
+   if(o.hunger<.6f){o.ate=true;o.lastBite=T+1;stop(Eat,2.45f);}
+   else goal(Roam,o.gx,o.gy,thirst::pace(o.hunger,stroll,run,o.stamina),1.2f);
+   return true;
+  }
+  if(ready){
+   const Peer &p=*s.prey;
+   float d=dist(p.x-o.x,p.y-o.y);
+   if(p.action==Charge&&d<8&&p.k>k*.7f){
+    // This one fights back. Break off and find easier prey.
+    const float a=angleOf(o.y-p.y,o.x-p.x);
+    o.quarry=0;o.winded=T+45+60*random(o);o.safe=T+4;
+    goal(Flee,o.x+13*cos1(a),o.y+13*sin1(a),run*.9f,2.4f);return true;
+   }
+   // Once the quarry bolts there is nothing left to hide.
+   bool rush=d<7.1f||o.action==Chase||o.hunger>.88f||(p.action==Flee&&d<24);
+   if(rush&&o.action!=Chase)o.winded=T+endurance(t,Chase)*(.85f+.3f*bold);
+   if(rush&&d<2.4f&&!hungry(o)){
+    // A fed hunter is only testing the herd. Pull up short of the kill.
+    o.quarry=0;o.winded=T+50+90*random(o);stop(Recover,2.4f);return true;
+   }
+   o.quarry=p.id;
+   float lead=rush?mn(.58f,d*.09f):.24f;
+   // Chase speed should not be limited to a multiple of walking speed.
+   // Cheetahs sprint faster than zebras, but fatigue on the same clock.
+   const float sprint=pursuit(o,t,k);
+   goal(rush?Chase:Stalk,p.x+lead*p.dx,p.y+lead*p.dy,rush?sprint*(.48f+.52f*o.stamina):stroll*.87f,.45f);
+   if(rush)o.next=T+.095f;
+   return true;
+  }
+  if(hunter&&!young&&!s.prey&&felt(o)>motives::peckish&&T>=o.winded&&!params[127]&&fierce>0&&thirst::lurk(o,t,k,stroll))
+   return true; // Sooner or later something comes to drink.
+  if(tracking&&T>=o.winded&&dist(o.scentX-o.x,o.scentY-o.y)>14&&o.stuck<.3f){
+   if(!waiting||range<1.5f||o.action!=Roam){
+    const float a=angleOf(o.scentY-o.y,o.scentX-o.x)+.5f*(random(o)-.5f),leg=mn(18,dist(o.scentX-o.x,o.scentY-o.y));
+    goal(Roam,o.x+leg*cos1(a),o.y+leg*sin1(a),stroll*(1.25f+.75f*fury(o,t)),9);
+   }
+   return true;
+  }
+  return false;
+ };
+ auto shelter=[&]{
+  if(bad&&!water){
+   if(air)return false;
+   if(toHome>mx(1.8f,k*2.5f))goal(Cover,home.x+.3f*(x-home.x),home.y+.3f*(y-home.y),stroll*1.65f,1);
+   else stop(Cover,.8f);
+   return true;
+  }
+  if(land&&T<o.denUntil&&!hungry(o)&&!dry(o)&&s.watching>1e5f&&o.action!=Charge&&o.action!=Sniff){
+   // Fed and watered: back to the den, bed or shade, and lie down.
+   const float a=rand1(o.id+67)*TAU,nest=(1.1f+k)*(1+rand1(o.id+68));
+   const double u=home.x+nest*cos1(a),v=home.y+nest*sin1(a);
+   if(dist(u-o.x,v-o.y)>1.4f+k&&o.stuck<.3f&&!o.blocked){
+    if(!waiting||o.action!=Home)goal(Home,u,v,stroll*1.25f,6);
+   }else if(o.action!=Rest||!waiting)stop(Rest,mx(6,o.denUntil-T));
+   return true;
+  }
+  if(!air&&!ready&&T>=o.lurkUntil&&!(land&&o.action==Roam&&waiting&&range>.4f&&o.stuck<.3f&&toHome<leash+26)&&(toHome>leash||o.action==Home&&toHome>leash*.61f)){
+   goal(Home,home.x+.34f*(x-home.x),home.y+.34f*(y-home.y),stroll*1.78f,1.5f);return true;
+  }
+  return false;
+ };
+ auto rest=[&]{
+  if(air)return false;
+  if(spent){
+   // Losing the quarry or reaching the edge of the territory also ends
+   // the sprint. Never jump directly into a pursuit of a different animal.
+   o.quarry=0;
+   o.winded=T+38+75*random(o);stop(Recover,2.7f+bold);return true;
+  }
+  return o.action==Recover&&waiting||land&&o.action==Rest&&waiting&&!hungry(o)&&!dry(o);
+ };
+ auto court=[&]{
+  if(!s.mate||ready||hungry(o)||dry(o))return false;
+  if(land&&!young&&o.stamina>.35f&&social::contest(o,t,home.id,k,run,s.rival,s.mate))return true;
+  if(o.rest>=.5f||o.stuck>=.3f||rand1(o.id+U(fl(T/24))*733)>=.6f)return false;
+  // Walk beside her, on the side it came from.
+  const Peer &p=*s.mate;
+  const float d=mx(.01f,dist(o.x-p.x,o.y-p.y)),gap=.7f+1.1f*(k+p.k);
+  o.courtUntil=T+2.6f;
+  if(d>gap+.6f)goal(Roam,p.x+(o.x-p.x)*gap/d,p.y+(o.y-p.y)*gap/d,stroll*1.25f,1.6f);
+  else{o.look=angleOf(p.y-o.y,p.x-o.x);stop(Watch,2);}
+  return true;
+ };
+ auto company=[&]{
+  // Finish joining the others, or making room, before anything else.
+  if(land&&o.action==Regroup&&waiting&&range>.4f&&o.stuck<.3f)return true;
+  // On the way home the others will come along. Turning back for them each time
+  // would keep a herd shuffling to and fro.
+  if(air||together<=(land&&o.action==Home&&waiting?3:1))return false;
+  // Comfortable distances differ for leaving and for arriving. With one
+  // number for both, a herd shuffles back and forth across it.
+  if(land){
+   const float u=.7f*s.avgX+s.flowX,v=.7f*s.avgY+s.flowY,pace=stroll*1.5f;
+   goal(Regroup,o.x+u,o.y+v,pace,1+dist(u,v)/pace);
+  }else goal(Regroup,o.x+.78f*s.avgX+s.flowX,o.y+.78f*s.avgY+s.flowY,stroll*1.86f,1.3f);
+  return true;
+ };
+ auto look=[&]{
+  if(!bad&&close&&o.attendUntil>T&&nRemains&&o.safe<=T){
+   if(o.until<=T)stop(Rest,o.attendUntil-T);
+   return true;
+  }
   // Approach or investigate without counting a sniff as a meal.
- }else if(air){
+  if(!bad&&close&&payAttention(o,t,k,stroll))return true;
+  return land&&!young&&social::visit(o,t,k,stroll,run);
+ };
+ // From the strongest down, until one of them has something to do.
+ bool acts=false;
+ for(float v:w)if(v>0){acts=true;break;}
+ for(unsigned tried=0;acts;){
+  int d=-1;
+  for(int i=0;i<motives::Kinds;i++)if(!(tried>>i&1)&&w[i]>0&&(d<0||w[i]>w[d]))d=i;
+  if(d<0)break;
+  tried|=1u<<d;
+  bool done=false;
+  switch(d){
+   case motives::Safety:done=flee();break;
+   case motives::Water:done=drink();break;
+   case motives::Food:done=eat();break;
+   case motives::Shelter:done=shelter();break;
+   case motives::Defend:done=defend();break;
+   case motives::Company:done=company();break;
+   case motives::Rally:done=told();break;
+   case motives::People:done=rage();break;
+   case motives::Rest:done=rest();break;
+   case motives::Look:done=look();break;
+   case motives::Mate:done=court();break;
+  }
+  if(done){o.drive=d;return;}
+ }
+ // Nothing presses.
+ o.drive=motives::Look;
+ if(air){
   // Commit to one cross-country leg at a time. A flock shares a bearing
   // with small individual offsets. Rest and forage are ground activities.
   const bool roost=bad||r.rest>.65f;
@@ -840,95 +1031,11 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
   float duration=6.4f+.68f*random(o);
   float speed=stroll*1.25f*(.97f+.06f*bold);
   goal(Travel,o.x+cos1(bearing)*speed*duration,o.y+sin1(bearing)*speed*duration,speed,duration);
- }else if(o.action==Flee){
-  o.look=o.yaw+(bold>.5f?1:-1)*1.38f;stop(Watch,land?2+2.5f*bold:.85f+bold);
- }else if(bad&&!water){
-  if(toHome>mx(1.8f,k*2.5f))goal(Cover,home.x+.3f*(x-home.x),home.y+.3f*(y-home.y),stroll*1.65f,1);
-  else stop(Cover,.8f);
- }else if(!water&&!air&&social::caught(o,t,home.id,k,s.prey)){
-  stop(Feed,.6f);
- }else if(!water&&!air&&social::share(o,t,home.id,k,run)){
-  // A kill feeds the family, as far as the meat goes.
- }else if(o.stamina<.18f||(o.action==Chase&&(!s.prey||s.prey->id!=o.quarry||
-           T>=o.winded||!ready||o.stamina<=.29f))){
-  // Losing the quarry or reaching the edge of the territory also ends
-  // the sprint. Never jump directly into a pursuit of a different animal.
-  o.quarry=0;
-  o.winded=T+38+75*random(o);stop(Recover,2.7f+bold);
- }else if(o.action==Recover&&waiting){
- }else if(thirst::terrestrial(t)&&o.action!=Charge&&o.action!=Sniff&&!smellsFood[t]&&
-          thirst::visit(o,t,k,stroll,run,s.prey)){
- }else if(!water&&!air&&T<o.denUntil&&!hungry(o)&&!dry(o)&&s.watching>1e5f&&o.action!=Charge&&o.action!=Sniff){
-  // Fed and watered: back to the den, bed or shade, and lie down.
-  const float a=rand1(o.id+67)*TAU,nest=(1.1f+k)*(1+rand1(o.id+68));
-  const double u=home.x+nest*cos1(a),v=home.y+nest*sin1(a);
-  if(dist(u-o.x,v-o.y)>1.4f+k&&o.stuck<.3f&&!o.blocked){
-   if(!waiting||o.action!=Home)goal(Home,u,v,stroll*1.25f,6);
-  }else if(o.action!=Rest||!waiting)stop(Rest,mx(6,o.denUntil-T));
- }else if(T<o.avoidUntil){
-  // Rest and look for a different drinking site here before returning.
-  if(!waiting||o.action==Flee){
-   const float a=o.yaw+1.4f*(random(o)-.5f);
-   if(random(o)<.5f)stop(Watch,3+4*random(o)),o.look=o.yaw;
-   else goal(Roam,o.x+6*cos1(a),o.y+6*sin1(a),stroll,2+6/stroll);
-  }
- }else if(!ready&&T>=o.lurkUntil&&!(land&&o.action==Roam&&waiting&&range>.4f&&o.stuck<.3f&&toHome<leash+26)&&(toHome>leash||o.action==Home&&toHome>leash*.61f)){
-  goal(Home,home.x+.34f*(x-home.x),home.y+.34f*(y-home.y),stroll*1.78f,1.5f);
- }else if(close&&!water&&!air&&o.hunger>.50f&&(all[t].food==graze||all[t].food==browse||all[t].food==forage)&&thirst::cropEater(t)&&
-          orchard::seek(o.x,o.y,k,o.gx,o.gy,o.hunger)){
-  if(o.hunger<.6f){o.ate=true;o.lastBite=T+1;stop(Eat,2.45f);}
-  else goal(Roam,o.gx,o.gy,thirst::pace(o.hunger,stroll,run,o.stamina),1.2f);
- }else if(!young&&!water&&!air&&o.stamina>.35f&&social::contest(o,t,home.id,k,run,s.rival,s.mate)){
- }else if(!young&&!water&&!air&&social::visit(o,t,k,stroll,run)){
- }else if(s.mate&&!ready&&!hungry(o)&&!dry(o)&&o.rest<.5f&&o.stuck<.3f&&rand1(o.id+U(fl(T/24))*733)<.6f){
-  // Walk beside her, on the side it came from.
-  const Peer &p=*s.mate;
-  const float d=mx(.01f,dist(o.x-p.x,o.y-p.y)),gap=.7f+1.1f*(k+p.k);
-  o.courtUntil=T+2.6f;
-  if(d>gap+.6f)goal(Roam,p.x+(o.x-p.x)*gap/d,p.y+(o.y-p.y)*gap/d,stroll*1.25f,1.6f);
-  else{o.look=angleOf(p.y-o.y,p.x-o.x);stop(Watch,2);}
- }else if(ready){
-  const Peer &p=*s.prey;
-  float d=dist(p.x-o.x,p.y-o.y);
-  if(p.action==Charge&&d<8&&p.k>k*.7f){
-   // This one fights back. Break off and find easier prey.
-   const float a=angleOf(o.y-p.y,o.x-p.x);
-   o.quarry=0;o.winded=T+45+60*random(o);o.safe=T+4;
-   goal(Flee,o.x+13*cos1(a),o.y+13*sin1(a),run*.9f,2.4f);return;
-  }
-  // Once the quarry bolts there is nothing left to hide.
-  bool rush=d<7.1f||o.action==Chase||o.hunger>.88f||(p.action==Flee&&d<24);
-  if(rush&&o.action!=Chase)o.winded=T+endurance(t,Chase)*(.85f+.3f*bold);
-  if(rush&&d<2.4f&&!hungry(o)){
-   // A fed hunter is only testing the herd. Pull up short of the kill.
-   o.quarry=0;o.winded=T+50+90*random(o);stop(Recover,2.4f);return;
-  }
-  o.quarry=p.id;
-  float lead=rush?mn(.58f,d*.09f):.24f;
-  // Chase speed should not be limited to a multiple of walking speed.
-  // Cheetahs sprint faster than zebras, but fatigue on the same clock.
-  const float sprint=pursuit(o,t,k);
-  goal(rush?Chase:Stalk,p.x+lead*p.dx,p.y+lead*p.dy,rush?sprint*(.48f+.52f*o.stamina):stroll*.87f,.45f);
-  if(rush)o.next=T+.095f;
- }else if(hunter&&!air&&!water&&!young&&!s.prey&&felt(o)>motives::peckish&&T>=o.winded&&!params[127]&&
-          motives::aggression(t)>0&&thirst::lurk(o,t,k,stroll)){
-  // Sooner or later something comes to drink.
- }else if(tracking&&T>=o.winded&&dist(o.scentX-o.x,o.scentY-o.y)>14&&o.stuck<.3f){
-  if(!waiting||range<1.5f||o.action!=Roam){
-   const float a=angleOf(o.scentY-o.y,o.scentX-o.x)+.5f*(random(o)-.5f),leg=mn(18,dist(o.scentX-o.x,o.scentY-o.y));
-   goal(Roam,o.x+leg*cos1(a),o.y+leg*sin1(a),stroll*(1.25f+.75f*fury(o,t)),9);
-  }
- }else if(o.action==Watch&&waiting){
- }else if(land&&o.action==Regroup&&waiting&&range>.4f&&o.stuck<.3f){
-  // Finish joining the others, or making room, before anything else.
- }else if(s.friends&&dist(s.avgX,s.avgY)>regroupRange(all[t].form,young,k)*(!land?1:waiting&&(o.action==Rest||o.action==Eat)?2.1f:1.4f)){
-  // Comfortable distances differ for leaving and for arriving. With one
-  // number for both, a herd shuffles back and forth across it.
-  if(land){
-   const float u=.7f*s.avgX+s.flowX,v=.7f*s.avgY+s.flowY,pace=stroll*1.5f;
-   goal(Regroup,o.x+u,o.y+v,pace,1+dist(u,v)/pace);
-  }else goal(Regroup,o.x+.78f*s.avgX+s.flowX,o.y+.78f*s.avgY+s.flowY,stroll*1.86f,1.3f);
- }else if(land?sep>(waiting?.95f:.62f)&&T>=o.roomAt:sep>.53f&&o.action!=Regroup){
+  return;
+ }
+ if(thirst::terrestrial(t)&&visit()){o.drive=o.action==SeekWater||o.action==Drink?motives::Water:motives::Food;return;}
+ if(o.action==Watch&&waiting)return;
+ if(land?sep>(waiting?.95f:.62f)&&T>=o.roomAt:sep>.53f&&o.action!=Regroup){
   if(land){
    // One good step aside, then it stands. Bodies never overlap anyway.
    o.roomAt=T+8+10*random(o);
@@ -1508,7 +1615,7 @@ Agent &advance(Agent &o,U key,int t,Site home,float k,float x,float y,float yaw,
    o.thirst=sat(o.thirst-step*.16f);o.lastSip=T+1;
   }
   else{
-   o.thirst=sat(o.thirst+(sip&&o.eat>.76f?-bouts::gulp*step:o.drank?spent*thirstRate*(t==19?.3f:1+.5f*o.gait):0));
+   o.thirst=sat(o.thirst+(sip&&o.eat>.76f?-bouts::gulp*step:o.drank?spent*thirstRate*drives::parching(t)*(1+.5f*o.gait):0));
    // Chronic unmet needs affect condition, not a single missed meal.
    bool strained=o.thirst>.95f||o.hunger>.98f;
    o.condition=sat(o.condition+step*(strained?.011f:-.042f));

@@ -20,7 +20,7 @@ float cycle(float v,bool &met,float dt,float lo,float hi,float rise,float fall){
  u-=period*fl(u/period);met=u>=up;
  return met?hi-fall*(u-up):lo+rise*u;
 }
-float parch(int t){return thirstRate*(t==19?.3f:1.25f);}
+float parch(int t){return thirstRate*drives::parching(t)*1.25f;}
 void spend(Agent &o,int t,float dt){
  o.hunger=mn(mx(o.hunger,wanting),motives::hungrier(o.hunger,o.id,t,dt,o.ate));
  if(o.drank)o.thirst=mn(mx(o.thirst,wanting),o.thirst+parch(t)*dt);

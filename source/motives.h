@@ -69,7 +69,7 @@ float hungrier(float h,U id,int t,float dt,bool begun){
   h=wanting;dt-=left;
  }
  // Nobody wastes away before finding a first meal.
- return begun?mn(1,h+hungerRate*dt):h;
+ return begun?mn(1,h+hungerRate*drives::hungering(t)*dt):h;
 }
 // The same stomach asks for more under a hungrier rule. A full one does not.
 float felt(float h,int t){const float f=appetite(t);return h*f/mx(.05f,1+(f-1)*h);}
