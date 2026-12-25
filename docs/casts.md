@@ -41,7 +41,7 @@ A cast that ships with the game is a file in `public/casts/`, named in `ownCasts
 | `is` | The **type** it is one of. It inherits everything from there |
 | `of` | The thing it is a **part** of. Nothing is inherited through this |
 | `abstract` | `true` for a type that never stands in the world itself |
-| `kind` | `creature`, `object`, `part` or `ability` |
+| `kind` | `creature`, `object`, `part`, `ability` or `place` |
 | `type`, `categories` | What people look for: one word, and up to eight more. Always fill in at least one of them |
 | `group` | One of eleven broad groups, such as `grazer` or `hunter` |
 | `hunts` | The groups it eats. Never a species |
@@ -84,7 +84,7 @@ The built-in animals have their lore in `public/casts/mammals.json`, `birds.json
 
 ### Deciding
 
-There is one decision model for everybody. The weight of a drive is `base + (1 - base) * need ^ rise`, leaned by the individual's nature, and the heaviest wins. A starving one therefore goes near a hunter. `hours` says how long a need takes to fill up. In a game one such hour passes in a minute. Drives are `safety`, `water`, `food`, `shelter`, `defend`, `company`, `rest`, `look`, `play`, `mate` and `young`. In games, characters act on `safety`, `defend`, `food`, `company`, `rest`, `look` and `play` so far. The code is `public/cast-mind.js` for games and `source/minds.h` for the wild.
+There is one decision model for everybody. The weight of a drive is `base + (1 - base) * need ^ rise`, leaned by the individual's nature, and the heaviest wins. A starving one therefore goes near a hunter. `hours` says how long a need takes to fill up. In a game one such hour passes in a minute. Drives are `safety`, `water`, `food`, `shelter`, `defend`, `company`, `rest`, `look`, `play`, `mate`, `young` and `build`. In games, characters act on `safety`, `defend`, `food`, `company`, `rest`, `look` and `play` so far. `build` belongs to a family that lives at a place (below). The code is `public/cast-mind.js` for games and for families, and `source/minds.h` for the wild.
 
 ### Abilities and habits
 
@@ -102,6 +102,24 @@ Built in: `bite`, `defend`, `leap`, `lightning`, `ray`, `roar`, `call`, `heal`, 
 - `do`, one to six of: `harm`, `push`, `leap` (m/s), `beam` (a colour, with `jagged` for lightning), `scare` and `gather` (seconds, with `around`), `heal`, `blast` (metres, with `damage`), `voice`, `learn` and `forget` (an ability).
 
 A habit is the same without `settings`. None of this is run as code, and all skills together have a fixed amount of work for each look around, so a script can't freeze the game. A rule of a game can teach an ability with `{change:'who', to:{learn:'lightning'}}`. What was learnt is forgotten when the game ends.
+
+**Crafts** are abilities that work on land, water and wood: `swim` (`speed`, `sink`), `gnaw` (`pace`, centimetres of trunk in ten minutes), `carry` (`kg`, `slow`) and `place` (`seconds`). Any animal can have them, with its own numbers, under `abilities` like the others. They have no moment of their own (`every`, `do`): a drive such as `build` puts them to use. They are in `crafts` in `public/cast-skills.js`.
+
+### Places and families
+
+A `place` is where a family lives in the open world. It has no body and inherits nothing. `public/casts/beavers.json` is the example.
+
+```json
+{"id":"roseBrook","name":"Beaver Brook","kind":"place","type":"home","at":[3580,170],
+ "land":{"brook":{"route":[[3490,-20],[3580,120],[3610,270]],"wide":6,"fall":0.012}},
+ "family":[{"who":"beaverMale"},{"who":"beaverFemale"},{"who":"beaverMale","size":0.74}]}
+```
+
+- `at` and `route` are metres east and north of the village. The route runs from the spring to the mouth, 2 to 40 points. `wide` is 6 to 60 m, `fall` the drop for each metre.
+- `family` is 1 to 8 creatures of the same cast. One that has a `build` drive also needs `gnaw`, `carry` and `place`.
+- Nothing says where the dam goes or when it is built. The family looks along the stream for a narrow, slow and shallow stretch with trees close by, and builds whenever `build` weighs more than its other needs.
+- A solo world gets the places of the casts that ship with the game, except where the player has built or dug. Rooms and `/world` have none.
+- Before you ship a place, try it on both kinds of land with `source/test-colony.mjs`. A dam less than about 224 m below the spring holds no water.
 
 ### Shapes
 
@@ -135,4 +153,4 @@ Tables are made on first use. A new one needs a numbered file in `drizzle/`, `IF
 
 ## Tests
 
-`node source/test-lore.mjs` (every creature tells players about itself), `node source/test-casts.mjs` (checks, types, skills, minds, work limit), `node source/test-cast-tables.mjs` (tables, API, indexes) and `node source/test-one-offs.mjs` (nothing new outside the records).
+`node source/test-lore.mjs` (every creature tells players about itself), `node source/test-casts.mjs` (checks, types, skills, minds, work limit), `node source/test-cast-tables.mjs` (tables, API, indexes) and `node source/test-one-offs.mjs` (nothing new outside the records). `node source/test-colony.mjs` runs every family that ships with the game for years, on both kinds of land.

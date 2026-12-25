@@ -434,6 +434,15 @@ bool runoff::sealed(int x,int y){
  for(int j=-6;j<=6;j+=3)for(int i=-6;i<=6;i+=3)if(waterDepth(x+i,y+j)>.001f)return false;
  return true;
 }
+// Mud, sticks or stones laid by hand or paw: raises one metre point of the
+// ground or of a river bed until it stands at `top` centimetres, and never
+// digs. It isn't kept in a save by itself; whoever lays it again does that.
+API(pile) int pile(int x,int y,int top){
+ if(modified(x,y)||modified(x-1,y)||modified(x,y-1)||modified(x-1,y-1))return 0;
+ const float up=top*.01f-runoff::regional::bed(x,y);
+ if(up<.005f||up>8)return 0;
+ return sculpt::raise(x,y,up)&&(++revision,bedCache::brush(x,y,3,true),stored=false,runoff::changed(x,y,1),1);
+}
 // Displace existing water with a radial momentum impulse. A dry point
 // cannot create a wave. Peak velocity scales with local wave celerity.
 API(startSurge) int startSurge(int x,int y,int strength,int rate){
@@ -2653,7 +2662,7 @@ bool grassGround(float x,float y){
   return true;
 }
 #include "wildfire.h"
-namespace thatch {int clumps(float x,float y,float (*out)[4],int room);}
+namespace thatch {extern int lawnCount;float cropped(float x,float y);int clumps(float x,float y,float (*out)[4],int room);}
 // Keep a small set of actual rendered grass and flower clumps to accompany
 // nearby tree and shrub sites in the hoe overlay. No second scatter pass.
 namespace woodland {
@@ -2779,6 +2788,7 @@ void flora(){
   if(shoots<.8f&&(farmland::meadow(x,y)||townland::meadow(x,y)))shoots=.8f;
   w*=succession::plant(id,x,y,0)*shoots*mix(.3f,1,grazing::height(x,y));
   if(w<.001f)continue;
+  if(thatch::lawnCount)w*=1-.7f*thatch::cropped(x,y);
   float len=w*(.09f+.36f*rand1(id+3))*(.57f+.72f*growth);
   float sway=guard?0:.15f*sin1(T*2.1f+.37f*x+y*.64f);
   V tint1=mix(rgb(0x417a32),rgb(0xbada53),rand1(id+9));

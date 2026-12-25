@@ -567,8 +567,9 @@ void drawChips(){
   }
  }
 }
+#include "boughs.h"
 void action(){
- treeAction();drawLoot();drawStems();drawChips();
+ treeAction();drawLoot();drawStems();drawChips();boughs::felling();boughs::draw();
  if(!params[255])return;
  float copy[10];memcpy(copy,params+183,9*sizeof(float));copy[9]=params[169];
  for(int j=0;j<int(params[255]);j++){

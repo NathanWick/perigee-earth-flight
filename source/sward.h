@@ -60,6 +60,21 @@ struct Cell {float z;U facts,blade,soil;};
 Cell row[most];
 API(swardCells) Cell *thatchCells(){return row;}
 bool repaint;
+// Ground that somebody who lives there keeps short, by cropping it and walking
+// over it all day: x, y, radius, how much (0 to 1). Whoever it is sets it again
+// when it changes (public/scenes.js).
+constexpr int lawnsMost=64;
+float lawns[lawnsMost*4];int lawnCount=0;U lawnStamp;
+API(lawnRows) float* lawnRows(){return lawns;}
+API(lawnSet) int lawnSet(int n){lawnCount=n<0?0:n>lawnsMost?lawnsMost:n;++lawnStamp;return lawnCount;}
+float cropped(float x,float y){
+ float most=0;
+ for(int i=0;i<lawnCount;i++){
+  const float *q=lawns+4*i,d=sq(x-q[0])+sq(y-q[1]);
+  if(d<sq(q[2]))most=mx(most,q[3]*sm(q[2],.62f*q[2],root(d)));
+ }
+ return most;
+}
 API(swardLive) int thatchLive(int on){
  if(on>=0&&live!=(on>0)){
   live=on>0;viewChanged=true;
@@ -102,6 +117,8 @@ Field at(float x,float y,float z,float bank,float up){
  // Tended ground is even. Wild ground is thick here and thin there.
  const float even=kept||mown>.5f?.7f:0;
  w*=mix(hold(x,y,v,golden(hb)||(weight>.5f&&wet<.3f)),1,even);tall*=mix(mix(.52f,1.24f,v),1,even)*(1-mown);
+ const float eaten=lawnCount?cropped(x,y):0;
+ if(eaten>0){mown=mx(mown,.88f*eaten);w*=1-.45f*eaten;tall*=1-.7f*eaten;}
  // Rushes and long grass in the damp strip beside water.
  float damp=bank<9?sm(7.5f,1.5f,bank)*(1-mown):0;
  tall=mx(tall,mix(tall,.95f+.25f*wave,damp));
@@ -164,7 +181,7 @@ Cell grow(double i,double j,double size){
  return out;
 }
 // Changes when cells should be read again: an edit, a fire, or a few days.
-API(swardStamp) U thatchStamp(){return revision*4099u+U(int(climate::declination*60)+int(climate::lagged*60)*131+int(regions::day/5)*17);}
+API(swardStamp) U thatchStamp(){return revision*4099u+U(int(climate::declination*60)+int(climate::lagged*60)*131+int(regions::day/5)*17)+lawnStamp*7919u;}
 API(swardRow) void thatchRow(double i,double j,int n,int size){
  watershed::Regional scope(false);
  for(int k=0;k<n&&k<most;k++)row[k]=grow(i+k,j,size);
