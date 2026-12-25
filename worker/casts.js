@@ -36,13 +36,13 @@ async function prepare(db,schema,own,now){
   await db.batch(writing(db,id,cast,heading(db,id,now,cast,'No Man’s Craft',cast.about||'',mark,'')))
  }
 }
-export async function casts(req,env,schema,own={},now=Date.now()){
+export async function casts(req,env,schema,own={},now=Date.now(),animals=[]){
  const url=new URL(req.url),db=env.DB,origin=url.origin,method=req.method
  if(method==='OPTIONS')return new Response(null,{status:204,headers:cors})
  const [id='',act='',...rest]=url.pathname.replace(/^\/api\/casts\/?/,'').replace(/\/$/,'').split('/')
  const help={guide:origin+'/casts/guide.md'}
  if(rest.length)return no(404,'There is nothing at this address.',help)
- if(method==='GET'&&id==='parts'&&!act)return reply({types:castCheck.roots,kinds:castCheck.kinds,groups:castCheck.groups,traits:castCheck.traits,drives:castCheck.drives,lore:castCheck.lore,life:castCheck.life,abilities:castSkills.abilities,crafts:castSkills.crafts,verbs:castSkills.verbs,near:castSkills.near,body:castBody.spec,bodyLimits:castBody.limits,limits:{...castCheck.limits,castsPerHour:limits.perHour,castsPerDay:limits.perDay}})
+ if(method==='GET'&&id==='parts'&&!act)return reply({types:castCheck.roots,kinds:castCheck.kinds,groups:castCheck.groups,traits:castCheck.traits,drives:castCheck.drives,lore:castCheck.lore,life:castCheck.life,steady:castCheck.steady,abilities:castSkills.abilities,crafts:castSkills.crafts,verbs:castSkills.verbs,near:castSkills.near,body:castBody.spec,bodyLimits:castBody.limits,limits:{...castCheck.limits,castsPerHour:limits.perHour,castsPerDay:limits.perDay}})
  if(method==='GET'&&id==='examples'&&!act)return reply({casts:Object.values(own).map(t=>JSON.parse(t))})
  let msg={}
  if(method!=='GET'){
@@ -59,6 +59,8 @@ export async function casts(req,env,schema,own={},now=Date.now()){
   if(!plain(msg.cast))return {problems:['cast: is missing. Send {"cast":{...},"author":"Your name"}']}
   const {id:_,...cast}=msg.cast,problems=castCheck.check(cast)
   if(!problems.length)problems.push(...castCheck.missing(cast))
+  // A change must name one of the game's own animals, spelled as they are.
+  if(!problems.length)for(const [i,t] of cast.things.entries())if(t.kind==='change'&&!animals.includes(t.wild))problems.push('cast.things['+i+'].wild: there is no animal "'+t.wild+'". See /api/casts/mammals, birds, sealife, reptiles and insects')
   if(msg.author!==undefined&&(typeof msg.author!=='string'||msg.author.length>40))problems.push('author: must be text of at most 40 characters')
   wordsIn({cast,author:msg.author},'',problems)
   return {cast,author:line(msg.author,40)||'Anonymous',about:line(cast.about,400),problems:problems.map(p=>p.replace(/^\./,''))}

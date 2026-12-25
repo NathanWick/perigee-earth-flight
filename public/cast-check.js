@@ -9,7 +9,7 @@ globalThis.castCheck=(()=>{
  // What sort of record it is says which fields it has, which it must have and
  // whether it has a shape. One without a shape never stands in the world.
  const common=['id','name','about','kind','type','categories','is','of','abstract'],bodily=['group','hunts','body','model','size','kg','hp','speed','turn','hover','fixed','nature','drives','abilities','habits','voice','wild','life','lore']
- const forms={place:{fields:['at','land','family'],needs:['at','family'],shape:false},creature:{fields:bodily,shape:true},object:{fields:bodily,shape:true},part:{fields:bodily,shape:true},ability:{fields:['settings','every','if','do'],needs:['every','do'],shape:false}}
+ const forms={place:{fields:['at','land','family'],needs:['at','family'],shape:false},change:{fields:['wild','group','hunts','kg','hp','nature','drives','life'],needs:['wild'],shape:false},creature:{fields:bodily,shape:true},object:{fields:bodily,shape:true},part:{fields:bodily,shape:true},ability:{fields:['settings','every','if','do'],needs:['every','do'],shape:false}}
  const kinds=Object.keys(forms),formOf=k=>has(forms,k)?forms[k]:forms.object
  // Broad on purpose: who eats whom goes by these, never by species.
  const groups={giant:'Elephant, giraffe and larger',bigGrazer:'Horse, bison, cattle',grazer:'Deer, sheep, goat, pig',small:'Hare, hedgehog, raccoon',bird:'Anything with feathers',reptile:'Lizards, snakes, turtles, frogs',bug:'Insects and spiders',fish:'Fish and sharks',shellfish:'Crabs, octopus and squid',jelly:'Jellyfish',seaBeast:'Seals, dolphins, whales',hunter:'Wolves, foxes, bears, cats, dogs',person:'People'}
@@ -29,6 +29,8 @@ globalThis.castCheck=(()=>{
   person:{is:'animal',group:'person',hp:100,speed:4,nature:{bold:[.3,.8],curious:[.4,.9],social:[.4,.9]}},
   machine:{is:'thing',kind:'creature',hp:120,speed:5,turn:8,nature:{bold:[.8,1],fierce:[.2,.8],patient:[.6,1]}}}
  const limits={family:8,route:40,things:60,cast:400000,thing:24000,deep:5,abilities:6,habits:4}
+ // What a change to a built-in animal leaves alone: homes, saves and drawings go by it.
+ const steady=['reserve','home','roams','form','party','group','apart','habitat','tracks','breathes','names','dimorphism','males','grow','horn','points','sack','udder','shelf','giant','pet']
  const layers=['nature','drives','abilities','lore','life']
 
  // How a kind of animal lives in the world: `life`. The engine's own animals
@@ -181,7 +183,7 @@ globalThis.castCheck=(()=>{
    }
    const {why}=above(things,t)
    if(why)return bad(at+'.is',why)
-   if(['ability','place'].includes(things.get(t.is)?.kind))return bad(at+'.is','that is not a type')
+   if(['ability','place','change'].includes(things.get(t.is)?.kind))return bad(at+'.is','that is not a type')
    const all=whole(things,t)
    if(t.group!==undefined&&!has(groups,t.group))bad(at+'.group','must be one of '+Object.keys(groups).join(', '))
    if(t.hunts!==undefined&&(!Array.isArray(t.hunts)||t.hunts.length>8||t.hunts.some(g=>!has(groups,g))))bad(at+'.hunts','must be a list from '+Object.keys(groups).join(', '))
@@ -191,6 +193,11 @@ globalThis.castCheck=(()=>{
     if(!traits.includes(k))bad(at+'.nature','unknown trait '+k+'. Known: '+traits.join(', '))
     else if(!Array.isArray(v)||v.length!==2||!v.every(Number.isFinite)||v[0]<0||v[1]>1||v[0]>v[1])bad(at+'.nature.'+k,'must be [lowest, highest], from 0 to 1')}}
    if(t.life!==undefined)checkLife(t.life,at+'.life',bad)
+   if(t.kind==='change'){
+    if(t.is!==undefined)bad(at+'.is','a change stands alone')
+    for(const k of steady)if(plain(t.life)&&t.life[k]!==undefined)bad(at+'.life.'+k,'cannot change while the game runs')
+    if([t.nature,t.drives,t.life].some(q=>plain(q)&&Object.values(q).includes(false)&&q!==t.life))bad(at,'a change replaces, it takes nothing away')
+   }
    if(t.drives!==undefined){if(!plain(t.drives))bad(at+'.drives','must be an object');else for(const [k,v] of Object.entries(t.drives)){
     if(!drives.includes(k))bad(at+'.drives','unknown drive '+k+'. Known: '+drives.join(', '))
     else if(v!==false){if(!plain(v)||Object.keys(v).some(q=>!['base','rise','hours'].includes(q)))bad(at+'.drives.'+k,'may have base, rise and hours');else{num(v.base,0,1,at+'.drives.'+k+'.base');num(v.rise,1,4,at+'.drives.'+k+'.rise');num(v.hours,.05,2000,at+'.drives.'+k+'.hours')}}}}
@@ -206,7 +213,7 @@ globalThis.castCheck=(()=>{
     if(!has(lore,k))bad(at+'.lore','unknown field '+k+'. Known: '+Object.keys(lore).join(', '))
     else if(v!==false)text(v,lore[k],at+'.lore.'+k,true)}}
    text(t.wild,40,at+'.wild')
-   if(all.wild&&(all.body||all.model||all.kind!=='creature'))bad(at+'.wild','names an animal the engine draws, so it is a creature without a body or model of its own')
+   if(t.kind!=='change'&&all.wild&&(all.body||all.model||all.kind!=='creature'))bad(at+'.wild','names an animal the engine draws, so it is a creature without a body or model of its own')
    if(all.body&&all.model)bad(at,'has a body or a model, never both')
    if(all.body&&all.kind!=='creature')bad(at,'only a creature has a body')
    // Only a finished thing needs a shape. A type may leave it to those below.
@@ -264,5 +271,5 @@ globalThis.castCheck=(()=>{
  }
  // A record with what its own types give it, but without the types everything is built on.
  const own=(cast,id)=>{const things=index(cast),o=things.get(id);return o?joined([...above(things,o).chain].filter(t=>things.get(t.id)===t).reverse().concat(o),o):null}
- return {check,life,own,missing,complete,rows,whole:(cast,id)=>{const all=index(cast);return all.has(id)?whole(all,all.get(id)):null},groups,traits,drives,roots,limits,kinds,lore}
+ return {check,life,own,missing,complete,rows,whole:(cast,id)=>{const all=index(cast);return all.has(id)?whole(all,all.get(id)):null},groups,traits,drives,roots,limits,kinds,lore,steady}
 })()

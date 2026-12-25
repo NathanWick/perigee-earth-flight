@@ -7,5 +7,7 @@ globalThis.natures=(()=>{
  // The one rule by which a need is weighed, the same as weigh() in drives.h.
  const lift=(n,rise)=>{n=Math.max(0,Math.min(1,n));const k=Math.floor(rise),a=n**k;return a+(rise-k)*(a*n-a)}
  const weigh=(base,rise,need)=>base+(1-base)*lift(need,rise)
- return {drives,natures,weigh,of(type){const r=rows[type]||others[type];return r&&{drives:Object.fromEntries(drives.map((k,i)=>[k,r[0][i]])),nature:Object.fromEntries(natures.map((k,i)=>[k,r[1][i]]))}}}
+ // A changed record, for as long as the game runs.
+ const take=(type,row)=>{rows[type]=[drives.map(k=>row.drives[k]),natures.map(k=>row.nature[k])]}
+ return {drives,natures,weigh,take,of(type){const r=rows[type]||others[type];return r&&{drives:Object.fromEntries(drives.map((k,i)=>[k,r[0][i]])),nature:Object.fromEntries(natures.map((k,i)=>[k,r[1][i]]))}}}
 })()

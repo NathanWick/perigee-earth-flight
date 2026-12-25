@@ -41,7 +41,7 @@ A cast that ships with the game is a file in `public/casts/`, named in `ownCasts
 | `is` | The **type** it is one of. It inherits everything from there |
 | `of` | The thing it is a **part** of. Nothing is inherited through this |
 | `abstract` | `true` for a type that never stands in the world itself |
-| `kind` | `creature`, `object`, `part`, `ability` or `place` |
+| `kind` | `creature`, `object`, `part`, `ability`, `place` or `change` |
 | `type`, `categories` | What people look for: one word, and up to eight more. Always fill in at least one of them |
 | `group` | One of thirteen broad groups, such as `grazer` or `hunter` |
 | `hunts` | The groups it eats. Never a species |
@@ -110,7 +110,21 @@ There is one decision model for everybody. The weight of a drive is `base + (1 -
 
 **Who eats whom** is never written down by species. A hunter takes everything of the groups in its `hunts` that is light enough: up to 1.3 times its own weight, or 8 times when it hunts as a pack, pride, coalition or colony, and nothing below a twentieth of its weight unless it is small itself. Another hunter must be much lighter. Land hunters take water animals only if their `diet` is `fish`. An animal without a `group` is hunted by nobody. So a new animal has its hunters and its prey the moment it has a group and a weight.
 
-To change a built-in animal, edit its record in `public/casts/`, run `node source/ecology.mjs` and `node source/natures.mjs`, and rebuild the engine with `sh source/forge.sh`. What several kinds share belongs in a type, as with `dog` and `cat` in `mammals.json`.
+### Changing a built-in animal without a build
+
+A record of kind `change` says what is different about one of the game's own animals. The real lions of the open world then live by it:
+
+```json
+{"id":"kindLion","name":"Kind lion","kind":"change","wild":"Lion",
+ "life":{"run":15,"fierce":0.1,"quarry":[1,20]},"hunts":["bird"],"nature":{"bold":[0,0.2]}}
+```
+
+- It holds while the game with this cast runs, or after opening `/?cast=ID` when the cast has nothing but changes. Then everything is as before. It is never saved, and in a world shared with others nobody's animals change.
+- It may have `group`, `hunts`, `kg`, `hp`, `nature`, `drives` and `life`. What `steady` in `GET /api/casts/parts` lists stays as it is, such as homes and group sizes, because saves and drawings go by them.
+- Everybody's prey is worked out again, so a lighter elephant gets new hunters. That takes about a millisecond, once.
+- `public/animal-kinds.js` does it, with the same code that `source/ecology.mjs` and `source/natures.mjs` use for the build, and `source/given.h` takes the numbers in the engine. The page loads it only when a change is asked for.
+
+To change one for good and for everybody, edit its record in `public/casts/`, run `node source/ecology.mjs` and `node source/natures.mjs`, and rebuild the engine with `sh source/forge.sh`. What several kinds share belongs in a type, as with `dog` and `cat` in `mammals.json`.
 
 ### Abilities and habits
 
@@ -179,4 +193,4 @@ Tables are made on first use. A new one needs a numbered file in `drizzle/`, `IF
 
 ## Tests
 
-`node source/test-lore.mjs` (every creature tells players about itself), `node source/test-lives.mjs` (how the built-in animals live, who eats whom), `node source/test-casts.mjs` (checks, types, skills, minds, work limit), `node source/test-cast-tables.mjs` (tables, API, indexes) and `node source/test-one-offs.mjs` (nothing new outside the records). `node source/test-colony.mjs` runs every family that ships with the game for years, on both kinds of land.
+`node source/test-lore.mjs` (every creature tells players about itself), `node source/test-lives.mjs` (how the built-in animals live, who eats whom), `node source/test-changed-animals.mjs` (changing one while the game runs), `node source/test-casts.mjs` (checks, types, skills, minds, work limit), `node source/test-cast-tables.mjs` (tables, API, indexes) and `node source/test-one-offs.mjs` (nothing new outside the records). `node source/test-colony.mjs` runs every family that ships with the game for years, on both kinds of land.
