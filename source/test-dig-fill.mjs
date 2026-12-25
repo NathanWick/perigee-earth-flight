@@ -67,8 +67,12 @@ for(const [x,y] of [[300,-220],[900,700]]){
   assert.equal(m.edit(x,y,-50,32),0);assert(m.edit(x,y,-1000,45))
   const top=m.elevation(x,y);assert(top>50);assert.equal(m.waterBed(x,y),1)
   for(let k=0;k<30;k++)assert(m.edit(x,y,-50,32),'Stopped on a filled sea at '+[x,y,k])
+  assert.equal(m.waterDepth(x,y),0,'The old sea came back on top of the fill at '+[x,y])
   assert(Math.abs(top-m.elevation(x,y)-15)<.1,'Dug '+(top-m.elevation(x,y))+' at '+[x,y]);sites++
  }
  assert.equal(sites,4)
+ // The mill pond is a closed lake, not a river.
+ m.resetWorld();assert(m.waterDepth(-12,93)>1&&m.edit(-12,93,-200,45))
+ for(let k=0;k<40;k++){assert(m.edit(-12,93,-50,32));assert.equal(m.waterDepth(-12,93)+m.waterDepth(-18,93),0,'The pond came back on top of the fill')}
 }
 console.log(digs+' swings dug down through fills over '+rivers.length+' rivers, and dry land digs as before')

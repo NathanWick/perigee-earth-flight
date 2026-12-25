@@ -423,6 +423,14 @@ API(waterDepth) float waterDepth(float x,float y){
  if(edge>=0)return rise>0?mx(0,rise-terrainZ(x,y)):0;
  return mx(.02f,bed+rise);
 }
+// A fill covers the old bed here, no water runs near and no live river
+// cells follow this ground. A scoop then has nothing to let in or out.
+bool runoff::sealed(int x,int y){
+ if(sculpt::dry(x,y)||!sculpt::filled(x,y))return false;
+ if(tiles&&index(x,y)>=0)return false;
+ for(int j=-6;j<=6;j+=3)for(int i=-6;i<=6;i+=3)if(waterDepth(x+i,y+j)>.001f)return false;
+ return true;
+}
 // Displace existing water with a radial momentum impulse. A dry point
 // cannot create a wave. Peak velocity scales with local wave celerity.
 API(startSurge) int startSurge(int x,int y,int strength,int rate){
