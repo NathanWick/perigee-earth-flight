@@ -69,6 +69,13 @@ These skins are still built on the processor; `source/test-body-chip.mjs` allows
 - A bird of a few pixels is `avian::mark`. Wingbeats are part of `stir`, so the shared update rule draws them often enough.
 - Test with `node source/test-birds.mjs` and `node source/test-waterfowl.mjs`. Bake `source/rest-shapes.mjs` and `source/gallery.mjs --animals` after changing a body.
 
+## Running is the keyboard's ordinary pace
+
+- `public/foot-pace.js` owns it. `footPace.jog(keys)` is true while W, A, S or D ask for the ordinary run (11 m/s). `walkInput` then sets `boost` and `jog`, and `jog` keeps 2× and Super (`mixInput`) and the sprint clock `dashTime` out of it. Super would otherwise reach 620 m/s from holding W.
+- A press of Shift under 250 ms is a tap and changes the pace on release. It isn't a tap if another key or a click came with it, because Shift is half of many shortcuts. Only on foot: not flying, swimming, riding, driving or on a Titan.
+- Crouching and looking through the sight stay slow until Shift is held. The pace isn't saved: every visit starts running.
+- Test: `node source/test-foot-pace.mjs`.
+
 ## The camera stays in front of walls
 
 - A body may stand closer to a wall than a lens may: the near plane is 5 cm ahead, its corners about 8 cm. `lensRoom` in `source/lens.h` returns the smallest move (`lensShift`) that leaves 13 cm to the drawn rock (`stonework::clearance` in `rock-pick.h`, also from up to half a metre behind it) and to everything built that `built()` knows: blocks, houses, the city, bridges. A new kind of solid wall belongs in `built()`.

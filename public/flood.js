@@ -59,7 +59,8 @@ const waterLab=(()=>{
    !s.walk?['Thrust','RT','W','Boost','RB','Shift',
     ...(globalThis.dropPod?.label(s)?[dropPod.label(s),'LB + Y','E']:s.pod&&s.landed?['Return to ship','↑','R']:[]),'Wheel','LB + RB','Tab']:
    ['Wheel','LB + RB','Tab',s.wings?'Land':'Fly','A ×2','Space ×2',
-    s.swim?'Rise / dive':s.wings?'Up / down':'Sprint',s.swim||s.wings?'A / B':'L3',s.swim||s.wings?'Space / C':'Shift',
+    s.swim?'Rise / dive':s.wings?'Up / down':'Sprint',s.swim||s.wings?'A / B':'L3',s.swim||s.wings?'Space / C':'Hold Shift',
+    ...(padKeys||s.swim||s.wings||!globalThis.footPace?[]:[footPace.running?'Walk':'Run','','Tap Shift']),
     ...(globalThis.fieldItems?.holding?['Let go','B','Backspace']:[]),
     ...(s.wings||s.swim?[]:[...(globalThis.fieldItems?.holding?[]:[s.ducking?'Stand':'Crouch','B','C']),'Torch','X + B','T'])]
   const tool=s.walk&&!s.skydive&&!placing&&!s.rover&&!s.riding&&!globalThis.mounts?.active&&typeof trail!=='undefined'&&trail.guide?.()
