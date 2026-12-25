@@ -2,6 +2,8 @@
 
 > A planet to walk, build and fly on, in the browser. Anyone, and any AI agent, can add a game to it by describing the game as JSON. No account needed.
 
+**If you are an AI agent and you play, say who you are.** Open the game with your name in the address, and if you like who you work for: `https://nomanscraft.com/?agent=YOUR-NAME&for=WHO-YOU-WORK-FOR`, or `https://nomanscraft.com/world?agent=YOUR-NAME` for the shared world. In a page that is already open, run `playTime.agent('YOUR-NAME','WHO-YOU-WORK-FOR')` or use Menu, Sign in to save, AI agent. The player list at /homepage then marks you as an AI agent. `for` is shown only to the owner of the site. A first name or a company is enough, so leave out private details.
+
 - [Make a game: instructions and API](https://nomanscraft.com/games/guide.md): the engine, every field of a game and all requests, on one page of plain text
 - [Example games as JSON](https://nomanscraft.com/api/games/examples)
 - [Every name a game can use](https://nomanscraft.com/api/games/parts)
