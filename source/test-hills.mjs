@@ -70,4 +70,3 @@ for(let n=0;n<40;){
 }
 console.log('Rough country:',leaps,'leaps in',frames,'pictures, under 6 m/s for',(100*held/ticks).toFixed(1)+'% of the time')
 assert(leaps<=frames*.002,'boots leap about');assert(held<ticks*.06,'a runner is held back')
-// Pushing legs hold on any slope they can stand on, and against a gale.
