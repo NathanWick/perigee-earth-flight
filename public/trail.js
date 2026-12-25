@@ -2741,7 +2741,7 @@ const trail=(()=>{
   const host=!actions.length&&!name&&(enabled()||s.climb&&!s.climb.mount)&&!hidden&&!panel&&!paused&&talk.hidden&&!facingShip(s)&&globalThis.mounts?.target()
   if(host){
    name=host.name
-   actions=host.far?[]:[[gamepad?pad.legend('Y'):mobileDisplay?'Tap':'E',things.steered(host.kind)?'Drive':'Climb on']]
+   actions=host.far?[]:[[gamepad?pad.legend('Y'):mobileDisplay?'Tap':'E',things.steered(host.kind)?'Drive':things.beast(host.kind,host)?'Ride':'Climb on']]
   }
   if(host?.ask)actions.push([gamepad?'↑':mobileDisplay?'Tap':'F',host.ask.label])
   globalThis.mounts?.show?.(host)
@@ -2779,7 +2779,7 @@ const trail=(()=>{
     if((host||mounted)&&own[label])row.onclick=own[label]
     if(label==='Get in')row.onclick=()=>buggy.board()
     if(label==='Check')row.onclick=assess
-    if(ride){row.className='rideAction';row.onclick=()=>companions.quickRide()}
+    if(ride){row.className='rideAction';row.onclick=()=>host?mounts.press():companions.quickRide()}
     if(select)row.onclick=()=>{
      companions.arm(true)
      companions.pointer({button:0,clientX:innerWidth/2,clientY:innerHeight/2,preventDefault(){}})

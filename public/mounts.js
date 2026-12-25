@@ -30,6 +30,8 @@ globalThis.mounts=(()=>{
  const seats=m=>things.seats(m.kind,m.o,m.held?s:null)
  function on(o){
   if(!o||!o.on&&!free())return false
+  const animal=things.beast(o.kind,o)
+  if(animal){companions.ride(animal);return !!s.riding}
   const m={kind:o.kind,o,name:o.name,seat:0,from:null},list=seats(m)
   if(!list.length)return false
   s.climb={mount:m,hand:true,eye:1.72,yaw:0}

@@ -590,11 +590,11 @@ function run(q,dt,c){
  const low=(q.crouch||0)/crouchDrop,drive=c.boost&&(f||x)&&low<.3
  q.dashTime=drive?(q.dashTime||0)+dt:0
  // Metres per second. Double tap, then hold for the faster gait.
- const runSpeed=q.riding?14:(c.quick?16:11)*(c.runBoost||1)
+ const runSpeed=q.riding?14*q.riding.pace:(c.quick?16:11)*(c.runBoost||1)
  // A sustained run ramps identically with or without a tool in hand.
  const ramp=c.superSprint&&drive?Math.max(0,Math.min(1,(q.dashTime-.45)/4)):0
  const gait=q.riding||typeof trail==="undefined"?1:trail.gait??1
- let limit=(drive?mix(runSpeed,620,ramp*ramp):q.riding?5.7:3.2)*gait*(1-.5*low)
+ let limit=(drive?mix(runSpeed,620,ramp*ramp):q.riding?5.7*q.riding.pace:3.2)*gait*(1-.5*low)
  // Leaves hold a walker back. A super sprint tears through them.
  if((f||x)&&limit<=16&&!q.riding&&!q.falling&&q.body===(globalThis.groundId||0)&&typeof alpine!=='undefined')limit*=1-.6*(alpine.leaves?.(q)||0)
  const pace=(f||x)&&!q.riding&&!q.falling?globalThis.parkour?.pace(q,dt,f,x,limit)??limit:limit

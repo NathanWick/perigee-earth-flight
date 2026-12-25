@@ -1295,7 +1295,7 @@ const forge=(()=>{
   // Personal flight only. Keep glides, mount speed and the last metres
   // of descent under the same control as a normal landing.
   const turbo=(c.flySprint??c.superSprint)&&!q.riding?(flightSprints.includes(c.flightBoost)?c.flightBoost:3):1
-  const cruise=dragon?(boost?38:12):boost?c.padPower?10.5+14*c.padPower:51:10.5
+  const cruise=dragon?(boost?38:12)*dragon.pace:boost?c.padPower?10.5+14*c.padPower:51:10.5
   // Above the detailed terrain use the transported tangent, avoiding
   // thousands of ground collision probes per tick at orbital speeds.
   const space=!q.riding?smooth(6000,16000,q.jump):0
@@ -1333,7 +1333,7 @@ const forge=(()=>{
    const terminal=q.riding?19:62
    q.jv=(vz-g*dt)/(1+dt*g*Math.max(0,-vz)/(terminal*terminal))
   }else{
-   const rise=l>0?l*turbo*(boost?dragon?21:32:8):l<0?l*(4+soft*(boost?23:5))*(1+soft*(turbo-1)):0
+   const rise=l>0?l*turbo*(boost?dragon?21*dragon.pace:32:8):l<0?l*(4+soft*(boost?23:5))*(1+soft*(turbo-1)):0
    q.jv=mix(q.jv,rise*altitudeGain,k)
   }
   const wind=terrain&&!orbital&&alpine.flow?.(x,y,(q.feet??0)+q.jump,{dry:true})?.air

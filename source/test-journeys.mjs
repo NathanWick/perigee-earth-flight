@@ -42,7 +42,7 @@ function run(limit,watch){
  return {t:+t.toFixed(1),x:+x.toFixed(1),y:+y.toFixed(1),top:+top.toFixed(1),busy:Math.round(busy),notice:q.notice,going:!!journeys.active(q)}
 }
 export {game,run,none,m}
-const mount=(q,type,scale,o)=>{q.third=true;q.riding={animal:{id:1,type,scale},scale,back:1,width:.4,eye:2.4,jump:4,orbit:0,...o};if(o?.air){q.wings=true;q.jump=3}}
+const mount=(q,type,scale,o)=>{q.third=true;q.riding={animal:{id:1,type,scale},scale,pace:1,back:1,width:.4,eye:2.4,jump:4,orbit:0,...o};if(o?.air){q.wings=true;q.jump=3}}
 const trip=(x,y,o={})=>assert(game.journeys.go(game.s,{name:'there',stops:[{x,y}],...o}),game.s.notice)
 const reached=(r,x,y,near=6)=>assert(!r.going&&Math.hypot(r.x-x,r.y-y)<near&&/Arrived/.test(r.notice),JSON.stringify(r))
 const cases={
