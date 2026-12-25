@@ -2693,8 +2693,7 @@ const alpine=(()=>{
   config.set([1,...p.sun,smooth(-.096,.122,p.sun[2]),0,...unit([p.sun[0],p.sun[1],Math.max(.11,p.sun[2])]),0],170)
   m.chartScale(Math.max(.175,Math.cos(p.lat))/Math.cos(HOME_LAT))
   m.prepareFrame(w,h,3,0)
-  m.visualPass(3)
-  return titanRange()
+  m.visualPass(3) // for the ship's guns. `distantGiants` draws what is seen.
  }
  // The Titans the ground can't show, because they are too far or it isn't drawn:
  // from any height up to orbit. scene.js keeps their pictures.

@@ -2262,7 +2262,7 @@ const giants=(()=>{
   const hx=p.fov/2*ratio,hy=p.fov/2,seen=[]
   for(const id of candidates){
    // Those close by are drawn with the ground they stand on.
-   if(h<whole&&near.some(o=>o.id===id))continue
+   if(h<3600&&near.some(o=>o.id===id))continue
    const o=actor(id),q=place(o.homeX,o.homeY,0),r=(o.born>=0?9000:3000)+1500*size
    if(!o.hp&&t-o.dead>=falling)continue
    if(q.at[2]<-r||Math.abs(q.at[0])>q.at[2]*hx+2*r||Math.abs(q.at[1])>q.at[2]*hy+2*r)continue
@@ -2271,12 +2271,12 @@ const giants=(()=>{
   }
   seen.sort((a,b)=>a[0]-b[0]);seen.length=Math.min(light?crowd/2:crowd,seen.length)
   for(const q of aloof.values())q.wanted=false
-  for(const [,o] of seen){let q=aloof.get(o.id);if(!q)aloof.set(o.id,q={grow:0,made:-1e9});q.o=o;q.wanted=true}
+  for(const [,o] of seen){let q=aloof.get(o.id);if(!q)aloof.set(o.id,q={grow:+near.includes(o),made:-1e9});q.o=o;q.wanted=true}
   const step=Math.min(.1,Math.max(0,(now-(afar.last||now))/1000));afar.last=now
   for(const [id,q] of aloof){
    // They rise out of the ground and sink back instead of popping up.
    q.grow=Math.max(0,Math.min(1,q.grow+(q.wanted?step/.7:-step/.4)))
-   if(!q.wanted&&(!q.grow||h<whole&&near.includes(q.o))){aloof.delete(id);drop(id)}
+   if(!q.wanted&&(!q.grow||h<3600&&near.includes(q.o))){aloof.delete(id);drop(id)}
   }
   const order=[...aloof.values()].filter(q=>q.wanted).sort((a,b)=>a.made-b.made)
   const from=performance.now(),lamps=c.slice(171,179),sun=[0,1,2].map(i=>p.sun[0]*E[i]+p.sun[1]*N[i]+p.sun[2]*U[i])
