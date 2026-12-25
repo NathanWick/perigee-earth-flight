@@ -37,6 +37,11 @@
 - Speed: `node source/bench-casts.mjs`. On 2026-12-25 a raptor from a record took 223 µs to draw close by, an elk 255 and a wolf 266. The horned and plated ones took 310 and 370, an elephant 295. 120 fighting characters take .45 ms a step.
 - Not done: image files and recorded sounds in a cast, water and flying gaits, the bodies of the built-in animals as records, changing a built-in animal for everybody without a release, remembering learnt abilities (that would change saves: ask Nathan). Not tried: a real graphics card, a phone, co-op.
 
+## Flying in games
+
+- The suit doesn't fly while a game runs or in a simulation. `games.mayFly` is the one answer: true outside them, for a game with `fly:true`, or when the player turned on Flying in games (setting `gameFlight`, on the Games dial and in Settings). `wings()` in `public/expedition.js` asks before a take-off, and `ground` in `public/games.js` brings down whoever is in the air already, by whatever way they got there.
+- Mounts that fly, the slam from a jump, the ship and the free camera are left alone. Tests: `source/test-games.mjs`, and `source/test-game-flight-play.mjs` in the running game.
+
 ## Simulations of real events
 
 - `/simulations` (`worker/simulations.js`, `source/simulations-page.html`, `public/home/simulations.css`) lists them, `/simulations/ID?as=ROLE` opens one as `/?sim=ID&as=ROLE`. A simulation is a game record with an `event`. The format, and how to add one: docs/games.md, "A simulation: something that really happened".
