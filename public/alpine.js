@@ -3378,7 +3378,9 @@ const alpine=(()=>{
   const cruise=s.trip?.suit?smooth(0,.09,s.trip.time/s.trip.duration)*smooth(1,.95,s.trip.time/s.trip.duration):0
   // A slow rise stays upright. A fast climb stretches out like a dive.
   const fly=third&&!s.riding&&s.wings&&!s.swim?Math.max(cruise,smooth(9,23,Math.max(speed,-s.jv,s.jv-25))*smooth(.45,3,s.jump)*(1-release)):0
-  let off=third?mul(add(add(mul(f,-boom-fly*.52),r,.64+fly*.11),u,.36-fly*.12),chase?1:blend):null
+  // A game that looks on from above keeps the player in the middle.
+  const beside=chase&&!p.crewBody&&globalThis.games?.centred?0:1
+  let off=third?mul(add(add(mul(f,-boom-fly*.52),r,.64*beside+fly*.11),u,(.36-fly*.12)*beside),chase?1:blend):null
   // On the hand of a Titan the ground is a landscape of its own. From farther
   // back you see which part of it you are on. The lens stays above it.
   const palm=off&&chase&&!p.crewBody&&s.climb&&!s.climb.mount&&typeof giants!=='undefined'?giants.palm:null
@@ -3571,6 +3573,8 @@ const alpine=(()=>{
   avatar.set(kept);config.set(options,180);config.set(held,248)
   return body
  }
+ // The outfit of this player, or the one a game put on them.
+ const pilotLooks=()=>(typeof characters!=='undefined'&&characters.costume?11:globalThis.pilotStyle||0)+(globalThis.pilotSkin||0)/16
  function suitPose(pose,off){
   posture(pose,off)
   // How fast the hands move what they hold, once the tool is decided.
@@ -3579,7 +3583,7 @@ const alpine=(()=>{
   globalThis.breeze?.pose(avatar,s.yaw+avatar[11])
  }
  function posture({lens,hop,fly,cruise,pitch,speed,sitting,useReach,useHand,boots,hold,turn,drop,crouch},off){
-  avatar[40]=(globalThis.pilotStyle||0)+(globalThis.pilotSkin||0)/16
+  avatar[40]=pilotLooks()
   if(globalThis.bootDust)m.bootDust?.(bootDust.coat,...bootDust.tint)
   avatar.set([1,...(off||[0,0,0]),+!!off,s.stride||0,s.v||0,hop?0:smooth(0,.34,s.jump),+!!fieldcraft.goods?.axe,+!!fieldcraft.goods?.sword])
   if(drop){
@@ -3777,7 +3781,7 @@ const alpine=(()=>{
   config[128]=1;config[129]=speed;config[144]=earthBoot.state.level
   // Even light from the lamps overhead, whatever the hour outside.
   config.set([1,.25,.35,.9,.94,0,...unit([.25,.35,.9]),0],170)
-  avatar[40]=(globalThis.pilotStyle||0)+(globalThis.pilotSkin||0)/16
+  avatar[40]=pilotLooks()
   avatar.set([1,...eye,1,step,speed,0,+!!fieldcraft.goods?.axe,+!!fieldcraft.goods?.sword])
   avatar[11]=turn;avatar.set(boots,23)
   const art=suitRaster(w,h)
@@ -3802,7 +3806,7 @@ const alpine=(()=>{
    if(typeof trail!=='undefined')trail.wield(true)
    if(fieldcraft.snake)config[248]=6
    if(fieldcraft.lit&&config[248]!==5)config[180]=1.24+.045*Math.sin(17*s.time)+.073*Math.sin(s.time*10)
-   globalThis.garden?.hands?.(config)
+   globalThis.garden?.hands?.(config);globalThis.games?.wield?.(config,m);globalThis.games?.plantOut?.(m)
   }
   suitPose(pose,pose.off)
   const art=suitRaster(w,h)
@@ -4017,7 +4021,7 @@ const alpine=(()=>{
   if(typeof fieldcraft!=='undefined'&&fieldcraft.placing)config[182]=config[248]=0
   if(typeof fieldcraft!=='undefined')fieldcraft.haulHands?.()
   if(p.walk&&!p.swim&&p.body===(globalThis.groundId||0)&&!s.scoped&&!s.climb&&typeof fieldcraft!=='undefined'&&fieldcraft.snake&&config[248]!==13)config[248]=6
-  globalThis.garden?.hands?.(config)
+  globalThis.garden?.hands?.(config);globalThis.games?.wield?.(config,m);globalThis.games?.plantOut?.(m)
   if(globalThis.breeze)m.rainWind?.(...breeze.rainWind(s))
   if(typeof liveWorld!=='undefined')liveWorld.animals()
   if(typeof giants!=='undefined'){
@@ -4120,7 +4124,7 @@ const alpine=(()=>{
    // off so a map camera cannot start interactions or alert animals.
    avatar.set([4,x-a.x,y-a.y,config[21]+p.h-a.z,1])
    avatar[11]=a.yaw-p.yaw
-   avatar[40]=(globalThis.pilotStyle||0)+(globalThis.pilotSkin||0)/16
+   avatar[40]=pilotLooks()
   }
   if(p.submarine&&m.playerPose){
    // Light a wreck from the same vessel the player takes there.

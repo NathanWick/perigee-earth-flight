@@ -80,6 +80,8 @@
 - `public/game-screen.js` draws the buttons, bars and talk box of a game, `public/game-blasts.js` its explosions, `public/game-portal.js` starts games by link and lists them on the wheel.
 - Things of the screen are actors with `screen` in their kind. `game-cast.js` lets them be held by `glass`, so nothing in the world meets them, `games.js` works out what they read and do (`handled`, `handle`, `display`), and `public/game-display.js` draws them. A stick and the player's keys are one input, joined in `games.rein`.
 - Sections, buttons, questions, a game's own camera and physics are played by `games.js` (`apply`, `enter`, `laws`). `games.before(s)` is the player as they were before the game, and `worlds.js` saves that one.
+- A game's season and hour are staged: `skyTime.stage(ms)` changes the season the page shows and never the world's own clock, and `skyRules.show(hour)` the light. Both end with `null`, as `games.js` does when a game stops. The lens goes through `vantage.zoom`, the player's costume through `characters.dressUp`, crops that are things of a game through `games.plants` (and, where the graphics card draws no plants, `games.plantOut` and `orchard::guests`) and tools in the hands through `games.wield`.
+- The face `doll` (number 12, `person::DollFace`) is drawn by `dollFace` in `source/person.h`. `guests` in `source/person-player.h` must stay `constinit`: without it every call from the page empties the list, and nobody wears a costume.
 - `urge` puts a priority into an actor's own list (`game-cast.js`) or into a real animal's through `wildRules.rally`. When the engine has one list for every NPC, only that verb changes, not the format.
 
 ## Shared builds
