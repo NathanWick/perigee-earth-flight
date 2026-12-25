@@ -28,6 +28,12 @@
 - One kind close together on the map shares a picture with its number. The full map names only the closest group of each kind. Pictures move aside on a line where there is no room. Bugs are left out because they live everywhere by the hundred.
 - A quarter of the herds is asked again every half second. Run `node source/test-animal-map.mjs`.
 
+## Tool grades, wear and dev mode
+
+- Grades and prices are data in `makings.care`, the rules are in `public/tool-care.js`, the look is in `public/tools.js` (uniforms `metal_` and `care_`). How to add a tool: docs/things.md, "Grades and wear of tools".
+- Dev mode (Start, Dev lab, Standard tools) keeps the plain tools without wear. It is on wherever Unlimited materials applies and on the owner's linked computer. Shared worlds have no free materials, so visitors get grades and wear there.
+- `goods.kit` in the pack is new in build 400. It is one more entry among the goods, which older pages load and write back unread.
+
 ## Held tools and the player's own hands
 
 - `source/toolkit.h` holds the shape of every held tool, one function per tool. Its space: the origin is the grip, x points along the edge, y across, z up the shaft, in metres. `loft` and its helpers sweep rings; every point carries a material (`Matter`) and a place on its part, which gives the grain its direction. Add a tool at the end of `Tool`, in `build`, and call `toolkit::draw(id, grip, edge, shaft)` from `handGeometry` in `camp.h`.
