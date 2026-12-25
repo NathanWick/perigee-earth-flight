@@ -36,6 +36,13 @@ globalThis.vantage=(()=>{
   if(!parts)return
   parts.words.textContent=text;parts.words.dataset.tone=tone;word=text?performance.now()+ms:0
  }
+ // The picture goes dark, or white in blinded eyes, and comes back. `share`
+ // of it is covered, over so many seconds. What is said stays readable.
+ function dim(share,over=.5,tint='#000000'){
+  if(!share&&!box)return
+  build();const o=box.querySelector('.cinemaBlack').style
+  o.transition='opacity '+over+'s linear';o.background=tint;o.opacity=share?String(share):'';if(!share&&over<=0)o.cssText=''
+ }
  // ---- The opening ----------------------------------------------------------
  function shots(list,place,done){
   build();show={list,place,done,i:-1,t:0,load:0};next()
@@ -115,10 +122,10 @@ globalThis.vantage=(()=>{
   if(!p)return null
   return cached=pose(...p,s.yaw,s.tilt)
  }
- function clear(){show=at=seat=cached=cutting=null;if(box)box.dataset.cut='false';document.body?.classList?.remove?.('cinema-opening');if(parts)parts.title.classList.remove('on');near=0;frame(null);glass=1}
+ function clear(){dim(0,0);show=at=seat=cached=cutting=null;if(box)box.dataset.cut='false';document.body?.classList?.remove?.('cinema-opening');if(parts)parts.title.classList.remove('on');near=0;frame(null);glass=1}
  if(typeof window!=='undefined')window.addEventListener('keydown',e=>{
   if(!show||typeof paused!=='undefined'&&paused||!['Space','Enter','NumpadEnter'].includes(e.code))return
   e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)skip()
  },true)
- return {frame,zoom,say,shots,skip,dark,roam,sit,steer,step,clear,get view(){return view()},get opening(){return !!show},get roaming(){return at},get active(){return !!(show||at||seat)},get lens(){return near||glass!==1&&!lens?glass:wanted()}}
+ return {frame,zoom,say,dim,shots,skip,dark,roam,sit,steer,step,clear,get view(){return view()},get opening(){return !!show},get roaming(){return at},get active(){return !!(show||at||seat)},get lens(){return near||glass!==1&&!lens?glass:wanted()}}
 })()

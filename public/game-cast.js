@@ -494,6 +494,13 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
    o.after?later.push({time:clock+value(o.after),go}):go()
   },
   calm(o){for(const a of called())if(o.calm==='strike'||a.tags.includes(o.calm)){a.force.stop();end(a,'','calm')}},
+  // The picture goes dark or white, and clears again.
+  dim(o,f,value){
+   const go=()=>world.dim?.(value(o.dim),value(o.over??.5),o.tint)
+   o.after?later.push({time:clock+value(o.after),go}):go()
+  },
+  // Fire goes through the fallen houses of the scene's town.
+  burn(o,f,value){world.burn?.(o.burn,value(o.over??60))},
   // Something that is already there turns up somewhere else. `hidden` never
   // moves it while the player sees it, and only to where they don't look.
   // `away` names a thing that has to stay on the other side, such as a way out.

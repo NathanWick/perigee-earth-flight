@@ -163,9 +163,11 @@ float cubic(float a,float b,float c,float d,float f){
  return (a*s*s*s+b*(4-6*f*f+3*f*f*f)+c*(4-6*s*s+3*s*s*s)+d*f*f*f)/6;
 }
 #include "atoll.h"
+#include "quarter.h"
 float land(float x,float y){
  if(planet::id||!coastReady)return 1;
  if(atoll::near(x,y))return atoll::soil(x,y);
+ if(quarter::near(x,y))return quarter::soil(x,y);
  float u=.189593889f+x/(TAU*6371000*.835711526f);
  float v=.314944444f-y/(PI*6371000);
  u-=fl(u);v=sat(v);
@@ -358,7 +360,7 @@ bool dirty(float x,float y,U prior,U now){
 // air intervals, channel state or visual height. Compare the actual
 // fractional coordinates so neither side of a bank borrows the other.
 float surveyTerrain(float x,float y){
- auto survey=[&](){if(planet::id)return planet::ground(x,y);float rock=countryRock(x,y);if(highways::size)rock=highways::grade(x,y,rock);if(atoll::near(x,y))return atoll::height(x,y);return ponds::grade(x,y,commons::grade(x,y,hollows::surface(x,y,raceway::height(x,y,rock),hollows::site(x,y))));};
+ auto survey=[&](){if(planet::id)return planet::ground(x,y);float rock=countryRock(x,y);if(highways::size)rock=highways::grade(x,y,rock);if(atoll::near(x,y))return atoll::height(x,y);if(quarter::near(x,y))return quarter::height(x,y,rock);return ponds::grade(x,y,commons::grade(x,y,hollows::surface(x,y,raceway::height(x,y,rock),hollows::site(x,y))));};
  if(watershed::regional||!district::ready)return survey();
  struct Bed {float x,y,z;U key;};
  static Bed beds[32768][2];
@@ -367,7 +369,7 @@ float surveyTerrain(float x,float y){
  // A new world has had no edit yet, and some changes keep no record of
  // where they happened. Those answers hold until the revision moves on.
  // A public ground can be laid in a running world (wayside.h).
- U key=(bedCache::last==revision?bedCache::baseline:revision)*16+8*ponds::coarse+4*metro::ready+2*commons::ready+watershed::enabled^(U(commons::nSites)<<26);
+ U key=(bedCache::last==revision?bedCache::baseline:revision)*16+8*ponds::coarse+4*metro::ready+2*commons::ready+watershed::enabled^(U(commons::nSites)<<26)^quarter::stamp*0x9e3779b1u;
  if(v.key!=key||v.x!=x||v.y!=y){
   auto &alt=beds[id][1];
   if(alt.key==key&&alt.x==x&&alt.y==y)return alt.z;
@@ -913,7 +915,7 @@ V seaColor(float x,float y,float near){
  float blue=.14f+.51f*swell+.21f*shoal;
  blue+=.19f*(noise(x*.0061f+42,y*.0061f)-.5f);
  if(near>0)blue+=near*.14f*(noise(.046f*x+.032f*y,.031f*y-.026f*x)-.5f);
- return atoll::water(x,y,mix(rgb(0x06476b),rgb(0x32b4bc),sat(blue)));
+ return quarter::water(x,y,atoll::water(x,y,mix(rgb(0x06476b),rgb(0x32b4bc),sat(blue))));
 }
 struct WaterPaint{
  Surface earth;
@@ -2182,6 +2184,7 @@ namespace greens {bool live;int current;bool cushion(const framewood::Timber &q)
 #include "conservatory.h"
 #include "commons-view.h"
 #include "metro-view.h"
+#include "quarter-view.h"
 #include "road-view.h"
 #include "woodcut.h"
 #include "succession.h"
@@ -3704,7 +3707,7 @@ void castPlants(){
 }
 void castBuildings(){
  if(!params[131])winter::square();
- masonry();commons::draw();metro::draw();
+ masonry();commons::draw();metro::draw();quarter::draw();
 }
 void castShip(){
  if(params[16]==2||sq(params[17])+sq(params[18])<10000)drawShip();
@@ -3764,9 +3767,12 @@ void collectCasters(){
  }
  bool action=params[188]||params[255]||params[16]==2;
  V at=params[16]?V{params[16],params[17]+X,params[18]+Y}:V{},d=at-ship;
- if(wood!=grove::woodStamp||dot(d,d)>.015f||action||moving||parts[Moving].stamp==0){
-  begin(Moving);castShip();grove::action();framewood::fittings::draw();
-  wood=grove::woodStamp;ship=at;moving=action;
+ // What a game put here moves often. Ten times a second is enough for that.
+ static U pieces;static float drawnAt;
+ const U now=grove::garage::shadeKey();const bool shifted=(now!=pieces||outposts::flashed)&&ab(T-drawnAt)>.1f;
+ if(wood!=grove::woodStamp||dot(d,d)>.015f||action||moving||shifted||parts[Moving].stamp==0){
+  begin(Moving);castShip();grove::action();framewood::fittings::draw();grove::garage::castPieces();outposts::castFolk();
+  wood=grove::woodStamp;ship=at;moving=action;pieces=now;drawnAt=T;
  }
  shadowPass=active=false;
  // A few decorations write straight to the picture. They cast nothing.
@@ -4163,6 +4169,7 @@ API(prepareFrame) int prepareFrame(int width,int height,int hardware,int hullCou
   lastHeld=framewood::held;lastPose=-1e9f;stored=false;
   batches::batch[batches::Blocks].valid=false;
  }
+ if(quarter::moved){changedLight=true;stored=false;}
  if(grove::relight){++strata::bakedLamps;grove::relight=false;batches::batch[batches::Blocks].valid=false;changedLight=true;}
  strata::depths::tick();
  if(strata::depths::stale||strata::depths::cramped){strata::depths::stale=strata::depths::cramped=false;strata::stonework::restitch=true;batches::batch[batches::Blocks].valid=false;changedLight=true;}
@@ -4205,7 +4212,7 @@ API(prepareFrame) int prepareFrame(int width,int height,int hardware,int hullCou
   // Do not pass retained ranges to the immediate flight renderer.
   lastPose=-1e9f;stored=false;
  }else{
- if(!small)batches::invalidate();
+ if(!small){batches::invalidate();quarter::moved=quarter::scorched=false;}
  if(skip){count=savedPart=staticEnd;}else if(reuse){
   // The cached pixels already include all opaque layers. A hardware
   // pass at this pose may have left its terrain ranges in the globals.
@@ -4220,7 +4227,7 @@ API(prepareFrame) int prepareFrame(int width,int height,int hardware,int hullCou
   masonry();blockEnd=count;
   // Submit the hull before the optional scenery. Large stands previously
   // reached CAP first, dropping the entire ship or just its far wing.
-  drawShip();rooms::draw();sanctuary::galleries();commons::draw();metro::draw();farmland::rowsDraw();highways::draw();keeps::draw();
+  drawShip();rooms::draw();sanctuary::galleries();commons::draw();metro::draw();quarter::draw();farmland::rowsDraw();highways::draw();keeps::draw();
   if(!gpu)walkTrees::begin();
   if(h<treeCeiling())forestScene();
   walkTrees::collecting=false;
