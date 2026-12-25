@@ -5,7 +5,7 @@ globalThis.quickFind=(()=>{
  const fold=value=>value.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()
  const aliases={
   buggy:'vehicle truck car cybertruck',ski:'watercraft jetski',front:'tractor plow',tractor:'plow farming',takeMe:'self driving autopilot drive there destination zoo tour ride',flyMe:'autopilot destination scenic trip around earth cabin',leveler:'bulldozer dozer grader flat ground foundation level terrain',
-  left:'companion friend',fieldGuide:'animals wildlife rolodex animal picker spawn eggs adopt track plants quests wildlife log',up:'teleport fast travel planets map places towns zoo',time:'clock sky date calendar speed',giants:'titans summon',wings:'fly jetpack suit',ride:'ride animal climb on dragon roof shoulders tree vantage',right:'multiplayer online join invite',view:'camera first third person',character:'skin outfit avatar',
+  left:'companion friend',fieldGuide:'animals wildlife rolodex animal picker spawn eggs adopt track plants quests wildlife log',up:'teleport fast travel planets map places towns zoo',time:'clock sky date calendar speed',giants:'titans summon worm sandworm',wings:'fly jetpack suit',ride:'ride animal climb on dragon roof shoulders tree vantage',right:'multiplayer online join invite',view:'camera first third person',character:'skin outfit avatar',
   sound:'volume audio mute',musicVolume:'soundtrack song quiet sound off',god:'map disasters asteroid meteor',garden:'hoe plant farm crops seeds soil wetness',
   options:'preferences',fps:'performance frames',craft:'build workbench crafting',down:'spaceship',sprint:'run speed',
   refreshGame:'reload restart tab update new version latest build',

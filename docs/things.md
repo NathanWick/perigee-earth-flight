@@ -136,7 +136,7 @@ The engine runs without any of these. Another game leaves a list empty or brings
 
 ## Parts that matter
 
-`things.bodies` holds one plan for each build of body: person, beast, bird, vehicle, titan. A plan is a list of parts. Each part says how tough it is, how much of a blow the whole feels, and what the whole loses without it.
+`things.bodies` holds one plan for each build of body: person, beast, bird, vehicle, titan, worm. A plan is a list of parts. Each part says how tough it is, how much of a blow the whole feels, and what the whole loses without it.
 
 | Field | Meaning |
 | --- | --- |

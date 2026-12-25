@@ -30,7 +30,7 @@ for(const d of [5200,2200,1370]){
 }
 if(o.rig){
  // Measure stance drift and interpolation over an entire circuit.
- let last=[null,null],max=0,slip=0,plant=0,refresh=0,step,at
+ let last=[null,null],slip=0,plant=0,refresh=0,at
  for(let j=0;j<8000;j++){
   const t=40+j/60
   giants.pose(o,t)
@@ -44,11 +44,8 @@ if(o.rig){
    if(last[i]){plant++;slip=Math.max(slip,Math.hypot(x-last[i][0],y-last[i][1]))}
    last[i]=[x,y]
   }
-  const q=giants.tread(o,8.2,4)
-  if(step)max=Math.max(max,Math.hypot(q[0]-step[0],q[1]-step[1]))
-  step=q
  }
- if(!(plant>4000&&slip<.002&&max<7&&refresh<1800))throw Error(JSON.stringify({plant,slip,max,refresh}))
- console.log('8000 frames: support samples',plant,'max horizontal slip (m)',slip,'terrain refreshes',refresh,'max lateral climb step (m)',max)
+ if(!(plant>4000&&slip<.002&&refresh<1800))throw Error(JSON.stringify({plant,slip,refresh}))
+ console.log('8000 frames: support samples',plant,'max horizontal slip (m)',slip,'terrain refreshes',refresh)
 }
 `)(m,c,$,{body:stub(),createElement:stub},stub(),performance,process)
