@@ -67,11 +67,12 @@ globalThis.titanAir=(()=>{
  }
  // From a place on the chart and a size to a place in the picture: distance,
  // across, down, and half the width and height. Null when it is out of view.
- function lens(p,w,h,eye){
+ // `nearest` is how close to the lens something may still be drawn.
+ function lens(p,w,h,eye,nearest=12){
   const d0=p.shoulder||[0,0,0],g=p.basis,span=h/(w*p.fov)
   return (x,y,z,r,tall=1)=>{
    const a=x-eye.x-d0[0],b=y-eye.y-d0[1],c=z-eye.z-d0[2],d=g[2][0]*a+g[2][1]*b+g[2][2]*c
-   if(d<12)return null
+   if(d<nearest)return null
    const rx=r*span/d,ry=r*tall/(p.fov*d),u=.5+(g[0][0]*a+g[0][1]*b+g[0][2]*c)*span/d,v=.5-(g[1][0]*a+g[1][1]*b+g[1][2]*c)/(p.fov*d)
    return u+rx<0||u-rx>1||v+ry<0||v-ry>1?null:[d,u,v,rx,ry]
   }
@@ -144,8 +145,8 @@ globalThis.titanAir=(()=>{
  }
  // The cloud of a Titan that blew up, for screens without the volume pass:
  // the same sizes as in blast.js, drawn with soft banks.
- function smoke(p,w,h,blasts,eye){
-  const puffs=[],tints=lights(p.sun?.[2]??.6),put=lens(p,w,h,eye)
+ function smoke(p,w,h,blasts,eye,nearest=12){
+  const puffs=[],tints=lights(p.sun?.[2]??.6),put=lens(p,w,h,eye,nearest)
   const side=p.sun&&p.basis[0][0]*p.sun[0]+p.basis[0][1]*p.sun[1]<0?-1:1
   for(const q of blasts){
    const b=blastModel.shape(q),seed=q.x*.013+q.y*.007,grow=Math.log1p(b.t/3)
@@ -155,7 +156,7 @@ globalThis.titanAir=(()=>{
     const seen=put(q.x+x,q.y+y,q.z+z,r,tall);if(!seen)return
     const shade=thick*b.fade*smooth(.05,.8,seen[0]/r)
     for(const [look,share] of tints)if(share*(1-hot)*shade>.012)puffs.push([...seen,shade*share*(1-hot),sprite(i%2,side,'smoke'+look),0])
-    if(hot*shade>.012)puffs.push([Math.max(12,seen[0]*.995),...seen.slice(1),hot*shade,sprite(i%2,side,'fire'),0])
+    if(hot*shade>.012)puffs.push([Math.max(nearest,seen[0]*.995),...seen.slice(1),hot*shade,sprite(i%2,side,'fire'),0])
    }
    const hot=smooth(.04,.55,b.heat),up=b.burst?ramp01(b.t,3):1
    // Dust along the ground, then the stem, then the rolling cap.

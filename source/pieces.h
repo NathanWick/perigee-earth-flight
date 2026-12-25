@@ -2,9 +2,26 @@
 // them and gives one row each: kind, place from the player, forward and right
 // axes, size, paint and style. Shapes fit the solid sizes over there.
 namespace garage {
-float pieceRow[1+96*20];
+constexpr int pieceMost=512; // as `shown` in public/pieces.js
+float pieceRow[1+pieceMost*20];
 API(pieceRows) float* pieceRows(){return pieceRow;}
+// One part of a model that a game brought as data (public/games.js): a box, a
+// ball, a tube or cone along its own up, or a ring. The row also gives half its
+// length, width and height, the far end of a tube or the thickness of a ring,
+// then gloss and metal. The style lights it.
+constexpr int modelPart=16;
+void part(V origin,const float *q){
+ const V f={q[4],q[5],q[6]},r={q[7],q[8],q[9]},u=cross(r,f);
+ const float a=q[13],b=q[14],h=q[15],more=q[16];
+ const Finish skin={rgb(U(q[11])),q[17],q[18],q[12]>0};
+ coach::begin(origin,false);coach::open=true;
+ if(q[0]==16)coach::brick(origin,f*a,r*b,u*h,skin);
+ else if(q[0]==17)coach::orb({origin,f,r,u},origin,{a,b,h},skin,a+b+h>3?16:12);
+ else if(q[0]==18)coach::tube(origin-u*h,origin+u*h,a,mx(.002f,a*more),skin,a>1?18:12);
+ else coach::hoop(origin,f,r,a,more,skin,a>1?26:18,6);
+}
 void piece(V origin,const float *q){
+ if(q[0]>=modelPart)return part(origin,q);
  V f={q[4],q[5],q[6]},r={q[7],q[8],q[9]};V u=cross(r,f);
  const float size=q[10];const int kind=q[0],style=q[12];
  f=f*size;r=r*size;u=u*size;

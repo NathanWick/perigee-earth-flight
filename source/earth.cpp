@@ -3388,10 +3388,10 @@ bool crewRig(int i,float x,float y,float z,const float *q,const float *kit,float
 namespace dive {void guest(const float *);}
 void explorers(){
  raceway::markers();
- for(int i=0;i<int(grove::garage::pieceRow[0])&&i<96;i++){
+ for(int i=0;i<int(grove::garage::pieceRow[0])&&i<grove::garage::pieceMost;i++){
   const float *q=grove::garage::pieceRow+1+20*i;
   V center={q[1],q[2],q[3]};
-  if(!visible(center,mx(1.3f,q[10]*1.7f)))continue;
+  if(!visible(center,q[0]>=grove::garage::modelPart?q[10]:mx(1.3f,q[10]*1.7f)))continue;
   LocalRig rig;space(center,0,1,root(sq(q[1]-X)+sq(q[2]-Y)));
   Supple soft;supple=false;
   grove::garage::piece(pos(0,0,0),q);
