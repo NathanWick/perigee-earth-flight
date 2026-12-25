@@ -375,6 +375,14 @@ its own starts with the last choice. The shared world never takes a player's sky
 - Villagers and other people step onto rocks up to 54 cm in `walkActor` (trail.js), slow down for them, and `bootSupport` in earth.cpp lifts their boots early.
 - Tests: `source/test-planted.mjs`, `source/test-weight.mjs`, `source/test-step-up.mjs`.
 
+## Build 412 · Events that set off events
+
+- One engine for rules: `gameRun` and `createCast` now also play records of the open world (`public/directors.js`, data in `public/director-list.js`). `games.host(cast)` lets `games.js` draw, aim at and move the things they bring; `casts()` there is the list of who is on stage. They are off stage while a game runs.
+- New signals: `first` (`sight` in `wild.js`, silent while a save loads), `saw` (`onlookers` in `signals.js`, reads `wildMotives.of`), `wet`, `dry`, `due` and `reached` for `narrator.watch` (`game-cast.js`), `event` (`event-atlas.js` for world events, `happenings.js` for named ones).
+- Named events are shown only through `event-watch.js`, `event-atlas.js` and the row under the map. Don't build another display.
+- `signals.sample` has one driver at a time: `games.step` while a game plays, otherwise `directors.step`.
+- Format and limits: docs/games.md, "One thing sets off another" and "Rules outside a game". Test: `node source/test-directors.mjs`. Nothing is saved.
+
 ## Build 331 · rain, soil and rivers as dated layers
 
 - `public/layers.js` keeps what people and storms lay over nature. A row is `{x,y,r,at,ends,...}` in seconds on the atmosphere's clock. Its kind has one pure `state(o,t)`, and `causes(o,from,to)` lists what it brings about with exact dates. A new effect that fades should be a new kind here, not a list with its own timer. It must load right before atmosphere.js, also in tests.
