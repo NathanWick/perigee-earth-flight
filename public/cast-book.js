@@ -42,7 +42,7 @@ globalThis.castBook=(()=>{
  const animals=['mammals','birds','sealife','reptiles','insects']
  let kinds=null,altered=null,turn=0
  async function records(){
-  if(!globalThis.animalKinds)await new Promise((done,fail)=>{const e=document.createElement('script');e.src='./animal-kinds.js?v=424';e.onload=done;e.onerror=()=>fail(Error('These animals can’t be reached right now'));document.head.append(e)})
+  if(!globalThis.animalKinds)await new Promise((done,fail)=>{const e=document.createElement('script');e.src='./animal-kinds.js?v=425';e.onload=done;e.onerror=()=>fail(Error('These animals can’t be reached right now'));document.head.append(e)})
   return kinds??=await Promise.all(animals.map(read)).then(casts=>{
    const found=new Map();for(const c of casts)for(const t of c.things)if(t.wild)found.set(t.wild,castCheck.own(c,t.id))
    return species.map(n=>found.get(n))
