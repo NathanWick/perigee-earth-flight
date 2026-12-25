@@ -1,0 +1,6 @@
+CREATE TABLE IF NOT EXISTS cast_everybody (
+ stamp INTEGER PRIMARY KEY,
+ name TEXT NOT NULL,
+ changes INTEGER NOT NULL,
+ data TEXT NOT NULL
+);

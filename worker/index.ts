@@ -22,7 +22,9 @@ import { species } from './species.js'
 import { publicGames } from './public-games.js'
 import publicTables from '../drizzle/0007_public_games.sql?raw'
 import castTables from '../drizzle/0009_casts.sql?raw'
+import everybodyTable from '../drizzle/0013_everybody.sql?raw'
 import { casts } from './casts.js'
+import { rehearsal } from './everybody.js'
 import dinosaurs from '../public/casts/dinosaurs.json?raw'
 import beavers from '../public/casts/beavers.json?raw'
 import mammals from '../public/casts/mammals.json?raw'
@@ -41,9 +43,12 @@ import simulationTables from '../drizzle/0010_simulations.sql?raw'
 import simulationsShell from '../source/simulations-page.html?raw'
 import tristate from '../public/simulations/tristate.json?raw'
 import wild from '../public/wild.js?raw'
-const animals=species(wild),openTables=[fixTables,publicTables,castTables].join('\n--> statement-breakpoint\n')
+import reserves from '../public/reserves.js?raw'
+const animals=species(wild),openTables=[fixTables,publicTables,castTables,everybodyTable].join('\n--> statement-breakpoint\n')
 // Casts that ship with the game. They are written into the tables when they change.
 const ownCasts={dinosaurs,beavers,mammals,birds,sealife,reptiles,insects}
+// Works out what a change to a built-in animal does before it is taken.
+const rehearse=rehearsal(animals,wild,reserves,[mammals,birds,sealife,reptiles,insects])
 // Real events that ship with the game, by the name of their file.
 const events={tristate}
 export default {
@@ -76,7 +81,7 @@ export default {
   // The short address of one simulation opens it, in the role that was chosen.
   const event=/^\/simulations\/([a-z0-9]{8})\/?$/.exec(path),role=/^[a-z0-9]{1,24}$/i.exec(new URL(request.url).searchParams.get('as')||'')?.[0]
   if(event)return Response.redirect(new URL('/?sim='+event[1]+(role?'&as='+role:''),request.url).href,302)
-  if(path==='/api/casts'||path.startsWith('/api/casts/'))return casts(request,env,openTables,ownCasts,Date.now(),animals)
+  if(path==='/api/casts'||path.startsWith('/api/casts/'))return casts(request,env,openTables,ownCasts,Date.now(),animals,rehearse)
   if(path==='/casts/guide.md')return new Response(castGuide,{headers:{'content-type':'text/markdown; charset=utf-8','cache-control':'no-store','access-control-allow-origin':'*'}})
   if(path==='/games/')return Response.redirect(new URL('/games',request.url).href,308)
   if(path==='/games')return new Response(gamesPage(gamesShell),{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store'}})
