@@ -1007,6 +1007,10 @@ struct Motion {
   chest.y+=.19f*pilot[42];chest.z-=.21f*pilot[42];
   chest.y+=pilot[49]+.12f*pilot[61];chest.z-=.36f*pilot[49]+pilot[50]+.03f*pilot[61];
   pelvis={chest.x*.58f,-.136f*load-.04f*brace-.34f*pilot[49],chest.z*.63f};
+  // The wind rocks the chest and the body leans back into it (breeze.js).
+  // The hips and boots stay where the stride has them.
+  const float bow=1-sat(wind+drive+follow+load);
+  chest.x+=pilot[69]*bow;chest.y+=pilot[70]*bow+.05f*pilot[71];chest.z-=.10f*(ab(pilot[69])+ab(pilot[70]))*bow+.03f*pilot[71];
   // Fold at the waist. The hips go back over the heels, the chest forward.
   chest.y+=.17f*pilot[47];pelvis.y-=.2f*pilot[47];pelvis.z+=.14f*pilot[47];
  }
@@ -1444,9 +1448,15 @@ void legs(V o,Motion &m){
      hand=mix(hand,a-u*.182f+f*.461f-r*(k*.044f),seat);
     }
    }
-   V arm=hand-a,axis=norm(arm),pole=r*(k*.45f)-f-u*.25f;
+   // In a storm the left forearm comes up before the eyes.
+   const float ward=k<0?pilot[71]*(1-seat)*(1-.8f*m.run)*(1-m.jump):0;
+   if(ward>0){
+    const float gust=.016f*sin1(T*7.9f)*pilot[75];
+    hand=mix(hand,a+u*(.285f+gust)+f*(.335f-gust)-r*(k*.20f),ward);
+   }
+   V arm=hand-a,axis=norm(arm),pole=mix(r*(k*.45f)-f-u*.25f,r*(k*.8f)-u*.7f+f*.2f,ward);
    V elbow=mix(a,hand,.5f)+norm(pole-axis*dot(axis,pole))*root(mx(.001f,sq(.303f)-dot(arm,arm)*.25f));
-   b=mix(b,elbow,.78f*(1-seat)*(1-brace)*(1-.85f*mx(m.run,pilot[59])));
+   b=mix(b,elbow,mx(ward,.78f*(1-seat)*(1-brace)*(1-.85f*mx(m.run,pilot[59]))));
    equipment::wrist(b,hand,k,r,f,u,params[248]!=5);
    sleeve(a,b,hand,k,.42f+.38f*m.run);
   }
@@ -1558,8 +1568,10 @@ struct Heft {
   else if(dt>.0001f){
    float turn=a-yaw;turn-=TAU*fl(turn/TAU+.5f);
    float walk=sat(params[129]*.28f);
-   float goalX=late*mx(-.050f,mn(.050f,-.011f*turn/dt))+.018f*walk*sin1(pilot[5]-.35f);
-   float goalY=late*(mx(-.040f,mn(.040f,-.013f*(b-pitch)/dt))-.085f*pilot[33])-.030f*pilot[35]-.030f*sprint()+pilot[59]*(.035f+.012f*sin1(T*9*(1-pilot[63])));
+   // A strong wind pushes at whatever the hands hold.
+   const float gale=pilot[75]*pilot[75],tug=gale*(.6f+.4f*sin1(T*6.7f)*sin1(T*2.9f+1));
+   float goalX=.045f*pilot[73]*tug+late*mx(-.050f,mn(.050f,-.011f*turn/dt))+.018f*walk*sin1(pilot[5]-.35f);
+   float goalY=.018f*gale*sin1(T*8.3f)*sin1(T*3.1f)+late*(mx(-.040f,mn(.040f,-.013f*(b-pitch)/dt))-.085f*pilot[33])-.030f*pilot[35]-.030f*sprint()+pilot[59]*(.035f+.012f*sin1(T*9*(1-pilot[63])));
    const int n=1+int(dt*100);const float h=dt/n,slow=mn(1,.70f+.02f*pace);
    for(int i=0;i<n;i++){
     vx+=(pace*pace*(goalX-x)-2*slow*pace*vx)*h;x+=vx*h;
@@ -2112,7 +2124,10 @@ void handGeometry(){
    const float swing=-k*sin1(pilot[5]),fore=mx(0,swing),rear=mx(0,-swing);
    const float step=walk*(1-.35f*duck),reach=step*swing,rise=step*(fore*fore*(.22f-.11f*run)-rear*(.11f-.02f*run));
    const float breath=.010f*sin1(T*1.7f+.6f*k)*(1-walk);
-   V g=at(k*(.63f-.03f*duck-.05f*run-step*fore*(.08f-.03f*run)),-1.f+.09f*duck+.03f*walk+.01f*run+rise+breath+bob*.4f-.16f*pilot[33],.47f+(.040f-.020f*run)*reach);
+   // In a storm the left hand comes up at the edge of the view, and both
+   // give a little with the gusts.
+   const float gale=pilot[75]*pilot[75],ward=k<0?pilot[71]*(1-run):0,shiver=gale*(.010f*sin1(T*9.1f+k)+.006f*sin1(T*17.3f+2*k));
+   V g=at(k*(.63f-.03f*duck-.05f*run-step*fore*(.08f-.03f*run))+.05f*pilot[73]*gale,.34f*ward+shiver-1.f+.09f*duck+.03f*walk+.01f*run+rise+breath+bob*.4f-.16f*pilot[33],.47f+(.040f-.020f*run)*reach);
    // Keep the forearm below the hand, so a sleeve never crosses the view.
    V elbow=g-front*.17f-up*(.24f-.05f*run)+right*(k*(.03f+.05f*run));
    const float bent=run*-.14f;

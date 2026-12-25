@@ -111,7 +111,9 @@ void resident(int i,int kind,const Outfit *own,float x,float y,float z,float hea
  person::Pose P;P.size=grow;
  V r=axisY*-1,f=axisX,u=axisZ;
  V hip=pos(-.01f-.05f*duck,.036f*lean+.018f*step,j0.hips.z*legs+bob);
- V spine=norm(u+f*(.055f*gait+.30f*duck-.04f*signal)-r*(-.045f*lean));
+ // They lean into the wind like the player.
+ const weather::Felt air=fallen||d>45?weather::Felt{}:weather::felt(x,y,z);
+ V spine=norm(u+f*(.055f*gait+.30f*duck-.04f*signal)-r*(-.045f*lean)-air.way*(air.push*(.24f+.05f*sin1(t*1.9f+kind))));
  float turn=-.17f*pace+.10f*lean;
  V chestR=norm(r*cos1(turn)+f*sin1(turn)),pelvisR=norm(r*cos1(turn*.7f)-f*sin1(turn*.7f)+u*(.045f*lean));
  V chestF=norm(cross(spine,chestR));chestR=norm(cross(chestF,spine));
@@ -180,7 +182,9 @@ void resident(int i,int kind,const Outfit *own,float x,float y,float z,float hea
   center[k]=hand+norm(hand-P.elbow[k])*(.052f*grow);palms[k]=palm;curls[k]=curl;radius[k]*=grow;
  }
  person::Bone4 b[person::Bones];person::bones(w,j0,P,b);
+ person::air={air.way,air.cloth*sm(17,11,d)};
  person::draw(*model,b,P.blink,P.smile);
+ person::air={};
  for(int k=0;k<2;k++)person::hand(w,P.wrist[k],P.elbow[k],k?1:-1,palms[k],curls[k],handle[k],radius[k],grow,level);
  const V hold=handle[0],at=center[0];
  if(gear==Rope&&!fallen&&dot(hold,hold)>.1f){

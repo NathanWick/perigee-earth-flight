@@ -72,6 +72,7 @@ A solid stops you, a flow carries you. A tornado, a haboob, a blast, a river and
 - `alpine.flow(x, y, z, {tall, mass, grip})` returns the air, the water, how much of the body is under water, and `go`, the speed at which it is carried. Without a `grip` it takes a speed `u, v` and `dt` and gives the change of speed instead, for things that fly or roll by themselves. It returns nothing where all is still.
 - A body needs only its weight. A light one is carried, a heavy one stands, and `grip` is how well it holds on: about .6 on foot, .05 when afloat or in the air.
 - A new storm adds its wind in `flow::at`, with its density. New moving water shows up in `runoff::current`. Everybody then feels it.
+- The everyday wind is not a flow: it moves leaves, rain, smoke and rounds, but nobody's feet. Ask `breeze.at(q, x, y, z)` for it ("One wind" in HANDOFF.md).
 - Animals ask `flow::drift` in the engine, the rest ask `alpine.flow`. It is the same function.
 - Storms blow about two and a half times slower than real ones, so their air counts six times as dense (`bite`).
 - `node source/test-flows.mjs` checks weight, edges, rivers, swimming and frame rate.

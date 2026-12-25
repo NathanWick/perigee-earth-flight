@@ -1012,6 +1012,6 @@ globalThis.atmosphere=(()=>{
    return list.length?{gone:Math.max(...list.map(c=>a.time-c.start)),left:Math.max(...list.map(c=>c.life-a.time+c.start))}:null
   },
   // Sea clouds are the everyday sky. Only these come from an event.
-  get drifting(){return a.clouds.filter(c=>c.kind!=='ocean'&&c.kind!=='front').length},get runoffSites(){return running()},get aimed(){return aimed},impactSnow,emit,nudge,burn,cancel,entrain,sweep,step,wind,rain,snow,layer,offset,geographic,airborne,lens,cloudTime,time:now,save,valid,
+  get drifting(){return a.clouds.filter(c=>c.kind!=='ocean'&&c.kind!=='front').length},get runoffSites(){return running()},get aimed(){return aimed},impactSnow,emit,nudge,burn,cancel,entrain,sweep,step,wind,get date(){load();return a.time},rain,snow,layer,offset,geographic,airborne,lens,cloudTime,time:now,save,valid,
   state(){load();return {...a,caps:snowRows(),deposits:book.list('ash').map(o=>({...o})),layers:JSON.parse(JSON.stringify(book)),visible}}}
 })()

@@ -9,7 +9,7 @@ globalThis.rainChipPass=(gl,m)=>{
   uniform highp sampler2D nearRoofs,farRoofs;
   uniform mat3 axes;uniform vec2 focal;
   uniform int mode,corners,salt,kind;     // mode: 0 in the air, 1 near splashes, 2 far ones
-  uniform float wet,force,time,ground,low,approach,gust,day,share,fov,east,eyeZ,small;
+  uniform float wet,force,time,ground,low,approach,day,share,fov,east,eyeZ,small;uniform vec2 ride,slant;
   uniform vec3 haze,box;uniform vec2 tail;
   uniform float shell[5];                 // side, height, from, to, size
   uniform vec4 nearAt,farAt;
@@ -84,7 +84,7 @@ globalThis.rainChipPass=(gl,m)=>{
     uint id=hash(uint(i+salt));
     if(rand(id+5u)>wet)return;
     float speed=flakes?.77+.78*rand(id+7u):12.+6.*rand(id+7u);
-    vec3 way=vec3(time*(1.2+force*5.2)+.65*sin(1.7*time),time*.71+(flakes?.28*sin(float(i)+speed*time):0.),time*speed);
+    vec3 way=vec3(ride.x+.65*sin(1.7*time),ride.y+(flakes?.28*sin(float(i)+speed*time):0.),time*speed);
     vec3 d=vec3(spot(id,way.xy-box.xy),0.);
     d.z=wrapped(shell[1]*rand(id+3u)-way.z-box.z,shell[1]);
     float keep=within(length(vec3(d.xy,d.z*shell[0]/shell[1])));
@@ -111,7 +111,7 @@ globalThis.rainChipPass=(gl,m)=>{
       if(!close)r=seen(r,v.z);
       float streak=(.099+.095*force+rand(id)*.087)*(1.+approach*(1.2+.6*force))*shell[4];
       ink=tint(yellow?(i%3!=0?vec3(255,229,25):vec3(255,251,98)):approach>.25?vec3(213,235,255):vec3(181,205,226));
-      if(corner==2||corner==3||corner==4)v+=look(vec3(-gust*streak*.083,-streak*.047,streak));
+      if(corner==2||corner==3||corner==4)v+=look(vec3(-slant*streak,streak));
       v.x+=corner==1||corner==2||corner==3?r:-r;
      }
     }
@@ -121,7 +121,7 @@ globalThis.rainChipPass=(gl,m)=>{
   }`,`flat in vec3 ink;out vec4 pixel;void main(){pixel=vec4(ink,1.);}`)
  // The same volumes as shells in source/storms.h.
  const shells=[[22,22,0,10.9,1,4500,0],[66,34,7.5,32,2.1,9000,2700],[200,100,24,98,4.6,11000,3600]]
- const view=new Float32Array(m.memory.buffer,m.rainChipView(),40)
+ const view=new Float32Array(m.memory.buffer,m.rainChipView(),44)
  const blank=gl.createVertexArray()
  function picture(size,unit){
   const id=gl.createTexture()
@@ -153,9 +153,10 @@ globalThis.rainChipPass=(gl,m)=>{
   gl.uniform1i(at.nearRoofs,NEAR);gl.uniform1i(at.farRoofs,FAR)
   gl.uniformMatrix3fv(at.axes,false,axes);gl.uniform2fv(at.focal,focal)
   gl.uniform1i(at.kind,kind)
-  ;['wet','force','time','ground','approach','gust','day'].forEach((n,i)=>gl.uniform1f(at[n],v[2+i]))
+  ;['wet','force','time','ground','approach','','day'].forEach((n,i)=>{if(n)gl.uniform1f(at[n],v[2+i])})
   ;['fov','east','eyeZ','low'].forEach((n,i)=>gl.uniform1f(at[n],v[10+i]))
   gl.uniform3f(at.haze,v[14],v[15],v[16]);gl.uniform2f(at.tail,v[17],v[18])
+  gl.uniform2fv(at.ride,v.subarray(40,42));gl.uniform2fv(at.slant,v.subarray(42,44))
   gl.uniform4fv(at.nearAt,v.subarray(28,32));gl.uniform4fv(at.farAt,v.subarray(32,36))
   // Many drops have to be finer, or they close up into a curtain.
   gl.uniform1f(at.small,more>1?.72:1)
