@@ -1,5 +1,12 @@
 # No Man’s Craft
 
+## Markers
+
+- `public/waymarks.js` marks whatever is under the crosshair and shows it in the world, on both compasses, the minimap, the chart panel, the Earth Map of `god.js`, “Take me to” and for friends. Controls: Shift + M, X + D-pad left, and Markers on the quick wheel. The name `markers` is taken in `expedition.js`.
+- It knows no kinds. The line of sight starts at the drawn camera and meets the ground (`drawHeight` beyond 140 m), water, `solidRay`, then outlines from `things.around` through `aiming.pick`. A new kind that answers `near` can be marked and is followed as soon as `things.who` can tell its members apart. `things.again` finds one near its last place.
+- Markers live in memory only (Nathan, 2026-12-25: they clear on reload). `stage` carries them over a planet trip.
+- Friends get `marks` in the check-in, slot 27: number, world, place, kind and animal. The kind is one plain word and the friend's own game names it, so nobody can send text this way. Run `node source/test-waymarks.mjs`.
+
 ## Animals on the maps
 
 - `public/animal-map.js` answers who lives around the player and draws them on the minimap (300 m), the chart panel and the Earth Map of `god.js` (500 m). `read()` joins three sources: `trail.nearby()` beside the player, `wildHome` and `wildGround` for herds farther off (nobody is woken), and the pens of the zoos, farms and towns through their `populate`. A new kind of pen only needs to answer `populate`.
@@ -876,7 +883,7 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 ## Co-op: what friends share
 
 - `/api/crew` answers 400 to a request it can't read, and stores none of it. `crewRefused` in `public/coop.js` then sends no poses for a few seconds, then one queued action at a time, and drops only the one at fault (`forge.refuse`, `liveWorld.refuse`). Before this one bad number ended the connection for good. Anything new in the packet still needs its check in `worker/session.js` first.
-- Optional parts of a pilot's snapshot are 21 motion, 22 the vehicle being driven, 23 standing vehicles, 24 the stance, 25 the way since the last check-ins and 26 the wood in both arms. On foot, value 13 is the heading of the parked ship, or 99 for none on this ground.
+- Optional parts of a pilot's snapshot are 21 motion, 22 the vehicle being driven, 23 standing vehicles, 24 the stance, 25 the way since the last check-ins, 26 the wood in both arms and 27 the player's markers. On foot, value 13 is the heading of the parked ship, or 99 for none on this ground.
 - `public/crew-motion.js` makes friends move evenly. Each game records its own walker every 62 ms: place, heading, speed and the whole pose its player would see from outside (`takeBody` in `alpine.js`, 120 numbers, sent as changes). Each check-in carries the last two stretches. The other games play it back on the sender's clock, 0.4 to 0.7 s late, wait when nothing newer has arrived, and never jump except for travel. Read a friend's place with `crewMotion.pose(peer)`, not from `peer.a`.
 - `crewRig` in `earth.cpp` puts `summits::friendBody` on the pilot rig, so a new pose or tool shows for friends by itself. A new number the pose needs takes a free slot after 114: 105 to 107 are how the axe and the longsword strike, 108 to 114 are what both arms hold (`carry::cargo`).
 - `inHands` in `camp.js` is the wood a player carries, measured from the feet. Friends draw it there and leave out the pieces it came from (`guestHolds`). A plan for a new piece stays private.

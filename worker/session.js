@@ -89,7 +89,14 @@ export async function sync(req,db,now=Date.now(),preview=false){
     load[0].some(id=>!Array.isArray(id)||id.length!==2||id.some(n=>!Number.isSafeInteger(n)||Math.abs(n)>2400000000))||
     !Array.isArray(load[1])||!load[1].length||load[1].length>12||
     load[1].some(r=>!Array.isArray(r)||r.length!==16||r.some((v,i)=>!Number.isFinite(v)||Math.abs(v)>(i<6?60:1e8)))))return response({},400)
- const more=kit?[motion,rover,cars.length?cars:undefined,stance,path,load]:[]
+ // What this pilot has marked: a number, the world, the place, the kind of thing
+ // and which animal. Kinds are single words, so nobody can write to others here.
+ const marks=msg.marks
+ if(marks!==undefined&&(!Array.isArray(marks)||!marks.length||marks.length>5||marks.some(r=>!Array.isArray(r)||r.length!==7||
+    !Number.isInteger(r[0])||r[0]<1||r[0]>60000||!Number.isSafeInteger(r[1])||r[1]<0||
+    r.slice(2,5).some(v=>!Number.isFinite(v)||Math.abs(v)>3e7)||typeof r[5]!=='string'||!/^[a-z]{2,12}$/.test(r[5])||
+    !Number.isInteger(r[6])||r[6]<-1||r[6]>143)))return response({},400)
+ const more=kit?[motion,rover,cars.length?cars:undefined,stance,path,load,marks]:[]
  while(more.length&&more.at(-1)===undefined)more.pop()
  snapshot.push(...more.map(v=>v??null))
  const seen=Number(msg.seen)&0x7ffffff
