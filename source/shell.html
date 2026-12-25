@@ -620,8 +620,9 @@
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
   <article data-release="420">
-   <h3>Every animal makes up its own mind</h3>
+   <h3>Everyone makes up their own mind</h3>
    <p>All 144 kinds of wild animal now decide the same way: they weigh danger, thirst, hunger, shelter, company, rest and curiosity, and do what matters most right then. What differs is the animal. Lions sleep most of the day and get up for a meal, camels can wait for water, raccoons and meerkats never sit still, and two animals of one kind have a different temper too.</p>
+   <p>The animals of the zoos, the farm and Critterton follow the same rule, so they graze, drink, nap, look at you and play at times of their own. Townspeople and cars weigh their day, danger and what somebody asked of them in the same way.</p>
    <p>Needs can turn the order around. A well fed zebra runs from a lion. One that is starving walks past it to get to the grass.</p>
    <p>Pets that walk home to the zoo now do it with the same list of priorities. Going home is put at the top for a while, so they still run from danger on the way. On the full map, a kind is always named at the animal of that kind closest to you.</p>
    <p>Technically: one rule (<code>source/drives.h</code>) scores every option from a base weight and an urgency, and a table (<code>source/natures.mjs</code>) holds the numbers of each kind. A game or a rule can put something into any animal’s list with <code>urges.add</code>. It takes no more time per picture than before.</p>
@@ -3310,7 +3311,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./flight.js?v=406"></script>
 <script src="./scene-veil.js?v=285"></script>
 <script src="./divine.js?v=364"></script>
-<script src="./lives.js?v=355"></script><script src="./natures.js?v=421"></script><script src="./decide.js?v=421"></script>
+<script src="./lives.js?v=355"></script><script src="./natures.js?v=420"></script><script src="./decide.js?v=420"></script>
 <script src="./wild-traits.js?v=312"></script><script src="./tracks.js?v=335"></script>
 <script src="./world-bestiary.js?v=351"></script>
 <script src="./tracking.js?v=244"></script>
@@ -3338,15 +3339,15 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./market-place.js?v=174"></script>
 <script src="./crops.js?v=406"></script>
 <script src="./ponds.js?v=378"></script>
-<script src="./farmland.js?v=354"></script>
-<script src="./townland.js?v=351"></script>
+<script src="./farmland.js?v=420"></script>
+<script src="./townland.js?v=420"></script>
 <script src="./crossroads.js?v=393"></script>
- <script src="./commons.js?v=385"></script>
+ <script src="./commons.js?v=420"></script>
 <script src="./village-doors.js?v=351"></script>
 <script src="./camp.js?v=407"></script>
 <script src="./controller.js?v=404"></script>
 <script src="./admin.js?v=179"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=336"></script><script src="./traffic.js?v=351"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=333"></script><script src="./routines.js?v=351"></script><script src="./characters.js?v=350"></script><script src="./townsfolk.js?v=350"></script><script src="./tamarack.js?v=372"></script><script src="./wayside.js?v=384"></script><script src="./marksman.js?v=403"></script><script src="./jobs.js?v=354"></script><script src="./holidays.js?v=354"></script><script src="./trail.js?v=407"></script><script src="./titan-air.js?v=403"></script><script src="./titan-moves.js?v=398"></script><script src="./giants.js?v=398"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=391"></script><script src="./tool-wheel.js?v=404"></script><script src="./phone-screen.js?v=404"></script><script src="./clear-hands.js?v=369"></script><script src="./spawn.js?v=380"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=333"></script><script src="./workbench.js?v=321"></script><script src="./play.js?v=407"></script><script src="./flood.js?v=404"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=396"></script>
+<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=336"></script><script src="./traffic.js?v=351"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=333"></script><script src="./routines.js?v=420"></script><script src="./characters.js?v=350"></script><script src="./townsfolk.js?v=350"></script><script src="./tamarack.js?v=372"></script><script src="./wayside.js?v=384"></script><script src="./marksman.js?v=403"></script><script src="./jobs.js?v=354"></script><script src="./holidays.js?v=354"></script><script src="./trail.js?v=420"></script><script src="./titan-air.js?v=403"></script><script src="./titan-moves.js?v=398"></script><script src="./giants.js?v=398"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=391"></script><script src="./tool-wheel.js?v=404"></script><script src="./phone-screen.js?v=404"></script><script src="./clear-hands.js?v=369"></script><script src="./spawn.js?v=380"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=333"></script><script src="./workbench.js?v=321"></script><script src="./play.js?v=407"></script><script src="./flood.js?v=404"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=396"></script>
 <script src="./rest-shapes.js?v=380"></script><script src="./field-items.js?v=344"></script>
 <script src="./submarine.js?v=377"></script>
 <script src="./bodies.js?v=334"></script><script src="./pieces.js?v=334"></script><script src="./crumple.js?v=351"></script><script src="./buggy.js?v=388"></script><script src="./parkour.js?v=405"></script><script src="./journeys.js?v=351"></script>
