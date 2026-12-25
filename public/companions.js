@@ -8,6 +8,7 @@ const companions=(()=>{
  // gate and walk, even if the first of two identical pets leaves.
  const rooms=new Map(),vacated=new Set()
  let nudge=true
+ const homing=new Map()
  let records=[],collected=new Set(),selected=0,armed=false,mesh,slots,petKeys,breeds,labels=[],previous=null
  // A coat is an extra colour of the pet's own, 0xRRGGBB. Most have none.
  function fromRecord([id,type,scale,name,color,coat]){
@@ -438,12 +439,16 @@ const companions=(()=>{
   const {fly,build}=lifeProfiles[t],air=!!fly,water=aquatic(t)
   // A temporary display scale lets even a ladybird carry an astronaut.
   // Never mutate a pet's stored size or a zoo exhibit's dimensions.
-  const scale=Math.min(3.6,Math.max(r.scale,air?1.48:water?1.52:1.32,['snake','cobra'].includes(wildlife[t-27]?.[1])?2.1:0))
+  // One with a home of its own, like the city's dragon, keeps its size.
+  const scale=r.home?r.scale:Math.min(3.6,Math.max(r.scale,air?1.48:water?1.52:1.32,['snake','cobra'].includes(wildlife[t-27]?.[1])?2.1:0))
   const back=backs[t]*.01*scale
-  const lift=air?.56:water?Math.max(.36,.32*scale):Math.max(0,.56-back)
+  // A dragon walks on its own legs, other fliers hover under their rider.
+  const lift=t===139?0:air?.56:water?Math.max(.36,.32*scale):Math.max(0,.56-back)
   const width=Math.min(.405,Math.max(.18,scale*(t===13||build==='shell'?.38:air?.148:.223)))
   const jump=Math.sqrt(2*footGravity(s)*animalMotion.profile(t).leap)
-  return {animal:r,air,water,scale,back,width,eye:back+lift+.98,jump}
+  // Longer legs and wings cover more ground.
+  const pace=Math.sqrt(Math.max(1,scale/3.6))
+  return {animal:r,air,water,scale,back,width,eye:back+lift+.98,jump,pace}
  }
  function dismount(quiet=false){
   if(!s.riding)return
@@ -461,10 +466,15 @@ const companions=(()=>{
    if(rig.water&&mesh.waterDepth?.(tx,ty)<.42+.75*r.scale)continue
    u=tx;v=ty;h=floor;break
   }
+  // It has a place to be. Once its rider is off, it flies back by itself.
+  if(r.home)homing.set(r.id,{r,x,y,z:h+s.jump,a:Math.PI/2-s.yaw,start:s.time})
   Object.assign(r,{x:u,y:v,z:h,a:Math.PI/2-s.yaw,motion:0})
   if(r.visitor&&typeof spawnLife!=='undefined')spawnLife.returnMount(r)
   delete s.riding
-  if(!quiet&&s.third&&!s.swim&&!s.wings&&!s.jump){
+  if(r.home&&!s.wings&&!s.jump){
+   // Too tall to step off beside: down the flank, clear of its feet.
+   setGeo(s,HOME_LAT+v/R,HOME_LON+u/(R*Math.cos(HOME_LAT)),s.yaw,0);s.feet=h;s.third=rig.priorThird
+  }else if(!quiet&&s.third&&!s.swim&&!s.wings&&!s.jump){
    s.rideExit={rig,start:s.time,x,y,z,angle:s.yaw}
   }else s.third=rig.priorThird
   if(air&&s.wings&&s.jump<.08){s.wings=s.gliding=false;s.jv=0}
@@ -518,8 +528,14 @@ const companions=(()=>{
   if(typeof fieldcraft!=='undefined'&&(fieldcraft.placing||fieldcraft.binding))return notify('Finish building first')
   r??=aimed()
   if(!r){openPanel('bonds');return notify('Pick a pet to ride or aim at a nearby animal')}
-  if(globalThis.worldContent?.speciesEnabled?.(r.type)===false)return notify('Enable its wildlife pack first')
+  if(!r.home&&globalThis.worldContent?.speciesEnabled?.(r.type)===false)return notify('Enable its wildlife pack first')
   if(r.down||r.journey||r.yard||r.house!=null||r.gateExit)return notify('Bring this animal out of its enclosure first')
+  if(r.home){
+   // Too big to step up to: the rider climbs on where it stands.
+   r.home.out(true)
+   setGeo(s,HOME_LAT+r.home.y/R,HOME_LON+r.home.x/(R*Math.cos(HOME_LAT)),s.yaw,0)
+   Object.assign(s,{yaw:Math.PI/2-r.home.a,feet:r.home.z,jump:0,jv:0,v:0,east:0,north:0,falling:false})
+  }
   const rig=saddle(r),[x,y]=alpine.local(s),z=alpine.height(s)+s.jump
   if(!s.swim&&(mesh.ceiling(x,y,z)<z+rig.eye+.22||
     (typeof fieldcraft!=='undefined'&&fieldcraft.timberCeiling?.(x,y,z)<z+rig.eye+.22)))return notify('Find a spot with more headroom')
@@ -784,7 +800,7 @@ const companions=(()=>{
    // The mounted animal replaces its follower slot and never resolves
    // collisions with its own rider or gets a second wind impulse.
    r.x=x;r.y=y;r.a=Math.PI/2-(p.yaw-(s.third||riding.gaze?riding.orbit:0))
-   r.phase=(s.stride||0)*.51+p.time*(riding.air?1.33:riding.water?.78:.14)
+   r.phase=(s.stride||0)*.51/riding.pace+p.time*(riding.air?1.33:riding.water?.78:.14)
    r.motion=Math.min(1,p.speed/4)
    const bottom=config[21]+p.h-.98-back
    if(petKeys)petKeys[j/16]=r.id||0
@@ -794,6 +810,21 @@ const companions=(()=>{
    labels.push(r)
   }
   if(riding&&!riding.animal.group)saddleSlot()
+  // On their way home: up, across and down again into the place they left.
+  for(const [id,f] of homing){
+   const {r}=f,{home}=r,t=p.time-f.start,far=Math.hypot(home.x-f.x,home.y-f.y),length=Math.min(40,7+far/45)
+   if(!(t>=0&&t<length)||r===riding?.animal){homing.delete(id);continue}
+   const j=labels.length*16
+   if(j>=slots.length)break
+   const u=smooth(2,length-2,t),lift=Math.min(60,20+far*.1)*smooth(0,3,t)*smooth(length,length-4,t)
+   const way=far>4?Math.atan2(home.y-f.y,home.x-f.x):home.a,turn=(a,b,k)=>a+k*Math.atan2(Math.sin(b-a),Math.cos(b-a))
+   const [u0,v0,h]=[mix(f.x,home.x,u),mix(f.y,home.y,u),mix(f.z,home.z,u)+lift],a=turn(turn(f.a,way,smooth(0,3,t)),home.a,smooth(length-4,length,t))
+   if(petKeys)petKeys[j/16]=id
+   if(breeds)breeds[j/16]=0
+   slots.set([id&65535,id>>>16,r.type,u0,v0,a,r.scale,t*1.33,1,0,-6,0,0,Math.max(h,mesh.elevation(u0,v0)),-1,0],j)
+   if(tails){tails[j/8]=u0-slots[j+3];tails[j/8+1]=v0-slots[j+4]}
+   labels.push({...r,x:u0,y:v0,z:h,mount:true})
+  }
   if(s.walk)for(const r of records){
    if(r.down||riding?.animal===r||r.house!=null||r.journey||r.yard||globalThis.worldContent?.speciesEnabled?.(r.type)===false)continue
    follow(r,walking++,x,y,s,dt,reset&&!r.leaveGate)
@@ -831,6 +862,10 @@ const companions=(()=>{
    if(tails){tails[j/8]=u-slots[j+3];tails[j/8+1]=v-slots[j+4]}
    labels.push({id,type,scale,x:u,y:v,z,mount:true})
   }
+  // A place in the square is empty while its owner is out.
+  const resident=globalThis.civic?.dragonId
+  if(resident)civic.dragonOut(riding?.animal.id===resident||homing.has(resident)||
+   typeof peers!=='undefined'&&[...peers.values()].some(q=>q.a[24]?.[0]===3&&q.a[24][5]===resident))
   for(const [peer,index,t] of nearby){
    const prior=peer.priorPets??(peer.priorPets=new Map((peer.from[17]||[]).map(r=>[r[0],r])))
    for(const data of peer.a[17]||[]){

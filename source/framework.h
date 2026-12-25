@@ -16,12 +16,13 @@ struct Assembly {
  bool razed;     // edit 236 named it, see heaps.h
  float low,high;
  const Timber *first,*last;
+ bool out;       // a resident that is away for a while (dragon.h)
  void include(V c,float x,float y){
   west=mn(west,c.x-x);south=mn(south,c.y-y);
   east=mx(east,c.x+x);north=mx(north,c.y+y);
  }
  bool lost(){
-  if(razed)return true;
+  if(razed||out)return true;
   if(!damage::count)return false;
   if(checked!=impactRevision){
    checked=impactRevision;
@@ -35,7 +36,7 @@ Assembly lots[assemblyLimit];
 int nextLot=1,activeLot;
 int beginLot(int &next,int end,int kind=0){
  if(next>=end)return 0;
- lots[next]={1e9f,1e9f,-1e9f,-1e9f,0,false,kind,false,1e9f,-1e9f,nullptr,nullptr};
+ lots[next]={1e9f,1e9f,-1e9f,-1e9f,0,false,kind,false,1e9f,-1e9f,nullptr,nullptr,false};
  return next++;
 }
 void closeLots(int from,int to){for(int i=from;i<to;i++)lots[i].kind=0,lots[i].razed=false;}

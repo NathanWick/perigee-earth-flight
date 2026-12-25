@@ -3210,8 +3210,8 @@ const alpine=(()=>{
    return {off,rover:true}
   }
   if(off&&s.riding){
-   const pull=Math.max(boom,Math.min(8.6,3.9+s.riding.scale*1.16)+boom-3.75)
-   off=add(add(mul(f,-pull),r,.59),u,.22)
+   const pull=Math.max(boom,Math.min(s.riding.animal.home?26:8.6,3.9+s.riding.scale*(s.riding.animal.home?2.2:1.16))+boom-3.75)
+   off=add(add(mul(f,-pull),r,.59),u,s.riding.animal.home?.35*s.riding.scale:.22)
   }else if(hop&&off){
    // Frame the rim beneath the helmet during the step over. Keep the
    // lens still as the astronaut sits and the pressure seal closes.

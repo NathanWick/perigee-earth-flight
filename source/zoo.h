@@ -2,8 +2,10 @@
 namespace zoo {
 U logbook[5];
 API(discoveries) U* discoveries(){return logbook;}
+// Something the size of a house is seen from farther away.
+float stature(float k){return mx(1,k/3.6f);}
 void show(int t,float x,float y,float a,float phase,float k,U seed,float dive=1e6f){
- if(t<27||!enabled(t))return;
+ if(t<27||!enabled(t)&&!bonds::ridden())return;
  LocalRig tile;
  const auto self=sexes::seen(seed,t,k);
  auto animal=animals[t-27];Rig f=animal.rig;
@@ -11,7 +13,7 @@ void show(int t,float x,float y,float a,float phase,float k,U seed,float dive=1e
  // individual clock independent of the stride and the path around a shoal.
  if(t>=140)phase+=.19f*sin1(T*1.67f+(seed&63));
  float d=root(sq(X-x)+sq(Y-y));
- if(d>wildlifeView::rigRange(dive<1e6f?198:bonds::wide()?155:88)||k<.01f)return;
+ if(d>wildlifeView::rigRange(dive<1e6f?198:bonds::wide()?155:88)*stature(k)||k<.01f)return;
  bool afloat=f<=seaTurtle||f==seal||f==axolotl||f==gator;
  bool fly=f==dragon||(f>=bee&&f<=dragonfly)||(f>=owl&&f<=bird);
  float ground=bonds::ground(x,y);
